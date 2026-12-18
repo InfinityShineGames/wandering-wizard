@@ -3,8 +3,8 @@ import {createFrame,clearFrame,createFx,composite} from '../pixelfx/core/index.j
 import * as fxBoom from '../pixelfx/fx/explosions/small-explosion.js';
 import * as fxZap from '../pixelfx/fx/lightning/zap-hit.js';
 import * as fxPoof from '../pixelfx/fx/spawn/poof.js';
-import {SPELLS,SPELL_MAX,ENEMIES,ALLIES,META,CHAPTERS,SKINS,augmentPool} from './data.js';
-import {applySkin} from './skin.js';
+import {SPELLS,SPELL_MAX,ENEMIES,ALLIES,META,CHAPTERS,SKINS,augmentPool,REACTIONS,SPELL_STATUS,RELIC_SLOTS,RELICS,SHOP} from './data.js';
+import {applySkin,icon} from './skin.js';
 // 장의 재질을 입힌다. ?skin=stone 처럼 주소로 다른 재질을 미리 볼 수 있다.
 const skinOverride=new URLSearchParams(location.search).get('skin');
 let skinNow='';
@@ -319,13 +319,42 @@ function updArrows(dt){for(let i=arrows.length-1;i>=0;i--){const a=arrows[i],st=
  let done=a.left<=0||a.x<0||a.z<0||a.x>WM||a.z>WM||hgt[k]*C>a.y||!!trees[k];
  if(!done)for(const e of ents)if(!e.dead&&isEnemy(e)&&Math.hypot(e.x-a.x,e.z-a.z)<e.r+.12){hurt(e,a.atk*(.8+R()*.4),a.src,a.ux*1.5,a.uz*1.5);done=true;break}
  if(done){scene.remove(a.m);arrows.splice(i,1)}}}
-function hurt(e,d,src,kx,kz){if(!alive(e)||e.grow<.5)return;if(src&&src.team==='player'&&isEnemy(e)&&run)d*=run.power;e.hp-=d;e.flash=.15;const kb=e.boss?.3:1;e.kvx+=(kx||0)*kb;e.kvz+=(kz||0)*kb;
- floats.push({x:e.x,y:1.5,z:e.z,t:0,txt:Math.round(d),col:e===player?'#ff6a5c':isEnemy(e)?'#ffd27a':'#ff9b8a'});
+// 마법 피해 계산: 원소 반응 → 유물(왼쪽 칸부터 더하기·곱하기) → 영구 강화(마력). info.kind가 있는 마법 피해만 이 길을 지난다.
+function hurt(e,d,src,kx,kz,info){if(!alive(e)||e.grow<.5)return;let mul=1,blast=null;
+ if(src&&src.team==='player'&&isEnemy(e)&&run){if(info){const r=calcHit(e,d,info);mul=r.d/Math.max(1e-6,d);d=r.d;blast=r.blast}d*=run.power}
+ e.hp-=d;e.flash=.15;const kb=e.boss?.3:1;e.kvx+=(kx||0)*kb;e.kvz+=(kz||0)*kb;
+ if(!(info&&info.tick&&d<1))floats.push({x:e.x,y:1.5,z:e.z,t:0,txt:Math.round(d),col:e===player?'#ff6a5c':isEnemy(e)?(mul>=2?'#ff9a4a':'#ffd27a'):'#ff9b8a',big:mul});
+ if(info&&alive(e)){const S=SPELL_STATUS[info.status||info.kind];if(S&&S.burn){const st=e.st||(e.st={});st.burn=S.burn.t;st.dps=S.burn.dps}}
+ if(blast)doBlast(blast);
  if(e===player){lastHurt=0;shake(.18);sfx('hurt')}
  if(e.ai==='villager'&&src&&isEnemy(src)){e.think=0;e.tgt=src}
  if(isEnemy(e)&&src&&!isEnemy(src)&&dist(src,e)<6&&R()<.6)e.tgt=src;
  if(e.hp<=0)die(e)}
-function die(e){e.dead=true;e.deadT=0;e.label='';e.hp=0;if(isEnemy(e)&&run){run.kills++;run.gold+=e.gold}sfx('die');if(e===player)setTimeout(()=>endRun(false),1400)}
+function die(e){e.dead=true;e.deadT=0;e.label='';e.hp=0;if(isEnemy(e)&&run){run.kills++;run.gold+=e.gold;run.purse+=e.gold;run.waveKills++}sfx('die');if(e===player)setTimeout(()=>endRun(false),1400)}
+
+
+/* ---------- 원소 반응 · 유물 ---------- */
+const hasFlag=f=>!!run&&run.relics.some(id=>RELICS[id].flag===f);
+const RELIC_ICON={};for(const [id,r] of Object.entries(RELICS))RELIC_ICON[id]=icon(r.art,{'#':r.col,h:'#fff8e0'});
+function liveVillagers(){let n=0;for(const e of ents)if(!e.dead&&e.ai==='villager')n++;return n}
+function calcHit(e,d,info){const st=e.st||(e.st={});let reaction=null;
+ if(!info.tick&&!info.noReact)for(const X of REACTIONS){if(X.by!==info.kind)continue;if(X.on==='burn'?st.burn>0:X.on==='chill'?e.slow>0:false){reaction=X;break}}
+ const c={kind:info.kind,tick:!!info.tick,burning:st.burn>0,chilled:e.slow>0,boss:!!e.boss,fullHp:e.hp>=e.maxhp-.01,reaction:reaction&&reaction.id,villagers:liveVillagers(),run};
+ let v=d;
+ if(reaction){floats.push({x:e.x,y:2.1,z:e.z,t:0,txt:reaction.name+'!',col:reaction.col,big:1.8});
+  if(reaction.kind==='mult')v*=reaction.k;else if(reaction.kind==='vuln'){st.vuln=reaction.t;st.vulnK=reaction.k}
+  if(reaction.consume){if(reaction.on==='burn')st.burn=0;else if(reaction.on==='chill')e.slow=0}}
+ if(st.vuln>0)v*=st.vulnK||1;
+ run.relics.forEach((id,i)=>{const m=RELICS[id].mod&&RELICS[id].mod(c);if(!m)return;if(m.add)v+=m.add;if(m.mul)v*=m.mul;run.fired[i]=time});
+ const blast=reaction&&reaction.kind==='blast'?{x:e.x,z:e.z,r:reaction.r,dmg:v*reaction.k,col:reaction.col,id:reaction.id,from:e}:null;
+ return {d:v,blast}}
+function doBlast(b){ring(b.x,b.z,parseInt(b.col.slice(1),16),.2,b.r,.35);burst(b.x,.8,b.z,34,5,3.5,.5,PC.zap,4);burst(b.x,.8,b.z,20,5,3.5,.5,PC.fire,3);shake(.25);sfx('boom');
+ for(const w of ents)if(!w.dead&&isEnemy(w)&&w!==b.from&&Math.hypot(w.x-b.x,w.z-b.z)<b.r+w.r){const d=Math.max(.01,Math.hypot(w.x-b.x,w.z-b.z));hurt(w,b.dmg,player,(w.x-b.x)/d*3,(w.z-b.z)/d*3,{kind:b.id,noReact:true})}}
+function stepStatus(dt){for(const e of ents){if(e.dead||!e.st)continue;const st=e.st;
+  if(st.vuln>0)st.vuln-=dt;
+  if(st.burn>0){st.burn-=dt;st.bt=(st.bt||0)-dt;if(R()<.35)emit(e.x+(R()-.5)*.3,.5+R()*.6,e.z+(R()-.5)*.3,(R()-.5)*.3,.8+R(),(R()-.5)*.3,.3+R()*.3,PC.fire[R()*4|0],-1);
+   if(st.bt<=0){st.bt=.5;hurt(e,st.dps*.5,player,0,0,{kind:'burn',tick:true})}}}
+ if(run&&run.later.length)for(let i=run.later.length-1;i>=0;i--){const L=run.later[i];L.t-=dt;if(L.t<=0){run.later.splice(i,1);L.fn()}}}
 
 /* ---------- spells ---------- */
 let armed=-1,locked=false,mana=100,castCd=0,lastHurt=9,actionT=0;
@@ -345,7 +374,8 @@ function updBalls(dt){if(dt>0)for(let i=balls.length-1;i>=0;i--){const b=balls[i
  const lb=balls[balls.length-1];if(lb){ballLight.position.set(lb.x,lb.y,lb.z);ballLight.intensity=1.6}else ballLight.intensity=0}
 function explode(x,z,y,P){const RR=P.r;fxLight.color.setHex(0xff8a3a);fxLight.position.set(x,1.4,z);fxLight.intensity=4;
  pixFx(fxBoom,x,z,{size:1,stone:'#6b5a44'});burst(x,Math.max(.4,y||.6),z,24,6,4,.6,PC.fire,3);scorch(x,z,1.6,.55);shake(.38);sfx('boom');
- for(const e of ents){if(e.dead)continue;const d=Math.hypot(e.x-x,e.z-z);if(d<RR+e.r){const f=1-Math.min(1,d/RR)*.6,ux=d>.01?(e.x-x)/d:R()-.5,uz=d>.01?(e.z-z)/d:R()-.5;hurt(e,P.dmg*f*(e===player?.35:1),player,ux*6*f,uz*6*f)}}
+ for(const e of ents){if(e.dead)continue;const d=Math.hypot(e.x-x,e.z-z);if(d<RR+e.r){const f=1-Math.min(1,d/RR)*.6,ux=d>.01?(e.x-x)/d:R()-.5,uz=d>.01?(e.z-z)/d:R()-.5;hurt(e,P.dmg*f*(e===player?.35:1),player,ux*6*f,uz*6*f,e===player?null:{kind:P.echo?'echo':'fire',status:'fire'})}}
+ if(run&&!P.echo){run.mason=0;if(hasFlag('echo')&&R()<.3)run.later.push({t:.3,fn:()=>explode(x,z,y,{...P,dmg:P.dmg*.5,echo:true})})}
  const i0=Math.floor((x-RR)/C),i1=Math.floor((x+RR)/C),j0=Math.floor((z-RR)/C),j1=Math.floor((z+RR)/C);
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){if(i<0||j<0||i>=G||j>=G)continue;const k=i+j*G;if(!blk[k])continue;const cx=clamp(x,i*C,i*C+C),cz=clamp(z,j*C,j*C+C),d=Math.hypot(cx-x,cz-z);if(d>=RR)continue;
   if(trees[k])dmgTree(k,d<RR*.55?2:1);else dmgCol(k,Math.round((1-d/RR)*6.5))}
@@ -358,18 +388,18 @@ function castZap(x,z,P){let pri=null,pd=1.6;for(const e of ents)if(e!==player&&!
  const V=(a,y)=>new THREE.Vector3(a.x,y,a.z);fxLight.color.setHex(0x8fe6ff);flashT=.18;sfx('zap');
  if(pri){const hits=[pri];let lastE=pri;for(let k=0;k<P.chain;k++){let nx=null,nd=4.5;for(const w of ents)if(isEnemy(w)&&!w.dead&&!hits.includes(w)){const d=dist(w,lastE);if(d<nd){nd=d;nx=w}}if(!nx)break;hits.push(nx);lastE=nx}
   bolt(new THREE.Vector3(pri.x+(R()-.5)*2,14,pri.z+(R()-.5)*2),V(pri,.8),9,.55,.05);
-  hits.forEach((h,i)=>{if(i>0)bolt(V(hits[i-1],.8),V(h,.8),6,.3,.035);const src=i?hits[i-1]:player;pixFx(fxZap,h.x,h.z,{flip:scrX(src)>scrX(h)},.7);const d=Math.max(.01,dist(h,player));hurt(h,P.dmg*Math.pow(.75,i),player,(h.x-player.x)/d*1.5,(h.z-player.z)/d*1.5);burst(h.x,.8,h.z,22,4,3,.5,PC.zap,4)});fxLight.position.set(pri.x,1.6,pri.z)}
+  hits.forEach((h,i)=>{if(i>0)bolt(V(hits[i-1],.8),V(h,.8),6,.3,.035);const src=i?hits[i-1]:player;pixFx(fxZap,h.x,h.z,{flip:scrX(src)>scrX(h)},.7);const d=Math.max(.01,dist(h,player));hurt(h,P.dmg*(hasFlag('noFalloff')?1:Math.pow(.75,i)),player,(h.x-player.x)/d*1.5,(h.z-player.z)/d*1.5,{kind:'zap'});burst(h.x,.8,h.z,22,4,3,.5,PC.zap,4)});fxLight.position.set(pri.x,1.6,pri.z)}
  else{bolt(new THREE.Vector3(x+(R()-.5)*2,14,z+(R()-.5)*2),new THREE.Vector3(x,hgt[kOf(x,z)]*C,z),9,.55,.05);burst(x,.2,z,30,4,3,.5,PC.zap,4);scorch(x,z,.7,.5);pixFx(fxZap,x,z,{},.15);fxLight.position.set(x,1.2,z);
-  for(const e of ents)if(!e.dead&&Math.hypot(e.x-x,e.z-z)<.8+e.r)hurt(e,e===player?12:30,player,0,0)}
+  for(const e of ents)if(!e.dead&&Math.hypot(e.x-x,e.z-z)<.8+e.r)hurt(e,e===player?12:30,player,0,0,e===player?null:{kind:'zap'})}
  fxLight.intensity=4.5}
 function ring(x,z,col,r0,r1,life,y){const mat=new THREE.MeshBasicMaterial({color:col,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});const m=new THREE.Mesh(ringGeo,mat);m.rotation.x=-PI/2;m.position.set(x,y||.05,z);scene.add(m);rings.push({m,mat,t:0,life,r0,r1})}
 function occupied(k){const ax=(k%G)*C,az=((k/G)|0)*C;for(const e of ents){if(e.dead)continue;const cx=clamp(e.x,ax,ax+C),cz=clamp(e.z,az,az+C);if(Math.hypot(e.x-cx,e.z-cz)<e.r)return true}return false}
 function castFrost(x,z,P){ring(x,z,0x9be8ff,.2,P.r,.45);ring(x,z,0xe8fbff,.1,P.r*.7,.3);burst(x,.4,z,60,5,2.5,.9,[[.6,.9,1],[.85,.97,1],[.4,.7,1]],2);fxLight.color.setHex(0x9be8ff);fxLight.position.set(x,1,z);fxLight.intensity=3;sfx('zap');
- for(const e of ents)if(!e.dead&&isEnemy(e)&&Math.hypot(e.x-x,e.z-z)<P.r+e.r){e.slow=Math.max(e.slow,P.slow);hurt(e,P.dmg,player,0,0)}}
+ for(const e of ents)if(!e.dead&&isEnemy(e)&&Math.hypot(e.x-x,e.z-z)<P.r+e.r){hurt(e,P.dmg,player,0,0,{kind:'frost'});if(alive(e))e.slow=Math.max(e.slow,P.slow)}}
 function spawnAlly(kind){const a=player||{x:WM/2,z:WM/2},e=spawn(kind,a.x+(R()-.5)*1.5,a.z+(R()-.5)*1.5);collide(e);pixFx(fxPoof,e.x,e.z,{palette:POOF_H});sfx('summon');return e}
 let earthMode=null,earthLast=null,castDone=false,pend=null;const earthDone=new Set();
 function earthAt(x,z,P){const k=kOf(x,z);if(x<0||z<0||x>=WM||z>=WM||earthDone.has(k))return 0;
- if(earthMode==='raise'){if(blk[k]||occupied(k))return 0;if(mana<3){toast('마나가 모자라요');return -1}mana-=3;earthDone.add(k);setCol(k,2,3);rising.set(k,0);dust((k%G+.5)*C,(((k/G)|0)+.5)*C,6,2);return 1}
+ if(earthMode==='raise'){if(blk[k]||occupied(k))return 0;if(mana<3){toast('마나가 모자라요');return -1}mana-=3;earthDone.add(k);setCol(k,2,3);rising.set(k,0);dust((k%G+.5)*C,(((k/G)|0)+.5)*C,6,2);if(run&&run.relics.includes('mason'))run.mason++;return 1}
  let did=0;earthDone.add(k);const B=P.breakR,i0=Math.floor((x-B)/C),i1=Math.floor((x+B)/C),j0=Math.floor((z-B)/C),j1=Math.floor((z+B)/C);
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){if(i<0||j<0||i>=G||j>=G)continue;const n=i+j*G,cx=(i+.5)*C,cz=(j+.5)*C;if(Math.hypot(cx-x,cz-z)>B+.05||!blk[n])continue;
   if(mana<2){toast('마나가 모자라요');return -1}mana-=2;did=1;if(trees[n])dmgTree(n,9);else{dmgCol(n,99);burst(cx,.2,cz,5,2,4,.6,[[.9,.7,.4]],5)}}
@@ -447,10 +477,11 @@ function updHud(dt){if(toastT>0){toastT-=dt;if(toastT<=0)tEl.classList.remove('s
  $('tint').style.opacity=paused||!run?0:(1-ts)*.6;$('frz').classList.toggle('show',!paused&&!!run&&ts<.08);$('hud').classList.toggle('off',!run);if(!run||!player)return;
  const hp=Math.max(0,player.hp);$('hpb').style.width=hp/player.maxhp*100+'%';$('mpb').style.width=mana/run.maxMana*100+'%';
  let nv=0,ne=0;for(const e of ents)if(!e.dead){if(e.ai==='villager')nv++;else if(isEnemy(e))ne++}ne+=run.queue.length;
- const key=`${Math.ceil(hp)}|${mana|0}|${nv}|${ne}|${run.gold}|${run.wave}`;
+ const key=`${Math.ceil(hp)}|${mana|0}|${nv}|${ne}|${run.purse}|${run.wave}|${run.relics.join()}`;
  if(key!==hudCache){hudCache=key;$('hpt').textContent='체력 '+Math.ceil(hp);$('mpt').textContent='마나 '+(mana|0);
-  $('cnt').innerHTML=`${run.def.name} · 웨이브 <b>${Math.min(run.wave+1,run.def.waves.length)}/${run.def.waves.length}</b> · 마을 <b>${nv}</b> · 남은 적 <b>${ne}</b> · 금화 <b>${run.gold}</b>`;
-  [...barEl.children].forEach((b,k)=>b.classList.toggle('poor',mana<SPELLS[run.order[k]].cost))}}
+  $('cnt').innerHTML=`${run.def.name} · 웨이브 <b>${Math.min(run.wave+1,run.def.waves.length)}/${run.def.waves.length}</b> · 마을 <b>${nv}</b> · 남은 적 <b>${ne}</b> · 금화 <b>${run.purse}</b>`;renderRelicsHud();
+  [...barEl.children].forEach((b,k)=>b.classList.toggle('poor',mana<SPELLS[run.order[k]].cost))}
+ const rh=$('relics').children;for(let i=0;i<rh.length;i++)rh[i].classList.toggle('fire',time-(run.fired[i]||-9)<.35)}
 
 /* ---------- audio ---------- */
 let AC=null,muted=false,nbuf=null;const lastS={};
@@ -480,7 +511,7 @@ function openHelp(){paused=true;show('intro',true)}
 $('help').onclick=openHelp;$('help2').onclick=openHelp;
 $('go').onclick=()=>{audioOn();show('intro',false);if(run&&run.phase==='fight')paused=false};
 $('rebuild').onclick=()=>{show('intro',false);toMap()};
-function toMap(){paused=true;run=null;armed=-1;renderBar();show('pick',false);show('over',false);show('shop',false);show('sett',false);lobbyWorld();show('map',true);selStage=0;renderMap()}
+function toMap(){paused=true;run=null;armed=-1;renderBar();show('pick',false);show('shopw',false);show('over',false);show('shop',false);show('sett',false);lobbyWorld();show('map',true);selStage=0;renderMap()}
 // 메인화면: 가운데에 마을과 마법사를 세워 둔다. 화면 아래가 UI로 덮이므로 카메라를 조금 내려 마법사가 위쪽 빈 곳에 오게 한다.
 function lobbyWorld(){clearWorld();paintGround();buildWorld();player=spawn('wizard',22.5,22.5,null,true);
  let c=0;for(let t=0;t<300&&c<6;t++){const x=19+R()*7,z=19+R()*7;if(solidAt(x,z))continue;const e=spawn('villager',x,z,null,true);collide(e);c++}
@@ -518,10 +549,10 @@ $('shoplist').addEventListener('click',e=>{const b=e.target.closest('button');if
  if(b.dataset.up){const u=META.find(x=>x.id===b.dataset.up),l=meta.lv[u.id]||0,c=u.cost(l);if(meta.gold>=c&&l<u.max){meta.gold-=c;meta.lv[u.id]=l+1}}
  else{const c=+b.dataset.c;if(meta.gold>=c){meta.gold-=c;meta.unl[b.dataset.unl]=true}}saveMeta();sfx('summon');renderShop()});
 function startStage(n){const def=CHAPTERS[0].stage(n);
- run={n,def,wave:-1,phase:'fight',queue:[],spawnT:0,spells:{fire:1},order:['fire'],maxMana:100+15*(meta.lv.mana||0),regen:1+.12*(meta.lv.regen||0),power:1+.08*(meta.lv.power||0),hpMul:1+.06*(n-1),gold:0,kills:0,cards:[]};
- camBias.set(0,0,0);newWorld();mana=run.maxMana;renderBar();show('map',false);show('sett',false);show('shop',false);show('over',false);paused=false;startWave(0)}
+ run={n,def,wave:-1,phase:'fight',queue:[],spawnT:0,spells:{fire:1},order:['fire'],maxMana:100+15*(meta.lv.mana||0),regen:1+.12*(meta.lv.regen||0),power:1+.08*(meta.lv.power||0),hpMul:1+.06*(n-1),relics:[],purse:0,waveKills:0,mason:0,fired:[],later:[],offers:null,rerollCost:SHOP.rerollBase,sel:-1,gold:0,kills:0,cards:[]};
+ camBias.set(0,0,0);newWorld();mana=run.maxMana;renderBar();show('map',false);show('sett',false);show('shop',false);show('over',false);show('shopw',false);renderRelicsHud();paused=false;startWave(0)}
 const SIDE={n:'북',e:'동',s:'남',w:'서'};
-function startWave(i){run.wave=i;run.phase='fight';const w=run.def.waves[i],q=[];for(const [type,cnt] of w.list)for(let k=0;k<cnt;k++)q.push(type);
+function startWave(i){run.wave=i;run.phase='fight';run.waveKills=0;const w=run.def.waves[i],q=[];for(const [type,cnt] of w.list)for(let k=0;k<cnt;k++)q.push(type);
  for(let k=q.length-1;k>0;k--){const j=R()*(k+1)|0;[q[k],q[j]]=[q[j],q[k]]}run.queue=q.map(t=>[t,w.from]);run.spawnT=.5;toast(`웨이브 ${i+1} · ${SIDE[w.from]}쪽 숲에서 온다`)}
 function edgeSpot(side){for(let t=0;t<60;t++){const u=2+R()*(WM-4),v=.6+R()*1.8,[x,z]=side==='n'?[u,v]:side==='s'?[u,WM-v]:side==='w'?[v,u]:[WM-v,u];if(!solidAt(x,z))return[x,z]}return[WM/2,1]}
 function stepWave(dt){if(!run||run.phase!=='fight')return;
@@ -529,10 +560,44 @@ function stepWave(dt){if(!run||run.phase!=='fight')return;
  else if(!ents.some(e=>!e.dead&&isEnemy(e))){if(run.wave+1>=run.def.waves.length)endRun(true);else offerPick();return}
  if(!ents.some(e=>!e.dead&&e.ai==='villager'))endRun(false)}
 function pickCards(){const pool=augmentPool(run,meta),out=[];for(let k=0;k<3&&pool.length;k++){let sum=0;for(const c of pool)sum+=c.w;let r=R()*sum,i=0;for(;i<pool.length-1;i++){r-=pool[i].w;if(r<=0)break}out.push(pool.splice(i,1)[0])}return out}
-function offerPick(){run.phase='pick';paused=true;press=false;run.cards=pickCards();$('pickt').textContent=`웨이브 ${run.wave+1} 막아냄 — 증강을 하나 고르세요`;
- $('cards').innerHTML=run.cards.map((c,i)=>`<button data-c="${i}" style="--c:${c.col}"><svg viewBox="0 0 24 24">${c.icon}</svg><b>${c.title}</b><span>${c.desc}</span></button>`).join('');show('pick',true);sfx('summon')}
+// 웨이브 사이 상점: 유물·증강을 이번 판 금화로 산다. 유물 칸은 왼쪽부터 계산되므로 순서를 바꿀 수 있다.
+function offerPick(){run.phase='shop';paused=true;press=false;
+ let bonus=SHOP.waveBonus;for(const id of run.relics){const f=RELICS[id].onWaveEnd;if(f){const g=f(run);if(g){bonus+=g;floats.push({x:player.x,y:2,z:player.z,t:0,txt:`+${g} 이자`,col:'#f2d26a',big:1.4})}}}
+ run.purse+=bonus;run.rerollCost=SHOP.rerollBase;run.sel=-1;rollOffers();
+ $('swt').textContent=`웨이브 ${run.wave+1} 막아냄`;renderShopW();show('shopw',true);sfx('summon')}
+function rollOffers(){const owned=new Set(run.relics),pool=Object.keys(RELICS).filter(id=>!owned.has(id));
+ for(let k=pool.length-1;k>0;k--){const j=R()*(k+1)|0;[pool[k],pool[j]]=[pool[j],pool[k]]}
+ const rel=pool.slice(0,SHOP.offers.relics).map(id=>({type:'relic',id,price:RELICS[id].price}));
+ const aug=pickCards().slice(0,SHOP.offers.augments).map(c=>({type:'aug',card:c,price:SHOP.augPrice(c)}));
+ run.offers=[...rel,...aug]}
+function offerHtml(o,i){const full=o.type==='relic'&&run.relics.length>=RELIC_SLOTS,poor=run.purse<o.price;
+ if(o.sold)return `<div class="offer sold"></div>`;
+ const head=o.type==='relic'?`<i class="ri" style="background-image:url(${RELIC_ICON[o.id]})"></i><b style="--c:${RELICS[o.id].col}">${RELICS[o.id].name}</b><span>${RELICS[o.id].desc}</span>`
+  :`<svg viewBox="0 0 24 24" style="fill:${o.card.col}">${o.card.icon}</svg><b style="--c:${o.card.col}">${o.card.title}</b><span>${o.card.desc}</span>`;
+ return `<button class="offer" data-o="${i}" ${full||poor?'disabled':''}>${head}<em>${full?'칸이 가득':o.price+' 금화'}</em></button>`}
+function renderShopW(){$('spurse').textContent=run.purse;
+ $('soffR').innerHTML=run.offers.map((o,i)=>o.type==='relic'?offerHtml(o,i):'').join('');
+ $('soffA').innerHTML=run.offers.map((o,i)=>o.type==='aug'?offerHtml(o,i):'').join('');
+ let sl='';for(let i=0;i<RELIC_SLOTS;i++){const id=run.relics[i];sl+=id?`<button class="slot${i===run.sel?' sel':''}" data-s="${i}" aria-label="${RELICS[id].name}"><i class="ri" style="background-image:url(${RELIC_ICON[id]})"></i><small>${i+1}</small></button>`:`<div class="slot empty"><small>${i+1}</small></div>`}
+ $('sslots').innerHTML=sl;const sel=run.sel>=0?RELICS[run.relics[run.sel]]:null;
+ $('sinfo').innerHTML=sel?`<b style="color:${sel.col}">${sel.name}</b> ${sel.desc}`:'유물을 누르면 설명이 나오고 순서를 바꾸거나 팔 수 있어요';
+ $('sleft').disabled=!(run.sel>0);$('sright').disabled=!(run.sel>=0&&run.sel<run.relics.length-1);
+ $('ssell').disabled=!sel;$('ssell').textContent=sel?`팔기 +${Math.floor(sel.price/2)}`:'팔기';
+ $('sroll').textContent=`새로고침 ${run.rerollCost}`;$('sroll').disabled=run.purse<run.rerollCost}
+$('shopw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!run||run.phase!=='shop')return;
+ if(b.dataset.o){const o=run.offers[+b.dataset.o];if(run.purse<o.price)return;
+  if(o.type==='relic'){if(run.relics.length>=RELIC_SLOTS)return;run.relics.push(o.id);const f=RELICS[o.id].onAcquire;if(f)f(api)}else{o.card.apply(api);renderBar()}
+  run.purse-=o.price;o.sold=true;sfx('summon')}
+ else if(b.dataset.s){const i=+b.dataset.s;run.sel=run.sel===i?-1:i}
+ else if(b.id==='sleft'||b.id==='sright'){const i=run.sel,j=i+(b.id==='sleft'?-1:1);[run.relics[i],run.relics[j]]=[run.relics[j],run.relics[i]];run.sel=j}
+ else if(b.id==='ssell'){const id=run.relics[run.sel];run.purse+=Math.floor(RELICS[id].price/2);run.relics.splice(run.sel,1);const f=RELICS[id].onRemove;if(f)f(api);run.sel=-1}
+ else if(b.id==='sroll'){run.purse-=run.rerollCost;run.rerollCost+=SHOP.rerollStep;rollOffers()}
+ else if(b.id==='snext'){show('shopw',false);paused=false;hudCache='';startWave(run.wave+1);return}
+ renderShopW()});
+function renderRelicsHud(){$('relics').innerHTML=run.relics.map(id=>`<button class="hr" data-id="${id}" aria-label="${RELICS[id].name}"><i class="ri" style="background-image:url(${RELIC_ICON[id]})"></i></button>`).join('')}
+$('relics').addEventListener('click',e=>{const b=e.target.closest('button');if(b)toast(`${RELICS[b.dataset.id].name}: ${RELICS[b.dataset.id].desc}`)});
 $('cards').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!run||run.phase!=='pick')return;run.cards[+b.dataset.c].apply(api);show('pick',false);renderBar();paused=false;startWave(run.wave+1)});
-const api={addSpell(id){if(!run.spells[id]){run.spells[id]=1;run.order.push(id)}},levelSpell(id){run.spells[id]=Math.min(SPELL_MAX,(run.spells[id]||0)+1)},spawnAlly(kind){spawnAlly(kind)},
+const api={scaleWizardHp(k){if(!player)return;player.maxhp=Math.round(player.maxhp*k);player.hp=Math.min(player.hp,player.maxhp)},addSpell(id){if(!run.spells[id]){run.spells[id]=1;run.order.push(id)}},levelSpell(id){run.spells[id]=Math.min(SPELL_MAX,(run.spells[id]||0)+1)},spawnAlly(kind){spawnAlly(kind)},
  addMaxMana(v){run.maxMana+=v;mana+=v},mulRegen(k){run.regen*=k},addWizardHp(v){player.maxhp+=v;player.hp=player.maxhp},healVillagers(){for(const e of ents)if(!e.dead&&e.ai==='villager')e.hp=e.maxhp},repairWalls(){rebuildHouses()}};
 function rebuildHouses(){for(const [x,y,w,h,door] of HOUSES){const x0=2*x,x1=2*(x+w)-1,y0=2*y,y1=2*(y+h)-1,cx=x0+w,cy=y0+h,back={e:'w',w:'e',n:'s',s:'n'}[door];
  const gap=(i,j,side)=>(side==='e'&&i===x1||side==='w'&&i===x0)&&(j===cy-1||j===cy)||(side==='s'&&j===y1||side==='n'&&j===y0)&&(i===cx-1||i===cx);
@@ -544,7 +609,7 @@ function endRun(win){if(!run||run.phase==='win'||run.phase==='lose')return;run.p
  $('again').textContent=win&&run.n<CHAPTERS[0].count?'다음 스테이지':'다시 도전';show('over',true);sfx(win?'summon':'die')}
 $('again').onclick=()=>{const n=run.phase==='win'&&run.n<CHAPTERS[0].count?run.n+1:run.n;startStage(n)};
 $('tomap').onclick=()=>toMap();
-if(location.search.includes('debug'))window.__dbg={get run(){return run},offerPick,endRun,ents,api,renderer,treeMesh,treeList,spawn:(k,x,z)=>spawn(k,x,z,null,true)};
+if(location.search.includes('debug'))window.__dbg={get run(){return run},offerPick,endRun,ents,api,castZap,castFire,castFrost,hurt,get player(){return player},floats,renderer,treeMesh,treeList,spawn:(k,x,z)=>spawn(k,x,z,null,true)};
 
 /* ---------- world setup ---------- */
 function clearWorld(){for(const a of arrows)scene.remove(a.m);arrows.length=0;for(const o of pfx)o.kill();pfx.length=0;hgt.fill(0);vtype.fill(0);topHp.fill(0);treeList.length=0;trees.fill(null);blk.fill(0);rising.clear();voxDirty=true;
@@ -570,6 +635,7 @@ function input(dt){const showAim=aim.ok&&(aim.mouse||press!==false||performance.
 function step(dt){if(dt<=0)return;time+=dt;mana=Math.min(run?run.maxMana:100,mana+13*dt*(run?run.regen:1));lastHurt+=dt;
  if(alive(player)&&lastHurt>4)player.hp=Math.min(player.maxhp,player.hp+2*dt);
  for(const e of ents){e.dvx=e.dvz=0;e.mv=0;if(e.atkCd>0)e.atkCd-=dt;if(e.pathT>0)e.pathT-=dt;if(e.slow>0)e.slow-=dt}
+ stepStatus(dt);
  if(alive(player)){let sx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),sy=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);const L=Math.hypot(sx,sy);
   if(L>0){sx/=L;sy/=L;const wx=(sx-sy)*S2,wz=(-sx-sy)*S2;player.dvx=wx*player.speed;player.dvz=wz*player.speed;player.mv=player.speed;if(!aim.mouse||armed<0)player.face=Math.atan2(wx,wz)}
   else if(player.dest){const dd=Math.hypot(player.dest.x-player.x,player.dest.z-player.z);if(dd<.12)player.dest=null;else{go(player,player.dest.x,player.dest.z,player.speed,dt);if(player.path&&!player.path.length&&!los(player.x,player.z,player.dest.x,player.dest.z,player.r*.9)&&player.pathT>.6)player.dest=null}}}
@@ -607,8 +673,7 @@ function drawOverlay(){og.setTransform(DPR,0,0,DPR,0,0);og.clearRect(0,0,W,H);og
  for(const e of ents){if(e.dead||e===player||e.grow<1)continue;pv.set(e.x,e.oh,e.z).project(cam);const sx=(pv.x+1)/2*VW,sy=(1-pv.y)/2*VH;if(sx<-30||sy<-30||sx>W+30||sy>H+30)continue;
   if(e.hp<e.maxhp){og.fillStyle='rgba(0,0,0,.6)';og.fillRect(sx-15,sy-3,30,5);og.fillStyle=isEnemy(e)?(e.boss?'#ff6a4d':'#e2d9cc'):'#79e06a';og.fillRect(sx-14,sy-2,28*Math.max(0,e.hp/e.maxhp),3)}
   if(e.label){og.font='15px "Do Hyeon",sans-serif';og.strokeStyle='rgba(0,0,0,.75)';og.lineWidth=3;og.strokeText(e.label,sx,sy-8);og.fillStyle=e.label==='도망'?'#ffd84a':e.label==='후퇴'?'#cfc8bd':'#ff6a4d';og.fillText(e.label,sx,sy-8)}}
- og.font='17px "Do Hyeon",sans-serif';
- for(const f of floats){pv.set(f.x,f.y+f.t*1.2,f.z).project(cam);const sx=(pv.x+1)/2*VW,sy=(1-pv.y)/2*VH;og.globalAlpha=Math.max(0,1-f.t/.9);og.strokeStyle='rgba(0,0,0,.8)';og.lineWidth=3;og.strokeText(f.txt,sx,sy);og.fillStyle=f.col;og.fillText(f.txt,sx,sy)}
+ for(const f of floats){const bs=f.big>1.2?Math.min(2.2,1+(f.big-1)*.45):1;og.font=`700 ${Math.round(16*bs)}px Galmuri11,"Do Hyeon",sans-serif`;pv.set(f.x,f.y+f.t*1.2,f.z).project(cam);const sx=(pv.x+1)/2*VW,sy=(1-pv.y)/2*VH;og.globalAlpha=Math.max(0,1-f.t/.9);og.strokeStyle='rgba(0,0,0,.8)';og.lineWidth=3;og.strokeText(f.txt,sx,sy);og.fillStyle=f.col;og.fillText(f.txt,sx,sy)}
  og.globalAlpha=1}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;
  let sdt=0;if(!paused){input(dt);sdt=dt*ts;step(sdt)}animate(sdt);updHud(dt);

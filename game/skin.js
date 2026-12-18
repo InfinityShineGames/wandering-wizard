@@ -39,7 +39,7 @@ function frame(p) {
 }
 
 /** 9×9 픽셀 아이콘. 문자열 그림('#'=칠함) 또는 함수(x,y)→bool */
-function icon(art, col, size = 9) {
+export function icon(art, col, size = 9) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
   const g = cv.getContext('2d');
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {

@@ -63,6 +63,7 @@ button:focus-visible{outline:2px solid var(--zap);outline-offset:2px}
  <div id="stat">
   <div class="bar"><i id="hpb"></i><span id="hpt">체력 100</span></div>
   <div class="bar mp"><i id="mpb"></i><span id="mpt">마나 100</span></div>
+  <div id="relics" aria-label="유물"></div>
   <div id="cnt">사람 <b id="nh">0</b> · 늑대 <b id="nw">0</b> · 쓰러뜨린 늑대 <b id="nk">0</b></div>
  </div>
  <div id="tools">
@@ -127,7 +128,7 @@ kbd{font:12px "Do Hyeon",sans-serif;padding:1px 6px;border-radius:5px;background
 #map::before{top:0;height:20%;background:linear-gradient(rgba(8,10,14,.5),rgba(8,10,14,0))}
 #map::after{bottom:0;height:36%;background:linear-gradient(rgba(8,10,14,0),rgba(8,10,14,.75))}
 /* 픽셀 틀: 12px 그림을 9칸으로 나눠 모서리는 그대로, 변은 반복 */
-.fx,.ib,.gchip,#stages button,#playb,.card,.card .row button,.sheet .close,.big,.row2 button,#cards button,#stat,#tools button,#bar button,#wait,#frz,#toast{border-style:solid;border-color:transparent;border-width:var(--b);
+.fx,.ib,.gchip,#stages button,#playb,.card,.card .row button,.sheet .close,.big,.row2 button,#cards button,.offer,#stat,#tools button,#bar button,#wait,#frz,#toast{border-style:solid;border-color:transparent;border-width:var(--b);
  border-image:var(--f-panel) 4 fill / var(--b) round;image-rendering:pixelated;background:none;border-radius:0;box-shadow:none}
 /* 픽셀 그림자 턱: 아래로 한 단 두께를 줘서 누를 수 있는 물건처럼 */
 .ib,.gchip{filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
@@ -201,6 +202,36 @@ kbd{font:12px "Do Hyeon",sans-serif;padding:1px 6px;border-radius:5px;background
 #cards span{color:var(--ui-dim)}
 kbd{font:11px Galmuri11,sans-serif;border-radius:0}
 .sheet{width:min(360px,100%)}
+
+/* 상점과 유물 */
+.ri{display:block;width:27px;height:27px;background:center/100% 100% no-repeat;image-rendering:pixelated}
+#relics{display:flex;gap:4px;min-height:0}
+#relics:empty{display:none}
+#relics .hr{width:34px;height:34px;padding:0;border:2px solid rgba(0,0,0,.5);background:rgba(0,0,0,.35);display:grid;place-items:center;transition:transform .08s}
+#relics .hr .ri{width:18px;height:18px}
+#relics .hr.fire{transform:translateY(-3px) scale(1.15);background:rgba(255,210,122,.35);border-color:#ffd27a}
+.shopc .mtop h2{margin:4px 0 6px}
+.shopc h3{font:16px/1.2 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink);margin:8px 0 6px}
+.shopc h3 small{font:11px Galmuri11,sans-serif;color:var(--ui-dim);font-weight:400;margin-left:6px}
+.offers{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.offer{border-image-source:var(--f-chip);padding:0;min-height:150px;display:grid;justify-items:center;align-content:center;gap:4px;text-align:center;color:var(--ui-ink);filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+.offer svg{width:27px;height:27px}
+.offer b{font:16px/1.2 Galmuri11,sans-serif;font-weight:700;color:var(--c);text-shadow:var(--shadow)}
+.offer span{font-size:12px;line-height:1.35;color:var(--ui-dim);padding:0 2px}
+.offer em{font:16px Galmuri11,sans-serif;font-weight:700;font-style:normal;color:var(--gold2)}
+.offer:disabled{opacity:.45}
+.offer.sold{visibility:hidden;min-height:150px}
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.slot{position:relative;height:60px;padding:0;border-style:solid;border-color:transparent;border-width:var(--b);border-image:var(--f-chip) 4 fill / var(--b) round;image-rendering:pixelated;background:none;display:grid;place-items:center}
+.slot.sel{border-image-source:var(--f-sel)}
+.slot.empty{opacity:.4}
+.slot small{position:absolute;left:-8px;top:-10px;font:11px Galmuri11,sans-serif;color:var(--ui-dim)}
+.sinfo{min-height:36px;margin:6px 0 0!important;font-size:12px!important;line-height:1.45}
+.sinfo b{font-family:Galmuri11,sans-serif}
+.shopc .row button{height:56px;white-space:nowrap;font-size:16px}
+#sleft,#sright{flex:0 0 56px!important}
+@media (max-width:400px){.shopc .row button{font-size:11px}#sleft,#sright{flex:0 0 48px!important}}
+.shopc .big{margin-top:6px}
 /* 판 안 HUD */
 #stat{width:min(250px,48vw);padding:0 2px;gap:5px;filter:drop-shadow(0 4px 0 rgba(0,0,0,.45))}
 .bar{height:16px;border-radius:0;background:#160c06;box-shadow:inset 0 0 0 2px #0b0604}
@@ -286,6 +317,20 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
  <div class="card">
   <h2 id="pickt">증강을 고르세요</h2>
   <div id="cards"></div>
+ </div>
+</div>
+<div id="shopw" class="ovl hide">
+ <div class="card shopc">
+  <div class="mtop"><h2 id="swt">웨이브 1 막아냄</h2><span class="gold">금화 <b id="spurse">0</b></span></div>
+  <div class="scroll">
+   <h3>유물</h3><div id="soffR" class="offers"></div>
+   <h3>증강</h3><div id="soffA" class="offers"></div>
+  </div>
+  <h3 class="slh">내 유물 <small>왼쪽 칸부터 차례로 계산</small></h3>
+  <div id="sslots" class="slots"></div>
+  <p id="sinfo" class="sinfo"></p>
+  <div class="row"><button id="sleft" aria-label="왼쪽으로">◀</button><button id="sright" aria-label="오른쪽으로">▶</button><button id="ssell">팔기</button><button id="sroll">새로고침</button></div>
+  <button class="big" id="snext">다음 웨이브</button>
  </div>
 </div>
 <div id="over" class="ovl hide">

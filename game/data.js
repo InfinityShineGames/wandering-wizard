@@ -142,3 +142,67 @@ export const CHAPTERS = [
     },
   },
 ];
+
+/**
+ * 원소 반응. 적에게 붙은 상태(on) 위에 다른 마법(by)이 맞으면 일어난다.
+ * kind: blast(그 자리에서 터져 둘레 r에 이번 피해×k), mult(이번 피해 ×k), vuln(t초 동안 받는 마법 피해 ×k).
+ * consume이면 반응 뒤 그 상태가 사라진다. 새 반응은 여기 한 줄, 새 kind만 엔진(main.js reactHit)에 추가.
+ */
+export const REACTIONS = [
+  { id: 'overload', name: '과부하', on: 'burn', by: 'zap', kind: 'blast', k: 0.8, r: 1.7, consume: true, col: '#ffcf5a' },
+  { id: 'steam', name: '증기', on: 'chill', by: 'fire', kind: 'mult', k: 1.6, consume: true, col: '#e8f4ff' },
+  { id: 'super', name: '초전도', on: 'chill', by: 'zap', kind: 'vuln', k: 1.5, t: 3, consume: false, col: '#a8b8ff' },
+];
+/** 마법이 맞힌 적에게 남기는 상태. burn: t초 동안 0.5초마다 dps/2 피해, chill: 느려짐(서리의 slow 값을 씀) */
+export const SPELL_STATUS = { fire: { burn: { t: 3, dps: 5 } }, frost: { chill: {} } };
+
+/**
+ * 유물(발라트로의 조커). 칸은 RELIC_SLOTS개, 피해는 왼쪽 칸부터 차례로 계산된다.
+ * mod(c)가 {add:n}이면 지금 값에 더하고, {mul:n}이면 곱한다. 그래서 더하는 유물을 곱하는 유물 앞에 두면 더 세다.
+ * c: kind(fire·zap·frost·burn·overload·echo) · tick(지속 피해인가) · burning · chilled · boss · fullHp · reaction · villagers · run
+ * 나머지 훅: onAcquire/onRemove(api), onWaveEnd(run) → 받는 이번 판 금화, flag(엔진이 읽는 특수 규칙: noFalloff·echo)
+ */
+export const RELIC_SLOTS = 5;
+export const RELICS = {
+  ember: { name: '불씨 반지', price: 6, col: '#ff9a4a', desc: '불붙은 적에게 맞히는 마법 피해 +12',
+    art: ['....#....', '...#h#...', '....#....', '..#####..', '.##...##.', '.#.....#.', '.##...##.', '..#####..', '.........'],
+    mod: (c) => (!c.tick && c.burning ? { add: 12 } : null) },
+  hunter: { name: '사냥꾼의 표식', price: 7, col: '#e8d9a8', desc: '이번 웨이브에 쓰러뜨린 적마다 마법 피해 +2',
+    art: ['..#####..', '.#.....#.', '#..###..#', '#..#h#..#', '#..###..#', '.#.....#.', '..#####..', '.........', '.........'],
+    mod: (c) => (!c.tick && c.run.waveKills ? { add: 2 * c.run.waveKills } : null) },
+  mason: { name: '석공의 망치', price: 6, col: '#d9b072', desc: '돌 블록을 세울 때마다 다음 화염구 피해 +3 (쏘면 처음부터)',
+    art: ['.#####...', '.#hhh##..', '.#####...', '...#.....', '...#.....', '...#.....', '...#.....', '...#.....', '.........'],
+    mod: (c) => (c.kind === 'fire' && c.run.mason ? { add: 3 * c.run.mason } : null) },
+  storm: { name: '폭풍 병', price: 8, col: '#ffcf5a', desc: '과부하 피해 ×2',
+    art: ['...###...', '....#....', '...#.#...', '..#.h.#..', '.#..h..#.', '.#.h...#.', '.#..h..#.', '..#####..', '.........'],
+    mod: (c) => (c.kind === 'overload' ? { mul: 2 } : null) },
+  frostheart: { name: '서리 심장', price: 8, col: '#9be8ff', desc: '느려진 적에게 맞히는 마법 피해 ×1.4',
+    art: ['.##...##.', '#hh#.#..#', '#h..#...#', '#.......#', '.#.....#.', '..#...#..', '...#.#...', '....#....', '.........'],
+    mod: (c) => (c.chilled ? { mul: 1.4 } : null) },
+  giant: { name: '거인 사냥꾼', price: 7, col: '#ff6a4d', desc: '보스에게 맞히는 마법 피해 ×2',
+    art: ['..#####..', '.#######.', '##..#..##', '#h..#..h#', '#########', '.#######.', '.#.#.#.#.', '.........', '.........'],
+    mod: (c) => (c.boss ? { mul: 2 } : null) },
+  first: { name: '선제 일격', price: 7, col: '#f4ecdc', desc: '체력이 가득한 적에게 맞히는 마법 피해 ×1.5',
+    art: ['........#', '.......#h', '......#h.', '.....#h..', '#...#h...', '.#.#h....', '..#......', '.#.#.....', '#...#....'],
+    mod: (c) => (c.fullHp && !c.tick ? { mul: 1.5 } : null) },
+  lantern: { name: '마을의 등불', price: 8, col: '#ffd27a', desc: '살아 있는 마을 사람 1명마다 마법 피해 ×1.05',
+    art: ['...###...', '..#...#..', '.#######.', '.#hhhhh#.', '.#hh#hh#.', '.#hhhhh#.', '.#######.', '...#.#...', '.........'],
+    mod: (c) => (c.villagers ? { mul: Math.pow(1.05, c.villagers) } : null) },
+  glass: { name: '유리 지팡이', price: 9, col: '#bfefff', desc: '모든 마법 피해 ×1.5. 대신 마법사 최대 체력 -30%',
+    art: ['.......#h', '......#h#', '.....###.', '....#....', '...#.....', '..#......', '.#.......', '#........', '.........'],
+    mod: () => ({ mul: 1.5 }), onAcquire: (api) => api.scaleWizardHp(0.7), onRemove: (api) => api.scaleWizardHp(1 / 0.7) },
+  chain: { name: '연쇄 부적', price: 7, col: '#7fe7ff', desc: '번개가 옮겨 가도 피해가 줄지 않는다', flag: 'noFalloff',
+    art: ['.##......', '#..#.....', '#..##....', '.####....', '...####..', '....##..#', '....#..#.', '.....##..', '.........'] },
+  echo: { name: '메아리 불꽃', price: 8, col: '#ff7a2f', desc: '화염구가 터지면 30% 확률로 같은 자리에서 절반 피해로 한 번 더', flag: 'echo',
+    art: ['..#...#..', '.##..##..', '.#h#.#h#.', '#hh##hh#.', '#hh##hh#.', '.##..##..', '.........', '.........', '.........'] },
+  greed: { name: '탐욕의 주머니', price: 5, col: '#f2d26a', desc: '웨이브가 끝날 때 남은 이번 판 금화 5마다 +1 (최대 +5)',
+    art: ['...#.#...', '....#....', '..#####..', '.#hhhhh#.', '#hh###hh#', '#hh#hhhh#', '#hhhh#hh#', '.#######.', '.........'],
+    onWaveEnd: (run) => Math.min(5, Math.floor(run.purse / 5)) },
+};
+
+/** 웨이브 사이 상점. 유물 offers.relics개, 증강 offers.augments개를 보여 준다. 증강 값은 augPrice(card), 판 값은 유물 값의 절반 */
+export const SHOP = {
+  offers: { relics: 2, augments: 2 },
+  rerollBase: 2, rerollStep: 1, waveBonus: 4,
+  augPrice: (c) => (c.key.startsWith('new-') ? 6 : c.key.startsWith('up-') ? 5 : c.key.startsWith('ally-') ? 7 : 4),
+};
