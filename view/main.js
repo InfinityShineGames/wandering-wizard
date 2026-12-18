@@ -202,7 +202,7 @@ const scrX = (o) => o.x - o.z;
 const POOF_H = ['#3a2408', '#8a5a18', '#d8a838', '#f2d26a', '#fff2b0', '#ffffff'];
 
 /* ---------- 개체 그림(엔진의 개체 하나 = 뷰의 그림 하나, id로 잇는다) ---------- */
-const AV = new Map(); let player = null;
+const AV = new Map(); let player = null, wizSex = new URLSearchParams(location.search).get('wizard') === 'f' ? 'f' : 'm';
 function mesh(geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; }
 const TD = 32, boxCache = new Map(), GOLD = ['#3a2408', '#6e4610', '#a8741c', '#d8a838', '#f2d26a', '#fff2b0'];
 const hueTo = (h, t, a) => { const d = ((t - h + 1.5) % 1) - .5; return (h + d * a + 1) % 1; };
@@ -271,25 +271,104 @@ function limb(e, parent, key, segs, paint) {
   });
   const end = new THREE.Group(); end.position.y = -(segs[segs.length - 1][1] - 1); end.rotation.x = -net; j.add(end); return end;
 }
+/* 텍셀 단위 모델을 짓는 도구: 관절(at) · 모서리 두 점으로 놓는 상자(box) · 카드(card). 키는 모델 키 k로 묶여 같은 모양끼리 텍스처를 나눈다 */
+function modelKit(e, k) {
+  const at = (par, x, y, z, rx = 0, ry = 0, rz = 0) => { const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.set(rx, ry, rz); par.add(p); return p; };
+  const box = (par, key, f0, t0, paint) => { const m = part(e, ubx(k + key, t0[0] - f0[0], t0[1] - f0[1], t0[2] - f0[2], paint), (f0[0] + t0[0]) / 2, (f0[1] + t0[1]) / 2, (f0[2] + t0[2]) / 2); par.add(m); return m; };
+  const card = (par, key, w, h, paint, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = cardPart(e, pcard(k + key, w, h, paint), x, y, z); m.rotation.set(rx, ry, rz); par.add(m); return m; };
+  return { at, box, card };
+}
+/* 모델의 가장 낮은 점이 땅(y=0)에 닿게 줄인 묶음들을 함께 올린다 */
+function toGround(root, ...Ws) { root.updateMatrixWorld(true); const y = new THREE.Box3().setFromObject(root).min.y; for (const W of Ws) W.position.y -= y / W.parent.getWorldScale(new THREE.Vector3()).y; }
 const SHIRTS = [0xc0392b, 0x2e86c1, 0xd4ac0d, 0x27ae60, 0x8e44ad, 0xd35400, 0x7f8c8d, 0xd8d0bc], SKINS_ = [0xf1c9a5, 0xd9a47c, 0xa8754f], HAIRS = [0x2b1d14, 0x6b4423, 0xc9a35a, 0x1a1a1a], WOLFC = [0x6f6a66, 0x5d5853, 0x8a847c, 0x4e4a47, 0x9a948b];
+/* 사람(3dixel 규칙): 텍셀 하나 = 1단위, 1/15로 줄여 놓는다(bs 0.85에서 텍셀 하나가 렌더 픽셀 약 1.8개). 키 17단위.
+   다리(장화 · 발) · 몸통(허리띠) · 팔(손) · 머리 5×5×5. 역할마다 다르다 — 마을 사람: 머리 모양 넷(짧은 머리 · 긴 머리 · 밀짚모자 · 두건과 앞치마)과 쇠스랑,
+   궁수: 두건 · 망토 · 등 화살통 · 활(카드), 기사: 투구(눈 틈 · 볏) · 갑옷과 겉옷 · 어깨받이 · 방패 · 칼(날은 엇갈린 카드 두 장).
+   게임이 흔드는 관절(L · R · AL · AR)과 휘두르는 오른팔은 그대로 */
 function humanMesh(e, D) {
-  const sh = D && D.shirt || SHIRTS[R() * SHIRTS.length | 0], sk = SKINS_[R() * 3 | 0], hr = D && D.hair || HAIRS[R() * 4 | 0], S = rampOf(sh), K = rampOf(sk), Hh = rampOf(hr), Pn = rampOf(0x3b3a4a), Bt = rampOf(0x4a2e1c), Wd = rampOf(0x8a6a44), k = `${sh}${sk}${hr}`;
-  const leg = pbox('hl' + k, .13, .42, .15, (f, x, y, fw, fh) => { if (f === 'ny') return Bt[0]; if (f === 'py') return Pn[3]; if (y >= fh - 3) return Bt[y === fh - 3 ? 3 : bnd(f, y - (fh - 3), 3, 6) - 1]; const i = bnd(f, y, fh - 3, 6); return Pn[f === 'pz' && x === (fw >> 1) ? i - 1 : i]; }, -.21);
-  const body = pbox('hb' + k, .4, .48, .25, (f, x, y, fw, fh) => {
-    const mid = (fw - 1) / 2; if (f === 'py') return Math.abs(x - mid) < 2 && y > 1 && y < fh - 2 ? K[3] : S[4]; if (f === 'ny') return S[1];
-    if (y >= fh - 3 && y < fh - 1) return f === 'pz' && Math.abs(x - mid) < 1 ? GOLD[4] : Bt[y === fh - 3 ? 3 : 2]; const i = bnd(f, y, fh, 6);
-    if (f === 'pz') { if (y <= 1 && Math.abs(x - mid) <= 1.6 - y) return K[3]; if (Math.abs(x - mid) < .6 && y > 2 && y % 3 === 0) return S[Math.min(5, i + 2)]; }
-    if ((f === 'pz' || f === 'nz') && (x === 2 || x === fw - 3) && y > 1) return S[i - 1]; return S[y === 0 ? i - 1 : i];
-  });
-  const arm = pbox('ha' + k, .1, .42, .12, (f, x, y, fw, fh) => { if (f === 'ny' || y >= fh - 3) return K[f === 'ny' ? 2 : bnd(f, y - (fh - 3), 3, 6)]; if (y === fh - 4) return S[1]; return S[bnd(f, y, fh - 3, 6)]; }, -.2);
-  const head = pbox('hh' + k, .26, .26, .26, (f, x, y, fw, fh) => {
-    if (f === 'py') return Hh[(x + y) % 3 ? 4 : 3]; if (f === 'nz') return Hh[y === fh - 1 ? 2 : bnd(f, y, fh, 6)]; if (f === 'ny') return K[1];
-    if (f === 'pz') { if (y < 2) return Hh[y ? 3 : 4]; if (y === 3 && (x === 2 || x === 5)) return '#1a1420'; if (y === 2 && (x === 2 || x === 5)) return Hh[2]; if (y === 6 && (x === 3 || x === 4)) return K[1]; if (y === 4 && (x === 1 || x === 6)) return K[5]; return K[y > 4 ? 3 : 4]; }
-    const fz = fzOf(f, x, fw); if (y < 3 || (fz >= fw - 2 && y < 6)) return Hh[bnd(f, y, fh, 6)]; if (y === 4 && fz === 4) return K[2]; return K[bnd(f, y, fh, 6) + (fz === 0 ? 1 : 0)];
-  });
-  const tool = pbox('ht', .04, .04, .9, (f, x, y) => Wd[(x + y) % 5 === 0 ? 2 : 3]);
-  const g = new THREE.Group(), L = part(e, leg, -.1, .42, 0), Rr = part(e, leg, .1, .42, 0), AL = part(e, arm, -.26, .88, 0), AR = part(e, arm, .26, .88, 0), T = part(e, tool, 0, -.38, .2); AR.add(T);
-  g.add(L, Rr, part(e, body, 0, .66, 0), AL, AR, part(e, head, 0, 1.03, 0)); e.parts = { L, R: Rr, AL, AR }; return g;
+  const role = D && D.ai || 'villager', knight = role === 'knight', archer = role === 'archer';
+  const sh = D && D.shirt || SHIRTS[R() * SHIRTS.length | 0], sk = SKINS_[R() * 3 | 0], hr = D && D.hair || HAIRS[R() * 4 | 0], style = role === 'villager' ? R() * 4 | 0 : 0;
+  const k = `h${role}${sh}${sk}${hr}${style}`, S = 1 / 15;
+  const Sh = rampOf(sh), K = rampOf(sk), Hh = rampOf(hr), Pn = rampOf(knight ? 0x5a616e : 0x3b3a4a), Bt = rampOf(knight ? 0x3e434c : 0x4a2e1c), Wd = rampOf(0x8a6a44), ST = rampOf(0x8a929e), TB = rampOf(0x8a2a34);
+  const HD = rampOf(new THREE.Color(sh).multiplyScalar(.72).getHex()), AP = rampOf(0xd8cfb8), STRAW = rampOf(0xd8b060), KER = rampOf(0xb8483a), EYE = '#1a1420';
+  const tex = (region) => (f, x, y, fw, fh) => { const P = at3(f, x, y, fw, fh), r = region(f, P[0], P[1], P[2], x, y, fw, fh); return typeof r === 'string' ? r : r[0][clamp(r[1] + ltone(f, P[1]), 0, r[0].length - 1)]; };
+  const mid = (X) => Math.abs(X - .5) < .3;
+  /* 머리 앞면 5×5: 0줄 머리카락(두건 · 투구), 1줄 이마와 눈썹(1 · 3열), 2줄 눈, 3줄 코 그늘, 4줄 입 */
+  const headR = (f, X, Y, Z, x, y, fw) => {
+    if (knight) {
+      if (f === 'pz') { if (y === 2 && x >= 1 && x <= 3) return EYE; if (y === 3 && (x === 1 || x === 3)) return [ST, 1]; if (x === 2 && y <= 1) return [ST, 4]; }
+      return [ST, f === 'py' ? 1 : 2];
+    }
+    if (f === 'ny') return [K, 2];
+    if (f === 'py') return archer ? [HD, 3] : [Hh, 2];
+    if (f === 'nz') return archer ? [HD, 3] : Y < .25 && style !== 1 ? [K, 2] : [Hh, 3];
+    if (f === 'pz') {
+      if (y === 0) return archer ? [HD, 4] : [Hh, 4];
+      if (archer && (x === 0 || x === fw - 1)) return [HD, 3];
+      if (y === 1) return x === 0 || x === fw - 1 ? [Hh, 3] : x === 1 || x === 3 ? [Hh, 2] : [K, 4];
+      if (y === 2 && (x === 1 || x === 3)) return EYE;
+      if ((y === 3 && x === 2) || (y === 4 && x === 2)) return [K, y === 4 ? 2 : 3];
+      return [K, 4];
+    }
+    const fz = fzOf(f, x, fw); /* 옆면: 0열이 앞 */
+    if (archer) return fz === 0 && y >= 1 ? [K, 3] : [HD, 3];
+    if (y <= 1 || fz >= fw - 2 || (style === 1 && fz >= 2)) return [Hh, 3];
+    return fz === 2 && y === 2 ? [K, 2] : [K, 3];
+  };
+  const torsoR = (f, X, Y, Z, x, y, fw, fh) => {
+    if (knight) {
+      if ((f === 'pz' || f === 'nz') && mid(X)) return f === 'pz' && y === 1 ? GOLD[4] : [TB, y === 0 ? 4 : 3];
+      return y === fh - 2 ? [Bt, 3] : [ST, 2];
+    }
+    if (y === fh - 2) return f === 'pz' && mid(X) && x === fw >> 1 ? GOLD[3] : [Bt, 3];
+    if (f === 'py') return mid(X) && Math.abs(Z - .5) < .4 ? [K, 3] : [Sh, 3];
+    if (f === 'pz' && y === 0 && mid(X)) return [K, 3];
+    if (style === 3 && f === 'pz' && y >= 1) return [AP, 3];
+    if ((f === 'pz' || f === 'nz') && (x === 0 || x === fw - 1)) return [Sh, 2];
+    return [Sh, 3];
+  };
+  const legR = (f, X, Y, Z, x, y, fw, fh) => (y >= fh - 2 ? [Bt, y === fh - 2 ? 3 : 2] : knight && y === 2 && f === 'pz' ? [ST, 4] : [Pn, 3]);
+  const armR = (f, X, Y, Z, x, y, fw, fh) => (y >= fh - 1 ? (knight ? [ST, 1] : [K, 3]) : knight ? [ST, 2] : y === fh - 2 ? [Sh, 2] : [Sh, 3]);
+  const flat = (rp, i) => tex(() => [rp, i]);
+
+  const g = new THREE.Group(), W = new THREE.Group(); W.scale.setScalar(S); g.add(W);
+  const { at, box, card } = modelKit(e, k);
+  /* 다리 · 몸통 · 머리. 다리와 팔은 몸통 옆면과 같은 평면에 놓이지 않게 0.01씩 비킨다 */
+  const L = at(W, -.99, 6, 0), Rr = at(W, .99, 6, 0);
+  for (const h of [L, Rr]) { box(h, 'lg', [-1, -5.5, -1], [1, .5, 1], tex(legR)); box(h, 'ft', [-1.01, -6.5, -1.01], [1.01, -5.5, 2.01], flat(Bt, 2)); }
+  box(W, 'tr', [-2, 6, -1.5], [2, 11, 1.5], tex(torsoR));
+  box(W, 'hd', [-2.5, 11, -2.5], [2.5, 16, 2.5], tex(headR));
+  const AL = at(W, -3.01, 10.5, 0), AR = at(W, 3.01, 10.5, 0);
+  for (const a of [AL, AR]) box(a, 'ar', [-1, -5, -1], [1, 1, 1], tex(armR));
+  if (knight) {
+    /* 볏 · 어깨받이 · 방패(왼팔 바깥, 앞면에 문장) · 칼(오른손에서 앞으로) */
+    box(at(W, 0, 16, 0, -.2), 'cr', [-.5, 0, -2], [.5, 2, 2], tex((f, X, Y) => [TB, Y > .5 ? 4 : 3]));
+    for (const a of [AL, AR]) box(a, 'pd', [-1.5, -.5, -1.5], [1.5, 1.5, 1.5], tex((f, X, Y) => [ST, Y < .4 ? 1 : 2]));
+    box(AL, 'sd', [-2.3, -5, -2], [-1.3, 0, 2], tex((f, X, Y, Z, x, y, fw, fh) => {
+      if (f !== 'nx') return [Wd, 2]; if (x === 0 || y === 0 || x === fw - 1 || y === fh - 1) return [ST, 3];
+      return x === fw >> 1 || y === 2 ? GOLD[4] : [TB, 3];
+    }));
+    box(AR, 'sg', [-.5, -5, -1], [.5, -4, 1], flat(Bt, 2)); box(AR, 'sc', [-1.5, -5, 1], [1.5, -4, 2], tex(() => [ST, 1]));
+    const blade = (x, y, w, h) => (y === h - 1 ? ST[4] : y === 0 ? ST[1] : ST[3]);
+    card(AR, 'bl', 1, 7, blade, 0, -4.5, 5.5, -PI / 2); card(AR, 'bv', 1, 7, blade, 0, -4.5, 5.5, -PI / 2, PI / 2);
+  } else if (archer) {
+    /* 두건 끝 · 망토 · 화살통(등, 비스듬히) · 활(왼손, 옆에서 보이는 카드) */
+    box(W, 'ht', [-1.5, 13, -3.5], [1.5, 16, -2.5], flat(HD, 3));
+    card(W, 'cp', 4, 5, (x, y, w, h) => (y === h - 1 && (x === 0 || x === w - 1) ? null : HD[y === 0 ? 3 : 2]), 0, 8.5, -1.53);
+    const q = at(W, 0, 9.5, -2.5, 0, 0, .35); box(q, 'qv', [-1, -2.5, -1], [1, 2.5, 1], tex((f, X, Y) => [Bt, Y > .8 ? 2 : 3]));
+    const fl = (x, y) => (y === 0 ? (x ? '#e8e0cc' : '#c0392b') : Wd[3]);
+    card(q, 'qa', 2, 2, fl, 0, 3.5, 0); card(q, 'qb', 2, 2, fl, 0, 3.5, 0, 0, PI / 2);
+    card(AL, 'bw', 3, 9, (x, y, w, h) => { const e2 = Math.min(y, h - 1 - y), c = e2 >= 3 ? 0 : e2 >= 1 ? 1 : 2; return x === c ? Wd[e2 >= 3 ? 4 : 3] : x === 2 && y > 0 && y < h - 1 ? '#d8d0bc' : null; }, 0, -4.5, 1.2, 0, PI / 2);
+  } else {
+    /* 머리 모양 넷 · 쇠스랑(자루 · 가로대 · 갈퀴 두 가닥) */
+    if (style === 0 || style === 1) box(W, 'hc', [-2.5, 16, -2.5], [2.5, 17, 2.5], tex((f, X, Y, Z) => [Hh, f === 'py' ? 2 : 1 + (Z > .8 ? 1 : 0)]));
+    if (style === 1) box(W, 'hb', [-2.5, 10, -3.5], [2.5, 17, -2.5], tex((f, X, Y) => [Hh, Y < .15 ? 1 : 2]));
+    if (style === 2) { box(W, 'sb', [-3.5, 16, -3.5], [3.5, 17, 3.5], tex((f, X, Y, Z, x, y) => [STRAW, (x + y) % 3 ? 3 : 2])); box(W, 'sw', [-2, 17, -2], [2, 19, 2], tex((f, X, Y) => (f !== 'py' && Y < .5 ? [KER, 3] : [STRAW, 3]))); }
+    if (style === 3) { box(W, 'kc', [-2.5, 16, -2.5], [2.5, 17, 2.5], tex(() => [KER, 3])); box(W, 'kk', [-.5, 14.5, -3.5], [.5, 15.5, -2.5], flat(KER, 2)); }
+    box(AR, 'pf', [-.5, -5, -2], [.5, -4, 8], tex((f, X, Y, Z, x, y) => [Wd, (x + y) % 4 ? 3 : 2])); box(AR, 'pc', [-1.5, -5, 8], [1.5, -4, 9], tex(() => [ST, 2]));
+    card(AR, 'pt', 3, 3, (x, y) => (x === 1 ? null : ST[y === 2 ? 3 : 2]), 0, -4.5, 10.5, -PI / 2);
+  }
+  toGround(g, W); e.parts = { L, R: Rr, AL, AR }; return g;
 }
 /* 늑대(3dixel 규칙): 텍셀 하나 = 1단위, 모델은 1/15로 줄여 놓는다(bs 0.82에서 텍셀 하나가 렌더 픽셀 약 1.75개).
    몸은 가슴과 엉덩이 두 상자(엉덩이를 뒤로 낮춰 등선이 기운다), 머리는 몸 앞에 — 두개골 · 주둥이 · 아래턱.
@@ -339,9 +418,7 @@ function wolfMesh(e, D) {
   };
 
   const g = new THREE.Group(), W = new THREE.Group(); W.scale.setScalar(S); g.add(W);
-  const at = (par, x, y, z, rx = 0, ry = 0, rz = 0) => { const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.set(rx, ry, rz); par.add(p); return p; };
-  const box = (par, key, f0, t0, paint) => { const w = t0[0] - f0[0], h = t0[1] - f0[1], d = t0[2] - f0[2]; const m = part(e, ubx(k + key, w, h, d, paint), (f0[0] + t0[0]) / 2, (f0[1] + t0[1]) / 2, (f0[2] + t0[2]) / 2); par.add(m); return m; };
-  const card = (par, key, w, h, paint, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = cardPart(e, pcard(k + key, w, h, paint), x, y, z); m.rotation.set(rx, ry, rz); par.add(m); return m; };
+  const { at, box, card } = modelKit(e, k);
 
   /* 몸: 가슴(깊고 좁다) + 엉덩이(뒤로 0.12rad 낮춤, 가슴보다 0.5 낮아 어깨가 솟는다. 가슴과 옆면이 겹치지 않게 0.01 넓다) + 목 */
   box(W, 'ch', [-2.5, 4, 0], [2.5, 10, 7], fur('z', 1, bodyR(false)));
@@ -374,30 +451,77 @@ function wolfMesh(e, D) {
   /* 꼬리: 엉덩이 뒤 위에서 뒤로 나와 처진다. 가운데 마디가 굵다(술) */
   const Tl = at(W, 0, 8.2, -6.6); limb(e, at(Tl, 0, 0, 0, PI / 2 - .75), k + 'tl', [[2, 3, 2, 0], [3, 4, 3, -.3], [2, 2, 2, -.15]], tailR);
   /* 발이 땅(y=0)에 닿게 올린다 */
-  W.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(W); W.position.y = -bb.min.y;
+  toGround(g, W);
   e.parts = { legs, Tl }; return g;
 }
-function wizardMesh(e) {
-  const Rb = rampOf(0x2f4fb5), Hh = rampOf(0x5b2a86), K = rampOf(0xf1c9a5), B = rampOf(0xd8d8e4), Wd = rampOf(0x8a6a44), G_ = GOLD;
-  const low = pbox('wl', .5, .56, .42, (f, x, y, fw, fh) => {
-    if (f === 'ny') return Rb[1]; if (f === 'py') return Rb[4]; if (y >= fh - 2) return G_[y === fh - 1 ? 2 : 4]; const i = bnd(f, y, fh, 6);
-    if (f === 'pz' && Math.abs(x - (fw - 1) / 2) < .6) return Rb[i - 1]; if ((x * 7 + y * 13) % 29 === 0 && y > 1 && y < fh - 3) return G_[4]; if ((f === 'pz' || f === 'nz') && x % 5 === 2) return Rb[i - 1]; return Rb[i];
-  });
-  const up = pbox('wu', .4, .38, .32, (f, x, y, fw, fh) => { if (f === 'py') return Rb[3]; if (f !== 'ny' && y >= fh - 2) return G_[y === fh - 2 ? 4 : 3]; if (f === 'pz' && y < 3 && Math.abs(x - (fw - 1) / 2) < 2.2 - y * .7) return B[4]; return Rb[bnd(f, y, fh, 6)]; });
-  const sleeve = pbox('ws', .12, .36, .14, (f, x, y, fw, fh) => { if (f === 'ny' || y >= fh - 2) return K[3]; if (y === fh - 3) return G_[3]; return Rb[bnd(f, y, fh - 3, 6)]; }, -.18);
-  const head = pbox('wh', .26, .26, .26, (f, x, y, fw, fh) => {
-    if (f === 'pz') { if (y === 3 && (x === 2 || x === 5)) return '#1a1420'; if (y === 2 && x >= 1 && x <= 6 && x !== 3 && x !== 4) return B[5]; if (y >= 5) return B[(x + y) % 2 ? 3 : 4]; if (y === 4 && (x < 2 || x > 5)) return B[4]; return K[y === 4 ? 3 : 4]; }
-    if (f === 'py') return Hh[2]; if (f === 'nz') return B[bnd(f, y, fh, 6)]; if (f === 'ny') return B[3]; const fz = fzOf(f, x, fw); if (fz >= fw - 3 || (fz <= 1 && y >= 4)) return B[bnd(f, y, fh, 6)]; return K[bnd(f, y, fh, 6)];
-  });
-  const beard = pbox('wb', .16, .14, .06, (f, x, y) => B[(x + y) % 2 ? 3 : 4 - (y > 2 ? 1 : 0)]);
-  const brim = pbox('wr', .46, .05, .46, (f, x, y) => (f === 'py' ? Hh[(x * 3 + y) % 7 === 0 ? 2 : 3] : Hh[1]));
-  const h1 = pbox('w1', .3, .2, .3, (f, x, y, fw, fh) => (f !== 'py' && f !== 'ny' && y >= fh - 2 ? G_[y === fh - 2 ? 4 : 3] : Hh[bnd(f, y, fh, 6)]));
-  const h2 = pbox('w2', .2, .18, .2, (f, x, y, fw, fh) => Hh[bnd(f, y, fh, 6)]), h3 = pbox('w3', .12, .16, .12, (f, x, y, fw, fh) => (y < 1 ? G_[4] : Hh[bnd(f, y, fh, 6)]));
-  const st = pbox('wst', .05, 1.55, .05, (f, x, y, fw, fh) => Wd[clamp(bnd(f, y, fh, 6) - (y % 6 === 0 ? 1 : 0), 1, 5)]);
-  const g = new THREE.Group(), low_ = part(e, low, 0, .28, 0), H3 = part(e, h3, 0, 1.69, -.05); H3.rotation.x = -.25;
-  const staff = new THREE.Group(); staff.position.set(.34, 0, .1); const orbMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); staff.add(part(e, st, 0, .78, 0), mesh(new THREE.SphereGeometry(.09, 8, 6), orbMat, 0, 1.6, 0));
-  g.add(low_, part(e, up, 0, .75, 0), part(e, sleeve, -.26, .92, 0), part(e, sleeve, .26, .92, .02), part(e, head, 0, 1.07, 0), part(e, beard, 0, .9, .15), part(e, brim, 0, 1.225, 0), part(e, h1, 0, 1.35, 0), part(e, h2, 0, 1.52, -.02), H3, staff);
-  e.parts = { staff, Rb: low_ }; e.orb = orbMat; return g;
+/* 마법사(3dixel 규칙): 텍셀 하나 = 1단위, 1/15로 줄여 놓는다(bs 0.9에서 텍셀 하나가 렌더 픽셀 약 1.9개). 성별 sex: 'm' | 'f'.
+   로브는 몸통 아래에 심 상자 + 둘레 판 넷을 아래로 벌려 치마처럼 퍼진다(여자가 더 퍼진다). 소매는 끝이 넓은 종 소매, 모자는 챙 + 세 단(위로 갈수록 뒤로 꺾임).
+   남자: 넓은 어깨, 흰 눈썹 · 콧수염 · 가슴까지 오는 수염(끝이 뾰족). 여자: 좁은 어깨와 허리띠, 등까지 오는 적갈색 머리와 얼굴 옆 머리, 속눈썹 · 입술, 모자 띠는 분홍.
+   게임이 쓰는 것: parts.staff(지팡이, rotation.x로 휘두름 · visible), parts.Rb(몸 흔들림 — position.y), parts.hat(자는 자세에서 얼굴을 덮음), e.orb(지팡이 보석 색) */
+function wizardMesh(e, sex = 'm') {
+  const fem = sex === 'f', k = 'wz' + sex, S = 1 / 15;
+  const Rb_ = rampOf(0x2f4fb5), Hh = rampOf(0x4a2470), K = rampOf(fem ? 0xf4d0b0 : 0xf1c9a5), B = rampOf(0xd8d8e4), HR = rampOf(0x8a3a24), Wd = rampOf(0x8a6a44), G_ = GOLD, BAND = fem ? rampOf(0xc04a6a) : G_, EYE = '#1a1420';
+  const tex = (region) => (f, x, y, fw, fh) => { const P = at3(f, x, y, fw, fh), r = region(f, P[0], P[1], P[2], x, y, fw, fh); return typeof r === 'string' ? r : r[0][clamp(r[1] + ltone(f, P[1]), 0, r[0].length - 1)]; };
+  const { at, box, card } = modelKit(e, k);
+  const g = new THREE.Group(), Rb = new THREE.Group(), Wb = new THREE.Group(), Ws = new THREE.Group(); Wb.scale.setScalar(S); Ws.scale.setScalar(S); Rb.add(Wb); g.add(Rb, Ws);
+  /* 로브: 심 상자 + 앞뒤 판(벌림은 rotation.x) · 옆 판(rotation.z). 옆 판은 윗면이 앞뒤 판과 겹치지 않게 0.01 낮다. 밑단 두 줄은 금색 */
+  const fl = fem ? .2 : .12, hem = (f, X, Y, Z, x, y, fw, fh) => (f !== 'py' && f !== 'ny' && y >= fh - 2 ? (y === fh - 1 ? G_[2] : G_[4]) : [Rb_, (x * 5 + y * 3) % 11 === 0 ? 2 : 3]);
+  box(Wb, 'rc', [-2, 0, -1.5], [2, 8, 1.5], tex(() => [Rb_, 1]));
+  box(at(Wb, 0, 8, 1.5, -fl), 'rf', [-3, -8, 0], [3, 0, 1], tex(hem)); box(at(Wb, 0, 8, -1.5, fl), 'rb', [-3, -8, -1], [3, 0, 0], tex(hem));
+  for (const s of [-1, 1]) box(at(Wb, s * 2.5, 7.99, 0, 0, 0, s * fl), 'rs', [s < 0 ? -1 : 0, -8, -2.5], [s < 0 ? 0 : 1, 0, 2.5], tex(hem));
+  /* 몸통: 남자 5폭, 여자 4폭에 허리띠. 앞 가운데 금 단추 줄, 목은 흰 옷깃 */
+  const tw = fem ? 4 : 5, th = tw / 2;
+  box(Wb, 'up', [-th, 8, -1.5], [th, 13, 1.5], tex((f, X, Y, Z, x, y, fw, fh) => {
+    if (fem && y === fh - 1 && f !== 'py') return f === 'pz' && x === fw >> 1 ? G_[4] : BAND[3];
+    if (f === 'py') return Math.abs(X - .5) < .3 && Math.abs(Z - .5) < .4 ? [K, 3] : [Rb_, 4];
+    if (f === 'pz' && y === 0 && Math.abs(X - .5) < .35) return [B, 4];
+    if (f === 'pz' && !fem && x === fw >> 1 && y % 2 === 1) return G_[4];
+    return [Rb_, 3];
+  }));
+  /* 팔: 소매 · 종 소매 끝(밝은 안감) · 손 */
+  for (const s of [-1, 1]) {
+    const a = at(Wb, s * (th + 1.01), 12.5, 0);
+    box(a, 'sl', [-1, -5, -1.5], [1, 1, 1.5], tex(() => [Rb_, 3]));
+    box(a, 'sc', [-1.5, -6, -2], [1.5, -4, 2], tex((f, X, Y) => (f === 'ny' ? [Rb_, 0] : Y < .5 ? G_[3] : [Rb_, 3])));
+    box(a, 'hn', [-.5, -7, -.5], [.5, -6, .5], tex(() => [K, 3]));
+  }
+  /* 머리 5×5×5. 앞면: 0줄 머리카락, 1줄 눈썹(남자 흰색), 2줄 눈(여자는 바깥 끝이 속눈썹), 3 · 4줄 남자는 콧수염 · 수염, 여자는 코 그늘 · 입술 */
+  box(Wb, 'hd', [-2.5, 13, -2.5], [2.5, 18, 2.5], tex((f, X, Y, Z, x, y, fw) => {
+    const hair = fem ? HR : B;
+    if (f === 'py') return [hair, 3]; if (f === 'nz') return [hair, 3]; if (f === 'ny') return [K, 2];
+    if (f === 'pz') {
+      if (y === 0) return [hair, 4];
+      if (y === 1) return fem ? (x === 0 || x === fw - 1 ? [hair, 3] : [K, 4]) : x === 2 ? [K, 4] : [B, 5];
+      if (y === 2) return x === 1 || x === 3 ? EYE : fem && (x === 0 || x === fw - 1) ? [hair, 3] : [K, 4];
+      if (fem) return y === 4 && x === 2 ? '#c05a6a' : y === 3 && x === 2 ? [K, 3] : x === 0 || x === fw - 1 ? [hair, 3] : [K, 4];
+      return y === 3 ? (x === 2 ? [K, 3] : [B, 4]) : [B, 4];
+    }
+    const fz = fzOf(f, x, fw); if (fz >= 2 || y <= 1 || (!fem && y >= 3)) return [hair, fz >= 3 ? 2 : 3]; return fz === 1 && y === 2 ? [K, 2] : [K, 3];
+  }));
+  if (fem) {
+    /* 등까지 오는 머리(끝이 들쭉날쭉한 카드) · 얼굴 옆 머리 */
+    box(Wb, 'hb', [-2.5, 10, -3.5], [2.5, 18, -2.5], tex((f, X, Y, Z, x, y, fw, fh) => [HR, y === fh - 1 ? 2 : (x + y) % 3 ? 3 : 4]));
+    card(Wb, 'he', 5, 2, (x, y) => (y === 1 && x % 2 ? null : HR[2]), 0, 9, -3.53);
+    for (const s of [-1, 1]) box(Wb, 'hs', [s < 0 ? -3.5 : 2.5, 11, -2.5], [s < 0 ? -2.5 : 3.5, 17, .5], tex((f, X, Y, Z, x, y) => [HR, y % 2 ? 3 : 4]));
+  } else {
+    /* 수염: 턱에서 가슴까지, 끝은 좁고 뾰족하게 */
+    box(Wb, 'bd', [-2, 10, 2.5], [2, 14, 3.5], tex((f, X, Y, Z, x, y) => [B, (x + y) % 3 ? 4 : 3]));
+    box(Wb, 'bp', [-1, 8, 2.5], [1, 10, 3.5], tex(() => [B, 3]));
+  }
+  /* 모자: 머리 위 관절에 붙는다 — 자는 자세에서는 관절을 얼굴 앞으로 옮기고 앞으로 눕혀 얼굴을 덮는다 */
+  const hat = at(Wb, 0, 18, 0); hat.userData = { awake: [new THREE.Vector3(0, 18, 0), 0], sleep: [new THREE.Vector3(0, 15.5, 2.6), PI / 2] };
+  box(hat, 'hr', [-4.5, 0, -4.5], [4.5, 1, 4.5], tex((f, X, Y, Z, x, y) => [Hh, f === 'py' ? ((x * 3 + y) % 7 ? 2 : 1) : 0]));
+  box(hat, 'h1', [-2.5, 1, -2.5], [2.5, 4, 2.5], tex((f, X, Y, Z, x, y, fw, fh) => (f !== 'py' && f !== 'ny' && y === fh - 1 ? BAND[4] : [Hh, 2])));
+  const t2 = at(hat, 0, 4, -.3, -.15); box(t2, 'h2', [-1.5, 0, -1.5], [1.5, 3, 1.5], tex(() => [Hh, 2]));
+  const t3 = at(t2, 0, 3, -.2, fem ? -.3 : -.4); box(t3, 'h3', [-.5, 0, -.5], [.5, 2, .5], tex(() => [Hh, 2]));
+  box(at(t3, 0, 2, 0, fem ? -.3 : -.6), 'h4', [-.5, 0, -.5], [.5, 1, .5], tex(() => (fem ? BAND[4] : G_[4])));
+  /* 지팡이: 오른쪽 소매 앞, 땅에서 22단위. 끝의 보석은 빛을 받지 않는 상자(색은 고른 마법), 나무 갈퀴 두 쌍이 감싼다 */
+  const staff = at(Ws, th + 1.6, 0, 2.6);
+  box(staff, 'st', [-.5, 0, -.5], [.5, 22, .5], tex((f, X, Y, Z, x, y) => [Wd, y % 6 === 0 ? 2 : 3]));
+  const prong = (x, y, w) => (x === 0 || x === w - 1 ? Wd[y === 0 ? 4 : 3] : null);
+  card(staff, 'p1', 4, 3, prong, 0, 23.5, 0); card(staff, 'p2', 4, 3, prong, 0, 23.5, 0, 0, PI / 2);
+  const orbMat = new THREE.MeshBasicMaterial({ color: 0xffffff }), orb = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), orbMat); orb.position.set(0, 24, 0); orb.rotation.set(PI / 4, PI / 4, 0); staff.add(orb);
+  toGround(g, Wb, Ws); e.parts = { staff, Rb, hat }; e.orb = orbMat; return g;
 }
 function denMesh(e) {
   const S = rampOf(0x5a5048, 7), k = 'den', st = (a, b) => ((a * 3 + b) % 5 < 1 ? 1 : 0);
@@ -421,7 +545,7 @@ function boarMesh(e) {
 /** 뷰의 개체 그림 하나(엔진 개체의 사본 + 그림 상태). 마법사는 'wizard' 종류 */
 function makeAV(kind, x, z, face) {
   const e = { kind, x, z, face, ang: face, mats: [], fl: -1, anim: R() * 6, mv: 0, flash: 0, swing: 0, lunge: 0, castT: 0, grow: 1, dead: false, deadT: 0, hp: 1, maxhp: 1, label: '', p0: null, p1: null };
-  if (kind === 'wizard') { e.rig = 'wizard'; e.bs = .9; e.m = wizardMesh(e); e.oh = 1.6; }
+  if (kind === 'wizard') { e.rig = 'wizard'; e.bs = .9; e.m = wizardMesh(e, wizSex); e.oh = 1.6; }
   else { const D = ENEMIES[kind] || ALLIES[kind] || {}; e.rig = D.rig; e.bs = D.bs || .85; e.m = D.rig === 'human' ? humanMesh(e, D) : D.rig === 'wolf' ? wolfMesh(e, D) : D.rig === 'den' ? denMesh(e) : boarMesh(e, D); e.oh = (D.rig === 'human' ? 1.25 : .95) * e.bs / .85; e.enemy = !!ENEMIES[kind]; }
   e.m.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(e.m); return e;
 }
@@ -749,9 +873,14 @@ function horseMesh() {
   const g = new THREE.Group(), legs = [[-.11, .32], [.11, .32], [-.11, -.32], [.11, -.32]].map(([x, z]) => part(e, leg, x, .48, z)), Nk = part(e, neck, 0, .82, .42), Tl = part(e, tail, 0, .68, -.5);
   Nk.rotation.x = .45; Tl.rotation.x = -1; const Hd = part(e, head, 0, 1.04, .62); Hd.rotation.x = .25; g.add(part(e, body, 0, .66, 0), Nk, Hd, part(e, mane, 0, .95, .36), Tl, ...legs); g.userData = { legs, Tl, Hd }; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g;
 }
-// 자는 자세: 모자를 얼굴에 덮는다(모자 조각 넷을 얼굴 앞으로 옮김). 깨면 원래대로
-const HAT_IDX = [6, 7, 8, 9];
-function hatPose(sleep) { const ch = player.m.children; if (!ch[9]) return; const P = sleep ? [[0, 1.07, .2, 1.57], [0, 1.07, .32, 1.57], [0, 1.07, .47, 1.57], [0, 1.07, .6, 1.3]] : [[0, 1.225, 0, 0], [0, 1.35, 0, 0], [0, 1.52, -.02, 0], [0, 1.69, -.05, -.25]]; HAT_IDX.forEach((ix, k) => { const m = ch[ix], p = P[k]; m.position.set(p[0], p[1], p[2]); m.rotation.x = p[3]; }); }
+// 자는 자세: 모자 관절을 얼굴 앞으로 옮겨 얼굴을 덮는다. 깨면 머리 위로
+function hatPose(sleep) { const h = player && player.parts.hat; if (!h) return; const [p, rx] = sleep ? h.userData.sleep : h.userData.awake; h.position.copy(p); h.rotation.x = rx; }
+/* 마법사 성별(뷰의 겉모습 설정 — 설정 창에서 바꾸고, ?wizard=f 로 시작할 수 있다). 바꾸면 지금 마법사 그림을 다시 짓는다 */
+function rebuildWizard() {
+  const e = player; if (!e || e.rig !== 'wizard') return; const old = e.m, vis = e.parts.staff.visible; scene.remove(old); e.mats = []; e.fl = -1;
+  e.m = wizardMesh(e, wizSex); e.m.traverse((o) => { if (o.isMesh) o.castShadow = true; }); e.m.position.copy(old.position); e.m.quaternion.copy(old.quaternion); e.m.scale.copy(old.scale); scene.add(e.m);
+  e.parts.staff.visible = vis; if (e.sleep) hatPose(!lob.wakeT); updBar();
+}
 // 달구지 · 말 · 자는 마법사의 자리와 자세. 카메라 기준(player.x)은 lob.anchor라서, 달려 나갈 때는 카메라가 남는다
 function placeCart() {
   const d = lob.dir, cx = lob.x, cz = LZ + .2; lob.cart.position.set(cx, 0, cz); lob.cart.rotation.y = d > 0 ? PI / 2 : -PI / 2;
@@ -800,8 +929,8 @@ function openSett() { updSett(); $('s-runrow').hidden = !inRun(); if (inRun()) s
 function closeSett() { show('sett', false); setViewPause(false); }
 $('setb').onclick = openSett; $('setb2').onclick = openSett; $('settx').onclick = closeSett;
 $('s-help').onclick = () => { show('sett', false); openHelp(); }; $('s-home').onclick = () => { show('sett', false); viewPause = false; cmd({ cmd: 'to_map' }); };
-function updSett() { $('s-snd').textContent = muted ? '소리 끔' : '소리 켬'; $('s-snd').classList.toggle('on', !muted); $('s-pix').textContent = pixelMode ? '픽셀 켬' : '픽셀 끔'; $('s-pix').classList.toggle('on', pixelMode); }
-$('s-snd').onclick = () => { $('snd').click(); updSett(); }; $('s-pix').onclick = () => { $('pixb').click(); updSett(); }; $('s-fs').onclick = () => fullscreen();
+function updSett() { $('s-wiz').textContent = wizSex === 'f' ? '마법사: 여자' : '마법사: 남자'; $('s-snd').textContent = muted ? '소리 끔' : '소리 켬'; $('s-snd').classList.toggle('on', !muted); $('s-pix').textContent = pixelMode ? '픽셀 켬' : '픽셀 끔'; $('s-pix').classList.toggle('on', pixelMode); }
+$('s-wiz').onclick = () => { wizSex = wizSex === 'f' ? 'm' : 'f'; rebuildWizard(); updSett(); }; $('s-snd').onclick = () => { $('snd').click(); updSett(); }; $('s-pix').onclick = () => { $('pixb').click(); updSett(); }; $('s-fs').onclick = () => fullscreen();
 $('shopb').onclick = () => { renderShop(); show('shop', true); }; $('shopx').onclick = () => { show('shop', false); renderMap(); };
 function unlockRow(id, name, desc, cost) { const has = META_.unl[id]; return `<div class="row2"><div><b>${name}</b><small>${desc}${has ? '' : ' — 해금하면 장착할 수 있다'}</small></div><button data-unl="${id}" ${has || META_.gold < cost ? 'disabled' : ''}>${has ? '해금됨' : cost + ' 금화'}</button></div>`; }
 function renderShop() {
@@ -1080,7 +1209,7 @@ function animate(dt) {
     if (e.rig === 'human') { const P = e.parts; P.L.rotation.x = sw * .7; P.R.rotation.x = -sw * .7; P.AL.rotation.x = -sw * .6; if (e.swing > 0) { e.swing -= dt; P.AR.rotation.x = -2.3 * Math.sin((e.swing / .3) * PI); } else P.AR.rotation.x = sw * .6; }
     else if (e.rig === 'wolf' || e.rig === 'boar') { const P = e.parts; P.legs[0].rotation.x = P.legs[3].rotation.x = sw * .8; P.legs[1].rotation.x = P.legs[2].rotation.x = -sw * .8; P.Tl.rotation.y = Math.sin(e.anim * 1.5) * .4; if (e.lunge > 0) { e.lunge -= dt; const f = Math.sin((e.lunge / .25) * PI) * .35; m.position.x += Math.sin(e.ang) * f; m.position.z += Math.cos(e.ang) * f; } }
     else if (e.rig === 'den') { /* 굴은 움직이지 않는다 */ }
-    else { e.parts.Rb.position.y = .51 + Math.abs(sw) * .03; if (e.castT > 0) { e.castT -= Math.max(dt, .016); e.parts.staff.rotation.x = -Math.sin(Math.max(0, e.castT) / .25 * PI) * .7; } else e.parts.staff.rotation.x = 0; }
+    else { e.parts.Rb.position.y = Math.abs(sw) * .03; if (e.castT > 0) { e.castT -= Math.max(dt, .016); e.parts.staff.rotation.x = -Math.sin(Math.max(0, e.castT) / .25 * PI) * .7; } else e.parts.staff.rotation.x = 0; }
     if (e.burn && dt > 0 && R() < .35) emit(e.x + (R() - .5) * .3, .5 + R() * .6, e.z + (R() - .5) * .3, (R() - .5) * .3, .8 + R(), (R() - .5) * .3, .3 + R() * .3, PC.fire[R() * 4 | 0], -1);
   }
   for (const b of ballV.values()) if (dt > 0) for (let k = 0; k < 3; k++) emit(b.x + (R() - .5) * .15, b.y + (R() - .5) * .15, b.z + (R() - .5) * .15, (R() - .5) * .6, .5 + R(), (R() - .5) * .6, .35 + R() * .3, PC.fire[R() * 4 | 0], -1);
