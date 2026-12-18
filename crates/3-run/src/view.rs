@@ -17,7 +17,7 @@ use wiz_world::actors::Actor;
 
 /// 수를 소수 셋째 자리로(JS `round(v, 3)`).
 pub fn r3(v: f64) -> f64 {
-    round(v * 1000.0) / 1000.0
+    round(v * 1000.0) / 1000.0 // 틀: 메시지에 싣는 소수 자리
 }
 
 /// 훈련 후보 하나(JS `{ kind: 'spell' | 'ally' | 'mana', … }`).

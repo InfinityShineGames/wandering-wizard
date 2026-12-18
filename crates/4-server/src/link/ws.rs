@@ -19,7 +19,7 @@ use tungstenite::Message;
 
 /// 웹소켓 경로.
 pub const WS_PATH: &str = "/ws";
-/// 요청 머리의 최대 길이 — 브라우저의 요청은 이보다 훨씬 작다.
+/// 틀(통로 장치 — 아래 셋도): 요청 머리의 최대 길이 — 브라우저의 요청은 이보다 훨씬 작다.
 const MAX_HEAD: usize = 16 * 1024;
 /// 요청 머리를 기다리는 최대 시간 — 머리를 보내지 않는 연결이 스레드를 붙잡지 않게.
 const HEAD_WAIT: Duration = Duration::from_secs(10);

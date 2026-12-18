@@ -3,17 +3,37 @@
 //! 엔진은 칸만 알고, 3D 뷰는 이 조각이 만든 겉면(기둥마다 쌓인 블록의 자리와 밝기)을 그린다. 2D 뷰로 바꾸면 2D 조각을 꽂는다.
 //! 겉면 한 기둥: `[칸 번호, 재질, 높이, 솟는 중(1/0), 블록마다 밝기…]`. 가까이 가린 기둥을 낮추는 일(시야 자르기)은 카메라를 아는 뷰가 한다.
 //! 밝기는 칸 번호와 층으로 만든 해시(`sin`)라, JS와 비트까지 같게 하려고 플랫폼 libm 대신 순수 Rust `libm::sin`을 쓰고 JS `Math.round`를 따라 한다.
+//! 밝기의 폭과 상한 블록의 어둡기는 겉모습이라 `view/look.json`의 `surface`([`Surface`])에서 받는다.
 
+use serde::Deserialize;
 use serde_json::{json, Value};
 use wiz_base::data::world::World;
 use wiz_world::grid::Cell;
 
-/// 블록 밝기 해시의 수(JS `shadeOf`의 `sin(k × 12.9898 + l × 78.233) × 43758.5453`). 보기용 무늬라 데이터가 아니라 이 조각의 틀이다.
+/// 블록 밝기 해시의 수(JS `hash01`의 `sin(k × 12.9898 + l × 78.233) × 43758.5453`). 틀: 칸 · 층마다 0~1을 내는 흔한 sin 해시.
 const HASH: (f64, f64, f64) = (12.9898, 78.233, 43758.5453);
-/// 밝기 = `SHADE.0 + 해시의 소수 부분 × SHADE.1`(0.8 ~ 1.04).
-const SHADE: (f64, f64) = (0.8, 0.24);
-/// 맨 위 블록이 상했으면 밝기에 곱하는 값.
-const HURT: f64 = 0.6;
+
+/// 겉면 밝기(`view/look.json`의 `surface`): 블록마다 `shade[0] + 해시(0~1) × shade[1]`, 맨 위 블록이 상했으면 × `hurt`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Surface {
+    /// 밝기 `[기본, 폭]`.
+    pub shade: [f64; 2],
+    /// 상한 맨 위 블록에 곱하는 값.
+    pub hurt: f64,
+}
+
+impl Surface {
+    /// `view/look.json` 글자에서 `surface`를 읽는다. 없거나 모양이 틀리면 까닭을 단 글(기본값 없음).
+    pub fn from_look(src: &str) -> Result<Surface, String> {
+        /// look.json에서 읽는 칸.
+        #[derive(Deserialize)]
+        struct Look {
+            /// 겉면 밝기.
+            surface: Surface,
+        }
+        serde_json::from_str::<Look>(src).map(|l| l.surface).map_err(|e| format!("겉모습 오류 — view/look.json surface: {e}"))
+    }
+}
 
 /// JS `Math.round` — 가장 가까운 정수, 반은 +무한 쪽(`floor(x + 0.5)`의 끝자리 오차 없이).
 fn js_round(x: f64) -> f64 {
@@ -25,37 +45,44 @@ fn js_round(x: f64) -> f64 {
     }
 }
 
-/// 소수 셋째 자리로(JS `Math.round(v * 1000) / 1000`).
+/// 소수 셋째 자리로(JS `Math.round(v * 1000) / 1000` — 틀: 메시지에 싣는 소수 자리).
 fn r3(v: f64) -> f64 {
     js_round(v * 1000.0) / 1000.0
 }
 
-/// 칸 `k`의 `l`층 블록 밝기(JS `shadeOf`).
-pub fn shade_of(k: usize, l: u32) -> f64 {
+/// 칸 `k`의 `l`층 해시(0~1 — JS `hash01`).
+fn hash01(k: usize, l: u32) -> f64 {
     let s = libm::sin(k as f64 * HASH.0 + f64::from(l) * HASH.1) * HASH.2;
-    SHADE.0 + (s - s.floor()) * SHADE.1
+    s - s.floor()
 }
 
-/// 블록 하나의 보내는 밝기 — 상했으면 [`HURT`]를 곱하고 소수 셋째 자리로.
-pub fn block_shade(k: usize, l: u32, hurt: bool) -> f64 {
-    r3(shade_of(k, l) * if hurt { HURT } else { 1.0 })
-}
-
-/// 3D 뷰 조각 — 재질 번호 → 맨 위 블록의 처음 체력(이보다 낮으면 상한 블록).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// 3D 뷰 조각 — 재질 번호 → 맨 위 블록의 처음 체력(이보다 낮으면 상한 블록)과 겉면 밝기.
+#[derive(Debug, Clone, PartialEq)]
 pub struct View3d {
     /// 재질 번호 → 처음 체력(재질이 없으면 0 — 상했다고 보지 않는다).
     full: [u8; 256],
+    /// 겉면 밝기.
+    look: Surface,
 }
 
 impl View3d {
-    /// 세계 배치의 재질 표로 만든다(JS `createView3d(data.world.materials)`).
-    pub fn new(world: &World) -> View3d {
+    /// 세계 배치의 재질 표와 겉면 밝기로 만든다(JS `createView3d(data.world.materials, look.surface)`).
+    pub fn new(world: &World, look: Surface) -> View3d {
         let mut full = [0u8; 256];
         for (id, m) in world.materials() {
             full[usize::from(*id)] = m.hp;
         }
-        View3d { full }
+        View3d { full, look }
+    }
+
+    /// 칸 `k`의 `l`층 블록 밝기(JS `shadeOf`).
+    pub fn shade_of(&self, k: usize, l: u32) -> f64 {
+        self.look.shade[0] + hash01(k, l) * self.look.shade[1]
+    }
+
+    /// 블록 하나의 보내는 밝기 — 상했으면 `hurt`를 곱하고 소수 셋째 자리로.
+    pub fn block_shade(&self, k: usize, l: u32, hurt: bool) -> f64 {
+        r3(self.shade_of(k, l) * if hurt { self.look.hurt } else { 1.0 })
     }
 
     /// 칸들 → `surface` 메시지(JS `surface(cells, all)`).
@@ -66,7 +93,7 @@ impl View3d {
             let mut col = vec![json!(c.k), json!(c.mat), json!(c.h), json!(u8::from(c.rise))];
             let hurt_top = c.top_hp < self.full[usize::from(c.mat)];
             for l in 0..u32::from(c.h) {
-                col.push(json!(block_shade(c.k, l, l + 1 == u32::from(c.h) && hurt_top)));
+                col.push(json!(self.block_shade(c.k, l, l + 1 == u32::from(c.h) && hurt_top)));
             }
             cols.push(Value::Array(col));
             trees.push(json!([c.k, c.tree]));

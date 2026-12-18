@@ -7,6 +7,7 @@
 
 use serde_json::Value;
 use std::path::Path;
+use wiz_base::data::rules::Rules;
 use wiz_base::data::world::World;
 
 /// 진입점이 엔진에게 바라는 함수들(엔진 하나 = 게임 한 판의 상태 전체).
@@ -45,16 +46,25 @@ pub trait Engine: Sized {
 /// 내용 데이터 — `data/<이름>.json`의 글자와 그 JSON. 세울 때 검사를 지난 것만 [`GameData::from_texts`] · [`GameData::load`]로 만든다.
 #[derive(Debug, Clone)]
 pub struct GameData {
-    /// (파일 이름, 글자) — JS `FILES` 차례(엔진 규칙 파일들 다음에 `world`).
+    /// (파일 이름, 글자) — JS `FILES` 차례(엔진 규칙 파일들 다음에 `world`, 끝에 엔진만 읽는 `rules`).
     texts: Vec<(String, String)>,
     /// 파일 이름 → JSON(`full.content` — 뷰가 이름 · 설명 · 모양을 읽는다). 키 차례는 파일과 같다.
     content: Value,
     /// 검사를 지난 세계 배치(3D 뷰 조각이 재질의 맨 위 체력을 읽는다).
     world: World,
+    /// 검사를 지난 규칙 수치(가짜 엔진이 세계를 지을 때 읽는다).
+    rules: Rules,
 }
 
 impl GameData {
-    /// 읽는 파일 이름들(JS `engine/2-rules/content.js`의 `FILES`와 같은 차례).
+    /// 읽는 파일 이름들(JS `engine/2-rules/content.js`의 `FILES`와 같은 차례) — 엔진만 읽는 `rules`까지.
+    pub fn files() -> Vec<&'static str> {
+        let mut v = Self::names();
+        v.push(wiz_base::data::rules::FILE);
+        v
+    }
+
+    /// full 메시지의 `content`에 싣는 파일 이름들 — [`GameData::files`]에서 엔진만 읽는 파일(JS `ENGINE_ONLY`)을 뺀 것.
     pub fn names() -> Vec<&'static str> {
         let mut v = wiz_base::data::FILES.to_vec();
         v.push(wiz_base::data::world::FILE);
@@ -64,7 +74,7 @@ impl GameData {
     /// `root/data/<이름>.json`을 모두 읽고 세울 때 검사를 한다. 없는 파일 · 틀린 내용은 까닭을 단 글로 멈춘다.
     pub fn load(root: &Path) -> Result<GameData, String> {
         let mut texts = Vec::new();
-        for n in Self::names() {
+        for n in Self::files() {
             let p = root.join("data").join(format!("{n}.json"));
             match std::fs::read_to_string(&p) {
                 Ok(s) => texts.push((n.to_string(), s)),
@@ -77,7 +87,7 @@ impl GameData {
     /// (파일 이름, 글자)들에서 세운다: wiz-base의 내용 검사와 wiz-world의 세계 배치 검사를 지나야 한다.
     pub fn from_texts(texts: Vec<(String, String)>) -> Result<GameData, String> {
         let find = |n: &str| texts.iter().find(|(k, _)| k == n).map(|(_, s)| s.as_str());
-        wiz_base::data::build(find).map_err(|e| e.to_string())?;
+        let rules = wiz_base::data::build(find).map_err(|e| e.to_string())?.rules().clone();
         let wsrc = find(wiz_base::data::world::FILE).ok_or_else(|| format!("데이터 오류 — {}: 파일이 없음", wiz_base::data::world::FILE))?;
         let world = wiz_world::load_world(wsrc).map_err(|e| e.to_string())?;
         let mut content = serde_json::Map::new();
@@ -86,7 +96,7 @@ impl GameData {
             let v: Value = serde_json::from_str(s).map_err(|e| format!("데이터 오류 — {n}: 형식이 맞지 않음 — {e}"))?;
             content.insert(n.to_string(), v);
         }
-        Ok(GameData { texts, content: Value::Object(content), world })
+        Ok(GameData { texts, content: Value::Object(content), world, rules })
     }
 
     /// 파일 하나의 글자(엔진을 세울 때 넘기는 꼴 — wiz-run `Game::new(file, …)`).
@@ -102,5 +112,10 @@ impl GameData {
     /// 세계 배치.
     pub fn world(&self) -> &World {
         &self.world
+    }
+
+    /// 규칙 수치.
+    pub fn rules(&self) -> &Rules {
+        &self.rules
     }
 }

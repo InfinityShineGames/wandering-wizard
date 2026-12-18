@@ -12,7 +12,7 @@ use wiz_rules::{Content, Ev, State};
 use wiz_world::actors::ActorId;
 
 /// 레포의 data/*.json(파일을 열지 않고 include_str!로 넣음).
-const DATA: [(&str, &str); 12] = [
+const DATA: [(&str, &str); 13] = [
     ("spells", include_str!("../../../data/spells.json")),
     ("enemies", include_str!("../../../data/enemies.json")),
     ("allies", include_str!("../../../data/allies.json")),
@@ -25,6 +25,7 @@ const DATA: [(&str, &str); 12] = [
     ("shop", include_str!("../../../data/shop.json")),
     ("activities", include_str!("../../../data/activities.json")),
     ("world", include_str!("../../../data/world.json")),
+    ("rules", include_str!("../../../data/rules.json")),
 ];
 
 /// 내용 데이터.
@@ -44,7 +45,7 @@ fn rig() -> State<Ev> {
     };
     st.g.in_run = true;
     let mut b = Board::new(load);
-    b.build(&st.g.c.clone(), 0);
+    b.build(&st.g.c.clone(), 0.0);
     st.g.board = Some(b);
     sync_board(&mut st.g);
     let p = spawn_unit(&mut st.cx(), "wizard", 22.0, 22.0, None, true);

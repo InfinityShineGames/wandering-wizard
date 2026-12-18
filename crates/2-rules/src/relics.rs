@@ -79,7 +79,7 @@ impl Relics {
         let id = self.list.remove(i as usize);
         let k = c.relic_max_hp(&id).map(|x| 1.0 / x);
         let price = c.relic(&id).map_or(0.0, |r| f64::from(r.price));
-        Some(((price / 2.0).floor(), k))
+        Some((c.relic_sell(price), k))
     }
     /// 웨이브가 끝날 때 유물이 주는 금화 목록(JS `waveEndGold` — 0 · NaN은 뺀다).
     pub fn wave_end_gold(&self, c: &Content, ctx: &RelicEnv) -> Vec<f64> {

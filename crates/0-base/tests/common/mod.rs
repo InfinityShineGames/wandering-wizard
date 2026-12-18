@@ -4,7 +4,7 @@
 use serde_json::Value as J;
 
 /// 레포의 data/*.json — (파일 이름, 글자).
-pub const DATA: [(&str, &str); 11] = [
+pub const DATA: [(&str, &str); 12] = [
     ("spells", include_str!("../../../../data/spells.json")),
     ("enemies", include_str!("../../../../data/enemies.json")),
     ("allies", include_str!("../../../../data/allies.json")),
@@ -16,6 +16,7 @@ pub const DATA: [(&str, &str); 11] = [
     ("pieces", include_str!("../../../../data/pieces.json")),
     ("shop", include_str!("../../../../data/shop.json")),
     ("activities", include_str!("../../../../data/activities.json")),
+    ("rules", include_str!("../../../../data/rules.json")),
 ];
 
 /// 파일 이름 → 글자 찾기(`build`에 넘기는 꼴).

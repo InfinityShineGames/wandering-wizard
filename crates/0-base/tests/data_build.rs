@@ -105,5 +105,22 @@ fn format_and_files() {
     assert_eq!((e.at.as_str(), e.kind), ("shop", DataErrorKind::NoFile));
     let e = err_of(&broken("activities", "[", "{"));
     assert_eq!((e.at.as_str(), e.kind), ("activities", DataErrorKind::Format));
-    assert_eq!(FILES.len(), common::DATA.len());
+    // 시험 데이터 = FILES + 엔진만 읽는 규칙 수치(rules)
+    assert_eq!(FILES.len() + 1, common::DATA.len());
+}
+
+/// 규칙 수치(data/rules.json): 칸이 빠지면 형식 오류로 멈추고(기본값 없음), 강화 식은 강화 이름만, 파는 값 식은 price · lv만 읽는다.
+#[test]
+fn rules_checked() {
+    let e = err_of(&broken("rules", r#""speed": 15,"#, ""));
+    assert_eq!((e.at.as_str(), e.kind), ("rules", DataErrorKind::Format));
+    assert!(e.why.contains("speed"), "{e}");
+    let e = err_of(&broken("rules", r#""100+15*hp""#, r#""100+15*level""#));
+    assert_eq!((e.at.as_str(), e.kind), ("rules.wizard.max_hp", DataErrorKind::UnknownName));
+    assert!(e.why.contains("읽을 수 있는 값: hp, mana, regen, power, town, body"), "{e}");
+    let e = err_of(&broken("rules", r#""floor(price/2)*lv""#, r#""floor(price/2)*day""#));
+    assert_eq!((e.at.as_str(), e.kind), ("rules.shop.piece_sell", DataErrorKind::UnknownName));
+    let mut d = data_copy();
+    d.retain(|(n, _)| *n != "rules");
+    assert_eq!(err_of(&d).kind, DataErrorKind::NoFile);
 }

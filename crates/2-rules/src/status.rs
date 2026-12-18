@@ -1,4 +1,4 @@
-//! 상태 — 불탐(0.5초마다 틱 피해) · 취약(시간이 다하면 풀림). 느림은 1층 개체의 `slow`(틱마다 줄어든다). JS `engine/2-rules/status.js`.
+//! 상태 — 불탐(data/rules.json `status.burn_every`초마다 틱 피해) · 취약(시간이 다하면 풀림). 느림은 1층 개체의 `slow`(틱마다 줄어든다). JS `engine/2-rules/status.js`.
 //! 나중에 일어날 일(메아리 폭발)도 여기서 시간을 센다.
 //!
 //! 개체마다의 [`Status`]는 이 모듈의 함수로만 바꾼다.
@@ -7,9 +7,6 @@ use crate::hit::{hurt, HitInfo};
 use crate::spells::{explode, SpellP};
 use crate::{Cx, Sink};
 use wiz_world::actors::ActorId;
-
-/// 불탐 틱 간격(초).
-const BURN_EVERY: f64 = 0.5;
 
 /// 개체 하나의 상태(JS `e.st`). 없는 값은 0(JS `undefined`와 같게 0보다 큰지만 본다).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -38,7 +35,7 @@ impl Status {
     /// 취약 배율(취약이 아니면 1).
     pub fn vuln_mul(&self) -> f64 {
         if self.vuln > 0.0 {
-            crate::or(self.vuln_k, 1.0)
+            self.vuln_k // 반응이 시간(vuln)과 배율(vuln_k)을 함께 붙인다
         } else {
             1.0
         }
@@ -95,6 +92,7 @@ impl Later {
 
 /// 틱마다(JS `stepStatus`): 취약 시간을 줄이고, 불탐 틱 피해를 주고, 나중에 일어날 일의 시간을 센다(끝에서부터).
 pub fn step_status<E: Sink>(cx: &mut Cx<'_, E>, dt: f64) {
+    let every = cx.g.c.rules().status.burn_every;
     let mut i = 0;
     while i < cx.actors.len() {
         let e = &cx.actors.list()[i];
@@ -111,8 +109,8 @@ pub fn step_status<E: Sink>(cx: &mut Cx<'_, E>, dt: f64) {
             st.burn -= dt;
             st.bt -= dt;
             if st.bt <= 0.0 {
-                st.bt = BURN_EVERY;
-                let d = st.dps * BURN_EVERY;
+                st.bt = every;
+                let d = st.dps * every;
                 let src = cx.g.player;
                 hurt(cx, id, d, src, 0.0, 0.0, Some(&HitInfo::tick("burn")));
             }

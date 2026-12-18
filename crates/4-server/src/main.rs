@@ -10,7 +10,7 @@ use wiz_server::engine::{Engine, GameData};
 use wiz_server::host::{open_browser, Host, SaveFile};
 use wiz_server::link::ws;
 use wiz_server::stub::StubEngine;
-use wiz_server::view3d::View3d;
+use wiz_server::view3d::{Surface, View3d};
 
 /// 오류 글을 쓰고 멈춘다.
 fn die(code: i32, msg: &str) -> ! {
@@ -22,6 +22,9 @@ fn die(code: i32, msg: &str) -> ! {
 fn serve<E: Engine>(a: &Args, name: &str) {
     let root = a.root.canonicalize().unwrap_or_else(|e| die(1, &format!("뿌리 폴더 {}를 찾지 못함 — {e}", a.root.display())));
     let data = GameData::load(&root).unwrap_or_else(|e| die(1, &e));
+    let look_path = root.join("view").join("look.json");
+    let look = std::fs::read_to_string(&look_path).map_err(|e| format!("겉모습 오류 — {} 읽기 실패 ({e})", look_path.display()));
+    let surface = look.and_then(|s| Surface::from_look(&s)).unwrap_or_else(|e| die(1, &e));
     let save = SaveFile::new(a.save.clone().unwrap_or_else(|| root.join(wiz_server::args::DEFAULT_SAVE)));
     let meta = save.load().unwrap_or_else(|e| die(1, &e));
     // 씨앗: 주지 않으면 현실 시각에서(JS의 `Math.random()` 자리).
@@ -37,7 +40,7 @@ fn serve<E: Engine>(a: &Args, name: &str) {
     if !a.no_open && open_browser(&url).is_none() {
         println!("브라우저를 열지 못함 — 주소를 직접 연다");
     }
-    let mut host = Host::new(engine, link, View3d::new(data.world()), Some(save));
+    let mut host = Host::new(engine, link, View3d::new(data.world(), surface), Some(save));
     host.run(&AtomicBool::new(false));
 }
 

@@ -3,10 +3,12 @@
 //! 검사: 모든 식을 파싱하고 그 식이 읽는 이름이 허용 목록([`frame`]) 안인지, 효과 종류가 틀에 있는지,
 //! 참조(적 · 장비 쪽 · 특수 칸 · 시작 장비)가 있는지. 틀리면 「데이터 오류 — 위치: 까닭」의 [`DataError`]를 돌려준다(패닉하지 않음).
 //! 세계 배치(`data/world.json`)는 칸 세계의 크기를 아는 1-world가 [`world::build`]로 따로 세운다.
+//! 규칙 수치(`data/rules.json`)는 [`rules`] — 엔진만 읽는다(full 메시지의 content인 [`FILES`]와 세계 배치에는 들지 않는다).
 //! 효과를 실제로 적용하는 코드는 2-rules의 일이다. 파일을 여는 것은 부르는 쪽 몫이다 — [`build`]는 파일 이름 → 글자를 받는다.
 
 pub mod frame;
 pub mod night;
+pub mod rules;
 mod types;
 pub mod world;
 
@@ -14,7 +16,7 @@ pub use types::*;
 
 use std::fmt;
 
-/// 읽는 파일들(`data/<이름>.json`), 검사하는 차례(JS `FILES`).
+/// 읽는 파일들(`data/<이름>.json`), 검사하는 차례(JS `FILES`에서 세계 배치 · 규칙 수치를 뺀 것 — 이 둘은 [`world::FILE`] · [`rules::FILE`]).
 pub const FILES: [&str; 11] = ["spells", "enemies", "allies", "meta", "missions", "reactions", "relics", "board", "pieces", "shop", "activities"];
 
 /// 데이터 오류의 갈래(시험이 알맞은 오류로 멈췄는지 볼 때 쓴다).
@@ -89,6 +91,8 @@ pub struct Content {
     shop: ShopFile,
     /// `activities.json`
     activities: ActivitiesFile,
+    /// `rules.json`
+    rules: rules::Rules,
 }
 
 impl Content {
@@ -136,6 +140,10 @@ impl Content {
     pub fn activities(&self) -> &ActivitiesFile {
         &self.activities
     }
+    /// 규칙 수치.
+    pub fn rules(&self) -> &rules::Rules {
+        &self.rules
+    }
     /// 의뢰 하나의 `day`일째 밤의 웨이브(JS `night(M, d, weak)`) — [`night::plan`].
     pub fn night(&self, mission: &Mission, day: u32, weak: bool) -> Result<night::NightPlan, DataError> {
         night::plan(&self.missions.night, mission, day, weak)
@@ -148,7 +156,7 @@ fn read<T: serde::de::DeserializeOwned>(name: &str, src: &str) -> Result<T, Data
 }
 
 /// 식 하나를 검사한다: 파싱되는가, 읽는 이름이 `allowed` 안인가(JS `expr`).
-fn check_expr(at: &str, f: &Formula, allowed: &[&str]) -> Result<(), DataError> {
+pub(crate) fn check_expr(at: &str, f: &Formula, allowed: &[&str]) -> Result<(), DataError> {
     let e = match f.expr() {
         Ok(e) => e,
         Err(p) => return fail(at, DataErrorKind::BadExpr, format!("식 '{}' — {p}", f.src())),
@@ -201,6 +209,7 @@ pub fn build<'a>(file: impl Fn(&str) -> Option<&'a str>) -> Result<Content, Data
             None => return fail(f, DataErrorKind::NoFile, "파일이 없음"),
         }
     }
+    let Some(rules_src) = file(rules::FILE) else { return fail(rules::FILE, DataErrorKind::NoFile, "파일이 없음") };
     let c = Content {
         spells: read(FILES[0], src[0])?,
         enemies: read(FILES[1], src[1])?,
@@ -213,6 +222,7 @@ pub fn build<'a>(file: impl Fn(&str) -> Option<&'a str>) -> Result<Content, Data
         pieces: read(FILES[8], src[8])?,
         shop: read(FILES[9], src[9])?,
         activities: read(FILES[10], src[10])?,
+        rules: read(rules::FILE, rules_src)?,
     };
     // 마법
     for (id, s) in c.spells.spells.iter() {
@@ -358,5 +368,8 @@ pub fn build<'a>(file: impl Fn(&str) -> Option<&'a str>) -> Result<Content, Data
             return fail(format!("activities.{}", a.id), DataErrorKind::UnknownKind, format!("모르는 활동 종류: {}", a.kind));
         }
     }
+    // 규칙 수치: 강화 식은 강화 이름을 읽는다
+    let ups: Vec<&str> = c.meta.upgrades.iter().map(|u| u.id.as_str()).collect();
+    rules::check(&c.rules, &ups)?;
     Ok(c)
 }

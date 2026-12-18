@@ -19,7 +19,7 @@ fn rig(save: &SaveFile) -> (Host<Game, MemoryEnd>, MemoryEnd) {
     let meta = save.load().unwrap();
     let e = <Game as Engine>::build(&d, 7, meta.as_ref()).unwrap();
     let (eng, view) = memory_link();
-    (Host::new(e, eng, View3d::new(d.world()), Some(save.clone())), view)
+    (Host::new(e, eng, View3d::new(d.world(), common::surface()), Some(save.clone())), view)
 }
 
 /// 받은 메시지 가운데 마지막 화면 이름.

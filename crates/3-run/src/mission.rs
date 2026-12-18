@@ -17,15 +17,7 @@ use wiz_rules::board::{Board, Keyed, Load, SIDE_KEYS};
 use wiz_rules::spells::{sync_board, Wiz, WizStats};
 use wiz_rules::units::UnitMods;
 
-// 판 밖 강화가 런에 주는 값 — JS와 같은 값(내용물이므로 데이터로 옮길 후보).
-/// 마법사 최대 체력 = 100 + 15 × 체력 강화.
-const WIZ_HP: (f64, f64) = (100.0, 15.0);
-/// 최대 마나 = 100 + 15 × 마나 강화.
-const WIZ_MANA: (f64, f64) = (100.0, 15.0);
-/// 마나 회복 = 1 + 0.12 × 회복 강화.
-const WIZ_REGEN: (f64, f64) = (1.0, 0.12);
-/// 마력 = 1 + 0.08 × 마력 강화.
-const WIZ_POWER: (f64, f64) = (1.0, 0.08);
+// 판 밖 강화가 런에 주는 값(마법사 최대 체력 · 마나 · 회복 · 마력, 마을 사람 체력 배율, 열린 몸 칸)은 data/rules.json의 강화 식.
 
 /// 화면 단계(JS `run.phase`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -282,20 +274,17 @@ pub fn start_run(g: &mut Game, mi: usize) {
     let rg = &mut g.st.g;
     rg.board = Some(Board::new(Load { equip: keyed(&l.equip), slots, levels, order }));
     let lv = |k: &str| g.meta.lv(k);
-    rg.wiz = Wiz::new(WizStats {
-        max_mana: WIZ_MANA.0 + WIZ_MANA.1 * lv("mana"),
-        regen: WIZ_REGEN.0 + WIZ_REGEN.1 * lv("regen"),
-        power: WIZ_POWER.0 + WIZ_POWER.1 * lv("power"),
-    });
+    let rw = &c.rules().wizard;
+    rg.wiz = Wiz::new(WizStats { max_mana: c.up(&rw.max_mana, lv), regen: c.up(&rw.regen, lv), power: c.up(&rw.power, lv) });
     rg.relics.clear();
     rg.score = Default::default();
     rg.later.clear();
     rg.in_run = true;
     rg.ctl.reset();
     let mlv = g.run.as_ref().map_or(1.0, |r| f64::from(r.m.lv));
-    rg.unit = UnitMods { wiz_max_hp: WIZ_HP.0 + WIZ_HP.1 * lv("hp"), town_lv: lv("town"), enemy_hp_mul: 1.0, lv: mlv };
+    rg.unit = UnitMods { wiz_max_hp: c.up(&rw.max_hp, lv), town_mul: c.up(&c.rules().units.town_hp, lv), enemy_hp_mul: 1.0, lv: mlv };
     if let Some(b) = rg.board.as_mut() {
-        b.build(&c, lv("body") as u32);
+        b.build(&c, c.body_open(lv));
     }
     sync_board(rg);
     g.dirty.board = true;

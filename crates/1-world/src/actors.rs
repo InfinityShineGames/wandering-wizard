@@ -6,22 +6,15 @@
 use crate::grid::{Grid, C, G, WM};
 use crate::path::Nav;
 use crate::WorldEvent;
+use wiz_base::data::rules::ActorRule;
 use wiz_base::events::Events;
 use wiz_base::math::{clamp, exp, hypot, min};
 
 /// 개체 번호(1부터, 만든 차례).
 pub type ActorId = u32;
 
-// 코드에 박혀 있는 수 — JS와 같은 값. 내용물이므로 데이터로 옮길 후보다(JS를 먼저 고쳐야 두 판이 같은 파일을 읽는다).
-/// 밀림이 줄어드는 빠르기(초당 `e^-7`배).
-const KNOCK_DECAY: f64 = 7.0;
-/// 나타나는 중인 개체가 자라는 빠르기(초당).
-const GROW_RATE: f64 = 2.4;
-/// 쓰러진 뒤 이 시간(초)이 지나면 치운다.
-const VANISH_AFTER: f64 = 7.5;
-/// 서로 밀어낼 때 마법사가 밀리는 몫(다른 개체는 1, 고정된 것은 0).
-const PLAYER_GIVE: f64 = 0.3;
-/// 시야 검사의 걸음(m).
+// 몸의 수치(밀림 · 자람 · 사라짐 · 마법사가 밀리는 몫)는 data/rules.json(`actors` · `wizard.push_give`)에서 부르는 쪽이 넘긴다.
+/// 시야 검사의 걸음(m). 틀: 검사의 촘촘함(JS `los`와 같은 값).
 const LOS_STEP: f64 = 0.15;
 
 /// 새 개체의 종류마다 다른 값(JS `addActor`의 `base` — 2-rules가 정한다). JS의 기본값(반지름 0.22 · 체력 1 · 자람 1 · 고정 아님)은 두지 않는다 — 부르는 쪽이 모두 준다.
@@ -390,14 +383,15 @@ impl Actors {
         }
     }
 
-    /// 겹친 개체를 서로 밀어낸다(JS `separate`). 고정된 것은 안 밀리고, `player`(마법사)는 덜 밀린다.
-    pub fn separate(&mut self, player: Option<ActorId>) {
+    /// 겹친 개체를 서로 밀어낸다(JS `separate`). 고정된 것은 안 밀리고, `player`(마법사)는 `player_give`만큼만 밀린다.
+    /// 틀: 1e-4 m 안(같은 자리)은 방향을 못 정해 그대로 둔다.
+    pub fn separate(&mut self, player: Option<ActorId>, player_give: f64) {
         let live: Vec<usize> = (0..self.list.len()).filter(|&i| !self.list[i].dead).collect();
         let give = |e: &Actor| {
             if e.fixed {
                 0.0
             } else if Some(e.id) == player {
-                PLAYER_GIVE
+                player_give
             } else {
                 1.0
             }
@@ -423,8 +417,8 @@ impl Actors {
     }
 
     /// 움직임을 적용한다(JS `integrate`): 의도 + 밀림, 밀림은 줄어들고, 블록에 부딪히고, 나타나는 중이면 자란다. 쓰러진 것은 쓰러진 시간만 는다.
-    pub fn integrate(&mut self, g: &Grid, dt: f64) {
-        let kd = exp(-KNOCK_DECAY * dt);
+    pub fn integrate(&mut self, g: &Grid, dt: f64, r: &ActorRule) {
+        let kd = exp(-r.knock_decay * dt);
         for e in &mut self.list {
             if e.dead {
                 e.dead_t += dt;
@@ -436,16 +430,16 @@ impl Actors {
             e.kvz *= kd;
             collide(g, e);
             if e.grow < 1.0 {
-                e.grow = min(1.0, e.grow + dt * GROW_RATE);
+                e.grow = min(1.0, e.grow + dt * r.grow_rate);
             }
         }
     }
 
-    /// 쓰러진 지 오래된 개체를 치운다 — [`WorldEvent::Vanish`](JS `sweepDead`). `keep`은 남길 개체(마법사).
-    pub fn sweep_dead<T: From<WorldEvent>>(&mut self, ev: &mut Events<T>, keep: Option<ActorId>) {
+    /// 쓰러진 지 `after`초 넘은 개체를 치운다 — [`WorldEvent::Vanish`](JS `sweepDead`). `keep`은 남길 개체(마법사).
+    pub fn sweep_dead<T: From<WorldEvent>>(&mut self, ev: &mut Events<T>, keep: Option<ActorId>, after: f64) {
         for i in (0..self.list.len()).rev() {
             let e = &self.list[i];
-            if e.dead && e.dead_t > VANISH_AFTER && Some(e.id) != keep {
+            if e.dead && e.dead_t > after && Some(e.id) != keep {
                 ev.emit(WorldEvent::Vanish { id: e.id, x: e.x, z: e.z });
                 self.list.remove(i);
             }

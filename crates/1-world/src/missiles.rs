@@ -6,29 +6,21 @@
 
 use crate::actors::{Actor, ActorId, Actors};
 use crate::grid::{k_of, Grid, C, WM};
+use wiz_base::data::rules::{ArrowRule, BallRule};
 use wiz_base::math::{hypot, max, min};
 
-// 코드에 박혀 있는 수 — JS와 같은 값. 내용물이므로 데이터로 옮길 후보다(JS를 먼저 고쳐야 두 판이 같은 파일을 읽는다).
-/// 화염구 빠르기(m/s).
-const BALL_SPEED: f64 = 15.0;
-/// 화염구 한 걸음을 나누는 길이(m).
+// 화염구 · 화살의 수치(빠르기 · 높이 · 맞는 거리 …)는 data/rules.json(`missiles`)에서 부르는 쪽이 넘긴다.
+/// 화염구 한 걸음을 나누는 길이(m). 틀: 빠른 화염구가 얇은 벽을 건너뛰지 않게 맞음을 보는 촘촘함(JS와 같은 값).
 const BALL_SUBSTEP: f64 = 0.2;
-/// 화염구 높이 = `BALL_Y0 - BALL_DROP × min(1, 난 거리 / len)`.
-const BALL_Y0: f64 = 1.3;
-/// 위 식의 떨어지는 높이.
-const BALL_DROP: f64 = 0.95;
-/// 화염구가 개체에 닿는 거리(개체 반지름에 더함).
-const BALL_R: f64 = 0.22;
-/// 화염구가 블록 위를 스치는 여유(m).
-const BALL_CLEAR: f64 = 0.08;
-/// 이 높이 아래의 화염구는 나무에 맞는다(m).
-const TREE_TOP: f64 = 2.0;
-/// 벽에 닿은 화염구가 터지는 자리를 물리는 거리(m).
-const BALL_BACK: f64 = 0.12;
-/// 화살 빠르기(m/s).
-const ARROW_SPEED: f64 = 16.0;
-/// 화살이 개체에 닿는 거리(개체 반지름에 더함).
-const ARROW_R: f64 = 0.12;
+
+/// 화염구를 미는 데 쓰는 수치 — 화염구(`missiles.ball`)와 나무가 화염구를 막는 높이(`world.trees.height`).
+#[derive(Debug, Clone, Copy)]
+pub struct BallFly<'a> {
+    /// 화염구.
+    pub ball: &'a BallRule,
+    /// 이 높이 아래의 화염구는 나무에 맞는다(m).
+    pub tree_top: f64,
+}
 
 /// 날아가는 것 번호(1부터, 화염구 · 화살이 함께 센다).
 pub type MissileId = u32;
@@ -232,15 +224,15 @@ impl<B, R> Default for Missiles<B, R> {
 }
 
 /// 화염구가 땅 · 블록 · 나무 · 세계 끝에 닿았나(JS `ballHit`).
-fn ball_hit(g: &Grid, b: &BallInit) -> bool {
+fn ball_hit(g: &Grid, b: &BallInit, f: BallFly<'_>) -> bool {
     let k = k_of(b.x, b.z);
     if b.x < 0.0 || b.z < 0.0 || b.x > WM || b.z > WM {
         return true;
     }
-    if g.tree_at(k) && b.y < TREE_TOP {
+    if g.tree_at(k) && b.y < f.tree_top {
         return true;
     }
-    f64::from(g.height(k)) * C > b.y - BALL_CLEAR
+    f64::from(g.height(k)) * C > b.y - f.ball.clear
 }
 
 impl<B, R> Missiles<B, R> {
@@ -289,6 +281,7 @@ impl<B, R> Missiles<B, R> {
         a: &mut Actors,
         skip: Option<ActorId>,
         dt: f64,
+        fly: BallFly<'_>,
         mut on_hit: impl FnMut(&mut Hit<'_, B, R>, Ball<B>, f64, f64, f64),
     ) {
         if dt <= 0.0 {
@@ -297,7 +290,7 @@ impl<B, R> Missiles<B, R> {
         let Missiles { balls, arrows, next_id } = self;
         let (mut new_balls, mut new_arrows) = (Vec::new(), Vec::new());
         for i in (0..balls.len()).rev() {
-            let st = BALL_SPEED * dt;
+            let st = fly.ball.speed * dt;
             let mut hit = false;
             let n = max(1.0, (st / BALL_SUBSTEP).ceil());
             let q = st / n;
@@ -307,16 +300,16 @@ impl<B, R> Missiles<B, R> {
                 b.x += b.ux * q;
                 b.z += b.uz * q;
                 b.trav += q;
-                b.y = BALL_Y0 - BALL_DROP * min(1.0, b.trav / b.len);
-                hit = b.trav >= b.len || ball_hit(g, b);
+                b.y = fly.ball.y0 - fly.ball.drop * min(1.0, b.trav / b.len);
+                hit = b.trav >= b.len || ball_hit(g, b, fly);
                 if !hit {
-                    hit = a.list().iter().any(|e| Some(e.id()) != skip && !e.dead() && e.grow() >= 1.0 && hypot(e.x() - b.x, e.z() - b.z) < e.r() + BALL_R);
+                    hit = a.list().iter().any(|e| Some(e.id()) != skip && !e.dead() && e.grow() >= 1.0 && hypot(e.x() - b.x, e.z() - b.z) < e.r() + fly.ball.r);
                 }
                 s += 1.0;
             }
             if hit {
                 let ball = balls.remove(i);
-                let back = if ball_hit(g, &ball.body) { BALL_BACK } else { 0.0 };
+                let back = if ball_hit(g, &ball.body, fly) { fly.ball.back } else { 0.0 };
                 let (x, z, y) = (ball.body.x - ball.body.ux * back, ball.body.z - ball.body.uz * back, ball.body.y);
                 let mut w = Hit { grid: &mut *g, actors: &mut *a, spawn: Spawn { next_id: &mut *next_id, balls: &mut new_balls, arrows: &mut new_arrows } };
                 on_hit(&mut w, ball, x, z, y);
@@ -333,13 +326,14 @@ impl<B, R> Missiles<B, R> {
         g: &mut Grid,
         a: &mut Actors,
         dt: f64,
+        rule: &ArrowRule,
         mut target: impl FnMut(&Actor) -> bool,
         mut on_hit: impl FnMut(&mut Hit<'_, B, R>, Arrow<R>, ActorId),
     ) {
         let Missiles { balls, arrows, next_id } = self;
         let (mut new_balls, mut new_arrows) = (Vec::new(), Vec::new());
         for i in (0..arrows.len()).rev() {
-            let st = ARROW_SPEED * dt;
+            let st = rule.speed * dt;
             let r = &mut arrows[i].body;
             r.x += r.ux * st;
             r.z += r.uz * st;
@@ -349,7 +343,7 @@ impl<B, R> Missiles<B, R> {
             let mut struck = None;
             if !done {
                 let (x, z) = (r.x, r.z);
-                struck = a.list().iter().find(|e| !e.dead() && target(e) && hypot(e.x() - x, e.z() - z) < e.r() + ARROW_R).map(Actor::id);
+                struck = a.list().iter().find(|e| !e.dead() && target(e) && hypot(e.x() - x, e.z() - z) < e.r() + rule.r).map(Actor::id);
                 done = struck.is_some();
             }
             if done {

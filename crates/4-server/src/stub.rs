@@ -56,7 +56,7 @@ impl StubEngine {
 impl Engine for StubEngine {
     fn build(data: &GameData, seed: u32, save: Option<&Value>) -> Result<Self, String> {
         let mut grid = Grid::new(data.world());
-        grid.build_world(&mut Rand::new(seed), data.world(), true);
+        grid.build_world(&mut Rand::new(seed), data.world(), &data.rules().world, true);
         let save = match save {
             Some(v) if v.is_object() => v.clone(),
             Some(_) => return Err("판 밖 저장 값이 객체가 아님".into()),

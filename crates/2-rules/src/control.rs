@@ -12,12 +12,11 @@ use wiz_world::actors::los;
 use wiz_world::grid::WM;
 use wiz_world::path::go;
 
-/// 걷기 목적지를 다시 고치는 간격(초).
+// 시간 배율이 다가가는 빠르기는 data/rules.json `control`. 아래는 틀(조작 · 길 따라가기 장치의 값 — JS와 같은 값).
+/// 누르고 있을 때 걷기 목적지를 다시 고치는 간격(초) — 조작 장치의 주기.
 const MOVE_EVERY: f64 = 0.12;
-/// 목적지에 이만큼 가까우면 다 왔다(m).
+/// 목적지에 이만큼 가까우면 다 왔다(m). 길이 없을 때 포기하기까지 0.6초, 보임 검사는 몸 × 0.9 폭(아래 `step_player`).
 const ARRIVE: f64 = 0.12;
-/// 시간 배율이 1로 · 0으로 가는 빠르기.
-const TS_RATE: (f64, f64) = (14.0, 10.0);
 
 /// 누름의 방식.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -212,7 +211,7 @@ pub fn control<E: Sink>(st: &mut State<E>, ctl: Option<&Ctl>, dt: f64) {
     st.g.wiz.cool(dt);
     if let Some(u) = pl.and_then(|id| st.g.units.get_mut(id)) {
         if u.cast_t() > 0.0 {
-            u.set_cast_t(u.cast_t() - max(dt, 0.016));
+            u.set_cast_t(u.cast_t() - max(dt, 0.016)); // 틀: 한 프레임(약 1/60초)보다 덜 줄지 않게
         }
     }
     if let Some(q) = st.g.wiz.take_pending() {
@@ -223,10 +222,11 @@ pub fn control<E: Sink>(st: &mut State<E>, ctl: Option<&Ctl>, dt: f64) {
     let alive = pl.and_then(|id| st.actors.get(id)).is_some_and(|a| !a.dead());
     let has_dest = pl.and_then(|id| st.g.units.get(id)).is_some_and(|u| u.dest().is_some());
     let flow = !alive || c.wait || st.g.wiz.action_t() > 0.0 || key || has_dest;
+    let rc = &st.g.c.rules().control;
     let k = &mut st.g.ctl;
     let target = if flow { 1.0 } else { 0.0 };
-    k.ts += (target - k.ts) * min(1.0, dt * (if flow { TS_RATE.0 } else { TS_RATE.1 }));
-    if !flow && k.ts < 0.01 {
+    k.ts += (target - k.ts) * min(1.0, dt * (if flow { rc.ts_up } else { rc.ts_down }));
+    if !flow && k.ts < rc.ts_stop {
         k.ts = 0.0;
     }
 }

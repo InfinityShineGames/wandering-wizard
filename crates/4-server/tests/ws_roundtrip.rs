@@ -27,7 +27,7 @@ fn start() -> (SocketAddr, Arc<AtomicBool>) {
     let stop = Arc::new(AtomicBool::new(false));
     let s2 = Arc::clone(&stop);
     let w = d.world().clone();
-    std::thread::spawn(move || Host::new(e, link, View3d::new(&w), None).run(&s2));
+    std::thread::spawn(move || Host::new(e, link, View3d::new(&w, common::surface()), None).run(&s2));
     (addr, stop)
 }
 

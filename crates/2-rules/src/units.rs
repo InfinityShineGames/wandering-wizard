@@ -6,40 +6,17 @@
 use crate::ai::Mind;
 use crate::content::AiKind;
 use crate::status::Status;
-use crate::{or, Cx, Ev, Sink};
+use crate::{Cx, Ev, Sink};
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
+use wiz_base::data::rules::roll;
 use wiz_world::actors::{collide, Actor, ActorBase, ActorId, Actors};
 use wiz_world::grid::WM;
 
 /// 마법사의 종류 이름(JS `PLAYER`).
 pub const PLAYER: &str = "wizard";
 
-// JS `spawnUnit`의 수 — JS와 같은 값(내용물이므로 데이터로 옮길 후보 — JS를 먼저 고쳐야 두 판이 같은 파일을 읽는다).
-/// 몸 반지름의 기본값(JS `D.r || 0.22`, 마법사).
-const R0: f64 = 0.22;
-/// 빠르기의 기본값(JS `D.speed || 3`).
-const SPEED0: f64 = 3.0;
-/// 공격력의 기본값(JS `D.atk || 10`).
-const ATK0: f64 = 10.0;
-/// 마법사의 빠르기.
-const WIZ_SPEED: f64 = 4.0;
-/// 처음 판단까지의 시간 = 0 … 이 값.
-const THINK0: f64 = 0.3;
-/// 마을 강화 한 단계마다 마을 사람 체력 배율.
-const TOWN_HP: f64 = 0.15;
-/// 적의 빠르기 배율 = `SPEED_LO` + (0 … `SPEED_SPAN`).
-const SPEED_LO: f64 = 0.92;
-/// 위 식의 폭.
-const SPEED_SPAN: f64 = 0.16;
-/// 마을 사람의 용기 = 0.1 + (0 … 0.8).
-const COURAGE: (f64, f64) = (0.1, 0.8);
-/// 마을 사람의 공격력 = 8 + (0 … 6).
-const TOWN_ATK: (f64, f64) = (8.0, 6.0);
-/// 마을 사람의 걷는 빠르기 = 1.1 + (0 … 0.5).
-const TOWN_WALK: (f64, f64) = (1.1, 0.5);
-/// 동료를 부를 때 마법사 둘레로 흩는 폭(m).
-const SUMMON_SPREAD: f64 = 1.5;
+// 개체 세우기의 수치는 data/rules.json `wizard` · `units`(JS `spawnUnit`과 같은 칸).
 
 /// 편.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,18 +45,18 @@ impl Team {
 pub struct UnitMods {
     /// 마법사 최대 체력.
     pub wiz_max_hp: f64,
-    /// 마을 강화 단계.
-    pub town_lv: f64,
+    /// 마을 사람(판단 villager) 체력 배율(`units.town_hp` 식).
+    pub town_mul: f64,
     /// 적 체력 배율.
     pub enemy_hp_mul: f64,
     /// 의뢰 단계(굴의 새끼 수 식).
     pub lv: f64,
 }
 
-impl Default for UnitMods {
-    /// 판 밖의 값(JS `createGame`): 최대 체력 100, 마을 강화 0, 배율 1, 단계 1.
-    fn default() -> Self {
-        UnitMods { wiz_max_hp: 100.0, town_lv: 0.0, enemy_hp_mul: 1.0, lv: 1.0 }
+impl UnitMods {
+    /// 판 밖의 값(JS `createGame`): 강화 0의 최대 체력 · 마을 사람 배율, 적 체력 배율 1, 단계 1(틀).
+    pub fn start(s: &crate::content::Start) -> Self {
+        UnitMods { wiz_max_hp: s.max_hp, town_mul: s.town_mul, enemy_hp_mul: 1.0, lv: 1.0 }
     }
 }
 
@@ -255,15 +232,17 @@ pub fn is_enemy(units: &Units, e: &Actor) -> bool {
 /// `kind` 개체를 (x, z)에 세운다(JS `spawnUnit`). `hp`가 없으면 가득. `instant`면 바로 다 자란 채로. 번호를 돌려준다. `spawn` 사건.
 pub fn spawn_unit<E: Sink>(cx: &mut Cx<'_, E>, kind: &str, x: f64, z: f64, hp: Option<f64>, instant: bool) -> ActorId {
     let g = &mut *cx.g;
+    let c = g.c.clone();
+    let (ru, rw) = (&c.rules().units, &c.rules().wizard);
     let face = g.rand.next() * PI * 2.0;
-    let think = g.rand.next() * THINK0;
+    let think = g.rand.next() * ru.think0;
     let grow = if instant { 1.0 } else { 0.0 };
     let u = g.unit;
     let (unit, base) = if kind == PLAYER {
         let unit = Unit {
             team: Team::Player,
             ai: None,
-            speed: WIZ_SPEED,
+            speed: rw.speed,
             atk: f64::NAN,
             range: 0.0,
             gold: 0.0,
@@ -273,24 +252,23 @@ pub fn spawn_unit<E: Sink>(cx: &mut Cx<'_, E>, kind: &str, x: f64, z: f64, hp: O
             cast_t: 0.0,
             dest: None,
         };
-        (unit, ActorBase { r: R0, hp: u.wiz_max_hp, max_hp: u.wiz_max_hp, grow, fixed: false })
+        (unit, ActorBase { r: rw.r, hp: u.wiz_max_hp, max_hp: u.wiz_max_hp, grow, fixed: false })
     } else {
-        let c = g.c.clone();
         let Some(d) = c.unit_def(kind) else {
             // 세울 때 검사가 이름을 보았으므로 생기지 않는다(JS는 여기서 멈춘다).
             return 0;
         };
         let town = d.ai == AiKind::Villager;
         let enemy = d.team == Team::Enemy;
-        let max_hp = d.hp * (if town { 1.0 + TOWN_HP * u.town_lv } else { 1.0 }) * (if enemy { u.enemy_hp_mul } else { 1.0 });
-        let speed = or(d.speed, SPEED0) * (if enemy { SPEED_LO + g.rand.next() * SPEED_SPAN } else { 1.0 });
+        let max_hp = d.hp * (if town { u.town_mul } else { 1.0 }) * (if enemy { u.enemy_hp_mul } else { 1.0 });
+        let speed = d.speed * (if enemy { roll(&mut g.rand, ru.enemy_speed) } else { 1.0 });
         let mut unit = Unit {
             team: d.team,
             ai: Some(d.ai),
             speed,
-            atk: or(d.atk, ATK0),
-            range: or(d.range, 0.0),
-            gold: or(d.gold, 0.0),
+            atk: d.atk,
+            range: d.range,
+            gold: d.gold,
             boss: d.boss,
             courage: 0.0,
             walk: 0.0,
@@ -298,11 +276,12 @@ pub fn spawn_unit<E: Sink>(cx: &mut Cx<'_, E>, kind: &str, x: f64, z: f64, hp: O
             dest: None,
         };
         if town {
-            unit.courage = COURAGE.0 + g.rand.next() * COURAGE.1;
-            unit.atk = TOWN_ATK.0 + g.rand.next() * TOWN_ATK.1;
-            unit.walk = TOWN_WALK.0 + g.rand.next() * TOWN_WALK.1;
+            let t = &ru.townsfolk;
+            unit.courage = roll(&mut g.rand, t.courage);
+            unit.atk = roll(&mut g.rand, t.atk);
+            unit.walk = roll(&mut g.rand, t.walk);
         }
-        (unit, ActorBase { r: or(d.r, R0), hp: max_hp, max_hp, grow, fixed: d.fixed })
+        (unit, ActorBase { r: d.r, hp: max_hp, max_hp, grow, fixed: d.fixed })
     };
     let id = cx.actors.add(kind, x, z, &base);
     if let Some(e) = cx.actors.get_mut(id) {
@@ -318,9 +297,11 @@ pub fn spawn_unit<E: Sink>(cx: &mut Cx<'_, E>, kind: &str, x: f64, z: f64, hp: O
 
 /// 동료를 마법사 곁에 부른다(JS `spawnAlly`). `summon` 사건.
 pub fn spawn_ally<E: Sink>(cx: &mut Cx<'_, E>, kind: &str) -> ActorId {
+    // 틀: 마법사가 없으면(시험) 세계 가운데. 흩는 폭은 data/rules.json units.summon_spread
     let (ax, az) = cx.g.player.and_then(|p| cx.actors.get(p)).map_or((WM / 2.0, WM / 2.0), |p| (p.x(), p.z()));
-    let x = ax + (cx.g.rand.next() - 0.5) * SUMMON_SPREAD;
-    let z = az + (cx.g.rand.next() - 0.5) * SUMMON_SPREAD;
+    let spread = cx.g.c.rules().units.summon_spread;
+    let x = ax + (cx.g.rand.next() - 0.5) * spread;
+    let z = az + (cx.g.rand.next() - 0.5) * spread;
     let id = spawn_unit(cx, kind, x, z, None, false);
     if let Some(e) = cx.actors.get_mut(id) {
         collide(cx.grid, e);

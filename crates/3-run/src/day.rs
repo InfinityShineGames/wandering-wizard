@@ -11,23 +11,13 @@ use crate::RunOnly;
 use wiz_rules::spells::{add_base_mana, fill_mana, sync_board};
 use wiz_rules::{Ev, Notice};
 
-// 낮의 수 — JS와 같은 값(내용물이므로 데이터로 옮길 후보).
-/// 유물 후보 수(오펜스 뒤 더함).
-const RELIC_CHOICES: u32 = 3;
-/// 연구의 무료 룬 후보 수.
-const RESEARCH_OFFERS: usize = 3;
-/// 훈련: 동료 단계마다 오르는 몫(%) · 마나 단련 값.
-const TRAIN: (f64, f64) = (25.0, 20.0);
-/// 오펜스를 이기면 장비가 나올 확률.
-const EQUIP_P: f64 = 0.6;
-/// 가진 장비가 다면 대신 주는 금화.
-const EQUIP_GOLD: f64 = 10.0;
+// 낮의 수치(유물 후보 · 연구 · 훈련 · 장비)는 data/rules.json `day` · `offense` · `units.ally_step_pct`.
 
 /// 결과 화면(JS `showDayEnd`).
 pub fn show_day_end(g: &mut Game) {
     set_phase(g, Phase::Dayend);
     let Some(run) = g.run.as_ref() else { return };
-    let n = (RELIC_CHOICES + run.relic_bonus) as usize;
+    let n = (g.st.g.c.rules().day.relic_choices + f64::from(run.relic_bonus)) as usize;
     let offer = relic_choices(g, n);
     let Some(run) = g.run.as_mut() else { return };
     run.rel_offer = Some(offer);
@@ -122,8 +112,9 @@ pub fn do_activity(g: &mut Game, id: &str) {
         "offense" => start_offense(g),
         "research" => {
             run.shop_kind = ShopKind::Research;
-            run.free_left = 1;
-            let offers = piece_offers(g, RESEARCH_OFFERS, true);
+            let rr = &c.rules().day.research;
+            run.free_left = rr.free as i64;
+            let offers = piece_offers(g, rr.offers as usize, true);
             if let Some(run) = g.run.as_mut() {
                 run.offers = Some(offers);
             }
@@ -160,10 +151,10 @@ fn training_cards(g: &Game) -> Vec<Card> {
         }
     }
     if let Some(a) = g.run.as_ref().and_then(|r| r.ally.as_ref()) {
-        cs.push(Card::Ally { id: a.kind.clone(), lv: a.lv + 1, pct: TRAIN.0 });
+        cs.push(Card::Ally { id: a.kind.clone(), lv: a.lv + 1, pct: c.rules().units.ally_step_pct });
     }
     if cs.is_empty() {
-        cs.push(Card::Mana { v: TRAIN.1 });
+        cs.push(Card::Mana { v: c.rules().day.train_mana });
     }
     cs
 }
@@ -219,13 +210,15 @@ pub fn start_offense(g: &mut Game) {
 
 /// 굴과 둘레 늑대를 다 쓰러뜨림(JS `offenseWon`): 다음 밤이 약해지고 유물 후보가 하나 늘고, 장비가 나올 수 있다.
 pub fn offense_won(g: &mut Game) {
+    let c = g.st.g.c.clone();
+    let ro = &c.rules().offense;
     let hp = g.st.g.player.and_then(|p| g.st.actors.get(p)).map(|p| p.hp());
     let Some(run) = g.run.as_mut() else { return };
     run.hp = hp;
     run.weak = true;
-    run.relic_bonus = 1;
+    run.relic_bonus = ro.relic_bonus as u32;
     let start0 = g.st.g.c.base().meta().start_equip.first().cloned();
-    let roll = g.st.g.rand.next() < EQUIP_P;
+    let roll = g.st.g.rand.next() < ro.equip_p;
     let eq = if roll || !g.meta.equip().iter().any(|k| Some(k) != start0.as_ref()) { drop_equip(g) } else { None };
     let msg = vec!["weak_next", "relic_plus"];
     if let Some(eq) = eq {
@@ -245,7 +238,7 @@ pub fn offense_won(g: &mut Game) {
 pub fn drop_equip(g: &mut Game) -> Option<String> {
     let c = g.st.g.c.clone();
     let Some(id) = gain_equip(&c, &mut g.meta, &mut g.st.g.rand) else {
-        g.st.g.score.add_purse(EQUIP_GOLD);
+        g.st.g.score.add_purse(g.st.g.c.rules().day.equip_gold);
         return None;
     };
     g.save_dirty = true;
@@ -266,9 +259,9 @@ pub fn wear_found(g: &mut Game) {
     }
     set_load_equip(&mut g.meta, &side, &id);
     g.save_dirty = true;
-    let body = g.meta.lv("body") as u32;
+    let open = c.body_open(|k| g.meta.lv(k));
     if let Some(b) = g.st.g.board.as_mut() {
-        b.build(&c, body);
+        b.build(&c, open);
     }
     sync_board(&mut g.st.g);
     if g.st.g.board.as_ref().is_some_and(|b| !b.bag().is_empty()) {

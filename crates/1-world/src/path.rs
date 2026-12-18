@@ -5,23 +5,21 @@
 
 use crate::actors::{los, Actor};
 use crate::grid::{k_of, Grid, C, G};
+use wiz_base::data::rules::{FleeRule, WanderRule};
 use wiz_base::math::{atan2, hypot, min};
 use wiz_base::rand::Rand;
 
 /// 칸 수.
 const N: usize = G * G;
 
-// 코드에 박혀 있는 수 — JS와 같은 값. 내용물이거나 조율값이므로 데이터로 옮길 후보다(JS를 먼저 고쳐야 두 판이 같은 파일을 읽는다).
-/// 대각선 한 걸음의 비용.
+// 틀(길찾기 · 길 따라가기 장치의 값 — JS `engine/1-world/path.js`와 같은 값). 도망 지도의 배율 · 천장과 어슬렁의 시간 · 확률은
+// 내용물이라 data/rules.json(`ai.flee` · `ai.wander`)에서 부르는 쪽이 넘긴다.
+/// 대각선 한 걸음의 비용(≈ √2).
 const DIAG: f64 = 1.414;
 /// A* 어림(옥타일 거리)의 대각선 몫.
 const H_DIAG: f64 = 0.414;
 /// A*가 꺼내 보는 칸 수의 최대.
 const ASTAR_MAX: u32 = 3500;
-/// 도망 지도에서 위협과의 거리를 자르는 값(칸).
-const FLEE_CAP: f64 = 48.0;
-/// 도망 지도의 거리 배율.
-const FLEE_K: f64 = 1.4;
 /// 막힌 칸 · 아직 닿지 않은 칸의 거리(JS `1e9`, `relax`는 `1e8` 미만만 씨앗으로 쓴다).
 const FAR: f32 = 1e9;
 /// `relax`가 씨앗으로 쓰는 거리의 위 끝.
@@ -280,7 +278,7 @@ impl Path {
     }
 
     /// 도망 지도를 다시 만든다(JS `buildFlee`). `threats`는 위협의 자리 (x, z). 위협이 없으면 지난 지도를 그대로 둔다.
-    pub fn build_flee(&mut self, g: &Grid, threats: impl IntoIterator<Item = (f64, f64)>) {
+    pub fn build_flee(&mut self, g: &Grid, threats: impl IntoIterator<Item = (f64, f64)>, f: &FleeRule) {
         self.dw.fill(FAR);
         let mut any = false;
         for (x, z) in threats {
@@ -292,7 +290,7 @@ impl Path {
         }
         self.relax(g, true);
         for k in 0..N {
-            self.flee[k] = if g.blocked(k) { FAR } else { (-FLEE_K * min(f64::from(self.dw[k]), FLEE_CAP)) as f32 };
+            self.flee[k] = if g.blocked(k) { FAR } else { (-f.k * min(f64::from(self.dw[k]), f.cap)) as f32 };
         }
         self.relax(g, false);
     }
@@ -407,33 +405,27 @@ pub fn go(p: &mut Path, g: &Grid, e: &mut Actor, tx: f64, tz: f64, spd: f64, dt:
     move_to(e, w[0], w[1], spd, dt);
 }
 
-// 어슬렁(JS `wander`)의 수 — JS와 같은 값.
-/// 새 목표를 고르기까지 기다리는 시간 = 1 + (0~2초).
-const WANDER_WAIT: (f64, f64) = (1.0, 2.0);
-/// 목표를 고를 확률.
-const WANDER_P: f64 = 0.6;
+// 어슬렁(JS `wander`)의 틀 — 쉬는 · 걷는 시간과 고를 확률은 data/rules.json `ai.wander`([`WanderRule`]).
 /// 목표 후보를 뽑아 보는 횟수.
 const WANDER_TRIES: u32 = 6;
-/// 목표를 고른 뒤 걷는 시간 = 4 + (0~3초).
-const WANDER_WALK: (f64, f64) = (4.0, 3.0);
 /// 목표에 이만큼 가까우면 다 왔다(m).
 const WANDER_NEAR: f64 = 0.15;
 
-/// 어슬렁: 가끔 둘레(`rad` m)의 보이는 빈 점을 골라 `spd`로 걷는다(JS `wander`).
-pub fn wander(g: &Grid, rnd: &mut Rand, e: &mut Actor, dt: f64, spd: f64, rad: f64) {
+/// 어슬렁: 가끔 둘레(`rad` m)의 보이는 빈 점을 골라 `spd`로 걷는다(JS `wander`). `w`: 쉬는 시간 · 고를 확률 · 걷는 시간.
+pub fn wander(g: &Grid, rnd: &mut Rand, e: &mut Actor, dt: f64, spd: f64, rad: f64, w: &WanderRule) {
     let (x, z, r) = (e.x(), e.z(), e.r());
     let nav = e.nav_mut();
     nav.w_t -= dt;
     if nav.wp.is_none() || nav.w_t <= 0.0 {
         nav.wp = None;
-        nav.w_t = WANDER_WAIT.0 + rnd.next() * WANDER_WAIT.1;
-        if rnd.next() < WANDER_P {
+        nav.w_t = w.idle[0] + rnd.next() * w.idle[1];
+        if rnd.next() < w.p {
             for _ in 0..WANDER_TRIES {
                 let tx = x + (rnd.next() * 2.0 - 1.0) * rad;
                 let tz = z + (rnd.next() * 2.0 - 1.0) * rad;
                 if !g.solid_at(tx, tz) && los(g, x, z, tx, tz, r) {
                     nav.wp = Some([tx, tz]);
-                    nav.w_t = WANDER_WALK.0 + rnd.next() * WANDER_WALK.1;
+                    nav.w_t = w.walk[0] + rnd.next() * w.walk[1];
                     break;
                 }
             }

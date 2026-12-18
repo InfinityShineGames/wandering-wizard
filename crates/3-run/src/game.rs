@@ -14,6 +14,7 @@ use crate::{RunEv, RunOnly};
 use serde_json::Value;
 use std::rc::Rc;
 use wiz_base::clock::DT;
+use wiz_base::data::rules::roll;
 use wiz_base::data::DataError;
 use wiz_rules::ai::{step_ai, MindState};
 use wiz_rules::board::{Keyed, PieceType};
@@ -25,11 +26,7 @@ use wiz_rules::units::spawn_unit;
 use wiz_rules::{Content, Cx, Ev, Notice, State};
 use wiz_world::actors::{collide, ActorId};
 use wiz_world::grid::Cells;
-
-/// 도망 지도를 다시 만드는 간격(초).
-const FLEE_EVERY: f64 = 0.8;
-/// 화살 피해 = 공격력 × (0.8 + 0…0.4), 밀어내는 힘.
-const ARROW_HIT: (f64, f64, f64) = (0.8, 0.4, 1.5);
+use wiz_world::missiles::BallFly;
 
 /// 늦게 일어날 일(현실 시간으로 센다 — JS `G.timers`).
 #[derive(Debug, Clone, PartialEq)]
@@ -298,6 +295,8 @@ impl Game {
     /// 틱 하나의 차례(JS `step`).
     fn step(&mut self, dt: f64) {
         let st = &mut self.st;
+        let c = st.g.c.clone();
+        let r = c.rules();
         regen(st, dt);
         st.actors.reset_intent(dt);
         step_status(&mut st.cx(), dt);
@@ -305,21 +304,22 @@ impl Game {
         let ft = st.path.flee_t() - dt;
         st.path.set_flee_t(ft);
         if ft <= 0.0 {
-            st.path.set_flee_t(FLEE_EVERY);
+            st.path.set_flee_t(r.ai.flee.every);
             let any_flee = st.actors.list().iter().any(|e| !e.dead() && st.g.units.mind(e.id()).is_some_and(|m| m.state() == MindState::Flee));
             if any_flee {
                 let threats: Vec<(f64, f64)> = st.actors.list().iter().filter(|w| st.g.units.is_enemy(w.id()) && !w.dead()).map(|w| (w.x(), w.z())).collect();
-                st.path.build_flee(&st.grid, threats);
+                st.path.build_flee(&st.grid, threats, &r.ai.flee);
             }
         }
         step_ai(st, dt);
-        st.actors.separate(st.g.player);
-        st.actors.integrate(&st.grid, dt);
-        st.actors.sweep_dead(&mut st.g.ev, st.g.player);
+        st.actors.separate(st.g.player, r.wizard.push_give);
+        st.actors.integrate(&st.grid, dt, &r.actors);
+        st.actors.sweep_dead(&mut st.g.ev, st.g.player, r.actors.vanish_after);
         st.g.units.prune(&st.actors);
         let player = st.g.player;
         let State { grid, actors, missiles, g, .. } = st;
-        missiles.step_balls(grid, actors, player, dt, |h, b, x, z, y| {
+        let fly = BallFly { ball: &r.missiles.ball, tree_top: r.world.trees.height };
+        missiles.step_balls(grid, actors, player, dt, fly, |h, b, x, z, y| {
             explode(&mut Cx { grid: h.grid, actors: h.actors, g }, x, z, y, b.data());
         });
         let enemies: Vec<ActorId> = actors.list().iter().filter(|e| g.units.is_enemy(e.id())).map(|e| e.id()).collect();
@@ -327,12 +327,14 @@ impl Game {
             grid,
             actors,
             dt,
+            &r.missiles.arrow,
             |e| enemies.contains(&e.id()),
             |h, a, e| {
-                let hit = *a.data();
-                let d = hit.atk * (ARROW_HIT.0 + g.rand.next() * ARROW_HIT.1);
+                // 화살이 맞음(JS ai.js `arrowHit`) — 피해 배율 · 미는 힘은 궁수의 것(data/rules.json ai.archer)
+                let (hit, ar) = (*a.data(), &r.ai.archer);
+                let d = hit.atk * roll(&mut g.rand, ar.dmg);
                 let (ux, uz) = a.dir();
-                hurt(&mut Cx { grid: h.grid, actors: h.actors, g }, e, d, Some(hit.src), ux * ARROW_HIT.2, uz * ARROW_HIT.2, None);
+                hurt(&mut Cx { grid: h.grid, actors: h.actors, g }, e, d, Some(hit.src), ux * ar.knock, uz * ar.knock, None);
             },
         );
         step_wave(self, dt);
@@ -488,6 +490,7 @@ impl Game {
                 let kind = text(c, "kind").unwrap_or("").to_string();
                 let mut i = 0.0;
                 while i < n {
+                    // 틀: 시험 명령의 자리(마법사 옆 2 m, 0.6 m 간격, 1.5 m 앞) — 뷰의 메뉴에 없는 장면용 값
                     let a = spawn_unit(&mut self.st.cx(), &kind, px + 2.0 + i * 0.6, pz + 1.5, None, true);
                     if let Some(hp) = num(c, "hp").filter(|h| *h != 0.0) {
                         if let Some(e) = self.st.actors.get_mut(a) {

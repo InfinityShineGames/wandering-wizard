@@ -4,12 +4,13 @@
 //! op의 뜻은 도구의 `scene()`과 같다 — 둘 가운데 하나를 고치면 다른 쪽도 고친다.
 
 use serde_json::{json, Value as J};
+use wiz_base::data::rules::Rules;
 use wiz_base::events::{Event, Events};
 use wiz_base::math::hypot;
 use wiz_base::rand::Rand;
 use wiz_world::actors::{collide, los, ActorBase, ActorId, Actors};
 use wiz_world::grid::{k_of, Grid, G};
-use wiz_world::missiles::{ArrowInit, BallInit, Missiles};
+use wiz_world::missiles::{ArrowInit, BallFly, BallInit, Missiles};
 use wiz_world::path::{get_way, go, move_to, wander, Path};
 use wiz_world::{load_world, WorldEvent};
 
@@ -87,6 +88,8 @@ fn fnv(vals: impl Iterator<Item = f32>) -> String {
 struct Ctx {
     /// 세계 배치.
     world: wiz_base::data::world::World,
+    /// 규칙 수치(1-world 함수가 받는 값 — 도구와 같게 레포의 data/rules.json).
+    r: Rules,
     /// 칸 세계.
     g: Grid,
     /// 사건 줄.
@@ -119,7 +122,8 @@ impl Ctx {
     fn new(seed: u32) -> Ctx {
         let world = load_world(include_str!("../../../data/world.json")).unwrap_or_else(|e| panic!("{e}"));
         let g = Grid::new(&world);
-        Ctx { world, g, ev: Events::new(), a: Actors::new(), p: Path::new(), m: Missiles::new(), rnd: Rand::new(seed) }
+        let r: Rules = serde_json::from_str(include_str!("../../../data/rules.json")).unwrap_or_else(|e| panic!("{e}"));
+        Ctx { world, r, g, ev: Events::new(), a: Actors::new(), p: Path::new(), m: Missiles::new(), rnd: Rand::new(seed) }
     }
 
     /// op 하나를 부르고 결과를 JS 도구와 같게 적는다(결과가 없으면 `None`).
@@ -134,7 +138,7 @@ impl Ctx {
             // ── 칸 세계 ──
             "build" => {
                 let mut r = Rand::new(u(&a[0]) as u32);
-                self.g.build_world(&mut r, &self.world, a[1].as_bool().expect("village"));
+                self.g.build_world(&mut r, &self.world, &self.r.world, a[1].as_bool().expect("village"));
                 Some(json!(r.u32()))
             }
             "clear" => {
@@ -168,7 +172,9 @@ impl Ctx {
             }
             "dmg_col" => Some(json!(self.g.dmg_col(&mut self.ev, u(&a[0]) as usize, num(&a[1])))),
             "add_tree" => {
-                self.g.add_tree(u(&a[0]) as usize, if a[1].is_null() { None } else { Some(num(&a[1])) });
+                // null · 0 · NaN = 체력을 주지 않음 → 데이터의 나무 체력(도구와 같은 뜻)
+                let hp = if a[1].is_null() { 0.0 } else { num(&a[1]) };
+                self.g.add_tree(u(&a[0]) as usize, if hp != 0.0 && !hp.is_nan() { hp } else { self.r.world.trees.hp });
                 None
             }
             "dmg_tree" => {
@@ -182,12 +188,12 @@ impl Ctx {
             }
             "rebuild" => {
                 let busy: Vec<usize> = a[0].as_array().expect("busy").iter().map(|k| u(k) as usize).collect();
-                self.g.rebuild_houses(&self.world, |k| busy.contains(&k));
+                self.g.rebuild_houses(&self.world, &self.r.world, |k| busy.contains(&k));
                 None
             }
             "rebuild_occupied" => {
                 let acts = &self.a;
-                self.g.rebuild_houses(&self.world, |k| acts.occupied(k));
+                self.g.rebuild_houses(&self.world, &self.r.world, |k| acts.occupied(k));
                 None
             }
             "probe" => {
@@ -203,7 +209,7 @@ impl Ctx {
             }),
             "flee" => {
                 let threats: Vec<(f64, f64)> = a[0].as_array().expect("threats").iter().map(|t| (num(&t[0]), num(&t[1]))).collect();
-                self.p.build_flee(&self.g, threats);
+                self.p.build_flee(&self.g, threats, &self.r.ai.flee);
                 let mut r = Rand::new(u(&a[1]) as u32);
                 let samples: Vec<J> = (0..40)
                     .map(|_| {
@@ -260,15 +266,15 @@ impl Ctx {
                 None
             }
             "separate" => {
-                self.a.separate(id_opt(&a[0]));
+                self.a.separate(id_opt(&a[0]), self.r.wizard.push_give);
                 None
             }
             "integrate" => {
-                self.a.integrate(&self.g, num(&a[0]));
+                self.a.integrate(&self.g, num(&a[0]), &self.r.actors);
                 None
             }
             "sweep" => {
-                self.a.sweep_dead(&mut self.ev, id_opt(&a[0]));
+                self.a.sweep_dead(&mut self.ev, id_opt(&a[0]), self.r.actors.vanish_after);
                 None
             }
             "move_to" => {
@@ -291,7 +297,7 @@ impl Ctx {
             "wander" => {
                 let id = actor(self);
                 let e = self.a.get_mut(id).expect("개체");
-                wander(&self.g, &mut self.rnd, e, num(&a[1]), num(&a[2]), num(&a[3]));
+                wander(&self.g, &mut self.rnd, e, num(&a[1]), num(&a[2]), num(&a[3]), &self.r.ai.wander);
                 None
             }
             "snap" => Some(J::Array(
@@ -336,7 +342,8 @@ impl Ctx {
             "step_balls" => {
                 let mut hits = Vec::new();
                 let ev = &mut self.ev;
-                self.m.step_balls(&mut self.g, &mut self.a, id_opt(&a[0]), num(&a[1]), |w, b, x, z, y| {
+                let fly = BallFly { ball: &self.r.missiles.ball, tree_top: self.r.world.trees.height };
+                self.m.step_balls(&mut self.g, &mut self.a, id_opt(&a[0]), num(&a[1]), fly, |w, b, x, z, y| {
                     hits.push(json!([b.id(), f(x), f(z), f(y)]));
                     w.grid.dmg_col(ev, k_of(x, z), 1.0);
                     for e in w.actors.iter_mut() {
@@ -359,6 +366,7 @@ impl Ctx {
                     &mut self.g,
                     &mut self.a,
                     num(&a[0]),
+                    &self.r.missiles.arrow,
                     |e| e.kind() == kind,
                     |w, r, id| {
                         hits.push(json!([r.id(), id]));

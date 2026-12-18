@@ -7,6 +7,7 @@ use crate::hit::hurt;
 use crate::units::{spawn_unit, Team};
 use crate::{ArrowHit, Ev, Sink, State};
 use std::f64::consts::PI;
+use wiz_base::data::rules::roll;
 use wiz_base::math::{atan2, cos, max, sin};
 use wiz_world::actors::{collide, dist, los, Actor, ActorId};
 use wiz_world::grid::{k_of, C as CELL, G as N};
@@ -120,14 +121,12 @@ impl Mind {
     }
 }
 
-// 판단의 수 — JS와 같은 값(내용물이므로 데이터로 옮길 후보).
-/// 느릴 때 빠르기 배율.
-const SLOW_K: f64 = 0.45;
+// 판단의 수치는 data/rules.json `ai`(판단 종류마다 · `wander` · `flee` · `hunt`)와 `status.slow_k`(JS와 같은 칸).
 
-/// 느림을 건 빠르기 배율(JS `spd(e)`).
-fn spd(e: &Actor) -> f64 {
+/// 느림을 건 빠르기 배율(JS `spd(G, e)`) — 느리면 `slow_k`.
+fn spd(e: &Actor, slow_k: f64) -> f64 {
     if e.slow() > 0.0 {
-        SLOW_K
+        slow_k
     } else {
         1.0
     }
@@ -151,12 +150,14 @@ fn live_target<E>(st: &State<E>, id: ActorId) -> Option<ActorId> {
 
 /// 마을 사람의 판단(JS `thinkHuman`).
 fn think_human<E>(st: &mut State<E>, id: ActorId) {
+    let c = st.g.c.clone();
+    let v = &c.rules().ai.villager;
     let Some(e) = body(st, id) else { return };
-    let (mut th, mut near, mut nd) = (0.0, None, 1e9);
+    let (mut th, mut near, mut nd) = (0.0, None, 1e9); // 틀: 1e9는 「아직 없음」
     for w in st.actors.list() {
         if st.g.units.is_enemy(w.id()) && !w.dead() {
             let d = dist(w, e);
-            if d < 7.5 && (d < 2.5 || los(&st.grid, e.x(), e.z(), w.x(), w.z(), 0.0)) {
+            if d < v.sight && (d < v.near || los(&st.grid, e.x(), e.z(), w.x(), w.z(), 0.0)) {
                 th += 1.0;
                 if d < nd {
                     nd = d;
@@ -169,30 +170,30 @@ fn think_human<E>(st: &mut State<E>, id: ActorId) {
         if let Some(m) = mind(st, id) {
             if m.state == MindState::Flee || m.state == MindState::Fight {
                 m.state = MindState::Wary;
-                m.calm = 2.5;
+                m.calm = v.calm;
             }
         }
         return;
     }
     let mut al = 0.0;
     for h in st.actors.list() {
-        if h.id() != id && st.g.units.get(h.id()).is_some_and(|u| u.team() == Team::Ally) && !h.dead() && dist(h, e) < 5.0 {
-            al += if st.g.units.is_villager(h.id()) { 1.0 } else { 1.5 };
+        if h.id() != id && st.g.units.get(h.id()).is_some_and(|u| u.team() == Team::Ally) && !h.dead() && dist(h, e) < v.ally_r {
+            al += if st.g.units.is_villager(h.id()) { v.ally_w } else { v.fighter_w };
         }
     }
     if let Some(p) = st.g.player.and_then(|p| st.actors.get(p)).filter(|p| !p.dead()) {
-        if dist(p, e) < 6.0 {
-            al += 1.5;
+        if dist(p, e) < v.wiz_r {
+            al += v.wiz_w;
         }
     }
     let courage = st.g.units.get(id).map_or(0.0, |u| u.courage());
     let hpk = e.hp() / e.max_hp();
     let Some(m) = mind(st, id) else { return };
-    let sc = courage + 0.12 * al - 0.2 * (th - 1.0) + 0.55 * (hpk - 0.8);
+    let sc = courage + v.score.ally * al - v.score.threat * (th - 1.0) + v.score.hp * (hpk - v.score.hp0);
     let thr = match m.state {
-        MindState::Fight => 0.42,
-        MindState::Flee => 0.6,
-        _ => 0.5,
+        MindState::Fight => v.bar.fight,
+        MindState::Flee => v.bar.flee,
+        _ => v.bar.idle,
     };
     m.tgt = near;
     if m.cornered > 0.0 {
@@ -206,7 +207,7 @@ fn think_human<E>(st: &mut State<E>, id: ActorId) {
 #[allow(clippy::too_many_arguments)]
 fn strike<E: Sink>(st: &mut State<E>, id: ActorId, t: ActorId, dmg: f64, k: f64, style: &'static str) {
     let (Some(e), Some(ta)) = (st.actors.get(id), st.actors.get(t)) else { return };
-    let d = max(1e-6, dist(ta, e));
+    let d = max(1e-6, dist(ta, e)); // 틀: 0으로 나누지 않게
     let (tx, tz) = (ta.x(), ta.z());
     let (kx, kz) = ((tx - e.x()) / d * k, (tz - e.z()) / d * k);
     st.g.ev.emit(Ev::Attack { id, tgt: t, x: tx, z: tz, style, arrow: None });
@@ -215,10 +216,12 @@ fn strike<E: Sink>(st: &mut State<E>, id: ActorId, t: ActorId, dmg: f64, k: f64,
 
 /// 마을 사람(JS `updHuman`).
 fn upd_human<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
+    let c = st.g.c.clone();
+    let (v, wr) = (&c.rules().ai.villager, &c.rules().ai.wander);
     let Some(m) = mind(st, id) else { return };
     m.think -= dt;
     if m.think <= 0.0 {
-        let t = 0.3 + st.g.rand.next() * 0.2;
+        let t = roll(&mut st.g.rand, v.think);
         if let Some(m) = mind(st, id) {
             m.think = t;
         }
@@ -237,23 +240,23 @@ fn upd_human<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
     if let (MindState::Fight, Some(t)) = (state, t) {
         let (Some(e), Some(ta)) = (st.actors.get(id), st.actors.get(t)) else { return };
         let d = dist(ta, e);
-        let reach = e.r() + ta.r() + 0.45;
+        let reach = e.r() + ta.r() + v.reach;
         let (tx, tz) = (ta.x(), ta.z());
         let (ex, ez) = (e.x(), e.z());
         if let Some(e) = st.actors.get_mut(id) {
-            if d > reach - 0.1 {
-                go(&mut st.path, &st.grid, e, tx, tz, 2.7, dt);
+            if d > reach - v.reach_in {
+                go(&mut st.path, &st.grid, e, tx, tz, v.fight_speed, dt);
             } else {
                 e.set_face(atan2(tx - ex, tz - ez));
             }
         }
         if d < reach && st.actors.get(id).is_some_and(|e| e.atk_cd() <= 0.0) {
-            let cd = 1.0 + st.g.rand.next() * 0.3;
+            let cd = roll(&mut st.g.rand, v.atk_cd);
             if let Some(e) = st.actors.get_mut(id) {
                 e.set_atk_cd(cd);
             }
-            let dmg = atk * (0.8 + st.g.rand.next() * 0.4);
-            strike(st, id, t, dmg, 2.5, "swing");
+            let dmg = atk * roll(&mut st.g.rand, v.dmg);
+            strike(st, id, t, dmg, v.knock, "swing");
         }
         if let Some(m) = mind(st, id) {
             m.label = if m.cornered > 0.0 { "cornered" } else { "fight" };
@@ -267,27 +270,29 @@ fn upd_human<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
         }
         if let Some(n1) = n1 {
             n = n1;
-            for _ in 0..3 {
+            let mut s = 0.0;
+            while s < v.flee_look {
+                s += 1.0;
                 let Some(m) = st.path.best_flee(&st.grid, n) else { break };
                 n = m;
             }
-            let (gx, gz) = (((n % N) as f64 + 0.5) * CELL, ((n / N) as f64 + 0.5) * CELL);
+            let (gx, gz) = (((n % N) as f64 + 0.5) * CELL, ((n / N) as f64 + 0.5) * CELL); // 틀: 칸 가운데
             if let Some(e) = st.actors.get_mut(id) {
-                go(&mut st.path, &st.grid, e, gx, gz, 3.0, dt);
+                go(&mut st.path, &st.grid, e, gx, gz, v.flee_speed, dt);
             }
         } else if let Some(t) = t {
             let (Some(e), Some(ta)) = (st.actors.get(id), st.actors.get(t)) else { return };
             let d = dist(ta, e);
             let (tx, tz) = (ta.x(), ta.z());
-            if d < 1.5 {
+            if d < v.corner_d {
                 if let Some(m) = mind(st, id) {
-                    m.cornered = 2.2;
+                    m.cornered = v.cornered;
                     m.state = MindState::Fight;
-                    m.think = 0.9;
+                    m.think = v.corner_think;
                 }
             } else if let Some(e) = st.actors.get_mut(id) {
                 let (ex, ez) = (e.x(), e.z());
-                move_to(e, ex + (ex - tx) / d, ez + (ez - tz) / d, 3.0, dt);
+                move_to(e, ex + (ex - tx) / d, ez + (ez - tz) / d, v.flee_speed, dt);
             }
         }
     } else if state == MindState::Wary {
@@ -298,30 +303,32 @@ fn upd_human<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
             }
         }
         if let Some(e) = st.actors.get_mut(id) {
-            wander(&st.grid, &mut st.g.rand, e, dt, walk * 0.6, 2.0);
+            wander(&st.grid, &mut st.g.rand, e, dt, walk * v.wary_walk, v.wary_r, wr);
         }
     } else {
         if let Some(m) = mind(st, id) {
             m.state = MindState::Idle;
         }
         if let Some(e) = st.actors.get_mut(id) {
-            wander(&st.grid, &mut st.g.rand, e, dt, walk, 4.0);
+            wander(&st.grid, &mut st.g.rand, e, dt, walk, v.idle_r, wr);
         }
     }
 }
 
 /// 늑대 · 멧돼지의 판단(JS `thinkWolf`).
 fn think_wolf<E>(st: &mut State<E>, id: ActorId) {
+    let c = st.g.c.clone();
+    let h = &c.rules().ai.hunt;
     let Some(m) = st.g.units.mind(id) else { return };
     if m.state == MindState::Retreat {
         return;
     }
     let Some(e) = body(st, id) else { return };
     let boss = st.g.units.get(id).is_some_and(|u| u.boss());
-    if !boss && e.hp() < e.max_hp() * 0.3 && !m.retreated {
+    if !boss && e.hp() < e.max_hp() * h.retreat_hp && !m.retreated {
         if let Some(m) = mind(st, id) {
             m.state = MindState::Retreat;
-            m.r_t = 3.5;
+            m.r_t = h.retreat_t;
             m.retreated = true;
         }
         return;
@@ -334,14 +341,17 @@ fn think_wolf<E>(st: &mut State<E>, id: ActorId) {
             continue;
         }
         let d = dist(t, e);
-        if d > 16.0 {
+        if d > h.sight {
             continue;
         }
-        if d > 6.0 && !los(&st.grid, e.x(), e.z(), t.x(), t.z(), 0.0) {
+        if d > h.blind && !los(&st.grid, e.x(), e.z(), t.x(), t.z(), 0.0) {
             continue;
         }
         let knight = st.g.units.get(tid).is_some_and(|u| u.ai() == Some(AiKind::Knight));
-        let s = d - (1.0 - t.hp() / t.max_hp()) * 3.0 - (if Some(tid) == cur { 1.5 } else { 0.0 }) - (if knight && d < 4.0 { 3.0 } else { 0.0 });
+        let s = d
+            - (1.0 - t.hp() / t.max_hp()) * h.w_hurt
+            - (if Some(tid) == cur { h.w_keep } else { 0.0 })
+            - (if knight && d < h.knight_d { h.w_knight } else { 0.0 });
         if s < bs {
             bs = s;
             best = Some(tid);
@@ -382,10 +392,12 @@ fn nearest_friend<E>(st: &State<E>, e: &Actor) -> (Option<ActorId>, f64) {
 
 /// 늑대(JS `updWolf`).
 fn upd_wolf<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
+    let c = st.g.c.clone();
+    let (q, sk) = (&c.rules().ai.melee, c.rules().status.slow_k);
     let Some(m) = mind(st, id) else { return };
     m.think -= dt;
     if m.think <= 0.0 {
-        let t = 0.28 + st.g.rand.next() * 0.2;
+        let t = roll(&mut st.g.rand, q.think);
         if let Some(m) = mind(st, id) {
             m.think = t;
         }
@@ -398,11 +410,11 @@ fn upd_wolf<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
         m.label = "retreat";
         let Some(e) = body(st, id) else { return };
         let (th, nd) = nearest_friend(st, e);
-        if let Some(th) = th.filter(|_| nd < 9.0) {
+        if let Some(th) = th.filter(|_| nd < q.retreat_r) {
             let (Some(e), Some(ta)) = (st.actors.get(id), st.actors.get(th)) else { return };
-            let (tx, tz, ex, ez, k) = (ta.x(), ta.z(), e.x(), e.z(), spd(e));
+            let (tx, tz, ex, ez, k) = (ta.x(), ta.z(), e.x(), e.z(), spd(e, sk));
             if let Some(e) = st.actors.get_mut(id) {
-                move_to(e, ex + (ex - tx) / nd * 2.0, ez + (ez - tz) / nd * 2.0, 3.1 * k, dt);
+                move_to(e, ex + (ex - tx) / nd * q.retreat_step, ez + (ez - tz) / nd * q.retreat_step, q.retreat_speed * k, dt);
             }
         }
         if let Some(m) = mind(st, id) {
@@ -418,36 +430,38 @@ fn upd_wolf<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
     if let Some(t) = t {
         let (Some(e), Some(ta)) = (st.actors.get(id), st.actors.get(t)) else { return };
         let d = dist(ta, e);
-        let reach = e.r() + ta.r() + 0.35;
-        let (tx, tz, ex, ez, k) = (ta.x(), ta.z(), e.x(), e.z(), spd(e));
+        let reach = e.r() + ta.r() + q.reach;
+        let (tx, tz, ex, ez, k) = (ta.x(), ta.z(), e.x(), e.z(), spd(e, sk));
         if let Some(e) = st.actors.get_mut(id) {
-            if d > reach - 0.05 {
+            if d > reach - q.reach_in {
                 go(&mut st.path, &st.grid, e, tx, tz, speed * k, dt);
             } else {
                 e.set_face(atan2(tx - ex, tz - ez));
             }
         }
         if d < reach && st.actors.get(id).is_some_and(|e| e.atk_cd() <= 0.0) {
-            let k = st.actors.get(id).map_or(1.0, spd);
-            let cd = (0.85 + st.g.rand.next() * 0.35) / k;
+            let k = st.actors.get(id).map_or(1.0, |e| spd(e, sk));
+            let cd = roll(&mut st.g.rand, q.atk_cd) / k;
             if let Some(e) = st.actors.get_mut(id) {
                 e.set_atk_cd(cd);
             }
-            let dmg = atk * (0.8 + st.g.rand.next() * 0.4);
-            strike(st, id, t, dmg, 1.5, "bite");
+            let dmg = atk * roll(&mut st.g.rand, q.dmg);
+            strike(st, id, t, dmg, q.knock, "bite");
         }
     } else if let Some(e) = st.actors.get_mut(id) {
-        wander(&st.grid, &mut st.g.rand, e, dt, 1.5, 4.0);
+        wander(&st.grid, &mut st.g.rand, e, dt, q.wander_speed, q.wander_r, &c.rules().ai.wander);
     }
 }
 
 /// 멧돼지(JS `updBoar`).
 fn upd_boar<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
+    let c = st.g.c.clone();
+    let (b, sk) = (&c.rules().ai.charge, c.rules().status.slow_k);
     let (speed, atk) = st.g.units.get(id).map_or((0.0, 0.0), |u| (u.speed(), u.atk()));
     let Some(m) = mind(st, id) else { return };
     m.think -= dt;
     if m.think <= 0.0 {
-        m.think = 0.35;
+        m.think = b.think;
         think_wolf(st, id);
     }
     let Some(m) = mind(st, id) else { return };
@@ -464,23 +478,23 @@ fn upd_boar<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
         m.chg -= dt;
         let (cxd, czd) = (m.cx, m.cz);
         let Some(e) = st.actors.get(id) else { return };
-        let v = 6.5 * spd(e);
-        let (fx, fz) = (e.x() + cxd * (e.r() + 0.08), e.z() + czd * (e.r() + 0.08));
+        let v = b.charge_speed * spd(e, sk);
+        let (fx, fz) = (e.x() + cxd * (e.r() + b.probe), e.z() + czd * (e.r() + b.probe));
         if st.grid.solid_at(fx, fz) {
             let k = k_of(fx, fz);
             if st.grid.tree_at(k) {
-                st.grid.dmg_tree(&mut st.g.ev, k, 1.0);
+                st.grid.dmg_tree(&mut st.g.ev, k, b.ram.tree);
             } else if st.grid.height(k) > 0 {
-                st.grid.dmg_col(&mut st.g.ev, k, 3.0);
+                st.grid.dmg_col(&mut st.g.ev, k, b.ram.col);
                 let s = k_of(fx - czd * CELL, fz + cxd * CELL);
                 if st.grid.height(s) > 0 {
-                    st.grid.dmg_col(&mut st.g.ev, s, 2.0);
+                    st.grid.dmg_col(&mut st.g.ev, s, b.ram.side);
                 }
             }
             st.g.ev.emit(Ev::Ram { id, x: fx, z: fz });
             if let Some(m) = mind(st, id) {
                 m.chg = 0.0;
-                m.stun = 0.9;
+                m.stun = b.stun;
             }
             return;
         }
@@ -496,40 +510,40 @@ fn upd_boar<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
             let tid = t.id();
             let Some(e) = st.actors.get(id) else { return };
             let already = st.g.units.mind(id).is_some_and(|m| m.hit_set.contains(&tid));
-            if !t.dead() && !st.g.units.is_enemy(tid) && dist(t, e) < t.r() + e.r() + 0.15 && !already {
+            if !t.dead() && !st.g.units.is_enemy(tid) && dist(t, e) < t.r() + e.r() + b.gore_r && !already {
                 let (tx, tz) = (t.x(), t.z());
                 if let Some(m) = mind(st, id) {
                     m.hit_set.push(tid);
                 }
                 st.g.ev.emit(Ev::Attack { id, tgt: tid, x: tx, z: tz, style: "gore", arrow: None });
-                hurt(&mut st.cx(), tid, atk * 1.6, Some(id), cxd * 5.0, czd * 5.0, None);
+                hurt(&mut st.cx(), tid, atk * b.gore_k, Some(id), cxd * b.gore_knock, czd * b.gore_knock, None);
             }
         }
         return;
     }
     let Some(t) = live_target(st, id) else {
         if let Some(e) = st.actors.get_mut(id) {
-            wander(&st.grid, &mut st.g.rand, e, dt, 1.2, 4.0);
+            wander(&st.grid, &mut st.g.rand, e, dt, b.wander_speed, b.wander_r, &c.rules().ai.wander);
         }
         return;
     };
     let (Some(e), Some(ta)) = (st.actors.get(id), st.actors.get(t)) else { return };
     let d = dist(ta, e);
-    let (tx, tz, ex, ez, er, tr, k) = (ta.x(), ta.z(), e.x(), e.z(), e.r(), ta.r(), spd(e));
+    let (tx, tz, ex, ez, er, tr, k) = (ta.x(), ta.z(), e.x(), e.z(), e.r(), ta.r(), spd(e, sk));
     let cool = st.g.units.mind(id).map_or(0.0, |m| m.cool);
-    if d < 6.0 && d > 1.3 && cool <= 0.0 && los(&st.grid, ex, ez, tx, tz, er * 0.8) {
+    if d < b.charge_d[1] && d > b.charge_d[0] && cool <= 0.0 && los(&st.grid, ex, ez, tx, tz, er * b.los) {
         if let Some(e) = st.actors.get_mut(id) {
             e.set_face(atan2(tx - ex, tz - ez));
         }
         if let Some(m) = mind(st, id) {
             m.wind += dt;
             m.label = "windup";
-            if m.wind > 0.6 {
+            if m.wind > b.windup {
                 m.wind = 0.0;
                 m.cx = (tx - ex) / d;
                 m.cz = (tz - ez) / d;
-                m.chg = 1.1;
-                m.cool = 3.0;
+                m.chg = b.charge_t;
+                m.cool = b.cool;
                 m.hit_set.clear();
             }
         }
@@ -541,11 +555,11 @@ fn upd_boar<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
     if let Some(e) = st.actors.get_mut(id) {
         go(&mut st.path, &st.grid, e, tx, tz, speed * k, dt);
     }
-    if d < er + tr + 0.35 && st.actors.get(id).is_some_and(|e| e.atk_cd() <= 0.0) {
+    if d < er + tr + b.reach && st.actors.get(id).is_some_and(|e| e.atk_cd() <= 0.0) {
         if let Some(e) = st.actors.get_mut(id) {
-            e.set_atk_cd(1.1);
+            e.set_atk_cd(b.atk_cd);
         }
-        strike(st, id, t, atk, 2.0, "gore");
+        strike(st, id, t, atk, b.knock, "gore");
     }
 }
 
@@ -568,15 +582,17 @@ fn nearest_enemy<E>(st: &State<E>, e: &Actor, maxd: f64) -> Option<ActorId> {
 fn shoot_arrow<E: Sink>(st: &mut State<E>, id: ActorId, t: ActorId) {
     let (Some(e), Some(ta)) = (st.actors.get(id), st.actors.get(t)) else { return };
     let Some(u) = st.g.units.get(id) else { return };
-    let d = max(0.1, dist(ta, e));
-    let body = ArrowInit { x: e.x(), z: e.z(), y: 1.0, ux: (ta.x() - e.x()) / d, uz: (ta.z() - e.z()) / d, left: u.range() + 2.0 };
+    let ar = &st.g.c.rules().missiles.arrow;
+    let d = max(0.1, dist(ta, e)); // 틀: 0으로 나누지 않게
+    let body = ArrowInit { x: e.x(), z: e.z(), y: ar.y, ux: (ta.x() - e.x()) / d, uz: (ta.z() - e.z()) / d, left: u.range() + ar.extra };
     let (tx, tz) = (ta.x(), ta.z());
     let a = st.missiles.add_arrow(body, ArrowHit { atk: u.atk(), src: id });
     st.g.ev.emit(Ev::Attack { id, tgt: t, x: tx, z: tz, style: "shoot", arrow: Some(a) });
 }
 
-/// 동료(궁수 · 기사)가 대상이 없을 때: 마법사 곁으로, 가까우면 어슬렁.
-fn follow<E>(st: &mut State<E>, id: ActorId, dt: f64, far: f64) {
+/// 동료(궁수 · 기사)가 대상이 없을 때: 마법사에게서 `far`보다 멀면 곁으로, 가까우면 `ws` 빠르기로 `wr` 둘레를 어슬렁.
+fn follow<E>(st: &mut State<E>, id: ActorId, dt: f64, far: f64, ws: f64, wr: f64) {
+    let c = st.g.c.clone();
     let speed = st.g.units.get(id).map_or(0.0, |u| u.speed());
     let pl = st.g.player.and_then(|p| st.actors.get(p)).map(|p| (p.x(), p.z()));
     let Some(e) = st.actors.get(id) else { return };
@@ -584,18 +600,20 @@ fn follow<E>(st: &mut State<E>, id: ActorId, dt: f64, far: f64) {
     let Some(e) = st.actors.get_mut(id) else { return };
     match pl {
         Some((px, pz)) if !near => go(&mut st.path, &st.grid, e, px, pz, speed, dt),
-        _ => wander(&st.grid, &mut st.g.rand, e, dt, 1.0, 2.0),
+        _ => wander(&st.grid, &mut st.g.rand, e, dt, ws, wr, &c.rules().ai.wander),
     }
 }
 
 /// 궁수(JS `updArcher`).
 fn upd_archer<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
+    let c = st.g.c.clone();
+    let a = &c.rules().ai.archer;
     let (speed, range) = st.g.units.get(id).map_or((0.0, 0.0), |u| (u.speed(), u.range()));
     let Some(m) = mind(st, id) else { return };
     m.think -= dt;
     if m.think <= 0.0 {
-        m.think = 0.3;
-        let t = st.actors.get(id).and_then(|e| nearest_enemy(st, e, range + 3.0));
+        m.think = a.think;
+        let t = st.actors.get(id).and_then(|e| nearest_enemy(st, e, range + a.sight_add));
         if let Some(m) = mind(st, id) {
             m.tgt = t;
         }
@@ -604,13 +622,13 @@ fn upd_archer<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
         m.label = "";
     }
     let Some(t) = live_target(st, id) else {
-        follow(st, id, dt, 3.5);
+        follow(st, id, dt, a.follow, a.wander_speed, a.wander_r);
         return;
     };
     let (Some(e), Some(ta)) = (st.actors.get(id), st.actors.get(t)) else { return };
     let d = dist(ta, e);
     let (tx, tz, ex, ez) = (ta.x(), ta.z(), e.x(), e.z());
-    if d < 2.5 {
+    if d < a.kite {
         if let Some(e) = st.actors.get_mut(id) {
             move_to(e, ex + (ex - tx) / d, ez + (ez - tz) / d, speed, dt);
         }
@@ -626,7 +644,7 @@ fn upd_archer<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
         e.set_face(atan2(tx - ex, tz - ez));
     }
     if st.actors.get(id).is_some_and(|e| e.atk_cd() <= 0.0) {
-        let cd = 1.2 + st.g.rand.next() * 0.3;
+        let cd = roll(&mut st.g.rand, a.atk_cd);
         if let Some(e) = st.actors.get_mut(id) {
             e.set_atk_cd(cd);
         }
@@ -636,12 +654,14 @@ fn upd_archer<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
 
 /// 기사(JS `updKnight`).
 fn upd_knight<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
+    let c = st.g.c.clone();
+    let kn = &c.rules().ai.knight;
     let (speed, atk) = st.g.units.get(id).map_or((0.0, 0.0), |u| (u.speed(), u.atk()));
     let Some(m) = mind(st, id) else { return };
     m.think -= dt;
     if m.think <= 0.0 {
-        m.think = 0.3;
-        let t = st.actors.get(id).and_then(|e| nearest_enemy(st, e, 10.0));
+        m.think = kn.think;
+        let t = st.actors.get(id).and_then(|e| nearest_enemy(st, e, kn.sight));
         if let Some(m) = mind(st, id) {
             m.tgt = t;
         }
@@ -650,15 +670,15 @@ fn upd_knight<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
         m.label = "";
     }
     let Some(t) = live_target(st, id) else {
-        follow(st, id, dt, 3.0);
+        follow(st, id, dt, kn.follow, kn.wander_speed, kn.wander_r);
         return;
     };
     let (Some(e), Some(ta)) = (st.actors.get(id), st.actors.get(t)) else { return };
     let d = dist(ta, e);
-    let reach = e.r() + ta.r() + 0.5;
+    let reach = e.r() + ta.r() + kn.reach;
     let (tx, tz, ex, ez) = (ta.x(), ta.z(), e.x(), e.z());
     if let Some(e) = st.actors.get_mut(id) {
-        if d > reach - 0.1 {
+        if d > reach - kn.reach_in {
             go(&mut st.path, &st.grid, e, tx, tz, speed, dt);
         } else {
             e.set_face(atan2(tx - ex, tz - ez));
@@ -666,10 +686,10 @@ fn upd_knight<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
     }
     if d < reach && st.actors.get(id).is_some_and(|e| e.atk_cd() <= 0.0) {
         if let Some(e) = st.actors.get_mut(id) {
-            e.set_atk_cd(0.9);
+            e.set_atk_cd(kn.atk_cd);
         }
-        let dmg = atk * (0.8 + st.g.rand.next() * 0.4);
-        strike(st, id, t, dmg, 2.5, "swing");
+        let dmg = atk * roll(&mut st.g.rand, kn.dmg);
+        strike(st, id, t, dmg, kn.knock, "swing");
     }
 }
 
@@ -693,7 +713,8 @@ fn upd_den<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
         return;
     }
     let a = st.g.rand.next() * PI * 2.0;
-    let w = spawn_unit(&mut st.cx(), kind, ex + sin(a) * 1.4, ez + cos(a) * 1.4, None, false);
+    let r = c.rules().ai.den.spawn_r;
+    let w = spawn_unit(&mut st.cx(), kind, ex + sin(a) * r, ez + cos(a) * r, None, false);
     if let Some(w) = st.actors.get_mut(w) {
         collide(&st.grid, w);
     }

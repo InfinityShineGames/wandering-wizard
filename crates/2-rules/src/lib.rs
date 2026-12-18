@@ -367,9 +367,10 @@ pub struct Cx<'a, E> {
 }
 
 impl<E> State<E> {
-    /// 새 상태(JS `createGame`의 규칙 칸들, 판 밖). 마법사 자원은 처음 값(최대 마나 100 · 회복 1 · 마력 1).
+    /// 새 상태(JS `createGame`의 규칙 칸들, 판 밖). 마법사 자원 · 개체 보정은 판 밖의 값(모든 강화를 0으로 계산한 것 — [`Content::start`]).
     pub fn new(c: Rc<Content>, seed: u32) -> State<E> {
         let grid = Grid::new(c.world());
+        let s = c.start();
         State {
             grid,
             actors: Actors::new(),
@@ -381,12 +382,12 @@ impl<E> State<E> {
                 ev: Events::new(),
                 player: None,
                 units: units::Units::default(),
-                unit: units::UnitMods::default(),
+                unit: units::UnitMods::start(&s),
                 ctl: control::Control::new(),
                 board: None,
                 relics: relics::Relics::default(),
                 score: score::Score::default(),
-                wiz: spells::Wiz::new(spells::WizStats::START),
+                wiz: spells::Wiz::new(spells::WizStats { max_mana: s.max_mana, regen: s.regen, power: s.power }),
                 later: status::Later::default(),
                 in_run: false,
                 wiz_down: 0.0,

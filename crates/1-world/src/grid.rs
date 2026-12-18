@@ -5,11 +5,13 @@
 //! 소수 피해를 넣으면 JS처럼 담을 때 소수점 아래를 버린다.
 
 use crate::WorldEvent;
+use wiz_base::data::rules::WorldRule;
 use wiz_base::data::world::{Door, House, World};
 use wiz_base::events::Events;
 use wiz_base::math::{clamp, max};
 use wiz_base::rand::Rand;
 
+// 틀: 칸 세계의 크기 — 칸 번호 k = i + j×G가 메시지(changed.cells) · 뷰 조각 · 뷰의 칸 판별과 맞물린 형식이라 코드에 둔다(JS와 같은 값).
 /// 칸 한 변(m).
 pub const C: f64 = 0.5;
 /// 한 줄의 칸 수.
@@ -22,30 +24,8 @@ const N: usize = G * G;
 /// `G`(부호 있는 계산용).
 const GI: i64 = G as i64;
 
-// 세계 짓기(JS `buildWorld`)에 코드로 박혀 있는 수 — JS와 같은 값. 내용물이므로 데이터로 옮길 후보다(JS를 먼저 고쳐야 두 판이 같은 파일을 읽는다).
-/// 나무를 심어 보는 횟수.
-const TREE_TRIES: u32 = 1200;
-/// 나무 수의 최대.
-const TREE_MAX: u32 = 74;
-/// 나무를 비우는 가운데 칸(1 m 격자)과 그 둘레 폭.
-const TREE_CENTER: i32 = 22;
-/// 가운데 줄에서 나무를 비우는 폭(1 m).
-const TREE_CLEAR: i32 = 2;
-/// 가운데에서 이 비율 안쪽에는 나무가 없다.
-const TREE_INNER: f64 = 0.3;
-/// 나무가 설 확률 = `TREE_P0 + e² × TREE_P2`(e: 가운데에서 떨어진 비율).
-const TREE_P0: f64 = 0.12;
-/// 위 확률의 e² 계수.
-const TREE_P2: f64 = 0.9;
-/// 집 둘레에 나무를 두지 않는 폭(0.5 m 칸).
-const HOUSE_MARGIN: i64 = 2;
-/// 폐허 칸이 빌 확률(난수가 이 값 이하이면 빈다).
-const RUIN_GAP: f64 = 0.12;
-/// 폐허 기둥 높이 = 1 + (0 … `RUIN_SPAN`-1).
-const RUIN_SPAN: f64 = 3.0;
-/// 체력을 주지 않고 심은 나무의 체력(JS `addTree`의 `hp || 2`).
-const TREE_HP: i8 = 2;
-/// 나무 체력이 내려갈 수 있는 바닥(JS `Math.max(-100, …)`).
+// 세계 짓기(JS `buildWorld`)의 수치(나무 수 · 확률 · 폐허 · 집 둘레 · 뒷문 너비 · 나무 체력)는 data/rules.json `world`([`WorldRule`]).
+/// 나무 체력이 내려갈 수 있는 바닥(JS `Math.max(-100, …)`). 틀: 나무 체력을 담는 Int8 범위 안쪽.
 const TREE_FLOOR: f64 = -100.0;
 
 /// JS `Uint8Array`에 담을 때의 변환(ToUint8: NaN · 무한은 0, 소수점 아래를 버리고 256으로 나눈 나머지).
@@ -273,15 +253,12 @@ impl Grid {
         rem
     }
 
-    /// 칸 `k`에 나무를 심는다 — 막혔으면 그대로(JS `addTree`). 체력이 없거나 0 · NaN이면 JS처럼 2.
-    pub fn add_tree(&mut self, k: usize, hp: Option<f64>) {
+    /// 칸 `k`에 체력 `hp`인 나무를 심는다 — 막혔으면 그대로(JS `addTree`).
+    pub fn add_tree(&mut self, k: usize, hp: f64) {
         if self.blk[k] != 0 {
             return;
         }
-        self.tree[k] = match hp {
-            Some(v) if v != 0.0 && !v.is_nan() => to_i8(v),
-            _ => TREE_HP,
-        };
+        self.tree[k] = to_i8(hp);
         self.set_blk(k);
         self.touch(k);
     }
@@ -327,12 +304,13 @@ impl Grid {
     }
 
     /// 세계를 짓는다: 집 · 폐허 · 나무(JS `buildWorld`). `rnd`는 늘 같은 씨앗(마을 모양이 매번 같게). `village`가 거짓이면 집이 없다.
-    pub fn build_world(&mut self, rnd: &mut Rand, w: &World, village: bool) {
+    /// `rw`: data/rules.json `world`.
+    pub fn build_world(&mut self, rnd: &mut Rand, w: &World, rw: &WorldRule, village: bool) {
         let mut res = vec![false; N];
         if village {
             for h in w.houses() {
                 let (x0, x1, y0, y1) = house_box(h);
-                let m = HOUSE_MARGIN;
+                let m = rw.house_clear as i64;
                 for j in y0 - m..=y1 + m {
                     for i in x0 - m..=x1 + m {
                         if i >= 0 && j >= 0 && i < GI && j < GI {
@@ -340,52 +318,54 @@ impl Grid {
                         }
                     }
                 }
-                house_walls(h, |k| self.set_col(k, h.mat, h.height, false));
+                house_walls(h, rw.back_door_w, |k| self.set_col(k, h.mat, h.height, false));
             }
         }
+        let ru = &rw.ruin;
         for r in w.ruins() {
             for j in 2 * r.b0 as usize..=2 * r.b1 as usize + 1 {
                 for i in 2 * r.a0 as usize..=2 * r.a1 as usize + 1 {
                     res[i + j * G] = true;
                     let p = rnd.next();
-                    if p > RUIN_GAP {
-                        let h = 1 + (rnd.next() * RUIN_SPAN) as u8;
+                    if p > ru.gap {
+                        let h = to_u8(ru.h[0] + f64::from((rnd.next() * ru.h[1]) as i32));
                         self.set_col(i + j * G, r.mat, h, false);
                     }
                 }
             }
         }
-        let wm = WM as i32;
-        let mut n = 0;
-        let mut t = 0;
-        while t < TREE_TRIES && n < TREE_MAX {
-            t += 1;
-            let i = 1 + (rnd.next() * f64::from(wm - 2)) as i32;
-            let j = 1 + (rnd.next() * f64::from(wm - 2)) as i32;
-            if (i - TREE_CENTER).abs() <= TREE_CLEAR || (j - TREE_CENTER).abs() <= TREE_CLEAR {
+        // 나무: 1 m 칸 (i, j)를 고르고, 틀: 그 안의 0.5 m 칸 넷 가운데 하나. mid(틀)는 세계 가운데(1 m 격자).
+        let tr = &rw.trees;
+        let mid = WM / 2.0;
+        let (mut n, mut t) = (0.0, 0.0);
+        while t < tr.tries && n < tr.max {
+            t += 1.0;
+            let i = tr.edge + f64::from((rnd.next() * (WM - 2.0 * tr.edge)) as i32);
+            let j = tr.edge + f64::from((rnd.next() * (WM - 2.0 * tr.edge)) as i32);
+            if (i - mid).abs() <= tr.road || (j - mid).abs() <= tr.road {
                 continue;
             }
-            let di = if rnd.next() < 0.5 { 0 } else { 1 };
-            let dj = if rnd.next() < 0.5 { 0 } else { 1 };
-            let k = (2 * i + di) as usize + (2 * j + dj) as usize * G;
+            let di = if rnd.next() < 0.5 { 0.0 } else { 1.0 };
+            let dj = if rnd.next() < 0.5 { 0.0 } else { 1.0 };
+            let k = (2.0 * i + di) as usize + (2.0 * j + dj) as usize * G;
             if res[k] || self.blk[k] != 0 {
                 continue;
             }
-            let e = f64::from((i - TREE_CENTER).abs().max((j - TREE_CENTER).abs())) / f64::from(TREE_CENTER);
-            if e < TREE_INNER {
+            let e = (i - mid).abs().max((j - mid).abs()) / mid;
+            if e < tr.inner {
                 continue;
             }
-            if rnd.next() < TREE_P0 + e * e * TREE_P2 {
-                self.add_tree(k, None);
-                n += 1;
+            if rnd.next() < tr.p[0] + e * e * tr.p[1] {
+                self.add_tree(k, tr.hp);
+                n += 1.0;
             }
         }
     }
 
-    /// 무너진 집 벽을 다시 세운다(JS `rebuildHouses`). 나무가 있거나 `busy(k)`가 참인 칸(개체가 있음)은 건너뛴다.
-    pub fn rebuild_houses(&mut self, w: &World, mut busy: impl FnMut(usize) -> bool) {
+    /// 무너진 집 벽을 다시 세운다(JS `rebuildHouses`). 나무가 있거나 `busy(k)`가 참인 칸(개체가 있음)은 건너뛴다. `rw`: data/rules.json `world`.
+    pub fn rebuild_houses(&mut self, w: &World, rw: &WorldRule, mut busy: impl FnMut(usize) -> bool) {
         for h in w.houses() {
-            house_walls(h, |k| {
+            house_walls(h, rw.back_door_w, |k| {
                 if self.tree[k] > 0 || busy(k) {
                     return;
                 }
@@ -403,9 +383,9 @@ fn house_box(h: &House) -> (i64, i64, i64, i64) {
     (2 * x, 2 * (x + w) - 1, 2 * y, 2 * (y + hh) - 1)
 }
 
-/// 집 벽의 칸들을 `f(k)`로 돈다 — 문 자리는 뺀다(JS `houseWalls`). 너비 7 m 이상이면 맞은편에도 문.
-/// 칸이 세계 안인 것은 세울 때 검사([`crate::load_world`])가 맡는다.
-fn house_walls(h: &House, mut f: impl FnMut(usize)) {
+/// 집 벽의 칸들을 `f(k)`로 돈다 — 문 자리는 뺀다(JS `houseWalls`). 너비 `back_w` m 이상이면 맞은편에도 문.
+/// 틀: 1 m 격자를 0.5 m 칸으로(2배), 문은 가운데 두 칸(1 m). 칸이 세계 안인 것은 세울 때 검사([`crate::load_world`])가 맡는다.
+fn house_walls(h: &House, back_w: f64, mut f: impl FnMut(usize)) {
     let (x0, x1, y0, y1) = house_box(h);
     let (ccx, ccy) = (x0 + i64::from(h.w), y0 + i64::from(h.h));
     let gap = |i: i64, j: i64, side: Door| {
@@ -419,7 +399,7 @@ fn house_walls(h: &House, mut f: impl FnMut(usize)) {
             if i > x0 && i < x1 && j > y0 && j < y1 {
                 continue;
             }
-            if gap(i, j, h.door) || (h.w >= 7 && gap(i, j, back)) {
+            if gap(i, j, h.door) || (f64::from(h.w) >= back_w && gap(i, j, back)) {
                 continue;
             }
             f((i + j * GI) as usize);

@@ -26,7 +26,7 @@ fn rig(save: Option<SaveFile>) -> (Host<StubEngine, MemoryEnd>, MemoryEnd) {
     let meta = save.as_ref().and_then(|s| s.load().unwrap());
     let e = StubEngine::build(&d, 5, meta.as_ref()).unwrap();
     let (eng, view) = memory_link();
-    (Host::new(e, eng, View3d::new(d.world()), save), view)
+    (Host::new(e, eng, View3d::new(d.world(), common::surface()), save), view)
 }
 
 /// 뷰가 받은 메시지들의 `t`.

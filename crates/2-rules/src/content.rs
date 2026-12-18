@@ -8,6 +8,7 @@ use crate::board::Mod;
 use crate::units::Team;
 use serde::ser::{Serialize, SerializeMap, Serializer};
 use wiz_base::data::night::NightPlan;
+use wiz_base::data::rules::{levels_env, Rules};
 use wiz_base::data::world::World;
 use wiz_base::data::{self, DataError, DataErrorKind, Formula, Mission, PieceEffect, Reaction, Relic, Spell, StatusParams};
 use wiz_base::expr::{Env, Value};
@@ -95,7 +96,7 @@ impl Serialize for Stats {
     }
 }
 
-/// 개체 종류 하나의 값(적이나 동료). 없는 수는 0 — 기본값(JS `||`)은 개체를 세우는 쪽([`crate::units`])이 정한다.
+/// 개체 종류 하나의 값(적이나 동료). 데이터에 칸이 없는 수는 data/rules.json `units.missing`의 값(JS `D.x ?? missing.x`) — 0이 적혀 있으면 0.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UnitDef<'a> {
     /// 적인가 동료인가.
@@ -124,6 +125,21 @@ pub struct UnitDef<'a> {
     pub spawn_every: f64,
     /// 새끼 수의 최대 식.
     pub spawn_cap: Option<&'a Formula>,
+}
+
+/// 판 밖(의뢰 전)의 마법사 값 — 모든 강화를 0으로 계산한 것(JS `C.START`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Start {
+    /// 최대 체력.
+    pub max_hp: f64,
+    /// 최대 마나.
+    pub max_mana: f64,
+    /// 마나 회복 배율.
+    pub regen: f64,
+    /// 마법 피해 배율.
+    pub power: f64,
+    /// 마을 사람 체력 배율.
+    pub town_mul: f64,
 }
 
 /// 유물 효과 식이 읽는 값(JS `relicEnv` — 피해마다 hit가 만드는 맥락).
@@ -226,9 +242,45 @@ impl Content {
         Ok(Content { base, world })
     }
 
-    /// 11개 파일.
+    /// 11개 파일(과 규칙 수치).
     pub fn base(&self) -> &data::Content {
         &self.base
+    }
+    /// 규칙 수치(`data/rules.json`).
+    pub fn rules(&self) -> &Rules {
+        self.base.rules()
+    }
+    /// 판 밖 강화 단계 → 강화 식이 읽는 값(강화 이름 → 단계, 사지 않은 강화는 0 — JS `levelsEnv`).
+    pub fn levels_env(&self, lv: impl Fn(&str) -> f64) -> Vec<(&str, Value)> {
+        levels_env(self.base.meta().upgrades.iter().map(|u| u.id.as_str()), lv)
+    }
+    /// 강화 식 하나를 판 밖 강화 단계로 계산한다.
+    pub fn up(&self, f: &Formula, lv: impl Fn(&str) -> f64) -> f64 {
+        num(f, &self.levels_env(lv))
+    }
+    /// 판 밖(의뢰 전)의 마법사 값 — 모든 강화를 0으로 계산한 것(JS `C.START`).
+    pub fn start(&self) -> Start {
+        let w = &self.rules().wizard;
+        let zero = |_: &str| 0.0;
+        Start {
+            max_hp: self.up(&w.max_hp, zero),
+            max_mana: self.up(&w.max_mana, zero),
+            regen: self.up(&w.regen, zero),
+            power: self.up(&w.power, zero),
+            town_mul: self.up(&self.rules().units.town_hp, zero),
+        }
+    }
+    /// 판 밖 강화 단계로 열린 몸 칸 수(`board.open` 식).
+    pub fn body_open(&self, lv: impl Fn(&str) -> f64) -> f64 {
+        self.up(&self.rules().board.open, lv)
+    }
+    /// 룬 · 젬을 파는 값(`shop.piece_sell` 식).
+    pub fn piece_sell(&self, price: f64, lv: f64) -> f64 {
+        num(&self.rules().shop.piece_sell, &[("price", Value::from(price)), ("lv", Value::from(lv))])
+    }
+    /// 유물을 파는 값(`shop.relic_sell` 식).
+    pub fn relic_sell(&self, price: f64) -> f64 {
+        num(&self.rules().shop.relic_sell, &[("price", Value::from(price))])
     }
     /// 세계 배치.
     pub fn world(&self) -> &World {
@@ -259,6 +311,7 @@ impl Content {
 
     /// 개체 종류 하나(적 먼저, 없으면 동료 — JS `ENEMIES[kind] || ALLIES[kind]`).
     pub fn unit_def(&self, kind: &str) -> Option<UnitDef<'_>> {
+        let miss = &self.rules().units.missing;
         if let Some(d) = self.base.enemies().enemies.get(kind) {
             return Some(UnitDef {
                 team: Team::Enemy,
@@ -266,7 +319,7 @@ impl Content {
                 speed: d.speed,
                 atk: d.atk,
                 r: d.r,
-                range: 0.0,
+                range: miss.range,
                 gold: f64::from(d.gold),
                 boss: d.boss,
                 fixed: d.fixed,
@@ -280,11 +333,11 @@ impl Content {
         Some(UnitDef {
             team: Team::Ally,
             hp: d.hp,
-            speed: d.speed.unwrap_or(0.0),
-            atk: d.atk.unwrap_or(0.0),
-            r: d.r.unwrap_or(0.0),
-            range: d.range.unwrap_or(0.0),
-            gold: d.gold.map_or(0.0, f64::from),
+            speed: d.speed.unwrap_or(miss.speed),
+            atk: d.atk.unwrap_or(miss.atk),
+            r: d.r.unwrap_or(miss.r),
+            range: d.range.unwrap_or(miss.range),
+            gold: d.gold.map_or(miss.gold, f64::from),
             boss: d.boss,
             fixed: d.fixed,
             ai: AiKind::of(&d.ai)?,

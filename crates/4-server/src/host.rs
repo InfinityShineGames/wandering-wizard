@@ -18,9 +18,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use wiz_base::clock::{Clock, MAX_TICKS, TICK_HZ};
 
-/// 프레임 하나의 현실 시간의 최대(초) — 멈췄다 돌아온 프레임이 한꺼번에 밀지 않게(JS `Math.min(0.05, …)`).
+/// 틀(실행 장치): 프레임 하나의 현실 시간의 최대(초) — 멈췄다 돌아온 프레임이 한꺼번에 밀지 않게(JS `Math.min(0.05, …)`).
 const MAX_DT: f64 = 0.05;
-/// 흐르는 중인데 틱이 두 틱 경계를 넘지 않아도(시간 배율이 낮을 때) tick을 보내는 프레임 간격(JS `sinceTick >= 6`).
+/// 틀(실행 장치): 흐르는 중인데 틱이 두 틱 경계를 넘지 않아도(시간 배율이 낮을 때) tick을 보내는 프레임 간격(JS `sinceTick >= 6`).
 const IDLE_FRAMES: u32 = 6;
 
 /// 판 밖 저장 파일(JSON) — JS의 localStorage `wolfwiz-meta-v1` 자리.

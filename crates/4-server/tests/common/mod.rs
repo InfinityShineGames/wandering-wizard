@@ -4,7 +4,7 @@
 use wiz_server::engine::GameData;
 
 /// 레포의 data/*.json — (파일 이름, 글자), JS `FILES` 차례.
-pub const DATA: [(&str, &str); 12] = [
+pub const DATA: [(&str, &str); 13] = [
     ("spells", include_str!("../../../../data/spells.json")),
     ("enemies", include_str!("../../../../data/enemies.json")),
     ("allies", include_str!("../../../../data/allies.json")),
@@ -17,7 +17,16 @@ pub const DATA: [(&str, &str); 12] = [
     ("shop", include_str!("../../../../data/shop.json")),
     ("activities", include_str!("../../../../data/activities.json")),
     ("world", include_str!("../../../../data/world.json")),
+    ("rules", include_str!("../../../../data/rules.json")),
 ];
+
+/// 레포의 view/look.json(겉모습 — 3D 뷰 조각의 겉면 밝기).
+pub const LOOK: &str = include_str!("../../../../view/look.json");
+
+/// 레포의 겉면 밝기.
+pub fn surface() -> wiz_server::view3d::Surface {
+    wiz_server::view3d::Surface::from_look(LOOK).unwrap_or_else(|e| panic!("{e}"))
+}
 
 /// 레포 데이터로 세운 내용 데이터.
 pub fn data() -> GameData {

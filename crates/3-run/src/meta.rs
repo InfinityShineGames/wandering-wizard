@@ -9,9 +9,6 @@ use std::collections::BTreeMap;
 use wiz_rules::board::{Bb, Board, BoardCell, Keyed, Load, SIDE_KEYS};
 use wiz_rules::Content;
 
-/// 장착 창에서 고를 수 있는 마법 수의 최대(JS `MAX_SPELLS`).
-pub const MAX_SPELLS: usize = 3;
-
 /// 장착(마법 네 쪽 · 동료 · 장비 네 쪽).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LoadOut {
@@ -183,7 +180,7 @@ pub fn cycle_load_spell(c: &Content, m: &mut Meta, s: &str) {
     let known = known_spells(c, m);
     let opts: Vec<Option<String>> =
         std::iter::once(None).chain(known.iter().filter(|id| !used.contains(id)).map(|id| Some(id.clone()))).filter(|o| o.is_some() || n > 0).collect();
-    let cand = if n >= MAX_SPELLS { vec![None] } else { opts };
+    let cand = if n >= c.rules().load.max_spells as usize { vec![None] } else { opts };
     let cur = m.load.spells.get(s).cloned().flatten();
     let next = next_of(&cand, &cur).flatten();
     m.load.spells.insert(s.to_string(), next);
@@ -304,7 +301,7 @@ pub struct MetaView {
 /// 판 밖 요약(JS `metaView`).
 pub fn meta_view(c: &Content, m: &Meta) -> MetaView {
     let mut b = Board::new(Load { equip: keyed(&m.load.equip), slots: keyed(&m.load.spells), levels: Keyed::default(), order: Vec::new() });
-    b.build(c, m.lv("body") as u32);
+    b.build(c, c.body_open(|k| m.lv(k)));
     MetaView {
         gold: m.gold,
         lv: m.lv.clone(),
@@ -321,7 +318,7 @@ pub fn meta_view(c: &Content, m: &Meta) -> MetaView {
             .collect(),
         known: Known { spells: known_spells(c, m), allies: known_allies(c, m) },
         can_buy: can_buy(c, m),
-        max_spells: MAX_SPELLS,
+        max_spells: c.rules().load.max_spells as usize,
         preview: Preview { cells: b.cells().to_vec(), bb: b.bb() },
     }
 }

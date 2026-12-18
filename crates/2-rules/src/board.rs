@@ -14,7 +14,7 @@ use wiz_base::data::Piece as PieceDef;
 pub const SIDE_KEYS: [&str; 4] = ["n", "e", "s", "w"];
 /// 조각 화살표 방향(회전 0~3).
 const FDIRS: [[i32; 2]; 4] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-/// 흐름이 지나는 조각 수의 최대.
+/// 흐름이 지나는 조각 수의 최대. 틀: 판이 아무리 커도 흐름 계산이 끝나게(JS와 같은 값).
 const FLOW_MAX: usize = 40;
 
 /// 마법 하나에 걸리는 보정(JS `MOD0()`의 모양).
@@ -317,6 +317,7 @@ fn cells_of(c: &Content, q: &Piece) -> Vec<[i32; 2]> {
 }
 
 /// 조각의 나가는 칸: 화살표 방향으로 가장 끝(같으면 위 · 왼쪽 — JS `outCell`).
+/// 틀: 앞쪽 거리를 100배로 먼저 보고, 같으면 위 · 왼쪽.
 fn out_cell(c: &Content, q: &Piece) -> [i32; 2] {
     let [dx, dy] = FDIRS[(q.rot % 4) as usize];
     let mut best = [0, 0];
@@ -493,9 +494,11 @@ impl Board {
         self.cells.as_ref()?.iter().find(|c| c.x == x && c.y == y)
     }
 
-    /// 칸을 다시 짓는다(몸 성장 단계 `body_lv`, 장비 — JS `buildBoard`). 칸이 없어진 자리의 조각은 가방으로.
-    pub fn build(&mut self, c: &Content, body_lv: u32) {
+    /// 칸을 다시 짓는다(강화로 더 열린 몸 칸 수 `open`, 장비 — JS `buildBoard`). 칸이 없어진 자리의 조각은 가방으로.
+    /// 열린 몸 칸: 심장 둘레 `board.core` 폭 + 심장의 십자 줄(틀: 마법 자리에서 흐름이 나가는 줄) + OPEN_ORDER의 앞 `open`칸.
+    pub fn build(&mut self, c: &Content, open: f64) {
         let bf = c.base().board();
+        let core = c.rules().board.core;
         let h = h0(c);
         let mut cells: Vec<BoardCell> = Vec::new();
         let add = |cells: &mut Vec<BoardCell>, x: i32, y: i32| {
@@ -505,12 +508,12 @@ impl Board {
         };
         for dy in -h..=h {
             for dx in -h..=h {
-                if dx.abs().max(dy.abs()) <= 1 || dx == 0 || dy == 0 {
+                if f64::from(dx.abs().max(dy.abs())) <= core || dx == 0 || dy == 0 {
                     add(&mut cells, h + dx, h + dy);
                 }
             }
         }
-        for [dx, dy] in bf.body.open_order.iter().take(2 * body_lv as usize) {
+        for [dx, dy] in bf.body.open_order.iter().take(open as usize) {
             add(&mut cells, h + dx, h + dy);
         }
         if let Some(q) = cells.iter_mut().find(|q| q.x == h && q.y == h) {
@@ -673,12 +676,12 @@ impl Board {
             stats: p,
         }
     }
-    /// 마법 `id`의 마나(JS `spellCost` — 1 이상).
+    /// 마법 `id`의 마나(JS `spellCost` — data/rules.json `spells.min_cost` 이상).
     pub fn spell_cost(&self, c: &Content, id: &str) -> f64 {
         let d0 = Mod::default();
         let m = self.mods.get(id).unwrap_or(&d0);
         let cost = c.spell(id).map_or(f64::NAN, |s| s.cost);
-        wiz_base::math::max(1.0, wiz_base::math::round(cost * m.cost_mul))
+        wiz_base::math::max(c.rules().spells.min_cost, wiz_base::math::round(cost * m.cost_mul))
     }
 
     /// 이미 가진(판 · 손 · 가방) 같은 조각의 단계(JS `haveOf`).
@@ -778,7 +781,7 @@ impl Board {
             None => self.pieces.iter().find(|q| q.uid == uid)?.clone(),
         };
         let price = def_of(c, it.ty, &it.key).map_or(f64::NAN, |d| f64::from(d.price));
-        let v = (price / 2.0).floor() * f64::from(it.lv);
+        let v = c.piece_sell(price, f64::from(it.lv));
         if self.hand.is_some() {
             self.hand = None;
         } else {

@@ -9,19 +9,7 @@ use crate::{Cx, Ev, Sink};
 use wiz_base::math::{hypot, max};
 use wiz_world::actors::{dist, ActorId};
 
-// JS `hurt` · `die` · `doBlast`의 수 — JS와 같은 값.
-/// 보스가 밀리는 몫.
-const BOSS_KNOCK: f64 = 0.3;
-/// 느림 효과(서리 룬)가 붙이는 시간(초).
-const CHILL_T: f64 = 2.0;
-/// 적이 때린 개체를 노리는 거리.
-const RETARGET_D: f64 = 6.0;
-/// 그때 노릴 확률.
-const RETARGET_P: f64 = 0.6;
-/// 마법사가 쓰러진 뒤 의뢰가 끝나기까지(초).
-const WIZ_DOWN_T: f64 = 1.4;
-/// 폭발 반응이 밀어내는 힘.
-const BLAST_KNOCK: f64 = 3.0;
+// 피해의 수치는 data/rules.json `hit` · `status.chill_t` · `wizard.down_t`(JS `hurt` · `die` · `doBlast`와 같은 칸).
 
 /// 마법 피해의 정보(JS `info`: `{ kind, tick, status, add, noReact }`).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -70,7 +58,7 @@ pub struct Blast {
 #[allow(clippy::too_many_arguments)] // JS `hurt(G, e, d, src, kx, kz, info)`와 같은 인자.
 pub fn hurt<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, src: Option<ActorId>, kx: f64, kz: f64, info: Option<&HitInfo>) {
     let Some(a) = cx.actors.get(e) else { return };
-    if a.dead() || a.grow() < 0.5 {
+    if a.dead() || a.grow() < cx.g.c.rules().hit.min_grow {
         return;
     }
     let mut d = d;
@@ -81,7 +69,7 @@ pub fn hurt<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, src: Option<ActorId
     if src_team == Some(Team::Player) && e_enemy && cx.g.in_run {
         if let Some(info) = info {
             let (v, b) = calc_hit(cx, e, d, info);
-            mul = v / max(1e-6, d);
+            mul = v / max(1e-6, d); // 틀: 0으로 나누지 않게
             d = v;
             blast = b;
         }
@@ -93,12 +81,12 @@ pub fn hurt<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, src: Option<ActorId
     let kb = if a.fixed() {
         0.0
     } else if boss {
-        BOSS_KNOCK
+        cx.g.c.rules().hit.boss_knock
     } else {
         1.0
     };
     let (kvx, kvz) = a.knock();
-    a.set_knock(kvx + crate::or(kx, 0.0) * kb, kvz + crate::or(kz, 0.0) * kb);
+    a.set_knock(kvx + crate::or(kx, 0.0) * kb, kvz + crate::or(kz, 0.0) * kb); // 틀: 밀림이 0 · NaN이면 0(JS `kx || 0`)
     let (x, z, alive_now) = (a.x(), a.z(), !a.dead());
     let who = if Some(e) == cx.g.player {
         "wiz"
@@ -107,7 +95,7 @@ pub fn hurt<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, src: Option<ActorId
     } else {
         "ally"
     };
-    let quiet = info.is_some_and(|i| i.tick && d < 1.0).then_some(1);
+    let quiet = info.is_some_and(|i| i.tick && d < cx.g.c.rules().hit.quiet_below).then_some(1);
     cx.g.ev.emit(Ev::Dmg { id: e, x, z, v: d, mul, who, quiet });
     if let Some(info) = info.filter(|_| alive_now) {
         let c = cx.g.c.clone();
@@ -124,7 +112,7 @@ pub fn hurt<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, src: Option<ActorId
         }
         if info.add.chill && e_enemy {
             if let Some(a) = cx.actors.get_mut(e) {
-                a.set_slow(max(a.slow(), CHILL_T));
+                a.set_slow(max(a.slow(), cx.g.c.rules().status.chill_t));
             }
         }
     }
@@ -143,7 +131,7 @@ pub fn hurt<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, src: Option<ActorId
         }
         if e_enemy && !src_enemy {
             if let (Some(sa), Some(ea)) = (cx.actors.get(s), cx.actors.get(e)) {
-                if dist(sa, ea) < RETARGET_D && cx.g.rand.next() < RETARGET_P {
+                if dist(sa, ea) < cx.g.c.rules().hit.retarget_d && cx.g.rand.next() < cx.g.c.rules().hit.retarget_p {
                     if let Some(m) = cx.g.units.mind_mut(e) {
                         m.set_target(Some(s));
                     }
@@ -171,7 +159,7 @@ pub fn die<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId) {
     }
     cx.g.ev.emit(Ev::Die { id: e, x, z, kind });
     if Some(e) == cx.g.player {
-        cx.g.wiz_down = WIZ_DOWN_T;
+        cx.g.wiz_down = cx.g.c.rules().wizard.down_t;
     }
 }
 
@@ -188,7 +176,7 @@ pub fn calc_hit<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, info: &HitInfo)
         burning: st.is_some_and(|s| s.burning()),
         chilled: a.slow() > 0.0,
         boss: u.is_some_and(|u| u.boss()),
-        full_hp: a.hp() >= a.max_hp() - 0.01,
+        full_hp: a.hp() >= a.max_hp() - 0.01, // 틀: 소수 오차 여유
         villagers: live_townsfolk(cx.actors, &cx.g.units) as f64,
         wave_kills: f64::from(cx.g.score.wave_kills()),
         mason: f64::from(cx.g.score.mason()),
@@ -225,8 +213,9 @@ pub fn do_blast<E: Sink>(cx: &mut Cx<'_, E>, b: &Blast) {
         }
         let dd = hypot(w.x() - b.x, w.z() - b.z);
         if dd < r + w.r() {
-            let d = max(0.01, dd);
-            let (kx, kz) = ((w.x() - b.x) / d * BLAST_KNOCK, (w.z() - b.z) / d * BLAST_KNOCK);
+            let d = max(0.01, dd); // 틀: 0으로 나누지 않게
+            let bk = cx.g.c.rules().hit.blast_knock;
+            let (kx, kz) = ((w.x() - b.x) / d * bk, (w.z() - b.z) / d * bk);
             let src = cx.g.player;
             hurt(cx, id, b.dmg, src, kx, kz, Some(&HitInfo { kind: b.id.clone(), no_react: true, ..HitInfo::default() }));
         }
