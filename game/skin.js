@@ -1,4 +1,5 @@
 // UI 재질(스킨): 픽셀 틀·버튼·아이콘을 코드로 그려 CSS 변수로 건넨다.
+// 재질의 색과 장식은 data.js의 SKINS에 있고, 장마다 CHAPTERS[].skin으로 고른다. 새 장식 종류(deco)만 여기에 그림을 더한다.
 // 틀은 12×12 픽셀 그림 하나를 border-image로 9칸 나눠 늘린다(모서리 4px는 그대로, 변은 반복).
 // 화면에서는 --px배(정수)로 키우고 image-rendering:pixelated로 픽셀을 그대로 보인다.
 
@@ -58,36 +59,11 @@ const ART = {
   check: ['.........', '.........', '.......#.', '......##.', '.#...##..', '.##.##...', '..###....', '...#.....', '.........'],
 };
 
-const FIRE = { o: '#3a1406', hi: '#ffc58a', mid: '#ff7a2f', lo: '#b5461a', in: '#ff8838' };
-const ZAP = { o: '#08262e', hi: '#e2fdff', mid: '#7fe7ff', lo: '#2b8aa2' };
+const ZAP = { o: '#08262e', hi: '#e2fdff', mid: '#7fe7ff', lo: '#2b8aa2' }; // 고른 것 표시는 모든 재질에서 번개색
 
-export const SKINS = {
-  // 마을 재료: 나무판에 쇠 모서리
-  wood: {
-    name: '나무와 쇠', ink: '#f6ead2', dim: '#cdb894', back: 'rgba(34,22,14,.9)',
-    panel: { o: '#160c06', hi: '#b8814a', mid: '#7a5030', lo: '#43280f', in: '#2b1c11', deco: 'iron', c1: '#8f949c', c2: '#dfe3e8', c3: '#3a3e46' },
-    chip: { o: '#160c06', hi: '#a87444', mid: '#6e4729', lo: '#3d240e', in: '#2b1c11' },
-    play: { ...FIRE, deco: 'iron', c1: '#8f949c', c2: '#dfe3e8', c3: '#3a3e46' },
-  },
-  // 마법사의 탑: 돌 틀에 번개색 룬 보석
-  stone: {
-    name: '돌과 룬', ink: '#eef1f6', dim: '#a9b0bc', back: 'rgba(22,24,30,.9)',
-    panel: { o: '#0b0d12', hi: '#aab0ba', mid: '#686d77', lo: '#363a42', in: '#1d2028', deco: 'gem', c1: '#7fe7ff' },
-    chip: { o: '#0b0d12', hi: '#9aa0aa', mid: '#5c616b', lo: '#30333a', in: '#1d2028' },
-    play: { ...FIRE, deco: 'gem', c1: '#fff2b0' },
-  },
-  // 마법서: 양피지에 가죽 테두리와 바느질
-  paper: {
-    name: '양피지와 가죽', ink: '#3b2414', dim: '#7a5a3c', back: '#e9d6a7',
-    panel: { o: '#241309', hi: '#a0623a', mid: '#6b3a1e', lo: '#3f210d', in: '#e9d6a7', deco: 'stitch', c1: '#e2c184' },
-    chip: { o: '#241309', hi: '#94592f', mid: '#653719', lo: '#3a1e0b', in: '#e9d6a7' },
-    play: { ...FIRE, deco: 'stitch', c1: '#ffe2b8' },
-  },
-};
-
-/** 스킨을 골라 CSS 변수로 건넨다. 틀·아이콘은 data URL. */
-export function applySkin(id) {
-  const s = SKINS[id] || SKINS.stone, r = document.documentElement.style;
+/** 재질 하나(data.js의 SKINS 항목)를 CSS 변수로 건넨다. 틀·아이콘은 data URL. */
+export function applySkin(s, id) {
+  const r = document.documentElement.style;
   const url = (u) => `url("${u}")`;
   r.setProperty('--f-panel', url(frame(s.panel)));
   r.setProperty('--f-chip', url(frame(s.chip)));
@@ -101,5 +77,5 @@ export function applySkin(id) {
   r.setProperty('--i-lock', url(icon(ART.lock, { '#': s.dim })));
   r.setProperty('--i-check', url(icon(ART.check, { '#': '#8ee07a' })));
   r.setProperty('--i-coin', url(icon(ART.coin, { o: '#6b4a12', h: '#fff6c8', y: '#f2c94c', d: '#b8862a' })));
-  document.documentElement.dataset.skin = id in SKINS ? id : 'stone';
+  document.documentElement.dataset.skin = id || '';
 }

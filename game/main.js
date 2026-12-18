@@ -3,9 +3,13 @@ import {createFrame,clearFrame,createFx,composite} from '../pixelfx/core/index.j
 import * as fxBoom from '../pixelfx/fx/explosions/small-explosion.js';
 import * as fxZap from '../pixelfx/fx/lightning/zap-hit.js';
 import * as fxPoof from '../pixelfx/fx/spawn/poof.js';
-import {SPELLS,SPELL_MAX,ENEMIES,ALLIES,META,CHAPTERS,augmentPool} from './data.js';
+import {SPELLS,SPELL_MAX,ENEMIES,ALLIES,META,CHAPTERS,SKINS,augmentPool} from './data.js';
 import {applySkin} from './skin.js';
-applySkin(new URLSearchParams(location.search).get('skin')||'stone');
+// 장의 재질을 입힌다. ?skin=stone 처럼 주소로 다른 재질을 미리 볼 수 있다.
+const skinOverride=new URLSearchParams(location.search).get('skin');
+let skinNow='';
+function useChapterSkin(ch){const id=skinOverride&&SKINS[skinOverride]?skinOverride:ch.skin;if(id===skinNow)return;skinNow=id;applySkin(SKINS[id]||SKINS.wood,id)}
+useChapterSkin(CHAPTERS[0]);
 {
 const C=.5,G=88,WM=44,TP=32,S2=Math.SQRT1_2,PI=Math.PI,UP=new THREE.Vector3(0,1,0);
 const $=id=>document.getElementById(id);
@@ -486,7 +490,7 @@ let selStage=0; // 0이면 아직 깨지 않은 첫 스테이지를 고른다
 const PI_=(v)=>`<i class="pi" style="--i:var(--i-${v})"></i>`;
 function canBuy(){for(const u of META){const l=meta.lv[u.id]||0;if(l<u.max&&meta.gold>=u.cost(l))return true}
  for(const s of [...Object.entries(SPELLS),...Object.entries(ALLIES)])if(s[1].unlock&&!meta.unl[s[0]]&&meta.gold>=s[1].unlock)return true;return false}
-function renderMap(){const ch=CHAPTERS[0],top=Math.min(ch.count,meta.best+1);if(selStage>top||selStage<1)selStage=top;
+function renderMap(){const ch=CHAPTERS[0];useChapterSkin(ch);const top=Math.min(ch.count,meta.best+1);if(selStage>top||selStage<1)selStage=top;
  $('mgold').textContent=meta.gold;$('chap').innerHTML=`1장 · ${ch.name}<small>${Math.min(meta.best,ch.count)}/${ch.count}</small>`;$('shopdot').classList.toggle('on',canBuy());
  $('stages').innerHTML=Array.from({length:ch.count},(_,i)=>{const n=i+1,ok=n<=top,done=n<=meta.best,boss=n%5===0;
   return `<button data-n="${n}" ${ok?'':'disabled'} class="${done?'done':''}${n===selStage?' sel':''}" aria-label="스테이지 1-${n}${boss?' 보스':''}${done?' 클리어':ok?'':' 잠김'}">${ok?n:PI_('lock')}${boss&&ok?'<small class="boss">보스</small>':done?PI_('check'):ok?'<small>도전</small>':''}</button>`}).join('');

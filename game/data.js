@@ -93,10 +93,43 @@ function upDesc(id, lv) {
   return `부수는 반지름 ${a.breakR.toFixed(2)} → ${b.breakR.toFixed(2)} m`;
 }
 
+/**
+ * UI 재질. 장마다 CHAPTERS[].skin으로 고른다. 새 컨셉의 장은 여기 한 항목 + 장의 skin 한 줄이면 된다.
+ * panel·chip·play는 12px 픽셀 틀의 색: 외곽선 o, 밝은 면 hi, 가운데 mid, 그늘 lo, 안쪽 in.
+ * deco는 모서리 장식 종류('iron' 쇠 · 'gem' 룬 보석 · 'stitch' 바느질; 새 종류는 skin.js에 그림 추가), c1~c3은 장식 색.
+ * ink·dim은 틀 안 글자색, back은 창 바탕.
+ */
+const FIRE = { o: '#3a1406', hi: '#ffc58a', mid: '#ff7a2f', lo: '#b5461a', in: '#ff8838' };
+
+export const SKINS = {
+  // 마을 재료: 나무판에 쇠 모서리
+  wood: {
+    name: '나무와 쇠', ink: '#f6ead2', dim: '#cdb894', back: 'rgba(34,22,14,.9)',
+    panel: { o: '#160c06', hi: '#b8814a', mid: '#7a5030', lo: '#43280f', in: '#2b1c11', deco: 'iron', c1: '#8f949c', c2: '#dfe3e8', c3: '#3a3e46' },
+    chip: { o: '#160c06', hi: '#a87444', mid: '#6e4729', lo: '#3d240e', in: '#2b1c11' },
+    play: { ...FIRE, deco: 'iron', c1: '#8f949c', c2: '#dfe3e8', c3: '#3a3e46' },
+  },
+  // 마법사의 탑: 돌 틀에 번개색 룬 보석
+  stone: {
+    name: '돌과 룬', ink: '#eef1f6', dim: '#a9b0bc', back: 'rgba(22,24,30,.9)',
+    panel: { o: '#0b0d12', hi: '#aab0ba', mid: '#686d77', lo: '#363a42', in: '#1d2028', deco: 'gem', c1: '#7fe7ff' },
+    chip: { o: '#0b0d12', hi: '#9aa0aa', mid: '#5c616b', lo: '#30333a', in: '#1d2028' },
+    play: { ...FIRE, deco: 'gem', c1: '#fff2b0' },
+  },
+  // 마법서: 양피지에 가죽 테두리와 바느질
+  paper: {
+    name: '양피지와 가죽', ink: '#3b2414', dim: '#7a5a3c', back: '#e9d6a7',
+    panel: { o: '#241309', hi: '#a0623a', mid: '#6b3a1e', lo: '#3f210d', in: '#e9d6a7', deco: 'stitch', c1: '#e2c184' },
+    chip: { o: '#241309', hi: '#94592f', mid: '#653719', lo: '#3a1e0b', in: '#e9d6a7' },
+    play: { ...FIRE, deco: 'stitch', c1: '#ffe2b8' },
+  },
+};
+
+
 /** Chapters and their stages. stage(n) builds stage n (from 1): its waves, villagers and clear reward. */
 export const CHAPTERS = [
   {
-    name: '늑대 숲', count: 10,
+    name: '늑대 숲', count: 10, skin: 'wood',
     stage(n) {
       const waves = [], W = 2 + Math.floor((n + 1) / 3);
       for (let w = 0; w < W; w++) {
