@@ -388,8 +388,8 @@ fn to_u8(v: f64) -> u8 {
     }
 }
 
-/// 대지(JS `earthAt`): 빈 땅이면 돌 기둥을 세우고, 벽이면 부순다. 1 했음 · 0 안 함 · -1 마나 모자람.
-fn earth_at<E: Sink>(cx: &mut Cx<'_, E>, x: f64, z: f64, p: &SpellP, mat: u8) -> i32 {
+/// 대지(JS `earthAt`): 빈 땅이면 돌 기둥을 세우고, 벽이면 부순다. `cost`: (세우기, 부수기) — 둘 다 흐름의 마나 줄임을 받은 값. 1 했음 · 0 안 함 · -1 마나 모자람.
+fn earth_at<E: Sink>(cx: &mut Cx<'_, E>, x: f64, z: f64, p: &SpellP, mat: u8, cost: (f64, f64)) -> i32 {
     let c = cx.g.c.clone();
     let ea = &c.rules().spells.earth;
     let k = k_of(x, z);
@@ -400,11 +400,11 @@ fn earth_at<E: Sink>(cx: &mut Cx<'_, E>, x: f64, z: f64, p: &SpellP, mat: u8) ->
         if cx.grid.blocked(k) || cx.actors.occupied(k) {
             return 0;
         }
-        if cx.g.wiz.mana < ea.raise_cost {
+        if cx.g.wiz.mana < cost.0 {
             cx.g.ev.emit(Ev::Notice(Notice::of("no_mana")));
             return -1;
         }
-        cx.g.wiz.mana -= ea.raise_cost;
+        cx.g.wiz.mana -= cost.0;
         cx.g.wiz.earth_done.insert(k);
         cx.grid.set_col(k, mat, to_u8(p.stats.get("height")), true);
         cx.g.ev.emit(Ev::Raise { k });
@@ -430,11 +430,11 @@ fn earth_at<E: Sink>(cx: &mut Cx<'_, E>, x: f64, z: f64, p: &SpellP, mat: u8) ->
             if hypot(qx - x, qz - z) > bk + ea.pad || !cx.grid.blocked(n) {
                 continue;
             }
-            if cx.g.wiz.mana < ea.break_cost {
+            if cx.g.wiz.mana < cost.1 {
                 cx.g.ev.emit(Ev::Notice(Notice::of("no_mana")));
                 return -1;
             }
-            cx.g.wiz.mana -= ea.break_cost;
+            cx.g.wiz.mana -= cost.1;
             did = 1;
             if cx.grid.tree_at(n) {
                 cx.grid.dmg_tree(&mut cx.g.ev, n, ea.tree);
@@ -461,6 +461,7 @@ pub fn use_slot<E: Sink>(st: &mut State<E>, p: Option<&Aim>, first: bool, armed:
     let kind = SpellKind::of(&s.kind);
     let sp = b.spell_p(&c, &id);
     let cost = b.spell_cost(&c, &id);
+    let brk = b.cost_of(&c, &id, c.rules().spells.earth.break_cost);
     let rs = &c.rules().spells;
     let Some(pl) = st.actors.get(plid) else { return };
     let (plx, plz) = (pl.x(), pl.z());
@@ -485,7 +486,7 @@ pub fn use_slot<E: Sink>(st: &mut State<E>, p: Option<&Aim>, first: bool, armed:
         let mat = s.mat.unwrap_or(0);
         let mut t = 1.0;
         while t <= n {
-            let r = earth_at(&mut st.cx(), fx + (p.x - fx) * t / n, fz + (p.z - fz) * t / n, &sp, mat);
+            let r = earth_at(&mut st.cx(), fx + (p.x - fx) * t / n, fz + (p.z - fz) * t / n, &sp, mat, (cost, brk));
             if r < 0 {
                 break;
             }

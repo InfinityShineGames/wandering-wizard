@@ -74,7 +74,8 @@ export function spellP(C, B, id) {
   const P = C.SPELLS[id].stats(B.levels[id] || 1), m = (B.mods && B.mods[id]) || MOD0();
   return { ...P, dmg: P.dmg != null ? P.dmg * m.mul : P.dmg, r: P.r != null ? P.r * m.rMul : P.r, breakR: P.breakR != null ? P.breakR * m.rMul : P.breakR, chain: P.chain != null ? P.chain + m.chainAdd : P.chain, split: m.split, echoP: m.echo, add: m.add };
 }
-export function spellCost(C, B, id) { const m = (B.mods && B.mods[id]) || MOD0(); return Math.max(C.RULES.spells.min_cost, Math.round(C.SPELLS[id].cost * m.costMul)); }
+/** 마법 id에 드는 마나: 바탕 값 base(없으면 그 마법의 cost)에 흐름의 마나 줄임을 곱해 반올림, rules.spells.min_cost 이상 */
+export function spellCost(C, B, id, base = C.SPELLS[id].cost) { const m = (B.mods && B.mods[id]) || MOD0(); return Math.max(C.RULES.spells.min_cost, Math.round(base * m.costMul)); }
 /** 이미 가진(판 · 손 · 가방) 같은 조각 */
 export function haveOf(B, t, k) { return B.pieces.find((q) => q.type === t && q.key === k) || (B.hand && B.hand.type === t && B.hand.key === k ? B.hand : null) || B.bag.find((q) => q.type === t && q.key === k); }
 /** 새 조각을 손에 든다 */

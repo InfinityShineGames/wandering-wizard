@@ -83,8 +83,7 @@
    "miss_self": 12
   },
   "earth": {
-   "_doc": "대지. raise_cost · break_cost: 돌 하나 세우기 · 블록 하나 부수기의 마나, pad: 부수는 범위의 여유, tree · smash: 나무 · 기둥에 주는 피해, reach: 닿는 거리, action · cast_t: 한 번 쓸 때 세계가 흐르는 시간 · 몸짓 시간",
-   "raise_cost": 3,
+   "_doc": "대지. 돌 하나 세우기의 마나는 spells.json earth cost. break_cost: 블록 하나 부수기의 마나(둘 다 흐름의 마나 줄임을 받는다 — 다른 마법과 같은 반올림 · min_cost), pad: 부수는 범위의 여유, tree · smash: 나무 · 기둥에 주는 피해, reach: 닿는 거리, action · cast_t: 한 번 쓸 때 세계가 흐르는 시간 · 몸짓 시간",
    "break_cost": 2,
    "pad": 0.05,
    "tree": 9,

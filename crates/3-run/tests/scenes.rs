@@ -1,4 +1,4 @@
-//! 장면 시험 — `scenes/*.json`(JS 1단계의 장면 도구 `tools/scene.mjs`가 기대값을 뽑은 장면 여섯)을 Rust 엔진으로 돌려
+//! 장면 시험 — `scenes/*.json`(JS 1단계의 장면 도구 `tools/scene.mjs`가 기대값을 뽑은 장면들)을 Rust 엔진으로 돌려
 //! 같은 사건 목록을 내는지 본다. 도구의 `runScene`과 같은 차례로 민다(현실 1/60초마다 realTime → 흐르면 control → 시간 배율만큼 틱).
 //! 비교는 도구와 같게 정수가 아닌 수를 소수 셋째 자리로 줄인 값(`tidy`)으로 한다. 기대값 파일은 고치지 않는다.
 
@@ -26,7 +26,8 @@ const DATA: [(&str, &str); 13] = [
 ];
 
 /// 장면 파일들.
-const SCENES: [(&str, &str); 6] = [
+const SCENES: [(&str, &str); 7] = [
+    ("earth-thrift", include_str!("../../../scenes/earth-thrift.json")),
     ("flow", include_str!("../../../scenes/flow.json")),
     ("night-waves", include_str!("../../../scenes/night-waves.json")),
     ("offense-den", include_str!("../../../scenes/offense-den.json")),

@@ -75,20 +75,20 @@ function castFrost(G, x, z, P) {
   emit(G.E, 'frost', { x, z, r: P.r });
   for (const e of G.A.list) if (!e.dead && isEnemy(e) && Math.hypot(e.x - x, e.z - z) < P.r + e.r) { hurt(G, e, P.dmg, G.player, 0, 0, { kind: 'frost', add: P.add }); if (alive(e)) e.slow = Math.max(e.slow, P.slow); }
 }
-/** 대지: 빈 땅이면 돌 기둥을 세우고, 벽이면 부순다. 1 했음 · 0 안 함 · -1 마나 모자람 */
-function earthAt(G, x, z, P, mat) {
+/** 대지: 빈 땅이면 돌 기둥을 세우고, 벽이면 부순다. cost: { raise: 세우기(spells.earth.cost), brk: 부수기(rules.spells.earth.break_cost) } — 둘 다 흐름의 마나 줄임을 받는다. 1 했음 · 0 안 함 · -1 마나 모자람 */
+function earthAt(G, x, z, P, mat, cost) {
   const EA = G.C.RULES.spells.earth, W = G.wiz, g = G.grid, k = kOf(x, z); if (x < 0 || z < 0 || x >= WM || z >= WM || W.earthDone.has(k)) return 0;
   if (W.earthMode === 'raise') {
-    if (g.blk[k] || occupied(G.A, k)) return 0; if (W.mana < EA.raise_cost) { emit(G.E, 'notice', { id: 'no_mana' }); return -1; }
-    W.mana -= EA.raise_cost; W.earthDone.add(k); setCol(g, k, mat, P.height, true); emit(G.E, 'raise', { k });
+    if (g.blk[k] || occupied(G.A, k)) return 0; if (W.mana < cost.raise) { emit(G.E, 'notice', { id: 'no_mana' }); return -1; }
+    W.mana -= cost.raise; W.earthDone.add(k); setCol(g, k, mat, P.height, true); emit(G.E, 'raise', { k });
     if (G.inRun && relicsRead(G.C, G.relics, 'mason')) addStone(G.score);
     return 1;
   }
   let did = 0; W.earthDone.add(k); const Bk = P.breakR, i0 = Math.floor((x - Bk) / CELL), i1 = Math.floor((x + Bk) / CELL), j0 = Math.floor((z - Bk) / CELL), j1 = Math.floor((z + Bk) / CELL);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     if (i < 0 || j < 0 || i >= N || j >= N) continue; const n = i + j * N, qx = (i + 0.5) * CELL, qz = (j + 0.5) * CELL; if (Math.hypot(qx - x, qz - z) > Bk + EA.pad || !g.blk[n]) continue;
-    if (W.mana < EA.break_cost) { emit(G.E, 'notice', { id: 'no_mana' }); return -1; }
-    W.mana -= EA.break_cost; did = 1; if (g.tree[n] > 0) dmgTree(g, G.E, n, EA.tree); else { dmgCol(g, G.E, n, EA.smash); emit(G.E, 'smash', { k: n }); }
+    if (W.mana < cost.brk) { emit(G.E, 'notice', { id: 'no_mana' }); return -1; }
+    W.mana -= cost.brk; did = 1; if (g.tree[n] > 0) dmgTree(g, G.E, n, EA.tree); else { dmgCol(g, G.E, n, EA.smash); emit(G.E, 'smash', { k: n }); }
   }
   return did;
 }
@@ -102,8 +102,9 @@ export function useSlot(G, p, first, armed) {
     if (first) { W.earthMode = p.wall ? 'break' : 'raise'; W.earthLast = null; W.earthDone.clear(); }
     if (d > RS.earth.reach) { if (first) emit(G.E, 'notice', { id: 'too_far' }); return; }
     // 틀: 끈 길을 0.2 m 간격으로 이어 칸을 고른다(이어 쌓기의 촘촘함)
+    const ecost = { raise: cost, brk: spellCost(G.C, B, id, RS.earth.break_cost) };
     const from = W.earthLast || p, L = Math.hypot(p.x - from.x, p.z - from.z), n = Math.max(1, Math.ceil(L / 0.2)); let any = 0;
-    for (let t = 1; t <= n; t++) { const r = earthAt(G, from.x + (p.x - from.x) * t / n, from.z + (p.z - from.z) * t / n, P, s.mat); if (r < 0) break; any |= r; }
+    for (let t = 1; t <= n; t++) { const r = earthAt(G, from.x + (p.x - from.x) * t / n, from.z + (p.z - from.z) * t / n, P, s.mat, ecost); if (r < 0) break; any |= r; }
     W.earthLast = { x: p.x, z: p.z };
     if (any) { W.castDone = true; W.castSeq++; W.actionT = Math.max(W.actionT, RS.earth.action); pl.castT = RS.earth.cast_t; emit(G.E, 'earth', { mode: W.earthMode }); }
     return;

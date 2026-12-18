@@ -1,0 +1,311 @@
+{
+ "why": "새 장면(2026-12-19): 수환님 결정 B — 마나 줄임이 대지의 세우기 · 부수기에도 걸린다. 절약 젬으로 돌 하나 3 → 2, 세 개 세운 뒤 마나 95.3(예전 규칙이면 92.3)",
+ "desc": "대지 + 절약 젬: 마나 줄임이 대지의 세우기에도 걸린다(돌 하나 3 → round(3×0.75)=2) — 수환님 결정 B(2026-12-19)",
+ "seed": 3,
+ "meta": {
+  "gold": 0,
+  "lv": {},
+  "unl": {
+   "earth": true
+  },
+  "done": 0,
+  "equip": [
+   "oakstaff"
+  ],
+  "load": {
+   "spells": {
+    "n": null,
+    "e": null,
+    "s": null,
+    "w": "earth"
+   },
+   "ally": null,
+   "equip": {
+    "n": null,
+    "e": null,
+    "s": null,
+    "w": "oakstaff"
+   }
+  }
+ },
+ "start": [
+  {
+   "cmd": "start",
+   "mission": 0
+  },
+  {
+   "cmd": "debug",
+   "op": "place",
+   "type": "gem",
+   "key": "thrift",
+   "x": 0,
+   "y": 2,
+   "rot": 2
+  }
+ ],
+ "inputs": [
+  {
+   "tick": 0,
+   "observe": "full.board.costs"
+  },
+  {
+   "tick": 0,
+   "observe": "full.hud.mana"
+  },
+  {
+   "tick": 0,
+   "control": {
+    "aim": null,
+    "press": false,
+    "first": false,
+    "mode": null,
+    "armed": -1,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  },
+  {
+   "tick": 1,
+   "control": {
+    "aim": {
+     "x": 24.25,
+     "z": 24.25,
+     "k": 4272,
+     "wall": false
+    },
+    "press": true,
+    "first": true,
+    "down": {
+     "x": 24.25,
+     "z": 24.25,
+     "k": 4272,
+     "wall": false
+    },
+    "mode": "cast",
+    "armed": 0,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  },
+  {
+   "tick": 2,
+   "control": {
+    "aim": null,
+    "press": false,
+    "first": false,
+    "mode": null,
+    "armed": -1,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  },
+  {
+   "tick": 3,
+   "control": {
+    "aim": {
+     "x": 25.25,
+     "z": 24.25,
+     "k": 4274,
+     "wall": false
+    },
+    "press": true,
+    "first": true,
+    "down": {
+     "x": 25.25,
+     "z": 24.25,
+     "k": 4274,
+     "wall": false
+    },
+    "mode": "cast",
+    "armed": 0,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  },
+  {
+   "tick": 4,
+   "control": {
+    "aim": null,
+    "press": false,
+    "first": false,
+    "mode": null,
+    "armed": -1,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  },
+  {
+   "tick": 5,
+   "control": {
+    "aim": {
+     "x": 26.25,
+     "z": 24.25,
+     "k": 4276,
+     "wall": false
+    },
+    "press": true,
+    "first": true,
+    "down": {
+     "x": 26.25,
+     "z": 24.25,
+     "k": 4276,
+     "wall": false
+    },
+    "mode": "cast",
+    "armed": 0,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  },
+  {
+   "tick": 6,
+   "control": {
+    "aim": null,
+    "press": false,
+    "first": false,
+    "mode": null,
+    "armed": -1,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  },
+  {
+   "tick": 7,
+   "observe": "full.hud.mana"
+  }
+ ],
+ "expect": [
+  {
+   "t": "run_start",
+   "tick": 0,
+   "mission": 0
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 1,
+   "kind": "wizard"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 2,
+   "kind": "villager"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 3,
+   "kind": "villager"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 4,
+   "kind": "villager"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 5,
+   "kind": "villager"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 6,
+   "kind": "villager"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 7,
+   "kind": "villager"
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "night",
+   "day": 1,
+   "boss": false
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.board.costs",
+   "value": {
+    "earth": 2
+   }
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.hud.mana",
+   "value": 100
+  },
+  {
+   "t": "raise",
+   "tick": 1,
+   "k": 4272
+  },
+  {
+   "t": "earth",
+   "tick": 1,
+   "mode": "raise"
+  },
+  {
+   "t": "raise",
+   "tick": 3,
+   "k": 4274
+  },
+  {
+   "t": "earth",
+   "tick": 3,
+   "mode": "raise"
+  },
+  {
+   "t": "raise",
+   "tick": 5,
+   "k": 4276
+  },
+  {
+   "t": "earth",
+   "tick": 5,
+   "mode": "raise"
+  },
+  {
+   "t": "observe",
+   "tick": 7,
+   "what": "full.hud.mana",
+   "value": 95.3
+  },
+  {
+   "t": "notice",
+   "tick": 49,
+   "id": "wave",
+   "n": 1,
+   "from": "e"
+  }
+ ]
+}

@@ -69,7 +69,7 @@ export const RULES_SHAPE = {
     min_cost: n, reach: n, action: n, cast_t: n,
     fire: { min_d: n, max_d: n, out: n, falloff: n, self: n, push: n, tree_core: n, tree_dmg: p, block_dmg: n, echo_t: n, echo_k: n, split_a: n, split_min: n, split_k: n },
     zap: { pick: n, hop: n, fall: n, push: n, miss_r: n, miss_dmg: n, miss_self: n },
-    earth: { raise_cost: n, break_cost: n, pad: n, tree: n, smash: n, reach: n, action: n, cast_t: n },
+    earth: { break_cost: n, pad: n, tree: n, smash: n, reach: n, action: n, cast_t: n },
   },
   control: { ts_up: n, ts_down: n, ts_stop: n },
   ai: {

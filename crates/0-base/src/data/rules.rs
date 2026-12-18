@@ -270,9 +270,7 @@ pub struct ZapRule {
 /// 대지.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct EarthRule {
-    /// 돌 하나 세우기의 마나.
-    pub raise_cost: f64,
-    /// 블록 하나 부수기의 마나.
+    /// 블록 하나 부수기의 마나(돌 하나 세우기는 spells.json earth `cost`). 흐름의 마나 줄임을 받는다.
     pub break_cost: f64,
     /// 부수는 범위의 여유.
     pub pad: f64,

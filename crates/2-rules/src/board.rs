@@ -678,10 +678,14 @@ impl Board {
     }
     /// 마법 `id`의 마나(JS `spellCost` — data/rules.json `spells.min_cost` 이상).
     pub fn spell_cost(&self, c: &Content, id: &str) -> f64 {
+        self.cost_of(c, id, c.spell(id).map_or(f64::NAN, |s| s.cost))
+    }
+
+    /// 마법 `id`의 흐름에서 바탕 마나 `base`가 드는 값(JS `spellCost(C, B, id, base)`) — 마나 줄임을 곱해 반올림, `min_cost` 이상.
+    pub fn cost_of(&self, c: &Content, id: &str, base: f64) -> f64 {
         let d0 = Mod::default();
         let m = self.mods.get(id).unwrap_or(&d0);
-        let cost = c.spell(id).map_or(f64::NAN, |s| s.cost);
-        wiz_base::math::max(c.rules().spells.min_cost, wiz_base::math::round(cost * m.cost_mul))
+        wiz_base::math::max(c.rules().spells.min_cost, wiz_base::math::round(base * m.cost_mul))
     }
 
     /// 이미 가진(판 · 손 · 가방) 같은 조각의 단계(JS `haveOf`).
