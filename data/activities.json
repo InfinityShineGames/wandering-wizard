@@ -3,22 +3,27 @@
   {
    "id": "offense",
    "name": "오펜스",
-   "desc": "늑대 굴을 친다. 다음 유물 후보 +1, 다음 밤 무리 -30%, 장비가 나올 수 있다"
+   "desc": "늑대 굴을 친다. 다음 유물 후보 +1, 다음 밤 무리 -30%, 장비가 나올 수 있다",
+   "kind": "offense"
   },
   {
    "id": "research",
    "name": "연구",
-   "desc": "룬 3개 중 하나를 얻는다"
+   "desc": "룬 3개 중 하나를 얻는다",
+   "kind": "research"
   },
   {
    "id": "training",
    "name": "훈련",
-   "desc": "마법이나 동료의 단계를 올린다"
+   "desc": "마법이나 동료의 단계를 올린다",
+   "kind": "training"
   },
   {
    "id": "rest",
    "name": "휴식",
-   "desc": "체력을 모두 회복하고, 쓰러진 마을 사람이 돌아온다"
+   "desc": "체력을 모두 회복하고, 쓰러진 마을 사람이 돌아온다",
+   "kind": "rest"
   }
- ]
+ ],
+ "_doc": "활동. kind는 코드의 틀(offense: 굴 치기 · research: 무료 룬 고르기 · training: 단계 올리기 · rest: 회복), id는 내용 이름"
 }

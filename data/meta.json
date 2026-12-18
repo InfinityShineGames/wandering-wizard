@@ -45,5 +45,20 @@
  ],
  "start_equip": [
   "oakstaff"
- ]
+ ],
+ "start_load": {
+  "spells": {
+   "n": null,
+   "e": null,
+   "s": null,
+   "w": "fire"
+  },
+  "ally": null,
+  "equip": {
+   "n": null,
+   "e": null,
+   "s": null,
+   "w": "oakstaff"
+  }
+ }
 }
