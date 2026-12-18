@@ -406,6 +406,14 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
 }
 #playb span,#playb b{white-space:nowrap}
 @media (orientation:landscape) and (max-height:540px){#playb{width:auto!important;min-width:210px;padding:0 14px}#playb span{font-size:22px}#playb b{font-size:16px}}
+/* 메인화면 제목(POC의 「방랑 마법사」) · 달려 나갈 때 UI가 사라진다 */
+.lb-title{position:absolute;z-index:1;left:50%;top:calc(var(--st) + 64px);transform:translateX(-50%);pointer-events:none;text-align:center;transition:opacity .5s}
+.lb-title b{display:block;font:34px/1 Galmuri14,sans-serif;color:#ffe9a8;letter-spacing:.04em;text-shadow:0 3px 0 #6a3a12,3px 3px 0 #2a1408,-2px 0 0 #2a1408,2px 0 0 #2a1408,0 -2px 0 #2a1408,0 5px 0 rgba(0,0,0,.35)}
+.lb-title i{display:block;margin:8px auto 0;width:120px;height:4px;background:linear-gradient(90deg,transparent,#ffd27a 20%,#ffd27a 80%,transparent);box-shadow:0 2px 0 #2a1408}
+.lb-title.off{opacity:0}
+#map .lb-bottom,#map .lb-side,#map .lb-top{transition:opacity .4s}
+#map.rush .lb-bottom,#map.rush .lb-side,#map.rush .lb-top{opacity:0;pointer-events:none}
+@media (orientation:landscape) and (max-height:540px){.lb-title{top:calc(var(--st) + 6px)}.lb-title b{font-size:26px}}
 </style>
 <div id="intro" class="ovl hide">
  <div class="card">
@@ -431,6 +439,7 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
  </div>
 </div>
 <div id="map">
+ <div id="lbtitle" class="lb-title" aria-hidden="true"><b>방랑 마법사</b><i></i></div>
  <div class="lb-top">
   <button id="setb" class="ib" aria-label="설정"><i class="pi" style="--i:var(--i-gear)"></i></button>
   <div class="gchip" aria-label="금화"><i class="pi" style="--i:var(--i-coin)"></i><b id="mgold">0</b></div>

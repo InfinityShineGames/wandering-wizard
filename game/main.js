@@ -669,33 +669,65 @@ $('rebuild').onclick=()=>{show('intro',false);toMap()};
 const MISSIONS=()=>CHAPTERS[0].missions;
 let selM=0;
 function toMap(){paused=true;run=null;armed=-1;renderBar();renderBuildHud();hideAll();selM=Math.min(meta.done||0,MISSIONS().length-1);lobbyWorld();show('map',true);renderMap()}
-/* ---------- 메인화면: 숲길 위 달구지. 방랑 마법사가 짐칸에서 모자를 덮고 잔다 ---------- */
-// 길은 z=LZ를 따라 x 방향으로 뻗고, 의뢰 마을은 길 북쪽(z가 작은 쪽)에 VX(i) 간격으로 늘어선다.
-// 의뢰를 넘기면 말이 그 마을 앞까지 걸어가고, 「의뢰 수락」을 누르면 마을 쪽으로 들어가며 밤이 시작된다.
-const LZ=23,VX=i=>7+i*6,lobbyProps=[];
-const lob={x:VX(0),tx:VX(0),dir:1,walk:0,wake:0,wakeT:0,zT:0,go:null,cart:null,horse:null};
-function lobbyGround(){const rnd=mulberry(17),s=TP*C;
- for(let j=0;j<G;j++)for(let i=0;i<G;i++){const x=(i+.5)*C,z=(j+.5)*C,rd=Math.abs(z-LZ)<1.1,edge=Math.abs(z-LZ)<1.5;
-  gg.fillStyle=rd?`hsl(36,${18+rnd()*6}%,${31+rnd()*5}%)`:edge?`hsl(60,${22+rnd()*8}%,${28+rnd()*5}%)`:`hsl(${88+rnd()*14},${30+rnd()*10}%,${27+rnd()*6}%)`;gg.fillRect(i*s,j*s,s,s)}
- for(let k=0;k<260;k++){const x=rnd()*WM*TP,y=rnd()*WM*TP;gg.fillStyle=rnd()<.5?'rgba(190,220,120,.35)':'rgba(240,230,160,.5)';gg.fillRect(x,y,2,2)}gtex.needsUpdate=true}
-function paintPatch(x0,z0,x1,z1,fn){const s=TP*C,rnd=mulberry((x0*7+z0)|0);for(let j=Math.floor(z0/C);j<Math.ceil(z1/C);j++)for(let i=Math.floor(x0/C);i<Math.ceil(x1/C);i++){if(i<0||j<0||i>=G||j>=G)continue;gg.fillStyle=fn(rnd(),i,j);gg.fillRect(i*s,j*s,s,s)}gtex.needsUpdate=true}
+/* ---------- 메인화면: 초원을 가로지르는 달구지 (방랑 마법사 POC를 블록으로 옮김) ---------- */
+// 흙길은 z=LZ를 따라 x 방향으로 뻗고, 달구지는 -x 쪽(화면 왼쪽 위)으로 천천히 걷는다. 카메라가 따라간다.
+// 초원은 PER m마다 똑같이 되풀이되게 깔고, 달구지가 X0보다 앞으로 가면 달구지·카메라·동물을 PER만큼 뒤로 옮겨 끝없이 걷는 것처럼 보이게 한다.
+// 「의뢰 수락」을 누르면 카메라는 멈추고 말이 흙먼지를 날리며 달려 나간 뒤 첫날 밤이 시작된다.
+const LZ=22,PER=16,X0=15,lobbyProps=[];
+const lob={x:30,anchor:30,dir:-1,walk:0,speed:0,wake:0,wakeT:0,zT:0,rush:null,cart:null,horse:null,animals:[],grass:null,leaves:null,t:0};
+// 바닥: 칸 색은 (i mod 2·PER, j)로 정해서 PER m마다 같은 무늬가 되게
+function lobbyGround(){const s=TP*C,P2=PER*2;for(let j=0;j<G;j++)for(let i=0;i<G;i++){const ii=i%P2,r=mulberry(ii*131+j*7+3)(),r2=mulberry(ii*17+j*977+5)(),z=(j+.5)*C,dz=Math.abs(z-LZ-.25);
+  const rd=dz<.95+.15*Math.sin(ii*.7),edge=dz<1.3;gg.fillStyle=rd?`hsl(34,${30+r*8}%,${50+r*8}%)`:edge?`hsl(70,${34+r*8}%,${36+r*6}%)`:`hsl(${80+r*16},${42+r*12}%,${36+r*8}%)`;gg.fillRect(i*s,j*s,s,s);
+  if(!rd&&r2<.06){gg.fillStyle=r2<.02?'#f4f0d8':r2<.04?'#b89ae8':'#ffe07a';gg.fillRect(i*s+s*.3,j*s+s*.3,s*.4,s*.4)}
+  if(rd&&r2<.12){gg.fillStyle='rgba(120,80,40,.35)';gg.fillRect(i*s,j*s+s*.4,s,s*.2)}}gtex.needsUpdate=true}
 function lobbyBox(w,h,d,col,x,y,z,o){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),o?new THREE.MeshBasicMaterial(Object.assign({color:col},o)):lam(col));m.userData.own=true;m.position.set(x,y,z);m.castShadow=!o;scene.add(m);lobbyProps.push(m);return m}
-// 작은 집: 블록 벽(문은 길 쪽), 지붕은 비스듬한 판 두 장
-function lobbyHouse(cx,cz,wall,roof){const i0=Math.round(cx/C)-3,i1=i0+5,j0=Math.round(cz/C)-2,j1=j0+4;
- for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){if(i>i0&&i<i1&&j>j0&&j<j1)continue;if(j===j1&&(i===i0+2||i===i0+3))continue;setCol(i+j*G,wall,3)}
- const w=(i1-i0+1)*C,x=(i0+i1+1)/2*C,z=(j0+j1+1)/2*C,d=(j1-j0+1)*C;
- for(const s of [-1,1]){const r=lobbyBox(w+.3,.12,d*.62,roof,x,1.82,z+s*d*.24);r.rotation.x=s*.55}}
-function lobbyVillage(i,M,locked){const x=VX(i),z=LZ-5;
- const look=M.look,house=()=>lobbyHouse(x,z,look==='frost'||look==='bridge'?2:1,look==='frost'?0xe8f2ff:look==='mushroom'?0xb8402e:look==='fog'?0x6f7a86:0x8a4a2a);
- if(look==='oak'){house();addTree(kOf(x-2.3,z-.8));addTree(kOf(x+2.4,z-.4));addTree(kOf(x+2,z+1.6))}
- else if(look==='reed'){paintPatch(x-3,z-2.5,x+3,z+2,(r)=>`hsl(${70+r*10},${30+r*10}%,${30+r*6}%)`);house();for(let k=0;k<26;k++){const a=R()*PI*2,rr=2.3+R()*1.2;lobbyBox(.05,.5+R()*.4,.05,0xd8c070,x+Math.cos(a)*rr,.35,z+Math.sin(a)*rr*.8)}}
- else if(look==='bridge'){paintPatch(x+2.2,0,x+3.6,LZ-1.2,(r)=>`hsl(205,${45+r*10}%,${38+r*8}%)`);house();for(const zz of [LZ-2.2,LZ-1.5])for(const xx of [x+2,x+3.8])setCol(kOf(xx,zz),2,1)}
- else if(look==='mushroom'){house();for(const [dx,dz,s] of [[-2.4,-.5,1.7],[2.5,.2,1.3],[-1.8,1.8,1]]){lobbyBox(.18*s,.7*s,.18*s,0xf0e6d0,x+dx,.35*s,z+dz);lobbyBox(.8*s,.28*s,.8*s,0xd23a2a,x+dx,.78*s,z+dz)}}
- else if(look==='fog'){house();for(let k=0;k<7;k++)lobbyBox(1.6+R(),.6,1.2+R(),0xdde4ea,x+(R()-.5)*5,.5+R()*.6,z+(R()-.5)*4,{transparent:true,opacity:.22,depthWrite:false})}
- else if(look==='frost'){paintPatch(x-3.2,z-2.6,x+3.2,z+2.2,(r)=>`hsl(205,${15+r*10}%,${82+r*8}%)`);house();addTree(kOf(x-2.4,z));addTree(kOf(x+2.5,z-.5))}
- if(locked)lobbyBox(5.5,2.6,4.6,0x0b0806,x,1.3,z,{transparent:true,opacity:.45,depthWrite:false})}
-function lobbyTrees(){const rnd=mulberry(5);let n=0;for(let t=0;t<1400&&n<90;t++){const i=1+(rnd()*(WM-2)|0),j=1+(rnd()*(WM-2)|0);
-  if(Math.abs(j-LZ)<=2)continue;if(j>=LZ-9&&j<=LZ-1&&i>=VX(0)-4&&i<=VX(MISSIONS().length-1)+4)continue;const k=(2*i+(rnd()<.5?0:1))+(2*j+(rnd()<.5?0:1))*G;if(blk[k])continue;if(rnd()<.5){addTree(k);n++}}}
+// 한 조각(PER m) 안의 나무·바위 자리. x는 0~PER, z는 길에서의 거리(음수는 북쪽)
+const TILE_TREES=[[2.2,-4.2],[6.8,-6.5],[11.5,-3.6],[13.8,-8.2],[4.5,4.4],[9.6,5.6],[14.6,3.4],[1.2,8],[8.2,-11],[12,9.5]];
+const TILE_ROCKS=[[3.6,-2.3,1],[10.4,2.6,1],[15.2,-2.8,2],[7.4,7.2,1]];
+function lobbyDecor(){for(let c=0;c*PER<WM+PER;c++){const ox=c*PER;
+  // 나무 크기·색·방향도 조각 안 자리로 정해서, 되풀이된 나무가 똑같이 보이게(끝없이 걷기의 이음매가 안 보이게)
+  TILE_TREES.forEach(([x,dz],ti)=>{const X=ox+x,Z=LZ+dz;if(X<0||X>=WM||Z<0||Z>=WM)return;const k=kOf(X,Z);addTree(k);const o=trees[k];if(o){const r=mulberry(ti*97+11);o.s=.85+r()*.4;o.tint=TREE_TINT[(r()*3)|0];o.rot=r()*6}})
+  for(const [x,dz,h] of TILE_ROCKS){const X=ox+x,Z=LZ+dz;if(X>=0&&X<WM)setCol(kOf(X,Z),2,h)}}
+ // 풀: 가는 잎 블록을 한 조각에 흩뿌리고 PER마다 되풀이. 매 프레임 바람에 기울인다
+ const rnd=mulberry(29),base=[];for(let k=0;k<170;k++){const x=rnd()*PER,dz=(rnd()-.5)*20;if(Math.abs(dz)<1.4)continue;for(let b=0;b<3;b++)base.push([x+(b-1)*.06,dz+(b-1)*.03,.14+rnd()*.18,rnd()*6.28,rnd()<.45])}
+ const pos=[];for(let c=0;c*PER<WM+PER;c++)for(const b of base){const X=c*PER+b[0];if(X<WM)pos.push([X,LZ+b[1],b[2],b[3],b[4]])}
+ const geo=new THREE.BoxGeometry(.07,1,.07);geo.translate(0,.5,0);const mk=(col,list)=>{const m=new THREE.InstancedMesh(geo,lam(col),list.length);m.userData.own=true;m.userData.list=list;scene.add(m);lobbyProps.push(m);return m};
+ lob.grass=[mk(0xf4e48a,pos.filter(p=>p[4])),mk(0x8fbf3a,pos.filter(p=>!p[4]))];
+ // 날리는 잎
+ const lg=new THREE.BoxGeometry(.1,.025,.06),lm=new THREE.InstancedMesh(lg,new THREE.MeshBasicMaterial({color:0xf2e07a}),28);lm.userData.own=true;scene.add(lm);lobbyProps.push(lm);lob.leaves=lm}
+const LT=new THREE.Object3D();
+function lobbyWind(){const t=lob.t;for(const m of lob.grass){m.userData.list.forEach(([x,z,h,p],i)=>{const w=t*2.7-x*.8+z*.35,d=Math.sin(w)*.35+Math.sin(w*1.7+p)*.12;LT.position.set(x,0,z);LT.rotation.set(d*.6,p,d);LT.scale.set(1,h,1);LT.updateMatrix();m.setMatrixAt(i,LT.matrix)});m.instanceMatrix.needsUpdate=true}
+ for(let i=0;i<28;i++){const a=lob.anchor,x=a+10-((i*3.77+t*1.6+Math.sin(t+i))%22),z=LZ-9+((i*9.07+t*.5)%18),y=.6+((i*1.3+Math.sin(i+t*2)*.4)%2.4);LT.position.set(x,y,z);LT.rotation.set(i+t*2,i*.7,Math.cos(i*9+t*3));LT.scale.set(1,1,1);LT.updateMatrix();lob.leaves.setMatrixAt(i,LT.matrix)}lob.leaves.instanceMatrix.needsUpdate=true}
+/* 동물: 토끼(크림·꿀색) · 다람쥐 · 새(파랑·참새). 달구지가 가까이 오면 달아나고, 멀리 지나가면 앞쪽에 새로 나타난다 */
+const ANIMALS=[['rabbit',0xf0e0c0],['rabbit',0xd8a050],['bird',0x5577ac],['bird',0xae724c],['squirrel',0xa0552a],['rabbit',0xd8a050],['bird',0x5577ac]];
+function animalMesh(kind,col){const g=new THREE.Group(),dk=new THREE.Color(col).multiplyScalar(.7).getHex(),add=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),lam(c));m.position.set(x,y,z);m.castShadow=true;g.add(m);return m};
+ if(kind==='rabbit'){add(.2,.16,.28,col,0,.12,0);add(.14,.14,.14,col,0,.24,.15);const e1=add(.04,.14,.03,col,-.04,.38,.13),e2=add(.04,.14,.03,col,.04,.38,.13);add(.06,.06,.06,0xffffff,0,.15,-.15);g.userData.ears=[e1,e2]}
+ else if(kind==='squirrel'){add(.12,.12,.2,col,0,.1,0);add(.1,.1,.1,col,0,.2,.12);const tl=add(.09,.26,.07,dk,0,.22,-.13);tl.rotation.x=-.3}
+ else{add(.1,.09,.18,col,0,.1,0);add(.08,.08,.08,col,0,.16,.1);add(.03,.02,.06,0xe8b040,0,.15,.16);const w=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.05,.13,0);const m=new THREE.Mesh(new THREE.BoxGeometry(.18,.02,.11),lam(dk));m.position.x=s*.09;m.castShadow=true;p.add(m);g.add(p);return p});g.userData.wings=w}
+ g.traverse(o=>{if(o.isMesh)o.geometry.userData.own=true});return g}
+function placeAnimal(a,ahead){const side=R()<.5?-1:1;a.x=(ahead??lob.x-8-R()*10);a.z=LZ+side*(1.6+R()*2.6);a.side=side;a.t=null;a.gone=false;a.y=0;a.m.visible=true;a.m.scale.setScalar(1);a.m.rotation.y=R()*6.28}
+function lobbyAnimals(){lob.animals=ANIMALS.map(([k,c],i)=>{const m=animalMesh(k,c);scene.add(m);lobbyProps.push(m);const a={kind:k,m,range:2.4+R()*1.6};placeAnimal(a,lob.x-3-i*2.6-R()*2);return a})}
+function updAnimals(dt){const t=lob.t;for(const a of lob.animals){const m=a.m;
+  if(a.gone||a.x>lob.anchor+9){if(a.x>lob.anchor+9||a.gone&&t-a.t>4)placeAnimal(a);continue}
+  const near=Math.hypot(lob.x-a.x,LZ-a.z);if(a.t===null&&near<a.range)a.t=t;
+  if(a.t===null){// 가만히: 토끼는 귀를 쫑긋, 새는 쪼고, 다람쥐는 꼬리를 흔든다
+   if(a.kind==='bird')m.rotation.x=.25*Math.max(0,Math.sin(t*3.9+a.x))**5;if(a.kind==='rabbit')a.m.userData.ears.forEach((e,i)=>e.rotation.x=.25*Math.sin(t*5+i+a.x)**8);
+   m.position.set(a.x,0,a.z);continue}
+  const u=t-a.t;
+  if(a.kind==='bird'){const fl=Math.sin(u*37);a.m.userData.wings.forEach((w,i)=>w.rotation.z=(i?-1:1)*(.2+fl*.9));m.rotation.set(-.35,a.side>0?0:PI,0);m.position.set(a.x-u*1.6,1.6*u+.6*u*u,a.z+a.side*u*1.4);if(u>2.6)a.gone=true}
+  else{const step=a.kind==='squirrel'?.29:.4,hop=Math.max(0,u-.1)/step,n=Math.floor(hop),f=hop-n,air=Math.sin(PI*f),move=n+f;
+   const dx=-move*.35,dz=a.side*move*(a.kind==='squirrel'?.5:.42);m.position.set(a.x+dx,air*(a.kind==='squirrel'?.18:.28),a.z+dz);m.rotation.set(-air*.3,Math.atan2(-.35,a.side*.42),0);
+   m.scale.set(1+.15*air,1-.1*air,1);if(u>(a.kind==='squirrel'?1.5:2.4)){const k=Math.max(.01,1-(u-(a.kind==='squirrel'?1.5:2.4))*3);m.scale.setScalar(k);if(k<=.02)a.gone=true}}}}
+function lobbyWorld(){clearWorld();lobbyGround();lobbyDecor();lobbyAnimals();
+ player=spawn('wizard',lob.x,LZ,null,true);player.sleep=true;hatPose(true);player.parts.staff.visible=false;
+ lob.cart=cartMesh();lob.horse=horseMesh();scene.add(lob.cart,lob.horse);lobbyProps.push(lob.cart,lob.horse);
+ lob.x=lob.anchor=30;lob.dir=-1;lob.walk=0;lob.wake=0;lob.rush=null;$('lbtitle').classList.remove('off');$('map').classList.remove('rush');placeCart(0);
+ if(lob.zoom==null)lob.zoom=zoom;setZoom(1.5);rebuildVox();lobbyBias();camT.set(lob.anchor+camBias.x,0,LZ+camBias.z);cam.position.copy(camT).add(camOff);cam.lookAt(camT)}
+// 카메라는 달구지보다 조금 앞(왼쪽 위)을 보고, 세로 화면은 아래 UI만큼 달구지가 위에 오게
+function lobbyBias(){const portrait=innerWidth<innerHeight;camBias.set(portrait?-.6:-1.2,0,portrait?.4:-.4)}
+function clearLobby(){for(const m of lobbyProps){scene.remove(m);m.traverse(o=>{if(o.isMesh&&(m.userData.own||o.geometry.userData.own)){o.geometry.dispose()}})}lobbyProps.length=0;lob.cart=lob.horse=null;lob.animals=[];lob.grass=null;lob.leaves=null}
+// 끝없이 걷기: 달구지가 X0보다 앞으로 가면 모두 PER만큼 뒤로(초원이 같은 무늬라 티가 나지 않는다)
+function lobbyWrap(){if(lob.rush||lob.x>X0)return;lob.x+=PER;lob.anchor+=PER;camT.x+=PER;for(const a of lob.animals)a.x+=PER;for(const f of floats)if(f.lob)f.x+=PER}
 function cartMesh(){const e={mats:[]},Wd=rampOf(0x8a6a44,7),DK=rampOf(0x3a2618,7),st=(a,b)=>((a*2+b)%5<1?1:0);
  const bed=pbox('cb',.9,.14,1.5,(f,x,y)=>Wd[3-st(x,y)]),side=pbox('cs',.06,.24,1.5,(f,x,y,fw,fh)=>Wd[clamp(bnd(f,y,fh,7)-st(y,x),1,6)]),end=pbox('ce',.9,.24,.06,(f,x,y,fw,fh)=>Wd[clamp(bnd(f,y,fh,7),1,6)]);
  const wheel=pbox('cw',.07,.56,.56,(f,x,y,fw,fh)=>f==='px'||f==='nx'?((x===0||y===0||x===fw-1||y===fh-1)?DK[2]:(x===((fw/2)|0)||y===((fh/2)|0))?DK[3]:'rgba(0,0,0,0)'):DK[2]),shaft=pbox('cf',.04,.04,1.1,()=>Wd[2]);
@@ -714,35 +746,28 @@ function horseMesh(){const e={mats:[]},F=rampOf(0x7a4a2a,7),DK=rampOf(0x2a1a10,7
 const HAT_IDX=[6,7,8,9];
 function hatPose(sleep){const ch=player.m.children;if(!ch[9])return;const P=sleep?[[0,1.07,.2,1.57],[0,1.07,.32,1.57],[0,1.07,.47,1.57],[0,1.07,.6,1.3]]:[[0,1.225,0,0],[0,1.35,0,0],[0,1.52,-.02,0],[0,1.69,-.05,-.25]];
  HAT_IDX.forEach((ix,k)=>{const m=ch[ix],p=P[k];m.position.set(p[0],p[1],p[2]);m.rotation.x=p[3]})}
-function lobbyWorld(){clearWorld();lobbyGround();const MS=MISSIONS(),top=Math.min(MS.length-1,meta.done||0);MS.forEach((M,i)=>lobbyVillage(i,M,i>top));lobbyTrees();
- player=spawn('wizard',lob.x,LZ,null,true);player.sleep=true;hatPose(true);player.parts.staff.visible=false;
- lob.cart=cartMesh();lob.horse=horseMesh();scene.add(lob.cart,lob.horse);lobbyProps.push(lob.cart,lob.horse);
- lob.x=lob.tx=VX(selM)+3;lob.dir=1;lob.walk=0;lob.wake=0;lob.go=null;placeCart(0);
- if(lob.zoom==null)lob.zoom=zoom;setZoom(1.5);rebuildVox();lobbyBias();camT.set(player.x+camBias.x,0,player.z+camBias.z);cam.position.copy(camT).add(camOff);cam.lookAt(camT)}
-// 카메라는 달구지와 길 북쪽 마을 사이를 본다(세로 화면은 아래 UI만큼 달구지가 위에 오게)
-function lobbyBias(){const portrait=innerWidth<innerHeight;camBias.set(portrait?-1.5:-1,0,portrait?-2.5:-1.6)}
-function clearLobby(){for(const m of lobbyProps){scene.remove(m);if(m.userData.own){m.geometry.dispose();m.material.dispose()}}lobbyProps.length=0;lob.cart=lob.horse=null}
-// 달구지는 마을의 오른쪽 앞에 선다: 화면에서 마을이 달구지 바로 위쪽에 보인다
-function moveCartTo(i){lob.tx=VX(i)+3}
-// 달구지 · 말 · 자는 마법사의 자리와 자세. dt는 실제 시간(메인화면은 세계 시간이 멈춰 있다)
+// 달구지 · 말 · 자는 마법사의 자리와 자세. 카메라 기준(player.x)은 lob.anchor라서, 달려 나갈 때는 카메라가 남는다
 function placeCart(dt){const d=lob.dir,cx=lob.x,cz=LZ+.2;lob.cart.position.set(cx,0,cz);lob.cart.rotation.y=d>0?PI/2:-PI/2;
  lob.horse.position.set(cx+d*1.75,0,cz);lob.horse.rotation.y=d>0?PI/2:-PI/2;
- const sw=Math.sin(lob.walk*9)*Math.min(1,lob.speed||0),L=lob.horse.userData.legs;L[0].rotation.x=L[3].rotation.x=sw*.7;L[1].rotation.x=L[2].rotation.x=-sw*.7;lob.horse.userData.Tl.rotation.y=Math.sin(performance.now()/400)*.4;
- lob.horse.userData.Hd.rotation.x=.25+Math.sin(performance.now()/900)*.06*(lob.speed?0:1);
- for(const w of lob.cart.userData.wheels)w.rotation.x=lob.walk*d*-3.5;
+ const sw=Math.sin(lob.walk*(lob.rush?5:9))*Math.min(1,lob.speed?1:0),L=lob.horse.userData.legs,big=lob.rush?1.3:.7;L[0].rotation.x=L[3].rotation.x=sw*big;L[1].rotation.x=L[2].rotation.x=-sw*big;
+ lob.horse.userData.Tl.rotation.y=Math.sin(lob.t*2.5)*.4;lob.horse.userData.Hd.rotation.x=.25+Math.sin(lob.walk*9)*.08;lob.horse.position.y=lob.rush?Math.abs(Math.sin(lob.walk*5))*.12:0;
+ for(const w of lob.cart.userData.wheels)w.rotation.x=lob.walk*d*-3.5;lob.cart.position.y=Math.abs(Math.sin(lob.walk*7))*.02;
  // 마법사: 짐칸에 등을 대고 눕는다(머리는 짐칸 뒤쪽). wake(0~1)만큼 일어나 앉는다
  const up=lob.wake,back=new THREE.Vector3(-d,0,0),yUp=new THREE.Vector3(0,1,0),yv=back.clone().multiplyScalar(Math.cos(up*PI/2)).add(yUp.clone().multiplyScalar(Math.sin(up*PI/2))).normalize();
  const zv=yUp.clone().multiplyScalar(Math.cos(up*PI/2)).add(new THREE.Vector3(d,0,0).multiplyScalar(Math.sin(up*PI/2))).normalize(),xv=new THREE.Vector3().crossVectors(yv,zv);
- player.x=cx;player.z=cz;const m=player.m;m.position.set(cx+d*.75*(1-up)-d*.1,.65+.21*(1-up),cz);m.setRotationFromMatrix(new THREE.Matrix4().makeBasis(xv,yv,zv));m.scale.setScalar(player.bs)}
-function updLobby(dt){if(run||!lob.cart||!player)return;const diff=lob.tx-lob.x;
- if(Math.abs(diff)>.02){lob.dir=Math.sign(diff);const v=Math.min(Math.abs(diff),2.6*dt);lob.x+=lob.dir*v;lob.speed=1;lob.walk+=v/2.6}else{lob.x=lob.tx;lob.speed=0}
- if(lob.go){lob.go.t-=dt;if(lob.go.t<=0){const n=lob.go.n;lob.go=null;startRun(n);return}}
+ player.x=lob.anchor;player.z=cz;const m=player.m;m.position.set(cx+d*.75*(1-up)-d*.1,.65+.21*(1-up)+lob.cart.position.y,cz);m.setRotationFromMatrix(new THREE.Matrix4().makeBasis(xv,yv,zv));m.scale.setScalar(player.bs)}
+function updLobby(dt){if(run||!lob.cart||!player)return;lob.t+=dt;
+ if(lob.rush){lob.rush.t+=dt;const k=Math.min(1,lob.rush.t/.85),ramp=k*k*(3-2*k),v=1.1+7*ramp;lob.x+=lob.dir*v*dt;lob.walk+=dt*(1+2*ramp);lob.speed=1;
+  if(R()<dt*30){const rear=R()<.6,px=lob.x+(rear?.9:-1.7)*-lob.dir;for(let i=0;i<2;i++)emit(px+(R()-.5)*.4,.15,LZ+.2+(R()-.5)*.6,(R()-.5)*.6-lob.dir*.4,.5+R()*.6,(R()-.5)*.5,.6+R()*.3,PC.dustW[R()*2|0],-.6)}
+  if(lob.rush.t>1.9){const n=lob.rush.n;lob.rush=null;startRun(n);return}}
+ else{const v=1.1;lob.x+=lob.dir*v*dt;lob.walk+=dt;lob.speed=1;lob.anchor=lob.x}
+ lobbyWrap();
  const want=!$('load').classList.contains('hide')?1:0;if(want!==lob.wakeT){lob.wakeT=want;hatPose(!want)}lob.wake+=(want-lob.wake)*Math.min(1,dt*8);
- placeCart(dt);
- if(!want&&!lob.speed){lob.zT-=dt;if(lob.zT<=0){lob.zT=1.1;floats.push({x:lob.x-lob.dir*.4,y:1.25,z:LZ+.2,t:0,txt:'z',col:'#e8e2ff',big:1,lob:1})}}
- for(let i=floats.length-1;i>=0;i--){if(floats[i].lob){floats[i].t+=dt*.55;if(floats[i].t>.9)floats.splice(i,1)}}}
+ placeCart(dt);updAnimals(dt);lobbyWind();updParticles(dt);
+ if(!want&&!lob.rush){lob.zT-=dt;if(lob.zT<=0){lob.zT=1.1;floats.push({x:lob.x+lob.dir*-.4,y:1.25,z:LZ+.2,t:0,txt:'z',col:'#e8e2ff',big:1,lob:1})}}
+ for(let i=floats.length-1;i>=0;i--){const f=floats[i];if(f.lob){f.t+=dt*.55;f.x+=lob.dir*1.1*dt*.6;if(f.t>.9)floats.splice(i,1)}}}
 // 메인화면에서 자는 마법사를 누르면 깨어나 장착 창이 열린다
-const wakeTap=e=>{if(run||(e.target!==$('map')&&e.target!==view)||!player||!$('load').classList.contains('hide'))return;pv.set(player.m.position.x,1,player.m.position.z).project(cam);const sx=(pv.x+1)/2*VW,sy=(1-pv.y)/2*VH;
+const wakeTap=e=>{if(run||lob.rush||(e.target!==$('map')&&e.target!==view)||!player||!$('load').classList.contains('hide'))return;pv.set(player.m.position.x,1,player.m.position.z).project(cam);const sx=(pv.x+1)/2*VW,sy=(1-pv.y)/2*VH;
  if(Math.hypot(e.clientX-sx,e.clientY-sy)<70){audioOn();sfx('cast');renderLoad();show('load',true)}};
 $('map').addEventListener('pointerup',wakeTap);view.addEventListener('pointerup',wakeTap);
 const PI_=(v)=>`<i class="pi" style="--i:var(--i-${v})"></i>`;
@@ -756,9 +781,9 @@ function renderMap(){const ch=CHAPTERS[0],MS=MISSIONS();useChapterSkin(ch);const
 function updPlay(){const M=MISSIONS()[selM];$('playn').textContent=`${M.name} · ${M.days}일`}
 function centerSel(smooth){const b=$('stages').querySelector('.sel');if(b)b.scrollIntoView({inline:'center',block:'nearest',behavior:smooth?'smooth':'auto'})}
 $('stages').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;audioOn();selM=+b.dataset.n;
- for(const x of $('stages').children)x.classList.toggle('sel',x===b);updPlay();centerSel(true);moveCartTo(selM);sfx('cast')});
+ for(const x of $('stages').children)x.classList.toggle('sel',x===b);updPlay();centerSel(true);sfx('cast')});
 // 의뢰 수락: 달구지가 마을 쪽으로 조금 더 들어간 뒤 밤이 시작된다
-$('playb').onclick=()=>{audioOn();if(lob.go)return;if(!lob.cart){startRun(selM);return}sfx('summon');lob.tx=VX(selM)+1.2;lob.go={t:1.1,n:selM}};
+$('playb').onclick=()=>{audioOn();if(lob.rush)return;if(!lob.cart){startRun(selM);return}sfx('summon');lob.rush={t:0,n:selM};$('lbtitle').classList.add('off');$('map').classList.add('rush')};
 // 설정 창: 판 안에서 열면 세계를 멈추고, 닫으면 싸우던 중일 때만 다시 흐르게 한다
 function openSett(){updSett();$('s-runrow').hidden=!run;if(run)paused=true;show('sett',true)}
 function closeSett(){show('sett',false);if(run&&run.phase==='fight')paused=false}
@@ -978,8 +1003,7 @@ function drawOverlay(){og.setTransform(DPR,0,0,DPR,0,0);og.clearRect(0,0,W,H);og
   if(e.label){og.font='15px "Do Hyeon",sans-serif';og.strokeStyle='rgba(0,0,0,.75)';og.lineWidth=3;og.strokeText(e.label,sx,sy-8);og.fillStyle=e.label==='도망'?'#ffd84a':e.label==='후퇴'?'#cfc8bd':'#ff6a4d';og.fillText(e.label,sx,sy-8)}}
  for(const f of floats){const bs=f.big>1.2?Math.min(2.2,1+(f.big-1)*.45):1;og.font=`700 ${Math.round(16*bs)}px Galmuri11,"Do Hyeon",sans-serif`;pv.set(f.x,f.y+f.t*1.2,f.z).project(cam);const sx=(pv.x+1)/2*VW,sy=(1-pv.y)/2*VH;og.globalAlpha=Math.max(0,1-f.t/.9);og.strokeStyle='rgba(0,0,0,.8)';og.lineWidth=3;og.strokeText(f.txt,sx,sy);og.fillStyle=f.col;og.fillText(f.txt,sx,sy)}
  og.globalAlpha=1;
- // 메인화면: 길가 마을 위에 이름 팻말
- if(!run&&lob.cart){const MS=MISSIONS(),top=Math.min(MS.length-1,meta.done||0);og.font='700 13px Galmuri11,sans-serif';MS.forEach((M,i)=>{pv.set(VX(i),2.7,LZ-5).project(cam);const sx=(pv.x+1)/2*VW,sy=(1-pv.y)/2*VH;if(sx<-60||sx>W+60||sy<-20||sy>H+20)return;const t=i>top?'?':M.name;og.strokeStyle='rgba(0,0,0,.8)';og.lineWidth=3;og.strokeText(t,sx,sy);og.fillStyle=i===selM?'#ffd27a':'#f6ead2';og.fillText(t,sx,sy)})}}
+}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;
  let sdt=0;if(!paused){input(dt);sdt=dt*ts;step(sdt)}animate(sdt);updLobby(dt);updHud(dt);
  if(player){camT.x+=(player.x+camBias.x-camT.x)*Math.min(1,dt*6);camT.z+=(player.z+camBias.z-camT.z)*Math.min(1,dt*6)}
