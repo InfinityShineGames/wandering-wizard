@@ -38,10 +38,11 @@ export const SPELL_MAX = 5;
 export const ENEMIES = {
   wolf: { name: '늑대', hp: 42, speed: 3.5, atk: 9, r: 0.24, bs: 0.82, rig: 'wolf', ai: 'melee', gold: 3 },
   boar: { name: '멧돼지', hp: 85, speed: 2.2, atk: 14, r: 0.3, bs: 0.95, rig: 'boar', ai: 'charge', gold: 6 },
+  den: { name: '늑대 굴', hp: 380, speed: 0, atk: 0, r: 0.85, bs: 1, rig: 'den', ai: 'den', gold: 20, fixed: true },
   alpha: { name: '우두머리 늑대', hp: 220, speed: 3.2, atk: 18, r: 0.34, bs: 1.3, rig: 'wolf', ai: 'melee', gold: 30, color: 0x34302e, boss: true },
 };
 
-/** Allies. villager lives in the village (losing them all loses the stage); the rest join through augments. */
+/** Allies. villager lives in the village (losing them all loses the night); the rest are companions chosen before a run (one for now). */
 export const ALLIES = {
   villager: { name: '마을 사람', hp: 50, rig: 'human', ai: 'villager' },
   archer: { name: '궁수', hp: 55, atk: 12, range: 9, speed: 2.6, rig: 'human', ai: 'archer', shirt: 0x3f7a32, hair: 0x6b4423, unlock: 150,
@@ -50,48 +51,15 @@ export const ALLIES = {
     desc: '앞에 서서 적을 막는다. 적이 기사를 먼저 노린다' },
 };
 
-/** Permanent upgrades bought with gold between stages. */
+/** Permanent upgrades bought with gold on the main screen. body opens body-circuit cells. */
 export const META = [
   { id: 'hp', name: '마법사 체력', desc: '최대 체력 +15', max: 10, cost: (l) => 40 + 30 * l },
   { id: 'mana', name: '마나', desc: '최대 마나 +15', max: 10, cost: (l) => 40 + 30 * l },
   { id: 'regen', name: '마나 회복', desc: '마나 회복 +12%', max: 10, cost: (l) => 50 + 35 * l },
   { id: 'power', name: '마력', desc: '마법 피해 +8%', max: 10, cost: (l) => 60 + 40 * l },
   { id: 'town', name: '마을 사람', desc: '마을 사람 체력 +15%', max: 5, cost: (l) => 50 + 40 * l },
+  { id: 'body', name: '몸 회로', desc: '몸 회로 칸 2개가 열린다', max: 6, cost: (l) => 80 + 50 * l },
 ];
-
-/**
- * Augments offered after each wave, three at a time. Each candidate says when it can appear (ok), how likely
- * (w) and what it does through the engine's api: addSpell, levelSpell, spawnAlly, addMaxMana, mulRegen,
- * addWizardHp, healVillagers, repairWalls.
- */
-export function augmentPool(run, meta) {
-  const out = [];
-  for (const [id, s] of Object.entries(SPELLS)) {
-    const lv = run.spells[id];
-    if (lv && lv < SPELL_MAX)
-      out.push({ key: 'up-' + id, title: `${s.name} ${lv + 1}단계`, desc: upDesc(id, lv), col: s.col, icon: s.icon, w: 3, apply: (api) => api.levelSpell(id) });
-    if (!lv && (!s.unlock || meta.unl[id]))
-      out.push({ key: 'new-' + id, title: `새 마법: ${s.name}`, desc: s.desc, col: s.col, icon: s.icon, w: 4, apply: (api) => api.addSpell(id) });
-  }
-  for (const [id, a] of Object.entries(ALLIES))
-    if (a.unlock && meta.unl[id])
-      out.push({ key: 'ally-' + id, title: `동료: ${a.name}`, desc: a.desc + ' (이번 판 동안)', col: '#f2dcae', icon: ICON.person, w: 3, apply: (api) => api.spawnAlly(id) });
-  out.push(
-    { key: 'mana', title: '마나 샘', desc: '최대 마나 +20', col: '#7ab0ff', icon: ICON.drop, w: 2, apply: (api) => api.addMaxMana(20) },
-    { key: 'regen', title: '빠른 회복', desc: '마나 회복 +25%', col: '#7ab0ff', icon: ICON.drop, w: 2, apply: (api) => api.mulRegen(1.25) },
-    { key: 'body', title: '단단한 몸', desc: '마법사 최대 체력 +25, 모두 회복', col: '#ff8a7a', icon: ICON.heart, w: 2, apply: (api) => api.addWizardHp(25) },
-    { key: 'heal', title: '마을의 안식', desc: '살아 있는 마을 사람을 모두 회복', col: '#8ee07a', icon: ICON.heart, w: 2, apply: (api) => api.healVillagers() },
-    { key: 'walls', title: '돌벽 보강', desc: '마을 집 벽을 모두 다시 쌓는다', col: '#d9b072', icon: ICON.wall, w: 1.5, apply: (api) => api.repairWalls() },
-  );
-  return out;
-}
-function upDesc(id, lv) {
-  const a = SPELLS[id].stats(lv), b = SPELLS[id].stats(lv + 1);
-  if (id === 'fire') return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 폭발 반지름 ${a.r.toFixed(1)} → ${b.r.toFixed(1)} m`;
-  if (id === 'zap') return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 옮겨 가는 수 ${a.chain} → ${b.chain}`;
-  if (id === 'frost') return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 느려지는 시간 ${a.slow} → ${b.slow}초`;
-  return `부수는 반지름 ${a.breakR.toFixed(2)} → ${b.breakR.toFixed(2)} m`;
-}
 
 /**
  * UI 재질. 장마다 CHAPTERS[].skin으로 고른다. 새 컨셉의 장은 여기 한 항목 + 장의 skin 한 줄이면 된다.
@@ -126,19 +94,31 @@ export const SKINS = {
 };
 
 
-/** Chapters and their stages. stage(n) builds stage n (from 1): its waves, villagers and clear reward. */
+/**
+ * 장과 의뢰. 의뢰 하나 = 런 하나 = 마을 하나. days일 동안 지키고, 마지막 날 밤에는 우두머리가 온다.
+ * lv는 의뢰의 세기, boar는 멧돼지가 나오는지, villagers는 마을 사람 수, reward는 끝까지 지켰을 때 받는 판 밖 금화.
+ * night(M, d, weak)은 d일째(1부터) 밤의 디펜스: 웨이브 목록. weak이면(그 전 낮에 오펜스를 했으면) 무리가 30% 줄어든다.
+ */
 export const CHAPTERS = [
   {
-    name: '늑대 숲', count: 10, skin: 'wood',
-    stage(n) {
-      const waves = [], W = 2 + Math.floor((n + 1) / 3);
+    name: '늑대 숲', skin: 'wood',
+    missions: [
+      { name: '참나무 마을', days: 5, lv: 1, villagers: 6, reward: 60 },
+      { name: '갈대 마을', days: 5, lv: 2, villagers: 6, boar: true, reward: 80 },
+      { name: '돌다리 마을', days: 5, lv: 3, villagers: 7, boar: true, reward: 100 },
+      { name: '버섯 마을', days: 5, lv: 4, villagers: 7, boar: true, reward: 120 },
+      { name: '안개 마을', days: 5, lv: 5, villagers: 8, boar: true, reward: 150 },
+      { name: '서리 마을', days: 5, lv: 6, villagers: 8, boar: true, reward: 180 },
+    ],
+    night(M, d, weak) {
+      const waves = [], W = 2 + (d >= 3 ? 1 : 0), k = weak ? 0.7 : 1, last = d === M.days;
       for (let w = 0; w < W; w++) {
-        const list = [['wolf', 3 + n + w * 2]];
-        if (n >= 3) list.push(['boar', Math.floor((n - 1) / 2) + w - 1]);
-        if (w === W - 1 && n % 5 === 0) list.push(['alpha', n / 5]);
-        waves.push({ list: list.filter((x) => x[1] > 0), from: ['n', 'e', 's', 'w'][(n + w) % 4] });
+        const list = [['wolf', Math.max(1, Math.round((2 + M.lv + d + w * 2) * k))]];
+        if (M.boar && d >= 2) list.push(['boar', Math.round((Math.floor((M.lv + d) / 3) + w - 1) * k)]);
+        if (last && w === W - 1) list.push(['alpha', M.lv >= 4 ? 2 : 1]);
+        waves.push({ list: list.filter((x) => x[1] > 0), from: ['n', 'e', 's', 'w'][(d + w) % 4] });
       }
-      return { name: `1-${n}`, waves, villagers: 6 + Math.min(4, Math.floor(n / 3)), gold: 20 + n * 8 };
+      return { waves, hpMul: 1 + 0.06 * (M.lv - 1) + 0.04 * (d - 1), boss: last };
     },
   },
 ];
@@ -200,65 +180,98 @@ export const RELICS = {
     onWaveEnd: (run) => Math.min(5, Math.floor(run.purse / 5)) },
 };
 
-/** 웨이브 사이 상점. 유물 offers.relics개, 증강 offers.augments개를 보여 준다. 증강 값은 augPrice(card), 판 값은 유물 값의 절반 */
-export const SHOP = {
-  offers: { relics: 2, augments: 2 },
-  rerollBase: 2, rerollStep: 1, waveBonus: 4,
-  augPrice: (c) => (c.key.startsWith('new-') ? 6 : c.key.startsWith('up-') ? 5 : c.key.startsWith('ally-') ? 7 : 4),
+/** 웨이브 사이 상점: 룬과 젬을 이번 판 금화로 산다. 판 값은 산 값의 절반 */
+export const SHOP = { offers: 4, rerollBase: 2, rerollStep: 1, waveBonus: 4 };
+
+/**
+ * 몸 회로. size×size 칸, 가운데가 심장이고 심장의 상하좌우 칸이 마법 자리다.
+ * 흐름은 마법 자리에서 바깥쪽으로 나간다. 판 밖 성장(META body)으로 칸이 열린다:
+ * 0단계는 심장 둘레 3×3과 네 팔 끝(13칸), 한 단계마다 OPEN_ORDER에서 2칸씩 더 열린다.
+ * 좌표는 심장 기준(dx, dy).
+ */
+export const BODY = {
+  size: 5,
+  OPEN_ORDER: [[-1, -2], [1, -2], [2, -1], [2, 1], [-1, 2], [1, 2], [-2, -1], [-2, 1], [-2, -2], [2, -2], [2, 2], [-2, 2]],
+};
+/** 네 방향. 마법 자리와 장비가 붙는 쪽 */
+export const SIDES = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
+export const SIDE_NAME = { n: '위', e: '오른쪽', s: '아래', w: '왼쪽' };
+
+/**
+ * ★ 특수칸. 이 칸에 놓인 조각이 흐름에 걸리면 효과가 더해진다. apply(m, kind)는 룬·젬과 같은 고침 값 m을 고친다.
+ * m: mul(피해 곱) · rMul(범위 곱) · costMul(마나 곱) · chainAdd(번개 옮김 수) · split(화염구 나뉨 수) · echo(한 번 더 확률) · add.burn/add.chill
+ */
+export const SPECIAL = {
+  pow: { name: '위력 칸', tag: '×1.2', col: '#ffd27a', desc: '이 칸을 지나는 마법 피해 ×1.2', apply: (m) => { m.mul *= 1.2; } },
+  burn: { name: '불씨 칸', tag: '불', col: '#ff7a2f', desc: '이 칸을 지나는 마법에 맞은 적이 불탄다', apply: (m) => { m.add.burn = 1; } },
+  wide: { name: '확산 칸', tag: '범위↑', col: '#9be8ff', desc: '이 칸을 지나는 마법 범위 ×1.25', apply: (m) => { m.rMul *= 1.25; } },
+  chain: { name: '전도 칸', tag: '+1', col: '#7fe7ff', desc: '이 칸을 지나는 번개가 1번 더 옮겨 간다', apply: (m, k) => { if (k === 'zap') m.chainAdd += 1; } },
+  thrift: { name: '절약 칸', tag: '마나↓', col: '#7ab0ff', desc: '이 칸을 지나는 마법 마나 ×0.8', apply: (m) => { m.costMul *= 0.8; } },
 };
 
 /**
- * B: 마법서 격자(백팩식). 판마다 BOOK.w×BOOK.h 칸의 마법서에 룬과 보석을 놓는다.
- * 룬은 마법 하나다. 마법서에 놓인 룬만 쓸 수 있고, 같은 룬을 또 사면 단계가 오른다(합치기).
- * 보석은 변을 맞대고 붙은 룬의 마법을 바꾼다: apply(m, lv, kind)에서 m을 고친다.
- *   m: mul(피해 곱) · rMul(범위 곱) · costMul(마나 곱) · chainAdd(번개 옮김 수) · split(화염구 나뉨 수) · add.burn/add.chill(맞은 적에게 붙는 상태)
- * tag(lv)는 싸움 중 발동할 때 튀어 오르는 짧은 글. global(r, lv)은 붙지 않아도 되는 효과(r.maxManaAdd). 보석은 2단계까지 합칠 수 있다.
- * shape는 칸 좌표 목록이고, 놓을 때 90도씩 돌릴 수 있다.
+ * 장비. 장비마다 자기 회로가 있고 몸 회로의 side 쪽 가장자리에 붙는다.
+ * cells는 [d, o]: d는 몸 가장자리에서 바깥으로 몇 칸(0이 바로 옆), o는 심장 줄에서 옆으로 몇 칸.
+ * special은 [d, o, ★종류]. 장비는 런 안의 오펜스·보스에서 떨어지고, 런이 끝나도 남는다.
  */
-export const BOOK = { w: 4, h: 4, gemMax: 2 };
+export const EQUIPS = {
+  oakstaff: { name: '참나무 지팡이', side: 'w', col: '#c89a5a', cells: [[0, 0], [1, 0]], special: [[1, 0, 'pow']] },
+  emberstaff: { name: '불씨 지팡이', side: 'w', col: '#ff7a2f', cells: [[0, 0], [1, 0], [2, 0]], special: [[2, 0, 'burn']] },
+  frostorb: { name: '서리 오브', side: 'n', col: '#9be8ff', cells: [[0, 0], [0, 1], [1, 0], [1, 1]], special: [[1, 1, 'wide']] },
+  sunorb: { name: '햇빛 오브', side: 'n', col: '#ffd27a', cells: [[0, 0], [1, 0], [1, -1]], special: [[1, 0, 'pow']] },
+  stormglove: { name: '폭풍 장갑', side: 'e', col: '#7fe7ff', cells: [[0, 0], [1, 0]], special: [[1, 0, 'chain']] },
+  irongauntlet: { name: '무쇠 장갑', side: 'e', col: '#aab0ba', cells: [[0, 0], [0, 1], [1, 0]], special: [[0, 1, 'pow']] },
+  wellamulet: { name: '샘 목걸이', side: 's', col: '#4b8bff', cells: [[0, -1], [0, 0], [0, 1]], special: [[0, 0, 'thrift']] },
+  runeamulet: { name: '룬 목걸이', side: 's', col: '#c39bff', cells: [[0, 0], [1, 0]], special: [[1, 0, 'pow']] },
+};
+export const START_EQUIP = ['oakstaff'];
+
+/**
+ * 끼우는 조각. 모든 조각에 화살표가 있어서, 흐름이 조각을 지나면 화살표 쪽으로 나간다.
+ * 룬 = 마법 강화(마법의 성질을 바꿈), 젬 = 수치 강화. 같은 것을 또 사면 합쳐져 단계가 오른다(max까지).
+ * shape는 칸 좌표, apply(m, lv, kind)는 위 SPECIAL과 같은 고침 값 m을 고친다. global(r, lv)은 흐름에 안 걸려도 되는 효과.
+ */
+const P9 = (s) => s.split('/');
 export const RUNES = {
-  fire: { shape: [[0, 0], [1, 0]], price: 6 },
-  zap: { shape: [[0, 0], [0, 1]], price: 7 },
-  frost: { shape: [[0, 0]], price: 7 },
-  earth: { shape: [[0, 0], [1, 0]], price: 5 },
+  split: { name: '연발 룬', tag: (lv) => (lv > 1 ? '5연발' : '3연발'), shape: [[0, 0], [1, 0]], price: 8, max: 2, col: '#ff9a4a',
+    desc: '화염구가 셋으로 나뉘어 날아간다, 하나에 70% (2단계 다섯)',
+    art: P9('#.......#/.#.....#./..#...#../...#.#.../....#..../....#..../...###.../..#hhh#../...###...'),
+    apply: (m, lv, k) => { if (k === 'fire') m.split = lv > 1 ? 5 : 3; } },
+  ember: { name: '불씨 룬', tag: () => '불', shape: [[0, 0]], price: 6, max: 1, col: '#ff7a2f', desc: '맞은 적이 불탄다 (과부하 재료)',
+    art: P9('....#..../...##..../...#h#.../..#hh#.../..#hhh#../.#hhhhh#./.#hh#hh#./..#####../.........'),
+    apply: (m) => { m.add.burn = 1; } },
+  rime: { name: '서리 룬', tag: () => '얼음', shape: [[0, 0]], price: 6, max: 1, col: '#9be8ff', desc: '맞은 적이 2초 느려진다 (증기·초전도 재료)',
+    art: P9('....#..../.#..#..#./..#.#.#../...###.../#########/...###.../..#.#.#../.#..#..#./....#....'),
+    apply: (m) => { m.add.chill = 1; } },
+  conduct: { name: '연쇄 룬', tag: (lv) => (lv > 1 ? '+4' : '+2'), shape: [[0, 0], [0, 1]], price: 6, max: 2, col: '#7fe7ff', desc: '번개가 2번 더 옮겨 간다 (2단계 4번)',
+    art: P9('.....##../....##.../...##..../..######./.....##../....##.../...##..../..##...../.........'),
+    apply: (m, lv, k) => { if (k === 'zap') m.chainAdd += lv > 1 ? 4 : 2; } },
+  echo: { name: '메아리 룬', tag: (lv) => (lv > 1 ? '60%' : '30%'), shape: [[0, 0], [1, 0]], price: 7, max: 2, col: '#ff6a4d', desc: '터진 자리에서 30% 확률로 절반 피해로 한 번 더 (2단계 60%)',
+    art: P9('..#...#../.##..##../.#h#.#h#./#hh##hh#./#hh##hh#./.##..##../........./........./.........'),
+    apply: (m, lv) => { m.echo = Math.max(m.echo, lv > 1 ? 0.6 : 0.3); } },
 };
 export const GEMS = {
-  amp: { name: '증폭석', tag: (lv) => (lv > 1 ? '×1.6' : '×1.3'), shape: [[0, 0]], price: 6, col: '#ff6a8a', desc: '붙은 마법 피해 ×1.3 (2단계 ×1.6)',
-    art: ['....#....', '...###...', '..#hhh#..', '.#hh#hh#.', '#hh###hh#', '.#hh#hh#.', '..#hhh#..', '...###...', '....#....'],
-    apply: (m, lv) => { m.mul *= lv > 1 ? 1.6 : 1.3; } },
-  split: { name: '분열석', tag: (lv) => (lv > 1 ? '5개' : '3개'), shape: [[0, 0], [1, 0], [0, 1]], price: 8, col: '#ff9a4a', desc: '붙은 화염구가 셋으로 나뉘어 날아간다, 하나에 70% (2단계 다섯)',
-    art: ['#.......#', '.#.....#.', '..#...#..', '...#.#...', '....#....', '....#....', '...###...', '..#hhh#..', '...###...'],
-    apply: (m, lv, k) => { if (k === 'fire') m.split = lv > 1 ? 5 : 3; } },
-  wide: { name: '확산석', tag: () => '범위↑', shape: [[0, 0], [1, 0]], price: 6, col: '#ffd27a', desc: '붙은 마법 범위 +30% (2단계 +60%)',
-    art: ['.........', '#.......#', '##.....##', '###.#.###', '#########', '###.#.###', '##.....##', '#.......#', '.........'],
+  power: { name: '위력 젬', tag: (lv) => `+${lv * 10}%`, shape: [[0, 0]], price: 4, max: 5, col: '#ff6a8a', desc: '마법 피해 +10% (단계마다 +10%)',
+    art: P9('....#..../...###.../..#hhh#../.#hh#hh#./#hh###hh#/.#hh#hh#./..#hhh#../...###.../....#....'),
+    apply: (m, lv) => { m.mul *= 1 + 0.1 * lv; } },
+  might: { name: '큰 위력 젬', tag: (lv) => (lv > 1 ? '+50%' : '+25%'), shape: [[0, 0], [0, 1]], price: 8, max: 2, col: '#ff3a5a', desc: '마법 피해 +25% (2단계 +50%)',
+    art: P9('...###.../..#hhh#../.#hhhhh#./#hhh#hhh#/#hh###hh#/#hhh#hhh#/.#hhhhh#./..#hhh#../...###...'),
+    apply: (m, lv) => { m.mul *= lv > 1 ? 1.5 : 1.25; } },
+  wide: { name: '확산 젬', tag: () => '범위↑', shape: [[0, 0], [1, 0]], price: 6, max: 2, col: '#ffd27a', desc: '마법 범위 +30% (2단계 +60%)',
+    art: P9('........./#.......#/##.....##/###.#.###/#########/###.#.###/##.....##/#.......#/.........'),
     apply: (m, lv) => { m.rMul *= lv > 1 ? 1.6 : 1.3; } },
-  thrift: { name: '절약석', tag: () => '마나↓', shape: [[0, 0]], price: 5, col: '#7ab0ff', desc: '붙은 마법 마나 -25% (2단계 -45%)',
-    art: ['....#....', '...###...', '..#hhh#..', '.#hhhhh#.', '.#hhhhh#.', '.#hhhhh#.', '..#hhh#..', '...###...', '.........'],
+  thrift: { name: '절약 젬', tag: () => '마나↓', shape: [[0, 0]], price: 5, max: 2, col: '#7ab0ff', desc: '마법 마나 -25% (2단계 -45%)',
+    art: P9('....#..../...###.../..#hhh#../.#hhhhh#./.#hhhhh#./.#hhhhh#./..#hhh#../...###.../.........'),
     apply: (m, lv) => { m.costMul *= lv > 1 ? 0.55 : 0.75; } },
-  ember: { name: '불씨석', shape: [[0, 0]], price: 6, col: '#ff7a2f', desc: '붙은 마법에 맞은 적이 불탄다 (과부하 재료)',
-    art: ['....#....', '...##....', '...#h#...', '..#hh#...', '..#hhh#..', '.#hhhhh#.', '.#hh#hh#.', '..#####..', '.........'],
-    apply: (m) => { m.add.burn = 1; } },
-  rime: { name: '서리석', tag: () => '얼음', shape: [[0, 0]], price: 6, col: '#9be8ff', desc: '붙은 마법에 맞은 적이 2초 느려진다 (증기·초전도 재료)',
-    art: ['....#....', '.#..#..#.', '..#.#.#..', '...###...', '#########', '...###...', '..#.#.#..', '.#..#..#.', '....#....'],
-    apply: (m) => { m.add.chill = 1; } },
-  conduct: { name: '전도석', tag: (lv) => (lv > 1 ? '+4' : '+2'), shape: [[0, 0], [0, 1]], price: 6, col: '#7fe7ff', desc: '붙은 번개가 2번 더 옮겨 간다 (2단계 4번)',
-    art: ['.....##..', '....##...', '...##....', '..######.', '.....##..', '....##...', '...##....', '..##.....', '.........'],
-    apply: (m, lv, k) => { if (k === 'zap') m.chainAdd += lv > 1 ? 4 : 2; } },
-  well: { name: '마나 샘물', tag: () => '', shape: [[0, 0], [1, 0], [0, 1], [1, 1]], price: 5, col: '#4b8bff', desc: '최대 마나 +30 (2단계 +60). 붙지 않아도 된다',
-    art: ['.........', '..#####..', '.#hhhhh#.', '#hh#hhhh#', '#hhhhhhh#', '#hhhh#hh#', '.#hhhhh#.', '..#####..', '.........'],
+  well: { name: '마나 샘 젬', tag: () => '', shape: [[0, 0], [1, 0], [0, 1], [1, 1]], price: 5, max: 2, col: '#4b8bff', desc: '최대 마나 +30 (2단계 +60). 흐름에 안 걸려도 된다',
+    art: P9('........./..#####../.#hhhhh#./#hh#hhhh#/#hhhhhhh#/#hhhh#hh#/.#hhhhh#./..#####../.........'),
     global: (r, lv) => { r.maxManaAdd += lv > 1 ? 60 : 30; } },
 };
-/** 성장 방식(판 안). 설정 창에서 고르고, 다음 판부터 적용된다. */
-export const LOOPS = [
-  { id: 'relic', name: '유물 줄' },
-  { id: 'book', name: '마법서' },
-  { id: 'flow', name: '흐름' },
+
+/** 디펜스 사이 낮에 고르는 활동 */
+export const ACTIVITIES = [
+  { id: 'offense', name: '오펜스', desc: '늑대 굴을 친다. 다음 유물 후보 +1, 다음 밤 무리 -30%, 장비가 나올 수 있다' },
+  { id: 'research', name: '연구', desc: '룬 3개 중 하나를 얻는다' },
+  { id: 'training', name: '훈련', desc: '마법이나 동료의 단계를 올린다' },
+  { id: 'rest', name: '휴식', desc: '체력을 모두 회복하고, 쓰러진 마을 사람이 돌아온다' },
 ];
-/**
- * C: 흐름. FLOW.w×FLOW.h 격자에 룬·유물·보석을 제 모양대로 놓는다. 물건마다 화살표가 하나 있고,
- * 흐름은 물건의 어느 칸에 닿든 그 물건을 적용한 뒤, 화살표 쪽 끝 칸에서 화살표 방향 다음 칸으로 나간다.
- * 룬에서 시작해 이어진 물건만 그 마법에 차례로 적용된다(유물은 더하기·곱하기 순서, 보석은 고침 값).
- * 다른 룬을 만나거나 빈칸·격자 밖·이미 지난 물건이면 멈춘다. offers: 상점에 나오는 수
- */
-export const FLOW = { w: 5, h: 5, offers: 3, maxLen: 24 };
-SHOP.bookOffers = 3;

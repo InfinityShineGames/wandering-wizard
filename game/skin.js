@@ -56,6 +56,7 @@ const ART = {
   book: ['.........', '.###.###.', '#...#...#', '#.#.#.#.#', '#...#...#', '#.#.#.#.#', '#...#...#', '.###.###.', '....#....'],
   lock: ['.........', '...###...', '..#...#..', '..#...#..', '.#######.', '.###.###.', '.###.###.', '.#######.', '.........'],
   coin: ['..ooooo..', '.ohhyyyo.', 'ohyyyyyyo', 'oyyydyyyo', 'oyyydyyyo', 'oyyydyyyo', 'oyyyyyyyo', '.oyyyyyo.', '..ooooo..'],
+  bag: ['...###...', '..#...#..', '.#######.', '#.......#', '#..###..#', '#..#.#..#', '#..###..#', '#.......#', '.#######.'],
   check: ['.........', '.........', '.......#.', '......##.', '.#...##..', '.##.##...', '..###....', '...#.....', '.........'],
 };
 
@@ -74,6 +75,7 @@ export function applySkin(s, id) {
   r.setProperty('--i-gear', url(icon(GEAR, ic)));
   r.setProperty('--i-up', url(icon(ART.up, ic)));
   r.setProperty('--i-book', url(icon(ART.book, ic)));
+  r.setProperty('--i-bag', url(icon(ART.bag, ic)));
   r.setProperty('--i-lock', url(icon(ART.lock, { '#': s.dim })));
   r.setProperty('--i-check', url(icon(ART.check, { '#': '#8ee07a' })));
   r.setProperty('--i-coin', url(icon(ART.coin, { o: '#6b4a12', h: '#fff6c8', y: '#f2c94c', d: '#b8862a' })));

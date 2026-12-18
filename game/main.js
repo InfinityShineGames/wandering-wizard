@@ -3,7 +3,7 @@ import {createFrame,clearFrame,createFx,composite} from '../pixelfx/core/index.j
 import * as fxBoom from '../pixelfx/fx/explosions/small-explosion.js';
 import * as fxZap from '../pixelfx/fx/lightning/zap-hit.js';
 import * as fxPoof from '../pixelfx/fx/spawn/poof.js';
-import {SPELLS,SPELL_MAX,ENEMIES,ALLIES,META,CHAPTERS,SKINS,augmentPool,REACTIONS,SPELL_STATUS,RELIC_SLOTS,RELICS,SHOP,BOOK,RUNES,GEMS,LOOPS,FLOW} from './data.js';
+import {ICON,SPELLS,SPELL_MAX,ENEMIES,ALLIES,META,CHAPTERS,SKINS,REACTIONS,SPELL_STATUS,RELIC_SLOTS,RELICS,SHOP,RUNES,GEMS,BODY,SIDES,SIDE_NAME,SPECIAL,EQUIPS,START_EQUIP,ACTIVITIES} from './data.js';
 import {applySkin,icon} from './skin.js';
 // 장의 재질을 입힌다. ?skin=stone 처럼 주소로 다른 재질을 미리 볼 수 있다.
 const skinOverride=new URLSearchParams(location.search).get('skin');
@@ -58,9 +58,9 @@ const outer=new THREE.Mesh(new THREE.PlaneGeometry(WM*5,WM*5),lam(0x2a3a20));out
 const HOUSES=[[5,5,7,6,'e'],[13,4,5,5,'s'],[27,5,8,6,'w'],[34,14,5,5,'s'],[5,27,6,7,'e'],[28,28,7,6,'n'],[14,31,5,5,'n']];
 const RUINS=[[15,15,18,15],[15,16,15,18],[27,16,29,16],[29,17,29,18],[9,15,11,15]];
 const road=(x,z)=>Math.abs(x-22.5)<1.5||Math.abs(z-22.5)<1.5;
-function paintGround(){const rnd=mulberry(11),s=TP*C;
+function paintGround(village=true){const rnd=mulberry(11),s=TP*C;
  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const x=(i+.5)*C,z=(j+.5)*C;gg.fillStyle=road(x,z)?`hsl(36,${18+rnd()*6}%,${31+rnd()*5}%)`:`hsl(${88+rnd()*14},${30+rnd()*10}%,${27+rnd()*6}%)`;gg.fillRect(i*s,j*s,s,s)}
- for(const [x,y,w,h] of HOUSES){const s2=TP*C;for(let j=2*y+1;j<2*(y+h)-1;j++)for(let i=2*x+1;i<2*(x+w)-1;i++){gg.fillStyle=`hsl(30,${30+rnd()*8}%,${30+rnd()*5}%)`;gg.fillRect(i*s2,j*s2,s2,s2);gg.fillStyle='rgba(0,0,0,.25)';gg.fillRect(i*s2,j*s2,s2,1)}}
+ for(const [x,y,w,h] of village?HOUSES:[]){const s2=TP*C;for(let j=2*y+1;j<2*(y+h)-1;j++)for(let i=2*x+1;i<2*(x+w)-1;i++){gg.fillStyle=`hsl(30,${30+rnd()*8}%,${30+rnd()*5}%)`;gg.fillRect(i*s2,j*s2,s2,s2);gg.fillStyle='rgba(0,0,0,.25)';gg.fillRect(i*s2,j*s2,s2,1)}}
  for(let k=0;k<300;k++){const x=rnd()*WM*TP,y=rnd()*WM*TP;if(road(x/TP,y/TP))continue;gg.fillStyle=rnd()<.5?'rgba(190,220,120,.35)':'rgba(240,230,160,.5)';gg.fillRect(x,y,2,2)}
  gg.strokeStyle='rgba(0,0,0,.06)';gg.lineWidth=1;gg.beginPath();for(let k=0;k<=G;k++){const p=k*TP*C+.5;gg.moveTo(p,0);gg.lineTo(p,WM*TP);gg.moveTo(0,p);gg.lineTo(WM*TP,p)}gg.stroke();gtex.needsUpdate=true}
 const DEC=96,decTex=ctex(16,16,g=>{const B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];for(let y=0;y<16;y++)for(let x=0;x<16;x++){const d=Math.hypot(x-7.5,y-7.5)/8;if(d<1&&B[(y&3)*4+(x&3)]/16<1-d*d*1.1){g.fillStyle=`rgba(255,255,255,${d<.5?.85:.6})`;g.fillRect(x,y,1,1)}}});
@@ -98,8 +98,8 @@ function dmgTree(k,d){const o=trees[k];if(!o)return;o.hp-=d;const cx=(k%G+.5)*C,
  if(o.hp<=0){trees[k]=null;treeList.splice(treeList.indexOf(o),1);setBlk(k);debris(cx,cz,3,10,1);dust(cx,cz,16,3);rubble(k,3);sfx('crack')}else{o.wob=.25;debris(cx,cz,3,3,1)}}
 const kOf=(x,z)=>clamp(Math.floor(x/C),0,G-1)+clamp(Math.floor(z/C),0,G-1)*G;
 function solidAt(x,z){const i=Math.floor(x/C),j=Math.floor(z/C);if(i<0||j<0||i>=G||j>=G)return 9;return blk[i+j*G]}
-function buildWorld(){const rnd=mulberry(5),res=new Uint8Array(G*G);
- for(const [x,y,w,h,door] of HOUSES){const x0=2*x,x1=2*(x+w)-1,y0=2*y,y1=2*(y+h)-1,cx=x0+w,cy=y0+h;
+function buildWorld(village=true){const rnd=mulberry(5),res=new Uint8Array(G*G);
+ for(const [x,y,w,h,door] of village?HOUSES:[]){const x0=2*x,x1=2*(x+w)-1,y0=2*y,y1=2*(y+h)-1,cx=x0+w,cy=y0+h;
   for(let j=y0-2;j<=y1+2;j++)for(let i=x0-2;i<=x1+2;i++)if(i>=0&&j>=0&&i<G&&j<G)res[i+j*G]=1;
   const gap=(i,j,side)=>(side==='e'&&i===x1||side==='w'&&i===x0)&&(j===cy-1||j===cy)||(side==='s'&&j===y1||side==='n'&&j===y0)&&(i===cx-1||i===cx);
   const back={e:'w',w:'e',n:'s',s:'n'}[door];
@@ -211,6 +211,11 @@ function wizardMesh(e){const Rb=rampOf(0x2f4fb5),Hh=rampOf(0x5b2a86),K=rampOf(0x
  const staff=new THREE.Group();staff.position.set(.34,0,.1);const orbMat=new THREE.MeshBasicMaterial({color:0xffffff});staff.add(part(e,st,0,.78,0),mesh(new THREE.SphereGeometry(.09,8,6),orbMat,0,1.6,0));
  g.add(low_,part(e,up,0,.75,0),part(e,sleeve,-.26,.92,0),part(e,sleeve,.26,.92,.02),part(e,head,0,1.07,0),part(e,beard,0,.9,.15),part(e,brim,0,1.225,0),part(e,h1,0,1.35,0),part(e,h2,0,1.52,-.02),H3,staff);
  e.parts={staff,Rb:low_};e.orb=orbMat;return g}
+function denMesh(e){const S=rampOf(0x5a5048,7),k='den',st=(a,b)=>((a*3+b)%5<1?1:0);
+ const mound=pbox(k+'m',1.5,.7,1.3,(f,x,y,fw,fh)=>f==='py'?S[4-st(x,y)]:S[clamp(bnd(f,y,fh,7)-st(x,y),1,6)]);
+ const top=pbox(k+'t',.9,.4,.8,(f,x,y,fw,fh)=>S[clamp(bnd(f,y,fh,7)-st(y,x)+1,1,6)]);
+ const hole=pbox(k+'h',.6,.42,.08,()=>'#0b0806');
+ const g=new THREE.Group();g.add(part(e,mound,0,.35,0),part(e,top,0,.85,-.1),part(e,hole,0,.3,.66));e.parts={};return g}
 function boarMesh(e,D){const F=rampOf(0x6a4a34,7),DK=rampOf(0x3a2618,7),TK=rampOf(0xe8e0c8,6),k='boar',st=(a,b)=>((a*2+b)%4<1?1:0);
  const body=pbox(k+'b',.42,.38,.8,(f,x,y,fw,fh)=>{if(f==='py')return F[(Math.abs(x-(fw-1)/2)<2?3:4)-st(y,x)];if(f==='ny')return DK[3];return F[clamp(bnd(f,y,fh,7)-st(x,y)+(y<2?-1:0),1,6)]});
  const head=pbox(k+'h',.3,.3,.3,(f,x,y,fw,fh)=>{if(f==='pz'&&y===3&&(x===1||x===fw-2))return '#1a1010';return F[clamp(bnd(f,y,fh,7)-st(x,y),1,6)]});
@@ -227,7 +232,7 @@ function spawn(kind,x,z,hp,instant){const e={kind,x,z,dvx:0,dvz:0,kvx:0,kvz:0,fa
  else{e.team=ENEMIES[kind]?'enemy':'ally';e.ai=D.ai;e.rig=D.rig;e.maxhp=D.hp*(kind==='villager'?1+.15*(meta.lv.town||0):1)*(e.team==='enemy'&&run?run.hpMul:1);
   e.speed=(D.speed||3)*(e.team==='enemy'?.92+R()*.16:1);e.atk=D.atk||10;e.r=D.r||.22;e.bs=D.bs||.85;e.range=D.range||0;e.gold=D.gold||0;e.boss=!!D.boss;
   if(kind==='villager'){e.courage=.1+R()*.8;e.atk=8+R()*6;e.walk=1.1+R()*.5}
-  e.m=D.rig==='human'?humanMesh(e,D):D.rig==='wolf'?wolfMesh(e,D):boarMesh(e,D);e.oh=(D.rig==='human'?1.25:.95)*e.bs/.85}
+  e.fixed=!!D.fixed;e.m=D.rig==='human'?humanMesh(e,D):D.rig==='wolf'?wolfMesh(e,D):D.rig==='den'?denMesh(e):boarMesh(e,D);e.oh=(D.rig==='human'?1.25:.95)*e.bs/.85}
  e.hp=hp??e.maxhp;e.ang=e.face;e.m.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(e.m);ents.push(e);return e}
 function collide(e){const i0=Math.floor((e.x-e.r)/C),i1=Math.floor((e.x+e.r)/C),j0=Math.floor((e.z-e.r)/C),j1=Math.floor((e.z+e.r)/C);
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){if(i<0||j<0||i>=G||j>=G||!blk[i+j*G])continue;const ax=i*C,az=j*C,cx=clamp(e.x,ax,ax+C),cz=clamp(e.z,az,az+C);const dx=e.x-cx,dz=e.z-cz,d2=dx*dx+dz*dz;
@@ -312,7 +317,9 @@ function updKnight(e,dt){e.think-=dt;if(e.think<=0){e.think=.3;e.tgt=nearestEnem
  if(!t){if(player&&dist(player,e)>3)go(e,player.x,player.z,e.speed,dt);else wander(e,dt,1,2);return}
  const d=dist(t,e),reach=e.r+t.r+.5;if(d>reach-.1)go(e,t.x,t.z,e.speed,dt);else e.face=Math.atan2(t.x-e.x,t.z-e.z);
  if(d<reach&&e.atkCd<=0){e.atkCd=.9;e.swing=.3;hurt(t,e.atk*(.8+R()*.4),e,(t.x-e.x)/d*2.5,(t.z-e.z)/d*2.5);sfx('hit')}}
-const AI={villager:(e,dt)=>updHuman(e,dt),melee:updWolf,charge:updBoar,archer:updArcher,knight:updKnight};
+// 늑대 굴: 움직이지 않고, 둘레 늑대가 모자라면 새로 내보낸다
+function updDen(e,dt){e.label='';e.spT-=dt;if(e.spT>0)return;e.spT=2.4;let n=0;for(const w of ents)if(!w.dead&&w.kind==='wolf')n++;if(n>=5+(run?run.M.lv:1))return;const a=R()*PI*2,w=spawn('wolf',e.x+Math.sin(a)*1.4,e.z+Math.cos(a)*1.4);collide(w)}
+const AI={villager:(e,dt)=>updHuman(e,dt),melee:updWolf,charge:updBoar,archer:updArcher,knight:updKnight,den:updDen};
 const arrows=[],arrowGeo=new THREE.BoxGeometry(.03,.03,.42),arrowMat=lam(0x8a6a44);
 function shootArrow(e,t){const d=Math.max(.1,dist(t,e)),m=new THREE.Mesh(arrowGeo,arrowMat),a={x:e.x,z:e.z,y:1,ux:(t.x-e.x)/d,uz:(t.z-e.z)/d,left:e.range+2,atk:e.atk,src:e,m};m.rotation.y=Math.atan2(a.ux,a.uz);m.position.set(a.x,a.y,a.z);scene.add(m);arrows.push(a);sfx('hit')}
 function updArrows(dt){for(let i=arrows.length-1;i>=0;i--){const a=arrows[i],st=16*dt;a.x+=a.ux*st;a.z+=a.uz*st;a.left-=st;a.m.position.set(a.x,a.y,a.z);const k=kOf(a.x,a.z);
@@ -322,7 +329,7 @@ function updArrows(dt){for(let i=arrows.length-1;i>=0;i--){const a=arrows[i],st=
 // 마법 피해 계산: 원소 반응 → 유물(왼쪽 칸부터 더하기·곱하기) → 영구 강화(마력). info.kind가 있는 마법 피해만 이 길을 지난다.
 function hurt(e,d,src,kx,kz,info){if(!alive(e)||e.grow<.5)return;let mul=1,blast=null;
  if(src&&src.team==='player'&&isEnemy(e)&&run){if(info){const r=calcHit(e,d,info);mul=r.d/Math.max(1e-6,d);d=r.d;blast=r.blast}d*=run.power}
- e.hp-=d;e.flash=.15;const kb=e.boss?.3:1;e.kvx+=(kx||0)*kb;e.kvz+=(kz||0)*kb;
+ e.hp-=d;e.flash=.15;const kb=e.fixed?0:e.boss?.3:1;e.kvx+=(kx||0)*kb;e.kvz+=(kz||0)*kb;
  if(!(info&&info.tick&&d<1))floats.push({x:e.x,y:1.5,z:e.z,t:0,txt:Math.round(d),col:e===player?'#ff6a5c':isEnemy(e)?(mul>=2?'#ff9a4a':'#ffd27a'):'#ff9b8a',big:mul});
  if(info&&alive(e)){const S=SPELL_STATUS[info.status||info.kind],add=info.add||{};if((S&&S.burn)||add.burn){const B=(S&&S.burn)||SPELL_STATUS.fire.burn,st=e.st||(e.st={});st.burn=B.t;st.dps=B.dps}if(add.chill&&isEnemy(e))e.slow=Math.max(e.slow,2)}
  if(blast)doBlast(blast);
@@ -335,10 +342,10 @@ function die(e){e.dead=true;e.deadT=0;e.label='';e.hp=0;if(isEnemy(e)&&run){run.
 
 /* ---------- 원소 반응 · 유물 ---------- */
 const SPELL_OF={fire:'fire',echo:'fire',burn:'fire',zap:'zap',overload:'zap',frost:'frost'};
-// 이 피해에 적용되는 유물 목록: 유물 줄은 칸 전체, 흐름은 그 마법의 룬에서 이어진 칸만(순서대로)
-const relicsFor=kind=>!run?[]:run.mode==='flow'?((run.paths&&run.paths[SPELL_OF[kind]])||[]):run.relics;
+// 유물은 유물 줄(run.relics)에 있고 모든 마법 피해에 왼쪽 칸부터 차례로 적용된다
+const relicsFor=kind=>!run?[]:run.relics;
 const hasFlag=(f,kind)=>relicsFor(kind).some(id=>RELICS[id].flag===f);
-const ownedRelics=()=>!run?[]:run.mode==='flow'?run.grid.filter(q=>q.type==='relic').map(q=>q.key):run.relics;
+const ownedRelics=()=>!run?[]:run.relics;
 const RELIC_ICON={};for(const [id,r] of Object.entries(RELICS))RELIC_ICON[id]=icon(r.art,{'#':r.col,h:'#fff8e0'});
 function liveVillagers(){let n=0;for(const e of ents)if(!e.dead&&e.ai==='villager')n++;return n}
 function calcHit(e,d,info){const st=e.st||(e.st={});let reaction=null;
@@ -361,129 +368,131 @@ function stepStatus(dt){for(const e of ents){if(e.dead||!e.st)continue;const st=
  if(run&&run.later.length)for(let i=run.later.length-1;i>=0;i--){const L=run.later[i];L.t-=dt;if(L.t<=0){run.later.splice(i,1);L.fn()}}}
 
 
-/* ---------- B: 마법서 격자 ---------- */
-// 마법 하나의 고침 값. 유물 줄 방식에서는 기본값 그대로다.
-const MOD0=()=>({mul:1,rMul:1,costMul:1,chainAdd:0,split:0,add:{}});
-function spellP(id){const P=SPELLS[id].stats(run.spells[id]),m=(run.mods&&run.mods[id])||MOD0();
- return {...P,dmg:P.dmg!=null?P.dmg*m.mul:P.dmg,r:P.r!=null?P.r*m.rMul:P.r,breakR:P.breakR!=null?P.breakR*m.rMul:P.breakR,chain:P.chain!=null?P.chain+m.chainAdd:P.chain,split:m.split,add:m.add}}
-function spellCost(id){const m=(run.mods&&run.mods[id])||MOD0();return Math.max(1,Math.round(SPELLS[id].cost*m.costMul))}
-const GW=()=>run&&run.mode==='flow'?FLOW.w:BOOK.w,GH=()=>run&&run.mode==='flow'?FLOW.h:BOOK.h;
-const pieceDef=pc=>pc.type==='rune'?RUNES[pc.key]:pc.type==='relic'?{shape:RELICS[pc.key].shape||[[0,0]],price:RELICS[pc.key].price}:GEMS[pc.key];
-function shapeOf(pc){let c=pieceDef(pc).shape.map(([x,y])=>[x,y]);for(let r=0;r<(pc.rot||0);r++)c=c.map(([x,y])=>[-y,x]);const mx=Math.min(...c.map(v=>v[0])),my=Math.min(...c.map(v=>v[1]));return c.map(([x,y])=>[x-mx,y-my])}
-const cellsOf=pc=>shapeOf(pc).map(([x,y])=>[x+pc.x,y+pc.y]);
-function bookFree(pc,x,y){for(const [cx,cy] of shapeOf(pc)){const X=cx+x,Y=cy+y;if(X<0||Y<0||X>=GW()||Y>=GH())return false;for(const q of run.grid)if(q!==pc&&cellsOf(q).some(([a,b])=>a===X&&b===Y))return false}return true}
-function gemLinks(){const links=[];for(const g of run.grid)if(g.type==='gem')for(const r of run.grid)if(r.type==='rune'){const gc=cellsOf(g),rc=cellsOf(r);if(gc.some(([a,b])=>rc.some(([c,d])=>Math.abs(a-c)+Math.abs(b-d)===1)))links.push([g,r])}return links}
-// 마법서가 바뀔 때마다: 놓인 룬 → 쓸 수 있는 마법과 단계, 붙은 보석 → 고침 값, 전체 효과 → 최대 마나
-function bookSync(){const runes=run.grid.filter(q=>q.type==='rune').sort((a,b)=>(a.y*GW()+a.x)-(b.y*GW()+b.x));
- run.order=runes.map(q=>q.key);run.spells={};for(const q of runes)run.spells[q.key]=q.lv;run.mods={};for(const q of runes)run.mods[q.key]=MOD0();
- run.paths={};
- if(run.mode==='flow'){for(const r of runes){const path=flowPath(r);run.paths[r.key]=path.filter(q=>q.type==='relic').map(q=>q.key);for(const g of path)if(g.type==='gem'&&GEMS[g.key].apply)GEMS[g.key].apply(run.mods[r.key],g.lv,SPELLS[r.key].kind)}}
- else for(const [g,r] of gemLinks()){const G=GEMS[g.key];if(G.apply)G.apply(run.mods[r.key],g.lv,SPELLS[r.key].kind)}
- const gl={maxManaAdd:0};for(const g of run.grid)if(g.type==='gem'&&GEMS[g.key].global)GEMS[g.key].global(gl,g.lv);
- const was=run.maxMana;run.maxMana=run.baseMaxMana+gl.maxManaAdd;if(run.maxMana>was)mana+=run.maxMana-was;mana=Math.min(mana,run.maxMana);
- if(armed>=run.order.length)armed=-1;renderBar();if(run.phase==='fight')renderRelicsHud()}
-let uidN=1;
-function bookOffers(){const out=[];const owned=k=>run.grid.find(q=>q.type==='rune'&&q.key===k);
- const runeKeys=Object.keys(RUNES).filter(k=>!SPELLS[k].unlock||meta.unl[k]).filter(k=>{const o=owned(k);return !o||o.lv<SPELL_MAX});
- const gemKeys=Object.keys(GEMS).filter(k=>{const o=run.grid.find(q=>q.type==='gem'&&q.key===k);return !o||o.lv<BOOK.gemMax});
- const pool=[...runeKeys.map(k=>({type:'rune',key:k})),...gemKeys.map(k=>({type:'gem',key:k}))];
- for(let k=pool.length-1;k>0;k--){const j=R()*(k+1)|0;[pool[k],pool[j]]=[pool[j],pool[k]]}
- for(const o of pool.slice(0,SHOP.bookOffers)){const def=o.type==='rune'?RUNES[o.key]:GEMS[o.key];out.push({type:o.type,key:o.key,price:def.price})}return out}
-function bookOfferHtml(o,i){if(o.sold)return `<div class="offer sold"></div>`;
- const have=run.grid.find(q=>q.type===o.type&&q.key===o.key),poor=run.purse<o.price,busy=!!run.hand&&!have;
- if(o.type==='relic'){const Rl=RELICS[o.key];return `<button class="offer" data-o="${i}" ${poor||busy?'disabled':''}><i class="ri" style="background-image:url(${RELIC_ICON[o.key]})"></i><b style="--c:${Rl.col}">${Rl.name}</b><span>${Rl.desc}</span><em>${o.price} 금화</em></button>`}
- const isR=o.type==='rune',S=isR?SPELLS[o.key]:null,G=isR?null:GEMS[o.key];
- const ic=isR?`<svg viewBox="0 0 24 24" style="fill:${S.col}">${S.icon}</svg>`:`<i class="ri" style="background-image:url(${GEM_ICON[o.key]})"></i>`;
- const name=isR?`${S.name} 룬`:G.name,desc=isR?(have?`${S.name} ${have.lv+1}단계로 합친다`:S.desc):(have?`${G.name} 2단계로 합친다`:G.desc);
- return `<button class="offer" data-o="${i}" ${poor||busy?'disabled':''}>${ic}<b style="--c:${isR?S.col:G.col}">${name}</b>${run.mode==='flow'?'':shapeMini(isR?RUNES[o.key].shape:G.shape,isR?S.col:G.col)}<span>${desc}</span><em>${o.price} 금화</em></button>`}
-function shapeMini(sh,col){const w=Math.max(...sh.map(v=>v[0]))+1,h=Math.max(...sh.map(v=>v[1]))+1;let s=`<i class="mini" style="grid-template-columns:repeat(${w},8px)">`;for(let y=0;y<h;y++)for(let x=0;x<w;x++)s+=`<i style="${sh.some(v=>v[0]===x&&v[1]===y)?'background:'+col:''}"></i>`;return s+'</i>'}
-function flowInfo(hand,sel){if(hand)return `빈칸을 누르면 놓여요. 돌리기로 화살표 방향을 바꿔요`;if(!sel)return '룬에서 화살표를 따라 이어진 칸만 그 마법에 차례로 적용돼요. 룬을 누르면 흐름이 보여요';
- if(sel.type==='rune'){const path=flowPath(sel);return `<b style="color:${pcCol(sel)}">${pcName(sel)} ${sel.lv}단계</b> ${path.length?'→ '+path.map(pcName).join(' → '):'(이어진 칸 없음)'} · 마나 ${spellCost(sel.key)} · ${modText(run.mods[sel.key])}`}
- const d=sel.type==='relic'?RELICS[sel.key].desc:GEMS[sel.key].desc;return `<b style="color:${pcCol(sel)}">${pcName(sel)}</b> ${d}`}
-function modText(m){const s=[];if(m.mul!==1)s.push(`피해 ×${m.mul.toFixed(2)}`);if(m.rMul!==1)s.push(`범위 ×${m.rMul.toFixed(2)}`);if(m.chainAdd)s.push(`번개 옮김 +${m.chainAdd}`);if(m.split>1)s.push(`${m.split}개로 나뉨`);if(m.add.burn)s.push('맞으면 불탐');if(m.add.chill)s.push('맞으면 느려짐');return s.length?s.join(' · '):'붙은 보석 없음'}
-const GEM_ICON={};for(const [k,g] of Object.entries(GEMS))GEM_ICON[k]=icon(g.art,{'#':g.col,h:'#fff8e0'});
-function renderBook(){const W=GW(),H=GH(),own=[];for(let i=0;i<W*H;i++)own.push(null);
- for(const q of run.grid)for(const [x,y] of cellsOf(q))own[y*W+x]=q;
- const F=run.mode==='flow',sel=run.grid.find(q=>q.uid===run.selP),links=F?[]:gemLinks(),linked=new Set(),order=new Map();
- if(sel&&!F)for(const [g,r] of links){if(g===sel)linked.add(r);if(r===sel)linked.add(g)}
- if(sel&&F){if(sel.type==='rune')flowPath(sel).forEach((q,i)=>{linked.add(q);order.set(q,i+1)});else for(const r of run.grid)if(r.type==='rune'&&flowPath(r).includes(sel))linked.add(r)}
- let h='';for(let y=0;y<H;y++)for(let x=0;x<W;x++){const q=own[y*W+x];
-  if(!q){h+=`<button class="bc" data-x="${x}" data-y="${y}"></button>`;continue}
-  const col=pcCol(q),anchor=cellsOf(q).sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0],isA=anchor[0]===x&&anchor[1]===y,oc=F?outCell(q):null,isO=oc&&oc[0]===x&&oc[1]===y;
-  const ic=!isA?'':q.type==='rune'?`<svg viewBox="0 0 24 24" style="fill:${col}">${SPELLS[q.key].icon}</svg>`:`<i class="ri" style="background-image:url(${q.type==='relic'?RELIC_ICON[q.key]:GEM_ICON[q.key]})"></i>`;
-  const n=q.type==='rune'?links.filter(l=>l[1]===q).length:0;
-  // 같은 물건의 칸끼리는 이어 보이게: 옆 칸이 같은 물건이면 그쪽 테두리를 지운다
-  const same=(a,b)=>a>=0&&b>=0&&a<W&&b<H&&own[b*W+a]===q,edges=`${same(x,y-1)?'t':''}${same(x+1,y)?'r':''}${same(x,y+1)?'b':''}${same(x-1,y)?'l':''}`;
-  h+=`<button class="bc on${q===sel?' sel':''}${linked.has(q)?' link':''}" data-x="${x}" data-y="${y}" data-e="${edges}" style="--c:${col}">${ic}${isA&&q.lv>1?`<small>${q.lv}</small>`:''}${isA&&n?`<em>+${n}</em>`:''}${isO?`<i class="ar">${ARROW[(q.rot||0)%4]}</i>`:''}${isA&&order.has(q)?`<em class="ord">${order.get(q)}</em>`:''}</button>`}
- $('sbook').style.gridTemplateColumns=`repeat(${W},var(--cell))`;
- $('sbook').innerHTML=h;if(F)drawFlowSvg($('sbook'),sel);
- const hand=run.hand;$('shand').innerHTML=hand?`<span>손에 든 것:</span>${shapeMini(shapeOf(hand),pcCol(hand))}<b>${pcName(hand)}${F?' '+ARROW[(hand.rot||0)%4]:''}</b>`:'';
- const it=hand||sel;$('sinfo').innerHTML=F?flowInfo(hand,sel):hand?'빈칸을 누르면 그 칸을 왼쪽 위로 해서 놓아요. 돌리기로 모양을 돌려요':
-  sel?(sel.type==='rune'?`<b style="color:${SPELLS[sel.key].col}">${SPELLS[sel.key].name} 룬 ${sel.lv}단계</b> 마나 ${spellCost(sel.key)} · ${modText(run.mods[sel.key])}`:`<b style="color:${GEMS[sel.key].col}">${GEMS[sel.key].name} ${sel.lv}단계</b> ${GEMS[sel.key].desc}`):'룬이나 보석을 누르면 고를 수 있어요. 보석은 변을 맞대고 붙은 룬을 바꿔요';
- $('brot').disabled=!it;$('blift').disabled=!sel||!!hand;$('bsell').disabled=!it||(!hand&&sel&&sel.type==='rune'&&run.grid.filter(q=>q.type==='rune').length<=1);
- const pr=it?Math.floor(pricePc(it)/2):0;$('bsell').textContent=it?`팔기 +${pr}`:'팔기';
- $('broll').textContent=`새로고침 ${run.rerollCost}`;$('broll').disabled=run.purse<run.rerollCost||!!hand;$('snext').disabled=!!hand}
-function bookClick(b){
- if(b.dataset.x!=null){const x=+b.dataset.x,y=+b.dataset.y;
-  if(run.hand){if(bookFree(run.hand,x,y)){run.hand.x=x;run.hand.y=y;run.grid.push(run.hand);run.selP=run.hand.uid;run.hand=null;bookSync();sfx('thud')}else toast('그 자리에는 안 들어가요');return}
-  const q=run.grid.find(q=>cellsOf(q).some(([a,c])=>a===x&&c===y));run.selP=q&&q.uid!==run.selP?q.uid:0;return}
- const sel=run.grid.find(q=>q.uid===run.selP);
- if(b.id==='brot'){const it=run.hand||sel;if(!it)return;const old=it.rot||0;it.rot=(old+1)%4;if(!run.hand&&!bookFree(it,it.x,it.y)){it.rot=old;toast('돌리면 자리가 모자라요')}else if(!run.hand)bookSync();return}
- if(b.id==='blift'){if(!sel)return;run.grid.splice(run.grid.indexOf(sel),1);run.hand=sel;run.selP=0;bookSync();return}
- if(b.id==='bsell'){const it=run.hand||sel;if(!it)return;run.purse+=Math.floor(pricePc(it)/2);if(it.type==='relic'&&RELICS[it.key].onRemove)RELICS[it.key].onRemove(api);if(run.hand)run.hand=null;else{run.grid.splice(run.grid.indexOf(sel),1);run.selP=0;bookSync()}return}
- if(b.id==='broll'){run.purse-=run.rerollCost;run.rerollCost+=SHOP.rerollStep;rollOffers();return}}
-function buyBook(o){const have=run.grid.find(q=>q.type===o.type&&q.key===o.key);
- if(have){have.lv++;bookSync();floats.push({x:player.x,y:2,z:player.z,t:0,txt:'합치기!',col:'#ffd27a',big:1.5})}
- else{run.hand={uid:uidN++,type:o.type,key:o.key,lv:1,x:0,y:0,rot:0};if(o.type==='relic'&&RELICS[o.key].onAcquire)RELICS[o.key].onAcquire(api)}}
-
-
-/* ---------- C: 흐름 ---------- */
+/* ---------- 판: 몸 회로 + 장비 회로 ---------- */
+// 좌표: 몸 회로 왼쪽 위가 (0,0), 심장은 (H0,H0). 장비 칸은 몸 밖(음수나 BS 이상)에 놓인다.
+// 마법은 심장 상하좌우 자리(slot)에 장착하고, 흐름은 그 자리에서 바깥쪽으로 나간다.
+const BS=BODY.size,H0=(BS-1)/2,SIDE_KEYS=['n','e','s','w'];
+const MOD0=()=>({mul:1,rMul:1,costMul:1,chainAdd:0,split:0,echo:0,add:{}});
 const FDIRS=[[1,0],[0,1],[-1,0],[0,-1]],ARROW='▶▼◀▲';
-const pieceAtCell=(x,y)=>run.grid.find(q=>cellsOf(q).some(([a,b])=>a===x&&b===y));
-// 물건의 나가는 칸: 화살표 방향으로 가장 끝에 있는 칸(같으면 위·왼쪽)
+const ck=(x,y)=>x+','+y;
+function bodyOpen(lv){const s=new Set();for(let dy=-H0;dy<=H0;dy++)for(let dx=-H0;dx<=H0;dx++)if(Math.max(Math.abs(dx),Math.abs(dy))<=1||dx===0||dy===0)s.add(ck(H0+dx,H0+dy));
+ BODY.OPEN_ORDER.slice(0,2*lv).forEach(([dx,dy])=>s.add(ck(H0+dx,H0+dy)));return s}
+// 장비 칸 [d,o] → 판 좌표. d: 몸 가장자리에서 바깥으로, o: 심장 줄에서 옆으로
+function eqXY(side,d,o){return side==='n'?[H0+o,-1-d]:side==='s'?[H0+o,BS+d]:side==='e'?[BS+d,H0+o]:[-1-d,H0+o]}
+function buildBoard(){const cells=new Map();for(const k of bodyOpen(meta.lv.body||0)){const [x,y]=k.split(',').map(Number);cells.set(k,{x,y,kind:'body'})}
+ cells.get(ck(H0,H0)).kind='heart';
+ for(const s of SIDE_KEYS){const [dx,dy]=SIDES[s],c=cells.get(ck(H0+dx,H0+dy));c.kind='slot';c.side=s}
+ for(const s of SIDE_KEYS){const id=run.equip[s];if(!id||!EQUIPS[id])continue;const E=EQUIPS[id];
+  for(const [d,o] of E.cells){const [x,y]=eqXY(s,d,o);cells.set(ck(x,y),{x,y,kind:'equip',side:s,eq:id})}
+  for(const [d,o,sp] of E.special||[]){const c=cells.get(ck(...eqXY(s,d,o)));if(c)c.sp=sp}}
+ run.cells=cells;const V=[...cells.values()];run.bb={x0:Math.min(...V.map(c=>c.x)),y0:Math.min(...V.map(c=>c.y)),x1:Math.max(...V.map(c=>c.x)),y1:Math.max(...V.map(c=>c.y))};
+ // 칸이 없어진 자리의 조각은 가방으로
+ for(const q of [...run.grid])if(!fits(q,q.x,q.y,true)){run.grid.splice(run.grid.indexOf(q),1);run.bag.push(q)}}
+const defOf=pc=>pc.type==='rune'?RUNES[pc.key]:GEMS[pc.key];
+function shapeOf(pc){let c=defOf(pc).shape.map(([x,y])=>[x,y]);for(let r=0;r<(pc.rot||0);r++)c=c.map(([x,y])=>[-y,x]);const mx=Math.min(...c.map(v=>v[0])),my=Math.min(...c.map(v=>v[1]));return c.map(([x,y])=>[x-mx,y-my])}
+const cellsOf=pc=>shapeOf(pc).map(([x,y])=>[x+pc.x,y+pc.y]);
+const placeable=(x,y)=>{const c=run.cells.get(ck(x,y));return !!c&&(c.kind==='body'||c.kind==='equip')};
+function fits(pc,x,y,self){for(const [cx,cy] of shapeOf(pc)){const X=cx+x,Y=cy+y;if(!placeable(X,Y))return false;for(const q of run.grid)if(q!==pc&&cellsOf(q).some(([a,b])=>a===X&&b===Y))return false}return true}
+const pieceAt=(x,y)=>run.grid.find(q=>cellsOf(q).some(([a,b])=>a===x&&b===y));
+// 조각의 나가는 칸: 화살표 방향으로 가장 끝에 있는 칸(같으면 위·왼쪽)
 function outCell(q){const [dx,dy]=FDIRS[(q.rot||0)%4];let best=null,bs=-1e9;for(const c of cellsOf(q)){const s=(c[0]*dx+c[1]*dy)*100-(c[0]*Math.abs(dy)+c[1]*Math.abs(dx));if(s>bs){bs=s;best=c}}return best}
-// 룬에서 시작한 흐름: 지나간 물건과 선을 그릴 칸 좌표(들어온 칸 → 나가는 칸 …, 끝은 멈춘 자리)
-function flowTrace(rune){const pieces=[],pts=[outCell(rune)],seen=new Set([rune]);let cur=rune;
- for(let k=0;k<FLOW.maxLen;k++){const o=outCell(cur),[dx,dy]=FDIRS[(cur.rot||0)%4],nx=o[0]+dx,ny=o[1]+dy,q=pieceAtCell(nx,ny);
-  if(!q||q.type==='rune'||seen.has(q)){pts.push([nx,ny,1]);break}
-  seen.add(q);pieces.push(q);pts.push([nx,ny]);const oo=outCell(q);if(oo[0]!==nx||oo[1]!==ny)pts.push(oo);cur=q}
+// 마법 자리에서 시작한 흐름: 지나간 조각과 선을 그릴 칸(끝은 멈춘 자리, 표시 1)
+function flowTrace(side){const [dx,dy]=SIDES[side],pieces=[],pts=[[H0+dx,H0+dy]],seen=new Set();let ox=H0+dx,oy=H0+dy,dir=[dx,dy];
+ for(let k=0;k<40;k++){const nx=ox+dir[0],ny=oy+dir[1],q=pieceAt(nx,ny);
+  if(!q||seen.has(q)){pts.push([nx,ny,1]);break}
+  seen.add(q);pieces.push(q);pts.push([nx,ny]);const o=outCell(q);if(o[0]!==nx||o[1]!==ny)pts.push(o);ox=o[0];oy=o[1];dir=FDIRS[(q.rot||0)%4]}
  return {pieces,pts}}
-const flowPath=rune=>flowTrace(rune).pieces;
-const pricePc=pc=>pc.type==='rune'?RUNES[pc.key].price:pc.type==='relic'?RELICS[pc.key].price:GEMS[pc.key].price;
-function pcName(pc){return pc.type==='rune'?SPELLS[pc.key].name+' 룬':pc.type==='relic'?RELICS[pc.key].name:GEMS[pc.key].name}
-function pcCol(pc){return pc.type==='rune'?SPELLS[pc.key].col:pc.type==='relic'?RELICS[pc.key].col:GEMS[pc.key].col}
-function flowOffers(){const out=[];const have=(t,k)=>run.grid.find(q=>q.type===t&&q.key===k)||(run.hand&&run.hand.type===t&&run.hand.key===k);
- const pool=[...Object.keys(RELICS).filter(k=>!have('relic',k)).map(k=>({type:'relic',key:k})),
-  ...Object.keys(GEMS).filter(k=>k!=='well'&&(!have('gem',k)||have('gem',k).lv<BOOK.gemMax)).map(k=>({type:'gem',key:k})),
-  ...Object.keys(RUNES).filter(k=>!SPELLS[k].unlock||meta.unl[k]).filter(k=>{const o=have('rune',k);return !o||o.lv<SPELL_MAX}).map(k=>({type:'rune',key:k}))];
- for(let k=pool.length-1;k>0;k--){const j=R()*(k+1)|0;[pool[k],pool[j]]=[pool[j],pool[k]]}
- for(const o of pool.slice(0,FLOW.offers))out.push({...o,price:pricePc(o)});return out}
+// 판이 바뀔 때마다: 마법마다 흐름 → 고침 값, ★칸, 최대 마나
+function boardSync(){run.mods={};run.paths={};
+ for(const s of SIDE_KEYS){const id=run.slots[s];if(!id)continue;const m=MOD0(),{pieces}=flowTrace(s),kind=SPELLS[id].kind,sps=[];
+  for(const q of pieces){const D=defOf(q);if(D.apply)D.apply(m,q.lv,kind);for(const [x,y] of cellsOf(q)){const c=run.cells.get(ck(x,y));if(c&&c.sp){SPECIAL[c.sp].apply(m,kind);sps.push([q,c.sp])}}}
+  run.mods[id]=m;run.paths[id]={side:s,pieces,sps}}
+ const gl={maxManaAdd:0};for(const g of run.grid){const D=defOf(g);if(D.global)D.global(gl,g.lv)}
+ const was=run.maxMana;run.maxMana=run.baseMaxMana+gl.maxManaAdd;if(run.maxMana>was)mana+=run.maxMana-was;mana=Math.min(mana,run.maxMana);
+ if(armed>=run.order.length)armed=-1;renderBar();if(run.phase==='fight')renderBuildHud()}
+function spellP(id){const P=SPELLS[id].stats(run.spells[id]||1),m=(run.mods&&run.mods[id])||MOD0();
+ return {...P,dmg:P.dmg!=null?P.dmg*m.mul:P.dmg,r:P.r!=null?P.r*m.rMul:P.r,breakR:P.breakR!=null?P.breakR*m.rMul:P.breakR,chain:P.chain!=null?P.chain+m.chainAdd:P.chain,split:m.split,echoP:m.echo,add:m.add}}
+function spellCost(id){const m=(run.mods&&run.mods[id])||MOD0();return Math.max(1,Math.round(SPELLS[id].cost*m.costMul))}
+let uidN=1;
+const pcName=pc=>defOf(pc).name,pcCol=pc=>defOf(pc).col,pricePc=pc=>defOf(pc).price;
+const PC_ICON={};for(const [k,g] of [...Object.entries(RUNES),...Object.entries(GEMS)])PC_ICON[k]=icon(g.art,{'#':g.col,h:'#fff8e0'});
+function shapeMini(sh,col){const w=Math.max(...sh.map(v=>v[0]))+1,h=Math.max(...sh.map(v=>v[1]))+1;let s=`<i class="mini" style="grid-template-columns:repeat(${w},8px)">`;for(let y=0;y<h;y++)for(let x=0;x<w;x++)s+=`<i style="${sh.some(v=>v[0]===x&&v[1]===y)?'background:'+col:''}"></i>`;return s+'</i>'}
+function modText(m){const s=[];if(m.mul!==1)s.push(`피해 ×${m.mul.toFixed(2)}`);if(m.rMul!==1)s.push(`범위 ×${m.rMul.toFixed(2)}`);if(m.costMul!==1)s.push(`마나 ×${m.costMul.toFixed(2)}`);if(m.chainAdd)s.push(`번개 옮김 +${m.chainAdd}`);if(m.split>1)s.push(`${m.split}개로 나뉨`);if(m.echo)s.push(`메아리 ${Math.round(m.echo*100)}%`);if(m.add.burn)s.push('맞으면 불탐');if(m.add.chill)s.push('맞으면 느려짐');return s.length?s.join(' · '):'강화 없음'}
+// 상점에 나오는 조각: 룬과 젬. 가진 것은 합치기(max까지)
+function haveOf(t,k){return run.grid.find(q=>q.type===t&&q.key===k)||(run.hand&&run.hand.type===t&&run.hand.key===k?run.hand:null)||run.bag.find(q=>q.type===t&&q.key===k)}
+function pieceOffers(n,onlyRunes){const pool=[];for(const [t,L] of [['rune',RUNES],['gem',GEMS]]){if(onlyRunes&&t==='gem')continue;for(const k of Object.keys(L)){const h=haveOf(t,k);if(!h||h.lv<L[k].max)pool.push({type:t,key:k})}}
+ for(let k=pool.length-1;k>0;k--){const j=R()*(k+1)|0;[pool[k],pool[j]]=[pool[j],pool[k]]}return pool.slice(0,n).map(o=>({...o,price:onlyRunes?0:defOf(o).price}))}
+function offerHtml(o,i){if(o.sold)return `<div class="offer sold"></div>`;
+ if(o.type==='bagged'){const q=o.pc;return `<button class="offer" data-o="${i}" ${run.hand?'disabled':''}><i class="ri" style="background-image:url(${PC_ICON[q.key]})"></i><b style="--c:${pcCol(q)}">${pcName(q)}${q.lv>1?' '+q.lv:''}</b>${shapeMini(shapeOf(q),pcCol(q))}<span>가방에 든 조각</span><em>꺼내기</em></button>`}
+ const D=defOf(o),have=haveOf(o.type,o.key),poor=run.purse<o.price,busy=!!run.hand&&!have,lock=run.freeLeft===0&&o.price===0;
+ return `<button class="offer" data-o="${i}" ${poor||busy||lock?'disabled':''}><i class="ri" style="background-image:url(${PC_ICON[o.key]})"></i><b style="--c:${D.col}">${D.name}</b><small class="kind">${o.type==='rune'?'룬 · 마법 강화':'젬 · 수치 강화'}</small>${shapeMini(D.shape,D.col)}<span>${have?`${D.name} ${have.lv+1}단계로 합친다`:D.desc}</span><em>${o.price?o.price+' 금화':'무료'}</em></button>`}
+function takeOffer(o){if(o.type==='bagged'){if(run.hand)return;run.bag.splice(run.bag.indexOf(o.pc),1);run.hand=o.pc;o.sold=true;return}
+ if(run.purse<o.price||(o.price===0&&run.freeLeft===0))return;const have=haveOf(o.type,o.key);
+ if(have){have.lv++;floats.push({x:player.x,y:2,z:player.z,t:0,txt:'합치기!',col:'#ffd27a',big:1.5});boardSync()}
+ else{if(run.hand)return;run.hand={uid:uidN++,type:o.type,key:o.key,lv:1,x:0,y:0,rot:0}}
+ run.purse-=o.price;if(o.price===0&&run.freeLeft>0)run.freeLeft--;o.sold=true;sfx('summon')}
+// 상점·준비 화면의 판
+// 판 칸 크기: 너비와 높이 둘 다에 맞춘다(가로 화면은 오른쪽 칸 안, 세로 화면은 화면 높이의 40% 안)
+function boardCell(){const W=run.bb.x1-run.bb.x0+1,H=run.bb.y1-run.bb.y0+1,land=innerWidth>innerHeight&&innerHeight<=540,avail=land?310:Math.min(innerWidth,560)-56,availH=land?innerHeight-250:innerHeight*.4;return clamp(Math.min(Math.floor(avail/W),Math.floor(availH/H))-3,18,44)}
+function renderBoard(){const {x0,y0,x1,y1}=run.bb,W=x1-x0+1,sel=run.grid.find(q=>q.uid===run.selP),selS=run.selS,linked=new Set(),order=new Map();
+ if(selS&&run.slots[selS])flowTrace(selS).pieces.forEach((q,i)=>{linked.add(q);order.set(q,i+1)});
+ let h='';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=run.cells.get(ck(x,y));
+  if(!c){h+=`<i class="bx" data-x="${x}" data-y="${y}"></i>`;continue}
+  if(c.kind==='heart'){h+=`<i class="bc heart" data-x="${x}" data-y="${y}"><svg viewBox="0 0 24 24">${ICON.heart}</svg></i>`;continue}
+  if(c.kind==='slot'){const id=run.slots[c.side],S=id&&SPELLS[id];h+=`<button class="bc bslot${S?' on':''}${selS===c.side?' sel':''}" data-x="${x}" data-y="${y}" data-side="${c.side}" ${S?`style="--c:${S.col}"`:''} aria-label="${SIDE_NAME[c.side]} 마법 자리${S?': '+S.name:''}">${S?`<svg viewBox="0 0 24 24" style="fill:${S.col}">${S.icon}</svg>`:''}</button>`;continue}
+  const q=pieceAt(x,y),eqc=c.kind==='equip'?EQUIPS[c.eq].col:null,sp=c.sp?`<i class="sp" style="color:${SPECIAL[c.sp].col}">★</i>`:'';
+  if(!q){h+=`<button class="bc${eqc?' eq':''}" data-x="${x}" data-y="${y}" ${eqc?`style="--e:${eqc}"`:''}>${sp}</button>`;continue}
+  const col=pcCol(q),anchor=cellsOf(q).sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0],isA=anchor[0]===x&&anchor[1]===y,oc=outCell(q),isO=oc[0]===x&&oc[1]===y;
+  const same=(a,b)=>{const p=pieceAt(a,b);return p===q},edges=`${same(x,y-1)?'t':''}${same(x+1,y)?'r':''}${same(x,y+1)?'b':''}${same(x-1,y)?'l':''}`;
+  h+=`<button class="bc on${eqc?' eq':''}${q===sel?' sel':''}${linked.has(q)?' link':''}" data-x="${x}" data-y="${y}" data-e="${edges}" style="--c:${col}${eqc?';--e:'+eqc:''}">${isA?`<i class="ri" style="background-image:url(${PC_ICON[q.key]})"></i>`:''}${sp}${isA&&q.lv>1?`<small>${q.lv}</small>`:''}${isO?`<i class="ar">${ARROW[(q.rot||0)%4]}</i>`:''}${isA&&order.has(q)?`<em class="ord">${order.get(q)}</em>`:''}</button>`}
+ const box=$('sbook');box.style.setProperty('--cell',boardCell()+'px');box.style.gridTemplateColumns=`repeat(${W},var(--cell))`;box.innerHTML=h;drawFlowSvg(box,sel,selS);
+ const hand=run.hand;$('shand').innerHTML=hand?`<span>손에 든 것</span>${shapeMini(shapeOf(hand),pcCol(hand))}<b>${pcName(hand)} ${ARROW[(hand.rot||0)%4]}</b>`:'';
+ $('sinfo').innerHTML=boardInfo(hand,sel,selS);
+ const it=hand||sel;$('brot').disabled=!it;$('blift').disabled=!sel||!!hand;$('bsell').disabled=!it;
+ $('bsell').textContent=it?`팔기 +${Math.floor(pricePc(it)/2)}`:'팔기';
+ $('broll').hidden=run.shopKind!=='wave';$('broll').textContent=`새로고침 ${run.rerollCost}`;$('broll').disabled=run.purse<run.rerollCost||!!hand;$('snext').disabled=!!hand}
+function pathText(id){const P=run.paths[id];if(!P)return '';const parts=P.pieces.map(q=>{const sp=P.sps.filter(s=>s[0]===q).map(s=>SPECIAL[s[1]].name);return pcName(q)+(sp.length?`(★${sp.join('·')})`:'')});return parts.length?'→ '+parts.join(' → '):'(이어진 조각 없음)'}
+function boardInfo(hand,sel,selS){if(hand)return '빈칸을 누르면 놓여요. 돌리기로 화살표 방향을 바꿔요. 흐름은 조각을 지나 화살표 쪽으로 나가요';
+ if(selS){const id=run.slots[selS];if(!id)return `${SIDE_NAME[selS]} 마법 자리는 비어 있어요. 마법은 메인화면 장착에서 바꿔요`;return `<b style="color:${SPELLS[id].col}">${SPELLS[id].name} ${run.spells[id]}단계</b> ${pathText(id)} · 마나 ${spellCost(id)} · ${modText(run.mods[id])}`}
+ if(sel){const D=defOf(sel),who=Object.keys(run.paths).filter(id=>run.paths[id].pieces.includes(sel)).map(id=>SPELLS[id].name);return `<b style="color:${D.col}">${D.name}${sel.lv>1?' '+sel.lv+'단계':''}</b> ${D.desc}${who.length?' · 받는 마법: '+who.join(', '):' · 아직 흐름에 안 걸렸어요'}`}
+ return '마법 자리를 누르면 그 마법의 흐름이 보여요. 조각을 누르면 고를 수 있어요. ★칸에 놓인 조각이 흐름에 걸리면 ★ 효과도 더해져요'}
+function boardClick(b){
+ if(b.dataset.side){run.selS=run.selS===b.dataset.side?null:b.dataset.side;run.selP=0;return}
+ if(b.dataset.x!=null){const x=+b.dataset.x,y=+b.dataset.y;
+  if(run.hand){if(fits(run.hand,x,y)){run.hand.x=x;run.hand.y=y;run.grid.push(run.hand);run.selP=run.hand.uid;run.hand=null;boardSync();sfx('thud')}else toast('그 자리에는 안 들어가요');return}
+  const q=pieceAt(x,y);run.selP=q&&q.uid!==run.selP?q.uid:0;run.selS=null;return}
+ const sel=run.grid.find(q=>q.uid===run.selP);
+ if(b.id==='brot'){const it=run.hand||sel;if(!it)return;const old=it.rot||0;it.rot=(old+1)%4;if(!run.hand&&!fits(it,it.x,it.y)){it.rot=old;toast('돌리면 자리가 모자라요')}else if(!run.hand)boardSync();return}
+ if(b.id==='blift'){if(!sel)return;run.grid.splice(run.grid.indexOf(sel),1);run.hand=sel;run.selP=0;boardSync();return}
+ if(b.id==='bsell'){const it=run.hand||sel;if(!it)return;run.purse+=Math.floor(pricePc(it)/2)*it.lv;if(run.hand)run.hand=null;else{run.grid.splice(run.grid.indexOf(sel),1);run.selP=0;boardSync()}return}
+ if(b.id==='broll'){run.purse-=run.rerollCost;run.rerollCost+=SHOP.rerollStep;run.offers=pieceOffers(SHOP.offers);return}}
 
-
-/* ---------- 흐름 선 · 싸움 중 작은 마법서와 발동 이펙트 ---------- */
-// 상점 격자 위에 룬마다 흐름 선을 그린다. 고른 룬(또는 고른 물건이 지나가는 룬)의 선은 밝게
-function drawFlowSvg(box,sel){const cell=(x,y)=>box.querySelector(`.bc[data-x="${x}"][data-y="${y}"]`);
+/* ---------- 흐름 선 · 싸움 중 빌드 판과 발동 이펙트 ---------- */
+function drawFlowSvg(box,sel,selS){const cell=(x,y)=>box.querySelector(`[data-x="${x}"][data-y="${y}"]`);
  const ctr=(x,y,px,py)=>{const c=cell(x,y);if(c)return [c.offsetLeft+c.offsetWidth/2,c.offsetTop+c.offsetHeight/2];const p=cell(px,py);const w=p.offsetWidth;return [p.offsetLeft+w/2+(x-px)*w*.55,p.offsetTop+w/2+(y-py)*w*.55]};
  let s=`<svg class="fsvg" width="${box.scrollWidth}" height="${box.scrollHeight}">`;
- for(const r of run.grid.filter(q=>q.type==='rune')){const {pieces,pts}=flowTrace(r),hot=sel&&(sel===r||pieces.includes(sel)),col=SPELLS[r.key].col;
+ for(const side of SIDE_KEYS){const id=run.slots[side];if(!id)continue;const {pieces,pts}=flowTrace(side),hot=selS===side||(sel&&pieces.includes(sel)),col=SPELLS[id].col;
   const P=pts.map((p,i)=>ctr(p[0],p[1],(pts[i-1]||p)[0],(pts[i-1]||p)[1]));
-  s+=`<polyline points="${P.map(p=>p.join(',')).join(' ')}" stroke="${col}" stroke-width="${hot?5:3}" opacity="${hot?.95:.5}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+  s+=`<polyline points="${P.map(p=>p.join(',')).join(' ')}" stroke="${col}" stroke-width="${hot?5:3}" opacity="${hot?.95:.55}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
   const [ax,ay]=P[P.length-1],[bx,by]=P[P.length-2]||P[0],a=Math.atan2(ay-by,ax-bx),k=hot?9:7;
   s+=`<polygon points="${ax+Math.cos(a)*k},${ay+Math.sin(a)*k} ${ax+Math.cos(a+2.4)*k},${ay+Math.sin(a+2.4)*k} ${ax+Math.cos(a-2.4)*k},${ay+Math.sin(a-2.4)*k}" fill="${col}" opacity="${hot?1:.6}"/>`;
   for(const p of P.slice(1,-1))s+=`<circle cx="${p[0]}" cy="${p[1]}" r="${hot?4:3}" fill="${col}" opacity="${hot?1:.6}"/>`}
  box.insertAdjacentHTML('beforeend',s+'</svg>')}
-// 싸움 중: 체력 창 아래 작은 빌드 판. 유물 줄은 유물 칸, 마법서·흐름은 작은 격자(+흐름 선)
-const MC=16,MG=2,MP=4;
-function renderBuildHud(){const el=$('buildhud');if(!run){el.innerHTML='';return}
- if(run.mode==='relic'){el.className='bh rel';el.innerHTML=run.relics.map(id=>`<button class="rs" data-k="r${id}" aria-label="${RELICS[id].name}"><i class="ri" style="background-image:url(${RELIC_ICON[id]})"></i></button>`).join('')||'';el.hidden=!run.relics.length;return}
- const W=GW(),H=GH(),own=[];for(let i=0;i<W*H;i++)own.push(null);for(const q of run.grid)for(const [x,y] of cellsOf(q))own[y*W+x]=q;
- let h=`<div class="mg" style="grid-template-columns:repeat(${W},${MC}px);grid-auto-rows:${MC}px">`;
- for(let i=0;i<W*H;i++){const q=own[i];h+=q?`<i class="mc on${q.type==='rune'?' rn':''}" data-k="p${q.uid}" style="--c:${pcCol(q)}"></i>`:'<i class="mc"></i>'}
+// 싸움 중: 체력 창 아래 작은 판(몸+장비, 흐름 선)과 유물 줄
+function renderBuildHud(){const el=$('buildhud');if(!run||!run.cells){el.innerHTML='';el.hidden=true;return}
+ const {x0,y0,x1,y1}=run.bb,W=x1-x0+1,H=y1-y0+1,MC=Math.max(8,Math.min(13,Math.floor(132/Math.max(W,H)))),MG=1,MP=4;
+ let h=`<div class="mg" style="grid-template-columns:repeat(${W},${MC}px);grid-auto-rows:${MC}px;gap:${MG}px;padding:${MP}px">`;
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=run.cells.get(ck(x,y));
+  if(!c){h+='<i class="mc no"></i>';continue}
+  if(c.kind==='heart'){h+='<i class="mc hr"></i>';continue}
+  if(c.kind==='slot'){const id=run.slots[c.side];h+=id?`<i class="mc rn" data-k="s${c.side}" style="--c:${SPELLS[id].col}"></i>`:'<i class="mc"></i>';continue}
+  const q=pieceAt(x,y);h+=q?`<i class="mc on" data-k="p${q.uid}" style="--c:${pcCol(q)}"></i>`:`<i class="mc${c.kind==='equip'?' eq':''}${c.sp?' st':''}"></i>`}
  h+='</div>';
- if(run.mode==='flow'){const C=(x,y)=>[MP+x*(MC+MG)+MC/2,MP+y*(MC+MG)+MC/2];let s=`<svg class="msvg" width="${MP*2+W*MC+(W-1)*MG}" height="${MP*2+H*MC+(H-1)*MG}">`;
-  for(const r of run.grid.filter(q=>q.type==='rune')){const {pts}=flowTrace(r);const P=pts.map((p,i)=>{const q=pts[i-1]||p;return p[2]?C(q[0]+(p[0]-q[0])*.55,q[1]+(p[1]-q[1])*.55):C(p[0],p[1])});
-   s+=`<polyline class="fl" data-k="f${r.key}" pathLength="100" points="${P.map(p=>p.join(',')).join(' ')}" stroke="${SPELLS[r.key].col}" fill="none" stroke-linejoin="round"/>`}
-  h+=s+'</svg>'}
+ const C=(x,y)=>[MP+(x-x0)*(MC+MG)+MC/2,MP+(y-y0)*(MC+MG)+MC/2];let s=`<svg class="msvg" width="${MP*2+W*MC+(W-1)*MG}" height="${MP*2+H*MC+(H-1)*MG}">`;
+ for(const side of SIDE_KEYS){const id=run.slots[side];if(!id)continue;const {pts}=flowTrace(side);const P=pts.map((p,i)=>{const q=pts[i-1]||p;return p[2]?C(q[0]+(p[0]-q[0])*.55,q[1]+(p[1]-q[1])*.55):C(p[0],p[1])});
+  s+=`<polyline class="fl" data-k="f${side}" pathLength="100" points="${P.map(p=>p.join(',')).join(' ')}" stroke="${SPELLS[id].col}" fill="none" stroke-linejoin="round"/>`}
+ h+=s+'</svg>';
+ if(run.relics.length)h+=`<div class="rr">${run.relics.map(id=>`<button class="rs" data-k="r${id}" aria-label="${RELICS[id].name}"><i class="ri" style="background-image:url(${RELIC_ICON[id]})"></i></button>`).join('')}</div>`;
  el.className='bh grid';el.hidden=false;el.innerHTML=h}
 const lastPulse={};
 // 칸을 번쩍이고 그 위에 짧은 글(+12, ×2 …)을 띄운다
@@ -493,12 +502,11 @@ function pulse(k,txt,col,delay){const now=performance.now();if(lastPulse[k]&&now
   if(txt){const e=els[els.length-1],r=e.getBoundingClientRect(),b=box.getBoundingClientRect(),s=document.createElement('span');s.className='pl';s.textContent=txt;s.style.color=col||'#ffd27a';
    s.style.left=(r.left-b.left+r.width/2)+'px';s.style.top=(r.top-b.top-4)+'px';box.appendChild(s);setTimeout(()=>s.remove(),850)}};
  delay?setTimeout(go,delay):go()}
-function relicKey(id){if(run.mode==='flow'){const q=run.grid.find(q=>q.type==='relic'&&q.key===id);return q?'p'+q.uid:null}return 'r'+id}
-// 마법을 쓸 때: 룬부터 이어진 칸을 차례로 번쩍인다
-function castPulse(id){if(!run||run.mode==='relic')return;const r=run.grid.find(q=>q.type==='rune'&&q.key===id);if(!r)return;pulse('p'+r.uid,null,null);
- if(run.mode==='book'){let i=0;for(const [g,rr] of gemLinks())if(rr===r)pulse('p'+g.uid,GEMS[g.key].tag?GEMS[g.key].tag(g.lv):'',GEMS[g.key].col,90*(++i));return}
- const fl=$('buildhud').querySelector(`[data-k="f${id}"]`);if(fl){fl.classList.remove('go');void fl.getBoundingClientRect();fl.classList.add('go')}
- flowPath(r).forEach((q,i)=>pulse('p'+q.uid,q.type==='gem'&&GEMS[q.key].tag?GEMS[q.key].tag(q.lv):'',pcCol(q),90*(i+1)))}
+const relicKey=id=>'r'+id;
+// 마법을 쓸 때: 마법 자리부터 흐름을 따라 조각을 차례로 번쩍인다. 룬·젬은 tag, ★칸은 그 효과 글
+function castPulse(id){if(!run||!run.paths[id])return;const P=run.paths[id];pulse('s'+P.side,null,null);
+ const fl=$('buildhud').querySelector(`[data-k="f${P.side}"]`);if(fl){fl.classList.remove('go');void fl.getBoundingClientRect();fl.classList.add('go')}
+ let i=0;for(const q of P.pieces){const D=defOf(q);pulse('p'+q.uid,D.tag?D.tag(q.lv):'',D.col,90*(++i));for(const s of P.sps)if(s[0]===q)pulse('p'+q.uid,'★'+SPECIAL[s[1]].tag,SPECIAL[s[1]].col,90*(++i))}}
 
 /* ---------- spells ---------- */
 let armed=-1,locked=false,mana=100,castCd=0,lastHurt=9,actionT=0;
@@ -519,7 +527,7 @@ function updBalls(dt){if(dt>0)for(let i=balls.length-1;i>=0;i--){const b=balls[i
 function explode(x,z,y,P){const RR=P.r;fxLight.color.setHex(0xff8a3a);fxLight.position.set(x,1.4,z);fxLight.intensity=4;
  pixFx(fxBoom,x,z,{size:1,stone:'#6b5a44'});burst(x,Math.max(.4,y||.6),z,24,6,4,.6,PC.fire,3);scorch(x,z,1.6,.55);shake(.38);sfx('boom');
  for(const e of ents){if(e.dead)continue;const d=Math.hypot(e.x-x,e.z-z);if(d<RR+e.r){const f=1-Math.min(1,d/RR)*.6,ux=d>.01?(e.x-x)/d:R()-.5,uz=d>.01?(e.z-z)/d:R()-.5;hurt(e,P.dmg*f*(e===player?.35:1),player,ux*6*f,uz*6*f,e===player?null:{kind:P.echo?'echo':'fire',status:'fire',add:P.add})}}
- if(run&&!P.echo){run.mason=0;if(hasFlag('echo','fire')&&R()<.3)run.later.push({t:.3,fn:()=>explode(x,z,y,{...P,dmg:P.dmg*.5,echo:true})})}
+ if(run&&!P.echo){run.mason=0;if((P.echoP||0)>0&&R()<P.echoP)run.later.push({t:.3,fn:()=>explode(x,z,y,{...P,dmg:P.dmg*.5,echo:true})})}
  const i0=Math.floor((x-RR)/C),i1=Math.floor((x+RR)/C),j0=Math.floor((z-RR)/C),j1=Math.floor((z+RR)/C);
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){if(i<0||j<0||i>=G||j>=G)continue;const k=i+j*G;if(!blk[k])continue;const cx=clamp(x,i*C,i*C+C),cz=clamp(z,j*C,j*C+C),d=Math.hypot(cx-x,cz-z);if(d>=RR)continue;
   if(trees[k])dmgTree(k,d<RR*.55?2:1);else dmgCol(k,Math.round((1-d/RR)*6.5))}
@@ -621,9 +629,9 @@ function updHud(dt){if(toastT>0){toastT-=dt;if(toastT<=0)tEl.classList.remove('s
  $('tint').style.opacity=paused||!run?0:(1-ts)*.6;$('frz').classList.toggle('show',!paused&&!!run&&ts<.08);$('hud').classList.toggle('off',!run);if(!run||!player)return;
  const hp=Math.max(0,player.hp);$('hpb').style.width=hp/player.maxhp*100+'%';$('mpb').style.width=mana/run.maxMana*100+'%';
  let nv=0,ne=0;for(const e of ents)if(!e.dead){if(e.ai==='villager')nv++;else if(isEnemy(e))ne++}ne+=run.queue.length;
- const key=`${Math.ceil(hp)}|${mana|0}|${nv}|${ne}|${run.purse}|${run.wave}|${ownedRelics().join()}`;
+ const key=`${Math.ceil(hp)}|${mana|0}|${nv}|${ne}|${run.purse}|${run.wave}|${run.mode}|${ownedRelics().join()}`;
  if(key!==hudCache){hudCache=key;$('hpt').textContent='체력 '+Math.ceil(hp);$('mpt').textContent='마나 '+(mana|0);
-  $('cnt').innerHTML=`${run.def.name} · 웨이브 <b>${Math.min(run.wave+1,run.def.waves.length)}/${run.def.waves.length}</b> · 마을 <b>${nv}</b> · 남은 적 <b>${ne}</b> · 금화 <b>${run.purse}</b>`;
+  $('cnt').innerHTML=run.mode==='offense'?`늑대 굴 · 남은 적 <b>${ne}</b> · 금화 <b>${run.purse}</b>`:`${run.M.name} · <b>${run.day}/${run.M.days}</b>일 밤 · 웨이브 <b>${Math.max(1,Math.min(run.wave+1,run.night.waves.length))}/${run.night.waves.length}</b> · 마을 <b>${nv}</b> · 남은 적 <b>${ne}</b> · 금화 <b>${run.purse}</b>`;
   [...barEl.children].forEach((b,k)=>b.classList.toggle('poor',mana<spellCost(run.order[k])))}}
 
 /* ---------- audio ---------- */
@@ -646,44 +654,48 @@ $('fs').onclick=fullscreen;$('fs2').onclick=fullscreen;
 /* ---------- screens, stages, saves ---------- */
 let paused=true,run=null;
 const SAVE='wolfwiz-meta-v1';
-function loadMeta(){let m={};try{m=JSON.parse(localStorage.getItem(SAVE)||'{}')||{}}catch(e){}return Object.assign({gold:0,best:0,lv:{},unl:{}},m)}
+// 판 밖 저장: gold, lv(강화), unl(해금), done(끝낸 의뢰 수), equip(가진 장비), load(장착: 마법 4방향 · 동료 · 장비 4방향)
+function loadMeta(){let m={};try{m=JSON.parse(localStorage.getItem(SAVE)||'{}')||{}}catch(e){}m=Object.assign({gold:0,lv:{},unl:{},done:0,equip:[...START_EQUIP],load:null},m);
+ if(!m.load)m.load={spells:{n:null,e:null,s:null,w:'fire'},ally:null,equip:{n:null,e:null,s:null,w:START_EQUIP[0]}};return m}
 let meta=loadMeta();
 function saveMeta(){try{localStorage.setItem(SAVE,JSON.stringify(meta))}catch(e){}}
 const show=(id,on)=>$(id).classList.toggle('hide',!on);
+const OVLS=['pick','shopw','over','shop','sett','dayend','load','found'];
+const hideAll=()=>{for(const o of OVLS)show(o,false)};
 function openHelp(){paused=true;show('intro',true)}
 $('help').onclick=openHelp;$('help2').onclick=openHelp;
 $('go').onclick=()=>{audioOn();show('intro',false);if(run&&run.phase==='fight')paused=false};
 $('rebuild').onclick=()=>{show('intro',false);toMap()};
-function toMap(){paused=true;run=null;armed=-1;renderBar();show('pick',false);show('shopw',false);show('over',false);show('shop',false);show('sett',false);lobbyWorld();show('map',true);selStage=0;renderMap()}
+const MISSIONS=()=>CHAPTERS[0].missions;
+let selM=0;
+function toMap(){paused=true;run=null;armed=-1;renderBar();renderBuildHud();hideAll();lobbyWorld();show('map',true);selM=Math.min(meta.done||0,MISSIONS().length-1);renderMap()}
 // 메인화면: 가운데에 마을과 마법사를 세워 둔다. 화면 아래가 UI로 덮이므로 카메라를 조금 내려 마법사가 위쪽 빈 곳에 오게 한다.
-function lobbyWorld(){clearWorld();paintGround();buildWorld();player=spawn('wizard',22.5,22.5,null,true);
+function lobbyWorld(){clearWorld();paintGround();buildWorld(true);player=spawn('wizard',22.5,22.5,null,true);
  let c=0;for(let t=0;t<300&&c<6;t++){const x=19+R()*7,z=19+R()*7;if(solidAt(x,z))continue;const e=spawn('villager',x,z,null,true);collide(e);c++}
  rebuildVox();lobbyBias();camT.set(player.x+camBias.x,0,player.z+camBias.z);cam.position.copy(camT).add(camOff);cam.lookAt(camT)}
 function lobbyBias(){const portrait=innerWidth<innerHeight;camBias.set(portrait?1.6:1,0,portrait?1.6:1)}
-let selStage=0; // 0이면 아직 깨지 않은 첫 스테이지를 고른다
 const PI_=(v)=>`<i class="pi" style="--i:var(--i-${v})"></i>`;
 function canBuy(){for(const u of META){const l=meta.lv[u.id]||0;if(l<u.max&&meta.gold>=u.cost(l))return true}
  for(const s of [...Object.entries(SPELLS),...Object.entries(ALLIES)])if(s[1].unlock&&!meta.unl[s[0]]&&meta.gold>=s[1].unlock)return true;return false}
-function renderMap(){const ch=CHAPTERS[0];useChapterSkin(ch);const top=Math.min(ch.count,meta.best+1);if(selStage>top||selStage<1)selStage=top;
- $('mgold').textContent=meta.gold;$('chap').innerHTML=`1장 · ${ch.name}<small>${Math.min(meta.best,ch.count)}/${ch.count}</small>`;$('shopdot').classList.toggle('on',canBuy());
- $('stages').innerHTML=Array.from({length:ch.count},(_,i)=>{const n=i+1,ok=n<=top,done=n<=meta.best,boss=n%5===0;
-  return `<button data-n="${n}" ${ok?'':'disabled'} class="${done?'done':''}${n===selStage?' sel':''}" aria-label="스테이지 1-${n}${boss?' 보스':''}${done?' 클리어':ok?'':' 잠김'}">${ok?n:PI_('lock')}${boss&&ok?'<small class="boss">보스</small>':done?PI_('check'):ok?'<small>도전</small>':''}</button>`}).join('');
+function renderMap(){const ch=CHAPTERS[0],MS=MISSIONS();useChapterSkin(ch);const top=Math.min(MS.length-1,meta.done||0);if(selM>top)selM=top;
+ $('mgold').textContent=meta.gold;$('chap').innerHTML=`1장 · ${ch.name}<small>의뢰 ${Math.min(meta.done||0,MS.length)}/${MS.length}</small>`;$('shopdot').classList.toggle('on',canBuy());
+ $('stages').innerHTML=MS.map((M,i)=>{const ok=i<=top,done=i<(meta.done||0);
+  return `<button data-n="${i}" ${ok?'':'disabled'} class="mis${done?' done':''}${i===selM?' sel':''}" aria-label="의뢰 ${M.name}${done?' 끝냄':ok?'':' 잠김'}">${ok?`<b>${M.name}</b><small>${M.days}일 · 보상 ${M.reward}</small>`:PI_('lock')}${done?PI_('check'):''}</button>`}).join('');
  updPlay();centerSel(false)}
-function updPlay(){$('playn').textContent=`1-${selStage}${selStage%5===0?' 보스':''}`}
+function updPlay(){const M=MISSIONS()[selM];$('playn').textContent=`${M.name} · ${M.days}일`}
 function centerSel(smooth){const b=$('stages').querySelector('.sel');if(b)b.scrollIntoView({inline:'center',block:'nearest',behavior:smooth?'smooth':'auto'})}
-$('stages').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;audioOn();selStage=+b.dataset.n;
+$('stages').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;audioOn();selM=+b.dataset.n;
  for(const x of $('stages').children)x.classList.toggle('sel',x===b);updPlay();centerSel(true);sfx('cast')});
-$('playb').onclick=()=>{audioOn();startStage(selStage)};
+$('playb').onclick=()=>{audioOn();startRun(selM)};
 // 설정 창: 판 안에서 열면 세계를 멈추고, 닫으면 싸우던 중일 때만 다시 흐르게 한다
 function openSett(){updSett();$('s-runrow').hidden=!run;if(run)paused=true;show('sett',true)}
 function closeSett(){show('sett',false);if(run&&run.phase==='fight')paused=false}
 $('setb').onclick=openSett;$('setb2').onclick=openSett;$('settx').onclick=closeSett;
 $('s-help').onclick=()=>{show('sett',false);openHelp()};$('s-home').onclick=()=>{show('sett',false);toMap()};
-function updSett(){const L=LOOPS.find(l=>l.id===(meta.loop||'relic'))||LOOPS[0];$('s-loop').textContent='성장 방식: '+L.name;$('s-snd').textContent=muted?'소리 끔':'소리 켬';$('s-snd').classList.toggle('on',!muted);$('s-pix').textContent=pixelMode?'픽셀 켬':'픽셀 끔';$('s-pix').classList.toggle('on',pixelMode)}
+function updSett(){$('s-snd').textContent=muted?'소리 끔':'소리 켬';$('s-snd').classList.toggle('on',!muted);$('s-pix').textContent=pixelMode?'픽셀 켬':'픽셀 끔';$('s-pix').classList.toggle('on',pixelMode)}
 $('s-snd').onclick=()=>{$('snd').click();updSett()};$('s-pix').onclick=()=>{$('pixb').click();updSett()};$('s-fs').onclick=()=>fullscreen();
-$('s-loop').onclick=()=>{const i=LOOPS.findIndex(l=>l.id===(meta.loop||'relic'));meta.loop=LOOPS[(i+1)%LOOPS.length].id;saveMeta();updSett();toast(run?'다음 판부터 바뀌어요':'성장 방식을 바꿨어요')};
 $('shopb').onclick=()=>{renderShop();show('shop',true)};$('shopx').onclick=()=>{show('shop',false);renderMap()};
-function unlockRow(id,name,desc,cost){const has=meta.unl[id];return `<div class="row2"><div><b>${name}</b><small>${desc}${has?'':' — 해금하면 증강 카드로 나온다'}</small></div><button data-unl="${id}" data-c="${cost}" ${has||meta.gold<cost?'disabled':''}>${has?'해금됨':cost+' 금화'}</button></div>`}
+function unlockRow(id,name,desc,cost){const has=meta.unl[id];return `<div class="row2"><div><b>${name}</b><small>${desc}${has?'':' — 해금하면 장착할 수 있다'}</small></div><button data-unl="${id}" data-c="${cost}" ${has||meta.gold<cost?'disabled':''}>${has?'해금됨':cost+' 금화'}</button></div>`}
 function renderShop(){$('sgold').textContent=meta.gold;const rows=['<h3>영구 강화</h3>'];
  for(const u of META){const l=meta.lv[u.id]||0,max=l>=u.max,c=u.cost(l);rows.push(`<div class="row2"><div><b>${u.name} <span class="lv">${l}/${u.max}</span></b><small>${u.desc}</small></div><button data-up="${u.id}" ${max||meta.gold<c?'disabled':''}>${max?'최대':c+' 금화'}</button></div>`)}
  rows.push('<h3>마법 해금</h3>');for(const [id,s] of Object.entries(SPELLS))if(s.unlock)rows.push(unlockRow(id,s.name,s.desc,s.unlock));
@@ -692,81 +704,149 @@ function renderShop(){$('sgold').textContent=meta.gold;const rows=['<h3>영구 �
 $('shoplist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.dataset.up){const u=META.find(x=>x.id===b.dataset.up),l=meta.lv[u.id]||0,c=u.cost(l);if(meta.gold>=c&&l<u.max){meta.gold-=c;meta.lv[u.id]=l+1}}
  else{const c=+b.dataset.c;if(meta.gold>=c){meta.gold-=c;meta.unl[b.dataset.unl]=true}}saveMeta();sfx('summon');renderShop()});
-function startStage(n){const def=CHAPTERS[0].stage(n);
- run={n,def,wave:-1,phase:'fight',queue:[],spawnT:0,spells:{fire:1},order:['fire'],maxMana:100+15*(meta.lv.mana||0),regen:1+.12*(meta.lv.regen||0),power:1+.08*(meta.lv.power||0),hpMul:1+.06*(n-1),mode:meta.loop||'relic',grid:[],hand:null,selP:0,mods:{},relics:[],purse:0,waveKills:0,mason:0,fired:{},later:[],offers:null,rerollCost:SHOP.rerollBase,sel:-1,gold:0,kills:0,cards:[]};
- run.baseMaxMana=run.maxMana;if(run.mode==='book'||run.mode==='flow'){run.grid=[{uid:uidN++,type:'rune',key:'fire',lv:1,x:0,y:0,rot:0}];run.mods={fire:MOD0()};run.paths={}}
- camBias.set(0,0,0);newWorld();mana=run.maxMana;renderBar();show('map',false);show('sett',false);show('shop',false);show('over',false);show('shopw',false);renderRelicsHud();paused=false;startWave(0)}
+
+/* ---------- 장착: 마법(심장 상하좌우, 최대 3) · 동료(1) · 장비(네 쪽) ---------- */
+const MAX_SPELLS=3;
+const knownSpells=()=>Object.keys(SPELLS).filter(id=>!SPELLS[id].unlock||meta.unl[id]);
+const knownAllies=()=>Object.keys(ALLIES).filter(id=>ALLIES[id].unlock&&meta.unl[id]);
+function renderLoad(){const L=meta.load,sp=s=>{const id=L.spells[s],S=id&&SPELLS[id];return `<button class="ls ls-${s}${S?' on':''}" data-ls="${s}" ${S?`style="--c:${S.col}"`:''}>${S?`<svg viewBox="0 0 24 24" style="fill:${S.col}">${S.icon}</svg><b>${S.name}</b>`:`<small>${SIDE_NAME[s]}</small><b>빈 자리</b>`}</button>`};
+ const n=SIDE_KEYS.filter(s=>L.spells[s]).length;
+ $('lspells').innerHTML=`<div class="cross">${sp('n')}${sp('w')}<i class="lh"><svg viewBox="0 0 24 24">${ICON.heart}</svg></i>${sp('e')}${sp('s')}</div><p class="lnote">마법 ${n}/${MAX_SPELLS} · 자리를 누르면 마법이 바뀌어요. 흐름은 그 자리에서 바깥쪽으로 나가요</p>`;
+ const al=L.ally?ALLIES[L.ally]:null;$('lally').innerHTML=`<button data-la="1"><b>${al?al.name:'없음'}</b><small>${al?al.desc:knownAllies().length?'누르면 바뀌어요':'강화에서 해금하면 고를 수 있어요'}</small></button>`;
+ $('lequip').innerHTML=SIDE_KEYS.map(s=>{const id=L.equip[s],E=id&&EQUIPS[id],own=meta.equip.filter(k=>EQUIPS[k]&&EQUIPS[k].side===s).length;
+  return `<button data-le="${s}" ${own?'':'disabled'}><small>${SIDE_NAME[s]}</small><b ${E?`style="color:${E.col}"`:''}>${E?E.name:own?'없음':'가진 장비 없음'}</b>${E?equipMini(id):''}</button>`}).join('');
+ $('lpreview').innerHTML=boardPreview()}
+function equipMini(id){const E=EQUIPS[id],xs=E.cells.map(c=>c[0]),ys=E.cells.map(c=>c[1]),w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1;
+ let s=`<i class="mini" style="grid-template-columns:repeat(${w},8px)">`;for(let o=Math.min(...ys);o<=Math.max(...ys);o++)for(let d=Math.min(...xs);d<=Math.max(...xs);d++){const c=E.cells.some(v=>v[0]===d&&v[1]===o),st=(E.special||[]).some(v=>v[0]===d&&v[1]===o);s+=`<i style="${c?'background:'+(st?'#ffd27a':E.col):''}"></i>`}return s+'</i>'}
+// 장착 화면 아래 작은 판 미리보기(빈 판)
+function boardPreview(){const saved=run;run={equip:meta.load.equip,slots:meta.load.spells,grid:[],bag:[],relics:[],paths:{},cells:null};buildBoard();
+ const {x0,y0,x1,y1}=run.bb,W=x1-x0+1,MC=14;let h=`<div class="mg" style="grid-template-columns:repeat(${W},${MC}px);grid-auto-rows:${MC}px;gap:1px;padding:4px">`;
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=run.cells.get(ck(x,y));if(!c){h+='<i class="mc no"></i>';continue}
+  if(c.kind==='heart')h+='<i class="mc hr"></i>';else if(c.kind==='slot'){const id=run.slots[c.side];h+=id?`<i class="mc rn" style="--c:${SPELLS[id].col}"></i>`:'<i class="mc"></i>'}else h+=`<i class="mc${c.kind==='equip'?' eq':''}${c.sp?' st':''}"></i>`}
+ run=saved;return h+'</div>'}
+$('loadb').onclick=()=>{audioOn();renderLoad();show('load',true)};$('loadx').onclick=()=>{show('load',false);renderMap()};
+$('load').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const L=meta.load;
+ if(b.dataset.ls){const s=b.dataset.ls,used=new Set(SIDE_KEYS.filter(k=>k!==s).map(k=>L.spells[k]).filter(Boolean)),n=used.size;
+  const opts=[null,...knownSpells().filter(id=>!used.has(id))].filter(o=>o||n>0);const cand=n>=MAX_SPELLS?[null]:opts;
+  const i=cand.indexOf(L.spells[s]);L.spells[s]=cand[(i+1)%cand.length];if(!SIDE_KEYS.some(k=>L.spells[k]))L.spells[s]=knownSpells()[0]}
+ else if(b.dataset.la){const o=[null,...knownAllies()],i=o.indexOf(L.ally);L.ally=o[(i+1)%o.length]}
+ else if(b.dataset.le){const s=b.dataset.le,o=[null,...meta.equip.filter(k=>EQUIPS[k]&&EQUIPS[k].side===s)],i=o.indexOf(L.equip[s]);L.equip[s]=o[(i+1)%o.length]}
+ else return;saveMeta();sfx('cast');renderLoad()});
+
+/* ---------- 런 = 의뢰 하나: 밤(디펜스) → 결과(유물 · 미리보기 · 활동) → 낮 활동 → 준비 → 다음 밤 ---------- */
+function startRun(mi){const M=MISSIONS()[mi],L=meta.load;
+ run={mi,M,day:1,night:null,mode:'defense',wave:-1,phase:'fight',queue:[],spawnT:0,slots:{},spells:{},order:[],equip:{...L.equip},ally:L.ally&&meta.unl[L.ally]?{kind:L.ally,lv:1}:null,
+  maxMana:100+15*(meta.lv.mana||0),regen:1+.12*(meta.lv.regen||0),power:1+.08*(meta.lv.power||0),hpMul:1,hpK:1,hp:null,
+  grid:[],hand:null,bag:[],selP:0,selS:null,mods:{},paths:{},relics:[],purse:0,waveKills:0,mason:0,fired:{},later:[],offers:null,rerollCost:SHOP.rerollBase,sel:-1,
+  gold:0,kills:0,cards:[],villagers:M.villagers,weak:false,relicBonus:0,found:[],freeLeft:-1,shopKind:'wave'};
+ for(const s of SIDE_KEYS){const id=L.spells[s];if(id&&SPELLS[id]&&(!SPELLS[id].unlock||meta.unl[id])&&!run.spells[id]){run.slots[s]=id;run.spells[id]=1;run.order.push(id)}}
+ if(!run.order.length){run.slots.w='fire';run.spells.fire=1;run.order.push('fire')}
+ run.baseMaxMana=run.maxMana;buildBoard();boardSync();startNight()}
+function startNight(){run.night=CHAPTERS[0].night(run.M,run.day,run.weak);run.weak=false;run.mode='defense';run.wave=-1;run.queue=[];run.hpMul=run.night.hpMul;
+ camBias.set(0,0,0);newWorld('village');mana=run.maxMana;renderBar();hideAll();show('map',false);renderBuildHud();paused=false;run.phase='fight';
+ toast(`${run.day}일째 밤${run.night.boss?' · 우두머리가 온다':''}`);setTimeout(()=>{if(run&&run.wave<0)startWave(0)},900)}
 const SIDE={n:'북',e:'동',s:'남',w:'서'};
-function startWave(i){run.wave=i;run.phase='fight';run.waveKills=0;const w=run.def.waves[i],q=[];for(const [type,cnt] of w.list)for(let k=0;k<cnt;k++)q.push(type);
+function startWave(i){run.wave=i;run.phase='fight';run.waveKills=0;const w=run.night.waves[i],q=[];for(const [type,cnt] of w.list)for(let k=0;k<cnt;k++)q.push(type);
  for(let k=q.length-1;k>0;k--){const j=R()*(k+1)|0;[q[k],q[j]]=[q[j],q[k]]}run.queue=q.map(t=>[t,w.from]);run.spawnT=.5;toast(`웨이브 ${i+1} · ${SIDE[w.from]}쪽 숲에서 온다`)}
 function edgeSpot(side){for(let t=0;t<60;t++){const u=2+R()*(WM-4),v=.6+R()*1.8,[x,z]=side==='n'?[u,v]:side==='s'?[u,WM-v]:side==='w'?[v,u]:[WM-v,u];if(!solidAt(x,z))return[x,z]}return[WM/2,1]}
 function stepWave(dt){if(!run||run.phase!=='fight')return;
- if(run.queue.length){run.spawnT-=dt;if(run.spawnT<=0){run.spawnT=.45+R()*.3;const [type,side]=run.queue.shift(),[x,z]=edgeSpot(side),e=spawn(type,x,z);collide(e);if(e.boss)toast(`보스 등장: ${ENEMIES[type].name}`)}}
- else if(!ents.some(e=>!e.dead&&isEnemy(e))){if(run.wave+1>=run.def.waves.length)endRun(true);else offerPick();return}
+ if(run.mode==='offense'){if(!ents.some(e=>!e.dead&&isEnemy(e)))offenseWon();return}
+ if(run.wave<0)return;
+ if(run.queue.length){run.spawnT-=dt;if(run.spawnT<=0){run.spawnT=.45+R()*.3;const [type,side]=run.queue.shift(),[x,z]=edgeSpot(side),e=spawn(type,x,z);collide(e);if(e.boss)toast(`우두머리 등장: ${ENEMIES[type].name}`)}}
+ else if(!ents.some(e=>!e.dead&&isEnemy(e))){if(run.wave+1>=run.night.waves.length)nightEnd();else offerPick();return}
  if(!ents.some(e=>!e.dead&&e.ai==='villager'))endRun(false)}
-function pickCards(){const pool=augmentPool(run,meta),out=[];for(let k=0;k<3&&pool.length;k++){let sum=0;for(const c of pool)sum+=c.w;let r=R()*sum,i=0;for(;i<pool.length-1;i++){r-=pool[i].w;if(r<=0)break}out.push(pool.splice(i,1)[0])}return out}
-// 웨이브 사이 상점: 유물·증강을 이번 판 금화로 산다. 유물 칸은 왼쪽부터 계산되므로 순서를 바꿀 수 있다.
+// 웨이브 사이 상점: 룬과 젬을 이번 판 금화로 사서 판에 끼운다
 function offerPick(){run.phase='shop';paused=true;press=false;
- let bonus=SHOP.waveBonus;for(const id of ownedRelics()){const f=RELICS[id].onWaveEnd;if(f){const g=f(run);if(g){bonus+=g;floats.push({x:player.x,y:2,z:player.z,t:0,txt:`+${g} 이자`,col:'#f2d26a',big:1.4})}}}
- run.purse+=bonus;run.rerollCost=SHOP.rerollBase;run.sel=-1;rollOffers();
- $('swt').textContent=`웨이브 ${run.wave+1} 막아냄`;renderShopW();show('shopw',true);sfx('summon')}
-function rollOffers(){if(run.mode==='flow'){const aug=pickCards().filter(c=>!/^(new|up)-/.test(c.key)).slice(0,1).map(c=>({type:'aug',card:c,price:SHOP.augPrice(c)}));run.offers=[...flowOffers(),...aug];return}
- if(run.mode==='book'){const aug=pickCards().filter(c=>!/^(new|up)-/.test(c.key)).slice(0,1).map(c=>({type:'aug',card:c,price:SHOP.augPrice(c)}));run.offers=[...bookOffers(),...aug];return}
- const owned=new Set(run.relics),pool=Object.keys(RELICS).filter(id=>!owned.has(id));
- for(let k=pool.length-1;k>0;k--){const j=R()*(k+1)|0;[pool[k],pool[j]]=[pool[j],pool[k]]}
- const rel=pool.slice(0,SHOP.offers.relics).map(id=>({type:'relic',id,price:RELICS[id].price}));
- const aug=pickCards().slice(0,SHOP.offers.augments).map(c=>({type:'aug',card:c,price:SHOP.augPrice(c)}));
- run.offers=[...rel,...aug]}
-function offerHtml(o,i){const full=o.type==='relic'&&run.relics.length>=RELIC_SLOTS,poor=run.purse<o.price;
- if(o.sold)return `<div class="offer sold"></div>`;
- const head=o.type==='relic'?`<i class="ri" style="background-image:url(${RELIC_ICON[o.id]})"></i><b style="--c:${RELICS[o.id].col}">${RELICS[o.id].name}</b><span>${RELICS[o.id].desc}</span>`
-  :`<svg viewBox="0 0 24 24" style="fill:${o.card.col}">${o.card.icon}</svg><b style="--c:${o.card.col}">${o.card.title}</b><span>${o.card.desc}</span>`;
- return `<button class="offer" data-o="${i}" ${full||poor?'disabled':''}>${head}<em>${full?'칸이 가득':o.price+' 금화'}</em></button>`}
-function renderShopW(){$('spurse').textContent=run.purse;const B=run.mode==='book'||run.mode==='flow',F=run.mode==='flow';$('shopw').classList.toggle('mbook',B);$('shopw').classList.toggle('mflow',F);$('soffh').textContent=F?'룬 · 유물 · 보석':B?'룬 · 보석':'유물';$('bookh').innerHTML=F?'흐름 <small>룬에서 화살표로 이어진 칸이 차례로 적용된다</small>':'마법서 <small>보석은 붙은 룬을 바꾼다</small>';
- if(B){$('soffR').innerHTML=run.offers.map((o,i)=>o.type!=='aug'?bookOfferHtml(o,i):'').join('');$('soffA').innerHTML=run.offers.map((o,i)=>o.type==='aug'?offerHtml(o,i):'').join('');renderBook();return}
- $('soffR').innerHTML=run.offers.map((o,i)=>o.type==='relic'?offerHtml(o,i):'').join('');
- $('soffA').innerHTML=run.offers.map((o,i)=>o.type==='aug'?offerHtml(o,i):'').join('');
- let sl='';for(let i=0;i<RELIC_SLOTS;i++){const id=run.relics[i];sl+=id?`<button class="slot${i===run.sel?' sel':''}" data-s="${i}" aria-label="${RELICS[id].name}"><i class="ri" style="background-image:url(${RELIC_ICON[id]})"></i><small>${i+1}</small></button>`:`<div class="slot empty"><small>${i+1}</small></div>`}
- $('sslots').innerHTML=sl;const sel=run.sel>=0?RELICS[run.relics[run.sel]]:null;
- $('sinfo').innerHTML=sel?`<b style="color:${sel.col}">${sel.name}</b> ${sel.desc}`:'유물을 누르면 설명이 나오고 순서를 바꾸거나 팔 수 있어요';
- $('sleft').disabled=!(run.sel>0);$('sright').disabled=!(run.sel>=0&&run.sel<run.relics.length-1);
- $('ssell').disabled=!sel;$('ssell').textContent=sel?`팔기 +${Math.floor(sel.price/2)}`:'팔기';
- $('sroll').textContent=`새로고침 ${run.rerollCost}`;$('sroll').disabled=run.purse<run.rerollCost}
+ let bonus=SHOP.waveBonus;for(const id of run.relics){const f=RELICS[id].onWaveEnd;if(f){const g=f(run);if(g){bonus+=g;floats.push({x:player.x,y:2,z:player.z,t:0,txt:`+${g} 이자`,col:'#f2d26a',big:1.4})}}}
+ run.purse+=bonus;run.rerollCost=SHOP.rerollBase;run.shopKind='wave';run.freeLeft=-1;run.offers=pieceOffers(SHOP.offers);
+ $('swt').textContent=`웨이브 ${run.wave+1} 막아냄`;$('snext').textContent='다음 웨이브';openBoard()}
+function openBoard(){run.selP=0;run.selS=null;renderShopW();show('shopw',true);sfx('summon')}
+function renderShopW(){$('spurse').textContent=run.purse;const bag=run.bag.map(pc=>({type:'bagged',pc}));
+ const kind=run.shopKind;$('soffh').textContent=kind==='research'?'연구: 룬 하나를 고르세요':kind==='prep'?'준비':'룬 · 젬';
+ const offs=[...(run.offers||[]),...bag];run.view=offs;$('soffR').innerHTML=offs.length?offs.map((o,i)=>offerHtml(o,i)).join(''):'<p class="sinfo">판을 고친 뒤 밤을 맞으세요</p>';
+ renderBoard()}
 $('shopw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!run||run.phase!=='shop')return;
- if((run.mode==='book'||run.mode==='flow')&&!b.dataset.o&&b.id!=='snext'){bookClick(b);renderShopW();return}
- if(b.dataset.o){const o=run.offers[+b.dataset.o];if(run.purse<o.price)return;
-  if(o.type==='rune'||o.type==='gem'||(o.type==='relic'&&run.mode==='flow'))buyBook(o);else if(o.type==='relic'){if(run.relics.length>=RELIC_SLOTS)return;run.relics.push(o.id);const f=RELICS[o.id].onAcquire;if(f)f(api)}else{o.card.apply(api);renderBar()}
-  run.purse-=o.price;o.sold=true;sfx('summon')}
- else if(b.dataset.s){const i=+b.dataset.s;run.sel=run.sel===i?-1:i}
- else if(b.id==='sleft'||b.id==='sright'){const i=run.sel,j=i+(b.id==='sleft'?-1:1);[run.relics[i],run.relics[j]]=[run.relics[j],run.relics[i]];run.sel=j}
- else if(b.id==='ssell'){const id=run.relics[run.sel];run.purse+=Math.floor(RELICS[id].price/2);run.relics.splice(run.sel,1);const f=RELICS[id].onRemove;if(f)f(api);run.sel=-1}
- else if(b.id==='sroll'){run.purse-=run.rerollCost;run.rerollCost+=SHOP.rerollStep;rollOffers()}
- else if(b.id==='snext'){if(run.hand)return;show('shopw',false);paused=false;hudCache='';run.phase='fight';renderBuildHud();startWave(run.wave+1);return}
- renderShopW()});
+ if(b.dataset.o){takeOffer(run.view[+b.dataset.o]);renderShopW();return}
+ if(b.id==='snext'){if(run.hand)return;show('shopw',false);hudCache='';
+  if(run.shopKind==='wave'){paused=false;run.phase='fight';renderBuildHud();startWave(run.wave+1)}else{run.day++;startNight()}return}
+ boardClick(b);renderShopW()});
+// 밤을 지켜냄 → 결과 화면. 마지막 날이면 의뢰 끝
+function nightEnd(){run.hp=player.hp;run.villagers=liveVillagers();if(run.day>=run.M.days){endRun(true);return}
+ run.phase='dayend';paused=true;press=false;run.relOffer=relicChoices(3+run.relicBonus);run.relicBonus=0;run.relPick=null;run.sel=-1;
+ $('dayh').textContent=`${run.day}일째 밤을 지켜냈다`;renderDayEnd();show('dayend',true);sfx('summon')}
+function relicChoices(n){const owned=new Set(run.relics),pool=Object.keys(RELICS).filter(id=>!owned.has(id));for(let k=pool.length-1;k>0;k--){const j=R()*(k+1)|0;[pool[k],pool[j]]=[pool[j],pool[k]]}return pool.slice(0,n).map(id=>({id}))}
+function nightPreview(){const nt=CHAPTERS[0].night(run.M,run.day+1,false),tot={};for(const w of nt.waves)for(const [t,c] of w.list)tot[t]=(tot[t]||0)+c;
+ return `<b>${run.day+1}일째 밤</b> · 웨이브 ${nt.waves.length} · ${Object.entries(tot).map(([t,c])=>`${ENEMIES[t].name} ${c}`).join(' · ')}${nt.boss?' · <span class="boss">우두머리</span>':''}${run.day+1===run.M.days?' · 마지막 밤':''}`}
+function renderDayEnd(){$('dpurse').textContent=run.purse;const full=run.relics.length>=RELIC_SLOTS,picked=run.relOffer.some(o=>o.taken);
+ $('drel').innerHTML=run.relOffer.map((o,i)=>{const Rl=RELICS[o.id];if(o.taken)return '<div class="offer sold"></div>';return `<button class="offer${run.relPick===i?' on':''}" data-r="${i}" ${picked?'disabled':''}><i class="ri" style="background-image:url(${RELIC_ICON[o.id]})"></i><b style="--c:${Rl.col}">${Rl.name}</b><span>${Rl.desc}</span><em>${run.relPick===i?'바꿀 칸을 누르세요':full?'칸과 바꾸기':'받기'}</em></button>`}).join('');
+ let sl='';for(let i=0;i<RELIC_SLOTS;i++){const id=run.relics[i];sl+=id?`<button class="slot${i===run.sel?' sel':''}" data-s="${i}" aria-label="${RELICS[id].name}"><i class="ri" style="background-image:url(${RELIC_ICON[id]})"></i><small>${i+1}</small></button>`:`<div class="slot empty"><small>${i+1}</small></div>`}
+ $('dslots').innerHTML=sl;const sel=run.sel>=0?RELICS[run.relics[run.sel]]:null;
+ $('dinfo').innerHTML=run.relPick!=null?'바꿀 유물 칸을 누르세요':sel?`<b style="color:${sel.col}">${sel.name}</b> ${sel.desc}`:'유물은 왼쪽 칸부터 차례로 계산돼요. 누르면 순서를 바꾸거나 팔 수 있어요';
+ $('dleft').disabled=!(run.sel>0);$('dright').disabled=!(run.sel>=0&&run.sel<run.relics.length-1);$('dsell').disabled=!sel;$('dsell').textContent=sel?`팔기 +${Math.floor(sel.price/2)}`:'팔기';
+ $('dnext').innerHTML=nightPreview();
+ $('dact').innerHTML=ACTIVITIES.map(a=>`<button data-a="${a.id}"><b>${a.name}</b><span>${a.desc}</span></button>`).join('')}
+function giveRelic(id,slot){if(slot!=null){const old=run.relics[slot];run.relics[slot]=id;const f=RELICS[old].onRemove;if(f)f(api)}else run.relics.push(id);const f=RELICS[id].onAcquire;if(f)f(api)}
+$('dayend').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!run||run.phase!=='dayend')return;
+ if(b.dataset.r){const i=+b.dataset.r,o=run.relOffer[i];if(run.relics.length<RELIC_SLOTS){giveRelic(o.id);o.taken=true;sfx('summon')}else run.relPick=run.relPick===i?null:i}
+ else if(b.dataset.s){const i=+b.dataset.s;if(run.relPick!=null){const o=run.relOffer[run.relPick];giveRelic(o.id,i);o.taken=true;run.relPick=null;sfx('summon')}else run.sel=run.sel===i?-1:i}
+ else if(b.id==='dleft'||b.id==='dright'){const i=run.sel,j=i+(b.id==='dleft'?-1:1);[run.relics[i],run.relics[j]]=[run.relics[j],run.relics[i]];run.sel=j}
+ else if(b.id==='dsell'){const id=run.relics[run.sel];run.purse+=Math.floor(RELICS[id].price/2);run.relics.splice(run.sel,1);const f=RELICS[id].onRemove;if(f)f(api);run.sel=-1}
+ else if(b.dataset.a){show('dayend',false);doActivity(b.dataset.a);return}
+ renderDayEnd()});
+function doActivity(a){run.act=a;
+ if(a==='offense'){startOffense();return}
+ if(a==='research'){run.shopKind='research';run.freeLeft=1;run.offers=pieceOffers(3,true);run.phase='shop';$('swt').textContent=`${run.day}일째 낮 · 연구`;$('snext').textContent='밤을 맞는다';openBoard();return}
+ if(a==='training'){const cs=[];for(const id of run.order){const l=run.spells[id];if(l<SPELL_MAX)cs.push({title:`${SPELLS[id].name} ${l+1}단계`,desc:upDesc(id,l),col:SPELLS[id].col,icon:SPELLS[id].icon,apply:()=>{run.spells[id]=l+1}})}
+  if(run.ally){const A=ALLIES[run.ally.kind];cs.push({title:`${A.name} ${run.ally.lv+1}단계`,desc:'동료 체력과 공격 +25%',col:'#f2dcae',icon:ICON.person,apply:()=>{run.ally.lv++}})}
+  if(!cs.length)cs.push({title:'마나 단련',desc:'최대 마나 +20',col:'#7ab0ff',icon:ICON.drop,apply:()=>{run.baseMaxMana+=20;boardSync()}});
+  run.cards=cs;run.phase='pick';$('pickt').textContent='무엇을 훈련할까요';$('cards').innerHTML=cs.map((c,i)=>`<button data-c="${i}" style="--c:${c.col}"><svg viewBox="0 0 24 24">${c.icon}</svg><b>${c.title}</b><span>${c.desc}</span></button>`).join('');show('pick',true);return}
+ if(a==='rest'){run.hp=null;run.villagers=run.M.villagers;toast('체력을 모두 회복했고 마을 사람이 돌아왔어요');prep()}}
+function upDesc(id,lv){const a=SPELLS[id].stats(lv),b=SPELLS[id].stats(lv+1);
+ if(id==='fire')return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 폭발 반지름 ${a.r.toFixed(1)} → ${b.r.toFixed(1)} m`;
+ if(id==='zap')return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 옮겨 가는 수 ${a.chain} → ${b.chain}`;
+ if(id==='frost')return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 느려지는 시간 ${a.slow} → ${b.slow}초`;
+ return `부수는 반지름 ${a.breakR.toFixed(2)} → ${b.breakR.toFixed(2)} m`}
+$('cards').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!run||run.phase!=='pick')return;run.cards[+b.dataset.c].apply();show('pick',false);renderBar();prep()});
+// 낮의 끝: 판을 고치고 밤을 맞는다
+function prep(){run.shopKind='prep';run.freeLeft=-1;run.offers=[];run.phase='shop';$('swt').textContent=`${run.day}일째 낮 · 준비`;$('snext').textContent='밤을 맞는다';openBoard()}
+// 오펜스: 늑대 굴로 쳐들어가는 짧은 싸움. 굴과 둘레 늑대를 다 쓰러뜨리면 이긴다
+function startOffense(){run.mode='offense';run.wave=-1;run.queue=[];run.hpMul=run.night.hpMul;camBias.set(0,0,0);newWorld('den');mana=run.maxMana;renderBar();renderBuildHud();run.phase='fight';paused=false;toast('늑대 굴을 쳐라')}
+function offenseWon(){run.phase='shop';paused=true;run.hp=player.hp;run.weak=true;run.relicBonus=1;
+ const msg=['다음 밤 무리 -30%','다음 유물 후보 +1'];const eq=R()<.6||!meta.equip.some(k=>k!==START_EQUIP[0])?dropEquip():null;
+ if(eq){showFound(eq,msg)}else{toast('늑대 굴을 무너뜨렸다 · '+msg.join(' · '));prep()}}
+function dropEquip(){const pool=Object.keys(EQUIPS).filter(k=>!meta.equip.includes(k));if(!pool.length){run.purse+=10;return null}const id=pool[R()*pool.length|0];meta.equip.push(id);saveMeta();run.found.push(id);return id}
+function showFound(id,msg){const E=EQUIPS[id];$('fh').textContent='새 장비를 얻었다';$('ftxt').innerHTML=`<b style="color:${E.col}">${E.name}</b> · ${SIDE_NAME[E.side]}에 붙는 회로 ${equipMini(id)}<br><small>${(E.special||[]).map(s=>'★ '+SPECIAL[s[2]].desc).join('<br>')}</small>${msg?`<br><small>${msg.join(' · ')}</small>`:''}`;
+ run.foundId=id;$('fon').hidden=false;show('found',true);sfx('summon')}
+$('fon').onclick=()=>{const id=run.foundId,E=EQUIPS[id];run.equip[E.side]=id;meta.load.equip[E.side]=id;saveMeta();buildBoard();boardSync();show('found',false);
+ if(run.bag.length)toast('빠진 조각은 가방에 들어갔어요');if(run.phase==='over')return;prep()};
+$('foff').onclick=()=>{show('found',false);if(run.phase==='over')return;prep()};
 function renderRelicsHud(){renderBuildHud()}
-function renderRelicsHudOld(){$('relics').innerHTML=ownedRelics().map(id=>`<button class="hr" data-id="${id}" aria-label="${RELICS[id].name}"><i class="ri" style="background-image:url(${RELIC_ICON[id]})"></i></button>`).join('')}
-$('buildhud').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b||!run)return;const k=b.dataset.k;if(k[0]==='r'){const R_=RELICS[k.slice(1)];toast(`${R_.name}: ${R_.desc}`)}else if(k[0]==='p'){const q=run.grid.find(q=>'p'+q.uid===k);if(q)toast(pcName(q))}});
-$('cards').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!run||run.phase!=='pick')return;run.cards[+b.dataset.c].apply(api);show('pick',false);renderBar();paused=false;startWave(run.wave+1)});
-const api={scaleWizardHp(k){if(!player)return;player.maxhp=Math.round(player.maxhp*k);player.hp=Math.min(player.hp,player.maxhp)},addSpell(id){if(!run.spells[id]){run.spells[id]=1;run.order.push(id)}},levelSpell(id){run.spells[id]=Math.min(SPELL_MAX,(run.spells[id]||0)+1)},spawnAlly(kind){spawnAlly(kind)},
- addMaxMana(v){run.maxMana+=v;mana+=v},mulRegen(k){run.regen*=k},addWizardHp(v){player.maxhp+=v;player.hp=player.maxhp},healVillagers(){for(const e of ents)if(!e.dead&&e.ai==='villager')e.hp=e.maxhp},repairWalls(){rebuildHouses()}};
+$('buildhud').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b||!run)return;const k=b.dataset.k;if(k[0]==='r'){const R_=RELICS[k.slice(1)];toast(`${R_.name}: ${R_.desc}`)}else if(k[0]==='p'){const q=run.grid.find(q=>'p'+q.uid===k);if(q)toast(pcName(q))}else if(k[0]==='s'){const id=run.slots[k.slice(1)];if(id)toast(SPELLS[id].name+' '+pathText(id))}});
+const api={scaleWizardHp(k){if(!run)return;run.hpK*=k;if(player){player.maxhp=Math.round(player.maxhp*k);player.hp=Math.min(player.hp,player.maxhp)}},spawnAlly(kind){spawnAlly(kind)},
+ addMaxMana(v){run.baseMaxMana+=v;boardSync()},addWizardHp(v){player.maxhp+=v;player.hp=player.maxhp},healVillagers(){for(const e of ents)if(!e.dead&&e.ai==='villager')e.hp=e.maxhp},repairWalls(){rebuildHouses()}};
 function rebuildHouses(){for(const [x,y,w,h,door] of HOUSES){const x0=2*x,x1=2*(x+w)-1,y0=2*y,y1=2*(y+h)-1,cx=x0+w,cy=y0+h,back={e:'w',w:'e',n:'s',s:'n'}[door];
  const gap=(i,j,side)=>(side==='e'&&i===x1||side==='w'&&i===x0)&&(j===cy-1||j===cy)||(side==='s'&&j===y1||side==='n'&&j===y0)&&(i===cx-1||i===cx);
  for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){if(i>x0&&i<x1&&j>y0&&j<y1)continue;if(gap(i,j,door)||(w>=7&&gap(i,j,back)))continue;const k=i+j*G;if(trees[k]||occupied(k))continue;if(hgt[k]<3||vtype[k]!==1){setCol(k,1,3);rising.set(k,0)}}}sfx('thud')}
-function endRun(win){if(!run||run.phase==='win'||run.phase==='lose')return;run.phase=win?'win':'lose';paused=true;
- const reward=run.gold+(win?run.def.gold:0);meta.gold+=reward;if(win)meta.best=Math.max(meta.best,run.n);saveMeta();
- $('overh').textContent=win?`${run.def.name} 클리어`:alive(player)?'마을 사람이 모두 쓰러졌다':'마법사가 쓰러졌다';
- $('overtxt').textContent=`쓰러뜨린 적 ${run.kills} · 얻은 금화 ${reward}${win?` (클리어 보상 ${run.def.gold} 포함)`:''}`;
- $('again').textContent=win&&run.n<CHAPTERS[0].count?'다음 스테이지':'다시 도전';show('over',true);sfx(win?'summon':'die')}
-$('again').onclick=()=>{const n=run.phase==='win'&&run.n<CHAPTERS[0].count?run.n+1:run.n;startStage(n)};
+function endRun(win){if(!run||run.phase==='win'||run.phase==='lose')return;run.phase=win?'win':'lose';paused=true;hideAll();
+ const reward=run.gold+(win?run.M.reward:0);meta.gold+=reward;if(win)meta.done=Math.max(meta.done||0,run.mi+1);saveMeta();
+ const eq=win?dropEquip():null;
+ $('overh').textContent=win?`${run.M.name} 의뢰 완료`:alive(player)?'마을 사람이 모두 쓰러졌다':'마법사가 쓰러졌다';
+ $('overtxt').innerHTML=`${run.day}/${run.M.days}일 · 쓰러뜨린 적 ${run.kills} · 얻은 금화 ${reward}${win?` (의뢰 보상 ${run.M.reward} 포함)`:''}${eq?`<br>우두머리가 남긴 장비: <b style="color:${EQUIPS[eq].col}">${EQUIPS[eq].name}</b> (장착에서 낄 수 있어요)`:''}`;
+ $('again').textContent=win&&run.mi+1<MISSIONS().length?'다음 의뢰':'다시 도전';show('over',true);sfx(win?'summon':'die')}
+$('again').onclick=()=>{const n=run.phase==='win'&&run.mi+1<MISSIONS().length?run.mi+1:run.mi;startRun(n)};
 $('tomap').onclick=()=>toMap();
-if(location.search.includes('debug'))window.__dbg={get run(){return run},offerPick,endRun,ents,api,castZap,castFire,castFrost,hurt,get player(){return player},floats,bookSync,castPulse,pulse,renderBuildHud,renderer,treeMesh,treeList,spawn:(k,x,z)=>spawn(k,x,z,null,true)};
+if(location.search.includes('debug'))window.__dbg={get run(){return run},get meta(){return meta},offerPick,nightEnd,offenseWon,doActivity,endRun,ents,api,castZap,castFire,castFrost,hurt,get player(){return player},floats,boardSync,buildBoard,castPulse,pulse,renderBuildHud,renderShopW,renderer,treeMesh,treeList,flowTrace,startRun,spawn:(k,x,z)=>spawn(k,x,z,null,true)};
 
 /* ---------- world setup ---------- */
 function clearWorld(){for(const a of arrows)scene.remove(a.m);arrows.length=0;for(const o of pfx)o.kill();pfx.length=0;hgt.fill(0);vtype.fill(0);topHp.fill(0);treeList.length=0;trees.fill(null);blk.fill(0);rising.clear();voxDirty=true;
  for(const e of ents)scene.remove(e.m);ents.length=0;for(const b of balls)scene.remove(b.m);balls.length=0;for(const b of bolts){scene.remove(b.g);b.core.dispose();b.glow.dispose()}bolts.length=0;for(const r of rings){scene.remove(r.m);r.mat.dispose()}rings.length=0;floats.length=0;
  for(let j=0;j<debs.length;j++){debs[j].on=false;debMesh.setMatrixAt(j,ZERO)}debMesh.instanceMatrix.needsUpdate=true;clearDecals();pLife.fill(0);for(let i=0;i<MAXP;i++){pPos[i*3+1]=-100;pCol[i*3]=pCol[i*3+1]=pCol[i*3+2]=0}player=null;armed=-1;locked=false}
-function newWorld(){clearWorld();paintGround();buildWorld();player=spawn('wizard',22.5,22.5,null,true);
- let c=0;for(let t=0;t<400&&c<run.def.villagers;t++){const x=17+R()*11,z=17+R()*11;if(solidAt(x,z))continue;const e=spawn('villager',x,z,null,true);collide(e);c++}
+// 밤(village)은 의뢰 마을, 오펜스(den)는 집 없는 숲에 늑대 굴. 마법사 체력은 런 동안 이어진다
+function newWorld(kind){clearWorld();paintGround(kind!=='den');buildWorld(kind!=='den');const den=kind==='den';player=spawn('wizard',22.5,den?36:22.5,null,true);
+ player.maxhp=Math.round(player.maxhp*(run.hpK||1));player.hp=Math.min(run.hp??player.maxhp,player.maxhp);
+ if(den){const d=spawn('den',22.5,8,null,true);d.spT=1;for(let k=0;k<3;k++){const w=spawn('wolf',20+R()*5,10+R()*2);collide(w)}}
+ else{let c=0;for(let t=0;t<400&&c<run.villagers;t++){const x=17+R()*11,z=17+R()*11;if(solidAt(x,z))continue;const e=spawn('villager',x,z,null,true);collide(e);c++}}
+ if(run.ally){const a=spawnAlly(run.ally.kind),k=1+.25*(run.ally.lv-1);a.maxhp*=k;a.hp=a.maxhp;a.atk*=k}
  updBar();rebuildVox();cam.position.copy(camT.set(player.x,0,player.z)).add(camOff);cam.lookAt(camT)}
 function snap(){return{v:3,meta}}
 
@@ -793,7 +873,7 @@ function step(dt){if(dt<=0)return;time+=dt;mana=Math.min(run?run.maxMana:100,man
  fleeT-=dt;if(fleeT<=0){fleeT=.8;if(ents.some(e=>!e.dead&&e.state==='flee'))buildFlee()}
  for(const e of ents){if(e.dead||e.grow<1)continue;const f=AI[e.ai];if(f)f(e,dt)}
  const live=ents.filter(e=>!e.dead);
- for(let a=0;a<live.length;a++)for(let b=a+1;b<live.length;b++){const p=live[a],q=live[b],dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz),m=p.r+q.r;if(d<m&&d>1e-4){const o=(m-d)/2,ux=dx/d,uz=dz/d,wp=p===player?.3:1,wq=q===player?.3:1;p.x-=ux*o*wp;p.z-=uz*o*wp;q.x+=ux*o*wq;q.z+=uz*o*wq}}
+ for(let a=0;a<live.length;a++)for(let b=a+1;b<live.length;b++){const p=live[a],q=live[b],dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz),m=p.r+q.r;if(d<m&&d>1e-4){const o=(m-d)/2,ux=dx/d,uz=dz/d,wp=p.fixed?0:p===player?.3:1,wq=q.fixed?0:q===player?.3:1;p.x-=ux*o*wp;p.z-=uz*o*wp;q.x+=ux*o*wq;q.z+=uz*o*wq}}
  const kd=Math.exp(-7*dt);
  for(const e of ents){if(e.dead){e.deadT+=dt;continue}e.x+=(e.dvx+e.kvx)*dt;e.z+=(e.dvz+e.kvz)*dt;e.kvx*=kd;e.kvz*=kd;collide(e);if(e.grow<1)e.grow=Math.min(1,e.grow+dt*2.4)}
  for(let i=ents.length-1;i>=0;i--){const e=ents[i];if(e.dead&&e.deadT>7.5&&e!==player){pixFx(fxPoof,e.x,e.z);scene.remove(e.m);ents.splice(i,1)}}
@@ -809,6 +889,7 @@ function animate(dt){
   if(e.rig==='human'){const P=e.parts;P.L.rotation.x=sw*.7;P.R.rotation.x=-sw*.7;P.AL.rotation.x=-sw*.6;if(e.swing>0){e.swing-=dt;P.AR.rotation.x=-2.3*Math.sin((e.swing/.3)*PI)}else P.AR.rotation.x=sw*.6}
   else if(e.rig==='wolf'||e.rig==='boar'){const P=e.parts;P.legs[0].rotation.x=P.legs[3].rotation.x=sw*.8;P.legs[1].rotation.x=P.legs[2].rotation.x=-sw*.8;P.Tl.rotation.y=Math.sin(e.anim*1.5)*.4;
    if(e.lunge>0){e.lunge-=dt;const f=Math.sin((e.lunge/.25)*PI)*.35;m.position.x+=Math.sin(e.ang)*f;m.position.z+=Math.cos(e.ang)*f}}
+  else if(e.rig==='den'){}
   else{e.parts.Rb.position.y=.51+Math.abs(sw)*.03;if(e.castT>0){e.castT-=Math.max(dt,.016);e.parts.staff.rotation.x=-Math.sin(Math.max(0,e.castT)/.25*PI)*.7}else e.parts.staff.rotation.x=0}}
  const px=player?player.x:WM/2,pz=player?player.z:WM/2;
  drawTrees(dt,px,pz);
@@ -832,10 +913,10 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
  sun.position.set(camT.x-12,24,camT.z+5);sun.target.position.copy(camT);
  if(pixelMode&&rt){renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(blitScene,blitCam)}else renderer.render(scene,cam);drawOverlay()}
 
-addEventListener('resize',()=>{resize();if(!run&&player){lobbyBias();centerSel(false)}});resize();
+addEventListener('resize',()=>{resize();if(!run&&player){lobbyBias();centerSel(false)}if(run&&run.phase==='shop'&&!$('shopw').classList.contains('hide'))renderShopW()});resize();
 const hot=window.claude&&window.claude.hot;
 try{hot&&hot.snapshot&&hot.snapshot(snap)}catch(e){}
-function boot(d){if(d&&d.v===3&&d.meta&&(d.meta.best>meta.best||d.meta.gold>meta.gold))meta=Object.assign(meta,d.meta);
+function boot(d){if(d&&d.v===3&&d.meta&&((d.meta.done||0)>(meta.done||0)||d.meta.gold>meta.gold))meta=Object.assign(meta,d.meta);
  toMap();requestAnimationFrame(t=>{last=t;frame(t)})}
 if(hot&&hot.ready)hot.ready(boot);else boot((hot&&hot.data)||{});
 }

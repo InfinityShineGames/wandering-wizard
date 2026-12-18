@@ -332,19 +332,95 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
 @media (max-width:560px){#bar button{width:58px;height:64px}#tools button{min-width:52px;padding:0 4px}}
 @media (max-width:380px){#bar{gap:4px}#bar button{width:58px}}
 #bar button span{white-space:nowrap}
+
+/* 의뢰 띠 */
+#stages button.mis{width:132px;display:grid;align-content:center;justify-items:center;gap:4px}
+#stages button.mis b{font:16px/1.1 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink)}
+#stages button.mis .pi{position:absolute;right:4px;top:4px;--px:2}
+#stages::before,#stages::after{width:calc(50% - 72px)!important}
+/* 판: 몸 회로 + 장비 회로 */
+.bx{display:block}
+.bc.heart{display:grid;place-items:center;background:#3c3489;border:2px solid #7f77dd}
+.bc.heart svg{width:60%;height:60%;fill:#cecbf6}
+.bc.bslot{border:2px dashed rgba(255,255,255,.35);background:rgba(255,255,255,.06)}
+.bc.bslot.on{border:3px solid var(--c);background:color-mix(in srgb,var(--c) 30%,#1a1008)}
+.bc.bslot svg{width:62%;height:62%}
+.bc.eq{border:2px solid color-mix(in srgb,var(--e) 70%,transparent);background:color-mix(in srgb,var(--e) 14%,#120a05)}
+.bc.on.eq{border:3px solid var(--c);border-style:solid;box-shadow:inset 0 -4px 0 color-mix(in srgb,var(--e) 80%,transparent)}
+.bc .sp{position:absolute;left:1px;bottom:0;font:11px/1 sans-serif;font-style:normal;text-shadow:1px 1px 0 #000}
+.bc .ri{width:62%;height:62%}
+.book{grid-auto-rows:var(--cell)!important;gap:2px!important;padding:4px!important}
+.offer .kind{font:11px Galmuri11,sans-serif;color:var(--ui-dim)}
+.mc.no{background:none!important;box-shadow:none!important}
+.mc.hr{background:#7f77dd}
+.mc.eq{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,210,122,.25)}
+.mc.st{box-shadow:inset 0 0 0 1px #ffd27a}
+.bh.grid{display:flex;flex-direction:column;align-items:flex-start}
+.bh .rr{display:flex;gap:3px;padding:0 4px 4px}
+.bh .rr .rs{width:26px;height:26px}.bh .rr .rs .ri{width:18px;height:18px}
+/* 결과 화면 */
+.dayc #drel{grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr))}
+.dayc #drel .offer{min-height:120px}
+.dayc .offer.on{border-image-source:var(--f-sel)}
+.dayc #dslots{margin-top:8px}
+.dnext{font:13px/1.5 Galmuri11,sans-serif!important;color:var(--ui-ink)!important;margin:0 0 4px!important}
+.dnext .boss{color:#ff6a4d}
+.acth{font:16px/1.2 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink);margin:8px 0 6px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.acts button,.lrow button,.lgrid button,.ls{border-style:solid;border-color:transparent;border-width:var(--b);border-image:var(--f-chip) 4 fill / var(--b) round;image-rendering:pixelated;background:none;color:var(--ui-ink);padding:2px 4px;display:grid;gap:2px;justify-items:center;text-align:center;filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+.acts button{min-height:76px}
+.acts b,.lrow b,.lgrid b,.ls b{font:16px/1.2 Galmuri11,sans-serif;font-weight:700}
+.acts span,.lrow small,.lgrid small,.ls small{font:11px/1.35 Galmuri11,sans-serif;color:var(--ui-dim)}
+.acts button:active,.lgrid button:active,.ls:active{border-image-source:var(--f-sel)}
+/* 장착 */
+.cross{display:grid;grid-template-columns:repeat(3,minmax(0,96px));grid-template-rows:repeat(3,64px);gap:4px;justify-content:center}
+.ls-n{grid-column:2;grid-row:1}.ls-w{grid-column:1;grid-row:2}.ls-e{grid-column:3;grid-row:2}.ls-s{grid-column:2;grid-row:3}
+.ls{align-content:center}.ls svg{width:22px;height:22px}.ls.on b{color:var(--c)}
+.lh{grid-column:2;grid-row:2;display:grid;place-items:center}.lh svg{width:34px;height:34px;fill:#7f77dd}
+.lnote{font-size:12px!important;text-align:center;margin:6px 0 0!important}
+.lrow{display:grid}.lrow button{min-height:60px;align-content:center}
+.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lgrid button{min-height:76px;align-content:center}
+.lgrid button:disabled{opacity:.45}
+.lprev{display:flex;justify-content:center}.lprev .mg{background:rgba(0,0,0,.3)}
+.loadc h3,.dayc h3{font:16px/1.2 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink);margin:10px 0 6px}
+.loadc h3 small,.dayc h3 small{font:11px Galmuri11,sans-serif;color:var(--ui-dim);font-weight:400;margin-left:6px}
+#ftxt{color:var(--ui-ink)!important}#ftxt small{color:var(--ui-dim)}#ftxt .mini{display:inline-grid;vertical-align:middle;margin:0 4px}
+@media (orientation:landscape) and (max-height:540px){.dayc,.loadc{width:min(860px,100%)}.acts{grid-template-columns:repeat(4,1fr)}.acts button{min-height:64px}}
+
+/* 상점 조각 카드는 작게: 이름 · 종류 · 모양 · 값, 설명은 두 줄까지 */
+#shopw .offers{grid-template-columns:repeat(auto-fill,minmax(86px,1fr))!important;gap:4px}
+#shopw .offer{min-height:0!important;padding:2px 0 4px;gap:2px}
+#shopw .offer.sold{min-height:0;display:none}
+#shopw .offer b{font-size:13px}
+#shopw .offer .ri{width:22px;height:22px}
+#shopw .offer span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:1.3}
+#shopw .offer em{font-size:13px}
+#shopw .scroll{min-height:110px}
+
+@media (orientation:landscape) and (max-height:540px){
+ .dayc{display:grid!important;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto auto minmax(0,1fr);column-gap:10px}
+ .dayc .mtop{grid-column:1/3}.dayc .scroll{grid-column:1;grid-row:2/4}.dayc .acth{grid-column:2;grid-row:2;margin-top:0}
+ .dayc .acts{grid-column:2;grid-row:3;grid-template-columns:1fr 1fr;align-content:start}
+ .loadc .scroll{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-content:start}
+ .shopc .big{height:44px}.shopc .row button{height:44px}
+}
 </style>
 <div id="intro" class="ovl hide">
  <div class="card">
   <h2>하는 법</h2>
   <div class="scroll">
-  <p>늑대 무리가 웨이브로 마을에 몰려온다. 마을 사람이 모두 쓰러지거나 마법사가 쓰러지면 진다. 웨이브를 막을 때마다 증강을 하나 고르고, 스테이지에서 번 금화로 영구 강화와 해금을 산다.</p>
+  <p>마을의 의뢰를 받아 며칠 동안 지킨다. 밤마다 늑대 무리가 웨이브로 몰려오고, 마지막 밤에는 우두머리가 온다. 마을 사람이 모두 쓰러지거나 마법사가 쓰러지면 진다.</p>
+  <div class="cols">
+   <div><h3>판(몸 회로와 장비)</h3><ul><li>마법은 심장 상하좌우 자리에 최대 3개 장착한다. 흐름은 그 자리에서 바깥쪽으로 나간다</li><li>룬(마법 강화)과 젬(수치 강화)을 끼우면, 흐름은 조각을 지나 화살표 쪽으로 나간다</li><li>장비 회로는 몸 가장자리에 붙고, ★칸에 놓인 조각이 흐름에 걸리면 특수효과가 더해진다</li></ul></div>
+   <div><h3>하루</h3><ul><li>웨이브 사이 상점에서 룬·젬을 산다</li><li>밤을 지키면 유물 하나를 고르고(왼쪽 칸부터 계산), 다음 밤을 미리 본 뒤 낮 활동을 고른다</li><li>오펜스: 늑대 굴을 친다 · 연구: 룬 · 훈련: 단계 · 휴식: 회복</li></ul></div>
+  </div>
   <div class="cols">
    <div><h3>이동과 시간</h3><ul><li>땅을 누르면 걸어간다 (끌면 손가락을 따라감)</li><li>가만히 있으면 세계가 멈춘다. 「대기」를 누르고 있으면 그 자리에서 시간만 흐른다</li><li>두 손가락으로 확대·축소</li></ul></div>
    <div><h3>마법</h3><ul><li>아래 슬롯을 한 번 누르면 다음 한 번만 그 마법, 한 번 더 누르면 고정</li><li>대지: 빈 땅은 돌 블록, 벽은 부순다. 끌면 이어서</li><li>화염구 폭발에는 마을 사람과 나도 휘말린다</li></ul></div>
   </div>
   <div class="cols">
    <div><h3>PC</h3><ul><li>왼쪽 클릭: 이동 또는 고른 마법, 오른쪽 클릭: 이동</li><li><kbd>W A S D</kbd> 이동, <kbd>Space</kbd> 대기, <kbd>1</kbd>~<kbd>4</kbd> 슬롯</li></ul></div>
-   <div><h3>적</h3><ul><li>늑대: 약한 상대부터 문다</li><li>멧돼지: 멈칫한 뒤 일직선으로 돌진하고 벽에 박으면 블록을 부순다</li><li>우두머리 늑대: 5스테이지마다 나오는 보스</li></ul></div>
+   <div><h3>적</h3><ul><li>늑대: 약한 상대부터 문다</li><li>멧돼지: 멈칫한 뒤 일직선으로 돌진하고 벽에 박으면 블록을 부순다</li><li>우두머리 늑대: 의뢰 마지막 밤에 온다</li><li>늑대 굴: 오펜스에서 부수는 굴. 늑대를 내보낸다</li></ul></div>
   </div>
   <p style="font-size:13px;margin:0 0 10px">폭발·번개·연기 이펙트: <a href="https://github.com/patch-gg/pixelfx" style="color:var(--zap)">pixelfx</a> (MIT, 일부는 Sprite Fusion · Hugo Duprez 코드). 캐릭터: <a href="https://github.com/mankidev/3dixel" style="color:var(--zap)">3dixel</a> 방식의 블록 모델. 글꼴: 갈무리(Lee Minseo, OFL).</p>
   </div>
@@ -359,13 +435,14 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
  </div>
  <div class="lb-side">
   <button id="shopb" class="ib" aria-label="강화와 해금"><i class="pi" style="--i:var(--i-up)"></i><span>강화</span><i class="dot" id="shopdot"></i></button>
+  <button id="loadb" class="ib" aria-label="장착"><i class="pi" style="--i:var(--i-bag)"></i><span>장착</span></button>
   <button id="help2" class="ib" aria-label="하는 법"><i class="pi" style="--i:var(--i-book)"></i><span>하는 법</span></button>
  </div>
  <div class="lb-bottom">
   <div class="lb-chap" id="chap">1장 · 늑대 숲</div>
   <div class="lb-row">
-   <div id="stages" aria-label="스테이지"></div>
-   <button id="playb"><span>출격</span><b id="playn">1-1</b></button>
+   <div id="stages" aria-label="의뢰"></div>
+   <button id="playb"><span>의뢰 수락</span><b id="playn">참나무 마을</b></button>
   </div>
  </div>
 </div>
@@ -374,7 +451,6 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
   <h2>설정</h2>
   <div class="row"><button id="s-snd">소리</button><button id="s-pix">픽셀</button></div>
   <div class="row"><button id="s-fs">전체 화면</button><button id="s-help">하는 법</button></div>
-  <div class="row"><button id="s-loop">성장 방식</button></div>
   <div class="row" id="s-runrow"><button id="s-home">이번 판 포기하고 메인으로</button></div>
   <button class="close" id="settx">닫기</button>
  </div>
@@ -388,27 +464,58 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
 </div>
 <div id="pick" class="ovl hide">
  <div class="card">
-  <h2 id="pickt">증강을 고르세요</h2>
+  <h2 id="pickt">무엇을 훈련할까요</h2>
   <div id="cards"></div>
  </div>
 </div>
-<div id="shopw" class="ovl hide">
+<div id="shopw" class="ovl hide mbook mflow">
  <div class="card shopc">
   <div class="mtop"><h2 id="swt">웨이브 1 막아냄</h2><span class="gold">금화 <b id="spurse">0</b></span></div>
   <div class="scroll">
-   <h3 id="soffh">유물</h3><div id="soffR" class="offers"></div>
-   <h3>증강</h3><div id="soffA" class="offers"></div>
+   <h3 id="soffh">룬 · 젬</h3><div id="soffR" class="offers"></div>
   </div>
   <div class="sside">
-  <h3 class="slh forA">내 유물 <small>왼쪽 칸부터 차례로 계산</small></h3>
-  <div id="sslots" class="slots forA"></div>
-  <h3 class="slh forB" id="bookh">마법서 <small>보석은 붙은 룬을 바꾼다</small></h3>
+  <h3 class="slh forB" id="bookh">판 <small>마법 자리에서 바깥으로 흐른다 · ★ 특수칸</small></h3>
   <div class="bookrow forB"><div id="sbook" class="book"></div><div id="shand" class="hand"></div></div>
   <p id="sinfo" class="sinfo"></p>
-  <div class="row forA"><button id="sleft" aria-label="왼쪽으로">◀</button><button id="sright" aria-label="오른쪽으로">▶</button><button id="ssell">팔기</button><button id="sroll">새로고침</button></div>
   <div class="row forB"><button id="brot">돌리기</button><button id="blift">들기</button><button id="bsell">팔기</button><button id="broll">새로고침</button></div>
   <button class="big" id="snext">다음 웨이브</button>
   </div>
+ </div>
+</div>
+<div id="dayend" class="ovl hide">
+ <div class="card dayc">
+  <div class="mtop"><h2 id="dayh">1일째 밤을 지켜냈다</h2><span class="gold">금화 <b id="dpurse">0</b></span></div>
+  <div class="scroll">
+   <h3>유물 하나 <small>왼쪽 칸부터 차례로 계산</small></h3>
+   <div id="drel" class="offers"></div>
+   <div id="dslots" class="slots"></div>
+   <p id="dinfo" class="sinfo"></p>
+   <div class="row"><button id="dleft" aria-label="왼쪽으로">◀</button><button id="dright" aria-label="오른쪽으로">▶</button><button id="dsell">팔기</button></div>
+   <h3>다가오는 밤</h3>
+   <p id="dnext" class="dnext"></p>
+  </div>
+  <h3 class="acth">낮에 무엇을 할까요</h3>
+  <div id="dact" class="acts"></div>
+ </div>
+</div>
+<div id="load" class="ovl hide">
+ <div class="card loadc">
+  <div class="mtop"><h2>장착</h2><span>다음 의뢰부터</span></div>
+  <div class="scroll">
+   <section><h3>마법 <small>심장 상하좌우 · 최대 3</small></h3><div id="lspells"></div></section>
+   <section><h3>동료</h3><div id="lally" class="lrow"></div></section>
+   <section><h3>장비 <small>몸 가장자리에 붙는 회로</small></h3><div id="lequip" class="lgrid"></div></section>
+   <section><h3>판 미리보기</h3><div id="lpreview" class="lprev"></div></section>
+  </div>
+  <button class="big sub" id="loadx">닫기</button>
+ </div>
+</div>
+<div id="found" class="ovl hide">
+ <div class="card sheet">
+  <h2 id="fh">새 장비를 얻었다</h2>
+  <p id="ftxt"></p>
+  <div class="row"><button id="fon">지금 끼기</button><button id="foff">가방에 두기</button></div>
  </div>
 </div>
 <div id="over" class="ovl hide">
