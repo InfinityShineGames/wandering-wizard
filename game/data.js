@@ -252,5 +252,12 @@ export const GEMS = {
 export const LOOPS = [
   { id: 'relic', name: '유물 줄' },
   { id: 'book', name: '마법서' },
+  { id: 'flow', name: '흐름' },
 ];
+/**
+ * C: 흐름. 마법서와 같은 격자에 룬·유물·보석을 모두 1칸으로 놓는다. 칸마다 화살표가 있고,
+ * 룬에서 화살표를 따라 이어진 칸만 그 마법에 차례로 적용된다(유물은 더하기·곱하기 순서, 보석은 고침 값).
+ * 다른 룬을 만나거나 빈칸·격자 밖·이미 지난 칸이면 멈춘다. offers: 상점에 나오는 수
+ */
+export const FLOW = { offers: 3, maxLen: 16 };
 SHOP.bookOffers = 3;
