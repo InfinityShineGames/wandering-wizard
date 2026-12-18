@@ -586,5 +586,13 @@
    "text": "!",
    "col": "#ff6a4d"
   }
+ },
+ "surface": {
+  "_doc": "3D 뷰 조각(host/view3d.js · crates/4-server view3d)의 블록 밝기: 블록마다 shade[0] + 해시(0~1) × shade[1], 맨 위 블록이 상했으면 × hurt",
+  "shade": [
+   0.8,
+   0.24
+  ],
+  "hurt": 0.6
  }
 }

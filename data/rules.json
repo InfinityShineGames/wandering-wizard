@@ -1,0 +1,248 @@
+{
+ "_doc": "규칙 수치 — 엔진만 읽는다(full 메시지의 content로 뷰에 보내지 않는다). 시간은 초, 거리는 m, 확률은 0~1. [기본, 폭]은 기본 + 난수(0~1) × 폭. 판단(ai) · 마법(spells)의 칸은 코드의 틀인 종류(데이터의 ai · kind 값)마다 둔다. 식(wizard · units.town_hp · board.open)은 판 밖 강화 단계를 강화 이름(meta.upgrades의 id)으로 읽는다(사지 않은 강화는 0).",
+ "wizard": {
+  "_doc": "마법사. max_hp · max_mana · regen(마나 회복 배율) · power(마법 피해 배율)는 판 밖 강화 식. 판 밖(의뢰 전)에는 모든 강화를 0으로 계산한 값을 쓴다",
+  "max_hp": "100+15*hp",
+  "max_mana": "100+15*mana",
+  "regen": "1+0.12*regen",
+  "power": "1+0.08*power",
+  "speed": 4,
+  "r": 0.22,
+  "push_give": 0.3,
+  "mana_per_s": 13,
+  "heal_after": 4,
+  "heal_per_s": 2,
+  "down_t": 1.4
+ },
+ "units": {
+  "_doc": "개체 세우기. missing: 개체 데이터(enemies · allies)에 그 칸이 없을 때 쓰는 값(0이 적혀 있으면 0). enemy_speed: 적 빠르기에 곱하는 [기본, 폭]. think0: 처음 판단까지 = 난수 × 이 값. town_hp: 마을 사람(판단 villager) 체력 배율 식. townsfolk: 마을 사람마다 [기본, 폭]. ally_step_pct: 동료 단계 하나마다 체력 · 공격력 +%. summon_spread: 동료를 부를 때 마법사 둘레로 흩는 폭",
+  "missing": { "speed": 3, "atk": 10, "r": 0.22, "range": 0, "gold": 0 },
+  "enemy_speed": [0.92, 0.16],
+  "think0": 0.3,
+  "town_hp": "1+0.15*town",
+  "townsfolk": { "courage": [0.1, 0.8], "atk": [8, 6], "walk": [1.1, 0.5] },
+  "ally_step_pct": 25,
+  "summon_spread": 1.5
+ },
+ "actors": {
+  "_doc": "몸. knock_decay: 밀림이 줄어드는 빠르기(exp(-값 × 초)). grow_rate: 나타나는 개체가 자라는 빠르기(초당). vanish_after: 쓰러진 뒤 사라지기까지",
+  "knock_decay": 7,
+  "grow_rate": 2.4,
+  "vanish_after": 7.5
+ },
+ "hit": {
+  "_doc": "피해 한 번. min_grow: 이만큼 자라기 전에는 안 맞음. boss_knock: 보스가 밀리는 몫. quiet_below: 틱 피해가 이보다 작으면 숫자를 띄우지 않음. retarget: 맞은 적이 때린 쪽을 노릴 거리 · 확률. blast_knock: 폭발 반응이 미는 힘",
+  "min_grow": 0.5,
+  "boss_knock": 0.3,
+  "quiet_below": 1,
+  "retarget_d": 6,
+  "retarget_p": 0.6,
+  "blast_knock": 3
+ },
+ "status": {
+  "_doc": "burn_every: 불탐 틱 간격(한 틱 피해 = 초당 피해 × 간격). slow_k: 느림에 걸린 개체의 빠르기 배율(공격 간격은 나눔). chill_t: 냉기(룬 · ★칸)가 붙이는 느림 시간",
+  "burn_every": 0.5,
+  "slow_k": 0.45,
+  "chill_t": 2
+ },
+ "missiles": {
+  "_doc": "날아가는 것. ball(화염구): 높이 = y0 - drop × min(1, 날아간 거리 / 길이), r: 개체에 맞는 거리, clear: 블록 위로 지나갈 여유, back: 벽에 맞으면 물러나 터지는 거리. arrow: 높이 y, 사거리 + extra만큼 날아감",
+  "ball": { "speed": 15, "y0": 1.3, "drop": 0.95, "r": 0.22, "clear": 0.08, "back": 0.12 },
+  "arrow": { "speed": 16, "r": 0.12, "y": 1, "extra": 2 }
+ },
+ "spells": {
+  "_doc": "마법 종류(spells.json의 kind)마다의 시전 수치. reach: 번개 · 서리가 닿는 거리, action: 시전 뒤 세계가 흐르는 시간, cast_t: 시전 몸짓 시간, min_cost: 마나 값의 바닥",
+  "min_cost": 1,
+  "reach": 14,
+  "action": 0.6,
+  "cast_t": 0.25,
+  "fire": {
+   "_doc": "화염구. min_d · max_d: 날아가는 길이의 바닥 · 천장, out: 손에서 떨어져 나오는 거리, falloff: 가장자리의 피해 감소, self: 마법사가 받는 몫, push: 미는 힘, tree_core: 이 비율 안쪽 나무는 tree_dmg[0], 바깥은 [1], block_dmg: 가운데에서 블록 피해(가장자리로 갈수록 줄어듦), echo: 메아리 폭발의 늦음 · 피해 배율, split: 나뉜 화염구 사이 각(라디안) · 겨누는 거리의 바닥 · 하나의 피해 배율",
+   "min_d": 0.5,
+   "max_d": 17,
+   "out": 0.35,
+   "falloff": 0.6,
+   "self": 0.35,
+   "push": 6,
+   "tree_core": 0.55,
+   "tree_dmg": [2, 1],
+   "block_dmg": 6.5,
+   "echo_t": 0.3,
+   "echo_k": 0.5,
+   "split_a": 0.28,
+   "split_min": 2,
+   "split_k": 0.7
+  },
+  "zap": {
+   "_doc": "번개. pick: 가리킨 곳에서 첫 대상을 찾는 거리, hop: 옮겨 가는 거리, fall: 옮겨 갈 때마다 피해 배율, push: 미는 힘. 아무도 없으면 miss_r 안을 miss_dmg(마법사는 miss_self)",
+   "pick": 1.6,
+   "hop": 4.5,
+   "fall": 0.75,
+   "push": 1.5,
+   "miss_r": 0.8,
+   "miss_dmg": 30,
+   "miss_self": 12
+  },
+  "earth": {
+   "_doc": "대지. raise_cost · break_cost: 돌 하나 세우기 · 블록 하나 부수기의 마나, pad: 부수는 범위의 여유, tree · smash: 나무 · 기둥에 주는 피해, reach: 닿는 거리, action · cast_t: 한 번 쓸 때 세계가 흐르는 시간 · 몸짓 시간",
+   "raise_cost": 3,
+   "break_cost": 2,
+   "pad": 0.05,
+   "tree": 9,
+   "smash": 99,
+   "reach": 12,
+   "action": 0.35,
+   "cast_t": 0.2
+  }
+ },
+ "control": {
+  "_doc": "시간 배율(가만히 있으면 세계가 멈춘다): 흐를 때 ts_up, 멈출 때 ts_down 빠르기로 다가가고, 멈추는 쪽에서 ts_stop보다 작으면 0",
+  "ts_up": 14,
+  "ts_down": 10,
+  "ts_stop": 0.01
+ },
+ "ai": {
+  "_doc": "판단. wander: 어슬렁(쉬는 시간 [기본, 폭], 걸을 곳을 고를 확률, 걷는 시간 [기본, 폭]). flee: 도망 지도(다시 만드는 간격, 위협에서 먼 값의 배율 · 천장). hunt: 늑대 · 멧돼지가 대상을 고름(물러날 체력 비율 · 시간, 보는 거리, 벽 너머를 못 보는 거리, 점수의 다친 정도 · 지금 대상 · 기사 가중치와 기사 거리). 나머지는 판단 종류마다. reach: 대상과 몸 사이에 더하는 닿는 거리, reach_in: 다가갈 때 덜 가는 몫, atk_cd · dmg: 공격 간격 · 공격력 배율 [기본, 폭], knock: 미는 힘",
+  "wander": { "idle": [1, 2], "p": 0.6, "walk": [4, 3] },
+  "flee": { "every": 0.8, "k": 1.4, "cap": 48 },
+  "hunt": { "retreat_hp": 0.3, "retreat_t": 3.5, "sight": 16, "blind": 6, "w_hurt": 3, "w_keep": 1.5, "w_knight": 3, "knight_d": 4 },
+  "villager": {
+   "_doc": "마을 사람. 위협(sight 안, near 안이거나 보이는 적)과 편(ally_r 안의 동료: 마을 사람 ally_w · 그 밖 fighter_w, wiz_r 안의 마법사 wiz_w)으로 점수 = 용기 + score.ally × 편 - score.threat × (위협 - 1) + score.hp × (체력 비율 - score.hp0). 점수가 bar(지금 싸움 · 도망 · 그 밖)보다 크면 싸운다",
+   "think": [0.3, 0.2],
+   "sight": 7.5,
+   "near": 2.5,
+   "ally_r": 5,
+   "ally_w": 1,
+   "fighter_w": 1.5,
+   "wiz_r": 6,
+   "wiz_w": 1.5,
+   "score": { "ally": 0.12, "threat": 0.2, "hp": 0.55, "hp0": 0.8 },
+   "bar": { "fight": 0.42, "flee": 0.6, "idle": 0.5 },
+   "calm": 2.5,
+   "reach": 0.45,
+   "reach_in": 0.1,
+   "fight_speed": 2.7,
+   "atk_cd": [1, 0.3],
+   "dmg": [0.8, 0.4],
+   "knock": 2.5,
+   "flee_speed": 3,
+   "flee_look": 3,
+   "corner_d": 1.5,
+   "cornered": 2.2,
+   "corner_think": 0.9,
+   "wary_walk": 0.6,
+   "wary_r": 2,
+   "idle_r": 4
+  },
+  "melee": {
+   "_doc": "늑대. 물러날 때 retreat_r 안의 가장 가까운 상대에게서 retreat_step만큼 retreat_speed로",
+   "think": [0.28, 0.2],
+   "retreat_r": 9,
+   "retreat_step": 2,
+   "retreat_speed": 3.1,
+   "reach": 0.35,
+   "reach_in": 0.05,
+   "atk_cd": [0.85, 0.35],
+   "dmg": [0.8, 0.4],
+   "knock": 1.5,
+   "wander_speed": 1.5,
+   "wander_r": 4
+  },
+  "charge": {
+   "_doc": "멧돼지. 대상이 charge_d[0] ~ charge_d[1] 안에 보이고(몸 × los) 쿨타임이 끝났으면 windup만큼 버티다 charge_t 동안 charge_speed로 돌진(cool). 앞(몸 + probe)이 막히면 나무 · 기둥 · 옆 기둥에 ram 피해, stun. 돌진에 닿으면(몸 + gore_r) 공격력 × gore_k, gore_knock",
+   "think": 0.35,
+   "charge_d": [1.3, 6],
+   "los": 0.8,
+   "windup": 0.6,
+   "charge_t": 1.1,
+   "charge_speed": 6.5,
+   "cool": 3,
+   "probe": 0.08,
+   "ram": { "tree": 1, "col": 3, "side": 2 },
+   "stun": 0.9,
+   "gore_r": 0.15,
+   "gore_k": 1.6,
+   "gore_knock": 5,
+   "reach": 0.35,
+   "atk_cd": 1.1,
+   "knock": 2,
+   "wander_speed": 1.2,
+   "wander_r": 4
+  },
+  "archer": {
+   "_doc": "궁수. 사거리 + sight_add 안의 가장 가까운 적을 노림. 대상이 없으면 마법사에게서 follow보다 멀면 따라감. kite보다 가까우면 물러남",
+   "think": 0.3,
+   "sight_add": 3,
+   "follow": 3.5,
+   "kite": 2.5,
+   "atk_cd": [1.2, 0.3],
+   "dmg": [0.8, 0.4],
+   "knock": 1.5,
+   "wander_speed": 1,
+   "wander_r": 2
+  },
+  "knight": {
+   "think": 0.3,
+   "sight": 10,
+   "follow": 3,
+   "reach": 0.5,
+   "reach_in": 0.1,
+   "atk_cd": 0.9,
+   "dmg": [0.8, 0.4],
+   "knock": 2.5,
+   "wander_speed": 1,
+   "wander_r": 2
+  },
+  "den": {
+   "_doc": "굴. 새끼를 내보내는 거리",
+   "spawn_r": 1.4
+  }
+ },
+ "world": {
+  "_doc": "세계 짓기. seed: 마을 모양의 씨앗(늘 같은 마을). house_clear: 집 둘레에 나무를 두지 않는 폭(0.5 m 칸). back_door_w: 이 너비(m) 이상인 집은 맞은편에도 문. ruin: 폐허 칸이 빌 확률, 기둥 높이 [기본, 폭(정수로 버림)]. trees: 심어 보는 횟수 · 최대 수, 세계 가장자리 폭(m), 가운데 십자 길의 폭(m), 가운데에서 이 비율 안쪽은 없음, 설 확률 p[0] + e² × p[1](e: 가운데에서 떨어진 비율), 체력, 화염구가 걸리는 높이(m)",
+  "seed": 5,
+  "house_clear": 2,
+  "back_door_w": 7,
+  "ruin": { "gap": 0.12, "h": [1, 3] },
+  "trees": { "tries": 1200, "max": 74, "edge": 1, "road": 2, "inner": 0.3, "p": [0.12, 0.9], "hp": 2, "height": 2 }
+ },
+ "night": {
+  "_doc": "밤. first_wave: 밤이 시작하고 첫 웨이브까지(현실 초). spawn_first · spawn_every: 웨이브의 첫 출현까지 · 출현 간격 [기본, 폭]. edge: 나오는 자리 — 가장자리를 따라 양 끝 along만큼 빼고, 안쪽으로 [기본, 폭]. player: 마법사 자리 [x, z]. villagers: 마을 사람 자리 x · z = [기본, 폭]",
+  "first_wave": 0.9,
+  "spawn_first": 0.5,
+  "spawn_every": [0.45, 0.3],
+  "edge": { "along": 2, "in": [0.6, 1.8] },
+  "player": [22.5, 22.5],
+  "villagers": [17, 11]
+ },
+ "offense": {
+  "_doc": "오펜스(늑대 굴). player · lair: 마법사 · 굴 자리 [x, z], lair_first: 굴이 처음 새끼를 내보내기까지, guards: 지키는 적 자리 x = at[0] + 난수 × span[0], z = at[1] + 난수 × span[1]. 이기면 다음 유물 후보 + relic_bonus, 장비가 equip_p 확률로(시작 장비뿐이면 늘) 떨어짐",
+  "player": [22.5, 36],
+  "lair": [22.5, 8],
+  "lair_first": 1,
+  "guards": { "at": [20, 10], "span": [5, 2] },
+  "relic_bonus": 1,
+  "equip_p": 0.6
+ },
+ "day": {
+  "_doc": "낮. relic_choices: 유물 후보 수. research: 연구의 룬 후보 수 · 무료로 받는 수. train_mana: 훈련할 것이 없을 때 최대 마나 더함. equip_gold: 떨어질 장비가 없을 때 받는 금화",
+  "relic_choices": 3,
+  "research": { "offers": 3, "free": 1 },
+  "train_mana": 20,
+  "equip_gold": 10
+ },
+ "load": {
+  "_doc": "장착 창. max_spells: 한 번에 장착하는 마법의 최대",
+  "max_spells": 3
+ },
+ "board": {
+  "_doc": "몸 회로. core: 심장 둘레로 처음부터 열린 칸의 폭(심장의 십자 줄은 늘 열림). open: 강화로 더 열리는 칸 수(board.json OPEN_ORDER의 앞에서부터) 식",
+  "core": 1,
+  "open": "2*body"
+ },
+ "shop": {
+  "_doc": "파는 값 식. piece_sell: 룬 · 젬(price, lv), relic_sell: 유물(price)",
+  "piece_sell": "floor(price/2)*lv",
+  "relic_sell": "floor(price/2)"
+ }
+}
