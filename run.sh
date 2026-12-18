@@ -1,7 +1,7 @@
 #!/bin/sh
 # 방랑 마법사 — Termux에서 실행
 #   sh run.sh [포트]   이 폴더를 로컬 서버로 띄우고 휴대폰 브라우저로 연다(기본 포트 8950)
-#   sh run.sh check    푸시 전 문: 층 검사 + node 단위 시험 + 장면 시험 (node가 있어야 한다 — Termux: pkg install nodejs)
+#   sh run.sh check    푸시 전 문: 층 검사 + node 단위 시험 + 장면 시험 + cargo fmt · clippy · test (node가 있어야 한다 — Termux: pkg install nodejs)
 #   sh run.sh scene <이름> [--show | --write --why "까닭"]   장면 하나를 엔진만으로 돌린다(scenes/<이름>.json). 기대값은 --write로만 고친다
 #   sh run.sh scene --all  모든 장면
 # 1단계: 엔진(engine/)과 뷰(view/)를 JS 안에서 나누는 중. 엔진을 Rust로 떼어 내면 이 파일이 빌드 · 서버 실행으로 바뀐다.
@@ -12,6 +12,14 @@ case "${1:-}" in
     node tools/check-layers.mjs
     node --test tests/*.test.mjs
     node tools/scene.mjs --all
+    # Rust 엔진(crates/) — cargo가 없으면 알리고 넘어간다(Termux: pkg install rust)
+    if command -v cargo >/dev/null 2>&1; then
+      cargo fmt --check
+      cargo clippy --all-targets -- -D warnings
+      cargo test
+    else
+      echo "cargo가 없어 Rust 시험을 건너뜀 (pkg install rust)"
+    fi
     exit 0 ;;
   scene)
     shift
