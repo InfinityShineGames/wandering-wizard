@@ -1,4 +1,4 @@
-//! 실행 인자 — `wandering-wizard [--port N] [--root 폴더] [--save 파일] [--seed N] [--no-open]`.
+//! 실행 인자 — `wandering-wizard [--port N] [--root 폴더] [--save 파일] [--seed N] [--engine run|stub] [--no-open]`.
 
 use std::path::PathBuf;
 
@@ -20,14 +20,16 @@ pub struct Args {
     pub seed: Option<u32>,
     /// 브라우저를 열지 않는다(시험).
     pub no_open: bool,
+    /// 가짜 엔진으로 띄운다(진입점 · 통로만 볼 때).
+    pub stub: bool,
 }
 
 /// 쓰는 법.
-pub const USAGE: &str = "쓰는 법: wandering-wizard [--port N] [--root 폴더] [--save 파일] [--seed N] [--no-open]";
+pub const USAGE: &str = "쓰는 법: wandering-wizard [--port N] [--root 폴더] [--save 파일] [--seed N] [--engine run|stub] [--no-open]";
 
 /// 인자를 읽는다(프로그램 이름 뒤의 것). 모르는 인자 · 빠진 값은 까닭을 단 글.
 pub fn parse(args: &[String]) -> Result<Args, String> {
-    let mut a = Args { port: DEFAULT_PORT, root: PathBuf::from("."), save: None, seed: None, no_open: false };
+    let mut a = Args { port: DEFAULT_PORT, root: PathBuf::from("."), save: None, seed: None, no_open: false, stub: false };
     let mut it = args.iter();
     while let Some(k) = it.next() {
         let mut val = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} 뒤에 값이 없음\n{USAGE}"));
@@ -37,6 +39,11 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--save" => a.save = Some(PathBuf::from(val("--save")?)),
             "--seed" => a.seed = Some(val("--seed")?.parse().map_err(|_| format!("--seed는 0~4294967295의 수\n{USAGE}"))?),
             "--no-open" => a.no_open = true,
+            "--engine" => match val("--engine")?.as_str() {
+                "run" => a.stub = false,
+                "stub" => a.stub = true,
+                e => return Err(format!("--engine은 run 또는 stub (받은 것: {e})\n{USAGE}")),
+            },
             "-h" | "--help" => return Err(USAGE.to_string()),
             _ => return Err(format!("모르는 인자: {k}\n{USAGE}")),
         }
@@ -78,5 +85,7 @@ mod tests {
         assert!(parse(&s(&["--port", "0"])).is_err());
         assert!(parse(&s(&["--port", "x"])).is_err());
         assert!(parse(&s(&["--what"])).is_err());
+        assert!(parse(&s(&["--engine", "stub"])).unwrap().stub);
+        assert!(parse(&s(&["--engine", "x"])).is_err());
     }
 }

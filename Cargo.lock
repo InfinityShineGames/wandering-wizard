@@ -360,9 +360,12 @@ name = "wiz-server"
 version = "0.1.0"
 dependencies = [
  "libm",
+ "serde",
  "serde_json",
  "tungstenite",
  "wiz-base",
+ "wiz-rules",
+ "wiz-run",
  "wiz-world",
 ]
 

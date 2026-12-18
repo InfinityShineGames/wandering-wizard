@@ -17,6 +17,9 @@ path = "src/main.rs"
 [dependencies]
 wiz-base = { path = "../0-base" }
 wiz-world = { path = "../1-world" }
+wiz-rules = { path = "../2-rules" }
+wiz-run = { path = "../3-run" }
+serde.workspace = true
 # preserve_order: 메시지가 serde_json::Value를 지나므로, 내용 데이터 · 메시지의 키 차례를 JS(JSON.parse · 넣은 차례)와 같게 둔다.
 # 뷰는 content의 객체를 차례대로 읽는다(마법 줄 · 상점 목록). 이 기능은 같이 빌드되는 다른 크레이트의 serde_json에도 켜진다.
 serde_json = { workspace = true, features = ["preserve_order"] }

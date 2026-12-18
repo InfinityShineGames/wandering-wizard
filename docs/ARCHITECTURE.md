@@ -1,6 +1,7 @@
 # 방랑 마법사 — 엔진 · 뷰 구조
 
 - **상태(2026-12-18):** 1단계 1~7걸음을 지었다(브랜치 `stage1`). 엔진(`engine/`)과 뷰(`view/`)가 같은 페이지 안에서 `host/`의 메모리 통로로만 말한다. 8걸음(사람이 해 보며 지금 판과 같은지 확인)이 남았다.
+- **2단계(2026-12-18):** `crates/0-base` ~ `3-run`(엔진)과 `crates/4-server`(진입점 · 통로 · 뷰 조각)를 지었다. `sh run.sh rust`가 Rust 게임 프로그램을 띄우고 브라우저를 `?engine=rust`로 연다. 주소에 `?engine=rust`가 없으면 지금처럼 JS 엔진 판이다(아티팩트 · `sh run.sh`).
 - **목표:** 뷰(그리기 · UI)만 통째로 갈아 끼울 수 있게 한다(예: 3D 블록 뷰 → 2D 그림 뷰). 동작은 지금과 같게. 엔진은 Rust, 앱은 Tauri.
 - **출처 표시:** [정함] 수환님이 고른 것 · [C] Claude가 이 문서를 쓰며 임시로 닫은 것(확인 필요) · [vestaryn] vestaryn `docs/DESIGN.md`에서 가져온 것.
 - **규칙:** 문서는 결정을 적는 곳이다. 쓰다가 정하지 않은 것이 나오면 「정하지 않음」으로 적고 논의로 돌아간다.
@@ -94,12 +95,14 @@
 - `meta` — 판 밖: 금화 · 강화 · 해금 · 가진 장비 · 장착 · 끝낸 의뢰. 저장할 모양만 정하고, 파일에 쓰는 것은 4-server
 - `game` — 지금 어느 화면 단계인가(메인 · 밤 · 웨이브 상점 · 결과 · 활동 · 준비 · 오펜스 · 끝)와 단계 사이 옮김. 엔진의 입구(command · control · realTime · tick, full · changed · tick 메시지)
 
-### 4-server (진입점 · 통로 · 뷰 조각) — 1단계에서는 `host/`(JS, 같은 페이지)
-- `host` — 시계로 틱을 밀고, 두 틱마다 tick 메시지를 낸다. 데이터 파일 읽기, 판 밖 저장 파일, 브라우저 열기
-- `link` — 통로 조각: 웹소켓(처음) · 메모리(시험 · 1단계) · Tauri(나중)
-- `view3d` — 3D 뷰 조각: 칸 데이터 → 겉면
-- 1단계 자리: `host/page.js`(데이터 읽기 · 판 밖 저장 localStorage `wolfwiz-meta-v1` · 시계 · 메시지 보내기 · `?debug` 시험 훅) · `host/link.js`(메모리 통로) · `host/view3d.js`
-- 모듈의 데이터는 소유자 모듈의 함수로 바꾼다. JS 1단계에서는 약속(코드 리뷰)이고, 2단계 Rust에서 공개 범위로 막는다. 층의 import 방향과 엔진의 금지 이름(DOM · three.js · 창 · 저장 · OS 시계 · OS 난수)은 `tools/check-layers.mjs`가 검사한다. [C]
+### 4-server (진입점 · 통로 · 뷰 조각) — 크레이트 `wiz-server`, 실행 파일 `wandering-wizard`. 1단계 JS 자리는 `host/`
+- `host` — 시계(wiz-base `clock`, 60틱)로 엔진을 밀고 tick을 낸다: 두 틱 경계를 넘을 때 · 흐르는데 6프레임 동안 안 보냈을 때 · 사건이 있을 때 · changed를 보냈을 때. 프레임은 현실 1/60초마다, 한 프레임의 dt는 0.05초까지. `host/page.js`와 같은 차례(조작 상태의 `first` · `down` · `downMode` · `downArmed` 들고 넘기기 포함). 판 밖 저장 파일(JSON — 기본 `<뿌리>/save/meta.json`, 실행 인자 `--save`, 옆 임시 파일에 쓰고 이름 바꿈, 망가진 파일은 덮어쓰지 않고 멈춤), 시작할 때 브라우저 열기(`termux-open-url` → `xdg-open` → `open`, 실패해도 서버는 돈다). [C]
+- `engine` — 진입점이 엔진에게 바라는 함수들(`Engine` 트레이트: `build(데이터, 씨앗, 저장된 판 밖 값)` · `command` · `control` · `real_time` · `running` · `time_scale` · `tick` · `full` · `changed` · `tick_msg` · `has_events` · `take_save`)과 내용 데이터 읽기(`GameData` — `data/*.json` 12파일을 읽고 wiz-base 내용 검사 · wiz-world 세계 배치 검사를 지나야 선다). 메시지는 4절 JSON 모양을 `serde_json::Value`로 주고받는다(키 차례를 JS와 같게 `preserve_order`). [C]
+- `run` — wiz-run `Game`에 `Engine`을 붙인다(타입 메시지 · `Ctl` · `Meta` ↔ JSON). `stub` — 규칙 없는 가짜 엔진(시험 · `--engine stub`). [C]
+- `link` — 통로 조각(`Link` 트레이트: `recv` · `send`): 웹소켓(정적 파일 서빙 + `/ws` 한 포트, 기본 8950, `127.0.0.1`에만, `Origin`이 있으면 이 서버의 주소일 때만, 메시지 하나 = JSON 글 프레임 하나, 붙은 뷰가 여럿이면 모두에게) · 메모리(시험). 웹소켓은 동기 라이브러리 tungstenite(손잡이 열쇠 · 프레임만 — HTTP는 표준 라이브러리), 비동기 런타임 없음. Tauri 조각은 짓지 않았다(8절). [C]
+- `view3d` — 3D 뷰 조각: 칸 데이터 → 겉면. `host/view3d.js`와 같은 계산이고, 밝기 해시의 `sin`은 플랫폼 libm이 아닌 순수 Rust `libm`으로 계산한다. node로 JS 조각을 돌려 뽑은 기대값(`tools/gen-view3d-cases.mjs` → `crates/4-server/tests/view3d_cases.json` — 모든 칸 × 층 0~63의 밝기 지문 + 장면 넷)과 비트까지 같은지 시험한다. [C]
+- 브라우저 쪽: `host/entry.js`가 주소로 고른다 — 기본은 같은 페이지 안의 JS 엔진 + 메모리 통로(`host/page.js` · `host/link.js`), `?engine=rust`이면 웹소켓 통로(`host/ws.js` — 같은 주소의 `/ws`, 뷰에게는 메모리 통로와 같은 꼴). 끊기면 1초 뒤 다시 붙고 `hello`를 다시 보낸다. 붙기 전 · 끊긴 동안 command는 쌓아 두고 control은 버린다. 뷰(`view/`)는 고치지 않았다. [C]
+- 모듈의 데이터는 소유자 모듈의 함수로 바꾼다(Rust 공개 범위). 금지 목록은 `crates/4-server/clippy.toml`(순서 없는 순회만 — 진입점이라 OS 시계 · 파일을 쓴다). 층의 import 방향과 JS 엔진의 금지 이름은 `tools/check-layers.mjs`가 검사한다. [C]
 
 ### 뷰에만 있는 것 (엔진은 모른다) [C]
 - 메인화면 장면(초원을 걷는 달구지 · 달아나는 동물 · 바람 · 제목)은 게임에 영향이 없는 연출이라 뷰의 것이다. 엔진은 「메인화면 단계 · 고른 의뢰 · 출발함」만 안다.
@@ -135,7 +138,8 @@
 
 ## 6. 시험과 실행
 
-- `sh run.sh` — 1단계: 로컬 서버로 띄우고 브라우저를 연다(지금과 같음). 2단계: Rust를 빌드해 게임 프로그램을 띄우고 브라우저를 연다. 전체 화면 모드는 늘 둔다. [vestaryn CLAUDE.md]
+- `sh run.sh [포트]` — 1단계 판: python 정적 서버로 띄우고 브라우저를 연다(JS 엔진, 지금과 같음). 전체 화면 모드는 늘 둔다. [vestaryn CLAUDE.md]
+- `sh run.sh rust [포트]` — 2단계 판: `cargo run --release -p wiz-server -- --port … --root .`. 프로그램이 데이터를 검사하고 페이지 · `/ws`를 내주고 브라우저를 `?engine=rust`로 연다. [C]
 - `sh run.sh check` — 층 검사(`tools/check-layers.mjs`) + node 단위 시험(`tests/*.test.mjs`) + 장면 시험(+ 2단계부터 `cargo fmt --check` · `clippy -D warnings` · `cargo test`). 푸시 전 문. [C — vestaryn과 같은 이름]
 - `sh run.sh scene <이름>` — JS 엔진으로 장면을 돌려 사건 목록을 보인다 / 기대값을 만든다. 기대값 파일은 시험 중에 자동으로 고치지 않는다. [vestaryn 8절]
 - 장면 파일 자리: `scenes/<이름>.json` — 맨 위 `why`(기대값의 까닭 한 줄) · `seed` · `meta`(시작 판 밖 값) · `start`(틱 전 명령) · `inputs`(틱별 control · command · observe) · `until` · `record`(기록할 사건 종류) · `expect`. 도구는 `tools/scene.mjs`(엔진만 import, host와 같은 차례로 민다). 첫 장면: overload · steam · flow · night-waves · shop-merge · offense-den. [C]
@@ -163,8 +167,8 @@
 ## 8. 정하지 않음 · 후속
 
 - 메시지의 글자 모양(JSON → 이진)은 폰에서 재 보고 정한다.
-- 판 밖 저장 위치: 1단계는 지금처럼 브라우저 localStorage, 2단계는 Rust가 파일로(자리 · 옮기기는 그때).
-- Tauri 포장(APK), 통로 Tauri 조각.
+- 판 밖 저장: 1단계는 브라우저 localStorage, 2단계는 Rust가 `save/meta.json`([C]). localStorage의 값을 파일로 옮기는 길은 정하지 않음.
+- Tauri 포장(APK), 통로 Tauri 조각 — Tauri 포장을 시작할 때 `Link` 트레이트에 맞춰 더한다([C] — 때는 정하지 않음).
 - 모듈을 크레이트 쌍으로 떼는 때(벤치에서 따로 돌릴 모듈이 생길 때).
 - 성능 재기(폰에서 fps, 메시지 크기).
 
@@ -191,4 +195,13 @@
 - 현실 시간으로 도는 부분: 조작(시전 · 쿨타임 · 대기 · 시간 배율)과 늦게 일어날 일(첫 웨이브 0.9초 · 쓰러진 뒤 끝 1.4초 — 원래 setTimeout)은 엔진의 `control` · `realTime`이 현실 dt로 센다. 세계는 고정 틱(1/60초)만큼 민다.
 - 내용 이름 분기를 데이터의 종류로: 활동 `kind`, 굴 `spawn` · `spawn_every` · `spawn_cap`, 마을 사람 `missions.night.townsfolk`, 오펜스 `missions.offense`, 처음 장착 `meta.start_load`, 대지가 세우는 재질 `spells.earth.mat`, 룬 · ★칸 불탐 값 `reactions.burn`, 마을 배치 · 블록 체력 `data/world.json`. 돌 세기는 「가진 유물 식이 mason을 읽을 때」.
 - 원래 판과 다르게 고친 틈(시험 명령으로만 닿음): 밤 시작 0.9초 안에 오펜스로 가면 굴 판에 웨이브가 열리던 것.
+
+### 4-server를 지으며 (2026-12-18) — 모두 [C]
+- 엔진 트레이트는 메시지를 JSON 값(`serde_json::Value`)으로 주고받는다 — 진입점은 `t`와 칸만 들여다본다. 버린 것: 타입 메시지(진입점이 엔진 타입에 묶임), JSON 글(칸을 다시 파싱). 키 차례를 지키려고 serde_json `preserve_order`를 켰다(같이 빌드되는 크레이트에도 켜진다).
+- 엔진 세우기는 트레이트의 `build(데이터, 씨앗, 판 밖 값)` — wiz-run `Game::new`와 JS `createGame`의 모양. 「넣기」는 세울 때 한 번.
+- 웹소켓은 tungstenite(동기) + 표준 라이브러리 HTTP, 연결마다 스레드, 4 ms 읽기 시한으로 보내기 · 읽기를 돈다. 버린 것: 비동기 런타임(tokio — 이 크기에 무거움), 프레임 직접 구현(손잡이 · 마스크 · 조각 처리를 다시 짓게 됨).
+- 엔진은 프로그램의 주 스레드에서 돈다(wiz-run이 `Rc`를 써 스레드를 넘지 못한다). 통로 스레드와는 채널로만 잇는다.
+- 페이지가 엔진을 고르는 길은 주소(`?engine=rust`)뿐이다 — 서버가 내려 주는 표시는 두지 않았다(Rust 서버에서도 주소가 없으면 JS 판이 열려 정적 서빙을 따로 확인할 수 있다). `index.html`은 `host/entry.js`를 띄우고, JS 판일 때만 JS 엔진을 읽는다.
+- 씨앗은 `--seed`, 없으면 현실 시각에서. 판 밖 저장 파일이 망가졌으면 멈춘다(JS는 빈 값으로 시작해 덮어쓴다).
+- 웹소켓 `Origin` 검사: 다른 사이트의 페이지가 `127.0.0.1` 포트에 붙어 명령을 보내지 못하게.
 

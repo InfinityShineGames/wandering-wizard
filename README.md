@@ -10,6 +10,7 @@ git clone https://github.com/InfinityShineGames/wandering-wizard
 cd wandering-wizard
 sh run.sh          # 로컬 서버를 띄우고 브라우저를 연다 — http://127.0.0.1:8950
 sh run.sh 9000     # 포트를 바꿀 때
+sh run.sh rust     # Rust 엔진 판 — 게임 프로그램을 빌드해 띄우고 브라우저를 ?engine=rust로 연다(Termux: pkg install rust)
 ```
 
 인터넷 없이 열린다(three.js와 글꼴을 레포에 넣어 둠).
