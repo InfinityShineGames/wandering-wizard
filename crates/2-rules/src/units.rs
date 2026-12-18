@@ -216,6 +216,19 @@ impl Units {
     pub(crate) fn status_mut(&mut self, id: ActorId) -> Option<&mut Status> {
         self.map.get_mut(&id).map(|r| &mut r.status)
     }
+    /// 굴이 새끼를 내보내기까지의 시간을 정한다(3층이 굴을 세울 때).
+    pub fn set_spawn_timer(&mut self, id: ActorId, t: f64) {
+        if let Some(m) = self.mind_mut(id) {
+            m.set_spawn_timer(t);
+        }
+    }
+    /// 상태를 불탐(시간 · 초당 피해)만 있는 것으로 바꾼다(시험 명령 — JS `a.st = { burn, dps }`).
+    pub fn set_burn_only(&mut self, id: ActorId, burn: f64, dps: f64) {
+        if let Some(st) = self.status_mut(id) {
+            *st = Status::default();
+            st.ignite(burn, dps);
+        }
+    }
     /// 모두 비운다(새 세계 — 개체 목록을 비울 때 함께).
     pub fn clear(&mut self) {
         self.map.clear();

@@ -1,0 +1,20 @@
+[package]
+name = "wiz-run"
+description = "3층(진행) — 밤 · 낮 · 상점 · 의뢰 · 판 밖 · 단계, 엔진 입구(command · control · tick, full · changed · tick 메시지)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "wiz_run"
+
+[dependencies]
+wiz-base = { path = "../0-base" }
+wiz-world = { path = "../1-world" }
+wiz-rules = { path = "../2-rules" }
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

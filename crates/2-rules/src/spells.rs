@@ -208,6 +208,10 @@ impl Wiz {
             self.cast_cd -= dt;
         }
     }
+    /// 기다리던 시전을 버린다.
+    pub(crate) fn drop_pending(&mut self) {
+        self.pend = None;
+    }
     /// 쿨타임이 끝났으면 기다리던 시전을 꺼낸다.
     pub(crate) fn take_pending(&mut self) -> Option<Aim> {
         if self.pend.is_some() && self.cast_cd <= 0.0 {

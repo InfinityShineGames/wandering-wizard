@@ -111,6 +111,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "wiz-run"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wiz-base",
+ "wiz-rules",
+ "wiz-world",
+]
+
+[[package]]
 name = "wiz-world"
 version = "0.1.0"
 dependencies = [

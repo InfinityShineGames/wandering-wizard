@@ -107,7 +107,7 @@ impl Mod {
 }
 
 /// 조각 종류.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PieceType {
     /// 룬.
@@ -413,6 +413,8 @@ pub struct BoardView {
     pub paths: Keyed<PathView>,
     /// 마법 → 마나.
     pub costs: Keyed<f64>,
+    /// 마법 → 이번 단계의 능력치(판 고침 값 전).
+    pub stats: Keyed<Stats>,
 }
 
 /// 마법 하나의 이번 수치(JS `spellP`) — 능력치 × 판 고침 값. 날아가는 화염구 · 메아리 폭발이 들고 간다.
@@ -816,8 +818,10 @@ impl Board {
             paths.set(s, PathView { spell: id.clone(), pieces: p.map_or(Vec::new(), |p| p.pieces.clone()), sps: p.map_or(Vec::new(), |p| p.sps.clone()), pts });
         }
         let mut costs = Keyed::default();
+        let mut stats = Keyed::default();
         for id in &self.order {
             costs.set(id, self.spell_cost(c, id));
+            stats.set(id, c.stats(id, f64::from(self.levels.get(id).copied().filter(|l| *l != 0).unwrap_or(1))));
         }
         BoardView {
             cells: self.cells().to_vec(),
@@ -832,6 +836,7 @@ impl Board {
             mods: self.mods.clone(),
             paths,
             costs,
+            stats,
         }
     }
 }

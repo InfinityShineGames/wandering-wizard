@@ -43,6 +43,12 @@ pub struct Ctl {
     pub first: bool,
     /// 누른 순간의 지점.
     pub down: Option<Aim>,
+    /// 누른 순간의 방식(짧은 탭이 다음 처리 전에 끝나도 놓치지 않게 — 없으면 `mode`).
+    #[serde(rename = "downMode")]
+    pub down_mode: Option<Mode>,
+    /// 누른 순간의 고른 마법(없으면 `armed`).
+    #[serde(rename = "downArmed")]
+    pub down_armed: Option<i64>,
     /// 누름의 방식.
     pub mode: Option<Mode>,
     /// 고른 마법(차례 번호, 없으면 -1).
@@ -56,7 +62,19 @@ pub struct Ctl {
 
 impl Default for Ctl {
     fn default() -> Self {
-        Ctl { aim: None, mouse: false, press: false, first: false, down: None, mode: None, armed: -1, mv: [0.0, 0.0], wait: false }
+        Ctl {
+            aim: None,
+            mouse: false,
+            press: false,
+            first: false,
+            down: None,
+            down_mode: None,
+            down_armed: None,
+            mode: None,
+            armed: -1,
+            mv: [0.0, 0.0],
+            wait: false,
+        }
     }
 }
 
@@ -71,6 +89,10 @@ pub struct Control {
     first: bool,
     /// 누른 순간의 지점.
     down: Option<Aim>,
+    /// 누른 순간의 방식.
+    down_mode: Option<Mode>,
+    /// 누른 순간의 고른 마법.
+    down_armed: i64,
     /// 지난번에 누르는 중이었나.
     pressed: bool,
     /// 지금 조작 상태.
@@ -86,13 +108,15 @@ impl Default for Control {
 impl Control {
     /// 처음(JS `createControl`).
     pub fn new() -> Control {
-        Control { ts: 0.0, move_t: 0.0, first: false, down: None, pressed: false, cur: Ctl::default() }
+        Control { ts: 0.0, move_t: 0.0, first: false, down: None, down_mode: None, down_armed: -1, pressed: false, cur: Ctl::default() }
     }
-    /// 새 판(JS `resetControl` — 걷기 시간은 그대로).
+    /// 새 판(JS `resetControl` — 걷기 시간 · 누른 순간의 방식과 마법은 그대로).
     pub fn reset(&mut self) {
-        let move_t = self.move_t;
-        *self = Control::new();
-        self.move_t = move_t;
+        self.ts = 0.0;
+        self.first = false;
+        self.down = None;
+        self.pressed = false;
+        self.cur = Ctl::default();
     }
     /// 시간 배율(JS `timeScale`).
     pub fn time_scale(&self) -> f64 {
@@ -110,14 +134,15 @@ fn press_act<E: Sink>(st: &mut State<E>, dt: f64) {
     let c = k.cur.clone();
     let p = if k.first { k.down.or(c.aim) } else { c.aim };
     let first = k.first;
+    let (mode, armed) = if first { (k.down_mode, k.down_armed) } else { (c.mode, c.armed) };
     let alive = st.g.player.and_then(|id| st.actors.get(id)).is_some_and(|a| !a.dead());
     if !(c.press || first) || p.is_none() || !alive {
         return;
     }
     let Some(p) = p else { return };
-    match c.mode {
+    match mode {
         Some(Mode::Cast) => {
-            use_slot(st, Some(&p), first, c.armed);
+            use_slot(st, Some(&p), first, armed);
             st.g.ctl.first = false;
         }
         Some(Mode::Move) => {
@@ -158,8 +183,14 @@ pub fn control<E: Sink>(st: &mut State<E>, ctl: Option<&Ctl>, dt: f64) {
             let k = &mut st.g.ctl;
             k.first = true;
             k.down = ctl.down.or(ctl.aim);
+            k.down_mode = ctl.down_mode.or(ctl.mode);
+            k.down_armed = ctl.down_armed.unwrap_or(ctl.armed);
             k.move_t = 0.0;
             st.g.wiz.new_press();
+        }
+        if ctl.armed != st.g.ctl.cur.armed {
+            // 다른 마법을 고르면 기다리던 시전은 버린다.
+            st.g.wiz.drop_pending();
         }
         if st.g.ctl.pressed && !ctl.press && !ctl.first {
             end_press(&mut st.g);

@@ -146,13 +146,15 @@ fn flow() {
 fn fire_cast() {
     let mut st = rig();
     let i = st.g.board.as_ref().expect("판").order().iter().position(|x| x == "fire").expect("화염") as i64;
+    // 화염을 고른 조작 상태(고른 마법이 바뀌면 기다리던 시전을 버리므로 먼저 고른다).
+    let ctl = Ctl { armed: i, ..Ctl::default() };
+    wiz_rules::control::control(&mut st, Some(&ctl), 0.0);
     use_slot(&mut st, Some(&Aim { x: 26.0, z: 22.0, k: Some(0), wall: false }), true, i);
     assert_eq!(st.g.wiz.mana(), 82.0);
     assert_eq!(st.missiles.balls().len(), 1);
     use_slot(&mut st, Some(&Aim { x: 26.0, z: 23.0, k: Some(0), wall: false }), true, i);
     assert_eq!(st.missiles.balls().len(), 1);
     // 쿨타임이 끝나면 기다리던 시전이 나간다.
-    let ctl = Ctl { armed: i, ..Ctl::default() };
     for _ in 0..30 {
         wiz_rules::control::control(&mut st, Some(&ctl), 1.0 / 60.0);
     }

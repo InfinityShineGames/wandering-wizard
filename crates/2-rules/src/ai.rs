@@ -115,7 +115,7 @@ impl Mind {
         self.label = "";
     }
     /// 새끼를 내보내기까지의 시간(굴을 세울 때 — 3층).
-    pub fn set_spawn_timer(&mut self, t: f64) {
+    pub(crate) fn set_spawn_timer(&mut self, t: f64) {
         self.sp_t = t;
     }
 }
