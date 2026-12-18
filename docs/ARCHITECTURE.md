@@ -1,6 +1,7 @@
 # 방랑 마법사 — 엔진 · 뷰 구조
 
 - **상태(2026-12-18):** 1단계 1~7걸음을 지었다(브랜치 `stage1`). 엔진(`engine/`)과 뷰(`view/`)가 같은 페이지 안에서 `host/`의 메모리 통로로만 말한다. 8걸음(사람이 해 보며 지금 판과 같은지 확인)이 남았다.
+- **규칙 수치(2026-12-18):** 두 엔진에 박혀 있던 내용물 수를 `data/rules.json`으로, 3D 뷰 조각의 밝기를 `view/look.json` `surface`로 옮겼다(5절 · 9절). 남은 수는 틀이다.
 - **2단계(2026-12-18):** `crates/0-base` ~ `3-run`(엔진)과 `crates/4-server`(진입점 · 통로 · 뷰 조각)를 지었다. `sh run.sh rust`가 Rust 게임 프로그램을 띄우고 브라우저를 `?engine=rust`로 연다. 주소에 `?engine=rust`가 없으면 지금처럼 JS 엔진 판이다(아티팩트 · `sh run.sh`).
 - **목표:** 뷰(그리기 · UI)만 통째로 갈아 끼울 수 있게 한다(예: 3D 블록 뷰 → 2D 그림 뷰). 동작은 지금과 같게. 엔진은 Rust, 앱은 Tauri.
 - **출처 표시:** [정함] 수환님이 고른 것 · [C] Claude가 이 문서를 쓰며 임시로 닫은 것(확인 필요) · [vestaryn] vestaryn `docs/DESIGN.md`에서 가져온 것.
@@ -97,10 +98,10 @@
 
 ### 4-server (진입점 · 통로 · 뷰 조각) — 크레이트 `wiz-server`, 실행 파일 `wandering-wizard`. 1단계 JS 자리는 `host/`
 - `host` — 시계(wiz-base `clock`, 60틱)로 엔진을 밀고 tick을 낸다: 두 틱 경계를 넘을 때 · 흐르는데 6프레임 동안 안 보냈을 때 · 사건이 있을 때 · changed를 보냈을 때. 프레임은 현실 1/60초마다, 한 프레임의 dt는 0.05초까지. `host/page.js`와 같은 차례(조작 상태의 `first` · `down` · `downMode` · `downArmed` 들고 넘기기 포함). 판 밖 저장 파일(JSON — 기본 `<뿌리>/save/meta.json`, 실행 인자 `--save`, 옆 임시 파일에 쓰고 이름 바꿈, 망가진 파일은 덮어쓰지 않고 멈춤), 시작할 때 브라우저 열기(`termux-open-url` → `xdg-open` → `open`, 실패해도 서버는 돈다). [C]
-- `engine` — 진입점이 엔진에게 바라는 함수들(`Engine` 트레이트: `build(데이터, 씨앗, 저장된 판 밖 값)` · `command` · `control` · `real_time` · `running` · `time_scale` · `tick` · `full` · `changed` · `tick_msg` · `has_events` · `take_save`)과 내용 데이터 읽기(`GameData` — `data/*.json` 12파일을 읽고 wiz-base 내용 검사 · wiz-world 세계 배치 검사를 지나야 선다). 메시지는 4절 JSON 모양을 `serde_json::Value`로 주고받는다(키 차례를 JS와 같게 `preserve_order`). [C]
+- `engine` — 진입점이 엔진에게 바라는 함수들(`Engine` 트레이트: `build(데이터, 씨앗, 저장된 판 밖 값)` · `command` · `control` · `real_time` · `running` · `time_scale` · `tick` · `full` · `changed` · `tick_msg` · `has_events` · `take_save`)과 내용 데이터 읽기(`GameData` — `data/*.json` 13파일을 읽고 wiz-base 내용 검사 · wiz-world 세계 배치 검사를 지나야 선다. `full.content`에는 엔진만 읽는 `rules`를 뺀 12파일). 메시지는 4절 JSON 모양을 `serde_json::Value`로 주고받는다(키 차례를 JS와 같게 `preserve_order`). [C]
 - `run` — wiz-run `Game`에 `Engine`을 붙인다(타입 메시지 · `Ctl` · `Meta` ↔ JSON). `stub` — 규칙 없는 가짜 엔진(시험 · `--engine stub`). [C]
 - `link` — 통로 조각(`Link` 트레이트: `recv` · `send`): 웹소켓(정적 파일 서빙 + `/ws` 한 포트, 기본 8950, `127.0.0.1`에만, `Origin`이 있으면 이 서버의 주소일 때만, 메시지 하나 = JSON 글 프레임 하나, 붙은 뷰가 여럿이면 모두에게) · 메모리(시험). 웹소켓은 동기 라이브러리 tungstenite(손잡이 열쇠 · 프레임만 — HTTP는 표준 라이브러리), 비동기 런타임 없음. Tauri 조각은 짓지 않았다(8절). [C]
-- `view3d` — 3D 뷰 조각: 칸 데이터 → 겉면. `host/view3d.js`와 같은 계산이고, 밝기 해시의 `sin`은 플랫폼 libm이 아닌 순수 Rust `libm`으로 계산한다. node로 JS 조각을 돌려 뽑은 기대값(`tools/gen-view3d-cases.mjs` → `crates/4-server/tests/view3d_cases.json` — 모든 칸 × 층 0~63의 밝기 지문 + 장면 넷)과 비트까지 같은지 시험한다. [C]
+- `view3d` — 3D 뷰 조각: 칸 데이터 → 겉면(밝기의 폭 · 상한 블록 어둡기는 `view/look.json` `surface` — 프로그램이 시작할 때 읽고, 없으면 멈춘다). `host/view3d.js`와 같은 계산이고, 밝기 해시의 `sin`은 플랫폼 libm이 아닌 순수 Rust `libm`으로 계산한다. node로 JS 조각을 돌려 뽑은 기대값(`tools/gen-view3d-cases.mjs` → `crates/4-server/tests/view3d_cases.json` — 모든 칸 × 층 0~63의 밝기 지문 + 장면 넷)과 비트까지 같은지 시험한다. [C]
 - 브라우저 쪽: `host/entry.js`가 주소로 고른다 — 기본은 같은 페이지 안의 JS 엔진 + 메모리 통로(`host/page.js` · `host/link.js`), `?engine=rust`이면 웹소켓 통로(`host/ws.js` — 같은 주소의 `/ws`, 뷰에게는 메모리 통로와 같은 꼴). 끊기면 1초 뒤 다시 붙고 `hello`를 다시 보낸다. 붙기 전 · 끊긴 동안 command는 쌓아 두고 control은 버린다. 뷰(`view/`)는 고치지 않았다. [C]
 - 모듈의 데이터는 소유자 모듈의 함수로 바꾼다(Rust 공개 범위). 금지 목록은 `crates/4-server/clippy.toml`(순서 없는 순회만 — 진입점이라 OS 시계 · 파일을 쓴다). 층의 import 방향과 JS 엔진의 금지 이름은 `tools/check-layers.mjs`가 검사한다. [C]
 
@@ -116,7 +117,7 @@
 글자 모양은 JSON으로 시작한다(무거우면 바꾼다 — 후속). 이름은 [C]이고 지으며 고칠 수 있다. 아래는 1단계에서 지은 모양이다(2026-12-18).
 
 ### 엔진 → 뷰
-- **`full`**(뷰가 `hello`를 보낼 때): `content`(엔진이 읽은 `data/*.json` 그대로 — 뷰는 이름 · 설명 · 모양을 여기서 읽고 `view/look.json`과 합친다), `meta`(판 밖 요약), `world`(종류 · 번호 · 집 배치 · 칸 전체), `board`, `screen`, `run`, 그리고 tick과 같은 움직이는 것 · HUD.
+- **`full`**(뷰가 `hello`를 보낼 때): `content`(엔진이 읽은 `data/*.json` 그대로, 엔진만 읽는 `rules`는 뺌 — 뷰는 이름 · 설명 · 모양을 여기서 읽고 `view/look.json`과 합친다), `meta`(판 밖 요약), `world`(종류 · 번호 · 집 배치 · 칸 전체), `board`, `screen`, `run`, 그리고 tick과 같은 움직이는 것 · HUD.
 - **`tick`**(두 틱마다, 그리고 사건이 있거나 명령 뒤에 바로): `tick`(틱 번호), `ts`(시간 배율), `actors` `[{id, kind, team, x, z, face, mv, hp, maxhp, grow, dead?, deadT?, label?(상태 이름), boss?, burn?, slow?, wiz?, dest?, castT?}]`, `balls` `[[id, x, y, z]]`, `arrows` `[[id, x, y, z, ux, uz]]`, `hud`(체력 · 마나 · 마을 · 남은 적 · 이번 판 금화 · 웨이브 · 날짜 · 의뢰 · 시전 수 `castSeq`), `events`.
 - **`changed`**(바뀔 때만): `world`(새 세계 — 종류 · 번호 · 집 배치), `cells` `[[칸, 높이, 재질, 맨 위 체력, 나무 체력, 솟음]]` + `cellsAll`, `board`(칸 · 마법 자리 · 장비 · 단계 · 조각(칸 · 나가는 칸) · 가방 · 손 · 고침 값 · 흐름(조각 uid · ★칸 · 선을 그릴 칸) · 마나 값 · 단계 수치), `screen`(화면 단계와 그 화면의 내용: map · fight · shop · dayend · pick · found · over), `run`(날짜 · 유물 줄 · 동료 · 이번 판 금화), `meta`(금화 · 강화 단계와 값 · 해금 · 끝낸 의뢰 · 가진 장비 · 장착 · 장착 판 미리보기 · 살 것이 있나).
 - **사건**(tick에 실림, 틱 번호가 붙음): `dmg`(맞음 · 떠오르는 숫자, quiet면 숫자 없음) · `reaction` · `relic`(유물 칸 번쩍임) · `blast` · `explode` · `crack` · `ball` · `zap` · `frost` · `break`(블록 부서짐) · `tree_hit` · `tree_fall` · `raise` · `smash` · `earth` · `cast`(빌드 판 번쩍임) · `attack`(swing · bite · gore · shoot) · `ram` · `die` · `spawn` · `summon` · `vanish` · `notice`(알림 글 — 글은 뷰가 id로 만든다) · `merged` · `interest` · `bought` · `placed` · `open_board` · `day_end` · `found` · `relic_taken` · `run_start` · `run_end` · `meta_bought`
@@ -128,11 +129,28 @@
 
 ## 5. 내용 데이터
 
-- 자리: `data/*.json`(spells · enemies · allies · relics · pieces(룬 · 젬) · board(몸 · 장비 · ★칸) · reactions · missions · meta · shop · activities · world(마을 배치 · 재질)) [C]. UI 재질은 뷰의 데이터라 `view/` 쪽에 둔다.
+- 자리: `data/*.json`(spells · enemies · allies · relics · pieces(룬 · 젬) · board(몸 · 장비 · ★칸) · reactions · missions · meta · shop · activities · world(마을 배치 · 재질) · rules(규칙 수치)) [C]. UI 재질과 겉모습 수치는 뷰의 데이터라 `view/look.json`에 둔다(3D 뷰 조각의 블록 밝기 `surface` 포함).
+- 파일 목록: JS `engine/2-rules/content.js` `FILES`(13개, `ENGINE_ONLY = ['rules']`) · Rust `wiz_base::data::FILES`(11개) + `world::FILE` + `rules::FILE`. `full.content`에는 `rules`를 싣지 않는다 [C — 9절].
 - 값 · 표는 그대로, 식은 글자(`"38*(1+0.25*(lv-1))"`), 효과는 `{ 종류, 값, 조건 }`.
 - 지금 코드에서 뽑은 효과 종류(코드의 틀) [C]: 피해 곱 · 피해 더함 · 범위 곱 · 마나 곱 · 나뉨 · 옮김 추가 · 옮김에 줄지 않음 · 불붙임 · 느리게 · 메아리 · 최대 마나 더함 · 웨이브 끝 금화 · 최대 체력 곱
 - 조건 식이 읽을 수 있는 값 [C]: 마법 종류 · 틱 피해인가 · 불탐 · 느림 · 보스 · 체력 가득 · 반응 · 살아 있는 마을 사람 수 · 이번 웨이브에 쓰러뜨린 수 · 쌓은 돌 수 · 이번 판 금화 · 마나 · 최대 마나 · 단계(lv)
 - 밤의 웨이브(`night`)도 식으로: 웨이브 수 · 늑대 수 · 멧돼지 수 · 우두머리가 붙는 조건.
+
+### 규칙 수치 — `data/rules.json` (엔진만 읽는다) [C]
+- 꼴: 시간은 초, 거리는 m, 확률은 0~1. `[기본, 폭]`은 기본 + 난수(0~1) × 폭. 칸마다 뜻은 파일의 `_doc`. 칸이 빠지거나 꼴이 틀리면 세울 때 멈춘다(기본값 없음 — JS `RULES_SHAPE` · Rust `wiz_base::data::rules`가 같은 모양).
+- 강화 식: `wizard.max_hp` · `max_mana` · `regen` · `power`, `units.town_hp`, `board.open`은 판 밖 강화 단계를 강화 이름(`meta.upgrades`의 id — hp · mana · regen · power · town · body)으로 읽는다. 판 밖(의뢰 전) 값은 모든 강화를 0으로 계산한 것.
+- 파는 값 식: `shop.piece_sell`(price, lv) · `shop.relic_sell`(price).
+- 칸(214개 · 값 241개): `wizard`(11 — 강화 식 · 빠르기 · 몸 · 마나 · 체력 회복 · 쓰러진 뒤) · `units`(13 — 데이터에 없는 칸의 값 `missing`, 적 빠르기 폭, 처음 판단, 마을 사람 배율 식과 마을 사람마다의 용기 · 공격력 · 걷기, 동료 단계 %, 부르는 폭) · `actors`(3 — 밀림 줄어듦 · 자람 · 사라짐) · `hit`(6) · `status`(3 — 불탐 간격 · 느림 배율 · 냉기 시간) · `missiles`(10 — 화염구 · 화살) · `spells`(33 — 공통 4, `fire` 14 · `zap` 7 · `earth` 8: 마법 종류마다) · `control`(3 — 시간 배율) · `ai`(95 — `wander` · `flee` · `hunt`와 판단 종류마다 `villager` · `melee` · `charge` · `archer` · `knight` · `den`) · `world`(13 — 씨앗 · 집 둘레 · 뒷문 너비 · 폐허 · 나무) · `night`(7 — 첫 웨이브 · 출현 · 나오는 자리 · 마법사 · 마을 사람 자리) · `offense`(7 — 마법사 · 굴 · 지키는 적 자리, 이긴 뒤 유물 후보 · 장비 확률) · `day`(5) · `load`(1) · `board`(2) · `shop`(2).
+- 1-world 함수는 수치를 인자로 받는다(세계 짓기 · 몸 · 날아가는 것 · 도망 지도 · 어슬렁) — 1-world가 내용 데이터 전체를 모르게.
+
+### 틀로 남긴 수 [C]
+- 실행 장치: 틱 60Hz · 한 번에 미는 틱 30(`clock`), 프레임 dt 바닥 0.05초 · 6프레임마다 tick(`host`), 웹소켓 머리 크기 · 기다림 · 4 ms 읽기 시한 · 다시 붙기 1초(통로), 메시지의 소수 셋째 자리.
+- 칸 세계의 크기 0.5 m × 88칸(44 m) — 칸 번호 k = i + j×88이 메시지 · 뷰 조각 · 뷰의 칸 판별과 맞물린 형식. 1 m 격자 → 0.5 m 칸(2배), 문은 가운데 두 칸, 나무를 고르는 0.5 m 칸 넷, 세계 가운데(1 m 격자 22).
+- 길찾기 · 길 따라가기: 8방향 비용 1.414 · 어림 0.414 · A* 3500 · 닿지 않음 1e9 · 1e8, 0.7초 · 1 m마다 다시 찾기, 0.18 m 지난 점, 몸 × 0.9 보임 검사, 0.03 · 0.12 · 0.15 m 닿음, 길이 없을 때 0.6초 포기, 누르고 있으면 0.12초마다 목적지.
+- 검사의 촘촘함: 보임 검사 0.15 m, 화염구 걸음 0.2 m, 대지 끌기 0.2 m, 흐름 40걸음, 나가는 칸 점수의 100배, 빈 자리 찾기 400 · 60번(못 찾으면 북쪽 가운데), 어슬렁 6번.
+- 0으로 나누지 않는 여유(1e-6 · 1e-4 · 1e-3 · 0.01 · 0.1)와 소수 오차 여유(가득 찬 체력 0.01), 나무 체력 바닥 -100(Int8), 한 프레임 바닥 0.016초.
+- 3D 뷰 조각의 sin 해시 상수 12.9898 · 78.233 · 43758.5453, 시험 명령(debug)의 자리.
+- 「없음」 값: 단계가 없으면 1단계(`lv || 1`), 밀림이 없으면 0(`kx || 0`), 판 밖 의뢰가 없을 때 배율 1, 맞은 적이 없으면 무한(`lastHurt`).
 
 ---
 
@@ -142,6 +160,7 @@
 - `sh run.sh rust [포트]` — 2단계 판: `cargo run --release -p wiz-server -- --port … --root .`. 프로그램이 데이터를 검사하고 페이지 · `/ws`를 내주고 브라우저를 `?engine=rust`로 연다. [C]
 - `sh run.sh check` — 층 검사(`tools/check-layers.mjs`) + node 단위 시험(`tests/*.test.mjs`) + 장면 시험(+ 2단계부터 `cargo fmt --check` · `clippy -D warnings` · `cargo test`). 푸시 전 문. [C — vestaryn과 같은 이름]
 - `sh run.sh scene <이름>` — JS 엔진으로 장면을 돌려 사건 목록을 보인다 / 기대값을 만든다. 기대값 파일은 시험 중에 자동으로 고치지 않는다. [vestaryn 8절]
+- 데이터만 바꾸는 시험: `tools/variants.mjs`의 정의를 `node tools/gen-variant-cases.mjs`가 JS로 돌려 `crates/3-run/tests/variant_cases.json`을 뽑고, `tests/variants.test.mjs`(JS) · `crates/3-run/tests/data_variants.rs`(Rust)가 확인한다. 미는 도구는 `tools/runner.mjs` · `crates/3-run/tests/replay/`. [C]
 - 장면 파일 자리: `scenes/<이름>.json` — 맨 위 `why`(기대값의 까닭 한 줄) · `seed` · `meta`(시작 판 밖 값) · `start`(틱 전 명령) · `inputs`(틱별 control · command · observe) · `until` · `record`(기록할 사건 종류) · `expect`. 도구는 `tools/scene.mjs`(엔진만 import, host와 같은 차례로 민다). 첫 장면: overload · steam · flow · night-waves · shop-merge · offense-den. [C]
 
 ---
@@ -171,6 +190,8 @@
 - Tauri 포장(APK), 통로 Tauri 조각 — Tauri 포장을 시작할 때 `Link` 트레이트에 맞춰 더한다([C] — 때는 정하지 않음).
 - 모듈을 크레이트 쌍으로 떼는 때(벤치에서 따로 돌릴 모듈이 생길 때).
 - 성능 재기(폰에서 fps, 메시지 크기).
+- 규칙 수치의 자리 — 내용 파일(spells · enemies · allies …)에 칸으로 나눌지: 그러면 `full.content`가 바뀌어 `run_cases.json`을 다시 뽑아야 한다(9절). 정하지 않음.
+- 개체 데이터에 없는 칸과 0(9절 「원래 데이터 값과 실제 값이 다른 곳」): 동료의 r · speed · atk · range · gold를 `allies.json`에 적을지, 굴의 speed 0 · atk 0을 그대로 둘지. 정하지 않음.
 
 ---
 
@@ -204,4 +225,17 @@
 - 페이지가 엔진을 고르는 길은 주소(`?engine=rust`)뿐이다 — 서버가 내려 주는 표시는 두지 않았다(Rust 서버에서도 주소가 없으면 JS 판이 열려 정적 서빙을 따로 확인할 수 있다). `index.html`은 `host/entry.js`를 띄우고, JS 판일 때만 JS 엔진을 읽는다.
 - 씨앗은 `--seed`, 없으면 현실 시각에서. 판 밖 저장 파일이 망가졌으면 멈춘다(JS는 빈 값으로 시작해 덮어쓴다).
 - 웹소켓 `Origin` 검사: 다른 사이트의 페이지가 `127.0.0.1` 포트에 붙어 명령을 보내지 못하게.
+
+### 규칙 수치를 데이터로 (2026-12-18) — 모두 [C]
+- 문제: 두 엔진에 내용물 수(체력 · 속도 · 피해 · 시간 · 확률 · 강화 공식 · 판단 · 세계 짓기 …)가 맨 수 · 이름 붙은 상수(Rust 약 110개) · `||` 기본값으로 박혀 있었다(대원칙 「틀은 코드, 내용물은 데이터」에 어긋남).
+- 고른 것: 내용물은 새 파일 `data/rules.json`(5절), 겉모습(3D 뷰 조각의 밝기)은 `view/look.json` `surface`, 틀은 코드에 남기고 까닭 한 줄(5절 「틀로 남긴 수」). 경계가 애매한 것은 내용물로(도망 지도 배율 · 시간 배율 빠르기 · 나무 심는 횟수 · 숫자를 띄우지 않는 틱 피해 등).
+- 강화 공식은 식(`100+15*hp` 꼴)으로, 식이 강화 이름을 읽는다 — 코드의 강화 이름 분기(hp · mana · regen · power · town · body)가 빠졌다.
+- 새 파일에 모은 까닭: `full.content`는 데이터 그대로라 기존 파일에 칸을 더하면 full 메시지가 바뀌고, 동작이 같다는 증명인 기대값 파일(`run_cases.json`)을 다시 뽑아야 한다. 버린 것: 기존 파일(spells · enemies · world …)에 칸 더하기(8절에 남김).
+- `full.content`에서 `rules`를 뺀다: 뷰가 읽을 곳이 없다. 버린 것: 함께 보내기(full이 커지고 기대값이 바뀜).
+- `||` 기본값: 값이 늘 있는 곳은 뺐다(`vulnK || 1` · `echoP || 0` · `split || 1` · 폭발 높이 `y || 0.6`, 나무 체력 `hp || 2` — 세계 짓기가 데이터의 체력을 넘긴다). 개체 데이터의 빠진 칸은 `units.missing`(없을 때만 — 0이 적혀 있으면 0). 기대값 파일의 `add_tree` null · 0은 시험 도구가 데이터의 나무 체력으로 바꿔 넘긴다.
+- 원래 데이터 값과 실제 값이 다른 곳(정하지 않음 — 8절):
+  - 굴(enemies.den) speed 0 · atk 0: 예전 코드는 `||`로 3 · 10을 썼고 이제 0을 그대로 읽는다. 굴의 판단(den)은 빠르기 · 공격력을 읽지 않아 동작이 같다(기대값 통과).
+  - 동료(allies) — 마을 사람은 r · speed · atk · range · gold, 궁수는 r · gold, 기사는 r · range · gold가 데이터에 없다. `units.missing`(r 0.22 · speed 3 · atk 10 · range 0 · gold 0)을 쓴다. 실제로 쓰이는 것은 r(몸 반지름 0.22)뿐이다(마을 사람의 공격력은 세울 때 난수로 덮어쓰고, 빠르기 · 사거리 · 금화는 그 판단이 읽지 않는다).
+  - 대지(spells.earth) cost 3: 돌 하나 · 블록 하나의 마나는 `rules.spells.earth.raise_cost` 3 · `break_cost` 2이고, 마나 값(cost)과 마나 줄임 룬은 대지에 걸리지 않는다(예전과 같음).
+- 확인: 기대값 파일(run_cases · world_cases · view3d_cases · base · scenes)을 고치지 않은 채 `sh run.sh check` 통과. JS 도구로 다시 뽑은 run_cases · world_cases · view3d_cases가 `_why` 줄 말고 같다. 데이터만 바꾸는 시험(`tools/variants.mjs` — 강화 공식 · 화염구 빠르기 · 오펜스 장비 확률 · 나무 수 · 몸 회로 열림 식)에서 결과가 바뀌고 두 엔진이 같다(`tests/variants.test.mjs` · `crates/3-run/tests/data_variants.rs`, 기대값 `variant_cases.json`).
 
