@@ -31,6 +31,7 @@ export function control(G, ctl, dt) {
   const K = G.ctl, W = G.wiz, pl = G.player;
   if (ctl) {
     if (ctl.first) { K.first = true; K.down = ctl.down || ctl.aim; K.downMode = ctl.downMode || ctl.mode; K.downArmed = ctl.downArmed ?? ctl.armed; K.moveT = 0; W.castDone = false; }
+    if (ctl.armed !== K.cur.armed) W.pend = null; // 다른 마법을 고르면 기다리던 시전은 버린다
     if (K.pressed && !ctl.press && !ctl.first) endPress(G);
     K.pressed = !!ctl.press; K.cur = { ...IDLE, ...ctl, first: false };
   }

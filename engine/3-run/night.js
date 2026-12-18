@@ -61,4 +61,5 @@ export function nightEnd(G) {
   if (run.day >= run.M.days) { endRun(G, true); return; }
   showDayEnd(G);
 }
-export function setPhase(G, ph) { G.run.phase = ph; G.dirty.screen = true; if (ph === 'fight') G.userPause = false; }
+/** 화면 단계를 바꾼다. 싸움으로 들어올 때만 멈춤 창 상태를 푼다(이미 싸우는 중이면 그대로 — 하는 법 창을 연 채 첫 웨이브가 열려도 멈춰 있게) */
+export function setPhase(G, ph) { if (ph === 'fight' && G.run.phase !== 'fight') G.userPause = false; G.run.phase = ph; G.dirty.screen = true; }

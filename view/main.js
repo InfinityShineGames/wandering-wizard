@@ -525,7 +525,7 @@ const hideAll = () => { for (const o of OVLS) show(o, false); };
 function openHelp() { setViewPause(true); show('intro', true); }
 $('help').onclick = openHelp; $('help2').onclick = openHelp;
 $('go').onclick = () => { audioOn(); show('intro', false); setViewPause(false); };
-$('rebuild').onclick = () => { show('intro', false); cmd({ cmd: 'to_map' }); };
+$('rebuild').onclick = () => { show('intro', false); viewPause = false; cmd({ cmd: 'to_map' }); };
 const MISSIONS = () => CHAPTERS[0].missions;
 let selM = 0;
 function enterMap() { armed = -1; locked = false; renderBar(); renderBuildHud(); hideAll(); selM = Math.min(META_.done || 0, MISSIONS().length - 1); lobbyWorld(); show('map', true); renderMap(); }
@@ -867,7 +867,7 @@ function applyScreen() {
   const S = SCREEN, key = S.name + '|' + (S.kind || '') + '|' + (S.day || '') + '|' + (S.wave || '');
   const entered = key !== screenKey; screenKey = key;
   if (S.name === 'map') { if (entered) enterMap(); else if (!$('shop').classList.contains('hide')) renderShop(); return; }
-  if (S.name === 'fight') { if (entered) { hideAll(); show('map', false); renderBar(); renderBuildHud(); } return; }
+  if (S.name === 'fight') { if (entered) { hideAll(); show('map', false); show('intro', false); show('sett', false); viewPause = false; renderBar(); renderBuildHud(); } return; }
   if (S.name === 'shop') { if (entered) { hideAll(); show('map', false); selP = 0; selS = null; } renderShopW(); if (entered) show('shopw', true); return; }
   if (S.name === 'dayend') { if (entered) { hideAll(); relPick = null; relSel = -1; $('dayh').textContent = `${S.day}일째 밤을 지켜냈다`; } renderDayEnd(); if (entered) show('dayend', true); return; }
   if (S.name === 'pick') { if (entered) { hideAll(); renderPick(); show('pick', true); } return; }
