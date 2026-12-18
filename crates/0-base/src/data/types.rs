@@ -175,6 +175,8 @@ pub struct Spell {
     pub desc: Option<String>,
     /// 능력치 이름 → 식(`lv`를 읽는다).
     pub stats: Named<Formula>,
+    /// 세우는 블록의 재질 번호(대지 — `world.json`의 재질).
+    pub mat: Option<u8>,
 }
 
 /// `enemies.json` — 적.
@@ -211,6 +213,12 @@ pub struct Enemy {
     /// 보스인가.
     #[serde(default)]
     pub boss: bool,
+    /// 내보내는 적(굴 — 이 적의 이름).
+    pub spawn: Option<String>,
+    /// 내보내는 간격(초).
+    pub spawn_every: Option<f64>,
+    /// 둘레에 둘 수 있는 새끼 수의 최대(`lv`를 읽는다).
+    pub spawn_cap: Option<Formula>,
 }
 
 /// `allies.json` — 동료.
@@ -241,6 +249,22 @@ pub struct Ally {
     pub unlock: Option<u32>,
     /// 설명.
     pub desc: Option<String>,
+    /// 몸 반지름(없으면 코드의 기본값 — JS `D.r || 0.22`).
+    pub r: Option<f64>,
+    /// 쓰러뜨리면 주는 금화.
+    pub gold: Option<u32>,
+    /// 움직이지 않는가.
+    #[serde(default)]
+    pub fixed: bool,
+    /// 보스인가.
+    #[serde(default)]
+    pub boss: bool,
+    /// 내보내는 적.
+    pub spawn: Option<String>,
+    /// 내보내는 간격(초).
+    pub spawn_every: Option<f64>,
+    /// 새끼 수의 최대(`lv`).
+    pub spawn_cap: Option<Formula>,
 }
 
 /// `meta.json` — 판 밖 강화와 시작 장비.
@@ -250,6 +274,20 @@ pub struct MetaFile {
     pub upgrades: Vec<Upgrade>,
     /// 처음 가진 장비 이름들.
     pub start_equip: Vec<String>,
+    /// 처음 장착(마법 네 쪽 · 동료 · 장비 네 쪽).
+    pub start_load: StartLoad,
+}
+
+/// 처음 장착.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct StartLoad {
+    /// 쪽 → 마법 이름(빈 쪽은 null).
+    pub spells: Named<Option<String>>,
+    /// 동료(없으면 null).
+    #[serde(default)]
+    pub ally: Option<String>,
+    /// 쪽 → 장비 이름(빈 쪽은 null).
+    pub equip: Named<Option<String>>,
 }
 
 /// 판 밖 강화 하나.
@@ -274,6 +312,19 @@ pub struct MissionsFile {
     pub chapters: Vec<Chapter>,
     /// 밤의 웨이브 규칙.
     pub night: NightRule,
+    /// 오펜스(늑대 굴 치기)의 세계.
+    pub offense: Offense,
+}
+
+/// 오펜스 — 굴과 지키는 적.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Offense {
+    /// 굴(적 이름).
+    pub lair: String,
+    /// 굴을 지키는 적 이름.
+    pub guards: String,
+    /// 지키는 적 수.
+    pub guard_count: u32,
 }
 
 /// 장 하나.
@@ -322,6 +373,8 @@ pub struct NightRule {
     pub weak_k: f64,
     /// 웨이브마다 나오는 적.
     pub spawns: Vec<Spawn>,
+    /// 지키는 마을 사람(동료 이름).
+    pub townsfolk: String,
 }
 
 /// 웨이브에 나오는 적 하나의 규칙.
@@ -342,6 +395,17 @@ pub struct ReactionsFile {
     pub reactions: Vec<Reaction>,
     /// 마법 종류 → 표식 이름 → 값.
     pub status: Named<Named<StatusParams>>,
+    /// 룬 · ★칸의 「불탐」이 붙일 때 쓰는 불탐 값(마법에 제 불탐이 없을 때).
+    pub burn: BurnParams,
+}
+
+/// 불탐 값.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct BurnParams {
+    /// 시간(초).
+    pub t: f64,
+    /// 초당 피해.
+    pub dps: f64,
 }
 
 /// 반응 하나.
@@ -536,4 +600,6 @@ pub struct Activity {
     pub name: String,
     /// 설명.
     pub desc: String,
+    /// 활동 종류(틀 `frame::ACTIVITY_KINDS`).
+    pub kind: String,
 }

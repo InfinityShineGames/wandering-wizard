@@ -1,0 +1,21 @@
+[package]
+name = "wiz-rules"
+description = "2층(규칙) — 마법 · 상태 · 반응 · 유물 · 판 · 피해 · 판단 · 조작(+ 내용 세우기 · 개체 세우기 · 판 안 셈)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "wiz_rules"
+
+[dependencies]
+wiz-base = { path = "../0-base" }
+wiz-world = { path = "../1-world" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+
+[lints]
+workspace = true

@@ -603,14 +603,6 @@ fn js_max(xs: &[f64]) -> f64 {
     r
 }
 
-/// JS `Math.pow` — C의 pow와 다른 자리(지수 NaN, ±1의 무한 거듭제곱)는 NaN.
-fn js_pow(x: f64, y: f64) -> f64 {
-    if y.is_nan() || (x.abs() == 1.0 && y.is_infinite()) {
-        return f64::NAN;
-    }
-    x.powf(y)
-}
-
 /// 트리 하나를 계산한다(JS `evaluate`와 같은 차례 — 왼쪽 먼저, 인수는 앞에서부터).
 fn eval_node<E: Env + ?Sized>(n: &Node, env: &E) -> Result<Value, EvalError> {
     Ok(match n {
@@ -635,7 +627,7 @@ fn eval_node<E: Env + ?Sized>(n: &Node, env: &E) -> Result<Value, EvalError> {
                 Func::Ceil => xs[0].ceil(),
                 Func::Round => (xs[0] + 0.5).floor(),
                 Func::Abs => xs[0].abs(),
-                Func::Pow => js_pow(xs[0], xs[1]),
+                Func::Pow => crate::math::pow(xs[0], xs[1]),
                 Func::If => unreachable!("if는 위에서 계산한다"),
             })
         }
