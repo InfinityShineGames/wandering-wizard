@@ -4,6 +4,8 @@ import * as fxBoom from '../pixelfx/fx/explosions/small-explosion.js';
 import * as fxZap from '../pixelfx/fx/lightning/zap-hit.js';
 import * as fxPoof from '../pixelfx/fx/spawn/poof.js';
 import {SPELLS,SPELL_MAX,ENEMIES,ALLIES,META,CHAPTERS,augmentPool} from './data.js';
+import {applySkin} from './skin.js';
+applySkin(new URLSearchParams(location.search).get('skin')||'stone');
 {
 const C=.5,G=88,WM=44,TP=32,S2=Math.SQRT1_2,PI=Math.PI,UP=new THREE.Vector3(0,1,0);
 const $=id=>document.getElementById(id);
@@ -21,7 +23,7 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.BasicShadowMap;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x26331d);
 let W=1,H=1,zoom=1;
 const cam=new THREE.OrthographicCamera(-10,10,10,-10,.1,200);
-const camOff=new THREE.Vector3(18,22,18),camT=new THREE.Vector3(WM/2,0,WM/2);
+const camOff=new THREE.Vector3(18,22,18),camT=new THREE.Vector3(WM/2,0,WM/2),camBias=new THREE.Vector3();
 const blitScene=new THREE.Scene(),blitCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),blitMat=new THREE.MeshBasicMaterial({toneMapped:false});blitScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),blitMat));
 function resize(){W=innerWidth;H=innerHeight;renderer.setPixelRatio(DPR);renderer.setSize(W,H,false);ov.width=W*DPR;ov.height=H*DPR;
  const a=W/H,vh=(a<1?9.5:7)/zoom,dw=Math.round(W*DPR),dh=Math.round(H*DPR);let asp=a;VW=W;VH=H;
@@ -474,10 +476,29 @@ function openHelp(){paused=true;show('intro',true)}
 $('help').onclick=openHelp;$('help2').onclick=openHelp;
 $('go').onclick=()=>{audioOn();show('intro',false);if(run&&run.phase==='fight')paused=false};
 $('rebuild').onclick=()=>{show('intro',false);toMap()};
-function toMap(){paused=true;run=null;armed=-1;renderBar();show('pick',false);show('over',false);show('shop',false);show('map',true);renderMap()}
-function renderMap(){const ch=CHAPTERS[0];$('mgold').textContent=meta.gold;$('chap').textContent=`1장 · ${ch.name}`;
- $('stages').innerHTML=Array.from({length:ch.count},(_,i)=>{const n=i+1,ok=n<=meta.best+1,done=n<=meta.best;return `<button data-n="${n}" ${ok?'':'disabled'} class="${done?'done':ok?'next':''}">1-${n}${n%5===0?'<small>보스</small>':''}${done?'<small>클리어</small>':''}</button>`}).join('')}
-$('stages').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){audioOn();startStage(+b.dataset.n)}});
+function toMap(){paused=true;run=null;armed=-1;renderBar();show('pick',false);show('over',false);show('shop',false);show('sett',false);lobbyWorld();show('map',true);selStage=0;renderMap()}
+// 메인화면: 가운데에 마을과 마법사를 세워 둔다. 화면 아래가 UI로 덮이므로 카메라를 조금 내려 마법사가 위쪽 빈 곳에 오게 한다.
+function lobbyWorld(){clearWorld();paintGround();buildWorld();player=spawn('wizard',22.5,22.5,null,true);
+ let c=0;for(let t=0;t<300&&c<6;t++){const x=19+R()*7,z=19+R()*7;if(solidAt(x,z))continue;const e=spawn('villager',x,z,null,true);collide(e);c++}
+ rebuildVox();lobbyBias();camT.set(player.x+camBias.x,0,player.z+camBias.z);cam.position.copy(camT).add(camOff);cam.lookAt(camT)}
+function lobbyBias(){const portrait=innerWidth<innerHeight;camBias.set(portrait?1.6:1,0,portrait?1.6:1)}
+let selStage=0; // 0이면 아직 깨지 않은 첫 스테이지를 고른다
+const PI_=(v)=>`<i class="pi" style="--i:var(--i-${v})"></i>`;
+function canBuy(){for(const u of META){const l=meta.lv[u.id]||0;if(l<u.max&&meta.gold>=u.cost(l))return true}
+ for(const s of [...Object.entries(SPELLS),...Object.entries(ALLIES)])if(s[1].unlock&&!meta.unl[s[0]]&&meta.gold>=s[1].unlock)return true;return false}
+function renderMap(){const ch=CHAPTERS[0],top=Math.min(ch.count,meta.best+1);if(selStage>top||selStage<1)selStage=top;
+ $('mgold').textContent=meta.gold;$('chap').innerHTML=`1장 · ${ch.name}<small>${Math.min(meta.best,ch.count)}/${ch.count}</small>`;$('shopdot').classList.toggle('on',canBuy());
+ $('stages').innerHTML=Array.from({length:ch.count},(_,i)=>{const n=i+1,ok=n<=top,done=n<=meta.best,boss=n%5===0;
+  return `<button data-n="${n}" ${ok?'':'disabled'} class="${done?'done':''}${n===selStage?' sel':''}" aria-label="스테이지 1-${n}${boss?' 보스':''}${done?' 클리어':ok?'':' 잠김'}">${ok?n:PI_('lock')}${boss&&ok?'<small class="boss">보스</small>':done?PI_('check'):ok?'<small>도전</small>':''}</button>`}).join('');
+ updPlay();centerSel(false)}
+function updPlay(){$('playn').textContent=`1-${selStage}${selStage%5===0?' 보스':''}`}
+function centerSel(smooth){const b=$('stages').querySelector('.sel');if(b)b.scrollIntoView({inline:'center',block:'nearest',behavior:smooth?'smooth':'auto'})}
+$('stages').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;audioOn();selStage=+b.dataset.n;
+ for(const x of $('stages').children)x.classList.toggle('sel',x===b);updPlay();centerSel(true);sfx('cast')});
+$('playb').onclick=()=>{audioOn();startStage(selStage)};
+$('setb').onclick=()=>{updSett();show('sett',true)};$('settx').onclick=()=>show('sett',false);
+function updSett(){$('s-snd').textContent=muted?'소리 끔':'소리 켬';$('s-snd').classList.toggle('on',!muted);$('s-pix').textContent=pixelMode?'픽셀 켬':'픽셀 끔';$('s-pix').classList.toggle('on',pixelMode)}
+$('s-snd').onclick=()=>{$('snd').click();updSett()};$('s-pix').onclick=()=>{$('pixb').click();updSett()};$('s-fs').onclick=()=>fullscreen();
 $('shopb').onclick=()=>{renderShop();show('shop',true)};$('shopx').onclick=()=>{show('shop',false);renderMap()};
 function unlockRow(id,name,desc,cost){const has=meta.unl[id];return `<div class="row2"><div><b>${name}</b><small>${desc}${has?'':' — 해금하면 증강 카드로 나온다'}</small></div><button data-unl="${id}" data-c="${cost}" ${has||meta.gold<cost?'disabled':''}>${has?'해금됨':cost+' 금화'}</button></div>`}
 function renderShop(){$('sgold').textContent=meta.gold;const rows=['<h3>영구 강화</h3>'];
@@ -490,7 +511,7 @@ $('shoplist').addEventListener('click',e=>{const b=e.target.closest('button');if
  else{const c=+b.dataset.c;if(meta.gold>=c){meta.gold-=c;meta.unl[b.dataset.unl]=true}}saveMeta();sfx('summon');renderShop()});
 function startStage(n){const def=CHAPTERS[0].stage(n);
  run={n,def,wave:-1,phase:'fight',queue:[],spawnT:0,spells:{fire:1},order:['fire'],maxMana:100+15*(meta.lv.mana||0),regen:1+.12*(meta.lv.regen||0),power:1+.08*(meta.lv.power||0),hpMul:1+.06*(n-1),gold:0,kills:0,cards:[]};
- newWorld();mana=run.maxMana;renderBar();show('map',false);show('shop',false);show('over',false);paused=false;startWave(0)}
+ camBias.set(0,0,0);newWorld();mana=run.maxMana;renderBar();show('map',false);show('sett',false);show('shop',false);show('over',false);paused=false;startWave(0)}
 const SIDE={n:'북',e:'동',s:'남',w:'서'};
 function startWave(i){run.wave=i;run.phase='fight';const w=run.def.waves[i],q=[];for(const [type,cnt] of w.list)for(let k=0;k<cnt;k++)q.push(type);
  for(let k=q.length-1;k>0;k--){const j=R()*(k+1)|0;[q[k],q[j]]=[q[j],q[k]]}run.queue=q.map(t=>[t,w.from]);run.spawnT=.5;toast(`웨이브 ${i+1} · ${SIDE[w.from]}쪽 숲에서 온다`)}
@@ -583,15 +604,15 @@ function drawOverlay(){og.setTransform(DPR,0,0,DPR,0,0);og.clearRect(0,0,W,H);og
  og.globalAlpha=1}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;
  let sdt=0;if(!paused){input(dt);sdt=dt*ts;step(sdt)}animate(sdt);updHud(dt);
- if(player){camT.x+=(player.x-camT.x)*Math.min(1,dt*6);camT.z+=(player.z-camT.z)*Math.min(1,dt*6)}
+ if(player){camT.x+=(player.x+camBias.x-camT.x)*Math.min(1,dt*6);camT.z+=(player.z+camBias.z-camT.z)*Math.min(1,dt*6)}
  cam.position.copy(camT).add(camOff);if(shakeT>0&&sdt>0){shakeT-=sdt;const a=shakeA*shakeT/.3;cam.position.x+=(R()-.5)*a;cam.position.y+=(R()-.5)*a;cam.position.z+=(R()-.5)*a}else if(shakeT<=0)shakeA=0;cam.lookAt(camT);
  sun.position.set(camT.x-12,24,camT.z+5);sun.target.position.copy(camT);
  if(pixelMode&&rt){renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(blitScene,blitCam)}else renderer.render(scene,cam);drawOverlay()}
 
-addEventListener('resize',resize);resize();
+addEventListener('resize',()=>{resize();if(!run&&player){lobbyBias();centerSel(false)}});resize();
 const hot=window.claude&&window.claude.hot;
 try{hot&&hot.snapshot&&hot.snapshot(snap)}catch(e){}
 function boot(d){if(d&&d.v===3&&d.meta&&(d.meta.best>meta.best||d.meta.gold>meta.gold))meta=Object.assign(meta,d.meta);
- clearWorld();paintGround();buildWorld();rebuildVox();toMap();requestAnimationFrame(t=>{last=t;frame(t)})}
+ toMap();requestAnimationFrame(t=>{last=t;frame(t)})}
 if(hot&&hot.ready)hot.ready(boot);else boot((hot&&hot.data)||{});
 }

@@ -96,12 +96,6 @@ kbd{font:12px "Do Hyeon",sans-serif;padding:1px 6px;border-radius:5px;background
 .mtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 12px;font:18px "Do Hyeon",sans-serif;color:var(--dim)}
 .mtop h2{margin:0}
 .gold{color:#f2d26a}.gold b{color:#fff2b0}
-#stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:6px}
-#stages button{height:62px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);font:20px/1 "Do Hyeon",sans-serif;display:grid;place-items:center;align-content:center;gap:3px}
-#stages button small{font:11px "Do Hyeon",sans-serif;color:var(--dim)}
-#stages button.next{border-color:var(--fire);background:rgba(255,122,47,.14)}
-#stages button.done{background:rgba(142,224,122,.1);border-color:rgba(142,224,122,.4)}
-#stages button:disabled{opacity:.35}
 #shoplist{max-height:min(60vh,520px);overflow:auto;margin-bottom:12px}
 #shoplist h3{font:17px "Do Hyeon",sans-serif;color:var(--dim);margin:10px 0 6px}
 .row2{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
@@ -114,8 +108,75 @@ kbd{font:12px "Do Hyeon",sans-serif;padding:1px 6px;border-radius:5px;background
 #cards svg{width:34px;height:34px;fill:var(--c)}
 #cards b{font:20px "Do Hyeon",sans-serif;color:var(--c)}
 #cards span{font-size:13px;color:var(--dim)}
-#hud.off #stat,#hud.off #bar,#hud.off #wait,#hud.off #frz{display:none}
-@media (max-width:480px){#stages{grid-template-columns:repeat(4,minmax(0,1fr))}#cards{grid-template-columns:1fr}}
+#hud.off #stat,#hud.off #bar,#hud.off #wait,#hud.off #frz,#hud.off #tools{display:none}
+@media (max-width:480px){#cards{grid-template-columns:1fr}}
+</style>
+<style>
+/* ---------- 메인화면(로비): 고정 화면, 앵커 배치. 가운데는 마을 장면이 보이도록 비운다 ----------
+   재질은 game/skin.js가 픽셀 틀·아이콘을 그려 --f-*, --i-* 변수로 건넨다. --px는 픽셀 배율(정수). */
+@font-face{font-family:Galmuri11;src:url(fonts/Galmuri11.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Galmuri11;font-weight:700;src:url(fonts/Galmuri11-Bold.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Galmuri14;src:url(fonts/Galmuri14.woff2) format('woff2');font-display:swap}
+#map{--sl:max(12px,env(safe-area-inset-left));--sr:max(12px,env(safe-area-inset-right));--st:max(12px,env(safe-area-inset-top));--sb:max(14px,env(safe-area-inset-bottom));
+ --px:3;--b:calc(4px*var(--px));--chip:72px;--gold2:#fff2b0;--clear:#8ee07a;--shadow:2px 2px 0 #0b0806;
+ position:absolute;inset:0;z-index:0;/* 자기 쌓임 맥락: 안의 z-index가 강화·설정·도움말 창 위로 올라가지 않게 */
+ pointer-events:none;overflow:hidden;font-family:Galmuri11,"Noto Sans KR",sans-serif;-webkit-font-smoothing:none}
+#map.hide{display:none}
+#map>*{pointer-events:auto}
+/* 글자가 장면 위에서 읽히도록 위·아래 가장자리만 어둡게. 가운데는 건드리지 않는다 */
+#map::before,#map::after{content:"";position:absolute;left:0;right:0;pointer-events:none}
+#map::before{top:0;height:20%;background:linear-gradient(rgba(8,10,14,.5),rgba(8,10,14,0))}
+#map::after{bottom:0;height:36%;background:linear-gradient(rgba(8,10,14,0),rgba(8,10,14,.75))}
+/* 픽셀 틀: 12px 그림을 9칸으로 나눠 모서리는 그대로, 변은 반복 */
+.fx,.ib,.gchip,#stages button,#playb,.sheet,.sheet .row button,.sheet .close{border-style:solid;border-color:transparent;border-width:var(--b);
+ border-image:var(--f-panel) 4 fill / var(--b) round;image-rendering:pixelated;background:none;border-radius:0;box-shadow:none}
+/* 픽셀 그림자 턱: 아래로 한 단 두께를 줘서 누를 수 있는 물건처럼 */
+.ib,.gchip{filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+#stages button{filter:drop-shadow(0 4px 0 rgba(0,0,0,.55))}
+#playb{filter:drop-shadow(0 6px 0 #5a1d06)}
+.pi{display:block;width:calc(9px*var(--px));height:calc(9px*var(--px));background:var(--i) center/100% 100% no-repeat;image-rendering:pixelated;flex:none}
+.lb-top{position:absolute;z-index:1;left:var(--sl);right:var(--sr);top:var(--st);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lb-side{position:absolute;z-index:1;left:var(--sl);top:calc(var(--st) + 72px);display:flex;flex-direction:column;gap:8px}
+.ib{position:relative;width:64px;min-height:64px;display:grid;place-items:center;align-content:center;gap:4px;padding:0;color:var(--ui-ink)}
+.ib span{font:11px/1 Galmuri11,sans-serif;color:var(--ui-ink);white-space:nowrap}
+.ib .dot{position:absolute;right:calc(-1*var(--b) - 3px);top:calc(-1*var(--b) - 3px);width:12px;height:12px;background:var(--hp);box-shadow:0 0 0 3px #16080a;display:none}
+.ib .dot.on{display:block}
+.gchip{height:60px;display:flex;align-items:center;gap:8px;padding:0 6px 0 2px}
+.gchip b{font:22px/1 Galmuri11,sans-serif;font-weight:700;color:var(--gold2);text-shadow:var(--shadow)}
+.lb-bottom{position:absolute;z-index:1;left:var(--sl);right:var(--sr);bottom:var(--sb);display:flex;flex-direction:column;align-items:center;gap:8px}
+.lb-chap{font:22px/1 Galmuri11,sans-serif;font-weight:700;color:#f6ead2;text-shadow:var(--shadow)}
+.lb-chap small{font:11px Galmuri11,sans-serif;font-weight:400;color:#d8ccb4;margin-left:8px;text-shadow:var(--shadow)}
+.lb-row{width:min(580px,100%);display:flex;flex-direction:column;gap:10px}
+/* 스테이지 띠: 화면이 아니라 이 띠만 옆으로 밀린다 */
+#stages{display:flex;gap:6px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;scroll-snap-type:x mandatory;scrollbar-width:none;padding:8px 0 4px;
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+#stages::-webkit-scrollbar{display:none}
+/* 양끝 빈칸: 첫·마지막 칩도 가운데로 올 수 있게. 패딩 대신 칸으로 두어야 가로 화면에서 띠가 버튼을 밀어내지 않는다 */
+#stages::before,#stages::after{content:"";flex:none;width:calc(50% - var(--chip)/2 - 6px)}
+#stages button{flex:none;scroll-snap-align:center;position:relative;width:var(--chip);height:var(--chip);padding:0;border-image-source:var(--f-chip);
+ display:grid;place-items:center;align-content:center;gap:3px;color:var(--ui-ink);font:22px/1 Galmuri11,sans-serif;font-weight:700;transition:transform .12s}
+#stages button small{font:11px/1 Galmuri11,sans-serif;font-weight:400;color:var(--ui-dim)}
+#stages button .boss{color:#ff6a4d}
+#stages button .pi{--px:2}
+#stages button:disabled{opacity:.55}
+#stages button.sel{border-image-source:var(--f-sel);transform:translateY(-6px)}
+#playb{height:76px;padding:0;border-image-source:var(--f-play);display:flex;align-items:center;justify-content:center;gap:12px;color:#2a0f04}
+#playb span{font:28px/1 Galmuri14,sans-serif}
+#playb b{font:22px/1 Galmuri11,sans-serif;font-weight:700;padding:4px 8px;background:rgba(42,15,4,.18)}
+#playb:active{transform:translateY(2px)}
+/* 가로 화면: 세로 공간이 좁으니 띠와 출격을 한 줄에 */
+@media (orientation:landscape) and (max-height:540px){
+ #map::after{height:46%}
+ .lb-side{top:calc(var(--st) + 68px)}
+ .lb-row{width:min(800px,100%);flex-direction:row;align-items:center}
+ #stages{flex:1}
+ #playb{flex:none;width:210px}
+}
+#sett .card.sheet{width:min(360px,100%);padding:6px 8px 8px;color:var(--ui-ink);font-family:Galmuri11,sans-serif}
+.sheet h2{font:28px/1 Galmuri14,sans-serif!important;color:var(--ui-ink)!important;margin:6px 0 12px!important}
+.sheet .row button{height:60px;padding:0;border-image-source:var(--f-chip);color:var(--ui-ink);font:16px Galmuri11,sans-serif}
+.sheet .row button.on{border-image-source:var(--f-sel)}
+.sheet .close{width:100%;height:60px;margin-top:10px;padding:0;border-image-source:var(--f-chip);color:var(--ui-ink);font:16px Galmuri11,sans-serif}
 </style>
 <div id="intro" class="ovl hide">
  <div class="card">
@@ -131,15 +192,32 @@ kbd{font:12px "Do Hyeon",sans-serif;padding:1px 6px;border-radius:5px;background
   </div>
   <p style="font-size:13px;margin:0 0 10px">폭발·번개·연기 이펙트: <a href="https://github.com/patch-gg/pixelfx" style="color:var(--zap)">pixelfx</a> (MIT, 일부는 Sprite Fusion · Hugo Duprez 코드). 캐릭터: <a href="https://github.com/mankidev/3dixel" style="color:var(--zap)">3dixel</a> 방식의 블록 모델.</p>
   <button class="big" id="go">닫기</button>
-  <div class="row"><button id="rebuild">지도로</button><button id="fs2">전체 화면</button></div>
+  <div class="row"><button id="rebuild">메인으로</button><button id="fs2">전체 화면</button></div>
  </div>
 </div>
-<div id="map" class="ovl">
- <div class="card mapc">
-  <h1>늑대 마을의 마법사</h1>
-  <div class="mtop"><span id="chap">1장</span><span class="gold">금화 <b id="mgold">0</b></span></div>
-  <div id="stages"></div>
-  <div class="row"><button id="shopb">강화 · 해금</button><button id="help2">하는 법</button></div>
+<div id="map">
+ <div class="lb-top">
+  <button id="setb" class="ib" aria-label="설정"><i class="pi" style="--i:var(--i-gear)"></i></button>
+  <div class="gchip" aria-label="금화"><i class="pi" style="--i:var(--i-coin)"></i><b id="mgold">0</b></div>
+ </div>
+ <div class="lb-side">
+  <button id="shopb" class="ib" aria-label="강화와 해금"><i class="pi" style="--i:var(--i-up)"></i><span>강화</span><i class="dot" id="shopdot"></i></button>
+  <button id="help2" class="ib" aria-label="하는 법"><i class="pi" style="--i:var(--i-book)"></i><span>하는 법</span></button>
+ </div>
+ <div class="lb-bottom">
+  <div class="lb-chap" id="chap">1장 · 늑대 숲</div>
+  <div class="lb-row">
+   <div id="stages" aria-label="스테이지"></div>
+   <button id="playb"><span>출격</span><b id="playn">1-1</b></button>
+  </div>
+ </div>
+</div>
+<div id="sett" class="ovl hide">
+ <div class="card sheet">
+  <h2>설정</h2>
+  <div class="row"><button id="s-snd">소리</button><button id="s-pix">픽셀</button></div>
+  <div class="row"><button id="s-fs">전체 화면</button></div>
+  <button class="close" id="settx">닫기</button>
  </div>
 </div>
 <div id="shop" class="ovl hide">
@@ -160,7 +238,7 @@ kbd{font:12px "Do Hyeon",sans-serif;padding:1px 6px;border-radius:5px;background
   <h2 id="overh">마법사가 쓰러졌다</h2>
   <p id="overtxt"></p>
   <button class="big" id="again">다시 도전</button>
-  <div class="row"><button id="tomap">지도로</button></div>
+  <div class="row"><button id="tomap">메인으로</button></div>
  </div>
 </div>
 </div>
