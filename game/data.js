@@ -96,6 +96,7 @@ export const SKINS = {
 
 /**
  * 장과 의뢰. 의뢰 하나 = 런 하나 = 마을 하나. days일 동안 지키고, 마지막 날 밤에는 우두머리가 온다.
+ * look은 메인화면 길가에서 보이는 마을의 겉모습(oak·reed·bridge·mushroom·fog·frost, main.js lobbyVillage).
  * lv는 의뢰의 세기, boar는 멧돼지가 나오는지, villagers는 마을 사람 수, reward는 끝까지 지켰을 때 받는 판 밖 금화.
  * night(M, d, weak)은 d일째(1부터) 밤의 디펜스: 웨이브 목록. weak이면(그 전 낮에 오펜스를 했으면) 무리가 30% 줄어든다.
  */
@@ -103,12 +104,12 @@ export const CHAPTERS = [
   {
     name: '늑대 숲', skin: 'wood',
     missions: [
-      { name: '참나무 마을', days: 5, lv: 1, villagers: 6, reward: 60 },
-      { name: '갈대 마을', days: 5, lv: 2, villagers: 6, boar: true, reward: 80 },
-      { name: '돌다리 마을', days: 5, lv: 3, villagers: 7, boar: true, reward: 100 },
-      { name: '버섯 마을', days: 5, lv: 4, villagers: 7, boar: true, reward: 120 },
-      { name: '안개 마을', days: 5, lv: 5, villagers: 8, boar: true, reward: 150 },
-      { name: '서리 마을', days: 5, lv: 6, villagers: 8, boar: true, reward: 180 },
+      { name: '참나무 마을', look: 'oak', days: 5, lv: 1, villagers: 6, reward: 60 },
+      { name: '갈대 마을', look: 'reed', days: 5, lv: 2, villagers: 6, boar: true, reward: 80 },
+      { name: '돌다리 마을', look: 'bridge', days: 5, lv: 3, villagers: 7, boar: true, reward: 100 },
+      { name: '버섯 마을', look: 'mushroom', days: 5, lv: 4, villagers: 7, boar: true, reward: 120 },
+      { name: '안개 마을', look: 'fog', days: 5, lv: 5, villagers: 8, boar: true, reward: 150 },
+      { name: '서리 마을', look: 'frost', days: 5, lv: 6, villagers: 8, boar: true, reward: 180 },
     ],
     night(M, d, weak) {
       const waves = [], W = 2 + (d >= 3 ? 1 : 0), k = weak ? 0.7 : 1, last = d === M.days;
