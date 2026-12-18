@@ -540,8 +540,8 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
 </div>
 
 <script src="vendor/three.min.js"></script>
-<!-- host(1단계: 같은 페이지 안의 엔진 진입점)가 통로를 열고, 뷰는 그 통로로만 엔진과 말한다 -->
-<script type="module" src="host/page.js"></script>
+<!-- host가 통로를 열고(기본: 같은 페이지 안의 JS 엔진, ?engine=rust: Rust 프로그램의 웹소켓), 뷰는 그 통로로만 엔진과 말한다 -->
+<script type="module" src="host/entry.js"></script>
 <script type="module" src="view/main.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-// host(1단계) — 같은 페이지 안의 엔진 진입점. 데이터 파일 읽기 · 판 밖 저장(localStorage) · 시계(60틱, 시간 배율) · 메시지 보내기.
-// 2단계에서는 이 자리를 Rust 게임 프로그램(4-server)이 맡고, 통로가 웹소켓으로 바뀐다. 뷰는 그대로다.
+// host(1단계) — 같은 페이지 안의 JS 엔진 진입점(host/entry.js가 기본으로 고른다). 데이터 파일 읽기 · 판 밖 저장(localStorage) · 시계(60틱, 시간 배율) · 메시지 보내기.
+// Rust 판(?engine=rust)에서는 이 자리를 Rust 게임 프로그램(crates/4-server)이 맡고, 통로가 웹소켓(host/ws.js)으로 바뀐다. 뷰는 그대로다.
 import { createGame } from '../engine/3-run/game.js';
 import { FILES } from '../engine/2-rules/content.js';
 import { Clock } from '../engine/0-base/clock.js';
@@ -12,7 +12,7 @@ const saveMeta = (m) => { try { localStorage.setItem(SAVE, JSON.stringify(m)); }
 const get = async (p) => { const r = await fetch(new URL(p, import.meta.url)); if (!r.ok) throw new Error(`${p} 읽기 실패 (${r.status})`); return r.json(); };
 const q = new URLSearchParams(location.search);
 
-async function boot() {
+export async function boot() {
   const files = await Promise.all(FILES.map((f) => get(`../data/${f}.json`)));
   const data = Object.fromEntries(FILES.map((f, i) => [f, files[i]]));
   const seed = q.has('seed') ? +q.get('seed') >>> 0 : (Math.random() * 4294967296) >>> 0;
@@ -54,5 +54,3 @@ async function boot() {
   }
   return viewEnd;
 }
-// 뷰는 window.__wwLink(통로의 뷰 쪽 끝을 주는 약속)만 안다.
-window.__wwLink = boot();

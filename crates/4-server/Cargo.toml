@@ -1,0 +1,29 @@
+[package]
+name = "wiz-server"
+description = "4층(진입점) — 시계(60틱) · 데이터 읽기 · 판 밖 저장 · 브라우저 열기, 통로 조각(웹소켓 · 메모리), 3D 뷰 조각(칸 → 겉면)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "wiz_server"
+
+# 게임 프로그램 — `sh run.sh rust [포트]`가 띄운다.
+[[bin]]
+name = "wandering-wizard"
+path = "src/main.rs"
+
+[dependencies]
+wiz-base = { path = "../0-base" }
+wiz-world = { path = "../1-world" }
+# preserve_order: 메시지가 serde_json::Value를 지나므로, 내용 데이터 · 메시지의 키 차례를 JS(JSON.parse · 넣은 차례)와 같게 둔다.
+# 뷰는 content의 객체를 차례대로 읽는다(마법 줄 · 상점 목록). 이 기능은 같이 빌드되는 다른 크레이트의 serde_json에도 켜진다.
+serde_json = { workspace = true, features = ["preserve_order"] }
+# 3D 뷰 조각의 밝기 해시(sin) — 플랫폼 libm(glibc · bionic)에 따라 끝자리가 달라지지 않게 순수 Rust 구현을 쓴다.
+libm = "0.2"
+# 웹소켓 — 동기 라이브러리(비동기 런타임 없음). HTTP 서빙은 표준 라이브러리로 직접 하고, 손잡이 열쇠 계산과 프레임만 빌린다.
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+
+[lints]
+workspace = true

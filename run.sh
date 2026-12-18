@@ -4,7 +4,9 @@
 #   sh run.sh check    푸시 전 문: 층 검사 + node 단위 시험 + 장면 시험 + cargo fmt · clippy · test (node가 있어야 한다 — Termux: pkg install nodejs)
 #   sh run.sh scene <이름> [--show | --write --why "까닭"]   장면 하나를 엔진만으로 돌린다(scenes/<이름>.json). 기대값은 --write로만 고친다
 #   sh run.sh scene --all  모든 장면
-# 1단계: 엔진(engine/)과 뷰(view/)를 JS 안에서 나누는 중. 엔진을 Rust로 떼어 내면 이 파일이 빌드 · 서버 실행으로 바뀐다.
+#   sh run.sh rust [포트]  Rust 게임 프로그램(crates/4-server, 실행 파일 wandering-wizard)을 빌드해 띄운다(기본 포트 8950).
+#                         프로그램이 페이지와 /ws를 내주고 브라우저를 ?engine=rust로 연다. 판 밖 저장은 save/meta.json
+# 기본(sh run.sh)은 1단계 판: 같은 페이지 안의 JS 엔진을 python 정적 서버로 띄운다(아티팩트와 같은 판).
 set -e
 cd "$(dirname "$0")"
 case "${1:-}" in
@@ -24,6 +26,10 @@ case "${1:-}" in
   scene)
     shift
     exec node tools/scene.mjs "$@" ;;
+  rust)
+    # Rust 판 — cargo가 있어야 한다(Termux: pkg install rust). 브라우저는 프로그램이 연다.
+    command -v cargo >/dev/null 2>&1 || { echo "cargo가 없습니다. Termux에서: pkg install rust" >&2; exit 1; }
+    exec cargo run --release -p wiz-server -- --port "${2:-8950}" --root . ;;
 esac
 port=${1:-8950}
 url="http://127.0.0.1:$port/index.html"

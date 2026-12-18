@@ -28,7 +28,7 @@ sh run.sh 9000     # 포트를 바꿀 때
 
 ## 파일
 
-- `index.html` — 화면과 UI(CSS 포함). `host/page.js`와 `view/main.js`를 띄운다
+- `index.html` — 화면과 UI(CSS 포함). `host/entry.js`(엔진 · 통로 고르기)와 `view/main.js`를 띄운다
 - `data/*.json` — 내용 데이터(엔진이 읽는다): 마법 · 적 · 동료 · 유물 · 룬 · 젬 · 장비 · 의뢰 · 밤 · 세계 배치
 - `engine/` — 엔진(층 `0-base` · `1-world` · `2-rules` · `3-run`). DOM · three.js · OS 시계 · 난수를 모른다
 - `host/` — 1단계 엔진 진입점: 시계(60틱) · 메모리 통로 · 3D 뷰 조각(칸 → 블록 겉면) · 판 밖 저장(localStorage)

@@ -1,0 +1,6 @@
+# 4-server(진입점)의 금지 목록 — 엔진의 목록(crates/clippy.toml)에서 파일 · OS 시계 · 환경을 뺀 것.
+# 진입점은 데이터 파일을 읽고, 판 밖 저장 파일을 쓰고, 현실 시간으로 시계를 민다. 순서 없는 순회는 여기서도 막는다.
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "순서 없는 순회 금지 — 순서가 정해진 Vec · BTreeMap을 쓴다" },
+    { path = "std::collections::HashSet", reason = "순서 없는 순회 금지" },
+]
