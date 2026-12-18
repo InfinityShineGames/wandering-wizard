@@ -1,0 +1,19 @@
+[package]
+name = "wiz-world"
+description = "1층(세계) — 칸 세계 · 개체 · 길찾기 · 날아가는 것"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "wiz_world"
+
+[dependencies]
+wiz-base = { path = "../0-base" }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

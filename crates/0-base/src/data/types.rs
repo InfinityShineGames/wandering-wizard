@@ -46,7 +46,7 @@ impl<T> Named<T> {
 }
 
 /// serde_json 오류 글에서 「 at line N column M」을 뗀다(항목 안의 줄 · 칸은 파일의 줄 · 칸이 아니다).
-fn strip_location(e: &serde_json::Error) -> String {
+pub(crate) fn strip_location(e: &serde_json::Error) -> String {
     let s = e.to_string();
     let tail = format!(" at line {} column {}", e.line(), e.column());
     s.strip_suffix(&tail).map(str::to_string).unwrap_or(s)

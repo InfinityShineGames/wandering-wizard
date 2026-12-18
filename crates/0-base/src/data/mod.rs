@@ -2,11 +2,13 @@
 //!
 //! 검사: 모든 식을 파싱하고 그 식이 읽는 이름이 허용 목록([`frame`]) 안인지, 효과 종류가 틀에 있는지,
 //! 참조(적 · 장비 쪽 · 특수 칸 · 시작 장비)가 있는지. 틀리면 「데이터 오류 — 위치: 까닭」의 [`DataError`]를 돌려준다(패닉하지 않음).
+//! 세계 배치(`data/world.json`)는 칸 세계의 크기를 아는 1-world가 [`world::build`]로 따로 세운다.
 //! 효과를 실제로 적용하는 코드는 2-rules의 일이다. 파일을 여는 것은 부르는 쪽 몫이다 — [`build`]는 파일 이름 → 글자를 받는다.
 
 pub mod frame;
 pub mod night;
 mod types;
+pub mod world;
 
 pub use types::*;
 
@@ -34,6 +36,8 @@ pub enum DataErrorKind {
     NoRef,
     /// 식을 계산한 값이 쓸 수 없음(밤 웨이브 계산 등).
     Eval,
+    /// 값이 놓일 수 있는 범위 밖(세계 밖의 집 · 폐허 등).
+    Range,
 }
 
 /// 데이터 오류 — 위치와 까닭.

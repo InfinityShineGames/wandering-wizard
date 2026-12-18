@@ -1,0 +1,30 @@
+// 날아가는 것 — 화염구(ball) · 화살(arrow). 자리 · 속도 · 맞음 검사. 맞았을 때의 일은 부른 쪽(2-rules)이 넘긴 함수가 한다.
+import { C, WM, kOf } from './grid.js';
+
+export function createMissiles() { return { balls: [], arrows: [], nextId: 1 }; }
+export function clearMissiles(M) { M.balls.length = 0; M.arrows.length = 0; }
+export function addBall(M, b) { b.id = M.nextId++; M.balls.push(b); return b; }
+export function addArrow(M, a) { a.id = M.nextId++; M.arrows.push(a); return a; }
+function ballHit(g, b) { const k = kOf(b.x, b.z); if (b.x < 0 || b.z < 0 || b.x > WM || b.z > WM) return true; if (g.tree[k] > 0 && b.y < 2) return true; return g.hgt[k] * C > b.y - 0.08; }
+/** 화염구를 민다. 땅 · 블록 · 개체에 닿거나 다 날면 onHit(b, x, z, y)(벽에 닿았으면 조금 물러난 자리) */
+export function stepBalls(M, g, A, skip, dt, onHit) {
+  if (dt <= 0) return;
+  for (let i = M.balls.length - 1; i >= 0; i--) {
+    const b = M.balls[i], st = 15 * dt; let hit = false;
+    for (let s = 0, n = Math.max(1, Math.ceil(st / 0.2)); s < n && !hit; s++) {
+      const q = st / n; b.x += b.ux * q; b.z += b.uz * q; b.trav += q; b.y = 1.3 - 0.95 * Math.min(1, b.trav / b.len);
+      hit = b.trav >= b.len || ballHit(g, b);
+      if (!hit) for (const e of A.list) if (e !== skip && !e.dead && e.grow >= 1 && Math.hypot(e.x - b.x, e.z - b.z) < e.r + 0.22) { hit = true; break; }
+    }
+    if (hit) { M.balls.splice(i, 1); const back = ballHit(g, b) ? 0.12 : 0; onHit(b, b.x - b.ux * back, b.z - b.uz * back, b.y); }
+  }
+}
+/** 화살을 민다. 다 날거나 블록 · 나무에 박히면 사라지고, target(e)가 참인 개체에 닿으면 onHit(a, e) */
+export function stepArrows(M, g, A, dt, target, onHit) {
+  for (let i = M.arrows.length - 1; i >= 0; i--) {
+    const a = M.arrows[i], st = 16 * dt; a.x += a.ux * st; a.z += a.uz * st; a.left -= st; const k = kOf(a.x, a.z);
+    let done = a.left <= 0 || a.x < 0 || a.z < 0 || a.x > WM || a.z > WM || g.hgt[k] * C > a.y || g.tree[k] > 0;
+    if (!done) for (const e of A.list) if (!e.dead && target(e) && Math.hypot(e.x - a.x, e.z - a.z) < e.r + 0.12) { onHit(a, e); done = true; break; }
+    if (done) { const j = M.arrows.indexOf(a); if (j >= 0) M.arrows.splice(j, 1); }
+  }
+}
