@@ -6,9 +6,9 @@ import { C, G, WM, solidAt } from './grid.js';
 
 export function createActors() { return { list: [], nextId: 1 }; }
 export function clearActors(A) { A.list.length = 0; }
-/** 새 개체. base는 종류마다 다른 값(2-rules가 정함) */
+/** 새 개체. base는 종류마다 다른 값(2-rules가 정함 — 몸 반지름 r은 늘 준다). 틀: hp · maxhp 1은 세우는 쪽이 덮어쓸 자리, grow 1은 다 자람 */
 export function addActor(A, kind, x, z, base) {
-  const e = { id: A.nextId++, kind, x, z, dvx: 0, dvz: 0, kvx: 0, kvz: 0, face: 0, r: 0.22, mv: 0, dead: false, deadT: 0, grow: 1,
+  const e = { id: A.nextId++, kind, x, z, dvx: 0, dvz: 0, kvx: 0, kvz: 0, face: 0, mv: 0, dead: false, deadT: 0, grow: 1,
     hp: 1, maxhp: 1, fixed: false, ...base };
   A.list.push(e); return e;
 }
@@ -21,13 +21,14 @@ export function collide(g, e) {
     if (i < 0 || j < 0 || i >= G || j >= G || !blk[i + j * G]) continue;
     const ax = i * C, az = j * C, qx = clamp(e.x, ax, ax + C), qz = clamp(e.z, az, az + C), dx = e.x - qx, dz = e.z - qz, d2 = dx * dx + dz * dz;
     if (d2 < e.r * e.r) {
+      // 틀: 1e-8(거의 0) 거리는 방향을 못 정해 가장 가까운 면으로 민다
       if (d2 > 1e-8) { const d = Math.sqrt(d2); e.x += dx / d * (e.r - d); e.z += dz / d * (e.r - d); }
       else { const l = e.x - ax, r = ax + C - e.x, t = e.z - az, b = az + C - e.z, m = Math.min(l, r, t, b); if (m === l) e.x = ax - e.r; else if (m === r) e.x = ax + C + e.r; else if (m === t) e.z = az - e.r; else e.z = az + C + e.r; }
     }
   }
   e.x = clamp(e.x, e.r, WM - e.r); e.z = clamp(e.z, e.r, WM - e.r);
 }
-/** 두 점 사이가 블록에 막히지 않았나(r: 옆 폭) */
+/** 두 점 사이가 블록에 막히지 않았나(r: 옆 폭). 틀: 0.15 m 간격으로 막힘을 본다(검사의 촘촘함), 1e-3 m 안은 같은 점 */
 export function los(g, x0, z0, x1, z1, r) {
   const dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz); if (d < 1e-3) return true;
   const n = Math.ceil(d / 0.15), px = -dz / d * r, pz = dx / d * r;
@@ -42,24 +43,24 @@ export function occupied(A, k) {
 }
 /** 틱 처음: 이번 틱의 움직임 의도를 지운다 */
 export function resetIntent(A, dt) { for (const e of A.list) { e.dvx = e.dvz = 0; e.mv = 0; if (e.atkCd > 0) e.atkCd -= dt; if (e.pathT > 0) e.pathT -= dt; if (e.slow > 0) e.slow -= dt; } }
-/** 겹친 개체를 서로 밀어낸다. 고정된 것은 안 밀리고, 마법사는 덜 밀린다 */
-export function separate(A, player) {
+/** 겹친 개체를 서로 밀어낸다. 고정된 것은 안 밀리고, 마법사(player)는 give만큼만 밀린다. 틀: 1e-4 m 안(같은 자리)은 방향을 못 정해 그대로 둔다 */
+export function separate(A, player, give) {
   const live = A.list.filter((e) => !e.dead);
   for (let a = 0; a < live.length; a++) for (let b = a + 1; b < live.length; b++) {
     const p = live[a], q = live[b], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz), m = p.r + q.r;
-    if (d < m && d > 1e-4) { const o = (m - d) / 2, ux = dx / d, uz = dz / d, wp = p.fixed ? 0 : p === player ? 0.3 : 1, wq = q.fixed ? 0 : q === player ? 0.3 : 1; p.x -= ux * o * wp; p.z -= uz * o * wp; q.x += ux * o * wq; q.z += uz * o * wq; }
+    if (d < m && d > 1e-4) { const o = (m - d) / 2, ux = dx / d, uz = dz / d, wp = p.fixed ? 0 : p === player ? give : 1, wq = q.fixed ? 0 : q === player ? give : 1; p.x -= ux * o * wp; p.z -= uz * o * wp; q.x += ux * o * wq; q.z += uz * o * wq; }
   }
 }
-/** 움직임을 적용한다: 의도 + 밀림, 밀림은 줄어들고, 블록에 부딪히고, 나타나는 중이면 자란다 */
-export function integrate(A, g, dt) {
-  const kd = Math.exp(-7 * dt);
+/** 움직임을 적용한다: 의도 + 밀림, 밀림은 줄어들고, 블록에 부딪히고, 나타나는 중이면 자란다. RA: data/rules.json의 actors */
+export function integrate(A, g, dt, RA) {
+  const kd = Math.exp(-RA.knock_decay * dt);
   for (const e of A.list) {
     if (e.dead) { e.deadT += dt; continue; }
     e.x += (e.dvx + e.kvx) * dt; e.z += (e.dvz + e.kvz) * dt; e.kvx *= kd; e.kvz *= kd; collide(g, e);
-    if (e.grow < 1) e.grow = Math.min(1, e.grow + dt * 2.4);
+    if (e.grow < 1) e.grow = Math.min(1, e.grow + dt * RA.grow_rate);
   }
 }
-/** 쓰러진 지 오래된 개체를 치운다(사라짐 사건). keep은 남길 개체(마법사) */
-export function sweepDead(A, E, keep) {
-  for (let i = A.list.length - 1; i >= 0; i--) { const e = A.list[i]; if (e.dead && e.deadT > 7.5 && e !== keep) { emit(E, 'vanish', { id: e.id, x: e.x, z: e.z }); A.list.splice(i, 1); } }
+/** 쓰러진 지 after초 넘은 개체를 치운다(사라짐 사건). keep은 남길 개체(마법사) */
+export function sweepDead(A, E, keep, after) {
+  for (let i = A.list.length - 1; i >= 0; i--) { const e = A.list[i]; if (e.dead && e.deadT > after && e !== keep) { emit(E, 'vanish', { id: e.id, x: e.x, z: e.z }); A.list.splice(i, 1); } }
 }

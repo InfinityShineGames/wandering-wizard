@@ -15,8 +15,10 @@ import { createView3d } from '../host/view3d.js';
 
 const root = new URL('../', import.meta.url);
 const W = JSON.parse(readFileSync(new URL('data/world.json', root), 'utf8'));
+const R = JSON.parse(readFileSync(new URL('data/rules.json', root), 'utf8')); // 세계 짓기의 규칙 수치
 const WHY = process.argv[2] || '처음 만듦(2026-12-18) — Rust 4-server view3d가 JS host/view3d.js와 비트까지 같은 겉면을 내는지 비교';
-const v3 = createView3d(W.materials);
+const LOOK = JSON.parse(readFileSync(new URL('view/look.json', root), 'utf8')); // 겉면 밝기(겉모습)
+const v3 = createView3d(W.materials, LOOK.surface);
 
 // 밝기 지문: 칸 × 층 × (보통 · 상함). 체력이 있는 첫 재질로, 맨 위 체력이 가득한 칸(보통)과 0인 칸(상함)을 view3d 자체에 넣어 얻는다.
 const LAYERS = 64, hurtMat = Object.keys(W.materials).find((t) => W.materials[t].hp > 0);
@@ -32,7 +34,7 @@ const cases = [];
 const add = (name, cells, all) => cases.push({ name, all, cells, surface: v3.surface(cells, all) });
 const g = createGrid(W.materials), E = createEvents();
 // 마을 전체(처음 takeCells는 전체)
-buildWorld(g, new Rand(5), W, true);
+buildWorld(g, new Rand(5), W, R.world, true);
 add('마을 전체', takeCells(g).cells, true);
 // 부수고 다시 세움 — 맨 위 체력이 줄거나 기둥이 낮아지고, 솟는 칸이 생긴다
 const walls = []; for (let k = 0; k < G * G && walls.length < 40; k++) if (g.hgt[k] > 0) walls.push(k);
@@ -41,7 +43,7 @@ for (let i = 0; i < 6; i++) setCol(g, walls[i], 2, 3, true);
 addTree(g, 44 + 44 * G, 3);
 add('부수고 다시 세운 칸', takeCells(g).cells, false);
 // 들판(집 없음)
-clearGrid(g); buildWorld(g, new Rand(77), W, false);
+clearGrid(g); buildWorld(g, new Rand(77), W, R.world, false);
 add('들판 전체', takeCells(g).cells, true);
 // 재질 표에 없는 재질 · 높은 기둥 · 끝 칸
 clearGrid(g); takeCells(g);

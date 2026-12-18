@@ -21,7 +21,7 @@ export function giveRelic(C, RL, id, slot, api) {
   const f = C.RELICS[id].onAcquire; if (f) f(api);
 }
 export function moveRelic(RL, i, j) { if (i < 0 || j < 0 || i >= RL.list.length || j >= RL.list.length) return false; [RL.list[i], RL.list[j]] = [RL.list[j], RL.list[i]]; return true; }
-/** i번 칸 유물을 판다. 판 값(가격의 절반)을 돌려준다 */
-export function sellRelic(C, RL, i, api) { const id = RL.list[i]; if (!id) return 0; RL.list.splice(i, 1); const f = C.RELICS[id].onRemove; if (f) f(api); return Math.floor(C.RELICS[id].price / 2); }
+/** i번 칸 유물을 판다. 판 값(data/rules.json shop.relic_sell)을 돌려준다 */
+export function sellRelic(C, RL, i, api) { const id = RL.list[i]; if (!id) return 0; RL.list.splice(i, 1); const f = C.RELICS[id].onRemove; if (f) f(api); return C.RULES.shop.relic_sell({ price: C.RELICS[id].price }); }
 /** 웨이브가 끝날 때 유물이 주는 금화 목록 */
 export function waveEndGold(C, RL, ctx) { const out = []; for (const id of RL.list) { const f = C.RELICS[id].onWaveEnd; if (f) { const g = f(ctx); if (g) out.push(g); } } return out; }

@@ -6,7 +6,7 @@ import { waveEndGold } from '../2-rules/relics.js';
 import { addPurse, spendPurse } from '../2-rules/score.js';
 import { setPhase, startWave, startNight } from './night.js';
 
-/** 상점에 나오는 조각 n개(가진 것은 최대 단계가 아니면 합치기로 나옴). onlyRunes면 룬만, 값 0 */
+/** 상점에 나오는 조각 n개(가진 것은 최대 단계가 아니면 합치기로 나옴). onlyRunes면 룬만, 값 0(연구 — 무료). 틀: freeLeft -1은 「무료 수를 세지 않음」 */
 export function pieceOffers(G, n, onlyRunes) {
   const C = G.C, B = G.board, R = G.rand, pool = [];
   for (const [t, L] of [['rune', C.RUNES], ['gem', C.GEMS]]) { if (onlyRunes && t === 'gem') continue; for (const k of Object.keys(L)) { const h = haveOf(B, t, k); if (!h || h.lv < L[k].max) pool.push({ type: t, key: k }); } }

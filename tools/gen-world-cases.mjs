@@ -16,6 +16,7 @@ import { createMissiles, addBall, addArrow, stepBalls, stepArrows } from '../eng
 
 const root = new URL('../', import.meta.url);
 const W = JSON.parse(readFileSync(new URL('data/world.json', root), 'utf8'));
+const R = JSON.parse(readFileSync(new URL('data/rules.json', root), 'utf8')); // 규칙 수치(1-world 함수가 받는 값)
 const WHY = process.argv[2] || '처음 만듦(2026-12-18) — Rust 1-world가 JS engine/1-world와 같은 결과를 내는지 비교';
 
 const bits = (x) => { const d = new DataView(new ArrayBuffer(8)); d.setFloat64(0, x); return d.getBigUint64(0).toString(16).padStart(16, '0'); };
@@ -56,25 +57,26 @@ function scene(name, seed, ops) {
     switch (name0) {
       case 'none': out = 'none'; break;
       // ── 칸 세계 ──
-      case 'build': { const r = new Rand(a[0]); buildWorld(g, r, W, a[1]); out = r.u32(); break; }
+      case 'build': { const r = new Rand(a[0]); buildWorld(g, r, W, R.world, a[1]); out = r.u32(); break; }
       case 'clear': clearGrid(g); break;
       case 'set_col': setCol(g, a[0], a[1], a[2], a[3]); break;
       case 'vline': for (let j = a[1]; j <= a[2]; j++) setCol(g, a[0] + j * G, a[3], a[4]); break;
       case 'dense': { const r = new Rand(a[0]); for (let k = 0; k < G * G; k++) if (r.next() < a[1]) setCol(g, k, a[2], a[3]); break; }
       case 'hline': for (let i = a[1]; i <= a[2]; i++) setCol(g, i + a[0] * G, a[3], a[4]); break;
       case 'dmg_col': out = dmgCol(g, E, a[0], num(a[1])); break;
-      case 'add_tree': addTree(g, a[0], a[1] === null ? undefined : num(a[1])); break;
+      // null · 0 · NaN = 체력을 주지 않음 → 데이터의 나무 체력(data/rules.json world.trees.hp)
+      case 'add_tree': addTree(g, a[0], (a[1] === null ? 0 : num(a[1])) || R.world.trees.hp); break;
       case 'dmg_tree': dmgTree(g, E, a[0], num(a[1])); break;
       case 'take': out = cellOut(takeCells(g)); break;
-      case 'rebuild': { const busy = new Set(a[0]); rebuildHouses(g, W, (k) => busy.has(k)); break; }
-      case 'rebuild_occupied': rebuildHouses(g, W, (k) => occupied(A, k)); break;
+      case 'rebuild': { const busy = new Set(a[0]); rebuildHouses(g, W, R.world, (k) => busy.has(k)); break; }
+      case 'rebuild_occupied': rebuildHouses(g, W, R.world, (k) => occupied(A, k)); break;
       case 'probe': out = [g.hgt[a[0]], g.vtype[a[0]], g.topHp[a[0]], g.blk[a[0]], g.tree[a[0]]]; break;
       case 'solid': out = !!solidAt(g, num(a[0]), num(a[1])); break;
       case 'k_of': out = kOf(num(a[0]), num(a[1])); break;
       // ── 길찾기 ──
       case 'astar': { const p = astar(P, g, a[0], a[1], a[2], a[3]); out = p === null ? null : p.flat().map(F); break; }
       case 'flee': {
-        buildFlee(P, g, a[0].map(([x, z]) => ({ x, z })));
+        buildFlee(P, g, a[0].map(([x, z]) => ({ x, z })), R.ai.flee);
         const r = new Rand(a[1]); const samples = [];
         for (let t = 0; t < 40; t++) { const k = r.int(G * G); samples.push([k, F(P.flee[k])]); }
         out = { hash: fnv(P.flee), samples }; break;
@@ -95,13 +97,13 @@ function scene(name, seed, ops) {
       case 'los': out = los(g, a[0], a[1], a[2], a[3], a[4]); break;
       case 'occupied': out = a[0].map((k) => occupied(A, k)); break;
       case 'reset': resetIntent(A, a[0]); break;
-      case 'separate': separate(A, a[0] === null ? null : byId(a[0])); break;
-      case 'integrate': integrate(A, g, a[0]); break;
-      case 'sweep': sweepDead(A, E, a[0] === null ? null : byId(a[0])); break;
+      case 'separate': separate(A, a[0] === null ? null : byId(a[0]), R.wizard.push_give); break;
+      case 'integrate': integrate(A, g, a[0], R.actors); break;
+      case 'sweep': sweepDead(A, E, a[0] === null ? null : byId(a[0]), R.actors.vanish_after); break;
       case 'move_to': out = F(moveTo(byId(a[0]), a[1], a[2], a[3], a[4])); break;
       case 'go': go(P, g, byId(a[0]), a[1], a[2], a[3], a[4]); break;
       case 'way': out = getWay(P, g, byId(a[0]), a[1], a[2]).map(F); break;
-      case 'wander': wander(g, rnd, byId(a[0]), a[1], a[2], a[3]); break;
+      case 'wander': wander(g, rnd, byId(a[0]), a[1], a[2], a[3], R.ai.wander); break;
       case 'snap': out = A.list.map(actorOut); break;
       // ── 날아가는 것 ──
       case 'ball': out = addBall(M, { x: a[0], z: a[1], y: a[2], ux: a[3], uz: a[4], len: a[5], trav: a[6], split: a[7] }).id; break;
@@ -109,7 +111,7 @@ function scene(name, seed, ops) {
       case 'step_balls': {
         // 맞음 함수(Rust 시험과 같은 뜻): 기록하고, 맞은 칸 기둥에 피해 1, 반경 1 안의 개체를 쓰러뜨리고, split이 남았으면 옆으로 새 화염구.
         const hits = [];
-        stepBalls(M, g, A, a[0] === null ? null : byId(a[0]), a[1], (b, x, z, y) => {
+        stepBalls(M, g, A, a[0] === null ? null : byId(a[0]), a[1], R.missiles.ball, R.world.trees.height, (b, x, z, y) => {
           hits.push([b.id, F(x), F(z), F(y)]);
           dmgCol(g, E, kOf(x, z), 1);
           for (const e of A.list) if (!e.dead && Math.hypot(e.x - x, e.z - z) < 1) e.dead = true;
@@ -120,7 +122,7 @@ function scene(name, seed, ops) {
       case 'step_arrows': {
         // 맞음 함수: 기록하고, 체력에서 dmg를 빼고, 0 이하면 쓰러뜨린다. 과녁은 종류 이름이 a[1]인 개체.
         const hits = [];
-        stepArrows(M, g, A, a[0], (e) => e.kind === a[1], (ar, e) => { hits.push([ar.id, e.id]); e.hp -= ar.dmg; if (e.hp <= 0) e.dead = true; });
+        stepArrows(M, g, A, a[0], R.missiles.arrow, (e) => e.kind === a[1], (ar, e) => { hits.push([ar.id, e.id]); e.hp -= ar.dmg; if (e.hp <= 0) e.dead = true; });
         out = hits; break;
       }
       case 'msnap': out = { balls: M.balls.map((b) => [b.id, F(b.x), F(b.z), F(b.y), F(b.trav)]), arrows: M.arrows.map((r) => [r.id, F(r.x), F(r.z), F(r.left)]) }; break;
@@ -146,7 +148,7 @@ for (const s of [5, 1, 42, 777, 123456789, 4294967295]) for (const v of [true, f
 
 // 2. 부수기 · 쌓기 · 나무 · 바뀐 칸 목록 · 다시 세우기
 {
-  const g = createGrid(W.materials); buildWorld(g, new Rand(5), W, true);
+  const g = createGrid(W.materials); buildWorld(g, new Rand(5), W, R.world, true);
   const walls = [], trees = [];
   for (let k = 0; k < G * G; k++) { if (g.hgt[k] > 0) walls.push(k); if (g.tree[k] > 0) trees.push(k); }
   const w = (i) => walls[(i * 37) % walls.length], t = (i) => trees[(i * 11) % trees.length];
@@ -191,7 +193,7 @@ scenes.push(scene('flee', 0, [['build', 5, true],
   ['flee', [], 4], ['flee', [[-5, 60]], 5], ['best_flee', [0, 1, G, G * G - 1]], ['flee_t', 1.25]]));
 {
   // 위협이 막힌 칸 안(씨앗이 되지 않음)
-  const g = createGrid(W.materials); buildWorld(g, new Rand(5), W, true); let wk = 0; while (!g.blk[wk]) wk++;
+  const g = createGrid(W.materials); buildWorld(g, new Rand(5), W, R.world, true); let wk = 0; while (!g.blk[wk]) wk++;
   scenes.push(scene('flee-in-wall', 0, [['build', 5, true], ['flee', [[(wk % G + 0.5) * C, (((wk / G) | 0) + 0.5) * C]], 6], ['best_flee', [wk, wk + 1, wk + G]]]));
 }
 

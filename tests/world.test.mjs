@@ -12,7 +12,7 @@ const D = loadData();
 
 test('마을은 씨앗 5로 늘 같게 지어진다', () => {
   const a = createGrid(D.world.materials), b = createGrid(D.world.materials);
-  buildWorld(a, new Rand(5), D.world, true); buildWorld(b, new Rand(5), D.world, true);
+  buildWorld(a, new Rand(5), D.world, D.rules.world, true); buildWorld(b, new Rand(5), D.world, D.rules.world, true);
   assert.deepEqual([...a.hgt], [...b.hgt]); assert.deepEqual([...a.tree], [...b.tree]);
   const trees = [...a.tree].filter((t) => t > 0).length, cols = [...a.hgt].filter((h) => h > 0).length;
   assert.ok(trees > 40 && trees <= 74, `나무 ${trees}`); assert.ok(cols > 200, `기둥 ${cols}`);
@@ -25,7 +25,7 @@ test('나무 벽(체력 1)은 피해 2에 두 칸, 돌(체력 2)은 한 칸 부�
   const ev = take(E); assert.deepEqual(ev.map((e) => [e.t, e.k, e.n]), [['break', 100, 2], ['break', 101, 1]]);
 });
 test('나무는 체력 2: 한 번 맞으면 흔들리고 두 번이면 쓰러진다', () => {
-  const g = createGrid(D.world.materials), E = createEvents(); addTree(g, 50);
+  const g = createGrid(D.world.materials), E = createEvents(); addTree(g, 50, D.rules.world.trees.hp);
   dmgTree(g, E, 50, 1); assert.equal(g.blk[50], 1); dmgTree(g, E, 50, 1); assert.equal(g.blk[50], 0);
   assert.deepEqual(take(E).map((e) => e.t), ['tree_hit', 'tree_fall']);
 });
@@ -46,6 +46,6 @@ test('A*는 벽의 틈으로 돌아간다', () => {
 test('화염구는 len만큼 날고 멈춘 자리에서 터진다', () => {
   const g = createGrid(D.world.materials), A = createActors(), M = createMissiles();
   addBall(M, { x: 10, z: 10, y: 1.3, ux: 1, uz: 0, len: 3, trav: 0 }); const hits = [];
-  for (let i = 0; i < 30 && M.balls.length; i++) stepBalls(M, g, A, null, 1 / 60, (b, x, z) => hits.push([x, z]));
+  for (let i = 0; i < 30 && M.balls.length; i++) stepBalls(M, g, A, null, 1 / 60, D.rules.missiles.ball, D.rules.world.trees.height, (b, x, z) => hits.push([x, z]));
   assert.equal(hits.length, 1); assert.ok(Math.abs(hits[0][0] - 13) < 0.3);
 });

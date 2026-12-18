@@ -2,7 +2,7 @@
 // 뷰에게는 메모리 통로(host/link.js)의 viewEnd와 같은 꼴 { send(msg), onMessage(fn) }을 내놓는다. 메시지 하나 = JSON 글 프레임 하나.
 // 붙기 전 · 끊긴 동안: command는 쌓아 두었다가 붙으면 보내고, control(프레임마다의 조작 상태)은 버린다(다음 프레임이 새로 보낸다).
 // 끊기면 1초 뒤 다시 붙고, 다시 붙으면 hello를 보내 full을 새로 받는다(서버가 다시 떴을 때 뷰가 처음부터 맞춘다).
-const RETRY_MS = 1000;
+const RETRY_MS = 1000; // 틀(통로 장치): 끊기면 1초 뒤 다시 붙는다
 export function wsLink(url) {
   const handlers = [], held = [], out = [];
   let ws = null, open = false, opened = false;

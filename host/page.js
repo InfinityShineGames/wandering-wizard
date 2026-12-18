@@ -13,12 +13,12 @@ const get = async (p) => { const r = await fetch(new URL(p, import.meta.url)); i
 const q = new URLSearchParams(location.search);
 
 export async function boot() {
-  const files = await Promise.all(FILES.map((f) => get(`../data/${f}.json`)));
+  const [files, look] = await Promise.all([Promise.all(FILES.map((f) => get(`../data/${f}.json`))), get('../view/look.json')]);
   const data = Object.fromEntries(FILES.map((f, i) => [f, files[i]]));
   const seed = q.has('seed') ? +q.get('seed') >>> 0 : (Math.random() * 4294967296) >>> 0;
   const game = createGame(data, { seed, meta: loadMeta() });
   const { engineEnd, viewEnd } = memoryLink();
-  const v3 = createView3d(data.world.materials);
+  const v3 = createView3d(data.world.materials, look.surface);
   const clock = new Clock();
   let ctl = null, first = false, down = null, downMode = null, downArmed = -1, last = performance.now(), sinceTick = 0;
   const send = (m) => { engineEnd.send(m); if (m.t === 'full' && m.world) engineEnd.send(v3.surface(m.world.cells, true)); else if (m.cells) engineEnd.send(v3.surface(m.cells, m.cellsAll)); };
@@ -31,6 +31,7 @@ export async function boot() {
     if (m.t === 'control') { if (m.first) { first = true; down = m.down || m.aim; downMode = m.mode; downArmed = m.armed; } ctl = m; return; }
     if (m.t === 'command') { if (m.cmd === 'hello' || m.cmd === 'full') { send(game.full()); return; } game.command(m); flush(false); }
   });
+  // 틀(실행 장치): 한 프레임의 dt는 0.05초까지(멈췄다 돌아온 탭), 흐르는데 6프레임 동안 안 보냈으면 tick을 보낸다
   const frame = (now) => {
     requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; sinceTick++;
     game.realTime(dt); let ticked = false;

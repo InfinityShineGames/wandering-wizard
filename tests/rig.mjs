@@ -18,8 +18,8 @@ export function rig({ seed = 1, slots = { w: 'fire', e: 'zap', n: 'frost' }, equ
   const C = build(DATA);
   const order = Object.values(slots), levels = Object.fromEntries(order.map((id) => [id, 1]));
   const G = { C, rand: new Rand(seed), E: createEvents(), grid: createGrid(C.WORLD.materials), A: createActors(), M: createMissiles(), path: createPath(), player: null,
-    ctl: createControl(), relics: createRelics(), score: createScore(), wiz: createWiz({ maxMana: 100, regen: 1, power: 1 }), later: [],
-    unit: { wizMaxHp: 100, townLv: 0, enemyHpMul: 1, lv: 1 }, inRun: true, board: createBoard({ equip, slots, levels, order }) };
+    ctl: createControl(), relics: createRelics(), score: createScore(), wiz: createWiz(C.START), later: [],
+    unit: { wizMaxHp: C.START.maxHp, townMul: C.START.townMul, enemyHpMul: 1, lv: 1 }, inRun: true, board: createBoard({ equip, slots, levels, order }) };
   buildBoard(C, G.board, 0); syncBoard(G);
   G.player = spawnUnit(G, 'wizard', 22, 22, null, true);
   return G;

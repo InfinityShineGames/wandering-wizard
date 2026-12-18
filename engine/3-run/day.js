@@ -4,13 +4,13 @@ import { giveRelic, moveRelic, sellRelic } from '../2-rules/relics.js';
 import { levelUp, setEquip, buildBoard } from '../2-rules/board.js';
 import { syncBoard, addBaseMana, fillMana } from '../2-rules/spells.js';
 import { addPurse } from '../2-rules/score.js';
-import { gainEquip, setLoadEquip } from './meta.js';
+import { gainEquip, setLoadEquip, bodyOpenOf } from './meta.js';
 import { setPhase, startNight, newWorld } from './night.js';
 import { pieceOffers, openBoard } from './shop.js';
 import { relicApi } from './mission.js';
 
 export function showDayEnd(G) {
-  const run = G.run; setPhase(G, 'dayend'); run.relOffer = relicChoices(G, 3 + run.relicBonus); run.relicBonus = 0;
+  const run = G.run; setPhase(G, 'dayend'); run.relOffer = relicChoices(G, G.C.RULES.day.relic_choices + run.relicBonus); run.relicBonus = 0;
   emit(G.E, 'day_end', { day: run.day });
 }
 function relicChoices(G, n) { const owned = new Set(G.relics.list), pool = Object.keys(G.C.RELICS).filter((id) => !owned.has(id)), R = G.rand; for (let k = pool.length - 1; k > 0; k--) { const j = R.next() * (k + 1) | 0; [pool[k], pool[j]] = [pool[j], pool[k]]; } return pool.slice(0, n).map((id) => ({ id })); }
@@ -34,7 +34,7 @@ export function sellRelicAt(G, i) { const v = sellRelic(G.C, G.relics, i, relicA
 export function doActivity(G, id) {
   const run = G.run, A = G.C.ACTIVITIES.find((a) => a.id === id); if (!A) return; run.act = id;
   if (A.kind === 'offense') { startOffense(G); return; }
-  if (A.kind === 'research') { run.shopKind = 'research'; run.freeLeft = 1; run.offers = pieceOffers(G, 3, true); setPhase(G, 'shop'); openBoard(G); return; }
+  if (A.kind === 'research') { const RR = G.C.RULES.day.research; run.shopKind = 'research'; run.freeLeft = RR.free; run.offers = pieceOffers(G, RR.offers, true); setPhase(G, 'shop'); openBoard(G); return; }
   if (A.kind === 'training') { run.cards = trainingCards(G); setPhase(G, 'pick'); return; }
   if (A.kind === 'rest') { run.hp = null; run.villagers = run.M.villagers; emit(G.E, 'notice', { id: 'rested' }); prep(G); }
 }
@@ -42,8 +42,8 @@ export function doActivity(G, id) {
 function trainingCards(G) {
   const run = G.run, B = G.board, C = G.C, cs = [];
   for (const id of B.order) { const l = B.levels[id]; if (l < C.SPELL_MAX) cs.push({ kind: 'spell', id, lv: l + 1, from: C.SPELLS[id].stats(l), to: C.SPELLS[id].stats(l + 1) }); }
-  if (run.ally) cs.push({ kind: 'ally', id: run.ally.kind, lv: run.ally.lv + 1, pct: 25 });
-  if (!cs.length) cs.push({ kind: 'mana', v: 20 });
+  if (run.ally) cs.push({ kind: 'ally', id: run.ally.kind, lv: run.ally.lv + 1, pct: C.RULES.units.ally_step_pct });
+  if (!cs.length) cs.push({ kind: 'mana', v: C.RULES.day.train_mana });
   return cs;
 }
 export function train(G, i) {
@@ -59,18 +59,18 @@ export function startOffense(G) {
   newWorld(G, 'den'); fillMana(G); setPhase(G, 'fight'); emit(G.E, 'notice', { id: 'offense' });
 }
 export function offenseWon(G) {
-  const run = G.run; run.hp = G.player.hp; run.weak = true; run.relicBonus = 1;
-  const eq = G.rand.next() < 0.6 || !G.meta.equip.some((k) => k !== G.C.START_EQUIP[0]) ? dropEquip(G) : null;
+  const run = G.run, O = G.C.RULES.offense; run.hp = G.player.hp; run.weak = true; run.relicBonus = O.relic_bonus;
+  const eq = G.rand.next() < O.equip_p || !G.meta.equip.some((k) => k !== G.C.START_EQUIP[0]) ? dropEquip(G) : null;
   const msg = ['weak_next', 'relic_plus'];
   if (eq) { run.foundId = eq; run.foundMsg = msg; setPhase(G, 'found'); emit(G.E, 'found', { id: eq }); }
   else { emit(G.E, 'notice', { id: 'den_cleared', msg }); prep(G); }
 }
-/** 장비가 떨어진다(가진 것이 다면 금화 10) */
-export function dropEquip(G) { const id = gainEquip(G.C, G.meta, G.rand); if (!id) { addPurse(G.score, 10); return null; } G.saveDirty = true; G.run.found.push(id); return id; }
+/** 장비가 떨어진다(가진 것이 다면 금화 — data/rules.json day.equip_gold) */
+export function dropEquip(G) { const id = gainEquip(G.C, G.meta, G.rand); if (!id) { addPurse(G.score, G.C.RULES.day.equip_gold); return null; } G.saveDirty = true; G.run.found.push(id); return id; }
 /** 얻은 장비를 지금 낀다 */
 export function wearFound(G) {
   const run = G.run, id = run.foundId; if (!id) return; const E = G.C.EQUIPS[id];
-  setEquip(G.board, E.side, id); setLoadEquip(G.meta, E.side, id); G.saveDirty = true; buildBoard(G.C, G.board, G.meta.lv.body || 0); syncBoard(G);
+  setEquip(G.board, E.side, id); setLoadEquip(G.meta, E.side, id); G.saveDirty = true; buildBoard(G.C, G.board, bodyOpenOf(G.C, G.meta)); syncBoard(G);
   if (G.board.bag.length) emit(G.E, 'notice', { id: 'to_bag' });
   run.foundId = null; G.dirty.board = true; if (run.phase === 'over') return; prep(G);
 }

@@ -10,7 +10,8 @@ import { createScore } from '../2-rules/score.js';
 import { createLater } from '../2-rules/status.js';
 import { spawnAlly } from '../2-rules/units.js';
 import { resetControl } from '../2-rules/control.js';
-import { missions, addGold, finishMission } from './meta.js';
+import { missions, addGold, finishMission, bodyOpenOf } from './meta.js';
+import { levelsEnv } from '../2-rules/content.js';
 import { startNight } from './night.js';
 import { dropEquip } from './day.js';
 
@@ -35,10 +36,11 @@ export function startRun(G, mi) {
   for (const s of SIDE_KEYS) { const id = L.spells[s]; if (id && C.SPELLS[id] && (!C.SPELLS[id].unlock || m.unl[id]) && !levels[id]) { slots[s] = id; levels[id] = 1; order.push(id); } }
   if (!order.length) for (const [s, id] of Object.entries(C.START_LOAD.spells)) if (id && !levels[id]) { slots[s] = id; levels[id] = 1; order.push(id); }
   G.board = createBoard({ equip: L.equip, slots, levels, order });
-  G.wiz = createWiz({ maxMana: 100 + 15 * (m.lv.mana || 0), regen: 1 + 0.12 * (m.lv.regen || 0), power: 1 + 0.08 * (m.lv.power || 0) });
+  const RW = C.RULES.wizard, Lv = levelsEnv(C, m.lv);
+  G.wiz = createWiz({ maxMana: RW.max_mana(Lv), regen: RW.regen(Lv), power: RW.power(Lv) });
   G.relics = createRelics(); G.score = createScore(); G.later = createLater(); G.inRun = true; resetControl(G.ctl);
-  G.unit = { wizMaxHp: 100 + 15 * (m.lv.hp || 0), townLv: m.lv.town || 0, enemyHpMul: 1, lv: M.lv };
-  buildBoard(C, G.board, m.lv.body || 0); syncBoard(G);
+  G.unit = { wizMaxHp: RW.max_hp(Lv), townMul: C.RULES.units.town_hp(Lv), enemyHpMul: 1, lv: M.lv };
+  buildBoard(C, G.board, bodyOpenOf(C, m)); syncBoard(G);
   G.dirty.board = true; G.dirty.run = true;
   emit(G.E, 'run_start', { mission: mi });
   startNight(G);

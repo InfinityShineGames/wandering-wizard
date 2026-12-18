@@ -9,100 +9,107 @@ import { bestFlee, go, moveTo, wander } from '../1-world/path.js';
 import { addArrow } from '../1-world/missiles.js';
 import { isEnemy, spawnUnit } from './units.js';
 import { hurt } from './hit.js';
+import { roll } from './content.js';
 
-const spd = (e) => (e.slow > 0 ? 0.45 : 1);
+// 수치는 data/rules.json의 ai(판단 종류마다 · wander · flee · hunt) · status.slow_k.
+const spd = (G, e) => (e.slow > 0 ? G.C.RULES.status.slow_k : 1);
 function thinkHuman(G, e) {
-  let th = 0, near = null, nd = 1e9;
-  for (const w of G.A.list) if (isEnemy(w) && !w.dead) { const d = dist(w, e); if (d < 7.5 && (d < 2.5 || los(G.grid, e.x, e.z, w.x, w.z, 0))) { th++; if (d < nd) { nd = d; near = w; } } }
-  if (!th) { if (e.state === 'flee' || e.state === 'fight') { e.state = 'wary'; e.calm = 2.5; } return; }
-  let al = 0; for (const h of G.A.list) if (h !== e && h.team === 'ally' && !h.dead && dist(h, e) < 5) al += h.ai === 'villager' ? 1 : 1.5; if (alive(G.player) && dist(G.player, e) < 6) al += 1.5;
-  const sc = e.courage + 0.12 * al - 0.2 * (th - 1) + 0.55 * (e.hp / e.maxhp - 0.8), thr = e.state === 'fight' ? 0.42 : e.state === 'flee' ? 0.6 : 0.5;
+  const V = G.C.RULES.ai.villager, S = V.score;
+  let th = 0, near = null, nd = 1e9; // 틀: 1e9는 「아직 없음」
+  for (const w of G.A.list) if (isEnemy(w) && !w.dead) { const d = dist(w, e); if (d < V.sight && (d < V.near || los(G.grid, e.x, e.z, w.x, w.z, 0))) { th++; if (d < nd) { nd = d; near = w; } } }
+  if (!th) { if (e.state === 'flee' || e.state === 'fight') { e.state = 'wary'; e.calm = V.calm; } return; }
+  let al = 0; for (const h of G.A.list) if (h !== e && h.team === 'ally' && !h.dead && dist(h, e) < V.ally_r) al += h.ai === 'villager' ? V.ally_w : V.fighter_w; if (alive(G.player) && dist(G.player, e) < V.wiz_r) al += V.wiz_w;
+  const sc = e.courage + S.ally * al - S.threat * (th - 1) + S.hp * (e.hp / e.maxhp - S.hp0), thr = e.state === 'fight' ? V.bar.fight : e.state === 'flee' ? V.bar.flee : V.bar.idle;
   e.tgt = near; if (e.cornered > 0) { e.state = 'fight'; return; } e.state = sc > thr ? 'fight' : 'flee';
 }
 function strike(G, e, t, dmg, k, style) { const d = Math.max(1e-6, dist(t, e)); emit(G.E, 'attack', { id: e.id, tgt: t.id, x: t.x, z: t.z, style }); hurt(G, t, dmg, e, (t.x - e.x) / d * k, (t.z - e.z) / d * k); }
 function updHuman(G, e, dt) {
-  const R = G.rand, g = G.grid, P = G.path;
-  e.think -= dt; if (e.think <= 0) { e.think = 0.3 + R.next() * 0.2; thinkHuman(G, e); } if (e.cornered > 0) e.cornered -= dt;
+  const R = G.rand, g = G.grid, P = G.path, V = G.C.RULES.ai.villager, W = G.C.RULES.ai.wander;
+  e.think -= dt; if (e.think <= 0) { e.think = roll(R, V.think); thinkHuman(G, e); } if (e.cornered > 0) e.cornered -= dt;
   const t = alive(e.tgt) ? e.tgt : null; e.label = '';
   if (e.state === 'fight' && t) {
-    const d = dist(t, e), reach = e.r + t.r + 0.45; if (d > reach - 0.1) go(P, g, e, t.x, t.z, 2.7, dt); else e.face = Math.atan2(t.x - e.x, t.z - e.z);
-    if (d < reach && e.atkCd <= 0) { e.atkCd = 1 + R.next() * 0.3; strike(G, e, t, e.atk * (0.8 + R.next() * 0.4), 2.5, 'swing'); }
+    const d = dist(t, e), reach = e.r + t.r + V.reach; if (d > reach - V.reach_in) go(P, g, e, t.x, t.z, V.fight_speed, dt); else e.face = Math.atan2(t.x - e.x, t.z - e.z);
+    if (d < reach && e.atkCd <= 0) { e.atkCd = roll(R, V.atk_cd); strike(G, e, t, e.atk * roll(R, V.dmg), V.knock, 'swing'); }
     e.label = e.cornered > 0 ? 'cornered' : 'fight';
   } else if (e.state === 'flee') {
     let n = kOf(e.x, e.z); const n1 = bestFlee(P, g, n); e.label = 'flee';
-    if (n1 >= 0) { n = n1; for (let s = 0; s < 3; s++) { const m = bestFlee(P, g, n); if (m < 0) break; n = m; } go(P, g, e, (n % N + 0.5) * CELL, (((n / N) | 0) + 0.5) * CELL, 3, dt); }
-    else if (t && dist(t, e) < 1.5) { e.cornered = 2.2; e.state = 'fight'; e.think = 0.9; }
-    else if (t) { const d = dist(t, e); moveTo(e, e.x + (e.x - t.x) / d, e.z + (e.z - t.z) / d, 3, dt); }
-  } else if (e.state === 'wary') { e.calm -= dt; if (e.calm <= 0) e.state = 'idle'; wander(g, R, e, dt, e.walk * 0.6, 2); }
-  else { e.state = 'idle'; wander(g, R, e, dt, e.walk, 4); }
+    if (n1 >= 0) { n = n1; for (let s = 0; s < V.flee_look; s++) { const m = bestFlee(P, g, n); if (m < 0) break; n = m; } go(P, g, e, (n % N + 0.5) * CELL, (((n / N) | 0) + 0.5) * CELL, V.flee_speed, dt); }
+    else if (t && dist(t, e) < V.corner_d) { e.cornered = V.cornered; e.state = 'fight'; e.think = V.corner_think; }
+    else if (t) { const d = dist(t, e); moveTo(e, e.x + (e.x - t.x) / d, e.z + (e.z - t.z) / d, V.flee_speed, dt); }
+  } else if (e.state === 'wary') { e.calm -= dt; if (e.calm <= 0) e.state = 'idle'; wander(g, R, e, dt, e.walk * V.wary_walk, V.wary_r, W); }
+  else { e.state = 'idle'; wander(g, R, e, dt, e.walk, V.idle_r, W); }
 }
+/** 늑대 · 멧돼지가 대상을 고른다(data/rules.json ai.hunt) */
 function thinkWolf(G, e) {
+  const H = G.C.RULES.ai.hunt;
   if (e.state === 'retreat') return;
-  if (!e.boss && e.hp < e.maxhp * 0.3 && !e.retreated) { e.state = 'retreat'; e.rT = 3.5; e.retreated = true; return; }
+  if (!e.boss && e.hp < e.maxhp * H.retreat_hp && !e.retreated) { e.state = 'retreat'; e.rT = H.retreat_t; e.retreated = true; return; }
   let best = null, bs = 1e9;
   for (const t of G.A.list) {
-    if (t.dead || isEnemy(t) || (t.grow < 1 && t !== G.player)) continue; const d = dist(t, e); if (d > 16) continue; if (d > 6 && !los(G.grid, e.x, e.z, t.x, t.z, 0)) continue;
-    const s = d - (1 - t.hp / t.maxhp) * 3 - (t === e.tgt ? 1.5 : 0) - (t.ai === 'knight' && d < 4 ? 3 : 0); if (s < bs) { bs = s; best = t; }
+    if (t.dead || isEnemy(t) || (t.grow < 1 && t !== G.player)) continue; const d = dist(t, e); if (d > H.sight) continue; if (d > H.blind && !los(G.grid, e.x, e.z, t.x, t.z, 0)) continue;
+    const s = d - (1 - t.hp / t.maxhp) * H.w_hurt - (t === e.tgt ? H.w_keep : 0) - (t.ai === 'knight' && d < H.knight_d ? H.w_knight : 0); if (s < bs) { bs = s; best = t; }
   }
   if (!best) { let nd = 1e9; for (const t of G.A.list) if (!t.dead && !isEnemy(t)) { const d = dist(t, e); if (d < nd) { nd = d; best = t; } } }
   e.tgt = best; e.state = best ? 'hunt' : 'idle';
 }
 function updWolf(G, e, dt) {
-  const R = G.rand, g = G.grid;
-  e.think -= dt; if (e.think <= 0) { e.think = 0.28 + R.next() * 0.2; thinkWolf(G, e); } e.label = '';
+  const R = G.rand, g = G.grid, Q = G.C.RULES.ai.melee;
+  e.think -= dt; if (e.think <= 0) { e.think = roll(R, Q.think); thinkWolf(G, e); } e.label = '';
   if (e.state === 'retreat') {
     e.rT -= dt; e.label = 'retreat'; let th = null, nd = 1e9; for (const t of G.A.list) if (!t.dead && !isEnemy(t)) { const d = dist(t, e); if (d < nd) { nd = d; th = t; } }
-    if (th && nd < 9) moveTo(e, e.x + (e.x - th.x) / nd * 2, e.z + (e.z - th.z) / nd * 2, 3.1 * spd(e), dt); if (e.rT <= 0) { e.state = 'idle'; e.think = 0; } return;
+    if (th && nd < Q.retreat_r) moveTo(e, e.x + (e.x - th.x) / nd * Q.retreat_step, e.z + (e.z - th.z) / nd * Q.retreat_step, Q.retreat_speed * spd(G, e), dt); if (e.rT <= 0) { e.state = 'idle'; e.think = 0; } return;
   }
   const t = alive(e.tgt) ? e.tgt : null;
   if (t) {
-    const d = dist(t, e), reach = e.r + t.r + 0.35; if (d > reach - 0.05) go(G.path, g, e, t.x, t.z, e.speed * spd(e), dt); else e.face = Math.atan2(t.x - e.x, t.z - e.z);
-    if (d < reach && e.atkCd <= 0) { e.atkCd = (0.85 + R.next() * 0.35) / spd(e); strike(G, e, t, e.atk * (0.8 + R.next() * 0.4), 1.5, 'bite'); }
-  } else wander(g, R, e, dt, 1.5, 4);
+    const d = dist(t, e), reach = e.r + t.r + Q.reach; if (d > reach - Q.reach_in) go(G.path, g, e, t.x, t.z, e.speed * spd(G, e), dt); else e.face = Math.atan2(t.x - e.x, t.z - e.z);
+    if (d < reach && e.atkCd <= 0) { e.atkCd = roll(R, Q.atk_cd) / spd(G, e); strike(G, e, t, e.atk * roll(R, Q.dmg), Q.knock, 'bite'); }
+  } else wander(g, R, e, dt, Q.wander_speed, Q.wander_r, G.C.RULES.ai.wander);
 }
 function updBoar(G, e, dt) {
-  const g = G.grid;
-  e.think -= dt; if (e.think <= 0) { e.think = 0.35; thinkWolf(G, e); } e.label = ''; if (e.cool > 0) e.cool -= dt;
+  const g = G.grid, B = G.C.RULES.ai.charge;
+  e.think -= dt; if (e.think <= 0) { e.think = B.think; thinkWolf(G, e); } e.label = ''; if (e.cool > 0) e.cool -= dt;
   if (e.stun > 0) { e.stun -= dt; e.label = 'stun'; return; }
   if (e.chg > 0) {
-    e.chg -= dt; const v = 6.5 * spd(e), fx = e.x + e.cx * (e.r + 0.08), fz = e.z + e.cz * (e.r + 0.08);
-    if (solidAt(g, fx, fz)) { const k = kOf(fx, fz); if (g.tree[k] > 0) dmgTree(g, G.E, k, 1); else if (g.hgt[k]) { dmgCol(g, G.E, k, 3); const s = kOf(fx - e.cz * CELL, fz + e.cx * CELL); if (g.hgt[s]) dmgCol(g, G.E, s, 2); } emit(G.E, 'ram', { id: e.id, x: fx, z: fz }); e.chg = 0; e.stun = 0.9; return; }
+    e.chg -= dt; const v = B.charge_speed * spd(G, e), fx = e.x + e.cx * (e.r + B.probe), fz = e.z + e.cz * (e.r + B.probe);
+    if (solidAt(g, fx, fz)) { const k = kOf(fx, fz); if (g.tree[k] > 0) dmgTree(g, G.E, k, B.ram.tree); else if (g.hgt[k]) { dmgCol(g, G.E, k, B.ram.col); const s = kOf(fx - e.cz * CELL, fz + e.cx * CELL); if (g.hgt[s]) dmgCol(g, G.E, s, B.ram.side); } emit(G.E, 'ram', { id: e.id, x: fx, z: fz }); e.chg = 0; e.stun = B.stun; return; }
     e.dvx = e.cx * v; e.dvz = e.cz * v; e.mv = v; e.face = Math.atan2(e.cx, e.cz);
-    for (const t of G.A.list) if (!t.dead && !isEnemy(t) && dist(t, e) < t.r + e.r + 0.15 && !e.hitSet.has(t.id)) { e.hitSet.add(t.id); emit(G.E, 'attack', { id: e.id, tgt: t.id, x: t.x, z: t.z, style: 'gore' }); hurt(G, t, e.atk * 1.6, e, e.cx * 5, e.cz * 5); }
+    for (const t of G.A.list) if (!t.dead && !isEnemy(t) && dist(t, e) < t.r + e.r + B.gore_r && !e.hitSet.has(t.id)) { e.hitSet.add(t.id); emit(G.E, 'attack', { id: e.id, tgt: t.id, x: t.x, z: t.z, style: 'gore' }); hurt(G, t, e.atk * B.gore_k, e, e.cx * B.gore_knock, e.cz * B.gore_knock); }
     return;
   }
-  const t = alive(e.tgt) ? e.tgt : null; if (!t) { wander(g, G.rand, e, dt, 1.2, 4); return; }
+  const t = alive(e.tgt) ? e.tgt : null; if (!t) { wander(g, G.rand, e, dt, B.wander_speed, B.wander_r, G.C.RULES.ai.wander); return; }
   const d = dist(t, e);
-  if (d < 6 && d > 1.3 && e.cool <= 0 && los(g, e.x, e.z, t.x, t.z, e.r * 0.8)) { e.wind += dt; e.face = Math.atan2(t.x - e.x, t.z - e.z); e.label = 'windup'; if (e.wind > 0.6) { e.wind = 0; e.cx = (t.x - e.x) / d; e.cz = (t.z - e.z) / d; e.chg = 1.1; e.cool = 3; e.hitSet = new Set(); } return; }
-  e.wind = 0; go(G.path, g, e, t.x, t.z, e.speed * spd(e), dt);
-  if (d < e.r + t.r + 0.35 && e.atkCd <= 0) { e.atkCd = 1.1; strike(G, e, t, e.atk, 2, 'gore'); }
+  if (d < B.charge_d[1] && d > B.charge_d[0] && e.cool <= 0 && los(g, e.x, e.z, t.x, t.z, e.r * B.los)) { e.wind += dt; e.face = Math.atan2(t.x - e.x, t.z - e.z); e.label = 'windup'; if (e.wind > B.windup) { e.wind = 0; e.cx = (t.x - e.x) / d; e.cz = (t.z - e.z) / d; e.chg = B.charge_t; e.cool = B.cool; e.hitSet = new Set(); } return; }
+  e.wind = 0; go(G.path, g, e, t.x, t.z, e.speed * spd(G, e), dt);
+  if (d < e.r + t.r + B.reach && e.atkCd <= 0) { e.atkCd = B.atk_cd; strike(G, e, t, e.atk, B.knock, 'gore'); }
 }
 function nearestEnemy(G, e, maxd) { let b = null, bd = maxd; for (const w of G.A.list) if (!w.dead && isEnemy(w)) { const d = dist(w, e); if (d < bd) { bd = d; b = w; } } return b; }
 function shootArrow(G, e, t) {
-  const d = Math.max(0.1, dist(t, e)), a = addArrow(G.M, { x: e.x, z: e.z, y: 1, ux: (t.x - e.x) / d, uz: (t.z - e.z) / d, left: e.range + 2, atk: e.atk, src: e });
+  const AR = G.C.RULES.missiles.arrow, d = Math.max(0.1, dist(t, e)), a = addArrow(G.M, { x: e.x, z: e.z, y: AR.y, ux: (t.x - e.x) / d, uz: (t.z - e.z) / d, left: e.range + AR.extra, atk: e.atk, src: e }); // 틀: 0.1 m는 0으로 나누지 않게
   emit(G.E, 'attack', { id: e.id, tgt: t.id, x: t.x, z: t.z, style: 'shoot', arrow: a.id });
 }
 function updArcher(G, e, dt) {
-  const R = G.rand, g = G.grid, pl = G.player;
-  e.think -= dt; if (e.think <= 0) { e.think = 0.3; e.tgt = nearestEnemy(G, e, e.range + 3); } e.label = ''; const t = alive(e.tgt) ? e.tgt : null;
-  if (!t) { if (pl && dist(pl, e) > 3.5) go(G.path, g, e, pl.x, pl.z, e.speed, dt); else wander(g, R, e, dt, 1, 2); return; }
+  const R = G.rand, g = G.grid, pl = G.player, A = G.C.RULES.ai.archer;
+  e.think -= dt; if (e.think <= 0) { e.think = A.think; e.tgt = nearestEnemy(G, e, e.range + A.sight_add); } e.label = ''; const t = alive(e.tgt) ? e.tgt : null;
+  if (!t) { if (pl && dist(pl, e) > A.follow) go(G.path, g, e, pl.x, pl.z, e.speed, dt); else wander(g, R, e, dt, A.wander_speed, A.wander_r, G.C.RULES.ai.wander); return; }
   const d = dist(t, e);
-  if (d < 2.5) { moveTo(e, e.x + (e.x - t.x) / d, e.z + (e.z - t.z) / d, e.speed, dt); return; }
+  if (d < A.kite) { moveTo(e, e.x + (e.x - t.x) / d, e.z + (e.z - t.z) / d, e.speed, dt); return; }
   if (d > e.range || !los(g, e.x, e.z, t.x, t.z, 0)) { go(G.path, g, e, t.x, t.z, e.speed, dt); return; }
-  e.face = Math.atan2(t.x - e.x, t.z - e.z); if (e.atkCd <= 0) { e.atkCd = 1.2 + R.next() * 0.3; shootArrow(G, e, t); }
+  e.face = Math.atan2(t.x - e.x, t.z - e.z); if (e.atkCd <= 0) { e.atkCd = roll(R, A.atk_cd); shootArrow(G, e, t); }
 }
+/** 화살이 맞았다(game.js의 날아가는 것 밀기가 부른다) */
+export function arrowHit(G, a, e) { const A = G.C.RULES.ai.archer; hurt(G, e, a.atk * roll(G.rand, A.dmg), a.src, a.ux * A.knock, a.uz * A.knock); }
 function updKnight(G, e, dt) {
-  const R = G.rand, g = G.grid, pl = G.player;
-  e.think -= dt; if (e.think <= 0) { e.think = 0.3; e.tgt = nearestEnemy(G, e, 10); } e.label = ''; const t = alive(e.tgt) ? e.tgt : null;
-  if (!t) { if (pl && dist(pl, e) > 3) go(G.path, g, e, pl.x, pl.z, e.speed, dt); else wander(g, R, e, dt, 1, 2); return; }
-  const d = dist(t, e), reach = e.r + t.r + 0.5; if (d > reach - 0.1) go(G.path, g, e, t.x, t.z, e.speed, dt); else e.face = Math.atan2(t.x - e.x, t.z - e.z);
-  if (d < reach && e.atkCd <= 0) { e.atkCd = 0.9; strike(G, e, t, e.atk * (0.8 + R.next() * 0.4), 2.5, 'swing'); }
+  const R = G.rand, g = G.grid, pl = G.player, K = G.C.RULES.ai.knight;
+  e.think -= dt; if (e.think <= 0) { e.think = K.think; e.tgt = nearestEnemy(G, e, K.sight); } e.label = ''; const t = alive(e.tgt) ? e.tgt : null;
+  if (!t) { if (pl && dist(pl, e) > K.follow) go(G.path, g, e, pl.x, pl.z, e.speed, dt); else wander(g, R, e, dt, K.wander_speed, K.wander_r, G.C.RULES.ai.wander); return; }
+  const d = dist(t, e), reach = e.r + t.r + K.reach; if (d > reach - K.reach_in) go(G.path, g, e, t.x, t.z, e.speed, dt); else e.face = Math.atan2(t.x - e.x, t.z - e.z);
+  if (d < reach && e.atkCd <= 0) { e.atkCd = K.atk_cd; strike(G, e, t, e.atk * roll(R, K.dmg), K.knock, 'swing'); }
 }
 /** 굴: 움직이지 않고, 둘레의 제 새끼(spawn 종류)가 모자라면 새로 내보낸다 */
 function updDen(G, e, dt) {
   const D = G.C.ENEMIES[e.kind]; e.label = ''; e.spT -= dt; if (e.spT > 0) return; e.spT = D.spawn_every;
   let n = 0; for (const w of G.A.list) if (!w.dead && w.kind === D.spawn) n++; if (n >= D.spawnCap({ lv: G.unit.lv })) return;
-  const a = G.rand.next() * PI * 2, w = spawnUnit(G, D.spawn, e.x + Math.sin(a) * 1.4, e.z + Math.cos(a) * 1.4); collide(G.grid, w);
+  const r = G.C.RULES.ai.den.spawn_r, a = G.rand.next() * PI * 2, w = spawnUnit(G, D.spawn, e.x + Math.sin(a) * r, e.z + Math.cos(a) * r); collide(G.grid, w);
 }
 const AI = { villager: updHuman, melee: updWolf, charge: updBoar, archer: updArcher, knight: updKnight, den: updDen };
 /** 틱마다: 판단과 움직임 의도 */

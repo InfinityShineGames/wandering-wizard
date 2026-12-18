@@ -3,6 +3,7 @@
 import { clamp } from '../0-base/math.js';
 import { emit } from '../0-base/events.js';
 
+// 틀: 칸 세계의 크기 — 칸 번호 k = i + j×G가 메시지(changed.cells) · 뷰 조각 · 뷰의 칸 판별과 맞물린 형식이라 코드에 둔다.
 export const C = 0.5, G = 88, WM = 44;
 
 /** mats: data/world.json의 materials(재질 번호 → {hp}) */
@@ -10,7 +11,7 @@ export function createGrid(mats) {
   return { hgt: new Uint8Array(G * G), vtype: new Uint8Array(G * G), topHp: new Uint8Array(G * G), blk: new Uint8Array(G * G),
     tree: new Int8Array(G * G), mats, changed: new Set(), rise: new Set(), all: true };
 }
-const hpOf = (g, t) => (g.mats[t] ? g.mats[t].hp : 0);
+const hpOf = (g, t) => (g.mats[t] ? g.mats[t].hp : 0); // 틀: 재질이 없는 칸(빈 땅)은 블록 체력이 없다
 export const kOf = (x, z) => clamp(Math.floor(x / C), 0, G - 1) + clamp(Math.floor(z / C), 0, G - 1) * G;
 export const cx = (k) => (k % G + 0.5) * C;
 export const cz = (k) => (((k / G) | 0) + 0.5) * C;
@@ -34,11 +35,12 @@ export function dmgCol(g, E, k, n) {
   if (rem) emit(E, 'break', { k, mat: t, n: rem, h: g.hgt[k] });
   return rem;
 }
-export function addTree(g, k, hp) { if (g.blk[k]) return; g.tree[k] = hp || 2; setBlk(g, k); touch(g, k); }
+/** 칸 k에 체력 hp인 나무를 심는다(막혔으면 그대로) */
+export function addTree(g, k, hp) { if (g.blk[k]) return; g.tree[k] = hp; setBlk(g, k); touch(g, k); }
 /** 나무 k에 피해 d. 쓰러지면 tree_fall, 아니면 tree_hit */
 export function dmgTree(g, E, k, d) {
   if (g.tree[k] <= 0) return;
-  g.tree[k] = Math.max(-100, g.tree[k] - d); touch(g, k);
+  g.tree[k] = Math.max(-100, g.tree[k] - d); touch(g, k); // 틀: -100은 나무 체력을 담는 Int8Array의 바닥 안쪽
   if (g.tree[k] <= 0) { g.tree[k] = 0; setBlk(g, k); emit(E, 'tree_fall', { k }); } else emit(E, 'tree_hit', { k });
 }
 /** 바뀐 칸 목록(뷰로 감). all이면 전체 */
@@ -51,30 +53,31 @@ export function takeCells(g) {
   return { all, cells: out };
 }
 
-/** 집 벽 하나의 칸들을 f(k)로 돌린다(문 자리는 뺌). 1 m 격자 집을 0.5 m 칸으로 */
-function houseWalls(H, f) {
+/** 집 벽 하나의 칸들을 f(k)로 돌린다(문 자리는 뺌). 1 m 격자 집을 0.5 m 칸으로(틀: 2배 · 문은 가운데 두 칸 = 1 m). backW: 이 너비 이상이면 맞은편에도 문 */
+function houseWalls(H, backW, f) {
   const { x, y, w, h, door } = H, x0 = 2 * x, x1 = 2 * (x + w) - 1, y0 = 2 * y, y1 = 2 * (y + h) - 1, ccx = x0 + w, ccy = y0 + h;
   const gap = (i, j, side) => (side === 'e' && i === x1 || side === 'w' && i === x0) && (j === ccy - 1 || j === ccy) || (side === 's' && j === y1 || side === 'n' && j === y0) && (i === ccx - 1 || i === ccx);
   const back = { e: 'w', w: 'e', n: 's', s: 'n' }[door];
-  for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { if (i > x0 && i < x1 && j > y0 && j < y1) continue; if (gap(i, j, door) || (w >= 7 && gap(i, j, back))) continue; f(i + j * G); }
+  for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { if (i > x0 && i < x1 && j > y0 && j < y1) continue; if (gap(i, j, door) || (w >= backW && gap(i, j, back))) continue; f(i + j * G); }
 }
-/** 세계 짓기: 집 · 폐허 · 나무. rnd는 늘 같은 씨앗(마을 모양이 매번 같게). village가 거짓이면 집이 없다 */
-export function buildWorld(g, rnd, W, village) {
-  const res = new Uint8Array(G * G);
+/** 세계 짓기: 집 · 폐허 · 나무. rnd는 늘 같은 씨앗(마을 모양이 매번 같게). village가 거짓이면 집이 없다. RW: data/rules.json의 world */
+export function buildWorld(g, rnd, W, RW, village) {
+  const res = new Uint8Array(G * G), M = RW.house_clear, RU = RW.ruin, T = RW.trees, mid = WM / 2; // mid(틀): 세계 가운데(1 m 격자)
   for (const H of village ? W.houses : []) {
     const x0 = 2 * H.x, x1 = 2 * (H.x + H.w) - 1, y0 = 2 * H.y, y1 = 2 * (H.y + H.h) - 1;
-    for (let j = y0 - 2; j <= y1 + 2; j++) for (let i = x0 - 2; i <= x1 + 2; i++) if (i >= 0 && j >= 0 && i < G && j < G) res[i + j * G] = 1;
-    houseWalls(H, (k) => setCol(g, k, H.mat, H.height));
+    for (let j = y0 - M; j <= y1 + M; j++) for (let i = x0 - M; i <= x1 + M; i++) if (i >= 0 && j >= 0 && i < G && j < G) res[i + j * G] = 1;
+    houseWalls(H, RW.back_door_w, (k) => setCol(g, k, H.mat, H.height));
   }
-  for (const R of W.ruins) for (let j = 2 * R.b0; j <= 2 * R.b1 + 1; j++) for (let i = 2 * R.a0; i <= 2 * R.a1 + 1; i++) { res[i + j * G] = 1; const r = rnd.next(); if (r > 0.12) setCol(g, i + j * G, R.mat, 1 + (rnd.next() * 3 | 0)); }
+  for (const R of W.ruins) for (let j = 2 * R.b0; j <= 2 * R.b1 + 1; j++) for (let i = 2 * R.a0; i <= 2 * R.a1 + 1; i++) { res[i + j * G] = 1; const r = rnd.next(); if (r > RU.gap) setCol(g, i + j * G, R.mat, RU.h[0] + (rnd.next() * RU.h[1] | 0)); }
   let n = 0;
-  for (let t = 0; t < 1200 && n < 74; t++) {
-    const i = 1 + (rnd.next() * (WM - 2) | 0), j = 1 + (rnd.next() * (WM - 2) | 0); if (Math.abs(i - 22) <= 2 || Math.abs(j - 22) <= 2) continue;
+  for (let t = 0; t < T.tries && n < T.max; t++) {
+    const i = T.edge + (rnd.next() * (WM - 2 * T.edge) | 0), j = T.edge + (rnd.next() * (WM - 2 * T.edge) | 0); if (Math.abs(i - mid) <= T.road || Math.abs(j - mid) <= T.road) continue;
+    // 틀: 1 m 칸 안의 0.5 m 칸 넷 가운데 하나를 고른다
     const k = (2 * i + (rnd.next() < 0.5 ? 0 : 1)) + (2 * j + (rnd.next() < 0.5 ? 0 : 1)) * G; if (res[k] || g.blk[k]) continue;
-    const e = Math.max(Math.abs(i - 22), Math.abs(j - 22)) / 22; if (e < 0.3) continue; if (rnd.next() < 0.12 + e * e * 0.9) { addTree(g, k); n++; }
+    const e = Math.max(Math.abs(i - mid), Math.abs(j - mid)) / mid; if (e < T.inner) continue; if (rnd.next() < T.p[0] + e * e * T.p[1]) { addTree(g, k, T.hp); n++; }
   }
 }
-/** 무너진 집 벽을 다시 세운다. busy(k)가 참인 칸(개체가 있음)은 건너뛴다 */
-export function rebuildHouses(g, W, busy) {
-  for (const H of W.houses) houseWalls(H, (k) => { if (g.tree[k] > 0 || busy(k)) return; if (g.hgt[k] < H.height || g.vtype[k] !== H.mat) setCol(g, k, H.mat, H.height, true); });
+/** 무너진 집 벽을 다시 세운다. busy(k)가 참인 칸(개체가 있음)은 건너뛴다. RW: data/rules.json의 world */
+export function rebuildHouses(g, W, RW, busy) {
+  for (const H of W.houses) houseWalls(H, RW.back_door_w, (k) => { if (g.tree[k] > 0 || busy(k)) return; if (g.hgt[k] < H.height || g.vtype[k] !== H.mat) setCol(g, k, H.mat, H.height, true); });
 }

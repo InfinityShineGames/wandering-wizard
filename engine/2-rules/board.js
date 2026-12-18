@@ -13,18 +13,19 @@ export function createBoard(load) {
     pieces: [], bag: [], hand: null, mods: {}, paths: {}, uid: 1 };
 }
 const H0of = (C) => (C.BODY.size - 1) / 2;
-function bodyOpen(C, lv) {
-  const H0 = H0of(C), s = new Set();
-  for (let dy = -H0; dy <= H0; dy++) for (let dx = -H0; dx <= H0; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) <= 1 || dx === 0 || dy === 0) s.add(ck(H0 + dx, H0 + dy));
-  C.BODY.OPEN_ORDER.slice(0, 2 * lv).forEach(([dx, dy]) => s.add(ck(H0 + dx, H0 + dy)));
+/** 열린 몸 칸: 심장 둘레 core 폭 + 심장의 십자 줄(틀: 마법 자리에서 흐름이 나가는 줄) + OPEN_ORDER의 앞 open칸 */
+function bodyOpen(C, open) {
+  const H0 = H0of(C), core = C.RULES.board.core, s = new Set();
+  for (let dy = -H0; dy <= H0; dy++) for (let dx = -H0; dx <= H0; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) <= core || dx === 0 || dy === 0) s.add(ck(H0 + dx, H0 + dy));
+  C.BODY.OPEN_ORDER.slice(0, open).forEach(([dx, dy]) => s.add(ck(H0 + dx, H0 + dy)));
   return s;
 }
 /** 장비 칸 [d,o] → 판 좌표. d: 몸 가장자리에서 바깥으로, o: 심장 줄에서 옆으로 */
 function eqXY(C, side, d, o) { const H0 = H0of(C), BS = C.BODY.size; return side === 'n' ? [H0 + o, -1 - d] : side === 's' ? [H0 + o, BS + d] : side === 'e' ? [BS + d, H0 + o] : [-1 - d, H0 + o]; }
-/** 칸을 다시 짓는다(몸 성장 단계 bodyLv, 장비). 칸이 없어진 자리의 조각은 가방으로 */
-export function buildBoard(C, B, bodyLv) {
+/** 칸을 다시 짓는다(강화로 더 열린 몸 칸 수 open, 장비). 칸이 없어진 자리의 조각은 가방으로 */
+export function buildBoard(C, B, open) {
   const H0 = H0of(C), cells = new Map();
-  for (const k of bodyOpen(C, bodyLv)) { const [x, y] = k.split(',').map(Number); cells.set(k, { x, y, kind: 'body' }); }
+  for (const k of bodyOpen(C, open)) { const [x, y] = k.split(',').map(Number); cells.set(k, { x, y, kind: 'body' }); }
   cells.get(ck(H0, H0)).kind = 'heart';
   for (const s of SIDE_KEYS) { const [dx, dy] = C.SIDES[s], c = cells.get(ck(H0 + dx, H0 + dy)); c.kind = 'slot'; c.side = s; }
   for (const s of SIDE_KEYS) {
@@ -45,12 +46,12 @@ export function fits(C, B, pc, x, y) {
   return true;
 }
 export const pieceAt = (C, B, x, y) => B.pieces.find((q) => cellsOf(C, q).some(([a, b]) => a === x && b === y));
-/** 조각의 나가는 칸: 화살표 방향으로 가장 끝에 있는 칸(같으면 위 · 왼쪽) */
+/** 조각의 나가는 칸: 화살표 방향으로 가장 끝에 있는 칸(같으면 위 · 왼쪽 — 틀: 앞쪽 거리를 100배로 먼저 본다) */
 export function outCell(C, q) { const [dx, dy] = FDIRS[(q.rot || 0) % 4]; let best = null, bs = -1e9; for (const c of cellsOf(C, q)) { const s = (c[0] * dx + c[1] * dy) * 100 - (c[0] * Math.abs(dy) + c[1] * Math.abs(dx)); if (s > bs) { bs = s; best = c; } } return best; }
 /** 마법 자리에서 시작한 흐름: 지나간 조각과 선을 그릴 칸(끝은 멈춘 자리, 표시 1) */
 export function flowTrace(C, B, side) {
   const H0 = H0of(C), [dx, dy] = C.SIDES[side], pieces = [], pts = [[H0 + dx, H0 + dy]], seen = new Set(); let ox = H0 + dx, oy = H0 + dy, dir = [dx, dy];
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 40; k++) { // 틀: 흐름은 40걸음에서 끊는다(판이 아무리 커도 끝나게)
     const nx = ox + dir[0], ny = oy + dir[1], q = pieceAt(C, B, nx, ny);
     if (!q || seen.has(q)) { pts.push([nx, ny, 1]); break; }
     seen.add(q); pieces.push(q); pts.push([nx, ny]); const o = outCell(C, q); if (o[0] !== nx || o[1] !== ny) pts.push(o); ox = o[0]; oy = o[1]; dir = FDIRS[(q.rot || 0) % 4];
@@ -73,7 +74,7 @@ export function spellP(C, B, id) {
   const P = C.SPELLS[id].stats(B.levels[id] || 1), m = (B.mods && B.mods[id]) || MOD0();
   return { ...P, dmg: P.dmg != null ? P.dmg * m.mul : P.dmg, r: P.r != null ? P.r * m.rMul : P.r, breakR: P.breakR != null ? P.breakR * m.rMul : P.breakR, chain: P.chain != null ? P.chain + m.chainAdd : P.chain, split: m.split, echoP: m.echo, add: m.add };
 }
-export function spellCost(C, B, id) { const m = (B.mods && B.mods[id]) || MOD0(); return Math.max(1, Math.round(C.SPELLS[id].cost * m.costMul)); }
+export function spellCost(C, B, id) { const m = (B.mods && B.mods[id]) || MOD0(); return Math.max(C.RULES.spells.min_cost, Math.round(C.SPELLS[id].cost * m.costMul)); }
 /** 이미 가진(판 · 손 · 가방) 같은 조각 */
 export function haveOf(B, t, k) { return B.pieces.find((q) => q.type === t && q.key === k) || (B.hand && B.hand.type === t && B.hand.key === k ? B.hand : null) || B.bag.find((q) => q.type === t && q.key === k); }
 /** 새 조각을 손에 든다 */
@@ -96,7 +97,7 @@ export function lift(B, uid) { if (B.hand) return false; const q = B.pieces.find
 /** 손의 조각(없으면 uid 조각)을 판다. 판 값, 팔 것이 없으면 -1 */
 export function sell(C, B, uid) {
   const it = B.hand || B.pieces.find((q) => q.uid === uid); if (!it) return -1;
-  const v = Math.floor(defOf(C, it).price / 2) * it.lv;
+  const v = C.RULES.shop.piece_sell({ price: defOf(C, it).price, lv: it.lv });
   if (B.hand) B.hand = null; else B.pieces.splice(B.pieces.indexOf(it), 1);
   return v;
 }

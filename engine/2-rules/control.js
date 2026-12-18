@@ -22,7 +22,7 @@ function pressAct(G, K, dt) {
     if (K.first || K.moveT <= 0) {
       const ok = !G.grid.blk[p.k] && p.x >= 0 && p.z >= 0 && p.x < WM && p.z < WM;
       if (ok) { pl.dest = { x: p.x, z: p.z }; pl.path = null; pl.pathT = 0; } else if (K.first) emit(G.E, 'notice', { id: 'cant_go' });
-      K.moveT = 0.12; K.first = false;
+      K.moveT = 0.12; K.first = false; // 틀: 누르고 있으면 0.12초마다 목적지를 다시 잡는다(조작 장치의 주기)
     }
   }
 }
@@ -39,10 +39,11 @@ export function control(G, ctl, dt) {
   pressAct(G, K, dt); K.first = false;
   const key = !!(c.move && (c.move[0] || c.move[1])); if (key && pl) pl.dest = null;
   if (W.actionT > 0) W.actionT -= dt; if (W.castCd > 0) W.castCd -= dt;
-  if (pl && pl.castT > 0) pl.castT -= Math.max(dt, 0.016);
+  if (pl && pl.castT > 0) pl.castT -= Math.max(dt, 0.016); // 틀: 한 프레임(약 1/60초)보다 덜 줄지 않게
   if (W.pend && W.castCd <= 0) { const q = W.pend; W.pend = null; if (c.armed >= 0) useSlot(G, q, true, c.armed); }
   const flow = !alive(pl) || c.wait || W.actionT > 0 || key || (pl && pl.dest);
-  K.ts += ((flow ? 1 : 0) - K.ts) * Math.min(1, dt * (flow ? 14 : 10)); if (!flow && K.ts < 0.01) K.ts = 0;
+  const RC = G.C.RULES.control;
+  K.ts += ((flow ? 1 : 0) - K.ts) * Math.min(1, dt * (flow ? RC.ts_up : RC.ts_down)); if (!flow && K.ts < RC.ts_stop) K.ts = 0;
 }
 /** 틱마다: 마법사 걷기(키보드 방향 · 누른 목적지)와 바라봄 */
 export function stepPlayer(G, dt) {
@@ -51,7 +52,7 @@ export function stepPlayer(G, dt) {
   if (L > 0) { sx /= L; sy /= L; const wx = (sx - sy) * S2, wz = (-sx - sy) * S2; pl.dvx = wx * pl.speed; pl.dvz = wz * pl.speed; pl.mv = pl.speed; if (!c.mouse || c.armed < 0) pl.face = Math.atan2(wx, wz); }
   else if (pl.dest) {
     const dd = Math.hypot(pl.dest.x - pl.x, pl.dest.z - pl.z);
-    if (dd < 0.12) pl.dest = null;
+    if (dd < 0.12) pl.dest = null; // 틀(길 따라가기 장치): 0.12 m 안이면 닿음, 아래 몸 × 0.9 폭 보임 검사 · 0.6초는 길이 없을 때 포기하기까지
     else { go(G.path, G.grid, pl, pl.dest.x, pl.dest.z, pl.speed, dt); if (pl.path && !pl.path.length && !los(G.grid, pl.x, pl.z, pl.dest.x, pl.dest.z, pl.r * 0.9) && pl.pathT > 0.6) pl.dest = null; }
   }
   if (c.mouse && c.aim && c.armed >= 0 && pl.castT <= 0 && !pl.mv) pl.face = Math.atan2(c.aim.x - pl.x, c.aim.z - pl.z);

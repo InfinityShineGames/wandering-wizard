@@ -9,14 +9,14 @@ import { createGrid, takeCells } from '../1-world/grid.js';
 import { createActors, resetIntent, separate, integrate, sweepDead, collide } from '../1-world/actors.js';
 import { createPath, buildFlee } from '../1-world/path.js';
 import { createMissiles, stepBalls, stepArrows } from '../1-world/missiles.js';
-import { build } from '../2-rules/content.js';
+import { build, ENGINE_ONLY } from '../2-rules/content.js';
 import { isEnemy, spawnUnit } from '../2-rules/units.js';
 import { hurt } from '../2-rules/hit.js';
 import { stepStatus } from '../2-rules/status.js';
 import { createRelics } from '../2-rules/relics.js';
 import { createScore, setPurse } from '../2-rules/score.js';
 import { createWiz, regen, explode, syncBoard } from '../2-rules/spells.js';
-import { stepAI } from '../2-rules/ai.js';
+import { stepAI, arrowHit } from '../2-rules/ai.js';
 import { createControl, control as controlStep, stepPlayer, timeScale } from '../2-rules/control.js';
 import { boardView, handToBag, holdNew, place, MOD0 } from '../2-rules/board.js';
 import { normalizeMeta, metaView, buyUpgrade, unlock, cycleLoadSpell, cycleLoadAlly, cycleLoadEquip } from './meta.js';
@@ -31,29 +31,30 @@ export function createGame(data, opts = {}) {
   const G = {
     C, data, rand: new Rand(opts.seed ?? 1), E: createEvents(), grid: createGrid(C.WORLD.materials), A: createActors(), M: createMissiles(), path: createPath(),
     player: null, ctl: createControl(), meta: normalizeMeta(C, opts.meta), run: null, inRun: false, board: null, relics: createRelics(), score: createScore(),
-    wiz: createWiz({ maxMana: 100, regen: 1, power: 1 }), later: [], unit: { wizMaxHp: 100, townLv: 0, enemyHpMul: 1, lv: 1 }, world: { kind: 'none', seq: 0 },
+    wiz: createWiz(C.START), later: [], unit: { wizMaxHp: C.START.maxHp, townMul: C.START.townMul, enemyHpMul: 1, lv: 1 }, world: { kind: 'none', seq: 0 }, // 판 밖: 강화 0의 값, 배율 1, 단계 1(틀)
     dirty: { world: true, screen: true, board: true, meta: true }, timers: [], userPause: false, wizDown: 0, saveDirty: false, tick: 0, departing: null,
   };
   return makeApi(G);
 }
 
 function step(G, dt) {
+  const R = G.C.RULES;
   regen(G, dt);
   resetIntent(G.A, dt);
   stepStatus(G, dt);
   stepPlayer(G, dt);
   G.path.fleeT -= dt;
-  if (G.path.fleeT <= 0) { G.path.fleeT = 0.8; if (G.A.list.some((e) => !e.dead && e.state === 'flee')) buildFlee(G.path, G.grid, G.A.list.filter((w) => isEnemy(w) && !w.dead)); }
+  if (G.path.fleeT <= 0) { G.path.fleeT = R.ai.flee.every; if (G.A.list.some((e) => !e.dead && e.state === 'flee')) buildFlee(G.path, G.grid, G.A.list.filter((w) => isEnemy(w) && !w.dead), R.ai.flee); }
   stepAI(G, dt);
-  separate(G.A, G.player);
-  integrate(G.A, G.grid, dt);
-  sweepDead(G.A, G.E, G.player);
-  stepBalls(G.M, G.grid, G.A, G.player, dt, (b, x, z, y) => explode(G, x, z, y, b.P));
-  stepArrows(G.M, G.grid, G.A, dt, isEnemy, (a, e) => hurt(G, e, a.atk * (0.8 + G.rand.next() * 0.4), a.src, a.ux * 1.5, a.uz * 1.5));
+  separate(G.A, G.player, R.wizard.push_give);
+  integrate(G.A, G.grid, dt, R.actors);
+  sweepDead(G.A, G.E, G.player, R.actors.vanish_after);
+  stepBalls(G.M, G.grid, G.A, G.player, dt, R.missiles.ball, R.world.trees.height, (b, x, z, y) => explode(G, x, z, y, b.P));
+  stepArrows(G.M, G.grid, G.A, dt, R.missiles.arrow, isEnemy, (a, e) => arrowHit(G, a, e));
   stepWave(G, dt);
 }
 
-const r3 = (v) => round(v, 3);
+const r3 = (v) => round(v, 3); // 틀: 메시지에 싣는 수의 소수 자리(메시지를 짧게)
 function actorView(e, G) {
   const st = e.st || {};
   const o = { id: e.id, kind: e.kind, team: e.team, x: r3(e.x), z: r3(e.z), face: r3(e.face), mv: r3(e.mv), hp: r3(e.hp), maxhp: r3(e.maxhp), grow: r3(e.grow) };
@@ -139,7 +140,7 @@ function makeApi(G) {
     full() {
       const cells = takeCells(G.grid); G.grid.all = false;
       G.dirty = { world: false, screen: false, board: false, meta: false };
-      return { t: 'full', tick: G.tick, content: G.data, meta: metaView(G.C, G.meta), world: { ...worldView(G), cells: cellsAll(G) }, board: G.board ? boardView(G.C, G.board) : null,
+      return { t: 'full', tick: G.tick, content: viewContent(G.data), meta: metaView(G.C, G.meta), world: { ...worldView(G), cells: cellsAll(G) }, board: G.board ? boardView(G.C, G.board) : null,
         screen: screenView(G), run: runView(G), ...snap(G) };
     },
     /** 바뀐 것만(없으면 null) */
@@ -162,6 +163,8 @@ function makeApi(G) {
     state: G,
   };
 }
+/** full 메시지의 content: 읽은 데이터 그대로, 엔진만 읽는 파일(규칙 수치)은 뺀다 */
+function viewContent(data) { return Object.fromEntries(Object.entries(data).filter(([f]) => !ENGINE_ONLY.includes(f))); }
 function cellsAll(G) { G.grid.all = true; return takeCells(G.grid).cells; }
 function snap(G) {
   const M = G.M;
@@ -175,6 +178,7 @@ function debug(G, c) {
   switch (c.op) {
     case 'shop': killAll(); if (c.purse != null) setPurse(G.score, c.purse); offerPick(G); if (c.offers) run.offers = c.offers.map((o) => ({ ...o })); G.dirty.screen = true; break;
     case 'purse': setPurse(G.score, c.v); G.dirty.screen = true; break;
+    // 틀: 시험 명령의 자리(마법사 옆 2 m, 0.6 m 간격, 1.5 m 앞) — 뷰의 메뉴에 없는 장면용 값
     case 'spawn_near': { const p = G.player; for (let i = 0; i < (c.n || 1); i++) { const a = spawnUnit(G, c.kind, p.x + 2 + i * 0.6, p.z + 1.5, null, true); if (c.hp) a.maxhp = a.hp = c.hp; } break; }
     case 'spawn': { const a = spawnUnit(G, c.kind, c.x, c.z, null, true); if (c.hp) a.maxhp = a.hp = c.hp; if (c.burn) a.st = { burn: c.burn, dps: c.dps || G.C.BURN.dps }; if (c.slow) a.slow = c.slow; if (c.collide) collide(G.grid, a); break; }
     case 'night_end': killAll(); run.wave = run.night.waves.length - 1; nightEnd(G); break;

@@ -3,7 +3,9 @@
 // 식은 engine/0-base/expr.js, 효과 종류의 틀은 아래 EFFECT 하나에 있다. 새 종류만 코드에 더하고, 새 내용은 데이터에 더한다.
 import { compile } from '../0-base/expr.js';
 
-export const FILES = ['spells', 'enemies', 'allies', 'meta', 'missions', 'reactions', 'relics', 'board', 'pieces', 'shop', 'activities', 'world'];
+export const FILES = ['spells', 'enemies', 'allies', 'meta', 'missions', 'reactions', 'relics', 'board', 'pieces', 'shop', 'activities', 'world', 'rules'];
+/** 엔진만 읽는 파일 — full 메시지의 content(뷰가 이름 · 설명을 읽는 곳)에 싣지 않는다. 규칙 수치는 뷰가 읽을 곳이 없다 */
+export const ENGINE_ONLY = ['rules'];
 
 /** 효과 종류의 틀. 마법 하나에 걸리는 보정 m(board.js의 MOD0 모양)에 값 v를 적용한다. */
 const EFFECT = {
@@ -51,6 +53,65 @@ function pieceEffects(where, effects, vars) {
 export const RELIC_VARS = ['kind', 'tick', 'burning', 'chilled', 'boss', 'fullHp', 'villagers', 'waveKills', 'mason', 'purse'];
 const relicEnv = (c) => ({ kind: c.kind || '', tick: !!c.tick, burning: !!c.burning, chilled: !!c.chilled, boss: !!c.boss, fullHp: !!c.fullHp,
   villagers: c.villagers || 0, waveKills: c.waveKills || 0, mason: c.mason || 0, purse: c.purse || 0 });
+
+// 규칙 수치(data/rules.json)의 모양 — 칸마다 값의 꼴. 'n' 수 · 'p' 수 둘([기본, 폭] · [x, z]) · 'up' 판 밖 강화 단계를 읽는 식 · [이름…] 그 이름들을 읽는 식.
+// 칸이 빠지거나 꼴이 틀리면 세울 때 멈춘다(기본값 없음). _doc 칸은 설명이라 읽지 않는다. Rust wiz-base data/rules.rs의 타입과 같은 모양.
+const n = 'n', p = 'p', up = 'up';
+const AI_ROLL = { atk_cd: p, dmg: p, knock: n };
+export const RULES_SHAPE = {
+  wizard: { max_hp: up, max_mana: up, regen: up, power: up, speed: n, r: n, push_give: n, mana_per_s: n, heal_after: n, heal_per_s: n, down_t: n },
+  units: { missing: { speed: n, atk: n, r: n, range: n, gold: n }, enemy_speed: p, think0: n, town_hp: up, townsfolk: { courage: p, atk: p, walk: p }, ally_step_pct: n, summon_spread: n },
+  actors: { knock_decay: n, grow_rate: n, vanish_after: n },
+  hit: { min_grow: n, boss_knock: n, quiet_below: n, retarget_d: n, retarget_p: n, blast_knock: n },
+  status: { burn_every: n, slow_k: n, chill_t: n },
+  missiles: { ball: { speed: n, y0: n, drop: n, r: n, clear: n, back: n }, arrow: { speed: n, r: n, y: n, extra: n } },
+  spells: {
+    min_cost: n, reach: n, action: n, cast_t: n,
+    fire: { min_d: n, max_d: n, out: n, falloff: n, self: n, push: n, tree_core: n, tree_dmg: p, block_dmg: n, echo_t: n, echo_k: n, split_a: n, split_min: n, split_k: n },
+    zap: { pick: n, hop: n, fall: n, push: n, miss_r: n, miss_dmg: n, miss_self: n },
+    earth: { raise_cost: n, break_cost: n, pad: n, tree: n, smash: n, reach: n, action: n, cast_t: n },
+  },
+  control: { ts_up: n, ts_down: n, ts_stop: n },
+  ai: {
+    wander: { idle: p, p: n, walk: p }, flee: { every: n, k: n, cap: n },
+    hunt: { retreat_hp: n, retreat_t: n, sight: n, blind: n, w_hurt: n, w_keep: n, w_knight: n, knight_d: n },
+    villager: { think: p, sight: n, near: n, ally_r: n, ally_w: n, fighter_w: n, wiz_r: n, wiz_w: n, score: { ally: n, threat: n, hp: n, hp0: n }, bar: { fight: n, flee: n, idle: n },
+      calm: n, reach: n, reach_in: n, fight_speed: n, ...AI_ROLL, flee_speed: n, flee_look: n, corner_d: n, cornered: n, corner_think: n, wary_walk: n, wary_r: n, idle_r: n },
+    melee: { think: p, retreat_r: n, retreat_step: n, retreat_speed: n, reach: n, reach_in: n, ...AI_ROLL, wander_speed: n, wander_r: n },
+    charge: { think: n, charge_d: p, los: n, windup: n, charge_t: n, charge_speed: n, cool: n, probe: n, ram: { tree: n, col: n, side: n }, stun: n, gore_r: n, gore_k: n, gore_knock: n,
+      reach: n, atk_cd: n, knock: n, wander_speed: n, wander_r: n },
+    archer: { think: n, sight_add: n, follow: n, kite: n, ...AI_ROLL, wander_speed: n, wander_r: n },
+    knight: { think: n, sight: n, follow: n, reach: n, reach_in: n, atk_cd: n, dmg: p, knock: n, wander_speed: n, wander_r: n },
+    den: { spawn_r: n },
+  },
+  world: { seed: n, house_clear: n, back_door_w: n, ruin: { gap: n, h: p }, trees: { tries: n, max: n, edge: n, road: n, inner: n, p: p, hp: n, height: n } },
+  night: { first_wave: n, spawn_first: n, spawn_every: p, edge: { along: n, in: p }, player: p, villagers: p },
+  offense: { player: p, lair: p, lair_first: n, guards: { at: p, span: p }, relic_bonus: n, equip_p: n },
+  day: { relic_choices: n, research: { offers: n, free: n }, train_mana: n, equip_gold: n },
+  load: { max_spells: n },
+  board: { core: n, open: up },
+  shop: { piece_sell: ['price', 'lv'], relic_sell: ['price'] },
+};
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+/** 규칙 수치를 모양대로 검사하고 식을 세운다. ups: 판 밖 강화 이름들('up' 식이 읽는 값) */
+function rulesOf(where, shape, v, ups) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) fail(where, '객체가 아님');
+  const out = {};
+  for (const [k, s] of Object.entries(shape)) {
+    const w = `${where}.${k}`, x = v[k];
+    if (x === undefined) fail(w, '없음');
+    if (s === n) { if (!isNum(x)) fail(w, `수가 아님: ${JSON.stringify(x)}`); out[k] = x; }
+    else if (s === p) { if (!Array.isArray(x) || x.length !== 2 || !x.every(isNum)) fail(w, `수 둘의 목록이 아님: ${JSON.stringify(x)}`); out[k] = x; }
+    else if (s === up) out[k] = expr(w, x, ups);
+    else if (Array.isArray(s)) out[k] = expr(w, x, s);
+    else out[k] = rulesOf(w, s, x, ups);
+  }
+  return out;
+}
+/** 판 밖 강화 단계(m.lv) → 'up' 식이 읽는 값(사지 않은 강화는 0) */
+export const levelsEnv = (C, lv) => Object.fromEntries(C.META.map((u) => [u.id, (lv && lv[u.id]) || 0]));
+/** [기본, 폭] → 기본 + 난수 × 폭 */
+export const roll = (R, [a, b]) => a + R.next() * b;
 
 /** J: { 파일 이름: JSON } → 엔진이 쓰는 객체들 */
 export function build(J) {
@@ -137,7 +198,12 @@ export function build(J) {
   const WD = J.world; need('world', WD, ['materials', 'houses', 'ruins']);
   for (const H of WD.houses) if (!WD.materials[H.mat]) fail('world.houses', `없는 재질: ${H.mat}`);
   for (const s of Object.values(SPELLS)) if (s.kind === 'earth' && !WD.materials[s.mat]) fail('spells.earth', `대지가 세우는 재질(mat)이 없음: ${s.mat}`);
+  const RULES = rulesOf('rules', RULES_SHAPE, J.rules, META.map((u) => u.id));
+  const L0 = Object.fromEntries(META.map((u) => [u.id, 0])), RW = RULES.wizard;
+  /** 판 밖(의뢰 전)의 마법사 값 — 모든 강화를 0으로 계산한 것 */
+  const START = { maxHp: RW.max_hp(L0), maxMana: RW.max_mana(L0), regen: RW.regen(L0), power: RW.power(L0), townMul: RULES.units.town_hp(L0) };
   return {
+    RULES, START,
     SPELLS, SPELL_MAX: J.spells.max_level, ENEMIES, ALLIES, META, CHAPTERS, TOWNSFOLK: N.townsfolk, OFFENSE: O,
     REACTIONS: J.reactions.reactions, SPELL_STATUS: J.reactions.status, BURN: J.reactions.burn,
     RELIC_SLOTS: J.relics.slots, RELICS, SHOP: J.shop, BODY: B.body, SIDES: B.sides, SPECIAL, EQUIPS,
