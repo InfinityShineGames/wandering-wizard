@@ -32,7 +32,7 @@ const C = .5, G = 88, WM = 44, TP = 32, PI = Math.PI, UP = new THREE.Vector3(0, 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = matchMedia('(pointer: coarse)').matches;
-const R = Math.random, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+let R = Math.random; const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const kOf = (x, z) => clamp(Math.floor(x / C), 0, G - 1) + clamp(Math.floor(z / C), 0, G - 1) * G;
 const SIDE_KEYS = ['n', 'e', 's', 'w'];
@@ -44,7 +44,8 @@ const inRun = () => !!RUN;
 /* ---------- renderer ---------- */
 const view = $('view'), ov = $('ov'), og = ov.getContext('2d');
 const DPR = Math.min(devicePixelRatio || 1, coarse ? 1.75 : 2);
-let pixelMode = true, pk = 3, rt = null, VW = 1, VH = 1;
+/* 화질: 'hi' = 화면 해상도로 그리고 텍셀 모델은 2배 밀도(텍셀 하나가 화면 약 2px), 'lo' = 작게 그려 키우는 픽셀 모드와 1배 밀도. ?q=lo 로 시작할 수 있다 */
+let quality = new URLSearchParams(location.search).get('q') === 'lo' ? 'lo' : 'hi', pixelMode = quality === 'lo', MD = pixelMode ? 1 : 2, pk = 3, rt = null, VW = 1, VH = 1;
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: false });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x26331d);
@@ -112,22 +113,34 @@ function rebuildVox() {
   for (const t of [1, 2]) { const m = vMesh[t]; m.count = n[t]; m.instanceMatrix.updateRange.count = n[t] * 16; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) { m.instanceColor.updateRange.count = n[t] * 3; m.instanceColor.needsUpdate = true; } }
   voxDirty = false;
 }
-const treeGeo = (() => {
-  const parts = [[new THREE.CylinderGeometry(.1, .15, .7, 6).translate(0, .35, 0), 0x6b4a2b], [new THREE.ConeGeometry(.6, 1.1, 7).translate(0, 1.15, 0), 0x4a8a3c], [new THREE.ConeGeometry(.44, .85, 7).rotateY(.7).translate(0, 1.65, 0), 0x4f9440]], pos = [], nor = [], col = [], c = new THREE.Color();
-  for (const [g0, hex] of parts) { const g = g0.toNonIndexed(), P = g.attributes.position.array, N = g.attributes.normal.array; c.setHex(hex); for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(N[i]); } for (let i = 0; i < P.length / 3; i++) col.push(c.r, c.g, c.b); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
-})();
-const treeMesh = new THREE.InstancedMesh(treeGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), 200); treeMesh.castShadow = treeMesh.receiveShadow = true; treeMesh.frustumCulled = false; treeMesh.setColorAt(0, new THREE.Color()); treeMesh.count = 0; scene.add(treeMesh);
+/* 나무: 줄기 + 잎 네 단 — 텍셀 상자(1단위에 텍셀 32개, 블록과 같은 밀도). 상자마다 InstancedMesh 하나, 잎에만 나무마다 다른 빛깔.
+   칠하기 도구(rampOf · pbox)가 아래에 있어서 처음 그릴 때 짓는다 */
+let treeMeshes = null;
+function buildTrees() {
+  const BARK = rampOf(0x6b4a2b, 6), LEAF = rampOf(0x4f9440, 7);
+  const leafPaint = (seed) => (f, x, y, fw, fh) => {
+    if (f === 'ny') return LEAF[1];
+    const c = hsh((x >> 1) + seed * 13, (y >> 1) + seed * 7); /* 2×2 잎 뭉치: 한 단계 밝거나 어둡다 */
+    let i = (f === 'py' ? 4 : 3 - Math.floor(y / fh * 2)) + (c < .22 ? -1 : c > .84 ? 1 : 0); if (f !== 'py' && y === fh - 1) i--;
+    return LEAF[clamp(i, 0, 6)];
+  };
+  const barkPaint = (f, x, y, fw, fh) => BARK[clamp((f === 'py' ? 3 : 2 - Math.floor(y / fh * 1.5)) + (x % 3 === 0 ? -1 : 0), 0, 5)];
+  const PARTS = [['tk', .16, .7, .16, 0, barkPaint, false], ['t1', .9, .44, .9, .56, leafPaint(1), true], ['t2', .64, .4, .64, .98, leafPaint(2), true], ['t3', .38, .34, .38, 1.36, leafPaint(3), true], ['t4', .14, .16, .14, 1.68, leafPaint(4), true]];
+  return PARTS.map(([key, w, h, d, y0, paint, tint]) => {
+    const b = pbox('tree' + key, w, h, d, paint, y0 + h / 2), m = new THREE.InstancedMesh(b.geo, b.mat, 200);
+    m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (tint) m.setColorAt(0, new THREE.Color()); m.userData.tint = tint; m.count = 0; scene.add(m); return m;
+  });
+}
 const TREE_TINT = [0xd8f0d0, 0xffffff, 0xb0d0a8], tv = new THREE.Vector3();
 function addTreeV(k) { if (trees[k]) return trees[k]; const o = { k, s: .8 + R() * .35, cut: 1, wob: 0, rot: R() * 6, tint: TREE_TINT[R() * 3 | 0] }; trees[k] = o; treeList.push(o); return o; }
 function removeTreeV(k) { const o = trees[k]; if (!o) return; trees[k] = null; treeList.splice(treeList.indexOf(o), 1); }
 function drawTrees(dt, px, pz) {
-  let i = 0;
+  if (!treeMeshes) treeMeshes = buildTrees(); let i = 0;
   for (const o of treeList) {
     const cx = (o.k % G + .5) * C, cz = (((o.k / G) | 0) + .5) * C, a = (cx + cz) - (px + pz), b = (cx - cz) - (px - pz), want = (a > .3 && a < 5.5 && Math.abs(b) < 2.6) ? .3 : 1; o.cut += (want - o.cut) * .2; let wx = cx; if (o.wob > 0 && dt > 0) { o.wob -= dt; wx = cx + (R() - .5) * .3 * o.wob; }
-    mtx.makeRotationY(o.rot); mtx.scale(tv.set(o.s, o.s * o.cut, o.s)); mtx.setPosition(wx, 0, cz); treeMesh.setMatrixAt(i, mtx); vcol.setHex(o.tint); treeMesh.setColorAt(i, vcol); i++;
+    mtx.makeRotationY(o.rot); mtx.scale(tv.set(o.s, o.s * o.cut, o.s)); mtx.setPosition(wx, 0, cz); vcol.setHex(o.tint); for (const tm of treeMeshes) { tm.setMatrixAt(i, mtx); if (tm.userData.tint) tm.setColorAt(i, vcol); } i++;
   }
-  treeMesh.count = i; treeMesh.instanceMatrix.needsUpdate = true; treeMesh.instanceColor.needsUpdate = true;
+  for (const tm of treeMeshes) { tm.count = i; tm.instanceMatrix.needsUpdate = true; if (tm.instanceColor) tm.instanceColor.needsUpdate = true; }
 }
 /** 엔진의 칸 목록 [[k, 높이, 재질, 맨 위 체력, 나무 체력, 솟음] …] */
 function applyCells(list, all) {
@@ -229,7 +242,10 @@ function setFlash(e, v) { if (e.fl === v) return; e.fl = v; for (const m of e.ma
 
 /* ---------- 텍셀 단위 모델(3dixel 규칙): 텍셀 하나 = 모델 1단위, 상자 · 카드 · 마디 ----------
    크기는 모두 정수 단위라 면마다 텍셀 크기가 같다. 모델 전체를 한 번 줄여 월드에 놓는다. */
-const ubx = (key, w, h, d, paint) => pbox(key, w, h, d, paint, 0, 1);
+/* 칠하는 함수는 (면, 설계 x, 설계 y, 설계 폭, 설계 높이, 고운 x, 고운 y, 고운 폭, 고운 높이)를 받는다. 설계 좌표는 1배 격자라 눈 · 코 같은 자리는 밀도와 상관없이 같은 곳에 오고,
+   고운 좌표(밀도 MD배)로는 털결 · 주름 · 판 줄 같은 재질과 명암을 칠한다 */
+const fineArgs = (paint, D) => (f, x, y, fw, fh) => paint(f, Math.floor(x / D), Math.floor(y / D), Math.round(fw / D), Math.round(fh / D), x, y, fw, fh);
+const ubx = (key, w, h, d, paint) => pbox(key + '@' + MD, w, h, d, fineArgs(paint, MD), 0, MD);
 /* 상자 면의 텍셀 하나가 상자 안 어디인지(0~1): 무늬를 면이 아니라 몸 위의 자리로 칠한다 */
 function at3(f, x, y, fw, fh) {
   const u = (x + .5) / fw, v = 1 - (y + .5) / fh;
@@ -248,11 +264,29 @@ function furOff(f, x, y, dir, seed) {
   const ph = Math.floor(hsh(p, seed) * 3), r = hsh(p * 31 + Math.floor((a + ph) / 3), seed + 7);
   return r < .22 ? -1 : r > .86 ? 1 : 0;
 }
+/* 재질 결(고운 격자에서만, 2배 이상일 때): 천은 세로 주름, 쇠는 가로 판 줄, 머리카락 · 털은 결, 나무는 나뭇결 */
+function grain(kind, f, fx, fy, seed) {
+  if (MD < 2 || f === 'ny') return 0;
+  if (kind === 'cloth') { const c = (fx + seed) % 5; return c === 0 ? -1 : c === 1 ? 1 : 0; }
+  if (kind === 'metal') { if (f === 'py') return 0; const r = fy % 3; return r === 2 ? -1 : r === 0 && fy > 0 ? 1 : 0; }
+  if (kind === 'hair' || kind === 'fur') return furOff(f, fx, fy, 'y', seed);
+  if (kind === 'wood') return (fx * 3 + (fy >> 2)) % 7 === 0 ? -1 : 0;
+  if (kind === 'leather') return fy % 4 === 3 ? -1 : 0;
+  return 0;
+}
+/* 눈: 2배 이상에서는 2×2가 되므로 한 텍셀에 빛(사람)이나 동공(짐승)을 넣는다 */
+const eyeAt = (col, fx, fy, beast) => (MD < 2 ? col : beast ? (fx % 2 === 1 && fy % 2 === 1 ? '#2a1a08' : col) : (fx % 2 === 0 && fy % 2 === 0 ? '#d8d4e0' : col));
+/* 영역 칠하기: region이 [팔레트, 단계] 또는 색 문자열을 돌려주면, 고운 격자의 빛과 재질 결(kinds: 팔레트 → 재질)을 더해 고른다 */
+const texOf = (kinds, region, eyes = [], beast = false) => (f, x, y, fw, fh, fx = x, fy = y, ffw = fw, ffh = fh) => {
+  const P = at3(f, fx, fy, ffw, ffh), r = region(f, P[0], P[1], P[2], x, y, fw, fh);
+  if (typeof r === 'string') return eyes.includes(r) ? eyeAt(r, fx, fy, beast) : r;
+  return r[0][clamp(r[1] + ltone(f, P[1]) + grain(kinds.get(r[0]), f, fx, fy, 3), 0, r[0].length - 1)];
+};
 function pcard(key, w, h, paint) {
-  let b = boxCache.get(key);
+  const D = MD; key += '@' + D; let b = boxCache.get(key);
   if (!b) {
-    const c = document.createElement('canvas'); c.width = w; c.height = h; const g2 = c.getContext('2d');
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const col = paint(x, y, w, h); if (col) { g2.fillStyle = col; g2.fillRect(x, y, 1, 1); } }
+    const c = document.createElement('canvas'); c.width = w * D; c.height = h * D; const g2 = c.getContext('2d');
+    for (let y = 0; y < h * D; y++) for (let x = 0; x < w * D; x++) { const col = paint(Math.floor(x / D), Math.floor(y / D), w, h, x, y); if (col) { g2.fillStyle = col; g2.fillRect(x, y, 1, 1); } }
     const tex = new THREE.CanvasTexture(c); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     b = { geo: new THREE.PlaneGeometry(w, h), mat: lam(0xffffff, { map: tex, side: THREE.DoubleSide, alphaTest: .5 }), depth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .5 }) };
     boxCache.set(key, b);
@@ -267,7 +301,7 @@ function limb(e, parent, key, segs, paint) {
   let j = parent, net = 0;
   segs.forEach(([w, h, d, rx], i) => {
     const g = new THREE.Group(); g.rotation.x = rx; net += rx; if (i) g.position.y = -(segs[i - 1][1] - 1); j.add(g);
-    const ep = (i & 1) * .02; g.add(part(e, ubx(key + i, w + ep, h, d + ep, (f, x, y, fw, fh) => paint(i, f, x, y, fw, fh)), 0, .5 - h / 2, 0)); j = g;
+    const ep = (i & 1) * .02; g.add(part(e, ubx(key + i, w + ep, h, d + ep, (...a) => paint(i, ...a)), 0, .5 - h / 2, 0)); j = g;
   });
   const end = new THREE.Group(); end.position.y = -(segs[segs.length - 1][1] - 1); end.rotation.x = -net; j.add(end); return end;
 }
@@ -291,7 +325,8 @@ function humanMesh(e, D) {
   const k = `h${role}${sh}${sk}${hr}${style}`, S = 1 / 15;
   const Sh = rampOf(sh), K = rampOf(sk), Hh = rampOf(hr), Pn = rampOf(knight ? 0x5a616e : 0x3b3a4a), Bt = rampOf(knight ? 0x3e434c : 0x4a2e1c), Wd = rampOf(0x8a6a44), ST = rampOf(0x8a929e), TB = rampOf(0x8a2a34);
   const HD = rampOf(new THREE.Color(sh).multiplyScalar(.72).getHex()), AP = rampOf(0xd8cfb8), STRAW = rampOf(0xd8b060), KER = rampOf(0xb8483a), EYE = '#1a1420';
-  const tex = (region) => (f, x, y, fw, fh) => { const P = at3(f, x, y, fw, fh), r = region(f, P[0], P[1], P[2], x, y, fw, fh); return typeof r === 'string' ? r : r[0][clamp(r[1] + ltone(f, P[1]), 0, r[0].length - 1)]; };
+  const kinds = new Map([[Sh, 'cloth'], [Pn, 'cloth'], [HD, 'cloth'], [AP, 'cloth'], [KER, 'cloth'], [TB, 'cloth'], [ST, 'metal'], [Hh, 'hair'], [Bt, 'leather'], [Wd, 'wood'], [STRAW, 'wood']]);
+  const tex = (region) => texOf(kinds, region, [EYE]);
   const mid = (X) => Math.abs(X - .5) < .3;
   /* 머리 앞면 5×5: 0줄 머리카락(두건 · 투구), 1줄 이마와 눈썹(1 · 3열), 2줄 눈, 3줄 코 그늘, 4줄 입 */
   const headR = (f, X, Y, Z, x, y, fw) => {
@@ -379,7 +414,7 @@ function wolfMesh(e, D) {
   const F = rampOf(c, 8), DK = rampOf(new THREE.Color(c).multiplyScalar(.72).getHex(), 8), CR = rampOf(new THREE.Color(c).lerp(new THREE.Color(0xe0d2b4), .45).getHex(), 8);
   const EYE = '#ffc83a', NOSE = '#141016', MOUTH = '#4a1c22', INEAR = '#6a4648', TEETH = rampOf(0xe8e0cc, 6);
   /* 칠하기: region이 [팔레트, 기본 단계] 또는 색 문자열을 돌려주면 빛 · 털결을 더해 고른다 */
-  const fur = (dir, seed, region) => (f, x, y, fw, fh) => { const P = at3(f, x, y, fw, fh), r = region(f, P[0], P[1], P[2], x, y, fw, fh); return typeof r === 'string' ? r : r[0][clamp(r[1] + ltone(f, P[1]) + furOff(f, x, y, dir, seed), 0, 7)]; };
+  const fur = (dir, seed, region) => (f, x, y, fw, fh, fx = x, fy = y, ffw = fw, ffh = fh) => { const P = at3(f, fx, fy, ffw, ffh), r = region(f, P[0], P[1], P[2], x, y, fw, fh); return typeof r === 'string' ? (r === EYE ? eyeAt(r, fx, fy, true) : r) : r[0][clamp(r[1] + ltone(f, P[1]) + furOff(f, fx, fy, dir, seed), 0, 7)]; };
   const saddle = (Y, x, s) => Y > .64 + .16 * hsh(x, s); /* 안장 경계는 털결을 따라 들쭉날쭉 */
   const bodyR = (rear) => (f, X, Y, Z, x) => {
     if (f === 'py') return [DK, 4]; if (f === 'ny') return [CR, 4];
@@ -405,16 +440,16 @@ function wolfMesh(e, D) {
     if (fzOf(f, x, fw) === 0 && y === 0) return NOSE; if (y === fh - 1) return [DK, 2]; return y === 0 ? [F, 4] : [CR, 4];
   };
   const jawR = (f) => (f === 'py' ? MOUTH : [CR, f === 'ny' ? 3 : 4]);
-  const legR = (front) => (i, f, x, y, fw, fh) => {
-    const last = front ? 1 : 2, P = at3(f, x, y, fw, fh);
+  const legR = (front) => (i, f, x, y, fw, fh, fx = x, fy = y, ffw = fw, ffh = fh) => {
+    const last = front ? 1 : 2, P = at3(f, fx, fy, ffw, ffh);
     const r = f === 'py' || f === 'ny' ? [F, 2] : f === 'nz' ? [F, 3] : i < last ? ((f === 'px' || f === 'nx') && P[1] > .6 ? [DK, 4] : [F, 4]) : f === 'pz' || P[1] < .6 ? [CR, 4] : [F, 4];
-    return r[0][clamp(r[1] + ltone(f, P[1]) + furOff(f, x, y, 'y', front ? 11 : 12), 0, 7)];
+    return r[0][clamp(r[1] + ltone(f, P[1]) + furOff(f, fx, fy, 'y', front ? 11 : 12), 0, 7)];
   };
   const pawR = (f, x, y, fw) => DK[f === 'py' ? 4 : f === 'ny' ? 1 : f === 'pz' ? (x === fw >> 1 ? 2 : 4) : 3];
   /* 꼬리는 사슬을 뒤로 눕혀서 상자의 -z면이 등 쪽, +z면이 배 쪽이다. 끝 마디는 어둡다(회색늑대) */
-  const tailR = (i, f, x, y, fw, fh) => {
-    const P = at3(f, x, y, fw, fh), r = i === 2 || f === 'nz' ? [DK, 4] : f === 'pz' ? [CR, 4] : P[2] < .4 ? [DK, 4] : [F, 4];
-    return r[0][clamp(r[1] + (f === 'nz' ? 1 : f === 'pz' ? -1 : 0) + furOff(f, x, y, 'y', 13), 0, 7)];
+  const tailR = (i, f, x, y, fw, fh, fx = x, fy = y, ffw = fw, ffh = fh) => {
+    const P = at3(f, fx, fy, ffw, ffh), r = i === 2 || f === 'nz' ? [DK, 4] : f === 'pz' ? [CR, 4] : P[2] < .4 ? [DK, 4] : [F, 4];
+    return r[0][clamp(r[1] + (f === 'nz' ? 1 : f === 'pz' ? -1 : 0) + furOff(f, fx, fy, 'y', 13), 0, 7)];
   };
 
   const g = new THREE.Group(), W = new THREE.Group(); W.scale.setScalar(S); g.add(W);
@@ -461,7 +496,8 @@ function wolfMesh(e, D) {
 function wizardMesh(e, sex = 'm') {
   const fem = sex === 'f', k = 'wz' + sex, S = 1 / 15;
   const Rb_ = rampOf(0x2f4fb5), Hh = rampOf(0x4a2470), K = rampOf(fem ? 0xf4d0b0 : 0xf1c9a5), B = rampOf(0xd8d8e4), HR = rampOf(0x8a3a24), Wd = rampOf(0x8a6a44), G_ = GOLD, BAND = fem ? rampOf(0xc04a6a) : G_, EYE = '#1a1420';
-  const tex = (region) => (f, x, y, fw, fh) => { const P = at3(f, x, y, fw, fh), r = region(f, P[0], P[1], P[2], x, y, fw, fh); return typeof r === 'string' ? r : r[0][clamp(r[1] + ltone(f, P[1]), 0, r[0].length - 1)]; };
+  const kinds = new Map([[Rb_, 'cloth'], [Hh, 'cloth'], [B, 'hair'], [HR, 'hair'], [Wd, 'wood']]);
+  const tex = (region) => texOf(kinds, region, [EYE]);
   const { at, box, card } = modelKit(e, k);
   const g = new THREE.Group(), Rb = new THREE.Group(), Wb = new THREE.Group(), Ws = new THREE.Group(); Wb.scale.setScalar(S); Ws.scale.setScalar(S); Rb.add(Wb); g.add(Rb, Ws);
   /* 로브: 심 상자 + 앞뒤 판(벌림은 rotation.x) · 옆 판(rotation.z). 옆 판은 윗면이 앞뒤 판과 겹치지 않게 0.01 낮다. 밑단 두 줄은 금색 */
@@ -545,10 +581,26 @@ function boarMesh(e) {
 /** 뷰의 개체 그림 하나(엔진 개체의 사본 + 그림 상태). 마법사는 'wizard' 종류 */
 function makeAV(kind, x, z, face) {
   const e = { kind, x, z, face, ang: face, mats: [], fl: -1, anim: R() * 6, mv: 0, flash: 0, swing: 0, lunge: 0, castT: 0, grow: 1, dead: false, deadT: 0, hp: 1, maxhp: 1, label: '', p0: null, p1: null };
-  if (kind === 'wizard') { e.rig = 'wizard'; e.bs = .9; e.m = wizardMesh(e, wizSex); e.oh = 1.6; }
-  else { const D = ENEMIES[kind] || ALLIES[kind] || {}; e.rig = D.rig; e.bs = D.bs || .85; e.m = D.rig === 'human' ? humanMesh(e, D) : D.rig === 'wolf' ? wolfMesh(e, D) : D.rig === 'den' ? denMesh(e) : boarMesh(e, D); e.oh = (D.rig === 'human' ? 1.25 : .95) * e.bs / .85; e.enemy = !!ENEMIES[kind]; }
-  e.m.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(e.m); return e;
+  if (kind === 'wizard') { e.rig = 'wizard'; e.bs = .9; e.oh = 1.6; }
+  else { const D = ENEMIES[kind] || ALLIES[kind] || {}; e.rig = D.rig; e.bs = D.bs || .85; e.oh = (D.rig === 'human' ? 1.25 : .95) * e.bs / .85; e.enemy = !!ENEMIES[kind]; }
+  e.seed = R() * 1e9 | 0; e.m = meshFor(e); scene.add(e.m); return e;
 }
+/* 개체 그림 짓기. 무작위 겉모습(옷 색 · 머리 모양)은 개체의 씨앗으로 정해서, 화질을 바꿔 다시 지어도 같은 사람이 같은 모습으로 나온다 */
+function meshFor(e) {
+  const r0 = R; let s = e.seed; R = () => { s = s + 0x6D2B79F5 | 0; let q = Math.imul(s ^ s >>> 15, 1 | s); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; };
+  try {
+    const D = ENEMIES[e.kind] || ALLIES[e.kind] || {};
+    const m = e.kind === 'wizard' ? wizardMesh(e, wizSex) : D.rig === 'human' ? humanMesh(e, D) : D.rig === 'wolf' ? wolfMesh(e, D) : D.rig === 'den' ? denMesh(e) : boarMesh(e, D);
+    m.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return m;
+  } finally { R = r0; }
+}
+/* 화질 · 성별이 바뀌면 그림만 다시 짓는다(자리 · 방향 · 크기 · 지팡이 보임 · 모자 자세는 그대로) */
+function rebuildAV(e) {
+  const old = e.m, vis = e.parts && e.parts.staff ? e.parts.staff.visible : true; scene.remove(old); e.mats = []; e.fl = -1;
+  e.m = meshFor(e); e.m.position.copy(old.position); e.m.quaternion.copy(old.quaternion); e.m.scale.copy(old.scale); scene.add(e.m);
+  if (e.rig === 'wizard') { e.parts.staff.visible = vis; if (e.sleep) hatPose(!lob.wakeT); updBar(); }
+}
+function rebuildAllAV() { for (const e of AV.values()) rebuildAV(e); if (player && ![...AV.values()].includes(player)) rebuildAV(player); }
 function dropAV(e) { scene.remove(e.m); }
 
 /* ---------- 날아가는 것(엔진의 balls · arrows 사본) ---------- */
@@ -747,7 +799,9 @@ function sfx(k) {
     case 'die': tone(t, .35, 'triangle', 300, 80, .15); break; case 'summon': tone(t, .25, 'sine', 660, 0, .12); tone(t + .1, .35, 'sine', 990, 0, .1); break;
   }
 }
-$('pixb').onclick = () => { pixelMode = !pixelMode; $('pixb').classList.toggle('on', pixelMode); renderer.shadowMap.type = pixelMode ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); for (const m of boxCache.values()) m.mat.needsUpdate = true; resize(); };
+/* 화질 바꾸기: 렌더 해상도(픽셀 모드)와 텍셀 모델 밀도를 함께 바꾸고, 개체 그림을 다시 짓는다 */
+function setQuality(q) { quality = q; pixelMode = q === 'lo'; MD = pixelMode ? 1 : 2; $('pixb').classList.toggle('on', pixelMode); rebuildAllAV(); resize(); }
+$('pixb').onclick = () => setQuality(quality === 'hi' ? 'lo' : 'hi');
 $('snd').onclick = () => { audioOn(); muted = !muted; $('snd').classList.toggle('on', !muted); $('snd').textContent = muted ? '소리 끔' : '소리'; };
 
 /* ---------- fullscreen, overlays ---------- */
@@ -810,12 +864,24 @@ function lobbyWind() {
 }
 /* 동물: 토끼(크림·꿀색) · 다람쥐 · 새(파랑·참새). 달구지가 가까이 오면 달아나고, 멀리 지나가면 앞쪽에 새로 나타난다 */
 const ANIMALS = [['rabbit', 0xf0e0c0], ['rabbit', 0xd8a050], ['bird', 0x5577ac], ['bird', 0xae724c], ['squirrel', 0xa0552a], ['rabbit', 0xd8a050], ['bird', 0x5577ac]];
+/* 로비 동물: 텍셀 상자(1단위에 텍셀 32개). 몸은 위가 밝고 배는 크림색, 머리 옆면에 눈, 토끼 귀 안은 분홍, 새 부리는 노랑 */
 function animalMesh(kind, col) {
-  const g = new THREE.Group(), dk = new THREE.Color(col).multiplyScalar(.7).getHex(), add = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  if (kind === 'rabbit') { add(.2, .16, .28, col, 0, .12, 0); add(.14, .14, .14, col, 0, .24, .15); const e1 = add(.04, .14, .03, col, -.04, .38, .13), e2 = add(.04, .14, .03, col, .04, .38, .13); add(.06, .06, .06, 0xffffff, 0, .15, -.15); g.userData.ears = [e1, e2]; }
-  else if (kind === 'squirrel') { add(.12, .12, .2, col, 0, .1, 0); add(.1, .1, .1, col, 0, .2, .12); const tl = add(.09, .26, .07, dk, 0, .22, -.13); tl.rotation.x = -.3; }
-  else { add(.1, .09, .18, col, 0, .1, 0); add(.08, .08, .08, col, 0, .16, .1); add(.03, .02, .06, 0xe8b040, 0, .15, .16); const w = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(s * .05, .13, 0); const m = new THREE.Mesh(new THREE.BoxGeometry(.18, .02, .11), lam(dk)); m.position.x = s * .09; m.castShadow = true; p.add(m); g.add(p); return p; }); g.userData.wings = w; }
-  g.traverse((o) => { if (o.isMesh) o.geometry.userData.own = true; }); return g;
+  const g = new THREE.Group(), k = kind + col, F = rampOf(col, 6), DK = rampOf(new THREE.Color(col).multiplyScalar(.7).getHex(), 6), CRM = rampOf(new THREE.Color(col).lerp(new THREE.Color(0xf4ecdc), .6).getHex(), 6);
+  const body = (P) => (f, x, y, fw, fh) => (f === 'ny' ? CRM[2] : f === 'py' ? P[4] : y >= fh - 1 && fh > 2 ? CRM[3] : P[clamp(bnd(f, y, fh, 6), 1, 5)]);
+  const head = (P) => (f, x, y, fw, fh) => ((f === 'px' || f === 'nx') && fzOf(f, x, fw) === 1 && y === (fh >> 1) - 1 ? '#141014' : f === 'pz' && y === fh - 2 && x === fw >> 1 ? '#3a2020' : body(P)(f, x, y, fw, fh));
+  const add = (key, w, h, d, paint, x, y, z, par = g) => { const b = pbox('an' + k + key, w, h, d, paint), m = new THREE.Mesh(b.geo, b.mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
+  if (kind === 'rabbit') {
+    add('b', .2, .16, .28, body(F), 0, .12, 0); add('h', .14, .14, .14, head(F), 0, .24, .15);
+    const ear = (f, x, y) => (f === 'pz' && y > 0 ? '#d89a9a' : F[f === 'py' ? 5 : 4]);
+    g.userData.ears = [add('e', .04, .14, .03, ear, -.04, .38, .13), add('e', .04, .14, .03, ear, .04, .38, .13)]; add('t', .06, .06, .06, () => '#f8f4ec', 0, .15, -.15);
+  } else if (kind === 'squirrel') {
+    add('b', .12, .12, .2, body(F), 0, .1, 0); add('h', .1, .1, .1, head(F), 0, .2, .12);
+    const tl = add('t', .09, .26, .07, (f, x, y, fw, fh) => (y < 2 ? CRM[3] : DK[clamp(bnd(f, y, fh, 6), 1, 5)]), 0, .22, -.13); tl.rotation.x = -.3;
+  } else {
+    add('b', .1, .09, .18, body(F), 0, .1, 0); add('h', .08, .08, .08, head(F), 0, .16, .1); add('k', .03, .02, .06, () => '#e8b040', 0, .15, .16);
+    g.userData.wings = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(s * .05, .13, 0); add('w', .18, .02, .11, (f, x, y, fw) => (f === 'py' ? DK[(x % 2) ? 4 : 3] : DK[2]), s * .09, 0, 0, p); g.add(p); return p; });
+  }
+  return g;
 }
 function placeAnimal(a, ahead) { const side = R() < .5 ? -1 : 1; a.x = (ahead ?? lob.x - 8 - R() * 10); a.z = LZ + side * (1.6 + R() * 2.6); a.side = side; a.t = null; a.gone = false; a.y = 0; a.m.visible = true; a.m.scale.setScalar(1); a.m.rotation.y = R() * 6.28; }
 function lobbyAnimals() { lob.animals = ANIMALS.map(([k, c], i) => { const m = animalMesh(k, c); scene.add(m); lobbyProps.push(m); const a = { kind: k, m, range: 2.4 + R() * 1.6 }; placeAnimal(a, lob.x - 3 - i * 2.6 - R() * 2); return a; }); }
@@ -876,11 +942,7 @@ function horseMesh() {
 // 자는 자세: 모자 관절을 얼굴 앞으로 옮겨 얼굴을 덮는다. 깨면 머리 위로
 function hatPose(sleep) { const h = player && player.parts.hat; if (!h) return; const [p, rx] = sleep ? h.userData.sleep : h.userData.awake; h.position.copy(p); h.rotation.x = rx; }
 /* 마법사 성별(뷰의 겉모습 설정 — 설정 창에서 바꾸고, ?wizard=f 로 시작할 수 있다). 바꾸면 지금 마법사 그림을 다시 짓는다 */
-function rebuildWizard() {
-  const e = player; if (!e || e.rig !== 'wizard') return; const old = e.m, vis = e.parts.staff.visible; scene.remove(old); e.mats = []; e.fl = -1;
-  e.m = wizardMesh(e, wizSex); e.m.traverse((o) => { if (o.isMesh) o.castShadow = true; }); e.m.position.copy(old.position); e.m.quaternion.copy(old.quaternion); e.m.scale.copy(old.scale); scene.add(e.m);
-  e.parts.staff.visible = vis; if (e.sleep) hatPose(!lob.wakeT); updBar();
-}
+function rebuildWizard() { if (player && player.rig === 'wizard') rebuildAV(player); }
 // 달구지 · 말 · 자는 마법사의 자리와 자세. 카메라 기준(player.x)은 lob.anchor라서, 달려 나갈 때는 카메라가 남는다
 function placeCart() {
   const d = lob.dir, cx = lob.x, cz = LZ + .2; lob.cart.position.set(cx, 0, cz); lob.cart.rotation.y = d > 0 ? PI / 2 : -PI / 2;
@@ -929,7 +991,7 @@ function openSett() { updSett(); $('s-runrow').hidden = !inRun(); if (inRun()) s
 function closeSett() { show('sett', false); setViewPause(false); }
 $('setb').onclick = openSett; $('setb2').onclick = openSett; $('settx').onclick = closeSett;
 $('s-help').onclick = () => { show('sett', false); openHelp(); }; $('s-home').onclick = () => { show('sett', false); viewPause = false; cmd({ cmd: 'to_map' }); };
-function updSett() { $('s-wiz').textContent = wizSex === 'f' ? '마법사: 여자' : '마법사: 남자'; $('s-snd').textContent = muted ? '소리 끔' : '소리 켬'; $('s-snd').classList.toggle('on', !muted); $('s-pix').textContent = pixelMode ? '픽셀 켬' : '픽셀 끔'; $('s-pix').classList.toggle('on', pixelMode); }
+function updSett() { $('s-wiz').textContent = wizSex === 'f' ? '마법사: 여자' : '마법사: 남자'; $('s-snd').textContent = muted ? '소리 끔' : '소리 켬'; $('s-snd').classList.toggle('on', !muted); $('s-pix').textContent = quality === 'hi' ? '화질: 높음' : '화질: 낮음'; $('s-pix').classList.toggle('on', quality === 'hi'); }
 $('s-wiz').onclick = () => { wizSex = wizSex === 'f' ? 'm' : 'f'; rebuildWizard(); updSett(); }; $('s-snd').onclick = () => { $('snd').click(); updSett(); }; $('s-pix').onclick = () => { $('pixb').click(); updSett(); }; $('s-fs').onclick = () => fullscreen();
 $('shopb').onclick = () => { renderShop(); show('shop', true); }; $('shopx').onclick = () => { show('shop', false); renderMap(); };
 function unlockRow(id, name, desc, cost) { const has = META_.unl[id]; return `<div class="row2"><div><b>${name}</b><small>${desc}${has ? '' : ' — 해금하면 장착할 수 있다'}</small></div><button data-unl="${id}" ${has || META_.gold < cost ? 'disabled' : ''}>${has ? '해금됨' : cost + ' 금화'}</button></div>`; }
