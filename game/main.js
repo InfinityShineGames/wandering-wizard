@@ -730,9 +730,13 @@ function clearLobby(){for(const m of lobbyProps){scene.remove(m);m.traverse(o=>{
 function lobbyWrap(){if(lob.rush||lob.x>X0)return;lob.x+=PER;lob.anchor+=PER;camT.x+=PER;for(const a of lob.animals)a.x+=PER;for(const f of floats)if(f.lob)f.x+=PER}
 function cartMesh(){const e={mats:[]},Wd=rampOf(0x8a6a44,7),DK=rampOf(0x3a2618,7),st=(a,b)=>((a*2+b)%5<1?1:0);
  const bed=pbox('cb',.9,.14,1.5,(f,x,y)=>Wd[3-st(x,y)]),side=pbox('cs',.06,.24,1.5,(f,x,y,fw,fh)=>Wd[clamp(bnd(f,y,fh,7)-st(y,x),1,6)]),end=pbox('ce',.9,.24,.06,(f,x,y,fw,fh)=>Wd[clamp(bnd(f,y,fh,7),1,6)]);
- const wheel=pbox('cw',.07,.56,.56,(f,x,y,fw,fh)=>f==='px'||f==='nx'?((x===0||y===0||x===fw-1||y===fh-1)?DK[2]:(x===((fw/2)|0)||y===((fh/2)|0))?DK[3]:'rgba(0,0,0,0)'):DK[2]),shaft=pbox('cf',.04,.04,1.1,()=>Wd[2]);
+ const shaft=pbox('cf',.04,.04,1.1,()=>Wd[2]);
  const g=new THREE.Group(),wheels=[];g.add(part(e,bed,0,.58,0),part(e,side,-.45,.72,0),part(e,side,.45,.72,0),part(e,end,0,.72,-.72),part(e,end,0,.72,.72),part(e,shaft,-.3,.55,1.25),part(e,shaft,.3,.55,1.25));
- for(const [x,z] of [[-.5,.35],[.5,.35]]){const w=new THREE.Group();w.position.set(x,.3,z);const m=part(e,wheel,0,0,0);w.add(m);g.add(w);wheels.push(w)}
+ // 바퀴: 테(작은 블록 14개를 둥글게) · 바퀴살 넷 · 가운데 통. 축은 짐칸의 x 방향
+ const rim=new THREE.BoxGeometry(.08,.08,.13),spk=new THREE.BoxGeometry(.04,.46,.04),hub=new THREE.BoxGeometry(.1,.1,.1),rimM=lam(0x4a2e18),spkM=lam(0x7a5530),hubM=lam(0x2a1a10);
+ for(const [x,z] of [[-.5,.35],[.5,.35]]){const w=new THREE.Group();w.position.set(x,.29,z);
+  for(let k=0;k<14;k++){const a=k/14*PI*2,m=new THREE.Mesh(rim,rimM);m.position.set(0,Math.sin(a)*.25,Math.cos(a)*.25);m.rotation.x=-a;w.add(m)}
+  for(let k=0;k<2;k++){const m=new THREE.Mesh(spk,spkM);m.rotation.x=k*PI/2;w.add(m)}w.add(new THREE.Mesh(hub,hubM));g.add(w);wheels.push(w)}
  g.userData.wheels=wheels;g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g}
 function horseMesh(){const e={mats:[]},F=rampOf(0x7a4a2a,7),DK=rampOf(0x2a1a10,7),st=(a,b)=>((a*2+b)%4<1?1:0);
  const body=pbox('hb',.34,.36,.9,(f,x,y,fw,fh)=>f==='ny'?DK[3]:F[clamp(bnd(f,y,fh,7)-st(x,y),1,6)]);
