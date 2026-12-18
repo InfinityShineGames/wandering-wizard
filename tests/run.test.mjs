@@ -28,7 +28,7 @@ test('웨이브를 막으면 상점: 같은 조각을 두 번 사면 합쳐진�
   assert.equal(G.run.phase, 'shop');
   g.command({ cmd: 'offer', i: 0 }); g.command({ cmd: 'board_place', x: 0, y: 2 });
   g.command({ cmd: 'offer', i: 1 });
-  assert.equal(G.board.pieces[0].lv, 2); assert.equal(G.score.purse, 42); assert.ok(g.takeEvents().some((e) => e.t === 'merged'));
+  assert.equal(G.board.pieces[0].lv, 2); assert.equal(G.score.purse, 46, '50 + 웨이브 끝 4 - 4 - 4'); assert.ok(g.takeEvents().some((e) => e.t === 'merged'));
 });
 test('오펜스: 굴이 늑대를 내보내고, 다 쓰러뜨리면 이긴다', () => {
   const g = mk(5), G = g.state, d = driver(g); g.command({ cmd: 'start', mission: 0 });

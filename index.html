@@ -116,7 +116,7 @@ kbd{font:12px "Do Hyeon",sans-serif;padding:1px 6px;border-radius:5px;background
 </style>
 <style>
 /* ---------- 메인화면(로비): 고정 화면, 앵커 배치. 가운데는 마을 장면이 보이도록 비운다 ----------
-   재질은 game/skin.js가 픽셀 틀·아이콘을 그려 --f-*, --i-* 변수로 건넨다. --px는 픽셀 배율(정수). */
+   재질은 view/skin.js가 픽셀 틀·아이콘을 그려 --f-*, --i-* 변수로 건넨다. --px는 픽셀 배율(정수). */
 @font-face{font-family:Galmuri11;src:url(fonts/Galmuri11.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Galmuri11;font-weight:700;src:url(fonts/Galmuri11-Bold.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Galmuri14;src:url(fonts/Galmuri14.woff2) format('woff2');font-display:swap}
@@ -540,6 +540,8 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script type="module" src="game/main.js"></script>
+<!-- host(1단계: 같은 페이지 안의 엔진 진입점)가 통로를 열고, 뷰는 그 통로로만 엔진과 말한다 -->
+<script type="module" src="host/page.js"></script>
+<script type="module" src="view/main.js"></script>
 </body>
 </html>
