@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>늑대 마을의 마법사</title>
+<meta name="claude:search" content="쿼터뷰 3D 웨이브 방어 스테이지 게임. 마법사가 되어 마을을 돌아다니며 화염구·번개·대지 마법으로 잘게 쪼개진 블록 벽을 부수거나 세우고, 스테이지마다 몰려오는 늑대·멧돼지 웨이브에서 마을을 지키고, 웨이브 사이에 증강을 고르며, 금화로 영구 강화와 동료·마법을 해금한다. 가만히 있으면 세계가 멈추고 움직이거나 대기 버튼을 누르는 동안만 시간이 흐른다(슈퍼핫 방식). 늑대는 사람과 마법사를 사냥하고, 사람은 도망치거나 반격한다. 프로젝트 좀보이드 같은 시점, 터치로 이동과 마법. 픽셀아트 화면과 블록 캐릭터, 픽셀 폭발·번개 이펙트.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--px:3;--b:calc(4px*var(--px));--chip:72px;--gold2:#fff2b0;--clear:#8ee07a;--shadow:2px 2px 0 #0b0806;color-scheme:dark;--ink:#f4ecdc;--dim:#b9b0a0;--panel:rgba(16,18,24,.84);--line:rgba(255,255,255,.12);--fire:#ff7a2f;--zap:#7fe7ff;--earth:#d9b072;--hp:#e8473b;--mp:#4b8bff;--grass:#2c3b22}
+*{box-sizing:border-box;min-width:0}
+html,body{word-break:keep-all;overflow-wrap:anywhere;margin:0;height:100%;overflow:hidden;background:var(--grass);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--zap);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="game">
+<style>
+#game{position:fixed;inset:0}
+#view,#ov{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov,#tint{pointer-events:none}
+#tint{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(120,170,255,0) 60%,rgba(90,140,230,.35));opacity:0;transition:opacity .15s}
+#hud{position:absolute;inset:0;pointer-events:none}
+#hud>*{pointer-events:auto}
+#stat{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:min(260px,46vw);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 10px 8px;display:grid;gap:6px}
+.bar{position:relative;height:18px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;width:100%;background:linear-gradient(#ff6a5c,var(--hp));border-radius:9px;transition:width .12s}
+.bar.mp i{background:linear-gradient(#7ab0ff,var(--mp))}
+.bar span{position:relative;display:block;padding-left:8px;font:13px/18px "Do Hyeon",sans-serif;text-shadow:0 1px 2px #000}
+#cnt{font-size:13px;color:var(--dim)}
+#cnt b{color:var(--ink);font-weight:700}
+#tools{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:52vw}
+#tools button{min-width:44px;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font:16px "Do Hyeon",sans-serif}
+#tools button.on{border-color:var(--zap);color:var(--zap)}
+#bar{position:absolute;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px}
+#bar button{position:relative;width:62px;height:62px;border-radius:10px;border:2px solid transparent;background:rgba(255,255,255,.05);display:grid;place-items:center;align-content:center;gap:1px;padding:4px 0 2px}
+#bar button svg{width:24px;height:24px;fill:currentColor}
+#bar button span{font:14px/1 "Do Hyeon",sans-serif;color:var(--ink)}
+#bar button b{position:absolute;left:5px;top:3px;font:11px "Do Hyeon",sans-serif;color:var(--dim)}
+#bar button small{position:absolute;right:5px;top:3px;font:11px "Do Hyeon",sans-serif;color:#9fbfff}
+#bar button em{display:none;position:absolute;left:50%;top:-11px;transform:translateX(-50%);white-space:nowrap;font:11px/16px "Do Hyeon",sans-serif;font-style:normal;padding:0 6px;border-radius:8px;background:currentColor}
+#bar button em::after{content:"고정";color:#14161c}
+#bar button.sel{border-color:currentColor;background:rgba(255,255,255,.1);box-shadow:0 0 14px -2px currentColor}
+#bar button.lock em{display:block}
+#bar button.poor{opacity:.45}
+#wait{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 84px);width:86px;height:86px;border-radius:50%;border:2px solid rgba(160,200,255,.55);background:rgba(16,22,36,.78);display:grid;place-items:center;align-content:center;touch-action:none}
+#wait span{font:22px/1 "Do Hyeon",sans-serif}
+#wait small{font:11px/1.3 "Do Hyeon",sans-serif;color:var(--dim)}
+#wait.on{background:#9cc4ff;color:#0d1626;border-color:#fff;box-shadow:0 0 24px rgba(156,196,255,.7)}
+#wait.on small{color:#24324a}
+#frz{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 84px);font:16px "Do Hyeon",sans-serif;padding:4px 12px;border-radius:9px;background:rgba(20,32,56,.85);border:1px solid rgba(156,196,255,.5);color:#cfe0ff;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#frz.show{opacity:1}
+#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 14px;font:17px "Do Hyeon",sans-serif;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+@media (max-width:560px){#bar button{width:54px;height:56px}#bar button span{font-size:13px}#tools button{padding:0 9px;font-size:15px}#bar{left:max(8px,env(safe-area-inset-left));transform:none}#frz{left:auto;right:110px;transform:none}}
+@media (max-width:380px){#bar{gap:4px;padding:4px}#bar button{width:50px}}
+</style>
+<canvas id="view"></canvas><canvas id="ov"></canvas><div id="tint"></div>
+<div id="hud" class="off">
+ <div id="lefthud">
+ <div id="stat">
+  <div class="bar"><i id="hpb"></i><span id="hpt">체력 100</span></div>
+  <div class="bar mp"><i id="mpb"></i><span id="mpt">마나 100</span></div>
+  <div id="cnt">사람 <b id="nh">0</b> · 늑대 <b id="nw">0</b> · 쓰러뜨린 늑대 <b id="nk">0</b></div>
+ </div>
+ <div id="buildhud" class="bh" hidden></div>
+ </div>
+ <div id="tools">
+  <button id="zin" aria-label="확대">+</button><button id="zout" aria-label="축소">−</button>
+  <button id="setb2" aria-label="설정"><i class="pi" style="--i:var(--i-gear)"></i></button><span hidden><button id="pixb" class="on">픽셀</button><button id="snd" class="on">소리</button><button id="fs">전체 화면</button><button id="help">도움말</button></span>
+ </div>
+ <div id="bar"></div>
+ <button id="wait" aria-label="대기, 누르고 있는 동안 시간이 흐름"><span>대기</span><small>누르고 있기</small></button>
+ <div id="frz">시간 정지</div>
+ <div id="toast"></div>
+</div>
+
+<style>
+.ovl{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at center,rgba(10,12,16,.55),rgba(10,12,16,.88));overflow:auto}
+.ovl.hide{display:none}
+.card{width:min(620px,100%);background:#15171d;border:1px solid var(--line);border-radius:18px;padding:22px 22px 20px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card h1,.card h2{font:44px/1.05 "Do Hyeon",sans-serif;margin:0 0 6px;color:#fff}
+.card h2{font-size:36px}
+.card p{margin:0 0 12px;color:var(--dim)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px 18px;margin:12px 0 14px}
+.cols h3{font:19px "Do Hyeon",sans-serif;margin:0 0 4px;color:#fff}
+.cols ul{margin:0;padding-left:18px;font-size:14px}
+.cols li{margin:2px 0}
+.sp{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.sp span{font:15px "Do Hyeon",sans-serif;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.06)}
+.big{width:100%;height:52px;border:0;border-radius:12px;background:var(--fire);color:#1b0d05;font:22px "Do Hyeon",sans-serif}
+.row{display:flex;gap:8px;margin-top:8px}
+.row button{flex:1;height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);font:16px "Do Hyeon",sans-serif}
+kbd{font:12px "Do Hyeon",sans-serif;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.1);border:1px solid var(--line)}
+.mapc{text-align:left}
+.mtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 12px;font:18px "Do Hyeon",sans-serif;color:var(--dim)}
+.mtop h2{margin:0}
+.gold{color:#f2d26a}.gold b{color:#fff2b0}
+#shoplist{max-height:min(60vh,520px);overflow:auto;margin-bottom:12px}
+#shoplist h3{font:17px "Do Hyeon",sans-serif;color:var(--dim);margin:10px 0 6px}
+.row2{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.row2 b{font:17px "Do Hyeon",sans-serif;color:#fff}.row2 small{display:block;color:var(--dim);font-size:13px}.row2 .lv{color:#9fbfff;font-size:14px}
+.row2 button{flex:none;min-width:92px;height:44px;border-radius:10px;border:1px solid #f2d26a;background:rgba(242,210,106,.12);color:#fff2b0;font:16px "Do Hyeon",sans-serif}
+.row2 button:disabled{opacity:.4;border-color:var(--line);color:var(--dim);background:none}
+#pickt{font-size:26px;margin-bottom:12px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}
+#cards button{border-radius:14px;border:2px solid var(--c);background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.02));padding:14px 12px;display:grid;gap:6px;justify-items:center;text-align:center;color:var(--ink)}
+#cards svg{width:34px;height:34px;fill:var(--c)}
+#cards b{font:20px "Do Hyeon",sans-serif;color:var(--c)}
+#cards span{font-size:13px;color:var(--dim)}
+#hud.off #lefthud,#hud.off #bar,#hud.off #wait,#hud.off #frz,#hud.off #tools{display:none}
+@media (max-width:480px){#cards{grid-template-columns:1fr}}
+</style>
+<style>
+/* ---------- 메인화면(로비): 고정 화면, 앵커 배치. 가운데는 마을 장면이 보이도록 비운다 ----------
+   재질은 game/skin.js가 픽셀 틀·아이콘을 그려 --f-*, --i-* 변수로 건넨다. --px는 픽셀 배율(정수). */
+@font-face{font-family:Galmuri11;src:url(fonts/Galmuri11.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Galmuri11;font-weight:700;src:url(fonts/Galmuri11-Bold.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Galmuri14;src:url(fonts/Galmuri14.woff2) format('woff2');font-display:swap}
+#map{--sl:max(12px,env(safe-area-inset-left));--sr:max(12px,env(safe-area-inset-right));--st:max(12px,env(safe-area-inset-top));--sb:max(14px,env(safe-area-inset-bottom));
+ position:absolute;inset:0;z-index:0;/* 자기 쌓임 맥락: 안의 z-index가 강화·설정·도움말 창 위로 올라가지 않게 */
+ pointer-events:none;overflow:hidden;font-family:Galmuri11,"Noto Sans KR",sans-serif;-webkit-font-smoothing:none}
+#map.hide{display:none}
+#map>*{pointer-events:auto}
+/* 글자가 장면 위에서 읽히도록 위·아래 가장자리만 어둡게. 가운데는 건드리지 않는다 */
+#map::before,#map::after{content:"";position:absolute;left:0;right:0;pointer-events:none}
+#map::before{top:0;height:20%;background:linear-gradient(rgba(8,10,14,.5),rgba(8,10,14,0))}
+#map::after{bottom:0;height:36%;background:linear-gradient(rgba(8,10,14,0),rgba(8,10,14,.75))}
+/* 픽셀 틀: 12px 그림을 9칸으로 나눠 모서리는 그대로, 변은 반복 */
+.fx,.ib,.gchip,#stages button,#playb,.card,.card .row button,.sheet .close,.big,.row2 button,#cards button,.offer,#stat,#tools button,#bar button,#wait,#frz,#toast{border-style:solid;border-color:transparent;border-width:var(--b);
+ border-image:var(--f-panel) 4 fill / var(--b) round;image-rendering:pixelated;background:none;border-radius:0;box-shadow:none}
+/* 픽셀 그림자 턱: 아래로 한 단 두께를 줘서 누를 수 있는 물건처럼 */
+.ib,.gchip{filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+#stages button{filter:drop-shadow(0 4px 0 rgba(0,0,0,.55))}
+#playb{filter:drop-shadow(0 6px 0 #5a1d06)}
+.pi{display:block;width:calc(9px*var(--px));height:calc(9px*var(--px));background:var(--i) center/100% 100% no-repeat;image-rendering:pixelated;flex:none}
+.lb-top{position:absolute;z-index:1;left:var(--sl);right:var(--sr);top:var(--st);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lb-side{position:absolute;z-index:1;left:var(--sl);top:calc(var(--st) + 72px);display:flex;flex-direction:column;gap:8px}
+.ib{position:relative;width:64px;min-height:64px;display:grid;place-items:center;align-content:center;gap:4px;padding:0;color:var(--ui-ink)}
+.ib span{font:11px/1 Galmuri11,sans-serif;color:var(--ui-ink);white-space:nowrap}
+.ib .dot{position:absolute;right:calc(-1*var(--b) - 3px);top:calc(-1*var(--b) - 3px);width:12px;height:12px;background:var(--hp);box-shadow:0 0 0 3px #16080a;display:none}
+.ib .dot.on{display:block}
+.gchip{height:60px;display:flex;align-items:center;gap:8px;padding:0 6px 0 2px}
+.gchip b{font:22px/1 Galmuri11,sans-serif;font-weight:700;color:var(--gold2);text-shadow:var(--shadow)}
+.lb-bottom{position:absolute;z-index:1;left:var(--sl);right:var(--sr);bottom:var(--sb);display:flex;flex-direction:column;align-items:center;gap:8px}
+.lb-chap{font:22px/1 Galmuri11,sans-serif;font-weight:700;color:#f6ead2;text-shadow:var(--shadow)}
+.lb-chap small{font:11px Galmuri11,sans-serif;font-weight:400;color:#d8ccb4;margin-left:8px;text-shadow:var(--shadow)}
+.lb-row{width:min(580px,100%);display:flex;flex-direction:column;gap:10px}
+/* 스테이지 띠: 화면이 아니라 이 띠만 옆으로 밀린다 */
+#stages{display:flex;gap:6px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;scroll-snap-type:x mandatory;scrollbar-width:none;padding:8px 0 4px;
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+#stages::-webkit-scrollbar{display:none}
+/* 양끝 빈칸: 첫·마지막 칩도 가운데로 올 수 있게. 패딩 대신 칸으로 두어야 가로 화면에서 띠가 버튼을 밀어내지 않는다 */
+#stages::before,#stages::after{content:"";flex:none;width:calc(50% - var(--chip)/2 - 6px)}
+#stages button{flex:none;scroll-snap-align:center;position:relative;width:var(--chip);height:var(--chip);padding:0;border-image-source:var(--f-chip);
+ display:grid;place-items:center;align-content:center;gap:3px;color:var(--ui-ink);font:22px/1 Galmuri11,sans-serif;font-weight:700;transition:transform .12s}
+#stages button small{font:11px/1 Galmuri11,sans-serif;font-weight:400;color:var(--ui-dim)}
+#stages button .boss{color:#ff6a4d}
+#stages button .pi{--px:2}
+#stages button:disabled{opacity:.55}
+#stages button.sel{border-image-source:var(--f-sel);transform:translateY(-6px)}
+#playb{height:76px;padding:0;border-image-source:var(--f-play);display:flex;align-items:center;justify-content:center;gap:12px;color:#2a0f04}
+#playb span{font:28px/1 Galmuri14,sans-serif}
+#playb b{font:22px/1 Galmuri11,sans-serif;font-weight:700;padding:4px 8px;background:rgba(42,15,4,.18)}
+#playb:active{transform:translateY(2px)}
+/* 가로 화면: 세로 공간이 좁으니 띠와 출격을 한 줄에 */
+@media (orientation:landscape) and (max-height:540px){
+ #map::after{height:46%}
+ .lb-side{top:calc(var(--st) + 68px)}
+ .lb-row{width:min(800px,100%);flex-direction:row;align-items:center}
+ #stages{flex:1}
+ #playb{flex:none;width:210px}
+}
+
+/* ---------- 창·HUD 공통 재질: 같은 픽셀 틀을 모든 화면에 ----------
+   긴 설명 글은 읽기 쉬운 Noto Sans KR, 제목·라벨·숫자는 픽셀 글꼴 갈무리 */
+.ovl{z-index:2;/* 메인화면(z-index:0) 위에 늘 온다 */overflow:hidden;background:radial-gradient(ellipse at center,rgba(10,8,6,.45),rgba(10,8,6,.85))}
+.card{width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:hidden;display:flex;flex-direction:column;padding:4px 6px 6px;color:var(--ui-ink);filter:drop-shadow(0 6px 0 rgba(0,0,0,.45))}
+.card h1,.card h2{font:28px/1.1 Galmuri14,sans-serif;color:var(--ui-ink);margin:4px 0 10px;text-shadow:none}
+.card p,.cols ul{color:var(--ui-dim);font-size:14px}
+.cols h3,#shoplist h3{font:22px/1.2 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink)}
+.card .row{gap:6px;margin-top:6px}
+.card .row button{height:60px;padding:0;border-image-source:var(--f-chip);color:var(--ui-ink);font:16px Galmuri11,sans-serif;background:none}
+.card .row button.on{border-image-source:var(--f-sel)}
+.big{height:72px;padding:0;border-image-source:var(--f-play);color:#2a0f04;font:28px/1 Galmuri14,sans-serif;filter:drop-shadow(0 5px 0 #5a1d06)}
+.big.sub,.sheet .close{border-image-source:var(--f-chip);color:var(--ui-ink);font:16px Galmuri11,sans-serif;filter:none;height:60px;width:100%;margin-top:8px}
+.mtop{font:16px Galmuri11,sans-serif;color:var(--ui-dim)}
+.gold{color:#f2d26a}.gold b{color:var(--gold2);font-family:Galmuri11,sans-serif;font-weight:700}
+/* 창 안에서 길어지는 목록만 스크롤한다. 제목과 아래 버튼은 늘 보인다 */
+#shoplist,.card .scroll{flex:1 1 auto;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;margin-bottom:0}
+.card>*{flex:none}#shoplist,.card .scroll{flex:1 1 auto}
+.row2{border-top:2px solid rgba(0,0,0,.35)}
+.row2 b{font:16px Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink)}.row2 small{color:var(--ui-dim)}.row2 .lv{color:#9fd8ff;font-size:11px}
+.row2 button{min-width:104px;height:56px;padding:0;border-image-source:var(--f-chip);color:var(--gold2);font:16px Galmuri11,sans-serif;font-weight:700;background:none}
+.row2 button:disabled{opacity:.45;color:var(--ui-dim);background:none}
+#pickt{font:22px/1.3 Galmuri11,sans-serif!important;font-weight:700}
+#cards{gap:8px}
+#cards button{border-image-source:var(--f-chip);padding:4px 2px;gap:6px;color:var(--ui-ink);filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+#cards button:active{border-image-source:var(--f-sel)}
+#cards b{font:16px/1.25 Galmuri11,sans-serif;font-weight:700;color:var(--c);text-shadow:var(--shadow)}
+#cards span{color:var(--ui-dim)}
+kbd{font:11px Galmuri11,sans-serif;border-radius:0}
+.sheet{width:min(360px,100%)}
+
+/* 상점과 유물 */
+.ri{display:block;width:27px;height:27px;background:center/100% 100% no-repeat;image-rendering:pixelated}
+#relics{display:flex;gap:4px;min-height:0}
+#relics:empty{display:none}
+#relics .hr{width:34px;height:34px;padding:0;border:2px solid rgba(0,0,0,.5);background:rgba(0,0,0,.35);display:grid;place-items:center;transition:transform .08s}
+#relics .hr .ri{width:18px;height:18px}
+#relics .hr.fire{transform:translateY(-3px) scale(1.15);background:rgba(255,210,122,.35);border-color:#ffd27a}
+.shopc .mtop h2{margin:4px 0 6px}
+.shopc h3{font:16px/1.2 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink);margin:8px 0 6px}
+.shopc h3 small{font:11px Galmuri11,sans-serif;color:var(--ui-dim);font-weight:400;margin-left:6px}
+.offers{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.offer{border-image-source:var(--f-chip);padding:0;min-height:150px;display:grid;justify-items:center;align-content:center;gap:4px;text-align:center;color:var(--ui-ink);filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+.offer svg{width:27px;height:27px}
+.offer b{font:16px/1.2 Galmuri11,sans-serif;font-weight:700;color:var(--c);text-shadow:var(--shadow)}
+.offer span{font-size:12px;line-height:1.35;color:var(--ui-dim);padding:0 2px}
+.offer em{font:16px Galmuri11,sans-serif;font-weight:700;font-style:normal;color:var(--gold2)}
+.offer:disabled{opacity:.45}
+.offer.sold{visibility:hidden;min-height:150px}
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.slot{position:relative;height:60px;padding:0;border-style:solid;border-color:transparent;border-width:var(--b);border-image:var(--f-chip) 4 fill / var(--b) round;image-rendering:pixelated;background:none;display:grid;place-items:center}
+.slot.sel{border-image-source:var(--f-sel)}
+.slot.empty{opacity:.4}
+.slot small{position:absolute;left:-8px;top:-10px;font:11px Galmuri11,sans-serif;color:var(--ui-dim)}
+.sinfo{min-height:36px;margin:6px 0 0!important;font-size:12px!important;line-height:1.45}
+.sinfo b{font-family:Galmuri11,sans-serif}
+.shopc .row button{height:56px;white-space:nowrap;font-size:16px}
+#sleft,#sright{flex:0 0 56px!important}
+@media (max-width:400px){.shopc .row button{font-size:11px}#sleft,#sright{flex:0 0 48px!important}}
+.shopc .big{margin-top:6px}
+
+/* B: 마법서 격자 */
+#shopw .forB{display:none}#shopw.mbook .forB{display:flex}#shopw.mbook .forA{display:none}
+#shopw.mbook h3.forB{display:block}
+.bookrow{gap:10px;align-items:center;justify-content:center}
+.book{display:grid;grid-template-columns:repeat(4,46px);grid-auto-rows:46px;gap:3px;padding:6px;background:rgba(0,0,0,.35);box-shadow:inset 0 0 0 2px rgba(0,0,0,.5)}
+.bc{position:relative;padding:0;border:2px dashed rgba(255,255,255,.12);background:rgba(255,255,255,.03);display:grid;place-items:center}
+.bc.on{border:3px solid var(--c);border-style:solid;background:color-mix(in srgb,var(--c) 22%,#1a1008)}
+.bc.sel{outline:3px solid var(--zap);outline-offset:-1px;z-index:1}
+.bc.link{box-shadow:0 0 0 3px #ffd27a inset}
+.bc svg{width:22px;height:22px}.bc .ri{width:22px;height:22px}
+.bc small{position:absolute;right:1px;bottom:0;font:11px Galmuri11,sans-serif;font-weight:700;color:#fff}
+.bc em{position:absolute;left:2px;top:0;font:11px Galmuri11,sans-serif;font-style:normal;font-weight:700;color:#ffd27a}
+.hand{display:grid;justify-items:center;gap:4px;max-width:84px;text-align:center;font:11px Galmuri11,sans-serif;color:var(--ui-dim)}
+.hand:empty{display:none}
+.hand b{color:var(--ui-ink);font-size:11px}
+.mini{display:grid;gap:1px;justify-content:center;margin:2px auto}
+.mini i{width:8px;height:8px;background:rgba(255,255,255,.08)}
+.hand .mini{grid-auto-rows:12px}.hand .mini i{width:12px;height:12px}
+#shopw.mbook .offers{grid-template-columns:repeat(3,1fr)}
+#shopw.mbook .offer{min-height:132px}
+#shopw.mbook #soffA .offer{min-height:0;grid-template-columns:auto 1fr auto;justify-items:start;text-align:left;padding:4px 6px}
+#shopw.mbook #soffA{grid-template-columns:1fr}
+
+.sside{display:flex;flex-direction:column;flex:none}
+.sside>*{flex:none}
+/* 가로 화면 상점: 왼쪽은 살 것(스크롤), 오른쪽은 내 유물·마법서와 버튼 */
+@media (orientation:landscape) and (max-height:540px){
+ .shopc{width:min(860px,100%);display:grid!important;grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:auto minmax(0,1fr);column-gap:10px}
+ .shopc .mtop{grid-column:1/3}
+ .shopc .scroll{grid-column:1;grid-row:2}
+ .shopc .sside{grid-column:2;grid-row:2;overflow:auto;min-height:0}
+ .shopc .slh{display:none!important}
+ .book{grid-template-columns:repeat(4,34px);grid-auto-rows:34px;padding:4px;gap:2px}
+ .bc svg,.bc .ri{width:18px;height:18px}
+ .sinfo{font-size:11px!important;margin-top:2px!important}
+ .shopc .row button{height:48px}
+ .shopc .big{height:48px;font-size:22px}
+ .sinfo{min-height:0}
+}
+.bc .ar{position:absolute;right:1px;top:0;font:11px/1 sans-serif;font-style:normal;color:#fff;text-shadow:1px 1px 0 #000}
+.bc .ar+em{left:2px;right:auto;bottom:1px;top:auto;color:#7fe7ff}
+
+/* 흐름 선(상점) */
+.book{position:relative;--cell:46px;grid-auto-rows:var(--cell)!important}
+#shopw.mflow .book{--cell:40px}
+.fsvg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.bc .ord{left:2px!important;right:auto!important;bottom:1px!important;top:auto!important;color:#7fe7ff!important}
+.bc.on[data-e*="t"]{border-top-color:transparent}.bc.on[data-e*="b"]{border-bottom-color:transparent}.bc.on[data-e*="l"]{border-left-color:transparent}.bc.on[data-e*="r"]{border-right-color:transparent}
+/* 싸움 중 빌드 판 */
+#lefthud{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
+#lefthud>*{pointer-events:auto}
+#lefthud #stat{position:relative;left:auto;top:auto}
+.bh{position:relative;border-style:solid;border-color:transparent;border-width:calc(4px*2);border-image:var(--f-chip) 4 fill / calc(4px*2) round;image-rendering:pixelated;filter:drop-shadow(0 3px 0 rgba(0,0,0,.5))}
+.bh.rel{display:flex;gap:4px;padding:0}
+.bh .rs{width:36px;height:36px;padding:0;border:2px solid rgba(0,0,0,.5);background:rgba(0,0,0,.3);display:grid;place-items:center}
+.bh .rs .ri{width:22px;height:22px}
+.mg{display:grid;gap:2px;padding:4px}
+.mc{display:block;background:rgba(255,255,255,.06)}
+.mc.on{background:color-mix(in srgb,var(--c) 55%,#120a05);box-shadow:inset 0 0 0 1px var(--c)}
+.mc.rn{background:var(--c)}
+.msvg{position:absolute;left:0;top:0;pointer-events:none}
+.msvg .fl{stroke-width:2;opacity:.55;stroke-dasharray:100;stroke-dashoffset:0}
+.msvg .fl.go{animation:flowrun .45s linear}
+@keyframes flowrun{0%{stroke-dashoffset:100;opacity:1;stroke-width:3.5}70%{opacity:1}100%{stroke-dashoffset:0;opacity:.55;stroke-width:2}}
+.pop{animation:popc .5s ease-out;position:relative;z-index:2}
+@keyframes popc{0%{transform:scale(1);filter:brightness(1)}25%{transform:scale(1.7);filter:brightness(2.4) drop-shadow(0 0 4px #fff)}100%{transform:scale(1);filter:brightness(1)}}
+.pl{position:absolute;z-index:3;pointer-events:none;white-space:nowrap;font:700 16px/1 Galmuri11,sans-serif;text-shadow:2px 2px 0 #0b0806;animation:plrise .85s ease-out forwards}
+@keyframes plrise{0%{transform:translate(-50%,0) scale(.5);opacity:0}18%{transform:translate(-50%,-8px) scale(1.45);opacity:1}60%{opacity:1}100%{transform:translate(-50%,-26px) scale(1);opacity:0}}
+@media (orientation:landscape) and (max-height:540px){.book{--cell:34px}#shopw.mflow .book{--cell:25px}#shopw.mflow .bc svg,#shopw.mflow .bc .ri{width:14px;height:14px}.sinfo{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
+/* 판 안 HUD */
+#stat{width:min(250px,48vw);padding:0 2px;gap:5px;filter:drop-shadow(0 4px 0 rgba(0,0,0,.45))}
+.bar{height:16px;border-radius:0;background:#160c06;box-shadow:inset 0 0 0 2px #0b0604}
+.bar i{border-radius:0;background:linear-gradient(#ff8a7a 0 25%,var(--hp) 25% 75%,#a52a20 75%)}
+.bar.mp i{background:linear-gradient(#9cc4ff 0 25%,var(--mp) 25% 75%,#2a55b0 75%)}
+.bar span{font:11px/16px Galmuri11,sans-serif;font-weight:700;text-shadow:var(--shadow)}
+#cnt{font:11px/1.4 Galmuri11,sans-serif;color:var(--ui-dim)}
+#cnt b{color:var(--ui-ink)}
+#tools button{min-width:52px;height:52px;padding:0 4px;border-image-source:var(--f-chip);color:var(--ui-ink);font:16px Galmuri11,sans-serif;background:none;filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+#tools .pi{margin:auto}
+#bar{background:none;border:0;padding:0;gap:6px}
+#bar button{width:64px;height:68px;padding:0;border-image-source:var(--f-chip);background:none;gap:2px;filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+#bar button svg{width:22px;height:22px}
+#bar button span{font:11px/1 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink)}
+#bar button b{left:-6px;top:-8px;font:11px Galmuri11,sans-serif;color:var(--ui-dim)}
+#bar button small{right:-6px;top:-8px;font:11px Galmuri11,sans-serif;color:#9fd8ff}
+#bar button em{top:-26px;border-radius:0;font:11px/16px Galmuri11,sans-serif}
+#bar button.sel{border-image-source:var(--f-sel);background:none;box-shadow:none;transform:translateY(-4px)}
+#wait{width:92px;height:92px;border-radius:0;border-image-source:var(--f-chip);background:none;color:var(--ui-ink);filter:drop-shadow(0 5px 0 rgba(0,0,0,.5))}
+#wait span{font:22px/1 Galmuri11,sans-serif;font-weight:700}
+#wait small{font:11px/1.3 Galmuri11,sans-serif;color:var(--ui-dim);white-space:nowrap}
+#wait.on{border-image-source:var(--f-sel);background:none;color:var(--ui-ink);box-shadow:none;transform:translateY(3px);filter:none}
+#wait.on small{color:#bfefff}
+#frz,#toast{border-image-source:var(--f-chip);border-radius:0;background:none;padding:0 6px;font:16px/1.4 Galmuri11,sans-serif;color:var(--ui-ink)}
+#frz{color:#bfefff}
+@media (max-width:560px){#bar button{width:58px;height:64px}#tools button{min-width:52px;padding:0 4px}}
+@media (max-width:380px){#bar{gap:4px}#bar button{width:58px}}
+#bar button span{white-space:nowrap}
+
+/* 의뢰 띠 */
+#stages button.mis{width:132px;display:grid;align-content:center;justify-items:center;gap:4px}
+#stages button.mis b{font:16px/1.1 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink)}
+#stages button.mis .pi{position:absolute;right:4px;top:4px;--px:2}
+#stages::before,#stages::after{width:calc(50% - 72px)!important}
+/* 판: 몸 회로 + 장비 회로 */
+.bx{display:block}
+.bc.heart{display:grid;place-items:center;background:#3c3489;border:2px solid #7f77dd}
+.bc.heart svg{width:60%;height:60%;fill:#cecbf6}
+.bc.bslot{border:2px dashed rgba(255,255,255,.35);background:rgba(255,255,255,.06)}
+.bc.bslot.on{border:3px solid var(--c);background:color-mix(in srgb,var(--c) 30%,#1a1008)}
+.bc.bslot svg{width:62%;height:62%}
+.bc.eq{border:2px solid color-mix(in srgb,var(--e) 70%,transparent);background:color-mix(in srgb,var(--e) 14%,#120a05)}
+.bc.on.eq{border:3px solid var(--c);border-style:solid;box-shadow:inset 0 -4px 0 color-mix(in srgb,var(--e) 80%,transparent)}
+.bc .sp{position:absolute;left:1px;bottom:0;font:11px/1 sans-serif;font-style:normal;text-shadow:1px 1px 0 #000}
+.bc .ri{width:62%;height:62%}
+.book{grid-auto-rows:var(--cell)!important;gap:2px!important;padding:4px!important}
+.offer .kind{font:11px Galmuri11,sans-serif;color:var(--ui-dim)}
+.mc.no{background:none!important;box-shadow:none!important}
+.mc.hr{background:#7f77dd}
+.mc.eq{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,210,122,.25)}
+.mc.st{box-shadow:inset 0 0 0 1px #ffd27a}
+.bh.grid{display:flex;flex-direction:column;align-items:flex-start}
+.bh .rr{display:flex;gap:3px;padding:0 4px 4px}
+.bh .rr .rs{width:26px;height:26px}.bh .rr .rs .ri{width:18px;height:18px}
+/* 결과 화면 */
+.dayc #drel{grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr))}
+.dayc #drel .offer{min-height:120px}
+.dayc .offer.on{border-image-source:var(--f-sel)}
+.dayc #dslots{margin-top:8px}
+.dnext{font:13px/1.5 Galmuri11,sans-serif!important;color:var(--ui-ink)!important;margin:0 0 4px!important}
+.dnext .boss{color:#ff6a4d}
+.acth{font:16px/1.2 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink);margin:8px 0 6px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.acts button,.lrow button,.lgrid button,.ls{border-style:solid;border-color:transparent;border-width:var(--b);border-image:var(--f-chip) 4 fill / var(--b) round;image-rendering:pixelated;background:none;color:var(--ui-ink);padding:2px 4px;display:grid;gap:2px;justify-items:center;text-align:center;filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+.acts button{min-height:76px}
+.acts b,.lrow b,.lgrid b,.ls b{font:16px/1.2 Galmuri11,sans-serif;font-weight:700}
+.acts span,.lrow small,.lgrid small,.ls small{font:11px/1.35 Galmuri11,sans-serif;color:var(--ui-dim)}
+.acts button:active,.lgrid button:active,.ls:active{border-image-source:var(--f-sel)}
+/* 장착 */
+.cross{display:grid;grid-template-columns:repeat(3,minmax(0,96px));grid-template-rows:repeat(3,64px);gap:4px;justify-content:center}
+.ls-n{grid-column:2;grid-row:1}.ls-w{grid-column:1;grid-row:2}.ls-e{grid-column:3;grid-row:2}.ls-s{grid-column:2;grid-row:3}
+.ls{align-content:center}.ls svg{width:22px;height:22px}.ls.on b{color:var(--c)}
+.lh{grid-column:2;grid-row:2;display:grid;place-items:center}.lh svg{width:34px;height:34px;fill:#7f77dd}
+.lnote{font-size:12px!important;text-align:center;margin:6px 0 0!important}
+.lrow{display:grid}.lrow button{min-height:60px;align-content:center}
+.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lgrid button{min-height:76px;align-content:center}
+.lgrid button:disabled{opacity:.45}
+.lprev{display:flex;justify-content:center}.lprev .mg{background:rgba(0,0,0,.3)}
+.loadc h3,.dayc h3{font:16px/1.2 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink);margin:10px 0 6px}
+.loadc h3 small,.dayc h3 small{font:11px Galmuri11,sans-serif;color:var(--ui-dim);font-weight:400;margin-left:6px}
+#ftxt{color:var(--ui-ink)!important}#ftxt small{color:var(--ui-dim)}#ftxt .mini{display:inline-grid;vertical-align:middle;margin:0 4px}
+@media (orientation:landscape) and (max-height:540px){.dayc,.loadc{width:min(860px,100%)}.acts{grid-template-columns:repeat(4,1fr)}.acts button{min-height:64px}}
+
+/* 상점 조각 카드는 작게: 이름 · 종류 · 모양 · 값, 설명은 두 줄까지 */
+#shopw .offers{grid-template-columns:repeat(auto-fill,minmax(86px,1fr))!important;gap:4px}
+#shopw .offer{min-height:0!important;padding:2px 0 4px;gap:2px}
+#shopw .offer.sold{min-height:0;display:none}
+#shopw .offer b{font-size:13px}
+#shopw .offer .ri{width:22px;height:22px}
+#shopw .offer span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:1.3}
+#shopw .offer em{font-size:13px}
+#shopw .scroll{min-height:110px}
+
+@media (orientation:landscape) and (max-height:540px){
+ .dayc{display:grid!important;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto auto minmax(0,1fr);column-gap:10px}
+ .dayc .mtop{grid-column:1/3}.dayc .scroll{grid-column:1;grid-row:2/4}.dayc .acth{grid-column:2;grid-row:2;margin-top:0}
+ .dayc .acts{grid-column:2;grid-row:3;grid-template-columns:1fr 1fr;align-content:start}
+ .loadc .scroll{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-content:start}
+ .shopc .big{height:44px}.shopc .row button{height:44px}
+}
+#playb span,#playb b{white-space:nowrap}
+@media (orientation:landscape) and (max-height:540px){#playb{width:auto!important;min-width:210px;padding:0 14px}#playb span{font-size:22px}#playb b{font-size:16px}}
+/* 메인화면 제목(POC의 「방랑 마법사」) · 달려 나갈 때 UI가 사라진다 */
+.lb-title{position:absolute;z-index:1;left:50%;top:calc(var(--st) + 64px);transform:translateX(-50%);pointer-events:none;text-align:center;transition:opacity .5s}
+.lb-title b{display:block;font:34px/1 Galmuri14,sans-serif;color:#ffe9a8;letter-spacing:.04em;text-shadow:0 3px 0 #6a3a12,3px 3px 0 #2a1408,-2px 0 0 #2a1408,2px 0 0 #2a1408,0 -2px 0 #2a1408,0 5px 0 rgba(0,0,0,.35)}
+.lb-title i{display:block;margin:8px auto 0;width:120px;height:4px;background:linear-gradient(90deg,transparent,#ffd27a 20%,#ffd27a 80%,transparent);box-shadow:0 2px 0 #2a1408}
+.lb-title.off{opacity:0}
+#map .lb-bottom,#map .lb-side,#map .lb-top{transition:opacity .4s}
+#map.rush .lb-bottom,#map.rush .lb-side,#map.rush .lb-top{opacity:0;pointer-events:none}
+@media (orientation:landscape) and (max-height:540px){.lb-title{top:calc(var(--st) + 6px)}.lb-title b{font-size:26px}}
+</style>
+<div id="intro" class="ovl hide">
+ <div class="card">
+  <h2>하는 법</h2>
+  <div class="scroll">
+  <p>마을의 의뢰를 받아 며칠 동안 지킨다. 밤마다 늑대 무리가 웨이브로 몰려오고, 마지막 밤에는 우두머리가 온다. 마을 사람이 모두 쓰러지거나 마법사가 쓰러지면 진다.</p>
+  <div class="cols">
+   <div><h3>판(몸 회로와 장비)</h3><ul><li>마법은 심장 상하좌우 자리에 최대 3개 장착한다. 흐름은 그 자리에서 바깥쪽으로 나간다</li><li>룬(마법 강화)과 젬(수치 강화)을 끼우면, 흐름은 조각을 지나 화살표 쪽으로 나간다</li><li>장비 회로는 몸 가장자리에 붙고, ★칸에 놓인 조각이 흐름에 걸리면 특수효과가 더해진다</li></ul></div>
+   <div><h3>하루</h3><ul><li>웨이브 사이 상점에서 룬·젬을 산다</li><li>밤을 지키면 유물 하나를 고르고(왼쪽 칸부터 계산), 다음 밤을 미리 본 뒤 낮 활동을 고른다</li><li>오펜스: 늑대 굴을 친다 · 연구: 룬 · 훈련: 단계 · 휴식: 회복</li></ul></div>
+  </div>
+  <div class="cols">
+   <div><h3>이동과 시간</h3><ul><li>땅을 누르면 걸어간다 (끌면 손가락을 따라감)</li><li>가만히 있으면 세계가 멈춘다. 「대기」를 누르고 있으면 그 자리에서 시간만 흐른다</li><li>두 손가락으로 확대·축소</li></ul></div>
+   <div><h3>마법</h3><ul><li>아래 슬롯을 한 번 누르면 다음 한 번만 그 마법, 한 번 더 누르면 고정</li><li>대지: 빈 땅은 돌 블록, 벽은 부순다. 끌면 이어서</li><li>화염구 폭발에는 마을 사람과 나도 휘말린다</li></ul></div>
+  </div>
+  <div class="cols">
+   <div><h3>PC</h3><ul><li>왼쪽 클릭: 이동 또는 고른 마법, 오른쪽 클릭: 이동</li><li><kbd>W A S D</kbd> 이동, <kbd>Space</kbd> 대기, <kbd>1</kbd>~<kbd>4</kbd> 슬롯</li></ul></div>
+   <div><h3>적</h3><ul><li>늑대: 약한 상대부터 문다</li><li>멧돼지: 멈칫한 뒤 일직선으로 돌진하고 벽에 박으면 블록을 부순다</li><li>우두머리 늑대: 의뢰 마지막 밤에 온다</li><li>늑대 굴: 오펜스에서 부수는 굴. 늑대를 내보낸다</li></ul></div>
+  </div>
+  <p style="font-size:13px;margin:0 0 10px">폭발·번개·연기 이펙트: <a href="https://github.com/patch-gg/pixelfx" style="color:var(--zap)">pixelfx</a> (MIT, 일부는 Sprite Fusion · Hugo Duprez 코드). 캐릭터: <a href="https://github.com/mankidev/3dixel" style="color:var(--zap)">3dixel</a> 방식의 블록 모델. 글꼴: 갈무리(Lee Minseo, OFL).</p>
+  </div>
+  <button class="big sub" id="go">닫기</button>
+  <span hidden><button id="rebuild">메인으로</button><button id="fs2">전체 화면</button></span>
+ </div>
+</div>
+<div id="map">
+ <div id="lbtitle" class="lb-title" aria-hidden="true"><b>방랑 마법사</b><i></i></div>
+ <div class="lb-top">
+  <button id="setb" class="ib" aria-label="설정"><i class="pi" style="--i:var(--i-gear)"></i></button>
+  <div class="gchip" aria-label="금화"><i class="pi" style="--i:var(--i-coin)"></i><b id="mgold">0</b></div>
+ </div>
+ <div class="lb-side">
+  <button id="shopb" class="ib" aria-label="강화와 해금"><i class="pi" style="--i:var(--i-up)"></i><span>강화</span><i class="dot" id="shopdot"></i></button>
+  <button id="loadb" class="ib" aria-label="장착"><i class="pi" style="--i:var(--i-bag)"></i><span>장착</span></button>
+  <button id="help2" class="ib" aria-label="하는 법"><i class="pi" style="--i:var(--i-book)"></i><span>하는 법</span></button>
+ </div>
+ <div class="lb-bottom">
+  <div class="lb-chap" id="chap">1장 · 늑대 숲</div>
+  <div class="lb-row">
+   <div id="stages" aria-label="의뢰"></div>
+   <button id="playb"><span>의뢰 수락</span><b id="playn">참나무 마을</b></button>
+  </div>
+ </div>
+</div>
+<div id="sett" class="ovl hide">
+ <div class="card sheet">
+  <h2>설정</h2>
+  <div class="row"><button id="s-snd">소리</button><button id="s-pix">픽셀</button></div>
+  <div class="row"><button id="s-fs">전체 화면</button><button id="s-help">하는 법</button></div>
+  <div class="row" id="s-runrow"><button id="s-home">이번 판 포기하고 메인으로</button></div>
+  <button class="close" id="settx">닫기</button>
+ </div>
+</div>
+<div id="shop" class="ovl hide">
+ <div class="card">
+  <div class="mtop"><h2>강화 · 해금</h2><span class="gold">금화 <b id="sgold">0</b></span></div>
+  <div id="shoplist"></div>
+  <button class="big sub" id="shopx">돌아가기</button>
+ </div>
+</div>
+<div id="pick" class="ovl hide">
+ <div class="card">
+  <h2 id="pickt">무엇을 훈련할까요</h2>
+  <div id="cards"></div>
+ </div>
+</div>
+<div id="shopw" class="ovl hide mbook mflow">
+ <div class="card shopc">
+  <div class="mtop"><h2 id="swt">웨이브 1 막아냄</h2><span class="gold">금화 <b id="spurse">0</b></span></div>
+  <div class="scroll">
+   <h3 id="soffh">룬 · 젬</h3><div id="soffR" class="offers"></div>
+  </div>
+  <div class="sside">
+  <h3 class="slh forB" id="bookh">판 <small>마법 자리에서 바깥으로 흐른다 · ★ 특수칸</small></h3>
+  <div class="bookrow forB"><div id="sbook" class="book"></div><div id="shand" class="hand"></div></div>
+  <p id="sinfo" class="sinfo"></p>
+  <div class="row forB"><button id="brot">돌리기</button><button id="blift">들기</button><button id="bsell">팔기</button><button id="broll">새로고침</button></div>
+  <button class="big" id="snext">다음 웨이브</button>
+  </div>
+ </div>
+</div>
+<div id="dayend" class="ovl hide">
+ <div class="card dayc">
+  <div class="mtop"><h2 id="dayh">1일째 밤을 지켜냈다</h2><span class="gold">금화 <b id="dpurse">0</b></span></div>
+  <div class="scroll">
+   <h3>유물 하나 <small>왼쪽 칸부터 차례로 계산</small></h3>
+   <div id="drel" class="offers"></div>
+   <div id="dslots" class="slots"></div>
+   <p id="dinfo" class="sinfo"></p>
+   <div class="row"><button id="dleft" aria-label="왼쪽으로">◀</button><button id="dright" aria-label="오른쪽으로">▶</button><button id="dsell">팔기</button></div>
+   <h3>다가오는 밤</h3>
+   <p id="dnext" class="dnext"></p>
+  </div>
+  <h3 class="acth">낮에 무엇을 할까요</h3>
+  <div id="dact" class="acts"></div>
+ </div>
+</div>
+<div id="load" class="ovl hide">
+ <div class="card loadc">
+  <div class="mtop"><h2>장착</h2><span>다음 의뢰부터</span></div>
+  <div class="scroll">
+   <section><h3>마법 <small>심장 상하좌우 · 최대 3</small></h3><div id="lspells"></div></section>
+   <section><h3>동료</h3><div id="lally" class="lrow"></div></section>
+   <section><h3>장비 <small>몸 가장자리에 붙는 회로</small></h3><div id="lequip" class="lgrid"></div></section>
+   <section><h3>판 미리보기</h3><div id="lpreview" class="lprev"></div></section>
+  </div>
+  <button class="big sub" id="loadx">닫기</button>
+ </div>
+</div>
+<div id="found" class="ovl hide">
+ <div class="card sheet">
+  <h2 id="fh">새 장비를 얻었다</h2>
+  <p id="ftxt"></p>
+  <div class="row"><button id="fon">지금 끼기</button><button id="foff">가방에 두기</button></div>
+ </div>
+</div>
+<div id="over" class="ovl hide">
+ <div class="card">
+  <h2 id="overh">마법사가 쓰러졌다</h2>
+  <p id="overtxt"></p>
+  <button class="big" id="again">다시 도전</button>
+  <div class="row"><button id="tomap">메인으로</button></div>
+ </div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module" src="game/main.js"></script>
+</body>
+</html>
