@@ -1,0 +1,237 @@
+{
+ "why": "처음 기대값: 1단계 JS 엔진(2026-12-18, stage1)에서 뽑음 — 2단계 Rust 엔진이 맞출 기준",
+ "desc": "오펜스 굴: 굴이 2.4초마다 늑대를 내보내고(5+lv마리까지), 굴과 늑대를 다 쓰러뜨리면 이긴다(다음 밤 약해짐 · 유물 후보 +1)",
+ "seed": 9,
+ "meta": {
+  "gold": 0,
+  "lv": {},
+  "unl": {
+   "zap": true,
+   "frost": true
+  },
+  "done": 0,
+  "equip": [
+   "oakstaff",
+   "stormglove"
+  ],
+  "load": {
+   "spells": {
+    "n": "frost",
+    "e": "zap",
+    "s": null,
+    "w": "fire"
+   },
+   "ally": null,
+   "equip": {
+    "n": null,
+    "e": "stormglove",
+    "s": null,
+    "w": "oakstaff"
+   }
+  }
+ },
+ "start": [
+  {
+   "cmd": "start",
+   "mission": 0
+  },
+  {
+   "cmd": "debug",
+   "op": "night_end"
+  },
+  {
+   "cmd": "activity",
+   "id": "offense"
+  }
+ ],
+ "inputs": [
+  {
+   "tick": 0,
+   "control": {
+    "aim": null,
+    "press": false,
+    "first": false,
+    "mode": null,
+    "armed": -1,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  },
+  {
+   "tick": 0,
+   "observe": "full.world.kind"
+  },
+  {
+   "tick": 200,
+   "command": {
+    "cmd": "debug",
+    "op": "kill_enemies"
+   }
+  },
+  {
+   "tick": 206,
+   "observe": "full.screen.name"
+  },
+  {
+   "tick": 206,
+   "observe": "state.run.weak"
+  },
+  {
+   "tick": 206,
+   "observe": "state.run.relicBonus"
+  }
+ ],
+ "until": 206,
+ "record": [
+  "spawn",
+  "notice",
+  "found",
+  "die"
+ ],
+ "expect": [
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 1,
+   "kind": "wizard"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 2,
+   "kind": "villager"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 3,
+   "kind": "villager"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 4,
+   "kind": "villager"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 5,
+   "kind": "villager"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 6,
+   "kind": "villager"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 7,
+   "kind": "villager"
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "night",
+   "day": 1,
+   "boss": false
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 8,
+   "kind": "wizard"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 9,
+   "kind": "den"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 10,
+   "kind": "wolf"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 11,
+   "kind": "wolf"
+  },
+  {
+   "t": "spawn",
+   "tick": 0,
+   "id": 12,
+   "kind": "wolf"
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "offense"
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.world.kind",
+   "value": "den"
+  },
+  {
+   "t": "spawn",
+   "tick": 60,
+   "id": 13,
+   "kind": "wolf"
+  },
+  {
+   "t": "die",
+   "tick": 200,
+   "id": 9,
+   "x": 22.5,
+   "z": 8,
+   "kind": "den"
+  },
+  {
+   "t": "die",
+   "tick": 200,
+   "id": 10,
+   "x": 23.752,
+   "z": 20.429,
+   "kind": "wolf"
+  },
+  {
+   "t": "die",
+   "tick": 200,
+   "id": 11,
+   "x": 22.99,
+   "z": 21.299,
+   "kind": "wolf"
+  },
+  {
+   "t": "die",
+   "tick": 200,
+   "id": 12,
+   "x": 21.738,
+   "z": 22.178,
+   "kind": "wolf"
+  },
+  {
+   "t": "die",
+   "tick": 200,
+   "id": 13,
+   "x": 23.394,
+   "z": 13.893,
+   "kind": "wolf"
+  },
+  {
+   "t": "found",
+   "tick": 201,
+   "id": "runeamulet"
+  }
+ ]
+}

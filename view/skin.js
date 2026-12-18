@@ -1,5 +1,5 @@
 // UI 재질(스킨): 픽셀 틀·버튼·아이콘을 코드로 그려 CSS 변수로 건넨다.
-// 재질의 색과 장식은 data.js의 SKINS에 있고, 장마다 CHAPTERS[].skin으로 고른다. 새 장식 종류(deco)만 여기에 그림을 더한다.
+// 재질의 색과 장식은 view/look.json의 skins에 있고, 장마다 CHAPTERS[].skin으로 고른다. 새 장식 종류(deco)만 여기에 그림을 더한다.
 // 틀은 12×12 픽셀 그림 하나를 border-image로 9칸 나눠 늘린다(모서리 4px는 그대로, 변은 반복).
 // 화면에서는 --px배(정수)로 키우고 image-rendering:pixelated로 픽셀을 그대로 보인다.
 
@@ -62,7 +62,7 @@ const ART = {
 
 const ZAP = { o: '#08262e', hi: '#e2fdff', mid: '#7fe7ff', lo: '#2b8aa2' }; // 고른 것 표시는 모든 재질에서 번개색
 
-/** 재질 하나(data.js의 SKINS 항목)를 CSS 변수로 건넨다. 틀·아이콘은 data URL. */
+/** 재질 하나(view/look.json의 skins 항목)를 CSS 변수로 건넨다. 틀·아이콘은 data URL. */
 export function applySkin(s, id) {
   const r = document.documentElement.style;
   const url = (u) => `url("${u}")`;

@@ -1,6 +1,6 @@
 # 방랑 마법사 — 엔진 · 뷰 구조
 
-- **상태(2026-12-18):** 구조를 정했다. 아직 짓지 않았다. 지금 코드는 엔진과 뷰가 `game/main.js` 하나에 섞여 있다.
+- **상태(2026-12-18):** 1단계 1~7걸음을 지었다(브랜치 `stage1`). 엔진(`engine/`)과 뷰(`view/`)가 같은 페이지 안에서 `host/`의 메모리 통로로만 말한다. 8걸음(사람이 해 보며 지금 판과 같은지 확인)이 남았다.
 - **목표:** 뷰(그리기 · UI)만 통째로 갈아 끼울 수 있게 한다(예: 3D 블록 뷰 → 2D 그림 뷰). 동작은 지금과 같게. 엔진은 Rust, 앱은 Tauri.
 - **출처 표시:** [정함] 수환님이 고른 것 · [C] Claude가 이 문서를 쓰며 임시로 닫은 것(확인 필요) · [vestaryn] vestaryn `docs/DESIGN.md`에서 가져온 것.
 - **규칙:** 문서는 결정을 적는 곳이다. 쓰다가 정하지 않은 것이 나오면 「정하지 않음」으로 적고 논의로 돌아간다.
@@ -61,7 +61,8 @@
 ## 3. 층과 모듈 [C — 모듈 목록과 이름은 지금 코드의 기능을 나눈 안. 지으며 고칠 수 있다]
 
 ### 0-base (바탕)
-- `math` — 벡터, clamp, 각도 보간
+- `math` — clamp, 각도 보간, 반올림
+- `events` — 사건 모으기(틱 번호를 붙이고, 메시지로 내보낸 뒤 비움) [C — 지으며 더함]
 - `rand` — 씨앗 난수. JS와 Rust가 같은 정수 알고리즘(mulberry32)으로 같은 수열을 낸다 [C]
 - `expr` — 데이터의 식을 한 번 파싱한 트리로 두고 계산한다. 연산: `+ - * /`, 비교, `min max floor ceil round`, 이름 붙은 값 [C]
 - `clock` — 틱 번호, 시간 배율, 현실 시간 → 틱 수
@@ -73,6 +74,9 @@
 - `missiles` — 날아가는 것(화염구 · 화살): 자리 · 속도 · 맞음 검사
 
 ### 2-rules (규칙)
+- `content` — 내용 데이터(`data/*.json`)를 세우고 검사한다(효과 종류의 틀 포함). 겉모습(`view/look.json`)은 모른다 [C — 지으며 더함: 1걸음의 `game/content.js`를 옮김]
+- `units` — 내용 데이터와 이번 판 보정(마법사 최대 체력 · 마을 강화 · 밤의 적 체력 배율)으로 개체를 세움, 동료 부르기 [C — 지으며 더함]
+- `score` — 판 안 셈: 쓰러뜨린 수 · 얻은 금화 · 이번 판 금화 · 이번 웨이브 쓰러뜨린 수 · 쌓은 돌 수(유물 식이 읽는 값) [C — 지으며 더함]
 - `spells` — 시전(화염구 · 번개 · 서리 · 대지), 폭발 · 옮겨 가기 · 범위, 마나
 - `status` — 불탐(틱 피해) · 느림 · 취약
 - `reactions` — 과부하 · 증기 · 초전도
@@ -88,12 +92,14 @@
 - `shop` — 웨이브 상점 · 연구 품목 · 새로고침 · 합치기 · 가방
 - `mission` — 의뢰 · 날짜 · 끝(완료 · 실패) · 보상
 - `meta` — 판 밖: 금화 · 강화 · 해금 · 가진 장비 · 장착 · 끝낸 의뢰. 저장할 모양만 정하고, 파일에 쓰는 것은 4-server
-- `game` — 지금 어느 화면 단계인가(메인 · 밤 · 웨이브 상점 · 결과 · 활동 · 준비 · 오펜스 · 끝)와 단계 사이 옮김
+- `game` — 지금 어느 화면 단계인가(메인 · 밤 · 웨이브 상점 · 결과 · 활동 · 준비 · 오펜스 · 끝)와 단계 사이 옮김. 엔진의 입구(command · control · realTime · tick, full · changed · tick 메시지)
 
-### 4-server (진입점 · 통로 · 뷰 조각)
+### 4-server (진입점 · 통로 · 뷰 조각) — 1단계에서는 `host/`(JS, 같은 페이지)
 - `host` — 시계로 틱을 밀고, 두 틱마다 tick 메시지를 낸다. 데이터 파일 읽기, 판 밖 저장 파일, 브라우저 열기
 - `link` — 통로 조각: 웹소켓(처음) · 메모리(시험 · 1단계) · Tauri(나중)
 - `view3d` — 3D 뷰 조각: 칸 데이터 → 겉면
+- 1단계 자리: `host/page.js`(데이터 읽기 · 판 밖 저장 localStorage `wolfwiz-meta-v1` · 시계 · 메시지 보내기 · `?debug` 시험 훅) · `host/link.js`(메모리 통로) · `host/view3d.js`
+- 모듈의 데이터는 소유자 모듈의 함수로 바꾼다. JS 1단계에서는 약속(코드 리뷰)이고, 2단계 Rust에서 공개 범위로 막는다. 층의 import 방향과 엔진의 금지 이름(DOM · three.js · 창 · 저장 · OS 시계 · OS 난수)은 `tools/check-layers.mjs`가 검사한다. [C]
 
 ### 뷰에만 있는 것 (엔진은 모른다) [C]
 - 메인화면 장면(초원을 걷는 달구지 · 달아나는 동물 · 바람 · 제목)은 게임에 영향이 없는 연출이라 뷰의 것이다. 엔진은 「메인화면 단계 · 고른 의뢰 · 출발함」만 안다.
@@ -104,24 +110,22 @@
 
 ## 4. 경계 — 메시지
 
-글자 모양은 JSON으로 시작한다(무거우면 바꾼다 — 후속). 이름은 [C]이고 지으며 고칠 수 있다.
+글자 모양은 JSON으로 시작한다(무거우면 바꾼다 — 후속). 이름은 [C]이고 지으며 고칠 수 있다. 아래는 1단계에서 지은 모양이다(2026-12-18).
 
 ### 엔진 → 뷰
-- **`full`**(뷰가 열릴 때 · 다시 맞출 때): 단계, 칸 데이터 전체, 판, 유물 줄, 런 요약(의뢰 · 날짜 · 금화), 판 밖 요약, 움직이는 것 목록, 지금 화면 단계에 필요한 내용(상점 품목 · 결과 화면 등)
-- **`tick`**(두 틱마다): 틱 번호, 시간 배율, 움직이는 것 목록 `[{id, 종류, x, z, 바라봄, 상태, 체력, 최대 체력, 표식}]`, 마법사(마나 · 최대 마나 · 쿨타임), 날아가는 것, 그동안의 사건 목록
-- **`changed`**(바뀔 때만): 칸 바뀜 `[{칸, 높이, 재질, 손상, 나무}]`, 판, 유물 줄, 상점 품목, 단계 바뀜과 그 화면의 내용, 판 밖 요약
-- **사건**(tick에 실림, 틱 번호가 붙음): 피해 · 반응 · 폭발 · 번개 · 서리 · 블록 부서짐 · 쓰러짐 · 출현 · 알림 글 · 발동(유물 칸 · 조각 · ★칸 — 빌드 판 번쩍임용) · 웨이브 시작 · 끝 · 합치기 …
-- **3D 뷰 조각 메시지**(`view3d`가 냄): 겉면 처음 전체 · 바뀐 곳의 겉면
+- **`full`**(뷰가 `hello`를 보낼 때): `content`(엔진이 읽은 `data/*.json` 그대로 — 뷰는 이름 · 설명 · 모양을 여기서 읽고 `view/look.json`과 합친다), `meta`(판 밖 요약), `world`(종류 · 번호 · 집 배치 · 칸 전체), `board`, `screen`, `run`, 그리고 tick과 같은 움직이는 것 · HUD.
+- **`tick`**(두 틱마다, 그리고 사건이 있거나 명령 뒤에 바로): `tick`(틱 번호), `ts`(시간 배율), `actors` `[{id, kind, team, x, z, face, mv, hp, maxhp, grow, dead?, deadT?, label?(상태 이름), boss?, burn?, slow?, wiz?, dest?, castT?}]`, `balls` `[[id, x, y, z]]`, `arrows` `[[id, x, y, z, ux, uz]]`, `hud`(체력 · 마나 · 마을 · 남은 적 · 이번 판 금화 · 웨이브 · 날짜 · 의뢰 · 시전 수 `castSeq`), `events`.
+- **`changed`**(바뀔 때만): `world`(새 세계 — 종류 · 번호 · 집 배치), `cells` `[[칸, 높이, 재질, 맨 위 체력, 나무 체력, 솟음]]` + `cellsAll`, `board`(칸 · 마법 자리 · 장비 · 단계 · 조각(칸 · 나가는 칸) · 가방 · 손 · 고침 값 · 흐름(조각 uid · ★칸 · 선을 그릴 칸) · 마나 값 · 단계 수치), `screen`(화면 단계와 그 화면의 내용: map · fight · shop · dayend · pick · found · over), `run`(날짜 · 유물 줄 · 동료 · 이번 판 금화), `meta`(금화 · 강화 단계와 값 · 해금 · 끝낸 의뢰 · 가진 장비 · 장착 · 장착 판 미리보기 · 살 것이 있나).
+- **사건**(tick에 실림, 틱 번호가 붙음): `dmg`(맞음 · 떠오르는 숫자, quiet면 숫자 없음) · `reaction` · `relic`(유물 칸 번쩍임) · `blast` · `explode` · `crack` · `ball` · `zap` · `frost` · `break`(블록 부서짐) · `tree_hit` · `tree_fall` · `raise` · `smash` · `earth` · `cast`(빌드 판 번쩍임) · `attack`(swing · bite · gore · shoot) · `ram` · `die` · `spawn` · `summon` · `vanish` · `notice`(알림 글 — 글은 뷰가 id로 만든다) · `merged` · `interest` · `bought` · `placed` · `open_board` · `day_end` · `found` · `relic_taken` · `run_start` · `run_end` · `meta_bought`
+- **3D 뷰 조각 메시지 `surface`**(host의 `view3d`가 칸 메시지마다 냄): `all`, `cols` `[[칸, 재질, 높이, 솟음, 블록마다 밝기…]]`, `trees`. 가까이 가린 기둥을 낮추는 일(시야 자르기)은 카메라를 아는 뷰가 한다.
 
 ### 뷰 → 엔진
-- **`control`**(싸움 중 틱마다): 가리킨 지점 `{x, z, 대상: 땅 | 벽 | 개체 id}`, 누르는 중, 지난번 이후 눌렀음, 뗐음, 고른 슬롯, 고정, 이동 방향(키보드), 대기를 누르는 중
-- **`command`**(메뉴): 의뢰 수락 · 웨이브 상점 사기 · 새로고침 · 판 칸 누름 · 돌리기 · 들기 · 팔기 · 다음 웨이브 · 유물 받기 · 바꾸기 · 순서 · 팔기 · 활동 고르기 · 훈련 고르기 · 장비 끼기 · 장착 바꾸기 · 강화 사기 · 해금 · 처음 전체 달라 · 판 포기
-
----
+- **`control`**(싸움 중 프레임마다): `aim` `{x, z, k, wall}`(가리킨 지점 — 세계 좌표, 없으면 null), `mouse`, `press`, `first`(지난번 이후 눌렀음), `down`(누른 순간의 지점), `mode`(cast | move), `armed`(고른 마법 — 마법 줄의 번호, 없으면 -1), `move` `[x, y]`(키보드), `wait`(대기를 누르는 중). host는 `first`를 엔진이 처리할 때까지 들고 있고, 누른 순간의 `mode` · `armed`를 `downMode` · `downArmed`로 함께 넘긴다(짧은 탭이 다음 처리 전에 끝나도 놓치지 않게). [C]
+- **`command`**(메뉴): `hello` · `pause {on}` · `depart {mission}` · `start {mission}` · `to_map` · `meta_upgrade {id}` · `meta_unlock {id}` · `load_spell {side}` · `load_ally` · `load_equip {side}` · `offer {i}` · `reroll` · `board_place {x, y}` · `board_rotate {uid}` · `board_lift {uid}` · `board_sell {uid}` · `shop_next` · `relic_take {i, slot?}` · `relic_swap {i, j}` · `relic_sell {i}` · `activity {id}` · `train {i}` · `found_wear` · `found_skip` · `again` · `debug {op, …}`(시험 · 장면용)
 
 ## 5. 내용 데이터
 
-- 자리: `data/*.json`(spells · enemies · allies · relics · runes · gems · equips · special · reactions · missions · meta · shop · activities) [C]. UI 재질은 뷰의 데이터라 `view/` 쪽에 둔다.
+- 자리: `data/*.json`(spells · enemies · allies · relics · pieces(룬 · 젬) · board(몸 · 장비 · ★칸) · reactions · missions · meta · shop · activities · world(마을 배치 · 재질)) [C]. UI 재질은 뷰의 데이터라 `view/` 쪽에 둔다.
 - 값 · 표는 그대로, 식은 글자(`"38*(1+0.25*(lv-1))"`), 효과는 `{ 종류, 값, 조건 }`.
 - 지금 코드에서 뽑은 효과 종류(코드의 틀) [C]: 피해 곱 · 피해 더함 · 범위 곱 · 마나 곱 · 나뉨 · 옮김 추가 · 옮김에 줄지 않음 · 불붙임 · 느리게 · 메아리 · 최대 마나 더함 · 웨이브 끝 금화 · 최대 체력 곱
 - 조건 식이 읽을 수 있는 값 [C]: 마법 종류 · 틱 피해인가 · 불탐 · 느림 · 보스 · 체력 가득 · 반응 · 살아 있는 마을 사람 수 · 이번 웨이브에 쓰러뜨린 수 · 쌓은 돌 수 · 이번 판 금화 · 마나 · 최대 마나 · 단계(lv)
@@ -132,15 +136,15 @@
 ## 6. 시험과 실행
 
 - `sh run.sh` — 1단계: 로컬 서버로 띄우고 브라우저를 연다(지금과 같음). 2단계: Rust를 빌드해 게임 프로그램을 띄우고 브라우저를 연다. 전체 화면 모드는 늘 둔다. [vestaryn CLAUDE.md]
-- `sh run.sh check` — 단위 시험 + 장면 시험(+ 2단계부터 `cargo fmt --check` · `clippy -D warnings` · `cargo test`). 푸시 전 문. [C — vestaryn과 같은 이름]
+- `sh run.sh check` — 층 검사(`tools/check-layers.mjs`) + node 단위 시험(`tests/*.test.mjs`) + 장면 시험(+ 2단계부터 `cargo fmt --check` · `clippy -D warnings` · `cargo test`). 푸시 전 문. [C — vestaryn과 같은 이름]
 - `sh run.sh scene <이름>` — JS 엔진으로 장면을 돌려 사건 목록을 보인다 / 기대값을 만든다. 기대값 파일은 시험 중에 자동으로 고치지 않는다. [vestaryn 8절]
-- 장면 파일 자리: `scenes/<이름>.json`(시작 상태 · 입력 줄 · 기대 사건) [C]
+- 장면 파일 자리: `scenes/<이름>.json` — 맨 위 `why`(기대값의 까닭 한 줄) · `seed` · `meta`(시작 판 밖 값) · `start`(틱 전 명령) · `inputs`(틱별 control · command · observe) · `until` · `record`(기록할 사건 종류) · `expect`. 도구는 `tools/scene.mjs`(엔진만 import, host와 같은 차례로 민다). 첫 장면: overload · steam · flow · night-waves · shop-merge · offense-den. [C]
 
 ---
 
 ## 7. 짓는 차례
 
-### 1단계 — JS 안에서 경계를 세움 (게임은 지금과 똑같이 돈다)
+### 1단계 — JS 안에서 경계를 세움 (게임은 지금과 똑같이 돈다) — 1~7 지음(2026-12-18), 8 남음
 1. `data/*.json`으로 내용 옮기기 + `expr` 식 계산기 + 효과 종류의 틀. 세울 때 검사.
 2. `engine/` 0~1층: 씨앗 난수, 고정 틱 시계, 칸 세계, 개체, 길찾기, 날아가는 것 — DOM · three.js를 모르게.
 3. `engine/` 2층: 마법 · 상태 · 반응 · 유물 · 판 · 피해 · 판단 · 조작. 파티클 · 흔들림 · 소리를 뿌리던 자리는 사건을 내게.
@@ -178,3 +182,13 @@
 - 4c 틱: C — 버림: A 30틱(세계가 거칠어짐), B 60틱 보내기(부담 두 배)
 - 5 층: C — 버림: A 모듈마다 크레이트 쌍(이 크기에는 과함), B 약속뿐(같은 층 안 소유자 규칙이 안 지켜짐)
 - 6 내용 데이터: C — 버림: A 코드로(두 벌 · 다시 빌드), B 식만(동작이 바뀌는 효과를 담기 어려움)
+
+### 1단계를 지으며 (2026-12-18) — 모두 [C]
+- 걸음 2~4는 엔진만 지어 node 시험으로 확인하고, 페이지는 6걸음에서 host + 뷰로 바꿨다(그 전 커밋들은 옛 `game/main.js`로 돌았다).
+- 모듈 더함: 0-base `events`, 2-rules `content`(1걸음의 `game/content.js`를 엔진 쪽으로 옮기며 겉모습을 뺌) · `units` · `score`. 4-server 자리는 1단계에서 `host/`.
+- 메시지 고침(4절): 뷰가 내용 이름 · 설명을 읽을 길로 `full.content`(데이터 그대로)를 더함 — 버린 것: 뷰가 `data/*.json`을 따로 읽음(2단계에서 서버에 파일을 또 물어야 함). 사건이 명령 뒤에도 나가야 해서 tick은 「두 틱마다 + 사건이 있을 때 + 명령 뒤」에 보냄. 짧은 탭을 놓치지 않게 control에 `down` · `downMode` · `downArmed`. 개체 머리 위 글은 상태 이름(`label`)으로 보내고 글 · 색은 `view/look.json` `labels`.
+- 메인화면 장면은 뷰가 혼자 짓는다(돌 기둥 겉면도 뷰가 만든다). 엔진은 `depart`(출발함) · `start`만 받는다.
+- 현실 시간으로 도는 부분: 조작(시전 · 쿨타임 · 대기 · 시간 배율)과 늦게 일어날 일(첫 웨이브 0.9초 · 쓰러진 뒤 끝 1.4초 — 원래 setTimeout)은 엔진의 `control` · `realTime`이 현실 dt로 센다. 세계는 고정 틱(1/60초)만큼 민다.
+- 내용 이름 분기를 데이터의 종류로: 활동 `kind`, 굴 `spawn` · `spawn_every` · `spawn_cap`, 마을 사람 `missions.night.townsfolk`, 오펜스 `missions.offense`, 처음 장착 `meta.start_load`, 대지가 세우는 재질 `spells.earth.mat`, 룬 · ★칸 불탐 값 `reactions.burn`, 마을 배치 · 블록 체력 `data/world.json`. 돌 세기는 「가진 유물 식이 mason을 읽을 때」.
+- 원래 판과 다르게 고친 틈(시험 명령으로만 닿음): 밤 시작 0.9초 안에 오펜스로 가면 굴 판에 웨이브가 열리던 것.
+

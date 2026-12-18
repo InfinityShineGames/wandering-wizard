@@ -23,13 +23,15 @@ sh run.sh 9000     # 포트를 바꿀 때
 
 ## 지금 상태
 
-- claude.ai 아티팩트로 짓던 판을 그대로 옮겨 왔다. 화면(three.js · DOM)과 게임 규칙이 `game/main.js` 하나에 섞여 있다.
-- 다음: 엔진(게임 규칙 · 상태)과 뷰(그리기 · UI)를 떼어, 뷰만 갈아 끼울 수 있게 한다(동작은 같게). 엔진은 Rust, 앱은 Tauri. 구조는 `docs/ARCHITECTURE.md`에 정했다(1단계: JS 안에서 경계 세우기 → 2단계: Rust 엔진).
+- 1단계(JS 안에서 경계 세우기)를 지었다: 엔진(`engine/` — 게임 규칙 · 상태)과 뷰(`view/` — three.js 그리기 · DOM UI)가 메시지로만 말한다. 같은 페이지 안에서 `host/`가 엔진을 돌리고 메모리 통로로 뷰와 잇는다.
+- 다음: 2단계 — 엔진을 Rust로 조각씩 옮기고, 통로를 웹소켓으로 바꿔 뷰를 그대로 붙인다(`docs/ARCHITECTURE.md` 7절).
 
 ## 파일
 
-- `index.html` — 화면과 UI(CSS 포함)
-- `game/main.js` — 게임 전체(세계 · 싸움 · 런 흐름 · 판 · 메인화면 · 그리기)
-- `game/data.js` — 내용 목록(마법 · 적 · 동료 · 유물 · 룬 · 젬 · 장비 · 의뢰 · 재질)
-- `game/skin.js` — 픽셀 틀과 아이콘을 코드로 그린다
+- `index.html` — 화면과 UI(CSS 포함). `host/page.js`와 `view/main.js`를 띄운다
+- `data/*.json` — 내용 데이터(엔진이 읽는다): 마법 · 적 · 동료 · 유물 · 룬 · 젬 · 장비 · 의뢰 · 밤 · 세계 배치
+- `engine/` — 엔진(층 `0-base` · `1-world` · `2-rules` · `3-run`). DOM · three.js · OS 시계 · 난수를 모른다
+- `host/` — 1단계 엔진 진입점: 시계(60틱) · 메모리 통로 · 3D 뷰 조각(칸 → 블록 겉면) · 판 밖 저장(localStorage)
+- `view/` — 3D 블록 뷰: `main.js`(그리기 · UI · 입력 · 메인화면 장면), `look.json`(겉모습), `look.js`, `skin.js`(픽셀 틀과 아이콘)
+- `tests/` · `scenes/` · `tools/` — node 단위 시험 · 장면 시험 · 층 검사 (`sh run.sh check`)
 - `pixelfx/` — 픽셀 이펙트(MIT), `fonts/` — 갈무리 글꼴(OFL), `vendor/` — three.js r128(MIT)

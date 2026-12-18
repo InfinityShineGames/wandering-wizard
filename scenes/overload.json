@@ -1,0 +1,200 @@
+{
+ "why": "처음 기대값: 1단계 JS 엔진(2026-12-18, stage1)에서 뽑음 — 2단계 Rust 엔진이 맞출 기준",
+ "desc": "과부하: 불타는 늑대에게 번개 → 반응(폭발)이 옆 늑대를 다치게 하고 불탐이 지워진다",
+ "seed": 7,
+ "meta": {
+  "gold": 0,
+  "lv": {},
+  "unl": {
+   "zap": true,
+   "frost": true
+  },
+  "done": 0,
+  "equip": [
+   "oakstaff",
+   "stormglove"
+  ],
+  "load": {
+   "spells": {
+    "n": "frost",
+    "e": "zap",
+    "s": null,
+    "w": "fire"
+   },
+   "ally": null,
+   "equip": {
+    "n": null,
+    "e": "stormglove",
+    "s": null,
+    "w": "oakstaff"
+   }
+  }
+ },
+ "start": [
+  {
+   "cmd": "start",
+   "mission": 0
+  },
+  {
+   "cmd": "debug",
+   "op": "spawn",
+   "kind": "wolf",
+   "x": 25,
+   "z": 26,
+   "hp": 500,
+   "burn": 3
+  },
+  {
+   "cmd": "debug",
+   "op": "spawn",
+   "kind": "wolf",
+   "x": 25.9,
+   "z": 26,
+   "hp": 500
+  }
+ ],
+ "inputs": [
+  {
+   "tick": 0,
+   "control": {
+    "aim": {
+     "x": 25,
+     "z": 26,
+     "k": 4626,
+     "wall": false
+    },
+    "press": true,
+    "first": true,
+    "down": {
+     "x": 25,
+     "z": 26,
+     "k": 4626,
+     "wall": false
+    },
+    "mode": "cast",
+    "armed": 1,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  },
+  {
+   "tick": 0,
+   "control": {
+    "aim": null,
+    "press": false,
+    "first": false,
+    "mode": null,
+    "armed": -1,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  },
+  {
+   "tick": 20,
+   "observe": "state.A.list.length"
+  }
+ ],
+ "until": 20,
+ "record": [
+  "cast",
+  "zap",
+  "reaction",
+  "blast",
+  "dmg",
+  "relic",
+  "notice"
+ ],
+ "expect": [
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "night",
+   "day": 1,
+   "boss": false
+  },
+  {
+   "t": "zap",
+   "tick": 0,
+   "x": 25,
+   "z": 26,
+   "from": [
+    22.5,
+    22.5
+   ],
+   "hits": [
+    [
+     8,
+     25,
+     26
+    ],
+    [
+     9,
+     25.9,
+     26
+    ]
+   ]
+  },
+  {
+   "t": "reaction",
+   "tick": 0,
+   "id": "overload",
+   "x": 25,
+   "z": 26
+  },
+  {
+   "t": "dmg",
+   "tick": 0,
+   "id": 8,
+   "x": 25,
+   "z": 26,
+   "v": 48,
+   "mul": 1,
+   "who": "enemy"
+  },
+  {
+   "t": "blast",
+   "tick": 0,
+   "x": 25,
+   "z": 26,
+   "r": 1.7,
+   "id": "overload"
+  },
+  {
+   "t": "dmg",
+   "tick": 0,
+   "id": 9,
+   "x": 25.9,
+   "z": 26,
+   "v": 38.4,
+   "mul": 1,
+   "who": "enemy"
+  },
+  {
+   "t": "dmg",
+   "tick": 0,
+   "id": 9,
+   "x": 25.9,
+   "z": 26,
+   "v": 36,
+   "mul": 1,
+   "who": "enemy"
+  },
+  {
+   "t": "cast",
+   "tick": 0,
+   "spell": "zap"
+  },
+  {
+   "t": "observe",
+   "tick": 20,
+   "what": "state.A.list.length",
+   "value": 9
+  }
+ ]
+}

@@ -34,7 +34,8 @@
    "stats": {
     "height": "3",
     "breakR": "0.55+0.1*(lv-1)"
-   }
+   },
+   "mat": 2
   },
   "frost": {
    "name": "서리",
