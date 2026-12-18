@@ -500,7 +500,11 @@ function centerSel(smooth){const b=$('stages').querySelector('.sel');if(b)b.scro
 $('stages').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;audioOn();selStage=+b.dataset.n;
  for(const x of $('stages').children)x.classList.toggle('sel',x===b);updPlay();centerSel(true);sfx('cast')});
 $('playb').onclick=()=>{audioOn();startStage(selStage)};
-$('setb').onclick=()=>{updSett();show('sett',true)};$('settx').onclick=()=>show('sett',false);
+// 설정 창: 판 안에서 열면 세계를 멈추고, 닫으면 싸우던 중일 때만 다시 흐르게 한다
+function openSett(){updSett();$('s-runrow').hidden=!run;if(run)paused=true;show('sett',true)}
+function closeSett(){show('sett',false);if(run&&run.phase==='fight')paused=false}
+$('setb').onclick=openSett;$('setb2').onclick=openSett;$('settx').onclick=closeSett;
+$('s-help').onclick=()=>{show('sett',false);openHelp()};$('s-home').onclick=()=>{show('sett',false);toMap()};
 function updSett(){$('s-snd').textContent=muted?'소리 끔':'소리 켬';$('s-snd').classList.toggle('on',!muted);$('s-pix').textContent=pixelMode?'픽셀 켬':'픽셀 끔';$('s-pix').classList.toggle('on',pixelMode)}
 $('s-snd').onclick=()=>{$('snd').click();updSett()};$('s-pix').onclick=()=>{$('pixb').click();updSett()};$('s-fs').onclick=()=>fullscreen();
 $('shopb').onclick=()=>{renderShop();show('shop',true)};$('shopx').onclick=()=>{show('shop',false);renderMap()};
