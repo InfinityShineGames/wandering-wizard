@@ -3,10 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>늑대 마을의 마법사</title>
-<meta name="claude:search" content="쿼터뷰 3D 웨이브 방어 스테이지 게임. 마법사가 되어 마을을 돌아다니며 화염구·번개·대지 마법으로 잘게 쪼개진 블록 벽을 부수거나 세우고, 스테이지마다 몰려오는 늑대·멧돼지 웨이브에서 마을을 지키고, 웨이브 사이에 증강을 고르며, 금화로 영구 강화와 동료·마법을 해금한다. 가만히 있으면 세계가 멈추고 움직이거나 대기 버튼을 누르는 동안만 시간이 흐른다(슈퍼핫 방식). 늑대는 사람과 마법사를 사냥하고, 사람은 도망치거나 반격한다. 프로젝트 좀보이드 같은 시점, 터치로 이동과 마법. 픽셀아트 화면과 블록 캐릭터, 픽셀 폭발·번개 이펙트.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<title>방랑 마법사</title>
+<meta name="claude:search" content="쿼터뷰 3D 웨이브 방어 스테이지 게임. 마법사가 되어 마을을 돌아다니며 화염구·번개·대지 마법으로 잘게 쪼개진 블록 벽을 부수거나 세우고, 스테이지마다 몰려오는 늑대·멧돼지 웨이브에서 마을을 지키고, 웨이브 사이에 증강을 고르며, 금화로 영구 강화와 동료·마법을 해금한다. 가만히 있으면 세계가 멈추고 움직이거나 대기 버튼을 누르는 동안만 시간이 흐른다(슈퍼핫 방식). 늑대는 사람과 마법사를 사냥하고, 사람은 도망치거나 반격한다. 프로젝트 좀보이드 같은 시점, 터치로 이동과 마법. 픽셀아트 화면과 픽셀 캐릭터, 픽셀 폭발·번개 이펙트.">
 <style>
 :root{--px:3;--b:calc(4px*var(--px));--chip:72px;--gold2:#fff2b0;--clear:#8ee07a;--shadow:2px 2px 0 #0b0806;color-scheme:dark;--ink:#f4ecdc;--dim:#b9b0a0;--panel:rgba(16,18,24,.84);--line:rgba(255,255,255,.12);--fire:#ff7a2f;--zap:#7fe7ff;--earth:#d9b072;--hp:#e8473b;--mp:#4b8bff;--grass:#2c3b22}
 *{box-sizing:border-box;min-width:0}
@@ -115,7 +113,7 @@ kbd{font:12px "Do Hyeon",sans-serif;padding:1px 6px;border-radius:5px;background
 @media (max-width:480px){#cards{grid-template-columns:1fr}}
 </style>
 <style>
-/* ---------- 메인화면(로비): 고정 화면, 앵커 배치. 가운데는 마을 장면이 보이도록 비운다 ----------
+/* ---------- 메인화면(로비): 고정 화면, 앵커 배치. 가운데는 초원과 달구지가 보이도록 비운다 ----------
    재질은 view/skin.js가 픽셀 틀·아이콘을 그려 --f-*, --i-* 변수로 건넨다. --px는 픽셀 배율(정수). */
 @font-face{font-family:Galmuri11;src:url(fonts/Galmuri11.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Galmuri11;font-weight:700;src:url(fonts/Galmuri11-Bold.woff2) format('woff2');font-display:swap}
@@ -336,7 +334,7 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
 /* 의뢰 띠 */
 #stages button.mis{width:132px;display:grid;align-content:center;justify-items:center;gap:4px}
 #stages button.mis b{font:16px/1.1 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink)}
-#stages button.mis .pi{position:absolute;right:4px;top:4px;--px:2}
+#stages button.mis.done .pi{position:absolute;right:4px;top:4px;--px:2}
 #stages::before,#stages::after{width:calc(50% - 72px)!important}
 /* 판: 몸 회로 + 장비 회로 */
 .bx{display:block}
@@ -406,15 +404,9 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
 }
 #playb span,#playb b{white-space:nowrap}
 @media (orientation:landscape) and (max-height:540px){#playb{width:auto!important;min-width:210px;padding:0 14px}#playb span{font-size:22px}#playb b{font-size:16px}}
-/* 메인화면 제목(POC의 「방랑 마법사」) · 달려 나갈 때 UI가 사라진다 */
-.lb-title{position:absolute;z-index:1;left:50%;top:calc(var(--st) + 64px);transform:translateX(-50%);pointer-events:none;text-align:center;transition:opacity .5s}
-.lb-title b{display:block;font:34px/1 Galmuri14,sans-serif;color:#ffe9a8;letter-spacing:.04em;text-shadow:0 3px 0 #6a3a12,3px 3px 0 #2a1408,-2px 0 0 #2a1408,2px 0 0 #2a1408,0 -2px 0 #2a1408,0 5px 0 rgba(0,0,0,.35)}
-.lb-title i{display:block;margin:8px auto 0;width:120px;height:4px;background:linear-gradient(90deg,transparent,#ffd27a 20%,#ffd27a 80%,transparent);box-shadow:0 2px 0 #2a1408}
-.lb-title.off{opacity:0}
-#map .lb-bottom,#map .lb-side,#map .lb-top{transition:opacity .4s}
-#map.rush .lb-bottom,#map.rush .lb-side,#map.rush .lb-top{opacity:0;pointer-events:none}
-@media (orientation:landscape) and (max-height:540px){.lb-title{top:calc(var(--st) + 6px)}.lb-title b{font-size:26px}}
 </style>
+<link rel="stylesheet" href="view/panels.css">
+<link rel="stylesheet" href="view/journey.css">
 <div id="intro" class="ovl hide">
  <div class="card">
   <h2>하는 법</h2>
@@ -432,14 +424,15 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
    <div><h3>PC</h3><ul><li>왼쪽 클릭: 이동 또는 고른 마법, 오른쪽 클릭: 이동</li><li><kbd>W A S D</kbd> 이동, <kbd>Space</kbd> 대기, <kbd>1</kbd>~<kbd>4</kbd> 슬롯</li></ul></div>
    <div><h3>적</h3><ul><li>늑대: 약한 상대부터 문다</li><li>멧돼지: 멈칫한 뒤 일직선으로 돌진하고 벽에 박으면 블록을 부순다</li><li>우두머리 늑대: 의뢰 마지막 밤에 온다</li><li>늑대 굴: 오펜스에서 부수는 굴. 늑대를 내보낸다</li></ul></div>
   </div>
-  <p style="font-size:13px;margin:0 0 10px">폭발·번개·연기 이펙트: <a href="https://github.com/patch-gg/pixelfx" style="color:var(--zap)">pixelfx</a> (MIT, 일부는 Sprite Fusion · Hugo Duprez 코드). 캐릭터: <a href="https://github.com/mankidev/3dixel" style="color:var(--zap)">3dixel</a> 방식의 블록 모델. 글꼴: 갈무리(Lee Minseo, OFL).</p>
+  <p style="font-size:13px;margin:0 0 10px">폭발·번개·연기 이펙트: <a href="https://github.com/patch-gg/pixelfx" style="color:var(--zap)">pixelfx</a> (MIT, 일부는 Sprite Fusion · Hugo Duprez 코드). 글꼴: 갈무리(Lee Minseo, OFL).</p>
   </div>
   <button class="big sub" id="go">닫기</button>
   <span hidden><button id="rebuild">메인으로</button><button id="fs2">전체 화면</button></span>
  </div>
 </div>
 <div id="map">
- <div id="lbtitle" class="lb-title" aria-hidden="true"><b>방랑 마법사</b><i></i></div>
+ <canvas id="journey" aria-label="초원을 지나는 마법사의 달구지"></canvas>
+ <h1 id="lbtitle" class="lb-title"><img src="view/art/title.webp" alt="방랑 마법사"></h1>
  <div class="lb-top">
   <button id="setb" class="ib" aria-label="설정"><i class="pi" style="--i:var(--i-gear)"></i></button>
   <div class="gchip" aria-label="금화"><i class="pi" style="--i:var(--i-coin)"></i><b id="mgold">0</b></div>
@@ -453,7 +446,7 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
   <div class="lb-chap" id="chap">1장 · 늑대 숲</div>
   <div class="lb-row">
    <div id="stages" aria-label="의뢰"></div>
-   <button id="playb"><span>의뢰 수락</span><b id="playn">참나무 마을</b></button>
+   <button id="playb"><span>마을로</span><b id="playn">참나무 마을</b></button>
   </div>
  </div>
 </div>

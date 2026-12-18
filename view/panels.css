@@ -1,0 +1,73 @@
+/* 황동 모서리와 별빛 유리. 틀 색상은 장마다 look.json에서 정한다. */
+:root {
+  --gold2: #ffdf89;
+  --shadow: 1px 2px 0 #100c23;
+  --hp: #ec4c48;
+  --mp: #418ef6;
+}
+.ovl { background: radial-gradient(ellipse at 50% 38%, #170f2c66, #0d0a22db); }
+.card { filter: drop-shadow(0 6px 0 #160e29ad) drop-shadow(0 10px 20px #0c0a2155); }
+.card h1, .card h2, .card h3, .card .mtop h2 { color: var(--gold2); text-shadow: var(--shadow); }
+.card .row2 { border-color: #f9cf8024; }
+.card .row2 small { margin-top: 3px; }
+.card .scroll, #shoplist { scrollbar-color: #996547 #160e2b; }
+.card .row button.on, .card .close, .offer.on, .ls.on { text-shadow: var(--shadow); }
+.card :is(button,.big):active:not(:disabled) { transform: translateY(2px); }
+.sigil {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  vertical-align: -5px;
+  pointer-events: none;
+}
+#lequip .sigil { width: 20px; height: 20px; margin-right: 2px; }
+#lequip b, .acts b { text-shadow: var(--shadow); }
+#tools button, #bar button, #stat, #wait, #frz, #toast,
+.card :is(.offer,.slot,.ls,.row2 button), .ib, .gchip { --b: 8px; }
+#tools .pi, .ib .pi, .gchip .pi { width: 28px; height: 28px; }
+#stat { padding: 3px 4px; }
+#stat .bar { background: #100e26; box-shadow: inset 0 0 0 2px #110c20; }
+#stat .bar i { background: linear-gradient(#ffa476 0 18%, #f46250 18% 40%, #d83e41 40% 80%, #8b203d 80%); }
+#stat .bar.mp i { background: linear-gradient(#affbff 0 18%, #57cbe9 18% 40%, #4081ea 40% 80%, #3b43ab 80%); }
+#stat .bar span { padding-left: 20px; color: #fffbe7; }
+#stat .bar span::before {
+  content: ''; position: absolute; left: 1px; top: 0; width: 16px; height: 16px;
+  background: var(--i-heart) center/contain no-repeat;
+}
+#stat .bar.mp span::before { background-image: var(--i-drop); }
+#cnt { text-wrap: balance; }
+#cnt b, .offer em, .shopc .offer .kind { color: var(--gold2); }
+#tools button, #bar button, #wait, #toast, #frz { filter: drop-shadow(0 3px 0 #140f24ad); }
+#bar button svg { width: 30px; height: 30px; }
+#bar button b { top: -4px; left: -2px; }
+#bar button small { top: -4px; right: -2px; }
+#bar button.sel svg { filter: drop-shadow(0 0 3px currentColor); }
+#bar button span { text-shadow: var(--shadow); }
+#wait { gap: 2px; }
+#wait::before { content: ''; width: 24px; height: 24px; background: var(--i-hourglass) center/contain no-repeat; }
+#wait.on::before { transform: rotate(180deg); }
+#cards button svg { width: 40px; height: 40px; }
+#cards button, .card .offer { filter: drop-shadow(0 3px 0 #100c23ad); }
+#cards button:active, .card button:focus-visible { border-image-source: var(--f-sel); }
+#drel .ri { width: 32px; height: 32px; }
+#shopw .offer .ri, #dslots .ri { width: 28px; height: 28px; }
+#shopw .shopc .row button { --b: 8px; font-size: 13px; }
+#shopw .shopc #broll { flex: 1.6; white-space: normal; word-break: keep-all; }
+#dslots .slot small { left: -4px; top: -5px; }
+#shopw .book, #lpreview .mg { background: #100c23; box-shadow: inset 0 0 0 2px #090718; }
+.book .bc.heart { background: #372752; border-color: #d1954d; }
+.book .bc.on { background-color: color-mix(in srgb,var(--c) 19%,#1b1731); }
+.book .bc.eq:not(.on) { background-color: color-mix(in srgb,var(--e) 18%,#18152e); }
+.book .bc .sp { margin: 0; }
+.mc.hr { background: #cc4664 var(--i-heart) center/contain no-repeat; }
+#lefthud .bh .rs { background-color: #18122b; border-color: #4f446d; }
+#lefthud .bh .rs .ri { width: 21px; height: 21px; }
+@media (max-width: 380px) {
+  #shopw .shopc .row button { font-size: 11px; }
+  #lequip b { font-size: 13px; }
+  #bar button svg { width: 26px; height: 26px; }
+  #tools { gap: 4px; max-width: 45vw; }
+  #tools button { min-width: 42px; padding: 0; }
+  #tools .pi { width: 24px; height: 24px; }
+}

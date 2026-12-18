@@ -1,0 +1,62 @@
+/* 로비의 표지 그림과 인터랙션은 같은 화면 좌표를 쓴다. */
+#map { background: #789933; }
+#journey { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#map .lb-title {
+  pointer-events: none; position: absolute; margin: 0;
+  top: max(9%,calc(var(--st) + 50px)); left: 50%; transform: translateX(-50%);
+  width: min(81vw, 54vh, 520px); aspect-ratio: 940/224; overflow: hidden;
+}
+.lb-title img { display: block; width: 100%; transform: translateY(-30.5%); }
+#map::before { display: none; }
+#map::after { height: 34%; background: linear-gradient(transparent, #1c162847 43%, #17122ac2 98%); }
+#map > :not(#journey), #map::after { transition: opacity .38s ease; }
+#map.rush > :not(#journey), #map.rush::after { opacity: 0; pointer-events: none; }
+#map .ib { width: 54px; min-height: 54px; gap: 2px; }
+#map .lb-side { top: calc(var(--st) + 66px); }
+#map .gchip, #map #setb { height: 47px; min-height: 47px; }
+#map .gchip b { font-size: 16px; }
+#map .ib .pi { width: 24px; height: 24px; }
+#map .lb-chap { text-shadow: 0 2px #160e29, 1px 0 3px #160e29; }
+#map .lb-chap small { color: #ffedc0; }
+#map #stages { --b: 8px; }
+#map #stages button { height: 64px; font-size: 15px; gap: 5px; }
+#map #stages button:disabled { opacity: .78; }
+#map #stages button:disabled .pi { width: 23px; height: 23px; }
+#map #playb {
+  width: min(85%, 310px); aspect-ratio: 132/32; height: auto; align-self: center;
+  border: 0; background: url(art/frame.svg) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 4px 0 #170b25ab);
+  color: #fff2b9; text-shadow: 0 2px #0b0421; flex-direction: column; gap: 4px; padding: 0;
+}
+#map #playb span { font-size: 23px; }
+#map #playb b { font-size: 11px; padding: 0; color: #f6cf84; background: none; }
+@media (orientation: portrait) and (max-width: 500px) {
+  #map .lb-title { left: 54%; }
+  #map .lb-side { top: max(21%,calc(var(--st) + 98px)); }
+}
+@media (orientation: landscape) {
+  #map::after { height: 37%; }
+  #map .lb-title { width: min(41vw, 66vh); top: var(--st); }
+  #map .lb-row { flex-direction: row; align-items: center; width: min(810px,100%); }
+  #map #stages { flex: 1; }
+  #map #playb { flex: none; width: 242px !important; min-width: 0; }
+  #map .lb-bottom { gap: 2px; }
+}
+@media (max-height: 570px), (max-width: 350px) {
+  #map .ib, #map .gchip, #map #setb { min-height: 41px; height: 41px; }
+  #map .ib { width: 44px; }
+  #map .ib .pi { width: 19px; height: 19px; }
+  #map .lb-side { gap: 6px; }
+  #map .lb-side .ib { height: 49px; width: 51px; }
+  #map .lb-chap { font-size: 16px; }
+  #map #stages button { height: 54px; gap: 3px; }
+  #map #playb { gap: 2px; }
+  #map #playb span { font-size: 18px; }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  #map .lb-side { top: calc(var(--st) + 51px); }
+  #map #playb { width: min(38vw,230px) !important; }
+}
+@media (orientation: landscape) and (max-height: 335px) {
+  #map .lb-side { flex-direction: row; }
+}

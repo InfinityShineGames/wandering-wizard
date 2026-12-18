@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 32" shape-rendering="crispEdges">
+<linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff2a1"/><stop offset=".55" stop-color="#ffcd59"/><stop offset="1" stop-color="#d77d2c"/></linearGradient>
+<linearGradient id="n" x2="0" y2="1"><stop stop-color="#353053"/><stop offset="1" stop-color="#19122e"/></linearGradient>
+<path fill="url(#g)" stroke="#160d2b" stroke-width="1.5" d="M9 1H123V5H127V9H131V23H127V27H123V31H9V27H5V23H1V9H5V5H9Z"/>
+<path fill="url(#n)" stroke="#1a1131" d="M11 4H121V8H125V12H128V20H125V24H121V28H11V24H7V20H4V12H7V8H11Z"/>
+<path id="star" fill="url(#g)" d="M18 11h2v2h2v2h2v2h-2v2h-2v2h-2v-2h-2v-2h-2v-2h2v-2h2z"/><use href="#star" x="94"/>
+</svg>

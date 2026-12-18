@@ -9,6 +9,59 @@
 # 기본(sh run.sh)은 1단계 판: 같은 페이지 안의 JS 엔진을 python 정적 서버로 띄운다(아티팩트와 같은 판).
 set -e
 cd "$(dirname "$0")"
+# 큰 그림은 저장소의 조각에서 한 번만 복원한다. 작업 중 바꾼 그림은 건드리지 않는다.
+parts=tools/image-parts/meadow
+if [ "${1:-}" != scene ] && [ -f "$parts/manifest.json" ]; then
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -B - "$parts" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+parts = Path(sys.argv[1])
+sys.path.insert(0, str(parts))
+from restore_images import restore
+missing = []
+for image in json.loads((parts / "manifest.json").read_text())["images"]:
+    path = Path(image["path"])
+    if path.is_symlink():
+        sys.exit(f"그림 경로가 심볼릭 링크입니다: {path}")
+    if not path.exists():
+        missing.append(image)
+    elif hashlib.sha256(path.read_bytes()).hexdigest() != image["sha256"]:
+        print(f"수정한 그림을 보존합니다: {path}", file=sys.stderr)
+if missing:
+    restore({"images": missing}, Path.cwd())
+PY
+  elif command -v node >/dev/null 2>&1; then
+    # Python이 없는 환경에서도 같은 길이, Git 해시, SHA-256을 검사한다.
+    node --input-type=commonjs - "$parts" <<'JS'
+const fs = require('node:fs'), crypto = require('node:crypto');
+const dir = process.argv[2];
+const sum = data => crypto.createHash('sha256').update(data).digest('hex');
+function verified(meta, data) {
+  const sha = crypto.createHash('sha1').update('blob ' + data.length + '\0').update(data).digest('hex');
+  if (data.length !== meta.bytes || sha !== meta.sha) throw Error('그림 검증 실패: ' + meta.path);
+  return data;
+}
+for (const image of JSON.parse(fs.readFileSync(dir + '/manifest.json', 'utf8')).images) {
+  const out = image.path;
+  if (!/^view\/art\/[\w-]+\.webp$/.test(out)) throw Error('그림 경로 오류: ' + out);
+  if (fs.existsSync(out)) {
+    if (sum(fs.readFileSync(out)) !== image.sha256) console.warn('수정한 그림을 보존합니다: ' + out);
+    continue;
+  }
+  const data = verified(image, Buffer.concat(image.parts.map(p => verified(p, fs.readFileSync(p.path)))));
+  if (sum(data) !== image.sha256) throw Error('그림 검증 실패: ' + out);
+  const temp = out + '.restore-' + process.pid;
+  fs.writeFileSync(temp, data, {flag: 'wx'});
+  fs.renameSync(temp, out);
+}
+JS
+  else
+    for asset in elm meadow run title walk; do
+      [ -s "view/art/$asset.webp" ] || { echo "그림 복원에 Python 3 또는 Node.js가 필요합니다 (Termux: pkg install python)" >&2; exit 1; }
+    done
+  fi
+fi
 case "${1:-}" in
   check)
     node tools/check-layers.mjs

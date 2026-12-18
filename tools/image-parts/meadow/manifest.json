@@ -1,0 +1,340 @@
+{
+  "version": 1,
+  "images": [
+    {
+      "path": "view/art/elm.webp",
+      "bytes": 90142,
+      "sha": "2621418f173ecac098e29f6f1df26401e8c75976",
+      "sha256": "487fe12dc6942e778bde22f4d27faf2554d6310ef623e379a94a2936b7aac704",
+      "parts": [
+        {
+          "path": "tools/image-parts/meadow/000.part-0000",
+          "bytes": 60000,
+          "sha": "17a95f8ac46ce160bdac383a51127e49b852af67"
+        },
+        {
+          "path": "tools/image-parts/meadow/000.part-0001",
+          "bytes": 30142,
+          "sha": "6bbf11cddfd1171c7388c822221237ab6cb7d3b3"
+        }
+      ]
+    },
+    {
+      "path": "view/art/meadow.webp",
+      "bytes": 1317830,
+      "sha": "17a09b508e07bcc47108827cbc1b8e4d915c6a1f",
+      "sha256": "55ad8bb551851550f19359131264305dca55fc78541ed7d31e90664b91b77426",
+      "parts": [
+        {
+          "path": "tools/image-parts/meadow/001.part-0000",
+          "bytes": 60000,
+          "sha": "e78233106b95146b2ccc65ba89e185f1925d9530"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0001",
+          "bytes": 60000,
+          "sha": "2877401365cc8d572da312ad4cc6fa122d544e58"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0002",
+          "bytes": 60000,
+          "sha": "e1d3dbf71d8caf86cb3584a9332268fe9b37da58"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0003",
+          "bytes": 60000,
+          "sha": "0bccbbc8fa717ffb23c6224ae85728bdbbd56363"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0004",
+          "bytes": 60000,
+          "sha": "2bb852cb5e50de6e725ee27325f90c0f981986b6"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0005",
+          "bytes": 60000,
+          "sha": "26e3e1cb8e68d3151e3c43800b460b4c9b56e55b"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0006",
+          "bytes": 60000,
+          "sha": "af1d7ceb1a444c7918e3a1af5e4d01be2a5775fe"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0007",
+          "bytes": 60000,
+          "sha": "c8210261a5f1f0dc2e9d9ab796df95a7b52a4a51"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0008",
+          "bytes": 60000,
+          "sha": "1ba88d1e873afcd9686de4e2167b4ece687e1059"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0009",
+          "bytes": 60000,
+          "sha": "e1bf1a7f4be845c58b260aa8411e3c3672070e70"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0010",
+          "bytes": 60000,
+          "sha": "898749bef616d7b5a7dd54d8cd4d33804d52eaf9"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0011",
+          "bytes": 60000,
+          "sha": "c06d1baed38d2f455978d848ba6258885eb1d822"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0012",
+          "bytes": 60000,
+          "sha": "db99db693f17faaa884338906bbfefbe4555bf27"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0013",
+          "bytes": 60000,
+          "sha": "937523471a85d0dad2fbdb465b192a60f5166cb8"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0014",
+          "bytes": 60000,
+          "sha": "7a4370bf09c6ec89d1a9625936a822717569f1a2"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0015",
+          "bytes": 60000,
+          "sha": "abe34684b34ac7c57b20b99e6fb73002332583e4"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0016",
+          "bytes": 60000,
+          "sha": "07a81c4387f8ae034562b41a06e0dd38403e498b"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0017",
+          "bytes": 60000,
+          "sha": "999b2546dcf7294b9acd155bf604643dbc4e7a4d"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0018",
+          "bytes": 60000,
+          "sha": "5f4c184f6e802342f1b67a974d7cf97221b93451"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0019",
+          "bytes": 60000,
+          "sha": "2d137fdd25c4f31c8eab55e755a53a4ed088dd7a"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0020",
+          "bytes": 60000,
+          "sha": "a6cdec1ed6976195d49e1084afc0d635bfc67346"
+        },
+        {
+          "path": "tools/image-parts/meadow/001.part-0021",
+          "bytes": 57830,
+          "sha": "b8d9ba9fe48d96492271d35986d9fbc3bf956b15"
+        }
+      ]
+    },
+    {
+      "path": "view/art/run.webp",
+      "bytes": 919598,
+      "sha": "4b889e2f9abaf49f03a82dded845fad933426fe4",
+      "sha256": "f35c76ed3b551507872940d4ff04976aa1b189993258dc444be220a7df72b5cb",
+      "parts": [
+        {
+          "path": "tools/image-parts/meadow/002.part-0000",
+          "bytes": 60000,
+          "sha": "74c467705bab7050766d53f39674b8256dc17454"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0001",
+          "bytes": 60000,
+          "sha": "8cf34e7935c79b46dffad71967470bedeaa221b1"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0002",
+          "bytes": 60000,
+          "sha": "2c2aa0a3111bff1003b72078f48d5a5ed5d5e582"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0003",
+          "bytes": 60000,
+          "sha": "d0bf8fc2d136325710ceac9b4afe08df234645ca"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0004",
+          "bytes": 60000,
+          "sha": "252ec3c7224d359de01e9fb8846a8c532cf4c84c"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0005",
+          "bytes": 60000,
+          "sha": "bb18f68d5b7e22904cf5806558841947fb137ddc"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0006",
+          "bytes": 60000,
+          "sha": "4d85933622b2e04115c6d5ae1237c391d093a910"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0007",
+          "bytes": 60000,
+          "sha": "3406e244e56bc5938bce7547dfdeacf4301ee908"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0008",
+          "bytes": 60000,
+          "sha": "0790c066e5766e128ea5816239c03fa319d80d34"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0009",
+          "bytes": 60000,
+          "sha": "28360f80f4f5c85ff623bfe9dde19b4a1e6729c4"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0010",
+          "bytes": 60000,
+          "sha": "9c35ab11c5c875683147177b48be321c475d55fd"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0011",
+          "bytes": 60000,
+          "sha": "141ae15c2f3131b8bb481a31304d1c833bc51803"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0012",
+          "bytes": 60000,
+          "sha": "9c49b550c0995b53ce324371db5d061f119ac568"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0013",
+          "bytes": 60000,
+          "sha": "bc72a667132d7f5756c278442890dffd63f19a91"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0014",
+          "bytes": 60000,
+          "sha": "9c51a34981ee88f70512eab388c510fd4457699f"
+        },
+        {
+          "path": "tools/image-parts/meadow/002.part-0015",
+          "bytes": 19598,
+          "sha": "aad5a57be25fa0cac4320e90782cd497628b0c73"
+        }
+      ]
+    },
+    {
+      "path": "view/art/title.webp",
+      "bytes": 144634,
+      "sha": "685fe96f7d189f07b56da363ee2cdb1761b76c1d",
+      "sha256": "2ed94de51333491ba8c1e0077cf914fe80d7862cf90ea54970abb172fe1ee2db",
+      "parts": [
+        {
+          "path": "tools/image-parts/meadow/003.part-0000",
+          "bytes": 60000,
+          "sha": "0f8bc40fffc007082a0b0857772fe6d3cb782e8b"
+        },
+        {
+          "path": "tools/image-parts/meadow/003.part-0001",
+          "bytes": 60000,
+          "sha": "8ffc54a46aae6896e2dba013becc49b6f4eb2a3d"
+        },
+        {
+          "path": "tools/image-parts/meadow/003.part-0002",
+          "bytes": 24634,
+          "sha": "279649e3d3e640ab31679538dce8fc1b5a20c994"
+        }
+      ]
+    },
+    {
+      "path": "view/art/walk.webp",
+      "bytes": 918104,
+      "sha": "8fa96eb4b5e6d5deeace2cc7c1f1a132edc519ae",
+      "sha256": "9d174a991537c96bdd4b2c03e397e4445cfc904720e6e59b08c6cc98220e30d9",
+      "parts": [
+        {
+          "path": "tools/image-parts/meadow/004.part-0000",
+          "bytes": 60000,
+          "sha": "5dc626663de00a1b2453311f6d1576a55cc45432"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0001",
+          "bytes": 60000,
+          "sha": "6726ed23802090cbc573209005ab89fd4b72803e"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0002",
+          "bytes": 60000,
+          "sha": "a884709045fb5eb6662a0f7f296913ad5fba397a"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0003",
+          "bytes": 60000,
+          "sha": "7e3d8d3d143fed4d228b6161615c283144f38fb4"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0004",
+          "bytes": 60000,
+          "sha": "027ff713e4448bfd1468d5d09e307ec11249eb59"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0005",
+          "bytes": 60000,
+          "sha": "814ff293dca17f0527317bb13ae80a35df0381a7"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0006",
+          "bytes": 60000,
+          "sha": "6719b577378c7cdab0cce9775b937f54741d8821"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0007",
+          "bytes": 60000,
+          "sha": "3f61d98df294a1e2ce3c55df2416363718a699f4"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0008",
+          "bytes": 60000,
+          "sha": "b0ea5b82914ac0cd6578e17630c2f6a1fd47ab3b"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0009",
+          "bytes": 60000,
+          "sha": "50dd9bbbe09f9999ee442f87adf3e420bc87ffde"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0010",
+          "bytes": 60000,
+          "sha": "d2345f3deab79220a28c6862d024f38d5e4e97b2"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0011",
+          "bytes": 60000,
+          "sha": "85fcb6df9e412ce22eb2e118b6f208ceb3b86ecf"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0012",
+          "bytes": 60000,
+          "sha": "36d57794cf2629b5a4cd213b5ffc6d7e680ca50b"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0013",
+          "bytes": 60000,
+          "sha": "a4a3dd13322c98f7f8550a5bd70868e02885dd3c"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0014",
+          "bytes": 60000,
+          "sha": "6cdbd4d3b3290d66f11262d3387143ddffefc61a"
+        },
+        {
+          "path": "tools/image-parts/meadow/004.part-0015",
+          "bytes": 18104,
+          "sha": "eb3ad8d17a69de1277b596812b512ecf7b0c33d3"
+        }
+      ]
+    }
+  ]
+}

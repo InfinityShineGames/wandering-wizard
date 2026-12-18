@@ -2,3 +2,10 @@ target/
 node_modules/
 .DS_Store
 save/
+
+# run.sh가 tools/image-parts/meadow/에서 복원하는 원본
+/view/art/elm.webp
+/view/art/meadow.webp
+/view/art/run.webp
+/view/art/title.webp
+/view/art/walk.webp

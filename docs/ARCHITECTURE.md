@@ -47,7 +47,7 @@
 
 ```
 [뷰 — 브라우저, JS]                         [Rust 게임 프로그램]
- 3D 블록 뷰 (three.js · DOM UI)              4-server  진입점: 시계(60틱) · 데이터 읽기 · 저장 · 브라우저 열기
+ 픽셀 뷰 (Canvas · three.js · DOM UI)              4-server  진입점: 시계(60틱) · 데이터 읽기 · 저장 · 브라우저 열기
    │  ▲                                                 통로 조각: 웹소켓 | Tauri | 메모리
    │  │ tick · changed · full · 사건                    뷰 조각: 3D 겉면(칸 데이터 → 겉면)
    ▼  │                                       3-run     밤 · 낮 · 의뢰 · 상점 · 판 밖
@@ -211,7 +211,7 @@
 - 걸음 2~4는 엔진만 지어 node 시험으로 확인하고, 페이지는 6걸음에서 host + 뷰로 바꿨다(그 전 커밋들은 옛 `game/main.js`로 돌았다).
 - 모듈 더함: 0-base `events`, 2-rules `content`(1걸음의 `game/content.js`를 엔진 쪽으로 옮기며 겉모습을 뺌) · `units` · `score`. 4-server 자리는 1단계에서 `host/`.
 - 메시지 고침(4절): 뷰가 내용 이름 · 설명을 읽을 길로 `full.content`(데이터 그대로)를 더함 — 버린 것: 뷰가 `data/*.json`을 따로 읽음(2단계에서 서버에 파일을 또 물어야 함). 사건이 명령 뒤에도 나가야 해서 tick은 「두 틱마다 + 사건이 있을 때 + 명령 뒤」에 보냄. 짧은 탭을 놓치지 않게 control에 `down` · `downMode` · `downArmed`. 개체 머리 위 글은 상태 이름(`label`)으로 보내고 글 · 색은 `view/look.json` `labels`.
-- 메인화면 장면은 뷰가 혼자 짓는다(돌 기둥 겉면도 뷰가 만든다). 엔진은 `depart`(출발함) · `start`만 받는다.
+- 메인화면 그림과 동물은 뷰의 `journey.js`가 그린다. 전투 뷰는 지형과 벽을 입체로 유지하고 캐릭터와 나무 그림을 그 위에 세운다. 엔진은 `depart`(출발함) · `start`만 받는다.
 - 현실 시간으로 도는 부분: 조작(시전 · 쿨타임 · 대기 · 시간 배율)과 늦게 일어날 일(첫 웨이브 0.9초 · 쓰러진 뒤 끝 1.4초 — 원래 setTimeout)은 엔진의 `control` · `realTime`이 현실 dt로 센다. 세계는 고정 틱(1/60초)만큼 민다.
 - 내용 이름 분기를 데이터의 종류로: 활동 `kind`, 굴 `spawn` · `spawn_every` · `spawn_cap`, 마을 사람 `missions.night.townsfolk`, 오펜스 `missions.offense`, 처음 장착 `meta.start_load`, 대지가 세우는 재질 `spells.earth.mat`, 룬 · ★칸 불탐 값 `reactions.burn`, 마을 배치 · 블록 체력 `data/world.json`. 돌 세기는 「가진 유물 식이 mason을 읽을 때」.
 - 원래 판과 다르게 고친 틈(시험 명령으로만 닿음): 밤 시작 0.9초 안에 오펜스로 가면 굴 판에 웨이브가 열리던 것.
