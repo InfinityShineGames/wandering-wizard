@@ -86,6 +86,12 @@
     "count": "if(lv>=4,2,1)",
     "when": "last && w==waves-1"
    }
-  ]
+  ],
+  "townsfolk": "villager"
+ },
+ "offense": {
+  "lair": "den",
+  "guards": "wolf",
+  "guard_count": 3
  }
 }

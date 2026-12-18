@@ -5,7 +5,7 @@
 //! - [`events`] 사건 줄(틱 번호를 단 순간의 일) — JS `engine/0-base/events.js`와 같은 규칙
 //! - [`clock`] 고정 틱 시계(1초에 60틱, 시간 배율) — JS `engine/0-base/clock.js`와 같은 규칙
 //! - [`math`] clamp · lerp · JS와 같은 min · max · exp · atan2 · 2D 벡터(지금 필요한 만큼만)
-//! - [`data`] 내용 데이터(`data/*.json`)를 글자로 받아 읽고 세울 때 검사 — JS `game/content.js`의 `build`와 같은 검사
+//! - [`data`] 내용 데이터(`data/*.json`)를 글자로 받아 읽고 세울 때 검사 — JS `engine/2-rules/content.js`의 `build`와 같은 검사
 //!
 //! 이 크레이트는 OS 시계 · 전역 난수 · 파일을 쓰지 않는다. 파일을 여는 것은 부르는 쪽 몫이다.
 

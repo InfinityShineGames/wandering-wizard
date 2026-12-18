@@ -351,6 +351,13 @@ impl Nav {
     }
 }
 
+/// 찾은 길을 버린다(JS `e.path = null; e.pathT = 0` — 마법사의 목적지가 바뀔 때).
+pub fn reset_path(e: &mut Actor) {
+    let nav = e.nav_mut();
+    nav.path = None;
+    nav.path_t = 0.0;
+}
+
 /// 다음에 갈 점(JS `getWay`): 보이면 곧장, 아니면 A* 길의 다음 점(길이 없으면 목표).
 pub fn get_way(p: &mut Path, g: &Grid, e: &mut Actor, tx: f64, tz: f64) -> [f64; 2] {
     let (x, z, r) = (e.x(), e.z(), e.r());

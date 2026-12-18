@@ -1,4 +1,4 @@
-//! 내용 데이터 — `data/*.json`을 글자로 받아 읽고, 세울 때 검사한다(JS `game/content.js`의 `build`와 같은 검사).
+//! 내용 데이터 — `data/*.json`을 글자로 받아 읽고, 세울 때 검사한다(JS `engine/2-rules/content.js`의 `build`와 같은 검사).
 //!
 //! 검사: 모든 식을 파싱하고 그 식이 읽는 이름이 허용 목록([`frame`]) 안인지, 효과 종류가 틀에 있는지,
 //! 참조(적 · 장비 쪽 · 특수 칸 · 시작 장비)가 있는지. 틀리면 「데이터 오류 — 위치: 까닭」의 [`DataError`]를 돌려준다(패닉하지 않음).
@@ -216,9 +216,37 @@ pub fn build<'a>(file: impl Fn(&str) -> Option<&'a str>) -> Result<Content, Data
     };
     // 마법
     for (id, s) in c.spells.spells.iter() {
+        if !frame::SPELL_KINDS.contains(&s.kind.as_str()) {
+            return fail(format!("spells.{id}"), DataErrorKind::UnknownKind, format!("모르는 마법 종류: {}", s.kind));
+        }
         for (k, f) in s.stats.iter() {
             check_expr(&format!("spells.{id}.stats.{k}"), f, &frame::SPELL_VARS)?;
         }
+    }
+    // 개체(적 · 동료): 판단 종류, 내보내는 적
+    let unit = |w: String, ai: &str, spawn: &Option<String>, every: &Option<f64>, cap: &Option<Formula>| -> Result<(), DataError> {
+        if !frame::AI_KINDS.contains(&ai) {
+            return fail(&w, DataErrorKind::UnknownKind, format!("모르는 판단 종류: {ai}"));
+        }
+        if let Some(sp) = spawn {
+            if !c.enemies.enemies.contains(sp) {
+                return fail(&w, DataErrorKind::NoRef, format!("없는 적: {sp}"));
+            }
+            if every.is_none() {
+                return fail(&w, DataErrorKind::Format, "spawn_every가 없음");
+            }
+            match cap {
+                Some(f) => check_expr(&format!("{w}.spawn_cap"), f, &frame::SPAWN_VARS)?,
+                None => return fail(&w, DataErrorKind::Format, "spawn_cap가 없음"),
+            }
+        }
+        Ok(())
+    };
+    for (k, v) in c.enemies.enemies.iter() {
+        unit(format!("enemies.{k}"), &v.ai, &v.spawn, &v.spawn_every, &v.spawn_cap)?;
+    }
+    for (k, v) in c.allies.allies.iter() {
+        unit(format!("allies.{k}"), &v.ai, &v.spawn, &v.spawn_every, &v.spawn_cap)?;
     }
     // 판 밖 강화
     for u in &c.meta.upgrades {
@@ -226,6 +254,15 @@ pub fn build<'a>(file: impl Fn(&str) -> Option<&'a str>) -> Result<Content, Data
     }
     // 의뢰와 밤
     let n = &c.missions.night;
+    if !c.allies.allies.contains(&n.townsfolk) {
+        return fail("missions.night.townsfolk", DataErrorKind::NoRef, format!("없는 동료: {}", n.townsfolk));
+    }
+    let o = &c.missions.offense;
+    for (k, v) in [("lair", &o.lair), ("guards", &o.guards)] {
+        if !c.enemies.enemies.contains(v) {
+            return fail(format!("missions.offense.{k}"), DataErrorKind::NoRef, format!("없는 적: {v}"));
+        }
+    }
     check_expr("missions.night.waves", &n.waves, &frame::NIGHT_BASE_VARS)?;
     check_expr("missions.night.from_index", &n.from_index, &frame::NIGHT_VARS)?;
     check_expr("missions.night.hp_mul", &n.hp_mul, &frame::NIGHT_BASE_VARS)?;
@@ -287,9 +324,38 @@ pub fn build<'a>(file: impl Fn(&str) -> Option<&'a str>) -> Result<Content, Data
             return fail("meta.start_equip", DataErrorKind::NoRef, format!("없는 장비: {id}"));
         }
     }
+    let sl = &c.meta.start_load;
+    for (side, id) in sl.spells.iter() {
+        if !b.sides.contains(side) {
+            return fail("meta.start_load.spells", DataErrorKind::NoRef, format!("없는 쪽: {side}"));
+        }
+        if let Some(id) = id {
+            if !c.spells.spells.contains(id) {
+                return fail("meta.start_load.spells", DataErrorKind::NoRef, format!("없는 마법: {id}"));
+            }
+        }
+    }
+    for (side, id) in sl.equip.iter() {
+        if !b.sides.contains(side) {
+            return fail("meta.start_load.equip", DataErrorKind::NoRef, format!("없는 쪽: {side}"));
+        }
+        if let Some(id) = id {
+            if !b.equips.contains(id) {
+                return fail("meta.start_load.equip", DataErrorKind::NoRef, format!("없는 장비: {id}"));
+            }
+        }
+    }
+    if !sl.spells.iter().any(|(_, id)| id.is_some()) {
+        return fail("meta.start_load.spells", DataErrorKind::NoRef, "마법이 하나도 없음");
+    }
     for r in &c.reactions.reactions {
         if !frame::REACTION_KINDS.contains(&r.kind.as_str()) {
             return fail(format!("reactions.{}", r.id), DataErrorKind::UnknownKind, format!("모르는 반응 종류: {}", r.kind));
+        }
+    }
+    for a in &c.activities.activities {
+        if !frame::ACTIVITY_KINDS.contains(&a.kind.as_str()) {
+            return fail(format!("activities.{}", a.id), DataErrorKind::UnknownKind, format!("모르는 활동 종류: {}", a.kind));
         }
     }
     Ok(c)

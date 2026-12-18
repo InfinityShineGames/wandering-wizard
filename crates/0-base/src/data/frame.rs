@@ -1,4 +1,4 @@
-//! 틀 — 코드가 아는 효과 종류와 식이 읽을 수 있는 이름의 목록(JS `game/content.js`의 `EFFECT` · `GLOBAL` · `RELIC_KIND` · `FLAGS` · 반응 종류 ·
+//! 틀 — 코드가 아는 효과 종류와 식이 읽을 수 있는 이름의 목록(JS `engine/2-rules/content.js`의 `EFFECT` · `GLOBAL` · `RELIC_KIND` · `FLAGS` · 반응 종류 ·
 //! 읽을 수 있는 값 목록과 같다). 새 종류는 여기와 그것을 적용하는 코드(2-rules)에 함께 더하고, 새 내용은 데이터에 더한다.
 
 /// 마법 하나에 거는 효과 종류(JS `EFFECT`).
@@ -13,9 +13,17 @@ pub const RELIC_KINDS: [&str; 4] = ["add", "mul", "max_hp", "wave_gold"];
 pub const RELIC_FLAGS: [&str; 2] = ["noFalloff", "echo"];
 /// 반응 종류.
 pub const REACTION_KINDS: [&str; 3] = ["blast", "mult", "vuln"];
+/// 마법 종류(JS `SPELL_KINDS`) — 시전 동작이 종류마다 다르다.
+pub const SPELL_KINDS: [&str; 4] = ["fire", "zap", "earth", "frost"];
+/// 판단 종류(JS `AI_KINDS`).
+pub const AI_KINDS: [&str; 6] = ["villager", "melee", "charge", "archer", "knight", "den"];
+/// 활동 종류(JS `ACT_KINDS`).
+pub const ACTIVITY_KINDS: [&str; 4] = ["offense", "research", "training", "rest"];
 
 /// 마법 능력치 식이 읽는 값.
 pub const SPELL_VARS: [&str; 1] = ["lv"];
+/// 굴의 새끼 수 최대 식이 읽는 값.
+pub const SPAWN_VARS: [&str; 1] = ["lv"];
 /// 강화 값 식이 읽는 값.
 pub const META_VARS: [&str; 1] = ["lv"];
 /// 밤 전체 식(웨이브 수 · 체력 배율)이 읽는 값.

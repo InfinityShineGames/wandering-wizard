@@ -1,0 +1,64 @@
+// 밤 — 세계 짓기(마을 · 굴), 웨이브 · 출현 · 밤의 끝(이김 · 짐).
+import { Rand } from '../0-base/rand.js';
+import { emit } from '../0-base/events.js';
+import { WM, clearGrid, buildWorld, solidAt } from '../1-world/grid.js';
+import { clearActors, collide } from '../1-world/actors.js';
+import { clearMissiles } from '../1-world/missiles.js';
+import { spawnUnit, spawnAlly, isEnemy, liveTownsfolk, PLAYER } from '../2-rules/units.js';
+import { fillMana } from '../2-rules/spells.js';
+import { startWaveCount } from '../2-rules/score.js';
+import { endRun } from './mission.js';
+import { offerPick } from './shop.js';
+import { showDayEnd, offenseWon } from './day.js';
+
+/** 새 세계: village(의뢰 마을) | den(집 없는 숲에 늑대 굴). 마법사 체력은 런 동안 이어진다 */
+export function newWorld(G, kind) {
+  const run = G.run, C = G.C, R = G.rand, den = kind === 'den';
+  clearGrid(G.grid); clearActors(G.A); clearMissiles(G.M); G.player = null;
+  buildWorld(G.grid, new Rand(5), C.WORLD, !den);
+  G.world = { kind, seq: (G.world ? G.world.seq : 0) + 1 };
+  const p = spawnUnit(G, PLAYER, 22.5, den ? 36 : 22.5, null, true); G.player = p;
+  p.maxhp = Math.round(p.maxhp * (run.hpK || 1)); p.hp = Math.min(run.hp ?? p.maxhp, p.maxhp);
+  if (den) {
+    const O = C.OFFENSE, d = spawnUnit(G, O.lair, 22.5, 8, null, true); d.spT = 1;
+    for (let k = 0; k < O.guard_count; k++) { const w = spawnUnit(G, O.guards, 20 + R.next() * 5, 10 + R.next() * 2); collide(G.grid, w); }
+  } else {
+    let c = 0; for (let t = 0; t < 400 && c < run.villagers; t++) { const x = 17 + R.next() * 11, z = 17 + R.next() * 11; if (solidAt(G.grid, x, z)) continue; const e = spawnUnit(G, C.TOWNSFOLK, x, z, null, true); collide(G.grid, e); c++; }
+  }
+  if (run.ally) { const a = spawnAlly(G, run.ally.kind), k = 1 + 0.25 * (run.ally.lv - 1); a.maxhp *= k; a.hp = a.maxhp; a.atk *= k; }
+  G.dirty.world = true;
+}
+export function startNight(G) {
+  const run = G.run;
+  run.night = G.C.CHAPTERS[0].night(run.M, run.day, run.weak); run.weak = false; run.mode = 'defense'; run.wave = -1; run.queue = []; G.unit.enemyHpMul = run.night.hpMul;
+  newWorld(G, 'village'); fillMana(G); setPhase(G, 'fight');
+  emit(G.E, 'notice', { id: 'night', day: run.day, boss: run.night.boss });
+  G.timers.push({ t: 0.9, fn: () => { if (G.run === run && run.wave < 0) startWave(G, 0); } });
+}
+export function startWave(G, i) {
+  const run = G.run, R = G.rand; run.wave = i; setPhase(G, 'fight'); startWaveCount(G.score);
+  const w = run.night.waves[i], q = []; for (const [type, cnt] of w.list) for (let k = 0; k < cnt; k++) q.push(type);
+  for (let k = q.length - 1; k > 0; k--) { const j = R.next() * (k + 1) | 0; [q[k], q[j]] = [q[j], q[k]]; }
+  run.queue = q.map((t) => [t, w.from]); run.spawnT = 0.5;
+  emit(G.E, 'notice', { id: 'wave', n: i + 1, from: w.from });
+}
+function edgeSpot(G, side) { const R = G.rand; for (let t = 0; t < 60; t++) { const u = 2 + R.next() * (WM - 4), v = 0.6 + R.next() * 1.8, [x, z] = side === 'n' ? [u, v] : side === 's' ? [u, WM - v] : side === 'w' ? [v, u] : [WM - v, u]; if (!solidAt(G.grid, x, z)) return [x, z]; } return [WM / 2, 1]; }
+/** 틱마다: 출현 · 웨이브 끝 · 밤 끝 · 마을이 다 쓰러짐 */
+export function stepWave(G, dt) {
+  const run = G.run; if (!run || run.phase !== 'fight') return;
+  const anyEnemy = () => G.A.list.some((e) => !e.dead && isEnemy(e));
+  if (run.mode === 'offense') { if (!anyEnemy()) offenseWon(G); return; }
+  if (run.wave < 0) return;
+  if (run.queue.length) {
+    run.spawnT -= dt;
+    if (run.spawnT <= 0) { run.spawnT = 0.45 + G.rand.next() * 0.3; const [type, side] = run.queue.shift(), [x, z] = edgeSpot(G, side), e = spawnUnit(G, type, x, z); collide(G.grid, e); if (e.boss) emit(G.E, 'notice', { id: 'boss', kind: type }); }
+  } else if (!anyEnemy()) { if (run.wave + 1 >= run.night.waves.length) nightEnd(G); else offerPick(G); return; }
+  if (!G.A.list.some((e) => !e.dead && e.ai === 'villager')) endRun(G, false);
+}
+/** 밤을 지켜냄 → 결과 화면. 마지막 날이면 의뢰 끝 */
+export function nightEnd(G) {
+  const run = G.run; run.hp = G.player.hp; run.villagers = liveTownsfolk(G);
+  if (run.day >= run.M.days) { endRun(G, true); return; }
+  showDayEnd(G);
+}
+export function setPhase(G, ph) { G.run.phase = ph; G.dirty.screen = true; if (ph === 'fight') G.userPause = false; }

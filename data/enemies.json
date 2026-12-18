@@ -32,7 +32,10 @@
    "rig": "den",
    "ai": "den",
    "gold": 20,
-   "fixed": true
+   "fixed": true,
+   "spawn": "wolf",
+   "spawn_every": 2.4,
+   "spawn_cap": "5+lv"
   },
   "alpha": {
    "name": "우두머리 늑대",

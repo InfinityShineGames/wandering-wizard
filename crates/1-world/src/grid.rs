@@ -302,6 +302,16 @@ impl Grid {
         }
     }
 
+    /// 다음 [`Grid::take_cells`]가 전체를 내보내게 한다(JS `g.all = true` — 엔진 입구의 `full` 메시지).
+    pub fn mark_all(&mut self) {
+        self.all = true;
+    }
+
+    /// 내보낼 칸이 있나(JS `g.all || g.changed.size`).
+    pub fn has_pending(&self) -> bool {
+        self.all || !self.changed.is_empty()
+    }
+
     /// 바뀐 칸 목록을 꺼내고 표시를 지운다(JS `takeCells`). 처음 한 번(과 [`Grid::clear`] 뒤)은 전체.
     pub fn take_cells(&mut self) -> Cells {
         let one = |g: &Grid, k: usize| Cell { k, h: g.hgt[k], mat: g.vtype[k], top_hp: g.top_hp[k], tree: g.tree[k].max(0) as u8, rise: g.rise[k] };
