@@ -211,11 +211,11 @@ const FACES = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];
 /* light from the left (-x) and the front: shadows step down the ramp toward the bottom, the far faces a step darker */
 function bnd(f, y, fh, n) { if (f === 'py') return n - 2; if (f === 'ny') return 1; let i = n - 2 - Math.floor(y / fh * 2.6); if (f === 'px' || f === 'nz') i--; return clamp(i, 1, n - 1); }
 const fzOf = (f, x, fw) => (f === 'px' ? x : fw - 1 - x); /* side faces: 0 is the front column */
-function pbox(key, w, h, d, paint, oy) {
+function pbox(key, w, h, d, paint, oy, td = TD) {
   let b = boxCache.get(key);
   if (!b) {
     const dims = { px: [d, h], nx: [d, h], py: [w, d], ny: [w, d], pz: [w, h], nz: [w, h] };
-    const sz = FACES.map((f) => [Math.max(1, Math.round(dims[f][0] * TD)), Math.max(1, Math.round(dims[f][1] * TD))]); let AW = 0, AH = 0; const ofs = sz.map(([fw, fh]) => { const o = AW; AW += fw + 1; AH = Math.max(AH, fh); return o; });
+    const sz = FACES.map((f) => [Math.max(1, Math.round(dims[f][0] * td)), Math.max(1, Math.round(dims[f][1] * td))]); let AW = 0, AH = 0; const ofs = sz.map(([fw, fh]) => { const o = AW; AW += fw + 1; AH = Math.max(AH, fh); return o; });
     const c = document.createElement('canvas'); c.width = AW; c.height = AH; const g2 = c.getContext('2d');
     FACES.forEach((f, i) => { const [fw, fh] = sz[i]; for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) { const col = paint(f, x, y, fw, fh); if (col) { g2.fillStyle = col; g2.fillRect(ofs[i] + x, y, 1, 1); } } });
     const tex = new THREE.CanvasTexture(c); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
@@ -226,6 +226,51 @@ function pbox(key, w, h, d, paint, oy) {
 }
 function part(e, b, x, y, z) { const m = b.mat.clone(); e.mats.push(m); const mesh_ = new THREE.Mesh(b.geo, m); mesh_.position.set(x, y, z); return mesh_; }
 function setFlash(e, v) { if (e.fl === v) return; e.fl = v; for (const m of e.mats) m.emissive.setRGB(v, v * .15, v * .1); }
+
+/* ---------- 텍셀 단위 모델(3dixel 규칙): 텍셀 하나 = 모델 1단위, 상자 · 카드 · 마디 ----------
+   크기는 모두 정수 단위라 면마다 텍셀 크기가 같다. 모델 전체를 한 번 줄여 월드에 놓는다. */
+const ubx = (key, w, h, d, paint) => pbox(key, w, h, d, paint, 0, 1);
+/* 상자 면의 텍셀 하나가 상자 안 어디인지(0~1): 무늬를 면이 아니라 몸 위의 자리로 칠한다 */
+function at3(f, x, y, fw, fh) {
+  const u = (x + .5) / fw, v = 1 - (y + .5) / fh;
+  switch (f) {
+    case 'px': return [1, v, 1 - u]; case 'nx': return [0, v, u];
+    case 'py': return [u, 1, (y + .5) / fh]; case 'ny': return [u, 0, 1 - (y + .5) / fh];
+    case 'pz': return [u, v, 1]; default: return [1 - u, v, 0];
+  }
+}
+const hsh = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
+/* 빛: 윗면이 밝고 옆면은 아래로 갈수록 어둡다(면 테두리는 그리지 않는다 — 면 사이 명암은 조명이 준다) */
+const ltone = (f, Y) => (f === 'py' ? 1 : f === 'ny' ? -2 : Math.round((Y - .5) * 2));
+/* 털: 털이 난 방향으로 3텍셀짜리 짧은 결. 결마다 한 단계 밝거나 어둡다(점 노이즈 · 격자 반복 대신) */
+function furOff(f, x, y, dir, seed) {
+  const top = f === 'py' || f === 'ny', a = dir === 'y' || top ? y : x, p = dir === 'y' || top ? x : y;
+  const ph = Math.floor(hsh(p, seed) * 3), r = hsh(p * 31 + Math.floor((a + ph) / 3), seed + 7);
+  return r < .22 ? -1 : r > .86 ? 1 : 0;
+}
+function pcard(key, w, h, paint) {
+  let b = boxCache.get(key);
+  if (!b) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g2 = c.getContext('2d');
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const col = paint(x, y, w, h); if (col) { g2.fillStyle = col; g2.fillRect(x, y, 1, 1); } }
+    const tex = new THREE.CanvasTexture(c); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+    b = { geo: new THREE.PlaneGeometry(w, h), mat: lam(0xffffff, { map: tex, side: THREE.DoubleSide, alphaTest: .5 }), depth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .5 }) };
+    boxCache.set(key, b);
+  }
+  return b;
+}
+/* 카드(얇은 판): 그림자도 그린 모양대로 진다 */
+function cardPart(e, b, x, y, z) { const m = part(e, b, x, y, z); m.customDepthMaterial = b.depth; return m; }
+/* 마디 사슬: [너비, 길이, 깊이, 앞 마디에 대한 굽힘] — 마디마다 관절에서 아래로 매달린다. 끝 관절(굽힘을 되돌려 수평)을 돌려준다.
+   이웃 마디는 너비를 0.02 달리해 겹친 면이 깜빡이지 않게 한다 */
+function limb(e, parent, key, segs, paint) {
+  let j = parent, net = 0;
+  segs.forEach(([w, h, d, rx], i) => {
+    const g = new THREE.Group(); g.rotation.x = rx; net += rx; if (i) g.position.y = -(segs[i - 1][1] - 1); j.add(g);
+    const ep = (i & 1) * .02; g.add(part(e, ubx(key + i, w + ep, h, d + ep, (f, x, y, fw, fh) => paint(i, f, x, y, fw, fh)), 0, .5 - h / 2, 0)); j = g;
+  });
+  const end = new THREE.Group(); end.position.y = -(segs[segs.length - 1][1] - 1); end.rotation.x = -net; j.add(end); return end;
+}
 const SHIRTS = [0xc0392b, 0x2e86c1, 0xd4ac0d, 0x27ae60, 0x8e44ad, 0xd35400, 0x7f8c8d, 0xd8d0bc], SKINS_ = [0xf1c9a5, 0xd9a47c, 0xa8754f], HAIRS = [0x2b1d14, 0x6b4423, 0xc9a35a, 0x1a1a1a], WOLFC = [0x6f6a66, 0x5d5853, 0x8a847c, 0x4e4a47, 0x9a948b];
 function humanMesh(e, D) {
   const sh = D && D.shirt || SHIRTS[R() * SHIRTS.length | 0], sk = SKINS_[R() * 3 | 0], hr = D && D.hair || HAIRS[R() * 4 | 0], S = rampOf(sh), K = rampOf(sk), Hh = rampOf(hr), Pn = rampOf(0x3b3a4a), Bt = rampOf(0x4a2e1c), Wd = rampOf(0x8a6a44), k = `${sh}${sk}${hr}`;
@@ -246,23 +291,91 @@ function humanMesh(e, D) {
   const g = new THREE.Group(), L = part(e, leg, -.1, .42, 0), Rr = part(e, leg, .1, .42, 0), AL = part(e, arm, -.26, .88, 0), AR = part(e, arm, .26, .88, 0), T = part(e, tool, 0, -.38, .2); AR.add(T);
   g.add(L, Rr, part(e, body, 0, .66, 0), AL, AR, part(e, head, 0, 1.03, 0)); e.parts = { L, R: Rr, AL, AR }; return g;
 }
+/* 늑대(3dixel 규칙): 텍셀 하나 = 1단위, 모델은 1/15로 줄여 놓는다(bs 0.82에서 텍셀 하나가 렌더 픽셀 약 1.75개).
+   몸은 가슴과 엉덩이 두 상자(엉덩이를 뒤로 낮춰 등선이 기운다), 머리는 몸 앞에 — 두개골 · 주둥이 · 아래턱.
+   다리는 마디로 굽고(앞다리 2마디, 뒷다리는 뒤로 꺾인 3마디) 발이 땅에 닿는다. 갈기 · 이빨은 카드, 귀는 옆에서도 보이게 두께 1인 상자.
+   색: 등 안장은 어둡게, 배 · 가슴 · 볼 · 아랫다리는 크림, 주둥이 등은 어두운 선. 눈은 노랑, 눈썹은 콧등 쪽으로 처진 어두운 텍셀 */
 function wolfMesh(e, D) {
-  const c = D && D.color || WOLFC[R() * WOLFC.length | 0], F = rampOf(c, 7), DK = rampOf(new THREE.Color(c).multiplyScalar(.55).getHex(), 7), k = 'w' + c, EYE = '#ffd23a', st = (a, b) => ((a + (b * 3) % 5) % 5 < 2 ? 1 : 0);
-  const body = pbox(k + 'b', .32, .3, .78, (f, x, y, fw, fh) => {
-    if (f === 'py') { const cx = Math.abs(x - (fw - 1) / 2); return F[(cx < 1.6 ? 3 : 5) - st(y, x)]; } if (f === 'ny') return F[5];
-    if (f === 'pz' || f === 'nz') return F[clamp(bnd(f, y, fh, 7) + (f === 'pz' && y > 4 ? 1 : 0) - st(x, y), 1, 6)]; let i = bnd(f, y, fh, 7); if (y >= fh - 2) i = 5; else if (y < 2) i = 3; return F[clamp(i - st(x, y), 1, 6)];
-  });
-  const head = pbox(k + 'h', .26, .24, .3, (f, x, y, fw, fh) => {
-    if (f === 'pz') { if (y === 3 && (x === 1 || x === 6)) return EYE; if (y === 2 && (x <= 2 && x >= 1 || x >= 5 && x <= 6)) return DK[2]; return F[clamp(bnd(f, y, fh, 7) + (y > 5 ? 1 : 0), 1, 6)]; }
-    if (f === 'py') return F[(x + y) % 3 ? 4 : 3]; if (f === 'ny') return F[4]; const fz = fzOf(f, x, fw); if ((f === 'px' || f === 'nx') && y === 3 && fz === 1) return EYE; if (fz === 0 && y === 2) return DK[2]; return F[clamp(bnd(f, y, fh, 7) - st(x, y), 1, 6)];
-  });
-  const snout = pbox(k + 's', .14, .12, .2, (f, x, y, fw, fh) => { if (f === 'pz') { if (y <= 1 && x >= 1 && x <= 2) return '#141014'; return y === fh - 1 ? DK[1] : F[4]; } if (f === 'ny') return F[5]; if (f === 'py') return F[4]; return y === fh - 1 ? DK[1] : F[bnd(f, y, fh, 7)]; });
-  const ear = pbox(k + 'e', .07, .12, .05, (f, x, y) => (f === 'pz' && y > 0 ? '#8a5560' : DK[f === 'py' ? 4 : 3]));
-  const tail = pbox(k + 't', .08, .08, .38, (f, x, y, fw, fh) => { const tip = f === 'nz' || ((f === 'px' || f === 'nx') && fzOf(f, x, fw) >= fw - 3) || ((f === 'py' || f === 'ny') && y >= fh - 3); return tip ? F[6] : F[clamp(bnd(f, y, fh, 7) - st(x, y), 1, 6)]; });
-  const leg = pbox(k + 'l', .09, .38, .09, (f, x, y, fw, fh) => (y >= fh - 2 || f === 'ny' ? DK[1] : F[clamp(bnd(f, y, fh - 2, 7) - 1, 1, 6)]), -.19);
-  const g = new THREE.Group(), Tl = part(e, tail, 0, .6, -.52); Tl.rotation.x = -.6;
-  const legs = [[-.11, .28], [.11, .28], [-.11, -.28], [.11, -.28]].map(([x, z]) => part(e, leg, x, .4, z));
-  g.add(part(e, body, 0, .52, 0), part(e, head, 0, .64, .48), part(e, snout, 0, .58, .68), part(e, ear, -.08, .8, .44), part(e, ear, .08, .8, .44), Tl, ...legs); e.parts = { legs, Tl }; return g;
+  const c = D && D.color || WOLFC[R() * WOLFC.length | 0], k = 'w' + c, S = 1 / 15;
+  const F = rampOf(c, 8), DK = rampOf(new THREE.Color(c).multiplyScalar(.72).getHex(), 8), CR = rampOf(new THREE.Color(c).lerp(new THREE.Color(0xe0d2b4), .45).getHex(), 8);
+  const EYE = '#ffc83a', NOSE = '#141016', MOUTH = '#4a1c22', INEAR = '#6a4648', TEETH = rampOf(0xe8e0cc, 6);
+  /* 칠하기: region이 [팔레트, 기본 단계] 또는 색 문자열을 돌려주면 빛 · 털결을 더해 고른다 */
+  const fur = (dir, seed, region) => (f, x, y, fw, fh) => { const P = at3(f, x, y, fw, fh), r = region(f, P[0], P[1], P[2], x, y, fw, fh); return typeof r === 'string' ? r : r[0][clamp(r[1] + ltone(f, P[1]) + furOff(f, x, y, dir, seed), 0, 7)]; };
+  const saddle = (Y, x, s) => Y > .64 + .16 * hsh(x, s); /* 안장 경계는 털결을 따라 들쭉날쭉 */
+  const bodyR = (rear) => (f, X, Y, Z, x) => {
+    if (f === 'py') return [DK, 4]; if (f === 'ny') return [CR, 4];
+    if (f === 'pz') return Math.abs(X - .5) < .34 && Y < .8 ? [CR, 4] : saddle(Y, x, 2) ? [DK, 4] : [F, 4];
+    if (f === 'nz') return Y < .45 ? [CR, 4] : [F, 4];
+    if (saddle(Y, x, rear ? 3 : 4)) return [DK, 4]; if (Y < .3 + .12 * hsh(x, 5)) return [CR, 4]; return [F, 4];
+  };
+  const neckR = (f, X, Y, Z, x) => (f === 'py' ? [DK, 4] : f === 'ny' || f === 'pz' ? [CR, 4] : saddle(Y, x, 6) ? [DK, 4] : Y < .4 ? [CR, 4] : [F, 4]);
+  const skullR = (f, X, Y, Z, x, y, fw) => {
+    if (f === 'py') return x === (fw >> 1) ? [DK, 3] : [F, 4]; if (f === 'ny') return [CR, 4]; if (f === 'nz') return Y > .5 ? [DK, 4] : [F, 4];
+    if (f === 'pz') { /* 앞면 5×5: 0줄 이마 · 눈썹, 1줄 눈(바깥 모서리) · 미간, 2~4줄은 주둥이 뒤(양옆은 볼) */
+      if (y === 1 && (x === 0 || x === fw - 1)) return EYE;
+      if (y === 0 && (x <= 1 || x >= fw - 2)) return [DK, x === 1 || x === fw - 2 ? 2 : 3];
+      if (y <= 1 && x === fw >> 1) return [DK, 3];
+      return y >= 2 ? [CR, 4] : [F, 4];
+    }
+    const fz = fzOf(f, x, fw); /* 옆면: 0열이 앞 */
+    if (fz === 0 && y === 1) return EYE; if (fz <= 1 && y === 0) return [DK, 3]; return Y < .45 ? [CR, 4] : [F, 4];
+  };
+  const snoutR = (f, X, Y, Z, x, y, fw, fh) => {
+    if (f === 'pz') return y === 0 || (y === 1 && x === fw >> 1) ? NOSE : [CR, y === fh - 1 ? 3 : 4];
+    if (f === 'py') return x === fw >> 1 ? [DK, 3] : [F, 4]; if (f === 'ny') return [CR, 3]; if (f === 'nz') return [F, 4];
+    if (fzOf(f, x, fw) === 0 && y === 0) return NOSE; if (y === fh - 1) return [DK, 2]; return y === 0 ? [F, 4] : [CR, 4];
+  };
+  const jawR = (f) => (f === 'py' ? MOUTH : [CR, f === 'ny' ? 3 : 4]);
+  const legR = (front) => (i, f, x, y, fw, fh) => {
+    const last = front ? 1 : 2, P = at3(f, x, y, fw, fh);
+    const r = f === 'py' || f === 'ny' ? [F, 2] : f === 'nz' ? [F, 3] : i < last ? ((f === 'px' || f === 'nx') && P[1] > .6 ? [DK, 4] : [F, 4]) : f === 'pz' || P[1] < .6 ? [CR, 4] : [F, 4];
+    return r[0][clamp(r[1] + ltone(f, P[1]) + furOff(f, x, y, 'y', front ? 11 : 12), 0, 7)];
+  };
+  const pawR = (f, x, y, fw) => DK[f === 'py' ? 4 : f === 'ny' ? 1 : f === 'pz' ? (x === fw >> 1 ? 2 : 4) : 3];
+  /* 꼬리는 사슬을 뒤로 눕혀서 상자의 -z면이 등 쪽, +z면이 배 쪽이다. 끝 마디는 어둡다(회색늑대) */
+  const tailR = (i, f, x, y, fw, fh) => {
+    const P = at3(f, x, y, fw, fh), r = i === 2 || f === 'nz' ? [DK, 4] : f === 'pz' ? [CR, 4] : P[2] < .4 ? [DK, 4] : [F, 4];
+    return r[0][clamp(r[1] + (f === 'nz' ? 1 : f === 'pz' ? -1 : 0) + furOff(f, x, y, 'y', 13), 0, 7)];
+  };
+
+  const g = new THREE.Group(), W = new THREE.Group(); W.scale.setScalar(S); g.add(W);
+  const at = (par, x, y, z, rx = 0, ry = 0, rz = 0) => { const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.set(rx, ry, rz); par.add(p); return p; };
+  const box = (par, key, f0, t0, paint) => { const w = t0[0] - f0[0], h = t0[1] - f0[1], d = t0[2] - f0[2]; const m = part(e, ubx(k + key, w, h, d, paint), (f0[0] + t0[0]) / 2, (f0[1] + t0[1]) / 2, (f0[2] + t0[2]) / 2); par.add(m); return m; };
+  const card = (par, key, w, h, paint, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = cardPart(e, pcard(k + key, w, h, paint), x, y, z); m.rotation.set(rx, ry, rz); par.add(m); return m; };
+
+  /* 몸: 가슴(깊고 좁다) + 엉덩이(뒤로 0.12rad 낮춤, 가슴보다 0.5 낮아 어깨가 솟는다. 가슴과 옆면이 겹치지 않게 0.01 넓다) + 목 */
+  box(W, 'ch', [-2.5, 4, 0], [2.5, 10, 7], fur('z', 1, bodyR(false)));
+  box(at(W, 0, 9.5, 1, -.12), 'rr', [-2.51, -5, -8], [2.51, 0, 0], fur('z', 2, bodyR(true)));
+  box(W, 'nk', [-2, 6.5, 6], [2, 10.5, 9], fur('z', 3, neckR));
+  /* 머리: 두개골 5×5×4, 주둥이 3×3×4(코끝으로 살짝 숙임) — 이마에서 주둥이로 2단 꺾인다. 아래턱은 벌어져 이빨이 보인다 */
+  box(W, 'sk', [-2.5, 7, 8], [2.5, 12, 12], fur('z', 4, skullR));
+  const sn = at(W, 0, 10, 12, .12); box(sn, 'sn', [-1.5, -3, 0], [1.5, 0, 4], fur('z', 5, snoutR));
+  const fang = (x, y) => (x === 0 || (x === 2 && y === 0) ? TEETH[y ? 3 : 5] : null); /* 0열(앞) 송곳니 2텍셀, 2열 이빨 1텍셀, 사이는 1텍셀 띄움 */
+  card(sn, 'tr', 4, 2, fang, 1.52, -4, 2, 0, PI / 2); card(sn, 'tl', 4, 2, (x, y, w) => fang(w - 1 - x, y), -1.52, -4, 2, 0, -PI / 2);
+  card(sn, 'tf', 3, 2, (x, y) => (x !== 1 ? TEETH[y ? 3 : 5] : null), 0, -4, 4.02);
+  box(at(W, 0, 7, 12, .3), 'jw', [-1.5, -1, 0], [1.5, 0, 3], fur('z', 6, jawR));
+  /* 귀: 두께 1인 상자(2×2) + 끝 1×1. 카드는 옆에서 보면 선으로 사라져서 상자로 짓는다. 뒤로 눕고 바깥으로 벌어진다. 앞면 안쪽 열은 귀 안 */
+  for (const s of [-1, 1]) {
+    const ea = at(W, s * 1.5, 12, 9.5, -.2, 0, -s * .15);
+    box(ea, s < 0 ? 'eL' : 'eR', [-1, -.5, -.5], [1, 1.5, .5], (f, x, y, fw) => (f === 'pz' && (s < 0 ? x === fw - 1 : x === 0) && y > 0 ? INEAR : f === 'py' || y === 0 ? DK[4] : F[f === 'nz' ? 4 : 5]));
+    box(ea, 'et', [s < 0 ? -1 : 0, 1.5, -.48], [s < 0 ? 0 : 1, 2.5, .48], (f) => DK[f === 'py' ? 4 : 3]);
+  }
+  /* 갈기: 목 양옆과 목 밑에 아래로 늘어진 카드. 뿌리는 몸 색, 끝은 밝다. 길이는 열마다 3~5 */
+  const ruff = (x, y, w, h) => { const L = h - 2 + Math.floor(hsh(x, 21) * 2.99); return y >= L ? null : y === L - 1 ? CR[5] : y === 0 ? F[4] : F[5 - (hsh(x * 7 + y, 22) < .3 ? 1 : 0)]; };
+  for (const s of [-1, 1]) card(W, 'rf', 4, 5, ruff, s * 2.55, 8.5, 8, 0, s * PI / 2, s * .12);
+  card(W, 'rt', 4, 3, (x, y, w, h) => (y >= h - (hsh(x, 23) < .5 ? 1 : 0) ? null : CR[y ? 4 : 5]), 0, 6, 9.6, .3);
+  /* 다리: 엉덩이 · 어깨 관절(게임이 rotation.x로 흔든다) 아래 마디 사슬, 끝에 발 */
+  const legs = [], paw = (end, key) => { box(end, key, [-1, -1, -.5], [1, 0, 2.5], pawR); };
+  for (const [x, z, front] of [[-1.4, 4.5, 1], [1.4, 4.5, 1], [-1.5, -4.5, 0], [1.5, -4.5, 0]]) {
+    const hip = at(W, x, front ? 6.5 : 7.6, z); legs.push(hip);
+    if (front) paw(limb(e, hip, k + 'lf', [[2, 5, 2, .2], [2, 4, 2, -.25]], legR(true)), 'pf');
+    else paw(limb(e, hip, k + 'lh', [[2, 4, 3, -.5], [2, 5, 2, 1.1], [2, 3, 2, -.65]], legR(false)), 'ph');
+  }
+  /* 꼬리: 엉덩이 뒤 위에서 뒤로 나와 처진다. 가운데 마디가 굵다(술) */
+  const Tl = at(W, 0, 8.2, -6.6); limb(e, at(Tl, 0, 0, 0, PI / 2 - .75), k + 'tl', [[2, 3, 2, 0], [3, 4, 3, -.3], [2, 2, 2, -.15]], tailR);
+  /* 발이 땅(y=0)에 닿게 올린다 */
+  W.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(W); W.position.y = -bb.min.y;
+  e.parts = { legs, Tl }; return g;
 }
 function wizardMesh(e) {
   const Rb = rampOf(0x2f4fb5), Hh = rampOf(0x5b2a86), K = rampOf(0xf1c9a5), B = rampOf(0xd8d8e4), Wd = rampOf(0x8a6a44), G_ = GOLD;
