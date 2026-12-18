@@ -206,3 +206,51 @@ export const SHOP = {
   rerollBase: 2, rerollStep: 1, waveBonus: 4,
   augPrice: (c) => (c.key.startsWith('new-') ? 6 : c.key.startsWith('up-') ? 5 : c.key.startsWith('ally-') ? 7 : 4),
 };
+
+/**
+ * B: 마법서 격자(백팩식). 판마다 BOOK.w×BOOK.h 칸의 마법서에 룬과 보석을 놓는다.
+ * 룬은 마법 하나다. 마법서에 놓인 룬만 쓸 수 있고, 같은 룬을 또 사면 단계가 오른다(합치기).
+ * 보석은 변을 맞대고 붙은 룬의 마법을 바꾼다: apply(m, lv, kind)에서 m을 고친다.
+ *   m: mul(피해 곱) · rMul(범위 곱) · costMul(마나 곱) · chainAdd(번개 옮김 수) · split(화염구 나뉨 수) · add.burn/add.chill(맞은 적에게 붙는 상태)
+ * global(r, lv)은 붙지 않아도 되는 효과(r.maxManaAdd). 보석은 2단계까지 합칠 수 있다.
+ * shape는 칸 좌표 목록이고, 놓을 때 90도씩 돌릴 수 있다.
+ */
+export const BOOK = { w: 4, h: 4, gemMax: 2 };
+export const RUNES = {
+  fire: { shape: [[0, 0], [1, 0]], price: 6 },
+  zap: { shape: [[0, 0], [0, 1]], price: 7 },
+  frost: { shape: [[0, 0]], price: 7 },
+  earth: { shape: [[0, 0], [1, 0]], price: 5 },
+};
+export const GEMS = {
+  amp: { name: '증폭석', shape: [[0, 0]], price: 6, col: '#ff6a8a', desc: '붙은 마법 피해 ×1.3 (2단계 ×1.6)',
+    art: ['....#....', '...###...', '..#hhh#..', '.#hh#hh#.', '#hh###hh#', '.#hh#hh#.', '..#hhh#..', '...###...', '....#....'],
+    apply: (m, lv) => { m.mul *= lv > 1 ? 1.6 : 1.3; } },
+  split: { name: '분열석', shape: [[0, 0], [1, 0], [0, 1]], price: 8, col: '#ff9a4a', desc: '붙은 화염구가 셋으로 나뉘어 날아간다, 하나에 70% (2단계 다섯)',
+    art: ['#.......#', '.#.....#.', '..#...#..', '...#.#...', '....#....', '....#....', '...###...', '..#hhh#..', '...###...'],
+    apply: (m, lv, k) => { if (k === 'fire') m.split = lv > 1 ? 5 : 3; } },
+  wide: { name: '확산석', shape: [[0, 0], [1, 0]], price: 6, col: '#ffd27a', desc: '붙은 마법 범위 +30% (2단계 +60%)',
+    art: ['.........', '#.......#', '##.....##', '###.#.###', '#########', '###.#.###', '##.....##', '#.......#', '.........'],
+    apply: (m, lv) => { m.rMul *= lv > 1 ? 1.6 : 1.3; } },
+  thrift: { name: '절약석', shape: [[0, 0]], price: 5, col: '#7ab0ff', desc: '붙은 마법 마나 -25% (2단계 -45%)',
+    art: ['....#....', '...###...', '..#hhh#..', '.#hhhhh#.', '.#hhhhh#.', '.#hhhhh#.', '..#hhh#..', '...###...', '.........'],
+    apply: (m, lv) => { m.costMul *= lv > 1 ? 0.55 : 0.75; } },
+  ember: { name: '불씨석', shape: [[0, 0]], price: 6, col: '#ff7a2f', desc: '붙은 마법에 맞은 적이 불탄다 (과부하 재료)',
+    art: ['....#....', '...##....', '...#h#...', '..#hh#...', '..#hhh#..', '.#hhhhh#.', '.#hh#hh#.', '..#####..', '.........'],
+    apply: (m) => { m.add.burn = 1; } },
+  rime: { name: '서리석', shape: [[0, 0]], price: 6, col: '#9be8ff', desc: '붙은 마법에 맞은 적이 2초 느려진다 (증기·초전도 재료)',
+    art: ['....#....', '.#..#..#.', '..#.#.#..', '...###...', '#########', '...###...', '..#.#.#..', '.#..#..#.', '....#....'],
+    apply: (m) => { m.add.chill = 1; } },
+  conduct: { name: '전도석', shape: [[0, 0], [0, 1]], price: 6, col: '#7fe7ff', desc: '붙은 번개가 2번 더 옮겨 간다 (2단계 4번)',
+    art: ['.....##..', '....##...', '...##....', '..######.', '.....##..', '....##...', '...##....', '..##.....', '.........'],
+    apply: (m, lv, k) => { if (k === 'zap') m.chainAdd += lv > 1 ? 4 : 2; } },
+  well: { name: '마나 샘물', shape: [[0, 0], [1, 0], [0, 1], [1, 1]], price: 5, col: '#4b8bff', desc: '최대 마나 +30 (2단계 +60). 붙지 않아도 된다',
+    art: ['.........', '..#####..', '.#hhhhh#.', '#hh#hhhh#', '#hhhhhhh#', '#hhhh#hh#', '.#hhhhh#.', '..#####..', '.........'],
+    global: (r, lv) => { r.maxManaAdd += lv > 1 ? 60 : 30; } },
+};
+/** 성장 방식(판 안). 설정 창에서 고르고, 다음 판부터 적용된다. */
+export const LOOPS = [
+  { id: 'relic', name: '유물 줄' },
+  { id: 'book', name: '마법서' },
+];
+SHOP.bookOffers = 3;
