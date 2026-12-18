@@ -33,7 +33,7 @@ export function startNight(G) {
   run.night = G.C.CHAPTERS[0].night(run.M, run.day, run.weak); run.weak = false; run.mode = 'defense'; run.wave = -1; run.queue = []; G.unit.enemyHpMul = run.night.hpMul;
   newWorld(G, 'village'); fillMana(G); setPhase(G, 'fight');
   emit(G.E, 'notice', { id: 'night', day: run.day, boss: run.night.boss });
-  G.timers.push({ t: 0.9, fn: () => { if (G.run === run && run.wave < 0) startWave(G, 0); } });
+  const night = run.night; G.timers.push({ t: 0.9, fn: () => { if (G.run === run && run.night === night && run.mode === 'defense' && run.wave < 0) startWave(G, 0); } });
 }
 export function startWave(G, i) {
   const run = G.run, R = G.rand; run.wave = i; setPhase(G, 'fight'); startWaveCount(G.score);

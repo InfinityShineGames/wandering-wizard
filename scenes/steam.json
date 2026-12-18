@@ -1,0 +1,224 @@
+{
+ "why": "처음 기대값: 1단계 JS 엔진(2026-12-18, stage1)에서 뽑음 — 2단계 Rust 엔진이 맞출 기준",
+ "desc": "증기: 느린 늑대에게 화염구 → 반응(×1.6), 느림이 풀리고 불이 붙는다",
+ "seed": 7,
+ "meta": {
+  "gold": 0,
+  "lv": {},
+  "unl": {
+   "zap": true,
+   "frost": true
+  },
+  "done": 0,
+  "equip": [
+   "oakstaff",
+   "stormglove"
+  ],
+  "load": {
+   "spells": {
+    "n": "frost",
+    "e": "zap",
+    "s": null,
+    "w": "fire"
+   },
+   "ally": null,
+   "equip": {
+    "n": null,
+    "e": "stormglove",
+    "s": null,
+    "w": "oakstaff"
+   }
+  }
+ },
+ "start": [
+  {
+   "cmd": "start",
+   "mission": 0
+  },
+  {
+   "cmd": "debug",
+   "op": "spawn",
+   "kind": "wolf",
+   "x": 22.5,
+   "z": 23.4,
+   "hp": 500,
+   "slow": 3
+  }
+ ],
+ "inputs": [
+  {
+   "tick": 0,
+   "control": {
+    "aim": {
+     "x": 22.5,
+     "z": 23.4,
+     "k": 4093,
+     "wall": false
+    },
+    "press": true,
+    "first": true,
+    "down": {
+     "x": 22.5,
+     "z": 23.4,
+     "k": 4093,
+     "wall": false
+    },
+    "mode": "cast",
+    "armed": 2,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  },
+  {
+   "tick": 0,
+   "control": {
+    "aim": null,
+    "press": false,
+    "first": false,
+    "mode": null,
+    "armed": -1,
+    "move": [
+     0,
+     0
+    ],
+    "wait": true
+   }
+  }
+ ],
+ "until": 20,
+ "record": [
+  "cast",
+  "ball",
+  "explode",
+  "reaction",
+  "dmg",
+  "notice"
+ ],
+ "expect": [
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "night",
+   "day": 1,
+   "boss": false
+  },
+  {
+   "t": "ball",
+   "tick": 0,
+   "id": 1
+  },
+  {
+   "t": "cast",
+   "tick": 0,
+   "spell": "fire"
+  },
+  {
+   "t": "explode",
+   "tick": 1,
+   "x": 22.5,
+   "z": 22.975,
+   "y": 1.168,
+   "r": 2.2
+  },
+  {
+   "t": "dmg",
+   "tick": 1,
+   "id": 1,
+   "x": 22.5,
+   "z": 22.5,
+   "v": 11.577,
+   "mul": 1,
+   "who": "wiz"
+  },
+  {
+   "t": "dmg",
+   "tick": 1,
+   "id": 4,
+   "x": 20.207,
+   "z": 22.89,
+   "v": 15.2,
+   "mul": 1,
+   "who": "ally"
+  },
+  {
+   "t": "dmg",
+   "tick": 1,
+   "id": 6,
+   "x": 23.114,
+   "z": 23.849,
+   "v": 26.935,
+   "mul": 1,
+   "who": "ally"
+  },
+  {
+   "t": "reaction",
+   "tick": 1,
+   "id": "steam",
+   "x": 22.518,
+   "z": 23.418
+  },
+  {
+   "t": "dmg",
+   "tick": 1,
+   "id": 8,
+   "x": 22.518,
+   "z": 23.418,
+   "v": 53.453,
+   "mul": 1.6,
+   "who": "enemy"
+  },
+  {
+   "t": "dmg",
+   "tick": 2,
+   "id": 4,
+   "x": 20.207,
+   "z": 22.89,
+   "v": 2.5,
+   "mul": 1,
+   "who": "ally"
+  },
+  {
+   "t": "dmg",
+   "tick": 2,
+   "id": 6,
+   "x": 23.114,
+   "z": 23.849,
+   "v": 2.5,
+   "mul": 1,
+   "who": "ally"
+  },
+  {
+   "t": "dmg",
+   "tick": 2,
+   "id": 8,
+   "x": 22.518,
+   "z": 23.418,
+   "v": 2.5,
+   "mul": 1,
+   "who": "enemy"
+  },
+  {
+   "t": "dmg",
+   "tick": 18,
+   "id": 8,
+   "x": 23.029,
+   "z": 24.052,
+   "v": 14.234,
+   "mul": 1,
+   "who": "enemy"
+  },
+  {
+   "t": "dmg",
+   "tick": 19,
+   "id": 6,
+   "x": 23.768,
+   "z": 24.43,
+   "v": 9.342,
+   "mul": 1,
+   "who": "ally"
+  }
+ ]
+}

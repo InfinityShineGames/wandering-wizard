@@ -1,0 +1,255 @@
+{
+ "why": "처음 기대값: 1단계 JS 엔진(2026-12-18, stage1)에서 뽑음 — 2단계 Rust 엔진이 맞출 기준",
+ "desc": "흐름 경로: 왼쪽 자리 → 위력 젬(◀) → 연발 룬(★위력 칸), 오른쪽 자리 → 절약 젬 → 연쇄 룬 2단계(★전도 칸), 위 자리 → 불씨 룬 — 마법마다 고침 값 · 마나",
+ "seed": 1,
+ "meta": {
+  "gold": 0,
+  "lv": {},
+  "unl": {
+   "zap": true,
+   "frost": true
+  },
+  "done": 0,
+  "equip": [
+   "oakstaff",
+   "stormglove"
+  ],
+  "load": {
+   "spells": {
+    "n": "frost",
+    "e": "zap",
+    "s": null,
+    "w": "fire"
+   },
+   "ally": null,
+   "equip": {
+    "n": null,
+    "e": "stormglove",
+    "s": null,
+    "w": "oakstaff"
+   }
+  }
+ },
+ "start": [
+  {
+   "cmd": "start",
+   "mission": 0
+  },
+  {
+   "cmd": "debug",
+   "op": "place",
+   "type": "gem",
+   "key": "power",
+   "x": 0,
+   "y": 2,
+   "rot": 2
+  },
+  {
+   "cmd": "debug",
+   "op": "place",
+   "type": "rune",
+   "key": "split",
+   "x": -2,
+   "y": 2,
+   "rot": 2
+  },
+  {
+   "cmd": "debug",
+   "op": "place",
+   "type": "gem",
+   "key": "thrift",
+   "x": 4,
+   "y": 2,
+   "rot": 0
+  },
+  {
+   "cmd": "debug",
+   "op": "place",
+   "type": "rune",
+   "key": "conduct",
+   "x": 5,
+   "y": 2,
+   "rot": 1,
+   "lv": 2
+  },
+  {
+   "cmd": "debug",
+   "op": "place",
+   "type": "rune",
+   "key": "ember",
+   "x": 2,
+   "y": 0,
+   "rot": 3
+  }
+ ],
+ "inputs": [
+  {
+   "tick": 0,
+   "observe": "full.board.mods"
+  },
+  {
+   "tick": 0,
+   "observe": "full.board.paths"
+  },
+  {
+   "tick": 0,
+   "observe": "full.board.costs"
+  }
+ ],
+ "until": 0,
+ "record": [
+  "notice"
+ ],
+ "expect": [
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "night",
+   "day": 1,
+   "boss": false
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.board.mods",
+   "value": {
+    "frost": {
+     "mul": 1,
+     "rMul": 1,
+     "costMul": 1,
+     "chainAdd": 0,
+     "split": 0,
+     "echo": 0,
+     "add": {
+      "burn": 1
+     }
+    },
+    "zap": {
+     "mul": 1,
+     "rMul": 1,
+     "costMul": 0.75,
+     "chainAdd": 5,
+     "split": 0,
+     "echo": 0,
+     "add": {}
+    },
+    "fire": {
+     "mul": 1.32,
+     "rMul": 1,
+     "costMul": 1,
+     "chainAdd": 0,
+     "split": 3,
+     "echo": 0,
+     "add": {}
+    }
+   }
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.board.paths",
+   "value": {
+    "n": {
+     "spell": "frost",
+     "pieces": [
+      5
+     ],
+     "sps": [],
+     "pts": [
+      [
+       2,
+       1
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       2,
+       -1,
+       1
+      ]
+     ]
+    },
+    "e": {
+     "spell": "zap",
+     "pieces": [
+      3,
+      4
+     ],
+     "sps": [
+      [
+       4,
+       "chain"
+      ]
+     ],
+     "pts": [
+      [
+       3,
+       2
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       5,
+       2
+      ],
+      [
+       5,
+       3,
+       1
+      ]
+     ]
+    },
+    "w": {
+     "spell": "fire",
+     "pieces": [
+      1,
+      2
+     ],
+     "sps": [
+      [
+       2,
+       "pow"
+      ]
+     ],
+     "pts": [
+      [
+       1,
+       2
+      ],
+      [
+       0,
+       2
+      ],
+      [
+       -1,
+       2
+      ],
+      [
+       -2,
+       2
+      ],
+      [
+       -3,
+       2,
+       1
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.board.costs",
+   "value": {
+    "frost": 22,
+    "zap": 21,
+    "fire": 18
+   }
+  }
+ ]
+}
