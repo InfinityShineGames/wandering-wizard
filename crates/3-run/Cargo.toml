@@ -18,3 +18,8 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# preserve_order: 데이터만 바꾸는 시험(tests/data_variants.rs)이 사본을 JSON 값으로 고쳐 다시 글자로 쓸 때 키 차례(파일 차례 — 유물 · 조각 목록의 차례가
+# 난수로 고르는 결과를 정한다)를 지킨다. 4-server와 함께 빌드할 때는 이미 켜져 있다.
+serde_json = { workspace = true, features = ["preserve_order"] }
