@@ -173,7 +173,7 @@ function snap(G) {
 function debug(G, c) {
   const run = G.run, killAll = () => { for (const e of G.A.list) if (isEnemy(e)) e.dead = true; if (run) run.queue = []; };
   switch (c.op) {
-    case 'shop': killAll(); offerPick(G); if (c.purse != null) setPurse(G.score, c.purse); if (c.offers) run.offers = c.offers.map((o) => ({ ...o })); G.dirty.screen = true; break;
+    case 'shop': killAll(); if (c.purse != null) setPurse(G.score, c.purse); offerPick(G); if (c.offers) run.offers = c.offers.map((o) => ({ ...o })); G.dirty.screen = true; break;
     case 'purse': setPurse(G.score, c.v); G.dirty.screen = true; break;
     case 'spawn_near': { const p = G.player; for (let i = 0; i < (c.n || 1); i++) { const a = spawnUnit(G, c.kind, p.x + 2 + i * 0.6, p.z + 1.5, null, true); if (c.hp) a.maxhp = a.hp = c.hp; } break; }
     case 'spawn': { const a = spawnUnit(G, c.kind, c.x, c.z, null, true); if (c.hp) a.maxhp = a.hp = c.hp; if (c.burn) a.st = { burn: c.burn, dps: c.dps || G.C.BURN.dps }; if (c.slow) a.slow = c.slow; if (c.collide) collide(G.grid, a); break; }

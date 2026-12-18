@@ -1,0 +1,258 @@
+{
+ "why": "처음 기대값: 1단계 JS 엔진(2026-12-18, stage1)에서 뽑음 — 2단계 Rust 엔진이 맞출 기준",
+ "desc": "상점 합치기: 위력 젬을 사서 놓고 한 번 더 사면 2단계로 합쳐지고, 연발 룬은 손에 든 뒤 돌려 놓는다",
+ "seed": 5,
+ "meta": {
+  "gold": 0,
+  "lv": {},
+  "unl": {
+   "zap": true,
+   "frost": true
+  },
+  "done": 0,
+  "equip": [
+   "oakstaff",
+   "stormglove"
+  ],
+  "load": {
+   "spells": {
+    "n": "frost",
+    "e": "zap",
+    "s": null,
+    "w": "fire"
+   },
+   "ally": null,
+   "equip": {
+    "n": null,
+    "e": "stormglove",
+    "s": null,
+    "w": "oakstaff"
+   }
+  }
+ },
+ "start": [
+  {
+   "cmd": "start",
+   "mission": 0
+  },
+  {
+   "cmd": "debug",
+   "op": "shop",
+   "purse": 30,
+   "offers": [
+    {
+     "type": "gem",
+     "key": "power",
+     "price": 4
+    },
+    {
+     "type": "gem",
+     "key": "power",
+     "price": 4
+    },
+    {
+     "type": "rune",
+     "key": "split",
+     "price": 8
+    }
+   ]
+  }
+ ],
+ "inputs": [
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "offer",
+    "i": 0
+   }
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "board_place",
+    "x": 0,
+    "y": 2
+   }
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "offer",
+    "i": 1
+   }
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "offer",
+    "i": 2
+   }
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "board_place",
+    "x": 0,
+    "y": 3
+   }
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "board_rotate"
+   }
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "board_rotate"
+   }
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "board_place",
+    "x": -2,
+    "y": 2
+   }
+  },
+  {
+   "tick": 0,
+   "observe": "full.board.pieces"
+  },
+  {
+   "tick": 0,
+   "observe": "full.screen.purse"
+  },
+  {
+   "tick": 0,
+   "observe": "full.board.mods.fire"
+  }
+ ],
+ "until": 0,
+ "record": [
+  "merged",
+  "bought",
+  "placed",
+  "notice",
+  "interest"
+ ],
+ "expect": [
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "night",
+   "day": 1,
+   "boss": false
+  },
+  {
+   "t": "bought",
+   "tick": 0,
+   "type": "gem",
+   "key": "power"
+  },
+  {
+   "t": "placed",
+   "tick": 0,
+   "uid": 1
+  },
+  {
+   "t": "merged",
+   "tick": 0,
+   "type": "gem",
+   "key": "power",
+   "lv": 2
+  },
+  {
+   "t": "bought",
+   "tick": 0,
+   "type": "gem",
+   "key": "power"
+  },
+  {
+   "t": "bought",
+   "tick": 0,
+   "type": "rune",
+   "key": "split"
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "no_fit"
+  },
+  {
+   "t": "placed",
+   "tick": 0,
+   "uid": 2
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.board.pieces",
+   "value": [
+    {
+     "uid": 1,
+     "type": "gem",
+     "key": "power",
+     "lv": 2,
+     "x": 0,
+     "y": 2,
+     "rot": 0,
+     "cells": [
+      [
+       0,
+       2
+      ]
+     ],
+     "out": [
+      0,
+      2
+     ]
+    },
+    {
+     "uid": 2,
+     "type": "rune",
+     "key": "split",
+     "lv": 1,
+     "x": -2,
+     "y": 2,
+     "rot": 2,
+     "cells": [
+      [
+       -1,
+       2
+      ],
+      [
+       -2,
+       2
+      ]
+     ],
+     "out": [
+      -2,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.screen.purse",
+   "value": 18
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.board.mods.fire",
+   "value": {
+    "mul": 1.2,
+    "rMul": 1,
+    "costMul": 1,
+    "chainAdd": 0,
+    "split": 0,
+    "echo": 0,
+    "add": {}
+   }
+  }
+ ]
+}

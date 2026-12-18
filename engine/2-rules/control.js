@@ -1,6 +1,6 @@
 // 조작 — 뷰가 보내는 조작 상태(control 메시지)를 걷기 · 시전 · 쿨타임 대기 · 대지 이어 쌓기 · 시간 배율로 바꾼다.
 // 조작 상태: { aim: {x,z,k,wall}|null(가리킨 지점, 세계 좌표), mouse(마우스로 가리킴), press(누르는 중), first(지난번 이후 눌렀음),
-//   down: 누른 순간의 지점, mode: 'cast'|'move', armed(고른 마법 — order의 번호, 없으면 -1), move: [x, y](키보드 방향), wait(대기를 누르는 중) }
+//   down · downMode · downArmed: 누른 순간의 지점 · 방식 · 고른 마법(짧은 탭이 다음 처리 전에 끝나도 놓치지 않게), mode: 'cast'|'move', armed(고른 마법 — order의 번호, 없으면 -1), move: [x, y](키보드 방향), wait(대기를 누르는 중) }
 // 「가만히 있으면 세계가 멈춘다」: 현실 시간으로 도는 부분(control)이 시간 배율(ts)을 정하고, host가 그만큼 틱을 민다.
 import { S2 } from '../0-base/math.js';
 import { emit } from '../0-base/events.js';
@@ -10,14 +10,14 @@ import { go } from '../1-world/path.js';
 import { useSlot, endPress } from './spells.js';
 
 const IDLE = { aim: null, mouse: false, press: false, first: false, down: null, mode: null, armed: -1, move: [0, 0], wait: false };
-export function createControl() { return { ts: 0, moveT: 0, first: false, down: null, pressed: false, cur: { ...IDLE } }; }
+export function createControl() { return { ts: 0, moveT: 0, first: false, down: null, downMode: null, downArmed: -1, pressed: false, cur: { ...IDLE } }; }
 export function resetControl(K) { K.ts = 0; K.first = false; K.down = null; K.pressed = false; K.cur = { ...IDLE }; }
 export const timeScale = (K) => K.ts;
 function pressAct(G, K, dt) {
-  const c = K.cur, p = K.first ? (K.down || c.aim) : c.aim, pl = G.player;
+  const c = K.cur, p = K.first ? (K.down || c.aim) : c.aim, pl = G.player, mode = K.first ? K.downMode : c.mode, armed = K.first ? K.downArmed : c.armed;
   if (!(c.press || K.first) || !p || !alive(pl)) return;
-  if (c.mode === 'cast') { useSlot(G, p, K.first, c.armed); K.first = false; }
-  else if (c.mode === 'move') {
+  if (mode === 'cast') { useSlot(G, p, K.first, armed); K.first = false; }
+  else if (mode === 'move') {
     K.moveT -= dt;
     if (K.first || K.moveT <= 0) {
       const ok = !G.grid.blk[p.k] && p.x >= 0 && p.z >= 0 && p.x < WM && p.z < WM;
@@ -30,7 +30,8 @@ function pressAct(G, K, dt) {
 export function control(G, ctl, dt) {
   const K = G.ctl, W = G.wiz, pl = G.player;
   if (ctl) {
-    if (ctl.first) { K.first = true; K.down = ctl.down || ctl.aim; K.moveT = 0; W.castDone = false; }
+    if (ctl.first) { K.first = true; K.down = ctl.down || ctl.aim; K.downMode = ctl.downMode || ctl.mode; K.downArmed = ctl.downArmed ?? ctl.armed; K.moveT = 0; W.castDone = false; }
+    if (ctl.armed !== K.cur.armed) W.pend = null; // 다른 마법을 고르면 기다리던 시전은 버린다
     if (K.pressed && !ctl.press && !ctl.first) endPress(G);
     K.pressed = !!ctl.press; K.cur = { ...IDLE, ...ctl, first: false };
   }

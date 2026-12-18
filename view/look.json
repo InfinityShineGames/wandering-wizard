@@ -559,5 +559,32 @@
     "c1": "#ffe2b8"
    }
   }
+ },
+ "labels": {
+  "_doc": "개체 머리 위 글(엔진이 보내는 상태 이름 → 글 · 색)",
+  "flee": {
+   "text": "도망",
+   "col": "#ffd84a"
+  },
+  "retreat": {
+   "text": "후퇴",
+   "col": "#cfc8bd"
+  },
+  "fight": {
+   "text": "반격",
+   "col": "#ff6a4d"
+  },
+  "cornered": {
+   "text": "궁지",
+   "col": "#ff6a4d"
+  },
+  "stun": {
+   "text": "기절",
+   "col": "#ff6a4d"
+  },
+  "windup": {
+   "text": "!",
+   "col": "#ff6a4d"
+  }
  }
 }

@@ -1,0 +1,543 @@
+{
+ "why": "처음 기대값: 1단계 JS 엔진(2026-12-18, stage1)에서 뽑음 — 2단계 Rust 엔진이 맞출 기준",
+ "desc": "밤 웨이브 수: 돌다리 마을(lv 3, 멧돼지) 1~5일 — 웨이브 수 · 적 수 · 마지막 밤 우두머리, 결과 화면의 다음 밤 미리보기",
+ "seed": 3,
+ "meta": {
+  "gold": 0,
+  "lv": {},
+  "unl": {
+   "zap": true,
+   "frost": true
+  },
+  "done": 0,
+  "equip": [
+   "oakstaff",
+   "stormglove"
+  ],
+  "load": {
+   "spells": {
+    "n": "frost",
+    "e": "zap",
+    "s": null,
+    "w": "fire"
+   },
+   "ally": null,
+   "equip": {
+    "n": null,
+    "e": "stormglove",
+    "s": null,
+    "w": "oakstaff"
+   }
+  }
+ },
+ "start": [
+  {
+   "cmd": "start",
+   "mission": 2
+  }
+ ],
+ "inputs": [
+  {
+   "tick": 0,
+   "observe": "state.run.night"
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "debug",
+    "op": "night_end"
+   }
+  },
+  {
+   "tick": 0,
+   "observe": "full.screen.preview"
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "activity",
+    "id": "rest"
+   }
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "shop_next"
+   }
+  },
+  {
+   "tick": 0,
+   "observe": "state.run.night"
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "debug",
+    "op": "night_end"
+   }
+  },
+  {
+   "tick": 0,
+   "observe": "full.screen.preview"
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "activity",
+    "id": "rest"
+   }
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "shop_next"
+   }
+  },
+  {
+   "tick": 0,
+   "observe": "state.run.night"
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "debug",
+    "op": "night_end"
+   }
+  },
+  {
+   "tick": 0,
+   "observe": "full.screen.preview"
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "activity",
+    "id": "rest"
+   }
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "shop_next"
+   }
+  },
+  {
+   "tick": 0,
+   "observe": "state.run.night"
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "debug",
+    "op": "night_end"
+   }
+  },
+  {
+   "tick": 0,
+   "observe": "full.screen.preview"
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "activity",
+    "id": "rest"
+   }
+  },
+  {
+   "tick": 0,
+   "command": {
+    "cmd": "shop_next"
+   }
+  },
+  {
+   "tick": 0,
+   "observe": "state.run.night"
+  }
+ ],
+ "until": 0,
+ "record": [
+  "notice",
+  "day_end"
+ ],
+ "expect": [
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "night",
+   "day": 1,
+   "boss": false
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "state.run.night",
+   "value": {
+    "waves": [
+     {
+      "list": [
+       [
+        "wolf",
+        6
+       ]
+      ],
+      "from": "e"
+     },
+     {
+      "list": [
+       [
+        "wolf",
+        8
+       ]
+      ],
+      "from": "s"
+     }
+    ],
+    "hpMul": 1.12,
+    "boss": false
+   }
+  },
+  {
+   "t": "day_end",
+   "tick": 0,
+   "day": 1
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.screen.preview",
+   "value": {
+    "day": 2,
+    "waves": 2,
+    "totals": [
+     [
+      "wolf",
+      16
+     ],
+     [
+      "boar",
+      1
+     ]
+    ],
+    "boss": false,
+    "last": false
+   }
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "rested"
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "night",
+   "day": 2,
+   "boss": false
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "state.run.night",
+   "value": {
+    "waves": [
+     {
+      "list": [
+       [
+        "wolf",
+        7
+       ]
+      ],
+      "from": "s"
+     },
+     {
+      "list": [
+       [
+        "wolf",
+        9
+       ],
+       [
+        "boar",
+        1
+       ]
+      ],
+      "from": "w"
+     }
+    ],
+    "hpMul": 1.16,
+    "boss": false
+   }
+  },
+  {
+   "t": "day_end",
+   "tick": 0,
+   "day": 2
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.screen.preview",
+   "value": {
+    "day": 3,
+    "waves": 3,
+    "totals": [
+     [
+      "wolf",
+      30
+     ],
+     [
+      "boar",
+      6
+     ]
+    ],
+    "boss": false,
+    "last": false
+   }
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "rested"
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "night",
+   "day": 3,
+   "boss": false
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "state.run.night",
+   "value": {
+    "waves": [
+     {
+      "list": [
+       [
+        "wolf",
+        8
+       ],
+       [
+        "boar",
+        1
+       ]
+      ],
+      "from": "w"
+     },
+     {
+      "list": [
+       [
+        "wolf",
+        10
+       ],
+       [
+        "boar",
+        2
+       ]
+      ],
+      "from": "n"
+     },
+     {
+      "list": [
+       [
+        "wolf",
+        12
+       ],
+       [
+        "boar",
+        3
+       ]
+      ],
+      "from": "e"
+     }
+    ],
+    "hpMul": 1.2,
+    "boss": false
+   }
+  },
+  {
+   "t": "day_end",
+   "tick": 0,
+   "day": 3
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.screen.preview",
+   "value": {
+    "day": 4,
+    "waves": 3,
+    "totals": [
+     [
+      "wolf",
+      33
+     ],
+     [
+      "boar",
+      6
+     ]
+    ],
+    "boss": false,
+    "last": false
+   }
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "rested"
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "night",
+   "day": 4,
+   "boss": false
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "state.run.night",
+   "value": {
+    "waves": [
+     {
+      "list": [
+       [
+        "wolf",
+        9
+       ],
+       [
+        "boar",
+        1
+       ]
+      ],
+      "from": "n"
+     },
+     {
+      "list": [
+       [
+        "wolf",
+        11
+       ],
+       [
+        "boar",
+        2
+       ]
+      ],
+      "from": "e"
+     },
+     {
+      "list": [
+       [
+        "wolf",
+        13
+       ],
+       [
+        "boar",
+        3
+       ]
+      ],
+      "from": "s"
+     }
+    ],
+    "hpMul": 1.24,
+    "boss": false
+   }
+  },
+  {
+   "t": "day_end",
+   "tick": 0,
+   "day": 4
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "full.screen.preview",
+   "value": {
+    "day": 5,
+    "waves": 3,
+    "totals": [
+     [
+      "wolf",
+      36
+     ],
+     [
+      "boar",
+      6
+     ],
+     [
+      "alpha",
+      1
+     ]
+    ],
+    "boss": true,
+    "last": true
+   }
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "rested"
+  },
+  {
+   "t": "notice",
+   "tick": 0,
+   "id": "night",
+   "day": 5,
+   "boss": true
+  },
+  {
+   "t": "observe",
+   "tick": 0,
+   "what": "state.run.night",
+   "value": {
+    "waves": [
+     {
+      "list": [
+       [
+        "wolf",
+        10
+       ],
+       [
+        "boar",
+        1
+       ]
+      ],
+      "from": "e"
+     },
+     {
+      "list": [
+       [
+        "wolf",
+        12
+       ],
+       [
+        "boar",
+        2
+       ]
+      ],
+      "from": "s"
+     },
+     {
+      "list": [
+       [
+        "wolf",
+        14
+       ],
+       [
+        "boar",
+        3
+       ],
+       [
+        "alpha",
+        1
+       ]
+      ],
+      "from": "w"
+     }
+    ],
+    "hpMul": 1.28,
+    "boss": true
+   }
+  }
+ ]
+}

@@ -33,7 +33,7 @@ export function startNight(G) {
   run.night = G.C.CHAPTERS[0].night(run.M, run.day, run.weak); run.weak = false; run.mode = 'defense'; run.wave = -1; run.queue = []; G.unit.enemyHpMul = run.night.hpMul;
   newWorld(G, 'village'); fillMana(G); setPhase(G, 'fight');
   emit(G.E, 'notice', { id: 'night', day: run.day, boss: run.night.boss });
-  G.timers.push({ t: 0.9, fn: () => { if (G.run === run && run.wave < 0) startWave(G, 0); } });
+  const night = run.night; G.timers.push({ t: 0.9, fn: () => { if (G.run === run && run.night === night && run.mode === 'defense' && run.wave < 0) startWave(G, 0); } });
 }
 export function startWave(G, i) {
   const run = G.run, R = G.rand; run.wave = i; setPhase(G, 'fight'); startWaveCount(G.score);
@@ -61,4 +61,5 @@ export function nightEnd(G) {
   if (run.day >= run.M.days) { endRun(G, true); return; }
   showDayEnd(G);
 }
-export function setPhase(G, ph) { G.run.phase = ph; G.dirty.screen = true; if (ph === 'fight') G.userPause = false; }
+/** 화면 단계를 바꾼다. 싸움으로 들어올 때만 멈춤 창 상태를 푼다(이미 싸우는 중이면 그대로 — 하는 법 창을 연 채 첫 웨이브가 열려도 멈춰 있게) */
+export function setPhase(G, ph) { if (ph === 'fight' && G.run.phase !== 'fight') G.userPause = false; G.run.phase = ph; G.dirty.screen = true; }

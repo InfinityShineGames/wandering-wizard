@@ -107,9 +107,9 @@ export function boardView(C, B) {
   const piece = (q) => ({ uid: q.uid, type: q.type, key: q.key, lv: q.lv, x: q.x, y: q.y, rot: q.rot || 0, cells: cellsOf(C, q), out: outCell(C, q) });
   const paths = {};
   for (const s of SIDE_KEYS) { const id = B.slots[s]; if (!id) continue; const { pts } = flowTrace(C, B, s), P = B.paths[id]; paths[s] = { spell: id, pieces: P ? P.pieces.map((q) => q.uid) : [], sps: P ? P.sps.map(([q, sp]) => [q.uid, sp]) : [], pts }; }
-  const costs = {}; for (const id of B.order) costs[id] = spellCost(C, B, id);
+  const costs = {}, stats = {}; for (const id of B.order) { costs[id] = spellCost(C, B, id); stats[id] = C.SPELLS[id].stats(B.levels[id] || 1); }
   return { cells: B.cells ? [...B.cells.values()] : [], bb: B.bb, slots: { ...B.slots }, equip: { ...B.equip }, levels: { ...B.levels }, order: [...B.order],
     pieces: B.pieces.map(piece), bag: B.bag.map((q) => ({ uid: q.uid, type: q.type, key: q.key, lv: q.lv, rot: q.rot || 0, shape: shapeOf(C, q) })),
     hand: B.hand ? { uid: B.hand.uid, type: B.hand.type, key: B.hand.key, lv: B.hand.lv, rot: B.hand.rot || 0, shape: shapeOf(C, B.hand) } : null,
-    mods: JSON.parse(JSON.stringify(B.mods)), paths, costs };
+    mods: JSON.parse(JSON.stringify(B.mods)), paths, costs, stats };
 }

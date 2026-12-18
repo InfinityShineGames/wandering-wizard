@@ -28,7 +28,7 @@ export function relicApi(G) {
 /** 의뢰 mi를 시작한다: 장착(마법 네 쪽 · 동료 · 장비)으로 판을 짓고 첫날 밤 */
 export function startRun(G, mi) {
   const C = G.C, m = G.meta, M = missions(C)[mi], L = m.load; if (!M) return;
-  G.run = { mi, M, day: 1, night: null, mode: 'defense', wave: -1, phase: 'fight', queue: [], spawnT: 0, hpK: 1, hp: null,
+  G.run = { mi, M, day: 1, night: null, mode: 'defense', wave: -1, phase: 'start', queue: [], spawnT: 0, hpK: 1, hp: null,
     ally: L.ally && m.unl[L.ally] ? { kind: L.ally, lv: 1 } : null, offers: null, rerollCost: C.SHOP.rerollBase, cards: [], villagers: M.villagers,
     weak: false, relicBonus: 0, found: [], freeLeft: -1, shopKind: 'wave', relOffer: null, foundId: null, over: null };
   const slots = {}, levels = {}, order = [];
