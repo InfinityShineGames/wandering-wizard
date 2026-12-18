@@ -1,0 +1,31 @@
+{
+ "allies": {
+  "villager": {
+   "name": "마을 사람",
+   "hp": 50,
+   "rig": "human",
+   "ai": "villager"
+  },
+  "archer": {
+   "name": "궁수",
+   "hp": 55,
+   "atk": 12,
+   "range": 9,
+   "speed": 2.6,
+   "rig": "human",
+   "ai": "archer",
+   "unlock": 150,
+   "desc": "거리를 두고 활을 쏜다"
+  },
+  "knight": {
+   "name": "기사",
+   "hp": 160,
+   "atk": 17,
+   "speed": 2.8,
+   "rig": "human",
+   "ai": "knight",
+   "unlock": 300,
+   "desc": "앞에 서서 적을 막는다. 적이 기사를 먼저 노린다"
+  }
+ }
+}

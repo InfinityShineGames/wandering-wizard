@@ -1,0 +1,49 @@
+{
+ "upgrades": [
+  {
+   "id": "hp",
+   "name": "마법사 체력",
+   "desc": "최대 체력 +15",
+   "max": 10,
+   "cost": "40+30*lv"
+  },
+  {
+   "id": "mana",
+   "name": "마나",
+   "desc": "최대 마나 +15",
+   "max": 10,
+   "cost": "40+30*lv"
+  },
+  {
+   "id": "regen",
+   "name": "마나 회복",
+   "desc": "마나 회복 +12%",
+   "max": 10,
+   "cost": "50+35*lv"
+  },
+  {
+   "id": "power",
+   "name": "마력",
+   "desc": "마법 피해 +8%",
+   "max": 10,
+   "cost": "60+40*lv"
+  },
+  {
+   "id": "town",
+   "name": "마을 사람",
+   "desc": "마을 사람 체력 +15%",
+   "max": 5,
+   "cost": "50+40*lv"
+  },
+  {
+   "id": "body",
+   "name": "몸 회로",
+   "desc": "몸 회로 칸 2개가 열린다",
+   "max": 6,
+   "cost": "80+50*lv"
+  }
+ ],
+ "start_equip": [
+  "oakstaff"
+ ]
+}

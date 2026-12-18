@@ -1,0 +1,241 @@
+{
+ "slots": 5,
+ "relics": {
+  "ember": {
+   "name": "불씨 반지",
+   "price": 6,
+   "desc": "불붙은 적에게 맞히는 마법 피해 +12",
+   "effects": [
+    {
+     "kind": "add",
+     "value": "12",
+     "when": "!tick && burning"
+    }
+   ]
+  },
+  "hunter": {
+   "name": "사냥꾼의 표식",
+   "price": 7,
+   "desc": "이번 웨이브에 쓰러뜨린 적마다 마법 피해 +2",
+   "effects": [
+    {
+     "kind": "add",
+     "value": "2*waveKills",
+     "when": "!tick && waveKills>0"
+    }
+   ]
+  },
+  "mason": {
+   "name": "석공의 망치",
+   "price": 6,
+   "desc": "돌 블록을 세울 때마다 다음 화염구 피해 +3 (쏘면 처음부터)",
+   "shape": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "effects": [
+    {
+     "kind": "add",
+     "value": "3*mason",
+     "when": "kind=='fire' && mason>0"
+    }
+   ]
+  },
+  "storm": {
+   "name": "폭풍 병",
+   "price": 8,
+   "desc": "과부하 피해 ×2",
+   "shape": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "effects": [
+    {
+     "kind": "mul",
+     "value": "2",
+     "when": "kind=='overload'"
+    }
+   ]
+  },
+  "frostheart": {
+   "name": "서리 심장",
+   "price": 8,
+   "desc": "느려진 적에게 맞히는 마법 피해 ×1.4",
+   "effects": [
+    {
+     "kind": "mul",
+     "value": "1.4",
+     "when": "chilled"
+    }
+   ]
+  },
+  "giant": {
+   "name": "거인 사냥꾼",
+   "price": 7,
+   "desc": "보스에게 맞히는 마법 피해 ×2",
+   "shape": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "effects": [
+    {
+     "kind": "mul",
+     "value": "2",
+     "when": "boss"
+    }
+   ]
+  },
+  "first": {
+   "name": "선제 일격",
+   "price": 7,
+   "desc": "체력이 가득한 적에게 맞히는 마법 피해 ×1.5",
+   "shape": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "effects": [
+    {
+     "kind": "mul",
+     "value": "1.5",
+     "when": "fullHp && !tick"
+    }
+   ]
+  },
+  "lantern": {
+   "name": "마을의 등불",
+   "price": 8,
+   "desc": "살아 있는 마을 사람 1명마다 마법 피해 ×1.05",
+   "shape": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "effects": [
+    {
+     "kind": "mul",
+     "value": "pow(1.05,villagers)",
+     "when": "villagers>0"
+    }
+   ]
+  },
+  "glass": {
+   "name": "유리 지팡이",
+   "price": 9,
+   "desc": "모든 마법 피해 ×1.5. 대신 마법사 최대 체력 -30%",
+   "shape": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     2,
+     0
+    ]
+   ],
+   "effects": [
+    {
+     "kind": "mul",
+     "value": "1.5"
+    },
+    {
+     "kind": "max_hp",
+     "value": "0.7"
+    }
+   ]
+  },
+  "chain": {
+   "name": "연쇄 부적",
+   "price": 7,
+   "desc": "번개가 옮겨 가도 피해가 줄지 않는다",
+   "shape": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "flag": "noFalloff",
+   "effects": []
+  },
+  "echo": {
+   "name": "메아리 불꽃",
+   "price": 8,
+   "desc": "화염구가 터지면 30% 확률로 같은 자리에서 절반 피해로 한 번 더",
+   "shape": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "flag": "echo",
+   "effects": []
+  },
+  "greed": {
+   "name": "탐욕의 주머니",
+   "price": 5,
+   "desc": "웨이브가 끝날 때 남은 이번 판 금화 5마다 +1 (최대 +5)",
+   "effects": [
+    {
+     "kind": "wave_gold",
+     "value": "min(5,floor(purse/5))"
+    }
+   ]
+  }
+ }
+}

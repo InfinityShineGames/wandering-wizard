@@ -1,0 +1,44 @@
+{
+ "reactions": [
+  {
+   "id": "overload",
+   "name": "과부하",
+   "on": "burn",
+   "by": "zap",
+   "kind": "blast",
+   "k": 0.8,
+   "r": 1.7,
+   "consume": true
+  },
+  {
+   "id": "steam",
+   "name": "증기",
+   "on": "chill",
+   "by": "fire",
+   "kind": "mult",
+   "k": 1.6,
+   "consume": true
+  },
+  {
+   "id": "super",
+   "name": "초전도",
+   "on": "chill",
+   "by": "zap",
+   "kind": "vuln",
+   "k": 1.5,
+   "t": 3,
+   "consume": false
+  }
+ ],
+ "status": {
+  "fire": {
+   "burn": {
+    "t": 3,
+    "dps": 5
+   }
+  },
+  "frost": {
+   "chill": {}
+  }
+ }
+}
