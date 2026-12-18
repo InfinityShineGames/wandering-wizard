@@ -1,0 +1,17 @@
+[package]
+name = "wiz-base"
+description = "0층(바탕) — 씨앗 난수 · 식 계산기 · 고정 틱 시계 · 수학 · 내용 데이터 읽기와 세울 때 검사"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "wiz_base"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,27 @@
+# 방랑 마법사 — Rust 엔진 작업공간(docs/ARCHITECTURE.md 1-9 · 3절)
+# 층마다 크레이트 하나: crates/<숫자-이름>. 아래 숫자의 크레이트에만 기댄다.
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "UNLICENSED"
+
+# 엔진 크레이트의 규칙 — 각 크레이트는 `[lints] workspace = true`로 받는다.
+[workspace.lints.rust]
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+# 주석 강제 — 모듈 · 함수마다 무엇을 하는지 적는다.
+missing_docs_in_private_items = "deny"
+# 결정성을 깨는 타입 · 함수(OS 시계 · 파일 · 순서 없는 순회) — 목록은 crates/clippy.toml.
+disallowed_types = "deny"
+disallowed_methods = "deny"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: JS의 Number 파싱과 같은 f64를 얻는다(기본 파서는 드물게 마지막 비트가 갈린다).
+# raw_value: 항목마다 따로 읽어 오류 위치(항목 이름)를 붙인다.
+serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
