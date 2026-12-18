@@ -140,7 +140,7 @@
 - 꼴: 시간은 초, 거리는 m, 확률은 0~1. `[기본, 폭]`은 기본 + 난수(0~1) × 폭. 칸마다 뜻은 파일의 `_doc`. 칸이 빠지거나 꼴이 틀리면 세울 때 멈춘다(기본값 없음 — JS `RULES_SHAPE` · Rust `wiz_base::data::rules`가 같은 모양).
 - 강화 식: `wizard.max_hp` · `max_mana` · `regen` · `power`, `units.town_hp`, `board.open`은 판 밖 강화 단계를 강화 이름(`meta.upgrades`의 id — hp · mana · regen · power · town · body)으로 읽는다. 판 밖(의뢰 전) 값은 모든 강화를 0으로 계산한 것.
 - 파는 값 식: `shop.piece_sell`(price, lv) · `shop.relic_sell`(price).
-- 칸(214개 · 값 241개): `wizard`(11 — 강화 식 · 빠르기 · 몸 · 마나 · 체력 회복 · 쓰러진 뒤) · `units`(13 — 데이터에 없는 칸의 값 `missing`, 적 빠르기 폭, 처음 판단, 마을 사람 배율 식과 마을 사람마다의 용기 · 공격력 · 걷기, 동료 단계 %, 부르는 폭) · `actors`(3 — 밀림 줄어듦 · 자람 · 사라짐) · `hit`(6) · `status`(3 — 불탐 간격 · 느림 배율 · 냉기 시간) · `missiles`(10 — 화염구 · 화살) · `spells`(33 — 공통 4, `fire` 14 · `zap` 7 · `earth` 8: 마법 종류마다) · `control`(3 — 시간 배율) · `ai`(95 — `wander` · `flee` · `hunt`와 판단 종류마다 `villager` · `melee` · `charge` · `archer` · `knight` · `den`) · `world`(13 — 씨앗 · 집 둘레 · 뒷문 너비 · 폐허 · 나무) · `night`(7 — 첫 웨이브 · 출현 · 나오는 자리 · 마법사 · 마을 사람 자리) · `offense`(7 — 마법사 · 굴 · 지키는 적 자리, 이긴 뒤 유물 후보 · 장비 확률) · `day`(5) · `load`(1) · `board`(2) · `shop`(2).
+- 칸(214개 · 값 241개): `wizard`(11 — 강화 식 · 빠르기 · 몸 · 마나 · 체력 회복 · 쓰러진 뒤) · `units`(12 — 적 빠르기 폭, 처음 판단, 마을 사람 배율 식과 마을 사람마다의 용기 · 공격력 · 걷기, 동료 단계 %, 부르는 폭) · `actors`(3 — 밀림 줄어듦 · 자람 · 사라짐) · `hit`(6) · `status`(3 — 불탐 간격 · 느림 배율 · 냉기 시간) · `missiles`(10 — 화염구 · 화살) · `spells`(33 — 공통 4, `fire` 14 · `zap` 7 · `earth` 8: 마법 종류마다) · `control`(3 — 시간 배율) · `ai`(95 — `wander` · `flee` · `hunt`와 판단 종류마다 `villager` · `melee` · `charge` · `archer` · `knight` · `den`) · `world`(13 — 씨앗 · 집 둘레 · 뒷문 너비 · 폐허 · 나무) · `night`(7 — 첫 웨이브 · 출현 · 나오는 자리 · 마법사 · 마을 사람 자리) · `offense`(7 — 마법사 · 굴 · 지키는 적 자리, 이긴 뒤 유물 후보 · 장비 확률) · `day`(5) · `load`(1) · `board`(2) · `shop`(2).
 - 1-world 함수는 수치를 인자로 받는다(세계 짓기 · 몸 · 날아가는 것 · 도망 지도 · 어슬렁) — 1-world가 내용 데이터 전체를 모르게.
 
 ### 틀로 남긴 수 [C]
@@ -191,7 +191,7 @@
 - 모듈을 크레이트 쌍으로 떼는 때(벤치에서 따로 돌릴 모듈이 생길 때).
 - 성능 재기(폰에서 fps, 메시지 크기).
 - 규칙 수치의 자리 — 내용 파일(spells · enemies · allies …)에 칸으로 나눌지: 그러면 `full.content`가 바뀌어 `run_cases.json`을 다시 뽑아야 한다(9절). 정하지 않음.
-- 개체 데이터에 없는 칸과 0(9절 「원래 데이터 값과 실제 값이 다른 곳」): 동료의 r · speed · atk · range · gold를 `allies.json`에 적을지, 굴의 speed 0 · atk 0을 그대로 둘지. 정하지 않음.
+- 굴의 speed 0 · atk 0을 그대로 둘지(9절 「원래 데이터 값과 실제 값이 다른 곳」). 정하지 않음.
 
 ---
 
@@ -232,10 +232,16 @@
 - 강화 공식은 식(`100+15*hp` 꼴)으로, 식이 강화 이름을 읽는다 — 코드의 강화 이름 분기(hp · mana · regen · power · town · body)가 빠졌다.
 - 새 파일에 모은 까닭: `full.content`는 데이터 그대로라 기존 파일에 칸을 더하면 full 메시지가 바뀌고, 동작이 같다는 증명인 기대값 파일(`run_cases.json`)을 다시 뽑아야 한다. 버린 것: 기존 파일(spells · enemies · world …)에 칸 더하기(8절에 남김).
 - `full.content`에서 `rules`를 뺀다: 뷰가 읽을 곳이 없다. 버린 것: 함께 보내기(full이 커지고 기대값이 바뀜).
-- `||` 기본값: 값이 늘 있는 곳은 뺐다(`vulnK || 1` · `echoP || 0` · `split || 1` · 폭발 높이 `y || 0.6`, 나무 체력 `hp || 2` — 세계 짓기가 데이터의 체력을 넘긴다). 개체 데이터의 빠진 칸은 `units.missing`(없을 때만 — 0이 적혀 있으면 0). 기대값 파일의 `add_tree` null · 0은 시험 도구가 데이터의 나무 체력으로 바꿔 넘긴다.
+- `||` 기본값: 값이 늘 있는 곳은 뺐다(`vulnK || 1` · `echoP || 0` · `split || 1` · 폭발 높이 `y || 0.6`, 나무 체력 `hp || 2` — 세계 짓기가 데이터의 체력을 넘긴다). 개체 데이터의 빠진 칸은 처음에 `units.missing`으로 채웠다가 아래 결정으로 없앴다. 기대값 파일의 `add_tree` null · 0은 시험 도구가 데이터의 나무 체력으로 바꿔 넘긴다.
 - 원래 데이터 값과 실제 값이 다른 곳(정하지 않음 — 8절):
   - 굴(enemies.den) speed 0 · atk 0: 예전 코드는 `||`로 3 · 10을 썼고 이제 0을 그대로 읽는다. 굴의 판단(den)은 빠르기 · 공격력을 읽지 않아 동작이 같다(기대값 통과).
-  - 동료(allies) — 마을 사람은 r · speed · atk · range · gold, 궁수는 r · gold, 기사는 r · range · gold가 데이터에 없다. `units.missing`(r 0.22 · speed 3 · atk 10 · range 0 · gold 0)을 쓴다. 실제로 쓰이는 것은 r(몸 반지름 0.22)뿐이다(마을 사람의 공격력은 세울 때 난수로 덮어쓰고, 빠르기 · 사거리 · 금화는 그 판단이 읽지 않는다).
+  - 동료(allies)의 빠진 칸 — 정함(아래 「개체 값은 데이터에 모두 적는다」).
   - 대지(spells.earth) cost 3: 돌 하나 · 블록 하나의 마나는 `rules.spells.earth.raise_cost` 3 · `break_cost` 2이고, 마나 값(cost)과 마나 줄임 룬은 대지에 걸리지 않는다(예전과 같음).
 - 확인: 기대값 파일(run_cases · world_cases · view3d_cases · base · scenes)을 고치지 않은 채 `sh run.sh check` 통과. JS 도구로 다시 뽑은 run_cases · world_cases · view3d_cases가 `_why` 줄 말고 같다. 데이터만 바꾸는 시험(`tools/variants.mjs` — 강화 공식 · 화염구 빠르기 · 오펜스 장비 확률 · 나무 수 · 몸 회로 열림 식)에서 결과가 바뀌고 두 엔진이 같다(`tests/variants.test.mjs` · `crates/3-run/tests/data_variants.rs`, 기대값 `variant_cases.json`).
+
+### 개체 값은 데이터에 모두 적는다 (2026-12-19, 수환님 결정)
+- 문제: 동료 데이터에 몸 반지름 · 빠르기 · 공격력 · 사거리 · 금화가 빠진 곳이 있어 `rules.units.missing`(0.22 · 3 · 10 · 0 · 0)으로 채웠다. 새 동료에 칸이 빠져도 멈추지 않고 그 값으로 돌고, 코드 쪽 기본값이 남는다.
+- 고른 것: 적 · 동료마다 hp · speed · atk · r · range · gold를 모두 적는다(지금 게임이 쓰던 값 그대로 — 적에는 range 0을 더함). `rules.units.missing`을 없앴고, 빠지면 두 엔진 모두 세울 때 「데이터 오류 — allies.<이름>: r가 없음」 꼴로 멈춘다.
+- 버린 것: 「빠졌을 때 쓰는 값」으로 채우기 — 적지 않은 동료가 모두 같은 값이 되고 빠뜨림을 잡지 못한다.
+- 기대값: `full.content`가 바뀌어 `run_cases.json` · `variant_cases.json`을 까닭을 적고 다시 뽑았다. 메시지 수 · 틱 수 · 사건 수는 그대로(긴 장면 메시지 3441 · 틱 5993, 반응 장면 437 · 724), 장면 6개는 고치지 않고 통과.
 

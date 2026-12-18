@@ -311,7 +311,6 @@ impl Content {
 
     /// 개체 종류 하나(적 먼저, 없으면 동료 — JS `ENEMIES[kind] || ALLIES[kind]`).
     pub fn unit_def(&self, kind: &str) -> Option<UnitDef<'_>> {
-        let miss = &self.rules().units.missing;
         if let Some(d) = self.base.enemies().enemies.get(kind) {
             return Some(UnitDef {
                 team: Team::Enemy,
@@ -319,7 +318,7 @@ impl Content {
                 speed: d.speed,
                 atk: d.atk,
                 r: d.r,
-                range: miss.range,
+                range: d.range,
                 gold: f64::from(d.gold),
                 boss: d.boss,
                 fixed: d.fixed,
@@ -333,11 +332,11 @@ impl Content {
         Some(UnitDef {
             team: Team::Ally,
             hp: d.hp,
-            speed: d.speed.unwrap_or(miss.speed),
-            atk: d.atk.unwrap_or(miss.atk),
-            r: d.r.unwrap_or(miss.r),
-            range: d.range.unwrap_or(miss.range),
-            gold: d.gold.map_or(miss.gold, f64::from),
+            speed: d.speed,
+            atk: d.atk,
+            r: d.r,
+            range: d.range,
+            gold: f64::from(d.gold),
             boss: d.boss,
             fixed: d.fixed,
             ai: AiKind::of(&d.ai)?,

@@ -9,7 +9,8 @@
    "bs": 0.82,
    "rig": "wolf",
    "ai": "melee",
-   "gold": 3
+   "gold": 3,
+   "range": 0
   },
   "boar": {
    "name": "멧돼지",
@@ -20,7 +21,8 @@
    "bs": 0.95,
    "rig": "boar",
    "ai": "charge",
-   "gold": 6
+   "gold": 6,
+   "range": 0
   },
   "den": {
    "name": "늑대 굴",
@@ -35,7 +37,8 @@
    "fixed": true,
    "spawn": "wolf",
    "spawn_every": 2.4,
-   "spawn_cap": "5+lv"
+   "spawn_cap": "5+lv",
+   "range": 0
   },
   "alpha": {
    "name": "우두머리 늑대",
@@ -47,7 +50,8 @@
    "rig": "wolf",
    "ai": "melee",
    "gold": 30,
-   "boss": true
+   "boss": true,
+   "range": 0
   }
  }
 }

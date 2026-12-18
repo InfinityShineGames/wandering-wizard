@@ -92,8 +92,6 @@ pub struct WizardRule {
 /// 개체 세우기.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct UnitsRule {
-    /// 개체 데이터에 칸이 없을 때 쓰는 값.
-    pub missing: MissingRule,
     /// 적 빠르기에 곱하는 `[기본, 폭]`.
     pub enemy_speed: Pair,
     /// 처음 판단까지 = 난수 × 이 값.
@@ -106,21 +104,6 @@ pub struct UnitsRule {
     pub ally_step_pct: f64,
     /// 동료를 부를 때 마법사 둘레로 흩는 폭.
     pub summon_spread: f64,
-}
-
-/// 개체 데이터에 칸이 없을 때 쓰는 값(0이 적혀 있으면 0).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct MissingRule {
-    /// 빠르기.
-    pub speed: f64,
-    /// 공격력.
-    pub atk: f64,
-    /// 몸 반지름.
-    pub r: f64,
-    /// 사거리.
-    pub range: f64,
-    /// 금화.
-    pub gold: f64,
 }
 
 /// 마을 사람마다 `[기본, 폭]`.

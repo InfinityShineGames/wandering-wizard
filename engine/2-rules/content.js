@@ -60,7 +60,7 @@ const n = 'n', p = 'p', up = 'up';
 const AI_ROLL = { atk_cd: p, dmg: p, knock: n };
 export const RULES_SHAPE = {
   wizard: { max_hp: up, max_mana: up, regen: up, power: up, speed: n, r: n, push_give: n, mana_per_s: n, heal_after: n, heal_per_s: n, down_t: n },
-  units: { missing: { speed: n, atk: n, r: n, range: n, gold: n }, enemy_speed: p, think0: n, town_hp: up, townsfolk: { courage: p, atk: p, walk: p }, ally_step_pct: n, summon_spread: n },
+  units: { enemy_speed: p, think0: n, town_hp: up, townsfolk: { courage: p, atk: p, walk: p }, ally_step_pct: n, summon_spread: n },
   actors: { knock_decay: n, grow_rate: n, vanish_after: n },
   hit: { min_grow: n, boss_knock: n, quiet_below: n, retarget_d: n, retarget_p: n, blast_knock: n },
   status: { burn_every: n, slow_k: n, chill_t: n },
@@ -127,6 +127,7 @@ export function build(J) {
   }
   const units = (list, where) => Object.fromEntries(Object.entries(list).map(([k, v]) => {
     if (!AI_KINDS.includes(v.ai)) fail(`${where}.${k}`, `모르는 판단 종류: ${v.ai}`);
+    need(`${where}.${k}`, v, ['hp', 'speed', 'atk', 'r', 'range', 'gold']);
     const o = { ...v };
     if (v.spawn != null) { if (!J.enemies.enemies[v.spawn]) fail(`${where}.${k}`, `없는 적: ${v.spawn}`); need(`${where}.${k}`, v, ['spawn_every', 'spawn_cap']); o.spawnCap = expr(`${where}.${k}.spawn_cap`, v.spawn_cap, ['lv']); }
     return [k, o];

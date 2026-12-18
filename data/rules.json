@@ -15,8 +15,7 @@
   "down_t": 1.4
  },
  "units": {
-  "_doc": "개체 세우기. missing: 개체 데이터(enemies · allies)에 그 칸이 없을 때 쓰는 값(0이 적혀 있으면 0). enemy_speed: 적 빠르기에 곱하는 [기본, 폭]. think0: 처음 판단까지 = 난수 × 이 값. town_hp: 마을 사람(판단 villager) 체력 배율 식. townsfolk: 마을 사람마다 [기본, 폭]. ally_step_pct: 동료 단계 하나마다 체력 · 공격력 +%. summon_spread: 동료를 부를 때 마법사 둘레로 흩는 폭",
-  "missing": { "speed": 3, "atk": 10, "r": 0.22, "range": 0, "gold": 0 },
+  "_doc": "개체 세우기. 개체 값(체력 · 빠르기 · 공격력 · 몸 · 사거리 · 금화)은 enemies · allies에 모두 적는다. enemy_speed: 적 빠르기에 곱하는 [기본, 폭]. think0: 처음 판단까지 = 난수 × 이 값. town_hp: 마을 사람(판단 villager) 체력 배율 식. townsfolk: 마을 사람마다 [기본, 폭]. ally_step_pct: 동료 단계 하나마다 체력 · 공격력 +%. summon_spread: 동료를 부를 때 마법사 둘레로 흩는 폭",
   "enemy_speed": [0.92, 0.16],
   "think0": 0.3,
   "town_hp": "1+0.15*town",

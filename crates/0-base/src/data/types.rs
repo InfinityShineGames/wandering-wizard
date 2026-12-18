@@ -207,6 +207,8 @@ pub struct Enemy {
     pub ai: String,
     /// 쓰러뜨리면 주는 금화.
     pub gold: u32,
+    /// 사거리.
+    pub range: f64,
     /// 움직이지 않는가.
     #[serde(default)]
     pub fixed: bool,
@@ -235,12 +237,12 @@ pub struct Ally {
     pub name: String,
     /// 체력.
     pub hp: f64,
-    /// 공격력(싸우지 않으면 없음).
-    pub atk: Option<f64>,
+    /// 공격력.
+    pub atk: f64,
     /// 사거리.
-    pub range: Option<f64>,
+    pub range: f64,
     /// 빠르기.
-    pub speed: Option<f64>,
+    pub speed: f64,
     /// 뼈대 이름(뷰).
     pub rig: String,
     /// 판단 종류.
@@ -249,10 +251,10 @@ pub struct Ally {
     pub unlock: Option<u32>,
     /// 설명.
     pub desc: Option<String>,
-    /// 몸 반지름(없으면 코드의 기본값 — JS `D.r || 0.22`).
-    pub r: Option<f64>,
+    /// 몸 반지름.
+    pub r: f64,
     /// 쓰러뜨리면 주는 금화.
-    pub gold: Option<u32>,
+    pub gold: u32,
     /// 움직이지 않는가.
     #[serde(default)]
     pub fixed: bool,

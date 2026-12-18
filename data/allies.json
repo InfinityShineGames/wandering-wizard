@@ -4,7 +4,12 @@
    "name": "마을 사람",
    "hp": 50,
    "rig": "human",
-   "ai": "villager"
+   "ai": "villager",
+   "speed": 3,
+   "atk": 10,
+   "r": 0.22,
+   "range": 0,
+   "gold": 0
   },
   "archer": {
    "name": "궁수",
@@ -15,7 +20,9 @@
    "rig": "human",
    "ai": "archer",
    "unlock": 150,
-   "desc": "거리를 두고 활을 쏜다"
+   "desc": "거리를 두고 활을 쏜다",
+   "r": 0.22,
+   "gold": 0
   },
   "knight": {
    "name": "기사",
@@ -25,7 +32,10 @@
    "rig": "human",
    "ai": "knight",
    "unlock": 300,
-   "desc": "앞에 서서 적을 막는다. 적이 기사를 먼저 노린다"
+   "desc": "앞에 서서 적을 막는다. 적이 기사를 먼저 노린다",
+   "r": 0.22,
+   "range": 0,
+   "gold": 0
   }
  }
 }

@@ -16,9 +16,9 @@ export function spawnUnit(G, kind, x, z, hp, instant) {
   let e;
   if (kind === PLAYER) e = addActor(G.A, kind, x, z, { ...base, team: 'player', maxhp: U.wizMaxHp, speed: RW.speed, castT: 0, dest: null });
   else {
-    const D = C.ENEMIES[kind] || C.ALLIES[kind], team = C.ENEMIES[kind] ? 'enemy' : 'ally', town = D.ai === 'villager', M = RU.missing, T = RU.townsfolk;
+    const D = C.ENEMIES[kind] || C.ALLIES[kind], team = C.ENEMIES[kind] ? 'enemy' : 'ally', town = D.ai === 'villager', T = RU.townsfolk;
     const o = { ...base, team, ai: D.ai, maxhp: D.hp * (town ? U.townMul : 1) * (team === 'enemy' ? U.enemyHpMul : 1),
-      speed: (D.speed ?? M.speed) * (team === 'enemy' ? roll(R, RU.enemy_speed) : 1), atk: D.atk ?? M.atk, r: D.r ?? M.r, range: D.range ?? M.range, gold: D.gold ?? M.gold, boss: !!D.boss, fixed: !!D.fixed };
+      speed: D.speed * (team === 'enemy' ? roll(R, RU.enemy_speed) : 1), atk: D.atk, r: D.r, range: D.range, gold: D.gold, boss: !!D.boss, fixed: !!D.fixed };
     if (town) { o.courage = roll(R, T.courage); o.atk = roll(R, T.atk); o.walk = roll(R, T.walk); }
     e = addActor(G.A, kind, x, z, o);
   }
