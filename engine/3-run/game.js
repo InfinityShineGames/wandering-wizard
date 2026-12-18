@@ -1,0 +1,189 @@
+// 단계 — 엔진의 입구. 지금 어느 화면 단계인가(메인 · 밤 · 웨이브 상점 · 결과 · 훈련 · 장비 · 끝)와 단계 사이 옮김,
+// 뷰가 보내는 command(메뉴) · control(싸움 중 조작 상태)을 받고, full · changed · tick 메시지를 만든다(docs/ARCHITECTURE.md 4절).
+// 엔진은 OS 시계 · 난수 · 파일 · DOM을 쓰지 않는다. 시간은 host가 미는 틱(1/60초)과 현실 시간 dt로만 들어온다.
+import { Rand } from '../0-base/rand.js';
+import { DT } from '../0-base/clock.js';
+import { round } from '../0-base/math.js';
+import { createEvents, emit, setTick, take } from '../0-base/events.js';
+import { createGrid, takeCells } from '../1-world/grid.js';
+import { createActors, resetIntent, separate, integrate, sweepDead, collide } from '../1-world/actors.js';
+import { createPath, buildFlee } from '../1-world/path.js';
+import { createMissiles, stepBalls, stepArrows } from '../1-world/missiles.js';
+import { build } from '../2-rules/content.js';
+import { isEnemy, spawnUnit } from '../2-rules/units.js';
+import { hurt } from '../2-rules/hit.js';
+import { stepStatus } from '../2-rules/status.js';
+import { createRelics } from '../2-rules/relics.js';
+import { createScore, setPurse } from '../2-rules/score.js';
+import { createWiz, regen, explode, syncBoard } from '../2-rules/spells.js';
+import { stepAI } from '../2-rules/ai.js';
+import { createControl, control as controlStep, stepPlayer, timeScale } from '../2-rules/control.js';
+import { boardView, handToBag, holdNew, place, MOD0 } from '../2-rules/board.js';
+import { normalizeMeta, metaView, buyUpgrade, unlock, cycleLoadSpell, cycleLoadAlly, cycleLoadEquip } from './meta.js';
+import { startRun, endRun, again, toMap } from './mission.js';
+import { stepWave, nightEnd, newWorld } from './night.js';
+import { offerPick, offerList, takeOffer, reroll, boardPlace, boardRotate, boardLift, boardSell, shopNext } from './shop.js';
+import { takeRelic, swapRelics, sellRelicAt, doActivity, train, wearFound, skipFound, nightPreview } from './day.js';
+
+/** data: data/*.json(파일 이름 → JSON), opts: {seed, meta(저장된 판 밖 값)} */
+export function createGame(data, opts = {}) {
+  const C = build(data);
+  const G = {
+    C, data, rand: new Rand(opts.seed ?? 1), E: createEvents(), grid: createGrid(C.WORLD.materials), A: createActors(), M: createMissiles(), path: createPath(),
+    player: null, ctl: createControl(), meta: normalizeMeta(C, opts.meta), run: null, inRun: false, board: null, relics: createRelics(), score: createScore(),
+    wiz: createWiz({ maxMana: 100, regen: 1, power: 1 }), later: [], unit: { wizMaxHp: 100, townLv: 0, enemyHpMul: 1, lv: 1 }, world: { kind: 'none', seq: 0 },
+    dirty: { world: true, screen: true, board: true, meta: true }, timers: [], userPause: false, wizDown: 0, saveDirty: false, tick: 0, departing: null,
+  };
+  return makeApi(G);
+}
+
+function step(G, dt) {
+  regen(G, dt);
+  resetIntent(G.A, dt);
+  stepStatus(G, dt);
+  stepPlayer(G, dt);
+  G.path.fleeT -= dt;
+  if (G.path.fleeT <= 0) { G.path.fleeT = 0.8; if (G.A.list.some((e) => !e.dead && e.state === 'flee')) buildFlee(G.path, G.grid, G.A.list.filter((w) => isEnemy(w) && !w.dead)); }
+  stepAI(G, dt);
+  separate(G.A, G.player);
+  integrate(G.A, G.grid, dt);
+  sweepDead(G.A, G.E, G.player);
+  stepBalls(G.M, G.grid, G.A, G.player, dt, (b, x, z, y) => explode(G, x, z, y, b.P));
+  stepArrows(G.M, G.grid, G.A, dt, isEnemy, (a, e) => hurt(G, e, a.atk * (0.8 + G.rand.next() * 0.4), a.src, a.ux * 1.5, a.uz * 1.5));
+  stepWave(G, dt);
+}
+
+const r3 = (v) => round(v, 3);
+function actorView(e, G) {
+  const st = e.st || {};
+  const o = { id: e.id, kind: e.kind, team: e.team, x: r3(e.x), z: r3(e.z), face: r3(e.face), mv: r3(e.mv), hp: r3(e.hp), maxhp: r3(e.maxhp), grow: r3(e.grow) };
+  if (e.dead) { o.dead = 1; o.deadT = r3(e.deadT); }
+  if (e.label) o.label = e.label;
+  if (e.boss) o.boss = 1;
+  if (st.burn > 0) o.burn = 1;
+  if (e.slow > 0) o.slow = 1;
+  if (e === G.player) { o.wiz = 1; if (e.dest) o.dest = [r3(e.dest.x), r3(e.dest.z)]; if (e.castT > 0) o.castT = r3(e.castT); }
+  return o;
+}
+function hudView(G) {
+  const run = G.run; if (!run) return null;
+  let nv = 0, ne = 0; for (const e of G.A.list) if (!e.dead) { if (e.ai === 'villager') nv++; else if (isEnemy(e)) ne++; } ne += run.queue.length;
+  const p = G.player;
+  return { hp: p ? r3(p.hp) : 0, maxhp: p ? r3(p.maxhp) : 1, mana: r3(G.wiz.mana), maxMana: G.wiz.maxMana, nv, ne, purse: G.score.purse, wave: run.wave, waves: run.night ? run.night.waves.length : 0,
+    mode: run.mode, day: run.day, days: run.M.days, mi: run.mi, castSeq: G.wiz.castSeq };
+}
+function runView(G) {
+  const run = G.run; if (!run) return null;
+  return { mi: run.mi, day: run.day, days: run.M.days, mode: run.mode, wave: run.wave, relics: [...G.relics.list], ally: run.ally ? { ...run.ally } : null, purse: G.score.purse };
+}
+function screenView(G) {
+  const run = G.run;
+  if (!run) return { name: 'map', departing: G.departing };
+  const ph = run.phase;
+  if (ph === 'fight') return { name: 'fight' };
+  if (ph === 'shop') return { name: 'shop', kind: run.shopKind, wave: run.wave + 1, day: run.day, purse: G.score.purse, rerollCost: run.rerollCost, freeLeft: run.freeLeft,
+    offers: offerList(G).map((o) => (o.type === 'bagged' ? { type: 'bagged', uid: o.pc.uid } : { type: o.type, key: o.key, price: o.price, sold: !!o.sold })) };
+  if (ph === 'dayend') return { name: 'dayend', day: run.day, purse: G.score.purse, relOffer: run.relOffer.map((o) => ({ id: o.id, taken: !!o.taken })), relics: [...G.relics.list], preview: nightPreview(G) };
+  if (ph === 'pick') return { name: 'pick', cards: run.cards };
+  if (ph === 'found') return { name: 'found', id: run.foundId, msg: run.foundMsg || [] };
+  if (ph === 'win' || ph === 'lose') return { name: 'over', ...run.over };
+  return { name: ph };
+}
+function worldView(G) { return { kind: G.world.kind, seq: G.world.seq, houses: G.world.kind === 'village' ? G.C.WORLD.houses : [] }; }
+
+function makeApi(G) {
+  const R = () => G.run;
+  const inPhase = (ph) => G.run && G.run.phase === ph;
+  const COMMANDS = {
+    pause: (c) => { G.userPause = !!c.on; },
+    depart: (c) => { if (!G.run) { G.departing = c.mission; G.dirty.screen = true; } },
+    start: (c) => { if (!G.run) { const mi = c.mission ?? G.departing; G.departing = null; startRun(G, mi); } },
+    to_map: () => { toMap(G); },
+    meta_upgrade: (c) => { if (buyUpgrade(G.C, G.meta, c.id)) { G.saveDirty = true; emit(G.E, 'meta_bought', { id: c.id }); } G.dirty.meta = true; },
+    meta_unlock: (c) => { if (unlock(G.C, G.meta, c.id)) { G.saveDirty = true; emit(G.E, 'meta_bought', { id: c.id }); } G.dirty.meta = true; },
+    load_spell: (c) => { cycleLoadSpell(G.C, G.meta, c.side); G.saveDirty = true; G.dirty.meta = true; },
+    load_ally: () => { cycleLoadAlly(G.C, G.meta); G.saveDirty = true; G.dirty.meta = true; },
+    load_equip: (c) => { cycleLoadEquip(G.C, G.meta, c.side); G.saveDirty = true; G.dirty.meta = true; },
+    offer: (c) => { if (inPhase('shop')) takeOffer(G, c.i); },
+    reroll: () => { if (inPhase('shop')) reroll(G); },
+    board_place: (c) => { if (inPhase('shop')) boardPlace(G, c.x, c.y); },
+    board_rotate: (c) => { if (inPhase('shop')) boardRotate(G, c.uid); },
+    board_lift: (c) => { if (inPhase('shop')) boardLift(G, c.uid); },
+    board_sell: (c) => { if (inPhase('shop')) boardSell(G, c.uid); },
+    shop_next: () => { if (inPhase('shop')) shopNext(G); },
+    relic_take: (c) => { if (inPhase('dayend')) takeRelic(G, c.i, c.slot); },
+    relic_swap: (c) => { if (inPhase('dayend')) swapRelics(G, c.i, c.j); },
+    relic_sell: (c) => { if (inPhase('dayend')) sellRelicAt(G, c.i); },
+    activity: (c) => { if (inPhase('dayend')) doActivity(G, c.id); },
+    train: (c) => { if (inPhase('pick')) train(G, c.i); },
+    found_wear: () => { if (inPhase('found')) wearFound(G); },
+    found_skip: () => { if (inPhase('found')) skipFound(G); },
+    again: () => { if (G.run && (G.run.phase === 'win' || G.run.phase === 'lose')) again(G); },
+    debug: (c) => debug(G, c),
+  };
+  return {
+    /** 메뉴 명령 하나 */
+    command(c) { const f = COMMANDS[c && c.cmd]; if (!f) return false; f(c); return true; },
+    /** 싸움 중 현실 시간 dt마다 조작 상태를 적용한다(running일 때만 부른다) */
+    control(ctl, dt) { if (G.run && G.player) controlStep(G, ctl, dt); },
+    /** 현실 시간 dt마다(멈춰도) — 늦게 일어날 일(첫 웨이브 · 쓰러진 뒤 끝) */
+    realTime(dt) {
+      for (let i = G.timers.length - 1; i >= 0; i--) { const t = G.timers[i]; t.t -= dt; if (t.t <= 0) { G.timers.splice(i, 1); t.fn(); } }
+      if (G.wizDown > 0) { G.wizDown -= dt; if (G.wizDown <= 0) { G.wizDown = 0; endRun(G, false); } }
+    },
+    /** 세계가 흐르는가(싸움 중이고 멈춤 창이 없음) */
+    running() { return !!(G.run && G.run.phase === 'fight' && !G.userPause); },
+    timeScale() { return timeScale(G.ctl); },
+    /** 틱 하나(게임 시간 1/60초) */
+    tick() { G.tick++; setTick(G.E, G.tick); step(G, DT); },
+    full() {
+      const cells = takeCells(G.grid); G.grid.all = false;
+      G.dirty = { world: false, screen: false, board: false, meta: false };
+      return { t: 'full', tick: G.tick, content: G.data, meta: metaView(G.C, G.meta), world: { ...worldView(G), cells: cellsAll(G) }, board: G.board ? boardView(G.C, G.board) : null,
+        screen: screenView(G), run: runView(G), ...snap(G) };
+    },
+    /** 바뀐 것만(없으면 null) */
+    changed() {
+      const D = G.dirty, out = { t: 'changed' }; let any = false;
+      if (D.world) { out.world = worldView(G); any = true; }
+      if (G.grid.all || G.grid.changed.size) { const c = takeCells(G.grid); out.cells = c.cells; out.cellsAll = c.all; any = true; }
+      if (D.board) { out.board = G.board ? boardView(G.C, G.board) : null; any = true; }
+      if (D.screen || D.board) { out.screen = screenView(G); out.run = runView(G); any = true; }
+      if (D.meta) { out.meta = metaView(G.C, G.meta); any = true; }
+      G.dirty = { world: false, screen: false, board: false, meta: false };
+      return any ? out : null;
+    },
+    tickMsg() { return { t: 'tick', tick: G.tick, ...snap(G), events: take(G.E) }; },
+    hasEvents() { return G.E.list.length > 0; },
+    takeEvents() { return take(G.E); },
+    /** 저장할 판 밖 값(바뀌었을 때만, 아니면 null) */
+    takeSave() { if (!G.saveDirty) return null; G.saveDirty = false; G.dirty.meta = true; return JSON.parse(JSON.stringify(G.meta)); },
+    /** 시험 · 장면 도구용: 엔진 상태(읽기만) */
+    state: G,
+  };
+}
+function cellsAll(G) { G.grid.all = true; return takeCells(G.grid).cells; }
+function snap(G) {
+  const M = G.M;
+  return { ts: r3(timeScale(G.ctl)), actors: G.A.list.map((e) => actorView(e, G)), balls: M.balls.map((b) => [b.id, r3(b.x), r3(b.y), r3(b.z)]),
+    arrows: M.arrows.map((a) => [a.id, r3(a.x), r3(a.y), r3(a.z), r3(a.ux), r3(a.uz)]), hud: hudView(G) };
+}
+
+/** 시험 · 장면용 명령(뷰의 메뉴에는 없다) */
+function debug(G, c) {
+  const run = G.run, killAll = () => { for (const e of G.A.list) if (isEnemy(e)) e.dead = true; if (run) run.queue = []; };
+  switch (c.op) {
+    case 'shop': killAll(); offerPick(G); if (c.purse != null) setPurse(G.score, c.purse); if (c.offers) run.offers = c.offers.map((o) => ({ ...o })); G.dirty.screen = true; break;
+    case 'purse': setPurse(G.score, c.v); G.dirty.screen = true; break;
+    case 'spawn_near': { const p = G.player; for (let i = 0; i < (c.n || 1); i++) { const a = spawnUnit(G, c.kind, p.x + 2 + i * 0.6, p.z + 1.5, null, true); if (c.hp) a.maxhp = a.hp = c.hp; } break; }
+    case 'spawn': { const a = spawnUnit(G, c.kind, c.x, c.z, null, true); if (c.hp) a.maxhp = a.hp = c.hp; if (c.burn) a.st = { burn: c.burn, dps: c.dps || G.C.BURN.dps }; if (c.slow) a.slow = c.slow; if (c.collide) collide(G.grid, a); break; }
+    case 'night_end': killAll(); run.wave = run.night.waves.length - 1; nightEnd(G); break;
+    case 'final_night': run.day = run.M.days; killAll(); run.wave = run.night.waves.length - 1; nightEnd(G); break;
+    case 'hand_to_bag': handToBag(G.board); G.dirty.board = true; break;
+    case 'kill_enemies': for (const e of G.A.list) if (isEnemy(e)) { e.grow = 1; hurt(G, e, 9999, G.player, 0, 0, { kind: 'fire' }); } break;
+    case 'place': { const B = G.board, h = holdNew(B, c.type, c.key); h.lv = c.lv || 1; h.rot = c.rot || 0; if (!place(G.C, B, c.x, c.y)) { B.hand = null; emit(G.E, 'notice', { id: 'no_fit' }); } syncBoard(G); G.dirty.board = true; break; }
+    case 'world': newWorld(G, c.kind); break;
+    default: emit(G.E, 'notice', { id: 'debug_unknown', op: c.op });
+  }
+}
+export { MOD0 };
