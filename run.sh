@@ -1,9 +1,16 @@
 #!/bin/sh
 # 방랑 마법사 — Termux에서 실행
 #   sh run.sh [포트]   이 폴더를 로컬 서버로 띄우고 휴대폰 브라우저로 연다(기본 포트 8950)
-# 지금은 화면(JS)과 게임이 한 덩어리인 판이다. 엔진을 Rust로 떼어 내면 이 파일이 빌드 · 서버 실행으로 바뀐다.
+#   sh run.sh check    푸시 전 문: 층 검사 + node 단위 시험 (node가 있어야 한다 — Termux: pkg install nodejs)
+# 1단계: 엔진(engine/)과 뷰(view/)를 JS 안에서 나누는 중. 엔진을 Rust로 떼어 내면 이 파일이 빌드 · 서버 실행으로 바뀐다.
 set -e
 cd "$(dirname "$0")"
+case "${1:-}" in
+  check)
+    node tools/check-layers.mjs
+    node --test tests/*.test.mjs
+    exit 0 ;;
+esac
 port=${1:-8950}
 url="http://127.0.0.1:$port/index.html"
 if command -v python3 >/dev/null 2>&1; then

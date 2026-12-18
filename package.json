@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "방랑 마법사 — node는 시험 도구(run.sh check · scene)에만 쓴다. 의존 패키지 없음"
+}
