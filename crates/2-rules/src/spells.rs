@@ -217,7 +217,7 @@ fn spend<E: Sink>(g: &mut crate::Core<E>, c: f64) -> bool {
 }
 
 /// 화염구를 (tx, tz)로 날린다(JS `castFire`).
-fn cast_fire<E: Sink>(st: &mut State<E>, tx: f64, tz: f64, p: SpellP) {
+fn cast_ball<E: Sink>(st: &mut State<E>, tx: f64, tz: f64, p: SpellP) {
     let Some(pl) = st.g.player.and_then(|id| st.actors.get(id)) else { return };
     let c = st.g.c.clone();
     let f = &c.rules().spells.fire;
@@ -227,6 +227,17 @@ fn cast_fire<E: Sink>(st: &mut State<E>, tx: f64, tz: f64, p: SpellP) {
     let body = BallInit { x: pl.x() + ux * f.out, z: pl.z() + uz * f.out, y: c.rules().missiles.ball.y0, ux, uz, len: min(d, f.max_d), trav: 0.0 };
     let id = st.missiles.add_ball(body, p);
     st.g.ev.emit(Ev::Ball { id });
+}
+
+/// 비행 중 최초 접촉한 개체만 직접 맞힌다. 지형이나 사거리 끝에서는 소멸한다.
+pub fn impact<E: Sink>(cx: &mut Cx<'_, E>, x: f64, z: f64, y: f64, p: &SpellP, target: Option<wiz_world::actors::ActorId>) {
+    if !p.direct {
+        return explode(cx, x, z, y, p);
+    }
+    if let Some(id) = target {
+        let info = HitInfo { kind: "projectile".into(), add: p.add, ..HitInfo::default() };
+        hurt(cx, id, p.dmg, cx.g.player, 0.0, 0.0, Some(&info));
+    }
 }
 
 /// 화염구가 터진다(JS `explode`): 둘레를 다치게 하고(마법사는 `fire.self` 몫), 블록 · 나무를 부순다. `y`는 터진 높이(화염구의 높이).
@@ -523,7 +534,7 @@ pub fn use_slot<E: Sink>(st: &mut State<E>, p: Option<&Aim>, first: bool, armed:
         }
         return;
     }
-    if kind == Some(SpellKind::Fire) {
+    if matches!(kind, Some(SpellKind::Fire | SpellKind::Projectile)) {
         if !spend(&mut st.g, cost) {
             return;
         }
@@ -536,11 +547,11 @@ pub fn use_slot<E: Sink>(st: &mut State<E>, p: Option<&Aim>, first: bool, armed:
                 let a = a0 + (k - (n - 1.0) / 2.0) * rs.fire.split_a;
                 let mut q = sp.clone();
                 q.dmg = sp.dmg * rs.fire.split_k;
-                cast_fire(st, plx + sin(a) * l, plz + cos(a) * l, q);
+                cast_ball(st, plx + sin(a) * l, plz + cos(a) * l, q);
                 k += 1.0;
             }
         } else {
-            cast_fire(st, p.x, p.z, sp);
+            cast_ball(st, p.x, p.z, sp);
         }
     } else {
         if d > rs.reach {

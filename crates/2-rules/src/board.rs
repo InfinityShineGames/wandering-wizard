@@ -472,6 +472,9 @@ pub struct BoardView {
 /// 마법 하나의 이번 수치(JS `spellP`) — 능력치 × 판 고침 값. 날아가는 화염구 · 메아리 폭발이 들고 간다.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SpellParams {
+    /// 폭발 없이 직접 맞히는 투사체.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub direct: bool,
     /// 능력치(데이터 이름 그대로 — `dmg` · `r` · `breakR` · `chain`은 고침 값을 건 것).
     pub stats: Stats,
     /// 피해(없으면 NaN).
@@ -774,6 +777,7 @@ impl Board {
         let m = self.mods.get(id).unwrap_or(&d0);
         let scaled = |name: &str, f: &dyn Fn(f64) -> f64| if p.has(name) { f(p.get(name)) } else { f64::NAN };
         SpellParams {
+            direct: c.spell_kind(id) == Some(crate::content::SpellKind::Projectile),
             dmg: scaled("dmg", &|v| v * m.mul),
             r: scaled("r", &|v| v * m.r_mul),
             break_r: scaled("breakR", &|v| v * m.r_mul),

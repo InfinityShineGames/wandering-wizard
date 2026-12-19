@@ -343,7 +343,7 @@ impl Ctx {
                 let mut hits = Vec::new();
                 let ev = &mut self.ev;
                 let fly = BallFly { ball: &self.r.missiles.ball, tree_top: self.r.world.trees.height };
-                self.m.step_balls(&mut self.g, &mut self.a, id_opt(&a[0]), num(&a[1]), fly, |w, b, x, z, y| {
+                self.m.step_balls(&mut self.g, &mut self.a, id_opt(&a[0]), num(&a[1]), fly, |w, b, x, z, y, _| {
                     hits.push(json!([b.id(), f(x), f(z), f(y)]));
                     w.grid.dmg_col(ev, k_of(x, z), 1.0);
                     for e in w.actors.iter_mut() {

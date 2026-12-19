@@ -259,7 +259,20 @@ function roamScenes() {
     }))
   ];
 }
-const SCENES = [...roamScenes(), ...fieldCases(), { name: 'restart', seed: 7, meta: META2, script: restart }, ...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
+function tower({ G, run }) {
+  const lesson = data.spells.lesson;
+  run(cmd({cmd:'new_game',confirm:true,training:true}),
+    cmd({cmd:'accept',id:'tut_oak'}), cmd({cmd:'inscribe',circuit:{}}), cmd({cmd:'full'}));
+  if (G.run || G.meta.lesson.stage !== 'tower') throw Error('수업 전 출발');
+  run(cmd({cmd:'inscribe',circuit:{board:'.......k..g.',sources:'h',links:{h:'k',k:'*'}}}), cmd({cmd:'accept',id:'tut_oak'}));
+  const armed = G.board.order.indexOf(lesson.spell);
+  if (armed < 0) throw Error('수업 후 장착 누락');
+  for(let n=0;n<12 && G.run.phase==='plan';n++) run(cmd({cmd:'next_slot'}));
+  if(G.run.phase!=='fight') throw Error('첫 싸움 진입 실패');
+  const aim = {x:G.player.x+6,z:G.player.z,k:0,wall:false};
+  run(frames(1,{...IDLE,aim,down:aim,armed,first:true,mode:'cast'}),frames(60,WAIT));
+}
+const SCENES = [{name:'tower', seed:7, meta:{}, script:tower}, ...roamScenes(), ...fieldCases(), { name: 'restart', seed: 7, meta: META2, script: restart }, ...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
 const result = { _why: `${WHY} — node ${process.versions.node}`, scenes: [] };
 const dumps = [];
 for (const sc of SCENES) {

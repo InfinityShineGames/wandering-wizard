@@ -27,7 +27,7 @@ fn err_of(d: &[(&'static str, String)]) -> DataError {
 fn repo_data_passes() {
     let d = data_copy();
     let c = build(lookup(&d)).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(c.spells().spells.keys().collect::<Vec<_>>(), ["fire", "zap", "earth", "frost"], "파일 차례를 지킨다");
+    assert_eq!(c.spells().spells.keys().collect::<Vec<_>>(), ["fire", "zap", "earth", "frost", "pulse"], "파일 차례를 지킨다");
     assert_eq!(c.spells().max_level, 5);
     assert_eq!(c.relics().relics.len(), 12);
     assert_eq!(c.board().equips.get("frostorb").map(|e| e.cells.len()), Some(4));

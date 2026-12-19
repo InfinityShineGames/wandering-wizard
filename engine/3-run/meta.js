@@ -43,7 +43,7 @@ export function gainEquip(C, m, rnd) { const pool = Object.keys(C.EQUIPS).filter
 /** 메시지로 보낼 판 밖 요약 */
 export function metaView(C, m) {
   const B = createBoard({ equip: m.load.equip, slots: m.load.spells, levels: {}, order: [] }); buildBoard(C, B, bodyOpenOf(C, m));
-  return { gold: m.gold, lv: { ...m.lv }, unl: { ...m.unl }, done: m.done || 0, equip: [...m.equip], load: clone(m.load), pieces: clone(m.pieces), books: { ...m.books }, mastery: { ...m.mastery }, relics: [...m.relics],
+  return { ...(m.lesson && { lesson: clone(m.lesson) }), gold: m.gold, lv: { ...m.lv }, unl: { ...m.unl }, done: m.done || 0, equip: [...m.equip], load: clone(m.load), pieces: clone(m.pieces), books: { ...m.books }, mastery: { ...m.mastery }, relics: [...m.relics],
     upgrades: C.META.map((u) => { const l = m.lv[u.id] || 0; return { id: u.id, lv: l, max: u.max, cost: u.cost(l) }; }),
     known: { spells: knownSpells(C, m), allies: knownAllies(C, m) }, canBuy: canBuy(C, m), maxSpells: C.RULES.load.max_spells,
     preview: { cells: [...B.cells.values()], bb: B.bb } };

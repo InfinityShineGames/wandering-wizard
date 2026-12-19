@@ -274,7 +274,7 @@ impl<B, R> Missiles<B, R> {
     }
 
     /// 화염구를 민다(JS `stepBalls`). 땅 · 블록 · 개체(`skip` 빼고, 다 나타난 것만)에 닿거나 다 날면 목록에서 빼고
-    /// `on_hit(세계, 화염구, x, z, y)` — 벽에 닿았으면 조금 물러난 자리. 목록 끝에서부터 민다(JS와 같은 차례).
+    /// `on_hit(세계, 화염구, x, z, y, 처음 닿은 개체)` — 벽에 닿았으면 조금 물러난 자리. 목록 끝에서부터 민다(JS와 같은 차례).
     pub fn step_balls(
         &mut self,
         g: &mut Grid,
@@ -282,7 +282,7 @@ impl<B, R> Missiles<B, R> {
         skip: Option<ActorId>,
         dt: f64,
         fly: BallFly<'_>,
-        mut on_hit: impl FnMut(&mut Hit<'_, B, R>, Ball<B>, f64, f64, f64),
+        mut on_hit: impl FnMut(&mut Hit<'_, B, R>, Ball<B>, f64, f64, f64, Option<ActorId>),
     ) {
         if dt <= 0.0 {
             return;
@@ -292,6 +292,7 @@ impl<B, R> Missiles<B, R> {
         for i in (0..balls.len()).rev() {
             let st = fly.ball.speed * dt;
             let mut hit = false;
+            let mut target = None;
             let n = max(1.0, (st / BALL_SUBSTEP).ceil());
             let q = st / n;
             let b = &mut balls[i].body;
@@ -303,7 +304,12 @@ impl<B, R> Missiles<B, R> {
                 b.y = fly.ball.y0 - fly.ball.drop * min(1.0, b.trav / b.len);
                 hit = b.trav >= b.len || ball_hit(g, b, fly);
                 if !hit {
-                    hit = a.list().iter().any(|e| Some(e.id()) != skip && !e.dead() && e.grow() >= 1.0 && hypot(e.x() - b.x, e.z() - b.z) < e.r() + fly.ball.r);
+                    target = a
+                        .list()
+                        .iter()
+                        .find(|e| Some(e.id()) != skip && !e.dead() && e.grow() >= 1.0 && hypot(e.x() - b.x, e.z() - b.z) < e.r() + fly.ball.r)
+                        .map(|e| e.id());
+                    hit = target.is_some();
                 }
                 s += 1.0;
             }
@@ -312,7 +318,7 @@ impl<B, R> Missiles<B, R> {
                 let back = if ball_hit(g, &ball.body, fly) { fly.ball.back } else { 0.0 };
                 let (x, z, y) = (ball.body.x - ball.body.ux * back, ball.body.z - ball.body.uz * back, ball.body.y);
                 let mut w = Hit { grid: &mut *g, actors: &mut *a, spawn: Spawn { next_id: &mut *next_id, balls: &mut new_balls, arrows: &mut new_arrows } };
-                on_hit(&mut w, ball, x, z, y);
+                on_hit(&mut w, ball, x, z, y, target);
             }
         }
         balls.append(&mut new_balls);

@@ -15,7 +15,7 @@ import { hurt } from '../2-rules/hit.js';
 import { stepStatus } from '../2-rules/status.js';
 import { createRelics } from '../2-rules/relics.js';
 import { createScore, setPurse } from '../2-rules/score.js';
-import { createWiz, regen, explode, syncBoard } from '../2-rules/spells.js';
+import { createWiz, regen, impact, syncBoard } from '../2-rules/spells.js';
 import { stepAI, arrowHit } from '../2-rules/ai.js';
 import { createControl, control as controlStep, stepPlayer, timeScale } from '../2-rules/control.js';
 import { boardView, handToBag, holdNew, place, MOD0 } from '../2-rules/board.js';
@@ -62,7 +62,7 @@ function step(G, dt) {
   separate(G.A, G.player, R.wizard.push_give);
   integrate(G.A, G.grid, dt, R.actors);
   sweepDead(G.A, G.E, G.player, R.actors.vanish_after);
-  stepBalls(G.M, G.grid, G.A, G.player, dt, R.missiles.ball, R.world.trees.height, (b, x, z, y) => explode(G, x, z, y, b.P));
+  stepBalls(G.M, G.grid, G.A, G.player, dt, R.missiles.ball, R.world.trees.height, (b, x, z, y, target) => impact(G, b, x, z, y, target));
   stepArrows(G.M, G.grid, G.A, dt, R.missiles.arrow, (e, a) => hostile(G, a.src, e), (a, e) => arrowHit(G, a, e));
   stepWave(G, dt);
 }
@@ -112,10 +112,32 @@ function makeApi(G) {
       if (c.confirm !== true) return;
       const seq = G.world.seq;
       Object.assign(G, initialState(G.data, G.C, { seed: G.seed }));
+      if (c.training === true) G.meta.lesson = { stage: 'tower' };
       G.world.seq = seq;
       G.savedOut = 'clear';
       G.saveDirty = true;
       newWorld(G, 'village');
+    },
+    inscribe: ({ circuit }) => {
+      if (G.meta.lesson?.stage !== 'tower') return;
+      const { spell, side, runes, rows } = G.data.spells.lesson;
+      // 교재는 룬의 순서와 판의 모양만 지정한다. 고른 열을 따라 연결을 확인한다.
+      const col = rows[0].indexOf(circuit?.sources);
+      if (col < 0 || !G.C.SPELLS[spell]) return;
+      const board = [...'............'], links = {};
+      rows.forEach((row, i) => {
+        const cell = row[col];
+        board[cell.charCodeAt(0) - 97] = runes[i];
+        links[cell] = rows[i + 1]?.[col] ?? '*';
+      });
+      if (circuit.sources !== rows[0][col] || circuit.board !== board.join('') || !circuit.links ||
+          Object.keys(circuit).length !== 3 || Object.keys(circuit.links).length !== rows.length ||
+          Object.entries(links).some(([k,v]) => circuit.links[k] !== v)) return;
+      G.meta.lesson = { stage: 'learned', circuit: {board:circuit.board, sources:circuit.sources, links} };
+      G.meta.books[spell] = true;
+      G.meta.unl[spell] = true;
+      G.meta.load.spells[side] = spell;
+      G.saveDirty = G.dirty.meta = true;
     },
     visit: () => {
       if (G.run || G.world.kind !== 'none') return;
@@ -157,6 +179,7 @@ function makeApi(G) {
     /** 메뉴 명령 하나 */
     command(c) {
       const f = COMMANDS[c && c.cmd]; if (!f) return false;
+      if (G.meta.lesson?.stage === 'tower' && !['new_game', 'pause', 'visit', 'inscribe'].includes(c.cmd)) return true;
       if (G.meta.prog.roam && (c.cmd==='accept' || (busy(G.meta.prog) && ['travel','learn','buy'].includes(c.cmd)))) return true;
       f(c);
       if (c.cmd==='roam' || c.cmd==='outing') G.saveDirty = G.dirty.meta = G.dirty.screen = true;
@@ -217,8 +240,8 @@ function metaMsg(G) { const m = metaView(G.C, G.meta); m.lobby = lobbyView(G); i
 function viewContent(data) { return Object.fromEntries(Object.entries(data).filter(([f]) => !ENGINE_ONLY.includes(f))); }
 function cellsAll(G) { G.grid.all = true; return takeCells(G.grid).cells; }
 function snap(G) {
-  const M = G.M;
-  return { ts: r3(timeScale(G.ctl)), actors: G.A.list.map((e) => actorView(e, G)), balls: M.balls.map((b) => [b.id, r3(b.x), r3(b.y), r3(b.z)]),
+  const M = G.M, direct = M.balls.filter(b => b.P.direct).map(b => b.id);
+  return { ...(direct.length && { direct }), ts: r3(timeScale(G.ctl)), actors: G.A.list.map((e) => actorView(e, G)), balls: M.balls.map((b) => [b.id, r3(b.x), r3(b.y), r3(b.z)]),
     arrows: M.arrows.map((a) => [a.id, r3(a.x), r3(a.y), r3(a.z), r3(a.ux), r3(a.uz)]), hud: hudView(G) };
 }
 

@@ -9,6 +9,7 @@ import * as fxPoof from '../pixelfx/fx/spawn/poof.js';
 import { applySkin, icon } from './skin.js';
 import { atlas, itinerary, projectPlaces, trackRoute } from './atlas.js';
 import { villageTargets, resolveTarget, villageShot, roofLayer } from './village.js';
+import { openLesson } from './lesson/tower.js';
 import { journal, aftermath } from './story.js';
 import { roamBook } from './roam.js';
 import { trailFloor } from './landscape.js';
@@ -655,8 +656,9 @@ function dropAV(e) { scene.remove(e.m); }
 const ballGeo = new THREE.SphereGeometry(.2, 12, 10), ballMat = new THREE.MeshBasicMaterial({ color: 0xffc060 });
 const arrowGeo = new THREE.BoxGeometry(.03, .03, .42), arrowMat = lam(0x8a6a44);
 const ballV = new Map(), arrowV = new Map();
-function syncMissiles(balls, arrows) {
-  const seenB = new Set(); for (const [id, x, y, z] of balls) { seenB.add(id); let b = ballV.get(id); if (!b) { b = { m: new THREE.Mesh(ballGeo, ballMat) }; scene.add(b.m); ballV.set(id, b); } b.x = x; b.y = y; b.z = z; b.m.position.set(x, y, z); }
+const airMat = new THREE.MeshBasicMaterial({ color: 0x80efff });
+function syncMissiles(balls, arrows, direct = []) {
+  const seenB = new Set(); for (const [id, x, y, z] of balls) { seenB.add(id); let b = ballV.get(id); if (!b) { const air = direct.includes(id); b = { air, m: new THREE.Mesh(ballGeo, air ? airMat : ballMat) }; scene.add(b.m); ballV.set(id, b); } b.x = x; b.y = y; b.z = z; b.m.position.set(x, y, z); }
   for (const [id, b] of ballV) if (!seenB.has(id)) { scene.remove(b.m); ballV.delete(id); }
   const seenA = new Set(); for (const [id, x, y, z, ux, uz] of arrows) { seenA.add(id); let a = arrowV.get(id); if (!a) { a = { m: new THREE.Mesh(arrowGeo, arrowMat) }; a.m.rotation.y = Math.atan2(ux, uz); scene.add(a.m); arrowV.set(id, a); } a.m.position.set(x, y, z); }
   for (const [id, a] of arrowV) if (!seenA.has(id)) { scene.remove(a.m); arrowV.delete(id); }
@@ -826,7 +828,7 @@ function updCursor() {
   if (!id) { if (aim.mouse && !press) { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(.22); curRing.material.color.setHex(0xffffff); } return; }
   const s = SPELLS[id], P = BOARD.stats ? BOARD.stats[id] : null;
   if (s.kind === 'fire' || s.kind === 'frost') { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(P ? P.r : 1); curRing.material.color.setHex(s.hex); }
-  else if (s.kind === 'zap') { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(.7); curRing.material.color.setHex(s.hex); }
+  else if (s.kind === 'projectile' || s.kind === 'zap') { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(.7); curRing.material.color.setHex(s.hex); }
   else if (p.wall || earthBreak) { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(P ? P.breakR : .55); curRing.material.color.setHex(0xff8a6a); if (p.wall) { curBox.visible = true; curBox.position.set((ci + .5) * C, 0, (cj + .5) * C); curBox.scale.y = Math.max(.05, trees[p.k] ? 2 : hgt[p.k] * C); curBox.material.color.setHex(0xff8a6a); } }
   else { curTile.visible = true; curTile.position.set((ci + .5) * C, .04, (cj + .5) * C); curTile.material.color.setHex(s.hex); }
 }
@@ -1171,9 +1173,15 @@ const roofs = roofLayer(THREE, scene, lam(0xffffff, { map: tiles }), C);
 let openingPage = -1, awaitingStart = false;
 const openingScene = () => story.opening[openingPage]?.scene;
 const scenePlace = () => PLACES[openingScene() === 'tower' ? story.origin : META_.lobby.at];
+function beginLesson() {
+  $('prologue').close();
+  openLesson({ wizard: e => wizardMesh(e, wizSex), reduced, sound:sfx,
+    save: circuit => cmd({cmd:'inscribe', circuit}) });
+}
 function readOpening(index) {
   const page = story.opening[index];
   const previous = openingScene();
+  if (META_.lesson?.stage === 'tower' && page?.scene !== 'tower') return beginLesson();
   if (!page) {
     openingPage = -1;
     $('prologue').close();
@@ -1195,6 +1203,7 @@ function readOpening(index) {
   $('story-place').textContent = page.scene === 'road' ? '초원길' : scenePlace().facility;
   $('story-speaker').textContent = page.speaker;
   $('story-line').textContent = page.line;
+  $('story-skip').textContent = page.scene === 'tower' ? '바로 수업으로' : '건너뛰기';
   $('story-next').textContent = page.button;
   $('story-page').textContent = (index + 1) + ' / ' + story.opening.length;
   if (!$('prologue').open) $('prologue').showModal();
@@ -1202,6 +1211,7 @@ function readOpening(index) {
 }
 $('story-next').onclick = () => readOpening(openingPage + 1);
 function skipOpening() {
+  if (META_.lesson?.stage === 'tower') return beginLesson();
   if (trip?.cinematic) { trip = null; cmd({cmd:'full'}); }
   high = false;
   openingPage = -1;
@@ -1209,7 +1219,7 @@ function skipOpening() {
   $('prologue').close();
 }
 $('story-skip').onclick = skipOpening;
-$('prologue').oncancel = skipOpening;
+$('prologue').oncancel = e => { e.preventDefault(); skipOpening(); };
 function showJournal() {
   const L = META_.lobby, done = L.req.done;
   const {next, count, total} = journal(story, done);
@@ -1573,6 +1583,7 @@ $('dayend').addEventListener('click', (e) => {
 // 훈련 카드(엔진이 계산한 단계 수치로 글을 만든다)
 function upDesc(c) {
   const s = SPELLS[c.id], a = c.from, b = c.to;
+  if (s.kind === 'projectile') return `단일 피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}`;
   if (s.kind === 'fire') return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 폭발 반지름 ${a.r.toFixed(1)} → ${b.r.toFixed(1)} m`;
   if (s.kind === 'zap') return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 옮겨 가는 수 ${a.chain} → ${b.chain}`;
   if (s.kind === 'frost') return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 느려지는 시간 ${a.slow} → ${b.slow}초`;
@@ -1872,6 +1883,10 @@ function applyChanged(m) {
   if (m.meta) applyMeta(m.meta);
   if (m.board !== undefined && SCREEN.name === 'fight') { renderBar(); renderBuildHud(); }
   if (m.screen) { SCREEN = m.screen; applyScreen(); }
+  if ($('tower').open && m.meta?.lesson?.stage === 'learned') {
+    $('tower').close();
+    readOpening(story.opening.findIndex(p => p.scene === 'road'));
+  }
   if (awaitingStart && m.world?.kind === 'village' && m.screen?.name === 'map' && m.meta && !m.meta.saved) {
     awaitingStart = false;
     readOpening(0);
@@ -1899,7 +1914,7 @@ function applyTick(m) {
       for (const e of AV.values()) { e.x = e.p1.x; e.z = e.p1.z; }
       refreshVillage();
     }
-    syncMissiles(m.balls || [], m.arrows || []);
+    syncMissiles(m.balls || [], m.arrows || [], m.direct);
     if (needCamSnap && player) { needCamSnap = false; player.x = player.p1.x; player.z = player.p1.z; updBar(); rebuildVox(); cam.position.copy(camT.set(player.x, 0, player.z)).add(camOff); cam.lookAt(camT); }
   }
   if (SCREEN.name === 'deploy' && !field.open) field.deploy();
@@ -1974,8 +1989,8 @@ function animate(dt) {
     else { e.parts.Rb.position.y = Math.abs(sw) * .03; if (e.castT > 0) { e.castT -= Math.max(dt, .016); e.parts.staff.rotation.x = -Math.sin(Math.max(0, e.castT) / .25 * PI) * .7; } else e.parts.staff.rotation.x = 0; }
     if (e.burn && dt > 0 && R() < .35) emit(e.x + (R() - .5) * .3, .5 + R() * .6, e.z + (R() - .5) * .3, (R() - .5) * .3, .8 + R(), (R() - .5) * .3, .3 + R() * .3, PC.fire[R() * 4 | 0], -1);
   }
-  for (const b of ballV.values()) if (dt > 0) for (let k = 0; k < 3; k++) emit(b.x + (R() - .5) * .15, b.y + (R() - .5) * .15, b.z + (R() - .5) * .15, (R() - .5) * .6, .5 + R(), (R() - .5) * .6, .35 + R() * .3, PC.fire[R() * 4 | 0], -1);
-  let lb = null; for (const b of ballV.values()) lb = b; if (lb) { ballLight.position.set(lb.x, lb.y, lb.z); ballLight.intensity = 1.6; } else ballLight.intensity = 0;
+  for (const b of ballV.values()) if (dt > 0) for (let k = 0; k < 3; k++) emit(b.x + (R() - .5) * .15, b.y + (R() - .5) * .15, b.z + (R() - .5) * .15, (R() - .5) * .6, .5 + R(), (R() - .5) * .6, .35 + R() * .3, b.air ? PC.zap[R() * 3 | 0] : PC.fire[R() * 4 | 0], -1);
+  let lb = null; for (const b of ballV.values()) lb = b; if (lb) { ballLight.color.setHex(lb.air ? 0x74deff : 0xff9a40); ballLight.position.set(lb.x, lb.y, lb.z); ballLight.intensity = 1.6; } else ballLight.intensity = 0;
   const px = player ? player.x : WM / 2, pz = player ? player.z : WM / 2;
   drawTrees(dt, px, pz);
   if (rising.size && dt > 0) { for (const [k, p] of rising) { const np = p + dt * 5; if (np >= 1) rising.delete(k); else rising.set(k, np); } voxDirty = true; }
@@ -2007,6 +2022,7 @@ function frame(now) {
   if (!hold) requestAnimationFrame(frame);
   const ms = Math.max(0, now - last), dt = Math.min(.05, ms / 1000); last = now;
   drain();
+  if ($('tower').open) return; // 수업은 별도 캔버스에 그린다. 저장 응답은 계속 받는다.
   let sdt = 0; if (fighting() && inRun()) { input(); sdt = dt * TS; estTick += dt * 60 * TS; if (estTick > lastTick + 2) estTick = lastTick + 2; }
   animate(sdt); advanceTrip(ms); updLobby(dt); updHud(dt);
   if (player) { camT.x += (player.x + camBias.x - camT.x) * Math.min(1, dt * 6); camT.z += (player.z + camBias.z - camT.z) * Math.min(1, dt * 6); }
@@ -2030,17 +2046,25 @@ function openTitle() {
   const current = RUN && { ...RUN, name: REQS[RUN.mi]?.name, phase: SCREEN.name };
   const summary = current || META_.saved;
   $('save-caption').textContent = !hasSave ? '저장된 여정이 없습니다' :
-    summary ? savedText(summary) : PLACES[L.at].name + ' · ' + slotText(nowAt(L.clock));
+    META_.lesson?.stage === 'tower' ? '마탑 · 첫 수업' : summary ? savedText(summary) : PLACES[L.at].name + ' · ' + slotText(nowAt(L.clock));
 
   function enter(reset) {
     if (title.hidden) return;
     audioOn();
-    if (reset) { awaitingStart = true; cmd({cmd:'new_game', confirm:true}); }
+    if (reset) { awaitingStart = true; cmd({cmd:'new_game', confirm:true, training:true}); }
     else if (META_.saved) cmd({cmd:'resume'});
     if (viewPause) setViewPause(false);
     title.hidden = true;
     $('game').inert = false;
-    if (!reset && !META_.saved && SCREEN.name==='map') renderMap();
+    if (!reset && !META_.saved && SCREEN.name==='map') {
+      renderMap();
+      if (META_.lesson?.stage === 'tower') {
+        openingPage = 0;
+        high = true;
+        refreshVillage();
+        beginLesson();
+      }
+    }
   }
   function confirmReset(on) {
     $('start-options').hidden = on;

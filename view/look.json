@@ -10,6 +10,11 @@
   "ice": {"roof": "#b1cddd", "main": "#3976a4", "accent": "#b2f7ff", "tower": 1.4, "spire": 2.4, "stacks": 0, "awning": false, "flag": true}
  },
  "spells": {
+  "pulse": {
+   "col": "#80efff",
+   "hex": 8441855,
+   "icon": "<circle cx=\"15\" cy=\"12\" r=\"7\"/><path d=\"M2 6h6M1 12h5M3 18h5M13 9l2-1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/>"
+  },
   "fire": {
    "col": "#ff7a2f",
    "hex": 16742959,

@@ -18,6 +18,8 @@ use wiz_base::expr::{Env, Value};
 pub enum SpellKind {
     /// 화염구.
     Fire,
+    /// 처음 닿은 대상만 맞히는 투사체.
+    Projectile,
     /// 번개.
     Zap,
     /// 대지.
@@ -31,6 +33,7 @@ impl SpellKind {
     pub fn of(name: &str) -> Option<SpellKind> {
         Some(match name {
             "fire" => SpellKind::Fire,
+            "projectile" => SpellKind::Projectile,
             "zap" => SpellKind::Zap,
             "earth" => SpellKind::Earth,
             "frost" => SpellKind::Frost,

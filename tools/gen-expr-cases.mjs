@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { parse, evaluate, names } from '../engine/0-base/expr.js';
 import { Rand } from '../engine/0-base/rand.js';
 import { Clock } from '../engine/0-base/clock.js';
-import { build, FILES } from '../game/content.js';
+import { build, FILES } from '../engine/2-rules/content.js';
 
 const root = new URL('../', import.meta.url);
 const readJson = (p) => JSON.parse(readFileSync(new URL(p, root), 'utf8'));

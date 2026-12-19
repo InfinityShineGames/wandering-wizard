@@ -24,7 +24,7 @@ const GLOBAL = { max_mana: (gl, v) => { gl.maxManaAdd += v; } };
 /** 유물의 효과 종류: 피해 계산 때(add · mul), 얻고 잃을 때(max_hp), 웨이브가 끝날 때(wave_gold) */
 const RELIC_KIND = ['add', 'mul', 'max_hp', 'wave_gold'];
 const FLAGS = ['noFalloff', 'echo'];
-const SPELL_KINDS = ['fire', 'zap', 'earth', 'frost'];
+const SPELL_KINDS = ['fire', 'zap', 'earth', 'frost', 'projectile'];
 const ACT_KINDS = ['offense', 'research', 'training', 'rest'];
 const AI_KINDS = ['villager', 'melee', 'charge', 'archer', 'knight', 'den'];
 

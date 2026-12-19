@@ -1,5 +1,11 @@
 {
  "max_level": 5,
+ "lesson": {
+  "spell": "pulse",
+  "side": "n",
+  "runes": "kg",
+  "rows": ["gh", "jk"]
+ },
  "spells": {
   "fire": {
    "name": "화염구",
@@ -49,6 +55,15 @@
     "r": "2+0.25*(lv-1)",
     "slow": "2.5+0.5*(lv-1)"
    }
+  },
+  "pulse": {
+   "name": "마나 공기탄",
+   "kind": "projectile",
+   "cost": 8,
+   "cd": 0.3,
+   "unlock": 1,
+   "desc": "마력으로 공기를 밀어 처음 닿는 한 대상만 맞힌다",
+   "stats": { "dmg": "15*(1+0.25*(lv-1))" }
   }
  }
 }
