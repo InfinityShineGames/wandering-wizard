@@ -9,11 +9,13 @@ import * as fxPoof from '../pixelfx/fx/spawn/poof.js';
 import { applySkin, icon } from './skin.js';
 import { atlas, itinerary, projectPlaces, trackRoute } from './atlas.js';
 import { villageTargets, resolveTarget, villageShot, roofLayer } from './village.js';
+import { journal, aftermath } from './story.js';
 import { catalog } from './look.js';
 
 /* ---------- 통로 ---------- */
 const link = await (window.__wwLink || new Promise((res) => { const t = setInterval(() => { if (window.__wwLink) { clearInterval(t); res(window.__wwLink); } }, 10); }));
 const look = await (await fetch(new URL('./look.json', import.meta.url))).json();
+const story = await (await fetch(new URL('../data/story.json', import.meta.url))).json();
 const inbox = [];
 let wake = null;
 link.onMessage((m) => { inbox.push(m); if (wake) { const w = wake; wake = null; w(); } });
@@ -1086,10 +1088,91 @@ const tiles = ctex(160, 12, (ctx, w, h) => {
   }
 });
 const roofs = roofLayer(THREE, scene, lam(0xffffff, { map: tiles }), C);
+// 도입부의 건물과 마차는 기존 장면을 재사용한다. 세계 시계는 첫 계획부터 흐른다.
+let openingPage = -1, awaitingStart = false;
+const openingScene = () => story.opening[openingPage]?.scene;
+const scenePlace = () => PLACES[openingScene() === 'tower' ? story.origin : META_.lobby.at];
+function readOpening(index) {
+  const page = story.opening[index];
+  const previous = openingScene();
+  if (!page) {
+    openingPage = -1;
+    $('prologue').close();
+    const id = META_.lobby.here.find(id => REQS[id].tutorial);
+    if (id) cmd({cmd:'accept', id});
+    return;
+  }
+  openingPage = index;
+  if (previous !== page.scene) {
+    high = page.scene === 'tower';
+    if (page.scene === 'road') {
+      trip = { cinematic:true, paused:reduced };
+      roadWorld();
+    } else if (trip?.cinematic) {
+      trip = null;
+      cmd({cmd:'full'});
+    } else refreshVillage();
+  }
+  $('story-place').textContent = page.scene === 'road' ? '초원길' : scenePlace().facility;
+  $('story-speaker').textContent = page.speaker;
+  $('story-line').textContent = page.line;
+  $('story-next').textContent = page.button;
+  $('story-page').textContent = (index + 1) + ' / ' + story.opening.length;
+  if (!$('prologue').open) $('prologue').showModal();
+  $('story-next').focus({preventScroll:true});
+}
+$('story-next').onclick = () => readOpening(openingPage + 1);
+function skipOpening() {
+  if (trip?.cinematic) { trip = null; cmd({cmd:'full'}); }
+  high = false;
+  openingPage = -1;
+  refreshVillage();
+  $('prologue').close();
+}
+$('story-skip').onclick = skipOpening;
+$('prologue').oncancel = skipOpening;
+function showJournal() {
+  const L = META_.lobby, done = L.req.done;
+  const {next, count, total} = journal(story, done);
+  $('journal-heading').textContent = '방랑 수첩 · ' + count + ' / ' + total;
+  $('journal-note').textContent = next?.hint ?? story.ending;
+  if (next && !L.req.incoming.some(q => q.id === next.request)) {
+    $('journal-note').textContent += '\n지금은 의뢰가 없어요. 다른 부탁을 돕고 다시 확인하세요.';
+  }
+  const list = $('journal-pages');
+  list.replaceChildren();
+  for (const [i,c] of story.chapters.entries()) {
+    const row = document.createElement('li'), q = REQS[c.request];
+    row.textContent = (done[c.request] ? '✓ ' : (i + 1) + '장 · ') + c.name;
+    const sub = document.createElement('small');
+    sub.textContent = PLACES[q.place].name + ' · ' + q.name;
+    row.append(sub);
+    if (next === c) row.setAttribute('aria-current','step');
+    list.append(row);
+  }
+  const target = next && REQS[next.request].place;
+  const go = $('journal-go');
+  go.hidden = !target || !L.open.includes(target);
+  go.textContent = target === L.at ? '마을 의뢰 보기' : '지도에서 보기';
+  go.onclick = () => {
+    $('journal').close();
+    if (target === L.at) {
+      if (L.here.includes(next.request)) selM = next.request;
+      renderMap();
+    } else {
+      destination = target;
+      renderTravel(); show('travel',true);
+    }
+  };
+  $('journal').showModal();
+}
+$('journal-open').onclick = showJournal;
+$('journal-close').onclick = () => $('journal').close();
+
 function refreshVillage() {
   if (trip || SCREEN.name !== 'map' || WORLD.kind !== 'village' || !player) return;
   targets = villageTargets(META_.lobby.at, WORLD, AV.values(), CT.missions.night.townsfolk);
-  const place = PLACES[META_.lobby.at];
+  const place = scenePlace();
   roofs.build(WORLD.houses, (x, z) => hgt[kOf(x, z)] * C, player, place.house, look.architecture[place.architecture]);
   shot = villageShot(player, targets, (x, z) => {
     const k = kOf(x, z);
@@ -1100,18 +1183,19 @@ function mapCamera() {
   if (!player || (!trip && !shot)) return;
   const aspect = VW / VH, wide = W > H && W >= 640;
   const yaw = high ? PI / 4 : trip ? -.18 : shot.yaw, tilt = high ? .77 : trip ? .253 : .265;
-  const width = high ? (trip ? 8 : 24) : trip ? 5.35 : shot.width;
+  const width = openingScene() === 'tower' ? 16 : high ? (trip ? 8 : 24) : trip ? 5.35 : shot.width;
   const w = width * (wide ? Math.max(1.7, aspect) : Math.max(1, aspect * 1.35)), h = w / aspect;
   const shift = wide ? w * .195 : 0;
   cam.left = -w / 2 + shift; cam.right = w / 2 + shift; cam.bottom = -h / 2; cam.top = h / 2;
   cam.updateProjectionMatrix();
   if (trip) camT.set(lob.x - .85, wide ? .85 : .85 + h * (H < 680 ? .018 : .061), LZ + .2);
   else {
-    const h = high && WORLD.houses?.[PLACES[META_.lobby.at].house];
-    const weight = h ? .64 : 0;
-    camT.set(shot.x + (h ? h.x+h.w/2-shot.x : 0)*weight, high ? -2.4 : wide ? .85 : -.15,
+    const h = high && WORLD.houses?.[scenePlace().house];
+    const weight = openingScene() === 'tower' ? 1 : h ? .64 : 0;
+    camT.set(shot.x + (h ? h.x+h.w/2-shot.x : 0)*weight, openingScene() === 'tower' ? 0 : high ? -2.4 : wide ? .85 : -.15,
       shot.z + (h ? h.y+h.h/2-shot.z : 0)*weight);
   }
+  if (trip?.cinematic && !wide) camT.y -= h * .14;
   cam.position.set(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt)).multiplyScalar(40).add(camT);
   cam.lookAt(camT); cam.updateMatrixWorld();
   const site = $('site-pin'), place = PLACES[META_.lobby.at], hse = WORLD.houses?.[place.house];
@@ -1196,6 +1280,7 @@ view.addEventListener('pointerup', e => {
   else inspect(selected?.key);
 });
 function renderMap() {
+  if (trip?.cinematic) return;
   const L = META_.lobby, P = PLACES[L.at], saved = META_.saved;
   useChapterSkin(CHAPTERS[0]);
   $('mgold').textContent = META_.gold;
@@ -1233,6 +1318,10 @@ function renderMap() {
       school ? `수업 ${L.offers.teach.length}개 · 수업마다 시간이 흐릅니다.` : `상품 ${L.offers.sell.length}개 · 장비와 마법서, 룬과 젬`, rep, school ? '수업 보기' : '상점 열기'];
   } else card = ['마을 소식', '', '지금은 의뢰가 없어요', '다른 마을의 의뢰를 살펴보세요.', rep, '세계지도 열기'];
   ['category', 'expires', 'subject', 'summary', 'schedule', 'primary'].forEach((id, i) => { $(id).textContent = card[i]; });
+  const { next, total } = journal(story, L.req.done);
+  $('journal-open').hidden = !!trip || !!saved;
+  $('journal-open').textContent = next ? '수첩  ·  ' + (story.chapters.indexOf(next) + 1) + '장  ' + next.name + '  ›' : '수첩  ·  ' + total + '장 완결  ›';
+  $('story-lead').textContent = !trip && !saved && selM ? story.quests[selM]?.lead || '' : '';
   $('primary').disabled = !!trip?.pending;
   if (!$('travel').classList.contains('hide')) renderTravel();
   if (!$('town').classList.contains('hide')) renderTown();
@@ -1411,6 +1500,7 @@ $('fon').onclick = () => cmd({ cmd: 'found_wear' });
 $('foff').onclick = () => cmd({ cmd: 'found_skip' });
 function renderOver() {
   const S = SCREEN;
+  $('story-after').textContent = aftermath(story, RUN?.mi, S.result, META_.lobby.req.done);
   $('overh').textContent = `${S.reqName} · ${RESULTN[S.result] || (S.win ? '해냄' : '실패')}`;
   const why = S.result === 'failed' ? (S.wizAlive ? '마을이 버티지 못했다' : '마법사가 쓰러졌다') : S.result === 'abandoned' ? '의뢰를 버렸다' : '';
   $('overtxt').innerHTML = (S.gifts?.length ? '첫 보상 · ' + S.gifts.map(giftName).join(' · ') + '<br>' : '') + `${why ? why + '<br>' : ''}${S.day}/${S.days}일 · 쓰러뜨린 적 ${S.kills} · 얻은 금화 ${S.reward}${S.missionReward ? ` (의뢰 보상 ${S.missionReward} 포함)` : ''}${S.eq ? `<br>얻은 장비: <b style="color:${EQUIPS[S.eq].col}">${EQUIPS[S.eq].name}</b> (장착에서 낄 수 있어요)` : ''}`;
@@ -1449,7 +1539,8 @@ $('travb').onclick = () => {
   if (trip || META_.saved) return;
   audioOn();
   const L = META_.lobby, routes = L.open.map(to => itinerary(L, to, REQS, SLOTS_.length)).filter(Boolean);
-  destination = (routes.find(r => r.offers.length) || routes[0])?.to;
+  const focus = journal(story, L.req.done).next?.request;
+  destination = (routes.find(r => r.offers.some(o => o.id === focus)) || routes.find(r => r.offers.length) || routes[0])?.to;
   renderTravel(); show('travel', true);
 };
 $('travx').onclick = () => { show('travel', false); $('travb').focus(); };
@@ -1479,7 +1570,7 @@ function arrive() {
   cmd({ cmd: 'travel', to: trip.to, stop: trip.stop });
 }
 function advanceTrip(ms) {
-  if (!trip || trip.pending || trip.paused || document.hidden || !$('sett').classList.contains('hide')) return;
+  if (!trip || trip.cinematic || trip.pending || trip.paused || document.hidden || !$('sett').classList.contains('hide')) return;
   trip.elapsed += Math.min(250, ms);
   const fraction = Math.min(1, trip.elapsed / trip.duration);
   trip.draw(fraction);
@@ -1515,6 +1606,7 @@ let planSel = null;
 const actOf = x => x && ACTS.find(a => a.id === x.id);
 function renderPlan() {
   const S = SCREEN, P = S.prog, Q = REQS[S.req.id], a = P.req.active, v = P.villages[Q.place], now = nowAt(P.clock);
+  $('story-day').textContent = story.quests[Q.id]?.days?.[P.clock.day - a.start] || '';
   $('planh').textContent = Q.name;
   $('pdate').textContent = `${PLACES[Q.place].name} · ${slotText(now)} · ${a.deadline}일 밤까지`;
   if (Q.ends.every(x => x.on === 'root')) $('planh').textContent += ' · 원흉 제거 필수';
@@ -1662,6 +1754,10 @@ function applyChanged(m) {
   if (m.meta) applyMeta(m.meta);
   if (m.board !== undefined && SCREEN.name === 'fight') { renderBar(); renderBuildHud(); }
   if (m.screen) { SCREEN = m.screen; applyScreen(); }
+  if (awaitingStart && m.world?.kind === 'village' && m.screen?.name === 'map' && m.meta && !m.meta.saved) {
+    awaitingStart = false;
+    readOpening(0);
+  }
 }
 function applyFull(m) {
   META_ = m.meta; BOARD = m.board; RUN = m.run; SCREEN = m.screen; worldSeqShown = -1;
@@ -1819,7 +1915,7 @@ function openTitle() {
   function enter(reset) {
     if (title.hidden) return;
     audioOn();
-    if (reset) cmd({cmd:'new_game', confirm:true});
+    if (reset) { awaitingStart = true; cmd({cmd:'new_game', confirm:true}); }
     else if (META_.saved) cmd({cmd:'resume'});
     if (viewPause) setViewPause(false);
     title.hidden = true;

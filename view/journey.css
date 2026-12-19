@@ -272,3 +272,34 @@
  #game-title { font-size:clamp(26px,5vw,46px) }
  #start-options,#restart-options { width:45%; gap:8px }
 }
+
+/* 의뢰서와 같은 종이 위에 쓰는 편지와 여행 수첩 */
+.story-book {
+  margin:auto; width:min(440px,calc(100vw - 32px)); padding:20px;
+  border:1px solid #ffedbe; border-radius:22px; background:var(--paper); color:var(--pine);
+  max-height:calc(100dvh - 32px); overflow:auto; touch-action:pan-y; font:15px/1.65 var(--sans);
+  box-shadow:0 15px 50px #00171960
+}
+.story-book::backdrop { background:#071f20a6 }
+#prologue { margin-bottom:var(--bottom) }
+#prologue::backdrop { background:linear-gradient(#0b212122,transparent 45%,#091f21a6) }
+body:has(#prologue[open]) #map { visibility:hidden }
+.story-head { display:flex; align-items:center; gap:12px; font-size:13px; color:#8c5424 }
+.story-head strong { margin-right:auto }
+.story-head button { border:0; background:#81521f10; border-radius:14px; padding:8px 12px }
+.story-book h2 { font:700 21px/1.4 var(--serif); margin:12px 0 8px }
+.story-book p { white-space:pre-line; margin:10px 0 18px }
+.story-action { width:100%; min-height:52px; background:var(--pine); color:var(--paper); border-radius:14px; border:0; font-weight:700 }
+#journal-pages { list-style:none; padding:0 }
+#journal-pages li { border-top:1px solid #dbcdb4; padding:8px 4px; font-weight:700 }
+#journal-pages small { display:block; color:#66604d; font-weight:400 }
+#journal-pages [aria-current] { color:#8b4817; background:#f3dfb5 }
+#map #journal-open { background:none; color:#845432; font-size:13px; min-height:36px; padding:3px 5px; border:0 }
+#story-lead { margin:6px 5px 0; font:14px/1.5 var(--serif) }
+#story-lead:empty,#story-day:empty,#story-after:empty { display:none }
+#plan #story-day { color:#ffe2ad; margin-bottom:6px }
+#over .card { overflow:auto; touch-action:pan-y }
+#over #story-after { white-space:pre-line; color:var(--ui-ink); line-height:1.6 }
+@media (orientation:landscape) and (min-width:640px) {
+ #prologue { margin:auto var(--right) auto auto; width:min(43vw,440px) }
+}

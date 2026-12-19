@@ -15,6 +15,18 @@ button:focus-visible{outline:2px solid var(--zap);outline-offset:2px}
 </style>
 </head>
 <body>
+<dialog id="prologue" class="story-book" aria-labelledby="story-speaker">
+ <div class="story-head"><strong id="story-place"></strong><span id="story-page"></span><button id="story-skip">건너뛰기</button></div>
+ <h2 id="story-speaker"></h2>
+ <p id="story-line" aria-live="polite"></p>
+ <button id="story-next" class="story-action"></button>
+</dialog>
+<dialog id="journal" class="story-book" aria-labelledby="journal-heading">
+ <div class="story-head"><strong id="journal-heading"></strong><button id="journal-close">닫기</button></div>
+ <p id="journal-note"></p>
+ <ol id="journal-pages"></ol>
+ <button id="journal-go" class="story-action"></button>
+</dialog>
 <section id="title-screen" aria-labelledby="game-title">
  <header><div aria-hidden="true">✦</div><h1 id="game-title">방랑 마법사</h1></header>
  <div id="start-options">
@@ -406,7 +418,7 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
  <button id="resident" hidden>주민</button>
  <section id="letter">
   <div class="eyebrow"><strong id="category"></strong><span id="expires"></span><button id="cycle" hidden></button></div>
-  <h2 id="subject"></h2><div id="summary"></div><div id="schedule"></div>
+  <h2 id="subject"></h2><p id="story-lead"></p><button id="journal-open"></button><div id="summary"></div><div id="schedule"></div>
   <div class="actions">
    <button id="loadb"><svg><use href="#bag"/></svg>장착</button>
    <button id="travb" aria-label="세계지도"><svg><use href="#route"/></svg>지도</button>
@@ -523,7 +535,7 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
   <header><div><h2 id="planh"></h2><small id="pdate"></small></div>
    <button id="pmenu" aria-label="설정"><svg><use href="#menu"/></svg></button></header>
   <div class="pbody">
-   <section class="brief"><div id="pinfo"></div><div id="pnote"></div></section>
+   <section class="brief"><small id="story-day"></small><div id="pinfo"></div><div id="pnote"></div></section>
    <div class="agenda"><div class="labels"><small>시간</small><span>마법사</span><span>마을</span></div><div id="pslots"></div></div>
    <div id="pnow"></div>
   </div>
@@ -541,7 +553,7 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
 <div id="over" class="ovl hide">
  <div class="card">
   <h2 id="overh">마법사가 쓰러졌다</h2>
-  <p id="overtxt"></p>
+  <p id="overtxt"></p><p id="story-after"></p>
   <div class="row"><button id="tomap">메인으로</button></div>
  </div>
 </div>
