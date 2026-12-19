@@ -141,6 +141,82 @@
      "value": "1"
     }
    ]
+  },
+  {
+   "id": "inn",
+   "name": "여관에서 소문 듣기",
+   "slots": "wiz",
+   "span": 1,
+   "cost": {
+    "gold": 6,
+    "budget": 0
+   },
+   "cond": "1",
+   "effect": [
+    {
+     "kind": "rest",
+     "value": "1"
+    }
+   ],
+   "desc": "체력을 회복하고 공격 시각을 확인한다."
+  },
+  {
+   "id": "reed_watch",
+   "name": "갈대 파수대 가동",
+   "slots": "town",
+   "span": 1,
+   "cost": {
+    "gold": 0,
+    "budget": 3
+   },
+   "cond": "1",
+   "effect": [
+    {
+     "kind": "watch",
+     "value": "1"
+    }
+   ],
+   "desc": "신뢰가 낮아도 파수를 세워 공격 소식을 받는다."
+  },
+  {
+   "id": "forge",
+   "name": "대장간에서 목책 보강",
+   "slots": "both",
+   "span": 1,
+   "cost": {
+    "gold": 5,
+    "budget": 8
+   },
+   "cond": "1",
+   "effect": [
+    {
+     "kind": "fortify",
+     "value": "2"
+    }
+   ],
+   "desc": "마법사도 참여해 목책을 두 단계 보강한다."
+  },
+  {
+   "id": "drill",
+   "name": "훈련장 합동 수련",
+   "slots": "both",
+   "span": 1,
+   "cost": {
+    "gold": 8,
+    "budget": 5
+   },
+   "cond": "1",
+   "effect": [
+    {
+     "kind": "train_folk",
+     "value": "1"
+    },
+    {
+     "kind": "train_self",
+     "value": "1"
+    }
+   ],
+   "desc": "주민과 함께 마법 숙련을 높인다."
   }
  ]
 }

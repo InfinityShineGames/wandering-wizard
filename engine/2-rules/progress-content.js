@@ -44,6 +44,16 @@ export function buildProgress(J, ctx) {
   const alone = { defense: expr('progress.alone.defense', P.alone.defense, AV), attack: expr('progress.alone.attack', P.alone.attack, AV),
     lost: expr('progress.alone.lost', P.alone.lost, ['attack', 'defense']), broken: expr('progress.alone.broken', P.alone.broken, ['attack', 'defense']) };
   const budget = expr('progress.budget', P.budget, ['trust']);
+  function checkItem(item, w) {
+    const pool = { rune: ctx.runes, gem: ctx.gems, book: ctx.spells, relic: ctx.relics, equip: ctx.equips };
+    if (!Object.hasOwn(pool, item.type) || !Object.hasOwn(pool[item.type], item.key)) fail(w, '없는 보상 ' + item.key);
+  }
+  const EVENTS = P.travel.events || [], ids = new Set();
+  for (const e of EVENTS) {
+    if (!e.id || ids.has(e.id) || !Number.isInteger(e.span) || e.span < 1 || !Number.isInteger(e.price) || e.price < 0 || (e.rep && !P.rep[e.rep])) fail('travel.events', '잘못된 길 위 사건');
+    ids.add(e.id);
+    if (e.item) checkItem(e.item, e.id);
+  }
   // 장소
   const PLACES = {};
   for (const [i, p] of J.places.places.entries()) {
@@ -51,7 +61,13 @@ export function buildProgress(J, ctx) {
     if (PLACES[p.id]) fail(w, `같은 id가 둘: ${p.id}`);
     if (!PLACE_KINDS.includes(p.kind)) fail(w, `모르는 장소 종류: ${p.kind}`);
     if (!Array.isArray(p.pos) || p.pos.length !== 2) fail(w, 'pos는 [x, y]');
-    PLACES[p.id] = { id: p.id, name: p.name, kind: p.kind, look: p.look || null, pos: p.pos, open: expr(`${w}.open`, p.open, PLACE_VARS) };
+    if (p.sight != null && !(Number.isFinite(p.sight) && p.sight > 0)) fail(w, '시야 거리 오류');
+    if (p.terrain && (!Number.isInteger(p.terrain.trees) || p.terrain.trees < 0 || p.terrain.trees > ctx.size ** 2 || !Number.isInteger(p.terrain.seed))) fail(w, '나무 수 또는 지형 시드 오류');
+    if (p.house != null && !J.world.houses[p.house]) fail(w, '시설 건물이 없음');
+    for (const r of p.terrain?.ruins || []) {
+      if (!J.world.materials[r.mat] || ![r.a0,r.a1,r.b0,r.b1].every(Number.isInteger) || r.a0 < 0 || r.b0 < 0 || r.a1 < r.a0 || r.b1 < r.b0 || r.a1 >= ctx.size || r.b1 >= ctx.size) fail(w, '잘못된 지형');
+    }
+    PLACES[p.id] = { terrain: p.terrain, id: p.id, name: p.name, kind: p.kind, look: p.look || null, pos: p.pos, open: expr(`${w}.open`, p.open, PLACE_VARS) };
   }
   if (!PLACES[J.places.start]) fail('places.start', `없는 장소: ${J.places.start}`);
   // 일
@@ -75,7 +91,13 @@ export function buildProgress(J, ctx) {
     if (r.opens) for (const id of r.opens) if (!ACTIONS[id]) fail(w, `없는 일: ${id}`);
     if (r.goal === 'raze') { if (!Array.isArray(r.targets) || !r.targets.length) fail(w, '부수기 의뢰에 targets(목표물 집 번호)가 없음'); for (const t of r.targets) if (!J.world.houses[t]) fail(w, `없는 집 번호: ${t}`); if (!r.ends.some((e) => e.on === 'targets')) fail(w, '부수기 의뢰에 targets 끝 조건이 없음'); }
     if (r.goal !== 'raze' && r.ends.some((e) => e.on === 'targets')) fail(w, 'targets 끝 조건은 부수기 의뢰에만');
-    REQUESTS[r.id] = { id: r.id, name: r.name, place: r.place, cond: expr(`${w}.cond`, r.cond, REQUEST_VARS), goal: r.goal, power: r.power, wait: r.wait, days: r.days,
+    for (const item of r.loot || []) {
+      checkItem(item, w);
+      if (!r.ends.some(e => e.result === item.result && P.results[e.result].ok)) fail(w, '보상 조건이 성공 결과에 없음');
+    }
+    if (r.guards && (!ctx.enemies[r.guards.enemy] || !Number.isInteger(r.guards.count) || r.guards.count < 0)) fail(w, '잘못된 경비');
+    for (const [a,b] of Object.entries(r.replace || {})) if (!ctx.enemies[a] || !ctx.enemies[b]) fail(w, '잘못된 적 교체');
+    REQUESTS[r.id] = { loot: r.loot || [], guards: r.guards, replace: r.replace, id: r.id, name: r.name, place: r.place, cond: expr(`${w}.cond`, r.cond, REQUEST_VARS), goal: r.goal, power: r.power, wait: r.wait, days: r.days,
       tell: !!r.tell, ends: r.ends.map((e) => ({ on: e.on, result: e.result })), repeat: !!r.repeat, opens: r.opens ? [...r.opens] : null, reward: r.reward, tutorial: !!r.tutorial, targets: r.goal === 'raze' ? [...r.targets] : null };
     order.push(r.id);
   }
@@ -115,7 +137,7 @@ export function buildProgress(J, ctx) {
   if (!(P.raze.broken > 0 && P.raze.broken <= 1)) fail('progress.raze.broken', '0보다 크고 1 이하여야 함');
   const raze = { broken: P.raze.broken, guards: expr('progress.raze.guards', P.raze.guards, ['power']), archers: expr('progress.raze.archers', P.raze.archers, ['power']) };
   return {
-    START: J.places.start, PLACES, PLACE_ORDER: J.places.places.map((p) => p.id), ACTIONS, REQUESTS, REQUEST_ORDER: order, TUTORIAL: tutorial[0], OFFERS, KNOWLEDGE,
+    EVENTS, START: J.places.start, PLACES, PLACE_ORDER: J.places.places.map((p) => p.id), ACTIONS, REQUESTS, REQUEST_ORDER: order, TUTORIAL: tutorial[0], OFFERS, KNOWLEDGE,
     SLOTS: [...P.clock.slots], TRAVEL: P.travel.per_slot, REP: P.rep, RESULTS: P.results, TRUST: P.trust, budget: (trust) => budget({ trust }), SPELLS: P.spells, ATTACK_W: [...P.attack.weights], ALONE: alone, FOLK: P.folk, RAZE: raze,
   };
 }

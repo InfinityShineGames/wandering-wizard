@@ -2,6 +2,7 @@
 // 겉모습(view/look.json)은 뷰만 읽는다 — 여기서는 모른다.
 // 식은 engine/0-base/expr.js, 효과 종류의 틀은 아래 EFFECT 하나에 있다. 새 종류만 코드에 더하고, 새 내용은 데이터에 더한다.
 import { compile } from '../0-base/expr.js';
+import { WM } from '../1-world/grid.js';
 import { buildProgress, PROGRESS_FILES } from './progress-content.js';
 
 export const FILES = ['spells', 'enemies', 'allies', 'meta', 'missions', 'reactions', 'relics', 'board', 'pieces', 'shop', 'activities', 'world', 'rules', ...PROGRESS_FILES];
@@ -202,7 +203,7 @@ export function build(J) {
   for (const s of Object.values(SPELLS)) if (s.kind === 'earth' && !WD.materials[s.mat]) fail('spells.earth', `대지가 세우는 재질(mat)이 없음: ${s.mat}`);
   const RULES = rulesOf('rules', RULES_SHAPE, J.rules, META.map((u) => u.id));
   const RUNES = pieces(J.pieces.runes, 'pieces.runes'), GEMS = pieces(J.pieces.gems, 'pieces.gems');
-  const PROG = buildProgress(J, { spells: SPELLS, runes: RUNES, gems: GEMS, equips: EQUIPS, relics: RELICS });
+  const PROG = buildProgress(J, { size: WM, enemies: ENEMIES, spells: SPELLS, runes: RUNES, gems: GEMS, equips: EQUIPS, relics: RELICS });
   const L0 = Object.fromEntries(META.map((u) => [u.id, 0])), RW = RULES.wizard;
   /** 판 밖(의뢰 전)의 마법사 값 — 모든 강화를 0으로 계산한 것 */
   const START = { maxHp: RW.max_hp(L0), maxMana: RW.max_mana(L0), regen: RW.regen(L0), power: RW.power(L0), townMul: RULES.units.town_hp(L0) };

@@ -5,6 +5,7 @@ import { clearActors, occupied } from '../1-world/actors.js';
 import { clearMissiles } from '../1-world/missiles.js';
 import { SIDE_KEYS, createBoard, buildBoard } from '../2-rules/board.js';
 import { createWiz, syncBoard, addBaseMana } from '../2-rules/spells.js';
+import { claim } from './journey.js';
 import { createRelics } from '../2-rules/relics.js';
 import { createScore } from '../2-rules/score.js';
 import { createLater } from '../2-rules/status.js';
@@ -62,8 +63,9 @@ export function endRun(G, win, r = { result: win ? 'done' : 'failed', gold: 0 })
   run.phase = win ? 'win' : 'lose'; G.dirty.screen = true;
   const reward = G.score.gold + r.gold; addGold(G.meta, reward); keepPieces(G); G.saveDirty = true;
   G.saved = null; G.runDirty = false; G.savedOut = 'clear'; // 판이 끝남: 보상은 판 밖에 더했으므로 판 안 저장을 지운다
+  const gifts = win ? claim(G, r.result) : [];
   const eq = win ? dropEquip(G) : null;
-  run.over = { win, result: r.result, reqName: run.M.name, wizAlive: !!(G.player && !G.player.dead), day: run.day, days: run.M.days, kills: G.score.kills, reward, missionReward: r.gold, eq, hasNext: false };
+  run.over = { gifts, win, result: r.result, reqName: run.M.name, wizAlive: !!(G.player && !G.player.dead), day: run.day, days: run.M.days, kills: G.score.kills, reward, missionReward: r.gold, eq, hasNext: false };
   emit(G.E, 'run_end', { win });
 }
 /** 메인화면으로(판을 버림) */

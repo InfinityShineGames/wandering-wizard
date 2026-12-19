@@ -3,6 +3,7 @@
 //   의뢰 안: 'plan'(칸마다 일 넣기) → next_slot → (공격 칸이면 'fight' 또는 'choice') → 다시 'plan' → 끝 조건이면 'win' | 'lose'
 //   판(룬 · 젬)은 싸움 밖이면 언제든 시간 없이 고친다(board_open → 'shop'(prep) → shop_next로 'plan').
 import { emit } from '../0-base/events.js';
+import { encounter, grant, remaining } from './journey.js';
 import { Rand } from '../0-base/rand.js';
 import { syncBoard } from '../2-rules/spells.js';
 import { liveTownsfolk } from '../2-rules/units.js';
@@ -25,17 +26,41 @@ export function lobbyView(G) {
   const C = G.C, S = P(G), v = progressView(C, S, G.meta.relics || []), O = C.PROG.OFFERS[S.at], e = env(G);
   v.kind = C.PROG.PLACES[S.at].kind;
   if (O) v.offers = { sell: O.sell.map((s, i) => ({ i, type: s.type, key: s.key, price: s.price, ok: !!s.cond(e), owned: owned(G, s) })), teach: O.teach.map((t, i) => ({ i, spell: t.spell, price: t.price, span: t.span, cap: t.cap, ok: !!t.cond(e), mastery: (G.meta.mastery || {})[t.spell] || 0 })) };
+  v.encounters = Object.fromEntries(v.open.map(to => [to, encounter(C, G.meta, to)]));
+  v.rewards = Object.fromEntries(v.here.map(id => [id, remaining(C, G.meta, id)]));
+  v.collection = [...(G.meta.collection || G.meta.relics)];
   return v;
 }
 function owned(G, s) { const m = G.meta; if (s.type === 'equip') return m.equip.includes(s.key); if (s.type === 'book') return !!(m.books || {})[s.key]; return false; }
 
 // ---------- 로비 ----------
-export function travelCmd(G, to) {
-  if (G.run) return;
+export function toggleRelic(G, key) {
+  const m = G.meta;
+  if (G.run || G.saved || !(m.collection || m.relics).includes(key)) return;
+  m.collection ??= [...m.relics];
+  const i = m.relics.indexOf(key);
+  if (i >= 0) m.relics.splice(i, 1);
+  else if (m.relics.length < G.C.RELIC_SLOTS) m.relics.push(key);
+  progChanged(G);
+}
+export function travelCmd(G, to, stop) {
+  if (G.run || G.saved) return;
+  const event = stop ? encounter(G.C, G.meta, to) : null;
+  if (stop && (!event || event.id !== stop || G.meta.gold < event.price)) {
+    emit(G.E, 'notice', { id: 'cant_go' }); return;
+  }
   const from = P(G).at, n = travel(G.C, P(G), to);
   if (n < 0) { emit(G.E, 'notice', { id: 'cant_go' }); return; }
+  if (event) {
+    G.meta.gold -= event.price;
+    if (event.item) grant(G.C, G.meta, event.item);
+    if (event.rep) worldEvent(G.C, P(G), event.rep);
+    if (event.once) (G.meta.encounters ??= []).push(event.id);
+    passSlots(G.C, P(G), event.span);
+    emit(G.E, 'road_stop', { name: event.name, desc: event.desc });
+  }
   if (G.world.kind === 'village' && from !== to) newWorld(G, 'village', true);
-  emit(G.E, 'traveled', { to, slots: n }); progChanged(G);
+  emit(G.E, 'traveled', { to, slots: n + (event?.span || 0) }); progChanged(G);
 }
 export function acceptCmd(G, id) {
   if (G.run) return; const C = G.C, S = P(G);
@@ -45,13 +70,13 @@ export function acceptCmd(G, id) {
   progChanged(G); setPhase(G, 'plan');
 }
 export function buyCmd(G, i) {
-  if (G.run) return; const C = G.C, S = P(G), O = C.PROG.OFFERS[S.at], s = O && O.sell[i], m = G.meta; if (!s || !s.cond(env(G)) || owned(G, s) || m.gold < s.price) return;
+  if (G.run || G.saved) return; const C = G.C, S = P(G), O = C.PROG.OFFERS[S.at], s = O && O.sell[i], m = G.meta; if (!s || !s.cond(env(G)) || owned(G, s) || m.gold < s.price) return;
   m.gold -= s.price;
-  if (s.type === 'equip') m.equip.push(s.key); else if (s.type === 'book') m.books[s.key] = true; else m.pieces.push({ type: s.type, key: s.key, lv: 1 });
+  grant(C, m, s);
   emit(G.E, 'bought', { type: s.type, key: s.key }); progChanged(G);
 }
 export function learnCmd(G, i) {
-  if (G.run) return; const C = G.C, S = P(G), O = C.PROG.OFFERS[S.at], t = O && O.teach[i], m = G.meta; if (!t || !t.cond(env(G)) || m.gold < t.price) return;
+  if (G.run || G.saved) return; const C = G.C, S = P(G), O = C.PROG.OFFERS[S.at], t = O && O.teach[i], m = G.meta; if (!t || !t.cond(env(G)) || m.gold < t.price) return;
   const now = m.mastery[t.spell] || 0; if (m.unl[t.spell] && now >= t.cap) return;
   m.gold -= t.price; passSlots(C, S, t.span); m.unl[t.spell] = true; m.mastery[t.spell] = Math.min(t.cap, now + 1);
   emit(G.E, 'learned', { spell: t.spell, mastery: m.mastery[t.spell] }); progChanged(G);

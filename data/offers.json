@@ -1,18 +1,249 @@
 {
  "_doc": "내놓는 곳(PROGRESSION.md §7 · §9.1 — 파는 곳과 가르치는 곳을 같은 틀로). place: 장소, sell: 파는 것 [{type: rune | gem | equip | book, key, price, cond}], teach: 가르치는 것 [{spell, price, span(드는 칸), cap(이 스승이 올려 주는 숙련 상한), cond}]. cond는 식(fame · infamy · trust)",
  "offers": [
-  { "place": "market", "sell": [
-    { "type": "gem", "key": "power", "price": 30, "cond": "1" },
-    { "type": "rune", "key": "ember", "price": 40, "cond": "1" },
-    { "type": "book", "key": "zap", "price": 60, "cond": "1" },
-    { "type": "gem", "key": "might", "price": 70, "cond": "fame >= 20" },
-    { "type": "book", "key": "frost", "price": 90, "cond": "fame >= 30" },
-    { "type": "equip", "key": "stormglove", "price": 120, "cond": "fame >= 40" }
-  ], "teach": [] },
-  { "place": "school", "sell": [], "teach": [
-    { "spell": "fire", "price": 40, "span": 2, "cap": 4, "cond": "1" },
-    { "spell": "zap", "price": 60, "span": 2, "cap": 4, "cond": "1" },
-    { "spell": "earth", "price": 60, "span": 2, "cap": 4, "cond": "fame >= 10" }
-  ] }
+  {
+   "place": "market",
+   "sell": [
+    {
+     "type": "gem",
+     "key": "power",
+     "price": 30,
+     "cond": "1"
+    },
+    {
+     "type": "rune",
+     "key": "ember",
+     "price": 40,
+     "cond": "1"
+    },
+    {
+     "type": "book",
+     "key": "zap",
+     "price": 60,
+     "cond": "1"
+    },
+    {
+     "type": "gem",
+     "key": "might",
+     "price": 70,
+     "cond": "fame >= 20"
+    },
+    {
+     "type": "book",
+     "key": "frost",
+     "price": 90,
+     "cond": "fame >= 30"
+    },
+    {
+     "type": "equip",
+     "key": "stormglove",
+     "price": 120,
+     "cond": "fame >= 40"
+    },
+    {
+     "type": "gem",
+     "key": "thrift",
+     "price": 45,
+     "cond": "1"
+    },
+    {
+     "type": "rune",
+     "key": "conduct",
+     "price": 65,
+     "cond": "1"
+    },
+    {
+     "type": "book",
+     "key": "earth",
+     "price": 55,
+     "cond": "1"
+    },
+    {
+     "type": "equip",
+     "key": "sunorb",
+     "price": 100,
+     "cond": "1"
+    }
+   ],
+   "teach": [
+    {
+     "teacher": "세이라",
+     "spell": "zap",
+     "price": 55,
+     "span": 2,
+     "cap": 4,
+     "cond": "fame >= 20"
+    }
+   ]
+  },
+  {
+   "place": "school",
+   "sell": [
+    {
+     "type": "rune",
+     "key": "split",
+     "price": 70,
+     "cond": "1"
+    },
+    {
+     "type": "rune",
+     "key": "echo",
+     "price": 95,
+     "cond": "fame >= 25"
+    },
+    {
+     "type": "equip",
+     "key": "emberstaff",
+     "price": 95,
+     "cond": "1"
+    }
+   ],
+   "teach": [
+    {
+     "spell": "fire",
+     "price": 40,
+     "span": 2,
+     "cap": 4,
+     "cond": "1",
+     "teacher": "에드란"
+    },
+    {
+     "spell": "zap",
+     "price": 60,
+     "span": 2,
+     "cap": 4,
+     "cond": "1",
+     "teacher": "에드란"
+    },
+    {
+     "spell": "earth",
+     "price": 60,
+     "span": 2,
+     "cap": 4,
+     "cond": "fame >= 10",
+     "teacher": "에드란"
+    }
+   ]
+  },
+  {
+   "place": "oak",
+   "sell": [
+    {
+     "type": "gem",
+     "key": "power",
+     "price": 30,
+     "cond": "trust >= 6"
+    }
+   ],
+   "teach": []
+  },
+  {
+   "place": "reed",
+   "sell": [
+    {
+     "type": "rune",
+     "key": "rime",
+     "price": 45,
+     "cond": "1"
+    },
+    {
+     "type": "gem",
+     "key": "wide",
+     "price": 50,
+     "cond": "1"
+    }
+   ],
+   "teach": []
+  },
+  {
+   "place": "bridge",
+   "sell": [
+    {
+     "type": "equip",
+     "key": "irongauntlet",
+     "price": 90,
+     "cond": "1"
+    },
+    {
+     "type": "equip",
+     "key": "runeamulet",
+     "price": 100,
+     "cond": "1"
+    }
+   ],
+   "teach": [
+    {
+     "teacher": "도르간",
+     "spell": "earth",
+     "price": 35,
+     "span": 2,
+     "cap": 4,
+     "cond": "trust >= 6"
+    }
+   ]
+  },
+  {
+   "place": "mushroom",
+   "sell": [
+    {
+     "type": "gem",
+     "key": "well",
+     "price": 70,
+     "cond": "1"
+    },
+    {
+     "type": "equip",
+     "key": "wellamulet",
+     "price": 115,
+     "cond": "1"
+    }
+   ],
+   "teach": []
+  },
+  {
+   "place": "fog",
+   "sell": [
+    {
+     "type": "rune",
+     "key": "echo",
+     "price": 70,
+     "cond": "infamy >= 15"
+    },
+    {
+     "type": "rune",
+     "key": "split",
+     "price": 55,
+     "cond": "1"
+    }
+   ],
+   "teach": []
+  },
+  {
+   "place": "frost",
+   "sell": [
+    {
+     "type": "equip",
+     "key": "frostorb",
+     "price": 130,
+     "cond": "1"
+    },
+    {
+     "type": "book",
+     "key": "frost",
+     "price": 80,
+     "cond": "1"
+    }
+   ],
+   "teach": [
+    {
+     "teacher": "은서리의 현자",
+     "spell": "frost",
+     "price": 75,
+     "span": 2,
+     "cap": 4,
+     "cond": "trust >= 0"
+    }
+   ]
+  }
  ]
 }

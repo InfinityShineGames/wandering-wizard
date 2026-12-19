@@ -2,13 +2,243 @@
  "_doc": "지도 위 장소(PROGRESSION.md §3 · §9.1). kind: village(의뢰를 내는 마을) | shop(상점 마을) | school(학교). pos는 지도 좌표(이동 칸 = ceil(거리 / progress.travel.per_slot)). open은 열리는 조건 식(fame · infamy · tut — tut은 튜토리얼을 끝냈으면 1). 한 번 열리면 계속 열려 있다. tutorial: 처음 마법사가 있는 곳이자 튜토리얼 의뢰의 마을",
  "start": "oak",
  "places": [
-  { "id": "oak", "name": "참나무 마을", "kind": "village", "look": "oak", "pos": [0, 0], "open": "1" },
-  { "id": "reed", "name": "갈대 마을", "kind": "village", "look": "reed", "pos": [12, -6], "open": "tut" },
-  { "id": "bridge", "name": "돌다리 마을", "kind": "village", "look": "bridge", "pos": [-10, -10], "open": "tut" },
-  { "id": "mushroom", "name": "버섯 마을", "kind": "village", "look": "mushroom", "pos": [4, -18], "open": "tut" },
-  { "id": "market", "name": "상점 마을", "kind": "shop", "look": "bridge", "pos": [-4, -6], "open": "tut" },
-  { "id": "school", "name": "마법 학교", "kind": "school", "look": "fog", "pos": [8, -26], "open": "tut" },
-  { "id": "fog", "name": "안개 마을", "kind": "village", "look": "fog", "pos": [-16, -26], "open": "fame >= 30 || infamy >= 15" },
-  { "id": "frost", "name": "서리 마을", "kind": "village", "look": "frost", "pos": [0, -40], "open": "fame >= 60" }
+  {
+   "id": "oak",
+   "name": "참나무 마을",
+   "kind": "village",
+   "look": "oak",
+   "pos": [
+    0,
+    0
+   ],
+   "open": "1",
+   "facility": "참나무 여관",
+   "house": 0,
+   "rumor": "주민을 지켜 신뢰를 쌓으면 등불을 물려준대요."
+  },
+  {
+   "id": "reed",
+   "name": "갈대 마을",
+   "kind": "village",
+   "look": "reed",
+   "pos": [
+    12,
+    -6
+   ],
+   "open": "tut",
+   "facility": "갈대 파수대",
+   "house": 1,
+   "rumor": "북쪽 갈대 사이에 굴이 있어요. 파수꾼을 세우면 외출 중에도 소식을 받아요.",
+   "terrain": {
+    "seed": 290,
+    "trees": 190,
+    "ruins": [
+     {
+      "a0": 13,
+      "b0": 12,
+      "a1": 18,
+      "b1": 12,
+      "mat": 2
+     },
+     {
+      "a0": 25,
+      "b0": 12,
+      "a1": 30,
+      "b1": 12,
+      "mat": 2
+     }
+    ]
+   },
+   "sight": 13
+  },
+  {
+   "id": "bridge",
+   "name": "돌다리 마을",
+   "kind": "village",
+   "look": "bridge",
+   "pos": [
+    -10,
+    -10
+   ],
+   "open": "tut",
+   "facility": "도르간의 대장간",
+   "house": 2,
+   "rumor": "돌담 사이 길목에 적이 몰려요. 대지로 틈을 좁혀 보세요.",
+   "terrain": {
+    "seed": 145,
+    "trees": 45,
+    "ruins": [
+     {
+      "a0": 16,
+      "b0": 0,
+      "a1": 16,
+      "b1": 12,
+      "mat": 2
+     },
+     {
+      "a0": 26,
+      "b0": 0,
+      "a1": 26,
+      "b1": 12,
+      "mat": 2
+     },
+     {
+      "a0": 16,
+      "b0": 29,
+      "a1": 16,
+      "b1": 42,
+      "mat": 2
+     },
+     {
+      "a0": 26,
+      "b0": 29,
+      "a1": 26,
+      "b1": 42,
+      "mat": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "mushroom",
+   "name": "버섯 마을",
+   "kind": "village",
+   "look": "mushroom",
+   "pos": [
+    4,
+    -18
+   ],
+   "open": "tut",
+   "facility": "약초상 훈련장",
+   "house": 4,
+   "rumor": "재배지 울타리 뒤로 피하면 멧돼지 돌진을 막기 좋아요.",
+   "terrain": {
+    "seed": 245,
+    "trees": 145,
+    "ruins": [
+     {
+      "a0": 10,
+      "b0": 23,
+      "a1": 16,
+      "b1": 23,
+      "mat": 2
+     },
+     {
+      "a0": 26,
+      "b0": 24,
+      "a1": 32,
+      "b1": 24,
+      "mat": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "market",
+   "name": "상점 마을",
+   "kind": "shop",
+   "look": "bridge",
+   "pos": [
+    -4,
+    -6
+   ],
+   "open": "tut",
+   "facility": "세이라의 마법 상점",
+   "house": 3,
+   "rumor": "폭풍 장갑은 번개가 한 번 더 옮겨 가게 해요.",
+   "terrain": {
+    "seed": 155,
+    "trees": 55,
+    "ruins": []
+   }
+  },
+  {
+   "id": "school",
+   "name": "마법 학교",
+   "kind": "school",
+   "look": "fog",
+   "pos": [
+    8,
+    -26
+   ],
+   "open": "tut",
+   "facility": "에드란의 마탑",
+   "house": 5,
+   "rumor": "책과 자습은 숙련 3까지예요. 마지막 단계는 수업으로 익혀요.",
+   "terrain": {
+    "seed": 190,
+    "trees": 90,
+    "ruins": []
+   }
+  },
+  {
+   "id": "fog",
+   "name": "안개 마을",
+   "kind": "village",
+   "look": "fog",
+   "pos": [
+    -16,
+    -26
+   ],
+   "open": "fame >= 30 || infamy >= 15",
+   "facility": "안개 암시장",
+   "house": 6,
+   "rumor": "영주의 창고를 노리는 사람들은 악명 높은 마법사를 찾아요.",
+   "terrain": {
+    "seed": 320,
+    "trees": 220,
+    "ruins": [
+     {
+      "a0": 3,
+      "b0": 20,
+      "a1": 10,
+      "b1": 20,
+      "mat": 2
+     },
+     {
+      "a0": 32,
+      "b0": 23,
+      "a1": 40,
+      "b1": 23,
+      "mat": 2
+     }
+    ]
+   },
+   "sight": 9
+  },
+  {
+   "id": "frost",
+   "name": "서리 마을",
+   "kind": "village",
+   "look": "frost",
+   "pos": [
+    0,
+    -40
+   ],
+   "open": "fame >= 60",
+   "facility": "은서리의 은거처",
+   "house": 1,
+   "rumor": "늑대왕의 소굴을 찾아야 해요. 버티기만 해서는 끝나지 않아요.",
+   "terrain": {
+    "seed": 170,
+    "trees": 70,
+    "ruins": [
+     {
+      "a0": 18,
+      "b0": 9,
+      "a1": 18,
+      "b1": 16,
+      "mat": 2
+     },
+     {
+      "a0": 25,
+      "b0": 26,
+      "a1": 25,
+      "b1": 34,
+      "mat": 2
+     }
+    ]
+   }
+  }
  ]
 }

@@ -395,13 +395,14 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
   <div class="actions">
    <button id="loadb"><svg><use href="#bag"/></svg>장착</button>
    <button id="travb" aria-label="세계지도"><svg><use href="#route"/></svg>지도</button>
+   <button id="facility" hidden>시설</button>
    <button id="shopb">강화</button>
    <button id="primary"></button>
   </div>
  </section>
 </div>
 <div id="inspect" class="ovl hide">
- <section class="card sheet"><h2 id="target-title"></h2><p id="target-info"></p><button class="close" id="inspectx">닫기</button></section>
+ <section class="card sheet"><h2 id="target-title"></h2><p id="target-info"></p><button class="big sub" id="visit-facility" hidden></button><button class="close" id="inspectx">닫기</button></section>
 </div>
 <div id="sett" class="ovl hide">
  <div class="card sheet">
@@ -472,6 +473,7 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
    <section><h3>마법 <small>심장 상하좌우 · 최대 3</small></h3><div id="lspells"></div></section>
    <section><h3>동료</h3><div id="lally" class="lrow"></div></section>
    <section><h3>장비 <small>몸 가장자리에 붙는 회로</small></h3><div id="lequip" class="lgrid"></div></section>
+   <section id="collection"></section>
    <section><h3>판 미리보기</h3><div id="lpreview" class="lprev"></div></section>
   </div>
   <button class="big sub" id="loadx">닫기</button>
@@ -490,7 +492,7 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
   <div id="travlist"></div>
   <div class="destination">
    <div class="legend"><span>현재 위치</span><span>목적지</span><span>미개방</span></div>
-   <div class="routecard"><div id="routeinfo" aria-live="polite"></div><button id="depart">출발하기</button></div>
+   <div class="routecard"><div id="routeinfo" aria-live="polite"></div><button id="stop" hidden></button><button id="depart">출발하기</button></div>
   </div>
  </section>
 </div>

@@ -9,7 +9,40 @@
   ]
  },
  "travel": {
-  "per_slot": 10
+  "per_slot": 10,
+  "events": [
+   {
+    "id": "cart",
+    "name": "고장 난 마차 수리",
+    "span": 1,
+    "price": 0,
+    "rep": "help",
+    "desc": "명성 +3"
+   },
+   {
+    "id": "merchant",
+    "name": "떠돌이 상인",
+    "span": 1,
+    "price": 35,
+    "item": {
+     "type": "rune",
+     "key": "conduct"
+    },
+    "desc": "연쇄 룬 구매"
+   },
+   {
+    "id": "ruin",
+    "once": true,
+    "name": "버려진 유적 조사",
+    "span": 2,
+    "price": 0,
+    "item": {
+     "type": "rune",
+     "key": "echo"
+    },
+    "desc": "메아리 룬 발견"
+   }
+  ]
  },
  "rep": {
   "villager_saved": {
@@ -30,6 +63,10 @@
   },
   "abandon": {
    "fame": -8,
+   "infamy": 0
+  },
+  "help": {
+   "fame": 3,
    "infamy": 0
   }
  },

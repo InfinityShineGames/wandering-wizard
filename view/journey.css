@@ -233,3 +233,8 @@
   .destination { align-self:center; max-height:100%; overflow:auto; touch-action:pan-y }
   #map #roadmap { top:auto; bottom:var(--bottom); right:auto; width:min(34vw,350px); height:31dvh }
 }
+#stop { width:100%; min-height:44px; margin-top:7px; padding:6px; background:#f5dfaf; color:#563b21; border:1px solid #b89b64; border-radius:12px; font:600 13px/1.45 sans-serif }
+#stop:disabled { opacity:.65 }
+#townlist p { line-height:1.6; padding:8px 0 }
+#collection { grid-column:1/-1 }
+.destination { overflow-y:auto; touch-action:pan-y }

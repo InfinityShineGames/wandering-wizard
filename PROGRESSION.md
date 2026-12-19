@@ -235,3 +235,14 @@
 - (구현에서 나온 것) 부수기 목표물을 화면에서 찾기 쉽게(지금은 바닥 색만 다름)
 - (구현에서 나온 것) 흐름에서 뺀 옛 코드(웨이브 상점 · 낮 결과 · 유물 고르기 · 훈련 카드 · data/missions · activities) 정리
 - (구현에서 나온 것) 「하는 법」 안내 글을 새 흐름으로
+
+## 13. 기본 웹판의 콘텐츠 추가 방법
+
+기본 실행은 `sh run.sh`이다. Rust 실험판과 공유하는 의뢰·상품·일정 외에 아래의 추가 보상, 길 위 사건, 전투 배치 확장은 JS 판에 적용된다.
+
+- `data/places.json`에서 시설 이름(facility), 연결된 건물 번호(house), 주민의 말(rumor)을 지정한다. terrain은 seed, trees, ruins로 기존 지형에 장애물을 더한다. sight는 적 표시 거리(m)이며 마법의 사거리나 적의 판단은 그대로다.
+- `data/offers.json`에서 장소당 한 항목에 sell과 teach를 함께 둔다. teacher가 강사 이름이다. cap 4는 기본 1단계에 숙련 4를 더한 최대 5단계다.
+- `data/actions.json`에서 기존 효과를 조합하고 의뢰의 opens로 노출 범위를 한정한다. 정보 제공은 knowledge.sources에 연결한다. opens 생략 시 모든 일이 열리므로 지역 전용 일은 해당 지역 의뢰에만 명시한다.
+- `data/requests.json`에서 ends의 성공 결과와 loot의 result를 맞춘다. 예를 들어 `"loot":[{"result":"full","type":"rune","key":"rime"}]`이면 원흉을 없애 full로 끝냈을 때 한 번 지급한다. 의뢰 ID와 결과, 종류, 물건 키로 수령 여부를 저장한다. 같은 키의 유물과 장비는 중복 지급하지 않는다. 유물은 빈칸이 있으면 자동 장착하며 해제하고 다시 끼우면 맨 뒤로 간다. guards의 enemy와 count는 굴 경비, replace는 방어전 적 종류 교체표다.
+- `data/progress.json`의 travel.events에서 id, name, desc, span(추가 칸), price(금화), item(선택), rep(선택), once(선택)를 정한다. 출발 시각과 경로로 제안을 정하고, 도착할 때 엔진이 비용과 제안 ID를 다시 확인한다. 바로 출발은 원래 이동 시간만 쓴다.
+- 새 규칙 종류를 추가하면 처리 코드도 필요하다. 기존 종류의 콘텐츠는 데이터 파일에서 추가하고 `sh run.sh check`로 검사한다. tests/journey.test.mjs는 공격 결과를 디버그 명령으로 앞당겨 보상과 저장을 확인한다.

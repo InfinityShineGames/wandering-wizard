@@ -7,6 +7,7 @@ import { clearMissiles } from '../1-world/missiles.js';
 import { spawnUnit, spawnAlly, isEnemy, PLAYER } from '../2-rules/units.js';
 import { createBlame } from '../2-rules/blame.js';
 import { fillMana } from '../2-rules/spells.js';
+import { waveEndGold } from '../2-rules/relics.js';
 import { startWaveCount } from '../2-rules/score.js';
 import { afterFight, failRequest, razeWon } from './quest.js';
 import { endRun } from './mission.js';
@@ -41,7 +42,11 @@ export function newWorld(G, kind, moved = false) {
     kept = restVillage(G, run.villagers);
   } else {
     clearGrid(G.grid); clearActors(G.A);
-    buildWorld(G.grid, new Rand(C.RULES.world.seed), C.WORLD, C.RULES.world, !den);
+    const terrain = kind === 'village' && C.PROG.PLACES[S.at].terrain;
+    const rules = C.RULES.world;
+    const world = terrain ? { ...C.WORLD, ruins: [...C.WORLD.ruins, ...(terrain.ruins || [])] } : C.WORLD;
+    buildWorld(G.grid, new Rand(terrain?.seed ?? rules.seed), world,
+      { ...rules, trees: { ...rules.trees, max: terrain?.trees ?? rules.trees.max } }, !den);
     G.world = { kind, seq: G.world.seq + 1, sides: raze ? 'raze' : 'wild' };
     const at = den || raze ? RO.player : RN.player;
     G.player = spawnUnit(G, PLAYER, at[0], at[1], null, true);
@@ -50,8 +55,9 @@ export function newWorld(G, kind, moved = false) {
   const p = G.player;
   p.maxhp = Math.round(G.unit.wizMaxHp * (run.hpK || 1)); p.hp = Math.min(run.hp ?? p.maxhp, p.maxhp);
   if (den) {
+    const guards = C.PROG.REQUESTS[run.mi]?.guards;
     const O = C.OFFENSE, GD = RO.guards, d = spawnUnit(G, O.lair, RO.lair[0], RO.lair[1], null, true); d.spT = RO.lair_first;
-    for (let k = 0; k < O.guard_count; k++) { const w = spawnUnit(G, O.guards, GD.at[0] + R.next() * GD.span[0], GD.at[1] + R.next() * GD.span[1]); collide(G.grid, w); }
+    for (let k = 0; k < (guards?.count ?? O.guard_count); k++) { const w = spawnUnit(G, guards?.enemy ?? O.guards, GD.at[0] + R.next() * GD.span[0], GD.at[1] + R.next() * GD.span[1]); collide(G.grid, w); }
   } else {
     // 틀: 빈 자리를 400번까지 찾아본다
     const side = raze ? 'town' : undefined;
@@ -73,7 +79,7 @@ export function startNight(G) {
 }
 export function startWave(G, i) {
   const run = G.run, R = G.rand; run.wave = i; setPhase(G, 'fight'); startWaveCount(G.score);
-  const w = run.night.waves[i], q = []; for (const [type, cnt] of w.list) for (let k = 0; k < cnt; k++) q.push(type);
+  const w = run.night.waves[i], q = []; for (const [type, cnt] of w.list) for (let k = 0; k < cnt; k++) q.push(G.C.PROG.REQUESTS[run.mi]?.replace?.[type] ?? type);
   for (let k = q.length - 1; k > 0; k--) { const j = R.next() * (k + 1) | 0; [q[k], q[j]] = [q[j], q[k]]; }
   run.queue = q.map((t) => [t, w.from]); run.spawnT = G.C.RULES.night.spawn_first;
   emit(G.E, 'notice', { id: 'wave', n: i + 1, from: w.from });
@@ -90,7 +96,9 @@ export function stepWave(G, dt) {
   if (run.queue.length) {
     run.spawnT -= dt;
     if (run.spawnT <= 0) { run.spawnT = roll(G.rand, G.C.RULES.night.spawn_every); const [type, side] = run.queue.shift(), [x, z] = edgeSpot(G, side), e = spawnUnit(G, type, x, z); collide(G.grid, e); if (e.boss) emit(G.E, 'notice', { id: 'boss', kind: type }); }
-  } else if (!anyEnemy()) { if (run.wave + 1 >= run.night.waves.length) nightEnd(G); else if (!run.nextWaveT) { run.nextWaveT = 1; G.timers.push({ t: G.C.RULES.night.first_wave, kind: 'next_wave', serial: run.serial, night: run.nightSeq, wave: run.wave }); } return; }
+   } else if (!anyEnemy()) {
+    if (!run.nextWaveT) for (const gold of waveEndGold(G.C, G.relics, G.score)) G.score.gold += gold;
+    if (run.wave + 1 >= run.night.waves.length) nightEnd(G); else if (!run.nextWaveT) { run.nextWaveT = 1; G.timers.push({ t: G.C.RULES.night.first_wave, kind: 'next_wave', serial: run.serial, night: run.nightSeq, wave: run.wave }); } return; }
   if (!G.A.list.some((e) => !e.dead && e.ai === 'villager')) loseRun(G);
 }
 /** 부수기: 아직 서 있는 목표물 집 수(벽 블록이 progress.raze.broken 몫 넘게 부서지면 부서진 것) */

@@ -46,7 +46,30 @@
     }
    ],
    "repeat": 1,
-   "reward": 60
+   "reward": 60,
+   "loot": [
+    {
+     "type": "rune",
+     "key": "rime",
+     "result": "full"
+    }
+   ],
+   "guards": {
+    "enemy": "wolf",
+    "count": 3
+   },
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid",
+    "reed_watch"
+   ]
   },
   {
    "id": "bridge_wolves",
@@ -69,7 +92,30 @@
     }
    ],
    "repeat": 1,
-   "reward": 80
+   "reward": 80,
+   "loot": [
+    {
+     "type": "gem",
+     "key": "wide",
+     "result": "held"
+    }
+   ],
+   "guards": {
+    "enemy": "wolf",
+    "count": 4
+   },
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid",
+    "forge"
+   ]
   },
   {
    "id": "mushroom_boars",
@@ -88,7 +134,29 @@
     }
    ],
    "repeat": 1,
-   "reward": 80
+   "reward": 80,
+   "loot": [
+    {
+     "type": "equip",
+     "key": "wellamulet",
+     "result": "done"
+    }
+   ],
+   "replace": {
+    "wolf": "boar"
+   },
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid",
+    "drill"
+   ]
   },
   {
    "id": "fog_pack",
@@ -111,7 +179,29 @@
     }
    ],
    "repeat": 1,
-   "reward": 140
+   "reward": 140,
+   "loot": [
+    {
+     "type": "relic",
+     "key": "chain",
+     "result": "full"
+    }
+   ],
+   "guards": {
+    "enemy": "alpha",
+    "count": 1
+   },
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid"
+   ]
   },
   {
    "id": "fog_granary",
@@ -133,6 +223,24 @@
    "reward": 160,
    "targets": [
     2
+   ],
+   "loot": [
+    {
+     "type": "relic",
+     "key": "greed",
+     "result": "razed"
+    }
+   ],
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid"
    ]
   },
   {
@@ -152,7 +260,391 @@
     }
    ],
    "repeat": 0,
-   "reward": 260
+   "reward": 260,
+   "loot": [
+    {
+     "type": "relic",
+     "key": "frostheart",
+     "result": "full"
+    }
+   ],
+   "guards": {
+    "enemy": "alpha",
+    "count": 1
+   },
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid"
+   ]
+  },
+  {
+   "id": "home",
+   "name": "꺼지지 않는 등불",
+   "place": "oak",
+   "cond": "tut && trust >= 6",
+   "goal": "guard",
+   "power": 2,
+   "wait": 7,
+   "days": 3,
+   "tell": 1,
+   "ends": [
+    {
+     "on": "survive",
+     "result": "done"
+    }
+   ],
+   "repeat": 0,
+   "reward": 60,
+   "loot": [
+    {
+     "type": "relic",
+     "key": "lantern",
+     "result": "done"
+    }
+   ],
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid",
+    "inn"
+   ]
+  },
+  {
+   "id": "hunter",
+   "name": "갈대밭의 포식자",
+   "place": "reed",
+   "cond": "trust >= 6",
+   "goal": "guard",
+   "power": 4,
+   "wait": 7,
+   "days": 3,
+   "tell": 0,
+   "ends": [
+    {
+     "on": "root",
+     "result": "full"
+    }
+   ],
+   "repeat": 0,
+   "reward": 120,
+   "loot": [
+    {
+     "type": "relic",
+     "key": "hunter",
+     "result": "full"
+    }
+   ],
+   "guards": {
+    "enemy": "wolf",
+    "count": 5
+   },
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid",
+    "reed_watch"
+   ]
+  },
+  {
+   "id": "mason",
+   "name": "석공이 돌아올 때까지",
+   "place": "bridge",
+   "cond": "trust >= 6",
+   "goal": "guard",
+   "power": 4,
+   "wait": 7,
+   "days": 3,
+   "tell": 1,
+   "ends": [
+    {
+     "on": "survive",
+     "result": "held"
+    }
+   ],
+   "repeat": 0,
+   "reward": 120,
+   "loot": [
+    {
+     "type": "relic",
+     "key": "mason",
+     "result": "held"
+    }
+   ],
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid",
+    "forge"
+   ]
+  },
+  {
+   "id": "ember_trial",
+   "name": "불씨를 지키는 밤",
+   "place": "mushroom",
+   "cond": "trust >= 8",
+   "goal": "guard",
+   "power": 4,
+   "wait": 7,
+   "days": 3,
+   "tell": 0,
+   "ends": [
+    {
+     "on": "survive",
+     "result": "done"
+    }
+   ],
+   "repeat": 0,
+   "reward": 120,
+   "loot": [
+    {
+     "type": "relic",
+     "key": "ember",
+     "result": "done"
+    }
+   ],
+   "replace": {
+    "wolf": "boar"
+   },
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid",
+    "drill"
+   ]
+  },
+  {
+   "id": "storm_trial",
+   "name": "폭풍 속 봉화",
+   "place": "fog",
+   "cond": "trust >= 6",
+   "goal": "guard",
+   "power": 6,
+   "wait": 7,
+   "days": 3,
+   "tell": 0,
+   "ends": [
+    {
+     "on": "root",
+     "result": "full"
+    }
+   ],
+   "repeat": 0,
+   "reward": 180,
+   "loot": [
+    {
+     "type": "relic",
+     "key": "storm",
+     "result": "full"
+    }
+   ],
+   "guards": {
+    "enemy": "alpha",
+    "count": 1
+   },
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid"
+   ]
+  },
+  {
+   "id": "smuggler",
+   "name": "밀수꾼의 요청",
+   "place": "fog",
+   "cond": "infamy >= 25",
+   "goal": "raze",
+   "power": 5,
+   "wait": 7,
+   "days": 2,
+   "tell": 1,
+   "ends": [
+    {
+     "on": "targets",
+     "result": "razed"
+    }
+   ],
+   "repeat": 0,
+   "reward": 150,
+   "targets": [
+    0,
+    4
+   ],
+   "loot": [
+    {
+     "type": "relic",
+     "key": "glass",
+     "result": "razed"
+    }
+   ],
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid"
+   ]
+  },
+  {
+   "id": "giant_hunt",
+   "name": "빙하 아래의 포효",
+   "place": "frost",
+   "cond": "trust >= 12",
+   "goal": "guard",
+   "power": 8,
+   "wait": 7,
+   "days": 4,
+   "tell": 0,
+   "ends": [
+    {
+     "on": "root",
+     "result": "full"
+    }
+   ],
+   "repeat": 0,
+   "reward": 240,
+   "loot": [
+    {
+     "type": "relic",
+     "key": "giant",
+     "result": "full"
+    }
+   ],
+   "guards": {
+    "enemy": "alpha",
+    "count": 1
+   },
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid"
+   ]
+  },
+  {
+   "id": "echo_hunt",
+   "name": "두 번째 울음",
+   "place": "reed",
+   "cond": "trust >= 18",
+   "goal": "guard",
+   "power": 6,
+   "wait": 7,
+   "days": 4,
+   "tell": 0,
+   "ends": [
+    {
+     "on": "root",
+     "result": "full"
+    }
+   ],
+   "repeat": 0,
+   "reward": 180,
+   "loot": [
+    {
+     "type": "relic",
+     "key": "echo",
+     "result": "full"
+    }
+   ],
+   "guards": {
+    "enemy": "alpha",
+    "count": 1
+   },
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid",
+    "reed_watch"
+   ]
+  },
+  {
+   "id": "first_watch",
+   "name": "첫 번째 파수",
+   "place": "bridge",
+   "cond": "trust >= 18",
+   "goal": "guard",
+   "power": 6,
+   "wait": 7,
+   "days": 4,
+   "tell": 1,
+   "ends": [
+    {
+     "on": "survive",
+     "result": "held"
+    }
+   ],
+   "repeat": 0,
+   "reward": 180,
+   "loot": [
+    {
+     "type": "relic",
+     "key": "first",
+     "result": "held"
+    }
+   ],
+   "opens": [
+    "train_self",
+    "scout",
+    "strike_root",
+    "train_folk",
+    "fortify",
+    "watch",
+    "read_book",
+    "rest",
+    "raid",
+    "forge"
+   ]
   }
  ]
 }

@@ -9,8 +9,8 @@ export function projectPlaces(places) {
   return Object.fromEntries(all.map(p => [p.id, [x(p.pos), y(p.pos)]]));
 }
 
-export function itinerary(lobby, to, requests, slots) {
-  const cost = lobby.travel[to];
+export function itinerary(lobby, to, requests, slots, extra = 0) {
+  const cost = lobby.travel[to] + extra;
   if (!lobby.open.includes(to) || to === lobby.at || !Number.isInteger(cost) || cost <= 0) return null;
   const arrival = (lobby.clock.day - 1) * slots + lobby.clock.slot + cost;
   const start = Math.ceil(arrival / slots) * slots;

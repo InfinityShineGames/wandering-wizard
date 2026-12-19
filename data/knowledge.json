@@ -1,7 +1,27 @@
 {
  "_doc": "아는 것의 원인(PROGRESSION.md §5 · §9.1). 원인마다 무엇을 알게 해 주나(grants: attack_time — 그 의뢰의 공격 시각, news — 마법사가 멀리 있어도 마을의 공격 소식이 닿음). from: action:<일 id>(그 일을 하면 이번 의뢰 동안) | grown:<마을에 키운 것>(그 마을이 그것을 가지면) | relic:<유물 id>(그 유물을 가지면). 원인은 정해진 목록이 아니라 여기에 더하면 된다",
  "sources": [
-  { "id": "scouting", "from": "action:scout", "grants": ["attack_time"] },
-  { "id": "watchmen", "from": "grown:watch", "grants": ["attack_time", "news"] }
+  {
+   "id": "scouting",
+   "from": "action:scout",
+   "grants": [
+    "attack_time"
+   ]
+  },
+  {
+   "id": "watchmen",
+   "from": "grown:watch",
+   "grants": [
+    "attack_time",
+    "news"
+   ]
+  },
+  {
+   "id": "inn_news",
+   "from": "action:inn",
+   "grants": [
+    "attack_time"
+   ]
+  }
  ]
 }

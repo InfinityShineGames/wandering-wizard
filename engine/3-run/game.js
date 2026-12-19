@@ -22,7 +22,7 @@ import { boardView, handToBag, holdNew, place, MOD0 } from '../2-rules/board.js'
 import { normalizeMeta, metaView, buyUpgrade, unlock, cycleLoadSpell, cycleLoadAlly, cycleLoadEquip } from './meta.js';
 import { toMap } from './mission.js';
 import { stepWave, nightEnd, newWorld, firstWave, nextWave, loseRun } from './night.js';
-import { ensureProgress, lobbyView, travelCmd, acceptCmd, buyCmd, learnCmd, assignCmd, unassignCmd, boardOpen, nextSlot, chooseCmd, abandonCmd } from './quest.js';
+import { ensureProgress, lobbyView, toggleRelic, travelCmd, acceptCmd, buyCmd, learnCmd, assignCmd, unassignCmd, boardOpen, nextSlot, chooseCmd, abandonCmd } from './quest.js';
 import { progressView, refresh } from './progress.js';
 import { blameBlock } from '../2-rules/blame.js';
 import { previewVillage, snapshot, restore, summaryOf, validSave } from './save.js';
@@ -107,7 +107,8 @@ function makeApi(G) {
       previewVillage(G);
       newWorld(G, 'village');
     },
-    travel: (c) => travelCmd(G, c.to),
+    travel: (c) => travelCmd(G, c.to, c.stop),
+    toggle_relic: (c) => toggleRelic(G, c.key),
     accept: (c) => acceptCmd(G, c.id),
     buy: (c) => buyCmd(G, c.i),
     learn: (c) => learnCmd(G, c.i),
