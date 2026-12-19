@@ -152,6 +152,9 @@ struct PlaceDef {
 /// `requests.json`.
 #[derive(Debug, Clone, Deserialize)]
 struct RequestsFile {
+    /// 탐색 사건, 의뢰와 지역별 습격.
+    #[serde(default)]
+    roam: serde_json::Value,
     /// 의뢰들.
     requests: Vec<RequestDef>,
 }
@@ -592,6 +595,8 @@ pub struct Raze {
 /// 세운 진행 데이터(JS `C.PROG`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prog {
+    /// 자유 여정 공용 데이터.
+    pub roam: serde_json::Value,
     /// 주민 지시.
     pub orders: Vec<Directive>,
     /// 주민 배치 신뢰 조건.
@@ -981,6 +986,7 @@ pub fn build_progress<'a>(file: &impl Fn(&str) -> Option<&'a str>, cx: &Ctx) -> 
     check_expr("progress.raze.archers", &p.raze.archers, &["power"])?;
     Ok(Prog {
         deploy_trust: ac.deploy_trust,
+        roam: rq.roam.clone(),
         orders: ac.orders.clone(),
         events: p.travel.events,
         start: pl.start,

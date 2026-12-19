@@ -140,6 +140,9 @@ pub struct Plan {
 /// 진행 상태(JS `createProgress`의 `S` + 씨앗).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PState {
+    /// 자유 여정. 이전 판은 첫 진입 전까지 필드를 생략한다.
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub roam: Value,
     /// 세계 시계.
     pub clock: Clock,
     /// 평판.
@@ -680,6 +683,7 @@ fn end_on(p: &Prog, s: &PState, on: &str) -> Option<String> {
 pub fn create_progress(p: &Prog) -> PState {
     let villages = p.places.iter().filter(|x| x.kind == "village").map(|x| (x.id.clone(), Village::default())).collect();
     let mut s = PState {
+        roam: Value::Null,
         clock: Clock { day: 1.0, slot: 0.0 },
         rep: Rep { fame: 0.0, infamy: 0.0 },
         places: Places::default(),
