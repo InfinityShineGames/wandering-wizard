@@ -533,6 +533,18 @@ pub struct SlotStart {
     pub alone: Option<AloneOut>,
 }
 
+/// 의뢰 일정과 자유 행동의 공통 효과.
+pub(crate) fn action_effects(s: &mut PState, place: &str, act: &wiz_rules::progress_content::Action, effects: &mut Vec<WizEffect>) {
+    for e in &act.effect {
+        let v = num(&e.value, &[("trust", X::Num(trust_of(s, place))), ("lv", X::Num(1.0))]);
+        match e.kind.as_str() {
+            "fortify" => grow(s, place, "wall", v),
+            "train_folk" => grow(s, place, "folk", v),
+            "watch" => grow(s, place, "watch", v),
+            _ => effects.push(WizEffect { kind: e.kind.clone(), v, action: act.id.clone() }),
+        }
+    }
+}
 /// 이 칸을 시작한다(JS `startSlot`).
 pub fn start_slot(p: &Prog, s: &mut PState, relics: &[String]) -> SlotStart {
     let mut out = SlotStart { effects: Vec::new(), attack: None, alone: None };
@@ -548,15 +560,7 @@ pub fn start_slot(p: &Prog, s: &mut PState, relics: &[String]) -> SlotStart {
         if let Some(a) = s.req.active.as_mut() {
             a.did.get_or_insert_with(BTreeMap::new).insert(x.id.clone(), true);
         }
-        for e in &act.effect {
-            let v = num(&e.value, &[("trust", X::Num(trust_of(s, &place))), ("lv", X::Num(1.0))]);
-            match e.kind.as_str() {
-                "fortify" => grow(s, &place, "wall", v),
-                "train_folk" => grow(s, &place, "folk", v),
-                "watch" => grow(s, &place, "watch", v),
-                _ => out.effects.push(WizEffect { kind: e.kind.clone(), v, action: x.id.clone() }),
-            }
-        }
+        action_effects(s, &place, act, &mut out.effects);
     }
     let is_attack = s.req.active.as_ref().and_then(|a| a.attacks.as_ref()).is_some_and(|l| l.contains(&now));
     if is_attack {

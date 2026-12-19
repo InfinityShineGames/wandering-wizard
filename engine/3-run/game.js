@@ -21,6 +21,9 @@ import { createControl, control as controlStep, stepPlayer, timeScale } from '..
 import { boardView, handToBag, holdNew, place, MOD0 } from '../2-rules/board.js';
 import { normalizeMeta, metaView, buyUpgrade, unlock, cycleLoadSpell, cycleLoadAlly, cycleLoadEquip } from './meta.js';
 import { toMap } from './mission.js';
+import { journeyCommand, busy } from './world.js';
+import { outing } from './outing.js';
+import { retreat } from './encounter.js';
 import { confirmDeployment, stepWave, nightEnd, newWorld, firstWave, nextWave, loseRun } from './night.js';
 import { ensureProgress, lobbyView, toggleRelic, travelCmd, acceptCmd, buyCmd, learnCmd, assignCmd, unassignCmd, boardOpen, nextSlot, chooseCmd, abandonCmd } from './quest.js';
 import { progressView, refresh } from './progress.js';
@@ -119,6 +122,9 @@ function makeApi(G) {
       previewVillage(G);
       newWorld(G, 'village');
     },
+    roam: c => journeyCommand(G,c),
+    outing: c => outing(G,c),
+    retreat: () => retreat(G),
     travel: (c) => travelCmd(G, c.to, c.stop),
     toggle_relic: (c) => toggleRelic(G, c.key),
     accept: (c) => acceptCmd(G, c.id),
@@ -130,7 +136,7 @@ function makeApi(G) {
     next_slot: c => nextSlot(G,c),
     deploy: c => confirmDeployment(G,c.moves,c.orders),
     choose: (c) => chooseCmd(G, c.back, c.prepare === true),
-    give_up: () => abandonCmd(G),
+    give_up: () => G.meta.prog.roam?.battle ? retreat(G) : abandonCmd(G),
     to_map: () => { toMap(G); },
     meta_upgrade: (c) => { if (buyUpgrade(G.C, G.meta, c.id)) { G.saveDirty = true; emit(G.E, 'meta_bought', { id: c.id }); } G.dirty.meta = true; },
     meta_unlock: (c) => { if (unlock(G.C, G.meta, c.id)) { G.saveDirty = true; emit(G.E, 'meta_bought', { id: c.id }); } G.dirty.meta = true; },
@@ -144,13 +150,16 @@ function makeApi(G) {
     board_sell: (c) => { if (inPhase('shop')) boardSell(G, c.uid); },
     shop_next: () => { if (inPhase('shop')) shopNext(G); },
     resume: () => { if (!G.run && G.saved) restore(G, G.saved.state); },
-    abandon: () => { if (!G.run && G.saved) { restore(G, G.saved.state); abandonCmd(G); toMap(G); } },
+    abandon: () => { if (!G.run && G.saved) { restore(G, G.saved.state); if (G.meta.prog.roam?.battle) retreat(G); else { abandonCmd(G); toMap(G); } } },
     debug: (c) => debug(G, c),
   };
   return {
     /** 메뉴 명령 하나 */
     command(c) {
-      const f = COMMANDS[c && c.cmd]; if (!f) return false; f(c);
+      const f = COMMANDS[c && c.cmd]; if (!f) return false;
+      if (G.meta.prog.roam && (c.cmd==='accept' || (busy(G.meta.prog) && ['travel','learn','buy'].includes(c.cmd)))) return true;
+      f(c);
+      if (c.cmd==='roam' || c.cmd==='outing') G.saveDirty = G.dirty.meta = G.dirty.screen = true;
       if (G.run && c.cmd !== 'visit' && c.cmd !== 'pause' && c.cmd !== 'resume') G.runDirty = true; // 싸움 밖 명령은 모두 저장 자리(사기 · 팔기 · 고르기는 되돌릴 수 없게)
       saveIfDirty(G); return true;
     },
@@ -225,7 +234,7 @@ function debug(G, c) {
     // 틀: 시험 명령의 자리(마법사 옆 2 m, 0.6 m 간격, 1.5 m 앞) — 뷰의 메뉴에 없는 장면용 값
     case 'spawn_near': { const p = G.player; for (let i = 0; i < (c.n || 1); i++) { const a = spawnUnit(G, c.kind, p.x + 2 + i * 0.6, p.z + 1.5, null, true); if (c.hp) a.maxhp = a.hp = c.hp; } break; }
     case 'spawn': { const a = spawnUnit(G, c.kind, c.x, c.z, null, true); if (c.hp) a.maxhp = a.hp = c.hp; if (c.burn) a.st = { burn: c.burn, dps: c.dps || G.C.BURN.dps }; if (c.slow) a.slow = c.slow; if (c.collide) collide(G.grid, a); break; }
-    case 'night_end': if (run.phase !== 'fight') break; killAll(); run.wave = run.night.waves.length - 1; nightEnd(G); break;
+    case 'night_end': if (run.phase !== 'fight') break; killAll(); run.wave = (run.night?.waves.length || 0) - 1; nightEnd(G); break;
     case 'hand_to_bag': handToBag(G.board); G.dirty.board = true; break;
     case 'kill_enemies': for (const e of G.A.list) if (foe(G, e)) { e.grow = 1; hurt(G, e, 9999, G.player, 0, 0, { kind: 'fire' }); } break;
     case 'place': { const B = G.board, h = holdNew(B, c.type, c.key); h.lv = c.lv || 1; h.rot = c.rot || 0; if (!place(G.C, B, c.x, c.y)) { B.hand = null; emit(G.E, 'notice', { id: 'no_fit' }); } syncBoard(G); G.dirty.board = true; break; }

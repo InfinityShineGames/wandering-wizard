@@ -112,6 +112,10 @@ impl Wiz {
     pub fn mana(&self) -> f64 {
         self.mana
     }
+    /// 여정에서 가져온 마나를 현재 장착의 한도 안에 복원한다.
+    pub fn restore_mana(&mut self, mana: f64) {
+        self.mana = mana.clamp(0.0, self.max_mana);
+    }
     /// 최대 마나.
     pub fn max_mana(&self) -> f64 {
         self.max_mana

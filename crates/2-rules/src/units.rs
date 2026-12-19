@@ -152,6 +152,10 @@ impl Unit {
     pub fn boss(&self) -> bool {
         self.boss
     }
+    /// 이번 조우의 우두머리로 삼는다.
+    pub fn mark_boss(&mut self) {
+        self.boss = true;
+    }
     /// 용기.
     pub fn courage(&self) -> f64 {
         self.courage

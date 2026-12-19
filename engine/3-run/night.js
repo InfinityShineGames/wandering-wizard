@@ -1,8 +1,9 @@
+import { finishEncounter, launchEncounter } from './encounter.js';
 import { rebuildSites, deploy } from './field.js';
 // 밤 — 세계 짓기(마을 · 굴), 웨이브 · 출현 · 밤의 끝(이김 · 짐).
 import { Rand } from '../0-base/rand.js';
 import { emit } from '../0-base/events.js';
-import { WM, clearGrid, buildWorld, solidAt, houseStanding } from '../1-world/grid.js';
+import { G as N, WM, setCol, clearGrid, buildWorld, solidAt, houseStanding } from '../1-world/grid.js';
 import { clearActors, collide } from '../1-world/actors.js';
 import { clearMissiles } from '../1-world/missiles.js';
 import { spawnUnit, spawnAlly, isEnemy, PLAYER } from '../2-rules/units.js';
@@ -33,7 +34,7 @@ function restVillage(G, count) {
   return kept;
 }
 /** 마을(로비 · 방어 공용), 굴, 부수러 간 마을. 다른 장소로 갈 때만 세계를 교체한다. */
-export function newWorld(G, kind, moved = false) {
+export function newWorld(G, kind, moved = false, terrainOverride = null) {
   const C = G.C, R = G.rand, den = kind === 'den', raze = kind === 'raze', S = G.meta.prog;
   const v = S.villages[S.at];
   const run = G.run || { villagers: Math.max(1, C.PROG.FOLK + (v?.grown.folk || 0) - (v?.damage.folk || 0)) };
@@ -44,20 +45,23 @@ export function newWorld(G, kind, moved = false) {
     kept = restVillage(G, run.villagers);
   } else {
     clearGrid(G.grid); clearActors(G.A);
-    const terrain = kind === 'village' && C.PROG.PLACES[S.at].terrain;
+    const terrain = terrainOverride || (kind === 'village' && C.PROG.PLACES[S.at].terrain);
     const rules = C.RULES.world;
     const world = terrain ? { ...C.WORLD, ruins: [...C.WORLD.ruins, ...(terrain.ruins || [])] } : C.WORLD;
     buildWorld(G.grid, new Rand(terrain?.seed ?? rules.seed), world,
       { ...rules, trees: { ...rules.trees, max: terrain?.trees ?? rules.trees.max } }, !den);
+    for (const r of terrainOverride?.ruins || []) if (r.height) {
+      for (let j = r.b0*2; j < (r.b1+1)*2; j++) for (let i = r.a0*2; i < (r.a1+1)*2; i++) setCol(G.grid,i+j*N,r.mat,r.height,false);
+    }
     if (kind === 'village') rebuildSites(G);
     G.world = { kind, seq: G.world.seq + 1, sides: raze ? 'raze' : 'wild' };
-    const at = den || raze ? RO.player : RN.player;
+    const at = terrainOverride?.entry ?? (den || raze ? RO.player : RN.player);
     G.player = spawnUnit(G, PLAYER, at[0], at[1], null, true);
     G.dirty.world = true;
   }
   const p = G.player;
   p.maxhp = Math.round(G.unit.wizMaxHp * (run.hpK || 1)); p.hp = Math.min(run.hp ?? p.maxhp, p.maxhp);
-  if (den) {
+  if (terrainOverride) { collide(G.grid,p); } else if (den) {
     const guards = C.PROG.REQUESTS[run.mi]?.guards;
     const O = C.OFFENSE, GD = RO.guards, d = spawnUnit(G, O.lair, RO.lair[0], RO.lair[1], null, true); d.spT = RO.lair_first;
     for (let k = 0; k < (guards?.count ?? O.guard_count); k++) { const w = spawnUnit(G, guards?.enemy ?? O.guards, GD.at[0] + R.next() * GD.span[0], GD.at[1] + R.next() * GD.span[1]); collide(G.grid, w); }
@@ -87,6 +91,7 @@ export function confirmDeployment(G, moves, orders) {
   launch(G);
 }
 function launch(G) {
+  if (G.meta.prog.roam?.battle) { launchEncounter(G); return; }
   const run = G.run;
   setPhase(G, 'fight');
   emit(G.E, 'notice', { id: 'night', day: run.day, boss: run.night.boss });
@@ -105,6 +110,12 @@ function edgeSpot(G, side) { const R = G.rand, E = G.C.RULES.night.edge; for (le
 export function stepWave(G, dt) {
   const run = G.run; if (!run || run.phase !== 'fight') return;
   const anyEnemy = () => G.A.list.some((e) => !e.dead && isEnemy(e));
+  const battle = G.meta.prog.roam?.battle;
+  if (battle) {
+    if (G.player.dead || (battle.defense && !G.A.list.some(e => !e.dead && e.ai === 'villager'))) finishEncounter(G,'loss');
+    else if (!anyEnemy()) finishEncounter(G,'win');
+    return;
+  }
   if (run.mode === 'offense') { if (!anyEnemy()) offenseWon(G); return; }
   if (run.mode === 'raze') { if (targetsLeft(G) === 0) razeWon(G); return; }
   if (run.wave < 0) return;
@@ -128,9 +139,13 @@ export function startRaze(G) {
   newWorld(G, 'raze'); fillMana(G); setPhase(G, 'fight'); emit(G.E, 'notice', { id: 'raze' });
 }
 /** 싸움을 지켜냄 → 의뢰의 다음 칸(quest.afterFight) */
-export function nightEnd(G) { const run = G.run; run.hp = G.player.hp; run.nextWaveT = 0; afterFight(G); }
+export function nightEnd(G) {
+  if (G.meta.prog.roam?.battle) { finishEncounter(G,'win'); return; }
+  const run = G.run; run.hp = G.player.hp; run.nextWaveT = 0; afterFight(G); }
 /** 싸움에서 짐(마법사가 쓰러짐 · 마을 사람이 다 쓰러짐) → 의뢰 실패 */
-export function loseRun(G) { const gold = failRequest(G); endRun(G, false, { result: 'failed', gold }); }
+export function loseRun(G) {
+  if (G.meta.prog.roam?.battle) { finishEncounter(G,'loss'); return; }
+  const gold = failRequest(G); endRun(G, false, { result: 'failed', gold }); }
 /** 늦은 일 「다음 웨이브」(웨이브 상점이 없어진 자리 — 웨이브 사이 잠깐 쉰다) */
 export function nextWave(G, t) { const run = G.run; if (run && run.serial === t.serial && run.nightSeq === t.night && run.wave === t.wave && run.phase === 'fight') { run.nextWaveT = 0; startWave(G, t.wave + 1); } }
 /** 화면 단계를 바꾼다. 싸움으로 들어올 때만 멈춤 창 상태를 푼다(이미 싸우는 중이면 그대로 — 하는 법 창을 연 채 첫 웨이브가 열려도 멈춰 있게) */

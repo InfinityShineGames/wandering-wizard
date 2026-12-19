@@ -212,7 +212,15 @@ impl Game {
     /// 메뉴 명령 하나(JS `command`). 모르는 명령이면 거짓.
     pub fn command(&mut self, c: &Value) -> bool {
         let Some(cmd) = text(c, "cmd") else { return false };
+        let s = &self.meta.prog;
+        if s.roam.is_object() && (cmd == "accept" || (crate::world::busy(s) && matches!(cmd, "travel" | "learn" | "buy"))) {
+            return true;
+        }
         match cmd {
+            "roam" => crate::world::journey_command(self, c),
+            "outing" => crate::outing::outing(self, c),
+            "retreat" => crate::encounter::retreat(self),
+            "give_up" if self.meta.prog.roam["battle"].is_object() => crate::encounter::retreat(self),
             "pause" => self.user_pause = truthy(c.get("on")),
             "new_game" => {
                 if c["confirm"] != true {
@@ -294,14 +302,23 @@ impl Game {
             "abandon" => {
                 if let (None, Some(s)) = (&self.run, self.saved.clone()) {
                     if restore(self, &s) {
-                        abandon_cmd(self);
-                        to_map(self);
+                        if self.meta.prog.roam["battle"].is_object() {
+                            crate::encounter::retreat(self);
+                        } else {
+                            abandon_cmd(self);
+                            to_map(self);
+                        }
                     }
                 }
             }
             "debug" => self.debug(c),
             "offer" | "board_place" | "board_rotate" | "board_lift" | "board_sell" | "shop_next" => {}
             _ => return false,
+        }
+        if matches!(cmd, "roam" | "outing") {
+            self.save_dirty = true;
+            self.dirty.meta = true;
+            self.dirty.screen = true;
         }
         // 싸움 밖 명령은 모두 저장 자리(사기 · 팔기 · 고르기는 되돌릴 수 없게 — docs/SAVE.md)
         if self.run.is_some() && cmd != "pause" && cmd != "resume" {

@@ -27,7 +27,11 @@ export function remaining(C, m, id) {
 }
 
 export function claim(G, result) {
-  const m = G.meta, id = G.run.mi, gifts = [];
+  return claimFor(G, G.run.mi, result);
+}
+
+export function claimFor(G, id, result) {
+  const m = G.meta, gifts = [];
   for (const item of G.C.PROG.REQUESTS[id]?.loot || []) {
     const token = tokenFor(id, item);
     if (item.result !== result || m.claimed?.includes(token)) continue;

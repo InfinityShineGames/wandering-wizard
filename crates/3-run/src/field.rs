@@ -51,20 +51,26 @@ pub(crate) fn work(g: &mut Game, cmd: &Value) -> Option<Vec<String>> {
     let s = &g.meta.prog;
     let p = g.st.g.c.prog();
     let now = now_of(p, &s.clock);
-    if !cmd["at"].is_null() && cmd["at"].as_f64() != Some(now) {
-        return None;
-    }
     let c = s.plan.as_ref()?.cells.get(now as usize).cloned().flatten().unwrap_or_default();
-    let mut sites = vec![];
-    let mut bonuses = vec![];
     let mut jobs = vec![];
     for x in [c.wiz, c.town].into_iter().flatten() {
-        if !x.first || jobs.contains(&x.id) {
-            continue;
+        if x.first && !jobs.contains(&x.id) {
+            jobs.push(x.id);
         }
-        let input = &cmd["work"][jobs.len()];
-        let a = p.action(&x.id)?;
-        jobs.push(x.id);
+    }
+    resolve_field(g, cmd, &jobs)
+}
+/// 일정과 자유 행동이 같은 현장 입력을 검증한다.
+pub(crate) fn resolve_field(g: &mut Game, cmd: &Value, jobs: &[String]) -> Option<Vec<String>> {
+    let p = g.st.g.c.prog();
+    if !cmd["at"].is_null() && cmd["at"].as_f64() != Some(now_of(p, &g.meta.prog.clock)) {
+        return None;
+    }
+    let mut sites = vec![];
+    let mut bonuses = vec![];
+    for (i, id) in jobs.iter().enumerate() {
+        let input = &cmd["work"][i];
+        let a = p.action(id)?;
         let Some(f) = &a.field else { continue };
         if let Some(l) = &f.line {
             if g.world.kind != "village" {
@@ -78,6 +84,9 @@ pub(crate) fn work(g: &mut Game, cmd: &Value) -> Option<Vec<String>> {
                 bonuses.push(f.bonus.clone()?);
             }
         }
+    }
+    if sites.is_empty() {
+        return Some(bonuses);
     }
     let v = g.meta.prog.villages.get_mut(&g.meta.prog.at)?;
     for (k, mat, h) in sites {

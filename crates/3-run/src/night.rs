@@ -1,11 +1,14 @@
 //! 밤 — 세계 짓기(마을 · 굴), 웨이브 · 출현 · 밤의 끝(이김 · 짐). JS `engine/3-run/night.js`.
 
 use crate::day::offense_won;
+use crate::encounter::{finish_encounter, launch_encounter};
 use crate::game::{Game, Timer};
 use crate::mission::{end_run, Phase, RunMode};
 use crate::quest::{after_fight, fail_request, raze_won};
+use serde_json::Value;
 use wiz_base::data::rules::roll;
 use wiz_base::rand::Rand;
+use wiz_rules::progress_content::Terrain;
 use wiz_rules::spells::fill_mana;
 use wiz_rules::units::{spawn_ally, spawn_unit, spawn_unit_on, Sides, Team, PLAYER};
 use wiz_rules::{Ev, Notice};
@@ -31,16 +34,21 @@ pub enum WorldKind {
 
 /// 다른 장소에 도착했다. 전투와 같은 입구로 새 마을을 짓는다.
 pub(crate) fn move_village(g: &mut Game) {
-    prepare(g, WorldKind::Village, true);
+    prepare(g, WorldKind::Village, true, None);
 }
 
 /// 로비와 방어전은 같은 마을을 사용한다(JS newWorld).
 pub fn new_world(g: &mut Game, kind: WorldKind) {
-    prepare(g, kind, false);
+    prepare(g, kind, false, None);
+}
+
+/// 사건이 지정한 지형과 출발점을 방어전과 같은 격자 생성기에 넘긴다.
+pub(crate) fn field_world(g: &mut Game, spec: &Value) {
+    prepare(g, WorldKind::Den, false, Some(spec));
 }
 
 /// 주민 수와 장착 효과를 반영한다. 이동 또는 전장이 바뀔 때에만 격자를 새로 만든다.
-fn prepare(g: &mut Game, kind: WorldKind, moved: bool) {
+fn prepare(g: &mut Game, kind: WorldKind, moved: bool, field: Option<&Value>) {
     let c = g.st.g.c.clone();
     let (hp_k, hp, villagers, ally, mlv, targets) = if let Some(run) = g.run.as_ref() {
         (run.hp_k, run.hp, run.villagers, run.ally.clone(), run.m.lv, run.m.targets.clone())
@@ -92,10 +100,24 @@ fn prepare(g: &mut Game, kind: WorldKind, moved: bool) {
         g.st.actors.clear();
         g.st.g.units.clear();
         g.st.g.player = None;
-        if let Some(t) = c.prog().place(&g.meta.prog.at).and_then(|a| a.terrain.as_ref()).filter(|_| kind == WorldKind::Village) {
+        let override_terrain = field.and_then(|spec| serde_json::from_value::<Terrain>(spec.clone()).ok());
+        let terrain =
+            override_terrain.as_ref().or_else(|| c.prog().place(&g.meta.prog.at).and_then(|a| a.terrain.as_ref()).filter(|_| kind == WorldKind::Village));
+        if let Some(t) = terrain {
             let mut rules = rw.clone();
             rules.trees.max = f64::from(t.trees);
-            g.st.grid.build_layout(&mut Rand::new(t.seed), c.world(), &rules, true, &t.ruins);
+            g.st.grid.build_layout(&mut Rand::new(t.seed), c.world(), &rules, !den, &t.ruins);
+            if let Some(ruins) = field.and_then(|spec| spec["ruins"].as_array()) {
+                for (r, o) in t.ruins.iter().zip(ruins) {
+                    if let Some(h) = o["height"].as_u64().and_then(|h| u8::try_from(h).ok()).filter(|h| *h > 0) {
+                        for j in r.b0 * 2..(r.b1 + 1) * 2 {
+                            for i in r.a0 * 2..(r.a1 + 1) * 2 {
+                                g.st.grid.set_col(i as usize + j as usize * wiz_world::grid::G, r.mat, h, false);
+                            }
+                        }
+                    }
+                }
+            }
         } else {
             g.st.grid.build_world(&mut Rand::new(rw.seed as u32), c.world(), rw, !den);
         }
@@ -117,7 +139,7 @@ fn prepare(g: &mut Game, kind: WorldKind, moved: bool) {
         };
         g.world.seq += 1;
         g.dirty.world = true;
-        let at = if den || raze { ro.player } else { rn.player };
+        let at = field.and_then(|v| Some([v["entry"][0].as_f64()?, v["entry"][1].as_f64()?])).unwrap_or(if den || raze { ro.player } else { rn.player });
         let p = spawn_unit(&mut g.st.cx(), PLAYER, at[0], at[1], None, true);
         g.st.g.player = Some(p);
         p
@@ -126,7 +148,11 @@ fn prepare(g: &mut Game, kind: WorldKind, moved: bool) {
         a.set_max_hp(wiz_base::math::round(g.st.g.unit.wiz_max_hp * (if hp_k != 0.0 && !hp_k.is_nan() { hp_k } else { 1.0 })));
         a.set_hp(wiz_base::math::min(hp.unwrap_or(a.max_hp()), a.max_hp()));
     }
-    if den {
+    if field.is_some() {
+        if let Some(a) = g.st.actors.get_mut(p) {
+            collide(&g.st.grid, a);
+        }
+    } else if den {
         let o = &c.base().missions().offense;
         let d = spawn_unit(&mut g.st.cx(), &o.lair, ro.lair[0], ro.lair[1], None, true);
         g.st.g.units.set_spawn_timer(d, ro.lair_first);
@@ -219,6 +245,10 @@ pub fn start_night(g: &mut Game, prepare: bool) {
 }
 /// 배치가 끝난 다음에만 웨이브 시간을 잰다.
 pub(crate) fn launch(g: &mut Game) {
+    if g.meta.prog.roam["battle"].is_object() {
+        launch_encounter(g);
+        return;
+    }
     let Some(run) = g.run.as_ref() else { return };
     let Some(plan) = &run.night else { return };
     let boss = plan.boss;
@@ -281,6 +311,16 @@ pub fn step_wave(g: &mut Game, dt: f64) {
         return;
     }
     let any_enemy = |g: &Game| g.st.actors.list().iter().any(|e| !e.dead() && g.st.g.units.is_enemy(e.id()));
+    let battle = &g.meta.prog.roam["battle"];
+    if battle.is_object() {
+        let dead = g.st.g.player.and_then(|id| g.st.actors.get(id)).is_none_or(|a| a.dead());
+        if dead || (battle["defense"] == true && !g.st.actors.list().iter().any(|e| !e.dead() && g.st.g.units.is_villager(e.id()))) {
+            finish_encounter(g, "loss");
+        } else if !any_enemy(g) {
+            finish_encounter(g, "win");
+        }
+        return;
+    }
     if run.mode == RunMode::Offense {
         if !any_enemy(g) {
             offense_won(g);
@@ -340,6 +380,10 @@ pub fn step_wave(g: &mut Game, dt: f64) {
 
 /// 싸움에서 짐(마법사가 쓰러짐 · 마을 사람이 다 쓰러짐) → 의뢰 실패(JS `loseRun`).
 pub fn lose_run(g: &mut Game) {
+    if g.meta.prog.roam["battle"].is_object() {
+        finish_encounter(g, "loss");
+        return;
+    }
     let gold = fail_request(g);
     end_run(g, false, "failed", gold);
 }
@@ -386,6 +430,10 @@ pub fn start_raze(g: &mut Game) {
 
 /// 싸움을 지켜냄 → 의뢰의 다음 칸(JS `nightEnd` → `afterFight`).
 pub fn night_end(g: &mut Game) {
+    if g.meta.prog.roam["battle"].is_object() {
+        finish_encounter(g, "win");
+        return;
+    }
     let hp = g.st.g.player.and_then(|p| g.st.actors.get(p)).map(|p| p.hp());
     let Some(run) = g.run.as_mut() else { return };
     run.hp = hp;

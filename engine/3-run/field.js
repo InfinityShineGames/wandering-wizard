@@ -27,13 +27,17 @@ function autoSite(g, line, reserved) {
   return null;
 }
 export function fieldWork(g, cmd) {
-  const s = g.meta.prog, now = nowOf(g.C,s.clock), cell = s.plan.cells[now];
-  if (cmd.at != null && cmd.at !== now) return null;
-  const sites = new Map(), bonuses = [], jobs = [];
-  for (const x of [cell?.wiz,cell?.town]) {
-    if (!x?.first || jobs.includes(x.id)) continue;
-    jobs.push(x.id);
-    const f = g.C.PROG.ACTIONS[x.id].field, input = cmd.work?.[jobs.length-1];
+  const s = g.meta.prog, cell = s.plan.cells[nowOf(g.C,s.clock)];
+  const jobs = [...new Set([cell?.wiz,cell?.town].filter(x => x?.first).map(x => x.id))];
+  return resolveField(g,cmd,jobs);
+}
+/** 일정과 자유 행동이 같은 현장 입력을 검증한다. */
+export function resolveField(g, cmd, jobs) {
+  const s = g.meta.prog;
+  if (cmd.at != null && cmd.at !== nowOf(g.C,s.clock)) return null;
+  const sites = new Map(), bonuses = [];
+  for (const [i,id] of jobs.entries()) {
+    const f = g.C.PROG.ACTIONS[id].field, input = cmd.work?.[i];
     if (f?.line) {
       if (g.world.kind !== 'village') return null;
       const cells = input?.k !== undefined ? footprint(g,f.line,input.k,input.vertical === true,sites) : autoSite(g,f.line,sites);

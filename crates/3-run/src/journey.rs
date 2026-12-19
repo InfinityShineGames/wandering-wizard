@@ -51,9 +51,14 @@ pub fn grant(m: &mut Meta, i: &Item, slots: usize) -> bool {
 }
 /// 성공 시 한 번 정산한다.
 pub fn claim(g: &mut Game, result: &str) -> Vec<Item> {
+    let Some(id) = g.run.as_ref().map(|r| r.mi.clone()) else { return vec![] };
+    claim_for(g, &id, result)
+}
+/// 자유 여정과 기존 의뢰에서 같은 보상 수령 기록을 쓴다.
+pub fn claim_for(g: &mut Game, id: &str, result: &str) -> Vec<Item> {
     let mut gifts = vec![];
     let c = &g.st.g.c;
-    if let Some(q) = g.run.as_ref().and_then(|r| c.prog().request(&r.mi)) {
+    if let Some(q) = c.prog().request(id) {
         for i in &q.loot {
             if i.result.as_deref() != Some(result) {
                 continue;

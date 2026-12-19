@@ -51,19 +51,23 @@ export function cancelAction(C, S, at, who) {
   refundBudget(S.villages, villageOf(C, S), cost.budget);
   return cost.gold;
 }
+// 일 효과의 값은 의뢰 수락 여부와 무관하게 현재 장소의 신뢰로 계산한다.
+export function actionEffects(S,place,A,effects) {
+  for (const e of A.effect) {
+    const v = e.value({ trust: trustOf(S.villages, place), lv: 1 });
+    if (e.kind === 'fortify') grow(S.villages, place, 'wall', v);
+    else if (e.kind === 'train_folk') grow(S.villages, place, 'folk', v);
+    else if (e.kind === 'watch') grow(S.villages, place, 'watch', v);
+    else effects.push({ kind: e.kind, v, action: A.id });
+  }
+}
 /** 이 칸을 시작한다. relics: 가진 유물 id. → {effects(마법사 쪽 효과 — 게임이 적용), attack: null | 'wizard' | 'choice' | 'alone', alone} */
 export function startSlot(C, S, relics) {
   const a = S.req.active, Q = C.PROG.REQUESTS[a.id], place = Q.place, now = nowOf(C, S.clock), c = S.plan.cells[now] || {}, out = { effects: [], attack: null, alone: null };
   for (const who of ['wiz', 'town']) {
     const x = c[who]; if (!x || !x.first || (who === 'town' && C.PROG.ACTIONS[x.id].slots === 'both')) continue; // 둘 다 쓰는 일은 마법사 슬롯에서 한 번(저장 뒤에도 같게 — 객체가 같은지로 보지 않는다)
     const A = C.PROG.ACTIONS[x.id]; a.did[x.id] = true;
-    for (const e of A.effect) {
-      const v = e.value({ trust: trustOf(S.villages, place), lv: 1 });
-      if (e.kind === 'fortify') grow(S.villages, place, 'wall', v);
-      else if (e.kind === 'train_folk') grow(S.villages, place, 'folk', v);
-      else if (e.kind === 'watch') grow(S.villages, place, 'watch', v);
-      else out.effects.push({ kind: e.kind, v, action: x.id });
-    }
+    actionEffects(S,place,A,out.effects);
   }
   if (a.attacks.includes(now)) {
     const away = wizAway(C, S.plan, now);

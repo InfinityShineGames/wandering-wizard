@@ -43,6 +43,10 @@ pub fn lobby_view(g: &Game) -> Value {
     let p = c.prog();
     let s = &g.meta.prog;
     let mut v = pg::progress_view(p, s, &g.meta.relics);
+    if s.roam.is_object() {
+        v["roam"] = s.roam.clone();
+        v["roam"]["forecast"] = crate::world::forecast(g);
+    }
     let e = env(g);
     if let Some(o) = v.as_object_mut() {
         let mut encounters = Map::new();
@@ -113,7 +117,7 @@ pub fn travel_cmd(g: &mut Game, to: &str, stop: Option<&str>) {
         None
     };
     let moved = g.meta.prog.at != to;
-    let n = pg::travel(c.prog(), &mut g.meta.prog, to);
+    let n = if g.meta.prog.roam.is_object() { crate::world::travel_free(g, to) } else { pg::travel(c.prog(), &mut g.meta.prog, to) };
     if n < 0.0 {
         g.emit(Ev::Notice(Notice::of("cant_go")));
         return;
@@ -129,7 +133,7 @@ pub fn travel_cmd(g: &mut Game, to: &str, stop: Option<&str>) {
         if e.once == Some(true) {
             g.meta.encounters.get_or_insert_default().push(e.id.clone());
         }
-        pg::pass_slots(c.prog(), &mut g.meta.prog, f64::from(e.span));
+        crate::world::advance(g, e.span as usize, true);
         g.emit(RunOnly::RoadStop { name: e.name.clone(), desc: e.desc.clone() });
     }
     if moved && g.world.kind == "village" {
@@ -207,7 +211,7 @@ pub fn learn_cmd(g: &mut Game, i: i64) {
         return;
     }
     g.meta.spend(t.price);
-    pg::pass_slots(c.prog(), &mut g.meta.prog, t.span);
+    crate::world::pass_time(g, t.span as usize);
     g.meta.set_unlocked(&t.spell);
     let m = t.cap.min(now + 1.0);
     g.meta.mastery.insert(t.spell.clone(), m);
@@ -274,17 +278,7 @@ pub fn next_slot(g: &mut Game, cmd: &Value) {
         return;
     };
     let r = pg::start_slot(c.prog(), &mut g.meta.prog, &relics);
-    let at = g.meta.prog.at.clone();
-    for kind in bonuses {
-        match kind.as_str() {
-            "trust" => pg::add_trust(&mut g.meta.prog, &at, 1.0),
-            "folk" => pg::grow(&mut g.meta.prog, &at, "folk", 1.0),
-            _ => wizard_effect(g, &WizEffect { kind, v: 1.0, action: String::new() }),
-        }
-    }
-    for e in &r.effects {
-        wizard_effect(g, e);
-    }
+    apply_effects(g, bonuses, &r.effects);
     changed(g);
     if !in_plan(g) {
         return; // 원흉 치기 · 습격으로 싸움이 시작됨
@@ -456,6 +450,41 @@ pub fn abandon_cmd(g: &mut Game) {
     end_run(g, false, "abandoned", 0.0);
 }
 
+/// 일정과 자유 행동이 공유하는 보너스와 마법사 효과.
+pub(crate) fn apply_effects(g: &mut Game, bonuses: Vec<String>, effects: &[WizEffect]) {
+    let at = g.meta.prog.at.clone();
+    for kind in bonuses {
+        match kind.as_str() {
+            "trust" => pg::add_trust(&mut g.meta.prog, &at, 1.0),
+            "folk" => pg::grow(&mut g.meta.prog, &at, "folk", 1.0),
+            _ => wizard_effect(g, &WizEffect { kind, v: 1.0, action: String::new() }),
+        }
+    }
+    for e in effects {
+        wizard_effect(g, e);
+    }
+}
+/// 전투 판을 만들지 않고 현재 장착한 마법을 한 번씩 고른다.
+fn equipped(g: &Game) -> Vec<String> {
+    let c = &g.st.g.c;
+    let known = crate::meta::known_spells(c, &g.meta);
+    let mut ids = vec![];
+    for id in g.meta.load().spells.values().flatten().filter(|id| known.contains(id)) {
+        if !ids.contains(id) {
+            ids.push(id.clone());
+        }
+    }
+    if ids.is_empty() {
+        for (_, id) in c.base().meta().start_load.spells.iter() {
+            if let Some(id) = id {
+                if !ids.contains(id) {
+                    ids.push(id.clone());
+                }
+            }
+        }
+    }
+    ids
+}
 /// 마법사 쪽 일 효과(JS `wizardEffect`).
 fn wizard_effect(g: &mut Game, e: &WizEffect) {
     let c = g.st.g.c.clone();
@@ -464,10 +493,13 @@ fn wizard_effect(g: &mut Game, e: &WizEffect) {
         "rest" => {
             if let Some(run) = g.run.as_mut() {
                 run.hp = None;
+            } else if let Some(s) = g.meta.prog.roam.as_object_mut() {
+                s.remove("hp");
+                s.remove("mana");
             }
         }
         "train_self" => {
-            let order: Vec<String> = g.st.g.board.as_ref().map(|b| b.order().to_vec()).unwrap_or_default();
+            let order: Vec<String> = g.st.g.board.as_ref().map(|b| b.order().to_vec()).unwrap_or_else(|| equipped(g));
             for id in order {
                 let m = g.meta.mastery(&id);
                 if m < cap {
@@ -477,8 +509,10 @@ fn wizard_effect(g: &mut Game, e: &WizEffect) {
                     }
                 }
             }
-            sync_board(&mut g.st.g);
-            g.dirty.board = true;
+            if g.st.g.board.is_some() {
+                sync_board(&mut g.st.g);
+                g.dirty.board = true;
+            }
         }
         "read_book" => {
             let books: Vec<String> = g.meta.books.0.iter().map(|(k, _)| k.clone()).collect();
