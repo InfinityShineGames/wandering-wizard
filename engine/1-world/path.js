@@ -26,7 +26,9 @@ export function astar(P, g, sx, sz, tx, tz) {
   while (hA.size && it++ < 3500) { const c = hA.pop(); if (c === t) break; if (hA.lk > gS[c] + h(c) + 1e-4) continue; nb(blk, c, (n, w) => { const ng = gS[c] + w; if (seen[n] !== stamp || ng < gS[n]) { seen[n] = stamp; gS[n] = ng; came[n] = c; hA.push(ng + h(n), n); } }); }
   if (seen[t] !== stamp) return null; const out = []; for (let c = t; c !== s && c >= 0; c = came[c]) out.push([(c % G + 0.5) * C, (((c / G) | 0) + 0.5) * C]); return out.reverse();
 }
-function relax(P, blk, a) { const hD = P.hD; hD.clear(); for (let k = 0; k < G * G; k++) if (a[k] < 1e8 && !blk[k]) hD.push(a[k], k); while (hD.size) { const c = hD.pop(), kc = hD.lk; if (kc > a[c]) continue; nb(blk, c, (n, w) => { const v = kc + w; if (v < a[n]) { a[n] = v; hD.push(v, n); } }); } }
+// 같은 거리가 f32로 올림되면 같은 열쇠가 여러 경로에서 들어온다.
+// 양의 간선만 있으므로 처음 유효하게 꺼낸 칸의 이웃은 한 번만 갱신한다.
+function relax(P, blk, a) { const done = new Uint8Array(G*G), hD = P.hD; hD.clear(); for (let k = 0; k < G * G; k++) if (a[k] < 1e8 && !blk[k]) hD.push(a[k], k); while (hD.size) { const c = hD.pop(), kc = hD.lk; if (kc > a[c] || done[c]) continue; done[c] = 1; nb(blk, c, (n, w) => { const v = kc + w; if (v < a[n]) { a[n] = v; hD.push(v, n); } }); } }
 /** 도망 지도를 다시 만든다. threats: 위협 개체 목록. F: data/rules.json의 ai.flee(위협에서 먼 값의 배율 k · 천장 cap) */
 export function buildFlee(P, g, threats, F) {
   const blk = g.blk, dW = P.dW, flee = P.flee; dW.fill(1e9); let any = false;

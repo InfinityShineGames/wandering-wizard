@@ -29,6 +29,8 @@ pub enum Phase {
     Choice,
     /// 싸움.
     Fight,
+    /// 방어전 직전 주민 배치.
+    Deploy,
     /// 상점(웨이브 · 연구 · 준비).
     Shop,
     /// 결과 화면.
@@ -51,6 +53,7 @@ impl Phase {
             Phase::Plan => "plan",
             Phase::Choice => "choice",
             Phase::Fight => "fight",
+            Phase::Deploy => "deploy",
             Phase::Shop => "shop",
             Phase::Dayend => "dayend",
             Phase::Pick => "pick",

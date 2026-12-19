@@ -212,12 +212,17 @@ struct EndDef {
 /// `actions.json`.
 #[derive(Debug, Clone, Deserialize)]
 struct ActionsFile {
+    /// 주민 지휘에 필요한 신뢰.
+    #[serde(rename = "deployTrust")]
+    deploy_trust: u32,
     /// 일들.
     actions: Vec<ActionDef>,
 }
 /// `ActionDef` 모양.
 #[derive(Debug, Clone, Deserialize)]
 struct ActionDef {
+    /// 직접 실행.
+    field: Option<Field>,
     /// 이름표.
     id: String,
     /// 보이는 이름.
@@ -440,6 +445,8 @@ pub struct Effect {
 /// 일.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Action {
+    /// 직접 실행.
+    pub field: Option<Field>,
     /// 이름표.
     pub id: String,
     /// `wiz` | `town` | `both`.
@@ -573,6 +580,8 @@ pub struct Raze {
 /// 세운 진행 데이터(JS `C.PROG`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prog {
+    /// 주민 배치 신뢰 조건.
+    pub deploy_trust: u32,
     /// 길 위 사건.
     pub events: Vec<Stop>,
     /// 시작 장소.
@@ -766,7 +775,28 @@ pub fn build_progress<'a>(file: &impl Fn(&str) -> Option<&'a str>, cx: &Ctx) -> 
         }
         check_expr(&format!("{w}.cond"), &a.cond, &ACTION_VARS)?;
         let _ = &a.name;
+        if let Some(f) = &a.field {
+            if f.line.is_some() == f.order.is_some() {
+                return bad(&w, "건설 또는 수행 순서 중 하나 필요");
+            }
+            if let Some(l) = &f.line {
+                if l.length == 0 || l.length > 2 * cx.world.size() as usize || l.height == 0 || cx.world.material(l.mat).is_none() {
+                    return bad(&w, "배치 규격 오류");
+                }
+            }
+            if let Some(order) = &f.order {
+                let side = 2 * cx.world.size() as usize;
+                if f.marks.iter().any(|(x, z, _)| *x >= side || *z >= side)
+                    || order.is_empty()
+                    || order.iter().any(|i| *i >= f.marks.len())
+                    || !matches!(f.bonus.as_deref(), Some("trust" | "folk" | "train_self" | "read_book"))
+                {
+                    return bad(&w, "수행 순서 또는 보너스 오류");
+                }
+            }
+        }
         actions.push(Action {
+            field: a.field.clone(),
             id: a.id.clone(),
             slots: a.slots.clone(),
             span: a.span as u32,
@@ -931,6 +961,7 @@ pub fn build_progress<'a>(file: &impl Fn(&str) -> Option<&'a str>, cx: &Ctx) -> 
     check_expr("progress.raze.guards", &p.raze.guards, &["power"])?;
     check_expr("progress.raze.archers", &p.raze.archers, &["power"])?;
     Ok(Prog {
+        deploy_trust: ac.deploy_trust,
         events: p.travel.events,
         start: pl.start,
         places,
@@ -951,4 +982,28 @@ pub fn build_progress<'a>(file: &impl Fn(&str) -> Option<&'a str>, cx: &Ctx) -> 
         folk: p.folk,
         raze: Raze { broken: p.raze.broken, guards: p.raze.guards, archers: p.raze.archers },
     })
+}
+
+/// 일의 현장 수행 데이터.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Field {
+    /// 직선 건설.
+    pub line: Option<Line>,
+    /// 표시 좌표와 글.
+    #[serde(default)]
+    pub marks: Vec<(usize, usize, String)>,
+    /// 목표 순서.
+    pub order: Option<Vec<usize>>,
+    /// 성공 효과.
+    pub bonus: Option<String>,
+}
+/// 전투 격자 위에 놓는 기둥들.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Line {
+    /// 칸 수.
+    pub length: usize,
+    /// 재질.
+    pub mat: u8,
+    /// 기둥 높이.
+    pub height: u8,
 }

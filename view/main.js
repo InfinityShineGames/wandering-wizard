@@ -10,6 +10,7 @@ import { applySkin, icon } from './skin.js';
 import { atlas, itinerary, projectPlaces, trackRoute } from './atlas.js';
 import { villageTargets, resolveTarget, villageShot, roofLayer } from './village.js';
 import { journal, aftermath } from './story.js';
+import { fieldPanel } from './field.js';
 import { catalog } from './look.js';
 
 /* ---------- 통로 ---------- */
@@ -156,7 +157,7 @@ function applyCells(list, all) {
 function applySurface(m) {
   if (trip || WORLD.kind === 'none') return;
   if (m.all) cols.clear();
-  for (const c of m.cols) { if (c[2]) cols.set(c[0], c); else cols.delete(c[0]); if (c[3]) rising.set(c[0], 0); }
+  for (const c of m.cols) { if (c[2]) cols.set(c[0], c); else cols.delete(c[0]); if (c[3] && fighting()) rising.set(c[0], 0); else rising.delete(c[0]); }
   voxDirty = true;
 }
 
@@ -1341,7 +1342,7 @@ $('primary').onclick = () => {
 };
 // 이어하기(docs/SAVE.md): 엔진이 meta.saved(저장된 판의 요약)를 보낼 때만 보인다. 다른 의뢰를 받으려면 그 의뢰를 버린다
 function savedText(s) {
-  const at = s.phase === 'fight' ? (s.mode === 'offense' ? '원흉 치기' : s.mode === 'raze' ? '습격' : s.wave < 0 ? '싸움이 시작될 때' : `${s.wave + 1}번째 웨이브`) : { plan: '계획', choice: '소식을 들은 때', shop: '판 고치기' }[s.phase] || '';
+  const at = s.phase === 'fight' ? (s.mode === 'offense' ? '원흉 치기' : s.mode === 'raze' ? '습격' : s.wave < 0 ? '싸움이 시작될 때' : `${s.wave + 1}번째 웨이브`) : { plan: '계획', deploy: '주민 배치', choice: '소식을 들은 때', shop: '판 고치기' }[s.phase] || '';
   return `${s.name || '의뢰'} · ${s.day}일째 · ${at}`;
 }
 // 설정 창: 판 안에서 열면 세계를 멈추고, 닫으면 다시 흐르게 한다(엔진이 싸우던 중일 때만 흐른다)
@@ -1608,7 +1609,7 @@ function renderPlan() {
   const S = SCREEN, P = S.prog, Q = REQS[S.req.id], a = P.req.active, v = P.villages[Q.place], now = nowAt(P.clock);
   $('story-day').textContent = story.quests[Q.id]?.days?.[P.clock.day - a.start] || '';
   $('planh').textContent = Q.name;
-  $('pdate').textContent = `${PLACES[Q.place].name} · ${slotText(now)} · ${a.deadline}일 밤까지`;
+  $('pdate').textContent = `${PLACES[Q.place].name} · ${slotText(now)} · ${a.deadline}일 밤까지 · ${v.trust >= CT.actions.deployTrust ? '전투 전 주민 배치 가능' : '신뢰 '+CT.actions.deployTrust+'부터 주민 배치'}`;
   if (Q.ends.every(x => x.on === 'root')) $('planh').textContent += ' · 원흉 제거 필수';
   const g = v.grown, d = v.damage, net = id => Math.max(0, (g[id] || 0) - (d[id] || 0));
   const folk = CT.progress.folk + (g.folk || 0) - (d.folk || 0);
@@ -1635,7 +1636,9 @@ function renderPlan() {
   $('pnow').innerHTML = `<strong>${SLOTN[P.clock.name]} 일정</strong>` + (actions.length
     ? actions.map(A => `<div><b>${A.name}</b> ${A.desc}</div>`).join('')
     : '<div>＋를 눌러 일을 정하세요. 빈칸은 그대로 넘길 수 있어요.</div>');
-  $('pnext').innerHTML = `${SLOTN[P.clock.name]} 진행<small>${slotText(now)} → ${slotText(now + 1)}</small>`;
+  const manual = [current.wiz, current.town].some(x => x?.first && actOf(x)?.field);
+  $('pauto').hidden = !manual;
+  $('pnext').innerHTML = `${manual ? '현장으로' : SLOTN[P.clock.name]+' 진행'}<small>${slotText(now)} → ${slotText(now + 1)}</small>`;
   $('picker').hidden = !planSel;
   if (!planSel) return;
   const { at, who } = planSel, wiz = who === 'wiz', chosen = actOf(P.plan[at - now]?.[who]);
@@ -1679,7 +1682,19 @@ $('pacts').addEventListener('click', e => {
   cmd(b.dataset.act ? { cmd: 'assign', at, id: b.dataset.act } : { cmd: 'unassign', at, who });
   sfx('thud');
 });
-$('pnext').onclick = () => { closePicker(); hudCache = ''; cmd({ cmd: 'next_slot' }); };
+let fieldActors = [];
+const field = fieldPanel({
+  size: G, unit: C, actors: () => fieldActors, solid: k => hgt[k] || trees[k],
+  town: CT.missions.night.townsfolk, send: cmd, restore: resize, sound: sfx
+});
+function runSlot(auto = false) {
+  closePicker(); hudCache = '';
+  const P = SCREEN.prog, c = P.plan[0];
+  const list = [...new Set([c.wiz, c.town].filter(x => x?.first).map(actOf))];
+  field.start(list, nowAt(P.clock), auto);
+}
+$('pnext').onclick = () => runSlot();
+$('pauto').onclick = () => runSlot(true);
 $('pboard').onclick = () => cmd({ cmd: 'board_open' });
 $('pmenu').onclick = openSett;
 $('pquit').onclick = () => {
@@ -1689,13 +1704,14 @@ $('pquit').onclick = () => {
 };
 $('ask-y').onclick = () => { show('ask', false); cmd({ cmd: inRun() ? 'give_up' : 'abandon' }); };
 $('ask-n').onclick = () => show('ask', false);
-$('ch-back').onclick = () => cmd({ cmd: 'choose', back: true });
-$('ch-stay').onclick = () => cmd({ cmd: 'choose', back: false });
+$('ch-back').onclick = () => cmd({ cmd: 'choose', prepare: true, back: true });
+$('ch-stay').onclick = () => cmd({ cmd: 'choose', prepare: true, back: false });
 
 /* ---------- 엔진 메시지 적용 ---------- */
 const SIDE = { n: '북', e: '동', s: '남', w: '서' };
 const CANT = { deadline: '의뢰 기한 안에 끝낼 수 없어요', no_target: '이 의뢰에는 부술 목표물이 없어요', closed: '이 의뢰에서는 아직 못 하는 일이에요', no_root: '이 의뢰에는 칠 원흉이 없어요', cond: '신뢰가 더 있어야 해요', gold: '금화가 모자라요', budget: '마을 예산이 모자라요', busy: '그 칸은 이미 찼어요', past: '지난 칸이에요' };
 const NOTICE = {
+  invalid_site: () => '배치할 공간이 없어요. 자리를 다시 골라 주세요.',
   no_mana: () => '마나가 모자라요', too_far: () => '너무 멀어요', cant_go: () => '거기로는 못 가요', no_fit: () => '그 자리에는 안 들어가요', no_room: () => '돌리면 자리가 모자라요',
   night: (e) => `${e.day}일째 밤${e.boss ? ' · 우두머리가 온다' : ''}`, wave: (e) => `웨이브 ${e.n} · ${SIDE[e.from]}쪽 숲에서 온다`, boss: (e) => `우두머리 등장: ${ENEMIES[e.kind].name}`,
   offense: () => '원흉을 쳐라', raze: () => '목표물을 부숴라 · 마을 사람과 경비가 맞선다', razed: () => '목표물을 부쉈다', news: () => '마을에 공격이 왔다는 소식', cant_accept: () => '그 의뢰는 받을 수 없어요', cant_assign: (e) => CANT[e.why] || '그 칸에는 넣을 수 없어요', rested: () => '체력을 모두 회복했고 마을 사람이 돌아왔어요', den_cleared: (e) => '늑대 굴을 무너뜨렸다 · ' + e.msg.map((m) => MSG[m] || m).join(' · '), to_bag: () => '빠진 조각은 가방에 들어갔어요',
@@ -1729,7 +1745,9 @@ let screenKey = '';
 function applyScreen() {
   const S = SCREEN, key = S.name + '|' + (S.kind || '') + '|' + (S.day || '') + '|' + (S.wave || '') + '|' + (S.req ? S.req.id : '');
   const entered = key !== screenKey, wasMap = screenKey.startsWith('map|'); screenKey = key;
+  if (field.open && S.name !== 'plan' && S.name !== 'deploy') field.close();
   roofs.show(S.name === 'map');
+  if (S.name === 'deploy') { hideAll(); show('map', false); return; }
   if (wasMap && S.name !== 'map') {
     resize(); camBias.set(0, 0, 0);
     if (player) camT.set(player.x, 0, player.z);
@@ -1765,6 +1783,7 @@ function applyFull(m) {
 }
 function avOf(id) { return AV.get(id) || (player && player.id === id ? player : null); }
 function applyTick(m) {
+  fieldActors = m.actors;
   TS = m.ts; if (m.hud) HUD = m.hud; if (m.tick !== lastTick) { lastTick = m.tick; estTick = Math.max(estTick, m.tick); if (estTick > m.tick + 2) estTick = m.tick + 2; }
   if (!trip && WORLD.kind !== 'none') {
     const seen = new Set();
@@ -1783,6 +1802,7 @@ function applyTick(m) {
     syncMissiles(m.balls || [], m.arrows || []);
     if (needCamSnap && player) { needCamSnap = false; player.x = player.p1.x; player.z = player.p1.z; updBar(); rebuildVox(); cam.position.copy(camT.set(player.x, 0, player.z)).add(camOff); cam.lookAt(camT); }
   }
+  if (SCREEN.name === 'deploy' && !field.open) field.deploy();
   for (const ev of m.events || []) onEvent(ev);
 }
 const at = (k) => [(k % G + .5) * C, (((k / G) | 0) + .5) * C];
@@ -1893,6 +1913,7 @@ function frame(now) {
   if (player) { camT.x += (player.x + camBias.x - camT.x) * Math.min(1, dt * 6); camT.z += (player.z + camBias.z - camT.z) * Math.min(1, dt * 6); }
   cam.position.copy(camT).add(camOff); if (shakeT > 0 && sdt > 0) { shakeT -= sdt; const a = shakeA * shakeT / .3; cam.position.x += (R() - .5) * a; cam.position.y += (R() - .5) * a; cam.position.z += (R() - .5) * a; } else if (shakeT <= 0) shakeA = 0; cam.lookAt(camT);
   if (SCREEN.name === 'map') mapCamera();
+  if (field.open) field.camera(cam, VW, VH);
   sun.position.set(camT.x - 12, 24, camT.z + 5); sun.target.position.copy(camT);
   if (pixelMode && rt) { renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.render(blitScene, blitCam); } else renderer.render(scene, cam); drawOverlay();
 }

@@ -240,8 +240,16 @@ impl Game {
             "assign" => assign_cmd(self, num(c, "at").unwrap_or(f64::NAN), text(c, "id").unwrap_or("")),
             "unassign" => unassign_cmd(self, num(c, "at").unwrap_or(f64::NAN), text(c, "who").unwrap_or("")),
             "board_open" => board_open(self),
-            "next_slot" => next_slot(self),
-            "choose" => choose_cmd(self, truthy(c.get("back"))),
+            "next_slot" => next_slot(self, c),
+            "deploy" if self.in_phase(Phase::Deploy) => {
+                if crate::field::deploy(self, &c["moves"]) {
+                    crate::night::launch(self);
+                } else {
+                    self.emit(wiz_rules::Ev::Notice(wiz_rules::Notice::of("invalid_site")));
+                }
+            }
+            "deploy" => {}
+            "choose" => choose_cmd(self, truthy(c.get("back")), c["prepare"] == true),
             "give_up" => abandon_cmd(self),
             "to_map" => to_map(self),
             "meta_upgrade" | "meta_unlock" => {

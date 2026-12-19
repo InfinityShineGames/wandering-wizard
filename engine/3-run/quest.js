@@ -1,3 +1,4 @@
+import { fieldWork } from './field.js';
 // 의뢰 흐름 — 진행(progress.js)과 싸움 엔진(night · mission)을 잇는다(PROGRESSION.md §2).
 //   로비: 이동(travel) · 의뢰 받기(accept) · 상점 마을에서 사기(buy) · 학교에서 배우기(learn)
 //   의뢰 안: 'plan'(칸마다 일 넣기) → next_slot → (공격 칸이면 'fight' 또는 'choice') → 다시 'plan' → 끝 조건이면 'win' | 'lose'
@@ -9,7 +10,7 @@ import { syncBoard } from '../2-rules/spells.js';
 import { liveTownsfolk } from '../2-rules/units.js';
 import { createProgress, travel, acceptRequest, cancelAction, assignAction, startSlot, chooseReturn, fightOutcome, endSlot, reachEnd, abandonRequest, failActive, passSlots, progressView, worldEvent } from './progress.js';
 import { nowOf } from './worldclock.js';
-import { trustOf } from './villages.js';
+import { trustOf, addTrust, grow } from './villages.js';
 import { startRun, endRun } from './mission.js';
 import { newWorld, setPhase, startNight, startRaze } from './night.js';
 import { startOffense } from './day.js';
@@ -87,6 +88,7 @@ const inPlan = (G) => G.run && G.run.phase === 'plan';
 export function assignCmd(G, at, id) {
   if (!inPlan(G)) return; const r = assignAction(G.C, P(G), at, id, { gold: G.meta.gold });
   if (r.why) { emit(G.E, 'notice', { id: 'cant_assign', why: r.why }); return; }
+  if (G.world.kind !== 'village' && G.C.PROG.ACTIONS[id].field?.line) newWorld(G, 'village');
   G.meta.gold -= r.gold; progChanged(G);
 }
 export function unassignCmd(G, at, who) {
@@ -97,28 +99,35 @@ export function unassignCmd(G, at, who) {
 }
 export function boardOpen(G) { if (!inPlan(G)) return; const run = G.run; run.shopKind = 'prep'; run.freeLeft = -1; run.offers = []; setPhase(G, 'shop'); openBoard(G); }
 /** 칸 하나를 진행한다 */
-export function nextSlot(G) {
+export function nextSlot(G, cmd = {}) {
   if (!inPlan(G)) return; const C = G.C, S = P(G), run = G.run;
+  const bonuses = fieldWork(G,cmd);
+  if (!bonuses) { emit(G.E,'notice',{id:'invalid_site'}); return; }
   const r = startSlot(C, S, G.meta.relics || []);
+  for (const kind of bonuses) {
+    if (kind === 'trust') addTrust(S.villages,S.at,1);
+    else if (kind === 'folk') grow(S.villages,S.at,kind,1);
+    else wizardEffect(G,{kind});
+  }
   for (const e of r.effects) wizardEffect(G, e);
   progChanged(G);
   if (run.phase !== 'plan') return; // 원흉 치기로 싸움이 시작됨
-  if (r.attack === 'wizard') { fightNow(G); return; }
+  if (r.attack === 'wizard') { fightNow(G,cmd.prepare === true); return; }
   if (r.attack === 'choice') { setPhase(G, 'choice'); emit(G.E, 'notice', { id: 'news' }); return; }
   if (r.attack === 'alone') emit(G.E, 'alone', { ...r.alone });
   finishSlot(G);
 }
-export function chooseCmd(G, back) {
+export function chooseCmd(G, back, prepare = false) {
   if (!G.run || G.run.phase !== 'choice') return; const r = chooseReturn(G.C, P(G), !!back); if (!r) return;
   progChanged(G);
-  if (r.attack === 'wizard') { setPhase(G, 'plan'); fightNow(G); return; }
+  if (r.attack === 'wizard') { setPhase(G, 'plan'); fightNow(G,prepare); return; }
   emit(G.E, 'alone', { ...r.alone }); setPhase(G, 'plan'); finishSlot(G);
 }
-function fightNow(G) {
+function fightNow(G,prepare) {
   const run = G.run, S = P(G), a = S.req.active;
   const v = S.villages[G.C.PROG.REQUESTS[a.id].place]; run.day = S.clock.day - a.start + 1;
   run.villagers = Math.max(1, G.C.PROG.FOLK + (v.grown.folk || 0) - (v.damage.folk || 0));
-  run.before = run.villagers; startNight(G);
+  run.before = run.villagers; startNight(G,prepare);
 }
 /** 싸움이 끝날 때마다: 마법사 손으로 해친 것(G.blame)과 살린 마을 사람을 평판 · 신뢰도의 일로 넘긴다(PROGRESSION.md §3.2).
  *  해친 집 · 사람의 신뢰도는 지키는 마을의 것만 깎는다(부수러 간 마을은 의뢰한 마을이 아니다). saved: 살아남은 마을 사람(지킨 싸움만) */
@@ -154,6 +163,10 @@ export function failRequest(G) { settle(G, 0); const r = failActive(G.C, P(G)); 
 function finishSlot(G) {
   const r = endSlot(G.C, P(G)); progChanged(G);
   if (r) endRun(G, !!G.C.PROG.RESULTS[r.result].ok, r);
+  else if (G.world.kind !== 'village') {
+    const c = P(G).plan?.cells[nowOf(G.C,P(G).clock)];
+    if ([c?.wiz,c?.town].some(x => x?.first && G.C.PROG.ACTIONS[x.id].field?.line)) newWorld(G,'village');
+  }
 }
 export function abandonCmd(G) { if (!G.run || !P(G).req.active) return; abandonRequest(G.C, P(G)); progChanged(G); endRun(G, false, { result: 'abandoned', gold: 0 }); }
 

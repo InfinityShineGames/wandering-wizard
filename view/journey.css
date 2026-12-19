@@ -303,3 +303,48 @@ body:has(#prologue[open]) #map { visibility:hidden }
 @media (orientation:landscape) and (min-width:640px) {
  #prologue { margin:auto var(--right) auto auto; width:min(43vw,440px) }
 }
+
+/* 지도 영역 아래로 실제 전투 카메라를 맞춘다. */
+body:has(#field[open]) #game > :not(canvas) { visibility:hidden }
+body:has(#field[open]) #ov { visibility:hidden }
+#field[open] {
+ --size:min(94vw,calc(100dvh - 314px),660px);
+ display:grid; width:100vw; height:100dvh; max-width:none; max-height:none; padding:0;
+ grid-template-rows:1fr var(--size) 1fr; justify-items:center; align-items:center;
+ background:transparent; border:0; font:14px/1.45 var(--sans); color:var(--paper)
+}
+#field::backdrop { background:transparent }
+#field header,#field section { position:relative;z-index:1; width:min(94vw,560px); background:#132f2df7; padding:12px 16px; border-radius:20px; box-shadow:0 6px 20px #081b2040 }
+#field header { align-self:end; margin-bottom:10px }
+#field section { align-self:start; margin-top:10px }
+#field-turn { color:#ffdc96; font-weight:700; letter-spacing:.04em }
+#field-name { font:700 21px/1.3 var(--serif); margin:4px 0 }
+#field-hint { margin:0; color:#c7e4d7 }
+#field-status { color:#ffe0a7; font-size:13px; min-height:20px }
+#field-map { position:relative; width:var(--size); height:var(--size); touch-action:none; cursor:crosshair; box-shadow:0 0 0 2px #ebd7a2,0 0 0 150vmax #0e2327ed; border-radius:2px; background-image:linear-gradient(#fff2 1px,transparent 1px),linear-gradient(90deg,#fff2 1px,transparent 1px); background-size:calc(100% / 22) calc(100% / 22); z-index:0 }
+#field-marks { position:absolute; inset:0; pointer-events:none }
+#field-marks i,#field-marks button { position:absolute; transform:translate(-50%,-50%); font-style:normal }
+#field-marks i { width:2.2%; aspect-ratio:1; background:#90ffe0; border:1px solid #193c31; border-radius:50% }
+#field-marks i.wiz { background:#fcde77; outline:2px solid #6442a2 }
+#field-marks i.active { outline:3px solid #ffeb93; width:4.5%; box-shadow:0 0 0 5px #112f3999 }
+#field-marks i.build { background:#6bffd7; border:1px solid #005946; width:1.25%; border-radius:0 }
+#field-marks i.bad { background:#ff6456; border-color:#761610 }
+#field-marks i.pending { background:#ffc15e }
+#field-marks button { pointer-events:auto; min-width:41px; min-height:41px; padding:5px 9px; border-radius:18px; color:#203b34; background:#fff3cb; border:2px solid #a47f3e; box-shadow:0 4px 0 #18352c99; white-space:nowrap; font-weight:700 }
+#field-marks button.hit { background:#7be2c4; border-color:#086656 }
+#field-marks svg { position:absolute; width:100%; height:100%; inset:0 }
+#field footer,.field-tools { display:flex; gap:7px; justify-content:center; margin-top:8px }
+#field section button { min-height:43px; border-radius:13px; font-weight:700; border:1px solid #c6e8d333; background:#294843; padding:0 12px }
+#field section #field-ok { background:#ffdc98; color:#352614; flex:1 }
+#field button:disabled { opacity:.45 }
+#field-person { flex:1 }
+@media (orientation:landscape) {
+ #field[open] { --size:min(53vw,90dvh);grid-template-columns:var(--size) min(40vw,410px); grid-template-rows:1fr 1fr; justify-content:center; gap:8px 3vw }
+ #field-map { grid-column:1; grid-row:1/3 }
+ #field header,#field section { width:100%;grid-column:2;margin:0; padding:10px }
+}
+@media (max-height:620px) {
+ #field header,#field section { padding:6px 10px; font-size:12px }
+ #field section button { min-height:34px; padding:0 8px }
+ #field-name { font-size:17px }
+}

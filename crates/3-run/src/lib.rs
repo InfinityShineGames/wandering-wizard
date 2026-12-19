@@ -12,6 +12,7 @@
 //! 이 크레이트는 아래 세 층에만 기대고, OS 시계 · 전역 난수 · 파일을 쓰지 않는다. 시간은 진입점이 미는 틱과 현실 시간 `dt`로만 들어온다.
 
 pub mod day;
+mod field;
 pub mod game;
 mod journey;
 pub mod meta;

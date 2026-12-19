@@ -316,6 +316,8 @@ pub enum Screen {
     Start,
     /// 싸움.
     Fight,
+    /// 주민 배치.
+    Deploy,
     /// 상점.
     #[serde(rename_all = "camelCase")]
     Shop {
@@ -372,6 +374,7 @@ pub fn screen_view(g: &Game) -> Screen {
         Phase::Plan => Screen::Plan { req: run.m.clone(), gold: g.meta.gold(), prog: prog() },
         Phase::Choice => Screen::Choice { req: run.m.clone(), gold: g.meta.gold(), prog: prog() },
         Phase::Fight => Screen::Fight,
+        Phase::Deploy => Screen::Deploy,
         Phase::Start => Screen::Start,
         Phase::Shop => Screen::Shop {
             kind: run.shop_kind.name(),

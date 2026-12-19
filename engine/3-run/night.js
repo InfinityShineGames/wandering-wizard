@@ -1,3 +1,4 @@
+import { rebuildSites, deploy } from './field.js';
 // 밤 — 세계 짓기(마을 · 굴), 웨이브 · 출현 · 밤의 끝(이김 · 짐).
 import { Rand } from '../0-base/rand.js';
 import { emit } from '../0-base/events.js';
@@ -47,6 +48,7 @@ export function newWorld(G, kind, moved = false) {
     const world = terrain ? { ...C.WORLD, ruins: [...C.WORLD.ruins, ...(terrain.ruins || [])] } : C.WORLD;
     buildWorld(G.grid, new Rand(terrain?.seed ?? rules.seed), world,
       { ...rules, trees: { ...rules.trees, max: terrain?.trees ?? rules.trees.max } }, !den);
+    if (kind === 'village') rebuildSites(G);
     G.world = { kind, seq: G.world.seq + 1, sides: raze ? 'raze' : 'wild' };
     const at = den || raze ? RO.player : RN.player;
     G.player = spawnUnit(G, PLAYER, at[0], at[1], null, true);
@@ -70,10 +72,22 @@ export function newWorld(G, kind, moved = false) {
   }
   if (run.ally) { const a = spawnAlly(G, run.ally.kind), k = 1 + C.RULES.units.ally_step_pct / 100 * (run.ally.lv - 1); a.maxhp *= k; a.hp = a.maxhp; a.atk *= k; }
 }
-export function startNight(G) {
+export function startNight(G, prepare = false) {
   const run = G.run;
   run.night = G.C.CHAPTERS[0].night(run.M, run.day, run.weak); run.nightSeq++; run.weak = false; run.mode = 'defense'; run.wave = -1; run.queue = []; G.unit.enemyHpMul = run.night.hpMul;
-  newWorld(G, 'village'); fillMana(G); setPhase(G, 'fight');
+  newWorld(G, 'village'); fillMana(G);
+  const S = G.meta.prog;
+  if (prepare && S.villages[S.at].trust >= G.C.PROG.DEPLOY_TRUST) { setPhase(G, 'deploy'); return; }
+  launch(G);
+}
+export function confirmDeployment(G, moves) {
+  if (G.run?.phase !== 'deploy') return;
+  if (!deploy(G,moves)) { emit(G.E,'notice',{id:'invalid_site'}); return; }
+  launch(G);
+}
+function launch(G) {
+  const run = G.run;
+  setPhase(G, 'fight');
   emit(G.E, 'notice', { id: 'night', day: run.day, boss: run.night.boss });
   G.timers.push({ t: G.C.RULES.night.first_wave, kind: 'first_wave', serial: run.serial, night: run.nightSeq });
 }

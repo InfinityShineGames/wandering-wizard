@@ -21,7 +21,7 @@ import { createControl, control as controlStep, stepPlayer, timeScale } from '..
 import { boardView, handToBag, holdNew, place, MOD0 } from '../2-rules/board.js';
 import { normalizeMeta, metaView, buyUpgrade, unlock, cycleLoadSpell, cycleLoadAlly, cycleLoadEquip } from './meta.js';
 import { toMap } from './mission.js';
-import { stepWave, nightEnd, newWorld, firstWave, nextWave, loseRun } from './night.js';
+import { confirmDeployment, stepWave, nightEnd, newWorld, firstWave, nextWave, loseRun } from './night.js';
 import { ensureProgress, lobbyView, toggleRelic, travelCmd, acceptCmd, buyCmd, learnCmd, assignCmd, unassignCmd, boardOpen, nextSlot, chooseCmd, abandonCmd } from './quest.js';
 import { progressView, refresh } from './progress.js';
 import { blameBlock } from '../2-rules/blame.js';
@@ -91,7 +91,7 @@ function screenView(G) {
   const run = G.run;
   if (!run) return { name: 'map', lobby: lobbyView(G) };
   const ph = run.phase;
-  if (ph === 'fight') return { name: 'fight' };
+  if (ph === 'fight' || ph === 'deploy') return { name: ph };
   if (ph === 'shop') return { name: 'shop', kind: run.shopKind, wave: run.wave + 1, day: run.day, purse: G.score.purse, rerollCost: run.rerollCost, freeLeft: run.freeLeft,
     offers: offerList(G).map((o) => (o.type === 'bagged' ? { type: 'bagged', uid: o.pc.uid } : { type: o.type, key: o.key, price: o.price, sold: !!o.sold })) };
   if (ph === 'plan' || ph === 'choice') return { name: ph, req: run.M, gold: G.meta.gold, prog: progressView(G.C, G.meta.prog, G.meta.relics || []) };
@@ -127,8 +127,9 @@ function makeApi(G) {
     assign: (c) => assignCmd(G, c.at, c.id),
     unassign: (c) => unassignCmd(G, c.at, c.who),
     board_open: () => boardOpen(G),
-    next_slot: () => nextSlot(G),
-    choose: (c) => chooseCmd(G, c.back),
+    next_slot: c => nextSlot(G,c),
+    deploy: c => confirmDeployment(G,c.moves),
+    choose: (c) => chooseCmd(G, c.back, c.prepare === true),
     give_up: () => abandonCmd(G),
     to_map: () => { toMap(G); },
     meta_upgrade: (c) => { if (buyUpgrade(G.C, G.meta, c.id)) { G.saveDirty = true; emit(G.E, 'meta_bought', { id: c.id }); } G.dirty.meta = true; },

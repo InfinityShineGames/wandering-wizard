@@ -37,6 +37,9 @@ pub struct Places {
 /// 마을 하나(JS `{ trust, grown, damage, budget }`).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Village {
+    /// 확정한 시설의 칸, 재질, 높이.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub built: Vec<(usize, u8, u8)>,
     /// 신뢰도.
     pub trust: f64,
     /// 키운 것.

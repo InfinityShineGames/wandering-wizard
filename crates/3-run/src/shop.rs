@@ -232,6 +232,6 @@ pub fn shop_next(g: &mut Game) {
         start_wave(g, next);
     } else {
         run.day += 1;
-        start_night(g);
+        start_night(g, false);
     }
 }

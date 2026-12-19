@@ -172,6 +172,33 @@ function journeyCases() {
   return cases;
 }
 
+
+// 같은 격자와 입력으로 잘못된 목책, 직접 수행, 배치 대기와 저장 복귀, 웨이브까지 확인한다.
+function fieldCases() {
+  const first = data.requests.requests.find(q => q.tutorial);
+  return [0, data.actions.deployTrust].map(trust => {
+    const meta = structuredClone(runner(5, {}).G.meta);
+    meta.prog.villages[first.place].trust = trust;
+    return {name:'field_'+trust,seed:5,meta,script({G,run}){
+      run(cmd({cmd:'visit'}),cmd({cmd:'accept',id:first.id}));
+      for(const id of first.opens) run(cmd({cmd:'assign',id,at:0}));
+      const step = k => cmd({cmd:'next_slot',prepare:true,at:0,work:[{hits:[0,2,1]},{k,vertical:false}]});
+      run(step(0),step(44+88*31));
+      if(!G.meta.prog.villages[first.place].built?.length)throw Error('field placement');
+      for(let n=0;n<5 && G.run.phase==='plan';n++)run(cmd({cmd:'next_slot',prepare:true}));
+      if(trust>=data.actions.deployTrust){
+        if(G.run.phase!=='deploy')throw Error('no deployment');
+        run(frames(90,IDLE),cmd({cmd:'to_map'}),cmd({cmd:'resume'}));
+        const actor=G.A.list.find(a=>a.kind===G.C.TOWNSFOLK);
+        run(cmd({cmd:'deploy',moves:[{id:actor.id,k:0}]}));
+        if(G.run.phase!=='deploy')throw Error('bad placement accepted');
+        run(cmd({cmd:'deploy',moves:[{id:actor.id,k:44+88*36}]}));
+      }
+      if(G.run.phase!=='fight')throw Error('battle did not start');
+      run(frames(240,WAIT));
+    }};
+  });
+}
 function restart({ run }) {
   run(cmd({cmd:'visit'}));
   run(cmd({cmd:'accept',id:data.requests.requests.find(q=>q.tutorial).id}));
@@ -179,7 +206,7 @@ function restart({ run }) {
   run(cmd({cmd:'new_game',confirm:true}));
   run(cmd({cmd:'resume'}));
 }
-const SCENES = [{ name: 'restart', seed: 7, meta: META2, script: restart }, ...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
+const SCENES = [...fieldCases(), { name: 'restart', seed: 7, meta: META2, script: restart }, ...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
 const result = { _why: `${WHY} — node ${process.versions.node}`, scenes: [] };
 const dumps = [];
 for (const sc of SCENES) {

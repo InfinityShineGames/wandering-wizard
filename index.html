@@ -15,6 +15,21 @@ button:focus-visible{outline:2px solid var(--zap);outline-offset:2px}
 </style>
 </head>
 <body>
+<dialog id="field" aria-labelledby="field-name">
+ <header><small id="field-turn"></small><h2 id="field-name"></h2><p id="field-hint"></p></header>
+ <div id="field-map"><div id="field-marks"></div></div>
+ <section>
+  <div id="field-status" role="status"></div>
+  <div class="field-tools">
+   <button id="field-prev" aria-label="이전 주민">‹</button>
+   <button id="field-person"></button>
+   <button id="field-next" aria-label="다음 주민">›</button>
+   <button id="field-rotate">↻ 방향 전환</button>
+   <button id="field-undo">되돌리기</button>
+  </div>
+  <footer><button id="field-cancel">계획으로</button><button id="field-auto">자동</button><button id="field-ok">배치 확정</button></footer>
+ </section>
+</dialog>
 <dialog id="prologue" class="story-book" aria-labelledby="story-speaker">
  <div class="story-head"><strong id="story-place"></strong><span id="story-page"></span><button id="story-skip">건너뛰기</button></div>
  <h2 id="story-speaker"></h2>
@@ -539,7 +554,7 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
    <div class="agenda"><div class="labels"><small>시간</small><span>마법사</span><span>마을</span></div><div id="pslots"></div></div>
    <div id="pnow"></div>
   </div>
-  <footer><div class="actions"><button id="pboard">룬 · 젬 판<small>시간 소모 없음</small></button><button id="pnext"></button></div></footer>
+  <footer><div class="actions"><button id="pboard">룬 · 젬 판<small>시간 소모 없음</small></button><button id="pauto" hidden>자동<small>기본 효과</small></button><button id="pnext"></button></div></footer>
  </section>
  <div id="picker" hidden><section><header><strong id="pwhen"></strong><button id="pcancel" aria-label="닫기">×</button></header><div id="pacts"></div></section></div>
 </div>

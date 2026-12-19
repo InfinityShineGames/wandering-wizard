@@ -99,6 +99,15 @@ fn prepare(g: &mut Game, kind: WorldKind, moved: bool) {
         } else {
             g.st.grid.build_world(&mut Rand::new(rw.seed as u32), c.world(), rw, !den);
         }
+        if kind == WorldKind::Village {
+            if let Some(v) = g.meta.prog.villages.get(&g.meta.prog.at) {
+                for &(k, mat, h) in &v.built {
+                    if k < wiz_world::grid::G.pow(2) && !g.st.grid.blocked(k) && c.world().material(mat).is_some() {
+                        g.st.grid.set_col(k, mat, h, false);
+                    }
+                }
+            }
+        }
         g.world.kind = if den {
             "den"
         } else if raze {
@@ -187,21 +196,33 @@ fn prepare(g: &mut Game, kind: WorldKind, moved: bool) {
 }
 
 /// 밤을 맞는다(JS `startNight`): 계획을 세우고 마을을 짓고, 0.9초 뒤 첫 웨이브.
-pub fn start_night(g: &mut Game) {
+pub fn start_night(g: &mut Game, prepare: bool) {
     let c = g.st.g.c.clone();
     let Some(run) = g.run.as_mut() else { return };
     let plan = c.night(&run.m.mission(), run.day, run.weak);
     g.st.g.unit.enemy_hp_mul = plan.hp_mul;
-    let boss = plan.boss;
+
     run.night = Some(plan);
     run.night_seq += 1;
     run.weak = false;
     run.mode = RunMode::Defense;
     run.wave = -1;
     run.queue.clear();
-    let (day, serial, night) = (run.day, run.serial, run.night_seq);
+
     new_world(g, WorldKind::Village);
     fill_mana(&mut g.st.g);
+    if prepare && crate::progress::trust_of(&g.meta.prog, &g.meta.prog.at) >= f64::from(c.prog().deploy_trust) {
+        set_phase(g, Phase::Deploy);
+        return;
+    }
+    launch(g);
+}
+/// 배치가 끝난 다음에만 웨이브 시간을 잰다.
+pub(crate) fn launch(g: &mut Game) {
+    let Some(run) = g.run.as_ref() else { return };
+    let Some(plan) = &run.night else { return };
+    let boss = plan.boss;
+    let (day, serial, night) = (run.day, run.serial, run.night_seq);
     set_phase(g, Phase::Fight);
     g.emit(Ev::Notice(Notice { day: Some(day), boss: Some(boss), ..Notice::of("night") }));
     g.timers.push((g.st.g.c.rules().night.first_wave, Timer::FirstWave { serial, night }));

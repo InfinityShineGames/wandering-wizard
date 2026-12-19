@@ -232,6 +232,9 @@ pub fn assign_cmd(g: &mut Game, at: f64, id: &str) {
         Err(why) => g.emit(Ev::Notice(Notice { why: Some(why), ..Notice::of("cant_assign") })),
         Ok(cost) => {
             g.meta.spend(cost);
+            if g.world.kind != "village" && c.prog().action(id).and_then(|a| a.field.as_ref()).is_some_and(|f| f.line.is_some()) {
+                crate::night::new_world(g, crate::night::WorldKind::Village);
+            }
             changed(g);
         }
     }
@@ -260,13 +263,25 @@ pub fn board_open(g: &mut Game) {
     open_board(g);
 }
 /// 칸 하나를 진행한다(JS `nextSlot`).
-pub fn next_slot(g: &mut Game) {
+pub fn next_slot(g: &mut Game, cmd: &Value) {
     if !in_plan(g) {
         return;
     }
     let c = g.st.g.c.clone();
     let relics = g.meta.relics.clone();
+    let Some(bonuses) = crate::field::work(g, cmd) else {
+        g.emit(Ev::Notice(Notice::of("invalid_site")));
+        return;
+    };
     let r = pg::start_slot(c.prog(), &mut g.meta.prog, &relics);
+    let at = g.meta.prog.at.clone();
+    for kind in bonuses {
+        match kind.as_str() {
+            "trust" => pg::add_trust(&mut g.meta.prog, &at, 1.0),
+            "folk" => pg::grow(&mut g.meta.prog, &at, "folk", 1.0),
+            _ => wizard_effect(g, &WizEffect { kind, v: 1.0, action: String::new() }),
+        }
+    }
     for e in &r.effects {
         wizard_effect(g, e);
     }
@@ -276,7 +291,7 @@ pub fn next_slot(g: &mut Game) {
     }
     match r.attack {
         Some(Attack::Wizard) => {
-            fight_now(g);
+            fight_now(g, cmd["prepare"] == true);
             return;
         }
         Some(Attack::Choice) => {
@@ -294,7 +309,7 @@ pub fn next_slot(g: &mut Game) {
     finish_slot(g);
 }
 /// 소식을 듣고 고른다(JS `chooseCmd`).
-pub fn choose_cmd(g: &mut Game, back: bool) {
+pub fn choose_cmd(g: &mut Game, back: bool, prepare: bool) {
     if !g.run.as_ref().is_some_and(|r| r.phase == Phase::Choice) {
         return;
     }
@@ -303,7 +318,7 @@ pub fn choose_cmd(g: &mut Game, back: bool) {
     changed(g);
     if attack == Attack::Wizard {
         set_phase(g, Phase::Plan);
-        fight_now(g);
+        fight_now(g, prepare);
         return;
     }
     if let Some(a) = alone {
@@ -313,7 +328,7 @@ pub fn choose_cmd(g: &mut Game, back: bool) {
     finish_slot(g);
 }
 /// 공격 칸: 마법사가 싸운다(JS `fightNow`).
-fn fight_now(g: &mut Game) {
+fn fight_now(g: &mut Game, prepare: bool) {
     let c = g.st.g.c.clone();
     let p = c.prog();
     let s = &g.meta.prog;
@@ -326,7 +341,7 @@ fn fight_now(g: &mut Game) {
     run.day = day as u32;
     run.villagers = n;
     run.before = n;
-    start_night(g);
+    start_night(g, prepare);
 }
 /// 싸움이 끝날 때마다: 해친 것 · 살린 마을 사람을 평판 · 신뢰도로(JS `settle`).
 fn settle(g: &mut Game, saved: f64) {
@@ -416,6 +431,18 @@ fn finish_slot(g: &mut Game) {
     if let Some((res, gold)) = r {
         let ok = c.prog().results.get(&res).is_some_and(|x| x.ok != 0.0);
         end_run(g, ok, &res, gold);
+    } else if g.world.kind != "village" {
+        let s = &g.meta.prog;
+        let now = pg::now_of(c.prog(), &s.clock) as usize;
+        if let Some(Some(cell)) = s.plan.as_ref().and_then(|pl| pl.cells.get(now)) {
+            if [&cell.wiz, &cell.town]
+                .into_iter()
+                .flatten()
+                .any(|x| x.first && c.prog().action(&x.id).and_then(|a| a.field.as_ref()).is_some_and(|f| f.line.is_some()))
+            {
+                crate::night::new_world(g, crate::night::WorldKind::Village);
+            }
+        }
     }
 }
 /// 의뢰를 버린다(JS `abandonCmd`).

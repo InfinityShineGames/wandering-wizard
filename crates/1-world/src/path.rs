@@ -282,15 +282,18 @@ impl Path {
                 hd.push(f64::from(v), k);
             }
         }
+        // f32 올림으로 같은 열쇠가 여러 번 들어와도 처음 유효한 최단 거리만 퍼뜨린다.
+        let mut done = [false; N];
         while hd.size() > 0 {
             let c = hd.pop();
             let kc = hd.lk;
             // JS와 같게: 담긴 값(f32로 반올림됨)이 꺼낸 열쇠(f64)보다 작으면 건너뛴다. 낡은 열쇠를 거르려는 검사인데, 값이 f32로
             // 아래로 반올림된 칸도 건너뛰어 그 칸에서 더 퍼지지 않는다 — JS의 이상(빈 세계에서 위협 하나면 열린 칸의 절반쯤이 1e9로 남는다).
             // JS를 고칠 때 여기도 함께 고친다.
-            if kc > f64::from(a[c]) {
+            if kc > f64::from(a[c]) || done[c] {
                 continue;
             }
+            done[c] = true;
             for (n, w) in neighbors(g, c) {
                 let v = kc + w;
                 if v < f64::from(a[n]) {

@@ -71,13 +71,22 @@ export function buildProgress(J, ctx) {
   }
   if (!PLACES[J.places.start]) fail('places.start', `없는 장소: ${J.places.start}`);
   // 일
+  const deployTrust = J.actions.deployTrust;
+  if (!Number.isInteger(deployTrust) || deployTrust < 0 || deployTrust > 0xffffffff) fail('actions.deployTrust','신뢰 조건 오류');
   const ACTIONS = {};
   for (const [i, a] of J.actions.actions.entries()) {
     const w = `actions.actions[${i}]`; need(w, a, ['id', 'name', 'slots', 'span', 'cost', 'cond', 'effect']);
     if (!SLOT_KINDS.includes(a.slots)) fail(w, `모르는 슬롯: ${a.slots}`);
     if (!(a.span >= 1)) fail(w, 'span은 1 이상');
     const effect = a.effect.map((e, j) => { if (!ACTION_EFFECTS.includes(e.kind)) fail(`${w}.effect[${j}]`, `모르는 일 효과: ${e.kind}`); return { kind: e.kind, value: expr(`${w}.effect[${j}]`, e.value, ['trust', 'lv']) }; });
-    ACTIONS[a.id] = { id: a.id, name: a.name, slots: a.slots, span: a.span, cost: { gold: a.cost.gold || 0, budget: a.cost.budget || 0 }, cond: expr(`${w}.cond`, a.cond, ACTION_VARS), effect };
+    const field = a.field, line = field?.line;
+    if (field && (!!line === !!field.order)) fail(w,'건설 또는 수행 순서 중 하나 필요');
+    if (field?.order && (!Array.isArray(field.order) || !Array.isArray(field.marks) ||
+        !field.marks.every(m => Array.isArray(m) && m.length === 3 && typeof m[2] === 'string' &&
+          m.slice(0,2).every(n => Number.isInteger(n) && n >= 0 && n < ctx.size*2)))) fail(w,'현장 좌표 오류');
+    if (line && (!Number.isInteger(line.length) || line.length < 1 || line.length > ctx.size * 2 || !Number.isInteger(line.height) || line.height < 1 || line.height > 255 || !Number.isInteger(line.mat) || !J.world.materials[line.mat])) fail(w,'배치 규격 오류');
+    if (field?.order && (!field.order.length || !field.order.every(i => Number.isInteger(i) && field.marks?.[i]) || !['trust','folk','train_self','read_book'].includes(field.bonus))) fail(w,'수행 순서 또는 보너스 오류');
+    ACTIONS[a.id] = { field, id: a.id, name: a.name, slots: a.slots, span: a.span, cost: { gold: a.cost.gold || 0, budget: a.cost.budget || 0 }, cond: expr(`${w}.cond`, a.cond, ACTION_VARS), effect };
   }
   // 의뢰
   const REQUESTS = {}, order = [];
@@ -137,7 +146,7 @@ export function buildProgress(J, ctx) {
   if (!(P.raze.broken > 0 && P.raze.broken <= 1)) fail('progress.raze.broken', '0보다 크고 1 이하여야 함');
   const raze = { broken: P.raze.broken, guards: expr('progress.raze.guards', P.raze.guards, ['power']), archers: expr('progress.raze.archers', P.raze.archers, ['power']) };
   return {
-    EVENTS, START: J.places.start, PLACES, PLACE_ORDER: J.places.places.map((p) => p.id), ACTIONS, REQUESTS, REQUEST_ORDER: order, TUTORIAL: tutorial[0], OFFERS, KNOWLEDGE,
+    DEPLOY_TRUST: deployTrust, EVENTS, START: J.places.start, PLACES, PLACE_ORDER: J.places.places.map((p) => p.id), ACTIONS, REQUESTS, REQUEST_ORDER: order, TUTORIAL: tutorial[0], OFFERS, KNOWLEDGE,
     SLOTS: [...P.clock.slots], TRAVEL: P.travel.per_slot, REP: P.rep, RESULTS: P.results, TRUST: P.trust, budget: (trust) => budget({ trust }), SPELLS: P.spells, ATTACK_W: [...P.attack.weights], ALONE: alone, FOLK: P.folk, RAZE: raze,
   };
 }
