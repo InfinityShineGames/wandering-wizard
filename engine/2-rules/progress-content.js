@@ -8,7 +8,7 @@ const GOALS = ['guard', 'raze'];
 const END_ON = ['root', 'survive', 'targets'];
 const SLOT_KINDS = ['wiz', 'town', 'both'];
 /** 일 효과의 틀(코드). 새 종류만 코드에 더하고, 새 일은 데이터에 더한다 */
-export const ACTION_EFFECTS = ['train_self', 'scout', 'train_folk', 'fortify', 'read_book', 'watch', 'rest', 'strike_root'];
+export const ACTION_EFFECTS = ['train_self', 'scout', 'train_folk', 'fortify', 'read_book', 'watch', 'rest', 'strike_root', 'raze'];
 const SELL_TYPES = ['rune', 'gem', 'equip', 'book'];
 const GRANTS = ['attack_time', 'news'];
 const FROM = ['action', 'grown', 'relic'];
@@ -73,8 +73,10 @@ export function buildProgress(J, ctx) {
     if (!r.ends.length) fail(w, '끝 조건이 없음');
     for (const e of r.ends) { if (!END_ON.includes(e.on)) fail(w, `모르는 끝 조건: ${e.on}`); if (!P.results[e.result]) fail(w, `없는 결과: ${e.result}`); }
     if (r.opens) for (const id of r.opens) if (!ACTIONS[id]) fail(w, `없는 일: ${id}`);
+    if (r.goal === 'raze') { if (!Array.isArray(r.targets) || !r.targets.length) fail(w, '부수기 의뢰에 targets(목표물 집 번호)가 없음'); for (const t of r.targets) if (!J.world.houses[t]) fail(w, `없는 집 번호: ${t}`); if (!r.ends.some((e) => e.on === 'targets')) fail(w, '부수기 의뢰에 targets 끝 조건이 없음'); }
+    if (r.goal !== 'raze' && r.ends.some((e) => e.on === 'targets')) fail(w, 'targets 끝 조건은 부수기 의뢰에만');
     REQUESTS[r.id] = { id: r.id, name: r.name, place: r.place, cond: expr(`${w}.cond`, r.cond, REQUEST_VARS), goal: r.goal, power: r.power, wait: r.wait, days: r.days,
-      tell: !!r.tell, ends: r.ends.map((e) => ({ on: e.on, result: e.result })), repeat: !!r.repeat, opens: r.opens ? [...r.opens] : null, reward: r.reward, tutorial: !!r.tutorial };
+      tell: !!r.tell, ends: r.ends.map((e) => ({ on: e.on, result: e.result })), repeat: !!r.repeat, opens: r.opens ? [...r.opens] : null, reward: r.reward, tutorial: !!r.tutorial, targets: r.goal === 'raze' ? [...r.targets] : null };
     order.push(r.id);
   }
   const tutorial = order.filter((id) => REQUESTS[id].tutorial);
@@ -109,8 +111,11 @@ export function buildProgress(J, ctx) {
     for (const g of s.grants) if (!GRANTS.includes(g)) fail(w, `모르는 앎: ${g}`);
     return { id: s.id, kind, key, grants: [...s.grants] };
   });
+  need('progress.raze', P.raze, ['broken', 'guards', 'archers']);
+  if (!(P.raze.broken > 0 && P.raze.broken <= 1)) fail('progress.raze.broken', '0보다 크고 1 이하여야 함');
+  const raze = { broken: P.raze.broken, guards: expr('progress.raze.guards', P.raze.guards, ['power']), archers: expr('progress.raze.archers', P.raze.archers, ['power']) };
   return {
     START: J.places.start, PLACES, PLACE_ORDER: J.places.places.map((p) => p.id), ACTIONS, REQUESTS, REQUEST_ORDER: order, TUTORIAL: tutorial[0], OFFERS, KNOWLEDGE,
-    SLOTS: [...P.clock.slots], TRAVEL: P.travel.per_slot, REP: P.rep, RESULTS: P.results, TRUST: P.trust, budget: (trust) => budget({ trust }), SPELLS: P.spells, ATTACK_W: [...P.attack.weights], ALONE: alone, FOLK: P.folk,
+    SLOTS: [...P.clock.slots], TRAVEL: P.travel.per_slot, REP: P.rep, RESULTS: P.results, TRUST: P.trust, budget: (trust) => budget({ trust }), SPELLS: P.spells, ATTACK_W: [...P.attack.weights], ALONE: alone, FOLK: P.folk, RAZE: raze,
   };
 }

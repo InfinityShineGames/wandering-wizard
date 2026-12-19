@@ -7,7 +7,7 @@ import { G as N, C as CELL, kOf, solidAt, dmgCol, dmgTree } from '../1-world/gri
 import { alive, dist, los, collide } from '../1-world/actors.js';
 import { bestFlee, go, moveTo, wander } from '../1-world/path.js';
 import { addArrow } from '../1-world/missiles.js';
-import { isEnemy, spawnUnit } from './units.js';
+import { hostile, spawnUnit } from './units.js';
 import { hurt } from './hit.js';
 import { roll } from './content.js';
 
@@ -16,9 +16,9 @@ const spd = (G, e) => (e.slow > 0 ? G.C.RULES.status.slow_k : 1);
 function thinkHuman(G, e) {
   const V = G.C.RULES.ai.villager, S = V.score;
   let th = 0, near = null, nd = 1e9; // 틀: 1e9는 「아직 없음」
-  for (const w of G.A.list) if (isEnemy(w) && !w.dead) { const d = dist(w, e); if (d < V.sight && (d < V.near || los(G.grid, e.x, e.z, w.x, w.z, 0))) { th++; if (d < nd) { nd = d; near = w; } } }
+  for (const w of G.A.list) if (hostile(G, e, w) && !w.dead) { const d = dist(w, e); if (d < V.sight && (d < V.near || los(G.grid, e.x, e.z, w.x, w.z, 0))) { th++; if (d < nd) { nd = d; near = w; } } }
   if (!th) { if (e.state === 'flee' || e.state === 'fight') { e.state = 'wary'; e.calm = V.calm; } return; }
-  let al = 0; for (const h of G.A.list) if (h !== e && h.team === 'ally' && !h.dead && dist(h, e) < V.ally_r) al += h.ai === 'villager' ? V.ally_w : V.fighter_w; if (alive(G.player) && dist(G.player, e) < V.wiz_r) al += V.wiz_w;
+  let al = 0; for (const h of G.A.list) if (h !== e && h.team === e.team && !h.dead && dist(h, e) < V.ally_r) al += h.ai === 'villager' ? V.ally_w : V.fighter_w; if (alive(G.player) && !hostile(G, e, G.player) && dist(G.player, e) < V.wiz_r) al += V.wiz_w;
   const sc = e.courage + S.ally * al - S.threat * (th - 1) + S.hp * (e.hp / e.maxhp - S.hp0), thr = e.state === 'fight' ? V.bar.fight : e.state === 'flee' ? V.bar.flee : V.bar.idle;
   e.tgt = near; if (e.cornered > 0) { e.state = 'fight'; return; } e.state = sc > thr ? 'fight' : 'flee';
 }
@@ -46,17 +46,17 @@ function thinkWolf(G, e) {
   if (!e.boss && e.hp < e.maxhp * H.retreat_hp && !e.retreated) { e.state = 'retreat'; e.rT = H.retreat_t; e.retreated = true; return; }
   let best = null, bs = 1e9;
   for (const t of G.A.list) {
-    if (t.dead || isEnemy(t) || (t.grow < 1 && t !== G.player)) continue; const d = dist(t, e); if (d > H.sight) continue; if (d > H.blind && !los(G.grid, e.x, e.z, t.x, t.z, 0)) continue;
+    if (t.dead || !hostile(G, e, t) || (t.grow < 1 && t !== G.player)) continue; const d = dist(t, e); if (d > H.sight) continue; if (d > H.blind && !los(G.grid, e.x, e.z, t.x, t.z, 0)) continue;
     const s = d - (1 - t.hp / t.maxhp) * H.w_hurt - (t === e.tgt ? H.w_keep : 0) - (t.ai === 'knight' && d < H.knight_d ? H.w_knight : 0); if (s < bs) { bs = s; best = t; }
   }
-  if (!best) { let nd = 1e9; for (const t of G.A.list) if (!t.dead && !isEnemy(t)) { const d = dist(t, e); if (d < nd) { nd = d; best = t; } } }
+  if (!best) { let nd = 1e9; for (const t of G.A.list) if (!t.dead && hostile(G, e, t)) { const d = dist(t, e); if (d < nd) { nd = d; best = t; } } }
   e.tgt = best; e.state = best ? 'hunt' : 'idle';
 }
 function updWolf(G, e, dt) {
   const R = G.rand, g = G.grid, Q = G.C.RULES.ai.melee;
   e.think -= dt; if (e.think <= 0) { e.think = roll(R, Q.think); thinkWolf(G, e); } e.label = '';
   if (e.state === 'retreat') {
-    e.rT -= dt; e.label = 'retreat'; let th = null, nd = 1e9; for (const t of G.A.list) if (!t.dead && !isEnemy(t)) { const d = dist(t, e); if (d < nd) { nd = d; th = t; } }
+    e.rT -= dt; e.label = 'retreat'; let th = null, nd = 1e9; for (const t of G.A.list) if (!t.dead && hostile(G, e, t)) { const d = dist(t, e); if (d < nd) { nd = d; th = t; } }
     if (th && nd < Q.retreat_r) moveTo(e, e.x + (e.x - th.x) / nd * Q.retreat_step, e.z + (e.z - th.z) / nd * Q.retreat_step, Q.retreat_speed * spd(G, e), dt); if (e.rT <= 0) { e.state = 'idle'; e.think = 0; } return;
   }
   const t = alive(e.tgt) ? e.tgt : null;
@@ -73,7 +73,7 @@ function updBoar(G, e, dt) {
     e.chg -= dt; const v = B.charge_speed * spd(G, e), fx = e.x + e.cx * (e.r + B.probe), fz = e.z + e.cz * (e.r + B.probe);
     if (solidAt(g, fx, fz)) { const k = kOf(fx, fz); if (g.tree[k] > 0) dmgTree(g, G.E, k, B.ram.tree); else if (g.hgt[k]) { dmgCol(g, G.E, k, B.ram.col); const s = kOf(fx - e.cz * CELL, fz + e.cx * CELL); if (g.hgt[s]) dmgCol(g, G.E, s, B.ram.side); } emit(G.E, 'ram', { id: e.id, x: fx, z: fz }); e.chg = 0; e.stun = B.stun; return; }
     e.dvx = e.cx * v; e.dvz = e.cz * v; e.mv = v; e.face = Math.atan2(e.cx, e.cz);
-    for (const t of G.A.list) if (!t.dead && !isEnemy(t) && dist(t, e) < t.r + e.r + B.gore_r && !e.hitSet.has(t.id)) { e.hitSet.add(t.id); emit(G.E, 'attack', { id: e.id, tgt: t.id, x: t.x, z: t.z, style: 'gore' }); hurt(G, t, e.atk * B.gore_k, e, e.cx * B.gore_knock, e.cz * B.gore_knock); }
+    for (const t of G.A.list) if (!t.dead && hostile(G, e, t) && dist(t, e) < t.r + e.r + B.gore_r && !e.hitSet.has(t.id)) { e.hitSet.add(t.id); emit(G.E, 'attack', { id: e.id, tgt: t.id, x: t.x, z: t.z, style: 'gore' }); hurt(G, t, e.atk * B.gore_k, e, e.cx * B.gore_knock, e.cz * B.gore_knock); }
     return;
   }
   const t = alive(e.tgt) ? e.tgt : null; if (!t) { wander(g, G.rand, e, dt, B.wander_speed, B.wander_r, G.C.RULES.ai.wander); return; }
@@ -82,7 +82,7 @@ function updBoar(G, e, dt) {
   e.wind = 0; go(G.path, g, e, t.x, t.z, e.speed * spd(G, e), dt);
   if (d < e.r + t.r + B.reach && e.atkCd <= 0) { e.atkCd = B.atk_cd; strike(G, e, t, e.atk, B.knock, 'gore'); }
 }
-function nearestEnemy(G, e, maxd) { let b = null, bd = maxd; for (const w of G.A.list) if (!w.dead && isEnemy(w)) { const d = dist(w, e); if (d < bd) { bd = d; b = w; } } return b; }
+function nearestEnemy(G, e, maxd) { let b = null, bd = maxd; for (const w of G.A.list) if (!w.dead && hostile(G, e, w)) { const d = dist(w, e); if (d < bd) { bd = d; b = w; } } return b; }
 function shootArrow(G, e, t) {
   const AR = G.C.RULES.missiles.arrow, d = Math.max(0.1, dist(t, e)), a = addArrow(G.M, { x: e.x, z: e.z, y: AR.y, ux: (t.x - e.x) / d, uz: (t.z - e.z) / d, left: e.range + AR.extra, atk: e.atk, src: e }); // 틀: 0.1 m는 0으로 나누지 않게
   emit(G.E, 'attack', { id: e.id, tgt: t.id, x: t.x, z: t.z, style: 'shoot', arrow: a.id });
@@ -90,7 +90,7 @@ function shootArrow(G, e, t) {
 function updArcher(G, e, dt) {
   const R = G.rand, g = G.grid, pl = G.player, A = G.C.RULES.ai.archer;
   e.think -= dt; if (e.think <= 0) { e.think = A.think; e.tgt = nearestEnemy(G, e, e.range + A.sight_add); } e.label = ''; const t = alive(e.tgt) ? e.tgt : null;
-  if (!t) { if (pl && dist(pl, e) > A.follow) go(G.path, g, e, pl.x, pl.z, e.speed, dt); else wander(g, R, e, dt, A.wander_speed, A.wander_r, G.C.RULES.ai.wander); return; }
+  if (!t) { if (pl && !hostile(G, e, pl) && dist(pl, e) > A.follow) go(G.path, g, e, pl.x, pl.z, e.speed, dt); else wander(g, R, e, dt, A.wander_speed, A.wander_r, G.C.RULES.ai.wander); return; }
   const d = dist(t, e);
   if (d < A.kite) { moveTo(e, e.x + (e.x - t.x) / d, e.z + (e.z - t.z) / d, e.speed, dt); return; }
   if (d > e.range || !los(g, e.x, e.z, t.x, t.z, 0)) { go(G.path, g, e, t.x, t.z, e.speed, dt); return; }
@@ -101,7 +101,7 @@ export function arrowHit(G, a, e) { const A = G.C.RULES.ai.archer; hurt(G, e, a.
 function updKnight(G, e, dt) {
   const R = G.rand, g = G.grid, pl = G.player, K = G.C.RULES.ai.knight;
   e.think -= dt; if (e.think <= 0) { e.think = K.think; e.tgt = nearestEnemy(G, e, K.sight); } e.label = ''; const t = alive(e.tgt) ? e.tgt : null;
-  if (!t) { if (pl && dist(pl, e) > K.follow) go(G.path, g, e, pl.x, pl.z, e.speed, dt); else wander(g, R, e, dt, K.wander_speed, K.wander_r, G.C.RULES.ai.wander); return; }
+  if (!t) { if (pl && !hostile(G, e, pl) && dist(pl, e) > K.follow) go(G.path, g, e, pl.x, pl.z, e.speed, dt); else wander(g, R, e, dt, K.wander_speed, K.wander_r, G.C.RULES.ai.wander); return; }
   const d = dist(t, e), reach = e.r + t.r + K.reach; if (d > reach - K.reach_in) go(G.path, g, e, t.x, t.z, e.speed, dt); else e.face = Math.atan2(t.x - e.x, t.z - e.z);
   if (d < reach && e.atkCd <= 0) { e.atkCd = K.atk_cd; strike(G, e, t, e.atk * roll(R, K.dmg), K.knock, 'swing'); }
 }

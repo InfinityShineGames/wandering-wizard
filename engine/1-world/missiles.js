@@ -22,12 +22,12 @@ export function stepBalls(M, g, A, skip, dt, B, treeTop, onHit) {
     if (hit) { M.balls.splice(i, 1); const back = ballHit(g, b, B, treeTop) ? B.back : 0; onHit(b, b.x - b.ux * back, b.z - b.uz * back, b.y); }
   }
 }
-/** 화살을 민다. 다 날거나 블록 · 나무에 박히면 사라지고, target(e)가 참인 개체에 닿으면 onHit(a, e). AR: data/rules.json의 missiles.arrow */
+/** 화살을 민다. 다 날거나 블록 · 나무에 박히면 사라지고, target(e, a)가 참인 개체에 닿으면 onHit(a, e). AR: data/rules.json의 missiles.arrow */
 export function stepArrows(M, g, A, dt, AR, target, onHit) {
   for (let i = M.arrows.length - 1; i >= 0; i--) {
     const a = M.arrows[i], st = AR.speed * dt; a.x += a.ux * st; a.z += a.uz * st; a.left -= st; const k = kOf(a.x, a.z);
     let done = a.left <= 0 || a.x < 0 || a.z < 0 || a.x > WM || a.z > WM || g.hgt[k] * C > a.y || g.tree[k] > 0;
-    if (!done) for (const e of A.list) if (!e.dead && target(e) && Math.hypot(e.x - a.x, e.z - a.z) < e.r + AR.r) { onHit(a, e); done = true; break; }
+    if (!done) for (const e of A.list) if (!e.dead && target(e, a) && Math.hypot(e.x - a.x, e.z - a.z) < e.r + AR.r) { onHit(a, e); done = true; break; }
     if (done) { const j = M.arrows.indexOf(a); if (j >= 0) M.arrows.splice(j, 1); }
   }
 }

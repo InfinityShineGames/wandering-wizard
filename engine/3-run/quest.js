@@ -6,12 +6,12 @@ import { emit } from '../0-base/events.js';
 import { Rand } from '../0-base/rand.js';
 import { syncBoard } from '../2-rules/spells.js';
 import { liveTownsfolk } from '../2-rules/units.js';
-import { createProgress, travel, acceptRequest, assignAction, startSlot, chooseReturn, fightOutcome, endSlot, reachEnd, abandonRequest, failActive, passSlots, progressView } from './progress.js';
+import { createProgress, travel, acceptRequest, assignAction, startSlot, chooseReturn, fightOutcome, endSlot, reachEnd, abandonRequest, failActive, passSlots, progressView, worldEvent } from './progress.js';
 import { unassign } from './schedule.js';
 import { nowOf } from './worldclock.js';
 import { trustOf } from './villages.js';
 import { startRun, endRun } from './mission.js';
-import { setPhase, startNight } from './night.js';
+import { setPhase, startNight, startRaze } from './night.js';
 import { startOffense } from './day.js';
 import { openBoard } from './shop.js';
 
@@ -36,7 +36,7 @@ export function acceptCmd(G, id) {
   if (G.run) return; const C = G.C, S = P(G);
   if (!acceptRequest(C, S, id, rnd(G))) { emit(G.E, 'notice', { id: 'cant_accept' }); return; }
   const Q = C.PROG.REQUESTS[id], v = S.villages[Q.place];
-  startRun(G, { id, name: Q.name, lv: Q.power, days: Q.days, villagers: C.PROG.FOLK + (v.grown.folk || 0), boar: Q.power >= 3, reward: Q.reward, goal: Q.goal });
+  startRun(G, { id, name: Q.name, lv: Q.power, days: Q.days, villagers: C.PROG.FOLK + (Q.goal === 'raze' ? 0 : v.grown.folk || 0), boar: Q.power >= 3, reward: Q.reward, goal: Q.goal, targets: Q.targets });
   progChanged(G); setPhase(G, 'plan');
 }
 export function buyCmd(G, i) {
@@ -85,19 +85,37 @@ function fightNow(G) {
   run.villagers = Math.max(1, G.C.PROG.FOLK + (v.grown.folk || 0) - (v.damage.folk || 0));
   run.before = run.villagers; startNight(G);
 }
+/** 싸움이 끝날 때마다: 마법사 손으로 해친 것(G.blame)과 살린 마을 사람을 평판 · 신뢰도의 일로 넘긴다(PROGRESSION.md §3.2).
+ *  해친 집 · 사람의 신뢰도는 지키는 마을의 것만 깎는다(부수러 간 마을은 의뢰한 마을이 아니다). saved: 살아남은 마을 사람(지킨 싸움만) */
+function settle(G, saved) {
+  const C = G.C, S = P(G), a = S.req.active, B = G.blame; if (!a) return;
+  const place = G.world.kind === 'village' ? C.PROG.REQUESTS[a.id].place : null;
+  if (B && B.houses.length) worldEvent(C, S, 'house_burned', B.houses.length, place, 'harm_house');
+  if (B && B.people) worldEvent(C, S, 'person_down', B.people, place, 'harm_person');
+  if (saved) worldEvent(C, S, 'villager_saved', saved);
+  if (B && (B.houses.length || B.people || saved)) emit(G.E, 'blame', { houses: B.houses.length, people: B.people, saved });
+  G.blame = null;
+}
 /** 싸움 엔진의 밤이 끝났을 때(night.js의 nightEnd가 부른다) */
 export function afterFight(G) {
-  const run = G.run; run.hp = G.player.hp; const lost = Math.max(0, (run.before || 0) - liveTownsfolk(G));
-  fightOutcome(G.C, P(G), lost, 0); progChanged(G); setPhase(G, 'plan'); emit(G.E, 'fight_over', { lost }); finishSlot(G);
+  const run = G.run; run.hp = G.player.hp; const live = liveTownsfolk(G), lost = Math.max(0, (run.before || 0) - live);
+  settle(G, live); fightOutcome(G.C, P(G), lost, 0); progChanged(G); setPhase(G, 'plan'); emit(G.E, 'fight_over', { lost }); finishSlot(G);
+}
+/** 부수기: 목표물을 다 부쉈을 때(night.js의 stepWave가 부른다) — 마법사는 그 자리를 떠난다 */
+export function razeWon(G) {
+  const run = G.run; run.hp = G.player.hp; settle(G, 0); const r = reachEnd(G.C, P(G), 'targets'); progChanged(G);
+  emit(G.E, 'notice', { id: 'razed' });
+  if (r) { endRun(G, true, r); return; }
+  setPhase(G, 'plan'); finishSlot(G);
 }
 /** 원흉을 쓰러뜨렸을 때(오펜스 굴을 무너뜨림) */
 export function afterRoot(G) {
-  const run = G.run; run.hp = G.player.hp; const r = reachEnd(G.C, P(G), 'root'); progChanged(G);
+  const run = G.run; run.hp = G.player.hp; settle(G, 0); const r = reachEnd(G.C, P(G), 'root'); progChanged(G);
   if (r) { endRun(G, true, r); return; }
   setPhase(G, 'plan'); finishSlot(G);
 }
 /** 싸움에서 졌을 때(마법사가 쓰러짐 · 마을 사람이 다 쓰러짐): 의뢰 실패 */
-export function failRequest(G) { const r = failActive(G.C, P(G)); progChanged(G); return r; }
+export function failRequest(G) { settle(G, 0); const r = failActive(G.C, P(G)); progChanged(G); return r; }
 function finishSlot(G) {
   const r = endSlot(G.C, P(G)); progChanged(G);
   if (r) endRun(G, !!G.C.PROG.RESULTS[r.result].ok, r);
@@ -115,6 +133,7 @@ function wizardEffect(G, e) {
     const up = books.find((id) => (m.mastery[id] || 0) < cap); if (up) { m.mastery[up] = Math.min(cap, (m.mastery[up] || 0) + C.PROG.SPELLS.book_step); if (G.board.levels[up]) { G.board.levels[up] = 1 + m.mastery[up]; syncBoard(G); G.dirty.board = true; } emit(G.E, 'learned', { spell: up, mastery: m.mastery[up] }); }
     return;
   }
-  if (e.kind === 'strike_root') { startOffense(G); }
+  if (e.kind === 'strike_root') { startOffense(G); return; }
+  if (e.kind === 'raze') startRaze(G);
 }
 export const nowSlot = (G) => nowOf(G.C, P(G).clock);

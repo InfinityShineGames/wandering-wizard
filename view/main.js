@@ -83,10 +83,10 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(WM, WM), lam(0xffffff, { m
 const outer = new THREE.Mesh(new THREE.PlaneGeometry(WM * 5, WM * 5), lam(0x2a3a20)); outer.rotation.x = -PI / 2; outer.position.set(WM / 2, -.02, WM / 2); outer.receiveShadow = true; outer.material.depthWrite = false; outer.renderOrder = -3; scene.add(outer);
 const road = (x, z) => Math.abs(x - 22.5) < 1.5 || Math.abs(z - 22.5) < 1.5;
 // 땅 칠하기: 길 · 풀 · 집 바닥(집 배치는 엔진이 world 메시지로 알려 준다)
-function paintGround(houses) {
+function paintGround(houses, targets = []) {
   const rnd = mulberry(11), s = TP * C;
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = (i + .5) * C, z = (j + .5) * C; gg.fillStyle = road(x, z) ? `hsl(36,${18 + rnd() * 6}%,${31 + rnd() * 5}%)` : `hsl(${88 + rnd() * 14},${30 + rnd() * 10}%,${27 + rnd() * 6}%)`; gg.fillRect(i * s, j * s, s, s); }
-  for (const { x, y, w, h } of houses) { const s2 = TP * C; for (let j = 2 * y + 1; j < 2 * (y + h) - 1; j++) for (let i = 2 * x + 1; i < 2 * (x + w) - 1; i++) { gg.fillStyle = `hsl(30,${30 + rnd() * 8}%,${30 + rnd() * 5}%)`; gg.fillRect(i * s2, j * s2, s2, s2); gg.fillStyle = 'rgba(0,0,0,.25)'; gg.fillRect(i * s2, j * s2, s2, 1); } }
+  houses.forEach(({ x, y, w, h }, n) => { const s2 = TP * C, tg = targets.includes(n); for (let j = 2 * y + 1; j < 2 * (y + h) - 1; j++) for (let i = 2 * x + 1; i < 2 * (x + w) - 1; i++) { gg.fillStyle = tg ? `hsl(4,${55 + rnd() * 10}%,${32 + rnd() * 5}%)` : `hsl(30,${30 + rnd() * 8}%,${30 + rnd() * 5}%)`; gg.fillRect(i * s2, j * s2, s2, s2); gg.fillStyle = 'rgba(0,0,0,.25)'; gg.fillRect(i * s2, j * s2, s2, 1); } });
   for (let k = 0; k < 300; k++) { const x = rnd() * WM * TP, y = rnd() * WM * TP; if (road(x / TP, y / TP)) continue; gg.fillStyle = rnd() < .5 ? 'rgba(190,220,120,.35)' : 'rgba(240,230,160,.5)'; gg.fillRect(x, y, 2, 2); }
   gg.strokeStyle = 'rgba(0,0,0,.06)'; gg.lineWidth = 1; gg.beginPath(); for (let k = 0; k <= G; k++) { const p = k * TP * C + .5; gg.moveTo(p, 0); gg.lineTo(p, WM * TP); gg.moveTo(0, p); gg.lineTo(WM * TP, p); } gg.stroke(); gtex.needsUpdate = true;
 }
@@ -820,7 +820,7 @@ function updHud(dt) {
   const key = `${Math.ceil(hp)}|${HUD.mana | 0}|${nv}|${ne}|${HUD.purse}|${HUD.wave}|${HUD.mode}|${RUN.relics.join()}`;
   if (key !== hudCache) {
     hudCache = key; $('hpt').textContent = '체력 ' + Math.ceil(hp); $('mpt').textContent = '마나 ' + (HUD.mana | 0);
-    $('cnt').innerHTML = HUD.mode === 'offense' ? `원흉 치기 · 남은 적 <b>${ne}</b> · 금화 <b>${HUD.purse}</b>` : `${mi.name} · <b>${HUD.day}/${HUD.days}</b>일 · 웨이브 <b>${Math.max(1, Math.min(HUD.wave + 1, HUD.waves))}/${HUD.waves}</b> · 마을 <b>${nv}</b> · 남은 적 <b>${ne}</b> · 금화 <b>${HUD.purse}</b>`;
+    $('cnt').innerHTML = HUD.mode === 'offense' ? `원흉 치기 · 남은 적 <b>${ne}</b> · 금화 <b>${HUD.purse}</b>` : HUD.mode === 'raze' ? `${mi.name} · 습격 · 맞서는 사람 <b>${ne}</b>` : `${mi.name} · <b>${HUD.day}/${HUD.days}</b>일 · 웨이브 <b>${Math.max(1, Math.min(HUD.wave + 1, HUD.waves))}/${HUD.waves}</b> · 마을 <b>${nv}</b> · 남은 적 <b>${ne}</b> · 금화 <b>${HUD.purse}</b>`;
     [...barEl.children].forEach((b, k) => b.classList.toggle('poor', HUD.mana < BOARD.costs[BOARD.order[k]]));
   }
 }
@@ -866,7 +866,7 @@ $('rebuild').onclick = () => { show('intro', false); viewPause = false; cmd({ cm
 // 비선형 진행(PROGRESSION.md): 장소 · 의뢰 · 일 · 파는 것은 데이터 그대로 읽는다(엔진은 진행 상태만 보낸다)
 const CT = first.content, PLACES = Object.fromEntries(CT.places.places.map((p) => [p.id, p])), REQS = Object.fromEntries(CT.requests.requests.map((r) => [r.id, r])), ACTS = CT.actions.actions;
 const SLOTN = { morning: '오전', afternoon: '오후', evening: '저녁', night: '밤' }, SLOTS_ = CT.progress.clock.slots;
-const RESULTN = { full: '완전히 해냄', held: '지켜냄', done: '해냄', failed: '실패', abandoned: '버림' };
+const RESULTN = { full: '완전히 해냄', held: '지켜냄', done: '해냄', razed: '부숨', failed: '실패', abandoned: '버림' };
 const clockText = (k) => `${k.day}일째 ${SLOTN[k.name] || k.name}`;
 let selM = null;
 function enterMap() { armed = -1; locked = false; renderBar(); renderBuildHud(); hideAll(); selM = null; lobbyWorld(); show('map', true); renderMap(); }
@@ -1084,7 +1084,7 @@ function renderMap() {
 }
 // 이어하기(docs/SAVE.md): 엔진이 meta.saved(저장된 판의 요약)를 보낼 때만 보인다. 다른 의뢰를 받으려면 그 의뢰를 버린다
 function savedText(s) {
-  const at = s.phase === 'fight' ? (s.mode === 'offense' ? '원흉 치기' : s.wave < 0 ? '싸움이 시작될 때' : `${s.wave + 1}번째 웨이브`) : { plan: '계획', choice: '소식을 들은 때', shop: '판 고치기' }[s.phase] || '';
+  const at = s.phase === 'fight' ? (s.mode === 'offense' ? '원흉 치기' : s.mode === 'raze' ? '습격' : s.wave < 0 ? '싸움이 시작될 때' : `${s.wave + 1}번째 웨이브`) : { plan: '계획', choice: '소식을 들은 때', shop: '판 고치기' }[s.phase] || '';
   return `${s.name || '의뢰'} · ${s.day}일째 · ${at}`;
 }
 function updResume() { const s = META_ && META_.saved; $('resb').hidden = !s; if (s) $('resn').textContent = savedText(s); }
@@ -1311,11 +1311,11 @@ $('ch-stay').onclick = () => cmd({ cmd: 'choose', back: false });
 
 /* ---------- 엔진 메시지 적용 ---------- */
 const SIDE = { n: '북', e: '동', s: '남', w: '서' };
-const CANT = { closed: '이 의뢰에서는 아직 못 하는 일이에요', no_root: '이 의뢰에는 칠 원흉이 없어요', cond: '신뢰가 더 있어야 해요', gold: '금화가 모자라요', budget: '마을 예산이 모자라요', busy: '그 칸은 이미 찼어요', past: '지난 칸이에요' };
+const CANT = { no_target: '이 의뢰에는 부술 목표물이 없어요', closed: '이 의뢰에서는 아직 못 하는 일이에요', no_root: '이 의뢰에는 칠 원흉이 없어요', cond: '신뢰가 더 있어야 해요', gold: '금화가 모자라요', budget: '마을 예산이 모자라요', busy: '그 칸은 이미 찼어요', past: '지난 칸이에요' };
 const NOTICE = {
   no_mana: () => '마나가 모자라요', too_far: () => '너무 멀어요', cant_go: () => '거기로는 못 가요', no_fit: () => '그 자리에는 안 들어가요', no_room: () => '돌리면 자리가 모자라요',
   night: (e) => `${e.day}일째 밤${e.boss ? ' · 우두머리가 온다' : ''}`, wave: (e) => `웨이브 ${e.n} · ${SIDE[e.from]}쪽 숲에서 온다`, boss: (e) => `우두머리 등장: ${ENEMIES[e.kind].name}`,
-  offense: () => '원흉을 쳐라', news: () => '마을에 공격이 왔다는 소식', cant_accept: () => '그 의뢰는 받을 수 없어요', cant_assign: (e) => CANT[e.why] || '그 칸에는 넣을 수 없어요', rested: () => '체력을 모두 회복했고 마을 사람이 돌아왔어요', den_cleared: (e) => '늑대 굴을 무너뜨렸다 · ' + e.msg.map((m) => MSG[m] || m).join(' · '), to_bag: () => '빠진 조각은 가방에 들어갔어요',
+  offense: () => '원흉을 쳐라', raze: () => '목표물을 부숴라 · 마을 사람과 경비가 맞선다', razed: () => '목표물을 부쉈다', news: () => '마을에 공격이 왔다는 소식', cant_accept: () => '그 의뢰는 받을 수 없어요', cant_assign: (e) => CANT[e.why] || '그 칸에는 넣을 수 없어요', rested: () => '체력을 모두 회복했고 마을 사람이 돌아왔어요', den_cleared: (e) => '늑대 굴을 무너뜨렸다 · ' + e.msg.map((m) => MSG[m] || m).join(' · '), to_bag: () => '빠진 조각은 가방에 들어갔어요',
 };
 let worldSeqShown = -1, needCamSnap = false;
 // 세계를 비운다(그림만): 개체 · 날아가는 것 · 파티클 · 조각 · 데칼 · 메인화면 장면
@@ -1330,7 +1330,7 @@ function applyWorld(w) {
   WORLD = w; if (w.seq === worldSeqShown) return; worldSeqShown = w.seq;
   if (w.kind === 'none') return; // 메인화면은 screen 'map'에서 짓는다
   if (lob.zoom != null) { setZoom(lob.zoom); lob.zoom = null; }
-  clearWorldV(); paintGround(w.houses || []); camBias.set(0, 0, 0); needCamSnap = true;
+  clearWorldV(); paintGround(w.houses || [], w.targets || []); camBias.set(0, 0, 0); needCamSnap = true;
 }
 let screenKey = '';
 function applyScreen() {
@@ -1412,6 +1412,7 @@ function onEvent(ev) {
     case 'summon': pixFx(fxPoof, ev.x, ev.z, { palette: POOF_H }); sfx('summon'); break;
     case 'vanish': pixFx(fxPoof, ev.x, ev.z); break;
     case 'notice': if (NOTICE[ev.id]) toast(NOTICE[ev.id](ev)); break;
+    case 'blame': toast([ev.saved ? `살린 마을 사람 ${ev.saved}` : '', ev.houses ? `마법에 탄 집 ${ev.houses}` : '', ev.people ? `마법에 쓰러진 사람 ${ev.people}` : ''].filter(Boolean).join(' · ')); break;
     case 'merged': if (player) flt(player.x, player.z, 2, '합치기!', '#ffd27a', 1.5); break;
     case 'interest': if (player) flt(player.x, player.z, 2, `+${ev.v} 이자`, '#f2d26a', 1.4); break;
     case 'bought': case 'open_board': case 'day_end': case 'found': case 'relic_taken': sfx('summon'); break;

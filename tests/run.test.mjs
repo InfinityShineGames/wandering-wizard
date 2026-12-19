@@ -59,14 +59,14 @@ test('판(룬 · 젬)은 계획 중 언제든 시간 없이 고치고, 팔 수�
 test('상점 마을: 명성에 따라 사고, 산 것은 영구', () => {
   const g = afterTut(), G = g.state; g.command({ cmd: 'travel', to: 'market' }); assert.equal(G.meta.prog.at, 'market');
   g.command({ cmd: 'debug', op: 'gold', v: 500 });
-  const L = () => g.full().meta.lobby, i = (k) => L().offers.sell.findIndex((s) => s.key === k);
+  g.command({ cmd: 'debug', op: 'rep', fame: 0 }); const L = () => g.full().meta.lobby, i = (k) => L().offers.sell.findIndex((s) => s.key === k);
   assert.equal(L().offers.sell[i('stormglove')].ok, false, '명성 40 전에는 못 산다');
   g.command({ cmd: 'buy', i: i('power') }); g.command({ cmd: 'buy', i: i('zap') });
   assert.deepEqual(G.meta.pieces.map((p) => p.key), ['power']); assert.ok(G.meta.books.zap);
   g.command({ cmd: 'debug', op: 'rep', fame: 40 }); g.command({ cmd: 'buy', i: i('stormglove') }); assert.ok(G.meta.equip.includes('stormglove'));
 });
 test('학교: 배우면 마법이 열리고 숙련이 오르되 한계가 있고, 칸이 흐른다', () => {
-  const g = afterTut(), G = g.state; g.command({ cmd: 'travel', to: 'school' }); g.command({ cmd: 'debug', op: 'gold', v: 999 });
+  const g = afterTut(), G = g.state; g.command({ cmd: 'travel', to: 'school' }); g.command({ cmd: 'debug', op: 'gold', v: 999 }); g.command({ cmd: 'debug', op: 'rep', fame: 0 });
   const slot0 = G.meta.prog.clock.day * 4 + G.meta.prog.clock.slot, i = g.full().meta.lobby.offers.teach.findIndex((t) => t.spell === 'earth');
   assert.equal(g.full().meta.lobby.offers.teach[i].ok, false, '명성 10 전');
   g.command({ cmd: 'debug', op: 'rep', fame: 10 }); g.command({ cmd: 'learn', i });

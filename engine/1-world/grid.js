@@ -84,3 +84,11 @@ export function rebuildHouses(g, W, RW, busy) {
 /** 저장: 칸마다의 값(바뀐 칸 목록은 빼고 — 복원하면 세계 전체를 다시 보낸다) */
 export function saveGrid(g) { return { hgt: Array.from(g.hgt), vtype: Array.from(g.vtype), topHp: Array.from(g.topHp), blk: Array.from(g.blk), tree: Array.from(g.tree) }; }
 export function loadGrid(g, s) { g.hgt.set(s.hgt); g.vtype.set(s.vtype); g.topHp.set(s.topHp); g.blk.set(s.blk); g.tree.set(s.tree); g.changed.clear(); g.rise.clear(); g.all = true; }
+/** 칸 k가 들어 있는 집의 번호(data/world.json houses의 차례, 벽 칸 · 안쪽 모두). 없으면 -1 */
+export function houseOf(houses, k) {
+  const i = k % G, j = (k / G) | 0;
+  for (let n = 0; n < houses.length; n++) { const H = houses[n]; if (i >= 2 * H.x && i <= 2 * (H.x + H.w) - 1 && j >= 2 * H.y && j <= 2 * (H.y + H.h) - 1) return n; }
+  return -1;
+}
+/** 집 n의 벽 칸 가운데 서 있는 블록 수와 처음 블록 수(부수기 의뢰의 목표물). RW: data/rules.json의 world */
+export function houseStanding(g, H, RW) { let now = 0, full = 0; houseWalls(H, RW.back_door_w, (k) => { full += H.height; if (g.vtype[k] === H.mat) now += g.hgt[k]; }); return { now, full }; }

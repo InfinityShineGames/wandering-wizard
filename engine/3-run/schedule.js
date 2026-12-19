@@ -21,6 +21,6 @@ export function unassign(C, P, at, who) {
   return true;
 }
 /** 마법사가 이 칸에 마을 밖에 있나(마을 밖에서 하는 일 — 탐색 · 원흉 치기) */
-export const AWAY = ['scout', 'strike_root'];
+export const AWAY = ['scout', 'strike_root', 'raze'];
 export const wizAway = (C, P, i) => { const c = P.cells[i]; return !!(c && c.wiz && C.PROG.ACTIONS[c.wiz.id].effect.some((e) => AWAY.includes(e.kind))); };
 export const scheduleView = (P, from, n) => Array.from({ length: n }, (_, k) => planned(P, from + k));

@@ -34,6 +34,7 @@ export function assignAction(C, S, at, id, wallet) {
   const A = C.PROG.ACTIONS[id], Q = C.PROG.REQUESTS[a.id], place = Q.place; if (!A) return { why: 'no_action' };
   if (Q.opens && !Q.opens.includes(id)) return { why: 'closed' };
   if (A.effect.some((e) => e.kind === 'strike_root') && !Q.ends.some((e) => e.on === 'root')) return { why: 'no_root' };
+  if (A.effect.some((e) => e.kind === 'raze') && Q.goal !== 'raze') return { why: 'no_target' };
   if (!A.cond({ fame: S.rep.fame, infamy: S.rep.infamy, trust: trustOf(S.villages, place) })) return { why: 'cond' };
   if (wallet.gold < A.cost.gold) return { why: 'gold' };
   if (S.villages[place].budget < A.cost.budget) return { why: 'budget' };

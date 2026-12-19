@@ -7,7 +7,8 @@ import { emit } from '../0-base/events.js';
 import { C as CELL, G as N, WM, kOf, setCol, dmgCol, dmgTree } from '../1-world/grid.js';
 import { alive, dist, occupied } from '../1-world/actors.js';
 import { addBall } from '../1-world/missiles.js';
-import { isEnemy } from './units.js';
+import { foe } from './units.js';
+import { blameBlock } from './blame.js';
 import { hurt } from './hit.js';
 import { later, laterJob } from './status.js';
 import { enc, dec } from '../0-base/save.js';
@@ -54,7 +55,7 @@ export function explode(G, x, z, y, P) {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     if (i < 0 || j < 0 || i >= N || j >= N) continue; const k = i + j * N; if (!g.blk[k]) continue;
     const qx = clamp(x, i * CELL, i * CELL + CELL), qz = clamp(z, j * CELL, j * CELL + CELL), d = Math.hypot(qx - x, qz - z); if (d >= RR) continue;
-    if (g.tree[k] > 0) dmgTree(g, G.E, k, d < RR * F.tree_core ? F.tree_dmg[0] : F.tree_dmg[1]); else { dmgCol(g, G.E, k, Math.round((1 - d / RR) * F.block_dmg)); broke = true; }
+    if (g.tree[k] > 0) dmgTree(g, G.E, k, d < RR * F.tree_core ? F.tree_dmg[0] : F.tree_dmg[1]); else { const mat = g.vtype[k]; if (dmgCol(g, G.E, k, Math.round((1 - d / RR) * F.block_dmg))) blameBlock(G, k, mat); broke = true; }
   }
   if (broke) emit(G.E, 'crack', { x, z });
 }
@@ -63,7 +64,7 @@ function castZap(G, x, z, P) {
   for (const e of G.A.list) if (e !== p && !e.dead && e.grow >= 1) { const d = Math.hypot(e.x - x, e.z - z); if (d < pd) { pd = d; pri = e; } }
   if (pri) {
     const hits = [pri]; let lastE = pri;
-    for (let k = 0; k < P.chain; k++) { let nx = null, nd = Z.hop; for (const w of G.A.list) if (isEnemy(w) && !w.dead && !hits.includes(w)) { const d = dist(w, lastE); if (d < nd) { nd = d; nx = w; } } if (!nx) break; hits.push(nx); lastE = nx; }
+    for (let k = 0; k < P.chain; k++) { let nx = null, nd = Z.hop; for (const w of G.A.list) if (foe(G, w) && !w.dead && !hits.includes(w)) { const d = dist(w, lastE); if (d < nd) { nd = d; nx = w; } } if (!nx) break; hits.push(nx); lastE = nx; }
     emit(G.E, 'zap', { x, z, from: [p.x, p.z], hits: hits.map((h) => [h.id, h.x, h.z]) });
     const noFall = hasFlag(G.C, G.relics, 'noFalloff');
     hits.forEach((h, i) => { const d = Math.max(0.01, dist(h, p)); hurt(G, h, P.dmg * (noFall ? 1 : Math.pow(Z.fall, i)), p, (h.x - p.x) / d * Z.push, (h.z - p.z) / d * Z.push, { kind: 'zap', add: P.add }); });
@@ -74,7 +75,7 @@ function castZap(G, x, z, P) {
 }
 function castFrost(G, x, z, P) {
   emit(G.E, 'frost', { x, z, r: P.r });
-  for (const e of G.A.list) if (!e.dead && isEnemy(e) && Math.hypot(e.x - x, e.z - z) < P.r + e.r) { hurt(G, e, P.dmg, G.player, 0, 0, { kind: 'frost', add: P.add }); if (alive(e)) e.slow = Math.max(e.slow, P.slow); }
+  for (const e of G.A.list) if (!e.dead && foe(G, e) && Math.hypot(e.x - x, e.z - z) < P.r + e.r) { hurt(G, e, P.dmg, G.player, 0, 0, { kind: 'frost', add: P.add }); if (alive(e)) e.slow = Math.max(e.slow, P.slow); }
 }
 /** 대지: 빈 땅이면 돌 기둥을 세우고, 벽이면 부순다. cost: { raise: 세우기(spells.earth.cost), brk: 부수기(rules.spells.earth.break_cost) } — 둘 다 흐름의 마나 줄임을 받는다. 1 했음 · 0 안 함 · -1 마나 모자람 */
 function earthAt(G, x, z, P, mat, cost) {
@@ -89,7 +90,7 @@ function earthAt(G, x, z, P, mat, cost) {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     if (i < 0 || j < 0 || i >= N || j >= N) continue; const n = i + j * N, qx = (i + 0.5) * CELL, qz = (j + 0.5) * CELL; if (Math.hypot(qx - x, qz - z) > Bk + EA.pad || !g.blk[n]) continue;
     if (W.mana < cost.brk) { emit(G.E, 'notice', { id: 'no_mana' }); return -1; }
-    W.mana -= cost.brk; did = 1; if (g.tree[n] > 0) dmgTree(g, G.E, n, EA.tree); else { dmgCol(g, G.E, n, EA.smash); emit(G.E, 'smash', { k: n }); }
+    W.mana -= cost.brk; did = 1; if (g.tree[n] > 0) dmgTree(g, G.E, n, EA.tree); else { const mat = g.vtype[n]; if (dmgCol(g, G.E, n, EA.smash)) blameBlock(G, n, mat); emit(G.E, 'smash', { k: n }); }
   }
   return did;
 }

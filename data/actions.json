@@ -1,5 +1,5 @@
 {
- "_doc": "시간 슬롯에 넣는 일(PROGRESSION.md §6 · §9.1). slots: wiz(마법사 슬롯) | town(마을 슬롯) | both(둘 다), span: 드는 칸 수, cost: {gold(마법사 돈), budget(마을 예산)}, cond: 할 수 있는 조건(trust · fame · infamy), desc: 뷰가 보이는 설명(엔진은 읽지 않음), effect: [{kind, value}] — kind는 코드의 틀(train_self · scout · train_folk · fortify · read_book · watch · rest · strike_root — 원흉을 치러 감, 의뢰에 root 끝 조건이 있을 때만), value는 식(trust · lv)",
+ "_doc": "시간 슬롯에 넣는 일(PROGRESSION.md §6 · §9.1). slots: wiz(마법사 슬롯) | town(마을 슬롯) | both(둘 다), span: 드는 칸 수, cost: {gold(마법사 돈), budget(마을 예산)}, cond: 할 수 있는 조건(trust · fame · infamy), desc: 뷰가 보이는 설명(엔진은 읽지 않음), effect: [{kind, value}] — kind는 코드의 틀(train_self · scout · train_folk · fortify · read_book · watch · rest · strike_root — 원흉을 치러 감, 의뢰에 root 끝 조건이 있을 때만 · raze — 목표 마을을 치러 감, 부수기 의뢰일 때만), value는 식(trust · lv)",
  "actions": [
   {
    "id": "train_self",
@@ -123,6 +123,21 @@
    "effect": [
     {
      "kind": "rest",
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "id": "raid",
+   "name": "습격",
+   "desc": "목표 마을을 치러 간다 — 목표물을 부수면 의뢰가 끝난다(마법사가 마을을 비움)",
+   "slots": "wiz",
+   "span": 1,
+   "cost": {},
+   "cond": "1",
+   "effect": [
+    {
+     "kind": "raze",
      "value": "1"
     }
    ]

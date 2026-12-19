@@ -5,12 +5,12 @@ import { Rand } from '../0-base/rand.js';
 import { DT } from '../0-base/clock.js';
 import { round } from '../0-base/math.js';
 import { createEvents, emit, setTick, take } from '../0-base/events.js';
-import { createGrid, takeCells } from '../1-world/grid.js';
+import { createGrid, takeCells, houseOf, dmgCol } from '../1-world/grid.js';
 import { createActors, resetIntent, separate, integrate, sweepDead, collide } from '../1-world/actors.js';
 import { createPath, buildFlee } from '../1-world/path.js';
 import { createMissiles, stepBalls, stepArrows } from '../1-world/missiles.js';
 import { build, ENGINE_ONLY } from '../2-rules/content.js';
-import { isEnemy, spawnUnit } from '../2-rules/units.js';
+import { foe, hostile, spawnUnit } from '../2-rules/units.js';
 import { hurt } from '../2-rules/hit.js';
 import { stepStatus } from '../2-rules/status.js';
 import { createRelics } from '../2-rules/relics.js';
@@ -23,7 +23,8 @@ import { normalizeMeta, metaView, buyUpgrade, unlock, cycleLoadSpell, cycleLoadA
 import { toMap } from './mission.js';
 import { stepWave, nightEnd, newWorld, firstWave, nextWave, loseRun } from './night.js';
 import { ensureProgress, lobbyView, travelCmd, acceptCmd, buyCmd, learnCmd, assignCmd, unassignCmd, boardOpen, nextSlot, chooseCmd, abandonCmd } from './quest.js';
-import { progressView } from './progress.js';
+import { progressView, refresh } from './progress.js';
+import { blameBlock } from '../2-rules/blame.js';
 import { snapshot, restore, summaryOf, validSave } from './save.js';
 import { startOffense } from './day.js';
 import { offerList, takeOffer, boardPlace, boardRotate, boardLift, boardSell, shopNext } from './shop.js';
@@ -50,13 +51,13 @@ function step(G, dt) {
   stepStatus(G, dt);
   stepPlayer(G, dt);
   G.path.fleeT -= dt;
-  if (G.path.fleeT <= 0) { G.path.fleeT = R.ai.flee.every; if (G.A.list.some((e) => !e.dead && e.state === 'flee')) buildFlee(G.path, G.grid, G.A.list.filter((w) => isEnemy(w) && !w.dead), R.ai.flee); }
+  if (G.path.fleeT <= 0) { G.path.fleeT = R.ai.flee.every; if (G.A.list.some((e) => !e.dead && e.state === 'flee')) buildFlee(G.path, G.grid, G.A.list.filter((w) => hostile(G, { team: G.world.sides === 'raze' ? 'town' : 'ally' }, w) && !w.dead), R.ai.flee); }
   stepAI(G, dt);
   separate(G.A, G.player, R.wizard.push_give);
   integrate(G.A, G.grid, dt, R.actors);
   sweepDead(G.A, G.E, G.player, R.actors.vanish_after);
   stepBalls(G.M, G.grid, G.A, G.player, dt, R.missiles.ball, R.world.trees.height, (b, x, z, y) => explode(G, x, z, y, b.P));
-  stepArrows(G.M, G.grid, G.A, dt, R.missiles.arrow, isEnemy, (a, e) => arrowHit(G, a, e));
+  stepArrows(G.M, G.grid, G.A, dt, R.missiles.arrow, (e, a) => hostile(G, a.src, e), (a, e) => arrowHit(G, a, e));
   stepWave(G, dt);
 }
 
@@ -74,7 +75,7 @@ function actorView(e, G) {
 }
 function hudView(G) {
   const run = G.run; if (!run) return null;
-  let nv = 0, ne = 0; for (const e of G.A.list) if (!e.dead) { if (e.ai === 'villager') nv++; else if (isEnemy(e)) ne++; } ne += run.queue.length;
+  let nv = 0, ne = 0; for (const e of G.A.list) if (!e.dead) { if (e.ai === 'villager') nv++; else if (foe(G, e)) ne++; } ne += run.queue.length;
   const p = G.player;
   return { hp: p ? r3(p.hp) : 0, maxhp: p ? r3(p.maxhp) : 1, mana: r3(G.wiz.mana), maxMana: G.wiz.maxMana, nv, ne, purse: G.score.purse, wave: run.wave, waves: run.night ? run.night.waves.length : 0,
     mode: run.mode, day: run.day, days: run.M.days, mi: run.mi, castSeq: G.wiz.castSeq };
@@ -94,7 +95,7 @@ function screenView(G) {
   if (ph === 'win' || ph === 'lose') return { name: 'over', ...run.over };
   return { name: ph };
 }
-function worldView(G) { return { kind: G.world.kind, seq: G.world.seq, houses: G.world.kind === 'village' ? G.C.WORLD.houses : [] }; }
+function worldView(G) { const k = G.world.kind, v = { kind: k, seq: G.world.seq, houses: k === 'village' || k === 'raze' ? G.C.WORLD.houses : [] }; if (k === 'raze' && G.run) v.targets = [...G.run.M.targets]; return v; }
 
 function makeApi(G) {
   const R = () => G.run;
@@ -195,18 +196,19 @@ function snap(G) {
 
 /** 시험 · 장면용 명령(뷰의 메뉴에는 없다) */
 function debug(G, c) {
-  const run = G.run, killAll = () => { for (const e of G.A.list) if (isEnemy(e)) e.dead = true; if (run) run.queue = []; };
+  const run = G.run, killAll = () => { for (const e of G.A.list) if (foe(G, e)) e.dead = true; if (run) run.queue = []; };
   switch (c.op) {
     case 'shop': killAll(); if (c.purse != null) setPurse(G.score, c.purse); run.shopKind = 'prep'; run.freeLeft = -1; run.offers = c.offers ? c.offers.map((o) => ({ ...o })) : []; run.phase = 'shop'; G.dirty.screen = true; break;
     case 'gold': G.meta.gold = c.v; G.dirty.meta = true; G.dirty.screen = true; break;
-    case 'rep': G.meta.prog.rep.fame = c.fame ?? G.meta.prog.rep.fame; G.meta.prog.rep.infamy = c.infamy ?? G.meta.prog.rep.infamy; G.dirty.meta = true; G.dirty.screen = true; break;
+    case 'rep': G.meta.prog.rep.fame = c.fame ?? G.meta.prog.rep.fame; G.meta.prog.rep.infamy = c.infamy ?? G.meta.prog.rep.infamy; refresh(G.C, G.meta.prog); G.dirty.meta = true; G.dirty.screen = true; break;
+    case 'break_house': { const H = G.C.WORLD.houses[c.n]; for (let k = 0; k < G.grid.hgt.length; k++) if (houseOf(G.C.WORLD.houses, k) === c.n && G.grid.vtype[k] === H.mat && G.grid.hgt[k]) { dmgCol(G.grid, G.E, k, 99); if (c.blame) blameBlock(G, k, H.mat); } break; }
     case 'purse': setPurse(G.score, c.v); G.dirty.screen = true; break;
     // 틀: 시험 명령의 자리(마법사 옆 2 m, 0.6 m 간격, 1.5 m 앞) — 뷰의 메뉴에 없는 장면용 값
     case 'spawn_near': { const p = G.player; for (let i = 0; i < (c.n || 1); i++) { const a = spawnUnit(G, c.kind, p.x + 2 + i * 0.6, p.z + 1.5, null, true); if (c.hp) a.maxhp = a.hp = c.hp; } break; }
     case 'spawn': { const a = spawnUnit(G, c.kind, c.x, c.z, null, true); if (c.hp) a.maxhp = a.hp = c.hp; if (c.burn) a.st = { burn: c.burn, dps: c.dps || G.C.BURN.dps }; if (c.slow) a.slow = c.slow; if (c.collide) collide(G.grid, a); break; }
     case 'night_end': killAll(); run.wave = run.night.waves.length - 1; nightEnd(G); break;
     case 'hand_to_bag': handToBag(G.board); G.dirty.board = true; break;
-    case 'kill_enemies': for (const e of G.A.list) if (isEnemy(e)) { e.grow = 1; hurt(G, e, 9999, G.player, 0, 0, { kind: 'fire' }); } break;
+    case 'kill_enemies': for (const e of G.A.list) if (foe(G, e)) { e.grow = 1; hurt(G, e, 9999, G.player, 0, 0, { kind: 'fire' }); } break;
     case 'place': { const B = G.board, h = holdNew(B, c.type, c.key); h.lv = c.lv || 1; h.rot = c.rot || 0; if (!place(G.C, B, c.x, c.y)) { B.hand = null; emit(G.E, 'notice', { id: 'no_fit' }); } syncBoard(G); G.dirty.board = true; break; }
     case 'world': newWorld(G, c.kind); break;
     case 'offense': killAll(); startOffense(G); break;

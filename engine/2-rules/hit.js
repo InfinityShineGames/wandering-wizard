@@ -2,7 +2,8 @@
 // 사건: dmg(맞음 · 떠오르는 숫자) · reaction · relic · blast · die
 import { emit } from '../0-base/events.js';
 import { alive, dist } from '../1-world/actors.js';
-import { isEnemy, liveTownsfolk } from './units.js';
+import { isEnemy, foe, hostile, isPerson, liveTownsfolk } from './units.js';
+import { blamePerson } from './blame.js';
 import { findReaction, applyReaction } from './reactions.js';
 import { applyRelics } from './relics.js';
 import { countKill } from './score.js';
@@ -12,22 +13,22 @@ export function hurt(G, e, d, src, kx, kz, info) {
   const H = G.C.RULES.hit;
   if (!alive(e) || e.grow < H.min_grow) return;
   let mul = 1, blast = null;
-  if (src && src.team === 'player' && isEnemy(e) && G.inRun) {
+  if (src && src.team === 'player' && foe(G, e) && G.inRun) {
     if (info) { const r = calcHit(G, e, d, info); mul = r.d / Math.max(1e-6, d); d = r.d; blast = r.blast; } // 틀: 1e-6은 0으로 나누지 않게
     d *= G.wiz.power;
   }
   e.hp -= d; const kb = e.fixed ? 0 : e.boss ? H.boss_knock : 1; e.kvx += (kx || 0) * kb; e.kvz += (kz || 0) * kb;
-  emit(G.E, 'dmg', { id: e.id, x: e.x, z: e.z, v: d, mul, who: e === G.player ? 'wiz' : isEnemy(e) ? 'enemy' : 'ally', ...(info && info.tick && d < H.quiet_below ? { quiet: 1 } : {}) });
+  emit(G.E, 'dmg', { id: e.id, x: e.x, z: e.z, v: d, mul, who: e === G.player ? 'wiz' : foe(G, e) ? 'enemy' : 'ally', ...(info && info.tick && d < H.quiet_below ? { quiet: 1 } : {}) });
   if (info && alive(e)) {
     const S = G.C.SPELL_STATUS[info.status || info.kind], add = info.add || {};
     if ((S && S.burn) || add.burn) { const B = (S && S.burn) || G.C.BURN, st = e.st || (e.st = {}); st.burn = B.t; st.dps = B.dps; }
-    if (add.chill && isEnemy(e)) e.slow = Math.max(e.slow, G.C.RULES.status.chill_t);
+    if (add.chill && foe(G, e)) e.slow = Math.max(e.slow, G.C.RULES.status.chill_t);
   }
   if (blast) doBlast(G, blast);
   if (e === G.player) G.wiz.lastHurt = 0;
-  if (e.ai === 'villager' && src && isEnemy(src)) { e.think = 0; e.tgt = src; }
-  if (isEnemy(e) && src && !isEnemy(src) && dist(src, e) < H.retarget_d && G.rand.next() < H.retarget_p) e.tgt = src;
-  if (e.hp <= 0) die(G, e);
+  if (e.ai === 'villager' && src && hostile(G, e, src)) { e.think = 0; e.tgt = src; }
+  if (!isPerson(e) && e !== G.player && src && hostile(G, e, src) && dist(src, e) < H.retarget_d && G.rand.next() < H.retarget_p) e.tgt = src;
+  if (e.hp <= 0) { if (src === G.player && isPerson(e)) blamePerson(G, e); die(G, e); }
 }
 export function die(G, e) {
   e.dead = true; e.deadT = 0; e.label = ''; e.hp = 0;
@@ -52,7 +53,7 @@ export function calcHit(G, e, d, info) {
 /** 폭발 반응: 둘레의 다른 적에게 반응 없는 마법 피해 */
 export function doBlast(G, b) {
   emit(G.E, 'blast', { x: b.x, z: b.z, r: b.r, id: b.id });
-  for (const w of G.A.list) if (!w.dead && isEnemy(w) && w !== b.from && Math.hypot(w.x - b.x, w.z - b.z) < b.r + w.r) {
+  for (const w of G.A.list) if (!w.dead && foe(G, w) && w !== b.from && Math.hypot(w.x - b.x, w.z - b.z) < b.r + w.r) {
     const K = G.C.RULES.hit.blast_knock, d = Math.max(0.01, Math.hypot(w.x - b.x, w.z - b.z)); // 틀: 0.01은 0으로 나누지 않게
     hurt(G, w, b.dmg, G.player, (w.x - b.x) / d * K, (w.z - b.z) / d * K, { kind: b.id, noReact: true });
   }

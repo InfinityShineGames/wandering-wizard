@@ -1,19 +1,158 @@
 {
- "_doc": "의뢰 목록(개발자가 관리 — PROGRESSION.md §3.4). place: 장소, cond: 들어오는 조건(fame · infamy · tut · trust — trust는 그 마을의 신뢰도), goal: guard(지키기) | raze(부수기), power: 위협의 세기(의뢰마다 정함), wait: 들어와서 받기까지 기다려 주는 날 수, days: 받은 뒤 기한(날), tell: 공격 시각을 알려 주는가(1/0), ends: 끝 조건과 결과 [{on, result}] — on: root(원흉을 없앰) | survive(기한까지 버팀) | targets(목표물을 다 부숨), result: progress.results의 이름, repeat: 끝낸 뒤 다시 들어올 수 있는가, opens: 이 의뢰에서 열리는 일(없으면 모두), reward: 마법사 돈",
+ "_doc": "의뢰 목록(개발자가 관리 — PROGRESSION.md §3.4). place: 장소, cond: 들어오는 조건(fame · infamy · tut · trust — trust는 그 마을의 신뢰도), goal: guard(지키기) | raze(부수기), power: 위협의 세기(의뢰마다 정함), wait: 들어와서 받기까지 기다려 주는 날 수, days: 받은 뒤 기한(날), tell: 공격 시각을 알려 주는가(1/0), ends: 끝 조건과 결과 [{on, result}] — on: root(원흉을 없앰) | survive(기한까지 버팀) | targets(목표물을 다 부숨), result: progress.results의 이름, repeat: 끝낸 뒤 다시 들어올 수 있는가, opens: 이 의뢰에서 열리는 일(없으면 모두), reward: 마법사 돈 targets: 부수기 의뢰의 목표물 — 마을의 집 번호(data/world.json houses의 차례, 0부터). 집의 벽 블록이 progress.raze.broken 몫 넘게 부서지면 부서진 것",
  "requests": [
-  { "id": "tut_oak", "name": "참나무 마을의 첫 밤", "place": "oak", "cond": "1", "goal": "guard", "power": 1, "wait": 99, "days": 2, "tell": 1,
-    "ends": [{ "on": "survive", "result": "done" }], "repeat": 0, "opens": ["fortify", "train_self"], "reward": 30, "tutorial": 1 },
-  { "id": "reed_wolves", "name": "갈대밭의 늑대", "place": "reed", "cond": "tut", "goal": "guard", "power": 2, "wait": 6, "days": 4, "tell": 0,
-    "ends": [{ "on": "root", "result": "full" }, { "on": "survive", "result": "held" }], "repeat": 1, "reward": 60 },
-  { "id": "bridge_wolves", "name": "돌다리를 건너오는 무리", "place": "bridge", "cond": "tut", "goal": "guard", "power": 3, "wait": 6, "days": 4, "tell": 1,
-    "ends": [{ "on": "root", "result": "full" }, { "on": "survive", "result": "held" }], "repeat": 1, "reward": 80 },
-  { "id": "mushroom_boars", "name": "버섯밭의 멧돼지", "place": "mushroom", "cond": "tut", "goal": "guard", "power": 3, "wait": 6, "days": 4, "tell": 0,
-    "ends": [{ "on": "survive", "result": "done" }], "repeat": 1, "reward": 80 },
-  { "id": "fog_pack", "name": "안개 속의 무리", "place": "fog", "cond": "fame >= 30", "goal": "guard", "power": 5, "wait": 5, "days": 5, "tell": 0,
-    "ends": [{ "on": "root", "result": "full" }, { "on": "survive", "result": "held" }], "repeat": 1, "reward": 140 },
-  { "id": "fog_granary", "name": "영주의 곡물 창고", "place": "fog", "cond": "infamy >= 15", "goal": "raze", "power": 4, "wait": 4, "days": 1, "tell": 1,
-    "ends": [{ "on": "targets", "result": "full" }], "repeat": 1, "reward": 160 },
-  { "id": "frost_king", "name": "서리 마을의 늑대왕", "place": "frost", "cond": "fame >= 60", "goal": "guard", "power": 7, "wait": 5, "days": 5, "tell": 0,
-    "ends": [{ "on": "root", "result": "full" }], "repeat": 0, "reward": 260 }
+  {
+   "id": "tut_oak",
+   "name": "참나무 마을의 첫 밤",
+   "place": "oak",
+   "cond": "1",
+   "goal": "guard",
+   "power": 1,
+   "wait": 99,
+   "days": 2,
+   "tell": 1,
+   "ends": [
+    {
+     "on": "survive",
+     "result": "done"
+    }
+   ],
+   "repeat": 0,
+   "opens": [
+    "fortify",
+    "train_self"
+   ],
+   "reward": 30,
+   "tutorial": 1
+  },
+  {
+   "id": "reed_wolves",
+   "name": "갈대밭의 늑대",
+   "place": "reed",
+   "cond": "tut",
+   "goal": "guard",
+   "power": 2,
+   "wait": 6,
+   "days": 4,
+   "tell": 0,
+   "ends": [
+    {
+     "on": "root",
+     "result": "full"
+    },
+    {
+     "on": "survive",
+     "result": "held"
+    }
+   ],
+   "repeat": 1,
+   "reward": 60
+  },
+  {
+   "id": "bridge_wolves",
+   "name": "돌다리를 건너오는 무리",
+   "place": "bridge",
+   "cond": "tut",
+   "goal": "guard",
+   "power": 3,
+   "wait": 6,
+   "days": 4,
+   "tell": 1,
+   "ends": [
+    {
+     "on": "root",
+     "result": "full"
+    },
+    {
+     "on": "survive",
+     "result": "held"
+    }
+   ],
+   "repeat": 1,
+   "reward": 80
+  },
+  {
+   "id": "mushroom_boars",
+   "name": "버섯밭의 멧돼지",
+   "place": "mushroom",
+   "cond": "tut",
+   "goal": "guard",
+   "power": 3,
+   "wait": 6,
+   "days": 4,
+   "tell": 0,
+   "ends": [
+    {
+     "on": "survive",
+     "result": "done"
+    }
+   ],
+   "repeat": 1,
+   "reward": 80
+  },
+  {
+   "id": "fog_pack",
+   "name": "안개 속의 무리",
+   "place": "fog",
+   "cond": "fame >= 30",
+   "goal": "guard",
+   "power": 5,
+   "wait": 5,
+   "days": 5,
+   "tell": 0,
+   "ends": [
+    {
+     "on": "root",
+     "result": "full"
+    },
+    {
+     "on": "survive",
+     "result": "held"
+    }
+   ],
+   "repeat": 1,
+   "reward": 140
+  },
+  {
+   "id": "fog_granary",
+   "name": "영주의 곡물 창고",
+   "place": "fog",
+   "cond": "infamy >= 15",
+   "goal": "raze",
+   "power": 4,
+   "wait": 4,
+   "days": 1,
+   "tell": 1,
+   "ends": [
+    {
+     "on": "targets",
+     "result": "razed"
+    }
+   ],
+   "repeat": 1,
+   "reward": 160,
+   "targets": [
+    2
+   ]
+  },
+  {
+   "id": "frost_king",
+   "name": "서리 마을의 늑대왕",
+   "place": "frost",
+   "cond": "fame >= 60",
+   "goal": "guard",
+   "power": 7,
+   "wait": 5,
+   "days": 5,
+   "tell": 0,
+   "ends": [
+    {
+     "on": "root",
+     "result": "full"
+    }
+   ],
+   "repeat": 0,
+   "reward": 260
+  }
  ]
 }
