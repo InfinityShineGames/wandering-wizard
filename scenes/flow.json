@@ -32,8 +32,20 @@
  },
  "start": [
   {
-   "cmd": "start",
-   "mission": 0
+   "cmd": "accept",
+   "id": "tut_oak"
+  },
+  {
+   "cmd": "next_slot"
+  },
+  {
+   "cmd": "next_slot"
+  },
+  {
+   "cmd": "next_slot"
+  },
+  {
+   "cmd": "next_slot"
   },
   {
    "cmd": "debug",

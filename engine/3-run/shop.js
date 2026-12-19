@@ -45,9 +45,11 @@ export function boardPlace(G, x, y) {
 }
 export function boardRotate(G, uid) { const hand = !!G.board.hand, r = rotate(G.C, G.board, uid); if (r === false) emit(G.E, 'notice', { id: 'no_room' }); else if (r && !hand) syncBoard(G); G.dirty.board = true; }
 export function boardLift(G, uid) { if (lift(G.board, uid)) { syncBoard(G); G.dirty.board = true; } }
-export function boardSell(G, uid) { const hand = !!G.board.hand, v = sell(G.C, G.board, uid); if (v < 0) return; addPurse(G.score, v); if (!hand) syncBoard(G); G.dirty.board = true; G.dirty.screen = true; }
+export function boardSell(G, uid) { if (G.run.shopKind === 'prep') return; // 조각은 영구 — 판 고치기에서는 팔지 않는다
+ const hand = !!G.board.hand, v = sell(G.C, G.board, uid); if (v < 0) return; addPurse(G.score, v); if (!hand) syncBoard(G); G.dirty.board = true; G.dirty.screen = true; }
 /** 상점의 「다음」: 웨이브 상점이면 다음 웨이브, 낮이면 다음 날 밤 */
 export function shopNext(G) {
   const run = G.run; if (G.board.hand) return;
+  if (run.shopKind === 'prep') { setPhase(G, 'plan'); return; } // 판 고치기 → 의뢰 계획으로
   if (run.shopKind === 'wave') { setPhase(G, 'fight'); startWave(G, run.wave + 1); } else { run.day++; startNight(G); }
 }

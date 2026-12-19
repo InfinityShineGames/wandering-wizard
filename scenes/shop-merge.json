@@ -1,5 +1,5 @@
 {
- "why": "처음 기대값: 1단계 JS 엔진(2026-12-18, stage1)에서 뽑음 — 2단계 Rust 엔진이 맞출 기준",
+ "why": "비선형 진행(PROGRESSION.md): 의뢰를 받고 칸을 넘겨 첫 싸움에서 시작(start 명령 없앰), 웨이브 상점 이자 없음, 원흉 치기는 debug offense(2026-12-19)",
  "desc": "상점 합치기: 위력 젬을 사서 놓고 한 번 더 사면 2단계로 합쳐지고, 연발 룬은 손에 든 뒤 돌려 놓는다",
  "seed": 5,
  "meta": {
@@ -32,8 +32,20 @@
  },
  "start": [
   {
-   "cmd": "start",
-   "mission": 0
+   "cmd": "accept",
+   "id": "tut_oak"
+  },
+  {
+   "cmd": "next_slot"
+  },
+  {
+   "cmd": "next_slot"
+  },
+  {
+   "cmd": "next_slot"
+  },
+  {
+   "cmd": "next_slot"
   },
   {
    "cmd": "debug",
@@ -238,7 +250,7 @@
    "t": "observe",
    "tick": 0,
    "what": "full.screen.purse",
-   "value": 18
+   "value": 14
   },
   {
    "t": "observe",

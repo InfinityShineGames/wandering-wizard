@@ -6,6 +6,7 @@ import { snapshot } from '../engine/3-run/save.js';
 import { useSlot } from '../engine/2-rules/spells.js';
 import { DATA } from './rig.mjs';
 import { driver, WAIT } from './drive.mjs';
+import { accept, toFight, finish } from './quest.mjs';
 const META = { gold: 300, unl: { zap: true }, load: { spells: { n: null, e: 'zap', s: null, w: 'fire' }, ally: null, equip: { n: null, e: null, s: null, w: 'oakstaff' } } };
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const mk = (seed = 3, meta = META, run) => createGame(DATA, { seed, meta: clone(meta), run });
@@ -38,57 +39,55 @@ function same(g, save, script, why) {
 }
 const lastSave = (g) => { const o = g.takeRunSave(); assert.ok(o && o.save, '저장 자리 뒤에 저장이 나온다'); return o.save; };
 
-test('밤 시작에서 저장: 이어하면 첫 웨이브가 같은 때 열리고 같은 밤이 된다', () => {
-  const g = mk(); g.command({ cmd: 'start', mission: 0 }); const s = lastSave(g);
-  assert.equal(s.summary.phase, 'fight'); assert.equal(s.summary.wave, -1);
-  same(g, s, [['f', 70], ['f', 900]], '밤 시작');
+const slotAt = (G) => G.meta.prog.clock.day * 4 - 4 + G.meta.prog.clock.slot;
+test('싸움 시작에서 저장: 이어하면 첫 웨이브가 같은 때 열리고 같은 싸움이 된다', () => {
+  const g = mk(); accept(g, 'tut_oak'); toFight(g); const s = lastSave(g);
+  assert.equal(s.summary.phase, 'fight'); assert.equal(s.summary.wave, -1); assert.ok(s.state.prog.req.active, '의뢰의 진행이 저장에 있다');
+  same(g, s, [['f', 70], ['f', 900]], '싸움 시작');
 });
-test('웨이브 상점에서 산 뒤 저장: 산 것이 되돌아가지 않고, 다음 웨이브까지 같다', () => {
-  const g = mk(); g.command({ cmd: 'start', mission: 0 });
-  g.command({ cmd: 'debug', op: 'shop', purse: 50, offers: [{ type: 'gem', key: 'power', price: 4 }, { type: 'gem', key: 'power', price: 4 }] });
-  g.command({ cmd: 'offer', i: 0 }); const s = lastSave(g);
-  assert.equal(s.state.score.purse, g.state.score.purse, '산 뒤의 금화가 저장에 있다'); assert.equal(s.state.board.hand.key, 'power', '산 조각을 손에 든 채');
-  same(g, s, [['c', { cmd: 'board_place', x: 0, y: 2 }], ['c', { cmd: 'offer', i: 1 }], ['c', { cmd: 'shop_next' }], ['f', 600]], '상점');
+test('계획에서 일을 넣은 뒤 저장: 넣은 일 · 예산 · 세계 시계가 이어진다', () => {
+  const g = mk(); accept(g, 'tut_oak'); g.command({ cmd: 'assign', at: slotAt(g.state), id: 'fortify' }); const s = lastSave(g);
+  assert.equal(s.summary.phase, 'plan'); assert.equal(s.state.prog.plan.cells[slotAt(g.state)].town.id, 'fortify');
+  same(g, s, [['c', { cmd: 'next_slot' }], ['c', { cmd: 'next_slot' }], ['c', { cmd: 'next_slot' }], ['c', { cmd: 'next_slot' }], ['f', 300]], '계획');
 });
 test('웨이브 시작에서 저장: 앞 웨이브의 흔적(개체 · 칸)이 그대로 이어진다', () => {
-  const g = mk(5), d = driver(g); g.command({ cmd: 'start', mission: 0 }); d.frames(700);
-  g.command({ cmd: 'debug', op: 'shop', purse: 10 }); g.command({ cmd: 'shop_next' }); const s = lastSave(g);
-  assert.equal(s.summary.phase, 'fight'); assert.equal(s.summary.wave, 1);
-  same(g, s, [['f', 900]], '웨이브 시작');
+  const g = mk(5), d = driver(g); accept(g, 'tut_oak'); toFight(g); d.frames(700);
+  g.command({ cmd: 'debug', op: 'kill_enemies' }); g.state.run.queue = []; g.takeRunSave();
+  for (let i = 0; i < 200 && g.state.run.wave < 1; i++) d.frame(WAIT); const s = lastSave(g);
+  assert.equal(s.summary.phase, 'fight'); assert.equal(s.summary.wave, 1, '웨이브 시작이 저장 자리');
+  same(g, snapshot(g.state), [['f', 900]], '웨이브 시작'); // 웨이브는 늦은 일로 열려 같은 프레임에 틱이 이어지므로, 그 프레임 끝의 엔진 데이터로 비교
 });
-test('결과 화면 · 오펜스 시작에서 저장', () => {
-  const g = mk(5); g.command({ cmd: 'start', mission: 0 }); g.command({ cmd: 'debug', op: 'night_end' }); const s = lastSave(g);
-  assert.equal(s.summary.phase, 'dayend');
-  same(g, s, [['c', { cmd: 'relic_take', i: 0 }], ['c', { cmd: 'activity', id: 'offense' }], ['f', 500]], '결과');
-  const g2 = mk(5); g2.command({ cmd: 'start', mission: 0 }); g2.command({ cmd: 'debug', op: 'night_end' }); g2.command({ cmd: 'activity', id: 'offense' }); const s2 = lastSave(g2);
-  assert.equal(s2.summary.mode, 'offense');
-  same(g2, s2, [['f', 600]], '오펜스 시작');
+test('원흉 치기 시작에서 저장', () => {
+  const g = mk(5); accept(g, 'tut_oak'); finish(g); g.command({ cmd: 'to_map' }); g.command({ cmd: 'travel', to: 'reed' }); accept(g, 'reed_wolves');
+  g.command({ cmd: 'assign', at: slotAt(g.state), id: 'strike_root' }); g.command({ cmd: 'next_slot' }); const s = lastSave(g);
+  assert.equal(s.summary.mode, 'offense');
+  same(g, s, [['f', 600]], '원흉 치기 시작');
 });
 test('싸움 도중의 엔진 데이터 전부(날고 있는 화염구 · 늦은 일 · 쫓는 상대)도 되살아난다', () => {
-  const g = mk(7), d = driver(g), G = g.state; g.command({ cmd: 'start', mission: 0 }); d.frames(400);
+  const g = mk(7), d = driver(g), G = g.state; accept(g, 'tut_oak'); toFight(g); d.frames(400);
   useSlot(G, { x: G.player.x + 6, z: G.player.z + 1, k: 0, wall: false }, true, G.board.order.indexOf('fire')); d.frames(2);
   assert.ok(G.M.balls.length > 0, '화염구가 날고 있다');
   assert.ok(G.A.list.some((e) => e.tgt), '쫓는 상대가 있다');
   same(g, snapshot(G), [['f', 600]], '싸움 도중');
 });
 test('의뢰가 끝나면 저장을 지운다', () => {
-  const g = mk(); g.command({ cmd: 'start', mission: 0 }); lastSave(g); g.command({ cmd: 'debug', op: 'final_night' });
+  const g = mk(); accept(g, 'tut_oak'); lastSave(g); finish(g);
   assert.deepEqual(g.takeRunSave(), { clear: true }); assert.equal(g.state.saved, null);
 });
 test('메인으로 가면 마지막 저장이 남고, 로비의 meta에 요약이 뜬다', () => {
-  const g = mk(5), d = driver(g); g.command({ cmd: 'start', mission: 0 }); const s = lastSave(g); d.frames(700);
-  const mid = g.takeRunSave(); assert.ok(mid && mid.save && mid.save.summary.wave === 0, '싸움 중 저장 자리는 첫 웨이브 시작뿐');
+  const g = mk(5), d = driver(g); accept(g, 'tut_oak'); toFight(g); const s = lastSave(g); d.frames(700);
+  const mid = g.takeRunSave(); assert.ok(mid && mid.save && mid.save.summary.wave === 0, '싸움 중 저장 자리는 웨이브 시작');
   g.command({ cmd: 'to_map' }); const m = g.changed().meta;
-  assert.deepEqual(m.saved, { mi: 0, day: 1, days: s.summary.days, mode: 'defense', phase: 'fight', wave: 0 }, '마지막 저장 자리는 첫 웨이브 시작');
+  assert.deepEqual(m.saved, { mi: 'tut_oak', name: s.summary.name, day: s.summary.day, days: s.summary.days, mode: 'defense', phase: 'fight', wave: 0 }, '마지막 저장 자리는 첫 웨이브 시작');
 });
-test('포기: 이어하지 않고 의뢰 실패로 끝낸다(이번 판 금화는 받고, 저장은 지움)', () => {
-  const g = mk(5), d = driver(g); g.command({ cmd: 'start', mission: 0 }); d.frames(400); g.command({ cmd: 'debug', op: 'kill_enemies' }); d.frames(5);
-  g.command({ cmd: 'debug', op: 'shop', purse: 0 }); g.takeRunSave(); const gold = g.state.score.gold; assert.ok(gold > 0, `이번 판 금화 ${gold}`);
+test('포기: 이어하지 않고 의뢰를 버린다(이번 판 금화는 받고, 저장은 지움)', () => {
+  const g = mk(5), d = driver(g); accept(g, 'tut_oak'); toFight(g); d.frames(400); g.command({ cmd: 'debug', op: 'kill_enemies' }); d.frames(5);
+  g.command({ cmd: 'debug', op: 'night_end' }); g.takeRunSave(); const gold = g.state.score.gold; assert.ok(gold > 0, `이번 판 금화 ${gold}`);
   g.command({ cmd: 'to_map' }); const h = mk(1, g.state.meta, clone(g.state.saved)); const before = h.state.meta.gold;
   h.command({ cmd: 'abandon' }); assert.equal(h.state.run, null); assert.equal(h.state.meta.gold, before + gold); assert.deepEqual(h.takeRunSave(), { clear: true });
-  assert.equal(h.full().meta.saved, undefined);
+  assert.equal(h.state.meta.prog.req.active, null); assert.equal(h.full().meta.saved, undefined);
 });
 test('다른 엔진 · 다른 판의 저장은 없는 것으로 보고 지우게 한다', () => {
-  const g = mk(); g.command({ cmd: 'start', mission: 0 }); const s = lastSave(g);
+  const g = mk(); accept(g, 'tut_oak'); const s = lastSave(g);
   for (const bad of [{ ...s, v: 0 }, { ...s, engine: 'rust' }, { v: 1 }]) { const h = mk(1, META, clone(bad)); assert.equal(h.state.saved, null); assert.deepEqual(h.takeRunSave(), { clear: true }); }
 });

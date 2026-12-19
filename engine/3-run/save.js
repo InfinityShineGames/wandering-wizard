@@ -16,7 +16,7 @@ import { saveRun, loadRun } from './mission.js';
 export const SAVE_V = 1;
 export const SAVE_ENGINE = 'js';
 /** 로비의 이어하기 버튼에 쓰는 요약 */
-export const summaryOf = (run) => ({ mi: run.mi, day: run.day, days: run.M.days, mode: run.mode, phase: run.phase, wave: run.wave });
+export const summaryOf = (run) => ({ mi: run.mi, name: run.M.name, day: run.day, days: run.M.days, mode: run.mode, phase: run.phase, wave: run.wave });
 /** 저장할 값(판이 있을 때만 부른다) */
 export function snapshot(G) {
   const ref = actorRef(G.A);
@@ -27,6 +27,7 @@ export function snapshot(G) {
       grid: saveGrid(G.grid), actors: saveActors(G.A), missiles: saveMissiles(G.M, ref), path: savePath(G.path), player: G.player ? G.player.id : null,
       run: saveRun(G.run), board: saveBoard(G.board), relics: saveRelics(G.relics), score: saveScore(G.score), wiz: saveWiz(G.wiz), unit: { ...G.unit },
       ctl: saveControl(G.ctl), later: saveLater(G.later), timers: JSON.parse(JSON.stringify(G.timers)),
+      prog: JSON.parse(JSON.stringify(G.meta.prog)), // 의뢰의 진행(세계 시계 · 마을 · 계획): 판 안 저장이 기준
     },
   };
 }
@@ -37,6 +38,7 @@ export function restore(G, s) {
   loadGrid(G.grid, s.grid); const deref = loadActors(G.A, s.actors); loadMissiles(G.M, s.missiles, deref); loadPath(G.path, s.path); G.player = deref(s.player);
   G.run = loadRun(C, s.run); G.board = loadBoard(C, s.board, G.run.open); G.relics = loadRelics(s.relics); G.score = loadScore(s.score); G.wiz = loadWiz(s.wiz); G.unit = { ...s.unit };
   G.ctl = loadControl(s.ctl); G.later = loadLater(s.later); G.timers = JSON.parse(JSON.stringify(s.timers));
+  if (s.prog) G.meta.prog = JSON.parse(JSON.stringify(s.prog));
   G.inRun = true; G.userPause = false; G.departing = null; G.runDirty = false;
   G.dirty = { world: true, screen: true, board: true, meta: true };
 }

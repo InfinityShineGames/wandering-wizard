@@ -1,9 +1,10 @@
 {
- "_doc": "시간 슬롯에 넣는 일(PROGRESSION.md §6 · §9.1). slots: wiz(마법사 슬롯) | town(마을 슬롯) | both(둘 다), span: 드는 칸 수, cost: {gold(마법사 돈), budget(마을 예산)}, cond: 할 수 있는 조건(trust · fame · infamy), effect: [{kind, value}] — kind는 코드의 틀(train_self · scout · train_folk · fortify · read_book · watch · rest · strike_root — 원흉을 치러 감, 의뢰에 root 끝 조건이 있을 때만), value는 식(trust · lv)",
+ "_doc": "시간 슬롯에 넣는 일(PROGRESSION.md §6 · §9.1). slots: wiz(마법사 슬롯) | town(마을 슬롯) | both(둘 다), span: 드는 칸 수, cost: {gold(마법사 돈), budget(마을 예산)}, cond: 할 수 있는 조건(trust · fame · infamy), desc: 뷰가 보이는 설명(엔진은 읽지 않음), effect: [{kind, value}] — kind는 코드의 틀(train_self · scout · train_folk · fortify · read_book · watch · rest · strike_root — 원흉을 치러 감, 의뢰에 root 끝 조건이 있을 때만), value는 식(trust · lv)",
  "actions": [
   {
    "id": "train_self",
    "name": "스스로 훈련",
+   "desc": "장착한 마법의 숙련이 오른다(책 한계까지)",
    "slots": "wiz",
    "span": 1,
    "cost": {},
@@ -18,6 +19,7 @@
   {
    "id": "scout",
    "name": "탐색",
+   "desc": "마을 밖을 살핀다 — 공격이 언제 오는지 안다(마법사가 마을을 비움)",
    "slots": "wiz",
    "span": 1,
    "cost": {},
@@ -32,6 +34,7 @@
   {
    "id": "strike_root",
    "name": "원흉 치기",
+   "desc": "원흉을 치러 간다 — 이기면 의뢰가 끝난다(두 칸, 마법사가 마을을 비움)",
    "slots": "wiz",
    "span": 2,
    "cost": {},
@@ -46,6 +49,7 @@
   {
    "id": "train_folk",
    "name": "마을 사람 훈련시키기",
+   "desc": "마을 사람을 훈련한다 — 이 마을의 다음 의뢰에도 남는다",
    "slots": "both",
    "span": 1,
    "cost": {
@@ -62,6 +66,7 @@
   {
    "id": "fortify",
    "name": "목책 보강",
+   "desc": "목책을 세운다 — 이 마을의 다음 의뢰에도 남는다",
    "slots": "town",
    "span": 1,
    "cost": {
@@ -78,6 +83,7 @@
   {
    "id": "watch",
    "name": "파수꾼 세우기",
+   "desc": "파수를 세운다 — 공격 때와 소식을 안다",
    "slots": "town",
    "span": 1,
    "cost": {
@@ -94,6 +100,7 @@
   {
    "id": "read_book",
    "name": "마법서 읽기",
+   "desc": "가진 마법서를 읽는다 — 새 마법을 배우거나 숙련이 오른다",
    "slots": "wiz",
    "span": 1,
    "cost": {},
@@ -108,6 +115,7 @@
   {
    "id": "rest",
    "name": "쉬기",
+   "desc": "쉰다 — 체력을 모두 회복한다",
    "slots": "wiz",
    "span": 1,
    "cost": {},

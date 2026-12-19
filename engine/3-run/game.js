@@ -20,11 +20,13 @@ import { stepAI, arrowHit } from '../2-rules/ai.js';
 import { createControl, control as controlStep, stepPlayer, timeScale } from '../2-rules/control.js';
 import { boardView, handToBag, holdNew, place, MOD0 } from '../2-rules/board.js';
 import { normalizeMeta, metaView, buyUpgrade, unlock, cycleLoadSpell, cycleLoadAlly, cycleLoadEquip } from './meta.js';
-import { startRun, endRun, again, toMap } from './mission.js';
-import { stepWave, nightEnd, newWorld, firstWave } from './night.js';
+import { toMap } from './mission.js';
+import { stepWave, nightEnd, newWorld, firstWave, nextWave, loseRun } from './night.js';
+import { ensureProgress, lobbyView, travelCmd, acceptCmd, buyCmd, learnCmd, assignCmd, unassignCmd, boardOpen, nextSlot, chooseCmd, abandonCmd } from './quest.js';
+import { progressView } from './progress.js';
 import { snapshot, restore, summaryOf, validSave } from './save.js';
-import { offerPick, offerList, takeOffer, reroll, boardPlace, boardRotate, boardLift, boardSell, shopNext } from './shop.js';
-import { takeRelic, swapRelics, sellRelicAt, doActivity, train, wearFound, skipFound, nightPreview } from './day.js';
+import { startOffense } from './day.js';
+import { offerList, takeOffer, boardPlace, boardRotate, boardLift, boardSell, shopNext } from './shop.js';
 
 /** data: data/*.json(파일 이름 → JSON), opts: {seed, meta(저장된 판 밖 값), run(저장된 판 — docs/SAVE.md)} */
 export function createGame(data, opts = {}) {
@@ -37,6 +39,7 @@ export function createGame(data, opts = {}) {
     // 판 안 저장: runDirty(저장 자리를 지남) → 그 걸음 끝에 saved(마지막 저장)를 새로 찍고 savedOut('save' | 'clear')으로 진입점에 알린다
     runSerial: 0, runDirty: false, saved: validSave(opts.run) ? opts.run : null, savedOut: opts.run && !validSave(opts.run) ? 'clear' : null,
   };
+  ensureProgress(G);
   return makeApi(G);
 }
 
@@ -82,14 +85,12 @@ function runView(G) {
 }
 function screenView(G) {
   const run = G.run;
-  if (!run) return { name: 'map', departing: G.departing };
+  if (!run) return { name: 'map', lobby: lobbyView(G) };
   const ph = run.phase;
   if (ph === 'fight') return { name: 'fight' };
   if (ph === 'shop') return { name: 'shop', kind: run.shopKind, wave: run.wave + 1, day: run.day, purse: G.score.purse, rerollCost: run.rerollCost, freeLeft: run.freeLeft,
     offers: offerList(G).map((o) => (o.type === 'bagged' ? { type: 'bagged', uid: o.pc.uid } : { type: o.type, key: o.key, price: o.price, sold: !!o.sold })) };
-  if (ph === 'dayend') return { name: 'dayend', day: run.day, purse: G.score.purse, relOffer: run.relOffer.map((o) => ({ id: o.id, taken: !!o.taken })), relics: [...G.relics.list], preview: nightPreview(G) };
-  if (ph === 'pick') return { name: 'pick', cards: run.cards };
-  if (ph === 'found') return { name: 'found', id: run.foundId, msg: run.foundMsg || [] };
+  if (ph === 'plan' || ph === 'choice') return { name: ph, req: run.M, gold: G.meta.gold, prog: progressView(G.C, G.meta.prog, G.meta.relics || []) };
   if (ph === 'win' || ph === 'lose') return { name: 'over', ...run.over };
   return { name: ph };
 }
@@ -100,8 +101,16 @@ function makeApi(G) {
   const inPhase = (ph) => G.run && G.run.phase === ph;
   const COMMANDS = {
     pause: (c) => { G.userPause = !!c.on; },
-    depart: (c) => { if (!G.run) { G.departing = c.mission; G.dirty.screen = true; } },
-    start: (c) => { if (!G.run) { const mi = c.mission ?? G.departing; G.departing = null; startRun(G, mi); } },
+    travel: (c) => travelCmd(G, c.to),
+    accept: (c) => acceptCmd(G, c.id),
+    buy: (c) => buyCmd(G, c.i),
+    learn: (c) => learnCmd(G, c.i),
+    assign: (c) => assignCmd(G, c.at, c.id),
+    unassign: (c) => unassignCmd(G, c.at, c.who),
+    board_open: () => boardOpen(G),
+    next_slot: () => nextSlot(G),
+    choose: (c) => chooseCmd(G, c.back),
+    give_up: () => abandonCmd(G),
     to_map: () => { toMap(G); },
     meta_upgrade: (c) => { if (buyUpgrade(G.C, G.meta, c.id)) { G.saveDirty = true; emit(G.E, 'meta_bought', { id: c.id }); } G.dirty.meta = true; },
     meta_unlock: (c) => { if (unlock(G.C, G.meta, c.id)) { G.saveDirty = true; emit(G.E, 'meta_bought', { id: c.id }); } G.dirty.meta = true; },
@@ -109,22 +118,13 @@ function makeApi(G) {
     load_ally: () => { cycleLoadAlly(G.C, G.meta); G.saveDirty = true; G.dirty.meta = true; },
     load_equip: (c) => { cycleLoadEquip(G.C, G.meta, c.side); G.saveDirty = true; G.dirty.meta = true; },
     offer: (c) => { if (inPhase('shop')) takeOffer(G, c.i); },
-    reroll: () => { if (inPhase('shop')) reroll(G); },
     board_place: (c) => { if (inPhase('shop')) boardPlace(G, c.x, c.y); },
     board_rotate: (c) => { if (inPhase('shop')) boardRotate(G, c.uid); },
     board_lift: (c) => { if (inPhase('shop')) boardLift(G, c.uid); },
     board_sell: (c) => { if (inPhase('shop')) boardSell(G, c.uid); },
     shop_next: () => { if (inPhase('shop')) shopNext(G); },
-    relic_take: (c) => { if (inPhase('dayend')) takeRelic(G, c.i, c.slot); },
-    relic_swap: (c) => { if (inPhase('dayend')) swapRelics(G, c.i, c.j); },
-    relic_sell: (c) => { if (inPhase('dayend')) sellRelicAt(G, c.i); },
-    activity: (c) => { if (inPhase('dayend')) doActivity(G, c.id); },
-    train: (c) => { if (inPhase('pick')) train(G, c.i); },
-    found_wear: () => { if (inPhase('found')) wearFound(G); },
-    found_skip: () => { if (inPhase('found')) skipFound(G); },
-    again: () => { if (G.run && (G.run.phase === 'win' || G.run.phase === 'lose')) again(G); },
     resume: () => { if (!G.run && G.saved) restore(G, G.saved.state); },
-    abandon: () => { if (!G.run && G.saved) { restore(G, G.saved.state); endRun(G, false); toMap(G); } },
+    abandon: () => { if (!G.run && G.saved) { restore(G, G.saved.state); abandonCmd(G); toMap(G); } },
     debug: (c) => debug(G, c),
   };
   return {
@@ -139,7 +139,7 @@ function makeApi(G) {
     /** 현실 시간 dt마다(멈춰도) — 늦게 일어날 일(첫 웨이브 · 쓰러진 뒤 끝) */
     realTime(dt) {
       for (let i = G.timers.length - 1; i >= 0; i--) { const t = G.timers[i]; t.t -= dt; if (t.t <= 0) { G.timers.splice(i, 1); TIMERS[t.kind](G, t); } }
-      if (G.wizDown > 0) { G.wizDown -= dt; if (G.wizDown <= 0) { G.wizDown = 0; endRun(G, false); } }
+      if (G.wizDown > 0) { G.wizDown -= dt; if (G.wizDown <= 0) { G.wizDown = 0; loseRun(G); } }
       saveIfDirty(G);
     },
     /** 세계가 흐르는가(싸움 중이고 멈춤 창이 없음) */
@@ -176,14 +176,14 @@ function makeApi(G) {
   };
 }
 /** 늦은 일(현실 시간): 종류 → 일 */
-const TIMERS = { first_wave: firstWave };
+const TIMERS = { first_wave: firstWave, next_wave: nextWave };
 /** 저장 자리를 지났으면 그 걸음 끝의 엔진 데이터를 마지막 저장으로 찍는다(판이 끝난 뒤는 찍지 않는다 — endRun이 지움) */
 function saveIfDirty(G) {
   if (!G.runDirty) return; G.runDirty = false;
   if (G.run && G.run.phase !== 'win' && G.run.phase !== 'lose') { G.saved = snapshot(G); G.savedOut = 'save'; }
 }
 /** meta 메시지: 판 밖 요약, 로비(판 없음)에서 저장된 판이 있으면 그 요약(saved) */
-function metaMsg(G) { const m = metaView(G.C, G.meta); if (!G.run && G.saved) m.saved = { ...G.saved.summary }; return m; }
+function metaMsg(G) { const m = metaView(G.C, G.meta); m.lobby = lobbyView(G); if (!G.run && G.saved) m.saved = { ...G.saved.summary }; return m; }
 /** full 메시지의 content: 읽은 데이터 그대로, 엔진만 읽는 파일(규칙 수치)은 뺀다 */
 function viewContent(data) { return Object.fromEntries(Object.entries(data).filter(([f]) => !ENGINE_ONLY.includes(f))); }
 function cellsAll(G) { G.grid.all = true; return takeCells(G.grid).cells; }
@@ -197,17 +197,19 @@ function snap(G) {
 function debug(G, c) {
   const run = G.run, killAll = () => { for (const e of G.A.list) if (isEnemy(e)) e.dead = true; if (run) run.queue = []; };
   switch (c.op) {
-    case 'shop': killAll(); if (c.purse != null) setPurse(G.score, c.purse); offerPick(G); if (c.offers) run.offers = c.offers.map((o) => ({ ...o })); G.dirty.screen = true; break;
+    case 'shop': killAll(); if (c.purse != null) setPurse(G.score, c.purse); run.shopKind = 'prep'; run.freeLeft = -1; run.offers = c.offers ? c.offers.map((o) => ({ ...o })) : []; run.phase = 'shop'; G.dirty.screen = true; break;
+    case 'gold': G.meta.gold = c.v; G.dirty.meta = true; G.dirty.screen = true; break;
+    case 'rep': G.meta.prog.rep.fame = c.fame ?? G.meta.prog.rep.fame; G.meta.prog.rep.infamy = c.infamy ?? G.meta.prog.rep.infamy; G.dirty.meta = true; G.dirty.screen = true; break;
     case 'purse': setPurse(G.score, c.v); G.dirty.screen = true; break;
     // 틀: 시험 명령의 자리(마법사 옆 2 m, 0.6 m 간격, 1.5 m 앞) — 뷰의 메뉴에 없는 장면용 값
     case 'spawn_near': { const p = G.player; for (let i = 0; i < (c.n || 1); i++) { const a = spawnUnit(G, c.kind, p.x + 2 + i * 0.6, p.z + 1.5, null, true); if (c.hp) a.maxhp = a.hp = c.hp; } break; }
     case 'spawn': { const a = spawnUnit(G, c.kind, c.x, c.z, null, true); if (c.hp) a.maxhp = a.hp = c.hp; if (c.burn) a.st = { burn: c.burn, dps: c.dps || G.C.BURN.dps }; if (c.slow) a.slow = c.slow; if (c.collide) collide(G.grid, a); break; }
     case 'night_end': killAll(); run.wave = run.night.waves.length - 1; nightEnd(G); break;
-    case 'final_night': run.day = run.M.days; killAll(); run.wave = run.night.waves.length - 1; nightEnd(G); break;
     case 'hand_to_bag': handToBag(G.board); G.dirty.board = true; break;
     case 'kill_enemies': for (const e of G.A.list) if (isEnemy(e)) { e.grow = 1; hurt(G, e, 9999, G.player, 0, 0, { kind: 'fire' }); } break;
     case 'place': { const B = G.board, h = holdNew(B, c.type, c.key); h.lv = c.lv || 1; h.rot = c.rot || 0; if (!place(G.C, B, c.x, c.y)) { B.hand = null; emit(G.E, 'notice', { id: 'no_fit' }); } syncBoard(G); G.dirty.board = true; break; }
     case 'world': newWorld(G, c.kind); break;
+    case 'offense': killAll(); startOffense(G); break;
     default: emit(G.E, 'notice', { id: 'debug_unknown', op: c.op });
   }
 }

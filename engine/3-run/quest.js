@@ -1,0 +1,120 @@
+// 의뢰 흐름 — 진행(progress.js)과 싸움 엔진(night · mission)을 잇는다(PROGRESSION.md §2).
+//   로비: 이동(travel) · 의뢰 받기(accept) · 상점 마을에서 사기(buy) · 학교에서 배우기(learn)
+//   의뢰 안: 'plan'(칸마다 일 넣기) → next_slot → (공격 칸이면 'fight' 또는 'choice') → 다시 'plan' → 끝 조건이면 'win' | 'lose'
+//   판(룬 · 젬)은 싸움 밖이면 언제든 시간 없이 고친다(board_open → 'shop'(prep) → shop_next로 'plan').
+import { emit } from '../0-base/events.js';
+import { Rand } from '../0-base/rand.js';
+import { syncBoard } from '../2-rules/spells.js';
+import { liveTownsfolk } from '../2-rules/units.js';
+import { createProgress, travel, acceptRequest, assignAction, startSlot, chooseReturn, fightOutcome, endSlot, reachEnd, abandonRequest, failActive, passSlots, progressView } from './progress.js';
+import { unassign } from './schedule.js';
+import { nowOf } from './worldclock.js';
+import { trustOf } from './villages.js';
+import { startRun, endRun } from './mission.js';
+import { setPhase, startNight } from './night.js';
+import { startOffense } from './day.js';
+import { openBoard } from './shop.js';
+
+const P = (G) => G.meta.prog;
+const env = (G) => { const S = P(G); return { fame: S.rep.fame, infamy: S.rep.infamy, trust: S.villages[S.at] ? trustOf(S.villages, S.at) : 0 }; };
+/** 진행의 씨앗 난수: 판 밖 저장에 담기도록 meta에 상태를 둔다 */
+function rnd(G) { const S = P(G); const r = new Rand(1); r.s = S.seed >>> 0; return { next() { const v = r.next(); S.seed = r.s; return v; } }; }
+const progChanged = (G) => { G.saveDirty = true; G.dirty.meta = true; G.dirty.screen = true; };
+
+export function ensureProgress(G) { if (!G.meta.prog) G.meta.prog = createProgress(G.C); if (G.meta.prog.seed == null) G.meta.prog.seed = 12345; }
+export function lobbyView(G) {
+  const C = G.C, S = P(G), v = progressView(C, S, G.meta.relics || []), O = C.PROG.OFFERS[S.at], e = env(G);
+  v.kind = C.PROG.PLACES[S.at].kind;
+  if (O) v.offers = { sell: O.sell.map((s, i) => ({ i, type: s.type, key: s.key, price: s.price, ok: !!s.cond(e), owned: owned(G, s) })), teach: O.teach.map((t, i) => ({ i, spell: t.spell, price: t.price, span: t.span, cap: t.cap, ok: !!t.cond(e), mastery: (G.meta.mastery || {})[t.spell] || 0 })) };
+  return v;
+}
+function owned(G, s) { const m = G.meta; if (s.type === 'equip') return m.equip.includes(s.key); if (s.type === 'book') return !!(m.books || {})[s.key]; return false; }
+
+// ---------- 로비 ----------
+export function travelCmd(G, to) { if (G.run) return; const n = travel(G.C, P(G), to); if (n < 0) { emit(G.E, 'notice', { id: 'cant_go' }); return; } emit(G.E, 'traveled', { to, slots: n }); progChanged(G); }
+export function acceptCmd(G, id) {
+  if (G.run) return; const C = G.C, S = P(G);
+  if (!acceptRequest(C, S, id, rnd(G))) { emit(G.E, 'notice', { id: 'cant_accept' }); return; }
+  const Q = C.PROG.REQUESTS[id], v = S.villages[Q.place];
+  startRun(G, { id, name: Q.name, lv: Q.power, days: Q.days, villagers: C.PROG.FOLK + (v.grown.folk || 0), boar: Q.power >= 3, reward: Q.reward, goal: Q.goal });
+  progChanged(G); setPhase(G, 'plan');
+}
+export function buyCmd(G, i) {
+  if (G.run) return; const C = G.C, S = P(G), O = C.PROG.OFFERS[S.at], s = O && O.sell[i], m = G.meta; if (!s || !s.cond(env(G)) || owned(G, s) || m.gold < s.price) return;
+  m.gold -= s.price;
+  if (s.type === 'equip') m.equip.push(s.key); else if (s.type === 'book') m.books[s.key] = true; else m.pieces.push({ type: s.type, key: s.key, lv: 1 });
+  emit(G.E, 'bought', { type: s.type, key: s.key }); progChanged(G);
+}
+export function learnCmd(G, i) {
+  if (G.run) return; const C = G.C, S = P(G), O = C.PROG.OFFERS[S.at], t = O && O.teach[i], m = G.meta; if (!t || !t.cond(env(G)) || m.gold < t.price) return;
+  const now = m.mastery[t.spell] || 0; if (m.unl[t.spell] && now >= t.cap) return;
+  m.gold -= t.price; passSlots(C, S, t.span); m.unl[t.spell] = true; m.mastery[t.spell] = Math.min(t.cap, now + 1);
+  emit(G.E, 'learned', { spell: t.spell, mastery: m.mastery[t.spell] }); progChanged(G);
+}
+
+// ---------- 의뢰 안 ----------
+const inPlan = (G) => G.run && G.run.phase === 'plan';
+export function assignCmd(G, at, id) {
+  if (!inPlan(G)) return; const r = assignAction(G.C, P(G), at, id, { gold: G.meta.gold });
+  if (r.why) { emit(G.E, 'notice', { id: 'cant_assign', why: r.why }); return; }
+  G.meta.gold -= r.gold; progChanged(G);
+}
+export function unassignCmd(G, at, who) { if (!inPlan(G)) return; if (unassign(G.C, P(G).plan, at, who)) progChanged(G); }
+export function boardOpen(G) { if (!inPlan(G)) return; const run = G.run; run.shopKind = 'prep'; run.freeLeft = -1; run.offers = []; setPhase(G, 'shop'); openBoard(G); }
+/** 칸 하나를 진행한다 */
+export function nextSlot(G) {
+  if (!inPlan(G)) return; const C = G.C, S = P(G), run = G.run;
+  const r = startSlot(C, S, G.meta.relics || []);
+  for (const e of r.effects) wizardEffect(G, e);
+  progChanged(G);
+  if (run.phase !== 'plan') return; // 원흉 치기로 싸움이 시작됨
+  if (r.attack === 'wizard') { fightNow(G); return; }
+  if (r.attack === 'choice') { setPhase(G, 'choice'); emit(G.E, 'notice', { id: 'news' }); return; }
+  if (r.attack === 'alone') emit(G.E, 'alone', { ...r.alone });
+  finishSlot(G);
+}
+export function chooseCmd(G, back) {
+  if (!G.run || G.run.phase !== 'choice') return; const r = chooseReturn(G.C, P(G), !!back); if (!r) return;
+  progChanged(G);
+  if (r.attack === 'wizard') { setPhase(G, 'plan'); fightNow(G); return; }
+  emit(G.E, 'alone', { ...r.alone }); setPhase(G, 'plan'); finishSlot(G);
+}
+function fightNow(G) {
+  const run = G.run, S = P(G), a = S.req.active;
+  const v = S.villages[G.C.PROG.REQUESTS[a.id].place]; run.day = S.clock.day - a.start + 1;
+  run.villagers = Math.max(1, G.C.PROG.FOLK + (v.grown.folk || 0) - (v.damage.folk || 0));
+  run.before = run.villagers; startNight(G);
+}
+/** 싸움 엔진의 밤이 끝났을 때(night.js의 nightEnd가 부른다) */
+export function afterFight(G) {
+  const run = G.run; run.hp = G.player.hp; const lost = Math.max(0, (run.before || 0) - liveTownsfolk(G));
+  fightOutcome(G.C, P(G), lost, 0); progChanged(G); setPhase(G, 'plan'); emit(G.E, 'fight_over', { lost }); finishSlot(G);
+}
+/** 원흉을 쓰러뜨렸을 때(오펜스 굴을 무너뜨림) */
+export function afterRoot(G) {
+  const run = G.run; run.hp = G.player.hp; const r = reachEnd(G.C, P(G), 'root'); progChanged(G);
+  if (r) { endRun(G, true, r); return; }
+  setPhase(G, 'plan'); finishSlot(G);
+}
+/** 싸움에서 졌을 때(마법사가 쓰러짐 · 마을 사람이 다 쓰러짐): 의뢰 실패 */
+export function failRequest(G) { const r = failActive(G.C, P(G)); progChanged(G); return r; }
+function finishSlot(G) {
+  const r = endSlot(G.C, P(G)); progChanged(G);
+  if (r) endRun(G, !!G.C.PROG.RESULTS[r.result].ok, r);
+}
+export function abandonCmd(G) { if (!G.run || !P(G).req.active) return; abandonRequest(G.C, P(G)); progChanged(G); endRun(G, false, { result: 'abandoned', gold: 0 }); }
+
+/** 마법사 쪽 일 효과(진행이 돌려준 것) */
+function wizardEffect(G, e) {
+  const C = G.C, m = G.meta, cap = C.PROG.SPELLS.book_cap, run = G.run;
+  if (e.kind === 'rest') { run.hp = null; return; }
+  if (e.kind === 'train_self') { for (const id of G.board.order) if ((m.mastery[id] || 0) < cap) { m.mastery[id] = (m.mastery[id] || 0) + 1; G.board.levels[id] = 1 + m.mastery[id]; } syncBoard(G); G.dirty.board = true; return; }
+  if (e.kind === 'read_book') {
+    const books = Object.keys(m.books || {}); const learn = books.find((id) => C.SPELLS[id].unlock && !m.unl[id]);
+    if (learn) { m.unl[learn] = true; emit(G.E, 'learned', { spell: learn, mastery: m.mastery[learn] || 0 }); return; }
+    const up = books.find((id) => (m.mastery[id] || 0) < cap); if (up) { m.mastery[up] = Math.min(cap, (m.mastery[up] || 0) + C.PROG.SPELLS.book_step); if (G.board.levels[up]) { G.board.levels[up] = 1 + m.mastery[up]; syncBoard(G); G.dirty.board = true; } emit(G.E, 'learned', { spell: up, mastery: m.mastery[up] }); }
+    return;
+  }
+  if (e.kind === 'strike_root') { startOffense(G); }
+}
+export const nowSlot = (G) => nowOf(G.C, P(G).clock);

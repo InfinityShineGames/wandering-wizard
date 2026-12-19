@@ -10,7 +10,7 @@ import { DATA } from './rig.mjs';
 const EXPECT = {
   upgrade_formula: [{ '마법사 최대 체력': 130 }, { '마법사 최대 체력': 180 }],
   fireball_speed: [{ '화염구가 날아간 틱 수': 29 }, { '화염구가 날아간 틱 수': 75 }],
-  offense_equip: [{ '오펜스를 이긴 뒤 화면': 'found', '떨어진 장비': 'emberstaff' }, { '오펜스를 이긴 뒤 화면': 'shop', '떨어진 장비': '없음' }],
+  offense_equip: [{ '오펜스를 이긴 뒤 화면': 'plan', '떨어진 장비': 'irongauntlet' }, { '오펜스를 이긴 뒤 화면': 'plan', '떨어진 장비': '없음' }],
   tree_count: [{ '마을의 나무 수': 74 }, { '마을의 나무 수': 10 }],
   body_open: [{ '판의 몸 칸 수': 12 }, { '판의 몸 칸 수': 16 }],
 };

@@ -17,7 +17,8 @@ export function applyChanges(data, changes) {
   return d;
 }
 
-const START = [cmd({ cmd: 'hello' }), cmd({ cmd: 'depart', mission: 0 }), cmd({ cmd: 'start' })];
+// 시작: 튜토리얼 의뢰를 받고 칸을 넘겨 첫 싸움까지(공격 칸은 진행의 씨앗으로 정해져 판 씨앗과 무관 — 싸움이 시작된 뒤의 next_slot은 무시된다)
+const START = [cmd({ cmd: 'hello' }), cmd({ cmd: 'accept', id: 'tut_oak' }), ...[0, 1, 2, 3].map(() => cmd({ cmd: 'next_slot' }))];
 const ONLY_FIRE = { spells: { n: null, e: null, s: null, w: 'fire' }, ally: null, equip: { n: null, e: null, s: null, w: 'oakstaff' } };
 /** 화염구 한 번(장착이 화염구 하나라 고른 번호 0) */
 const FIRE0 = 0;
@@ -50,7 +51,7 @@ export const VARIANTS = [
     what: '오펜스 장비 확률: offense.equip_p 0.6 → 0 (시작 장비 말고도 가진 장비가 있어 「늘 떨어짐」이 걸리지 않음)',
     changes: [{ file: 'rules', path: ['offense', 'equip_p'], value: 0 }],
     seed: 2, meta: { gold: 0, lv: {}, unl: {}, equip: ['oakstaff', 'stormglove'], load: ONLY_FIRE },
-    steps: [...START, ...frames(10), dbg({ op: 'night_end' }), cmd({ cmd: 'activity', id: 'offense' }), ...frames(30), dbg({ op: 'kill_enemies' }), ...frames(5)],
+    steps: [...START, ...frames(10), dbg({ op: 'offense' }), ...frames(30), dbg({ op: 'kill_enemies' }), ...frames(5)],
     observe: (R) => ({ '오펜스를 이긴 뒤 화면': R.G.run.phase, '떨어진 장비': R.G.run.found.join(',') || '없음' }),
   },
   {

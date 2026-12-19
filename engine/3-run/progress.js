@@ -45,7 +45,9 @@ export function endSlot(C, S) {
 /** 끝 조건(root · targets)이 채워졌다 */
 export function reachEnd(C, S, on) { const r = endOn(C, S, on); if (!r) return null; return { result: r, gold: finishRequest(C, S, r) }; }
 /** 의뢰를 버린다 */
-export function abandonRequest(C, S) { if (!S.req.active) return 0; return finishRequest(C, S, 'abandoned'); }
+export function abandonRequest(C, S) { if (!S.req.active) return 0; S.req.active.pending = null; return finishRequest(C, S, 'abandoned'); }
+/** 의뢰 실패(싸움에서 짐) */
+export function failActive(C, S) { if (!S.req.active) return 0; S.req.active.pending = null; return finishRequest(C, S, 'failed'); }
 /** 진행 중인 의뢰를 결과(progress.results의 이름)로 끝낸다. 마법사 돈 보상을 돌려준다 */
 export function finishRequest(C, S, result) {
   const Q = finish(C, S.req, result); if (!Q) return 0;

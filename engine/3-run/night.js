@@ -7,10 +7,10 @@ import { clearMissiles } from '../1-world/missiles.js';
 import { spawnUnit, spawnAlly, isEnemy, liveTownsfolk, PLAYER } from '../2-rules/units.js';
 import { fillMana } from '../2-rules/spells.js';
 import { startWaveCount } from '../2-rules/score.js';
+import { afterFight, failRequest } from './quest.js';
 import { endRun } from './mission.js';
 import { roll } from '../2-rules/content.js';
-import { offerPick } from './shop.js';
-import { showDayEnd, offenseWon } from './day.js';
+import { offenseWon } from './day.js';
 
 /** 새 세계: village(의뢰 마을) | den(집 없는 숲에 늑대 굴). 마법사 체력은 런 동안 이어진다 */
 export function newWorld(G, kind) {
@@ -56,15 +56,15 @@ export function stepWave(G, dt) {
   if (run.queue.length) {
     run.spawnT -= dt;
     if (run.spawnT <= 0) { run.spawnT = roll(G.rand, G.C.RULES.night.spawn_every); const [type, side] = run.queue.shift(), [x, z] = edgeSpot(G, side), e = spawnUnit(G, type, x, z); collide(G.grid, e); if (e.boss) emit(G.E, 'notice', { id: 'boss', kind: type }); }
-  } else if (!anyEnemy()) { if (run.wave + 1 >= run.night.waves.length) nightEnd(G); else offerPick(G); return; }
-  if (!G.A.list.some((e) => !e.dead && e.ai === 'villager')) endRun(G, false);
+  } else if (!anyEnemy()) { if (run.wave + 1 >= run.night.waves.length) nightEnd(G); else if (!run.nextWaveT) { run.nextWaveT = 1; G.timers.push({ t: G.C.RULES.night.first_wave, kind: 'next_wave', serial: run.serial, night: run.nightSeq, wave: run.wave }); } return; }
+  if (!G.A.list.some((e) => !e.dead && e.ai === 'villager')) loseRun(G);
 }
-/** 밤을 지켜냄 → 결과 화면. 마지막 날이면 의뢰 끝 */
-export function nightEnd(G) {
-  const run = G.run; run.hp = G.player.hp; run.villagers = liveTownsfolk(G);
-  if (run.day >= run.M.days) { endRun(G, true); return; }
-  showDayEnd(G);
-}
+/** 싸움을 지켜냄 → 의뢰의 다음 칸(quest.afterFight) */
+export function nightEnd(G) { const run = G.run; run.hp = G.player.hp; run.nextWaveT = 0; afterFight(G); }
+/** 싸움에서 짐(마법사가 쓰러짐 · 마을 사람이 다 쓰러짐) → 의뢰 실패 */
+export function loseRun(G) { const gold = failRequest(G); endRun(G, false, { result: 'failed', gold }); }
+/** 늦은 일 「다음 웨이브」(웨이브 상점이 없어진 자리 — 웨이브 사이 잠깐 쉰다) */
+export function nextWave(G, t) { const run = G.run; if (run && run.serial === t.serial && run.nightSeq === t.night && run.wave === t.wave && run.phase === 'fight') { run.nextWaveT = 0; startWave(G, t.wave + 1); } }
 /** 화면 단계를 바꾼다. 싸움으로 들어올 때만 멈춤 창 상태를 푼다(이미 싸우는 중이면 그대로 — 하는 법 창을 연 채 첫 웨이브가 열려도 멈춰 있게) */
 export function setPhase(G, ph) { if (ph === 'fight' && G.run.phase !== 'fight') G.userPause = false; G.run.phase = ph; G.dirty.screen = true; G.runDirty = true; }
 /** 늦은 일 「첫 웨이브」: 같은 판 · 같은 밤 계획이고 아직 웨이브 전이면(데이터 꼴 — 판 안 저장에 담긴다) */

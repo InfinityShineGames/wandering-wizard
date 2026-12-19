@@ -1,5 +1,5 @@
 {
- "why": "새 장면(2026-12-19): 수환님 결정 B — 마나 줄임이 대지의 세우기 · 부수기에도 걸린다. 절약 젬으로 돌 하나 3 → 2, 세 개 세운 뒤 마나 95.3(예전 규칙이면 92.3)",
+ "why": "비선형 진행(PROGRESSION.md): 의뢰를 받고 칸을 넘겨 첫 싸움에서 시작(start 명령 없앰), 웨이브 상점 이자 없음, 원흉 치기는 debug offense(2026-12-19)",
  "desc": "대지 + 절약 젬: 마나 줄임이 대지의 세우기에도 걸린다(돌 하나 3 → round(3×0.75)=2) — 수환님 결정 B(2026-12-19)",
  "seed": 3,
  "meta": {
@@ -30,8 +30,20 @@
  },
  "start": [
   {
-   "cmd": "start",
-   "mission": 0
+   "cmd": "accept",
+   "id": "tut_oak"
+  },
+  {
+   "cmd": "next_slot"
+  },
+  {
+   "cmd": "next_slot"
+  },
+  {
+   "cmd": "next_slot"
+  },
+  {
+   "cmd": "next_slot"
   },
   {
    "cmd": "debug",
@@ -199,7 +211,7 @@
   {
    "t": "run_start",
    "tick": 0,
-   "mission": 0
+   "mission": "tut_oak"
   },
   {
    "t": "spawn",

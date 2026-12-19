@@ -2,13 +2,16 @@
 // 저장할 모양만 정한다. 실제로 저장소에 쓰는 것은 host(1단계: localStorage 'wolfwiz-meta-v1')다.
 import { SIDE_KEYS, createBoard, buildBoard } from '../2-rules/board.js';
 import { levelsEnv } from '../2-rules/content.js';
+import { createProgress } from './progress.js';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 /** 저장된 값(없거나 깨졌으면 {})을 받아 빈 칸을 처음 값으로 채운다 */
 export function normalizeMeta(C, raw) {
   // 틀: 빈 저장(금화 0 · 강화 없음 · 해금 없음 · 끝낸 의뢰 0)
-  const m = Object.assign({ gold: 0, lv: {}, unl: {}, done: 0, equip: [...C.START_EQUIP], load: null }, raw && typeof raw === 'object' ? raw : {});
+  // 틀: 빈 저장(금화 0 · 강화 없음 · 해금 없음 · 끝낸 의뢰 0). 진행(prog) · 가진 조각(pieces) · 마법서(books) · 숙련(mastery) · 유물(relics)은 영구 성장(PROGRESSION.md §7)
+  const m = Object.assign({ gold: 0, lv: {}, unl: {}, done: 0, equip: [...C.START_EQUIP], load: null, prog: null, pieces: [], books: {}, mastery: {}, relics: [] }, raw && typeof raw === 'object' ? raw : {});
   if (!m.load) m.load = clone({ ally: null, ...C.START_LOAD });
+  if (!m.prog) { m.prog = createProgress(C); m.prog.seed = 12345; }
   return m;
 }
 /** 강화로 더 열린 몸 칸 수(data/rules.json board.open) */
@@ -18,13 +21,13 @@ export const knownAllies = (C, m) => Object.keys(C.ALLIES).filter((id) => C.ALLI
 export const missions = (C) => C.CHAPTERS[0].missions;
 export function canBuy(C, m) {
   for (const u of C.META) { const l = m.lv[u.id] || 0; if (l < u.max && m.gold >= u.cost(l)) return true; }
-  for (const [id, s] of [...Object.entries(C.SPELLS), ...Object.entries(C.ALLIES)]) if (s.unlock && !m.unl[id] && m.gold >= s.unlock) return true;
+  for (const [id, s] of Object.entries(C.ALLIES)) if (s.unlock && !m.unl[id] && m.gold >= s.unlock) return true;
   return false;
 }
 /** 강화 하나를 산다 */
 export function buyUpgrade(C, m, id) { const u = C.META.find((x) => x.id === id); if (!u) return false; const l = m.lv[id] || 0, c = u.cost(l); if (m.gold < c || l >= u.max) return false; m.gold -= c; m.lv[id] = l + 1; return true; }
-/** 마법 · 동료를 해금한다(값은 내용 데이터의 unlock) */
-export function unlock(C, m, id) { const s = C.SPELLS[id] || C.ALLIES[id]; if (!s || !s.unlock || m.unl[id] || m.gold < s.unlock) return false; m.gold -= s.unlock; m.unl[id] = true; return true; }
+/** 동료를 해금한다(값은 내용 데이터의 unlock). 마법은 마법서 · 배우기로만 얻는다(PROGRESSION.md §7) */
+export function unlock(C, m, id) { const s = C.ALLIES[id]; if (!s || !s.unlock || m.unl[id] || m.gold < s.unlock) return false; m.gold -= s.unlock; m.unl[id] = true; return true; }
 /** 장착 창: 마법 자리 side를 다음 후보로(최대 data/rules.json load.max_spells개, 하나는 남긴다) */
 export function cycleLoadSpell(C, m, s) {
   const L = m.load, used = new Set(SIDE_KEYS.filter((k) => k !== s).map((k) => L.spells[k]).filter(Boolean)), n = used.size, MAX = C.RULES.load.max_spells;
@@ -41,7 +44,7 @@ export function gainEquip(C, m, rnd) { const pool = Object.keys(C.EQUIPS).filter
 /** 메시지로 보낼 판 밖 요약 */
 export function metaView(C, m) {
   const B = createBoard({ equip: m.load.equip, slots: m.load.spells, levels: {}, order: [] }); buildBoard(C, B, bodyOpenOf(C, m));
-  return { gold: m.gold, lv: { ...m.lv }, unl: { ...m.unl }, done: m.done || 0, equip: [...m.equip], load: clone(m.load),
+  return { gold: m.gold, lv: { ...m.lv }, unl: { ...m.unl }, done: m.done || 0, equip: [...m.equip], load: clone(m.load), pieces: clone(m.pieces), books: { ...m.books }, mastery: { ...m.mastery }, relics: [...m.relics],
     upgrades: C.META.map((u) => { const l = m.lv[u.id] || 0; return { id: u.id, lv: l, max: u.max, cost: u.cost(l) }; }),
     known: { spells: knownSpells(C, m), allies: knownAllies(C, m) }, canBuy: canBuy(C, m), maxSpells: C.RULES.load.max_spells,
     preview: { cells: [...B.cells.values()], bb: B.bb } };

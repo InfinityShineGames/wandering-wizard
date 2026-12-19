@@ -8,6 +8,7 @@ import { gainEquip, setLoadEquip } from './meta.js';
 import { setPhase, startNight, newWorld } from './night.js';
 import { pieceOffers, openBoard } from './shop.js';
 import { relicApi } from './mission.js';
+import { afterRoot } from './quest.js';
 
 export function showDayEnd(G) {
   const run = G.run; setPhase(G, 'dayend'); run.relOffer = relicChoices(G, G.C.RULES.day.relic_choices + run.relicBonus); run.relicBonus = 0;
@@ -55,10 +56,11 @@ export function train(G, i) {
 export function prep(G) { const run = G.run; run.shopKind = 'prep'; run.freeLeft = -1; run.offers = []; setPhase(G, 'shop'); openBoard(G); }
 /** 오펜스: 늑대 굴로 쳐들어가는 짧은 싸움. 굴과 둘레 늑대를 다 쓰러뜨리면 이긴다 */
 export function startOffense(G) {
-  const run = G.run; run.mode = 'offense'; run.wave = -1; run.queue = []; G.unit.enemyHpMul = run.night.hpMul;
+  const run = G.run, nt = run.night || G.C.CHAPTERS[0].night(run.M, Math.max(1, run.day), false); run.mode = 'offense'; run.wave = -1; run.queue = []; G.unit.enemyHpMul = nt.hpMul;
   newWorld(G, 'den'); fillMana(G); setPhase(G, 'fight'); emit(G.E, 'notice', { id: 'offense' });
 }
 export function offenseWon(G) {
+  if (G.run.M.goal) { const eq = G.rand.next() < G.C.RULES.offense.equip_p ? dropEquip(G) : null; if (eq) emit(G.E, 'found', { id: eq }); afterRoot(G); return; }
   const run = G.run, O = G.C.RULES.offense; run.hp = G.player.hp; run.weak = true; run.relicBonus = O.relic_bonus;
   const eq = G.rand.next() < O.equip_p || !G.meta.equip.some((k) => k !== G.C.START_EQUIP[0]) ? dropEquip(G) : null;
   const msg = ['weak_next', 'relic_plus'];

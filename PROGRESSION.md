@@ -2,7 +2,7 @@
 
 2026-12-19 논의에서 정한 것을 모았다. [C읽음] · [C제안]은 제안대로 먼저 구현하고 확장하며 고친다(§11). GAMELOOP.md(12-18)의 런 구조 가운데 여러 결정을 이 문서가 바꾼다(§9).
 
-- **구현 상태(2026-12-19):** 1단계 — 진행 데이터(data/places · requests · actions · offers · knowledge · progress.json)와 JS 진행 모듈(engine/3-run의 worldclock · reputation · places · villages · requests · progress)을 지었다. 2단계 — 의뢰 안의 하루(requestday · schedule · info · alone): 칸마다 일 넣기(슬롯 · 예산 · 열린 일), 하루마다 공격 칸, 아는 것(공격 시각 · 소식), 마을 혼자 싸움 계산, 돌아가기, 끝 조건(survive · root · 실패). 아직 게임 흐름(game.js)과 뷰에 잇지 않았고 Rust 엔진에도 없다. 다음: 3단계(game.js 흐름과 뷰).
+- **구현 상태(2026-12-19):** 1단계 — 진행 데이터(data/places · requests · actions · offers · knowledge · progress.json)와 JS 진행 모듈(engine/3-run의 worldclock · reputation · places · villages · requests · progress)을 지었다. 2단계 — 의뢰 안의 하루(requestday · schedule · info · alone): 칸마다 일 넣기(슬롯 · 예산 · 열린 일), 하루마다 공격 칸, 아는 것(공격 시각 · 소식), 마을 혼자 싸움 계산, 돌아가기, 끝 조건(survive · root · 실패). 3단계 — 게임 흐름과 뷰(engine/3-run/quest.js가 진행과 싸움 엔진을 잇는다): 로비(이동 · 들어온 의뢰 받기 · 상점 마을에서 사기 · 학교에서 배우기), 의뢰 계획 화면(앞으로 네 칸 × 마법사 · 마을, 알면 공격 칸 표시), 다음 칸 · 공격 칸의 싸움 · 소식 고르기 · 원흉 치기 · 의뢰 포기, 끝 화면(결과 이름). 웨이브 상점 · 낮 결과 화면 · 유물 고르기 · 훈련 카드 · 로비 마법 해금은 흐름에서 뺐다(코드는 남아 있다 — 정리는 후속). 판의 조각 · 마법서 · 숙련 · 진행은 판 밖에 영구로 남고, 판 안 저장에 진행이 함께 담긴다. 아직 Rust 엔진에는 없다(Rust는 옛 흐름 그대로 — 기대값도 옛 것). 다음: 4단계(부수기 의뢰 · 관계로 판단하는 사람 AI · 싸움에서 오는 명성 · 악명).
 
 줄 끝 표시는 출처다.
 

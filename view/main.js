@@ -816,11 +816,11 @@ function updHud(dt) {
   const paused = !fighting();
   $('tint').style.opacity = paused || !inRun() ? 0 : (1 - TS) * .6; $('frz').classList.toggle('show', !paused && inRun() && TS < .08); $('hud').classList.toggle('off', !inRun()); if (!inRun() || !HUD || !player) return;
   const hp = Math.max(0, HUD.hp); $('hpb').style.width = hp / HUD.maxhp * 100 + '%'; $('mpb').style.width = HUD.mana / HUD.maxMana * 100 + '%';
-  const nv = HUD.nv, ne = HUD.ne, mi = CHAPTERS[0].missions[HUD.mi];
+  const nv = HUD.nv, ne = HUD.ne, mi = REQS[HUD.mi] || { name: '의뢰' };
   const key = `${Math.ceil(hp)}|${HUD.mana | 0}|${nv}|${ne}|${HUD.purse}|${HUD.wave}|${HUD.mode}|${RUN.relics.join()}`;
   if (key !== hudCache) {
     hudCache = key; $('hpt').textContent = '체력 ' + Math.ceil(hp); $('mpt').textContent = '마나 ' + (HUD.mana | 0);
-    $('cnt').innerHTML = HUD.mode === 'offense' ? `늑대 굴 · 남은 적 <b>${ne}</b> · 금화 <b>${HUD.purse}</b>` : `${mi.name} · <b>${HUD.day}/${HUD.days}</b>일 밤 · 웨이브 <b>${Math.max(1, Math.min(HUD.wave + 1, HUD.waves))}/${HUD.waves}</b> · 마을 <b>${nv}</b> · 남은 적 <b>${ne}</b> · 금화 <b>${HUD.purse}</b>`;
+    $('cnt').innerHTML = HUD.mode === 'offense' ? `원흉 치기 · 남은 적 <b>${ne}</b> · 금화 <b>${HUD.purse}</b>` : `${mi.name} · <b>${HUD.day}/${HUD.days}</b>일 · 웨이브 <b>${Math.max(1, Math.min(HUD.wave + 1, HUD.waves))}/${HUD.waves}</b> · 마을 <b>${nv}</b> · 남은 적 <b>${ne}</b> · 금화 <b>${HUD.purse}</b>`;
     [...barEl.children].forEach((b, k) => b.classList.toggle('poor', HUD.mana < BOARD.costs[BOARD.order[k]]));
   }
 }
@@ -857,15 +857,19 @@ $('fs').onclick = fullscreen; $('fs2').onclick = fullscreen;
 let viewPause = false; // 뷰가 연 멈춤 창(하는 법 · 설정) — 엔진에 pause 명령으로 알린다
 const setViewPause = (on) => { viewPause = on; cmd({ cmd: 'pause', on }); };
 const show = (id, on) => $(id).classList.toggle('hide', !on);
-const OVLS = ['pick', 'shopw', 'over', 'shop', 'sett', 'dayend', 'load', 'found', 'ask'];
+const OVLS = ['pick', 'shopw', 'over', 'shop', 'sett', 'dayend', 'load', 'found', 'ask', 'travel', 'town', 'plan', 'choice'];
 const hideAll = () => { for (const o of OVLS) show(o, false); };
 function openHelp() { setViewPause(true); show('intro', true); }
 $('help').onclick = openHelp; $('help2').onclick = openHelp;
 $('go').onclick = () => { audioOn(); show('intro', false); setViewPause(false); };
 $('rebuild').onclick = () => { show('intro', false); viewPause = false; cmd({ cmd: 'to_map' }); };
-const MISSIONS = () => CHAPTERS[0].missions;
-let selM = 0;
-function enterMap() { armed = -1; locked = false; renderBar(); renderBuildHud(); hideAll(); selM = Math.min(META_.done || 0, MISSIONS().length - 1); lobbyWorld(); show('map', true); renderMap(); }
+// 비선형 진행(PROGRESSION.md): 장소 · 의뢰 · 일 · 파는 것은 데이터 그대로 읽는다(엔진은 진행 상태만 보낸다)
+const CT = first.content, PLACES = Object.fromEntries(CT.places.places.map((p) => [p.id, p])), REQS = Object.fromEntries(CT.requests.requests.map((r) => [r.id, r])), ACTS = CT.actions.actions;
+const SLOTN = { morning: '오전', afternoon: '오후', evening: '저녁', night: '밤' }, SLOTS_ = CT.progress.clock.slots;
+const RESULTN = { full: '완전히 해냄', held: '지켜냄', done: '해냄', failed: '실패', abandoned: '버림' };
+const clockText = (k) => `${k.day}일째 ${SLOTN[k.name] || k.name}`;
+let selM = null;
+function enterMap() { armed = -1; locked = false; renderBar(); renderBuildHud(); hideAll(); selM = null; lobbyWorld(); show('map', true); renderMap(); }
 /* ---------- 메인화면: 초원을 가로지르는 달구지 (방랑 마법사 POC를 블록으로 옮김) — 뷰 안의 연출, 엔진은 모른다 ---------- */
 // 흙길은 z=LZ를 따라 x 방향으로 뻗고, 달구지는 -x 쪽(화면 왼쪽 위)으로 천천히 걷는다. 카메라가 따라간다.
 // 초원은 PER m마다 똑같이 되풀이되게 깔고, 달구지가 X0보다 앞으로 가면 달구지·카메라·동물을 PER만큼 뒤로 옮겨 끝없이 걷는 것처럼 보이게 한다.
@@ -1050,7 +1054,7 @@ function updLobby(dt) {
   if (lob.rush) {
     lob.rush.t += dt; const k = Math.min(1, lob.rush.t / .85), ramp = k * k * (3 - 2 * k), v = 1.1 + 7 * ramp; lob.x += lob.dir * v * dt; lob.walk += dt * (1 + 2 * ramp); lob.speed = 1;
     if (R() < dt * 30) { const rear = R() < .6, px = lob.x + (rear ? .9 : -1.7) * -lob.dir; for (let i = 0; i < 2; i++) emit(px + (R() - .5) * .4, .15, LZ + .2 + (R() - .5) * .6, (R() - .5) * .6 - lob.dir * .4, .5 + R() * .6, (R() - .5) * .5, .6 + R() * .3, PC.dustW[R() * 2 | 0], -.6); }
-    if (lob.rush.t > 1.9 && !lob.rush.sent) { lob.rush.sent = true; cmd({ cmd: 'start', mission: lob.rush.n }); }
+    if (lob.rush.t > 1.9 && !lob.rush.sent) { lob.rush.sent = true; cmd({ cmd: 'accept', id: lob.rush.n }); }
   } else { const v = 1.1; lob.x += lob.dir * v * dt; lob.walk += dt; lob.speed = 1; lob.anchor = lob.x; }
   lobbyWrap();
   const want = !$('load').classList.contains('hide') ? 1 : 0; if (want !== lob.wakeT) { lob.wakeT = want; hatPose(!want); } lob.wake += (want - lob.wake) * Math.min(1, dt * 8);
@@ -1066,28 +1070,35 @@ const wakeTap = (e) => {
 $('map').addEventListener('pointerup', wakeTap); view.addEventListener('pointerup', wakeTap);
 const PI_ = (v) => `<i class="pi" style="--i:var(--i-${v})"></i>`;
 function renderMap() {
-  const ch = CHAPTERS[0], MS = MISSIONS(); useChapterSkin(ch); const top = Math.min(MS.length - 1, META_.done || 0); if (selM > top) selM = top;
-  $('mgold').textContent = META_.gold; $('chap').innerHTML = `1장 · ${ch.name}<small>의뢰 ${Math.min(META_.done || 0, MS.length)}/${MS.length}</small>`; $('shopdot').classList.toggle('on', META_.canBuy);
-  $('stages').innerHTML = MS.map((M, i) => { const ok = i <= top, done = i < (META_.done || 0); return `<button data-n="${i}" ${ok ? '' : 'disabled'} class="mis${done ? ' done' : ''}${i === selM ? ' sel' : ''}" aria-label="의뢰 ${M.name}${done ? ' 끝냄' : ok ? '' : ' 잠김'}">${ok ? `<b>${M.name}</b><small>${M.days}일 · 보상 ${M.reward}</small>` : PI_('lock')}${done ? PI_('check') : ''}</button>`; }).join('');
+  const ch = CHAPTERS[0], L = META_.lobby, P = PLACES[L.at]; useChapterSkin(ch);
+  $('mgold').textContent = META_.gold;
+  $('chap').innerHTML = `${P.name} · ${clockText(L.clock)}<small>명성 ${L.rep.fame} · 악명 ${L.rep.infamy}</small>`;
+  const here = L.here; if (!here.includes(selM)) selM = here[0] || null;
+  const until = Object.fromEntries(L.req.incoming.map((x) => [x.id, x.until]));
+  $('stages').innerHTML = here.length ? here.map((id) => { const Q = REQS[id], done = L.req.done[id] || 0; return `<button data-n="${id}" class="mis${done ? ' done' : ''}${id === selM ? ' sel' : ''}" aria-label="의뢰 ${Q.name}"><b>${Q.name}</b><small>${Q.goal === 'raze' ? '부수기 · ' : ''}세기 ${Q.power} · ${Q.days}일 · 보상 ${Q.reward} · ${until[id]}일째까지</small></button>`; }).join('') : `<button class="mis" disabled><b>의뢰 없음</b><small>${P.kind === 'village' ? '이 마을에 들어온 의뢰가 없어요' : '여기는 의뢰를 받는 곳이 아니에요'}</small></button>`;
+  $('townb').style.display = L.offers ? '' : 'none'; $('townn').textContent = P.kind === 'school' ? '학교' : '상점';
+  $('shopb').style.display = P.kind === 'shop' ? '' : 'none'; $('shopdot').classList.toggle('on', META_.canBuy);
   updPlay(); centerSel(false); updResume();
+  if (!$('travel').classList.contains('hide')) renderTravel();
+  if (!$('town').classList.contains('hide')) renderTown();
 }
-// 이어하기(docs/SAVE.md): 엔진이 meta.saved(저장된 판의 요약)를 보낼 때만 보인다. 다른 의뢰를 받으려면 그 판을 포기한다(의뢰 실패 — 이번 판 금화는 받음)
+// 이어하기(docs/SAVE.md): 엔진이 meta.saved(저장된 판의 요약)를 보낼 때만 보인다. 다른 의뢰를 받으려면 그 의뢰를 버린다
 function savedText(s) {
-  const M = MISSIONS()[s.mi], at = s.phase === 'fight' ? (s.mode === 'offense' ? '굴 습격' : s.wave < 0 ? '밤이 시작될 때' : `${s.wave + 1}번째 웨이브`) : { shop: '상점', dayend: '밤을 지켜낸 뒤', pick: '훈련', found: '장비를 얻은 때' }[s.phase] || '';
-  return `${M ? M.name : '의뢰'} · ${s.day}일째 · ${at}`;
+  const at = s.phase === 'fight' ? (s.mode === 'offense' ? '원흉 치기' : s.wave < 0 ? '싸움이 시작될 때' : `${s.wave + 1}번째 웨이브`) : { plan: '계획', choice: '소식을 들은 때', shop: '판 고치기' }[s.phase] || '';
+  return `${s.name || '의뢰'} · ${s.day}일째 · ${at}`;
 }
 function updResume() { const s = META_ && META_.saved; $('resb').hidden = !s; if (s) $('resn').textContent = savedText(s); }
 $('resb').onclick = () => { audioOn(); if (lob.rush || !(META_ && META_.saved)) return; sfx('summon'); cmd({ cmd: 'resume' }); };
-function depart() { if (!lob.cart) { cmd({ cmd: 'start', mission: selM }); return; } sfx('summon'); cmd({ cmd: 'depart', mission: selM }); lob.rush = { t: 0, n: selM }; $('lbtitle').classList.add('off'); $('map').classList.add('rush'); }
+function depart() { if (!selM) return; if (!lob.cart) { cmd({ cmd: 'accept', id: selM }); return; } sfx('summon'); lob.rush = { t: 0, n: selM }; $('lbtitle').classList.add('off'); $('map').classList.add('rush'); }
 $('ask-y').onclick = () => { show('ask', false); cmd({ cmd: 'abandon' }); depart(); };
 $('ask-n').onclick = () => show('ask', false);
-function updPlay() { const M = MISSIONS()[selM]; $('playn').textContent = `${M.name} · ${M.days}일`; }
+function updPlay() { const Q = selM && REQS[selM]; $('playn').textContent = Q ? `${Q.name} · ${Q.days}일` : '의뢰 없음'; $('playb').disabled = !Q; }
 function centerSel(smooth) { const b = $('stages').querySelector('.sel'); if (b) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: smooth ? 'smooth' : 'auto' }); }
-$('stages').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; audioOn(); selM = +b.dataset.n; for (const x of $('stages').children) x.classList.toggle('sel', x === b); updPlay(); centerSel(true); sfx('cast'); });
+$('stages').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; audioOn(); selM = b.dataset.n; for (const x of $('stages').children) x.classList.toggle('sel', x === b); updPlay(); centerSel(true); sfx('cast'); });
 // 의뢰 수락: 엔진에 출발을 알리고, 달구지가 마을 쪽으로 달려 나간 뒤 시작을 보낸다
 $('playb').onclick = () => {
   audioOn(); if (lob.rush) return;
-  const s = META_ && META_.saved; if (s) { $('askt').textContent = `${savedText(s)}의 판이 저장되어 있다. 포기하면 의뢰 실패로 끝나고, 이번 판에 번 금화만 가져간다.`; show('ask', true); return; }
+  if (!selM) return; const s = META_ && META_.saved; if (s) { $('askt').textContent = `${savedText(s)}의 판이 저장되어 있다. 포기하면 그 의뢰를 버리고(명성 · 신뢰가 떨어짐), 이번 판에 번 금화만 가져간다.`; show('ask', true); return; }
   depart();
 };
 // 설정 창: 판 안에서 열면 세계를 멈추고, 닫으면 다시 흐르게 한다(엔진이 싸우던 중일 때만 흐른다)
@@ -1102,7 +1113,6 @@ function unlockRow(id, name, desc, cost) { const has = META_.unl[id]; return `<d
 function renderShop() {
   $('sgold').textContent = META_.gold; const rows = ['<h3>영구 강화</h3>'];
   for (const u of META_.upgrades) { const U = META.find((x) => x.id === u.id), max = u.lv >= u.max, c = u.cost; rows.push(`<div class="row2"><div><b>${U.name} <span class="lv">${u.lv}/${u.max}</span></b><small>${U.desc}</small></div><button data-up="${u.id}" ${max || META_.gold < c ? 'disabled' : ''}>${max ? '최대' : c + ' 금화'}</button></div>`); }
-  rows.push('<h3>마법 해금</h3>'); for (const [id, s] of Object.entries(SPELLS)) if (s.unlock) rows.push(unlockRow(id, s.name, s.desc, s.unlock));
   rows.push('<h3>동료 해금</h3>'); for (const [id, a] of Object.entries(ALLIES)) if (a.unlock) rows.push(unlockRow(id, a.name, a.desc, a.unlock));
   $('shoplist').innerHTML = rows.join('');
 }
@@ -1181,8 +1191,9 @@ function boardClick(b) {
 function renderShopW() {
   $('spurse').textContent = SCREEN.purse;
   const kind = SCREEN.kind; $('soffh').textContent = kind === 'research' ? '연구: 룬 하나를 고르세요' : kind === 'prep' ? '준비' : '룬 · 젬';
-  $('swt').textContent = kind === 'wave' ? `웨이브 ${SCREEN.wave} 막아냄` : `${SCREEN.day}일째 낮 · ${kind === 'research' ? '연구' : '준비'}`; $('snext').textContent = kind === 'wave' ? '다음 웨이브' : '밤을 맞는다';
-  const offs = SCREEN.offers; $('soffR').innerHTML = offs.length ? offs.map((o, i) => offerHtml(o, i)).join('') : '<p class="sinfo">판을 고친 뒤 밤을 맞으세요</p>';
+  $('swt').textContent = kind === 'wave' ? `웨이브 ${SCREEN.wave} 막아냄` : kind === 'prep' ? '판 고치기' : `${SCREEN.day}일째 낮 · 연구`; $('snext').textContent = kind === 'wave' ? '다음 웨이브' : kind === 'prep' ? '계획으로' : '밤을 맞는다';
+  $('bsell').hidden = kind === 'prep'; $('broll').hidden = kind !== 'wave';
+  const offs = SCREEN.offers; $('soffR').innerHTML = offs.length ? offs.map((o, i) => offerHtml(o, i)).join('') : '<p class="sinfo">조각은 영구로 가진 것이에요. 놓을 자리를 바꾼 뒤 계획으로 돌아가세요</p>';
   if (selP && !BOARD.pieces.some((q) => q.uid === selP)) selP = 0;
   renderBoard();
 }
@@ -1239,21 +1250,72 @@ function renderFound() {
 $('fon').onclick = () => cmd({ cmd: 'found_wear' });
 $('foff').onclick = () => cmd({ cmd: 'found_skip' });
 function renderOver() {
-  const S = SCREEN, MS = MISSIONS(), M = MS[RUN ? RUN.mi : 0];
-  $('overh').textContent = S.win ? `${M.name} 의뢰 완료` : S.wizAlive ? '마을 사람이 모두 쓰러졌다' : '마법사가 쓰러졌다';
-  $('overtxt').innerHTML = `${S.day}/${S.days}일 · 쓰러뜨린 적 ${S.kills} · 얻은 금화 ${S.reward}${S.win ? ` (의뢰 보상 ${S.missionReward} 포함)` : ''}${S.eq ? `<br>우두머리가 남긴 장비: <b style="color:${EQUIPS[S.eq].col}">${EQUIPS[S.eq].name}</b> (장착에서 낄 수 있어요)` : ''}`;
-  $('again').textContent = S.hasNext ? '다음 의뢰' : '다시 도전';
+  const S = SCREEN;
+  $('overh').textContent = `${S.reqName} · ${RESULTN[S.result] || (S.win ? '해냄' : '실패')}`;
+  const why = S.result === 'failed' ? (S.wizAlive ? '마을이 버티지 못했다' : '마법사가 쓰러졌다') : S.result === 'abandoned' ? '의뢰를 버렸다' : '';
+  $('overtxt').innerHTML = `${why ? why + '<br>' : ''}${S.day}/${S.days}일 · 쓰러뜨린 적 ${S.kills} · 얻은 금화 ${S.reward}${S.missionReward ? ` (의뢰 보상 ${S.missionReward} 포함)` : ''}${S.eq ? `<br>얻은 장비: <b style="color:${EQUIPS[S.eq].col}">${EQUIPS[S.eq].name}</b> (장착에서 낄 수 있어요)` : ''}`;
 }
-$('again').onclick = () => cmd({ cmd: 'again' });
 $('tomap').onclick = () => cmd({ cmd: 'to_map' });
 $('buildhud').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b || !RUN) return; const k = b.dataset.k; if (k[0] === 'r') { const R_ = RELICS[k.slice(1)]; toast(`${R_.name}: ${R_.desc}`); } else if (k[0] === 'p') { const q = BOARD.pieces.find((q) => 'p' + q.uid === k); if (q) toast(pcName(q)); } else if (k[0] === 's') { const id = BOARD.slots[k.slice(1)]; if (id) toast(SPELLS[id].name + ' ' + pathText(id)); } });
 
+/* ---------- 로비: 이동 · 상점 마을 · 학교 ---------- */
+function renderTravel() {
+  const L = META_.lobby; $('travc').textContent = clockText(L.clock);
+  $('travlist').innerHTML = L.open.filter((id) => id !== L.at).map((id) => { const P = PLACES[id], n = L.travel[id], has = L.req.incoming.some((x) => REQS[x.id].place === id); return `<div class="row2"><div><b>${P.name}</b><small>${{ village: '마을', shop: '상점', school: '학교' }[P.kind] || P.kind}${has ? ' · 의뢰 있음' : ''}</small></div><button data-go="${id}">${n}칸</button></div>`; }).join('') || '<p class="sinfo">갈 수 있는 곳이 아직 없어요</p>';
+}
+$('travb').onclick = () => { audioOn(); renderTravel(); show('travel', true); };
+$('travx').onclick = () => show('travel', false);
+$('travlist').addEventListener('click', (e) => { const b = e.target.closest('button[data-go]'); if (!b) return; cmd({ cmd: 'travel', to: b.dataset.go }); sfx('cast'); show('travel', false); });
+const TYPEN = { gem: '젬', rune: '룬', book: '마법서', equip: '장비' };
+function sellName(o) { if (o.type === 'gem') return GEMS[o.key] ? GEMS[o.key].name : o.key; if (o.type === 'rune') return RUNES[o.key] ? RUNES[o.key].name : o.key; if (o.type === 'book') return `${SPELLS[o.key].name} 마법서`; return EQUIPS[o.key] ? EQUIPS[o.key].name : o.key; }
+function renderTown() {
+  const L = META_.lobby, O = L.offers; $('tgold').textContent = META_.gold; $('townh').textContent = PLACES[L.at].name; if (!O) { $('townlist').innerHTML = ''; return; }
+  const rows = [];
+  if (O.sell.length) { rows.push('<h3>파는 것 <small>산 것은 영구</small></h3>'); for (const o of O.sell) rows.push(`<div class="row2"><div><b>${sellName(o)}</b><small>${TYPEN[o.type]}${o.ok ? '' : ' · 명성이 더 있어야 해요'}</small></div><button data-buy="${o.i}" ${!o.ok || o.owned || META_.gold < o.price ? 'disabled' : ''}>${o.owned ? '가짐' : o.price + ' 금화'}</button></div>`); }
+  if (O.teach.length) { rows.push('<h3>배우기 <small>배움은 짧고 숙련은 길다</small></h3>'); for (const t of O.teach) rows.push(`<div class="row2"><div><b>${SPELLS[t.spell].name}</b><small>숙련 ${t.mastery}/${t.cap} · ${t.span}칸${t.ok ? '' : ' · 명성이 더 있어야 해요'}</small></div><button data-learn="${t.i}" ${!t.ok || t.mastery >= t.cap || META_.gold < t.price ? 'disabled' : ''}>${t.price} 금화</button></div>`); }
+  $('townlist').innerHTML = rows.join('');
+}
+$('townb').onclick = () => { audioOn(); renderTown(); show('town', true); };
+$('townx').onclick = () => show('town', false);
+$('townlist').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.buy) cmd({ cmd: 'buy', i: +b.dataset.buy }); else if (b.dataset.learn) cmd({ cmd: 'learn', i: +b.dataset.learn }); sfx('summon'); });
+
+/* ---------- 의뢰 계획: 칸마다 마법사 · 마을의 일 ---------- */
+let planSel = null; // { at, who }
+const nowAt = (k) => (k.day - 1) * SLOTS_.length + k.slot;
+function renderPlan() {
+  const S = SCREEN, P = S.prog, Q = REQS[S.req.id], a = P.req.active, v = P.villages[Q.place] || { grown: {}, damage: {}, budget: 0, trust: 0 }, now = nowAt(P.clock);
+  $('planh').textContent = Q.name; $('pgold').textContent = S.gold;
+  const g = v.grown, d = v.damage, folk = CT.progress.folk + (g.folk || 0) - (d.folk || 0);
+  $('pinfo').innerHTML = `${clockText(P.clock)} · 기한 ${a.deadline}일째까지 · ${Q.goal === 'raze' ? '부수기' : '지키기'}<br>${PLACES[Q.place].name}: 목책 ${Math.max(0, (g.wall || 0) - (d.wall || 0))} · 마을 사람 ${folk} · 파수 ${g.watch || 0} · 예산 ${v.budget} · 신뢰 ${v.trust}`;
+  const atk = new Set(P.attacks || []);
+  $('pslots').innerHTML = P.plan.map((c, k) => { const at = now + k, day = Math.floor(at / SLOTS_.length) + 1, sn = SLOTN[SLOTS_[at % SLOTS_.length]];
+    const cell = (who) => { const x = c[who], A = x && ACTS.find((y) => y.id === x.id), sel = planSel && planSel.at === at && planSel.who === who; return `<button data-at="${at}" data-who="${who}" class="${x ? 'on' : ''}${sel ? ' sel' : ''}">${who === 'wiz' ? '마법사' : '마을'}: ${A ? A.name : '—'}</button>`; };
+    return `<div class="pslot${k === 0 ? ' now' : ''}"><b>${day}일 ${sn}${atk.has(at) ? '<small>공격</small>' : ''}</b>${cell('wiz')}${cell('town')}</div>`; }).join('');
+  $('pnote').textContent = P.attacks ? (P.attacks.length ? '공격이 오는 때를 알아요' : '남은 공격이 없어요') : '공격이 언제 올지 몰라요 — 탐색이나 파수로 알 수 있어요';
+  if (planSel) {
+    const opens = Q.opens, wiz = planSel.who === 'wiz';
+    $('pacts').innerHTML = ACTS.filter((A) => (wiz ? A.slots !== 'town' : A.slots !== 'wiz') && (!opens || opens.includes(A.id))).map((A) => { const c = A.cost || {}, cost = [c.gold ? `금화 ${c.gold}` : '', c.budget ? `예산 ${c.budget}` : '', A.span > 1 ? `${A.span}칸` : '', A.slots === 'both' ? '둘 다' : ''].filter(Boolean).join(' · '); return `<button data-act="${A.id}"><b>${A.name}</b><small>${A.desc}${cost ? ` (${cost})` : ''}</small></button>`; }).join('');
+  } else $('pacts').innerHTML = '<p class="sinfo">칸을 누르면 넣을 일을 고를 수 있어요. 넣은 칸을 다시 누르면 빠져요</p>';
+}
+$('pslots').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || SCREEN.name !== 'plan') return; const at = +b.dataset.at, who = b.dataset.who;
+  if (b.classList.contains('on')) { cmd({ cmd: 'unassign', at, who }); planSel = null; return; }
+  planSel = planSel && planSel.at === at && planSel.who === who ? null : { at, who }; renderPlan();
+});
+$('pacts').addEventListener('click', (e) => { const b = e.target.closest('button[data-act]'); if (!b || !planSel) return; cmd({ cmd: 'assign', at: planSel.at, id: b.dataset.act }); planSel = null; sfx('thud'); });
+$('pnext').onclick = () => { planSel = null; hudCache = ''; cmd({ cmd: 'next_slot' }); };
+$('pboard').onclick = () => cmd({ cmd: 'board_open' });
+$('pquit').onclick = () => cmd({ cmd: 'give_up' });
+$('ch-back').onclick = () => cmd({ cmd: 'choose', back: true });
+$('ch-stay').onclick = () => cmd({ cmd: 'choose', back: false });
+
 /* ---------- 엔진 메시지 적용 ---------- */
 const SIDE = { n: '북', e: '동', s: '남', w: '서' };
+const CANT = { closed: '이 의뢰에서는 아직 못 하는 일이에요', no_root: '이 의뢰에는 칠 원흉이 없어요', cond: '신뢰가 더 있어야 해요', gold: '금화가 모자라요', budget: '마을 예산이 모자라요', busy: '그 칸은 이미 찼어요', past: '지난 칸이에요' };
 const NOTICE = {
   no_mana: () => '마나가 모자라요', too_far: () => '너무 멀어요', cant_go: () => '거기로는 못 가요', no_fit: () => '그 자리에는 안 들어가요', no_room: () => '돌리면 자리가 모자라요',
   night: (e) => `${e.day}일째 밤${e.boss ? ' · 우두머리가 온다' : ''}`, wave: (e) => `웨이브 ${e.n} · ${SIDE[e.from]}쪽 숲에서 온다`, boss: (e) => `우두머리 등장: ${ENEMIES[e.kind].name}`,
-  offense: () => '늑대 굴을 쳐라', rested: () => '체력을 모두 회복했고 마을 사람이 돌아왔어요', den_cleared: (e) => '늑대 굴을 무너뜨렸다 · ' + e.msg.map((m) => MSG[m] || m).join(' · '), to_bag: () => '빠진 조각은 가방에 들어갔어요',
+  offense: () => '원흉을 쳐라', news: () => '마을에 공격이 왔다는 소식', cant_accept: () => '그 의뢰는 받을 수 없어요', cant_assign: (e) => CANT[e.why] || '그 칸에는 넣을 수 없어요', rested: () => '체력을 모두 회복했고 마을 사람이 돌아왔어요', den_cleared: (e) => '늑대 굴을 무너뜨렸다 · ' + e.msg.map((m) => MSG[m] || m).join(' · '), to_bag: () => '빠진 조각은 가방에 들어갔어요',
 };
 let worldSeqShown = -1, needCamSnap = false;
 // 세계를 비운다(그림만): 개체 · 날아가는 것 · 파티클 · 조각 · 데칼 · 메인화면 장면
@@ -1272,17 +1334,19 @@ function applyWorld(w) {
 }
 let screenKey = '';
 function applyScreen() {
-  const S = SCREEN, key = S.name + '|' + (S.kind || '') + '|' + (S.day || '') + '|' + (S.wave || '');
+  const S = SCREEN, key = S.name + '|' + (S.kind || '') + '|' + (S.day || '') + '|' + (S.wave || '') + '|' + (S.req ? S.req.id : '');
   const entered = key !== screenKey; screenKey = key;
   if (S.name === 'map') { if (entered) enterMap(); else if (!$('shop').classList.contains('hide')) renderShop(); return; }
   if (S.name === 'fight') { if (entered) { hideAll(); show('map', false); show('intro', false); show('sett', false); viewPause = false; renderBar(); renderBuildHud(); } return; }
+  if (S.name === 'plan') { if (entered) { hideAll(); show('map', false); planSel = null; renderBar(); renderBuildHud(); } renderPlan(); if (entered) show('plan', true); return; }
+  if (S.name === 'choice') { if (entered) { hideAll(); show('map', false); show('choice', true); } return; }
   if (S.name === 'shop') { if (entered) { hideAll(); show('map', false); selP = 0; selS = null; } renderShopW(); if (entered) show('shopw', true); return; }
   if (S.name === 'dayend') { if (entered) { hideAll(); relPick = null; relSel = -1; $('dayh').textContent = `${S.day}일째 밤을 지켜냈다`; } renderDayEnd(); if (entered) show('dayend', true); return; }
   if (S.name === 'pick') { if (entered) { hideAll(); renderPick(); show('pick', true); } return; }
   if (S.name === 'found') { if (entered) { hideAll(); renderFound(); show('found', true); } return; }
   if (S.name === 'over') { if (entered) { hideAll(); renderOver(); show('over', true); sfx(S.win ? 'summon' : 'die'); } }
 }
-function applyMeta(m) { META_ = m; if (SCREEN.name === 'map') { updResume(); if (!$('load').classList.contains('hide')) renderLoad(); if (!$('shop').classList.contains('hide')) renderShop(); } }
+function applyMeta(m) { META_ = m; if (SCREEN.name === 'map') { renderMap(); if (!$('load').classList.contains('hide')) renderLoad(); if (!$('shop').classList.contains('hide')) renderShop(); } }
 function applyChanged(m) {
   if ('run' in m) RUN = m.run;
   if (m.world) applyWorld(m.world);
