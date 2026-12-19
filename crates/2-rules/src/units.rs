@@ -229,7 +229,13 @@ impl Units {
     pub(crate) fn status_mut(&mut self, id: ActorId) -> Option<&mut Status> {
         self.map.get_mut(&id).map(|r| &mut r.status)
     }
-    /// 굴이 새끼를 내보내기까지의 시간을 정한다(3층이 굴을 세울 때).
+    /// 배치할 때 검증한 주민 행동 지시를 저장한다.
+    pub fn assign_directive(&mut self, id: ActorId, order: String) {
+        if let Some(m) = self.mind_mut(id) {
+            m.directive = Some(order);
+        }
+    }
+    /// 출현 타이머를 정한다.
     pub fn set_spawn_timer(&mut self, id: ActorId, t: f64) {
         if let Some(m) = self.mind_mut(id) {
             m.set_spawn_timer(t);

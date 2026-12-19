@@ -20,6 +20,10 @@ button:focus-visible{outline:2px solid var(--zap);outline-offset:2px}
  <div id="field-map"><div id="field-marks"></div></div>
  <section>
   <div id="field-status" role="status"></div>
+  <div id="field-orders" hidden>
+   <select id="field-order" aria-label="선택한 주민의 행동"></select>
+   <button id="field-all">전원 적용</button>
+  </div>
   <div class="field-tools">
    <button id="field-prev" aria-label="이전 주민">‹</button>
    <button id="field-person"></button>
@@ -80,10 +84,7 @@ button:focus-visible{outline:2px solid var(--zap);outline-offset:2px}
 #bar button span{font:14px/1 "Do Hyeon",sans-serif;color:var(--ink)}
 #bar button b{position:absolute;left:5px;top:3px;font:11px "Do Hyeon",sans-serif;color:var(--dim)}
 #bar button small{position:absolute;right:5px;top:3px;font:11px "Do Hyeon",sans-serif;color:#9fbfff}
-#bar button em{display:none;position:absolute;left:50%;top:-11px;transform:translateX(-50%);white-space:nowrap;font:11px/16px "Do Hyeon",sans-serif;font-style:normal;padding:0 6px;border-radius:8px;background:currentColor}
-#bar button em::after{content:"고정";color:#14161c}
 #bar button.sel{border-color:currentColor;background:rgba(255,255,255,.1);box-shadow:0 0 14px -2px currentColor}
-#bar button.lock em{display:block}
 #bar button.poor{opacity:.45}
 #wait{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 84px);width:86px;height:86px;border-radius:50%;border:2px solid rgba(160,200,255,.55);background:rgba(16,22,36,.78);display:grid;place-items:center;align-content:center;touch-action:none}
 #wait span{font:22px/1 "Do Hyeon",sans-serif}
@@ -113,7 +114,7 @@ button:focus-visible{outline:2px solid var(--zap);outline-offset:2px}
   <button id="setb2" aria-label="설정"><i class="pi" style="--i:var(--i-gear)"></i></button><span hidden><button id="pixb">픽셀</button><button id="snd" class="on">소리</button><button id="fs">전체 화면</button><button id="help">도움말</button></span>
  </div>
  <div id="bar"></div>
- <button id="wait" aria-label="대기, 누르고 있는 동안 시간이 흐름"><span>대기</span><small>누르고 있기</small></button>
+ <button id="wait" aria-label="조준 확정, 조준 전에는 길게 눌러 시간 진행"><span>확정</span><small>길게 · 시간</small></button>
  <div id="frz">시간 정지</div>
 </div>
 <div id="toast" role="status"></div>
@@ -309,7 +310,6 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
 #bar button span{font:11px/1 Galmuri11,sans-serif;font-weight:700;color:var(--ui-ink)}
 #bar button b{left:-6px;top:-8px;font:11px Galmuri11,sans-serif;color:var(--ui-dim)}
 #bar button small{right:-6px;top:-8px;font:11px Galmuri11,sans-serif;color:#9fd8ff}
-#bar button em{top:-26px;border-radius:0;font:11px/16px Galmuri11,sans-serif}
 #bar button.sel{border-image-source:var(--f-sel);background:none;box-shadow:none;transform:translateY(-4px)}
 #wait{width:92px;height:92px;border-radius:0;border-image-source:var(--f-chip);background:none;color:var(--ui-ink);filter:drop-shadow(0 5px 0 rgba(0,0,0,.5))}
 #wait span{font:22px/1 Galmuri11,sans-serif;font-weight:700}
@@ -399,11 +399,11 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
    <div><h3>의뢰 계획</h3><ul><li>마법사와 마을의 빈칸에 일을 넣고 한 칸씩 진행하세요. 함께 하는 일은 양쪽 칸을 모두 사용합니다.</li><li>공격 시각은 의뢰와 보유 정보에 따라 보입니다. 마을에 있을 때 공격이 오면 직접 싸웁니다.</li><li>계획 중에는 시간을 쓰지 않고 룬과 젬을 배치할 수 있습니다.</li></ul></div>
   </div>
   <div class="cols">
-   <div><h3>이동과 시간</h3><ul><li>땅을 누르면 걸어간다 (끌면 손가락을 따라감)</li><li>가만히 있으면 세계가 멈춘다. 「대기」를 누르고 있으면 그 자리에서 시간만 흐른다</li><li>두 손가락으로 확대·축소</li></ul></div>
-   <div><h3>마법</h3><ul><li>아래 슬롯을 한 번 누르면 다음 한 번만 그 마법, 한 번 더 누르면 고정</li><li>대지: 빈 땅은 돌 블록, 벽은 부순다. 끌면 이어서</li><li>화염구 폭발에는 마을 사람과 나도 휘말린다</li></ul></div>
+   <div><h3>이동과 시간</h3><ul><li>땅을 누르면 걸어간다 (끌면 손가락을 따라감)</li><li>가만히 있으면 세계가 멈춘다. 조준하지 않을 때 「확정」을 길게 누르면 시간이 흐른다</li><li>두 손가락으로 확대·축소</li></ul></div>
+   <div><h3>마법</h3><ul><li>마법을 꾹 누르고 끌어 조준한다. 손을 떼고 「확정」을 누르면 한 번 발사한다. 같은 슬롯을 짧게 누르면 취소한다</li><li>대지: 빈 땅은 돌 블록, 벽은 부순다</li><li>화염구 폭발에는 마을 사람과 나도 휘말린다</li></ul></div>
   </div>
   <div class="cols">
-   <div><h3>PC</h3><ul><li>왼쪽 클릭: 이동 또는 고른 마법, 오른쪽 클릭: 이동</li><li><kbd>W A S D</kbd> 이동, <kbd>Space</kbd> 대기, <kbd>1</kbd>~<kbd>4</kbd> 슬롯</li></ul></div>
+   <div><h3>PC</h3><ul><li>마법 버튼을 잡고 끌어 조준한 뒤 확정 버튼을 클릭</li><li><kbd>W A S D</kbd> 이동, <kbd>Space</kbd> 시간 진행, 숫자 키를 누른 채 마우스로 조준 후 <kbd>Enter</kbd> 확정</li></ul></div>
    <div><h3>적</h3><ul><li>늑대: 약한 상대부터 문다</li><li>멧돼지: 멈칫한 뒤 일직선으로 돌진하고 벽에 박으면 블록을 부순다</li><li>우두머리 늑대: 의뢰 마지막 밤에 온다</li><li>늑대 굴: 오펜스에서 부수는 굴. 늑대를 내보낸다</li></ul></div>
   </div>
   <p style="font-size:13px;margin:0 0 10px">폭발·번개·연기 이펙트: <a href="https://github.com/patch-gg/pixelfx" style="color:var(--zap)">pixelfx</a> (MIT, 일부는 Sprite Fusion · Hugo Duprez 코드). 캐릭터: <a href="https://github.com/mankidev/3dixel" style="color:var(--zap)">3dixel</a> 방식의 블록 모델. 글꼴: 갈무리(Lee Minseo, OFL).</p>

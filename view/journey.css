@@ -172,7 +172,7 @@
 #hud #bar button { padding-top:11px }
 #hud #bar button span { font-size:12px }
 #hud #bar button small { font-weight:bold; color:#acdcff }
-#hud #bar button.lock em { top:-16px; border-radius:8px }
+
 #hud #wait small { color:#d6eae3; font-size:12px }
 #hud #tools button { font-size:21px }
 @media(max-width:380px) {
@@ -348,3 +348,10 @@ body:has(#field[open]) #ov { visibility:hidden }
  #field section button { min-height:34px; padding:0 8px }
  #field-name { font-size:17px }
 }
+#field-orders:not([hidden]) { display:flex; gap:7px; margin-top:6px }
+#field-order { flex:1; border:1px solid #b5decc77; background:#203e39; color:#ffe6ad; border-radius:12px; padding:0 10px; font:inherit; font-weight:700 }
+#field:has(#field-orders:not([hidden])) { --size:min(94vw,calc(100dvh - 375px),660px) }
+@media (orientation:landscape) {
+ #field:has(#field-orders:not([hidden])) { --size:min(53vw,90dvh); grid-template-rows:auto auto; align-content:center }
+}
+#bar button { touch-action:none; -webkit-touch-callout:none }

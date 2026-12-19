@@ -1,8 +1,15 @@
 // 전투 카메라 위에 조작점만 얹는다. 판정과 보상은 엔진에서 다시 계산한다.
-export function fieldPanel({size:N,unit,actors,solid,town,send,restore,sound}) {
+export function fieldPanel({size:N,unit,actors,solid,town,orders,send,restore,sound}) {
   const $ = id => document.getElementById('field'+(id ? '-'+id : ''));
   const panel=$(''), map=$('map'), marks=$('marks');
   let jobs=[], work=[], index=0, at, deploying=false, people=[], moves, selected, hits, vertical, center;
+  const directives = new Map();
+  const select = $('order');
+  select.add(new Option('자율 판단',''));
+  for (const o of orders) select.add(new Option(o.name,o.id));
+  const give = a => select.value ? directives.set(a.id,select.value) : directives.delete(a.id);
+  select.onchange = () => { give(people[selected]); draw(); };
+  $('all').onclick = () => { people.forEach(give); draw(); };
   const point = k => [k%N, Math.floor(k/N)];
   const locate = a => Math.floor(a.x/unit)+N*Math.floor(a.z/unit);
   const near = (k,x,z) => Math.abs((k%N+.5)*unit-x)<1 && Math.abs((Math.floor(k/N)+.5)*unit-z)<1;
@@ -42,6 +49,7 @@ export function fieldPanel({size:N,unit,actors,solid,town,send,restore,sound}) {
     marks.replaceChildren();
     for(const a of live()) dot(moves.get(a.id) ?? locate(a),a.wiz?'wiz':a.id===person?.id?'active':'');
     for(const id of ['prev','person','next']) $(id).hidden=!deploying;
+    $('orders').hidden=!deploying;
     $('rotate').hidden=!line || line.length<2;
     $('cancel').hidden=deploying; $('auto').hidden=deploying;
     $('undo').disabled=deploying?!moves.size:line?center==null:!hits.length;
@@ -49,10 +57,11 @@ export function fieldPanel({size:N,unit,actors,solid,town,send,restore,sound}) {
     if(deploying) {
       $('turn').textContent='방어전 준비  ·  시간 정지';
       $('name').textContent='주민 배치';
-      $('hint').textContent='주민을 고르고 빈 곳을 누르세요. 전투가 시작되면 각자 움직입니다.';
+      select.value=directives.get(person.id) || '';
+      $('hint').textContent=orders.find(o=>o.id===select.value)?.hint || '주민을 골라 빈 곳을 누르세요. 행동은 각자 정할 수 있어요.';
       $('person').textContent='주민 '+(selected+1)+' / '+people.length;
-      status.textContent=message || '배치 '+moves.size+'명  ·  노란 테두리가 선택한 주민입니다.';
-      ok.textContent=moves.size?'배치 확정':'그대로 시작';
+      status.textContent=message || '배치 '+moves.size+'명  ·  행동 지정 '+directives.size+'명';
+      ok.textContent=moves.size || directives.size?'배치 확정':'그대로 시작';
       return;
     }
     $('turn').textContent='현장 활동  ·  '+(index+1)+' / '+jobs.length;
@@ -92,7 +101,7 @@ export function fieldPanel({size:N,unit,actors,solid,town,send,restore,sound}) {
   function close() { if(panel.open){panel.close();restore();} }
   function submit() {
     close();
-    if(deploying)send({cmd:'deploy',moves:[...moves].map(([id,k])=>({id,k}))});
+    if(deploying)send({cmd:'deploy',orders:[...directives].map(([id,order])=>({id,order})),moves:[...moves].map(([id,k])=>({id,k}))});
     else send({cmd:'next_slot',at,prepare:true,work});
   }
   function advance(value) {
@@ -108,7 +117,7 @@ export function fieldPanel({size:N,unit,actors,solid,town,send,restore,sound}) {
   }
   function deploy() {
     if(panel.open)close();
-    deploying=true;jobs=[];moves=new Map();selected=0;
+    directives.clear(); deploying=true;jobs=[];moves=new Map();selected=0;
     people=live().filter(a=>a.kind===town);
     if(!people.length){submit();return;}
     panel.showModal();reset();

@@ -426,5 +426,10 @@
    }
   }
  ],
- "deployTrust": 6
+ "deployTrust": 6,
+ "orders": [
+  {"id":"evade","name":"도망 우선","bias":-3,"radius":0,"hint":"적을 피하고 막다른 곳에 몰리면 반격합니다."},
+  {"id":"assault","name":"공격 우선","bias":3,"radius":0,"hint":"발견한 적에게 접근해 싸웁니다."},
+  {"id":"rally","name":"밀집 대형","bias":1,"radius":2,"hint":"같은 지시를 받은 첫 주민 근처에 모여 방어합니다."}
+ ]
 }

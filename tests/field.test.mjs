@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DATA } from './rig.mjs';
+import { stepAI } from '../engine/2-rules/ai.js';
+import { spawnUnit } from '../engine/2-rules/units.js';
+import { DATA, rig } from './rig.mjs';
 import { createGame } from '../engine/3-run/game.js';
 import { accept } from './quest.mjs';
 import { blocked, dmgCol, cx, cz } from '../engine/1-world/grid.js';
@@ -62,4 +64,43 @@ test('신뢰 경계에서 전투 전 배치가 열리고 잘못된 묶음은 일
     assert.equal(G.run.phase,'fight');
     assert.deepEqual([a.x,a.z],[cx(k),cz(k)]);
   }
+});
+
+test('주민 지시와 이동을 함께 검증하고 배치하지 않은 주민에게도 지시한다',()=>{
+  const {g,G}=begin(DATA.actions.deployTrust);
+  night(g);
+  const [a,b]=G.A.list.filter(a=>a.kind===G.C.TOWNSFOLK);
+  const start=[a.x,a.z], moves=[{id:a.id,k:44+88*36}];
+  for (const orders of [[{id:b.id,order:'missing'}],[{id:G.player.id,order:'assault'}],[{id:b.id,order:'evade'},{id:b.id,order:'assault'}]]) {
+    g.command({cmd:'deploy',moves,orders});
+    assert.equal(G.run.phase,'deploy');
+    assert.deepEqual([a.x,a.z],start);
+    assert.equal(b.directive,undefined);
+  }
+  g.command({cmd:'deploy',moves,orders:[{id:b.id,order:'evade'}]});
+  assert.equal(b.directive,'evade');
+  assert.equal(a.directive,undefined);
+});
+
+test('같은 적을 보고 공격 우선은 싸우고 도망 우선은 피한다',()=>{
+  const G=rig();
+  const a=spawnUnit(G,'villager',12,12,null,true), b=spawnUnit(G,'villager',12,13,null,true);
+  spawnUnit(G,'wolf',15,12,null,true);
+  a.think=b.think=0;
+  a.directive='assault'; b.directive='evade';
+  stepAI(G,1/60);
+  assert.equal(a.state,'fight');
+  assert.equal(b.state,'flee');
+  assert.ok(a.dvx>0 && b.dvx<0);
+});
+
+test('밀집 대형은 첫 생존자에게 집결하며 그가 쓰러지면 다음 주민을 따른다',()=>{
+  const G=rig();
+  const [a,b,c]=[10,18,14].map(x=>spawnUnit(G,'villager',x,12,null,true));
+  for(const e of [a,b,c]) e.directive='rally';
+  stepAI(G,1/60);
+  assert.ok(c.dvx<0);
+  a.dead=true;
+  stepAI(G,1/60);
+  assert.ok(c.dvx>0);
 });

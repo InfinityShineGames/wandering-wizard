@@ -58,8 +58,15 @@ export function rebuildSites(g) {
 }
 
 // 같은 주민을 두 번 옮기거나, 살아 있는 다른 개체나 지형을 덮지 않는다.
-export function deploy(g, moves) {
+export function deploy(g, moves, orders = []) {
   if (!Array.isArray(moves)) return false;
+  if (!Array.isArray(orders)) return false;
+  const directives = new Map();
+  for (const item of orders) {
+    const a = g.A.list.find(e => e.id === item?.id);
+    if (!a || a.dead || a.kind !== g.C.TOWNSFOLK || directives.has(a) || !g.C.PROG.ORDERS.has(item.order)) return false;
+    directives.set(a,item.order);
+  }
   const pending = new Map();
   for (const move of moves) {
     const k = move?.k, a = g.A.list.find(e => e.id === move?.id);
@@ -72,6 +79,7 @@ export function deploy(g, moves) {
         [...pending.values()].some(t => near(k,cx(t),cz(t)))) return false;
     pending.set(a,k);
   }
+  for (const [a,order] of directives) a.directive = order;
   for (const [a,k] of pending) { a.x = cx(k); a.z = cz(k); }
   return true;
 }

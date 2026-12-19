@@ -128,7 +128,7 @@ function makeApi(G) {
     unassign: (c) => unassignCmd(G, c.at, c.who),
     board_open: () => boardOpen(G),
     next_slot: c => nextSlot(G,c),
-    deploy: c => confirmDeployment(G,c.moves),
+    deploy: c => confirmDeployment(G,c.moves,c.orders),
     choose: (c) => chooseCmd(G, c.back, c.prepare === true),
     give_up: () => abandonCmd(G),
     to_map: () => { toMap(G); },

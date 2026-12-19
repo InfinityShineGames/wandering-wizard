@@ -19,7 +19,7 @@ function thinkHuman(G, e) {
   for (const w of G.A.list) if (hostile(G, e, w) && !w.dead) { const d = dist(w, e); if (d < V.sight && (d < V.near || los(G.grid, e.x, e.z, w.x, w.z, 0))) { th++; if (d < nd) { nd = d; near = w; } } }
   if (!th) { if (e.state === 'flee' || e.state === 'fight') { e.state = 'wary'; e.calm = V.calm; } return; }
   let al = 0; for (const h of G.A.list) if (h !== e && h.team === e.team && !h.dead && dist(h, e) < V.ally_r) al += h.ai === 'villager' ? V.ally_w : V.fighter_w; if (alive(G.player) && !hostile(G, e, G.player) && dist(G.player, e) < V.wiz_r) al += V.wiz_w;
-  const sc = e.courage + S.ally * al - S.threat * (th - 1) + S.hp * (e.hp / e.maxhp - S.hp0), thr = e.state === 'fight' ? V.bar.fight : e.state === 'flee' ? V.bar.flee : V.bar.idle;
+  const sc = e.courage + (G.C.PROG.ORDERS.get(e.directive)?.bias ?? 0) + S.ally * al - S.threat * (th - 1) + S.hp * (e.hp / e.maxhp - S.hp0), thr = e.state === 'fight' ? V.bar.fight : e.state === 'flee' ? V.bar.flee : V.bar.idle;
   e.tgt = near; if (e.cornered > 0) { e.state = 'fight'; return; } e.state = sc > thr ? 'fight' : 'flee';
 }
 function strike(G, e, t, dmg, k, style) { const d = Math.max(1e-6, dist(t, e)); emit(G.E, 'attack', { id: e.id, tgt: t.id, x: t.x, z: t.z, style }); hurt(G, t, dmg, e, (t.x - e.x) / d * k, (t.z - e.z) / d * k); }
@@ -27,6 +27,14 @@ function updHuman(G, e, dt) {
   const R = G.rand, g = G.grid, P = G.path, V = G.C.RULES.ai.villager, W = G.C.RULES.ai.wander;
   e.think -= dt; if (e.think <= 0) { e.think = roll(R, V.think); thinkHuman(G, e); } if (e.cornered > 0) e.cornered -= dt;
   const t = alive(e.tgt) ? e.tgt : null; e.label = '';
+  // 같은 지시의 첫 생존자가 집결점이다. 바로 옆의 위협에는 반격한다.
+  const radius = G.C.PROG.ORDERS.get(e.directive)?.radius;
+  if (radius > 0 && e.state !== 'flee' && !(e.state === 'fight' && t && dist(t,e) < e.r + t.r + V.reach)) {
+    const lead = G.A.list.find(a => !a.dead && a.directive === e.directive);
+    if (dist(lead,e) > radius) go(P,g,e,lead.x,lead.z,V.fight_speed,dt);
+    else if (lead !== e && e.state === 'fight' && t && dist(lead,t) <= radius) go(P,g,e,t.x,t.z,V.fight_speed,dt);
+    return;
+  }
   if (e.state === 'fight' && t) {
     const d = dist(t, e), reach = e.r + t.r + V.reach; if (d > reach - V.reach_in) go(P, g, e, t.x, t.z, V.fight_speed, dt); else e.face = Math.atan2(t.x - e.x, t.z - e.z);
     if (d < reach && e.atkCd <= 0) { e.atkCd = roll(R, V.atk_cd); strike(G, e, t, e.atk * roll(R, V.dmg), V.knock, 'swing'); }

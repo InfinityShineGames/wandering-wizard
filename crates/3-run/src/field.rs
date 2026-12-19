@@ -112,9 +112,32 @@ fn placements(g: &Game, moves: &Value) -> Option<Vec<(u32, usize)>> {
     }
     Some(out)
 }
-/// 확정한 주민 위치를 전투 개체에 쓴다.
-pub(crate) fn deploy(g: &mut Game, moves: &Value) -> bool {
-    let Some(all) = placements(g, moves) else { return false };
+/// 자리를 바꾸지 않는 주민에게도 지시할 수 있다.
+fn directives(g: &Game, cmd: &Value) -> Option<Vec<(u32, String)>> {
+    let mut out = vec![];
+    let Some(items) = cmd.get("orders") else { return Some(out) };
+    for item in items.as_array()? {
+        let id = u32::try_from(item["id"].as_u64()?).ok()?;
+        let order = item["order"].as_str()?;
+        let a = g.st.actors.get(id)?;
+        if a.dead()
+            || a.kind() != g.st.g.c.base().missions().night.townsfolk.as_str()
+            || out.iter().any(|(i, _)| *i == id)
+            || !g.st.g.c.prog().orders.iter().any(|o| o.id == order)
+        {
+            return None;
+        }
+        out.push((id, order.to_owned()));
+    }
+    Some(out)
+}
+/// 확정한 주민 위치와 지시를 한꺼번에 적용한다.
+pub(crate) fn deploy(g: &mut Game, cmd: &Value) -> bool {
+    let Some(all) = placements(g, &cmd["moves"]) else { return false };
+    let Some(orders) = directives(g, cmd) else { return false };
+    for (id, order) in orders {
+        g.st.g.units.assign_directive(id, order);
+    }
     for (id, k) in all {
         if let Some(a) = g.st.actors.get_mut(id) {
             a.set_pos(cx(k), cz(k));

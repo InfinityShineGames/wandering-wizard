@@ -242,7 +242,7 @@ impl Game {
             "board_open" => board_open(self),
             "next_slot" => next_slot(self, c),
             "deploy" if self.in_phase(Phase::Deploy) => {
-                if crate::field::deploy(self, &c["moves"]) {
+                if crate::field::deploy(self, c) {
                     crate::night::launch(self);
                 } else {
                     self.emit(wiz_rules::Ev::Notice(wiz_rules::Notice::of("invalid_site")));

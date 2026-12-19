@@ -34,6 +34,9 @@ pub enum MindState {
 /// 개체 하나의 판단 데이터(JS 개체의 `think` · `state` · `tgt` · `label` · `cornered` · `calm` · …).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Mind {
+    /// 방어전 중 유지할 주민 지시.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) directive: Option<String>,
     /// 다음 판단까지.
     think: f64,
     /// 상태.
@@ -90,6 +93,7 @@ impl Mind {
     /// 새 판단 데이터(처음 판단까지 `think`).
     pub(crate) fn new(think: f64) -> Mind {
         Mind {
+            directive: None,
             think,
             state: MindState::Idle,
             tgt: None,
@@ -208,7 +212,8 @@ fn think_human<E>(st: &mut State<E>, id: ActorId) {
     let courage = st.g.units.get(id).map_or(0.0, |u| u.courage());
     let hpk = e.hp() / e.max_hp();
     let Some(m) = mind(st, id) else { return };
-    let sc = courage + v.score.ally * al - v.score.threat * (th - 1.0) + v.score.hp * (hpk - v.score.hp0);
+    let bias = c.prog().orders.iter().find(|o| Some(o.id.as_str()) == m.directive.as_deref()).map_or(0., |o| o.bias);
+    let sc = courage + bias + v.score.ally * al - v.score.threat * (th - 1.0) + v.score.hp * (hpk - v.score.hp0);
     let thr = match m.state {
         MindState::Fight => v.bar.fight,
         MindState::Flee => v.bar.flee,
@@ -254,6 +259,21 @@ fn upd_human<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
     let Some(m) = mind(st, id) else { return };
     m.label = "";
     let state = m.state;
+    let order = c.prog().orders.iter().find(|o| Some(o.id.as_str()) == m.directive.as_deref());
+    if let Some(o) = order.filter(|o| o.radius > 0. && state != MindState::Flee) {
+        let Some(e) = body(st, id) else { return };
+        let target = t.and_then(|i| body(st, i)).filter(|_| state == MindState::Fight);
+        if !target.is_some_and(|b| dist(b, e) < e.r() + b.r() + v.reach) {
+            let lead = st.actors.list().iter().find(|a| !a.dead() && st.g.units.mind(a.id()).and_then(|m| m.directive.as_ref()) == Some(&o.id)).unwrap_or(e);
+            let dest = if dist(lead, e) > o.radius { Some(lead) } else { target.filter(|b| lead.id() != id && dist(lead, b) <= o.radius) };
+            if let Some((x, z)) = dest.map(|a| (a.x(), a.z())) {
+                if let Some(a) = st.actors.get_mut(id) {
+                    go(&mut st.path, &st.grid, a, x, z, v.fight_speed, dt);
+                }
+            }
+            return;
+        }
+    }
     let atk = st.g.units.get(id).map_or(0.0, |u| u.atk());
     let walk = st.g.units.get(id).map_or(0.0, |u| u.walk());
     if let (MindState::Fight, Some(t)) = (state, t) {

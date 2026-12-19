@@ -24,6 +24,7 @@ function restVillage(G, count) {
       if (e.dead || e.kind !== G.C.TOWNSFOLK || kept >= count) return false;
       kept++; e.hp = e.maxhp = D.hp * G.unit.townMul;
     }
+    delete e.directive;
     Object.assign(e, { dead: false, deadT: 0, dvx: 0, dvz: 0, kvx: 0, kvz: 0, mv: 0, atkCd: 0, slow: 0, stun: 0,
       state: 'idle', label: '', tgt: null, path: null, pathT: 0, wp: null, wT: 0, cornered: 0, calm: 0, st: null });
     return true;
@@ -80,9 +81,9 @@ export function startNight(G, prepare = false) {
   if (prepare && S.villages[S.at].trust >= G.C.PROG.DEPLOY_TRUST) { setPhase(G, 'deploy'); return; }
   launch(G);
 }
-export function confirmDeployment(G, moves) {
+export function confirmDeployment(G, moves, orders) {
   if (G.run?.phase !== 'deploy') return;
-  if (!deploy(G,moves)) { emit(G.E,'notice',{id:'invalid_site'}); return; }
+  if (!deploy(G,moves,orders)) { emit(G.E,'notice',{id:'invalid_site'}); return; }
   launch(G);
 }
 function launch(G) {

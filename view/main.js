@@ -726,7 +726,7 @@ function castPulse(id) {
 }
 
 /* ---------- spells (그림) ---------- */
-let armed = -1, locked = false;
+let armed = -1, target = null, drag = null, aimKey = null;
 const bolts = [], rings = [], floats = [];
 const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), ringGeo = new THREE.RingGeometry(.8, 1, 44);
 const curId = () => (BOARD && armed >= 0 ? BOARD.order[armed] : null);
@@ -740,7 +740,7 @@ function ring(x, z, col, r0, r1, life, y) { const mat = new THREE.MeshBasicMater
 
 /* ---------- input → control(조작 상태) ---------- */
 const keys = {}, aim = { sx: 0, sy: 0, ok: false, mouse: false, until: 0 }, touches = new Map();
-let press = false, pressMode = null, curP = null, waitHeld = false, pinch = null, firstPending = false, downP = null, castSeqAtDown = 0;
+let press = false, pressMode = null, curP = null, waitHeld = false, pinch = null, firstPending = false, downP = null;
 const fighting = () => SCREEN.name === 'fight' && !viewPause;
 function sendControl() {
   const sx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), sy = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
@@ -753,34 +753,40 @@ addEventListener('keydown', (e) => {
     else if (e.code === 'Escape' && !$('travel').classList.contains('hide')) $('travx').click();
     return;
   }
+  if (e.code === 'Enter') { e.preventDefault(); if (!e.repeat) confirmSpell(); return; }
   if (e.code === 'Space') { waitHeld = true; $('wait').classList.add('on'); e.preventDefault(); return; } if (e.repeat) return; keys[e.code] = true;
-  const n = '12345'.indexOf(e.key); if (n >= 0 && e.key.length === 1) tapSlot(n); if (e.code === 'Escape') { if (armed >= 0) { armed = -1; locked = false; updBar(); } else openHelp(); } if (/Arrow/.test(e.code)) e.preventDefault();
+  const n = '12345'.indexOf(e.key); if (n >= 0 && e.key.length === 1) startKeyAim(n,e.code); if (e.code === 'Escape') { if (armed >= 0 || drag) { clearAim(); } else openHelp(); } if (/Arrow/.test(e.code)) e.preventDefault();
 });
-addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Space') { waitHeld = false; $('wait').classList.remove('on'); } });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; press = false; waitHeld = false; $('wait').classList.remove('on'); });
+addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === aimKey) { aimKey = null; updBar(); } if (e.code === 'Space') { waitHeld = false; $('wait').classList.remove('on'); } });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; touches.clear(); pinch=null; clearAim(); press = false; waitHeld = false; $('wait').classList.remove('on'); });
 view.addEventListener('contextmenu', (e) => e.preventDefault());
 const pdist = () => { const a = [...touches.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); };
 view.addEventListener('pointerdown', (e) => {
-  if (!fighting()) return;
+  if (!fighting() || drag || aimKey) return;
+  if (target) { toast('확정을 누르거나 마법을 다시 꾹 눌러 조준하세요'); return; }
   audioOn(); if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size >= 2) { press = false; pinch = { d: pdist(), z: zoom }; return; } }
   view.setPointerCapture(e.pointerId); press = e.pointerId; aim.sx = e.clientX; aim.sy = e.clientY; aim.ok = true; aim.mouse = e.pointerType === 'mouse';
-  pressMode = (e.pointerType === 'mouse' && e.button === 2) || armed < 0 ? 'move' : 'cast'; castSeqAtDown = HUD ? HUD.castSeq : 0;
+  pressMode = 'move';
   if (fighting()) { curP = pick(aim.sx, aim.sy); downP = curP; firstPending = true; sendControl(); }
 });
 view.addEventListener('pointermove', (e) => {
+  if (aimKey && fighting()) { target = pick(e.clientX,e.clientY); return; }
   if (touches.has(e.pointerId)) { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && touches.size >= 2) { setZoom(pinch.z * pdist() / pinch.d); return; } }
   if (e.pointerType === 'mouse') { aim.mouse = true; aim.ok = true; aim.sx = e.clientX; aim.sy = e.clientY; } else if (press === e.pointerId) { aim.sx = e.clientX; aim.sy = e.clientY; }
 });
 const endPress = (e) => {
   touches.delete(e.pointerId); if (touches.size < 2) pinch = null;
-  if (press === e.pointerId) { press = false; earthBreak = false; if (pressMode === 'cast' && !locked && HUD && HUD.castSeq > castSeqAtDown) { armed = -1; updBar(); } pressMode = null; if (e.pointerType !== 'mouse') aim.until = performance.now() + 400; if (fighting()) sendControl(); }
+  if (press === e.pointerId) { press = false; earthBreak = false; pressMode = null; if (e.pointerType !== 'mouse') aim.until = performance.now() + 400; if (fighting()) sendControl(); }
 };
 view.addEventListener('pointerup', endPress); view.addEventListener('pointercancel', endPress);
 view.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && press === false) aim.ok = false; });
 view.addEventListener('wheel', (e) => { e.preventDefault(); if (fighting()) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
 const wEl = $('wait');
-wEl.addEventListener('pointerdown', (e) => { e.preventDefault(); audioOn(); wEl.setPointerCapture(e.pointerId); waitHeld = true; wEl.classList.add('on'); });
-for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) wEl.addEventListener(ev, () => { waitHeld = false; wEl.classList.remove('on'); });
+wEl.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!fighting() || drag || aimKey) return;
+  audioOn();
+  if (target) { confirmSpell(); return; }
+  wEl.setPointerCapture(e.pointerId); waitHeld = true; wEl.classList.add('on'); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) wEl.addEventListener(ev, () => { waitHeld = false; updBar(); });
 wEl.addEventListener('contextmenu', (e) => e.preventDefault());
 function setZoom(z) { zoom = clamp(z, .55, 1.9); resize(); }
 $('zin').onclick = () => setZoom(zoom * 1.15); $('zout').onclick = () => setZoom(zoom / 1.15);
@@ -800,10 +806,21 @@ const destMark = new THREE.Mesh(new THREE.RingGeometry(.16, .24, 28), flatMat(0x
 const bxg = new THREE.BoxGeometry(C + .03, 1, C + .03); bxg.translate(0, .5, 0);
 const curBox = new THREE.LineSegments(new THREE.EdgesGeometry(bxg), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9 }));
 const curTile = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(C - .03, C - .03).rotateX(-PI / 2)), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9 }));
-scene.add(curRing, curBox, curTile, destMark);
+const aimPath = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),
+  new THREE.LineBasicMaterial({color:0xffe1a0, transparent:true, opacity:.85, depthTest:false, depthWrite:false}));
+aimPath.frustumCulled = false;
+aimPath.renderOrder = 10;
+scene.add(curRing, curBox, curTile, destMark, aimPath);
 function updCursor() {
-  curRing.visible = curBox.visible = curTile.visible = false; destMark.visible = !!(player && player.dest && inRun()); if (destMark.visible) { destMark.position.set(player.dest[0], .04, player.dest[1]); destMark.rotation.z += .03; }
+  aimPath.visible = curRing.visible = curBox.visible = curTile.visible = false; destMark.visible = !!(player && player.dest && inRun()); if (destMark.visible) { destMark.position.set(player.dest[0], .04, player.dest[1]); destMark.rotation.z += .03; }
   const p = curP; if (!p || !player || player.dead || !inRun()) return; const ci = p.k % G, cj = (p.k / G) | 0, id = curId();
+  if (target && id) {
+    const pos = aimPath.geometry.attributes.position;
+    pos.setXYZ(0,player.x,1,player.z);
+    pos.setXYZ(1,p.x,p.wall ? visH(p.k) : .04,p.z);
+    pos.needsUpdate = true;
+    aimPath.visible = true;
+  }
   if (!id) { if (aim.mouse && !press) { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(.22); curRing.material.color.setHex(0xffffff); } return; }
   const s = SPELLS[id], P = BOARD.stats ? BOARD.stats[id] : null;
   if (s.kind === 'fire' || s.kind === 'frost') { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(P ? P.r : 1); curRing.material.color.setHex(s.hex); }
@@ -815,10 +832,68 @@ let earthBreak = false;
 
 /* ---------- HUD ---------- */
 const barEl = $('bar');
-function renderBar() { if (!RUN || !BOARD) { barEl.innerHTML = ''; return; } barEl.innerHTML = BOARD.order.map((id, i) => { const s = SPELLS[id], l = BOARD.levels[id]; return `<button data-i="${i}" style="color:${s.col}" aria-label="${s.name}"><em></em><b>${i + 1}</b><small>${BOARD.costs[id]}</small><svg viewBox="0 0 24 24">${s.icon}</svg><span>${s.name}${l > 1 ? ' ' + l : ''}</span></button>`; }).join(''); hudCache = ''; updBar(); }
-barEl.addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (b) { e.preventDefault(); audioOn(); tapSlot(+b.dataset.i); } });
-function tapSlot(i) { if (!RUN || !BOARD || i >= BOARD.order.length) return; if (armed !== i) { armed = i; locked = false; } else if (!locked) locked = true; else { armed = -1; locked = false; } updBar(); }
-function updBar() { [...barEl.children].forEach((b, k) => { b.classList.toggle('sel', k === armed); b.classList.toggle('lock', k === armed && locked); }); if (player && player.orb) player.orb.color.setHex(armed >= 0 && BOARD && inRun() ? SPELLS[BOARD.order[armed]].hex : 0xffffff); }
+function renderBar() { if (!RUN || !BOARD) { barEl.innerHTML = ''; return; } barEl.innerHTML = BOARD.order.map((id, i) => { const s = SPELLS[id], l = BOARD.levels[id]; return `<button data-i="${i}" style="color:${s.col}" aria-label="${s.name}"><b>${i + 1}</b><small>${BOARD.costs[id]}</small><svg viewBox="0 0 24 24">${s.icon}</svg><span>${s.name}${l > 1 ? ' ' + l : ''}</span></button>`; }).join(''); hudCache = ''; updBar(); }
+// 조준은 화면에만 남긴다. 확정하는 순간에만 엔진의 단발 입력을 보낸다.
+function clearAim() {
+  clearTimeout(drag?.timer);
+  drag = aimKey = target = curP = null;
+  armed = -1; earthBreak = false; updBar();
+}
+function startKeyAim(i,code) {
+  if (drag || press !== false || !BOARD?.order[i]) return;
+  armed = i; aimKey = code;
+  target = pick(aim.ok ? aim.sx : VW/2, aim.ok ? aim.sy : VH/2);
+  updBar();
+}
+function confirmSpell() {
+  if (!fighting() || !target || drag || aimKey || armed < 0) return;
+  curP = downP = target;
+  pressMode = 'cast'; firstPending = true; sendControl();
+  pressMode = null; target = curP = null;
+  updBar();
+}
+function pointSpell() {
+  if (!drag || !drag.active) return;
+  target = pick(drag.x, Math.max(0,drag.y - drag.offset));
+  curP = target;
+}
+barEl.addEventListener('contextmenu', e => e.preventDefault());
+barEl.addEventListener('pointerdown', e => {
+  const b = e.target.closest('button');
+  if (!b || !fighting() || e.button !== 0 || press !== false || drag || aimKey || waitHeld) return;
+  e.preventDefault(); audioOn(); b.setPointerCapture(e.pointerId);
+  drag = { id:e.pointerId, i:+b.dataset.i, x:e.clientX, y:e.clientY, offset:e.pointerType==='touch'?44:0 };
+  drag.timer = setTimeout(() => {
+    if (!fighting()) { clearAim(); return; }
+    drag.active = true; armed = drag.i;
+    pointSpell(); updBar();
+  },180);
+});
+barEl.addEventListener('pointermove', e => {
+  if (drag?.id !== e.pointerId) return;
+  drag.x = e.clientX; drag.y = e.clientY; pointSpell();
+});
+barEl.addEventListener('pointerup', e => {
+  if (drag?.id !== e.pointerId) return;
+  clearTimeout(drag.timer);
+  if (!drag.active) {
+    if (armed === drag.i) clearAim();
+    else toast('마법을 꾹 누른 채 전장으로 끌어 보세요');
+  } else if (e.clientY >= barEl.getBoundingClientRect().top) clearAim();
+  else { drag.x = e.clientX; drag.y = e.clientY; pointSpell(); }
+  drag = null; updBar();
+});
+for (const event of ['pointercancel','lostpointercapture']) barEl.addEventListener(event,e=>{
+  if (drag?.id === e.pointerId) clearAim();
+});
+function updBar() {
+  const ready = target && !drag && !aimKey;
+  $('frz').textContent = ready ? '슬롯 탭 · 취소' : drag?.active || aimKey ? '조준 중' : '시간 정지';
+  wEl.classList.toggle('on', !!ready || waitHeld);
+  wEl.querySelector('small').textContent = ready ? '마법 시전' : drag?.active || aimKey ? '조준 중' : '길게 · 시간';
+  [...barEl.children].forEach((b,k)=>b.classList.toggle('sel', k===armed));
+  if (player?.orb) player.orb.color.setHex(armed>=0 && BOARD?.order[armed] && inRun()? SPELLS[BOARD.order[armed]].hex:0xffffff);
+}
 let toastT = 0, toastTxt = ''; const tEl = $('toast');
 function toast(t) { if (t === toastTxt && toastT > 0) return; toastTxt = t; tEl.textContent = t; tEl.classList.add('show'); toastT = 1.6; }
 let hudCache = '';
@@ -871,7 +946,7 @@ function fullscreen() { const d = document, el = d.documentElement; try { if (d.
 $('fs').onclick = fullscreen; $('fs2').onclick = fullscreen;
 /* ---------- screens ---------- */
 let viewPause = false; // 뷰가 연 멈춤 창(하는 법 · 설정) — 엔진에 pause 명령으로 알린다
-const setViewPause = (on) => { viewPause = on; cmd({ cmd: 'pause', on }); };
+const setViewPause = (on) => { if (on) clearAim(); viewPause = on; cmd({ cmd: 'pause', on }); };
 const show = (id, on) => $(id).classList.toggle('hide', !on);
 const OVLS = ['pick', 'shopw', 'over', 'shop', 'sett', 'dayend', 'load', 'found', 'ask', 'travel', 'town', 'plan', 'choice', 'inspect'];
 const hideAll = () => { for (const o of OVLS) show(o, false); };
@@ -1685,7 +1760,7 @@ $('pacts').addEventListener('click', e => {
 let fieldActors = [];
 const field = fieldPanel({
   size: G, unit: C, actors: () => fieldActors, solid: k => hgt[k] || trees[k],
-  town: CT.missions.night.townsfolk, send: cmd, restore: resize, sound: sfx
+  town: CT.missions.night.townsfolk, orders: CT.actions.orders, send: cmd, restore: resize, sound: sfx
 });
 function runSlot(auto = false) {
   closePicker(); hudCache = '';
@@ -1731,7 +1806,7 @@ function clearBattleEffects() {
   shakeT = shakeA = flashT = fxLight.intensity = 0;
   for (const b of bolts) { scene.remove(b.g); b.core.dispose(); b.glow.dispose(); } bolts.length = 0; for (const r of rings) { scene.remove(r.m); r.mat.dispose(); } rings.length = 0; floats.length = 0;
   for (let j = 0; j < debs.length; j++) { debs[j].on = false; debMesh.setMatrixAt(j, ZERO); } debMesh.instanceMatrix.needsUpdate = true; pLife.fill(0); for (let i = 0; i < MAXP; i++) { pPos[i * 3 + 1] = -100; pCol[i * 3] = pCol[i * 3 + 1] = pCol[i * 3 + 2] = 0; }
-  armed = -1; locked = false;
+  clearAim();
 }
 function applyWorld(w) {
   const same = w.kind === WORLD.kind && w.seq === worldSeqShown;
@@ -1745,6 +1820,7 @@ let screenKey = '';
 function applyScreen() {
   const S = SCREEN, key = S.name + '|' + (S.kind || '') + '|' + (S.day || '') + '|' + (S.wave || '') + '|' + (S.req ? S.req.id : '');
   const entered = key !== screenKey, wasMap = screenKey.startsWith('map|'); screenKey = key;
+  if (S.name !== 'fight' && (drag || armed >= 0)) clearAim();
   if (field.open && S.name !== 'plan' && S.name !== 'deploy') field.close();
   roofs.show(S.name === 'map');
   if (S.name === 'deploy') { hideAll(); show('map', false); return; }
@@ -1849,14 +1925,13 @@ function onEvent(ev) {
     case 'placed': selP = ev.uid; sfx('thud'); if (SCREEN.name === 'shop') renderShopW(); break;
   }
 }
-// 마법을 썼다: 누르지 않을 때(쿨타임 대기 뒤 시전) 고정이 아니면 고른 마법을 놓는다
-function noteCast() { if (press === false && !locked && armed >= 0) { armed = -1; updBar(); } }
+function noteCast() { if (!drag && !aimKey && !target) clearAim(); }
 
 /* ---------- loop ---------- */
 let shakeT = 0, shakeA = 0, flashT = 0, last = performance.now(), hold = false;
 function shake(a) { if (reduced) return; shakeA = Math.max(shakeA, a); shakeT = .3; }
 function lerpAng(a, b, t) { const d = ((b - a + PI * 3) % (PI * 2)) - PI; return a + d * t; }
-function input() { const showAim = aim.ok && (aim.mouse || press !== false || performance.now() < aim.until); curP = showAim ? pick(aim.sx, aim.sy) : null; sendControl(); }
+function input() { const showAim = aim.ok && (aim.mouse || press !== false || performance.now() < aim.until); pointSpell(); curP = target || (showAim ? pick(aim.sx, aim.sy) : null); sendControl(); }
 function animate(dt) {
   const rtk = estTick - 2;
   for (const e of AV.values()) {

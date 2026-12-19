@@ -209,9 +209,21 @@ struct EndDef {
     /// 결과 이름.
     result: String,
 }
+/// 주민 행동 지시.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Directive {
+    /// 같은 대형을 묶는 키.
+    pub id: String,
+    /// 전투 성향 보정.
+    pub bias: f64,
+    /// 집결 반경(m). 0이면 자유 이동.
+    pub radius: f64,
+}
 /// `actions.json`.
 #[derive(Debug, Clone, Deserialize)]
 struct ActionsFile {
+    /// 주민 지시.
+    orders: Vec<Directive>,
     /// 주민 지휘에 필요한 신뢰.
     #[serde(rename = "deployTrust")]
     deploy_trust: u32,
@@ -580,6 +592,8 @@ pub struct Raze {
 /// 세운 진행 데이터(JS `C.PROG`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prog {
+    /// 주민 지시.
+    pub orders: Vec<Directive>,
     /// 주민 배치 신뢰 조건.
     pub deploy_trust: u32,
     /// 길 위 사건.
@@ -756,6 +770,11 @@ pub fn build_progress<'a>(file: &impl Fn(&str) -> Option<&'a str>, cx: &Ctx) -> 
         return noref("places.start", format!("없는 장소: {}", pl.start));
     }
     // 일
+    for (i, o) in ac.orders.iter().enumerate() {
+        if o.id.is_empty() || o.radius < 0.0 || ac.orders[..i].iter().any(|a| a.id == o.id) {
+            return bad("actions.orders", "주민 지시 오류");
+        }
+    }
     let mut actions: Vec<Action> = Vec::new();
     for (i, a) in ac.actions.iter().enumerate() {
         let w = format!("actions.actions[{i}]");
@@ -962,6 +981,7 @@ pub fn build_progress<'a>(file: &impl Fn(&str) -> Option<&'a str>, cx: &Ctx) -> 
     check_expr("progress.raze.archers", &p.raze.archers, &["power"])?;
     Ok(Prog {
         deploy_trust: ac.deploy_trust,
+        orders: ac.orders.clone(),
         events: p.travel.events,
         start: pl.start,
         places,

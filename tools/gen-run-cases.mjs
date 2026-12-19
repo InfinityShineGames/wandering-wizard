@@ -192,10 +192,15 @@ function fieldCases() {
         const actor=G.A.list.find(a=>a.kind===G.C.TOWNSFOLK);
         run(cmd({cmd:'deploy',moves:[{id:actor.id,k:0}]}));
         if(G.run.phase!=='deploy')throw Error('bad placement accepted');
-        run(cmd({cmd:'deploy',moves:[{id:actor.id,k:44+88*36}]}));
+        const moves=[{id:actor.id,k:44+88*36}];
+        const orders=G.A.list.filter(a=>a.kind===G.C.TOWNSFOLK).map((a,i)=>({id:a.id,order:data.actions.orders[i%data.actions.orders.length].id}));
+        run(cmd({cmd:'deploy',moves,orders:[...orders,orders[0]]}));
+        if(G.run.phase!=='deploy')throw Error('duplicate directive accepted');
+        run(cmd({cmd:'deploy',moves,orders}),cmd({cmd:'to_map'}),cmd({cmd:'resume'}));
       }
       if(G.run.phase!=='fight')throw Error('battle did not start');
-      run(frames(240,WAIT));
+      const aim={x:23,z:19,k:46+88*38,wall:false};
+      run(frames(10,{...IDLE,aim,armed:0}),frames(1,{...IDLE,aim,down:aim,armed:0,first:true,mode:'cast'}),frames(trust?720:240,WAIT));
     }};
   });
 }

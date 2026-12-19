@@ -71,6 +71,11 @@ export function buildProgress(J, ctx) {
   }
   if (!PLACES[J.places.start]) fail('places.start', `없는 장소: ${J.places.start}`);
   // 일
+  const orders = new Map();
+  for (const o of J.actions.orders) {
+    if (typeof o.id !== 'string' || !o.id || orders.has(o.id) || !Number.isFinite(o.bias) || !Number.isFinite(o.radius) || o.radius < 0) fail('actions.orders','주민 지시 오류');
+    orders.set(o.id,o);
+  }
   const deployTrust = J.actions.deployTrust;
   if (!Number.isInteger(deployTrust) || deployTrust < 0 || deployTrust > 0xffffffff) fail('actions.deployTrust','신뢰 조건 오류');
   const ACTIONS = {};
@@ -146,7 +151,7 @@ export function buildProgress(J, ctx) {
   if (!(P.raze.broken > 0 && P.raze.broken <= 1)) fail('progress.raze.broken', '0보다 크고 1 이하여야 함');
   const raze = { broken: P.raze.broken, guards: expr('progress.raze.guards', P.raze.guards, ['power']), archers: expr('progress.raze.archers', P.raze.archers, ['power']) };
   return {
-    DEPLOY_TRUST: deployTrust, EVENTS, START: J.places.start, PLACES, PLACE_ORDER: J.places.places.map((p) => p.id), ACTIONS, REQUESTS, REQUEST_ORDER: order, TUTORIAL: tutorial[0], OFFERS, KNOWLEDGE,
+    DEPLOY_TRUST: deployTrust, ORDERS: orders, EVENTS, START: J.places.start, PLACES, PLACE_ORDER: J.places.places.map((p) => p.id), ACTIONS, REQUESTS, REQUEST_ORDER: order, TUTORIAL: tutorial[0], OFFERS, KNOWLEDGE,
     SLOTS: [...P.clock.slots], TRAVEL: P.travel.per_slot, REP: P.rep, RESULTS: P.results, TRUST: P.trust, budget: (trust) => budget({ trust }), SPELLS: P.spells, ATTACK_W: [...P.attack.weights], ALONE: alone, FOLK: P.folk, RAZE: raze,
   };
 }
