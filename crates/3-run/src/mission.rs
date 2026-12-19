@@ -165,6 +165,9 @@ impl RunReq {
 #[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Over {
+    /// 첫 성공 보상.
+    #[serde(default)]
+    pub gifts: Vec<wiz_rules::progress_content::Item>,
     /// 완료인가.
     pub win: bool,
     /// 결과 이름(data/progress.json results).
@@ -414,11 +417,13 @@ pub fn end_run(g: &mut Game, win: bool, result: &str, gold: f64) {
     keep_pieces(g);
     g.save_dirty = true;
     g.clear_run_save(); // 판이 끝남: 보상은 판 밖에 더했으므로 판 안 저장을 지운다
+    let gifts = if win { crate::journey::claim(g, result) } else { Vec::new() };
     let eq = if win { drop_equip(g) } else { None };
     let wiz_alive = g.st.g.player.and_then(|p| g.st.actors.get(p)).is_some_and(|p| !p.dead());
     let kills = g.st.g.score.kills();
     let Some(run) = g.run.as_mut() else { return };
     run.over = Some(Over {
+        gifts,
         win,
         result: result.to_string(),
         req_name: run.m.name.clone(),

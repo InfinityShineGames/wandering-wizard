@@ -1,4 +1,14 @@
 {
+ "architecture": {
+  "inn": {"roof": "#ae5736", "main": "#783c25", "accent": "#ffc450", "tower": 0, "spire": 0, "stacks": 1, "awning": true, "flag": true},
+  "watch": {"roof": "#778544", "main": "#395f4d", "accent": "#f6cf6a", "tower": 2.3, "spire": 1.1, "stacks": 0, "awning": false, "flag": true},
+  "forge": {"roof": "#546475", "main": "#303947", "accent": "#fc7034", "tower": 0, "spire": 0, "stacks": 2, "awning": true, "flag": false},
+  "garden": {"roof": "#a14846", "main": "#962f3e", "accent": "#f2e0ae", "tower": 0.6, "spire": 1, "stacks": 0, "awning": true, "flag": true},
+  "bazaar": {"roof": "#ba7738", "main": "#16877f", "accent": "#ffcf70", "tower": 0, "spire": 0, "stacks": 0, "awning": true, "flag": true},
+  "spire": {"roof": "#615683", "main": "#3d488d", "accent": "#f7ca53", "tower": 2.3, "spire": 3.4, "stacks": 0, "awning": false, "flag": true},
+  "night": {"roof": "#424357", "main": "#29263d", "accent": "#b47bd2", "tower": 1, "spire": 1.8, "stacks": 1, "awning": true, "flag": false},
+  "ice": {"roof": "#b1cddd", "main": "#3976a4", "accent": "#b2f7ff", "tower": 1.4, "spire": 2.4, "stacks": 0, "awning": false, "flag": true}
+ },
  "spells": {
   "fire": {
    "col": "#ff7a2f",

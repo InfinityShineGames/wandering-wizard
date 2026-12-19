@@ -1,7 +1,63 @@
 //! 진행 데이터(PROGRESSION.md §9.1) — `data/places · requests · actions · offers · knowledge · progress.json`을 세우고 검사한다.
 //! JS `engine/2-rules/progress-content.js`의 `buildProgress`. 틀리면 「파일 · 항목 · 까닭」으로 멈춘다(기본값 없음).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// 마을별 지형 변경.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Terrain {
+    /// 배치 난수 씨앗.
+    pub seed: u32,
+    /// 나무 수 상한.
+    pub trees: u32,
+    /// 기존 폐허 뒤에 추가할 배치.
+    #[serde(default)]
+    pub ruins: Vec<wiz_base::data::world::Ruin>,
+}
+/// 전리품 및 경유 보상.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+pub struct Item {
+    /// 물건 종류.
+    #[serde(rename = "type")]
+    pub ty: String,
+    /// 물건 이름표.
+    pub key: String,
+    /// 의뢰 결과 조건.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<String>,
+}
+/// 굴 경비 구성.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Guards {
+    /// 적 종류.
+    pub enemy: String,
+    /// 마릿수.
+    pub count: u32,
+}
+/// 경유 선택지.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+pub struct Stop {
+    /// 사건 이름표.
+    pub id: String,
+    /// 화면 이름.
+    pub name: String,
+    /// 결과 안내.
+    pub desc: String,
+    /// 소요 시간.
+    pub span: u32,
+    /// 비용.
+    pub price: u32,
+    /// 평판 사건.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rep: Option<String>,
+    /// 지급할 물건.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<Item>,
+    /// 한 번만 가능한가.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub once: Option<bool>,
+}
 use serde_json::Value as J;
 use wiz_base::data::world::World;
 use wiz_base::data::{self, check_expr, DataError, DataErrorKind, Formula, Named};
@@ -72,6 +128,13 @@ struct PlacesFile {
 /// `PlaceDef` 모양.
 #[derive(Debug, Clone, Deserialize)]
 struct PlaceDef {
+    /// 시설 번호.
+    house: Option<usize>,
+    /// 적 표시 거리.
+    sight: Option<f64>,
+    /// 지형
+    #[serde(default)]
+    terrain: Option<Terrain>,
     /// 이름표.
     id: String,
     /// 보이는 이름.
@@ -95,6 +158,15 @@ struct RequestsFile {
 /// `RequestDef` 모양.
 #[derive(Debug, Clone, Deserialize)]
 struct RequestDef {
+    /// 굴 경비
+    #[serde(default)]
+    guards: Option<Guards>,
+    /// 등장 적 교체
+    #[serde(default)]
+    replace: BTreeMap<String, String>,
+    /// 최초 보상
+    #[serde(default)]
+    loot: Vec<Item>,
     /// 이름표.
     id: String,
     /// 보이는 이름.
@@ -273,6 +345,9 @@ struct ClockDef {
 /// `TravelDef` 모양.
 #[derive(Debug, Clone, Deserialize)]
 struct TravelDef {
+    /// 경유 선택지.
+    #[serde(default)]
+    events: Vec<Stop>,
     /// 한 칸의 지도 거리.
     per_slot: f64,
 }
@@ -341,6 +416,8 @@ pub struct SpellsDef {
 /// 장소.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Place {
+    /// 지형
+    pub terrain: Option<Terrain>,
     /// 이름표.
     pub id: String,
     /// 보이는 이름.
@@ -389,6 +466,12 @@ pub struct End {
 /// 의뢰.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Request {
+    /// 굴 경비
+    pub guards: Option<Guards>,
+    /// 등장 적 교체
+    pub replace: BTreeMap<String, String>,
+    /// 최초 보상
+    pub loot: Vec<Item>,
     /// 이름표.
     pub id: String,
     /// 보이는 이름.
@@ -490,6 +573,8 @@ pub struct Raze {
 /// 세운 진행 데이터(JS `C.PROG`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prog {
+    /// 길 위 사건.
+    pub events: Vec<Stop>,
     /// 시작 장소.
     pub start: String,
     /// 장소(파일 차례).
@@ -606,7 +691,25 @@ pub fn build_progress<'a>(file: &impl Fn(&str) -> Option<&'a str>, cx: &Ctx) -> 
     check_expr("progress.alone.lost", &p.alone.lost, &["attack", "defense"])?;
     check_expr("progress.alone.broken", &p.alone.broken, &["attack", "defense"])?;
     check_expr("progress.budget", &p.budget, &["trust"])?;
-    // 장소
+    let base = cx.base;
+    let valid = |i: &Item| match i.ty.as_str() {
+        "rune" => base.pieces().runes.contains(&i.key),
+        "gem" => base.pieces().gems.contains(&i.key),
+        "equip" => base.board().equips.contains(&i.key),
+        "book" => base.spells().spells.contains(&i.key),
+        "relic" => base.relics().relics.contains(&i.key),
+        _ => false,
+    };
+    for (i, e) in p.travel.events.iter().enumerate() {
+        if e.id.is_empty()
+            || p.travel.events[..i].iter().any(|other| other.id == e.id)
+            || e.span == 0
+            || e.rep.as_ref().is_some_and(|k| !p.rep.contains(k))
+            || e.item.as_ref().is_some_and(|i| !valid(i))
+        {
+            return bad("progress.travel.events", format!("잘못된 길 위 사건: {}", e.id));
+        }
+    }
     let mut places: Vec<Place> = Vec::new();
     for (i, d) in pl.places.iter().enumerate() {
         let w = format!("places.places[{i}]");
@@ -621,7 +724,24 @@ pub fn build_progress<'a>(file: &impl Fn(&str) -> Option<&'a str>, cx: &Ctx) -> 
         }
         check_expr(&format!("{w}.open"), &d.open, &PLACE_VARS)?;
         let _ = &d.look;
-        places.push(Place { id: d.id.clone(), name: d.name.clone(), kind: d.kind.clone(), pos: [d.pos[0], d.pos[1]], open: d.open.clone() });
+        if d.house.is_some_and(|n| n >= cx.world.houses().len()) || d.sight.is_some_and(|n| n <= 0.) {
+            return bad(&w, "잘못된 시설 또는 시야");
+        }
+        if let Some(t) = &d.terrain {
+            let size = cx.world.size();
+            if t.trees > size * size || t.ruins.iter().any(|r| r.a0 > r.a1 || r.b0 > r.b1 || r.a1 >= size || r.b1 >= size || cx.world.material(r.mat).is_none())
+            {
+                return bad(&w, "잘못된 지형");
+            }
+        }
+        places.push(Place {
+            terrain: d.terrain.clone(),
+            id: d.id.clone(),
+            name: d.name.clone(),
+            kind: d.kind.clone(),
+            pos: [d.pos[0], d.pos[1]],
+            open: d.open.clone(),
+        });
     }
     if !places.iter().any(|x| x.id == pl.start) {
         return noref("places.start", format!("없는 장소: {}", pl.start));
@@ -703,7 +823,19 @@ pub fn build_progress<'a>(file: &impl Fn(&str) -> Option<&'a str>, cx: &Ctx) -> 
             return bad(&w, "targets 끝 조건은 부수기 의뢰에만");
         }
         check_expr(&format!("{w}.cond"), &r.cond, &REQUEST_VARS)?;
+        for item in &r.loot {
+            if !valid(item) || !r.ends.iter().any(|e| Some(&e.result) == item.result.as_ref() && p.results.get(&e.result).is_some_and(|v| v.ok != 0.)) {
+                return bad(&w, format!("잘못된 보상: {}", item.key));
+            }
+        }
+        let enemy = |k: &str| base.enemies().enemies.contains(k);
+        if r.guards.as_ref().is_some_and(|g| !enemy(&g.enemy)) || r.replace.iter().any(|(k, v)| !enemy(k) || !enemy(v)) {
+            return bad(&w, "없는 적");
+        }
         requests.push(Request {
+            guards: r.guards.clone(),
+            replace: r.replace.clone(),
+            loot: r.loot.clone(),
             id: r.id.clone(),
             name: r.name.clone(),
             place: r.place.clone(),
@@ -730,7 +862,6 @@ pub fn build_progress<'a>(file: &impl Fn(&str) -> Option<&'a str>, cx: &Ctx) -> 
     }
     let tutorial = tut[0].id.clone();
     // 내놓는 곳
-    let base = cx.base;
     let mut offers: Vec<(String, Offers)> = Vec::new();
     for (i, o) in of.offers.iter().enumerate() {
         let w = format!("offers.offers[{i}]");
@@ -800,6 +931,7 @@ pub fn build_progress<'a>(file: &impl Fn(&str) -> Option<&'a str>, cx: &Ctx) -> 
     check_expr("progress.raze.guards", &p.raze.guards, &["power"])?;
     check_expr("progress.raze.archers", &p.raze.archers, &["power"])?;
     Ok(Prog {
+        events: p.travel.events,
         start: pl.start,
         places,
         actions,

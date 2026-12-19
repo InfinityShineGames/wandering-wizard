@@ -128,7 +128,51 @@ function reactions(R) {
 const META2 = { gold: 0, unl: { zap: true, frost: true, earth: true }, equip: ['oakstaff'],
   load: { spells: { n: 'frost', e: 'zap', s: 'earth', w: 'fire' }, ally: null, equip: { n: null, e: null, s: null, w: 'oakstaff' } } };
 
-const SCENES = [{ name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
+// 같은 출발 저장과 입력을 두 엔진에서 재생한다. 공격 결과만 앞당긴다.
+function journeyCases() {
+  const base = runner(5, {gold: 900});
+  base.run(cmd({cmd:'accept',id:data.requests.requests.find(q=>q.tutorial).id}));
+  for(let n=0;n<20 && base.G.run.phase!=='win';n++)
+    base.run(base.G.run.phase==='fight'?dbg({op:'night_end'}):cmd({cmd:'next_slot'}));
+  if (!base.G.meta.prog.tut) throw Error('튜토리얼 실패');
+  const meta = structuredClone(base.G.meta);
+  for (const v of Object.values(meta.prog.villages)) v.trust=30;
+  const cases=[];
+  for (const q of data.requests.requests.filter(q=>q.loot?.length)) {
+    cases.push({name:'reward_'+q.id,seed:5,meta,script({G,run}){
+      run(cmd({cmd:'visit'}),dbg({op:'rep',fame:100,infamy:50}),cmd({cmd:'travel',to:q.place}),cmd({cmd:'accept',id:q.id}));
+      const end=q.ends.find(e=>e.result===q.loot[0].result);
+      const at=(G.meta.prog.clock.day-1)*data.progress.clock.slots.length;
+      if(end.on==='survive'){
+        const special=data.actions.actions.find(a=>q.opens?.includes(a.id)&&a.effect.length>1);
+        if(special)run(cmd({cmd:'assign',id:special.id,at}));
+        for(let n=0;n<50 && G.run.phase!=='win';n++)run(G.run.phase==='fight'?dbg({op:'night_end'}):cmd({cmd:'next_slot'}));
+      }else{
+        run(cmd({cmd:'assign',id:end.on==='root'?'strike_root':'raid',at}),cmd({cmd:'next_slot'}));
+        if(end.on==='root') run(dbg({op:'kill_enemies'}));
+        else for(const n of q.targets)run(dbg({op:'break_house',n,blame:true}));
+        run(frames(5,WAIT));
+      }
+      if(G.run.over?.result!==end.result)throw Error(q.id);
+      run(cmd({cmd:'to_map'}));
+      for (const key of [...G.meta.relics])run(cmd({cmd:'toggle_relic',key}),cmd({cmd:'toggle_relic',key}));
+      run(cmd({cmd:'full'}));
+    }});
+  }
+  const seen=new Set();
+  for(const to of Object.keys(meta.prog.places.open)){
+    const e=base.g.full().meta.lobby.encounters[to];
+    if(!e||seen.has(e.id))continue;
+    seen.add(e.id);
+    cases.push({name:'road_'+e.id,seed:17,meta,script({run}){
+      run(cmd({cmd:'visit'}),cmd({cmd:'travel',to,stop:'invalid'}),cmd({cmd:'travel',to,stop:e.id}),cmd({cmd:'travel',to,stop:e.id}),cmd({cmd:'full'}));
+    }});
+  }
+  if(seen.size!==data.progress.travel.events.length)throw Error('빠진 길 위 사건');
+  return cases;
+}
+
+const SCENES = [...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
 const result = { _why: `${WHY} — node ${process.versions.node}`, scenes: [] };
 const dumps = [];
 for (const sc of SCENES) {

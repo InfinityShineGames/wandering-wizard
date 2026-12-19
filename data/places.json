@@ -14,7 +14,8 @@
    "open": "1",
    "facility": "참나무 여관",
    "house": 0,
-   "rumor": "주민을 지켜 신뢰를 쌓으면 등불을 물려준대요."
+   "rumor": "주민을 지켜 신뢰를 쌓으면 등불을 물려준대요.",
+   "architecture": "inn"
   },
   {
    "id": "reed",
@@ -49,7 +50,8 @@
      }
     ]
    },
-   "sight": 13
+   "sight": 13,
+   "architecture": "watch"
   },
   {
    "id": "bridge",
@@ -97,7 +99,8 @@
       "mat": 2
      }
     ]
-   }
+   },
+   "architecture": "forge"
   },
   {
    "id": "mushroom",
@@ -131,7 +134,8 @@
       "mat": 2
      }
     ]
-   }
+   },
+   "architecture": "garden"
   },
   {
    "id": "market",
@@ -150,7 +154,8 @@
     "seed": 155,
     "trees": 55,
     "ruins": []
-   }
+   },
+   "architecture": "bazaar"
   },
   {
    "id": "school",
@@ -169,7 +174,8 @@
     "seed": 190,
     "trees": 90,
     "ruins": []
-   }
+   },
+   "architecture": "spire"
   },
   {
    "id": "fog",
@@ -204,7 +210,8 @@
      }
     ]
    },
-   "sight": 9
+   "sight": 9,
+   "architecture": "night"
   },
   {
    "id": "frost",
@@ -238,7 +245,8 @@
       "mat": 2
      }
     ]
-   }
+   },
+   "architecture": "ice"
   }
  ]
 }

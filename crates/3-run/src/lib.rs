@@ -13,6 +13,7 @@
 
 pub mod day;
 pub mod game;
+mod journey;
 pub mod meta;
 pub mod mission;
 pub mod night;
@@ -91,6 +92,13 @@ pub enum RunOnly {
         ty: String,
         /// 이름.
         key: String,
+    },
+    /// 길 위의 사건을 마침.
+    RoadStop {
+        /// 이름.
+        name: String,
+        /// 결과.
+        desc: String,
     },
     /// 다른 장소로 감.
     Traveled {

@@ -3,6 +3,7 @@
 
 use crate::day::start_offense;
 use crate::game::Game;
+use crate::journey;
 use crate::mission::{end_run, start_run, Phase, RunReq};
 use crate::night::{set_phase, start_night, start_raze};
 use crate::progress::{self as pg, Attack, WizEffect};
@@ -44,6 +45,19 @@ pub fn lobby_view(g: &Game) -> Value {
     let mut v = pg::progress_view(p, s, &g.meta.relics);
     let e = env(g);
     if let Some(o) = v.as_object_mut() {
+        let mut encounters = Map::new();
+        for place in &p.places {
+            if pg::is_open(s, &place.id) {
+                encounters.insert(place.id.clone(), json!(journey::encounter(p, &g.meta, &place.id)));
+            }
+        }
+        let mut rewards = Map::new();
+        for id in o["here"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            rewards.insert(id.to_owned(), json!(journey::remaining(p, &g.meta, id)));
+        }
+        o.insert("encounters".into(), Value::Object(encounters));
+        o.insert("rewards".into(), Value::Object(rewards));
+        o.insert("collection".into(), json!(journey::collection(&g.meta)));
         o.insert("kind".into(), json!(p.place(&s.at).map(|x| x.kind.clone())));
         if let Some(of) = p.offers_at(&s.at) {
             let sell: Vec<Value> = of
@@ -69,22 +83,59 @@ pub fn lobby_view(g: &Game) -> Value {
 
 // ---------- 로비 ----------
 
+/// 로비에서만 보유 유물을 바꾼다.
+pub fn toggle_relic(g: &mut Game, key: &str) {
+    if g.run.is_some() || g.saved.is_some() || !journey::collection(&g.meta).iter().any(|k| k == key) {
+        return;
+    }
+    let m = &mut g.meta;
+    m.collection.get_or_insert_with(|| m.relics.clone());
+    if let Some(i) = m.relics.iter().position(|k| k == key) {
+        m.relics.remove(i);
+    } else if m.relics.len() < g.st.g.c.relic_slots() {
+        m.relics.push(key.to_owned());
+    }
+    changed(g);
+}
 /// 이동(JS `travelCmd`).
-pub fn travel_cmd(g: &mut Game, to: &str) {
-    if g.run.is_some() {
+pub fn travel_cmd(g: &mut Game, to: &str, stop: Option<&str>) {
+    if g.run.is_some() || g.saved.is_some() {
         return;
     }
     let c = g.st.g.c.clone();
+    let event = if let Some(id) = stop.filter(|s| !s.is_empty()) {
+        let Some(e) = journey::encounter(c.prog(), &g.meta, to).filter(|e| e.id == id && g.meta.gold() >= f64::from(e.price)) else {
+            g.emit(Ev::Notice(Notice::of("cant_go")));
+            return;
+        };
+        Some(e)
+    } else {
+        None
+    };
     let moved = g.meta.prog.at != to;
     let n = pg::travel(c.prog(), &mut g.meta.prog, to);
     if n < 0.0 {
         g.emit(Ev::Notice(Notice::of("cant_go")));
         return;
     }
+    if let Some(e) = event {
+        g.meta.spend(f64::from(e.price));
+        if let Some(i) = &e.item {
+            journey::grant(&mut g.meta, i, c.relic_slots());
+        }
+        if let Some(k) = &e.rep {
+            pg::world_event(c.prog(), &mut g.meta.prog, k, 1., None, None);
+        }
+        if e.once == Some(true) {
+            g.meta.encounters.get_or_insert_default().push(e.id.clone());
+        }
+        pg::pass_slots(c.prog(), &mut g.meta.prog, f64::from(e.span));
+        g.emit(RunOnly::RoadStop { name: e.name.clone(), desc: e.desc.clone() });
+    }
     if moved && g.world.kind == "village" {
         crate::night::move_village(g);
     }
-    g.emit(RunOnly::Traveled { to: to.to_string(), slots: n });
+    g.emit(RunOnly::Traveled { to: to.to_string(), slots: n + event.map_or(0., |e| f64::from(e.span)) });
     changed(g);
 }
 /// 의뢰 받기(JS `acceptCmd`).
@@ -122,7 +173,7 @@ pub fn accept_cmd(g: &mut Game, id: &str) {
 }
 /// 상점 마을에서 산다(JS `buyCmd`).
 pub fn buy_cmd(g: &mut Game, i: i64) {
-    if g.run.is_some() || i < 0 {
+    if g.run.is_some() || g.saved.is_some() || i < 0 {
         return;
     }
     let c = g.st.g.c.clone();
@@ -143,7 +194,7 @@ pub fn buy_cmd(g: &mut Game, i: i64) {
 }
 /// 학교에서 배운다(JS `learnCmd`).
 pub fn learn_cmd(g: &mut Game, i: i64) {
-    if g.run.is_some() || i < 0 {
+    if g.run.is_some() || g.saved.is_some() || i < 0 {
         return;
     }
     let c = g.st.g.c.clone();

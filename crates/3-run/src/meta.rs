@@ -24,6 +24,15 @@ pub struct LoadOut {
 /// 판 밖 값(저장하는 모양 — JS `G.meta`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Meta {
+    /// 영구 수집 및 수령 이력(JS와 동일한 선택 필드).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) claimed: Option<Vec<String>>,
+    /// 영구 수집 및 수령 이력(JS와 동일한 선택 필드).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) encounters: Option<Vec<String>>,
+    /// 영구 수집 및 수령 이력(JS와 동일한 선택 필드).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) collection: Option<Vec<String>>,
     /// 금화.
     gold: f64,
     /// 강화 이름 → 단계.
@@ -99,6 +108,9 @@ impl Meta {
         let empty = serde_json::Map::new();
         let o = raw.and_then(Value::as_object).unwrap_or(&empty);
         Meta {
+            collection: field(o, "collection"),
+            encounters: field(o, "encounters"),
+            claimed: field(o, "claimed"),
             gold: field(o, "gold").unwrap_or(0.0),
             lv: field(o, "lv").unwrap_or_default(),
             unl: field(o, "unl").unwrap_or_default(),

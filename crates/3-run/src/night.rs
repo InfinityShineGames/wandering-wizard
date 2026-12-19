@@ -92,7 +92,13 @@ fn prepare(g: &mut Game, kind: WorldKind, moved: bool) {
         g.st.actors.clear();
         g.st.g.units.clear();
         g.st.g.player = None;
-        g.st.grid.build_world(&mut Rand::new(rw.seed as u32), c.world(), rw, !den);
+        if let Some(t) = c.prog().place(&g.meta.prog.at).and_then(|a| a.terrain.as_ref()).filter(|_| kind == WorldKind::Village) {
+            let mut rules = rw.clone();
+            rules.trees.max = f64::from(t.trees);
+            g.st.grid.build_layout(&mut Rand::new(t.seed), c.world(), &rules, true, &t.ruins);
+        } else {
+            g.st.grid.build_world(&mut Rand::new(rw.seed as u32), c.world(), rw, !den);
+        }
         g.world.kind = if den {
             "den"
         } else if raze {
@@ -116,10 +122,11 @@ fn prepare(g: &mut Game, kind: WorldKind, moved: bool) {
         let d = spawn_unit(&mut g.st.cx(), &o.lair, ro.lair[0], ro.lair[1], None, true);
         g.st.g.units.set_spawn_timer(d, ro.lair_first);
         let gd = &ro.guards;
-        for _ in 0..o.guard_count {
+        let guards = g.run.as_ref().and_then(|r| c.prog().request(&r.mi)).and_then(|q| q.guards.as_ref());
+        for _ in 0..guards.map_or(o.guard_count, |a| a.count) {
             let x = gd.at[0] + g.st.g.rand.next() * gd.span[0];
             let z = gd.at[1] + g.st.g.rand.next() * gd.span[1];
-            let w = spawn_unit(&mut g.st.cx(), &o.guards, x, z, None, false);
+            let w = spawn_unit(&mut g.st.cx(), guards.map_or(&o.guards, |a| &a.enemy), x, z, None, false);
             if let Some(a) = g.st.actors.get_mut(w) {
                 collide(&g.st.grid, a);
             }
@@ -212,7 +219,7 @@ pub fn start_wave(g: &mut Game, i: i64) {
     for (ty, cnt) in &w.list {
         let mut k = 0.0;
         while k < *cnt {
-            q.push(ty.clone());
+            q.push(g.st.g.c.prog().request(&run.mi).and_then(|r| r.replace.get(ty)).unwrap_or(ty).clone());
             k += 1.0;
         }
     }
@@ -284,6 +291,14 @@ pub fn step_wave(g: &mut Game, dt: f64) {
             }
         }
     } else if !any_enemy(g) {
+        if run.next_wave_t == 0. {
+            let s = &g.st.g.score;
+            let ctx =
+                wiz_rules::content::RelicEnv { purse: s.purse(), wave_kills: f64::from(s.wave_kills()), mason: f64::from(s.mason()), ..Default::default() };
+            for bonus in g.st.g.relics.wave_end_gold(&g.st.g.c, &ctx) {
+                g.st.g.score.add_gold(bonus);
+            }
+        }
         let last = run.night.as_ref().is_none_or(|n| run.wave + 1 >= n.waves.len() as i64);
         if last {
             night_end(g);

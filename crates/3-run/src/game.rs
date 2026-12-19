@@ -213,7 +213,8 @@ impl Game {
                 crate::save::preview_village(self);
                 new_world(self, WorldKind::Village);
             }
-            "travel" => travel_cmd(self, text(c, "to").unwrap_or("")),
+            "travel" => travel_cmd(self, text(c, "to").unwrap_or(""), text(c, "stop")),
+            "toggle_relic" => crate::quest::toggle_relic(self, text(c, "key").unwrap_or("")),
             "accept" => accept_cmd(self, text(c, "id").unwrap_or("")),
             "buy" => buy_cmd(self, int(c, "i").unwrap_or(-1)),
             "learn" => learn_cmd(self, int(c, "i").unwrap_or(-1)),

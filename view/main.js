@@ -1079,17 +1079,18 @@ let trip = null, high = false, targets = [], shot = null;
 const tiles = ctex(160, 12, (ctx, w, h) => {
   const rnd = mulberry(826);
   for (let i = 0; i < w; i += 8) {
-    ctx.fillStyle = ['#b3482d', '#a64028', '#c45233', '#923a2e', '#ab4027'][rnd() * 5 | 0];
+    ctx.fillStyle = ['#efefef', '#dcdcdc', '#ffffff', '#cccccc', '#e4e4e4'][rnd() * 5 | 0];
     ctx.fillRect(i, 0, 8, h);
-    ctx.fillStyle = '#ed8e58'; ctx.fillRect(i, 0, 1, h - 1);
-    ctx.fillStyle = '#602d26'; ctx.fillRect(i + 7, 0, 1, h); ctx.fillRect(i, h - 2, 8, 2);
+    ctx.fillStyle = '#fff4de'; ctx.fillRect(i, 0, 1, h - 1);
+    ctx.fillStyle = '#856e69'; ctx.fillRect(i + 7, 0, 1, h); ctx.fillRect(i, h - 2, 8, 2);
   }
 });
 const roofs = roofLayer(THREE, scene, lam(0xffffff, { map: tiles }), C);
 function refreshVillage() {
   if (trip || SCREEN.name !== 'map' || WORLD.kind !== 'village' || !player) return;
   targets = villageTargets(META_.lobby.at, WORLD, AV.values(), CT.missions.night.townsfolk);
-  roofs.build(WORLD.houses, (x, z) => hgt[kOf(x, z)] * C, player);
+  const place = PLACES[META_.lobby.at];
+  roofs.build(WORLD.houses, (x, z) => hgt[kOf(x, z)] * C, player, place.house, look.architecture[place.architecture]);
   shot = villageShot(player, targets, (x, z) => {
     const k = kOf(x, z);
     return trees[k] ? trees[k].s * 1.85 : hgt[k] * C;
@@ -1105,9 +1106,34 @@ function mapCamera() {
   cam.left = -w / 2 + shift; cam.right = w / 2 + shift; cam.bottom = -h / 2; cam.top = h / 2;
   cam.updateProjectionMatrix();
   if (trip) camT.set(lob.x - .85, wide ? .85 : .85 + h * (H < 680 ? .018 : .061), LZ + .2);
-  else camT.set(shot.x, wide ? .85 : high ? -1.1 : -.15, shot.z);
+  else {
+    const h = high && WORLD.houses?.[PLACES[META_.lobby.at].house];
+    const weight = h ? .64 : 0;
+    camT.set(shot.x + (h ? h.x+h.w/2-shot.x : 0)*weight, high ? -2.4 : wide ? .85 : -.15,
+      shot.z + (h ? h.y+h.h/2-shot.z : 0)*weight);
+  }
   cam.position.set(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt)).multiplyScalar(40).add(camT);
   cam.lookAt(camT); cam.updateMatrixWorld();
+  const site = $('site-pin'), place = PLACES[META_.lobby.at], hse = WORLD.houses?.[place.house];
+  site.hidden = !high || !!trip || !hse || !META_.lobby.offers || !!META_.saved;
+  if (!site.hidden) {
+    const cx = hse.x + hse.w / 2, cz = hse.y + hse.h / 2;
+    pv.set(cx, 0, cz).project(cam);
+    const x = (pv.x + 1) * VW / 2;
+    const below = cx + cz >= camT.x + camT.z;
+    if (below) pv.set(hse.x + hse.w, 0, hse.y + hse.h).project(cam);
+    else pv.set(hse.x, hse.height * C, hse.y).project(cam);
+    let y = (1 - pv.y) * VH / 2 + (below ? 10 : -10);
+    if (!below) {
+      pv.set(cx, roofs.peak, cz).project(cam);
+      y = Math.min(y, (1 - pv.y) * VH / 2 - 10);
+    }
+    site.classList.toggle('below', below);
+    site.textContent = place.facility;
+    site.style.left = Math.max(88, Math.min(W-88,x))+'px';
+    site.style.top = Math.max(108, Math.min(H-100,y))+'px';
+    site.hidden = x < 0 || x > W || y < 0 || y > H || (!wide && y > H-$('letter').offsetHeight-12);
+  }
   const pin = $('resident'), a = shot?.resident && AV.get(shot.resident.id);
   pin.hidden = !a || !!trip;
   if (pin.hidden) return;
@@ -1144,7 +1170,7 @@ function inspect(key) {
   $('visit-facility').textContent = (p.facility || '시설') + ' 이용';
   show('inspect', true);
 }
-$('facility').onclick = $('visit-facility').onclick = () => {
+$('site-pin').onclick = $('facility').onclick = $('visit-facility').onclick = () => {
   show('inspect', false); renderTown(); show('town', true);
 };
 $('inspectx').onclick = () => show('inspect', false);

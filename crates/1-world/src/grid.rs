@@ -342,6 +342,10 @@ impl Grid {
     /// 세계를 짓는다: 집 · 폐허 · 나무(JS `buildWorld`). `rnd`는 늘 같은 씨앗(마을 모양이 매번 같게). `village`가 거짓이면 집이 없다.
     /// `rw`: data/rules.json `world`.
     pub fn build_world(&mut self, rnd: &mut Rand, w: &World, rw: &WorldRule, village: bool) {
+        self.build_layout(rnd, w, rw, village, &[]);
+    }
+    /// 공통 지형 뒤에 해당 장소의 폐허를 같은 난수 순서로 배치한다.
+    pub fn build_layout(&mut self, rnd: &mut Rand, w: &World, rw: &WorldRule, village: bool, extra: &[wiz_base::data::world::Ruin]) {
         let mut res = vec![false; N];
         if village {
             for h in w.houses() {
@@ -358,7 +362,7 @@ impl Grid {
             }
         }
         let ru = &rw.ruin;
-        for r in w.ruins() {
+        for r in w.ruins().iter().chain(extra) {
             for j in 2 * r.b0 as usize..=2 * r.b1 as usize + 1 {
                 for i in 2 * r.a0 as usize..=2 * r.a1 as usize + 1 {
                     res[i + j * G] = true;

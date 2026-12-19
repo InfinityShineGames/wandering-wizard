@@ -19,6 +19,10 @@ pub struct Score {
 }
 
 impl Score {
+    /// 유물로 얻은 금화는 이번 의뢰 정산에만 더한다.
+    pub fn add_gold(&mut self, v: f64) {
+        self.gold += v;
+    }
     /// 쓰러뜨린 수.
     pub fn kills(&self) -> u32 {
         self.kills
