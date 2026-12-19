@@ -211,7 +211,55 @@ function restart({ run }) {
   run(cmd({cmd:'new_game',confirm:true}));
   run(cmd({cmd:'resume'}));
 }
-const SCENES = [...fieldCases(), { name: 'restart', seed: 7, meta: META2, script: restart }, ...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
+import { routes } from './roam-routes.mjs';
+function roamScenes() {
+  const free = (name, at, play) => {
+    const meta = structuredClone(runner(4,{gold:450}).G.meta);
+    meta.prog.tut=1; meta.prog.at=at;
+    for (const v of Object.values(meta.prog.villages)) v.trust=30;
+    return {name,seed:4,meta,script({G,run}){
+      const send=(op,id)=>run(cmd({cmd:'roam',op,id}));
+      run(dbg({op:'rep',fame:95,infamy:50}),cmd({cmd:'visit'}));
+      send('open');
+      play({G,run,send});
+    }};
+  };
+  return [
+    free('roam_resume','oak',({G,run,send})=>{
+      send('take','rescue');send('explore');
+      for(const id of ['trail','watch','den','enter','ambush']) send('choice',id);
+      run(frames(24),cmd({cmd:'to_map'}),cmd({cmd:'resume'}),cmd({cmd:'retreat'}));
+      send('choice','enter');send('choice','challenge');
+      run(frames(6),dbg({op:'kill_enemies'}),frames(8));
+      if(!G.meta.prog.roam.facts['boss:oak'])throw Error('침투 실패');
+    }),
+    free('roam_defense','oak',({G,run,send})=>{
+      run(cmd({cmd:'outing',id:'train_self',work:[{hits:[0,2,1]}]}),cmd({cmd:'outing',id:'fortify',work:[{k:44+88*31}]}));
+      for(let t=0;t<15 && !G.meta.prog.roam.threat;t++)send('wait');
+      send('defend');
+      if(G.run?.phase!=='deploy')throw Error('배치 실패');
+      run(cmd({cmd:'deploy',moves:[]}),frames(61),dbg({op:'kill_enemies'}),frames(6));
+      if(!G.meta.prog.roam.facts['guard:oak']) throw Error('방어 실패');
+      for(let t=0;t<12;t++) send('wait');
+      send('delegate');
+      run(cmd({cmd:'travel',to:'market'})); send('buy','moonflower');
+    }),
+    ...routes.map(([at,jobs,path,found=[]],i)=>free('roam_jobs_'+i,at,({G,run,send})=>{
+      for(const id of jobs)send('take',id);
+      for(const token of path.split(' ')){
+        if(token.startsWith('travel:'))run(cmd({cmd:'travel',to:token.slice(7)}));
+        else if(token==='explore')send('explore');
+        else send('choice',token);
+        if(G.run)run(frames(5),dbg({op:'kill_enemies'}),frames(8));
+      }
+      for(const id of [...jobs,...found]){
+        send('turn',id);
+        if(!G.meta.prog.roam.done[id])throw Error('미완료 '+id);
+      }
+    }))
+  ];
+}
+const SCENES = [...roamScenes(), ...fieldCases(), { name: 'restart', seed: 7, meta: META2, script: restart }, ...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
 const result = { _why: `${WHY} — node ${process.versions.node}`, scenes: [] };
 const dumps = [];
 for (const sc of SCENES) {
