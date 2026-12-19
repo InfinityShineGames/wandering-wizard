@@ -101,7 +101,7 @@ fn take(g: &mut Game, id: &str, offered: bool) {
     if repeated && (job["repeat"] != true || job["until"].as_str().is_some_and(|k| n(&r["facts"][k]) != 0)) {
         return;
     }
-    if !offered && (s.at != text(&job["place"]) || (p.request(id).is_some() && !s.req.incoming.iter().any(|x| x.id == id))) {
+    if !offered && (s.at != text(&job["place"]) || (p.request(id).is_some() && job["localAccess"] != true && !s.req.incoming.iter().any(|x| x.id == id))) {
         return;
     }
     let mut entry = json!({"deadline":s.clock.day as i64+n(&job["days"])-1});
@@ -294,6 +294,7 @@ pub(crate) fn encounter_end(g: &mut Game, result: &str, survivors: Value) {
         } else {
             g.meta.prog.roam["threat"]["enemies"] = survivors;
         }
+        crate::story::advance_story(g);
         return;
     }
     let key = text(&spec["key"]);
@@ -314,4 +315,5 @@ pub(crate) fn encounter_end(g: &mut Game, result: &str, survivors: Value) {
             text(&spec["retreat"])
         },
     );
+    crate::story::advance_story(g);
 }

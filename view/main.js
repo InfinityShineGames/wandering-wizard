@@ -1210,43 +1210,53 @@ function skipOpening() {
 }
 $('story-skip').onclick = skipOpening;
 $('prologue').oncancel = skipOpening;
-function showJournal() {
-  const L = META_.lobby, done = L.req.done;
-  const {next, count, total} = journal(story, done);
-  $('journal-heading').textContent = '방랑 수첩 · ' + count + ' / ' + total;
-  $('journal-note').textContent = next?.hint ?? story.ending;
-  if (next && !L.req.incoming.some(q => q.id === next.request)) {
-    $('journal-note').textContent += '\n지금은 의뢰가 없어요. 다른 부탁을 돕고 다시 확인하세요.';
-  }
-  const list = $('journal-pages');
-  list.replaceChildren();
-  for (const [i,c] of story.chapters.entries()) {
-    const row = document.createElement('li'), q = REQS[c.request];
-    row.textContent = (done[c.request] ? '✓ ' : (i + 1) + '장 · ') + c.name;
-    const sub = document.createElement('small');
-    sub.textContent = PLACES[q.place].name + ' · ' + q.name;
-    row.append(sub);
-    if (next === c) row.setAttribute('aria-current','step');
-    list.append(row);
-  }
-  const target = next && REQS[next.request].place;
-  const go = $('journal-go');
-  go.hidden = !target || !L.open.includes(target);
-  go.textContent = target === L.at ? '마을 의뢰 보기' : '지도에서 보기';
-  go.onclick = () => {
-    $('journal').close();
-    if (target === L.at) {
-      if (book.active()) { book.open(); return; }
-      if (L.here.includes(next.request)) selM = next.request;
-      renderMap();
-    } else {
-      destination = target;
-      renderTravel(); show('travel',true);
+function drawJournal(byTime=false) {
+  const L = META_.lobby, spec = CT.requests.roam.story;
+  const {groups,count,timeline} = journal(spec,L);
+  $('journal-heading').textContent = '이야기 수첩 · ' + count + '개 이야기';
+  $('journal-note').textContent = groups.length ? (byTime ? '같은 사건이 어떤 이야기와 연결되는지 확인하세요.' : '소식은 시간이 흐르며 바뀝니다. 연결된 이야기와 장소를 확인하세요.') : '첫 약속이 끝나면 각 지역의 소식이 여기에 모입니다.';
+  $('journal-clusters').setAttribute('aria-pressed',!byTime);
+  $('journal-timeline').setAttribute('aria-pressed',byTime);
+  const list = $('journal-pages'); list.replaceChildren();
+  function eventSection(event,group) {
+    const section = document.createElement('section');
+    const day = document.createElement('small');
+    const related = event.clusters.filter(id=>id!==group).map(id=>spec.clusters[id].name);
+    day.textContent = [event.at && slotText((event.at.day-1)*SLOTS_.length+event.at.slot),...related].filter(Boolean).join(' · ');
+    const line = document.createElement('p'); line.textContent = event.line;
+    section.append(day,line);
+    const routes = document.createElement('div'); routes.className='story-routes';
+    for (const target of event.places.filter(id=>L.open.includes(id))) {
+      const go = document.createElement('button'); go.textContent = PLACES[target].name + (target===L.at ? ' · 탐색' : ' · 지도');
+      go.onclick = () => {
+        $('journal').close();
+        if (target===L.at) { if (book.active()) cmd({cmd:'roam',op:'explore'}); }
+        else { destination=target; renderTravel(); show('travel',true); }
+      };
+      routes.append(go);
     }
-  };
-  $('journal').showModal();
+    section.append(routes);
+    return section;
+  }
+  if (byTime) {
+    for (const event of timeline) {
+      const row = document.createElement('li');
+      row.append(eventSection(event)); list.append(row);
+    }
+  } else {
+    for (const c of groups) {
+      const row = document.createElement('li');
+      const heading = document.createElement('h3'); heading.textContent = c.name; row.append(heading);
+      const intro = document.createElement('small'); intro.textContent = c.intro; row.append(intro);
+      for (const event of c.signals) row.append(eventSection(event,c.id));
+      list.append(row);
+    }
+  }
 }
+function showJournal() { drawJournal(); $('journal').showModal(); }
 $('journal-open').onclick = showJournal;
+$('journal-clusters').onclick = () => drawJournal();
+$('journal-timeline').onclick = () => drawJournal(true);
 $('journal-close').onclick = () => $('journal').close();
 
 function refreshVillage() {
@@ -1408,9 +1418,9 @@ function renderMap() {
       school ? `수업 ${L.offers.teach.length}개 · 수업마다 시간이 흐릅니다.` : `상품 ${L.offers.sell.length}개 · 장비와 마법서, 룬과 젬`, rep, school ? '수업 보기' : '상점 열기'];
   } else card = ['마을 소식', '', '지금은 의뢰가 없어요', '다른 마을의 의뢰를 살펴보세요.', rep, '세계지도 열기'];
   ['category', 'expires', 'subject', 'summary', 'schedule', 'primary'].forEach((id, i) => { $(id).textContent = card[i]; });
-  const { next, total } = journal(story, L.req.done);
+  const { count } = journal(CT.requests.roam.story, L);
   $('journal-open').hidden = !!trip || !!saved;
-  $('journal-open').textContent = next ? '수첩  ·  ' + (story.chapters.indexOf(next) + 1) + '장  ' + next.name + '  ›' : '수첩  ·  ' + total + '장 완결  ›';
+  $('journal-open').textContent = '이야기 수첩' + (count ? ' · '+count+'개 이야기' : '') + '  ›';
   $('story-lead').textContent = !trip && !saved && selM ? story.quests[selM]?.lead || '' : '';
   $('primary').disabled = !!trip?.pending;
   $('primary').hidden = false;
@@ -1595,7 +1605,7 @@ $('fon').onclick = () => cmd({ cmd: 'found_wear' });
 $('foff').onclick = () => cmd({ cmd: 'found_skip' });
 function renderOver() {
   const S = SCREEN;
-  $('story-after').textContent = aftermath(story, RUN?.mi, S.result, META_.lobby.req.done);
+  $('story-after').textContent = aftermath(story, RUN?.mi, S.result);
   $('overh').textContent = `${S.reqName} · ${RESULTN[S.result] || (S.win ? '해냄' : '실패')}`;
   const why = S.result === 'failed' ? (S.wizAlive ? '마을이 버티지 못했다' : '마법사가 쓰러졌다') : S.result === 'abandoned' ? '의뢰를 버렸다' : '';
   $('overtxt').innerHTML = (S.gifts?.length ? '첫 보상 · ' + S.gifts.map(giftName).join(' · ') + '<br>' : '') + `${why ? why + '<br>' : ''}${S.day}/${S.days}일 · 쓰러뜨린 적 ${S.kills} · 얻은 금화 ${S.reward}${S.missionReward ? ` (의뢰 보상 ${S.missionReward} 포함)` : ''}${S.eq ? `<br>얻은 장비: <b style="color:${EQUIPS[S.eq].col}">${EQUIPS[S.eq].name}</b> (장착에서 낄 수 있어요)` : ''}`;
@@ -1635,8 +1645,7 @@ $('travb').onclick = () => {
   if (trip || META_.saved) return;
   audioOn();
   const L = META_.lobby, routes = L.open.map(to => itinerary(L, to, REQS, SLOTS_.length)).filter(Boolean);
-  const focus = journal(story, L.req.done).next?.request;
-  destination = (routes.find(r => r.offers.some(o => o.id === focus)) || routes.find(r => r.offers.length) || routes[0])?.to;
+  destination = (routes.find(r => r.to===destination) || routes[0])?.to;
   renderTravel(); show('travel', true);
 };
 $('travx').onclick = () => { show('travel', false); $('travb').focus(); };

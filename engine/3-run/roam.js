@@ -7,6 +7,7 @@ import { refresh } from './progress.js';
 import { repResult } from './reputation.js';
 import { addTrust } from './villages.js';
 import { passTime } from './world.js';
+import { advanceStory } from './story.js';
 import { beginEncounter } from './encounter.js';
 
 const has = (R, need) => Object.entries(need || {}).every(([id,n]) => (R.bag[id] || 0) >= n);
@@ -51,7 +52,7 @@ function take(G, id, offered = false) {
   if (!Object.hasOwn(D.jobs,id) || R.jobs[id] || (job.require && !R.facts[job.require])) return;
   const old = G.C.PROG.REQUESTS[id], repeated = R.done[id] || S.req.done[id];
   if (repeated && (!job.repeat || (job.until && R.facts[job.until]))) return;
-  if (!offered && (S.at !== job.place || (old && !S.req.incoming.some(x => x.id === id)))) return;
+  if (!offered && (S.at !== job.place || (old && !job.localAccess && !S.req.incoming.some(x => x.id === id)))) return;
   const entry = {deadline:S.clock.day + job.days - 1};
   if (repeated) entry.base = Object.fromEntries(events(job).map(k => [k,R.facts[k] || 0]));
   R.jobs[id] = entry;
@@ -153,6 +154,7 @@ export function encounterEnd(G, result, survivors) {
     if (win) emitRoam(G,'guard:'+S.at);
     if (win || loss) delete R.threat;
     else R.threat.enemies = survivors;
+    advanceStory(G);
     return;
   }
   if (win) {
@@ -161,4 +163,5 @@ export function encounterEnd(G, result, survivors) {
     emitRoam(G,spec.event);
   } else R.wounds[spec.key] = survivors;
   enter(R,win ? spec.win : loss ? 'return' : spec.retreat);
+  advanceStory(G);
 }

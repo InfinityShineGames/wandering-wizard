@@ -43,8 +43,8 @@ button:focus-visible{outline:2px solid var(--zap);outline-offset:2px}
 <dialog id="journal" class="story-book" aria-labelledby="journal-heading">
  <div class="story-head"><strong id="journal-heading"></strong><button id="journal-close">닫기</button></div>
  <p id="journal-note"></p>
- <ol id="journal-pages"></ol>
- <button id="journal-go" class="story-action"></button>
+ <nav id="journal-modes" aria-label="이야기 정렬"><button id="journal-clusters" aria-pressed="true">이야기별</button><button id="journal-timeline" aria-pressed="false">시간순</button></nav>
+ <ul id="journal-pages"></ul>
 </dialog>
 <section id="title-screen" aria-labelledby="game-title">
  <header><div aria-hidden="true">✦</div><h1 id="game-title">방랑 마법사</h1></header>

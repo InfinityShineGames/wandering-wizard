@@ -191,6 +191,7 @@ impl Game {
                 g.saved_out = Some(RunSaveOut::Clear);
             }
         }
+        crate::story::advance_story(&mut g);
         g
     }
 

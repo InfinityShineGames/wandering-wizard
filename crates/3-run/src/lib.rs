@@ -25,6 +25,7 @@ pub mod quest;
 mod roam;
 pub mod save;
 pub mod shop;
+mod story;
 pub mod view;
 mod world;
 

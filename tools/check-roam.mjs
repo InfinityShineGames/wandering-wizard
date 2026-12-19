@@ -39,6 +39,8 @@ function battle(x,site) {
     assert.ok(q.goal==='guard' && q.place===x.place && places.get(x.place)?.kind==='village',site);
     assert.ok(pos(x.power) && pos(x.period) && Number.isInteger(x.offset) && x.offset>=0 && x.offset<x.period,site);
     facts.add('guard:'+x.place);
+    assert.ok(Number.isInteger(x.reserve||0) && (x.reserve||0)>=0 && (x.reserve||0)<x.enemies.length,site);
+
   } else {
     assert.ok(pos(x.seed) && Number.isInteger(x.trees) && x.trees>=0 && x.entry.length===2 && x.scene,site);
     for (const u of x.ruins) {
@@ -90,6 +92,45 @@ for(const [id,n] of Object.entries(r.nodes)) {
     for(const k of Object.keys(x.give||{})) sources.add(k);
   }
 }
+// 이야기 규칙은 기록된 사실, 의뢰 완료, 세계 날짜만 읽는다. 모든 참조와 연결을 검사한다.
+if (r.story) {
+  const rules = r.story.rules, clusters = r.story.clusters;
+  const ids = new Set(rules.map(x=>x.id));
+  assert.equal(ids.size,rules.length,'중복 이야기 사건');
+  for (const id of ids) facts.add('story:'+id);
+  for (const [id,c] of Object.entries(clusters)) {
+    assert.ok(c.name && c.intro && rules.some(x=>x.clusters.includes(id)),id);
+    assert.ok(rules.some(x=>x.clusters.includes(id)&&x.clusters.length>1),id+' 고립된 클러스터');
+  }
+  for (const x of rules) {
+    assert.ok(x.id && x.line && x.places.length && x.clusters.length,x.id);
+    for (const id of x.clusters) ref(clusters,id,x.id);
+    for (const k of [...x.places,...(x.open||[])]) assert.ok(places.has(k),x.id+' / '+k);
+    for (const k of Object.keys(x.when)) assert.ok(['day','all','any','none','doneAny','after'].includes(k),x.id+' / '+k);
+    if (x.when.after) assert.ok(ids.has(x.when.after.id) && pos(x.when.after.slots),x.id+' / 지연');
+    if (x.when.day!=null) assert.ok(pos(x.when.day),x.id);
+    for (const k of [...(x.when.all||[]),...(x.when.any||[]),...(x.when.none||[])]) assert.ok(facts.has(k),x.id+' / '+k);
+    for (const k of x.when.doneAny||[]) ref(r.jobs,k,x.id);
+  }
+  // Positive + negative story dependencies must be acyclic, so same-slot evaluation is unambiguous.
+  const visited=new Set(), stack=new Set();
+  function visit(id) {
+    assert.ok(!stack.has(id),'순환 이야기 사건 '+id);
+    if(visited.has(id)) return;
+    stack.add(id);
+    const rule=rules.find(x=>x.id===id);
+    for(const k of [...(rule.when.all||[]),...(rule.when.any||[]),...(rule.when.none||[])]) if(k.startsWith('story:')) visit(k.slice(6));
+    if(rule.when.after) visit(rule.when.after.id);
+    stack.delete(id);visited.add(id);
+  }
+  for (const id of ids) visit(id);
+  for(const [id,n] of Object.entries(r.nodes)) for(const v of n.variants||[]) {
+    assert.ok(v.text && facts.has(v.require) && (!v.unless || facts.has(v.unless)),id);
+  }
+  for(const q of r.raids) for(const m of q.storyModifiers||[]) {
+    assert.ok(facts.has(m.require) && (!m.unless || facts.has(m.unless)) && Number.isInteger(m.delta),q.place);
+  }
+}
 for(const id of reachable) {
   for(const x of r.nodes[id].choices) {
     const battle=r.encounters[x.fight];
@@ -108,4 +149,4 @@ for(const [id,j] of Object.entries(r.jobs)) {
   goods(j.need,id);
   for(const k of Object.keys(j.need||{})) assert.ok(sources.has(k),id+' 획득처 없음 '+k);
 }
-console.log('여정 검사 통과 · 장소 '+reachable.size+' · 의뢰 '+Object.keys(r.jobs).length+' · 전투 '+fights.size+' · 야습 '+r.raids.length);
+console.log('여정 검사 통과 · 장소 '+reachable.size+' · 의뢰 '+Object.keys(r.jobs).length+' · 전투 '+fights.size+' · 야습 '+r.raids.length+' · 이야기 사건 '+(r.story?.rules.length||0));

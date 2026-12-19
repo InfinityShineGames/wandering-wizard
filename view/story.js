@@ -1,17 +1,16 @@
-// 진행은 엔진의 의뢰 완료 횟수만 읽는다. 수첩에 별도의 세이브를 만들지 않는다.
-export function journal(story, done) {
-  const chapters = story.chapters;
-  const next = chapters.find(c => !done[c.request]);
-  return { next, count: chapters.filter(c => done[c.request]).length, total: chapters.length };
+// 수첩은 엔진의 사실 및 발견 시각을 투영한다. 별도의 진행 번호나 강제 목적지는 없다.
+export function journal(story, lobby) {
+  const facts = lobby.roam?.facts || {}, times = lobby.roam?.storyAt || {};
+  const seen = (story?.rules || []).filter(r => facts['story:'+r.id]).map(r=>({...r,at:times[r.id]}));
+  const byTime = (a,b)=>(b.at?.day||0)-(a.at?.day||0)||(b.at?.slot||0)-(a.at?.slot||0);
+  const timeline = [...seen].reverse().sort(byTime);
+  const groups = Object.entries(story?.clusters || {}).map(([id,c])=>{
+    const signals = timeline.filter(s=>s.clusters.includes(id));
+    return {id,...c,signals};
+  }).filter(c=>c.signals.length);
+  return {groups, count:groups.length, signals:seen, timeline};
 }
 
-export function aftermath(story, id, result, done) {
-  const entry = story.quests[id];
-  const line = entry?.[result] ?? story[result] ?? '';
-  const { next } = journal(story, done);
-  if (!entry?.[result]) return line;
-  if (!next && story.chapters.some(c => c.request === id) && done[id] === 1) {
-    return line + '\n\n' + story.ending;
-  }
-  return next ? line + '\n\n' + next.hint : line;
+export function aftermath(story, id, result) {
+  return story.quests[id]?.[result] ?? story[result] ?? '';
 }

@@ -22,6 +22,7 @@ import { boardView, handToBag, holdNew, place, MOD0 } from '../2-rules/board.js'
 import { normalizeMeta, metaView, buyUpgrade, unlock, cycleLoadSpell, cycleLoadAlly, cycleLoadEquip } from './meta.js';
 import { toMap } from './mission.js';
 import { journeyCommand, busy } from './world.js';
+import { advanceStory } from './story.js';
 import { outing } from './outing.js';
 import { retreat } from './encounter.js';
 import { confirmDeployment, stepWave, nightEnd, newWorld, firstWave, nextWave, loseRun } from './night.js';
@@ -47,6 +48,7 @@ function initialState(data, C, opts) {
     runSerial: 0, runDirty: false, saved: validSave(opts.run) ? opts.run : null, savedOut: opts.run && !validSave(opts.run) ? 'clear' : null,
   };
   ensureProgress(G);
+  advanceStory(G);
   return G;
 }
 

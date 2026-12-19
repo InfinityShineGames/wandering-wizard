@@ -25,7 +25,7 @@ export function roamBook({data:D, places, requests, actions, meta, clock, send, 
     const L = lobby(), r = state();
     return entries(D.jobs).filter(([id,j])=>j.place===L.at && !r.jobs?.[id] &&
       !completed(id,j) && (!j.require || r.facts?.[j.require]) &&
-      (!requests[id] || L.here.includes(id)));
+      (!requests[id] || j.localAccess || L.here.includes(id)));
   }
   function status() {
     const r = state(), v = lobby().villages[lobby().at];
@@ -59,7 +59,8 @@ export function roamBook({data:D, places, requests, actions, meta, clock, send, 
   function path(n) {
     const r = state(), L = lobby(), facts = r.facts || {};
     const exit = n.choices.some(c=>c.next==='return' && !c.place && !c.require && !c.unless && !c.once && !c.need && !c.cost && !c.span && !c.fight && !c.event);
-    return `<p class="roam-story">${esc(n.text)}</p><div class="roam-options">` + n.choices.map(c=>{
+    const line = (n.variants || []).filter(v=>facts[v.require] && (!v.unless || !facts[v.unless])).at(-1)?.text || n.text;
+    return `<p class="roam-story">${esc(line)}</p><div class="roam-options">` + n.choices.map(c=>{
       if ((c.require && !facts[c.require]) || (c.unless && facts[c.unless]) ||
         (c.once && facts['choice:'+r.node+':'+c.id]) || (c.fight && facts['won:'+c.fight])) return '';
       const locked = c.place && !L.open.includes(c.place);
@@ -131,7 +132,7 @@ export function roamBook({data:D, places, requests, actions, meta, clock, send, 
     const busy = !!(r.node || r.threat);
     const f = r.forecast;
     $('subject').textContent = r.threat?.name || node()?.name || (f ? f.day+'일 밤 · '+f.name+' '+f.count+'마리' : places[L.at].facility || '자유 여행');
-    $('summary').textContent = latest() || places[L.at].rumor || '갈 곳과 오늘 할 일을 직접 정하세요.';
+    $('summary').textContent = D.story?.rules.filter(e=>r.facts?.['story:'+e.id] && e.places.includes(L.at)).sort((a,b)=>(r.storyAt?.[a.id]?.day||0)-(r.storyAt?.[b.id]?.day||0)||(r.storyAt?.[a.id]?.slot||0)-(r.storyAt?.[b.id]?.slot||0)).at(-1)?.line || places[L.at].rumor || '갈 곳과 오늘 할 일을 직접 정하세요.';
     $('schedule').textContent = status() || '명성 '+L.rep.fame+' · 악명 '+L.rep.infamy;
     $('category').textContent = r.threat?'습격 경보':r.node?'탐색 중':'자유 여정';
     $('expires').textContent = '맡은 일 '+entries(r.jobs).length+' · 새 의뢰 '+available().length;

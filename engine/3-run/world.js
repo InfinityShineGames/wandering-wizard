@@ -3,6 +3,7 @@ import { passSlots } from './progress.js';
 import { aloneFight } from './alone.js';
 import { isOpen, travelSlots } from './places.js';
 import { emitRoam, roam, updateRoam } from './roam.js';
+import { advanceStory } from './story.js';
 import { hurtVillage } from './villages.js';
 
 export function busy(s) {
@@ -20,7 +21,9 @@ function nextRaid(s, raid, day) {
   if (!isOpen(s.places,id) || f['boss:'+id]) return null;
   const delay = f['delay:'+id] || 0;
   const due = day + ((raid.offset + delay - day) % raid.period + raid.period) % raid.period;
-  const count = Math.max(1,raid.enemies.length - (f['ambush:'+id] || 0));
+  const mods = (raid.storyModifiers || []).filter(m => f[m.require] && (!m.unless || !f[m.unless]));
+  const base = raid.enemies.length - (raid.reserve || 0);
+  const count = Math.max(1,Math.min(raid.enemies.length,base - (f['ambush:'+id] || 0) + mods.reduce((n,m)=>n+(m.delta||0),0)));
   return {day:due, count, name:raid.name};
 }
 export function forecast(G) {
@@ -45,12 +48,12 @@ export function passTime(G,n,away=false) {
   if (!r) return passSlots(G.C,s,n);
   for(let i=0;i<n;i++) {
     passSlots(G.C,s,1);
-    budget(G); updateRoam(G);
+    budget(G); updateRoam(G); advanceStory(G);
     if (s.clock.slot !== G.C.PROG.SLOTS.length-1) continue;
     for (const q of G.data.requests.roam.raids) {
       const next = nextRaid(s,q,s.clock.day);
       if (next?.day !== s.clock.day) continue;
-      const threat = {...q, defense:true, enemies:q.enemies.slice(0,next.count), power:q.power*next.count/q.enemies.length};
+      const threat = {...q, defense:true, enemies:q.enemies.slice(0,next.count), power:q.power*next.count/(q.enemies.length-(q.reserve||0))};
       if (!away && !r.node && !r.battle && q.place===s.at) r.threat = threat;
       else delegate(G,threat);
     }
@@ -63,6 +66,7 @@ export function travelFree(G,to) {
   passTime(G,n,true);
   s.at=to;
   emitRoam(G,'visit:'+to);
+  advanceStory(G);
   return n;
 }
 export function journeyCommand(G,c) {
@@ -72,9 +76,11 @@ export function journeyCommand(G,c) {
     s.roam={};
     updateRoam(G); budget(G);
   }
+  advanceStory(G);
   const r=s.roam;
   if (r.battle) return;
   if (r.threat && c.op==='delegate') { delegate(G,r.threat); delete r.threat; }
   else if (!busy(s) && c.op==='wait') passTime(G,1);
   else if (!r.threat || c.op==='defend') roam(G,c);
+  advanceStory(G);
 }

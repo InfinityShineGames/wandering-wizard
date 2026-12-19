@@ -293,7 +293,6 @@ body:has(#prologue[open]) #map { visibility:hidden }
 #journal-pages { list-style:none; padding:0 }
 #journal-pages li { border-top:1px solid #dbcdb4; padding:8px 4px; font-weight:700 }
 #journal-pages small { display:block; color:#66604d; font-weight:400 }
-#journal-pages [aria-current] { color:#8b4817; background:#f3dfb5 }
 #map #journal-open { background:none; color:#845432; font-size:13px; min-height:36px; padding:3px 5px; border:0 }
 #story-lead { margin:6px 5px 0; font:14px/1.5 var(--serif) }
 #story-lead:empty,#story-day:empty,#story-after:empty { display:none }
@@ -355,3 +354,12 @@ body:has(#field[open]) #ov { visibility:hidden }
  #field:has(#field-orders:not([hidden])) { --size:min(53vw,90dvh); grid-template-rows:auto auto; align-content:center }
 }
 #bar button { touch-action:none; -webkit-touch-callout:none }
+#journal-pages h3 { margin:2px 0 5px; font:700 18px/1.4 var(--serif) }
+#journal-pages section { border-left:2px solid #d2b686; margin:12px 0; padding:4px 8px; font-weight:400 }
+#journal-pages section p { margin:5px 0 8px; line-height:1.55 }
+.story-routes { display:flex; flex-wrap:wrap; gap:5px }
+.story-routes button { border:1px solid #c7a97b; border-radius:5px; background:#f5e9ce; color:#54391f; padding:6px 9px; font-size:12px }
+#journal-modes { display:flex; gap:5px; margin-bottom:10px }
+#journal-modes button { flex:1; min-height:40px; border:1px solid #c7a97b; border-radius:8px; background:#f5e9ce; color:#54391f; font-weight:700 }
+#journal-modes button[aria-pressed=true] { background:var(--pine); color:var(--paper); border-color:var(--pine) }
+#journal-pages li:has(>section:first-child) section { margin:0 }

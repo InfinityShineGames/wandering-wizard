@@ -713,6 +713,7 @@
     "until": "boss:mushroom"
    },
    "fog_pack": {
+    "localAccess": true,
     "name": "안개 속의 무리",
     "place": "fog",
     "days": 5,
@@ -723,7 +724,7 @@
     "repeat": true,
     "until": "boss:fog"
    },
-   "frost_king": {"name":"서리 마을의 늑대왕","place":"frost","days":5,"reward":260,"desc":"서리 고개에서 늑대왕의 목에 걸린 마지막 종을 떼어 오자.","event":"boss:frost","result":"full","repeat":false},
+   "frost_king": {"localAccess":true,"name":"서리 마을의 늑대왕","place":"frost","days":5,"reward":260,"desc":"서리 고개에서 늑대왕의 목에 걸린 마지막 종을 떼어 오자.","event":"boss:frost","result":"full","repeat":false},
    "hunter": {"name":"갈대밭의 포식자","place":"reed","days":3,"reward":120,"desc":"물에 잠긴 굴을 비우고 사냥꾼의 수첩을 찾아 렌에게 전하자.","event":"journal","result":"full","repeat":false},
    "mason": {"name":"석공이 돌아올 때까지","place":"bridge","days":3,"reward":120,"desc":"채석장 돌담 너머로 석공을 데리고 돌다리 마을까지 가자.","event":"masonSafe","result":"held","repeat":false},
    "ember_trial": {"name":"불씨를 지키는 밤","place":"mushroom","days":3,"reward":120,"desc":"버섯밭 울타리에서 멧돼지를 쫓고 아이들의 등잔을 다시 켜자.","event":"relit","result":"done","repeat":false},
@@ -764,6 +765,9 @@
      {"id":"shortcut","name":"표시해 둔 굴로 직행한다","next":"den","span":1,"require":"oakDen"},
      {"id":"reed","name":"갈대 나룻배를 탄다","next":"return","span":1,"place":"reed"},
      {"id":"back","name":"발길을 돌린다","next":"return","span":0}
+    ],
+    "variants": [
+     {"require":"story:rescued","text":"마차가 멈췄던 길에는 세온이 남긴 천 조각이 매달려 있다. 숲의 짐승과 이슬 초지는 여전히 조사할 수 있다."}
     ]
    },
    "wagon": {
@@ -849,7 +853,11 @@
      {"id":"den","name":"낮게 울리는 강 쪽 굴로 간다","next":"flood","span":1,"event":"reedDen"},
      {"id":"echo","name":"숲에서 난 높은 소리를 좇는다","next":"hollow","span":1},
      {"id":"bridge","name":"돌다리로 향하는 뗏목에 오른다","next":"return","span":1,"place":"bridge"},
+     {"id":"warn","name":"참나무에서 그린 동선을 렌에게 건넨다","span":1,"require":"story:road_map","event":"roadWarned","once":true,"next":"bank"},
      {"id":"back","name":"발길을 돌린다","next":"return","span":0}
+    ],
+    "variants": [
+     {"require":"story:road_warning","text":"렌이 참나무에서 전해 온 지도를 수문 옆에 걸었다. 짐승이 지나던 샛길에는 새 파수꾼이 서 있다."}
     ]
    },
    "flood": {
@@ -883,7 +891,11 @@
      {"id":"letter","name":"학교에 전할 편지를 챙긴다","next":"crossing","span":1,"once":true,"event":"mailed","give":{"letter":1}},
      {"id":"quarry","name":"난간을 붙들고 채석장으로 건넌다","next":"quarry","span":1},
      {"id":"grove","name":"나무 다리로 버섯 마을에 간다","next":"return","span":1,"place":"mushroom"},
+     {"id":"askBell","name":"도르간에게 종의 주문 내역을 묻는다","span":1,"event":"forgeClue","once":true,"next":"crossing"},
      {"id":"back","name":"발길을 돌린다","next":"return","span":0}
+    ],
+    "variants": [
+     {"require":"story:watch_allies","text":"석공이 고친 난간에는 렌의 파수 표식이 새겨졌다. 도르간은 다음 순찰의 등불을 손보고 있다."}
     ]
    },
    "quarry": {
@@ -906,6 +918,7 @@
      {"id":"light","name":"아이들의 등잔에 불을 옮겨 준다","next":"return","span":1,"once":true,"event":"relit","require":"ambush:mushroom"},
      {"id":"nest","name":"포자를 따라 재배지로 들어간다","next":"farm","span":1},
      {"id":"school","name":"수업 종을 따라 학교로 향한다","next":"return","span":1,"place":"school"},
+     {"id":"aid","name":"세온과 학교의 약재 소식을 전해 임시 치료소를 마련한다","next":"grove","span":1,"require":"story:medicine_arrived","event":"aidPrepared","once":true},
      {"id":"back","name":"발길을 돌린다","next":"return","span":0}
     ]
    },
@@ -917,6 +930,7 @@
      {"id":"boss","name":"뿌리를 들추고 큰 멧돼지를 상대한다","fight":"boarBoss","span":1,"ambush":false,"unless":"won:boarBoss"},
      {"id":"delay","name":"반대 길목에 먹이를 흩어 놓는다","next":"return","span":1,"once":true,"event":"delay:mushroom","unless":"boss:mushroom"},
      {"id":"herb","name":"그늘진 틈에서 달빛꽃 2송이를 딴다","next":"farm","span":1,"give":{"moonflower":2}},
+     {"id":"manifest","name":"짐수레의 운송장을 확인한다","span":1,"event":"cargoClue","once":true,"next":"farm"},
      {"id":"back","name":"발길을 돌린다","next":"return","span":0}
     ]
    },
@@ -929,7 +943,12 @@
      {"id":"resin","name":"금빛 송진 1개를 산다","next":"stall","span":0,"give":{"resin":1},"cost":6},
      {"id":"theft","name":"장부를 훔쳐 넘긴다 · 악명 +15","next":"return","span":1,"once":true,"event":"stolen","infamy":15},
      {"id":"oak","name":"참나무 행 짐마차를 탄다","next":"return","span":1,"place":"oak"},
+     {"id":"ration","name":"세이라의 수레에 곡식과 약재를 함께 싣는다","span":1,"require":"story:granary","event":"rationHelp","cost":15,"once":true,"next":"stall"},
      {"id":"back","name":"발길을 돌린다","next":"return","span":0}
+    ],
+    "variants": [
+     {"require":"story:late_cart","unless":"story:rescued","text":"세이라가 비어 있는 약재 자루를 세고 있다. 세온의 수레가 늦어지자 대체 약재가 필요해졌다. 모퉁이에서는 장부를 원하는 남자가 기다린다."},
+     {"require":"story:theft","text":"세이라는 사라진 장부의 주문 내역을 기억에서 다시 적는다. 약재를 파는 일만큼은 계속해야 한다."}
     ]
    },
    "archive": {
@@ -939,7 +958,11 @@
     "choices": [
      {"id":"mix","name":"달빛 연고를 만든다","next":"archive","span":1,"need":{"moonflower":2,"resin":1},"give":{"salve":1}},
      {"id":"mushroom","name":"약초상을 찾아 버섯 마을에 간다","next":"return","span":1,"place":"mushroom"},
+     {"id":"study","name":"에드란에게 푸른 쇠의 진동을 물어본다","span":1,"require":"story:mark","event":"schoolClue","once":true,"next":"archive"},
      {"id":"back","name":"발길을 돌린다","next":"return","span":0}
+    ],
+    "variants": [
+     {"require":"story:research","text":"에드란의 칠판에는 종의 진동과 짐승 이동 방향이 나란히 그려져 있다. 실습대는 연고를 만들 수 있게 비워 두었다."}
     ]
    },
    "beacon": {
@@ -952,6 +975,11 @@
      {"id":"shadow","name":"횃불이 사라진 지하로 간다","next":"cellar","span":1},
      {"id":"delay","name":"종을 천으로 싸서 신호를 늦춘다","next":"return","span":1,"once":true,"event":"delay:fog","unless":"boss:fog"},
      {"id":"back","name":"발길을 돌린다","next":"return","span":0}
+    ],
+    "variants": [
+     {"require":"story:king","text":"북쪽 종의 메아리는 더 이상 들리지 않는다. 봉화대 아래에는 끊어진 줄과 오래된 거래의 흔적이 남아 있다."},
+     {"require":"story:granary","unless":"story:ration","text":"봉화대에는 배급길로 떠난 파수꾼의 빈 자리가 보인다. 뒤편의 종과 지하의 거래는 여전히 조사할 수 있다."},
+     {"require":"story:ration","text":"돌아온 파수꾼들이 곡물 자루를 내려놓는다. 봉화대의 신호줄을 수리할 사람도 다시 모였다."}
     ]
    },
    "cellar": {
@@ -985,6 +1013,9 @@
      {"id":"flank","name":"멧돼지가 낸 터널로 돌아 기습한다","fight":"frostBoss","span":1,"ambush":true,"unless":"won:frostBoss","require":"giant"},
      {"id":"exit","name":"고갯마루로 돌아간다","next":"pass","span":0},
      {"id":"back","name":"발길을 돌린다","next":"return","span":0}
+    ],
+    "variants": [
+     {"require":"story:king","text":"늑대왕의 종이 묻힌 눈 위로 새로운 발자국이 생겼다. 이제 고갯길을 돌아가 다른 마을의 소식을 확인할 수 있다."}
     ]
    },
    "silence": {
@@ -1220,52 +1251,52 @@
    }
   },
   "raids": [
-   {"place":"oak","id":"home","name":"창가의 등불","enemies":[{"kind":"wolf","x":22,"z":3},{"kind":"wolf","x":22,"z":6}],"power":2,"period":3,"offset":0},
-   {
-    "place": "reed",
-    "id": "reed_wolves",
-    "name": "갈대 사이의 습격",
-    "enemies": [{"kind":"wolf","x":3,"z":22},{"kind":"wolf","x":6,"z":22},{"kind":"wolf","x":4,"z":22}],
-    "power": 2,
-    "period": 3,
-    "offset": 1
+   {"place":"oak","id":"home","name":"창가의 등불","enemies":[{"kind":"wolf","x":22,"z":3},{"kind":"wolf","x":22,"z":6}],"power":2,"period":3,"offset":0,"storyModifiers":[{"require":"story:king","delta":-1}]},
+   {"place":"reed","id":"reed_wolves","name":"갈대 사이의 습격","enemies":[{"kind":"wolf","x":3,"z":22},{"kind":"wolf","x":6,"z":22},{"kind":"wolf","x":4,"z":22}],"power":2,"period":3,"offset":1,"storyModifiers":[{"require":"story:road_warning","delta":-1},{"require":"story:king","delta":-1}]},
+   {"place":"bridge","id":"bridge_wolves","name":"난간 위의 그림자","enemies":[{"kind":"wolf","x":40,"z":22},{"kind":"wolf","x":37,"z":22},{"kind":"wolf","x":22,"z":4}],"power":3,"period":3,"offset":2,"storyModifiers":[{"require":"story:watch_allies","delta":-1}]},
+   {"place":"mushroom","id":"mushroom_boars","name":"포자 밭의 발굽","enemies":[{"kind":"boar","x":22,"z":40},{"kind":"boar","x":22,"z":37}],"power":3,"period":3,"offset":0,"storyModifiers":[{"require":"story:aid","delta":-1}]},
+   {"place":"fog","id":"fog_pack","name":"안개 속의 발소리","enemies":[{"kind":"wolf","x":3,"z":22},{"kind":"boar","x":6,"z":22},{"kind":"wolf","x":40,"z":22},{"kind":"wolf","x":37,"z":22},{"kind":"wolf","x":37,"z":25}],"power":5,"period":3,"offset":1,"storyModifiers":[{"require":"story:granary","unless":"story:ration","delta":1},{"require":"story:king","delta":-1}],"reserve":1},
+   {"place":"frost","id":"frost_king","name":"고갯길 방어전","enemies":[{"kind":"wolf","x":22,"z":3},{"kind":"wolf","x":22,"z":6},{"kind":"wolf","x":4,"z":22},{"kind":"boar","x":22,"z":40}],"power":7,"period":3,"offset":2}
+  ],
+  "story": {
+   "clusters": {
+    "road": {"name":"길 위에 남은 사람들","intro":"세온과 마을 사람들. 안전한 길은 누군가 돌봐야 이어진다."},
+    "bells": {"name":"푸른 쇠와 울리는 종","intro":"짐승의 목줄, 수문, 대장간. 서로 다른 장소의 물증이 같은 소리를 가리킨다."},
+    "supply": {"name":"포자와 약의 이동","intro":"짐수레, 약초, 곡식. 물자가 흐르는 길을 따라 사라진 짐의 목적을 밝혀낸다."},
+    "watch": {"name":"서로 응답하는 등불","intro":"렌과 도르간, 파수대와 봉화대가 각자의 마을을 넘어 서로를 돕는다."},
+    "shadow": {"name":"안개 속의 거래","intro":"장부와 곡물, 밀수꾼의 약속. 돈과 신뢰 사이에서 길의 주인이 바뀐다."},
+    "frost": {"name":"눈 아래의 진원","intro":"고갯길에 모이는 신호의 근원. 모두의 문제는 아니지만 여러 이야기가 이곳에서 만난다."}
    },
-   {
-    "place": "bridge",
-    "id": "bridge_wolves",
-    "name": "난간 위의 그림자",
-    "enemies": [{"kind":"wolf","x":40,"z":22},{"kind":"wolf","x":37,"z":22},{"kind":"wolf","x":22,"z":4}],
-    "power": 3,
-    "period": 3,
-    "offset": 2
-   },
-   {
-    "place": "mushroom",
-    "id": "mushroom_boars",
-    "name": "포자 밭의 발굽",
-    "enemies": [{"kind":"boar","x":22,"z":40},{"kind":"boar","x":22,"z":37}],
-    "power": 3,
-    "period": 3,
-    "offset": 0
-   },
-   {
-    "place": "fog",
-    "id": "fog_pack",
-    "name": "안개 속의 발소리",
-    "enemies": [{"kind":"wolf","x":3,"z":22},{"kind":"boar","x":6,"z":22},{"kind":"wolf","x":40,"z":22},{"kind":"wolf","x":37,"z":22}],
-    "power": 5,
-    "period": 3,
-    "offset": 1
-   },
-   {
-    "place": "frost",
-    "id": "frost_king",
-    "name": "고갯길 방어전",
-    "enemies": [{"kind":"wolf","x":22,"z":3},{"kind":"wolf","x":22,"z":6},{"kind":"wolf","x":4,"z":22},{"kind":"boar","x":22,"z":40}],
-    "power": 7,
-    "period": 3,
-    "offset": 2
-   }
-  ]
+   "rules": [
+    {"id":"missing_cart","clusters":["road","supply"],"when":{},"line":"미라의 소식: 약초상 세온의 마차가 북쪽 숲길에서 멈췄다. 약재가 들어오지 않아 여관의 치료 물자가 부족하다.","places":["oak"]},
+    {"id":"reed_signal","clusters":["bells","watch"],"when":{},"line":"렌의 전갈: 갈대 파수대에서 짐승의 울음과 쇠 소리가 동시에 들린다. 수문에 낯선 각인이 있다.","places":["reed"]},
+    {"id":"forge_order","clusters":["bells","watch"],"when":{},"line":"도르간의 공고: 길을 알리는 종을 주문한 수레가 돌아오지 않는다. 돌다리에서 석공도 기다리고 있다.","places":["bridge"]},
+    {"id":"supply_notice","clusters":["supply"],"when":{},"line":"버섯 마을의 약초상: 노란 포자가 묻은 수레가 지나간 뒤 멧돼지가 울타리를 헤집는다.","places":["mushroom","market"]},
+    {"id":"late_cart","clusters":["road","supply"],"when":{"day":5,"none":["rescued"]},"line":"5일째부터 여관은 약재 주문을 줄인다. 세온을 아직 찾지 못해 세이라가 대체 약재를 구한다.","places":["oak","market"]},
+    {"id":"rescued","clusters":["road","supply"],"when":{"all":["rescued"]},"line":"세온은 살아 있다. 달빛꽃을 구하거나 약초상을 부축하면 끊긴 약재길을 되살릴 수 있다.","places":["oak","school"]},
+    {"id":"escort","clusters":["road","watch"],"when":{"all":["escort"]},"line":"세온이 미라의 여관으로 돌아왔다. 그는 길의 위험을 적어 렌에게 보내 달라고 한다.","places":["oak","reed"]},
+    {"id":"road_map","clusters":["road","watch"],"when":{"all":["route"]},"line":"참나무에서 그린 무리의 동선은 갈대 나루와 겹친다. 렌에게 알려 파수의 빈틈을 줄일 수 있다.","places":["reed"]},
+    {"id":"road_warning","clusters":["road","watch"],"when":{"all":["roadWarned"]},"line":"렌이 우회로를 표시하고 갈대 파수꾼을 재배치했다. 다음 갈대 습격부터 무리 하나가 길을 찾지 못한다.","places":["reed"]},
+    {"id":"medicine","clusters":["road","supply"],"when":{"doneAny":["moonflower","salve"]},"line":"약재를 받은 마탑과 여관에서 버섯 마을로 치료 물자를 보낸다. 하루 뒤 도착할 예정이다.","places":["school","mushroom"]},
+    {"id":"medicine_arrived","clusters":["supply","watch","road"],"when":{"after":{"id":"medicine","slots":4}},"line":"버섯 마을에 치료 물자가 도착했다. 세온과 학교의 소식을 전하면 임시 치료소를 마련할 수 있다.","places":["mushroom"]},
+    {"id":"mark","clusters":["bells"],"when":{"any":["copied","boss:oak","forgeClue"]},"line":"푸른 쇳조각의 각인은 돌다리 대장간의 것과 닮았다. 도르간이나 에드란에게 확인할 수 있다.","places":["bridge","school"]},
+    {"id":"cargo","clusters":["supply","bells","shadow"],"when":{"all":["cargoClue"]},"line":"포자 밭의 운송장은 안개 봉화대를 가리킨다. 수레가 종과 약재를 함께 운반했음을 알게 됐다.","places":["mushroom","fog"],"open":["fog"]},
+    {"id":"forged","clusters":["bells","watch"],"when":{"all":["forgeClue"]},"line":"도르간이 기억하는 종은 멀리 떨어진 파수대에서 같은 음을 내도록 만들어졌다. 원래 수령인은 안개 봉화지기다.","places":["bridge","fog"],"open":["fog"]},
+    {"id":"research","clusters":["bells","supply"],"when":{"all":["schoolClue"]},"line":"에드란은 푸른 쇠에 남은 마력의 진동을 읽었다. 종이 짐승을 일정한 방향으로 유인한다는 가설을 세웠다.","places":["school","fog"],"open":["fog"]},
+    {"id":"late_signal","clusters":["bells","watch","frost"],"when":{"day":9,"none":["boss:fog","boss:frost"]},"line":"9일째부터 북쪽의 소리가 강해졌다는 파수대의 전갈이 온다. 안개 봉화대의 길이 지도에 드러났다.","places":["fog"],"open":["fog"]},
+    {"id":"theft","clusters":["shadow","supply"],"when":{"all":["stolen"]},"line":"세이라의 장부가 사라졌다. 장부를 받은 밀수꾼은 안개 마을 지하에서 거래를 시작했다.","places":["market","fog"],"open":["fog"]},
+    {"id":"granary","clusters":["shadow","supply","watch"],"when":{"all":["granary"]},"line":"곡물 창고의 곡식이 외부로 빠져나갔다. 파수대는 배급길을 지키려 사람을 돌렸고 안개 봉화대의 방어가 약해졌다.","places":["fog"]},
+    {"id":"smuggled","clusters":["shadow","watch"],"when":{"all":["smuggle"]},"line":"검문소의 신호줄이 끊겼다. 봉화지기는 이제 상인의 전갈을 직접 받을 수 없다.","places":["fog","bridge"]},
+    {"id":"beacon_lit","clusters":["watch","bells"],"when":{"all":["answer"]},"line":"봉화지기가 끊긴 신호줄을 이어 북쪽으로 신호를 보냈다. 답이 오기까지 기다려야 한다.","places":["fog"]},
+    {"id":"relay","clusters":["watch","bells","frost"],"when":{"after":{"id":"beacon_lit","slots":2}},"line":"봉화지기의 답신이 서리 고개에서 되돌아왔다. 위쪽 산길이 확인되었다.","places":["fog","frost"],"open":["frost"]},
+    {"id":"north_route","clusters":["bells","supply","frost"],"when":{"all":["story:research","story:cargo"]},"line":"에드란의 진동 기록과 운송장의 목적지가 일치한다. 봉화대를 거치지 않는 서리 고개의 옛 수레길을 찾았다.","places":["school","frost"],"open":["frost"]},
+    {"id":"watch_allies","clusters":["road","watch","bells"],"when":{"all":["roadWarned","masonSafe"]},"line":"렌과 석공이 나룻길의 표식을 고쳤다. 주민들이 이제 서로의 경보를 읽고 돌다리 방어를 돕는다.","places":["reed","bridge"]},
+    {"id":"ration","clusters":["shadow","supply"],"when":{"all":["granary","rationHelp"]},"line":"세온과 세이라의 약재 수레에 곡식이 함께 실렸다. 빠져나간 물자를 보충해 안개 마을 파수꾼이 원래 자리로 돌아왔다.","places":["market","fog"]},
+    {"id":"giant","clusters":["frost","supply"],"when":{"all":["giant"]},"line":"빙하의 멧돼지 굴에서 나온 포자는 남쪽 재배지의 것과 같다. 거대한 짐승이 종의 신호에 반응한 흔적이다.","places":["frost","mushroom"]},
+    {"id":"king","clusters":["frost","bells","watch"],"when":{"all":["boss:frost"]},"line":"늑대왕의 종이 멎었다. 북쪽에서 이어진 신호가 끊겼다. 이미 피해를 입은 마을과 풀리지 않은 거래는 여전히 남아 있다.","places":["frost","fog","reed"]},
+    {"id":"aid","clusters":["supply","watch","road"],"when":{"all":["aidPrepared"]},"line":"버섯 마을에 치료소가 생겼다. 아이들이 돌보던 울타리에 파수꾼을 보낼 수 있게 되어 멧돼지 무리의 접근을 줄인다.","places":["mushroom","oak"]},
+    {"id":"care","clusters":["road","supply","watch"],"when":{"all":["escort","story:aid","story:watch_allies"]},"line":"약재 수레와 새 파수 표식이 연결되었다. 미라가 다음 방랑자에게 안전한 길을 전한다.","places":["oak","bridge","mushroom"]}
+   ]
+  }
  }
 }

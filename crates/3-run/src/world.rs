@@ -2,6 +2,7 @@
 use crate::{
     progress::{self as pg, PState},
     roam::{emit_roam, roam, update_roam},
+    story::advance_story,
     Game,
 };
 use serde_json::{json, Value};
@@ -36,7 +37,14 @@ fn next_raid(s: &PState, q: &Value, day: i64) -> Option<(i64, usize)> {
         return None;
     }
     let due = day + (int(&q["offset"]) + fact("delay") - day).rem_euclid(period);
-    let count = q["enemies"].as_array()?.len().saturating_sub(fact("ambush") as usize).max(1);
+    let mut delta = 0;
+    for m in q["storyModifiers"].as_array().into_iter().flatten() {
+        if m["require"].as_str().is_some_and(|k| int(&s.roam["facts"][k]) > 0) && !m["unless"].as_str().is_some_and(|k| int(&s.roam["facts"][k]) > 0) {
+            delta += int(&m["delta"]);
+        }
+    }
+    let max = q["enemies"].as_array()?.len() as i64;
+    let count = (max - int(&q["reserve"]) - fact("ambush") + delta).clamp(1, max) as usize;
     Some((due, count))
 }
 /// 현재 지역의 다음 습격 예고.
@@ -98,6 +106,7 @@ pub(crate) fn advance(g: &mut Game, n: usize, away: bool) {
         pg::pass_slots(p, &mut g.meta.prog, 1.);
         budget(g);
         update_roam(g);
+        advance_story(g);
         if g.meta.prog.clock.slot as usize + 1 != p.slots.len() {
             continue;
         }
@@ -111,7 +120,7 @@ pub(crate) fn advance(g: &mut Game, n: usize, away: bool) {
             let mut threat = q.clone();
             threat["defense"] = json!(true);
             if let Some(list) = threat["enemies"].as_array_mut() {
-                let power = q["power"].as_f64().unwrap_or_default() * count as f64 / list.len() as f64;
+                let power = q["power"].as_f64().unwrap_or_default() * count as f64 / (list.len() as f64 - int(&q["reserve"]) as f64);
                 list.truncate(count);
                 threat["power"] = json!(power);
             }
@@ -134,6 +143,7 @@ pub(crate) fn travel_free(g: &mut Game, to: &str) -> f64 {
     advance(g, n as usize, true);
     g.meta.prog.at = to.to_owned();
     emit_roam(g, &format!("visit:{to}"), 1);
+    advance_story(g);
     n
 }
 /// 자유 여정 진입과 시간 관련 명령.
@@ -147,6 +157,7 @@ pub(crate) fn journey_command(g: &mut Game, cmd: &Value) {
         update_roam(g);
         budget(g);
     }
+    advance_story(g);
     let s = &mut g.meta.prog;
     if !s.roam["battle"].is_null() {
         return;
@@ -160,4 +171,5 @@ pub(crate) fn journey_command(g: &mut Game, cmd: &Value) {
     } else if s.roam["threat"].is_null() || cmd["op"] == "defend" {
         roam(g, cmd);
     }
+    advance_story(g);
 }

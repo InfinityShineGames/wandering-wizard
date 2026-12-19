@@ -259,7 +259,40 @@ function roamScenes() {
     }))
   ];
 }
-const SCENES = [...roamScenes(), ...fieldCases(), { name: 'restart', seed: 7, meta: META2, script: restart }, ...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
+// 새로운 클러스터 연결을 실제 명령으로 재현한다. 명성·신뢰는 넣지 않는다.
+function storyScenes() {
+  const settings = at => {
+    const meta=structuredClone(runner(5,{gold:150}).G.meta);
+    meta.prog.tut=1; meta.prog.at=at; meta.prog.clock={day:3,slot:0};
+    return meta;
+  };
+  const paths=[
+    ['north_forge_first','oak','travel:bridge explore askBell back travel:school explore study back travel:mushroom explore nest manifest back travel:frost explore climb king back', ['north_route','king']],
+    ['north_cargo_first','oak','travel:mushroom explore nest manifest back travel:bridge explore askBell back travel:school explore study back travel:frost take:frost_king', ['north_route']],
+    ['relay','bridge','explore askBell back travel:fog explore boss answer wait wait travel:frost',['beacon_lit','relay']],
+    ['medicine','oak','explore wagon lift promise escort explore meadow pick pick back turn:moonflower travel:mushroom wait wait explore aid back',['medicine','medicine_arrived','aid']],
+    ['watch','oak','explore trail watch back travel:reed explore warn back wait wait wait wait wait wait', ['road_warning']],
+    ['granary','bridge','explore askBell back travel:fog explore shadow raid break back travel:market explore ration back travel:fog', ['granary','ration']],
+    ['late','market','wait '.repeat(26).trim(),['late_cart','late_signal']],
+    ['early','oak','explore wagon lift escort travel:market '+'wait '.repeat(12).trim(),['rescued','escort']],
+  ];
+  return paths.map(([name,at,path,expected])=>({name:'story_'+name,seed:5,meta:settings(at),script({G,run}){
+    const send=(op,id)=>run(cmd({cmd:'roam',op,id}));
+    run(cmd({cmd:'visit'})); send('open');
+    for (const token of path.split(' ')) {
+      if(G.meta.prog.roam.threat && (token.startsWith('travel:')||token==='explore'||token==='wait')) send('delegate');
+      if(token.startsWith('travel:')) run(cmd({cmd:'travel',to:token.slice(7)}));
+      else if(token.startsWith('take:'))send('take',token.slice(5));
+      else if(token.startsWith('turn:')) { if(G.meta.prog.roam.threat)send('delegate'); send('turn',token.slice(5)); }
+      else if(token==='explore'||token==='wait') send(token);
+      else send('choice',token);
+      if(G.run)run(frames(5),dbg({op:'kill_enemies'}),frames(8));
+    }
+    for(const k of expected) if(!G.meta.prog.roam.facts['story:'+k])throw Error('미발생 이야기 '+k);
+    run(cmd({cmd:'full'}));
+  }}));
+}
+const SCENES = [...storyScenes(), ...roamScenes(), ...fieldCases(), { name: 'restart', seed: 7, meta: META2, script: restart }, ...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
 const result = { _why: `${WHY} — node ${process.versions.node}`, scenes: [] };
 const dumps = [];
 for (const sc of SCENES) {
