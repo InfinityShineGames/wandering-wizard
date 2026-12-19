@@ -16,6 +16,8 @@ pub mod game;
 pub mod meta;
 pub mod mission;
 pub mod night;
+pub mod progress;
+pub mod quest;
 pub mod save;
 pub mod shop;
 pub mod view;
@@ -78,8 +80,56 @@ pub enum RunOnly {
     },
     /// 의뢰 시작.
     RunStart {
-        /// 의뢰 번호.
-        mission: usize,
+        /// 의뢰 이름표.
+        mission: String,
+    },
+    /// 상점 마을에서 삼(룬 · 젬 · 마법서 · 장비 — JS `bought`).
+    #[serde(rename = "bought")]
+    BoughtItem {
+        /// 종류.
+        #[serde(rename = "type")]
+        ty: String,
+        /// 이름.
+        key: String,
+    },
+    /// 다른 장소로 감.
+    Traveled {
+        /// 간 곳.
+        to: String,
+        /// 쓴 칸 수.
+        slots: f64,
+    },
+    /// 마법을 배움 · 숙련이 오름.
+    Learned {
+        /// 마법.
+        spell: String,
+        /// 숙련.
+        mastery: f64,
+    },
+    /// 마을 혼자 싸움.
+    Alone {
+        /// 공격.
+        attack: f64,
+        /// 방어.
+        defense: f64,
+        /// 쓰러진 마을 사람.
+        lost: f64,
+        /// 무너진 목책.
+        broken: f64,
+    },
+    /// 싸움에서 마법사 손으로 해친 것 · 살린 마을 사람.
+    Blame {
+        /// 탄 집.
+        houses: f64,
+        /// 쓰러진 사람.
+        people: f64,
+        /// 살린 마을 사람.
+        saved: f64,
+    },
+    /// 마법사가 싸운 싸움이 끝남.
+    FightOver {
+        /// 쓰러진 마을 사람.
+        lost: f64,
     },
     /// 의뢰 끝.
     RunEnd {

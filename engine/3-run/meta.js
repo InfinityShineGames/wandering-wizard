@@ -7,7 +7,6 @@ import { createProgress } from './progress.js';
 const clone = (o) => JSON.parse(JSON.stringify(o));
 /** 저장된 값(없거나 깨졌으면 {})을 받아 빈 칸을 처음 값으로 채운다 */
 export function normalizeMeta(C, raw) {
-  // 틀: 빈 저장(금화 0 · 강화 없음 · 해금 없음 · 끝낸 의뢰 0)
   // 틀: 빈 저장(금화 0 · 강화 없음 · 해금 없음 · 끝낸 의뢰 0). 진행(prog) · 가진 조각(pieces) · 마법서(books) · 숙련(mastery) · 유물(relics)은 영구 성장(PROGRESSION.md §7)
   const m = Object.assign({ gold: 0, lv: {}, unl: {}, done: 0, equip: [...C.START_EQUIP], load: null, prog: null, pieces: [], books: {}, mastery: {}, relics: [] }, raw && typeof raw === 'object' ? raw : {});
   if (!m.load) m.load = clone({ ally: null, ...C.START_LOAD });

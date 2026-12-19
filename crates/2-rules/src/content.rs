@@ -237,6 +237,8 @@ pub struct Content {
     base: data::Content,
     /// `world.json`.
     world: World,
+    /// 진행 데이터(places · requests · actions · offers · knowledge · progress).
+    prog: crate::progress_content::Prog,
 }
 
 impl Content {
@@ -262,12 +264,17 @@ impl Content {
                 }
             }
         }
-        Ok(Content { base, world })
+        let prog = crate::progress_content::build_progress(&file, &crate::progress_content::Ctx { base: &base, world: &world })?;
+        Ok(Content { base, world, prog })
     }
 
     /// 11개 파일(과 규칙 수치).
     pub fn base(&self) -> &data::Content {
         &self.base
+    }
+    /// 진행 데이터(JS `C.PROG`).
+    pub fn prog(&self) -> &crate::progress_content::Prog {
+        &self.prog
     }
     /// 규칙 수치(`data/rules.json`).
     pub fn rules(&self) -> &Rules {

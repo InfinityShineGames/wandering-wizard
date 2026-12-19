@@ -156,7 +156,7 @@ fn read<T: serde::de::DeserializeOwned>(name: &str, src: &str) -> Result<T, Data
 }
 
 /// 식 하나를 검사한다: 파싱되는가, 읽는 이름이 `allowed` 안인가(JS `expr`).
-pub(crate) fn check_expr(at: &str, f: &Formula, allowed: &[&str]) -> Result<(), DataError> {
+pub fn check_expr(at: &str, f: &Formula, allowed: &[&str]) -> Result<(), DataError> {
     let e = match f.expr() {
         Ok(e) => e,
         Err(p) => return fail(at, DataErrorKind::BadExpr, format!("식 '{}' — {p}", f.src())),

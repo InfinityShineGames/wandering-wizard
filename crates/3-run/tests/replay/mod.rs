@@ -9,7 +9,7 @@ use wiz_run::game::RunSaveOut;
 use wiz_run::Game;
 
 /// 레포의 data/*.json.
-pub const DATA: [(&str, &str); 13] = [
+pub const DATA: [(&str, &str); 19] = [
     ("spells", include_str!("../../../../data/spells.json")),
     ("enemies", include_str!("../../../../data/enemies.json")),
     ("allies", include_str!("../../../../data/allies.json")),
@@ -23,6 +23,12 @@ pub const DATA: [(&str, &str); 13] = [
     ("activities", include_str!("../../../../data/activities.json")),
     ("world", include_str!("../../../../data/world.json")),
     ("rules", include_str!("../../../../data/rules.json")),
+    ("places", include_str!("../../../../data/places.json")),
+    ("requests", include_str!("../../../../data/requests.json")),
+    ("actions", include_str!("../../../../data/actions.json")),
+    ("offers", include_str!("../../../../data/offers.json")),
+    ("knowledge", include_str!("../../../../data/knowledge.json")),
+    ("progress", include_str!("../../../../data/progress.json")),
 ];
 
 /// 정규 JSON 글자(키 정렬, 수는 f64 비트 — -0은 0).

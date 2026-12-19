@@ -95,7 +95,7 @@ function screenView(G) {
   if (ph === 'win' || ph === 'lose') return { name: 'over', ...run.over };
   return { name: ph };
 }
-function worldView(G) { const k = G.world.kind, v = { kind: k, seq: G.world.seq, houses: k === 'village' || k === 'raze' ? G.C.WORLD.houses : [] }; if (k === 'raze' && G.run) v.targets = [...G.run.M.targets]; return v; }
+function worldView(G) { const k = G.world.kind, v = { kind: k, seq: G.world.seq, houses: k === 'village' || k === 'raze' ? G.C.WORLD.houses : [] }; if (k === 'raze' && G.run) v.targets = [...(G.run.M.targets || [])]; return v; }
 
 function makeApi(G) {
   const R = () => G.run;
@@ -206,7 +206,7 @@ function debug(G, c) {
     // 틀: 시험 명령의 자리(마법사 옆 2 m, 0.6 m 간격, 1.5 m 앞) — 뷰의 메뉴에 없는 장면용 값
     case 'spawn_near': { const p = G.player; for (let i = 0; i < (c.n || 1); i++) { const a = spawnUnit(G, c.kind, p.x + 2 + i * 0.6, p.z + 1.5, null, true); if (c.hp) a.maxhp = a.hp = c.hp; } break; }
     case 'spawn': { const a = spawnUnit(G, c.kind, c.x, c.z, null, true); if (c.hp) a.maxhp = a.hp = c.hp; if (c.burn) a.st = { burn: c.burn, dps: c.dps || G.C.BURN.dps }; if (c.slow) a.slow = c.slow; if (c.collide) collide(G.grid, a); break; }
-    case 'night_end': killAll(); run.wave = run.night.waves.length - 1; nightEnd(G); break;
+    case 'night_end': if (run.phase !== 'fight') break; killAll(); run.wave = run.night.waves.length - 1; nightEnd(G); break;
     case 'hand_to_bag': handToBag(G.board); G.dirty.board = true; break;
     case 'kill_enemies': for (const e of G.A.list) if (foe(G, e)) { e.grow = 1; hurt(G, e, 9999, G.player, 0, 0, { kind: 'fire' }); } break;
     case 'place': { const B = G.board, h = holdNew(B, c.type, c.key); h.lv = c.lv || 1; h.rot = c.rot || 0; if (!place(G.C, B, c.x, c.y)) { B.hand = null; emit(G.E, 'notice', { id: 'no_fit' }); } syncBoard(G); G.dirty.board = true; break; }

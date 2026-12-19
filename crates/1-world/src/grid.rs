@@ -411,6 +411,27 @@ impl Grid {
             });
         }
     }
+
+    /// 집 `h`의 벽 칸 가운데 서 있는 블록 수와 처음 블록 수(JS `houseStanding` — 부수기 의뢰의 목표물). `rw`: data/rules.json `world`.
+    pub fn house_standing(&self, h: &House, rw: &WorldRule) -> (f64, f64) {
+        let (mut now, mut full) = (0.0, 0.0);
+        house_walls(h, rw.back_door_w, |k| {
+            full += f64::from(h.height);
+            if self.vtype[k] == h.mat {
+                now += f64::from(self.hgt[k]);
+            }
+        });
+        (now, full)
+    }
+}
+
+/// 칸 `k`가 들어 있는 집의 번호(JS `houseOf` — 벽 칸 · 안쪽 모두). 없으면 `None`.
+pub fn house_of(houses: &[House], k: usize) -> Option<usize> {
+    let (i, j) = ((k % G) as i64, (k / G) as i64);
+    houses.iter().position(|h| {
+        let (x0, x1, y0, y1) = house_box(h);
+        i >= x0 && i <= x1 && j >= y0 && j <= y1
+    })
 }
 
 /// 집의 칸 범위(0.5 m 칸, 포함) `(x0, x1, y0, y1)`. 너비나 높이가 0이면 `x1 < x0`(벽이 없다 — JS와 같게).

@@ -29,7 +29,7 @@ export function newWorld(G, kind) {
     // 틀: 빈 자리를 400번까지 찾아본다
     const side = raze ? 'town' : undefined;
     let c = 0; for (let t = 0; t < 400 && c < run.villagers; t++) { const x = roll(R, RN.villagers), z = roll(R, RN.villagers); if (solidAt(G.grid, x, z)) continue; const e = spawnUnit(G, C.TOWNSFOLK, x, z, null, true, side); collide(G.grid, e); c++; }
-    if (raze) { // 경비(기사) · 궁수가 목표물 둘레에 선다(틀: 집 가운데에서 문 쪽 2 m 안팎, 400번까지)
+    if (raze && run.M.targets && run.M.targets.length) { // 경비(기사) · 궁수가 목표물 둘레에 선다(틀: 집 가운데에서 문 쪽 2 m 안팎, 400번까지)
       const Z = C.PROG.RAZE, env = { power: run.M.lv }, H = C.WORLD.houses[run.M.targets[0]], hx = H.x + H.w / 2, hz = H.y + H.h / 2;
       const want = [...Array(Math.max(0, Math.floor(Z.guards(env)))).fill('knight'), ...Array(Math.max(0, Math.floor(Z.archers(env)))).fill('archer')];
       for (let t = 0, n = 0; t < 400 && n < want.length; t++) { const x = hx + (R.next() - 0.5) * (H.w + 4), z = hz + (R.next() - 0.5) * (H.h + 4); if (solidAt(G.grid, x, z)) continue; const e = spawnUnit(G, want[n], x, z, null, true, 'town'); collide(G.grid, e); n++; }

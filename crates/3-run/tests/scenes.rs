@@ -9,7 +9,7 @@ use wiz_rules::control::Ctl;
 use wiz_run::Game;
 
 /// 레포의 data/*.json.
-const DATA: [(&str, &str); 13] = [
+const DATA: [(&str, &str); 19] = [
     ("spells", include_str!("../../../data/spells.json")),
     ("enemies", include_str!("../../../data/enemies.json")),
     ("allies", include_str!("../../../data/allies.json")),
@@ -23,13 +23,18 @@ const DATA: [(&str, &str); 13] = [
     ("activities", include_str!("../../../data/activities.json")),
     ("world", include_str!("../../../data/world.json")),
     ("rules", include_str!("../../../data/rules.json")),
+    ("places", include_str!("../../../data/places.json")),
+    ("requests", include_str!("../../../data/requests.json")),
+    ("actions", include_str!("../../../data/actions.json")),
+    ("offers", include_str!("../../../data/offers.json")),
+    ("knowledge", include_str!("../../../data/knowledge.json")),
+    ("progress", include_str!("../../../data/progress.json")),
 ];
 
 /// 장면 파일들.
-const SCENES: [(&str, &str); 7] = [
+const SCENES: [(&str, &str); 6] = [
     ("earth-thrift", include_str!("../../../scenes/earth-thrift.json")),
     ("flow", include_str!("../../../scenes/flow.json")),
-    ("night-waves", include_str!("../../../scenes/night-waves.json")),
     ("offense-den", include_str!("../../../scenes/offense-den.json")),
     ("overload", include_str!("../../../scenes/overload.json")),
     ("shop-merge", include_str!("../../../scenes/shop-merge.json")),

@@ -327,7 +327,7 @@ impl<B, R> Missiles<B, R> {
         a: &mut Actors,
         dt: f64,
         rule: &ArrowRule,
-        mut target: impl FnMut(&Actor) -> bool,
+        mut target: impl FnMut(&Actor, &R) -> bool,
         mut on_hit: impl FnMut(&mut Hit<'_, B, R>, Arrow<R>, ActorId),
     ) {
         let Missiles { balls, arrows, next_id } = self;
@@ -343,7 +343,8 @@ impl<B, R> Missiles<B, R> {
             let mut struck = None;
             if !done {
                 let (x, z) = (r.x, r.z);
-                struck = a.list().iter().find(|e| !e.dead() && target(e) && hypot(e.x() - x, e.z() - z) < e.r() + rule.r).map(Actor::id);
+                let data = &arrows[i].data;
+                struck = a.list().iter().find(|e| !e.dead() && target(e, data) && hypot(e.x() - x, e.z() - z) < e.r() + rule.r).map(Actor::id);
                 done = struck.is_some();
             }
             if done {

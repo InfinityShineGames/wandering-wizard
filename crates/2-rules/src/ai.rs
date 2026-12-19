@@ -4,7 +4,7 @@
 
 use crate::content::AiKind;
 use crate::hit::hurt;
-use crate::units::{spawn_unit, Team};
+use crate::units::spawn_unit;
 use crate::{ArrowHit, Ev, Sink, State};
 use std::f64::consts::PI;
 use wiz_base::data::rules::roll;
@@ -167,8 +167,9 @@ fn think_human<E>(st: &mut State<E>, id: ActorId) {
     let v = &c.rules().ai.villager;
     let Some(e) = body(st, id) else { return };
     let (mut th, mut near, mut nd) = (0.0, None, 1e9); // 틀: 1e9는 「아직 없음」
+    let sides = st.g.sides;
     for w in st.actors.list() {
-        if st.g.units.is_enemy(w.id()) && !w.dead() {
+        if st.g.units.hostile(sides, id, w.id()) && !w.dead() {
             let d = dist(w, e);
             if d < v.sight && (d < v.near || los(&st.grid, e.x(), e.z(), w.x(), w.z(), 0.0)) {
                 th += 1.0;
@@ -190,12 +191,12 @@ fn think_human<E>(st: &mut State<E>, id: ActorId) {
     }
     let mut al = 0.0;
     for h in st.actors.list() {
-        if h.id() != id && st.g.units.get(h.id()).is_some_and(|u| u.team() == Team::Ally) && !h.dead() && dist(h, e) < v.ally_r {
+        if h.id() != id && st.g.units.team_of(h.id()).is_some() && st.g.units.team_of(h.id()) == st.g.units.team_of(id) && !h.dead() && dist(h, e) < v.ally_r {
             al += if st.g.units.is_villager(h.id()) { v.ally_w } else { v.fighter_w };
         }
     }
     if let Some(p) = st.g.player.and_then(|p| st.actors.get(p)).filter(|p| !p.dead()) {
-        if dist(p, e) < v.wiz_r {
+        if !st.g.units.hostile(sides, id, p.id()) && dist(p, e) < v.wiz_r {
             al += v.wiz_w;
         }
     }
@@ -350,7 +351,7 @@ fn think_wolf<E>(st: &mut State<E>, id: ActorId) {
     let (mut best, mut bs) = (None, 1e9);
     for t in st.actors.list() {
         let tid = t.id();
-        if t.dead() || st.g.units.is_enemy(tid) || (t.grow() < 1.0 && Some(tid) != st.g.player) {
+        if t.dead() || !st.g.units.hostile(st.g.sides, id, tid) || (t.grow() < 1.0 && Some(tid) != st.g.player) {
             continue;
         }
         let d = dist(t, e);
@@ -373,7 +374,7 @@ fn think_wolf<E>(st: &mut State<E>, id: ActorId) {
     if best.is_none() {
         let mut nd = 1e9;
         for t in st.actors.list() {
-            if !t.dead() && !st.g.units.is_enemy(t.id()) {
+            if !t.dead() && st.g.units.hostile(st.g.sides, id, t.id()) {
                 let d = dist(t, e);
                 if d < nd {
                     nd = d;
@@ -392,7 +393,7 @@ fn think_wolf<E>(st: &mut State<E>, id: ActorId) {
 fn nearest_friend<E>(st: &State<E>, e: &Actor) -> (Option<ActorId>, f64) {
     let (mut th, mut nd) = (None, 1e9);
     for t in st.actors.list() {
-        if !t.dead() && !st.g.units.is_enemy(t.id()) {
+        if !t.dead() && st.g.units.hostile(st.g.sides, e.id(), t.id()) {
             let d = dist(t, e);
             if d < nd {
                 nd = d;
@@ -523,7 +524,7 @@ fn upd_boar<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
             let tid = t.id();
             let Some(e) = st.actors.get(id) else { return };
             let already = st.g.units.mind(id).is_some_and(|m| m.hit_set.contains(&tid));
-            if !t.dead() && !st.g.units.is_enemy(tid) && dist(t, e) < t.r() + e.r() + b.gore_r && !already {
+            if !t.dead() && st.g.units.hostile(st.g.sides, id, tid) && dist(t, e) < t.r() + e.r() + b.gore_r && !already {
                 let (tx, tz) = (t.x(), t.z());
                 if let Some(m) = mind(st, id) {
                     m.hit_set.push(tid);
@@ -580,7 +581,7 @@ fn upd_boar<E: Sink>(st: &mut State<E>, id: ActorId, dt: f64) {
 fn nearest_enemy<E>(st: &State<E>, e: &Actor, maxd: f64) -> Option<ActorId> {
     let (mut b, mut bd) = (None, maxd);
     for w in st.actors.list() {
-        if !w.dead() && st.g.units.is_enemy(w.id()) {
+        if !w.dead() && st.g.units.hostile(st.g.sides, e.id(), w.id()) {
             let d = dist(w, e);
             if d < bd {
                 bd = d;
@@ -607,7 +608,7 @@ fn shoot_arrow<E: Sink>(st: &mut State<E>, id: ActorId, t: ActorId) {
 fn follow<E>(st: &mut State<E>, id: ActorId, dt: f64, far: f64, ws: f64, wr: f64) {
     let c = st.g.c.clone();
     let speed = st.g.units.get(id).map_or(0.0, |u| u.speed());
-    let pl = st.g.player.and_then(|p| st.actors.get(p)).map(|p| (p.x(), p.z()));
+    let pl = st.g.player.filter(|&p| !st.g.units.hostile(st.g.sides, id, p)).and_then(|p| st.actors.get(p)).map(|p| (p.x(), p.z()));
     let Some(e) = st.actors.get(id) else { return };
     let near = pl.is_some_and(|(px, pz)| wiz_base::math::hypot(e.x() - px, e.z() - pz) <= far);
     let Some(e) = st.actors.get_mut(id) else { return };

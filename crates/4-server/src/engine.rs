@@ -80,6 +80,7 @@ impl GameData {
     pub fn names() -> Vec<&'static str> {
         let mut v = wiz_base::data::FILES.to_vec();
         v.push(wiz_base::data::world::FILE);
+        v.extend(wiz_rules::progress_content::PROGRESS_FILES);
         v
     }
 

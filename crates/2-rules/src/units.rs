@@ -27,6 +27,8 @@ pub enum Team {
     Enemy,
     /// 동료(마을 사람 포함).
     Ally,
+    /// 부수러 간 마을의 사람(마을 사람 · 경비 — 마법사를 위협으로 본다).
+    Town,
 }
 
 impl Team {
@@ -36,6 +38,39 @@ impl Team {
             Team::Player => "player",
             Team::Enemy => "enemy",
             Team::Ally => "ally",
+            Team::Town => "town",
+        }
+    }
+    /// 사람인가(쓰러뜨리면 악명 — 짐승 · 굴은 아님, JS `isPerson`).
+    pub fn person(self) -> bool {
+        matches!(self, Team::Ally | Team::Town)
+    }
+}
+
+/// 관계표(JS `SIDES` — PROGRESSION.md §8 ③-2 B): 세계마다 「누가 누구를 위협으로 보나」.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum Sides {
+    /// 짐승이 마을을 친다(지키기 의뢰 · 원흉 치기).
+    #[default]
+    Wild,
+    /// 마법사가 마을을 친다(부수기 의뢰).
+    Raze,
+}
+
+impl Sides {
+    /// 메시지 · 저장의 이름.
+    pub fn name(self) -> &'static str {
+        match self {
+            Sides::Wild => "wild",
+            Sides::Raze => "raze",
+        }
+    }
+    /// `a` 편이 `b` 편을 위협으로 보나.
+    pub fn sees(self, a: Team, b: Team) -> bool {
+        use Team::*;
+        match self {
+            Sides::Wild => matches!((a, b), (Player, Enemy) | (Ally, Enemy) | (Enemy, Player) | (Enemy, Ally)),
+            Sides::Raze => matches!((a, b), (Player, Town) | (Ally, Town) | (Town, Player) | (Town, Ally)),
         }
     }
 }
@@ -215,6 +250,25 @@ impl Units {
     pub fn prune(&mut self, actors: &Actors) {
         self.map.retain(|id, _| actors.get(*id).is_some());
     }
+    /// 편(표에 없으면 없음).
+    pub fn team_of(&self, id: ActorId) -> Option<Team> {
+        self.get(id).map(|u| u.team)
+    }
+    /// `a`가 `b`를 위협으로 보나(JS `hostile`).
+    pub fn hostile(&self, sides: Sides, a: ActorId, b: ActorId) -> bool {
+        match (self.team_of(a), self.team_of(b)) {
+            (Some(x), Some(y)) => sides.sees(x, y),
+            _ => false,
+        }
+    }
+    /// 마법사에게 맞서는 쪽인가(JS `foe`).
+    pub fn foe(&self, sides: Sides, id: ActorId) -> bool {
+        self.team_of(id).is_some_and(|t| sides.sees(Team::Player, t))
+    }
+    /// 사람인가(JS `isPerson`).
+    pub fn is_person(&self, id: ActorId) -> bool {
+        self.team_of(id).is_some_and(Team::person)
+    }
     /// 적인가(JS `isEnemy` — 표에 없으면 거짓).
     pub fn is_enemy(&self, id: ActorId) -> bool {
         self.get(id).is_some_and(|u| u.team == Team::Enemy)
@@ -232,6 +286,12 @@ pub fn is_enemy(units: &Units, e: &Actor) -> bool {
 
 /// `kind` 개체를 (x, z)에 세운다(JS `spawnUnit`). `hp`가 없으면 가득. `instant`면 바로 다 자란 채로. 번호를 돌려준다. `spawn` 사건.
 pub fn spawn_unit<E: Sink>(cx: &mut Cx<'_, E>, kind: &str, x: f64, z: f64, hp: Option<f64>, instant: bool) -> ActorId {
+    spawn_unit_on(cx, kind, x, z, hp, instant, None)
+}
+
+/// [`spawn_unit`]에 편을 정해 세운다(JS `spawnUnit(…, side)` — 부수러 간 마을의 사람은 `Town`).
+#[allow(clippy::too_many_arguments)] // JS `spawnUnit(G, kind, x, z, hp, instant, side)`와 같은 인자.
+pub fn spawn_unit_on<E: Sink>(cx: &mut Cx<'_, E>, kind: &str, x: f64, z: f64, hp: Option<f64>, instant: bool, side: Option<Team>) -> ActorId {
     let g = &mut *cx.g;
     let c = g.c.clone();
     let (ru, rw) = (&c.rules().units, &c.rules().wizard);
@@ -260,22 +320,12 @@ pub fn spawn_unit<E: Sink>(cx: &mut Cx<'_, E>, kind: &str, x: f64, z: f64, hp: O
             return 0;
         };
         let town = d.ai == AiKind::Villager;
-        let enemy = d.team == Team::Enemy;
+        let team = side.unwrap_or(d.team);
+        let enemy = team == Team::Enemy;
         let max_hp = d.hp * (if town { u.town_mul } else { 1.0 }) * (if enemy { u.enemy_hp_mul } else { 1.0 });
         let speed = d.speed * (if enemy { roll(&mut g.rand, ru.enemy_speed) } else { 1.0 });
-        let mut unit = Unit {
-            team: d.team,
-            ai: Some(d.ai),
-            speed,
-            atk: d.atk,
-            range: d.range,
-            gold: d.gold,
-            boss: d.boss,
-            courage: 0.0,
-            walk: 0.0,
-            cast_t: 0.0,
-            dest: None,
-        };
+        let mut unit =
+            Unit { team, ai: Some(d.ai), speed, atk: d.atk, range: d.range, gold: d.gold, boss: d.boss, courage: 0.0, walk: 0.0, cast_t: 0.0, dest: None };
         if town {
             let t = &ru.townsfolk;
             unit.courage = roll(&mut g.rand, t.courage);
@@ -314,5 +364,5 @@ pub fn spawn_ally<E: Sink>(cx: &mut Cx<'_, E>, kind: &str) -> ActorId {
 
 /// 살아 있는 마을 사람 수(JS `liveTownsfolk`).
 pub fn live_townsfolk(actors: &Actors, units: &Units) -> usize {
-    actors.list().iter().filter(|e| !e.dead() && units.is_villager(e.id())).count()
+    actors.list().iter().filter(|e| !e.dead() && units.is_villager(e.id()) && units.team_of(e.id()) == Some(Team::Ally)).count()
 }

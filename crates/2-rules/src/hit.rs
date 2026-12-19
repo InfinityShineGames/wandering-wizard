@@ -65,8 +65,8 @@ pub fn hurt<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, src: Option<ActorId
     let mut mul = 1.0;
     let mut blast = None;
     let src_team = src.and_then(|s| cx.g.units.get(s)).map(|u| u.team());
-    let e_enemy = cx.g.units.is_enemy(e);
-    if src_team == Some(Team::Player) && e_enemy && cx.g.in_run {
+    let e_foe = cx.g.units.foe(cx.g.sides, e);
+    if src_team == Some(Team::Player) && e_foe && cx.g.in_run {
         if let Some(info) = info {
             let (v, b) = calc_hit(cx, e, d, info);
             mul = v / max(1e-6, d); // 틀: 0으로 나누지 않게
@@ -90,7 +90,7 @@ pub fn hurt<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, src: Option<ActorId
     let (x, z, alive_now) = (a.x(), a.z(), !a.dead());
     let who = if Some(e) == cx.g.player {
         "wiz"
-    } else if e_enemy {
+    } else if e_foe {
         "enemy"
     } else {
         "ally"
@@ -110,7 +110,7 @@ pub fn hurt<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, src: Option<ActorId
                 st.ignite(t, dps);
             }
         }
-        if info.add.chill && e_enemy {
+        if info.add.chill && e_foe {
             if let Some(a) = cx.actors.get_mut(e) {
                 a.set_slow(max(a.slow(), cx.g.c.rules().status.chill_t));
             }
@@ -122,14 +122,14 @@ pub fn hurt<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, src: Option<ActorId
     if Some(e) == cx.g.player {
         cx.g.wiz.hurt_now();
     }
-    let src_enemy = src.is_some_and(|s| cx.g.units.is_enemy(s));
+    let sides = cx.g.sides;
     if let Some(s) = src {
-        if cx.g.units.is_villager(e) && src_enemy {
+        if cx.g.units.is_villager(e) && cx.g.units.hostile(sides, e, s) {
             if let Some(m) = cx.g.units.mind_mut(e) {
                 m.alert(s);
             }
         }
-        if e_enemy && !src_enemy {
+        if !cx.g.units.is_person(e) && Some(e) != cx.g.player && cx.g.units.hostile(sides, e, s) {
             if let (Some(sa), Some(ea)) = (cx.actors.get(s), cx.actors.get(e)) {
                 if dist(sa, ea) < cx.g.c.rules().hit.retarget_d && cx.g.rand.next() < cx.g.c.rules().hit.retarget_p {
                     if let Some(m) = cx.g.units.mind_mut(e) {
@@ -140,6 +140,9 @@ pub fn hurt<E: Sink>(cx: &mut Cx<'_, E>, e: ActorId, d: f64, src: Option<ActorId
         }
     }
     if cx.actors.get(e).is_some_and(|a| a.hp() <= 0.0) {
+        if src.is_some() && src == cx.g.player && cx.g.units.is_person(e) {
+            crate::blame::blame_person(cx.g);
+        }
         die(cx, e);
     }
 }
@@ -208,7 +211,7 @@ pub fn do_blast<E: Sink>(cx: &mut Cx<'_, E>, b: &Blast) {
         let w = &cx.actors.list()[i];
         i += 1;
         let id = w.id();
-        if w.dead() || !cx.g.units.is_enemy(id) || id == b.from {
+        if w.dead() || !cx.g.units.foe(cx.g.sides, id) || id == b.from {
             continue;
         }
         let dd = hypot(w.x() - b.x, w.z() - b.z);

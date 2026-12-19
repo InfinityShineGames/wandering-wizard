@@ -12,7 +12,7 @@ use wiz_rules::{Content, Ev, State};
 use wiz_world::actors::ActorId;
 
 /// 레포의 data/*.json(파일을 열지 않고 include_str!로 넣음).
-const DATA: [(&str, &str); 13] = [
+const DATA: [(&str, &str); 19] = [
     ("spells", include_str!("../../../data/spells.json")),
     ("enemies", include_str!("../../../data/enemies.json")),
     ("allies", include_str!("../../../data/allies.json")),
@@ -26,6 +26,12 @@ const DATA: [(&str, &str); 13] = [
     ("activities", include_str!("../../../data/activities.json")),
     ("world", include_str!("../../../data/world.json")),
     ("rules", include_str!("../../../data/rules.json")),
+    ("places", include_str!("../../../data/places.json")),
+    ("requests", include_str!("../../../data/requests.json")),
+    ("actions", include_str!("../../../data/actions.json")),
+    ("offers", include_str!("../../../data/offers.json")),
+    ("knowledge", include_str!("../../../data/knowledge.json")),
+    ("progress", include_str!("../../../data/progress.json")),
 ];
 
 /// 내용 데이터.

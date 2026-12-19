@@ -16,10 +16,12 @@
 //! OS 시계 · 전역 난수 · 파일을 쓰지 않는다. 난수는 [`Core::rand`] 하나(씨앗 난수)다.
 
 pub mod ai;
+pub mod blame;
 pub mod board;
 pub mod content;
 pub mod control;
 pub mod hit;
+pub mod progress_content;
 pub mod reactions;
 pub mod relics;
 pub mod score;
@@ -65,6 +67,9 @@ pub struct Notice {
     /// 모르는 시험 명령(`debug_unknown`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub op: Option<String>,
+    /// 일을 넣지 못한 까닭(`cant_assign`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub why: Option<&'static str>,
 }
 
 impl Notice {
@@ -338,6 +343,12 @@ pub struct Core<E> {
     pub in_run: bool,
     /// 마법사가 쓰러진 뒤 의뢰가 끝나기까지 남은 시간(0이면 없음 — 3층이 센다).
     pub wiz_down: f64,
+    /// 지금 세계의 관계표(JS `G.world.sides`).
+    pub sides: units::Sides,
+    /// 이번 싸움에서 마법사 손으로 해친 것(JS `G.blame` — 싸움 밖이면 없음).
+    pub blame: Option<blame::Blame>,
+    /// 지금 세계가 굴인가(굴에는 집이 없다 — 해친 집을 세지 않는다).
+    pub den: bool,
 }
 
 /// 규칙의 상태 전체 — 세계 + [`Core`]. 피해 · 폭발처럼 날아가는 것을 밀다가 부르는 규칙은 [`Cx`]로 받는다.
@@ -391,6 +402,9 @@ impl<E> State<E> {
                 later: status::Later::default(),
                 in_run: false,
                 wiz_down: 0.0,
+                sides: units::Sides::Wild,
+                blame: None,
+                den: false,
             },
         }
     }

@@ -181,6 +181,18 @@ impl Piece {
     pub fn lv(&self) -> u32 {
         self.lv
     }
+    /// 놓인 x.
+    pub fn x(&self) -> i32 {
+        self.x
+    }
+    /// 놓인 y.
+    pub fn y(&self) -> i32 {
+        self.y
+    }
+    /// 회전.
+    pub fn rot(&self) -> u32 {
+        self.rot
+    }
 }
 
 /// 판의 칸 하나(JS `{ x, y, kind, side?, eq?, sp? }`).
@@ -258,6 +270,27 @@ impl<V: Serialize> Serialize for Keyed<V> {
             m.serialize_entry(k, v)?;
         }
         m.end()
+    }
+}
+
+impl<'de, V: serde::Deserialize<'de>> serde::Deserialize<'de> for Keyed<V> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        /// 키 차례를 지키며 읽는 방문자.
+        struct Vis<V>(std::marker::PhantomData<V>);
+        impl<'de, V: serde::Deserialize<'de>> serde::de::Visitor<'de> for Vis<V> {
+            type Value = Keyed<V>;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("이름 → 값 객체")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut m: A) -> Result<Keyed<V>, A::Error> {
+                let mut out = Keyed::default();
+                while let Some((k, v)) = m.next_entry::<String, V>()? {
+                    out.set(&k, v);
+                }
+                Ok(out)
+            }
+        }
+        d.deserialize_map(Vis(std::marker::PhantomData))
     }
 }
 
@@ -539,6 +572,10 @@ impl Board {
     /// 마법 단계(없으면 `None`).
     pub fn level(&self, id: &str) -> Option<u32> {
         self.levels.get(id).copied()
+    }
+    /// 마법 단계를 정한다(숙련 — JS `G.board.levels[id] = …`).
+    pub fn set_level(&mut self, id: &str, lv: u32) {
+        self.levels.set(id, lv);
     }
     /// 손에 든 조각.
     pub fn hand(&self) -> Option<&Piece> {

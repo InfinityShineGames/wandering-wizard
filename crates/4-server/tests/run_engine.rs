@@ -1,6 +1,6 @@
 //! 실제 엔진(wiz-run)을 host에 끼워 민다 — 메모리 통로, 정한 dt.
 //!
-//! `hello` → 로비 화면의 `full` → 의뢰 시작 → 밤(대기를 누르는 동안 흐름) → `tick`, 칸 메시지마다 `surface`. 판 밖 값은 강화를 사면 파일에 남고,
+//! `hello` → 로비 화면의 `full` → 의뢰 받기 → 계획 → 공격 칸의 싸움(대기를 누르는 동안 흐름) → `tick`, 칸 메시지마다 `surface`. 판 밖 값은 강화를 사면 파일에 남고,
 //! 그 파일로 다시 세우면 강화가 그대로다.
 
 mod common;
@@ -40,10 +40,18 @@ fn lobby_to_night() {
     assert_eq!(got[0]["t"], "full");
     assert_eq!(screen(&got).as_deref(), Some("map"), "처음은 로비");
     assert!(got[0]["content"]["spells"].is_object());
-    v.send(&json!({"t": "command", "cmd": "start", "mission": 0}));
+    v.send(&json!({"t": "command", "cmd": "accept", "id": "tut_oak"}));
     h.frame(1.0 / 60.0);
     let got = v.recv();
-    assert_eq!(screen(&got).as_deref(), Some("fight"), "의뢰를 받으면 밤");
+    assert_eq!(screen(&got).as_deref(), Some("plan"), "의뢰를 받으면 계획");
+    // 공격 칸까지 칸을 넘기면 싸움(튜토리얼의 공격 칸은 진행의 씨앗으로 정해진다)
+    let mut got = Vec::new();
+    for _ in 0..4 {
+        v.send(&json!({"t": "command", "cmd": "next_slot"}));
+        h.frame(1.0 / 60.0);
+        got.extend(v.recv());
+    }
+    assert_eq!(screen(&got).as_deref(), Some("fight"), "공격 칸이면 싸움");
     assert!(got.iter().any(|m| m["t"] == "surface"), "새 세계의 칸 → 겉면");
     // 가만히 있으면 세계가 멈춘다(시간 배율 0 — tick은 6프레임마다 같은 번호). 대기를 누르고 있으면 흐른다.
     let mut ticks = Vec::new();

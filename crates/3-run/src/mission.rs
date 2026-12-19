@@ -5,15 +5,14 @@
 
 use crate::day::drop_equip;
 use crate::game::Game;
-use crate::meta::{add_gold, finish_mission, keyed};
-use crate::night::start_night;
+use crate::meta::{add_gold, keyed, PieceRec};
 use crate::shop::Offer;
 use crate::view::Card;
 use crate::RunOnly;
 use serde::Serialize;
 use wiz_base::data::night::NightPlan;
 use wiz_base::data::Mission;
-use wiz_rules::board::{Board, Keyed, Load, SIDE_KEYS};
+use wiz_rules::board::{Board, Keyed, Load, PieceType, SIDE_KEYS};
 use wiz_rules::spells::{sync_board, Wiz, WizStats};
 use wiz_rules::units::UnitMods;
 
@@ -24,6 +23,10 @@ use wiz_rules::units::UnitMods;
 pub enum Phase {
     /// 시작(첫 밤 전).
     Start,
+    /// 의뢰 계획(칸마다 일을 넣음).
+    Plan,
+    /// 소식을 듣고 고름.
+    Choice,
     /// 싸움.
     Fight,
     /// 상점(웨이브 · 연구 · 준비).
@@ -45,6 +48,8 @@ impl Phase {
     pub fn name(self) -> &'static str {
         match self {
             Phase::Start => "start",
+            Phase::Plan => "plan",
+            Phase::Choice => "choice",
             Phase::Fight => "fight",
             Phase::Shop => "shop",
             Phase::Dayend => "dayend",
@@ -61,8 +66,10 @@ impl Phase {
 pub enum RunMode {
     /// 마을 지키기.
     Defense,
-    /// 늑대 굴 치기.
+    /// 늑대 굴 치기(원흉 치기).
     Offense,
+    /// 부수러 간 마을(부수기 의뢰).
+    Raze,
 }
 
 impl RunMode {
@@ -71,6 +78,7 @@ impl RunMode {
         match self {
             RunMode::Defense => "defense",
             RunMode::Offense => "offense",
+            RunMode::Raze => "raze",
         }
     }
 }
@@ -115,12 +123,54 @@ pub struct RelOffer {
     pub taken: bool,
 }
 
+/// 런의 의뢰(JS `run.M` — 들어온 의뢰에서 만든 싸움 값).
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
+pub struct RunReq {
+    /// 의뢰 이름표.
+    pub id: String,
+    /// 보이는 이름.
+    pub name: String,
+    /// 세기(밤 식의 `lv`).
+    pub lv: f64,
+    /// 기한(날).
+    pub days: f64,
+    /// 마을 사람 수.
+    pub villagers: f64,
+    /// 멧돼지가 나오나.
+    pub boar: bool,
+    /// 보상.
+    pub reward: f64,
+    /// `guard` | `raze`.
+    pub goal: String,
+    /// 부수기 목표물 집 번호.
+    pub targets: Option<Vec<usize>>,
+}
+
+impl RunReq {
+    /// 밤 계산에 넘기는 의뢰 모양.
+    pub fn mission(&self) -> Mission {
+        Mission {
+            name: self.name.clone(),
+            look: String::new(),
+            days: self.days as u32,
+            lv: self.lv as u32,
+            villagers: self.villagers as u32,
+            reward: self.reward as u32,
+            boar: self.boar,
+        }
+    }
+}
+
 /// 끝 화면(JS `run.over`).
 #[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Over {
     /// 완료인가.
     pub win: bool,
+    /// 결과 이름(data/progress.json results).
+    pub result: String,
+    /// 의뢰 이름.
+    pub req_name: String,
     /// 마법사가 살아 있나.
     pub wiz_alive: bool,
     /// 날짜.
@@ -144,11 +194,14 @@ pub struct Over {
 pub struct Run {
     /// 몇 번째 런인가(늦게 일어날 일이 같은 런인지 본다 — JS `G.run === run`).
     pub(crate) serial: u64,
-    /// 의뢰 번호.
-    pub(crate) mi: usize,
-    /// 의뢰.
-    #[serde(skip)] // 저장하지 않는다 — 되살릴 때 `mi`로 내용 데이터에서 다시 찾는다(JS `loadRun`)
-    pub(crate) m: Mission,
+    /// 의뢰 이름표.
+    pub(crate) mi: String,
+    /// 의뢰(싸움 값).
+    pub(crate) m: RunReq,
+    /// 싸움 전 마을 사람 수(쓰러진 수를 센다).
+    pub(crate) before: f64,
+    /// 웨이브 사이 쉬는 중인가(다음 웨이브를 걸었나).
+    pub(crate) next_wave_t: f64,
     /// 날짜.
     pub(crate) day: u32,
     /// 이 밤의 계획.
@@ -228,21 +281,24 @@ pub(crate) fn scale_wizard_hp(g: &mut Game, k: f64) {
     }
 }
 
-/// 의뢰 `mi`를 시작한다(JS `startRun`): 장착(마법 네 쪽 · 동료 · 장비)으로 판을 짓고 첫날 밤.
-pub fn start_run(g: &mut Game, mi: usize) {
+/// 의뢰를 시작한다(JS `startRun(G, M)`): 장착으로 판을 짓고, 가진 조각을 놓던 자리에 다시 놓는다. 마법 단계는 1 + 숙련.
+pub fn start_run(g: &mut Game, m: RunReq) {
     let c = g.st.g.c.clone();
-    let Some(m) = c.missions().get(mi).cloned() else { return };
     let meta = &g.meta;
     let l = meta.load().clone();
     g.run_serial += 1;
     let ally = l.ally.clone().filter(|a| meta.unlocked(a)).map(|kind| AllyRun { kind, lv: 1 });
     let shop = c.base().shop();
     let open = c.body_open(|k| meta.lv(k));
+    let mi = m.id.clone();
+    let mlv = m.lv;
     g.run = Some(Run {
         serial: g.run_serial,
-        mi,
-        villagers: f64::from(m.villagers),
+        mi: mi.clone(),
+        villagers: m.villagers,
         m,
+        before: 0.0,
+        next_wave_t: 0.0,
         day: 1,
         night: None,
         night_seq: 0,
@@ -269,6 +325,7 @@ pub fn start_run(g: &mut Game, mi: usize) {
         over: None,
         act: None,
     });
+    let lv_of = |id: &str| (1.0 + g.meta.mastery(id)) as u32; // 숙련 = 마법 단계 [C읽음]
     let mut slots: Keyed<Option<String>> = Keyed::default();
     let mut levels: Keyed<u32> = Keyed::default();
     let mut order = Vec::new();
@@ -277,7 +334,7 @@ pub fn start_run(g: &mut Game, mi: usize) {
         let Some(sp) = c.spell(id) else { continue };
         if (!sp.unlock.is_some_and(|u| u != 0) || g.meta.unlocked(id)) && levels.get(id).is_none() {
             slots.set(s, Some(id.clone()));
-            levels.set(id, 1);
+            levels.set(id, lv_of(id));
             order.push(id.clone());
         }
     }
@@ -286,7 +343,7 @@ pub fn start_run(g: &mut Game, mi: usize) {
             let Some(id) = id else { continue };
             if levels.get(id).is_none() {
                 slots.set(s, Some(id.clone()));
-                levels.set(id, 1);
+                levels.set(id, lv_of(id));
                 order.push(id.clone());
             }
         }
@@ -302,53 +359,86 @@ pub fn start_run(g: &mut Game, mi: usize) {
     rg.later.clear();
     rg.in_run = true;
     rg.ctl.reset();
-    let mlv = g.run.as_ref().map_or(1.0, |r| f64::from(r.m.lv));
     rg.unit = UnitMods { wiz_max_hp: c.up(&rw.max_hp, lv), town_mul: c.up(&c.rules().units.town_hp, lv), enemy_hp_mul: 1.0, lv: mlv };
     if let Some(b) = rg.board.as_mut() {
         b.build(&c, open);
+        for pc in &g.meta.pieces {
+            let Some(ty) = PieceType::of(&pc.ty) else { continue };
+            b.hold_new(ty, &pc.key);
+            b.set_hand(pc.lv as u32, pc.rot.unwrap_or(0));
+            let placed = match (pc.x, pc.y) {
+                (Some(x), Some(y)) => b.place(&c, x, y).is_some(),
+                _ => false,
+            };
+            if !placed {
+                b.hand_to_bag();
+            }
+        }
     }
-    sync_board(rg);
+    let relics = g.meta.relics.clone();
+    for id in relics {
+        let ks = g.st.g.relics.give(&c, &id, None);
+        for k in ks {
+            scale_wizard_hp(g, k);
+        }
+    }
+    sync_board(&mut g.st.g);
     g.dirty.board = true;
     g.emit(RunOnly::RunStart { mission: mi });
-    start_night(g);
 }
 
-/// 의뢰 끝(JS `endRun` — `win`: 완료). 보상을 판 밖에 더하고 저장할 것으로 표시한다.
-pub fn end_run(g: &mut Game, win: bool) {
+/// 판의 조각을 영구 성장(meta.pieces)에 되돌린다: 놓인 것은 자리째(JS `keepPieces`).
+pub fn keep_pieces(g: &mut Game) {
+    let Some(b) = g.st.g.board.as_mut() else { return };
+    b.hand_to_bag();
+    let name = |t: PieceType| if t == PieceType::Rune { "rune" } else { "gem" };
+    let mut out: Vec<PieceRec> = b
+        .pieces()
+        .iter()
+        .map(|q| PieceRec { ty: name(q.ty()).into(), key: q.key().into(), lv: f64::from(q.lv()), x: Some(q.x()), y: Some(q.y()), rot: Some(q.rot()) })
+        .collect();
+    out.extend(b.bag().iter().map(|q| PieceRec { ty: name(q.ty()).into(), key: q.key().into(), lv: f64::from(q.lv()), x: None, y: None, rot: None }));
+    g.meta.pieces = out;
+}
+
+/// 의뢰 끝(JS `endRun(G, win, r)` — `win`: 성공, `result` · `gold`: 진행이 끝낸 결과와 의뢰 보상). 보상을 판 밖에 더하고 저장할 것으로 표시한다.
+pub fn end_run(g: &mut Game, win: bool, result: &str, gold: f64) {
     let Some(run) = g.run.as_mut() else { return };
     if matches!(run.phase, Phase::Win | Phase::Lose) {
         return;
     }
     run.phase = if win { Phase::Win } else { Phase::Lose };
     g.dirty.screen = true;
-    let mreward = if win { f64::from(run.m.reward) } else { 0.0 };
-    let reward = g.st.g.score.gold() + mreward;
-    let mi = run.mi;
+    let reward = g.st.g.score.gold() + gold;
     add_gold(&mut g.meta, reward);
-    if win {
-        finish_mission(&mut g.meta, mi);
-    }
+    keep_pieces(g);
     g.save_dirty = true;
     g.clear_run_save(); // 판이 끝남: 보상은 판 밖에 더했으므로 판 안 저장을 지운다
     let eq = if win { drop_equip(g) } else { None };
     let wiz_alive = g.st.g.player.and_then(|p| g.st.actors.get(p)).is_some_and(|p| !p.dead());
     let kills = g.st.g.score.kills();
-    let n = g.st.g.c.missions().len();
     let Some(run) = g.run.as_mut() else { return };
-    run.over = Some(Over { win, wiz_alive, day: run.day, days: run.m.days, kills, reward, mission_reward: mreward, eq, has_next: win && mi + 1 < n });
+    run.over = Some(Over {
+        win,
+        result: result.to_string(),
+        req_name: run.m.name.clone(),
+        wiz_alive,
+        day: run.day,
+        days: run.m.days as u32,
+        kills,
+        reward,
+        mission_reward: gold,
+        eq,
+        has_next: false,
+    });
     g.emit(RunOnly::RunEnd { win });
-}
-
-/// 끝 화면의 「다시 도전 / 다음 의뢰」(JS `again`).
-pub fn again(g: &mut Game) {
-    let Some(run) = g.run.as_ref() else { return };
-    let n = g.st.g.c.missions().len();
-    let next = if run.phase == Phase::Win && run.mi + 1 < n { run.mi + 1 } else { run.mi };
-    start_run(g, next);
 }
 
 /// 메인화면으로(판을 버림 — JS `toMap`).
 pub fn to_map(g: &mut Game) {
+    if g.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Win | Phase::Lose)) {
+        keep_pieces(g);
+    }
     g.run = None;
     g.st.g.in_run = false;
     g.st.g.board = None;

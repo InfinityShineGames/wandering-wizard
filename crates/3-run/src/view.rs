@@ -174,10 +174,10 @@ pub struct Hud {
     pub mode: &'static str,
     /// 날짜.
     pub day: u32,
-    /// 날 수.
-    pub days: u32,
-    /// 의뢰 번호.
-    pub mi: usize,
+    /// 기한(날).
+    pub days: f64,
+    /// 의뢰 이름표.
+    pub mi: String,
     /// 시전 차례 번호.
     pub cast_seq: u32,
 }
@@ -189,7 +189,7 @@ pub fn hud_view(g: &Game) -> Option<Hud> {
     for e in g.st.actors.list().iter().filter(|e| !e.dead()) {
         if g.st.g.units.is_villager(e.id()) {
             nv += 1;
-        } else if g.st.g.units.is_enemy(e.id()) {
+        } else if g.st.g.units.foe(g.st.g.sides, e.id()) {
             ne += 1;
         }
     }
@@ -209,7 +209,7 @@ pub fn hud_view(g: &Game) -> Option<Hud> {
         mode: run.mode.name(),
         day: run.day,
         days: run.m.days,
-        mi: run.mi,
+        mi: run.mi.clone(),
         cast_seq: w.cast_seq(),
     })
 }
@@ -217,12 +217,12 @@ pub fn hud_view(g: &Game) -> Option<Hud> {
 /// 런 요약(JS `runView`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RunView {
-    /// 의뢰 번호.
-    pub mi: usize,
+    /// 의뢰 이름표.
+    pub mi: String,
     /// 날짜.
     pub day: u32,
-    /// 날 수.
-    pub days: u32,
+    /// 기한(날).
+    pub days: f64,
     /// 방식.
     pub mode: &'static str,
     /// 웨이브 번호.
@@ -239,7 +239,7 @@ pub struct RunView {
 pub fn run_view(g: &Game) -> Option<RunView> {
     let run = g.run.as_ref()?;
     Some(RunView {
-        mi: run.mi,
+        mi: run.mi.clone(),
         day: run.day,
         days: run.m.days,
         mode: run.mode.name(),
@@ -291,8 +291,26 @@ pub struct RelOfferView {
 pub enum Screen {
     /// 메인화면.
     Map {
-        /// 출발하는 의뢰.
-        departing: Option<Value>,
+        /// 로비(JS `lobbyView`).
+        lobby: Value,
+    },
+    /// 의뢰 계획.
+    Plan {
+        /// 의뢰(싸움 값).
+        req: crate::mission::RunReq,
+        /// 마법사 금화.
+        gold: f64,
+        /// 진행 보기.
+        prog: Value,
+    },
+    /// 소식을 듣고 고름.
+    Choice {
+        /// 의뢰(싸움 값).
+        req: crate::mission::RunReq,
+        /// 마법사 금화.
+        gold: f64,
+        /// 진행 보기.
+        prog: Value,
     },
     /// 시작(첫 밤 전).
     Start,
@@ -348,8 +366,11 @@ pub enum Screen {
 
 /// 지금 화면(JS `screenView`).
 pub fn screen_view(g: &Game) -> Screen {
-    let Some(run) = g.run.as_ref() else { return Screen::Map { departing: g.departing.clone() } };
+    let Some(run) = g.run.as_ref() else { return Screen::Map { lobby: crate::quest::lobby_view(g) } };
+    let prog = || crate::progress::progress_view(g.st.g.c.prog(), &g.meta.prog, &g.meta.relics);
     match run.phase {
+        Phase::Plan => Screen::Plan { req: run.m.clone(), gold: g.meta.gold(), prog: prog() },
+        Phase::Choice => Screen::Choice { req: run.m.clone(), gold: g.meta.gold(), prog: prog() },
         Phase::Fight => Screen::Fight,
         Phase::Start => Screen::Start,
         Phase::Shop => Screen::Shop {
@@ -394,6 +415,9 @@ pub struct WorldView {
     pub seq: u32,
     /// 집들(마을일 때 — `data/world.json`의 houses 그대로).
     pub houses: Value,
+    /// 부수기 목표물 집 번호(부수러 간 마을일 때만).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub targets: Option<Vec<usize>>,
     /// 칸 전체(full에서만).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cells: Option<Vec<CellOut>>,
@@ -404,12 +428,13 @@ pub type CellOut = (usize, u8, u8, u8, u8, u8);
 
 /// 세계 요약.
 pub fn world_view(g: &Game) -> WorldView {
-    let houses = if g.world.kind == "village" {
+    let houses = if g.world.kind == "village" || g.world.kind == "raze" {
         g.content_raw("world").and_then(|w| w.get("houses")).cloned().unwrap_or(Value::Array(Vec::new()))
     } else {
         Value::Array(Vec::new())
     };
-    WorldView { kind: g.world.kind, seq: g.world.seq, houses, cells: None }
+    let targets = if g.world.kind == "raze" { g.run.as_ref().map(|r| r.m.targets.clone().unwrap_or_default()) } else { None };
+    WorldView { kind: g.world.kind, seq: g.world.seq, houses, targets, cells: None }
 }
 
 /// 사건 하나의 메시지 모양(`{ t, tick, … }`).

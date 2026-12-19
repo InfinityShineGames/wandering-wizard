@@ -36,6 +36,37 @@ pub struct Meta {
     equip: Vec<String>,
     /// 장착.
     load: LoadOut,
+    /// 비선형 진행(세계 시계 · 평판 · 마을 · 의뢰 — PROGRESSION.md).
+    pub(crate) prog: crate::progress::PState,
+    /// 가진 룬 · 젬(영구 — 놓인 것은 자리째).
+    pub(crate) pieces: Vec<PieceRec>,
+    /// 가진 마법서(산 차례 — 마법서 읽기가 앞에서부터 고른다).
+    pub(crate) books: Keyed<bool>,
+    /// 마법마다 숙련.
+    pub(crate) mastery: BTreeMap<String, f64>,
+    /// 가진 유물(영구 — 아주 귀함).
+    pub(crate) relics: Vec<String>,
+}
+
+/// 가진 조각 하나(JS `{ type, key, lv, x?, y?, rot? }` — 가방에 있으면 자리가 없다).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PieceRec {
+    /// 종류(`rune` | `gem`).
+    #[serde(rename = "type")]
+    pub ty: String,
+    /// 이름.
+    pub key: String,
+    /// 단계.
+    pub lv: f64,
+    /// 놓인 자리 x.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<i32>,
+    /// 놓인 자리 y.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<i32>,
+    /// 돌림.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rot: Option<u32>,
 }
 
 /// 처음 장착(JS `{ ally: null, ...C.START_LOAD }`).
@@ -74,7 +105,38 @@ impl Meta {
             done: field(o, "done").unwrap_or(0.0),
             equip: field(o, "equip").unwrap_or_else(|| c.base().meta().start_equip.clone()),
             load: field(o, "load").unwrap_or_else(|| start_load(c)),
+            prog: {
+                let mut p: crate::progress::PState = field(o, "prog").unwrap_or_else(|| crate::progress::create_progress(c.prog()));
+                if p.seed.is_none() {
+                    p.seed = Some(12345); // 틀: 진행의 처음 씨앗(JS normalizeMeta)
+                }
+                p
+            },
+            pieces: field(o, "pieces").unwrap_or_default(),
+            books: field(o, "books").unwrap_or_default(),
+            mastery: field(o, "mastery").unwrap_or_default(),
+            relics: field(o, "relics").unwrap_or_default(),
         }
+    }
+    /// 금화를 정한다(시험 명령).
+    pub(crate) fn set_gold(&mut self, v: f64) {
+        self.gold = v;
+    }
+    /// 금화를 쓴다.
+    pub(crate) fn spend(&mut self, n: f64) {
+        self.gold -= n;
+    }
+    /// 장비를 얻는다.
+    pub(crate) fn add_equip(&mut self, id: &str) {
+        self.equip.push(id.to_string());
+    }
+    /// 마법 · 동료를 연다.
+    pub(crate) fn set_unlocked(&mut self, id: &str) {
+        self.unl.insert(id.to_string(), true);
+    }
+    /// 숙련(없으면 0).
+    pub fn mastery(&self, id: &str) -> f64 {
+        or0(self.mastery.get(id).copied().unwrap_or(0.0))
     }
     /// 금화.
     pub fn gold(&self) -> f64 {
@@ -125,8 +187,7 @@ pub fn can_buy(c: &Content, m: &Meta) -> bool {
             return true;
         }
     }
-    let spells = c.spell_ids().filter_map(|id| c.spell(id).map(|s| (id, s.unlock)));
-    for (id, unlock) in spells.chain(c.allies()) {
+    for (id, unlock) in c.allies() {
         if let Some(u) = unlock.filter(|u| *u != 0) {
             if !m.unlocked(id) && m.gold >= f64::from(u) {
                 return true;
@@ -149,9 +210,9 @@ pub fn buy_upgrade(c: &Content, m: &mut Meta, id: &str) -> bool {
     true
 }
 
-/// 마법 · 동료를 해금한다(값은 내용 데이터의 unlock — JS `unlock`).
+/// 동료를 해금한다(값은 내용 데이터의 unlock — JS `unlock`). 마법은 마법서 · 배우기로만 얻는다(PROGRESSION.md §7).
 pub fn unlock(c: &Content, m: &mut Meta, id: &str) -> bool {
-    let u = c.spell(id).map(|s| s.unlock).or_else(|| c.allies().find(|(k, _)| *k == id).map(|(_, u)| u));
+    let u = c.allies().find(|(k, _)| *k == id).map(|(_, u)| u);
     let Some(Some(u)) = u else { return false };
     if u == 0 || m.unlocked(id) || m.gold < f64::from(u) {
         return false;
@@ -286,6 +347,14 @@ pub struct MetaView {
     pub equip: Vec<String>,
     /// 장착.
     pub load: LoadOut,
+    /// 가진 룬 · 젬.
+    pub pieces: Vec<PieceRec>,
+    /// 가진 마법서.
+    pub books: Keyed<bool>,
+    /// 숙련.
+    pub mastery: BTreeMap<String, f64>,
+    /// 가진 유물.
+    pub relics: Vec<String>,
     /// 강화들.
     pub upgrades: Vec<UpgradeView>,
     /// 아는 것.
@@ -296,6 +365,8 @@ pub struct MetaView {
     pub max_spells: usize,
     /// 몸 회로 미리보기.
     pub preview: Preview,
+    /// 로비(장소 · 의뢰 · 이동 · 파는 것 — JS `lobbyView`).
+    pub lobby: Value,
     /// 이어할 판의 요약(로비에서 판 안 저장이 있을 때만 — docs/SAVE.md).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub saved: Option<crate::save::Summary>,
@@ -312,6 +383,10 @@ pub fn meta_view(c: &Content, m: &Meta) -> MetaView {
         done: or0(m.done),
         equip: m.equip.clone(),
         load: m.load.clone(),
+        pieces: m.pieces.clone(),
+        books: m.books.clone(),
+        mastery: m.mastery.clone(),
+        relics: m.relics.clone(),
         upgrades: c
             .base()
             .meta()
@@ -323,6 +398,7 @@ pub fn meta_view(c: &Content, m: &Meta) -> MetaView {
         can_buy: can_buy(c, m),
         max_spells: c.rules().load.max_spells as usize,
         preview: Preview { cells: b.cells().to_vec(), bb: b.bb() },
+        lobby: Value::Null,
         saved: None,
     }
 }

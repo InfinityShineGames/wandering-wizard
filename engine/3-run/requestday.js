@@ -46,7 +46,7 @@ export function assignAction(C, S, at, id, wallet) {
 export function startSlot(C, S, relics) {
   const a = S.req.active, Q = C.PROG.REQUESTS[a.id], place = Q.place, now = nowOf(C, S.clock), c = S.plan.cells[now] || {}, out = { effects: [], attack: null, alone: null };
   for (const who of ['wiz', 'town']) {
-    const x = c[who]; if (!x || !x.first || (who === 'town' && c.wiz && c.wiz === x)) continue;
+    const x = c[who]; if (!x || !x.first || (who === 'town' && C.PROG.ACTIONS[x.id].slots === 'both')) continue; // 둘 다 쓰는 일은 마법사 슬롯에서 한 번(저장 뒤에도 같게 — 객체가 같은지로 보지 않는다)
     const A = C.PROG.ACTIONS[x.id]; a.did[x.id] = true;
     for (const e of A.effect) {
       const v = e.value({ trust: trustOf(S.villages, place), lv: 1 });
@@ -93,7 +93,8 @@ export function fightOutcome(C, S, lost, broken) {
 export function villageLost(C, S) { const v = S.villages[villageOf(C, S)]; return (v.damage.folk || 0) >= C.PROG.FOLK + (v.grown.folk || 0); }
 /** 칸을 넘긴다. 끝났으면 결과 이름(끝 조건), 아니면 null. 끝내기(finishRequest)는 진행이 한다 */
 export function endSlotResult(C, S) {
-  const a = S.req.active, Q = C.PROG.REQUESTS[a.id];
+  const a = S.req.active; if (!a) return null;
+  const Q = C.PROG.REQUESTS[a.id];
   if (a.pending) return null;
   if (villageLost(C, S)) return 'failed';
   advance(C, S.clock, 1);

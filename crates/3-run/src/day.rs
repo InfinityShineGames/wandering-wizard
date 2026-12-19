@@ -41,7 +41,7 @@ fn relic_choices(g: &mut Game, n: usize) -> Vec<RelOffer> {
 /// 다음 밤 미리보기(JS `nightPreview`): 웨이브 수 · 적마다 수 · 우두머리 · 마지막 밤.
 pub fn night_preview(g: &Game) -> Option<NightPreview> {
     let run = g.run.as_ref()?;
-    let nt = g.st.g.c.night(&run.m, run.day + 1, false);
+    let nt = g.st.g.c.night(&run.m.mission(), run.day + 1, false);
     let mut tot: Vec<(String, f64)> = Vec::new();
     for w in &nt.waves {
         for (t, c) in &w.list {
@@ -51,7 +51,7 @@ pub fn night_preview(g: &Game) -> Option<NightPreview> {
             }
         }
     }
-    Some(NightPreview { day: run.day + 1, waves: nt.waves.len(), totals: tot, boss: nt.boss, last: run.day + 1 == run.m.days })
+    Some(NightPreview { day: run.day + 1, waves: nt.waves.len(), totals: tot, boss: nt.boss, last: f64::from(run.day + 1) == run.m.days })
 }
 
 /// 유물 후보 `i`를 받는다(JS `takeRelic`). 줄이 차 있으면 `slot` 칸과 바꾼다.
@@ -130,7 +130,7 @@ pub fn do_activity(g: &mut Game, id: &str) {
         }
         "rest" => {
             run.hp = None;
-            run.villagers = f64::from(run.m.villagers);
+            run.villagers = run.m.villagers;
             g.emit(Ev::Notice(Notice::of("rested")));
             prep(g);
         }
@@ -199,9 +199,11 @@ pub fn start_offense(g: &mut Game) {
     run.mode = RunMode::Offense;
     run.wave = -1;
     run.queue.clear();
-    if let Some(n) = run.night.as_ref() {
-        g.st.g.unit.enemy_hp_mul = n.hp_mul;
-    }
+    let hp_mul = match run.night.as_ref() {
+        Some(n) => n.hp_mul,
+        None => g.st.g.c.night(&run.m.mission(), run.day.max(1), false).hp_mul, // 밤 전에 원흉을 치면 그날의 계획으로
+    };
+    g.st.g.unit.enemy_hp_mul = hp_mul;
     new_world(g, WorldKind::Den);
     fill_mana(&mut g.st.g);
     set_phase(g, Phase::Fight);
@@ -215,6 +217,15 @@ pub(crate) const DEN_MSG: [&str; 2] = ["weak_next", "relic_plus"];
 pub fn offense_won(g: &mut Game) {
     let c = g.st.g.c.clone();
     let ro = &c.rules().offense;
+    // 의뢰의 원흉 치기(JS `if (G.run.M.goal)`): 장비가 떨어질 수 있고, 진행이 끝 조건을 본다
+    if g.run.is_some() {
+        let eq = if g.st.g.rand.next() < ro.equip_p { drop_equip(g) } else { None };
+        if let Some(id) = eq {
+            g.emit(RunOnly::Found { id });
+        }
+        crate::quest::after_root(g);
+        return;
+    }
     let hp = g.st.g.player.and_then(|p| g.st.actors.get(p)).map(|p| p.hp());
     let Some(run) = g.run.as_mut() else { return };
     run.hp = hp;

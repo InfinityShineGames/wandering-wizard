@@ -28,12 +28,14 @@ pub const SAVE_ENGINE: &str = "rust";
 /// 로비의 이어하기 버튼에 쓰는 요약(JS `summaryOf` — 메시지 `meta.saved`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Summary {
-    /// 의뢰 번호.
-    pub mi: usize,
+    /// 의뢰 이름표.
+    pub mi: String,
+    /// 의뢰 이름.
+    pub name: String,
     /// 날짜.
     pub day: u32,
-    /// 의뢰의 날 수.
-    pub days: u32,
+    /// 의뢰의 기한(날).
+    pub days: f64,
     /// 방식(`defense` | `offense`).
     pub mode: String,
     /// 화면 단계.
@@ -45,7 +47,15 @@ pub struct Summary {
 impl Summary {
     /// 런의 요약.
     fn of(run: &Run) -> Summary {
-        Summary { mi: run.mi, day: run.day, days: run.m.days, mode: run.mode.name().to_string(), phase: run.phase.name().to_string(), wave: run.wave }
+        Summary {
+            mi: run.mi.clone(),
+            name: run.m.name.clone(),
+            day: run.day,
+            days: run.m.days,
+            mode: run.mode.name().to_string(),
+            phase: run.phase.name().to_string(),
+            wave: run.wave,
+        }
     }
 }
 
@@ -92,6 +102,14 @@ pub(crate) struct SaveState {
     later: Later,
     /// 늦게 일어날 일(현실 시간).
     timers: Vec<(f64, Timer)>,
+    /// 이번 싸움에서 해친 것.
+    blame: Option<wiz_rules::blame::Blame>,
+    /// 관계표.
+    sides: wiz_rules::units::Sides,
+    /// 굴인가.
+    den: bool,
+    /// 의뢰의 진행(세계 시계 · 마을 · 계획 — 판 안 저장이 기준).
+    prog: crate::progress::PState,
 }
 
 /// 저장 하나(JS `{ v, engine, summary, state }`).
@@ -111,7 +129,7 @@ impl RunSave {
     /// 진입점이 넘긴 값을 읽는다 — 이 엔진 · 이 판의 저장이고 의뢰가 내용 데이터에 있을 때만(JS `validSave`).
     pub(crate) fn read(g: &Game, v: &Value) -> Option<RunSave> {
         let s: RunSave = serde_json::from_value(v.clone()).ok()?;
-        (s.v == SAVE_V && s.engine == SAVE_ENGINE && g.st.g.c.missions().get(s.state.run.mi).is_some()).then_some(s)
+        (s.v == SAVE_V && s.engine == SAVE_ENGINE && g.st.g.c.prog().request(&s.state.run.mi).is_some()).then_some(s)
     }
 
     /// 진입점에 넘길 값.
@@ -149,6 +167,10 @@ pub(crate) fn snapshot(g: &Game) -> Option<RunSave> {
             ctl: st.g.ctl.clone(),
             later: st.g.later.clone(),
             timers: g.timers.clone(),
+            blame: st.g.blame.clone(),
+            sides: st.g.sides,
+            den: st.g.den,
+            prog: g.meta.prog.clone(),
         },
     })
 }
@@ -158,14 +180,15 @@ pub(crate) fn snapshot(g: &Game) -> Option<RunSave> {
 pub(crate) fn restore(g: &mut Game, s: &RunSave) -> bool {
     let st = &s.state;
     let c = g.st.g.c.clone();
-    let Some(m) = c.missions().get(st.run.mi).cloned() else { return false };
+    if c.prog().request(&st.run.mi).is_none() {
+        return false;
+    }
     let mut path = g.st.path.clone();
     if !path.load(&st.path) || !g.st.grid.load(&st.grid) {
         return false;
     }
     g.st.path = path;
-    let mut run = st.run.clone();
-    run.m = m;
+    let run = st.run.clone();
     g.tick = st.tick;
     g.st.g.rand = st.rand.clone();
     g.world = st.world;
@@ -184,6 +207,10 @@ pub(crate) fn restore(g: &mut Game, s: &RunSave) -> bool {
     g.st.g.ctl = st.ctl.clone();
     g.st.g.later = st.later.clone();
     g.timers = st.timers.clone();
+    g.st.g.blame = st.blame.clone();
+    g.st.g.sides = st.sides;
+    g.st.g.den = st.den;
+    g.meta.prog = st.prog.clone();
     g.st.g.in_run = true;
     g.user_pause = false;
     g.departing = None;

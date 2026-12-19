@@ -201,6 +201,9 @@ pub fn board_lift(g: &mut Game, uid: u32) {
 
 /// 조각을 판다(JS `boardSell`).
 pub fn board_sell(g: &mut Game, uid: u32) {
+    if g.run.as_ref().is_some_and(|r| r.shop_kind == ShopKind::Prep) {
+        return; // 조각은 영구 — 판 고치기에서는 팔지 않는다
+    }
     let c = g.st.g.c.clone();
     let Some(b) = g.st.g.board.as_mut() else { return };
     let hand = b.hand().is_some();
@@ -219,6 +222,10 @@ pub fn shop_next(g: &mut Game) {
         return;
     }
     let Some(run) = g.run.as_mut() else { return };
+    if run.shop_kind == ShopKind::Prep {
+        set_phase(g, Phase::Plan); // 판 고치기 → 의뢰 계획으로
+        return;
+    }
     if run.shop_kind == ShopKind::Wave {
         let next = run.wave + 1;
         set_phase(g, Phase::Fight);

@@ -1,13 +1,13 @@
 //! 밤 — 세계 짓기(마을 · 굴), 웨이브 · 출현 · 밤의 끝(이김 · 짐). JS `engine/3-run/night.js`.
 
-use crate::day::{offense_won, show_day_end};
+use crate::day::offense_won;
 use crate::game::{Game, Timer};
 use crate::mission::{end_run, Phase, RunMode};
-use crate::shop::offer_pick;
+use crate::quest::{after_fight, fail_request, raze_won};
 use wiz_base::data::rules::roll;
 use wiz_base::rand::Rand;
 use wiz_rules::spells::fill_mana;
-use wiz_rules::units::{live_townsfolk, spawn_ally, spawn_unit, PLAYER};
+use wiz_rules::units::{spawn_ally, spawn_unit, spawn_unit_on, Sides, Team, PLAYER};
 use wiz_rules::{Ev, Notice};
 use wiz_world::actors::collide;
 use wiz_world::grid::WM;
@@ -25,14 +25,21 @@ pub enum WorldKind {
     Village,
     /// 집 없는 숲에 늑대 굴.
     Den,
+    /// 부수러 간 마을(마을 사람 · 경비가 마법사를 위협으로 본다).
+    Raze,
 }
 
 /// 새 세계(JS `newWorld`): 마을이나 굴. 마법사 체력은 런 동안 이어진다.
 pub fn new_world(g: &mut Game, kind: WorldKind) {
     let Some(run) = g.run.as_ref() else { return };
     let (hp_k, hp, villagers, ally) = (run.hp_k, run.hp, run.villagers, run.ally.clone());
+    let (mlv, targets) = (run.m.lv, run.m.targets.clone());
     let c = g.st.g.c.clone();
     let den = kind == WorldKind::Den;
+    let raze = kind == WorldKind::Raze;
+    g.st.g.blame = Some(Default::default());
+    g.st.g.sides = if raze { Sides::Raze } else { Sides::Wild };
+    g.st.g.den = den;
     g.st.grid.clear();
     g.st.actors.clear();
     g.st.g.units.clear();
@@ -40,9 +47,15 @@ pub fn new_world(g: &mut Game, kind: WorldKind) {
     g.st.g.player = None;
     let (rw, rn, ro) = (&c.rules().world, &c.rules().night, &c.rules().offense);
     g.st.grid.build_world(&mut Rand::new(rw.seed as u32), c.world(), rw, !den);
-    g.world.kind = if den { "den" } else { "village" };
+    g.world.kind = if den {
+        "den"
+    } else if raze {
+        "raze"
+    } else {
+        "village"
+    };
     g.world.seq += 1;
-    let at = if den { ro.player } else { rn.player };
+    let at = if den || raze { ro.player } else { rn.player };
     let p = spawn_unit(&mut g.st.cx(), PLAYER, at[0], at[1], None, true);
     g.st.g.player = Some(p);
     if let Some(a) = g.st.actors.get_mut(p) {
@@ -73,11 +86,37 @@ pub fn new_world(g: &mut Game, kind: WorldKind) {
             if g.st.grid.solid_at(x, z) {
                 continue;
             }
-            let e = spawn_unit(&mut g.st.cx(), &tf, x, z, None, true);
+            let e = spawn_unit_on(&mut g.st.cx(), &tf, x, z, None, true, raze.then_some(Team::Town));
             if let Some(a) = g.st.actors.get_mut(e) {
                 collide(&g.st.grid, a);
             }
             n += 1.0;
+        }
+        if raze {
+            // 경비(기사) · 궁수가 목표물 둘레에 선다(틀: 집 가운데에서 둘레 2 m 안팎, 400번까지 — JS와 같은 값)
+            let z_ = &c.prog().raze;
+            let env = [("power", wiz_base::expr::Value::Num(mlv))];
+            let houses = c.world().houses();
+            if let Some(h) = targets.as_ref().and_then(|t| t.first()).and_then(|&t| houses.get(t)) {
+                let (hx, hz) = (f64::from(h.x) + f64::from(h.w) / 2.0, f64::from(h.y) + f64::from(h.h) / 2.0);
+                let ng = wiz_rules::progress_content::num(&z_.guards, &env).floor().max(0.0) as usize;
+                let na = wiz_rules::progress_content::num(&z_.archers, &env).floor().max(0.0) as usize;
+                let want: Vec<&str> = std::iter::repeat_n("knight", ng).chain(std::iter::repeat_n("archer", na)).collect();
+                let (mut t, mut k) = (0, 0);
+                while t < TOWN_TRIES && k < want.len() {
+                    t += 1;
+                    let x = hx + (g.st.g.rand.next() - 0.5) * (f64::from(h.w) + 4.0);
+                    let z = hz + (g.st.g.rand.next() - 0.5) * (f64::from(h.h) + 4.0);
+                    if g.st.grid.solid_at(x, z) {
+                        continue;
+                    }
+                    let e = spawn_unit_on(&mut g.st.cx(), want[k], x, z, None, true, Some(Team::Town));
+                    if let Some(a) = g.st.actors.get_mut(e) {
+                        collide(&g.st.grid, a);
+                    }
+                    k += 1;
+                }
+            }
         }
     }
     if let Some(al) = ally {
@@ -98,7 +137,7 @@ pub fn new_world(g: &mut Game, kind: WorldKind) {
 pub fn start_night(g: &mut Game) {
     let c = g.st.g.c.clone();
     let Some(run) = g.run.as_mut() else { return };
-    let plan = c.night(&run.m, run.day, run.weak);
+    let plan = c.night(&run.m.mission(), run.day, run.weak);
     g.st.g.unit.enemy_hp_mul = plan.hp_mul;
     let boss = plan.boss;
     run.night = Some(plan);
@@ -174,6 +213,12 @@ pub fn step_wave(g: &mut Game, dt: f64) {
         }
         return;
     }
+    if run.mode == RunMode::Raze {
+        if targets_left(g) == 0 {
+            raze_won(g);
+        }
+        return;
+    }
     if run.wave < 0 {
         return;
     }
@@ -196,28 +241,74 @@ pub fn step_wave(g: &mut Game, dt: f64) {
         let last = run.night.as_ref().is_none_or(|n| run.wave + 1 >= n.waves.len() as i64);
         if last {
             night_end(g);
-        } else {
-            offer_pick(g);
+        } else if run.next_wave_t == 0.0 {
+            // 웨이브 사이는 상점 없이 잠깐 쉰다(늦은 일 「다음 웨이브」)
+            let (serial, night, wave) = (run.serial, run.night_seq, run.wave);
+            if let Some(r) = g.run.as_mut() {
+                r.next_wave_t = 1.0;
+            }
+            g.timers.push((g.st.g.c.rules().night.first_wave, Timer::NextWave { serial, night, wave }));
         }
         return;
     }
     if !g.st.actors.list().iter().any(|e| !e.dead() && g.st.g.units.is_villager(e.id())) {
-        end_run(g, false);
+        lose_run(g);
     }
 }
 
-/// 밤을 지켜냄 → 결과 화면. 마지막 날이면 의뢰 끝(JS `nightEnd`).
+/// 싸움에서 짐(마법사가 쓰러짐 · 마을 사람이 다 쓰러짐) → 의뢰 실패(JS `loseRun`).
+pub fn lose_run(g: &mut Game) {
+    let gold = fail_request(g);
+    end_run(g, false, "failed", gold);
+}
+
+/// 늦은 일 「다음 웨이브」(JS `nextWave`): 같은 런 · 같은 밤 · 같은 웨이브이고 아직 싸움이면.
+pub fn next_wave(g: &mut Game, serial: u64, night: u64, wave: i64) {
+    let Some(run) = g.run.as_mut() else { return };
+    if run.serial == serial && run.night_seq == night && run.wave == wave && run.phase == Phase::Fight {
+        run.next_wave_t = 0.0;
+        start_wave(g, wave + 1);
+    }
+}
+
+/// 부수기: 아직 서 있는 목표물 집 수(JS `targetsLeft`).
+pub fn targets_left(g: &Game) -> usize {
+    let c = &g.st.g.c;
+    let Some(run) = g.run.as_ref() else { return 0 };
+    let houses = c.world().houses();
+    run.m
+        .targets
+        .iter()
+        .flatten()
+        .filter(|&&t| {
+            houses.get(t).is_some_and(|h| {
+                let (now, full) = g.st.grid.house_standing(h, &c.rules().world);
+                now > full * (1.0 - c.prog().raze.broken)
+            })
+        })
+        .count()
+}
+
+/// 부수기 싸움을 시작한다(JS `startRaze`).
+pub fn start_raze(g: &mut Game) {
+    let Some(run) = g.run.as_mut() else { return };
+    run.mode = RunMode::Raze;
+    run.wave = -1;
+    run.queue.clear();
+    g.st.g.unit.enemy_hp_mul = 1.0;
+    new_world(g, WorldKind::Raze);
+    fill_mana(&mut g.st.g);
+    set_phase(g, Phase::Fight);
+    g.emit(Ev::Notice(Notice::of("raze")));
+}
+
+/// 싸움을 지켜냄 → 의뢰의 다음 칸(JS `nightEnd` → `afterFight`).
 pub fn night_end(g: &mut Game) {
     let hp = g.st.g.player.and_then(|p| g.st.actors.get(p)).map(|p| p.hp());
-    let nv = live_townsfolk(&g.st.actors, &g.st.g.units) as f64;
     let Some(run) = g.run.as_mut() else { return };
     run.hp = hp;
-    run.villagers = nv;
-    if run.day >= run.m.days {
-        end_run(g, true);
-        return;
-    }
-    show_day_end(g);
+    run.next_wave_t = 0.0;
+    after_fight(g);
 }
 
 /// 화면 단계를 바꾼다(JS `setPhase`). 싸움으로 들어올 때만 멈춤 창 상태를 푼다.

@@ -15,6 +15,11 @@ impl Rand {
         Rand { s: seed }
     }
 
+    /// 지금 상태(JS `r.s` — 진행의 씨앗처럼 상태를 밖에 담아 두는 곳이 읽는다).
+    pub fn state(&self) -> u32 {
+        self.s
+    }
+
     /// 다음 `u32`.
     pub fn u32(&mut self) -> u32 {
         self.s = self.s.wrapping_add(0x6d2b_79f5);

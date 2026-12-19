@@ -4,12 +4,13 @@
 //! 엔진은 OS 시계 · 난수 · 파일을 쓰지 않는다. 시간은 진입점이 미는 틱(1/60초)과 현실 시간 `dt`로만 들어온다. 데이터 파일 글자와
 //! 저장된 판 밖 값은 진입점이 넘긴다. [`Game`]의 칸은 3층의 진행 모듈이 함께 쓴다(JS `G`와 같게) — 밖에는 함수로만 보인다.
 
-use crate::day::{do_activity, sell_relic_at, skip_found, swap_relics, take_relic, train, wear_found};
+use crate::day::start_offense;
 use crate::meta::{buy_upgrade, cycle_load_ally, cycle_load_equip, cycle_load_spell, meta_view, unlock, Meta, MetaView};
-use crate::mission::{again, end_run, start_run, to_map, Phase, Run};
-use crate::night::{new_world, night_end, start_wave, step_wave, WorldKind};
+use crate::mission::{to_map, Phase, Run, ShopKind};
+use crate::night::{lose_run, new_world, next_wave, night_end, start_wave, step_wave, WorldKind};
+use crate::quest::{abandon_cmd, accept_cmd, assign_cmd, board_open, buy_cmd, choose_cmd, learn_cmd, lobby_view, next_slot, travel_cmd, unassign_cmd};
 use crate::save::{restore, snapshot, RunSave};
-use crate::shop::{board_lift, board_place, board_rotate, board_sell, offer_pick, reroll, shop_next, take_offer, Offer};
+use crate::shop::{board_lift, board_place, board_rotate, board_sell, shop_next, take_offer, Offer};
 use crate::view::{run_view, screen_view, snap, world_view, CellOut, ChangedMsg, EvOut, FullMsg, TickMsg};
 use crate::{RunEv, RunOnly};
 use serde_json::Value;
@@ -39,6 +40,15 @@ pub enum Timer {
         /// 밤 계획 번호.
         night: u64,
     },
+    /// 다음 웨이브(웨이브 사이 쉼이 끝나면 — 같은 런 · 같은 밤 · 같은 웨이브이고 아직 싸움이면).
+    NextWave {
+        /// 런 번호.
+        serial: u64,
+        /// 밤 계획 번호.
+        night: u64,
+        /// 끝난 웨이브.
+        wave: i64,
+    },
 }
 
 /// 다음 changed에 실을 것(JS `G.dirty`).
@@ -66,7 +76,7 @@ pub struct WorldInfo {
 
 /// 저장의 세계 종류를 정해진 글자에서 찾는다.
 fn world_kind<'de, D: serde::Deserializer<'de>>(d: D) -> Result<&'static str, D::Error> {
-    wiz_base::save::intern(d, &["none", "village", "den"])
+    wiz_base::save::intern(d, &["none", "village", "den", "raze"])
 }
 
 /// 진입점에 알릴 판 안 저장(JS `takeRunSave`).
@@ -145,7 +155,7 @@ impl Game {
     pub fn new<'a>(file: impl Fn(&str) -> Option<&'a str>, seed: u32, meta: Option<&Value>, run: Option<&Value>) -> Result<Game, DataError> {
         let c = Rc::new(Content::build(&file)?);
         let mut data = Keyed::default();
-        for f in wiz_base::data::FILES.iter().chain([&wiz_base::data::world::FILE]) {
+        for f in wiz_base::data::FILES.iter().chain([&wiz_base::data::world::FILE]).chain(wiz_rules::progress_content::PROGRESS_FILES.iter()) {
             let v = file(f).and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
             data.set(f, v);
         }
@@ -196,21 +206,16 @@ impl Game {
         let Some(cmd) = text(c, "cmd") else { return false };
         match cmd {
             "pause" => self.user_pause = truthy(c.get("on")),
-            "depart" => {
-                if self.run.is_none() {
-                    self.departing = c.get("mission").cloned();
-                    self.dirty.screen = true;
-                }
-            }
-            "start" => {
-                if self.run.is_none() {
-                    let mi = c.get("mission").filter(|v| !v.is_null()).cloned().or(self.departing.clone());
-                    self.departing = None;
-                    if let Some(mi) = mi.and_then(|v| v.as_u64()) {
-                        start_run(self, mi as usize);
-                    }
-                }
-            }
+            "travel" => travel_cmd(self, text(c, "to").unwrap_or("")),
+            "accept" => accept_cmd(self, text(c, "id").unwrap_or("")),
+            "buy" => buy_cmd(self, int(c, "i").unwrap_or(-1)),
+            "learn" => learn_cmd(self, int(c, "i").unwrap_or(-1)),
+            "assign" => assign_cmd(self, num(c, "at").unwrap_or(f64::NAN), text(c, "id").unwrap_or("")),
+            "unassign" => unassign_cmd(self, num(c, "at").unwrap_or(f64::NAN), text(c, "who").unwrap_or("")),
+            "board_open" => board_open(self),
+            "next_slot" => next_slot(self),
+            "choose" => choose_cmd(self, truthy(c.get("back"))),
+            "give_up" => abandon_cmd(self),
             "to_map" => to_map(self),
             "meta_upgrade" | "meta_unlock" => {
                 let id = text(c, "id").unwrap_or("");
@@ -241,20 +246,11 @@ impl Game {
                 self.dirty.meta = true;
             }
             "offer" if self.in_phase(Phase::Shop) => take_offer(self, int(c, "i")),
-            "reroll" if self.in_phase(Phase::Shop) => reroll(self),
             "board_place" if self.in_phase(Phase::Shop) => board_place(self, int(c, "x").unwrap_or(i64::MIN) as i32, int(c, "y").unwrap_or(i64::MIN) as i32),
             "board_rotate" if self.in_phase(Phase::Shop) => board_rotate(self, int(c, "uid").unwrap_or(-1) as u32),
             "board_lift" if self.in_phase(Phase::Shop) => board_lift(self, int(c, "uid").unwrap_or(-1) as u32),
             "board_sell" if self.in_phase(Phase::Shop) => board_sell(self, int(c, "uid").unwrap_or(-1) as u32),
             "shop_next" if self.in_phase(Phase::Shop) => shop_next(self),
-            "relic_take" if self.in_phase(Phase::Dayend) => take_relic(self, int(c, "i"), int(c, "slot")),
-            "relic_swap" if self.in_phase(Phase::Dayend) => swap_relics(self, int(c, "i").unwrap_or(-1), int(c, "j").unwrap_or(-1)),
-            "relic_sell" if self.in_phase(Phase::Dayend) => sell_relic_at(self, int(c, "i").unwrap_or(-1)),
-            "activity" if self.in_phase(Phase::Dayend) => do_activity(self, text(c, "id").unwrap_or("")),
-            "train" if self.in_phase(Phase::Pick) => train(self, int(c, "i").unwrap_or(-1)),
-            "found_wear" if self.in_phase(Phase::Found) => wear_found(self),
-            "found_skip" if self.in_phase(Phase::Found) => skip_found(self),
-            "again" if self.in_phase(Phase::Win) || self.in_phase(Phase::Lose) => again(self),
             "resume" => {
                 if let (None, Some(s)) = (&self.run, self.saved.clone()) {
                     restore(self, &s);
@@ -263,14 +259,13 @@ impl Game {
             "abandon" => {
                 if let (None, Some(s)) = (&self.run, self.saved.clone()) {
                     if restore(self, &s) {
-                        end_run(self, false);
+                        abandon_cmd(self);
                         to_map(self);
                     }
                 }
             }
             "debug" => self.debug(c),
-            "offer" | "reroll" | "board_place" | "board_rotate" | "board_lift" | "board_sell" | "shop_next" | "relic_take" | "relic_swap" | "relic_sell"
-            | "activity" | "train" | "found_wear" | "found_skip" | "again" => {}
+            "offer" | "board_place" | "board_rotate" | "board_lift" | "board_sell" | "shop_next" => {}
             _ => return false,
         }
         // 싸움 밖 명령은 모두 저장 자리(사기 · 팔기 · 고르기는 되돌릴 수 없게 — docs/SAVE.md)
@@ -310,6 +305,7 @@ impl Game {
     /// meta 메시지: 판 밖 요약, 로비(판 없음)에서 저장된 판이 있으면 그 요약(`saved`).
     fn meta_msg(&self) -> MetaView {
         let mut m = meta_view(&self.st.g.c, &self.meta);
+        m.lobby = lobby_view(self);
         if self.run.is_none() {
             m.saved = self.saved.as_ref().map(|s| s.summary.clone());
         }
@@ -344,6 +340,7 @@ impl Game {
                             start_wave(self, 0);
                         }
                     }
+                    Timer::NextWave { serial, night, wave } => next_wave(self, serial, night, wave),
                 }
             }
         }
@@ -351,7 +348,7 @@ impl Game {
             self.st.g.wiz_down -= dt;
             if self.st.g.wiz_down <= 0.0 {
                 self.st.g.wiz_down = 0.0;
-                end_run(self, false);
+                lose_run(self);
             }
         }
         self.save_if_dirty();
@@ -395,7 +392,14 @@ impl Game {
             st.path.set_flee_t(r.ai.flee.every);
             let any_flee = st.actors.list().iter().any(|e| !e.dead() && st.g.units.mind(e.id()).is_some_and(|m| m.state() == MindState::Flee));
             if any_flee {
-                let threats: Vec<(f64, f64)> = st.actors.list().iter().filter(|w| st.g.units.is_enemy(w.id()) && !w.dead()).map(|w| (w.x(), w.z())).collect();
+                let side = if st.g.sides == wiz_rules::units::Sides::Raze { wiz_rules::units::Team::Town } else { wiz_rules::units::Team::Ally };
+                let threats: Vec<(f64, f64)> = st
+                    .actors
+                    .list()
+                    .iter()
+                    .filter(|w| st.g.units.team_of(w.id()).is_some_and(|t| st.g.sides.sees(side, t)) && !w.dead())
+                    .map(|w| (w.x(), w.z()))
+                    .collect();
                 st.path.build_flee(&st.grid, threats, &r.ai.flee);
             }
         }
@@ -410,13 +414,16 @@ impl Game {
         missiles.step_balls(grid, actors, player, dt, fly, |h, b, x, z, y| {
             explode(&mut Cx { grid: h.grid, actors: h.actors, g }, x, z, y, b.data());
         });
-        let enemies: Vec<ActorId> = actors.list().iter().filter(|e| g.units.is_enemy(e.id())).map(|e| e.id()).collect();
+        // 화살은 쏜 개체가 위협으로 보는 개체에 맞는다(JS `(e, a) => hostile(G, a.src, e)`)
+        let teams: Vec<(ActorId, wiz_rules::units::Team)> = actors.list().iter().filter_map(|e| g.units.team_of(e.id()).map(|t| (e.id(), t))).collect();
+        let sides = g.sides;
+        let team = |id: ActorId| teams.iter().find(|(k, _)| *k == id).map(|(_, t)| *t);
         missiles.step_arrows(
             grid,
             actors,
             dt,
             &r.missiles.arrow,
-            |e| enemies.contains(&e.id()),
+            |e, a| matches!((team(a.src), team(e.id())), (Some(x), Some(y)) if sides.sees(x, y)),
             |h, a, e| {
                 // 화살이 맞음(JS ai.js `arrowHit`) — 피해 배율 · 미는 힘은 궁수의 것(data/rules.json ai.archer)
                 let (hit, ar) = (*a.data(), &r.ai.archer);
@@ -537,7 +544,8 @@ impl Game {
 
     /// 적을 모두 쓰러진 것으로(쓰러짐 처리 없이 — JS 시험 명령의 `killAll`).
     fn kill_all(&mut self) {
-        let ids: Vec<ActorId> = self.st.actors.list().iter().filter(|e| self.st.g.units.is_enemy(e.id())).map(|e| e.id()).collect();
+        let sides = self.st.g.sides;
+        let ids: Vec<ActorId> = self.st.actors.list().iter().filter(|e| self.st.g.units.foe(sides, e.id())).map(|e| e.id()).collect();
         for id in ids {
             if let Some(a) = self.st.actors.get_mut(id) {
                 a.set_dead(true);
@@ -558,14 +566,52 @@ impl Game {
                 if let Some(p) = num(c, "purse") {
                     self.st.g.score.set_purse(p);
                 }
-                offer_pick(self);
-                if let Some(o) = c.get("offers").filter(|o| truthy(Some(o))) {
-                    let offers: Vec<Offer> = serde_json::from_value(o.clone()).unwrap_or_default();
-                    if let Some(r) = self.run.as_mut() {
-                        r.offers = Some(offers);
-                    }
+                let offers: Vec<Offer> = c.get("offers").filter(|o| truthy(Some(o))).and_then(|o| serde_json::from_value(o.clone()).ok()).unwrap_or_default();
+                if let Some(r) = self.run.as_mut() {
+                    r.shop_kind = ShopKind::Prep;
+                    r.free_left = -1;
+                    r.offers = Some(offers);
+                    r.phase = Phase::Shop;
                 }
                 self.dirty.screen = true;
+            }
+            "gold" => {
+                let v = num(c, "v").unwrap_or(f64::NAN);
+                self.meta.set_gold(v);
+                self.dirty.meta = true;
+                self.dirty.screen = true;
+            }
+            "rep" => {
+                let cc = self.st.g.c.clone();
+                let p = &mut self.meta.prog;
+                if let Some(f) = num(c, "fame") {
+                    p.rep.fame = f;
+                }
+                if let Some(f) = num(c, "infamy") {
+                    p.rep.infamy = f;
+                }
+                crate::progress::refresh(cc.prog(), p);
+                self.dirty.meta = true;
+                self.dirty.screen = true;
+            }
+            "break_house" => {
+                let cc = self.st.g.c.clone();
+                let n = int(c, "n").unwrap_or(-1);
+                let houses = cc.world().houses();
+                let Some(h) = (n >= 0).then(|| houses.get(n as usize)).flatten() else { return };
+                let blame = truthy(c.get("blame"));
+                for k in 0..wiz_world::grid::G * wiz_world::grid::G {
+                    if wiz_world::grid::house_of(houses, k) == Some(n as usize) && self.st.grid.material(k) == h.mat && self.st.grid.height(k) > 0 {
+                        self.st.grid.dmg_col(&mut self.st.g.ev, k, 99.0);
+                        if blame {
+                            wiz_rules::blame::blame_block(&mut self.st.g, k, h.mat);
+                        }
+                    }
+                }
+            }
+            "offense" if has_run => {
+                self.kill_all();
+                start_offense(self);
             }
             "purse" => {
                 self.st.g.score.set_purse(num(c, "v").unwrap_or(f64::NAN));
@@ -613,12 +659,7 @@ impl Game {
                     }
                 }
             }
-            "night_end" | "final_night" if has_run => {
-                if let Some(r) = self.run.as_mut() {
-                    if op == "final_night" {
-                        r.day = r.m.days;
-                    }
-                }
+            "night_end" if self.in_phase(Phase::Fight) => {
                 self.kill_all();
                 if let Some(r) = self.run.as_mut() {
                     r.wave = r.night.as_ref().map_or(0, |n| n.waves.len() as i64) - 1;
@@ -632,7 +673,8 @@ impl Game {
                 self.dirty.board = true;
             }
             "kill_enemies" => {
-                let ids: Vec<ActorId> = self.st.actors.list().iter().filter(|e| self.st.g.units.is_enemy(e.id())).map(|e| e.id()).collect();
+                let sides = self.st.g.sides;
+                let ids: Vec<ActorId> = self.st.actors.list().iter().filter(|e| self.st.g.units.foe(sides, e.id())).map(|e| e.id()).collect();
                 let pl = self.st.g.player;
                 for id in ids {
                     if let Some(e) = self.st.actors.get_mut(id) {
@@ -654,7 +696,14 @@ impl Game {
                 sync_board(&mut self.st.g);
                 self.dirty.board = true;
             }
-            "world" if has_run => new_world(self, if text(c, "kind") == Some("den") { WorldKind::Den } else { WorldKind::Village }),
+            "world" if has_run => new_world(
+                self,
+                match text(c, "kind") {
+                    Some("den") => WorldKind::Den,
+                    Some("raze") => WorldKind::Raze,
+                    _ => WorldKind::Village,
+                },
+            ),
             _ => self.emit(Ev::Notice(Notice { op: Some(op.to_string()), ..Notice::of("debug_unknown") })),
         }
     }

@@ -15,7 +15,7 @@ import { runner as runWith, cmd, dbg, frames, cast, drag, walk, moveTo, clearWav
 const root = new URL('../', import.meta.url);
 const args = process.argv.slice(2);
 const dumpAt = args.indexOf('--dump'), dump = dumpAt >= 0 ? args[dumpAt + 1] : null;
-const WHY = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--dump') || '처음 만듦(2026-12-18) — Rust 3-run이 JS engine/3-run(main ec44362)과 같은 메시지를 내는지 비교';
+const WHY = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--dump') || '비선형 진행(PROGRESSION.md, 2026-12-19) — 의뢰 흐름(로비 · 계획 · 칸 · 원흉 · 소식 · 부수기)으로 장면을 다시 씀';
 const data = Object.fromEntries(FILES.map((f) => [f, JSON.parse(readFileSync(new URL(`data/${f}.json`, root), 'utf8'))]));
 
 const runner = (seed, meta) => runWith(data, seed, meta);
@@ -23,86 +23,102 @@ const runner = (seed, meta) => runWith(data, seed, meta);
 const META = { gold: 900, lv: {}, unl: { zap: true, frost: true, earth: true }, done: 0, equip: ['oakstaff', 'stormglove'],
   load: { spells: { n: 'frost', e: 'zap', s: 'earth', w: 'fire' }, ally: null, equip: { n: null, e: 'stormglove', s: null, w: 'oakstaff' } } };
 
-/** 긴 장면: 의뢰 하나를 처음부터 끝까지(+ 실패 · 판 밖 · 동료) */
+/** 긴 장면: 비선형 진행(PROGRESSION.md) — 튜토리얼 · 이동 · 상점 마을 · 학교 · 원흉 치기 · 파수와 소식 · 부수기 · 실패 · 버림 · 판 밖 · 동료 */
 function long(R) {
   const { G, run } = R;
   const ph = () => (G.run ? G.run.phase : 'map');
-  /** 밤을 끝까지: 싸움이면 2초마다 나온 적을 쓰러뜨리고, 웨이브 상점이면 하나 사서 넘긴다 */
-  const clearNight = (buy = false) => {
-    for (let k = 0; k < 60 && ['fight', 'shop'].includes(ph()) && !(ph() === 'shop' && G.run.shopKind !== 'wave'); k++) {
+  const P = () => G.meta.prog;
+  const now = () => (P().clock.day - 1) * 4 + P().clock.slot;
+  /** 의뢰를 끝까지(또는 n번): 싸움이면 2초마다 나온 적을 쓰러뜨리고, 소식이면 돌아가고, 계획이면 다음 칸 */
+  const drive = (n = 80) => {
+    for (let k = 0; k < n && G.run && !['win', 'lose'].includes(ph()); k++) {
       if (ph() === 'fight') run(frames(120), dbg({ op: 'kill_enemies' }), frames(20));
-      else { if (buy) run(cmd({ cmd: 'offer', i: 0 }), dbg({ op: 'hand_to_bag' })); run(cmd({ cmd: 'shop_next' })); }
+      else if (ph() === 'choice') run(cmd({ cmd: 'choose', back: true }));
+      else if (ph() === 'shop') run(cmd({ cmd: 'shop_next' }));
+      else run(cmd({ cmd: 'next_slot' }));
     }
   };
-  run(cmd({ cmd: 'hello' }), cmd({ cmd: 'depart', mission: 0 }), cmd({ cmd: 'start' }));
-  // 첫날 밤: 첫 웨이브까지(시간이 멈춰 있어도 0.9초)
-  run(frames(70, IDLE), cmd({ cmd: 'pause', on: true }), frames(5), cmd({ cmd: 'pause', on: false }));
-  run(walk(1, 0, 30), walk(0, -1, 20), moveTo(24, 21));
-  run(cast(FIRE, 34, 23), cast(ZAP, 34.5, 22), cast(FROST, 22, 34), drag(19, 19, 21, 18), cast(EARTH, 20, 18.75, true));
-  for (let k = 0; k < 10 && ph() === 'fight'; k++) run(frames(120), dbg({ op: 'kill_enemies' }), frames(20));
-  // 웨이브 상점: 사기 · 놓기 · 돌리기 · 새로고침 · 합치기
-  run(dbg({ op: 'purse', v: 60 }),
-    cmd({ cmd: 'offer', i: 0 }), cmd({ cmd: 'board_rotate' }), cmd({ cmd: 'board_place', x: 0, y: 2 }), cmd({ cmd: 'board_place', x: 1, y: 0 }),
-    cmd({ cmd: 'board_place', x: 3, y: 1 }), dbg({ op: 'hand_to_bag' }),
-    cmd({ cmd: 'reroll' }), cmd({ cmd: 'reroll' }), cmd({ cmd: 'offer', i: 1 }), cmd({ cmd: 'offer', i: 4 }),
+  run(cmd({ cmd: 'hello' }), cmd({ cmd: 'travel', to: 'market' }), cmd({ cmd: 'accept', id: 'reed_wolves' }), cmd({ cmd: 'accept', id: 'tut_oak' }));
+  // 계획: 튜토리얼은 열린 일만, 넣기 · 빼기 · 둘째 칸
+  run(cmd({ cmd: 'assign', at: 0, id: 'scout' }), cmd({ cmd: 'assign', at: 0, id: 'fortify' }), cmd({ cmd: 'assign', at: 0, id: 'train_self' }),
+    cmd({ cmd: 'unassign', at: 0, who: 'wiz' }), cmd({ cmd: 'assign', at: 1, id: 'train_self' }), cmd({ cmd: 'assign', at: 1, id: 'fortify' }), cmd({ cmd: 'assign', at: -1, id: 'fortify' }));
+  // 판 고치기: 사기 · 놓기 · 돌리기 · 합치기 · 들기 · 팔기(판 고치기에서는 안 팔림)
+  run(cmd({ cmd: 'board_open' }),
     dbg({ op: 'shop', purse: 40, offers: [{ type: 'gem', key: 'power', price: 4 }, { type: 'gem', key: 'power', price: 4 }, { type: 'rune', key: 'split', price: 8 }, { type: 'rune', key: 'echo', price: 7 }] }),
     cmd({ cmd: 'offer', i: 0 }), cmd({ cmd: 'board_place', x: 0, y: 2 }), cmd({ cmd: 'offer', i: 1 }),
     cmd({ cmd: 'offer', i: 2 }), cmd({ cmd: 'board_rotate' }), cmd({ cmd: 'board_rotate' }), cmd({ cmd: 'board_place', x: -2, y: 2 }),
     cmd({ cmd: 'offer', i: 3 }), cmd({ cmd: 'board_place', x: 1, y: 3 }), cmd({ cmd: 'board_place', x: 3, y: 3 }),
-    cmd({ cmd: 'board_lift', uid: 1 }), cmd({ cmd: 'board_place', x: 0, y: 2 }), cmd({ cmd: 'board_sell', uid: 999 }), dbg({ op: 'hand_to_bag' }),
-    cmd({ cmd: 'shop_next' }));
-  // 둘째 웨이브: 조작으로 싸우고(나뉜 화염구 · 메아리), 과부하 · 증기 · 초전도
-  run(frames(60), cast(FIRE, 22, 35), cast(ZAP, 22, 10), dbg({ op: 'kill_enemies' }), frames(30),
-    dbg({ op: 'spawn', kind: 'wolf', x: 33, z: 25.5, hp: 400, burn: 3 }), dbg({ op: 'spawn', kind: 'wolf', x: 33.9, z: 25.5, hp: 400 }), cast(ZAP, 33, 25.5), dbg({ op: 'kill_enemies' }), frames(30),
-    dbg({ op: 'spawn', kind: 'wolf', x: 12, z: 24.5, hp: 400, slow: 3 }), cast(FIRE, 12, 24.5), dbg({ op: 'kill_enemies' }), frames(30),
-    dbg({ op: 'spawn', kind: 'wolf', x: 24.5, z: 11, hp: 400, slow: 3 }), cast(ZAP, 24.5, 11), frames(60), cast(FROST, 24.5, 11), cast(FIRE, 24.5, 11),
-    dbg({ op: 'kill_enemies' }), frames(30));
-  clearNight();
-  // 결과: 유물 받기, 활동: 오펜스(굴)
-  run(cmd({ cmd: 'full' }), cmd({ cmd: 'relic_take', i: 0 }), cmd({ cmd: 'relic_take', i: 1 }), cmd({ cmd: 'relic_swap', i: 0, j: 0 }), cmd({ cmd: 'activity', id: 'offense' }));
+    cmd({ cmd: 'board_lift', uid: 1 }), cmd({ cmd: 'board_place', x: 0, y: 2 }), cmd({ cmd: 'board_sell', uid: 1 }), dbg({ op: 'hand_to_bag' }), cmd({ cmd: 'shop_next' }));
+  // 첫 공격 칸까지 · 싸움: 조작으로(걷기 · 시전 · 끌기), 웨이브 사이 쉼
+  for (let k = 0; k < 6 && ph() === 'plan'; k++) run(cmd({ cmd: 'next_slot' }));
+  run(frames(70, IDLE), cmd({ cmd: 'pause', on: true }), frames(5), cmd({ cmd: 'pause', on: false }));
+  run(walk(1, 0, 30), walk(0, -1, 20), moveTo(24, 21));
+  run(cast(FIRE, 34, 23), cast(ZAP, 34.5, 22), cast(FROST, 22, 34), drag(19, 19, 21, 18), cast(EARTH, 20, 18.75, true));
+  run(dbg({ op: 'spawn', kind: 'wolf', x: 33, z: 25.5, hp: 400, burn: 3 }), dbg({ op: 'spawn', kind: 'wolf', x: 33.9, z: 25.5, hp: 400 }), cast(ZAP, 33, 25.5), dbg({ op: 'kill_enemies' }), frames(90));
+  drive(); run(cmd({ cmd: 'full' }), cmd({ cmd: 'to_map' }));
+  // 상점 마을: 명성에 따라 · 학교: 배우기(칸이 흐름)
+  run(cmd({ cmd: 'travel', to: 'market' }), dbg({ op: 'gold', v: 600 }), cmd({ cmd: 'buy', i: 0 }), cmd({ cmd: 'buy', i: 2 }), cmd({ cmd: 'buy', i: 2 }), cmd({ cmd: 'buy', i: 5 }),
+    dbg({ op: 'rep', fame: 45 }), cmd({ cmd: 'buy', i: 5 }), cmd({ cmd: 'buy', i: 1 }), cmd({ cmd: 'full' }),
+    cmd({ cmd: 'travel', to: 'school' }), cmd({ cmd: 'learn', i: 0 }), cmd({ cmd: 'learn', i: 2 }), cmd({ cmd: 'learn', i: 0 }));
+  // 원흉 치기(갈대 마을): 굴을 무너뜨리면 끝
+  run(cmd({ cmd: 'travel', to: 'reed' }), cmd({ cmd: 'accept', id: 'reed_wolves' }), cmd({ cmd: 'assign', at: now(), id: 'read_book' }), cmd({ cmd: 'next_slot' }),
+    cmd({ cmd: 'assign', at: now(), id: 'strike_root' }), cmd({ cmd: 'next_slot' }));
   run(frames(150), cast(FIRE, 22.5, 12), cast(ZAP, 22, 10), frames(100), dbg({ op: 'kill_enemies' }), frames(10));
-  if (ph() === 'found') run(cmd({ cmd: 'found_wear' }));
-  run(cmd({ cmd: 'shop_next' }));
-  // 둘째 밤(약해진 밤) → 유물 바꾸기 · 팔기, 연구
-  run(frames(70, IDLE)); clearNight(true);
-  run(cmd({ cmd: 'relic_take', i: 2 }), cmd({ cmd: 'relic_swap', i: 0, j: 1 }), cmd({ cmd: 'relic_sell', i: 0 }), cmd({ cmd: 'relic_take', i: 0 }),
-    cmd({ cmd: 'activity', id: 'research' }), cmd({ cmd: 'offer', i: 0 }), cmd({ cmd: 'offer', i: 1 }), cmd({ cmd: 'board_place', x: 4, y: 2 }), dbg({ op: 'hand_to_bag' }),
-    cmd({ cmd: 'offer', i: 3 }), dbg({ op: 'hand_to_bag' }), cmd({ cmd: 'shop_next' }));
-  // 셋째 밤(웨이브 셋) → 훈련
-  run(frames(70, IDLE)); clearNight(true);
-  run(cmd({ cmd: 'relic_take', i: 1 }), cmd({ cmd: 'activity', id: 'training' }), cmd({ cmd: 'train', i: 0 }), cmd({ cmd: 'shop_next' }));
-  // 넷째 밤 → 휴식
-  run(frames(70, IDLE)); clearNight();
-  run(cmd({ cmd: 'relic_take', i: 0 }), cmd({ cmd: 'activity', id: 'rest' }), cmd({ cmd: 'shop_next' }));
-  // 마지막 밤(우두머리) → 의뢰 완료
-  run(frames(70, IDLE)); clearNight();
-  if (ph() === 'dayend') { run(cmd({ cmd: 'activity', id: 'rest' }), cmd({ cmd: 'shop_next' }), frames(70, IDLE)); clearNight(); }
-  run(cmd({ cmd: 'full' }));
-  // 다음 의뢰 → 마법사가 쓰러져 실패
-  run(cmd({ cmd: 'again' }), frames(70, IDLE), dbg({ op: 'spawn_near', kind: 'alpha', n: 4, hp: 2000 }));
+  drive(); run(cmd({ cmd: 'to_map' }));
+  // 다시 갈대 마을(신뢰가 올라 파수): 파수로 공격 때 · 소식을 알고, 공격 칸에 탐색을 넣어 소식 고르기(맡기기 · 돌아가기)
+  for (let k = 0; k < 3 && !P().req.incoming.some((x) => x.id === 'reed_wolves'); k++) run(cmd({ cmd: 'travel', to: 'oak' }), cmd({ cmd: 'travel', to: 'reed' }));
+  run(cmd({ cmd: 'travel', to: 'reed' }), cmd({ cmd: 'accept', id: 'reed_wolves' }));
+  if (G.run) {
+    run(cmd({ cmd: 'assign', at: now(), id: 'watch' }), cmd({ cmd: 'assign', at: now(), id: 'rest' }), cmd({ cmd: 'next_slot' }));
+    const at = P().req.active ? P().req.active.attacks.filter((t) => t >= now()) : [];
+    if (at[0] != null) run(cmd({ cmd: 'assign', at: at[0], id: 'scout' }), cmd({ cmd: 'assign', at: at[0], id: 'train_folk' }));
+    if (at[1] != null) run(cmd({ cmd: 'assign', at: at[1], id: 'scout' }));
+    for (let k = 0; k < 12 && G.run && ph() !== 'choice'; k++) { if (ph() === 'fight') run(frames(60), dbg({ op: 'kill_enemies' }), frames(20)); else run(cmd({ cmd: 'next_slot' })); }
+    if (ph() === 'choice') run(cmd({ cmd: 'full' }), cmd({ cmd: 'choose', back: false }));
+    for (let k = 0; k < 12 && G.run && ph() !== 'choice' && !['win', 'lose'].includes(ph()); k++) { if (ph() === 'fight') run(frames(60), dbg({ op: 'kill_enemies' }), frames(20)); else run(cmd({ cmd: 'next_slot' })); }
+    if (ph() === 'choice') run(cmd({ cmd: 'choose', back: true }));
+    drive();
+  }
+  run(cmd({ cmd: 'to_map' }));
+  // 부수기(악명): 습격 → 목표물을 부숨
+  run(dbg({ op: 'rep', infamy: 15 }), cmd({ cmd: 'travel', to: 'fog' }), cmd({ cmd: 'accept', id: 'fog_granary' }), cmd({ cmd: 'assign', at: now(), id: 'strike_root' }),
+    cmd({ cmd: 'assign', at: now(), id: 'raid' }), cmd({ cmd: 'next_slot' }), frames(20), cast(FIRE, 30, 9), frames(10),
+    dbg({ op: 'break_house', n: 0, blame: true }), dbg({ op: 'break_house', n: 2, blame: true }), frames(5), cmd({ cmd: 'full' }), cmd({ cmd: 'to_map' }));
+  if (P().req.active) run(cmd({ cmd: 'abandon' }));
+  // 실패(마법사가 쓰러짐) · 버림
+  run(cmd({ cmd: 'travel', to: 'bridge' }), cmd({ cmd: 'accept', id: 'bridge_wolves' }));
+  for (let k = 0; k < 6 && ph() === 'plan'; k++) run(cmd({ cmd: 'next_slot' }));
+  if (ph() === 'fight') run(frames(70, IDLE), dbg({ op: 'spawn_near', kind: 'alpha', n: 4, hp: 2000 }));
   for (let k = 0; k < 10 && ph() === 'fight'; k++) run(frames(120));
-  run(cmd({ cmd: 'full' }), cmd({ cmd: 'to_map' }));
-  // 판 밖: 강화 · 해금 · 장착
-  run(cmd({ cmd: 'meta_upgrade', id: 'hp' }), cmd({ cmd: 'meta_upgrade', id: 'body' }), cmd({ cmd: 'meta_unlock', id: 'knight' }), cmd({ cmd: 'meta_unlock', id: 'archer' }),
+  run(cmd({ cmd: 'full' }), cmd({ cmd: 'to_map' }), cmd({ cmd: 'travel', to: 'mushroom' }), cmd({ cmd: 'accept', id: 'mushroom_boars' }), cmd({ cmd: 'give_up' }), cmd({ cmd: 'to_map' }));
+  // 판 밖: 강화 · 해금(동료만) · 장착
+  run(cmd({ cmd: 'meta_upgrade', id: 'hp' }), cmd({ cmd: 'meta_upgrade', id: 'body' }), cmd({ cmd: 'meta_unlock', id: 'knight' }), cmd({ cmd: 'meta_unlock', id: 'archer' }), cmd({ cmd: 'meta_unlock', id: 'frost' }),
     cmd({ cmd: 'load_spell', side: 's' }), cmd({ cmd: 'load_spell', side: 'n' }), cmd({ cmd: 'load_ally' }), cmd({ cmd: 'load_equip', side: 'w' }), cmd({ cmd: 'load_equip', side: 'e' }),
     cmd({ cmd: 'full' }));
-  // 동료(궁수)를 데리고 다시: 궁수 · 기사 · 멧돼지 판단과 화살
-  run(cmd({ cmd: 'start', mission: 1 }), frames(70, IDLE), dbg({ op: 'spawn_near', kind: 'boar', n: 2 }), dbg({ op: 'spawn', kind: 'knight', x: 21, z: 22 }), frames(400));
+  // 동료(궁수)를 데리고: 궁수 · 기사 · 멧돼지 판단과 화살
+  run(cmd({ cmd: 'travel', to: 'mushroom' }));
+  for (let k = 0; k < 3 && !P().req.incoming.some((x) => x.place === undefined && false) && !P().req.incoming.some((x) => x.id === 'mushroom_boars'); k++) run(cmd({ cmd: 'travel', to: 'oak' }), cmd({ cmd: 'travel', to: 'mushroom' }));
+  run(cmd({ cmd: 'accept', id: 'mushroom_boars' }));
+  for (let k = 0; k < 6 && ph() === 'plan'; k++) run(cmd({ cmd: 'next_slot' }));
+  if (ph() === 'fight') run(frames(70, IDLE), dbg({ op: 'spawn_near', kind: 'boar', n: 2 }), dbg({ op: 'spawn', kind: 'knight', x: 21, z: 22 }), frames(400));
 }
 
-/** 반응 장면: 과부하(폭발) · 초전도(취약) · 증기, 메아리 룬 화염구, 오펜스 → 장비 얻기 · 끼기 */
+/** 반응 장면: 과부하(폭발) · 초전도(취약) · 증기, 메아리 룬 화염구, 원흉 치기(굴) → 장비 */
 function reactions(R) {
   const { G, run } = R;
   const K = dbg({ op: 'kill_enemies' });
-  run(cmd({ cmd: 'start', mission: 0 }), frames(70, IDLE),
+  run(cmd({ cmd: 'accept', id: 'tut_oak' }), cmd({ cmd: 'next_slot' }), cmd({ cmd: 'next_slot' }), cmd({ cmd: 'next_slot' }), cmd({ cmd: 'next_slot' }), frames(70, IDLE),
     dbg({ op: 'place', type: 'gem', key: 'power', x: 0, y: 2, rot: 2 }), dbg({ op: 'place', type: 'rune', key: 'echo', x: -2, y: 2, rot: 2, lv: 2 }), cmd({ cmd: 'full' }),
     dbg({ op: 'spawn', kind: 'wolf', x: 25, z: 26, hp: 500, burn: 3 }), dbg({ op: 'spawn', kind: 'wolf', x: 25.9, z: 26, hp: 500 }), cast(ZAP, 25, 26), K, frames(60),
     dbg({ op: 'spawn', kind: 'wolf', x: 25, z: 19.5, hp: 500, slow: 4 }), cast(ZAP, 25, 19.5), frames(30), cast(FIRE, 25, 19.5), frames(30), K, frames(60),
     dbg({ op: 'spawn', kind: 'wolf', x: 19, z: 25, hp: 300, collide: true }), dbg({ op: 'spawn', kind: 'boar', x: 18.5, z: 26, hp: 300 }),
     cast(FIRE, 19, 25.2), cast(FIRE, 18.8, 25.6), cast(FIRE, 19.2, 25), frames(60), K, frames(30));
-  run(dbg({ op: 'night_end' }), cmd({ cmd: 'relic_take', i: 0 }), cmd({ cmd: 'activity', id: 'offense' }), frames(200), cast(FIRE, 22.5, 12), K, frames(10));
-  if (G.run.phase === 'found') run(cmd({ cmd: 'found_wear' }));
-  run(cmd({ cmd: 'full' }), cmd({ cmd: 'shop_next' }), frames(70, IDLE), frames(120), dbg({ op: 'final_night' }), cmd({ cmd: 'full' }));
+  // 화염구에 마을 사람이 다 쓰러지면 의뢰 실패 — 튜토리얼을 다시 받아 이어 간다
+  if (G.run.phase === 'lose') run(cmd({ cmd: 'full' }), cmd({ cmd: 'to_map' }), cmd({ cmd: 'accept', id: 'tut_oak' }), cmd({ cmd: 'next_slot' }), cmd({ cmd: 'next_slot' }), cmd({ cmd: 'next_slot' }), cmd({ cmd: 'next_slot' }), frames(70, IDLE));
+  run(dbg({ op: 'night_end' }), dbg({ op: 'offense' }), frames(200), cast(FIRE, 22.5, 12), K, frames(10));
+  run(cmd({ cmd: 'full' }), dbg({ op: 'world', kind: 'raze' }), frames(60), cmd({ cmd: 'full' }));
+  for (let k = 0; k < 20 && G.run && !['win', 'lose'].includes(G.run.phase); k++) run(G.run.phase === 'fight' ? dbg({ op: 'night_end' }) : cmd({ cmd: 'next_slot' }));
+  run(cmd({ cmd: 'full' }));
 }
 
 const META2 = { gold: 0, unl: { zap: true, frost: true, earth: true }, equip: ['oakstaff'],

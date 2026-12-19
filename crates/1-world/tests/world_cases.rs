@@ -367,7 +367,7 @@ impl Ctx {
                     &mut self.a,
                     num(&a[0]),
                     &self.r.missiles.arrow,
-                    |e| e.kind() == kind,
+                    |e, _| e.kind() == kind,
                     |w, r, id| {
                         hits.push(json!([r.id(), id]));
                         let e = w.actors.get_mut(id).expect("맞은 개체");

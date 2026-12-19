@@ -4,7 +4,6 @@
 
 use crate::content::SpellKind;
 use crate::hit::{hurt, HitInfo};
-use crate::units::is_enemy;
 use crate::{Cx, Ev, Notice, Sink, State};
 use std::collections::BTreeSet;
 use wiz_base::math::{atan2, clamp, cos, hypot, max, min, pow, round, sin};
@@ -283,7 +282,10 @@ pub fn explode<E: Sink>(cx: &mut Cx<'_, E>, x: f64, z: f64, y: f64, p: &SpellP) 
             if cx.grid.tree_at(k) {
                 cx.grid.dmg_tree(&mut cx.g.ev, k, if d < rr * f.tree_core { f.tree_dmg[0] } else { f.tree_dmg[1] });
             } else {
-                cx.grid.dmg_col(&mut cx.g.ev, k, round((1.0 - d / rr) * f.block_dmg));
+                let mat = cx.grid.material(k);
+                if cx.grid.dmg_col(&mut cx.g.ev, k, round((1.0 - d / rr) * f.block_dmg)) > 0 {
+                    crate::blame::blame_block(cx.g, k, mat);
+                }
                 broke = true;
             }
         }
@@ -320,7 +322,7 @@ fn cast_zap<E: Sink>(cx: &mut Cx<'_, E>, x: f64, z: f64, p: &SpellP) {
             let mut nx = None;
             let mut nd = zr.hop;
             for w in cx.actors.list() {
-                if is_enemy(&cx.g.units, w) && !w.dead() && !hits.contains(&w.id()) {
+                if cx.g.units.foe(cx.g.sides, w.id()) && !w.dead() && !hits.contains(&w.id()) {
                     let d = dist(w, le);
                     if d < nd {
                         nd = d;
@@ -371,7 +373,7 @@ fn cast_frost<E: Sink>(cx: &mut Cx<'_, E>, x: f64, z: f64, p: &SpellP) {
         let e = &cx.actors.list()[i];
         i += 1;
         let id = e.id();
-        if !e.dead() && is_enemy(&cx.g.units, e) && hypot(e.x() - x, e.z() - z) < p.r + e.r() {
+        if !e.dead() && cx.g.units.foe(cx.g.sides, e.id()) && hypot(e.x() - x, e.z() - z) < p.r + e.r() {
             hurt(cx, id, p.dmg, player, 0.0, 0.0, Some(&HitInfo { kind: "frost".into(), add: p.add, ..HitInfo::default() }));
             if let Some(a) = cx.actors.get_mut(id).filter(|a| !a.dead()) {
                 a.set_slow(max(a.slow(), slow));
@@ -440,7 +442,10 @@ fn earth_at<E: Sink>(cx: &mut Cx<'_, E>, x: f64, z: f64, p: &SpellP, mat: u8, co
             if cx.grid.tree_at(n) {
                 cx.grid.dmg_tree(&mut cx.g.ev, n, ea.tree);
             } else {
-                cx.grid.dmg_col(&mut cx.g.ev, n, ea.smash);
+                let mat = cx.grid.material(n);
+                if cx.grid.dmg_col(&mut cx.g.ev, n, ea.smash) > 0 {
+                    crate::blame::blame_block(cx.g, n, mat);
+                }
                 cx.g.ev.emit(Ev::Smash { k: n });
             }
         }
