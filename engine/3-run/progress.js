@@ -5,11 +5,11 @@ import { createRep, repResult, repEvent, repView } from './reputation.js';
 import { createPlaces, refreshOpen, isOpen, travelSlots } from './places.js';
 import { createVillages, trustOf, addTrust, startRequest, endRequest, villageView } from './villages.js';
 import { createRequests, refreshRequests, expire, incomingAt, accept, finish, requestsView } from './requests.js';
-import { setupDay, hasFor, assignAction, startSlot, chooseReturn, fightOutcome, endSlotResult, endOn } from './requestday.js';
+import { cancelAction, setupDay, hasFor, assignAction, startSlot, chooseReturn, fightOutcome, endSlotResult, endOn } from './requestday.js';
 import { scheduleView } from './schedule.js';
 import { nowOf } from './worldclock.js';
 import { knows } from './info.js';
-export { assignAction, startSlot, chooseReturn, fightOutcome };
+export { cancelAction, assignAction, startSlot, chooseReturn, fightOutcome };
 
 export function createProgress(C) {
   const S = { clock: createClock(), rep: createRep(), places: createPlaces(C), villages: createVillages(C), req: createRequests(), at: C.PROG.START, tut: 0, plan: null };
@@ -33,8 +33,10 @@ export function travel(C, S, to) {
 /** 지금 있는 마을의 의뢰를 받는다. rnd: 씨앗 난수(공격 칸을 정한다). 받으면 그날의 첫 칸(오전)부터 시작한다 */
 export function acceptRequest(C, S, id, rnd) {
   const Q = C.PROG.REQUESTS[id]; if (!Q || Q.place !== S.at) return false;
-  if (S.clock.slot !== 0) passSlots(C, S, C.PROG.SLOTS.length - S.clock.slot); // 받은 다음 날 아침부터 [C]
-  if (!accept(C, S.req, id, S.clock.day)) return false;
+  // 수락 기한은 지금 확인한다. 다음 날로 넘길 때 이미 받은 의뢰가 만료되지 않게 한다.
+  const start = S.clock.day + (S.clock.slot ? 1 : 0);
+  if (!accept(C, S.req, id, start)) return false;
+  if (S.clock.slot) passSlots(C, S, C.PROG.SLOTS.length - S.clock.slot);
   startRequest(C, S.villages, Q.place); setupDay(C, S, rnd); return true;
 }
 /** 칸을 끝낸다. 의뢰가 끝났으면 {result, gold}, 아니면 null */

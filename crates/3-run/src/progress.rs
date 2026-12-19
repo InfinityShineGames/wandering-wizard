@@ -307,21 +307,28 @@ fn assign(p: &Prog, pl: &mut Plan, now: f64, at: f64, id: &str) -> Option<&'stat
     }
     None
 }
-/// 일을 뺀다(JS `unassign`).
-pub fn unassign(p: &Prog, pl: &mut Plan, at: f64, who: &str) -> bool {
-    if at < 0.0 {
-        return false;
+/// 시작 전 일정을 한 번만 취소하고 돌려줄 금화를 반환한다(JS `cancelAction`).
+pub fn cancel_action(p: &Prog, state: &mut PState, at: f64, who: &str) -> Option<f64> {
+    let now = now_of(p, &state.clock);
+    if at.fract() != 0.0 || at < now || !matches!(who, "wiz" | "town") {
+        return None;
     }
+    let place = &p.request(&state.req.active.as_ref()?.id)?.place;
+    let village = state.villages.get_mut(place)?;
+    let pl = state.plan.as_mut()?;
     let at = at as usize;
-    let Some(Some(c)) = pl.cells.get(at) else { return false };
-    let Some(x) = slot_of(c, who).clone() else { return false };
-    let Some(a) = p.action(&x.id) else { return false };
+    let c = pl.cells.get(at)?.as_ref()?;
+    let x = slot_of(c, who).clone()?;
+    let a = p.action(&x.id)?;
     let need = need_of(&a.slots);
     let mut s = at;
     let same = |pl: &Plan, i: usize| pl.cells.get(i).and_then(Option::as_ref).and_then(|c| slot_of(c, who).as_ref()).is_some_and(|y| y.id == x.id);
     let first = |pl: &Plan, i: usize| pl.cells.get(i).and_then(Option::as_ref).and_then(|c| slot_of(c, who).as_ref()).is_some_and(|y| y.first);
     while s > 0 && same(pl, s - 1) && !first(pl, s) {
         s -= 1;
+    }
+    if s < now as usize || !first(pl, s) {
+        return None;
     }
     for i in s..s + a.span as usize {
         for w in &need {
@@ -333,7 +340,8 @@ pub fn unassign(p: &Prog, pl: &mut Plan, at: f64, who: &str) -> bool {
             }
         }
     }
-    true
+    village.budget += a.budget;
+    Some(a.gold)
 }
 /// 마을 밖에서 하는 일(JS `AWAY`).
 const AWAY: [&str; 3] = ["scout", "strike_root", "raze"];
@@ -450,6 +458,9 @@ pub fn assign_action(p: &Prog, s: &mut PState, at: f64, id: &str, gold: f64) -> 
     let env = [("fame", X::Num(s.rep.fame)), ("infamy", X::Num(s.rep.infamy)), ("trust", X::Num(trust_of(s, &place)))];
     if !truth(&act.cond, &env) {
         return Err("cond");
+    }
+    if at.fract() != 0.0 || at + f64::from(act.span) > a.deadline * p.slots.len() as f64 {
+        return Err("deadline");
     }
     if gold < act.gold {
         return Err("gold");
@@ -595,6 +606,9 @@ pub fn choose_return(p: &Prog, s: &mut PState, back: bool) -> Option<(Attack, Op
         if let Some(pl) = s.plan.as_mut() {
             let mut i = now as usize;
             while let Some(Some(c)) = pl.cells.get_mut(i) {
+                if i > now as usize && c.wiz.as_ref().is_some_and(|w| w.first) {
+                    break;
+                }
                 let away = c.wiz.as_ref().and_then(|w| p.action(&w.id)).is_some_and(|a| a.effect.iter().any(|e| AWAY.contains(&e.kind.as_str())));
                 if !away {
                     break;
@@ -735,18 +749,18 @@ pub fn accept_request(p: &Prog, s: &mut PState, id: &str, rnd: &mut wiz_base::ra
     if q.place != s.at {
         return false;
     }
-    if s.clock.slot != 0.0 {
-        let n = p.slots.len() as f64 - s.clock.slot;
-        pass_slots(p, s, n);
-    }
-    // 받는다(JS requests.accept)
+    // 다음 날이 되기 전에 수락 기한을 확인한다(JS requests.accept).
     if s.req.active.is_some() {
         return false;
     }
     let Some(i) = s.req.incoming.iter().position(|x| x.id == id) else { return false };
     s.req.incoming.remove(i);
-    let day = s.clock.day;
+    let day = s.clock.day + if s.clock.slot == 0.0 { 0.0 } else { 1.0 };
     s.req.active = Some(Active { id: id.to_string(), start: day, deadline: day + q.days - 1.0, attacks: None, did: None, pending: None, cut: None });
+    if s.clock.slot != 0.0 {
+        let n = p.slots.len() as f64 - s.clock.slot;
+        pass_slots(p, s, n);
+    }
     // 마을 예산(JS villages.startRequest)
     let budget = p.budget_of(trust_of(s, &q.place)).floor();
     if let Some(v) = s.villages.get_mut(&q.place) {

@@ -6,8 +6,7 @@ import { emit } from '../0-base/events.js';
 import { Rand } from '../0-base/rand.js';
 import { syncBoard } from '../2-rules/spells.js';
 import { liveTownsfolk } from '../2-rules/units.js';
-import { createProgress, travel, acceptRequest, assignAction, startSlot, chooseReturn, fightOutcome, endSlot, reachEnd, abandonRequest, failActive, passSlots, progressView, worldEvent } from './progress.js';
-import { unassign } from './schedule.js';
+import { createProgress, travel, acceptRequest, cancelAction, assignAction, startSlot, chooseReturn, fightOutcome, endSlot, reachEnd, abandonRequest, failActive, passSlots, progressView, worldEvent } from './progress.js';
 import { nowOf } from './worldclock.js';
 import { trustOf } from './villages.js';
 import { startRun, endRun } from './mission.js';
@@ -65,7 +64,12 @@ export function assignCmd(G, at, id) {
   if (r.why) { emit(G.E, 'notice', { id: 'cant_assign', why: r.why }); return; }
   G.meta.gold -= r.gold; progChanged(G);
 }
-export function unassignCmd(G, at, who) { if (!inPlan(G)) return; if (unassign(G.C, P(G).plan, at, who)) progChanged(G); }
+export function unassignCmd(G, at, who) {
+  if (!inPlan(G)) return;
+  const refund = cancelAction(G.C, P(G), at, who);
+  if (refund === null) return;
+  G.meta.gold += refund; progChanged(G);
+}
 export function boardOpen(G) { if (!inPlan(G)) return; const run = G.run; run.shopKind = 'prep'; run.freeLeft = -1; run.offers = []; setPhase(G, 'shop'); openBoard(G); }
 /** 칸 하나를 진행한다 */
 export function nextSlot(G) {

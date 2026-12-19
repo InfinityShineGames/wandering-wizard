@@ -398,3 +398,16 @@ fn foreign_save_is_dropped() {
         assert_eq!(h.take_run_save(), Some(RunSaveOut::Clear));
     }
 }
+
+#[test]
+fn cancel_refunds_once() {
+    let mut g = mk(5, &meta0(), None);
+    accept(&mut g, "tut_oak");
+    let at = slot_at(&g);
+    cmd(&mut g, json!({ "cmd": "assign", "at": at, "id": "fortify" }));
+    assert_eq!(g.meta.prog.villages["oak"].budget, 12.0);
+    for _ in 0..2 {
+        cmd(&mut g, json!({ "cmd": "unassign", "at": at, "who": "town" }));
+        assert_eq!(g.meta.prog.villages["oak"].budget, 20.0);
+    }
+}

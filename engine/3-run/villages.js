@@ -12,6 +12,7 @@ export const trustOf = (V, id) => (V[id] ? V[id].trust : 0);
 export function addTrust(V, id, n) { const v = vil(V, id); v.trust = Math.max(0, v.trust + n); }
 /** 의뢰를 받을 때: 이번 의뢰의 마을 예산을 신뢰도로 정한다 */
 export function startRequest(C, V, id) { const v = vil(V, id); v.budget = Math.floor(C.PROG.budget(v.trust)); v.damage = {}; }
+export function refundBudget(V, id, n) { vil(V, id).budget += n; }
 export function spendBudget(V, id, n) { const v = vil(V, id); if (v.budget < n) return false; v.budget -= n; return true; }
 export function grow(V, id, key, n) { const v = vil(V, id); v.grown[key] = (v.grown[key] || 0) + n; }
 export function hurtVillage(V, id, key, n) { const v = vil(V, id); v.damage[key] = (v.damage[key] || 0) + n; }

@@ -4,10 +4,10 @@
 //   마법사가 마을 밖(탐색 · 원흉 치기)일 때 공격이 오면: 소식이 닿으면 돌아갈지 고르고, 아니면 마을 혼자 싸움(alone.js).
 //   마을이 지는 것: 쓰러진 마을 사람이 마을 사람 수(progress.folk + 키운 folk) 이상이면 의뢰 실패 [C].
 import { nowOf, advance } from './worldclock.js';
-import { createSchedule, assign, wizAway, AWAY } from './schedule.js';
+import { createSchedule, assign, unassign, wizAway } from './schedule.js';
 import { knows } from './info.js';
 import { aloneFight } from './alone.js';
-import { spendBudget, grow, hurtVillage, trustOf } from './villages.js';
+import { spendBudget, refundBudget, grow, hurtVillage, trustOf } from './villages.js';
 
 /** 의뢰를 받은 직후: 공격 칸 · 일정 · 한 일 기록. rnd: 씨앗 난수(0-base Rand) */
 export function setupDay(C, S, rnd) {
@@ -36,11 +36,20 @@ export function assignAction(C, S, at, id, wallet) {
   if (A.effect.some((e) => e.kind === 'strike_root') && !Q.ends.some((e) => e.on === 'root')) return { why: 'no_root' };
   if (A.effect.some((e) => e.kind === 'raze') && Q.goal !== 'raze') return { why: 'no_target' };
   if (!A.cond({ fame: S.rep.fame, infamy: S.rep.infamy, trust: trustOf(S.villages, place) })) return { why: 'cond' };
+  if (!Number.isInteger(at) || at + A.span > a.deadline * C.PROG.SLOTS.length) return { why: 'deadline' };
   if (wallet.gold < A.cost.gold) return { why: 'gold' };
   if (S.villages[place].budget < A.cost.budget) return { why: 'budget' };
   const why = assign(C, S.plan, nowOf(C, S.clock), at, id); if (why) return { why };
   spendBudget(S.villages, place, A.cost.budget);
   return { gold: A.cost.gold };
+}
+/** 첫 칸을 시작하기 전만 취소한다. 공동 일정과 여러 칸짜리도 한 번만 돌려준다. */
+export function cancelAction(C, S, at, who) {
+  if (!S.req.active || !S.plan) return null;
+  const cost = unassign(C, S.plan, nowOf(C, S.clock), at, who);
+  if (!cost) return null;
+  refundBudget(S.villages, villageOf(C, S), cost.budget);
+  return cost.gold;
 }
 /** 이 칸을 시작한다. relics: 가진 유물 id. → {effects(마법사 쪽 효과 — 게임이 적용), attack: null | 'wizard' | 'choice' | 'alone', alone} */
 export function startSlot(C, S, relics) {
@@ -77,7 +86,10 @@ export function chooseReturn(C, S, back) {
   const a = S.req.active; if (!a || a.pending !== 'choice') return null;
   const now = nowOf(C, S.clock);
   if (back) {
-    for (let i = now; S.plan.cells[i] && S.plan.cells[i].wiz && AWAY.some((k) => C.PROG.ACTIONS[S.plan.cells[i].wiz.id].effect.some((e) => e.kind === k)); i++) S.plan.cells[i].wiz = null;
+    for (let i = now; wizAway(C, S.plan, i); i++) {
+      if (i > now && S.plan.cells[i].wiz.first) break;
+      S.plan.cells[i].wiz = null;
+    }
     a.cut = now; a.pending = 'fight'; return { attack: 'wizard' };
   }
   a.pending = null; return { attack: 'alone', alone: applyAlone(C, S, now) };

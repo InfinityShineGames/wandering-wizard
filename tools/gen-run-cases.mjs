@@ -86,7 +86,11 @@ function long(R) {
     dbg({ op: 'break_house', n: 0, blame: true }), dbg({ op: 'break_house', n: 2, blame: true }), frames(5), cmd({ cmd: 'full' }), cmd({ cmd: 'to_map' }));
   if (P().req.active) run(cmd({ cmd: 'abandon' }));
   // 실패(마법사가 쓰러짐) · 버림
-  run(cmd({ cmd: 'travel', to: 'bridge' }), cmd({ cmd: 'accept', id: 'bridge_wolves' }));
+  run(cmd({ cmd: 'travel', to: 'bridge' }));
+  // 기한이 만료된 날은 수락 명령으로 시간을 넘길 수 없다. 새 의뢰가 올 때까지 이동한다.
+  if (!P().req.incoming.some(x => x.id === 'bridge_wolves')) run(cmd({ cmd: 'travel', to: 'oak' }), cmd({ cmd: 'travel', to: 'bridge' }));
+  run(cmd({ cmd: 'accept', id: 'bridge_wolves' }));
+  if (ph() !== 'plan') throw new Error('돌다리 의뢰 수락 실패');
   for (let k = 0; k < 6 && ph() === 'plan'; k++) run(cmd({ cmd: 'next_slot' }));
   if (ph() === 'fight') run(frames(70, IDLE), dbg({ op: 'spawn_near', kind: 'alpha', n: 4, hp: 2000 }));
   for (let k = 0; k < 10 && ph() === 'fight'; k++) run(frames(120));

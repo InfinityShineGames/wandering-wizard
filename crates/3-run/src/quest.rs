@@ -191,8 +191,8 @@ pub fn unassign_cmd(g: &mut Game, at: f64, who: &str) {
         return;
     }
     let c = g.st.g.c.clone();
-    let Some(pl) = g.meta.prog.plan.as_mut() else { return };
-    if pg::unassign(c.prog(), pl, at, who) {
+    if let Some(refund) = pg::cancel_action(c.prog(), &mut g.meta.prog, at, who) {
+        crate::meta::add_gold(&mut g.meta, refund);
         changed(g);
     }
 }

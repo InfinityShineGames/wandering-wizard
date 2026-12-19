@@ -48,26 +48,34 @@
 #planh { font:700 21px/1.3 var(--serif); margin:0 0 4px }
 #plan small { display:block; font-size:12px; color:#b7c9c6; font-weight:400 }
 #plan #pmenu,#plan #pcancel { flex:none; background:#294241; border:0; border-radius:50%; font-size:21px }
-.pbody { flex:1; min-height:0; display:flex; flex-direction:column; overflow:auto; touch-action:pan-y; scrollbar-width:thin }
-#pinfo { padding:0 13px; border-radius:17px; background:#ffffff0a; border:1px solid #fff3; font-size:13px }
-#pinfo div,#pnote { display:flex; align-items:center; justify-content:space-between; padding:9px 0 }
-#pinfo div+div { border-top:1px solid #fff2 }
-#pinfo b { color:#ffdf9d; margin-left:6px }
-#pnote { font-size:13px; color:#ffa987 }
-#plan #pnote small,.labels { color:var(--mint) }
-.agenda { margin:auto 0; padding:10px 0 }
-.labels,.time-row { display:grid; grid-template-columns:62px 1fr 1fr; align-items:stretch; gap:7px; text-align:center }
-.labels { margin-bottom:8px; align-items:center }
-#pslots { display:grid; gap:7px }
-.time-row>span { display:grid; align-content:center; font-size:12px; border-left:3px solid #496361 }
-.time-row.now>span,.time-row.now>span small { border-color:#ffde9a; color:#ffde9a }
-#plan .time-row button { display:grid; align-content:center; min-height:clamp(46px,7.8dvh,66px); font-size:14px; padding:4px; gap:4px }
+.pbody { flex:1; min-height:0; display:flex; flex-direction:column; gap:15px; overflow:auto; touch-action:pan-y; scrollbar-width:thin }
+#pinfo { padding:4px 14px; border-radius:18px; background:#ffffff0a; border:1px solid #fff3; display:grid; grid-template-columns:1.25fr 1fr 1fr; column-gap:16px }
+#pinfo span { display:flex; align-items:center; justify-content:space-between; padding:9px 0; font-size:13px; color:#ccded9 }
+#pinfo span:nth-child(n+4) { border-top:1px solid #ffffff20 }
+#pinfo b { color:#fff9ea; font-size:16px }
+#pinfo span:first-child b,#pinfo span:nth-child(3) b { color:#ffdc95 }
+#pnote { display:flex; gap:8px; margin-top:10px }
+#pnote div { flex:1; padding:10px 12px; border-radius:16px; background:#362d2d; font-size:12px; color:#ffb99c }
+#pnote b { display:block; margin:2px 0; font-size:17px }
+#pnote div+div { background:#203d3c; color:var(--mint) }
+#plan #pnote small { font-size:clamp(10px,2.9vw,12px); color:#edf3e7 }
+.agenda { flex:1 0 auto; display:flex; flex-direction:column }
+.labels,.time-row { display:grid; grid-template-columns:64px 1fr 1fr; align-items:stretch; gap:7px; text-align:center }
+.labels { color:var(--mint); margin-bottom:9px; align-items:center; font-weight:bold }
+#pslots { display:grid; gap:8px; flex:1; grid-auto-rows:minmax(58px,1fr); max-height:392px }
+.time-row>span { display:grid; align-content:center; font-size:13px; border-left:3px solid #496361; color:#c0d1cd }
+.time-row.now>span,#plan .time-row.now small { border-color:#ffde9a; color:#ffde9a }
+#plan .time-row button { display:grid; align-content:center; min-height:52px; font-size:15px; padding:4px; gap:4px }
+#plan .now button { border-color:#e7c78b }
 #plan .blank { color:var(--mint); font-size:22px!important; font-weight:400 }
 #plan .attack button { background:#342631; border-color:#a05d50 }
 #plan .attack>span,#plan .attack>span small { color:#ffae94; border-color:#ffae94 }
 #plan .filled { background:#28413f }
 #plan .both { grid-column:2/4; color:#f1dfff; background:#433c50; border-color:#b097d6 }
-#pnow { font-size:13px; margin:0 0 12px }
+#pnow { padding:12px 14px; background:#0f2324; border-radius:17px; font-size:13px; color:#c6d8d5 }
+#pnow strong { font-size:14px; color:#ffdb9d }
+#pnow div { margin-top:5px }
+#pnow b { color:#fff7e4; margin-right:5px }
 #plan footer .actions button { height:58px; flex:1; font-size:15px; background:#284141 }
 #plan #pnext { flex:2; background:linear-gradient(155deg,#ffe5aa,#efb96f); color:#352617; font-size:17px }
 #plan #pnext small { color:#634e31 }
@@ -103,8 +111,11 @@
   .planner { width:min(100%,960px); display:grid; grid-template-columns:36% 1fr; grid-template-rows:auto 1fr auto }
   .planner>header,.planner>footer { grid-column:1 }
   .pbody { display:contents }
-  #pinfo,#pnote { grid-column:1; grid-row:2; align-self:start }
-  #pnote { margin-top:83px; flex-wrap:wrap }
+  .brief { grid-column:1; grid-row:2; overflow:auto; touch-action:pan-y; min-height:0 }
+  #pnow { display:none }
+  #pinfo { column-gap:8px; padding:0 8px }
+  #pnote div { padding:6px }
+  #plan #pnote small { font-size:11px }
   .agenda { grid-column:2; grid-row:1/4; min-height:0; max-height:100%; overflow:auto; touch-action:pan-y; width:100% }
   #plan .time-row button { min-height:clamp(48px,16dvh,68px) }
 }
@@ -113,17 +124,25 @@
   #planh { font-size:17px }
   #pnow { font-size:12px; margin:0 0 6px }
   #plan footer .actions button { height:49px; font-size:13px }
-  #pinfo div,#pnote { padding:6px 0 }
-  #pnote { margin-top:0; font-size:12px }
+  #pinfo span { padding:5px 0 }
+  #pnote { margin-top:6px }
   #letter { padding:12px }
   #subject,#summary,#schedule { margin-top:6px }
   #schedule { padding:6px 0 }
   #letter .actions button { height:49px }
   .ovl .card { padding:10px }
 }
-@media (orientation:landscape) and (min-width:640px) and (max-height:620px) {
-  #pnote { margin-top:68px }
-  .planner { overflow:auto; touch-action:pan-y; grid-template-rows:auto minmax(103px,1fr) auto }
+@media (max-width:360px), (max-height:740px) {
+  #pinfo { column-gap:8px }
+  #pinfo span { padding:6px 0; font-size:12px }
+  #pinfo b { font-size:14px }
+  #pnote div { padding:7px 8px }
+  #pnote b { font-size:15px }
+  .pbody,.planner { gap:9px }
+  #pslots { grid-auto-rows:minmax(52px,1fr); gap:6px }
+}
+@media (max-height:660px) and (orientation:portrait) {
+  #pnow { display:none }
 }
 @media (max-width:360px), (max-height:420px) {
   #letter .actions button { min-width:45px; padding:0 6px }
@@ -137,3 +156,80 @@
 #shopw .shopc { overflow:auto; touch-action:pan-y }
 #pquit { color:#ffb19c; margin:7px 0 0 }
 @media (max-width:359px) { #map nav button { width:41px } #map header { gap:5px } #map header small { font-size:12px } }
+
+/* 전투 중 수치와 제목은 서로 다른 줄을 쓴다. */
+#hud #stat { width:min(262px,calc(100vw - 178px - env(safe-area-inset-left) - env(safe-area-inset-right))); background:#0d2326f7; padding:10px 12px; gap:6px; pointer-events:none }
+#mission,#hud #cnt div { display:flex; align-items:center; justify-content:space-between; gap:5px; white-space:nowrap }
+#mission,#hud #cnt { font:13px/1.4 var(--sans); color:#d4e2df; font-variant-numeric:tabular-nums }
+#mission strong { text-overflow:ellipsis; overflow:hidden; color:var(--paper) }
+#hud #cnt b { font-size:15px; color:#fff7e4 }
+#hud #cnt .enemies,#hud #cnt .enemies b { color:#ffb098 }
+#hud #cnt .purse,#hud #cnt .purse b { color:#ffdb92 }
+#hud .bar { height:20px; background:#243c40; box-shadow:none }
+#hud .bar span { line-height:20px; font-size:13px; font-weight:700; color:white; text-shadow:0 1px 3px #0009 }
+#hud .bar i { background:linear-gradient(90deg,#a13232,#df6555) }
+#hud .bar.mp i { background:linear-gradient(90deg,#2262a5,#419cda) }
+#hud #bar button { padding-top:11px }
+#hud #bar button span { font-size:12px }
+#hud #bar button small { font-weight:bold; color:#acdcff }
+#hud #bar button.lock em { top:-16px; border-radius:8px }
+#hud #wait small { color:#d6eae3; font-size:12px }
+#hud #tools button { font-size:21px }
+@media(max-width:380px) {
+  #hud #stat { width:calc(100vw - 148px); padding:8px }
+  #hud #tools { max-width:98px }
+  #mission,#hud #cnt { font-size:12px }
+  #hud #cnt b { font-size:13px }
+}
+
+/* 세계지도와 마차 이동 중의 경로 확대도 */
+#travel { padding:0; color:var(--paper); font:14px/1.5 var(--sans); background:#102729; grid-template-rows:minmax(0,1fr) }
+.journey { width:min(100%,520px); height:100%; display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:12px; padding:var(--top) var(--right) var(--bottom) var(--left) }
+.journey header,#routeinfo>div { display:flex; justify-content:space-between; gap:6px; align-items:center }
+.journey h2 { margin:0; font:700 24px/1.4 var(--serif) }
+#travc { color:var(--mint) }
+#travx { border-radius:50%; width:44px; height:44px; border:none; background:#ffffff14; font-size:24px }
+#travlist,#map #roadmap { background:#e9ddaf; overflow:hidden; border-radius:22px; box-shadow:0 4px 18px #08181252 }
+#travlist { display:grid; place-items:center; min-height:0; grid-template-rows:minmax(0,1fr); background:transparent; box-shadow:none; overflow:auto; touch-action:pan-y }
+#travlist svg.atlas,#map svg.atlas { display:block; width:100%; height:100%; border-radius:21px; stroke:none; fill:none; background:#e8d9aa; font:700 13px var(--sans) }
+#travlist { container-type:size }
+#travlist svg.atlas { height:min(100cqh,136.84cqw); width:min(100cqw,73.077cqh); max-width:100% }
+#travlist .atlas { touch-action:manipulation }
+.atlas .pin { --tone:#fff5d5; --label:#193632; outline:none }
+.atlas .pin[data-go] { cursor:pointer; touch-action:manipulation }
+.atlas .here { --tone:#155857; --label:#fff8df }
+.atlas .chosen { --tone:#a74120; --label:#fff8df }
+.atlas .closed { --tone:#68766d; --label:#fff8df }
+.atlas .pin .seal,.atlas .pin .tag { fill:var(--tone); stroke:#fff8db; stroke-width:1.7 }
+.atlas .pin.available .seal,.atlas .pin.available .tag { stroke:#7b8865 }
+.atlas .pin:focus-visible .seal,.atlas .pin:hover .seal { stroke:#f9b236; stroke-width:4 }
+.atlas .pin text { fill:var(--label) }
+.legend { display:flex; justify-content:center; gap:19px; font-size:13px; margin:0 0 12px }
+.legend span:before { content:''; display:inline-block; width:10px; height:10px; margin-right:6px; background:#328e88; border-radius:50% }
+.legend span:nth-child(2):before { background:#ee8256 }
+.legend span:last-child:before { background:#8d998d }
+.routecard { padding:15px 16px; background:linear-gradient(150deg,#fff9e9,#f7ebcf); color:var(--pine); border-radius:23px }
+#routeinfo strong { font:700 22px/1.4 var(--serif) }
+#routeinfo b { color:#964621 }
+#routeinfo p { margin:6px 0; font-size:14px }
+#routeinfo small { display:block; color:#745332; font-size:13px; border-top:1px solid #decdac; padding-top:8px }
+#depart { margin-top:12px; background:var(--pine); color:var(--paper); border-radius:15px; height:52px; border:0; font-weight:bold; width:100%; font-size:16px }
+#depart:disabled { display:none }
+#map #roadmap { position:absolute; top:calc(var(--top) + 85px); left:var(--left); right:calc(var(--right) + 53px); height:clamp(120px,26dvh,290px); max-width:480px; margin:auto; border:2px solid #fff5d6 }
+@media(max-height:730px) {
+  .journey { gap:7px }
+  .journey h2 { font-size:19px }
+  .legend { margin-bottom:6px; font-size:12px }
+  .routecard { padding:10px 12px }
+  #routeinfo strong { font-size:17px }
+  #routeinfo p,#routeinfo small { margin:3px 0; padding-top:3px; font-size:12px }
+  #depart { height:44px; margin-top:5px }
+  #map #roadmap { height:21dvh; top:calc(var(--top) + 74px) }
+}
+@media(orientation:landscape) and (min-width:640px) {
+  .journey { width:min(100%,950px); grid-template-columns:1fr 1fr; grid-template-rows:auto minmax(0,1fr) }
+  #travlist { grid-column:1; grid-row:1/3 }
+  .journey header,.destination { grid-column:2 }
+  .destination { align-self:center; max-height:100%; overflow:auto; touch-action:pan-y }
+  #map #roadmap { top:auto; bottom:var(--bottom); right:auto; width:min(34vw,350px); height:31dvh }
+}

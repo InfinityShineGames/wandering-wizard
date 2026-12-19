@@ -7,7 +7,7 @@ import { advance, createClock } from '../engine/3-run/worldclock.js';
 import { travelSlots } from '../engine/3-run/places.js';
 import { DATA } from './rig.mjs';
 import { Rand } from '../engine/0-base/rand.js';
-import { assignAction, startSlot, chooseReturn, fightOutcome, endSlot, reachEnd } from '../engine/3-run/progress.js';
+import { cancelAction, assignAction, startSlot, chooseReturn, fightOutcome, endSlot, reachEnd } from '../engine/3-run/progress.js';
 import { nowOf } from '../engine/3-run/worldclock.js';
 const rnd = () => new Rand(5);
 
@@ -106,11 +106,38 @@ test('공격 칸: 마법사가 있으면 싸움, 마을 밖이고 소식이 없�
 test('파수꾼이 있으면 소식이 닿는다: 돌아가면 마법사가 싸우고 남은 마을 밖 일은 지워진다', () => {
   const S = atReed(), now = nowOf(C, S.clock); S.villages.reed.grown.watch = 1; S.req.active.attacks = [now];
   assignAction(C, S, now, 'strike_root', { gold: 0 }); const r = startSlot(C, S, []); assert.equal(r.attack, 'choice');
+  assignAction(C, S, now + 2, 'scout', { gold: 0 });
   assert.deepEqual(chooseReturn(C, S, true), { attack: 'wizard' }); assert.equal(S.plan.cells[now + 1].wiz, null);
+  assert.equal(S.plan.cells[now + 2].wiz.id, 'scout', '다음에 잡은 별개 일정은 남는다');
 });
 test('끝: 기한까지 버티면 survive 결과, 원흉을 없애면 root 결과, 마을 사람이 다 쓰러지면 실패', () => {
   const S = atReed(); S.req.active.attacks = []; let r = null; for (let i = 0; i < 16 && !r; i++) { startSlot(C, S, []); r = endSlot(C, S); }
   assert.deepEqual(r, { result: 'held', gold: 60 }); assert.equal(S.req.active, null); assert.deepEqual(S.villages.reed.damage, {}, '피해 A: 의뢰가 끝나면 지운다');
   const T = atReed(); assert.deepEqual(reachEnd(C, T, 'root'), { result: 'full', gold: 60 });
   const U = atReed(); U.villages.reed.damage.folk = 6; assert.deepEqual(endSlot(C, U), { result: 'failed', gold: 0 });
+});
+
+test('계획 취소는 미실행 비용만 한 번 돌려준다. 공동 일과 연속 칸도 한 건이다', () => {
+  const S = atReed(), i = nowOf(C, S.clock), v = S.villages.reed;
+  const put = (at, id) => assignAction(C, S, at, id, { gold: 100 });
+  put(i, 'fortify'); assert.equal(v.budget, 12);
+  assert.equal(cancelAction(C, S, i, 'town'), 0); assert.equal(v.budget, 20);
+  put(i, 'train_folk'); assert.equal(v.budget, 15);
+  cancelAction(C, S, i, 'town'); assert.equal(cancelAction(C, S, i, 'wiz'), null);
+  assert.equal(v.budget, 20);
+  put(i, 'strike_root'); put(i + 2, 'strike_root');
+  cancelAction(C, S, i + 1, 'wiz'); assert.equal(S.plan.cells[i].wiz, null);
+  assert.equal(S.plan.cells[i + 2].wiz.id, 'strike_root');
+  put(i, 'fortify'); passSlots(C, S, 3);
+  assert.equal(cancelAction(C, S, i, 'town'), null); assert.equal(v.budget, 12);
+  assert.equal(cancelAction(C, S, i + 3, 'wiz'), null);
+  assert.equal(put(S.req.active.deadline * 4 - 1, 'strike_root').why, 'deadline');
+});
+test('마지막 날 저녁에 수락하면 다음 날 오전 시작. 거절된 요청은 시계를 바꾸지 않는다', () => {
+  const S = createProgress(C); S.tut = 1; passSlots(C, S, 0); travel(C, S, 'reed'); passSlots(C, S, 20);
+  assert.deepEqual(S.clock, { day: 6, slot: 2 });
+  assert.ok(acceptRequest(C, S, 'reed_wolves', rnd()));
+  assert.equal(S.req.active.start, 7); assert.deepEqual(S.clock, { day: 7, slot: 0 });
+  passSlots(C, S, 1); assert.equal(acceptRequest(C, S, 'reed_wolves', rnd()), false);
+  assert.equal(S.clock.slot, 1);
 });

@@ -7,6 +7,7 @@ import * as fxBoom from '../pixelfx/fx/explosions/small-explosion.js';
 import * as fxZap from '../pixelfx/fx/lightning/zap-hit.js';
 import * as fxPoof from '../pixelfx/fx/spawn/poof.js';
 import { applySkin, icon } from './skin.js';
+import { atlas, itinerary, projectPlaces, trackRoute } from './atlas.js';
 import { villageTargets, resolveTarget, villageShot, roofLayer } from './village.js';
 import { catalog } from './look.js';
 
@@ -744,6 +745,11 @@ function sendControl() {
   firstPending = false;
 }
 addEventListener('keydown', (e) => {
+  if (!fighting()) {
+    if (e.code === 'Escape' && planSel) closePicker();
+    else if (e.code === 'Escape' && !$('travel').classList.contains('hide')) $('travx').click();
+    return;
+  }
   if (e.code === 'Space') { waitHeld = true; $('wait').classList.add('on'); e.preventDefault(); return; } if (e.repeat) return; keys[e.code] = true;
   const n = '12345'.indexOf(e.key); if (n >= 0 && e.key.length === 1) tapSlot(n); if (e.code === 'Escape') { if (armed >= 0) { armed = -1; locked = false; updBar(); } else openHelp(); } if (/Arrow/.test(e.code)) e.preventDefault();
 });
@@ -819,10 +825,15 @@ function updHud(dt) {
   $('tint').style.opacity = paused || !inRun() ? 0 : (1 - TS) * .6; $('frz').classList.toggle('show', !paused && inRun() && TS < .08); $('hud').classList.toggle('off', !inRun()); if (!inRun() || !HUD || !player) return;
   const hp = Math.max(0, HUD.hp); $('hpb').style.width = hp / HUD.maxhp * 100 + '%'; $('mpb').style.width = HUD.mana / HUD.maxMana * 100 + '%';
   const nv = HUD.nv, ne = HUD.ne, mi = REQS[HUD.mi] || { name: '의뢰' };
-  const key = `${Math.ceil(hp)}|${HUD.mana | 0}|${nv}|${ne}|${HUD.purse}|${HUD.wave}|${HUD.mode}|${RUN.relics.join()}`;
+  const key = `${HUD.mi}|${HUD.day}|${HUD.waves}|${Math.ceil(hp)}|${HUD.mana | 0}|${nv}|${ne}|${HUD.purse}|${HUD.wave}|${HUD.mode}|${RUN.relics.join()}`;
   if (key !== hudCache) {
     hudCache = key; $('hpt').textContent = '체력 ' + Math.ceil(hp); $('mpt').textContent = '마나 ' + (HUD.mana | 0);
-    $('cnt').innerHTML = HUD.mode === 'offense' ? `원흉 치기 · 남은 적 <b>${ne}</b> · 금화 <b>${HUD.purse}</b>` : HUD.mode === 'raze' ? `${mi.name} · 습격 · 맞서는 사람 <b>${ne}</b>` : `${mi.name} · <b>${HUD.day}/${HUD.days}</b>일 · 웨이브 <b>${Math.max(1, Math.min(HUD.wave + 1, HUD.waves))}/${HUD.waves}</b> · 마을 <b>${nv}</b> · 남은 적 <b>${ne}</b> · 금화 <b>${HUD.purse}</b>`;
+    const defense = HUD.mode !== 'offense' && HUD.mode !== 'raze';
+    const wave = Math.max(1, Math.min(HUD.wave + 1, HUD.waves));
+    const stage = defense ? `웨이브 ${wave}/${HUD.waves}` : HUD.mode === 'raze' ? '습격' : '원흉 치기';
+    $('mission').innerHTML = `<strong>${mi.name}</strong><span>${HUD.day}/${HUD.days}일</span>`;
+    $('cnt').innerHTML = `<div><b>${stage}</b><span class="enemies">${HUD.mode === 'raze' ? '저항' : '남은 적'} <b>${ne}</b></span></div>
+      <div>${defense ? `<span>주민 <b>${nv}</b>명</span>` : ''}<span class="purse">금화 <b>${HUD.purse}</b></span></div>`;
     [...barEl.children].forEach((b, k) => b.classList.toggle('poor', HUD.mana < BOARD.costs[BOARD.order[k]]));
   }
 }
@@ -867,6 +878,7 @@ $('go').onclick = () => { audioOn(); show('intro', false); setViewPause(false); 
 $('rebuild').onclick = () => { show('intro', false); viewPause = false; cmd({ cmd: 'to_map' }); };
 // 비선형 진행(PROGRESSION.md): 장소 · 의뢰 · 일 · 파는 것은 데이터 그대로 읽는다(엔진은 진행 상태만 보낸다)
 const CT = first.content, PLACES = Object.fromEntries(CT.places.places.map((p) => [p.id, p])), REQS = Object.fromEntries(CT.requests.requests.map((r) => [r.id, r])), ACTS = CT.actions.actions;
+const points = projectPlaces(PLACES);
 const SLOTN = { morning: '오전', afternoon: '오후', evening: '저녁', night: '밤' }, SLOTS_ = CT.progress.clock.slots;
 const RESULTN = { full: '완전히 해냄', held: '지켜냄', done: '해냄', razed: '부숨', failed: '실패', abandoned: '버림' };
 const clockText = (k) => `${k.day}일째 ${SLOTN[k.name] || k.name}`;
@@ -1053,7 +1065,7 @@ function placeCart() {
 }
 function updLobby(dt) {
   if (!trip || !lob.cart || !player) return;
-  if (trip.paused) dt = 0;
+  if (trip.paused || trip.pending || !$('sett').classList.contains('hide')) return;
   lob.t += dt;
   lob.x += lob.dir * 1.1 * dt; lob.walk += dt; lob.speed = 1; lob.anchor = lob.x;
   lobbyWrap();
@@ -1092,7 +1104,7 @@ function mapCamera() {
   const shift = wide ? w * .195 : 0;
   cam.left = -w / 2 + shift; cam.right = w / 2 + shift; cam.bottom = -h / 2; cam.top = h / 2;
   cam.updateProjectionMatrix();
-  if (trip) camT.set(lob.x - .85, wide ? .85 : -.16, LZ + .2);
+  if (trip) camT.set(lob.x - .85, wide ? .85 : .85 + h * (H < 680 ? .018 : .061), LZ + .2);
   else camT.set(shot.x, wide ? .85 : high ? -1.1 : -.15, shot.z);
   cam.position.set(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt)).multiplyScalar(40).add(camT);
   cam.lookAt(camT); cam.updateMatrixWorld();
@@ -1156,7 +1168,9 @@ function renderMap() {
   $('mgold').textContent = META_.gold;
   $('today').textContent = slotText(nowAt(L.clock)) + (trip ? ' 출발' : '');
   $('place').textContent = trip ? '초원길' : P.name;
+  $('roadmap').hidden = !trip;
   $('motion').hidden = !trip;
+  $('motion').disabled = !!trip?.pending;
   $('motion').textContent = trip?.paused ? '▶' : 'Ⅱ';
   $('motion').setAttribute('aria-label', trip?.paused ? '마차 재생' : '마차 정지');
   $('loadb').hidden = !!trip;
@@ -1170,7 +1184,8 @@ function renderMap() {
   const rep = `명성 ${L.rep.fame} · 악명 ${L.rep.infamy}`;
   let card;
   if (trip) {
-    card = ['이동 중', P.name + ' 출발', PLACES[trip.to].name + ' 가는 길', `${trip.cost}칸 이동 · ${slotText(nowAt(L.clock) + trip.cost)} 도착`, '도착하면 세계 시계가 진행됩니다.', '도착하기'];
+    card = [trip.paused ? '이동 일시 정지' : '이동 중', P.name + ' 출발', PLACES[trip.to].name + ' 가는 길',
+      `${trip.cost}칸 이동 · ${slotText(trip.arrival)} 도착`, trip.offers.length ? `의뢰 수락 시 ${slotText(trip.start)} 시작` : '도착하면 세계 시계가 진행됩니다.', trip.pending ? '도착 중' : '바로 도착'];
   } else if (saved) {
     card = ['진행 중인 의뢰', '', saved.name, savedText(saved), rep, '이어하기'];
   } else if (selM) {
@@ -1182,7 +1197,7 @@ function renderMap() {
     const school = P.kind === 'school';
     card = [school ? '마법 학교' : '상점', '', school ? '마법 수업' : '오늘의 진열대',
       school ? `수업 ${L.offers.teach.length}개 · 수업마다 시간이 흐릅니다.` : `상품 ${L.offers.sell.length}개 · 장비와 마법서, 룬과 젬`, rep, school ? '수업 보기' : '상점 열기'];
-  } else card = ['마을 소식', '', '지금은 의뢰가 없어요', '다른 마을의 의뢰를 살펴보세요.', rep, '이동하기'];
+  } else card = ['마을 소식', '', '지금은 의뢰가 없어요', '다른 마을의 의뢰를 살펴보세요.', rep, '세계지도 열기'];
   ['category', 'expires', 'subject', 'summary', 'schedule', 'primary'].forEach((id, i) => { $(id).textContent = card[i]; });
   $('primary').disabled = !!trip?.pending;
   if (!$('travel').classList.contains('hide')) renderTravel();
@@ -1195,8 +1210,7 @@ $('cycle').onclick = () => {
 $('primary').onclick = () => {
   audioOn();
   if (trip) {
-    if (trip.pending) return;
-    trip.pending = true; $('primary').disabled = true; cmd({ cmd: 'travel', to: trip.to });
+    arrive();
   } else if (META_.saved) cmd({ cmd: 'resume' });
   else if (selM) { sfx('summon'); cmd({ cmd: 'accept', id: selM }); }
   else if (META_.lobby.offers) { renderTown(); show('town', true); }
@@ -1365,16 +1379,60 @@ $('tomap').onclick = () => cmd({ cmd: 'to_map' });
 $('buildhud').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b || !RUN) return; const k = b.dataset.k; if (k[0] === 'r') { const R_ = RELICS[k.slice(1)]; toast(`${R_.name}: ${R_.desc}`); } else if (k[0] === 'p') { const q = BOARD.pieces.find((q) => 'p' + q.uid === k); if (q) toast(pcName(q)); } else if (k[0] === 's') { const id = BOARD.slots[k.slice(1)]; if (id) toast(SPELLS[id].name + ' ' + pathText(id)); } });
 
 /* ---------- 로비: 이동 · 상점 마을 · 학교 ---------- */
+let destination = null;
 function renderTravel() {
-  const L = META_.lobby; $('travc').textContent = clockText(L.clock);
-  $('travlist').innerHTML = L.open.filter((id) => id !== L.at).map((id) => { const P = PLACES[id], n = L.travel[id], has = L.req.incoming.some((x) => REQS[x.id].place === id); return `<div class="row2"><div><b>${P.name}</b><small>${{ village: '마을', shop: '상점', school: '학교' }[P.kind] || P.kind}${has ? ' · 의뢰 있음' : ''}</small></div><button data-go="${id}">${n}칸</button></div>`; }).join('') || '<p class="sinfo">갈 수 있는 곳이 아직 없어요</p>';
+  const L = META_.lobby, here = PLACES[L.at];
+  const route = itinerary(L, destination, REQS, SLOTS_.length);
+  $('travc').textContent = here.name + ' · ' + clockText(L.clock);
+  $('travlist').innerHTML = atlas(PLACES, points, L, route?.to);
+  $('depart').disabled = !route;
+  if (!route) {
+    $('routeinfo').textContent = L.open.length > 1 ? '지도에서 목적지를 선택하세요.' : '첫 의뢰를 마치면 다른 지역으로 갈 수 있어요.';
+    return;
+  }
+  const p = PLACES[route.to], offers = route.offers.map(o => REQS[o.id].name).join(' · ');
+  const note = offers ? `${offers} · 수락 시 ${slotText(route.start)} 시작` : route.expired ? '도착 전에 현재 의뢰 마감' :
+    ({ shop: '장비와 마법서, 룬과 젬 구입', school: '마법 수업' }[p.kind] || '현재 의뢰 없음');
+  $('routeinfo').innerHTML = `<div><strong>${p.name}</strong><b>이동 ${route.cost}칸</b></div>
+    <p>${slotText(nowAt(L.clock))} 출발　→　${slotText(route.arrival)} 도착</p><small>${note}</small>`;
 }
-$('travb').onclick = () => { audioOn(); renderTravel(); show('travel', true); };
-$('travx').onclick = () => show('travel', false);
-$('travlist').addEventListener('click', (e) => { const b = e.target.closest('button[data-go]'); if (!b) return;
-  const to = b.dataset.go;
-  trip = { to, cost: META_.lobby.travel[to], paused: reduced, pending: false };
-  show('travel', false); roadWorld(); renderMap(); sfx('cast'); });
+$('travb').onclick = () => {
+  if (trip || META_.saved) return;
+  audioOn();
+  const L = META_.lobby, routes = L.open.map(to => itinerary(L, to, REQS, SLOTS_.length)).filter(Boolean);
+  destination = (routes.find(r => r.offers.length) || routes[0])?.to;
+  renderTravel(); show('travel', true);
+};
+$('travx').onclick = () => { show('travel', false); $('travb').focus(); };
+function selectPlace(e) {
+  const pin = e.target.closest('[data-go]');
+  if (!pin || (e.type === 'keydown' && !['Enter', ' '].includes(e.key))) return;
+  e.preventDefault(); destination = pin.dataset.go; renderTravel();
+  if (e.type === 'keydown') $('travlist').querySelector('[aria-pressed=true]')?.focus();
+}
+$('travlist').addEventListener('click', selectPlace);
+$('travlist').addEventListener('keydown', selectPlace);
+$('depart').onclick = () => {
+  const L = META_.lobby, route = itinerary(L, destination, REQS, SLOTS_.length);
+  if (trip || !route || META_.saved || SCREEN.name !== 'map') return;
+  show('travel', false);
+  trip = { ...route, paused: reduced, pending: false, elapsed: 0, duration: 2200 + route.cost * 1500 };
+  $('roadmap').innerHTML = atlas(PLACES, points, L, route.to, true);
+  roadWorld(); renderMap(); sfx('cast');
+  trip.draw = trackRoute($('roadmap')); trip.draw(0);
+};
+function arrive() {
+  if (!trip || trip.pending) return;
+  trip.pending = true; trip.draw(1); renderMap();
+  cmd({ cmd: 'travel', to: trip.to });
+}
+function advanceTrip(ms) {
+  if (!trip || trip.pending || trip.paused || document.hidden || !$('sett').classList.contains('hide')) return;
+  trip.elapsed += Math.min(250, ms);
+  const fraction = Math.min(1, trip.elapsed / trip.duration);
+  trip.draw(fraction);
+  if (fraction === 1) arrive();
+}
 const TYPEN = { gem: '젬', rune: '룬', book: '마법서', equip: '장비' };
 function sellName(o) { if (o.type === 'gem') return GEMS[o.key] ? GEMS[o.key].name : o.key; if (o.type === 'rune') return RUNES[o.key] ? RUNES[o.key].name : o.key; if (o.type === 'book') return `${SPELLS[o.key].name} 마법서`; return EQUIPS[o.key] ? EQUIPS[o.key].name : o.key; }
 function renderTown() {
@@ -1396,10 +1454,13 @@ function renderPlan() {
   $('pdate').textContent = `${PLACES[Q.place].name} · ${slotText(now)} · ${a.deadline}일 밤까지`;
   const g = v.grown, d = v.damage, net = id => Math.max(0, (g[id] || 0) - (d[id] || 0));
   const folk = CT.progress.folk + (g.folk || 0) - (d.folk || 0);
-  $('pinfo').innerHTML = `<div><span>마을 예산 <b>${v.budget}</b></span><span>신뢰 ${v.trust}</span><span>금화 ${S.gold}</span></div>
-    <div><span>주민 ${folk}명</span><span>목책 ${net('wall')}</span><span>파수 ${net('watch')}</span></div>`;
+  const stats = [['마을 예산', v.budget], ['신뢰', v.trust], ['금화', S.gold], ['주민', folk + '명'], ['목책', net('wall')], ['파수', net('watch')]];
+  $('pinfo').innerHTML = stats.map(([label, value]) => `<span>${label}<b>${value}</b></span>`).join('');
   const atk = new Set(P.attacks || []);
-  $('pnote').innerHTML = `<span>${!P.attacks ? '공격 시각 미상' : atk.size ? '공격 예정 ' + slotText(P.attacks[0]) : '남은 공격 없음'}</span><small>${P.news ? '소식 수신 가능' : '소식 수신 불가'}</small>`;
+  const forecast = !P.attacks ? '시각 미상' : atk.size ? slotText(P.attacks[0]) : '없음';
+  $('pnote').innerHTML = Q.goal === 'raze' ? '<div>의뢰 목표<b>목표물 파괴</b></div>' :
+    `<div>다음 공격<b>${forecast}</b><small>${!P.attacks ? '탐색하거나 파수를 세우세요' : Q.tell ? '의뢰인이 알려 준 시각' : '확인한 공격 정보'}</small></div>
+    <div>외출 중 소식<b>${P.news ? '수신 가능' : '수신 불가'}</b><small>${P.news ? '공격 시 귀환 선택 가능' : '자리를 비우면 마을이 방어'}</small></div>`;
   $('pslots').innerHTML = P.plan.map((c, k) => {
     const at = now + k, attack = atk.has(at), late = Math.floor(at / SLOTS_.length) >= a.deadline;
     if (late) return '';
@@ -1410,23 +1471,41 @@ function renderPlan() {
       const title = slotText(at) + ' ' + (who === 'wiz' ? '마법사' : '마을') + ' ' + (A?.name || '일 추가');
       return `<button data-at="${at}" data-who="${who}" aria-label="${title}" class="${A ? 'filled' : 'blank'}${both ? ' both' : ''}">${A?.name || '＋'}${note ? '<small>' + note + '</small>' : ''}</button>`;
     };
-    return `<div class="time-row${k === 0 ? ' now' : ''}${attack ? ' attack' : ''}"><span>${slotText(at)}<small>${attack ? '공격' : k ? '' : '지금'}</small></span>${cell('wiz')}${both ? '' : cell('town')}</div>`;
+    return `<div class="time-row${k === 0 ? ' now' : ''}${attack ? ' attack' : ''}"><span><strong>${slotText(at)}</strong><small>${attack ? '공격' : k ? '' : '지금'}</small></span>${cell('wiz')}${both ? '' : cell('town')}</div>`;
   }).join('');
-  const current = P.plan[0], names = [...new Set([actOf(current.wiz)?.name, actOf(current.town)?.name].filter(Boolean))];
-  $('pnow').textContent = names.length ? '지금  ' + names.join(' + ') : '빈칸을 눌러 일을 정하거나 그대로 진행하세요.';
+  const current = P.plan[0], actions = [...new Set([actOf(current.wiz), actOf(current.town)].filter(Boolean))];
+  $('pnow').innerHTML = `<strong>${SLOTN[P.clock.name]} 일정</strong>` + (actions.length
+    ? actions.map(A => `<div><b>${A.name}</b> ${A.desc}</div>`).join('')
+    : '<div>＋를 눌러 일을 정하세요. 빈칸은 그대로 넘길 수 있어요.</div>');
   $('pnext').innerHTML = `${SLOTN[P.clock.name]} 진행<small>${slotText(now)} → ${slotText(now + 1)}</small>`;
   $('picker').hidden = !planSel;
   if (!planSel) return;
   const { at, who } = planSel, wiz = who === 'wiz', chosen = actOf(P.plan[at - now]?.[who]);
   $('pwhen').textContent = slotText(at) + ' · ' + (wiz ? '마법사' : '마을') + ` · 금화 ${S.gold} / 예산 ${v.budget}`;
   if (chosen) {
-    $('pacts').innerHTML = `<p><b>${chosen.name}</b><br>${chosen.desc}</p><p>취소하면 연결된 일정도 지워지며 사용한 비용은 돌아오지 않습니다.</p><button data-remove>일정 취소</button>`;
+    const c = chosen.cost || {}, refund = [c.budget && `마을 예산 ${c.budget}`, c.gold && `금화 ${c.gold}`].filter(Boolean).join(' · ');
+    let first = at - now;
+    while (first > 0 && !P.plan[first][who].first && P.plan[first - 1][who]?.id === chosen.id) first--;
+    const started = !P.plan[first][who].first;
+    $('pacts').innerHTML = `<p><b>${chosen.name}</b><br>${chosen.desc}</p>` + (started ? '<p>이미 시작한 일정입니다.</p>' :
+      `<p>${chosen.span > 1 || chosen.slots === 'both' ? '연결된 칸을 함께 비웁니다. ' : ''}${refund ? refund + ' 반환' : ''}</p><button data-remove>일정 취소</button>`);
     return;
   }
-  $('pacts').innerHTML = ACTS.filter(A => (A.slots === who || A.slots === 'both') && (!Q.opens || Q.opens.includes(A.id))).map(A => {
+  const allowed = A => {
+    if (A.slots !== who && A.slots !== 'both') return false;
+    if (Q.opens && !Q.opens.includes(A.id)) return false;
+    if (A.effect.some(e => e.kind === 'raze') && Q.goal !== 'raze') return false;
+    if (A.effect.some(e => e.kind === 'strike_root') && !Q.ends.some(e => e.on === 'root')) return false;
+    return true;
+  };
+  $('pacts').innerHTML = ACTS.filter(allowed).map(A => {
     const c = A.cost || {}, cost = [c.gold && '금화 ' + c.gold, c.budget && '예산 ' + c.budget, A.span + '칸', A.slots === 'both' && '함께'].filter(Boolean).join(' · ');
-    const disabled = c.gold > S.gold || c.budget > v.budget;
-    return `<button data-act="${A.id}" ${disabled ? 'disabled' : ''}><b>${A.name}</b> · ${cost}<small>${A.desc}</small></button>`;
+    const need = A.slots === 'both' ? ['wiz', 'town'] : [A.slots];
+    const busy = P.plan.slice(at - now, at - now + A.span).some(cell => need.some(w => cell[w]));
+    const reason = at + A.span > a.deadline * SLOTS_.length ? '기한 초과' : busy ? '다른 일정과 겹침' :
+      c.gold > S.gold ? '금화 부족' : c.budget > v.budget ? '예산 부족' : '';
+    const disabled = !!reason;
+    return `<button data-act="${A.id}" ${disabled ? 'disabled' : ''}><b>${A.name}</b> · ${cost}<small>${reason || A.desc}</small></button>`;
   }).join('') || '<p>이 의뢰에서 맡길 수 있는 일이 없어요.</p>';
 }
 $('pslots').addEventListener('click', e => {
@@ -1457,7 +1536,7 @@ $('ch-stay').onclick = () => cmd({ cmd: 'choose', back: false });
 
 /* ---------- 엔진 메시지 적용 ---------- */
 const SIDE = { n: '북', e: '동', s: '남', w: '서' };
-const CANT = { no_target: '이 의뢰에는 부술 목표물이 없어요', closed: '이 의뢰에서는 아직 못 하는 일이에요', no_root: '이 의뢰에는 칠 원흉이 없어요', cond: '신뢰가 더 있어야 해요', gold: '금화가 모자라요', budget: '마을 예산이 모자라요', busy: '그 칸은 이미 찼어요', past: '지난 칸이에요' };
+const CANT = { deadline: '의뢰 기한 안에 끝낼 수 없어요', no_target: '이 의뢰에는 부술 목표물이 없어요', closed: '이 의뢰에서는 아직 못 하는 일이에요', no_root: '이 의뢰에는 칠 원흉이 없어요', cond: '신뢰가 더 있어야 해요', gold: '금화가 모자라요', budget: '마을 예산이 모자라요', busy: '그 칸은 이미 찼어요', past: '지난 칸이에요' };
 const NOTICE = {
   no_mana: () => '마나가 모자라요', too_far: () => '너무 멀어요', cant_go: () => '거기로는 못 가요', no_fit: () => '그 자리에는 안 들어가요', no_room: () => '돌리면 자리가 모자라요',
   night: (e) => `${e.day}일째 밤${e.boss ? ' · 우두머리가 온다' : ''}`, wave: (e) => `웨이브 ${e.n} · ${SIDE[e.from]}쪽 숲에서 온다`, boss: (e) => `우두머리 등장: ${ENEMIES[e.kind].name}`,
@@ -1578,7 +1657,7 @@ function onEvent(ev) {
     case 'summon': pixFx(fxPoof, ev.x, ev.z, { palette: POOF_H }); sfx('summon'); break;
     case 'vanish': pixFx(fxPoof, ev.x, ev.z); break;
     case 'notice':
-      if (ev.id === 'cant_go' && trip) { trip = null; cmd({ cmd: 'full' }); }
+      if (ev.id === 'cant_go' && trip) { trip = null; $('roadmap').hidden = true; cmd({ cmd: 'full' }); }
       if (NOTICE[ev.id]) toast(NOTICE[ev.id](ev)); break;
     case 'blame': toast([ev.saved ? `살린 마을 사람 ${ev.saved}` : '', ev.houses ? `마법에 탄 집 ${ev.houses}` : '', ev.people ? `마법에 쓰러진 사람 ${ev.people}` : ''].filter(Boolean).join(' · ')); break;
     case 'merged': if (player) flt(player.x, player.z, 2, '합치기!', '#ffd27a', 1.5); break;
@@ -1641,10 +1720,11 @@ function drain() {
   }
 }
 function frame(now) {
-  if (!hold) requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!hold) requestAnimationFrame(frame);
+  const ms = Math.max(0, now - last), dt = Math.min(.05, ms / 1000); last = now;
   drain();
   let sdt = 0; if (fighting() && inRun()) { input(); sdt = dt * TS; estTick += dt * 60 * TS; if (estTick > lastTick + 2) estTick = lastTick + 2; }
-  animate(sdt); updLobby(dt); updHud(dt);
+  animate(sdt); advanceTrip(ms); updLobby(dt); updHud(dt);
   if (player) { camT.x += (player.x + camBias.x - camT.x) * Math.min(1, dt * 6); camT.z += (player.z + camBias.z - camT.z) * Math.min(1, dt * 6); }
   cam.position.copy(camT).add(camOff); if (shakeT > 0 && sdt > 0) { shakeT -= sdt; const a = shakeA * shakeT / .3; cam.position.x += (R() - .5) * a; cam.position.y += (R() - .5) * a; cam.position.z += (R() - .5) * a; } else if (shakeT <= 0) shakeA = 0; cam.lookAt(camT);
   if (SCREEN.name === 'map') mapCamera();

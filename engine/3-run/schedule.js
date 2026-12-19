@@ -13,12 +13,14 @@ export function assign(C, P, now, at, id) {
   for (let i = at; i < at + A.span; i++) { const x = { id, first: i === at }; for (const w of need) cell(P, i)[w] = x; } // 둘 다 쓰는 일은 한 칸의 두 슬롯이 같은 객체
   return null;
 }
-export function unassign(C, P, at, who) {
+export function unassign(C, P, now, at, who) {
+  if (!Number.isInteger(at) || at < now || !['wiz', 'town'].includes(who)) return false;
   const c = P.cells[at]; if (!c || !c[who]) return false;
   const id = c[who].id, A = C.PROG.ACTIONS[id], need = A.slots === 'both' ? ['wiz', 'town'] : [A.slots];
   let s = at; while (s > 0 && P.cells[s - 1] && P.cells[s - 1][who] && P.cells[s - 1][who].id === id && !P.cells[s][who].first) s--;
+  if (s < now || !P.cells[s][who].first) return false;
   for (let i = s; i < s + A.span; i++) for (const w of need) if (P.cells[i] && P.cells[i][w] && P.cells[i][w].id === id) P.cells[i][w] = null;
-  return true;
+  return A.cost;
 }
 /** 마법사가 이 칸에 마을 밖에 있나(마을 밖에서 하는 일 — 탐색 · 원흉 치기) */
 export const AWAY = ['scout', 'strike_root', 'raze'];
