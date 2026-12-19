@@ -2,6 +2,8 @@
 
 2026-12-19 논의에서 정한 것을 모았다. [C읽음] · [C제안]은 제안대로 먼저 구현하고 확장하며 고친다(§11). GAMELOOP.md(12-18)의 런 구조 가운데 여러 결정을 이 문서가 바꾼다(§9).
 
+- **구현 상태(2026-12-19):** 1단계 — 진행 데이터(data/places · requests · actions · offers · knowledge · progress.json)와 JS 진행 모듈(engine/3-run의 worldclock · reputation · places · villages · requests · progress)을 지었다. 아직 게임 흐름(game.js)과 뷰에 잇지 않았고 Rust 엔진에도 없다. 다음: 2단계(하루 네 칸 · 슬롯 · 일 · 마을 혼자 싸움).
+
 줄 끝 표시는 출처다.
 
 - [정함] 수환님이 정한 것

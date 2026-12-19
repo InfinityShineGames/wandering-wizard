@@ -1,0 +1,14 @@
+{
+ "_doc": "지도 위 장소(PROGRESSION.md §3 · §9.1). kind: village(의뢰를 내는 마을) | shop(상점 마을) | school(학교). pos는 지도 좌표(이동 칸 = ceil(거리 / progress.travel.per_slot)). open은 열리는 조건 식(fame · infamy · tut — tut은 튜토리얼을 끝냈으면 1). 한 번 열리면 계속 열려 있다. tutorial: 처음 마법사가 있는 곳이자 튜토리얼 의뢰의 마을",
+ "start": "oak",
+ "places": [
+  { "id": "oak", "name": "참나무 마을", "kind": "village", "look": "oak", "pos": [0, 0], "open": "1" },
+  { "id": "reed", "name": "갈대 마을", "kind": "village", "look": "reed", "pos": [12, -6], "open": "tut" },
+  { "id": "bridge", "name": "돌다리 마을", "kind": "village", "look": "bridge", "pos": [-10, -10], "open": "tut" },
+  { "id": "mushroom", "name": "버섯 마을", "kind": "village", "look": "mushroom", "pos": [4, -18], "open": "tut" },
+  { "id": "market", "name": "상점 마을", "kind": "shop", "look": "bridge", "pos": [-4, -6], "open": "tut" },
+  { "id": "school", "name": "마법 학교", "kind": "school", "look": "fog", "pos": [8, -26], "open": "tut" },
+  { "id": "fog", "name": "안개 마을", "kind": "village", "look": "fog", "pos": [-16, -26], "open": "fame >= 30 || infamy >= 15" },
+  { "id": "frost", "name": "서리 마을", "kind": "village", "look": "frost", "pos": [0, -40], "open": "fame >= 60" }
+ ]
+}

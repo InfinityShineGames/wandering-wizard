@@ -1,0 +1,12 @@
+{
+ "_doc": "시간 슬롯에 넣는 일(PROGRESSION.md §6 · §9.1). slots: wiz(마법사 슬롯) | town(마을 슬롯) | both(둘 다), span: 드는 칸 수, cost: {gold(마법사 돈), budget(마을 예산)}, cond: 할 수 있는 조건(trust · fame · infamy), effect: [{kind, value}] — kind는 코드의 틀(train_self · scout · train_folk · fortify · read_book · watch · rest), value는 식(trust · lv)",
+ "actions": [
+  { "id": "train_self", "name": "스스로 훈련", "slots": "wiz", "span": 1, "cost": {}, "cond": "1", "effect": [{ "kind": "train_self", "value": "1" }] },
+  { "id": "scout", "name": "탐색", "slots": "wiz", "span": 1, "cost": {}, "cond": "1", "effect": [{ "kind": "scout", "value": "1" }] },
+  { "id": "train_folk", "name": "마을 사람 훈련시키기", "slots": "both", "span": 1, "cost": { "budget": 5 }, "cond": "1", "effect": [{ "kind": "train_folk", "value": "1" }] },
+  { "id": "fortify", "name": "목책 보강", "slots": "town", "span": 1, "cost": { "budget": 8 }, "cond": "1", "effect": [{ "kind": "fortify", "value": "1" }] },
+  { "id": "watch", "name": "파수꾼 세우기", "slots": "town", "span": 1, "cost": { "budget": 4 }, "cond": "trust >= 10", "effect": [{ "kind": "watch", "value": "1" }] },
+  { "id": "read_book", "name": "마법서 읽기", "slots": "wiz", "span": 1, "cost": {}, "cond": "1", "effect": [{ "kind": "read_book", "value": "1" }] },
+  { "id": "rest", "name": "쉬기", "slots": "wiz", "span": 1, "cost": {}, "cond": "1", "effect": [{ "kind": "rest", "value": "1" }] }
+ ]
+}

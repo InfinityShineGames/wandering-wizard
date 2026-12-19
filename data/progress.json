@@ -1,0 +1,22 @@
+{
+ "_doc": "진행 수치(PROGRESSION.md). clock.slots: 하루의 칸 이름, travel.per_slot: 이동 한 칸에 가는 지도 거리, rep: 일이 생겼을 때 명성 · 악명에 더하는 값(일 이름 → {fame, infamy}), results: 의뢰 결과 이름 → {fame, infamy, trust, ok(성공인가)}, trust: 그 마을에서 생긴 일 → 신뢰도 변화, budget: 마을 예산 식(trust), spells: 마법서 배움 칸(learn)과 숙련(책 상한 book_cap, 마법서 한 번 읽을 때 오르는 숙련 book_step)",
+ "clock": { "slots": ["morning", "afternoon", "evening", "night"] },
+ "travel": { "per_slot": 10 },
+ "rep": {
+  "villager_saved": { "fame": 1, "infamy": 0 },
+  "house_burned": { "fame": 0, "infamy": 3 },
+  "wall_broken": { "fame": 0, "infamy": 1 },
+  "person_down": { "fame": 0, "infamy": 5 },
+  "abandon": { "fame": -8, "infamy": 0 }
+ },
+ "results": {
+  "full": { "fame": 12, "infamy": 0, "trust": 12, "ok": 1 },
+  "held": { "fame": 6, "infamy": 0, "trust": 6, "ok": 1 },
+  "done": { "fame": 8, "infamy": 0, "trust": 8, "ok": 1 },
+  "failed": { "fame": -4, "infamy": 0, "trust": -6, "ok": 0 },
+  "abandoned": { "fame": -8, "infamy": 0, "trust": -10, "ok": 0 }
+ },
+ "trust": { "harm_house": -3, "harm_person": -8 },
+ "budget": "20 + trust * 2",
+ "spells": { "learn": 1, "book_cap": 3, "book_step": 1 }
+}
