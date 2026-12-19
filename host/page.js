@@ -33,7 +33,7 @@ export async function boot() {
   };
   engineEnd.onMessage((m) => {
     if (m.t === 'control') { if (m.first) { first = true; down = m.down || m.aim; downMode = m.mode; downArmed = m.armed; } ctl = m; return; }
-    if (m.t === 'command') { if (m.cmd === 'hello' || m.cmd === 'full') { send(game.full()); return; } game.command(m); flush(false); }
+    if (m.t === 'command') { if (m.cmd === 'hello' || m.cmd === 'full') { send({ ...game.full(), hasSave: Object.keys(loadMeta()).length > 0 }); return; } game.command(m); flush(false); }
   });
   // 틀(실행 장치): 한 프레임의 dt는 0.05초까지(멈췄다 돌아온 탭), 흐르는데 6프레임 동안 안 보냈으면 tick을 보낸다
   const frame = (now) => {

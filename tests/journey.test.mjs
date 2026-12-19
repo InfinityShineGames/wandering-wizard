@@ -95,3 +95,18 @@ test('마을 전용 일정은 다른 마을에서 거절되고 해당 마을에�
     else assert.ok(g.full().screen.prog.attacks.length);
   }
 });
+
+test('처음부터는 확인한 경우에만 의뢰와 영구 진행을 함께 초기화한다', () => {
+  const g = createGame(DATA, {seed:5,meta:{gold:300}});
+  accept(g);
+  g.command({cmd:'to_map'});
+  g.command({cmd:'new_game'});
+  assert.ok(g.full().meta.saved);
+  assert.equal(g.state.meta.gold,300);
+  g.command({cmd:'new_game',confirm:true});
+  assert.deepEqual(g.takeRunSave(),{clear:true});
+  assert.deepEqual(g.takeSave(),JSON.parse(JSON.stringify(createGame(DATA).state.meta)));
+  g.command({cmd:'resume'});
+  assert.equal(g.full().screen.name,'map');
+  assert.ok(accept(g));
+});

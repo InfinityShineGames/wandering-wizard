@@ -172,7 +172,14 @@ function journeyCases() {
   return cases;
 }
 
-const SCENES = [...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
+function restart({ run }) {
+  run(cmd({cmd:'visit'}));
+  run(cmd({cmd:'accept',id:data.requests.requests.find(q=>q.tutorial).id}));
+  for (const action of ['to_map', 'resume', 'to_map', 'new_game']) run(cmd({cmd:action}));
+  run(cmd({cmd:'new_game',confirm:true}));
+  run(cmd({cmd:'resume'}));
+}
+const SCENES = [{ name: 'restart', seed: 7, meta: META2, script: restart }, ...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
 const result = { _why: `${WHY} — node ${process.versions.node}`, scenes: [] };
 const dumps = [];
 for (const sc of SCENES) {

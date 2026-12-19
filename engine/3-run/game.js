@@ -31,9 +31,12 @@ import { offerList, takeOffer, boardPlace, boardRotate, boardLift, boardSell, sh
 
 /** data: data/*.json(파일 이름 → JSON), opts: {seed, meta(저장된 판 밖 값), run(저장된 판 — docs/SAVE.md)} */
 export function createGame(data, opts = {}) {
-  const C = build(data);
+  return makeApi(initialState(data, build(data), opts));
+}
+
+function initialState(data, C, opts) {
   const G = {
-    C, data, rand: new Rand(opts.seed ?? 1), E: createEvents(), grid: createGrid(C.WORLD.materials), A: createActors(), M: createMissiles(), path: createPath(),
+    C, data, seed: opts.seed, rand: new Rand(opts.seed ?? 1), E: createEvents(), grid: createGrid(C.WORLD.materials), A: createActors(), M: createMissiles(), path: createPath(),
     player: null, ctl: createControl(), meta: normalizeMeta(C, opts.meta), run: null, inRun: false, board: null, relics: createRelics(), score: createScore(),
     wiz: createWiz(C.START), later: [], unit: { wizMaxHp: C.START.maxHp, townMul: C.START.townMul, enemyHpMul: 1, lv: 1 }, world: { kind: 'none', seq: 0 }, // 판 밖: 강화 0의 값, 배율 1, 단계 1(틀)
     dirty: { world: true, screen: true, board: true, meta: true }, timers: [], userPause: false, wizDown: 0, saveDirty: false, tick: 0, departing: null,
@@ -41,7 +44,7 @@ export function createGame(data, opts = {}) {
     runSerial: 0, runDirty: false, saved: validSave(opts.run) ? opts.run : null, savedOut: opts.run && !validSave(opts.run) ? 'clear' : null,
   };
   ensureProgress(G);
-  return makeApi(G);
+  return G;
 }
 
 function step(G, dt) {
@@ -102,6 +105,15 @@ function makeApi(G) {
   const inPhase = (ph) => G.run && G.run.phase === ph;
   const COMMANDS = {
     pause: (c) => { G.userPause = !!c.on; },
+    new_game: (c) => {
+      if (c.confirm !== true) return;
+      const seq = G.world.seq;
+      Object.assign(G, initialState(G.data, G.C, { seed: G.seed }));
+      G.world.seq = seq;
+      G.savedOut = 'clear';
+      G.saveDirty = true;
+      newWorld(G, 'village');
+    },
     visit: () => {
       if (G.run || G.world.kind !== 'none') return;
       previewVillage(G);

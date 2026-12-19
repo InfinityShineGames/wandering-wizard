@@ -91,6 +91,8 @@ pub enum RunSaveOut {
 /// 엔진 — 규칙의 상태와 진행(JS `createGame`의 `G`와 그 입구 함수들).
 #[derive(Debug)]
 pub struct Game {
+    /// 처음부터 시작할 때 다시 쓸 최초 난수 씨앗.
+    seed: u32,
     /// 규칙의 상태(2층).
     pub(crate) st: State<RunEv>,
     /// 내용 데이터 글자를 읽은 JSON(파일 이름 차례 — full 메시지의 `content`).
@@ -159,8 +161,14 @@ impl Game {
             let v = file(f).and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
             data.set(f, v);
         }
+        Ok(Self::initial(c, data, seed, meta, run))
+    }
+
+    /// 첫 실행과 새 게임이 공유하는 초기 상태.
+    fn initial(c: Rc<Content>, data: Keyed<Value>, seed: u32, meta: Option<&Value>, run: Option<&Value>) -> Game {
         let meta = Meta::normalize(&c, meta);
         let mut g = Game {
+            seed,
             st: State::new(c, seed),
             data,
             meta,
@@ -183,7 +191,7 @@ impl Game {
                 g.saved_out = Some(RunSaveOut::Clear);
             }
         }
-        Ok(g)
+        g
     }
 
     /// 사건 하나를 더한다.
@@ -206,6 +214,17 @@ impl Game {
         let Some(cmd) = text(c, "cmd") else { return false };
         match cmd {
             "pause" => self.user_pause = truthy(c.get("on")),
+            "new_game" => {
+                if c["confirm"] != true {
+                    return true;
+                }
+                let seq = self.world.seq;
+                *self = Self::initial(self.st.g.c.clone(), std::mem::take(&mut self.data), self.seed, None, None);
+                self.world.seq = seq;
+                self.saved_out = Some(RunSaveOut::Clear);
+                self.save_dirty = true;
+                new_world(self, WorldKind::Village);
+            }
             "visit" => {
                 if self.run.is_some() || self.world.kind != "none" {
                     return true;

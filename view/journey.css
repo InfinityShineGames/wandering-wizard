@@ -243,3 +243,32 @@
 #map #site-pin { white-space:nowrap }
 #map #site-pin.below { transform:translate(-50%,0) }
 #site-pin.below::after { top:auto; bottom:100%; border-top-color:transparent; border-bottom-color:#fada91 }
+
+/* 첫 장면은 실제 마을을 배경으로 쓴다. */
+#game[inert] > :not(canvas):not(style):not(link) { visibility:hidden }
+#title-screen {
+ position:fixed; inset:0; z-index:10000; display:flex; flex-direction:column;
+ align-items:center; justify-content:space-between; text-align:center; color:var(--paper);
+ padding:max(var(--top),10dvh) var(--right) max(var(--bottom),6dvh) var(--left);
+ background:linear-gradient(#092624ec,#102f30ad 24%,#12332726 48%,#092827a6 70%,#061c20f7);
+ font:16px/1.5 var(--sans); overflow:auto; touch-action:pan-y
+}
+#title-screen header { text-shadow:0 3px 0 #122f30,0 4px 20px #071b21 }
+#title-screen header div { color:#ffdf91; font-size:26px; display:flex; align-items:center; justify-content:center; gap:14px }
+#title-screen header div::before,#title-screen header div::after { content:""; width:72px; height:1px; background:linear-gradient(90deg,transparent,#ffdf91) }
+#title-screen header div::after { transform:rotate(180deg) }
+#game-title { font:700 clamp(35px,11vw,72px)/1.4 Galmuri11,sans-serif; margin:0 }
+#start-options,#restart-options { width:min(100%,310px); display:grid; gap:12px }
+#title-screen button { border:1px solid #edd09b; background:#153937f5; color:var(--paper); font:700 18px var(--sans); padding:13px; min-height:54px; border-radius:14px; box-shadow:0 4px 0 #061a1e85 }
+#title-screen button.primary,#restart-cancel { background:var(--paper); color:var(--pine) }
+#title-screen button:disabled { opacity:.55; cursor:default }
+#title-screen button:enabled:active { transform:translateY(2px) }
+#title-screen p { margin:0; font-size:14px; color:#ffe7b6; text-shadow:0 1px 3px #001c1d }
+#restart-options { padding:20px; border-radius:20px; background:#102d2df7 }
+#restart-options h2 { margin:0; font-size:21px }
+#title-screen #restart-confirm { background:#803b31 }
+@media (max-height:560px) {
+ #title-screen { flex-direction:row; justify-content:space-evenly; gap:16px; padding-block:12px }
+ #game-title { font-size:clamp(26px,5vw,46px) }
+ #start-options,#restart-options { width:45%; gap:8px }
+}

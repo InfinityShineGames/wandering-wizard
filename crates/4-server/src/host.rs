@@ -219,7 +219,8 @@ impl<E: Engine, L: Link> Host<E, L> {
             }
             Some("command") => {
                 if m["cmd"] == "hello" || m["cmd"] == "full" {
-                    let f = self.engine.full();
+                    let mut f = self.engine.full();
+                    f["hasSave"] = json!(self.save.as_ref().is_some_and(|s| s.path().is_file()));
                     self.send(&f);
                     return;
                 }

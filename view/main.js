@@ -1802,6 +1802,41 @@ function frame(now) {
 }
 addEventListener('resize', () => { resize(); if (SCREEN.name === 'shop' && !$('shopw').classList.contains('hide')) renderShopW(); }); resize();
 applyFull(first);
+// 시작 화면은 첫 접속 때만 연다. 웹소켓 재연결로 full이 다시 와도 플레이를 가리지 않는다.
+function openTitle() {
+  const title = $('title-screen'), fresh = $('start-new'), resume = $('start-continue');
+  const hasSave = !!(first.hasSave || META_.saved || RUN);
+  const L = META_.lobby;
+  if (RUN) setViewPause(true);
+  fresh.disabled = false;
+  resume.disabled = !hasSave;
+  (hasSave ? resume : fresh).classList.add('primary');
+  const current = RUN && { ...RUN, name: REQS[RUN.mi]?.name, phase: SCREEN.name };
+  const summary = current || META_.saved;
+  $('save-caption').textContent = !hasSave ? '저장된 여정이 없습니다' :
+    summary ? savedText(summary) : PLACES[L.at].name + ' · ' + slotText(nowAt(L.clock));
+
+  function enter(reset) {
+    if (title.hidden) return;
+    audioOn();
+    if (reset) cmd({cmd:'new_game', confirm:true});
+    else if (META_.saved) cmd({cmd:'resume'});
+    if (viewPause) setViewPause(false);
+    title.hidden = true;
+    $('game').inert = false;
+  }
+  function confirmReset(on) {
+    $('start-options').hidden = on;
+    $('restart-options').hidden = !on;
+    (on ? $('restart-cancel') : fresh).focus();
+  }
+  fresh.onclick = () => hasSave ? confirmReset(true) : enter(true);
+  resume.onclick = () => enter(false);
+  $('restart-cancel').onclick = () => confirmReset(false);
+  $('restart-confirm').onclick = () => enter(true);
+  title.onkeydown = e => { if (e.key === 'Escape' && !$('restart-options').hidden) confirmReset(false); };
+}
+openTitle();
 // 시험용: 그리기 루프를 멈추고 볼 프레임만 그린다(CPU를 아낀다)
 if (location.search.includes('debug')) window.__view = { hold(on) { hold = on; if (!on) requestAnimationFrame((t) => { last = t; frame(t); }); }, frame() { frame(performance.now()); }, get screen() { return SCREEN; },
   screenOf(x, z, y = 0) { pv.set(x, y, z).project(cam); return [(pv.x + 1) / 2 * VW, (1 - pv.y) / 2 * VH]; }, get armed() { return armed; } };
