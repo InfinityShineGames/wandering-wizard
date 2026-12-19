@@ -8,7 +8,7 @@ const GOALS = ['guard', 'raze'];
 const END_ON = ['root', 'survive', 'targets'];
 const SLOT_KINDS = ['wiz', 'town', 'both'];
 /** 일 효과의 틀(코드). 새 종류만 코드에 더하고, 새 일은 데이터에 더한다 */
-export const ACTION_EFFECTS = ['train_self', 'scout', 'train_folk', 'fortify', 'read_book', 'watch', 'rest'];
+export const ACTION_EFFECTS = ['train_self', 'scout', 'train_folk', 'fortify', 'read_book', 'watch', 'rest', 'strike_root'];
 const SELL_TYPES = ['rune', 'gem', 'equip', 'book'];
 const GRANTS = ['attack_time', 'news'];
 const FROM = ['action', 'grown', 'relic'];
@@ -37,6 +37,12 @@ export function buildProgress(J, ctx) {
   for (const [k, r] of Object.entries(P.results)) need(`progress.results.${k}`, r, ['fame', 'infamy', 'trust', 'ok']);
   for (const k of ['failed', 'abandoned']) if (!P.results[k]) fail('progress.results', `${k} 결과가 없음`);
   need('progress.spells', P.spells, ['learn', 'book_cap', 'book_step']);
+  need('progress', P, ['attack', 'alone', 'folk']);
+  if (!Array.isArray(P.attack.weights) || P.attack.weights.length !== P.clock.slots.length) fail('progress.attack.weights', '칸 수와 같은 길이여야 함');
+  need('progress.alone', P.alone, ['defense', 'attack', 'lost', 'broken']);
+  const AV = ['power', 'day', 'wall', 'folk', 'watch'];
+  const alone = { defense: expr('progress.alone.defense', P.alone.defense, AV), attack: expr('progress.alone.attack', P.alone.attack, AV),
+    lost: expr('progress.alone.lost', P.alone.lost, ['attack', 'defense']), broken: expr('progress.alone.broken', P.alone.broken, ['attack', 'defense']) };
   const budget = expr('progress.budget', P.budget, ['trust']);
   // 장소
   const PLACES = {};
@@ -105,6 +111,6 @@ export function buildProgress(J, ctx) {
   });
   return {
     START: J.places.start, PLACES, PLACE_ORDER: J.places.places.map((p) => p.id), ACTIONS, REQUESTS, REQUEST_ORDER: order, TUTORIAL: tutorial[0], OFFERS, KNOWLEDGE,
-    SLOTS: [...P.clock.slots], TRAVEL: P.travel.per_slot, REP: P.rep, RESULTS: P.results, TRUST: P.trust, budget: (trust) => budget({ trust }), SPELLS: P.spells,
+    SLOTS: [...P.clock.slots], TRAVEL: P.travel.per_slot, REP: P.rep, RESULTS: P.results, TRUST: P.trust, budget: (trust) => budget({ trust }), SPELLS: P.spells, ATTACK_W: [...P.attack.weights], ALONE: alone, FOLK: P.folk,
   };
 }

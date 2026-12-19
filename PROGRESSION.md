@@ -2,7 +2,7 @@
 
 2026-12-19 논의에서 정한 것을 모았다. [C읽음] · [C제안]은 제안대로 먼저 구현하고 확장하며 고친다(§11). GAMELOOP.md(12-18)의 런 구조 가운데 여러 결정을 이 문서가 바꾼다(§9).
 
-- **구현 상태(2026-12-19):** 1단계 — 진행 데이터(data/places · requests · actions · offers · knowledge · progress.json)와 JS 진행 모듈(engine/3-run의 worldclock · reputation · places · villages · requests · progress)을 지었다. 아직 게임 흐름(game.js)과 뷰에 잇지 않았고 Rust 엔진에도 없다. 다음: 2단계(하루 네 칸 · 슬롯 · 일 · 마을 혼자 싸움).
+- **구현 상태(2026-12-19):** 1단계 — 진행 데이터(data/places · requests · actions · offers · knowledge · progress.json)와 JS 진행 모듈(engine/3-run의 worldclock · reputation · places · villages · requests · progress)을 지었다. 2단계 — 의뢰 안의 하루(requestday · schedule · info · alone): 칸마다 일 넣기(슬롯 · 예산 · 열린 일), 하루마다 공격 칸, 아는 것(공격 시각 · 소식), 마을 혼자 싸움 계산, 돌아가기, 끝 조건(survive · root · 실패). 아직 게임 흐름(game.js)과 뷰에 잇지 않았고 Rust 엔진에도 없다. 다음: 3단계(game.js 흐름과 뷰).
 
 줄 끝 표시는 출처다.
 
