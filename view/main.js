@@ -559,24 +559,65 @@ function wizardMesh(e, sex = 'm') {
   const orbMat = new THREE.MeshBasicMaterial({ color: 0xffffff }), orb = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), orbMat); orb.position.set(0, 24, 0); orb.rotation.set(PI / 4, PI / 4, 0); staff.add(orb);
   toGround(g, Wb, Ws); e.parts = { staff, Rb, hat }; e.orb = orbMat; return g;
 }
+/* 굴(3dixel 규칙, 1/15): 흙 심 위에 판 넷을 안쪽으로 기울여 둥근 언덕을 만들고(지붕 기법), 꼭대기는 풀 덮인 덩이. 앞에는 돌 기둥 둘 · 상인방이 받친 어두운 입구,
+   둘레에 기울어진 바위, 입구 앞 땅에 뼈 카드. 움직이는 곳은 없다 */
 function denMesh(e) {
-  const S = rampOf(0x5a5048, 7), k = 'den', st = (a, b) => ((a * 3 + b) % 5 < 1 ? 1 : 0);
-  const mound = pbox(k + 'm', 1.5, .7, 1.3, (f, x, y, fw, fh) => (f === 'py' ? S[4 - st(x, y)] : S[clamp(bnd(f, y, fh, 7) - st(x, y), 1, 6)]));
-  const top = pbox(k + 't', .9, .4, .8, (f, x, y, fw, fh) => S[clamp(bnd(f, y, fh, 7) - st(y, x) + 1, 1, 6)]);
-  const hole = pbox(k + 'h', .6, .42, .08, () => '#0b0806');
-  const g = new THREE.Group(); g.add(part(e, mound, 0, .35, 0), part(e, top, 0, .85, -.1), part(e, hole, 0, .3, .66)); e.parts = {}; return g;
+  const k = 'den', S = 1 / 15, E = rampOf(0x5e4a36, 7), ST = rampOf(0x6a6660, 7), GR = rampOf(0x4f8a3c, 6), BONE = rampOf(0xe8e0c8, 6);
+  const kinds = new Map([[ST, 'metal']]), tex = (region) => texOf(kinds, region);
+  const { at, box, card } = modelKit(e, k);
+  const g = new THREE.Group(), W = new THREE.Group(); W.scale.setScalar(S); g.add(W);
+  /* 흙: 위쪽은 풀(들쭉날쭉한 경계), 군데군데 박힌 돌 */
+  const earth = (f, X, Y, Z, x, y, fw, fh) => { if (f === 'py' || (Y > .8 + .15 * hsh(x, 3))) return [GR, hsh(x, y) < .3 ? 1 : 2]; const h = hsh(x * 3 + 1, y * 5 + 2); return h < .07 ? [ST, 3] : [E, h > .8 ? 2 : 3]; };
+  box(W, 'cr', [-10, 0, -9], [10, 6, 9], tex(earth));
+  box(at(W, 0, 6, 9, -.55), 'sf', [-9, 0, -1], [9, 6, 0], tex(earth)); box(at(W, 0, 6, -9, .55), 'sb', [-9, 0, 0], [9, 6, 1], tex(earth));
+  for (const s of [-1, 1]) box(at(W, s * 10, 5.99, 0, 0, 0, s * .55), 'ss', [s < 0 ? 0 : -1, 0, -8], [s < 0 ? 1 : 0, 6, 8], tex(earth));
+  box(W, 'cp', [-7, 9.5, -6], [7, 11.5, 6], tex((f, X, Y, Z, x, y) => [GR, hsh(x, y + 9) < .3 ? 1 : 2]));
+  /* 입구: 어두운 굴 안 · 돌 기둥 둘 · 비스듬한 상인방 */
+  const stone = (f, X, Y, Z, x, y) => [ST, (x + y * 2) % 5 === 0 ? 2 : 3];
+  box(W, 'ho', [-3.5, 0, 8.6], [3.5, 6, 9.6], () => '#0b0806');
+  for (const s of [-1, 1]) box(W, 'po', [s < 0 ? -5.5 : 3.5, 0, 8], [s < 0 ? -3.5 : 5.5, 7, 10.5], tex(stone));
+  box(at(W, 0, 7, 9.25, 0, 0, .06), 'li', [-6.5, 0, -1.5], [6.5, 2, 1.5], tex(stone));
+  /* 바위: 크기 · 기울기가 다른 돌 다섯 */
+  [[-9, 7, 4, .3, .5], [9.5, 6, 3, -.2, -.4], [-10.5, -4, 3, .1, .8], [10, -6, 4, .4, .2], [-3, -10, 3, -.3, .3]].forEach(([x, z, s, rx, ry], i) => box(at(W, x, s / 2 - .5, z, rx, ry, rx * .5), 'r' + s, [-s / 2, -s / 2, -s / 2], [s / 2, s / 2, s / 2], tex(stone)));
+  /* 뼈: 입구 앞 땅에 누운 카드 둘 */
+  card(W, 'bn', 5, 3, (x, y, w, h) => (y === 1 || x === 0 || x === w - 1 ? BONE[y === 1 ? 3 : 2] : null), -2, .06, 12.5, -PI / 2, 0, .5); card(W, 'bn', 5, 3, (x, y, w, h) => (y === 1 || x === 0 || x === w - 1 ? BONE[y === 1 ? 3 : 2] : null), 2.5, .07, 13.5, -PI / 2, 0, -.9);
+  toGround(g, W); e.parts = {}; return g;
 }
+/* 멧돼지(3dixel 규칙, 1/15): 솟은 어깨(가슴이 엉덩이보다 높다), 등줄기의 뻣뻣한 털(바깥으로 벌린 카드 둘), 코끝으로 숙인 쐐기 머리 · 분홍 코판과 콧구멍,
+   아래에서 위로 휜 엄니(카드), 짧은 두 마디 다리와 굽. 털은 어두운 갈색에 털결, 배는 더 어둡다 */
 function boarMesh(e) {
-  const F = rampOf(0x6a4a34, 7), DK = rampOf(0x3a2618, 7), TK = rampOf(0xe8e0c8, 6), k = 'boar', st = (a, b) => ((a * 2 + b) % 4 < 1 ? 1 : 0);
-  const body = pbox(k + 'b', .42, .38, .8, (f, x, y, fw, fh) => { if (f === 'py') return F[(Math.abs(x - (fw - 1) / 2) < 2 ? 3 : 4) - st(y, x)]; if (f === 'ny') return DK[3]; return F[clamp(bnd(f, y, fh, 7) - st(x, y) + (y < 2 ? -1 : 0), 1, 6)]; });
-  const head = pbox(k + 'h', .3, .3, .3, (f, x, y, fw, fh) => { if (f === 'pz' && y === 3 && (x === 1 || x === fw - 2)) return '#1a1010'; return F[clamp(bnd(f, y, fh, 7) - st(x, y), 1, 6)]; });
-  const snout = pbox(k + 's', .18, .14, .12, (f, x, y, fw) => (f === 'pz' ? (y >= 1 && y <= 2 && (x === 1 || x === fw - 2) ? '#2a1410' : '#c08870') : DK[4]));
-  const tusk = pbox(k + 't', .04, .12, .04, (f, x, y) => TK[y < 1 ? 5 : 3]);
-  const leg = pbox(k + 'l', .1, .3, .1, (f, x, y, fw, fh) => (y >= fh - 2 ? '#2a1a10' : DK[clamp(bnd(f, y, fh, 7), 1, 6)]), -.15);
-  const tail = pbox(k + 'tl', .04, .04, .16, () => DK[3]);
-  const g = new THREE.Group(), Tl = part(e, tail, 0, .55, -.46); Tl.rotation.x = -.8;
-  const legs = [[-.13, .26], [.13, .26], [-.13, -.26], [.13, -.26]].map(([x, z]) => part(e, leg, x, .3, z));
-  g.add(part(e, body, 0, .5, 0), part(e, head, 0, .5, .5), part(e, snout, 0, .44, .7), part(e, tusk, -.08, .4, .66), part(e, tusk, .08, .4, .66), Tl, ...legs); e.parts = { legs, Tl }; return g;
+  const k = 'boar', S = 1 / 15, F = rampOf(0x6a4a34, 8), DK = rampOf(0x3a2618, 8), SN = rampOf(0xb07a68, 6), TK = rampOf(0xe8e0c8, 6), EYE = '#1a1010';
+  const fur = (dir, seed, region) => (f, x, y, fw, fh, fx = x, fy = y, ffw = fw, ffh = fh) => { const P = at3(f, fx, fy, ffw, ffh), r = region(f, P[0], P[1], P[2], x, y, fw, fh); return typeof r === 'string' ? (r === EYE ? eyeAt(r, fx, fy, true) : r) : r[0][clamp(r[1] + ltone(f, P[1]) + furOff(f, fx, fy, dir, seed), 0, r[0].length - 1)]; };
+  const { at, box, card } = modelKit(e, k);
+  const g = new THREE.Group(), W = new THREE.Group(); W.scale.setScalar(S); g.add(W);
+  const bodyR = (f, X, Y) => (f === 'ny' ? [DK, 2] : f === 'py' || Y > .75 ? [DK, 4] : Y < .3 ? [DK, 3] : [F, 4]);
+  box(W, 'ch', [-3, 4, 0], [3, 10.5, 6], fur('z', 1, bodyR));
+  box(at(W, 0, 9.5, .5, -.15), 'rr', [-2.51, -5, -6], [2.51, 0, 0], fur('z', 2, bodyR));
+  /* 등줄기 털: 끝이 들쭉날쭉한 카드 둘을 바깥으로 벌려, 위에서 보면 V */
+  const crest = (x, y, w, h) => (y < Math.floor(hsh(x, 31) * 1.6) ? null : DK[y === h - 1 ? 2 : 3]);
+  for (const s of [-1, 1]) card(W, 'cr', 10, 2, crest, s * .4, 11, 1.5, 0, PI / 2, s * .15);
+  /* 머리: 두개골 · 주둥이(코판은 분홍, 콧구멍 둘) · 엄니 · 귀 */
+  const H = at(W, 0, 8.5, 5.5, .35);
+  box(H, 'sk', [-2.5, -3.5, 0], [2.5, 1.5, 5], fur('z', 3, (f, X, Y, Z, x, y, fw) => {
+    if (f === 'px' || f === 'nx') { if (fzOf(f, x, fw) === 1 && y === 1) return EYE; return Y > .6 ? [DK, 4] : [F, 4]; }
+    return f === 'py' ? [DK, 4] : f === 'ny' ? [DK, 2] : [F, 3];
+  }));
+  box(H, 'sn', [-1.5, -3.5, 5], [1.5, -.5, 8], fur('z', 4, (f, X, Y, Z, x, y, fw, fh) => (f === 'pz' ? (y === 1 && (x === 0 || x === fw - 1) ? '#2a1410' : [SN, 3]) : f === 'py' ? [F, 3] : [SN, 2])));
+  const tusk = (x, y) => ((y === 0 && x === 1) || (y === 1 && x === 1) || (y === 2 && x === 0) ? TK[y === 0 ? 5 : 3] : null);
+  card(H, 'tr', 2, 3, tusk, 1.55, -3, 6.5, 0, PI / 2); card(H, 'tl', 2, 3, (x, y, w) => tusk(w - 1 - x, y), -1.55, -3, 6.5, 0, -PI / 2);
+  for (const s of [-1, 1]) box(at(H, s * 1.8, 1.5, 1.5, -.4, 0, -s * .35), 'er', [-.5, 0, -.5], [.5, 2, .5], fur('y', 5, (f) => (f === 'pz' ? [SN, 1] : [DK, 4])));
+  /* 다리: 짧은 두 마디 + 굽 */
+  const legR = (i, f, x, y, fw, fh, fx = x, fy = y, ffw = fw, ffh = fh) => { const P = at3(f, fx, fy, ffw, ffh); return DK[clamp((i ? 3 : 4) + ltone(f, P[1]) + furOff(f, fx, fy, 'y', 7), 0, 7)]; };
+  const hoof = (end, key) => box(end, key, [-1.01, -1, -1.01], [1.01, 0, 1.51], (f) => (f === 'py' ? '#2a1a10' : '#1a100a'));
+  const legs = [];
+  for (const [x, z, front] of [[-1.8, 4.5, 1], [1.8, 4.5, 1], [-1.6, -3.5, 0], [1.6, -3.5, 0]]) {
+    const hip = at(W, x, front ? 5 : 5.5, z); legs.push(hip);
+    hoof(limb(e, hip, k + (front ? 'lf' : 'lh'), front ? [[2, 3, 2, .1], [2, 3, 2, -.1]] : [[2, 3, 3, -.35], [2, 3, 2, .45]], legR), front ? 'hf' : 'hh');
+  }
+  /* 꼬리: 가는 두 마디가 뒤로 처지고 끝에 털 술 */
+  const Tl = at(W, 0, 8.6, -5.6); const te = limb(e, at(Tl, 0, 0, 0, PI / 2 - .9), k + 'tl', [[1, 3, 1, 0], [1, 2, 1, -.4]], () => DK[3]);
+  card(te, 'tt', 2, 2, (x, y) => DK[y ? 2 : 3], 0, -.5, 0);
+  toGround(g, W); e.parts = { legs, Tl }; return g;
 }
 /** 뷰의 개체 그림 하나(엔진 개체의 사본 + 그림 상태). 마법사는 'wizard' 종류 */
 function makeAV(kind, x, z, face) {
@@ -800,7 +841,12 @@ function sfx(k) {
   }
 }
 /* 화질 바꾸기: 렌더 해상도(픽셀 모드)와 텍셀 모델 밀도를 함께 바꾸고, 개체 그림을 다시 짓는다 */
-function setQuality(q) { quality = q; pixelMode = q === 'lo'; MD = pixelMode ? 1 : 2; $('pixb').classList.toggle('on', pixelMode); rebuildAllAV(); resize(); }
+function setQuality(q) { quality = q; pixelMode = q === 'lo'; MD = pixelMode ? 1 : 2; $('pixb').classList.toggle('on', pixelMode); rebuildAllAV(); rebuildLobbyRig(); resize(); }
+/* 로비의 달구지 · 말도 밀도에 따라 다시 짓는다(자리는 placeCart가 매 프레임 다시 놓는다) */
+function rebuildLobbyRig() {
+  if (!lob.cart) return; for (const m of [lob.cart, lob.horse]) { scene.remove(m); lobbyProps.splice(lobbyProps.indexOf(m), 1); }
+  lob.cart = cartMesh(); lob.horse = horseMesh(); scene.add(lob.cart, lob.horse); lobbyProps.push(lob.cart, lob.horse); placeCart(0);
+}
 $('pixb').onclick = () => setQuality(quality === 'hi' ? 'lo' : 'hi');
 $('snd').onclick = () => { audioOn(); muted = !muted; $('snd').classList.toggle('on', !muted); $('snd').textContent = muted ? '소리 끔' : '소리'; };
 
@@ -915,29 +961,73 @@ function lobbyBias() { const portrait = innerWidth < innerHeight; camBias.set(po
 function clearLobby() { for (const m of lobbyProps) { scene.remove(m); m.traverse((o) => { if (o.isMesh && (m.userData.own || o.geometry.userData.own)) { o.geometry.dispose(); } }); } lobbyProps.length = 0; lob.cart = lob.horse = null; lob.animals = []; lob.grass = null; lob.leaves = null; }
 // 끝없이 걷기: 달구지가 X0보다 앞으로 가면 모두 PER만큼 뒤로(초원이 같은 무늬라 티가 나지 않는다)
 function lobbyWrap() { if (lob.rush || lob.x > X0) return; lob.x += PER; lob.anchor += PER; camT.x += PER; for (const a of lob.animals) a.x += PER; for (const f of floats) if (f.lob) f.x += PER; }
+/* 달구지(3dixel 규칙, 1/15): 판자 바닥(판 사이 어두운 틈) · 옆과 앞뒤 판자 난간 · 네 모서리 기둥(못) · 끌채 둘 · 바퀴 둘.
+   바퀴는 테 조각 14개(바깥 면은 쇠 테) · 바퀴살 넷 · 가운데 통. 짐칸 윗면 높이(0.65)와 크기는 예전 그대로 — 자는 마법사 자리가 맞는다 */
 function cartMesh() {
-  const e = { mats: [] }, Wd = rampOf(0x8a6a44, 7), st = (a, b) => ((a * 2 + b) % 5 < 1 ? 1 : 0);
-  const bed = pbox('cb', .9, .14, 1.5, (f, x, y) => Wd[3 - st(x, y)]), side = pbox('cs', .06, .24, 1.5, (f, x, y, fw, fh) => Wd[clamp(bnd(f, y, fh, 7) - st(y, x), 1, 6)]), end = pbox('ce', .9, .24, .06, (f, x, y, fw, fh) => Wd[clamp(bnd(f, y, fh, 7), 1, 6)]);
-  const shaft = pbox('cf', .04, .04, 1.1, () => Wd[2]);
-  const g = new THREE.Group(), wheels = []; g.add(part(e, bed, 0, .58, 0), part(e, side, -.45, .72, 0), part(e, side, .45, .72, 0), part(e, end, 0, .72, -.72), part(e, end, 0, .72, .72), part(e, shaft, -.3, .55, 1.25), part(e, shaft, .3, .55, 1.25));
-  // 바퀴: 테(작은 블록 14개를 둥글게) · 바퀴살 넷 · 가운데 통. 축은 짐칸의 x 방향
-  const rim = new THREE.BoxGeometry(.08, .08, .13), spk = new THREE.BoxGeometry(.04, .46, .04), hub = new THREE.BoxGeometry(.1, .1, .1), rimM = lam(0x4a2e18), spkM = lam(0x7a5530), hubM = lam(0x2a1a10);
-  for (const [x, z] of [[-.5, .35], [.5, .35]]) {
-    const w = new THREE.Group(); w.position.set(x, .29, z);
-    for (let k = 0; k < 14; k++) { const a = k / 14 * PI * 2, m = new THREE.Mesh(rim, rimM); m.position.set(0, Math.sin(a) * .25, Math.cos(a) * .25); m.rotation.x = -a; w.add(m); }
-    for (let k = 0; k < 2; k++) { const m = new THREE.Mesh(spk, spkM); m.rotation.x = k * PI / 2; w.add(m); } w.add(new THREE.Mesh(hub, hubM)); g.add(w); wheels.push(w);
+  const e = { mats: [] }, k = 'cart', S = 1 / 15, Wd = rampOf(0x8a6a44, 7), DW = rampOf(0x5a3e24, 7), IR = rampOf(0x4a4a50, 6);
+  const kinds = new Map([[Wd, 'wood'], [DW, 'wood'], [IR, 'metal']]), tex = (region) => texOf(kinds, region);
+  const { at, box } = modelKit(e, k);
+  const g = new THREE.Group(), W = new THREE.Group(); W.scale.setScalar(S); g.add(W);
+  /* 판자: 판 방향(along)과 판 폭(3텍셀)마다 어두운 틈 */
+  const planks = (across) => (f, X, Y, Z, x, y, fw, fh) => { const a = across === 'x' ? x : y; return a % 3 === 2 ? [DW, 1] : [Wd, 3 - ((a / 3 | 0) % 2)]; };
+  box(W, 'bd', [-7, 7.75, -11], [7, 9.75, 11], tex((f, X, Y, Z, x, y, fw, fh) => (f === 'py' ? planks('x')(f, X, Y, Z, x, y) : [DW, 2])));
+  for (const s of [-1, 1]) box(W, 'rs', [s * 7 - .5, 9.75, -11], [s * 7 + .5, 13.75, 11], tex((f, X, Y, Z, x, y) => (f === 'py' ? [Wd, 4] : planks('y')(f, X, Y, Z, x, y))));
+  for (const s of [-1, 1]) box(W, 're', [-6.5, 9.75, s * 11.1 - .5], [6.5, 13.75, s * 11.1 + .5], tex((f, X, Y, Z, x, y) => (f === 'py' ? [Wd, 4] : planks('y')(f, X, Y, Z, x, y))));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(W, 'po', [sx * 7 - 1, 9, sz * 11 - 1], [sx * 7 + 1, 14.5, sz * 11 + 1], tex((f, X, Y, Z, x, y) => (f !== 'py' && f !== 'ny' && y === 1 && x === 1 ? IR[4] : [DW, 3])));
+  for (const s of [-1, 1]) box(at(W, s * 4.5, 8.25, 11, -.06), 'sh', [-.5, -.5, 0], [.5, .5, 14], tex(() => [DW, 3]));
+  /* 바퀴: 축은 x 방향, 반지름 3.75 */
+  const wheels = [];
+  for (const [x, z] of [[-7.5, 5.25], [7.5, 5.25]]) {
+    const w = at(W, x, 4.35, z);
+    for (let i = 0; i < 14; i++) { const a = i / 14 * PI * 2, r = at(w, 0, Math.sin(a) * 3.75, Math.cos(a) * 3.75, -a); box(r, 'rm', [-.6, -.6, -1], [.6, .6, 1], tex((f) => (f === 'py' ? [IR, 3] : [DW, 2]))); }
+    for (let i = 0; i < 2; i++) box(at(w, 0, 0, 0, i * PI / 2), 'sp', [-.4, -3.5, -.4], [.4, 3.5, .4], tex(() => [Wd, 3]));
+    box(w, 'hb', [-1, -1, -1], [1, 1, 1], tex((f) => (f === 'px' || f === 'nx' ? [IR, 2] : [DW, 2])));
+    wheels.push(w);
   }
   g.userData.wheels = wheels; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g;
 }
+/* 말(3dixel 규칙, 1/15): 가슴과 몸통 둘(엉덩이가 조금 낮다), 앞으로 기운 목 · 목 뒤 갈기(한쪽으로 늘어진 카드), 끄덕이는 머리(긴 주둥이 · 이마의 흰 줄 · 굴레 · 귀 · 앞머리),
+   앞다리 2마디 · 뒷다리 뒤로 꺾인 3마디 · 굽(뒷왼발은 흰 양말), 목에 가죽 목걸이와 놋 장식, 꼬리 뿌리 + 늘어진 꼬리털 카드. 밤색 털에 다리 아래 · 갈기 · 꼬리는 어둡다 */
 function horseMesh() {
-  const e = { mats: [] }, F = rampOf(0x7a4a2a, 7), DK = rampOf(0x2a1a10, 7), st = (a, b) => ((a * 2 + b) % 4 < 1 ? 1 : 0);
-  const body = pbox('hb', .34, .36, .9, (f, x, y, fw, fh) => (f === 'ny' ? DK[3] : F[clamp(bnd(f, y, fh, 7) - st(x, y), 1, 6)]));
-  const neck = pbox('hn', .18, .42, .2, (f, x, y, fw, fh) => (f === 'nz' && x >= 1 && x < fw - 1 ? DK[3] : F[clamp(bnd(f, y, fh, 7), 1, 6)]));
-  const head = pbox('hh', .16, .18, .38, (f, x, y, fw, fh) => (f === 'pz' ? F[2] : (f === 'px' || f === 'nx') && y === fh - 2 && x === fw - 4 ? '#0b0806' : F[clamp(bnd(f, y, fh, 7), 1, 6)]));
-  const leg = pbox('hl', .09, .46, .09, (f, x, y, fw, fh) => (y >= fh - 2 ? '#1a1008' : F[clamp(bnd(f, y, fh, 7) - 1, 1, 6)]), -.23);
-  const tail = pbox('ht', .06, .06, .3, () => DK[3]), mane = pbox('hm', .06, .3, .16, () => DK[2]);
-  const g = new THREE.Group(), legs = [[-.11, .32], [.11, .32], [-.11, -.32], [.11, -.32]].map(([x, z]) => part(e, leg, x, .48, z)), Nk = part(e, neck, 0, .82, .42), Tl = part(e, tail, 0, .68, -.5);
-  Nk.rotation.x = .45; Tl.rotation.x = -1; const Hd = part(e, head, 0, 1.04, .62); Hd.rotation.x = .25; g.add(part(e, body, 0, .66, 0), Nk, Hd, part(e, mane, 0, .95, .36), Tl, ...legs); g.userData = { legs, Tl, Hd }; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g;
+  const e = { mats: [] }, k = 'horse', S = 1 / 15, F = rampOf(0x7a4a2a, 8), DK = rampOf(0x2a1a10, 8), WH = rampOf(0xe8e0d4, 6), LEA = rampOf(0x4a2e1c, 6), BR = rampOf(0xc8a040, 6), EYE = '#0b0806';
+  const fur = (dir, seed, region) => (f, x, y, fw, fh, fx = x, fy = y, ffw = fw, ffh = fh) => { const P = at3(f, fx, fy, ffw, ffh), r = region(f, P[0], P[1], P[2], x, y, fw, fh); return typeof r === 'string' ? (r === EYE ? eyeAt(r, fx, fy, true) : r) : r[0][clamp(r[1] + ltone(f, P[1]) + furOff(f, fx, fy, dir, seed), 0, r[0].length - 1)]; };
+  const { at, box, card } = modelKit(e, k);
+  const g = new THREE.Group(), W = new THREE.Group(); W.scale.setScalar(S); g.add(W);
+  const bodyR = (f, X, Y) => (f === 'ny' ? [F, 2] : f === 'py' ? [F, 3] : [F, 4]);
+  box(W, 'ch', [-3, 8, 1], [3, 15, 9], fur('z', 1, bodyR));
+  box(at(W, 0, 14.5, 1, -.05), 'rr', [-3.01, -7, -9], [3.01, 0, 0], fur('z', 2, bodyR));
+  /* 목 · 갈기 · 목걸이 */
+  const Nk = at(W, 0, 13, 7.5, .55);
+  box(Nk, 'nk', [-2, -1, -2.5], [2, 9, 2.5], fur('y', 3, (f, X, Y) => (f === 'nz' ? [DK, 3] : [F, 4])));
+  box(Nk, 'mn', [-.5, -1, -3.5], [.5, 10, -2.5], fur('y', 4, () => [DK, 3]));
+  card(Nk, 'mc', 4, 10, (x, y, w) => (x < w - 2 - Math.floor(hsh(y, 42) * 2.2) ? null : DK[x === w - 1 ? 2 : 3]), 2.05, 4.5, -2, 0, PI / 2); /* 열 0이 목 앞쪽이라 갈기는 뒤쪽 열부터 */
+  box(Nk, 'cl', [-2.6, 0, -3.1], [2.6, 2, 3.1], fur('z', 5, (f, X, Y, Z, x, y) => (y === 0 ? [LEA, 2] : [LEA, 3])));
+  for (const s of [-1, 1]) box(Nk, 'hm', [s * 2.6 - .5, 1, -1], [s * 2.6 + .5, 3.5, 0], fur('y', 6, () => [BR, 3]));
+  /* 머리: 끄덕임 관절(게임이 rotation.x = 0.25 + 흔들림으로 돌린다). 두개골 + 긴 주둥이, 이마에서 코까지 흰 줄, 굴레 가죽 줄 */
+  const Hd = at(W, 0, 20.5, 12.3, .25), Hi = at(Hd, 0, 0, 0, .5); /* 머리 모양은 안쪽 관절에서 더 숙인다(모두 0.75rad) */
+  const headR = (muzzle) => (f, X, Y, Z, x, y, fw, fh) => {
+    if (f === 'pz' && muzzle) return y === fh - 2 && (x === 0 || x === fw - 1) ? '#140c08' : [F, 3];
+    if ((f === 'py' || f === 'pz') && x === fw >> 1) return [WH, 4];
+    if (muzzle && f !== 'ny' && y === 1) return [LEA, 2];
+    if (!muzzle && (f === 'px' || f === 'nx') && fzOf(f, x, fw) === 1 && y === 1) return EYE;
+    return f === 'ny' ? [F, 2] : [F, muzzle ? 3 : 4];
+  };
+  box(Hi, 'sk', [-2, -2.5, -2], [2, 2.5, 3], fur('z', 7, headR(false)));
+  box(Hi, 'mz', [-1.5, -3, 3], [1.5, 1, 8], fur('z', 8, headR(true)));
+  for (const s of [-1, 1]) box(at(Hi, s * 1.3, 2.5, -1, -.3, 0, -s * .2), 'er', [-.5, 0, -.5], [.5, 3, .5], fur('y', 9, (f) => (f === 'pz' ? [DK, 2] : [F, 4])));
+  card(Hi, 'fl', 3, 3, (x, y) => (y === 2 && x !== 1 ? null : DK[y ? 3 : 2]), 0, 2, 3.05, -.3);
+  /* 다리 */
+  const legR = (sock) => (i, f, x, y, fw, fh, fx = x, fy = y, ffw = fw, ffh = fh) => { const P = at3(f, fx, fy, ffw, ffh), low = i > 0; const r = sock && low && P[1] < .7 ? [WH, 3] : low ? [DK, 3] : [F, 4]; return r[0][clamp(r[1] + ltone(f, P[1]) + furOff(f, fx, fy, 'y', 10), 0, r[0].length - 1)]; };
+  const hoof = (end, key) => box(end, key, [-1.01, -1, -1.26], [1.01, 0, 1.26], (f) => (f === 'py' ? '#2a2420' : '#1a1612'));
+  const legs = [];
+  for (const [x, z, front, sock] of [[-1.6, 6.5, 1, 0], [1.6, 6.5, 1, 0], [-1.6, -5.5, 0, 1], [1.6, -5.5, 0, 0]]) {
+    const hip = at(W, x, front ? 9 : 10.7, z); legs.push(hip);
+    hoof(limb(e, hip, k + (front ? 'lf' : sock ? 'ls' : 'lh'), front ? [[2, 5, 3, .05], [2, 5, 2, -.05]] : [[3, 5, 4, -.3], [2, 5, 2, .55], [2, 3, 2, -.25]], legR(sock)), front ? 'hf' : 'hh');
+  }
+  /* 꼬리: 뿌리 두 마디 + 늘어진 꼬리털(끝이 들쭉날쭉) */
+  const Tl = at(W, 0, 13.6, -8.4); const te = limb(e, at(Tl, 0, 0, 0, PI / 2 - 1.05), k + 'tl', [[2, 3, 2, 0], [2, 3, 2, -.25]], () => DK[3]);
+  card(te, 'th', 3, 9, (x, y, w, h) => (y > h - 1 - Math.floor(hsh(x, 43) * 3) ? null : DK[(x + y) % 3 ? 3 : 2]), 0, -3.5, 0, 0, .4);
+  toGround(g, W); g.userData = { legs, Tl, Hd }; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g;
 }
 // 자는 자세: 모자 관절을 얼굴 앞으로 옮겨 얼굴을 덮는다. 깨면 머리 위로
 function hatPose(sleep) { const h = player && player.parts.hat; if (!h) return; const [p, rx] = sleep ? h.userData.sleep : h.userData.awake; h.position.copy(p); h.rotation.x = rx; }
