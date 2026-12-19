@@ -2,7 +2,7 @@
 export function fieldPanel({size:N,unit,actors,solid,town,orders,send,restore,sound}) {
   const $ = id => document.getElementById('field'+(id ? '-'+id : ''));
   const panel=$(''), map=$('map'), marks=$('marks');
-  let jobs=[], work=[], index=0, at, deploying=false, people=[], moves, selected, hits, vertical, center;
+  let jobs=[], work=[], index=0, at, outing, deploying=false, people=[], moves, selected, hits, vertical, center;
   const directives = new Map();
   const select = $('order');
   select.add(new Option('자율 판단',''));
@@ -102,6 +102,7 @@ export function fieldPanel({size:N,unit,actors,solid,town,orders,send,restore,so
   function submit() {
     close();
     if(deploying)send({cmd:'deploy',orders:[...directives].map(([id,order])=>({id,order})),moves:[...moves].map(([id,k])=>({id,k}))});
+    else if(outing)send({cmd:'outing',id:outing,at,work});
     else send({cmd:'next_slot',at,prepare:true,work});
   }
   function advance(value) {
@@ -109,7 +110,9 @@ export function fieldPanel({size:N,unit,actors,solid,town,orders,send,restore,so
     do {index++;} while(index<jobs.length && !current());
     if(index>=jobs.length) submit(); else reset();
   }
-  function start(list,slot,auto=false) {
+  function start(list,slot,auto=false,action=null) {
+    outing=action;
+    $('cancel').textContent=outing?'돌아가기':'계획으로';
     deploying=false;jobs=list;at=slot;work=[];people=[];moves=new Map();
     index=list.findIndex(a=>a.field);
     if(auto || index<0){submit();return;}

@@ -10,6 +10,8 @@ import { applySkin, icon } from './skin.js';
 import { atlas, itinerary, projectPlaces, trackRoute } from './atlas.js';
 import { villageTargets, resolveTarget, villageShot, roofLayer } from './village.js';
 import { journal, aftermath } from './story.js';
+import { roamBook } from './roam.js';
+import { trailFloor } from './landscape.js';
 import { fieldPanel } from './field.js';
 import { catalog } from './look.js';
 
@@ -88,9 +90,9 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(WM, WM), lam(0xffffff, { m
 const outer = new THREE.Mesh(new THREE.PlaneGeometry(WM * 5, WM * 5), lam(0x2a3a20)); outer.rotation.x = -PI / 2; outer.position.set(WM / 2, -.02, WM / 2); outer.receiveShadow = true; outer.material.depthWrite = false; outer.renderOrder = -3; scene.add(outer);
 const road = (x, z) => Math.abs(x - 22.5) < 1.5 || Math.abs(z - 22.5) < 1.5;
 // 땅 칠하기: 길 · 풀 · 집 바닥(집 배치는 엔진이 world 메시지로 알려 준다)
-function paintGround(houses, targets = []) {
+function paintGround(houses, targets = [], biome) {
   const rnd = mulberry(11), s = TP * C;
-  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = (i + .5) * C, z = (j + .5) * C; gg.fillStyle = road(x, z) ? `hsl(36,${18 + rnd() * 6}%,${31 + rnd() * 5}%)` : `hsl(${88 + rnd() * 14},${30 + rnd() * 10}%,${27 + rnd() * 6}%)`; gg.fillRect(i * s, j * s, s, s); }
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = (i + .5) * C, z = (j + .5) * C; gg.fillStyle = biome ? trailFloor(biome,x,z,rnd) : road(x, z) ? `hsl(36,${18 + rnd() * 6}%,${31 + rnd() * 5}%)` : `hsl(${88 + rnd() * 14},${30 + rnd() * 10}%,${27 + rnd() * 6}%)`; gg.fillRect(i * s, j * s, s, s); }
   houses.forEach(({ x, y, w, h }, n) => { const s2 = TP * C, tg = targets.includes(n); for (let j = 2 * y + 1; j < 2 * (y + h) - 1; j++) for (let i = 2 * x + 1; i < 2 * (x + w) - 1; i++) { gg.fillStyle = tg ? `hsl(4,${55 + rnd() * 10}%,${32 + rnd() * 5}%)` : `hsl(30,${30 + rnd() * 8}%,${30 + rnd() * 5}%)`; gg.fillRect(i * s2, j * s2, s2, s2); gg.fillStyle = 'rgba(0,0,0,.25)'; gg.fillRect(i * s2, j * s2, s2, 1); } });
   for (let k = 0; k < 300; k++) { const x = rnd() * WM * TP, y = rnd() * WM * TP; if (road(x / TP, y / TP)) continue; gg.fillStyle = rnd() < .5 ? 'rgba(190,220,120,.35)' : 'rgba(240,230,160,.5)'; gg.fillRect(x, y, 2, 2); }
   gg.strokeStyle = 'rgba(0,0,0,.06)'; gg.lineWidth = 1; gg.beginPath(); for (let k = 0; k <= G; k++) { const p = k * TP * C + .5; gg.moveTo(p, 0); gg.lineTo(p, WM * TP); gg.moveTo(0, p); gg.lineTo(WM * TP, p); } gg.stroke(); gtex.needsUpdate = true;
@@ -902,14 +904,15 @@ function updHud(dt) {
   const paused = !fighting();
   $('tint').style.opacity = paused || !inRun() ? 0 : (1 - TS) * .6; $('frz').classList.toggle('show', !paused && inRun() && TS < .08); $('hud').classList.toggle('off', !inRun()); if (!inRun() || !HUD || !player) return;
   const hp = Math.max(0, HUD.hp); $('hpb').style.width = hp / HUD.maxhp * 100 + '%'; $('mpb').style.width = HUD.mana / HUD.maxMana * 100 + '%';
-  const nv = HUD.nv, ne = HUD.ne, mi = REQS[HUD.mi] || { name: '의뢰' };
-  const key = `${HUD.mi}|${HUD.day}|${HUD.waves}|${Math.ceil(hp)}|${HUD.mana | 0}|${nv}|${ne}|${HUD.purse}|${HUD.wave}|${HUD.mode}|${RUN.relics.join()}`;
+  const battle = META_.lobby.roam?.battle;
+  const nv = HUD.nv, ne = HUD.ne, mi = battle || REQS[HUD.mi] || { name: '의뢰' };
+  const key = `${mi.name}|${HUD.mi}|${HUD.day}|${HUD.waves}|${Math.ceil(hp)}|${HUD.mana | 0}|${nv}|${ne}|${HUD.purse}|${HUD.wave}|${HUD.mode}|${RUN.relics.join()}`;
   if (key !== hudCache) {
     hudCache = key; $('hpt').textContent = '체력 ' + Math.ceil(hp); $('mpt').textContent = '마나 ' + (HUD.mana | 0);
     const defense = HUD.mode !== 'offense' && HUD.mode !== 'raze';
     const wave = Math.max(1, Math.min(HUD.wave + 1, HUD.waves));
-    const stage = defense ? `웨이브 ${wave}/${HUD.waves}` : HUD.mode === 'raze' ? '습격' : '원흉 치기';
-    $('mission').innerHTML = `<strong>${mi.name}</strong><span>${HUD.day}/${HUD.days}일</span>`;
+    const stage = battle ? (battle.defense ? '마을 방어' : battle.ambush ? '기습' : '조우') : defense ? `웨이브 ${wave}/${HUD.waves}` : HUD.mode === 'raze' ? '습격' : '원흉 치기';
+    $('mission').innerHTML = `<strong>${mi.name}</strong><span>${battle ? clockText(META_.lobby.clock) : HUD.day+'/'+HUD.days+'일'}</span>`;
     $('cnt').innerHTML = `<div><b>${stage}</b><span class="enemies">${HUD.mode === 'raze' ? '저항' : '남은 적'} <b>${ne}</b></span></div>
       <div>${defense ? `<span>주민 <b>${nv}</b>명</span>` : ''}<span class="purse">금화 <b>${HUD.purse}</b></span></div>`;
     [...barEl.children].forEach((b, k) => b.classList.toggle('poor', HUD.mana < BOARD.costs[BOARD.order[k]]));
@@ -1233,6 +1236,7 @@ function showJournal() {
   go.onclick = () => {
     $('journal').close();
     if (target === L.at) {
+      if (book.active()) { book.open(); return; }
       if (L.here.includes(next.request)) selM = next.request;
       renderMap();
     } else {
@@ -1355,6 +1359,16 @@ view.addEventListener('pointerup', e => {
   if (wizard && wizard.distance < best) $('loadb').click();
   else inspect(selected?.key);
 });
+const book = roamBook({
+  data:CT.requests.roam, places:PLACES, requests:REQS, actions:ACTS, meta:()=>META_, clock:clockText, send:cmd,
+  outing:(a,auto)=>field.start([a],nowAt(META_.lobby.clock),auto,a.id),
+  travel:id=>{ destination=id; renderTravel(); show('travel',true); }
+});
+$('retreat').onclick=()=>{ if (fighting() && META_.lobby.roam?.battle) cmd({cmd:'retreat'}); };
+$('detour').onclick=()=>{
+  if (!trip || trip.pending || !book.active()) return;
+  trip=null; cmd({cmd:'full'}); cmd({cmd:'roam',op:'explore'});
+};
 function renderMap() {
   if (trip?.cinematic) return;
   const L = META_.lobby, P = PLACES[L.at], saved = META_.saved;
@@ -1399,6 +1413,10 @@ function renderMap() {
   $('journal-open').textContent = next ? '수첩  ·  ' + (story.chapters.indexOf(next) + 1) + '장  ' + next.name + '  ›' : '수첩  ·  ' + total + '장 완결  ›';
   $('story-lead').textContent = !trip && !saved && selM ? story.quests[selM]?.lead || '' : '';
   $('primary').disabled = !!trip?.pending;
+  $('primary').hidden = false;
+  $('detour').hidden = !trip || !!trip.pending || !book.active();
+  if (trip && book.active()) $('schedule').textContent='도착 전에 마차를 세우면 출발지 주변을 탐색합니다.';
+  book.update(!trip && !RUN);
   if (!$('travel').classList.contains('hide')) renderTravel();
   if (!$('town').classList.contains('hide')) renderTown();
 }
@@ -1411,6 +1429,7 @@ $('primary').onclick = () => {
   if (trip) {
     arrive();
   } else if (META_.saved) cmd({ cmd: 'resume' });
+  else if (book.active()) book.open();
   else if (selM) { sfx('summon'); cmd({ cmd: 'accept', id: selM }); }
   else if (META_.lobby.offers) { renderTown(); show('town', true); }
   else $('travb').click();
@@ -1606,7 +1625,8 @@ function renderTravel() {
     return;
   }
   const p = PLACES[route.to], offers = route.offers.map(o => REQS[o.id].name).join(' · ');
-  const note = offers ? `${offers} · 수락 시 ${slotText(route.start)} 시작` : route.expired ? '도착 전에 현재 의뢰 마감' :
+  const deadline = Object.values(L.roam?.jobs || {}).some(j => route.arrival >= j.deadline*SLOTS_.length);
+  const note = book.active() ? (deadline ? '도착 전에 맡은 의뢰의 기한이 지납니다' : '맡은 일을 유지한 채 이동합니다') : offers ? `${offers} · 수락 시 ${slotText(route.start)} 시작` : route.expired ? '도착 전에 현재 의뢰 마감' :
     ({ shop: '장비와 마법서, 룬과 젬 구입', school: '마법 수업' }[p.kind] || '현재 의뢰 없음');
   $('routeinfo').innerHTML = `<div><strong>${p.name}</strong><b>이동 ${route.cost}칸</b></div>
     <p>${slotText(nowAt(L.clock))} 출발　→　${slotText(route.arrival)} 도착</p><small>${p.facility ? p.facility + ' · ' : ''}${note}</small>`;
@@ -1821,7 +1841,11 @@ function applyScreen() {
   const S = SCREEN, key = S.name + '|' + (S.kind || '') + '|' + (S.day || '') + '|' + (S.wave || '') + '|' + (S.req ? S.req.id : '');
   const entered = key !== screenKey, wasMap = screenKey.startsWith('map|'); screenKey = key;
   if (S.name !== 'fight' && (drag || armed >= 0)) clearAim();
-  if (field.open && S.name !== 'plan' && S.name !== 'deploy') field.close();
+  const battle = META_.lobby.roam?.battle;
+  if (S.name!=='map') book.close();
+  $('retreat').hidden = S.name!=='fight' || !battle;
+  if (entered && S.name==='fight' && battle?.scene && !battle.defense) paintGround(WORLD.houses || [],[],battle.scene);
+  if (field.open && S.name !== 'map' && S.name !== 'plan' && S.name !== 'deploy') field.close();
   roofs.show(S.name === 'map');
   if (S.name === 'deploy') { hideAll(); show('map', false); return; }
   if (wasMap && S.name !== 'map') {
@@ -2016,6 +2040,7 @@ function openTitle() {
     if (viewPause) setViewPause(false);
     title.hidden = true;
     $('game').inert = false;
+    if (!reset && !META_.saved && SCREEN.name==='map') renderMap();
   }
   function confirmReset(on) {
     $('start-options').hidden = on;

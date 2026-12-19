@@ -1,0 +1,69 @@
+/* 자유 여정과 현장 수첩 */
+#map #free-actions { display:flex; gap:7px; margin-bottom:7px }
+#free-actions button,#map #detour { flex:1; color:#255049; background:#e3e4cb; border:0 }
+#map #roam-go { flex:1.6; background:#24544d; color:#fff5d4 }
+#map #detour { margin-bottom:7px; width:100%; background:#efd49a }
+#letter.free #subject { margin-top:6px }
+#letter.free #schedule { margin-top:6px }
+#letter.free #primary { font-size:14px; white-space:nowrap }
+#letter.free #primary:after { display:none }
+#letter.free .actions { gap:5px }
+#letter.free .actions button { min-width:38px; height:50px; padding:0 6px }
+#letter.free .actions:not(:has(button:not([hidden]))) {display:none}
+#hud #retreat { position:absolute; pointer-events:auto; top:calc(var(--top) + 57px); right:var(--right);
+ background:#572d28e8; border:1px solid #e6a186; color:#ffefde; font:700 14px var(--sans); padding:0 17px; border-radius:22px; height:44px }
+#hud.off #retreat {display:none}
+#roam[open] {
+ width:min(calc(100vw - 24px),510px); height:min(900px,calc(100dvh - var(--top) - var(--bottom))); max-height:none; max-width:none;
+ display:flex; flex-direction:column; padding:0; background:#11292b; color:var(--paper);
+ border-radius:25px; border:1px solid #8ebda566; box-shadow:0 12px 50px #0714158c;
+ font:14px/1.5 var(--sans); overflow:hidden;
+}
+#roam::backdrop { background:#071f23c7 }
+#roam button { border:0; background:#264745; border-radius:14px; min-height:44px; padding:6px 12px; font-weight:700; touch-action:manipulation }
+#roam button:active { filter:brightness(.88) }
+#roam button:disabled { opacity:.54 }
+#roam header { flex:none; display:flex; align-items:center; justify-content:space-between; padding:15px 16px }
+#roam h2 { font:700 23px/1.35 var(--serif); margin:3px 0 0 }
+#roam-close { width:44px; min-width:44px; font-size:21px; border-radius:50%!important }
+#roam-clock { color:#ffd891; font-size:13px }
+#roam-image { flex:none; height:min(19dvh,165px) }
+#roam-image svg { width:100%; height:100%; display:block }
+#roam-detail { flex:none; padding:10px 16px; font-size:13px; color:#cce7d8 }
+#roam-note { color:#ffe3ac }
+#roam-note:not(:empty) { margin-top:3px }
+#roam-tabs { flex:none; display:flex; gap:6px; padding:4px 14px 12px }
+#roam-tabs button { flex:1; color:#c0dad3 }
+#roam-tabs button[aria-pressed=true] { background:#f4deb2; color:#273f36 }
+#roam-body { flex:1; overflow:auto; min-height:0; overscroll-behavior:contain; touch-action:pan-y; padding:0 14px 18px; scrollbar-width:thin }
+#roam-body p { margin:4px 0 12px; color:#d6e6dd; font-size:14px }
+#roam-body .roam-story { font:16px/1.8 var(--serif); white-space:pre-line; color:#fff9ed; margin:4px 3px 18px }
+#roam-body h4 { font:700 14px var(--sans); color:#ffdf9f; margin:11px 2px }
+#roam-body article { padding:13px; margin:0 0 10px; border-radius:16px; border:1px solid #9fcfb62d; background:#1c3838 }
+#roam-body small { display:block; font:500 12px/1.45 var(--sans); color:#b3d6c8 }
+#roam-body article h3 { font:700 17px/1.5 var(--serif); margin:4px 0 }
+#roam-body footer { display:flex; gap:6px; justify-content:flex-end; align-items:center }
+#roam-body strong { color:#ffe3a9; flex:1; font-size:13px }
+#roam-body footer button:last-child { background:#ffdc9d; color:#393322 }
+#roam-body footer button:last-child small {color:#69442d}
+#roam-body button[data-op=drop] { background:#8a493b; color:white }
+#roam-body .roam-options { display:grid; gap:8px; margin-bottom:10px }
+#roam-body .roam-options button { display:flex; align-items:center; justify-content:space-between; gap:7px; padding:12px 14px; text-align:left; min-height:53px; background:#fff3d9; color:#1f433e }
+#roam-body .roam-options small { color:#884923; text-align:right; max-width:46% }
+#roam-body button[data-op=return] { width:100%; margin-top:4px }
+@media (orientation:landscape) and (min-width:680px) {
+ #roam[open] { width:min(94vw,950px); height:min(600px,95dvh); display:grid; grid-template-columns:40% 60%; grid-template-rows:auto 1fr auto }
+ #roam header,#roam-image,#roam-detail { grid-column:1 }
+ #roam-image { height:100%; min-height:0; overflow:hidden }
+ #roam-tabs { grid-column:2; grid-row:1; align-self:center; padding:10px }
+ #roam-body { grid-column:2; grid-row:2/4 }
+ #roam:has(#roam-tabs[hidden]) #roam-body { grid-row:1/4; padding-top:18px }
+}
+@media(max-height:680px) and (orientation:portrait) {
+ #roam-image { height:14dvh }
+ #roam header,#roam-detail { padding:7px 14px }
+}
+
+@media(max-width:380px) {
+ #hud #retreat { top:calc(var(--top) + 108px) }
+}

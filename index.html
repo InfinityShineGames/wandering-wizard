@@ -113,6 +113,7 @@ button:focus-visible{outline:2px solid var(--zap);outline-offset:2px}
   <button id="zin" aria-label="확대">+</button><button id="zout" aria-label="축소">−</button>
   <button id="setb2" aria-label="설정"><i class="pi" style="--i:var(--i-gear)"></i></button><span hidden><button id="pixb">픽셀</button><button id="snd" class="on">소리</button><button id="fs">전체 화면</button><button id="help">도움말</button></span>
  </div>
+ <button id="retreat" hidden>후퇴</button>
  <div id="bar"></div>
  <button id="wait" aria-label="조준 확정, 조준 전에는 길게 눌러 시간 진행"><span>확정</span><small>길게 · 시간</small></button>
  <div id="frz">시간 정지</div>
@@ -413,6 +414,17 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
  </div>
 </div>
 <link rel="stylesheet" href="view/journey.css">
+<link rel="stylesheet" href="view/roam.css">
+<dialog id="roam" aria-labelledby="roam-title">
+ <header><div><small id="roam-clock"></small><h2 id="roam-title"></h2></div><button id="roam-close" aria-label="수첩 닫기">×</button></header>
+ <div id="roam-image"></div>
+ <div id="roam-detail">
+  <div id="roam-stats"></div>
+  <div id="roam-note" role="status"></div>
+ </div>
+ <nav id="roam-tabs" aria-label="여정 수첩"><button data-page="jobs">의뢰</button><button data-page="day">일정</button><button data-page="bag">가방</button><button data-page="log">기록</button></nav>
+ <section id="roam-body"></section>
+</dialog>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
  <symbol id="bag" viewBox="0 0 24 24"><path d="M9 6V4q3-3 6 0v2M5 20V10a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v10q0 1-1 1H6q-1 0-1-1ZM8 21v-7h8v7M10 9h4"/></symbol>
  <symbol id="route" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15"/></symbol>
@@ -434,6 +446,8 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
  <section id="letter">
   <div class="eyebrow"><strong id="category"></strong><span id="expires"></span><button id="cycle" hidden></button></div>
   <h2 id="subject"></h2><p id="story-lead"></p><button id="journal-open"></button><div id="summary"></div><div id="schedule"></div>
+  <div id="free-actions" hidden><button id="roam-go">주변 탐색</button><button id="roam-day">일정</button><button id="roam-bag">가방</button></div>
+  <button id="detour" hidden>마차를 세우고 샛길 탐색</button>
   <div class="actions">
    <button id="loadb"><svg><use href="#bag"/></svg>장착</button>
    <button id="travb" aria-label="세계지도"><svg><use href="#route"/></svg>지도</button>
