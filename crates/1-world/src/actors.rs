@@ -78,6 +78,18 @@ pub struct Actor {
 }
 
 impl Actor {
+    /// 전투 사이에 몸에 남은 움직임과 경로를 지운다.
+    pub fn rest(&mut self) {
+        self.set_intent(0.0, 0.0);
+        self.set_knock(0.0, 0.0);
+        self.mv = 0.0;
+        self.dead = false;
+        self.dead_t = 0.0;
+        self.atk_cd = 0.0;
+        self.slow = 0.0;
+        self.nav = Nav::default();
+    }
+
     /// 번호.
     pub fn id(&self) -> ActorId {
         self.id
@@ -297,6 +309,11 @@ impl Actors {
     /// 모두 치운다 — 번호는 이어 간다(JS `clearActors`).
     pub fn clear(&mut self) {
         self.list.clear();
+    }
+
+    /// 조건에 맞는 개체만 남긴다. 번호와 순서는 유지한다.
+    pub fn retain(&mut self, keep: impl FnMut(&Actor) -> bool) {
+        self.list.retain(keep);
     }
 
     /// 새 개체(JS `addActor`). 번호를 돌려준다.

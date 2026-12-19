@@ -29,37 +29,86 @@ pub enum WorldKind {
     Raze,
 }
 
-/// 새 세계(JS `newWorld`): 마을이나 굴. 마법사 체력은 런 동안 이어진다.
+/// 다른 장소에 도착했다. 전투와 같은 입구로 새 마을을 짓는다.
+pub(crate) fn move_village(g: &mut Game) {
+    prepare(g, WorldKind::Village, true);
+}
+
+/// 로비와 방어전은 같은 마을을 사용한다(JS newWorld).
 pub fn new_world(g: &mut Game, kind: WorldKind) {
-    let Some(run) = g.run.as_ref() else { return };
-    let (hp_k, hp, villagers, ally) = (run.hp_k, run.hp, run.villagers, run.ally.clone());
-    let (mlv, targets) = (run.m.lv, run.m.targets.clone());
+    prepare(g, kind, false);
+}
+
+/// 주민 수와 장착 효과를 반영한다. 이동 또는 전장이 바뀔 때에만 격자를 새로 만든다.
+fn prepare(g: &mut Game, kind: WorldKind, moved: bool) {
     let c = g.st.g.c.clone();
+    let (hp_k, hp, villagers, ally, mlv, targets) = if let Some(run) = g.run.as_ref() {
+        (run.hp_k, run.hp, run.villagers, run.ally.clone(), run.m.lv, run.m.targets.clone())
+    } else if kind == WorldKind::Village {
+        let s = &g.meta.prog;
+        let v = s.villages.get(&s.at).cloned().unwrap_or_default();
+        let n = c.prog().folk + v.grown.get("folk").copied().unwrap_or(0.0) - v.damage.get("folk").copied().unwrap_or(0.0);
+        (1.0, None, n.max(1.0), None, 0.0, None)
+    } else {
+        return;
+    };
     let den = kind == WorldKind::Den;
     let raze = kind == WorldKind::Raze;
     g.st.g.blame = Some(Default::default());
     g.st.g.sides = if raze { Sides::Raze } else { Sides::Wild };
     g.st.g.den = den;
-    g.st.grid.clear();
-    g.st.actors.clear();
-    g.st.g.units.clear();
     g.st.missiles.clear();
-    g.st.g.player = None;
+    g.st.g.later.clear();
     let (rw, rn, ro) = (&c.rules().world, &c.rules().night, &c.rules().offense);
-    g.st.grid.build_world(&mut Rand::new(rw.seed as u32), c.world(), rw, !den);
-    g.world.kind = if den {
-        "den"
-    } else if raze {
-        "raze"
+    let tf = &c.base().missions().night.townsfolk;
+    let mut n = 0.0;
+    let reuse = !moved && kind == WorldKind::Village && g.world.kind == "village";
+    let p = if let Some(p) = g.st.g.player.filter(|_| reuse) {
+        g.st.actors.retain(|a| {
+            if a.id() == p {
+                return true;
+            }
+            if a.dead() || a.kind() != tf.as_str() || n >= villagers {
+                return false;
+            }
+            n += 1.0;
+            true
+        });
+        g.st.g.units.prune(&g.st.actors);
+        for a in g.st.actors.iter_mut() {
+            a.rest();
+            g.st.g.units.rest(a.id());
+            if a.id() == p {
+                continue;
+            }
+            if let Some(d) = c.unit_def(tf) {
+                a.set_max_hp(d.hp * g.st.g.unit.town_mul);
+                a.set_hp(a.max_hp());
+            }
+        }
+        p
     } else {
-        "village"
+        g.st.grid.clear();
+        g.st.actors.clear();
+        g.st.g.units.clear();
+        g.st.g.player = None;
+        g.st.grid.build_world(&mut Rand::new(rw.seed as u32), c.world(), rw, !den);
+        g.world.kind = if den {
+            "den"
+        } else if raze {
+            "raze"
+        } else {
+            "village"
+        };
+        g.world.seq += 1;
+        g.dirty.world = true;
+        let at = if den || raze { ro.player } else { rn.player };
+        let p = spawn_unit(&mut g.st.cx(), PLAYER, at[0], at[1], None, true);
+        g.st.g.player = Some(p);
+        p
     };
-    g.world.seq += 1;
-    let at = if den || raze { ro.player } else { rn.player };
-    let p = spawn_unit(&mut g.st.cx(), PLAYER, at[0], at[1], None, true);
-    g.st.g.player = Some(p);
     if let Some(a) = g.st.actors.get_mut(p) {
-        a.set_max_hp(wiz_base::math::round(a.max_hp() * (if hp_k != 0.0 && !hp_k.is_nan() { hp_k } else { 1.0 })));
+        a.set_max_hp(wiz_base::math::round(g.st.g.unit.wiz_max_hp * (if hp_k != 0.0 && !hp_k.is_nan() { hp_k } else { 1.0 })));
         a.set_hp(wiz_base::math::min(hp.unwrap_or(a.max_hp()), a.max_hp()));
     }
     if den {
@@ -76,8 +125,6 @@ pub fn new_world(g: &mut Game, kind: WorldKind) {
             }
         }
     } else {
-        let tf = c.base().missions().night.townsfolk.clone();
-        let mut n = 0.0;
         let mut t = 0;
         while t < TOWN_TRIES && n < villagers {
             t += 1;
@@ -86,7 +133,7 @@ pub fn new_world(g: &mut Game, kind: WorldKind) {
             if g.st.grid.solid_at(x, z) {
                 continue;
             }
-            let e = spawn_unit_on(&mut g.st.cx(), &tf, x, z, None, true, raze.then_some(Team::Town));
+            let e = spawn_unit_on(&mut g.st.cx(), tf, x, z, None, true, raze.then_some(Team::Town));
             if let Some(a) = g.st.actors.get_mut(e) {
                 collide(&g.st.grid, a);
             }
@@ -130,7 +177,6 @@ pub fn new_world(g: &mut Game, kind: WorldKind) {
             u.scale_atk(k);
         }
     }
-    g.dirty.world = true;
 }
 
 /// 밤을 맞는다(JS `startNight`): 계획을 세우고 마을을 짓고, 0.9초 뒤 첫 웨이브.

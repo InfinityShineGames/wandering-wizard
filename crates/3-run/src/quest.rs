@@ -75,10 +75,14 @@ pub fn travel_cmd(g: &mut Game, to: &str) {
         return;
     }
     let c = g.st.g.c.clone();
+    let moved = g.meta.prog.at != to;
     let n = pg::travel(c.prog(), &mut g.meta.prog, to);
     if n < 0.0 {
         g.emit(Ev::Notice(Notice::of("cant_go")));
         return;
+    }
+    if moved && g.world.kind == "village" {
+        crate::night::move_village(g);
     }
     g.emit(RunOnly::Traveled { to: to.to_string(), slots: n });
     changed(g);

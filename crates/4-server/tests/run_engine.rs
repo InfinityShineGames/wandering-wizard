@@ -40,6 +40,13 @@ fn lobby_to_night() {
     assert_eq!(got[0]["t"], "full");
     assert_eq!(screen(&got).as_deref(), Some("map"), "처음은 로비");
     assert!(got[0]["content"]["spells"].is_object());
+    v.send(&json!({"t": "command", "cmd": "visit"}));
+    h.frame(0.0);
+    let lobby = v.recv();
+    assert!(lobby.iter().any(|m| m["world"]["kind"] == "village"));
+    assert!(lobby.iter().any(|m| m["t"] == "surface"));
+    let people = lobby.iter().find(|m| m["t"] == "tick").unwrap()["actors"].as_array().unwrap();
+    assert!(people.len() > 1);
     v.send(&json!({"t": "command", "cmd": "accept", "id": "tut_oak"}));
     h.frame(1.0 / 60.0);
     let got = v.recv();
@@ -52,7 +59,11 @@ fn lobby_to_night() {
         got.extend(v.recv());
     }
     assert_eq!(screen(&got).as_deref(), Some("fight"), "공격 칸이면 싸움");
-    assert!(got.iter().any(|m| m["t"] == "surface"), "새 세계의 칸 → 겉면");
+    assert!(!got.iter().any(|m| m["t"] == "surface" || m["world"].is_object()), "방어전 전환은 마을을 교체하지 않는다");
+    let battle = got.iter().rev().find(|m| m["t"] == "tick").unwrap()["actors"].as_array().unwrap();
+    for a in people {
+        assert!(battle.iter().any(|b| a["id"] == b["id"] && a["x"] == b["x"] && a["z"] == b["z"]));
+    }
     // 가만히 있으면 세계가 멈춘다(시간 배율 0 — tick은 6프레임마다 같은 번호). 대기를 누르고 있으면 흐른다.
     let mut ticks = Vec::new();
     for _ in 0..60 {

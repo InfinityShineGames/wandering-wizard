@@ -175,6 +175,21 @@ pub(crate) fn snapshot(g: &Game) -> Option<RunSave> {
     })
 }
 
+/// 새로 접속한 로비에서 저장한 마을의 지형과 주민을 꺼낸다. 전투 상태와 난수는 이어하기 때 복원한다.
+pub(crate) fn preview_village(g: &mut Game) {
+    let Some(save) = &g.saved else { return };
+    let st = &save.state;
+    if st.world.kind != "village" || st.prog.at != g.meta.prog.at || st.player.is_none() || !g.st.grid.load(&st.grid) {
+        return;
+    }
+    g.st.actors = st.actors.clone();
+    g.st.g.units = st.units.clone();
+    g.st.g.player = st.player;
+    g.st.g.unit = st.unit;
+    g.world = st.world;
+    g.dirty.world = true;
+}
+
 /// 저장한 판을 엔진에 되살린다(로비에서만 부른다 — JS `restore`). 세계 · 판 · 화면을 통째로 다시 보내게 표시한다.
 /// 저장이 이 엔진의 모양과 맞지 않으면(칸 수 · 의뢰) 거짓이고 아무것도 바꾸지 않는다.
 pub(crate) fn restore(g: &mut Game, s: &RunSave) -> bool {

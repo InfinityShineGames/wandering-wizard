@@ -25,7 +25,7 @@ import { stepWave, nightEnd, newWorld, firstWave, nextWave, loseRun } from './ni
 import { ensureProgress, lobbyView, travelCmd, acceptCmd, buyCmd, learnCmd, assignCmd, unassignCmd, boardOpen, nextSlot, chooseCmd, abandonCmd } from './quest.js';
 import { progressView, refresh } from './progress.js';
 import { blameBlock } from '../2-rules/blame.js';
-import { snapshot, restore, summaryOf, validSave } from './save.js';
+import { previewVillage, snapshot, restore, summaryOf, validSave } from './save.js';
 import { startOffense } from './day.js';
 import { offerList, takeOffer, boardPlace, boardRotate, boardLift, boardSell, shopNext } from './shop.js';
 
@@ -102,6 +102,11 @@ function makeApi(G) {
   const inPhase = (ph) => G.run && G.run.phase === ph;
   const COMMANDS = {
     pause: (c) => { G.userPause = !!c.on; },
+    visit: () => {
+      if (G.run || G.world.kind !== 'none') return;
+      previewVillage(G);
+      newWorld(G, 'village');
+    },
     travel: (c) => travelCmd(G, c.to),
     accept: (c) => acceptCmd(G, c.id),
     buy: (c) => buyCmd(G, c.i),
@@ -132,7 +137,7 @@ function makeApi(G) {
     /** 메뉴 명령 하나 */
     command(c) {
       const f = COMMANDS[c && c.cmd]; if (!f) return false; f(c);
-      if (G.run && c.cmd !== 'pause' && c.cmd !== 'resume') G.runDirty = true; // 싸움 밖 명령은 모두 저장 자리(사기 · 팔기 · 고르기는 되돌릴 수 없게)
+      if (G.run && c.cmd !== 'visit' && c.cmd !== 'pause' && c.cmd !== 'resume') G.runDirty = true; // 싸움 밖 명령은 모두 저장 자리(사기 · 팔기 · 고르기는 되돌릴 수 없게)
       saveIfDirty(G); return true;
     },
     /** 싸움 중 현실 시간 dt마다 조작 상태를 적용한다(running일 때만 부른다) */

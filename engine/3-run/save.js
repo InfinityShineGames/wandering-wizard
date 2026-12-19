@@ -32,6 +32,15 @@ export function snapshot(G) {
     },
   };
 }
+// 새로 접속한 로비에는 저장된 마을의 지형과 주민만 가져온다. 전투 상태와 난수는 이어하기 때 복원한다.
+export function previewVillage(G) {
+  const s = G.saved?.state;
+  if (s?.world?.kind !== 'village' || s.prog?.at !== G.meta.prog.at || !s.player) return;
+  loadGrid(G.grid, s.grid);
+  G.player = loadActors(G.A, s.actors)(s.player);
+  G.world = { ...s.world }; G.unit = { ...s.unit };
+  G.dirty.world = true;
+}
 /** 저장된 판을 엔진에 되살린다(로비에서만 부른다). 세계 · 판 · 화면을 통째로 다시 보내게 표시한다 */
 export function restore(G, s) {
   const C = G.C;

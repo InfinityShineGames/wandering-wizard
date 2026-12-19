@@ -13,7 +13,7 @@ import { resetControl } from '../2-rules/control.js';
 import { addGold, bodyOpenOf } from './meta.js';
 import { holdNew, place, handToBag } from '../2-rules/board.js';
 import { levelsEnv } from '../2-rules/content.js';
-import { startNight } from './night.js';
+import { newWorld, startNight } from './night.js';
 import { dropEquip } from './day.js';
 import { giveRelic } from '../2-rules/relics.js';
 
@@ -69,8 +69,12 @@ export function endRun(G, win, r = { result: win ? 'done' : 'failed', gold: 0 })
 /** 메인화면으로(판을 버림) */
 export function toMap(G) {
   if (G.run && G.run.phase !== 'win' && G.run.phase !== 'lose') keepPieces(G);
-  G.run = null; G.inRun = false; G.board = null; clearGrid(G.grid); clearActors(G.A); clearMissiles(G.M); G.player = null; G.userPause = false;
-  G.world = { kind: 'none', seq: (G.world ? G.world.seq : 0) + 1 }; G.dirty.world = true; G.dirty.screen = true; G.dirty.board = true; G.dirty.meta = true;
+  G.run = null; G.inRun = false; G.board = null; G.userPause = false;
+  G.timers.length = 0; G.wizDown = 0; G.later = [];
+  G.dirty.screen = G.dirty.board = G.dirty.meta = true;
+  if (G.world.kind === 'village') { newWorld(G, 'village'); return; }
+  clearGrid(G.grid); clearActors(G.A); clearMissiles(G.M); G.player = null;
+  G.world = { kind: 'none', seq: (G.world ? G.world.seq : 0) + 1 }; G.dirty.world = true;
 }
 /** 저장: 판(의뢰 정의 M은 빼고 의뢰 번호로 다시 찾는다) */
 export function saveRun(run) { return JSON.parse(JSON.stringify(run)); }

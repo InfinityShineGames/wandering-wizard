@@ -442,16 +442,23 @@ pub fn to_map(g: &mut Game) {
     g.run = None;
     g.st.g.in_run = false;
     g.st.g.board = None;
+    g.user_pause = false;
+    g.timers.clear();
+    g.st.g.wiz_down = 0.0;
+    g.st.g.later.clear();
+    g.dirty.screen = true;
+    g.dirty.board = true;
+    g.dirty.meta = true;
+    if g.world.kind == "village" {
+        crate::night::new_world(g, crate::night::WorldKind::Village);
+        return;
+    }
     g.st.grid.clear();
     g.st.actors.clear();
     g.st.g.units.clear();
     g.st.missiles.clear();
     g.st.g.player = None;
-    g.user_pause = false;
     g.world.kind = "none";
     g.world.seq += 1;
     g.dirty.world = true;
-    g.dirty.screen = true;
-    g.dirty.board = true;
-    g.dirty.meta = true;
 }

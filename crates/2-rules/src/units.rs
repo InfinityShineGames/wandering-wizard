@@ -246,6 +246,15 @@ impl Units {
     pub fn clear(&mut self) {
         self.map.clear();
     }
+    /// 전투가 끝나도 기질과 능력은 같은 인물에게 남는다.
+    pub fn rest(&mut self, id: ActorId) {
+        if let Some(r) = self.map.get_mut(&id) {
+            r.unit.dest = None;
+            r.unit.cast_t = 0.0;
+            r.status = Status::default();
+            r.mind.rest();
+        }
+    }
     /// 개체 목록에 없는 줄을 지운다(치운 개체).
     pub fn prune(&mut self, actors: &Actors) {
         self.map.retain(|id, _| actors.get(*id).is_some());

@@ -206,6 +206,13 @@ impl Game {
         let Some(cmd) = text(c, "cmd") else { return false };
         match cmd {
             "pause" => self.user_pause = truthy(c.get("on")),
+            "visit" => {
+                if self.run.is_some() || self.world.kind != "none" {
+                    return true;
+                }
+                crate::save::preview_village(self);
+                new_world(self, WorldKind::Village);
+            }
             "travel" => travel_cmd(self, text(c, "to").unwrap_or("")),
             "accept" => accept_cmd(self, text(c, "id").unwrap_or("")),
             "buy" => buy_cmd(self, int(c, "i").unwrap_or(-1)),

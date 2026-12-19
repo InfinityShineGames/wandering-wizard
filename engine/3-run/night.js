@@ -13,22 +13,49 @@ import { endRun } from './mission.js';
 import { roll } from '../2-rules/content.js';
 import { offenseWon } from './day.js';
 
-/** 새 세계: village(지키는 마을) | den(집 없는 숲에 늑대 굴) | raze(부수러 간 마을 — 마을 사람 · 경비가 마법사를 위협으로 본다). 마법사 체력은 런 동안 이어진다 */
-export function newWorld(G, kind) {
-  const run = G.run, C = G.C, R = G.rand, den = kind === 'den', raze = kind === 'raze';
-  clearGrid(G.grid); clearActors(G.A); clearMissiles(G.M); G.player = null; G.blame = createBlame();
+// 같은 장소에서는 격자와 주민의 번호·위치·성향을 유지하고 전투에만 쓰인 상태를 푼다.
+function restVillage(G, count) {
+  const D = G.C.ALLIES[G.C.TOWNSFOLK];
+  let kept = 0;
+  G.A.list = G.A.list.filter((e) => {
+    if (e !== G.player) {
+      if (e.dead || e.kind !== G.C.TOWNSFOLK || kept >= count) return false;
+      kept++; e.hp = e.maxhp = D.hp * G.unit.townMul;
+    }
+    Object.assign(e, { dead: false, deadT: 0, dvx: 0, dvz: 0, kvx: 0, kvz: 0, mv: 0, atkCd: 0, slow: 0, stun: 0,
+      state: 'idle', label: '', tgt: null, path: null, pathT: 0, wp: null, wT: 0, cornered: 0, calm: 0, st: null });
+    return true;
+  });
+  G.player.dest = null; G.player.castT = 0;
+  return kept;
+}
+/** 마을(로비 · 방어 공용), 굴, 부수러 간 마을. 다른 장소로 갈 때만 세계를 교체한다. */
+export function newWorld(G, kind, moved = false) {
+  const C = G.C, R = G.rand, den = kind === 'den', raze = kind === 'raze', S = G.meta.prog;
+  const v = S.villages[S.at];
+  const run = G.run || { villagers: Math.max(1, C.PROG.FOLK + (v?.grown.folk || 0) - (v?.damage.folk || 0)) };
   const RN = C.RULES.night, RO = C.RULES.offense;
-  buildWorld(G.grid, new Rand(C.RULES.world.seed), C.WORLD, C.RULES.world, !den);
-  G.world = { kind, seq: (G.world ? G.world.seq : 0) + 1, sides: raze ? 'raze' : 'wild' };
-  const at = den || raze ? RO.player : RN.player, p = spawnUnit(G, PLAYER, at[0], at[1], null, true); G.player = p;
-  p.maxhp = Math.round(p.maxhp * (run.hpK || 1)); p.hp = Math.min(run.hp ?? p.maxhp, p.maxhp);
+  clearMissiles(G.M); G.blame = createBlame(); G.later = [];
+  let kept = 0;
+  if (!moved && kind === 'village' && G.world.kind === kind && G.player) {
+    kept = restVillage(G, run.villagers);
+  } else {
+    clearGrid(G.grid); clearActors(G.A);
+    buildWorld(G.grid, new Rand(C.RULES.world.seed), C.WORLD, C.RULES.world, !den);
+    G.world = { kind, seq: G.world.seq + 1, sides: raze ? 'raze' : 'wild' };
+    const at = den || raze ? RO.player : RN.player;
+    G.player = spawnUnit(G, PLAYER, at[0], at[1], null, true);
+    G.dirty.world = true;
+  }
+  const p = G.player;
+  p.maxhp = Math.round(G.unit.wizMaxHp * (run.hpK || 1)); p.hp = Math.min(run.hp ?? p.maxhp, p.maxhp);
   if (den) {
     const O = C.OFFENSE, GD = RO.guards, d = spawnUnit(G, O.lair, RO.lair[0], RO.lair[1], null, true); d.spT = RO.lair_first;
     for (let k = 0; k < O.guard_count; k++) { const w = spawnUnit(G, O.guards, GD.at[0] + R.next() * GD.span[0], GD.at[1] + R.next() * GD.span[1]); collide(G.grid, w); }
   } else {
     // 틀: 빈 자리를 400번까지 찾아본다
     const side = raze ? 'town' : undefined;
-    let c = 0; for (let t = 0; t < 400 && c < run.villagers; t++) { const x = roll(R, RN.villagers), z = roll(R, RN.villagers); if (solidAt(G.grid, x, z)) continue; const e = spawnUnit(G, C.TOWNSFOLK, x, z, null, true, side); collide(G.grid, e); c++; }
+    let c = kept; for (let t = 0; t < 400 && c < run.villagers; t++) { const x = roll(R, RN.villagers), z = roll(R, RN.villagers); if (solidAt(G.grid, x, z)) continue; const e = spawnUnit(G, C.TOWNSFOLK, x, z, null, true, side); collide(G.grid, e); c++; }
     if (raze && run.M.targets && run.M.targets.length) { // 경비(기사) · 궁수가 목표물 둘레에 선다(틀: 집 가운데에서 문 쪽 2 m 안팎, 400번까지)
       const Z = C.PROG.RAZE, env = { power: run.M.lv }, H = C.WORLD.houses[run.M.targets[0]], hx = H.x + H.w / 2, hz = H.y + H.h / 2;
       const want = [...Array(Math.max(0, Math.floor(Z.guards(env)))).fill('knight'), ...Array(Math.max(0, Math.floor(Z.archers(env)))).fill('archer')];
@@ -36,7 +63,6 @@ export function newWorld(G, kind) {
     }
   }
   if (run.ally) { const a = spawnAlly(G, run.ally.kind), k = 1 + C.RULES.units.ally_step_pct / 100 * (run.ally.lv - 1); a.maxhp *= k; a.hp = a.maxhp; a.atk *= k; }
-  G.dirty.world = true;
 }
 export function startNight(G) {
   const run = G.run;

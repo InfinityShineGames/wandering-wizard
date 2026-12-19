@@ -11,7 +11,7 @@ import { unassign } from './schedule.js';
 import { nowOf } from './worldclock.js';
 import { trustOf } from './villages.js';
 import { startRun, endRun } from './mission.js';
-import { setPhase, startNight, startRaze } from './night.js';
+import { newWorld, setPhase, startNight, startRaze } from './night.js';
 import { startOffense } from './day.js';
 import { openBoard } from './shop.js';
 
@@ -31,7 +31,13 @@ export function lobbyView(G) {
 function owned(G, s) { const m = G.meta; if (s.type === 'equip') return m.equip.includes(s.key); if (s.type === 'book') return !!(m.books || {})[s.key]; return false; }
 
 // ---------- 로비 ----------
-export function travelCmd(G, to) { if (G.run) return; const n = travel(G.C, P(G), to); if (n < 0) { emit(G.E, 'notice', { id: 'cant_go' }); return; } emit(G.E, 'traveled', { to, slots: n }); progChanged(G); }
+export function travelCmd(G, to) {
+  if (G.run) return;
+  const from = P(G).at, n = travel(G.C, P(G), to);
+  if (n < 0) { emit(G.E, 'notice', { id: 'cant_go' }); return; }
+  if (G.world.kind === 'village' && from !== to) newWorld(G, 'village', true);
+  emit(G.E, 'traveled', { to, slots: n }); progChanged(G);
+}
 export function acceptCmd(G, id) {
   if (G.run) return; const C = G.C, S = P(G);
   if (!acceptRequest(C, S, id, rnd(G))) { emit(G.E, 'notice', { id: 'cant_accept' }); return; }

@@ -38,7 +38,7 @@ function long(R) {
       else run(cmd({ cmd: 'next_slot' }));
     }
   };
-  run(cmd({ cmd: 'hello' }), cmd({ cmd: 'travel', to: 'market' }), cmd({ cmd: 'accept', id: 'reed_wolves' }), cmd({ cmd: 'accept', id: 'tut_oak' }));
+  run(cmd({ cmd: 'hello' }), cmd({ cmd: 'visit' }), cmd({ cmd: 'travel', to: 'market' }), cmd({ cmd: 'accept', id: 'reed_wolves' }), cmd({ cmd: 'accept', id: 'tut_oak' }));
   // 계획: 튜토리얼은 열린 일만, 넣기 · 빼기 · 둘째 칸
   run(cmd({ cmd: 'assign', at: 0, id: 'scout' }), cmd({ cmd: 'assign', at: 0, id: 'fortify' }), cmd({ cmd: 'assign', at: 0, id: 'train_self' }),
     cmd({ cmd: 'unassign', at: 0, who: 'wiz' }), cmd({ cmd: 'assign', at: 1, id: 'train_self' }), cmd({ cmd: 'assign', at: 1, id: 'fortify' }), cmd({ cmd: 'assign', at: -1, id: 'fortify' }));

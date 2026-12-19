@@ -82,6 +82,11 @@ fn label_of<'de, D: serde::Deserializer<'de>>(d: D) -> Result<&'static str, D::E
 }
 
 impl Mind {
+    /// 판단 주기를 유지하면서 지난 싸움의 목표와 행동을 지운다.
+    pub(crate) fn rest(&mut self) {
+        *self = Mind::new(self.think);
+    }
+
     /// 새 판단 데이터(처음 판단까지 `think`).
     pub(crate) fn new(think: f64) -> Mind {
         Mind {

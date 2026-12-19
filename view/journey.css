@@ -1,0 +1,139 @@
+/* 장면과 어울리는 종이색 의뢰서, 청록색 계획표. 회로의 칸과 마법 아이콘은 고유 색을 쓴다. */
+:root {
+  --pine:#21433f; --paper:#fff7e4; --mint:#a9ddce; --night:#152b2c;
+  --sans:"Noto Sans KR",system-ui,sans-serif;
+  --serif:"Noto Serif KR","AppleMyungjo","Nanum Myeongjo",serif;
+  --top:max(14px,env(safe-area-inset-top)); --bottom:max(14px,env(safe-area-inset-bottom));
+  --left:max(16px,env(safe-area-inset-left)); --right:max(16px,env(safe-area-inset-right));
+}
+[hidden],#map.hide { display:none!important }
+#map,#plan { font:14px/1.5 var(--sans); color:#fffbee }
+#map { position:absolute; inset:0; pointer-events:none; overflow:hidden;
+  background:linear-gradient(#0b1a20cf,transparent 24%,transparent 55%,#0b1c1d8c) }
+#map button,#plan button { min-height:44px; border:1px solid #d0eee52e; background:#ffffff0d; border-radius:16px; font-weight:600; touch-action:manipulation }
+#map button { pointer-events:auto }
+#map button:active,#plan button:active { filter:brightness(.87); transform:translateY(1px) }
+#map svg,#pmenu svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.7 }
+#map header,#plan header,.actions,.eyebrow,#map small,.coins { display:flex; gap:9px; align-items:center }
+#map header { position:absolute; top:var(--top); left:var(--left); right:var(--right); align-items:flex-start; text-shadow:0 1px 7px #0d161985 }
+#map header>div { flex:1; padding-top:4px }
+#map header small { font-size:14px; color:#ffdb90; font-weight:700; gap:6px }
+#map h1 { font:700 clamp(21px,6.9vw,32px)/1.24 var(--serif); margin:11px 0 0 }
+#map nav { display:grid; gap:9px }
+#map nav button,#pmenu,#pcancel,.coins,#map #resident {
+  background:#0c2124db; border:1px solid #fff5; border-radius:30px; display:grid; place-items:center; width:44px; height:44px; color:#fff9ec }
+#map #lens[aria-pressed=true] { background:var(--paper); color:var(--pine) }
+#map .coins { display:flex; width:auto; height:39px; border:none; padding:0 13px; gap:4px; font-size:13px; white-space:nowrap }
+#map .coins svg { width:17px; color:#ffd175; margin-right:3px }
+#map #resident { position:absolute; transform:translate(-50%,-100%); width:auto; height:35px; min-height:35px; padding:0 15px; background:var(--pine); border-color:#fff0d4; font-size:13px }
+#resident:after { content:""; position:absolute; bottom:-5px; width:8px; height:8px; transform:rotate(45deg); background:inherit; border:solid #fff0d4; border-width:0 1px 1px 0 }
+#letter { pointer-events:auto; position:absolute; bottom:var(--bottom); left:var(--left); right:var(--right);
+  width:min(480px,calc(100% - var(--left) - var(--right))); margin:auto; max-height:calc(100dvh - 100px); overflow:auto; touch-action:pan-y;
+  border-radius:26px; padding:17px 15px 15px; color:var(--pine); background:linear-gradient(155deg,#fff9e9,#f7ebcf);
+  box-shadow:0 10px 30px #07181742, inset 0 1px #fff }
+.eyebrow,#subject,#summary,#schedule { margin:0 5px }
+.eyebrow { color:#8d532b; font-size:12px; min-height:21px }
+.eyebrow strong { margin-right:auto; font-size:13px }
+#map #cycle { border:0; background:#785e3414; font-size:13px; min-height:36px; margin:-7px 0; padding:0 12px }
+#subject { font:700 clamp(18px,5.5vw,23px)/1.35 var(--serif); margin-top:12px; letter-spacing:-.03em }
+#summary { color:#605f50; margin-top:8px; font-size:13px }
+#schedule { border-top:1px solid #daccae; margin-top:14px; padding:9px 0 10px; color:#845432; font-size:12px }
+.actions { gap:8px }
+#letter .actions button { background:#21433f12; border:0; min-width:52px; height:59px; display:grid; place-content:center; justify-items:center; gap:4px; font-size:12px; padding:0 10px }
+#letter .actions #primary { position:relative; flex:1; font-size:16px; color:#fffbee; background:var(--pine) }
+#primary:after { content:"→"; position:absolute; right:13px; top:50%; transform:translateY(-50%); color:#ffdc96 }
+#plan { grid-template-rows:minmax(0,1fr); padding:0; background:var(--night) }
+.planner { width:min(100%,600px); height:100%; min-height:0; display:flex; flex-direction:column; gap:14px; padding:var(--top) var(--right) var(--bottom) var(--left) }
+#plan header { justify-content:space-between; flex:none }
+#planh { font:700 21px/1.3 var(--serif); margin:0 0 4px }
+#plan small { display:block; font-size:12px; color:#b7c9c6; font-weight:400 }
+#plan #pmenu,#plan #pcancel { flex:none; background:#294241; border:0; border-radius:50%; font-size:21px }
+.pbody { flex:1; min-height:0; display:flex; flex-direction:column; overflow:auto; touch-action:pan-y; scrollbar-width:thin }
+#pinfo { padding:0 13px; border-radius:17px; background:#ffffff0a; border:1px solid #fff3; font-size:13px }
+#pinfo div,#pnote { display:flex; align-items:center; justify-content:space-between; padding:9px 0 }
+#pinfo div+div { border-top:1px solid #fff2 }
+#pinfo b { color:#ffdf9d; margin-left:6px }
+#pnote { font-size:13px; color:#ffa987 }
+#plan #pnote small,.labels { color:var(--mint) }
+.agenda { margin:auto 0; padding:10px 0 }
+.labels,.time-row { display:grid; grid-template-columns:62px 1fr 1fr; align-items:stretch; gap:7px; text-align:center }
+.labels { margin-bottom:8px; align-items:center }
+#pslots { display:grid; gap:7px }
+.time-row>span { display:grid; align-content:center; font-size:12px; border-left:3px solid #496361 }
+.time-row.now>span,.time-row.now>span small { border-color:#ffde9a; color:#ffde9a }
+#plan .time-row button { display:grid; align-content:center; min-height:clamp(46px,7.8dvh,66px); font-size:14px; padding:4px; gap:4px }
+#plan .blank { color:var(--mint); font-size:22px!important; font-weight:400 }
+#plan .attack button { background:#342631; border-color:#a05d50 }
+#plan .attack>span,#plan .attack>span small { color:#ffae94; border-color:#ffae94 }
+#plan .filled { background:#28413f }
+#plan .both { grid-column:2/4; color:#f1dfff; background:#433c50; border-color:#b097d6 }
+#pnow { font-size:13px; margin:0 0 12px }
+#plan footer .actions button { height:58px; flex:1; font-size:15px; background:#284141 }
+#plan #pnext { flex:2; background:linear-gradient(155deg,#ffe5aa,#efb96f); color:#352617; font-size:17px }
+#plan #pnext small { color:#634e31 }
+#picker { position:absolute; inset:0; background:#031618a8; display:grid; place-items:end center; padding:12px 12px var(--bottom) }
+#picker section { width:min(100%,540px); background:#203838; padding:14px; border-radius:24px; max-height:90dvh; display:flex; flex-direction:column; gap:12px }
+#pacts { display:grid; gap:7px; overflow:auto; touch-action:pan-y }
+#pacts button { padding:12px; text-align:left; font-size:13px; color:#ffdc9e }
+#pacts button:disabled { opacity:.5 }
+#pacts button small { padding-top:3px }
+#pacts p { margin:4px }
+#ask,#sett,#intro { z-index:5 }
+#toast { z-index:8; pointer-events:none; max-width:90vw; white-space:normal; text-align:center }
+#travlist,#townlist,.card.shopc .scroll { flex:1 1 auto; min-height:0; overflow:auto; touch-action:pan-y }
+#sett .card,#intro .card,#inspect .card,.card.sheet { overflow:auto; touch-action:pan-y }
+.ovl .card,#hud #stat,#hud .bh,#hud #tools button,#hud #bar button,#hud #wait,#hud #frz,body #toast {
+  border:1px solid #ffffff30; border-image:none; border-radius:18px; background:#132b2bf2;
+  box-shadow:0 5px 16px #06131738; filter:none; color:var(--paper); image-rendering:auto }
+.ovl .card { padding:16px; border-radius:24px; --ui-dim:#bbceca; --ui-ink:#fff7e4 }
+.ovl .card :is(h1,h2,h3,b,button,.gold,.mtop),#hud :is(button,button span,button small,button b,#cnt,.bar span,#frz),body #toast { font-family:var(--sans); text-shadow:none }
+.ovl .card h2 { font:700 22px/1.35 var(--serif) }
+.ovl .card :is(.row button,.close,.big,.row2 button,.offer),.ovl #cards button { border-image:none; border:1px solid #ffffff35; background:#284440; border-radius:14px; box-shadow:none; filter:none; font-size:15px; min-height:44px }
+.ovl .card :is(.big:not(.sub),.close) { background:#f8d692; color:#233832; font-weight:bold }
+.ovl .card :is(button.sel,.offer.sel),#hud #bar button.sel,#hud #wait.on { border-color:#ffdc91; background:#335451; box-shadow:inset 0 0 0 1px #ffdc91 }
+#hud #stat { padding:10px }
+#hud #tools button,#hud #wait { border-radius:50% }
+#hud #tools button { width:44px; height:44px; min-width:44px }
+#hud #bar button b { left:5px; top:3px }
+#hud #bar button small { right:5px; top:3px }
+#hud #frz,body #toast { padding:7px 15px; font-size:14px }
+#hud .bar,#hud .bar i { border-radius:9px }
+@media (orientation:landscape) and (min-width:640px) {
+  #letter { left:auto; right:var(--right); width:min(41vw,400px); max-height:calc(100dvh - 86px) }
+  .planner { width:min(100%,960px); display:grid; grid-template-columns:36% 1fr; grid-template-rows:auto 1fr auto }
+  .planner>header,.planner>footer { grid-column:1 }
+  .pbody { display:contents }
+  #pinfo,#pnote { grid-column:1; grid-row:2; align-self:start }
+  #pnote { margin-top:83px; flex-wrap:wrap }
+  .agenda { grid-column:2; grid-row:1/4; min-height:0; max-height:100%; overflow:auto; touch-action:pan-y; width:100% }
+  #plan .time-row button { min-height:clamp(48px,16dvh,68px) }
+}
+@media (max-height:620px) {
+  .planner { gap:7px }
+  #planh { font-size:17px }
+  #pnow { font-size:12px; margin:0 0 6px }
+  #plan footer .actions button { height:49px; font-size:13px }
+  #pinfo div,#pnote { padding:6px 0 }
+  #pnote { margin-top:0; font-size:12px }
+  #letter { padding:12px }
+  #subject,#summary,#schedule { margin-top:6px }
+  #schedule { padding:6px 0 }
+  #letter .actions button { height:49px }
+  .ovl .card { padding:10px }
+}
+@media (orientation:landscape) and (min-width:640px) and (max-height:620px) {
+  #pnote { margin-top:68px }
+  .planner { overflow:auto; touch-action:pan-y; grid-template-rows:auto minmax(103px,1fr) auto }
+}
+@media (max-width:360px), (max-height:420px) {
+  #letter .actions button { min-width:45px; padding:0 6px }
+  #primary:after { display:none }
+  #map .coins { font-size:12px; padding:0 9px }
+  .time-row>span,#plan small { font-size:11px }
+}
+
+#hud .bar i { background:linear-gradient(#ef8572,#dc574c) }
+#hud .bar.mp i { background:linear-gradient(#78c4ed,#428ddd) }
+#shopw .shopc { overflow:auto; touch-action:pan-y }
+#pquit { color:#ffb19c; margin:7px 0 0 }
+@media (max-width:359px) { #map nav button { width:41px } #map header { gap:5px } #map header small { font-size:12px } }
