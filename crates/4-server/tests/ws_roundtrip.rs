@@ -21,7 +21,7 @@ use wiz_server::view3d::View3d;
 /// 서버를 띄우고 host를 스레드에서 돌린다 — (주소, 멈춤 깃발).
 fn start() -> (SocketAddr, Arc<AtomicBool>) {
     let d = common::data();
-    let e = StubEngine::build(&d, 5, None).unwrap();
+    let e = StubEngine::build(&d, 5, None, None).unwrap();
     let link = ws::serve(TcpListener::bind("127.0.0.1:0").unwrap(), common::root()).unwrap();
     let addr = link.addr();
     let stop = Arc::new(AtomicBool::new(false));

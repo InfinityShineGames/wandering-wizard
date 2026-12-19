@@ -40,7 +40,7 @@ impl SpellKind {
 }
 
 /// 판단 종류(틀 `frame::AI_KINDS`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AiKind {
     /// 마을 사람(싸울까 도망칠까).
     Villager,
@@ -83,6 +83,29 @@ impl Stats {
     /// 이름이 있나(JS `P.x != null`).
     pub fn has(&self, name: &str) -> bool {
         self.0.iter().any(|(k, _)| k == name)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Stats {
+    /// `Serialize`가 쓴 이름 → 값 객체를 읽는다(저장한 마법 수치 · 훈련 후보). 읽는 차례가 곧 칸의 차례다 —
+    /// 진입점은 serde_json의 `preserve_order`로 파일의 차례를 지킨다(crates/4-server/Cargo.toml).
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        /// 객체를 차례대로 읽는다.
+        struct V;
+        impl<'de> serde::de::Visitor<'de> for V {
+            type Value = Stats;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("이름 → 수 객체")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut m: A) -> Result<Stats, A::Error> {
+                let mut v = Vec::new();
+                while let Some((k, x)) = m.next_entry::<String, f64>()? {
+                    v.push((k, x));
+                }
+                Ok(Stats(v))
+            }
+        }
+        d.deserialize_map(V)
     }
 }
 

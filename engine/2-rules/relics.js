@@ -25,3 +25,6 @@ export function moveRelic(RL, i, j) { if (i < 0 || j < 0 || i >= RL.list.length 
 export function sellRelic(C, RL, i, api) { const id = RL.list[i]; if (!id) return 0; RL.list.splice(i, 1); const f = C.RELICS[id].onRemove; if (f) f(api); return C.RULES.shop.relic_sell({ price: C.RELICS[id].price }); }
 /** 웨이브가 끝날 때 유물이 주는 금화 목록 */
 export function waveEndGold(C, RL, ctx) { const out = []; for (const id of RL.list) { const f = C.RELICS[id].onWaveEnd; if (f) { const g = f(ctx); if (g) out.push(g); } } return out; }
+/** 저장: 가진 유물 id 목록 */
+export const saveRelics = (RL) => ({ list: [...RL.list] });
+export const loadRelics = (s) => ({ list: [...s.list] });

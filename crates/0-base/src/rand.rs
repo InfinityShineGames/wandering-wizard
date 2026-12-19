@@ -3,7 +3,7 @@
 //! 상태는 `u32` 하나. [`Rand::next`]는 `u32 / 2^32`로 `[0, 1)` 수를 낸다.
 
 /// 씨앗 하나에서 정해진 수열을 내는 난수기.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Rand {
     /// 지금 상태(JS의 `this.s`).
     s: u32,

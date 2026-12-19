@@ -296,6 +296,9 @@ pub struct MetaView {
     pub max_spells: usize,
     /// 몸 회로 미리보기.
     pub preview: Preview,
+    /// 이어할 판의 요약(로비에서 판 안 저장이 있을 때만 — docs/SAVE.md).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saved: Option<crate::save::Summary>,
 }
 
 /// 판 밖 요약(JS `metaView`).
@@ -320,5 +323,6 @@ pub fn meta_view(c: &Content, m: &Meta) -> MetaView {
         can_buy: can_buy(c, m),
         max_spells: c.rules().load.max_spells as usize,
         preview: Preview { cells: b.cells().to_vec(), bb: b.bb() },
+        saved: None,
     }
 }

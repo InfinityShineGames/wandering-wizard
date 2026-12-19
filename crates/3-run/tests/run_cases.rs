@@ -7,8 +7,9 @@
 
 mod replay;
 
-use replay::{fnv, replay, DATA};
+use replay::{fnv, replay, replay_with, DATA};
 use serde_json::Value as J;
+use wiz_run::Game;
 
 /// 레포 데이터의 파일 하나.
 fn repo(n: &str) -> Option<&'static str> {
@@ -50,4 +51,26 @@ fn dump() {
             println!("{name} {i} s{} k{} {} {}", m.step, m.tick, m.t, m.canon);
         }
     }
+}
+
+/// 장면들에서 나온 판 안 저장이 모두 다시 읽히고 이어진다 — NaN · 무한을 가진 수가 글자로 저장되는지(docs/SAVE.md),
+/// 저장 모양이 엔진 데이터와 맞는지를 여러 자리(밤 · 웨이브 · 상점 · 결과 · 오펜스)에서 본다.
+#[test]
+fn run_saves_read_back() {
+    let file = cases();
+    let mut n = 0;
+    for sc in file["scenes"].as_array().expect("scenes") {
+        let name = sc["name"].as_str().unwrap_or("");
+        let mut saves = Vec::new();
+        replay_with(repo, sc, &mut |v| saves.push(v.clone()));
+        for (i, s) in saves.iter().enumerate() {
+            let mut g = Game::new(repo, 1, Some(&sc["meta"]), Some(s)).expect("엔진");
+            assert_eq!(g.take_run_save(), None, "{name}: {i}번째 저장을 읽지 못함 — {}", s["summary"]);
+            g.command(&serde_json::json!({ "cmd": "resume" }));
+            assert_eq!(g.debug_state("run.phase"), s["summary"]["phase"], "{name}: {i}번째 저장을 이어함");
+        }
+        n += saves.len();
+    }
+    assert!(n > 0, "저장이 나온다");
+    println!("판 안 저장 {n}개를 다시 읽음");
 }

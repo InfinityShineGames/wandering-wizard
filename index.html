@@ -166,6 +166,13 @@ kbd{font:12px "Do Hyeon",sans-serif;padding:1px 6px;border-radius:5px;background
 #playb span{font:28px/1 Galmuri14,sans-serif}
 #playb b{font:22px/1 Galmuri11,sans-serif;font-weight:700;padding:4px 8px;background:rgba(42,15,4,.18)}
 #playb:active{transform:translateY(2px)}
+/* 이어하기: 저장된 판이 있을 때만 — 의뢰 띠 위에, 출격 버튼보다 한 단 작게 */
+#resb{width:min(580px,100%);height:56px;padding:0;border-style:solid;border-color:transparent;border-width:var(--b);border-image:var(--f-sel) 4 fill / var(--b) round;image-rendering:pixelated;background:none;
+ display:flex;align-items:center;justify-content:center;gap:12px;color:var(--ui-ink);filter:drop-shadow(0 4px 0 rgba(0,0,0,.55))}
+#resb span{font:22px/1 Galmuri14,sans-serif}
+#resb b{font:14px/1 Galmuri11,sans-serif;font-weight:400;color:var(--ui-dim)}
+#resb:active{transform:translateY(2px)}
+#resb[hidden]{display:none}
 /* 가로 화면: 세로 공간이 좁으니 띠와 출격을 한 줄에 */
 @media (orientation:landscape) and (max-height:540px){
  #map::after{height:46%}
@@ -450,6 +457,7 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
   <button id="help2" class="ib" aria-label="하는 법"><i class="pi" style="--i:var(--i-book)"></i><span>하는 법</span></button>
  </div>
  <div class="lb-bottom">
+  <button id="resb" hidden aria-label="이어하기"><span>이어하기</span><b id="resn"></b></button>
   <div class="lb-chap" id="chap">1장 · 늑대 숲</div>
   <div class="lb-row">
    <div id="stages" aria-label="의뢰"></div>
@@ -463,8 +471,15 @@ kbd{font:11px Galmuri11,sans-serif;border-radius:0}
   <div class="row"><button id="s-snd">소리</button><button id="s-pix">화질</button></div>
   <div class="row"><button id="s-wiz">마법사</button></div>
   <div class="row"><button id="s-fs">전체 화면</button><button id="s-help">하는 법</button></div>
-  <div class="row" id="s-runrow"><button id="s-home">이번 판 포기하고 메인으로</button></div>
+  <div class="row" id="s-runrow"><button id="s-home">메인으로 (이어하기로 돌아올 수 있음)</button></div>
   <button class="close" id="settx">닫기</button>
+ </div>
+</div>
+<div id="ask" class="ovl hide">
+ <div class="card sheet">
+  <h2>지금 판을 포기할까요?</h2>
+  <p id="askt"></p>
+  <div class="row"><button id="ask-y">포기하고 새 의뢰</button><button id="ask-n">취소</button></div>
  </div>
 </div>
 <div id="shop" class="ovl hide">

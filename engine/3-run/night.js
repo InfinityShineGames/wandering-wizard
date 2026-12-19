@@ -33,10 +33,10 @@ export function newWorld(G, kind) {
 }
 export function startNight(G) {
   const run = G.run;
-  run.night = G.C.CHAPTERS[0].night(run.M, run.day, run.weak); run.weak = false; run.mode = 'defense'; run.wave = -1; run.queue = []; G.unit.enemyHpMul = run.night.hpMul;
+  run.night = G.C.CHAPTERS[0].night(run.M, run.day, run.weak); run.nightSeq++; run.weak = false; run.mode = 'defense'; run.wave = -1; run.queue = []; G.unit.enemyHpMul = run.night.hpMul;
   newWorld(G, 'village'); fillMana(G); setPhase(G, 'fight');
   emit(G.E, 'notice', { id: 'night', day: run.day, boss: run.night.boss });
-  const night = run.night; G.timers.push({ t: G.C.RULES.night.first_wave, fn: () => { if (G.run === run && run.night === night && run.mode === 'defense' && run.wave < 0) startWave(G, 0); } });
+  G.timers.push({ t: G.C.RULES.night.first_wave, kind: 'first_wave', serial: run.serial, night: run.nightSeq });
 }
 export function startWave(G, i) {
   const run = G.run, R = G.rand; run.wave = i; setPhase(G, 'fight'); startWaveCount(G.score);
@@ -66,4 +66,6 @@ export function nightEnd(G) {
   showDayEnd(G);
 }
 /** 화면 단계를 바꾼다. 싸움으로 들어올 때만 멈춤 창 상태를 푼다(이미 싸우는 중이면 그대로 — 하는 법 창을 연 채 첫 웨이브가 열려도 멈춰 있게) */
-export function setPhase(G, ph) { if (ph === 'fight' && G.run.phase !== 'fight') G.userPause = false; G.run.phase = ph; G.dirty.screen = true; }
+export function setPhase(G, ph) { if (ph === 'fight' && G.run.phase !== 'fight') G.userPause = false; G.run.phase = ph; G.dirty.screen = true; G.runDirty = true; }
+/** 늦은 일 「첫 웨이브」: 같은 판 · 같은 밤 계획이고 아직 웨이브 전이면(데이터 꼴 — 판 안 저장에 담긴다) */
+export function firstWave(G, t) { const run = G.run; if (run && run.serial === t.serial && run.nightSeq === t.night && run.mode === 'defense' && run.wave < 0) startWave(G, 0); }

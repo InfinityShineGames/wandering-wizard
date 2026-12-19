@@ -58,6 +58,24 @@ impl Serialize for AddFlags {
     }
 }
 
+impl<'de> serde::Deserialize<'de> for AddFlags {
+    /// [`AddFlags`]의 `Serialize`가 쓴 모양(`{burn: 1, chill: 1}`, 없는 것은 빠짐)을 읽는다 — 저장한 마법 수치.
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        /// 저장된 모양.
+        #[derive(serde::Deserialize)]
+        struct Raw {
+            /// 태움.
+            #[serde(default)]
+            burn: Option<u8>,
+            /// 얼림.
+            #[serde(default)]
+            chill: Option<u8>,
+        }
+        let r = Raw::deserialize(d)?;
+        Ok(AddFlags { burn: r.burn.is_some(), chill: r.chill.is_some() })
+    }
+}
+
 impl Serialize for Mod {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         let mut m = s.serialize_map(Some(7))?;
@@ -128,7 +146,7 @@ impl PieceType {
 }
 
 /// 조각 하나(판 · 손 · 가방).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Piece {
     /// 판 안 번호.
     uid: u32,
@@ -419,21 +437,27 @@ pub struct BoardView {
 }
 
 /// 마법 하나의 이번 수치(JS `spellP`) — 능력치 × 판 고침 값. 날아가는 화염구 · 메아리 폭발이 들고 간다.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SpellParams {
     /// 능력치(데이터 이름 그대로 — `dmg` · `r` · `breakR` · `chain`은 고침 값을 건 것).
     pub stats: Stats,
     /// 피해(없으면 NaN).
+    #[serde(with = "wiz_base::save::fnum")]
     pub dmg: f64,
     /// 범위.
+    #[serde(with = "wiz_base::save::fnum")]
     pub r: f64,
     /// 부수는 범위(대지).
+    #[serde(with = "wiz_base::save::fnum")]
     pub break_r: f64,
     /// 옮겨 가는 수(번개).
+    #[serde(with = "wiz_base::save::fnum")]
     pub chain: f64,
     /// 나뉨.
+    #[serde(with = "wiz_base::save::fnum")]
     pub split: f64,
     /// 메아리 확률.
+    #[serde(with = "wiz_base::save::fnum")]
     pub echo_p: f64,
     /// 맞은 적에게 붙이는 것.
     pub add: AddFlags,
@@ -441,7 +465,55 @@ pub struct SpellParams {
     pub echo: bool,
 }
 
+/// 저장할 판 — 장착 · 조각(판 · 가방 · 손) · 번호(JS `saveBoard`). 칸 · 흐름 · 고침 값은 복원할 때 다시 계산한다.
+/// 이름 → 값의 칸은 (이름, 값) 짝의 줄로 써서 차례를 지킨다.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct BoardSave {
+    /// 쪽 → 장비.
+    equip: Vec<(String, Option<String>)>,
+    /// 쪽 → 마법.
+    slots: Vec<(String, Option<String>)>,
+    /// 마법 → 단계.
+    levels: Vec<(String, u32)>,
+    /// 마법 차례.
+    order: Vec<String>,
+    /// 판의 조각.
+    pieces: Vec<Piece>,
+    /// 가방.
+    bag: Vec<Piece>,
+    /// 손에 든 조각.
+    hand: Option<Piece>,
+    /// 다음 조각 번호.
+    uid: u32,
+}
+
 impl Board {
+    /// 저장할 값(JS `saveBoard`).
+    pub fn save(&self) -> BoardSave {
+        BoardSave {
+            equip: self.equip.0.clone(),
+            slots: self.slots.0.clone(),
+            levels: self.levels.0.clone(),
+            order: self.order.clone(),
+            pieces: self.pieces.clone(),
+            bag: self.bag.clone(),
+            hand: self.hand.clone(),
+            uid: self.uid,
+        }
+    }
+
+    /// 저장한 판을 되살린다(JS `loadBoard`) — 칸을 짓고(`open`: 판이 쓰는 몸 열린 칸 수) 흐름 · 고침 값을 다시 계산한다.
+    pub fn load(c: &Content, s: &BoardSave, open: f64) -> Board {
+        let mut b = Board::new(Load { equip: Keyed(s.equip.clone()), slots: Keyed(s.slots.clone()), levels: Keyed(s.levels.clone()), order: s.order.clone() });
+        b.pieces = s.pieces.clone();
+        b.bag = s.bag.clone();
+        b.hand = s.hand.clone();
+        b.uid = s.uid;
+        b.build(c, open);
+        b.sync(c);
+        b
+    }
+
     /// 새 판(JS `createBoard`).
     pub fn new(load: Load) -> Board {
         Board {

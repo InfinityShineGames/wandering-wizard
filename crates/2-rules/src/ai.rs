@@ -15,7 +15,7 @@ use wiz_world::missiles::ArrowInit;
 use wiz_world::path::{go, move_to, wander};
 
 /// 판단 상태(JS `e.state`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MindState {
     /// 쉼 · 어슬렁.
     Idle,
@@ -32,7 +32,7 @@ pub enum MindState {
 }
 
 /// 개체 하나의 판단 데이터(JS 개체의 `think` · `state` · `tgt` · `label` · `cornered` · `calm` · …).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Mind {
     /// 다음 판단까지.
     think: f64,
@@ -41,7 +41,8 @@ pub struct Mind {
     /// 노리는 개체.
     tgt: Option<ActorId>,
     /// 머리 위 글(뷰).
-    label: &'static str,
+    #[serde(serialize_with = "wiz_base::save::text", deserialize_with = "label_of")]
+    label: wiz_base::save::Text,
     /// 몰린 시간(마을 사람).
     cornered: f64,
     /// 경계가 풀리기까지.
@@ -49,6 +50,7 @@ pub struct Mind {
     /// 이미 한 번 물러났나(늑대).
     retreated: bool,
     /// 물러나는 시간.
+    #[serde(with = "wiz_base::save::fnum")]
     r_t: f64,
     /// 기절 시간(멧돼지).
     stun: f64,
@@ -59,13 +61,24 @@ pub struct Mind {
     /// 돌진 준비 시간.
     wind: f64,
     /// 돌진 방향 x.
+    #[serde(with = "wiz_base::save::fnum")]
     cx: f64,
     /// 돌진 방향 z.
+    #[serde(with = "wiz_base::save::fnum")]
     cz: f64,
     /// 이번 돌진에 맞은 개체.
     hit_set: Vec<ActorId>,
     /// 새끼를 내보내기까지(굴 — 처음엔 NaN: JS `undefined`처럼 바로 내보낸다).
+    #[serde(with = "wiz_base::save::fnum")]
     sp_t: f64,
+}
+
+/// 머리 위 글이 가질 수 있는 글자(저장을 읽을 때 — 위 함수들이 쓰는 글자와 같다).
+const LABELS: [&str; 7] = ["", "cornered", "fight", "flee", "retreat", "stun", "windup"];
+
+/// 저장의 머리 위 글을 [`LABELS`]에서 찾는다.
+fn label_of<'de, D: serde::Deserializer<'de>>(d: D) -> Result<&'static str, D::Error> {
+    wiz_base::save::intern(d, &LABELS)
 }
 
 impl Mind {

@@ -6,6 +6,8 @@ use std::path::PathBuf;
 pub const DEFAULT_PORT: u16 = 8950;
 /// 판 밖 저장 파일의 기본 자리 — 뿌리 폴더에서.
 pub const DEFAULT_SAVE: &str = "save/meta.json";
+/// 판 안 저장 파일의 이름 — 판 밖 저장 파일과 같은 폴더에 둔다(docs/SAVE.md).
+pub const RUN_SAVE_NAME: &str = "run.json";
 
 /// 읽은 실행 인자.
 #[derive(Debug, Clone, PartialEq, Eq)]

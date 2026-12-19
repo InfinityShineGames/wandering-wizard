@@ -81,3 +81,6 @@ export function buildWorld(g, rnd, W, RW, village) {
 export function rebuildHouses(g, W, RW, busy) {
   for (const H of W.houses) houseWalls(H, RW.back_door_w, (k) => { if (g.tree[k] > 0 || busy(k)) return; if (g.hgt[k] < H.height || g.vtype[k] !== H.mat) setCol(g, k, H.mat, H.height, true); });
 }
+/** 저장: 칸마다의 값(바뀐 칸 목록은 빼고 — 복원하면 세계 전체를 다시 보낸다) */
+export function saveGrid(g) { return { hgt: Array.from(g.hgt), vtype: Array.from(g.vtype), topHp: Array.from(g.topHp), blk: Array.from(g.blk), tree: Array.from(g.tree) }; }
+export function loadGrid(g, s) { g.hgt.set(s.hgt); g.vtype.set(s.vtype); g.topHp.set(s.topHp); g.blk.set(s.blk); g.tree.set(s.tree); g.changed.clear(); g.rise.clear(); g.all = true; }

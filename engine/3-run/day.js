@@ -4,7 +4,7 @@ import { giveRelic, moveRelic, sellRelic } from '../2-rules/relics.js';
 import { levelUp, setEquip, buildBoard } from '../2-rules/board.js';
 import { syncBoard, addBaseMana, fillMana } from '../2-rules/spells.js';
 import { addPurse } from '../2-rules/score.js';
-import { gainEquip, setLoadEquip, bodyOpenOf } from './meta.js';
+import { gainEquip, setLoadEquip } from './meta.js';
 import { setPhase, startNight, newWorld } from './night.js';
 import { pieceOffers, openBoard } from './shop.js';
 import { relicApi } from './mission.js';
@@ -70,7 +70,7 @@ export function dropEquip(G) { const id = gainEquip(G.C, G.meta, G.rand); if (!i
 /** 얻은 장비를 지금 낀다 */
 export function wearFound(G) {
   const run = G.run, id = run.foundId; if (!id) return; const E = G.C.EQUIPS[id];
-  setEquip(G.board, E.side, id); setLoadEquip(G.meta, E.side, id); G.saveDirty = true; buildBoard(G.C, G.board, bodyOpenOf(G.C, G.meta)); syncBoard(G);
+  setEquip(G.board, E.side, id); setLoadEquip(G.meta, E.side, id); G.saveDirty = true; buildBoard(G.C, G.board, G.run.open); syncBoard(G);
   if (G.board.bag.length) emit(G.E, 'notice', { id: 'to_bag' });
   run.foundId = null; G.dirty.board = true; if (run.phase === 'over') return; prep(G);
 }

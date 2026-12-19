@@ -3,6 +3,7 @@
 //   down · downMode · downArmed: 누른 순간의 지점 · 방식 · 고른 마법(짧은 탭이 다음 처리 전에 끝나도 놓치지 않게), mode: 'cast'|'move', armed(고른 마법 — order의 번호, 없으면 -1), move: [x, y](키보드 방향), wait(대기를 누르는 중) }
 // 「가만히 있으면 세계가 멈춘다」: 현실 시간으로 도는 부분(control)이 시간 배율(ts)을 정하고, host가 그만큼 틱을 민다.
 import { S2 } from '../0-base/math.js';
+import { enc, dec } from '../0-base/save.js';
 import { emit } from '../0-base/events.js';
 import { WM } from '../1-world/grid.js';
 import { alive, los } from '../1-world/actors.js';
@@ -57,3 +58,6 @@ export function stepPlayer(G, dt) {
   }
   if (c.mouse && c.aim && c.armed >= 0 && pl.castT <= 0 && !pl.mv) pl.face = Math.atan2(c.aim.x - pl.x, c.aim.z - pl.z);
 }
+/** 저장: 조작 상태(시간 배율 · 누름 · 마지막 조작) — 복원한 판이 같은 조작에 같게 움직이게 */
+export const saveControl = (K) => enc(K);
+export const loadControl = (s) => dec(s);

@@ -6,10 +6,11 @@
 //! 3. 세계가 흐르면: `control(조작, dt)` → 시간 배율을 시계에 → 시계가 낸 틱 수만큼 `tick()`.
 //! 4. 내보내기: `changed`가 있으면 보내고, (흐르는 중이고 틱 번호가 두 틱 경계를 넘었거나 tick을 보낸 지 6프레임이 지났으면) ·
 //!    사건이 있으면 · `changed`를 보냈으면 `tick`을 보낸다. 저장할 판 밖 값이 있으면 파일에 쓰고 그 뒤의 `changed`를 보낸다.
+//!    판 안 저장이 바뀌었으면 그 파일에 쓰거나 지운다(docs/SAVE.md).
 //!
 //! 칸이 실린 메시지(`full`의 `world.cells`, `changed`의 `cells`)를 보낼 때마다 3D 뷰 조각([`crate::view3d`])이 만든 `surface`를 이어 보낸다.
 
-use crate::engine::Engine;
+use crate::engine::{Engine, RunSaveOut};
 use crate::link::Link;
 use crate::view3d::{cells_of, View3d};
 use serde_json::{json, Value};
@@ -50,6 +51,28 @@ impl SaveFile {
         }
     }
 
+    /// 판 안 저장 파일을 읽는다 — 없으면 `None`. 읽지 못하거나 JSON이 아니면 지우고 `None`(판 안 저장은 잃어도 판 밖 값은 남으므로 멈추지 않는다).
+    pub fn load_or_drop(&self) -> Option<Value> {
+        match self.load() {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("{e} — 지우고 새로 시작한다");
+                if let Err(e) = self.remove() {
+                    eprintln!("판 안 저장 파일을 지우지 못함({}): {e}", self.path.display());
+                }
+                None
+            }
+        }
+    }
+
+    /// 지운다 — 없으면 그대로.
+    pub fn remove(&self) -> std::io::Result<()> {
+        match std::fs::remove_file(&self.path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+
     /// 쓴다 — 옆의 임시 파일에 쓴 뒤 이름을 바꾼다(쓰다 끊겨도 앞 파일이 남게). 폴더가 없으면 만든다.
     pub fn write(&self, v: &Value) -> std::io::Result<()> {
         if let Some(dir) = self.path.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -75,6 +98,8 @@ pub struct Host<E: Engine, L: Link> {
     clock: Clock,
     /// 판 밖 저장 파일(없으면 저장하지 않는다 — 시험).
     save: Option<SaveFile>,
+    /// 판 안 저장 파일(없으면 저장하지 않는다 — 시험).
+    run_save: Option<SaveFile>,
     /// 마지막으로 받은 조작 상태(JS `ctl`).
     ctl: Option<Value>,
     /// 엔진이 처리하기 전에 누른 적이 있나(JS `first`).
@@ -98,6 +123,7 @@ impl<E: Engine, L: Link> Host<E, L> {
             view3d,
             clock: Clock::new(),
             save,
+            run_save: None,
             ctl: None,
             first: false,
             down: Value::Null,
@@ -105,6 +131,12 @@ impl<E: Engine, L: Link> Host<E, L> {
             down_armed: json!(-1),
             since_tick: 0,
         }
+    }
+
+    /// 판 안 저장 파일을 붙인다 — 엔진이 알릴 때마다 쓰거나 지운다.
+    pub fn with_run_save(mut self, f: SaveFile) -> Self {
+        self.run_save = Some(f);
+        self
     }
 
     /// 엔진(읽기만 — 시험).
@@ -157,6 +189,17 @@ impl<E: Engine, L: Link> Host<E, L> {
             }
             if let Some(c2) = self.engine.changed() {
                 self.send(&c2);
+            }
+        }
+        if let Some(o) = self.engine.take_run_save() {
+            if let Some(f) = &self.run_save {
+                let r = match &o {
+                    RunSaveOut::Save(v) => f.write(v),
+                    RunSaveOut::Clear => f.remove(),
+                };
+                if let Err(e) = r {
+                    eprintln!("판 안 저장을 쓰지 못함({}): {e}", f.path().display());
+                }
             }
         }
     }

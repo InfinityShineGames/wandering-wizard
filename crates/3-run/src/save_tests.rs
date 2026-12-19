@@ -1,0 +1,300 @@
+//! 판 안 저장 시험(docs/SAVE.md 6절) — JS `tests/save.test.mjs`의 짝.
+//! 저장 자리에서 저장 → 같은 조작으로 계속한 메시지 A / 새 엔진에 저장을 넣고 이어한 뒤 계속한 메시지 B → A와 B가 같다.
+
+use super::*;
+use crate::game::RunSaveOut;
+use serde_json::{json, Value};
+use wiz_base::clock::{Clock, MAX_TICKS};
+use wiz_rules::control::Ctl;
+use wiz_rules::spells::{use_slot, Aim};
+
+/// 레포의 data/*.json.
+const DATA: [(&str, &str); 13] = [
+    ("spells", include_str!("../../../data/spells.json")),
+    ("enemies", include_str!("../../../data/enemies.json")),
+    ("allies", include_str!("../../../data/allies.json")),
+    ("meta", include_str!("../../../data/meta.json")),
+    ("missions", include_str!("../../../data/missions.json")),
+    ("reactions", include_str!("../../../data/reactions.json")),
+    ("relics", include_str!("../../../data/relics.json")),
+    ("board", include_str!("../../../data/board.json")),
+    ("pieces", include_str!("../../../data/pieces.json")),
+    ("shop", include_str!("../../../data/shop.json")),
+    ("activities", include_str!("../../../data/activities.json")),
+    ("world", include_str!("../../../data/world.json")),
+    ("rules", include_str!("../../../data/rules.json")),
+];
+
+/// 데이터 파일 하나.
+fn file(n: &str) -> Option<&'static str> {
+    DATA.iter().find(|(k, _)| *k == n).map(|(_, s)| *s)
+}
+
+/// 시험의 판 밖 값(JS 시험과 같다).
+fn meta0() -> Value {
+    json!({ "gold": 300, "unl": { "zap": true }, "load": { "spells": { "n": null, "e": "zap", "s": null, "w": "fire" }, "ally": null, "equip": { "n": null, "e": null, "s": null, "w": "oakstaff" } } })
+}
+
+/// 엔진 하나.
+fn mk(seed: u32, meta: &Value, run: Option<&Value>) -> Game {
+    Game::new(file, seed, Some(meta), run).expect("엔진")
+}
+
+/// host와 같은 차례로 미는 도구(JS `tests/drive.mjs`).
+struct Driver {
+    /// 시계.
+    clock: Clock,
+}
+
+impl Driver {
+    /// 새 도구.
+    fn new() -> Driver {
+        Driver { clock: Clock::new() }
+    }
+    /// 한 프레임(현실 1/60초): realTime → (흐르면) control → 시간 배율만큼 틱. 조작은 늘 「가만히」.
+    fn frame(&mut self, g: &mut Game) {
+        let dt = 1.0 / 60.0;
+        g.real_time(dt);
+        if g.running() {
+            g.control(Some(&Ctl { wait: true, ..Ctl::default() }), dt);
+            self.clock.set_scale(g.time_scale());
+            for _ in 0..self.clock.advance(dt, MAX_TICKS) {
+                g.tick();
+            }
+        }
+    }
+    /// 프레임 `n`개.
+    fn frames(&mut self, g: &mut Game, n: usize) {
+        for _ in 0..n {
+            self.frame(g);
+        }
+    }
+}
+
+/// 시험 단계: 프레임 `n`개 또는 명령 하나.
+enum Step {
+    /// 프레임 수.
+    F(usize),
+    /// 명령.
+    C(Value),
+}
+
+/// `g`에서 단계들을 돌리며 나온 메시지를 모은다(끝에 full).
+fn play(g: &mut Game, script: &[Step]) -> Vec<Value> {
+    let mut d = Driver::new();
+    let mut out = Vec::new();
+    let grab = |g: &mut Game, out: &mut Vec<Value>| {
+        if let Some(ch) = g.changed() {
+            out.push(serde_json::to_value(ch).expect("changed"));
+        }
+        out.push(serde_json::to_value(g.tick_msg()).expect("tick"));
+    };
+    for s in script {
+        match s {
+            Step::C(c) => {
+                g.command(c);
+                grab(g, &mut out);
+            }
+            Step::F(n) => {
+                for _ in 0..*n {
+                    d.frame(g);
+                    grab(g, &mut out);
+                }
+            }
+        }
+    }
+    out.push(serde_json::to_value(g.full()).expect("full"));
+    out
+}
+
+/// 처음 다른 자리(키 경로와 두 값).
+fn first_diff(a: &Value, b: &Value, path: &str) -> Option<String> {
+    if a == b {
+        return None;
+    }
+    if let (Some(x), Some(y)) = (a.as_object(), b.as_object()) {
+        for k in x.keys().chain(y.keys()) {
+            if let Some(d) = first_diff(x.get(k).unwrap_or(&Value::Null), y.get(k).unwrap_or(&Value::Null), &format!("{path}.{k}")) {
+                return Some(d);
+            }
+        }
+    }
+    let cut = |v: &Value| v.to_string().chars().take(200).collect::<String>();
+    Some(format!("{path}: {} / 이어한 판: {}", cut(a), cut(b)))
+}
+
+/// 원래 엔진 `g`와 저장 `s`로 이어한 엔진을 같은 자리로 맞춘 뒤(full) 단계들로 비교한다.
+fn same(g: &mut Game, s: &Value, script: &[Step], why: &str) {
+    let meta = serde_json::to_value(&g.meta).expect("meta");
+    let mut h = mk(99, &meta, Some(s));
+    h.command(&json!({ "cmd": "resume" }));
+    assert!(h.run.is_some(), "{why}: 이어하기가 판을 되살린다");
+    g.full();
+    h.full();
+    g.take_events();
+    h.take_events();
+    let a = play(g, script);
+    let b = play(&mut h, script);
+    assert_eq!(a.len(), b.len(), "{why}: 메시지 수");
+    for (i, (x, y)) in a.iter().zip(&b).enumerate() {
+        assert!(x == y, "{why}: {i}번째 메시지가 다름\n원래:   {}", first_diff(x, y, "").unwrap_or_default());
+    }
+}
+
+/// 저장 자리 뒤의 저장.
+fn last_save(g: &mut Game) -> Value {
+    match g.take_run_save() {
+        Some(RunSaveOut::Save(v)) => v,
+        o => panic!("저장 자리 뒤에 저장이 나온다: {o:?}"),
+    }
+}
+
+/// 명령 하나.
+fn cmd(g: &mut Game, c: Value) {
+    g.command(&c);
+}
+
+#[test]
+fn night_start() {
+    let mut g = mk(3, &meta0(), None);
+    cmd(&mut g, json!({ "cmd": "start", "mission": 0 }));
+    let s = last_save(&mut g);
+    assert_eq!(s["summary"]["phase"], "fight");
+    assert_eq!(s["summary"]["wave"], -1);
+    same(&mut g, &s, &[Step::F(70), Step::F(900)], "밤 시작");
+}
+
+#[test]
+fn shop_after_buy() {
+    let mut g = mk(3, &meta0(), None);
+    cmd(&mut g, json!({ "cmd": "start", "mission": 0 }));
+    cmd(
+        &mut g,
+        json!({ "cmd": "debug", "op": "shop", "purse": 50, "offers": [{ "type": "gem", "key": "power", "price": 4 }, { "type": "gem", "key": "power", "price": 4 }] }),
+    );
+    cmd(&mut g, json!({ "cmd": "offer", "i": 0 }));
+    let s = last_save(&mut g);
+    assert_eq!(s["state"]["board"]["hand"]["key"], "power", "산 조각을 손에 든 채");
+    same(
+        &mut g,
+        &s,
+        &[
+            Step::C(json!({ "cmd": "board_place", "x": 0, "y": 2 })),
+            Step::C(json!({ "cmd": "offer", "i": 1 })),
+            Step::C(json!({ "cmd": "shop_next" })),
+            Step::F(600),
+        ],
+        "상점",
+    );
+}
+
+#[test]
+fn wave_start() {
+    let mut g = mk(5, &meta0(), None);
+    let mut d = Driver::new();
+    cmd(&mut g, json!({ "cmd": "start", "mission": 0 }));
+    d.frames(&mut g, 700);
+    cmd(&mut g, json!({ "cmd": "debug", "op": "shop", "purse": 10 }));
+    cmd(&mut g, json!({ "cmd": "shop_next" }));
+    let s = last_save(&mut g);
+    assert_eq!(s["summary"]["phase"], "fight");
+    assert_eq!(s["summary"]["wave"], 1);
+    same(&mut g, &s, &[Step::F(900)], "웨이브 시작");
+}
+
+#[test]
+fn dayend_and_offense() {
+    let mut g = mk(5, &meta0(), None);
+    cmd(&mut g, json!({ "cmd": "start", "mission": 0 }));
+    cmd(&mut g, json!({ "cmd": "debug", "op": "night_end" }));
+    let s = last_save(&mut g);
+    assert_eq!(s["summary"]["phase"], "dayend");
+    same(&mut g, &s, &[Step::C(json!({ "cmd": "relic_take", "i": 0 })), Step::C(json!({ "cmd": "activity", "id": "offense" })), Step::F(500)], "결과");
+    let mut g2 = mk(5, &meta0(), None);
+    cmd(&mut g2, json!({ "cmd": "start", "mission": 0 }));
+    cmd(&mut g2, json!({ "cmd": "debug", "op": "night_end" }));
+    cmd(&mut g2, json!({ "cmd": "activity", "id": "offense" }));
+    let s2 = last_save(&mut g2);
+    assert_eq!(s2["summary"]["mode"], "offense");
+    same(&mut g2, &s2, &[Step::F(600)], "오펜스 시작");
+}
+
+#[test]
+fn mid_fight_everything() {
+    let mut g = mk(7, &meta0(), None);
+    let mut d = Driver::new();
+    cmd(&mut g, json!({ "cmd": "start", "mission": 0 }));
+    d.frames(&mut g, 400);
+    let p = g.st.g.player.and_then(|p| g.st.actors.get(p)).map(|p| (p.x(), p.z())).expect("마법사");
+    let armed = g.st.g.board.as_ref().and_then(|b| b.order().iter().position(|s| s == "fire")).expect("화염구") as i64;
+    use_slot(&mut g.st, Some(&Aim { x: p.0 + 6.0, z: p.1 + 1.0, k: Some(0), wall: false }), true, armed);
+    d.frames(&mut g, 2);
+    assert!(!g.st.missiles.balls().is_empty(), "화염구가 날고 있다");
+    assert!(g.st.actors.list().iter().any(|e| g.st.g.units.mind(e.id()).and_then(|m| m.target()).is_some()), "쫓는 상대가 있다");
+    let s = snapshot(&g).expect("저장").to_value();
+    same(&mut g, &s, &[Step::F(600)], "싸움 도중");
+}
+
+#[test]
+fn finished_mission_clears() {
+    let mut g = mk(3, &meta0(), None);
+    cmd(&mut g, json!({ "cmd": "start", "mission": 0 }));
+    last_save(&mut g);
+    cmd(&mut g, json!({ "cmd": "debug", "op": "final_night" }));
+    assert_eq!(g.take_run_save(), Some(RunSaveOut::Clear));
+    assert!(g.saved.is_none());
+}
+
+#[test]
+fn to_map_keeps_last_save() {
+    let mut g = mk(5, &meta0(), None);
+    let mut d = Driver::new();
+    cmd(&mut g, json!({ "cmd": "start", "mission": 0 }));
+    let s = last_save(&mut g);
+    d.frames(&mut g, 700);
+    let mid = last_save(&mut g);
+    assert_eq!(mid["summary"]["wave"], 0, "싸움 중 저장 자리는 첫 웨이브 시작뿐");
+    cmd(&mut g, json!({ "cmd": "to_map" }));
+    let m = serde_json::to_value(g.changed().expect("changed")).expect("JSON");
+    assert_eq!(m["meta"]["saved"], json!({ "mi": 0, "day": 1, "days": s["summary"]["days"], "mode": "defense", "phase": "fight", "wave": 0 }));
+}
+
+#[test]
+fn abandon_keeps_gold() {
+    let mut g = mk(5, &meta0(), None);
+    let mut d = Driver::new();
+    cmd(&mut g, json!({ "cmd": "start", "mission": 0 }));
+    d.frames(&mut g, 400);
+    cmd(&mut g, json!({ "cmd": "debug", "op": "kill_enemies" }));
+    d.frames(&mut g, 5);
+    cmd(&mut g, json!({ "cmd": "debug", "op": "shop", "purse": 0 }));
+    g.take_run_save();
+    let gold = g.st.g.score.gold();
+    assert!(gold > 0.0, "이번 판 금화 {gold}");
+    cmd(&mut g, json!({ "cmd": "to_map" }));
+    let meta = serde_json::to_value(&g.meta).expect("meta");
+    let saved = g.saved.as_ref().expect("저장").to_value();
+    let mut h = mk(1, &meta, Some(&saved));
+    let before = h.meta.gold();
+    cmd(&mut h, json!({ "cmd": "abandon" }));
+    assert!(h.run.is_none());
+    assert_eq!(h.meta.gold(), before + gold);
+    assert_eq!(h.take_run_save(), Some(RunSaveOut::Clear));
+    assert!(serde_json::to_value(h.full()).expect("JSON")["meta"].get("saved").is_none());
+}
+
+#[test]
+fn foreign_save_is_dropped() {
+    let mut g = mk(3, &meta0(), None);
+    cmd(&mut g, json!({ "cmd": "start", "mission": 0 }));
+    let s = last_save(&mut g);
+    let mut v0 = s.clone();
+    v0["v"] = json!(0);
+    let mut js = s.clone();
+    js["engine"] = json!("js");
+    for bad in [v0, js, json!({ "v": 1 })] {
+        let mut h = mk(1, &meta0(), Some(&bad));
+        assert!(h.saved.is_none());
+        assert_eq!(h.take_run_save(), Some(RunSaveOut::Clear));
+    }
+}

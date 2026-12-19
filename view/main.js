@@ -857,7 +857,7 @@ $('fs').onclick = fullscreen; $('fs2').onclick = fullscreen;
 let viewPause = false; // 뷰가 연 멈춤 창(하는 법 · 설정) — 엔진에 pause 명령으로 알린다
 const setViewPause = (on) => { viewPause = on; cmd({ cmd: 'pause', on }); };
 const show = (id, on) => $(id).classList.toggle('hide', !on);
-const OVLS = ['pick', 'shopw', 'over', 'shop', 'sett', 'dayend', 'load', 'found'];
+const OVLS = ['pick', 'shopw', 'over', 'shop', 'sett', 'dayend', 'load', 'found', 'ask'];
 const hideAll = () => { for (const o of OVLS) show(o, false); };
 function openHelp() { setViewPause(true); show('intro', true); }
 $('help').onclick = openHelp; $('help2').onclick = openHelp;
@@ -1069,13 +1069,27 @@ function renderMap() {
   const ch = CHAPTERS[0], MS = MISSIONS(); useChapterSkin(ch); const top = Math.min(MS.length - 1, META_.done || 0); if (selM > top) selM = top;
   $('mgold').textContent = META_.gold; $('chap').innerHTML = `1장 · ${ch.name}<small>의뢰 ${Math.min(META_.done || 0, MS.length)}/${MS.length}</small>`; $('shopdot').classList.toggle('on', META_.canBuy);
   $('stages').innerHTML = MS.map((M, i) => { const ok = i <= top, done = i < (META_.done || 0); return `<button data-n="${i}" ${ok ? '' : 'disabled'} class="mis${done ? ' done' : ''}${i === selM ? ' sel' : ''}" aria-label="의뢰 ${M.name}${done ? ' 끝냄' : ok ? '' : ' 잠김'}">${ok ? `<b>${M.name}</b><small>${M.days}일 · 보상 ${M.reward}</small>` : PI_('lock')}${done ? PI_('check') : ''}</button>`; }).join('');
-  updPlay(); centerSel(false);
+  updPlay(); centerSel(false); updResume();
 }
+// 이어하기(docs/SAVE.md): 엔진이 meta.saved(저장된 판의 요약)를 보낼 때만 보인다. 다른 의뢰를 받으려면 그 판을 포기한다(의뢰 실패 — 이번 판 금화는 받음)
+function savedText(s) {
+  const M = MISSIONS()[s.mi], at = s.phase === 'fight' ? (s.mode === 'offense' ? '굴 습격' : s.wave < 0 ? '밤이 시작될 때' : `${s.wave + 1}번째 웨이브`) : { shop: '상점', dayend: '밤을 지켜낸 뒤', pick: '훈련', found: '장비를 얻은 때' }[s.phase] || '';
+  return `${M ? M.name : '의뢰'} · ${s.day}일째 · ${at}`;
+}
+function updResume() { const s = META_ && META_.saved; $('resb').hidden = !s; if (s) $('resn').textContent = savedText(s); }
+$('resb').onclick = () => { audioOn(); if (lob.rush || !(META_ && META_.saved)) return; sfx('summon'); cmd({ cmd: 'resume' }); };
+function depart() { if (!lob.cart) { cmd({ cmd: 'start', mission: selM }); return; } sfx('summon'); cmd({ cmd: 'depart', mission: selM }); lob.rush = { t: 0, n: selM }; $('lbtitle').classList.add('off'); $('map').classList.add('rush'); }
+$('ask-y').onclick = () => { show('ask', false); cmd({ cmd: 'abandon' }); depart(); };
+$('ask-n').onclick = () => show('ask', false);
 function updPlay() { const M = MISSIONS()[selM]; $('playn').textContent = `${M.name} · ${M.days}일`; }
 function centerSel(smooth) { const b = $('stages').querySelector('.sel'); if (b) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: smooth ? 'smooth' : 'auto' }); }
 $('stages').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; audioOn(); selM = +b.dataset.n; for (const x of $('stages').children) x.classList.toggle('sel', x === b); updPlay(); centerSel(true); sfx('cast'); });
 // 의뢰 수락: 엔진에 출발을 알리고, 달구지가 마을 쪽으로 달려 나간 뒤 시작을 보낸다
-$('playb').onclick = () => { audioOn(); if (lob.rush) return; if (!lob.cart) { cmd({ cmd: 'start', mission: selM }); return; } sfx('summon'); cmd({ cmd: 'depart', mission: selM }); lob.rush = { t: 0, n: selM }; $('lbtitle').classList.add('off'); $('map').classList.add('rush'); };
+$('playb').onclick = () => {
+  audioOn(); if (lob.rush) return;
+  const s = META_ && META_.saved; if (s) { $('askt').textContent = `${savedText(s)}의 판이 저장되어 있다. 포기하면 의뢰 실패로 끝나고, 이번 판에 번 금화만 가져간다.`; show('ask', true); return; }
+  depart();
+};
 // 설정 창: 판 안에서 열면 세계를 멈추고, 닫으면 다시 흐르게 한다(엔진이 싸우던 중일 때만 흐른다)
 function openSett() { updSett(); $('s-runrow').hidden = !inRun(); if (inRun()) setViewPause(true); show('sett', true); }
 function closeSett() { show('sett', false); setViewPause(false); }
@@ -1268,7 +1282,7 @@ function applyScreen() {
   if (S.name === 'found') { if (entered) { hideAll(); renderFound(); show('found', true); } return; }
   if (S.name === 'over') { if (entered) { hideAll(); renderOver(); show('over', true); sfx(S.win ? 'summon' : 'die'); } }
 }
-function applyMeta(m) { META_ = m; if (SCREEN.name === 'map') { if (!$('load').classList.contains('hide')) renderLoad(); if (!$('shop').classList.contains('hide')) renderShop(); } }
+function applyMeta(m) { META_ = m; if (SCREEN.name === 'map') { updResume(); if (!$('load').classList.contains('hide')) renderLoad(); if (!$('shop').classList.contains('hide')) renderShop(); } }
 function applyChanged(m) {
   if ('run' in m) RUN = m.run;
   if (m.world) applyWorld(m.world);

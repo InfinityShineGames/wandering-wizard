@@ -21,11 +21,12 @@ import { createControl, control as controlStep, stepPlayer, timeScale } from '..
 import { boardView, handToBag, holdNew, place, MOD0 } from '../2-rules/board.js';
 import { normalizeMeta, metaView, buyUpgrade, unlock, cycleLoadSpell, cycleLoadAlly, cycleLoadEquip } from './meta.js';
 import { startRun, endRun, again, toMap } from './mission.js';
-import { stepWave, nightEnd, newWorld } from './night.js';
+import { stepWave, nightEnd, newWorld, firstWave } from './night.js';
+import { snapshot, restore, summaryOf, validSave } from './save.js';
 import { offerPick, offerList, takeOffer, reroll, boardPlace, boardRotate, boardLift, boardSell, shopNext } from './shop.js';
 import { takeRelic, swapRelics, sellRelicAt, doActivity, train, wearFound, skipFound, nightPreview } from './day.js';
 
-/** data: data/*.json(파일 이름 → JSON), opts: {seed, meta(저장된 판 밖 값)} */
+/** data: data/*.json(파일 이름 → JSON), opts: {seed, meta(저장된 판 밖 값), run(저장된 판 — docs/SAVE.md)} */
 export function createGame(data, opts = {}) {
   const C = build(data);
   const G = {
@@ -33,6 +34,8 @@ export function createGame(data, opts = {}) {
     player: null, ctl: createControl(), meta: normalizeMeta(C, opts.meta), run: null, inRun: false, board: null, relics: createRelics(), score: createScore(),
     wiz: createWiz(C.START), later: [], unit: { wizMaxHp: C.START.maxHp, townMul: C.START.townMul, enemyHpMul: 1, lv: 1 }, world: { kind: 'none', seq: 0 }, // 판 밖: 강화 0의 값, 배율 1, 단계 1(틀)
     dirty: { world: true, screen: true, board: true, meta: true }, timers: [], userPause: false, wizDown: 0, saveDirty: false, tick: 0, departing: null,
+    // 판 안 저장: runDirty(저장 자리를 지남) → 그 걸음 끝에 saved(마지막 저장)를 새로 찍고 savedOut('save' | 'clear')으로 진입점에 알린다
+    runSerial: 0, runDirty: false, saved: validSave(opts.run) ? opts.run : null, savedOut: opts.run && !validSave(opts.run) ? 'clear' : null,
   };
   return makeApi(G);
 }
@@ -120,27 +123,34 @@ function makeApi(G) {
     found_wear: () => { if (inPhase('found')) wearFound(G); },
     found_skip: () => { if (inPhase('found')) skipFound(G); },
     again: () => { if (G.run && (G.run.phase === 'win' || G.run.phase === 'lose')) again(G); },
+    resume: () => { if (!G.run && G.saved) restore(G, G.saved.state); },
+    abandon: () => { if (!G.run && G.saved) { restore(G, G.saved.state); endRun(G, false); toMap(G); } },
     debug: (c) => debug(G, c),
   };
   return {
     /** 메뉴 명령 하나 */
-    command(c) { const f = COMMANDS[c && c.cmd]; if (!f) return false; f(c); return true; },
+    command(c) {
+      const f = COMMANDS[c && c.cmd]; if (!f) return false; f(c);
+      if (G.run && c.cmd !== 'pause' && c.cmd !== 'resume') G.runDirty = true; // 싸움 밖 명령은 모두 저장 자리(사기 · 팔기 · 고르기는 되돌릴 수 없게)
+      saveIfDirty(G); return true;
+    },
     /** 싸움 중 현실 시간 dt마다 조작 상태를 적용한다(running일 때만 부른다) */
     control(ctl, dt) { if (G.run && G.player) controlStep(G, ctl, dt); },
     /** 현실 시간 dt마다(멈춰도) — 늦게 일어날 일(첫 웨이브 · 쓰러진 뒤 끝) */
     realTime(dt) {
-      for (let i = G.timers.length - 1; i >= 0; i--) { const t = G.timers[i]; t.t -= dt; if (t.t <= 0) { G.timers.splice(i, 1); t.fn(); } }
+      for (let i = G.timers.length - 1; i >= 0; i--) { const t = G.timers[i]; t.t -= dt; if (t.t <= 0) { G.timers.splice(i, 1); TIMERS[t.kind](G, t); } }
       if (G.wizDown > 0) { G.wizDown -= dt; if (G.wizDown <= 0) { G.wizDown = 0; endRun(G, false); } }
+      saveIfDirty(G);
     },
     /** 세계가 흐르는가(싸움 중이고 멈춤 창이 없음) */
     running() { return !!(G.run && G.run.phase === 'fight' && !G.userPause); },
     timeScale() { return timeScale(G.ctl); },
     /** 틱 하나(게임 시간 1/60초) */
-    tick() { G.tick++; setTick(G.E, G.tick); step(G, DT); },
+    tick() { G.tick++; setTick(G.E, G.tick); step(G, DT); saveIfDirty(G); },
     full() {
       const cells = takeCells(G.grid); G.grid.all = false;
       G.dirty = { world: false, screen: false, board: false, meta: false };
-      return { t: 'full', tick: G.tick, content: viewContent(G.data), meta: metaView(G.C, G.meta), world: { ...worldView(G), cells: cellsAll(G) }, board: G.board ? boardView(G.C, G.board) : null,
+      return { t: 'full', tick: G.tick, content: viewContent(G.data), meta: metaMsg(G), world: { ...worldView(G), cells: cellsAll(G) }, board: G.board ? boardView(G.C, G.board) : null,
         screen: screenView(G), run: runView(G), ...snap(G) };
     },
     /** 바뀐 것만(없으면 null) */
@@ -150,19 +160,30 @@ function makeApi(G) {
       if (G.grid.all || G.grid.changed.size) { const c = takeCells(G.grid); out.cells = c.cells; out.cellsAll = c.all; any = true; }
       if (D.board) { out.board = G.board ? boardView(G.C, G.board) : null; any = true; }
       if (D.screen || D.board) { out.screen = screenView(G); out.run = runView(G); any = true; }
-      if (D.meta) { out.meta = metaView(G.C, G.meta); any = true; }
+      if (D.meta) { out.meta = metaMsg(G); any = true; }
       G.dirty = { world: false, screen: false, board: false, meta: false };
       return any ? out : null;
     },
     tickMsg() { return { t: 'tick', tick: G.tick, ...snap(G), events: take(G.E) }; },
     hasEvents() { return G.E.list.length > 0; },
     takeEvents() { return take(G.E); },
+    /** 판 안 저장: 저장 자리 뒤면 {save}, 판이 끝났으면 {clear: true}, 아니면 null */
+    takeRunSave() { if (!G.savedOut) return null; const o = G.savedOut === 'save' ? { save: G.saved } : { clear: true }; G.savedOut = null; return o; },
     /** 저장할 판 밖 값(바뀌었을 때만, 아니면 null) */
     takeSave() { if (!G.saveDirty) return null; G.saveDirty = false; G.dirty.meta = true; return JSON.parse(JSON.stringify(G.meta)); },
     /** 시험 · 장면 도구용: 엔진 상태(읽기만) */
     state: G,
   };
 }
+/** 늦은 일(현실 시간): 종류 → 일 */
+const TIMERS = { first_wave: firstWave };
+/** 저장 자리를 지났으면 그 걸음 끝의 엔진 데이터를 마지막 저장으로 찍는다(판이 끝난 뒤는 찍지 않는다 — endRun이 지움) */
+function saveIfDirty(G) {
+  if (!G.runDirty) return; G.runDirty = false;
+  if (G.run && G.run.phase !== 'win' && G.run.phase !== 'lose') { G.saved = snapshot(G); G.savedOut = 'save'; }
+}
+/** meta 메시지: 판 밖 요약, 로비(판 없음)에서 저장된 판이 있으면 그 요약(saved) */
+function metaMsg(G) { const m = metaView(G.C, G.meta); if (!G.run && G.saved) m.saved = { ...G.saved.summary }; return m; }
 /** full 메시지의 content: 읽은 데이터 그대로, 엔진만 읽는 파일(규칙 수치)은 뺀다 */
 function viewContent(data) { return Object.fromEntries(Object.entries(data).filter(([f]) => !ENGINE_ONLY.includes(f))); }
 function cellsAll(G) { G.grid.all = true; return takeCells(G.grid).cells; }

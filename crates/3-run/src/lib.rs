@@ -6,6 +6,7 @@
 //! - [`shop`] 웨이브 상점 · 연구 · 준비, 새로고침 · 합치기 · 가방
 //! - [`mission`] 의뢰(런) 시작 · 끝 · 보상, 런의 상태
 //! - [`meta`] 판 밖(금화 · 강화 · 해금 · 장비 · 장착) — 저장할 모양(serde)만. 파일에 쓰는 것은 4-server
+//! - [`save`] 판 안 저장(docs/SAVE.md) — 저장 자리의 엔진 데이터 전부, 이어하기
 //! - [`view`] 메시지의 모양(JSON — 칸 이름 · 모양은 JS가 내는 것과 같다)
 //!
 //! 이 크레이트는 아래 세 층에만 기대고, OS 시계 · 전역 난수 · 파일을 쓰지 않는다. 시간은 진입점이 미는 틱과 현실 시간 `dt`로만 들어온다.
@@ -15,6 +16,7 @@ pub mod game;
 pub mod meta;
 pub mod mission;
 pub mod night;
+pub mod save;
 pub mod shop;
 pub mod view;
 

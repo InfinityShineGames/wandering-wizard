@@ -208,6 +208,9 @@ pub fn start_offense(g: &mut Game) {
     g.emit(Ev::Notice(Notice::of("offense")));
 }
 
+/// 굴을 깬 뒤의 알림 글(다음 밤이 약함 · 유물 후보 더함).
+pub(crate) const DEN_MSG: [&str; 2] = ["weak_next", "relic_plus"];
+
 /// 굴과 둘레 늑대를 다 쓰러뜨림(JS `offenseWon`): 다음 밤이 약해지고 유물 후보가 하나 늘고, 장비가 나올 수 있다.
 pub fn offense_won(g: &mut Game) {
     let c = g.st.g.c.clone();
@@ -220,7 +223,7 @@ pub fn offense_won(g: &mut Game) {
     let start0 = g.st.g.c.base().meta().start_equip.first().cloned();
     let roll = g.st.g.rand.next() < ro.equip_p;
     let eq = if roll || !g.meta.equip().iter().any(|k| Some(k) != start0.as_ref()) { drop_equip(g) } else { None };
-    let msg = vec!["weak_next", "relic_plus"];
+    let msg = DEN_MSG.to_vec();
     if let Some(eq) = eq {
         if let Some(run) = g.run.as_mut() {
             run.found_id = Some(eq.clone());
@@ -259,7 +262,7 @@ pub fn wear_found(g: &mut Game) {
     }
     set_load_equip(&mut g.meta, &side, &id);
     g.save_dirty = true;
-    let open = c.body_open(|k| g.meta.lv(k));
+    let open = g.run.as_ref().map_or(0.0, |r| r.open);
     if let Some(b) = g.st.g.board.as_mut() {
         b.build(&c, open);
     }

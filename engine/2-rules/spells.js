@@ -9,7 +9,8 @@ import { alive, dist, occupied } from '../1-world/actors.js';
 import { addBall } from '../1-world/missiles.js';
 import { isEnemy } from './units.js';
 import { hurt } from './hit.js';
-import { later } from './status.js';
+import { later, laterJob } from './status.js';
+import { enc, dec } from '../0-base/save.js';
 import { hasFlag, relicsRead } from './relics.js';
 import { boardSync, spellP, spellCost } from './board.js';
 import { addStone, resetStones } from './score.js';
@@ -48,7 +49,7 @@ export function explode(G, x, z, y, P) {
     // 틀: 0.01 m 안(한가운데)은 방향을 못 정해 난수 방향(-0.5 ~ 0.5)으로 민다
     if (d < RR + e.r) { const f = 1 - Math.min(1, d / RR) * F.falloff, ux = d > 0.01 ? (e.x - x) / d : G.rand.next() - 0.5, uz = d > 0.01 ? (e.z - z) / d : G.rand.next() - 0.5; hurt(G, e, P.dmg * f * (e === G.player ? F.self : 1), G.player, ux * F.push * f, uz * F.push * f, e === G.player ? null : { kind: P.echo ? 'echo' : 'fire', status: 'fire', add: P.add }); }
   }
-  if (G.inRun && !P.echo) { resetStones(G.score); if (P.echoP > 0 && G.rand.next() < P.echoP) later(G, F.echo_t, () => explode(G, x, z, y, { ...P, dmg: P.dmg * F.echo_k, echo: true })); }
+  if (G.inRun && !P.echo) { resetStones(G.score); if (P.echoP > 0 && G.rand.next() < P.echoP) later(G, F.echo_t, 'echo', { x, z, y, P: { ...P, dmg: P.dmg * F.echo_k, echo: true } }); }
   const i0 = Math.floor((x - RR) / CELL), i1 = Math.floor((x + RR) / CELL), j0 = Math.floor((z - RR) / CELL), j1 = Math.floor((z + RR) / CELL);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     if (i < 0 || j < 0 || i >= N || j >= N) continue; const k = i + j * N; if (!g.blk[k]) continue;
@@ -122,3 +123,8 @@ export function useSlot(G, p, first, armed) {
 }
 /** 누름이 끝났다(대지 이어 쌓기 끝) */
 export function endPress(G) { G.wiz.earthMode = null; }
+/** 메아리 폭발(늦은 일) */
+laterJob('echo', (G, a) => explode(G, a.x, a.z, a.y, a.P));
+/** 저장: 마법사 자원(마나 · 쿨타임 · 대기 중인 시전 · 대지 이어 쌓기) */
+export const saveWiz = (W) => enc(W);
+export const loadWiz = (s) => dec(s);

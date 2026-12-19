@@ -296,7 +296,7 @@ pub trait Sink: From<Ev> + From<WorldEvent> {}
 impl<T: From<Ev> + From<WorldEvent>> Sink for T {}
 
 /// 화살이 맞을 때의 값 — 공격력과 쏜 개체.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ArrowHit {
     /// 공격력.
     pub atk: f64,

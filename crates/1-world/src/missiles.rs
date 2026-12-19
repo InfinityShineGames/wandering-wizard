@@ -26,7 +26,7 @@ pub struct BallFly<'a> {
 pub type MissileId = u32;
 
 /// 새 화염구의 몸(JS `addBall`에 넘기는 객체의 칸).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BallInit {
     /// 자리 x.
     pub x: f64,
@@ -45,7 +45,7 @@ pub struct BallInit {
 }
 
 /// 화염구 하나.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Ball<B> {
     /// 번호.
     id: MissileId,
@@ -99,7 +99,7 @@ impl<B> Ball<B> {
 }
 
 /// 새 화살의 몸(JS `addArrow`에 넘기는 객체의 칸).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ArrowInit {
     /// 자리 x.
     pub x: f64,
@@ -116,7 +116,7 @@ pub struct ArrowInit {
 }
 
 /// 화살 하나.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Arrow<R> {
     /// 번호.
     id: MissileId,
@@ -207,7 +207,7 @@ pub struct Hit<'a, B, R> {
 }
 
 /// 날아가는 것들(JS `createMissiles`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Missiles<B, R> {
     /// 화염구들(낸 차례).
     balls: Vec<Ball<B>>,

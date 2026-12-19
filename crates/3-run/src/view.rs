@@ -21,7 +21,7 @@ pub fn r3(v: f64) -> f64 {
 }
 
 /// 훈련 후보 하나(JS `{ kind: 'spell' | 'ally' | 'mana', … }`).
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Card {
     /// 마법 다음 단계.

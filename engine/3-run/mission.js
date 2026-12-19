@@ -29,7 +29,8 @@ export function relicApi(G) {
 /** 의뢰 mi를 시작한다: 장착(마법 네 쪽 · 동료 · 장비)으로 판을 짓고 첫날 밤 */
 export function startRun(G, mi) {
   const C = G.C, m = G.meta, M = missions(C)[mi], L = m.load; if (!M) return;
-  G.run = { mi, M, day: 1, night: null, mode: 'defense', wave: -1, phase: 'start', queue: [], spawnT: 0, hpK: 1, hp: null,
+  G.runSerial = (G.runSerial || 0) + 1;
+  G.run = { serial: G.runSerial, mi, M, day: 1, night: null, nightSeq: 0, open: bodyOpenOf(C, m), mode: 'defense', wave: -1, phase: 'start', queue: [], spawnT: 0, hpK: 1, hp: null,
     ally: L.ally && m.unl[L.ally] ? { kind: L.ally, lv: 1 } : null, offers: null, rerollCost: C.SHOP.rerollBase, cards: [], villagers: M.villagers,
     weak: false, relicBonus: 0, found: [], freeLeft: -1, shopKind: 'wave', relOffer: null, foundId: null, over: null };
   const slots = {}, levels = {}, order = [];
@@ -40,7 +41,7 @@ export function startRun(G, mi) {
   G.wiz = createWiz({ maxMana: RW.max_mana(Lv), regen: RW.regen(Lv), power: RW.power(Lv) });
   G.relics = createRelics(); G.score = createScore(); G.later = createLater(); G.inRun = true; resetControl(G.ctl);
   G.unit = { wizMaxHp: RW.max_hp(Lv), townMul: C.RULES.units.town_hp(Lv), enemyHpMul: 1, lv: M.lv };
-  buildBoard(C, G.board, bodyOpenOf(C, m)); syncBoard(G);
+  buildBoard(C, G.board, G.run.open); syncBoard(G);
   G.dirty.board = true; G.dirty.run = true;
   emit(G.E, 'run_start', { mission: mi });
   startNight(G);
@@ -50,6 +51,7 @@ export function endRun(G, win) {
   const run = G.run; if (!run || run.phase === 'win' || run.phase === 'lose') return;
   run.phase = win ? 'win' : 'lose'; G.dirty.screen = true;
   const reward = G.score.gold + (win ? run.M.reward : 0); addGold(G.meta, reward); if (win) finishMission(G.meta, run.mi); G.saveDirty = true;
+  G.saved = null; G.runDirty = false; G.savedOut = 'clear'; // 판이 끝남: 보상은 판 밖에 더했으므로 판 안 저장을 지운다
   const eq = win ? dropEquip(G) : null;
   run.over = { win, wizAlive: !!(G.player && !G.player.dead), day: run.day, days: run.M.days, kills: G.score.kills, reward, missionReward: win ? run.M.reward : 0, eq, hasNext: win && run.mi + 1 < missions(G.C).length };
   emit(G.E, 'run_end', { win });
@@ -61,3 +63,6 @@ export function toMap(G) {
   G.run = null; G.inRun = false; G.board = null; clearGrid(G.grid); clearActors(G.A); clearMissiles(G.M); G.player = null; G.userPause = false;
   G.world = { kind: 'none', seq: (G.world ? G.world.seq : 0) + 1 }; G.dirty.world = true; G.dirty.screen = true; G.dirty.board = true; G.dirty.meta = true;
 }
+/** 저장: 판(의뢰 정의 M은 빼고 의뢰 번호로 다시 찾는다) */
+export function saveRun(run) { const { M, ...rest } = run; return JSON.parse(JSON.stringify(rest)); }
+export function loadRun(C, s) { const run = JSON.parse(JSON.stringify(s)); run.M = missions(C)[run.mi]; return run; }

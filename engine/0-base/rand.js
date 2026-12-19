@@ -19,3 +19,6 @@ export class Rand {
   /** 목록에서 하나 */
   pick(list) { return list[this.int(list.length)]; }
 }
+/** 저장: 상태 u32 하나(docs/SAVE.md) */
+export const saveRand = (r) => r.s;
+export function loadRand(s) { const r = new Rand(0); r.s = s >>> 0; return r; }

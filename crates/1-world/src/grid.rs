@@ -109,7 +109,43 @@ pub struct Grid {
     all: bool,
 }
 
+/// 저장할 칸 세계 — 칸마다의 값(바뀐 칸 목록은 빼고 — 복원하면 세계 전체를 다시 보낸다. JS `saveGrid`).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct GridSave {
+    /// 높이.
+    hgt: Vec<u8>,
+    /// 재질.
+    vtype: Vec<u8>,
+    /// 맨 위 블록 체력.
+    top_hp: Vec<u8>,
+    /// 막힘.
+    blk: Vec<u8>,
+    /// 나무 체력.
+    tree: Vec<i8>,
+}
+
 impl Grid {
+    /// 저장할 값(JS `saveGrid`).
+    pub fn save(&self) -> GridSave {
+        GridSave { hgt: self.hgt.clone(), vtype: self.vtype.clone(), top_hp: self.top_hp.clone(), blk: self.blk.clone(), tree: self.tree.clone() }
+    }
+
+    /// 저장한 값으로 되살린다 — 다음 [`Grid::take_cells`]는 전체(JS `loadGrid`). 칸 수가 다르면 거짓(아무것도 바꾸지 않는다).
+    pub fn load(&mut self, s: &GridSave) -> bool {
+        if [s.hgt.len(), s.vtype.len(), s.top_hp.len(), s.blk.len(), s.tree.len()].iter().any(|&n| n != N) {
+            return false;
+        }
+        self.hgt.copy_from_slice(&s.hgt);
+        self.vtype.copy_from_slice(&s.vtype);
+        self.top_hp.copy_from_slice(&s.top_hp);
+        self.blk.copy_from_slice(&s.blk);
+        self.tree.copy_from_slice(&s.tree);
+        self.clear_changed();
+        self.rise.fill(false);
+        self.all = true;
+        true
+    }
+
     /// 빈 세계(JS `createGrid(mats)`) — 재질 표는 세계 배치의 `materials`.
     pub fn new(world: &World) -> Grid {
         let mut mats = [0u8; 256];

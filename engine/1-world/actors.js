@@ -1,6 +1,7 @@
 // 개체 — 마법사 · 마을 사람 · 늑대 · 멧돼지 · 우두머리 · 굴 · 동료. 자리 · 속도 · 밀림 · 반지름 · 죽음.
 // 목록과 몸(자리 · 움직임 · 충돌)은 이 모듈이 맡는다. 판단 · 체력 규칙은 2-rules가 이 모듈의 함수와 개체의 제 칸으로 다룬다.
 import { clamp } from '../0-base/math.js';
+import { encFields, dec } from '../0-base/save.js';
 import { emit } from '../0-base/events.js';
 import { C, G, WM, solidAt } from './grid.js';
 
@@ -63,4 +64,13 @@ export function integrate(A, g, dt, RA) {
 /** 쓰러진 지 after초 넘은 개체를 치운다(사라짐 사건). keep은 남길 개체(마법사) */
 export function sweepDead(A, E, keep, after) {
   for (let i = A.list.length - 1; i >= 0; i--) { const e = A.list[i]; if (e.dead && e.deadT > after && e !== keep) { emit(E, 'vanish', { id: e.id, x: e.x, z: e.z }); A.list.splice(i, 1); } }
+}
+/** 저장: 개체 목록. 다른 개체를 가리키는 칸(쫓는 상대 등)은 id로 */
+export const actorRef = (A) => { const s = new Set(A.list); return (o) => (s.has(o) ? o.id : null); };
+export function saveActors(A) { const ref = actorRef(A); return { nextId: A.nextId, list: A.list.map((e) => encFields(e, ref)) }; }
+/** 복원: 먼저 개체를 모두 만들고 가리킴을 잇는다 */
+export function loadActors(A, s) {
+  const byId = new Map(), objs = s.list.map((raw) => { const o = {}; byId.set(raw.id, o); return o; }), deref = (id) => byId.get(id) || null;
+  s.list.forEach((raw, i) => { for (const k of Object.keys(raw)) objs[i][k] = dec(raw[k], deref); });
+  A.list.length = 0; A.list.push(...objs); A.nextId = s.nextId; return deref;
 }

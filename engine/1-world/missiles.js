@@ -1,5 +1,6 @@
 // 날아가는 것 — 화염구(ball) · 화살(arrow). 자리 · 속도 · 맞음 검사. 맞았을 때의 일은 부른 쪽(2-rules)이 넘긴 함수가 한다.
 import { C, WM, kOf } from './grid.js';
+import { encFields, dec } from '../0-base/save.js';
 
 export function createMissiles() { return { balls: [], arrows: [], nextId: 1 }; }
 export function clearMissiles(M) { M.balls.length = 0; M.arrows.length = 0; }
@@ -30,3 +31,6 @@ export function stepArrows(M, g, A, dt, AR, target, onHit) {
     if (done) { const j = M.arrows.indexOf(a); if (j >= 0) M.arrows.splice(j, 1); }
   }
 }
+/** 저장: 날고 있는 화염구 · 화살(쏜 개체는 id로 — refOf는 개체 목록의 가리킴) */
+export function saveMissiles(M, refOf) { return { nextId: M.nextId, balls: M.balls.map((b) => encFields(b, refOf)), arrows: M.arrows.map((a) => encFields(a, refOf)) }; }
+export function loadMissiles(M, s, deref) { M.nextId = s.nextId; M.balls = s.balls.map((b) => dec(b, deref)); M.arrows = s.arrows.map((a) => dec(a, deref)); }

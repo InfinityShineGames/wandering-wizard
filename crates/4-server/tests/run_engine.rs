@@ -17,7 +17,7 @@ use wiz_server::view3d::View3d;
 fn rig(save: &SaveFile) -> (Host<Game, MemoryEnd>, MemoryEnd) {
     let d = common::data();
     let meta = save.load().unwrap();
-    let e = <Game as Engine>::build(&d, 7, meta.as_ref()).unwrap();
+    let e = <Game as Engine>::build(&d, 7, meta.as_ref(), None).unwrap();
     let (eng, view) = memory_link();
     (Host::new(e, eng, View3d::new(d.world(), common::surface()), Some(save.clone())), view)
 }

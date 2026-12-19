@@ -27,20 +27,22 @@ fn serve<E: Engine>(a: &Args, name: &str) {
     let surface = look.and_then(|s| Surface::from_look(&s)).unwrap_or_else(|e| die(1, &e));
     let save = SaveFile::new(a.save.clone().unwrap_or_else(|| root.join(wiz_server::args::DEFAULT_SAVE)));
     let meta = save.load().unwrap_or_else(|e| die(1, &e));
+    let run_save = SaveFile::new(save.path().with_file_name(wiz_server::args::RUN_SAVE_NAME));
+    let run = run_save.load_or_drop();
     // 씨앗: 주지 않으면 현실 시각에서(JS의 `Math.random()` 자리).
     let seed = a
         .seed
         .unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() ^ d.as_secs() as u32).unwrap_or(1));
-    let engine = E::build(&data, seed, meta.as_ref()).unwrap_or_else(|e| die(1, &e));
+    let engine = E::build(&data, seed, meta.as_ref(), run.as_ref()).unwrap_or_else(|e| die(1, &e));
     let listener = TcpListener::bind(("127.0.0.1", a.port)).unwrap_or_else(|e| die(1, &format!("127.0.0.1:{}을 열지 못함 — {e}", a.port)));
     let link = ws::serve(listener, root.clone()).unwrap_or_else(|e| die(1, &format!("서버를 띄우지 못함 — {e}")));
     let url = format!("http://127.0.0.1:{}/index.html?engine=rust", a.port);
     println!("방랑 마법사(Rust): {url}  (끄려면 Ctrl+C)");
-    println!("엔진: {name} · 씨앗 {seed} · 판 밖 저장 {}", save.path().display());
+    println!("엔진: {name} · 씨앗 {seed} · 판 밖 저장 {} · 판 안 저장 {}", save.path().display(), run_save.path().display());
     if !a.no_open && open_browser(&url).is_none() {
         println!("브라우저를 열지 못함 — 주소를 직접 연다");
     }
-    let mut host = Host::new(engine, link, View3d::new(data.world(), surface), Some(save));
+    let mut host = Host::new(engine, link, View3d::new(data.world(), surface), Some(save)).with_run_save(run_save);
     host.run(&AtomicBool::new(false));
 }
 

@@ -5,9 +5,10 @@
 //! 저장된 판 밖 값은 진입점이 넘긴다. [`Game`]의 칸은 3층의 진행 모듈이 함께 쓴다(JS `G`와 같게) — 밖에는 함수로만 보인다.
 
 use crate::day::{do_activity, sell_relic_at, skip_found, swap_relics, take_relic, train, wear_found};
-use crate::meta::{buy_upgrade, cycle_load_ally, cycle_load_equip, cycle_load_spell, meta_view, unlock, Meta};
+use crate::meta::{buy_upgrade, cycle_load_ally, cycle_load_equip, cycle_load_spell, meta_view, unlock, Meta, MetaView};
 use crate::mission::{again, end_run, start_run, to_map, Phase, Run};
 use crate::night::{new_world, night_end, start_wave, step_wave, WorldKind};
+use crate::save::{restore, snapshot, RunSave};
 use crate::shop::{board_lift, board_place, board_rotate, board_sell, offer_pick, reroll, shop_next, take_offer, Offer};
 use crate::view::{run_view, screen_view, snap, world_view, CellOut, ChangedMsg, EvOut, FullMsg, TickMsg};
 use crate::{RunEv, RunOnly};
@@ -29,7 +30,7 @@ use wiz_world::grid::Cells;
 use wiz_world::missiles::BallFly;
 
 /// 늦게 일어날 일(현실 시간으로 센다 — JS `G.timers`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Timer {
     /// 첫 웨이브(같은 런 · 같은 밤 계획이고 아직 웨이브 전이면).
     FirstWave {
@@ -54,12 +55,27 @@ pub struct Dirty {
 }
 
 /// 세계의 종류와 번호(JS `G.world`).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WorldInfo {
     /// `none` | `village` | `den`.
-    pub kind: &'static str,
+    #[serde(serialize_with = "wiz_base::save::text", deserialize_with = "world_kind")]
+    pub kind: wiz_base::save::Text,
     /// 새 세계마다 늘어난다.
     pub seq: u32,
+}
+
+/// 저장의 세계 종류를 정해진 글자에서 찾는다.
+fn world_kind<'de, D: serde::Deserializer<'de>>(d: D) -> Result<&'static str, D::Error> {
+    wiz_base::save::intern(d, &["none", "village", "den"])
+}
+
+/// 진입점에 알릴 판 안 저장(JS `takeRunSave`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum RunSaveOut {
+    /// 새 저장 — 진입점이 그대로 파일에 쓴다.
+    Save(Value),
+    /// 판이 끝났거나 저장을 읽을 수 없음 — 진입점이 파일을 지운다.
+    Clear,
 }
 
 /// 엔진 — 규칙의 상태와 진행(JS `createGame`의 `G`와 그 입구 함수들).
@@ -89,6 +105,12 @@ pub struct Game {
     pub(crate) tick: u64,
     /// 출발하는 의뢰(메인화면).
     pub(crate) departing: Option<Value>,
+    /// 판 안 저장 자리를 지났나 — 그 걸음 끝에 [`Game::saved`]를 새로 찍는다.
+    pub(crate) run_dirty: bool,
+    /// 마지막 판 안 저장(없으면 이어할 판이 없다).
+    pub(crate) saved: Option<RunSave>,
+    /// 진입점에 아직 알리지 않은 판 안 저장의 변화.
+    pub(crate) saved_out: Option<RunSaveOut>,
 }
 
 /// 명령의 수 하나(없거나 수가 아니면 `None`).
@@ -118,8 +140,9 @@ fn truthy(v: Option<&Value>) -> bool {
 }
 
 impl Game {
-    /// 새 엔진(JS `createGame(data, { seed, meta })`). `file`은 파일 이름(`spells` … `world`) → 글자, `meta`는 저장된 판 밖 값.
-    pub fn new<'a>(file: impl Fn(&str) -> Option<&'a str>, seed: u32, meta: Option<&Value>) -> Result<Game, DataError> {
+    /// 새 엔진(JS `createGame(data, { seed, meta, run })`). `file`은 파일 이름(`spells` … `world`) → 글자, `meta`는 저장된 판 밖 값,
+    /// `run`은 저장된 판(docs/SAVE.md — 이 엔진의 것이 아니거나 읽을 수 없으면 버리고 진입점에 지우라고 알린다).
+    pub fn new<'a>(file: impl Fn(&str) -> Option<&'a str>, seed: u32, meta: Option<&Value>, run: Option<&Value>) -> Result<Game, DataError> {
         let c = Rc::new(Content::build(&file)?);
         let mut data = Keyed::default();
         for f in wiz_base::data::FILES.iter().chain([&wiz_base::data::world::FILE]) {
@@ -127,7 +150,7 @@ impl Game {
             data.set(f, v);
         }
         let meta = Meta::normalize(&c, meta);
-        Ok(Game {
+        let mut g = Game {
             st: State::new(c, seed),
             data,
             meta,
@@ -140,7 +163,17 @@ impl Game {
             save_dirty: false,
             tick: 0,
             departing: None,
-        })
+            run_dirty: false,
+            saved: None,
+            saved_out: None,
+        };
+        if let Some(v) = run {
+            g.saved = RunSave::read(&g, v);
+            if g.saved.is_none() {
+                g.saved_out = Some(RunSaveOut::Clear);
+            }
+        }
+        Ok(g)
     }
 
     /// 사건 하나를 더한다.
@@ -222,12 +255,65 @@ impl Game {
             "found_wear" if self.in_phase(Phase::Found) => wear_found(self),
             "found_skip" if self.in_phase(Phase::Found) => skip_found(self),
             "again" if self.in_phase(Phase::Win) || self.in_phase(Phase::Lose) => again(self),
+            "resume" => {
+                if let (None, Some(s)) = (&self.run, self.saved.clone()) {
+                    restore(self, &s);
+                }
+            }
+            "abandon" => {
+                if let (None, Some(s)) = (&self.run, self.saved.clone()) {
+                    if restore(self, &s) {
+                        end_run(self, false);
+                        to_map(self);
+                    }
+                }
+            }
             "debug" => self.debug(c),
             "offer" | "reroll" | "board_place" | "board_rotate" | "board_lift" | "board_sell" | "shop_next" | "relic_take" | "relic_swap" | "relic_sell"
             | "activity" | "train" | "found_wear" | "found_skip" | "again" => {}
             _ => return false,
         }
+        // 싸움 밖 명령은 모두 저장 자리(사기 · 팔기 · 고르기는 되돌릴 수 없게 — docs/SAVE.md)
+        if self.run.is_some() && cmd != "pause" && cmd != "resume" {
+            self.run_dirty = true;
+        }
+        self.save_if_dirty();
         true
+    }
+
+    /// 저장 자리를 지났으면 그 걸음 끝의 엔진 데이터를 마지막 저장으로 찍는다(판이 끝난 뒤는 찍지 않는다 — [`end_run`]이 지움).
+    fn save_if_dirty(&mut self) {
+        if !self.run_dirty {
+            return;
+        }
+        self.run_dirty = false;
+        if self.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Win | Phase::Lose)) {
+            if let Some(s) = snapshot(self) {
+                self.saved_out = Some(RunSaveOut::Save(s.to_value()));
+                self.saved = Some(s);
+            }
+        }
+    }
+
+    /// 판이 끝났다: 보상은 판 밖에 더했으므로 판 안 저장을 지운다(JS `endRun`).
+    pub(crate) fn clear_run_save(&mut self) {
+        self.saved = None;
+        self.run_dirty = false;
+        self.saved_out = Some(RunSaveOut::Clear);
+    }
+
+    /// 판 안 저장의 변화(JS `takeRunSave`): 저장 자리 뒤면 새 저장, 판이 끝났으면 지움, 아니면 `None`.
+    pub fn take_run_save(&mut self) -> Option<RunSaveOut> {
+        self.saved_out.take()
+    }
+
+    /// meta 메시지: 판 밖 요약, 로비(판 없음)에서 저장된 판이 있으면 그 요약(`saved`).
+    fn meta_msg(&self) -> MetaView {
+        let mut m = meta_view(&self.st.g.c, &self.meta);
+        if self.run.is_none() {
+            m.saved = self.saved.as_ref().map(|s| s.summary.clone());
+        }
+        m
     }
 
     /// 싸움 중 현실 시간 `dt`마다 조작 상태를 적용한다(JS `control` — 흐를 때만 부른다).
@@ -268,6 +354,7 @@ impl Game {
                 end_run(self, false);
             }
         }
+        self.save_if_dirty();
     }
 
     /// 세계가 흐르는가(싸움 중이고 멈춤 창이 없음 — JS `running`).
@@ -290,6 +377,7 @@ impl Game {
         self.tick += 1;
         self.st.g.ev.set_tick(self.tick);
         self.step(DT);
+        self.save_if_dirty();
     }
 
     /// 틱 하나의 차례(JS `step`).
@@ -358,7 +446,7 @@ impl Game {
             t: "full",
             tick: self.tick,
             content: self.data.clone(),
-            meta: meta_view(&c, &self.meta),
+            meta: self.meta_msg(),
             world,
             board: self.st.g.board.as_ref().map(|b| b.view(&c)),
             screen: screen_view(self),
@@ -393,7 +481,7 @@ impl Game {
             any = true;
         }
         if d.meta {
-            out.meta = Some(meta_view(&c, &self.meta));
+            out.meta = Some(self.meta_msg());
             any = true;
         }
         self.dirty = Dirty::default();

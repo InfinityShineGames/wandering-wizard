@@ -30,7 +30,7 @@ pub struct WizStats {
 }
 
 /// 대지 이어 쌓기의 방식.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EarthMode {
     /// 빈 땅에 돌 기둥.
     Raise,
@@ -39,7 +39,7 @@ pub enum EarthMode {
 }
 
 /// 가리킨 지점(조작 상태의 `aim` · `down`).
-#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Deserialize, serde::Serialize)]
 pub struct Aim {
     /// x.
     #[serde(default)]
@@ -56,7 +56,7 @@ pub struct Aim {
 }
 
 /// 마법사 자원(JS `createWiz`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Wiz {
     /// 마나.
     mana: f64,
@@ -73,6 +73,7 @@ pub struct Wiz {
     /// 행동 시간(세계가 흐른다).
     action_t: f64,
     /// 마지막으로 맞은 뒤 지난 시간.
+    #[serde(with = "wiz_base::save::fnum")]
     last_hurt: f64,
     /// 이번 누름에 시전했나.
     cast_done: bool,

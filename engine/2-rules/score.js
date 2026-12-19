@@ -9,3 +9,6 @@ export function setPurse(S, n) { S.purse = n; }
 export function startWaveCount(S) { S.waveKills = 0; }
 export function addStone(S) { S.mason++; }
 export function resetStones(S) { S.mason = 0; }
+/** 저장: 판 안 셈 */
+export const saveScore = (S) => ({ ...S });
+export const loadScore = (s) => ({ ...s });

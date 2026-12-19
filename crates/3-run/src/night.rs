@@ -228,4 +228,5 @@ pub fn set_phase(g: &mut Game, ph: Phase) {
     }
     run.phase = ph;
     g.dirty.screen = true;
+    g.run_dirty = true; // 화면이 바뀔 때마다 저장 자리(docs/SAVE.md)
 }

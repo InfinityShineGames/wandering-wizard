@@ -5,6 +5,7 @@
 use serde_json::{json, Value as J};
 use wiz_base::clock::{Clock, MAX_TICKS};
 use wiz_rules::control::Ctl;
+use wiz_run::game::RunSaveOut;
 use wiz_run::Game;
 
 /// 레포의 data/*.json.
@@ -86,7 +87,12 @@ pub struct Msg {
 
 /// 장면 하나를 host와 같은 차례로 민다(도구의 `runner`).
 pub fn replay<'a>(files: impl Fn(&str) -> Option<&'a str>, sc: &J) -> Vec<Msg> {
-    let mut g = Game::new(files, sc["seed"].as_u64().unwrap_or(1) as u32, Some(&sc["meta"])).expect("엔진");
+    replay_with(files, sc, &mut |_| {})
+}
+
+/// [`replay`]와 같고, 판 안 저장이 나올 때마다 `on_run_save`에 넘긴다(메시지 줄은 바꾸지 않는다).
+pub fn replay_with<'a>(files: impl Fn(&str) -> Option<&'a str>, sc: &J, on_run_save: &mut dyn FnMut(&J)) -> Vec<Msg> {
+    let mut g = Game::new(files, sc["seed"].as_u64().unwrap_or(1) as u32, Some(&sc["meta"]), None).expect("엔진");
     let mut out: Vec<Msg> = Vec::new();
     let (mut ctl, mut first, mut down, mut down_mode, mut down_armed, mut since_tick): (Option<J>, bool, J, J, J, u32) =
         (None, false, J::Null, J::Null, json!(-1), 0);
@@ -96,7 +102,7 @@ pub fn replay<'a>(files: impl Fn(&str) -> Option<&'a str>, sc: &J) -> Vec<Msg> {
         canon(&v, &mut c);
         out.push(Msg { step, tick: g.tick_no(), t: v["t"].as_str().unwrap_or("").to_string(), canon: c });
     };
-    let flush = |g: &mut Game, out: &mut Vec<Msg>, step: usize, ticked: bool, since_tick: &mut u32| {
+    let mut flush = |g: &mut Game, out: &mut Vec<Msg>, step: usize, ticked: bool, since_tick: &mut u32| {
         let ch = g.changed();
         let had = ch.is_some();
         if let Some(ch) = ch {
@@ -112,6 +118,9 @@ pub fn replay<'a>(files: impl Fn(&str) -> Option<&'a str>, sc: &J) -> Vec<Msg> {
             if let Some(c2) = g.changed() {
                 send(g, out, step, serde_json::to_value(c2).expect("changed JSON"));
             }
+        }
+        if let Some(RunSaveOut::Save(v)) = g.take_run_save() {
+            on_run_save(&v);
         }
     };
     for (step, st) in sc["steps"].as_array().expect("steps").iter().enumerate() {

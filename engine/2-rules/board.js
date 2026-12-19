@@ -115,3 +115,9 @@ export function boardView(C, B) {
     hand: B.hand ? { uid: B.hand.uid, type: B.hand.type, key: B.hand.key, lv: B.hand.lv, rot: B.hand.rot || 0, shape: shapeOf(C, B.hand) } : null,
     mods: JSON.parse(JSON.stringify(B.mods)), paths, costs, stats };
 }
+/** 저장: 장착 · 조각(판 · 가방 · 손) · 번호. 칸 · 흐름 · 고침 값은 복원할 때 다시 계산한다(open: 판이 쓰는 몸 열린 칸 수) */
+export function saveBoard(B) { return JSON.parse(JSON.stringify({ equip: B.equip, slots: B.slots, levels: B.levels, order: B.order, pieces: B.pieces, bag: B.bag, hand: B.hand, uid: B.uid })); }
+export function loadBoard(C, s, open) {
+  const B = createBoard({ equip: s.equip, slots: s.slots, levels: s.levels, order: s.order }); const c = JSON.parse(JSON.stringify(s));
+  B.pieces = c.pieces; B.bag = c.bag; B.hand = c.hand; B.uid = c.uid; buildBoard(C, B, open); boardSync(C, B); return B;
+}

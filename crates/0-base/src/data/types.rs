@@ -341,7 +341,7 @@ pub struct Chapter {
 }
 
 /// 의뢰 하나.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Default)]
 pub struct Mission {
     /// 보이는 이름.
     pub name: String,

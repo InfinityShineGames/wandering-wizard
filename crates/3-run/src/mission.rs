@@ -20,7 +20,7 @@ use wiz_rules::units::UnitMods;
 // 판 밖 강화가 런에 주는 값(마법사 최대 체력 · 마나 · 회복 · 마력, 마을 사람 체력 배율, 열린 몸 칸)은 data/rules.json의 강화 식.
 
 /// 화면 단계(JS `run.phase`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Phase {
     /// 시작(첫 밤 전).
     Start,
@@ -57,7 +57,7 @@ impl Phase {
 }
 
 /// 밤의 방식.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RunMode {
     /// 마을 지키기.
     Defense,
@@ -76,7 +76,7 @@ impl RunMode {
 }
 
 /// 상점의 종류.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ShopKind {
     /// 웨이브 사이.
     Wave,
@@ -98,7 +98,7 @@ impl ShopKind {
 }
 
 /// 런에 데려온 동료.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
 pub struct AllyRun {
     /// 종류.
     pub kind: String,
@@ -107,7 +107,7 @@ pub struct AllyRun {
 }
 
 /// 유물 후보 하나.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RelOffer {
     /// 유물 이름.
     pub id: String,
@@ -116,7 +116,7 @@ pub struct RelOffer {
 }
 
 /// 끝 화면(JS `run.over`).
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Over {
     /// 완료인가.
@@ -140,13 +140,14 @@ pub struct Over {
 }
 
 /// 런의 상태(JS `G.run`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Run {
     /// 몇 번째 런인가(늦게 일어날 일이 같은 런인지 본다 — JS `G.run === run`).
     pub(crate) serial: u64,
     /// 의뢰 번호.
     pub(crate) mi: usize,
     /// 의뢰.
+    #[serde(skip)] // 저장하지 않는다 — 되살릴 때 `mi`로 내용 데이터에서 다시 찾는다(JS `loadRun`)
     pub(crate) m: Mission,
     /// 날짜.
     pub(crate) day: u32,
@@ -154,6 +155,8 @@ pub struct Run {
     pub(crate) night: Option<NightPlan>,
     /// 몇 번째 밤 계획인가(JS `run.night === night`).
     pub(crate) night_seq: u64,
+    /// 판이 쓰는 몸 열린 칸 수 — 런을 시작할 때의 판 밖 강화로 정한다(이어하기 · 장비를 껴도 이 값으로 판을 짓는다. docs/SAVE.md).
+    pub(crate) open: f64,
     /// 방식.
     pub(crate) mode: RunMode,
     /// 웨이브 번호(-1: 아직).
@@ -193,11 +196,26 @@ pub struct Run {
     /// 얻은 장비(장비 화면).
     pub(crate) found_id: Option<String>,
     /// 장비 화면의 알림 글.
-    pub(crate) found_msg: Option<Vec<&'static str>>,
+    #[serde(serialize_with = "msg_out", deserialize_with = "msg_in")]
+    pub(crate) found_msg: Option<Vec<wiz_base::save::Text>>,
     /// 끝 화면.
     pub(crate) over: Option<Over>,
     /// 고른 활동.
     pub(crate) act: Option<String>,
+}
+
+/// 장비 화면의 알림 글을 저장에 쓴다.
+fn msg_out<S: serde::Serializer>(v: &Option<Vec<wiz_base::save::Text>>, s: S) -> Result<S::Ok, S::Error> {
+    v.serialize(s)
+}
+
+/// 저장의 장비 화면 알림 글을 [`crate::day::DEN_MSG`]에서 찾는다.
+fn msg_in<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<wiz_base::save::Text>>, D::Error> {
+    let v: Option<Vec<String>> = serde::Deserialize::deserialize(d)?;
+    v.map(|l| {
+        l.iter().map(|s| crate::day::DEN_MSG.iter().copied().find(|k| k == s).ok_or_else(|| serde::de::Error::custom(format!("모르는 알림 글: {s}")))).collect()
+    })
+    .transpose()
 }
 
 /// 유물이 얻고 잃을 때: 마법사 최대 체력에 `k`를 곱한다(JS `relicApi.scaleWizardHp`).
@@ -219,6 +237,7 @@ pub fn start_run(g: &mut Game, mi: usize) {
     g.run_serial += 1;
     let ally = l.ally.clone().filter(|a| meta.unlocked(a)).map(|kind| AllyRun { kind, lv: 1 });
     let shop = c.base().shop();
+    let open = c.body_open(|k| meta.lv(k));
     g.run = Some(Run {
         serial: g.run_serial,
         mi,
@@ -227,6 +246,7 @@ pub fn start_run(g: &mut Game, mi: usize) {
         day: 1,
         night: None,
         night_seq: 0,
+        open,
         mode: RunMode::Defense,
         wave: -1,
         phase: Phase::Start,
@@ -275,6 +295,7 @@ pub fn start_run(g: &mut Game, mi: usize) {
     rg.board = Some(Board::new(Load { equip: keyed(&l.equip), slots, levels, order }));
     let lv = |k: &str| g.meta.lv(k);
     let rw = &c.rules().wizard;
+    let open = g.run.as_ref().map_or(0.0, |r| r.open);
     rg.wiz = Wiz::new(WizStats { max_mana: c.up(&rw.max_mana, lv), regen: c.up(&rw.regen, lv), power: c.up(&rw.power, lv) });
     rg.relics.clear();
     rg.score = Default::default();
@@ -284,7 +305,7 @@ pub fn start_run(g: &mut Game, mi: usize) {
     let mlv = g.run.as_ref().map_or(1.0, |r| f64::from(r.m.lv));
     rg.unit = UnitMods { wiz_max_hp: c.up(&rw.max_hp, lv), town_mul: c.up(&c.rules().units.town_hp, lv), enemy_hp_mul: 1.0, lv: mlv };
     if let Some(b) = rg.board.as_mut() {
-        b.build(&c, c.body_open(lv));
+        b.build(&c, open);
     }
     sync_board(rg);
     g.dirty.board = true;
@@ -308,6 +329,7 @@ pub fn end_run(g: &mut Game, win: bool) {
         finish_mission(&mut g.meta, mi);
     }
     g.save_dirty = true;
+    g.clear_run_save(); // 판이 끝남: 보상은 판 밖에 더했으므로 판 안 저장을 지운다
     let eq = if win { drop_equip(g) } else { None };
     let wiz_alive = g.st.g.player.and_then(|p| g.st.actors.get(p)).is_some_and(|p| !p.dead());
     let kills = g.st.g.score.kills();

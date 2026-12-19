@@ -12,7 +12,7 @@ use wiz_rules::spells::sync_board;
 use wiz_rules::{Ev, Notice};
 
 /// 상점 품목 하나(JS `{ type, key, price, sold }`).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, serde::Serialize)]
 pub struct Offer {
     /// 종류.
     #[serde(rename = "type")]

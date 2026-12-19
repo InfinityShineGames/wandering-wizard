@@ -3,7 +3,7 @@
 //! wiz-run은 메시지를 타입(`FullMsg` · `ChangedMsg` · `TickMsg`)으로, 조작 상태를 `Ctl`로, 판 밖 값을 `Meta`로 다룬다.
 //! 여기서는 그 타입과 통로의 JSON([`serde_json::Value`]) 사이를 옮기기만 한다 — 규칙은 없다.
 
-use crate::engine::{Engine, GameData};
+use crate::engine::{Engine, GameData, RunSaveOut};
 use serde::Serialize;
 use serde_json::Value;
 use wiz_rules::control::Ctl;
@@ -18,8 +18,8 @@ fn to_json(m: &impl Serialize) -> Value {
 }
 
 impl Engine for Game {
-    fn build(data: &GameData, seed: u32, save: Option<&Value>) -> Result<Self, String> {
-        Game::new(|n| data.text(n), seed, save).map_err(|e| e.to_string())
+    fn build(data: &GameData, seed: u32, save: Option<&Value>, run: Option<&Value>) -> Result<Self, String> {
+        Game::new(|n| data.text(n), seed, save, run).map_err(|e| e.to_string())
     }
 
     fn command(&mut self, cmd: &Value) -> bool {
@@ -72,5 +72,12 @@ impl Engine for Game {
 
     fn take_save(&mut self) -> Option<Value> {
         Game::take_save(self).map(|m| to_json(&m))
+    }
+
+    fn take_run_save(&mut self) -> Option<RunSaveOut> {
+        Game::take_run_save(self).map(|o| match o {
+            wiz_run::game::RunSaveOut::Save(v) => RunSaveOut::Save(v),
+            wiz_run::game::RunSaveOut::Clear => RunSaveOut::Clear,
+        })
     }
 }

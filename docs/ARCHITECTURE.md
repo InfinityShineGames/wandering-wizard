@@ -68,6 +68,7 @@
 - `rand` — 씨앗 난수. JS와 Rust가 같은 정수 알고리즘(mulberry32)으로 같은 수열을 낸다 [C]
 - `expr` — 데이터의 식을 한 번 파싱한 트리로 두고 계산한다. 연산: `+ - * /`, 비교, `min max floor ceil round`, 이름 붙은 값 [C]
 - `clock` — 틱 번호, 시간 배율, 현실 시간 → 틱 수
+- `save` — 판 안 저장의 도구(JS: 개체 가리킴 · Set · Map · 무한대를 JSON으로 / Rust: NaN · 무한을 가진 수 · 정해진 글자 칸). docs/SAVE.md
 
 ### 1-world (세계)
 - `grid` — 88×88칸: 칸마다 높이 · 재질 · 손상 · 나무. 부수기 · 쌓기 · 바뀐 칸 목록
@@ -94,11 +95,12 @@
 - `shop` — 웨이브 상점 · 연구 품목 · 새로고침 · 합치기 · 가방
 - `mission` — 의뢰 · 날짜 · 끝(완료 · 실패) · 보상
 - `meta` — 판 밖: 금화 · 강화 · 해금 · 가진 장비 · 장착 · 끝낸 의뢰. 저장할 모양만 정하고, 파일에 쓰는 것은 4-server
+- `save` — 판 안 저장: 저장 자리에서 엔진 데이터 전부를 모으고(`snapshot`), 로비에서 되살린다(`restore`). 모듈마다 자기 데이터의 저장 모양을 낸다. docs/SAVE.md
 - `game` — 지금 어느 화면 단계인가(메인 · 밤 · 웨이브 상점 · 결과 · 활동 · 준비 · 오펜스 · 끝)와 단계 사이 옮김. 엔진의 입구(command · control · realTime · tick, full · changed · tick 메시지)
 
 ### 4-server (진입점 · 통로 · 뷰 조각) — 크레이트 `wiz-server`, 실행 파일 `wandering-wizard`. 1단계 JS 자리는 `host/`
-- `host` — 시계(wiz-base `clock`, 60틱)로 엔진을 밀고 tick을 낸다: 두 틱 경계를 넘을 때 · 흐르는데 6프레임 동안 안 보냈을 때 · 사건이 있을 때 · changed를 보냈을 때. 프레임은 현실 1/60초마다, 한 프레임의 dt는 0.05초까지. `host/page.js`와 같은 차례(조작 상태의 `first` · `down` · `downMode` · `downArmed` 들고 넘기기 포함). 판 밖 저장 파일(JSON — 기본 `<뿌리>/save/meta.json`, 실행 인자 `--save`, 옆 임시 파일에 쓰고 이름 바꿈, 망가진 파일은 덮어쓰지 않고 멈춤), 시작할 때 브라우저 열기(`termux-open-url` → `xdg-open` → `open`, 실패해도 서버는 돈다). [C]
-- `engine` — 진입점이 엔진에게 바라는 함수들(`Engine` 트레이트: `build(데이터, 씨앗, 저장된 판 밖 값)` · `command` · `control` · `real_time` · `running` · `time_scale` · `tick` · `full` · `changed` · `tick_msg` · `has_events` · `take_save`)과 내용 데이터 읽기(`GameData` — `data/*.json` 13파일을 읽고 wiz-base 내용 검사 · wiz-world 세계 배치 검사를 지나야 선다. `full.content`에는 엔진만 읽는 `rules`를 뺀 12파일). 메시지는 4절 JSON 모양을 `serde_json::Value`로 주고받는다(키 차례를 JS와 같게 `preserve_order`). [C]
+- `host` — 시계(wiz-base `clock`, 60틱)로 엔진을 밀고 tick을 낸다: 두 틱 경계를 넘을 때 · 흐르는데 6프레임 동안 안 보냈을 때 · 사건이 있을 때 · changed를 보냈을 때. 프레임은 현실 1/60초마다, 한 프레임의 dt는 0.05초까지. `host/page.js`와 같은 차례(조작 상태의 `first` · `down` · `downMode` · `downArmed` 들고 넘기기 포함). 판 밖 저장 파일(JSON — 기본 `<뿌리>/save/meta.json`, 실행 인자 `--save`, 옆 임시 파일에 쓰고 이름 바꿈, 망가진 파일은 덮어쓰지 않고 멈춤), 판 안 저장 파일(같은 폴더의 `run.json` — 망가졌으면 지우고 계속, docs/SAVE.md), 시작할 때 브라우저 열기(`termux-open-url` → `xdg-open` → `open`, 실패해도 서버는 돈다). [C]
+- `engine` — 진입점이 엔진에게 바라는 함수들(`Engine` 트레이트: `build(데이터, 씨앗, 저장된 판 밖 값, 저장된 판)` · `command` · `control` · `real_time` · `running` · `time_scale` · `tick` · `full` · `changed` · `tick_msg` · `has_events` · `take_save` · `take_run_save`)과 내용 데이터 읽기(`GameData` — `data/*.json` 13파일을 읽고 wiz-base 내용 검사 · wiz-world 세계 배치 검사를 지나야 선다. `full.content`에는 엔진만 읽는 `rules`를 뺀 12파일). 메시지는 4절 JSON 모양을 `serde_json::Value`로 주고받는다(키 차례를 JS와 같게 `preserve_order`). [C]
 - `run` — wiz-run `Game`에 `Engine`을 붙인다(타입 메시지 · `Ctl` · `Meta` ↔ JSON). `stub` — 규칙 없는 가짜 엔진(시험 · `--engine stub`). [C]
 - `link` — 통로 조각(`Link` 트레이트: `recv` · `send`): 웹소켓(정적 파일 서빙 + `/ws` 한 포트, 기본 8950, `127.0.0.1`에만, `Origin`이 있으면 이 서버의 주소일 때만, 메시지 하나 = JSON 글 프레임 하나, 붙은 뷰가 여럿이면 모두에게) · 메모리(시험). 웹소켓은 동기 라이브러리 tungstenite(손잡이 열쇠 · 프레임만 — HTTP는 표준 라이브러리), 비동기 런타임 없음. Tauri 조각은 짓지 않았다(8절). [C]
 - `view3d` — 3D 뷰 조각: 칸 데이터 → 겉면(밝기의 폭 · 상한 블록 어둡기는 `view/look.json` `surface` — 프로그램이 시작할 때 읽고, 없으면 멈춘다). `host/view3d.js`와 같은 계산이고, 밝기 해시의 `sin`은 플랫폼 libm이 아닌 순수 Rust `libm`으로 계산한다. node로 JS 조각을 돌려 뽑은 기대값(`tools/gen-view3d-cases.mjs` → `crates/4-server/tests/view3d_cases.json` — 모든 칸 × 층 0~63의 밝기 지문 + 장면 넷)과 비트까지 같은지 시험한다. [C]
@@ -119,13 +121,13 @@
 ### 엔진 → 뷰
 - **`full`**(뷰가 `hello`를 보낼 때): `content`(엔진이 읽은 `data/*.json` 그대로, 엔진만 읽는 `rules`는 뺌 — 뷰는 이름 · 설명 · 모양을 여기서 읽고 `view/look.json`과 합친다), `meta`(판 밖 요약), `world`(종류 · 번호 · 집 배치 · 칸 전체), `board`, `screen`, `run`, 그리고 tick과 같은 움직이는 것 · HUD.
 - **`tick`**(두 틱마다, 그리고 사건이 있거나 명령 뒤에 바로): `tick`(틱 번호), `ts`(시간 배율), `actors` `[{id, kind, team, x, z, face, mv, hp, maxhp, grow, dead?, deadT?, label?(상태 이름), boss?, burn?, slow?, wiz?, dest?, castT?}]`, `balls` `[[id, x, y, z]]`, `arrows` `[[id, x, y, z, ux, uz]]`, `hud`(체력 · 마나 · 마을 · 남은 적 · 이번 판 금화 · 웨이브 · 날짜 · 의뢰 · 시전 수 `castSeq`), `events`.
-- **`changed`**(바뀔 때만): `world`(새 세계 — 종류 · 번호 · 집 배치), `cells` `[[칸, 높이, 재질, 맨 위 체력, 나무 체력, 솟음]]` + `cellsAll`, `board`(칸 · 마법 자리 · 장비 · 단계 · 조각(칸 · 나가는 칸) · 가방 · 손 · 고침 값 · 흐름(조각 uid · ★칸 · 선을 그릴 칸) · 마나 값 · 단계 수치), `screen`(화면 단계와 그 화면의 내용: map · fight · shop · dayend · pick · found · over), `run`(날짜 · 유물 줄 · 동료 · 이번 판 금화), `meta`(금화 · 강화 단계와 값 · 해금 · 끝낸 의뢰 · 가진 장비 · 장착 · 장착 판 미리보기 · 살 것이 있나).
+- **`changed`**(바뀔 때만): `world`(새 세계 — 종류 · 번호 · 집 배치), `cells` `[[칸, 높이, 재질, 맨 위 체력, 나무 체력, 솟음]]` + `cellsAll`, `board`(칸 · 마법 자리 · 장비 · 단계 · 조각(칸 · 나가는 칸) · 가방 · 손 · 고침 값 · 흐름(조각 uid · ★칸 · 선을 그릴 칸) · 마나 값 · 단계 수치), `screen`(화면 단계와 그 화면의 내용: map · fight · shop · dayend · pick · found · over), `run`(날짜 · 유물 줄 · 동료 · 이번 판 금화), `meta`(금화 · 강화 단계와 값 · 해금 · 끝낸 의뢰 · 가진 장비 · 장착 · 장착 판 미리보기 · 살 것이 있나 · `saved` — 로비에서 이어할 판이 있으면 그 요약 `{mi, day, days, mode, phase, wave}`).
 - **사건**(tick에 실림, 틱 번호가 붙음): `dmg`(맞음 · 떠오르는 숫자, quiet면 숫자 없음) · `reaction` · `relic`(유물 칸 번쩍임) · `blast` · `explode` · `crack` · `ball` · `zap` · `frost` · `break`(블록 부서짐) · `tree_hit` · `tree_fall` · `raise` · `smash` · `earth` · `cast`(빌드 판 번쩍임) · `attack`(swing · bite · gore · shoot) · `ram` · `die` · `spawn` · `summon` · `vanish` · `notice`(알림 글 — 글은 뷰가 id로 만든다) · `merged` · `interest` · `bought` · `placed` · `open_board` · `day_end` · `found` · `relic_taken` · `run_start` · `run_end` · `meta_bought`
 - **3D 뷰 조각 메시지 `surface`**(host의 `view3d`가 칸 메시지마다 냄): `all`, `cols` `[[칸, 재질, 높이, 솟음, 블록마다 밝기…]]`, `trees`. 가까이 가린 기둥을 낮추는 일(시야 자르기)은 카메라를 아는 뷰가 한다.
 
 ### 뷰 → 엔진
 - **`control`**(싸움 중 프레임마다): `aim` `{x, z, k, wall}`(가리킨 지점 — 세계 좌표, 없으면 null), `mouse`, `press`, `first`(지난번 이후 눌렀음), `down`(누른 순간의 지점), `mode`(cast | move), `armed`(고른 마법 — 마법 줄의 번호, 없으면 -1), `move` `[x, y]`(키보드), `wait`(대기를 누르는 중). host는 `first`를 엔진이 처리할 때까지 들고 있고, 누른 순간의 `mode` · `armed`를 `downMode` · `downArmed`로 함께 넘긴다(짧은 탭이 다음 처리 전에 끝나도 놓치지 않게). [C]
-- **`command`**(메뉴): `hello` · `pause {on}` · `depart {mission}` · `start {mission}` · `to_map` · `meta_upgrade {id}` · `meta_unlock {id}` · `load_spell {side}` · `load_ally` · `load_equip {side}` · `offer {i}` · `reroll` · `board_place {x, y}` · `board_rotate {uid}` · `board_lift {uid}` · `board_sell {uid}` · `shop_next` · `relic_take {i, slot?}` · `relic_swap {i, j}` · `relic_sell {i}` · `activity {id}` · `train {i}` · `found_wear` · `found_skip` · `again` · `debug {op, …}`(시험 · 장면용)
+- **`command`**(메뉴): `hello` · `pause {on}` · `depart {mission}` · `start {mission}` · `to_map` · `meta_upgrade {id}` · `meta_unlock {id}` · `load_spell {side}` · `load_ally` · `load_equip {side}` · `offer {i}` · `reroll` · `board_place {x, y}` · `board_rotate {uid}` · `board_lift {uid}` · `board_sell {uid}` · `shop_next` · `relic_take {i, slot?}` · `relic_swap {i, j}` · `relic_sell {i}` · `activity {id}` · `train {i}` · `found_wear` · `found_skip` · `again` · `resume`(저장된 판 이어하기) · `abandon`(저장된 판을 의뢰 실패로 끝냄) · `debug {op, …}`(시험 · 장면용)
 
 ## 5. 내용 데이터
 
@@ -187,6 +189,7 @@
 
 - 메시지의 글자 모양(JSON → 이진)은 폰에서 재 보고 정한다.
 - 판 밖 저장: 1단계는 브라우저 localStorage, 2단계는 Rust가 `save/meta.json`([C]). localStorage의 값을 파일로 옮기는 길은 정하지 않음.
+- 판 안 저장의 후속(docs/SAVE.md 7절): 데이터 파일이 바뀐 뒤 옛 저장 읽기(출시 전) · 저장 칸 여러 개 · 뷰 설정 저장.
 - Tauri 포장(APK), 통로 Tauri 조각 — Tauri 포장을 시작할 때 `Link` 트레이트에 맞춰 더한다([C] — 때는 정하지 않음).
 - 모듈을 크레이트 쌍으로 떼는 때(벤치에서 따로 돌릴 모듈이 생길 때).
 - 성능 재기(폰에서 fps, 메시지 크기).
@@ -266,3 +269,10 @@
 - 버린 것: A 렌더 해상도만 바꿈(낮음에서 캐릭터가 뭉개짐) · C 밀도마다 모델을 따로 지음(작업량 두 배) · 전투 카메라를 당김(시야가 좁아짐).
 - 함께 바꾼 것: 원뿔 나무 → 텍셀 상자 나무(줄기 + 잎 네 단), 색만 칠한 로비 동물 → 텍셀 상자. 멧돼지 · 굴 · 말 · 달구지도 같은 규칙의 텍셀 모델로 다시 지음(처음에는 밀도만 맞다고 두었다가 모양이 예전 상자 그대로라 다시 지음 — 2026-12-19). 블록 · 땅 · 픽셀 이펙트는 원래 1단위에 32라 그대로.
 - 후속: 성별 · 화질을 판 밖 저장(엔진 meta)에 넣을지 — 지금은 새로고침하면 기본값.
+
+### 판 안 자동 저장과 이어하기 (2026-12-19, 수환님 결정)
+- 문제: 의뢰 도중에 앱이 꺼지면 그 판이 통째로 사라진다(폰에서는 전화 · 다른 앱 · 화면 꺼짐으로 자주 끊긴다). 다시 켰을 때 끊기기 직전에 가까운 자리에서 끊기지 않은 판과 똑같이 이어져야 하고, 산 것 · 판 것 · 고른 것은 되돌아가지 않아야 한다.
+- 고른 것(수환님): 경계 저장, 촘촘하게 — 화면이 바뀔 때마다와 싸움 밖 명령마다 저장한다(싸움 중에 꺼지면 그 웨이브의 시작으로). 켜면 로비, 저장된 판이 있으면 이어하기 버튼. 다른 의뢰를 받으려면 그 판을 포기한다 — 포기는 의뢰 실패와 같은 끝(이번 판 금화는 받고 의뢰 보상은 없음).
+- 버린 것: 순간 저장(싸움 중 몇 초마다) · 켜면 바로 그 판.
+- 저장은 그 순간의 엔진 데이터 전부이고, 모듈마다 자기 데이터의 저장 모양을 낸다(소유자 규칙). 쓰는 것은 진입점(JS localStorage `wolfwiz-run-v1`, Rust `save/run.json`). 늦은 일(첫 웨이브 · 메아리 폭발)은 저장할 수 있게 함수 대신 데이터(종류 + 값)로 바꿨다. 판이 쓰는 몸 열린 칸 수는 판을 시작할 때 정해 판에 둔다(`run.open`). 자세한 구조 · 입출력 · 시험은 docs/SAVE.md. [Claude가 정리 — 수환님 확인]
+- 판 도중의 「메인으로」는 판을 버리지 않는다(마지막 저장이 남음) — 버튼 글을 「메인으로 (이어하기로 돌아올 수 있음)」으로 바꿨다. [C]

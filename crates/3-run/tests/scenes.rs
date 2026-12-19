@@ -72,7 +72,7 @@ fn get<'a>(v: &'a J, path: &[&str]) -> Option<&'a J> {
 fn run_scene(sc: &J) -> Vec<J> {
     let files = |n: &str| DATA.iter().find(|(k, _)| *k == n).map(|(_, s)| *s);
     let meta = sc.get("meta").cloned().unwrap_or(json!({}));
-    let mut g = Game::new(files, sc["seed"].as_u64().unwrap_or(1) as u32, Some(&meta)).expect("엔진");
+    let mut g = Game::new(files, sc["seed"].as_u64().unwrap_or(1) as u32, Some(&meta), None).expect("엔진");
     let rec: Option<Vec<String>> = sc.get("record").and_then(J::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect());
     let mut out: Vec<J> = Vec::new();
     let take = |g: &mut Game, out: &mut Vec<J>| {

@@ -19,7 +19,7 @@ pub const PLAYER: &str = "wizard";
 // 개체 세우기의 수치는 data/rules.json `wizard` · `units`(JS `spawnUnit`과 같은 칸).
 
 /// 편.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Team {
     /// 마법사.
     Player,
@@ -41,7 +41,7 @@ impl Team {
 }
 
 /// 이번 판의 개체 보정(JS `G.unit`) — 3층이 의뢰를 시작할 때와 밤마다 정한다.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnitMods {
     /// 마법사 최대 체력.
     pub wiz_max_hp: f64,
@@ -61,7 +61,7 @@ impl UnitMods {
 }
 
 /// 개체 하나의 규칙 값(종류와 판에서 정해짐) — 편 · 판단 종류 · 빠르기 · 공격력 …, 마법사의 시전 몸짓 · 목적지.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Unit {
     /// 편.
     team: Team,
@@ -70,6 +70,7 @@ pub struct Unit {
     /// 빠르기.
     speed: f64,
     /// 공격력.
+    #[serde(with = "wiz_base::save::fnum")]
     atk: f64,
     /// 사거리.
     range: f64,
@@ -151,7 +152,7 @@ impl Unit {
 }
 
 /// 표의 한 줄.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Rec {
     /// 규칙 값.
     unit: Unit,
@@ -162,7 +163,7 @@ struct Rec {
 }
 
 /// 개체마다의 규칙 데이터 표(개체 번호 → 한 줄). 개체 목록이 번호 차례라 표의 차례도 같다.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Units {
     /// 줄들.
     map: BTreeMap<ActorId, Rec>,

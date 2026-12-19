@@ -2,13 +2,15 @@
 //! 유물 식이 읽는 값(waveKills · purse · mason)이 여기 있다. 이 모듈의 함수로만 바꾼다. JS `engine/2-rules/score.js`.
 
 /// 판 안 셈(JS `createScore()`).
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Score {
     /// 쓰러뜨린 수.
     kills: u32,
     /// 얻은 금화(판 밖으로).
+    #[serde(with = "wiz_base::save::fnum")]
     gold: f64,
     /// 이번 판 금화.
+    #[serde(with = "wiz_base::save::fnum")]
     purse: f64,
     /// 이번 웨이브 쓰러뜨린 수.
     wave_kills: u32,

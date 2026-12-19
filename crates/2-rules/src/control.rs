@@ -19,7 +19,7 @@ const MOVE_EVERY: f64 = 0.12;
 const ARRIVE: f64 = 0.12;
 
 /// 누름의 방식.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
     /// 시전.
@@ -29,7 +29,7 @@ pub enum Mode {
 }
 
 /// 뷰가 보내는 조작 상태(JS `{ aim, mouse, press, first, down, mode, armed, move, wait }`). 없는 칸은 쉬는 값(JS `IDLE`).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct Ctl {
     /// 가리킨 지점(세계 좌표).
@@ -78,7 +78,7 @@ impl Default for Ctl {
 }
 
 /// 조작 데이터(JS `createControl()`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Control {
     /// 시간 배율.
     ts: f64,

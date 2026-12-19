@@ -7,7 +7,7 @@ use super::{fail, DataError, DataErrorKind, Mission, NightRule};
 use crate::expr::{EvalError, Value};
 
 /// 웨이브 하나.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Wave {
     /// (적 이름, 마릿수) — 마릿수가 0보다 큰 것만, 규칙의 차례대로.
     pub list: Vec<(String, f64)>,
@@ -16,7 +16,7 @@ pub struct Wave {
 }
 
 /// 하룻밤의 계획.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NightPlan {
     /// 웨이브들.
     pub waves: Vec<Wave>,

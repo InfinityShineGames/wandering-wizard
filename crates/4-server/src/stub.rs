@@ -4,7 +4,7 @@
 //! 명령은 `pause {on}`(세계를 멈춤 · 흐름)만 뜻이 있고, 다른 명령은 받았다는 사건(`command`)을 내고 판 밖 값의 `stub_commands`를 하나 올린다
 //! — 저장 파일 왕복을 시험하려는 것이다. 화면(`screen`) · 판 밖 요약(`meta`) · 판(`board`)은 `null`이라, 뷰는 내용 데이터만 읽고 그 뒤를 그리지 못한다.
 
-use crate::engine::{Engine, GameData};
+use crate::engine::{Engine, GameData, RunSaveOut};
 use serde_json::{json, Value};
 use wiz_base::rand::Rand;
 use wiz_world::grid::{Cells, Grid};
@@ -54,7 +54,7 @@ impl StubEngine {
 }
 
 impl Engine for StubEngine {
-    fn build(data: &GameData, seed: u32, save: Option<&Value>) -> Result<Self, String> {
+    fn build(data: &GameData, seed: u32, save: Option<&Value>, _run: Option<&Value>) -> Result<Self, String> {
         let mut grid = Grid::new(data.world());
         grid.build_world(&mut Rand::new(seed), data.world(), &data.rules().world, true);
         let save = match save {
@@ -170,6 +170,11 @@ impl Engine for StubEngine {
         }
         self.save_dirty = false;
         Some(self.save.clone())
+    }
+
+    /// 가짜 엔진에는 판이 없다.
+    fn take_run_save(&mut self) -> Option<RunSaveOut> {
+        None
     }
 }
 

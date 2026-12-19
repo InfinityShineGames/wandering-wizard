@@ -9,7 +9,7 @@ use crate::{Cx, Sink};
 use wiz_world::actors::ActorId;
 
 /// 개체 하나의 상태(JS `e.st`). 없는 값은 0(JS `undefined`와 같게 0보다 큰지만 본다).
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Status {
     /// 불탐이 남은 시간.
     burn: f64,
@@ -57,7 +57,7 @@ impl Status {
 }
 
 /// 나중에 일어날 일 하나.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 enum Job {
     /// 메아리 폭발 — 자리와 수치.
     Echo {
@@ -73,7 +73,7 @@ enum Job {
 }
 
 /// 나중에 일어날 일들(JS `G.later`, 넣은 차례).
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Later {
     /// (남은 시간, 일).
     list: Vec<(f64, Job)>,

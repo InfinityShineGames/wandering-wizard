@@ -33,7 +33,7 @@ pub struct ActorBase {
 }
 
 /// 개체 하나.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Actor {
     /// 번호.
     id: ActorId,
@@ -280,7 +280,7 @@ pub fn los(g: &Grid, x0: f64, z0: f64, x1: f64, z1: f64, r: f64) -> bool {
 }
 
 /// 개체 목록.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Actors {
     /// 개체들(만든 차례).
     list: Vec<Actor>,

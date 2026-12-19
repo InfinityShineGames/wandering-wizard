@@ -52,3 +52,6 @@ export function wander(g, rnd, e, dt, spd, rad, W) {
   if (!e.wp || e.wT <= 0) { e.wp = null; e.wT = W.idle[0] + rnd.next() * W.idle[1]; if (rnd.next() < W.p) for (let t = 0; t < 6; t++) { const tx = e.x + (rnd.next() * 2 - 1) * rad, tz = e.z + (rnd.next() * 2 - 1) * rad; if (!solidAt(g, tx, tz) && los(g, e.x, e.z, tx, tz, e.r)) { e.wp = [tx, tz]; e.wT = W.walk[0] + rnd.next() * W.walk[1]; break; } } }
   if (e.wp && moveTo(e, e.wp[0], e.wp[1], spd, dt) < 0.15) e.wp = null;
 }
+/** 저장: 도망 지도와 다음 계산까지 남은 시간(A* 작업 공간은 부를 때마다 처음부터 쓰므로 뺀다) */
+export function savePath(P) { return { flee: Array.from(P.flee), fleeT: P.fleeT }; }
+export function loadPath(P, s) { P.flee.set(s.flee); P.fleeT = s.fleeT; }

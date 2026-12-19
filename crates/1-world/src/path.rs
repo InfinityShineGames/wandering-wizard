@@ -162,7 +162,31 @@ impl Default for Path {
     }
 }
 
+/// 저장할 길찾기 값 — 도망 지도와 다음 계산까지 남은 시간(A* 작업 공간은 부를 때마다 처음부터 쓰므로 뺀다. JS `savePath`).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PathSave {
+    /// 도망 값.
+    flee: Vec<f32>,
+    /// 도망 지도를 다시 만들기까지의 시간.
+    flee_t: f64,
+}
+
 impl Path {
+    /// 저장할 값(JS `savePath`).
+    pub fn save(&self) -> PathSave {
+        PathSave { flee: self.flee.clone(), flee_t: self.flee_t }
+    }
+
+    /// 저장한 값으로 되살린다(JS `loadPath`). 칸 수가 다르면 거짓.
+    pub fn load(&mut self, s: &PathSave) -> bool {
+        if s.flee.len() != N {
+            return false;
+        }
+        self.flee.copy_from_slice(&s.flee);
+        self.flee_t = s.flee_t;
+        true
+    }
+
     /// 빈 작업 공간.
     pub fn new() -> Path {
         Path {
@@ -312,7 +336,7 @@ impl Path {
 
 /// 개체가 길을 따라가는 데이터 — 찾은 길 · 다시 찾기까지의 시간 · 그 길의 목표 · 어슬렁 목표와 시간(JS 개체의 `path` · `pathT` · `pgx` · `pgz` · `wp` · `wT`).
 /// 개체가 들고 있고, 이 모듈의 함수로만 바뀐다.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Nav {
     /// 찾은 길(남은 점들). 처음엔 없음.
     path: Option<Vec<[f64; 2]>>,

@@ -7,7 +7,7 @@ use crate::{truthy, Ev, Sink};
 use wiz_base::events::Events;
 
 /// 유물 줄(JS `createRelics()`).
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Relics {
     /// 유물 이름들(왼쪽부터).
     list: Vec<String>,
