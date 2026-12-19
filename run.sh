@@ -12,6 +12,7 @@ cd "$(dirname "$0")"
 case "${1:-}" in
   check)
     node tools/check-layers.mjs
+    node tools/check-roam.mjs
     node --test tests/*.test.mjs
     node tools/scene.mjs --all
     # Rust 엔진(crates/) — cargo가 없으면 알리고 넘어간다(Termux: pkg install rust)
