@@ -22,7 +22,7 @@ use wiz_rules::ai::{step_ai, MindState};
 use wiz_rules::board::{Keyed, PieceType};
 use wiz_rules::control::{control as control_step, step_player, Ctl};
 use wiz_rules::hit::{hurt, HitInfo};
-use wiz_rules::spells::{explode, regen, sync_board};
+use wiz_rules::spells::{impact, regen, sync_board};
 use wiz_rules::status::step_status;
 use wiz_rules::units::spawn_unit;
 use wiz_rules::{Content, Cx, Ev, Notice, State};
@@ -213,6 +213,13 @@ impl Game {
     /// 메뉴 명령 하나(JS `command`). 모르는 명령이면 거짓.
     pub fn command(&mut self, c: &Value) -> bool {
         let Some(cmd) = text(c, "cmd") else { return false };
+        if self.meta.weave.is_some() && matches!(cmd, "load_spell" | "load_equip" | "board_open" | "board_place" | "board_lift" | "board_sell" | "board_rotate")
+        {
+            return true;
+        }
+        if self.meta.studying() && !matches!(cmd, "new_game" | "visit" | "pause" | "inscribe") {
+            return true;
+        }
         let s = &self.meta.prog;
         if s.roam.is_object() && (cmd == "accept" || (crate::world::busy(s) && matches!(cmd, "travel" | "learn" | "buy"))) {
             return true;
@@ -229,10 +236,28 @@ impl Game {
                 }
                 let seq = self.world.seq;
                 *self = Self::initial(self.st.g.c.clone(), std::mem::take(&mut self.data), self.seed, None, None);
+                if c["training"] == true {
+                    self.meta.lesson = Some(serde_json::json!({"stage":"tower"}));
+                }
                 self.world.seq = seq;
                 self.saved_out = Some(RunSaveOut::Clear);
                 self.save_dirty = true;
                 new_world(self, WorldKind::Village);
+            }
+            "weave" => {
+                self.dirty.meta = true;
+                if self.in_phase(Phase::Plan) || self.in_phase(Phase::Shop) || (self.run.is_none() && self.saved.is_none()) {
+                    crate::weave::apply(self, c);
+                }
+            }
+            "inscribe" => {
+                if let Some(data) = self.data.get("spells") {
+                    let lesson = &data["lesson"];
+                    if lesson["spell"].as_str().is_some_and(|id| self.st.g.c.spell(id).is_some()) && self.meta.inscribe(lesson, &c["circuit"]) {
+                        self.save_dirty = true;
+                        self.dirty.meta = true;
+                    }
+                }
             }
             "visit" => {
                 if self.run.is_some() || self.world.kind != "none" {
@@ -289,6 +314,7 @@ impl Game {
                 self.save_dirty = true;
                 self.dirty.meta = true;
             }
+            "reroll" if self.in_phase(Phase::Shop) => crate::shop::reroll(self),
             "offer" if self.in_phase(Phase::Shop) => take_offer(self, int(c, "i")),
             "board_place" if self.in_phase(Phase::Shop) => board_place(self, int(c, "x").unwrap_or(i64::MIN) as i32, int(c, "y").unwrap_or(i64::MIN) as i32),
             "board_rotate" if self.in_phase(Phase::Shop) => board_rotate(self, int(c, "uid").unwrap_or(-1) as u32),
@@ -313,7 +339,7 @@ impl Game {
                 }
             }
             "debug" => self.debug(c),
-            "offer" | "board_place" | "board_rotate" | "board_lift" | "board_sell" | "shop_next" => {}
+            "reroll" | "offer" | "board_place" | "board_rotate" | "board_lift" | "board_sell" | "shop_next" => {}
             _ => return false,
         }
         if matches!(cmd, "roam" | "outing") {
@@ -464,8 +490,8 @@ impl Game {
         let player = st.g.player;
         let State { grid, actors, missiles, g, .. } = st;
         let fly = BallFly { ball: &r.missiles.ball, tree_top: r.world.trees.height };
-        missiles.step_balls(grid, actors, player, dt, fly, |h, b, x, z, y| {
-            explode(&mut Cx { grid: h.grid, actors: h.actors, g }, x, z, y, b.data());
+        missiles.step_balls(grid, actors, player, dt, fly, |h, b, x, z, y, target| {
+            impact(&mut Cx { grid: h.grid, actors: h.actors, g }, x, z, y, b.data(), target, b.trav());
         });
         // 화살은 쏜 개체가 위협으로 보는 개체에 맞는다(JS `(e, a) => hostile(G, a.src, e)`)
         let teams: Vec<(ActorId, wiz_rules::units::Team)> = actors.list().iter().filter_map(|e| g.units.team_of(e.id()).map(|t| (e.id(), t))).collect();
@@ -712,7 +738,8 @@ impl Game {
                     }
                 }
             }
-            "night_end" if self.in_phase(Phase::Fight) => {
+            "night_end" if !self.in_phase(Phase::Fight) => {}
+            "night_end" => {
                 self.kill_all();
                 if let Some(r) = self.run.as_mut() {
                     r.wave = r.night.as_ref().map_or(0, |n| n.waves.len() as i64) - 1;

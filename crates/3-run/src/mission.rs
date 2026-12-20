@@ -367,6 +367,7 @@ pub fn start_run(g: &mut Game, m: RunReq) {
     rg.ctl.reset();
     rg.unit = UnitMods { wiz_max_hp: c.up(&rw.max_hp, lv), town_mul: c.up(&c.rules().units.town_hp, lv), enemy_hp_mul: 1.0, lv: mlv };
     if let Some(b) = rg.board.as_mut() {
+        b.weave = g.meta.weave.clone();
         b.build(&c, open);
         for pc in &g.meta.pieces {
             let Some(ty) = PieceType::of(&pc.ty) else { continue };

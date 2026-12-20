@@ -152,6 +152,8 @@ pub type Cell = [i32; 2];
 /// `spells.json` — 마법.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct SpellsFile {
+    /// 위상·지연·한 박의 통과량·저장량을 지닌 중립 룬.
+    pub nodes: Vec<serde_json::Value>,
     /// 마법 단계의 최대.
     pub max_level: u32,
     /// 마법들.
@@ -161,6 +163,10 @@ pub struct SpellsFile {
 /// 마법 하나.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Spell {
+    /// 예전 저장에서 이미 배운 투사 주문의 최초 배치와 경로.
+    pub circuit: Option<serde_json::Value>,
+    /// 기록할 때 관측하는 연소 여부.
+    pub hot: Option<bool>,
     /// 보이는 이름.
     pub name: String,
     /// 마법 종류(효과 조건의 `kind`).

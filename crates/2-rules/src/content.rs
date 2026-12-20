@@ -18,6 +18,8 @@ use wiz_base::expr::{Env, Value};
 pub enum SpellKind {
     /// 화염구.
     Fire,
+    /// 처음 닿은 대상만 맞히는 투사체.
+    Projectile,
     /// 번개.
     Zap,
     /// 대지.
@@ -31,6 +33,7 @@ impl SpellKind {
     pub fn of(name: &str) -> Option<SpellKind> {
         Some(match name {
             "fire" => SpellKind::Fire,
+            "projectile" => SpellKind::Projectile,
             "zap" => SpellKind::Zap,
             "earth" => SpellKind::Earth,
             "frost" => SpellKind::Frost,
@@ -76,6 +79,10 @@ impl AiKind {
 pub struct Stats(Vec<(String, f64)>);
 
 impl Stats {
+    /// 물리 출력으로 계산한 표시 수치를 덧붙인다.
+    pub(crate) fn push(&mut self, k: &str, v: f64) {
+        self.0.push((k.into(), v));
+    }
     /// 이름의 값(없으면 NaN).
     pub fn get(&self, name: &str) -> f64 {
         self.0.iter().find(|(k, _)| k == name).map_or(f64::NAN, |(_, v)| *v)

@@ -15,7 +15,7 @@ export function normalizeMeta(C, raw) {
 }
 /** 강화로 더 열린 몸 칸 수(data/rules.json board.open) */
 export const bodyOpenOf = (C, m) => C.RULES.board.open(levelsEnv(C, m.lv));
-export const knownSpells = (C, m) => Object.keys(C.SPELLS).filter((id) => !C.SPELLS[id].unlock || m.unl[id]);
+export const knownSpells = (C, m) => Object.keys(C.SPELLS).filter((id) => m.weave && C.SPELLS[id].circuit ? m.weave.routes[id] : !C.SPELLS[id].unlock || m.unl[id]);
 export const knownAllies = (C, m) => Object.keys(C.ALLIES).filter((id) => C.ALLIES[id].unlock && m.unl[id]);
 export const missions = (C) => C.CHAPTERS[0].missions;
 export function canBuy(C, m) {
@@ -42,8 +42,8 @@ export function finishMission(m, mi) { m.done = Math.max(m.done || 0, mi + 1); }
 export function gainEquip(C, m, rnd) { const pool = Object.keys(C.EQUIPS).filter((k) => !m.equip.includes(k)); if (!pool.length) return null; const id = pool[rnd.next() * pool.length | 0]; m.equip.push(id); return id; }
 /** 메시지로 보낼 판 밖 요약 */
 export function metaView(C, m) {
-  const B = createBoard({ equip: m.load.equip, slots: m.load.spells, levels: {}, order: [] }); buildBoard(C, B, bodyOpenOf(C, m));
-  return { gold: m.gold, lv: { ...m.lv }, unl: { ...m.unl }, done: m.done || 0, equip: [...m.equip], load: clone(m.load), pieces: clone(m.pieces), books: { ...m.books }, mastery: { ...m.mastery }, relics: [...m.relics],
+  const B = createBoard({ equip: m.load.equip, slots: m.load.spells, levels: {}, order: [] }); B.weave=m.weave; buildBoard(C, B, bodyOpenOf(C, m));
+  return { ...(m.weave && {weave:clone(m.weave)}), ...(m.lesson && { lesson: clone(m.lesson) }), gold: m.gold, lv: { ...m.lv }, unl: { ...m.unl }, done: m.done || 0, equip: [...m.equip], load: clone(m.load), pieces: clone(m.pieces), books: { ...m.books }, mastery: { ...m.mastery }, relics: [...m.relics],
     upgrades: C.META.map((u) => { const l = m.lv[u.id] || 0; return { id: u.id, lv: l, max: u.max, cost: u.cost(l) }; }),
     known: { spells: knownSpells(C, m), allies: knownAllies(C, m) }, canBuy: canBuy(C, m), maxSpells: C.RULES.load.max_spells,
     preview: { cells: [...B.cells.values()], bb: B.bb } };

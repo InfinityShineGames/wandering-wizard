@@ -28,6 +28,7 @@ pub mod score;
 pub mod spells;
 pub mod status;
 pub mod units;
+pub mod weave;
 
 use serde::Serialize;
 use std::rc::Rc;

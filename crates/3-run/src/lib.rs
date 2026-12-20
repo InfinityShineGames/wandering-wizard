@@ -27,6 +27,7 @@ pub mod save;
 pub mod shop;
 mod story;
 pub mod view;
+mod weave;
 mod world;
 
 use serde::Serialize;

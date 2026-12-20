@@ -332,7 +332,8 @@ impl Ctx {
             )),
             // ── 날아가는 것 ──
             "ball" => {
-                let b = BallInit { x: num(&a[0]), z: num(&a[1]), y: num(&a[2]), ux: num(&a[3]), uz: num(&a[4]), len: num(&a[5]), trav: num(&a[6]) };
+                let b =
+                    BallInit { launch: None, x: num(&a[0]), z: num(&a[1]), y: num(&a[2]), ux: num(&a[3]), uz: num(&a[4]), len: num(&a[5]), trav: num(&a[6]) };
                 Some(json!(self.m.add_ball(b, u(&a[7]) as u32)))
             }
             "arrow" => {
@@ -343,7 +344,7 @@ impl Ctx {
                 let mut hits = Vec::new();
                 let ev = &mut self.ev;
                 let fly = BallFly { ball: &self.r.missiles.ball, tree_top: self.r.world.trees.height };
-                self.m.step_balls(&mut self.g, &mut self.a, id_opt(&a[0]), num(&a[1]), fly, |w, b, x, z, y| {
+                self.m.step_balls(&mut self.g, &mut self.a, id_opt(&a[0]), num(&a[1]), fly, |w, b, x, z, y, _| {
                     hits.push(json!([b.id(), f(x), f(z), f(y)]));
                     w.grid.dmg_col(ev, k_of(x, z), 1.0);
                     for e in w.actors.iter_mut() {
@@ -353,7 +354,7 @@ impl Ctx {
                     }
                     if *b.data() > 0 {
                         let (ux, uz) = b.dir();
-                        let id = w.spawn.ball(BallInit { x, z, y: 1.3, ux: -uz, uz: ux, len: 2.0, trav: 0.0 }, b.data() - 1);
+                        let id = w.spawn.ball(BallInit { launch: None, x, z, y: 1.3, ux: -uz, uz: ux, len: 2.0, trav: 0.0 }, b.data() - 1);
                         hits.push(json!(["spawn", id]));
                     }
                 });

@@ -14,7 +14,7 @@ pub const RELIC_FLAGS: [&str; 2] = ["noFalloff", "echo"];
 /// 반응 종류.
 pub const REACTION_KINDS: [&str; 3] = ["blast", "mult", "vuln"];
 /// 마법 종류(JS `SPELL_KINDS`) — 시전 동작이 종류마다 다르다.
-pub const SPELL_KINDS: [&str; 4] = ["fire", "zap", "earth", "frost"];
+pub const SPELL_KINDS: [&str; 5] = ["fire", "zap", "earth", "frost", "projectile"];
 /// 판단 종류(JS `AI_KINDS`).
 pub const AI_KINDS: [&str; 6] = ["villager", "melee", "charge", "archer", "knight", "den"];
 /// 활동 종류(JS `ACT_KINDS`).

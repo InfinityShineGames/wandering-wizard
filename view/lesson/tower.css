@@ -1,0 +1,104 @@
+body:has(#tower[open]) #map { visibility:hidden }
+#tower::backdrop { background:linear-gradient(#0b102067,#050920bc); backdrop-filter:blur(3px) }
+#tower {
+  --aqua:#8ef8ec; --rim:#b39363; --muted:#b3bedb; --sep:24px;
+  width:min(888px,96vw); max-width:96vw; max-height:96dvh;
+  margin:auto; padding:0; border:2px solid var(--rim); border-radius:5px;
+  background:#191e34; color:#fff3db; font:15px/1.45 Galmuri11,sans-serif;
+  box-shadow:0 0 0 3px #171322,0 12px 34px #070a1aac,inset 0 0 0 3px #343950;
+  touch-action:pan-y;
+}
+#tower header,#tower .t-tools { display:flex; align-items:center; gap:12px }
+#tower header { padding:13px 24px; background:linear-gradient(105deg,#343455,#1b2239); border-bottom:2px solid #585471 }
+#tower h2 { font-size:23px; margin:0; color:#fff2cb; text-shadow:2px 2px #111123 }
+#tower small { color:#f2ca80; font-size:13px }
+#tower .t-hat,#tower .t-board i { width:48px; height:48px; background-size:contain; image-rendering:pixelated }
+#tower .t-progress { margin-left:auto; text-align:right; color:var(--aqua); font-size:14px }
+#tower .t-progress div { display:flex; margin-top:7px; gap:5px }
+#tower .t-progress i { width:28px; height:5px; background:#484e67 }
+#tower i.done { background:var(--aqua) }
+#tower i.now { background:#ffce79 }
+#tower .t-work { display:grid; grid-template-columns:2fr 3fr; gap:20px; padding:20px }
+#tower .t-panel { padding:16px; display:flex; flex-direction:column; background:radial-gradient(ellipse,#222d51,#0d1224); border:2px solid #3c4566; box-shadow:inset 0 0 0 2px #0b1020 }
+#tower .t-tools { margin-bottom:16px }
+#tower .t-tools small { color:var(--muted) }
+#tower button { border:2px solid #505f80; border-radius:4px; color:#e1e7ff; background:#26324d; box-shadow:0 3px #080e1c; touch-action:manipulation; padding:5px 9px; font:inherit }
+#tower button:disabled { cursor:default }
+#tower #t-back { margin-left:auto; font-size:13px; min-height:34px }
+#tower #t-back:disabled { opacity:.55 }
+#tower .t-board {
+  flex:1; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr 48px;
+  gap:var(--sep) 14px; touch-action:none;
+}
+#tower .t-board button { display:flex; flex-direction:column; justify-content:center; align-items:center; background:#151b32; color:#606d92; border:2px dashed #394462; position:relative; gap:6px; padding:4px; touch-action:none }
+#tower .t-board button:not(.placed,.next,[data-cell="*"]) { font-size:24px }
+#tower .t-board [data-cell="*"] { grid-column:1/-1; border-style:solid; color:#b9bada; background:#282944; font-weight:bold; letter-spacing:.2em }
+#tower .t-board .placed,#tower .t-board .wired { border:2px solid #6092c3; background:linear-gradient(#233c66,#202947); color:#d3ebff }
+#tower .t-board .next,#tower .t-board .selected { border:2px solid var(--aqua); color:#c9fff2; background:#163e4c; box-shadow:inset 0 0 18px #4decde33,0 0 10px #33e3dd40 }
+#tower .t-board .selected { border-color:#ffce79 }
+#tower .t-board .next:not(.placed,[data-cell="*"]) { border-style:dashed; font-size:14px }
+#tower .t-board .next:hover { background:#1b535e }
+#tower .t-board .wired:after,#tower .t-board .selected:after {
+  content:""; background:var(--aqua); width:14px; height:calc(var(--sep) - 3px);
+  position:absolute; top:calc(100% + 4px); left:calc(50% - 7px);
+  clip-path:polygon(35% 0,65% 0,65% 60%,100% 60%,50% 100%,0 60%,35% 60%); z-index:1
+}
+#tower .t-board .selected:after { background:#ffce79 }
+#tower .t-board.firing .wired { animation:t-pulse .52s 2 }
+#tower .t-board.firing .wired:nth-child(n+3) { animation-delay:.17s }
+@keyframes t-pulse { 50%{ background:#318884; box-shadow:0 0 15px #8ef8ec99 } }
+#tower .t-teach { display:flex; flex-direction:column; gap:14px }
+#tower .t-range { position:relative; border:2px solid #5b5c80; box-shadow:0 2px #0d1324 }
+#tower canvas { display:block; width:100%; height:auto; image-rendering:pixelated }
+#tower .t-range span { position:absolute; top:8px; left:8px; padding:3px 8px; color:#e3e0ff; background:#0a1029a8; font-size:12px }
+#tower .t-words { flex:1; padding:0 3px }
+#tower .t-words strong { display:block; font-size:17px; margin:4px 0 }
+#tower .t-words p { font-size:14px; margin:0; min-height:2.9em; color:var(--muted) }
+#tower #t-action { min-height:48px; font-weight:bold; color:#291815; border-color:#ffdc96; background:linear-gradient(#ffd174,#f9a44a); box-shadow:0 3px #965338 }
+#tower #t-action:disabled { background:#2a3045; color:#9fa9c9; border-color:#444c69; box-shadow:none }
+#tower button:enabled:active { transform:translateY(2px) }
+#tower button:focus:not(:focus-visible) { outline:none }
+@media(max-height:590px) and (min-width:601px) {
+  #tower { width:min(95vw,202dvh); font-size:13px; --sep:17px }
+  #tower header { padding:5px 15px; gap:9px }
+  #tower header>div:not(.t-progress) { display:flex; flex-direction:row-reverse; gap:12px; align-items:center }
+  #tower h2 { font-size:17px }
+  #tower .t-hat { width:32px; height:32px }
+  #tower .t-progress { font-size:12px }
+  #tower .t-progress div { margin-top:3px }
+  #tower .t-progress i { height:3px; width:21px }
+  #tower .t-work { gap:12px; padding:10px; grid-template-columns:4fr 6fr }
+  #tower .t-panel { padding:9px }
+  #tower .t-tools { margin-bottom:8px }
+  #tower #t-back { font-size:12px; min-height:30px }
+  #tower .t-board { grid-template-rows:1fr 1fr 38px; column-gap:9px }
+  #tower .t-board button { font-size:13px; gap:3px }
+  #tower .t-board .next:not(.placed,[data-cell="*"]) { font-size:12px }
+  #tower .t-board i { width:32px; height:32px }
+  #tower .t-teach { gap:6px }
+  #tower canvas { height:clamp(94px,calc(93dvh - 202px),231px); object-fit:cover; object-position:center 68% }
+  #tower .t-words strong { font-size:14px; margin:1px 0 }
+  #tower .t-words p,#tower small { font-size:12px }
+  #tower #t-action { min-height:38px }
+}
+@media(max-width:600px) {
+  #tower { width:min(96vw,440px); --sep:16px; font-size:13px }
+  #tower header { padding:6px 12px; gap:6px }
+  #tower .t-hat { width:32px; height:32px }
+  #tower h2 { font-size:17px }
+  #tower .t-progress { font-size:12px }
+  #tower .t-progress i { width:18px }
+  #tower .t-work { display:flex; flex-direction:column; gap:10px; padding:10px }
+  #tower .t-teach { display:contents }
+  #tower .t-range { order:-2 }
+  #tower canvas { max-height:24dvh; object-fit:cover; object-position:center 68% }
+  #tower .t-words { order:-1 }
+  #tower .t-words p,#tower small { font-size:12px }
+  #tower .t-words strong { font-size:14px; margin:1px 0 }
+  #tower .t-panel { padding:8px 12px }
+  #tower .t-tools { margin-bottom:8px }
+  #tower .t-board { grid-template-rows:repeat(2,clamp(58px,10dvh,92px)) 40px }
+  #tower .t-board button { gap:2px }
+  #tower .t-board i { width:30px; height:30px }
+  #tower #t-action { min-height:42px }
+}

@@ -9,6 +9,9 @@ import * as fxPoof from '../pixelfx/fx/spawn/poof.js';
 import { applySkin, icon } from './skin.js';
 import { atlas, itinerary, projectPlaces, trackRoute } from './atlas.js';
 import { villageTargets, resolveTarget, villageShot, roofLayer } from './village.js';
+import { openWorkshop } from './lesson/workshop.js';
+import { ownsRune } from '../shared/rack.js';
+import { openLesson } from './lesson/tower.js';
 import { journal, aftermath } from './story.js';
 import { roamBook } from './roam.js';
 import { trailFloor } from './landscape.js';
@@ -655,8 +658,9 @@ function dropAV(e) { scene.remove(e.m); }
 const ballGeo = new THREE.SphereGeometry(.2, 12, 10), ballMat = new THREE.MeshBasicMaterial({ color: 0xffc060 });
 const arrowGeo = new THREE.BoxGeometry(.03, .03, .42), arrowMat = lam(0x8a6a44);
 const ballV = new Map(), arrowV = new Map();
-function syncMissiles(balls, arrows) {
-  const seenB = new Set(); for (const [id, x, y, z] of balls) { seenB.add(id); let b = ballV.get(id); if (!b) { b = { m: new THREE.Mesh(ballGeo, ballMat) }; scene.add(b.m); ballV.set(id, b); } b.x = x; b.y = y; b.z = z; b.m.position.set(x, y, z); }
+const airMat = new THREE.MeshBasicMaterial({ color: 0x80efff });
+function syncMissiles(balls, arrows, direct = []) {
+  const seenB = new Set(); for (const [id, x, y, z] of balls) { seenB.add(id); let b = ballV.get(id); if (!b) { const air = direct.includes(id); b = { air, m: new THREE.Mesh(ballGeo, air ? airMat : ballMat) }; scene.add(b.m); ballV.set(id, b); } b.x = x; b.y = y; b.z = z; b.m.position.set(x, y, z); }
   for (const [id, b] of ballV) if (!seenB.has(id)) { scene.remove(b.m); ballV.delete(id); }
   const seenA = new Set(); for (const [id, x, y, z, ux, uz] of arrows) { seenA.add(id); let a = arrowV.get(id); if (!a) { a = { m: new THREE.Mesh(arrowGeo, arrowMat) }; a.m.rotation.y = Math.atan2(ux, uz); scene.add(a.m); arrowV.set(id, a); } a.m.position.set(x, y, z); }
   for (const [id, a] of arrowV) if (!seenA.has(id)) { scene.remove(a.m); arrowV.delete(id); }
@@ -691,7 +695,7 @@ function drawFlowSvg(box, sel, selS) {
 }
 // 싸움 중: 체력 창 아래 작은 판(몸+장비, 흐름 선)과 유물 줄
 function renderBuildHud() {
-  const el = $('buildhud'); if (!RUN || !BOARD || !BOARD.cells.length) { el.innerHTML = ''; el.hidden = true; return; }
+  const el = $('buildhud'); if (META_?.weave || !RUN || !BOARD || !BOARD.cells.length) { el.innerHTML = ''; el.hidden = true; return; }
   const { x0, y0, x1, y1 } = BOARD.bb, W_ = x1 - x0 + 1, H_ = y1 - y0 + 1, MC = Math.max(8, Math.min(13, Math.floor(132 / Math.max(W_, H_)))), MG = 1, MP = 4, cm = cellMap();
   let h = `<div class="mg" style="grid-template-columns:repeat(${W_},${MC}px);grid-auto-rows:${MC}px;gap:${MG}px;padding:${MP}px">`;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -722,7 +726,7 @@ function pulse(k, txt, col, delay) {
 }
 // 마법을 쓸 때: 마법 자리부터 흐름을 따라 조각을 차례로 번쩍인다. 룬·젬은 tag, ★칸은 그 효과 글
 function castPulse(id) {
-  if (!BOARD) return; const P = pathOfSpell(id); if (!P) return; pulse('s' + P.side, null, null);
+  if (!BOARD || META_?.weave) return; const P = pathOfSpell(id); if (!P) return; pulse('s' + P.side, null, null);
   const fl = $('buildhud').querySelector(`[data-k="f${P.side}"]`); if (fl) { fl.classList.remove('go'); void fl.getBoundingClientRect(); fl.classList.add('go'); }
   let i = 0; for (const uid of P.pieces) { const q = BOARD.pieces.find((p) => p.uid === uid); if (!q) continue; const D = defOf(q); pulse('p' + uid, D.tag ? D.tag(q.lv) : '', D.col, 90 * (++i)); for (const s of P.sps) if (s[0] === uid) pulse('p' + uid, '★' + SPECIAL[s[1]].tag, SPECIAL[s[1]].col, 90 * (++i)); }
 }
@@ -826,7 +830,7 @@ function updCursor() {
   if (!id) { if (aim.mouse && !press) { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(.22); curRing.material.color.setHex(0xffffff); } return; }
   const s = SPELLS[id], P = BOARD.stats ? BOARD.stats[id] : null;
   if (s.kind === 'fire' || s.kind === 'frost') { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(P ? P.r : 1); curRing.material.color.setHex(s.hex); }
-  else if (s.kind === 'zap') { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(.7); curRing.material.color.setHex(s.hex); }
+  else if (s.kind === 'projectile' || s.kind === 'zap') { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(.7); curRing.material.color.setHex(s.hex); }
   else if (p.wall || earthBreak) { curRing.visible = true; curRing.position.set(p.x, .04, p.z); curRing.scale.setScalar(P ? P.breakR : .55); curRing.material.color.setHex(0xff8a6a); if (p.wall) { curBox.visible = true; curBox.position.set((ci + .5) * C, 0, (cj + .5) * C); curBox.scale.y = Math.max(.05, trees[p.k] ? 2 : hgt[p.k] * C); curBox.material.color.setHex(0xff8a6a); } }
   else { curTile.visible = true; curTile.position.set((ci + .5) * C, .04, (cj + .5) * C); curTile.material.color.setHex(s.hex); }
 }
@@ -1171,9 +1175,15 @@ const roofs = roofLayer(THREE, scene, lam(0xffffff, { map: tiles }), C);
 let openingPage = -1, awaitingStart = false;
 const openingScene = () => story.opening[openingPage]?.scene;
 const scenePlace = () => PLACES[openingScene() === 'tower' ? story.origin : META_.lobby.at];
+function beginLesson() {
+  $('prologue').close();
+  openLesson({ nodes:first.content.spells.nodes, wizard: e => wizardMesh(e, wizSex), reduced, sound:sfx,
+    save: circuit => cmd({cmd:'inscribe', circuit}) });
+}
 function readOpening(index) {
   const page = story.opening[index];
   const previous = openingScene();
+  if (META_.lesson?.stage === 'tower' && page?.scene !== 'tower') return beginLesson();
   if (!page) {
     openingPage = -1;
     $('prologue').close();
@@ -1195,6 +1205,7 @@ function readOpening(index) {
   $('story-place').textContent = page.scene === 'road' ? '초원길' : scenePlace().facility;
   $('story-speaker').textContent = page.speaker;
   $('story-line').textContent = page.line;
+  $('story-skip').textContent = page.scene === 'tower' ? '바로 수업으로' : '건너뛰기';
   $('story-next').textContent = page.button;
   $('story-page').textContent = (index + 1) + ' / ' + story.opening.length;
   if (!$('prologue').open) $('prologue').showModal();
@@ -1202,6 +1213,7 @@ function readOpening(index) {
 }
 $('story-next').onclick = () => readOpening(openingPage + 1);
 function skipOpening() {
+  if (META_.lesson?.stage === 'tower') return beginLesson();
   if (trip?.cinematic) { trip = null; cmd({cmd:'full'}); }
   high = false;
   openingPage = -1;
@@ -1209,7 +1221,7 @@ function skipOpening() {
   $('prologue').close();
 }
 $('story-skip').onclick = skipOpening;
-$('prologue').oncancel = skipOpening;
+$('prologue').oncancel = e => {e.preventDefault();skipOpening();};
 function drawJournal(byTime=false) {
   const L = META_.lobby, spec = CT.requests.roam.story;
   const {groups,count,timeline} = journal(spec,L);
@@ -1466,35 +1478,43 @@ function renderShop() {
 }
 $('shoplist').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.up) cmd({ cmd: 'meta_upgrade', id: b.dataset.up }); else cmd({ cmd: 'meta_unlock', id: b.dataset.unl }); sfx('summon'); });
 
-/* ---------- 장착: 마법(심장 상하좌우, 최대 3) · 동료(1) · 장비(네 쪽) ---------- */
+/* ---------- 장착 · 마법 공방 · 동료 · 유물 ---------- */
 function renderLoad() {
-  const L = META_.load, sp = (s) => { const id = L.spells[s], S = id && SPELLS[id]; return `<button class="ls ls-${s}${S ? ' on' : ''}" data-ls="${s}" ${S ? `style="--c:${S.col}"` : ''}>${S ? `<svg viewBox="0 0 24 24" style="fill:${S.col}">${S.icon}</svg><b>${S.name}</b>` : `<small>${SIDE_NAME[s]}</small><b>빈 자리</b>`}</button>`; };
-  const n = SIDE_KEYS.filter((s) => L.spells[s]).length;
-  $('lspells').innerHTML = `<div class="cross">${sp('n')}${sp('w')}<i class="lh"><svg viewBox="0 0 24 24">${ICON.heart}</svg></i>${sp('e')}${sp('s')}</div><p class="lnote">마법 ${n}/${META_.maxSpells} · 자리를 누르면 마법이 바뀌어요. 흐름은 그 자리에서 바깥쪽으로 나가요</p>`;
+  const L = META_.load;
+  $('lspells').innerHTML = '<button class="big" id="lforge" '+(META_.saved?'disabled':'')+'>마법 공방</button><p class="lnote">'+
+    Object.values(L.spells).filter(Boolean).map(k=>SPELLS[k].name).join(' · ')+'<br>'+
+    Object.values(L.equip).filter(Boolean).map(k=>EQUIPS[k].name).join(' · ')+(META_.saved?'<br>이어하기 후 계획에서 수정하세요.':'')+'</p>';
+  $('lforge').onclick=forge;
   const al = L.ally ? ALLIES[L.ally] : null; $('lally').innerHTML = `<button data-la="1"><b>${al ? al.name : '없음'}</b><small>${al ? al.desc : META_.known.allies.length ? '누르면 바뀌어요' : '강화에서 해금하면 고를 수 있어요'}</small></button>`;
-  $('lequip').innerHTML = SIDE_KEYS.map((s) => { const id = L.equip[s], E = id && EQUIPS[id], own = META_.equip.filter((k) => EQUIPS[k] && EQUIPS[k].side === s).length; return `<button data-le="${s}" ${own ? '' : 'disabled'}><small>${SIDE_NAME[s]}</small><b ${E ? `style="color:${E.col}"` : ''}>${E ? E.name : own ? '없음' : '가진 장비 없음'}</b>${E ? equipMini(id) : ''}</button>`; }).join('');
   const owned = META_.lobby.collection || [], active = META_.relics || [];
   $('collection').hidden = !owned.length;
   $('collection').innerHTML = '<h3>유물 ' + active.length + '/' + RELIC_SLOTS + '</h3>' + owned.map(key => {
     const i = active.indexOf(key), item = RELICS[key];
     return `<div class="row2"><div><b>${item.name}</b><small>${item.desc}</small></div><button data-toggle="${key}" ${META_.saved || (i < 0 && active.length >= RELIC_SLOTS) ? 'disabled' : ''}>${i < 0 ? '장착' : (i + 1) + ' · 해제'}</button></div>`;
   }).join('');
-  $('lpreview').innerHTML = boardPreview();
-}
-function equipMini(id) { const E = EQUIPS[id], xs = E.cells.map((c) => c[0]), ys = E.cells.map((c) => c[1]), w = Math.max(...xs) - Math.min(...xs) + 1; let s = `<i class="mini" style="grid-template-columns:repeat(${w},8px)">`; for (let o = Math.min(...ys); o <= Math.max(...ys); o++) for (let d = Math.min(...xs); d <= Math.max(...xs); d++) { const c = E.cells.some((v) => v[0] === d && v[1] === o), st = (E.special || []).some((v) => v[0] === d && v[1] === o); s += `<i style="${c ? 'background:' + (st ? '#ffd27a' : E.col) : ''}"></i>`; } return s + '</i>'; }
-// 장착 화면 아래 작은 판 미리보기(빈 판 — 엔진이 meta.preview로 보낸 칸)
-function boardPreview() {
-  const P = META_.preview, { x0, y0, x1, y1 } = P.bb, W_ = x1 - x0 + 1, MC = 14, cm = new Map(P.cells.map((c) => [ck(c.x, c.y), c])); let h = `<div class="mg" style="grid-template-columns:repeat(${W_},${MC}px);grid-auto-rows:${MC}px;gap:1px;padding:4px">`;
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = cm.get(ck(x, y)); if (!c) { h += '<i class="mc no"></i>'; continue; } if (c.kind === 'heart') h += '<i class="mc hr"></i>'; else if (c.kind === 'slot') { const id = META_.load.spells[c.side]; h += id ? `<i class="mc rn" style="--c:${SPELLS[id].col}"></i>` : '<i class="mc"></i>'; } else h += `<i class="mc${c.kind === 'equip' ? ' eq' : ''}${c.sp ? ' st' : ''}"></i>`; }
-  return h + '</div>';
 }
 $('loadb').onclick = () => { audioOn(); renderLoad(); show('load', true); }; $('loadx').onclick = () => { show('load', false); renderMap(); };
 $('load').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.toggle) cmd({ cmd: 'toggle_relic', key: b.dataset.toggle }); else if (b.dataset.ls) cmd({ cmd: 'load_spell', side: b.dataset.ls }); else if (b.dataset.la) cmd({ cmd: 'load_ally' }); else if (b.dataset.le) cmd({ cmd: 'load_equip', side: b.dataset.le }); else return; sfx('cast'); });
 
 /* ---------- 웨이브 상점 · 연구 · 준비: 판(엔진의 board 사본)을 그리고, 누르면 명령을 보낸다 ---------- */
-let selP = 0, selS = null;
+let selP = 0, selS = null, receiveWorkshop;
+const spellData=first.content.spells;
+const runeName=k=>spellData.nodes.find(n=>n.id===k)?.name;
+function forge() {
+  receiveWorkshop=openWorkshop({meta:META_,board:BOARD,data:spellData,equip:EQUIPS,reduced,
+    wizard:e=>wizardMesh(e,wizSex),sound:sfx,send:cmd});
+}
+function workshopTitle() {
+  $('pboard').innerHTML=(META_.weave && !META_.weave.routes.fire?'화염구 만들기':'마법 공방')+'<small>시간 소모 없음</small>';
+}
 function haveOf(t, k) { return BOARD.pieces.find((q) => q.type === t && q.key === k) || (BOARD.hand && BOARD.hand.type === t && BOARD.hand.key === k ? BOARD.hand : null) || BOARD.bag.find((q) => q.type === t && q.key === k); }
 function offerHtml(o, i) {
+  if (META_.weave) {
+    if(o.type==='bagged')return '';
+    const rune=spellData.kit.parts[o.key], owned=ownsRune(spellData.kit,o.key,META_,BOARD);
+    const disabled=owned||o.sold||SCREEN.purse<o.price||(!o.price&&!SCREEN.freeLeft);
+    return '<button class="offer" data-o="'+i+'" '+(disabled?'disabled':'')+'><i class="ri" style="background-image:url('+PC_ICON[o.key]+')"></i><b style="--c:#ffdd98">'+runeName(rune)+'</b><span>공방에 쓸 룬</span><em>'+(owned||o.sold?'보유 중':o.price?o.price+' 금화':'무료')+'</em></button>';
+  }
   if (o.sold) return '<div class="offer sold"></div>';
   if (o.type === 'bagged') { const q = BOARD.bag.find((p) => p.uid === o.uid); if (!q) return ''; return `<button class="offer" data-o="${i}" ${BOARD.hand ? 'disabled' : ''}><i class="ri" style="background-image:url(${PC_ICON[q.key]})"></i><b style="--c:${pcCol(q)}">${pcName(q)}${q.lv > 1 ? ' ' + q.lv : ''}</b>${shapeMini(q.shape, pcCol(q))}<span>가방에 든 조각</span><em>꺼내기</em></button>`; }
   const D = defOf(o), have = haveOf(o.type, o.key), poor = SCREEN.purse < o.price, busy = !!BOARD.hand && !have, lock = SCREEN.freeLeft === 0 && o.price === 0;
@@ -1548,11 +1568,23 @@ function renderShopW() {
   $('swt').textContent = kind === 'wave' ? `웨이브 ${SCREEN.wave} 막아냄` : kind === 'prep' ? '판 고치기' : `${SCREEN.day}일째 낮 · 연구`; $('snext').textContent = kind === 'wave' ? '다음 웨이브' : kind === 'prep' ? '계획으로' : '밤을 맞는다';
   $('bsell').hidden = kind === 'prep'; $('broll').hidden = kind !== 'wave';
   const offs = SCREEN.offers; $('soffR').innerHTML = offs.length ? offs.map((o, i) => offerHtml(o, i)).join('') : '<p class="sinfo">조각은 영구로 가진 것이에요. 놓을 자리를 바꾼 뒤 계획으로 돌아가세요</p>';
+  $('shopw').classList.toggle('circuits',!!META_.weave);
+  if(META_.weave) {
+    if(!offs.length) $('soffR').innerHTML='<p class="sinfo">공방에서 보유한 룬으로 주문을 바꿀 수 있어요.</p>';
+    $('soffh').textContent=kind==='research'?'연구할 룬 고르기':'룬';
+    $('srefresh').hidden=kind!=='wave';
+    $('srefresh').disabled=SCREEN.purse<SCREEN.rerollCost;
+    $('srefresh').textContent='새로고침 '+SCREEN.rerollCost;
+    $('snext').disabled=false;
+    return;
+  }
   if (selP && !BOARD.pieces.some((q) => q.uid === selP)) selP = 0;
   renderBoard();
 }
 $('shopw').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled || SCREEN.name !== 'shop') return;
+  if(b.id==='sforge')return forge();
+  if(b.id==='srefresh')return cmd({cmd:'reroll'});
   if (b.dataset.o) { cmd({ cmd: 'offer', i: +b.dataset.o }); return; }
   if (b.id === 'snext') { if (BOARD.hand) return; hudCache = ''; cmd({ cmd: 'shop_next' }); return; }
   boardClick(b); renderShopW();
@@ -1583,6 +1615,8 @@ $('dayend').addEventListener('click', (e) => {
 // 훈련 카드(엔진이 계산한 단계 수치로 글을 만든다)
 function upDesc(c) {
   const s = SPELLS[c.id], a = c.from, b = c.to;
+  if (a.gain!=null) return '회로 위력 '+Math.round(a.gain*100)+'% → '+Math.round(b.gain*100)+'%';
+  if (s.kind === 'projectile') return `단일 피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}`;
   if (s.kind === 'fire') return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 폭발 반지름 ${a.r.toFixed(1)} → ${b.r.toFixed(1)} m`;
   if (s.kind === 'zap') return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 옮겨 가는 수 ${a.chain} → ${b.chain}`;
   if (s.kind === 'frost') return `피해 ${Math.round(a.dmg)} → ${Math.round(b.dmg)}, 느려지는 시간 ${a.slow} → ${b.slow}초`;
@@ -1598,7 +1632,8 @@ $('cards').addEventListener('click', (e) => { const b = e.target.closest('button
 const MSG = { weak_next: '다음 밤 무리 -30%', relic_plus: '다음 유물 후보 +1' };
 function renderFound() {
   const id = SCREEN.id, E = EQUIPS[id], msg = (SCREEN.msg || []).map((m) => MSG[m] || m); $('fh').textContent = '새 장비를 얻었다';
-  $('ftxt').innerHTML = `<b style="color:${E.col}">${E.name}</b> · ${SIDE_NAME[E.side]}에 붙는 회로 ${equipMini(id)}<br><small>${(E.special || []).map((s) => '★ ' + SPECIAL[s[2]].desc).join('<br>')}</small>${msg.length ? `<br><small>${msg.join(' · ')}</small>` : ''}`;
+  const [cells,parts]=spellData.kit.gear[id];
+  $('ftxt').textContent=E.name+' · '+cells.length+'칸 · '+[...parts].map(runeName).join(' · ')+' '+msg.join(' · ');
   $('fon').hidden = false;
 }
 $('fon').onclick = () => cmd({ cmd: 'found_wear' });
@@ -1681,8 +1716,8 @@ function advanceTrip(ms) {
   trip.draw(fraction);
   if (fraction === 1) arrive();
 }
-const TYPEN = { gem: '젬', rune: '룬', book: '마법서', equip: '장비' };
-function sellName(o) { if (o.type === 'gem') return GEMS[o.key] ? GEMS[o.key].name : o.key; if (o.type === 'rune') return RUNES[o.key] ? RUNES[o.key].name : o.key; if (o.type === 'book') return `${SPELLS[o.key].name} 마법서`; return EQUIPS[o.key] ? EQUIPS[o.key].name : o.key; }
+const TYPEN = { gem: '룬', rune: '룬', book: '마법서', equip: '장비' };
+function sellName(o) { if(META_.weave && (o.type==='gem'||o.type==='rune')) return runeName(spellData.kit.parts[o.key]); if (o.type === 'gem') return GEMS[o.key] ? GEMS[o.key].name : o.key; if (o.type === 'rune') return RUNES[o.key] ? RUNES[o.key].name : o.key; if (o.type === 'book') return `${SPELLS[o.key].name} 마법서`; return EQUIPS[o.key] ? EQUIPS[o.key].name : o.key; }
 function renderTown() {
   const L = META_.lobby, O = L.offers; $('tgold').textContent = META_.gold; $('townh').textContent = PLACES[L.at].facility || PLACES[L.at].name; if (!O) { $('townlist').innerHTML = ''; return; }
   const rows = [];
@@ -1710,6 +1745,7 @@ $('townlist').addEventListener('click', (e) => { const b = e.target.closest('but
 let planSel = null;
 const actOf = x => x && ACTS.find(a => a.id === x.id);
 function renderPlan() {
+  workshopTitle();
   const S = SCREEN, P = S.prog, Q = REQS[S.req.id], a = P.req.active, v = P.villages[Q.place], now = nowAt(P.clock);
   $('story-day').textContent = story.quests[Q.id]?.days?.[P.clock.day - a.start] || '';
   $('planh').textContent = Q.name;
@@ -1799,7 +1835,7 @@ function runSlot(auto = false) {
 }
 $('pnext').onclick = () => runSlot();
 $('pauto').onclick = () => runSlot(true);
-$('pboard').onclick = () => cmd({ cmd: 'board_open' });
+$('pboard').onclick = forge;
 $('pmenu').onclick = openSett;
 $('pquit').onclick = () => {
   closeSett();
@@ -1878,9 +1914,14 @@ function applyChanged(m) {
   if (m.world) applyWorld(m.world);
   if (m.cells && !trip && WORLD.kind !== 'none') applyCells(m.cells, m.cellsAll);
   if ('board' in m) BOARD = m.board;
-  if (m.meta) applyMeta(m.meta);
+  if (m.meta) {applyMeta(m.meta); receiveWorkshop?.(m.meta);}
+  if (m.board && SCREEN.name === 'plan') {renderBar(); renderBuildHud(); workshopTitle();}
   if (m.board !== undefined && SCREEN.name === 'fight') { renderBar(); renderBuildHud(); }
   if (m.screen) { SCREEN = m.screen; applyScreen(); }
+  if ($('tower').open && m.meta?.lesson?.stage === 'learned') {
+    $('tower').close();
+    readOpening(story.opening.findIndex(p => p.scene === 'road'));
+  }
   if (awaitingStart && m.world?.kind === 'village' && m.screen?.name === 'map' && m.meta && !m.meta.saved) {
     awaitingStart = false;
     readOpening(0);
@@ -1908,7 +1949,7 @@ function applyTick(m) {
       for (const e of AV.values()) { e.x = e.p1.x; e.z = e.p1.z; }
       refreshVillage();
     }
-    syncMissiles(m.balls || [], m.arrows || []);
+    syncMissiles(m.balls || [], m.arrows || [], m.direct);
     if (needCamSnap && player) { needCamSnap = false; player.x = player.p1.x; player.z = player.p1.z; updBar(); rebuildVox(); cam.position.copy(camT.set(player.x, 0, player.z)).add(camOff); cam.lookAt(camT); }
   }
   if (SCREEN.name === 'deploy' && !field.open) field.deploy();
@@ -1983,8 +2024,8 @@ function animate(dt) {
     else { e.parts.Rb.position.y = Math.abs(sw) * .03; if (e.castT > 0) { e.castT -= Math.max(dt, .016); e.parts.staff.rotation.x = -Math.sin(Math.max(0, e.castT) / .25 * PI) * .7; } else e.parts.staff.rotation.x = 0; }
     if (e.burn && dt > 0 && R() < .35) emit(e.x + (R() - .5) * .3, .5 + R() * .6, e.z + (R() - .5) * .3, (R() - .5) * .3, .8 + R(), (R() - .5) * .3, .3 + R() * .3, PC.fire[R() * 4 | 0], -1);
   }
-  for (const b of ballV.values()) if (dt > 0) for (let k = 0; k < 3; k++) emit(b.x + (R() - .5) * .15, b.y + (R() - .5) * .15, b.z + (R() - .5) * .15, (R() - .5) * .6, .5 + R(), (R() - .5) * .6, .35 + R() * .3, PC.fire[R() * 4 | 0], -1);
-  let lb = null; for (const b of ballV.values()) lb = b; if (lb) { ballLight.position.set(lb.x, lb.y, lb.z); ballLight.intensity = 1.6; } else ballLight.intensity = 0;
+  for (const b of ballV.values()) if (dt > 0) for (let k = 0; k < 3; k++) emit(b.x + (R() - .5) * .15, b.y + (R() - .5) * .15, b.z + (R() - .5) * .15, (R() - .5) * .6, .5 + R(), (R() - .5) * .6, .35 + R() * .3, b.air ? PC.zap[R() * 3 | 0] : PC.fire[R() * 4 | 0], -1);
+  let lb = null; for (const b of ballV.values()) lb = b; if (lb) { ballLight.color.setHex(lb.air ? 0x74deff : 0xff9a40); ballLight.position.set(lb.x, lb.y, lb.z); ballLight.intensity = 1.6; } else ballLight.intensity = 0;
   const px = player ? player.x : WM / 2, pz = player ? player.z : WM / 2;
   drawTrees(dt, px, pz);
   if (rising.size && dt > 0) { for (const [k, p] of rising) { const np = p + dt * 5; if (np >= 1) rising.delete(k); else rising.set(k, np); } voxDirty = true; }
@@ -2016,6 +2057,7 @@ function frame(now) {
   if (!hold) requestAnimationFrame(frame);
   const ms = Math.max(0, now - last), dt = Math.min(.05, ms / 1000); last = now;
   drain();
+  if ($('tower').open || $('workshop').open) return; // 수업은 별도 캔버스에 그린다. 저장 응답은 계속 받는다.
   let sdt = 0; if (fighting() && inRun()) { input(); sdt = dt * TS; estTick += dt * 60 * TS; if (estTick > lastTick + 2) estTick = lastTick + 2; }
   animate(sdt); advanceTrip(ms); updLobby(dt); updHud(dt);
   if (player) { camT.x += (player.x + camBias.x - camT.x) * Math.min(1, dt * 6); camT.z += (player.z + camBias.z - camT.z) * Math.min(1, dt * 6); }
@@ -2039,17 +2081,25 @@ function openTitle() {
   const current = RUN && { ...RUN, name: REQS[RUN.mi]?.name, phase: SCREEN.name };
   const summary = current || META_.saved;
   $('save-caption').textContent = !hasSave ? '저장된 여정이 없습니다' :
-    summary ? savedText(summary) : PLACES[L.at].name + ' · ' + slotText(nowAt(L.clock));
+    META_.lesson?.stage === 'tower' ? '마탑 · 첫 수업' : summary ? savedText(summary) : PLACES[L.at].name + ' · ' + slotText(nowAt(L.clock));
 
   function enter(reset) {
     if (title.hidden) return;
     audioOn();
-    if (reset) { awaitingStart = true; cmd({cmd:'new_game', confirm:true}); }
+    if (reset) { awaitingStart = true; cmd({cmd:'new_game', confirm:true, training:true}); }
     else if (META_.saved) cmd({cmd:'resume'});
     if (viewPause) setViewPause(false);
     title.hidden = true;
     $('game').inert = false;
-    if (!reset && !META_.saved && SCREEN.name==='map') renderMap();
+    if (!reset && !META_.saved && SCREEN.name==='map') {
+      renderMap();
+      if (META_.lesson?.stage === 'tower') {
+        openingPage = 0;
+        high = true;
+        refreshVillage();
+        beginLesson();
+      }
+    }
   }
   function confirmReset(on) {
     $('start-options').hidden = on;

@@ -2,6 +2,7 @@
 // 마법사의 마나 · 쿨타임 · 시전 중 상태(G.wiz)는 이 모듈의 함수로만 바꾼다.
 // 수치는 data/rules.json의 spells(마법 종류마다) · wizard(마나 · 체력 회복) · missiles.ball(화염구의 날기).
 // 사건: ball(화염구 날림) · explode · zap · frost · raise(돌 세움) · smash(벽 부숨) · earth(대지 한 번) · cast(마법을 씀 — 빌드 판 번쩍임) · notice(알림)
+import { atDistance } from '../../shared/weave.js';
 import { clamp } from '../0-base/math.js';
 import { emit } from '../0-base/events.js';
 import { C as CELL, G as N, WM, kOf, setCol, dmgCol, dmgTree } from '../1-world/grid.js';
@@ -36,10 +37,20 @@ export function regen(G, dt) {
 }
 function spend(G, c) { if (G.wiz.mana < c) { emit(G.E, 'notice', { id: 'no_mana' }); return false; } G.wiz.mana -= c; return true; }
 
-function castFire(G, tx, tz, P) {
+function castBall(G, tx, tz, P) {
   const F = G.C.RULES.spells.fire, p = G.player, dx = tx - p.x, dz = tz - p.z, d = Math.max(F.min_d, Math.hypot(dx, dz)), ux = dx / d, uz = dz / d;
-  const b = addBall(G.M, { x: p.x + ux * F.out, z: p.z + uz * F.out, y: G.C.RULES.missiles.ball.y0, ux, uz, len: Math.min(d, F.max_d), trav: 0, P });
+  const b = addBall(G.M, { x: p.x + ux * F.out, z: p.z + uz * F.out, y: G.C.RULES.missiles.ball.y0, ux, uz, len: Math.min(d, F.max_d), trav: 0, pace: P.pulse.p.v*2, wait: P.pulse.time / 60, P });
   emit(G.E, 'ball', { id: b.id });
+}
+export function impact(G, b, x, z, y, target) {
+  if (b.P.pulse) {
+    const out=atDistance(b.P.pulse.p,b.trav);
+    b.P.direct=!out.hot;
+    b.P.dmg=out.dmg*(b.P.dmg/b.P.pulse.dmg);
+    b.P.r=out.r;
+  }
+  if (!b.P.direct) return explode(G, x, z, y, b.P);
+  if (target) hurt(G, target, b.P.dmg, G.player, 0, 0, { kind: 'projectile', add: b.P.add });
 }
 /** 화염구가 터진다: 둘레를 다치게 하고(마법사는 fire.self 몫), 블록 · 나무를 부순다. y는 터진 높이(화염구의 높이) */
 export function explode(G, x, z, y, P) {
@@ -112,10 +123,11 @@ export function useSlot(G, p, first, armed) {
     return;
   }
   if (W.castCd > 0) { if (first) W.pend = { ...p, armed }; return; }
-  if (s.kind === 'fire') {
+  if (!P) return;
+  if (P.pulse) {
     if (!spend(G, cost)) return; const n = P.split, F = RS.fire; // split: 나뉘는 수(0 · 1이면 나뉘지 않음)
-    if (n > 1) { const a0 = Math.atan2(p.x - pl.x, p.z - pl.z), L = Math.max(F.split_min, d); for (let k = 0; k < n; k++) { const a = a0 + (k - (n - 1) / 2) * F.split_a; castFire(G, pl.x + Math.sin(a) * L, pl.z + Math.cos(a) * L, { ...P, dmg: P.dmg * F.split_k }); } }
-    else castFire(G, p.x, p.z, P);
+    if (n > 1) { const a0 = Math.atan2(p.x - pl.x, p.z - pl.z), L = Math.max(F.split_min, d); for (let k = 0; k < n; k++) { const a = a0 + (k - (n - 1) / 2) * F.split_a; castBall(G, pl.x + Math.sin(a) * L, pl.z + Math.cos(a) * L, { ...P, dmg: P.dmg * F.split_k }); } }
+    else castBall(G, p.x, p.z, P);
   } else {
     if (d > RS.reach) { if (first) emit(G.E, 'notice', { id: 'too_far' }); return; }
     if (!spend(G, cost)) return; if (s.kind === 'zap') castZap(G, p.x, p.z, P); else castFrost(G, p.x, p.z, P);

@@ -4,6 +4,7 @@ import { fieldWork } from './field.js';
 //   로비: 이동(travel) · 의뢰 받기(accept) · 상점 마을에서 사기(buy) · 학교에서 배우기(learn)
 //   의뢰 안: 'plan'(칸마다 일 넣기) → next_slot → (공격 칸이면 'fight' 또는 'choice') → 다시 'plan' → 끝 조건이면 'win' | 'lose'
 //   판(룬 · 젬)은 싸움 밖이면 언제든 시간 없이 고친다(board_open → 'shop'(prep) → shop_next로 'plan').
+import { ownsRune } from '../../shared/rack.js';
 import { emit } from '../0-base/events.js';
 import { encounter, grant, remaining } from './journey.js';
 import { Rand } from '../0-base/rand.js';
@@ -34,7 +35,7 @@ export function lobbyView(G) {
   v.collection = [...(G.meta.collection || G.meta.relics)];
   return v;
 }
-function owned(G, s) { const m = G.meta; if (s.type === 'equip') return m.equip.includes(s.key); if (s.type === 'book') return !!(m.books || {})[s.key]; return false; }
+function owned(G, s) { const m = G.meta; if(m.weave && ownsRune(G.data.spells.kit,s.key,m,null))return true; if (s.type === 'equip') return m.equip.includes(s.key); if (s.type === 'book') return !!(m.books || {})[s.key]; return false; }
 
 // ---------- 로비 ----------
 export function toggleRelic(G, key) {

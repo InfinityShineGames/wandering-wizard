@@ -24,6 +24,12 @@ pub struct LoadOut {
 /// 판 밖 값(저장하는 모양 — JS `G.meta`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Meta {
+    /// 몸과 장비의 공통 배치, 마법별 경로.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) weave: Option<Value>,
+    /// 첫 수업 진행 및 마법서에 기록한 회로. 이전 저장에는 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) lesson: Option<Value>,
     /// 영구 수집 및 수령 이력(JS와 동일한 선택 필드).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) claimed: Option<Vec<String>>,
@@ -44,7 +50,7 @@ pub struct Meta {
     /// 가진 장비.
     equip: Vec<String>,
     /// 장착.
-    load: LoadOut,
+    pub(crate) load: LoadOut,
     /// 비선형 진행(세계 시계 · 평판 · 마을 · 의뢰 — PROGRESSION.md).
     pub(crate) prog: crate::progress::PState,
     /// 가진 룬 · 젬(영구 — 놓인 것은 자리째).
@@ -102,12 +108,65 @@ pub(crate) fn or0(v: f64) -> f64 {
     }
 }
 
+/// 교재의 룬 순서대로 같은 열을 따라 발현까지 이었는지 검사한다.
+fn matches_lesson(lesson: &Value, circuit: &Value) -> bool {
+    let (Some(rows), Some(runes), Some(src)) = (lesson["rows"].as_array(), lesson["runes"].as_str(), circuit["sources"].as_str()) else { return false };
+    let Some(col) = rows.first().and_then(Value::as_str).and_then(|row| row.find(src)) else { return false };
+    if src.len() != 1 || rows.len() != runes.len() {
+        return false;
+    }
+    let mut board = [b'.'; 12];
+    let mut links = serde_json::Map::new();
+    let mut prev = None;
+    for (row, rune) in rows.iter().zip(runes.bytes()) {
+        let Some(cell) = row.as_str().and_then(|s| s.as_bytes().get(col)).copied() else { return false };
+        if !(b'a'..=b'l').contains(&cell) {
+            return false;
+        }
+        board[usize::from(cell - b'a')] = rune;
+        let name = char::from(cell).to_string();
+        if let Some(u) = prev {
+            links.insert(u, Value::String(name.clone()));
+        }
+        prev = Some(name);
+    }
+    if let Some(u) = prev {
+        links.insert(u, Value::from("*"));
+    }
+    circuit.as_object().is_some_and(|obj| obj.len() == 3)
+        && circuit["board"].as_str().is_some_and(|s| s.as_bytes() == board)
+        && circuit["links"].as_object() == Some(&links)
+}
+
 impl Meta {
+    /// 도입부에서 수업을 마칠 때까지 여정 명령을 막는다.
+    pub(crate) fn studying(&self) -> bool {
+        self.lesson.as_ref().is_some_and(|l| l["stage"] == "tower")
+    }
+
+    /// 교재와 일치하는 회로를 한 번만 기록하고 장착한다.
+    pub(crate) fn inscribe(&mut self, lesson: &Value, circuit: &Value) -> bool {
+        if !self.studying() || !matches_lesson(lesson, circuit) {
+            return false;
+        }
+        let (Some(spell), Some(side)) = (lesson["spell"].as_str(), lesson["side"].as_str()) else { return false };
+        self.lesson = Some(serde_json::json!({"stage":"learned","circuit":circuit}));
+        self.books.set(spell, true);
+        self.set_unlocked(spell);
+        self.weave = Some(serde_json::json!({"board":circuit["board"],"routes":{(spell):{"sources":circuit["sources"],"links":circuit["links"]}}}));
+        for (s, id) in &mut self.load.spells {
+            *id = (s == side).then(|| spell.to_owned());
+        }
+        true
+    }
+
     /// 저장된 값(없거나 깨졌으면 빈 값)을 받아 빈 칸을 처음 값으로 채운다(JS `normalizeMeta`). 칸마다 모양이 맞지 않으면 그 칸만 처음 값.
     pub fn normalize(c: &Content, raw: Option<&Value>) -> Meta {
         let empty = serde_json::Map::new();
         let o = raw.and_then(Value::as_object).unwrap_or(&empty);
         Meta {
+            weave: field(o, "weave"),
+            lesson: field(o, "lesson"),
             collection: field(o, "collection"),
             encounters: field(o, "encounters"),
             claimed: field(o, "claimed"),
@@ -183,7 +242,18 @@ fn has_unlock(u: Option<u32>) -> bool {
 
 /// 아는 마법(해금이 없거나 해금한 것 — JS `knownSpells`).
 pub fn known_spells(c: &Content, m: &Meta) -> Vec<String> {
-    c.spell_ids().filter(|id| c.spell(id).is_some_and(|s| !has_unlock(s.unlock) || m.unlocked(id))).map(str::to_string).collect()
+    c.spell_ids()
+        .filter(|id| {
+            c.spell(id).is_some_and(|s| {
+                if m.weave.is_some() && s.circuit.is_some() {
+                    m.weave.as_ref().is_some_and(|w| w["routes"][*id].is_object())
+                } else {
+                    !has_unlock(s.unlock) || m.unlocked(id)
+                }
+            })
+        })
+        .map(str::to_string)
+        .collect()
 }
 
 /// 아는 동료(해금 값이 있고 해금한 것 — JS `knownAllies`).
@@ -347,6 +417,12 @@ pub struct Preview {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MetaView {
+    /// 몸과 장비의 공통 배치, 마법별 경로.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) weave: Option<Value>,
+    /// 첫 수업 진행 및 마법서에 기록한 회로. 이전 저장에는 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) lesson: Option<Value>,
     /// 금화.
     pub gold: f64,
     /// 강화 단계.
@@ -387,8 +463,11 @@ pub struct MetaView {
 /// 판 밖 요약(JS `metaView`).
 pub fn meta_view(c: &Content, m: &Meta) -> MetaView {
     let mut b = Board::new(Load { equip: keyed(&m.load.equip), slots: keyed(&m.load.spells), levels: Keyed::default(), order: Vec::new() });
+    b.weave = m.weave.clone();
     b.build(c, c.body_open(|k| m.lv(k)));
     MetaView {
+        weave: m.weave.clone(),
+        lesson: m.lesson.clone(),
         gold: m.gold,
         lv: m.lv.clone(),
         unl: m.unl.clone(),

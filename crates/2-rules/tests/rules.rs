@@ -144,11 +144,11 @@ fn flow() {
     assert_eq!(v["paths"]["w"]["sps"][0][1], "pow");
     assert!((v["mods"]["fire"]["mul"].as_f64().expect("mul") - 1.1 * 1.2).abs() < 1e-12);
     assert_eq!(v["mods"]["fire"]["split"], 3.0);
-    assert!((b.spell_p(&c, "fire").dmg - 38.0 * 1.32).abs() < 1e-9);
-    assert_eq!(b.spell_cost(&c, "fire"), 18.0);
+    assert!((b.spell_p(&c, "fire").dmg - b.pulse(&c, "fire").unwrap().at(10.).dmg * 1.32).abs() < 1e-9);
+    assert_eq!(b.spell_cost(&c, "fire"), 16.0);
 }
 
-/// 화염구 시전: 마나 18을 쓰고 공을 날린다, 쿨타임 동안 다시 누르면 기다림.
+/// 화염구 시전: 마나 16을 쓰고 공을 날린다, 쿨타임 동안 다시 누르면 기다림.
 #[test]
 fn fire_cast() {
     let mut st = rig();
@@ -157,7 +157,7 @@ fn fire_cast() {
     let ctl = Ctl { armed: i, ..Ctl::default() };
     wiz_rules::control::control(&mut st, Some(&ctl), 0.0);
     use_slot(&mut st, Some(&Aim { x: 26.0, z: 22.0, k: Some(0), wall: false }), true, i);
-    assert_eq!(st.g.wiz.mana(), 82.0);
+    assert_eq!(st.g.wiz.mana(), 84.0);
     assert_eq!(st.missiles.balls().len(), 1);
     use_slot(&mut st, Some(&Aim { x: 26.0, z: 23.0, k: Some(0), wall: false }), true, i);
     assert_eq!(st.missiles.balls().len(), 1);

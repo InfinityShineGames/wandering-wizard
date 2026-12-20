@@ -45,6 +45,7 @@ export function startRun(G, M) {
   G.wiz = createWiz({ maxMana: RW.max_mana(Lv), regen: RW.regen(Lv), power: RW.power(Lv) });
   G.relics = createRelics(); G.score = createScore(); G.later = createLater(); G.inRun = true; resetControl(G.ctl);
   G.unit = { wizMaxHp: RW.max_hp(Lv), townMul: C.RULES.units.town_hp(Lv), enemyHpMul: 1, lv: M.lv };
+  G.board.weave=m.weave;
   buildBoard(C, G.board, G.run.open);
   for (const pc of m.pieces || []) { const h = holdNew(G.board, pc.type, pc.key); h.lv = pc.lv || 1; h.rot = pc.rot || 0; if (pc.x == null || !place(C, G.board, pc.x, pc.y)) handToBag(G.board); }
   for (const id of m.relics || []) giveRelic(C, G.relics, id, null, relicApi(G));

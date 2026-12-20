@@ -24,7 +24,7 @@ const GLOBAL = { max_mana: (gl, v) => { gl.maxManaAdd += v; } };
 /** 유물의 효과 종류: 피해 계산 때(add · mul), 얻고 잃을 때(max_hp), 웨이브가 끝날 때(wave_gold) */
 const RELIC_KIND = ['add', 'mul', 'max_hp', 'wave_gold'];
 const FLAGS = ['noFalloff', 'echo'];
-const SPELL_KINDS = ['fire', 'zap', 'earth', 'frost'];
+const SPELL_KINDS = ['fire', 'zap', 'earth', 'frost', 'projectile'];
 const ACT_KINDS = ['offense', 'research', 'training', 'rest'];
 const AI_KINDS = ['villager', 'melee', 'charge', 'archer', 'knight', 'den'];
 
@@ -124,7 +124,7 @@ export function build(J) {
     const w = `spells.${id}`; need(w, s, ['name', 'kind', 'cost', 'cd', 'stats']);
     if (!SPELL_KINDS.includes(s.kind)) fail(w, `모르는 마법 종류: ${s.kind}`);
     const st = Object.entries(s.stats).map(([k, src]) => [k, expr(`${w}.stats.${k}`, src, ['lv'])]);
-    SPELLS[id] = { name: s.name, kind: s.kind, cost: s.cost, cd: s.cd, ...(s.unlock != null ? { unlock: s.unlock } : {}), ...(s.mat != null ? { mat: s.mat } : {}),
+    SPELLS[id] = { circuit:s.circuit, hot:s.hot, name: s.name, kind: s.kind, cost: s.cost, cd: s.cd, ...(s.unlock != null ? { unlock: s.unlock } : {}), ...(s.mat != null ? { mat: s.mat } : {}),
       stats: (l) => Object.fromEntries(st.map(([k, f]) => [k, f({ lv: l })])) };
   }
   const units = (list, where) => Object.fromEntries(Object.entries(list).map(([k, v]) => {
@@ -209,7 +209,7 @@ export function build(J) {
   const START = { maxHp: RW.max_hp(L0), maxMana: RW.max_mana(L0), regen: RW.regen(L0), power: RW.power(L0), townMul: RULES.units.town_hp(L0) };
   return {
     RULES, START,
-    SPELLS, SPELL_MAX: J.spells.max_level, ENEMIES, ALLIES, META, CHAPTERS, TOWNSFOLK: N.townsfolk, OFFENSE: O,
+    NODES:J.spells.nodes, SPELLS, SPELL_MAX: J.spells.max_level, ENEMIES, ALLIES, META, CHAPTERS, TOWNSFOLK: N.townsfolk, OFFENSE: O,
     REACTIONS: J.reactions.reactions, SPELL_STATUS: J.reactions.status, BURN: J.reactions.burn,
     RELIC_SLOTS: J.relics.slots, RELICS, SHOP: J.shop, BODY: B.body, SIDES: B.sides, SPECIAL, EQUIPS,
     START_EQUIP: J.meta.start_equip, START_LOAD: SL, RUNES, GEMS, PROG,

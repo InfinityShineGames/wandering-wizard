@@ -292,7 +292,33 @@ function storyScenes() {
     run(cmd({cmd:'full'}));
   }}));
 }
-const SCENES = [...storyScenes(), ...roamScenes(), ...fieldCases(), { name: 'restart', seed: 7, meta: META2, script: restart }, ...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
+function tower({ G, run }) {
+  const lesson = data.spells.lesson;
+  run(cmd({cmd:'new_game',confirm:true,training:true}),
+    cmd({cmd:'accept',id:'tut_oak'}), cmd({cmd:'inscribe',circuit:{}}), cmd({cmd:'full'}));
+  if (G.run || G.meta.lesson.stage !== 'tower') throw Error('수업 전 출발');
+  run(cmd({cmd:'inscribe',circuit:{board:'.......k..g.',sources:'h',links:{h:'k',k:'*'}}}), cmd({cmd:'accept',id:'tut_oak'}));
+  const gear=G.meta.load.equip, order=[lesson.spell,'fire'];
+  const pulse=G.meta.weave.routes[lesson.spell], fire={sources:'hg',links:{h:'k',k:'*',g:'j',j:'*'}};
+  const weave={board:'......ck.jg.',routes:{pulse,fire}};
+  run(cmd({cmd:'weave',gear,order,weave:{...weave,routes:{pulse,fire:pulse}}}));
+  if(G.board.order.includes('fire')) throw Error('발화하지 않는 식을 등록함');
+  const staff={board:'.......kc.gd',routes:{pulse,fire:{sources:'hi',links:{h:'k',k:'*',i:'l',l:'*'}}}};
+  run(cmd({cmd:'weave',gear:{...gear,w:null},order,weave:staff}));
+  if(G.board.order.includes('fire')) throw Error('벗은 장비의 칸을 사용함');
+  run(cmd({cmd:'weave',gear,order,weave:staff}));
+  if(!G.board.order.includes('fire')) throw Error('장비 경로 누락');
+  run(cmd({cmd:'weave',gear,order,weave}));
+  if(!G.board.order.includes('fire')) throw Error('발화하는 식 누락');
+  const armed = G.board.order.indexOf(lesson.spell);
+  if (armed < 0) throw Error('수업 후 장착 누락');
+  for(let n=0;n<12 && G.run.phase==='plan';n++) run(cmd({cmd:'next_slot'}));
+  if(G.run.phase!=='fight') throw Error('첫 싸움 진입 실패');
+  const aim = {x:G.player.x+6,z:G.player.z,k:0,wall:false};
+  run(frames(1,{...IDLE,aim,down:aim,armed,first:true,mode:'cast'}),frames(60,WAIT),
+      frames(1,{...IDLE,aim,down:aim,armed:1,first:true,mode:'cast'}),frames(60,WAIT));
+}
+const SCENES = [{name:'tower', seed:7, meta:{}, script:tower}, ...storyScenes(), ...roamScenes(), ...fieldCases(), { name: 'restart', seed: 7, meta: META2, script: restart }, ...journeyCases(), { name: 'long', seed: 11, meta: META, script: long }, { name: 'reactions', seed: 7, meta: META2, script: reactions }];
 const result = { _why: `${WHY} — node ${process.versions.node}`, scenes: [] };
 const dumps = [];
 for (const sc of SCENES) {

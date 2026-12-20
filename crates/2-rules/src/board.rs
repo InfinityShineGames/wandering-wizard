@@ -310,6 +310,8 @@ pub struct Load {
 /// 판(JS `createBoard`의 `B`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Board {
+    /// 배치 한 벌과 주문마다 다른 경로.
+    pub weave: Option<serde_json::Value>,
     /// 쪽 → 장비.
     equip: Keyed<Option<String>>,
     /// 쪽 → 마법.
@@ -472,6 +474,12 @@ pub struct BoardView {
 /// 마법 하나의 이번 수치(JS `spellP`) — 능력치 × 판 고침 값. 날아가는 화염구 · 메아리 폭발이 들고 간다.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SpellParams {
+    /// 발사 당시의 물리 상태. 옛 비행 중 저장은 기존 수치대로 끝낸다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pulse: Option<crate::weave::Pulse>,
+    /// 폭발 없이 직접 맞히는 투사체.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub direct: bool,
     /// 능력치(데이터 이름 그대로 — `dmg` · `r` · `breakR` · `chain`은 고침 값을 건 것).
     pub stats: Stats,
     /// 피해(없으면 NaN).
@@ -502,6 +510,9 @@ pub struct SpellParams {
 /// 이름 → 값의 칸은 (이름, 값) 짝의 줄로 써서 차례를 지킨다.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BoardSave {
+    /// 배치와 경로. 옛 저장에는 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    weave: Option<serde_json::Value>,
     /// 쪽 → 장비.
     equip: Vec<(String, Option<String>)>,
     /// 쪽 → 마법.
@@ -524,6 +535,7 @@ impl Board {
     /// 저장할 값(JS `saveBoard`).
     pub fn save(&self) -> BoardSave {
         BoardSave {
+            weave: self.weave.clone(),
             equip: self.equip.0.clone(),
             slots: self.slots.0.clone(),
             levels: self.levels.0.clone(),
@@ -539,6 +551,7 @@ impl Board {
     pub fn load(c: &Content, s: &BoardSave, open: f64) -> Board {
         let mut b = Board::new(Load { equip: Keyed(s.equip.clone()), slots: Keyed(s.slots.clone()), levels: Keyed(s.levels.clone()), order: s.order.clone() });
         b.pieces = s.pieces.clone();
+        b.weave = s.weave.clone();
         b.bag = s.bag.clone();
         b.hand = s.hand.clone();
         b.uid = s.uid;
@@ -550,6 +563,7 @@ impl Board {
     /// 새 판(JS `createBoard`).
     pub fn new(load: Load) -> Board {
         Board {
+            weave: None,
             equip: load.equip,
             slots: load.slots,
             levels: load.levels,
@@ -565,6 +579,14 @@ impl Board {
         }
     }
 
+    /// 조각 보유 이력과 숙련을 보존해 장착·경로만 바꾼다.
+    pub fn rewire(&mut self, load: Load) {
+        self.hand_to_bag();
+        self.equip = load.equip;
+        self.slots = load.slots;
+        self.levels = load.levels;
+        self.order = load.order;
+    }
     /// 마법 차례.
     pub fn order(&self) -> &[String] {
         &self.order
@@ -606,6 +628,12 @@ impl Board {
     /// 칸을 다시 짓는다(강화로 더 열린 몸 칸 수 `open`, 장비 — JS `buildBoard`). 칸이 없어진 자리의 조각은 가방으로.
     /// 열린 몸 칸: 심장 둘레 `board.core` 폭 + 심장의 십자 줄(틀: 마법 자리에서 흐름이 나가는 줄) + OPEN_ORDER의 앞 `open`칸.
     pub fn build(&mut self, c: &Content, open: f64) {
+        if self.weave.is_some() {
+            self.bag.append(&mut self.pieces);
+            self.cells = None;
+            self.bb = None;
+            return;
+        }
         let bf = c.base().board();
         let core = c.rules().board.core;
         let h = h0(c);
@@ -734,6 +762,10 @@ impl Board {
     /// 판이 바뀔 때마다(JS `boardSync`): 마법마다 흐름 → 고침 값, ★칸. 판 전체 효과(최대 마나 더함)를 돌려준다.
     pub fn sync(&mut self, c: &Content) -> f64 {
         self.mods = Keyed::default();
+        if self.weave.is_some() {
+            self.paths = Keyed::default();
+            return 0.0;
+        }
         self.paths = Keyed::default();
         for s in SIDE_KEYS {
             let Some(Some(id)) = self.slots.get(s).cloned() else { continue };
@@ -767,13 +799,35 @@ impl Board {
         gl
     }
 
+    /// 현재 배치에서 다시 푼다. 이전 저장은 보유하던 주문의 원본 배치를 쓴다.
+    pub fn pulse(&self, c: &Content, id: &str) -> Option<crate::weave::Pulse> {
+        let prior = c.spell(id)?.circuit.as_ref()?;
+        let (board, path) = match &self.weave {
+            Some(w) => (&w["board"], &w["routes"][id]),
+            None => (&prior["board"], prior),
+        };
+        crate::weave::solve(c, board.as_str()?, path)
+    }
+    /// 숙련과 회로의 출력을 계산한다.
+    fn display_stats(&self, c: &Content, id: &str, pulse: Option<&crate::weave::Pulse>) -> Stats {
+        let mut p = c.stats(id, f64::from(self.level(id).unwrap_or(1).max(1)));
+        if let Some(shot) = pulse {
+            let o = shot.at(10.);
+            p.push("dmg", o.dmg * p.get("gain"));
+            p.push("r", o.r);
+        }
+        p
+    }
     /// 마법 `id`의 이번 수치(단계 수치 × 판 고침 값 — JS `spellP`).
     pub fn spell_p(&self, c: &Content, id: &str) -> SpellParams {
-        let p = c.stats(id, f64::from(self.levels.get(id).copied().filter(|l| *l != 0).unwrap_or(1)));
+        let pulse = self.pulse(c, id);
+        let p = self.display_stats(c, id, pulse.as_ref());
         let d0 = Mod::default();
         let m = self.mods.get(id).unwrap_or(&d0);
         let scaled = |name: &str, f: &dyn Fn(f64) -> f64| if p.has(name) { f(p.get(name)) } else { f64::NAN };
         SpellParams {
+            direct: pulse.as_ref().is_some_and(|s| !s.at(10.).hot),
+            pulse,
             dmg: scaled("dmg", &|v| v * m.mul),
             r: scaled("r", &|v| v * m.r_mul),
             break_r: scaled("breakR", &|v| v * m.r_mul),
@@ -787,7 +841,7 @@ impl Board {
     }
     /// 마법 `id`의 마나(JS `spellCost` — data/rules.json `spells.min_cost` 이상).
     pub fn spell_cost(&self, c: &Content, id: &str) -> f64 {
-        self.cost_of(c, id, c.spell(id).map_or(f64::NAN, |s| s.cost))
+        self.cost_of(c, id, self.pulse(c, id).map_or_else(|| c.spell(id).map_or(f64::NAN, |s| s.cost), |p| p.cost))
     }
 
     /// 마법 `id`의 흐름에서 바탕 마나 `base`가 드는 값(JS `spellCost(C, B, id, base)`) — 마나 줄임을 곱해 반올림, `min_cost` 이상.
@@ -927,7 +981,7 @@ impl Board {
         };
         let loose = |q: &Piece| LoosePieceView { uid: q.uid, ty: q.ty, key: q.key.clone(), lv: q.lv, rot: q.rot, shape: shape_of(c, q.ty, &q.key, q.rot) };
         let mut paths = Keyed::default();
-        for s in SIDE_KEYS {
+        for s in SIDE_KEYS.into_iter().filter(|_| self.weave.is_none()) {
             let Some(Some(id)) = self.slots.get(s) else { continue };
             let (_, pts) = self.flow_trace(c, s);
             let p = self.paths.get(id);
@@ -937,7 +991,7 @@ impl Board {
         let mut stats = Keyed::default();
         for id in &self.order {
             costs.set(id, self.spell_cost(c, id));
-            stats.set(id, c.stats(id, f64::from(self.levels.get(id).copied().filter(|l| *l != 0).unwrap_or(1))));
+            stats.set(id, self.display_stats(c, id, self.pulse(c, id).as_ref()));
         }
         BoardView {
             cells: self.cells().to_vec(),

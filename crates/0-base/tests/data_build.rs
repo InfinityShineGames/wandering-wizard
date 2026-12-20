@@ -27,14 +27,14 @@ fn err_of(d: &[(&'static str, String)]) -> DataError {
 fn repo_data_passes() {
     let d = data_copy();
     let c = build(lookup(&d)).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(c.spells().spells.keys().collect::<Vec<_>>(), ["fire", "zap", "earth", "frost"], "파일 차례를 지킨다");
+    assert_eq!(c.spells().spells.keys().collect::<Vec<_>>(), ["fire", "zap", "earth", "frost", "pulse"], "파일 차례를 지킨다");
     assert_eq!(c.spells().max_level, 5);
     assert_eq!(c.relics().relics.len(), 12);
     assert_eq!(c.board().equips.get("frostorb").map(|e| e.cells.len()), Some(4));
     assert_eq!(c.meta().start_equip, ["oakstaff"]);
     let fire = c.spells().spells.get("fire").expect("fire");
-    let dmg = fire.stats.get("dmg").expect("dmg");
-    assert_eq!(dmg.eval_num(&[("lv", 3.0.into())]), Ok(57.0));
+    let dmg = fire.stats.get("gain").expect("gain");
+    assert_eq!(dmg.eval_num(&[("lv", 3.0.into())]), Ok(1.5));
 }
 
 /// 모르는 효과 종류 → 그 효과의 위치에서 멈춘다.
@@ -48,8 +48,8 @@ fn unknown_effect_kind() {
 /// 식이 모르는 이름을 읽음 → 그 식의 위치에서 멈춘다.
 #[test]
 fn unknown_name() {
-    let e = err_of(&broken("spells", "38*(1+0.25*(lv-1))", "38*(1+0.25*(level-1))"));
-    assert_eq!((e.at.as_str(), e.kind), ("spells.fire.stats.dmg", DataErrorKind::UnknownName));
+    let e = err_of(&broken("spells", "1+0.25*(lv-1)", "1+0.25*(level-1)"));
+    assert_eq!((e.at.as_str(), e.kind), ("spells.fire.stats.gain", DataErrorKind::UnknownName));
     assert!(e.why.contains("모르는 값 level") && e.why.contains("읽을 수 있는 값: lv"), "{e}");
 }
 
@@ -64,7 +64,7 @@ fn missing_enemy() {
 #[test]
 fn other_checks() {
     let table: [(&str, &str, &str, &str, DataErrorKind); 14] = [
-        ("spells", "2.2+0.25*(lv-1)", "2.2+*0.25", "spells.fire.stats.r", DataErrorKind::BadExpr),
+        ("spells", "1+0.25*(lv-1)", "2.2+*0.25", "spells.fire.stats.gain", DataErrorKind::BadExpr),
         ("meta", "40+30*lv", "40+30*day", "meta.hp.cost", DataErrorKind::UnknownName),
         ("missions", r#""hp_mul": "1+0.06*(lv-1)+0.04*(day-1)""#, r#""hp_mul": "1+w""#, "missions.night.hp_mul", DataErrorKind::UnknownName),
         ("missions", "boar && day>=2", "boar && day>=2 && foo(1)", "missions.night.spawns[1]", DataErrorKind::BadExpr),

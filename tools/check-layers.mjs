@@ -10,7 +10,7 @@ const bad = [];
 const layerOf = (p) => { const m = relative(root, p).match(/^engine\/(\d)-/); return m ? +m[1] : null; };
 const FORBID = ['Math.random', 'performance.', 'Date.now', 'new Date', 'window', 'document', 'THREE', 'localStorage', 'setTimeout', 'setInterval', 'requestAnimationFrame', 'fetch(', 'navigator'];
 const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1').replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g, "''");
-for (const dir of ['engine', 'host', 'view']) {
+for (const dir of ['engine', 'host', 'view', 'shared']) {
   let files = []; try { files = walk(join(root, dir)); } catch { continue; }
   for (const f of files) {
     const src = readFileSync(f, 'utf8'), rel = relative(root, f);
@@ -20,13 +20,13 @@ for (const dir of ['engine', 'host', 'view']) {
       const target = relative(root, resolve(dirname(f), imp));
       if (dir === 'view' && (target.startsWith('engine/') || target.startsWith('host/'))) bad.push(`${rel}: 뷰가 ${target}를 import함`);
       if (dir === 'host' && target.startsWith('view/')) bad.push(`${rel}: host가 ${target}를 import함`);
-      if (dir === 'engine') {
+      if (dir === 'shared' && !target.startsWith('shared/')) bad.push(rel); if (dir === 'engine' && !target.startsWith('shared/')) {
         if (!target.startsWith('engine/')) bad.push(`${rel}: 엔진이 엔진 밖 ${target}를 import함`);
         const a = layerOf(f), b = layerOf(resolve(dirname(f), imp));
         if (a != null && b != null && b > a) bad.push(`${rel}: ${a}층이 위 ${b}층 ${target}를 import함`);
       }
     }
-    if (dir === 'engine') { const s = strip(src); for (const w of FORBID) if (s.includes(w)) bad.push(`${rel}: 엔진에서 쓰지 않는 것 — ${w}`); }
+    if (dir === 'engine' || dir === 'shared') { const s = strip(src); for (const w of FORBID) if (s.includes(w)) bad.push(`${rel}: 엔진에서 쓰지 않는 것 — ${w}`); }
   }
 }
 if (bad.length) { console.error('층 검사 실패:\n  ' + bad.join('\n  ')); process.exit(1); }

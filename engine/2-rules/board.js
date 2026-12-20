@@ -2,6 +2,7 @@
 // 좌표: 몸 회로 왼쪽 위가 (0,0), 심장은 (H0,H0). 장비 칸은 몸 밖(음수나 BS 이상)에 놓인다.
 // 마법은 심장 상하좌우 자리(slot)에 장착하고, 흐름은 그 자리에서 바깥쪽으로 나간다.
 // 이 모듈의 데이터(B)는 이 모듈의 함수로만 바꾼다.
+import { solve, routeOf } from '../../shared/weave.js';
 export const SIDE_KEYS = ['n', 'e', 's', 'w'];
 export const MOD0 = () => ({ mul: 1, rMul: 1, costMul: 1, chainAdd: 0, split: 0, echo: 0, add: {} });
 const FDIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -24,6 +25,11 @@ function bodyOpen(C, open) {
 function eqXY(C, side, d, o) { const H0 = H0of(C), BS = C.BODY.size; return side === 'n' ? [H0 + o, -1 - d] : side === 's' ? [H0 + o, BS + d] : side === 'e' ? [BS + d, H0 + o] : [-1 - d, H0 + o]; }
 /** 칸을 다시 짓는다(강화로 더 열린 몸 칸 수 open, 장비). 칸이 없어진 자리의 조각은 가방으로 */
 export function buildBoard(C, B, open) {
+  if (B.weave) {
+    B.bag.push(...B.pieces.splice(0));
+    B.cells=new Map(); B.bb=null;
+    return;
+  }
   const H0 = H0of(C), cells = new Map();
   for (const k of bodyOpen(C, open)) { const [x, y] = k.split(',').map(Number); cells.set(k, { x, y, kind: 'body' }); }
   cells.get(ck(H0, H0)).kind = 'heart';
@@ -61,6 +67,7 @@ export function flowTrace(C, B, side) {
 /** 판이 바뀔 때마다: 마법마다 흐름 → 고침 값, ★칸. 판 전체 효과(최대 마나 더함)를 돌려준다 */
 export function boardSync(C, B) {
   B.mods = {}; B.paths = {};
+  if (B.weave) return {maxManaAdd:0};
   for (const s of SIDE_KEYS) {
     const id = B.slots[s]; if (!id) continue; const m = MOD0(), { pieces } = flowTrace(C, B, s), kind = C.SPELLS[id].kind, sps = [];
     for (const q of pieces) { const D = defOf(C, q); if (D.apply) D.apply(m, q.lv, kind); for (const [x, y] of cellsOf(C, q)) { const c = B.cells.get(ck(x, y)); if (c && c.sp) { C.SPECIAL[c.sp].apply(m, kind); sps.push([q, c.sp]); } } }
@@ -69,13 +76,22 @@ export function boardSync(C, B) {
   const gl = { maxManaAdd: 0 }; for (const g of B.pieces) { const D = defOf(C, g); if (D.global) D.global(gl, g.lv); }
   return gl;
 }
+export function pulseOf(C, B, id) {
+  const s=C.SPELLS[id];
+  return s.circuit && solve(routeOf(B.weave,id,s.circuit),C.NODES);
+}
 /** 마법 id의 이번 수치(단계 수치 × 판 고침 값) */
 export function spellP(C, B, id) {
   const P = C.SPELLS[id].stats(B.levels[id] || 1), m = (B.mods && B.mods[id]) || MOD0();
+  if (C.SPELLS[id].circuit) {
+    const shot=pulseOf(C,B,id);
+    if (!shot) return null;
+    return {...P, pulse:shot, direct:!shot.hot, dmg:shot.dmg*P.gain*m.mul, r:shot.r*m.rMul, split:m.split, echoP:m.echo, add:m.add};
+  }
   return { ...P, dmg: P.dmg != null ? P.dmg * m.mul : P.dmg, r: P.r != null ? P.r * m.rMul : P.r, breakR: P.breakR != null ? P.breakR * m.rMul : P.breakR, chain: P.chain != null ? P.chain + m.chainAdd : P.chain, split: m.split, echoP: m.echo, add: m.add };
 }
 /** 마법 id에 드는 마나: 바탕 값 base(없으면 그 마법의 cost)에 흐름의 마나 줄임을 곱해 반올림, rules.spells.min_cost 이상 */
-export function spellCost(C, B, id, base = C.SPELLS[id].cost) { const m = (B.mods && B.mods[id]) || MOD0(); return Math.max(C.RULES.spells.min_cost, Math.round(base * m.costMul)); }
+export function spellCost(C, B, id, base = pulseOf(C,B,id)?.cost ?? C.SPELLS[id].cost) { const m = (B.mods && B.mods[id]) || MOD0(); return Math.max(C.RULES.spells.min_cost, Math.round(base * m.costMul)); }
 /** 이미 가진(판 · 손 · 가방) 같은 조각 */
 export function haveOf(B, t, k) { return B.pieces.find((q) => q.type === t && q.key === k) || (B.hand && B.hand.type === t && B.hand.key === k ? B.hand : null) || B.bag.find((q) => q.type === t && q.key === k); }
 /** 새 조각을 손에 든다 */
@@ -108,16 +124,18 @@ export function levelUp(B, id) { B.levels[id] = (B.levels[id] || 1) + 1; }
 export function boardView(C, B) {
   const piece = (q) => ({ uid: q.uid, type: q.type, key: q.key, lv: q.lv, x: q.x, y: q.y, rot: q.rot || 0, cells: cellsOf(C, q), out: outCell(C, q) });
   const paths = {};
-  for (const s of SIDE_KEYS) { const id = B.slots[s]; if (!id) continue; const { pts } = flowTrace(C, B, s), P = B.paths[id]; paths[s] = { spell: id, pieces: P ? P.pieces.map((q) => q.uid) : [], sps: P ? P.sps.map(([q, sp]) => [q.uid, sp]) : [], pts }; }
-  const costs = {}, stats = {}; for (const id of B.order) { costs[id] = spellCost(C, B, id); stats[id] = C.SPELLS[id].stats(B.levels[id] || 1); }
+  for (const s of SIDE_KEYS) { const id = B.slots[s]; if (B.weave || !id) continue; const { pts } = flowTrace(C, B, s), P = B.paths[id]; paths[s] = { spell: id, pieces: P ? P.pieces.map((q) => q.uid) : [], sps: P ? P.sps.map(([q, sp]) => [q.uid, sp]) : [], pts }; }
+  const costs = {}, stats = {}; for (const id of B.order) { costs[id] = spellCost(C, B, id); stats[id] = C.SPELLS[id].stats(B.levels[id] || 1);
+    const shot=pulseOf(C,B,id);
+    if(shot) Object.assign(stats[id], {dmg:shot.dmg*stats[id].gain, r:shot.r}); }
   return { cells: B.cells ? [...B.cells.values()] : [], bb: B.bb, slots: { ...B.slots }, equip: { ...B.equip }, levels: { ...B.levels }, order: [...B.order],
     pieces: B.pieces.map(piece), bag: B.bag.map((q) => ({ uid: q.uid, type: q.type, key: q.key, lv: q.lv, rot: q.rot || 0, shape: shapeOf(C, q) })),
     hand: B.hand ? { uid: B.hand.uid, type: B.hand.type, key: B.hand.key, lv: B.hand.lv, rot: B.hand.rot || 0, shape: shapeOf(C, B.hand) } : null,
     mods: JSON.parse(JSON.stringify(B.mods)), paths, costs, stats };
 }
 /** 저장: 장착 · 조각(판 · 가방 · 손) · 번호. 칸 · 흐름 · 고침 값은 복원할 때 다시 계산한다(open: 판이 쓰는 몸 열린 칸 수) */
-export function saveBoard(B) { return JSON.parse(JSON.stringify({ equip: B.equip, slots: B.slots, levels: B.levels, order: B.order, pieces: B.pieces, bag: B.bag, hand: B.hand, uid: B.uid })); }
+export function saveBoard(B) { return JSON.parse(JSON.stringify({ weave:B.weave, equip: B.equip, slots: B.slots, levels: B.levels, order: B.order, pieces: B.pieces, bag: B.bag, hand: B.hand, uid: B.uid })); }
 export function loadBoard(C, s, open) {
   const B = createBoard({ equip: s.equip, slots: s.slots, levels: s.levels, order: s.order }); const c = JSON.parse(JSON.stringify(s));
-  B.pieces = c.pieces; B.bag = c.bag; B.hand = c.hand; B.uid = c.uid; buildBoard(C, B, open); boardSync(C, B); return B;
+  B.weave = c.weave; B.pieces = c.pieces; B.bag = c.bag; B.hand = c.hand; B.uid = c.uid; buildBoard(C, B, open); boardSync(C, B); return B;
 }

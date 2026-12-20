@@ -468,7 +468,10 @@ pub struct Snap {
     pub ts: f64,
     /// 개체들.
     pub actors: Vec<ActorView>,
-    /// 화염구 [번호, x, y, z].
+    /// 직접 타격 투사체 번호.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub direct: Vec<u32>,
+    /// 투사체 [번호, x, y, z].
     pub balls: Vec<(u32, f64, f64, f64)>,
     /// 화살 [번호, x, y, z, ux, uz].
     pub arrows: Vec<(u32, f64, f64, f64, f64, f64)>,
@@ -482,6 +485,7 @@ pub fn snap(g: &Game) -> Snap {
     Snap {
         ts: r3(g.st.g.ctl.time_scale()),
         actors: g.st.actors.list().iter().map(|e| actor_view(g, e)).collect(),
+        direct: m.balls().iter().filter(|b| b.data().direct).map(|b| b.id()).collect(),
         balls: m.balls().iter().map(|b| (b.id(), r3(b.x()), r3(b.y()), r3(b.z()))).collect(),
         arrows: m.arrows().iter().map(|a| (a.id(), r3(a.x()), r3(a.y()), r3(a.z()), r3(a.dir().0), r3(a.dir().1))).collect(),
         hud: hud_view(g),

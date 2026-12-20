@@ -45,6 +45,9 @@ pub fn piece_offers(g: &mut Game, n: usize, only_runes: bool) -> Vec<Offer> {
             continue;
         }
         for (k, d) in list.iter() {
+            if crate::weave::owned(g, k, true) {
+                continue;
+            }
             let have = g.st.g.board.as_ref().and_then(|b| b.have_of(ty, k)).map(|q| q.lv());
             if have.is_none_or(|lv| lv < d.max) {
                 pool.push((ty, k.to_string()));
@@ -97,7 +100,7 @@ pub fn open_board(g: &mut Game) {
 /// 지금 상점의 품목 목록(품목 + 가방에 든 조각 — 뷰의 offer 번호는 이 목록의 번호, JS `offerList`).
 pub fn offer_list(g: &Game) -> Vec<OfferItem> {
     let n = g.run.as_ref().and_then(|r| r.offers.as_ref()).map_or(0, Vec::len);
-    let bag = g.st.g.board.as_ref().map_or(Vec::new(), |b| b.bag().iter().map(|q| OfferItem::Bagged(q.uid())).collect());
+    let bag = g.st.g.board.as_ref().filter(|b| b.weave.is_none()).map_or(Vec::new(), |b| b.bag().iter().map(|q| OfferItem::Bagged(q.uid())).collect());
     (0..n).map(OfferItem::Offer).chain(bag).collect()
 }
 
@@ -108,6 +111,9 @@ pub fn take_offer(g: &mut Game, i: Option<i64>) {
     let oi = match item {
         OfferItem::Bagged(uid) => {
             if let Some(b) = g.st.g.board.as_mut() {
+                if b.weave.is_some() {
+                    return;
+                }
                 b.hold_from_bag(uid);
             }
             g.dirty.board = true;
@@ -117,7 +123,7 @@ pub fn take_offer(g: &mut Game, i: Option<i64>) {
     };
     let Some(run) = g.run.as_ref() else { return };
     let Some(o) = run.offers.as_ref().and_then(|v| v.get(oi)).cloned() else { return };
-    if o.sold {
+    if o.sold || crate::weave::owned(g, &o.key, true) {
         return;
     }
     if g.st.g.score.purse() < o.price || (o.price == 0.0 && run.free_left == 0) {
@@ -134,6 +140,9 @@ pub fn take_offer(g: &mut Game, i: Option<i64>) {
             return;
         }
         b.hold_new(o.ty, &o.key);
+        if b.weave.is_some() {
+            b.hand_to_bag();
+        }
     }
     g.st.g.score.spend_purse(o.price);
     if let Some(run) = g.run.as_mut() {

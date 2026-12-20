@@ -1,16 +1,35 @@
 {
  "max_level": 5,
+ "lesson": {
+  "spell": "pulse",
+  "side": "n",
+  "runes": "kg",
+  "rows": [
+   "gh",
+   "jk"
+  ]
+ },
  "spells": {
   "fire": {
    "name": "화염구",
    "kind": "fire",
-   "cost": 18,
+   "cost": 0,
    "cd": 0.4,
    "desc": "날아가 폭발한다. 벽을 부수고 가까운 아군도 휘말린다",
    "stats": {
-    "dmg": "38*(1+0.25*(lv-1))",
-    "r": "2.2+0.25*(lv-1)"
-   }
+    "gain": "1+0.25*(lv-1)"
+   },
+   "circuit": {
+    "board": "......kc.gj.",
+    "sources": "gh",
+    "links": {
+     "g": "j",
+     "j": "*",
+     "h": "k",
+     "k": "*"
+    }
+   },
+   "hot": true
   },
   "zap": {
    "name": "번개",
@@ -49,6 +68,175 @@
     "r": "2+0.25*(lv-1)",
     "slow": "2.5+0.5*(lv-1)"
    }
+  },
+  "pulse": {
+   "name": "마나 공기탄",
+   "kind": "projectile",
+   "cost": 0,
+   "cd": 0.3,
+   "unlock": 1,
+   "desc": "마력으로 공기를 밀어 처음 닿는 한 대상만 맞힌다",
+   "stats": {
+    "gain": "1+0.25*(lv-1)"
+   },
+   "circuit": {
+    "board": "......k..g..",
+    "sources": "g",
+    "links": {
+     "g": "j",
+     "j": "*"
+    }
+   },
+   "hot": false
+  }
+ },
+ "nodes": [
+  {
+   "id": "a",
+   "phase": 0,
+   "delay": 4,
+   "rate": 32,
+   "charge": 0,
+   "name": "은실"
+  },
+  {
+   "id": "b",
+   "phase": 60,
+   "delay": 4,
+   "rate": 16,
+   "charge": 0,
+   "name": "별가루"
+  },
+  {
+   "id": "c",
+   "phase": 30,
+   "delay": 8,
+   "rate": 64,
+   "charge": 128,
+   "name": "해샘"
+  },
+  {
+   "id": "d",
+   "phase": 300,
+   "delay": 1,
+   "rate": 128,
+   "charge": 0,
+   "name": "서풍잎"
+  },
+  {
+   "id": "e",
+   "phase": 90,
+   "delay": 2,
+   "rate": 32,
+   "charge": 0,
+   "name": "새벽빛"
+  },
+  {
+   "id": "f",
+   "phase": 120,
+   "delay": 8,
+   "rate": 16,
+   "charge": 0,
+   "name": "잎새"
+  },
+  {
+   "id": "g",
+   "phase": 150,
+   "delay": 1,
+   "rate": 64,
+   "charge": 0,
+   "name": "노을눈"
+  },
+  {
+   "id": "h",
+   "phase": 240,
+   "delay": 1,
+   "rate": 64,
+   "charge": 0,
+   "name": "그믐돌"
+  },
+  {
+   "id": "i",
+   "phase": 210,
+   "delay": 8,
+   "rate": 16,
+   "charge": 0,
+   "name": "서릿결"
+  },
+  {
+   "id": "j",
+   "phase": 330,
+   "delay": 4,
+   "rate": 128,
+   "charge": 0,
+   "name": "바람깃"
+  },
+  {
+   "id": "k",
+   "phase": 270,
+   "delay": 2,
+   "rate": 128,
+   "charge": 64,
+   "name": "달샘"
+  },
+  {
+   "id": "l",
+   "phase": 180,
+   "delay": 2,
+   "rate": 32,
+   "charge": 0,
+   "name": "검은별"
+  }
+ ],
+ "kit": {
+  "base": "kgcj",
+  "body": "ghjk",
+  "growth": "deabcfil",
+  "parts": {
+   "split": "b",
+   "ember": "l",
+   "rime": "i",
+   "conduct": "e",
+   "echo": "a",
+   "power": "d",
+   "might": "f",
+   "wide": "h",
+   "thrift": "b",
+   "well": "e"
+  },
+  "gear": {
+   "oakstaff": [
+    "il",
+    "ad"
+   ],
+   "emberstaff": [
+    "ilf",
+    "bl"
+   ],
+   "frostorb": [
+    "de",
+    "ih"
+   ],
+   "sunorb": [
+    "de",
+    "dl"
+   ],
+   "stormglove": [
+    "cf",
+    "ef"
+   ],
+   "irongauntlet": [
+    "cf",
+    "ab"
+   ],
+   "wellamulet": [
+    "ab",
+    "ih"
+   ],
+   "runeamulet": [
+    "ab",
+    "ef"
+   ]
   }
  }
 }

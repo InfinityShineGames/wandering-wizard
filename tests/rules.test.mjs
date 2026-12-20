@@ -39,12 +39,12 @@ test('흐름: 왼쪽 자리 → 위력 젬(◀) → 연발 룬(★위력 칸)', 
   assert.deepEqual(B.paths.fire.pieces.map((q) => q.key), ['power', 'split']);
   assert.deepEqual(B.paths.fire.sps.map((x) => x[1]), ['pow']);
   assert.ok(Math.abs(B.mods.fire.mul - 1.1 * 1.2) < 1e-12); assert.equal(B.mods.fire.split, 3);
-  assert.ok(Math.abs(spellP(G.C, B, 'fire').dmg - 38 * 1.32) < 1e-9); assert.equal(spellCost(G.C, B, 'fire'), 18);
+  assert.ok(Math.abs(spellP(G.C, B, 'fire').dmg - 93 * 1.32) < 1e-9); assert.equal(spellCost(G.C, B, 'fire'), 16);
 });
-test('화염구 시전: 마나 18을 쓰고 공을 날린다, 쿨타임 동안 다시 누르면 기다림', () => {
+test('화염구 시전: 마나 16을 쓰고 공을 날린다, 쿨타임 동안 다시 누르면 기다림', () => {
   const G = rig(), B = G.board, i = B.order.indexOf('fire');
   useSlot(G, { x: 26, z: 22, k: 0, wall: false }, true, i);
-  assert.equal(G.wiz.mana, 82); assert.equal(G.M.balls.length, 1); assert.ok(G.wiz.castCd > 0);
+  assert.equal(G.wiz.mana, 84); assert.equal(G.M.balls.length, 1); assert.ok(G.wiz.castCd > 0);
   useSlot(G, { x: 26, z: 23, k: 0, wall: false }, true, i);
   assert.ok(G.wiz.pend, '쿨타임 중 첫 누름은 기다린다'); assert.equal(G.M.balls.length, 1);
 });

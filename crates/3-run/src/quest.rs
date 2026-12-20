@@ -30,6 +30,9 @@ fn env(g: &Game) -> Vec<(&'static str, X)> {
 }
 /// 이미 가졌나(장비 · 마법서 — JS `owned`).
 fn owned(g: &Game, s: &Sell) -> bool {
+    if crate::weave::owned(g, &s.key, false) {
+        return true;
+    }
     match s.ty.as_str() {
         "equip" => g.meta.equip().iter().any(|k| k == &s.key),
         "book" => g.meta.books.get(&s.key).copied().unwrap_or(false),
