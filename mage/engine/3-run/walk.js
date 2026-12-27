@@ -296,8 +296,8 @@ export const make = ({ own, go }) => {
             /* 길의 끝까지 남은 만큼. 옆으로 미끄러지기만 하면 줄지 않는다 */ far = P.reduce((s, q, n) => s + d([q[0], q[2]], n ? [P[n - 1][0], P[n - 1][2]] : p), 0),
             slow = far > (b.feet.far ?? Infinity) - 0.1 ? (b.feet.slow ?? 0) + 1 : 0;
           go.slip(k, [p[0], y[i], p[1]]);
-          tell.walk(k, { ...b.feet, path: P, slip: 1, slow: slow % STUCK, far: slow ? (b.feet.far ?? far) : far });
-          if (slow === STUCK) {
+          tell.walk(k, { ...b.feet, path: P, slip: 1, slow, far: slow ? (b.feet.far ?? far) : far });
+          if (slow && slow % STUCK === 0) {
             tell.feel(k, { what: 'blocked', sec: STUCK });
             halted(k);
           }

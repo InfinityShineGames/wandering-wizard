@@ -1,8 +1,9 @@
 // 비가 오면 한데 둔 것을 걷어 들인다: 입는 것과 때는 것. 젖은 옷은 볕이나 불가에 넌다
-// 젖으면 아까운 값 · 집에서 이 안의 것만 챙긴다(m) · 이만큼 젖은 옷은 넌다. 잠정
-const LOSS = 8,
+import { BOTHER } from '../tools.js';
+// 젖으면 아까운 값 · 집에서 이 안의 것만 챙긴다(m) · 젖은 옷이 거슬리는 값. 잠정
+const LOSS = 11,
   FAR = 20,
-  WET = 0.4;
+  DAMP = 11;
 export const make = (C, M, W, X) => {
   const { T } = X;
   const look = (m, s) => (s.i !== undefined ? m.look[s.i] : m.more.find((o) => o.id === s.id)?.look),
@@ -13,7 +14,7 @@ export const make = (C, M, W, X) => {
     return b
       ? x
           .stock()
-          .filter((s) => !s.in && !s.shore && (C.can(s.like, 'wear') || C.can(s.like, 'burn')) && T.gap(s.p, b) < FAR && !(look(m, s)?.wet > 0.6) && !T.lid(m, [s.p[0], s.p[1] - 0.5, s.p[2]]) && !X.sour(m, 'grip', s.p, s.like))
+          .filter((s) => !s.in && !s.shore && (C.can(s.like, 'wear') || C.can(s.like, 'burn')) && T.gap(s.p, b) < FAR && !T.lid(m, [s.p[0], s.p[1] - 0.5, s.p[2]]) && !X.sour(m, 'grip', s.p, s.like))
           .sort((p, q) => T.gap(m.self.p, p.p) - T.gap(m.self.p, q.p) || p.p[0] - q.p[0])
       : [];
   };
@@ -39,11 +40,11 @@ export const make = (C, M, W, X) => {
   const worth = (m, x) => {
     if (!m.sky?.rain) return 0;
     const s = out(m, x)[0];
-    return mine(m) >= 0 ? LOSS + 4 : s ? LOSS * (0.6 + 0.7 * m.nature.부지런) - X.cost(m, x.far(s.p), x.dark) * 0.5 : 0;
+    return mine(m) >= 0 ? LOSS + 4 : s ? /* 벌써 젖은 것은 덜 아깝다 */ LOSS * (1 - Math.min(1, look(m, s)?.wet ?? 0)) * (0.6 + 0.7 * m.nature.부지런) - BOTHER - X.cost(m, x.far(s.p), x.dark) * 0.5 : 0;
   };
   // 젖은 옷을 넌다: 볕 드는 한데, 아니면 불가
   const hang = (m, x) => {
-    const s = x.stock().filter((o) => C.can(o.like, 'wear') && look(m, o)?.wet > WET && !(home(m) && T.gap(o.p, home(m)) > FAR)).sort((a, b) => T.gap(m.self.p, a.p) - T.gap(m.self.p, b.p))[0];
+    const s = x.stock().filter((o) => C.can(o.like, 'wear') && look(m, o)?.wet > 0 && !(home(m) && T.gap(o.p, home(m)) > FAR)).sort((a, b) => T.gap(m.self.p, a.p) - T.gap(m.self.p, b.p))[0];
     if (!s || m.sky?.rain) return null;
     const sun = m.sky?.sun && !T.lid(m, [s.p[0], s.p[1] - 0.5, s.p[2]]);
     if (sun) return null;
@@ -57,7 +58,7 @@ export const make = (C, M, W, X) => {
       if (v > 0) x.add('걷기', v, () => step(m, x), { rain: 1 }, out(m, x)[0]?.p);
       const h = hang(m, x);
       if (h)
-        x.add('널기', 5 * (0.5 + m.nature.부지런) - X.cost(m, x.far(h.s.p), x.dark), () => {
+        x.add('널기', DAMP * Math.min(1, look(m, h.s)?.wet ?? 0) * (0.3 + 0.7 * m.nature.부지런) - BOTHER - X.cost(m, x.far(h.s.p), x.dark), () => {
           const A = W.reach(m, h.s.p, h.s);
           return A && { acts: [...X.free(m), ...X.go(m, A), { act: { do: 'join', how: 'grip', what: { p: h.s.p, like: h.s.like }, n: Math.min(3, Math.floor(h.s.n)) } }], aim: { out: 1 } };
         }, { p: h.s.p.map(Math.round) }, h.s.p);

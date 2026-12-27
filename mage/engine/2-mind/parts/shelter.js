@@ -1,5 +1,5 @@
 // 비를 피한다. 젖으면 추워질 것을 안다: 맞고 있는 비의 값은 앞으로 더 추워질 만큼이다
-import { press, cl } from '../tools.js';
+import { press, cl, BOTHER } from '../tools.js';
 // 비를 맞으며 있으면 이만큼 더 추워지리라 여긴다. 옛 엔진의 값
 const COLDER = 34;
 export const make = (C, M, W, X) => {
@@ -19,7 +19,7 @@ export const make = (C, M, W, X) => {
     toll: (m, p) => (m.sky?.rain && !T.lid(m, p) ? bad(m) * 0.6 : 0),
     cand: (m, x) => {
       if (!m.sky?.wets) return;
-      for (const p of T.roofs(m)) x.add('비', bad(m) - X.cost(m, x.far(p), 0) * 0.7, () => ((P) => P && [...X.go(m, P, 0.6), { act: { do: 'pose', pose: 'sit' } }, { act: { do: 'rest' }, for: 1440 }])(W.near(m, p, 0.7)), { p: p.map(Math.round) }, p);
+      for (const p of T.roofs(m)) x.add('비', bad(m) - BOTHER - X.cost(m, x.far(p), 0) * 0.7, () => ((P) => P && [...X.go(m, P, 0.6), { act: { do: 'pose', pose: 'sit' } }, { act: { do: 'rest' }, for: 1440 }])(W.near(m, p, 0.7)), { p: p.map(Math.round) }, p);
     },
   };
 };

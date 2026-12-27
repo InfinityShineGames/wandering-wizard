@@ -1,12 +1,13 @@
-// 불이 난 것을 보고 끈다. 물 든 그릇을 들고 가 끼얹는다. 혼자 못 끌 만큼 크면 다가가지 않는다
+// 불이 난 것을 보고 끈다. 물 든 그릇을 들고 가 끼얹는다. 불이 클수록 다가가기 무섭고, 겁이 적은 이만 큰불에 다가간다
 // 불난 것을 두고 못 보는 값 · 이보다 가까이 가서 붓는다(m) · 한 번에 붓는 물(kg). 잠정
 const FRIGHT = 46,
   NEAR = 0.95,
-  THROW = 6;
+  THROW = 6,
+  /* 불이 클수록 다가가기 무섭다: 크기 하나마다 제곱으로 */ DREAD = 5;
 export const make = (C, M, W, X) => {
   const { T } = X;
   // 화덕 밖에서 타는 것. 불을 담는 데의 불은 불이 난 것이 아니다
-  const wild = (m) => T.fires(m).filter((f) => !f.pit && f.lit < 4 && m.t - f.t < 900 && !m.self.hands.some((o) => o.lit));
+  const wild = (m) => T.fires(m).filter((f) => !f.pit && m.t - f.t < 900 && !m.self.hands.some((o) => o.lit));
   const step = (m, aim) => {
     const f = wild(m).find((o) => T.gap(o.p, aim.p) < 1.2);
     if (!f) return null;
@@ -28,7 +29,7 @@ export const make = (C, M, W, X) => {
       P = v && W.reach(m, v.p, v);
     return P ? { acts: [...X.free(m), ...X.go(m, P, 0.7), { act: { do: 'join', how: 'grip', what: { p: v.p, like: v.like }, n: 1 } }], aim } : null;
   };
-  const worth = (m, p, x) => FRIGHT * (1.2 - 0.5 * m.nature.겁) - X.cost(m, x.far(p), 0);
+  const worth = (m, f, x) => FRIGHT * (1.2 - 0.5 * m.nature.겁) - DREAD * (f.lit - 1) * (f.lit - 1) * (0.5 + m.nature.겁) - X.cost(m, x.far(f.p), 0);
   return {
     // 못 보던 불이 눈에 들어오면 하던 일을 다시 따진다
     round: (m) => {
@@ -39,9 +40,12 @@ export const make = (C, M, W, X) => {
     },
     cand: (m, x) => {
       const f = wild(m)[0];
-      if (f) x.add('불 끄기', worth(m, f.p, x), () => step(m, { p: f.p }), { p: f.p.map(Math.round) }, f.p);
+      if (f) x.add('불 끄기', worth(m, f, x), () => step(m, { p: f.p }), { p: f.p.map(Math.round) }, f.p);
     },
-    worth: (m, aim, x) => (wild(m).some((f) => T.gap(f.p, aim.p) < 1.2) ? worth(m, aim.p, x) + 4 : 0),
+    worth: (m, aim, x) => {
+      const f = wild(m).find((o) => T.gap(o.p, aim.p) < 1.2);
+      return f ? worth(m, f, x) + 4 : 0;
+    },
     next: (m, aim) => step(m, aim),
   };
 };

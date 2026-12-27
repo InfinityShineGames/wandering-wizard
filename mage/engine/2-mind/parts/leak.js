@@ -1,4 +1,5 @@
 // 새는 데 밑에 그릇을 받친다. 그릇이 찼으면 밖에 비우고 도로 놓는다
+import { BOTHER } from '../tools.js';
 // 새는 것이 거슬리는 값. 옛 엔진의 값 · 받칠 만한 그릇(L) · 새는 점에서 이 안이면 받친 것이다(m)
 const IRK = 10,
   SIZE = 2,
@@ -37,7 +38,7 @@ export const make = (C, M, W, X) => {
     const P = W.reach(m, aim.p);
     return P ? { acts: [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { hand: h.i }, to: { p: aim.p } } }], aim: { ...aim, done: 1 } } : null;
   };
-  const worth = (m, p, x) => IRK * (0.55 + 0.6 * m.nature.부지런) - X.cost(m, x.far(p), 0);
+  const worth = (m, p, x) => IRK * (0.55 + 0.6 * m.nature.부지런) - BOTHER - X.cost(m, x.far(p), 0);
   return {
     cand: (m, x) => {
       const p = open(m)[0];

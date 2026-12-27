@@ -42,7 +42,7 @@ export const make = (C) => {
   // 먹어 봤다. 못 삼켜 봤다(no): 이대로는 못 먹는 것이다
   const tried = (m, like, no) => {
     const e = eff(m, like) ?? { h: 0, d: 0, sure: 0 };
-    if (m.eats[like] && !m.eats[like].no === !no) return;
+    if (m.eats[like] && !no && !m.eats[like].no) return;
     const { no: _, ...k } = e;
     m.eats = { ...m.eats, [like]: no ? { ...k, no } : k };
   };

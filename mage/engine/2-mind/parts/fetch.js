@@ -1,5 +1,5 @@
 // 물을 긷는다. 집의 물독이 줄었으면 그릇을 들고 물가로 가서 채워 와 붓는다
-import { cl } from '../tools.js';
+import { cl, BOTHER } from '../tools.js';
 // 이만큼 큰 그릇이 물독이다(L) · 들고 다닐 만한 그릇(L) · 이만큼 줄면 마음이 쓰인다. 옛 엔진의 값(독의 0.47)
 const JAR = 30,
   PAIL = [4, 15],
@@ -43,7 +43,7 @@ export const make = (C, M, W, X) => {
   const worth = (m, x) => {
     const j = jar(m);
     if (!j) return 0;
-    return cl(1 - j.n / (j.holds * LOW), 0, 1) * 16 * (0.55 + 0.6 * m.nature.부지런) - X.cost(m, x.far(j.p), x.dark) * 0.5 - (x.late ? 8 : 0);
+    return cl(1 - j.n / (j.holds * LOW), 0, 1) * 16 * (0.55 + 0.6 * m.nature.부지런) - BOTHER - X.cost(m, x.far(j.p), x.dark) * 0.5 - (x.late ? 8 : 0);
   };
   return {
     cand: (m, x) => {

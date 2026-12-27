@@ -1,7 +1,8 @@
 // 집 바닥에 든 물을 퍼내어 밖에 버린다
-// 물 든 방이 거슬리는 값 · 이만큼 고이면 퍼낼 만하다(cm) · 바가지로 쓸 만한 그릇(L). 잠정
+import { BOTHER } from '../tools.js';
+// 물 든 방이 거슬리는 값 · 이만큼 고이면 그 값이 다 찬다(cm) · 바가지로 쓸 만한 그릇(L). 잠정
 const IRK = 14,
-  DEEP = 3,
+  DEEP = 6,
   SCOOP = [0.8, 15];
 export const make = (C, M, W, X) => {
   const { T } = X;
@@ -11,7 +12,7 @@ export const make = (C, M, W, X) => {
     if (!b) return [];
     return Object.keys(m.land ?? {})
       .map((c) => [+c, C.land.mid(+c), m.land[c][0]])
-      .filter(([, p, w]) => w >= DEEP && Math.abs(p[0] - b[0]) < 3.5 && Math.abs(p[1] - b[2]) < 3.5 && T.lid(m, [p[0], C.y(...p), p[1]]))
+      .filter(([, p, w]) => w > 0 && Math.abs(p[0] - b[0]) < 3.5 && Math.abs(p[1] - b[2]) < 3.5 && T.lid(m, [p[0], C.y(...p), p[1]]))
       .map(([c, p, w]) => ({ c, p: [p[0], C.y(...p), p[1]], w }))
       .sort((a, q) => q.w - a.w || T.gap(m.self.p, a.p) - T.gap(m.self.p, q.p) || a.c - q.c);
   };
@@ -40,7 +41,7 @@ export const make = (C, M, W, X) => {
   };
   const worth = (m, x) => {
     const a = pools(m)[0];
-    return a ? IRK * Math.min(1.6, 0.6 + a.w / 12) * (0.55 + 0.6 * m.nature.부지런) - X.cost(m, x.far(a.p), 0) : 0;
+    return a ? IRK * Math.min(1.6, a.w / DEEP) * (0.55 + 0.6 * m.nature.부지런) - BOTHER - X.cost(m, x.far(a.p), 0) : 0;
   };
   return {
     cand: (m, x) => {

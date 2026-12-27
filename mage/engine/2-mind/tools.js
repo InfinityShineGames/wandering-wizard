@@ -5,6 +5,8 @@ import { make as foods } from './food.js';
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 const x15 = (v) => v * Math.sqrt(v);
 // 못 견디게 된 만큼 0 ~ 100. 18까지는 아무렇지 않다. 지금 엔진의 식
+// 무엇이든 일어나 손을 대는 수고. 필요와 같은 자로 잰 값이고, 얻는 것이 이만큼도 안 되면 벌이지 않는다. 잠정
+export const BOTHER = 3;
 export const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82) * 100);
 // 다니며 둘레의 땅을 눈에 익힌 거리(m). 잠정
 const ROUND = 12;
@@ -26,7 +28,7 @@ export const make = (C, M, W) => {
   };
   const aware = (m, c) => m.when[c] !== undefined || knew(m)[c] === 1;
   // 가는 데 드는 것: 멀수록, 지칠수록, 게으를수록, 어두울수록. 지금 엔진의 식
-  const cost = (m, d, dark) => d * (0.052 - 0.028 * m.nature.부지런 + 0.13 * x15(m.self.g.tired / 100)) + (dark > 0.6 ? d * 0.06 + m.nature.겁 * 4 : 0);
+  const cost = (m, d, dark) => d * (0.052 - 0.028 * m.nature.부지런 + 0.13 * x15(m.self.g.tired / 100)) + dark * (d * 0.06 + m.nature.겁 * Math.min(4, d));
   // 있다고 믿는 것들: 그 자리에 놓인 것과 그릇에 든 것
   const stock = (m) => {
     const L = [];

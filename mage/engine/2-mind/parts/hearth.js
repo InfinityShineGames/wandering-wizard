@@ -1,5 +1,5 @@
 // 제 화덕의 불을 살리고 지킨다. 불씨가 다하기 앞에 땔감을 넣고 재로 덮어 두고, 죽었으면 다른 불에서 옮겨 온다
-import { press, cl } from '../tools.js';
+import { press, cl, BOTHER } from '../tools.js';
 // 땔감 하나가 타는 동안과 재에 묻은 불씨가 사는 동안을 이만큼으로 안다(초). 살아 본 사람의 어림. 잠정
 const BURNS = 5400,
   KEEPS = 32000,
@@ -70,7 +70,7 @@ export const make = (C, M, W, X) => {
   const worth = (m, x) => {
     const g = m.self.g,
       cold = press(g.cold) - press(Math.max(0, g.cold - 30));
-    return Math.max(cold - 2, 3 + 7 * m.nature.부지런);
+    return Math.max(cold, 6 + 7 * m.nature.부지런) - BOTHER;
   };
   return {
     // 어느 화덕에 간밤의 불씨가 묻혀 있는지는 그 집에 산 사람이 안다
@@ -83,11 +83,11 @@ export const make = (C, M, W, X) => {
     },
     cand: (m, x) => {
       const h = T.hearth(m);
-      if (!h || m.self.g.hunger > 90) return;
+      if (!h) return;
       const e = m.embers[h.i],
-        need = !e || e.until - m.t < EARLY;
+        /* 다할 때가 다가올수록 마음이 쓰인다 */ need = e ? cl(1 - (e.until - m.t) / EARLY, 0, 1) : 1;
       if (!need || (!T.alive(m, h) && !source(m, h)) || (fuel(m) < 0 && !logs(m, x).length)) return;
-      x.add('불씨', worth(m, x) - X.cost(m, x.far(h.p), x.dark), () => step(m, { h: h.i }, x), { h: h.i }, h.p);
+      x.add('불씨', worth(m, x) * need - X.cost(m, x.far(h.p), x.dark), () => step(m, { h: h.i }, x), { h: h.i }, h.p);
     },
     worth: (m, aim, x) => (aim ? worth(m, x) + 2 : 0),
     next: (m, aim, did) => {
@@ -96,4 +96,3 @@ export const make = (C, M, W, X) => {
     },
   };
 };
-void cl;

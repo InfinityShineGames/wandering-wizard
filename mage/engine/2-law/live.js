@@ -1,7 +1,7 @@
 // 몸이 산다. 60초마다 허기 · 목마름 · 졸림 · 때가 흐르고, 먹은 것이 삭고, 누워 쉬다 졸리면 잠든다. 추위와 젖음은 chill 과 wet 이 센다
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
-  read: ['things.at', 'things.pose', 'things.gut', 'things.kg', 'bodies.all', 'time.now', 'sky.light', 'from.covers'],
+  read: ['things.at', 'things.pose', 'things.gut', 'things.kg', 'bodies.all', 'time.now', 'from.see'],
   submit: ['things.lose', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
 };
 import { drift, clock, wakes, dozes, shine } from '../0-kernel/sleep.js';
@@ -11,7 +11,7 @@ const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 // 못 견디게 된 만큼. 18까지는 아무렇지 않다. 지금 엔진의 식
 const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82));
 export const make = (read, submit, truth) => {
-  const { things, bodies, time, sky, from } = read;
+  const { things, bodies, time, from } = read;
   return {
     run: (T) => {
       const m = T / 60,
@@ -49,7 +49,7 @@ export const make = (read, submit, truth) => {
         ops.push(['bodies.need', b.k, d]);
         /* 감은 눈에는 빛이 안 든다 */ if (!sl) {
           const p = things.at(b.k, t).p;
-          ops.push(['bodies.sun', b.k, shine(b.sun, h, sky.light(t) * (1 - 0.8 * from.covers([p[0], p[1] + 1.2, p[2]])), m)]);
+          ops.push(['bodies.sun', b.k, shine(b.sun, h, from.see.lit([p[0], p[1] + 1.4, p[2]], t), m)]);
         }
         const ill = (g.hunger > 93 ? 0.03 : 0) + (g.thirst > 93 ? 0.05 : 0) + (g.sleepy > 98 ? 0.08 : 0),
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - 0.6 * press(g.thirst) - 0.45 * press(g.hunger) - 0.3 * press(g.cold)) : 0;
