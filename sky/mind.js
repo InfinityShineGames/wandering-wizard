@@ -1294,7 +1294,7 @@ export const spark = (me, c, at0, b, x, from = me.at) => {
   if (F && can && more < 40)
     return { more: 0, pre: [...(from === F ? [] : [go(F)]), { a: '잇기', how: '얹음', x, hot: 1 }], s: [put], m: 5 + more, end: F };
   if (!x || !isFuel(x)) return null;
-  return { more: 1, pre: [], s: [{ a: '힘', with: x, on: x, dir: [0, 0, 1], size: 1, b }], m: 14 };
+  return { more: 1, pre: [], s: [{ a: '힘', with: x, on: x, dir: [0, 0, 1], size: 1, hot: 1, b }], m: 14 };
 };
 // 그 성질이 듣는 자리들: 그 물건이 있는 곳, 불이 넉넉히 센 곳, 받칠 것이 단단하고 판판한 곳, 걸쳐 말릴 데, 어디서나 되면 드는 것이 있는 곳
 function sites(me, w, c) {
@@ -1340,10 +1340,16 @@ function sites(me, w, c) {
       q = (L) => works(w.push, a, { L, hot: w.push.hot?.[0] ?? 20, wet: 0 }),
       soil = q([]),
       V = by((s) => P[s] || s === home).map((s) => [s, wide(s) ? q(beside0(s)) : 0]),
-      top = Math.max(soil, ...V.map((o) => o[1]));
+      top = Math.max(soil, ...V.map((o) => o[1])),
+      /* 드는 것과 쥘 것이 있는 데에서 가까운 곳부터 */ T = prized(me, called(w.push)),
+      y = Object.keys(w.need)[0],
+      A = [bel(me, home, y) >= 1 ? home : source(me, y), T && Object.keys(me.mem.stock).find((s) => spot(me, s) && bel(me, s, T) >= 1)].filter(
+        Boolean,
+      ),
+      way = (s) => A.reduce((n, k) => n + (k === s ? 0 : c.span(k, s)), 0);
     if (soil < top * 0.9)
       return V.filter((o) => o[1] >= top * 0.9)
-        .sort((m, n) => c.dist(m[0]) - c.dist(n[0]))
+        .sort((m, n) => way(m[0]) - way(n[0]))
         .slice(0, 4)
         .map(([ref]) => ({ ref }));
   } else if (waits(r)) {

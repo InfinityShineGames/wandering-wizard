@@ -4,8 +4,8 @@ const RUN = `
 const land = process.argv[1], days = +process.argv[2], hide = process.argv[3] === '1'; globalThis.LAND = land;
 const names = new Map(), back = new Map(); let n = 0; const raw = await import(process.argv[4] + 'sky/lands/' + land + '.js'); const FOLK = new Set(raw.PEOPLE.filter(Boolean).map((p) => p.name));
 const see = (k) => { if (!k || names.has(k) || FOLK.has(k)) return; const v = 'ㅋ' + (n * 7919 % 100003).toString(36) + 'ㅎ' + n++; names.set(k, v); back.set(v, k); };
-for (const x in raw.STUFF) see(x); see(raw.SPOIL); for (const s in raw.SPOTS) see(s.slice(2)); for (const f in raw.FORCE) see(f); for (const k in raw.THING) see(raw.THING[k]); for (const r of raw.TURNS) { see(r.as); see(r.name); see(r.out); } for (const p of raw.PEOPLE) for (const k in p?.sk ?? {}) see(k);
-const KEEP = new Set(['열', '절로', '빛남']); for (const k of KEEP) names.delete(k);
+for (const x in raw.STUFF) see(x); see(raw.SPOIL); for (const s in raw.SPOTS) see(s.slice(2)); for (const k in raw.THING) see(raw.THING[k]); for (const r of raw.TURNS) { see(r.as); see(r.name); see(r.out); } for (const p of raw.PEOPLE) for (const k in p?.sk ?? {}) see(k);
+const KEEP = new Set(['빛남']); for (const k of KEEP) names.delete(k);
 const word = (s) => names.get(s) ?? (s.startsWith('s:') && names.has(s.slice(2)) ? 's:' + names.get(s.slice(2)) : s);
 const FIX = new Set(['see', 'use', 't', 'name', 'f', 'h', 'gate', 'lost']);
 const cover = (v, key) => { if (key === 'name' && typeof v === 'string') return word(v); if (typeof v === 'string') return word(v); if (Array.isArray(v)) return v.map((q) => cover(q)); if (v && typeof v === 'object' && Object.getPrototypeOf(v) !== null && Object.getPrototypeOf(v) !== Object.prototype) return v; if (v && typeof v === 'object') { const o = {}; for (const k in v) o[['see', 'use', 't'].includes(key) ? k : word(k)] = ['see', 'use', 't'].includes(k) ? v[k] : cover(v[k], k); return o; } return v; };

@@ -61,7 +61,7 @@ export const thing = (ref) => (there(ref) ? named0(ref) : null),
 // ---- 받치는 것과 곁에 선 것. 모루도 맷돌도 탁자도 여기서는 「이만큼 단단하고 이만큼 넓은 것」이다
 const plate = (o) => ({
     hard: o.made.mat.hard,
-    area: o.r !== undefined ? 3.14 * o.r * o.r : 4 * o.w * o.d,
+    area: o.made.flat ?? (o.r !== undefined ? 3.14 * o.r * o.r : 4 * o.w * o.d),
     run: o.made.run && { ...o.made.run, hard: o.made.mat.hard, run: 1, sail: o.made.sail },
     air: o.made.air,
   }),
@@ -161,7 +161,7 @@ export const best = (r) => {
     P = [[], ...Object.keys(WORK).map((s) => beside0(s))].filter((L, i) => !i || L.length),
     hot = r.hot?.[0] ?? 20;
   for (const x of [null, ...Object.keys(X)])
-    if (x === null || (!X[x].h && !r.of?.[x] && !X[x].bit))
+    if (x === null || (!X[x].h && !r.of?.[x] && !r.to?.[x] && !X[x].bit))
       for (const L of P) {
         const v = works(r, { x, dir, size: 1, S: ADULT }, { L, hot, wet: 0 });
         if (v > b.v * 1.001) b = { x, v };

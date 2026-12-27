@@ -246,7 +246,7 @@ export class World {
         (me.tried ??= {})[w.name] = 1;
         if (w.push) M.versed(me, w.push);
       }
-    for (const [r] of BURNS) if (me.mem.place[r]) (me.mem.fire ??= {})[r] = { t: this.t - 600, until: this.t + DAY };
+    for (const [r] of BURNS) if (me.mem.place[r]) (me.mem.fire ??= {})[r] = { t: this.t - 600, until: this.t + 30 * DAY };
     for (const r in this.ember) if (r === me.home || me.mem.place[r]) (me.mem.fire ??= {})[r] = { t: this.t - 600, until: this.ember[r] - coal(r) };
     for (const s of Object.keys(me.mem.place)) if (hearth(s)) M.eased(me, '추움', '@' + s, 34);
     if (HOMES[me.home]) {
@@ -828,7 +828,7 @@ export class World {
         (me.mem.fire ??= {})[r] = { t, until: t + (f.h.fire ?? 0) };
     }
     /* 켜 둔 초가 있는 데서는 언제든 불을 얻는다 */ for (const [r, x] of BURNS)
-      if (me.at === r && this.has(r, x) >= 1) (me.mem.fire ??= {})[r] = { t, until: t + DAY };
+      if (me.at === r && this.has(r, x) >= 1) (me.mem.fire ??= {})[r] = { t, until: t + 30 * DAY }; /* 늘 켜 두는 데인 줄 안다 */
     const in1 = this.nook(me),
       at = HOMES[in1] ? in1 : null;
     if (at && this.sky === '비') {
