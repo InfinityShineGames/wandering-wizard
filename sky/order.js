@@ -347,7 +347,7 @@ function covered(E, w) {
       act: () => any(G.low.filter((o) => o.y > o.b + EVEN && !taken(E, o.at)).map((o) => low(E, o, o.to, id))) ?? { s: [{ a: '쉬기', n: 2 }] },
     },
     side = {
-      ok: () => at() && far({ x: at()[0], z: at()[1] }, G.at) < 3,
+      ok: () => far({ x: at()[0], z: at()[1] }, G.at) < 3 && (!held() || hollow.ok()) /* 업은 채로는 땅을 파지 않는다 */,
       first: () => [lift, E.near(G.side, null, 0.6)],
       act: () => steps(put(id, 1, { xz: G.side })),
     },

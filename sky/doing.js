@@ -96,7 +96,7 @@ export const Doing = {
     }
     if (g.k) this.regards(me, g.k);
     if (g.dry) this.puddles(me, g.dry);
-    if (g.who) this.pits(me, g.who);
+    if (g.who) this.resting(me, g.who);
     const r = order(me, g, c, M.handsOf(me, c));
     if (!r && g.k) this.deemed(me, g.k);
     if (!r || r.no) {

@@ -392,7 +392,7 @@ export const Hurt = {
     (me.mem.body ??= {})[q.id] = [r3(q.x), r3(q.z), this.t];
   },
   // 주검이 그대로 있는 것을 아는 사람은 어디를 얼마나 낮추고 어디로 도로 메울지 땅에 그려 본다. 남이 벌써 낮추고 있으면 거기를 함께 한다
-  pits(me, w) {
+  resting(me, w) {
     const q = this.p[w],
       S = this.sea,
       L = (me.mem.pit ??= {});

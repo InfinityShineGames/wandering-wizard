@@ -1128,7 +1128,7 @@ export const Span = {
     for (const L of [me.mem.pic, me.mem.site]) for (const k in L ?? {}) if (!me.mem.irk?.[k]) delete L[k];
     if (this.sea) {
       this.courses8(me);
-      for (const w in me.mem.body ?? {}) this.pits(me, +w);
+      for (const w in me.mem.body ?? {}) this.resting(me, +w);
     }
   },
   // 남이 벌여 놓은 일이면 그 사람 그림을 듣고 따른다. 그 그림이 무너질 줄 아는 사람은 말해 준다
