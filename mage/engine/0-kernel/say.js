@@ -31,8 +31,10 @@ export const swap = (c, f) => {
   }
   return o;
 };
-// 말하는 데 드는 초. 한 초에 세 마디. 잠정
-export const secs = (c) => Math.max(1, Math.ceil(JSON.stringify(c ?? '').split(/[,:]/).length / 3));
+// 내용에 든 값의 수. 칸의 이름은 말이 아니다
+const leaves = (c) => (c === undefined || c === null ? 1 : typeof c === 'object' ? Object.values(c).reduce((n, v) => n + leaves(v), 0) : 1);
+// 말하는 데 드는 초. 한 초에 세 마디. 잠정. 입의 진행(3-run/clock)과 언제 대꾸를 기다릴지 세는 마음이 함께 쓴다
+export const secs = (c) => Math.max(1, Math.ceil(leaves(c) / 3));
 // 이만한 거리(m)의 사람에게 알아듣게 닿으려면 얼마나 크게 말해야 하나. 두 배 멀어지면 네 배로 여려진다
 // 소리의 식은 듣는 법칙(sense/ears)과 말하는 마음이 함께 쓴다. 8m쯤에서 반이다. 1은 바로 곁의 외침
 export const FADE = 60,

@@ -49,7 +49,7 @@ export const make = (read, submit, truth, known) => {
       if (g.to.worn) {
         const q = whom(g, who, 'worn');
         if (!q || !bodies.of(q) || !mine(x, who) || !wears(x.k)) return false;
-        submit([['things.move', x.k, 1, x.o.at, { worn: q }], ...(q === who ? [] : [['bodies.feel', q, { what: 'touch' }]])], who);
+        submit([['things.let', x.k, who, { worn: q }, 1], ...(q === who ? [] : [['bodies.feel', q, { what: 'touch' }]])], who);
         return;
       }
       /* 등에서 내려 바닥에 눕히거나 놓는다 */ if (g.to.p) {
@@ -63,7 +63,7 @@ export const make = (read, submit, truth, known) => {
       const load = things.back(who).reduce((s, o) => s + things.load(o.k), 0),
         b = bodies.of(x.k);
       /* 걷는 사람과 남이 쥔 것은 못 진다 */ if (x.k === who || x.o.at.way || (x.o.at.hand && !mine(x, who)) || x.o.at.back !== undefined || load + things.load(x.k) * (x.n / x.o.n) > BACK * bodies.of(who).strong) return false;
-      submit([['things.move', x.k, x.n, x.o.at, { back: who }], ...(b ? [['bodies.feel', x.k, { what: 'touch', up: 1 }]] : [])], who);
+      submit([mine(x, who) ? ['things.let', x.k, who, { back: who }, x.n] : ['things.move', x.k, x.n, x.o.at, { back: who }], ...(b ? [['bodies.feel', x.k, { what: 'touch', up: 1 }]] : [])], who);
     },
   };
 };

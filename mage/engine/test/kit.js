@@ -14,10 +14,10 @@ export const kinds = {
   함: { mat: '나무', holds: 60, parts: block([0, 0.2, 0], [0.3, 0.2, 0.2], { fill: 0.2 }) },
   물: { mat: '물', flows: 1 },
   저고리: { mat: '천', use: ['입는다'], parts: block([0, 0.02, 0], [0.2, 0.02, 0.15]) },
-  자루: { mat: '날것', parts: block([0, 0.2, 0], [0.2, 0.2, 0.2]) },
+  자루: { mat: '천', parts: block([0, 0.2, 0], [0.2, 0.2, 0.2], { fill: 0.3 }) },
   사람: { mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] },
 };
-export const mats = { 나무: { dens: 560, sip: 0.35 }, 날것: { dens: 600 }, 물: { dens: 1000 }, 살: { dens: 1000, sip: 0.05 }, 천: { dens: 300, sip: 1 } };
+export const mats = { 나무: { dens: 560, sip: 0.35, hard: 3e7 }, 날것: { dens: 600, hard: 2e5 }, 물: { dens: 1000, hard: 200 }, 살: { dens: 1000, sip: 0.05, hard: 3e5 }, 천: { dens: 300, sip: 1, hard: 2e7 } };
 export const land = (first = [], ground = {}, more = {}) => {
   const N = 32,
     C = 0.5,

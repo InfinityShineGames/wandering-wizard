@@ -8,6 +8,7 @@ import * as pose from '../2-law/pose.js';
 import * as rest from '../2-law/rest.js';
 import * as live from '../2-law/live.js';
 import * as fall from '../2-law/fall.js';
+import * as slack from '../2-law/slack.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
 import * as give from '../2-law/give.js';
@@ -58,6 +59,7 @@ export const SLOW = [
 ];
 // 무엇이 바뀌면 불리는 것. needs.on 에 적힌 것이 바뀐 초에
 export const REACT = [
+  ['slack', slack],
   ['fall', fall],
   // 말과 사이:
   ['deed', deed],

@@ -17,6 +17,7 @@ export const make = () => {
       all: () => [...M.values()],
       get: (i) => M.get(i) ?? null,
     },
+    /* 새 번호를 받는 것 */ fresh: ['tie'],
     can: { tie: (j) => j.a > 0 && j.a !== j.b, untie: (i) => M.has(i), turn: (i) => M.has(i) },
     do: {
       tie: (j, i) => {

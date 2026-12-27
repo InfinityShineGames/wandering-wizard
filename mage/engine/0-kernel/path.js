@@ -25,7 +25,7 @@ export const midOf = (m, c) => {
   return [((c % m.N) + 0.5) * m.C - o, (Math.floor(c / m.N) + 0.5) * m.C - o];
 };
 // 그 칸에서 디딜 수 있는 높이들
-export const floorsOf = (m, c) => (m.wall[c] === 0 ? [m.h[c]] : m.wall[c] === 1 ? NONE : several(m, c));
+export const floorsOf = (m, c) => (m.wall[c] === 0 ? [m.h[c]] : m.wall[c] === 2 ? several(m, c) : NONE); /* 땅 밖의 칸에는 디딜 데가 없다 */
 // 면이 여럿인 칸의 높이들. 고친 지도는 고친 칸만 갖고 나머지는 앞 지도에서 읽는다
 const several = (m, c) => {
   for (let o = m; o; o = o.base?.m) if (o.more.has(c)) return o.more.get(c);
@@ -89,8 +89,23 @@ export function line(m, a, b, visit) {
     }
     if (visit(i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i, s) === false) return false;
   }
-  return true;
+  /* 끝점이 칸의 경계에 딱 놓이면 그 점은 다음 칸의 것이다 */ const c = cellOf(m, b[0], b[2]);
+  return c === (i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i) || visit(c, 1) !== false;
 }
+// 이 길에서 아직 안 지난 점들. p 가 있는 토막의 끝부터다. 비켜설 때와 막힌 데를 적을 때 함께 쓴다
+const OFF = 0.6; /* 길에서 이만큼 벗어나도 그 토막에 있는 것으로 본다(m) */
+export const ahead = (P, p) => {
+  let n = 0;
+  for (let i = 1; i < P.length; i++) {
+    const x = P[i][0] - P[i - 1][0],
+      z = P[i][2] - P[i - 1][2],
+      s = Math.max(0, Math.min(1, ((p[0] - P[i - 1][0]) * x + (p[2] - P[i - 1][2]) * z) / (x * x + z * z || 1))),
+      a = P[i - 1][0] + x * s - p[0],
+      b = P[i - 1][2] + z * s - p[2];
+    if (a * a + b * b < OFF * OFF) n = i;
+  }
+  return P.slice(n);
+};
 // 두 점 사이가 곧게 트였나. 트였으면 닿았을 때의 높이, 아니면 null. 제 자리를 어림으로 아는 만큼(1cm) 양옆으로도 트여야 한다
 const SURE = 0.01;
 export function straight(m, a, b) {

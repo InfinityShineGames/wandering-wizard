@@ -3,12 +3,11 @@ import { whole, flow, room, sum } from '../0-kernel/share.js';
 import { overlap } from '../0-kernel/shape.js';
 import { lawOf } from './laws.js';
 import { make as walker } from './walk.js';
+import { secs } from '../0-kernel/say.js';
 import { reaches } from '../2-law/sense/ears.js';
 // 저절로 되는 느린 것의 간격 · 아무 일이 없어도 둘러보는 간격(초)
-// · 한 초에 하는 말마디
 const SLOW = 60,
-  ROUND = 240,
-  WORDS = 3;
+  ROUND = 240;
 export const make = (W, minds, { strict } = {}) => {
   const { own, acts, slow, react: on, sense, sub, from } = W,
     lands = on.find((L) => L.land),
@@ -136,7 +135,7 @@ export const make = (W, minds, { strict } = {}) => {
       }
       if (P.length) {
         const f = sum(P.map((w) => w.f));
-        for (const w of P) w.e.got.push({ on, f });
+        /* 옮기는 제출은 그 가운데 하나만 낸다 */ P.forEach((w, i) => w.e.got.push({ on, f, ...(i ? {} : { lead: 1 }) }));
       }
     }
     // 하는 동안 읽는 것은 모두 그 초 앞의 세계다. 낸 것은 한꺼번에 받는다
@@ -145,9 +144,14 @@ export const make = (W, minds, { strict } = {}) => {
       const h = e.h;
       if (e.L.feet) continue;
       if (e.mid || e.cut) e.rest = e.L.sofar?.(h.act, e.k, e.got);
-      else e.no = e.L.done(h.act, e.k, e.got) === false;
+      else {
+        const r = e.L.done(h.act, e.k, e.got);
+        e.no = r === false;
+        /* 이어지는 몸짓은 남은 만큼을 돌려준다 */ if (r?.do) e.rest = r;
+      }
     }
-    sub.settle();
+    /* 같은 초의 다른 이에게 밀려 안 된 것도 안 된 것이다 */ const late = sub.settle();
+    for (const e of E) if (late.has(e.k)) e.no = true;
     for (const e of E) {
       const h = e.h;
       if (e.mid) {
@@ -171,12 +175,14 @@ export const make = (W, minds, { strict } = {}) => {
         if (d < -1e-6) left.push({ like, n: round(-d) });
       }
       const p = T.at(e.k, t).p;
-      tell.note(e.k, { i: h.i, ...(h.tag ? { tag: h.tag } : {}), act: h.list[h.i].act, do: h.act.do, ...(h.act.how ? { how: h.act.how } : {}), sec: t - h.from, moved: round(Math.sqrt((p[0] - h.p0[0]) * (p[0] - h.p0[0]) + (p[2] - h.p0[2]) * (p[2] - h.p0[2]))), at: p.map(round), got, left, ...(e.cut || e.broke ? { cut: 1 } : {}), ...(e.no ? { no: 1 } : {}) });
+      tell.note(e.k, { i: h.i, ...(h.tag ? { tag: h.tag } : {}), act: h.list[h.i].act, do: h.act.do, ...(h.act.how ? { how: h.act.how } : {}), sec: t - h.from, moved: round(Math.sqrt((p[0] - h.p0[0]) * (p[0] - h.p0[0]) + (p[2] - h.p0[2]) * (p[2] - h.p0[2]))), at: p.map(round), got, left, ...(amount(h.list[h.i].act, e.rest) ?? {}), ...(e.cut || e.broke ? { cut: 1 } : {}), ...(e.no ? { no: 1 } : {}) });
       e.short = e.broke || e.no || short(h.act, p);
     }
     return E;
   };
   const round = (v) => Math.round(v * 1000) / 1000;
+  // 양이 있는 이어지는 몸짓이 그동안 한 만큼
+  const amount = (g, rest) => (rest?.n === undefined ? null : { n: round((g.n ?? 1) - rest.n) });
   // 길의 끝에 못 닿았나. 손과 자세의 일이 안 된 것은 법칙이 알려 준다
   const short = (g, p) => {
     const q = g.path?.at(-1);
@@ -232,7 +238,6 @@ export const make = (W, minds, { strict } = {}) => {
     const t = now(),
       was = B.of(k).mouth;
     if (was) utter(k, was, 1);
-    const words = JSON.stringify(say.c ?? '').split(/[,:]/).length;
     let to = say.to;
     if (to?.p) {
       /* 그 점에 있는 그 얼굴 */ const L = B.all().filter((b) => b.k !== k && b.alive && (to.face === undefined || b.face === to.face));
@@ -242,7 +247,7 @@ export const make = (W, minds, { strict } = {}) => {
       };
       to = L.filter((b) => d(b) < 9).sort((a, b) => d(a) - d(b))[0]?.k ?? 'all';
     }
-    tell.speak(k, { to: to ?? 'all', loud: say.loud ?? 0.3, c: say.c, from: t, end: t + Math.max(1, Math.ceil(words / WORDS)) });
+    tell.speak(k, { to: to ?? 'all', loud: say.loud ?? 0.3, c: say.c, from: t, end: t + secs(say.c) });
   };
   const utter = (k, m, cut) => {
     const p = T.at(k, now()).p;
@@ -331,6 +336,7 @@ export const make = (W, minds, { strict } = {}) => {
     // sec 초를 살린다
     run: (sec) => {
       const end = now() + sec;
+      /* 그사이 벤치가 바꾼 것이 부르는 법칙부터 */ react();
       for (;;) {
         const n = next();
         if (n > end) break;
