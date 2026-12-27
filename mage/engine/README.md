@@ -39,6 +39,19 @@
 
 `{ i, a: k, pa, b: k 또는 0, pb, by: { k 끈, turns } | { glue } | { fit: 1 }, firm 0~1 }`. `pa` `pb`는 그 물건 안의 점(땅이면 세계의 점).
 
+### 힘과 이어짐
+
+- **하중**(`0-kernel/strain.js`, 순수 함수라 마음도 제가 믿는 물건으로 부를 수 있다): `balance(P, L) → { f, m, r, off, moves, lean }`. `P` 조각 `[{ c 무게중심, kg, push: [[점, 힘 N], …], fix }]`, `L` 붙든 데 `[{ a 몇째, b 몇째나 -1(땅), p 점, kind }]`: `lean` 닿음 `{ n b가 a를 미는 쪽, mu, part }` · `tie` 이음 `{ cap N, r }` · `root` 박힘 `{ cap: { up, down, turn }, r 깊이 }`. `r`이 1을 넘은 데가 풀리고, `moves`가 1인 조각은 가만히 있을 수 없다. 하나가 휘는 것은 `bends(막대나 판, [[점, 힘], …]) → { r, s 가장 버거운 데, sag }`. 박힌 힘은 `rooted`, 바람과 물은 `drag`. 마음은 겉으로 보이는 모양과 겪어 배운 `cap` `hold`만 넣는다. 묻힌 깊이와 `firm`은 지각이 주지 않는다.
+- 법칙이 참 물건으로 같은 것을 셀 때: `from.group(번호들)` `from.frame(번호들, { push })`가 `P` `L`을 만든다.
+- **부딪힘** `['blows.put', { on, p, dir, J, P N·s, hard Pa, by?, with?, edge?, part?, fell? }]`. 받침(`strain`)과 다침(`harm`)이 그 초에 읽고 비운다. 무엇이 때렸든 여기에 넣으면 된다.
+- **굳은 것이 움직일 때** `at: { way, from, v, end, q, falls: 1, go: { v, w, wind?, root? } }`. 초마다 `fall.land`가 굳은 몸의 계산을 1초 돌린다. 손을 떠나 던져지는 것도 같다.
+- **가리킴의 `at`**: 손을 댈 데가 물건의 자리와 다를 때 `{ p, like, at: [x, y, z] }`(들보의 끝, 말뚝의 머리). 긴 것을 쥐면 쥔 데가 `at.g`에 남는다. 차례에 `till: { give: 1 }`이 있는 쥐기는 남이 거들어 들릴 때까지 붙들고 있다.
+- **감기** `to: { p, like?, and? }` 저 점에서 맞닿은 둘. **붙이기** `to: { p }`. **떼기** `what`은 끈이나 이어진 조각, `with: { hand }` 연장.
+- **받은 일** `s.work`(J): `cut:<조각>:<가운데에서 잰 m>`(다 차면 `sever`가 가른다) · `split` 결 따라 · `press` 내리누름 · `rub` 문지름. 무엇이 되는지는 만들기 묶음이 짓는다.
+- **겉에 보이는 이어짐**(`look`): `winds` 감긴 횟수 · `cut` 벤 자국 · `sags` 휜 만큼 · `sways` 바람에 흔들림 · `stuck`. **느낌**: `press` 눌림 · `stuck` 매여 있음 · `loose` 안 붙음 · `gives` 먹히는 몫 · `pull` `push` `hit` `heavy`.
+- **물과 바람**: 매이거나 박힌 것이 버티는지는 `strain`이 60초마다 센다(물은 `ground.run(x, z)`, 바람은 `sky.wind()` `sky.blows()`). 매이지 않은 것이 뜨고 떠내려가는 것은 `drift`, 가벼운 천이 날리는 것은 `blow`다. 떨어지던 것이 뜨는 것이면 물낯에서 멎는다(`from.float`).
+- **힘의 갈림**(`3-run/laws.js`의 `lawOf`): 맨손으로 함께 쥔 것에 걸면 `tug`, 얼굴을 가리키면 `hit`, 끝에 손을 펴면(`let`) 던지기, 나머지는 `force`.
+
 ### 몸짓 · 차례 · 가리킴
 
 ```js

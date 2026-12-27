@@ -1,6 +1,6 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
 import { cellOf, midOf, floorsOf, stepOn, line } from '../0-kernel/path.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'ground.level', 'ground.water'], submit: ['things.move', 'things.shape'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'ground.level', 'ground.water'], submit: ['things.move', 'things.shape'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
@@ -120,6 +120,7 @@ export const make = (read, submit) => {
         up = things.pose(who),
         o = things.of(who).at;
       /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다 */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls) return 0;
+      /* 쥔 것이 무엇에 묶여 있으면 놓기 전에는 못 간다 */ if (things.held(who).some((x) => from.tied(x.k)) || from.burden(who) > from.lift(who)) return 0;
       const { W } = trace(p, f.path, who),
         ops = [];
       if (W.length < 2) return 0;
@@ -130,12 +131,13 @@ export const make = (read, submit) => {
       return 1;
     },
     // 이 초만 다르게 간다: 남의 몸에 닿아 미끄러지거나 선다. p 닿은 데 [x, y, z]
-    slip: (who, p) => {
+    // keep 이면 보던 쪽을 그대로 본다: 제 발로 가는 것이 아니다
+    slip: (who, p, keep) => {
       const t = time.now(),
         w = things.at(who, t),
         d = Math.sqrt((p[0] - w.p[0]) * (p[0] - w.p[0]) + (p[1] - w.p[1]) * (p[1] - w.p[1]) + (p[2] - w.p[2]) * (p[2] - w.p[2]));
       if (d < 1e-3) return stand(who, t);
-      submit([['things.move', who, 1, things.of(who).at, { way: [w.p, p], from: t, v: d, end: t + 1 }]], who);
+      submit([['things.move', who, 1, things.of(who).at, { way: [w.p, p], from: t, v: d, end: t + 1, ...(keep ? { q: w.q } : {}) }]], who);
     },
     // 높이 y 에서 a 에서 b 로 가면 { f 벽과 땅 때문에 갈 수 있는 몫, y 닿은 데의 높이 }
     along: (a, b, y) => {

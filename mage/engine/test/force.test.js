@@ -1,0 +1,169 @@
+// 힘을 주고, 함께 들고, 던지고, 파는 장면. 까닭을 뒤집은 짝을 함께 둔다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { world, man, go, grip, rest, drop, lay, force, pose } from './kit.js';
+import { more } from './tools.js';
+const D = [0, -1, 0],
+  near = (p, q, d = 0.05) => p.every((v, i) => Math.abs(v - q[i]) < d),
+  one = (w, kind) => w.T.all().find((o) => o.kind === kind),
+  at = (w, kind) => w.T.at(one(w, kind).k, w.own.time.read.now()).p,
+  felt = (w, k) => (w.log[k] ?? []).flatMap((v) => v.felt ?? []),
+  end = (p, x) => [p[0] + x, p[1], p[2]];
+const TILL = { till: { give: 1 } };
+// 들보 하나를 저마다 제 자리에서 쥔다. till 이라 모자라면 붙들고 기다린다
+const take = (x, kind, r) => ({ act: { do: 'join', how: 'grip', what: { p: [0, 0, 0.5], like: kind, at: [x, 2 * r, 0.5] }, n: 1 }, ...TILL, for: 60 });
+const three = ({ plans, kind = '들보', r = 0.12, order = [1, 2, 3], salt, saved, x = {} }) => {
+  const P = { 1: man(1, [-1.8, 0, 0], x[1]), 2: man(2, [0, 0, 0], x[2]), 3: man(3, [1.8, 0, 0], x[3]) };
+  return world(order.map((k) => P[k]), [{ kind, at: { p: [0, 0, 0.5] } }], plans, { more, salt, saved });
+};
+const carry = (to, kind, r, last = []) => Object.fromEntries([1, 2, 3].map((k) => [k, [[take([-1.8, 0, 1.8][k - 1], kind, r), rest(3), go([[-1.8, 0, 1.8][k - 1], 0, to[k - 1]]), ...last]]]));
+test('혼자 못 드는 들보는 붙들고 있다가, 힘이 다 모인 초에 함께 들린다', () => {
+  const plans = carry([4, 4, 4], '들보', 0.12);
+  plans[2] = [[rest(5), ...plans[2][0]]];
+  const w = three({ plans });
+  w.run(4);
+  ok.ok(one(w, '들보').at.p, '둘이 80kg까지 드는데 101kg이다');
+  w.run(4);
+  ok.equal(one(w, '들보').at.hand.length, 3);
+  w.run(20);
+  ok.ok(near(at(w, '들보'), [0, at(w, '들보')[1], 4.4], 0.15), '셋과 함께 갔다 ' + at(w, '들보'));
+  /* 짝: 셋째가 여린 아이면 끝내 안 들리고 무거운 줄 느낀다 */ const c = three({ plans, x: { 2: { tall: 1.1, kg: 18, strong: 3, age: 6 } } });
+  c.run(100);
+  ok.ok(one(c, '들보').at.p && felt(c, 1).some((f) => f.what === 'heavy'));
+});
+test('13-3 셋이 들보를 들고 가다 둘이 다른 쪽으로 가면 하나가 끌려간다. 사람의 차례와 번호를 바꿔도 같다', () => {
+  const S = new Set(),
+    R = [];
+  for (const [order, salt] of [
+    [[1, 2, 3], 0],
+    [[3, 1, 2], 1],
+    [[2, 3, 1], 7],
+  ]) {
+    const w = three({ plans: carry([6, 6, -6], '들보', 0.12), order, salt });
+    w.run(16);
+    R.push(w);
+    S.add(JSON.stringify([1, 2, 3].map((k) => w.at(k)).concat([at(w, '들보')])));
+  }
+  ok.equal(S.size, 1, [...S].join('\n'));
+  const w = R[0];
+  ok.ok(w.at(3)[2] > -0.8, '셋째는 제 쪽으로 못 갔다 ' + w.at(3));
+  ok.ok(w.at(1)[2] > 2 && at(w, '들보')[2] > 1, '들보는 둘의 쪽으로 갔다');
+  ok.ok(felt(w, 3).some((f) => f.what === 'pull' && f.dir[1] > 0.5), '끌리는 쪽을 느낀다');
+  /* 짝: 하나가 둘보다 세면 거꾸로다 */ const s = three({ plans: carry([6, 6, -6], '들보', 0.12), x: { 3: { strong: 48 } } });
+  s.run(16);
+  ok.ok(at(s, '들보')[2] < 0.2, at(s, '들보').join());
+});
+test('13-3 하나가 손을 놓았을 때 남은 둘이 버티면 들려 있고, 못 버티면 그 초에 떨어져 밑에 있던 사람이 다친다', () => {
+  const run = (kind, r) => {
+    const plans = carry([0, 0, 0], kind, r);
+    for (const k of [1, 2, 3]) plans[k] = [[plans[k][0][0], ...(k === 2 ? [rest(20), drop(0)] : []), rest(1000)]];
+    const P = [man(1, [-1.8, 0, 0]), man(2, [0, 0, 0]), man(3, [1.8, 0, 0]), man(4, [0.9, 0, 0.5], { body: { hunger: 0, thirst: 0, tired: 0, sleepy: 0, gut: 0 } })];
+    plans[4] = [[rest(3), pose('lie', [0.9, 0, 1.2], [0, 1]), rest(1000)]];
+    const w = world(P, [{ kind, at: { p: [0, 0, 0.5] } }], plans, { more });
+    return w;
+  };
+  const a = run('들보', 0.12);
+  a.run(15);
+  ok.equal(one(a, '들보').at.hand?.length, 3);
+  a.run(15);
+  ok.ok(!one(a, '들보').at.hand && at(a, '들보')[1] < 0.4, '101kg을 둘이 못 든다');
+  ok.ok(felt(a, 4).some((f) => f.what === 'hit') && Object.keys(a.own.bodies.read.of(a.k(4)).wounds).length, JSON.stringify([felt(a, 4), at(a, '들보')]));
+  ok.ok(felt(a, 1).some((f) => f.what === 'heavy'));
+  const b = run('서까래', 0.07);
+  b.run(30);
+  ok.deepEqual(one(b, '서까래').at.hand.length, 2, '34kg은 둘이 든다');
+  ok.ok(!felt(b, 4).some((f) => f.what === 'hit'));
+});
+// 베기
+const LOG = { p: [0, 0.06, 0.5], like: '장대', at: [0, 0.14, 0.5] },
+  chop = force(LOG, D, 1, 0, { with: 0, ...TILL });
+const chops = (tools, waits = [], opt) => {
+  const X = [-0.6, 0.6, 1.2],
+    P = [man(1, [-0.4, 0, 0]), man(2, [0.4, 0, 0]), man(3, [0.7, 0, 0.8])].slice(0, tools.length);
+  return world(P, [{ kind: '널', at: { p: [0, 0, 0.5] } }, { kind: '장대', at: { p: [0, 0.06, 0.5] } }, ...tools.map((kind, i) => ({ kind, at: { p: [X[i], 0, 0] } }))], Object.fromEntries(tools.map((kind, i) => [i + 1, [[grip([X[i], 0, 0], kind), ...(waits[i] ? [rest(waits[i])] : []), chop, drop(0), rest(3000)]]])), { more, ...opt });
+};
+const broke = (w, most = 600) => {
+  for (let i = 0; i < most; i++) {
+    w.run(1);
+    if (w.T.all().filter((o) => o.kind === '장대').length > 1) return i + 1;
+  }
+  return Infinity;
+};
+const spent = (w, k) => w.did(k).find((d) => d.do === 'force')?.sec;
+test('13-10 같은 데를 함께 치면 받은 일이 더해져 쌓인다. 늦게 거든 이가 있으면 그만큼 일찍, 모두 같은 초에 끝난다', () => {
+  const kg = (w) => w.T.all().filter((o) => o.kind === '장대').reduce((s, o) => s + w.T.kg(o.k), 0);
+  const a = chops(['도끼']),
+    k0 = kg(a),
+    t1 = broke(a);
+  a.run(3);
+  ok.ok(Math.abs(kg(a) - k0) < 1e-6, '갈라져도 무게는 같다');
+  const b = chops(['도끼', '도끼']),
+    t2 = broke(b);
+  b.run(3);
+  ok.ok(Math.abs(spent(b, 1) - spent(a, 1) / 2) <= 1, `${spent(b, 1)} ${spent(a, 1)}`);
+  ok.equal(spent(b, 1), spent(b, 2));
+  const c = chops(['도끼', '도끼', '도끼'], [0, 0, 60]),
+    t3 = broke(c);
+  c.run(3);
+  ok.ok(Math.abs(spent(c, 1) - (60 + ((spent(b, 1) - 60) * 2) / 3)) <= 2, `${spent(c, 1)}`);
+  ok.ok(t3 < t2 && t2 < t1);
+  /* 짝: 날이 없는 것으로는 안 갈린다 */ ok.equal(broke(chops(['뭉툭'])), Infinity);
+});
+test('베다 만 데는 그대로 남아 다른 사람이 이어 벤다. 가운데에서 저장해 이어도 같다', () => {
+  const a = chops(['도끼', '도끼'], [0, 0]);
+  a.run(80);
+  const cut = one(a, '장대').s.work;
+  ok.ok(Object.keys(cut).some((k) => k.startsWith('cut')), JSON.stringify(cut));
+  const S = a.save(),
+    b = chops(['도끼', '도끼'], [0, 0], { saved: S });
+  a.run(200);
+  b.run(200);
+  ok.equal(JSON.stringify(b.save().own), JSON.stringify(a.save().own));
+});
+test('던진 돌은 날아가 맞은 사람을 다치게 하고, 그 초에 비켜선 사람은 안 맞는다', () => {
+  const run = (moves, size = 1) => {
+    const w = world([man(1, [0, 0, 0]), man(2, [0, 0, 4], { dir: [0, -1] })], [{ kind: '돌멩이', at: { p: [0, 0, 0.4] } }], { 1: [[grip([0, 0, 0.4], '돌멩이'), force({ hand: 0 }, [0, 0.12, 1], size, 1, { let: 1 }), rest(50)]], 2: [[rest(1), ...(moves ? [go([3, 0, 4])] : []), rest(50)]] }, { more });
+    w.run(12);
+    return w;
+  };
+  const a = run(0);
+  ok.ok(felt(a, 2).some((f) => f.what === 'hit' && f.n > 3), JSON.stringify(felt(a, 2)) + at(a, '돌멩이'));
+  ok.ok(!felt(run(1), 2).some((f) => f.what === 'hit'));
+  ok.ok(at(run(1), '돌멩이')[2] > at(run(1, 0.2), '돌멩이')[2] + 0.5, '세게 던지면 멀리 간다');
+});
+test('무거운 함은 세게 밀어야 밀리고, 둘이 밀면 약하게 밀어도 밀린다', () => {
+  const push = (sizes) => {
+    const w = world(sizes.map((_, i) => man(i + 1, [i ? 0.2 : -0.2, 0, -0.5])), [{ kind: '함', at: { p: [0, 0, 0] } }], Object.fromEntries(sizes.map((s, i) => [i + 1, [[force({ p: [0, 0, 0], like: '함', at: [i ? 0.15 : -0.15, 0.2, -0.2] }, [0, 0, 1], s, 5)]]])), { more: { kinds: { 함: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.3, 0.2, 0.2] }], fill: 1 } } } });
+    w.run(12);
+    return at(w, '함')[2];
+  };
+  ok.ok(push([1]) > 0.1, '' + push([1]));
+  ok.ok(Math.abs(push([0.4])) < 0.02);
+  ok.ok(push([0.6, 0.6]) > 0.1);
+});
+test('버그 4: 둘이 한 데를 파고 쌓아도, 쌓던 데를 도로 파도 흙의 합이 같다. 넓은 날이 더 떠낸다', () => {
+  const dig = (tool, size = 1) => {
+    const w = world([man(1, [0, 0, 0]), man(2, [0, 0, 1.6], { dir: [0, -1] })], [{ kind: tool, at: { p: [0.3, 0, 0.2] } }, { kind: tool, at: { p: [0.3, 0, 1.4] } }], { 1: [[grip([0.3, 0, 0.2], tool), force({ p: [0, 0, 0.8] }, [1, -1, 0], size, 200, { with: 0 })]], 2: [[grip([0.3, 0, 1.4], tool), force({ p: [0, 0, 0.8] }, [1, -1, 0], size, 120, { with: 0 }), force({ p: [0.9, 0, 0.9] }, [-1, -1, 0], size, 90, { with: 0 })]] }, { more }),
+      g = w.own.ground.read,
+      kg = g.total() + w.T.total();
+    w.run(230);
+    const H = Array.from({ length: g.N * g.N }, (_, c) => g.dug(c));
+    ok.ok(Math.abs(g.total() + w.T.total() - kg) < 1e-6);
+    ok.ok(Math.abs(H.reduce((s, v) => s + v, 0)) < 1e-9);
+    return H.filter((v) => v < 0).reduce((s, v) => s - v, 0);
+  };
+  const a = dig('삽');
+  ok.ok(a > 0.01, '' + a);
+  ok.ok(dig('돌멩이') < a / 3);
+  ok.ok(dig('삽', 0.4) < a);
+});
+test('말뚝의 머리를 치면 땅에 박힌다. 세게 칠수록 깊다. 보는 사람은 깊이를 모른다(버그 8)', () => {
+  const drive = (size, sec) => {
+    const w = world([man(1, [0, 0, 0]), man(2, [2, 0, 0.6], { dir: [-1, 0] })], [{ kind: '말뚝', at: { p: [0, 0, 0.5] } }, { kind: '망치', at: { p: [0.4, 0, 0] } }], { 1: [[grip([0.4, 0, 0], '망치'), force({ p: [0, 0, 0.5], like: '말뚝', at: [0, 1.2, 0.5] }, D, size, sec, { with: 0 }), rest(9)]], 2: [[rest(1000)]] }, { more });
+    w.run(sec + 3);
+    return w;
+  };
+  const a = -at(drive(1, 60), '말뚝')[1],
+    b = -at(drive(0.4, 60), '말뚝')[1];
+  ok.ok(a > 0.1 && a > b * 1.2, `${a} ${b}`);
+});

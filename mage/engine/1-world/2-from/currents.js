@@ -1,0 +1,48 @@
+// 바람과 흐르는 물이 이것을 미는 힘. 물에 잠긴 데는 물이, 나온 데는 바람이 민다. 바람이 오는 쪽을 무엇이 가리면 잔잔하다
+import { drag } from '../../0-kernel/strain.js';
+const AIR = 1.2,
+  WATER = 1000,
+  /* 바람막이 뒤로 잔잔한 거리(m) · 겉에서 이만큼 떨어진 데에서 바람을 본다(m). 옛 push.js, 잠정 */ LEE = 4.5,
+  OFF = 0.15;
+// stream(x, z) 그 데의 물이 흐르는 빠르기 [vx, vz] m/s. 물 묶음이 땅에 달면 그것을 쓴다
+export const make = ({ things, ground, sky, hold, clear, stream, truth, kinds }) => {
+  // [[점, 힘(N)], …]. v 는 바람의 세기를 바꿔 물을 때
+  return (k, v = sky.wind()) => {
+    const L = [],
+      o = things.of(k),
+      parts = things.form(k).parts,
+      d = sky.blows(),
+      n = Math.sqrt(d[0] * d[0] + d[1] * d[1]) || 1,
+      w = [d[0] / n, 0, d[1] / n];
+    /* 바람도 물도 없으면 셀 것이 없다 */ if (v < 0.05 && !(ground.water(things.at(k, 0).p[0], things.at(k, 0).p[2]) > 0)) return L;
+    for (const b of hold.boxes(k)) {
+      const part = parts[b.i],
+        fill = part.fill ?? kinds[o.kind].fill ?? 1,
+        /* 성긴 것은 바람이 지나간다. 잎은 센 바람에 휘어 넓이가 준다(Mayhead 1973의 0.2 ~ 0.3) */ thick = part.rod ? 1 : Math.min(1, 0.25 + fill),
+        c = ground.cellOf(b.c[0], b.c[2]),
+        pool = c < 0 ? null : ground.pool(c),
+        y0 = ground.y(b.c[0], b.c[2]) ?? 0;
+      if (pool && b.c[1] < pool.top) {
+        const s = stream(b.c[0], b.c[2]);
+        L.push([b.c, drag(b, { rho: WATER, v: [s[0], 0, s[1]], fill })]);
+        continue;
+      }
+      if (v < 0.05 || b.c[1] + b.e[1] < y0) continue;
+      const g = v * Math.max(0.25, Math.min(1, 0.25 + (b.c[1] - y0) * 0.85)),
+        /* 넓은 면의 앞과 뒤. 한쪽만 트였으면 반만 민다 */ X = [
+          [b.u, b.h[0]],
+          [b.v, b.h[1]],
+          [b.w, b.h[2]],
+        ].sort((p, q) => Math.abs(q[0][0] * w[0] + q[0][2] * w[2]) - Math.abs(p[0][0] * w[0] + p[0][2] * w[2]))[0],
+        s = X[0][0] * w[0] + X[0][2] * w[2] > 0 ? -1 : 1,
+        /* m 쪽 겉에서 바람이 오거나(-1) 가는(1) 쪽이 트였나 */ see = (m, to) => {
+          const p = b.c.map((q, i) => q + X[0][i] * (X[1] + OFF) * m);
+          return clear(p, [p[0] + to * w[0] * LEE, p[1], p[2] + to * w[2] * LEE]);
+        };
+      /* 들이치는 데가 트여야 민다. 뒤가 막혔으면 바람이 고여 덜 민다. 잠정 */ if (!see(s, -1)) continue;
+      const open = see(-s, 1) ? 1 : 0.7;
+      L.push([b.c, drag(b, { rho: AIR, v: [w[0] * g, 0, w[2] * g], open, fill: thick })]);
+    }
+    return L;
+  };
+};

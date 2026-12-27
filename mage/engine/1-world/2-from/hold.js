@@ -1,0 +1,199 @@
+// 무엇이 무엇에 닿고 이어져 서로 버티나. 닿은 데 · 이은 데 · 박힌 데를 모아 하중 계산(0-kernel/strain.js)에 넣을 모양으로 만든다. 무리는 적어 두지 않고 셀 때마다 따라간다
+import { touch, grounded, SUNK, TOUCH } from '../../0-kernel/touch.js';
+import { rooted } from '../../0-kernel/strain.js';
+import { firmness } from '../../0-kernel/force.js';
+import { spin, moved } from '../../0-kernel/shape.js';
+// 홈에 끼우고 쐐기를 박은 이음 하나가 버티는 힘(N). 옛 집의 이음은 끈 일흔다섯 번 감은 만큼이었다(stood.js 의 ties 75 × 끈 한 번 170N)
+const FIT = 75 * 170,
+  /* 땅의 문질림. 옛 phys.js */ MUD = 0.7,
+  RUB = 0.6,
+  NEAR = 0.006,
+  /* 이보다 옆으로 닿은 것은 얹힌 것이 아니라 기댄 것이다 */ LEAN = 0.5,
+  /* 한 무리로 세는 가장 많은 수. 넘으면 먼 것은 움직이지 않는 것으로 친다. 잠정 */ MANY = 60;
+export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
+  const FORM = new WeakMap() /* 모양 → { c 무게중심, ms 상자마다의 무게 몫, thin 가장 얇은 데 } */;
+  const mat = (o, i) => truth.mats[things.form(o.k).parts[i]?.mat ?? kinds[o.kind].mat] ?? {};
+  const inner = (k) => {
+    const f = things.form(k);
+    let g = FORM.get(f);
+    if (!g) {
+      const o = things.of(k),
+        ms = f.boxes.map((b, i) => {
+          const p = f.parts[i];
+          return 8 * b.h[0] * b.h[1] * b.h[2] * (p.rod ? 0.785398 : 1) * (p.fill ?? 1) * (mat(o, i).dens ?? 1000);
+        }),
+        all = ms.reduce((a, b) => a + b, 0) || 1;
+      g = { ms, c: [0, 1, 2].map((n) => f.boxes.reduce((s, b, i) => s + b.c[n] * ms[i], 0) / all), thin: Math.min(...f.boxes.map((b) => Math.min(...b.h))) };
+      FORM.set(f, g);
+    }
+    return g;
+  };
+  const rub = (k) => truth.kinds[things.of(k).kind]?.rub ?? RUB;
+  // 세계의 상자들. 둥근 막대인지도 함께
+  const boxes = (k) => {
+    const f = things.form(k);
+    return things.boxes(k, time.now()).map((b, i) => ({ ...b, round: !!f.parts[i]?.rod, i }));
+  };
+  // 이것에 딸려 함께 누르는 무게. 위에 얹힌 것은 저마다 따로 센다
+  const load = (k) => {
+    let n = things.kg(k);
+    for (const o of things.kept(k)) if (o.at.on === undefined && o.at.hung === undefined) n += things.load(o.k) / (o.at.hand?.length || 1);
+    return n;
+  };
+  // 제 무게로 놓여 있나. 걸리거나 가지에 달린 것은 건 데가 받친다
+  const rests = (k) => things.still(k) && (!flows(k) || joins.of(k).length > 0) && things.of(k).at.hung === undefined && things.of(k).at.twig === undefined;
+  const flows = (k) => !!kinds[things.of(k).kind].flows;
+  // 땅에 닿은 데. 흙에 얼마나 깊이 박혔나는 모양과 지금 땅에서 센다
+  const soil = (B) => {
+    const L = [];
+    for (const b of B) {
+      const g = grounded(b, ground.y);
+      if (g) L.push({ ...g, b });
+    }
+    return L;
+  };
+  // k 에 닿은 것들 [{ k 또는 0, n 저쪽이 k 를 미는 쪽, P 점들, d, b k 의 상자, r 둥근 데로 닿았나 }]. B 를 주면 거기 놓았다고 치고
+  const touches = (k, B = boxes(k)) => {
+    const L = [],
+      lo = [1e9, 1e9, 1e9],
+      hi = [-1e9, -1e9, -1e9];
+    for (const b of B)
+      for (let i = 0; i < 3; i++) {
+        lo[i] = Math.min(lo[i], b.c[i] - b.e[i]);
+        hi[i] = Math.max(hi[i], b.c[i] + b.e[i]);
+      }
+    for (const o of things.near([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], Math.sqrt((hi[0] - lo[0]) * (hi[0] - lo[0]) + (hi[2] - lo[2]) * (hi[2] - lo[2])) / 2 + TOUCH, time.now())) {
+      if (o.k === k || !rests(o.k)) continue;
+      const O = boxes(o.k);
+      for (const c of O) {
+        if (c.c[1] - c.e[1] > hi[1] + TOUCH || c.c[1] + c.e[1] < lo[1] - TOUCH) continue;
+        for (const b of B) {
+          const t = touch(b, c);
+          /* 반듯이 얹힌 것은 조금 떠 보여도 얹힌 것이다. 옆과 모서리는 정말 닿아야 닿은 것이다 */ if (t && (t.d > -NEAR || Math.abs(t.n[1]) > 0.95)) L.push({ k: o.k, ...t, b, r: b.round || c.round });
+        }
+      }
+    }
+    for (const g of soil(B)) L.push({ k: 0, n: g.n, P: g.P, d: g.d, b: g.b, r: g.b.round && Math.abs(g.b.v[1]) < 0.7 });
+    return L;
+  };
+  // 이음 하나가 버티는 힘(N)
+  const cap = (j) => {
+    if (j.by.fit) return FIT * (j.firm ?? 1);
+    if (j.by.k !== undefined) {
+      const o = things.of(j.by.k);
+      return o ? tieOf(o.kind) * (j.by.turns ?? 1) * (j.firm ?? 1) : 0;
+    }
+    /* 붙인 것: 붙은 넓이만큼. 젖어 있는 동안은 무른 만큼 덜 버틴다. 버티는 세기를 모르는 재질은 단단함의 열에 셋. 잠정 */ const o = things.of(j.a),
+      m = truth.mats[kinds[o.kind].mat];
+    return ((m.hold ?? 0.3 * (m.hard ?? 0)) * (j.by.area ?? 0) * (j.firm ?? 1) * firmness(m, o.s.wet ?? 0, o.s.heat ?? 20)) / (m.hard || 1);
+  };
+  // 한 번 감은 것이 버티는 힘. 꼬아 만든 것은 자료에 있고, 그냥 부드러운 것은 훨씬 여리다. 뻣뻣한 것은 감기지 않는다. 잠정
+  const tieOf = (kind) => truth.kinds[kind]?.tie ?? (truth.mats[kinds[kind].mat].soft ? 20 : 0);
+  const spot = (k, p) => {
+    const w = things.at(k, time.now()),
+      d = spin(w.q, p);
+    return [w.p[0] + d[0], w.p[1] + d[1], w.p[2] + d[2]];
+  };
+  // 이어지고 얹힌 것들. 옆으로 기댄 것은 저만으로 선 것으로 보고 무리에 넣지 않는다. up 이면 저와 제 위의 것만 따라간다: 밑의 것은 끄떡없다고 알 때
+  const group = (seeds, T = new Map(), up) => {
+    const S = new Set(seeds.filter(rests)),
+      Q = [...S];
+    while (Q.length && S.size < MANY) {
+      const k = Q.shift(),
+        L = touches(k),
+        add = (i) => {
+          if (S.has(i) || !things.of(i) || (!rests(i) && !things.of(i).at.hand)) return;
+          S.add(i);
+          Q.push(i);
+        };
+      T.set(k, L);
+      for (const t of L) if (t.k && (up ? -t.n[1] : Math.abs(t.n[1])) >= LEAN) add(t.k);
+      /* up 이 2면 이어진 것도 끄떡없다고 보고 이것 하나만 센다 */ if (up !== 2) for (const j of joins.of(k)) for (const i of [j.a, j.b]) if (i) add(i);
+    }
+    return { ks: [...S], T };
+  };
+  // 하중 계산에 넣을 조각과 붙든 데. ks 는 번호들. 번호의 차례가 답에 남지 않게 놓인 데로 늘어놓는다
+  const frame = (ks, { T = new Map(), push = [], gone = new Set(), less = new Set(), damp = 1 } = {}) => {
+    const name = (k) => JSON.stringify([things.at(k, time.now()).p, things.of(k).kind, things.of(k).n]),
+      K = ks.map((k) => [k, name(k)]).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] - b[0])).map((x) => x[0]),
+      I = new Map(K.map((k, i) => [k, i])),
+      P = K.map((k) => {
+        const g = inner(k),
+          hang = things.kept(k).filter((o) => o.at.hung !== undefined).map((o) => [things.at(o.k, time.now()).p, [0, -9.8 * things.load(o.k), 0]]);
+        return { c: spot(k, g.c), kg: load(k), push: hang, ...(things.of(k).at.hand ? { fix: 1 } : {}) };
+      }),
+      L = [];
+    for (const [k, p, F] of push) if (I.has(k)) P[I.get(k)].push.push([p, F]);
+    const grip = truth.ground.grip * damp,
+      earth = truth.mats[truth.ground.mat] ?? { hard: 1e6 },
+      hard = firmness(earth, truth.ground.damp ?? 0.4);
+    K.forEach((k, a) => {
+      const B = T.get(k) ?? touches(k);
+      T.set(k, B);
+      if (P[a].fix) return;
+      for (const t of B) {
+        /* 벌써 무너진 것은 받치지 못한다 */ if (less.has(t.k)) continue;
+        const b = t.k ? (I.get(t.k) ?? -1) : -1;
+        /* 두 조각의 닿은 데는 한 번만 */ if (b >= 0 && b < a) continue;
+        const mu = Math.sqrt(rub(k) * (t.k ? rub(t.k) : MUD));
+        for (const p of t.P) L.push({ a, b, p, n: t.n, kind: 'lean', mu, part: t.P.length, ...(t.r ? { roll: 1 } : {}), of: t.k });
+        if (!t.k && t.d > SUNK) {
+          const x = t.b,
+            /* 땅의 겉을 지나는 데에서 밑으로 깊이의 열에 넷. 흙이 붙드는 가운데다. 옛 strain.js */ y = ground.y(x.c[0], x.c[2]) - 0.4 * t.d,
+            side = Math.abs(x.v[1]) > 0.7 || x.round ? 2 * (x.h[0] + x.h[2]) : 2 * (x.e[0] + x.e[2]);
+          L.push({ a, b: -1, p: [x.c[0], y, x.c[2]], kind: 'root', r: t.d, cap: rooted({ deep: t.d, around: x.round ? 1.57 * side : 2 * side, foot: x.round ? 3.14 * x.h[0] * x.h[0] : 4 * x.e[0] * x.e[2], grip, hard }), deep: t.d });
+        }
+      }
+    });
+    const seen = new Set();
+    for (const k of K)
+      for (const j of joins.of(k)) {
+        if (seen.has(j.i) || gone.has(j.i)) continue;
+        seen.add(j.i);
+        if (less.has(j.a) || less.has(j.b)) continue;
+        const a = I.get(j.a),
+          b = j.b ? (I.get(j.b) ?? -1) : -1;
+        if (a === undefined) continue;
+        const pa = spot(j.a, j.pa),
+          pb = j.b ? spot(j.b, j.pb) : j.pb,
+          r = Math.max(0.02, Math.min(0.3, Math.min(inner(j.a).thin, j.b ? inner(j.b).thin : 0.3)));
+        L.push({ a, b, p: [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2], kind: 'tie', cap: cap(j), r, i: j.i });
+      }
+    return { K, P, L };
+  };
+  // k 를 세계의 (p, q)에 놓으면 무엇에서 잰 자리로 적나. 하나가 받치면 그것, 여럿이 받치면 그것들이 함께 딛고 있는 것이나 그 가운데 밑의 것, 없거나 이어져 있으면 땅. 사람의 몸도 받친다
+  const seat = (k, p, q) => {
+    const t = time.now();
+    if (joins.of(k).length) return things.seat(0, p, q, t);
+    const f = things.form(k),
+      B = f.boxes.map((b, i) => ({ ...moved(b, p, q), round: !!f.parts[i]?.rod, i })),
+      U = [...new Set(touches(k, B).filter((x) => x.n[1] >= LEAN).map((x) => x.k))];
+    const X = U.filter((i) => i);
+    if (!X.length) return things.seat(0, p, q, t);
+    const up = (i) => {
+        const L = [i];
+        for (let j = things.of(i).at.on; j !== undefined; j = things.of(j).at.on) L.push(j);
+        return L;
+      },
+      [a, ...rest] = X.map(up),
+      base = a.find((i) => rest.every((L) => L.includes(i)));
+    /* 땅에도 닿았으면, 무게중심이 그 위에 있을 때만 그것에 얹힌 것이다: 화로에 걸친 장작은 화로의 것이고, 돌에 한 끝만 걸친 통나무는 땅의 것이다 */ if (base !== undefined && U.includes(0)) {
+      const d = spin(q ?? [0, 0, 0, 1], inner(k).c),
+        c = [p[0] + d[0], p[2] + d[2]],
+        L = things.boxes(base, t);
+      if (![0, 2].every((n, i) => c[i] > Math.min(...L.map((b) => b.c[n] - b.e[n])) && c[i] < Math.max(...L.map((b) => b.c[n] + b.e[n])))) return things.seat(0, p, q, t);
+    }
+    return things.seat(base ?? 0, p, q, t);
+  };
+  // 이 사람이 두 손으로 들 수 있는 무게(kg). 팔을 다치면 준다. 어른 40은 잠정
+  const lift = (who) => {
+    const b = bodies.of(who);
+    return b.alive && !b.asleep ? 40 * b.strong * (1 - 0.7 * Math.min(1, (b.wounds.arm ?? 0) / 100)) : 0;
+  };
+  // 이 몸을 위에서 누르는 무게(kg). 여럿이 받치는 것은 받치는 수만큼 나눠 진다
+  const burden = (who) => {
+    const U = new Set(touches(who).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k));
+    return [...U].reduce((s, i) => s + things.load(i) / Math.max(1, new Set(touches(i).filter((x) => x.n[1] > LEAN).map((x) => x.k)).size), 0);
+  };
+  return { seat, lift, burden, mass: load, touches, group, frame, cap, tieOf, inner, spot, boxes, rub, mat };
+};

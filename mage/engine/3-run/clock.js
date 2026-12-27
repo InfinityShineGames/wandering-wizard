@@ -15,9 +15,10 @@ export const make = (W, minds, { strict } = {}) => {
     T = own.things.read,
     now = own.time.read.now,
     tell = own.bodies.do,
-    walk = walker({ own, go: acts.go });
+    walk = walker({ own, go: acts.go, lift: from.lift, floors: from.floors }),
+    treads = on.find((L) => L.tread);
   const law = (c) => {
-    const L = acts[lawOf(c.act)];
+    const L = acts[lawOf(c.act, c)];
     if (!L) throw new Error('모르는 몸짓 ' + JSON.stringify(c.act));
     return L;
   };
@@ -47,6 +48,8 @@ export const make = (W, minds, { strict } = {}) => {
       e = Math.min(d === null ? Infinity : t + Math.max(1, Math.ceil(d - 1e-9)), c.for ? t + Math.max(1, Math.ceil(c.for)) : Infinity);
     /* 끝도 때도 없는 것은 둘러볼 때까지다 */ return e === Infinity ? t + ROUND : e;
   };
+  // 남의 일과 함께 세다가 이 초에 이뤄져 다음 칸으로 넘어갈 이들. 그 초 안에 비운다
+  const NEXT = [];
   // 차례의 i 째를 시작한다. K [[몸, 차례, i]] 를 함께
   const start = (K) => {
     const t = now();
@@ -73,6 +76,8 @@ export const make = (W, minds, { strict } = {}) => {
       on = new Set();
     for (const [k, list, i] of K) if (!isFeet(list[i])) for (const w of law(list[i]).wants(B.of(k).hands.act, k, 0)) if (w.on !== 'room') on.add(w.on);
     if (on.size) settle([], on, fresh);
+    const more = NEXT.splice(0).filter(([k]) => !fresh.has(k));
+    if (more.length) start(more);
   };
   // 이 초에 끝나거나 끊긴 몸짓들과, 같은 것에 걸려 있던 이어지는 몸짓들을 함께 푼다. E [{ k, cut }]
   const settle = (E, more = new Set(), skip = new Set()) => {
@@ -169,13 +174,15 @@ export const make = (W, minds, { strict } = {}) => {
       const h = e.h;
       if (e.mid) {
         const g = e.rest,
-          can = !e.lost && e.L.wants(g, e.k, 1).length;
+          /* 남의 손이 보태져 바라던 것이 그 초에 이뤄졌다. 끊긴 것이 아니라 끝난 것이다 */ over = g?.over,
+          can = !e.lost && !over && e.L.wants(g, e.k, 1).length;
         tell.step(e.k, { act: g, since: t });
         if (can) {
           tell.step(e.k, { end: Math.min(endOf(e.k, e.L, g, h.list[h.i], t), h.list[h.i].for ? h.from + h.list[h.i].for : Infinity) });
           continue;
         }
-        /* 더 이을 수 없게 됐다 */ e.broke = 1;
+        /* 더 이을 수 없게 됐다 */ if (over) e.over = 1;
+        else e.broke = 1;
       }
       const had = h.had,
         has = count(e.k),
@@ -204,8 +211,18 @@ export const make = (W, minds, { strict } = {}) => {
         ...(e.no ? { no: 1 } : {}),
       });
       e.short = e.broke || e.no || short(h.act, p);
+      /* 함께 세던 이는 여기서 끝난다. 이뤄졌으면 다음 칸으로, 끊겼으면 다시 고른다 */ if (e.mid) {
+        const next = [e.k, h.list, h.i + 1, h.tag];
+        if (!e.short && h.list[h.i + 1] && ready(...next)) NEXT.push(next);
+        else tell.begin(e.k, null);
+      }
     }
     return E;
+  };
+  // 차례의 다음 칸을 할 수 있나: 가리킨 것이 손이나 닿는 데에 있다
+  const ready = (k, list, i) => {
+    const c = list[i];
+    return isFeet(c) || !!c.feet || !c.act.what || !!from.find(k, c.act.what) || !!from.pool(k, c.act.what);
   };
   const round = (v) => Math.round(v * 1000) / 1000;
   // 양이 있는 이어지는 몸짓이 그동안 한 만큼
@@ -270,6 +287,7 @@ export const make = (W, minds, { strict } = {}) => {
       const list = a.acts?.length ? a.acts : [{ act: { do: 'rest' }, for: ROUND }];
       S.push([k, list, 0, a.tag]);
     }
+    S.push(...NEXT.splice(0).filter(([k]) => !S.some((x) => x[0] === k)));
     if (S.length) start(S);
     react();
   };
@@ -317,6 +335,13 @@ export const make = (W, minds, { strict } = {}) => {
       const a = T.of(k)?.at;
       if (a?.falls && a.end <= t) lands.land(k);
     }
+    /* 밟은 것이 무너지면 걷던 몸도 거기서 떨어진다 */ for (const [k, i, p] of walk.upon())
+      if (T.of(k)?.at.way && T.of(i) && treads.tread(k, i, p)) {
+        walk.stop(k);
+        const h = B.of(k).hands;
+        if (h && isFeet(h.list[h.i])) tell.step(k, { end: t + 1 });
+      }
+    react();
     /* 걸음을 먼저 풀고, 손은 그 뒤의 자리로 본다 */ const ended = walk.arrive();
     /* 앞 초에 닿은 것을 느낀 사람과 할 일이 빈 사람 */ for (const b of B.all()) if (b.alive && (b.felt.length || !b.hands)) wake.add(b.k);
     const E = B.all()
@@ -333,15 +358,18 @@ export const make = (W, minds, { strict } = {}) => {
       S = [];
     react();
     for (const e of done) {
-      if (e.mid && !e.broke) continue;
-      const n = e.h.i + 1,
-        next = e.h.list[n];
-      if (!e.short && next && (isFeet(next) || next.feet || !next.act.what || from.find(e.k, next.act.what) || from.pool(e.k, next.act.what))) S.push([e.k, e.h.list, n, e.h.tag]);
+      if (e.mid) {
+        if (e.broke || e.over) wake.add(e.k);
+        continue;
+      }
+      const n = e.h.i + 1;
+      if (!e.short && e.h.list[n] && ready(e.k, e.h.list, n)) S.push([e.k, e.h.list, n, e.h.tag]);
       else {
         tell.begin(e.k, null);
         wake.add(e.k);
       }
     }
+    S.push(...NEXT.splice(0));
     if (S.length) start(S);
     /* 닿은 말과 일. 들리지도 보이지도 않을 만큼 먼 사람은 깨우지 않는다 */ for (const n of own.news.read.due(t))
       for (const b of B.all()) {

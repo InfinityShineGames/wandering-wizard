@@ -77,7 +77,7 @@ test('걷다 숨지면 그 자리에 쓰러지고 손에 든 것이 떨어진다
   w.run(9);
   ok.ok(Math.abs(w.at(1)[0] - x) < 0.01);
   ok.equal(w.T.pose(w.k(1)), 'lie');
-  ok.equal(w.show('빵')[0][1].p[1], 0);
+  /* 손 바로 밑에 누운 제 몸이 있으면 그 위에 얹힌다 */ ok.ok(w.show('빵')[0][1].p[1] < 0.3);
   const s = world([man(1, [0, 0, 0], { body: { hunger: 0, thirst: 0, tired: 50, sleepy: 90, gut: 0 } })], [bread([0, 0, 0.4])], { 1: [[grip([0, 0, 0.4], '빵'), pose('lie')]] });
   s.run(200);
   ok.ok(s.own.bodies.read.of(s.k(1)).asleep && s.show('빵')[0][1].p);

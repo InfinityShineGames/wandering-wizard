@@ -1,0 +1,99 @@
+// 모양을 가른다. 어디를 갈랐는지만 알고, 톱으로 썰었는지 휘어 부러졌는지는 모른다
+import { boxOf, overlap, volumeOf, spin } from './shape.js';
+const sqrt = Math.sqrt,
+  dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+// 조각의 긴 쪽 { c 가운데, x 긴 쪽, l 반 길이, area 가른 자리의 넓이(m²), deep 가르려면 지나야 하는 굵기(m) }
+export const longOf = (o) => {
+  const b = boxOf(o),
+    k = o.rod ? 1 : b.h[0] >= b.h[1] && b.h[0] >= b.h[2] ? 0 : b.h[1] >= b.h[2] ? 1 : 2,
+    [i, j] = [0, 1, 2].filter((n) => n !== k);
+  return { c: b.c, x: [b.u, b.v, b.w][k], l: b.h[k], area: (o.rod ? 3.14159265 * b.h[0] * b.h[0] : 4 * b.h[i] * b.h[j]) * (o.fill ?? 1), deep: 2 * Math.min(b.h[i], b.h[j]), k };
+};
+// 그 자리를 V로 파내어 다 가르는 데 드는 일(J). Y 단단함(Pa). 어느 날로 베었든 이 잣대로 쌓아 두면, 쌓인 일 ÷ 이것이 베인 몫이다
+export const notchOf = (g, Y) => g.area * Y * 0.5 * g.deep;
+// 이 점(제 자리에서 잰)이 가장 가까운 조각이 몇째이고, 그 긴 쪽의 어디쯤인가 { i, s }
+export const spotOn = (parts, p) => {
+  let best = null;
+  parts.forEach((o, i) => {
+    const b = boxOf(o),
+      d = [p[0] - b.c[0], p[1] - b.c[1], p[2] - b.c[2]],
+      e = [b.u, b.v, b.w].reduce((s, x, n) => {
+        const v = Math.max(0, Math.abs(dot(d, x)) - b.h[n]);
+        return s + v * v;
+      }, 0);
+    if (!best || e < best.e - 1e-9) {
+      const g = longOf(o);
+      best = { e, i, s: Math.max(-g.l, Math.min(g.l, dot([p[0] - g.c[0], p[1] - g.c[1], p[2] - g.c[2]], g.x))), far: sqrt(e) };
+    }
+  });
+  return best;
+};
+// 조각 하나를 긴 쪽의 s 에서 둘로
+const halve = (o, s) => {
+  const g = longOf(o),
+    A = (g.l + s) / 2,
+    B = (g.l - s) / 2,
+    ca = add(g.c, g.x, s - A),
+    cb = add(g.c, g.x, s + B);
+  if (o.rod) {
+    const m = add(g.c, g.x, s);
+    return [
+      { ...o, rod: [o.rod[0], m] },
+      { ...o, rod: [m, o.rod[1]] },
+    ];
+  }
+  if (o.plate) {
+    /* 판의 긴 쪽은 a(u) 이거나 b(v) 다 */ const n = g.k === 0 ? 'a' : 'b';
+    return [
+      { ...o, plate: ca, [n]: A },
+      { ...o, plate: cb, [n]: B },
+    ];
+  }
+  const h = (v) => o.h.map((x, i) => (i === g.k ? v : x));
+  return [
+    { ...o, block: ca, h: h(A) },
+    { ...o, block: cb, h: h(B) },
+  ];
+};
+// i 째 조각을 s 에서 가른 뒤 서로 떨어지는 무리들. 하나면 아직 한 덩이다. 첫 무리가 [긴 쪽의 앞(s 보다 작은 쪽)]을 가진 것이다
+export const cleave = (parts, i, s) => {
+  const [a, b] = halve(parts[i], s),
+    P = parts.map((o, n) => (n === i ? a : o)).concat([b]),
+    X = P.map(boxOf),
+    G = P.map((_, n) => n),
+    top = (n) => {
+      while (G[n] !== n) n = G[n];
+      return n;
+    };
+  for (let m = 0; m < P.length; m++)
+    for (let n = m + 1; n < P.length; n++) {
+      if ((m === i && n === P.length - 1) || overlap(X[m], X[n]) < -0.01) continue;
+      /* 가른 두 도막 가운데 더 깊이 닿은 쪽에 붙어 간다 */ if (m === i && overlap(X[n], X[P.length - 1]) > overlap(X[m], X[n])) continue;
+      if (n === P.length - 1 && overlap(X[m], X[i]) >= overlap(X[m], X[n])) continue;
+      G[top(m)] = top(n);
+    }
+  const R = new Map();
+  P.forEach((o, n) => (R.get(top(n)) ?? R.set(top(n), []).get(top(n))).push(o));
+  const first = R.get(top(i));
+  return [first, ...[...R.values()].filter((g) => g !== first)];
+};
+// 무리를 제 밑의 가운데로 옮겨 적는다 { parts, off 옮긴 만큼 }
+export const settle = (parts) => {
+  const lo = [1e9, 1e9, 1e9],
+    hi = [-1e9, -1e9, -1e9];
+  for (const b of parts.map(boxOf))
+    for (let i = 0; i < 3; i++) {
+      lo[i] = Math.min(lo[i], b.c[i] - b.e[i]);
+      hi[i] = Math.max(hi[i], b.c[i] + b.e[i]);
+    }
+  const f = (v) => Math.round(v * 1e6) / 1e6,
+    off = [f((lo[0] + hi[0]) / 2), f(lo[1]), f((lo[2] + hi[2]) / 2)],
+    go = (p) => [p[0] - off[0], p[1] - off[1], p[2] - off[2]];
+  return { off, parts: parts.map((o) => (o.rod ? { ...o, rod: o.rod.map(go) } : o.plate ? { ...o, plate: go(o.plate) } : { ...o, block: go(o.block) })) };
+};
+export const bulkOf = (parts) => parts.reduce((s, o) => s + volumeOf(o), 0);
+export const shifted = (p, q, off) => {
+  const d = spin(q, off);
+  return [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
+};

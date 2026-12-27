@@ -15,6 +15,7 @@ const SEEM = 0.03,
 export const make = ({ known: { ground: land }, truth = {} }) => {
   const { N, C } = land,
     NN = N * N,
+    /* 땅을 이루는 흙의 무게(kg/m³). 파낸 흙과 쌓은 흙의 무게를 맞춘다 */ dens = truth.mats?.[truth.ground?.mat]?.dens ?? 1600,
     KG = C * C * 1000 /* 물 1m 깊이의 무게 */,
     half = (N * C) / 2,
     T = truth.ground ?? {},
@@ -168,12 +169,17 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       return L;
     },
     dug: (c) => D[c],
+    dens,
     // 개울에 흐르는 양(m³/s)
     flows: () => Q,
     total: () => {
-      let n = 0;
-      for (let c = 0; c < NN; c++) n += W[c] + G[c];
-      return n * KG;
+      let n = 0,
+        m = 0;
+      for (let c = 0; c < NN; c++) {
+        n += W[c] + G[c];
+        /* 처음 땅에서 달라진 만큼의 흙 */ m += D[c];
+      }
+      return n * KG + m * C * C * dens;
     },
     since: (i) => (i < LOG.from ? null : { cells: LOG.L.slice(i - LOG.from), to: LOG.from + LOG.L.length }),
     end: () => LOG.from + LOG.L.length,

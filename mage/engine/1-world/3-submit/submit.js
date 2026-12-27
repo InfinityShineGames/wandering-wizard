@@ -2,6 +2,7 @@
 // 새 번호는 여기서 매긴다: 언제 · 누가 만들었나 · 그 초의 몇째. 앞뒤의 무게를 재어 까닭 없이 달라지면 멈춘다
 // 한 초의 몸짓들이 낸 것은 모아 두었다가 함께 받는다(gather → settle). 그동안 읽는 것은 모두 그 초 앞의 세계다
 import { number } from '../../0-kernel/rand.js';
+import { mul } from '../../0-kernel/shape.js';
 import { holderOf } from '../1-own/things.js';
 // 같은 것에 걸린 양은 더해서 묻는다. [번호가 몇째 인자인가, 양이 몇째 인자인가]
 const SUM = { 'things.move': [0, 1], 'things.lose': [0, 1], 'ground.pour': [0, 1] },
@@ -16,7 +17,7 @@ export const make = (own, { strict = true } = {}) => {
     out = {},
     at = -1;
   // 이 초에 이 사람이나 이 물건이 만든 몇째인가
-  const tied = (k) => own.joins.read.of(k).length > 0,
+  const tied = (k) => own.joins.read.of(k).length > 0 || (own.things.read.of(k)?.at.hung !== undefined && own.joins.read.of(own.things.read.of(k).at.hung).some((j) => j.by.k === k)),
     /* 번호를 매기는 소유자들 */ NUM = [own.things.read.of, ...Object.values(own).filter((o) => o.fresh).map((o) => o.read.get)];
   const fresh = (by) => {
     const t = T.now();
@@ -29,6 +30,8 @@ export const make = (own, { strict = true } = {}) => {
     const k = number(t, by, n);
     /* 저장하고 이은 초에 이미 있는 번호면 그다음 것 */ return NUM.some((f) => f(k)) ? fresh(by) : k;
   };
+  const refs = (j) => !!j?.by && [j.a, j.b, j.by.k].some((v) => v?.of !== undefined),
+    real = (v, made) => (v?.of !== undefined ? made[v.of] : v);
   const split = (s) => {
     const i = s.indexOf('.');
     return [s.slice(0, i), s.slice(i + 1)];
@@ -69,7 +72,7 @@ export const make = (own, { strict = true } = {}) => {
         s = SUM[f],
         b = s ? a.map((v, i) => (i === s[1] ? sums.get(id(f, a)) : v)) : a;
       if (!own[m]?.do[g]) throw new Error('없는 함수 ' + f);
-      if (a[0]?.of !== undefined) continue;
+      if (a[0]?.of !== undefined || refs(a[0])) continue;
       if (ask && !ask(...b)) return refuse(f, a);
       /* 이어진 채로 없어질 수 없다. 같은 제출에서 먼저 푼다 */ if (f === 'things.lose' && a[1] >= own.things.read.of(a[0]).n - 1e-9 && own.joins.read.of(a[0]).some((j) => !once.has('joins.untie' + j.i))) return refuse(f, a);
     }
@@ -84,6 +87,7 @@ export const make = (own, { strict = true } = {}) => {
     ops.forEach(([f, ...a], i) => {
       const [m, g] = split(f);
       if (a[0]?.of !== undefined) a[0] = made[a[0].of];
+      /* 이어짐은 양쪽과 끈이 모두 앞줄의 것일 수 있다 */ if (refs(a[0])) a[0] = { ...a[0], a: real(a[0].a, made), b: real(a[0].b, made), by: { ...a[0].by, ...(a[0].by.k !== undefined ? { k: real(a[0].by.k, made) } : {}) } };
       if (f === 'things.move') {
         if (a[3].gut !== undefined && a[1] >= R.of(a[0]).n - 1e-9) shed(a[0]);
         made[i] = own.things.do.move(a[0], a[1], a[2], a[3], fresh(by), tied);
@@ -101,9 +105,10 @@ export const make = (own, { strict = true } = {}) => {
         const [k, n, , how] = a;
         if (n >= R.of(k).n - 1e-9) shed(k, 1);
         const b = strict ? R.total() : 0,
-          kg = (R.kg(k) / R.of(k).n) * Math.min(n, R.of(k).n);
+          kg = (R.kg(k) / R.of(k).n) * Math.min(n, R.of(k).n),
+          like = R.of(k).kind;
         own.things.do.lose(k, n);
-        MOVES.push({ k, from: a[2] });
+        /* 없어진 것이 무엇이었는지는 받치던 것이 알아야 한다 */ MOVES.push({ k, from: a[2], like, kg });
         if (strict && Math.abs(R.total() - b + kg) > 1e-6) throw new Error(`${kg}kg을 없앴는데 ${R.total() - b}kg이 달라졌다`);
         if (how) count(how, -kg);
       } else if (own[m].fresh?.includes(g)) made[i] = own[m].do[g](a[0], fresh(by));
@@ -128,6 +133,15 @@ export const make = (own, { strict = true } = {}) => {
     own.ledger?.do.line({ t: T.now(), by, ops, why });
     return true;
   };
+  // 긴 것은 어디를 쥐었는지도 함께 간다: 손마다 제 자리에서 잰 점과, 첫 손에서 잰 방향. 쥐기에 점이 딸려 왔을 때만
+  const where = (o, H, on) => {
+    const G = Object.fromEntries([...(o.at.g ?? []), ...on.flatMap((x) => Object.entries(x.a[2] ?? {}).map(([h, p]) => [+h, p]))]),
+      g = H.filter((h) => G[h]).map((h) => [h, G[h]]);
+    if (!g.length || g.length < H.length) return {};
+    const R = own.things.read,
+      a = R.at(g[0][0], T.now()).q;
+    return { g, q: mul([-a[0], -a[1], -a[2], a[3]], R.at(o.k, T.now()).q) };
+  };
   // 쥐는 손과 놓는 손. 그 초 뒤에 쥔 손은 앞의 손에서 놓은 손을 빼고 쥔 손을 더한 것이다. 못 쥔 이들의 이름을 돌려준다
   const hands = (L, late) => {
     const by = new Map(),
@@ -147,7 +161,7 @@ export const make = (own, { strict = true } = {}) => {
     };
     for (const { ops, who } of L)
       for (const [f, k, ...a] of ops) {
-        if (f === 'things.grip' && a[1].some((h) => round(k, h))) no.push(...a[1]);
+        /* 무엇에 이어진 것은 손에 들리지 않는다 */ if (f === 'things.grip' && (tied(k) || a[1].some((h) => round(k, h)))) no.push(...a[1]);
         else if (f === 'things.let' && a[1] && holderOf(a[1]).some((h) => round(k, h))) no.push(a[0]);
         else (by.get(k) ?? by.set(k, []).get(k)).push({ f, who, a });
       }
@@ -179,12 +193,12 @@ export const make = (own, { strict = true } = {}) => {
         if (whole.includes(x)) continue;
         const n = Math.min(x.a[0], rest);
         if (n <= 1e-9) no.push(...x.a[1]);
-        else ops.push(['things.move', k, n, o.at, { hand: uni(x.a[1]), i }]);
+        else ops.push(['things.move', k, n, o.at, { hand: uni(x.a[1]), i, ...where(o, uni(x.a[1]), [x]) }]);
         rest -= n;
       }
       const H = uni(whole.flatMap((x) => x.a[1]));
       if (rest > 1e-9) {
-        if (H.length && (whole.length || gone.size)) ops.push(['things.move', k, rest, o.at, { hand: H, i: whole.length && !was.length ? i : (o.at.i ?? i) }]);
+        if (H.length && (whole.length || gone.size)) ops.push(['things.move', k, rest, o.at, { hand: H, i: whole.length && !was.length ? i : (o.at.i ?? i), ...where(o, H, whole) }]);
         else if (!H.length && gone.size) {
           /* 마지막 손들이 저마다 다른 데로 놓으면 어디로도 못 간다. 있던 데에서 떨어진다 */ const w = own.things.read.at(k, i),
             one = full.every((x) => JSON.stringify(x.a[1]) === JSON.stringify(full[0].a[1]));
@@ -200,7 +214,7 @@ export const make = (own, { strict = true } = {}) => {
   };
   const isHand = ([f]) => f === 'things.grip' || f === 'things.let';
   // 낸 때의 세계에서 될 일인가. 모으는 동안에도 법칙의 잘못은 바로 드러나게 한다
-  const fine = (ops) => ops.every(([f, ...a]) => a[0]?.of !== undefined || (([m, g]) => !own[m]?.can[g] || own[m].can[g](...a))(split(f)));
+  const fine = (ops) => ops.every(([f, ...a]) => a[0]?.of !== undefined || refs(a[0]) || (([m, g]) => !own[m]?.can[g] || own[m].can[g](...a))(split(f)));
   const submit = (ops, by = 0, why) => {
     const h = ops.filter(isHand),
       o = ops.filter((x) => !isHand(x));

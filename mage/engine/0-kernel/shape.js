@@ -23,6 +23,14 @@ export const facing = (dx, dz) => {
     w = sqrt((1 + c) / 2);
   return w < 1e-6 ? [0, 1, 0, 0] : [0, dx / n / (2 * w), 0, w];
 };
+// a 쪽을 b 쪽으로 돌리는 가장 짧은 돌림. 둘 다 길이 1
+export const swing = (a, b) => {
+  const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    w = 1 + a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  if (w < 1e-6) return Math.abs(a[1]) < 0.9 ? [0, 1, 0, 0] : [1, 0, 0, 0];
+  const n = sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2] + w * w);
+  return [c[0] / n, c[1] / n, c[2] / n, w / n];
+};
 const unit = (v) => {
   const n = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;
   return [v[0] / n, v[1] / n, v[2] / n];

@@ -22,6 +22,13 @@ import { make as seeOf } from '../1-world/2-from/see.js';
 // 말과 사이:
 import { make as mufflesOf } from '../1-world/2-from/muffles.js';
 // 힘과 이어짐:
+import { make as holdOf } from '../1-world/2-from/hold.js';
+import { make as motionOf } from '../1-world/2-from/motion.js';
+import { make as currentsOf } from '../1-world/2-from/currents.js';
+import { make as halvesOf } from '../1-world/2-from/halves.js';
+import { make as bendOf } from '../1-world/2-from/bend.js';
+import { make as pushesOf } from '../1-world/2-from/pushes.js';
+import { make as blows } from '../1-world/1-own/blows.js';
 // 물과 불:
 import { make as fire } from '../1-world/1-own/fire.js';
 import { make as rainOf } from '../1-world/2-from/rain.js';
@@ -53,6 +60,7 @@ export const wire = (land, { seed, strict }) => {
       // 묶음마다 제 자리에 한 줄씩 더한다
       // 말과 사이:
       // 힘과 이어짐:
+      blows: blows(),
       // 물과 불:
       fire: fire(),
       // 만들기와 자람:
@@ -64,7 +72,11 @@ export const wire = (land, { seed, strict }) => {
   S.watch(() => [own.ground.rev('floor'), own.joins.rev()]);
   const covers = coversOf(S),
     { rests, on, base, borne, gap } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
-    { find, can, pool } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
+    /* 그것이 묶고 있는 것들. 걸려 있기만 하면 걸린 데 */ knots = (k) => {
+      const h = T.of(k)?.at.hung;
+      return h === undefined ? [] : [h, ...own.joins.read.of(h).flatMap((j) => (j.by.k === k ? [j.a, j.b] : []))];
+    },
+    { find, can, pool, earth, palm, skin, mark, above } = reach({ knots, things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
     rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read }),
@@ -76,8 +88,14 @@ export const wire = (land, { seed, strict }) => {
     up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, T.dry(k), truth.mats[known.kinds[T.of(k).kind].mat].dens),
     // 그것에 함께 손을 대고 있는 다른 이의 수
     others = (who, on) => own.bodies.read.all().filter((b) => b.k !== who && b.hands?.on === on).length,
-    tied = (k) => own.joins.read.of(k).length > 0,
+    /* 이어져 있거나, 그것이 무엇을 묶고 있거나 */ tied = (k) => own.joins.read.of(k).length > 0 || knots(k).length > 1,
     clear = (a, b) => !between(S.blocks(), a, b),
+    hold = holdOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
+    halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches }),
+    currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream: own.ground.read.run, kinds: known.kinds }), {}),
+    { bent, loads, built } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, sky: own.sky.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
+    pushes = pushesOf({ bodies: own.bodies.read, find, palm }),
+    motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes }),
     // 여러 소유자에서 나오는 값
     from = {
       up,
@@ -103,6 +121,33 @@ export const wire = (land, { seed, strict }) => {
       // 말과 사이:
       muffles: mufflesOf({ things: T, blocks: S.blocks }),
       // 힘과 이어짐:
+      touches: hold.touches,
+      group: hold.group,
+      frame: hold.frame,
+      inner: hold.inner,
+      spot: hold.spot,
+      cap: hold.cap,
+      tieOf: hold.tieOf,
+      seat: hold.seat,
+      lift: hold.lift,
+      burden: hold.burden,
+      mass: hold.mass,
+      scene: motion.scene,
+      flocks: motion.flocks,
+      hard: motion.hard,
+      currents,
+      bent,
+      loads,
+      built,
+      mark,
+      above,
+      cut: halves.cut,
+      need: halves.need,
+      earth,
+      palm,
+      skin,
+      pushes,
+      driven: motion.driven,
       // 물과 불:
       rain,
       banks,

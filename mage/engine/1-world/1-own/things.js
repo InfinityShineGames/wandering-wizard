@@ -1,6 +1,6 @@
 // 있는 것 모두의 자리와 모양과 상태. 물건도 물도 벽도 사람의 몸도 여기 한 곳에만 있다
 // 돌려주는 것은 얼려 있고, 바꿀 때마다 새것으로 갈아 끼운다
-import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, NOTURN } from '../../0-kernel/shape.js';
+import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, swing, NOTURN } from '../../0-kernel/shape.js';
 const CELL = 2,
   OUT = 2.5 /* 그릇의 가장 긴 쪽의 이 배까지 꽂아 둘 수 있다 */,
   DONE = new WeakSet() /* 이미 속까지 얼린 것. 세계의 값이 아니다 */,
@@ -24,7 +24,7 @@ const same = (a, b) => {
 // 가는 중인 것이 t 초에 어디 있나. 지날 점들을 v m/s 로 간다. fall 이면 빠르기가 붙는다
 const along = (w, t) => {
   const s = Math.max(0, t - w.from);
-  /* 떨어지는 것은 빨라진다 */ let d = w.falls ? 4.9 * s * s : s * w.v;
+  /* 떨어지는 것은 빨라진다 */ let d = w.falls && !w.go ? 4.9 * s * s : s * w.v;
   const P = w.way;
   for (let i = 1; i < P.length; i++) {
     const a = P[i - 1],
@@ -84,7 +84,7 @@ export const make = ({ known, truth }) => {
       wide: Math.max(b.hi[0] - b.lo[0], b.hi[2] - b.lo[2], b.hi[1] - b.lo[1]),
       flows: !!K.flows,
       bulk: boxes.reduce((s, b) => s + 8000 * b.h[0] * b.h[1] * b.h[2], 0) / (K.per ?? 1),
-      holds: K.holds ?? 0,
+      /* 갈라지거나 깨진 그릇에는 담기지 않는다 */ holds: th.shape ? 0 : (K.holds ?? 0),
       opens: !!K.opens,
       parts,
     };
@@ -309,6 +309,27 @@ export const make = ({ known, truth }) => {
       if (POS.has(k)) return POS.get(k);
       if (a.p) return a.on === undefined ? { p: a.p, q: a.q ?? NOTURN } : up(read.at(a.on, t), a);
       if (a.way) return along(a, t);
+      /* 어디를 쥐었는지 아는 것은 쥔 손들을 따라 놓인다. 두 끝을 쥐면 두 손을 이은 쪽으로 눕는다 */ if (a.g) {
+        const H = a.g.map(([h, g]) => ({ ...held1(h, t), g })),
+          q0 = mul(H[0].q, a.q);
+        let [x, y] = [H[0], H[0]],
+          far = 0;
+        for (const i of H)
+          for (const j of H) {
+            const d = [0, 1, 2].reduce((s, n) => s + (i.g[n] - j.g[n]) * (i.g[n] - j.g[n]), 0);
+            if (d > far + 1e-9) [far, x, y] = [d, i, j];
+          }
+        const put = (q, g, p) => {
+          const o = spin(q, g);
+          /* 손을 더한 차례가 끝자리에 남지 않게 */ return { p: p.map((v, n) => Math.round((v - o[n]) * 1e6) / 1e6), q: q.map((v) => Math.round(v * 1e6) / 1e6) };
+        };
+        if (far < 0.1) return put(q0, x.g, x.p);
+        const l = Math.sqrt(far),
+          d = spin(q0, [0, 1, 2].map((n) => (y.g[n] - x.g[n]) / l)),
+          v = [0, 1, 2].map((n) => y.p[n] - x.p[n]),
+          m = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        return put(m < 0.05 ? q0 : mul(swing(d, v.map((n) => n / m)), q0), [0, 1, 2].map((n) => (x.g[n] + y.g[n]) / 2), [0, 1, 2].map((n) => (x.p[n] + y.p[n]) / 2));
+      }
       if (a.hand?.length > 1) {
         /* 여럿이 쥔 것은 쥔 이들의 가운데에 있다 */ const L = a.hand.map((h) => held1(h, t)),
           p = [0, 1, 2].map((i) => L.reduce((s, x) => s + x.p[i], 0) / L.length);

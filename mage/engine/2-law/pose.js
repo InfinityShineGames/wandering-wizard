@@ -1,7 +1,7 @@
 // 자세. 앉고 눕고 선다. 몸도 자리를 차지하므로 남과 겹치면 물러난 데에 하고, 물러난 데에 받칠 것이 없으면 그 자세가 되지 않는다
 import { overlap, boxOf, moved, facing } from '../0-kernel/shape.js';
 import { SHIFT } from '../0-kernel/body.js';
-export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.seat', 'bodies.of', 'time.now', 'from.floors', 'from.up', 'from.clear'], submit: ['things.move', 'things.shape'] };
+export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.seat', 'bodies.of', 'time.now', 'from.floors', 'from.up', 'from.clear', 'from.burden', 'from.lift'], submit: ['things.move', 'things.shape', 'bodies.feel'] };
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   // 어디에 어떻게 할 셈인가
@@ -25,6 +25,11 @@ export const make = (read, submit) => {
         o = things.of(who),
         t = time.now();
       if (!m || !got.length) return false;
+      /* 저를 누르는 것을 밀어낼 힘이 없으면 그대로 깔려 있다 */ const on = from.burden(who);
+      if (on > from.lift(who)) {
+        submit([['bodies.feel', who, { what: 'press', n: Math.round(on) }]], who);
+        return false;
+      }
       const p = got[0].p,
         here = m.from,
         s = from.floors(p[0], p[2], who).find((y) => y.y <= p[1] + 0.2 && y.y <= here[1] + 0.8 && !y.slight && !bodies.of(y.k));

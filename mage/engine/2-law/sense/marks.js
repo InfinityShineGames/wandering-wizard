@@ -5,7 +5,7 @@ export const r2 = (v) => Math.round(v * 100) / 100,
   dist = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 // 얼굴을 알아보는 거리(m, 한낮). 잠정
 const FACE = 12;
-export const needs = { read: ['things.form', 'things.in', 'fire.of', 'from.rain', 'from.burn'] };
+export const needs = { read: ['things.form', 'things.in', 'fire.of', 'from.rain', 'from.burn', 'from.built'] };
 export const make = ({ things, fire, from }, known) => {
   // 생김새: 무엇인가
   const like = (o) => ({ like: o.kind, ...(o.shape ? { shape: o.shape } : {}), ...(o.marks ? { marks: o.marks } : {}) });
@@ -25,7 +25,7 @@ export const make = ({ things, fire, from }, known) => {
       const L = things.in(o.k).map((i) => ({ like: i.kind, n: r2(i.n), ...(i.s.wet > 0.1 ? { wet: r2(i.s.wet) } : {}) }));
       if (L.length) l.in = L;
     }
-    return l;
+    /* 감긴 끈, 벤 자국, 휜 것, 바람에 흔들리는 것 */ return Object.assign(l, from.built(o.k));
   };
   return {
     like,
