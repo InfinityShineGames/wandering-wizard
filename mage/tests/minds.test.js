@@ -4,6 +4,10 @@ globalThis.LAND = 'brook';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { World } = await import('../sky/world.js');
+const PARTS = [await import('../sky/mind.js'), await import('../sky/rite.js')];
+// 판단하는 함수들. 이 가운데 하나를 지나는 동안 남의 속을 읽으면 어긴 것이다
+const JUDGES = ['ponder', 'heart', 'weigh', 'view', 'sight', 'look', 'tugs', 'onward', 'vow'],
+  JUDGING = new RegExp(`\\b(${JUDGES.join('|')})\\b`);
 const INNER = { mem: '기억', plan: '계획', goal: '바람', why: '까닭', g: '몸의 느낌', t: '성미', sk: '솜씨' };
 
 export function watch(W) {
@@ -22,7 +26,7 @@ export function watch(W) {
             if (on && cur && cur !== p) {
               on = false;
               const s = new Error().stack.split('\n').slice(2).filter((l) => l.includes('/sky/'));
-              if (s.some((l) => /\b(ponder|heart|weigh|view|sight|look|tugged|onward|vow)\b/.test(l))) {
+              if (s.some((l) => JUDGING.test(l))) {
                 const f = s[0].match(/at (?:async )?(\S+).*\/sky\/([a-z0-9_]+\.js):(\d+)/) ?? [0, '?', '?', 0],
                   key = `${f[2]}:${f[3]} ${f[1]} 남의 ${INNER[k]}`;
                 hits[key] = (hits[key] ?? 0) + 1;
@@ -58,6 +62,9 @@ export function watch(W) {
   return hits;
 }
 
+test('지켜보는 이름은 모두 엔진에 있는 판단 함수다', () => {
+  for (const n of JUDGES) assert.ok([World.prototype, ...PARTS].some((o) => typeof o[n] === 'function'), `${n}: 엔진에 없는 이름`);
+});
 test('판단하는 동안 남의 속을 한 번도 읽지 않는다', () => {
   const W = new World(125),
     hits = watch(W);

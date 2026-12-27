@@ -160,24 +160,34 @@ test('6차: 길에서 본 사람을 내가 있는 데에 있다고 답하지 않
   ok.equal(r.c.at, '?');
 });
 test('6차: 지붕이 새는 것은 보이는 사람만 안다', () => {
-  const W = stage(10, [1, 2, 3]),
-    f = { k: 'n:-14,-12', over: 1, done: 1, wet: 1, tilt: 0, parts: [{ up: 1, a: [0, 0, 0], b: [0, 1, 0] }], g: { cx: EMPTY[0], cz: EMPTY[1] }, ref: 's:숲' },
-    a = at(W, 1, EMPTY[0] + 1, EMPTY[1]),
-    b = at(W, 2, EMPTY[0] - 1, EMPTY[1]);
-  b.away = 1;
-  void a;
-  W.sky = '비';
-  const got = [];
-  W.bother = (q) => got.push(q.id);
-  W.frames = [f];
-  W.leaning = () => {};
-  try {
-    W.weathers();
-  } catch {
-    /* 새는 것을 안 뒤의 일은 이 시험이 보지 않는다 */
-  }
-  ok.ok(!got.includes(2) && !got.includes(3), got + '');
-  ok.ok(got.includes(1), got + '');
+  const [x, z] = EMPTY,
+    { rod, mat } = LAND.JOIN,
+    pole = (a, b, rests, o) => ({ x: rod.x, r: rod.r, a, b, rests, ties: 3, q: 1, up: 1, w: 1, on: [], ...o });
+  // 덜 기울어 새는 지붕 하나를 세우고 비를 맞힌다. near 만 그 곁에 있고 나머지는 제집에 있다
+  const seen = (near, tilt) => {
+    const W = stage(10, [1, 2, 3], '비'),
+      P = [
+        [-1, -0.7],
+        [1, -0.7],
+        [-1, 0.7],
+        [1, 0.7],
+      ].map(([a, b]) => pole([x + a, -0.4, z + b], [x + a, 1.6, z + b], [], { post: 1, deep: 0.4, ties: 0 }));
+    for (const s of [-0.7, 0.7]) P.push(pole([x - 1.4, 1.63, z + s], [x + 1.4, 1.63, z + s], s < 0 ? [0, 1] : [2, 3], { bar: 1 }));
+    for (let i = 0; i < 5; i++) P.push(pole([x - 0.8 + i * 0.4, 1.7, z - 1.2], [x - 0.8 + i * 0.4, 1.7, z + 1.2], [4, 5], { slope: 1 }));
+    for (let i = 0; i < 3; i++) {
+      const u = x - 0.8 + i * 0.8;
+      P.push({ x: mat.x, sheet: 1, p: [u, 1.78, z], a: [u, 1.78, z - 0.5], b: [u, 1.78, z + 0.5], rests: [6 + i], ties: 2, q: 1, up: 1, w: 1, on: [] });
+    }
+    W.frames = [{ k: 'n:-14,-12', ref: 'n:-14,-12', free: 1, over: 1, wet: 0.5, done: 1, tilt, dir: [0, 1], g: { cx: x, cz: z }, parts: P }];
+    W.fv = (W.fv ?? 0) + 1;
+    for (const id of [1, 2, 3]) id === near ? at(W, id, x + 2, z) : home(W, id);
+    run(W, 12, () => W.log.some((e) => e.s === '샘'));
+    ok.equal(W.frames.length, 1, '지붕은 서 있다');
+    return [1, 2, 3].filter((id) => W.p[id].mem.ev.some((v) => v.e.s === '샘'));
+  };
+  ok.deepEqual(seen(1, 0.1), [1]);
+  ok.deepEqual(seen(3, 0.1), [3]);
+  ok.deepEqual(seen(1, 0.6), [], '넉넉히 기울면 새지 않는다');
 });
 test('7차: 줄 것이 없어진 것을 들은 사람은 더 기다리지 않는다', () => {
   const W = stage(10, [1, 3]),
