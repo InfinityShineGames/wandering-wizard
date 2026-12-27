@@ -41,7 +41,9 @@ export const make = (C, M, W, X) => {
   };
   // 없어졌다. 식구가 있으면 식구에게 먼저 묻는다
   const miss = (m, x, n, p) => {
-    /* 써도 된다고 한 것이 없어졌으면 그 사람에게 가져갔느냐고 묻는다. 안 가져갔을 수도 있다 */ const f = Object.keys(m.let).map(Number).find((k) => m.let[k].x === x && m.let[k].n > 0 && m.t - m.let[k].t < 2 * DAY);
+    /* 써도 된다고 한 것이 없어졌으면 그 사람에게 가져갔느냐고 묻는다. 안 가져갔을 수도 있다 */ const f = Object.keys(m.let)
+      .map(Number)
+      .find((k) => m.let[k].x === x && m.let[k].n > 0 && m.t - m.let[k].t < 2 * DAY);
     if (f !== undefined) {
       if (m.deeds.asked[x] > m.t - DAY) return;
       m.deeds.asked[x] = m.t;
@@ -118,7 +120,7 @@ export const make = (C, M, W, X) => {
         if (f.how !== 'grip') continue;
         D.seen.push({ x: f.x, p: f.p, w: f.w, t: m.t });
         if (typeof f.w === 'number') P.lifts(m, f.w, f.x, f.p);
-        /* 우리 것을 가져가는 것을 보면 그 자리에서 따지거나, 벼르다가 따진다. 옛 엔진(world.witness)의 식에서 던지던 것을 가운데 값으로 */ if (f.took && f.own === 'h' + m.home && typeof f.w === 'number' && !P.kin(m, f.w) && m.age > 8) {
+        /* 우리 것을 가져가는 것을 보면 그 자리에서 따지거나, 벼르다가 따진다. 옛 엔진(world.witness)의 식에서 던지던 것을 가운데 값으로 */ if (f.took && f.own === 'h' + m.home && typeof f.w === 'number' && !P.kin(m, f.w) && m.who[f.w]?.home !== m.home && m.age > 8) {
           if (m.nature.성미 + 0.27 - 0.3 * m.nature.겁 > 0.3) X.reply(m, f.w, feels(-1, f), 15);
           else m.talk.say.push({ to: f.w, c: feels(-1, f), t: m.t });
           think = 'lips';
@@ -194,6 +196,9 @@ export const make = (C, M, W, X) => {
             d.told = 1;
             D.guilt *= 0.5;
             X.reply(m, by, feels(-1, { do: f.do, how: f.how, w: 'me', x: d.x, n: d.n, took: 1 }), 12);
+          } else if (m.t - (D.took[f.x]?.t ?? -1e9) < 2 * DAY) {
+            /* 우리 집 것이라고 알고 꺼내 썼다. 이 집에 묵는 줄 모르는 사람이면 누구네에 있는지 말한다 */ const L = P.dwell(m, m.home);
+            X.reply(m, by, L.length && !L.includes(by) ? { w: 'me', own: P.first(m, L), ...(m.bed !== null && C.first[m.bed].p ? { p: C.first[m.bed].p } : {}) } : { do: f.do, how: f.how, w: 'me', x: f.x, n: f.n }, 12);
           } else X.reply(m, by, { do: f.do, how: f.how, w: 'me', x: f.x, n: f.n, not: 1 }, 12);
           think = 'lips';
           continue;

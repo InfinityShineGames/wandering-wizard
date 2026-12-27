@@ -3,7 +3,7 @@
 //
 // m.nm 내 이름 · m.age · m.home 제집 · m.who { 얼굴: { nm 이름, home 사는 집, kin 식구, young 아이, f 처음 본 때, told 내 이름을 말했다 } }
 // m.rel { 얼굴: { like -100 ~ 100, sore 0 ~ 100, no 내 바람을 마다한 때, base 돌아가는 값 } } · m.voices { 목소리: 얼굴 }
-// m.spot { 얼굴: [점, 때] } 마지막으로 본 데 · m.lost { 얼굴: 때 } 가 봤더니 없더라 · m.homes { 집: { p, r, from, to 처음 표의 몇째부터 몇째까지 } }
+// m.spot { 얼굴: [점, 때, 1 목소리로만 안 것] } 마지막으로 본 데 · m.lost { 얼굴: 때 } 가 봤더니 없더라 · m.homes { 집: { p, r, from, to 처음 표의 몇째부터 몇째까지 } }
 // m.ev [{ id, f 사실, t, src 누구에게 들었나, hop, sal 얼마나 남나, d 누구의 무엇이 얼마나, told { 얼굴: 1 }, by [함께 본 얼굴] }]
 // m.tags [{ like, marks }] 내 것에 난 자국. 어디서 보아도 알아본다
 // m.laid [{ like, p, w 누가 거기 두었나, own 누구 것인가, marks, t }] · m.carry { 'me' 나 얼굴: { 무엇: { own, marks, t } } } 쥐고 있는 그것이 누구 것인가
@@ -83,12 +83,14 @@ export const make = (C) => {
             .map(Number)
             .filter((f) => m.who[f].home === h),
     crew: (m) => (m.home === null ? 1 : O.dwell(m, m.home).length + 1),
-    // 우리 집에 남는 잠자리. 자리가 사는 사람보다 많을 때만. 없으면 null
-    spare: (m) => {
-      const H = m.homes[m.home],
-        L = H ? C.first.filter((o) => o.i >= H.from && o.i <= H.to && o.p && m.on[o.i] === 1 && C.can(o.kind, 'lie')) : [];
-      /* 식구가 누구의 자리인지 아는 데는 뺀다 */ return L.length > O.crew(m) ? (L.find((o) => o.i !== m.bed && m.kit[o.i] === undefined)?.p ?? null) : null;
+    // 그 집에 남는 잠자리. 자리가 거기 사는 줄 아는 사람보다 많을 때만. 없으면 null
+    // 그 집에 무엇이 있던지는 그 땅에 산 사람이 안다(first). 없어진 것을 본 적이 없으면 있는 줄 안다
+    room: (m, h) => {
+      const H = m.homes[h],
+        L = H ? C.first.filter((o) => o.i >= H.from && o.i <= H.to && o.p && m.gone[o.i] === undefined && C.can(o.kind, 'lie')) : [];
+      /* 식구가 누구의 자리인지 아는 데는 뺀다 */ return L.length > O.dwell(m, h).length + (h === m.home ? 1 : 0) ? (L.find((o) => o.i !== m.bed && m.kit[o.i] === undefined)?.p ?? null) : null;
     },
+    spare: (m) => (m.home === null ? null : O.room(m, m.home)),
     // 그 사람이 이 집에 산다고 안다. 우리 집에 묵게 되면 내 집이 된다
     // p 는 그 사람의 잠자리
     lives: (m, f, h, p) => {
@@ -110,10 +112,16 @@ export const make = (C) => {
       return b;
     },
     // 목소리의 얼굴. 처음 듣는 목소리면 그 소리가 난 데에 보이는 얼굴을 붙인다. 안 보이면 모른다
+    // 여럿이 붙어 서 있으면 잘못 붙이기도 한다. 소리가 난 데에 딴 얼굴 하나만 방금 보였으면 고쳐 안다. 잠정: 방금은 5초, 거기는 1m
     voice: (m, h) => {
-      if (m.voices[h.voice] !== undefined) return m.voices[h.voice];
-      const p = [m.self.p[0] + h.from[0], 0, m.self.p[2] + h.from[1]],
-        f = O.near(m, p, 1);
+      const had = m.voices[h.voice],
+        p = [m.self.p[0] + h.from[0], 0, m.self.p[2] + h.from[1]];
+      if (had !== undefined) {
+        const L = Object.keys(m.spot).filter((f) => !m.spot[f][2] && m.t - m.spot[f][1] < 5 && flat(m.spot[f][0], p) < 1);
+        if (L.length === 1 && +L[0] !== had) m.voices[h.voice] = +L[0];
+        return m.voices[h.voice];
+      }
+      const f = O.near(m, p, 1);
       if (f === null || !O.here(m, f, 30)) return null;
       m.voices[h.voice] = f;
       return f;
