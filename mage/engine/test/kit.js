@@ -23,7 +23,7 @@ export const land = (first = [], ground = {}, more = {}) => {
     P = 80;
   return {
     known: { kinds: { ...kinds, ...more.kinds }, body: '사람', uses: { lie: '눕는다', sit: '앉는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground } },
-    truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀', off: '땅 끝으로 떨어짐' }, bare: { w: 0.5, th: 0.02, wd: 0.08, pan: 0.012, mat: '살' }, ground: { mat: '흙', grip: 6200, digs: 300000, damp: 0.4, soils: {} }, mats: { ...mats, ...more.mats }, kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] } },
+    truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀', off: '땅 끝으로 떨어짐' }, skills: { tie: '묶기', dig: '파기', cut: '썰기' }, bare: { w: 0.5, th: 0.02, wd: 0.08, pan: 0.012, mat: '살' }, ground: { mat: '흙', grip: 6200, digs: 300000, damp: 0.4, soils: {} }, mats: { ...mats, ...more.mats }, kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] } },
   };
 };
 export const man = (key, p, x = {}) => ({ key, face: key, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, body: { hunger: 40, thirst: 40, tired: 20, sleepy: 8, gut: 0 }, at: { p, dir: x.dir ?? [0, 1], ...(x.at ?? {}) }, ...x });
@@ -73,4 +73,6 @@ export const go = (...path) => ({ act: { do: 'go', path, pace: 0.3 } }),
   gulp = (what, n = 1) => ({ act: { do: 'gulp', what, n } }),
   pose = (p, at, dir) => ({ act: { do: 'pose', pose: p, ...(at ? { at } : {}), ...(dir ? { dir } : {}) } }),
   drop = (i = 0) => ({ act: { do: 'part', how: 'drop', what: { hand: i } } }),
+  // 힘. on 가리킴, dir 쪽, with 쥔 것의 몇째나 null
+  force = (on, dir, size, sec, x = {}) => ({ act: { do: 'force', with: x.with === undefined ? null : { hand: x.with }, on, dir, size }, ...(sec ? { for: sec } : {}), ...(x.let ? { let: 1 } : {}), ...(x.till ? { till: x.till } : {}) }),
   rest = (sec) => ({ act: { do: 'rest' }, for: sec });

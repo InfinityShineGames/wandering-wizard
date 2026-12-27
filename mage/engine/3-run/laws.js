@@ -14,6 +14,9 @@ import * as slack from '../2-law/slack.js';
 // 힘과 이어짐:
 import * as strain from '../2-law/strain.js';
 import * as harm from '../2-law/harm.js';
+import * as force from '../2-law/force.js';
+import * as sever from '../2-law/sever.js';
+import * as carry from '../2-law/carry.js';
 // 물과 불:
 // 만들기와 자람:
 // 병과 짐승:
@@ -28,6 +31,7 @@ export const ACTS = {
   rest,
   // 말과 사이:
   // 힘과 이어짐:
+  force,
   // 물과 불:
   // 만들기와 자람:
   // 병과 짐승:
@@ -52,8 +56,10 @@ export const REACT = [
   ['fall', fall],
   // 말과 사이:
   // 힘과 이어짐:
+  ['sever', sever],
   ['strain', strain],
   ['harm', harm],
+  ['carry', carry],
   // 물과 불:
   // 만들기와 자람:
   // 병과 짐승:

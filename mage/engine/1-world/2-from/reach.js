@@ -9,6 +9,34 @@ export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
     const b = between(blocks(), shoulder(k), p);
     return !b || b.k === own?.k || under(b, p);
   };
+  // 이 점이 그것의 겉에서 얼마나 떨어졌나(m)
+  const skin = (k, p) =>
+    Math.min(
+      ...things.boxes(k, time.now()).map((b) => {
+        const d = [p[0] - b.c[0], p[1] - b.c[1], p[2] - b.c[2]];
+        return Math.sqrt([b.u, b.v, b.w].reduce((s, x, i) => {
+          const v = Math.max(0, Math.abs(d[0] * x[0] + d[1] * x[1] + d[2] * x[2]) - b.h[i]);
+          return s + v * v;
+        }, 0));
+      }),
+    );
+  // 손이 저절로 가는 데: 어깨보다 조금 낮은 데에서 가장 가까운 겉
+  const palm = (who, k) => {
+    const s = shoulder(who),
+      q = [s[0], s[1] - 0.25, s[2]];
+    let best = null;
+    for (const b of things.boxes(k, time.now())) {
+      const d = [q[0] - b.c[0], q[1] - b.c[1], q[2] - b.c[2]],
+        p = [...b.c];
+      [b.u, b.v, b.w].forEach((x, i) => {
+        const v = Math.max(-b.h[i], Math.min(b.h[i], d[0] * x[0] + d[1] * x[1] + d[2] * x[2]));
+        for (let j = 0; j < 3; j++) p[j] += x[j] * v;
+      });
+      const e = (p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]);
+      if (!best || e < best.e - 1e-9) best = { e, p };
+    }
+    return best.p;
+  };
   // 속에 든 것은 그릇의 자리로 본다
   const spot = (k, t) => {
     let i = k;
@@ -41,7 +69,10 @@ export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
     for (const o of things.near(p, 0.8, t)) look(o, o.k, o.k);
     /* 같은 거리면 자리와 모습의 차례로. 번호가 가르지 않는다 */ const by = (o) => JSON.stringify([o.p, things.of(o.k).s, things.of(o.k).n]);
     L.sort((a, b) => (Math.abs(a.d - b.d) > 1e-6 ? a.d - b.d : by(a) < by(b) ? -1 : by(a) > by(b) ? 1 : a.k - b.k));
-    return L.find((o) => (sight ? !eyes || o.k === eyes : can(who, o.p, { k: o.of }))) ?? null;
+    if (sight || !w.at) return L.find((o) => (sight ? !eyes || o.k === eyes : can(who, o.p, { k: o.of }))) ?? null;
+    /* 손을 댈 데가 따로 있다: 긴 들보의 끝, 말뚝의 머리. 정말 그것의 겉이어야 한다 */ /* 그것이 옮겨졌으면 댈 데도 함께 옮겨졌다 */ const on = (o) => w.at.map((v, i) => v + o.p[i] - w.p[i]),
+      o = L.find((o) => skin(o.k, on(o)) < HAND && can(who, on(o), { k: o.of }));
+    return o ? { ...o, p: on(o) } : null;
   };
   // 가리킨 데에 고인 물. 손으로 뜬다 { on 칸, kind, kg }
   const pool = (who, w) => {
@@ -50,5 +81,14 @@ export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
       o = c < 0 ? null : ground.pool(c);
     return o && (w.like === undefined || w.like === o.kind) && can(who, [w.p[0], o.top, w.p[2]]) ? { ...o, on: c } : null;
   };
-  return { find, can, shoulder, pool };
+  // 가리킨 데의 땅 { on, c 칸, p 땅의 겉 }. 땅의 생김새(like)를 적었으면 그런 땅이어야 한다
+  const earth = (who, w) => {
+    if (!w?.p || w.hand !== undefined) return null;
+    const c = ground.cellOf(w.p[0], w.p[2]),
+      y = c < 0 ? null : ground.y(w.p[0], w.p[2]);
+    if (y === null || (w.like !== undefined && w.like !== ground.soil(w.p[0], w.p[2]))) return null;
+    const p = [w.p[0], y, w.p[2]];
+    return can(who, p) ? { on: 'soil' + c, c, p } : null;
+  };
+  return { find, can, shoulder, pool, earth, palm };
 };

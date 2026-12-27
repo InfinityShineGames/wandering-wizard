@@ -207,11 +207,52 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
     }
     return { n: [0, 1, 2].map((j) => n[0] * o.u[j] + n[1] * o.v[j] + n[2] * o.w[j]), d };
   };
+  // 긴 것과 넓은 것은 공 사이가 성겨, 가는 기둥이 그 사이로 빠진다. 상대와 가장 가까운 데에 공을 하나 더 둔다. B 제 상자(가운데에서 잰), o 상대의 상자, c 몸의 가운데에서 잰 상대의 가운데(몸의 쪽으로 돌린), A 몸의 쪽으로 돌린 상대의 축
+  const nearest = (B, o, c, A) => {
+    const r = Math.min(...B.h),
+      X = [B.u, B.v, B.w],
+      Y = A;
+    let p = c;
+    for (let n = 0; n < 5; n++) {
+      const d = [p[0] - B.c[0], p[1] - B.c[1], p[2] - B.c[2]],
+        q = [...B.c];
+      X.forEach((x, i) => {
+        const v = cl(dot(d, x), -(B.h[i] - r), B.h[i] - r);
+        for (let j = 0; j < 3; j++) q[j] += x[j] * v;
+      });
+      p = q;
+      if (n === 4) break;
+      const e = [q[0] - c[0], q[1] - c[1], q[2] - c[2]],
+        z = [...c];
+      Y.forEach((x, i) => {
+        const v = cl(dot(e, x), -o.h[i], o.h[i]);
+        for (let j = 0; j < 3; j++) z[j] += x[j] * v;
+      });
+      p = z;
+    }
+    return [p[0], p[1], p[2], r];
+  };
+  const thinly = (B) => Math.max(...B.h) > 3 * Math.min(...B.h);
   // 땅과 멈춰 있는 것에 닿은 데를 모두 찾아 함께 민다. 하나씩 차례로 밀면 먼저 민 귀가 몸을 돌려, 반듯이 떨어진 것도 쓰러진다
   const PASS = 3;
   const floor = (b, i) => {
+    /* 이 사이에 가장 가까운 데의 공들 [공, 몇째, 상자] */ const more = [];
+    for (const j of b.by)
+      for (const o of R[j].box) {
+        const go = R[j].go,
+          c = back(b.q, [0, 1, 2].map((k) => o.c[k] + (go ? go[k] * time : 0) - b.p[k]));
+        if (dot(c, c) > (b.R + o.r) * (b.R + o.r)) continue;
+        const A = [o.u, o.v, o.w].map((x) => back(b.q, x));
+        for (const B of b.B) if (thinly(B)) more.push([nearest(B, o, c, A), j, o]);
+      }
     for (let n = 0; n < PASS; n++) {
       const L = [];
+      for (const [s, j, o] of more) {
+        const r = rot(b.q, s),
+          go = R[j].go,
+          h = meet(o, b.p[0] + r[0] - o.c[0] - (go ? go[0] * time : 0), b.p[1] + r[1] - o.c[1] - (go ? go[1] * time : 0), b.p[2] + r[2] - o.c[2] - (go ? go[2] * time : 0), s[3]);
+        if (h) L.push([[r[0] - h.n[0] * s[3], r[1] - h.n[1] * s[3], r[2] - h.n[2] * s[3]], h.n, Math.min(h.d, 0.02), sqrt((R[j].rub ?? 0.6) * b.mu), 's' + i + ' ' + j, { s: j }, go]);
+      }
       for (const s of b.S) {
         const r = rot(b.q, s),
           x = b.p[0] + r[0],
@@ -281,7 +322,16 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
       [a, b, ia, ib],
       [b, a, ib, ia],
     ])
-      for (const s of p.S) {
+      {
+        const c = back(p.q, [q.p[0] - p.p[0], q.p[1] - p.p[1], q.p[2] - p.p[2]]),
+          more = [];
+        for (const B of p.B)
+          if (thinly(B))
+            for (const o of q.B) {
+              const f = back(p.q, rot(q.q, o.c));
+              more.push(nearest(B, o, [c[0] + f[0], c[1] + f[1], c[2] + f[2]], [o.u, o.v, o.w].map((x) => back(p.q, rot(q.q, x)))));
+            }
+        for (const s of more.length ? [...p.S, ...more] : p.S) {
         const r = rot(p.q, s),
           d = [p.p[0] + r[0] - q.p[0], p.p[1] + r[1] - q.p[1], p.p[2] + r[2] - q.p[2]];
         if (dot(d, d) > (q.R + s[3]) * (q.R + s[3])) continue;
@@ -292,6 +342,7 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
           const n = rot(q.q, h.n),
             rp = [r[0] - n[0] * s[3], r[1] - n[1] * s[3], r[2] - n[2] * s[3]];
           touch(p, rp, q, [p.p[0] + rp[0] - q.p[0], p.p[1] + rp[1] - q.p[1], p.p[2] + rp[2] - q.p[2]], n, Math.min(h.d, 0.02), ip, iq);
+        }
         }
       }
   };
@@ -346,6 +397,15 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
         b.oq = [...b.q];
         b.v[1] -= G * H;
         /* 바람과 물이 미는 힘 */ if (b.f) for (let i = 0; i < 3; i++) b.v[i] += b.f[i] * b.im * H;
+        /* 손이 미는 힘 { r 몸에서 잰 점, F, v 이보다 빨리 가면 손이 못 따라간다 } */ for (const h of b.push ?? []) {
+          const l = sqrt(dot(h.F, h.F));
+          if (!l || dot(b.v, h.F) / l > h.v) continue;
+          const s = struck(b, rot(b.q, h.r).map((x, i) => x + b.p[i]), h.F.map((x) => x * H));
+          for (let i = 0; i < 3; i++) {
+            b.v[i] += s.v[i];
+            b.w[i] += s.w[i];
+          }
+        }
         b.land = 0;
         for (let i = 0; i < 3; i++) b.p[i] += b.v[i] * H;
         turn(b.q, b.w, H);
@@ -356,7 +416,7 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
       if (T.length) for (let i = T.length - 1; i >= 0; i--) tie(T[i]);
       if (pair.length) B.forEach(floor);
       for (const b of B) {
-        if (b.still > 9 && b.land) {
+        if (b.still > 9 && b.land && !b.push?.length) {
           b.p = [...b.o];
           b.q = [...b.oq];
           b.v = [0, 0, 0];
@@ -395,7 +455,7 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
           b.w[i] *= 0.7;
         }
     }
-    if (time > least && B.every((b) => b.still > 12)) {
+    if (time > (B.some((b) => b.push?.length) ? 0.5 : least) && B.every((b) => b.still > 12)) {
       quiet = 1;
       break;
     }

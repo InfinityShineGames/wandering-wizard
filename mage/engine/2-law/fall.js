@@ -4,7 +4,7 @@ import { spin, moved as lay } from '../0-kernel/shape.js';
 import { flow, placeOf } from '../0-kernel/tumble.js';
 import { plunge, share } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'bodies.of', 'time.now', 'ground.y', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.hard', 'from.currents'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'bodies.of', 'time.now', 'ground.y', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.hard', 'from.driven'],
   submit: ['things.move', 'things.lose', 'news.put', 'blows.put'],
   on: ['things.place', 'joins', 'ground'],
 };
@@ -29,10 +29,7 @@ export const make = (read, submit, truth, known) => {
   const step = (ks, t) => {
     const at = (k) => things.of(k).at.go,
       N = from.scene(ks, t - 1, { go: at, walked: 1 });
-    for (const b of N.B) {
-      const F = at(b.k).wind ? from.currents(b.k) : [];
-      if (F.length) b.f = F.reduce((s, [, f]) => [s[0] + f[0], s[1] + f[1], s[2] + f[2]], [0, 0, 0]);
-    }
+    for (const b of N.B) from.driven(b, at(b.k).wind);
     const was = N.B.map((b) => [...b.p]),
       kin = N.B.map((b) => b.m),
       r = flow({ ...N, sec: 1 });

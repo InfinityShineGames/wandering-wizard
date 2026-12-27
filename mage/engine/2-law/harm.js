@@ -1,17 +1,17 @@
 // 다침과 부서짐. 방금 부딪힌 것마다 받은 세기가 몸에는 상처로, 그릇과 돌에는 금으로 남는다. 떨어진 것도 던진 것도 휘두른 것도 넘어진 몸도 같은 식이다. 누가 왜 그랬는지는 모른다
 // 셋보다 많은 함수를 제출하는 까닭: 한 번 맞은 것이 상처 · 앓음 · 쓰러짐 · 손에 든 것 놓침으로 한꺼번에 나타난다
-import { TOUGH, FATAL, DOWN, NOTE, dent, pile, vital, illOf, share, partAt, bearJ, bears } from '../0-kernel/harm.js';
-import { cleave, longOf, settle, shifted, spotOn } from '../0-kernel/cleave.js';
+import { FATAL, DOWN, NOTE, dent, pile, vital, illOf, share, partAt, bearJ, bears } from '../0-kernel/harm.js';
+import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'time.now', 'ground.cellOf', 'ground.y', 'blows.all', 'joins.of', 'from.hard', 'from.up', 'from.floors', 'from.touches'],
-  submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'ground.pour', 'news.put', 'blows.clear', 'joins.untie'],
+  read: ['things.of', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'time.now', 'ground.cellOf', 'ground.y', 'blows.all', 'from.hard', 'from.cut', 'from.up', 'from.floors', 'from.touches'],
+  submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'ground.pour', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place'],
 };
 // 이만큼 세게 맞으면 든 것을 놓친다(J). 옛 hurt.js
 const SHAKEN = 60;
 export const make = (read, submit, truth, known) => {
-  const { things, bodies, time, ground, from, blows, joins } = read;
+  const { things, bodies, time, ground, from, blows } = read;
   // 몸의 어디를 맞았나: 몸의 막대에서 발부터 잰 높이와, 옆으로 벗어난 만큼
   const where = (k, p) => {
     const w = things.at(k, time.now()),
@@ -78,16 +78,13 @@ export const make = (read, submit, truth, known) => {
     const most = K.cracks ?? K.tough ?? bearJ(m, each, K.hold ?? m.hold);
     if (!(b.J > most)) return;
     const g = longOf(f.parts[x.i]),
-      s = Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)),
-      R = cleave(f.parts, x.i, s);
-    const marks = { ...o.marks, broken: 1 },
-      st = Object.fromEntries(Object.entries(o.s).filter(([n]) => n !== 'work')),
-      t = time.now(),
+      cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 });
+    if (!cut && o.marks?.broken) return;
+    const t = time.now(),
       ops = [];
-    /* 이어진 채로 부서지면 이음이 그대로 남은 쪽을 붙든다 */ const inside = things.in(k);
-    for (const c of inside) {
+    /* 담겼던 것이 쏟아진다 */ for (const c of cut ? things.in(k) : []) {
       const n = c.n;
-      if (known.kinds[c.kind].flows && truth.mats[known.kinds[c.kind].mat].dens === 1000 && truth.mats[known.kinds[c.kind].mat].hard < 1000) {
+      /* 묽은 것은 땅에 고인다 */ if (known.kinds[c.kind].flows && truth.mats[known.kinds[c.kind].mat].hard < 1000) {
         const cell = ground.cellOf(w.p[0], w.p[2]);
         if (cell >= 0) {
           ops.push(['ground.pour', cell, n], ['things.lose', c.k, n, c.at]);
@@ -96,26 +93,8 @@ export const make = (read, submit, truth, known) => {
       }
       ops.push(['things.move', c.k, n, c.at, { p: [w.p[0], w.p[1] + 0.02, w.p[2]], q: w.q }]);
     }
-    const free = (at) => (at.way || at.p ? at : { p: w.p, q: w.q });
-    if (R.length < 2) {
-      if (o.marks?.broken) return;
-      ops.push(['things.shape', k, undefined, { broken: 1 }]);
-    } else if (o.n > 1) {
-      /* 포갠 것 가운데 맨 위의 하나 */ ops.push(['things.lose', k, 1, o.at]);
-      for (const g1 of R) {
-        const C = settle(g1);
-        ops.push(['things.gain', { kind: o.kind, n: 1, shape: C.parts, s: st, marks }, { p: shifted(w.p, w.q, C.off), q: w.q }]);
-      }
-    } else {
-      const [a, ...rest] = R.sort((u, v) => v.length - u.length);
-      ops.push(['things.shape', k, a, { broken: 1 }]);
-      for (const g1 of rest) {
-        const C = settle(g1),
-          at = o.at.way ? { ...free(o.at), way: o.at.way.map((v) => shifted(v, w.q, C.off)) } : { p: shifted(w.p, w.q, C.off), q: w.q };
-        ops.push(['things.gain', { kind: o.kind, n: 1, shape: C.parts, s: st, marks }, at]);
-      }
-    }
     submit(ops, k);
+    submit(cut ?? [['things.shape', k, undefined, { broken: 1 }]], k);
     submit([['news.put', { t, kind: 'event', p: w.p, what: { like: o.kind, n: 1, how: 'broke' }, loud: Math.min(1, 0.15 + 0.3 * (m.ring ?? 0) + 0.002 * b.J) }]], k);
   };
   // 몸이 받치고 있는 무게. 버티는 만큼을 넘으면 눌려 다친다. 무게가 달라진 때에 한 번 센다
@@ -129,7 +108,7 @@ export const make = (read, submit, truth, known) => {
     /* 넘친 힘이 몸을 5cm 누르는 일 */ return F > most ? { on: k, part: 'body', dir: [0, -1, 0], J: (F - most) * 0.05, hard: Infinity } : null;
   };
   return {
-    run: (moved, names) => {
+    run: (moved) => {
       const L = blows.all(),
         by = new Map();
       for (const b of L) if (things.of(b.on)) (by.get(b.on) ?? by.set(b.on, []).get(b.on)).push(b);
@@ -144,9 +123,6 @@ export const make = (read, submit, truth, known) => {
         if (bodies.of(k)) hurt(k, A);
         else for (const b of [...A].sort((x, y) => y.J - x.J).slice(0, 1)) if (things.of(k)) crack(k, b);
       }
-      void names;
-      void joins;
-      void TOUGH;
     },
   };
 };

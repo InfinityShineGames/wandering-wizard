@@ -1,19 +1,20 @@
 // 받침. 무엇이 놓이거나 떼이거나 맞거나 바람이 불면, 닿고 이어진 것들이 그 힘을 버티는지 센다. 버티지 못하는 데가 풀리거나 뽑히거나 부러지고, 붙들 것이 없는 것은 움직이기 시작한다
 // 셋보다 많은 함수를 제출하는 까닭: 풀림 · 부러짐 · 움직임이 한 번의 계산에서 함께 나온다
 import { balance, bends } from '../0-kernel/strain.js';
-import { cleave, longOf, settle, shifted } from '../0-kernel/cleave.js';
+import { longOf, notchOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
-import { spin } from '../0-kernel/shape.js';
+import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 import { peak, springOf } from '../0-kernel/harm.js';
 import { firmness } from '../0-kernel/force.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents'],
-  submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.move', 'news.put'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut'],
+  submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
 // 이보다 약한 바람은 서 있는 것을 흔들지 못한다(m/s) · 바람의 세기를 재는 눈금(m/s). 잠정
 const BREEZE = 4,
   NOTCH = 0.5,
+  /* 지고 있는 무게를 몇으로 나눈 눈금인가. 잠정 */ STEP = 10,
   /* 때린 것의 세기로 얻은 빠르기가 이보다 느리면 문질림에 멎는다(m/s) */ NUDGE = 0.12,
   /* 이만큼 단단히 감긴 끈은 미끄러지지 않고 끊어진다. 잠정 */ TIGHT = 0.8;
 export const make = (read, submit, truth, known) => {
@@ -33,7 +34,7 @@ export const make = (read, submit, truth, known) => {
       if (how !== 'cut' || +i) continue;
       const g = longOf(things.form(k).parts[0]),
         Y = firmness(matOf(k), o.s.wet ?? 0);
-      L.push([+s, Math.max(0.05, 1 - o.s.work[key] / (o.n * g.area * Y * 0.5 * g.deep))]);
+      L.push([+s, Math.max(0.05, 1 - o.s.work[key] / notchOf(g, Y))]);
     }
     return L;
   };
@@ -58,8 +59,10 @@ export const make = (read, submit, truth, known) => {
     return bends({ c: b.c, ...x, kg: things.kg(k), hold, stiff: m.stiff, thin: thin(k) }, F);
   };
   // 한 무리를 센다. push [[번호, 점, 힘], …]
-  const weigh = (seeds, push = []) => {
-    const { ks, T } = from.group(seeds),
+  const weigh = (seeds, push = [], up) => {
+    const { ks, T } = from.group(seeds, new Map(), up);
+    /* 지금 손으로 밀고 있는 이들의 힘도 함께 걸린다 */ push = [...push, ...ks.flatMap((k) => from.pushes(k).map((h) => [k, h.p, h.F]))];
+    const
       R = { ks, untie: [], up: new Map(), snap: new Map(), loose: [], worst: 0 },
       gone = new Set(),
       less = new Set();
@@ -121,50 +124,21 @@ export const make = (read, submit, truth, known) => {
   // 정말 움직이나: 조금 흘려 본다. 받침의 계산은 아슬아슬한 것을 움직인다고 할 수 있다
   const moves = (k, wind) => {
     const N = from.scene([k], time.now()),
-      b = N.B[0],
+      b = from.driven(N.B[0], wind),
       p = [...b.p],
       q = [...b.q];
-    if (wind) {
-      const F = from.currents(k);
-      if (F.length) b.f = F.reduce((s, [, f]) => [s[0] + f[0], s[1] + f[1], s[2] + f[2]], [0, 0, 0]);
-    }
     const r = flow({ ...N, sec: 0.6 });
     return !r.quiet || Math.abs(b.p[0] - p[0]) + Math.abs(b.p[1] - p[1]) + Math.abs(b.p[2] - p[2]) > 0.03 || Math.abs(b.q[0] - q[0]) + Math.abs(b.q[1] - q[1]) + Math.abs(b.q[2] - q[2]) > 0.03;
   };
   const tell = (k, p, what, loud) => submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, ...what }, loud }]], k);
-  // 둘로 부러진다. 붙들린 쪽이 번호를 잇고, 떨어져 나간 쪽이 새것이 된다
+  // 부러진다
   const snap = (k, s) => {
-    const t = time.now(),
-      o = things.of(k),
-      parts = things.form(k).parts,
-      w = things.at(k, t),
-      g = longOf(parts[0]),
-      side = (p) => (p[0] - g.c[0]) * g.x[0] + (p[1] - g.c[1]) * g.x[1] + (p[2] - g.c[2]) * g.x[2] < s,
-      at = Math.max(-0.85 * g.l, Math.min(0.85 * g.l, s)),
-      [A, B] = cleave(parts, 0, at);
-    if (!B) return;
-    const J = joins.of(k),
-      mine = (j) => side(j.a === k ? j.pa : j.pb),
-      held = [1, 0].map((v) => J.filter((j) => mine(j) === !!v).length),
-      /* 땅에 박힌 쪽 */ low = from.touches(k).some((x) => !x.k && x.d > 0.08) ? side(spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], [0, -9, 0])) : null,
-      front = low ?? (held[0] !== held[1] ? held[0] > held[1] : at >= 0),
-      [stay, off] = front ? [A, B] : [B, A],
-      C = settle(off),
-      st = Object.fromEntries(Object.entries(o.s).filter(([n]) => n !== 'work')),
-      marks = { ...o.marks, snapped: 1 },
-      ops = [
-        ['things.shape', k, stay, { snapped: 1 }],
-        ['things.gain', { kind: o.kind, n: 1, shape: C.parts, s: st, marks }, { p: shifted(w.p, w.q, C.off), q: w.q }],
-      ];
-    for (const j of J) {
-      if (mine(j) === front) continue;
-      ops.push(['joins.untie', j.i]);
-      const { i, ...rest } = j;
-      ops.push(['joins.tie', { ...rest, ...(j.a === k ? { a: { of: 1 }, pa: j.pa.map((v, n) => v - C.off[n]) } : { b: { of: 1 }, pb: j.pb.map((v, n) => v - C.off[n]) }) }]);
-      void i;
-    }
+    const p = things.at(k, time.now()).p,
+      g = longOf(things.form(k).parts[0]),
+      ops = from.cut(k, 0, Math.max(-0.85 * g.l, Math.min(0.85 * g.l, s)), { snapped: 1 });
+    if (!ops) return;
     submit(ops, k);
-    tell(k, w.p, { how: 'snap' }, Math.min(1, 0.2 + 0.02 * things.kg(k)));
+    submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, how: 'snap' }, loud: Math.min(1, 0.2 + 0.02 * things.kg(k)) }]], k);
   };
   // 이음이 풀린다. 감았던 끈은 거기서 떨어지고 감긴 자국이 남는다
   const undo = (i) => {
@@ -203,7 +177,7 @@ export const make = (read, submit, truth, known) => {
       if (!held) {
         const w = things.at(b.on, time.now()),
           g = from.inner(b.on),
-          s = struck(solid({ boxes: f.boxes.map((x, i) => ({ ...x, c: [...x.c], m: g.ms[i] })), kg: things.kg(b.on), p: w.p, q: w.q }), b.p, b.dir.map((v) => v * b.P)),
+          s = struck(solid({ boxes: f.boxes.map((x, i) => ({ ...x, c: [...x.c], m: g.ms[i] })), kg: from.mass(b.on), p: w.p, q: w.q }), b.p, b.dir.map((v) => v * b.P)),
           v = Math.sqrt(s.v[0] * s.v[0] + s.v[1] * s.v[1] + s.v[2] * s.v[2]);
         if (v > NUDGE && b.dir[1] > -0.8) launch(b.on, s);
         continue;
@@ -221,27 +195,61 @@ export const make = (read, submit, truth, known) => {
     }
     return P;
   };
+  // 받치는 것이 새로 세어야 할 만큼 무게가 달라졌나. 지고 있는 무게의 열에 하나쯤 되는 눈금을 넘을 때만 센다. 눈금은 자리에 박혀 있어 조금씩 쌓여도 언젠가 넘는다
+  const matters = (k, d) => {
+    const now = things.load(k),
+      was = Math.max(0, now - d);
+    let s = Math.max(0.1, things.kg(k));
+    while (2 * s <= Math.max(now, was)) s *= 2;
+    return Math.floor((STEP * now) / s) !== Math.floor((STEP * was) / s);
+  };
   const react = (moved, names) => {
     const t = time.now(),
-      S = new Set(),
+      S = new Set() /* 온 무리를 다시 셀 것 */,
+      A = new Set() /* 저와 제 위의 것만 */,
       put = (k) => solidly(k) && S.add(k),
+      stir = (k, d) => {
+        /* 담긴 것과 달린 것의 무게는 그것을 받치는 것까지 간다 */ let i = k;
+        while (i !== undefined && things.of(i) && !things.of(i).at.p) i = things.of(i).at.in ?? things.of(i).at.hung ?? things.of(i).at.twig;
+        if (i !== undefined && solidly(i) && matters(i, d)) S.add(i);
+      },
       around = (p, r) => {
         for (const n of things.near(p, r, t)) put(n.k);
       };
     for (const m of moved) {
       const o = things.of(m.k),
         a = m.from,
-        r = o ? things.form(m.k).reach : 0.6;
-      put(m.k);
-      if (!a || (o && known.kinds[o.kind].flows && !a.p)) continue;
-      if (a.hung !== undefined) put(a.hung);
-      if (a.p && a.hung === undefined && a.twig === undefined) {
-        const b = a.on === undefined ? { p: [0, 0, 0], q: [0, 0, 0, 1] } : things.of(a.on) && things.at(a.on, t);
-        if (b) around(a.on === undefined ? a.p : spin(b.q, a.p).map((v, i) => v + b.p[i]), Math.min(3, r + 0.1));
-        if (a.on !== undefined) put(a.on);
+        body = o && bodies.of(m.k),
+        kg = o ? things.load(m.k) : (m.kg ?? 0);
+      if (o && solidly(m.k)) {
+        if (joins.of(m.k).length) S.add(m.k);
+        else if (!body) A.add(m.k);
+        for (const i of new Set(from.touches(m.k).filter((x) => x.k && x.n[1] >= 0.5).map((x) => x.k))) stir(i, kg);
       }
-      if (o?.at.on !== undefined) put(o.at.on);
-      if (o?.at.hung !== undefined) put(o.at.hung);
+      if (o) for (const h of [o.at.in, o.at.hung, o.at.twig]) if (h !== undefined) stir(h, kg);
+      if (!a) continue;
+      for (const h of [a.in, a.hung, a.twig]) if (h !== undefined && things.of(h)) stir(h, -kg);
+      if (!a.p || a.hung !== undefined || a.twig !== undefined) continue;
+      const b = a.on === undefined ? { p: [0, 0, 0], q: [0, 0, 0, 1] } : things.of(a.on) && things.at(a.on, t);
+      if (!b) continue;
+      const p = a.on === undefined ? a.p : spin(b.q, a.p).map((v, i) => v + b.p[i]);
+      /* 아주 없어진 것은 모양을 모르므로 둘레를 다 본다 */ if (!o) {
+        if (!known.kinds[m.like]?.flows) around(p, 0.7);
+        if (a.on !== undefined) stir(a.on, -kg);
+        continue;
+      }
+      if (known.kinds[o.kind].flows) {
+        if (a.on !== undefined) stir(a.on, -kg);
+        continue;
+      }
+      const q = a.on === undefined ? (a.q ?? [0, 0, 0, 1]) : a.q ? mul(b.q, a.q) : b.q,
+        f = things.form(m.k),
+        /* 떠난 자리에서 닿아 있던 것들 */ B = f.boxes.map((x, i) => ({ ...lay(x, p, q), round: !!f.parts[i]?.rod, i }));
+      for (const x of from.touches(m.k, B)) {
+        if (!x.k) continue;
+        if (x.n[1] >= 0.5) stir(x.k, -kg);
+        else if (!body) put(x.k);
+      }
     }
     for (const i of names.get('joins') ?? []) {
       const j = joins.get(i) ?? joins.was(i);
@@ -252,14 +260,18 @@ export const make = (read, submit, truth, known) => {
       around([x, ground.y(x, z) ?? 0, z], 0.5);
     }
     const H = names.has('blows.put') ? hits() : [];
-    for (const h of H) put(h[0]);
+    if (names.has('blows.put')) for (const b of blows.all()) put(b.on);
     const done = new Set();
-    for (const k of [...S].sort((a, b) => a - b)) {
-      if (done.has(k) || !solidly(k)) continue;
-      const R = weigh([k], H);
-      for (const i of R.ks) done.add(i);
-      act(R);
-    }
+    for (const [Q, up] of [
+      [S, 0],
+      [A, 1],
+    ])
+      for (const k of [...Q].sort((a, b) => a - b)) {
+        if (done.has(k) || !solidly(k)) continue;
+        const R = weigh([k], H, up);
+        for (const i of R.ks) done.add(i);
+        act(R);
+      }
   };
   // 바람과 물이 미는 동안: 무리마다 이 바람을 버티는지 한 번 세고, 바람이나 무리가 달라지면 다시 센다. 붙든 답은 저장하지 않고, 다시 세어도 같다
   let seen = -1;

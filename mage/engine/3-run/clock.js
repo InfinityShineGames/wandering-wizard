@@ -18,7 +18,7 @@ export const make = (W, minds, { strict } = {}) => {
     T = own.things.read,
     now = own.time.read.now,
     tell = own.bodies.do,
-    walk = walker({ own, go: acts.go });
+    walk = walker({ own, go: acts.go, lift: from.lift });
   const law = (c) => {
     const L = acts[lawOf(c.act)];
     if (!L) throw new Error('모르는 몸짓 ' + JSON.stringify(c.act));
@@ -155,13 +155,15 @@ export const make = (W, minds, { strict } = {}) => {
       const h = e.h;
       if (e.mid) {
         const g = e.rest,
-          can = !e.lost && e.L.wants(g, e.k, 1).length;
+          /* 남의 손이 보태져 바라던 것이 그 초에 이뤄졌다. 끊긴 것이 아니라 끝난 것이다 */ over = g?.over,
+          can = !e.lost && !over && e.L.wants(g, e.k, 1).length;
         tell.step(e.k, { act: g, since: t });
         if (can) {
           tell.step(e.k, { end: Math.min(endOf(e.k, e.L, g, h.list[h.i], t), h.list[h.i].for ? h.from + h.list[h.i].for : Infinity) });
           continue;
         }
-        /* 더 이을 수 없게 됐다 */ e.broke = 1;
+        /* 더 이을 수 없게 됐다 */ if (over) e.over = 1;
+        else e.broke = 1;
       }
       const had = h.had,
         has = count(e.k),
@@ -296,7 +298,7 @@ export const make = (W, minds, { strict } = {}) => {
       S = [];
     react();
     for (const e of done) {
-      if (e.mid && !e.broke) continue;
+      if (e.mid && !e.broke && !e.over) continue;
       const n = e.h.i + 1,
         next = e.h.list[n];
       if (!e.short && next && (isFeet(next) || next.feet || !next.act.what || from.find(e.k, next.act.what) || from.pool(e.k, next.act.what))) S.push([e.k, e.h.list, n, e.h.tag]);

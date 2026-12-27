@@ -1,8 +1,9 @@
 // 땅. 처음 높이에서 달라진 만큼과 칸마다의 물. 처음 높이는 자료에 있고 여기에는 달라진 것만 있다
 import { WADE } from '../../0-kernel/grid.js';
 // ground { N 한 줄의 칸, C 한 칸(m), y 칸 가운데의 높이(cm), water 칸마다의 물 깊이(cm), soil 흙의 이름, path 길 지도 }
-export const make = ({ known: { ground: land } }) => {
+export const make = ({ known: { ground: land }, truth }) => {
   const { N, C } = land,
+    /* 땅을 이루는 흙의 무게(kg/m³). 파낸 흙과 쌓은 흙의 무게를 맞춘다 */ dens = truth?.mats?.[truth.ground?.mat]?.dens ?? 1600,
     half = (N * C) / 2,
     D = new Float64Array(N * N) /* 파이고 쌓인 만큼 */,
     W = new Float64Array(N * N) /* 물의 깊이 */,
@@ -52,10 +53,13 @@ export const make = ({ known: { ground: land } }) => {
     // 처음과 달라진 칸들
     cells: () => [...touched].sort((a, b) => a - b),
     dug: (c) => D[c],
+    dens,
     total: () => {
-      let n = 0;
+      let n = 0,
+        m = 0;
       for (let c = 0; c < N * N; c++) n += W[c];
-      return n * C * C * 1000;
+      /* 처음 땅에서 달라진 만큼의 흙 */ for (const c of touched) m += D[c];
+      return n * C * C * 1000 + m * C * C * dens;
     },
   };
   const mark = (c) => {

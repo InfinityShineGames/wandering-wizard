@@ -1,11 +1,12 @@
 // 움직이기 시작한 것들과 그 둘레를 굳은 몸의 계산(0-kernel/tumble.js)에 넣을 모양으로 만든다
 import { solid } from '../../0-kernel/tumble.js';
-import { firmness } from '../../0-kernel/force.js';
+import { firmness, effort } from '../../0-kernel/force.js';
 import { spin } from '../../0-kernel/shape.js';
 // 부드러운 것이 뭉쳐 있을 때의 단단함(Pa). 짚단과 갠 옷. 잠정
 const LIMP = 2e4,
+  /* 무엇을 밀며 따라갈 수 있는 빠르기(m/s). 짧게 내는 힘은 온종일 내는 힘의 네 배쯤이다. 잠정 */ FAST = 0.8,
   /* 이 둘레 안의 움직이는 것은 함께 푼다(m) */ NEAR = 2.5;
-export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold }) => {
+export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, currents, pushes }) => {
   const mu = (k) => truth.kinds[things.of(k).kind]?.rub ?? 0.6;
   // 겉의 단단함(Pa). 0은 땅
   const hard = (k, i = 0) => {
@@ -24,7 +25,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold }
       g = hold.inner(k),
       b = solid({
         boxes: f.boxes.map((x, i) => ({ c: [...x.c], h: x.h, u: x.u, v: x.v, w: x.w, round: !!f.parts[i]?.rod, m: g.ms[i] })),
-        kg: things.kg(k) + things.kept(k).filter((c) => c.at.on === undefined).reduce((s, c) => s + things.load(c.k), 0),
+        kg: hold.mass(k),
         p: w.p,
         q: w.q,
         v: go?.v,
@@ -35,6 +36,14 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold }
       });
     if (go?.sunk) b.sunk = 1;
     b.k = k;
+    return b;
+  };
+  // 바람과 물과 손이 미는 힘을 굳은 몸에 싣는다
+  const driven = (b, wind) => {
+    const F = wind ? currents(b.k) : [];
+    if (F.length) b.f = F.reduce((s, [, f]) => [s[0] + f[0], s[1] + f[1], s[2] + f[2]], [0, 0, 0]);
+    const P = pushes(b.k);
+    if (P.length) b.push = P.map((h) => ({ r: back(b.q, [h.p[0] - b.p[0], h.p[1] - b.p[1], h.p[2] - b.p[2]]), F: h.F, v: Math.min(FAST, (4 * effort(h.act)) / Math.max(1, Math.sqrt(h.F[0] * h.F[0] + h.F[1] * h.F[1] + h.F[2] * h.F[2]))) }));
     return b;
   };
   // 움직이는 것들을 서로 닿을 만한 무리로. 다른 무리의 결과는 이것에 달리지 않는다
@@ -101,5 +110,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold }
     for (const b of B) if (b.sunk) T.push({ a: B.indexOf(b), b: -1, pa: back(b.q, go(b.k).root.map((v, i) => v - b.p[i])), pb: go(b.k).root });
     return { B, S, T, y: ground.y };
   };
-  return { scene, flocks, hard, body };
+  return { scene, flocks, hard, body, driven };
 };

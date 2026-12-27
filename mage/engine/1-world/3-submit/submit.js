@@ -2,6 +2,7 @@
 // 새 번호는 여기서 매긴다: 언제 · 누가 만들었나 · 그 초의 몇째. 앞뒤의 무게를 재어 까닭 없이 달라지면 멈춘다
 // 한 초의 몸짓들이 낸 것은 모아 두었다가 함께 받는다(gather → settle). 그동안 읽는 것은 모두 그 초 앞의 세계다
 import { number } from '../../0-kernel/rand.js';
+import { mul } from '../../0-kernel/shape.js';
 import { holderOf } from '../1-own/things.js';
 // 같은 것에 걸린 양은 더해서 묻는다. [번호가 몇째 인자인가, 양이 몇째 인자인가]
 const SUM = { 'things.move': [0, 1], 'things.lose': [0, 1], 'ground.pour': [0, 1] },
@@ -92,9 +93,10 @@ export const make = (own, { strict = true } = {}) => {
       } else if (f === 'things.lose') {
         const [k, n, , how] = a,
           b = strict ? R.total() : 0,
-          kg = (R.kg(k) / R.of(k).n) * Math.min(n, R.of(k).n);
+          kg = (R.kg(k) / R.of(k).n) * Math.min(n, R.of(k).n),
+          like = R.of(k).kind;
         own.things.do.lose(k, n);
-        MOVES.push({ k, from: a[2] });
+        /* 없어진 것이 무엇이었는지는 받치던 것이 알아야 한다 */ MOVES.push({ k, from: a[2], like, kg });
         if (strict && Math.abs(R.total() - b + kg) > 1e-6) throw new Error(`${kg}kg을 없앴는데 ${R.total() - b}kg이 달라졌다`);
         if (how) count(how, -kg);
       } else if (own[m].fresh?.includes(g)) made[i] = own[m].do[g](a[0], fresh(by));
@@ -112,6 +114,15 @@ export const make = (own, { strict = true } = {}) => {
     }
     own.ledger?.do.line({ t: T.now(), by, ops, why });
     return true;
+  };
+  // 긴 것은 어디를 쥐었는지도 함께 간다: 손마다 제 자리에서 잰 점과, 첫 손에서 잰 방향. 쥐기에 점이 딸려 왔을 때만
+  const where = (o, H, on) => {
+    const G = Object.fromEntries([...(o.at.g ?? []), ...on.flatMap((x) => Object.entries(x.a[2] ?? {}).map(([h, p]) => [+h, p]))]),
+      g = H.filter((h) => G[h]).map((h) => [h, G[h]]);
+    if (!g.length || g.length < H.length) return {};
+    const R = own.things.read,
+      a = R.at(g[0][0], T.now()).q;
+    return { g, q: mul([-a[0], -a[1], -a[2], a[3]], R.at(o.k, T.now()).q) };
   };
   // 쥐는 손과 놓는 손. 그 초 뒤에 쥔 손은 앞의 손에서 놓은 손을 빼고 쥔 손을 더한 것이다. 못 쥔 이들의 이름을 돌려준다
   const hands = (L, late) => {
@@ -157,12 +168,12 @@ export const make = (own, { strict = true } = {}) => {
         if (whole.includes(x)) continue;
         const n = Math.min(x.a[0], rest);
         if (n <= 1e-9) no.push(...x.a[1]);
-        else ops.push(['things.move', k, n, o.at, { hand: uni(x.a[1]), i }]);
+        else ops.push(['things.move', k, n, o.at, { hand: uni(x.a[1]), i, ...where(o, uni(x.a[1]), [x]) }]);
         rest -= n;
       }
       const H = uni(whole.flatMap((x) => x.a[1]));
       if (rest > 1e-9) {
-        if (H.length && (whole.length || gone.size)) ops.push(['things.move', k, rest, o.at, { hand: H, i: whole.length && !was.length ? i : (o.at.i ?? i) }]);
+        if (H.length && (whole.length || gone.size)) ops.push(['things.move', k, rest, o.at, { hand: H, i: whole.length && !was.length ? i : (o.at.i ?? i), ...where(o, H, whole) }]);
         else if (!H.length && gone.size) ops.push(['things.move', k, rest, o.at, full[0].a[1]]);
       }
       if (ops.length && !now(ops, k, 'hands', late)) for (const x of on) no.push(...x.a[1]);

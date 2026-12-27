@@ -10,6 +10,8 @@ export const longOf = (o) => {
     [i, j] = [0, 1, 2].filter((n) => n !== k);
   return { c: b.c, x: [b.u, b.v, b.w][k], l: b.h[k], area: (o.rod ? 3.14159265 * b.h[0] * b.h[0] : 4 * b.h[i] * b.h[j]) * (o.fill ?? 1), deep: 2 * Math.min(b.h[i], b.h[j]), k };
 };
+// 그 자리를 V로 파내어 다 가르는 데 드는 일(J). Y 단단함(Pa). 어느 날로 베었든 이 잣대로 쌓아 두면, 쌓인 일 ÷ 이것이 베인 몫이다
+export const notchOf = (g, Y) => g.area * Y * 0.5 * g.deep;
 // 이 점(제 자리에서 잰)이 가장 가까운 조각이 몇째이고, 그 긴 쪽의 어디쯤인가 { i, s }
 export const spotOn = (parts, p) => {
   let best = null;

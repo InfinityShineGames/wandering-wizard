@@ -94,8 +94,8 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       d = spin(w.q, p);
     return [w.p[0] + d[0], w.p[1] + d[1], w.p[2] + d[2]];
   };
-  // 이어지고 얹힌 것들. 옆으로 기댄 것은 저만으로 선 것으로 보고 무리에 넣지 않는다
-  const group = (seeds, T = new Map()) => {
+  // 이어지고 얹힌 것들. 옆으로 기댄 것은 저만으로 선 것으로 보고 무리에 넣지 않는다. up 이면 저와 제 위의 것만 따라간다: 밑의 것은 끄떡없다고 알 때
+  const group = (seeds, T = new Map(), up) => {
     const S = new Set(seeds.filter(rests)),
       Q = [...S];
     while (Q.length && S.size < MANY) {
@@ -107,7 +107,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
           Q.push(i);
         };
       T.set(k, L);
-      for (const t of L) if (t.k && Math.abs(t.n[1]) >= LEAN) add(t.k);
+      for (const t of L) if (t.k && (up ? -t.n[1] : Math.abs(t.n[1])) >= LEAN) add(t.k);
       for (const j of joins.of(k)) for (const i of [j.a, j.b]) if (i) add(i);
     }
     return { ks: [...S], T };
@@ -182,5 +182,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const b = bodies.of(who);
     return b.alive && !b.asleep ? 40 * b.strong * (1 - 0.7 * Math.min(1, (b.wounds.arm ?? 0) / 100)) : 0;
   };
-  return { seat, lift, touches, group, frame, cap, tieOf, inner, spot, boxes, rub, mat };
+  return { seat, lift, mass: load, touches, group, frame, cap, tieOf, inner, spot, boxes, rub, mat };
 };

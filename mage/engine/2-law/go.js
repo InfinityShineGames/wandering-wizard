@@ -117,12 +117,13 @@ export const make = (read, submit) => {
       return 1;
     },
     // 이 초만 다르게 간다: 남의 몸에 닿아 미끄러지거나 선다. p 닿은 데 [x, y, z]
-    slip: (who, p) => {
+    // keep 이면 보던 쪽을 그대로 본다: 제 발로 가는 것이 아니다
+    slip: (who, p, keep) => {
       const t = time.now(),
         w = things.at(who, t),
         d = Math.sqrt((p[0] - w.p[0]) * (p[0] - w.p[0]) + (p[1] - w.p[1]) * (p[1] - w.p[1]) + (p[2] - w.p[2]) * (p[2] - w.p[2]));
       if (d < 1e-3) return stand(who, t);
-      submit([['things.move', who, 1, things.of(who).at, { way: [w.p, p], from: t, v: d, end: t + 1 }]], who);
+      submit([['things.move', who, 1, things.of(who).at, { way: [w.p, p], from: t, v: d, end: t + 1, ...(keep ? { q: w.q } : {}) }]], who);
     },
     // 높이 y 에서 a 에서 b 로 가면 { f 벽과 땅 때문에 갈 수 있는 몫, y 닿은 데의 높이 }
     along: (a, b, y) => {
