@@ -2,7 +2,7 @@
 import './lawland.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
-const { stage, at, home, run, lay, U, cellAt, S, LAND } = await import('./lawkit.js');
+const { stage, at, home, run, lay, pit, U, cellAt, S, LAND } = await import('./lawkit.js');
 const M = await import('../sky/mind.js'),
   { STREAM: D } = await import('../sky/stream.js'),
   { isFuel } = await import('../sky/stuff.js'),
@@ -307,4 +307,55 @@ test('8차: 한 짐이 못 되게 남은 흙 앞에서 헛손질하지 않는다
   let n = 0;
   while (W.scoops(q, s) === undefined && n++ < 60);
   ok.ok(n < 3, n + '분');
+});
+
+test('9차: 키를 넘는 물에서는 떠서 버티고, 힘이 다하면 숨진다. 나갈 데가 있으면 나온다', () => {
+  const live = (deep, water, down) => {
+    const W = stage(11, [1]),
+      me = at(W, 1, ...EMPTY);
+    me.age = 30;
+    if (down) {
+      me.down = true;
+      me.sick = 60;
+    }
+    pit(W, ...EMPTY, 1.5, deep, water);
+    let under = 0;
+    const n = run(W, 240, () => {
+      if (!me.dead && W.wetAt(me.x, me.z) > 1.6 && !me.swim && me.g.피로 >= 100) under++;
+      return me.dead || W.wetAt(me.x, me.z) < 0.5;
+    });
+    return { dead: !!me.dead, n, under };
+  };
+  const out = live(2.2, 2),
+    held = live(4, 2),
+    limp = live(2.2, 2, 1);
+  ok.equal(out.dead, false);
+  ok.ok(out.n < 12, '가장자리로 나온다 ' + out.n);
+  ok.equal(held.dead, true, '나갈 데가 없으면 끝내 잠긴다');
+  ok.ok(held.n > 15 && held.n < 120 && held.under < 8, JSON.stringify(held));
+  ok.equal(limp.dead, true);
+  ok.ok(limp.n < 10, '쓰러진 사람은 뜨지 못한다 ' + limp.n);
+});
+test('9차: 묶음에 불이 붙으면 난 열만큼만 탄다. 두 묶음이면 붙은 쪽이 떨어진다', () => {
+  const W = stage(10, [1]),
+    me = at(W, 1, ...EMPTY),
+    x = Object.keys(S).find((k) => S[k].mat?.heat && isFuel(k) && !bodyOf(k).pour && (bodyOf(k).per ?? 1) === 1);
+  me.hand[x] = [
+    { n: 2, made: [1], k: 9001 },
+    { n: 3, made: [2], k: 9002 },
+  ];
+  let o = null;
+  W.each((k) => {
+    if (k.held === me && k.x === x && k.l.k === 9002) o = k;
+  });
+  o.p = o.spot([EMPTY[0], 0, EMPTY[1]]);
+  const each = S[x].w * S[x].mat.heat,
+    all = count(W, x);
+  W.kindle(o, null);
+  ok.equal(me.hand[x].reduce((n, l) => n + l.n, 0), 2, '붙지 않은 묶음은 손에 있다');
+  ok.equal(me.hand[x][0].k, 9001);
+  const b = W.blaze[0],
+    l = W.store[b.ref][x].find((q) => q.k === b.lot);
+  ok.ok(Math.abs(b.J0 / each - l.n) < 0.01, `${b.J0 / each} ${l.n}`);
+  ok.equal(count(W, x), all + 3, '떨어진 셋이 땅에 있다');
 });

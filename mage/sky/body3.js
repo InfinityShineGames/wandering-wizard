@@ -341,6 +341,19 @@ export const Body3 = {
     if (bad > 6) me.sick = Math.min(100, Math.max(me.sick, bad * 0.9));
     return bad;
   },
+  // 물에 떠 있을 수 있나. 움직일 수 있고 힘이 남은 몸만 머리를 물 밖에 둔다
+  keeps: (me) => !me.down && !me.pin && !me.sleep && me.g.피로 < 100,
+  // 입이 물에 잠긴 채로는 숨을 못 쉰다. 못 쉰 시간은 쌓이고, 나오면 풀린다
+  breathes(me, d) {
+    const under = d > (me.down ? 0.55 : 0.9 * tall(me)) && !this.keeps(me);
+    if (!under) {
+      if (me.gasp) delete me.gasp;
+      return;
+    }
+    me.gasp = (me.gasp ?? 0) + 1;
+    me.sick = Math.min(100, Math.max(me.sick, me.gasp * 20));
+    if (me.gasp > 4) this.die(me, null, '숨');
+  },
   sinks(me) {
     // 고인 물에 빠졌다: 가까운 가장자리로 헤엄친다
     this.learnt(me);
@@ -351,10 +364,9 @@ export const Body3 = {
     this.stop(me);
     me.wet = 100;
     me.mem.dunk = this.t;
-    me.g.피로 = Math.min(100, me.g.피로 + 8);
     let b = null,
       bd = 1e9;
-    for (let r = 0.5; r < 9 && !b; r += 0.5)
+    /* 움직이지 못하는 몸은 헤엄치지 못한다 */ for (let r = this.keeps(me) ? 0.5 : 9; r < 9 && !b; r += 0.5)
       for (let i = 0; i < 16; i++) {
         const a = RING16[i],
           x = me.x + a[0] * r,
@@ -371,7 +383,9 @@ export const Body3 = {
       }
     this.hap(me, '빠짐', { how: '웅덩이', dp: Math.round(d * 10) / 10 });
     if (bad >= 96) return this.die(me, null, '숨');
-    if (b) me.swim = { t: this.t + 1 + Math.round(bd / 2), to: b };
+    /* 떠 있는 일은 분마다 힘이 든다. 나갈 데가 없으면 떠서 버틴다 */ const mins = b ? 1 + Math.round(bd / 2) : 1;
+    me.g.피로 = Math.min(100, me.g.피로 + 3 * mins);
+    if (b) me.swim = { t: this.t + mins, to: b };
     else me.stuck = this.t;
   },
   // 물에 놓인 물건. 뜨면 흐르는 물을 따라가고, 가라앉으면 그 바닥에 있다
@@ -507,17 +521,15 @@ export const Body3 = {
         q.wet = Math.min(100, q.wet + (d > low ? 6 + 40 * Math.min(1, d - low) : 0));
         if (d <= low + 0.02 && low) continue;
         if (q.sleep) this.wake(q);
-        if (d < 1.05 * T && !(q.down && d > 0.55)) continue;
-        const bad = this.drown(q, d, 0);
+        this.breathes(q, d);
+        if (q.dead || (d < 1.05 * T && !(q.down && d > 0.55))) continue;
         if (this.t % 5 === 0) this.hap(q, '빠짐', { how: this.nook(q) ? '방에 찬 물' : '웅덩이', dp: Math.round(d * 10) / 10 });
-        if (bad >= 96) {
-          this.die(q, null, '숨');
-          continue;
-        }
         const g = GATE[this.nook(q)];
-        if (g && !q.down) {
-          this.stop(q);
-          q.swim = { t: this.t + 2, to: this.stand(q, g) };
+        if (this.keeps(q)) {
+          if (g) {
+            this.stop(q);
+            q.swim = { t: this.t + 2, to: this.stand(q, g) };
+          } else this.sinks(q);
         }
         continue;
       }

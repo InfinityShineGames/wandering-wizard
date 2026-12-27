@@ -235,16 +235,21 @@ export const Heat = {
   kindle(g, by) {
     const m = g.m,
       B = (this.blaze ??= []),
-      kg = g.kg,
       who = by?.who ?? 0,
       h = g.shell;
+    let kg = g.kg;
     if (g.held) {
       /* 든 것에 불이 붙으면 놓아 버린다 */ const me = g.held,
-        T = this.take('p' + me.id, g.x, g.l.n);
-      if (!T.length) return;
-      /* 떨어져 구른 것은 새 묶음이 된다. 불은 거기 옮겨 가 있다 */ const o = T.map((l) => this.dropAt(g.x, l, [me.x, this.footY(me) + 0.7, me.z], '놓침', me.id))[0];
+        H = me.hand[g.x] ?? [],
+        i = H.indexOf(g.l),
+        n0 = g.l.n;
+      if (i < 0) return;
+      H.splice(i, 1);
+      if (!H.length) delete me.hand[g.x];
+      /* 불이 붙은 바로 그 묶음을 놓친다. 떨어져 구른 것은 새 묶음이 되고, 불은 그 가운데 한 묶음에 있다. 곁에 떨어진 것은 그 불에서 옮는다 */ const o = this.dropAt(g.x, g.l, [me.x, this.footY(me) + 0.7, me.z], '놓침', me.id);
       this.stop(me);
       if (!o?.l.k) return;
+      kg = (g.kg * o.l.n) / n0;
       g.ref = o.ref;
       g.l = o.l;
       g.k = 'l' + o.l.k;
