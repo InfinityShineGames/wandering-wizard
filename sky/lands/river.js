@@ -1,6 +1,7 @@
 // 강가 마을의 자료. 엔진은 하늘섬과 똑같은 것이고, 여기 적힌 것만 다르다
 // see 는 보거나 맡으면 아는 것, h · d · ill 은 겪거나 들어야 아는 것이다. 요나가 하늘섬에서 겪은 것도 물건의 성질로 남아 있다
-import { STUFF as SKY, FORCE as HAND, SPOIL as BAD } from './sky.js';
+import { STUFF as SKY, SPOIL as BAD } from './sky.js';
+import { MADE } from './made_of.js';
 import { THINGS, BODIES, join, water, words, units, acts } from './works.js';
 export const R = 31;
 export const HOMES = {
@@ -42,8 +43,8 @@ export const THING = { h: '화로', r: '지붕', 's:불터': '화로', 's:여울
   KIND = { 지붕: 'roof' },
   THATCH = ['r1', 'r2', 'r3', 'r4', 'r5'];
 export const HEARTH = {
-  's:불터': { burn: 130, hot: 2, low: 0.03, guard: 0.6 },
-  h: { burn: 105, hot: 1, guard: 0.35 },
+  's:불터': { burn: 130, hot: 320, low: 0.03, guard: 0.6 },
+  h: { burn: 105, hot: 200, guard: 0.35 },
 }; /* guard 돌과 흙이 둘러 밖으로 새는 열의 몫. 잠정 */
 const old = Object.fromEntries(
   ['물', '빵', '채소', '열매', '죽', '달걀', '구운 채소', '그릇', '양동이', '옷', '빨랫감', '젖은 옷', '재', '뒷거름', '거름', BAD].map((x) => [
@@ -133,60 +134,41 @@ export const BODY = {
 STUFF['화관'] = { ...SKY.화관 };
 STUFF['들꽃'] = { ...SKY.꽃 };
 export const SPOIL = BAD;
-export const FORCE = {
-  던짐: { move: 'chop', tire: 0.13, bare: 1, again: 1 },
-  팜: { move: 'chop', tire: 0.11, bare: 0.2, tool: '뒤지개' },
-  얹음: { move: 'knead', tire: 0.02, bare: 1 },
-  이음: HAND.이음,
-  품: HAND.품,
-  치댐: HAND.치댐,
-  엮음: HAND.엮음,
-  불: HAND.불,
-};
-export const TOOLS = { 's:말뚝': { 절로: 1 }, 's:말림터': { 절로: 1 }, 's:마밭': { 팜: 1 }, 's:빨래터': { 치댐: 1 } };
+// 뜻은 sky.js 의 같은 자리에 있다
+const SOIL = MADE.흙;
 export const TURNS = [
-  { of: { 갈대: 1 }, by: '엮음', need: 26, to: { 끈: 4 }, as: '끈 꼬기', hard: 0.1 },
+  { of: { 갈대: 1 }, coil: 20, to: { 끈: 4 }, as: '끈 꼬기', hard: 0.1 },
   {
     on: '여울',
     when: ['fish', 25],
     of: { 그물: 1 },
-    by: '던짐',
-    need: 58,
+    skin: MADE.물,
+    J: 95e3,
     to: { 물고기: 12, '젖은 그물': 1 },
     leave: null,
     add: { fish: [-13, -5] },
+    again: 1,
     as: '고기잡기',
     hard: 0.3,
   },
-  { of: { '젖은 그물': 1 }, by: '절로', sun: 1, need: 110, to: { 그물: 1 }, as: '그물 말리기' },
-  { of: { '젖은 나무': 2 }, by: '절로', sun: 1, need: 170, to: { '마른 나무': 2 }, as: '나무 말리기' },
-  { of: { 나물: 4 }, by: '절로', sun: 1, need: 150, to: { '마른 나물': 4 }, as: '나물 말리기' },
-  // 바람이 부는데 천에 가벼운 것이 널려 있으면 무엇으로든 누르고 싶어진다. 천이 무엇을 버티는지는 여기 적지 않는다
-  { on: '널천', when: ['fly', 1], of: { 돌: 1 }, by: '얹음', need: 2, keep: 1, set: { fly: 0 }, out: '널천', as: '눌러 두기', name: '돌로 누르기' },
-  {
-    on: '널천',
-    when: ['fly', 1],
-    of: { 자갈: 3 },
-    by: '얹음',
-    need: 2,
-    keep: 1,
-    set: { fly: 0 },
-    out: '널천',
-    as: '눌러 두기',
-    name: '자갈로 누르기',
-  },
-  { on: '널천', when: ['slack', 1], by: '엮음', need: 10, set: { slack: 0 }, out: '널천', as: '천 매기' },
-  { of: { 물고기: 4 }, by: '열', need: 26, to: { '구운 물고기': 4 }, as: '굽기', name: '물고기 굽기' },
-  { of: { 마: 4 }, by: '열', need: 40, to: { '구운 마': 4 }, as: '굽기', name: '마 굽기' },
-  { of: { 조개: 4, 강물: 3 }, by: '열', need: 34, to: { 조개국: 5 }, as: '끓이기', name: '조개국 끓이기' },
-  { on: '마밭', of: { 강물: 2 }, by: '팜', need: 90, set: { tend: 0 }, out: '마밭', as: '가꾸기', hard: 0.2 },
-  { on: '마밭', when: ['thin', 40], of: { 거름: 6 }, by: '팜', need: 60, set: { thin: 0 }, out: '거름 준 마밭', as: '거름주기', hard: 0.1 },
-  { on: '지붕', when: ['leak', 40], of: { 갈대: 6 }, by: '엮음', need: 80, set: { leak: 0 }, out: '지붕', as: '지붕 이기', hard: 0.25 },
-  { of: { 들꽃: 3 }, by: '엮음', need: 24, to: { 화관: 1 }, as: '화관 엮기', hard: 0.15 },
-  { of: { 삼실: 1 }, by: '엮음', need: 60, to: { 옷: 2 }, as: '바느질', name: '옷 짓기', hard: 0.3 },
-  { of: { 빨랫감: 3, 강물: 3, 재: 1 }, by: '치댐', need: 45, to: { '젖은 옷': 3 }, as: '빨래', name: '빨래하기' },
-  { of: { '젖은 옷': 3 }, by: '절로', sun: 1, need: 150, to: { 옷: 3 }, as: '빨래', name: '빨래 말리기' },
-  { on: '화로', of: { '마른 나무': 1 }, by: '불', need: 3, fire: true },
+  { of: { '젖은 그물': 1 }, sun: 1, need: 110, to: { 그물: 1 }, as: '그물 말리기' },
+  { of: { '젖은 나무': 2 }, sun: 1, need: 170, to: { '마른 나무': 2 }, as: '나무 말리기' },
+  { of: { 나물: 4 }, sun: 1, need: 150, to: { '마른 나물': 4 }, as: '나물 말리기' },
+  // 바람이 부는데 천에 가벼운 것이 널려 있으면 무엇으로든 누르고 싶어진다. 얹어 두면 그 무게가 누른다. 천이 무엇을 버티는지는 여기 적지 않는다
+  { on: '널천', when: ['fly', 1], of: { 돌: 1 }, need: 1, keep: 1, set: { fly: 0 }, out: '널천', as: '눌러 두기', name: '돌로 누르기' },
+  { on: '널천', when: ['fly', 1], of: { 자갈: 3 }, need: 1, keep: 1, set: { fly: 0 }, out: '널천', as: '눌러 두기', name: '자갈로 누르기' },
+  { on: '널천', when: ['slack', 1], coil: 8, set: { slack: 0 }, out: '널천', as: '천 매기' },
+  { of: { 물고기: 4 }, hot: [140, 450], need: 26, to: { '구운 물고기': 4 }, as: '굽기', name: '물고기 굽기' },
+  { of: { 마: 4 }, hot: [140, 450], need: 40, to: { '구운 마': 4 }, as: '굽기', name: '마 굽기' },
+  { of: { 조개: 4, 강물: 3 }, hot: [95, 450], need: 34, to: { 조개국: 5 }, as: '끓이기', name: '조개국 끓이기' },
+  { on: '마밭', of: { 강물: 2 }, skin: SOIL, J: 98e3, set: { tend: 0 }, out: '마밭', as: '가꾸기', hard: 0.2 },
+  { on: '마밭', when: ['thin', 40], of: { 거름: 6 }, skin: SOIL, J: 65e3, set: { thin: 0 }, out: '거름 준 마밭', as: '거름주기', hard: 0.1 },
+  { on: '지붕', when: ['leak', 40], of: { 갈대: 6 }, coil: 64, set: { leak: 0 }, out: '지붕', as: '지붕 이기', hard: 0.25 },
+  { of: { 들꽃: 3 }, coil: 19, to: { 화관: 1 }, as: '화관 엮기', hard: 0.15 },
+  { of: { 삼실: 1 }, coil: 48, to: { 옷: 2 }, as: '바느질', name: '옷 짓기', hard: 0.3 },
+  { of: { 빨랫감: 3, 강물: 3, 재: 1 }, J: 38e3, to: { '젖은 옷': 3 }, as: '빨래', name: '빨래하기' },
+  { of: { '젖은 옷': 3 }, sun: 1, need: 150, to: { 옷: 3 }, as: '빨래', name: '빨래 말리기' },
+  { of: { '마른 나무': 1 }, hot: [300], need: 3, fire: true },
 ];
 export const WANT = { 's:마밭': { 뒤지개: 1 } };
 const P = (name, age, home, sex, t, sk = {}, hab = [], more = {}) => ({
@@ -408,7 +390,7 @@ export const SAY = {
     그물: '채',
   },
   jobs: { 고기잡기: '고기잡기를', 가꾸기: '마밭 가꾸기를', 거름주기: '마밭에 거름 주기를' },
-  act: { ...acts, 던짐: '그물 던지기', 얹음: '눌러 두기' },
+  act: acts,
   nick: {
     고기잡기: '고기 잡는',
     굽기: '굽는',
@@ -442,5 +424,5 @@ export const WATER = water(30, [
 // 장마. [며칠째부터, 까지, 비가 몇 배로 잦은가]. 강가의 여름은 보름쯤 비가 이어진다. 잠정
 export const WEATHER = { wet: [[36, 52, 3]] };
 // 집 벽이 헐리면 나오는 흙
-STUFF.흙 = { see: ['부스러기', '붉음'], w: 5.5, val: 0.1 };
+STUFF.흙 = { soil: 1, see: ['부스러기', '붉음'], w: 5.5, val: 0.1 };
 BODY.흙 = { form: 'slab', size: [0.16, 0.065, 0.16], per: 1, mu: 0.9 };

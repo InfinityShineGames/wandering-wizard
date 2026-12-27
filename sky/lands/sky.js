@@ -3,6 +3,7 @@
 // 집: x z 가운데, f 문 쪽 방향(길이 1), 집마다 침상 · 화덕 · 곳간이 있다
 import { THINGS, BODIES, join, water, words, units, acts } from './works.js';
 import { FULL } from './basin.js';
+import { MADE } from './made_of.js';
 export const R = 31;
 // 바닥 높이 floor 는 그 집을 지을 때 돋운 만큼에서 세월에 가라앉은 만큼을 뺀 것. h3 · h6 은 가장 오래된 집이라 다 가라앉아 큰비에 물이 든다(잠정)
 export const HOMES = {
@@ -186,34 +187,7 @@ export const BODY = {
 };
 // 상한 것은 그 자리에 「못 쓸 것」으로 남고(to), 못 쓸 것은 썩어 흙이 된다
 export const SPOIL = '못 쓸 것';
-// ---- 만드는 일은 목록이 아니라 셋의 곱이다: 놓인 것(재료) × 그것이 받은 것(손의 힘이나 열) × 놓인 자리
-// 손의 힘. light 불을 붙이는 손, table 앉아서 하는 손, move 몸짓, tire 분마다 피로, bare 연장 없이 맨손으로 쓸 때 듣는 정도, again 잘못돼도 재료가 남아 다시 할 수 있다
-export const FORCE = {
-  섞음: { move: 'knead', tire: 0.08, bare: 1 },
-  누름: { move: 'knead', tire: 0.1, bare: 0.1 },
-  침: { move: 'chop', tire: 0.16, bare: 0.1, tool: '도끼' },
-  팜: { move: 'chop', tire: 0.11, bare: 0.15, tool: '괭이' },
-  벰: { move: 'chop', tire: 0.13, bare: 0.15, tool: '낫' },
-  후림: { move: 'chop', tire: 0.13, bare: 0.1, tool: '목검' },
-  벼림: { move: 'chop', tire: 0.14, bare: 0.05, tool: '망치', again: 1 },
-  치댐: { move: 'knead', tire: 0.09, bare: 0.02 },
-  거둠: { move: 'mend', tire: 0.04, bare: 1 },
-  이음: { move: 'mend', tire: 0.05, bare: 0 },
-  품: { move: 'mend', tire: 0.1, bare: 0 },
-  엮음: { table: 1, move: 'mend', tire: 0.07, bare: 1 },
-  불: { light: 1, move: 'mend', tire: 0.05, bare: 1 },
-};
-// 자리에 있는 연장: 그 자리에서 그 힘이 듣는 정도. wind 는 바람을 받아 도는 것
-export const TOOLS = {
-  's:방앗간': { 누름: 1, wind: '누름' },
-  's:장작터': { 침: 1 },
-  's:대장간': { 벼림: 1 },
-  's:빨래터': { 치댐: 1 },
-  's:밀밭': { 팜: 1, 벰: 1 },
-  's:채마밭': { 팜: 1 },
-  's:수련터': { 후림: 1 },
-};
-// 자리에 있는 물건의 종류(h 집, l 등)와, 불을 담는 곳에서 장작 하나가 타는 분(burn) · 불의 세기(hot)
+// 자리에 있는 물건의 종류(h 집, l 등)와, 불을 담는 곳에서 장작 하나가 타는 분(burn) · 그 안의 뜨거움(hot, 도)
 // KIND 밭처럼 뙈기로 나뉘는 것, 등과 지붕처럼 하나하나 딸린 것
 export const KIND = { 밭: 'plot', 등: 'lamp', 지붕: 'roof' };
 export const THING = {
@@ -228,27 +202,34 @@ export const THING = {
   r: '지붕',
 };
 export const HEARTH = {
-  's:화덕': { burn: 150, hot: 2, guard: 0.6 },
-  h: { burn: 105, hot: 1, guard: 0.35 },
-}; /* guard 돌과 흙이 둘러 밖으로 새는 열의 몫. 잠정 */
-// 재료의 성질. of 놓인 것이 by 를 need 만큼 받으면 to 가 된다. on 그 자리의 물건, when 그 물건의 상태, set · add 그 물건이 달라지는 것, hot 이만큼 센 불이라야. by 가 열이면 불이, 절로면 시간이 한다
+  's:화덕': { burn: 150, hot: 320, guard: 0.6 },
+  's:대장간': { burn: 90, hot: 1100, guard: 0.6 },
+  h: { burn: 105, hot: 200, guard: 0.35 },
+}; /* guard 돌과 흙이 둘러 밖으로 새는 열의 몫. 뜨거움은 솥을 건 화로 200, 빵 굽는 가마 250~350, 풀무질한 불 1000~1200 이라는 흔한 값에서 골랐다. guard 는 잠정 */
+// ---- 재료의 성질. 무엇이(of 놓인 것, on 거기 서 있거나 자란 것) 무엇을 받으면 무엇이(to, set, add) 되나. 받는 것은 수로만 적는다. 만드는 일의 목록도, 힘의 이름도, 자리의 이름도 없다
+// J 받아야 할 일. 힘이 그 재질에 얼마나 먹히는지는 재질이 안다(made_of.js 의 takes). skin 은 닿는 재질이 놓인 것이 아니라 땅이나 자란 것일 때 적는다
+// coil 둘러야 할 길이(m). 꼬고 엮고 꿰매고 묶는 것이다
+// hot 이만큼 뜨거운 데(도. 둘이면 [부터, 까지])에서 need 분. J 와 hot 이 함께 있으면 그만큼 뜨거울 때만 일이 먹힌다. 아무것도 없이 need 만 있으면 시간이 한다
+// J 와 coil 은 지금까지 걸리던 시간에 맞춰 거꾸로 셈한 것이라 잠정이다. 까닭은 REPORT.md
+// when 그 물건의 상태, slip · slipTo 서툴면 덜 나오는 몫, again 잘못돼도 재료가 남아 다시 할 수 있다, sun 볕에 말라야
 // as 솜씨와 버릇이 쌓이는 이름, name 사람들이 부르는 이름, hard 배우기 어려운 정도. 이름은 결과에 붙을 뿐 무엇이 되는지를 정하지 않는다
+const SOIL = MADE.흙;
 export const TURNS = [
-  { of: { 가루: 4, 물: 1 }, by: '섞음', need: 38, to: { 반죽: 4 }, as: '굽기', name: '반죽하기', hard: 0.3 },
-  { of: { 반죽: 4 }, by: '열', hot: 2, need: 60, to: { 빵: 10 }, slip: 1, as: '굽기' },
-  { of: { 채소: 3, 물: 4 }, by: '열', need: 50, to: { 죽: 6 }, as: '끓이기' },
-  { of: { 채소: 4 }, by: '열', need: 32, to: { '구운 채소': 4 }, as: '끓이기', name: '채소 굽기' },
-  { of: { 밀: 3 }, by: '열', need: 26, to: { '볶은 밀': 3 }, as: '볶기', name: '밀 볶기' },
-  { of: { 밀: 7 }, by: '누름', need: 125, to: { 가루: 10, 겨: 1 }, slip: 1, slipTo: '겨', as: '빻기', hard: 0.4 },
-  { of: { 통나무: 1 }, by: '침', need: 110, to: { 장작: 5 }, as: '장작 패기', hard: 0.25 },
-  { of: { 밀짚: 1 }, by: '엮음', need: 26, to: { 끈: 4 }, as: '끈 꼬기', hard: 0.1 },
-  { of: { 꽃: 3 }, by: '엮음', need: 24, to: { 화관: 1 }, as: '화관 엮기', hard: 0.15 },
-  { on: '밭', when: ['sown', false], of: { 밀: 1 }, by: '팜', need: 80, set: { sown: true, g: 1, dry: 20 }, out: '밭', as: '씨뿌리기', hard: 0.25 },
+  { of: { 가루: 4, 물: 1 }, J: 32e3, to: { 반죽: 4 }, as: '굽기', name: '반죽하기', hard: 0.3 },
+  { of: { 반죽: 4 }, hot: [230, 450], need: 60, to: { 빵: 10 }, slip: 1, as: '굽기' },
+  { of: { 채소: 3, 물: 4 }, hot: [95, 450], need: 50, to: { 죽: 6 }, as: '끓이기' },
+  { of: { 채소: 4 }, hot: [140, 450], need: 32, to: { '구운 채소': 4 }, as: '끓이기', name: '채소 굽기' },
+  { of: { 밀: 3 }, hot: [140, 450], need: 26, to: { '볶은 밀': 3 }, as: '볶기', name: '밀 볶기' },
+  { of: { 밀: 7 }, J: 890e3, to: { 가루: 10, 겨: 1 }, slip: 1, slipTo: '겨', as: '빻기', hard: 0.4 },
+  { of: { 통나무: 1 }, J: 200e3, to: { 장작: 5 }, as: '장작 패기', hard: 0.25 },
+  { of: { 밀짚: 1 }, coil: 20, to: { 끈: 4 }, as: '끈 꼬기', hard: 0.1 },
+  { of: { 꽃: 3 }, coil: 19, to: { 화관: 1 }, as: '화관 엮기', hard: 0.15 },
+  { on: '밭', when: ['sown', false], of: { 밀: 1 }, skin: SOIL, J: 144e3, set: { sown: true, g: 1, dry: 20 }, out: '밭', as: '씨뿌리기', hard: 0.25 },
   {
     on: '밭',
     when: ['g', 100],
-    by: '벰',
-    need: 130,
+    skin: MADE.마른풀,
+    J: 214e3,
     to: { 밀: 18, 밀짚: 18 },
     slip: 1,
     leave: '밀짚',
@@ -257,36 +238,51 @@ export const TURNS = [
     as: '거두기',
     hard: 0.2,
   },
-  { on: '밭', when: ['sown', true], of: { 물: 3 }, by: '절로', need: 6, set: { dry: 0 }, out: '젖은 밭', as: '물주기' },
-  { on: '이랑', of: { 물: 2 }, by: '팜', need: 95, set: { tend: 0 }, out: '채마밭', as: '가꾸기', hard: 0.2 },
-  { on: '그물', by: '엮음', need: 100, add: { wear: [-24, -30] }, out: '그물', as: '그물 손질', hard: 0.5 },
-  { on: '등', when: ['lit', false], of: { 초: 1 }, by: '불', need: 3, set: { lit: true }, out: '등불', as: '등 켜기' },
-  { on: '밭', when: ['thin', 40], of: { 거름: 8 }, by: '팜', need: 50, set: { thin: 0 }, out: '거름 준 밭', as: '거름주기', hard: 0.1 },
+  { on: '밭', when: ['sown', true], of: { 물: 3 }, need: 6, set: { dry: 0 }, out: '젖은 밭', as: '물주기' },
+  { on: '이랑', of: { 물: 2 }, skin: SOIL, J: 171e3, set: { tend: 0 }, out: '채마밭', as: '가꾸기', hard: 0.2 },
+  { on: '그물', coil: 80, add: { wear: [-24, -30] }, out: '그물', as: '그물 손질', hard: 0.5 },
+  { on: '등', when: ['lit', false], of: { 초: 1 }, hot: [300], need: 3, set: { lit: true }, out: '등불', as: '등 켜기' },
+  { on: '밭', when: ['thin', 40], of: { 거름: 8 }, skin: SOIL, J: 90e3, set: { thin: 0 }, out: '거름 준 밭', as: '거름주기', hard: 0.1 },
   {
     on: '이랑',
     when: ['thin', 40],
     of: { 거름: 8 },
-    by: '팜',
-    need: 60,
+    skin: SOIL,
+    J: 108e3,
     set: { thin: 0 },
     out: '거름 준 이랑',
     as: '거름주기',
     name: '이랑에 거름주기',
     hard: 0.1,
   },
-  { on: '지붕', when: ['leak', 40], of: { 밀짚: 6 }, by: '엮음', need: 80, set: { leak: 0 }, out: '지붕', as: '지붕 이기', hard: 0.25 },
-  { of: { '무딘 도끼': 1, 쇠: 1 }, by: '벼림', need: 70, to: { 도끼: 1 }, as: '벼리기', name: '도끼 벼리기', hard: 0.35 },
-  { of: { '무딘 괭이': 1, 쇠: 1 }, by: '벼림', need: 70, to: { 괭이: 1 }, as: '벼리기', name: '괭이 벼리기', hard: 0.35 },
-  { of: { '무딘 낫': 1, 쇠: 1 }, by: '벼림', need: 70, to: { 낫: 1 }, as: '벼리기', name: '낫 벼리기', hard: 0.35 },
-  { of: { 옷감: 1 }, by: '엮음', need: 60, to: { 옷: 2 }, as: '바느질', name: '옷 짓기', hard: 0.3 },
-  { of: { 빨랫감: 3, 물: 3, 재: 1 }, by: '치댐', need: 45, to: { '젖은 옷': 3 }, as: '빨래', name: '빨래하기' },
-  { of: { '젖은 옷': 3 }, by: '절로', sun: 1, need: 150, to: { 옷: 3 }, as: '빨래', name: '빨래 말리기' },
-  { on: '벌통', when: ['comb', 50], by: '거둠', need: 35, to: { 밀랍: 4, 꿀: 4 }, set: { comb: 0 }, as: '벌치기', name: '꿀 뜨기', hard: 0.4 },
-  { of: { 밀랍: 1, 밀짚: 1 }, by: '엮음', need: 30, to: { 초: 5 }, as: '초 빚기', hard: 0.2 },
-  { of: { 달걀: 3 }, by: '열', need: 18, to: { '구운 달걀': 3 }, as: '끓이기', name: '달걀 굽기' },
-  { on: '허수아비', by: '후림', need: 45, add: { torn: [5, 0] }, out: '허수아비', as: '수련', name: '목검 휘두르기', self: 1 },
-  { on: '허수아비', when: ['torn', 60], of: { 밀짚: 4 }, by: '엮음', need: 45, set: { torn: 0 }, out: '허수아비', as: '허수아비 고치기', hard: 0.1 },
-  { on: '화로', of: { 장작: 1 }, by: '불', need: 3, fire: true },
+  { on: '지붕', when: ['leak', 40], of: { 밀짚: 6 }, coil: 64, set: { leak: 0 }, out: '지붕', as: '지붕 이기', hard: 0.25 },
+  { of: { '무딘 도끼': 1, 쇠: 1 }, hot: [900], J: 125e3, to: { 도끼: 1 }, again: 1, as: '벼리기', name: '도끼 벼리기', hard: 0.35 },
+  { of: { '무딘 괭이': 1, 쇠: 1 }, hot: [900], J: 125e3, to: { 괭이: 1 }, again: 1, as: '벼리기', name: '괭이 벼리기', hard: 0.35 },
+  { of: { '무딘 낫': 1, 쇠: 1 }, hot: [900], J: 125e3, to: { 낫: 1 }, again: 1, as: '벼리기', name: '낫 벼리기', hard: 0.35 },
+  { of: { 옷감: 1 }, coil: 48, to: { 옷: 2 }, as: '바느질', name: '옷 짓기', hard: 0.3 },
+  { of: { 빨랫감: 3, 물: 3, 재: 1 }, J: 38e3, to: { '젖은 옷': 3 }, as: '빨래', name: '빨래하기' },
+  { of: { '젖은 옷': 3 }, sun: 1, need: 150, to: { 옷: 3 }, as: '빨래', name: '빨래 말리기' },
+  { on: '벌통', when: ['comb', 50], skin: MADE.밀랍, J: 18e3, to: { 밀랍: 4, 꿀: 4 }, set: { comb: 0 }, as: '벌치기', name: '꿀 뜨기', hard: 0.4 },
+  { of: { 밀랍: 1, 밀짚: 1 }, coil: 24, to: { 초: 5 }, as: '초 빚기', hard: 0.2 },
+  { of: { 달걀: 3 }, hot: [90, 450], need: 18, to: { '구운 달걀': 3 }, as: '끓이기', name: '달걀 굽기' },
+  // 짚을 베지 않고 두드리는 것이라 닿는 꼴을 따로 적는다
+  {
+    on: '허수아비',
+    skin: MADE.마른풀,
+    deep: 0.001,
+    th: [0.01],
+    wd: [0.1],
+    firm: [0, 5e7],
+    lean: [0, 0.3],
+    J: 59e3,
+    add: { torn: [5, 0] },
+    out: '허수아비',
+    as: '수련',
+    name: '목검 휘두르기',
+    self: 1,
+  },
+  { on: '허수아비', when: ['torn', 60], of: { 밀짚: 4 }, coil: 36, set: { torn: 0 }, out: '허수아비', as: '허수아비 고치기', hard: 0.1 },
+  { of: { 장작: 1 }, hot: [300], need: 3, fire: true },
 ];
 // 함께 쓰는 자리에 늘 있어야 하는 것. 모자란 것을 본 사람이 채운다
 export const WANT = { 's:장작터': { 도끼: 1 }, 's:밀밭': { 낫: 1, 괭이: 1 }, 's:채마밭': { 괭이: 1 }, 's:제단': { 초: 12 }, 's:닭장': { 겨: 2 } };
@@ -559,5 +555,5 @@ export const SAY = { words: words('밀짚'), unit: units, act: acts };
 STUFF.돌 = { see: ['돌', '묵직'], w: 5, val: 0.02, common: 1, firm: 1 };
 BODY.돌 = { form: 'stone', size: [0.095, 0.066, 0.08], mu: 0.6, bounce: 0.12 };
 // 집 벽이 헐리면 나오는 흙
-STUFF.흙 = { see: ['부스러기', '붉음'], w: 5.5, val: 0.1 };
+STUFF.흙 = { soil: 1, see: ['부스러기', '붉음'], w: 5.5, val: 0.1 };
 BODY.흙 = { form: 'slab', size: [0.16, 0.065, 0.16], per: 1, mu: 0.9 };

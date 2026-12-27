@@ -1,6 +1,7 @@
 // 비탈마을의 자료. 엔진은 하늘섬 · 강가와 똑같은 것이고, 여기 적힌 것만 다르다
 // 구름이 산에 걸려 비가 잦다. 평평한 땅이 없어 산허리를 깎아 층층이 터를 냈고, 거친 땅에서도 되는 메밀과 마를 심는다
-import { STUFF as SKY, FORCE as HAND, SPOIL as BAD } from './sky.js';
+import { STUFF as SKY, SPOIL as BAD } from './sky.js';
+import { MADE } from './made_of.js';
 import { STUFF as RIVER, BODY as RB } from './river.js';
 import { join, words } from './works.js';
 export const R = 25;
@@ -28,8 +29,8 @@ export const THING = { h: '화로', r: '지붕', 's:화덕': '화로' },
   KIND = { 지붕: 'roof' },
   THATCH = ['r1', 'r2', 'r3'];
 export const HEARTH = {
-  's:화덕': { burn: 140, hot: 2, guard: 0.6 },
-  h: { burn: 105, hot: 1, guard: 0.35 },
+  's:화덕': { burn: 140, hot: 320, guard: 0.6 },
+  h: { burn: 105, hot: 200, guard: 0.35 },
 }; /* guard 돌과 흙이 둘러 밖으로 새는 열의 몫. 잠정 */
 const pick = (O, L) => Object.fromEntries(L.map((x) => [x, O[x]]));
 export const STUFF = {
@@ -85,20 +86,20 @@ export const BODY = {
   ...Object.fromEntries(['샘물', '나물국', '재', '뒷거름', '거름'].map((x) => [x, { pour: 1, size: [0.1, 0.05, 0.1] }])),
 };
 export const SPOIL = BAD;
-export const FORCE = { 섞음: HAND.섞음, 치댐: HAND.치댐, 엮음: HAND.엮음, 불: HAND.불, 팜: { bare: 0, tire: 0.1 }, 이음: { bare: 0, tire: 0.05 } };
-export const TOOLS = { 's:화덕': { 섞음: 1 }, 's:널터': { 절로: 1 }, 's:샘': { 치댐: 1 } };
+// 뜻은 sky.js 의 같은 자리에 있다
 export const TURNS = [
-  { of: { 메밀: 5, 샘물: 1 }, by: '섞음', need: 40, to: { 반죽: 4 }, as: '굽기', name: '메밀 반죽하기', hard: 0.2 },
-  { of: { 반죽: 4 }, by: '열', hot: 2, need: 55, to: { 메밀빵: 9 }, slip: 1, as: '굽기' },
-  { of: { 마: 4 }, by: '열', need: 40, to: { '구운 마': 4 }, as: '마 굽기' },
-  { of: { 나물: 3, 샘물: 3 }, by: '열', need: 30, to: { 나물국: 5 }, as: '끓이기', name: '나물국 끓이기' },
-  { of: { '젖은 나무': 3 }, by: '절로', sun: 1, need: 230, to: { '마른 나무': 3 }, as: '나무 말리기' },
-  { of: { 억새: 1 }, by: '엮음', need: 26, to: { 끈: 6 }, as: '끈 꼬기', hard: 0.1 },
-  { on: '지붕', when: ['leak', 40], of: { 억새: 6 }, by: '엮음', need: 80, set: { leak: 0 }, out: '지붕', as: '지붕 이기', hard: 0.25 },
-  { of: { 들꽃: 3 }, by: '엮음', need: 24, to: { 화관: 1 }, as: '화관 엮기', hard: 0.15 },
-  { of: { 빨랫감: 3, 샘물: 3, 재: 1 }, by: '치댐', need: 45, to: { '젖은 옷': 3 }, as: '빨래', name: '빨래하기' },
-  { of: { '젖은 옷': 3 }, by: '절로', sun: 1, need: 170, to: { 옷: 3 }, as: '빨래', name: '빨래 말리기' },
-  { on: '화로', of: { '마른 나무': 1 }, by: '불', need: 3, fire: true },
+  // 메밀은 물러서 손으로 비비면 껍질이 벗겨지고 뭉쳐진다. 그래서 낟알이 아니라 가루가 받는 꼴로 받는다(잠정)
+  { of: { 메밀: 5, 샘물: 1 }, skin: MADE.가루, J: 34e3, to: { 반죽: 4 }, as: '굽기', name: '메밀 반죽하기', hard: 0.2 },
+  { of: { 반죽: 4 }, hot: [230, 450], need: 55, to: { 메밀빵: 9 }, slip: 1, as: '굽기' },
+  { of: { 마: 4 }, hot: [140, 450], need: 40, to: { '구운 마': 4 }, as: '마 굽기' },
+  { of: { 나물: 3, 샘물: 3 }, hot: [95, 450], need: 30, to: { 나물국: 5 }, as: '끓이기', name: '나물국 끓이기' },
+  { of: { '젖은 나무': 3 }, sun: 1, need: 230, to: { '마른 나무': 3 }, as: '나무 말리기' },
+  { of: { 억새: 1 }, coil: 20, to: { 끈: 6 }, as: '끈 꼬기', hard: 0.1 },
+  { on: '지붕', when: ['leak', 40], of: { 억새: 6 }, coil: 64, set: { leak: 0 }, out: '지붕', as: '지붕 이기', hard: 0.25 },
+  { of: { 들꽃: 3 }, coil: 19, to: { 화관: 1 }, as: '화관 엮기', hard: 0.15 },
+  { of: { 빨랫감: 3, 샘물: 3, 재: 1 }, J: 38e3, to: { '젖은 옷': 3 }, as: '빨래', name: '빨래하기' },
+  { of: { '젖은 옷': 3 }, sun: 1, need: 170, to: { 옷: 3 }, as: '빨래', name: '빨래 말리기' },
+  { of: { '마른 나무': 1 }, hot: [300], need: 3, fire: true },
 ];
 // 조각이 되는 것의 성질. 여기에 「지붕」이나 「턱」은 없다. 길고 곧은 것, 물이 겉으로 흐르는 것, 묶는 것이 있을 뿐이다
 // rod 길이의 반과 굵기의 반(m), mat 반 너비 · 반 길이 · 반 두께, sheds 이만큼 기울어야 물이 스미기 전에 흘러내린다(높이 ÷ 길이), soak 젖으면 몇 배로 무거워지나, tie 한 번 감아 묶은 데가 버티는 힘(N)
@@ -273,5 +274,5 @@ export const SAY = {
 STUFF.돌 = { see: ['돌', '묵직'], w: 5, val: 0.02, common: 1, firm: 1 };
 BODY.돌 = { form: 'stone', size: [0.095, 0.066, 0.08], mu: 0.6, bounce: 0.12 };
 // 집 벽이 헐리면 나오는 흙
-STUFF.흙 = { see: ['부스러기', '붉음'], w: 5.5, val: 0.1 };
+STUFF.흙 = { soil: 1, see: ['부스러기', '붉음'], w: 5.5, val: 0.1 };
 BODY.흙 = { form: 'slab', size: [0.16, 0.065, 0.16], per: 1, mu: 0.9 };

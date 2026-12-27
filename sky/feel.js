@@ -1,9 +1,9 @@
 // 사건은 이름이 아니라 「누구의 무엇이 얼마나 달라졌나」다. 기억에 남는 만큼도, 고맙고 미운 것도, 걱정과 다행도 여기서 나온다
 // d: [누구(p사람, h집, 자리), 무엇(몸 · 재산 · 쓸모 · 마음), 얼마나(나빠지면 음수)]
 import { head, weighs } from './said.js';
-import { STUFF as X, HOMES, FORCE } from './land.js';
+import { STUFF as X, HOMES } from './land.js';
 import * as M from './mind.js';
-import { ways } from './matter.js';
+import { ways, isTool } from './matter.js';
 import { liveAt, named } from './known.js';
 import { HOW } from './limbs.js';
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v),
@@ -198,7 +198,7 @@ export function judge(me, e, near) {
 }
 // 하루에 그만큼은 식구가 쓴다. 그보다 많이 비었으면 누가 가져간 것이다
 // 써도 줄지 않는 것: 힘을 쓰는 연장, 무엇을 담는 것. 이것이 줄었으면 누가 가져간 것이다
-const lasts = (x) => X[x].holds > 0 || Object.values(FORCE).some((q) => q.tool === x);
+const lasts = (x) => X[x].holds > 0 || isTool(x);
 export const unaccounted = (me, x, was, n, t, last) => {
   const day = Math.max(0, t - last) / 1440,
     folk = M.crew2(me),

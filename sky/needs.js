@@ -1,7 +1,7 @@
 // 괴로움에서 할 일로. 몸의 괴로움은 모두 같은 저울에 얹히고, 무엇이 그것을 덜어 주는지는 겪은 기억에만 있다
 // 내 괴로움이든 남의 괴로움이든 같은 기억에서 같은 길로 나온다. 남의 것에는 가까움과 인정이 곱해진다
 import { bid } from './said.js';
-import { STUFF as X, HOMES, SPOTS, LIGHT, FUEL, FAMILY, PEOPLE } from './land.js';
+import { STUFF as X, HOMES, SPOTS, FUEL, FAMILY, PEOPLE } from './land.js';
 import * as M from './mind.js';
 import { liveAt, named, face } from './known.js';
 import { hearth } from './matter.js';
@@ -46,14 +46,18 @@ function kindling(me, c, ref) {
       break;
     }
   }
-  if (!x || !LIGHT) return null;
+  if (!x) return null;
   const b = { ref },
-    s = [];
+    s = [],
+    F = M.spark(me, c, ref, b, x, from);
+  if (!F) return null;
+  if (F.more && M.held2(me, from, x) < 1 + F.more) return null;
   if (me.at !== from) s.push(go(from));
-  s.push(grab(x, 1, from));
-  if (ref !== from) s.push(go(ref));
-  s.push(loose(x, 1, ref, { b }), { a: '손쓰기', by: LIGHT, p: LIGHT, b });
-  return { s, m: (me.at === from ? 0 : c.dist(from)) + (ref === from ? 0 : c.span(from, ref)) + 6 };
+  s.push(grab(x, 1 + F.more, from), ...F.pre);
+  if (ref !== (F.end ?? from)) s.push(go(ref));
+  s.push(loose(x, 1, ref, { b }), ...F.s);
+  if (F.more) s.push(loose(x, F.more, ref, { b }));
+  return { s, m: (me.at === from ? 0 : c.dist(from)) + (ref === from ? 0 : c.span(from, ref)) + 2 + F.m };
 }
 // 입어 본 적 없는 옷도 입어 본 것과 닮은 만큼 따뜻하리라 여긴다
 const E2 = (me, S, x, worn) => {

@@ -127,7 +127,15 @@ export const WORKS = [
     'bakerain',
     '비 오는 날 덮은 밑에서 일한다',
     '전에는 비가 오면 접던 일이다. 덮은 밑에 서서 한다.',
-    (L, i) => L[i].a === '손쓰기' && !L[i].with && L[i].at?.[0] === 's' && !laying.has(L[i].p) && !AS.includes(L[i].p) && rain(L, i) && stands(L, i),
+    (L, i) =>
+      (L[i].a === '힘' || L[i].a === '잇기') &&
+      !L[i].aid &&
+      !L[i].hot &&
+      L[i].at?.[0] === 's' &&
+      !laying.has(L[i].p) &&
+      !AS.includes(L[i].p) &&
+      rain(L, i) &&
+      stands(L, i),
   ),
   S(
     '그 뒤',

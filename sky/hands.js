@@ -6,9 +6,10 @@ import { HOW, DEPTH, BEDDING, AILING, DEEP, isBody, isMouth, isSkin, who } from 
 import { local, seated, lying, still as stands, clear, POTTY, OUTER, sq } from './solid.js';
 import { around, keep, REACH, LONG } from './keep.js';
 import { slots, free } from './nav.js';
-import { makes } from './matter.js';
+import { makes, isTool } from './matter.js';
 import { bodyOf } from './tops.js';
-import { MAT, heavy, edge, isCord, holdsOf } from './stuff.js';
+import { MAT, heavy, edge, shape, isCord, holdsOf } from './stuff.js';
+import { impact } from './force.js';
 import { tall } from './hurt.js';
 import { CLOTH } from './rest.js';
 import { inBed } from './stream.js';
@@ -61,11 +62,12 @@ export const Hands = {
   },
   // ---- 잇기. 사람도 줄도 물건도 이 하나다. 무엇인지에 따라 다른 것은 어디 있고(near) 얼마나 무겁고(w) 몇이 있고(n) 이어지면 무엇이 따라오는지(take)뿐이다
   do_join(me, s) {
+    if (s.b || s.hot) return this.coils(me, s); /* 놓인 일감에 두르거나 뜨거운 것을 댄다 */
     if (s.pair) return this.tote(me, s); /* 둘이 맞드는 것은 아직 shell.js 가 한다 */
     const H = HOW[s.how],
       T = H && this.aim3(me, s, H);
     if (!T) return false;
-    const o = T.out?.() ?? 0;
+    const o = T.out ? T.out() : 0; /* 아직 꺼내는 중이면 undefined 다 */
     if (o !== 0) return o;
     const g = T.near();
     if (g !== true) return g;
@@ -209,6 +211,7 @@ export const Hands = {
       then: (e) => {
         if (from === me.home || me.mem.place[from]?.own === me.home) M.used(me, x, e.n, this.t);
         if (LOADS) (me.mem.heft ??= {})[x] = 1;
+        if (isTool(x)) (me.mem.from ??= {})[x] = from; /* 쓰던 연장을 어디서 집었는지 */
         this.stir(from, '집음', me);
         this.show(me.id, x, e.n, '집음', from, s.touch);
         if (s.sly) M.sneaked(me, e);
@@ -309,6 +312,7 @@ export const Hands = {
       if (s.high) l.up = 1;
     }
     this.put(s.to, x, L);
+    if (me.mem.from) delete me.mem.from[x];
     const e = { w: me.id, a: '끊기', x, n: M.n0(L), to: s.to, ...(s.high ? { high: 1 } : {}), ...(worn ? { worn: 1 } : {}) },
       P = me.mem.place[s.to],
       h2 = HOMES[s.to] ? s.to : P?.own,
@@ -756,7 +760,8 @@ export const Hands = {
   },
   // ---- 힘. 손에 쥔 것이나 맨손으로 사람을, 또는 쥔 줄을
   do_push(me, s) {
-    return isBody(s.on) ? this.jostle(me, s) : this.pulls(me, s);
+    if (isBody(s.on)) return this.jostle(me, s);
+    return this.roped(s.on) ? this.pulls(me, s) : this.do_force(me, s);
   },
   // 사람에게. 다치는 정도는 준 세기와 닿은 것의 무게와 날에서만 나온다
   jostle(me, s) {
@@ -784,10 +789,8 @@ export const Hands = {
   },
   // 보통으로 밀 때 닿는 세기(J). 맨손이면 몸무게를 실은 만큼, 무엇을 쥐었으면 그 무게와 날만큼
   heft3(me, x) {
-    const E = 5 + M.strong(me) * 0.6;
-    if (!x) return E;
-    const q = edge(x);
-    return Math.max(E, 0.5 * (2.5 + X[x].w) * 9 * 0.35 * (1 + 6 * (q.edge ?? 0) + 5 * (q.tip ?? 0)));
+    const q = x ? edge(x) : {};
+    return impact(shape(x), { S: M.strong(me), size: 1 }) * (1 + 6 * (q.edge ?? 0) + 5 * (q.tip ?? 0)); /* 땅과 나무를 칠 때와 같은 셈이다. 날과 끝은 살을 더 깊이 연다. 잠정 */
   },
   // 쥔 줄을 당긴다. 힘은 줄을 타고 끝에 매인 것에 간다. 버티는 힘을 넘으면 그것이 끌려오거나 흔들리고, 흔들린 만큼 제 재질대로 소리가 난다
   pulls(me, s) {
