@@ -71,7 +71,7 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     blocks: () => (fresh(), SEE),
     // 눈길을 막는 것이 바뀐 판. 작은 것이 옮겨진 것으로는 오르지 않는다
     rev: () => (fresh(), rev),
-    // 이 점을 지나는 면들. 높은 것부터 [{ y, k }]. 땅은 k 0
+    // 이 점을 지나는 면들. 높은 것부터 [{ y, k, slight }]. 땅은 k 0. slight 는 발 밑에 깔려도 딛고 선 것이 아닌 작은 것
     floors: (x, z, but) => {
       fresh();
       const i = Math.floor((x + H) / C),
@@ -82,7 +82,7 @@ export const make = ({ things, ground, joins, bodies, known }) => {
         if (k !== but)
           for (const b of things.boxes(k)) {
             const s = spanAt(b, x, z);
-            if (s) T.push({ y: s[1], k, lo: s[0] });
+            if (s) T.push({ y: s[1], k, lo: s[0], ...(matters(things.form(k)) ? {} : { slight: 1 }) });
           }
       return T.sort((a, b) => b.y - a.y || a.k - b.k);
     },

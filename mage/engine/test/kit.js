@@ -15,7 +15,7 @@ export const kinds = {
   물: { mat: '물', flows: 1 },
   사람: { mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] },
 };
-export const mats = { 나무: { dens: 560, sip: 0.35 }, 날것: { dens: 600 }, 물: { dens: 1000 }, 살: { dens: 1000, sip: 0.05 } };
+export const mats = { 나무: { dens: 560, sip: 0.35, hard: 3e7 }, 날것: { dens: 600, hard: 2e5 }, 물: { dens: 1000, hard: 200 }, 살: { dens: 1000, sip: 0.05, hard: 3e5 } };
 export const land = (first = [], ground = {}, more = {}) => {
   const N = 32,
     C = 0.5,

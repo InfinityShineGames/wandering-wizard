@@ -2,7 +2,7 @@
 // 마음 m 은 글로 적을 수 있는 값뿐이다
 import { clear as open, catches, points, index, hides } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
-import { line, midOf } from '../0-kernel/path.js';
+import { line, midOf, ahead } from '../0-kernel/path.js';
 // 같은 것으로 보는 거리(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
   SOUR = 7200;
@@ -33,7 +33,7 @@ export const make = (C) => {
             z = e[2] - d.at[2],
             n = Math.sqrt(x * x + z * z);
           if (n > 0.3) {
-            const q = g.path.find((p) => (p[0] - d.at[0]) * (p[0] - d.at[0]) + (p[2] - d.at[2]) * (p[2] - d.at[2]) > 0.04) ?? e,
+            const q = ahead(g.path, d.at).find((p) => (p[0] - d.at[0]) * (p[0] - d.at[0]) + (p[2] - d.at[2]) * (p[2] - d.at[2]) > 1e-4) ?? e,
               w = [];
             /* 그 쪽으로 처음 들어가려던 칸 */ line(C.grid.map, d.at, q, (c) => (w.push(c), false));
             if (w[0] >= 0) {
@@ -47,7 +47,7 @@ export const make = (C) => {
           /* 닿았는데 못 든 것이면 거기 있는 것이다 */ if (!v.felt.some((f) => f.what === 'heavy')) less(m, g.what, Infinity, v.t);
         }
         if (g.how === 'grip') for (const x of d.got) less(m, { ...g.what, like: x.like }, x.n, v.t);
-        if (g.do === 'gulp' && g.what.p && !d.left.length && d.sec < 2) m.fails.push({ do: 'gulp', p: g.what.p, like: g.what.like, t: v.t });
+        /* 하나도 못 삼켰다 */ if (g.do === 'gulp' && !d.cut && !(d.n > 0)) m.fails.push({ do: 'gulp', p: g.what.p ?? v.self.p, like: g.what.like, t: v.t });
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) m.fails.push({ do: 'pose', p: g.at ?? v.self.p, t: v.t });
       }
     },

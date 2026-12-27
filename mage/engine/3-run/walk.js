@@ -171,12 +171,17 @@ export const make = ({ own, go }) => {
           while (G.get(r) !== undefined && G.get(r) !== r) r = G.get(r);
           return r;
         };
-      for (const [a, b] of hot) {
+      const unite = (a, b) => {
         for (const k of [a, b]) if (!G.has(k)) G.set(k, k);
         const x = of(a),
           y = of(b);
         if (x !== y) G.set(Math.max(x, y), Math.min(x, y));
-      }
+      };
+      /* 무리에 든 사람과 함께 쥔 이도, 그이와 함께 쥔 이도 무리에 든다 */ const bind = () => {
+        while (pairs.some(([a, b]) => (G.has(a) || G.has(b)) && !(G.has(a) && G.has(b) && of(a) === of(b)) && (unite(a, b), true)));
+      };
+      for (const [a, b] of hot) unite(a, b);
+      bind();
       const name = (k) => B.of(k).key,
         order = (a, b) => (name(a) < name(b) ? -1 : 1),
         groups = () => {
@@ -239,13 +244,11 @@ export const make = ({ own, go }) => {
               q = e ? e[1] : flat(b.k, t + 1),
               h = e ? e[2] : T.at(b.k, t + 1).p[1];
             if (Math.abs(h - y) > 1.4 || d(p, q) > wide(k) + wide(b.k) - 1e-3) continue;
-            if (!G.has(b.k)) G.set(b.k, b.k);
-            const u = of(k),
-              v = of(b.k);
-            G.set(Math.max(u, v), Math.min(u, v));
+            unite(k, b.k);
             more = 1;
           }
         if (!more) break;
+        bind();
       }
       for (const { K, at, y, pulled } of done) {
         const S = K.map((k) => flat(k, t));

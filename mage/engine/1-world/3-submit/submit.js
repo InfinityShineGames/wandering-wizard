@@ -2,6 +2,7 @@
 // 새 번호는 여기서 매긴다: 언제 · 누가 만들었나 · 그 초의 몇째. 앞뒤의 무게를 재어 까닭 없이 달라지면 멈춘다
 // 한 초의 몸짓들이 낸 것은 모아 두었다가 함께 받는다(gather → settle). 그동안 읽는 것은 모두 그 초 앞의 세계다
 import { number } from '../../0-kernel/rand.js';
+import { holderOf } from '../1-own/things.js';
 // 같은 것에 걸린 양은 더해서 묻는다. [번호가 몇째 인자인가, 양이 몇째 인자인가]
 const SUM = { 'things.move': [0, 1], 'things.lose': [0, 1], 'ground.pour': [0, 1] },
   /* 한 제출에 한 번만 */ ONCE = new Set(['joins.untie', 'things.shape']);
@@ -9,13 +10,14 @@ export const make = (own, { strict = true } = {}) => {
   const T = own.time.read,
     seen = new Map(),
     /* 무게가 있는 소유자는 모두 total 을 내놓는다 */ weigh = () => Object.values(own).reduce((s, o) => s + (o.read?.total?.() ?? 0), 0);
-  let changed = new Set(),
+  let changed = new Map() /* 바뀐 것의 이름 → 번호나 칸들 */,
     MOVES = [],
     Q = null /* 모으는 중인 제출들 */,
     out = {},
     at = -1;
   // 이 초에 이 사람이나 이 물건이 만든 몇째인가
-  const tied = (k) => own.joins.read.of(k).length > 0;
+  const tied = (k) => own.joins.read.of(k).length > 0,
+    /* 번호를 매기는 소유자들 */ NUM = [own.things.read.of, ...Object.values(own).filter((o) => o.fresh).map((o) => o.read.get)];
   const fresh = (by) => {
     const t = T.now();
     if (t !== at) {
@@ -25,7 +27,7 @@ export const make = (own, { strict = true } = {}) => {
     const n = seen.get(by) ?? 0;
     seen.set(by, n + 1);
     const k = number(t, by, n);
-    /* 저장하고 이은 초에 이미 있는 번호면 그다음 것 */ return own.things.read.of(k) || own.joins.read.get(k) ? fresh(by) : k;
+    /* 저장하고 이은 초에 이미 있는 번호면 그다음 것 */ return NUM.some((f) => f(k)) ? fresh(by) : k;
   };
   const split = (s) => {
     const i = s.indexOf('.');
@@ -33,12 +35,13 @@ export const make = (own, { strict = true } = {}) => {
   };
   // ops [[이름, …받는 것], …]. by 만든 쪽(사람의 열쇠나 어미 물건의 번호나 칸)
   // 줄 하나가 앞줄이 옮기거나 만든 것을 가리킬 때는 번호 대신 { of: 몇째 줄 }
-  const now = (ops, by, why) => {
+  // late 는 모아 둔 것을 받는 중이라는 뜻이다. 그 초의 다른 이가 먼저 바꾼 것이면 잘못이 아니라 늦은 것이다
+  const now = (ops, by, why, late) => {
     const sums = new Map(),
       once = new Set(),
       refuse = (f, a) => {
         own.ledger?.do.line({ t: T.now(), no: f, a, why });
-        if (strict) throw new Error(`거절: ${f} ${JSON.stringify(a)} 지금 ${JSON.stringify(own.things.read.of(a[0])?.at)} ${why ?? ''}`);
+        if (strict && !late) throw new Error(`거절: ${f} ${JSON.stringify(a)} 지금 ${JSON.stringify(own.things.read.of(a[0])?.at)} ${why ?? ''}`);
         return false;
       },
       id = (f, a) => f.slice(0, f.indexOf('.')) + a[0];
@@ -91,13 +94,14 @@ export const make = (own, { strict = true } = {}) => {
         MOVES.push({ k, from: a[2] });
         if (strict && Math.abs(R.total() - b + kg) > 1e-6) throw new Error(`${kg}kg을 없앴는데 ${R.total() - b}kg이 달라졌다`);
         if (how) count(how, -kg);
-      } else if (f === 'joins.tie') own.joins.do.tie(a[0], fresh(by));
+      } else if (own[m].fresh?.includes(g)) made[i] = own[m].do[g](a[0], fresh(by));
       else if (f === 'things.turn') count(a[2], own.things.do.turn(a[0], a[1]));
       else {
         own[m].do[g](...a);
         if (f === 'things.shape') MOVES.push({ k: a[0], from: R.of(a[0]).at });
       }
-      changed.add(m === 'things' ? (g === 'turn' ? 'things.state' : 'things.place') : m === 'joins' || m === 'ground' ? m : f);
+      const name = m === 'things' ? (g === 'turn' ? 'things.state' : 'things.place') : m === 'joins' || m === 'ground' ? m : f;
+      (changed.get(name) ?? changed.set(name, []).get(name)).push(made[i] ?? a[0]);
     });
     if (strict) {
       const d = weigh() - before - outside;
@@ -106,47 +110,77 @@ export const make = (own, { strict = true } = {}) => {
     own.ledger?.do.line({ t: T.now(), by, ops, why });
     return true;
   };
-  // 쥐는 손과 놓는 손. 그 초 뒤에 쥔 손은 앞의 손에서 놓은 손을 빼고 쥔 손을 더한 것이다
-  const hands = (L) => {
-    const by = new Map();
-    for (const { ops, who } of L) for (const [f, k, ...a] of ops) (by.get(k) ?? by.set(k, []).get(k)).push({ f, who, a });
+  // 쥐는 손과 놓는 손. 그 초 뒤에 쥔 손은 앞의 손에서 놓은 손을 빼고 쥔 손을 더한 것이다. 못 쥔 이들의 이름을 돌려준다
+  const hands = (L, late) => {
+    const by = new Map(),
+      no = [];
+    /* 서로를 쥐면 아무도 딛고 설 데가 없다. 쥐는 이를 따라가다 저에게 돌아오는 쥐기는 모두 안 된다 */ const holds = new Map();
+    for (const { ops } of L) for (const [f, k, , H] of ops) if (f === 'things.grip') for (const h of H) (holds.get(k) ?? holds.set(k, []).get(k)).push(h);
+    const round = (k, h, seen = new Set()) => {
+      if (h === k) return true;
+      if (seen.has(h)) return false;
+      seen.add(h);
+      const o = own.things.read.of(h);
+      return [...(holds.get(h) ?? []), ...(o ? holderOf(o.at) : [])].some((x) => round(k, x, seen));
+    };
+    for (const { ops, who } of L)
+      for (const [f, k, ...a] of ops) {
+        if (f === 'things.grip' && a[1].some((h) => round(k, h))) no.push(...a[1]);
+        else (by.get(k) ?? by.set(k, []).get(k)).push({ f, who, a });
+      }
     for (const [k, A] of [...by].sort((x, y) => x[0] - y[0])) {
-      const o = own.things.read.of(k),
-        was = o.at.hand ?? [],
-        i = T.now(),
-        off = A.filter((x) => x.f === 'things.let'),
-        gone = new Set(off.map((x) => x.a[0])),
-        stay = was.filter((h) => !gone.has(h)),
-        on = A.filter((x) => x.f === 'things.grip').sort((x, y) => x.a[1][0] - y.a[1][0]);
-      const uni = (H) => [...new Set([...stay, ...H])].sort((x, y) => x - y);
-      /* 놓는 것이 일부면 그만큼만 떠난다 */ const part = off.length === 1 && was.length === 1 && off[0].a[2] !== undefined && off[0].a[2] < o.n;
-      if (part && !on.length) {
-        now([['things.move', k, off[0].a[2], o.at, off[0].a[1]]], off[0].who, 'let');
+      const o = own.things.read.of(k);
+      /* 그 초에 남이 다 먹었거나 벌써 몸속에 있다. 놓는 이는 놓을 것이 없고, 쥐려던 이는 빈손이다 */ if (!o || o.at.gut !== undefined) {
+        for (const x of A) if (x.f === 'things.grip') no.push(...x.a[1]);
         continue;
       }
-      const whole = on.filter((x) => x.a[0] >= o.n - 1e-9),
-        ops = on.filter((x) => x.a[0] < o.n - 1e-9).map((x) => ['things.move', k, x.a[0], o.at, { hand: uni(x.a[1]), i }]);
-      const H = uni(whole.flatMap((x) => x.a[1])),
-        rest = o.n - ops.reduce((s, x) => s + x[2], 0);
+      const was = o.at.hand ?? [],
+        i = T.now(),
+        off = A.filter((x) => x.f === 'things.let').sort((x, y) => x.a[0] - y.a[0]),
+        /* 혼자 쥔 것은 일부만 내려놓을 수 있다 */ part = off.filter((x) => was.length === 1 && x.a[2] !== undefined && x.a[2] < o.n - 1e-9),
+        full = off.filter((x) => !part.includes(x)),
+        gone = new Set(full.map((x) => x.a[0])),
+        stay = was.filter((h) => !gone.has(h)),
+        on = A.filter((x) => x.f === 'things.grip').sort((x, y) => x.a[1][0] - y.a[1][0]);
+      const uni = (H) => [...new Set([...stay, ...H])].sort((x, y) => x - y),
+        ops = [];
+      let rest = o.n;
+      for (const x of part) {
+        ops.push(['things.move', k, x.a[2], o.at, x.a[1]]);
+        rest -= x.a[2];
+      }
+      const whole = on.filter((x) => x.a[0] >= rest - 1e-9);
+      for (const x of on) {
+        if (whole.includes(x)) continue;
+        const n = Math.min(x.a[0], rest);
+        if (n <= 1e-9) no.push(...x.a[1]);
+        else ops.push(['things.move', k, n, o.at, { hand: uni(x.a[1]), i }]);
+        rest -= n;
+      }
+      const H = uni(whole.flatMap((x) => x.a[1]));
       if (rest > 1e-9) {
         if (H.length && (whole.length || gone.size)) ops.push(['things.move', k, rest, o.at, { hand: H, i: whole.length && !was.length ? i : (o.at.i ?? i) }]);
-        else if (!H.length && gone.size) ops.push(['things.move', k, rest, o.at, off[0].a[1]]);
+        else if (!H.length && gone.size) ops.push(['things.move', k, rest, o.at, full[0].a[1]]);
       }
-      if (ops.length) now(ops, k, 'hands');
+      if (ops.length && !now(ops, k, 'hands', late)) for (const x of on) no.push(...x.a[1]);
     }
+    return no;
   };
   const isHand = ([f]) => f === 'things.grip' || f === 'things.let';
+  // 낸 때의 세계에서 될 일인가. 모으는 동안에도 법칙의 잘못은 바로 드러나게 한다
+  const fine = (ops) => ops.every(([f, ...a]) => a[0]?.of !== undefined || (([m, g]) => !own[m]?.can[g] || own[m].can[g](...a))(split(f)));
   const submit = (ops, by = 0, why) => {
+    const h = ops.filter(isHand),
+      o = ops.filter((x) => !isHand(x));
     if (Q) {
+      /* 될 수 없는 것을 냈으면 그 자리에서 말한다 */ if (!fine(o)) return now(o, by, why);
       Q.push({ ops, by, why });
       return true;
     }
-    const h = ops.filter(isHand),
-      o = ops.filter((x) => !isHand(x));
     if (h.length) hands([{ ops: h, who: by }]);
     return !o.length || now(o, by, why);
   };
-  // 일부를 떼어 가는 것이 먼저, 남은 것을 옮기는 것이 뒤
+  // 일부를 떼어 가는 것이 먼저, 남은 것을 통째로 옮기는 것이 그다음, 손이 마지막이다. 손은 그 초 뒤에 거기 남은 것을 쥐고 놓는다
   const rank = (ops) => (ops.some(([f, k, n]) => f === 'ground.pour' || (SUM[f] && n < own.things.read.of(k).n - 1e-9)) ? 0 : 1);
   return {
     submit,
@@ -154,22 +188,24 @@ export const make = (own, { strict = true } = {}) => {
     gather: () => {
       Q = [];
     },
+    // 모아 둔 것을 함께 받는다. 그 초의 다른 이에게 밀려 안 된 이들을 돌려준다
     settle: () => {
-      const L = Q;
+      const L = Q,
+        no = new Set();
       Q = null;
       /* 낸 차례가 아니라 내용의 차례로 */ const plain = L.map((x) => ({ ...x, ops: x.ops.filter((o) => !isHand(o)) }))
         .filter((x) => x.ops.length)
         .map((x) => ({ ...x, r: rank(x.ops), s: JSON.stringify([x.by, x.ops]) }))
         .sort((a, b) => a.r - b.r || (a.s < b.s ? -1 : a.s > b.s ? 1 : 0));
       const H = L.map((x) => ({ who: x.by, ops: x.ops.filter(isHand) })).filter((x) => x.ops.length);
-      for (const x of plain.filter((x) => x.r === 0)) now(x.ops, x.by, x.why);
-      if (H.length) hands(H);
-      for (const x of plain.filter((x) => x.r === 1)) now(x.ops, x.by, x.why);
+      for (const x of plain) if (!now(x.ops, x.by, x.why, 1)) no.add(x.by);
+      if (H.length) for (const k of hands(H, 1)) no.add(k);
+      return no;
     },
-    // 지난번에 물은 뒤로 바뀐 것의 이름. 진행이 「바뀌면 불리는 법칙」을 부를 때 쓴다
+    // 지난번에 물은 뒤로 바뀐 것 Map(이름 → [번호나 칸]). 진행이 「바뀌면 불리는 법칙」을 부를 때 쓴다
     changed: () => {
       const c = changed;
-      changed = new Set();
+      changed = new Map();
       return c;
     },
     // 지난번에 물은 뒤로 자리가 바뀐 것들 [{ k, from }]

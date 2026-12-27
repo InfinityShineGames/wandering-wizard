@@ -2,6 +2,7 @@
 // 돌려주는 것은 얼려 있고, 바꿀 때마다 새것으로 갈아 끼운다
 import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, NOTURN } from '../../0-kernel/shape.js';
 const CELL = 2,
+  OUT = 2.5 /* 그릇의 가장 긴 쪽의 이 배까지 꽂아 둘 수 있다 */,
   DONE = new WeakSet() /* 이미 속까지 얼린 것. 세계의 값이 아니다 */,
   freeze = (o) => {
     /* 겉이 얼어 있어도 속을 본다. 수를 한 줄로 편 것은 얼릴 수 없다 */ if (o && typeof o === 'object' && !ArrayBuffer.isView(o) && !DONE.has(o)) {
@@ -75,6 +76,7 @@ export const make = ({ known, truth }) => {
       flows: !!K.flows,
       bulk: boxes.reduce((s, b) => s + 8000 * b.h[0] * b.h[1] * b.h[2], 0) / (K.per ?? 1),
       holds: K.holds ?? 0,
+      opens: !!K.opens,
       parts,
     };
     freeze(f);
@@ -252,7 +254,14 @@ export const make = ({ known, truth }) => {
     return f.flows ? (n / truth.mats[known.kinds[M.get(k).kind].mat].dens) * 1000 : n * f.bulk;
   };
   const room = (k) => formOf(need(k)).holds - kept(k).reduce((s, o) => (o.at.in === k ? s + bulk(o.k, o.n) : s), 0);
-  const fits = (k, n, h) => bulk(k, n) <= room(h) + 1e-6;
+  // 들어가고, 넘어지지 않을 만큼만 삐져나오나. 잠정
+  const fits = (k, n, h) => bulk(k, n) <= room(h) + 1e-6 && (formOf(need(k)).flows || formOf(need(k)).wide <= OUT * formOf(need(h)).wide);
+  // 온전한 것은 하나씩만 떼어 간다. 베어 먹던 하나는 그대로 하나다
+  const piece = (k, n) => {
+    const o = need(k),
+      f = (v) => Math.abs(v - Math.round(v)) < 1e-6;
+    return formOf(o).flows || n >= o.n - 1e-9 || f(n) || f(o.n - n);
+  };
   // 한 사람의 손 앞
   const held1 = (h, t) => {
     const w = read.at(h, t),
@@ -404,8 +413,8 @@ export const make = ({ known, truth }) => {
     do: doing,
     // 할 수 있나. 같은 것에 걸린 n 은 제출이 미리 더해 온다
     can: {
-      // 가는 데가 있고, 제 속이나 제 위가 아니고, 들어갈 만큼인가
-      move: (k, n, from, to) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && same(M.get(k).at, from) && !!to && holderOf(to).every((h) => (M.has(h) || to.twig !== undefined) && !inside(h, k)) && (to.in === undefined || fits(k, n, to.in)),
+      // 가는 데가 있고, 제 속이나 제 위가 아니고, 들어갈 만큼이고, 온전한 것을 쪼개지 않나
+      move: (k, n, from, to) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && same(M.get(k).at, from) && !!to && holderOf(to).every((h) => (M.has(h) || to.twig !== undefined) && !inside(h, k)) && (to.in === undefined || fits(k, n, to.in)) && (to.gut !== undefined || piece(k, n)),
       turn: (k) => M.has(k),
       gain: (th) => !!known.kinds[th.kind] && th.n > 0,
       lose: (k, n, from) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && (!from || same(M.get(k).at, from)),

@@ -1,11 +1,14 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
 import { cellOf, stepOn, line } from '../0-kernel/path.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up'], submit: ['things.move', 'things.shape'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.clear'], submit: ['things.move', 'things.shape'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
 const RUN = 4.5,
-  /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002;
+  /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002,
+  /* 벽이나 가구에 붙어 있던 몸이 옆으로 빠져나올 수 있는 거리 · 몸이 지나는지 보는 높이(m). 잠정 */ SQUEEZE = 0.8,
+  KNEE = 0.45,
+  CHEST = 1.1;
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   const speed = (who, pace) => {
@@ -18,35 +21,54 @@ export const make = (read, submit) => {
   // 지날 점들 [x, y, z]을 발밑으로 따라가 본다. 디딜 면이 없거나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
   const trace = (p, P) => {
     const m = from.walls(),
-      W = [p];
-    const c0 = cellOf(m, p[0], p[2]);
+      W = [p],
+      c0 = cellOf(m, p[0], p[2]);
     let a = p,
       y = stepOn(m, c0, p[1]) ?? p[1],
       last = p[1],
-      /* 막힌 데 안에 있으면 나가는 쪽으로 걷는 것은 막지 않는다 */ free = stepOn(m, c0, y) !== null;
+      /* 못 디디는 칸 안에 있나: 벽이나 가구에 몸이 닿을 만큼 붙어 있다. 거기서 나가는 것은 막지 않는다 */ inside = stepOn(m, c0, y) === null,
+      deep = 0;
     for (const b of P) {
       const x = b[0] - a[0],
         z = b[2] - a[2],
-        n = Math.sqrt(x * x + z * z) || 1;
-      const at = (s) => [a[0] + x * s, y, a[2] + z * s],
-        go = line(m, a, b, (c, s) => {
-          const h = c < 0 ? null : stepOn(m, c, y);
-          if (h !== null) free = true;
-          else if (c < 0 || free) {
-            /* 그 칸에 들어가기 바로 앞에서 선다 */ W.push(at(Math.max(0, s - EDGE / n)));
-            return false;
-          }
-          /* 높이는 늘 그 칸의 것이다. 점은 눈에 띄게 달라질 때만 찍고, 턱에서는 넘기 앞과 뒤에 찍는다 */ if (h !== null) {
-            if (Math.abs(h - last) > 0.04) {
-              W.push(at(s));
-              y = h;
-              W.push(at(Math.min(1, s + EDGE / n)));
-              last = h;
-            }
-            y = h;
-          }
-        });
+        n = Math.sqrt(x * x + z * z) || 1,
+        at = (s) => [a[0] + x * s, y, a[2] + z * s];
+      /* 턱을 넘은 뒤에 찍을 점의 몫. 바로 다음 일이 더 가까우면 그 가운데에 찍는다 */ let up = null,
+        was = 0;
+      const flush = (s) => {
+        if (up !== null) W.push(at(Math.min(up + EDGE / n, (up + s) / 2)));
+        up = null;
+      };
+      const stop = (s) => {
+        flush(s);
+        W.push(at(Math.max(was, s - EDGE / n)));
+        return false;
+      };
+      /* 붙어 있던 데서 나가는 길에 몸이 벽이나 가구를 지나나. 무릎과 가슴 높이로 본다 */ const through = (s) => [KNEE, CHEST].some((h) => !from.clear([a[0], y + h, a[2]], [a[0] + x * s, y + h, a[2] + z * s]));
+      const go = line(m, a, b, (c, s) => {
+        const h = c < 0 ? null : stepOn(m, c, y);
+        if (h === null && (c < 0 || !inside)) return stop(s);
+        if (h === null) {
+          /* 아직 붙어 있다 */ if (deep + s * n > SQUEEZE || through(s)) return stop(s);
+          return true;
+        }
+        if (inside && through(s)) return stop(s);
+        inside = false;
+        /* 높이는 늘 그 칸의 것이다. 점은 눈에 띄게 달라질 때만 찍고, 턱에서는 넘기 앞과 뒤에 찍는다 */ if (Math.abs(h - last) > 0.04) {
+          flush(s);
+          W.push(at(s));
+          y = h;
+          up = s;
+          last = h;
+        }
+        y = h;
+        was = s;
+        return true;
+      });
       if (!go) return { W, stopped: 1 };
+      if (inside && through(1)) return { W, stopped: 1 };
+      flush(1);
+      deep += n;
       W.push([b[0], y, b[2]]);
       a = b;
     }
@@ -58,7 +80,7 @@ export const make = (read, submit) => {
     const o = things.of(who);
     if (!o.at.way) return;
     const w = things.at(who, t),
-      f = from.floors(w.p[0], w.p[2], who).find((s) => s.y <= w.p[1] + 0.1);
+      /* 발밑에 깔린 작은 것은 딛고 선 것이 아니다 */ f = from.floors(w.p[0], w.p[2], who).find((s) => !s.slight && s.y <= w.p[1] + 0.1);
     submit([['things.move', who, 1, o.at, things.seat(f && f.y > w.p[1] - 0.1 ? f.k : 0, w.p, w.q, t)]], who);
   };
   // 아직 안 지난 점들
@@ -83,7 +105,9 @@ export const make = (read, submit) => {
       const t = time.now(),
         p = things.at(who, t).p,
         up = things.pose(who),
-        { W } = trace(p, f.path),
+        o = things.of(who).at;
+      /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다 */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls) return 0;
+      const { W } = trace(p, f.path),
         ops = [];
       if (W.length < 2) return 0;
       if (up !== null && up !== 'stand' && up !== 'crawl') ops.push(['things.shape', who, from.up(who, 'stand')]);

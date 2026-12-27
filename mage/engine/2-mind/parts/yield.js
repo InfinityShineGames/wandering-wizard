@@ -1,5 +1,6 @@
 // 마주 오는 몸을 보고 비킨다. 비킬지, 어느 쪽으로 얼마나 비킬지는 저마다의 성미와 그 순간 본 것에서 나온다
 import { press } from '../tools.js';
+import { ahead } from '../../0-kernel/path.js';
 // 물러나서라도 비켜설 만한 거리(m) · 한 가지 일을 하는 동안 비켜 보는 수. 잠정
 const BACK = 8,
   MENDS = 6,
@@ -25,19 +26,6 @@ export const make = (C, M, W) => {
       return [...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), { act: { do: 'go', path: P, pace: 0.3 } }, { act: { do: 'pose', pose: 'sit' } }, ...left];
     }
     /* 비켜선 채 보내고 나서 하던 것을 잇는다. 얼마나 기다리나는 성미가 정한다. 그래서 둘 다 물러났어도 급한 쪽이 먼저 간다 */ return P && [{ act: { do: 'go', path: P, pace: 0.3 } }, { act: { do: 'rest' }, for: 3 + Math.round(9 * (1 - m.nature.성미)) }, ...left];
-  };
-  // 아직 안 지난 점들. 지금 있는 토막의 끝부터다
-  const ahead = (P, p) => {
-    let n = 0;
-    for (let i = 1; i < P.length; i++) {
-      const x = P[i][0] - P[i - 1][0],
-        z = P[i][2] - P[i - 1][2],
-        s = Math.max(0, Math.min(1, ((p[0] - P[i - 1][0]) * x + (p[2] - P[i - 1][2]) * z) / (x * x + z * z || 1))),
-        a = P[i - 1][0] + x * s - p[0],
-        b = P[i - 1][2] + z * s - p[2];
-      if (a * a + b * b < 0.36) n = i;
-    }
-    return P.slice(n);
   };
   // 비켜 갈지. 급하거나 성미가 센 사람은 제 길을 가고, 아이와 짐 진 사람 앞에서는 물러난다
   const yields = (m) => {
