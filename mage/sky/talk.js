@@ -104,7 +104,7 @@ function fill(me, q, f, c, say) {
     t = c.t;
   if (h === 'at' && f.w) {
     const o = me.mem.seen[f.w],
-      at = o?.at ?? (o && t - o.t < 60 ? me.at : null);
+      /* 지금 곁에 있으면 여기, 아니면 마지막으로 본 데. 길에서 본 사람은 어디 있는지 모른다 */ at = c.near.some((v) => v.id === f.w) ? me.at : o?.at;
     return say(o && at && t - o.t < 1440 && f.w !== me.id ? { w: f.w, at, t: o.t } : { w: f.w, at: '?', not: true });
   }
   if (h === 'at') {

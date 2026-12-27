@@ -1312,7 +1312,7 @@ function sites(me, w, c) {
     /* 가 보거나 눈으로 본 데만 안다 */ by = (f) => [home, ...Object.keys(P).filter((s) => P[s].been || P[s].see)].filter((s) => !me.mem.razed?.[s] && f(s));
   if (K === 'plot') {
     const f = Object.keys(P).find((q) => thing(q) === r.on),
-      q = f && me.mem.plots.find((k) => k.own === home && !k.busy && fits(r, k) && (!waits(r) || (k.g < 100 && k.dry > 55)));
+      q = f && me.mem.plots.find((k) => k.own === home && !(c.t - k.busy < 20) && fits(r, k) && (!waits(r) || (k.g < 100 && k.dry > 55)));
     return q ? [{ ref: f, i: q.i, o: q }] : [];
   }
   if (K === 'lamp') return c.lamp && c.dark > 0.25 && c.dark < 0.95 && c.sinks ? [{ ref: c.lamp.ref }] : [];

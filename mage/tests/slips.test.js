@@ -129,3 +129,53 @@ test('5차: 남의 참 솜씨가 아니라 내가 아는 솜씨로 누구에게 
   ok.equal(pick(2, 3), 3);
   ok.equal(pick(3, 2), 2);
 });
+test('6차: 자다 깬 사람도 오는 비를 보면 안다', () => {
+  const W = stage(2, [1], '비'),
+    q = home(W, 1);
+  q.mem.dry = 5;
+  q.mem.rain = -1e9;
+  W.dry = 0;
+  run(W, 8);
+  ok.equal(q.mem.dry, 0);
+});
+test('6차: 달아나는 사람은 말을 걸어도 대꾸하려고 서지 않는다', () => {
+  const W = stage(10, [1, 2]),
+    a = at(W, 1, ...EMPTY),
+    b = at(W, 2, EMPTY[0] + 2, EMPTY[1]);
+  b.plan = [{ a: '이동', to: b.home, run: 1, flee: 1 }];
+  b.path = [[EMPTY[0] + 6, EMPTY[1]]];
+  ok.equal(W.heeds(b, a), false);
+  b.path = null;
+  b.plan = [];
+  ok.equal(W.heeds(b, a), true);
+});
+test('6차: 길에서 본 사람을 내가 있는 데에 있다고 답하지 않는다', async () => {
+  const T = await import('../sky/talk.js'),
+    W = stage(10, [1, 2, 3]),
+    me = home(W, 1),
+    q = home(W, 2);
+  me.mem.seen[3] = { t: W.t - 50, at: null, x: 15, z: -15 };
+  const r = T.hear(me, { w: 2, a: '말', to: 1, c: { w: 2, want: { know: { w: 3, at: '?' } } } }, W.view(me, W.look(me)));
+  void q;
+  ok.equal(r.c.at, '?');
+});
+test('6차: 지붕이 새는 것은 보이는 사람만 안다', () => {
+  const W = stage(10, [1, 2, 3]),
+    f = { k: 'n:-14,-12', over: 1, done: 1, wet: 1, tilt: 0, parts: [{ up: 1, a: [0, 0, 0], b: [0, 1, 0] }], g: { cx: EMPTY[0], cz: EMPTY[1] }, ref: 's:숲' },
+    a = at(W, 1, EMPTY[0] + 1, EMPTY[1]),
+    b = at(W, 2, EMPTY[0] - 1, EMPTY[1]);
+  b.away = 1;
+  void a;
+  W.sky = '비';
+  const got = [];
+  W.bother = (q) => got.push(q.id);
+  W.frames = [f];
+  W.leaning = () => {};
+  try {
+    W.weathers();
+  } catch {
+    /* 새는 것을 안 뒤의 일은 이 시험이 보지 않는다 */
+  }
+  ok.ok(!got.includes(2) && !got.includes(3), got + '');
+  ok.ok(got.includes(1), got + '');
+});

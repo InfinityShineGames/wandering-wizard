@@ -657,7 +657,7 @@ export class World {
             sown: k.sown,
             dry: k.dry,
             thin: k.thin,
-            busy: this.heaps.some((h) => KIND[h.kind] === 'plot' && h.i === k.i && this.t - h.last < 5),
+            busy: this.heaps.some((h) => KIND[h.kind] === 'plot' && h.i === k.i && this.t - h.last < 5) ? this.t : -1e9 /* 누가 일하는 것을 본 때 */,
           }));
         break;
       }
@@ -1634,6 +1634,10 @@ export class World {
   }
   // ---- 보고 곧바로 반응하기
   sense(me) {
+    /* 오는 비는 언제 시작했든 깨어 있으면 안다 */ if (this.sky === '비') {
+      me.mem.rain = this.t;
+      me.mem.dry = 0;
+    }
     const near = this.look(me),
       c = this.view(me, near);
     for (const o of me.mem.hot)
@@ -1813,7 +1817,7 @@ export class World {
       if (s.side !== undefined) {
         me.plan = me.plan.filter((k) => k.side !== s.side);
         const q = this.p[s.asker];
-        if (q?.wait) q.wait.done = false;
+        if (q?.wait?.w === me.id) q.wait.done = false;
       } else {
         me.plan = [];
         me.goal = null;
@@ -2884,7 +2888,7 @@ export class World {
       if (C.w === q.id) C.heard = this.t;
       return C.w === q.id;
     }
-    if (me.key === '놀이' || me.run || me.g.허기 > 78 || me.g.목마름 > 76 || M.rel(me, q.id).like < -5 || this.t - (me.met[q.id] ?? -1e9) <= 60) return false;
+    if (me.key === '놀이' || (me.path && me.plan[0]?.run) || me.g.허기 > 78 || me.g.목마름 > 76 || M.rel(me, q.id).like < -5 || this.t - (me.met[q.id] ?? -1e9) <= 60) return false;
     this.chat(me, q);
     if (me.chat) me.chat.next = this.t + 3;
     return !!me.chat;

@@ -146,7 +146,7 @@ export const Raise = {
     const n = irk(me, k, v, this.t, gap);
     if (n === 2 || n === 5) {
       const q = this.p
-        .filter((o) => o && o !== me && o.age > 13 && !me.mem.irk[k]['t' + o.id])
+        .filter((o) => o && o !== me && o.age > 13 && !me.mem.gone?.[o.id] && !me.mem.irk[k]['t' + o.id])
         .sort((a, b) => M.rel(me, b.id).like - M.rel(me, a.id).like)[0];
       if (q) {
         me.mem.irk[k]['t' + q.id] = 1;
@@ -188,7 +188,7 @@ export const Raise = {
       if (rain && f.done && f.wet > 0.25) {
         const ok = f.tilt >= JOIN.mat.sheds;
         if (!ok && !(f.drip > this.t - 1440)) {
-          const S = this.p.filter((q) => q && !q.sleep && sq(q.x - f.g.cx) + sq(q.z - f.g.cz) < 81);
+          const S = this.p.filter((q) => q && !q.sleep && !q.away && !q.dead && this.sees3(q, f.g.cx, f.g.cz));
           if (S.length) {
             f.drip = this.t;
             for (const q of S) {

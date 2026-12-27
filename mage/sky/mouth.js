@@ -42,7 +42,7 @@ export const Mouth = {
         if (n >= 1) f.give = { ...f.give, n };
         else delete f.give;
       }
-      me.wait = { t: this.t, c: f };
+      me.wait = { t: this.t, c: f, w: s.to };
       this.say(me, { to: q.id, c: { ...s.c, w: me.id, want: f } });
       return true;
     }
@@ -128,7 +128,6 @@ export const Mouth = {
     const k = v.k,
       q = this.p[k.to];
     if (!q || q.sleep || !this.callable(me, q)) {
-      if (k.re !== undefined && q?.wait) q.wait.done = false;
       return;
     }
     this.utter(me, q, k);
@@ -290,7 +289,7 @@ export const Mouth = {
       more = { side: this.t * 32 + me.id, asker: q.id },
       n = Math.floor(Math.min(g.n, own + (inn ? this.avail(me, me.home, g.x) : 0)));
     if (n < 1) {
-      if (q.wait) q.wait.done = false;
+      if (q.wait?.w === me.id) q.wait.done = false;
       return;
     }
     if (me.path) {

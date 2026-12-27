@@ -270,7 +270,7 @@ export const Heat = {
     });
     if (g.q) B.at(-1).q = g.q;
     const to = h ?? g.ref ?? g.f?.ref ?? this.nearRef(g.p[0], g.p[2]),
-      own = this.owner?.(to, g.l) ?? null;
+      own = HOMES[to] ? to : (SPOTS[to]?.own ?? null);
     /* 불 피우는 자리에 때려고 둔 것이 그 불에 타는 것은 불이 자란 것이지 불이 난 것이 아니다 */ if (
       to === B.at(-1).src &&
       FUELS.includes(g.x) &&

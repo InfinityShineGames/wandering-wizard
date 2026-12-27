@@ -270,11 +270,11 @@ export const Rest = {
       }
     }
   },
-  // 남의 것을 깨뜨렸다. 임자가 보지 못했으면 말할지 말지는 그 사람의 정직에 달렸다
+  // 남의 것을 깨뜨렸다. 임자가 곁에 안 보였으면 말할지 말지는 그 사람의 정직에 달렸다
   owned(me, x, n, ref, e) {
     const h = HOMES[ref] ? ref : (me.mem.place[ref]?.own ?? me.mem.place[ref]?.alms);
     if (!h) return;
-    const q = this.p.filter((o) => o && o.home === h && o !== me && o.age > 13 && !e.seen?.includes(o.id)).sort((a, b) => b.age - a.age)[0];
+    const q = this.p.filter((o) => o && o.home === h && o !== me && o.age > 13 && !me.mem.gone?.[o.id] && !(!o.away && !o.dead && this.sees3(me, o.x, o.z))).sort((a, b) => b.age - a.age)[0];
     if (!q) return;
     if (me.t.정직 * 0.9 + (me.home === h ? 0.1 : 0) > 0.5)
       ((me.mem.did.at(-1).told = 1),
