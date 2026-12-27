@@ -88,13 +88,13 @@ export const make = (C, M, W, X) => {
   };
   // 잘 데가 없으면 재워 줄 수 있느냐고 묻는다. 밤이 가까울수록 급하다. 정오에 0, 저녁 여덟 시부터 다. 잠정
   // 들어줄 만함과 어려움은 위의 부탁과 같은 식이다. 집이 있는 줄 아는 사람에게, 어른에게 묻는다
-  const lodge = (m, x) => {
+  const lodge = (m, x, by) => {
     const near = x.h < 5 ? 1 : cl((x.h - 12) / 8, 0, 1);
     if (m.home !== null || m.bed !== null || !(near > 0) || m.age < 7 || m.aims.some((a) => a.part === 'give' && a.what === '부탁')) return null;
     const t = m.t,
       F = Object.keys(m.who)
         .map(Number)
-        .filter((f) => !P.young(m, f) && m.who[f].home !== null && t - P.rel(m, f).no > 64800 && !(t - (m.goods.stay[f] ?? -1e9) < 64800) && !(t - (m.lost[f] ?? -1e9) < 10200) && P.where(m, f) && P.awake(m, f));
+        .filter((f) => !P.young(m, f) && m.who[f].home !== null && t - P.rel(m, f).no > 64800 && !(t - (m.goods.stay[f] ?? -1e9) < 64800) && !(t - (m.lost[f] ?? -1e9) < 10200) && P.where(m, f) && P.awake(m, f) && (!by || P.here(m, f, 5)));
     let best = null;
     for (const w of F) {
       const r = P.rel(m, w),
@@ -104,8 +104,8 @@ export const make = (C, M, W, X) => {
     }
     return best;
   };
-  // 청하는 것 가운데 가장 아쉬운 것
-  const plea = (m, x) => [wish(m, x), lodge(m, x)].filter(Boolean).sort((a, b) => b.v - a.v)[0] ?? null;
+  // 청하는 것 가운데 가장 아쉬운 것. 잘 데는 곁에 물을 사람이 있으면 딴 데 있는 이를 찾아 나서지 않고 그 사람에게 묻는다
+  const plea = (m, x) => [wish(m, x), lodge(m, x, 1) ?? lodge(m, x)].filter(Boolean).sort((a, b) => b.v - a.v)[0] ?? null;
   // ---- 들었다: 무엇을 달라는 말, 써도 된다는 말, 싫다는 말
   const hear = (m, by, c) => {
     const f = c.want ?? c.will;

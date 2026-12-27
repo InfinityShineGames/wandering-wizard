@@ -464,6 +464,23 @@ test('우리 집에 자리가 없으면 자리가 남는 줄 아는 집으로 �
   same(run(2), [true, false, true]);
   same(run(1), [false, true, false]);
 });
+test('딴 데 있는 더 친한 이보다 눈앞의 사람에게 먼저 잘 데를 묻는다', () => {
+  const w = town(
+    [
+      { name: '한이', home: 0, age: 40, at: [-1.5, 0, 0], nature: { 말수: 0, 인정: 0.7 } },
+      { name: '두리', from: '먼 데', at: { p: [0, 0, 0], dir: [-1, 0, 0] }, nature: { 말수: 0, 겁: 0.2 } },
+      { name: '세찬', home: 1, age: 50, at: [7, 0, 7], nature: { 말수: 0, 인정: 0.8 } },
+    ],
+    [],
+    { ...TWO, start: 68400 },
+  );
+  const m = w.mind(1);
+  m.who[2] = { f: 0, nm: '세찬' };
+  m.rel[2] = { like: 70, sore: 0, no: -1e9, base: 70 };
+  m.spot[2] = [[7, 0, 7], 68400];
+  w.run(30);
+  same(by(w, 1).find((s) => s.c.want?.do === 'pose')?.to, 0);
+});
 test('모르는 목소리가 나를 부르면 돌아보고, 얼굴을 보고 나서 대답한다. 캄캄해서 누구인지 안 보이면 대답하지 못한다', () => {
   const run = (start) => {
     const w = town(
