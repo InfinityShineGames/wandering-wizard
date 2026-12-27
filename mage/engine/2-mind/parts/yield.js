@@ -36,17 +36,14 @@ export const make = (C, M, W) => {
       first = rest[0];
     if (!first) return null;
     const road = first.act.do === 'go' && first.act.path ? (first.way ?? first.act.path) : null,
-      /* 점 a 를 거쳐 가던 길로. 거기까지 곧게 안 트였으면 null */ by = (a) => {
-        const P = W.past(m, a, road);
-        return P && [{ ...first, way: road, act: { ...first.act, path: P } }, ...rest.slice(1)];
-      },
       count = (acts) => {
         if (acts) m.met = { ...m.met, [who]: { n: met + 1, t: m.t } };
         return acts;
       },
       up = m.self.pose === 'stand',
       near = (q.p[0] - p[0]) * (q.p[0] - p[0]) + (q.p[2] - p[2]) * (q.p[2] - p[2]) < CLOSE * CLOSE;
-    if (firm(m) > 0.75 || !(road || (first.act.do === 'rest' && (up || near)))) return null;
+    /* 성미가 세거나 급한 사람은 물러나지는 않는다. 옆으로 붙는 것은 누구나 한다 */ const hard = firm(m) > 0.75;
+    if (!road && (hard || first.act.do !== 'rest' || !(up || near))) return null;
     // 비켜서서 보낸다. 앉아 있었으면 일어나 비키고, 거기 다시 앉는다. 얼마나 기다리나는 성미가 정한다. 그래서 둘 다 물러났어도 급한 쪽이 먼저 간다
     const step = (P) => {
       if (!P) return null;
@@ -60,11 +57,18 @@ export const make = (C, M, W) => {
       const u = heading(p, road) ?? [0, 1],
         /* 그 사람이 내 길의 어느 쪽에 있나. 똑바로 마주 오면 저마다 제 오른쪽 */ side = (q.p[0] - p[0]) * u[1] - (q.p[2] - p[2]) * u[0],
         s = side > 0.05 ? 1 : -1;
-      for (const k of [s, -s]) {
-        const acts = by([p[0] + u[0] * 0.55 - u[1] * 0.5 * k, p[1], p[2] + u[1] * 0.55 + u[0] * 0.5 * k]);
-        if (acts) return count(acts);
-      }
+      const /* 그 사람까지 내 길을 따라 남은 거리. 코앞이면 나아가지 말고 옆으로만 붙는다 */ far = (q.p[0] - p[0]) * u[0] + (q.p[2] - p[2]) * u[1],
+        ahead = Math.max(0, Math.min(0.55, far - 0.5));
+      /* 제 쪽으로 넉넉하면 크게, 좁으면 벽에 붙는 만큼. 벌써 그 벽에 붙어 있으면(0) 그대로 간다. 비킨 줄을 따라 그 사람을 지나친 뒤에 제 길로 돌아온다 */ for (const k of [s, -s])
+        for (const w of [0.5, 0.35, 0.2, 0.1, 0]) {
+          const at = (n) => [p[0] + u[0] * n - u[1] * w * k, p[1], p[2] + u[1] * n + u[0] * w * k],
+            a = W.step(m, p, at(ahead)),
+            b = a && W.step(m, a, at(Math.max(ahead, far) + 0.5)),
+            P = a && (b ? W.past(m, b, road, a) : W.past(m, a, road));
+          if (P) return count([{ ...first, way: road, act: { ...first.act, path: b ? [a, ...P] : P } }, ...rest.slice(1)]);
+        }
     }
+    if (hard) return null;
     /* 옆으로 못 비키면 물러나거나, 그 자리에 멈춰 보낸다 */ return count(step(aside(m, q)) ?? (road ? [{ act: { do: 'rest' }, for: 3, mend: 1 }, ...rest] : null));
   };
   return {

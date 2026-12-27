@@ -6,7 +6,7 @@ export const make = (C) => {
   // { h 배가 차는 만큼, d 목마름이 풀리는 만큼, sure 얼마나 닮은 것을 아나 0 ~ 1 }. 못 먹을 것 같으면 null
   const guess = (m, like) => {
     const S = words(like);
-    if (!S.length) return null;
+    /* 이름을 알 만큼 보고 살면서 먹지 않은 것은 먹는 것이 아니다 */ if (!S.length || m.names?.includes(like)) return null;
     let near = null,
       sure = 0;
     for (const k in m.eats) {
@@ -28,13 +28,26 @@ export const make = (C) => {
   };
   // 어려서부터 먹은 것인가. 몇 번인지 세지 않고, 누구에게 배운 것도 아니다
   const old = (e) => !!e && e.n === undefined && e.src === undefined;
-  // 먹어 봤다: 짐작이 앎이 된다. 못 삼켜 봤다(no): 이대로는 못 먹는 것이다
+  // 먹고 나서 몸이 달라진 만큼으로 배운다. was now 삼키기 앞과 뒤의 { hunger, thirst }, n 삼킨 만큼. 배가 다 찬 뒤로는 얼마나 더 찼는지 못 느낀다
+  // 처음 먹어 본 것은 그대로 믿고, 먹어 온 것은 조금씩 고쳐 안다
+  const felt = (m, like, was, now, n) => {
+    const e = m.eats[like];
+    if (!e || !(n > 0.1)) return;
+    const per = (a, b, old) => {
+        const v = Math.max(0, (a - b) / n);
+        if (b < 1) return Math.max(v, old);
+        return e.sure === undefined ? old + (v - old) * 0.3 : v;
+      },
+      { sure: _, ...k } = e;
+    m.eats = { ...m.eats, [like]: { ...k, h: Math.round(per(was.hunger, now.hunger, e.h) * 10) / 10, d: Math.round(per(was.thirst, now.thirst, e.d) * 10) / 10 } };
+  };
+  // 먹어 봤다. 못 삼켜 봤다(no): 이대로는 못 먹는 것이다. 어려서부터 먹은 것이 아니면 몇 번 먹었는지 센다
   const tried = (m, like, no) => {
     const was = m.eats[like],
-      n = no || old(was) ? was?.n : Math.min(9, (was?.n ?? 0) + 1);
-    if (was && !was.no === !no && was.n === n) return;
-    const { sure: _, no: __, src, ...k } = eff(m, like) ?? { h: 0, d: 0 };
-    m.eats = { ...m.eats, [like]: { ...k, ...(n ? { n } : {}), ...(no ? { no, ...(src === undefined ? {} : { src }) } : {}) } };
+      n = old(was) ? undefined : no ? (was?.n ?? 0) : Math.min(9, (was?.n ?? 0) + 1);
+    if (was && !no && !was.no && was.n === n) return;
+    const { no: _, n: __, src, ...k } = eff(m, like) ?? { h: 0, d: 0, sure: 0 };
+    m.eats = { ...m.eats, [like]: { ...k, ...(n === undefined ? {} : { n }), ...(no ? { no, ...(src === undefined ? {} : { src }) } : {}) } };
   };
   // 남이 먹는 것을 보았거나 먹을 것이라고 들었다. 먹을 만한 것으로 안다. 옛 엔진(mind.heed)의 수. 새로 배웠으면 참
   const heed = (m, like, src) => {
@@ -69,5 +82,5 @@ export const make = (C) => {
   };
   // 입에 넣기 겁나는 만큼: 앓는 줄 아는 것과 낯선 것. 옛 엔진(mind.dare)의 식
   const dare = (m, e) => (e.ill ? 20 + e.hurt * 0.8 : 0) + (e.sure === undefined ? 0 : (1 - e.sure) * (9 + 26 * m.nature.겁 - (m.age < 14 ? 7 : 0)));
-  return { eff, tried, heed, warn, blame, dare };
+  return { eff, tried, felt, heed, warn, blame, dare };
 };

@@ -281,6 +281,13 @@ export const make = ({ known, truth }) => {
     all: () => [...M.values()],
     in: (k) => kept(k).filter((o) => o.at.in === k),
     gut: (k) => kept(k).filter((o) => o.at.gut === k),
+    // 배 속에 든 무게. 작은 것부터 더한다(번호가 끝자리에 새지 않게)
+    fed: (k) =>
+      kept(k)
+        .filter((o) => o.at.gut === k)
+        .map((o) => kg(o.k))
+        .sort((a, b) => a - b)
+        .reduce((s, v) => s + v, 0),
     held: (k) => kept(k).filter((o) => o.at.hand?.includes(k)).sort((a, b) => (a.at.i ?? 0) - (b.at.i ?? 0) || a.k - b.k),
     worn: (k) => kept(k).filter((o) => o.at.worn === k),
     back: (k) => kept(k).filter((o) => o.at.back === k),
@@ -346,8 +353,10 @@ export const make = ({ known, truth }) => {
     kg,
     // 속에 든 것과 지닌 것까지
     load: (k) => {
-      /* 가벼운 것부터 더한다. 번호대로 더하면 번호가 끝자리를 정한다 */ const L = kept(k).map((i) => read.load(i.k) / (i.at.hand?.length || 1));
-      return L.length < 2 ? kg(k) + (L[0] ?? 0) : L.sort((a, b) => a - b).reduce((s, n) => s + n, kg(k));
+      /* 작은 것부터 더한다. 번호의 차례로 더하면 끝자리가 번호를 따라 달라지고, 걸음의 빠르기까지 간다 */ return kept(k)
+        .map((i) => read.load(i.k) / (i.at.hand?.length || 1))
+        .sort((a, b) => a - b)
+        .reduce((s, v) => s + v, kg(k));
     },
     total: () => {
       let n = 0;

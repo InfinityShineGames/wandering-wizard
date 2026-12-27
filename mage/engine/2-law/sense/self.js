@@ -2,7 +2,7 @@
 import { r2, r3 } from './marks.js';
 import { bellyOf } from '../../0-kernel/body.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
-export const needs = { read: ['things.pose', 'things.gut', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
+export const needs = { read: ['things.pose', 'things.gut', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, t, w, b, sl }) => {
     /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
@@ -20,7 +20,7 @@ export const make = ({ things, bodies }, truth, known, X) => ({
         asleep: sl ? 1 : 0,
         /* 남의 등이나 팔에 들려 있다. 딛고 선 데가 없다 */ ...(things.of(k).at.back !== undefined || things.of(k).at.hand ? { borne: 1 } : {}),
         g,
-        /* 배가 찬 만큼 0 ~ 1 */ belly: r2(Math.min(1, things.gut(k).reduce((s, o) => s + things.kg(o.k), 0) / bellyOf(things.dry(k)))),
+        /* 배가 찬 만큼 0 ~ 1 */ belly: r2(Math.min(1, things.fed(k) / bellyOf(things.dry(k)))),
         sick: Math.round(b.sick),
         wounds: b.wounds,
         wet: r2(things.of(k).s.wet ?? 0),

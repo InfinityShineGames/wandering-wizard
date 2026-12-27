@@ -2,7 +2,7 @@
 // 온전한 것은 제 손에 있거나 입이 닿아야 하고, 한입에 들어가거나 베어 물 수 있어야 한다. 배가 차면 더 안 들어간다
 import { eyeOf } from '../0-kernel/arm.js';
 import { bellyOf } from '../0-kernel/body.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.still', 'things.form', 'things.kg', 'things.dry', 'things.gut', 'bodies.of', 'time.now', 'from.find', 'from.pool', 'from.others'], submit: ['things.move', 'things.gain', 'ground.pour'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.still', 'things.form', 'things.kg', 'things.dry', 'things.fed', 'bodies.of', 'time.now', 'from.find', 'from.pool', 'from.others'], submit: ['things.move', 'things.gain', 'ground.pour'] };
 // 씹어 삼키는 빠르기 kg/s: 빵 0.34kg을 2분에. 마시는 빠르기: 0.25L를 4초에. 지금 엔진의 값
 // 흐르는 것도 낟알과 죽은 씹는다. 이보다 무른 것(Pa)만 그대로 넘어간다. 잠정
 const CHEW = 0.34 / 120,
@@ -18,7 +18,7 @@ export const make = (read, submit, truth, known) => {
     return f.flows ? (truth.mats[known.kinds[things.of(k).kind].mat].hard < LOOSE ? SIP : CHEW) : CHEW / (things.kg(k) / things.of(k).n);
   };
   // 배의 빈 데(kg)
-  const left = (who) => Math.max(0, bellyOf(things.dry(who)) - things.gut(who).reduce((s, o) => s + things.kg(o.k), 0));
+  const left = (who) => Math.max(0, bellyOf(things.dry(who)) - things.fed(who));
   // 이것을 입에 넣을 수 있나
   const can = (who, k, p) => {
     const f = things.form(k),

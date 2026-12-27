@@ -200,6 +200,11 @@ export const make = (C, M) => {
       const L = ahead(P, m.self.p);
       return straight(over(m), m.self.p, L[0]) !== null ? L : (find(m, P.at(-1), 0) ?? L);
     },
+    // 두 점 사이가 곧게 트였으면 닿은 데, 아니면 null
+    step: (m, from, a) => {
+      const y = straight(over(m), from, a);
+      return y === null ? null : [a[0], y, a[2]];
+    },
     // 점 a 를 거쳐, 가던 길 P 의 아직 안 간 데로 잇는다. 여기서(from 을 주면 거기서) a 까지 곧게 안 트였으면 null
     past: (m, a, P, from = m.self.p) => {
       const D = over(m),
