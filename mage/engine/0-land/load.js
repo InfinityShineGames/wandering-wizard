@@ -41,5 +41,5 @@ export const load = (name) => {
   if (!LANDS[name]) throw Error(`없는 땅: ${name}`);
   const [known, truth] = LANDS[name];
   /* 흐르는 것 1kg이 얼마나 자리를 차지하나는 보면 안다(m³) */ const kinds = Object.fromEntries(Object.entries(known.kinds).map(([k, K]) => [k, K.flows ? { ...K, vol: 1 / (truth.mats[K.mat].dens * (K.fill ?? 1)) } : K]));
-  return freeze({ known: { ...known, uses: USES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, unit: UNIT, why: WHY } });
+  return freeze({ known: { ...known, /* 타고 남는 것과 물이 새는 재질은 누구나 안다 */ cinder: truth.ash, leaky: Object.keys(truth.mats).filter((x) => truth.mats[x].soft), uses: USES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, unit: UNIT, why: WHY } });
 };

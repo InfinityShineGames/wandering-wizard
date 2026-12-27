@@ -19,7 +19,7 @@ export const make = (read, submit, truth, known) => {
     /* 물기가 많아 끓는 것: 물, 국 */ boils = (o) => kinds[o.kind].flows && (mat(o).boils ?? ((truth.kinds[o.kind]?.eat?.L ?? 0) > 0 ? 100 : 0));
   // 속에 든 것까지 [물건, …]
   const all = (o) => [o, ...things.in(o.k).flatMap(all)];
-  const one = (o, T, air) => {
+  const one = (O, o, T, air) => {
     const t = time.now(),
       f = things.form(o.k),
       size = [0, 1, 2].map((i) => Math.max(0.01, f.hi[i] - f.lo[i])),
@@ -35,7 +35,7 @@ export const make = (read, submit, truth, known) => {
       env = Math.min(TOP, W && !m.crit ? air + (seat.hot - air) * Math.min(1, W / seat.W) : air + q / H),
       L = all(o),
       was = o.s.heat ?? air;
-    /* 둘레만큼 식었고 데울 것도 없다 */ if (env - air < SAME && Math.abs(was - air) < SAME) return o.s.heat === undefined ? null : submit([['things.turn', o.k, { heat: -o.s.heat }], ...L.slice(1).filter((x) => x.s.heat !== undefined).map((x) => ['things.turn', x.k, { heat: -x.s.heat }])], o.k);
+    /* 둘레만큼 식었고 데울 것도 없다 */ if (env - air < SAME && Math.abs(was - air) < SAME) return void O.push(...L.filter((x) => x.s.heat !== undefined).map((x) => ['things.turn', x.k, { heat: -x.s.heat }]));
     /* 데우는 데 드는 열. 두꺼운 것은 겉부터 뜨거워진다 */ const C = L.reduce((s, x, i) => {
         const d = things.dry(x.k),
           n = i || f.flows ? d : Math.min(d, A * SKIN * m.dens);
@@ -76,26 +76,27 @@ export const make = (read, submit, truth, known) => {
       const y = ground.level(b[0], b[2]);
       if (!(y !== null && y > b[1])) ops.push(['fire.light', { k: o.k, t, from: by }]);
     }
-    if (ops.length) submit(ops, o.k);
+    O.push(...ops);
   };
   return {
     run: (T) => {
       const F = from.burn.fires(),
         t = time.now(),
         air = sky.air(t),
+        O = [],
         S = new Set();
       for (const o of things.all()) if (o.s.heat !== undefined) S.add(o.k);
       for (const f of F) {
-        /* 100W/㎡ 가 닿는 데까지 */ const R = Math.max(0.8, Math.sqrt((0.3 * f.W * (f.home?.guard ?? 1)) / 1257));
-        for (const o of things.near(f.p, Math.min(14, R), t)) S.add(o.k);
-        if (f.home) for (const o of things.near(f.p, 0.8, t)) S.add(o.k);
+        /* 100W/㎡ 가 닿는 데까지. 묻힌 불씨는 거기 닿은 것만 */ const R = f.buried ? 0.3 : Math.max(0.8, Math.sqrt((0.3 * f.W * (f.home?.guard ?? 1)) / 1257));
+        for (const o of things.near(f.p, Math.min(14, R), t)) if (!f.buried || things.form(o.k).wide < 1) S.add(o.k);
       }
       for (const k of [...S].sort((a, b) => a - b)) {
         let o = things.of(k);
         /* 속의 것은 그릇과 함께 센다 */ while (o && o.at.in !== undefined) o = things.of(o.at.in);
         if (!o || (o.k !== k && S.has(o.k)) || o.at.gut !== undefined || o.at.twig !== undefined || bodies.of(o.k) || fire.of(o.k) || truth.kinds[o.kind]?.alive) continue;
-        /* 불을 담는 것은 제 불이 데운다 */ one(o, T, air);
+        /* 불을 담는 것은 제 불이 데운다 */ one(O, o, T, air);
       }
+      if (O.length) submit(O, 0);
       // 센 불은 그 둘레의 땅과 고인 물을 말린다
       for (const f of F) {
         if (f.W < BAKE || f.p[1] > 1.5) continue;

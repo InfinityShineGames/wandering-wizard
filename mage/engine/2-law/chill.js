@@ -18,7 +18,8 @@ export const make = (read, submit) => {
   return {
     run: (T) => {
       const m = T / 60,
-        t = time.now();
+        t = time.now(),
+        O = [];
       for (const b of bodies.all()) {
         if (!b.alive) continue;
         const p = things.at(b.k, t).p,
@@ -46,8 +47,9 @@ export const make = (read, submit) => {
           const f = things.form(o.k);
           if ((o.s.heat ?? 0) > GRIP && f.wide < LONG) ops.push(['bodies.hurt', b.k, 'arm', Math.min(20, (o.s.heat - GRIP) / 10) * (move ? FREE : 1) * m]);
         }
-        submit(ops, b.k);
+        O.push(...ops);
       }
+      if (O.length) submit(O, 0);
     },
   };
 };

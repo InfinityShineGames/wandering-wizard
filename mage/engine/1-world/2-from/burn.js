@@ -63,14 +63,24 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, known, t
     return null;
   };
   let was = '',
-    LIGHTS = Object.freeze([]);
+    LIGHTS = Object.freeze([]),
+    lit = [-1, -1];
+  /* 가만히 놓인 불의 화덕은 놓인 데가 그대로인 동안 한 번만 찾는다. 저장하지 않는다 */ const HOME = new Map();
+  const homeOf = (k, w) => {
+    const at = things.at(k, 0),
+      m = HOME.get(k);
+    if (m && m[0] === at) return m[1];
+    const h = hearth(w);
+    HOME.set(k, [at, h]);
+    return h;
+  };
   // 타는 것마다 { k, W, p, ember, buried, home 화덕이나 null }. 물건이 없어졌으면 불도 없다
   const fires = () => {
     const t = time.now();
     return fire.all().flatMap((f) => {
       if (!things.of(f.k)) return [];
       const w = things.boxes(f.k, t)[0].c;
-      return [{ ...f, p: [w[0], w[1], w[2]], home: things.still(f.k) ? hearth(w) : null }];
+      return [{ ...f, p: [w[0], w[1], w[2]], home: things.still(f.k) ? homeOf(f.k, w) : null }];
     });
   };
   const S = { rev: -1, t: -1, L: [] };
@@ -90,6 +100,8 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, known, t
     fires: now,
     // 밝기가 읽는 것 [{ p, W, of }]. 켜지고 꺼지고 눈에 띄게 달라질 때만 새 목록이다
     lights: () => {
+      if (lit[0] === fire.rev() && lit[1] === time.now()) return LIGHTS;
+      lit = [fire.rev(), time.now()];
       const L = now()
           .map((f) => ({ p: f.p.map((v) => Math.round(v * 5) / 5), W: Math.round((f.buried ? 0 : f.ember ? GLOW : 1) * f.W * 0.004) * 250, of: f.home?.k ?? f.k }))
           .filter((o) => o.W > 0),

@@ -60,11 +60,11 @@ export const wire = (land, { seed, strict }) => {
     { truth, known } = land,
     T = own.things.read,
     S = solid({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, known });
-  S.watch(() => [own.ground.rev('wall') + own.ground.rev('floor'), own.joins.rev()]);
+  S.watch(() => [own.ground.rev('floor'), own.joins.rev()]);
   const covers = coversOf(S),
     { rests, on, base, borne, gap } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
     { find, can, pool } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
-    rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, truth, known }),
+    rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read }),
     burn = burnOf({ things: T, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, sky: own.sky.read, breeze, known, truth }),

@@ -52,11 +52,13 @@ export const make = (C) => {
           m.fails.push({ do: 'gulp', p: g.what.p ?? v.self.p, like: g.what.like, t: v.t });
           /* 손에 그대로 있고 배도 안 찼는데 안 넘어갔으면, 이대로는 못 먹는 것이다 */ if (m.eats[g.what.like] && v.self.belly < STUFFED && v.self.hands.some((h) => h.like === g.what.like)) m.eats = { ...m.eats, [g.what.like]: { ...m.eats[g.what.like], no: v.t } };
         }
+        /* 놓으려던 데에 못 놓았다 */ if (g.how === 'lay' && d.no && !d.cut) m.fails.push({ do: 'lay', p: g.to.p ?? g.to.in?.p ?? v.self.p, t: v.t });
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) m.fails.push({ do: 'pose', p: g.at ?? v.self.p, t: v.t });
       }
     },
     // 둘러본 것
     round: (m, v) => {
+      C.land.round(m, v);
       const eye = eyeOf(m.self.p, m.self.pose, m.tall),
         seen = new Set(),
         lit = new Map(v.floor.map(([c, b]) => [c, b])),

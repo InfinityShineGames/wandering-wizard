@@ -14,6 +14,7 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     { kinds } = known;
   let seen = -1,
     gseen = -1,
+    cseen = -1 /* 땅의 바뀐 칸을 어디까지 셌나 */,
     jseen = -1,
     rev = 0;
   // 몸이 밀면 비키는 것: 위만 매인 천
@@ -48,23 +49,37 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     G.all();
     seen = things.end();
     [gseen, jseen] = rest();
+    cseen = ground.end?.() ?? 0;
     rev++;
+  };
+  // 땅이 파이거나 물이 건널 수 있는 깊이를 넘나든 칸들. 그 둘레의 길 칸만 다시 센다
+  const wet = (cells, d) => {
+    const R = ground.C /* 높이는 이웃 칸까지 이어 센다 */;
+    for (const c of new Set(cells)) {
+      const [x, z] = ground.midOf(c);
+      for (let j = Math.max(0, Math.floor((z - R + H) / C)); j <= Math.min(N - 1, Math.floor((z + R + H) / C)); j++) for (let i = Math.max(0, Math.floor((x - R + H) / C)); i <= Math.min(N - 1, Math.floor((x + R + H) / C)); i++) d.add(j * N + i);
+    }
   };
   const fresh = () => {
     const s = seen < 0 ? null : things.since(seen),
+      w = ground.since ? ground.since(cseen) : { cells: [], to: 0 },
       [g, j] = rest();
-    /* 땅이 파이거나 천을 맨 데가 바뀌면 처음부터 */ if (!s || gseen !== g || jseen !== j) return all();
-    if (!s.ks.length) return;
+    /* 천을 맨 데가 바뀌면 처음부터 */ if (!s || !w || jseen !== j) return all();
+    if (!s.ks.length && !w.cells.length) return;
     const d = new Set();
     for (const k of new Set(s.ks)) {
       off(k, d);
       on(k, d);
     }
+    wet(w.cells, d);
     G.count(d);
+    /* 땅의 높이가 달라지면 보이는 바닥도 달라진다 */ if (gseen !== g) rev++;
+    gseen = g;
+    cseen = w.to;
     seen = s.to;
   };
   return {
-    // 땅과 이어짐의 판을 묻는 함수를 건네받는다 () → [땅, 이음]. 물이 조금 불어난 것으로는 다시 세지 않는다
+    // 땅의 높이와 이어짐의 판을 묻는 함수를 건네받는다 () → [땅, 이음]
     watch: (f) => (rest = f),
     all,
     walls: () => (fresh(), G.map),

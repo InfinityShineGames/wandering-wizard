@@ -20,7 +20,15 @@ export const make = ({ known, truth, mind }) => (q, i) => {
     return W;
   };
   const all = (q.since ?? 0) >= 2; /* 두 해를 산 사람은 온 땅의 큰 것을 안다. 잠정 */
+  /* 간밤에 어느 화덕에 불씨를 묻었는지는 거기 산 사람이 안다. 얼마나 갈지는 어림이다 */ const start = truth.start ?? 0,
+    embers = {};
+  for (const e of truth.embers ?? []) {
+    const p = known.first[e.of]?.at.p,
+      h = p && known.first.findIndex((o) => known.kinds[o.kind].pit && o.at.p && Math.abs(o.at.p[0] - p[0]) < 0.6 && Math.abs(o.at.p[2] - p[2]) < 0.6);
+    if (h >= 0 && knows(p)) embers[h] = { t: start - 21600, until: start + Math.round(14400 * off('불씨')) };
+  }
   return mind.born({
+    more: { embers },
     me: q.face ?? i,
     tall: q.tall,
     nature: { 부지런: 0.5, 겁: 0.5, 성미: 0.5, ...q.nature },

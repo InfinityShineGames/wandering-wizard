@@ -7,7 +7,7 @@ const SKY = 9,
   WORN = 0.4,
   GATHER = 0.3,
   DROP = 0.25;
-export const make = ({ things, blocks, rev, ground, truth, known }) => {
+export const make = ({ things, blocks, rev, ground, sky, truth, known }) => {
   let was = -1,
     M = null,
     P = new Map();
@@ -90,8 +90,8 @@ export const make = ({ things, blocks, rev, ground, truth, known }) => {
   };
   return {
     map,
-    // 새는 데들 [{ p, k, v, kg 1mm 올 때 떨어지는 kg }]
-    drips: () => map().drops.filter((d) => d.v > 0).map((d) => ({ p: d.p, k: d.k, v: d.v, kg: d.under.length * ground.C * ground.C * d.v })),
+    // 지금 비가 이 조각으로 새나
+    drips: (k) => sky.rain() > 0 && map().drops.some((d) => d.k === k && d.v > 0),
     // 이 점에 비가 얼마나 닿나. 1 한데, 0 덮인 데. 새는 밑이면 모인 만큼
     at: (p) => {
       fresh();

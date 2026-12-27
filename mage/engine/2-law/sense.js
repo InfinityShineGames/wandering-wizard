@@ -9,6 +9,7 @@ import * as eyes from './sense/eyes.js';
 // 말과 사이:
 // 힘과 이어짐:
 // 물과 불:
+import * as land from './sense/land.js';
 // 만들기와 자람:
 // 병과 짐승:
 const PARTS = [
@@ -19,6 +20,7 @@ const PARTS = [
     // 말과 사이:
     // 힘과 이어짐:
     // 물과 불:
+    land,
     // 만들기와 자람:
     // 병과 짐승:
   ],

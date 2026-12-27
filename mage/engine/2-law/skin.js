@@ -17,7 +17,7 @@ export const make = (read, submit) => {
     if (on && was !== undefined && v < was * 2 && v > was / 2) return;
     ops.push(['bodies.told', b.k, what, on ? v : undefined], ['bodies.feel', b.k, { what, n: on ? r2(v) : 0, ...(on ? more : {}) }]);
   };
-  const one = (b, t) => {
+  const one = (O, b, t) => {
     const p = things.at(b.k, t).p,
       low = things.pose(b.k) === 'lie',
       head = [p[0], p[1] + things.form(b.k).hi[1], p[2]],
@@ -29,12 +29,14 @@ export const make = (read, submit) => {
     tell(b, 'wind', from.breeze.at(p), { dir: sky.blows() }, ops);
     tell(b, 'water', y === null ? 0 : Math.max(0, y - p[1]), { run: ground.run(p[0], p[2]).map(r2) }, ops);
     if (b.asleep && ops.some(([, , what, v]) => v >= ROUSE[what])) ops.push(['bodies.wake', b.k, t]);
-    if (ops.length) submit(ops, b.k);
+    O.push(...ops);
   };
   return {
     run: () => {
-      const t = time.now();
-      for (const b of bodies.all()) if (b.alive) one(b, t);
+      const t = time.now(),
+        O = [];
+      for (const b of bodies.all()) if (b.alive) one(O, b, t);
+      if (O.length) submit(O, 0);
     },
   };
 };
