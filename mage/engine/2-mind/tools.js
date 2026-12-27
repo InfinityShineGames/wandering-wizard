@@ -26,7 +26,7 @@ export const make = (C, M, W) => {
   };
   const aware = (m, c) => m.when[c] !== undefined || knew(m)[c] === 1;
   // 가는 데 드는 것: 멀수록, 지칠수록, 게으를수록, 어두울수록. 지금 엔진의 식
-  const cost = (m, d, dark) => d * (0.052 - 0.028 * m.nature.부지런 + 0.13 * x15(m.self.g.tired / 100)) + (dark > 0.6 ? d * 0.06 + m.nature.겁 * 4 : 0);
+  const cost = (m, d, dark) => d * (0.052 - 0.028 * m.nature.부지런 + 0.13 * x15(m.self.g.tired / 100)) + dark * (d * 0.06 + m.nature.겁 * Math.min(4, d));
   // 있다고 믿는 것들: 그 자리에 놓인 것과 그릇에 든 것
   const stock = (m) => {
     const L = [];
