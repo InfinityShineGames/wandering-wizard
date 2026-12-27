@@ -19,8 +19,9 @@ export const make = (read, submit, truth) => {
     run: (T) => {
       const t = time.now(),
         gone = new Set();
-      for (const o of things.all()) {
-        const h = o.s.heat ?? 0;
+      /* 앞의 것이 바뀌며 이것과 한 무더기가 되었을 수 있다. 저마다 지금 것을 본다 */ for (const { k } of things.all()) {
+        const o = things.of(k),
+          h = o?.s.heat ?? 0;
         if (h < 60 || gone.has(o.k)) continue;
         const m = turns.match(o.k, 'heat'),
           C = truth.kinds[o.kind]?.chars;
@@ -48,8 +49,9 @@ export const make = (read, submit, truth) => {
         }
       }
       if (t % AIR || !dries.size) return;
-      for (const o of things.all()) {
-        if (!dries.has(o.kind) || !things.still(o.k) || o.at.twig !== undefined) continue;
+      for (const { k } of things.all()) {
+        const o = things.of(k);
+        if (!o || !dries.has(o.kind) || !things.still(o.k) || o.at.twig !== undefined) continue;
         const m = turns.match(o.k, 'air');
         if (!m) continue;
         const p = things.at(o.k, t).p,

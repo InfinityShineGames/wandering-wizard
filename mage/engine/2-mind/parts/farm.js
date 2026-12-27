@@ -1,9 +1,8 @@
 // 밭과 들. 여문 것을 거두어 오고, 심고, 물 주고, 매고, 거름을 준다. 무엇이 어떤지는 제가 본 포기에서 안다
 import { cl } from '../tools.js';
 import { make as house } from '../house.js';
-// 한 번에 도는 둘레(m) · 이보다 덜 아쉬우면 나서지 않는다 · 하루에 한 번 보면 되는 밭일의 값. 옛 worry 의 크기(0 ~ 8)를 따랐다. 잠정
+// 한 번에 도는 둘레(m) · 하루에 한 번 보면 되는 밭일의 값. 옛 worry 의 크기(0 ~ 8)를 따랐다. 잠정
 const ROUND = 9,
-  WORTH = 1,
   CARE = 7,
   /* 한 자리에 주는 물 · 거름 · 씨(kg). 옛 한 번치를 포기 하나로 나눈 것 */ DRINK = 3,
   FEED = 0.4,
@@ -23,7 +22,7 @@ export const make = (C, M, W, X) => {
   // 포기에서 나는 것이 우리 집에 얼마나 아쉬운가 0 ~ 1
   const want = (m, x, like) => cl(Math.max(0, ...bears(like).map((k) => H.crave(m, x, k))) / 2, 0, 1);
   const cand = (m, x) => {
-    if (!m.house || m.self.sick > 40 || x.late) return;
+    if (!m.house) return;
     const z = H.zeal(m, x),
       S = x.stock().filter((s) => s.twig && s.n >= 0.1),
       by = {};
@@ -35,7 +34,7 @@ export const make = (C, M, W, X) => {
         all = P.reduce((n, [, s]) => n + s.n, 0);
       if (weedy(like)) {
         /* 김매기: 아쉬운 것이 나는 포기 곁의 풀 */ const host = Object.values(m.field).filter((o) => P.some(([, s]) => spread(s.p, o.p) < 0.1)).map((o) => want(m, x, o.like));
-        const v = CARE * Math.max(0, ...host) * cl(all / 8, 0.2, 1) * z - X.cost(m, L[0][0] + all * 1.5, x.dark) - 1;
+        const v = CARE * Math.max(0, ...host) * cl(all / 8, 0.2, 1) * z - X.cost(m, L[0][0] + all * 1.5, x.dark) - H.BOTHER;
         x.add('김매기', v, () => next(m, { do: 'weed', like, p: c.p, t: m.t, g: v, miss: 0 }, []), { like }, c.p, { do: 'weed', like, p: c.p, t: m.t, g: v, miss: 0 });
         continue;
       }
@@ -46,9 +45,9 @@ export const make = (C, M, W, X) => {
           A = arm(m, x, k, c.p),
           n = Math.min(c.n, 20),
           gain = H.sum(m, x, like, n) * k.ok;
-        if (!A || gain * z < WORTH) continue;
+        if (!A) continue;
         const min = (k.J * n) / A.v / 60,
-          v = gain * z + k.sk * 5 * cl(0.5 + gain / 14, 0, 1) - X.cost(m, L[0][0] + gap(c.p, m.house.p) + min, x.dark) - min * 0.015 - 1,
+          v = gain * z + k.sk * 5 * cl(0.5 + gain / 14, 0, 1) - X.cost(m, L[0][0] + gap(c.p, m.house.p) + min, x.dark) - min * 0.015 - H.BOTHER,
           aim = { do: 'reap', w: i, like, p: c.p, t: m.t, g: gain, miss: 0 };
         x.add('거두기', v, () => next(m, aim, []), { like, p: at(c.p) }, c.p, aim);
         continue;
@@ -56,12 +55,11 @@ export const make = (C, M, W, X) => {
       if (H.flows(like)) {
         /* 낟알은 그릇에 훑어 담는다. 집의 자루까지 */ const n = Math.min(all, 6),
           gain = H.sum(m, x, like, n);
-        if (gain * z >= WORTH) haul(m, x, like, c, gain, z, L[0][0], n);
+        haul(m, x, like, c, gain, z, L[0][0], n);
         continue;
       }
       const n = Math.min(all, H.fist(like)),
         gain = H.sum(m, x, like, n);
-      if (gain * z < WORTH) continue;
       haul(m, x, like, c, gain, z, L[0][0], n);
     }
     // 밭의 형편. 본 지 오래된 것은 모른다
@@ -71,20 +69,20 @@ export const make = (C, M, W, X) => {
       ['pale', '거름주기', FEED, (k) => C.can(k, 'feed')],
       ['bare', '씨뿌리기', SEED, null],
     ]) {
-      const L = F.filter((o) => o[need] && want(m, x, o.like) > 0.05 && !(o['did ' + need] > m.t - 43200))
+      const L = F.filter((o) => o[need] && want(m, x, o.like) > 0 && !(o['did ' + need] > m.t - 43200))
         .map((o) => [gap(m.self.p, o.p), o])
         .sort((a, b) => a[0] - b[0] || (at(a[1].p) < at(b[1].p) ? -1 : 1));
       if (!L.length) continue;
       const o = L[0][1],
         kind = ok ? Object.keys(C.kinds).filter(ok).map((k) => H.from(m, x, k, (q) => !C.can(q.like, 'dung'))[0]).filter(Boolean).sort((a, b) => gap(o.p, a.p) - gap(o.p, b.p))[0]?.like : bears(o.like).find((k) => H.flows(k) && H.from(m, x, k, (q) => !q.twig).length);
       if (!kind) continue;
-      const v = CARE * (need === 'bare' ? 1.6 : 1) * want(m, x, o.like) * z * cl(L.length / 6, 0.4, 1) - X.cost(m, L[0][0] * 2, x.dark) - 1,
+      const v = CARE * (need === 'bare' ? 1.6 : 1) * want(m, x, o.like) * z * cl(L.length / 6, 0.4, 1) - X.cost(m, L[0][0] * 2, x.dark) - H.BOTHER,
         aim = { do: 'give', need, like: kind, kg, p: o.p, t: m.t, g: v, miss: 0 };
       x.add(what, v, () => next(m, aim, []), { need }, o.p, aim);
     }
   };
   const haul = (m, x, like, c, gain, z, d, n) => {
-    const v = gain * z - X.cost(m, d + gap(c.p, m.house.p) + n * 0.5, x.dark) - 1,
+    const v = gain * z - X.cost(m, d + gap(c.p, m.house.p) + n * 0.5, x.dark) - H.BOTHER,
       aim = { do: 'pick', like, n, p: c.p, t: m.t, g: gain, miss: 0 };
     x.add('거둬 오기', v, () => next(m, aim, []), { like }, c.p, aim);
   };

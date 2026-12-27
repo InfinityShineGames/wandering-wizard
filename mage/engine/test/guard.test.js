@@ -9,8 +9,9 @@ import { make as mindOf } from '../2-mind/mind.js';
 import { make as firstOf } from '../3-run/first.js';
 import { chance } from '../0-kernel/rand.js';
 const ROOT = new URL('../', import.meta.url),
-  DIRS = ['0-kernel', '0-land', '1-world/1-own', '1-world/2-from', '1-world/3-submit', '2-law', '2-mind', '3-run'],
+  DIRS = ['0-kernel', '0-land', '1-world/1-own', '1-world/2-from', '1-world/3-submit', '2-law', '2-law/sense', '2-mind', '2-mind/parts', '3-run'],
   FILES = DIRS.flatMap((d) => readdirSync(new URL(d + '/', ROOT)).filter((f) => f.endsWith('.js')).map((f) => ({ d, f, s: readFileSync(new URL(`${d}/${f}`, ROOT), 'utf8') }))),
+  /* 갈래의 폴더는 그 층의 것이다 */ top = (d) => (d.startsWith('1-world/') ? d : d.split('/')[0]),
   rank = (d) => +d[0] * 10 + (d.startsWith('1-world/') ? +d[8] : 0);
 const bare = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 test('S1 층: 아래 숫자만 부른다. 마음은 세계도 법칙도 참 수치도 못 부른다', () => {
@@ -19,8 +20,8 @@ test('S1 층: 아래 숫자만 부른다. 마음은 세계도 법칙도 참 수�
     for (const [, to] of s.matchAll(/from '(\.[^']+)'/g)) {
       const at = new URL(to, new URL(`${d}/${f}`, 'file:///')).pathname.slice(1),
         D = DIRS.find((x) => at.startsWith(x + '/'));
-      if (!D || (D !== d && (rank(D) > rank(d) || (rank(D) === rank(d) && D !== d)))) bad.push(`${d}/${f} → ${at}`);
-      if (d === '2-mind' && (at.includes('truth') || at.includes('load.js') || rank(D) >= 10 && D !== '2-mind')) bad.push(`마음이 ${at}`);
+      if (!D || (top(D) !== top(d) && rank(D) >= rank(d))) bad.push(`${d}/${f} → ${at}`);
+      if (top(d) === '2-mind' && (at.includes('truth') || at.includes('load.js') || rank(D) >= 10 && top(D) !== '2-mind')) bad.push(`마음이 ${at}`);
     }
   ok.deepEqual(bad, []);
 });

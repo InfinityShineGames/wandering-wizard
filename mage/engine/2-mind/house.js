@@ -1,6 +1,6 @@
 // 살림의 자. 우리 집에 이것이 하나 더 있으면 얼마나 좋은가, 무엇을 어디서 가져와 어디에 두나. 모두 제가 믿는 곳간과 제가 겪은 배고픔에서 나온다
 // 만들기 · 밭 · 갈무리 · 몸가짐의 갈래가 함께 쓴다
-import { cl, press } from './tools.js';
+import { cl, press, BOTHER } from './tools.js';
 import { spanAt } from '../0-kernel/shape.js';
 // 한 사람이 넉넉하다고 여기는 먹을 것(허기 점수). 하루 88점이니 이틀 치가 안 된다. 옛 crave 의 값
 const PLENTY = 150,
@@ -61,8 +61,8 @@ export const make = (C, M, W, X) => {
     for (let i = 0; i < k; i++) v += crave(m, x, like, (i * n) / k) * (n / k);
     return v;
   };
-  // 이만큼 부지런히. 밤에는 덜. 옛 dil · dayk
-  const zeal = (m, x) => (0.55 + 0.75 * m.nature.부지런) * (x.late ? 0.25 : x.dark > 0.6 ? 0.5 : 1);
+  // 이만큼 부지런히. 어두울수록, 앓을수록 덜. 옛 dil · dayk
+  const zeal = (m, x) => (0.55 + 0.75 * m.nature.부지런) * (1 - 0.75 * x.dark) * cl(1 - m.self.sick / 50, 0, 1);
   // 걸어갈 데. 이것(self)을 집으려는 것이면 그것이 손을 막지 않는다
   const walk = (m, p, self, L) => {
     const P = W.reach(m, p, self ?? {}, L);
@@ -163,5 +163,5 @@ export const make = (C, M, W, X) => {
   const close = (m, aim) => (m.self.hands.length ? { acts: drop(m), aim: { ...aim, over: 1 } } : null);
   // 벌인 일의 길이 막혔다. 한동안 거기로는 나서지 않는다
   const lost = (m, p) => (m.fails.push({ do: 'way', p: p ?? m.self.p, t: m.t, sour: 3600 }), null);
-  return { fills, look, close, lost, flows, vol, fist, inside, home, crew, crave, sum, zeal, walk, drop, held, inHand, pail, near, from, bring, at, put, press };
+  return { BOTHER, fills, look, close, lost, flows, vol, fist, inside, home, crew, crave, sum, zeal, walk, drop, held, inHand, pail, near, from, bring, at, put, press };
 };

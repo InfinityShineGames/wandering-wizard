@@ -3,12 +3,10 @@
 import { cl } from '../tools.js';
 import { make as house } from '../house.js';
 import { spanAt, spin, mul, facing, bounds, NOTURN } from '../../0-kernel/shape.js';
-// 이보다 덜 아쉬우면 나서지 않는다 · 걷는 빠르기(m/s) · 이만큼 안 되면 접는다 · 하루를 넘긴 뜻은 잊는다(초). 잠정
-const WORTH = 1,
-  PACE = 1.3,
+// 걷는 빠르기(m/s) · 이만큼 안 되면 접는다 · 하루를 넘긴 뜻은 잊는다(초). 잠정
+const PACE = 1.3,
   MISS = 5,
   OLD = 43200,
-  /* 재료가 이 몫은 있어야 벌인다. 옛 0.24 */ LEAST = 0.24,
   /* 불에 올린 것을 가지러 가는 값. 옛 24 */ READY = 24,
   /* 땔감을 넣고 불이 붙는지 지켜보는 동안 · 불씨가 없던 화덕을 믿지 않는 동안(초). 잠정 */ CATCH = 150,
   COLD = 21600,
@@ -119,7 +117,7 @@ export const make = (C, M, W, X) => {
   const chip = (o) => o.marks?.chip;
   // ---- 후보
   const cand = (m, x) => {
-    if (!m.craft || m.self.sick > 40) return;
+    if (!m.craft) return;
     const z = H.zeal(m, x);
     for (const i in m.craft) {
       const w = C.ways[i],
@@ -132,11 +130,11 @@ export const make = (C, M, W, X) => {
       if (same && chip(w.of[0]) && !x.stock().some((q) => q.like === out.kind && q.marks?.chip)) continue;
       let f = 2;
       for (const o of w.of) f = Math.min(f, (chip(o) ? x.stock().filter((q) => q.like === o.kind && q.marks?.chip).length : many(m, x, o)) / o.n);
-      if (f < LEAST) continue;
+      if (!(f > 0)) continue;
       f = Math.min(1, f);
       const n = out.n * f,
         gain = same ? (w.of[0].marks.soil ? 1.2 * n : 12) : H.sum(m, x, out.kind, n);
-      if (gain * z < WORTH) continue;
+      /* 솜씨를 부리는 즐거움까지 쳐도 손을 대는 수고에 못 미치면 더 볼 것 없다 */ if (gain * z + k.sk * 5 * z <= H.BOTHER) continue;
       const site = sites(m, x, w, { ...k, w: i });
       if (!site) continue;
       const tool = k.J ? arm(m, x, k, site.p) : null;
@@ -144,7 +142,7 @@ export const make = (C, M, W, X) => {
       const far = w.of.reduce((d, o) => d + (H.at(m, x, site.p, site.v).N[o.kind] >= o.n * f * 0.9 ? 0 : ((q) => (q ? gap(q.p, site.p) : 0))(H.from(m, x, o.kind)[0])), gap(m.self.p, site.p)),
         min = (k.J ? ((tool.sec * f) / 60) * (1.5 - 0.6 * k.sk) : 5) + far / 40,
         /* 해 본 적 없으면 본 만큼만 믿고, 겁이 많으면 덜 나선다 */ sure = k.n ? 1 : 1 - Array.from({ length: Math.min(12, k.seen ?? 0) }).reduce((u) => u * UNSURE, 1),
-        v = gain * k.ok * z * sure + k.sk * 5 * cl(0.5 + gain / 14, 0, 1) * z - (k.n ? 0 : 3 * m.nature.겁) - X.cost(m, far + min, x.dark) - (k.J ? min * 0.015 : 0) - 1;
+        v = gain * k.ok * z * sure + k.sk * 5 * cl(0.5 + gain / 14, 0, 1) * z - (k.n ? 0 : 3 * m.nature.겁) - X.cost(m, far + min, x.dark) - (k.J ? min * 0.015 : 0) - H.BOTHER;
       if (!(v > 0)) continue;
       const aim = { w: i, f, p: site.p, ...(site.q ? { q: site.q } : {}), ...(site.v ? { v: site.v, vi: site.vi ?? null } : {}), ...(site.h ? { h: { p: site.h.p, like: site.h.like, q: site.h.q ?? null, i: site.h.i ?? null, id: site.h.id ?? null } } : {}), put: {}, miss: 0, t: m.t, g: gain };
       x.add('만들기', v, () => next(m, aim, []), { w: w.name }, site.p, aim);
