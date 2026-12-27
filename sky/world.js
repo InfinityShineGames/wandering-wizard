@@ -3133,13 +3133,22 @@ export class World {
           due: this.t + Math.round(span(n.r, n.f)),
         });
     } else if (!r.on && !again) put(SPOIL, Math.round((w * 0.35) / X[SPOIL].w), []);
-    const e = { w: lead.id, a: '바꿈', p, out: first(r), n: ok ? out || 1 : 0, ok, sk: +sk.toFixed(3) };
+    /* 놓아둔 사람이 그사이 숨졌으면 시간과 불이 혼자 한 일이다 */ const e = {
+      w: lead.dead ? 0 : lead.id,
+      a: '바꿈',
+      p,
+      out: first(r),
+      n: ok ? out || 1 : 0,
+      ok,
+      sk: +sk.toFixed(3),
+    };
     if (others.length) e.by = others;
     if (!lead.tried?.[p] && !((PEOPLE[lead.id].sk[r.as] ?? 0) > 0)) e.first = true;
     if (from.length) e.made = all;
     (lead.tried ??= {})[p] = 1;
     this.emit(e, h);
-    this.learn(lead, r, ok, sk, h.h0, e);
+    if (lead.dead) e.at = h.ref;
+    else this.learn(lead, r, ok, sk, h.h0, e);
     if (HOMES[h.ref]) this.share(h.ref);
     for (const q of others) {
       const b = this.p[q],
@@ -3271,9 +3280,10 @@ export class World {
     }
     if (w) {
       const sk = me.sk[w.key] ?? 0,
-        e = { w: me.id, a: '바꿈', p: w.name, out: x, n: 0, ok: false, sk: +sk.toFixed(3) };
+        e = { w: me.dead ? 0 : me.id, a: '바꿈', p: w.name, out: x, n: 0, ok: false, sk: +sk.toFixed(3) };
       this.emit(e, h);
-      this.learn(me, w.r, false, sk, h.h0, e);
+      if (me.dead) e.at = h.ref;
+      else this.learn(me, w.r, false, sk, h.h0, e);
     }
   }
   // ---- 쉼: 눕기 · 앉기 · 서서 기다리기. til 은 기다리는 것(답, 불 위의 것)
