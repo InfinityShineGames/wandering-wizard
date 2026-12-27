@@ -65,7 +65,7 @@ export const Mouth = {
       return true;
     }
     if (s.done) {
-      if (q.sleep || d2(q, me) > 30 || !this.open(q, me)) {
+      if (q.sleep || !this.open(q, me) || (d2(q, me) > 30 && !(STREAM && this.cutOff(me, q) && this.callable(me, q)))) {
         s.done.tried = this.t;
         return false;
       }
@@ -73,7 +73,7 @@ export const Mouth = {
       return true;
     }
     const near = q && !q.sleep && this.open(q, me);
-    if (near && (d2(q, me) <= 16 || (STREAM && this.apart2(me, q) && d2(q, me) < 260))) {
+    /* 더 다가갈 길이 없으면 소리가 닿는 데까지는 외친다 */ if (near && (d2(q, me) <= 16 || (STREAM && this.cutOff(me, q) && this.callable(me, q)))) {
       this.say(me, s);
       return true;
     }
@@ -133,6 +133,10 @@ export const Mouth = {
     }
     this.utter(me, q, k);
   },
+  // 힘껏 외치면 저 사람에게 들리나
+  callable(me, q) {
+    return !q.away && !q.sleep && this.open(q, me) && this.hears(q, me.x, me.z, 1) > 0;
+  },
   // 얼마나 크게 말하나: 그 사람에게 닿을 만큼. 화가 나면 저도 모르게 커지고, 가까이 있는 사람 이야기는 낮춘다
   loudness(me, q, c) {
     const f = core(c),
@@ -143,7 +147,7 @@ export const Mouth = {
   },
   utter(me, q, k) {
     const f = core(k.c) ?? {},
-      e = { w: me.id, a: '말', ...(STREAM && this.apart2(me, q) ? { far: 1 } : {}), to: q.id, loud: this.loudness(me, q, k.c), c: k.c };
+      e = { w: me.id, a: '말', ...(STREAM && this.cutOff(me, q) ? { far: 1 } : {}), to: q.id, loud: this.loudness(me, q, k.c), c: k.c };
     if (k.re !== undefined) e.re = k.re;
     if (k.src !== undefined) e.src = k.src;
     if (k.hop) e.hop = k.hop;
@@ -198,7 +202,7 @@ export const Mouth = {
         const k2 = q.mem.deep?.k;
         if (k2) {
           irk(q, k2, 3, this.t, 0);
-          this.repic(k2);
+          this.repic(q, k2);
         }
       }
     }
@@ -207,15 +211,11 @@ export const Mouth = {
       delete q.mem.lost2;
       this.accuse(q, o.x, o.n);
     }
+    if (JOIN && f.pic?.parts) r = this.follows(q, f, me.id) ?? r;
     if (JOIN && f.irk && f === k.c) {
       let on = f.irk;
       if (isSpan(on)) {
         this.heardDeep(q, on);
-        if (f.s === '받쳐야 함') this.takes(q, f);
-        if (f.s === '터야 함') {
-          (q.mem.craft ??= {}).vent = 1;
-          this.repic(on);
-        }
         on = q.mem.deep?.k ?? on;
       }
       if (!isSite(on)) irk(q, on, 0.9, this.t, 0);

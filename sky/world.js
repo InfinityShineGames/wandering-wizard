@@ -1684,6 +1684,7 @@ export class World {
     if (me.path && me.plan[0]?.run && !me.plan[0].flee) me.path = null;
     if (me.path) {
       if (me.think && this.weigh(me)) return;
+      if (me.tug && this.tugged(me)) return;
       return this.walk(me);
     }
     if (me.eating) {
@@ -1776,7 +1777,7 @@ export class World {
   seek(me, s, q) {
     const d = d2(q, me),
       near = !q.away && this.open(q, me);
-    if (!q.away && STREAM && this.apart2(me, q)) return this.bankCall(me, s, q);
+    if (STREAM && this.cutOff(me, q)) return this.bankCall(me, s, q);
     if (s.run) return q.away ? false : this.after(me, q, s);
     if (near && d < 2.6) return true;
     if ((s.n = (s.n ?? 0) + 1) > 12) return false;
@@ -1824,8 +1825,6 @@ export class World {
       if (!me.grip.up) this.ungrip(me);
       else me.tow = null;
     }
-    /* 같은 것을 함께 든 사람이 벌써 길을 잡고 걷고 있으면 따로 가지 않고 따라간다 */ if (!s.on && (me.grip || me.bear) && this.led(me))
-      return s.to && me.at === s.to ? true : undefined;
     if (s.xz && s.r) return this.comes(me, s);
     if (s.xz) {
       if (s.on) return true;
@@ -1845,9 +1844,6 @@ export class World {
     s.on = 1;
     this.moved(me, s);
     this.head(me, ref);
-  }
-  led(me) {
-    return this.p.some((q) => q && q !== me && q.path && ((me.grip && q.grip === me.grip) || (me.bear && q.bear === me.bear)));
   }
   // 달아나는 사람을 뒤쫓는다. 그때그때 있는 데로 방향을 고친다
   after(me, q, s) {
@@ -2003,6 +1999,7 @@ export class World {
       }
   }
   walk(me) {
+    /* 여럿이 든 것은 힘을 더한 쪽으로 간다 */ if ((me.grip?.up || me.bear) && this.tugs(me) !== me.id) return;
     if (this.pitL?.length && this.minds(me) && me.spot && !me.via) me.path = this.goes(me, [me.x, me.z], me.spot);
     const tr = (this.trail[me.id] = [[me.x, me.z]]);
     let v =

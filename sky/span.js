@@ -17,6 +17,7 @@ import { darkAt } from './light.js';
 import { floats } from './body3.js';
 import { ripe } from './needs.js';
 import { isStood, stoodOf, siteAt, lumps } from './stood.js';
+import { ask } from './said.js';
 import { STEPS, RODS, SHEETS, isSheet, digs, bit } from './stuff.js';
 import { order, effort, spent } from './order.js';
 const sqrt = Math.sqrt,
@@ -62,7 +63,10 @@ export const spotOf = (k) => {
   return POS[k];
 };
 // 그린 것을 조각의 하는 일로 간추린다: 무엇을 몇 개, 어디에
-const gist = (p) => {
+// 겪어서 아는 것에 비추어 버티지 못할 데가 저 조각들에 있나. 앎의 칸마다 눈으로 알아볼 수 있는 것
+const RISK = { nolash: (q) => q.lash !== undefined };
+const foul = (C, parts) => Object.keys(RISK).find((k) => C?.[k] && parts?.some(RISK[k]));
+export const gist = (p) => {
   const o = p.fill ? [['fill', p.fill?.x ?? null, 0]] : [];
   for (const q of p.parts ?? []) {
     const j = q.post
@@ -136,6 +140,7 @@ const SEEN = [
     'kg',
     'from',
     'lap',
+    'lash',
   ],
   sight3 = (q) => {
     const o = { a: q.a.slice(), b: q.b.slice(), rests: q.rests.slice() };
@@ -742,7 +747,7 @@ export const Span = {
         const c = (me.mem.craft ??= {});
         c.wide = Math.max(c.wide ?? 0, wide + 0.12);
         this.plunge(me, f.k, '미끄러짐');
-        this.repic(f.k);
+        this.repic(me, f.k);
         return;
       }
     }
@@ -807,9 +812,14 @@ export const Span = {
     l.wet = 1;
     this.put(ref, x, [l], { how: '물에 밀려옴' });
   },
-  // 물을 사이에 두고 떨어져 있나
-  apart2(me, q) {
-    return part(me.x, me.z) !== part(q.x, q.z) && mine(me) !== sideOf(q.x, q.z) && !(this.frames ?? []).some((f) => this.linked(f));
+  // 저 사람이 있는 데로 걸어갈 길을 모르나. 보이면 보이는 데, 안 보이면 마지막으로 안 데로 따진다
+  cutOff(me, q) {
+    const p = this.spots(me, q);
+    return !!p && part(me.x, me.z) !== part(...p) && mine(me) !== sideOf(...p) && !this.knownWay(me).length;
+  },
+  spots(me, q) {
+    const K = me.mem.seen[q.id];
+    return !q.away && this.open(q, me) && this.sees3(me, q.x, q.z, 1600) ? [q.x, q.z] : K?.x !== undefined ? [K.x, K.z] : (POS[K?.at] ?? null);
   },
   // 떠밀려서라도 건넌다: 물에 들어서면 발이 뜨고, 어느 쪽 기슭에 닿을지는 물이 정한다
   fords(me) {
@@ -837,9 +847,9 @@ export const Span = {
   // 건너편 사람에게 말하려면 물가까지 간다
   bankCall(me, s, q) {
     const a = mine(me),
-      z = Math.max(-18, Math.min(18, q.z)),
+      z = Math.max(-18, Math.min(18, this.spots(me, q)[1])),
       E = ends(z)[a];
-    if (s.bk) return sq(q.x - me.x) + sq(q.z - me.z) < 260 && this.open(q, me);
+    if (s.bk) return this.callable(me, q);
     s.bk = 1;
     this.moved(me, s);
     this.head(me, null, this.stand(me, [E[0] + (a === 'w' ? -0.5 : 0.5), z]));
@@ -1094,6 +1104,7 @@ export const Span = {
         c.turns,
         Math.round((c.tilt ?? 0) * 20),
       ]);
+    me.mem.sig3 = sig;
     for (const k in me.mem.irk ?? {}) {
       if (k[0] === '~') continue;
       if (isStood(k)) {
@@ -1114,6 +1125,10 @@ export const Span = {
       let p = P[k];
       if (p && !p.none && p.sig === sig && S?.whole && S.pass !== false && !S.drip) continue;
       /* 물이 불어 있는 동안에는 다시 그리지 않는다 */ if (this.sky === '비' && p && k[0] === 'c' && p.sig === sig) continue;
+      /* 그린 것과 다른 것이 서 있으면 처음부터 다시 생각한다 */ if (p?.parts && S && p.saw !== S.parts.length) {
+        if (S.parts.some((q) => !p.parts.some((o) => alike3(q, o)))) p.t = -1e9;
+        p.saw = S.parts.length;
+      }
       const lack = p && !p.none && !p.fill && this.short3(me, k, p);
       if (!p || p.sig !== sig || lack || this.t - p.t > (p.none ? 360 : 1440) || (p.fill && this.t - p.t > 60)) {
         const old = p,
@@ -1129,10 +1144,9 @@ export const Span = {
           (me.mem.thot ??= {})[kk] = { how: p.how, t: this.t };
         }
       }
-      /* 무너질 줄 아는 사람은 제가 지을 생각이 없어도 보고 말해 준다. 물 건너에서도 소리친다 */ if (f && !f.done && f.by !== me.id && this.folly(me, k, f))
-        this.warns(me, f.by, k);
+      this.cautions(me, k, S);
       if (p.none) continue;
-      if (f && !f.done && f.by !== me.id) p = this.agrees(me, k, p, f);
+      this.consults(me, k, S, p);
       if (isSite(k)) this.rings(me, k, p);
     }
     for (const L of [me.mem.pic, me.mem.site]) for (const k in L ?? {}) if (!me.mem.irk?.[k]) delete L[k];
@@ -1141,33 +1155,37 @@ export const Span = {
       for (const w in me.mem.body ?? {}) this.resting(me, +w);
     }
   },
-  // 남이 벌여 놓은 일이면 그 사람 그림을 듣고 따른다. 그 그림이 무너질 줄 아는 사람은 말해 준다
-  agrees(me, k, p, f) {
-    const o = this.p[f.by],
-      q = o?.mem.pic?.[f.k] ?? o?.mem.pic?.[k];
-    if (!q || q.none || q.t === p.t2 || this.folly(me, k, f)) return p;
-    if (o.sleep || this.t - (me.mem.seen[f.by]?.t ?? -1e9) > 1440 || (f.k !== k && f.k !== twin(k))) return p;
-    const c = structuredClone(q);
-    return (me.mem.pic[k] = { ...c, sig: p.sig, t: this.t, t2: q.t, from: f.by, how: c.how });
+  // 거기서 손을 놀리는 것을 내가 본 사람. 맨 나중에 본 사람부터
+  busyAt(me, k) {
+    const H = me.mem.hands?.[k] ?? me.mem.hands?.[twin(k)] ?? {};
+    return Object.keys(H)
+      .map(Number)
+      .filter((w) => w !== me.id && !me.mem.gone?.[w])
+      .sort((a, b) => H[b] - H[a]);
   },
-  // 저렇게 하면 무너지는 것을 나는 겪어 아는데 저 사람은 모르고 있나
-  folly(me, k, f) {
-    const o = this.p[f.by],
-      q = o?.mem.pic?.[f.k] ?? o?.mem.pic?.[k];
-    return !!me.mem.craft?.nolash && !!q?.parts && !o.mem.craft?.nolash && q.parts.some((v) => v.lash !== undefined);
+  // 버티지 못하는 것을 겪어 아는데 지금 눈앞에서 그렇게 잇고 있다. 저 사람이 아는지는 모른다: 함께 겪었거나 내가 말한 적이 있으면 알겠거니 한다
+  cautions(me, k, S) {
+    const key = S?.t === this.t && !S.whole && foul(me.mem.craft, S.parts);
+    if (!key) return;
+    for (const w of this.busyAt(me, k))
+      if (!me.mem.told?.[w + key] && !me.mem.say.some((s) => s.to === w && s.c.lore?.[0] === key))
+        me.mem.say.push({ to: w, c: { lore: [key, me.mem.craft[key]] }, t: this.t });
   },
-  warns(me, q, k) {
-    if (me.mem.say.some((s) => s.to === q && s.c?.s === '받쳐야 함') || (me.mem.told?.['w' + q] ?? -1e9) > this.t - 1440) return;
-    (me.mem.told ??= {})['w' + q] = this.t;
-    me.mem.say.push({ to: q, c: { s: '받쳐야 함', at: k, irk: k }, t: this.t });
+  // 남이 벌여 놓은 일을 거들려면 어떻게 지을 생각인지 물어본다. 듣기 전에는 보이는 것에서 제 나름으로 짐작한다
+  consults(me, k, S, p) {
+    if (!S || S.whole || !S.parts.length || p.from !== undefined || (me.mem.asked3?.[k] ?? -1e9) >= p.t) return;
+    const w = this.busyAt(me, k)[0];
+    if (w === undefined || Object.keys(me.mem.hands[k] ?? me.mem.hands[twin(k)]).includes(P_(me.id).slice(1))) return;
+    (me.mem.asked3 ??= {})[k] = this.t;
+    me.mem.say.push({ to: w, c: ask(me.id, { a: '지음', w, at: k, pic: '?' }), t: this.t });
   },
-  // 무너지는 것을 본 사람의 말을 들었다
-  takes(q, c) {
-    const C = (q.mem.craft ??= {});
-    if (C.nolash) return;
-    C.nolash = 1;
-    for (const k in q.mem.pic ?? {}) q.mem.pic[k].t = -1e9;
-    this.knew(q, '들어서 앎', c.at, { use: '받침', at2: c.at });
+  // 어떻게 지을 생각인지 들었다. 버티지 못할 것을 알면 그 말을 하고, 아니면 그대로 따른다
+  follows(q, f, by) {
+    const key = foul(q.mem.craft, f.pic.parts);
+    if (key) return { to: by, c: { lore: [key, q.mem.craft[key]] } };
+    if (!q.mem.irk?.[f.at]) return null;
+    (q.mem.pic ??= {})[f.at] = { ...structuredClone(f.pic), sig: q.mem.sig3, t: this.t, from: by };
+    return null;
   },
   short3(me, k, p) {
     const W = this.known(me, k),
@@ -1309,11 +1327,9 @@ export const Span = {
     const k = 'u:' + ref;
     return HOMES[ref] && !this.frame(k)?.done ? k : ref;
   },
-  // 겪은 일이 그림을 바꾼다
-  repic(k) {
-    for (const q of this.p)
-      if (q?.mem.pic)
-        for (const o in q.mem.pic) if (o === k || (o[0] === 'c' && k[0] === 'c' && o.split(':')[2] === k.split(':')[2])) q.mem.pic[o].t = -1e9;
+  // 겪거나 본 일이 그 사람의 그림을 바꾼다. 못 본 사람은 와서 보거나 들어야 안다
+  repic(q, k) {
+    for (const o in q.mem.pic ?? {}) if (o === k || (o[0] === 'c' && k[0] === 'c' && o.split(':')[2] === k.split(':')[2])) q.mem.pic[o].t = -1e9;
   },
   // 버티지 못한 데와 거기 얹힌 것이 떨어진다. 물 위의 것은 물에 떨어진다
   gives(f, bad, fallen, v, hits, who) {
@@ -1446,6 +1462,7 @@ export const Span = {
       if (bad.how === '묶은 데') C.nolash = 1;
       else if (bad.how === '떠내려감') C.turns = Math.max(style(q).turns, (bad.q.ties ?? 1) + 1);
       else lesson(q, bad.how, { deep: bad.q.deep, turns: bad.q.ties, tilt: f.tilt });
+      /* 곁에 함께 있던 사람도 알겠거니 한다 */ for (const o of seen) if (o !== q && this.open(q, o)) for (const key in C) if (C[key]) (q.mem.told ??= {})[o.id + key] ??= C[key];
       irk(q, f.k[0] === 'c' ? `c:${sideOf(q.x, q.z)}:${f.z}` : f.k, 1.2, this.t, 0);
     }
     for (const q of fallen) this.plunge(q, f.k, bad.how);
@@ -1466,7 +1483,7 @@ export const Span = {
         if (f.solid >= 0) this.spills(f.solid);
       } else if (!f.own) this.frames = this.frames.filter((o) => o !== f);
     }
-    this.repic(f.k);
+    for (const q of new Set([...seen, ...fallen])) this.repic(q, f.k);
     if (bad.how === '묶은 데')
       for (const q of new Set([...seen, ...fallen]))
         for (const o of this.p) if (o && o.age > 13 && !seen.includes(o) && !fallen.includes(o)) this.warns(q, o.id, f.k);

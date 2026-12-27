@@ -131,7 +131,14 @@ function fill(me, q, f, c, say) {
     );
   }
   if (h === 'nm') return say(f.x ? { x: f.x, nm: c.nameless?.(f.x) ? '?' : 1 } : { w: me.id, nm: 1 });
-  if (h === 'to') return say(aye(me.id, { a: f.a, w: me.id, x: f.x, to: me.mem.dest ?? me.home }));
+  if (h === 'pic') {
+    /* 어떻게 지을 생각이냐고 물었다 */ const L = Object.keys(me.mem.pic ?? {}).filter((k) => k === f.at || (k[0] === 'c' && f.at?.[0] === 'c' && k.slice(4) === f.at.slice(4))),
+      p = L.map((k) => me.mem.pic[k]).find((o) => !o.none);
+    if (!p) return null;
+    const { sig: _s, t: _t, from: _f, saw: _w, ...pic } = p;
+    return say(aye(me.id, { a: f.a, w: me.id, at: f.at, pic: structuredClone(pic) }));
+  }
+  if (h === 'to') return say(aye(me.id, { a: f.a, w: me.id, x: f.x, to: me.plan.find((k) => k.a === '이동' && k.to)?.to ?? me.mem.dest ?? me.home }));
   if (f.a) return say({ a: f.a, w: me.id, p: f.p, for: true });
   return say({ s: me.sick > 40 ? '앓음' : me.g[most(me)] > 45 ? LACK[most(me)] : '괜찮음', w: me.id });
 }

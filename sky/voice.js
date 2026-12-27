@@ -1,6 +1,7 @@
 // 말로 옮기기. 문장 목록은 없다. 내용(행위나 상태) + 어조 + 누가 누구에게 → 줄기와 어미를 이어 붙인다
 import { ownOf, isStood, siteAt, kindNameOf } from './stood.js';
-import { spanPlace, spanState, damTalk, TELL, BY, jobOf } from './span_words.js';
+import { spanPlace, spanState, damTalk, TELL, BY, jobOf, idea } from './span_words.js';
+import { gist } from './span.js';
 import { past as did, linking, LORE, must } from './verbs.js';
 import { PEOPLE, SPOTS, HOMES, FAMILY, STUFF as X, SAY, GROUND } from './land.js';
 const CLOTH = GROUND.CLOTH ?? {};
@@ -576,6 +577,8 @@ function state(c, me, to, tone, L) {
   if (s === '파야겠어') return T3('물 오는 데를 좀 파야겠어요', '물 오는 데를 좀 파자', '물 오는 데를 좀 파야겠어');
   if (s === '물은아래로') return T3('물이 낮은 데로 가는 걸 어쩌겠어요', '물이 낮은 데로 가는 걸 어떡해', '물이 낮은 데로 가는 걸 어쩌겠나');
   if (s === '굴러떨어짐') return T3('올려 둔 게 자꾸 굴러떨어져요', '올려 둔 게 자꾸 굴러떨어져', '올려 둔 게 자꾸 굴러떨어지네그려');
+  if (s === '어떻게지음') return T3('어떻게 지을 생각이에요?', '어떻게 지을 거야?', '어찌 지을 생각인가?');
+  if (s === '이렇게지음') return idea({ pic: gist(c.pic), at2: c.at }, T3('될 것 같아요', '될 것 같아', '될 것 같네')) ?? T3('그냥 되는대로 해 보려고요', '그냥 되는대로 해 보려고', '그냥 되는대로 해 보려네');
   if (s === '나도막힘') return T3('저도 그래요. 뭘 좀 대야겠어요', '나도 그래. 뭐라도 대자', '나도 그러네. 뭐라도 대야겠어');
   if (s === '저런') return T3('저런, 어쩌다가요', '저런, 어쩌다가', '저런, 어쩌다가');
   if (s === '딱함') return T3('저런, 많이 안 좋대요?', '어떡해, 많이 아파?', '저런, 많이 안 좋은가?');

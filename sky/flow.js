@@ -517,7 +517,7 @@ export const Flow = {
     this.knew(me, '물길을 봄', null, { use: '메운 자리', at2: me.home });
     const C = (me.mem.craft ??= {});
     C.vent = 1;
-    this.repic(me.mem.deep?.k ?? 'c:w:' + s.dam);
+    this.repic(me, me.mem.deep?.k ?? 'c:w:' + s.dam);
     irk(me, me.mem.deep?.k ?? 'c:w:' + s.dam, 4, this.t, 0);
     const saw = new Set(
       Object.entries(me.mem.hands ?? {})
@@ -534,7 +534,7 @@ export const Flow = {
     }
     for (const q of this.p)
       if (q && q !== me && q.home === me.home && q.age > 13)
-        me.mem.say.push({ to: q.id, c: { s: '터야 함', at: me.mem.deep?.k, irk: me.mem.deep?.k }, t: this.t });
+        me.mem.say.push({ to: q.id, c: { lore: ['vent', 1], irk: me.mem.deep?.k }, t: this.t });
     return true;
   },
   stand(me, p) {

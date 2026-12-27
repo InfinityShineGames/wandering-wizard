@@ -441,21 +441,17 @@ export const spent = (me, r, c) => {
   }
   return m;
 };
+// 저 사람의 일을 거드는 것이 내게 얼마나 값진가
+export const aids = (me, w, H) => {
+  const r = H.rel(w);
+  return (r.like / 100) * 14 + me.t.인정 * 9 + (H.kin(w) ? 8 : 0) + 6 - r.sore * 0.2 - me.g.피로 * 0.12;
+};
 // 바란다는 말을 들었다: 들어줄 만한가. 사이와 인정과 지친 만큼에서
 export function granting(me, c, add, H) {
   for (const b of me.mem.bid ?? []) {
     const f = b.f;
     /* 들은 부탁이 살아 있는 동안(분). 잠정 */ if (c.t - b.t > 45 || b.done || f.a !== '잇기' || !f.x || f.x[0] === 'p') continue;
-    const r = H.rel(b.w),
-      v =
-        (r.like / 100) * 14 +
-        me.t.인정 * 9 +
-        (H.kin(b.w) ? 8 : 0) +
-        6 -
-        r.sore * 0.2 -
-        me.g.피로 * 0.12 -
-        H.cost(me, c.dist(f.from) + 12, c) -
-        (barred(me, f.from) ? 99 : 0);
+    const v = aids(me, b.w, H) - H.cost(me, c.dist(f.from) + 12, c) - (barred(me, f.from) ? 99 : 0);
     add('정', v, [...(me.at === f.from ? [] : [go(f.from)]), take(f.x, 1, f.from)], {
       whom: b.w,
       goal: { with: b.w, x: f.x, from: f.from, t0: c.t },

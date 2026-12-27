@@ -12,9 +12,9 @@ import { axis3 } from './body3.js';
 import { isStood, stoodOf, lumps } from './stood.js';
 import { flatOf } from './raise.js';
 import { same, midOf, ends, mine, later, refOf, LID } from './span.js';
-import { order } from './order.js';
-import { feels } from './said.js';
-import { isBody, HOW } from './limbs.js';
+import { order, aids } from './order.js';
+import { feels, ask, HAND } from './said.js';
+import { isBody, HOW, loose } from './limbs.js';
 import * as M from './mind.js';
 const sqrt = Math.sqrt,
   abs = Math.abs,
@@ -327,18 +327,75 @@ export const Doing = {
     }
     this.emit({ w: me.id, a: '끊기', x: L.x, n: 1, to: L.moved ? this.nearRef(L.a[0], L.a[2]) : L.ref });
   },
-  // 여럿이 쥔 것을 든 채 걷는다: 앞사람이 길을 잡고, 같은 것을 쥔 사람은 쥔 자리만큼 떨어져 끌려온다
+  // 같은 것을 함께 든 사람들. 들보를 맞들었거나 한 사람을 함께 메었다
+  crewOf(me) {
+    return this.p.filter((q) => q && ((me.grip?.up && q.grip === me.grip) || (me.bear && q.bear === me.bear)));
+  },
+  // 든 사람마다 제가 가려는 쪽으로 제 힘만큼 끌고, 든 것은 그 힘을 다 더한 쪽으로 간다. 맞서서 남는 힘이 거의 없으면 서 있다.
+  // 이번 분에 앞장서게 된 사람을 돌려준다. 뜻이 다른 사람은 손에 당기는 것을 느낀다
+  tugs(me) {
+    const F = this.crewOf(me),
+      o = me.grip ?? this.p[me.bear];
+    if (F.length < 2) return me.id;
+    if (o.tug?.t === this.t) return o.tug.lead;
+    const near = me.grip ? 2 * (KIND(o.x).half ?? 0.8) + 0.5 : 1.5,
+      A = F.map((q) => {
+        const p = q.path?.find((v) => sq(v[0] - q.x) + sq(v[1] - q.z) > 0.01),
+          e = q.path?.at(-1);
+        if (!p) return null;
+        const d = [p[0] - q.x, p[1] - q.z],
+          n = sqrt(d[0] * d[0] + d[1] * d[1]);
+        return { q, u: [d[0] / n, d[1] / n], f: M.strong(q), far: sqrt(sq(e[0] - q.x) + sq(e[1] - q.z)) };
+      }).filter(Boolean),
+      /* 거의 다 온 사람은 더 끌지 않는다 */ P = A.some((v) => v.far > near) ? A.filter((v) => v.far > near) : A,
+      N = [0, 1].map((i) => P.reduce((n, v) => n + v.f * v.u[i], 0)),
+      all = P.reduce((n, v) => n + v.f, 0),
+      n = sqrt(N[0] * N[0] + N[1] * N[1]),
+      along = (v) => (v.u[0] * N[0] + v.u[1] * N[1]) / (n || 1);
+    /* 디디고 선 발이 버티는 몫. 잠정 */ const moves = n > 0.1 * all;
+    P.sort((v, w) => along(w) * w.f - along(v) * v.f || v.far - w.far || v.q.x - w.q.x || v.q.z - w.q.z);
+    const lead = moves ? P[0].q : null;
+    if (P.length > 1) for (const v of P) if (!lead || (v.q !== lead && along(v) < 0.5)) v.q.tug = { t: this.t, w: (lead ?? P.find((w) => w !== v).q).id };
+    if (lead && o.tug?.lead !== lead.id) lead.tow = null;
+    o.tug = { t: this.t, lead: lead?.id ?? 0 };
+    if (lead?.bear) this.p[lead.bear].carried = lead.id;
+    return o.tug.lead;
+  },
+  // 함께 든 것이 내가 가려던 데와 다른 쪽으로 끌린다. 어디로 가져가는지 묻고, 그래도 그러면 그 사람을 따르거나 손을 놓는다
+  tugged(me) {
+    const g = me.tug,
+      K = me.mem.yank,
+      x = me.grip ? me.grip.x : P_(me.bear);
+    me.tug = null;
+    if (g.t < this.t - 1) return false;
+    if (K?.w !== g.w || this.t - K.t > 30) {
+      me.mem.yank = { w: g.w, t: this.t };
+      this.say(me, { to: g.w, c: ask(me.id, { a: HAND, w: g.w, x, to: '?' }) });
+      return false;
+    }
+    /* 대답을 기다리는 동안(분). 잠정 */ if (this.t - K.t < 4) return false;
+    const v = aids(me, g.w, M.handsOf(me, this.view(me)));
+    if (v > (me.val ?? 0)) {
+      this.set(me, { why: '정', v, whom: g.w, goal: { with: g.w, x, from: me.at, got: 1, t0: this.t }, s: [{ a: '쉬기', n: 2 }] });
+      return true;
+    }
+    const b = me.bear;
+    this.stop(me);
+    if (b) me.plan = [loose(P_(b), 1, this.where(me))];
+    return true;
+  },
+  // 앞장선 사람이 걸은 만큼, 같은 것을 든 사람은 든 자리만큼 떨어져 딸려 온다. 저마다 가려던 뜻은 그대로 남는다
   hauls(me) {
     const L = me.grip?.up ? me.grip : null,
-      B = me.bear && this.p[me.bear]?.carried === me.id ? me.bear : 0,
-      F = this.p.filter((q) => q && q !== me && ((L && L.by[q.id] !== undefined) || (B && q.bear === B)));
+      F = this.crewOf(me).filter((q) => q !== me);
     if (L) L.moved = 1;
     const T = (me.tow ??= [[me.x, me.z], ...(F[0] ? [[F[0].x, F[0].z]] : [])]),
       p = T[0];
     if (sq(me.x - p[0]) + sq(me.z - p[1]) > 0.04) T.unshift([me.x, me.z]);
     const last = [me.x, me.z];
     for (const q of F) {
-      const need = L && L.by[q.id] !== L.by[me.id] ? 2 * (KIND(L.x).half ?? 0.8) - 0.9 : 0.7;
+      const need = L && L.by[q.id] !== L.by[me.id] ? 2 * (KIND(L.x).half ?? 0.8) - 0.9 : 0.7,
+        end = q.path?.at(-1);
       let d = 0;
       for (let i = 1; i < T.length; i++) {
         const e = sqrt(sq(T[i][0] - T[i - 1][0]) + sq(T[i][1] - T[i - 1][1]));
@@ -354,9 +411,9 @@ export const Doing = {
         }
         d += e;
       }
-      q.path = null;
+      q.path = end && (me.path || q.dest !== me.at) && sq(end[0] - q.x) + sq(end[1] - q.z) > 0.04 ? [...this.goes(q, [q.x, q.z], end)] : null;
       q.pose = null;
-      q.at = me.path ? null : me.at;
+      q.at = me.path || q.path ? null : me.at;
       last[0] = q.x;
       last[1] = q.z;
     }
@@ -618,7 +675,7 @@ export const Doing = {
     if (X[q.x].w <= HEAVE * M.strong(me)) this.loosen(f, j, me);
     else this.comesDown(f, j, me);
     this.emit({ w: me.id, a: '바꿈', out: q.x, n: 1, ok: true, raise: f.k, sit: 'off' });
-    this.repic(f.k);
+    for (const q of this.p) if (q && !q.sleep && !q.away && (q === me || this.sees3(q, me.x, me.z))) this.repic(q, f.k);
     this.allSee();
     return true;
   },
@@ -758,7 +815,7 @@ export const Doing = {
     const G = me.mem.site?.[s.k];
     if (F && G?.clog?.some((o) => o.c === c) && this.clogs(G.shore[1]) < 0.12) {
       this.levels();
-      this.repic(s.k);
+      for (const q of this.p) if (q && !q.sleep && !q.away && (q === me || this.sees3(q, me.x, me.z))) this.repic(q, s.k);
       this.emit({ w: me.id, a: '지음', s: '틔움', to: s.k, k: s.k, way: '메움' });
     }
     for (const o of this.p) if (o && !o.sleep && !o.away) this.eye2(o);

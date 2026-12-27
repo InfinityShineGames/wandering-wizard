@@ -53,6 +53,7 @@ const told = (f) => {
 };
 const asked = (f, me) => {
   const h = hole(f);
+  if (h === 'pic') return { s: '어떻게지음', w: f.w, at: f.at };
   if (h === 'at') return f.w ? { w: f.w, at: '?', find: 1 } : f;
   if (h === 'w') return { x: f.x, n: f.n, miss2: 1 };
   if (h === 'how') return f.a ? { ...f, how: undefined, ask: '까닭' } : { s: f.s, ask: 'why' };
@@ -83,6 +84,7 @@ export function naming(c, w, to, re) {
   }
   if (c.will) {
     const f = c.will;
+    if (f.pic) return { tone: '알림', c: { s: '이렇게지음', w: me, at: f.at, pic: f.pic } };
     if (f.a === '지음') return { tone: '알림', c: { s: { '물이 듦': '파야겠어', '새 자리': '함께짓자' }[f.also] ?? '나도막힘', w: me } };
     if (f.a === '묵음') return { tone: '승낙', c: { s: '묵음', at: f.to } };
     if (f.a === '엶') return { tone: '승낙', c: { s: '문날응', day: f.day } };
