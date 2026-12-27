@@ -77,6 +77,22 @@ const sqrt = Math.sqrt,
               ? 'beam'
               : 'bar'
             : (['sheet', 'run', 'roll', 'leaf', 'side', 'bed', 'slope'].find((n) => q[n]) ?? 'bar'),
+  // 그 조각으로 볼 것 가운데 가장 가까이 있는 것
+  spotOf8 = (P, q) => {
+    let b = -1,
+      bd = 1e9;
+    (P ?? []).forEach((o, i) => {
+      if (!same(q, o)) return;
+      const m = midOf(q),
+        r = midOf(o),
+        d = abs(m[0] - r[0]) + abs(m[1] - r[1]) + abs(m[2] - r[2]);
+      if (d < bd) {
+        bd = d;
+        b = i;
+      }
+    });
+    return b;
+  },
   aim = (a, b) => a && b && ['k', 'cut', 'who', 'dry', 'with'].every((n) => a[n] === b[n]);
 export const sameGoal = aim;
 export const Doing = {
@@ -373,9 +389,9 @@ export const Doing = {
   // 끈을 조각에 두른다. 감은 만큼 버틴다
   winds(me, s) {
     const f = this.spanAt(s.on.k),
-      q = f?.parts.find((o) => same(s.on.q, o)),
+      q = f?.parts[spotOf8(f.parts, s.on.q)],
       id = P_(me.id);
-    if (!q || !this.reaches(me, q, s.on.q)) return !q;
+    if (!q || !this.reaches(me, q, s.on.q)) return false;
     if (this.has(id, s.x) < 1 || (s.did ?? 0) >= s.n) return this.done8(me, f);
     const v = this.deft(me, q);
     this.begins(me, s, { a: '잇기', how: '두름', on: { k: f.k, q } }, this.palm(me, q), (WIND * (s.n - (s.did ?? 0)) - (s.k8 ?? 0)) / v, {
@@ -423,7 +439,7 @@ export const Doing = {
       raise: s.from.k,
     });
     me.doing.with = o.id;
-    const q = f?.parts.find((r) => same(at, r));
+    const q = f?.parts[spotOf8(f.parts, at)];
     if (q) this.holds8(q, me);
     me.g.피로 = Math.min(100, me.g.피로 + 0.03);
     me.g.외로움 = Math.max(0, me.g.외로움 - 0.15);
@@ -472,12 +488,10 @@ export const Doing = {
     let f = this.spanAt(k);
     if (L ? !L.up : this.has(id, x) < 1) return false;
     if (!this.reaches(me, q, q)) return false;
-    const idx = (o) => (o ? (f?.parts.findIndex((r) => same(o, r)) ?? -1) : -1),
-      was = f?.parts.find((r) => same(q, r));
-    if ((was && was.grow === undefined) || on.some((o) => o && idx(o) < 0)) {
-      me.doing = null;
-      return true; /* 그새 누가 놓았거나 받칠 것이 없어졌다. 다시 본다 */
-    }
+    const idx = (o) => (o ? spotOf8(f?.parts, o) : -1),
+      was = f?.parts[idx(q)],
+      full = was && was.grow === undefined && [0, 1, 2].every((i) => abs(midOf(was)[i] - midOf(q)[i]) < 0.06);
+    /* 그새 누가 놓았거나 받칠 것이 없어졌다. 다시 본다 */ if (full || on.some((o) => o && idx(o) < 0)) return false;
     const all = many ? 4 + 2 * n : 5 + 0.3 * X[x].w,
       v = this.deft(me, q);
     this.begins(me, s, { a: '끊기', on: { k, q } }, this.palm(me, q), (all - (s.k8 ?? 0)) / v, { a: '끊기', x, n, to: refOf(k), raise: k });
@@ -509,7 +523,7 @@ export const Doing = {
     }
     const lot = { made: l.made, id: l.id, h: l.h };
     if (many) {
-      /* 짐을 쌓아 올린다. 쌓은 만큼 높아진다 */ let o = was;
+      /* 짐을 쌓아 올린다. 쌓은 만큼 높아진다 */ let o = was?.grow === undefined ? null : was;
       const all8 = lumps(q);
       if (!o) {
         o = { ...structuredClone(q), rests: on.map(idx), up: this.t, w: me.id, wet: 0, grow: 0, lot };
@@ -576,8 +590,8 @@ export const Doing = {
   // 서 있던 것을 푼다. 내려놓을 힘이 되면 곁에 내려놓고, 안 되면 떨어진다
   unties(me, s) {
     const f = this.spanAt(s.from.k),
-      j = f?.parts.findIndex((o) => same(s.from.q, o)) ?? -1;
-    if (j < 0) return true;
+      j = spotOf8(f?.parts, s.from.q);
+    if (j < 0) return false;
     const q = f.parts[j],
       all = 6 + 0.55 * X[q.x].w,
       v = this.deft(me, q);
@@ -790,8 +804,8 @@ export const Doing = {
   // 세워 댄 것을 땅에 박는다. 여럿이 치면 그만큼 빨리 들어간다
   drives(me, s) {
     const f = this.spanAt(s.on.k),
-      q = f?.parts.find((o) => same(s.on.q, o) || (o.post && o.x === s.on.q.x && sq(o.a[0] - s.on.q.a[0]) + sq(o.a[2] - s.on.q.a[2]) < 0.01));
-    if (!q) return true;
+      q = f?.parts.find((o) => o.post && o.x === s.on.q.x && sq(o.a[0] - s.on.q.a[0]) + sq(o.a[2] - s.on.q.a[2]) < 0.01);
+    if (!q) return false;
     if (!this.reaches(me, q, s.on.q)) return false;
     const v = ((this.deft(me, q) * this.digging(me)) / SINK) * s.size,
       left = s.til - q.deep;
@@ -826,7 +840,7 @@ export const Doing = {
           (o) => o.x === s.on.q.x && sq(midOf(o)[0] - midOf(s.on.q)[0]) + sq(midOf(o)[2] - midOf(s.on.q)[2]) < 0.05 && !!o.bar === !!s.on.q.bar,
         ) ?? -1,
       q = f?.parts[j];
-    if (!q) return true;
+    if (!q) return false;
     if (!this.reaches(me, q, s.on.q)) return false;
     const P = f.parts,
       v = 0.02 * this.deft(me, q) * s.size /* 1분에 떠받쳐 올리는 높이(m). 잠정 */,
