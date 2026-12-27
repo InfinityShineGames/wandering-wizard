@@ -87,14 +87,18 @@ export const make = (C, M, W, X) => {
     }
     /* 할 일이 없으면 쉰다. 캄캄하면 제 잠자리에 눕고, 아니면 가까운 데 앉는다. 둘 다 안 되면 그 자리에 앉는다 */ const bed = m.bed !== null && m.on[m.bed] === 1 ? C.first[m.bed] : null;
     if (bed && !sour(m, 'pose', bed.p)) add('쉼', 3 * dark - cost(m, far(bed.p), 0), () => lie(m, bed), { i: bed.i }, bed.p);
-    if (m.self.pose !== 'stand') add('쉼', 0.3, () => [{ act: { do: 'rest' }, for: 600 }], {});
-    else add('쉼', 0.2, () => [{ act: { do: 'pose', pose: 'sit' } }, { act: { do: 'rest' }, for: 600 }], {});
+    /* 물이 고인 데서는 안 쉰다 */ const wet = (x, z) => C.land.deep(m, x, z) > 0,
+      down = [{ act: { do: 'pose', pose: 'sit' } }, { act: { do: 'rest' }, for: 600 }];
+    if (wet(m.self.p[0], m.self.p[2])) add('쉼', 0.3, () => ((P) => P && [...go(m, P), ...down])(W.off(m, 14, (x, y, z) => !wet(x, z))), {});
+    else if (m.self.pose !== 'stand') add('쉼', 0.3, () => [{ act: { do: 'rest' }, for: 600 }], {});
+    else add('쉼', 0.2, () => down, {});
   };
   // 잠자리가 없으면 몸 하나 누울 빈 바닥에. 사람이 지나는 길목이 아니게, 네 쪽이 다 트인 데. 지금 선 데부터 가까운 차례로
   const here = (m) => {
     const lies = [{ act: { do: 'pose', pose: 'lie' } }, { act: { do: 'rest' }, for: 28800 }],
       ok = (x, y, z) =>
         !sour(m, 'pose', [x, y, z]) &&
+        !(C.land.deep(m, x, z) > 0) &&
         [
           [0.8, 0],
           [-0.8, 0],

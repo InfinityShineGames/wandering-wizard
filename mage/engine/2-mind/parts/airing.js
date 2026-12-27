@@ -8,13 +8,14 @@ export const make = (C, M, W, X) => {
   const { T } = X;
   const look = (m, s) => (s.i !== undefined ? m.look[s.i] : m.more.find((o) => o.id === s.id)?.look),
     home = (m) => (m.bed === null || m.bed === undefined ? null : C.first[m.bed]?.p);
-  // 비를 맞고 있는 제 살림
+  const under = (m, p) => T.lid(m, [p[0], p[1] - 0.5, p[2]]);
+  // 비를 맞고 있는 제 살림. 타고 있는 것은 살림이 아니라 불이다
   const out = (m, x) => {
     const b = home(m);
     return b
       ? x
           .stock()
-          .filter((s) => !s.in && !s.shore && (C.can(s.like, 'wear') || C.can(s.like, 'burn')) && T.gap(s.p, b) < FAR && !T.lid(m, [s.p[0], s.p[1] - 0.5, s.p[2]]) && !X.sour(m, 'grip', s.p, s.like))
+          .filter((s) => !s.in && !s.shore && (C.can(s.like, 'wear') || C.can(s.like, 'burn')) && T.gap(s.p, b) < FAR && !under(m, s.p) && !look(m, s)?.lit && !X.sour(m, 'grip', s.p, s.like))
           .sort((p, q) => T.gap(m.self.p, p.p) - T.gap(m.self.p, q.p) || p.p[0] - q.p[0])
       : [];
   };
@@ -33,14 +34,15 @@ export const make = (C, M, W, X) => {
       }
       return null;
     }
-    const s = out(m, x)[0],
-      P = s && W.reach(m, s.p, s);
+    const s = out(m, x)[0];
+    if (!s) return {};
+    const P = W.reach(m, s.p, s);
     return P ? { acts: [...X.free(m), ...X.go(m, P, 0.6), { act: { do: 'join', how: 'grip', what: { p: s.p, like: s.like }, n: Math.min(3, Math.floor(s.n)) } }], aim: { in: 1 } } : null;
   };
+  const dear = (m, wet) => /* 벌써 젖은 것은 덜 아깝다 */ LOSS * (1 - Math.min(1, wet ?? 0)) * (0.6 + 0.7 * m.nature.부지런);
   const worth = (m, x) => {
-    if (!m.sky?.rain) return 0;
-    const s = out(m, x)[0];
-    return mine(m) >= 0 ? LOSS + 4 : s ? /* 벌써 젖은 것은 덜 아깝다 */ LOSS * (1 - Math.min(1, look(m, s)?.wet ?? 0)) * (0.6 + 0.7 * m.nature.부지런) - BOTHER - X.cost(m, x.far(s.p), x.dark) * 0.5 : 0;
+    const s = m.sky?.rain && out(m, x)[0];
+    return s ? dear(m, look(m, s)?.wet) - BOTHER - X.cost(m, x.far(s.p), x.dark) * 0.5 : 0;
   };
   // 젖은 옷을 넌다: 볕 드는 한데, 아니면 불가
   const hang = (m, x) => {
@@ -54,7 +56,7 @@ export const make = (C, M, W, X) => {
   };
   return {
     cand: (m, x) => {
-      const v = worth(m, x);
+      /* 다른 일에 쓰려고 쥔 것이 있으면 그 일부터 한다 */ const v = mine(m) < 0 ? worth(m, x) : 0;
       if (v > 0) x.add('걷기', v, () => step(m, x), { rain: 1 }, out(m, x)[0]?.p);
       const h = hang(m, x);
       if (h)
@@ -63,7 +65,7 @@ export const make = (C, M, W, X) => {
           return A && { acts: [...X.free(m), ...X.go(m, A), { act: { do: 'join', how: 'grip', what: { p: h.s.p, like: h.s.like }, n: Math.min(3, Math.floor(h.s.n)) } }], aim: { out: 1 } };
         }, { p: h.s.p.map(Math.round) }, h.s.p);
     },
-    worth: (m, aim, x) => (aim.in ? worth(m, x) : mine(m) >= 0 ? 7 : 0),
+    worth: (m, aim, x) => (!aim.in ? (mine(m) >= 0 ? 7 : 0) : mine(m) >= 0 ? (m.sky?.rain ? dear(m, m.self.hands[mine(m)].wet) : 0) : worth(m, x)),
     next: (m, aim) => {
       const x = { stock: () => X.stock(m) };
       if (aim.in) return step(m, x);

@@ -6,7 +6,9 @@ const sqrt = Math.sqrt,
   PI4 = 12.566,
   /* 불 놓는 데에서 이만큼 안이면 화덕 안이다(m) · 숯불이 내는 빛은 불꽃의 이만큼 · 이보다 약한 열은 세지 않는다(W/㎡). 잠정 */ IN = 0.45,
   GLOW = 0.1,
-  LEAST = 20;
+  LEAST = 20,
+  /* 덮은 것으로 치는 재나 흙의 양(kg)과 거리(m). 잠정 */ BURY = 0.2,
+  NEAR = 0.22;
 // 불 하나가 저기 있는 것에 건네는 열(W/㎡). 옆으로는 퍼져 나가고 위로는 불길이 데운다. wind 불어 가는 쪽으로는 가까워진다. 옛 엔진의 식
 export const flux = (P, from, to, r, wind) => {
   let dx = to[0] - from[0],
@@ -39,7 +41,8 @@ export const flux = (P, from, to, r, wind) => {
   return Math.min(60000, side + up);
 };
 export const make = ({ things, bodies, fire, time, blocks, sky, breeze, known, truth }) => {
-  const HEARTH = Object.keys(known.kinds).filter((k) => known.kinds[k].pit && truth.kinds[k]?.hearth);
+  const HEARTH = Object.keys(known.kinds).filter((k) => known.kinds[k].pit && truth.kinds[k]?.hearth),
+    EARTH = Object.keys(known.kinds).filter((k) => known.kinds[k].flows && truth.mats[known.kinds[k].mat]?.earth);
   // 불 놓는 데의 세계의 점
   const pit = (k) => {
     const w = things.at(k, 0),
@@ -74,13 +77,15 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, known, t
     HOME.set(k, [at, h]);
     return h;
   };
+  // 재나 흙이 그 위를 덮고 있나. 숯만 덮인다. 불꽃은 재 위로 난다
+  const covered = (f, p) => things.near(p, NEAR, time.now()).some((q) => q.k !== f.k && EARTH.includes(q.kind) && q.n >= BURY && things.still(q.k) && Math.abs(things.at(q.k, 0).p[1] - p[1]) < NEAR);
   // 타는 것마다 { k, W, p, ember, buried, home 화덕이나 null }. 물건이 없어졌으면 불도 없다
   const fires = () => {
     const t = time.now();
     return fire.all().flatMap((f) => {
       if (!things.of(f.k)) return [];
       const w = things.boxes(f.k, t)[0].c;
-      return [{ ...f, p: [w[0], w[1], w[2]], home: things.still(f.k) ? homeOf(f.k, w) : null }];
+      return [{ ...f, buried: f.ember && covered(f, w) ? 1 : 0, p: [w[0], w[1], w[2]], home: things.still(f.k) ? homeOf(f.k, w) : null }];
     });
   };
   const S = { rev: -1, t: -1, L: [] };
@@ -94,6 +99,7 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, known, t
   };
   const clear = (f, to, but) => !between(blocks(), [f.p[0], f.p[1] + 0.05, f.p[2]], to, (b) => b.k === f.k || b.k === f.home?.k || b.k === but, 0.97, 1);
   return {
+    /* 겉에서 불빛이 보이나 */ shows: (k) => now().some((f) => f.k === k && !f.buried),
     hearth,
     over,
     pit,

@@ -39,7 +39,7 @@ export const make = (C, M, W, X) => {
           return P && [...X.go(m, P), { act: { do: 'pose', pose: 'sit', at: s.p, dir: s.dir } }, { act: { do: 'rest' }, for: 1200 }];
         }, { p: f.p.map((n) => Math.round(n * 2)) }, f.p);
       }
-      /* 불이 없으면 바람과 비가 덜 드는 지붕 밑으로 */ if (!T.lid(m, m.self.p)) for (const p of T.roofs(m, 2)) x.add('추움', gain * 0.4 - X.cost(m, x.far(p), x.dark), () => ((P) => P && [...X.go(m, P), { act: { do: 'pose', pose: 'sit' } }, { act: { do: 'rest' }, for: 1200 }])(W.near(m, p, 0.7)), { roof: p.map(Math.round) }, p);
+      /* 불이 없으면 바람과 비가 덜 드는 지붕 밑으로 */ if (!T.lid(m, m.self.p)) for (const p of T.roofs(m, 2)) x.add('추움', gain * 0.4 - X.cost(m, x.far(p), x.dark), () => ((P) => P && [...X.go(m, P), { act: { do: 'pose', pose: 'sit' } }, { act: { do: 'rest' }, for: 1200 }])(W.near(m, p, 1.2, (a, y, z) => T.lid(m, [a, y, z]))), { roof: p.map(Math.round) }, p);
     },
   };
 };
