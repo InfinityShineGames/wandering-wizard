@@ -18,7 +18,7 @@ const SEEN = 30,
   /* 허리를 굽혀 손이 닿는 깊이(m). 몸이 닿는 0.6보다 조금 넉넉히 */ STOOP = 0.55;
 export const make = (C, M) => {
   const N = C.grid.map.N,
-    O = new WeakMap() /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도, 막혔던 데를 뺀 지도, 내려설 데를 물은 때의 모습, 내려설 데]. 외운 것이라 저장하지 않는다 */;
+    O = new WeakMap(); /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도, 막혔던 데를 뺀 지도, 내려설 데를 물은 때의 모습, 내려설 데]. 외운 것이라 저장하지 않는다 */
   // 외운 것이 아직 맞는지는 길을 정하는 것들의 내용으로 안다. 누가 고쳤는지 따로 알릴 필요가 없다
   const print = (m) => {
     let a = 17,
@@ -28,12 +28,13 @@ export const make = (C, M) => {
       b = (Math.imul(b ^ v, 0x85ebca6b) + 7) | 0;
     };
     /* 길에 걸리는 것만. 빵이 옮겨졌다고 지도를 다시 만들지 않는다 */ for (const i of C.bars) if (m.on[i] !== 1) add(i + 1);
-    for (const o of m.more) if (o.n > 0 && C.form(o).bars) {
-      add(o.id);
-      if (o.shape) for (const c of JSON.stringify(o.shape)) add(c.charCodeAt(0));
-      for (const v of o.p) add(Math.round(v * 1000));
-      for (const v of o.q ?? []) add(Math.round(v * 1000));
-    }
+    for (const o of m.more)
+      if (o.n > 0 && C.form(o).bars) {
+        add(o.id);
+        if (o.shape) for (const c of JSON.stringify(o.shape)) add(c.charCodeAt(0));
+        for (const v of o.p) add(Math.round(v * 1000));
+        for (const v of o.q ?? []) add(Math.round(v * 1000));
+      }
     for (const f of m.fails) if (f.do === 'go') for (const v of f.p) add(Math.round(v * 1000) + 3);
     return a * 4294967296 + b;
   };
@@ -44,7 +45,10 @@ export const make = (C, M) => {
     const gone = new Set();
     for (const i of C.bars) if (m.on[i] !== 1) gone.add(i);
     const more = m.more.filter((o) => o.n > 0 && C.form(o).bars).map((o) => [C.placed(o, o.p, o.q), false]),
-      /* 전에 막혔던 데 */ stop = m.fails.filter((f) => f.do === 'go').map((f) => cellOf(C.grid.map, f.p[0], f.p[2])).filter((c) => c >= 0),
+      /* 전에 막혔던 데 */ stop = m.fails
+        .filter((f) => f.do === 'go')
+        .map((f) => cellOf(C.grid.map, f.p[0], f.p[2]))
+        .filter((c) => c >= 0),
       D = C.grid.other(gone, more, stop);
     O.set(m, [key, D, null, null, stop.length ? () => C.grid.other(gone, more, []) : null]);
     return D;
@@ -125,6 +129,13 @@ export const make = (C, M) => {
       /* 다른 길이 없으면 전에 막혔던 데로도 다시 가 본다 */ P = P0 ?? (again ? route(again(), a, p, close, may) : null);
     /* 길에 사람이 없으면 돌아갈 까닭도 없다 */ return P && F.length && F.some((q) => by(a, P, q.p)) ? route(shut(m, F), a, p, close, may, lengthOf(a, P) * 1.5 + AROUND) || P : P;
   };
+  // 몸을 여기서 저기로 옮겨 앉거나 눕거나 설 틈이 있나. 믿는 벽들 사이로 가슴 높이로 트였나
+  const clear = (m, a, b, B = M.blocks(m)) => {
+    const y = Math.max(a[1], b[1]) + 0.9,
+      p = [a[0], y, a[2]],
+      q = [b[0], y, b[2]];
+    return !between(C.see, p, q, B.skip) && !(B.more && between(B.more, p, q));
+  };
   // 어디서부터 걷나. 눕거나 앉아 있으면 먼저 곁에 내려선다. { p 걷기 시작할 데, off 내려설 데 }
   const start = (m) => {
     const p = m.self.p,
@@ -145,7 +156,7 @@ export const make = (C, M) => {
         const [x, z] = midOf(g, q),
           d = (x - p[0]) * (x - p[0]) + (z - p[2]) * (z - p[2]);
         if (d > SHIFT * SHIFT || full.some((s) => (x - s[0]) * (x - s[0]) + (z - s[2]) * (z - s[2]) < 0.18)) continue;
-        for (const h of floorsOf(D, q)) if (h <= Math.max(p[1] - 0.1, C.y(x, z) + 0.12) && h > p[1] - 1) L.push([d, q, x, h, z]);
+        /* 몸을 옮길 틈이 있어야 한다: 앉고 누울 때와 같은 자로, 가슴 높이로 트였나 본다 */ for (const h of floorsOf(D, q)) if (h <= Math.max(p[1] - 0.1, C.y(x, z) + 0.12) && h > p[1] - 1 && clear(m, p, [x, h, z])) L.push([d, q, x, h, z]);
       }
     L.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[3] - b[3]);
     /* 걸어 나가면 가장 넓은 데로 이어지는 바닥으로, 그 가운데 가장 가까운 데로. 침대의 낮은 틀도 디딜 수는 있지만 거기서는 아무 데도 못 간다 */ let b = null,
@@ -161,17 +172,21 @@ export const make = (C, M) => {
     return (memo[6] = b ? { p: b, off: b } : { p });
   };
   return {
+    // 앉거나 누운 데서 일어설 틈이 없나. 그러면 어디로도 길이 안 나오지만, 저기가 막힌 것은 아니다
+    pinned: (m) => m.self.pose !== 'stand' && m.self.pose !== 'crawl' && !start(m).off,
     // p 에 손이 닿는 데까지. self 는 집으려는 그것(처음 표의 몇째나 따로 적은 것)
     // L 은 거기 놓으려는 것의 상자들. 제 몸이 선 데에는 못 놓으므로 비켜 선다
     reach: (m, p, self = {}, L = []) => {
-      const F = L.map((b) => [foot(b), b.c[1] - b.e[1], b.c[1] + b.e[1]]),
+      const PUT = L.map((b) => [foot(b), b.c[1] - b.e[1], b.c[1] + b.e[1]]),
         B = M.blocks(m),
         may = (x, h, z) => {
           const s = shoulderOf([x, h, z], 'stand', m.tall);
           const no = (b) => b && !under(b, p) && (self.i === undefined || b.i !== self.i) && (self.id === undefined || b.of !== self.id);
-          return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - STOOP && !F.some(([f, lo, hi]) => hi > h + 0.05 && lo < h + m.tall && apart(f, x, z) < WAIST) && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
+          return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - STOOP && !PUT.some(([f, lo, hi]) => hi > h + 0.05 && lo < h + m.tall && apart(f, x, z) < WAIST) && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
         };
-      return find(m, p, armOf(m.tall) - 0.12, may);
+      /* 누가 서거나 앉은 데는 뺀다. 남은 데가 없으면 그 사람이 비킬 줄로 알고 간다 */ const F = still(m),
+        room = (x, h, z) => !F.some((q) => (x - q.p[0]) * (x - q.p[0]) + (z - q.p[2]) * (z - q.p[2]) < NEAR * NEAR);
+      return (F.length ? find(m, p, armOf(m.tall) - 0.12, (x, h, z) => room(x, h, z) && may(x, h, z)) : null) ?? find(m, p, armOf(m.tall) - 0.12, may);
     },
     // p 에 있는 그것(L 상자들)이 서서 보이는 데까지. 손이 닿는 데와 다르다: 벽감 속은 바로 앞에서 덮개에 가린다
     look: (m, p, L) => {
@@ -184,12 +199,8 @@ export const make = (C, M) => {
     near: (m, p, d) => find(m, p, d),
     // 저 위에 앉거나 누울 수 있는 곁까지. 옮겨 앉는 법칙과 같은 거리이고, 가슴 높이로 트여 있어야 한다
     beside: (m, p) => {
-      const B = M.blocks(m),
-        may = (x, h, z) => {
-          const y = Math.max(h, p[1]) + 0.9;
-          return !between(C.see, [x, y, z], [p[0], y, p[2]], B.skip) && !(B.more && between(B.more, [x, y, z], [p[0], y, p[2]]));
-        };
-      return find(m, p, SHIFT, may);
+      const B = M.blocks(m);
+      return find(m, p, SHIFT, (x, h, z) => clear(m, [x, h, z], p, B));
     },
     // 이 길의 첫머리를 막고 선 사람이 있나
     held: (m, P) => {

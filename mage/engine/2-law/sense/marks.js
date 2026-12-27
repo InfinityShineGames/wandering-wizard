@@ -32,7 +32,7 @@ export const make = ({ things, from }, known) => {
     if (far) l.turned = far;
     if (f.holds && known.kinds[o.kind].opens) {
       const L = things.in(o.k).map((i) => ((x) => ({ like: i.kind, n: r2(i.n), ...(i.s.wet > 0.1 ? { wet: r2(i.s.wet) } : {}), ...(i.marks ? { marks: i.marks } : {}), ...(i.s.burnt > 0.05 ? { burnt: r2(i.s.burnt) } : {}), ...(x ? { turned: x } : {}) }))(turned(i)));
-      if (L.length) l.in = L;
+      /* 속의 차례는 보이는 모습의 차례다. 번호가 새지 않게 */ if (L.length) l.in = L.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
     }
     return l;
   };

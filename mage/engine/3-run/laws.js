@@ -1,7 +1,6 @@
 // 어떤 법칙이 있고 어떤 차례로 부르나. 법칙 하나를 더하는 것은 불러오는 한 줄과 아래 한 줄이다
 import * as go from '../2-law/go.js';
 import * as grip from '../2-law/grip.js';
-import * as lay from '../2-law/lay.js';
 import * as drop from '../2-law/drop.js';
 import * as gulp from '../2-law/gulp.js';
 import * as pose from '../2-law/pose.js';
@@ -11,6 +10,12 @@ import * as fall from '../2-law/fall.js';
 import * as slack from '../2-law/slack.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
+import * as give from '../2-law/give.js';
+import * as bear from '../2-law/bear.js';
+import * as touch from '../2-law/touch.js';
+import * as tug from '../2-law/tug.js';
+import * as hit from '../2-law/hit.js';
+import * as deed from '../2-law/deed.js';
 // 힘과 이어짐:
 // 물과 불:
 // 만들기와 자람:
@@ -28,26 +33,30 @@ import * as pour from '../2-law/pour.js';
 export const ACTS = {
   go,
   'join.grip': grip,
-  'join.lay': lay,
+  /* 놓기에 담기와 붓기까지. 안에서 lay 를 부른다 */ 'join.lay': pour,
   'part.drop': drop,
   gulp,
   pose,
   rest,
   // 말과 사이:
+  'join.give': give,
+  'join.bear': bear,
+  'join.touch': touch,
+  'force.tug': tug,
+  'force.hit': hit,
   // 힘과 이어짐:
   // 물과 불:
   // 만들기와 자람:
-  'part.drop.self': dung.act,
-  'join.lay.self': bathe,
-  'join.lay.in': pour,
-  'join.lay.p': pour,
+  'part.void': dung.act,
+  'join.wash': bathe,
   // 병과 짐승:
 };
-// 같은 방식이라도 어디에 하는지로 법칙이 갈리면 「방식.자리」로 적는다: 제 몸에(self) · 속에(in) · 남의 손에(hand) …. 없으면 방식의 법칙이다
+// 얹기는 받는 것이 바닥과 그릇이면 lay, 사람의 손이면 give, 몸과 등이면 bear, 제 몸에 끼얹으면 wash, 얹는 것이 제 몸이면 touch 다. 제 몸에서 놓는 것은 void 다. 맨손의 힘은 함께 쥔 것에 걸면 tug, 사람에게 쓰면 hit 다
 export const lawOf = (g) => {
-  const n = g.how ? `${g.do}.${g.how}` : g.do,
-    to = g.what?.self ? 'self' : g.to && Object.keys(g.to)[0];
-  return to && ACTS[`${n}.${to}`] ? `${n}.${to}` : n;
+  if (g.do === 'join' && g.how === 'lay') return g.what?.self ? 'join.touch' : g.to?.hand ? 'join.give' : g.what?.back !== undefined || g.to?.worn || g.to?.back ? 'join.bear' : g.to?.self ? 'join.wash' : 'join.lay';
+  if (g.do === 'part' && g.what?.self) return 'part.void';
+  if (g.do === 'force' && !g.with && (g.on?.hand !== undefined || g.on?.face !== undefined)) return g.on.hand !== undefined ? 'force.tug' : 'force.hit';
+  return g.how ? `${g.do}.${g.how}` : g.do;
 };
 // 저절로 되는 느린 것. 60초마다 이 차례로
 export const SLOW = [
@@ -72,6 +81,7 @@ export const REACT = [
   ['slack', slack],
   ['fall', fall],
   // 말과 사이:
+  ['deed', deed],
   // 힘과 이어짐:
   // 물과 불:
   // 만들기와 자람:

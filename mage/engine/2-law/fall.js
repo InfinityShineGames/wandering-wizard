@@ -7,9 +7,9 @@ export const make = (read, submit) => {
     const w = things.at(o.k, t),
       p = w.p,
       /* 모양의 어디든 먼저 닿는 데까지 */ h = from.gap(o.k, things.boxes(o.k, t));
-    if (h === null || h < 0.03) return;
+    if (h === null || h < 0.03) return null;
     const sec = Math.sqrt((2 * h) / 9.8);
-    submit([['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - h, p[2]]], from: t, v: h / sec, end: t + Math.max(1, Math.ceil(sec)), q: w.q, falls: 1 }]], o.k);
+    return [['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - h, p[2]]], from: t, v: h / sec, end: t + Math.max(1, Math.ceil(sec)), q: w.q, falls: 1 }]];
   };
   return {
     // moved: [{ k, from 떠난 자리 }]
@@ -28,11 +28,13 @@ export const make = (read, submit) => {
           if (b) around(m.from.on === undefined ? m.from.p : spin(b.q, m.from.p).map((v, i) => v + b.p[i]), r);
         }
       }
+      /* 받침을 잃은 것을 모두 본 뒤에 한꺼번에 떨어뜨린다. 하나씩 하면 밑의 것과 그 위의 것이 함께 내려가는지가 번호를 탄다 */ const L = [];
       for (const k of [...S].sort((a, b) => a - b)) {
         const o = things.of(k);
         /* 매인 것이 버티는지는 이어짐의 법칙이 센다 */ if (from.tied(k) || o.at.hung !== undefined || o.at.twig !== undefined) continue;
-        /* 몸도 같다: 발밑이 없어지면 떨어진다 */ if (!from.borne(k)) drop(o, t);
+        /* 몸도 같다: 발밑이 없어지면 떨어진다 */ if (!from.borne(k)) L.push([k, drop(o, t)]);
       }
+      for (const [k, ops] of L) if (ops) submit(ops, k);
     },
     // 떨어지던 것이 닿는 초
     land: (k) => {

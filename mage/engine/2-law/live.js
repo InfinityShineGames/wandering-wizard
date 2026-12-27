@@ -4,6 +4,7 @@ export const needs = {
   read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'bodies.all', 'time.now', 'sky.light', 'sky.rain', 'sky.wind', 'from.covers', 'from.see'],
   submit: ['things.lose', 'things.turn', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
 };
+import { eyeOf } from '../0-kernel/arm.js';
 import { drift, clock, wakes, dozes, shine } from '../0-kernel/sleep.js';
 // 자다가도 깨는 만큼. 목이 타고, 춥고, 볼일이 급하고, 허기져서. 잠정
 const ROUSE = { thirst: 85, cold: 60, full: 85, hunger: 92 };
@@ -55,7 +56,7 @@ export const make = (read, submit, truth) => {
         };
         for (const n in d) d[n] = cl(d[n] * m, -g[n], 100 - g[n]);
         ops.push(['bodies.need', b.k, d]);
-        /* 감은 눈에는 빛이 안 든다 */ if (!sl) ops.push(['bodies.sun', b.k, shine(b.sun, h, from.see.lit([p[0], p[1] + 1.4, p[2]], t), m)]);
+        /* 감은 눈에는 빛이 안 든다 */ if (!sl) ops.push(['bodies.sun', b.k, shine(b.sun, h, from.see.lit(eyeOf(p, things.pose(b.k), b.tall), t), m)]);
         if (wet > 0) ops.push(['things.turn', b.k, { wet: -Math.min(wet, 0.0022 * m) }, truth.why.dry]);
         const ill = (g.hunger > 93 ? 0.03 : 0) + (g.thirst > 93 ? 0.05 : 0) + (g.sleepy > 98 ? 0.08 : 0),
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - 0.6 * press(g.thirst) - 0.45 * press(g.hunger) - 0.3 * press(g.cold)) : 0;

@@ -19,11 +19,12 @@ export const make = (read, submit, truth) => {
     run: (T) => {
       const t = time.now(),
         gone = new Set();
-      /* 앞의 것이 바뀌며 이것과 한 무더기가 되었을 수 있다. 저마다 지금 것을 본다 */ for (const { k } of things.all()) {
-        const o = things.of(k),
-          h = o?.s.heat ?? 0;
-        if (h < 60 || gone.has(o.k)) continue;
-        const m = turns.match(o.k, 'heat'),
+      /* 먼저 있던 것이 다 탄 뒤에 익은 것이 바뀐다. 바뀌며 한 무더기가 되므로, 섞어 하면 번호의 차례가 탄 만큼을 가른다 */ const hot = things.all().filter((o) => (o.s.heat ?? 0) >= 60).map((o) => [o.k, !!turns.match(o.k, 'heat')]);
+      for (const [k] of [...hot.filter((x) => !x[1]), ...hot.filter((x) => x[1])]) {
+        /* 앞의 것이 없어지며 이것이 옮겨졌거나 합쳐졌을 수 있다. 지금 것을 본다 */ const o = things.of(k),
+          m = o && !gone.has(k) && turns.match(k, 'heat');
+        if (!o || gone.has(k)) continue;
+        const h = o.s.heat,
           C = truth.kinds[o.kind]?.chars;
         if (m) {
           for (const x of m.L) gone.add(x.k);

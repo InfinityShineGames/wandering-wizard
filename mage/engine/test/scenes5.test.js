@@ -137,3 +137,32 @@ test('함께 든 것을 같은 데에 함께 놓으면 거기 놓인다', () => 
   const [, at] = w.show('빵')[0];
   ok.ok(at.p && Math.abs(at.p[2] - 0.5) < 0.02, JSON.stringify(at));
 });
+test('나란히 놓인 것 가운데 하나를 집으면 그것이 없어진 줄 안다. 옆의 것은 그대로 있는 줄 안다', () => {
+  const w = live([man(1, [0, 0, 0], { body: body() })], [-0.2, 0, 0.2].map((x) => ({ kind: '빵', at: { p: [x, 0, 0.5] } })), { force: { 1: [[grip([0.2, 0, 0.5], '빵')], [rest(60)]] } });
+  w.run(5);
+  ok.deepEqual(w.mind(1).on, [1, 1, 0]);
+});
+test('곁의 밥은 덜 배고파도 먹고 먼 밥은 더 배고파야 간다. 배고픔에 문턱이 없다', () => {
+  const when = (z) => {
+    const w = live([man(1, [0, 0, 0], { body: body({ hunger: 30 }) })], [{ kind: '빵', at: { p: [0, 0, z] } }]);
+    for (let t = 0; t < 8 * 3600; t += 300) {
+      w.run(300);
+      if (w.did(1).some((d) => d.do === 'gulp')) return t;
+    }
+    return Infinity;
+  };
+  const a = when(0.6),
+    b = when(7);
+  ok.ok(a < b && b < Infinity, JSON.stringify([a, b]));
+});
+test('걸어서 닿는 데부터 찾아 나가 벽 너머 안 보이던 밥을 찾는다', () => {
+  const w = live([goer(1, [0, 0, -6], '빵', 0.5)], [...door(-5, 0.35), ...door(5, 0.35), ...side(0.43, -5, 5), ...side(-0.43, -5, 5), { kind: '빵', at: { p: [0, 0, 7] } }]);
+  w.run(1800);
+  ok.ok(w.did(1).some((d) => d.do === 'gulp' && d.n > 0), JSON.stringify(w.at(1)));
+});
+test('누운 데서 일어설 틈이 없으면 저기가 막힌 것으로 적지 않는다', () => {
+  const box = [[0, 0, 0.75], [0, 0, -0.75]].map((p) => ({ kind: '담', at: { p } })),
+    w = live([man(1, [0, 0, 0], { body: body({ thirst: 70 }) })], [...side(1.05, -1, 1), ...side(-1.05, -1, 1), ...box, { kind: '통', at: { p: [0, 0, 5] } }, { kind: '물', n: 3, at: { in: 8 } }], { force: { 1: [[pose('lie', undefined, [1, 0])]] } });
+  w.run(30);
+  ok.ok(!w.mind(1).fails.some((f) => f.do === 'way'), JSON.stringify(w.mind(1).fails));
+});

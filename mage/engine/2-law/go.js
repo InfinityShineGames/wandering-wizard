@@ -125,8 +125,14 @@ export const make = (read, submit) => {
         n = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
       return { f: n < 1e-9 ? 1 : Math.min(1, Math.sqrt((q[0] - a[0]) * (q[0] - a[0]) + (q[2] - a[1]) * (q[2] - a[1])) / n), y: q[1] };
     },
-    // 좇는 것이 지금 있는 데. 안 보이면 마지막으로 보인 데
-    after: (f, who) => from.find(who, f.after, f.eyes, 1)?.p ?? f.after.p,
+    // 좇는 것이 한 초 뒤에 있을 데. 앞 초에 간 만큼 또 갈 줄로 본다. 지금 있는 데로만 가면 걷는 사람은 늘 한 걸음 앞에 있다. 안 보이면 마지막으로 보인 데
+    after: (f, who) => {
+      const o = from.find(who, f.after, f.eyes, 1),
+        t = time.now();
+      if (!o) return f.after.p;
+      const was = things.of(o.k).at.way ? things.at(o.k, t - 1).p : o.p;
+      return o.p.map((v, i) => (i === 1 ? v : 2 * v - was[i]));
+    },
     stand,
     left,
   };

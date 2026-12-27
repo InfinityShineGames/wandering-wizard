@@ -7,6 +7,7 @@ import * as ears from './sense/ears.js';
 import * as eyes from './sense/eyes.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
+import * as deeds from './sense/deeds.js';
 // 힘과 이어짐:
 // 물과 불:
 // 만들기와 자람:
@@ -18,6 +19,7 @@ const PARTS = [
     eyes,
     // 묶음마다 제 자리에 한 줄씩 더한다
     // 말과 사이:
+    deeds,
     // 힘과 이어짐:
     // 물과 불:
     // 만들기와 자람:
