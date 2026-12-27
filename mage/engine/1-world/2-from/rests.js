@@ -2,11 +2,11 @@
 import { spanAt } from '../../0-kernel/shape.js';
 // 이만큼 떨어져도 닿은 것으로 본다(m)
 const TOUCH = 0.03;
+import { moved, NOTURN } from '../../0-kernel/shape.js';
 export const make = ({ things, floors, ground }) => {
   // 밑면의 점들: 가장 낮은 상자들의 가운데와 네 귀
-  const feet = (k) => {
-    const L = things.boxes(k),
-      lo = Math.min(...L.map((b) => b.c[1] - b.e[1])),
+  const feet = (k, L = things.boxes(k)) => {
+    const lo = Math.min(...L.map((b) => b.c[1] - b.e[1])),
       P = [];
     for (const b of L) {
       if (b.c[1] - b.e[1] > lo + TOUCH) continue;
@@ -26,15 +26,28 @@ export const make = ({ things, floors, ground }) => {
     return P;
   };
   // 받치는 것들 [{ k 또는 0, p }]
-  const rests = (k) => {
+  const rests = (k, boxes) => {
     const L = [];
-    for (const p of feet(k)) {
+    for (const p of feet(k, boxes)) {
       const f = floors(p[0], p[2], k).find((s) => s.y <= p[1] + TOUCH && s.y >= p[1] - TOUCH) ?? (ground.y(p[0], p[2]) > p[1] ? { k: 0 } : null);
       if (f) L.push({ k: f.k, p });
     }
     return L;
   };
+  // k 를 세계의 (p, q)에 놓으면 무엇에서 잰 자리로 적나. 하나가 받치면 그것, 여럿이 받치면 그것들이 함께 딛고 있는 것. 없으면 땅(0)
+  const base = (k, p, q = NOTURN) => {
+    const S = [...new Set(rests(k, things.form(k).boxes.map((b) => moved(b, p, q))).map((r) => r.k))];
+    if (!S.length || S.includes(0)) return 0;
+    const up = (i) => {
+      const L = [i];
+      for (let j = things.of(i).at.on; j !== undefined; j = things.of(j).at.on) L.push(j);
+      return L;
+    };
+    const [a, ...rest] = S.map(up);
+    return a.find((i) => rest.every((L) => L.includes(i))) ?? 0;
+  };
   return {
+    base,
     rests,
     // 그 위에 얹힌 것들
     on: (k) => {

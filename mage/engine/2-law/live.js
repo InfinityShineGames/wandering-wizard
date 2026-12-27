@@ -8,9 +8,6 @@ export const needs = {
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 // 못 견디게 된 만큼. 18까지는 아무렇지 않다. 지금 엔진의 식
 const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82));
-// 허기 1점이 몇 kcal인가 · 물 1L가 목마름 몇 점인가. 땅 자료의 NOTES 에 근거
-const KCAL = 25,
-  SIP = 34;
 export const make = (read, submit, truth) => {
   const { things, bodies, time, sky, from } = read;
   return {
@@ -24,10 +21,10 @@ export const make = (read, submit, truth) => {
           const K = truth.kinds[o.kind]?.eat ?? {},
             each = things.kg(o.k) / o.n,
             n = Math.min(o.n, ((K.L && !K.kcal ? 0.0167 : 0.0042) * m) / each);
-          eaten.hunger += ((K.kcal ?? 0) / KCAL) * n;
-          eaten.thirst += (K.L ?? 0) * SIP * n;
+          eaten.hunger += ((K.kcal ?? 0) / truth.unit.kcal) * n;
+          eaten.thirst += (K.L ?? 0) * truth.unit.sip * n;
           eaten.full += each * 7 * n;
-          return ['things.lose', o.k, n, o.at, '몸이 씀'];
+          return ['things.lose', o.k, n, o.at, truth.why.body];
         });
         const kg = things.kg(b.k),
           /* 몸무게의 4분의 3제곱에 견준 하루의 필요. 60kg이 1 */ r = kg / 60,

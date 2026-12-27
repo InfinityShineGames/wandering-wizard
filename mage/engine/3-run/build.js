@@ -29,14 +29,13 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
     own.time.do.step(start);
     known.first.forEach((o, i) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: truth.first?.[i]?.s ?? {}, shape: o.shape, marks: o.marks }, spot(o.at), no[i]));
     (known.joins ?? []).forEach((j, i) => own.joins.do.tie({ ...j, a: no[j.a], b: j.b === null ? 0 : no[j.b], by: j.by.k !== undefined ? { ...j.by, k: no[j.by.k] } : j.by, firm: truth.joins?.[i] ?? 1 }, number(0, '이음', i)));
-    /* 이어진 것은 땅에서 잰다. 그냥 얹힌 것은 가장 많이 받치는 것에서 잰다 */ const seats = [];
+    /* 이어진 것은 땅에서 잰다. 그냥 얹힌 것은 받치는 것에서 잰다 */ const seats = [];
     for (const k of no) {
       const o = T.read.of(k);
       if (!o?.at.p || o.at.hung !== undefined || o.at.twig !== undefined || own.joins.read.of(k).length) continue;
-      const n = new Map();
-      for (const r of from.rests(k)) if (r.k) n.set(r.k, (n.get(r.k) ?? 0) + 1);
-      const best = [...n].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
-      if (best) seats.push([k, best[0]]);
+      const w = T.read.at(k, start),
+        b = from.base(k, w.p, w.q);
+      if (b) seats.push([k, b]);
     }
     for (const [k, b] of seats) {
       const w = T.read.at(k, start);

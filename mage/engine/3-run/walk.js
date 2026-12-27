@@ -3,13 +3,20 @@ import { meet, soon } from '../0-kernel/meet.js';
 // 몸의 반 굵기(m) · 몇 초 앞에서 알아차리나 · 몇 초를 못 나아가면 막힌 것을 느끼나. 잠정
 const R = 0.2,
   AHEAD = 3,
-  STUCK = 3;
+  STUCK = 3,
+  ARMS = 1.7; /* 마주 쥔 두 사람 사이의 가장 먼 거리 */
 export const make = ({ own, go }) => {
   const B = own.bodies.read,
     T = own.things.read,
     now = own.time.read.now,
     tell = own.bodies.do,
     TC = new Map() /* 짝 → 닿는 초. 걷는 길에서 나오는 값이라 저장하지 않는다 */;
+  // 한 물건을 함께 쥔 짝들
+  const shared = () => {
+    const L = [];
+    for (const b of B.all()) for (const o of T.held(b.k)) if (o.at.hand.length > 1) for (const h of o.at.hand) if (h > b.k) L.push([b.k, h]);
+    return L;
+  };
   const alive = () => B.all().filter((b) => b.alive && !T.of(b.k).at.back && !T.of(b.k).at.hand);
   // 길을 토막으로: [시작 초, 끝 초, 처음 점, 빠르기]
   const segs = (k) => {
@@ -91,6 +98,7 @@ export const make = ({ own, go }) => {
         const s = Math.floor(v);
         for (const x of [s - AHEAD, s]) if (x > t) n = Math.min(n, x);
       }
+      if (shared().some(([a, b]) => B.of(a).feet || B.of(b).feet)) n = t + 1;
       return Math.max(t + 1, n);
     },
     // 이 초의 걸음을 푼다. 돌려주는 것 { ended: 길이 끝난 몸, felt: 까닭이 난 몸 }
@@ -130,6 +138,14 @@ export const make = ({ own, go }) => {
           y = of(b);
         if (x !== y) G.set(Math.max(x, y), Math.min(x, y));
       }
+      /* 한 물건을 함께 쥔 이들도 한 무리다 */ const pairs = shared();
+      for (const [a, b] of pairs) {
+        if (!B.of(a).feet && !B.of(b).feet) continue;
+        for (const k of [a, b]) if (!G.has(k)) G.set(k, k);
+        const x = of(a),
+          y = of(b);
+        if (x !== y) G.set(Math.max(x, y), Math.min(x, y));
+      }
       const sets = new Map();
       for (const k of [...G.keys()].sort((a, b) => a - b)) (sets.get(of(k)) ?? sets.set(of(k), []).get(of(k))).push(k);
       for (const K of sets.values()) {
@@ -139,6 +155,26 @@ export const make = ({ own, go }) => {
             return { p: [p[0], p[2]], d: T.of(k).at.way ? [q[0] - p[0], q[2] - p[2]] : [0, 0], r: R, y: p[1] };
           }),
           M = meet(L, (a, b) => go.free(a, b, L[0].y));
+        /* 팔이 닿는 만큼보다 멀어질 수 없다. 힘의 법칙이 서기 전에는 둘 다 거기서 선다 */ for (const [a, b] of pairs) {
+          const i = K.indexOf(a),
+            j = K.indexOf(b);
+          if (i < 0 || j < 0) continue;
+          const d = (P, Q) => Math.sqrt((P[0] - Q[0]) * (P[0] - Q[0]) + (P[1] - Q[1]) * (P[1] - Q[1])),
+            now2 = d(L[i].p, L[j].p),
+            then = d(M[i].p, M[j].p);
+          if (then <= ARMS || then <= now2) continue;
+          for (const [x, y] of [
+            [i, j],
+            [j, i],
+          ]) {
+            M[x] = { ...M[x], p: L[x].p };
+            tell.feel(K[x], { what: 'pull', dir: [Math.round((L[y].p[0] - L[x].p[0]) * 100) / 100, Math.round((L[y].p[1] - L[x].p[1]) * 100) / 100] });
+            if (B.of(K[x]).told['끌림'] !== 1) {
+              tell.told(K[x], '끌림', 1);
+              felt.add(K[x]);
+            }
+          }
+        }
         K.forEach((k, i) => {
           const b = B.of(k);
           if (!b.feet) return;

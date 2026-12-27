@@ -12,7 +12,7 @@ export const make = () => {
   return {
     read: {
       // t 초까지 난 것. 난 차례가 아니라 내용의 차례로 준다
-      due: (t) => L.filter((o) => o.t <= t),
+      due: (t) => L.filter((o) => o.t <= t).sort((a, b) => a.t - b.t || (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)),
       next: () => L.reduce((m, o) => Math.min(m, o.t), Infinity),
       hums: () => Object.values(H),
     },

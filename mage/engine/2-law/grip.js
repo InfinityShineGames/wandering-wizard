@@ -1,5 +1,5 @@
 // 쥐기. 손이 저 점의 저렇게 생긴 것에 닿으면 그것이 손에 있다. 없으면 빈손으로 닫힌다
-export const needs = { read: ['things.of', 'things.held', 'things.kg', 'things.form', 'bodies.of', 'from.find'], submit: ['things.grip'] };
+export const needs = { read: ['things.of', 'things.held', 'things.load', 'things.form', 'bodies.of', 'from.find'], submit: ['things.grip'] };
 // 손 하나가 감싸는 부피(m³) · 한 손으로 드는 무게(kg) · 두 손이 필요한 크기(m). 잠정
 const FIST = 0.009,
   ONE = 9,
@@ -9,14 +9,14 @@ export const make = (read, submit) => {
   const hands = (k, n) => {
     const f = things.form(k),
       o = things.of(k);
-    return f.wide > BIG || (things.kg(k) / o.n) * n > ONE ? 2 : 1;
+    return f.wide > BIG || (things.load(k) / o.n) * n > ONE ? 2 : 1;
   };
   // 이 손들이 이것을 몇이나 더 쥘 수 있나
   const room = (who, k) => {
     const H = things.held(who).filter((o) => o.k !== k),
       free = 2 - H.reduce((s, o) => s + hands(o.k, o.n), 0),
       f = things.form(k),
-      each = things.kg(k) / things.of(k).n,
+      /* 위에 얹힌 것과 담긴 것까지 함께 들린다 */ each = things.load(k) / things.of(k).n,
       most = 40 * bodies.of(who).strong;
     if (free < 1) return 0;
     if (f.flows) return Math.min(0.4, most); /* 흐르는 것은 한 움큼 */

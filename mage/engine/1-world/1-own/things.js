@@ -22,7 +22,8 @@ const same = (a, b) => {
 };
 // 가는 중인 것이 t 초에 어디 있나. 지날 점들을 v m/s 로 간다. fall 이면 빠르기가 붙는다
 const along = (w, t) => {
-  let d = Math.max(0, t - w.from) * w.v;
+  const s = Math.max(0, t - w.from);
+  /* 떨어지는 것은 빨라진다 */ let d = w.falls ? 4.9 * s * s : s * w.v;
   const P = w.way;
   for (let i = 1; i < P.length; i++) {
     const a = P[i - 1],
@@ -244,6 +245,12 @@ export const make = ({ known, truth }) => {
   };
   const room = (k) => formOf(need(k)).holds - kept(k).reduce((s, o) => (o.at.in === k ? s + bulk(o.k, o.n) : s), 0);
   const fits = (k, n, h) => bulk(k, n) <= room(h) + 1e-6;
+  // 한 사람의 손 앞
+  const held1 = (h, t) => {
+    const w = read.at(h, t),
+      s = spin(w.q, [0, formOf(need(h)).hi[1] * 0.55, 0.3]);
+    return { p: [w.p[0] + s[0], w.p[1] + s[1], w.p[2] + s[2]], q: w.q };
+  };
   const read = {
     // 그 속에 더 들어갈 L · 그만큼이 차지하는 L
     room,
@@ -270,6 +277,11 @@ export const make = ({ known, truth }) => {
       if (POS.has(k)) return POS.get(k);
       if (a.p) return a.on === undefined ? { p: a.p, q: a.q ?? NOTURN } : up(read.at(a.on, t), a);
       if (a.way) return along(a, t);
+      if (a.hand?.length > 1) {
+        /* 여럿이 쥔 것은 쥔 이들의 가운데에 있다 */ const L = a.hand.map((h) => held1(h, t)),
+          p = [0, 1, 2].map((i) => L.reduce((s, x) => s + x.p[i], 0) / L.length);
+        return { p, q: L[0].q };
+      }
       const h = holderOf(a)[0],
         w = read.at(h, t),
         f = formOf(need(h)),

@@ -1,14 +1,11 @@
 // 처음 기억을 심는다. 참을 읽고 마음에 쓰는 곳은 여기 하나뿐이고, 도는 동안에는 부르지 않는다
 import { chance } from '../0-kernel/rand.js';
-// 허기 1점이 몇 kcal인가 · 물 1L가 목마름 몇 점인가. 법칙의 값과 같다
-const KCAL = 25,
-  SIP = 34;
 export const make = ({ known, truth, mind }) => (q, i) => {
   const eats = {},
     off = (what) => 0.85 + 0.3 * chance(q.key, '어림', what);
   for (const like of q.eaten ?? truth.common?.eaten ?? []) {
     const e = truth.kinds[like]?.eat;
-    if (e) eats[like] = { h: Math.round(((e.kcal ?? 0) / KCAL) * off(like) * 10) / 10, d: Math.round((e.L ?? 0) * SIP * off(like + ' L') * 10) / 10, ...(e.raw ? { raw: 1 } : {}) };
+    if (e) eats[like] = { h: Math.round(((e.kcal ?? 0) / truth.unit.kcal) * off(like) * 10) / 10, d: Math.round((e.L ?? 0) * truth.unit.sip * off(like + ' L') * 10) / 10, ...(e.raw ? { raw: 1 } : {}) };
   }
   /* 다니는 데와 그 둘레만 안다. 여기서 오래 산 사람은 본 것이 많을 뿐이다 */ const places = (q.roams ?? []).map((k) => known.places[k]).map((o) => ({ p: o.p, r: o.r ?? 1.5 })),
     home = q.at.bed === undefined ? null : known.first[q.at.bed].at.p,

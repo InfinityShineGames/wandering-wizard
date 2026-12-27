@@ -52,7 +52,6 @@ export const make = (C) => {
               u = [q[0] - d.at[0], q[2] - d.at[2]],
               l = Math.sqrt(u[0] * u[0] + u[1] * u[1]) || 1;
             m.fails.push({ do: 'go', p: [d.at[0] + (u[0] / l) * 0.35, d.at[1], d.at[2] + (u[1] / l) * 0.35], t: v.t });
-            m.rev++;
           }
         }
         /* 손을 뻗었는데 빈손이다: 거기 그것이 없더라 */ if (g.how === 'grip' && !d.got.length && !d.cut) {
@@ -76,7 +75,6 @@ export const make = (C) => {
           if (m.on[o.i] !== 1) {
             m.on[o.i] = 1;
             delete m.gone[o.i];
-            m.rev++;
           }
           if (o.look || m.look[o.i] || C.holds.has(o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...(o.look ?? {}), t };
           continue;
@@ -85,8 +83,7 @@ export const make = (C) => {
         if (!k) {
           k = { id: m.nid++ };
           m.more.push(k);
-          m.rev++;
-        } else if (gap(k.p, o.p) > 0.05 || k.n === 0) m.rev++;
+        }
         Object.assign(k, { like: o.like, p: o.p, q: o.q, look: o.look, n: o.look.n ?? 1, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {});
         seen.add('m' + k.id);
       }
@@ -107,14 +104,12 @@ export const make = (C) => {
             m.on[i] = 0;
             m.gone[i] = t;
             delete m.look[i];
-            m.rev++;
           }
       }
       for (const o of m.more)
         if (o.n > 0 && !seen.has('m' + o.id) && should(o, { id: o.id })) {
           o.n = 0;
           o.t = t;
-          m.rev++;
         }
     },
   };
@@ -126,7 +121,6 @@ export const make = (C) => {
         if (o.like === w.like) {
           o.n = Math.max(0, o.n - n);
           o.t = t;
-          m.rev++;
           return;
         }
         const c = o.look?.in?.find((x) => x.like === w.like);
@@ -143,7 +137,6 @@ export const make = (C) => {
         else {
           m.on[o.i] = 0;
           m.gone[o.i] = t;
-          m.rev++;
         }
         return;
       }

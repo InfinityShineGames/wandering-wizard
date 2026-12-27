@@ -1,5 +1,5 @@
 // 삼키기. 입에 넣은 것이 몸속으로 간다. 끊기면 그때까지 삼킨 만큼은 몸속에 있다. 배가 부른지는 몸속에 든 것이 정한다
-export const needs = { read: ['things.of', 'things.form', 'things.kg', 'from.find', 'from.pool'], submit: ['things.move', 'things.gain', 'ground.pour'] };
+export const needs = { read: ['things.of', 'things.form', 'things.kg', 'from.find', 'from.pool', 'from.others'], submit: ['things.move', 'things.gain', 'ground.pour'] };
 // 씹어 삼키는 빠르기 kg/s: 빵 0.34kg을 2분에. 마시는 빠르기: 0.25L를 4초에. 지금 엔진의 값
 const CHEW = 0.34 / 120,
   SIP = 0.0625;
@@ -33,9 +33,9 @@ export const make = (read, submit) => {
     begin: () => {},
     due: (g, who) => {
       const f = from.find(who, g.what, g.eyes);
-      if (f) return Math.min(g.n ?? 1, things.of(f.k).n) / rate(f.k);
+      /* 같은 것을 함께 먹는 이가 있으면 그만큼 빨리 바닥난다 */ if (f) return Math.min((g.n ?? 1) / rate(f.k), things.of(f.k).n / (rate(f.k) * (1 + from.others(who, f.k))));
       const w = from.pool(who, g.what);
-      return w ? Math.min(g.n ?? 1, w.kg) / SIP : 1;
+      return w ? Math.min((g.n ?? 1) / SIP, w.kg / (SIP * (1 + from.others(who, 'pool' + w.on)))) : 1;
     },
     wants: want,
     done: eat,

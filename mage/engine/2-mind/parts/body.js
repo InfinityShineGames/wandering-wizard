@@ -51,7 +51,7 @@ export const make = (C, M, W, X) => {
     if (late || g.tired > 78 || nightly) {
       const v = press(g.tired) * (late ? 1 : 0.3) + nightly * Math.min(1, g.tired / 30);
       for (const o of C.first) {
-        if (!o.p || m.on[o.i] !== 1 || !C.can(o.kind, '눕는다')) continue;
+        if (!o.p || m.on[o.i] !== 1 || !C.can(o.kind, 'lie')) continue;
         const mine = o.i === m.bed;
         const taken = Object.values(m.folk ?? {}).some((q) => t - q.t < 28800 && q.pose === 'lie' && gap(q.p, o.p) < 0.7);
         if (taken || sour(m, 'pose', o.p)) continue;
@@ -62,7 +62,7 @@ export const make = (C, M, W, X) => {
     // 앉아 쉬기
     if (g.tired > 24 && !late)
       for (const o of C.first) {
-        if (!o.p || m.on[o.i] !== 1 || !C.can(o.kind, '앉는다') || C.can(o.kind, '똥오줌') || sour(m, 'pose', o.p)) continue;
+        if (!o.p || m.on[o.i] !== 1 || !C.can(o.kind, 'sit') || C.can(o.kind, 'relieve') || sour(m, 'pose', o.p)) continue;
         add('피로', press(g.tired) * 0.2 + (h > 11.5 && h < 15 ? 2 : 0) - cost(m, far(o.p), dark), () => sit(m, o), { i: o.i }, o.p);
       }
     // 오래 안 가 본 데일수록 끌린다. 크기는 호기심이 정한다. 잠정: 하루면 다 새롭다

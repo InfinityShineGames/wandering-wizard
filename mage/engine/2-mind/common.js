@@ -70,6 +70,6 @@ export const make = (known) => {
     })(),
     HIDES,
     FOOT,
-    can: (kind, use) => !!kinds[kind]?.use?.includes(use),
+    can: (kind, use) => !!kinds[kind]?.use?.includes(known.uses[use]),
   };
 };

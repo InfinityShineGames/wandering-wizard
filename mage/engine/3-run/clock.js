@@ -59,7 +59,7 @@ export const make = (W, minds, { strict } = {}) => {
         /* 손이 일하는 동안의 걸음은 그 칸의 것이다 */ const f = L.feet ? g : eye(k, c.feet);
         const on = walk.start(k, f);
         if (L.feet) {
-          tell.step(k, { act: g, end: on ? Infinity : t + 1 });
+          /* 걷는 칸은 발이 끝낸다. 끝없음은 글로 못 적으므로 비워 둔다 */ tell.step(k, { act: g, end: on ? null : t + 1 });
           continue;
         }
       }
@@ -115,11 +115,11 @@ export const make = (W, minds, { strict } = {}) => {
         for (const w of R) w.e.got.push({ on, p: g.get(w.by) });
         continue;
       }
-      let left = Q[0].have ?? T.of(on)?.n ?? 0;
+      let left = Q.find((w) => w.have !== undefined)?.have ?? T.of(on)?.n ?? 0;
       if (F.length) {
         const g = flow(left, F);
         for (const w of F) {
-          w.e.got.push({ on, n: g.get(w.by), ...(w.pool ? { pool: w.pool } : {}) });
+          w.e.got.push({ on, n: g.get(w.by), ...(w.pool ? { pool: w.pool } : {}), ...(w.into ? { into: w.into } : {}) });
           left -= g.get(w.by);
         }
       }
@@ -249,6 +249,7 @@ export const make = (W, minds, { strict } = {}) => {
       wake = new Set();
     for (const b of B.all()) if (b.mouth && b.mouth.end <= t) b.alive ? utter(b.k, b.mouth) : tell.speak(b.k, null);
     if (t % SLOW === 0) {
+      /* 이어지는 몸짓도 그때까지를 센다. 먹던 빵과 뜨던 물이 겉에서도 그만큼 줄어 보인다 */ settle([], new Set(B.all().filter((b) => b.alive && b.hands?.on && b.hands.end > t).map((b) => b.hands.on)));
       const slept = new Map(B.all().map((b) => [b.k, !!b.asleep]));
       for (const L of slow) L.run(SLOW);
       for (const b of B.all()) if (slept.get(b.k) !== !!b.asleep) wake.add(b.k);
@@ -261,7 +262,14 @@ export const make = (W, minds, { strict } = {}) => {
     /* 걸음을 먼저 풀고, 손은 그 뒤의 자리로 본다 */ const { ended, felt } = walk.step();
     for (const k of felt) wake.add(k);
     const E = B.all()
-      .filter((b) => b.alive && b.hands && (b.hands.end <= t || (ended.has(b.k) && isFeet(b.hands.list[b.hands.i]))))
+      .filter((b) => b.alive && b.hands && ((b.hands.end !== null && b.hands.end <= t) || (ended.has(b.k) && isFeet(b.hands.list[b.hands.i]))))
+      .filter((b) => {
+        /* 다가가며 뻗는 손은 닿거나 때가 다할 때까지 기다린다 */ const h = b.hands,
+          c = h.list[h.i];
+        if (!c.feet || !b.feet || !c.for || t >= h.from + c.for || law(c).wants(h.act, b.k, t - h.since).length) return true;
+        tell.step(b.k, { end: t + 1 });
+        return false;
+      })
       .map((b) => ({ k: b.k }));
     const done = settle(E),
       S = [];
@@ -295,7 +303,7 @@ export const make = (W, minds, { strict } = {}) => {
     for (const b of B.all()) {
       if (!b.alive) continue;
       if (b.mouth) n = Math.min(n, Math.max(t + 1, b.mouth.end));
-      n = Math.min(n, Math.max(t + 1, b.hands ? b.hands.end : t + 1), Math.max(t + 1, b.sawAt + ROUND));
+      n = Math.min(n, Math.max(t + 1, b.hands ? (b.hands.end ?? t + ROUND) : t + 1), Math.max(t + 1, b.sawAt + ROUND));
     }
     for (const k of T.ways()) if (T.of(k).at.falls) n = Math.min(n, Math.max(t + 1, T.of(k).at.end));
     return Math.min(n, walk.next(), Math.max(t + 1, own.news.read.next()));
