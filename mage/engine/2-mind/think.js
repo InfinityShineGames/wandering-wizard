@@ -51,6 +51,7 @@ export const make = (C, M, W) => {
   const plan = (r) => (Array.isArray(r) ? { acts: r } : (r ?? {}));
   // 이 차례 가운데 벌써 거기서 안 됐던 것이 있나. 갈래마다 묻게 두면 빠뜨린다
   const vain = (m, acts) => {
+    /* 남에게 들려 있으면 걷지도 앉지도 못한다 */ if (m.self.borne && acts.some(({ act: g }) => g.do === 'go' || g.do === 'pose')) return true;
     let p = m.self.p;
     for (const { act: g } of acts) {
       if (g.do === 'go' && g.path) p = g.path.at(-1);
@@ -144,7 +145,7 @@ export const make = (C, M, W) => {
         if (done(r)) drop(m, own.id);
         else {
           say = r.say;
-          if (w.lips) speak();
+          /* 뜻을 이어 가는 동안에도 입은 따로 논다. 찾아간 사람 곁에 서서 말을 거는 것도 이때다 */ speak();
           if (r.acts?.length && !vain(m, r.acts)) return take(m, { ...own, v }, { ...r, say, aim: r.aim ?? own.aim });
           keep(m, own, { ...r, aim: r.aim ?? own.aim });
           if (r.acts?.length) later(own, m.t, LATER);

@@ -68,6 +68,16 @@ export const make = (C) => {
             .map(Number)
             .filter((f) => m.who[f].home === h),
     crew: (m) => (m.home === null ? 1 : O.dwell(m, m.home).length + 1),
+    // 우리 집에 남는 잠자리. 자리가 사는 사람보다 많을 때만. 없으면 null
+    spare: (m) => {
+      const H = m.homes[m.home],
+        L = H ? C.first.filter((o) => o.i >= H.from && o.i <= H.to && o.p && m.on[o.i] === 1 && C.can(o.kind, 'lie')) : [];
+      return L.length > O.crew(m) ? (L.findLast((o) => o.i !== m.bed)?.p ?? null) : null;
+    },
+    // 그 사람이 이 집에 산다고 안다. 우리 집에 묵게 되면 내 집이 된다
+    lives: (m, f, h) => {
+      O.meet(m, f).home = h;
+    },
     // 그 점에 있던 사람
     near: (m, p, d = THERE) => {
       let b = null,
@@ -128,6 +138,12 @@ export const make = (C) => {
         hush = typeof f.w === 'number' && f.w !== to && O.here(m, f.w, 12) ? 0.7 : 1,
         hot = c.feel < 0 && f.w !== 'me' ? 0.2 * -c.feel * (0.5 + m.nature.성미) : 0;
       return { to: { p: s ? s[0] : m.self.p, face: to }, loud: Math.round(Math.min(1, loudFor(d) * hush + hot) * 100) / 100, c: O.tells(m, to, c) };
+    },
+    // 그 사람 일이 내 일인 정도. 어린 만큼 덜하다. 옛 엔진(needs.caring · ripe)의 식
+    caring: (m, f) => {
+      const kin = O.kin(m, f),
+        kid = O.young(m, f);
+      return cl((m.age - 4) / 6, 0, 1) * ((kid && kin ? 1 : cl(1.6 - m.self.g.hunger / 100, 0.6, 1)) * (kin ? 1 : (O.rel(m, f).like / 100) * 0.45 + m.nature.인정 * 0.4) + (m.who[f]?.mine ? 0.5 : 0) + (kid ? 0.15 : 0));
     },
     // ---- 일
     // 그 사람이나 그 집의 일이 얼마나 내 일인가. 집은 'h몇'. 옛 엔진(feel.stake)의 식

@@ -61,6 +61,7 @@ export const make = (known) => {
       const [x, z] = mid(c);
       return [x, y(x, z) ?? 0, z];
     },
+    /* 사람의 몸은 무엇처럼 생겼나 */ body: known.body,
     form,
     placed,
     y,

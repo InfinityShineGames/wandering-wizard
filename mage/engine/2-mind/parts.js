@@ -22,6 +22,7 @@ import { make as folk } from './parts/folk.js';
 import { make as give } from './parts/give.js';
 import { make as own } from './parts/own.js';
 import { make as learn } from './parts/learn.js';
+import { make as care } from './parts/care.js';
 // 힘과 이어짐:
 // 물과 불:
 // 만들기와 자람:
@@ -30,12 +31,13 @@ export const PARTS = {
   yields,
   body,
   // 묶음마다 제 자리에 한 줄씩 더한다
-  // 말과 사이: talk 가 앞이다. 들은 말과 눈앞의 일을 알아듣고 m.heard 와 m.saw 에 적어 두면 뒤의 넷이 읽는다
+  // 말과 사이: talk 가 앞이다. 들은 말과 눈앞의 일을 알아듣고 m.heard 와 m.saw 에 적어 두면 뒤의 다섯이 읽는다
   talk,
   folk,
   give,
   own,
   learn,
+  care,
   // 힘과 이어짐 · 짓기:
   // 물과 불:
   // 만들기와 자람:

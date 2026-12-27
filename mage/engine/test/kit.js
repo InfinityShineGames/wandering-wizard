@@ -85,7 +85,7 @@ export const give = (i, face, p, n, sec = 20) => ({ act: { do: 'join', how: 'lay
   tug = (i = 0, size = 1) => ({ act: { do: 'force', with: null, on: { hand: i }, dir: [0, 0, -1], size } });
 // 진짜 마음을 가진 사람들의 작은 마을. L [{ name, age, home, kids, mate, at, nature, body, likes, since, … }] 의 몇째가 얼굴이다
 // homes [[x, z], …] 집마다 반지름 2.6m의 자리. first 의 것 가운데 home 이 적힌 것이 그 집의 것이다. said 에 한 말이, log 에 받은 것이 쌓인다
-export const town = (L, first = [], { homes = [], ground, more, saved, order, start, watch } = {}) => {
+export const town = (L, first = [], { homes = [], ground, more, saved, order, start, watch, salt } = {}) => {
   const F = [...first].sort((a, b) => (a.home ?? 99) - (b.home ?? 99)),
     l = land(F.map(({ home, ...o }) => o), ground, more);
   l.known.faces = L.map((q, i) => ({ name: q.name ?? '가' + i, home: q.home ?? null, sex: q.sex ?? 'm', age: q.age ?? 30, ...(q.kids ? { kids: q.kids } : {}), ...(q.mate !== undefined ? { mate: q.mate } : {}) }));
@@ -115,7 +115,7 @@ export const town = (L, first = [], { homes = [], ground, more, saved, order, st
       },
     },
     P = order ? order.map((i) => l.truth.people[i]) : l.truth.people,
-    w = build(l, { strict: true, people: P, minds, ...(saved ? { saved } : {}) }),
+    w = build(l, { strict: true, people: P, minds, ...(salt ? { salt } : {}), ...(saved ? { saved } : {}) }),
     T = w.bench.own.things.read,
     k = (f) => w.bench.own.bodies.read.all().find((b) => b.face === f).k;
   return {

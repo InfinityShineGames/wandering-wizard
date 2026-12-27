@@ -352,6 +352,95 @@ test('겪어 배우기: 먹고 앓으면 요 몇 시간에 먹은 가장 낯선 
   same(hear(1), [0, false]);
   same(hear(0), [undefined, true]);
 });
+const BED = (p, home) => ({ kind: '침대', home, at: { p } });
+test('쓰러져 앓는 사람은 업어다 그 사람 집에 눕힌다. 성한 사람이 누워 자면 안 업는다. 못 들면 들 만한 사람을 부르고, 그 사람이 와서 업는다', () => {
+  const run = (sick, strong, order) => {
+    const w = town([{ home: 0, at: [0, 0, 0], strong, likes: { 1: 50 } }, { home: 1, at: { p: [2, 0, 2.5], pose: 'lie', asleep: 1 }, body: { sleepy: 80, tired: 60 }, likes: { 0: 40 } }, { home: 1, at: [-6, 0, 6], likes: { 0: 40, 1: 75 } }], [BED([4, 0, 6], 1), BED([6, 0, 6], 1), BED([-5, 0, -5], 0)], { ...TWO, order });
+    if (sick) w.own.bodies.do.ail(w.k(1), sick);
+    w.run(200);
+    return w;
+  };
+  const abed = (w) => w.T.of(w.k(1)).at.on !== undefined && w.at(1)[2] === 6,
+    why = (w, k) => w.acts[k].some((a) => a.why === '걱정');
+  const a = run(60, 12),
+    b = run(0, 12),
+    c = run(60, 7);
+  same([abed(a), abed(b), abed(c)], [true, false, true]);
+  same([why(a, 0), why(b, 0)], [true, false]);
+  ok.ok(by(c, 0).some((s) => s.to === 2 && s.c.s === 'ill' && s.c.p) && why(c, 2), '불러서 2가 온다');
+  same(run(60, 7, [2, 1, 0]).at(1), c.at(1));
+});
+test('떠는 사람을 보면 우리 옷을 걸쳐 준다. 안 떨면 안 준다. 다친 사람은 안아 준다', () => {
+  const run = (cold, hurt) => {
+    const w = town([{ home: 0, at: [-3, 0, -2.5], likes: { 1: 60 } }, { home: 1, at: [0, 0, 0], body: { cold }, likes: { 0: 60 } }], [{ kind: '저고리', n: 2, home: 0, at: { p: [-4, 0, -4] } }], TWO);
+    if (hurt) w.own.bodies.do.hurt(w.k(1), 'arm', 30);
+    w.run(120);
+    return [w.T.worn(w.k(1)).length, w.log[1].some((v) => v.happened?.some((h) => h.touch && h.to.hand === 'me'))];
+  };
+  same(run(80), [1, true]);
+  same(run(0), [0, false]);
+  same(run(0, 1), [0, true]);
+});
+test('잘 데 없는 낯선 사람에게 묵고 가라고 한다. 남는 자리가 없으면 안 권하고, 집이 있는 사람과 한낮의 겁 많고 무뚝뚝한 사람은 안 따른다', () => {
+  const run = (beds, nature, start = 61200) => {
+    const w = town([{ name: '한이', home: 0, age: 40, at: [0, 0, 0], nature: { 말수: 0.9, 인정: 0.9, 겁: 0.1 }, heart: { lonely: 60 } }, { name: '두리', from: '먼 데', at: [1.4, 0, 0], nature: { 말수: 0.8, 겁: 0.1, 믿음: 0.9, ...nature }, body: { tired: 40 } }, { home: 0, at: [-3, 0, -3], likes: { 0: 60 } }], Array.from({ length: beds }, (_, i) => BED([-5 + i * 1.1, 0, -5], 0)), { ...TWO, start });
+    w.run(150);
+    return w;
+  };
+  const a = run(3),
+    stay = (w) => by(w, 0).some((s) => s.c.want?.do === 'pose' && !s.c.not);
+  same([stay(a), stay(run(2))], [true, false]);
+  ok.ok(a.mind(1).home !== null && a.mind(1).bed !== null && a.mind(0).who[1].home === 0);
+  const c = run(3, { 겁: 1, 믿음: 0, 인정: 0 }, T0);
+  same([stay(c), c.mind(1).home], [true, null]);
+});
+test('아이는 곁의 아이를 쫓아가 손을 대고, 잡힌 아이가 되쫓는다. 어른은 안 그런다', () => {
+  const run = (age) => {
+    const w = town([{ age, home: 0, at: [0, 0, 0], tall: 1.3, heart: { bored: 60 }, likes: { 1: 50 } }, { age, home: 1, at: [2, 0, 1], tall: 1.3, heart: { bored: 60 }, likes: { 0: 50 } }]);
+    w.run(200);
+    return [0, 1].map((k) => w.log[k].flatMap((v) => v.happened ?? []).filter((h) => h.touch && h.to.hand === 'me').length);
+  };
+  const a = run(9);
+  ok.ok(a[0] > 0 && a[1] > 0, JSON.stringify(a));
+  same(run(30), [0, 0]);
+});
+test('서운함이 성미를 넘으면 치고, 인정 있는 사람은 나중에 제가 잘못했다고 한다. 겁이 많으면 안 친다', () => {
+  const run = (nature) => {
+    const w = town([{ home: 0, at: [0, 0, 0], nature: { 성미: 0.8, 겁: 0.1, 인정: 0.8, ...nature }, likes: { 1: -20 } }, { home: 1, at: [1.5, 0, 0], nature: { 성미: 0, 겁: 0.9 }, likes: { 0: 10 } }], [], TWO);
+    w.mind(0).rel[1].sore = 70;
+    w.run(400);
+    return [w.log[1].some((v) => v.felt?.some((f) => f.what === 'hit')), by(w, 0).some((s) => s.c.feel <= -1 && s.c.of.do === 'force' && s.c.of.w === 'i')];
+  };
+  same(run({}), [true, true]);
+  same(run({ 인정: 0.1 }), [true, false]);
+  same(run({ 성미: 0, 겁: 1 }), [false, false]);
+});
+test('외로우면 좋아하는 사람을 찾아가 곁에 머물며 말한다. 외롭지 않으면 안 간다. 가 봤는데 없으면 한동안 다시 안 간다', () => {
+  const run = (lonely, there = 1) => {
+    const w = town([{ home: 0, at: [-4, 0, -2], heart: { lonely }, nature: { 말수: 0.6 }, likes: { 1: 80 } }, { home: 1, at: there ? [5, 0, 4.5] : [-7, 0, 7], likes: { 0: 60 } }], [{ kind: '벽', at: { p: [-6, 0, 5.5] } }], TWO);
+    w.run(400);
+    return w;
+  };
+  const a = run(80),
+    b = run(5);
+  same([a.acts[0].some((x) => x.why === '외로움'), b.acts[0].some((x) => x.why === '외로움')], [true, false]);
+  ok.ok(a.said.length > 2 && a.mind(0).heart.lonely < 60);
+  const c = run(80, 0);
+  ok.ok(c.mind(0).lost[1] > T0 || c.mind(0).spot[1], '없더라고 적거나 다른 데서 보았다');
+});
+test('소문은 두 다리를 건너면 두 다리로 남는다. 번호를 모두 새로 매겨도 말과 마음이 똑같다', () => {
+  const run = (salt) => {
+    const w = town([{ home: 0, at: [0, 0, 0], likes: { 1: 60 }, nature: { 말수: 1 }, heart: { lonely: 60 } }, { home: 1, at: [1.2, 0, 0], likes: { 0: 60, 2: 60 }, nature: { 말수: 1 }, heart: { lonely: 60 } }, { home: 1, at: [2.4, 0, 0], likes: { 1: 60, 0: -70 }, nature: { 말수: 1 }, heart: { lonely: 60 } }, { home: 1, at: [-7, 0, 7] }], [bread()], { ...TWO, salt });
+    w.mind(0).ev.push({ id: 900, f: { do: 'join', how: 'grip', w: 3, x: '빵', n: 3, p: [-4, 0, -4], t: T0 - 40000, own: 'h0', took: 1 }, t: T0 - 40000, sal: 60, d: [['h0', '재산', -18]], told: {}, hop: 0 });
+    /* 0이 1에게 말할 때 2는 아직 멀리 있다 */ w.run(150);
+    return w;
+  };
+  const a = run(0),
+    b = run(5);
+  const hop = [1, 2].map((k) => a.mind(k).ev.find((e) => e.f.w === 3 && e.f.x === '빵'));
+  ok.ok(hop[0] && hop[0].hop === 0 && hop[0].src === 0);
+  same([a.said, a.mind(0), a.mind(1), a.mind(2)], [b.said, b.mind(0), b.mind(1), b.mind(2)]);
+});
 test('사람 차례를 뒤섞어도, 저장해 이어도 말과 물건이 똑같다', () => {
   const run = (order) => {
     const w = theft(0.1, order);

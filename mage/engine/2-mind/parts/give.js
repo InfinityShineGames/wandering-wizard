@@ -17,12 +17,6 @@ export const make = (C, M, W, X) => {
       s = m.said[f];
     return Math.max(q?.thin && m.t - q.t < 43200 ? 85 : 0, s?.s === 'hunger' && m.t - s.t < 9000 ? 66 : 0);
   };
-  // 그 사람 일이 내 일인 정도. 옛 엔진(needs.caring)의 식
-  const caring = (m, f) => {
-    const kin = P.kin(m, f),
-      kid = P.young(m, f);
-    return (kid && kin ? 1 : cl(1.6 - m.self.g.hunger / 100, 0.6, 1)) * (kin ? 1 : (P.rel(m, f).like / 100) * 0.45 + m.nature.인정 * 0.4) + (m.who[f]?.mine ? 0.5 : 0) + (kid ? 0.15 : 0);
-  };
   // 그 사람을 위하는 마음. 옛 엔진(talk.willing)의 식
   const warm = (m, f) => {
     const r = P.rel(m, f);
@@ -88,6 +82,10 @@ export const make = (C, M, W, X) => {
     if (!f?.do) return 0;
     const mine = m.aims.find((a) => a.part === 'give' && a.what === '부탁' && a.aim.w === by && a.aim.x === f.x);
     if (c.will) {
+      /* 묵고 가겠다고 했다. 이제 우리 집 사람이다. 식구에게도 말해 둔다 */ if (f.do === 'pose' && m.home !== null && P.meet(m, by).home === undefined) {
+        for (const q of P.dwell(m, m.home)) m.talk.say.push({ to: q, c: { w: by, own: 'h' + m.home }, t: m.t });
+        P.lives(m, by, m.home);
+      }
       /* 주겠다고 했다. 올 때까지 기다린다 */ if (mine && f.to === 'me') mine.aim = { ...mine.aim, t0: m.t + 120 };
       return 0;
     }
@@ -122,6 +120,20 @@ export const make = (C, M, W, X) => {
       m.talk.say.push({ to: f.to, c: f.c, t: m.t, via: by });
       return X.reply(m, by, aye({ do: 'say', w: 'me', to: f.to })) && 1;
     }
+    if (f.do === 'pose' && f.p) {
+      /* 묵고 가라고 한다. 집이 있으면 마다하고, 없으면 믿는 만큼 따른다. 옛 엔진(talk.willing 묵음)의 식 */ const h = (m.t % DAY) / 3600;
+      if (m.home !== null || !(warm(m, by) + 4 + m.self.g.tired / 15 + (h > 16 || h < 5 ? 3.5 : 0) + (m.age < 18 ? 1 : 0) - 5 * m.nature.겁 > 0)) return X.reply(m, by, nay(f)) && 1;
+      const k = P.meet(m, by).home ?? 1000 + by,
+        i = C.first.findIndex((o) => o.p && C.can(o.kind, 'lie') && P.flat(o.p, f.p) < 0.5);
+      m.homes[k] ??= { p: f.p, r: 2.7, from: 0, to: -1 };
+      P.lives(m, by, k);
+      m.home = k;
+      if (i >= 0) {
+        m.on[i] = 1;
+        m.bed = i;
+      }
+      return X.reply(m, by, aye(f)) && 1;
+    }
     if (f.do === 'go' && f.p) {
       if (!willing(m, by)) return X.reply(m, by, nay(f)) && 1;
       X.plant(m, { part: 'give', what: '함께', key: { w: by }, aim: { w: by, go: f.p }, v: 14 });
@@ -131,7 +143,7 @@ export const make = (C, M, W, X) => {
   };
   // 다음 차례. 물건이 손에 없으면 가지러 가고, 있으면 그 사람 곁으로 가서 내민다
   const pass = (m, a, did) => {
-    const last = did.findLast((d) => d.act.to?.hand);
+    const last = did.findLast((d) => d.act.to?.hand || d.act.to?.worn);
     if (last) {
       const n = last.left.find((o) => o.like === a.x)?.n ?? 0;
       if (n > 0) {
@@ -157,6 +169,7 @@ export const make = (C, M, W, X) => {
       if (!R) return null;
       return { acts: [...X.free(m), ...X.go(m, R), { act: { do: 'join', how: 'grip', what: { p: s.p, like: s.like }, n: Math.min(a.n, Math.floor(s.n)) } }], aim: a };
     }
+    /* 덮어 주는 것은 자는 사람에게도 한다 */ if (a.worn && P.here(m, a.w, 1.1)) return { acts: [{ act: { do: 'join', how: 'lay', what: { hand: i }, to: { worn: { p: m.spot[a.w][0], face: a.w } }, n: 1 } }], aim: a };
     if (P.here(m, a.w, 1.1) && P.awake(m, a.w)) return { acts: [{ act: { do: 'join', how: 'lay', what: { hand: i }, to: { hand: { p: m.spot[a.w][0], face: a.w } }, n: Math.min(a.n, amount(m.self.hands[i])) }, for: HOLD }], aim: a };
     /* 가 봤는데 없으면 그만둔다 */ if (a.tries && did.some((d) => d.do === 'go' && !d.cut) && !P.here(m, a.w, 6)) {
       m.lost[a.w] = m.t;
@@ -164,6 +177,19 @@ export const make = (C, M, W, X) => {
     }
     const A = X.visit(m, a.w, 0.8);
     return A && { acts: A.length ? A : [{ act: { do: 'rest' }, for: 5 }], aim: { ...a, tries: (a.tries ?? 0) + 1 } };
+  };
+  // 떠는 사람에게 우리 옷을 걸쳐 준다. 옛 엔진(needs.tending 추움)의 식. 떠는 것은 겉에서 70쯤으로 본다. 잠정
+  const cover = (m, x, f, L) => {
+    const q = m.folk[f],
+      t = m.t,
+      p = P.where(m, f);
+    if (!q?.shivers || t - q.t > 3600 || t - (m.goods.gave[f] ?? -1e9) < 12000 || !p || P.caring(m, f) < 0.22) return;
+    for (const s of X.mine(m, L)) {
+      if (!C.can(s.like, 'wear') || s.n < 1) continue;
+      const aim = { w: f, x: s.like, n: 1, worn: 1, care: 1, miss: 0 },
+        v = press(70) * 0.75 * P.caring(m, f) - X.lose(m, s.like, L, 1) * 0.3 - X.cost(m, x.far(s.p) + X.gap(s.p, p.p), x.dark) - 2;
+      x.add('걱정', v, () => pass(m, aim, []), { w: f }, s.p, aim);
+    }
   };
   return {
     born: (m) => {
@@ -240,8 +266,9 @@ export const make = (C, M, W, X) => {
         for (const k in m.who) {
           const f = +k,
             hun = hungry(m, f);
+          cover(m, x, f, L);
           if (hun < 50 || t - (G.gave[f] ?? -1e9) < 12000 || t - (m.lost[f] ?? -1e9) < 10200 || !P.awake(m, f)) continue;
-          const care = caring(m, f) * cl((m.age - 4) / 6, 0, 1),
+          const care = P.caring(m, f),
             p = P.where(m, f),
             same = m.who[f].home !== undefined && m.who[f].home === m.home,
             u = press(hun) * 0.75 + (m.folk[f]?.ill ? 18 : 0);
@@ -300,7 +327,8 @@ export const make = (C, M, W, X) => {
     worth: (m, a, x) => {
       const r = P.rel(m, a.w);
       if (a.p) return a.t0 ? 0.01 : Math.max(2, press(Math.max(m.self.g.hunger, m.self.g.thirst)) * 0.6);
-      if (a.care) return press(hungry(m, a.w)) * 0.75 * caring(m, a.w) + 1 - (x.late ? 10 : 0);
+      if (a.worn) return press(70) * 0.75 * P.caring(m, a.w);
+      if (a.care) return press(hungry(m, a.w)) * 0.75 * P.caring(m, a.w) + 1 - (x.late ? 10 : 0);
       return 8 + 9 * (m.nature.정직 ?? 0.5) + r.like * 0.05;
     },
   };

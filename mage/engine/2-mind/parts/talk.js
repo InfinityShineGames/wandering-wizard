@@ -74,8 +74,16 @@ export const make = (C, M, W, X) => {
       return 0;
     }
     if (f.s && typeof f.w === 'number') {
-      m.said[f.w] = { s: f.s, t: m.t };
+      m.said[f.w] = { s: f.s, t: m.t, ...(f.p ? { p: f.p } : {}) };
+      /* 어디 쓰러져 있다고 들었다 */ if (f.p && !(m.spot[f.w]?.[1] > m.t - 300)) {
+        m.spot[f.w] = [f.p, m.t - 301];
+        delete m.lost[f.w];
+      }
       /* 배고프거나 아프다는 말이면 무엇을 해 줄지 따져 본다 */ return f.s === 'hunger' || f.s === 'ill' ? 1 : 0;
+    }
+    if (f.own !== undefined && !f.do && typeof f.w === 'number') {
+      /* 누구네 집에 산다더라 */ if (typeof f.own === 'string') P.lives(m, f.w, +f.own.slice(1));
+      return 0;
     }
     if (f.eat && f.x) {
       /* 지금 그것을 먹으러 가던 길일 수도 있다 */ return X.warn(m, f.x, by ?? '?') ? 1 : 0;
@@ -179,6 +187,10 @@ export const make = (C, M, W, X) => {
     }
     /* 처음 보는 사람: 누구인지 묻고 제 이름을 댄다 */ if (!P.named(m, w)) add(26 + 12 * (T.말수 ?? 0.5) - 10 * T.겁 + (old ? 5 : 0), ask({ w, nm: '?' }));
     if (m.nm !== null && !m.who[w]?.told && !P.named(m, w)) add(20 + 14 * (T.말수 ?? 0.5) - 12 * T.겁, { w: 'me', nm: m.nm });
+    /* 잘 데가 없어 보이는 사람에게 묵고 가라고 한다. 옛 엔진(talk.topic 묵음)의 식 */ if (m.age > 25 && m.home !== null && P.meet(m, w).home === undefined) {
+      const b = P.spare(m);
+      if (b) add(6 + 18 * T.인정 + r.like * 0.3 - 8 * T.겁 + (h > 15 ? 16 : 0), bid({ do: 'pose', pose: 'lie', w, p: b }));
+    }
     /* 못 보던 사람이 왔다 */ for (const k in m.who) {
       const o = m.who[k];
       if (+k !== w && o.nm === undefined && t - o.f < 2 * DAY && P.named(m, w) && Object.keys(o.spread ?? {}).length < 4) add(34 - (t - o.f) / 9600, { w: +k, p: m.spot[k]?.[0], t: m.spot[k]?.[1], new: 1 }, { spread: +k });
@@ -213,7 +225,7 @@ export const make = (C, M, W, X) => {
     return say;
   };
   // 할 말을 마음에 담아 둔 만큼. 제 잘못은 정직한 만큼, 남의 잘못은 성미만큼 민다. 옛 엔진(talk.urge)의 식
-  const urge = (m, s) => (!(s.c.feel < 0) ? 7 : core(s.c)?.w === 'me' ? 6 + 12 * (m.nature.정직 ?? 0.5) : 5 + 12 * m.nature.성미 + P.rel(m, s.to).sore * 0.12);
+  const urge = (m, s) => (s.push ?? 0) + (!(s.c.feel < 0) ? 7 : core(s.c)?.w === 'me' ? 6 + 12 * (m.nature.정직 ?? 0.5) : 5 + 12 * m.nature.성미 + P.rel(m, s.to).sore * 0.12);
   return {
     born: (m, o) => {
       P.born(m, o);
