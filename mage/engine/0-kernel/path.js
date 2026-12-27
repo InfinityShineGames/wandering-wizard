@@ -22,8 +22,9 @@ export const midOf = (m, c) => {
   const o = (m.N * m.C) / 2;
   return [((c % m.N) + 0.5) * m.C - o, (Math.floor(c / m.N) + 0.5) * m.C - o];
 };
-// over: 칸 → 0 트임 · 1 막힘. 없으면 지도대로
-const shut = (m, over, c) => over?.get(c) ?? m.wall[c];
+// over: 칸 → 딛는 높이, 막혔으면 null. 없는 칸은 지도대로
+const shut = (m, over, c) => (over?.has(c) ? over.get(c) === null : !!m.wall[c]),
+  high = (m, over, c) => over?.get(c) ?? m.h?.[c] ?? 0;
 // 두 점 사이가 곧게 트였나
 export function straight(m, a, b, over) {
   const dx = b[0] - a[0],
@@ -32,12 +33,12 @@ export function straight(m, a, b, over) {
   let was = -1;
   for (let i = 0; i <= n; i++) {
     const c = cellOf(m, a[0] + (dx * i) / (n || 1), a[1] + (dz * i) / (n || 1));
-    if (c < 0 || shut(m, over, c) || (was >= 0 && steep(m, was, c))) return false;
+    if (c < 0 || shut(m, over, c) || (was >= 0 && steep(m, over, was, c))) return false;
     was = c;
   }
   return true;
 }
-const steep = (m, c, q) => m.h !== undefined && Math.abs(m.h[c] - m.h[q]) > STEP;
+const steep = (m, over, c, q) => Math.abs(high(m, over, c) - high(m, over, q)) > STEP;
 // 가장 가까운 트인 칸
 function near(m, p, over) {
   const c = cellOf(m, p[0], p[1]);
@@ -74,7 +75,7 @@ export function route(m, a, b, over, close = 0, may) {
   const end = (c) => {
     if (!close) return c === B;
     const [x, z] = midOf(m, c);
-    return (x - b[0]) * (x - b[0]) + (z - b[1]) * (z - b[1]) <= close * close && (!may || may(x, z, m.h?.[c]));
+    return (x - b[0]) * (x - b[0]) + (z - b[1]) * (z - b[1]) <= close * close && (!may || may(x, z, high(m, over, c)));
   };
   const { N } = m,
     cost = new Map([[A, 0]]),
@@ -108,7 +109,7 @@ export function route(m, a, b, over, close = 0, may) {
       for (const [dx, dz, w] of NB) {
         if (x + dx < 0 || z + dz < 0 || x + dx >= N || z + dz >= N) continue;
         const q = c + dz * N + dx;
-        if (shut(m, over, q) || steep(m, c, q) || (dx && dz && (shut(m, over, c + dx) || shut(m, over, c + dz * N)))) continue;
+        if (shut(m, over, q) || steep(m, over, c, q) || (dx && dz && (shut(m, over, c + dx) || shut(m, over, c + dz * N)))) continue;
         const n = g + Math.floor((w * m.way[q]) / 10);
         if ((cost.get(q) ?? 1e9) <= n) continue;
         cost.set(q, n);

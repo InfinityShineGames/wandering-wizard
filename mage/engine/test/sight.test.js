@@ -11,7 +11,7 @@ test('벽은 뒤의 것을 가리고, 벽 끝과 벽 위로는 보인다', () =>
   ok.equal(between(G, [-2, 1.5, 0], [2, 0.5, 9]), null);
   ok.equal(between(G, [-2, 4, 0], [2, 3, 0]), null);
   ok.equal(between(G, [-2, 1.5, 0], [-1, 0.5, 0]), null);
-  ok.equal(between(G, [-2, 1.5, 0], [-0.05, 1.2, 0], wall), null);
+  ok.equal(between(G, [-2, 1.5, 0], [-0.05, 1.2, 0], (b) => b === wall), null);
 });
 test('칸으로 나눠 찾은 답이 하나하나 다 물은 답과 같다', () => {
   const L = [],

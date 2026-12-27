@@ -48,8 +48,8 @@ const hit = (b, a, d) => {
   }
   return t0;
 };
-// 눈에서 to 까지 가로막는 첫 번째 것. 없으면 null. own 은 보려는 그것 자신
-export function between(G, a, to, own) {
+// 눈에서 to 까지 가로막는 첫 번째 것. 없으면 null. skip(b): 없는 것으로 치나
+export function between(G, a, to, skip) {
   const d = [to[0] - a[0], to[1] - a[1], to[2] - a[2]];
   let i = Math.floor(a[0] / CELL),
     j = Math.floor(a[2] / CELL);
@@ -65,7 +65,7 @@ export function between(G, a, to, own) {
     bt = 0.999;
   for (let n = 0; n < 200; n++) {
     for (const b of G.get(i * 4096 + j) ?? [])
-      if (b !== own) {
+      if (!skip || !skip(b)) {
         const t = hit(b, a, d);
         if (t < bt && t > 1e-6) {
           bt = t;
@@ -92,3 +92,33 @@ export const bright = (light, p, open = 1) => {
 // 이만한 것이 이 거리에서 이 밝기에 보이나. 어두울수록 커 보여야 한다
 export const NEED = 0.02;
 export const catches = (d, size, b) => b > 0.004 && size / Math.max(0.2, d) > NEED / Math.min(1, 0.12 + b * 1.6);
+// 바닥을 세는 칸(m)과 바닥이 보이는 가장 먼 데(m)
+const FLOOR = 2;
+export const FAR = 26;
+export const floorCells = (half) => {
+  const N = Math.ceil((2 * half) / FLOOR);
+  return {
+    N,
+    C: FLOOR,
+    at: (x, z) => {
+      const i = Math.floor((x + half) / FLOOR),
+        j = Math.floor((z + half) / FLOOR);
+      return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i;
+    },
+  };
+};
+// 물건 하나의 다섯 점: 가장 큰 상자의 가운데와, 가장 긴 두 쪽의 양 끝. 하나라도 보이면 보인 것이다
+export const fivePoints = (L) => {
+  let big = L[0];
+  for (const b of L) if (b.h[0] * b.h[1] * b.h[2] > big.h[0] * big.h[1] * big.h[2]) big = b;
+  const P = [big.c],
+    ax = [
+      [big.u, big.h[0]],
+      [big.v, big.h[1]],
+      [big.w, big.h[2]],
+    ]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2);
+  for (const [u, h] of ax) for (const s of [0.85, -0.85]) P.push([big.c[0] + u[0] * h * s, big.c[1] + u[1] * h * s, big.c[2] + u[2] * h * s]);
+  return P;
+};

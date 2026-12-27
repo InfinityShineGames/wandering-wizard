@@ -42,7 +42,7 @@ export const wire = (land, { seed, strict }) => {
     { truth, known } = land,
     T = own.things.read,
     S = solid({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, known });
-  S.watch(() => own.ground.rev('wall') + own.ground.rev('floor'));
+  S.watch(() => [own.ground.rev('wall') + own.ground.rev('floor'), own.joins.rev()]);
   const covers = coversOf(S),
     { rests, on } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
     { find, can } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read }),

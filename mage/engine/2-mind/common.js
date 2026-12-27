@@ -1,0 +1,68 @@
+// 누구나 겉으로 아는 땅에서 한 번만 세어 두는 것. 사람마다 다르게 믿는 것은 여기에 없다
+import { boxOf, moved, bounds, heap, NOTURN } from '../0-kernel/shape.js';
+import { make as gridOf } from '../0-kernel/grid.js';
+import { index, floorCells } from '../0-kernel/sight.js';
+import { heightAt } from '../0-land/height.js';
+// 이보다 작은 것 뒤는 보인다 · 이보다 작은 것은 딛지 않는다. 법칙과 같은 값
+const HIDES = 0.6,
+  FOOT = 0.12;
+export const make = (known) => {
+  const { ground, kinds } = known,
+    half = (ground.N * ground.C) / 2,
+    y = (x, z) => (Math.abs(x) > half || Math.abs(z) > half ? null : heightAt(ground, x, z)),
+    deep = (x, z) => {
+      const i = Math.floor((x + half) / ground.C),
+        j = Math.floor((z + half) / ground.C);
+      return i < 0 || j < 0 || i >= ground.N || j >= ground.N ? 0 : Math.max(0, ground.water[j * ground.N + i] / 100);
+    },
+    grid = gridOf({ path: ground.path, y, deep }),
+    { at: cellAt } = floorCells(half),
+    FORM = new Map();
+  // 생김새 하나의 상자들과 크기
+  const form = (o) => {
+    const key = o.shape ? JSON.stringify(o.shape) : o.like ?? o.kind;
+    if (FORM.has(key)) return FORM.get(key);
+    const K = kinds[o.like ?? o.kind],
+      boxes = (o.shape ?? K?.parts ?? [heap(0.004)]).map(boxOf),
+      b = bounds(boxes),
+      f = { boxes, wide: Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]), top: b.hi[1], flows: !!K?.flows };
+    FORM.set(key, f);
+    return f;
+  };
+  const placed = (o, p, q) => form(o).boxes.map((b) => moved(b, p, q ?? NOTURN));
+  const first = known.first.map((o, i) => {
+      const f = form(o);
+      if (!o.at.p) return { i, kind: o.kind, n: o.n ?? 1, in: o.at.in, wide: f.wide };
+      const boxes = placed(o, o.at.p, o.at.q).map((b) => Object.assign(b, { i }));
+      return { i, kind: o.kind, n: o.n ?? 1, p: o.at.p, q: o.at.q, boxes, wide: f.wide, cell: cellAt(o.at.p[0], o.at.p[2]), loose: o.at.hung !== undefined || o.at.twig !== undefined, flows: f.flows };
+    }),
+    cells = new Map(),
+    d = new Set();
+  for (const o of first) {
+    if (!o.p) continue;
+    (cells.get(o.cell) ?? cells.set(o.cell, []).get(o.cell)).push(o.i);
+    if (!o.loose && !o.flows) grid.put(o.i, o.boxes, o.wide <= FOOT, d);
+  }
+  grid.all();
+  return {
+    kinds,
+    first,
+    cells,
+    grid,
+    cellAt,
+    form,
+    placed,
+    y,
+    deep,
+    see: index(first.filter((o) => o.p && !o.loose && !o.flows && o.wide > HIDES).flatMap((o) => o.boxes)),
+    // 처음에 무엇의 속에 무엇이 있었나
+    holds: (() => {
+      const M = new Map();
+      for (const o of first) if (o.in !== undefined) (M.get(o.in) ?? M.set(o.in, []).get(o.in)).push({ like: o.kind, n: o.n });
+      return M;
+    })(),
+    HIDES,
+    FOOT,
+    can: (kind, use) => !!kinds[kind]?.use?.includes(use),
+  };
+};

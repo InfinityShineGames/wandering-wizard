@@ -1,13 +1,15 @@
 // 하늘. 비와 바람, 때에 따른 밝기. 앞날을 정하는 값도 여기 있다
-export const make = ({ truth } = {}) => {
-  const { dawn = [5, 6.3], dusk = [18, 19.6], night = 0.02 } = truth?.sky ?? {}; /* 해 뜨고 지는 시각 · 별빛만 있는 밤의 밝기. 지금 엔진의 값 */
+import { darkAt } from '../../0-kernel/day.js';
+// 별빛만 있는 밤의 밝기 · 비구름이 가리는 몫. 잠정
+const STARS = 0.02,
+  CLOUD = 0.7;
+export const make = () => {
   let S = { rain: 0, wind: 0, dir: [1, 0], next: null };
   return {
     read: {
       light: (t) => {
-        const h = (t % 86400) / 3600,
-          v = h < dawn[0] || h >= dusk[1] ? 0 : h < dawn[1] ? (h - dawn[0]) / (dawn[1] - dawn[0]) : h > dusk[0] ? (dusk[1] - h) / (dusk[1] - dusk[0]) : 1;
-        return night + (1 - night) * v * (S.rain > 0 ? 0.7 : 1);
+        const v = 1 - darkAt((t % 86400) / 3600);
+        return STARS + (1 - STARS) * v * (S.rain > 0 ? CLOUD : 1);
       },
       rain: () => S.rain,
       wind: () => S.wind,

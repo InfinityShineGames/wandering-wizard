@@ -1,1 +1,44 @@
-export const make = () => ({ born: () => ({}), receive: () => ({ look: 0, think: 1 }), judge: () => ({ acts: [], why: '' }) });
+// 마음. 받은 값으로 기억을 고치고, 따져 볼 까닭이 있으면 고른다. 세계를 부를 길이 없다
+import { make as common } from './common.js';
+import { make as memory } from './memory.js';
+import { make as ways } from './way.js';
+import { make as think } from './think.js';
+// 몸의 느낌을 가르는 구간의 너비. 구간이 오르면 하던 일을 다시 따져 본다
+const BAND = 15;
+export const make = (known) => {
+  const C = common(known),
+    M = memory(C),
+    W = ways(C, M),
+    T = think(C, M, W);
+  const band = (g) => ['hunger', 'thirst', 'tired', 'cold'].map((n) => Math.floor(g[n] / BAND));
+  return {
+    // 처음 기억을 담은 마음. 무엇을 아는지는 부르는 쪽(3-run/first)이 정한다
+    born: (o) => ({ t: o.start, rev: 0, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, places: [], movers: [], why: {}, doing: null, woke: 0, curious: 0.6, ...o }),
+    receive: (m, v) => {
+      if (v.floor) {
+        M.round(m, v);
+        return { look: 0, think: 0 };
+      }
+      const was = m.self,
+        slept = was?.asleep,
+        b = band(v.self.g),
+        up = was && band(was.g).some((x, i) => b[i] > x);
+      M.near(m, v);
+      if (v.self.asleep) {
+        m.woke = 0;
+        return { look: 0, think: 0 };
+      }
+      if (slept) m.woke = 1;
+      const done = v.did.length > 0 || !m.doing || !v.self.act,
+        soon = v.movers.some((q) => q.soon !== undefined),
+        stuck = v.felt.some((f) => f.what === 'blocked');
+      m.why = { ...m.why, ...(done || slept ? { done: 1 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(up ? { band: 1 } : {}) };
+      return { look: done || stuck || slept ? 1 : 0, think: done || soon || stuck || slept || up ? 1 : 0 };
+    },
+    judge: (m) => {
+      const r = T.judge(m);
+      if (!r.keep) m.woke = 0;
+      return r;
+    },
+  };
+};

@@ -1,37 +1,12 @@
 // 어느 눈에서 무엇까지 막히지 않고 보이나, 그 자리는 얼마나 밝은가. 누가 보는지는 모른다
 // 같은 데서 여러 번 둘러보므로, 눈의 자리마다 땅의 칸과 처음 그대로인 것들은 한 번만 센다. 눈길을 막는 것이 바뀌면 버린다
-import { between, bright, NEED } from '../../0-kernel/sight.js';
-// 바닥은 이 칸(m)으로 센다 · 바닥이 보이는 가장 먼 데
-export const CELL = 2;
-const FAR = 26;
+import { between, bright, catches, fivePoints, floorCells, FAR, NEED } from '../../0-kernel/sight.js';
 export const make = ({ things, ground, blocks, rev, covers, first, light, fires }) => {
   let EYES = new Map(),
     LIT = new Map(),
     was = -1,
     at = -1;
-  const N = Math.ceil((2 * ground.half) / CELL),
-    cellAt = (x, z) => {
-      const i = Math.floor((x + ground.half) / CELL),
-        j = Math.floor((z + ground.half) / CELL);
-      return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i;
-    };
-  // 한 물건의 다섯 점: 가운데와 가장 긴 쪽의 두 끝과 위아래
-  const points = (k, t) => {
-    const L = things.boxes(k, t),
-      P = [];
-    let big = L[0];
-    for (const b of L) if (b.h[0] * b.h[1] * b.h[2] > big.h[0] * big.h[1] * big.h[2]) big = b;
-    P.push(big.c);
-    for (const [ax, h] of [
-      [big.u, big.h[0]],
-      [big.v, big.h[1]],
-      [big.w, big.h[2]],
-    ]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 2))
-      for (const s of [0.85, -0.85]) P.push([big.c[0] + ax[0] * h * s, big.c[1] + ax[1] * h * s, big.c[2] + ax[2] * h * s]);
-    return P;
-  };
+  const { N, C: CELL, at: cellAt } = floorCells(ground.half);
   const open = (eye, p, k) => {
     const b = between(blocks(), eye, p);
     return !b || b.k === k;
@@ -49,13 +24,13 @@ export const make = ({ things, ground, blocks, rev, covers, first, light, fires 
   };
   const visible = (eye, k, t) => {
     const f = things.form(k);
-    for (const p of points(k, t)) {
+    for (const p of fivePoints(things.boxes(k, t))) {
       const d = Math.sqrt((p[0] - eye[0]) * (p[0] - eye[0]) + (p[1] - eye[1]) * (p[1] - eye[1]) + (p[2] - eye[2]) * (p[2] - eye[2]));
       if (d * NEED < f.wide && open(eye, p, k)) return { p, r: Math.max(0.2, d) / f.wide };
     }
     return null;
   };
-  const ok = (r, b) => b > 0.004 && 1 / r > NEED / Math.min(1, 0.12 + b * 1.6);
+  const ok = (r, b) => catches(r, 1, b);
   const fixed = (eye) => {
     if (was !== rev()) {
       EYES = new Map();

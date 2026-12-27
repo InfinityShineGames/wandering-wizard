@@ -52,10 +52,10 @@ test('벽을 돌아가고, 트였다고 믿으면 곧장 간다. 지도는 그�
 test('없던 벽을 믿으면 돌아가고, 갇혔으면 길이 없다', () => {
   const m = field(),
     over = new Map();
-  for (let z = -2; z <= 2; z += 0.1) over.set(cellOf(m, -2.1, z), 1);
+  for (let z = -2; z <= 2; z += 0.1) over.set(cellOf(m, -2.1, z), null);
   ok.ok(lengthOf([-4, 0], route(m, [-4, 0], [-1, 0], over)) > 4.5);
   const box = new Map();
-  for (let v = -1; v <= 1.01; v += 0.1) for (const [x, z] of [[-5 + v, -1], [-5 + v, 1], [-6, v], [-4, v]]) box.set(cellOf(m, x, z), 1);
+  for (let v = -1; v <= 1.01; v += 0.1) for (const [x, z] of [[-5 + v, -1], [-5 + v, 1], [-6, v], [-4, v]]) box.set(cellOf(m, x, z), null);
   ok.equal(route(m, [-5, 0], [4, 0], box), null);
   ok.deepEqual(midOf(m, cellOf(m, 1.1, 1.1)).map((v) => Math.round(v * 10) / 10), [1.1, 1.1]);
 });

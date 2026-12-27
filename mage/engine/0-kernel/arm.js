@@ -1,0 +1,20 @@
+// 팔. 선 자리와 자세와 키에서 손이 그 점에 닿나. 법칙이 손을 뻗을 때와 마음이 설 자리를 고를 때 함께 쓴다
+// 자세마다 어깨와 눈의 높이. 키에 대한 몫. 잠정
+const SHOULDER = { stand: 0.8, sit: 0.45, kneel: 0.6, crawl: 0.3, lie: 0.12 },
+  EYE = { stand: 0.93, sit: 0.46, kneel: 0.62, crawl: 0.27, lie: 0.14 };
+export const shoulderOf = (p, pose, tall) => [p[0], p[1] + (SHOULDER[pose] ?? 0.8) * tall, p[2]];
+export const eyeOf = (p, pose, tall) => [p[0], p[1] + (EYE[pose] ?? 0.93) * tall, p[2]];
+// 어깨에서 손끝까지(m). 팔은 키의 0.44배이고, 몸을 굽힌 만큼 더 닿는다
+export const armOf = (tall) => 0.6 * tall;
+// 손 하나가 더듬는 너비(m)
+export const HAND = 0.16;
+// 막는 것을 묻지 않고 거리만. 허리를 굽히면 발밑까지 닿는다
+export const spans = (p, pose, tall, q) => {
+  const s = shoulderOf(p, pose, tall),
+    x = q[0] - s[0],
+    z = q[2] - s[2],
+    a = armOf(tall);
+  return x * x + z * z <= a * a && q[1] <= s[1] + a && q[1] >= p[1] - 0.6;
+};
+// 가로막는 첫 상자가 그 점 바로 밑의 받침이면 막는 것이 아니다
+export const under = (b, q) => Math.abs(b.c[1] + b.e[1] - q[1]) < 0.08;

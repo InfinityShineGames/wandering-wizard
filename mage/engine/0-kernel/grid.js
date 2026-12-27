@@ -1,0 +1,101 @@
+// 길 지도. 상자들이 놓인 땅에서 어느 칸을 딛고 설 수 있나, 그 높이는 얼마인가
+// 법칙은 참 물건으로, 마음은 믿는 물건으로 이 식 하나를 쓴다. 다르면 벽 모서리에서 되풀이해 막힌다
+import { spanAt, fat } from './shape.js';
+import { STEP } from './path.js';
+// 몸의 반 굵기 · 선 몸이 드는 높이 · 건널 수 있는 물의 깊이(m). 어른 기준이고 잠정
+export const GIRTH = 0.2,
+  HEAD = 1.55,
+  WADE = 0.9;
+// path { N, C, way, wall 땅의 끝 }, y(x, z) 땅의 높이나 null, deep(x, z) 물의 깊이
+export const make = ({ path, y, deep }) => {
+  const { N, C, way, wall: edge } = path,
+    H = (N * C) / 2,
+    wall = new Uint8Array(N * N),
+    h = new Float32Array(N * N),
+    AT = new Map() /* 칸 → 거기 걸친 것 [{ k, lo, hi, top }] */,
+    HAS = new Map() /* 이름 → 걸친 칸들 */,
+    map = { N, C, wall, way, h };
+  const mid = (c) => [((c % N) + 0.5) * C - H, (Math.floor(c / N) + 0.5) * C - H];
+  // 그 칸에서 디딜 수 있는 가장 낮은 면. 없으면 null
+  const stand = (c, L) => {
+    if (edge[c]) return null;
+    const [x, z] = mid(c),
+      g = y(x, z);
+    if (g === null) return null;
+    const T = [];
+    for (const o of L) if (o.top !== null && o.top >= g - 0.05) T.push(o.top);
+    if (deep(x, z) <= WADE) T.push(g);
+    T.sort((a, b) => a - b);
+    for (const f of T) if (!L.some((o) => o.lo < f + HEAD && o.hi > f + STEP)) return f;
+    return null;
+  };
+  const NONE = [];
+  const cell = (c) => {
+    const f = stand(c, AT.get(c) ?? NONE);
+    wall[c] = f === null ? 1 : 0;
+    const [x, z] = f === null ? mid(c) : NONE;
+    h[c] = f ?? y(x, z) ?? -1e3;
+  };
+  // 상자들이 걸친 칸마다 [칸, { lo, hi, top }]. thin 이면 밟고 설 면으로 치지 않는다
+  const spread = (boxes, thin) => {
+    const R = [];
+    for (const b of boxes) {
+      const F = fat(b, GIRTH);
+      for (let j = Math.max(0, Math.floor((F.c[2] - F.e[2] + H) / C)); j <= Math.min(N - 1, Math.floor((F.c[2] + F.e[2] + H) / C)); j++)
+        for (let i = Math.max(0, Math.floor((F.c[0] - F.e[0] + H) / C)); i <= Math.min(N - 1, Math.floor((F.c[0] + F.e[0] + H) / C)); i++) {
+          const x = (i + 0.5) * C - H,
+            z = (j + 0.5) * C - H,
+            s = spanAt(F, x, z);
+          if (!s) continue;
+          const t = thin ? null : spanAt(b, x, z);
+          R.push([j * N + i, { lo: s[0], hi: s[1], top: t ? t[1] : null }]);
+        }
+    }
+    return R;
+  };
+  return {
+    map,
+    // dirty 에 바뀐 칸을 모은다. 다 넣은 뒤 count 로 센다
+    put: (k, boxes, thin, dirty) => {
+      const cells = new Set();
+      for (const [c, o] of spread(boxes, thin)) {
+        (AT.get(c) ?? AT.set(c, []).get(c)).push({ k, ...o });
+        cells.add(c);
+        dirty.add(c);
+      }
+      HAS.set(k, cells);
+    },
+    take: (k, dirty) => {
+      for (const c of HAS.get(k) ?? []) {
+        const L = AT.get(c).filter((o) => o.k !== k);
+        if (L.length) AT.set(c, L);
+        else AT.delete(c);
+        dirty.add(c);
+      }
+      HAS.delete(k);
+    },
+    count: (cells) => {
+      for (const c of cells) cell(c);
+    },
+    all: () => {
+      for (let c = 0; c < N * N; c++) cell(c);
+    },
+    clear: () => {
+      AT.clear();
+      HAS.clear();
+    },
+    at: (c) => AT.get(c) ?? NONE,
+    // 이 지도에서 몇을 빼고 몇을 더했다고 믿으면 달라지는 칸. 칸 → 딛는 높이나 null(막힘)
+    other: (gone, more) => {
+      const D = new Map();
+      for (const k of gone) for (const c of HAS.get(k) ?? []) D.set(c, []);
+      for (const [boxes, thin] of more) for (const [c, o] of spread(boxes, thin)) (D.get(c) ?? D.set(c, []).get(c)).push(o);
+      const O = new Map();
+      for (const [c, add] of D) {
+        const f = stand(c, [...(AT.get(c) ?? NONE).filter((o) => !gone.has(o.k)), ...add]);
+        if (f === null ? !wall[c] : wall[c] || Math.abs(f - h[c]) > 1e-6) O.set(c, f);
+      }
+      return O;
+    },
+  };
+};

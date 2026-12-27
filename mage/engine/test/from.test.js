@@ -31,7 +31,7 @@ const set = (L) => {
     J = joins(),
     B = bodies(),
     S = solid({ things: T.read, ground: G.read, joins: J.read, bodies: B.read, known: D.known });
-  S.watch(() => G.rev('wall') + G.rev('floor'));
+  S.watch(() => [G.rev('wall') + G.rev('floor'), J.rev()]);
   L.forEach(([kind, p, q], i) => T.do.gain({ kind, n: 1 }, { p, ...(q ? { q } : {}) }, i + 1));
   return { T, G, J, B, S, R: rests({ things: T.read, floors: S.floors, ground: G.read }) };
 };

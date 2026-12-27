@@ -226,7 +226,9 @@ const loose = (w, B) =>
       on = (t, p) => Math.min(...t.S.map((s) => gap(near(s, p), p)));
     return gap(a, b) <= 0.02 && on(A, a) < 0.002 && on(Z, b) < 0.002 ? [] : [`${n} ${A.o.kind} · ${Z.o.kind} ${gap(a, b).toFixed(3)} ${on(A, a).toFixed(3)} ${on(Z, b).toFixed(3)}`];
   });
-const W = Object.fromEntries(LANDS.map((k) => [k, load(k)])),
+// 사람의 몸은 load 가 더하는 생김새라 자료에 없다
+const plain = ({ known: { body, ...k }, truth }) => ({ known: { ...k, kinds: Object.fromEntries(Object.entries(k.kinds).filter(([n]) => n !== body)) }, truth });
+const W = Object.fromEntries(LANDS.map((k) => [k, plain(load(k))])),
   B0 = Object.fromEntries(LANDS.map((k) => [k, stand(W[k])]));
 const kgOf = (w, k) => {
   const K = w.known.kinds[k];
@@ -348,8 +350,8 @@ each('땅의 칸이 다 차 있고, 물은 바닥보다 높다', ({ known, truth
   for (const w of g.waters) ok.ok(known.kinds[w.kind].flows && w.runs.length);
 });
 test('끝까지 얼려 있다', () => {
-  for (const k of LANDS) walk(W[k], (n, v, at) => v && typeof v === 'object' && ok.ok(Object.isFrozen(v), `${k}${at}.${n}`));
-  ok.throws(() => (W.sky.known.first[0].kind = '다른 것'));
+  for (const k of LANDS) walk(load(k), (n, v, at) => v && typeof v === 'object' && ok.ok(Object.isFrozen(v), `${k}${at}.${n}`));
+  ok.throws(() => (load('sky').known.first[0].kind = '다른 것'));
   ok.throws(() => load('없는 땅'));
 });
 
