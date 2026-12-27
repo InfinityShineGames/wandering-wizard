@@ -190,7 +190,7 @@ export const make = (C, M, W) => {
       if (!r.acts?.length) {
         if (r.say && !say) say = r.say;
         if (r.say || r.aim || r.wait) keep(m, c, { ...r, aim: r.aim ?? c.aim });
-        /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다 */ else if (c.at && !W.pinned(m)) m.fails.push({ do: 'way', p: c.at, t: m.t });
+        /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다 */ else if (c.at && !W.pinned(m)) m.fails.push({ do: 'way', p: c.at, t: m.t, sour: LATER });
         continue;
       }
       /* 물어본 뒤에는 하지 못해도 달라진 뜻을 적는다. 끝낸 칸의 결과를 그 뜻이 벌써 받아 갔기 때문이다 */ const put = () => c.old && later(keep(m, c, { ...r, aim: r.aim ?? c.aim }), m.t, LATER);
