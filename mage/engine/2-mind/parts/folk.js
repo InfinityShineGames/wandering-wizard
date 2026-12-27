@@ -23,7 +23,7 @@ export const make = (C, M, W, X) => {
   return {
     near: (m, v) => {
       const H = m.heart,
-        dt = (v.t - H.t) / 60;
+        /* 잔 동안은 외롭지도 심심하지도 않다. 깬 때부터 센다 */ dt = (v.t - Math.max(H.t, m.rose ?? H.t)) / 60;
       H.t = v.t;
       if (!v.self.asleep && dt > 0) {
         /* 깨어 있는 동안 쌓인다. 옛 엔진(world.body)의 분마다의 수 */ H.lonely = cl(H.lonely + (0.03 + 0.04 * (m.nature.말수 ?? 0.5)) * dt, 0, 100);

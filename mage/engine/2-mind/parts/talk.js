@@ -111,6 +111,7 @@ export const make = (C, M, W, X) => {
     let think = 0;
     if (F.hey && h.whom !== undefined) P.learn(m, h.whom, F.hey);
     if (me && by !== null) {
+      P.answered(m, by);
       m.heart.lonely = Math.max(0, m.heart.lonely - 7);
       const c = chat(m);
       if (c?.aim.w === by) {

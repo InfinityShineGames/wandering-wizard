@@ -17,7 +17,19 @@ export const kinds = {
   물: { mat: '물', flows: 1 },
   저고리: { mat: '천', worth: 2, use: ['입는다'], parts: block([0, 0.02, 0], [0.2, 0.02, 0.15]) },
   자루: { mat: '천', parts: block([0, 0.2, 0], [0.2, 0.2, 0.2], { fill: 0.3 }) },
-  사람: { mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] },
+  사람: {
+    mat: '살',
+    parts: [
+      {
+        rod: [
+          [0, 0, 0],
+          [0, 1.7, 0],
+        ],
+        r: 0.17,
+        fill: 0.4,
+      },
+    ],
+  },
 };
 export const mats = { 나무: { dens: 560, sip: 0.35, hard: 3e7 }, 날것: { dens: 600, hard: 2e5 }, 물: { dens: 1000, hard: 200 }, 살: { dens: 1000, sip: 0.05, hard: 3e5 }, 천: { dens: 300, sip: 1, hard: 2e7 } };
 export const land = (first = [], ground = {}, more = {}) => {
@@ -26,8 +38,30 @@ export const land = (first = [], ground = {}, more = {}) => {
     n = N * N,
     P = 80;
   return {
-    known: { kinds: { ...kinds, ...more.kinds }, body: '사람', uses: { lie: '눕는다', sit: '앉는다', wear: '입는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground } },
-    truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀', rain: '하늘이 내림', come: '물이 실어 옴', gone: '물에 떠나감', deep: '스며듦', air: '마름', burn: '탐' }, mats: { ...mats, ...more.mats }, kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] }, ...more.top },
+    known: {
+      kinds: { ...kinds, ...more.kinds },
+      body: '사람',
+      uses: { lie: '눕는다', sit: '앉는다', wear: '입는다' },
+      first,
+      joins: more.joins ?? [],
+      places: [],
+      plants: [],
+      faces: [],
+      ways: [],
+      ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground },
+    },
+    truth: {
+      start: 36000,
+      unit: { kcal: 25, sip: 34 },
+      why: { body: '몸이 씀', rain: '하늘이 내림', come: '물이 실어 옴', gone: '물에 떠나감', deep: '스며듦', air: '마름', burn: '탐' },
+      mats: { ...mats, ...more.mats },
+      kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth },
+      first: [],
+      joins: [],
+      people: [],
+      common: { eaten: ['빵', '콩', '물'] },
+      ...more.top,
+    },
   };
 };
 export const man = (key, p, { at, ...x } = {}) => ({ key, face: key, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, body: { hunger: 40, thirst: 40, tired: 20, sleepy: 8, gut: 0 }, at: { p, dir: x.dir ?? [0, 1], ...at }, ...x });
@@ -63,7 +97,10 @@ export const world = (people, first, plans, { ground, more, think, saved, look =
         .map((o) => {
           const who = (h) => own.bodies.read.of(h)?.key ?? T.of(h)?.kind,
             a = o.at;
-          return [Math.round(o.n * 1000) / 1000, a.hand ? { hand: a.hand.map(who).sort() } : a.gut ? { gut: who(a.gut) } : a.in ? { in: who(a.in) } : a.worn ? { worn: who(a.worn) } : a.back ? { back: who(a.back) } : { p: T.at(o.k, own.time.read.now()).p.map((v) => Math.round(v * 100) / 100), ...(a.on ? { on: who(a.on) } : {}) }];
+          return [
+            Math.round(o.n * 1000) / 1000,
+            a.hand ? { hand: a.hand.map(who).sort() } : a.gut ? { gut: who(a.gut) } : a.in ? { in: who(a.in) } : a.worn ? { worn: who(a.worn) } : a.back ? { back: who(a.back) } : { p: T.at(o.k, own.time.read.now()).p.map((v) => Math.round(v * 100) / 100), ...(a.on ? { on: who(a.on) } : {}) },
+          ];
         }),
     did: (key) => (log[key] ?? []).flatMap((v) => v.did ?? []),
     at: (key) => T.at(k(key), own.time.read.now()).p,
@@ -85,21 +122,35 @@ export const give = (i, face, p, n, sec = 20) => ({ act: { do: 'join', how: 'lay
   tug = (i = 0, size = 1) => ({ act: { do: 'force', with: null, on: { hand: i }, dir: [0, 0, -1], size } });
 // 진짜 마음을 가진 사람들의 작은 마을. L [{ name, age, home, kids, mate, at, nature, body, likes, since, … }] 의 몇째가 얼굴이다
 // homes [[x, z], …] 집마다 반지름 2.6m의 자리. first 의 것 가운데 home 이 적힌 것이 그 집의 것이다. said 에 한 말이, log 에 받은 것이 쌓인다
-export const town = (L, first = [], { homes = [], ground, more, saved, order, start, watch, salt } = {}) => {
+export const town = (L, first = [], { homes = [], ground, more, saved, order, start, watch, salt, force } = {}) => {
   const F = [...first].sort((a, b) => (a.home ?? 99) - (b.home ?? 99)),
-    l = land(F.map(({ home, ...o }) => o), ground, more);
+    l = land(
+      F.map(({ home, ...o }) => o),
+      ground,
+      more,
+    );
   l.known.faces = L.map((q, i) => ({ name: q.name ?? '가' + i, home: q.home ?? null, sex: q.sex ?? 'm', age: q.age ?? 30, ...(q.kids ? { kids: q.kids } : {}), ...(q.mate !== undefined ? { mate: q.mate } : {}) }));
   l.known.places = homes.map(([x, z], h) => {
     const I = F.map((o, i) => (o.home === h ? i : -1)).filter((i) => i >= 0);
     return { home: h, p: [x, 0, z], r: 2.6, first: [I[0] ?? 0, I.at(-1) ?? -1] };
   });
   if (start) l.truth.start = start;
-  l.truth.people = L.map((q, i) => ({ ...man(q.key ?? 1000 + i * 77, q.at?.length ? q.at : [0, 0, i], { ...(q.at?.length ? {} : { at: q.at }) }), since: 30, ...q, face: i, nature: { 부지런: 0.5, 정직: 0.8, 인정: 0.5, 믿음: 0.3, 말수: 0.5, 성미: 0.4, 겁: 0.4, ...q.nature }, body: { hunger: 20, thirst: 10, tired: 10, sleepy: 5, gut: 0, ...q.body }, heart: { lonely: 20, bored: 10, faith: 0, ...q.heart }, at: q.at?.length ? { p: q.at, dir: q.dir ?? [0, 1] } : (q.at ?? { p: [0, 0, i], dir: [0, 1] }) }));
+  l.truth.people = L.map((q, i) => ({
+    ...man(q.key ?? 1000 + i * 77, q.at?.length ? q.at : [0, 0, i], { ...(q.at?.length ? {} : { at: q.at }) }),
+    since: 30,
+    ...q,
+    face: i,
+    nature: { 부지런: 0.5, 정직: 0.8, 인정: 0.5, 믿음: 0.3, 말수: 0.5, 성미: 0.4, 겁: 0.4, ...q.nature },
+    body: { hunger: 20, thirst: 10, tired: 10, sleepy: 5, gut: 0, ...q.body },
+    heart: { lonely: 20, bored: 10, faith: 0, ...q.heart },
+    at: q.at?.length ? { p: q.at, dir: q.dir ?? [0, 1] } : (q.at ?? { p: [0, 0, i], dir: [0, 1] }),
+  }));
   const M = mindOf(l.known),
     B = firstOf({ ...l, mind: M }),
     said = [],
     log = {},
     acts = {},
+    run = {},
     minds = {
       born: B,
       receive: (m, v) => {
@@ -108,6 +159,10 @@ export const town = (L, first = [], { homes = [], ground, more, saved, order, st
         return M.receive(m, v);
       },
       judge: (m) => {
+        /* force { 얼굴: [차례, …] } 시험이 정해 둔 몸짓. 다 하고 나면 제 마음대로 한다. 그동안에도 보고 듣고 기억한다 */ const Q = force?.[m.me];
+        if (run[m.me] && m.self.act) return { keep: 1, why: '대본' };
+        run[m.me] = !!Q?.length;
+        if (run[m.me]) return { acts: Q.shift(), why: '대본' };
         const r = M.judge(m);
         if (r.say) said.push({ t: m.t, by: m.me, to: r.say.to?.face ?? r.say.to, c: r.say.c });
         if (!r.keep) (acts[m.me] ??= []).push({ t: m.t, why: r.why, acts: r.acts });
