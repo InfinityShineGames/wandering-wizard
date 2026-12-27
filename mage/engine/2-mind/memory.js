@@ -11,7 +11,9 @@ const SAME = 0.3,
 const gap = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 // 다시 보지 않아도 그 자세로 거기 그대로 있다고 믿는 동안(초). 선 사람은 곧 움직이고, 앉은 사람은 한참, 누운 사람은 한잠을 거기 있다 · 사람이 걷는 빠르기(m/s). 잠정
 const TRUST = { stand: 60, sit: 1800, kneel: 600, crawl: 30, lie: 28800 },
-  STROLL = 1.35;
+  STROLL = 1.35,
+  /* 이만큼 머물렀으면(초) · 다니는 데에서 이만큼 떨어졌으면(m) 새로 다니는 데다. 잠정 */ STAY = 300,
+  APART = 3;
 const stays = (q, t) => t - q.t < (TRUST[q.pose] ?? 60);
 export const make = (C) => {
   const F = foods(C);
@@ -64,6 +66,7 @@ export const make = (C) => {
         }
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) m.fails.push({ do: 'pose', p: g.at ?? v.self.p, t: v.t });
       }
+      /* 먹고 마시고 쉰 데는 다니는 데가 된다. 처음 온 사람도 이렇게 제 데가 생긴다 */ for (const d of v.did) if ((d.do === 'gulp' && d.n > 0) || (d.do === 'rest' && d.sec > STAY)) if (!m.places.some((o) => gap(o.p, d.at) < APART + (o.r ?? 0))) m.places = [...m.places, { p: d.at, r: 1.5 }];
       /* 삼키기 앞의 몸. 먹고 나서 달라진 만큼을 여기에 견준다 */ if (v.self.act?.do !== 'gulp') m.ate = { hunger: v.self.g.hunger, thirst: v.self.g.thirst };
     },
     // 둘러본 것
@@ -143,37 +146,36 @@ export const make = (C) => {
   // 거기 있던 그것이 n 만큼 줄었다고 고쳐 적는다
   function less(m, w, n, t) {
     if (!w.p || w.like === undefined) return;
-    for (const o of m.more)
-      if (o.n > 0 && gap(o.p, w.p) < SAME) {
-        if (o.like === w.like) {
+    /* 손이 간 것은 그 점에서 가장 가까운 같은 것이다. 나란히 놓인 옆의 것을 지우지 않는다 */ const L = [];
+    for (const o of m.more) {
+      const d = gap(o.p, w.p);
+      if (o.n <= 0 || d >= SAME) continue;
+      if (o.like === w.like)
+        L.push([d, () => {
           o.n = Math.max(0, o.n - n);
           o.t = t;
-          return;
-        }
-        const c = o.look?.in?.find((x) => x.like === w.like);
-        if (c) {
-          c.n = Math.max(0, c.n - n);
-          return;
-        }
-      }
-    for (const o of C.first) {
-      if (!o.p || m.on[o.i] !== 1 || gap(o.p, w.p) > SAME) continue;
-      if (o.kind === w.like) {
-        const have = (m.look[o.i]?.n ?? (m.look[o.i] ? 1 : o.n)) - n;
-        if (have > 0) m.look[o.i] = { ...(m.look[o.i] ?? {}), n: have, t };
-        else {
-          m.on[o.i] = 0;
-          m.gone[o.i] = t;
-        }
-        return;
-      }
-      const L = m.look[o.i]?.in ?? C.holds.get(o.i),
-        c = L?.find((x) => x.like === w.like);
-      if (c) {
-        m.look[o.i] = { ...(m.look[o.i] ?? {}), in: L.map((x) => (x === c ? { ...x, n: Math.max(0, x.n - n) } : x)), t };
-        return;
-      }
+        }]);
+      const c = o.look?.in?.find((x) => x.like === w.like);
+      if (c) L.push([d, () => (c.n = Math.max(0, c.n - n))]);
     }
+    for (const o of C.first) {
+      if (!o.p || m.on[o.i] !== 1) continue;
+      const d = gap(o.p, w.p);
+      if (d >= SAME) continue;
+      if (o.kind === w.like)
+        L.push([d, () => {
+          const have = (m.look[o.i]?.n ?? (m.look[o.i] ? 1 : o.n)) - n;
+          if (have > 0) m.look[o.i] = { ...(m.look[o.i] ?? {}), n: have, t };
+          else {
+            m.on[o.i] = 0;
+            m.gone[o.i] = t;
+          }
+        }]);
+      const K = m.look[o.i]?.in ?? C.holds.get(o.i),
+        c = K?.find((x) => x.like === w.like);
+      if (c) L.push([d, () => (m.look[o.i] = { ...(m.look[o.i] ?? {}), in: K.map((x) => (x === c ? { ...x, n: Math.max(0, x.n - n) } : x)), t })]);
+    }
+    L.sort((x, y) => x[0] - y[0])[0]?.[1]();
   }
 };
 export { gap };

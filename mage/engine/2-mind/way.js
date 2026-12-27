@@ -122,6 +122,13 @@ export const make = (C, M) => {
       /* 다른 길이 없으면 전에 막혔던 데로도 다시 가 본다 */ P = P0 ?? (again ? route(again(), a, p, close, may) : null);
     /* 길에 사람이 없으면 돌아갈 까닭도 없다 */ return P && F.length && F.some((q) => by(a, P, q.p)) ? route(shut(m, F), a, p, close, may, lengthOf(a, P) * 1.5 + AROUND) || P : P;
   };
+  // 몸을 여기서 저기로 옮겨 앉거나 눕거나 설 틈이 있나. 믿는 벽들 사이로 가슴 높이로 트였나
+  const clear = (m, a, b, B = M.blocks(m)) => {
+    const y = Math.max(a[1], b[1]) + 0.9,
+      p = [a[0], y, a[2]],
+      q = [b[0], y, b[2]];
+    return !between(C.see, p, q, B.skip) && !(B.more && between(B.more, p, q));
+  };
   // 어디서부터 걷나. 눕거나 앉아 있으면 먼저 곁에 내려선다. { p 걷기 시작할 데, off 내려설 데 }
   const start = (m) => {
     const p = m.self.p,
@@ -142,7 +149,7 @@ export const make = (C, M) => {
         const [x, z] = midOf(g, q),
           d = (x - p[0]) * (x - p[0]) + (z - p[2]) * (z - p[2]);
         if (d > SHIFT * SHIFT || full.some((s) => (x - s[0]) * (x - s[0]) + (z - s[2]) * (z - s[2]) < 0.18)) continue;
-        for (const h of floorsOf(D, q)) if (h <= Math.max(p[1] - 0.1, C.y(x, z) + 0.12) && h > p[1] - 1) L.push([d, q, x, h, z]);
+        /* 몸을 옮길 틈이 있어야 한다: 앉고 누울 때와 같은 자로, 가슴 높이로 트였나 본다 */ for (const h of floorsOf(D, q)) if (h <= Math.max(p[1] - 0.1, C.y(x, z) + 0.12) && h > p[1] - 1 && clear(m, p, [x, h, z])) L.push([d, q, x, h, z]);
       }
     L.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[3] - b[3]);
     /* 걸어 나가면 가장 넓은 데로 이어지는 바닥으로, 그 가운데 가장 가까운 데로. 침대의 낮은 틀도 디딜 수는 있지만 거기서는 아무 데도 못 간다 */ let b = null,
@@ -158,6 +165,8 @@ export const make = (C, M) => {
     return (memo[6] = b ? { p: b, off: b } : { p });
   };
   return {
+    // 앉거나 누운 데서 일어설 틈이 없나. 그러면 어디로도 길이 안 나오지만, 저기가 막힌 것은 아니다
+    pinned: (m) => m.self.pose !== 'stand' && m.self.pose !== 'crawl' && !start(m).off,
     // p 에 손이 닿는 데까지. self 는 집으려는 그것(처음 표의 몇째나 따로 적은 것)
     reach: (m, p, self = {}) => {
       const B = M.blocks(m),
@@ -166,19 +175,17 @@ export const make = (C, M) => {
           const no = (b) => b && !under(b, p) && (self.i === undefined || b.i !== self.i) && (self.id === undefined || b.of !== self.id);
           return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - STOOP && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
         };
-      return find(m, p, armOf(m.tall) - 0.12, may);
+      /* 누가 서거나 앉은 데는 뺀다. 남은 데가 없으면 그 사람이 비킬 줄로 알고 간다 */ const F = still(m),
+        room = (x, h, z) => !F.some((q) => (x - q.p[0]) * (x - q.p[0]) + (z - q.p[2]) * (z - q.p[2]) < NEAR * NEAR);
+      return (F.length ? find(m, p, armOf(m.tall) - 0.12, (x, h, z) => room(x, h, z) && may(x, h, z)) : null) ?? find(m, p, armOf(m.tall) - 0.12, may);
     },
     // 그 점까지. 못 가면 null
     start,
     near: (m, p, d) => find(m, p, d),
     // 저 위에 앉거나 누울 수 있는 곁까지. 옮겨 앉는 법칙과 같은 거리이고, 가슴 높이로 트여 있어야 한다
     beside: (m, p) => {
-      const B = M.blocks(m),
-        may = (x, h, z) => {
-          const y = Math.max(h, p[1]) + 0.9;
-          return !between(C.see, [x, y, z], [p[0], y, p[2]], B.skip) && !(B.more && between(B.more, [x, y, z], [p[0], y, p[2]]));
-        };
-      return find(m, p, SHIFT, may);
+      const B = M.blocks(m);
+      return find(m, p, SHIFT, (x, h, z) => clear(m, [x, h, z], p, B));
     },
     // 이 길의 첫머리를 막고 선 사람이 있나
     held: (m, P) => {
