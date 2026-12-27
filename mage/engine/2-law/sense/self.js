@@ -5,7 +5,7 @@ import { clock, felt } from '../../0-kernel/sleep.js';
 export const needs = { read: ['things.pose', 'things.gut', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, t, w, b, sl }) => {
-    /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600)) };
+    /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
     /* 몸속에 든 것이 아직 삭지 않았어도 배는 차 있다 */ for (const o of things.gut(k)) {
       const K = truth.kinds[o.kind]?.eat ?? {};
       g.hunger -= ((K.kcal ?? 0) / truth.unit.kcal) * o.n;
