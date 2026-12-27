@@ -12,6 +12,7 @@ import { make as solid } from '../1-world/2-from/solid.js';
 import { make as restsOf } from '../1-world/2-from/rests.js';
 import { make as coversOf } from '../1-world/2-from/covers.js';
 import { make as reach } from '../1-world/2-from/reach.js';
+import { bodyShape } from '../0-kernel/body.js';
 import { make as firstOf } from '../1-world/2-from/first.js';
 import { make as seeOf } from '../1-world/2-from/see.js';
 import * as go from '../2-law/go.js';
@@ -47,7 +48,10 @@ export const wire = (land, { seed, strict }) => {
     { find, can } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read }),
     first = firstOf({ things: T, table: known.first ?? [] }),
     see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, rev: S.rev, covers, first, light: own.sky.read.light, fires: () => [] }),
-    from = { walls: S.walls, blocks: S.blocks, floors: S.floors, covers, rests, on, find, can, first, see },
+    // 이 몸이 그 자세가 되면 차지할 모양
+    up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, T.kg(k), truth.mats[known.kinds[T.of(k).kind].mat].dens),
+    tied = (k) => own.joins.read.of(k).length > 0,
+    from = { up, tied, walls: S.walls, blocks: S.blocks, floors: S.floors, covers, rests, on, find, can, first, see },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };
   delete read.ledger;
   const sub = submitter(own, { strict });
@@ -57,7 +61,7 @@ export const wire = (land, { seed, strict }) => {
         for (const [f] of ops) if (!may.has(f)) throw new Error(`${name}: needs 에 없는 제출 ${f}`);
         return sub.submit(ops, by, why ?? name);
       };
-    return { ...L.make(pick(read, L.needs.read, name), gate, truth, known), needs: L.needs };
+    return { ...L.make(pick(read, L.needs.read, name), gate, truth, known), needs: L.needs, feet: L.feet };
   };
   return { own, from, sub, acts: Object.fromEntries(Object.entries(ACTS).map(([k, L]) => [k, build(L, k)])), slow: [build(live, 'live')], fall: build(fall, 'fall'), sense: build(sense, 'sense'), solid: S };
 };

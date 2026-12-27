@@ -1,6 +1,8 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
 import { cellOf, STEP } from '../0-kernel/path.js';
-export const needs = { read: ['things.of', 'things.at', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls'], submit: ['things.move', 'bodies.pose'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up'], submit: ['things.move', 'things.shape'] };
+// 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
+export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
 const RUN = 4.5;
 export const make = (read, submit) => {
@@ -10,7 +12,7 @@ export const make = (read, submit) => {
       legs = Math.min(1, b.tall / 1.6) * (b.age > 60 ? 0.8 : 1),
       hurt = 1 - Math.min(0.7, (b.wounds.leg ?? 0) / 100) - Math.min(0.4, b.sick / 200),
       load = things.load(who) - things.kg(who);
-    return Math.max(0.15, RUN * legs * hurt * pace * Math.max(0.3, 1 - load / (60 * b.strong)) * (b.g.tired > 88 ? 0.75 : 1) * (b.pose === 'crawl' ? 0.25 : 1));
+    return Math.max(0.15, RUN * legs * hurt * pace * Math.max(0.3, 1 - load / (60 * b.strong)) * (b.g.tired > 88 ? 0.75 : 1) * (things.pose(who) === 'crawl' ? 0.25 : 1));
   };
   // 지날 점들을 발밑으로 따라가 본다. 막힌 칸이나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
   const trace = (p, P) => {
@@ -44,28 +46,63 @@ export const make = (read, submit) => {
     return { W: W.filter((q, i) => !i || q.some((v, j) => v !== W[i - 1][j])) };
   };
   const len = (W) => W.reduce((s, q, i) => (i ? s + Math.sqrt((q[0] - W[i - 1][0]) * (q[0] - W[i - 1][0]) + (q[1] - W[i - 1][1]) * (q[1] - W[i - 1][1]) + (q[2] - W[i - 1][2]) * (q[2] - W[i - 1][2])) : 0), 0);
+  // 그 초에 있는 데에 선다. 디딘 면이 무엇의 위면 거기서 잰 점이 된다
   const stand = (who, t) => {
     const o = things.of(who);
     if (!o.at.way) return;
-    const w = things.at(who, t);
-    submit([['things.move', who, 1, o.at, { p: w.p, q: w.q }]], who);
+    const w = things.at(who, t),
+      f = from.floors(w.p[0], w.p[2], who).find((s) => s.y <= w.p[1] + 0.1);
+    submit([['things.move', who, 1, o.at, things.seat(f && f.y > w.p[1] - 0.1 ? f.k : 0, w.p, w.q, t)]], who);
+  };
+  // 아직 안 지난 점들
+  const left = (who, t) => {
+    const w = things.of(who).at;
+    if (!w.way) return [];
+    let d = (t - w.from) * w.v;
+    const P = w.way;
+    for (let i = 1; i < P.length; i++) {
+      const x = P[i][0] - P[i - 1][0],
+        y = P[i][1] - P[i - 1][1],
+        z = P[i][2] - P[i - 1][2],
+        n = Math.sqrt(x * x + y * y + z * z);
+      if (d < n - 1e-6) return P.slice(i).map((q) => [q[0], q[2]]);
+      d -= n;
+    }
+    return [];
   };
   return {
-    // 걷기 시작한다: 몸이 「가는 중」이 된다
-    begin: (g, who) => {
-      const p = things.at(who, time.now()).p,
-        { W } = trace(p, g.path ?? []),
-        v = speed(who, g.pace ?? 0.3),
-        ops = bodies.of(who).pose === 'stand' || bodies.of(who).pose === 'crawl' ? [] : [['bodies.pose', who, 'stand']];
-      if (W.length > 1) ops.push(['things.move', who, 1, things.of(who).at, { way: W, from: time.now(), v, end: time.now() + Math.max(1, Math.ceil(len(W) / v)) }]);
-      if (ops.length) submit(ops, who);
+    // 점들을 따라 걷기 시작한다. 몸이 「가는 중」이 된다. 갈 수 없으면 0
+    begin: (f, who) => {
+      const t = time.now(),
+        p = things.at(who, t).p,
+        up = things.pose(who),
+        { W } = trace(p, f.path),
+        ops = [];
+      if (W.length < 2) return 0;
+      if (up !== null && up !== 'stand' && up !== 'crawl') ops.push(['things.shape', who, from.up(who, 'stand')]);
+      const v = speed(who, f.pace ?? 0.3);
+      ops.push(['things.move', who, 1, things.of(who).at, { way: W, from: t, v, end: t + Math.max(1, Math.ceil(len(W) / v)) }]);
+      submit(ops, who);
+      return 1;
     },
-    due: (g, who) => {
-      const a = things.of(who).at;
-      return a.way ? a.end - time.now() : 1;
+    // 이 초만 다르게 간다: 남의 몸에 닿아 미끄러지거나 선다
+    slip: (who, p) => {
+      const t = time.now(),
+        w = things.at(who, t),
+        d = Math.sqrt((p[0] - w.p[0]) * (p[0] - w.p[0]) + (p[1] - w.p[2]) * (p[1] - w.p[2]));
+      if (d < 1e-3) return stand(who, t);
+      submit([['things.move', who, 1, things.of(who).at, { way: [w.p, [p[0], w.p[1], p[1]]], from: t, v: d, end: t + 1 }]], who);
     },
-    wants: () => [],
-    done: (g, who) => stand(who, time.now()),
-    sofar: (g, who) => stand(who, time.now()),
+    // 벽과 땅 때문에 a에서 b로 갈 수 있는 몫
+    free: (a, b, y) => {
+      const { W } = trace([a[0], y, a[1]], [b]),
+        q = W.at(-1),
+        n = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
+      return n < 1e-9 ? 1 : Math.min(1, Math.sqrt((q[0] - a[0]) * (q[0] - a[0]) + (q[2] - a[1]) * (q[2] - a[1])) / n);
+    },
+    // 좇는 것이 지금 있는 데. 안 보이면 마지막으로 보인 데
+    after: (f, who) => from.find(who, f.after, f.eyes, 1)?.p ?? f.after.p,
+    stand,
+    left,
   };
 };

@@ -3,29 +3,33 @@
 import { spanAt, fat } from '../../0-kernel/shape.js';
 import { put, take } from '../../0-kernel/sight.js';
 import { STEP } from '../../0-kernel/path.js';
-// 길 지도 한 칸(m) · 몸의 반 굵기 · 선 몸이 드는 높이 · 건널 수 있는 물의 깊이. 몸은 어른 기준이고 잠정
-const C = 0.2,
-  GIRTH = 0.2,
+// 몸의 반 굵기 · 선 몸이 드는 높이 · 건널 수 있는 물의 깊이. 몸은 어른 기준이고 잠정
+const GIRTH = 0.2,
   HEAD = 1.55,
-  WADE = 0.9;
+  WADE = 0.9,
+  HIDES = 0.6; /* 이보다 작은 것 뒤는 고개만 돌려도 보인다 */
 export const make = ({ things, ground, joins, bodies, known }) => {
-  const N = Math.round((2 * ground.half) / C),
+  const { N, C, way, wall: edge } = ground.path,
+    H = (N * C) / 2,
     wall = new Uint8Array(N * N),
-    way = new Uint8Array(N * N).fill(10),
     h = new Float32Array(N * N),
     AT = new Map() /* 칸 → 거기 걸친 것 [{ k, lo, hi, top }] */,
     HAS = new Map() /* 번호 → { cells, L } */,
     SEE = new Map(),
     map = { N, C, wall, way, h },
-    { mats, kinds } = known;
+    { kinds } = known;
   let seen = -1,
     gseen = -1,
     rev = 0;
   // 몸이 밀면 비키는 것: 위만 매인 천
-  const limp = (o) => mats[kinds[o.kind].mat].limp && !joins.of(o.k).some((j) => (j.a === o.k ? j.pa : j.pb)[1] < 0.4);
+  const limp = (o) => kinds[o.kind].drapes && !joins.of(o.k).some((j) => (j.a === o.k ? j.pa : j.pb)[1] < 0.4);
   const cell = (c) => {
-    const x = ((c % N) + 0.5) * C - ground.half,
-      z = (Math.floor(c / N) + 0.5) * C - ground.half,
+    if (edge[c]) {
+      wall[c] = 1;
+      return;
+    }
+    const x = ((c % N) + 0.5) * C - H,
+      z = (Math.floor(c / N) + 0.5) * C - H,
       g = ground.y(x, z),
       L = AT.get(c) ?? [],
       wet = ground.water(x, z) > WADE,
@@ -55,7 +59,7 @@ export const make = ({ things, ground, joins, bodies, known }) => {
   };
   const on = (k, dirty) => {
     const o = things.of(k);
-    if (!o?.at.p || o.at.hung !== undefined || o.at.twig !== undefined || bodies.of(k)) return;
+    if (!o || !things.still(k) || bodies.of(k) || o.at.hung !== undefined || o.at.twig !== undefined) return;
     const f = things.form(k);
     if (f.flows) return;
     const L = things.boxes(k).map((b) => Object.assign(b, { k })),
@@ -64,11 +68,11 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     if (!soft)
       for (const b of L) {
         const F = fat(b, GIRTH);
-        for (let j = Math.floor((F.c[2] - F.e[2] + ground.half) / C); j <= Math.floor((F.c[2] + F.e[2] + ground.half) / C); j++)
-          for (let i = Math.floor((F.c[0] - F.e[0] + ground.half) / C); i <= Math.floor((F.c[0] + F.e[0] + ground.half) / C); i++) {
+        for (let j = Math.floor((F.c[2] - F.e[2] + H) / C); j <= Math.floor((F.c[2] + F.e[2] + H) / C); j++)
+          for (let i = Math.floor((F.c[0] - F.e[0] + H) / C); i <= Math.floor((F.c[0] + F.e[0] + H) / C); i++) {
             if (i < 0 || j < 0 || i >= N || j >= N) continue;
-            const x = (i + 0.5) * C - ground.half,
-              z = (j + 0.5) * C - ground.half,
+            const x = (i + 0.5) * C - H,
+              z = (j + 0.5) * C - H,
               s = spanAt(F, x, z);
             if (!s) continue;
             const c = j * N + i,
@@ -77,8 +81,8 @@ export const make = ({ things, ground, joins, bodies, known }) => {
             cells.add(c);
           }
       }
-    if (f.wide > 0.3) for (const b of L) put(SEE, b);
-    HAS.set(k, { cells, L: f.wide > 0.3 ? L : [] });
+    if (f.wide > HIDES) for (const b of L) put(SEE, b);
+    HAS.set(k, { cells, L: f.wide > HIDES ? L : [] });
     for (const c of cells) dirty.add(c);
   };
   const all = () => {
@@ -116,8 +120,8 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     // 이 점을 지나는 면들. 높은 것부터 [{ y, k }]. 땅은 k 0
     floors: (x, z, but) => {
       fresh();
-      const i = Math.floor((x + ground.half) / C),
-        j = Math.floor((z + ground.half) / C),
+      const i = Math.floor((x + H) / C),
+        j = Math.floor((z + H) / C),
         g = ground.y(x, z),
         T = g === null ? [] : [{ y: g, k: 0 }];
       for (const k of new Set((AT.get(j * N + i) ?? []).map((o) => o.k)))

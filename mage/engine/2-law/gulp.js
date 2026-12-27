@@ -1,41 +1,37 @@
-// 삼키기. 입에 넣은 것이 몸속으로 간다. 끊기면 그때까지 삼킨 만큼은 몸속에 있다
-export const needs = { read: ['things.of', 'things.form', 'things.kg', 'bodies.of', 'time.now', 'from.find'], submit: ['things.move', 'bodies.need'] };
+// 삼키기. 입에 넣은 것이 몸속으로 간다. 끊기면 그때까지 삼킨 만큼은 몸속에 있다. 배가 부른지는 몸속에 든 것이 정한다
+export const needs = { read: ['things.of', 'things.form', 'things.kg', 'from.find'], submit: ['things.move'] };
 // 씹어 삼키는 빠르기 kg/s: 빵 0.34kg을 2분에. 마시는 빠르기: 0.25L를 4초에. 지금 엔진의 값
 const CHEW = 0.34 / 120,
   SIP = 0.0625;
-export const make = (read, submit, truth) => {
-  const { things, bodies, from } = read;
+export const make = (read, submit) => {
+  const { things, from } = read;
   const rate = (k) => {
     const f = things.form(k);
     return f.flows ? SIP : CHEW / (things.kg(k) / things.of(k).n);
   };
-  const eat = (who, k, n) => {
-    if (n <= 1e-9) return;
-    const o = things.of(k),
-      T = truth.kinds[o.kind] ?? {},
-      g = bodies.of(who).g,
-      per = things.form(k).flows ? n : n;
-    submit(
-      [
-        ['things.move', k, n, o.at, { gut: who }],
-        ['bodies.need', who, { hunger: -Math.min(g.hunger, (T.food ?? 0) * per), thirst: -Math.min(g.thirst, (T.wets ?? 0) * per), full: (T.fills ?? 0) * per }],
-      ],
-      who,
-    );
+  const want = (g, who, sec) => {
+    const f = from.find(who, g.what, g.eyes),
+      o = f && things.of(f.k);
+    /* 둘이 쥔 것은 혼자 못 삼킨다 */ if (!f || o.at.hand?.length > 1) return [];
+    const r = rate(f.k);
+    return [{ on: f.k, kind: 'flow', n: Math.min(g.n ?? 1, r * sec, o.n), rate: r }];
+  };
+  const eat = (g, who, got) => {
+    let n = 0;
+    for (const w of got) {
+      n += w.n;
+      if (w.n > 1e-9) submit([['things.move', w.on, w.n, things.of(w.on).at, { gut: who }]], who);
+    }
+    return { ...g, n: (g.n ?? 1) - n };
   };
   return {
     begin: () => {},
     due: (g, who) => {
-      const f = from.find(who, g.what);
+      const f = from.find(who, g.what, g.eyes);
       return f ? Math.min(g.n ?? 1, things.of(f.k).n) / rate(f.k) : 1;
     },
-    wants: (g, who, sec) => {
-      const f = from.find(who, g.what);
-      if (!f || things.of(f.k).at.hand?.length > 1) return [];
-      const r = rate(f.k);
-      return [{ on: f.k, kind: 'flow', n: Math.min(g.n ?? 1, r * sec, things.of(f.k).n), rate: r, d: f.d }];
-    },
-    done: (g, who, got) => got.forEach((w) => eat(who, w.on, w.n)),
-    sofar: (g, who, sec, got) => got.forEach((w) => eat(who, w.on, w.n)),
+    wants: want,
+    done: eat,
+    sofar: eat,
   };
 };

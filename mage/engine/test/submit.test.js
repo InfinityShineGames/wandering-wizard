@@ -8,7 +8,7 @@ import { make as ledger } from '../1-world/1-own/ledger.js';
 import { make as submit } from '../1-world/3-submit/submit.js';
 const D = {
   known: { kinds: { 끈: { mat: '삼', parts: [{ rod: [[0, 0, 0], [1, 0, 0]], r: 0.01 }] }, 통: { mat: '나무', holds: 10, parts: [{ block: [0, 0.15, 0], h: [0.15, 0.15, 0.15], fill: 0.2 }] }, 물: { mat: '물', flows: 1, parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }] } } },
-  truth: { mats: { 삼: { rho: 800 }, 나무: { rho: 560 }, 물: { rho: 1000 } } },
+  truth: { mats: { 삼: { dens: 800 }, 나무: { dens: 560 }, 물: { dens: 1000 } } },
 };
 const set = (strict = true) => {
   const own = { things: things(D), time: time({ seed: 3, t: 100 }), joins: joins(), bodies: bodies(), ledger: ledger() },
@@ -59,4 +59,39 @@ test('한 제출에서 많은 쪽을 옮기고 나머지를 써도, 나머지는
   S.submit([['things.move', r, 3, at, { hand: [7], i: 0 }], ['things.lose', r, 1, at, '씀']], 'a');
   ok.equal(own.things.read.held(7)[0].n, 3);
   ok.equal(own.things.read.near([0, 0, 0], 0.1)[0].n, 1);
+});
+const two = (Q) => {
+  const { own, S, k } = set(),
+    r = k('통'),
+    at = { p: [2, 0, 0] };
+  S.submit([['bodies.add', { k: 8, key: 'b' }], ['bodies.add', { k: 9, key: 'c' }]]);
+  S.submit([['things.grip', r, 1, [7, 8]]], 'a');
+  S.gather();
+  for (const f of Q) S.submit(f(r, at), f(r, at)[0][2]?.[0] ?? f(r, at)[0][2]);
+  S.settle();
+  return own.things.read.of(r).at;
+};
+test('둘이 쥔 것을 함께 놓으면 놓은 데에 있고, 하나만 놓으면 남은 손에 있고, 놓고 쥐면 쥔 손에 있다', () => {
+  const let7 = (r) => [['things.let', r, 7, { p: [1, 0, 1] }]],
+    let8 = (r) => [['things.let', r, 8, { p: [1, 0, 1] }]],
+    grip9 = (r) => [['things.grip', r, 1, [9]]];
+  ok.deepEqual(two([let7, let8]), two([let8, let7]));
+  ok.deepEqual(two([let7, let8]).p, [1, 0, 1]);
+  ok.deepEqual(two([let7]).hand, [8]);
+  ok.deepEqual(two([let7, grip9]).hand, [8, 9]);
+  ok.deepEqual(two([grip9, let8, let7]).hand, [9]);
+});
+test('먹는 초에 남이 쥐면 베어 문 만큼은 몸속에 있고 나머지는 두 손에 있다. 낸 차례는 상관없다', () => {
+  const run = (rev) => {
+    const { own, S, k } = set(),
+      r = k('끈');
+    S.submit([['things.grip', r, 5, [7]]], 7);
+    S.gather();
+    const L = [[[['things.move', r, 2, own.things.read.of(r).at, { gut: 7 }]], 7], [[['things.grip', r, 3, [8]]], 8]];
+    for (const [ops, by] of rev ? L.reverse() : L) S.submit(ops, by);
+    S.settle();
+    return JSON.stringify(own.things.read.all().filter((o) => o.kind === '끈').map((o) => [o.n, o.at.hand ?? 'gut']).sort());
+  };
+  ok.equal(run(0), run(1));
+  ok.equal(run(0), JSON.stringify([[2, 'gut'], [3, [7, 8]]].sort()));
 });

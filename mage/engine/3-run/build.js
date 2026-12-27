@@ -1,0 +1,89 @@
+// 땅 하나로 세계를 세운다. 번호를 매기고, 놓인 것마다 무엇 위에 놓였는지를 정하고, 사람의 몸을 놓는다
+import { number } from '../0-kernel/rand.js';
+import { bodyShape } from '../0-kernel/body.js';
+import { facing } from '../0-kernel/shape.js';
+import { wire } from './wire.js';
+import { make as clockOf } from './clock.js';
+import { make as mindOf } from '../2-mind/mind.js';
+import { make as firstOf } from './first.js';
+export const build = (land, { seed = 1, strict = false, people, minds: brains, saved } = {}) => {
+  const { known, truth } = land,
+    W = wire(land, { seed, strict }),
+    { own, sub, from } = W,
+    T = own.things,
+    minds = new Map();
+  const mind = brains ?? mindOf(known);
+  // 마음 하나를 쥔 것. 마음의 값은 여기 있고, 마음의 함수는 값만 받는다
+  const hold = (k, m) => {
+    let now = m;
+    minds.set(k, { receive: (v) => mind.receive(now, v), judge: () => mind.judge(now), save: () => now, load: (x) => (now = x) });
+  };
+  if (saved) {
+    for (const k in own) if (saved.own[k] !== undefined) own[k].load(saved.own[k]);
+    for (const [k, m] of saved.minds) hold(k, structuredClone(m));
+  } else {
+    const start = truth.start ?? 0,
+      no = known.first.map((_, i) => number(0, '처음', i)),
+      grown = (known.plants ?? []).map((_, i) => number(0, '포기', i)),
+      spot = (a) => (a.in !== undefined ? { in: no[a.in] } : a.hung !== undefined ? { ...a, hung: no[a.hung] } : a.twig !== undefined ? { ...a, twig: grown[a.twig] } : a);
+    own.time.do.step(start);
+    known.first.forEach((o, i) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: truth.first?.[i]?.s ?? {}, shape: o.shape, marks: o.marks }, spot(o.at), no[i]));
+    (known.joins ?? []).forEach((j, i) => own.joins.do.tie({ ...j, a: no[j.a], b: j.b === null ? 0 : no[j.b], by: j.by.k !== undefined ? { ...j.by, k: no[j.by.k] } : j.by, firm: truth.joins?.[i] ?? 1 }, number(0, '이음', i)));
+    /* 이어진 것은 땅에서 잰다. 그냥 얹힌 것은 가장 많이 받치는 것에서 잰다 */ const seats = [];
+    for (const k of no) {
+      const o = T.read.of(k);
+      if (!o?.at.p || o.at.hung !== undefined || o.at.twig !== undefined || own.joins.read.of(k).length) continue;
+      const n = new Map();
+      for (const r of from.rests(k)) if (r.k) n.set(r.k, (n.get(r.k) ?? 0) + 1);
+      const best = [...n].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+      if (best) seats.push([k, best[0]]);
+    }
+    for (const [k, b] of seats) {
+      const w = T.read.at(k, start);
+      T.do.move(k, T.read.of(k).n, null, T.read.seat(b, w.p, w.q, start), 0);
+    }
+    const L = people ?? truth.people ?? [];
+    L.forEach((q, i) => {
+      const k = number(0, '몸', q.key),
+        bed = q.at.bed === undefined ? null : no[q.at.bed],
+        pose = q.at.pose ?? (bed ? 'lie' : 'stand');
+      own.bodies.do.add({
+        k,
+        key: q.key,
+        face: q.face ?? i,
+        voice: q.face ?? i,
+        sex: q.sex ?? known.faces?.[q.face ?? i]?.sex,
+        age: q.age ?? known.faces?.[q.face ?? i]?.age ?? 30,
+        tall: q.tall,
+        strong: q.strong / 12,
+        g: { hunger: q.body.hunger, thirst: q.body.thirst, tired: q.body.tired, cold: q.body.cold ?? 0, full: q.body.gut ?? 0, dirt: q.body.dirt ?? 0 },
+        sick: q.body.sick ?? 0,
+        skill: q.skill ?? {},
+        asleep: q.at.asleep ? start - (q.at.slept ?? 0) || 1 : 0,
+        wokeAt: q.at.asleep ? 0 : start,
+        sawAt: start - 240,
+      });
+      const rho = truth.mats[known.kinds[known.body].mat].dens;
+      let at;
+      if (bed) {
+        const w = T.read.at(bed, start),
+          f = from.floors(w.p[0], w.p[2])[0],
+          y = from.floors(w.p[0], w.p[2]).find((s) => s.k === bed)?.y ?? f.y;
+        at = T.read.seat(bed, [w.p[0], y, w.p[2]], w.q, start);
+      } else at = { p: [q.at.p[0], q.at.p[1] ?? from.floors(q.at.p[0], q.at.p.at(-1))[0].y, q.at.p.at(-1)], q: facing(...(q.at.dir ?? [0, 1])) };
+      T.do.gain({ kind: known.body, n: 1, shape: bodyShape(pose, q.tall, q.kg, rho) }, at, k);
+    });
+    sub.moves();
+    const born = firstOf({ known, truth, own, from, mind });
+    L.forEach((q, i) => hold(number(0, '몸', q.key), brains ? brains.born(q, i) : born(q, i)));
+  }
+  const C = clockOf(W, minds, { strict });
+  C.again();
+  return {
+    ...C,
+    // 저장. 외운 값과 기록은 넣지 않는다
+    save: () => ({ own: Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.save()])), minds: [...minds].map(([k, m]) => [k, m.save()]) }),
+    // 시험과 도구만 쓴다. 상태를 손으로 놓는 하나뿐인 길
+    bench: { own, sub, from, minds, sense: W.sense },
+  };
+};

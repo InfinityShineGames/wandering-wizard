@@ -9,21 +9,21 @@ import { make as rests } from '../1-world/2-from/rests.js';
 import { make as covers } from '../1-world/2-from/covers.js';
 import { route, cellOf } from '../0-kernel/path.js';
 import { chance } from '../0-kernel/rand.js';
-const land = { half: 8, cell: 1, y: Array(256).fill(0), water: null, soil: Array(256).fill('흙') };
+const P = 80,
+  land = { N: 16, C: 1, y: Array(256).fill(0), water: Array(256).fill(0), soil: Array(256).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) } };
 const D = {
   known: {
-    land,
-    mats: { 나무: {}, 천: { limp: 1 }, 살: {} },
+    ground: land,
     kinds: {
       벽: { mat: '나무', parts: [{ block: [0, 1.2, 0], h: [2, 1.2, 0.08] }] },
       상: { mat: '나무', parts: [{ block: [0, 0.35, 0], h: [0.5, 0.35, 0.3] }] },
       그릇: { mat: '나무', parts: [{ block: [0, 0.05, 0], h: [0.08, 0.05, 0.08] }] },
       널: { mat: '나무', parts: [{ block: [0, 0.03, 0], h: [2, 0.03, 0.5] }] },
-      천: { mat: '천', parts: [{ block: [0, 1, 0], h: [0.5, 1, 0.01] }] },
+      천: { mat: '천', drapes: 1, parts: [{ block: [0, 1, 0], h: [0.5, 1, 0.01] }] },
       지붕: { mat: '나무', parts: [{ block: [0, 2.2, 0], h: [6, 0.05, 6] }] },
     },
   },
-  truth: { mats: { 나무: { rho: 560 }, 천: { rho: 300 }, 살: { rho: 1000 } } },
+  truth: { mats: { 나무: { dens: 560 }, 천: { dens: 300 }, 살: { dens: 1000 } } },
 };
 const set = (L) => {
   const T = things(D),
@@ -45,7 +45,7 @@ test('벽은 막고, 상 위는 올라설 수 없고, 드리운 천은 지나간
   ok.equal(route(m, [5, 1], [5, 5]), null);
 });
 test('물에 놓인 널은 다리가 된다. 치우면 못 건넌다', () => {
-  const G = { ...D, known: { ...D.known, land: { ...land, y: Array.from({ length: 256 }, (_, c) => (c % 16 === 8 ? -1.5 : 0)), water: Array.from({ length: 256 }, (_, c) => (c % 16 === 8 ? -0.1 : null)) } } },
+  const G = { ...D, known: { ...D.known, ground: { ...land, y: Array.from({ length: 256 }, (_, c) => (c % 16 === 8 ? -150 : 0)), water: Array.from({ length: 256 }, (_, c) => (c % 16 === 8 ? 140 : 0)) } } },
     T = things(G),
     g = ground(G),
     S = solid({ things: T.read, ground: g.read, joins: joins().read, bodies: bodies().read, known: G.known });

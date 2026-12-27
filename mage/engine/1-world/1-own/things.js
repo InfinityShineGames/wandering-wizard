@@ -1,6 +1,6 @@
 // 있는 것 모두의 자리와 모양과 상태. 물건도 물도 벽도 사람의 몸도 여기 한 곳에만 있다
 // 돌려주는 것은 얼려 있고, 바꿀 때마다 새것으로 갈아 끼운다
-import { boxOf, moved, bounds, volumeOf, spin, facing, NOTURN } from '../../0-kernel/shape.js';
+import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, NOTURN } from '../../0-kernel/shape.js';
 const CELL = 2,
   freeze = (o) => {
     if (o && typeof o === 'object' && !Object.isFrozen(o)) {
@@ -9,8 +9,9 @@ const CELL = 2,
     }
     return o;
   },
-  HOLD = ['back', 'worn', 'in', 'gut', 'hung', 'twig'];
-// 자리가 누구나 무엇에 딸렸나. 놓였거나 가는 중이면 없다
+  HOLD = ['on', 'back', 'worn', 'in', 'gut', 'hung', 'twig'];
+// 자리가 누구나 무엇에 딸렸나. 땅에 놓였거나 가는 중이면 없다
+// 점 p 는 on 이 있으면 그것에서 잰 점이고, 없으면 땅에서 잰 점이다. 그래서 상을 들고 걸어도 상 위의 것은 고칠 것이 없다
 export const holderOf = (at) => (at.hand ? at.hand : HOLD.filter((h) => at[h] !== undefined).map((h) => at[h]));
 const same = (a, b) => {
   const ka = Object.keys(a),
@@ -39,12 +40,14 @@ export const make = ({ known, truth }) => {
   const M = new Map(),
     KEPT = new Map(),
     GRID = new Map(),
+    POS = new Map() /* 멈춰 있는 것의 세계의 자리 */,
     ways = new Set(),
     R = { block: 0, floor: 0, place: 0 },
     /* 길이나 눈길이나 딛는 면을 바꾼 것의 번호를 난 차례로. 나온 값을 세는 쪽이 어디까지 셌는지를 쥔다. 저장하지 않는다 */ LOG = { from: 0, L: [] },
     FORMS = new Map();
   // 생김새 하나의 상자들과 마른 무게와 크기
   const formOf = (th) => {
+    if (known.kinds[th.kind]?.flows) return pile(th);
     const key = th.shape ?? th.kind;
     let f = FORMS.get(key);
     if (f) return f;
@@ -54,10 +57,10 @@ export const make = ({ known, truth }) => {
       boxes = parts.map(boxOf),
       b = bounds(boxes);
     let kg = 0;
-    for (const o of parts) kg += volumeOf(o) * truth.mats[o.mat ?? K.mat].rho;
+    for (const o of parts) kg += volumeOf(o) * (o.fill === undefined ? (K.fill ?? 1) : 1) * truth.mats[o.mat ?? K.mat].dens;
     f = {
       boxes,
-      kg,
+      kg: kg / (K.per ?? 1),
       lo: b.lo,
       hi: b.hi,
       reach: Math.sqrt(Math.max(b.lo[0] * b.lo[0], b.hi[0] * b.hi[0]) + Math.max(b.lo[2] * b.lo[2], b.hi[2] * b.hi[2])),
@@ -69,27 +72,60 @@ export const make = ({ known, truth }) => {
     FORMS.set(key, f);
     return f;
   };
-  const cells = (th) => {
-    const p = th.at.p,
-      r = formOf(th).reach,
+  // 흐르는 것은 양에서 모양이 나온다. 그릇의 속에 있으면 그릇의 모양이다
+  const pile = (th) => {
+    const K = known.kinds[th.kind],
+      n = th.n ?? 1,
+      o = heap(n / (truth.mats[K.mat].dens * (K.fill ?? 1)));
+    return { boxes: [boxOf(o)], kg: 1, lo: [-o.h[0], 0, -o.h[2]], hi: [o.h[0], 2 * o.h[1], o.h[2]], reach: o.h[0] * 1.4143, wide: 2 * o.h[0], flows: true, holds: 0, parts: [o] };
+  };
+  // 무엇에서 잰 자리를 세계의 자리로
+  const up = (b, a) => {
+    const d = spin(b.q, a.p);
+    return { p: [b.p[0] + d[0], b.p[1] + d[1], b.p[2] + d[2]], q: a.q ? mul(b.q, a.q) : b.q };
+  };
+  const cells = (th, p) => {
+    const r = formOf(th).reach,
       L = [];
     for (let i = Math.floor((p[0] - r) / CELL); i <= Math.floor((p[0] + r) / CELL); i++) for (let j = Math.floor((p[2] - r) / CELL); j <= Math.floor((p[2] + r) / CELL); j++) L.push(i * 4096 + j);
     return L;
   };
-  const seat = (th) => {
-    if (th.at.p && th.at.hung === undefined && th.at.twig === undefined)
-      for (const c of cells(th)) {
+  // 멈춰 있는 것만 칸에 적는다. 그 위에 놓인 것도 따라 적는다. 들리거나 가는 중인 것 위의 것은 적지 않는다
+  const still = (th) => {
+    const a = th.at,
+      w = !a.p ? null : a.on === undefined ? { p: a.p, q: a.q ?? NOTURN } : POS.has(a.on) ? up(POS.get(a.on), a) : null;
+    if (w) {
+      POS.set(th.k, w);
+      for (const c of cells(th, w.p)) {
         if (GRID.has(c)) GRID.get(c).add(th.k);
         else GRID.set(c, new Set([th.k]));
       }
-    else if (th.at.way) ways.add(th.k);
+    }
+    for (const k of KEPT.get(th.k) ?? []) {
+      const o = M.get(k);
+      if (o?.at.on === th.k && !!w !== POS.has(k)) still(o);
+    }
+  };
+  const loose = (th) => {
+    const w = POS.get(th.k);
+    if (!w) return;
+    for (const c of cells(th, w.p)) GRID.get(c)?.delete(th.k);
+    POS.delete(th.k);
+    for (const k of KEPT.get(th.k) ?? []) {
+      const o = M.get(k);
+      if (o?.at.on === th.k) loose(o);
+    }
+  };
+  const seat = (th) => {
+    still(th);
+    if (th.at.way) ways.add(th.k);
     for (const h of holderOf(th.at)) {
       if (KEPT.has(h)) KEPT.get(h).add(th.k);
       else KEPT.set(h, new Set([th.k]));
     }
   };
   const lift = (th) => {
-    if (th.at.p && th.at.hung === undefined && th.at.twig === undefined) for (const c of cells(th)) GRID.get(c)?.delete(th.k);
+    loose(th);
     ways.delete(th.k);
     for (const h of holderOf(th.at)) {
       KEPT.get(h)?.delete(th.k);
@@ -111,6 +147,7 @@ export const make = ({ known, truth }) => {
         LOG.from += 4096;
       }
     }
+    /* 그 위에 놓인 것도 함께 옮겨진다 */ for (const k of KEPT.get(th.k) ?? []) if (M.get(k)?.at.on === th.k) bump(M.get(k));
   };
   const put = (th) => {
     const o = freeze(th);
@@ -150,14 +187,25 @@ export const make = ({ known, truth }) => {
     return s;
   };
   const part = (s, m) => (s.work ? { ...s, work: Object.fromEntries(Object.entries(s.work).map(([j, v]) => [j, v * m])) } : s);
+  // 그것이 세계에서 없어진다. 그 위와 그 속에 있던 것은 있던 데에 남는다
+  const gone = (o) => {
+    const w = POS.get(o.k) ?? read.at(o.k, 0);
+    for (const k of [...(KEPT.get(o.k) ?? [])]) {
+      const c = M.get(k),
+        at = c.at.on === o.k ? up(w, c.at) : w;
+      drop(c);
+      put({ ...c, at: { p: at.p, q: at.q } });
+    }
+    drop(o);
+  };
   // 같은 데 있는 같은 것과 합친다. 흐르는 것은 같은 속에 있으면 섞인다. 온전한 것은 모습까지 같아야 한 무더기다
   const join = (th) => {
-    const h = th.at.in ?? th.at.gut;
+    const h = th.at.in ?? th.at.gut ?? (th.at.hand?.length === 1 ? th.at.hand[0] : undefined);
     if (h === undefined) return put(th);
     const f = formOf(th);
     for (const k of KEPT.get(h) ?? []) {
       const o = M.get(k);
-      if (o.kind !== th.kind || !same(o.at, th.at) || o.shape !== th.shape || (!f.flows && JSON.stringify(o.s) !== JSON.stringify(th.s))) continue;
+      if (o.kind !== th.kind || !same({ ...o.at, i: 0 }, { ...th.at, i: 0 }) || o.shape !== th.shape || (!f.flows && JSON.stringify(o.s) !== JSON.stringify(th.s))) continue;
       const big = o.n >= th.n ? o : th,
         n = o.n + th.n;
       drop(o);
@@ -180,15 +228,29 @@ export const make = ({ known, truth }) => {
     at: (k, t) => {
       const o = need(k),
         a = o.at;
-      if (a.p) return { p: a.p, q: a.q ?? NOTURN };
+      if (POS.has(k)) return POS.get(k);
+      if (a.p) return a.on === undefined ? { p: a.p, q: a.q ?? NOTURN } : up(read.at(a.on, t), a);
       if (a.way) return along(a, t);
       const h = holderOf(a)[0],
         w = read.at(h, t),
         f = formOf(need(h)),
-        up = a.hand ? [0, f.hi[1] * 0.55, 0.3] : a.back !== undefined ? [0, f.hi[1] * 0.6, -0.2] : [0, (f.lo[1] + f.hi[1]) / 2, 0],
-        s = spin(w.q, up);
+        arm = a.hand ? [0, f.hi[1] * 0.55, 0.3] : a.back !== undefined ? [0, f.hi[1] * 0.6, -0.2] : [0, (f.lo[1] + f.hi[1]) / 2, 0],
+        s = spin(w.q, arm);
       return { p: [w.p[0] + s[0], w.p[1] + s[1], w.p[2] + s[2]], q: w.q };
     },
+    // 세계의 점 p 를 그것에서 잰 자리로. k 가 0이면 땅에서 잰 자리
+    seat: (k, p, q, t) => {
+      if (!k) return { p, ...(q ? { q } : {}) };
+      const w = read.at(k, t),
+        b = [-w.q[0], -w.q[1], -w.q[2], w.q[3]];
+      return { on: k, p: spin(b, [p[0] - w.p[0], p[1] - w.p[1], p[2] - w.p[2]]), q: mul(b, q ?? NOTURN) };
+    },
+    // 그 위에 놓인 것들(자리의 기준이 이것인 것)
+    on: (k) => kept(k).filter((o) => o.at.on === k),
+    // 몸의 자세. 모양에 적혀 있다
+    pose: (k) => need(k).shape?.[0].pose ?? null,
+    // 멈춰 있나: 땅까지 이어 놓여 있나
+    still: (k) => POS.has(k),
     // 점 둘레 r 안에 걸친 것. 놓인 것과 가는 중인 것. 손과 속에 든 것은 빼고
     near: (p, r, t = 0) => {
       const S = new Set(),
@@ -197,7 +259,7 @@ export const make = ({ known, truth }) => {
       for (const k of ways) S.add(k);
       for (const k of S) {
         const o = M.get(k),
-          c = o.at.p ?? along(o.at, t).p,
+          c = (POS.get(k) ?? along(o.at, t)).p,
           m = r + formOf(o).reach;
         if ((c[0] - p[0]) * (c[0] - p[0]) + (c[2] - p[2]) * (c[2] - p[2]) <= m * m) L.push(o);
       }
@@ -213,7 +275,7 @@ export const make = ({ known, truth }) => {
     // 속에 든 것과 지닌 것까지
     load: (k) => {
       let n = kg(k);
-      for (const i of KEPT.get(k) ?? []) n += read.load(i) / (M.get(i).at.hand?.length || 1);
+      for (const i of kept(k)) n += read.load(i.k) / (i.at.hand?.length || 1);
       return n;
     },
     total: () => {
@@ -262,8 +324,9 @@ export const make = ({ known, truth }) => {
     gain: (th, to, nk) => join({ k: nk, kind: th.kind, n: th.n, at: to, s: th.s ?? {}, ...(th.shape ? { shape: th.shape } : {}), ...(th.marks ? { marks: th.marks } : {}) }),
     lose: (k, n) => {
       const o = need(k);
+      if (n >= o.n - 1e-9) return gone(o);
       drop(o);
-      if (n < o.n - 1e-9) put({ ...o, n: o.n - n, s: part(o.s, (o.n - n) / o.n) });
+      put({ ...o, n: o.n - n, s: part(o.s, (o.n - n) / o.n) });
     },
     shape: (k, shape, marks) => {
       const o = need(k);
@@ -285,12 +348,13 @@ export const make = ({ known, truth }) => {
     rev: (w) => R[w],
     save: () => [...M.values()],
     load: (L) => {
-      for (const m of [M, KEPT, GRID, ways, FORMS]) m.clear();
+        for (const m of [M, KEPT, GRID, POS, ways, FORMS]) m.clear();
       for (const o of L) {
         const f = freeze(structuredClone(o));
         M.set(f.k, f);
       }
-      for (const o of M.values()) seat(o);
+      for (const o of M.values()) for (const h of holderOf(o.at)) (KEPT.get(h) ?? KEPT.set(h, new Set()).get(h)).add(o.k);
+      for (const o of M.values()) if (!POS.has(o.k)) seat(o);
       R.block++;
       R.floor++;
       R.place++;

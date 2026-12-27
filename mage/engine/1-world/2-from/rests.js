@@ -39,10 +39,10 @@ export const make = ({ things, floors, ground }) => {
     // 그 위에 얹힌 것들
     on: (k) => {
       const o = things.of(k);
-      if (!o?.at.p) return [];
+      if (!o || !things.still(k)) return [];
       return things
-        .near(o.at.p, things.form(k).reach)
-        .filter((b) => b.k !== k && b.at.p && rests(b.k).some((r) => r.k === k))
+        .near(things.at(k, 0).p, things.form(k).reach)
+        .filter((b) => b.k !== k && things.still(b.k) && rests(b.k).some((r) => r.k === k))
         .map((b) => b.k);
     },
   };

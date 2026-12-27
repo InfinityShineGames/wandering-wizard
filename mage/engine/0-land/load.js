@@ -1,0 +1,36 @@
+// 땅 자료를 꺼낸다. known 은 겉으로 드러난 것, truth 는 숨은 수치다. 둘 다 끝까지 얼려서 준다
+// 브라우저에서도 같은 파일이 돈다. 그래서 파일을 읽지 않고 JSON 을 바로 부른다
+import knownSky from './sky/known.json' with { type: 'json' };
+import truthSky from './sky/truth.json' with { type: 'json' };
+import knownRiver from './river/known.json' with { type: 'json' };
+import truthRiver from './river/truth.json' with { type: 'json' };
+import knownHill from './hill/known.json' with { type: 'json' };
+import truthHill from './hill/truth.json' with { type: 'json' };
+import knownBrook from './brook/known.json' with { type: 'json' };
+import truthBrook from './brook/truth.json' with { type: 'json' };
+const freeze = (o) => {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    Object.freeze(o);
+    for (const k in o) freeze(o[k]);
+  }
+  return o;
+};
+const LANDS = freeze({ sky: [knownSky, truthSky], river: [knownRiver, truthRiver], hill: [knownHill, truthHill], brook: [knownBrook, truthBrook] });
+export const LAND_NAMES = freeze(Object.keys(LANDS));
+// 파일에는 눈으로 읽을 수 있게 글자로 적힌 칸을, 쓰는 쪽이 받는 수의 목록으로 편다
+// 길: . 보통(10) · - 밟혀 난 길(7) · ~ 밭과 비탈(16) · # 땅의 끝(막힘)
+const WAY = freeze({ '.': 10, '-': 7, '~': 16, '#': 10 });
+const open = (g) => {
+  const { N, C, way } = g.path,
+    row = way.join(''),
+    water = new Array(g.N * g.N).fill(0);
+  for (const w of g.waters) for (const [from, n] of w.runs) for (let c = from; c < from + n; c++) water[c] = w.top - g.y[c];
+  return { ...g, soil: [...g.soil.join('')], water, path: { N, C, way: Array.from(row, (k) => WAY[k]), wall: Array.from(row, (k) => (k === '#' ? 1 : 0)) } };
+};
+// 사람의 몸도 물건이다. 자세와 키마다 모양이 다르므로 여기에는 재질만 있다
+const BODY = freeze({ mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] });
+export const load = (name) => {
+  if (!LANDS[name]) throw Error(`없는 땅: ${name}`);
+  const [known, truth] = LANDS[name];
+  return freeze({ known: { ...known, body: '사람', kinds: { ...known.kinds, 사람: BODY }, ground: open(known.ground) }, truth });
+};

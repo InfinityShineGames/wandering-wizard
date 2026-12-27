@@ -11,7 +11,7 @@ const D = {
       물: { mat: '물', flows: 1, parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }] },
     },
   },
-  truth: { mats: { 살: { rho: 1000 }, 나무: { rho: 560, sip: 0.5 }, 날것: { rho: 600, sip: 1 }, 물: { rho: 1000 } } },
+  truth: { mats: { 살: { dens: 1000 }, 나무: { dens: 560, sip: 0.5 }, 날것: { dens: 600, sip: 1 }, 물: { dens: 1000 } } },
 };
 const set = () => {
   const T = make(D);
@@ -79,4 +79,27 @@ test('작은 것이 움직이면 길과 눈길의 판은 그대로고, 큰 것�
   ok.ok(b[1] > a[1]);
   T.do.gain({ kind: '상', n: 1 }, { p: [5, 0, 5] }, 30);
   ok.ok(T.rev('block') > b[0]);
+});
+test('상 위의 빵은 상에서 잰 점이다. 상을 들고 걸어도 빵의 값은 그대로이고 함께 간다', () => {
+  const T = set();
+  T.do.gain({ kind: '상', n: 1 }, { p: [5, 0, 0], q: [0, 0.7071067811865476, 0, 0.7071067811865476] }, 30);
+  T.do.gain({ kind: '빵', n: 2 }, T.read.seat(30, [5, 0.7, 0.3]), 31);
+  const was = T.read.of(31).at,
+    near = (p) => T.read.near(p, 0.2).some((o) => o.k === 31);
+  ok.ok(Math.abs(T.read.at(31, 0).p[2] - 0.3) < 1e-9);
+  ok.ok(near([5, 0.7, 0.3]));
+  T.do.move(30, 1, T.read.of(30).at, { hand: [1], i: 0 }, 0);
+  ok.ok(!near([5, 0.7, 0.3]));
+  ok.equal(T.read.still(31), false);
+  T.do.move(1, 1, { p: [0, 0, 0] }, { way: [[0, 0, 0], [9, 0, 0]], from: 0, v: 1 }, 0);
+  ok.ok(T.read.at(31, 6).p[0] - T.read.at(31, 2).p[0] - 4 < 1e-9);
+  ok.equal(T.read.of(31).at, was);
+  /* 다시 내려놓으면 놓은 데에 있다 */ T.do.move(30, 1, T.read.of(30).at, { p: [2, 0, 2] }, 0);
+  ok.ok(T.read.near([2, 0.7, 2], 0.6).some((o) => o.k === 31));
+  /* 상이 타 없어지면 빵은 있던 데에 남는다 */ const p = T.read.at(31, 0).p;
+  T.do.lose(30, 1);
+  ok.deepEqual(T.read.of(31).at.p, p);
+  const U = make(D);
+  U.load(JSON.parse(JSON.stringify(T.save())));
+  ok.deepEqual(U.save(), T.save());
 });

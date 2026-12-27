@@ -1,11 +1,11 @@
 // 쥐기. 손이 저 점의 저렇게 생긴 것에 닿으면 그것이 손에 있다. 없으면 빈손으로 닫힌다
-export const needs = { read: ['things.of', 'things.held', 'things.kg', 'things.form', 'things.at', 'bodies.of', 'time.now', 'from.find'], submit: ['things.move'] };
+export const needs = { read: ['things.of', 'things.held', 'things.kg', 'things.form', 'bodies.of', 'from.find'], submit: ['things.grip'] };
 // 손 하나가 감싸는 부피(m³) · 한 손으로 드는 무게(kg) · 두 손이 필요한 크기(m). 잠정
 const FIST = 0.009,
   ONE = 9,
   BIG = 0.55;
 export const make = (read, submit) => {
-  const { things, bodies, time, from } = read;
+  const { things, bodies, from } = read;
   const hands = (k, n) => {
     const f = things.form(k),
       o = things.of(k);
@@ -28,20 +28,18 @@ export const make = (read, submit) => {
     begin: () => {},
     due: () => 1,
     wants: (g, who) => {
-      const f = from.find(who, g.what);
+      const f = from.find(who, g.what, g.eyes);
       if (!f) return [];
       const o = things.of(f.k),
         flows = things.form(f.k).flows,
         n = Math.min(g.n ?? 1, room(who, f.k));
-      if (n <= 0) return [];
+      if (n <= 0 || o.at.hand?.includes(who)) return [];
       return [{ on: f.k, kind: flows ? 'flow' : 'whole', n: Math.min(n, o.n), d: f.d, rate: 0.4 }];
     },
     done: (g, who, got) => {
       for (const w of got) {
-        const o = things.of(w.on),
-          at = { hand: [who], i: time.now() };
-        if (w.n > 0) submit([['things.move', w.on, w.n, o.at, at]], who);
-        /* 남은 하나를 여럿이 함께 쥐었다 */ if (w.both && w.both[0] === who) submit([['things.move', w.on, 1, things.of(w.on).at, { hand: w.both, i: time.now() }]], who);
+        if (w.n > 0) submit([['things.grip', w.on, w.n, [who]]], who);
+        /* 남은 하나를 여럿이 함께 쥐었다. 그 가운데 하나가 모두의 손을 적는다 */ if (w.both && w.both[0] === who) submit([['things.grip', w.on, w.bothN, w.both]], who);
       }
     },
   };

@@ -1,39 +1,37 @@
-// 자세. 앉고 눕고 선다. 몸도 자리를 차지하므로, 누울 데가 모자라면 자세가 바뀌지 않는다
+// 자세. 앉고 눕고 선다. 몸도 자리를 차지하므로 남과 겹치면 물러난 데에 하고, 물러난 데에 받칠 것이 없으면 그 자세가 되지 않는다
 import { overlap, boxOf, moved, facing } from '../0-kernel/shape.js';
-import { bodyShape } from '../0-kernel/body.js';
-export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.kg', 'bodies.of', 'time.now', 'from.floors', 'from.can'], submit: ['things.move', 'things.shape', 'bodies.pose'] };
-export const make = (read, submit, truth, known) => {
+export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.seat', 'bodies.of', 'time.now', 'from.floors', 'from.up'], submit: ['things.move', 'things.shape'] };
+export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
-  const fits = (who, p, q, shape) => {
-    const L = shape.map((o) => moved(boxOf(o), p, q));
-    for (const o of things.near(p, 1, time.now())) {
-      if (o.k === who || !bodies.of(o.k)) continue;
-      for (const b of things.boxes(o.k, time.now())) if (L.some((a) => overlap(a, b) > 0.05)) return false;
-    }
-    return true;
+  // 어디에 어떻게 할 셈인가
+  const plan = (g, who) => {
+    const here = things.at(who, time.now()),
+      q = g.dir ? facing(g.dir[0], g.dir[1]) : here.q,
+      p = g.at ?? here.p,
+      x = p[0] - here.p[0],
+      z = p[2] - here.p[2];
+    /* 한 걸음 안에서만 */ return x * x + z * z > 1.1 ? null : { p, q, from: here.p, shape: from.up(who, g.pose) };
   };
   return {
     begin: () => {},
     due: (g) => (g.pose === 'lie' ? 3 : 2),
-    wants: () => [],
-    done: (g, who) => {
-      const b = bodies.of(who),
+    wants: (g, who) => {
+      const m = plan(g, who);
+      return m ? [{ on: 'room', kind: 'room', from: m.from, p: m.p, boxes: m.shape.map((o) => moved(boxOf(o), m.p, m.q)) }] : [];
+    },
+    done: (g, who, got) => {
+      const m = plan(g, who),
         o = things.of(who),
-        here = things.at(who, time.now()),
-        dir = g.dir ?? b.dir,
-        q = facing(dir[0], dir[1]);
-      let p = here.p;
-      if (g.at) {
-        const x = g.at[0] - p[0],
-          z = g.at[2] - p[2];
-        if (x * x + z * z > 1.1) return;
-        const s = from.floors(g.at[0], g.at[2], who).find((y) => y.y <= g.at[1] + 0.2 && y.y <= p[1] + 0.8 && !bodies.of(y.k));
-        if (!s) return;
-        p = [g.at[0], s.y, g.at[2]];
-      }
-      const shape = bodyShape(g.pose, b.tall, things.kg(who), truth.mats[known.kinds[o.kind].mat].rho);
-      if (!fits(who, p, q, shape)) return;
-      submit([['things.move', who, 1, o.at, { p, q }], ['things.shape', who, shape], ['bodies.pose', who, g.pose, dir]], who);
+        t = time.now();
+      if (!m || !got.length) return;
+      const p = got[0].p,
+        here = m.from,
+        s = from.floors(p[0], p[2], who).find((y) => y.y <= p[1] + 0.2 && y.y <= here[1] + 0.8 && !bodies.of(y.k));
+      if (!s || s.y < p[1] - 0.3) return;
+      const at = [p[0], s.y, p[2]],
+        L = m.shape.map((r) => moved(boxOf(r), at, m.q));
+      /* 먼저 있던 몸은 물러나지 않는다 */ for (const b of things.near(at, 1, t)) if (b.k !== who && bodies.of(b.k) && !b.at.way) for (const c of things.boxes(b.k, t)) if (L.some((a) => overlap(a, c) > 0.05)) return;
+      submit([['things.move', who, 1, o.at, things.seat(s.k, at, m.q, t)], ['things.shape', who, m.shape]], who);
     },
   };
 };

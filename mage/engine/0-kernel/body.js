@@ -11,5 +11,5 @@ const FORM = {
 export const POSES = Object.keys(FORM);
 export const bodyShape = (pose, tall, kg, rho) => {
   const o = FORM[pose](tall);
-  return [{ ...o, fill: kg / (volumeOf(o) * rho) }];
+  return [{ pose, ...o, fill: kg / (volumeOf(o) * rho) }];
 };

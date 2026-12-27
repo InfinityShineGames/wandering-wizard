@@ -1,4 +1,4 @@
-// 사람과 짐승의 몸만의 값과 하고 있는 몸짓. 자리와 모양과 젖음은 things 에 있다. 뜻도 기억도 성미도 여기 없다
+// 사람과 짐승의 몸만의 값과 하고 있는 몸짓. 자리와 자세와 젖음은 things 에 있다. 뜻도 기억도 성미도 여기 없다
 // 바꾸는 일마다 이름이 있다. 아무 칸이나 고치는 함수는 두지 않는다
 const freeze = (o) => {
     if (o && typeof o === 'object' && !Object.isFrozen(o)) {
@@ -17,8 +17,6 @@ export const make = () => {
     // 세계를 세울 때 한 번
     add: (o) =>
       put({
-        pose: 'stand',
-        dir: [0, 1],
         asleep: 0,
         alive: 1,
         sick: 0,
@@ -26,7 +24,9 @@ export const make = () => {
         gasp: 0,
         skill: {},
         hands: null,
+        feet: null,
         mouth: null,
+        told: {},
         did: [],
         felt: [],
         sawAt: -1e9,
@@ -43,21 +43,23 @@ export const make = () => {
     ail: (k, d) => mend(k, { sick: cl(M.get(k).sick + d) }),
     hurt: (k, where, d) => mend(k, { wounds: { ...M.get(k).wounds, [where]: cl((M.get(k).wounds[where] ?? 0) + d) } }),
     gasp: (k, n) => mend(k, { gasp: n }),
-    pose: (k, pose, dir) => mend(k, { pose, ...(dir ? { dir: [...dir] } : {}) }),
-    face: (k, dir) => mend(k, { dir: [...dir] }),
     sleep: (k, t) => mend(k, { asleep: t }),
     wake: (k, t) => mend(k, { asleep: 0, wokeAt: t }),
     learn: (k, what, d) => mend(k, { skill: { ...M.get(k).skill, [what]: (M.get(k).skill[what] ?? 0) + d } }),
-    // 손발의 진행: { list 차례, i 지금 몇째, from 시작한 초, … }. 없으면 쉬고 있다
+    // 손의 진행: { list 차례, i 지금 몇째, act, from 앞에 센 초, end, … }. 없으면 쉬고 있다
     begin: (k, hands) => mend(k, { hands: hands && structuredClone(hands) }),
     step: (k, d) => mend(k, { hands: { ...M.get(k).hands, ...structuredClone(d) } }),
+    // 발의 진행: { path 남은 점들, pace, slow 못 나아간 초, … }
+    walk: (k, feet) => mend(k, { feet: feet && structuredClone(feet) }),
     speak: (k, mouth) => mend(k, { mouth: mouth && structuredClone(mouth) }),
     // 아직 마음에 주지 않은 결과와 느낌
     note: (k, did) => mend(k, { did: [...M.get(k).did, structuredClone(did)] }),
     feel: (k, f) => mend(k, { felt: [...M.get(k).felt.filter((o) => o.what !== f.what), structuredClone(f)] }),
-    told: (k) => mend(k, { did: [], felt: [] }),
+    heard: (k) => mend(k, { did: [], felt: [] }),
+    // 이 사람에게 까닭이 되었던 것과 그때의 값. 달라질 때만 다시 까닭이 된다
+    told: (k, what, v) => mend(k, { told: { ...M.get(k).told, [what]: v } }),
     looked: (k, t) => mend(k, { sawAt: t }),
-    die: (k, t, how) => mend(k, { alive: 0, diedAt: t, how, hands: null, mouth: null, asleep: 0, did: [], felt: [] }),
+    die: (k, t, how) => mend(k, { alive: 0, diedAt: t, how, hands: null, feet: null, mouth: null, asleep: 0, did: [], felt: [] }),
   };
   const can = Object.fromEntries(Object.keys(doing).map((f) => [f, (k) => f === 'add' || M.has(k)]));
   return {

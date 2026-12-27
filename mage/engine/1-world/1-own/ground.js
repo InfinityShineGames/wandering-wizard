@@ -1,34 +1,35 @@
 // 땅. 처음 높이에서 달라진 만큼과 칸마다의 물. 처음 높이는 자료에 있고 여기에는 달라진 것만 있다
-// land { half 땅의 반(m), cell 한 칸(m), y 칸 가운데의 높이들, water 칸마다의 물 높이(없으면 null), soil 흙의 이름 }
-export const make = ({ known: { land } }) => {
-  const C = land.cell,
-    N = Math.round((2 * land.half) / C),
+// ground { N 한 줄의 칸, C 한 칸(m), y 칸 가운데의 높이(cm), water 칸마다의 물 깊이(cm), soil 흙의 이름, path 길 지도 }
+export const make = ({ known: { ground: land } }) => {
+  const { N, C } = land,
+    half = (N * C) / 2,
     D = new Float64Array(N * N) /* 파이고 쌓인 만큼 */,
     W = new Float64Array(N * N) /* 물의 깊이 */,
     R = { wall: 0, floor: 0 };
   let touched = new Set();
   const cellOf = (x, z) => {
-      const i = Math.floor((x + land.half) / C),
-        j = Math.floor((z + land.half) / C);
+      const i = Math.floor((x + half) / C),
+        j = Math.floor((z + half) / C);
       return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i;
     },
-    base = (c) => land.y[c] + D[c];
+    base = (c) => land.y[c] / 100 + D[c];
   const fill = () => {
     D.fill(0);
     W.fill(0);
-    if (land.water) for (let c = 0; c < N * N; c++) if (land.water[c] != null) W[c] = Math.max(0, land.water[c] - land.y[c]);
+    if (land.water) for (let c = 0; c < N * N; c++) W[c] = Math.max(0, land.water[c] / 100);
   };
   fill();
   const read = {
     N,
     C,
-    half: land.half,
+    half,
+    path: land.path,
     cellOf,
-    midOf: (c) => [((c % N) + 0.5) * C - land.half, (Math.floor(c / N) + 0.5) * C - land.half],
+    midOf: (c) => [((c % N) + 0.5) * C - half, (Math.floor(c / N) + 0.5) * C - half],
     // 네 칸의 가운데를 이은 면. 땅 밖이면 null
     y: (x, z) => {
-      const u = (x + land.half) / C - 0.5,
-        v = (z + land.half) / C - 0.5;
+      const u = (x + half) / C - 0.5,
+        v = (z + half) / C - 0.5;
       if (u < -0.5 || v < -0.5 || u > N - 0.5 || v > N - 0.5) return null;
       const i = Math.max(0, Math.min(N - 2, Math.floor(u))),
         j = Math.max(0, Math.min(N - 2, Math.floor(v))),

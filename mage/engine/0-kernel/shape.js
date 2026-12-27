@@ -48,6 +48,22 @@ export const moved = (b, p, q = NOTURN) => {
   return box([c[0] + p[0], c[1] + p[1], c[2] + p[2]], b.h, spin(q, b.u), spin(q, b.v), spin(q, b.w));
 };
 export const volumeOf = (o) => (o.rod ? 3.14159265 * o.r * o.r * 2 * boxOf(o).h[1] : o.plate ? 8 * o.a * o.b * o.th : 8 * o.h[0] * o.h[1] * o.h[2]) * (o.fill ?? 1);
+// 세제곱근. 더하고 곱하고 나누기만 한다(기기마다 같게)
+export const cbrt = (v) => {
+  if (v <= 0) return 0;
+  let x = v > 1 ? v : 1;
+  for (let i = 0; i < 60; i++) {
+    const n = (2 * x + v / (x * x)) / 3;
+    if (n === x || abs(n - x) < 1e-15) break;
+    x = n;
+  }
+  return x;
+};
+// 쌓인 흙이나 낟알의 모양. 부피(m³)에서 나온다: 너비가 높이의 네 배인 나지막한 더미. 잠정
+export const heap = (vol) => {
+  const a = cbrt(vol / 2);
+  return { block: [0, a / 4, 0], h: [a, a / 4, a] };
+};
 // 상자들을 다 싸는 크기 { lo, hi }
 export const bounds = (L) => {
   const lo = [1e9, 1e9, 1e9],

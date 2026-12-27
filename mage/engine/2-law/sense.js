@@ -1,11 +1,14 @@
 // 지각. 무엇이 누구의 눈과 귀와 살에 닿나. 여기서 만드는 것은 값뿐이고, 세계의 번호는 하나도 넣지 않는다
 import { soon } from '../0-kernel/meet.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.all', 'things.in', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.form', 'bodies.of', 'bodies.all', 'news.due', 'news.hums', 'time.now', 'sky.light', 'from.see', 'from.first'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.still', 'things.all', 'things.in', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.form', 'bodies.of', 'bodies.all', 'news.due', 'news.hums', 'time.now', 'sky.light', 'from.see', 'from.first'],
   submit: [],
 };
 const r2 = (v) => Math.round(v * 100) / 100,
+  r3 = (v) => Math.round(v * 1000) / 1000,
   pt = (p) => p.map(r2);
+// 자세마다 눈의 높이. 키에 대한 몫. 잠정
+const EYE = { stand: 0.93, sit: 0.46, kneel: 0.62, crawl: 0.27, lie: 0.14 };
 // 이보다 멀면 움직임을 눈여겨보지 않는다 · 얼굴을 알아보는 거리(m, 한낮) · 몇 초 앞까지 내다보나
 const WATCH = 14,
   FACE = 12,
@@ -16,9 +19,20 @@ export const make = (read, submit, truth, known) => {
   const eye = (k) => {
     const b = bodies.of(k),
       w = things.at(k, time.now());
-    return [w.p[0], w.p[1] + (b.pose === 'stand' ? 0.93 * b.tall : b.pose === 'lie' ? 0.25 : b.pose === 'crawl' ? 0.45 : 0.5 * b.tall), w.p[2]];
+    return [w.p[0], w.p[1] + EYE[things.pose(k) ?? 'stand'] * b.tall, w.p[2]];
   };
   const dist = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+  // 몸이 느끼는 것. 몸속에 든 것이 아직 삭지 않았어도 배는 차 있다
+  const felt = (b) => {
+    const g = Object.fromEntries(Object.entries(b.g).map(([n, v]) => [n, v]));
+    for (const o of things.gut(b.k)) {
+      const K = truth.kinds[o.kind]?.eat ?? {};
+      g.hunger -= ((K.kcal ?? 0) / 25) * o.n;
+      g.thirst -= (K.L ?? 0) * 34 * o.n;
+    }
+    for (const n in g) g[n] = Math.max(0, Math.round(g[n] * 10) / 10);
+    return g;
+  };
   // 지금의 모습. 겉에서 보이는 것만
   const look = (o) => {
     const f = things.form(o.k),
@@ -39,7 +53,7 @@ export const make = (read, submit, truth, known) => {
   const face = (q, d, b) => (d < FACE * Math.min(1, 0.15 + b) ? { face: q.face } : { build: [Math.round(q.tall * 10), q.sex === 'f' ? 1 : 0] });
   const seenBody = (me, e, q, t) => {
     const w = things.at(q.k, t),
-      p = [w.p[0], w.p[1] + 0.5 * q.tall * (q.pose === 'stand' ? 1.4 : 0.5), w.p[2]],
+      p = [w.p[0], w.p[1] + 0.5 * q.tall * (things.pose(q.k) === 'stand' ? 1.4 : 0.5), w.p[2]],
       d = dist(e, p);
     return see.sees(e, q.k, t) ? { d, b: see.lit(p, t), w } : null;
   };
@@ -80,10 +94,10 @@ export const make = (read, submit, truth, known) => {
         light: r2(see.lit(e, t)),
         self: {
           p: pt(w.p),
-          dir: b.dir,
-          pose: b.pose,
+          q: w.q.map(r3),
+          pose: things.pose(k),
           asleep: sl ? 1 : 0,
-          g: Object.fromEntries(Object.entries(b.g).map(([n, v]) => [n, Math.round(v * 10) / 10])),
+          g: felt(b),
           sick: Math.round(b.sick),
           wounds: b.wounds,
           wet: r2(me.s.wet ?? 0),
@@ -111,16 +125,16 @@ export const make = (read, submit, truth, known) => {
         L.push(Object.keys(l).length ? { i: n, look: l } : { i: n });
       }
       for (const o of things.all()) {
-        if (!(o.at.p || o.at.way) || o.at.hung !== undefined || first.same(o.k) || bodies.of(o.k)) continue;
+        if (!(o.at.p || o.at.way) || first.same(o.k) || bodies.of(o.k)) continue;
         if (!see.sees(e, o.k, t)) continue;
         const w = things.at(o.k, t);
-        L.push({ ...like(o), p: pt(w.p), q: w.q.map((v) => Math.round(v * 1000) / 1000), look: look(o) });
+        L.push({ ...like(o), p: pt(w.p), q: w.q.map(r3), look: look(o) });
       }
       for (const q of bodies.all()) {
         if (q.k === k) continue;
         const v = seenBody(k, e, q, t);
         if (!v) continue;
-        P.push({ ...face(q, v.d, v.b), p: pt(v.w.p), pose: q.pose, still: things.of(q.k).at.way ? 0 : 1, hands: held(q.k), ...(q.hands ? { act: q.hands.act.do } : {}), ...(q.wounds && Object.keys(q.wounds).length ? { hurt: 1 } : {}) });
+        P.push({ ...face(q, v.d, v.b), p: pt(v.w.p), pose: things.pose(q.k), still: things.of(q.k).at.way ? 0 : 1, hands: held(q.k), ...(q.hands ? { act: q.hands.act.do } : {}), ...(q.wounds && Object.keys(q.wounds).length ? { hurt: 1 } : {}) });
       }
       const p = things.at(k, t).p,
         far = (o) => (o.p[0] - p[0]) * (o.p[0] - p[0]) + (o.p[2] - p[2]) * (o.p[2] - p[2]);
