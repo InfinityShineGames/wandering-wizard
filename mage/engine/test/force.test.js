@@ -275,3 +275,60 @@ test('함께 든 긴 들보는 벽에 걸리고 남의 몸을 민다. 비켜 가
   ok.ok(at(man9, '들보')[2] < 2.9 && felt(man9, 9).some((f) => f.what === 'push' && f.dir[1] > 0.9), at(man9, '들보').join() + JSON.stringify(felt(man9, 9)));
   /* 짝: 낮은 담이면 그 위로 지나간다 */ ok.ok(run([{ kind: '받침', at: { p: [0.9, 0, 3] } }]).at(1)[2] > 5.9);
 });
+// 낸 부딪힘들. 적바림에서 읽는다
+const blows = (w, by) =>
+  w.own.ledger.read
+    .lines()
+    .flatMap((l) => (l.ops ?? []).map(([f, b]) => ({ ...b, f, t: l.t })))
+    .filter((b) => b.f === 'blows.put' && b.J > 0 && (by === undefined || b.by === w.k(by)));
+test('팔이 되돌아오는 때마다 한 번 친다. 10초를 하나로 내든 열로 나눠 내든 맞은 수와 상처가 같다', () => {
+  const run = (sec, n, { tool, gap = 0 } = {}) => {
+    const hit = () => [/* 물러서지 않을 만큼만 */ force({ face: 2, p: [0, 0, 0.6] }, [0, 0, 1], 0.2, sec, tool ? { with: 0 } : {}), ...(gap ? [rest(gap)] : [])],
+      w = world([man(1, [0, 0, 0]), man(2, [0, 0, 0.6], { dir: [0, -1] })], tool ? [{ kind: tool, at: { p: [0.3, 0, 0.1] } }] : [], { 1: [[...(tool ? [grip([0.3, 0, 0.1], tool)] : []), ...Array.from({ length: n }, hit).flat(), rest(99)]] }, { more });
+    w.run(sec * n + gap * n + 5);
+    return [blows(w, 1).length, JSON.stringify(w.own.bodies.read.of(w.k(2)).wounds)];
+  };
+  for (const tool of [undefined, '망치']) {
+    const a = run(10, 1, { tool });
+    ok.equal(a[0], 5);
+    for (const [sec, n] of [[5, 2], [2, 5], [1, 10]]) ok.deepEqual(run(sec, n, { tool }), a, [tool, sec, n].join());
+  }
+  /* 짝: 사이마다 1초를 쉬면 팔이 그동안 되돌아와 낸 만큼 다 친다 */ ok.equal(run(1, 10, { gap: 1 })[0], 10);
+});
+test('놓인 것을 옆으로 치는 것도 사람을 치는 것과 같은 부딪힘이다. 맨손과 연장, 세고 여림을 가르는 데가 없다', () => {
+  const run = (size, { tool, on = '함' } = {}) => {
+    const body = on === 2,
+      w = world([man(1, [0, 0, 0]), ...(body ? [man(2, [0, 0, 0.6], { dir: [0, -1] })] : [])], [...(body ? [] : [{ kind: on, at: { p: [0, 0, 0.7] } }]), ...(tool ? [{ kind: tool, at: { p: [0.4, 0, 0.1] } }] : [])], { 1: [[...(tool ? [grip([0.4, 0, 0.1], tool)] : []), force(body ? { face: 2, p: [0, 0, 0.6] } : { p: [0, 0, 0.7], like: on }, [0, 0, 1], size, 1, tool ? { with: 0 } : {}), rest(9)]] }, { more });
+    w.run(6);
+    return blows(w, 1)[0];
+  };
+  /* 세기는 끊기는 데 없이 커진다. 앞에서는 맨손이면 0.6까지 아무 일도 없다가 거기서 갑자기 쳤다 */ let was = 0;
+  for (const size of [0.1, 0.3, 0.59, 0.61, 1]) {
+    const b = run(size);
+    ok.ok(b?.J > was, size + ' ' + b?.J);
+    ok.ok(Math.abs(b.J / size / run(1).J - 1) < 0.05, size + ' ' + b.J);
+    was = b.J;
+  }
+  /* 같은 손과 같은 연장이면 몸에도 물건에도 같은 단단함과 거의 같은 세기로 닿는다 */ for (const tool of [undefined, '망치']) {
+    const a = run(0.8, { tool }),
+      b = run(0.8, { tool, on: 2 });
+    ok.equal(a.hard, b.hard);
+    ok.ok(a.J <= b.J && a.J > 0.7 * b.J, [tool, a.J, b.J].join());
+  }
+  /* 짝: 연장이 무거우면 더 세다 */ ok.ok(run(0.8, { tool: '망치' }).J > 1.5 * run(0.8).J);
+});
+test('휘두른 것도 던진 것도 떨어진 것도 제 겉의 단단함으로 닿는다. 짚단은 살보다 무르고 돌은 단단하다', () => {
+  const kinds = { ...more.kinds, 짚단: { mat: '마른풀', parts: [{ block: [0, 0.1, 0], h: [0.2, 0.1, 0.2] }], fill: 0.4 }, 돌덩이: { mat: '돌', parts: [{ block: [0, 0.03, 0], h: [0.1, 0.03, 0.05] }] } },
+    mats = { ...more.mats, 마른풀: { soft: 1, dens: 150, hard: 8e6 }, 돌: { dens: 2500, hard: 1e9, hold: 6e6 } };
+  const run = (tool, thrown) => {
+    const w = world([man(1, [0, 0, 0]), man(2, [0, 0, thrown ? 1.2 : 0.6], { dir: [0, -1] })], [{ kind: tool, at: { p: [0.3, 0, 0.1] } }], { 1: [[grip([0.3, 0, 0.1], tool), thrown ? force({ hand: 0 }, [0, 0.05, 1], 1, 1, { let: 1 }) : force({ face: 2, p: [0, 0, 0.6] }, [0, 0, 1], 1, 1, { with: 0 }), rest(99)]] }, { more: { ...more, kinds, mats } });
+    w.run(6);
+    const b = blows(w).filter((x) => x.on === w.k(2));
+    return { hard: b[0]?.hard, J: b.reduce((s, x) => s + x.J, 0), hurt: Object.values(w.own.bodies.read.of(w.k(2)).wounds).reduce((s, v) => s + v, 0) };
+  };
+  for (const tool of ['짚단', '돌덩이']) ok.equal(run(tool, 0).hard, run(tool, 1).hard, tool);
+  ok.ok(run('짚단', 0).hard < 1e5 && run('돌덩이', 0).hard > 1e8);
+  /* 짝: 세기가 비슷해도 짚단은 멍도 안 들고 돌은 다치게 한다 */ const a = run('짚단', 0),
+    b = run('돌덩이', 0);
+  ok.ok(a.J > 0.4 * b.J && a.hurt < 0.05 * b.hurt, JSON.stringify([a, b]));
+});
