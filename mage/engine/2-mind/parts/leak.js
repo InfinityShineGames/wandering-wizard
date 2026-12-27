@@ -45,6 +45,6 @@ export const make = (C, M, W, X) => {
       if (p) x.add('불편', worth(m, p, x), () => step(m, { p }), { p: p.map(Math.round) }, p);
     },
     worth: (m, aim, x) => (aim.done ? 0 : m.sky?.rain ? worth(m, aim.p, x) + 3 : 0),
-    next: (m, aim) => (aim.done ? null : step(m, aim)),
+    next: (m, aim) => (aim.done ? {} : step(m, aim)),
   };
 };

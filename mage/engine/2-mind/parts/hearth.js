@@ -39,7 +39,7 @@ export const make = (C, M, W, X) => {
       return step(m, { h: aim.h, tries: (aim.tries ?? 0) + 1 }, x);
     }
     if (i < 0) {
-      if (live && aim.fed) return null;
+      if (live && aim.fed) return {};
       const s = logs(m, x)[0],
         P = s && W.reach(m, s.p, s);
       return P ? { acts: [...X.free(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what: { p: s.p, like: s.like }, n: 1 } }], aim } : null;
@@ -62,7 +62,7 @@ export const make = (C, M, W, X) => {
   const cover = (m, h, x) => {
     const s = x.stock().filter((o) => o.like === C.cinder && o.n > 0.2 && !X.sour(m, 'grip', o.p, o.like)).sort((a, b) => T.gap(h.p, a.p) - T.gap(h.p, b.p))[0];
     m.embers = { ...m.embers, [h.i]: { t: m.t, until: m.t + BURNS + (s ? KEEPS : BARE) } };
-    if (!s || T.gap(s.p, h.p) > 4) return null;
+    if (!s || T.gap(s.p, h.p) > 4) return {};
     const A = W.reach(m, s.p, s),
       B = W.reach(m, h.p);
     return A && B && T.gap(s.p, h.p) > 0.3 ? { acts: [...X.free(m), ...X.go(m, A), { act: { do: 'join', how: 'grip', what: { p: s.p, like: s.like }, n: 0.4 } }, ...X.go(m, B), { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: h.p } } }] } : null;
