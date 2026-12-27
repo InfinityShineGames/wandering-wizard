@@ -200,15 +200,18 @@ export const make = (W, minds, { strict } = {}) => {
   };
   // 글로 적었다가 다시 읽은 것만 오간다. 함수도 함께 쥔 것도 없다. 시험이 아닐 때는 얼려 있다고 믿고 그대로 건넨다
   const pass = (v) => (strict ? JSON.parse(JSON.stringify(v)) : v);
-  const feel = (K) => {
+  // news: 소식 때문에만 부른 사람들. 벽에 가려 들리지도 보이지도 않았으면 부르지 않은 것과 같다: 불렀다는 것만으로도 못 본 일이 새어 든다
+  const feel = (K, news = new Set()) => {
     const t = now(),
       R = [];
     /* 모두 같은 세계를 본다: 다 고른 뒤에 움직인다 */ for (const k of K) {
       const M = minds.get(k);
       if (!M) continue;
       const sl = B.of(k).asleep,
-        due = t - B.of(k).sawAt >= ROUND;
-      let r = M.receive(pass(sense.near(k)));
+        due = t - B.of(k).sawAt >= ROUND,
+        v = sense.near(k);
+      if (news.has(k) && !v.heard.length && !v.happened.length) continue;
+      const r = M.receive(pass(v));
       let think = r.think;
       if (due || r.look) tell.looked(k, t);
       if ((r.look || due) && !sl) think = M.receive(pass(sense.round(k))).think || think;
@@ -256,7 +259,8 @@ export const make = (W, minds, { strict } = {}) => {
   };
   const step = () => {
     const t = now(),
-      wake = new Set();
+      wake = new Set(),
+      news = new Set();
     for (const b of B.all()) if (b.mouth && b.mouth.end <= t) b.alive ? utter(b.k, b.mouth) : tell.speak(b.k, null);
     if (t % SLOW === 0) {
       /* 이어지는 몸짓도 그때까지를 센다. 먹던 빵과 뜨던 물이 겉에서도 그만큼 줄어 보인다 */ settle([], new Set(B.all().filter((b) => b.alive && b.hands?.on && b.hands.end > t).map((b) => b.hands.on)));
@@ -300,7 +304,7 @@ export const make = (W, minds, { strict } = {}) => {
         if (!b.alive || n.by === b.k) continue;
         const p = T.at(b.k, t).p,
           d = Math.sqrt((p[0] - n.p[0]) * (p[0] - n.p[0]) + (p[2] - n.p[2]) * (p[2] - n.p[2]));
-        if (reaches(n, d, !!b.asleep)) wake.add(b.k);
+        if (reaches(n, d, !!b.asleep) && !wake.has(b.k)) news.add(b.k);
       }
     for (const b of B.all()) {
       if (!b.alive) continue;
@@ -310,7 +314,11 @@ export const make = (W, minds, { strict } = {}) => {
         wake.add(b.k);
       }
     }
-    feel([...wake].filter((k) => B.of(k).alive).sort((a, b) => a - b));
+    for (const k of wake) news.delete(k);
+    feel(
+      [...wake, ...news].filter((k) => B.of(k).alive).sort((a, b) => a - b),
+      news,
+    );
     own.news.do.clear(t);
     walk.clash();
     react();

@@ -35,29 +35,37 @@ export const make = (known) => {
         up = was && band(was.g).some((x, i) => b[i] > x);
       M.near(m, v);
       /* 끝낸 칸의 결과는 그 뜻에 모은다. 그 뜻의 다음 차례를 물을 때까지 남는다 */ for (const d of v.did) m.aims.find((a) => a.id === d.tag)?.did.push(d);
-      let think = 0;
+      let think = 0,
+        lips = 0;
       const by = [];
       /* 떠올리기로 한 때가 된 뜻 */ for (const a of m.aims)
         if ((a.when && a.when <= m.t) || (a.wait && a.wait <= m.t)) {
           a.when = a.wait = null;
-          think = 1;
-          by.push(a.part);
+          /* 입으로만 하는 뜻이면 손발이 하던 일은 따지지 않는다 */ if (a.lips) lips = 1;
+          else {
+            think = 1;
+            by.push(a.part);
+          }
         }
-      for (const p of T.parts)
-        if (p.near?.(m, v)) {
+      for (const p of T.parts) {
+        const r = p.near?.(m, v);
+        if (r === 'lips') lips = 1;
+        else if (r) {
           think = 1;
           by.push(p.name);
         }
+      }
       if (v.self.asleep) {
         m.woke = 0;
         return { look: 0, think };
       }
+      if (lips) m.why = { ...m.why, lips: 1 };
       if (slept) m.woke = 1;
       const done = !m.doing || !v.self.act,
         soon = v.movers.some((q) => q.soon !== undefined),
         stuck = v.felt.some((f) => f.what === 'blocked');
       m.why = { ...m.why, ...(done || slept ? { done: 1 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(up ? { band: 1 } : {}), ...(by.length ? { by: [...(m.why.by ?? []), ...by] } : {}) };
-      return { look: done || stuck || slept ? 1 : 0, think: think || m.why.by || done || soon || stuck || slept || up ? 1 : 0 };
+      return { look: done || stuck || slept ? 1 : 0, think: think || lips || m.why.by || done || soon || stuck || slept || up ? 1 : 0 };
     },
     judge: (m) => {
       const r = T.judge(m);

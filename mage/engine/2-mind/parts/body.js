@@ -12,7 +12,7 @@ export const make = (C, M, W, X) => {
     if (!P) return null;
     const what = { p: s.p, like: s.like };
     if (C.kinds[s.like]?.flows) return [...go(m, P), { act: { do: 'gulp', what, n: Math.min(s.n, cl((g.thirst + 4) / Math.max(1, e.d), 0.1, 1.2)) } }];
-    const n = cl(Math.round((g.hunger - 6) / Math.max(1, e.h)), 1, Math.max(1, Math.min(3, Math.floor(s.n))));
+    /* 허락받은 것은 허락받은 만큼만 */ const n = cl(Math.round((g.hunger - 6) / Math.max(1, e.h)), 1, Math.max(1, Math.min(3, Math.floor(s.n), X.who.most(m, s))));
     return [...free(m), ...go(m, P), { act: { do: 'join', how: 'grip', what, n } }, { act: { do: 'pose', pose: 'sit' } }, { act: { do: 'gulp', what: { hand: 0, like: s.like }, n } }];
   };
   const cand = (m, x) => {
@@ -28,13 +28,14 @@ export const make = (C, M, W, X) => {
         /* 배고픔보다 목마름을 더 푸는 흐르는 것이 마실 것이다 */ const wet = C.kinds[s.like]?.flows && e.d > e.h;
         if (wet ? g.thirst <= 24 && !m.woke : g.hunger <= 41) continue;
         if (sour(m, wet ? 'gulp' : 'grip', s.p, s.like)) continue;
+        /* 남의 것을 허락 없이 집기는 꺼려진다. 묻는 길은 give 가 따로 낸다 */ const shy = X.who.shy(m, s);
         if (wet) {
           const n = Math.min(s.n, cl((g.thirst + 4) / e.d, 0.1, 1.2));
-          add('목마름', press(g.thirst + (m.woke ? 14 : 0)) - press(g.thirst - n * e.d) + (m.woke ? 6 : 0) + (e.h > 2 ? (press(g.hunger) - press(Math.max(0, g.hunger - e.h * n))) * 0.6 : 0) - cost(m, far(s.p), dark), () => gulps(m, s), s, s.p);
+          add('목마름', press(g.thirst + (m.woke ? 14 : 0)) - press(g.thirst - n * e.d) + (m.woke ? 6 : 0) + (e.h > 2 ? (press(g.hunger) - press(Math.max(0, g.hunger - e.h * n))) * 0.6 : 0) - cost(m, far(s.p), dark) - shy, () => gulps(m, s), s, s.p);
         } else if (e.h >= 2) {
           const n = cl(Math.round((g.hunger - 6) / e.h), 1, Math.max(1, Math.min(3, Math.floor(s.n))));
           if (s.n < 0.2) continue;
-          add('허기', (press(g.hunger) - press(g.hunger - e.h * Math.min(n, s.n))) * (e.raw && g.hunger < 78 ? 0.3 : 1) - cost(m, far(s.p), dark), () => gulps(m, s), s, s.p);
+          add('허기', (press(g.hunger) - press(g.hunger - e.h * Math.min(n, s.n))) * (e.raw && g.hunger < 78 ? 0.3 : 1) - cost(m, far(s.p), dark) - shy, () => gulps(m, s), s, s.p);
         }
       }
     // 손에 든 것

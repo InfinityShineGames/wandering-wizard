@@ -19,11 +19,11 @@ export const make = (read, submit, truth, known) => {
   const whom = (g, who, w) => (g.to[w] === 1 ? who : (from.find(who, g.to[w])?.k ?? null));
   const mine = (x, who) => x.o.at.hand?.length === 1 && x.o.at.hand[0] === who;
   return {
-    begin: (g, who) => {
+    /* 뻗은 손은 다음 초에 눈에 들어온다 */ begin: (g, who) => {
       const x = g.to.hand && what(g, who),
         q = x && whom(g, who, 'hand'),
         t = time.now();
-      if (q && bodies.of(q) && x.o.at.hand?.includes(who)) submit([['news.put', { t, kind: 'deed', offer: 1, by: who, p: things.at(x.k, t).p, like: x.o.kind, n: x.n, wide: things.form(x.k).wide, a: { hand: [who], who: [who] }, b: { hand: [q], who: [q] }, loud: 0, far: 9 }]], who);
+      if (q && bodies.of(q) && x.o.at.hand?.includes(who)) submit([['news.put', { t: t + 1, kind: 'deed', offer: 1, by: who, p: things.at(x.k, t).p, like: x.o.kind, n: x.n, wide: things.form(x.k).wide, a: { hand: [who], who: [who] }, b: { hand: [q], who: [q] }, loud: 0, far: 9 }]], who);
     },
     due: (g) => (g.to.hand ? null : g.to.worn ? DRESS : LIFT),
     wants: (g, who) => {
@@ -57,7 +57,18 @@ export const make = (read, submit, truth, known) => {
           b = bodies.of(x.k);
         if (x.o.at.back !== who || !f || !from.can(who, [g.to.p[0], f.y, g.to.p[2]])) return false;
         const at = things.seat(f.k, [g.to.p[0], f.y, g.to.p[2]], g.to.q ?? things.at(x.k, t).q, t);
-        submit([['things.move', x.k, x.o.n, x.o.at, at], ...(b ? [['things.shape', x.k, from.up(x.k, 'lie')], ['bodies.feel', x.k, { what: 'touch' }]] : [])], who);
+        submit(
+          [
+            ['things.move', x.k, x.o.n, x.o.at, at],
+            ...(b
+              ? [
+                  ['things.shape', x.k, from.up(x.k, 'lie')],
+                  ['bodies.feel', x.k, { what: 'touch' }],
+                ]
+              : []),
+          ],
+          who,
+        );
         return;
       }
       const load = things.back(who).reduce((s, o) => s + things.load(o.k), 0),

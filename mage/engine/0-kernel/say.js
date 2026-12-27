@@ -8,8 +8,8 @@
 //   { want: 사실 } 바란다 · { want: 사실, not: 1 } 바라지 않는다 · { want: { know: 사실 } } 알고 싶다. 모르는 칸은 '?'
 //   { will: 사실 } 하겠다 · { feel: -1 ~ 1, of: 사실 } 그 일이 좋다 싫다
 //   { …사실, src 누구에게 들었나, hop 몇 다리 } 들은 것을 옮긴다 · { …, hey 이름 } 부르며 하는 말
-// 사람을 가리키는 칸은 w to from src 다. 입에서 나갈 때는 'i' 'you' { nm 이름 } { at 점 } '?' 이고, 마음 안에서는 얼굴이다
-export const PERSON = ['w', 'to', 'from', 'src', 'by'];
+// 사람을 가리키는 칸은 w to from src 와, 누구네 것인지 own 이다. 입에서 나갈 때는 'i' 'you' { nm 이름 } { at 점 } '?' 이고, 마음 안에서는 얼굴이다
+export const PERSON = ['w', 'to', 'from', 'src', 'own'];
 // 껍질을 벗긴 사실
 export const core = (c) => (c?.want ? core(c.want) : c?.will ? core(c.will) : c?.know ? core(c.know) : c?.feel !== undefined ? core(c.of) : c);
 export const isAsk = (c) => !!c?.want?.know;
@@ -27,7 +27,7 @@ export const swap = (c, f) => {
   const o = {};
   for (const k in c) {
     const v = c[k];
-    o[k] = PERSON.includes(k) && (typeof v !== 'object' || v === null || v.nm !== undefined || v.at !== undefined) ? f(v) : k === 'p' ? v : swap(v, f);
+    o[k] = PERSON.includes(k) && (typeof v !== 'object' || v === null || v.nm !== undefined || v.at !== undefined) ? f(v, k) : k === 'p' ? v : swap(v, f);
   }
   return o;
 };

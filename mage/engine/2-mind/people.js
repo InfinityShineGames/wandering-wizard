@@ -1,0 +1,303 @@
+// 사람에 대한 기억. 얼굴과 이름, 사는 데, 사이, 마지막으로 본 데. 남의 속은 없다: 겉모습과 말에서 안 것뿐이다
+// 말을 제 기억으로 알아듣는 것과 제 뜻을 말로 바꾸는 것, 본 일과 들은 일을 새기는 것도 여기 있다. talk · folk · give · own 이 함께 쓴다
+//
+// m.nm 내 이름 · m.age · m.home 제집 · m.who { 얼굴: { nm 이름, home 사는 집, kin 식구, young 아이, f 처음 본 때, told 내 이름을 말했다 } }
+// m.rel { 얼굴: { like -100 ~ 100, sore 0 ~ 100, no 내 바람을 마다한 때, base 돌아가는 값 } } · m.voices { 목소리: 얼굴 }
+// m.spot { 얼굴: [점, 때] } 마지막으로 본 데 · m.lost { 얼굴: 때 } 가 봤더니 없더라 · m.homes { 집: { p, r, from, to 처음 표의 몇째부터 몇째까지 } }
+// m.ev [{ id, f 사실, t, src 누구에게 들었나, hop, sal 얼마나 남나, d 누구의 무엇이 얼마나, told { 얼굴: 1 }, by [함께 본 얼굴] }]
+// m.laid [{ like, p, w 누가 거기 두었나, t }] · m.may [{ x, w 누가 써도 된다고 했나, n, t }] · m.liar { 얼굴: 얼마나 못 믿나 }
+import { swap, core, loudFor, PERSON } from '../0-kernel/say.js';
+import { gap } from './memory.js';
+// 이름을 모르는 사람이 거기 있던 사람인지 맞춰 보는 거리(m) · 기억하는 일의 수 · 같은 일로 보는 때의 어긋남(초). 잠정
+const THERE = 2.5,
+  KEEP = 70,
+  ONCE = 240,
+  DAY = 86400,
+  cl = (x, a, b) => (x < a ? a : x > b ? b : x);
+const flat = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2]));
+const r1 = (v) => Math.round(v * 10) / 10;
+export const make = (C) => {
+  // 물건의 값어치. 겉으로 아는 것이다. 옛 엔진(feel.worth)의 식
+  const worthOf = (x, n = 1) => Math.min(80, n * (C.kinds[x]?.worth ?? 0.2) * 4);
+  const O = {
+    flat,
+    worthOf,
+    born: (m, o) => Object.assign(m, { nm: o.nm ?? null, age: o.age ?? 30, home: o.home ?? null, who: o.who ?? {}, rel: o.rel ?? {}, voices: o.voices ?? {}, homes: o.homes ?? {}, kit: o.kit ?? {}, spot: {}, lost: {}, ev: [], used: {}, laid: [], may: [], liar: {}, relT: m.t }),
+    kin: (m, f) => !!m.who[f]?.kin,
+    // 아이인가. 아는 사람은 기억에서, 모르는 사람은 키에서
+    young: (m, f) => (m.who[f]?.nm !== undefined ? !!m.who[f].young : (m.folk[f]?.tall ?? 9) < 1.35),
+    named: (m, f) => m.who[f]?.nm !== undefined,
+    // 그 사람과의 사이. 처음 보는 사람은 믿음과 겁이 정한다. 옛 엔진(mind.rel)의 식
+    rel: (m, f) => {
+      const b = 6 + 10 * (m.nature.믿음 ?? 0.5) - 8 * m.nature.겁;
+      return (m.rel[f] ??= { like: b, sore: 0, no: -1e9, base: b });
+    },
+    meet: (m, f) => (m.who[f] ??= { f: m.t }),
+    // 어디 있다고 믿나: 요즈음 본 데, 아니면 사는 집. { p, t, home? }. 모르면 null
+    where: (m, f) => {
+      const s = m.spot[f],
+        ok = s && !(m.lost[f] >= s[1]),
+        h = m.homes[m.who[f]?.home];
+      return ok && m.t - s[1] < 7200 ? { p: s[0], t: s[1] } : h ? { p: h.p, t: -1e9, home: 1 } : ok ? { p: s[0], t: s[1] } : null;
+    },
+    // 지금 곁에 있는 줄로 아나. d 거리(m)
+    here: (m, f, d = 6) => {
+      const s = m.spot[f];
+      return !!s && m.t - s[1] < 300 && flat(s[0], m.self.p) < d;
+    },
+    // 눈을 감고 있는 것을 보지 못했으면 깨어 있는 줄로 안다
+    awake: (m, f) => !(m.folk[f]?.shut && m.t - m.folk[f].t < 1800),
+    // 그 집에 산다고 아는 사람들. 나는 빼고
+    dwell: (m, h) =>
+      h === null || h === undefined
+        ? []
+        : Object.keys(m.who)
+            .map(Number)
+            .filter((f) => m.who[f].home === h),
+    crew: (m) => (m.home === null ? 1 : O.dwell(m, m.home).length + 1),
+    // 그 점에 있던 사람
+    near: (m, p, d = THERE) => {
+      let b = null,
+        bd = d;
+      for (const f in m.spot) {
+        const n = flat(m.spot[f][0], p);
+        if (n < bd) {
+          bd = n;
+          b = +f;
+        }
+      }
+      return b;
+    },
+    // 목소리의 얼굴. 처음 듣는 목소리면 그 소리가 난 데에 보이는 얼굴을 붙인다. 안 보이면 모른다
+    voice: (m, h) => {
+      if (m.voices[h.voice] !== undefined) return m.voices[h.voice];
+      const p = [m.self.p[0] + h.from[0], 0, m.self.p[2] + h.from[1]],
+        f = O.near(m, p, 1);
+      if (f === null || !O.here(m, f, 30)) return null;
+      m.voices[h.voice] = f;
+      return f;
+    },
+    // 들은 말을 제 눈으로: 나 · 너 · 이름 · 가리킨 데가 얼굴이 된다. by 말한 이, h 들린 것
+    hears: (m, by, h) => {
+      const one = (v) => {
+        if (v === 'i') return by ?? '?';
+        if (v === 'you') return h.to === 'me' ? 'me' : (h.whom ?? '?');
+        if (v?.nm !== undefined) {
+          if (v.nm === m.nm) return 'me';
+          const f = Object.keys(m.who).find((k) => m.who[k].nm === v.nm);
+          return f === undefined ? v : +f;
+        }
+        return v?.at !== undefined ? (O.near(m, v.at) ?? '?') : v;
+      };
+      /* 누구네 것이라는 말은 그 사람이 사는 집의 것으로 알아듣는다 */ return swap(h.c, (v, k) => {
+        const f = one(v),
+          home = f === 'me' ? m.home : m.who[f]?.home;
+        return k === 'own' && home !== undefined && home !== null ? 'h' + home : f;
+      });
+    },
+    // 제 뜻을 to 에게 할 말로: 얼굴이 나 · 너 · 이름이 된다. 이름을 모르면 있던 데로 가리킨다
+    tells: (m, to, c) =>
+      swap(c, (v) => {
+        if (typeof v === 'string' && v[0] === 'h') {
+          /* 어느 집의 것인지는 거기 사는 사람으로 말한다 */ const h = +v.slice(1);
+          v = h === m.home ? 'me' : m.who[to]?.home === h ? to : (O.dwell(m, h)[0] ?? '?');
+        }
+        if (v === 'me') return 'i';
+        if (v === to) return 'you';
+        if (typeof v !== 'number') return v ?? '?';
+        return O.named(m, v) ? { nm: m.who[v].nm } : m.spot[v] ? { at: m.spot[v][0].map(r1) } : '?';
+      }),
+    // 그 사람에게 하는 말 하나. 닿을 만큼 크게. 화가 나면 저도 모르게 커지고, 곁에 있는 사람 이야기는 낮춘다. 옛 엔진(mouth.loudness)의 식
+    call: (m, to, c) => {
+      const s = m.spot[to],
+        f = core(c) ?? {},
+        d = s ? flat(s[0], m.self.p) : 3,
+        hush = typeof f.w === 'number' && f.w !== to && O.here(m, f.w, 12) ? 0.7 : 1,
+        hot = c.feel < 0 && f.w !== 'me' ? 0.2 * -c.feel * (0.5 + m.nature.성미) : 0;
+      return { to: { p: s ? s[0] : m.self.p, face: to }, loud: Math.round(Math.min(1, loudFor(d) * hush + hot) * 100) / 100, c: O.tells(m, to, c) };
+    },
+    // ---- 일
+    // 그 사람이나 그 집의 일이 얼마나 내 일인가. 집은 'h몇'. 옛 엔진(feel.stake)의 식
+    stake: (m, who) => {
+      if (who === 'me') return 1;
+      if (typeof who === 'string') return who === 'h' + m.home ? 1 : 0.15;
+      if (typeof who !== 'number') return 0.2;
+      return O.kin(m, who) ? 0.85 : cl(0.12 + O.rel(m, who).like / 160 + 0.3 * m.nature.인정, -0.25, 0.8);
+    },
+    // 그 일이 누구의 무엇을 얼마나 바꿨다고 여기나. 본 것과 아는 것에서만. 옛 엔진(feel.deltas)의 수
+    wrought: (m, f) => {
+      const D = [];
+      if (f.do === 'join' && f.how === 'grip') {
+        if (f.own !== undefined) D.push([f.own, '재산', -worthOf(f.x, f.n)]);
+        else if (typeof f.from === 'number' || f.from === 'me') D.push([f.from, '재산', -worthOf(f.x, f.n)]);
+      } else if (f.do === 'join' && f.how === 'lay' && f.to !== undefined) {
+        if (f.touch) D.push([f.to, '마음', 12]);
+        else {
+          D.push([f.to, '재산', worthOf(f.x, f.n)]);
+          /* 주린 줄 알던 사람에게 먹을 것이 갔다 */ const e = m.eats[f.x];
+          if (e?.h > 2 && (f.to === 'me' ? m.self.g.hunger > 41 : m.folk[f.to]?.thin)) D.push([f.to, '몸', e.h * 0.6]);
+        }
+      } else if (f.do === 'force' && f.to !== undefined && f.x === undefined) D.push([f.to, '몸', -(8 + 28 * (f.size ?? 0.5))]);
+      return D;
+    },
+    // 나에게 얼마나 좋고 나쁜 일인가
+    felt: (m, D) => D.reduce((s, [w, , n]) => s + n * O.stake(m, w), 0),
+    // 얼마나 기억에 남나: 달라진 크기와 내 일인 정도와 드문 정도. 옛 엔진(feel.mark)의 식
+    mark: (m, f, D) => {
+      let v = 0;
+      for (const [w, k, n] of D) v += Math.abs(n) * Math.max(0.3, Math.abs(O.stake(m, w))) * (k === '몸' ? 1.5 : 1);
+      if (!v) return 0;
+      const key = [f.do, f.how, f.x, f.s].join('|'),
+        n = m.used[key] ?? 0;
+      m.used[key] = Math.min(40, n + 1);
+      if (Object.keys(m.used).length > 60) delete m.used[Object.keys(m.used)[0]];
+      if (f.w === 'me') v *= 0.6;
+      v *= 1 + 0.8 / (1 + n * 0.5);
+      return Math.min(100, (100 * v) / (v + 26));
+    },
+    // 같은 일인가. 번호가 없으므로 내용으로 맞춰 본다
+    same: (a, b) => a.do === b.do && a.how === b.how && a.x === b.x && a.s === b.s && (a.w === b.w || a.w === '?' || b.w === '?') && (a.to ?? null) === (b.to ?? null) && Math.abs((a.t ?? 0) - (b.t ?? 0)) < ONCE,
+    // 일을 새긴다. o { src, hop, trust, by, d }. 새로 안 것이면 그것을, 알던 것이거나 남지 않는 일이면 null
+    note: (m, f, o = {}) => {
+      const D = o.d ?? O.wrought(m, f),
+        old = m.ev.find((e) => O.same(e.f, f));
+      if (old) {
+        if (o.src !== undefined) old.told[o.src] = 1;
+        else if (old.src !== undefined) {
+          /* 들었던 일을 제 눈으로 보았다 */ delete old.src;
+          old.hop = 0;
+          old.f = f;
+        }
+        return null;
+      }
+      const sal = O.mark(m, f, D) * (o.src !== undefined ? 0.85 : 1);
+      O.sway(m, f, D, o.trust ?? 1);
+      if (sal < 12) return null;
+      const e = { id: m.nid++, f, t: m.t, sal, d: D, told: o.src !== undefined ? { [o.src]: 1 } : {}, ...(o.src !== undefined ? { src: o.src } : {}), hop: o.hop ?? 0, ...(o.by?.length ? { by: o.by } : {}) };
+      m.ev.push(e);
+      if (m.ev.length > KEEP) {
+        const v = (q) => q.sal - (m.t - q.t) / 54000;
+        let k = 0;
+        m.ev.forEach((q, i) => v(q) < v(m.ev[k]) && (k = i));
+        m.ev.splice(k, 1);
+      }
+      return e;
+    },
+    // 그 일을 한 사람을 다시 본다: 나와 내 사람에게 좋았으면 고맙고 나빴으면 서운하다. 옛 엔진(feel.sway)의 식
+    sway: (m, f, D, trust = 1) => {
+      if (typeof f.w !== 'number' || f.let) return 0;
+      let v = 0;
+      for (const [w, , n] of D) if (w !== f.w) v += n * O.stake(m, w);
+      if (!v) return 0;
+      const r = O.rel(m, f.w);
+      v *= (f.took ? 1.6 : 1) * trust;
+      r.like = cl(r.like + (v > 0 ? v * 0.32 : v * 0.55), -100, 100);
+      r.sore = cl(r.sore - v * (v < 0 ? 1.5 : 0.8), 0, 100);
+      return v;
+    },
+    // 서운함은 하루에 다섯에 하나씩 옅어지고, 정은 천천히 제자리로 돌아간다. 옛 엔진(world.dawnless)의 수를 시간마다로
+    fade: (m) => {
+      const k = (m.t - m.relT) / DAY;
+      if (k < 1 / 24) return;
+      m.relT = m.t;
+      for (const f in m.rel) {
+        const r = m.rel[f];
+        r.sore *= Math.max(0, 1 - 0.22 * k);
+        r.like += ((r.base ?? 20) - r.like) * 0.012 * k;
+      }
+      for (const f in m.liar) m.liar[f] *= Math.max(0, 1 - 0.04 * k);
+    },
+    // 이름을 알았다. 이름으로만 듣던 일이 이제 이 사람의 일이 된다
+    learn: (m, f, nm) => {
+      const w = O.meet(m, f);
+      if (w.nm !== undefined) return false;
+      w.nm = nm;
+      for (const e of m.ev) for (const k of PERSON) if (e.f[k]?.nm === nm) e.f = { ...e.f, [k]: f };
+      return true;
+    },
+    // ---- 눈앞의 일
+    // 본 것을 일로 적는다. 가져간 것이 남의 것 같으면 own 과 took 이 붙는다. 이름(훔침 · 뺏기 · 선물)은 없다
+    sees: (m, h) => {
+      const name = (o) => (o === 'me' ? 'me' : (o?.face ?? '?')),
+        list = (s) => (s === undefined ? null : (Array.isArray(s) ? s : [s]).map(name)),
+        w = name(h.who),
+        x = { x: h.like ?? '?', n: h.n ?? 1, t: m.t };
+      if (h.fell !== undefined) return null;
+      if (h.offer) return { do: 'join', how: 'lay', w, ...x, to: name(h.to.hand), offer: 1 };
+      if (h.touch) return { do: 'join', how: 'lay', touch: 1, w, to: name(h.to.hand), t: m.t };
+      if (h.hit) return { do: 'force', w, to: name(h.to.hand), size: h.hit, t: m.t };
+      const A = list(h.from?.hand),
+        B = list(h.to?.hand);
+      if (A && B) {
+        const lost = A.find((k) => !B.includes(k)),
+          got = B.find((k) => !A.includes(k));
+        /* 놓은 손과 쥔 손이 한 초에 만났으면 건넨 것이고, 하나만 달라졌으면 손을 댔거나 놓친 것이다 */ if (lost !== undefined && got !== undefined) return { do: 'join', how: 'lay', w: lost, ...x, to: got };
+        if (got !== undefined) return { do: 'join', how: 'grip', w: got, ...x, from: A[0], both: 1 };
+        return lost === undefined ? null : { do: 'join', how: 'grip', w: B[0], ...x, from: lost };
+      }
+      if (h.to?.mouth !== undefined) return { do: 'gulp', w: name(h.to.mouth), ...x };
+      if (h.to?.worn !== undefined) return name(h.to.worn) === w ? null : { do: 'join', how: 'lay', w, ...x, to: name(h.to.worn) };
+      if (A && h.to?.p) return { do: 'part', how: 'drop', w, ...x, p: h.to.p, ...(h.to.in ? { in: h.to.in } : {}) };
+      if (B && h.from?.p) return O.judge(m, { do: 'join', how: 'grip', w, ...x, p: h.from.p });
+      return null;
+    },
+    // 남의 것을 가져가는 것을 보고 스스로 판별한다: 누구의 것이라고 믿나, 써도 된다고 한 적이 있나, 그 집 사람이 곁에 있나. 옛 엔진(feel.judge)
+    judge: (m, f) => {
+      const o = f.w === 'me' ? null : O.owner(m, { like: f.x, p: f.p });
+      if (!o || (f.w !== '?' && (o.w === f.w || (o.h !== undefined && m.who[f.w]?.home === o.h)))) return f;
+      const ours = O.ours(m, o),
+        L = m.let?.[f.w];
+      if (ours && L && m.t - L.t < 2 * DAY && (L.x === undefined || L.x === f.x)) return { ...f, let: 1 };
+      /* 남의 집 것이면, 그 집 사람이 곁에 있거나 믿을 만한 사람일 때는 허락을 받았겠거니 한다 */ if (!ours && f.w !== '?' && ((o.h !== undefined && O.dwell(m, o.h).some((q) => O.here(m, q, 9))) || O.rel(m, f.w).like >= 45)) return f;
+      return { ...f, own: o.h !== undefined ? 'h' + o.h : o.w, took: 1 };
+    },
+    // 곁에서 함께 본 사람들
+    beside: (m, f) =>
+      Object.keys(m.spot)
+        .map(Number)
+        .filter((k) => k !== f.w && k !== f.to && O.here(m, k, 8) && O.awake(m, k)),
+    // ---- 누구 것인가. 제 기억에서만: 누가 거기 두는 것을 보았나, 어느 집에 처음부터 있던 것인가, 어느 집 안인가
+    // { w 얼굴이나 'me' } · { h 집 } · 모르면 null
+    owner: (m, s) => {
+      const L = m.laid.filter((o) => o.like === s.like && gap(o.p, s.p) < 0.4).at(-1);
+      if (L) return L.w === 'me' ? { w: 'me', ...(m.home !== null ? { h: m.home } : {}) } : { w: L.w, ...(m.who[L.w]?.home !== undefined ? { h: m.who[L.w].home } : {}) };
+      if (s.i !== undefined) {
+        if (m.kit[s.i] !== undefined) return { w: m.kit[s.i] };
+        for (const h in m.homes) if (s.i >= m.homes[h].from && s.i <= m.homes[h].to) return { h: +h };
+      }
+      for (const h in m.homes) if (flat(m.homes[h].p, s.p) < m.homes[h].r) return { h: +h };
+      return null;
+    },
+    ours: (m, o) => !o || o.w === 'me' || (o.h !== undefined && o.h === m.home),
+    // 써도 된다고 들은 것인가
+    may: (m, s, o) => m.may.some((a) => a.x === s.like && a.n > 0 && m.t - a.t < 7200 && (a.w === o.w || (o.h !== undefined && m.who[a.w]?.home === o.h))),
+    // 이만큼까지 써도 된다고 들었다. 내 것이면 끝이 없다
+    most: (m, s) => {
+      const o = O.owner(m, s);
+      if (O.ours(m, o)) return Infinity;
+      return m.may.reduce((n, a) => (O.may(m, s, o) && a.x === s.like ? Math.max(n, a.n) : n), 0) || Infinity;
+    },
+    // 허락 없이 집으려면 얼마나 꺼려지나. 부끄러움은 정직에서, 겁은 들킬 것 같은 정도에서. 옛 엔진(mind.reach)의 식
+    shy: (m, s) => {
+      const o = O.owner(m, s);
+      if (O.ours(m, o) || O.may(m, s, o)) return 0;
+      const T = m.nature,
+        J = T.정직 ?? 0.5,
+        F = o.h !== undefined ? O.dwell(m, o.h) : [o.w],
+        eyes = Object.keys(m.spot).filter((f) => m.t - m.spot[f][1] < 300 && flat(m.spot[f][0], s.p) < 6 && O.awake(m, +f) && !O.kin(m, +f)).length || 0.2 + 0.8 * O.up(m, F),
+        g = m.self.g.hunger,
+        x = g <= 18 ? 0 : ((g - 18) / 82) * ((g - 18) / 82) * 100;
+      /* 그 집 사람이 보고 있으면 손을 거둔다. 몹시 주리면 그래도 집는다. 옛 엔진(mind.dares)의 문턱 */ if (x <= 62 + 30 * T.겁 && F.some((f) => m.t - (m.spot[f]?.[1] ?? -1e9) < 300 && flat(m.spot[f][0], s.p) < 9 && O.awake(m, f))) return 90;
+      return Math.max(1, 46 * J * (0.62 + 0.38 * J) + eyes * (14 + 18 * T.겁) - x * 0.12);
+    },
+    // 그 사람들이 깨어 있을 만한가(0 ~ 1). 보이면 보이는 대로, 아니면 밤이 깊은 만큼. 옛 엔진(mind.awake)의 식
+    up: (m, F) => {
+      const L = F.filter((f) => O.here(m, f, 12));
+      if (L.length) return L.some((f) => O.awake(m, f)) ? 1 : 0.1;
+      const h = (m.t % DAY) / 3600,
+        n = h > 12 ? h : h + 24;
+      return cl((23 - n) / 2.5, 0, 1) || cl((n - 28.4) / 1.2, 0, 1);
+    },
+  };
+  return O;
+};

@@ -19,7 +19,13 @@ export const make = (read, submit) => {
       const q = near(g, who),
         t = time.now();
       if (!q || !got.length) return false;
-      submit([['bodies.feel', q, { what: 'touch' }], ['news.put', { t, kind: 'deed', touch: 1, by: who, p: things.at(who, t).p, b: { hand: [q], who: [q] }, loud: 0, far: 9 }]], who);
+      submit(
+        [
+          ['bodies.feel', q, { what: 'touch' }],
+          ['news.put', { t, kind: 'deed', touch: 1, by: who, p: things.at(who, t).p, b: { hand: [q], who: [q] }, loud: 0, far: 9 }],
+        ],
+        who,
+      );
     },
   };
 };

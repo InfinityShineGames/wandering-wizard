@@ -1,0 +1,208 @@
+// 누구 것인가를 두고 벌어지는 일: 없어진 것을 알아채고, 식구에게 묻고, 의심하고, 따지고, 인정하거나 아니라고 한다
+// 주인은 세계에 없다. 누가 거기 두는 것을 보았나, 누구 집에 있던 것인가 하는 제 기억뿐이라 틀릴 수 있다
+import { ask, feels, secs } from '../../0-kernel/say.js';
+const DAY = 86400,
+  /* 제집 둘레(m) · 이 동안 집 둘레에서 본 사람을 의심한다(초). 옛 엔진(mind.suspect)의 1200분 */ ROUND = 8,
+  LATELY = 72000,
+  /* 손에 들고 갈 만한 크기(m). 잠정 */ SMALL = 0.9;
+export const make = (C, M, W, X) => {
+  const P = X.who;
+  const near = (m) => m.home !== null && m.homes[m.home] && P.flat(m.homes[m.home].p, m.self.p) < ROUND;
+  const inside = (m, p) => m.home !== null && P.flat(m.homes[m.home].p, p) < m.homes[m.home].r;
+  // 식구가 그동안 썼을 만큼을 빼고 모자란 것. 옛 엔진(feel.unaccounted)의 식
+  const short = (m, x, was, n, since) => {
+    const day = Math.max(0, m.t - since) / DAY,
+      folk = P.crew(m),
+      eaten = m.eats[x] || C.kinds[x].flows || C.kinds[x].use?.length;
+    return was - n - (eaten ? 9 : 1) * folk * day * (C.kinds[x].holds ? 0 : 1) - (folk > 1 ? 1 : 0);
+  };
+  // 누구일까: 그 무렵 우리 집 둘레에서 본 사람, 가져가는 것을 본 적 있는 사람, 미운 사람. 틀릴 수 있다. 옛 엔진(mind.suspect)의 식
+  const suspect = (m, x) => {
+    const e = m.ev.find((k) => k.f.took && k.f.x === x && k.f.own === 'h' + m.home && typeof k.f.w === 'number' && !k.f.guess && m.t - k.t < 2 * DAY);
+    if (e) return { w: e.f.w, sure: 1 };
+    let b = null,
+      bv = 26;
+    for (const k of Object.keys(m.who).map(Number)) {
+      if (P.kin(m, k) || m.who[k].home === m.home) continue;
+      const v = (m.t - (m.deeds.by[k] ?? -1e9) < LATELY ? 34 : 0) + (30 - P.rel(m, k).like) * 0.3 + (m.ev.some((o) => o.f.took && o.f.w === k) ? 40 : 0) + (P.young(m, k) ? 4 : 0);
+      if (v > bv || (b !== null && v === bv && (m.deeds.by[k] ?? 0) > (m.deeds.by[b] ?? 0))) {
+        bv = v;
+        b = k;
+      }
+    }
+    return b === null ? null : { w: b };
+  };
+  const accuse = (m, o) => {
+    const s = suspect(m, o.x),
+      f = { do: 'join', how: 'grip', w: s ? s.w : '?', x: o.x, n: o.n, p: o.p, t: m.t, own: 'h' + m.home, took: 1, ...(s?.sure ? {} : { guess: 1 }) };
+    P.note(m, f, { trust: s?.sure ? 1 : 0.6 });
+    if (s && (s.sure || m.nature.성미 + 0.27 > 0.5)) m.talk.say.push({ to: s.w, c: feels(-1, f), t: m.t });
+  };
+  // 없어졌다. 식구가 있으면 식구에게 먼저 묻는다
+  const miss = (m, x, n, p) => {
+    if (!((C.kinds[x]?.worth ?? 0) > 0) || m.deeds.asked[x] > m.t - DAY) return;
+    m.deeds.asked[x] = m.t;
+    const F = P.dwell(m, m.home).filter((f) => !P.young(m, f));
+    if (!F.length) return accuse(m, { x, n, p });
+    X.plant(m, { part: 'own', what: '찾기', key: { x }, aim: { x, n, p, left: F }, v: 12 });
+  };
+  return {
+    born: (m) => {
+      m.deeds = { did: [], took: {}, guilt: 0, inn: {}, asked: {}, by: {}, seen: [], t: m.t };
+    },
+    near: (m, v) => {
+      const D = m.deeds,
+        k = (m.t - D.t) / DAY;
+      if (k > 1 / 24) {
+        D.t = m.t;
+        D.guilt *= 1 - 0.07 * k;
+        D.did = D.did.filter((d) => m.t - d.t < 12 * DAY);
+        D.seen = D.seen.filter((d) => m.t - d.t < DAY);
+        m.laid = m.laid.filter((o) => m.t - o.t < 3 * DAY).slice(-60);
+      }
+      let think = 0;
+      const put = (like, p, w) => {
+          m.laid = m.laid.filter((o) => !(o.like === like && P.flat(o.p, p) < 0.4));
+          m.laid.push({ like, p, w, t: m.t });
+        },
+        lift = (like, p) => (m.laid = m.laid.filter((o) => !(o.like === like && P.flat(o.p, p) < 0.4)));
+      // 눈앞에서 놓이고 들린 것
+      for (const f of m.saw) {
+        if (f.x === '?' || !f.p) continue;
+        if (f.how === 'drop' && typeof f.w === 'number') put(f.x, f.p, f.w);
+        if (f.how !== 'grip') continue;
+        D.seen.push({ x: f.x, p: f.p, w: f.w, t: m.t });
+        lift(f.x, f.p);
+        /* 우리 것을 가져가는 것을 보면 그 자리에서 따지거나, 벼르다가 따진다. 옛 엔진(world.witness)의 식에서 던지던 것을 가운데 값으로 */ if (f.took && f.own === 'h' + m.home && typeof f.w === 'number' && !P.kin(m, f.w) && m.age > 8) {
+          if (m.nature.성미 + 0.27 - 0.3 * m.nature.겁 > 0.3) X.reply(m, f.w, feels(-1, f), 15);
+          else m.talk.say.push({ to: f.w, c: feels(-1, f), t: m.t });
+          think = 'lips';
+        }
+      }
+      // 제 손이 한 것. 허락 없이 가져온 것은 마음에 걸린다
+      for (const d of v.did) {
+        const g = d.act,
+          p = g.what?.p;
+        if (g.how === 'lay' && g.to?.p && d.left.length) for (const o of d.left) put(o.like, d.at && P.flat(g.to.p, d.at) < 2 ? g.to.p : d.at, 'me');
+        if (g.how === 'drop') for (const o of d.left) put(o.like, d.at, 'me');
+        const n = g.how === 'grip' && p ? d.got.reduce((s, o) => s + o.n, 0) : g.do === 'gulp' && p ? (d.n ?? 0) : 0;
+        /* 남이 건넨 것은 가져온 것이 아니다 */ if (!(n > 0) || (m.goods.got?.x === g.what.like && m.t - m.goods.got.t < 5)) continue;
+        const s = { like: g.what.like, p },
+          o = P.owner(m, s);
+        lift(s.like, p);
+        if (P.ours(m, o)) {
+          D.took[s.like] = { n: (m.t - (D.took[s.like]?.t ?? -1e9) < 36000 ? D.took[s.like].n : 0) + n, t: m.t };
+          continue;
+        }
+        if (m.goods.owe.some((q) => q.x === s.like && q.t === m.t)) continue;
+        D.did.push({ x: s.like, n: Math.round(n * 100) / 100, p, own: o.h !== undefined ? 'h' + o.h : o.w, t: m.t });
+        D.guilt = Math.min(2, D.guilt + (m.nature.정직 ?? 0.5));
+      }
+      for (const { by, me, c } of m.heard) {
+        if (by === null) continue;
+        const f = c.want?.know ?? (c.feel < 0 ? c.of : c);
+        if (f?.do !== 'join' || f.how !== 'grip') continue;
+        if (c.want?.know && f.w === '?' && me) {
+          /* 이것을 누가 가져갔느냐고 묻는다. 내가 꺼내 썼으면 그렇다고, 남이 가져가는 것을 보았으면 누구라고 한다 */ const a = D.took[f.x],
+            s = D.seen.findLast((q) => q.x === f.x);
+          X.reply(m, by, a && m.t - a.t < 2 * DAY ? { ...f, w: 'me', n: Math.round(a.n * 10) / 10 } : s ? { ...f, w: s.w } : { ...f, w: '?', none: 1 });
+          think = 'lips';
+          continue;
+        }
+        const q = m.aims.find((a) => a.part === 'own' && a.aim.x === f.x);
+        if (me && q && !c.want && c.feel === undefined) {
+          /* 물은 것의 답이 왔다 */ if (f.none) {
+            q.aim = { ...q.aim, left: q.aim.left.filter((i) => i !== by) };
+            if (!q.aim.left.length) {
+              X.uproot(m, q);
+              accuse(m, q.aim);
+            }
+          } else X.uproot(m, q);
+          think = 'lips';
+          continue;
+        }
+        if (me && c.feel <= -1 && f.w === 'me' && f.took) {
+          /* 가져갔다고 나무란다. 한 적이 있으면 정직한 만큼 인정하고, 값진 것일수록 숨기고 싶다. 옛 엔진(talk.blamed)의 90과 20 */ const d = D.did.find((o) => o.x === f.x && m.t - o.t < 10 * DAY);
+          if (d && (d.told || 0.9 * (m.nature.정직 ?? 0.5) + 0.2 * D.guilt - P.worthOf(d.x, d.n) / 200 > 0.5)) {
+            if (!d.told) m.goods.owe.push({ to: by, x: d.x, n: d.n, t: m.t - 78000 });
+            d.told = 1;
+            D.guilt *= 0.5;
+            X.reply(m, by, feels(-1, { do: f.do, how: f.how, w: 'me', x: d.x, n: d.n, took: 1 }), 12);
+          } else X.reply(m, by, { do: f.do, how: f.how, w: 'me', x: f.x, n: f.n, not: 1 }, 12);
+          think = 'lips';
+          continue;
+        }
+        if (f.not && f.w === by) {
+          /* 아니라고 하지만 내 눈으로 봤다 */ const e = m.ev.find((o) => o.f.took && o.f.w === by && o.f.x === f.x && o.src === undefined && !o.f.guess);
+          if (e) {
+            m.liar[by] = (m.liar[by] ?? 0) + 0.6;
+            P.sway(m, { w: by }, [['me', '마음', -18]]);
+          } else for (const o of m.ev) if (o.f.guess && o.f.w === by && o.f.x === f.x) o.f = { ...o.f, w: '?' };
+        }
+        if (c.feel <= -1 && f.w === by && f.took) m.goods.lent.push({ to: by, x: f.x, n: f.n ?? 1, t: m.t });
+      }
+      return think;
+    },
+    round: (m, v) => {
+      if (!near(m)) return 0;
+      const D = m.deeds,
+        t = v.t,
+        H = m.homes[m.home],
+        was = m.aims.length + m.ev.length;
+      for (const q of v.people) if (q.face !== undefined && !P.kin(m, q.face)) D.by[q.face] = t;
+      const seen = (x, p) => D.seen.some((o) => o.x === x && P.flat(o.p, p) < 1),
+        held = (x) => v.people.some((q) => q.hands?.some((o) => o.like === x)) || m.self.hands.some((o) => o.like === x),
+        moved = (x) => m.more.some((o) => o.like === x && o.n > 0 && o.t === t && inside(m, o.p)),
+        gone = (x, was, n, p, since) => {
+          const k = short(m, x, was, n, since);
+          if (k >= Math.max(1, was * 0.34) && !seen(x, p) && !held(x) && !moved(x) && !(m.t - (D.took[x]?.t ?? -1e9) < DAY)) miss(m, x, Math.round(k), p);
+        };
+      for (let i = H.from; i <= H.to; i++) {
+        const o = C.first[i];
+        if (!o?.p) continue;
+        if (m.gone[i] === t) {
+          if (o.wide < SMALL) gone(o.kind, o.n, 0, o.p, D.inn[i]?.t ?? D.t);
+          continue;
+        }
+        if (m.on[i] !== 1) continue;
+        const l = m.look[i];
+        if (l && l.t === t) {
+          const L = l.in ?? [],
+            K = (D.inn[i] ??= { t, n: Object.fromEntries((C.holds.get(i) ?? []).map((c) => [c.like, c.n])) });
+          for (const x in K.n) gone(x, K.n[x], L.find((c) => c.like === x)?.n ?? 0, o.p, K.t);
+          K.t = t;
+          K.n = Object.fromEntries(L.map((c) => [c.like, c.n]));
+        } else if (D.inn[i]) D.inn[i].t = t;
+      }
+      for (const o of m.more) if (o.n === 0 && o.t === t && o.said === undefined && C.form(o).wide < SMALL && inside(m, o.p)) gone(o.like, 1, 0, o.p, t - 3600);
+      return m.aims.length + m.ev.length > was ? 1 : 0;
+    },
+    lips: (m, x) => {
+      for (const a of m.aims) {
+        if (a.part !== 'own') continue;
+        const w = a.aim.left.find((f) => P.here(m, f, 6) && P.awake(m, f) && !(m.t - (a.aim.told?.[f] ?? -1e9) < 600));
+        if (w === undefined) continue;
+        x.say(
+          '찾기',
+          24,
+          () => {
+            const say = P.call(m, w, ask({ do: 'join', how: 'grip', w: '?', x: a.aim.x, n: a.aim.n, p: a.aim.p.map((n) => Math.round(n * 10) / 10) }));
+            m.talk.until = m.t + secs(say.c);
+            return { say, aim: { ...a.aim, told: { ...(a.aim.told ?? {}), [w]: m.t } }, mind: m.t + 610 };
+          },
+          a.key,
+        );
+      }
+    },
+    // 하루가 지나도록 답이 없으면 묻지 않은 사람이 있어도 스스로 짐작한다
+    next: (m, a) => ({ aim: a, mind: m.t + 3600 }),
+    worth: (m, a) => {
+      const q = m.aims.find((o) => o.aim === a);
+      if (q && m.t - q.since > DAY) {
+        accuse(m, a);
+        return 0;
+      }
+      return 0.01;
+    },
+  };
+};

@@ -1,5 +1,7 @@
 // 시험이 함께 쓰는 작은 세계: 평평한 16m 땅과 물건 몇 가지, 정해 둔 차례만 내는 대역 마음
 import { build } from '../3-run/build.js';
+import { make as mindOf } from '../2-mind/mind.js';
+import { make as firstOf } from '../3-run/first.js';
 const block = (c, h, x = {}) => [{ block: c, h, ...x }];
 export const kinds = {
   벽: { mat: '나무', parts: block([0, 1.2, 0], [2, 1.2, 0.08]) },
@@ -7,13 +9,13 @@ export const kinds = {
   널: { mat: '나무', parts: block([0, 0.03, 0], [1.5, 0.03, 0.2]) },
   침대: { mat: '나무', use: ['눕는다'], parts: block([0, 0.2, 0], [0.45, 0.2, 1], { fill: 0.2 }) },
   받침: { mat: '나무', parts: block([0, 0.2, 0], [0.2, 0.2, 0.2], { fill: 0.1 }) },
-  빵: { mat: '날것', parts: block([0, 0.04, 0], [0.08, 0.04, 0.08]) },
+  빵: { mat: '날것', worth: 1.5, parts: block([0, 0.04, 0], [0.08, 0.04, 0.08]) },
   콩: { mat: '날것', parts: block([0, 0.01, 0], [0.01, 0.01, 0.01]) },
-  잔: { mat: '나무', holds: 0.5, opens: 1, parts: block([0, 0.05, 0], [0.04, 0.05, 0.04], { fill: 0.3 }) },
+  잔: { mat: '나무', worth: 1, holds: 0.5, opens: 1, parts: block([0, 0.05, 0], [0.04, 0.05, 0.04], { fill: 0.3 }) },
   통: { mat: '나무', holds: 10, opens: 1, parts: block([0, 0.15, 0], [0.12, 0.15, 0.12], { fill: 0.15 }) },
   함: { mat: '나무', holds: 60, parts: block([0, 0.2, 0], [0.3, 0.2, 0.2], { fill: 0.2 }) },
   물: { mat: '물', flows: 1 },
-  저고리: { mat: '천', use: ['입는다'], parts: block([0, 0.02, 0], [0.2, 0.02, 0.15]) },
+  저고리: { mat: '천', worth: 2, use: ['입는다'], parts: block([0, 0.02, 0], [0.2, 0.02, 0.15]) },
   자루: { mat: '천', parts: block([0, 0.2, 0], [0.2, 0.2, 0.2], { fill: 0.3 }) },
   사람: { mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] },
 };
@@ -81,3 +83,54 @@ export const give = (i, face, p, n, sec = 20) => ({ act: { do: 'join', how: 'lay
   carry = (what) => ({ act: { do: 'join', how: 'lay', what, to: { back: 1 } } }),
   touch = (face, p) => ({ act: { do: 'join', how: 'lay', what: { self: 1 }, to: { hand: { p, face } } } }),
   tug = (i = 0, size = 1) => ({ act: { do: 'force', with: null, on: { hand: i }, dir: [0, 0, -1], size } });
+// 진짜 마음을 가진 사람들의 작은 마을. L [{ name, age, home, kids, mate, at, nature, body, likes, since, … }] 의 몇째가 얼굴이다
+// homes [[x, z], …] 집마다 반지름 2.6m의 자리. first 의 것 가운데 home 이 적힌 것이 그 집의 것이다. said 에 한 말이, log 에 받은 것이 쌓인다
+export const town = (L, first = [], { homes = [], ground, more, saved, order, start, watch } = {}) => {
+  const F = [...first].sort((a, b) => (a.home ?? 99) - (b.home ?? 99)),
+    l = land(F.map(({ home, ...o }) => o), ground, more);
+  l.known.faces = L.map((q, i) => ({ name: q.name ?? '가' + i, home: q.home ?? null, sex: q.sex ?? 'm', age: q.age ?? 30, ...(q.kids ? { kids: q.kids } : {}), ...(q.mate !== undefined ? { mate: q.mate } : {}) }));
+  l.known.places = homes.map(([x, z], h) => {
+    const I = F.map((o, i) => (o.home === h ? i : -1)).filter((i) => i >= 0);
+    return { home: h, p: [x, 0, z], r: 2.6, first: [I[0] ?? 0, I.at(-1) ?? -1] };
+  });
+  if (start) l.truth.start = start;
+  l.truth.people = L.map((q, i) => ({ ...man(q.key ?? 1000 + i * 77, q.at?.length ? q.at : [0, 0, i], { ...(q.at?.length ? {} : { at: q.at }) }), since: 30, ...q, face: i, nature: { 부지런: 0.5, 정직: 0.8, 인정: 0.5, 믿음: 0.3, 말수: 0.5, 성미: 0.4, 겁: 0.4, ...q.nature }, body: { hunger: 20, thirst: 10, tired: 10, sleepy: 5, gut: 0, ...q.body }, heart: { lonely: 20, bored: 10, faith: 0, ...q.heart }, at: q.at?.length ? { p: q.at, dir: q.dir ?? [0, 1] } : (q.at ?? { p: [0, 0, i], dir: [0, 1] }) }));
+  const M = mindOf(l.known),
+    B = firstOf({ ...l, mind: M }),
+    said = [],
+    log = {},
+    acts = {},
+    minds = {
+      born: B,
+      receive: (m, v) => {
+        (log[m.me] ??= []).push(v);
+        watch?.(m, v);
+        return M.receive(m, v);
+      },
+      judge: (m) => {
+        const r = M.judge(m);
+        if (r.say) said.push({ t: m.t, by: m.me, to: r.say.to?.face ?? r.say.to, c: r.say.c });
+        if (!r.keep) (acts[m.me] ??= []).push({ t: m.t, why: r.why, acts: r.acts });
+        return r;
+      },
+    },
+    P = order ? order.map((i) => l.truth.people[i]) : l.truth.people,
+    w = build(l, { strict: true, people: P, minds, ...(saved ? { saved } : {}) }),
+    T = w.bench.own.things.read,
+    k = (f) => w.bench.own.bodies.read.all().find((b) => b.face === f).k;
+  return {
+    ...w,
+    own: w.bench.own,
+    T,
+    said,
+    log,
+    acts,
+    k,
+    land: l,
+    mind: (f) => w.bench.minds.get(k(f)).save(),
+    // 그 사람의 손에 든 것
+    hands: (f) => T.held(k(f)).map((o) => [o.kind, o.n]),
+    at: (f) => T.at(k(f), w.bench.own.time.read.now()).p,
+    save: () => JSON.parse(JSON.stringify(w.save())),
+  };
+};

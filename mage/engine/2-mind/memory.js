@@ -48,6 +48,7 @@ export const make = (C) => {
         }
         if (g.how === 'grip') for (const x of d.got) less(m, { ...g.what, like: x.like }, x.n, v.t);
         /* 하나도 못 삼켰다 */ if (g.do === 'gulp' && !d.cut && !(d.n > 0)) m.fails.push({ do: 'gulp', p: g.what.p ?? v.self.p, like: g.what.like, t: v.t });
+        /* 놓으려다 못 놓은 데 */ if (g.how === 'lay' && d.no && (g.to?.p ?? g.to?.in?.p)) m.fails.push({ do: 'lay', p: g.to.p ?? g.to.in.p, t: v.t });
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) m.fails.push({ do: 'pose', p: g.at ?? v.self.p, t: v.t });
       }
     },

@@ -21,7 +21,14 @@ export const make = (read, submit) => {
         t = time.now(),
         size = Math.max(0, Math.min(1, g.size ?? 0.5));
       if (!q || !got.length) return false;
-      submit([['bodies.hurt', q, 'body', BLOW * size * bodies.of(who).strong], ['bodies.feel', q, { what: 'hit', hard: Math.round(10 * size) / 10 }], ['news.put', { t, kind: 'deed', hit: Math.round(10 * size) / 10, by: who, p: things.at(who, t).p, b: { hand: [q], who: [q] }, loud: 0.1 + 0.2 * size, far: 15 }]], who);
+      submit(
+        [
+          ['bodies.hurt', q, 'body', BLOW * size * bodies.of(who).strong],
+          ['bodies.feel', q, { what: 'hit', hard: Math.round(10 * size) / 10 }],
+          ['news.put', { t, kind: 'deed', hit: Math.round(10 * size) / 10, by: who, p: things.at(who, t).p, b: { hand: [q], who: [q] }, loud: 0.1 + 0.2 * size, far: 15 }],
+        ],
+        who,
+      );
     },
   };
 };

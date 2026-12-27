@@ -37,7 +37,10 @@ export const make = (read, submit) => {
         weak = H.filter((h) => h !== who && force(h, k) * MORE < mine);
       /* 나보다 여린 손만 떨어진다. 비슷하면 그대로 함께 쥐고 있다 */ if (!weak.length || H.some((h) => h !== who && !weak.includes(h) && force(h, k) > mine)) return false;
       const w = things.at(k, time.now());
-      submit(weak.map((h) => ['things.let', k, h, { p: w.p, q: w.q }]), who);
+      submit(
+        weak.map((h) => ['things.let', k, h, { p: w.p, q: w.q }]),
+        who,
+      );
     },
   };
 };

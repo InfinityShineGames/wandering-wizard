@@ -1,0 +1,396 @@
+// 말을 걸고 묻고 대답하고 옮긴다. 대꾸가 없을 수 있다. 들은 것은 참이 아니라 「누가 그렇게 말했다」로 남는다
+// 들은 말은 여기서 먼저 알아듣고 m.heard 에 적어 둔다. 무엇을 달라는 말은 give 가, 누가 가져갔느냐는 말은 own 이, 고맙고 미안한 말은 folk 가 거기서 읽는다
+import { press, cl } from '../tools.js';
+import { ask, bid, core, hole, isAsk, secs } from '../../0-kernel/say.js';
+// 같은 말을 같은 사람에게 다시 하지 않는 동안 · 대꾸를 기다리는 동안 · 이야기를 새로 걸기까지 · 식구에게(초). 앞의 하나와 셋째 넷째는 옛 엔진(world.talks)의 수, 나머지는 잠정
+const AGAIN = 21600,
+  WAIT = 8,
+  GAP = 9000,
+  KIN = 15600,
+  /* 말을 걸 만한 거리(m) · 이만큼 멀어지면 이야기가 끊긴다 */ CLOSE = 4,
+  FAR = 9;
+const HOURS = 3600,
+  DAY = 86400;
+// 무엇에 대한 말인지. 같은 말을 되풀이하지 않는 데 쓴다
+const sig = (c) => {
+  const f = core(c) ?? {};
+  return JSON.stringify([c.want ? (c.not ? 'nay' : isAsk(c) ? 'ask' : 'want') : c.will ? 'will' : c.feel !== undefined ? 'feel' : '', f.do, f.how, f.w, f.x, f.to, f.s, f.nm === undefined ? 0 : 1, f.eat, f.new, f.do ? Math.round((f.t ?? 0) / 600) : 0]);
+};
+const pow = (v, n) => {
+  let o = 1;
+  for (let i = 0; i < n; i++) o *= v;
+  return o;
+};
+export const make = (C, M, W, X) => {
+  const P = X.who;
+  // 제 몸에서 가장 모자란 것
+  const lack = (m) => {
+    const g = m.self.g,
+      k = ['hunger', 'thirst', 'sleepy', 'cold'].sort((a, b) => g[b] - g[a])[0];
+    return m.self.sick > 40 ? 'ill' : g[k] > 45 ? k : 'well';
+  };
+  // ---- 들었다
+  // 알고 싶다는 말에 제 기억에서 찾아 답한다. 모르면 모른다고 한다
+  const fill = (m, by, f) => {
+    const h = hole(f);
+    if (h === 'nm') return X.reply(m, by, f.w === 'me' ? { w: 'me', nm: m.nm } : { w: f.w, nm: m.who[f.w]?.nm ?? null });
+    if (h === 'yn') return X.reply(m, by, { s: lack(m) === f.s || m.self.g[f.s] > 41 ? f.s : 'well', w: 'me' });
+    if (h === 's') return X.reply(m, by, { s: lack(m), w: 'me' });
+    if (h === 'p' && f.w !== undefined) {
+      const s = typeof f.w === 'number' ? P.where(m, f.w) : null;
+      return X.reply(m, by, s && !s.home ? { w: f.w, p: s.p.map((v) => Math.round(v * 10) / 10), t: s.t } : { w: f.w, p: null });
+    }
+    if (h === 'p' && f.x !== undefined) {
+      /* 남의 집 것은 그 집 사람이 아닌 이에게 일러 주지 않는다 */ const L = X.stock(m).filter((s) => s.like === f.x && s.n >= 0.5 && ((o) => !o || o.h === undefined || o.h === m.who[by]?.home || P.ours(m, o))(P.owner(m, s))),
+        s = L.sort((a, b) => X.gap(m.self.p, a.p) - X.gap(m.self.p, b.p))[0];
+      return X.reply(m, by, s ? { x: f.x, p: s.p.map((v) => Math.round(v * 10) / 10), n: Math.round(s.n * 10) / 10 } : { x: f.x, p: null });
+    }
+    return null;
+  };
+  // 그 사람 말을 얼마나 믿나. 옛 엔진(talk.tell)의 식
+  const trusts = (m, by, me) => (by === null ? 0.3 : cl(0.35 + P.rel(m, by).like / 130 - (m.liar[by] ?? 0) * 0.35, 0.05, 1)) * (me ? 1 : 0.85);
+  // 일어난 일과 상태를 들었다. 믿는 만큼 내 기억이 된다. 무엇이 달라졌으면 참
+  const tell = (m, by, f, me) => {
+    const T = trusts(m, by, me);
+    if (f.nm) {
+      if (typeof f.w === 'number' && P.learn(m, f.w, f.nm)) return 1;
+      return 0;
+    }
+    if (T < 0.3) return 0;
+    if (f.x === undefined && !f.do && !f.s && f.p && typeof f.w === 'number') {
+      const s = m.spot[f.w];
+      if (!s || (f.t ?? m.t) > s[1]) {
+        m.spot[f.w] = [f.p, Math.min(f.t ?? m.t, m.t - 301)];
+        delete m.lost[f.w];
+        if (m.talk.sought?.w === f.w) {
+          m.talk.sought = null;
+          m.talk.led = { w: f.w, t: m.t };
+          return 1;
+        }
+      }
+      return 0;
+    }
+    if (f.s && typeof f.w === 'number') {
+      m.said[f.w] = { s: f.s, t: m.t };
+      /* 배고프거나 아프다는 말이면 무엇을 해 줄지 따져 본다 */ return f.s === 'hunger' || f.s === 'ill' ? 1 : 0;
+    }
+    if (f.eat && f.x) {
+      const e = m.eats[f.x];
+      if (e && !e.ill && !(e.n > 3)) e.ill = by ?? 1;
+      return 0;
+    }
+    if (f.x && f.p && !f.do) {
+      /* 거기 있다더라. 가 보고 없으면 그 사람 말을 덜 믿게 된다(round) */ const o = m.more.find((q) => q.like === f.x && X.gap(q.p, f.p) < 0.6);
+      if (!o && f.n > 0) m.more.push({ id: m.nid++, like: f.x, p: f.p, look: {}, n: f.n, t: m.t, said: by ?? 0 });
+      return m.eats[f.x] && Math.max(m.self.g.hunger, m.self.g.thirst) > 24 ? 1 : 0;
+    }
+    if (f.do && f.w !== 'me') {
+      const { src, hop, hey, ...e } = f;
+      const N = f.not ? null : P.note(m, e, { src: by ?? '?', hop: hop ?? 0, trust: T });
+      /* 마음에 크게 닿는 소식이면 그렇다고 한다 */ const v = N ? P.felt(m, N.d) : 0;
+      if (me && by !== null && (v > 4 || v < -4)) X.reply(m, by, { feel: v > 0 ? 0.5 : -0.5, of: { do: f.do, how: f.how, w: f.w } });
+      return v < -4 ? 1 : 0;
+    }
+    return 0;
+  };
+  // 이야기의 제 쪽. 들은 사람은 대꾸할 마음이 있을 때 제 쪽을 연다. 옛 엔진(world.heeds)의 문턱
+  const chat = (m) => m.aims.find((a) => a.part === 'talk' && a.what === '이야기');
+  const open = (m, f, heard) => X.plant(m, { part: 'talk', what: '이야기', key: { w: f }, aim: { w: f, left: 1 + Math.round((m.nature.말수 ?? 0.5) * 1.6) + (m.heart.lonely > 45 ? 1 : 0), said: 0, heard, dud: 0 }, when: m.t + 1, lips: 1 });
+  const listen = (m, by, h, F) => {
+    const me = h.to === 'me';
+    let think = 0;
+    if (F.hey && h.whom !== undefined) P.learn(m, h.whom, F.hey);
+    if (me && by !== null) {
+      m.heart.lonely = Math.max(0, m.heart.lonely - 7);
+      const c = chat(m);
+      if (c?.aim.w === by) {
+        c.aim = { ...c.aim, heard: m.t, dud: 0 };
+        c.when = m.t + 1;
+      } else if (!c && m.self.g.hunger < 78 && m.self.g.thirst < 76 && P.rel(m, by).like >= -5 && !(m.t - (m.talk.met[by] ?? -1e9) < HOURS) && !m.self.asleep) open(m, by, m.t);
+      think = 'lips';
+    }
+    if (isAsk(F)) return (me && by !== null && fill(m, by, F.want.know)) || think ? 'lips' : 0;
+    if (F.want || F.will || F.feel !== undefined) return think;
+    /* 곁에서 들은 말도 귀에 들어온 사실은 내 것이 된다 */ return tell(m, by, F, me) || think;
+  };
+  // ---- 무엇을 꺼낼까: 할 말, 소식, 상대, 내 몸
+  const topic = (m, w, x) => {
+    const L = [],
+      t = m.t,
+      T = m.nature,
+      r = P.rel(m, w),
+      g = m.self.g,
+      told = (m.talk.told[w] ??= {}),
+      q = m.folk[w] && t - m.folk[w].t < 300 ? m.folk[w] : null,
+      h = x.h,
+      old = m.age >= 50;
+    const add = (v, c, o) => {
+      const k = sig(c);
+      if (v > 0 && !(t - (told[k] ?? -1e9) < AGAIN)) L.push({ v, c, k, ...o });
+    };
+    for (const s of m.talk.say) {
+      if (s.to === w) add(60, s.c, { say: s });
+      /* 그 사람 식구에게 전해 달라고 한다. 싫은 소리는 남에게 맡기지 않는다 */ else if (!s.via && t - s.t > HOURS && !s.sent && r.like > 30 && !(s.c.feel < 0) && m.who[w]?.home !== undefined && m.who[w].home === m.who[s.to]?.home) add(30, bid({ do: 'say', w, to: s.to, c: s.c }), { pass: s });
+    }
+    for (const e of m.ev) {
+      const f = e.f;
+      if (e.told[w] || f.w === w || f.to === w || f.from === w || e.by?.includes(w) || (f.w === 'me' && f.sly)) continue;
+      const age = (t - e.t) / DAY,
+        v = e.sal * pow(0.86, Object.keys(e.told).length) * (age < 3 ? 1 - age * 0.25 : age > 10 ? (old ? 0.5 : 0.16) : 0.14) * (typeof f.w === 'number' && P.kin(m, f.w) && f.took ? 0.1 : 1) * (0.6 + 0.7 * (T.말수 ?? 0.5)) * 0.6,
+        { let: _, ...plain } = f;
+      add(v, { ...plain, ...(e.src !== undefined ? { src: e.src, hop: e.hop + 1 } : {}) }, { ev: e.id });
+    }
+    if (q) {
+      if (q.ill || q.hurt) add(44, bid({ s: 'well', w }));
+      if (q.thin) add(24, ask({ s: 'hunger', w, yn: '?' }));
+    }
+    const s = lack(m);
+    if (s !== 'well') add(12 + (s === 'ill' ? 10 : press(g[s]) * 0.2), { s, w: 'me' });
+    if (m.talk.sought && m.talk.sought.w !== w && t - m.talk.sought.t < 14400 && !m.talk.sought.asked.includes(w)) add(58, ask({ w: m.talk.sought.w, p: '?' }), { seek: 1 });
+    /* 어디 있는지 모르는 먹을 것과 마실 것은 곁의 사람에게 묻는다 */ for (const [n, k, d] of [
+      ['hunger', 'h', 42],
+      ['thirst', 'd', 30],
+    ])
+      if (g[n] > d) {
+        const A = Object.keys(m.eats)
+          .filter((y) => m.eats[y][k] > (k === 'h' ? 5 : 8) && !m.eats[y].ill)
+          .sort((a, b) => m.eats[b][k] - m.eats[a][k] || (a < b ? -1 : 1));
+        if (A.length && !x.stock().some((o) => o.n >= 0.3 && m.eats[o.like]?.[k] > 2 && P.shy(m, o) === 0)) add(20 + press(g[n]) * 0.4 - (P.named(m, w) ? 0 : 14 * T.겁), ask({ x: A[0], p: '?' }));
+      }
+    if (m.home !== null && m.who[w]?.home !== m.home && m.age > 10) {
+      const n = X.larder(m, x.stock());
+      if (n < P.crew(m) * 45) add(14, { s: 'poor', w: 'me' });
+    }
+    /* 사람에 대한 마음 */ if (r.like > 25) {
+      let z = null,
+        v = 16;
+      for (const k in m.rel) {
+        if (+k === w || (m.who[k]?.home !== undefined && m.who[k].home === m.who[w]?.home)) continue;
+        const b = m.rel[k].sore * 0.6 + Math.max(0, -m.rel[k].like) * 0.4;
+        if (b > v) {
+          v = b;
+          z = +k;
+        }
+      }
+      if (z !== null) add(Math.min(30, 8 + v * 0.4), { feel: -0.9, of: { w: z } });
+      else for (const k in m.rel) if (+k !== w && !P.kin(m, +k) && m.rel[k].like > 62) add(9, { feel: 0.9, of: { w: +k } });
+    }
+    /* 처음 보는 사람: 누구인지 묻고 제 이름을 댄다 */ if (!P.named(m, w)) add(26 + 12 * (T.말수 ?? 0.5) - 10 * T.겁 + (old ? 5 : 0), ask({ w, nm: '?' }));
+    if (m.nm !== null && !m.who[w]?.told && !P.named(m, w)) add(20 + 14 * (T.말수 ?? 0.5) - 12 * T.겁, { w: 'me', nm: m.nm });
+    /* 못 보던 사람이 왔다 */ for (const k in m.who) {
+      const o = m.who[k];
+      if (+k !== w && o.nm === undefined && t - o.f < 2 * DAY && P.named(m, w) && Object.keys(o.spread ?? {}).length < 4) add(34 - (t - o.f) / 9600, { w: +k, p: m.spot[k]?.[0], t: m.spot[k]?.[1], new: 1 }, { spread: +k });
+    }
+    for (const k in m.eats) if (m.eats[k].ill && m.eats[k].ill !== w) add(42 - (t - (m.eats[k].t ?? t)) / 13200, { x: k, eat: 'ill' });
+    add(9, ask({ w, s: '?' }));
+    if (h > 5 && h < 9.5) add(15, { feel: 0.5, of: { w } });
+    else if (h > 19.5) add(10, { feel: 0.5, of: { w } });
+    L.sort((a, b) => b.v - a.v || (a.k < b.k ? -1 : 1));
+    return L[0]?.v >= 9 ? L[0] : null;
+  };
+  // 말했다. 무엇을 누구에게 했는지 기억한다
+  const spoke = (m, w, k) => {
+    const told = (m.talk.told[w] ??= {});
+    told[k.k] = m.t;
+    for (const s in told) if (m.t - told[s] > AGAIN) delete told[s];
+    if (k.ev) m.ev.find((e) => e.id === k.ev).told[w] = 1;
+    if (k.say) m.talk.say = m.talk.say.filter((s) => s !== k.say);
+    if (k.pass) k.pass.sent = 1;
+    if (k.seek) m.talk.sought.asked.push(w);
+    if (k.spread) (m.who[k.spread].spread ??= {})[w] = 1;
+    if (k.c.nm !== undefined && k.c.w === 'me') P.meet(m, w).told = 1;
+    m.heart.lonely = Math.max(0, m.heart.lonely - 2);
+  };
+  // 이름을 아는 사람은 부르며 말한다. 어버이에게는 이름을 부르지 않는다
+  const hey = (m, w, c) => (P.named(m, w) && !m.who[w].elder && (c.want?.do || c.feel <= -1) ? { ...c, hey: m.who[w].nm } : c);
+  const speak = (m, w, k) => {
+    const say = P.call(m, w, hey(m, w, k.c));
+    spoke(m, w, k);
+    m.talk.until = m.t + secs(say.c);
+    return say;
+  };
+  // 할 말을 마음에 담아 둔 만큼. 제 잘못은 정직한 만큼, 남의 잘못은 성미만큼 민다. 옛 엔진(talk.urge)의 식
+  const urge = (m, s) => (!(s.c.feel < 0) ? 7 : core(s.c)?.w === 'me' ? 6 + 12 * (m.nature.정직 ?? 0.5) : 5 + 12 * m.nature.성미 + P.rel(m, s.to).sore * 0.12);
+  return {
+    born: (m, o) => {
+      P.born(m, o);
+      Object.assign(m, { talk: { told: {}, met: {}, say: [], sought: null, led: null }, said: {}, heard: [], saw: [], let: {}, heart: { lonely: 30, bored: 20, t: m.t, ...(o.heart ?? {}) } });
+    },
+    near: (m, v) => {
+      P.fade(m);
+      m.heard = [];
+      for (const q of v.movers)
+        if (q.face !== undefined) {
+          P.meet(m, q.face);
+          m.spot[q.face] = [q.p, v.t];
+          delete m.lost[q.face];
+        }
+      let think = 0;
+      /* 눈앞에서 손들이 한 일을 알아보고 새긴다. 나에게 내민 손과 내 몸에 닿은 것은 갈래들이 m.saw 에서 읽는다 */ m.saw = [];
+      for (const h of v.happened) {
+        /* 손놀림이 보인 사람은 거기 있다 */ if (h.who?.face !== undefined && h.p) {
+          P.meet(m, h.who.face);
+          m.spot[h.who.face] = [h.p, v.t];
+          delete m.lost[h.who.face];
+        }
+        const f = P.sees(m, h);
+        if (!f) continue;
+        m.saw.push(f);
+        if (!f.offer && !f.both && f.x !== '?') P.note(m, f, { by: P.beside(m, f) });
+      }
+      for (const h of v.heard) {
+        if (h.voice === undefined) continue;
+        const by = P.voice(m, h);
+        if (by !== null) {
+          P.meet(m, by);
+          m.spot[by] = [[m.self.p[0] + h.from[0], m.self.p[1], m.self.p[2] + h.from[1]], v.t];
+          delete m.lost[by];
+        }
+        if (h.c === undefined || h.c.cut) continue;
+        const F = P.hears(m, by, h);
+        m.heard.push({ by, me: h.to === 'me' ? 1 : 0, c: F });
+        const r = listen(m, by, h, F);
+        if (r && think !== 1) think = r;
+      }
+      return think;
+    },
+    round: (m, v) => {
+      for (const q of v.people)
+        if (q.face !== undefined) {
+          P.meet(m, q.face);
+          m.spot[q.face] = [q.p, v.t];
+          delete m.lost[q.face];
+        }
+      /* 있다더니 가 보니 없다. 그 사람 말을 덜 믿는다 */ for (const o of m.more) {
+        if (o.said === undefined) continue;
+        if (o.n > 0 && o.t !== v.t) continue;
+        if (o.n === 0 && o.said) m.liar[o.said] = (m.liar[o.said] ?? 0) + 0.3;
+        delete o.said;
+      }
+      return 0;
+    },
+    lips: (m, x) => {
+      const t = m.t,
+        busy = !!m.self.says,
+        g = m.self.g;
+      for (const a of [...m.aims]) {
+        if (a.part !== 'talk') continue;
+        const w = a.aim.w;
+        if (a.what === '대꾸') {
+          /* 대꾸할지도 제 마음이다: 미운 사람, 몸이 급한 때에는 말이 안 나온다 */ const r = P.rel(m, w),
+            v = 8 + a.aim.push + r.like * 0.2 + 4 * (m.nature.말수 ?? 0.5) - r.sore * 0.25 - press(Math.max(g.hunger, g.thirst)) * 0.15; /* 잠정 */
+          if (t - a.since > 60 || !P.here(m, w, 14) || !(v > 0)) X.uproot(m, a);
+          else if (busy) a.when = Math.max(t + 1, m.talk.until ?? 0);
+          else
+            x.say('대꾸', 20 + v, () => {
+              X.uproot(m, a);
+              const say = P.call(m, w, a.aim.c);
+              m.talk.until = t + secs(say.c);
+              return say;
+            });
+          continue;
+        }
+        if (a.what !== '이야기') continue;
+        const c = a.aim,
+          end = () => {
+            m.talk.met[w] = t;
+            X.uproot(m, a);
+          };
+        /* 가 버렸거나 잠들었거나 할 말을 다 했으면 내 쪽을 닫는다 */ if (!P.here(m, w, FAR) || !P.awake(m, w) || c.left <= 0 || g.hunger > 78 || g.thirst > 76) {
+          end();
+          continue;
+        }
+        if (busy || t < c.heard + 1) {
+          a.when = Math.max(t + 1, m.talk.until ?? 0);
+          continue;
+        }
+        /* 대꾸를 기다리다 없으면 한 번 더 말해 보고, 그래도 없으면 그만둔다 */ let dud = c.dud;
+        if (c.said > c.heard) {
+          if (t < c.said + WAIT) {
+            a.when = c.said + WAIT;
+            continue;
+          }
+          if (++dud > 1) {
+            end();
+            continue;
+          }
+        }
+        const k = topic(m, w, x);
+        if (!k) {
+          end();
+          continue;
+        }
+        x.say(
+          '이야기',
+          10 + k.v * 0.1,
+          () => {
+            const say = speak(m, w, k),
+              done = t + secs(say.c);
+            return { say, aim: { ...c, left: c.left - 1, said: done, dud }, mind: done + WAIT };
+          },
+          { w },
+        );
+      }
+      /* 이야기를 새로 건다. 할 말이 있는 사람부터, 그다음은 오래 말 안 한 사람 */ if (!busy && !chat(m)) {
+        let b = null,
+          bv = 0;
+        for (const k in m.spot) {
+          const w = +k,
+            r = P.rel(m, w),
+            gap = t - (m.talk.met[w] ?? -DAY),
+            due = m.talk.say.some((s) => s.to === w);
+          if (!P.here(m, w, CLOSE) || !P.awake(m, w) || (due ? gap < 480 : gap < (P.kin(m, w) ? KIN : GAP) || r.like < -5 || x.late)) continue;
+          /* 말하고 싶은 만큼. 옛 엔진은 여섯 분마다 이 수(%)로 던졌다. 마음에는 우연이 없으므로 오래 말 안 한 만큼 커지게 한다 */ const v = due
+            ? 60
+            : ((1 + 4 * (m.nature.말수 ?? 0.5) + m.heart.lonely * 0.22 + r.like * 0.02 + (P.named(m, w) ? 0 : 3 + 4 * (m.nature.말수 ?? 0.5) - 6 * m.nature.겁)) * Math.min(24, gap / HOURS)) / 3 - 6;
+          if (v > bv) {
+            bv = v;
+            b = w;
+          }
+        }
+        const k = b === null ? null : topic(m, b, x);
+        if (k)
+          x.say(
+            '이야기',
+            bv,
+            () => {
+              const w = b,
+                say = speak(m, w, k),
+                done = t + secs(say.c),
+                a = open(m, w, 0);
+              return { say, aim: { ...a.aim, left: a.aim.left - 1, said: done }, mind: done + WAIT };
+            },
+            { w: b },
+          );
+      }
+    },
+    cand: (m, x) => {
+      if (m.self.asleep) return;
+      const t = m.t;
+      /* 할 말이 남은 사람에게 간다 */ m.talk.say = m.talk.say.filter((s) => t - s.t < 2 * DAY);
+      if (!x.late)
+        for (const s of m.talk.say) {
+          if (t - (s.tried ?? -1e9) < 10800 || P.here(m, s.to, CLOSE)) continue;
+          const p = P.where(m, s.to);
+          if (p) x.add('할 말', urge(m, s) - X.cost(m, x.far(p.p), x.dark), () => ((A) => A && { acts: [...A, { act: { do: 'rest' }, for: 5 }], aim: { w: s.to, say: 1 } })(X.visit(m, s.to)), { w: s.to }, p.p);
+        }
+      /* 일러 준 데로 가 본다 */ const l = m.talk.led;
+      if (l && t - l.t < 10800 && !P.here(m, l.w, 6)) {
+        const p = P.where(m, l.w);
+        if (p) x.add('걱정', 16 + 8 * m.nature.인정 - X.cost(m, x.far(p.p), x.dark), () => ((A) => A && { acts: [...A, { act: { do: 'rest' }, for: 5 }], aim: { w: l.w } })(X.visit(m, l.w)), { w: l.w }, p.p);
+      } else m.talk.led = null;
+    },
+    // 찾아갔는데 없더라. 어디 있는지 남에게 묻게 된다
+    next: (m, a) => {
+      if (a.c !== undefined || a.left !== undefined) return { aim: a, mind: m.t + 2 };
+      if (!P.here(m, a.w, 5) || m.t - m.spot[a.w][1] > 240) {
+        m.lost[a.w] = m.t;
+        m.talk.led = null;
+        m.talk.sought = { w: a.w, t: m.t, asked: m.talk.sought?.w === a.w ? m.talk.sought.asked : [] };
+        for (const s of m.talk.say) if (s.to === a.w) s.tried = m.t;
+      }
+      return null;
+    },
+    worth: (m, a) => (a.c !== undefined || a.left !== undefined ? 0.01 : 8),
+  };
+};
