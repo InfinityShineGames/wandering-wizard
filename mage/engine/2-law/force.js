@@ -265,8 +265,8 @@ export const make = (read, submit, truth, known) => {
       deep = Math.max(0, G.d),
       R = rooted({ deep, around, foot, grip: truth.ground.grip, hard: firmness(m, truth.ground.damp ?? 0.4) }),
       /* 선 것만 박힌다 */ tall = Math.abs(b.v[1]) > 0.8 && b.h[1] > 2 * Math.max(b.h[0], b.h[2]);
-    if (!tall || R.down > bite(c) * firmness(F.m, F.on.wet) * 40) return null;
-    /* 들어가며 옆이 닿는 만큼 더 뻑뻑해진다: a·x + b·x²/2 = 일 */ const J = labor(c, act) * sec * carriesInto(c, F),
+    /* 친 데가 먼저 뭉개지거나 날이 먹혀 들어가면 그 힘까지만 밑으로 간다 */ if (!tall || R.down > Math.max(bite(c), c.pan) * Math.min(firmness(F.m, F.on.wet, F.on.hot), c.hard)) return null;
+    /* 들어가며 옆이 닿는 만큼 더 뻑뻑해진다: a·x + b·x²/2 = 일 */ const J = labor(c, act) * sec * (1 - Math.min(1, w.v)) * carriesInto(c, F),
       B = truth.ground.grip * 1.6 * around,
       x = (Math.sqrt(R.down * R.down + 2 * B * J) - R.down) / B;
     if (x < 1e-5) return [];
