@@ -1,5 +1,6 @@
 // 싸우는 마음. 제 몸과 기억(me)과 지금 보이는 것(c)만 받는다. 세계도 상대의 속도 받지 않는다
 // 사람과 대공이 같은 흐름으로 고른다: 보인 것 → 기억 → 할 만한 일들 → 값 → 고름. 다른 것은 바라는 것과 할 수 있는 것이다
+import { bid, feels } from './said.js';
 import { HOLD, SEND, LIT, PARTS, hurtOf, legs, covers, D, turn, cl } from './war.js';
 const away = (me, o, r) => {
     const d = D(me, o) || 1;
@@ -67,12 +68,10 @@ export function hear(me, w, c, t) {
   if (c.s === '잔불') M.ember = Math.max(M.ember ?? 0, 2);
   if (c.s === '가만') M.still = 3;
   if (c.s === '열림') M.gap = t;
-  if (c.s === '돌아가') {
-    (M.call ??= {})[w] = t;
-  }
+  if (c.want?.a === '이동' && c.want.to === '문') (M.call ??= {})[w] = t;
   if (c.s === '쓰러졌어') (M.fell ??= {})[c.who] ??= t;
   if (c.s === '노림') M.hunted = { id: c.who, t };
-  if (c.s === '버텨') me.dread = Math.max(0, me.dread - 14);
+  if (c.want?.s === '버팀' && c.want.w === me.id) me.dread = Math.max(0, me.dread - 14);
   if (c.s === '끝') M.over ??= t;
 }
 // 이길 수 있다고 믿는 정도. 본 것에서만 나온다: 갑주의 금, 식은 빛, 쓰러진 우리 편, 내 몸
@@ -192,7 +191,7 @@ export function brave(me, c) {
     call = Object.keys(M.call ?? {}).length;
   if (!over && !M.quit && (hope < bar || (call && hope < bar + 0.16 + 0.1 * call))) {
     M.quit = t;
-    if (!call) say.push({ s: '돌아가' });
+    if (!call) say.push({ c: bid(me.id, { a: '이동', to: '문' }) });
   }
   if (M.quit && hope > bar + 0.34 && call < 2) M.quit = 0;
   const g = c.gate,
@@ -344,10 +343,10 @@ export function brave(me, c) {
   if (F < 30 && mates.some((q) => q.shaken && q.d < 9) && !(M.cheer > t - 9)) {
     M.cheer = t;
     const q = mates.find((q) => q.shaken && q.d < 9);
-    if (c.rnd(5) < T.인정) say.push({ s: '버텨', to: q.id });
+    if (c.rnd(5) < T.인정) say.push({ to: q.id, c: bid(me.id, { s: '버팀', w: q.id }) });
   }
   if (M.thank) {
-    say.push({ s: '고마워', to: M.thank });
+    say.push({ to: M.thank, c: feels(me.id, 1, { a: '몸', s: '풀림', w: M.thank, of: me.id }) });
     M.thank = 0;
   }
   add('맞섬', 9, near < 5.6 && arm !== '방패' ? { go: away(me, U, 6.4) } : { act: '맞섬', face: U });

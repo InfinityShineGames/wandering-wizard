@@ -1,5 +1,6 @@
 // 문 너머의 셈. 마을의 한 걸음은 1분이지만 여기서는 0.05초다. 누가 무엇을 보고 들었는지에서 몸짓이 나온다
 // 들어서고, 둘러보고, 대공이 알아차리고, 싸운다. 법칙은 war.js, 마음은 nerve.js 에 있고 여기서는 누가 무엇을 보고 듣는지를 잇는다
+import { bid, core } from './said.js';
 import { PEOPLE } from './land.js';
 import { ALTAR } from './solid.js';
 import { SOLID, KNEEL, REST, GATE, hit, edge } from './ash.js';
@@ -21,6 +22,7 @@ const mix = (s, a, b) => {
   h ^= h >>> 13;
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
+const SHOUT = 0.2;
 export class Field {
   constructor(ids, seed = 1, all = ids.length) {
     this.t = 0;
@@ -104,10 +106,10 @@ export class Field {
     const d = D(a, b);
     return d < 30 && (d < 1.2 || Math.abs(turnTo(a.d + (a.hy ?? 0), Math.atan2(b.x - a.x, b.z - a.z))) < 1.25) && this.clear(a, b, tall);
   }
-  tell(p, to, tone, c) {
-    this.said.push({ a: '말', w: p.id, to, tone, c, t: this.t });
+  tell(p, to, c) {
+    this.said.push({ a: '말', w: p.id, to, loud: SHOUT, c, t: this.t });
     p.mouth = this.t + 1.6;
-    for (const q of this.p) if (q !== p && q.in && !q.dead && D(p, q) < 15) hear(q, p.id, c, this.t);
+    for (const q of this.p) if (q !== p && q.in && !q.dead && D(p, q) < 15) hear(q, p.id, c, this.t); /* 싸움터에서는 목청껏 외친다 */
   }
   // 문이 닫혔을 때 저쪽 제단에서 비는 힘
   pray() {
@@ -370,10 +372,10 @@ export class Field {
         M.told = 1;
         const near = this.mates(p).sort((a, q) => D(p, a) - D(p, q))[0];
         if (near) {
-          if (p.kind === '방패' && heal) this.tell(p, heal.id, '나무람', { s: '뒤로' });
+          if (p.kind === '방패' && heal) this.tell(p, heal.id, bid(p.id, { a: '이동', w: heal.id, to: 'p' + p.id }));
           else if (!this.p.some((q) => q !== p && q.mem.cry)) {
             M.cry = 1;
-            this.tell(p, near.id, '알림', { s: '깼어' });
+            this.tell(p, near.id, { s: '깼어' });
           }
         }
       }
@@ -392,7 +394,7 @@ export class Field {
         p.wait = t + 1.2 + b.인정 * 1.8;
         if (cr.me && b.인정 > 0.4) {
           const n = this.mates(p)[0];
-          if (n) this.tell(p, n.id, '알림', { s: '재사람' });
+          if (n) this.tell(p, n.id, { s: '재사람' });
         }
         return;
       }
@@ -413,7 +415,7 @@ export class Field {
         M.point = 1;
         const n = this.mates(p).find((q) => !q.mem.lord);
         if (n) {
-          this.tell(p, n.id, '알림', { s: '누구' });
+          this.tell(p, n.id, { s: '누구' });
           n.look = U;
           n.wait = Math.min(n.wait, t + 0.3);
           this.halt(p);
@@ -436,7 +438,7 @@ export class Field {
       if (p.kind === '사제' && !M.same && U.wake < 0 && t > M.lord + 1.5) {
         M.same = 1;
         const n = this.mates(p)[0];
-        if (n) this.tell(p, n.id, '알림', { s: '같은제단' });
+        if (n) this.tell(p, n.id, { s: '같은제단' });
       }
       return;
     }
@@ -671,9 +673,10 @@ export class Field {
         .sort((a, b) => D(p, a) - D(p, b))[0],
       to = s.to ?? near?.id;
     if (!to || (p.mouth ?? -9) > this.t + 0.7) return;
-    const { to: _, ...c } = s;
-    this.tell(p, to, ['고마워'].includes(s.s) ? '고마움' : ['버텨'].includes(s.s) ? '달램' : ['돌아가'].includes(s.s) ? '부탁' : '알림', c);
-    this.tale.push({ t: this.t, w: p.id, a: '말', s: s.s, how: s.how });
+    const { to: _, c: k, ...f } = s,
+      c = k ?? f;
+    this.tell(p, to, c);
+    this.tale.push({ t: this.t, w: p.id, a: '말', s: core(c).s ?? core(c).a, how: core(c).how });
   }
   // 겪거나 본 일이 기억이 된다
   note(p, e) {

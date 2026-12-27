@@ -1,5 +1,6 @@
 // 놓기. 사람은 놓던 데 가까이의 빈자리에 맞춰 놓고, 손은 지치고 어둡고 어릴수록 빗나간다.
 // 받쳐지면 그대로 있고, 받쳐지지 않으면 물리(phys.js)가 떨어뜨리고 굴리고 깨뜨린다. 어느 땅 어느 자리든 이 한 가지로 놓인다
+import { feels } from './said.js';
 import { POS } from './nav.js';
 import { cellAt } from './wet.js';
 import { RODS, isSheet } from './stuff.js';
@@ -292,7 +293,7 @@ export const Place = {
       e = { a: '떨어짐', x: l.was, n, to: ref, how: '깨짐', own: me.home, miss: true, rid: 'b' + l.k + '_' + me.id, t: this.t, ...(w ? { w } : {}) };
     this.knew(me, '깨진 것을 봄', l.was, { at2: ref, ...(w ? { of: w } : {}) });
     M.remember(me, e, this.t);
-    if (w && me.age > 12 && me.t.성미 + this.toss(91, 10) * 0.06 > 0.42) me.mem.say.push({ to: w, tone: '나무람', c: M.shape(e), t: this.t });
+    if (w && me.age > 12 && me.t.성미 + this.toss(91, 10) * 0.06 > 0.42) me.mem.say.push({ to: w, c: feels(me.id, -1, M.shape(e)), t: this.t });
   },
   // 물건 하나를 놓는다
   putDown(ref, x, l, i, H) {

@@ -1,4 +1,5 @@
 // 물과 사람 사이. 물이 방에 들고, 바닥의 것이 젖고, 사람이 퍼내고 파고 따라가 보고, 들고 가던 것을 쏟는다
+import { feels } from './said.js';
 import { WATER, HOMES, STUFF as X, BODY, JOIN, SPOTS } from './land.js';
 import { Pool, cellAt, midAt, GRID, ROOMS } from './wet.js';
 import { course, extend, entry, upstream, depthOf, runs, sideOf, yields } from './course.js';
@@ -421,7 +422,7 @@ export const Flow = {
       });
       if (f.turn) {
         const T = dwell(me, f.turn)[0];
-        if (T) me.mem.say.push({ to: T, tone: '알림', c: { a: '물길', s: '비켜 줌', w: id, to: f.turn, t: this.t }, t: this.t });
+        if (T) me.mem.say.push({ to: T, c: { a: '물길', s: '비켜 줌', w: id, to: f.turn, t: this.t }, t: this.t });
         f.turn = 0;
       }
       f.again = 0;
@@ -538,7 +539,7 @@ export const Flow = {
     e.d = [[me.home, '쓸모', -30]];
     M.remember(me, e, this.t);
     M.swayBy(me, { ...e, a: '일' }, this.t, 0.5 + 0.5 * me.t.성미);
-    if (0.25 + me.t.성미 + (me.t.말수 - 0.5) * 0.3 - me.t.겁 * 0.2 > 0.3) me.mem.say.push({ to: w, tone: '나무람', c: { ...e }, t: this.t });
+    if (0.25 + me.t.성미 + (me.t.말수 - 0.5) * 0.3 - me.t.겁 * 0.2 > 0.3) me.mem.say.push({ to: w, c: feels(me.id, -1, { ...e }), t: this.t });
     return true;
   },
   // 방에 든 물이 개울이 넘친 것이고 아래쪽이 메워져 있으면, 물가를 따라 내려가 본다
@@ -573,11 +574,11 @@ export const Flow = {
       e.d = [[me.home, '쓸모', -28]];
       M.remember(me, e, this.t);
       M.swayBy(me, { ...e, a: '일' }, this.t, 0.45 + 0.5 * me.t.성미);
-      me.mem.say.push({ to: w, tone: '나무람', c: { ...e }, t: this.t });
+      me.mem.say.push({ to: w, c: feels(me.id, -1, { ...e }), t: this.t });
     }
     for (const q of this.p)
       if (q && q !== me && q.home === me.home && q.age > 13)
-        me.mem.say.push({ to: q.id, tone: '알림', c: { s: '터야 함', at: me.mem.deep?.k, irk: me.mem.deep?.k }, t: this.t });
+        me.mem.say.push({ to: q.id, c: { s: '터야 함', at: me.mem.deep?.k, irk: me.mem.deep?.k }, t: this.t });
     return true;
   },
   stand(me, p) {

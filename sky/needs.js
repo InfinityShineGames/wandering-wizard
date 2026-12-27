@@ -1,5 +1,6 @@
 // 괴로움에서 할 일로. 몸의 괴로움은 모두 같은 저울에 얹히고, 무엇이 그것을 덜어 주는지는 겪은 기억에만 있다
 // 내 괴로움이든 남의 괴로움이든 같은 기억에서 같은 길로 나온다. 남의 것에는 가까움과 인정이 곱해진다
+import { bid } from './said.js';
 import { STUFF as X, HOMES, SPOTS, LIGHT, FUEL, FAMILY, PEOPLE } from './land.js';
 import * as M from './mind.js';
 import { liveAt, named, face } from './known.js';
@@ -202,7 +203,7 @@ export function tending(me, c, add) {
                   ...K.s,
                   ...(vis && s.at === ref
                     ? []
-                    : [go(P_(Q)), { a: '말', to: Q, tone: '부탁', c: { a: '이동', w: Q, to: ref, with: me.id, warm: 1 } }]),
+                    : [go(P_(Q)), { a: '말', to: Q, c: bid(me.id, { a: '이동', w: Q, to: ref, with: me.id, warm: 1 }) }]),
                 ],
                 { whom: Q },
               );
@@ -278,7 +279,6 @@ export function tending(me, c, add) {
               {
                 a: '말',
                 to: b,
-                tone: '알림',
                 c: {
                   a: '몸',
                   ...(s.stuck && !s.down ? { s: '갇힘', stuck: 1 } : { s: '쓰러짐', down: 1 }),
@@ -298,12 +298,12 @@ export function tending(me, c, add) {
       add(
         '걱정',
         13 * care - cost(c.dist(liveAt(me, Q))) - full,
-        [go(P_(Q)), { a: '말', to: Q, tone: '달램', c: { s: '앓음', w: Q } }, { a: '닿음', to: P_(Q), how: 1 }],
+        [go(P_(Q)), { a: '말', to: Q, c: bid(me.id, { s: '나음', w: Q }) }, { a: '닿음', to: P_(Q), how: 1 }],
         { whom: Q },
       );
     // 들은 일이 마음에 걸린다: 제 눈으로 보러 간다
     if (!vis && s.hurt && (s.bad ?? 0) > 8 && !s.bed && t - (s.visited ?? -1e9) > 900 && t - s.hurt < 1440)
-      add('걱정', (10 + (s.bad ?? 0) * 0.3) * care - cost(far), [go(P_(Q)), { a: '말', to: Q, tone: '달램', c: { s: '앓음', w: Q } }], {
+      add('걱정', (10 + (s.bad ?? 0) * 0.3) * care - cost(far), [go(P_(Q)), { a: '말', to: Q, c: bid(me.id, { s: '나음', w: Q }) }], {
         whom: Q,
         looks: Q,
       });

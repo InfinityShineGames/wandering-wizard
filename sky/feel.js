@@ -1,5 +1,6 @@
 // 사건은 이름이 아니라 「누구의 무엇이 얼마나 달라졌나」다. 기억에 남는 만큼도, 고맙고 미운 것도, 걱정과 다행도 여기서 나온다
 // d: [누구(p사람, h집, 자리), 무엇(몸 · 재산 · 쓸모 · 마음), 얼마나(나빠지면 음수)]
+import { head, weighs } from './said.js';
 import { STUFF as X, HOMES, SPOTS, FORCE } from './land.js';
 import * as M from './mind.js';
 import { ways } from './matter.js';
@@ -65,7 +66,7 @@ export function deltas(W, e) {
     if (e.how === 1) D.push([to, '마음', 12]);
     else if (e.how >= 3) D.push([to, '몸', -22]);
   } else if (e.a === '말') {
-    const v = { 거절: -6, 나무람: -14, 사과: 10, 고마움: 6, 달램: 8 }[e.tone];
+    const v = weighs(e.c, e.w, to);
     if (v && typeof to === 'number') D.push(['p' + to, '마음', v]);
   } else if (e.a === '날') D.push(['*', '쓸모', e.s === '비' ? 12 : 3]);
   else if (e.a === '문') D.push(['p' + e.w, '몸', e.s === '들어감' ? -20 : 12]);
@@ -104,7 +105,7 @@ export const mark = (me, e) => {
   let v = 0;
   for (const [who, k, n] of e.d ?? []) v += Math.abs(n) * Math.max(0.3, Math.abs(stake(me, who))) * (k === '몸' ? 1.5 : 1);
   if (!v && COMMON.has(e.a)) return 0;
-  const key = e.a + '|' + (e.s ?? e.tone ?? e.how ?? '') + (e.x && X[e.x] ? '|' + e.x : ''),
+  const key = e.a + '|' + (e.s ?? (e.a === '말' ? head(e.c) : null) ?? e.how ?? '') + (e.x && X[e.x] ? '|' + e.x : ''),
     n = me.mem.used2?.[key] ?? 0;
   if (!COMMON.has(e.a)) v += 9 / (1 + n * 0.7);
   /* 처음 보는 일은 처음이라서 남는다 */ if (e.w === me.id) v *= 0.6;
@@ -112,7 +113,7 @@ export const mark = (me, e) => {
   return Math.min(100, (100 * v) / (v + 26));
 };
 export const usual = (me, e) => {
-  const key = e.a + '|' + (e.s ?? e.tone ?? e.how ?? '') + (e.x && X[e.x] ? '|' + e.x : ''),
+  const key = e.a + '|' + (e.s ?? (e.a === '말' ? head(e.c) : null) ?? e.how ?? '') + (e.x && X[e.x] ? '|' + e.x : ''),
     U = (me.mem.used2 ??= {});
   U[key] = Math.min(40, (U[key] ?? 0) + 1);
   const K = Object.keys(U);

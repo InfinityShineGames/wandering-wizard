@@ -565,7 +565,7 @@ export class Sky {
     if (!s || this.map) return;
     const old = this.tags.get(e.w);
     old?.el.remove();
-    const b = el('div', 'say' + (th ? ' think' : e.to === '신' ? ' pray' : ['나무람'].includes(e.tone) ? ' loud' : ''));
+    const b = el('div', 'say' + (th ? ' think' : e.to === '신' ? ' pray' : e.loud > 0.05 ? ' loud' : ''));
     b.textContent = s;
     this.lab.append(b);
     this.tags.set(e.w, { el: b, t: Math.max(1.6, (2.4 + s.length * 0.075) / Math.max(1, Math.sqrt(this.speed))) });
@@ -982,7 +982,7 @@ export class Sky {
           ? `<ul class="mem">${ev
               .map((v) => {
                 const who = v.e.w === ear || v.e.to === ear || v.e.to === 'p' + ear ? (ear === 1 ? 3 : p.id === 1 ? 4 : 1) : ear,
-                  s = sentence(annotate(p, { a: '말', w: p.id, to: who === p.id ? 9 : who, tone: '알림', c: v.e, src: v.src, t: W.t })),
+                  s = sentence(annotate(p, { a: '말', w: p.id, to: who === p.id ? 9 : who, c: v.e, src: v.src, t: W.t })),
                   no = !W.real(v.e);
                 return `<li><b>${esc(s)}</b><small>${v.src ? `${esc(seenAs(p, v.src))}에게 들음${v.hop ? ` · ${v.hop + 1}사람을 거침` : ''}` : v.e.w === p.id ? '제가 한 일' : '직접 봄'}${no ? ' · <em>사실과 다름</em>' : ''}</small></li>`;
               })

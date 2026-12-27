@@ -127,7 +127,7 @@ export const Shell = {
       this.knew(me, '마른 자리', k, { at2: k, use: me.home });
       for (const q of this.p)
         if (q && q !== me && q.age > 15 && q.home === me.home)
-          me.mem.say.push({ to: q.id, tone: '알림', c: { s: '새 자리', at: k, irk: k }, t: this.t });
+          me.mem.say.push({ to: q.id, c: { s: '새 자리', at: k, irk: k }, t: this.t });
     }
   },
   // 둘레를 파서 안을 돋울 자리. 위쪽 한가운데에서 두 갈래로 내려가고, 땅이 판 바닥보다 낮아지는 데까지 이어진다

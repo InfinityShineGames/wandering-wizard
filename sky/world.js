@@ -55,6 +55,9 @@ import { irk } from './want.js';
 import { Flow } from './flow.js';
 import { Hurt } from './hurt.js';
 import { Stream, STREAM, inBed } from './stream.js';
+import { TAKE, core, feels, ask, weighs } from './said.js';
+import { topic, overhear } from './talk.js';
+import { Mouth } from './mouth.js';
 import { Span, barred, isSpan, spotOf, sideOf } from './span.js';
 import { Push } from './push.js';
 import { DRYAIR, Heat } from './heat.js';
@@ -456,7 +459,7 @@ export class World {
             !q.sleep &&
             !q.away &&
             !q.dead &&
-            (e.a === '말' ? this.hears(q, o.x, o.z, e.tone === '나무람' ? 0.09 : 0.045) > 0 : d2(q, o) < R && this.open(q, o))
+            (e.a === '말' ? this.hears(q, o.x, o.z, e.loud ?? 0.045) > 0 : d2(q, o) < R && this.open(q, o))
           )
             e.seen.push(q.id);
       }
@@ -519,7 +522,7 @@ export class World {
     if (!P) return;
     const k =
       e.a === '말' && e.to === '신'
-        ? e.tone === '부탁' && e.c?.x
+        ? e.c?.want?.x
           ? '청함'
           : '빔'
         : e.a === '옮김' && s === e.to && X[e.x]?.trash
@@ -545,8 +548,11 @@ export class World {
       if (e.s === '들어감') m[e.w] = t;
       else delete m[e.w];
     }
-    if (e.a === '말' && e.to !== '신' && e.to !== q.id && !['나무람', '거절'].includes(e.tone)) return;
     if (e.a === '말' && e.to === q.id) return;
+    if (e.a === '말' && e.to !== '신') {
+      /* 곁에서 들은 말도 귀에 들어온다. 마음을 다치게 하는 말은 그 일 자체가 기억에 남는다 */ overhear(q, e, { t, near: [], pick: (n) => this.pick(n, 61, q.id) });
+      if (weighs(e.c, e.w, e.to) >= 0) return;
+    }
     if (e.a === '옮김' && e.sly && darkAt(this.h) > 0.6 && this.pick(10, 5, q.id) < 4) {
       e = { ...e, w: undefined, i: undefined, rid: e.i };
       const s = M.suspect(q, e.x, t);
@@ -569,7 +575,7 @@ export class World {
       !q.sleep &&
       q.age > 8
     ) {
-      const k = { to: e.w, tone: '나무람', c: M.shape(e) };
+      const k = { to: e.w, c: feels(q.id, -1, M.shape(e)) };
       if (q.t.성미 + this.pick(10, 3, q.id) * 0.06 - 0.3 * q.t.겁 > 0.3) this.say(q, k, 1);
       else q.mem.say.push({ ...k, t });
     }
@@ -583,8 +589,8 @@ export class World {
       if (g) (q.mem.tomb ??= {})[g.w] = [g.x, g.z];
     }
     if (e.a === '옮김' && X[e.x]?.common && M.onGreed(q, e, { t, pick: (n) => this.pick(n, 6, q.id) }))
-      ((q.scold = t), this.say(q, { to: e.w, tone: '나무람', c: { a: '옮김', w: e.w, x: e.x, n: e.n, from: e.from, much: true } }, 1));
-    const hurt = e.a === '말' && e.tone === '나무람' ? e.to : e.a === '닿음' && e.how >= 3 ? num(e.to) : 0;
+      ((q.scold = t), this.say(q, { to: e.w, c: feels(q.id, -1, { a: TAKE, w: e.w, x: e.x, n: e.n, from: e.from, much: true }) }, 1));
+    const hurt = e.a === '말' && e.c.feel <= -1 && core(e.c)?.w !== e.w ? e.to : e.a === '닿음' && e.how >= 3 ? num(e.to) : 0;
     if (hurt && hurt !== q.id) {
       const s = (q.mem.seen[hurt] ??= { t });
       s.hurt = t;
@@ -621,9 +627,9 @@ export class World {
     for (const [who, , n] of e.d ?? []) if (who === P_(me.id) || who === me.home) v += n;
     if (v < 4 || (M.kin(me.id, w) && v < 9)) return;
     const c = M.shape(e);
-    if (me.mem.say.some((s) => s.to === w && s.tone === '고마움')) return;
-    if (e.a === '옮김' && !me.down) this.say(me, { to: w, tone: '고마움', c }, 3);
-    else me.mem.say.push({ to: w, tone: '고마움', c, t: this.t });
+    if (me.mem.say.some((s) => s.to === w && s.c.feel > 0)) return;
+    if (e.a === '옮김' && !me.down) this.say(me, { to: w, c: feels(me.id, 1, c) }, 3);
+    else me.mem.say.push({ to: w, c: feels(me.id, 1, c), t: this.t });
   }
   // ---- 지각: 제 곳간, 와 있는 자리, 눈앞의 사람
   know(me) {
@@ -993,7 +999,7 @@ export class World {
       };
     M.remember(me, e, this.t);
     if (s && (s.sure || me.t.성미 + this.pick(10, 3, me.id) * 0.06 > 0.5)) {
-      me.mem.say.push({ to: s.w, tone: '나무람', c: M.shape(e), t: this.t });
+      me.mem.say.push({ to: s.w, c: feels(me.id, -1, M.shape(e)), t: this.t });
       M.swayBy(me, { ...e, took: 1 }, this.t, s.sure ? 1 : 0.6);
     }
   }
@@ -1006,7 +1012,7 @@ export class World {
     const F = this.p.filter((q) => q && q !== me && !q.dead && !me.mem.gone?.[q.id] && liveAt(me, q.id) === me.home && q.age > 6);
     if (!F.length) return this.accuse(me, x, n);
     me.mem.lack2 = { x, n, t, left: F.map((q) => q.id) };
-    me.mem.say.push({ to: F.sort((a, b) => M.rel(me, b.id).like - M.rel(me, a.id).like)[0].id, tone: '물음', c: { x, n, miss2: 1 }, t });
+    me.mem.say.push({ to: F.sort((a, b) => M.rel(me, b.id).like - M.rel(me, a.id).like)[0].id, c: ask(me.id, { a: TAKE, x, n, from: me.home, w: '?' }), t });
   }
   view(me, near) {
     const t = this.t,
@@ -1587,7 +1593,7 @@ export class World {
         q = near.find((v) => v.d < 4 && !v.sleep && !v.down && !outsider(me, v.id));
       if (x && q && (named(me, q.id) || Math.max(me.g.허기, me.g.목마름) > 46 + 42 * me.t.겁)) {
         /* 낯선 사람에게는 웬만큼 급해야 묻는다 */ (me.mem.asked ??= {})[x] = this.t;
-        this.say(me, { to: q.id, tone: '물음', c: { x, at: '?' } });
+        this.say(me, { to: q.id, c: ask(me.id, { x, at: '?' }) });
       }
     }
     {
@@ -2569,7 +2575,7 @@ export class World {
     {
       const o = Object.keys(me.mem.gone ?? {}).at(-1),
         v = this.p.filter((v) => v && v !== me && this.begs(v) === '문').sort((a, b) => d2(a, me) - d2(b, me))[0];
-      if (o && v) this.say(me, { to: v.id, tone: '알림', c: { s: '못돌아옴', who: +o } }, 3);
+      if (o && v) this.say(me, { to: v.id, c: { s: '못돌아옴', who: +o } }, 3);
     }
     this.set(me, {
       why: '문',
@@ -2777,7 +2783,7 @@ export class World {
       by = (q) => q.sk[key] ?? 0,
       best = this.p.filter((q) => q && q !== me && !q.down && !me.mem.gone?.[q.id]).sort((a, b) => by(b) - by(a))[0];
     (me.mem.told ??= {})[ref + T] = this.t;
-    if (best && by(best) > by(me)) me.mem.say.push({ to: best.id, tone: '알림', c: { x: T, at: ref, low: true, gone: 1 }, t: this.t });
+    if (best && by(best) > by(me)) me.mem.say.push({ to: best.id, c: { x: T, at: ref, low: true, gone: 1 }, t: this.t });
   }
   // 연장은 쓸수록 무뎌진다. 무딘 것은 쇠를 덧대 벼려야 다시 쓴다
   blunt(ref, T, me) {
@@ -2927,7 +2933,7 @@ export class World {
       M.rel(lead, q).kind = Math.min(4, (M.rel(lead, q).kind ?? 0) + 1);
       sway(b, { w: lead.id, a: '바꿈', d: [[P_(q), '마음', 9]] }, this.t);
       b.g.심심 = Math.max(0, b.g.심심 - 25);
-      if (!M.kin(lead.id, q) || this.pick(3, 42, q) < 1) this.say(lead, { to: q, tone: '고마움', c: { a: '바꿈', w: q, p, help: true } }, 1);
+      if (!M.kin(lead.id, q) || this.pick(3, 42, q) < 1) this.say(lead, { to: q, c: feels(lead.id, 1, { a: '바꿈', w: q, p, help: true }) }, 1);
     }
     h.hands = {};
     h.last = this.t - 9;
@@ -3250,7 +3256,7 @@ export class World {
       me.mem.guilt = Math.min(2, me.mem.guilt + 0.35 * me.t.인정);
       o.g.피로 = Math.min(100, o.g.피로 + 5);
       if (this.pick(10, 51, me.id) < 3 + me.t.인정 * 7)
-        me.mem.say.push({ to: q, tone: '사과', c: { a: '닿음', w: me.id, to: P_(q), how, t: this.t }, t: this.t + 200 });
+        me.mem.say.push({ to: q, c: feels(me.id, -1, { a: '닿음', w: me.id, to: P_(q), how, t: this.t }), t: this.t + 200 });
     }
   }
   // 세게 밀치거나 친다. 쥔 것의 무게와 날이 그대로 닿는다
@@ -3311,372 +3317,10 @@ export class World {
     this.look(me);
     me.mem.awe = Math.min(1.5, me.mem.awe + 0.2);
   }
-  do_say(me, s) {
-    if (s.fetch && (me.mem.fetch ??= {})[s.fetch] !== this.t) me.mem.fetch[s.fetch] = this.t;
-    if (s.to === '신') {
-      const k = s.k,
-        holy = !!SPOTS[me.at]?.use?.빔,
-        e = annotate(me, { w: me.id, a: '말', to: '신', tone: k.tone, c: k.c, true: true });
-      this.emit(e);
-      me.said = { e, t: this.t };
-      if (k.did) {
-        k.did.told = true;
-        me.mem.guilt *= 0.3;
-      }
-      if (k.c.s === '비' && k.tone === '부탁') me.mem.askedRain = this.t;
-      if (k.thank) me.mem.askedRain = -1e9;
-      me.g.신심 = Math.max(0, me.g.신심 - (holy ? 29 : 12));
-      me.g.외로움 = Math.max(0, me.g.외로움 - 3);
-      if (holy) {
-        me.mem.awe *= 0.7;
-        me.mem.guilt *= 0.78;
-        me.mem.bell = -1e9;
-        me.prayed = this.t;
-      }
-      if (me.at === PLEA) me.mem.begged = this.t;
-      if (me.at === HERE && k.tone === '부탁') me.asks = k.c.x;
-      if (me.at === PLEA && k.tone === '부탁' && X[k.c.x]?.pray) this.grace(me, k.c.x);
-      return true;
-    }
-    if (s.to[0] === 'h') {
-      if (me.at !== s.to) return false;
-      const L = this.p
-        .filter((q) => q && q.home === s.to && !q.sleep && !q.down && q.age > 13 && this.open(q, me) && d2(q, me) < 30)
-        .sort((a, b) => M.rel(me, b.id).like - M.rel(me, a.id).like);
-      if (!L.length) {
-        me.mem.empty[s.to] = this.t;
-        return false;
-      }
-      const q = L[0];
-      if (!together(me.id, q.id)) {
-        const w = about(me, q.id);
-        if (!w.h) {
-          w.h = s.to;
-          me.mem.wv = (me.mem.wv ?? 0) + 1;
-        }
-      }
-      const c = { ...s.c, w: q.id, to: P_(me.id) },
-        y = s.c.give;
-      if (y) {
-        const n = Math.min(y.n, this.has(P_(me.id), y.x));
-        if (n >= 1) c.give = { ...y, n };
-        else delete c.give;
-      }
-      me.wait = { t: this.t, x: s.c.x };
-      this.say(me, { to: q.id, tone: s.tone, c });
-      return true;
-    }
-    const q = this.p[s.to];
-    if (s.open) {
-      if (q.sleep || d2(q, me) > 40 || !this.open(q, me)) {
-        /* 와 보니 없거나 잔다. 한동안은 다시 오지 않는다 */ const K = me.mem.seen[s.to];
-        (me.mem.nogo ??= {})[s.to] = this.t;
-        if (K && K.at === me.at && !q.sleep) {
-          K.at = null;
-          K.x = undefined;
-        }
-        return false;
-      }
-      if (d2(q, me) > 3 && !q.path && !s.near) {
-        s.near = 1;
-        if (this.shift(me, this.beside(me, q))) return;
-      }
-      if (!me.chat && this.t - (me.met[s.to] ?? -1e9) > 60) this.chat(me, q);
-      return true;
-    }
-    if (s.done) {
-      if (q.sleep || d2(q, me) > 30 || !this.open(q, me)) {
-        s.done.tried = this.t;
-        return false;
-      }
-      if (me.mem.say.includes(s.done)) this.say(me, s);
-      return true;
-    }
-    if (STREAM && q && !q.sleep && this.apart2(me, q) && d2(q, me) < 260 && this.open(q, me)) {
-      this.say(me, s);
-      return true;
-    }
-    if (!q || q.sleep || d2(q, me) > 16 || !this.open(q, me)) return s.tone === '달램' && q?.down ? (this.say(me, s), true) : s.tone === '부탁';
-    this.say(me, s);
-    return true;
-  }
-  // q가 me의 부탁을 들어준다: 하던 일 앞에 「꺼낸다 · 건넨다」를 끼워 넣는다
-  grant(q, me, e, a) {
-    if (me.wait) me.wait.t = this.t + 14;
-    const k = e.c,
-      id = P_(q.id),
-      own = this.has(id, k.x),
-      inn = this.nook(q) === q.home || q.at === q.home,
-      side = this.t * 32 + q.id,
-      more = { side, asker: me.id },
-      n = Math.floor(Math.min(a.n, own + (inn ? this.avail(q, q.home, k.x) : 0)));
-    if (n < 1) {
-      if (me.wait) me.wait.done = false;
-      return;
-    }
-    if (q.path) {
-      q.path = null;
-      if (q.plan[0]) {
-        q.plan[0].on = undefined;
-      }
-      if (!q.at) q.at = this.where(q);
-    }
-    q.pose = null;
-    const L = [];
-    if (own < n) L.push({ a: '옮김', x: k.x, n: n - own, from: q.home, to: id, ...more });
-    L.push({ a: '옮김', x: k.x, n, from: id, to: P_(me.id), re: e.i, swap: k.give, of: k.n, ...(k.mk ? { mk: k.mk } : {}), ...more });
-    q.plan.splice(q.eating ? 1 : 0, 0, ...L);
-  }
-  // 부탁한 것이 건네졌다: 바꾸기로 했으면 맞바꿀 것을 주고, 아니면 빚으로 남는다
-  answered(q, me, s, e) {
-    if (me.wait) me.wait.done = !!e;
-    if (!e) return;
-    if (s.swap) {
-      const y = Math.max(1, Math.round((s.swap.n * e.n) / s.of)),
-        b = this.give(me, q, s.swap.x, y, { give: 1 });
-      if (b) this.stow(q, s.swap.x, b.n);
-    } else {
-      const k = s.mk ? { x: s.mk, n: 1, mk: 1 } : { x: s.x, n: e.n };
-      me.mem.owe.push({ to: q.id, ...k, t: this.t });
-      q.mem.lent.push({ to: me.id, x: k.x, n: k.n, t: this.t });
-    }
-  }
   // 받은 것을 제집 자리에 갖다 둔다
   stow(q, x, n) {
     q.plan.push({ a: '옮김', x, n, from: P_(q.id), to: q.home });
     if (!q.why) q.why = '살림';
-  }
-  // ---- 입. 말은 몸이 하는 일과 함께 갈 수 있다
-  say(me, k, wait = 0) {
-    me.voice.push({ at: this.t + wait, k });
-    if (me.voice.length > 4) me.voice.shift();
-  }
-  speak(me) {
-    if (!me.voice.length || me.sleep || (me.down && me.sick > 75)) return;
-    if (this.t - me.spokeAt < 3) return;
-    const v = me.voice[0];
-    if (v.at > this.t) return;
-    me.voice.shift();
-    const k = v.k,
-      q = this.p[k.to];
-    if (!q || q.sleep || d2(q, me) > 36 || !this.open(q, me)) {
-      if (k.re !== undefined && q?.wait) q.wait.done = false;
-      return;
-    }
-    this.utter(me, q, k);
-  }
-  utter(me, q, k) {
-    const e = { w: me.id, a: '말', ...(STREAM && this.apart2(me, q) ? { far: 1 } : {}), to: q.id, tone: k.tone, c: k.c };
-    if (k.c?.know) (me.mem.told ??= {})[q.id + k.c.know[0]] = +k.c.know[1];
-    if (k.re !== undefined) e.re = k.re;
-    if (k.src !== undefined) e.src = k.src;
-    if (k.hop) e.hop = k.hop;
-    e.true = !k.lie && this.real(k.c);
-    if (k.lie) e.lie = true;
-    const nl = [spoken(k.c)].find((r) => SPOTS[r] && !SPOTS[r].name);
-    if (nl && me.mem.place[nl]) {
-      const P = me.mem.place[nl];
-      if (!P.nm) {
-        P.nm = coin(P, me);
-        this.knew(me, '이름', nl, { nm: P.nm });
-      }
-      e.nm = P.nm;
-      const S = (P.said ??= {});
-      S[P.nm] = (S[P.nm] ?? 0) + 0.7;
-    }
-    annotate(me, e);
-    if (k.c.at === '?' && k.c.x) me.mem.quest = k.c.x;
-    else if (k.c.s === '목마름' && k.c.w === me.id && !together(me.id, q.id)) me.mem.quest = M.drinks(me)[0];
-    const fed = q.mem.tried[k.c.x];
-    this.emit(e);
-    this.names(me, q, e);
-    const T0 = k.c.ill && q.mem.tried[k.c.x]?.ill;
-    me.said = { e, t: this.t };
-    me.spokeAt = this.t;
-    q.spokeAt = Math.max(q.spokeAt, this.t);
-    M.spoke(me, q.id, k);
-    for (const p of [me, q]) p.g.외로움 = Math.max(0, p.g.외로움 - 7);
-    me.mem.seen[q.id] ??= { t: this.t };
-    me.mem.seen[q.id].met = this.t;
-    if (!together(me.id, q.id))
-      for (const p of [me, q])
-        if (p.key !== '놀이') {
-          p.hold = this.t + 5;
-        }
-    /* 낯선 사이는 걸음을 멈추고 마주 본다 */ if (!me.path && !q.path) {
-      this.turn(me, q);
-      if (!q.doing) this.turn(q, me);
-    }
-    if (k.tone === '승낙' && k.grant) this.grant(me, q, k.grant.e, k.grant.a);
-    else if (k.tone === '승낙' && k.c.a === '옮김' && k.c.from && q.wait) {
-      /* 거기 가서 가져가라고 한다 */ q.wait.done = true;
-      q.mem.owe.push({ to: me.id, x: k.c.mk ?? k.c.x, n: k.c.mk ? 1 : k.c.n, t: this.t, ...(k.c.mk ? { mk: 1 } : {}) });
-      me.mem.lent.push({ to: q.id, x: k.c.mk ?? k.c.x, n: k.c.mk ? 1 : k.c.n, t: this.t });
-    }
-    if (k.tone === '거절' && q.wait) q.wait.done = false;
-    if (k.join && !me.doing && !me.sleep)
-      this.set(me, {
-        why: '함께',
-        s: [
-          { a: '이동', to: k.join.to, with: k.join.with },
-          { a: '쉼', pose: '앉기', at: k.join.to, n: 40 },
-        ],
-      });
-    if (k.tone === '나무람') {
-      me.shun = this.t - 180;
-      M.rel(me, q.id).sore *= 0.7;
-      if (this.pick(10, 71, me.id) < 2 + me.t.인정 * 5 && !k.c.sure && !k.c.took)
-        me.mem.say.push({ to: q.id, tone: '사과', c: { s: '너무함', w: me.id }, t: this.t + 300 });
-    }
-    if (k.tone === '부탁' && k.c.a === '옮김') {
-      const a = M.answer(q, e, this.view(q));
-      this.say(
-        q,
-        {
-          to: me.id,
-          tone: a.yes ? '승낙' : '거절',
-          c: a.none ? { ...k.c, none: true } : a.yes && a.n < k.c.n ? { ...k.c, n: a.n } : k.c,
-          re: e.i,
-          grant: a.yes && !(k.c.from && k.c.from !== q.home) ? { e, a } : null,
-        },
-        3,
-      );
-      if (a.yes) (q.mem.let ??= {})[me.id] = { x: k.c.x, t: this.t };
-      return;
-    }
-    let r = M.hear(q, e, this.view(q));
-    if (WATER && k.c.a === '물길' && k.c.s === '보냄' && k.c.w === q.id && k.tone === '나무람') this.told2(q, k.c, me.id);
-    if (
-      STREAM &&
-      k.c.a === '물길' &&
-      k.c.s === '막음' &&
-      k.c.w === q.id &&
-      k.tone === '나무람' &&
-      0.55 * q.t.인정 + 0.3 * q.t.정직 + M.rel(q, me.id).like / 260 - 0.3 * q.t.성미 > 0.4
-    ) {
-      (q.mem.craft ??= {}).vent = 1;
-      const k2 = q.mem.deep?.k;
-      if (k2) {
-        irk(q, k2, 3, this.t, 0);
-        this.repic(k2);
-      }
-    }
-    if (q.mem.lost2) {
-      const o = q.mem.lost2;
-      delete q.mem.lost2;
-      this.accuse(q, o.x, o.n);
-    }
-    if (JOIN && k.c.irk && isSpan(k.c.irk)) {
-      this.heardDeep(q, k.c.irk);
-      if (k.c.s === '받쳐야 함') this.takes(q, k.c);
-      if (k.c.s === '터야 함') {
-        (q.mem.craft ??= {}).vent = 1;
-        this.repic(k.c.irk);
-      }
-      k.c.irk = q.mem.deep?.k ?? k.c.irk;
-    }
-    if (JOIN && k.c.irk) {
-      if (!isSite(k.c.irk)) irk(q, k.c.irk, 0.9, this.t, 0);
-      else if (q.home === me.home && this.agree(q, k.c.irk, me)) {
-        irk(q, k.c.irk, 5, this.t, 0);
-      }
-      r ??= {
-        to: me.id,
-        tone: '알림',
-        c: {
-          s: isSpan(k.c.irk)
-            ? k.c.s !== '물에 막힘'
-              ? '그러자'
-              : (q.mem.irk[k.c.irk]?.n ?? 0) > 1.6
-                ? '놓자'
-                : '저런'
-            : (q.mem.irk[k.c.irk]?.n ?? 0) > 1.6
-              ? k.c.irk[0] === '~'
-                ? '파야겠어'
-                : '나도막힘'
-              : k.c.irk?.[0] === 'n'
-                ? '함께짓자'
-                : '저런',
-          w: me.id,
-        },
-      };
-    }
-    if (k.c.at && k.c.x && !fed && q.mem.tried[k.c.x]) {
-      this.knew(q, '써도 된다고 들음', k.c.x, { of: me.id });
-      if (q.hunt && !q.eating) {
-        this.stop(q);
-        q.hunt = undefined;
-        q.hold = 0;
-      }
-    }
-    if (k.c.s === '묵음' && k.tone === '승낙') this.lodge(me, k.c.at);
-    if (k.c.a === '떨어짐' && k.c.how === '무게') this.holds(q, k.c.to, k.c.x, '무게', 0, me.id, true);
-    if (k.c.ill && !T0 && q.mem.tried[k.c.x]?.ill) {
-      this.knew(q, '앓는다고 들음', k.c.x, { of: me.id });
-      this.spit(q, k.c.x);
-    }
-    {
-      const ref = [spoken(k.c)].find((r) => SPOTS[r]);
-      if (ref) {
-        if (!q.mem.place[ref]) {
-          M.meet(q, ref, SPOTS[ref]);
-          this.knew(q, '있다고 들음', ref, { of: me.id });
-        }
-        const P = q.mem.place[ref];
-        if (!P.nm && SPOTS[ref].name && placeNm(q, ref) === null && placeNm(me, ref) !== null) {
-          P.nm = SPOTS[ref].name;
-          this.knew(q, '이름 들음', ref, { of: me.id, nm: P.nm });
-        }
-        if (e.nm) {
-          const S = (P.said ??= {});
-          S[e.nm] = (S[e.nm] ?? 0) + 1;
-          if (!P.nm || S[e.nm] > (S[P.nm] ?? 0) + 0.5) {
-            const was = P.nm;
-            P.nm = e.nm;
-            if (was !== e.nm) this.knew(q, '이름 들음', ref, { of: me.id, nm: e.nm });
-          }
-        }
-      }
-    }
-    if (r) this.say(q, { ...r, re: e.i, join: r.go ?? undefined }, 3);
-    if (k.tone === '알림' && k.c.not && k.c.sly !== undefined && e.true === false) {
-      const o = q.mem.ev.find((v) => v.e.sly && v.e.w === me.id && !v.src);
-      if (o) {
-        q.mem.liar[me.id] = (q.mem.liar[me.id] ?? 0) + 0.6;
-        sway(q, { w: me.id, a: '말', d: [[P_(q.id), '마음', -18]] }, this.t);
-      }
-    }
-  }
-  // 말 속의 이름을 곁에서 들은 사람이 익힌다. 부르는 소리와 제 이름을 대는 말은 얼굴에 붙고, 이야기 속의 이름은 이름으로만 남는다
-  names(me, q, e) {
-    const L = [q, ...(e.seen ?? []).map((i) => this.p[i])],
-      c = e.c,
-      t = this.t;
-    for (const o of new Set(L)) {
-      const learn = (who) => {
-        if (o.id === who || named(o, who)) return;
-        const how = M.learnName(o, who, t);
-        if (how) this.knew(o, how, null, { of: who, by: me.id });
-      };
-      if (e.hey) learn(q.id);
-      if ((c.s === '이름' || c.s === '나야') && c.w === me.id) learn(me.id);
-      for (const w of namesIn(e))
-        if (w !== o.id && !named(o, w)) {
-          const a = about(o, w);
-          if (!a.hn) {
-            a.hn = t;
-            this.knew(o, '이름만 들음', null, { of: w });
-          }
-        }
-      for (const x of itemsIn(e))
-        if (!nameX(o, x)) {
-          const there = [me, q, o].some((p) => M.n0(p.hand[x])) || (me.at && this.has(me.at, x) >= 1) || e.re !== undefined || c.name;
-          if (there && (o.mem.tried[x] || o.mem.odd?.[x] || there)) {
-            (o.mem.nx ??= {})[x] = t;
-            this.knew(o, '물건 이름', x, { of: me.id });
-          }
-        }
-    }
   }
   turn(a, b) {
     const dx = b.x - a.x,
@@ -3684,27 +3328,6 @@ export class World {
       d = Math.sqrt(dx * dx + dz * dz) || 1;
     a.fx = dx / d;
     a.fz = dz / d;
-  }
-  // 말한 것이 사실인가. 사람들은 모르고, 보는 쪽만 안다
-  real(c) {
-    if (c.a === '말') return this.real(c.c);
-    if (c.ill) return !!X[c.x].ill;
-    if (c.a === '옮김' && c.sly) {
-      const yes =
-        c.i !== undefined ? this.facts[c.i]?.w === c.w && !c.big : !c.w || this.thefts.some((d) => d.w === c.w && d.own === c.own && d.x === c.x);
-      return c.not ? !yes : yes;
-    }
-    if (c.a === '떨어짐' && c.miss) {
-      const yes = !c.w || (this.breaks ?? []).some((d) => d.w === c.w && d.x === c.x && d.at === c.to);
-      return c.not ? !yes : yes;
-    }
-    if (c.i !== undefined && this.facts[c.i]?.a === c.a) {
-      const o = this.facts[c.i];
-      return o.w === c.w && !c.big && (o.s === undefined || o.s === c.s);
-    }
-    if (!c.a && c.x && c.at && c.at !== '?' && !c.low) return this.has(c.at, c.x) >= 1;
-    if (c.s === '앓음' && c.w) return this.p[c.w].sick > 20;
-    return true;
   }
   chat(me, q) {
     if (me.chat || q.chat || me.key === '놀이' || q.key === '놀이') return;
@@ -3736,7 +3359,7 @@ export class World {
         if (t < C.next || a.voice.length || b.voice.length) continue;
         const s = this.p[C.turn],
           o = this.p[C.turn === C.a ? C.b : C.a],
-          k = M.topic(s, o.id, this.view(s), true);
+          k = topic(s, o.id, this.view(s), true);
         C.turn = o.id;
         C.left--;
         if (!k) {
@@ -3810,7 +3433,6 @@ export class World {
     }
   }
 }
-const spoken = (c) => (c.a === '이동' ? c.to : c.a ? null : c.at); // 말에 정말 나오는 자리
 const made = (x) => makes(x)?.name,
   t0 = (t, k) => t % k === 0;
 void FAMILY;
@@ -3877,6 +3499,7 @@ for (const m of [
   Heat,
   Body3,
   Sense,
+  Mouth,
   ...(JOIN ? [Raise] : []),
   ...(WATER ? [Flow] : []),
   ...(STREAM ? [Stream] : []),

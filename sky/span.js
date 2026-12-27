@@ -1,5 +1,6 @@
 // 막힌 길과 막힌 하늘. 하려던 일이 무엇에 막혔는지를 기억하고, 거기 무엇이 있어야 하는지를 제 머릿속에 그리고, 그림대로 하나씩 놓는다
 // 그림은 사람의 기억에만 있다. 세계에는 실제로 놓인 조각만 있고, 남의 그림은 말로 들어야 안다. 다리도 비가림도 둑도 모른다
+import { bid, feels } from './said.js';
 import { JOIN, STUFF as X, GROUND, SPOTS, HOMES, FUEL } from './land.js';
 import { foot, cover, rim, nook } from './hold.js';
 import { STREAM as D, LV, inBed } from './stream.js';
@@ -408,7 +409,7 @@ export function building(me, c, add, calm, H) {
         q = H.mate(me);
       if (!src || !q) continue;
       if (!(me.at === src && need <= 0 && c.near.some((o) => o.id === q)))
-        s.push(go('p' + q), { a: '말', to: q, tone: '부탁', c: { a: '이동', w: q, to: src, with: me.id, x } }, { a: '쉼', pose: '서기', n: 4 });
+        s.push(go('p' + q), { a: '말', to: q, c: bid(me.id, { a: '이동', w: q, to: src, with: me.id, x }) }, { a: '쉼', pose: '서기', n: 4 });
       s.push(go(src), { a: '옮김', x, n: 1, from: src, to: ref, pair: q }, work({ by: JOIN.by, p: JOIN.as[N.kind], x }));
       put('불편', eager + 4 - H.cost(me, D0(src) + 40, c), s, { key: JOIN.key, x, whom: q });
       continue;
@@ -657,7 +658,7 @@ export const Span = {
       b = far(k);
     if (a > b + 0.2 || (a >= b - 0.2 && (me.sk[JOIN.key] ?? 0) <= (q.sk[JOIN.key] ?? 0))) {
       if (!q.mem.say.some((o) => o.to === me.id && o.c?.irk === own))
-        q.mem.say.push({ to: me.id, tone: '알림', c: { s: '새 자리', at: own, irk: own }, t: this.t });
+        q.mem.say.push({ to: me.id, c: { s: '새 자리', at: own, irk: own }, t: this.t });
       return false;
     }
     delete I[own];
@@ -787,7 +788,7 @@ export const Span = {
     me.mem.say.push(
       ...this.p
         .filter((q) => q && q !== me && q.age > 13)
-        .map((q) => ({ to: q.id, tone: '알림', c: { s: '물에 막힘', at: k, irk: k, dp: s.wd.d }, t: this.t })),
+        .map((q) => ({ to: q.id, c: { s: '물에 막힘', at: k, irk: k, dp: s.wd.d }, t: this.t })),
     );
     return false;
   },
@@ -1302,7 +1303,7 @@ export const Span = {
   warns(me, q, k) {
     if (me.mem.say.some((s) => s.to === q && s.c?.s === '받쳐야 함') || (me.mem.told?.['w' + q] ?? -1e9) > this.t - 1440) return;
     (me.mem.told ??= {})['w' + q] = this.t;
-    me.mem.say.push({ to: q, tone: '알림', c: { s: '받쳐야 함', at: k, irk: k }, t: this.t });
+    me.mem.say.push({ to: q, c: { s: '받쳐야 함', at: k, irk: k }, t: this.t });
   },
   // 무너지는 것을 본 사람의 말을 들었다
   takes(q, c) {
@@ -1755,7 +1756,7 @@ export const Span = {
     this.fv = (this.fv ?? 0) + 1;
     const by = free1();
     this.emit({ w: me.id, a: '바꿈', p: name, out: q.x, n: 1, ok: true, raise: k, ...(by.length ? { by } : {}) });
-    if (big) for (const o of by) me.mem.say.push({ to: o, tone: '고마움', c: { a: '바꿈', w: o, p: name, t: this.t }, t: this.t });
+    if (big) for (const o of by) me.mem.say.push({ to: o, c: feels(me.id, 1, { a: '바꿈', w: o, p: name, t: this.t }), t: this.t });
     me.sk[JOIN.key] = sk + (1 - sk) * 0.02;
     me.worked = this.t;
     this.show(me.id, q.x, 1, '남김', ref, midOf(q));

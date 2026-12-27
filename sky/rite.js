@@ -1,5 +1,6 @@
 // 문 앞에서의 마음. 제 기억과 지금 눈에 보이는 것(c)만 받는다. 세계는 받지 않는다
 // 문을 여는 날은 어디에도 적혀 있지 않다. 뜻을 품은 사람이 마을에서 살다가, 문을 함께 붙들어 줄 사람이 있다고 믿게 되면 날을 잡자고 말한다
+import { bid, nay, feels } from './said.js';
 import { PEOPLE, PARTY, STUFF, SPOTS } from './land.js';
 import { mourn, found } from './mind.js';
 export const HERE = Object.keys(SPOTS).find((s) => SPOTS[s].door) ?? null,
@@ -12,7 +13,7 @@ const day = (t) => Math.floor(t / 1440),
   go = (to, o) => ({ a: '이동', to, ...o }),
   mv = (x, n, from, to) => ({ a: '옮김', x, n, from, to }),
   kneel = (n) => ({ a: '쉼', pose: '앉기', at: HERE, n }),
-  plea = (hold) => ({ a: '말', to: '신', k: { tone: '부탁', c: { x: '문', hold: !!hold } } });
+  plea = (hold) => ({ a: '말', to: '신', c: bid(0, { a: '내림', x: '문', hold: !!hold }) });
 const mates = (me) => (me.aim ? PARTY.filter((q) => q !== me.id) : []),
   like = (me, q) => me.mem.rel[q]?.like ?? 0,
   fine = (s, t) => s && t - s.t < 2880 && !s.sick && !s.down;
@@ -50,8 +51,8 @@ export function vow(me, c) {
       if (F.length >= 3 + 4 * me.t.겁) {
         const d = today + 2;
         M.pact = { day: d, by: me.id };
-        for (const q of mates(me)) M.say.push({ to: q, tone: '부탁', c: { s: '문날', day: d }, t });
-        for (const q of F.slice(0, 6)) M.say.push({ to: q, tone: '부탁', c: { s: '문청', day: d }, t });
+        for (const q of mates(me)) M.say.push({ to: q, c: bid(me.id, { a: '엶', w: q, day: d }), t });
+        for (const q of F.slice(0, 6)) M.say.push({ to: q, c: bid(me.id, { a: '빔', w: q, day: d }), t });
       }
     }
     if (M.pact?.day === today && c.door?.open && me.at === HERE) {
@@ -64,7 +65,7 @@ export function vow(me, c) {
       if (all.every((q) => PEOPLE[q].t.인정 <= me.t.인정) && !M.holder) {
         const L = c.near.filter((v) => v.asks === '문' && !PEOPLE[v.id].aim).sort((a, b) => like(me, b.id) - like(me, a.id));
         M.holder = L[0]?.id ?? -1;
-        if (L[0]) R.say = [{ to: L[0].id, tone: '부탁', c: { s: '붙들' } }];
+        if (L[0]) R.say = [{ to: L[0].id, c: bid(me.id, { a: '붙듦', w: L[0].id }) }];
       }
       // 겁이 적은 사람부터 들어간다
       if (
@@ -80,14 +81,14 @@ export function vow(me, c) {
       if (M.pact.by === me.id)
         R.say = mates(me)
           .filter((q) => near(q))
-          .map((q) => ({ to: q, tone: '부탁', c: { s: '문미룸' } }));
+          .map((q) => ({ to: q, c: nay(me.id, { a: '엶', w: q, day: today }) }));
       M.pact = null;
       M.off = t;
     }
     if (!M.pact && me.asks === '문') R.rise = 1;
   }
   if (M.been && M.holder > 0 && near(M.holder) && !near(M.holder).sleep) {
-    R.say = [{ to: M.holder, tone: '고마움', c: { s: '붙든덕' } }];
+    R.say = [{ to: M.holder, c: feels(me.id, 1, { a: '붙듦', w: M.holder }) }];
     M.holder = -1;
   }
   // 반나절을 넘겨 기다렸다. 돌아오지 않는다고 여긴다

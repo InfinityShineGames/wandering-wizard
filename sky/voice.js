@@ -8,7 +8,8 @@ import { ways } from './matter.js';
 import { SHEETS } from './stuff.js';
 import { words as wordsOf } from './lands/works.js';
 import { LOOKS, describe, placeNm } from './coin.js';
-import { named, hails } from './known.js';
+import { named } from './known.js';
+import { named as naming } from './said.js';
 export const bat = (w) => {
   const d = w[w.length - 1];
   if (d >= '0' && d <= '9') return '013678'.includes(d);
@@ -323,6 +324,7 @@ const deed = (c, me, to, s) => {
   return [(c.a === '몸' || !what ? s : '') + of + (c.a === '몸' && !of ? cause(c) : '') + what, { p: st, r: linking(c.s ?? c.a) }];
 };
 function clause(c, me, to) {
+  c = naming(c);
   const who = (q, k = 1) =>
       !q
         ? k
@@ -697,6 +699,7 @@ const WHO = {
   나야: (L) => E(L, '그거 저예요', '그거 나야', '그거 날세'),
 };
 function told(e, now) {
+  e = naming(e);
   const me = e.w,
     to = e.to,
     c = e.c,
@@ -1042,10 +1045,12 @@ function told(e, now) {
     return '';
   };
   let s = say();
-  const head = hails(T, c) && c?.s !== '재움';
-  if (head && s) s = `${hey}, ${s}`;
+  if (hails(T, c) && s) s = `${hey}, ${s}`;
   return s.replace(/\s+/g, ' ').replace(/([^?!.])$/, '$1.');
 }
+// 이름을 부르며 꺼내는 말
+const hails = (T, c) =>
+  c?.s !== '재움' && (['부탁', '나무람', '사과'].includes(T) || (T === '물음' && (c?.at === '?' || !!c?.what)) || c?.s === '아침');
 const list = (I) => {
   const L = I.slice();
   const z = L.pop();

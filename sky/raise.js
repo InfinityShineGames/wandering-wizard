@@ -154,7 +154,7 @@ export const Raise = {
         me.mem.irk[k]['t' + q.id] = 1;
         me.mem.say.push({
           to: q.id,
-          tone: '알림',
+          
           c: {
             s:
               k[1] === ':' && k[0] === 'c'

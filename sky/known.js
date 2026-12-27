@@ -1,6 +1,7 @@
 // 사람에 대해 아는 것. 나이대와 차림은 보면 알고, 이름과 사는 집과 식구 사이는 함께 살았거나 듣거나 본 사람만 안다
 // 같은 땅에서 함께 살아온 사이는 처음부터 안다. 다른 땅에서 온 사람과는 서로 하나도 모른다
 // who[q]: f 처음 본 때, nm 이름을 안다, h 사는 집, told 내 이름을 말했다, out 한데서 자는 것을 봤다, inn 어느 집에서 몇 번 봤나, does 하는 것을 본 일
+import { hole } from './said.js';
 import { PEOPLE, FAMILY } from './land.js';
 const far = PEOPLE.map((p) => !!p?.from),
   FOLK = {};
@@ -34,4 +35,4 @@ export const about = (me, q) => ((me.mem.who ??= {})[q] ??= {});
 const over = (a, b) => (FAMILY.parent[b] ?? []).includes(a);
 export const callsName = (me, q) => named(me, q) && !over(me.id, q) && !Object.keys(FAMILY.parent).some((k) => over(me.id, +k) && over(+k, q));
 // 말머리에 상대를 부르는 말
-export const hails = (tone, c) => ['부탁', '나무람', '사과'].includes(tone) || (tone === '물음' && (c?.at === '?' || !!c?.what)) || c?.s === '아침';
+export const hails = (c) => !!c.want?.a || ['at', 'nm'].includes(hole(c.want?.know)) || c.feel <= -1 || c.s === '아침';

@@ -1,3 +1,4 @@
+import { feels } from './said.js';
 import { isSheet } from './stuff.js'; // 놓인 것이 실제로 받쳐지는가. 물건을 내려놓거나 집거나 바람이 불면, 그 자리의 물리를 가라앉을 때까지 흘려 보고 그 결과를 세계에 적는다
 import { STUFF as X, SPOIL, GROUND, BODY, HOMES, SPOTS, JOIN } from './land.js';
 import { Phys, makeBody, makeCloth } from './phys.js';
@@ -277,7 +278,7 @@ export const Rest = {
     if (!q) return;
     if (me.t.정직 * 0.9 + (me.home === h ? 0.1 : 0) > 0.5)
       ((me.mem.did.at(-1).told = 1),
-        me.mem.say.push({ to: q.id, tone: '사과', c: { a: '떨어짐', w: me.id, x, n, to: ref, how: '깨짐', t: this.t }, t: this.t }));
+        me.mem.say.push({ to: q.id, c: feels(me.id, -1, { a: '떨어짐', w: me.id, x, n, to: ref, how: '깨짐', t: this.t }), t: this.t }));
     else if (me.home !== h) me.mem.guilt = Math.min(2, me.mem.guilt + 0.25 * me.t.정직);
   },
   holds(q, ref, x, how, kg, of, ear) {

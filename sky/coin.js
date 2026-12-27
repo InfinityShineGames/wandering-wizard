@@ -1,4 +1,5 @@
 // 부르는 말이 없던 자리에 붙이는 말. 말하는 사람이 거기서 본 것과 한 것에서 나온다. 판단에는 쓰지 않는다
+import { core } from './said.js';
 import { PEOPLE, SPOTS, HOMES, STUFF as X } from './land.js';
 import { named, callsName, hails, dwell, together } from './known.js';
 import { guess } from './mind.js';
@@ -119,26 +120,26 @@ export function annotate(me, e) {
         for (const x in w.need) item(x);
       }
     }
-    walk(c.c);
+    for (const k of [c.want, c.will, c.know, c.of, c.c]) if (k && typeof k === 'object') walk(k);
   };
   if (typeof e.to === 'number') seen(e.to);
   seen(e.src);
   walk(e.c);
-  if (e.c?.s === '이름' || e.c?.name) for (const k in nx) delete nx[k];
+  if (core(e.c)?.nm !== undefined) for (const k in nx) delete nx[k];
   if (Object.keys(no).length) e.no = no;
   if (Object.keys(nx).length) e.nx = nx;
   if (Object.keys(pl).length) e.pl = pl;
-  if (typeof e.to === 'number' && hails(e.tone, e.c) && callsName(me, e.to)) e.hey = 1;
+  if (typeof e.to === 'number' && hails(e.c) && callsName(me, e.to)) e.hey = 1;
   return e;
 }
 // 말에 이름으로 나온 사람들
 export function namesIn(e) {
   const L = new Set(),
     walk = (c) => {
-      if (!c || c.s === '이름') return;
+      if (!c || c.nm === 1) return;
       for (const q of [c.w, c.who, typeof c.to === 'number' ? c.to : /^[pm]\d/.test(c.to ?? '') ? num(c.to) : 0])
         if (q > 0 && q !== e.w && q !== e.to && !e.no?.[q]) L.add(q);
-      walk(c.c);
+      for (const k of [c.want, c.will, c.know, c.of, c.c]) if (k && typeof k === 'object') walk(k);
     };
   walk(e.c);
   return [...L];
@@ -148,9 +149,11 @@ export function itemsIn(e) {
     walk = (c) => {
       if (!c) return;
       for (const x of [c.x, c.give?.x]) if (X[x] && !X[x].odd && !e.nx?.[x]) L.add(x);
-      walk(c.c);
+      for (const k of [c.want, c.will, c.know, c.of, c.c]) if (k && typeof k === 'object') walk(k);
     };
   walk(e.c);
   return [...L];
 }
+// 말에 정말 나오는 자리
+export const spoken = (f) => (f.a === '이동' ? f.to : f.a ? null : f.at);
 export const lived = (me, q) => together(me.id, q);

@@ -1,5 +1,6 @@
 // 떨어진 것이 사람에게 닿을 때. 아는 것은 몸의 크기와, 부딪힌 세기(J)와, 얹힌 무게뿐이다. 집이 무너졌는지 단지가 떨어졌는지는 모른다
 // 다침 → 깔림 → 들어내기 → 업어 옮기기 → 낫거나 숨지기 → 묻기. 업고 돌보고 그리워하는 것은 앓는 사람에게 하던 것 그대로다
+import { bid } from './said.js';
 import { STUFF as X, JOIN, WATER, HOMES, SPOTS, GROUND, PEOPLE } from './land.js';
 import { rot, makeBody } from './phys.js';
 import { high, bodyOf } from './tops.js';
@@ -320,7 +321,7 @@ export const Hurt = {
           .filter((v) => v && !H.includes(v) && !v.sleep && !v.down && !v.away && v.age > 13 && this.open(v, me))
           .sort((a, b) => sq(a.x - me.x) + sq(a.z - me.z) - sq(b.x - me.x) - sq(b.z - me.z))[0];
         if (v && sq(v.x - me.x) + sq(v.z - me.z) < 700)
-          this.say(me, { to: v.id, tone: '부탁', c: { s: q.dead ? '꺼내기' : '들어줘', w: q.id, x: o.x } }, 1);
+          this.say(me, { to: v.id, c: bid(me.id, { a: '들어냄', w: v.id, of: q.id, x: o.x, ...(q.dead ? { dead: 1 } : {}) }) }, 1);
       }
       return null;
     }
