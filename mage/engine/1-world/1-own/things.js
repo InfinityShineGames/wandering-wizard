@@ -50,6 +50,7 @@ export const make = ({ known, truth }) => {
     POS = new Map() /* 멈춰 있는 것의 세계의 자리 */,
     BOXES = new Map() /* 멈춰 있는 것의 상자들. 저장하지 않는다 */,
     ways = new Set(),
+    HOT = new Set() /* 둘레보다 뜨거운 것. 상태의 heat 에서 나오므로 저장하지 않는다 */,
     R = { block: 0, floor: 0, place: 0 },
     /* 길이나 눈길이나 딛는 면을 바꾼 것의 번호를 난 차례로. 나온 값을 세는 쪽이 어디까지 셌는지를 쥔다. 저장하지 않는다 */ LOG = { from: 0, L: [] },
     /* 자리가 바뀐 것 모두 */ MOVED = { from: 0, L: [] },
@@ -187,12 +188,14 @@ export const make = ({ known, truth }) => {
     if (M.has(th.k)) throw new Error('이미 있는 번호 ' + th.k);
     /* 건네받은 자리를 밖에서 고칠 수 없게 베껴 둔다 */ const o = freeze({ ...th, at: Object.isFrozen(th.at) ? th.at : structuredClone(th.at) });
     M.set(o.k, o);
+    if (o.s.heat !== undefined) HOT.add(o.k);
     seat(o);
     bump(o);
   };
   const drop = (o) => {
     lift(o);
     bump(o);
+    HOT.delete(o.k);
     M.delete(o.k);
   };
   const need = (k) => {
@@ -200,7 +203,7 @@ export const make = ({ known, truth }) => {
     if (!o) throw new Error('없는 번호 ' + k);
     return o;
   };
-  /* 탄 만큼(burnt) 가벼워진다. 흐르는 것은 양이 줄므로 따로 세지 않는다 */ const lean = (o, f) => (f.flows ? o.n : o.n * f.kg * (1 - (o.s.burnt ?? 0)));
+  /* 탄 만큼(burnt) 가벼워지고, 생것이 품은 물(sap)이 빠진 만큼(sere) 가벼워진다. 흐르는 것은 양이 줄므로 따로 세지 않는다 */ const lean = (o, f) => (f.flows ? o.n : o.n * f.kg * (1 - (o.s.burnt ?? 0)) * (o.s.sere ? 1 - o.s.sere * (truth.mats[known.kinds[o.kind].mat].sap ?? 0) : 1));
   const wetKg = (o, dry) => (o.s.wet ? dry * o.s.wet * (truth.mats[known.kinds[o.kind].mat].sip ?? 0) : 0);
   const kg = (k) => {
     const o = need(k),
@@ -285,6 +288,8 @@ export const make = ({ known, truth }) => {
     },
     of: (k) => M.get(k) ?? null,
     all: () => [...M.values()],
+    // 둘레보다 뜨거운 것들의 번호
+    hot: () => [...HOT].sort((a, b) => a - b),
     in: (k) => kept(k).filter((o) => o.at.in === k),
     gut: (k) => kept(k).filter((o) => o.at.gut === k),
     // 배 속에 든 무게. 작은 것부터 더한다(번호가 끝자리에 새지 않게)
@@ -377,6 +382,7 @@ export const make = ({ known, truth }) => {
     since: (i) => (i < LOG.from ? null : { ks: LOG.L.slice(i - LOG.from), to: LOG.from + LOG.L.length }),
     end: () => LOG.from + LOG.L.length,
     // 무엇이든 i 째 뒤로 자리가 바뀐 것들. 너무 오래됐으면 null
+    last: () => MOVED.from + MOVED.L.length,
     moved: (i) => (i < MOVED.from ? null : { ks: MOVED.L.slice(i - MOVED.from), to: MOVED.from + MOVED.L.length }),
   };
   const doing = {
@@ -406,6 +412,8 @@ export const make = ({ known, truth }) => {
       }
       const f = freeze({ ...o, s });
       M.set(k, f);
+      if (s.heat === undefined) HOT.delete(k);
+      else HOT.add(k);
       R.place++;
       return kg(k) - was;
     },
@@ -437,10 +445,11 @@ export const make = ({ known, truth }) => {
     rev: (w) => R[w],
     save: () => [...M.values()],
     load: (L) => {
-        for (const m of [M, KEPT, GRID, POS, BOXES, ways, FORMS, PILES]) m.clear();
+        for (const m of [M, KEPT, GRID, POS, BOXES, ways, HOT, FORMS, PILES]) m.clear();
       for (const o of L) {
         const f = freeze(structuredClone(o));
         M.set(f.k, f);
+        if (f.s.heat !== undefined) HOT.add(f.k);
       }
       for (const o of M.values()) for (const h of holderOf(o.at)) (KEPT.get(h) ?? KEPT.set(h, new Set()).get(h)).add(o.k);
       for (const o of M.values()) if (!POS.has(o.k)) seat(o);

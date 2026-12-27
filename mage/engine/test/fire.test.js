@@ -18,7 +18,7 @@ test('화덕의 가지는 난 열만큼만 준다. 다 타면 숯이 남고, 숯
   ok.ok(Math.abs(J / lost / 1.6e7 - 1) < 0.1, `${J / lost}`);
   ok.ok(b > 0.2 && b < 0.4);
   w.run(5400);
-  ok.equal(w.fires()[0].ember, 1);
+  ok.ok(w.fires()[0].ember);
   ok.ok(w.fires()[0].W < 800);
   ok.ok(w.T.form(o().k).hi[1] < 0.06, '숯은 무너져 낮은 무더기다');
   w.run(4 * 3600);

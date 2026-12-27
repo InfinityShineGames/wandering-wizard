@@ -32,6 +32,7 @@ import * as burn from '../2-law/burn.js';
 import * as heat from '../2-law/heat.js';
 import * as wet from '../2-law/wet.js';
 import * as chill from '../2-law/chill.js';
+import * as sear from '../2-law/sear.js';
 import * as skin from '../2-law/skin.js';
 import * as pour from '../2-law/pour.js';
 import * as puddle from '../2-law/puddle.js';
@@ -93,6 +94,7 @@ export const SLOW = [
   ['live', live],
   // 물과 불: 몸이 식고 데고 젖는다
   ['chill', chill],
+  ['sear', sear],
   ['slip', slip],
   ['swim', swim],
   ['skin', skin],

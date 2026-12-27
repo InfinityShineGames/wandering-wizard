@@ -1,6 +1,6 @@
-// 물에 뜨고 떠내려간다. 물이 띄우는 것은 물낯까지 오르고, 흐르는 물은 뜬 것과 버티지 못하는 것을 데려간다. 땅의 끝을 지나면 떠난 것이다
+// 물에 뜨고 떠내려간다. 물이 띄우는 것은 물낯까지 오르고, 흐르는 물은 뜬 것과 버티지 못하는 것을 데려간다. 땅에 박힌 것은 흙이 붙드는 힘보다 세게 당겨야 간다. 땅의 끝을 지나면 떠난 것이다
 export const needs = {
-  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.form', 'things.load', 'things.boxes', 'things.kept', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.gap'],
+  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.form', 'things.load', 'things.kept', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root'],
   submit: ['things.move', 'things.lose'],
 };
 const G = 9.8,
@@ -10,20 +10,29 @@ const G = 9.8,
   SLOW = 0.02;
 export const make = (read, submit, truth) => {
   const { things, bodies, time, ground, from } = read;
-  // 흐르는 물이 바닥에 앉은 이것을 끌고 가나
-  const dragged = (k, p) => {
+  // 물이 이것에 하는 일: push 미는 힘, up 띄우고 남는 힘(N). 음수면 바닥을 누른다
+  const pulls = (k, p) => {
     const f = things.form(k),
       y = ground.level(p[0], p[2]),
       h = Math.max(0.02, f.hi[1] - f.lo[1]),
       deep = y - p[1] - f.lo[1],
       sub = Math.min(1, deep / h);
-    if (sub <= 0) return false;
+    if (sub <= 0) return { push: 0, up: -things.load(k) * G };
     const v = ground.run(p[0], p[2]),
       s = Math.sqrt(v[0] * v[0] + v[1] * v[1]),
       /* 바닥 가까이는 물이 느리다 */ u = h < deep * 0.4 ? s * 0.6 : s,
       W = things.load(k) * G,
       lift = (f.holds ? (f.hi[0] - f.lo[0]) * (f.hi[2] - f.lo[2]) * h * 0.75 : f.bulk / 1000) * things.of(k).n * 1000 * G * sub;
-    return PUSH * u * u * Math.max(f.hi[0] - f.lo[0], f.hi[2] - f.lo[2]) * h * sub > RUB * Math.max(0, W - lift);
+    return { push: PUSH * u * u * Math.max(f.hi[0] - f.lo[0], f.hi[2] - f.lo[2]) * h * sub, up: lift - W };
+  };
+  // 흐르는 물이 바닥에 앉은 이것을 끌고 가나
+  const dragged = (k, p) => (({ push, up }) => push > RUB * Math.max(0, -up))(pulls(k, p));
+  // 땅에 박힌 것을 물이 뽑지 못하나
+  const holds = (k, p) => {
+    const n = from.root(k);
+    if (!n) return false;
+    const { push, up } = pulls(k, p);
+    return Math.max(push, up) < n;
   };
   // 한 분 동안 물이 데려가는 점들. 얕아지거나 막히면 거기서 멎는다. off 땅 밖으로 나갔다
   const course = (k, p, T) => {
@@ -56,8 +65,7 @@ export const make = (read, submit, truth) => {
   };
   return {
     run: (T) => {
-      const t = time.now(),
-        R = truth.kinds;
+      const t = time.now();
       for (const o of things.all()) {
         const b = bodies.of(o.k),
           riding = o.at.way && o.at.floats;
@@ -67,7 +75,7 @@ export const make = (read, submit, truth) => {
           p = w.p,
           y = ground.level(p[0], p[2]);
         if (!riding && (y === null || y < p[1] + things.form(o.k).lo[1] + 0.02)) continue;
-        if (R[o.kind]?.alive || from.tied(o.k) || o.at.hung !== undefined || o.at.twig !== undefined || things.form(o.k).flows) continue;
+        if (from.tied(o.k) || o.at.hung !== undefined || o.at.twig !== undefined || things.form(o.k).flows || holds(o.k, p)) continue;
         const h = from.float.at(o.k, p),
           down = h === null && !b && dragged(o.k, p),
           /* 선 몸은 swim 이 띄운 뒤에 떠내려간다 */ goes = b ? h !== null && p[1] > ground.y(p[0], p[2]) + 0.3 : h !== null || down;
