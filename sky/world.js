@@ -1492,12 +1492,7 @@ export class World {
           n = Math.max(1, Math.min(8, Math.floor(this.spare(ref, x)), Math.ceil(36 / Math.max(1, (g.목마름 > 84 ? X[x].d : X[x].h) ?? 1))));
         me.crawl = 1;
         me.why = g.목마름 > 84 ? '목마름' : '허기';
-        me.plan = [
-          ...(me.at === ref ? [] : [{ a: '이동', to: ref }]),
-          grab(x, n, ref),
-          swallow(x, n),
-          ...lie(ref),
-        ];
+        me.plan = [...(me.at === ref ? [] : [{ a: '이동', to: ref }]), grab(x, n, ref), swallow(x, n), ...lie(ref)];
       }
     } // 기어서라도 마신다
     if (sl) {
@@ -2844,10 +2839,7 @@ export class World {
     if (k.join && !me.doing && !me.sleep)
       this.set(me, {
         why: '함께',
-        s: [
-          { a: '이동', to: k.join.to, with: k.join.with },
-          ...sit(k.join.to, 40),
-        ],
+        s: [{ a: '이동', to: k.join.to, with: k.join.with }, ...sit(k.join.to, 40)],
       });
     if (k.tone === '나무람') {
       me.shun = this.t - 180;

@@ -15,7 +15,14 @@ const day = (t) => Math.floor(t / 1440),
 const mates = (me) => (me.aim ? PARTY.filter((q) => q !== me.id) : []),
   like = (me, q) => me.mem.rel[q]?.like ?? 0,
   fine = (s, t) => s && t - s.t < 2880 && !s.sick && !s.down;
-const pray = (me, hold) => [...(me.at === HERE ? [] : [go(HERE)]), ...sit(HERE, 2), plea(hold), ease(28, { at: HERE }), plea(hold), ease(30, { at: HERE })];
+const pray = (me, hold) => [
+  ...(me.at === HERE ? [] : [go(HERE)]),
+  ...sit(HERE, 2),
+  plea(hold),
+  ease(28, { at: HERE }),
+  plea(hold),
+  ease(30, { at: HERE }),
+];
 // 문을 붙들어 줄 것 같은 사람들: 비는 모습을 본 적이 있고, 나와 가까운 사람
 export const friends = (me) =>
   Object.keys(me.mem.rel)
@@ -128,9 +135,7 @@ export function doorway(me, c, add) {
           ...Object.keys(me.hand)
             .filter((x) => !me.kit.includes(x) && me.hand[x]?.length)
             .map((x) => loose(x, 99, me.home)),
-          ...me.kit
-            .filter((x) => me.clad !== x && !me.hand[x]?.length)
-            .flatMap((x) => [grab(x, 1, me.home), ...(STUFF[x].wear ? [don(x)] : [])]),
+          ...me.kit.filter((x) => me.clad !== x && !me.hand[x]?.length).flatMap((x) => [grab(x, 1, me.home), ...(STUFF[x].wear ? [don(x)] : [])]),
           ...pray({ ...me, at: me.home }, false),
         ],
         { key: '문' },

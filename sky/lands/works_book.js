@@ -204,8 +204,7 @@ export const WORKS = [
     'firstnight',
     '새 집에서 처음 잔다',
     `깐 ${m} 위에 눕는다. 살림은 아직 옛 집에 있다.`,
-    (L, i) =>
-      sleeps(L[i]) && L[i].at?.[0] === 'n' && !back(L, i, 1e9, (e) => sleeps(e) && e.at === L[i].at && e.w === L[i].w),
+    (L, i) => sleeps(L[i]) && L[i].at?.[0] === 'n' && !back(L, i, 1e9, (e) => sleeps(e) && e.at === L[i].at && e.w === L[i].w),
   ),
   S(
     '새 집',

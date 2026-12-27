@@ -241,11 +241,7 @@ export function draining(me, c, add, H) {
         add(
           '불편',
           26 * dil + 6 - H.cost(me, me.at === home ? 0 : c.dist(home), c),
-          [
-            ...(me.at === home ? [] : [go(home)]),
-            grab(x, n, home, { low: 1 }),
-            loose(x, 99, home, { high: 1 }),
-          ],
+          [...(me.at === home ? [] : [go(home)]), grab(x, n, home, { low: 1 }), loose(x, 99, home, { high: 1 })],
           { x, key: 'lift' },
         );
     }
@@ -287,9 +283,7 @@ export function draining(me, c, add, H) {
       '불편',
       eager + (S && more?.around ? 9 * T.인정 + 5 : 0) - H.cost(me, c.dist(ref) + 24, c),
       [
-        ...(H.held(me, tool) < 1 && H.bel(me, me.home, tool) >= 1
-          ? [...(me.at === me.home ? [] : [go(me.home)]), grab(tool, 1, me.home)]
-          : []),
+        ...(H.held(me, tool) < 1 && H.bel(me, me.home, tool) >= 1 ? [...(me.at === me.home ? [] : [go(me.home)]), grab(tool, 1, me.home)] : []),
         go(ref, { xz: at }),
         step,
         { ...step, b: { ref } },

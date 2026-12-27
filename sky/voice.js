@@ -469,7 +469,11 @@ function clause(c, me, to) {
     const x = c.x,
       q = isP(c.to) ? num(c.to) : 0,
       give = c.a === '끊기';
-    if (isP(x)) return [s + J(who(num(x), 0), '을 ', '를 '), give ? { p: c.to?.[0] === 'h' ? '데려다 눕혔' : '놓아주었' } : c.how === '두름' ? V.안 : c.how === '얹음' ? V.업 : { p: '붙들었' }];
+    if (isP(x))
+      return [
+        s + J(who(num(x), 0), '을 ', '를 '),
+        give ? { p: c.to?.[0] === 'h' ? '데려다 눕혔' : '놓아주었' } : c.how === '두름' ? V.안 : c.how === '얹음' ? V.업 : { p: '붙들었' },
+      ];
     if (isP(c.from) && c.let)
       return [
         s + (num(c.from) === me ? '' : call(me, num(c.from)) + ' ') + J(word(x), '을 ', '를 '),
@@ -493,7 +497,8 @@ function clause(c, me, to) {
         V.훔치,
       ];
     if (c.a === '삼키기') return [s + o, sip(x) ? V.마시 : V.먹];
-    if (c.a === '잇기') return [s + o, c.how === '두름' ? { p: '걸쳤' } : c.miss2 ? { p: '썼' } : { p: '가져갔', r: '가져가', n: '가져가는', g: '가져갈' }];
+    if (c.a === '잇기')
+      return [s + o, c.how === '두름' ? { p: '걸쳤' } : c.miss2 ? { p: '썼' } : { p: '가져갔', r: '가져가', n: '가져가는', g: '가져갈' }];
     if (c.to?.[0] === 'm') return [s + who(num(c.to), 0) + '한테 ' + o, V.먹이];
     if (q && q !== c.w) return [s + (q === me ? '' : who(q, 0) + '한테 ') + o, c.debt ? V.갚 : V.주];
     if (SPOTS[c.to]?.alms) return [s + '제단에 ' + o, V.바치];

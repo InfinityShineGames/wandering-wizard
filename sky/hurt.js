@@ -569,10 +569,7 @@ export function mourning(me, c, add, { cost, kin, like, mv, dig }) {
       if (like(+q) > 40 || kin(+q)) {
         const [x, z] = me.mem.tomb[q];
         if (!(me.mem.wept?.[q] > c.t - 1440))
-          add('그리움', me.grief * 0.16 - cost(sqrt(sq(x - me.x) + sq(z - me.z)) / 1.8), [
-            { a: '이동', xz: [x + 0.2, z + 1.0] },
-            ...sit(null, 18),
-          ]);
+          add('그리움', me.grief * 0.16 - cost(sqrt(sq(x - me.x) + sq(z - me.z)) / 1.8), [{ a: '이동', xz: [x + 0.2, z + 1.0] }, ...sit(null, 18)]);
       }
 }
 void midAt;

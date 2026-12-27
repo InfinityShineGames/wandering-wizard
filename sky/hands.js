@@ -38,7 +38,7 @@ const sqrt = Math.sqrt,
   );
 const G = 9.8,
   PULL = 450 /* 어른이 두 손으로 힘껏 당기는 힘(N). 잠정 */,
-  SOLE = 0.5 /* 버티고 선 사람의 발이 땅을 미는 정도. 잠정 */;
+  SOLE = 0.5; /* 버티고 선 사람의 발이 땅을 미는 정도. 잠정 */
 const LOADS = Object.keys(CLOTH).length > 0;
 // 손에 넣지 않고 붙들고만 있는 것: 제 발로 선 사람, 어디에 매인 줄
 export const Hands = {

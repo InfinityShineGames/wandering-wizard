@@ -198,8 +198,7 @@ export class Sky {
       const H = this.hits[s.key],
         l = H.at(-1);
       if (H.length > 8 || (l && e.t - l[0] < D)) continue;
-      if (s.test(this.full, i, PEOPLE) && (STRICT[s.key]?.(e) ?? true))
-        H.push([e.t, whoOf(e), !whoOf(e) ? e.to : toWhom(e)]);
+      if (s.test(this.full, i, PEOPLE) && (STRICT[s.key]?.(e) ?? true)) H.push([e.t, whoOf(e), !whoOf(e) ? e.to : toWhom(e)]);
     }
   }
   show(e) {

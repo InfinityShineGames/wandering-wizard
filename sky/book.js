@@ -100,8 +100,7 @@ export const SCENES = [
     'fieldmeal',
     '일하던 자리에서 먹는다',
     '들에서 일하다 배가 고파, 지니고 온 것을 그 자리에서 꺼내 먹는다.',
-    (L, i) =>
-      eat(L[i]) && L[i].by === undefined && L[i].g[0] >= 50 && !!back(L, i, 90, (e) => e.w === L[i].w && e.a === '바꿈' && e.at === L[i].at),
+    (L, i) => eat(L[i]) && L[i].by === undefined && L[i].g[0] >= 50 && !!back(L, i, 90, (e) => e.w === L[i].w && e.a === '바꿈' && e.at === L[i].at),
   ),
   S(
     '몸',
@@ -116,10 +115,7 @@ export const SCENES = [
     '목이 말라 깼다가 다시 잔다',
     '밤에 물을 마시고 도로 눕는다.',
     (L, i) =>
-      sleeps(L[i]) &&
-      night(L[i].t) &&
-      !!back(L, i, 60, (e) => e.w === L[i].w && drink(e)) &&
-      !!back(L, i, 90, (e) => e.w === L[i].w && e.a === '깸'),
+      sleeps(L[i]) && night(L[i].t) && !!back(L, i, 60, (e) => e.w === L[i].w && drink(e)) && !!back(L, i, 90, (e) => e.w === L[i].w && e.a === '깸'),
   ),
   S(
     '몸',
@@ -133,8 +129,7 @@ export const SCENES = [
     'noonrest',
     '한낮에 앉아 쉰다',
     '일하던 사람이 낮에 앉아 숨을 돌린다.',
-    (L, i) =>
-      sits(L[i]) && H(L[i].t) >= 11 && H(L[i].t) < 16 && !!back(L, i, 150, (e) => e.w === L[i].w && e.a === '바꿈'),
+    (L, i) => sits(L[i]) && H(L[i].t) >= 11 && H(L[i].t) < 16 && !!back(L, i, 150, (e) => e.w === L[i].w && e.a === '바꿈'),
   ),
   S(
     '몸',
@@ -143,13 +138,7 @@ export const SCENES = [
     '누군가 쓰러지고, 본 사람이 업어 나른다.',
     (L, i) => carries(L[i]) && !!back(L, i, 720, (e) => e.a === '몸' && e.s === '쓰러짐' && 'p' + e.w === L[i].x),
   ),
-  S(
-    '몸',
-    'spoonfeed',
-    '앓는 사람에게 먹여 준다',
-    '제 손으로 먹지 못하는 사람의 입에 물이나 음식을 넣어 준다.',
-    (L, i) => feeds(L[i]),
-  ),
+  S('몸', 'spoonfeed', '앓는 사람에게 먹여 준다', '제 손으로 먹지 못하는 사람의 입에 물이나 음식을 넣어 준다.', (L, i) => feeds(L[i])),
 
   S('이웃', 'childfirst', '저도 배고프면서 아이부터 먹인다', '배고픈 어른이 먹기 전에 식구인 아이에게 먼저 준다.', (L, i, V) => {
     const e = L[i];
@@ -185,19 +174,11 @@ export const SCENES = [
   }),
   S('이웃', 'unasked', '시키지 않았는데 가져다준다', '배고파 보이거나 앓는 이웃에게 부탁 없이 먹을 것을 건넨다.', (L, i, V) => {
     const e = L[i];
-    return (
-      gives(e) &&
-      (food(e.x) || e.x === '물') &&
-      e.re === undefined &&
-      !e.debt &&
-      V[id(e.to)].home !== V[e.w].home
-    );
+    return gives(e) && (food(e.x) || e.x === '물') && e.re === undefined && !e.debt && V[id(e.to)].home !== V[e.w].home;
   }),
   S('이웃', 'barter', '맞바꾼다', '두 사람이 서로 다른 물건을 주고받는다.', (L, i) => {
     const e = L[i];
-    return (
-      hands(e) && !!back(L, i, 30, (q) => hands(q) && q.w === id(e.to) && q.to === 'p' + e.w && q.x !== e.x)
-    );
+    return hands(e) && !!back(L, i, 30, (q) => hands(q) && q.w === id(e.to) && q.to === 'p' + e.w && q.x !== e.x);
   }),
   S(
     '이웃',
@@ -267,8 +248,7 @@ export const SCENES = [
         L,
         i,
         14400,
-        (q) =>
-          ((q.a === '말' && ['나무람', '거절'].includes(q.tone)) || hits(q)) && 'p' + q.w === L[i].away && toWhom(q) === L[i].w,
+        (q) => ((q.a === '말' && ['나무람', '거절'].includes(q.tone)) || hits(q)) && 'p' + q.w === L[i].away && toWhom(q) === L[i].w,
       ),
   ),
 
@@ -349,11 +329,7 @@ export const SCENES = [
     'dawnbell',
     '종소리에 모여 기도한다',
     '누군가 종을 치고, 한 시간 안에 다섯이 기도한다.',
-    (L, i) =>
-      L[i].a === '말' &&
-      L[i].to === '신' &&
-      !!back(L, i, 60, rings) &&
-      who(L, i, 60, (q) => q.a === '말' && q.to === '신').size >= 5,
+    (L, i) => L[i].a === '말' && L[i].to === '신' && !!back(L, i, 60, rings) && who(L, i, 60, (q) => q.a === '말' && q.to === '신').size >= 5,
   ),
   S('신앙', 'rainprayer', '비를 빌고, 비가 오자 감사한다', '비를 청했던 사람이 비가 온 뒤 감사 기도를 한다.', (L, i) => {
     const e = L[i];
@@ -370,9 +346,7 @@ export const SCENES = [
   ),
   S('신앙', 'alms', '제단의 것을 굶는 사람에게 나눈다', '바친 음식이 배고픈 사람에게 간다.', (L, i) => {
     const e = L[i];
-    return (
-      gives(e) && food(e.x) && !!back(L, i, 240, (q) => picks(q) && q.w === e.w && q.from === 's:제단' && q.x === e.x)
-    );
+    return gives(e) && food(e.x) && !!back(L, i, 240, (q) => picks(q) && q.w === e.w && q.from === 's:제단' && q.x === e.x);
   }),
   S(
     '신앙',
@@ -381,13 +355,7 @@ export const SCENES = [
     '제 일이 아니라 앓거나 굶는 사람의 일을 빈다.',
     (L, i) => L[i].a === '말' && L[i].to === '신' && L[i].tone === '부탁' && L[i].c?.w !== undefined && L[i].c.w !== L[i].w,
   ),
-  S(
-    '신앙',
-    'grave',
-    '무덤에 꽃을 놓는다',
-    '죽은 가족을 떠올리고 꽃을 가져간다.',
-    (L, i) => puts(L[i]) && L[i].x === '꽃' && L[i].to === 's:무덤',
-  ),
+  S('신앙', 'grave', '무덤에 꽃을 놓는다', '죽은 가족을 떠올리고 꽃을 가져간다.', (L, i) => puts(L[i]) && L[i].x === '꽃' && L[i].to === 's:무덤'),
   S(
     '신앙',
     'confess',
@@ -459,9 +427,7 @@ export const SCENES = [
     const e = L[i],
       f = (q) => catches(q) && V[q.w].age < 14 && V[id(q.x)].age < 14;
     if (!f(e)) return false;
-    return (
-      count(L, i, 25, (q) => f(q) && [q.w, id(q.x)].includes(e.w)) >= 4 && !!back(L, i, 25, (q) => f(q) && q.w === id(e.x) && id(q.x) === e.w)
-    );
+    return count(L, i, 25, (q) => f(q) && [q.w, id(q.x)].includes(e.w)) >= 4 && !!back(L, i, 25, (q) => f(q) && q.w === id(e.x) && id(q.x) === e.w);
   }),
   S('밤과 날씨', 'together', '나란히 걸어 돌아온다', '두 사람이 함께 길을 간다.', (L, i) => L[i].a === '이동' && L[i].with !== undefined),
 
