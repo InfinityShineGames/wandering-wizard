@@ -1,0 +1,173 @@
+// 묶고 붙이고 풀고, 받치고 무너지고 깔리는 장면. 까닭을 뒤집은 짝을 함께 둔다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { world, man, go, grip, rest, drop, pose, wind, stick, peel, force } from './kit.js';
+import { more } from './tools.js';
+import { drag, balance } from '../0-kernel/strain.js';
+import { make as currentsOf } from '../1-world/2-from/currents.js';
+const all = (w, kind) => w.T.all().filter((o) => o.kind === kind),
+  one = (w, kind) => all(w, kind)[0],
+  at = (w, o) => w.T.at((typeof o === 'string' ? one(w, o) : o).k, w.own.time.read.now()).p,
+  felt = (w, k) => (w.log[k] ?? []).flatMap((v) => v.felt ?? []),
+  move = (w, kind, p) => w.bench.sub.submit([['things.move', one(w, kind).k, 1, one(w, kind).at, { p }]]);
+const quiet = (w) => !w.T.ways().some((k) => !w.own.bodies.read.of(k));
+// 가운데 사람이 장대를 들고 있는 동안 양쪽에서 기둥에 묶고, 다 묶으면 손을 놓는다
+const frame = ({ rope = '끈', turns, skill = {}, hold = 400, load = 0 } = {}) => {
+  const tie = (x) => [[rest(2), grip([x * 1.3, 0, 0.1], rope), wind(0, [x, 0.975, 0.3], turns ? { turns } : {})], [rest(9000)]];
+  return world(
+    [man(1, [0, 0, 0]), man(2, [-1.4, 0, 0.5], { skill }), man(3, [1.4, 0, 0.5], { skill })],
+    [{ kind: '기둥', at: { p: [-1, 0, 0.36] } }, { kind: '기둥', at: { p: [1, 0, 0.36] } }, { kind: '장대', at: { p: [0, 0, 0.5] } }, { kind: rope, at: { p: [-1.3, 0, 0.1] } }, { kind: rope, at: { p: [1.3, 0, 0.1] } }],
+    { 1: [[grip([0, 0, 0.5], '장대'), rest(hold), drop(0), ...(load ? [rest(2), force({ p: [0, 0.935, 0.3], like: '장대', at: [0, 0.98, 0.3] }, [0, -1, 0], load, 5)] : []), rest(9000)]], 2: tie(-1), 3: tie(1) },
+    { more },
+  );
+};
+test('설계 3: 묶은 만큼 버틴다. 굵은 끈으로 묶은 장대는 손을 놓아도 있고, 약한 끈이면 풀려 떨어진다', () => {
+  const a = frame();
+  a.run(500);
+  ok.ok(Math.abs(at(a, '장대')[1] - 0.935) < 0.01 && one(a, '장대').at.p, JSON.stringify(one(a, '장대').at));
+  ok.equal(a.own.joins.read.all().length, 2);
+  const b = frame({ rope: '노끈' });
+  b.run(500);
+  ok.ok(at(b, '장대')[1] < 0.3, at(b, '장대').join());
+  ok.equal(b.own.joins.read.all().length, 0);
+  ok.ok(all(b, '노끈').every((o) => o.marks?.bent && o.at.p), '풀린 끈에는 감긴 자국이 있다');
+});
+test('버그 14: 서투르게 감은 매듭은 적게 감으면 풀리고 많이 감으면 버틴다', () => {
+  /* 장대를 어른이 내리누른다 */ const run = (turns) => {
+    const w = frame({ turns, load: 0.6, hold: 300 });
+    w.run(330);
+    return at(w, '장대')[1];
+  };
+  ok.ok(run(1) < 0.5, '' + run(1));
+  ok.ok(run(3.4) > 0.9, '' + run(3.4));
+});
+test('감다 말면 감은 데까지 남고, 다른 사람이 풀면 감았던 그 끈이 손에 온다(버그 6). 저장해 이어도 같다', () => {
+  const F = [{ kind: '장대', at: { p: [0, 0, 0.5] } }, { kind: '장대', at: { p: [0, 0.08, 0.5], q: [0, 0.7071, 0, 0.7071] } }, { kind: '노끈', at: { p: [0.4, 0, 0.1] } }, { kind: '끈', at: { p: [-0.4, 0, 0.1] } }],
+    plans = { 1: [[grip([0.4, 0, 0.1], '노끈'), wind(0, [0, 0.08, 0.5], {}, { for: 100 }), rest(9000)]], 2: [[rest(200), grip([0, 0, 0.5], '장대'), rest(2)], [peel({ p: [0, 0.08, 0.5], like: '노끈' }), rest(9000)]] },
+    make = (saved) => world([man(1, [0, 0, 0]), man(2, [0, 0, 1], { dir: [0, -1] })], F, plans, { more, saved });
+  const w = make();
+  w.run(150);
+  const j = w.own.joins.read.all()[0];
+  ok.ok(j.by.turns > 1 && j.by.turns < 3 && one(w, '노끈').at.hung !== undefined, JSON.stringify(j));
+  const b = make(w.save());
+  for (const x of [w, b]) x.run(400);
+  ok.equal(JSON.stringify(b.save().own), JSON.stringify(w.save().own));
+  ok.ok(felt(w, 2).some((f) => f.what === 'stuck'), '매인 것은 들리지 않는다');
+  ok.deepEqual(w.show('노끈')[0][1].hand, [2]);
+  ok.ok(w.show('끈')[0][1].p, '다른 끈은 그대로다');
+  ok.equal(w.own.joins.read.all().length, 0);
+});
+test('무른 것만 붙는다. 젖은 흙은 기둥에 붙고 마른 흙은 도로 손에 있다. 붙은 것은 연장으로 뗀다', () => {
+  for (const wet of [1, 0]) {
+    const w = world([man(1, [0, 0, 0])], [{ kind: '기둥', at: { p: [0, 0, 0.5] } }, { kind: '진흙', n: 0.4, at: { p: [0.4, 0, 0.1] } }, { kind: '망치', at: { p: [-0.4, 0, 0.1] } }], { 1: [[grip([0.4, 0, 0.1], '진흙', 0.4), stick(0, [0, 0.9, 0.42]), rest(20), grip([-0.4, 0, 0.1], '망치'), peel({ p: [0, 0.9, 0.42], like: '진흙' }), rest(9)], [rest(9000)]] }, { more });
+    w.own.things.do.turn(one(w, '진흙').k, { wet });
+    w.run(15);
+    if (!wet) {
+      ok.ok(one(w, '진흙').at.hand && felt(w, 1).some((f) => f.what === 'loose'));
+      continue;
+    }
+    ok.ok(Math.abs(at(w, '진흙')[1] - 0.9) < 0.01 && w.own.joins.read.all().length === 1);
+    w.run(40);
+    ok.ok(at(w, '진흙')[1] < 0.05 && !w.own.joins.read.all().length, at(w, '진흙').join());
+  }
+});
+// 마른 골짜기에 걸친 널
+const N = 32,
+  gap = { y: Array.from({ length: N * N }, (_, i) => (Math.abs(((i % N) + 0.5) * 0.5 - 8) < 1 ? -160 : 0)) },
+  board = (th) => ({ ...more, kinds: { ...more.kinds, 다리널: { mat: '나무', parts: [{ block: [0, th, 0], h: [1.5, th, 0.35] }] } } });
+const cross = (th, x = {}, prop) => {
+  const w = world([man(1, [-3, 0, 0], x)], [{ kind: '다리널', at: { p: [0, 0, 0] } }, ...(prop ? [{ kind: '말뚝', at: { p: [0, -1.2, 0] } }] : [])], { 1: [[go([3, 0, 0])], [rest(9000)]] }, { more: board(th), ground: gap });
+  w.run(12);
+  return w;
+};
+test('설계 3: 걸친 널은 이름 없이 다리다. 얇으면 어른이 지날 때 부러져 함께 떨어지고, 아이는 지나간다. 가운데를 받치면 어른도 지난다', () => {
+  const thick = cross(0.03);
+  ok.ok(Math.abs(thick.at(1)[0] - 3) < 0.05 && all(thick, '다리널').length === 1);
+  const thin = cross(0.004);
+  ok.ok(all(thin, '다리널').length > 1 && thin.at(1)[1] < -1 && thin.own.bodies.read.of(thin.k(1)).wounds.leg > 0, JSON.stringify(thin.at(1)));
+  ok.ok(felt(thin, 1).some((f) => f.what === 'hit'));
+  const kid = cross(0.004, { tall: 1.1, kg: 18, strong: 3, age: 6 });
+  ok.ok(kid.at(1)[0] > 2.5 && all(kid, '다리널').length === 1, kid.at(1).join());
+  const prop = cross(0.004, {}, 1);
+  ok.ok(prop.at(1)[0] > 2.5 && all(prop, '다리널').length === 1, prop.at(1).join());
+});
+test('받치던 것을 빼면 그 위의 것이 떨어진다. 넓게 받친 것은 하나가 빠져도 서 있다', () => {
+  const pull = (X) => {
+    const w = world([man(1, [X[0], 0, -0.6])], [...X.map((x) => ({ kind: '받침', at: { p: [x, 0, 0] } })), { kind: '널', at: { p: [0, 0.4, 0] } }, { kind: '잔', at: { p: [0.9, 0.46, 0] } }], { 1: [[{ act: { do: 'join', how: 'grip', what: { p: [X[0], 0, 0], like: '받침', at: [X[0], 0.2, -0.2] }, n: 1 } }, go([X[0], 0, -3])]] }, { more });
+    w.run(10);
+    ok.ok(quiet(w));
+    return [at(w, '널')[1], at(w, '잔')[1]];
+  };
+  const two = pull([-1, 1]);
+  ok.ok(two[0] < 0.35, two.join());
+  const three = pull([-1.2, -0.4, 1]);
+  ok.ok(Math.abs(three[0] - 0.4) < 0.02 && three[1] > 0.4, three.join());
+});
+test('13-12 · 버그 13: 누운 몸 위의 들보는 아무도 들지 않으면 그대로 있다. 혼자는 못 일어나고, 남이 치우면 일어난다', () => {
+  const under = (kind, r, help) => {
+    const w = world([man(1, [0, 0, 0]), man(2, [-1.6, 0, 1.1], { dir: [0, -1], strong: 24 }), man(3, [1.6, 0, 1.1], { dir: [0, -1], strong: 24 })], [{ kind, at: { p: [0, 0, 2.5] } }], { 1: [[pose('lie', [0, 0, 0], [0, 1]), rest(10), pose('stand'), rest(1)], [rest(60), pose('stand')], [rest(9000)]], ...(help ? Object.fromEntries([2, 3].map((k) => [k, [[rest(30), { act: { do: 'join', how: 'grip', what: { p: [0, 0.28, 0.3], like: kind, at: [k === 2 ? -1.6 : 1.6, 0.28 + 2 * r, 0.3] }, n: 1 }, till: { give: 1 }, for: 20 }, go([k === 2 ? -1.6 : 1.6, 0, 3]), rest(9000)]]])) : {}) }, { more });
+    w.run(5);
+    move(w, kind, [0, 0.2805, 0.3]);
+    w.run(20);
+    return w;
+  };
+  const a = under('들보', 0.12);
+  ok.ok(Math.abs(at(a, '들보')[1] - 0.28) < 0.01 && one(a, '들보').at.p, JSON.stringify(one(a, '들보').at));
+  ok.equal(a.T.pose(a.k(1)), 'lie');
+  ok.ok(felt(a, 1).some((f) => f.what === 'press' && f.n > 90));
+  a.run(3600);
+  ok.ok(Math.abs(at(a, '들보')[1] - 0.28) < 0.01 && a.T.pose(a.k(1)) === 'lie');
+  const b = under('들보', 0.12, 1);
+  b.run(70);
+  ok.equal(b.T.pose(b.k(1)), 'stand', JSON.stringify([one(b, '들보').at, felt(b, 2)]));
+  /* 짝: 가벼운 것이면 제가 밀치고 일어난다 */ const c = under('장대', 0.04);
+  ok.equal(c.T.pose(c.k(1)), 'stand');
+  ok.ok(at(c, '장대')[1] < 0.1);
+});
+test('세워 둔 발은 센 바람에 넘어가고, 여린 바람에는 선다. 벽 뒤에 있으면 센 바람에도 선다', () => {
+  const blow = (v, lee) => {
+    const w = world([man(1, [5, 0, 5])], [{ kind: '발', at: { p: [0, 0.6, 0] } }, ...(lee ? [{ kind: '돌담', at: { p: [0, 0, -1.5] } }] : [])], {}, { more: { ...more, kinds: { ...more.kinds, 발: { mat: '나무', parts: [{ block: [0, 0.4, 0], h: [0.9, 1, 0.05] }], fill: 0.1 }, 돌담: { mat: '돌', parts: [{ block: [0, 1.2, 0], h: [2, 1.2, 0.5] }] } } } });
+    w.own.sky.do.turn({ wind: v, dir: [0, 1] });
+    w.run(200);
+    /* 땅 끝까지 굴러갔으면 없다 */ return one(w, '발') ? w.T.at(one(w, '발').k, 0).q : [1, 0, 0, 0];
+  };
+  const up = (q) => Math.abs(q[0]) + Math.abs(q[2]) < 0.05;
+  ok.ok(!up(blow(16)), blow(16).join());
+  ok.ok(up(blow(3)));
+  ok.ok(up(blow(16, 1)));
+});
+test('13-6 흐르는 물은 걸친 통나무를 민다. 느리면 그대로 있고 빠르면 떠내려간다(물이 흐르는 빠르기는 물 묶음이 넣는다)', () => {
+  const w = world([man(1, [5, 0, 5])], [{ kind: '서까래', at: { p: [0, 0, 0] } }], {}, { more, ground: { water: Array(N * N).fill(30), wet: Array(N * N).fill('물') } }),
+    k = one(w, '서까래').k,
+    F = (v) => currentsOf({ things: w.T, ground: w.own.ground.read, sky: w.own.sky.read, hold: { boxes: (i) => w.T.boxes(i, 0).map((b, n) => ({ ...b, i: n, round: true })) }, clear: () => true, stream: () => [0, v], kinds: more.kinds })(k),
+    stays = (v) => {
+      const f = w.bench.from.frame([k], { push: F(v).map(([p, x]) => [k, p, [x[0], 0, x[2]]]) }),
+        r = balance(f.P, f.L);
+      return !r.moves[0];
+    };
+  ok.ok(F(1)[0][1][2] > 0 && F(2)[0][1][2] > 3.9 * F(1)[0][1][2]);
+  ok.ok(stays(0.3) && !stays(2.5));
+  ok.ok(drag(w.T.boxes(k, 0)[0], { rho: 1000, v: [0, 0, 0], fill: 1 })[1] > 0, '잠긴 만큼 뜬다');
+});
+test('버그 8: 겉에 보이는 것만 온다. 몇 번 감겼는지는 오고 얼마나 단단한지는 안 온다. 땅속의 길이는 오지 않는다', () => {
+  const see = (deep, firm) => {
+    const w = world([man(1, [0, 0, 0])], [{ kind: '널', at: { p: [0, 0, 6] } }, { kind: '끈', at: { p: [0, 0, 5] } }], { 1: [[rest(9000)]] }, { more, look: 1 }),
+      S = w.bench.sub;
+    for (const [x, d] of [
+      [0.5, deep],
+      [0.6, 0],
+    ])
+      S.submit([['things.gain', { kind: '말뚝', n: 1, shape: [{ rod: [[0, -d, 0], [0, 1.2, 0]], r: 0.04 }] }, { p: [x, 0, 2] }, 'x']]);
+    const [a, b] = all(w, '말뚝').sort((p, q) => p.at.p[0] - q.at.p[0]),
+      r = one(w, '끈');
+    S.submit([['things.move', r.k, 1, r.at, { hung: a.k, on: a.k, p: [0.04, 0.6, 0] }], ['joins.tie', { a: a.k, pa: [0.04, 0.6, 0], b: b.k, pb: [-0.06, 0.6, 0], by: { k: { of: 0 }, turns: 3 }, firm }]]);
+    w.run(3);
+    const v = w.bench.sense.round(w.k(1));
+    return v.things.filter((o) => ['말뚝', '끈'].includes(o.like));
+  };
+  const a = see(0.3, 0.9);
+  ok.ok(a.some((o) => o.like === '끈' && o.look.winds === 3), JSON.stringify(a));
+  ok.ok(a.some((o) => o.shape));
+  ok.equal(JSON.stringify(see(0.9, 0.4)), JSON.stringify(a));
+  ok.ok(!JSON.stringify(a).includes('firm'));
+});
