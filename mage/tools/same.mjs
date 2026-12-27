@@ -1,5 +1,6 @@
 // 저장했다 이은 세계가 줄곧 산 세계와 똑같은가. 이은 쪽은 새로 연 창(다른 프로세스)에서 돈다. 다르면 처음 달라진 때와 그 값을 말한다
 // node tools/same.mjs <땅> <씨> <저장하는 분> <잇는 분>    YEAR=wet 이면 비가 잦은 해
+import { gate } from './pulse.mjs'; gate();
 import fs from 'fs'; import { spawnSync } from 'child_process'; import { createHash } from 'crypto'; import { fileURLToPath } from 'url';
 const [land, seed, n0, N, from] = process.argv.slice(2), src = new URL('..', import.meta.url).pathname, EV = 20; globalThis.LAND = land; if (process.env.YEAR) { const { YEARS } = await import(src + 'sky/lands/brook_years.js'); globalThis.LAND_MASK = YEARS[process.env.YEAR]; }
 const { World, unpack } = await import(src + 'sky/world.js'), plain = (s) => JSON.parse(JSON.stringify(unpack(s))), order = (v) => (Array.isArray(v) ? v.map(order) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, order(v[k])])) : v), mark = (s) => createHash('md5').update(JSON.stringify(order(plain(s)))).digest('hex');

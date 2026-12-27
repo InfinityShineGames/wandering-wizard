@@ -1,4 +1,5 @@
 // 사람들이 지은 것 하나의 기록을 뽑는다. node tools/record.mjs seed days > 기록.json . 엔진이 남긴 것만 옮긴다(까닭 글만 조각의 종류마다 사람이 적었다)
+import { gate } from './pulse.mjs'; gate();
 globalThis.LAND = 'hill'; const { World } = await import('../sky/world.js'), { PEOPLE, STUFF, JOIN } = await import('../sky/land.js'), { sentence } = await import('../sky/voice.js'), M = await import('../sky/mind.js');
 const [seed, days] = process.argv.slice(2).map(Number), W = new World(seed), saw = [], T = new Map(), rests = []; let n = 0, k = null, f = null;
 const WHY = (q) => (q.post ? '없으면 이 위에 얹힌 들보가 땅에 떨어진다' : q.big ? '없으면 서까래를 걸 데가 없다' : q.slope ? '없으면 덮은 억새가 방 안으로 꺼진다' : q.sheet ? '없으면 이 자리로 비가 바로 떨어진다' : q.girt ? '없으면 두른 억새를 묶을 데가 없다' : q.leaf ? '없으면 드나드는 데로 비바람이 든다' : q.side ? '없으면 이쪽으로 비바람이 든다' : q.bed ? '없으면 맨흙에 눕는다' : ''), NAME = (q, i) => (q.post ? '기둥' : q.big ? '들보' : q.slope ? '서까래' : q.sheet ? '덮은 억새' : q.girt ? '가로대' : q.leaf ? '문짝' : q.side ? '두른 억새' : '깐 억새') + ' ' + i;

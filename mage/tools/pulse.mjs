@@ -7,6 +7,8 @@
 //   node tools/pulse.mjs off "까닭"            일을 쉰다. 다시 start 하면 이어진다
 // 이 파일이 만든 기록(run/pulse.json)이 없는 데서는 아무것도 막지 않는다
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 const F = new URL('../run/pulse.json', import.meta.url),
   EVERY = 15,
   TELL = 3,
@@ -18,6 +20,8 @@ export const late = (P = read()) => {
   const L = P.reviews,
     last = L.at(-1);
   if (!last || min(last.start) > EVERY) return `${last ? Math.floor(min(last.start)) : '?'}분 동안 검토를 띄우지 않았다. 지금까지의 코드를 고정해 검토를 먼저 띄운다`;
+  /* 앞의 검토는 결과를 받아 보고까지 마쳐야 다음 것이 제 몫을 한 것이다 */ const lost = L.slice(0, -1).find((r) => !r.told);
+  if (lost) return `검토 ${lost.n}의 결과를 보고하지 않은 채 다음 검토를 띄웠다. 받아서 보고하거나, 끊겼으면 그렇다고 보고하고 told 를 적는다`;
   const mute = L.find((r) => r.back && !r.told && min(r.back) > TELL);
   return mute ? `검토 ${mute.n}의 결과가 온 지 ${Math.floor(min(mute.back))}분인데 보고하지 않았다. 먼저 보고한다` : null;
 };
@@ -28,12 +32,35 @@ export const gate = () => {
     process.exit(9);
   }
 };
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+export const main = (u) => !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(u));
+if (main(import.meta.url)) {
   const [cmd, n, x] = process.argv.slice(2),
     P = read() ?? { reviews: [] },
     r = P.reviews.find((o) => o.n === +n);
-  if (cmd === 'start') (delete P.off, P.reviews.push({ n: +n, at: x, start: Date.now() }), keep(P));
-  else if (cmd === 'back' || cmd === 'told') r ? ((r[cmd] = Date.now()), cmd === 'told' && (r.back ??= r.told), keep(P)) : (console.error('그런 검토가 없다'), process.exit(1));
+  const no = (why) => {
+      console.error(why);
+      process.exit(1);
+    },
+    git = (...a) => execFileSync('git', a, { cwd: new URL('..', F), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  if (cmd === 'start') {
+    if (+n !== (P.reviews.at(-1)?.n ?? 0) + 1) no(`다음 번호는 ${(P.reviews.at(-1)?.n ?? 0) + 1}이다`);
+    let at;
+    try {
+      at = git('rev-parse', '--short', x + '^{commit}');
+      git('merge-base', '--is-ancestor', at, 'HEAD');
+    } catch {
+      no('검토할 커밋을 적는다. 지금 가지에 있는 커밋이어야 한다');
+    }
+    delete P.off;
+    P.reviews.push({ n: +n, at, start: Date.now() });
+    keep(P);
+  } else if (cmd === 'back' || cmd === 'told') {
+    if (!r) no('그런 검토가 없다');
+    if (cmd === 'told' && !fs.existsSync(new URL(`../reports/reviews/${n}.md`, F))) no(`reports/reviews/${n}.md 에 결과를 먼저 적는다`);
+    r[cmd] = Date.now();
+    if (cmd === 'told') r.back ??= r.told;
+    keep(P);
+  }
   else if (cmd === 'off') ((P.off = n || '쉼'), keep(P));
   else if (cmd === 'check') gate();
   else if (cmd === 'wait') {
