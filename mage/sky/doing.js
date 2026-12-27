@@ -832,17 +832,20 @@ export const Doing = {
       const n = Math.min(left, Math.floor((s.v / A) * U));
       s.v -= (n * A) / U;
       s.L = (s.L ?? 0) + (n * A * 1000) / U;
-      if (F) this.shovels(F, c, n / U, e, to, s);
-      else {
+      if (F) {
+        /* 기슭으로 걷는 것은 한 짐씩이다. 한 짐이 못 되는 힘은 다음 분에 보탠다 */ const did = this.shovels(F, c, n / U, e, to);
+        s.v += (n / U - did.h) * A;
+        s.L -= ((n / U - did.h) * A * 1000);
+        if (!did.stuck && this.topOf(c) > s.til && (s.m = (s.m ?? 0) + 1) < 40) return;
+      } else {
         S.dig(c, -n);
         if (e >= 0) S.dig(e, n);
         else S.lost = (S.lost ?? 0) + n;
       }
-      if (left - n > 0 && (s.m = (s.m ?? 0) + 1) < 40) return;
+      if (!F && left - n > 0 && (s.m = (s.m ?? 0) + 1) < 40) return;
     }
     me.doing = null;
     if (F) this.run.v = (this.run.v ?? 0) + 1;
-    for (const y in s.got) if (s.got[y] > 1e-6) this.heapIn([c], y, s.got[y] / X[y].vol); // 한 짐이 못 되는 것은 도로 흘러내린다
     this.emit({ w: me.id, a: '바꿈', n: Math.round(s.L ?? 0), ok: true, dug: s.k ?? 1 });
     me.sk[WATER.key] = sk + (1 - sk) * 0.015;
     me.worked = this.t;
@@ -859,23 +862,28 @@ export const Doing = {
     for (const o of this.p) if (o && !o.sleep && !o.away) this.eye2(o);
     return true;
   },
-  // 부어 둔 것을 위에서부터 걷는다. 물길에 던지면 거기 쌓이고, 기슭에 던지면 한 짐씩 놓인다
-  shovels(F, c, h, e, to, s) {
+  // 부어 둔 것을 위에서부터 걷는다. 물길에 던지면 거기 쌓이고, 기슭에 던지면 한 짐씩 놓인다. 한 짐이 못 되는 것은 떠내지 않고 그대로 둔다
+  // 돌려주는 것: h 실제로 걷은 깊이(m), stuck 맨 위의 것이 한 짐도 안 되어 더는 못 걷나
+  shovels(F, c, h0, e, to) {
+    let h = h0,
+      stuck = false;
     while (h > 1e-9 && F.length) {
-      const o = F.at(-1),
-        d = Math.min(o[1], h),
-        vol = d * A;
-      o[1] -= d;
-      h -= d;
+      const o = F.at(-1);
+      let d = Math.min(o[1], h);
       if (e >= 0 && inBed(...to)) {
         const T = (this.run.fill[e] ??= []);
         if (T.at(-1)?.[0] === o[0]) T.at(-1)[1] += d;
         else T.push([o[0], d]);
       } else {
-        const G = (s.got ??= {}),
-          y = o[0];
-        G[y] = (G[y] ?? 0) + vol;
-        for (; G[y] >= X[y].vol - 1e-9; G[y] -= X[y].vol) {
+        const y = o[0],
+          V = X[y].vol,
+          k = Math.floor((d * A) / V + 1e-9);
+        if (k < 1) {
+          stuck = o[1] * A < V - 1e-9;
+          break;
+        }
+        d = (k * V) / A;
+        for (let i = 0; i < k; i++) {
           const b = bodyOf(y).size,
             j = this.toss(133, 9),
             p = [r3(to[0] + ((j % 3) - 1) * 0.2), r3(to[1] + (Math.floor(j / 3) - 1) * 0.2)],
@@ -885,9 +893,12 @@ export const Doing = {
           });
         }
       }
+      o[1] -= d;
+      h -= d;
       if (o[1] < 1e-6) F.pop();
     }
     if (!F.length) delete this.run.fill[c];
+    return { h: h0 - h, stuck: stuck || !F.length };
   },
   // 고인 물을 손으로 쓸어 보낸다
   wipes(me, s) {
@@ -896,6 +907,7 @@ export const Doing = {
       c = cellAt(x, z),
       e = cellAt(x + s.dir[0], z + s.dir[2]);
     if (!S || c < 0 || e < 0 || sq(x - me.x) + sq(z - me.z) > 4) return false;
+    /* 벽 너머로는 못 쓸어 보낸다 */ if (this.split(x, z, ...midAt(e))) return false;
     this.begins(me, s, { a: '힘', on: s.on, dir: s.dir }, [x, 0.05, z], s.n - (s.spent ?? 0), {
       a: '힘',
       with: null,

@@ -179,3 +179,79 @@ test('6차: 지붕이 새는 것은 보이는 사람만 안다', () => {
   ok.ok(!got.includes(2) && !got.includes(3), got + '');
   ok.ok(got.includes(1), got + '');
 });
+test('7차: 줄 것이 없어진 것을 들은 사람은 더 기다리지 않는다', () => {
+  const W = stage(10, [1, 3]),
+    a = at(W, 1, ...EMPTY),
+    b = at(W, 3, EMPTY[0] + 1, EMPTY[1]);
+  a.wait = { t: W.t, c: {}, w: 3 };
+  W.acts(b, a, { give: { x: '마', n: 99, to: 1 } });
+  ok.equal(a.wait.done, false);
+  a.wait = { t: W.t, c: {}, w: 2 };
+  W.acts(b, a, { give: { x: '마', n: 99, to: 1 } });
+  ok.equal(a.wait.done, undefined, '다른 사람을 기다리는 것은 그대로다');
+});
+test('7차: 도막은 어디에 있든 저장하고 이으면 다시 안다', async () => {
+  const { recut } = await import('../sky/stuff.js'),
+    { STUFF } = LAND,
+    b = Object.keys(STUFF).find((x) => STUFF[x].mat && bodyOf(x)?.form === 'log' && !x.includes('~'));
+  delete STUFF[b + '~137'];
+  recut(JSON.stringify({ loads: [{ x: b + '~137' }], p: [{ mem: { pic: { k: { parts: [{ x: b + '~61' }] } } } }] }));
+  ok.ok(STUFF[b + '~137'].w > 0 && STUFF[b + '~61'].w > 0);
+});
+test('7차: 물길에 부은 것을 걷다가 그만두어도 하나도 없어지지 않는다', () => {
+  const x = Object.keys(S).find((k) => S[k].vol && k === '돌'),
+    all = (W) => W.volume() / S[x].vol + count(W, x) + Object.values(W.p).reduce((n, q) => n + (q ? (q.hand[x] ?? []).reduce((m, l) => m + l.n, 0) : 0), 0);
+  for (const cut of [2, 3, 5, 6]) {
+    const W = stage(10, [1]),
+      m = D.mid(2),
+      e = D.half(2),
+      p = [m - e + 0.3, 2],
+      q = at(W, 1, m - e - 0.5, 2);
+    W.running();
+    W.heapIn([cellAt(...p)], x, 4);
+    const n = all(W);
+    W.set(q, { why: '불편', v: 99, s: [{ a: '힘', with: null, on: { xz: p }, dir: [-0.9, 0.3, 0], size: 1, til: -9e9 }] });
+    for (let i = 0; i < cut; i++) {
+      Object.assign(q.g, { 허기: 5, 목마름: 5, 피로: 5 });
+      W.step();
+    }
+    W.stop(q);
+    ok.ok(Math.abs(all(W) - n) < 1e-6, `${cut}분 ${n} → ${all(W)}`);
+  }
+});
+test('7차: 그릇에 든 물은 집어도 그릇에 있고, 놓으면 그 자리에 쏟아진다', async () => {
+  const { holdsOf } = await import('../sky/stuff.js'),
+    x = Object.keys(S).find((k) => holdsOf(k) >= 5),
+    W = stage(10, [1]),
+    q = at(W, 1, ...EMPTY),
+    ref = W.nearRef(...EMPTY);
+  for (const r in W.store) delete W.store[r][x];
+  lay(W, ref, x, 1, [EMPTY[0], W.soilY(...EMPTY), EMPTY[1]]).fill = 4;
+  const [l] = W.take(ref, x, 1);
+  ok.equal(l.fill, 4);
+  W.put('p1', x, [l]);
+  const c = cellAt(q.x, q.z),
+    w = W.sea.W[c];
+  W.take('p1', x, 1);
+  ok.ok(W.sea.W[c] > w);
+});
+test('7차: 벽 너머로는 물을 쓸어 보내지 못한다', () => {
+  const W = stage(10, [1]),
+    q = home(W, 1),
+    H = LAND.HOMES[q.home];
+  let hit = null;
+  for (let u = -4; u <= 4 && !hit; u += 0.25) for (let v = -4; v <= 4; v += 0.25) if (W.split(H.x + u, H.z + v, H.x + u + 1, H.z + v)) hit = [H.x + u, H.z + v];
+  ok.ok(hit, '벽이 있다');
+  [q.x, q.z] = hit;
+  ok.equal(W.wipes(q, { a: '힘', on: { wet: hit }, dir: [1, 0, 0], size: 1, n: 3 }), false);
+});
+test('7차: 반 개가 상하면 반 개만 상한 것이 된다', () => {
+  const W = stage(10, [1]),
+    x = Object.keys(S).find((k) => S[k].rot && S[k].h && S[k].to === undefined),
+    ref = 'h1';
+  for (const r in W.store) for (const k in W.store[r]) if (S[k]?.rot || k === LAND.SPOIL) delete W.store[r][k];
+  W.put(ref, x, Array.from({ length: 60 }, () => ({ n: 0.5, made: [] })));
+  W.pick = () => 0;
+  W.dawnless();
+  ok.ok(Math.abs(count(W, x) + count(W, LAND.SPOIL) - 30) < 1e-6, count(W, x) + ' + ' + count(W, LAND.SPOIL));
+});

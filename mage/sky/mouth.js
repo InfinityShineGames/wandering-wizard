@@ -42,7 +42,7 @@ export const Mouth = {
         if (n >= 1) f.give = { ...f.give, n };
         else delete f.give;
       }
-      me.wait = { t: this.t, c: f, w: s.to };
+      me.wait = { t: this.t, c: f, w: q.id };
       this.say(me, { to: q.id, c: { ...s.c, w: me.id, want: f } });
       return true;
     }
@@ -95,7 +95,7 @@ export const Mouth = {
       s.did.told = true;
       me.mem.guilt *= 0.3;
     }
-    if (f?.s && f.w === undefined && f.of === undefined) me.mem.askedRain = this.t;
+    /* 비를 빌었을 때만 비를 기다린다 */ if (f?.s === '비' && f.w === undefined && f.of === undefined) me.mem.askedRain = this.t;
     if (s.thank) me.mem.askedRain = -1e9;
     me.g.신심 = Math.max(0, me.g.신심 - (holy ? 29 : 12));
     me.g.외로움 = Math.max(0, me.g.외로움 - 3);

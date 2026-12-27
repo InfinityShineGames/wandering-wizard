@@ -1,6 +1,6 @@
 // 막힌 길과 막힌 하늘. 하려던 일이 무엇에 막혔는지를 기억하고, 거기 무엇이 있어야 하는지를 제 머릿속에 그리고, 그림대로 하나씩 놓는다
 // 그림은 사람의 기억에만 있다. 세계에는 실제로 놓인 조각만 있고, 남의 그림은 말로 들어야 안다. 다리도 비가림도 둑도 모른다
-import { JOIN, STUFF as X, GROUND, SPOTS, HOMES, FUEL } from './land.js';
+import { JOIN, STUFF as X, GROUND, SPOTS, HOMES, FUEL, SPOIL } from './land.js';
 import { foot, cover, rim, nook } from './hold.js';
 import { STREAM as D, LV, inBed } from './stream.js';
 import { axis3 } from './body3.js';
@@ -1341,10 +1341,12 @@ export const Span = {
       L = [],
       to = f.ref ?? this.nearRef(c[0], c[1]),
       live = f.solid !== undefined;
-    let cord = 0;
+    let cord = 0,
+      torn = 0;
     for (const i of [...down].sort((a, b) => b - a)) {
       const q = P[i],
         o = flatOf(q);
+      /* 감은 끈 가운데 하나는 끊어진다 */ if (!q.ash && q.ties > 0) torn++;
       if (q.ash) {
         this.unlink(P, i);
         continue;
@@ -1407,7 +1409,15 @@ export const Span = {
       this.unlink(P, i);
     }
     for (const r of P) r.on = r.rests.filter((j) => j >= 0);
-    if (cord && f.z === undefined) this.put(to, JOIN.cord.x, [{ n: cord, made: [], day: this.t }], { how: '무너짐' });
+    /* 풀린 끈과 끊어진 끈도 떨어진 데에 있다. 물 위였으면 물이 가져간다 */ for (const [x, n] of [
+      [JOIN.cord.x, cord],
+      [SPOIL, torn],
+    ])
+      if (n > 0) {
+        const l = { n, made: [], day: this.t, k: ++this.uid, h: [[this.t, '무너짐', to, 0]] };
+        if (f.z !== undefined && this.wetAt(c[0], c[1]) > 0.1) this.sunk3(x, l, c[0], c[1]);
+        else this.put(to, x, [l], { how: '무너짐' });
+      }
     f.done = 0;
     f.proof = undefined;
     f.fell = { t: this.t, how: bad.how };

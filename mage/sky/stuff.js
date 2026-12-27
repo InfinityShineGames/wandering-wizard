@@ -124,15 +124,9 @@ export function bit(x, half) {
   if (K) RODS()[k] = { ...K, x: k, half: h / 100, heavy: X[k].w > 12 ? 1 : undefined };
   return k;
 }
-// 이어 하는 세계에 있는 도막을 다시 익힌다
-export function recut(W) {
-  const S = new Set();
-  for (const r in W.store) for (const x in W.store[r]) S.add(x);
-  for (const q of W.p) for (const x in q?.hand ?? {}) S.add(x);
-  for (const f of W.frames ?? []) for (const q of f.parts) S.add(q.x);
-  for (const o of W.run?.afloat ?? []) S.add(o.k);
-  for (const q of W.p) for (const r in q?.mem.stock ?? {}) for (const x in q.mem.stock[r]) S.add(x);
-  for (const x of S) if (x?.includes('~')) bit(x, +x.split('~')[1] / 100);
+// 이어 하는 세계에 있는 도막을 다시 익힌다. 자리든 손이든 맞든 것이든 기억 속 그림이든, 저장된 글에 이름이 나오면 다 익힌다
+export function recut(text) {
+  for (const x of new Set((text.match(/"[^"\\~]+~\d+"/g) ?? []).map((v) => v.slice(1, -1)))) if (X[x.split('~')[0]]) bit(x, +x.split('~')[1] / 100);
 }
 
 // 이것 대신 쓸 수 있는 것들. 때는 데에는 타는 것이, 덮고 꼬는 데에는 물이 겉으로 흐르는 풀이 다 된다. 몫은 같은 일을 하는 데 드는 만큼

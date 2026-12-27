@@ -413,13 +413,17 @@ export class World {
         ...(l.lit > this.t ? { lit: l.lit } : {}),
       });
       if (!out.at(-1).id) out.at(-1).id = out.at(-1).k;
+      /* 그릇에 든 물은 그릇을 따라간다. 여럿 가운데 몇만 집으면 그 몫만 */ if (l.fill > 0) {
+        const v = (l.fill * k) / l.n;
+        l.fill -= v;
+        if (l.fill < 1e-9) delete l.fill;
+        if (ref[0] === 'p') {
+          /* 손을 떠날 때는 그 자리에 쏟아진다 */ const q = this.p[num(ref)];
+          this.sea?.add(cellAt(q.x, q.z), v);
+        } else out.at(-1).fill = v;
+      }
       l.n -= k;
       n -= k;
-      /* 손에 든 그릇의 물은 손을 떠날 때 그 자리에 쏟아진다 */ if (l.fill > 0 && ref[0] === 'p') {
-        const q = this.p[num(ref)];
-        this.sea?.add(cellAt(q.x, q.z), l.fill);
-        delete l.fill;
-      }
       if (l.n <= 0) {
         if (l.P && ref[0] !== 'p') for (const q of l.P) if (q) (((this.hands ??= {})[ref] ??= {}).took ??= []).push([x, q]);
         b.splice(i, 1);
@@ -911,7 +915,11 @@ export class World {
           [a, b] = o.at,
           l = this.catcher(h, a, b);
         if (l) {
-          l.fill = (l.fill ?? 0) + n;
+          /* 받친 그릇이 차면 넘친 만큼은 바닥에 떨어진다 */ const x = Object.keys(this.store[h]).find((k) => this.store[h][k].includes(l)),
+            room = Math.max(0, holdsOf(x) * l.n - (l.fill ?? 0)),
+            in1 = Math.min(room, n);
+          l.fill = (l.fill ?? 0) + in1;
+          if (n > in1) this.sea?.add(cellAt(a, b), n - in1);
           continue;
         }
         this.sea?.add(cellAt(a, b), n);
@@ -1283,7 +1291,7 @@ export class World {
             bad = [];
           for (const l of S[r][x]) {
             let k = 0;
-            for (let i = 0; i < l.n; i++) if (this.pick(100, 13, i) < X[x].rot * 0.5) k++;
+            /* 반 개가 상하면 반 개만 상한 것이 된다 */ for (let i = 0; i < l.n; i++) if (this.pick(100, 13, i) < X[x].rot * 0.5) k += Math.min(1, l.n - i);
             l.n -= k;
             if (k && into && !wild)
               bad.push({
@@ -2964,6 +2972,7 @@ export class World {
     return pack({ ...o, ...(sea ? { sea: sea.pack() } : {}), base: this.base + log.length });
   }
   static load(str) {
+    recut(str);
     const w = Object.create(World.prototype);
     Object.assign(w, unpack(str));
     if (w.sea) w.sea = Pool.from(w.sea);
@@ -2977,7 +2986,6 @@ export class World {
     w.log = [];
     w.trail = {};
     w.shown = [];
-    recut(w);
     return w;
   }
   // 오래된 기록을 앞에서 덜어 낸다(번호는 그대로 이어진다)
