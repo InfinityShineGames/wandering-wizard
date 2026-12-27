@@ -10,7 +10,7 @@ const HOUR = 3600,
   FAR = 6;
 // 하루의 어느 때, 어떤 하늘
 const SKIES = { 낮: [null, 11], 비: ['비', 11], 밤: [null, 1] };
-export const make = (land) => {
+export const make = (land, only) => {
   const { known: K, truth: B } = load(land),
     size = (n) => {
       const k = K.kinds[n];
@@ -21,9 +21,9 @@ export const make = (land) => {
   // 같은 재질과 비슷한 크기(두 배마다)와 속이 비었나로 묶고, 묶음마다 하나로 겪는다
   const groups = () => {
     const G = new Map();
-    for (const n of Object.keys(K.kinds)) {
+    for (const n of only ?? Object.keys(K.kinds)) {
       const k = K.kinds[n],
-        key = [k.mat, k.flows ? 'f' : Math.round(Math.log2(Math.max(0.02, size(n).r))), k.holds ? 'o' : ''].join(' ');
+        key = [k.mat, k.flows ? 'f' : Math.round(Math.log2(Math.max(0.02, size(n).r))), k.holds ? 'o' : '', ...(k.see ?? [])].join(' ');
       (G.get(key) ?? G.set(key, []).get(key)).push(n);
     }
     return [...G].map(([key, L]) => ({ key, like: L[0], all: L }));
@@ -117,7 +117,20 @@ export const make = (land) => {
     }
     return L;
   };
-  return { K, B, size, groups, trial, tell };
+  // 손으로 되나: 쥐어 보고, 흐르는 것이면 속 빈 것에 떠 본다. { got 손에 든 것, kept 그릇에 남은 몫, later 반 시간 뒤 }
+  const hand = (a, b) => {
+    const F = [{ kind: a.like, ...(a.n ? { n: a.n } : {}), at: { p: [0.5, 0, 0] } }, ...(b ? [{ kind: b.like, at: { p: [-0.5, 0, 0] } }] : [])],
+      like = a.like,
+      w = world([man(1, [0, 0, 0], { dir: [1, 0], body: { gut: 0 } })], F, { 1: [b ? [{ act: { do: 'join', how: 'lay', what: { p: [0.5, 0.02, 0], like }, to: { in: { p: [-0.5, size(b.like).h * 0.5, 0], like: b.like } } }, for: 60 }, rest(1e7)] : [{ act: { do: 'join', how: 'grip', what: { p: [0.5, size(a.like).h * 0.5, 0], like }, n: 1 }, for: 30 }, rest(1e7)]] }, { ground: ground(), more: wild(null, { kinds: K.kinds, truth: B.kinds, top: { start: 11 * HOUR } }) }),
+      T = w.bench.own.things.read,
+      inn = () => (b ? T.in(T.all().find((o) => o.kind === b.like).k).reduce((s, o) => s + (o.kind === like ? o.n : 0), 0) : 0);
+    w.run(60);
+    const h = w.bench.sense.near(w.k(1)).self,
+      now = inn();
+    if (b) w.run(1800);
+    return b ? { kept: Math.round((now / (a.n ?? 1)) * 100) / 100, later: now ? Math.round((inn() / now) * 100) / 100 : 0 } : { got: h.hands.length ? 1 : 0 };
+  };
+  return { K, B, size, groups, trial, tell, hand };
 };
 // 겪을 모습들: 비를 맞혀 보고, 불가에 두어 보아 정말 그렇게 되는 것만 그 모습으로도 겪는다
 export const states = (R) => {
@@ -140,37 +153,66 @@ export const states = (R) => {
   }
   return out;
 };
-const PUTS = [{ gap: 0 }, { gap: 0.5 }, { gap: 1 }, { gap: 2.4 }, { over: 1 }];
+const PUTS = [{ gap: 0 }, { gap: 0.5 }, { gap: 1 }, { gap: 2.4 }, { over: 1 }],
+  /* 몸에 댈 때: 곁에 앉기 · 그 위에 눕기 · 덮고 눕기 */ BODY = { hunger: 50, thirst: 50, tired: 50, sleepy: 60, cold: 40 };
 if (process.argv[1]?.endsWith('raise.mjs')) {
   const land = process.argv[2] ?? 'brook',
     [part, all] = (process.argv[3] ?? '0/1').split('/').map(Number),
-    R = make(land),
+    only = process.argv[4]?.split(','),
+    R = make(land, only),
     S = states(R),
-    out = [],
-    t0 = Date.now();
+    things = [],
+    body = [],
+    hands = [],
+    t0 = Date.now(),
+    mine = (i) => i % all === part;
   console.error(S.length, '모습');
   const alone = new Map(),
-    base = (a, sky, sec) => {
-      const k = JSON.stringify([a, sky, sec]);
-      return alone.get(k) ?? alone.set(k, R.trial({ a, sky, sec })).get(k);
+    base = (o, sec) => {
+      const k = JSON.stringify([o, sec]);
+      return alone.get(k) ?? alone.set(k, R.trial({ ...o, sec })).get(k);
     };
+  // 처음 모습. 마음은 이것에 가장 닮은 것을 찾는다
+  const look = S.map((a) => ({ ...base({ a, sky: '낮' }, HOUR)[0][1], g: a.g, like: a.like }));
   S.forEach((a, i) => {
-    if (i % all !== part) return;
+    if (!mine(i)) return;
     for (const sky of ['낮', '비']) {
-      const l = R.tell(sky === '낮' ? null : base(a, '낮', 2 * HOUR), base(a, sky, 2 * HOUR), 2 * HOUR);
-      if (l.length) out.push({ a: [a.g, a.as], sky, l });
+      const l = R.tell(sky === '낮' ? null : base({ a, sky: '낮' }, 2 * HOUR), base({ a, sky }, 2 * HOUR), 2 * HOUR);
+      if (l.length) things.push({ a: i, sky, l });
     }
-    for (const b of S)
+    S.forEach((b, j) => {
       for (const put of PUTS) {
         if (put.over && R.K.kinds[a.like].flows) continue;
-        const near = R.trial({ a, b, put, sec: HOUR }),
-          l = R.tell(base(a, '낮', HOUR), near, HOUR);
-        if (l.length) out.push({ a: [a.g, a.as], b: [b.g, b.as, ...(b.n ? [b.n] : [])], put, l });
+        const l = R.tell(base({ a, sky: '낮' }, HOUR), R.trial({ a, b, put, sec: HOUR }), HOUR);
+        if (l.length) things.push({ a: i, b: j, put, l });
       }
-    if (i % 8 === part) console.error(i, a.g, a.as, out.length, Math.round((Date.now() - t0) / 1000) + '초');
+      if (R.K.kinds[a.like].flows && !R.K.kinds[b.like].flows) {
+        const h = R.hand(a, b);
+        if (h.kept > 0) hands.push({ a: i, in: j, ...h });
+      }
+    });
+    hands.push({ a: i, ...R.hand(a) });
+    // 내 몸에 대 본다. 삼키기 · 곁에 앉기 · 그 위에 눕기 · 덮고 눕기
+    const me = { like: 'me', body: BODY },
+      put = (o, x, sec) => {
+        const l = R.tell(base({ a: me, pose: o.pose, sky: o.sky }, sec), R.trial({ a: me, b: a, ...o, sec }), sec);
+        if (l.length) body.push({ b: i, ...x, l });
+      },
+      hot = 0.02,
+      flows = R.K.kinds[a.like].flows,
+      p = [R.size(a.like).r + 0.3, hot, 0];
+    put({ pose: 'stand', sky: '낮', put: { gap: 0.1 }, does: flows ? [{ act: { do: 'gulp', what: { p, like: a.like }, n: 0.5 } }] : [{ act: { do: 'join', how: 'grip', what: { p, like: a.like }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: a.like }, n: 1 } }] }, { do: 'gulp', n: flows ? 0.5 : 1 }, 4 * HOUR);
+    for (const gap of [0.6, 1.2, 2.4]) put({ pose: 'sit', sky: '밤', put: { gap } }, { gap }, HOUR);
+    if (!flows) {
+      put({ pose: 'lie', sky: '밤', put: { under: 1 } }, { under: 1 }, 4 * HOUR);
+      put({ pose: 'lie', sky: '밤', put: { over: 1 } }, { over: 1 }, 4 * HOUR);
+    }
+    console.error(i, a.g, a.as, things.length, body.length, Math.round((Date.now() - t0) / 1000) + '초');
   });
+  /* 아무것도 없을 때의 몸 */ if (part === 0)
+    for (const pose of ['stand', 'sit', 'lie']) for (const sky of ['낮', '밤', '비']) body.push({ pose, sky, l: R.tell(null, R.trial({ a: { like: 'me', body: BODY }, pose, sky, sec: 2 * HOUR }), 2 * HOUR) });
   const fs = await import('node:fs');
   fs.mkdirSync(new URL('../run/raise/', import.meta.url), { recursive: true });
-  fs.writeFileSync(new URL(`../run/raise/${land}-${part}.json`, import.meta.url), JSON.stringify(out));
-  console.log(out.length, '줄', Math.round((Date.now() - t0) / 1000) + '초');
+  fs.writeFileSync(new URL(`../run/raise/${land}${only ? '-toy' : ''}-${part}.json`, import.meta.url), JSON.stringify({ look, things, body, hands }));
+  console.log(things.length, body.length, hands.length, '줄', Math.round((Date.now() - t0) / 1000) + '초');
 }
