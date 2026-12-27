@@ -1,27 +1,27 @@
 // 눈길. 눈에서 그 점까지 막는 것이 있나, 이 거리와 밝기에서 그만한 것이 보이나
 // 보는 쪽(지각의 법칙)과 「보였어야 하는데 안 보였나」를 세는 쪽(마음)이 이 식 하나를 함께 쓴다
-// 막는 것 하나는 { c 가운데, h 반 크기 셋, u v w 세 축 }. 누구의 무엇인지 모른다
+// 막는 것 하나는 shape.js 의 상자다. 누구의 무엇인지 모른다
 const sq = (x) => x * x,
   dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const CELL = 2;
-export const boxOf = (c, h, q = [0, 0, 0, 1]) => {
-  const [x, y, z, w] = q,
-    u = [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)],
-    v = [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)],
-    n = [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)],
-    e = [0, 1, 2].map((i) => Math.abs(u[i]) * h[0] + Math.abs(v[i]) * h[1] + Math.abs(n[i]) * h[2]);
-  return { c, h, u, v, w: n, e };
+const each = (b, f) => {
+  for (let i = Math.floor((b.c[0] - b.e[0]) / CELL); i <= Math.floor((b.c[0] + b.e[0]) / CELL); i++) for (let j = Math.floor((b.c[2] - b.e[2]) / CELL); j <= Math.floor((b.c[2] + b.e[2]) / CELL); j++) f(i * 4096 + j);
 };
 // 2m 칸마다 거기 걸친 것들. 눈길이 지나는 칸만 본다
+export const put = (G, b) =>
+  each(b, (k) => {
+    if (G.has(k)) G.get(k).push(b);
+    else G.set(k, [b]);
+  });
+export const take = (G, b) =>
+  each(b, (k) => {
+    const L = G.get(k),
+      i = L ? L.indexOf(b) : -1;
+    if (i >= 0) L.splice(i, 1);
+  });
 export const index = (L) => {
   const G = new Map();
-  for (const b of L)
-    for (let i = Math.floor((b.c[0] - b.e[0]) / CELL); i <= Math.floor((b.c[0] + b.e[0]) / CELL); i++)
-      for (let j = Math.floor((b.c[2] - b.e[2]) / CELL); j <= Math.floor((b.c[2] + b.e[2]) / CELL); j++) {
-        const k = i * 4096 + j;
-        if (G.has(k)) G.get(k).push(b);
-        else G.set(k, [b]);
-      }
+  for (const b of L) put(G, b);
   return G;
 };
 // 선분이 이 상자를 지나나. 지나면 처음 닿는 몫(0 ~ 1), 아니면 2

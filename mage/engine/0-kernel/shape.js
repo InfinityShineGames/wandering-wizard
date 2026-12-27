@@ -59,8 +59,8 @@ export const bounds = (L) => {
     }
   return { lo, hi };
 };
-// 이 점 (x, z)에서 이 상자의 윗면 높이. 지나지 않으면 null
-export const topAt = (b, x, z) => {
+// 이 점 (x, z)을 지나는 곧은 줄이 이 상자 안에 드는 높이 [아래, 위]. 지나지 않으면 null
+export const spanAt = (b, x, z) => {
   if (abs(x - b.c[0]) > b.e[0] || abs(z - b.c[2]) > b.e[2]) return null;
   const o = [x - b.c[0], 0, z - b.c[2]];
   let t0 = -1e9,
@@ -82,7 +82,13 @@ export const topAt = (b, x, z) => {
     t1 = Math.min(t1, Math.max(m, n));
     if (t0 > t1) return null;
   }
-  return b.c[1] + t1;
+  return [b.c[1] + t0, b.c[1] + t1];
+};
+export const topAt = (b, x, z) => spanAt(b, x, z)?.[1] ?? null;
+// 옆으로만 r 만큼 부푼 상자. 굵기가 r 인 몸의 가운데가 못 들어가는 데
+export const fat = (b, r) => {
+  const g = (ax) => r * sqrt(Math.max(0, 1 - ax[1] * ax[1]));
+  return box(b.c, [b.h[0] + g(b.u), b.h[1] + g(b.v), b.h[2] + g(b.w)], b.u, b.v, b.w);
 };
 // 두 상자가 가장 덜 겹친 축에서 겹친 깊이. 0보다 작으면 그만큼 떨어져 있다
 export const overlap = (a, b) => {

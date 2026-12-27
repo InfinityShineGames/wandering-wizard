@@ -1,6 +1,8 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { boxOf, index, between, bright, catches } from '../0-kernel/sight.js';
+import { index, between, bright, catches } from '../0-kernel/sight.js';
+import { boxOf as shape } from '../0-kernel/shape.js';
+const boxOf = (block, h, q) => shape({ block, h, q });
 import { chance } from '../0-kernel/rand.js';
 const wall = boxOf([0, 1.2, 0], [0.05, 1.2, 3]),
   G = index([wall]);

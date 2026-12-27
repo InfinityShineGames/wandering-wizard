@@ -41,6 +41,7 @@ export const make = ({ known, truth }) => {
     GRID = new Map(),
     ways = new Set(),
     R = { block: 0, floor: 0, place: 0 },
+    /* 길이나 눈길이나 딛는 면을 바꾼 것의 번호를 난 차례로. 나온 값을 세는 쪽이 어디까지 셌는지를 쥔다. 저장하지 않는다 */ LOG = { from: 0, L: [] },
     FORMS = new Map();
   // 생김새 하나의 상자들과 마른 무게와 크기
   const formOf = (th) => {
@@ -102,7 +103,14 @@ export const make = ({ known, truth }) => {
     const f = formOf(th);
     if (f.flows) return;
     if (f.wide > 0.3) R.block++;
-    if (f.wide > 0.12) R.floor++;
+    if (f.wide > 0.12) {
+      R.floor++;
+      LOG.L.push(th.k);
+      if (LOG.L.length > 8192) {
+        LOG.L.splice(0, 4096);
+        LOG.from += 4096;
+      }
+    }
   };
   const put = (th) => {
     const o = freeze(th);
@@ -214,6 +222,9 @@ export const make = ({ known, truth }) => {
       return n;
     },
     ways: () => [...ways],
+    // i 째 뒤로 바뀐 것들의 번호. 너무 오래됐으면 null: 처음부터 다시 센다
+    since: (i) => (i < LOG.from ? null : { ks: LOG.L.slice(i - LOG.from), to: LOG.from + LOG.L.length }),
+    end: () => LOG.from + LOG.L.length,
   };
   const doing = {
     // nk 는 나뉠 때 새로 붙는 번호. 많은 쪽이 옛 번호를 잇는다. 떠난 자리에 남은 것의 번호를 돌려준다
@@ -283,6 +294,8 @@ export const make = ({ known, truth }) => {
       R.block++;
       R.floor++;
       R.place++;
+      LOG.from += LOG.L.length + 1;
+      LOG.L = [];
     },
   };
 };
