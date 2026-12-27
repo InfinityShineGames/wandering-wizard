@@ -515,9 +515,10 @@ export const Flow = {
       N.traced = this.t;
       this.moved(me, { to: me.home, trace: 1 });
     } else {
-      /* 몇 칸 떨어진 흙은 막은 것이 아니다. 잠정 */ const F = Object.keys(this.run.fill).filter((c) => this.sees3(me, ...midAt(+c), 81));
-      if (F.length > 3) {
-        s.dam = midAt(+F[F.length >> 1])[1];
+      /* 쌓인 흙이 보이고, 그 위와 아래의 물 높이가 한 뼘 넘게 다르면 거기가 막은 데다. 잠정 */ const F = Object.keys(this.run.fill).filter((c) => this.sees3(me, ...midAt(+c), 81)),
+        z = F.length ? midAt(+F[F.length >> 1])[1] : 0;
+      if (F.length && Math.abs(this.levelAt(z - 2.5) - this.levelAt(z + 2.5)) > 0.2) {
+        s.dam = z;
         return 1;
       }
       /* 한 번에 여섯 걸음씩. 물길이 끝나도록 없으면 다른 까닭이다 */ s.dam += 6 * (this.levelAt(h.z + 6) <= this.levelAt(h.z - 6) ? 1 : -1);

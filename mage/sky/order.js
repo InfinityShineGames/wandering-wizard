@@ -17,6 +17,7 @@ const sq = (v) => v * v,
   TOSS = 1.7,
   FLING = 2.5,
   // 땅의 높이가 이만큼 안이면 된 것으로 본다(0.01mm)
+  /* 한 삽 깊이(20cm). 잠정 */ SPADE = 20000,
   EVEN = 400;
 const go = (to) => ({ a: '이동', to }),
   take = (x, n, from, o) => ({ a: '잇기', how: '쥠', x, n, from, ...o }),
@@ -468,7 +469,8 @@ export function joining(me, c, add, H) {
     if (!a || q.id === me.id || q.sleep || q.hands.length >= 2 || me.grip) continue;
     const v =
       (H.rel(q.id).like / 100) * 9 + me.t.인정 * 6 + (H.kin(q.id) ? 3 : 0) + (H.rel(q.id).kind ?? 0) * 2 - 0.09 * q.left * (1 + me.g.피로 / 60) - 1.5;
-    if (a.a === '힘' && a.on?.xz) add('정', v, [{ a: '힘', with: blade(me, H), on: a.on, dir: a.dir, size: 1, til: a.til, k: a.k }], { whom: q.id });
+    if (a.a === '힘' && a.on?.xz) add('정', v, [{ a: '힘', with: blade(me, H), on: a.on, dir: a.dir, size: 1, til: a.y - SPADE }], { whom: q.id });
+    /* 어디까지 팔 셈인지는 모른다. 한 삽씩 함께 던다 */
     else if (a.on?.q && q.left > 8) add('정', v, [{ a: '잇기', how: '쥠', x: a.on.q.x, n: 1, from: a.on }], { whom: q.id });
   }
 }

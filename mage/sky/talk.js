@@ -391,7 +391,7 @@ export function hear(me, e, c) {
   }
   if (k.will) {
     if (k.will.a === '엶' && me.aim) {
-      me.mem.pact = { day: k.will.day, by: Math.min(q, me.id) };
+      /* 먼저 말을 꺼낸 사람의 약속이다 */ me.mem.pact = { day: k.will.day, by: me.mem.pact?.by ?? q };
       me.mem.say = me.mem.say.filter((s) => !(core(s.c)?.a === '엶' && s.to === q));
     }
     if (me.wait && k.will.x === me.wait.c?.x) me.wait.t = t + 14;

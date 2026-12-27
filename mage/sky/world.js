@@ -185,6 +185,14 @@ export class World {
         this.lived(me);
       }
     for (const [a, b, v] of TIES) M.rel(this.p[a], b).like = v;
+    /* 함께 살아온 사람이 무엇을 얼마나 하는지는 어림으로 안다. 다섯 눈금. 잠정 */ for (const a of this.p)
+      for (const b of this.p)
+        if (a && b && a !== b && together(a.id, b.id))
+          (a.mem.deft ??= {})[b.id] = Object.fromEntries(
+            Object.entries(b.sk)
+              .map(([k, v]) => [k, Math.round(v * 5) / 5])
+              .filter((o) => o[1]),
+          );
     this.emit({ w: 0, a: '날', s: this.sky, water: this.water });
     this.tidy();
   }
@@ -670,7 +678,7 @@ export class World {
             left: q.doing?.left ?? 0,
             with: q.doing?.with ?? 0,
             hands: q.doing ? this.p.filter((o) => o?.doing?.with === q.id).map((o) => o.id) : [],
-            act: q.doing && !q.doing.with ? (q.doing.act ?? null) : null,
+            act: q.doing && !q.doing.with && q.doing.act ? this.shows(q.doing.act) : null,
             work:
               q.doing && !q.doing.with
                 ? {
@@ -713,6 +721,12 @@ export class World {
       }
     }
     return b;
+  }
+  // 남이 하는 짓에서 눈에 보이는 것. 어디까지 할 셈인지와 무엇 때문인지는 안 보인다
+  shows(a) {
+    const { til: _t, k: _k, ...o } = a;
+    if (o.on?.xz) o.y = this.topOf(cellAt(...o.on.xz));
+    return o;
   }
   look(me) {
     const t = this.t,
@@ -773,7 +787,7 @@ export class World {
     }
     if (WATER) {
       this.eye2(me);
-      if ((this.t + me.id) % 12 < 4) this.survey(me);
+      if ((this.t - (me.wokeAt ?? 0)) % 12 < 4) this.survey(me);
     }
     if (me.at && (this.litter?.[me.at] || me.mem.fell?.[me.at])) this.spill(me);
     if (me.at && this.store[me.at]) {
@@ -1059,6 +1073,7 @@ export class World {
       h,
       near: near ?? this.sight(me),
       dark: darkAt(h),
+      /* 하늘을 보면 저물어 가는지 밝아 오는지 안다 */ sinks: darkAt((h + 0.5) % 24) > darkAt(h),
       late: darkAt(h) > 0.7 && me.g.피로 > (h < 5 ? 14 : 34) - (this.t - (me.wokeAt ?? -1e9) > 900 ? 10 : 0),
       hush: h >= 21 || h < 4.8,
       sky: this.sky,
@@ -1150,13 +1165,13 @@ export class World {
     if (h === 6) this.lamps.fill(false);
     this.gate();
     for (const me of this.p) if (me && !me.dead) this.body(me);
-    for (const me of this.p)
+    /* 한 분 안에서 누가 먼저 움직이는지는 번호가 아니라 우연이다 */ for (const me of this.p.filter(Boolean).sort((a, b) => mix(this.seed, t, a.id, 977) - mix(this.seed, t, b.id, 977)))
       if (me && !me.away && !me.dead) {
         if (me.pin && this.pinned(me)) {
           this.speak(me);
           continue;
         }
-        if (!me.sleep && !me.down && ((t + me.id) % 4 === 0 || (me.aim && this.door.open && me.asks))) this.sense(me);
+        if (!me.sleep && !me.down && ((t - (me.wokeAt ?? 0)) % 4 === 0 || (me.aim && this.door.open && me.asks))) this.sense(me);
         this.act(me);
         if (me.bear) this.bearing(me);
         if (me.away) continue;
@@ -1506,7 +1521,7 @@ export class World {
       (this.bodies ??= {})[me.id] = { sick: me.sick, wet: me.wet };
     }
     if (this.t % 7 === 0) this.cries(me);
-    if (me.down && !me.carried && !me.pin && me.sick < 97 && (this.t + me.id) % 20 === 0 && !me.plan.length && (g.목마름 > 84 || g.허기 > 90)) {
+    if (me.down && !me.carried && !me.pin && me.sick < 97 && (this.t - (me.hurt ?? 0)) % 20 === 0 && !me.plan.length && (g.목마름 > 84 || g.허기 > 90)) {
       /* 집이든 한데든, 아는 데 가운데 기어서 닿을 만한 데로 간다 */ const L = g.목마름 > 84 ? M.drinks(me) : M.foods(me);
       let b = null,
         bd = 9;
@@ -1738,7 +1753,7 @@ export class World {
       if (me.down) return;
       if (me.chat && !(me.g.허기 > 78 || me.g.목마름 > 76) && !(this.view(me).late && me.g.피로 > 40)) return;
       if (me.voice.length) return;
-      if ((this.t + me.id) % 2) return;
+      if ((this.t - (me.since ?? 0)) % 2) return;
       if (JOIN) this.ponder(me);
       const c = this.view(me, this.look(me)),
         L = M.heart(me, c);
@@ -2884,7 +2899,7 @@ export class World {
         continue;
       }
       if (
-        (t + me.id) % 6 ||
+        (t - me.spokeAt) % 6 ||
         me.sleep ||
         me.down ||
         me.key === '놀이' ||

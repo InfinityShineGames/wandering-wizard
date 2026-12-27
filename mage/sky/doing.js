@@ -224,7 +224,7 @@ export const Doing = {
     if (me.grip) return me.grip.x === x;
     if (me.at !== ref) return false;
     /* 벌써 들린 것도 곁에 가면 함께 쥔다 */ let L = (this.loads ?? []).find(
-      (o) => o.x === x && Object.keys(o.by).length < 4 && (o.ref === ref || ['a', 'b'].some((e) => sq(o[e][0] - me.x) + sq(o[e][2] - me.z) < 6)),
+      (o) => o.x === x && Object.keys(o.by).length < 4 && ((!o.up && !o.moved && o.ref === ref) || ['a', 'b'].some((e) => sq(o[e][0] - me.x) + sq(o[e][2] - me.z) < 6)),
     );
     if (!L) {
       const g = this.grasp(me, ref, x, s);
@@ -396,7 +396,8 @@ export const Doing = {
       return false;
     }
     if (K.to !== undefined && K.to === (me.dest ?? me.plan[0]?.to)) return false;
-    /* 대답을 기다리는 동안(분). 잠정 */ if (K.to === undefined && this.t - K.asked < 4) return false;
+    /* 대답을 기다리고 버텨 보는 동안(분). 둘이 똑같으면 누가 먼저 그만두는지는 우연이다. 잠정 */ K.wait ??= 4 + this.pick(4, 91, me.id);
+    if (this.t - K.asked < (K.to === undefined ? K.wait : K.wait - 3)) return false;
     const v = aids(me, g.w, M.handsOf(me, this.view(me)));
     if (v > (me.val ?? 0)) {
       this.set(me, { why: '정', v, whom: g.w, goal: { with: g.w, x, from: me.at, got: 1, t0: this.t }, s: [{ a: '쉬기', n: 2, x }] });

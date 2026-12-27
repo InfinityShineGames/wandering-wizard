@@ -18,6 +18,7 @@ import { floats } from './body3.js';
 import { ripe } from './needs.js';
 import { isStood, stoodOf, siteAt, lumps } from './stood.js';
 import { ask } from './said.js';
+import { face } from './known.js';
 import { STEPS, RODS, SHEETS, isSheet, digs, bit } from './stuff.js';
 import { order, effort, spent } from './order.js';
 const sqrt = Math.sqrt,
@@ -424,7 +425,7 @@ export const Span = {
       if (s !== me.at && me.mem.place[s]) {
         const p = POS[s],
           d = sq(p[0] - me.x) + sq(p[1] - me.z);
-        if (d < 210)
+        if (d < 210 && !this.split(me.x, me.z, p[0], p[1]))
           for (const x of GROUND.ROOTED[s]) {
             const n = this.has(s, x);
             M.note(me, s, x, n < 1 ? 0 : Math.max(1, Math.round(n / 5) * 5), t);
@@ -467,15 +468,14 @@ export const Span = {
   saw(me, f) {
     const c = f.z !== undefined ? [D.mid(f.z), f.z] : f.edge ? [me.x, me.z] : [f.g.cx, f.g.cz];
     if (sq(c[0] - me.x) + sq(c[1] - me.z) > 150) return;
-    (me.mem.fr ??= {})[f.k] = { whole: !!f.done, tilt: f.tilt ?? 0, n: f.parts.length, drip: !!f.drip, t: this.t, free: 1 };
-    if (f.by !== me.id && f.proof && f.done && me.age > 10) {
+    const was = (me.mem.fr ??= {})[f.k];
+    /* t0 다 선 것을 처음 본 때 */ me.mem.fr[f.k] = { whole: !!f.done, tilt: f.tilt ?? 0, n: f.parts.length, drip: !!f.drip, t: this.t, free: 1, ...(f.done ? { t0: was?.t0 ?? this.t } : {}) };
+    /* 바람과 비가 오기 전부터 서 있던 것을 본 사람만, 그것이 버텼다는 것을 안다 */ if (f.by !== me.id && f.proof?.at > (me.mem.fr[f.k].t0 ?? 1e9) && f.done && me.age > 10) {
       /* 비와 바람에 버틴 것을 보면 그 모양을 배운다 */ const S = style(me),
         P = f.proof,
         c = {};
       if (P.wind) {
-        const deep = Math.min(0.62, P.deep),
-          turns = Math.min(4, P.turns);
-        if (deep > S.deep + 0.03) c.deep = deep;
+        /* 끈을 몇 번 감았는지는 보이고, 땅에 묻힌 깊이는 안 보인다 */ const turns = Math.min(4, P.turns);
         if (turns > S.turns) c.turns = turns;
       }
       if (P.rain && Math.min(0.46, f.tilt) > S.tilt + 0.03) c.tilt = f.tilt;
@@ -500,13 +500,10 @@ export const Span = {
       own = Object.keys(I).find((o) => isSite(o) && o !== k);
     if (!own) return true;
     if (q.home !== me.home) return false;
-    const far = (o) => {
-        const c = this.cut2(o + '^');
-        return (c ? c.cells.filter((n) => n.up).length / c.cells.length : 0) * 2 + (this.spanAt(o)?.parts.length ?? 0) / 10;
-      },
+    /* 얼마나 벌여 놓았는지는 내가 본 만큼만 안다 */ const far = (o) => (q.mem.cut?.[o + '^'] ? 0.5 : 0) + (q.mem.site?.[o]?.parts.length ?? 0) / 10,
       a = far(own),
       b = far(k);
-    if (a > b + 0.2 || (a >= b - 0.2 && (me.sk[JOIN.key] ?? 0) <= (q.sk[JOIN.key] ?? 0))) {
+    if (a > b + 0.2 || (a >= b - 0.2 && (q.mem.deft?.[me.id]?.[JOIN.key] ?? 0) <= (q.sk[JOIN.key] ?? 0))) {
       if (!q.mem.say.some((o) => o.to === me.id && o.c?.irk === own))
         q.mem.say.push({ to: me.id, c: { s: '새 자리', at: own, irk: own }, t: this.t });
       return false;
@@ -637,7 +634,7 @@ export const Span = {
     this.emit({ w: me.id, a: '몸', s: '물에 막힘', dp: s.wd.d, v: s.wd.v, to: k, goal: to });
     me.mem.say.push(
       ...this.p
-        .filter((q) => q && q !== me && q.age > 13)
+        /* 얼굴을 알고, 살아 있다고 여기는 사람에게 */ .filter((q) => q && q !== me && q.age > 13 && face(me, q.id) && !me.mem.gone?.[q.id])
         .map((q) => ({ to: q.id, c: { s: '물에 막힘', at: k, irk: k, dp: s.wd.d }, t: this.t })),
     );
     return false;
@@ -1109,8 +1106,8 @@ export const Span = {
     for (const k in me.mem.irk ?? {}) {
       if (k[0] === '~') continue;
       if (isStood(k)) {
-        const f = this.frame(k);
-        if (f?.done && !f.parts[0]?.grow) {
+        /* 다 된 것을 본 사람만 마음을 놓는다 */ const f = this.regards(me, k);
+        if (f?.whole && !f.parts[0]?.grow) {
           delete me.mem.irk[k];
           continue;
         }
