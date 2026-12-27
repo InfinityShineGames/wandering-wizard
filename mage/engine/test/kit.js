@@ -28,7 +28,7 @@ export const land = (first = [], ground = {}, more = {}) => {
 };
 export const man = (key, p, x = {}) => ({ key, face: key, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, body: { hunger: 40, thirst: 40, tired: 20, sleepy: 8, gut: 0 }, at: { p, dir: x.dir ?? [0, 1], ...(x.at ?? {}) }, ...x });
 // plans { 열쇠: [차례, …] }. 앞 차례가 끝나면 다음 차례를 낸다. log 에 받은 것이 쌓인다
-export const world = (people, first, plans, { ground, more, think, saved, look = 0 } = {}) => {
+export const world = (people, first, plans, { ground, more, think, saved, look = 0, salt } = {}) => {
   const log = {},
     minds = {
       born: (q) => ({ key: q.key, plans: plans[q.key] ?? [], n: 0 }),
@@ -42,7 +42,7 @@ export const world = (people, first, plans, { ground, more, think, saved, look =
         return !a ? { acts: [{ act: { do: 'rest' }, for: 100000 }], why: '끝' } : Array.isArray(a) ? { acts: a, why: '대본' } : a;
       },
     },
-    w = build(land(first, ground, more), { strict: true, people, minds, ...(saved ? { saved } : {}) }),
+    w = build(land(first, ground, more), { strict: true, people, minds, ...(saved ? { saved } : {}), ...(salt ? { salt } : {}) }),
     { own } = w.bench,
     T = own.things.read;
   const k = (key) => own.bodies.read.all().find((b) => b.key === key).k;
@@ -75,4 +75,8 @@ export const go = (...path) => ({ act: { do: 'go', path, pace: 0.3 } }),
   drop = (i = 0) => ({ act: { do: 'part', how: 'drop', what: { hand: i } } }),
   // 힘. on 가리킴, dir 쪽, with 쥔 것의 몇째나 null
   force = (on, dir, size, sec, x = {}) => ({ act: { do: 'force', with: x.with === undefined ? null : { hand: x.with }, on, dir, size }, ...(sec ? { for: sec } : {}), ...(x.let ? { let: 1 } : {}), ...(x.till ? { till: x.till } : {}) }),
+  // 감기 · 붙이기 · 떼기. wind 의 p 는 묶을 점
+  wind = (i, p, x = {}, y = {}) => ({ act: { do: 'join', how: 'wind', what: { hand: i }, to: { p }, ...x }, ...y }),
+  stick = (i, p, x = {}) => ({ act: { do: 'join', how: 'stick', what: { hand: i }, to: { p }, ...x } }),
+  peel = (what, x = {}) => ({ act: { do: 'part', how: 'peel', what, ...x } }),
   rest = (sec) => ({ act: { do: 'rest' }, for: sec });

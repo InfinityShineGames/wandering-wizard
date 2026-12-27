@@ -6,7 +6,7 @@ import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 import { peak, springOf } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -46,14 +46,8 @@ export const make = (read, submit, truth, known) => {
         if (l.kind !== 'lean') R.worst = Math.max(R.worst, r.r[i]);
       });
       F.K.forEach((k, i) => {
-        if (things.form(k).parts.length > 1 || things.form(k).flows || bodies.of(k)) return;
-        const A = [];
-        F.L.forEach((l, j) => {
-          if (l.a === i) A.push([l.p, r.f[j], r.m[j]]);
-          else if (l.b === i) A.push([l.p, r.f[j].map((v) => -v), r.m[j].map((v) => -v)]);
-        });
-        for (const [p, f] of F.P[i].push) A.push([p, f]);
-        const b = from.bent(k, A);
+        /* 가만히 있을 수 없는 것은 버티지 않고 움직인다. 그 힘은 뜻이 없다 */ if (r.moves[i] || things.form(k).parts.length > 1 || things.form(k).flows || bodies.of(k)) return;
+        const b = from.bent(k, from.loads(k, F, r));
         if (b) R.worst = Math.max(R.worst, b.r);
         if (b && b.r > 1) bad.push({ r: b.r, snap: k, s: b.s });
       });
