@@ -34,6 +34,7 @@ export const {
   RACK = {},
   PEG,
   HOOK,
+  ROPES = [],
   LOGS = [],
   WORK = {},
   OUT = [],
