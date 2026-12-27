@@ -26,7 +26,7 @@ test('비켜선 뒤 벌써 지나온 데로 되돌아가지 않는다. 좁은 �
     const first = wall ? [-0.6, 0.6].flatMap((x) => [-5, -1, 3].map((z) => ({ kind: '벽', at: { p: [x, 0, z], q: [0, 0.7071067811865476, 0, 0.7071067811865476] } }))) : [],
       M = mindOf(land(first).known),
       m = M.born({ me: 1, tall: 1.7, nature: { 부지런: 0.5, 겁: 0.5, 성미: 0.1 }, curious: 0.5, bed: null, start: 36000, eats: {}, places: [], old: 1, on: first.map(() => 1) });
-    Object.assign(m, { t: 36000, light: 1, movers: [{ face: 2, p: [0, 0, 4.2], v: [0, -1.3], soon: 1 }], why: { soon: 1 }, self: { p: [0, 0, 3], pose: 'stand', act: { i: 0, do: 'go' }, g: { hunger: 10, thirst: 10, tired: 10, sleepy: 10, cold: 0, full: 0, dirt: 0 }, load: 0, hands: [], worn: [], back: [] } });
+    Object.assign(m, { t: 36000, light: 1, movers: [{ face: 2, p: [0, 0, 4.2], v: [0, -1.3], soon: 1 }], why: { soon: 1 }, self: { p: [0, 0, 3], pose: 'stand', act: { i: 0, do: 'go' }, g: { hunger: 10, thirst: 10, tired: 10, sleepy: 10, cold: 0, full: 0, dirt: 0 }, load: 0, belly: 0, hands: [], worn: [], back: [] } });
     m.doing = { what: '새로움', key: {}, v: 5, t: 35990, acts: [{ act: { do: 'go', path: [[0, 0, -4], [0, 0, 7]], pace: 0.3 } }] };
     const r = M.judge(m),
       P = r.acts.flatMap((o) => o.act.path ?? []);

@@ -28,7 +28,7 @@ export const make = (read, submit) => {
       if (!m || !got.length) return false;
       const p = got[0].p,
         here = m.from,
-        s = from.floors(p[0], p[2], who).find((y) => y.y <= p[1] + 0.2 && y.y <= here[1] + 0.8 && !bodies.of(y.k));
+        s = from.floors(p[0], p[2], who).find((y) => y.y <= p[1] + 0.2 && y.y <= here[1] + 0.8 && !y.slight && !bodies.of(y.k));
       /* 가슴 높이로 곧게 트여 있어야 한다: 벽 너머에 앉을 수 없다 */ if (!s || s.y < p[1] - 0.3 || !from.clear([here[0], Math.max(here[1], s.y) + 0.9, here[2]], [p[0], Math.max(here[1], s.y) + 0.9, p[2]])) return false;
       const at = [p[0], s.y, p[2]],
         L = m.shape.map((r) => moved(boxOf(r), at, m.q));

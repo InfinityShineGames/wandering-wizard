@@ -1,5 +1,7 @@
 // 제 몸을 돌보는 일: 먹고 마시고 눕고 앉고, 오래 안 가 본 데를 둘러본다
 import { cl, press } from '../tools.js';
+// 배가 이만큼 차면 더 먹고 마시지 않는다. 잠정
+const STUFFED = 0.9;
 export const make = (C, M, W, X) => {
   const { cost, sour, free, go, gap } = X;
   // 있는 것을 손에 넣어 먹거나, 그 자리에서 마신다
@@ -18,7 +20,8 @@ export const make = (C, M, W, X) => {
       had = L.length,
       /* 이 갈래가 이미 낸 후보 가운데 이 까닭의 것이 있나 */ has = (n) => L.slice(had).some((c) => c.what === n);
     // 먹기 · 마시기
-    if (g.hunger > 41 || g.thirst > 24 || m.woke)
+    /* 배가 차 있으면 더 들어갈 데가 없다 */ const room = m.self.belly < STUFFED;
+    if (room && (g.hunger > 41 || g.thirst > 24 || m.woke))
       for (const s of x.stock()) {
         const e = m.eats[s.like];
         if (!e) continue;
@@ -37,7 +40,7 @@ export const make = (C, M, W, X) => {
     // 손에 든 것
     m.self.hands.forEach((o, i) => {
       const e = m.eats[o.like];
-      if (e && e.h >= 2 && g.hunger > 30) add('허기', press(g.hunger) - press(g.hunger - e.h * Math.min(1, o.n ?? 1)) + 3, () => [{ act: { do: 'gulp', what: { hand: i, like: o.like }, n: o.n ?? 1 } }], { hand: i });
+      if (room && e && e.h >= 2 && g.hunger > 30) add('허기', press(g.hunger) - press(g.hunger - e.h * Math.min(1, o.n ?? 1)) + 3, () => [{ act: { do: 'gulp', what: { hand: i, like: o.like }, n: o.n ?? 1 } }], { hand: i });
     });
     // 먹을 것이나 마실 것이 어디 있는지 모르면 오래 안 본 데를 찾아본다
     const seek = (what, v) => {
