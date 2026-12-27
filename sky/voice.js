@@ -1,9 +1,10 @@
 // 말로 옮기기. 문장 목록은 없다. 내용(행위나 상태) + 어조 + 누가 누구에게 → 줄기와 어미를 이어 붙인다
 import { ownOf, isStood, siteAt, kindNameOf } from './stood.js';
-import { spanPlace, spanState, damTalk, TELL, BY } from './span_words.js';
+import { spanPlace, spanState, damTalk, TELL, BY, jobOf } from './span_words.js';
 import { past as did, linking, LORE, must } from './verbs.js';
 import { PEOPLE, SPOTS, HOMES, FAMILY, STUFF as X, SAY, GROUND } from './land.js';
 const CLOTH = GROUND.CLOTH ?? {};
+import { naming } from './said.js';
 import { ways } from './matter.js';
 import { SHEETS } from './stuff.js';
 import { words as wordsOf } from './lands/works.js';
@@ -353,7 +354,7 @@ function clause(c, me, to) {
           ? [`${J(word(c.x), '이', '가')} ${place(c.at)}에 `, { p: '있' }]
           : [`${J(word(c.x), '이', '가')} `, { p: '있' }];
   if (c.a === '바꿈') {
-    const w = Wd(c.p);
+    const w = Wd(c.p ?? jobOf(c));
     return [s + w[0] + ' ', c.ok === false ? null : { p: w[1], r: w[2], n: w[3], g: w[4] }, c];
   }
   if (c.a === '지음' && c.fix) return [J(c.fix, '이 ', '가 ') + BY(c.push), { p: c.how === '탐' ? '타 버렸' : '부서졌' }];
@@ -664,6 +665,7 @@ const CRY = {
   못돌아옴: (c, L, me) => `${J(call(me, c.who), '은', '는')} ${E(L, '돌아오지 못했어요', '돌아오지 못했어', '돌아오지 못했네')}`,
 };
 export function sentence(e, now = e.t) {
+  if (e.a === '말' && e.tone === undefined && e.c && e.to !== '신') e = { ...e, ...naming(e.c, e.w, e.to) };
   NM = e.nm ?? null;
   NO = e.no ?? {};
   NX = e.nx ?? {};
@@ -758,7 +760,7 @@ function told(e, now) {
     if (CRY[c?.s] && T !== '승낙' && T !== '거절') return CRY[c.s](c, L, me);
     if (DOOR[c?.s]) return DOOR[c.s][L].replace('모레', ['오늘', '내일'][(c.day ?? 1e9) - Math.floor(e.t / 1440)] ?? '모레');
     if (T === '승낙')
-      return c?.s === '들어줘' || c?.s === '꺼내기'
+      return c?.s === '들어줘' || c?.s === '꺼내기' || c?.a === '잇기'
         ? E(L, '바로 갈게요!', '바로 갈게!', '바로 가겠네!')
         : c?.s
           ? E(L, '이제 괜찮아요', '이제 됐어', '다 지난 일이네')
@@ -805,8 +807,12 @@ function told(e, now) {
       }
       const D = c.day > Math.floor(e.t / 1440) ? '내일 ' : '';
       if (c.a === '바꿈') {
-        const w = Wd(c.p);
+        const w = Wd(c.p ?? jobOf(c));
         return E(L, `저 대신 ${w[0]} 좀 ${w[2]} 주시겠어요?`, `나 대신 ${w[0]} 좀 ${w[2]} 줄래?`, `나 대신 ${w[0]} 좀 ${w[2]} 주겠나?`);
+      }
+      if (c.a === '잇기' && c.x) {
+        const w = c.x[0] === 'p' ? J(call(me, +c.x.slice(1)), '을', '를') : J(word(c.x), '을', '를');
+        return E(L, `${w} 같이 들어 주시겠어요?`, `${w} 같이 들어 줄래?`, `${w} 같이 들어 주겠나?`);
       }
       if (c.a === '옮김') {
         const w = `${word(c.x)}${few(c.n, c.x)}`;
@@ -875,7 +881,7 @@ function told(e, now) {
                 c.a === '바꿈'
                   ? c.with === me || !c.out
                     ? '거들어'
-                    : (([a, v]) => a.replace(/^(내가|제가|네가|\S+[이가]) /, '') + v.r)([Wd(c.p)[0] + ' ', { r: Wd(c.p)[2] }])
+                    : (([a, v]) => a.replace(/^(내가|제가|네가|\S+[이가]) /, '') + v.r)([Wd(c.p ?? jobOf(c))[0] + ' ', { r: Wd(c.p ?? jobOf(c))[2] }])
                   : c.a === '몸' && (c.s === '들어냄' || c.s === '깔림')
                     ? '꺼내'
                     : (([a, v]) => a.replace(/^(네가|자네가|\S+[이가]) /, '') + (v?.r ?? linking(c.s ?? c.a)))(clause({ ...c, w: to }, me, to)),
@@ -930,7 +936,7 @@ function told(e, now) {
       if (c.at === '?') return E(L, `${word(c.x)} 있는 데 아세요?`, `${word(c.x)} 어디 있어?`, `${word(c.x)} 어디 있는지 아는가?`);
       if (c.s) return state(c, me, to, T, L);
       if (c.a === '바꿈') {
-        const w = Wd(c.p);
+        const w = Wd(c.p ?? jobOf(c));
         return `${w[0]} ${w[3]}${E(L, ' 거예요?', ' 거야?', ' 겐가?')}`;
       }
       if (c.a === '옮김') return E(L, `그 ${word(c.x)} 어디로 가져가요?`, `그 ${word(c.x)} 어디 가져가?`, `그 ${word(c.x)} 어디로 가져가나?`);
@@ -958,7 +964,7 @@ function told(e, now) {
       if (c.not && c.at === '?') return E(L, '글쎄요, 저도 몰라요', '몰라', '나도 모르겠네');
       if (c.not) return E(L, '저는 안 그랬어요', '난 안 그랬어', '나는 아니네');
       if (c.need) {
-        const w = Wd(c.p),
+        const w = Wd(c.p ?? jobOf(c)),
           I = Object.keys(wayOf(c.p)?.need ?? {});
         return I.length
           ? `${w[0]} ${w[4].replace(/.$/, (k) => k)} ${E(L, `때는 ${list(I)} 있어야 해요`, `때는 ${list(I)} 있어야 해`, `때는 ${list(I)} 있어야 하네`)}`
@@ -994,11 +1000,11 @@ function told(e, now) {
                 : `${J(word(c.x), '은', '는')} ${place(c.at)}에 ${E(L, '있어요', '있어', '있네')}`;
       if (c.good) return `${J(call(me, c.w), '이', '가')} 만든 ${J(word(c.x), '이', '가')} ${E(L, '참 맛있네요', '참 맛있다', '참 맛있구먼')}`;
       if (c.for) {
-        const w = Wd(c.p);
+        const w = Wd(c.p ?? jobOf(c));
         return `네`.replace('네', E(L, '네', '응', '그렇네')) + `, ${w[0]} ${w[3]} ${E(L, '중이에요', '중이야', '중이네')}`;
       }
       if (c.will && c.p) {
-        const w = Wd(c.p);
+        const w = Wd(c.p ?? jobOf(c));
         return `${E(L, '저는', '난', '나는')} ${w[0]} ${w[4]} ${E(L, '거예요', '거야', '걸세')}`;
       }
       if (c.will) return E(L, '집에 가져가요', '집에 가져가', '집에 가져가네');
