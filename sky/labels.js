@@ -1,5 +1,6 @@
 // 이름표. 행위의 조합과 조건을 보고 사람이 부르는 이름을 붙인다. 판단에는 쓰지 않는다. 지워도 마을은 똑같이 산다.
-import { PEOPLE, SPOTS, HOMES, STUFF as X, FUEL, LIGHT, FORCE, SAY, WATER } from './land.js';
+import { PEOPLE, SPOTS, HOMES, STUFF as X, FUEL, SAY, WATER } from './land.js';
+import { isTool } from './matter.js';
 import { isStood } from './stood.js';
 import { SPAN_LABELS, spanKnew, spanThink, fellBy, BY } from './span_words.js';
 import { past as did } from './verbs.js';
@@ -89,9 +90,11 @@ export const LABELS = [
   ['물 마시기', (e) => e.a === '옮김' && M(e.to) && sip(e.x), () => '물을 마신다'],
   ['먹기', (e) => e.a === '옮김' && M(e.to), (e) => `${J(word(e.x), '을', '를')} 먹는다`],
   ['내려놓기', (e) => e.a === '옮김' && e.to?.startsWith('o:'), (e) => `${J(e.x + few(e.n), '을', '를')} 일할 자리에 내려놓는다`],
-  ['거들기', (e) => e.a === '손쓰기' && e.with, (e) => `${plain(e.with)}의 일을 거든다`],
-  ['불 붙이기', (e) => e.a === '손쓰기' && e.by === LIGHT, () => `${FUEL}에 불을 붙인다`],
-  ['손대기', (e) => e.a === '손쓰기', (e) => `${label2(e)} 시작한다`],
+  ['거들기', (e) => (e.a === '손쓰기' && e.with) || e.aid, (e) => `${plain(e.aid ?? e.with)}의 일을 거든다`],
+  ['불씨 내기', (e) => e.a === '힘' && e.hot, (e) => `${J(word(e.with), '을', '를')} 비벼 불씨를 낸다`],
+  ['불 얻기', (e) => e.a === '잇기' && e.hot && e.from, (e) => `${place(e.from)}에서 ${word(e.x)}에 불을 붙여 든다`],
+  ['불 붙이기', (e) => e.a === '잇기' && e.hot, (e) => (SPOTS[e.at] || HOMES[e.at] ? `${FUEL}에 불을 붙인다` : '불을 옮겨 붙인다')],
+  ['손대기', (e) => e.a === '손쓰기' || e.a === '힘' || e.a === '잇기', (e) => `${label2(e)} 시작한다`],
   ['훔치기', (e) => e.a === '옮김' && e.sly, (e) => `${place(e.from)}에서 ${J(e.x, '을', '를')} 몰래 가져간다`],
   ['갚기', (e) => e.a === '옮김' && e.debt, (e) => `${plain(num(e.to))}에게 ${J(e.x, '을', '를')} 갚는다`],
   ['맞바꾸기', (e) => e.a === '옮김' && P(e.to) && e.give, (e) => `${plain(num(e.to))}에게 ${e.x}${few(e.n)} 건네고 바꾼다`],
@@ -190,7 +193,13 @@ export function doingOf(p) {
   if (p.sleep) return '잔다';
   if (p.key === '놀이') return '술래잡기를 한다';
   if (p.doing)
-    return p.doing.with ? `${seenAs(p, p.doing.with)}의 일을 거든다` : p.doing.by === LIGHT ? '불을 붙인다' : name(p.doing.p) + ' · 하는 중';
+    return p.doing.with
+      ? `${seenAs(p, p.doing.with)}의 일을 거든다`
+      : p.doing.hot
+        ? p.doing.tool
+          ? '나무를 비벼 불씨를 낸다'
+          : '불을 붙인다'
+        : name(p.doing.p) + ' · 하는 중';
   if (p.eating) return '먹는다';
   if (p.hunt && p.plan.length) {
     const S = SPOTS[p.hunt]?.see ?? {};
@@ -199,7 +208,7 @@ export function doingOf(p) {
   const s = p.plan[0];
   if (!s) return p.chat ? '이야기한다' : '생각한다';
   if (s.a === '이동') {
-    const k = p.plan.find((q) => q.a === '손쓰기' && !q.with) ?? p.plan.find((q) => q.a !== '이동');
+    const k = p.plan.find((q) => work1(q)) ?? p.plan.find((q) => q.a !== '이동');
     return (
       fix(
         `${s.to[0] === 'p' ? seenAs(p, num(s.to)) + '에게' : s.to === p.home && HOMES[p.home] ? '집으로' : s.to === 'x:문' ? '문으로' : placeAs(p, s.to) + '(으)로'} 간다`,
@@ -208,22 +217,20 @@ export function doingOf(p) {
   }
   return short(s, p);
 }
-// 조각 하나를 부르는 말
-const ACT = {
-  섞음: '섞기',
-  누름: '눌러 갈기',
-  침: '도끼로 치기',
-  팜: '파기',
-  벰: '베기',
-  벼림: '망치로 벼리기',
-  후림: '목검 휘두르기',
-  치댐: '치대기',
-  거둠: '벌집 떼기',
-  엮음: '엮기',
-  불: '불 붙이기',
-  ...SAY.act,
+// 제 일로 손을 대는 것
+const work1 = (s) => ((s.a === '힘' || s.a === '잇기') && !s.aid) || (s.a === '손쓰기' && !s.with);
+// 조각 하나를 부르는 말. 힘은 쥔 것과 방향에서 읽는다
+const ACT = SAY.act ?? {};
+const thrust = (s, p) => {
+  const [, y, z] = s.dir ?? [0, -1, 0],
+    it = X[s.on] ? itemAs(p, s.on) : s.on;
+  return `${s.with ? J(itemAs(p, s.with), '으로', '로') : '손으로'} ${J(it, '을', '를')} ${y < -0.9 ? (s.with ? '내려치기' : '누르기') : z < 0 ? '당기기' : y < -0.3 ? '눌러 밀기' : '밀기'}`;
 };
 export const short = (s, p, raw) => {
+  if (s.aid) return `${seenAs(p, s.aid)} 거들기`;
+  if (s.hot) return s.a === '힘' ? '비벼서 불씨 내기' : s.b ? '불 붙이기' : '불 얻기';
+  if (s.a === '힘') return raw || !s.p ? thrust(s, p) : name(s.p);
+  if (s.a === '잇기') return raw || !s.p ? '두르기' : name(s.p);
   if (s.a === '손쓰기' && raw && !s.with) return ACT[s.by] ?? s.by;
   if (s.a === '손쓰기') return s.with ? `${seenAs(p, s.with)} 거들기` : name(s.p ?? s.by);
   if (s.a === '옮김')
@@ -303,7 +310,7 @@ void kid;
 // 계획 하나를 조각의 차례로 읽는다: 이름은 앞에 붙이고, 이어지는 같은 손짓은 묶는다
 export function steps(L, p) {
   const O = [],
-    job = L.find((s) => s.a === '손쓰기' && !s.with);
+    job = L.find((s) => work1(s) && !s.hot);
   for (const s of L) {
     if ((s.a === '이동' || s.pose === '서기') && L.length > 1) continue;
     const t =
@@ -327,7 +334,6 @@ export function steps(L, p) {
 }
 
 // ---- 그 사람에게 이 자리가 무엇인가. 거기서 한 일과 본 것에서 읽는다
-const HAND = new Set(Object.values(FORCE).map((f) => f.tool));
 const AS = {
   해넘이: '해 지는 것을 보는 곳',
   앉기: '앉아 쉬는 곳',
@@ -369,7 +375,7 @@ export function meaningOf(p, ref) {
     return read(k, word);
   }
   const w = Object.entries(P.wild ?? {})
-    .map(([x, n]) => [x, n * (X[x].h || X[x].raw ? 9 : HAND.has(x) ? 0.1 : 1)])
+    .map(([x, n]) => [x, n * (X[x].h || X[x].raw ? 9 : isTool(x) ? 0.1 : 1)])
     .sort((a, b) => b[1] - a[1])[0]?.[0];
   return u ? read(u, word) : w ? `${word(w)} 있는 곳` : P.been ? '지나가 본 곳' : '멀리서 본 곳';
 }

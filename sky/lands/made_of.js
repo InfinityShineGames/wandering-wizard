@@ -1,19 +1,86 @@
 // 무엇으로 된 물건인가. 어느 땅에서나 같은 성질이다. 엔진은 물건의 이름이 아니라 이 성질로만 태우고 적시고 띄운다
 // heat 1kg 이 타며 내는 열(J), last 불이 붙으면 타는 동안(분), crit 불이 붙기 시작하는 열의 세기(W/m2), sip 제 무게의 몇 배까지 물을 머금나, dry 한 시간에 마르는 몫(볕에서), dens 무게(kg/m3, 속이 찬 것)
 // 마른 풀과 나무의 열과 불붙는 세기는 화재 공학에서 흔히 쓰는 값(풀 약 10, 나무 약 12.5kW/m2, 열 약 15MJ/kg)이고 나머지는 잠정
+// hard 눌린 자국이 남기 시작하는 세기(Pa). limp 흠뻑 젖으면 남는 굳기의 몫, melt [몇 도부터, 몇 도까지, 그때 남는 굳기의 몫]
+//   나무 20~40MPa(브리넬), 밀알 30~100MPa(눌러 깨기), 풀 줄기 5~10MPa(자르기), 다져진 흙 1MPa 안팎(콘 지수)이고 젖으면 몇 분의 일, 연철 1~1.5GPa(브리넬)이고 900도쯤이면 수십 MPa, 무른 돌 1GPa 는 흔히 쓰는 범위에서 골랐다
+//   반죽 · 천 · 밀랍 · 살 · 물은 어림이다. 잠정
+// takes 그 재질이 힘을 받아들이는 꼴. 이 범위를 벗어난 만큼 덜 먹힌다(force.js). 힘에 이름이 있는 것이 아니라 재질마다 받는 꼴이 다르다
+//   deep 한 번에 이만큼은 들어가거나 눌려야 남는다(m). 닿는 자리의 th 얇은 쪽 · wd 넓은 쪽(m) · pan 떠 옮기는 넓이(m2) · firm 단단함(Pa). 둘이면 [부터, 까지], lean 아래로 실려야 하는 몫(1 곧게 내려, 0 옆으로)
+//   under 받치는 것이 이만큼은 단단해야(Pa), room 이만큼은 판판해야(m2). 수는 흔한 연장의 치수와 재료의 굳기에서 어림한 잠정값이다
+// gritty 날을 갈아 먹는 정도(풀 1). 흙에는 모래가 섞여 있다. 잠정
 export const MADE = {
-  마른풀: { soft: 1, grass: 1, heat: 15e6, last: 4, crit: 9000, sip: 0.9, dry: 0.12, dens: 150 },
-  나무: { heat: 15.5e6, last: 45, crit: 12500, sip: 0.35, dry: 0.05, dens: 560 },
-  굵은나무: { heat: 15.5e6, last: 150, crit: 16000, sip: 0.2, dry: 0.02, dens: 560 },
-  숯: { heat: 29e6, last: 110, crit: 17000, sip: 0.3, dry: 0.05, dens: 300 },
-  천: { soft: 1, heat: 16e6, last: 6, crit: 11000, sip: 0.8, dry: 0.14, dens: 300 },
-  밀랍: { heat: 40e6, last: 30, crit: 14000, sip: 0, dry: 0, dens: 930 },
-  날것: { mash: 8 /* 뭉개지기까지 한 알이 견디는 세기(J). 잠정 */, sip: 0, dry: 0, dens: 980 },
-  물: { sip: 0, dry: 0, dens: 1000 },
-  돌: { sip: 0, dry: 0, dens: 2500 },
-  쇠: { sip: 0, dry: 0, dens: 7800 },
-  흙: { sip: 0.25, dry: 0.05, dens: 1600 },
+  마른풀: {
+    soft: 1,
+    grass: 1,
+    heat: 15e6,
+    last: 4,
+    crit: 9000,
+    sip: 0.9,
+    dry: 0.12,
+    dens: 150,
+    hard: 8e6,
+    limp: 0.7,
+    gritty: 1,
+    takes: { deep: 0.003, th: [0, 0.0012], wd: [0.4], lean: 0 },
+  },
+  나무: {
+    heat: 15.5e6,
+    last: 45,
+    crit: 12500,
+    sip: 0.35,
+    dry: 0.05,
+    dens: 560,
+    hard: 3e7,
+    limp: 0.6,
+    gritty: 1,
+    takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: 1 },
+  },
+  굵은나무: {
+    heat: 15.5e6,
+    last: 150,
+    crit: 16000,
+    sip: 0.2,
+    dry: 0.02,
+    dens: 560,
+    hard: 3e7,
+    limp: 0.6,
+    gritty: 1,
+    takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: 1 },
+  },
+  숯: { heat: 29e6, last: 110, crit: 17000, sip: 0.3, dry: 0.05, dens: 300, hard: 5e6 },
+  천: {
+    soft: 1,
+    heat: 16e6,
+    last: 6,
+    crit: 11000,
+    sip: 0.8,
+    dry: 0.14,
+    dens: 300,
+    hard: 5e4,
+    takes: { deep: 0.01, th: [0.012], wd: [0.04, 0.3], pan: 0.01, firm: [0, 1e6], lean: 0.3, under: 2e7, room: 0.4 },
+  },
+  밀랍: {
+    heat: 40e6,
+    last: 30,
+    crit: 14000,
+    sip: 0,
+    dry: 0,
+    dens: 930,
+    hard: 5e5,
+    melt: [30, 60, 0.05],
+    takes: { deep: 0.002, pan: 0.01, firm: [0, 1e6], lean: 0 },
+  },
+  날것: { mash: 8 /* 뭉개지기까지 한 알이 견디는 세기(J). 잠정 */, sip: 0, dry: 0, dens: 980, hard: 2e5 },
+  낟알: { mash: 8, sip: 0, dry: 0, dens: 980, hard: 3e7, limp: 0.3, takes: { deep: 0.0005, th: [0.008] } },
+  가루: { mash: 8, sip: 0, dry: 0, dens: 980, hard: 3e3, takes: { deep: 0.03, th: [0.015], pan: 0.01, firm: [0, 1e6], lean: 0.5 } },
+  물: { sip: 0, dry: 0, dens: 1000, hard: 2e2, takes: { deep: 0.05, wd: [2], pan: 2, lean: 0 } },
+  돌: { sip: 0, dry: 0, dens: 2500, hard: 1e9, gritty: 6 },
+  쇠: { sip: 0, dry: 0, dens: 7800, hard: 1.5e9, melt: [400, 900, 0.055], takes: { deep: 0.0005, th: [0.012], pan: 0.001, lean: 1 } },
+  흙: { sip: 0.25, dry: 0.05, dens: 1600, hard: 1.4e6, limp: 0.2, earth: 1, gritty: 1, takes: { deep: 0.05, th: [0, 0.01], pan: 0.02, lean: 1 } },
+  살: { hard: 3e5 },
 };
+// 맨손이 닿는 모양. w 휘두를 때 실리는 손의 무게(kg), 나머지는 아래 EDGE 와 같다. 잠정
+export const BARE = { w: 0.5, th: 0.02, wd: 0.08, pan: 0.012, mat: MADE.살 };
 const L = {
     마른풀: '억새 갈대 밀짚 끈 겨 마른_나물 화관',
     나무: '마른_나무 장작 뒤지개 그릇 양동이 디딤나무 장대 지팡이 목검 젖은_나무',
@@ -25,28 +92,38 @@ const L = {
     돌: '돌 자갈 널돌',
     쇠: '쇠 도끼 괭이 낫 망치 무딘_도끼 무딘_괭이 무딘_낫 갑옷 방패 칼 창',
     흙: '흙 재 거름 뒷거름 못_쓸_것',
-    날것: '밀 가루 반죽 빵 채소 구운_채소 볶은_밀 열매 죽 꽃 꿀 달걀 구운_달걀 물고기 구운_물고기 조개 조개국 마 구운_마 나물 물앵두 들꽃 나물국 메밀 메밀빵 산열매',
+    낟알: '밀 볶은_밀 메밀',
+    가루: '가루 반죽',
+    날것: '빵 채소 구운_채소 열매 죽 꽃 꿀 달걀 구운_달걀 물고기 구운_물고기 조개 조개국 마 구운_마 나물 물앵두 들꽃 나물국 메밀빵 산열매',
   },
   OF = {};
 for (const m in L) for (const x of L[m].split(' ')) OF[x.replaceAll('_', ' ')] = m;
 // 젖은 채로 태어난 것(젖은 옷 · 젖은 나무 · 젖은 그물)은 처음부터 물을 머금고 있다
 export const SOGGY = new Set(['젖은 옷', '젖은 나무', '젖은 그물']);
-// 날과 끝. 때리거나 팔 때 듣는 모양이다. edge 날이 선 만큼, tip 뾰족한 만큼, face 넓적한 만큼(0~1)
+// 연장이 닿는 자리의 모양(m). th 얇은 쪽(날의 두께), wd 넓은 쪽(날의 길이나 폭), pan 떠 옮기는 넓적한 데(m2), tip 끝이 뾰족한 만큼(0~1)
+// 적지 않은 물건은 제 몸(BODY)의 크기에서 나온다. 치수는 그 연장의 흔한 크기에서 어림한 잠정값이다
 export const EDGE = {
-  칼: { edge: 1, tip: 0.8 },
-  창: { tip: 1 },
-  낫: { edge: 0.8, tip: 0.3 },
-  도끼: { edge: 0.9, face: 0.3 },
-  괭이: { tip: 0.6, face: 0.9 },
-  뒤지개: { tip: 1, face: 0.35 },
-  그릇: { face: 0.5 },
-  디딤나무: { face: 0.2 },
-  장대: { tip: 0.3 },
-  무딘_괭이: { face: 0.6 },
-  망치: { face: 0.3 },
-  삽: { tip: 0.4, face: 1 },
-  널돌: { face: 0.6 },
+  칼: { th: 0.0003, wd: 0.35, pan: 0.004, tip: 0.8 },
+  창: { th: 0.003, wd: 0.012, tip: 1 },
+  낫: { th: 0.0006, wd: 0.4, pan: 0.004, tip: 0.3 },
+  도끼: { th: 0.0005, wd: 0.1, pan: 0.004 },
+  괭이: { th: 0.004, wd: 0.16, pan: 0.03, tip: 0.6 },
+  뒤지개: { th: 0.008, wd: 0.07, pan: 0.014, tip: 1 },
+  그릇: { th: 0.005, wd: 0.1, pan: 0.012 },
+  디딤나무: { th: 0.17, wd: 0.34, pan: 0.004 },
+  장대: { th: 0.03, wd: 0.05, pan: 0.002, tip: 0.3 },
+  무딘_도끼: { th: 0.006, wd: 0.1, pan: 0.004 },
+  무딘_괭이: { th: 0.014, wd: 0.16, pan: 0.024 },
+  무딘_낫: { th: 0.004, wd: 0.4, pan: 0.004 },
+  망치: { th: 0.035, wd: 0.035, pan: 0.0012 },
+  목검: { th: 0.014, wd: 0.12, pan: 0.002 },
+  삽: { th: 0.002, wd: 0.2, pan: 0.05, tip: 0.4 },
+  널돌: { th: 0.03, wd: 0.3, pan: 0.02 },
+  그물: { th: 0.01, wd: 2.4, pan: 2.4 },
+  젖은_그물: { th: 0.01, wd: 2.4, pan: 2.4 },
 };
+// 땅 1m3 를 헐겁게 하는 데 드는 일(J). 쟁기가 받는 힘(30~100kN/m2)에 괭이질의 헛힘까지 친 어림이다. 잠정
+export const DIG = 3e5;
 // 무엇으로 됐는지 적지 않은 물건은 세계에 들이지 않는다. 조용히 다른 것으로 치지 않는다
 export const madeOf = (x) => {
   if (!OF[x]) throw Error(`무엇으로 됐는지 안 적었다: ${x}`);
@@ -110,6 +187,14 @@ const F = {
   촛대: ['쇠', 7, 1.2, 0],
   맷돌: ['돌', 900, 0.9, 0.05],
 };
+// 서 있는 것 가운데 남다른 것. run 밀면 도는 짝(위짝의 무게와 닿는 살의 모양), sail 바람을 받는 넓이(m2), air 바닥에서 띄워 바람이 통하게 걸치는 것
+const MORE = {
+  맷돌: { run: { w: 140, th: 0.01, wd: 0.4, pan: 0.02 }, sail: 5 },
+  '나무 시렁': { air: 1 },
+  '그물 말뚝': { air: 1 },
+  널천: { air: 1 },
+  빨랫줄: { air: 1 },
+};
 // 벽. kg 넓이당 무게(m2에), th 반 두께, tear 한 점에서 버티는 힘(N), stiff 뻣뻣함(N/m). 외를 엮고 흙을 친 벽과 돌을 쌓은 벽. 잠정
 export const WALL = {
   mud: { x: '흙', mat: MADE.흙, kg: 170, th: 0.06, hold: 0.6e6, tear: 4500, stiff: 12000 },
@@ -124,5 +209,5 @@ export const fixedOf = (n) => {
   if (SOILS.has(n)) return null;
   if (!F[n]) throw Error(`무엇으로 됐는지 안 적었다: ${n}`);
   const [m, kg, high, deep, alive] = F[n];
-  return { mat: MADE[m], hold: HOLD[m], kg, high, deep, alive };
+  return { mat: MADE[m], hold: HOLD[m], kg, high, deep, alive, ...MORE[n] };
 };

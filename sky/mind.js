@@ -1,6 +1,6 @@
 // 마음. 제 몸과 제 기억과 지금 눈에 보이는 것(c)만 받는다. 세계는 받지 않는다.
 // 후보는 필요에서 거꾸로 만든다: 무엇이 어디에 있어야 하나 → 그것을 얻는 길들 → 길마다 드는 것과 걸리는 것
-import { WATER, JOIN, SPOIL, STUFF as X, PEOPLE, FAMILY, HOMES, FORCE, WANT, THATCH, CARE, FUEL, LIGHT, LURE, GROUND } from './land.js';
+import { WATER, JOIN, SPOIL, STUFF as X, PEOPLE, FAMILY, HOMES, WANT, THATCH, CARE, FUEL, LURE, GROUND } from './land.js';
 import { doorway } from './rite.js';
 import { building, barred, wading, fording } from './span.js';
 import { rests } from './shell.js';
@@ -9,9 +9,10 @@ import { draining, yields } from './course.js';
 import { mark, usual, sway, learnOf, feel } from './feel.js';
 import { relief, shelter, tending, catching, ripe, eased, caring } from './needs.js';
 export { eased };
-import { servesAs, alike, base, edge, digs, isSheet } from './stuff.js';
+import { alike, base, digs, isSheet, isFuel, akin, MAT } from './stuff.js';
+import { coal } from './heat.js';
 import { together, face, named, liveAt, dwell, crew, bond, about } from './known.js';
-import { ways, fits, named0 as thing, fires0 as hearth, grip0 as grip, windy, mid, kindOf } from './matter.js';
+import { ways, fits, named0 as thing, fires0 as hearth, mid, kindOf, isTool, best as finest, works, beside0, bent, called, waits } from './matter.js';
 export const sq = (v) => v * v,
   p15 = (v) => v * Math.sqrt(v),
   p13 = (v) => v * (0.62 + 0.38 * v),
@@ -498,7 +499,7 @@ const chilled = (me, s, why, c) => {
     if (k.a === '이동') {
       n += /^p\d/.test(k.to ?? '') ? 6 : at === k.to ? 0 : (c.span?.(at, k.to) ?? 6);
       at = k.to;
-    } else if (k.a === '손쓰기' && out(k.b?.ref ?? at)) n += 30;
+    } else if ((k.a === '힘' || k.a === '잇기' || k.a === '손쓰기') && out(k.b?.ref ?? at)) n += 30;
     else if (k.a === '쉼' && out(k.at ?? at)) n += k.n ?? 10;
     else if (k.a === '옮김' && out(at)) n += 1;
   }
@@ -659,8 +660,11 @@ export function consider(me, c) {
   for (const x of carry) {
     if (x === wick && dusk) continue;
     const n = held(me, x),
-      keep = eff(me, x).h && me.at !== home ? 1 : 0;
-    if (n > keep)
+      keep = eff(me, x).h && me.at !== home ? 1 : 0,
+      src = isTool(x) && me.mem.from?.[x];
+    if (src && src !== home && spot(me, src))
+      /* 쓰던 연장은 집어 온 데에 도로 갖다 놓는다 */ add('살림', 6 + 6 * T.정직 - cost(me, D(src), c) * 0.4, [...to(src), mv(x, n, id, src)]);
+    else if (n > keep)
       add('살림', 5 + kg(me.hand) * 0.8 + sum(me, x, n) * 0.25 - cost(me, D(home), c) * 0.4 - (me.at === home ? 0 : 3), [
         ...to(home),
         mv(x, n, id, home),
@@ -721,10 +725,10 @@ export function consider(me, c) {
         for (const x in WANT[s]) {
           const n = WANT[s][x],
             b = bel(me, s, x),
-            left = b < n && FORCE_TOOL.has(x) && Object.keys(me.mem.stock).find((q) => q !== s && spot(me, q) && !WANT[q]?.[x] && bel(me, q, x) >= 1);
+            left = b < n && isTool(x) && Object.keys(me.mem.stock).find((q) => q !== s && spot(me, q) && !WANT[q]?.[x] && bel(me, q, x) >= 1);
           if (left) add('살림', 20 * dil - cost(me, D(left) + c.span(left, s), c), [...to(left), mv(x, 1, left, id), go(s), mv(x, 1, id, s)], { x });
           if (b >= n || !me.mem.stock[s]?.[x]) continue;
-          const v = 8 + 7 * T.인정 + 14 * (1 - b / n) + (FORCE_TOOL.has(x) ? 5 : 0),
+          const v = 8 + 7 * T.인정 + 14 * (1 - b / n) + (isTool(x) ? 5 : 0),
             own = Math.floor(bel(me, home, x)) - (X[x].tap ? 1 : 0),
             k = Math.min(own, n * 2, room(me, x));
           if (left) continue;
@@ -812,7 +816,7 @@ export function consider(me, c) {
   const famine = g.허기 > 66 && !knows(me, '허기');
   if (me.age >= 7)
     for (const w of ways()) {
-      const k = w.r.to && (X[w.out]?.joy || FORCE_TOOL.has(w.out)) ? null : make(me, w, c, dil * dayk * ripe(me, 12));
+      const k = w.r.to && (X[w.out]?.joy || isTool(w.out)) ? null : make(me, w, c, dil * dayk * ripe(me, 12));
       if (k) {
         if (famine && feeds(me, w.out)) k.v += press(g.허기) * 0.7 * (0.4 + 0.6 * (me.sk[w.key] ?? 0));
         if (weak) k.v = k.v * (1 - 0.72 * weak) - 9 * weak * weak;
@@ -1107,7 +1111,7 @@ export function consider(me, c) {
             (rel(me, q.id).kind ?? 0) * 2 -
             q.left * 0.09 * (1 + g.피로 / 60) -
             (kid ? 1 : 3.5),
-          [{ a: '손쓰기', by: q.work.by, with: q.id, b: { ref: q.work.ref, at: q.work.spot, i: q.work.i } }],
+          lend(me, q),
           { whom: q.id },
         );
   // 함께 돌아가기: 아는 사람이 곁에서 같은 데로 떠난다
@@ -1131,11 +1135,6 @@ const drill = (me, c) => {
   return (me.aim ? 8 + 10 * me.t.부지런 : me.age < 30 ? press(me.g.심심) * 0.2 : 0) * t * t;
 };
 // 무엇이 달라지면 얼마나 좋은가. 일의 이름이 아니라 세계의 무엇이 달라지는지로 따진다
-const FORCE_TOOL = new Set(
-  Object.values(FORCE)
-    .map((f) => f.tool)
-    .filter(Boolean),
-);
 export const worry = (me, k, v, c) => {
   const C = CARE[k];
   if (!C) return 0;
@@ -1162,7 +1161,139 @@ const gather = (me) => {
     for (const x in me.mem.place[s].wild ?? {}) if (me.mem.stock[s]?.[x] && !X[x].dull && !X[x].firm && (X[x].unit || eff(me, x).h)) L.add(x);
   return L;
 };
-// 그 성질이 듣는 자리들: 그 물건이 있는 곳, 불이 넉넉히 센 곳, 그 힘을 쓸 연장이 있는 곳, 맨손으로 되면 드는 것이 있는 곳
+// ---- 무엇으로 하면 되나. 해 보거나 본 것만 안다: how[일] = { d 어느 쪽으로, z 얼마나 세게, t: { 무엇으로 → 얼마나 잘 들었나 } }. 맨손은 '-' 로 적는다
+const HANDS = '-',
+  FULL = 2880; // 어른이 온 힘을 쏟는 1분의 일(J)
+// 1분에 재료에 먹힌 일이, 온 힘을 쏟을 때의 몇 할인가. 사람의 힘과 솜씨는 뺀 값이라 누구에게나 같은 저울이다
+export const felt = (me, name, act, v) => {
+  const K = ((me.mem.how ??= {})[name] ??= { d: act.dir, z: act.size, t: {} }),
+    x = act.x ?? HANDS,
+    was = K.t[x];
+  if (was === undefined || v >= Math.max(0, ...Object.values(K.t))) {
+    K.d = act.dir;
+    K.z = act.size;
+  }
+  K.t[x] = Math.round((was === undefined ? v : was * 0.5 + v * 0.5) * 100) / 100;
+};
+// 남이 하는 것을 봤다. 얼마나 잘 되는지는 눈에 보인다. 제가 해 본 것은 그대로 믿는다
+export const watched = (me, e) => {
+  const K = ((me.mem.how ??= {})[e.p] ??= { d: e.dir, z: e.size, t: {} });
+  K.t[e.with ?? HANDS] ??= e.v;
+};
+// 살면서 해 온 일은 무엇으로 어떻게 하는지 안다
+export const versed = (me, r) => {
+  const b = finest(r);
+  felt(me, called(r), { x: b.x, dir: bent(r), size: 1 }, Math.round((b.v / FULL) * 100) / 100);
+};
+export const prized = (me, name) => {
+  const T = me.mem.how?.[name]?.t;
+  let b = null,
+    bv = 0;
+  for (const x in T) if (T[x] > bv) ((bv = T[x]), (b = x));
+  return b === HANDS ? null : b;
+};
+// 이 일을 어떻게 하는지. 해 보거나 본 적 없으면 닮은 일에 비춰 짐작한다
+const knack = (me, w) => {
+  const H = me.mem.how,
+    n = called(w.push);
+  if (H?.[n]) return H[n];
+  let b = null,
+    bv = 0;
+  for (const v of ways()) {
+    const K = v.push && v !== w && H?.[called(v.push)];
+    if (!K || v.push.on !== w.push.on) continue;
+    let q = 0,
+      k = 0;
+    for (const x in w.push.of) {
+      let m = 0;
+      for (const y in v.push.of) m = Math.max(m, looks(x, y));
+      q += m;
+      k++;
+    }
+    q = k ? q / k : 0.3;
+    if (q > bv) {
+      bv = q;
+      b = K;
+    }
+  }
+  return b;
+};
+// 이것으로 하면 얼마나 들까. 써 본 적 없는 것은 써 본 것과 닮은 만큼 듣는다고 여긴다
+const hopeOf = (K, x) => {
+  const k = x ?? HANDS;
+  if (K.t[k] !== undefined) return K.t[k];
+  let v = 0;
+  for (const y in K.t) v = Math.max(v, K.t[y] * akin(x, y === HANDS ? null : y));
+  return v;
+};
+// 있다고 믿는 것 가운데 가장 나은 것: 잘 들을수록 일이 짧고, 멀리 있을수록 가지러 가는 길이 길다. { x, src 어디 있나(null 이면 손), m 일하는 시간, far 더 걷는 시간 }
+const arms = (me, w, at0, c) => {
+  const K = knack(me, w);
+  if (!K) return null;
+  const top = Math.max(0.01, ...Object.values(K.t)),
+    home = me.home,
+    C = new Map([[null, null]]);
+  for (const x in me.hand) if (held(me, x) >= 1) C.set(x, null);
+  const near = (ref) => {
+    for (const x in me.mem.stock[ref] ?? {})
+      if (!C.has(x) && !w.need[x] && X[x] && !X[x].h && !X[x].tap && bel(me, ref, x) >= 1 && X[x].w <= strong(me) * 0.6) C.set(x, ref);
+  };
+  near(at0);
+  near(home);
+  for (const x in K.t)
+    if (x !== HANDS && !C.has(x))
+      for (const s in me.mem.stock) {
+        const S = spot(me, s);
+        if (S && !S.gift && !S.alms && (!S.own || S.own === home) && bel(me, s, x) >= 1 && !C.has(x)) C.set(x, s);
+      }
+  let b = null;
+  for (const [x, src] of C) {
+    const v = hopeOf(K, x);
+    if (v < top * 0.04) continue;
+    const far = src && src !== at0 && src !== me.at ? c.span(src, at0) : 0,
+      m = w.push.J / (FULL * v),
+      n = m + far * 2 + (x ? X[x].w * 0.5 : 0);
+    if (!b || n < b.n) b = { x, src, m, far, n };
+  }
+  return b && { ...b, d: K.d, z: K.z };
+};
+// 곁에서 일하는 사람을 거든다. 같은 데에 같은 쪽으로 힘을 준다. 마땅한 것이 손에 없으면 붙들어 준다
+const lend = (me, q) => {
+  const k = q.work,
+    b = { ref: k.ref, at: k.spot, i: k.i };
+  if (k.a === '힘') return [{ a: k.a, with: k.tool && held(me, k.tool) >= 1 ? k.tool : null, on: k.on, dir: k.dir, size: k.size, aid: q.id, b }];
+  if (k.a === '잇기') return [{ a: k.a, how: k.how, x: k.x, aid: q.id, b }];
+  return [{ a: k.a, by: k.by, with: q.id, b }];
+};
+// ---- 불. 뜨거운 것은 어딘가에서 와야 한다: 거기 묻힌 불씨, 다른 데서 붙여 온 불, 마른 나무를 비벼 낸 불
+const alive = (me, ref, t) => {
+  const f = me.mem.fire?.[ref];
+  return !!f && f.until + coal(ref) > t && !(me.mem.cold?.[ref] > f.t);
+};
+// at0 에 놓은 것 b 에 불을 붙이는 길. more 비비는 데 더 드는 나무, pre 먼저 할 것(불을 얻으러 가기), s 가서 할 것, m 걸리는 시간. x 불을 붙여 들고 갈 것
+export const spark = (me, c, at0, b, x, from = me.at) => {
+  const put = { a: '잇기', how: '얹음', hot: 1, b },
+    lit = Object.keys(me.hand).some((y) => me.hand[y].some((l) => l.lit > c.t));
+  if (lit || alive(me, at0, c.t)) return { more: 0, pre: [], s: [put], m: 4 };
+  let F = null,
+    fd = 1e9;
+  for (const s of [me.home, ...Object.keys(me.mem.place)]) {
+    const S = spot(me, s);
+    if ((s[0] === 'h' && s !== me.home) || (S?.own && S.own !== me.home) || !alive(me, s, c.t) || s === at0) continue;
+    const d = (from === s ? 0 : c.span(from, s)) + c.span(s, at0);
+    if (d < fd) {
+      fd = d;
+      F = s;
+    }
+  }
+  const more = Math.max(0, fd - c.span(from, at0)) * 2,
+    can = x && MAT(x).heat && X[x].w <= 4;
+  if (F && can && more < 40)
+    return { more: 0, pre: [...(from === F ? [] : [go(F)]), { a: '잇기', how: '얹음', x, hot: 1 }], s: [put], m: 5 + more, end: F };
+  if (!x || !isFuel(x)) return null;
+  return { more: 1, pre: [], s: [{ a: '힘', with: x, on: x, dir: [0, 0, 1], size: 1, b }], m: 14 };
+};
+// 그 성질이 듣는 자리들: 그 물건이 있는 곳, 불이 넉넉히 센 곳, 받칠 것이 단단하고 판판한 곳, 걸쳐 말릴 데, 어디서나 되면 드는 것이 있는 곳
 function sites(me, w, c) {
   const r = w.r,
     home = me.home,
@@ -1171,7 +1302,7 @@ function sites(me, w, c) {
     by = (f) => [home, ...Object.keys(P)].filter((s) => !me.mem.razed?.[s] && f(s));
   if (K === 'plot') {
     const f = Object.keys(P).find((q) => thing(q) === r.on),
-      q = f && me.mem.plots.find((k) => k.own === home && !k.busy && fits(r, k) && (r.by !== '절로' || (k.g < 100 && k.dry > 55)));
+      q = f && me.mem.plots.find((k) => k.own === home && !k.busy && fits(r, k) && (!waits(r) || (k.g < 100 && k.dry > 55)));
     return q ? [{ ref: f, i: q.i, o: q }] : [];
   }
   if (K === 'lamp') return c.lamp && c.dark > 0.25 && c.dark < 0.95 && c.h > 16 ? [{ ref: c.lamp.ref }] : [];
@@ -1191,10 +1322,31 @@ function sites(me, w, c) {
       ref,
       o: me.mem.st[ref],
     }));
-  if (r.by === '열') return by((s) => (hearth(s)?.hot ?? 0) >= (r.hot ?? 1)).map((ref) => ({ ref }));
-  const F = r.by === '절로' ? (w.steps.find((q) => q.by)?.by ?? r.by) : r.by,
-    T = by((s) => P[s] && grip(s, F) >= 1);
-  if (T.length && grip(home, F) < 1) return T.map((ref) => ({ ref }));
+  if (r.hot) {
+    const L = by((s) => (hearth(s)?.hot ?? 0) >= r.hot[0] && hearth(s).hot <= (r.hot[1] ?? 1e9));
+    if (L.length) return L.map((ref) => ({ ref }));
+  }
+  const wide = (s) => (!r.sun && !w.r.sun ? 1 : !ROOFED(me, s));
+  if (w.push && !r.on) {
+    /* 받치는 것이 이 일을 얼마나 받아 주나. 맨땅에서도 거의 같으면 어디서나 한다 */ const a = {
+        x: finest(w.push).x,
+        dir: bent(w.push),
+        size: 1,
+        S: 12,
+      },
+      q = (L) => works(w.push, a, { L, hot: w.push.hot?.[0] ?? 20, wet: 0 }),
+      soil = q([]),
+      V = by((s) => P[s] || s === home).map((s) => [s, wide(s) ? q(beside0(s)) : 0]),
+      top = Math.max(soil, ...V.map((o) => o[1]));
+    if (soil < top * 0.9)
+      return V.filter((o) => o[1] >= top * 0.9)
+        .sort((m, n) => c.dist(m[0]) - c.dist(n[0]))
+        .slice(0, 4)
+        .map(([ref]) => ({ ref }));
+  } else if (waits(r)) {
+    const L = by((s) => P[s] && wide(s) && beside0(s).some((o) => o.air));
+    if (L.length) return L.map((ref) => ({ ref }));
+  }
   const x = Object.keys(w.need)[0];
   return by(
     (s) => grown(me, s, x, c.t) >= (X[w.out]?.joy ? 6 : 1) && (s === home || !P[s].own || P[s].own === home) && !P[s]?.gift && !P[s]?.alms,
@@ -1249,12 +1401,6 @@ const bears = (me, ref, need) => {
   }
   return !(all && H.kg && kg > H.kg * 0.8);
 };
-// 이 일은 내가 해 본 어떤 일과 얼마나 닮았나: 같은 힘을 받고, 드는 것의 겉모습이 닮은 만큼
-const fitsAt = (me, ref, T) => {
-  let n = 0;
-  for (const x in me.mem.stock[ref] ?? {}) if (servesAs(x, T)) n += bel(me, ref, x);
-  return n;
-};
 export const looks = (a, b) => {
   const S = X[a].see ?? [],
     Q = X[b].see ?? [];
@@ -1272,10 +1418,12 @@ const pow6 = (n) => {
   for (let i = 0; i < Math.min(12, n); i++) v *= 0.62;
   return v;
 };
+// 이 일은 내가 해 본 어떤 일과 얼마나 닮았나: 받는 것(힘 · 두름 · 불 · 시간)이 같고, 드는 것의 겉모습이 닮은 만큼
+const gets = (r) => (r.J ? 3 : r.coil ? 2 : r.hot ? 1 : 0);
 const resembles = (me, w) => {
   let b = 0;
   for (const v of ways()) {
-    if (v === w || v.r.by !== w.r.by || v.r.on !== w.r.on || !(me.tried?.[v.name] || me.mem.watched[v.name])) continue;
+    if (v === w || gets(v.r) !== gets(w.r) || v.r.on !== w.r.on || !(me.tried?.[v.name] || me.mem.watched[v.name])) continue;
     const sure = me.tried?.[v.name] ? 1 : 1 - pow6(me.mem.watched[v.name]);
     let n = 0,
       q = 0;
@@ -1315,7 +1463,7 @@ function make(me, w, c, k, joy, after) {
   for (const b of sites(me, w, c)) {
     if (CLOTH[b.ref] && w.need && !bears(me, b.ref, w.need)) continue;
     const at0 = b.ref;
-    const wet1 = c.rain && !ROOFED(me, at0) && r.by !== LIGHT && !(JOIN && me.mem.fr?.[at0]?.whole && me.mem.fr[at0].tilt >= JOIN.mat.sheds);
+    const wet1 = c.rain && !ROOFED(me, at0) && kindOf(r) !== 'lamp' && !(JOIN && me.mem.fr?.[at0]?.whole && me.mem.fr[at0].tilt >= JOIN.mat.sheds);
     if (wet1 && !(JOIN && !r.sun && !joy && WORK[at0] && w.goods)) continue; // 비 오는 날 한데서 할 일은 나서기 전에 접는다
     if (c.t - (me.mem.full[at0] ?? -1e9) < 40) continue;
     const have = (x) => {
@@ -1343,7 +1491,11 @@ function make(me, w, c, k, joy, after) {
     for (const x in w.need) if (!X[x].common && w.need[x] > 1) f = Math.min(f, A[x].v / w.need[x]);
     if (f < 0.24) continue;
     const need = (x) => Math.max(1, Math.ceil(Math.round(w.need[x] * f) / A[x].k - 1e-6)),
-      out = Math.max(1, Math.round(w.n * f));
+      out = Math.max(1, Math.round(w.n * f)),
+      arm = w.push ? arms(me, w, at0, c) : null;
+    if (w.push && !arm) continue; /* 무엇으로 어떻게 하는지 모르거나 마땅한 것이 없다 */
+    const fire = w.steps.some((q) => q.lit),
+      wick = fire && (r.on ? Object.keys(r.of)[0] : FUEL);
     let gain = joy ?? 0;
     if (!joy) {
       if (r.self) gain = drill(me, c);
@@ -1366,7 +1518,9 @@ function make(me, w, c, k, joy, after) {
       at = me.at,
       bad = false,
       beg = null,
-      load = strong(me) - kg(me.hand);
+      load = strong(me) - kg(me.hand) - (arm?.x && arm.src && arm.src !== at0 ? X[arm.x].w : 0),
+      F = fire ? spark(me, c, at0, null, A[wick]?.x ?? wick) : null;
+    if (fire && !F) continue;
     const step = (ref) => {
       if (at !== ref) {
         s.push(go(ref));
@@ -1376,7 +1530,7 @@ function make(me, w, c, k, joy, after) {
     };
     for (const x0 in w.need) {
       const x = A[x0].x,
-        n = need(x0) - held(me, x);
+        n = need(x0) + (F && x0 === FUEL ? F.more : 0) - held(me, x);
       if (n <= 0) continue;
       if (at0 !== home && grown(me, at0, x, c.t) >= n) {
         pick.push([x, n]);
@@ -1432,18 +1586,43 @@ function make(me, w, c, k, joy, after) {
         }
       if (b) s.push(mv(b, 1, home, id));
     } // 도시락
+    if (arm?.x && arm.src && arm.src !== at0) {
+      step(arm.src);
+      s.push(mv(arm.x, 1, arm.src, id));
+    }
+    const B = { ref: at0 },
+      G = F && spark(me, c, at0, B, A[wick]?.x ?? wick, at);
+    if (F && !G) continue;
+    if (G) {
+      for (const k of G.pre) {
+        if (k.a === '이동') step(k.to);
+        else s.push(k);
+      }
+      m += G.m;
+    }
     step(at0);
     for (const [x, n] of pick) s.push(mv(x, n, at0, id));
-    const B = { ref: at0 };
-    if (FORCE[r.by]?.table && at0 === home) B.tab = 1;
+    if (r.coil && at0 === home) B.tab = 1; /* 앉아서 하는 손일은 탁자에서 */
     if (b.i !== undefined) B.i = b.i;
-    let wait2 = 0;
+    let wait2 = 0,
+      back = [];
     for (const q of w.steps) {
-      if (q.lay) for (const x in q.lay) s.push(mv(A[x].x, need(x), id, at0, { b: B }));
-      else if (q.by) s.push({ a: '손쓰기', by: q.by, p: w.name, b: B });
-      else wait2 = q.wait;
+      if (q.lay) for (const x in q.lay) s.push(mv(A[x].x, Math.max(1, Math.ceil(Math.round(q.lay[x] * f) / A[x].k - 1e-6)), id, at0, { b: B }));
+      else if (q.lit) {
+        s.push(...G.s);
+        if (G.more) s.push(mv(A[wick]?.x ?? wick, G.more, id, at0, { b: B })); /* 비비던 나무도 마저 땐다 */
+      } else if (q.push) {
+        if (arm.x && arm.src === at0) {
+          s.push(mv(arm.x, 1, at0, id));
+          back = [mv(arm.x, 1, id, at0)];
+        }
+        s.push({ a: '힘', with: arm.x, on: q.push.on ?? A[Object.keys(q.push.of)[0]].x, dir: arm.d, size: arm.z, p: w.name, b: B }, ...back);
+      } else if (q.coil) {
+        const y = Object.keys(q.coil.of ?? {})[0];
+        s.push({ a: '잇기', how: '두름', x: y ? (A[y]?.x ?? y) : null, on: q.coil.on ?? null, p: w.name, b: B });
+      } else wait2 = q.wait;
     } // 불 위의 것은 기다리지 않아도 된다. 때를 기억했다가 돌아온다
-    m += w.m * (1.5 - 0.6 * sk) * (0.4 + 0.6 * f) + (wait2 ? 5 + hsp(at0) : 0);
+    m += (w.m - w.load + (arm ? arm.m : 0)) * (1.5 - 0.6 * sk) * (0.4 + 0.6 * f) + (wait2 ? 5 + hsp(at0) : 0);
     if (w.goods && !wait2) {
       const more = Object.keys(r.to).filter((x) => x !== w.out && x !== r.leave);
       s.push(
@@ -1458,25 +1637,24 @@ function make(me, w, c, k, joy, after) {
       m += 2 + hsp(at0) * 0.5;
     }
     let v = gain;
-    {
-      const t = FORCE[r.by]?.tool;
-      if (t && fitsAt(me, at0, t) < 1) {
-        m += w.m * 0.8;
-        v *= 0.8;
-      }
+    if (arm?.x && arm.src && arm.src !== at0) {
+      /* 가져온 연장은 가져온 데로 */ if (arm.src !== home) s.push(go(arm.src));
+      else if (s.findLast((k) => k.a === '이동')?.to !== home) s.push(go(home));
+      s.push(mv(arm.x, 1, id, arm.src));
+      m += arm.far;
     }
-    if (windy(at0, r.by) && c.sky !== '바람' && c.still) v *= 0.85;
+    if (c.sky !== '바람' && c.still && beside0(at0).some((o) => o.sail)) v *= 0.85;
     if (sk < 0.12 && !joy) v = v * 0.6 + press(me.g.심심) * 0.25 + 4;
     for (const o of me.mem.hot) if (m > o.due - c.t - c.span(at0, o.ref)) v -= 6 + 8 * sk; // 불 위에 둔 것이 있으면 오래 걸리는 일은 미룬다
     const ok = clamp(1 - w.hard * p15(1 - sk), 0.1, 1) * (wait2 ? 0.75 + 0.25 * sk : 1),
-      tire = w.steps.reduce((a, q) => a + (q.by && q.by !== LIGHT ? 0.1 : 0), 0);
+      tire = w.steps.reduce((a, q) => a + (q.push || q.coil ? 0.1 : 0), 0);
     if (w.goods && !joy) for (const x in w.need) if (!X[x].common) v -= need(x) * other(me, A[x].x, w);
     v =
       v * ok * k * hunch -
       (hunch < 1 ? 3 * me.t.겁 : 0) +
       (habit * 1.5 + sk * 5) * (w.goods && !joy ? clamp(0.5 + gain / 14, 0, 1) : 1) -
       cost(me, m, c) -
-      tire * w.m * f * 0.15 -
+      tire * (arm ? arm.m : w.m) * f * 0.15 -
       1 -
       shy;
     if (wet1) {
@@ -1770,7 +1948,7 @@ export function topic(me, q, c, chat) {
     if (p && belT(me, p.s, p.x) > t - 2880) add(26, '알림', { x: p.x, at: p.s, low: true });
   }
   // 앞으로 할 일, 집안 사정, 밭, 사람에 대한 마음
-  const next = (me.plan ?? []).find((s) => s.a === '손쓰기' && s.b && !s.with),
+  const next = (me.plan ?? []).find((s) => (s.a === '힘' || s.a === '잇기' || (s.a === '손쓰기' && !s.with)) && s.b && !s.aid),
     job = next && me.plan.find((s) => s.p)?.p;
   if (job && !vis?.doing) add(12, '알림', { a: '바꿈', w: me.id, p: job, will: true });
   const mine = (x) => bel(me, me.home, x);

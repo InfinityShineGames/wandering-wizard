@@ -1,8 +1,8 @@
 // 사건은 이름이 아니라 「누구의 무엇이 얼마나 달라졌나」다. 기억에 남는 만큼도, 고맙고 미운 것도, 걱정과 다행도 여기서 나온다
 // d: [누구(p사람, h집, 자리), 무엇(몸 · 재산 · 쓸모 · 마음), 얼마나(나빠지면 음수)]
-import { STUFF as X, HOMES, SPOTS, FORCE } from './land.js';
+import { STUFF as X, HOMES, SPOTS } from './land.js';
 import * as M from './mind.js';
-import { ways } from './matter.js';
+import { ways, isTool } from './matter.js';
 import { liveAt, named } from './known.js';
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v),
   num = (r) => +String(r).slice(1),
@@ -98,7 +98,7 @@ export const feel = (me, e) => {
   return v;
 };
 // 몸이 늘 하는 것들. 이것만으로는 이야깃거리가 아니다
-const COMMON = new Set(['이동', '옮김', '손쓰기', '쉼', '바꿈', '닿음', '말', '깸', '날', '묵음']);
+const COMMON = new Set(['이동', '옮김', '힘', '잇기', '손쓰기', '쉼', '바꿈', '닿음', '말', '깸', '날', '묵음']);
 // 얼마나 기억에 남나: 달라진 크기와, 내 일인 정도와, 드문 정도. 늘 있는 일은 곧 잊는다
 export const mark = (me, e) => {
   let v = 0;
@@ -194,7 +194,7 @@ export function judge(me, e, near) {
 }
 // 하루에 그만큼은 식구가 쓴다. 그보다 많이 비었으면 누가 가져간 것이다
 // 써도 줄지 않는 것: 힘을 쓰는 연장, 무엇을 담는 것. 이것이 줄었으면 누가 가져간 것이다
-const lasts = (x) => X[x].holds > 0 || Object.values(FORCE).some((q) => q.tool === x);
+const lasts = (x) => X[x].holds > 0 || isTool(x);
 export const unaccounted = (me, x, was, n, t, last) => {
   const day = Math.max(0, t - last) / 1440,
     folk = M.crew2(me),

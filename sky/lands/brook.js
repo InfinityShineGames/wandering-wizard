@@ -1,6 +1,6 @@
 // 작은 개울 마을의 자료. 엔진은 다른 세 마을과 똑같은 것이고, 여기 적힌 것만 다르다
 // 산에서 내려온 개울이 땅을 둘로 가른다. 이쪽은 오래 캐고 뜯어 땅이 여위었고, 건너편은 아무도 간 적이 없어 산열매가 그대로 달려 있다
-import { STUFF as HILL, BODY as HB, FORCE as HF, SPOIL as BAD, TURNS as HT, COMMON as HC, CARE as HR, SAY as HS } from './hill.js';
+import { STUFF as HILL, BODY as HB, SPOIL as BAD, TURNS as HT, COMMON as HC, CARE as HR, SAY as HS } from './hill.js';
 import { STUFF as RIVER, BODY as RB } from './river.js';
 import { THINGS, BODIES, join, words, units, acts } from './works.js';
 export const R = 24;
@@ -27,8 +27,8 @@ export const THING = { h: '화로', r: '지붕', 's:화덕': '화로' },
   KIND = { 지붕: 'roof' },
   THATCH = ['r1', 'r2'];
 export const HEARTH = {
-  's:화덕': { burn: 140, hot: 2, guard: 0.6 },
-  h: { burn: 105, hot: 1, guard: 0.35 },
+  's:화덕': { burn: 140, hot: 320, guard: 0.6 },
+  h: { burn: 105, hot: 200, guard: 0.35 },
 }; /* guard 돌과 흙이 둘러 밖으로 새는 열의 몫. 잠정 */
 const pick = (O, L) => Object.fromEntries(L.map((x) => [x, O[x]]));
 export const STUFF = {
@@ -58,7 +58,7 @@ export const STUFF = {
   개울물: { ...RIVER.강물 },
   산열매: { see: ['둥긂', '붉음', '단내'], unit: 1, cap: 30, trade: 1, keep: { n: 2, per: 3 }, w: 0.3, h: 13, d: 4, val: 1.1, rot: 8, burn: 60 },
   // 쏟으면 쌓이는 것. vol 한 짐의 부피(m3), wash 물살이 이만큼 빠르면(m/s) 쓸려 간다: 참흙 0.76, 자갈과 섞인 돌 1.52 는 Fortier & Scobey(1926)의 값. 주먹에서 머리만 한 돌은 더 버티므로 2.2 로 두었다(잠정)
-  흙: { see: ['부스러기', '붉음'], w: 11, val: 0.1, vol: 0.007, wash: 0.76 },
+  흙: { soil: 1, see: ['부스러기', '붉음'], w: 11, val: 0.1, vol: 0.007, wash: 0.76 },
   돌: { see: ['둥긂', '단단함'], w: 11, val: 0.1, vol: 0.007, wash: 2.2, firm: 1 },
 };
 STUFF['마른 나무'] = { ...STUFF['마른 나무'], soak: '젖은 나무' };
@@ -89,9 +89,7 @@ export const BODY = {
   ...Object.fromEntries(['개울물', '나물국', '재', '뒷거름', '거름'].map((x) => [x, { pour: 1, size: [0.1, 0.05, 0.1] }])),
 };
 export const SPOIL = BAD,
-  FORCE = { ...HF },
   CARE = HR;
-export const TOOLS = { 's:널터': { 절로: 1 }, 's:물가': { 치댐: 1 } };
 const swap = (r) => {
   const o = structuredClone(r);
   if (o.of?.샘물) {

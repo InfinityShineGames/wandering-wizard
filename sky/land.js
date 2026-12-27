@@ -30,8 +30,6 @@ export const {
   PLOTS = [],
   STUFF,
   SPOIL,
-  FORCE,
-  TOOLS = {},
   THING,
   KIND = {},
   HEARTH,
@@ -62,7 +60,8 @@ export const {
 export const FUEL = Object.keys(STUFF).find((x) => STUFF[x].fuel) ?? null,
   DUNG = Object.keys(STUFF).find((x) => STUFF[x].dung) ?? null,
   DRESS = Object.keys(STUFF).find((x) => STUFF[x].dress) ?? null;
-export const LIGHT = Object.keys(FORCE).find((x) => FORCE[x].light) ?? null;
+// 땅을 파면 나오는 것
+export const SOIL = Object.keys(STUFF).find((x) => STUFF[x].soil) ?? null;
 const stood = (G) => ({
   ...G,
   WALL,

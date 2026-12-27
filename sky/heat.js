@@ -1,8 +1,8 @@
 // 열과 물은 닿은 것끼리 건너간다. 화덕도 지붕도 억새도 사람도 여기서는 「어디에 있는, 이만큼 넓고, 이만큼 젖은 것」일 뿐이다
 // 타는 것은 모두 불이고, 불은 거리와 바람만큼 열을 건넨다. 받은 것은 마르고, 더 받으면 붙고, 살이면 덴다
-import { STUFF as X, HOMES, JOIN, WATER } from './land.js';
-import { MAT, soft, FUELS } from './stuff.js';
-import { hearth } from './matter.js';
+import { STUFF as X, HOMES, SPOTS, JOIN, WATER, HEARTH, BURNS, FUEL } from './land.js';
+import { MAT, soft, FUELS, isFuel } from './stuff.js';
+import { hearth, fires0 } from './matter.js';
 import { POS } from './nav.js';
 import { HW, HD, sq, TREES } from './solid.js';
 import { bodyOf, ROOTED } from './tops.js';
@@ -63,7 +63,48 @@ export const DRYAIR = { 맑음: 1, 바람: 1.5, 안개: 0.15, 비: 0 };
 // 젖어서 된 것은 다 마르면 도로 마른 것이 된다
 const DRYTO = {};
 for (const x in X) if (X[x].soak) DRYTO[X[x].soak] = x;
+// 재에 묻힌 불씨가 살아 있는 동안(분). 둘러싼 것이 열을 가둘수록 오래간다. 집 화로면 열 시간쯤. 잠정
+export const coal = (ref) => {
+  const H = fires0(ref);
+  return H ? Math.round(900 * (1 - H.guard)) : 0;
+};
+export const EMBER = 600, // 불씨와 불꽃의 뜨거움(도). 장작 숯불이 600 ~ 800도다
+  CARRY = 60; // 들고 다니는 불이 꺼지지 않는 동안(분). 잠정
+const SPARK = 4000; // 마른 나무 둘을 비벼 불씨를 얻기까지 비빈 자리에 모여야 하는 열(J). 활비비로 어른이 몇 분 걸린다. 잠정
 export const Heat = {
+  // 처음부터 살아 있던 불씨: 어젯밤에 묻어 둔 것이라 아침까지 간다
+  banked0() {
+    this.ember = {};
+    for (const h in HOMES) if (HEARTH[h] ?? HEARTH.h) this.ember[h] = this.t + 240;
+    for (const s in SPOTS) if (HEARTH[s]) this.ember[s] = this.t + 240;
+  },
+  // 여기 댈 수 있는 뜨거운 것이 있나(도). 타는 불, 재 속의 불씨, 켜 둔 초, 손에 든 불. 없으면 0
+  flame(me, ref, h) {
+    const t = this.t,
+      lit = (S) => Object.values(S ?? {}).some((L) => L.some((l) => l.lit > t));
+    if (lit(me?.hand)) return EMBER;
+    if (h) for (const L of Object.values(this.store[ref] ?? {})) for (const l of L) if (l.lit > t && l.at === h.at) return EMBER;
+    if ((h && h.rub >= SPARK) || (this.ember?.[ref] ?? -1) > t || this.heaps.some((q) => q.ref === ref && q.fire > 0)) return EMBER;
+    return BURNS.some(([s, x]) => s === ref && this.has(s, x) >= 1) ? EMBER : 0;
+  },
+  // 불이 다 타면 재 속에 불씨가 남는다. 비나 물에 꺼진 불은 남기지 않는다
+  dies(h, wet) {
+    h.fire = 0;
+    (this.ember ??= {})[h.ref] = wet ? 0 : this.t + coal(h.ref);
+  },
+  // 한데의 불씨는 비를 맞으면 죽는다
+  drowns() {
+    if (this.sky === '비' && this.t % 10 === 0)
+      for (const r in this.ember ?? {}) if (this.ember[r] > this.t && POS[r] && this.over(...POS[r]) < 1 && !HOMES[r]) this.ember[r] = 0;
+  },
+  // 마른 것 둘을 비비면 힘이 열이 된다. J 이번 1분에 한 일. 식는 것보다 빨리 쌓여야 불씨가 난다
+  rubs(h, x, J, dir, wet) {
+    const [dx, dy, dz] = dir,
+      slide = 1 - (dy * dy) / (dx * dx + dy * dy + dz * dz || 1),
+      dry = x && isFuel(x) ? Math.max(0, 1 - 4 * wet) : 0;
+    h.rub = (h.rub ?? 0) * 0.92 + J * 0.4 * slide * dry;
+    return h.rub / SPARK;
+  },
   // 그 묶음이 놓인 데
   spotAt(ref, l) {
     const p = l.P?.find((q) => q) ?? l.at;
@@ -343,3 +384,4 @@ export const Heat = {
   },
 };
 void WATER;
+void FUEL;
