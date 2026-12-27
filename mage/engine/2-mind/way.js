@@ -214,6 +214,12 @@ export const make = (C, M) => {
         P = points(L);
       return find(m, p, PEEK, (x, h, z) => ((e) => P.some((q) => M.clear(m, B, e, q, L)))(eyeOf([x, h, z], 'stand', m.tall)));
     },
+    // 지금 선 데서, 믿는 것들 사이로 저 상자들이 보이나. 살필 만한 거리에서만
+    sees: (m, L) => {
+      const e = eyeOf(m.self.p, m.self.pose, m.tall),
+        B = M.blocks(m);
+      return points(L).some((q) => (q[0] - e[0]) * (q[0] - e[0]) + (q[2] - e[2]) * (q[2] - e[2]) < PEEK * PEEK * 1.2 && M.clear(m, B, e, q, L));
+    },
     // 그 점까지. 못 가면 null
     start,
     near: (m, p, d, ok) => find(m, p, d, ok),

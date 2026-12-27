@@ -9,15 +9,18 @@ export const make = (C, M, W, X) => {
   // 겉으로 보아 성하지 않다
   const bad = (q) => !!(q.ill || q.hurt || q.thin);
   const bedded = (q) => C.first.some((o) => o.p && C.can(o.kind, 'lie') && gap(o.p, q.p) < 0.7);
-  // 데려다 눕힐 데: 그 사람 집의 빈 자리, 모르면 우리 집의 빈 자리
+  // 데려다 눕힐 데: 그 사람의 자리를 알면 거기, 아니면 그 사람 집의 빈 자리, 모르면 우리 집의 빈 자리
   const nest = (m, f) => {
+    const at = (o) => [o.p[0], o.p[1] + C.form({ kind: o.kind }).top, o.p[2]],
+      own = C.first.find((o) => m.kit[o.i] === f && o.p && m.on[o.i] === 1 && C.can(o.kind, 'lie'));
+    if (own && !M.bodies(m).some((q) => q.pose === 'lie' && gap(q.p, own.p) < 0.7)) return at(own);
     for (const h of [m.who[f]?.home, m.home]) {
       const H = m.homes[h];
       if (!H) continue;
       for (let i = H.from; i <= H.to; i++) {
         const o = C.first[i];
         if (!o?.p || m.on[i] !== 1 || !C.can(o.kind, 'lie') || i === m.bed || M.bodies(m).some((q) => q.pose === 'lie' && gap(q.p, o.p) < 0.7)) continue;
-        return [o.p[0], o.p[1] + C.form({ kind: o.kind }).top, o.p[2]];
+        return at(o);
       }
     }
     return null;
@@ -65,6 +68,10 @@ export const make = (C, M, W, X) => {
       return 0;
     },
     cand: (m, x) => {
+      /* 업혀서 깼다. 성하면 제 발로 서고 싶고, 앓거나 지쳤으면 업힌 채로 있는다. 물 위에서는 안 내린다. 잠정 */ if (m.self.borne) {
+        if (C.land.deep(m, m.self.p[0], m.self.p[2]) < 0.5) x.add('내림', 14 - 0.25 * m.self.sick - 0.1 * m.self.g.tired, () => [{ act: { do: 'part', how: 'drop', what: { self: 1 } } }], {});
+        return;
+      }
       if (m.age < 5) return;
       for (const k in m.who) {
         const f = +k,

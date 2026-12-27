@@ -35,12 +35,12 @@ export const make = (C, M, W) => {
     };
   })();
   // 가까운 지붕 밑 몇 곳
-  const roofs = (m, n = 3) => {
+  const roofs = (m, n = 3, far = 1.5) => {
     const L = ROOFS()
       .filter(([, i]) => m.on[i] === 1)
       .map(([p]) => [gap(m.self.p, p), p])
       .sort((a, b) => a[0] - b[0] || a[1][0] - b[1][0] || a[1][2] - b[1][2]);
-    return L.filter(([, p], i) => L.slice(0, i).every(([, q]) => gap(p, q) > 1.5)).slice(0, n).map(([, p]) => p);
+    return L.filter(([, p], i) => L.slice(0, i).every(([, q]) => gap(p, q) > far)).slice(0, n).map(([, p]) => p);
   };
   // 불을 담는 것들 { i, kind, p 불 놓는 데, u 트인 쪽, in 안쪽 깊이, y 바닥 }. 놓인 데는 안 바뀐다고 믿는 동안만
   const PITS = C.first.filter((o) => o.p && kinds[o.kind].pit);

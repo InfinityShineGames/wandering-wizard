@@ -3,7 +3,8 @@ import { BOTHER } from '../tools.js';
 // 젖으면 아까운 값 · 집에서 이 안의 것만 챙긴다(m) · 젖은 옷이 거슬리는 값. 잠정
 const LOSS = 11,
   FAR = 20,
-  DAMP = 11;
+  DAMP = 11,
+  /* 집어 드는 동안(초) */ SNATCH = 10;
 export const make = (C, M, W, X) => {
   const { T } = X;
   const look = (m, s) => (s.i !== undefined ? m.look[s.i] : m.more.find((o) => o.id === s.id)?.look),
@@ -28,7 +29,8 @@ export const make = (C, M, W, X) => {
   const step = (m, x) => {
     const i = mine(m);
     if (i >= 0 && m.sky?.rain) {
-      /* 지붕 밑이라고 믿는 바로 그 점에 둔다. 처마 끝에 두면 도로 비를 맞는다 */ for (const q of T.roofs(m, 3)) {
+      /* 지붕 밑이라고 믿는 바로 그 점에 둔다. 처마 끝에 두면 도로 비를 맞는다 */ for (const q of T.roofs(m, 24, 0.5)) {
+        /* 자리가 찬 데는 건너뛴다 */ if (X.sour(m, 'lay', q)) continue;
         const P = W.near(m, q, 0.6);
         if (P) return { acts: down(m, i, P, q), aim: { in: 1 } };
       }
@@ -57,7 +59,7 @@ export const make = (C, M, W, X) => {
   return {
     cand: (m, x) => {
       /* 다른 일에 쓰려고 쥔 것이 있으면 그 일부터 한다 */ const v = mine(m) < 0 ? worth(m, x) : 0;
-      if (v > 0) x.add('걷기', v, () => step(m, x), { rain: 1 }, out(m, x)[0]?.p);
+      if (v > 0) x.add('걷기', v, () => step(m, x), { rain: 1 }, out(m, x)[0]?.p, undefined, SNATCH);
       const h = hang(m, x);
       if (h)
         x.add('널기', DAMP * Math.min(1, look(m, h.s)?.wet ?? 0) * (0.3 + 0.7 * m.nature.부지런) - BOTHER - X.cost(m, x.far(h.s.p), x.dark), () => {

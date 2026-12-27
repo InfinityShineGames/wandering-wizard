@@ -25,7 +25,7 @@ export const make = ({ things, bodies, news, from }, truth, known, X) => ({
       /* 내 몸이나 손에 닿은 것은 눈을 감아도 안다. 자는 사람은 손에서 빠져나간 것도 모른다 */ if (sl || (!mine && (d > n.far || !see.sees(e, n.by, t)))) continue;
       const lit = see.lit(n.p, t),
         plain = mine || catches(Math.max(0.2, dist(e, [n.p[0], n.p[1] + 1, n.p[2]])), n.wide ?? 1, lit);
-      L.push([d, { p: pt(n.p), who: name(n.by), ...(n.like && plain ? { like: n.like, n: n.n } : {}), ...(n.a ? { from: side(n.a) } : {}), ...(n.b ? { to: side(n.b) } : {}), ...(n.offer ? { offer: 1 } : {}), ...(n.touch ? { touch: 1 } : {}), ...(n.hit ? { hit: n.hit } : {}) }]);
+      L.push([d, { p: pt(n.p), who: name(n.by), ...(n.like && plain ? { like: n.like, n: n.n } : {}), /* 업히거나 들린 사람 */ ...(n.body !== undefined ? { whom: name(n.body) } : {}), ...(n.a ? { from: side(n.a) } : {}), ...(n.b ? { to: side(n.b) } : {}), ...(n.offer ? { offer: 1 } : {}), ...(n.touch ? { touch: 1 } : {}), ...(n.hit ? { hit: n.hit } : {}) }]);
     }
     return { happened: L.sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1]) < JSON.stringify(b[1]) ? -1 : 1)).map((x) => x[1]) };
   },

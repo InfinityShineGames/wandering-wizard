@@ -15,6 +15,7 @@ import * as give from '../2-law/give.js';
 import * as bear from '../2-law/bear.js';
 import * as touch from '../2-law/touch.js';
 import * as deed from '../2-law/deed.js';
+import * as free from '../2-law/free.js';
 // 힘과 이어짐:
 import * as strain from '../2-law/strain.js';
 import * as harm from '../2-law/harm.js';
@@ -54,6 +55,7 @@ export const ACTS = {
   'join.give': give,
   'join.bear': bear,
   'join.touch': touch,
+  'part.free': free,
   // 힘과 이어짐:
   force,
   'join.wind': wind,
@@ -66,6 +68,7 @@ export const ACTS = {
 };
 // 얹기는 받는 것이 사람의 손이면 give, 몸과 등이면 bear, 얹는 것이 제 몸이면 touch, 제 손에 들지 않은 것(고인 물, 그릇 속의 것)이면 떠 담고 붓는 pour, 나머지는 lay 다.
 export const lawOf = (g) => {
+  /* 떼어 놓는 것이 제 몸이면 남의 등과 손에서 내려서는 것이다 */ if (g.do === 'part' && g.what?.self) return 'part.free';
   if (g.do === 'join' && g.how === 'lay') return g.what?.self ? 'join.touch' : g.to?.hand ? 'join.give' : g.what?.back !== undefined || g.to?.worn || g.to?.back ? 'join.bear' : g.what && (g.what.hand === undefined || g.what.in !== undefined) ? 'join.pour' : 'join.lay';
   return g.how ? `${g.do}.${g.how}` : g.do;
 };

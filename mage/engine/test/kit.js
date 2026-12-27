@@ -118,7 +118,7 @@ export const town = (L, first = [], { homes = [], ground, more, saved, order, st
         /* force { 얼굴: [차례, …] } 시험이 정해 둔 몸짓. 다 하고 나면 제 마음대로 한다. 그동안에도 보고 듣고 기억한다 */ const Q = force?.[m.me];
         if (run[m.me] && m.self.act) return { keep: 1, why: '대본' };
         run[m.me] = !!Q?.length;
-        if (run[m.me]) return { acts: Q.shift(), why: '대본' };
+        if (run[m.me]) return ((q) => (Array.isArray(q) ? { acts: q, why: '대본' } : { ...q, why: '대본' }))(Q.shift());
         const r = M.judge(m);
         if (r.say) said.push({ t: m.t, by: m.me, to: r.say.to?.face ?? r.say.to, c: r.say.c });
         if (!r.keep) (acts[m.me] ??= []).push({ t: m.t, why: r.why, acts: r.acts });

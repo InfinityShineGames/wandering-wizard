@@ -29,7 +29,7 @@ export const make = (read, submit) => {
         /* 새로 손을 댄 이, 없으면 손을 뗀 이 */ const fresh = (b.who ?? []).filter((k) => !a.who?.includes(k)),
           by = (fresh.length ? fresh : (a.who ?? []).filter((k) => !b.who?.includes(k)))[0] ?? (b.gut || b.worn || b.back ? b.who[0] : undefined);
         if (by === undefined || !bodies.of(by)) continue;
-        submit([['news.put', { t, kind: 'deed', by, p: things.at(by, t).p, like: o.kind, n: Math.round(m.n * 100) / 100, wide: things.form(o.k).wide, a, b, loud: 0, far: FAR }]], by);
+        submit([['news.put', { t, kind: 'deed', by, p: things.at(by, t).p, like: o.kind, n: Math.round(m.n * 100) / 100, wide: things.form(o.k).wide, a, b, ...(bodies.of(o.k) ? { body: o.k } : {}), loud: 0, far: FAR }]], by);
       }
     },
   };
