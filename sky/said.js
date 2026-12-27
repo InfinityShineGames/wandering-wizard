@@ -105,6 +105,7 @@ export function naming(c, w, to, re) {
       return { tone: '알림', c: { s: v > 0 ? (f.a === '몸' ? '다행' : '다정') : c.again ? '또' : f.a === '몸' ? '딱함' : f.low ? '걱정' : '저런', w: f.w ?? to } };
     if (v > 0) return { tone: '고마움', c: f.a === '말' ? { s: f.c?.want ? '달램' : '알려줌', w: f.w } : f.s === '풀림' ? { s: '고마워' } : f.a === '붙듦' ? { s: '붙든덕' } : f };
     if (f.a === '말') return { tone: mine ? '사과' : '나무람', c: { s: '너무함', w: mine ? me : f.w } };
+    if (f.w && f.w !== to && !mine) return { tone: '알림', c: f }; // 남이 한 일을 이야기한다
     if (f.a === '물길' && f.not) return { tone: '알림', c: { s: '물은아래로', w: me } };
     return { tone: mine && !f.not ? '사과' : '나무람', c: f };
   }

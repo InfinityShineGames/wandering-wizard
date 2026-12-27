@@ -26,7 +26,7 @@ export function willing(me, q, f, c) {
   if (f.a === TAKE) {
     // 내 것이 줄어드는 일. 얼마나 아쉬운지는 지금 가진 것과 쓸 데에서, 반가움은 받을 것과 그 사람의 형편에서 나온다
     const mine = (s) => s === me.home || spot(me, s)?.own === me.home,
-      have = f.from && f.from !== me.home ? bel(me, f.from, f.x) : held(me, f.x) + (me.at === me.home ? bel(me, me.home, f.x) : 0),
+      have = f.from && (f.from !== me.home || f.w === q) ? bel(me, f.from, f.x) : held(me, f.x) + (me.at === me.home ? bel(me, me.home, f.x) : 0),
       hun = me.mem.seen[q]?.hun ?? 0,
       debts = me.mem.lent.filter((o) => o.to === q && c.t - o.t > 2880).length,
       gone = f.mk && Object.keys(me.mem.stock).some((s) => mine(s) && me.mem.stock[s][f.mk]?.top >= 1 && me.mem.stock[s][f.mk].n < 1);
@@ -383,6 +383,7 @@ export function hear(me, e, c) {
       /* 제가 한 일이 싫다는 말 */ if (f.a === '떨어짐' && !e.src) M.owns(me, q, f, t);
       return say(feels(me.id, rel(me, q).sore < 25 ? 0 : -0.2, { s: '용서', w: q }));
     }
+    if (f.w && f.w !== me.id) return f.a ? tell(me, e, f, c, say) : null; // 남이 한 일을 싫어한다는 말. 그런 일이 있었다고 듣는다
     return blamed(me, q, f, c, say);
   }
   if (k.know) return null;
