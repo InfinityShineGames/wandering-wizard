@@ -1,6 +1,6 @@
 import { spin } from '../0-kernel/shape.js';
 // 떨어짐. 놓인 것 밑에 아무것도 없으면 내려가기 시작하고, 닿는 초에 그 면에 놓인다. 까닭은 묻지 않는다
-export const needs = { read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.near', 'things.still', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'from.rests', 'from.floors', 'from.tied'], submit: ['things.move', 'news.put'], on: ['things.place', 'things.gone'] };
+export const needs = { read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.near', 'things.still', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'from.rests', 'from.floors', 'from.tied'], submit: ['things.move', 'news.put'], on: ['things.place', 'joins', 'ground'] };
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   const drop = (o, t) => {

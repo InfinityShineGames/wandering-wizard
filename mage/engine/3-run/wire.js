@@ -1,3 +1,5 @@
+import { ACTS, SLOW, REACT } from './laws.js';
+import * as sense from '../2-law/sense.js';
 // 소유자와 나온 값과 법칙을 잇는다. 법칙마다 needs 에 적은 함수만 담아 건넨다
 import { make as time } from '../1-world/1-own/time.js';
 import { make as sky } from '../1-world/1-own/sky.js';
@@ -16,19 +18,6 @@ import { between } from '../0-kernel/sight.js';
 import { bodyShape } from '../0-kernel/body.js';
 import { make as firstOf } from '../1-world/2-from/first.js';
 import { make as seeOf } from '../1-world/2-from/see.js';
-import * as go from '../2-law/go.js';
-import * as grip from '../2-law/grip.js';
-import * as lay from '../2-law/lay.js';
-import * as drop from '../2-law/drop.js';
-import * as gulp from '../2-law/gulp.js';
-import * as pose from '../2-law/pose.js';
-import * as rest from '../2-law/rest.js';
-import * as live from '../2-law/live.js';
-import * as fall from '../2-law/fall.js';
-import * as sense from '../2-law/sense.js';
-// 몸짓의 이름 → 법칙. 쥐기 · 얹기 · 놓기는 방식으로 갈린다
-const ACTS = { go, 'join.grip': grip, 'join.lay': lay, 'part.drop': drop, gulp, pose, rest };
-export const lawOf = (g) => (g.how ? `${g.do}.${g.how}` : g.do);
 const pick = (from, names, who) => {
   const o = {};
   for (const n of names) {
@@ -65,5 +54,6 @@ export const wire = (land, { seed, strict }) => {
       };
     return { ...L.make(pick(read, L.needs.read, name), gate, truth, known), needs: L.needs, feet: L.feet };
   };
-  return { own, from, sub, acts: Object.fromEntries(Object.entries(ACTS).map(([k, L]) => [k, build(L, k)])), slow: [build(live, 'live')], fall: build(fall, 'fall'), sense: build(sense, 'sense'), solid: S };
+  const react = REACT.map(([n, L]) => build(L, n));
+  return { own, from, sub, acts: Object.fromEntries(Object.entries(ACTS).map(([k, L]) => [k, build(L, k)])), slow: SLOW.map(([n, L]) => build(L, n)), react, sense: build(sense, 'sense'), solid: S };
 };

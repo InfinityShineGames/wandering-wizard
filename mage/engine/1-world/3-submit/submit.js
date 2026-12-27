@@ -95,7 +95,7 @@ export const make = (own, { strict = true } = {}) => {
         own[m].do[g](...a);
         if (f === 'things.shape') MOVES.push({ k: a[0], from: R.of(a[0]).at });
       }
-      changed.add(m === 'things' ? (g === 'turn' ? 'things.state' : 'things.place') : f);
+      changed.add(m === 'things' ? (g === 'turn' ? 'things.state' : 'things.place') : m === 'joins' || m === 'ground' ? m : f);
     });
     if (strict) {
       const d = weigh() - before - outside;

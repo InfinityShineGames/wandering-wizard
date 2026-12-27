@@ -1,149 +1,86 @@
 # engine: 모듈 사이의 약속
 
-구조와 까닭은 `../docs/DESIGN.md`에 있다. 여기에는 여러 사람이 나눠 지을 때 서로 맞아야 하는 **값의 모양과 함수**만 적는다. 둘이 어긋나면 DESIGN이 맞고 여기를 고친다.
+구조와 까닭은 `../docs/DESIGN.md`(판 5)에 있다. 여기에는 여러 사람이 나눠 지을 때 서로 맞아야 하는 **값의 모양과 함수**만 적는다. 둘이 어긋나면 DESIGN이 맞고 여기를 고친다.
 
 ## 1. 지키는 것
 
-- 폴더 `숫자-이름`은 아래 숫자만 부른다. 같은 숫자끼리는 부르지 않는다. 지금 엔진 `../sky`는 아무것도 부르지 않는다. 식과 수치는 옮겨 적는다.
-- `class` · `this` · `prototype` · 파일 맨 위의 `let` · 파일 맨 위에 담아 두는 `Map`과 배열 · `globalThis` · `Date` · `Math.random`이 없다.
-- 기기마다 답이 다를 수 있는 계산을 쓰지 않는다: `Math.sin` `cos` `tan` `atan2` `exp` `log` `pow` `hypot` `**`. `Math.sqrt` `abs` `floor` `min` `max` `round`는 된다.
-- 엔진 파일에 물건 · 땅 · 사람 · 까닭의 이름을 적지 않는다. 이름은 `0-land`의 자료와 시험에만 있다. 재질의 수치와 모양으로 가른다.
-- 파일 하나에 한 가지 일. 맨 위에 무엇을 하는지 한두 줄. 주석은 까닭만.
-- 숫자는 근거를 옆에 적는다. 근거가 없으면 「잠정」.
-- 시험은 `test/`에 둔다. 시험마다 까닭을 뒤집은 짝이 있고, 지키는 것을 망가뜨리면 떨어지는지 한 번 확인한다.
+- 폴더 `숫자-이름`은 아래 숫자만 부른다. 같은 숫자끼리는 부르지 않는다. 옛 엔진 `../sky`는 아무것도 부르지 않는다. 식과 수치는 옮겨 적는다. 단 **구조를 옮기지 않는다**: 옛 함수가 세계를 통째로 읽던 것, 법칙이 마음을 읽던 것, 마음이 참을 읽던 것은 새 틀에 맞춰 나눈다.
+- `class` · `this` · 파일 맨 위의 `let` · 맨 위에 담아 두는 `Map`과 배열 · `Date` · `Math.random`이 없다. 기기마다 답이 다를 수 있는 계산(`sin` `cos` `atan2` `exp` `log` `pow` `hypot` `cbrt` `**`)을 쓰지 않는다. `sqrt` `abs` `floor` `min` `max` `round`는 된다. `test/guard.test.js`가 잰다.
+- 엔진 파일에 물건 · 땅 · 재질 · 사람의 이름을 적지 않는다. 이름은 `0-land`의 자료에만 있다. 재질의 수치(`truth.mats`)와 모양과 쓰임(`known.kinds[].use`)으로 가른다. 모자라면 자료에 일반 낱말을 더한다.
+- 법칙은 남의 할 일을 정하지 않고 기억 · 성미를 읽지 않는다. 마음은 제 기억과 받은 값만 읽는다. **마음에 우연이 없다.** 우연은 법칙에만 있고 `chance(씨앗, 때, 누구의 key나 칸, 무엇 때문에, 몇째)`이다.
+- 안 되는 장면을 만나면 빠진 법칙이 무엇인지부터 찾는다. 그 장면에서 할 행동을 대신 정해 주지 않는다. 고칠 때마다 「빠져 있던 법칙」을 적는다. 못 찾으면 「없다」고 적는다.
+- 숫자는 근거를 옆에 적는다(옛 엔진의 어느 파일, 자료, 연구). 없으면 「잠정」.
+- 파일 하나에 한 가지 일. 맨 위에 무엇을 하는지 한두 줄. 주석은 까닭만. 쉬운 한국어로.
+- 시험은 `test/`. 시험마다 까닭을 뒤집은 짝이 있고, 지키는 것을 망가뜨리면 떨어지는지 한 번 확인한다. 작은 세계로 짧게(파일 하나 10초 안).
 
 ## 2. 값의 모양
 
-- **점** `[x, y, z]` m. y가 위. **방향** `[x, y, z, w]` 사원수, 없으면 `[0, 0, 0, 1]`.
-- **때** `t` 초, 정수. 세계가 서는 첫날 0시가 0이다.
-- **번호** `k` 정수(`0-kernel/rand.js`의 `number`). 몸도 물건이라 몸의 번호도 `k`다. 사람 자료에 적힌 `key`는 우연의 열쇠다.
+- **점** `[x, y, z]` m, y가 위. **방향** `[x, y, z, w]` 사원수. **때** `t` 초, 정수(세계가 서는 첫날 0시가 0). **번호** `k` 정수. 사람 자료의 `key`는 우연의 열쇠다.
 
-### 물건 (`things`)
+### 물건 (`own.things`) — 몸도 물건이다
 
 ```js
 { k, kind, n, at, s, shape, marks }
-// kind  생김새의 이름. 재질과 모양은 known.kinds[kind], 숨은 수치는 truth.kinds[kind]와 truth.mats[재질]
-// n     온전한 것은 수, 흐르는 것(물 · 낟알 · 가루 · 흙)은 kg
-// at    자리
-// s     상태 { wet 0~1, rot 0~1, old 0~1, burnt 0~1, heat 도, work {갈래: J}, born t }. 0인 칸은 적지 않는다
-// shape 자르거나 부러져 제 모양이 있을 때만. marks 자국 { chip, frayed, soil, … } 있을 때만
+// kind  생김새의 이름. 겉은 known.kinds[kind], 숨은 수치는 truth.kinds[kind]와 truth.mats[재질]
+// n     온전한 것은 수(베어 먹던 것은 0.5), 흐르는 것(known.kinds[].flows)은 kg
+// s     상태 { wet 0~1, rot, old, burnt, heat 도, work { 갈래: J }, born }. 0인 칸은 없다
+// shape 제 모양이 있을 때만(자른 것, 부러진 것, 몸의 자세 [{ pose, rod, r, fill }]). marks 자국 { chip, frayed, soil, … }
+// at    자리. 이 가운데 하나
+{ p, q, on? }                 // 놓였다. on이 있으면 그것에서 잰 점, 없으면 땅에서 잰 점
+{ hand: [k, …], i }           // 손(여럿이 함께 쥘 수 있다)   { back: k } 등   { worn: k } 걸침
+{ in: k } 속   { gut: k } 몸속   { hung: k, p, q } 걸림   { twig: k포기, p } 가지
+{ way: [점, …], from, v, end, falls? } // 가는 중. 어느 초에 어디인지는 things.at(k, t)
 ```
 
-**자리**는 이 가운데 하나다.
+- 기준(`on`)을 따라 세계의 자리는 `things.at(k, t) → { p, q }`가 센다. 세계의 점을 자리로 바꿀 때는 `things.seat(밑의 것이나 0, p, q, t)`.
+- 돌려준 것은 얼려 있다. 바꾸는 길은 제출뿐이다.
+
+### 이어짐 (`own.joins`)
+
+`{ i, a: k, pa, b: k 또는 0, pb, by: { k 끈, turns } | { glue } | { fit: 1 }, firm 0~1 }`. `pa` `pb`는 그 물건 안의 점(땅이면 세계의 점).
+
+### 몸짓 · 차례 · 가리킴
 
 ```js
-{ p, q }                         // 놓였다. p는 그 물건의 바닥 가운데
-{ hand: [k몸, …], i }            // 손. 쥔 몸이 여럿일 수 있다. i는 그 손의 몇째
-{ back: k몸 } { worn: k몸 }      // 등, 몸에 걸침
-{ in: k } { gut: k몸 }           // 무엇의 속, 몸속
-{ hung: k, p, q }                // 무엇에 걸림
-{ twig: k포기, p }               // 가지에 달림
-{ way: [점, …], from: t, v, end } // 가는 중. 걷기 · 날기 · 뜨기. v m/s. end 닿는 초(없으면 끝없이)
+{ do: 'go', path: [[x, y, z], …] | after: 가리킴, pace 0~1, gap }
+{ do: 'pose', pose: 'stand|sit|lie|kneel|crawl', at, dir }
+{ do: 'join', how: 'grip|lay|wind|stick', what: 가리킴, n, to, turns }
+{ do: 'part', how: 'drop|peel', what: 가리킴, n }
+{ do: 'force', with: 가리킴 | null(맨손), on: 가리킴, dir: [x, y, z], size 0~1 }
+{ do: 'gulp', what: 가리킴, n }      { do: 'rest' }
+// 가리킴: { p, like, marks } 저 점에 있는 저렇게 생긴 것(그릇에 든 것은 그릇의 점) · { hand: i } 내 손의 몇째 · { self: 1 }
+// lay의 to: { p, q } | { in: 가리킴 } | { hand: 가리킴(사람) } | { worn: 1 } …
+// 차례의 한 칸: { act, for: 초, till: { give, heat }, let: 1(끝에 손을 편다), feet: { path | after, pace } }
+// 말: { to: { p, face } | 'all' | 'sky', loud 0~1, c: 내용 }
 ```
 
-어느 초에 어디 있는지는 `things.at(k, t)`가 점과 방향으로 돌려준다. 손 · 등 · 속에 있으면 그 몸이나 그릇을 따라간 점이다.
+결과 `did[]`: `{ i 몇째 칸, do, how, sec, moved, at, got: [{ like, n }], left: [{ like, n }], cut, no }`. 느낌 `felt[]`: `{ what, … }`.
 
-읽는 함수가 돌려주는 것은 얼려 있다. 바꿀 때마다 새 것으로 갈아 끼운다. 그래서 베끼지 않아도 밖에서 못 고친다.
+## 3. 새 법칙을 더하는 법
 
-### 생김새 (`known.kinds`)
+- 파일 `2-law/<이름>.js`: `export const needs = { read: ['things.of', 'from.find', …], submit: ['things.move', …], on: ['things.place' | 'things.state' | 'joins' | 'ground' | '모듈.함수'] }`와 `export const make = (read, submit, truth, known) => ({ … })`. `read`에는 적은 함수만 온다.
+- **몸짓의 법칙**은 `begin(g, who)` `due(g, who) → 초나 null` `wants(g, who, sec) → 바람들` `done(g, who, got)`(뜻대로 안 됐으면 `false`를 돌려준다) `sofar(g, who, got) → 남은 몸짓`(이어지는 것만). 바람은 `{ on: 번호나 이름, kind: 'whole|flow|room|force', n, rate, d, f, have }`이고 `3-run/clock.js`의 `settle`이 같은 것끼리 모아 나눈다(`0-kernel/share.js`). `g`에는 차례의 칸(`till` `let`)과 눈으로 좇는 것(`eyes`)이 들어 있다.
+- **느린 법칙**은 `run(T초)`, **바뀌면 불리는 법칙**은 `run(moves, names)`. 등록은 `3-run/laws.js`에 한 줄.
+- 제출 `submit([['things.move', k, n, from, to], …], 만든 쪽)`: 다 되거나 하나도 안 된다. `things.gain(생김새, to, 까닭)` `things.lose(k, n, from, 까닭)`의 까닭이 없으면 앞뒤 무게가 같아야 한다. 앞줄이 옮기거나 만든 것은 `{ of: 줄 번호 }`로 가리킨다. 물이 드나드는 것은 `things.turn(k, { wet: d }, 까닭)`. 쥐기와 놓기는 `things.grip(k, n, [몸])` `things.let(k, 몸, 놓을 자리, n)`.
+- 상태의 소유자를 더하려면 `1-world/1-own/<이름>.js`에 `make → { read, can, do, rev, save, load }`를 짓고 `3-run/wire.js`의 `own`에 한 줄.
+- 여러 소유자에서 나오는 값은 `1-world/2-from`. 지금 있는 것: `walls() blocks() floors(x, z) rests(k) on(k) covers(p) find(몸, 가리킴, eyes, 눈으로만) can(몸, 점) pool(몸, 가리킴) clear(a, b) up(몸, 자세) tied(k) first see`.
 
-```js
-{ mat: '재질', parts: [ { rod: [점, 점], r } | { plate: 가운데, u, v, a, b, th } | { block: 가운데, h: [반x, 반y, 반z], q } ],
-  fill,          // 물질이 찬 몫. 없으면 1
-  per,           // 한 무더기로 쌓일 때 한 자리의 수
-  flows,         // 흐르는 것
-  holds,         // 담을 수 있는 L. 속이 있는 것만
-  opens }        // 위가 트였나(비가 들고 속이 보인다)
-```
+## 4. 지각을 더하는 법
 
-y의 0은 놓이는 바닥이다. 묻힌 데는 0보다 작다. `u` `v`는 판의 두 축(길이 1), `a` `b`는 반 길이, `th`는 반 두께.
+`2-law/sense/<이름>.js`: `make(read, truth, known, X) → { near(ctx), round(ctx) }`. 저마다 7절의 칸 몇을 채워 돌려주고 `2-law/sense.js`의 `PARTS`에 한 줄. `ctx = { k, t, b, w 자리, e 눈, sl 자나 }`. 세계의 번호를 담지 않는다. 겉에서 안 보이는 것을 담지 않는다. 가까운 것부터.
 
-### 이어짐 (`joins`)
+## 5. 판단을 더하는 법
 
-```js
-{ a: k, pa: 점, b: k 또는 0(땅), pb: 점, by: { k 끈, turns } | { glue: 재질 } | { fit: 1 }, firm: 0~1 }
-// pa pb는 그 물건 안의 자리(물건이 움직이면 따라간다). 땅이면 세계의 점
-```
+`2-mind/parts/<이름>.js`에 갈래 하나를 짓고 `2-mind/parts.js`에 한 줄. 갈래의 모양은 그 파일 머리에 있다.
 
-### 몸짓과 차례
+- 마음 `m`은 글로 적을 수 있는 값뿐이다. 새 칸은 `born`에서 놓는다. 참에서 오는 처음 값(성미, 사이, 솜씨, 아는 법)은 `3-run/first.js`가 `more: { … }`로 건넨다.
+- `m.self`(지금 제 몸) `m.t` `m.on`(처음 표의 몇째를 거기 있다고 믿나) `m.look`(그 지금 모습) `m.more`(다르게 본 것) `m.folk`(얼굴 → 마지막으로 본 모습) `m.fails`(안 됐던 데) `m.eats` `m.places` `m.nature` `m.doing`.
+- 있다고 믿는 것은 `x.stock()` → `[{ like, p, n, i | id, in }]`. 길은 `W.reach(m, p, s)`(손이 닿는 데까지) `W.near(m, p, d)` `W.to(m, p)`. 걸음의 차례는 `X.go(m, 길)`.
+- 여러 번에 걸친 일은 `aim`(뜻)을 두고 `next`로 잇는다. 한 번에 멀리까지 다 적지 말고 한 자리에서 할 만큼만 낸다.
+- 값의 크기는 옛 엔진의 식을 옮긴다. 갈래마다 같은 저울이어야 한다: 못 견디게 된 허기가 100까지, 소일은 0 ~ 8.
 
-```js
-{ do: 'go',    path: [점, …] | after: 가리킴, pace: 0~1, gap }
-{ do: 'pose',  pose: 'stand' | 'sit' | 'lie' | 'kneel' | 'crawl', at, dir }
-{ do: 'join',  how: 'grip' | 'lay' | 'wind' | 'stick', what: 가리킴, n, to, turns }
-{ do: 'part',  how: 'drop' | 'peel', what, n }
-{ do: 'force', with, on: 가리킴, dir, size }
-{ do: 'gulp',  what, n }
-{ do: 'rest' }
-// 말은 따로: { to: 가리킴 | 'all' | 'sky', loud, c }
+## 6. 돌려 보기
 
-// 가리킴
-{ p, like: 생김새의 이름, marks }   // 저기 있는 저렇게 생긴 것. 어두우면 like 없이 { p, feel: { r, len } }
-{ hand: i }                        // 내 손에 든 몇째
-{ self: 1 }
-// lay의 to: { p, q } | { in: 가리킴 } | { hand: 가리킴 } | { mouth: 가리킴 }
-
-// 차례의 한 칸
-{ act: 몸짓, for: 초, till: { give, heat }, let: 1 }
-```
-
-### 결과 (`did`)
-
-```js
-{ i: 차례의 몇째, sec, moved: m, at: 점, got: [{ like, n }], left: [{ like, n }], push: N, heat: 도, cut: 1 }
-```
-
-## 3. 소유자의 함수 (`1-world/1-own`)
-
-파일마다 `export const make = (seed자료) => ({ read, can, do, rev, save, load })`.
-
-- `read` 읽는 함수. `do` 바꾸는 함수. `can` 같은 이름으로, 할 수 있는지 묻는다(양은 더해서 묻는다). `rev(뜻)` 그 뜻이 바뀐 횟수.
-- **`things`**
-  - read `of(k)` `near(p, r)` `in(k)` `held(몸)` `worn(몸)` `back(몸)` `at(k, t)` `all()` `kg(k)`
-  - do `move(k, n, from, to)` `turn(k, 바뀐 만큼)` `gain({ kind, n, s, shape }, to, 까닭)` `lose(k, n, from, 까닭)` `shape(k, 새 모양, marks)`
-  - rev `block`(길과 눈길을 막는 것) `floor`(딛고 얹히는 면) `place`(무엇이든)
-- **`joins`** read `of(k)` `all()` · do `tie(이어짐)` `untie(i)` · rev `join`
-- **`ground`** read `y(x, z)`(파인 만큼까지) `water(x, z)`(깊이 m) `cells()` · do `dig(칸, m)` `pour(칸, L)` `flow(T, 막는 것)` · rev `wall`(못 지나는 칸) `floor`
-- **`bodies`**
-  - read `of(몸)` `all()`
-  - do `eat(몸, kcal, L)` `tire(몸, J)` `ease(몸, 초)` `need(몸, { hunger, thirst, … })` `pose(몸, 자세, dir)` `hurt(몸, 부위, J)` `sleep(몸)` `wake(몸)` `begin(몸, 차례, t)` `step(몸, 진행)` `speak(몸, 말, t)` `note(몸, 결과)` `told(몸)` `looked(몸, t)` `die(몸, 까닭)`
-- **`news`** read `for(몸, t)` `hums()` · do `put({ t, kind: 'say' | 'noise' | 'event', p, loud, … })` `hum(k, { p, loud, from })` `hush(k)` `clear(t)`
-- **`time`** read `now()` `seed()` · do `step(초)`
-- **`sky`** read `light(t)` `rain()` `wind()`
-- **`ledger`** do `line(…)`. 읽는 것은 화면과 시험뿐
-
-`bodies.of(몸)`의 모양
-
-```js
-{ k, key, face, voice, sex, age, tall, strong, pose, dir, asleep, alive,
-  g: { hunger, thirst, tired, sleepy, cold, dirt }, sick, wounds: { 부위: 값 }, gasp,
-  hands: { list: 남은 차례, i, act, from: t, eyes: k 좇는 것 }, mouth: { say, from: t },
-  did: [결과], felt: [느낌], sawAt: t }
-```
-
-## 4. 제출 (`1-world/3-submit`)
-
-`submit(ops, 까닭) → true | false`. `ops`는 `[['things.move', …], ['bodies.eat', …]]`. 같은 것에 걸린 양을 더해 `can`을 모두 묻고, 되면 모두 한다. 앞뒤의 kg 합을 재서 `gain`과 `lose`로 설명되지 않으면 던진다. 바뀐 값의 이름(`things.place` `joins` `ground.floor` …)을 돌려받을 수 있게 모아 둔다. 진행이 그것으로 「바뀌면 불리는 법칙」을 부른다.
-
-## 5. 나온 값 (`1-world/2-from`)
-
-- `walls()` → `{ N, C, wall, way }` 길 지도(0.2m 칸, 몸 굵기만큼 물러남). `blocks()` → 눈길을 막는 것의 색인(`0-kernel/sight.js`)
-- `floors(x, z)` → 그 점의 면들 `[{ y, k }]`, 높은 것부터
-- `rests(k)` → 무엇에 얹혔나 `[{ k 또는 0, p, 몫 }]`. `on(k)` → 그 위에 얹힌 것
-- `groups(k)` → 이어지고 얹힌 무리
-- `covers(p)` → 그 점 위를 덮은 몫 0~1
-
-## 6. 0층의 식
-
-- `rand.js` `hash` `chance` `number` · `path.js` `route(map, a, b, over)` `straight` `lengthOf` · `sight.js` `boxOf` `index` `between` `bright` `catches`
-- `share.js` `share(바람들, 있는 것)` 같은 초의 나눔 · `meet.js` `meet(몸들, 1초)` 만나는 때 · `fall.js` 떨어지고 구르고 쌓임 · `load.js` 힘이 이어짐을 탐
-
-## 7. 마음 (`2-mind`)
-
-`make(known) → { receive(mind, near, round), judge(mind), born(사람 자료) }`. `mind`는 글로 적을 수 있는 값뿐이다.
-
-`near` = `{ t, self, movers, heard, happened, felt, did }`, `round` = `{ floor, things, people, beasts, plants, land, gate }`. 칸은 DESIGN 7절.
-
-## 8. 진행 (`3-run`)
-
-- `build(땅, { seed, people, things }) → world` · `save(world) → 글` · `load(글) → world` · `run(world, 초)` · `bench`(시험이 상태를 놓는 하나뿐인 길)
+- `build(load('brook'), { seed, strict: true, people, minds, saved }) → { run(초), save(), bench: { own, sub, from, minds } }`. `strict`면 제출마다 무게를 재고, 오가는 값을 글로 적었다 읽는다.
+- 한 사람의 하루 보기: `node tools/day.mjs <땅> <시간>`.
+- `node --test engine/test/*.test.js`.

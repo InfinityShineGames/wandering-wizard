@@ -1,13 +1,17 @@
 // 때가 간다. 언제 무엇을 부를지만 안다. 몸짓의 이름도 까닭의 이름도 모른다
 import { whole, flow, room, sum } from '../0-kernel/share.js';
 import { overlap } from '../0-kernel/shape.js';
-import { lawOf } from './wire.js';
+import { lawOf } from './laws.js';
 import { make as walker } from './walk.js';
+import { loudAt } from '../2-law/sense/ears.js';
 // 저절로 되는 느린 것의 간격 · 아무 일이 없어도 둘러보는 간격(초)
+// · 한 초에 하는 말마디
 const SLOW = 60,
-  ROUND = 240;
+  ROUND = 240,
+  WORDS = 3;
 export const make = (W, minds, { strict } = {}) => {
-  const { own, acts, slow, fall, sense, sub, from } = W,
+  const { own, acts, slow, react: on, sense, sub, from } = W,
+    lands = on.find((L) => L.land),
     B = own.bodies.read,
     T = own.things.read,
     now = own.time.read.now,
@@ -50,9 +54,9 @@ export const make = (W, minds, { strict } = {}) => {
         L = law(c),
         p = T.at(k, t).p;
       tell.begin(k, { list, i, act: c.act, from: t, since: t, end: t + 1, had: count(k), p0: p });
-      const g = eye(k, c.act);
+      const g = eye(k, { ...c.act, ...(c.till ? { till: c.till } : {}), ...(c.let ? { let: 1 } : {}) });
       if (L.feet || c.feet) {
-        const f = L.feet ? g : eye(k, c.feet);
+        /* 손이 일하는 동안의 걸음은 그 칸의 것이다 */ const f = L.feet ? g : eye(k, c.feet);
         const on = walk.start(k, f);
         if (L.feet) {
           tell.step(k, { act: g, end: on ? Infinity : t + 1 });
@@ -60,7 +64,9 @@ export const make = (W, minds, { strict } = {}) => {
         }
       }
       L.begin(g, k);
-      tell.step(k, { act: g, end: endOf(k, L, g, c, t) });
+      /* 무엇에 손을 대고 있나. 같은 것에 걸린 이들을 함께 세는 데 쓴다 */ const w = L.feet ? null : L.wants(g, k, 0)[0];
+      tell.step(k, { act: g, on: w && w.on !== 'room' ? w.on : null });
+      tell.step(k, { end: endOf(k, L, g, c, t) });
     }
     /* 새로 손댄 것에 이미 걸려 있던 이들은 그때까지를 센다 */ const fresh = new Set(K.map(([k]) => k)),
       on = new Set();
@@ -89,7 +95,7 @@ export const make = (W, minds, { strict } = {}) => {
       const e = { k: b.k, mid: 1 };
       ask(e);
       if (e.W.some((w) => on.has(w.on))) E.push(e);
-      else if (!e.W.length && b.hands.engaged && on.has(b.hands.engaged)) E.push({ ...e, lost: 1 });
+      else if (!e.W.length && b.hands.on && on.has(b.hands.on)) E.push({ ...e, lost: 1 });
     }
     if (!E.length) return E;
     const by = new Map();
@@ -161,7 +167,7 @@ export const make = (W, minds, { strict } = {}) => {
         if (d < -1e-6) left.push({ like, n: round(-d) });
       }
       const p = T.at(e.k, t).p;
-      tell.note(e.k, { i: h.i, do: h.act.do, ...(h.act.how ? { how: h.act.how } : {}), sec: t - h.from, moved: round(Math.sqrt((p[0] - h.p0[0]) * (p[0] - h.p0[0]) + (p[2] - h.p0[2]) * (p[2] - h.p0[2]))), at: p.map(round), got, left, ...(e.cut || e.broke ? { cut: 1 } : {}) });
+      tell.note(e.k, { i: h.i, do: h.act.do, ...(h.act.how ? { how: h.act.how } : {}), sec: t - h.from, moved: round(Math.sqrt((p[0] - h.p0[0]) * (p[0] - h.p0[0]) + (p[2] - h.p0[2]) * (p[2] - h.p0[2]))), at: p.map(round), got, left, ...(e.cut || e.broke ? { cut: 1 } : {}), ...(e.no ? { no: 1 } : {}) });
       e.short = e.broke || e.no || short(h.act, p);
     }
     return E;
@@ -175,9 +181,10 @@ export const make = (W, minds, { strict } = {}) => {
   // 바뀐 것이 부르는 법칙. 그 초에 이어서 부르고, 새로 바뀐 것이 없으면 멈춘다
   const react = () => {
     for (let n = 0; ; n++) {
-      const L = sub.moves();
-      if (!L.length) return;
-      fall.run(L);
+      const moves = sub.moves(),
+        names = sub.changed();
+      if (!moves.length && !names.size) return;
+      for (const L of on) if (L.needs.on.some((x) => names.has(x))) L.run(moves, names);
       if (n > 50) throw new Error('같은 초에 끝없이 바뀐다');
     }
   };
@@ -205,6 +212,7 @@ export const make = (W, minds, { strict } = {}) => {
     react();
     const S = [];
     for (const [k, a] of R) {
+      if (a.say) speak(k, a.say);
       own.ledger.do.line({ t, who: k, why: a.why, acts: a.acts, keep: a.keep });
       if (a.keep && B.of(k).hands) continue;
       const list = a.acts?.length ? a.acts : [{ act: { do: 'rest' }, for: ROUND }];
@@ -214,9 +222,32 @@ export const make = (W, minds, { strict } = {}) => {
     if (S.length) start(S);
     react();
   };
+  // 입. 말은 내용의 길이만큼 걸리고, 끝난 초에 들린다. 하던 말이 있으면 거기서 끊긴다
+  const speak = (k, say) => {
+    const t = now(),
+      was = B.of(k).mouth;
+    if (was) utter(k, was, 1);
+    const words = JSON.stringify(say.c ?? '').split(/[,:]/).length;
+    let to = say.to;
+    if (to?.p) {
+      /* 그 점에 있는 그 얼굴 */ const L = B.all().filter((b) => b.k !== k && b.alive && (to.face === undefined || b.face === to.face));
+      const d = (b) => {
+        const p = T.at(b.k, t).p;
+        return (p[0] - to.p[0]) * (p[0] - to.p[0]) + (p[2] - to.p[2]) * (p[2] - to.p[2]);
+      };
+      to = L.filter((b) => d(b) < 9).sort((a, b) => d(a) - d(b))[0]?.k ?? 'all';
+    }
+    tell.speak(k, { to: to ?? 'all', loud: say.loud ?? 0.3, c: say.c, from: t, end: t + Math.max(1, Math.ceil(words / WORDS)) });
+  };
+  const utter = (k, m, cut) => {
+    const p = T.at(k, now()).p;
+    own.news.do.put({ t: now(), kind: 'say', by: k, voice: B.of(k).voice, p: [p[0], p[1] + 1.2, p[2]], to: m.to, loud: m.loud, c: cut ? { cut: 1 } : m.c });
+    tell.speak(k, null);
+  };
   const step = () => {
     const t = now(),
       wake = new Set();
+    for (const b of B.all()) if (b.mouth && b.mouth.end <= t) b.alive ? utter(b.k, b.mouth) : tell.speak(b.k, null);
     if (t % SLOW === 0) {
       const slept = new Map(B.all().map((b) => [b.k, !!b.asleep]));
       for (const L of slow) L.run(SLOW);
@@ -225,7 +256,7 @@ export const make = (W, minds, { strict } = {}) => {
     }
     for (const k of T.ways()) {
       const a = T.of(k)?.at;
-      if (a?.falls && a.end <= t) fall.land(k);
+      if (a?.falls && a.end <= t) lands.land(k);
     }
     /* 걸음을 먼저 풀고, 손은 그 뒤의 자리로 본다 */ const { ended, felt } = walk.step();
     for (const k of felt) wake.add(k);
@@ -246,7 +277,13 @@ export const make = (W, minds, { strict } = {}) => {
       }
     }
     if (S.length) start(S);
-    /* 닿은 말과 일 */ if (own.news.read.due(t).length) for (const b of B.all()) if (b.alive) wake.add(b.k);
+    /* 닿은 말과 일. 들리지도 보이지도 않을 만큼 먼 사람은 깨우지 않는다 */ for (const n of own.news.read.due(t))
+      for (const b of B.all()) {
+        if (!b.alive || n.by === b.k) continue;
+        const p = T.at(b.k, t).p,
+          d = Math.sqrt((p[0] - n.p[0]) * (p[0] - n.p[0]) + (p[2] - n.p[2]) * (p[2] - n.p[2]));
+        if (loudAt(n, d) > (b.asleep ? 0.12 : 0.02) || (n.kind === 'event' && !b.asleep && d < 30)) wake.add(b.k);
+      }
     for (const b of B.all()) if (b.alive && t - b.sawAt >= ROUND) wake.add(b.k);
     feel([...wake].filter((k) => B.of(k).alive).sort((a, b) => a - b));
     own.news.do.clear(t);
@@ -257,6 +294,7 @@ export const make = (W, minds, { strict } = {}) => {
     let n = (Math.floor(t / SLOW) + 1) * SLOW;
     for (const b of B.all()) {
       if (!b.alive) continue;
+      if (b.mouth) n = Math.min(n, Math.max(t + 1, b.mouth.end));
       n = Math.min(n, Math.max(t + 1, b.hands ? b.hands.end : t + 1), Math.max(t + 1, b.sawAt + ROUND));
     }
     for (const k of T.ways()) if (T.of(k).at.falls) n = Math.min(n, Math.max(t + 1, T.of(k).at.end));

@@ -13,27 +13,36 @@ export const make = (known) => {
   const band = (g) => ['hunger', 'thirst', 'tired', 'cold'].map((n) => Math.floor(g[n] / BAND));
   return {
     // 처음 기억을 담은 마음. 무엇을 아는지는 부르는 쪽(3-run/first)이 정한다
-    born: (o) => ({ t: o.start, rev: 0, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, places: [], movers: [], why: {}, doing: null, woke: 0, curious: 0.6, ...o }),
+    born: ({ more: extra, ...o }) => {
+      const m = { t: o.start, rev: 0, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, places: [], movers: [], why: {}, doing: null, woke: 0, curious: 0.6, ...o };
+      for (const p of T.parts) p.born?.(m, extra ?? {});
+      return m;
+    },
     receive: (m, v) => {
       if (v.floor) {
         M.round(m, v);
-        return { look: 0, think: 0 };
+        let think = 0;
+        for (const p of T.parts) if (p.round?.(m, v)) think = 1;
+        return { look: 0, think };
       }
       const was = m.self,
         slept = was?.asleep,
         b = band(v.self.g),
         up = was && band(was.g).some((x, i) => b[i] > x);
       M.near(m, v);
+      let think = 0;
+      for (const p of T.parts) if (p.near?.(m, v)) think = 1;
       if (v.self.asleep) {
         m.woke = 0;
-        return { look: 0, think: 0 };
+        return { look: 0, think };
       }
       if (slept) m.woke = 1;
-      const done = !m.doing || !v.self.act,
+      const last = v.did.at(-1),
+        done = !m.doing || !v.self.act,
         soon = v.movers.some((q) => q.soon !== undefined),
         stuck = v.felt.some((f) => f.what === 'blocked');
-      m.why = { ...m.why, ...(done || slept ? { done: 1 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(up ? { band: 1 } : {}) };
-      return { look: done || stuck || slept ? 1 : 0, think: done || soon || stuck || slept || up ? 1 : 0 };
+      m.why = { ...m.why, ...(done || slept ? { done: 1, ok: last && !last.cut && !last.no && last.i === (m.doing?.acts.length ?? 0) - 1 ? 1 : 0 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(up ? { band: 1 } : {}) };
+      return { look: done || stuck || slept ? 1 : 0, think: think || done || soon || stuck || slept || up ? 1 : 0 };
     },
     judge: (m) => {
       const r = T.judge(m);

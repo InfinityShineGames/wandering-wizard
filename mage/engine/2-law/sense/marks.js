@@ -1,0 +1,33 @@
+// 겉모습. 생김새와 지금의 모습, 얼굴. 겉에서 안 보이는 것은 담지 않는다
+export const r2 = (v) => Math.round(v * 100) / 100,
+  r3 = (v) => Math.round(v * 1000) / 1000,
+  pt = (p) => p.map(r2),
+  dist = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+// 얼굴을 알아보는 거리(m, 한낮). 잠정
+const FACE = 12;
+export const make = ({ things }, known) => {
+  // 생김새: 무엇인가
+  const like = (o) => ({ like: o.kind, ...(o.shape ? { shape: o.shape } : {}), ...(o.marks ? { marks: o.marks } : {}) });
+  // 지금의 모습: 어떤가. 보통인 칸은 적지 않는다
+  const look = (o) => {
+    const f = things.form(o.k),
+      l = {};
+    if (o.n !== 1) l.n = r2(o.n);
+    if (o.s.wet > 0.1) l.wet = r2(o.s.wet);
+    if (o.s.heat > 45) l.steam = 1;
+    if (o.s.rot > 0.4) l.rot = r2(o.s.rot);
+    if (o.s.burnt > 0.05) l.burnt = r2(o.s.burnt);
+    if (f.holds && known.kinds[o.kind].opens) {
+      const L = things.in(o.k).map((i) => ({ like: i.kind, n: r2(i.n), ...(i.s.wet > 0.1 ? { wet: r2(i.s.wet) } : {}) }));
+      if (L.length) l.in = L;
+    }
+    return l;
+  };
+  return {
+    like,
+    look,
+    whole: (o) => ({ ...like(o), ...look(o) }),
+    // 가깝고 밝으면 얼굴, 아니면 키와 몸집
+    face: (q, d, b) => (d < FACE * Math.min(1, 0.15 + b) ? { face: q.face } : { build: [Math.round(q.tall * 10), q.sex === 'f' ? 1 : 0] }),
+  };
+};

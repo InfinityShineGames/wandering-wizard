@@ -1,0 +1,79 @@
+// 눈. 둘레의 바닥과 물건과 사람. 크기와 밝기와 막힌 것이 무엇이 보이는지를 정한다
+import { soon } from '../../0-kernel/meet.js';
+import { catches } from '../../0-kernel/sight.js';
+import { r2, r3, pt, dist } from './marks.js';
+// 이보다 멀면 움직임을 눈여겨보지 않는다(m) · 몇 초 앞까지 내다보나. 잠정
+const WATCH = 14,
+  AHEAD = 3;
+export const make = ({ things, bodies, from }, truth, known, X) => {
+  const { see, first } = from;
+  const body = (e, q, t) => {
+    const w = things.at(q.k, t),
+      p = [w.p[0], w.p[1] + 0.5 * q.tall * (things.pose(q.k) === 'stand' ? 1.4 : 0.5), w.p[2]];
+    return see.sees(e, q.k, t) ? { d: dist(e, p), b: see.lit(p, t), w } : null;
+  };
+  // 앞 초에서 지금까지 간 만큼. 앞으로 꺾을 것은 모른다
+  const pace = (k, t) => {
+    const a = things.at(k, t - 1).p,
+      b = things.at(k, t).p;
+    return things.of(k).at.way ? [b[0] - a[0], b[2] - a[2]] : [0, 0];
+  };
+  return {
+    near: ({ k, t, w, e, sl }) => {
+      const movers = [],
+        my = pace(k, t);
+      if (!sl)
+        for (const q of bodies.all()) {
+          if (q.k === k) continue;
+          const at = things.at(q.k, t).p,
+            d = dist(at, w.p);
+          if (d > WATCH) continue;
+          const v = pace(q.k, t),
+            s = soon({ p: [w.p[0], w.p[2]], v: my, r: 0.2 }, { p: [at[0], at[2]], v, r: 0.2 }, AHEAD);
+          /* 움직이는 것과 내 길에 서 있는 것 */ if (s === null && !things.of(q.k).at.way) continue;
+          const o = body(e, q, t);
+          if (o) movers.push({ ...X.face(q, o.d, o.b), p: pt(at), v: v.map(r2), ...(s === null ? {} : { soon: Math.ceil(s) }), d });
+        }
+      return { movers: movers.sort((a, b) => a.d - b.d).map(({ d, ...o }) => o), light: r2(see.lit(e, t)) };
+    },
+    round: ({ k, t, w, e }) => {
+      const L = [],
+        P = [],
+        far = (p) => dist(p, w.p);
+      for (const [i, n] of see.still(e, t)) {
+        const l = X.look(things.of(i));
+        L.push([far(things.at(i, t).p), Object.keys(l).length ? { i: n, look: l } : { i: n }]);
+      }
+      for (const o of things.all()) {
+        if (!(o.at.p || o.at.way) || first.same(o.k) || bodies.of(o.k)) continue;
+        if (!see.sees(e, o.k, t)) continue;
+        const v = things.at(o.k, t);
+        L.push([far(v.p), { ...X.like(o), p: pt(v.p), q: v.q.map(r3), look: X.look(o) }]);
+      }
+      for (const q of bodies.all()) {
+        if (q.k === k) continue;
+        const v = body(e, q, t);
+        if (!v) continue;
+        /* 손에 든 것도 저마다 크기만큼만 보인다 */ const near = (o) => catches(v.d, things.form(o.k).wide, v.b);
+        P.push([
+          far(v.w.p),
+          {
+            ...X.face(q, v.d, v.b),
+            p: pt(v.w.p),
+            pose: things.pose(q.k),
+            still: things.of(q.k).at.way ? 0 : 1,
+            hands: things.held(q.k).filter(near).map(X.whole),
+            worn: things.worn(q.k).filter(near).map(X.like),
+            ...(q.hands ? { act: q.hands.act.do } : {}),
+            ...(Object.keys(q.wounds).length && v.d < 8 ? { hurt: 1 } : {}),
+            ...(q.g.hunger > 80 && v.d < 6 ? { thin: 1 } : {}),
+            ...(q.g.cold > 55 && v.d < 8 ? { shivers: 1 } : {}),
+            ...(q.sick > 45 && v.d < 8 ? { ill: 1 } : {}),
+          },
+        ]);
+      }
+      const sort = (A) => A.sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1]) < JSON.stringify(b[1]) ? -1 : 1)).map((x) => x[1]);
+      return { floor: see.floor(e, t).map(([c, b]) => [c, r2(b)]), things: sort(L), people: sort(P) };
+    },
+  };
+};
