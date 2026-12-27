@@ -10,8 +10,12 @@ const FORM = {
 };
 // 배에 들어가는 양(kg). 씹어 삼킨 것은 1kg이 1L쯤이다. 60kg 어른이 2L, 몸무게를 따른다. 잠정
 export const bellyOf = (kg) => kg / 30;
+// 배가 이만큼 차면 더 먹고 마시지 않는다. 잠정
+export const STUFFED = 0.9;
 // 걷는 몸의 반 굵기(m): 어깨와 흔드는 팔까지. 63kg · 1.7m가 0.2이고, 같은 키에 두 배 무거우면 1.4배다. 잠정
 export const girth = (tall, kg) => 0.2 * Math.sqrt((kg / 63) / (tall / 1.7));
+// 누운 몸은 한 걸음에 넘어간다. 걷는 몸을 막지 않는다
+export const over = (pose) => pose === 'lie';
 // 어른 하나가 눈길을 가리는 기둥 [반 너비, 꼭대기]. 보는 쪽은 남의 키를 자로 재지 못하므로 하나로 친다
 export const bulk = (pose) => {
   const o = FORM[pose](1.6);

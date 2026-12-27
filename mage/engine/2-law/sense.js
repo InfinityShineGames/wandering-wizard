@@ -33,7 +33,7 @@ export const make = (read, submit, truth, known) => {
     const t = time.now(),
       b = bodies.of(k),
       w = things.at(k, t);
-    return { k, t, b, w, e: eyeOf(w.p, things.pose(k), b.tall), sl: b.asleep > 0 };
+    return { k, t, b, w, e: eyeOf(w.p, things.pose(k), b.tall), sl: !!b.asleep };
   };
   const all = (f, k) => {
     const x = of(k);
