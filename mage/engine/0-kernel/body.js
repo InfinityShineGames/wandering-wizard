@@ -10,6 +10,10 @@ const FORM = {
 };
 // 일어서거나 앉거나 누우며 옮겨 갈 수 있는 거리(m). 침대 하나를 넘어 내려서는 만큼. 잠정
 export const SHIFT = 1.25;
+// 자세마다 입의 높이. 키에 대한 몫. 이보다 깊이 잠기면 숨을 못 쉰다. 잠정
+export const MOUTH = { stand: 0.9, sit: 0.42, kneel: 0.58, crawl: 0.22, lie: 0.1 };
+// 떠서 버티다 이만큼 지치면 허우적거리는 것이 겉으로 보인다. 잠정
+export const FLAIL = 85;
 // 배에 들어가는 양(kg). 씹어 삼킨 것은 1kg이 1L쯤이다. 60kg 어른이 2L, 몸무게를 따른다. 잠정
 export const bellyOf = (kg) => kg / 30;
 // 배가 이만큼 차면 더 먹고 마시지 않는다. 잠정

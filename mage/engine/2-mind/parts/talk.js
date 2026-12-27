@@ -60,7 +60,7 @@ export const make = (C, M, W, X) => {
       return 0;
     }
     if (T < 0.3) return 0;
-    if (f.x === undefined && !f.do && !f.s && f.p && typeof f.w === 'number') {
+    if (f.x === undefined && f.own === undefined && !f.do && !f.s && f.p && typeof f.w === 'number') {
       const s = m.spot[f.w];
       if (!s || (f.t ?? m.t) > s[1]) {
         m.spot[f.w] = [f.p, Math.min(f.t ?? m.t, m.t - 301)];
@@ -79,10 +79,10 @@ export const make = (C, M, W, X) => {
         m.spot[f.w] = [f.p, m.t - 301];
         delete m.lost[f.w];
       }
-      /* 배고프거나 아프다는 말이면 무엇을 해 줄지 따져 본다 */ return f.s === 'hunger' || f.s === 'ill' ? 1 : 0;
+      /* 배고프거나 아프거나 물에 빠졌다는 말이면 무엇을 해 줄지 따져 본다 */ return f.s === 'hunger' || f.s === 'ill' || f.s === 'sunk' ? 1 : 0;
     }
     if (f.own !== undefined && !f.do && typeof f.w === 'number') {
-      /* 누구네 집에 산다더라 */ if (typeof f.own === 'string') P.lives(m, f.w, +f.own.slice(1));
+      /* 누구네 집에 산다더라 */ if (typeof f.own === 'string') P.lives(m, f.w, +f.own.slice(1), f.p);
       return 0;
     }
     if (f.eat && f.x) {
@@ -197,11 +197,16 @@ export const make = (C, M, W, X) => {
       if (+k !== w && o.nm === undefined && t - o.f < 2 * DAY && P.named(m, w) && Object.keys(o.spread ?? {}).length < 4) add(34 - (t - o.f) / 9600, { w: +k, p: m.spot[k]?.[0], t: m.spot[k]?.[1], new: 1 }, { spread: +k });
     }
     for (const k in m.eats) if (m.eats[k].ill && m.eats[k].by !== w) add(42 - (t - (m.eats[k].t ?? t)) / 13200, { x: k, eat: 'ill' });
-    add(9, ask({ w, s: '?' }));
-    if (h > 5 && h < 9.5) add(15, { feel: 0.5, of: { w } });
-    else if (h > 19.5) add(10, { feel: 0.5, of: { w } });
+    /* 묻는 것은 모르기 때문이다. 어떤지 들은 지 오래일수록 궁금하고, 눈앞에서 성해 보이면 덜 궁금하다 */ const heard = m.said[w] ? t - m.said[w].t : Infinity,
+      unsure = (dt) => (dt === Infinity ? 1 : dt / (dt + DAY));
+    add(14 * unsure(heard) * (0.4 + P.caring(m, w)) * (q ? 0.6 : 1), ask({ w, s: '?' }));
+    /* 반가움은 못 본 동안에서 나온다. 시각이 정하지 않는다 */ const met = m.talk.met[w] === undefined ? Infinity : t - m.talk.met[w];
+    add(16 * unsure(met * 2) * (0.4 + Math.max(0, r.like) / 100), { feel: 0.5, of: { w } });
+    /* 밖에서 본 먹을 것은 그 사람에게도 쓸모가 있다 */ for (const o of m.more)
+      if (o.n >= 1 && o.said === undefined && t - o.t < DAY && m.eats[o.like]?.h > 2 && !m.eats[o.like].ill && !m.eats[o.like].no && P.owner(m, { like: o.like, p: o.p, marks: o.marks }) === null)
+        add(5 + press(P.caring(m, w) * 60), { x: o.like, p: o.p.map((v) => Math.round(v * 10) / 10), n: Math.round(o.n * 10) / 10 });
     L.sort((a, b) => b.v - a.v || (a.k < b.k ? -1 : 1));
-    return L[0]?.v >= 9 ? L[0] : null;
+    return L[0]?.v > BOTHER ? L[0] : null;
   };
   // 말했다. 무엇을 누구에게 했는지 기억한다
   const spoke = (m, w, k) => {
@@ -230,7 +235,7 @@ export const make = (C, M, W, X) => {
   return {
     born: (m, o) => {
       P.born(m, o);
-      Object.assign(m, { talk: { told: {}, met: {}, say: [], sought: null, led: null }, said: {}, heard: [], saw: [], let: {}, heart: { lonely: 30, bored: 20, t: m.t, ...(o.heart ?? {}) } });
+      Object.assign(m, { talk: { told: {}, met: {}, say: [], sought: null, led: null, odd: [] }, said: {}, heard: [], saw: [], let: {}, heart: { lonely: 30, bored: 20, t: m.t, ...(o.heart ?? {}) } });
     },
     near: (m, v) => {
       P.fade(m);
@@ -254,19 +259,26 @@ export const make = (C, M, W, X) => {
         m.saw.push(f);
         if (!f.offer && !f.both && f.x !== '?') P.note(m, f, { by: P.beside(m, f) });
       }
-      for (const h of v.heard) {
+      /* 돌아보고 누구인지 안 말은 이제 알아듣는다 */ const late = m.talk.odd.filter((h) => m.voices[h.voice] !== undefined && v.t - h.t < 5);
+      m.talk.odd = [];
+      for (const h of [...late, ...v.heard]) {
         if (h.voice === undefined) continue;
         const by = P.voice(m, h);
+        /* 모르는 목소리가 나를 부른다. 그쪽을 돌아본다 */ if (by === null && h.to === 'me' && h.t === undefined && !m.self.asleep) {
+          m.talk.odd.push({ ...h, t: v.t });
+          think ||= 'look';
+        }
         if (by !== null) {
           P.meet(m, by);
-          m.spot[by] = [[m.self.p[0] + h.from[0], m.self.p[1], m.self.p[2] + h.from[1]], v.t];
+          m.spot[by] = [[m.self.p[0] + h.from[0], m.self.p[1], m.self.p[2] + h.from[1]], v.t, 1];
           delete m.lost[by];
         }
         if (h.c === undefined || h.c.cut) continue;
+        if (m.talk.odd.some((o) => o.voice === h.voice)) continue;
         const F = P.hears(m, by, h);
         m.heard.push({ by, me: h.to === 'me' ? 1 : 0, c: F });
         const r = listen(m, by, h, F);
-        if (r && think !== 1) think = r;
+        if (r && think !== 1 && think !== 'look') think = r;
       }
       return think;
     },
@@ -277,6 +289,7 @@ export const make = (C, M, W, X) => {
           m.spot[q.face] = [q.p, v.t];
           delete m.lost[q.face];
         }
+      /* 부른 이의 얼굴이 보이면 다음 초에 알아듣는다 */ if (m.talk.odd.filter((h) => P.voice(m, h) !== null).length) X.plant(m, { part: 'talk', what: '돌아봄', key: {}, aim: {}, when: m.t + 1, lips: 1 });
       /* 있다더니 가 보니 없다. 그 사람 말을 덜 믿는다 */ for (const o of m.more) {
         if (o.said === undefined) continue;
         if (o.n > 0 && o.t !== v.t) continue;
@@ -292,6 +305,10 @@ export const make = (C, M, W, X) => {
       for (const a of [...m.aims]) {
         if (a.part !== 'talk') continue;
         const w = a.aim.w;
+        if (a.what === '돌아봄') {
+          if (!a.when) X.uproot(m, a);
+          continue;
+        }
         if (a.what === '대꾸') {
           /* 대꾸할지도 제 마음이다: 미운 사람, 몸이 급한 때에는 말이 안 나온다 */ const r = P.rel(m, w),
             v = 8 + a.aim.push + r.like * 0.2 + 4 * (m.nature.말수 ?? 0.5) - r.sore * 0.25 - press(Math.max(g.hunger, g.thirst)) * 0.15; /* 잠정 */
@@ -339,7 +356,7 @@ export const make = (C, M, W, X) => {
         }
         x.say(
           '이야기',
-          10 + k.v * 0.1,
+          10 + k.v * 0.1 - P.fret(m),
           () => {
             const say = speak(m, w, k),
               done = t + secs(say.c);
@@ -369,7 +386,7 @@ export const make = (C, M, W, X) => {
         if (k)
           x.say(
             '이야기',
-            bv,
+            bv - P.fret(m),
             () => {
               const w = b,
                 say = speak(m, w, k),

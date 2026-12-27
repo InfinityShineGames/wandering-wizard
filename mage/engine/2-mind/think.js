@@ -127,7 +127,7 @@ export const make = (C, M, W) => {
     let say;
     // 입으로 할 것 하나를 고른다. 손발이 하던 일은 그대로다
     const speak = () => {
-      if (m.self.says || say || m.self.asleep) return;
+      /* 물에 잠긴 입으로는 말을 못 한다 */ if (m.self.says || say || m.self.asleep || m.deep === 2) return;
       for (const p of P) {
         x.by(p.name);
         p.lips?.(m, x);
@@ -167,7 +167,7 @@ export const make = (C, M, W) => {
       const v = worth(a);
       for (let i = x.L.length - 1; i >= 0; i--) if (x.L[i].part === a.part && same(x.L[i], a)) x.L.splice(i, 1);
       if (!(v > 0)) drop(m, a.id);
-      else if (!a.wait || a.wait <= m.t) x.L.push({ ...a, v, old: a, plan: () => ask(m, a) });
+      /* 입으로만 하는 뜻은 손발의 일과 견주지 않는다 */ else if (!a.lips && (!a.wait || a.wait <= m.t)) x.L.push({ ...a, v, old: a, plan: () => ask(m, a) });
     }
     const L = x.L.sort(order);
     speak();
@@ -178,7 +178,8 @@ export const make = (C, M, W) => {
     const tried = {};
     for (const c of L) {
       if ((tried[c.what] = (tried[c.what] ?? 0) + 1) > TRIES) continue;
-      const r = plan(c.plan());
+      const raw = c.plan(),
+        r = plan(raw);
       if (c.old && done(r)) {
         drop(m, c.id);
         continue;
@@ -186,7 +187,8 @@ export const make = (C, M, W) => {
       if (!r.acts?.length) {
         if (r.say && !say) say = r.say;
         if (r.say || r.aim || r.wait) keep(m, c, { ...r, aim: r.aim ?? c.aim });
-        /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다 */ else if (c.at && !W.pinned(m)) m.fails.push({ do: 'way', p: c.at, t: m.t, sour: LATER });
+        /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다. 여러 걸음의 뜻은 어느 걸음이 막혔는지 모르므로 그 뜻이 안 되는 것으로 적고, 한 걸음의 일은 그 데에 길이 없는 것으로 적는다 */ else if (raw === null && !c.old && c.aim && !W.pinned(m)) m.fails.push({ do: 'aim', what: c.what, key: c.key ?? {}, p: m.self.p, t: m.t, sour: LATER });
+        else if (c.at && !W.pinned(m)) m.fails.push({ do: 'way', p: c.at, t: m.t, sour: LATER });
         continue;
       }
       /* 물어본 뒤에는 하지 못해도 달라진 뜻을 적는다. 끝낸 칸의 결과를 그 뜻이 벌써 받아 갔기 때문이다 */ const put = () => c.old && later(keep(m, c, { ...r, aim: r.aim ?? c.aim }), m.t, LATER);

@@ -6,7 +6,8 @@ const WAIT = 12,
   HOLD = 25,
   LATE = 172800,
   DUE = 78000,
-  DAY = 86400;
+  DAY = 86400,
+  /* 바닥에서 자는 것보다 제 잠자리가 나은 만큼. body 의 바닥 14와 제 자리 6을 더한 것 */ BED = 20;
 export const make = (C, M, W, X) => {
   const P = X.who;
   const hold = (m, x) => m.self.hands.findIndex((o) => o.like === x);
@@ -16,6 +17,14 @@ export const make = (C, M, W, X) => {
     const q = m.folk[f],
       s = m.said[f];
     return Math.max(q?.thin && m.t - q.t < 43200 ? 85 : 0, s?.s === 'hunger' && m.t - s.t < 9000 ? 66 : 0);
+  };
+  // 써도 된다고 한 것이 정말 갔다. 그만큼 빌려준 것이 된다
+  const lends = (m, f, x, n = 1) => {
+    const a = m.let[f];
+    if (!a || a.x !== x || !(a.n > 0) || m.t - a.t > 2 * DAY) return;
+    const k = Math.min(n, a.n);
+    a.n -= k;
+    m.goods.lent.push({ to: f, x, n: k, t: m.t });
   };
   // 그 사람을 위하는 마음. 옛 엔진(talk.willing)의 식
   const warm = (m, f) => {
@@ -63,7 +72,7 @@ export const make = (C, M, W, X) => {
         if (!F.length) continue;
         const up = P.up(m, F),
           fit = (f) => (P.here(m, f, 8) ? 50 : 0) + P.rel(m, f).like + 50 * P.heeds(m, f),
-          w = F.sort((a, b) => fit(b) - fit(a) || a - b)[0],
+          w = P.first(m, F, fit),
           r = P.rel(m, w),
           n = wet ? 0.5 : cl(Math.round((g.hunger - 6) / e.h), 1, Math.min(3, Math.floor(s.n))),
           gain = wet ? press(g.thirst) - press(g.thirst - n * e.d) : press(g.hunger) - press(g.hunger - n * e.h),
@@ -77,15 +86,35 @@ export const make = (C, M, W, X) => {
       }
     return best;
   };
+  // 잘 데가 없으면 재워 줄 수 있느냐고 묻는다. 밤이 가까울수록 급하다. 정오에 0, 저녁 여덟 시부터 다. 잠정
+  // 들어줄 만함과 어려움은 위의 부탁과 같은 식이다. 집이 있는 줄 아는 사람에게, 어른에게 묻는다
+  const lodge = (m, x, by) => {
+    const near = x.h < 5 ? 1 : cl((x.h - 12) / 8, 0, 1);
+    if (m.home !== null || m.bed !== null || !(near > 0) || m.age < 7 || m.aims.some((a) => a.part === 'give' && a.what === '부탁')) return null;
+    const t = m.t,
+      F = Object.keys(m.who)
+        .map(Number)
+        .filter((f) => !P.young(m, f) && m.who[f].home !== null && t - P.rel(m, f).no > 64800 && !(t - (m.goods.stay[f] ?? -1e9) < 64800) && !(t - (m.lost[f] ?? -1e9) < 10200) && P.where(m, f) && P.awake(m, f) && (!by || P.here(m, f, 5)));
+    let best = null;
+    for (const w of F) {
+      const r = P.rel(m, w),
+        ok = cl(0.45 + r.like / 160, 0.1, 0.92) * P.heeds(m, w),
+        v = BED * near * ok - (P.here(m, w, 5) ? 0 : X.cost(m, x.far(P.where(m, w).p), x.dark)) - 4 * m.nature.겁 - (P.named(m, w) ? 0 : 4 * m.nature.겁);
+      if (v > 0 && (!best || v > best.v || (v === best.v && P.first(m, [w, best.aim.w]) === w))) best = { v, aim: { w, bed: 1, miss: 0 } };
+    }
+    return best;
+  };
+  // 청하는 것 가운데 가장 아쉬운 것. 잘 데는 곁에 물을 사람이 있으면 딴 데 있는 이를 찾아 나서지 않고 그 사람에게 묻는다
+  const plea = (m, x) => [wish(m, x), lodge(m, x, 1) ?? lodge(m, x)].filter(Boolean).sort((a, b) => b.v - a.v)[0] ?? null;
   // ---- 들었다: 무엇을 달라는 말, 써도 된다는 말, 싫다는 말
   const hear = (m, by, c) => {
     const f = c.want ?? c.will;
     if (!f?.do) return 0;
-    const mine = m.aims.find((a) => a.part === 'give' && a.what === '부탁' && a.aim.w === by && a.aim.x === f.x);
+    const mine = m.aims.find((a) => a.part === 'give' && a.what === '부탁' && a.aim.w === by && (a.aim.bed ? f.do === 'pose' || f.do === 'go' : f.x !== undefined && a.aim.x === f.x));
     if (c.will) {
       /* 묵고 가겠다고 했다. 이제 우리 집 사람이다. 식구에게도 말해 둔다 */ if (f.do === 'pose' && m.home !== null && P.meet(m, by).home === undefined) {
-        for (const q of P.dwell(m, m.home)) m.talk.say.push({ to: q, c: { w: by, own: 'h' + m.home }, t: m.t });
-        P.lives(m, by, m.home);
+        for (const q of P.dwell(m, m.home)) m.talk.say.push({ to: q, c: { w: by, own: 'h' + m.home, ...(f.p ? { p: f.p } : {}) }, t: m.t });
+        P.lives(m, by, m.home, f.p);
       }
       /* 주겠다고 했다. 올 때까지 기다린다 */ if (mine && f.to === 'me') mine.aim = { ...mine.aim, t0: m.t + 120 };
       return 0;
@@ -105,9 +134,20 @@ export const make = (C, M, W, X) => {
     if (f.how === 'grip' && f.w === by && f.x !== undefined) {
       const n = spare(m, by, f.x, f.n ?? 1, L);
       if (!(n > 0)) return X.reply(m, by, nay(f)) && 1;
-      m.let[by] = { x: f.x, t: m.t };
-      m.goods.lent.push({ to: by, x: f.x, n, t: m.t });
+      /* 써도 된다고 했을 뿐이다. 빌려준 것은 가져가는 것을 보거나, 가져갔다고 듣거나, 그만큼 없어진 것을 알 때 생긴다 */ m.let[by] = { x: f.x, n, t: m.t };
       return X.reply(m, by, bid({ ...f, n })) && 1;
+    }
+    if (f.do === 'pose' && f.pose === 'lie' && f.w === by && !f.p) {
+      /* 재워 달라고 한다. 남는 자리가 있고 그 사람을 위할 마음이 있으면 거기 누우라고 한다. 집안 일은 어른이 정한다(talk 의 묵고 가라는 말과 같은 나이) */ const kind = willing(m, by),
+        p = m.age > 25 && kind ? P.spare(m) : null;
+      if (p) return X.reply(m, by, bid({ ...f, p })) && 1;
+      /* 우리는 자리가 없어도, 자리가 남는 줄 아는 집이 있으면 거기로 가 보라고 한다 */ const [H] = kind
+        ? Object.keys(m.homes)
+            .filter((h) => +h !== m.home && P.dwell(m, +h).length && P.room(m, +h))
+            .map((h) => m.homes[h].p)
+            .sort((a, b) => X.gap(m.self.p, a) - X.gap(m.self.p, b))
+        : [];
+      return X.reply(m, by, H ? bid({ do: 'go', w: by, p: H.map((v) => Math.round(v * 10) / 10) }) : nay(f)) && 1;
     }
     if (f.w !== 'me') return 0;
     if (f.how === 'lay' && f.to === by && f.x !== undefined) {
@@ -122,8 +162,13 @@ export const make = (C, M, W, X) => {
       return X.reply(m, by, aye({ do: 'say', w: 'me', to: f.to })) && 1;
     }
     if (f.do === 'pose' && f.p) {
-      /* 묵고 가라고 한다. 집이 있으면 마다하고, 없으면 믿는 만큼 따른다. 옛 엔진(talk.willing 묵음)의 식 */ const h = (m.t % DAY) / 3600;
-      if (m.home !== null || !(warm(m, by) + 4 + m.self.g.tired / 15 + (h > 16 || h < 5 ? 3.5 : 0) + (m.age < 18 ? 1 : 0) - 5 * m.nature.겁 > 0)) return X.reply(m, by, nay(f)) && 1;
+      /* 묵고 가라고 한다. 집이 있으면 마다하고, 내가 청한 것이면 따르고, 아니면 믿는 만큼 따른다. 옛 엔진(talk.willing 묵음)의 식 */ const h = (m.t % DAY) / 3600;
+      /* 벌써 거기 묵기로 했다. 권하는 이도 그 집 사람이다 */ if (m.home !== null && m.bed !== null && C.first[m.bed].p && P.flat(C.first[m.bed].p, f.p) < 0.5) {
+        P.lives(m, by, m.home);
+        return X.reply(m, by, aye(f)) && 1;
+      }
+      if (m.home !== null || (!mine && !(warm(m, by) + 4 + m.self.g.tired / 15 + (h > 16 || h < 5 ? 3.5 : 0) + (m.age < 18 ? 1 : 0) - 5 * m.nature.겁 > 0))) return X.reply(m, by, nay(f)) && 1;
+      for (const a of m.aims.filter((a) => a.part === 'give' && a.aim.bed)) X.uproot(m, a);
       const k = P.meet(m, by).home ?? 1000 + by,
         i = C.first.findIndex((o) => o.p && C.can(o.kind, 'lie') && P.flat(o.p, f.p) < 0.5);
       m.homes[k] ??= { p: f.p, r: 2.7, from: 0, to: -1 };
@@ -136,13 +181,15 @@ export const make = (C, M, W, X) => {
       return X.reply(m, by, aye(f)) && 1;
     }
     if (f.do === 'go' && f.p) {
-      if (!willing(m, by)) return X.reply(m, by, nay(f)) && 1;
+      /* 재워 달라고 물은 데 대한 답이면 고맙게 따른다 */ if (mine) X.uproot(m, mine);
+      else if (!willing(m, by)) return X.reply(m, by, nay(f)) && 1;
       X.plant(m, { part: 'give', what: '함께', key: { w: by }, aim: { w: by, go: f.p }, v: 14 });
       return X.reply(m, by, aye(f)) && 1;
     }
     return 0;
   };
   // 다음 차례. 물건이 손에 없으면 가지러 가고, 있으면 그 사람 곁으로 가서 내민다
+  // 다 했으면 {} 를, 할 길이 없으면 null 을 낸다. null 은 한동안 안 됐던 일로 남는다(think.ask)
   const pass = (m, a, did) => {
     const last = did.findLast((d) => d.act.to?.hand || d.act.to?.worn);
     if (last) {
@@ -152,11 +199,11 @@ export const make = (C, M, W, X) => {
         if (a.owe) m.goods.owe = forget(m.goods.owe, a.w, a.x, n);
         else if (a.asked) m.goods.lent.push({ to: a.w, x: a.x, n, t: m.t });
         P.note(m, { do: 'join', how: 'lay', w: 'me', to: a.w, x: a.x, n, t: m.t });
-        return null;
+        return {};
       }
       /* 안 받는다. 한 번 더 내밀어 보고 그만둔다. 됐다는 것으로 알고 한동안 다시 권하지 않는다 */ if (a.miss >= 1) {
         m.goods.gave[a.w] = m.t;
-        return null;
+        return {};
       }
       a = { ...a, miss: a.miss + 1 };
     }
@@ -175,11 +222,11 @@ export const make = (C, M, W, X) => {
       const f = { do: 'join', how: 'lay', w: 'me', to: a.w, x: a.x, n: left, p, t: m.t };
       P.note(m, f);
       m.talk.say.push({ to: a.w, c: f, t: m.t });
-      return null;
+      return {};
     }
     const i = hold(m, a.x);
     if (i < 0) {
-      if (did.some((d) => d.how === 'grip')) return null;
+      /* 집었는데 손에 없다. 그 사람에게 갈 길이 떠오르지 않으면 집지도 않는다 */ if (did.some((d) => d.how === 'grip') || !X.visit(m, a.w, 0.8)) return null;
       const s = X.mine(m, X.stock(m))
         .filter((o) => o.like === a.x && o.n >= (C.kinds[a.x]?.flows ? 0.1 : 1) && !o.shore)
         /* 빌린 그것이 있으면 그것을 돌려준다 */ .sort((p, q) => (a.owe ? back(m, q, a.w) - back(m, p, a.w) : 0) || X.gap(m.self.p, p.p) - X.gap(m.self.p, q.p) || p.p[0] - q.p[0] || p.p[2] - q.p[2])[0];
@@ -235,7 +282,7 @@ export const make = (C, M, W, X) => {
   };
   return {
     born: (m) => {
-      m.goods = { owe: [], lent: [], gave: {} };
+      m.goods = { owe: [], lent: [], gave: {}, stay: {} };
     },
     near: (m, v) => {
       let think = 0;
@@ -243,6 +290,7 @@ export const make = (C, M, W, X) => {
       for (const { by, me, c } of m.heard) {
         if (!me || by === null) continue;
         if (hear(m, by, c)) think = 1;
+        /* 써도 된다고 한 것을 가져갔다고 한다 */ if (c.do === 'join' && c.how === 'grip' && c.w === by && !c.took && !c.not && c.want === undefined) lends(m, by, c.x, c.n);
         /* 내 것을 갖다 놨다고 한다. 빌려준 것이면 갚은 것이고, 아니면 받은 것이다 */ if (c.do === 'join' && c.how === 'lay' && c.w === by && c.to === 'me' && c.p) {
           m.goods.lent = forget(m.goods.lent, by, c.x, c.n);
           m.laid = [...m.laid.filter((o) => !(o.like === c.x && P.flat(o.p, c.p) < 0.4)), { like: c.x, p: c.p, w: by, own: P.of(m, 'me'), t: m.t }];
@@ -265,7 +313,8 @@ export const make = (C, M, W, X) => {
           m.goods.offer = null;
           m.goods.got = { x: f.x, t: m.t };
           think = 1;
-        } else if (f.how === 'grip' && f.from === 'me' && f.both) {
+        } else if (f.how === 'grip' && f.let) lends(m, f.w, f.x, f.n);
+        else if (f.how === 'grip' && f.from === 'me' && f.both) {
           /* 내가 쥔 것에 남이 손을 댔다 */ m.goods.tug = { w: f.w, x: f.x, t: m.t };
           think = 1;
         }
@@ -282,6 +331,7 @@ export const make = (C, M, W, X) => {
         if (!P.ours(m, o) && a) {
           a.n -= n;
           m.goods.owe.push({ to: a.w, x: s.like, n: Math.round(n * 100) / 100, t: m.t });
+          /* 그 사람이 못 보았으면 가져갔다고 말해 준다 */ if (!P.here(m, a.w, 8) || !P.awake(m, a.w)) m.talk.say.push({ to: a.w, c: { do: 'join', how: 'grip', w: 'me', x: s.like, n: Math.round(n * 10) / 10, p: p.map((q) => Math.round(q * 10) / 10), t: m.t }, t: m.t });
         }
       }
       return think;
@@ -314,7 +364,7 @@ export const make = (C, M, W, X) => {
         if (r.like > 0 && r.sore < 40) x.add('놓아 줌', 25, () => [{ act: { do: 'part', how: 'drop', what: { hand: i } } }], { x: u.x });
         else x.add('버팀', 20 + P.worthOf(u.x, amount(m.self.hands[i])) + press(g.hunger) * 0.5, () => [{ act: { do: 'force', with: null, on: { hand: i }, dir: [0, 0, -1], size: 1 } }], { x: u.x });
       } else if (u) G.tug = null;
-      const q = wish(m, x);
+      const q = plea(m, x);
       if (q && !P.here(m, q.aim.w, 5)) x.add('부탁', q.v, () => asking(m, q.aim, []), { w: q.aim.w }, P.where(m, q.aim.w).p, q.aim);
       // 남의 배고픔. 보이거나 들은 만큼만 안다. 옛 엔진(needs.tending)의 식
       if (m.age >= 5)
@@ -378,12 +428,13 @@ export const make = (C, M, W, X) => {
         } else x.say('부탁', 20, () => asks(m, { ...q, miss: q.miss + 1 }), a.key);
         return;
       }
-      const q = wish(m, x);
+      const q = plea(m, x);
       if (q && P.here(m, q.aim.w, 5) && P.awake(m, q.aim.w)) x.say('부탁', q.v, () => asks(m, q.aim), { w: q.aim.w });
     },
-    next: (m, a, did) => (a.go ? along(m, a, did) : a.p ? asking(m, a, did) : pass(m, a, did)) ?? {},
+    next: (m, a, did) => (a.go ? along(m, a, did) : a.p || a.bed ? asking(m, a, did) : pass(m, a, did)),
     worth: (m, a, x) => {
       const r = P.rel(m, a.w);
+      if (a.bed) return a.t0 ? 0.01 : BED * 0.6;
       if (a.p) return a.t0 ? 0.01 : Math.max(2, press(Math.max(m.self.g.hunger, m.self.g.thirst)) * 0.6);
       if (a.worn) return press(70) * 0.75 * P.caring(m, a.w);
       if (a.care) return press(hungry(m, a.w)) * 0.75 * P.caring(m, a.w) + 1 - (x.late ? 10 : 0);
@@ -405,8 +456,9 @@ export const make = (C, M, W, X) => {
   }
   // 부탁의 말. 그 자리에서 대답을 기다린다. 손발은 하던 일을 해도 된다
   function asks(m, a) {
-    const say = P.call(m, a.w, bid({ do: 'join', how: 'grip', w: 'me', x: a.x, n: a.n, p: a.p.map((v) => Math.round(v * 10) / 10) }));
+    const say = P.call(m, a.w, bid(a.bed ? { do: 'pose', pose: 'lie', w: 'me' } : { do: 'join', how: 'grip', w: 'me', x: a.x, n: a.n, p: a.p.map((v) => Math.round(v * 10) / 10) }));
     m.talk.until = m.t + secs(say.c);
+    if (a.bed) m.goods.stay[a.w] = m.t;
     /* 물었다는 것을 적어 둔다. 무슨 말이든 돌아오면 지운다(talk) */ if (!a.miss) P.asked(m, a.w);
     return { say, aim: { ...a, t0: m.t }, mind: m.talk.until + WAIT };
   }
@@ -415,7 +467,7 @@ export const make = (C, M, W, X) => {
       if (m.t < a.t0 + WAIT) return { aim: a, mind: a.t0 + WAIT + 1 };
       /* 대답이 없다. 한 번 더 말해 보고 그만둔다 */ if (a.miss >= 1 || !P.here(m, a.w, 8)) {
         P.snubbed(m, a.w);
-        return null;
+        return {};
       }
       return { ...asks(m, { ...a, miss: a.miss + 1 }), acts: [{ act: { do: 'rest' }, for: WAIT }] };
     }
@@ -429,7 +481,7 @@ export const make = (C, M, W, X) => {
     return { acts: A, aim: a };
   }
   function along(m, a, did) {
-    if (did.length) return null;
+    if (did.length) return {};
     const R = W.near(m, a.go, 1.2);
     return R && { acts: [...X.go(m, R), { act: { do: 'rest' }, for: 600 }], aim: a };
   }

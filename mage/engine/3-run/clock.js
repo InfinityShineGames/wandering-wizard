@@ -296,6 +296,7 @@ export const make = (W, minds, { strict } = {}) => {
     const t = now(),
       was = B.of(k).mouth;
     if (was) utter(k, was, 1);
+    /* 입이 물에 잠기면 소리가 안 난다 */ if (B.of(k).told.deep === 'under') return;
     let to = say.to;
     if (to?.p) {
       /* 그 점에 있는 그 얼굴 */ const L = B.all().filter((b) => b.k !== k && b.alive && (to.face === undefined || b.face === to.face));

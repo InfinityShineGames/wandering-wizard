@@ -3,7 +3,7 @@
 //
 // m.nm 내 이름 · m.age · m.home 제집 · m.who { 얼굴: { nm 이름, home 사는 집, kin 식구, young 아이, f 처음 본 때, told 내 이름을 말했다 } }
 // m.rel { 얼굴: { like -100 ~ 100, sore 0 ~ 100, no 내 바람을 마다한 때, base 돌아가는 값 } } · m.voices { 목소리: 얼굴 }
-// m.spot { 얼굴: [점, 때] } 마지막으로 본 데 · m.lost { 얼굴: 때 } 가 봤더니 없더라 · m.homes { 집: { p, r, from, to 처음 표의 몇째부터 몇째까지 } }
+// m.spot { 얼굴: [점, 때, 1 목소리로만 안 것] } 마지막으로 본 데 · m.lost { 얼굴: 때 } 가 봤더니 없더라 · m.homes { 집: { p, r, from, to 처음 표의 몇째부터 몇째까지 } }
 // m.ev [{ id, f 사실, t, src 누구에게 들었나, hop, sal 얼마나 남나, d 누구의 무엇이 얼마나, told { 얼굴: 1 }, by [함께 본 얼굴] }]
 // m.tags [{ like, marks }] 내 것에 난 자국. 어디서 보아도 알아본다
 // m.laid [{ like, p, w 누가 거기 두었나, own 누구 것인가, marks, t }] · m.carry { 'me' 나 얼굴: { 무엇: { own, marks, t } } } 쥐고 있는 그것이 누구 것인가
@@ -17,9 +17,15 @@ const THERE = 2.5,
   ONCE = 240,
   /* 답이 없던 사람에게 다시 물을 마음이 반으로 돌아오는 동안(초). 옛 엔진(mind.lostFor)이 다시 묻기까지의 300분 */ HUSH = 18000,
   /* 자던 사람이 깼을 만하다고 여기기까지(초). 잠정 */ NAP = 14400,
+  /* 잠긴 채 이만큼 지나면 살아 있으리라는 바람이 줄기 시작한다(초). 물속의 숨은 4분이다 · 떠 있기만 해도 이만큼이면 허우적거리는 것만큼 마음이 쓰인다(초) · 허우적거리는 이의 위태로움. 잠정 */ BREATH = 300,
+  /* 이 안에 놓인 것이면 한 살림으로 본다(m). 방 하나의 반. 잠정 */ ROOM = 3,
+  LONG = 600,
+  FLAILS = 85,
   DAY = 86400,
   cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 const flat = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2]));
+// 못 견디게 된 만큼 0 ~ 100(tools.press 와 같은 식. 저쪽이 이 파일을 부르므로 여기 따로 둔다)
+const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82) * 100);
 const r1 = (v) => Math.round(v * 10) / 10;
 export const make = (C) => {
   // 물건의 값어치. 겉으로 아는 것이다. 옛 엔진(feel.worth)의 식
@@ -63,7 +69,13 @@ export const make = (C) => {
       return !!s && m.t - s[1] < 300 && flat(s[0], m.self.p) < d;
     },
     // 눈을 감고 있는 것을 보지 못했으면 깨어 있는 줄로 안다
-    awake: (m, f) => !(m.folk[f]?.shut && m.t - m.folk[f].t < 1800),
+    awake: (m, f) => m.wet[f]?.is !== 'sunk' && !(m.folk[f]?.shut && m.t - m.folk[f].t < 1800),
+    // 여럿 가운데 하나를 고른다. 값이 같으면 가까이 있다고 믿는 이, 그다음은 이름의 차례다. 번호는 아무것도 정하지 않는다
+    first: (m, F, fit = () => 0) => {
+      const far = (f) => ((s) => (s ? flat(s.p, m.self.p) : 1e6))(O.where(m, f)),
+        name = (f) => m.who[f]?.nm ?? '';
+      return [...F].sort((a, b) => fit(b) - fit(a) || far(a) - far(b) || (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0))[0];
+    },
     // 그 집에 산다고 아는 사람들. 나는 빼고
     dwell: (m, h) =>
       h === null || h === undefined
@@ -72,15 +84,20 @@ export const make = (C) => {
             .map(Number)
             .filter((f) => m.who[f].home === h),
     crew: (m) => (m.home === null ? 1 : O.dwell(m, m.home).length + 1),
-    // 우리 집에 남는 잠자리. 자리가 사는 사람보다 많을 때만. 없으면 null
-    spare: (m) => {
-      const H = m.homes[m.home],
-        L = H ? C.first.filter((o) => o.i >= H.from && o.i <= H.to && o.p && m.on[o.i] === 1 && C.can(o.kind, 'lie')) : [];
-      return L.length > O.crew(m) ? (L.findLast((o) => o.i !== m.bed)?.p ?? null) : null;
+    // 그 집에 남는 잠자리. 자리가 거기 사는 줄 아는 사람보다 많을 때만. 없으면 null
+    // 그 집에 무엇이 있던지는 그 땅에 산 사람이 안다(first). 없어진 것을 본 적이 없으면 있는 줄 안다
+    room: (m, h) => {
+      const H = m.homes[h],
+        L = H ? C.first.filter((o) => o.i >= H.from && o.i <= H.to && o.p && m.gone[o.i] === undefined && C.can(o.kind, 'lie')) : [];
+      /* 식구가 누구의 자리인지 아는 데는 뺀다 */ return L.length > O.dwell(m, h).length + (h === m.home ? 1 : 0) ? (L.find((o) => o.i !== m.bed && m.kit[o.i] === undefined)?.p ?? null) : null;
     },
+    spare: (m) => (m.home === null ? null : O.room(m, m.home)),
     // 그 사람이 이 집에 산다고 안다. 우리 집에 묵게 되면 내 집이 된다
-    lives: (m, f, h) => {
+    // p 는 그 사람의 잠자리
+    lives: (m, f, h, p) => {
       O.meet(m, f).home = h;
+      const i = p ? C.first.findIndex((o) => o.p && C.can(o.kind, 'lie') && flat(o.p, p) < 0.5) : -1;
+      if (i >= 0) m.kit[i] = f;
     },
     // 그 점에 있던 사람
     near: (m, p, d = THERE) => {
@@ -96,10 +113,16 @@ export const make = (C) => {
       return b;
     },
     // 목소리의 얼굴. 처음 듣는 목소리면 그 소리가 난 데에 보이는 얼굴을 붙인다. 안 보이면 모른다
+    // 여럿이 붙어 서 있으면 잘못 붙이기도 한다. 소리가 난 데에 딴 얼굴 하나만 방금 보였으면 고쳐 안다. 잠정: 방금은 5초, 거기는 1m
     voice: (m, h) => {
-      if (m.voices[h.voice] !== undefined) return m.voices[h.voice];
-      const p = [m.self.p[0] + h.from[0], 0, m.self.p[2] + h.from[1]],
-        f = O.near(m, p, 1);
+      const had = m.voices[h.voice],
+        p = [m.self.p[0] + h.from[0], 0, m.self.p[2] + h.from[1]];
+      if (had !== undefined) {
+        const L = Object.keys(m.spot).filter((f) => !m.spot[f][2] && m.t - m.spot[f][1] < 5 && flat(m.spot[f][0], p) < 1);
+        if (L.length === 1 && +L[0] !== had) m.voices[h.voice] = +L[0];
+        return m.voices[h.voice];
+      }
+      const f = O.near(m, p, 1);
       if (f === null || !O.here(m, f, 30)) return null;
       m.voices[h.voice] = f;
       return f;
@@ -127,7 +150,7 @@ export const make = (C) => {
       swap(c, (v) => {
         if (typeof v === 'string' && v[0] === 'h') {
           /* 어느 집의 것인지는 거기 사는 사람으로 말한다 */ const h = +v.slice(1);
-          v = h === m.home ? 'me' : m.who[to]?.home === h ? to : (O.dwell(m, h)[0] ?? '?');
+          v = h === m.home ? 'me' : m.who[to]?.home === h ? to : (O.first(m, O.dwell(m, h)) ?? '?');
         }
         if (v === 'me') return 'i';
         if (v === to) return 'you';
@@ -149,6 +172,17 @@ export const make = (C) => {
         kid = O.young(m, f);
       return cl((m.age - 4) / 6, 0, 1) * ((kid && kin ? 1 : cl(1.6 - m.self.g.hunger / 100, 0.6, 1)) * (kin ? 1 : (O.rel(m, f).like / 100) * 0.45 + m.nature.인정 * 0.4) + (m.who[f]?.mine ? 0.5 : 0) + (kid ? 0.15 : 0));
     },
+    // 물에 든 그 사람이 얼마나 위태로워 보이나 0 ~ 100. 잠겼으면 숨이 남은 동안만 바라고, 허우적거리면 곧 잠길 줄 알고, 떠 있기만 하면 오래될수록 마음이 쓰인다. 헤엄쳐 가고 있으면 괜찮다
+    peril: (m, f) => {
+      const w = m.wet[f],
+        dt = m.t - (w?.since ?? m.t);
+      if (!w) return 0;
+      if (w.is === 'sunk') return 100 * cl(BREATH / Math.max(1, dt), 0, 1);
+      if (w.is === 'flails') return FLAILS;
+      return m.movers.some((q) => q.face === +f && (q.v[0] || q.v[1])) ? 0 : FLAILS * cl(dt / LONG, 0, 1);
+    },
+    // 지금 걱정되는 만큼. 이만큼은 한담할 마음이 없다
+    fret: (m) => Object.keys(m.wet).reduce((v, f) => Math.max(v, press(O.peril(m, f)) * O.caring(m, +f)), 0),
     // ---- 일
     // 그 사람이나 그 집의 일이 얼마나 내 일인가. 집은 'h몇'. 옛 엔진(feel.stake)의 식
     stake: (m, who) => {
@@ -366,16 +400,23 @@ export const make = (C) => {
       if (O.ours(m, o)) return Infinity;
       return m.may.reduce((n, a) => (O.may(m, s, o) && a.x === s.like ? Math.max(n, a.n) : n), 0) || Infinity;
     },
+    // 거기 눕기가 얼마나 꺼려지나. 누구의 자리인지 몰라도 둘레에 살림이 있으면 누가 사는 데다. 빈 데 홀로 놓인 침대면 꺼릴 까닭이 없다
+    abed: (m, o) => {
+      const s = { i: o.i, like: o.kind, p: o.p },
+        w = O.owner(m, s);
+      if (o.i === m.bed) return 0;
+      if (w) return O.shy(m, s, w);
+      const n = C.first.filter((q) => q.i !== o.i && q.p && m.on[q.i] === 1 && gap(q.p, o.p) < ROOM).length + m.more.filter((q) => q.n > 0 && gap(q.p, o.p) < ROOM).length;
+      return (O.shy(m, s, { w: '?' }) * n) / (n + 1);
+    },
     // 허락 없이 집으려면 얼마나 꺼려지나. 부끄러움은 정직에서, 겁은 들킬 것 같은 정도에서. 옛 엔진(mind.reach)의 식
-    shy: (m, s) => {
-      const o = O.owner(m, s);
+    shy: (m, s, o = O.owner(m, s)) => {
       if (O.ours(m, o) || O.may(m, s, o)) return 0;
       const T = m.nature,
         J = T.정직 ?? 0.5,
         F = o.h !== undefined ? O.dwell(m, o.h) : [o.w],
         eyes = Object.keys(m.spot).filter((f) => m.t - m.spot[f][1] < 300 && flat(m.spot[f][0], s.p) < 6 && O.awake(m, +f) && !O.kin(m, +f)).length || 0.2 + 0.8 * O.up(m, F),
-        g = m.self.g.hunger,
-        x = g <= 18 ? 0 : ((g - 18) / 82) * ((g - 18) / 82) * 100;
+        x = press(m.self.g.hunger);
       /* 그 집 사람이 보고 있으면 손을 거둔다. 몹시 주리면 그래도 집는다. 옛 엔진(mind.dares)의 문턱 */ if (x <= 62 + 30 * T.겁 && F.some((f) => m.t - (m.spot[f]?.[1] ?? -1e9) < 300 && flat(m.spot[f][0], s.p) < 9 && O.awake(m, f))) return 90;
       return Math.max(1, 46 * J * (0.62 + 0.38 * J) + eyes * (14 + 18 * T.겁) - x * 0.12);
     },
