@@ -21,8 +21,21 @@ export const illOf = (W) => {
 export const share = (mine, other) => other / (other + mine);
 // 몸의 어디인가. h 발에서 잰 높이 ÷ 키, side 가운데에서 옆으로 벗어난 만큼(m)
 export const partAt = (h, side = 0) => (h > 0.87 ? 'head' : h < 0.47 ? 'leg' : side > 0.17 && h < 0.85 ? 'arm' : 'body');
-// 부서지기까지 삼키는 세기(J). 재질이 버티는 힘과 무게에서 나온다. 버티는 힘이 적히지 않은 무른 것은 부서지지 않는다. 옛 harm.js bearJ, 잠정
-export const bearJ = (mat, kg, hold = mat.hold) => (hold ? (hold / (mat.dens * 600)) * kg : Infinity);
+// 판의 가운데를 누를 때의 뻣뻣함(N/m). 네 귀퉁이가 받친 네모판 7.9Et³/L²(L 은 span 의 두 배). th 두께, span 휘는 데의 반 너비. Timoshenko 의 판
+export const plateOf = ({ stiff, th, span }) => (2 * stiff * th * th * th) / (span * span);
+// 부딪힘처럼 눈 깜짝할 새의 힘은 천천히 누르는 힘의 이만큼까지 버틴다. 금은 힘이 걸린 동안 조금씩 자라므로, 시험이 30초에 재는 세기보다 1ms 에는 더 세다(3만 배 빠르기의 25제곱근). 잠정
+const QUICK = 1.5;
+// 부딪힌 데가 깨지는 힘의 몇 배를 받나. 1을 넘으면 깨진다. 무엇이 무엇에 맞았든, 그릇이든 벽이든 돌이든 이 식 하나다
+// flex 통째로 휘는 뻣뻣함(걸친 널과 박힌 기둥). 많이 휘는 것은 맞은 데가 덜 상한다
+// E 둘이 부딪혀 삼켜야 하는 세기(J), hard 둘 가운데 무른 쪽의 단단함(Pa), round 닿는 데의 둥근 반지름(m), hold 재질이 당겨져 끊기는 세기(Pa), stiff 재질의 뻣뻣함(Pa), th 두께, span 휘는 데의 반 너비, shell 둥글게 감싼 껍데기의 반지름(아니면 0)
+export const cracks = ({ E, hard, round, hold, stiff, th, span, shell, flex = Infinity }) => {
+  if (!(hold > 0) || !(E > 0)) return 0;
+  const /* 껍데기는 2.3Et²/R 로 버틴다(Reissner 의 얕은 공껍데기) */ k = !stiff ? flex : shell ? 1 / (shell / (2.3 * stiff * th * th) + 1 / flex) : Math.min(plateOf({ stiff, th, span }), flex),
+    /* 무른 쪽은 눌려 자국이 나며 삼킨다: 힘은 자국의 넓이 × 단단함이고, 둥근 것의 자국은 2πR × 깊이다 */ F = sqrt(E / (1 / (2 * k) + 1 / (4 * 3.1416 * round * hard))),
+    /* 한 점을 눌러 깨는 힘. 껍데기는 달걀 · 조개를 눌러 깬 값에 맞춘 4, 판은 넓을수록 여리다(Timoshenko 의 가운데를 눌린 판) */ most = QUICK * hold * th * th * (shell ? 4 : 1.25 / (1 + 0.6 * Math.max(0, sqrt(span / th) - 0.7))),
+    /* 무른 것은 넓게 눌러 힘이 한 점에 안 모인다. 눌린 데가 넓을수록 더 버티는 만큼(껍데기는 Roark 의 표, 판은 귀에 걸리는 비트는 힘에서). 눌리는 쪽도 순간에는 그만큼 더 단단하므로 QUICK 은 지워진다 */ eases = shell ? (0.57 * hold * th) / (shell * hard) : most / (QUICK * 0.44 * span * span * hard);
+  return (F * Math.max(0, 1 - eases)) / most;
+};
 // 두 발로 내려설 때 다리가 받아 삼키는 높이(m). 깨어 있을 때만. 사람이 다치지 않고 뛰어내리는 높이가 이쯤이다. 잠정
 export const LAND = 1.2;
 // 높이 h 에서 떨어진 몸의 부위마다 받는 세기. pose 선 몸은 발부터, 누운 몸은 온몸으로 닿는다. soft 땅이 삼키고 남은 몫
@@ -33,8 +46,7 @@ export const plunge = (kg, h, pose, awake, soft) => {
 };
 // 받침 하나 없이 얹힌 무게(N)를 몸이 버티는 만큼. 제 몸무게의 한 배 반까지는 숨을 쉰다. 잠정
 export const bears = (kg) => 1.5 * kg * 9.8;
-// 뻣뻣함 k(N/m)인 것이 J 를 받아 멈출 때 가장 셀 때의 힘(N). 막대는 휘는 뻣뻣함 48EI/L³(두 끝을 받침)이나 3EI/L³(한 끝만 박힘)
-export const peak = (J, k) => sqrt(2 * J * k);
 // 두 데에 걸친 막대나 판을 그 사이에서 누를 때의 뻣뻣함(N/m). a b 는 누른 데에서 두 받침까지. 받친 데 가까이는 거의 안 휜다(3EIL/a²b²)
 export const spanOf = ({ stiff, r, wide, th, a, b }) => (3 * stiff * (r ? (3.14159 * r * r * r * r) / 4 : (4 / 3) * wide * th * th * th) * (a + b)) / Math.max(1e-12, a * a * b * b);
+// 막대가 휘는 뻣뻣함(N/m). 두 끝을 받치면 48EI/L³, 한 끝만 박혔으면 3EI/L³
 export const springOf = ({ stiff, r, l, post }) => ((post ? 3 : 48) * stiff * 3.14159 * r * r * r * r) / 4 / (8 * l * l * l);

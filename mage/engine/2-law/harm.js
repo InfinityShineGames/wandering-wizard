@@ -1,10 +1,10 @@
 // 다침과 부서짐. 방금 부딪힌 것마다 받은 세기가 몸에는 상처로, 그릇과 돌에는 금으로 남는다. 떨어진 것도 던진 것도 휘두른 것도 넘어진 몸도 같은 식이다. 누가 왜 그랬는지는 모른다
 // 셋보다 많은 함수를 제출하는 까닭: 한 번 맞은 것이 상처 · 앓음 · 쓰러짐 · 손에 든 것 놓침으로 한꺼번에 나타난다
-import { FATAL, DOWN, dent, pile, vital, illOf, share, partAt, bearJ, bears } from '../0-kernel/harm.js';
+import { FATAL, DOWN, dent, pile, vital, illOf, share, partAt, cracks, bears } from '../0-kernel/harm.js';
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'time.now', 'ground.cellOf', 'ground.y', 'blows.all', 'from.hard', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
+  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'time.now', 'ground.cellOf', 'ground.y', 'blows.all', 'from.hard', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
   submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'ground.pour', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place'],
 };
@@ -72,11 +72,13 @@ export const make = (read, submit, truth, known) => {
     const w = things.at(k, time.now()),
       p = spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], b.p.map((v, i) => v - w.p[i])),
       x = spotOn(f.parts, p),
-      m = truth.mats[f.parts[x.i].mat ?? known.kinds[o.kind].mat],
-      each = things.kg(k) / o.n;
-    /* 산 나무와 땅에 박힌 큰 것은 휘어 버틴다: 그것은 받침의 법칙이 센다 */ if (K.stiff || K.tear) return;
-    const most = K.cracks ?? K.tough ?? bearJ(m, each, K.hold ?? m.hold);
-    if (!(b.J > most)) return;
+      m = truth.mats[K.rind?.mat ?? f.parts[x.i].mat ?? known.kinds[o.kind].mat],
+      [th, mid] = [...f.boxes[x.i].h].sort((a, c) => a - c),
+      rind = from.rind(k, x.i),
+      R = [from.round(k, x.i), b.round ?? Infinity],
+      own = from.hard(k, x.i);
+    if (m.soft || !m.hold) return;
+    /* 두 겉이 둥글수록 좁게 닿는다. 무른 쪽이 눌리며 삼킨다 */ if (cracks({ E: b.E ?? b.J, hard: Math.min(own, b.hard), round: 1 / (1 / R[0] + 1 / R[1]), hold: m.hold, stiff: m.stiff, th: rind?.th ?? 2 * th, span: mid, shell: rind?.shell ?? 0, flex: (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity }) <= 1) return;
     const g = longOf(f.parts[x.i]),
       cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 });
     if (!cut && o.marks?.broken) return;

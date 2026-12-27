@@ -1,0 +1,71 @@
+// 깨짐. 떨어지든 맞든 휘두르든 식 하나다: 둘 가운데 무른 쪽이 눌리며 삼키고, 남은 힘이 재질의 세기와 두께와 모양을 넘으면 깨진다. 강가의 진짜 재질과 모양으로 본다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { world, man, grip, rest, force } from './kit.js';
+import { more } from './tools.js';
+import { load } from '../0-land/load.js';
+const L = load('river'),
+  slab = { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.8, 0.15, 0.8] }] };
+// 강가의 물건들을 시험 땅에 들인다
+const bring = (kinds, x = {}) => ({ ...more, kinds: { ...more.kinds, 판돌: slab, ...Object.fromEntries(kinds.map((k) => [k, L.known.kinds[k]])), ...x }, mats: { ...more.mats, ...L.truth.mats }, truth: { ...more.truth, ...Object.fromEntries(kinds.map((k) => [k, L.truth.kinds[k]])) } });
+const all = (w, kind) => w.T.all().filter((o) => o.kind === kind),
+  broke = (w, kind) => all(w, kind).some((o) => o.marks?.broken);
+const fall = (w, kind, p) => {
+  const o = all(w, kind)[0],
+    t = w.own.time.read.now();
+  w.bench.sub.submit([['things.move', o.k, o.n, o.at, { way: [p], from: t, v: 0, end: t + 1, q: [0, 0, 0, 1], falls: 1, go: { v: [0, 0, 0], w: [0, 0, 0] } }]]);
+};
+const dropped = (kind, h, on) => {
+  const w = world([man(1, [-3, 0, 0])], [...(on ? [{ kind: '판돌', at: { p: [0, 0, 0] } }] : []), { kind, at: { p: [2, 0, 0] } }], { 1: [[rest(99)]] }, { more: bring([kind]) });
+  fall(w, kind, [0, h + (on ? 0.3 : 0), 0]);
+  w.run(4);
+  return w;
+};
+test('질그릇은 2m에서 떨어지면 깨지고 한 뼘에서는 안 깨진다. 바위에는 훨씬 낮게도 깨진다. 나무 그릇은 어디에 떨어져도 멀쩡하다', () => {
+  const hit = (kind, h, on) => broke(dropped(kind, h, on), kind);
+  for (const kind of ['솥', '요강', '재 단지']) {
+    ok.ok(hit(kind, 2), kind);
+    ok.ok(!hit(kind, 0.1), kind);
+    ok.ok(hit(kind, 0.3, 1), kind + ' 바위');
+  }
+  for (const on of [0, 1]) ok.ok(!hit('그릇', 3, on), '나무 그릇');
+});
+test('달걀은 톡 쳐도 깨지고 조개는 바위에 떨어뜨려야 깨진다. 껍데기의 재질과 두께에서 나온다', () => {
+  const hit = (kind, h, on) => broke(dropped(kind, h, on), kind);
+  ok.ok(hit('달걀', 0.05, 1) && hit('달걀', 2) && !hit('달걀', 0.1));
+  ok.ok(hit('조개', 1, 1) && !hit('조개', 1));
+  /* 짝: 껍데기가 열 배 두꺼우면 바위에 1m에서 떨어져도 멀쩡하다 */ const w = world([man(1, [-3, 0, 0])], [{ kind: '판돌', at: { p: [0, 0, 0] } }, { kind: '달걀', at: { p: [2, 0, 0] } }], { 1: [[rest(99)]] }, { more: (() => ((b) => ({ ...b, truth: { ...b.truth, 달걀: { ...b.truth.달걀, rind: { mat: '달걀껍데기', th: 0.0036 } } } }))(bring(['달걀'])))() });
+  fall(w, '달걀', [0, 1.3, 0]);
+  w.run(4);
+  ok.ok(!broke(w, '달걀'));
+});
+const struck = (tool, { on = '요강', dir = [0, 0, 1], at = [0, 0.13, 0.4], size = 1, sec = 1, who = {}, x = {} } = {}) => {
+  const w = world([man(1, [0, 0, 0], who)], [{ kind: on, at: { p: [0, 0, 0.55] } }, ...(tool ? [{ kind: tool, at: { p: [0.3, 0, 0.1] } }] : [])], { 1: [[...(tool ? [grip([0.3, 0, 0.1], tool)] : []), force({ p: [0, 0, 0.55], like: on, at }, dir, size, sec, tool ? { with: 0 } : {}), rest(99)]] }, { more: bring(['요강', '솥'], { 베개: { mat: '천', parts: [{ block: [0, 0.06, 0], h: [0.2, 0.06, 0.15] }], fill: 0.4 }, ...x }) });
+  w.run(6);
+  return w;
+};
+test('때린 것이 무엇인지에 따라 항아리가 깨지기도 하고 안 깨지기도 한다. 옆으로 치든 내리치든 같다', () => {
+  for (const [dir, at] of [[[0, 0, 1], [0, 0.13, 0.4]], [[0, -1, 0], [0, 0.26, 0.55]]]) {
+    ok.ok(broke(struck('망치', { dir, at }), '요강'), '망치 ' + dir);
+    ok.ok(!broke(struck('베개', { dir, at }), '요강'), '베개 ' + dir);
+  }
+  ok.ok(!broke(struck(null), '요강'), '맨손');
+  /* 짝: 망치도 가만히 갖다 대면 안 깨진다 */ ok.ok(!broke(struck('망치', { size: 0.004 }), '요강'));
+});
+test('휘두른 것도 저가 준 만큼 받는다. 요강을 바위에 휘두르면 요강이 깨지고, 짚단에 휘두르면 안 깨진다', () => {
+  const run = (on) => {
+    const w = world([man(1, [0, 0, 0])], [{ kind: on, at: { p: [0, 0, on === '판돌' ? 1.3 : 0.7] } }, { kind: '요강', at: { p: [0.35, 0, 0.1] } }], { 1: [[grip([0.35, 0, 0.1], '요강'), force({ p: [0, 0, on === '판돌' ? 1.3 : 0.7], like: on, at: [0, 0.2, 0.52] }, [0, -0.3, 1], 0.7, 1, { with: 0 }), rest(99)]] }, { more: bring(['요강'], { 짚단: { mat: '마른풀', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }], fill: 0.4 } }) });
+    w.run(6);
+    return broke(w, '요강');
+  };
+  ok.ok(run('판돌'));
+  ok.ok(!run('짚단'));
+});
+test('밑이 둥근 판인 그릇은 떨어지면 땅에 앉는다. 앞에서는 밑을 공으로 보아 솥이 18cm 떠서 섰다', () => {
+  for (const kind of ['솥', '요강', '양동이', '물통', '대야', '그릇']) {
+    const w = dropped(kind, 0.06),
+      o = all(w, kind)[0],
+      low = Math.min(...w.T.boxes(o.k, w.own.time.read.now()).map((b) => b.c[1] - b.e[1]));
+    ok.ok(o.at.p && Math.abs(low) < 0.01, kind + ' ' + low);
+  }
+});
