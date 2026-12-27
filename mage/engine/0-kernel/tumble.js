@@ -378,6 +378,7 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
           k = Math.min(DRAG * a * s * s * deep * H, (0.5 * s) / gain(b, p, n));
         for (let i = 0; i < 3; i++) J[i] -= n[i] * k;
       }
+      /* 물낯에서 까딱이는 것은 물결을 일으켜 곧 잦아든다. 저절로 멎는 데 드는 만큼의 넷에 하나. 잠정 */ if (deep < 1) J[1] -= u[1] * Math.min(500 * m3 * sqrt((G * deep) / (2 * e)) * H, 0.5 / gain(b, p, [0, 1, 0]));
       const w = rot(b.q, by(b.iI, back(b.q, cross(p, J))));
       for (let i = 0; i < 3; i++) {
         b.v[i] += J[i] * b.im;

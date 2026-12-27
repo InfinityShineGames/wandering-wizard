@@ -112,7 +112,7 @@ test('물은 잠긴 만큼만 띄운다. 깊이 잠긴 통나무는 떠올라 �
     return { y: b.p[1], high, v: b.v, tilt: Math.abs(b.q[0]) };
   };
   const log = run(80);
-  ok.ok(Math.abs(log.y - (0.12 - 0.24 * (80 / 135.7))) < 0.04 && log.high < 0.4 && log.tilt < 0.02, JSON.stringify(log));
+  ok.ok(Math.abs(log.y - (0.12 - 0.24 * (80 / 135.7))) < 0.04 && log.high < 0.4 && log.tilt < 0.02 && Math.abs(log.v[1]) < 0.02, JSON.stringify(log));
   ok.ok(run(300).y < -1.8);
   const go = run(80, [0, 1.1]);
   ok.ok(go.v[2] > 0.9 && go.v[2] < 1.11, JSON.stringify(go));
