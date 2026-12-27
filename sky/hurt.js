@@ -1,5 +1,6 @@
 // 떨어진 것이 사람에게 닿을 때. 아는 것은 몸의 크기와, 부딪힌 세기(J)와, 얹힌 무게뿐이다. 집이 무너졌는지 단지가 떨어졌는지는 모른다
 // 다침 → 깔림 → 들어내기 → 업어 옮기기 → 낫거나 숨지기 → 묻기. 업고 돌보고 그리워하는 것은 앓는 사람에게 하던 것 그대로다
+import { sit } from './limbs.js';
 import { STUFF as X, JOIN, WATER, HOMES, SPOTS, GROUND, PEOPLE } from './land.js';
 import { rot, makeBody } from './phys.js';
 import { high, bodyOf } from './tops.js';
@@ -463,7 +464,7 @@ export const Hurt = {
         q.carried = me.id;
         me.bear = q.id;
         q.inbed = false;
-        this.emit({ w: me.id, a: '옮김', x: 'p' + q.id, n: 1, from: 'ground', to: '땅', bury: 1 });
+        this.emit({ w: me.id, a: '잇기', how: '얹음', x: 'p' + q.id, n: 1, from: q.at ?? null, bury: 1 });
         this.head(me, null, this.stand(me, [T.x, T.z + 0.9]));
         return;
       }
@@ -570,7 +571,7 @@ export function mourning(me, c, add, { cost, kin, like, mv, dig }) {
         if (!(me.mem.wept?.[q] > c.t - 1440))
           add('그리움', me.grief * 0.16 - cost(sqrt(sq(x - me.x) + sq(z - me.z)) / 1.8), [
             { a: '이동', xz: [x + 0.2, z + 1.0] },
-            { a: '쉼', pose: '앉기', at: null, n: 18, tomb: +q },
+            ...sit(null, 18),
           ]);
       }
 }

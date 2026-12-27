@@ -61,6 +61,7 @@ export const Hands = {
   },
   // ---- 잇기. 사람도 줄도 물건도 이 하나다. 무엇인지에 따라 다른 것은 어디 있고(near) 얼마나 무겁고(w) 몇이 있고(n) 이어지면 무엇이 따라오는지(take)뿐이다
   do_join(me, s) {
+    if (s.pair) return this.tote(me, s); /* 둘이 맞드는 것은 아직 shell.js 가 한다 */
     const H = HOW[s.how],
       T = H && this.aim3(me, s, H);
     if (!T) return false;

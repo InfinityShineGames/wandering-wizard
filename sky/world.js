@@ -596,7 +596,7 @@ export class World {
       if (g) (q.mem.tomb ??= {})[g.w] = [g.x, g.z];
     }
     if (e.a === '잇기' && X[e.x]?.common && M.onGreed(q, e, { t, pick: (n) => this.pick(n, 6, q.id) }))
-      ((q.scold = t), this.say(q, { to: e.w, tone: '나무람', c: { a: '옮김', w: e.w, x: e.x, n: e.n, from: e.from, much: true } }, 1));
+      ((q.scold = t), this.say(q, { to: e.w, tone: '나무람', c: { a: '잇기', w: e.w, x: e.x, n: e.n, from: e.from, much: true } }, 1));
     const hurt = e.a === '말' && e.tone === '나무람' ? e.to : e.a === '힘' && isBody(e.on) ? num(e.on) : 0;
     if (hurt && hurt !== q.id) {
       const s = (q.mem.seen[hurt] ??= { t });
@@ -991,7 +991,7 @@ export class World {
   accuse(me, x, n) {
     const s = M.suspect(me, x, this.t),
       e = {
-        a: '옮김',
+        a: '잇기',
         x,
         n,
         from: me.home,
@@ -2750,8 +2750,8 @@ export class World {
     }
     q.pose = null;
     const L = [];
-    if (own < n) L.push({ a: '옮김', x: k.x, n: n - own, from: q.home, to: id, ...more });
-    L.push({ a: '옮김', x: k.x, n, from: id, to: P_(me.id), re: e.i, swap: k.give, of: k.n, ...(k.mk ? { mk: k.mk } : {}), ...more });
+    if (own < n) L.push(grab(k.x, n - own, q.home, more));
+    L.push(loose(k.x, n, P_(me.id), { re: e.i, swap: k.give, of: k.n, ...(k.mk ? { mk: k.mk } : {}), ...more }));
     q.plan.splice(q.eating ? 1 : 0, 0, ...L);
   }
   // 부탁한 것이 건네졌다: 바꾸기로 했으면 맞바꿀 것을 주고, 아니면 빚으로 남는다
@@ -2770,7 +2770,7 @@ export class World {
   }
   // 받은 것을 제집 자리에 갖다 둔다
   stow(q, x, n) {
-    q.plan.push({ a: '옮김', x, n, from: P_(q.id), to: q.home });
+    q.plan.push(loose(x, n, q.home));
     if (!q.why) q.why = '살림';
   }
   // ---- 입. 말은 몸이 하는 일과 함께 갈 수 있다
@@ -2835,7 +2835,7 @@ export class World {
       if (!q.doing) this.turn(q, me);
     }
     if (k.tone === '승낙' && k.grant) this.grant(me, q, k.grant.e, k.grant.a);
-    else if (k.tone === '승낙' && k.c.a === '옮김' && k.c.from && q.wait) {
+    else if (k.tone === '승낙' && k.c.a === '끊기' && k.c.from && q.wait) {
       /* 거기 가서 가져가라고 한다 */ q.wait.done = true;
       q.mem.owe.push({ to: me.id, x: k.c.mk ?? k.c.x, n: k.c.mk ? 1 : k.c.n, t: this.t, ...(k.c.mk ? { mk: 1 } : {}) });
       me.mem.lent.push({ to: q.id, x: k.c.mk ?? k.c.x, n: k.c.mk ? 1 : k.c.n, t: this.t });
@@ -2846,7 +2846,7 @@ export class World {
         why: '함께',
         s: [
           { a: '이동', to: k.join.to, with: k.join.with },
-          { a: '쉼', pose: '앉기', at: k.join.to, n: 40 },
+          ...sit(k.join.to, 40),
         ],
       });
     if (k.tone === '나무람') {
@@ -2855,7 +2855,7 @@ export class World {
       if (this.pick(10, 71, me.id) < 2 + me.t.인정 * 5 && !k.c.sure && !k.c.took)
         me.mem.say.push({ to: q.id, tone: '사과', c: { s: '너무함', w: me.id }, t: this.t + 300 });
     }
-    if (k.tone === '부탁' && k.c.a === '옮김') {
+    if (k.tone === '부탁' && k.c.a === '끊기') {
       const a = M.answer(q, e, this.view(q));
       this.say(
         q,
@@ -3016,9 +3016,9 @@ export class World {
   real(c) {
     if (c.a === '말') return this.real(c.c);
     if (c.ill) return !!X[c.x].ill;
-    if (c.a === '옮김' && c.sly) {
+    if (c.a === '잇기' && c.sly) {
       const yes =
-        c.i !== undefined ? this.facts[c.i]?.w === c.w && !c.big : !c.w || this.thefts.some((d) => d.w === c.w && d.own === c.own && d.x === c.x);
+        c.i !== undefined ? this.facts[c.i]?.w === c.w && !c.big : !c.w || this.grabs.some((d) => d.w === c.w && d.own === c.own && d.x === c.x);
       return c.not ? !yes : yes;
     }
     if (c.a === '떨어짐' && c.miss) {

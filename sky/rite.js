@@ -2,6 +2,7 @@
 // 문을 여는 날은 어디에도 적혀 있지 않다. 뜻을 품은 사람이 마을에서 살다가, 문을 함께 붙들어 줄 사람이 있다고 믿게 되면 날을 잡자고 말한다
 import { PEOPLE, PARTY, STUFF, SPOTS } from './land.js';
 import { mourn, found } from './mind.js';
+import { grab, don, loose, sit, ease } from './limbs.js';
 export const HERE = Object.keys(SPOTS).find((s) => SPOTS[s].door) ?? null,
   DOOR = SPOTS[HERE]?.door ?? [0, 0],
   NEED = 0.02,
@@ -10,13 +11,11 @@ export const faith = (t) => 0.35 + 0.65 * t.믿음;
 const day = (t) => Math.floor(t / 1440),
   P_ = (q) => 'p' + q,
   go = (to, o) => ({ a: '이동', to, ...o }),
-  mv = (x, n, from, to) => ({ a: '옮김', x, n, from, to }),
-  kneel = (n) => ({ a: '쉼', pose: '앉기', at: HERE, n }),
   plea = (hold) => ({ a: '말', to: '신', k: { tone: '부탁', c: { x: '문', hold: !!hold } } });
 const mates = (me) => (me.aim ? PARTY.filter((q) => q !== me.id) : []),
   like = (me, q) => me.mem.rel[q]?.like ?? 0,
   fine = (s, t) => s && t - s.t < 2880 && !s.sick && !s.down;
-const pray = (me, hold) => [...(me.at === HERE ? [] : [go(HERE)]), kneel(2), plea(hold), kneel(28), plea(hold), kneel(30)];
+const pray = (me, hold) => [...(me.at === HERE ? [] : [go(HERE)]), ...sit(HERE, 2), plea(hold), ease(28, { at: HERE }), plea(hold), ease(30, { at: HERE })];
 // 문을 붙들어 줄 것 같은 사람들: 비는 모습을 본 적이 있고, 나와 가까운 사람
 export const friends = (me) =>
   Object.keys(me.mem.rel)
@@ -128,10 +127,10 @@ export function doorway(me, c, add) {
           ...(me.at === me.home ? [] : [go(me.home)]),
           ...Object.keys(me.hand)
             .filter((x) => !me.kit.includes(x) && me.hand[x]?.length)
-            .map((x) => mv(x, 99, id, me.home)),
+            .map((x) => loose(x, 99, me.home)),
           ...me.kit
             .filter((x) => me.clad !== x && !me.hand[x]?.length)
-            .flatMap((x) => [mv(x, 1, me.home, id), ...(STUFF[x].wear ? [mv(x, 1, id, 'b' + me.id)] : [])]),
+            .flatMap((x) => [grab(x, 1, me.home), ...(STUFF[x].wear ? [don(x)] : [])]),
           ...pray({ ...me, at: me.home }, false),
         ],
         { key: '문' },
@@ -145,7 +144,7 @@ export function doorway(me, c, add) {
     kid = me.age < 14,
     body = Math.max(0, g.허기 - 55) + Math.max(0, g.목마름 - 55) + Math.max(0, g.피로 - 60);
   if (lend && !see && !M.held && c.h > 7.8 && c.h < 12)
-    add('약속', 19 + 8 * T.정직 - body * 0.6, [...(me.at === HERE ? [] : [go(HERE)]), { a: '쉼', pose: '서기', at: HERE, n: 25 }]);
+    add('약속', 19 + 8 * T.정직 - body * 0.6, [...(me.at === HERE ? [] : [go(HERE)]), ease(25, { at: HERE })]);
   if (!see) return;
   const kin = c.near.filter((v) => v.asks === '문' && like(me, v.id) > 40).length ? 6 : 0;
   if (need)
@@ -163,7 +162,7 @@ export function doorway(me, c, add) {
     add(
       '구경',
       g.심심 * 0.22 + (kid ? 15 : 3) + T.말수 * 7 - T.겁 * (open ? 18 : 7) - body * 0.6,
-      [...(me.at === HERE ? [] : [go(HERE)]), { a: '쉼', pose: '서기', at: HERE, n: 14 }],
+      [...(me.at === HERE ? [] : [go(HERE)]), ease(14, { at: HERE })],
       { gaze: 1 },
     );
   if (open && me.at !== me.home) add('무서움', 34 * T.겁 - 14 * T.믿음 - 5 + (kid ? 4 : 0), [go(me.home)]);

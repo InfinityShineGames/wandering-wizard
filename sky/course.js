@@ -1,5 +1,6 @@
 // 물이 어디로 가고 어디로 보낼 수 있나. 「낮은 데로 간다, 파면 낮아진다」만 안다. 집 이름도 도랑이라는 말도 없다
 // 막을 것을 겪은 사람은 물이 들어오는 쪽을 가로질러, 더 낮은 데에 닿을 때까지 이어지는 낮은 길을 찾는다
+import { grab, loose } from './limbs.js';
 import { WATER, HOMES, JOIN } from './land.js';
 import { digger } from './span.js';
 import { ripe, caring } from './needs.js';
@@ -242,8 +243,8 @@ export function draining(me, c, add, H) {
           26 * dil + 6 - H.cost(me, me.at === home ? 0 : c.dist(home), c),
           [
             ...(me.at === home ? [] : [go(home)]),
-            { a: '옮김', x, n, from: home, to: 'p' + me.id, low: 1 },
-            { a: '옮김', x, n: 99, from: 'p' + me.id, to: home, high: 1 },
+            grab(x, n, home, { low: 1 }),
+            loose(x, 99, home, { high: 1 }),
           ],
           { x, key: 'lift' },
         );
@@ -287,7 +288,7 @@ export function draining(me, c, add, H) {
       eager + (S && more?.around ? 9 * T.인정 + 5 : 0) - H.cost(me, c.dist(ref) + 24, c),
       [
         ...(H.held(me, tool) < 1 && H.bel(me, me.home, tool) >= 1
-          ? [...(me.at === me.home ? [] : [go(me.home)]), { a: '옮김', x: tool, n: 1, from: me.home, to: 'p' + me.id }]
+          ? [...(me.at === me.home ? [] : [go(me.home)]), grab(tool, 1, me.home)]
           : []),
         go(ref, { xz: at }),
         step,

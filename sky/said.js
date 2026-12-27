@@ -88,7 +88,7 @@ export function naming(c, w, to) {
     if (!f.a)
       return {
         tone: f.of !== undefined ? '알림' : '달램',
-        c: f.of !== undefined ? { s: '편히', who: f.of } : { s: f.s === '쉼' ? '피곤' : f.s === '나음' ? '앓음' : f.s, w: f.w },
+        c: f.of !== undefined ? { s: '편히', who: f.of } : { s: f.s === '쉬기' ? '피곤' : f.s === '나음' ? '앓음' : f.s, w: f.w },
       };
     if (c.not)
       return f.a === '엶'
@@ -98,8 +98,8 @@ export function naming(c, w, to) {
           : f.a === '묵음'
             ? { tone: '거절', c: { s: '묵음', at: f.to } }
             : { tone: '거절', c: { ...wish(f, to), ...(c.none ? { none: true } : {}) } };
-    if (f.a === '옮김' && f.w === to && f.x && f.to === 'p' + to) return { tone: '승낙', c: f };
-    return { tone: '부탁', c: f.a === '옮김' && f.w === w ? { ...f, w: to } : wish(f, w) };
+    if (f.a === '잇기' && f.w === to && f.x) return { tone: '승낙', c: f };
+    return { tone: '부탁', c: f.a === '잇기' && f.w === w ? { ...f, w: to } : wish(f, w) };
   }
   if (c.will) {
     const f = c.will;

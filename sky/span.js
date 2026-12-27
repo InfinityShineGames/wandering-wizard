@@ -1,5 +1,6 @@
 // 막힌 길과 막힌 하늘. 하려던 일이 무엇에 막혔는지를 기억하고, 거기 무엇이 있어야 하는지를 제 머릿속에 그리고, 그림대로 하나씩 놓는다
 // 그림은 사람의 기억에만 있다. 세계에는 실제로 놓인 조각만 있고, 남의 그림은 말로 들어야 안다. 다리도 비가림도 둑도 모른다
+import { grab, loose, ease, isBody } from './limbs.js';
 import { JOIN, STUFF as X, GROUND, SPOTS, HOMES, FUEL } from './land.js';
 import { foot, cover, rim, nook } from './hold.js';
 import { STREAM as D, LV, inBed } from './stream.js';
@@ -204,7 +205,7 @@ export const wading = (me, c) => {
   };
 };
 const go = (to) => ({ a: '이동', to }),
-  mv = (x, n, from, to, o) => ({ a: '옮김', x, n, from, to, ...o });
+  mv = (x, n, from, to, o) => (isBody(to) ? grab(x, n, from, o) : loose(x, n, to, o));
 // 끝이 멀어 보이는 일은 손이 덜 간다. 남은 일이 며칠 치인지와 얼마나 부지런한지에서 나온다. 잠정
 const longing = (me, mins) => 1 / (1 + mins / 480 / (2 + 4 * me.t.부지런));
 export function building(me, c, add, calm, H) {
@@ -408,8 +409,8 @@ export function building(me, c, add, calm, H) {
         q = H.mate(me);
       if (!src || !q) continue;
       if (!(me.at === src && need <= 0 && c.near.some((o) => o.id === q)))
-        s.push(go('p' + q), { a: '말', to: q, tone: '부탁', c: { a: '이동', w: q, to: src, with: me.id, x } }, { a: '쉼', pose: '서기', n: 4 });
-      s.push(go(src), { a: '옮김', x, n: 1, from: src, to: ref, pair: q }, work({ by: JOIN.by, p: JOIN.as[N.kind], x }));
+        s.push(go('p' + q), { a: '말', to: q, tone: '부탁', c: { a: '이동', w: q, to: src, with: me.id, x } }, ease(4));
+      s.push(go(src), grab(x, 1, src, { to: ref, pair: q }), work({ by: JOIN.by, p: JOIN.as[N.kind], x }));
       put('불편', eager + 4 - H.cost(me, D0(src) + 40, c), s, { key: JOIN.key, x, whom: q });
       continue;
     }

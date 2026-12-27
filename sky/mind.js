@@ -242,7 +242,7 @@ export const note = (me, ref, x, n, t, src) => {
 const go = (to, o) => ({ a: '이동', to, ...o });
 const wait = ease,
   ask = (h, x, n, give, o) => [
-    { a: '말', to: h, tone: '부탁', c: { a: '옮김', x, n, from: h, ...(give ? { give } : {}), ...o } },
+    { a: '말', to: h, tone: '부탁', c: { a: '끊기', x, n, from: h, ...(give ? { give } : {}), ...o } },
     wait(14, { til: '답' }),
   ];
 const hb = (me, k, h) => {
@@ -1520,7 +1520,7 @@ export function answer(me, e, c) {
     const w = ways().find((v) => v.name === k.p);
     return { yes: !!w && (r.like / 100) * 9 + T.인정 * 8 + T.부지런 * 3 - r.sore * 0.2 - me.g.피로 * 0.05 - (me.sick > 40 ? 20 : 0) > 5 };
   }
-  if (k.a !== '옮김') return { yes: false };
+  if (k.a !== '끊기') return { yes: false };
   const have = k.from && k.from !== me.home ? bel(me, k.from, k.x) : held(me, k.x) + (me.at === me.home ? bel(me, me.home, k.x) : 0),
     hun = me.mem.seen[q]?.hun ?? 0,
     debts = me.mem.lent.filter((o) => o.to === q && c.t - o.t > 2880).length;
@@ -1636,6 +1636,11 @@ export const shape = (e) => {
     'src',
     'tree',
     'fix',
+    'on',
+    'with',
+    'size',
+    'pose',
+    'back',
   ])
     if (e[k] !== undefined) o[k] = e[k];
   return o;
@@ -1721,7 +1726,7 @@ const staple = (me) => {
   return b;
 };
 // ---- 말. 무엇을 꺼낼까: 할 말, 소식, 상대, 내 몸, 하늘
-const sig = (c) => [c.a, c.w, c.x, c.to, c.s, c.p, c.at, c.will, c.know?.[0], c.day].join('|') + (c.who ? '|' + c.who : '') + (c.ill ? '|앓' : '');
+const sig = (c) => [c.a, c.w, c.x, c.to, c.on, c.s, c.p, c.at, c.will, c.know?.[0], c.day].join('|') + (c.who ? '|' + c.who : '') + (c.ill ? '|앓' : '');
 export function topic(me, q, c, chat) {
   const L = [],
     t = c.t,
@@ -1749,7 +1754,7 @@ export function topic(me, q, c, chat) {
       add(30, '부탁', { a: '말', w: q, to: s.to, tone: s.tone, c: { ...s.c, by: me.id } }, { sent: s });
   }
   for (const v of me.mem.ev) {
-    if (v.told[q] || (v.e.w === q && !(v.e.bn && !named(me, q))) || (v.seen ?? []).includes(q) || v.e.to === P_(q) || v.e.to === q) continue;
+    if (v.told[q] || (v.e.w === q && !(v.e.bn && !named(me, q))) || (v.seen ?? []).includes(q) || v.e.to === P_(q) || v.e.on === P_(q) || v.e.x === P_(q) || v.e.to === q) continue;
     if (v.e.w === me.id && (v.e.sly || (v.e.ok === false && c.pick(3)))) continue;
     const age = (t - v.t) / 1440,
       s =
@@ -1765,7 +1770,7 @@ export function topic(me, q, c, chat) {
     if (vis.hungry) add(24, '물음', { s: '배고픔', w: q });
     if (vis.tired) add(17, '달램', { s: '피곤', w: q });
     if (vis.doing) add(13, '물음', { a: '바꿈', w: q, p: vis.doing });
-    if (vis.carry) add(9, '물음', { a: '옮김', w: q, x: vis.carry });
+    if (vis.carry) add(9, '물음', { a: '끊기', w: q, x: vis.carry });
   }
   const top = ['허기', '목마름', '피로'].sort((a, b) => me.g[b] - me.g[a])[0];
   if (me.g[top] > 50) add(12 + press(me.g[top]) * 0.2, '알림', { s: { 허기: '배고픔', 목마름: '목마름', 피로: '피곤' }[top], w: me.id });
@@ -1989,8 +1994,8 @@ export function hear(me, e, c) {
   // 우리 것이 비었다고 묻는다. 내가 썼거나 준 것이면 그렇게, 누가 가져가는 것을 봤으면 본 대로 답한다
   if (e.tone === '물음' && k?.miss2) {
     const o = me.mem.took?.[k.x];
-    if (o && t - o.t < 2880) return out('알림', { a: '옮김', w: me.id, x: k.x, n: Math.round(o.n), from: me.home, to: P_(me.id), miss2: 1 });
-    const v = me.mem.ev.find((q) => q.e.a === '옮김' && q.e.x === k.x && q.e.from === me.home && t - q.t < 2880);
+    if (o && t - o.t < 2880) return out('알림', { a: '잇기', w: me.id, x: k.x, n: Math.round(o.n), from: me.home, miss2: 1 });
+    const v = me.mem.ev.find((q) => q.e.a === '잇기' && q.e.x === k.x && q.e.from === me.home && t - q.t < 2880);
     return out('알림', v ? { ...v.e, miss2: 1 } : { x: k.x, n: k.n, miss2: 1, not: true });
   }
   if (k?.miss2 && e.tone === '알림') {
@@ -2092,7 +2097,7 @@ export function hear(me, e, c) {
           kk = { ...k },
           knew = me.mem.ev.some((v) => v.eid !== undefined && v.eid === (k.rid ?? k.i));
         if (kk.a === '문' && kk.s === '나옴' && me.mem.out) delete me.mem.out[kk.w]; // 귀로 들은 것은 흐려진다: 많이는 더 많이, 모르는 사람은 짐작한 사람으로
-        if (!kk.big && c.pick(100) < 7 && kk.n > 1 && kk.a === '옮김') {
+        if (!kk.big && c.pick(100) < 7 && kk.n > 1 && (kk.a === '잇기' || kk.a === '끊기')) {
           kk.n = Math.min(kk.n * 2 + 1, kk.n + 6);
           kk.big = 1;
         }
@@ -2156,7 +2161,7 @@ export function hear(me, e, c) {
       me.think = 1;
     }
   }
-  if (e.tone === '나무람' && k?.a === '옮김') {
+  if (e.tone === '나무람' && k?.a === '잇기') {
     const mine = me.mem.did.find((d) => d.sly && d.own === (liveAt(me, q) ?? k.own) && t - d.t < 14400);
     if (k.w === me.id) {
       if (mine) {
@@ -2222,7 +2227,7 @@ export function hear(me, e, c) {
     if (k.a === '바꿈') {
       return out('알림', { a: '바꿈', w: me.id, p: k.p, for: true });
     }
-    if (k.a === '옮김') return out('알림', { a: '옮김', w: me.id, x: k.x, to: me.mem.dest ?? me.home, will: true });
+    if (k.a === '끊기') return out('알림', { a: '끊기', w: me.id, x: k.x, to: me.mem.dest ?? me.home, will: true });
     if (k.ask === 'why') return out('알림', { s: k.s, because: true });
   }
   if (e.tone === '고마움') return c.pick(3) ? out('알림', { s: '괜찮음', w: me.id, none: true }) : null;
@@ -2328,14 +2333,14 @@ const nod = (me, k, fresh, c) => {
       }
     if (k.a === '몸' && v) return { s: v < 0 ? '딱함' : '다행', w: w0 };
   }
-  if (k.a === '닿음' || k.tone === '나무람') return { s: '또', w: k.w };
+  if (k.a === '힘' || k.tone === '나무람') return { s: '또', w: k.w };
   if (k.tone === '거절') return r < 25 ? { s: '그럴줄', w: k.w } : null;
   if (k.ok === false) return { s: '저런', w: k.w };
   {
     const f = feel(me, k);
     if (f < -4) return { s: '저런', w: k.w };
   }
-  if (k.a === '옮김' && (k.d ?? []).some(([q, , n]) => n > 0 && q !== P_(k.w))) return { s: '다정', w: k.w };
+  if ((k.a === '잇기' || k.a === '끊기') && (k.d ?? []).some(([q, , n]) => n > 0 && q !== P_(k.w))) return { s: '다정', w: k.w };
   {
     let v = 0;
     for (const [, , n] of k.d ?? []) v += n;
