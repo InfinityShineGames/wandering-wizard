@@ -5,9 +5,13 @@ import { jams } from './jam.js';
 import { make as foods } from './food.js';
 import { once } from './once.js';
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
+// 아직 꺼려지는 일인가. 적힌 때가 지난 것은 몇 번째인지를 셀 때만 쓴다
+export const live = (m, f) => f.sour === undefined || m.t - f.t < f.sour;
 const x15 = (v) => v * Math.sqrt(v);
 // 못 견디게 된 만큼 0 ~ 100. 18까지는 아무렇지 않다. 지금 엔진의 식
 export const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82) * 100);
+// 눕고 싶은 만큼. 낮에는 할 일이 있어 덜 끌린다
+export const drowse = (m, dark) => press(m.self.g.sleepy) * (0.3 + 0.7 * dark) + press(m.self.g.tired) * 0.3;
 // 무엇이든 일어나 손을 대는 수고. 필요와 같은 자로 잰 값이고 어느 갈래나 이것으로 견준다. 잠정
 export const BOTHER = 3;
 // 다니며 둘레의 땅을 눈에 익힌 거리(m). 잠정
@@ -56,7 +60,7 @@ export const make = (C, M, W) => {
   });
   // 안 됐던 데는 한동안 안 고른다
   const sour = (m, what, p, like) => {
-    for (const f of m.fails) if (f.do === what && (like === undefined || f.like === like) && Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3) return true;
+    for (const f of m.fails) if (f.do === what && live(m, f) && (like === undefined || f.like === like) && Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3) return true;
     return false;
   };
   // 본 데와 맞닿은 안 본 데. 가까운 것부터. 낯선 땅에 온 사람은 여기로 나아간다

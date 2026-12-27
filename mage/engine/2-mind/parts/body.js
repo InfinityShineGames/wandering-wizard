@@ -1,5 +1,5 @@
 // 제 몸을 돌보는 일: 먹고 마시고 눕고 앉고, 오래 안 가 본 데를 둘러본다
-import { cl, press, BOTHER } from '../tools.js';
+import { cl, press, drowse, BOTHER } from '../tools.js';
 import { STUFFED } from '../../0-kernel/body.js';
 import { catches } from '../../0-kernel/sight.js';
 // 날것을 꺼리는 만큼 · 맨바닥이 배기는 만큼. 필요와 같은 자로 잰 값이다. 잠정
@@ -60,14 +60,15 @@ export const make = (C, M, W, X) => {
     if (!has('목마름')) seek('목마름', press(g.thirst) - BOTHER);
     if (!has('허기')) seek('허기', press(g.hunger) - BOTHER);
     // 눕기. 낮에는 할 일이 있어 덜 끌린다
-    const v = press(g.sleepy) * (0.3 + 0.7 * dark) + press(g.tired) * 0.3;
+    const v = drowse(m, dark),
+      /* 누우면 이만큼 잔다고 안다: 밤에는 여덟 시간, 낮에는 세 시간(이 엔진의 낮잠을 잰 값). 잠정 */ nap = 10800 + 18000 * dark;
     if (v > 0) {
       for (const o of C.first) {
         if (!o.p || m.on[o.i] !== 1 || !C.can(o.kind, 'lie')) continue;
         const mine = o.i === m.bed;
         /* 거기 누운 것을 보았고, 없더라고 고쳐 적지 않았다 */ const taken = M.bodies(m).some((q) => q.pose === 'lie' && gap(q.p, o.p) < 0.7);
         if (taken || sour(m, 'pose', o.p)) continue;
-        /* 제 자리는 편하고, 남의 자리는 허락 없이 눕기 꺼려진다 */ add('졸림', v + (mine ? 6 : 0) - X.who.abed(m, o) - cost(m, far(o.p), dark) * 0.6, () => lie(m, o), { i: o.i }, o.p);
+        /* 제 자리는 편하고, 남의 자리는 허락 없이 눕기 꺼려진다 */ add('졸림', v + (mine ? 6 : 0) - X.who.abed(m, o) - cost(m, far(o.p), dark) * 0.6, () => lie(m, o), { i: o.i }, o.p, undefined, nap);
       }
       add('졸림', v - HARD, () => here(m), { here: 1 });
     }
