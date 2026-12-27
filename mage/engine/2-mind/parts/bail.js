@@ -27,7 +27,7 @@ export const make = (C, M, W, X) => {
       return P && { acts: [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { hand: h.i, in: h.of }, to: { p: [to[0], to[1] + 0.2, to[2] + 0.4] } } }], aim: { trips: (aim.trips ?? 0) + 1 } };
     }
     const a = pools(m)[0];
-    if (!a || (aim.trips ?? 0) > 12) return null;
+    if (!a || (aim.trips ?? 0) > 12) return {};
     if (h) {
       const p = [a.p[0], a.p[1] + a.w / 100, a.p[2]],
         P = W.reach(m, p);

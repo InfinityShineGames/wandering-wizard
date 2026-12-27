@@ -49,7 +49,8 @@
 - **감기** `to: { p, like?, and? }` 저 점에서 맞닿은 둘. **붙이기** `to: { p }`. **떼기** `what`은 끈이나 이어진 조각, `with: { hand }` 연장.
 - **받은 일** `s.work`(J): `cut:<조각>:<가운데에서 잰 m>`(다 차면 `sever`가 가른다) · `split` 결 따라 · `press` 내리누름 · `rub` 문지름. 무엇이 되는지는 만들기 묶음이 짓는다.
 - **겉에 보이는 이어짐**(`look`): `winds` 감긴 횟수 · `cut` 벤 자국 · `sags` 휜 만큼 · `sways` 바람에 흔들림 · `stuck`. **느낌**: `press` 눌림 · `stuck` 매여 있음 · `loose` 안 붙음 · `gives` 먹히는 몫 · `pull` `push` `hit` `heavy`.
-- **물 묶음의 자리**: `ground.read.flow(x, z) → [vx, vz]`를 달면 물이 미는 힘이 저절로 걸린다. **바람**은 `sky.wind()`와 `sky.blows()`를 60초마다 읽는다.
+- **물과 바람**: 매이거나 박힌 것이 버티는지는 `strain`이 60초마다 센다(물은 `ground.run(x, z)`, 바람은 `sky.wind()` `sky.blows()`). 매이지 않은 것이 뜨고 떠내려가는 것은 `drift`, 가벼운 천이 날리는 것은 `blow`다. 떨어지던 것이 뜨는 것이면 물낯에서 멎는다(`from.float`).
+- **힘의 갈림**(`3-run/laws.js`의 `lawOf`): 맨손으로 함께 쥔 것에 걸면 `tug`, 얼굴을 가리키면 `hit`, 끝에 손을 펴면(`let`) 던지기, 나머지는 `force`.
 
 ### 몸짓 · 차례 · 가리킴
 

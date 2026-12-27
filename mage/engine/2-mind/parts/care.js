@@ -87,7 +87,7 @@ export const make = (C, M, W, X) => {
     // 업었으면 데려다 눕힌다
     next: (m, a, did) => {
       const i = load(m);
-      if (i < 0) return did.some((d) => d.act.to?.back) || !m.folk[a.w] ? null : lift(m, a);
+      if (i < 0) return did.some((d) => d.act.to?.back) || !m.folk[a.w] ? {} : lift(m, a);
       if (did.filter((d) => d.act.what?.back !== undefined).length > 2) return null;
       const R = W.near(m, a.nest, 0.9),
         down = { act: { do: 'join', how: 'lay', what: { back: i }, to: { p: R ? a.nest : m.self.p } } };

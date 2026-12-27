@@ -1,7 +1,7 @@
 // 말과 사람 사이의 장면. 진짜 마음과 진짜 법칙이다. 장면마다 까닭을 뒤집은 짝이 있다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { town } from './kit.js';
+import { town, grip, lay, go, rest, give } from './kit.js';
 const same = (a, b) => ok.equal(JSON.stringify(a), JSON.stringify(b));
 const T0 = 36000,
   /* 집 둘. 첫째 집 뒤편에 빵이 있다 */ TWO = {
@@ -344,7 +344,14 @@ test('겪어 배우기: 먹고 앓으면 요 몇 시간에 먹은 가장 낯선 
   same([b.mind(0).eats.버섯.ill, b.mind(0).eats.버섯.n > 0], [undefined, true]);
   ok.equal(b.mind(1).eats.버섯.src, 0, '곁에서 본 사람은 먹을 것인 줄 안다');
   const hear = (told) => {
-    const w = town([{ at: [0, 0, 0], heart: { lonely: 60 }, nature: { 말수: 1 }, likes: { 1: 60 } }, { at: [1.5, 0, 0], body: { hunger: 72 }, nature: { 겁: 0.1 }, likes: { 0: 60 } }], [{ kind: '버섯', n: 8, at: { p: [3, 0, 3] } }], { more: WOODS });
+    const w = town(
+      [
+        { at: [0, 0, 0], heart: { lonely: 60 }, nature: { 말수: 1 }, likes: { 1: 60 } },
+        { at: [1.5, 0, 0], body: { hunger: 72 }, nature: { 겁: 0.1 }, likes: { 0: 60 } },
+      ],
+      [{ kind: '버섯', n: 8, at: { p: [3, 0, 3] } }],
+      { more: WOODS },
+    );
     if (told) w.mind(0).eats.버섯 = { h: 10, d: 1, ill: 1, by: 'me', hurt: 60, t: T0 - 4000, n: 1 };
     w.run(300);
     return [w.mind(1).eats.버섯?.by, w.T.all().some((o) => o.kind === '버섯' && o.at.gut === w.k(1))];
@@ -355,7 +362,15 @@ test('겪어 배우기: 먹고 앓으면 요 몇 시간에 먹은 가장 낯선 
 const BED = (p, home) => ({ kind: '침대', home, at: { p } });
 test('쓰러져 앓는 사람은 업어다 그 사람 집에 눕힌다. 성한 사람이 누워 자면 안 업는다. 못 들면 들 만한 사람을 부르고, 그 사람이 와서 업는다', () => {
   const run = (sick, strong, order) => {
-    const w = town([{ home: 0, at: [0, 0, 0], strong, likes: { 1: 50 } }, { home: 1, at: { p: [2, 0, 2.5], pose: 'lie', asleep: 1 }, body: { sleepy: 80, tired: 60 }, likes: { 0: 40 } }, { home: 1, at: [-6, 0, 6], likes: { 0: 40, 1: 75 } }], [BED([4, 0, 6], 1), BED([6, 0, 6], 1), BED([-5, 0, -5], 0)], { ...TWO, order });
+    const w = town(
+      [
+        { home: 0, at: [0, 0, 0], strong, likes: { 1: 50 } },
+        { home: 1, at: { p: [2, 0, 2.5], pose: 'lie', asleep: 1 }, body: { sleepy: 80, tired: 60 }, likes: { 0: 40 } },
+        { home: 1, at: [-6, 0, 6], likes: { 0: 40, 1: 75 } },
+      ],
+      [BED([4, 0, 6], 1), BED([6, 0, 6], 1), BED([-5, 0, -5], 0)],
+      { ...TWO, order },
+    );
     if (sick) w.own.bodies.do.ail(w.k(1), sick);
     w.run(200);
     return w;
@@ -372,7 +387,14 @@ test('쓰러져 앓는 사람은 업어다 그 사람 집에 눕힌다. 성한 �
 });
 test('떠는 사람을 보면 우리 옷을 걸쳐 준다. 안 떨면 안 준다. 다친 사람은 안아 준다', () => {
   const run = (cold, hurt) => {
-    const w = town([{ home: 0, at: [-3, 0, -2.5], likes: { 1: 60 } }, { home: 1, at: [0, 0, 0], body: { cold }, likes: { 0: 60 } }], [{ kind: '저고리', n: 2, home: 0, at: { p: [-4, 0, -4] } }], TWO);
+    const w = town(
+      [
+        { home: 0, at: [-3, 0, -2.5], likes: { 1: 60 } },
+        { home: 1, at: [0, 0, 0], body: { cold }, likes: { 0: 60 } },
+      ],
+      [{ kind: '저고리', n: 2, home: 0, at: { p: [-4, 0, -4] } }],
+      TWO,
+    );
     if (hurt) w.own.bodies.do.hurt(w.k(1), 'arm', 30);
     w.run(120);
     return [w.T.worn(w.k(1)).length, w.log[1].some((v) => v.happened?.some((h) => h.touch && h.to.hand === 'me'))];
@@ -383,7 +405,15 @@ test('떠는 사람을 보면 우리 옷을 걸쳐 준다. 안 떨면 안 준다
 });
 test('잘 데 없는 낯선 사람에게 묵고 가라고 한다. 남는 자리가 없으면 안 권하고, 집이 있는 사람과 한낮의 겁 많고 무뚝뚝한 사람은 안 따른다', () => {
   const run = (beds, nature, start = 61200) => {
-    const w = town([{ name: '한이', home: 0, age: 40, at: [0, 0, 0], nature: { 말수: 0.9, 인정: 0.9, 겁: 0.1 }, heart: { lonely: 60 } }, { name: '두리', from: '먼 데', at: [1.4, 0, 0], nature: { 말수: 0.8, 겁: 0.1, 믿음: 0.9, ...nature }, body: { tired: 40 } }, { home: 0, at: [-3, 0, -3], likes: { 0: 60 } }], Array.from({ length: beds }, (_, i) => BED([-5 + i * 1.1, 0, -5], 0)), { ...TWO, start });
+    const w = town(
+      [
+        { name: '한이', home: 0, age: 40, at: [0, 0, 0], nature: { 말수: 0.9, 인정: 0.9, 겁: 0.1 }, heart: { lonely: 60 } },
+        { name: '두리', from: '먼 데', at: [1.4, 0, 0], nature: { 말수: 0.8, 겁: 0.1, 믿음: 0.9, ...nature }, body: { tired: 40 } },
+        { home: 0, at: [-3, 0, -3], likes: { 0: 60 } },
+      ],
+      Array.from({ length: beds }, (_, i) => BED([-5 + i * 1.1, 0, -5], 0)),
+      { ...TWO, start },
+    );
     w.run(150);
     return w;
   };
@@ -396,7 +426,10 @@ test('잘 데 없는 낯선 사람에게 묵고 가라고 한다. 남는 자리�
 });
 test('아이는 곁의 아이를 쫓아가 손을 대고, 잡힌 아이가 되쫓는다. 어른은 안 그런다', () => {
   const run = (age) => {
-    const w = town([{ age, home: 0, at: [0, 0, 0], tall: 1.3, heart: { bored: 60 }, likes: { 1: 50 } }, { age, home: 1, at: [2, 0, 1], tall: 1.3, heart: { bored: 60 }, likes: { 0: 50 } }]);
+    const w = town([
+      { age, home: 0, at: [0, 0, 0], tall: 1.3, heart: { bored: 60 }, likes: { 1: 50 } },
+      { age, home: 1, at: [2, 0, 1], tall: 1.3, heart: { bored: 60 }, likes: { 0: 50 } },
+    ]);
     w.run(200);
     return [0, 1].map((k) => w.log[k].flatMap((v) => v.happened ?? []).filter((h) => h.touch && h.to.hand === 'me').length);
   };
@@ -406,7 +439,14 @@ test('아이는 곁의 아이를 쫓아가 손을 대고, 잡힌 아이가 되�
 });
 test('서운함이 성미를 넘으면 치고, 인정 있는 사람은 나중에 제가 잘못했다고 한다. 겁이 많으면 안 친다', () => {
   const run = (nature) => {
-    const w = town([{ home: 0, at: [0, 0, 0], nature: { 성미: 0.8, 겁: 0.1, 인정: 0.8, ...nature }, likes: { 1: -20 } }, { home: 1, at: [1.5, 0, 0], nature: { 성미: 0, 겁: 0.9 }, likes: { 0: 10 } }], [], TWO);
+    const w = town(
+      [
+        { home: 0, at: [0, 0, 0], nature: { 성미: 0.8, 겁: 0.1, 인정: 0.8, ...nature }, likes: { 1: -20 } },
+        { home: 1, at: [1.5, 0, 0], nature: { 성미: 0, 겁: 0.9 }, likes: { 0: 10 } },
+      ],
+      [],
+      TWO,
+    );
     w.mind(0).rel[1].sore = 70;
     w.run(400);
     return [w.log[1].some((v) => v.felt?.some((f) => f.what === 'hit')), by(w, 0).some((s) => s.c.feel <= -1 && s.c.of.do === 'force' && s.c.of.w === 'i')];
@@ -417,7 +457,14 @@ test('서운함이 성미를 넘으면 치고, 인정 있는 사람은 나중에
 });
 test('외로우면 좋아하는 사람을 찾아가 곁에 머물며 말한다. 외롭지 않으면 안 간다', () => {
   const run = (lonely) => {
-    const w = town([{ home: 0, at: [-4, 0, -2], heart: { lonely }, nature: { 말수: 0.6 }, likes: { 1: 80 } }, { home: 1, at: [5, 0, 4.5], likes: { 0: 60 } }], [], TWO);
+    const w = town(
+      [
+        { home: 0, at: [-4, 0, -2], heart: { lonely }, nature: { 말수: 0.6 }, likes: { 1: 80 } },
+        { home: 1, at: [5, 0, 4.5], likes: { 0: 60 } },
+      ],
+      [],
+      TWO,
+    );
     w.run(400);
     return w;
   };
@@ -428,7 +475,16 @@ test('외로우면 좋아하는 사람을 찾아가 곁에 머물며 말한다. 
 });
 test('소문은 두 다리를 건너면 두 다리로 남는다. 번호를 모두 새로 매겨도 말과 마음이 똑같다', () => {
   const run = (salt) => {
-    const w = town([{ home: 0, at: [0, 0, 0], likes: { 1: 60 }, nature: { 말수: 1 }, heart: { lonely: 60 } }, { home: 1, at: [1.2, 0, 0], likes: { 0: 60, 2: 60 }, nature: { 말수: 1 }, heart: { lonely: 60 } }, { home: 1, at: [2.4, 0, 0], likes: { 1: 60, 0: -70 }, nature: { 말수: 1 }, heart: { lonely: 60 } }, { home: 1, at: [-7, 0, 7] }], [bread()], { ...TWO, salt });
+    const w = town(
+      [
+        { home: 0, at: [0, 0, 0], likes: { 1: 60 }, nature: { 말수: 1 }, heart: { lonely: 60 } },
+        { home: 1, at: [1.2, 0, 0], likes: { 0: 60, 2: 60 }, nature: { 말수: 1 }, heart: { lonely: 60 } },
+        { home: 1, at: [2.4, 0, 0], likes: { 1: 60, 0: -70 }, nature: { 말수: 1 }, heart: { lonely: 60 } },
+        { home: 1, at: [-7, 0, 7] },
+      ],
+      [bread()],
+      { ...TWO, salt },
+    );
     w.mind(0).ev.push({ id: 900, f: { do: 'join', how: 'grip', w: 3, x: '빵', n: 3, p: [-4, 0, -4], t: T0 - 40000, own: 'h0', took: 1 }, t: T0 - 40000, sal: 60, d: [['h0', '재산', -18]], told: {}, hop: 0 });
     w.run(150);
     return w;
@@ -437,11 +493,192 @@ test('소문은 두 다리를 건너면 두 다리로 남는다. 번호를 모�
     b = run(5);
   const e = a.mind(1).ev.find((o) => o.f.w === 3 && o.f.x === '빵');
   same([e.src, e.hop], [0, 0]);
-  /* 1이 그 이야기를 2에게 옮긴다 */ const v = town([{ home: 0, at: [-7, 0, -7] }, { home: 1, at: [0, 0, 0], likes: { 2: 60 }, nature: { 말수: 1 }, heart: { lonely: 60 } }, { home: 2, at: [1.2, 0, 0], likes: { 1: 60 } }, { home: 0, at: [7, 0, -7] }], [], { homes: [[-4, -4], [5, 5], [6, -6]] });
+  /* 1이 그 이야기를 2에게 옮긴다 */ const v = town(
+    [
+      { home: 0, at: [-7, 0, -7] },
+      { home: 1, at: [0, 0, 0], likes: { 2: 60 }, nature: { 말수: 1 }, heart: { lonely: 60 } },
+      { home: 2, at: [1.2, 0, 0], likes: { 1: 60 } },
+      { home: 0, at: [7, 0, -7] },
+    ],
+    [],
+    {
+      homes: [
+        [-4, -4],
+        [5, 5],
+        [6, -6],
+      ],
+    },
+  );
   v.mind(1).ev.push({ ...e, told: { 0: 1 } });
   v.run(150);
-  same(v.mind(2).ev.map((o) => [o.f.w, o.src, o.hop]), [[3, 1, 1]]);
+  same(
+    v.mind(2).ev.map((o) => [o.f.w, o.src, o.hop]),
+    [[3, 1, 1]],
+  );
   same([a.said, a.mind(0), a.mind(1), a.mind(2)], [b.said, b.mind(0), b.mind(1), b.mind(2)]);
+});
+const once = (n, f) => {
+  const done = {};
+  return (m, v) => {
+    if (m.me in n && !done[m.me]) f(m, v, (done[m.me] = 1));
+  };
+};
+test('검토 18: 옮겨 놓는다고 임자가 바뀌지 않는다. 집어 온 도끼와 빌린 도끼는 제집에 놓아도 그 사람 것이고, 받은 도끼는 제 것이 된다', () => {
+  const run = (how) => {
+    const take = [[grip([-4, 0, -4], '도끼'), go([-3.4, 0, -2], [4, 0, 4]), lay(0, { p: [4.6, 0, 4.6] }), rest(60)]],
+      w = town(
+        [
+          { home: 0, at: [-4, 0, -3], likes: { 1: 60 } },
+          { home: 1, at: [-3.2, 0, -3.4], likes: { 0: 60 } },
+        ],
+        [{ kind: '도끼', home: 0, at: { p: [-4, 0, -4] }, marks: { chip: 1 } }],
+        {
+          ...TWO,
+          more: AXE,
+          force: how === '받음' ? { 0: [[grip([-4, 0, -4], '도끼'), give(0, 1, [-3.2, 0, -3.4])]] } : { 0: [[rest(200)]], 1: take },
+          watch: once(how === '빌림' ? { 0: 1, 1: 1 } : {}, (m, v) => {
+            if (m.me === 1) m.may.push({ x: '도끼', n: 1, w: 0, t: v.t });
+            else {
+              m.let[1] = { x: '도끼', t: v.t };
+              m.goods.lent.push({ to: 1, x: '도끼', n: 1, t: v.t });
+            }
+          }),
+        },
+      );
+    w.run(210);
+    return w;
+  };
+  const axe = (w) => w.T.all().find((o) => o.kind === '도끼'),
+    tags = (w) => [0, 1].map((k) => w.mind(k).tags.length),
+    claims = (w) => by(w, 1).some((s) => s.c.feel <= -1 && s.c.of.w === 'you'),
+    a = run('집음'),
+    b = run('빌림'),
+    c = run('받음');
+  same(
+    [tags(a), tags(b), tags(c)],
+    [
+      [1, 0],
+      [1, 0],
+      [0, 1],
+    ],
+  );
+  same([a.mind(1).laid[0].own, b.mind(1).laid[0].own], [{ h: 0 }, { h: 0 }]);
+  /* 도로 갖다 놓아도 가져갔던 사람이 제 것이라고 하지 않는다 */ const o = axe(a);
+  a.own.things.do.move(o.k, 1, o.at, { p: [-4, 0, -4], q: [0, 0, 0, 1] }, 90001, () => false);
+  a.run(4 * 3600);
+  same([claims(a), a.acts[1].some((x) => x.why === '되찾기'), axe(a).at.p[0]], [false, false, -4]);
+  /* 빌린 것은 하나뿐이어도 바로 그것을 돌려준다 */ for (const q of b.mind(1).goods.owe) q.t -= 80000;
+  b.run(3600);
+  same([axe(b).at.p[0] < 0, b.mind(1).goods.owe, b.mind(0).goods.lent, b.said.some((s) => s.c.feel <= -1)], [true, [], [], false]);
+  /* 받은 것은 제집에 두고 쓴다 */ c.run(3600);
+  same([axe(c).at.p[0] > 0, c.said.some((s) => s.c.feel <= -1)], [true, false]);
+});
+test('검토 18: 물었는데 말이 없더라는 것도 겪은 일이다. 다시 묻기까지가 점점 길어진다. 대답이 오면 그 마음이 풀린다', () => {
+  const run = (like) => {
+    const w = town(
+      [
+        { home: 0, at: [-4, 0, -2.5], likes: { 1: like }, nature: { 인정: 0.1 } },
+        { home: 1, at: [0, 0, 0], body: { hunger: 85 }, nature: { 정직: 1 }, likes: { 0: 40 } },
+      ],
+      [bread(20)],
+      TWO,
+    );
+    w.run(4 * 3600);
+    return [
+      by(w, 1)
+        .filter((s) => wants(s))
+        .map((s) => s.t - T0),
+      w.mind(1).rel[0],
+      by(w, 0).filter((s) => s.c.want?.do).length,
+    ];
+  };
+  const [T, r, said] = run(-60),
+    first = T.filter((t, i) => !i || t - T[i - 1] > 60),
+    gaps = first.slice(1).map((t, i) => t - first[i]);
+  same([said, r.mute.n], [0, first.length]);
+  ok.ok(first.length > 1 && T.length <= 8 && gaps[0] > 1200, JSON.stringify(T));
+  ok.ok(
+    gaps.every((g, i) => !i || g > gaps[i - 1]),
+    JSON.stringify(gaps),
+  );
+  ok.ok(r.like < 35, '말이 없던 사람에게 서운하다');
+  const [U, q, yes] = run(60);
+  ok.ok(U.length && yes && !q.mute);
+});
+test('검토 18: 자는 사람에게는 건네지 못한다. 곁에 두고 가고, 깬 뒤에 갖다 놨다고 말한다. 깨어 있으면 손에 건넨다', () => {
+  const run = (asleep) => {
+    const w = town(
+      [
+        { home: 0, at: [-4, 0, -2.5], likes: { 1: 60 }, nature: { 정직: 1 }, heart: { lonely: 0, bored: 0 } },
+        { home: 1, at: asleep ? { p: [5, 0, 5], pose: 'lie', asleep: 1 } : [5, 0, 5], body: { sleepy: asleep ? 90 : 5 }, likes: { 0: 60 }, heart: { lonely: 0 } },
+      ],
+      [bread(8)],
+      {
+        ...TWO,
+        watch: once({ 0: 1, 1: 1 }, (m, v) => m.goods[m.me ? 'lent' : 'owe'].push({ to: 1 - m.me, x: '빵', n: 1, t: v.t - 100000 })),
+      },
+    );
+    w.run(1800);
+    return w;
+  };
+  const near = (w) => loaves(w).some((o) => o.at.p && Math.abs(o.at.p[0] - 5) < 1.2 && Math.abs(o.at.p[2] - 5) < 1.2),
+    went = (w) => w.acts[0].filter((x) => x.why === '빚').length,
+    a = run(1),
+    b = run(0);
+  same([near(a), a.hands(0), a.mind(0).goods.owe, a.mind(1).goods.lent.length], [true, [], [], 1]);
+  ok.ok(went(a) <= 4 && went(b) <= 4, `${went(a)} ${went(b)}`);
+  same([b.mind(0).goods.owe, b.mind(1).goods.lent, by(b, 0).some((s) => s.c.how === 'lay' && s.c.p)], [[], [], false]);
+  /* 깨면 말해 준다. 그제야 돌아온 줄 안다 */ for (let h = 0; h < 8 && a.own.bodies.read.of(a.k(1)).asleep; h++) a.run(3600);
+  a.run(1800);
+  ok.ok(by(a, 0).some((s) => s.to === 1 && s.c.how === 'lay' && s.c.to === 'you' && s.c.p));
+  same(a.mind(1).goods.lent, []);
+});
+test('검토 18: 잔 동안은 외로움도 심심함도 안 쌓인다. 깨어 있으면 쌓인다', () => {
+  const run = (asleep) => {
+    const w = town([{ age: 9, at: asleep ? { p: [0, 0, 0], pose: 'lie', asleep: 1 } : [0, 0, 0], body: { sleepy: asleep ? 85 : 0 }, heart: { lonely: 0, bored: 0 } }]),
+      sleeps = () => w.own.bodies.read.of(w.k(0)).asleep;
+    let n = 0;
+    while (n < 300 && (!asleep || sleeps())) {
+      w.run(60);
+      n++;
+    }
+    w.run(5);
+    return [n, w.mind(0).heart];
+  };
+  const [n, a] = run(1),
+    [, b] = run(0);
+  ok.ok(n > 120 && a.lonely < 1 && a.bored < 1, JSON.stringify([n, a]));
+  ok.ok(b.lonely > 10 && b.bored > 10, JSON.stringify(b));
+});
+test('검토 18: 써도 된다는 말은 말한 사람의 것에만 통한다. 사는 집을 모르는 남의 것까지 허락한 것이 아니다', () => {
+  const run = (owner) => {
+    const w = town(
+      [
+        { home: 0, at: [0.5, 0, 0], body: { hunger: 50 } },
+        { from: '먼 데', at: [3, 0, 0] },
+        { from: '먼 데', at: [-3, 0, 0] },
+      ],
+      [{ kind: '빵', n: 4, at: { p: [1, 0, 0] } }],
+      {
+        homes: [[-6, -6]],
+        force: { 0: [[rest(3), grip([1, 0, 0], '빵', 2), rest(50)]], 1: [[rest(60)]], 2: [[rest(60)]] },
+        watch: once({ 0: 1 }, (m, v) => {
+          m.may = [{ x: '빵', n: 2, w: 1, t: v.t }];
+          m.laid = [{ like: '빵', p: [1, 0, 0], w: owner, own: { w: owner }, t: v.t }];
+        }),
+      },
+    );
+    w.run(58);
+    const m = w.mind(0);
+    return [m.goods.owe.map((o) => o.to), m.deeds.did.map((o) => o.own)];
+  };
+  same(
+    [run(1), run(2)],
+    [
+      [[1], []],
+      [[], [2]],
+    ],
+  );
 });
 test('사람 차례를 뒤섞어도, 저장해 이어도 말과 물건이 똑같다', () => {
   const run = (order) => {

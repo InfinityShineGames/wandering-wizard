@@ -23,7 +23,7 @@ export const make = (C, M, W, X) => {
   return {
     near: (m, v) => {
       const H = m.heart,
-        dt = (v.t - H.t) / 60;
+        /* 잔 동안은 외롭지도 심심하지도 않다. 깬 때부터 센다 */ dt = (v.t - Math.max(H.t, m.rose ?? H.t)) / 60;
       H.t = v.t;
       if (!v.self.asleep && dt > 0) {
         /* 깨어 있는 동안 쌓인다. 옛 엔진(world.body)의 분마다의 수 */ H.lonely = cl(H.lonely + (0.03 + 0.04 * (m.nature.말수 ?? 0.5)) * dt, 0, 100);
@@ -149,9 +149,9 @@ export const make = (C, M, W, X) => {
     next: (m, a) => {
       if (!P.here(m, a.w, 6) || m.t - m.spot[a.w][1] > 240) {
         m.lost[a.w] = m.t;
-        return null;
+        return {};
       }
-      return a.n >= 3 || m.heart.lonely < 12 ? null : { acts: [{ act: { do: 'rest' }, for: 120 }], aim: { ...a, n: a.n + 1 } };
+      return a.n >= 3 || m.heart.lonely < 12 ? {} : { acts: [{ act: { do: 'rest' }, for: 120 }], aim: { ...a, n: a.n + 1 } };
     },
     worth: (m, a, x) => Math.max(0.5, press(m.heart.lonely) * 0.42 + 2 - (x.late ? 20 : 0)),
   };

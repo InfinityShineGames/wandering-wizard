@@ -111,6 +111,7 @@ export const make = (C, M, W, X) => {
     let think = 0;
     if (F.hey && h.whom !== undefined) P.learn(m, h.whom, F.hey);
     if (me && by !== null) {
+      P.answered(m, by);
       m.heart.lonely = Math.max(0, m.heart.lonely - 7);
       const c = chat(m);
       if (c?.aim.w === by) {
@@ -405,7 +406,7 @@ export const make = (C, M, W, X) => {
         m.talk.sought = { w: a.w, t: m.t, asked: m.talk.sought?.w === a.w ? m.talk.sought.asked : [] };
         for (const s of m.talk.say) if (s.to === a.w) s.tried = m.t;
       }
-      return null;
+      return {};
     },
     worth: (m, a) => (a.c !== undefined || a.left !== undefined ? 0.01 : 8),
   };

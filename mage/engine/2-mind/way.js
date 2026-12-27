@@ -2,8 +2,9 @@
 import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead } from '../0-kernel/path.js';
 import { slide } from '../0-kernel/grid.js';
 import { heading } from './jam.js';
-import { armOf, shoulderOf, under } from '../0-kernel/arm.js';
-import { between } from '../0-kernel/sight.js';
+import { foot, apart } from '../0-kernel/shape.js';
+import { armOf, shoulderOf, eyeOf, under } from '../0-kernel/arm.js';
+import { between, points } from '../0-kernel/sight.js';
 import { over as stepOver, SHIFT as REACH } from '../0-kernel/body.js';
 // 사람을 본 지 얼마 동안 아직 거기 있다고 여기나(초). 잠정
 // · 몸 둘이 비켜 가는 데 드는 사이(m)
@@ -12,6 +13,8 @@ const SEEN = 30,
   /* 서 있는 사람을 돌아가느라 더 걸을 만한 길이(m). 그보다 멀면 비킬 때까지 기다린다 */ AROUND = 6,
   /* 일어나며 옮겨 설 수 있는 거리(m). 제 자리를 어림으로 아는 만큼 덜 잡는다 */ SHIFT = REACH - 0.05,
   /* 이만큼 돌아다닐 수 있으면 갇힌 데가 아니다(m²) */ ROOM = 12,
+  /* 속을 들여다볼 만한 거리(m). 잠정 */ PEEK = 2.2,
+  /* 놓을 것과 제 몸 사이에 두는 틈(m). 몸통의 반지름보다 조금 넉넉히 */ WAIST = 0.22,
   /* 허리를 굽혀 손이 닿는 깊이(m). 몸이 닿는 0.6보다 조금 넉넉히 */ STOOP = 0.55;
 export const make = (C, M) => {
   const N = C.grid.map.N,
@@ -175,20 +178,28 @@ export const make = (C, M) => {
     // 앉거나 누운 데서 일어설 틈이 없나. 그러면 어디로도 길이 안 나오지만, 저기가 막힌 것은 아니다
     pinned: (m) => m.self.pose !== 'stand' && m.self.pose !== 'crawl' && !start(m).off,
     // p 에 손이 닿는 데까지. self 는 집으려는 그것(처음 표의 몇째나 따로 적은 것)
-    reach: (m, p, self = {}) => {
-      const B = M.blocks(m),
+    // L 은 거기 놓으려는 것의 상자들. 제 몸이 선 데에는 못 놓으므로 비켜 선다
+    reach: (m, p, self = {}, L = []) => {
+      const PUT = L.map((b) => [foot(b), b.c[1] - b.e[1], b.c[1] + b.e[1]]),
+        B = M.blocks(m),
         may = (x, h, z) => {
           const s = shoulderOf([x, h, z], 'stand', m.tall);
           const no = (b) => b && !under(b, p) && (self.i === undefined || b.i !== self.i) && (self.id === undefined || b.of !== self.id);
-          return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - STOOP && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
+          return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - STOOP && !PUT.some(([f, lo, hi]) => hi > h + 0.05 && lo < h + m.tall && apart(f, x, z) < WAIST) && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
         };
       /* 누가 서거나 앉은 데는 뺀다. 남은 데가 없으면 그 사람이 비킬 줄로 알고 간다 */ const F = still(m),
         room = (x, h, z) => !F.some((q) => (x - q.p[0]) * (x - q.p[0]) + (z - q.p[2]) * (z - q.p[2]) < NEAR * NEAR);
       return (F.length ? find(m, p, armOf(m.tall) - 0.12, (x, h, z) => room(x, h, z) && may(x, h, z)) : null) ?? find(m, p, armOf(m.tall) - 0.12, may);
     },
+    // p 에 있는 그것(L 상자들)이 서서 보이는 데까지. 손이 닿는 데와 다르다: 벽감 속은 바로 앞에서 덮개에 가린다
+    look: (m, p, L) => {
+      const B = M.blocks(m),
+        P = points(L);
+      return find(m, p, PEEK, (x, h, z) => ((e) => P.some((q) => M.clear(m, B, e, q, L)))(eyeOf([x, h, z], 'stand', m.tall)));
+    },
     // 그 점까지. 못 가면 null
     start,
-    near: (m, p, d) => find(m, p, d),
+    near: (m, p, d, ok) => find(m, p, d, ok),
     // 저 위에 앉거나 누울 수 있는 곁까지. 옮겨 앉는 법칙과 같은 거리이고, 가슴 높이로 트여 있어야 한다
     beside: (m, p) => {
       const B = M.blocks(m);
