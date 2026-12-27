@@ -4,7 +4,7 @@ export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   // 가슴 높이에 손이 닿아야 한다
   const near = (g, who) => {
-    const f = from.find(who, g.to.hand),
+    const f = from.find(who, g.to.hand, g.eyes),
       p = f && bodies.of(f.k) && things.at(f.k, time.now()).p;
     return p && from.can(who, [p[0], p[1] + 0.8, p[2]], { k: f.k }) ? f.k : null;
   };

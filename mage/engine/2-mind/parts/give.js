@@ -200,7 +200,7 @@ export const make = (C, M, W, X) => {
           p = g.what?.p,
           n = g.how === 'grip' ? d.got.reduce((s, o) => s + o.n, 0) : g.do === 'gulp' && p ? (d.n ?? 0) : 0;
         if (!p || !(n > 0)) continue;
-        const s = { like: g.what.like, p },
+        const s = { like: g.what.like, p, marks: P.marks(m, g.what.like, p) },
           o = P.owner(m, s),
           a = m.may.find((q) => q.x === s.like && (q.w === o?.w || m.who[q.w]?.home === o?.h));
         if (!P.ours(m, o) && a) {

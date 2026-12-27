@@ -5,6 +5,7 @@
 // m.rel { 얼굴: { like -100 ~ 100, sore 0 ~ 100, no 내 바람을 마다한 때, base 돌아가는 값 } } · m.voices { 목소리: 얼굴 }
 // m.spot { 얼굴: [점, 때] } 마지막으로 본 데 · m.lost { 얼굴: 때 } 가 봤더니 없더라 · m.homes { 집: { p, r, from, to 처음 표의 몇째부터 몇째까지 } }
 // m.ev [{ id, f 사실, t, src 누구에게 들었나, hop, sal 얼마나 남나, d 누구의 무엇이 얼마나, told { 얼굴: 1 }, by [함께 본 얼굴] }]
+// m.tags [{ like, marks }] 내 것에 난 자국. 어디서 보아도 알아본다
 // m.laid [{ like, p, w 누가 거기 두었나, t }] · m.may [{ x, w 누가 써도 된다고 했나, n, t }] · m.liar { 얼굴: 얼마나 못 믿나 }
 import { swap, core, loudFor, PERSON } from '../0-kernel/say.js';
 import { gap } from './memory.js';
@@ -22,7 +23,19 @@ export const make = (C) => {
   const O = {
     flat,
     worthOf,
-    born: (m, o) => Object.assign(m, { nm: o.nm ?? null, age: o.age ?? 30, home: o.home ?? null, who: o.who ?? {}, rel: o.rel ?? {}, voices: o.voices ?? {}, homes: o.homes ?? {}, kit: o.kit ?? {}, spot: {}, lost: {}, ev: [], used: {}, laid: [], may: [], liar: {}, relT: m.t }),
+    born: (m, o) => {
+      Object.assign(m, { nm: o.nm ?? null, age: o.age ?? 30, home: o.home ?? null, who: o.who ?? {}, rel: o.rel ?? {}, voices: o.voices ?? {}, homes: o.homes ?? {}, kit: o.kit ?? {}, spot: {}, lost: {}, ev: [], used: {}, laid: [], may: [], liar: {}, tags: [], relT: m.t });
+      const H = m.homes[m.home];
+      /* 제 것과 제집 것에 난 자국은 손에 익었다 */ for (const o of C.first) if (o.marks && (m.kit[o.i] === 'me' || (H && m.kit[o.i] === undefined && o.i >= H.from && o.i <= H.to))) O.tag(m, { like: o.kind, marks: o.marks });
+    },
+    // 거기 있던 것에 난 자국. 본 적이 없으면 없는 줄로 안다
+    marks: (m, like, p) => (m.more.find((o) => o.like === like && o.marks && gap(o.p, p) < 0.4) ?? C.first.find((o) => o.kind === like && o.marks && o.p && gap(o.p, p) < 0.4))?.marks,
+    // 내 것의 자국을 외운다
+    tag: (m, s) => {
+      if (s.marks && !O.marked(m, s)) m.tags = [...m.tags, { like: s.like, marks: s.marks }].slice(-30);
+    },
+    // 내 것에 있던 그 자국인가. 자국이 없는 것은 똑같이 생긴 것과 가리지 못한다
+    marked: (m, s) => !!s.marks && m.tags.some((o) => o.like === s.like && JSON.stringify(o.marks) === JSON.stringify(s.marks)),
     kin: (m, f) => !!m.who[f]?.kin,
     // 아이인가. 아는 사람은 기억에서, 모르는 사람은 키에서
     young: (m, f) => (m.who[f]?.nm !== undefined ? !!m.who[f].young : (m.folk[f]?.tall ?? 9) < 1.35),
@@ -243,7 +256,7 @@ export const make = (C) => {
     },
     // 남의 것을 가져가는 것을 보고 스스로 판별한다: 누구의 것이라고 믿나, 써도 된다고 한 적이 있나, 그 집 사람이 곁에 있나. 옛 엔진(feel.judge)
     judge: (m, f) => {
-      const o = f.w === 'me' ? null : O.owner(m, { like: f.x, p: f.p });
+      const o = f.w === 'me' ? null : O.owner(m, { like: f.x, p: f.p, marks: O.marks(m, f.x, f.p) });
       if (!o || (f.w !== '?' && (o.w === f.w || (o.h !== undefined && m.who[f.w]?.home === o.h)))) return f;
       const ours = O.ours(m, o),
         L = m.let?.[f.w];
@@ -259,6 +272,7 @@ export const make = (C) => {
     // ---- 누구 것인가. 제 기억에서만: 누가 거기 두는 것을 보았나, 어느 집에 처음부터 있던 것인가, 어느 집 안인가
     // { w 얼굴이나 'me' } · { h 집 } · 모르면 null
     owner: (m, s) => {
+      if (O.marked(m, s)) return { w: 'me', ...(m.home !== null ? { h: m.home } : {}) };
       const L = m.laid.filter((o) => o.like === s.like && gap(o.p, s.p) < 0.4).at(-1);
       if (L) return L.w === 'me' ? { w: 'me', ...(m.home !== null ? { h: m.home } : {}) } : { w: L.w, ...(m.who[L.w]?.home !== undefined ? { h: m.who[L.w].home } : {}) };
       if (s.i !== undefined) {

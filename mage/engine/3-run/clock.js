@@ -38,7 +38,9 @@ export const make = (W, minds, { strict } = {}) => {
         const f = from.find(k, g[w], 0, 1);
         if (f) return { ...g, eyes: f.k };
       }
-    return g;
+    /* 손을 뻗는 상대도 눈으로 좇는다 */ const q = g.to?.hand ?? g.to?.worn,
+      f = q?.p && from.find(k, q, 0, 1);
+    return f ? { ...g, eyes: f.k } : g;
   };
   const endOf = (k, L, g, c, t) => {
     const d = L.due(g, k),

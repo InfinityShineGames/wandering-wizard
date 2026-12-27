@@ -37,8 +37,7 @@ export const make = (C, M, W, X) => {
           /* 좋아하는 사람의 손이면 덜 외롭고, 아니면 성가시다. 잠정: 정이 0보다 크면 */ if (r.like > 0) {
             H.lonely = Math.max(0, H.lonely - 30);
             if (m.age < 17) H.bored = Math.max(0, H.bored - 8);
-          }
-          else r.sore = Math.min(100, r.sore + 6);
+          } else r.sore = Math.min(100, r.sore + 6);
           think = 1;
         } else if (f.do === 'force') think = 1;
         else if (f.how === 'lay' && !f.offer && !f.owed) {

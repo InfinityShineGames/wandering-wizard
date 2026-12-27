@@ -46,9 +46,36 @@ export const make = (C, M, W, X) => {
     if (!F.length) return accuse(m, { x, n, p });
     X.plant(m, { part: 'own', what: '찾기', key: { x }, aim: { x, n, p, left: F }, v: 12 });
   };
+  // 제 것의 자국이 난 것을 남의 손이나 남의 집에서 보았다. 내가 주거나 빌려주거나 거기 둔 것이 아니면 가져간 것으로 여긴다
+  const finds = (m, v) => {
+    const D = m.deeds;
+    let n = 0;
+    const find = (o, w, p, sure) => {
+      if (w === undefined || P.kin(m, w) || m.who[w]?.home === m.home || m.t - (D.found[o.like] ?? -1e9) < DAY) return;
+      if (m.goods.lent.some((q) => q.to === w && q.x === o.like) || (m.let[w]?.x === o.like && m.t - m.let[w].t < 2 * DAY) || m.laid.some((q) => q.like === o.like && q.w === 'me' && P.flat(q.p, p) < 0.4)) return;
+      D.found[o.like] = m.t;
+      n = 1;
+      for (const a of m.aims.filter((a) => a.part === 'own' && a.aim.x === o.like)) X.uproot(m, a);
+      const f = { do: 'join', how: 'grip', w, x: o.like, n: 1, p, t: m.t, own: m.home === null ? 'me' : 'h' + m.home, took: 1, ...(sure ? {} : { guess: 1 }) };
+      P.note(m, f, { trust: sure ? 1 : 0.6 });
+      m.talk.say.push({ to: w, c: feels(-1, f), t: m.t });
+    };
+    for (const o of v.things) {
+      const s = o.i === undefined ? o : { like: C.first[o.i].kind, marks: C.first[o.i].marks, p: C.first[o.i].p };
+      if (!s.marks) continue;
+      if (!P.marked(m, s)) {
+        /* 내 것에 새로 난 자국을 외운다 */ if (P.owner(m, { ...s, i: o.i })?.w === 'me' || (s.p && inside(m, s.p))) P.tag(m, s);
+        continue;
+      }
+      const h = Object.keys(m.homes).find((h) => +h !== m.home && P.flat(m.homes[h].p, s.p) < m.homes[h].r);
+      if (h !== undefined) find(s, P.dwell(m, +h).filter((f) => !P.young(m, f))[0], s.p, 0);
+    }
+    for (const q of v.people) if (q.face !== undefined) for (const o of q.hands ?? []) if (P.marked(m, o)) find(o, q.face, q.p, 1);
+    return n;
+  };
   return {
     born: (m) => {
-      m.deeds = { did: [], took: {}, guilt: 0, inn: {}, asked: {}, by: {}, seen: [], t: m.t };
+      m.deeds = { did: [], took: {}, guilt: 0, inn: {}, asked: {}, found: {}, by: {}, seen: [], t: m.t };
     },
     near: (m, v) => {
       const D = m.deeds,
@@ -87,7 +114,7 @@ export const make = (C, M, W, X) => {
         if (g.how === 'drop') for (const o of d.left) put(o.like, d.at, 'me');
         const n = g.how === 'grip' && p ? d.got.reduce((s, o) => s + o.n, 0) : g.do === 'gulp' && p ? (d.n ?? 0) : 0;
         /* 남이 건넨 것은 가져온 것이 아니다 */ if (!(n > 0) || (m.goods.got?.x === g.what.like && m.t - m.goods.got.t < 5)) continue;
-        const s = { like: g.what.like, p },
+        const s = { like: g.what.like, p, marks: P.marks(m, g.what.like, p) },
           o = P.owner(m, s);
         lift(s.like, p);
         if (P.ours(m, o)) {
@@ -144,7 +171,8 @@ export const make = (C, M, W, X) => {
       return think;
     },
     round: (m, v) => {
-      if (!near(m)) return 0;
+      const found = finds(m, v);
+      if (!near(m)) return found;
       const D = m.deeds,
         t = v.t,
         H = m.homes[m.home],
@@ -175,7 +203,16 @@ export const make = (C, M, W, X) => {
         } else if (D.inn[i]) D.inn[i].t = t;
       }
       for (const o of m.more) if (o.n === 0 && o.t === t && o.said === undefined && C.form(o).wide < SMALL && inside(m, o.p)) gone(o.like, 1, 0, o.p, t - 3600);
-      return m.aims.length + m.ev.length > was ? 1 : 0;
+      return found || m.aims.length + m.ev.length > was ? 1 : 0;
+    },
+    // 남의 집에서 본 내 것을 도로 가져온다. 내 것이라 꺼릴 것이 없다. 값은 살림의 식에 맞춘 잠정
+    cand: (m, x) => {
+      if (!m.tags.length || x.late || m.self.hands.length) return;
+      for (const s of x.stock()) {
+        if (s.in || !P.marked(m, s) || X.sour(m, 'grip', s.p, s.like) || inside(m, s.p) || !Object.keys(m.homes).some((h) => +h !== m.home && P.flat(m.homes[h].p, s.p) < m.homes[h].r)) continue;
+        if (m.goods.lent.some((q) => q.x === s.like)) continue;
+        x.add('되찾기', 6 + P.worthOf(s.like) * 0.5 - X.cost(m, x.far(s.p), x.dark), () => ((R) => R && [...X.go(m, R), { act: { do: 'join', how: 'grip', what: { p: s.p, like: s.like }, n: 1 } }])(W.reach(m, s.p, s)), { x: s.like }, s.p);
+      }
     },
     lips: (m, x) => {
       for (const a of m.aims) {

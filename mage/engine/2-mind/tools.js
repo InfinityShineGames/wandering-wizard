@@ -34,12 +34,12 @@ export const make = (C, M, W) => {
     for (const o of C.first) {
       if (!o.p || m.on[o.i] !== 1) continue;
       const l = m.look[o.i];
-      L.push({ like: o.kind, p: o.p, n: l ? (l.n ?? 1) : o.n, i: o.i, dry: 1 });
+      L.push({ like: o.kind, p: o.p, n: l ? (l.n ?? 1) : o.n, i: o.i, dry: 1, ...(o.marks ? { marks: o.marks } : {}) });
       for (const c of l ? (l.in ?? []) : (C.holds.get(o.i) ?? [])) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, i: o.i, in: 1 });
     }
     for (const o of m.more) {
       if (o.n <= 0) continue;
-      L.push({ like: o.like, p: o.p, n: o.n, id: o.id });
+      L.push({ like: o.like, p: o.p, n: o.n, id: o.id, ...(o.marks ? { marks: o.marks } : {}) });
       for (const c of o.look?.in ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, id: o.id, in: 1 });
     }
     /* 가까운 물가 셋. 본 적 있는 데만 */ const S = C.shore

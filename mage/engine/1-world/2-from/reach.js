@@ -33,8 +33,11 @@ export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
     /* 사람은 얼굴로 알아본다. 한 걸음 움직여도 그 사람이다 */ if (w.face !== undefined) {
       const t = time.now(),
         d = (o) => Math.sqrt((things.at(o.k, t).p[0] - w.p[0]) * (things.at(o.k, t).p[0] - w.p[0]) + (things.at(o.k, t).p[2] - w.p[2]) * (things.at(o.k, t).p[2] - w.p[2])),
-        b = bodies.all().filter((o) => o.face === w.face && o.k !== who)[0];
-      return b && d(b) < STEP ? { k: b.k, p: things.at(b.k, t).p, d: d(b), of: b.k } : null;
+        /* 눈으로 좇던 사람이면 간 데까지 안다. 벽에 가려지면 마지막으로 가리킨 데만 안다 */ kept = eyes && bodies.of(eyes)?.face === w.face ? bodies.of(eyes) : null,
+        q = kept && things.at(kept.k, t).p,
+        wall = q && between(blocks(), shoulder(who), [q[0], q[1] + 1, q[2]]),
+        b = kept ?? bodies.all().filter((o) => o.face === w.face && o.k !== who)[0];
+      return b && ((kept && (!wall || wall.k === kept.k)) || d(b) < STEP) ? { k: b.k, p: things.at(b.k, t).p, d: d(b), of: b.k } : null;
     }
     const t = time.now(),
       e = eyes && things.of(eyes) ? spot(eyes, t) : null,

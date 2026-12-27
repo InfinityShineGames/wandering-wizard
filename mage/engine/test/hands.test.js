@@ -28,7 +28,13 @@ test('건넨 것은 그 손이 쥐는 초에 받은 손에만 있다. 안 받으
 test('셋 가운데 둘만 내밀면 둘만 가고 하나는 남는다. 내밀지 않은 손에서는 함께 쥐게 된다', () => {
   const w = pass({ n: 2 });
   w.run(9);
-  same(w.show('빵').sort((a, b) => a[0] - b[0]), [[1, { hand: [1] }], [2, { hand: [2] }]]);
+  same(
+    w.show('빵').sort((a, b) => a[0] - b[0]),
+    [
+      [1, { hand: [1] }],
+      [2, { hand: [2] }],
+    ],
+  );
   const v = world([man(1, [-0.4, 0, 0]), man(2, [0.5, 0, 0])], BREAD, { 1: [[grip([0, 0, 0], '빵', 3), rest(50)]], 2: [[rest(5), grip([-0.4, 0.93, 0.3], '빵', 3)]] });
   v.run(9);
   same(v.show('빵'), [[3, { hand: [1, 2] }]]);
@@ -46,10 +52,20 @@ test('건네는데 받을 이가 떠나면 손에 그대로 있다. 내미는 �
   same(a.show('빵'), [[3, { hand: [2] }]]);
 });
 test('물이 담긴 잔을 건네면 물도 함께 간다', () => {
-  const w = world([man(1, [-0.4, 0, 0]), man(2, [0.5, 0, 0])], [{ kind: '잔', at: { p: [0, 0, 0] } }, { kind: '물', n: 0.3, at: { in: 0 } }], { 1: [[grip([0, 0, 0], '잔'), give(0, 2, [0.5, 0, 0])]], 2: [[rest(4), grip([-0.4, 0.93, 0.3], '잔'), gulp({ p: [0.5, 0.93, 0.3], like: '물' }, 0.1)]] });
+  const w = world(
+    [man(1, [-0.4, 0, 0]), man(2, [0.5, 0, 0])],
+    [
+      { kind: '잔', at: { p: [0, 0, 0] } },
+      { kind: '물', n: 0.3, at: { in: 0 } },
+    ],
+    { 1: [[grip([0, 0, 0], '잔'), give(0, 2, [0.5, 0, 0])]], 2: [[rest(4), grip([-0.4, 0.93, 0.3], '잔'), gulp({ p: [0.5, 0.93, 0.3], like: '물' }, 0.1)]] },
+  );
   w.run(8);
   same(w.show('잔'), [[1, { hand: [2] }]]);
-  same(w.show('물').find((x) => x[1].in), [0.3, { in: '잔' }]);
+  same(
+    w.show('물').find((x) => x[1].in),
+    [0.3, { in: '잔' }],
+  );
 });
 test('내미는 것과 가져간 것이 곁에서 보인다. 벽 너머와 먼 데서는 안 보인다', () => {
   const F = [...BREAD, { kind: '벽', at: { p: [0, 0, -1] } }],
@@ -93,11 +109,27 @@ test('잠든 사람의 손은 풀려 여린 사람도 가져간다. 깬 사람�
   same(run(0), [false, [1, 2]]);
 });
 test('입은 옷 위에 또 걸치면 앞의 것도 몸에 남는다. 걸친 것은 손으로 벗는다', () => {
-  const w = world([man(1, [0, 0, 0])], [{ kind: '저고리', n: 2, at: { p: [0.4, 0, 0] } }, { kind: '빵', at: { p: [-0.4, 0, 0] } }], { 1: [[grip([0.4, 0, 0], '저고리'), wear(), grip([0.4, 0, 0], '저고리'), wear(), { act: { do: 'join', how: 'grip', what: { worn: 0 }, n: 1 } }, rest(5), grip([-0.4, 0, 0], '빵'), wear(1)]] });
+  const w = world(
+    [man(1, [0, 0, 0])],
+    [
+      { kind: '저고리', n: 2, at: { p: [0.4, 0, 0] } },
+      { kind: '빵', at: { p: [-0.4, 0, 0] } },
+    ],
+    { 1: [[grip([0.4, 0, 0], '저고리'), wear(), grip([0.4, 0, 0], '저고리'), wear(), { act: { do: 'join', how: 'grip', what: { worn: 0 }, n: 1 } }, rest(5), grip([-0.4, 0, 0], '빵'), wear(1)]] },
+  );
   w.run(33);
-  same(w.show('저고리').map((x) => x[1]), [{ worn: 1 }, { worn: 1 }]);
+  same(
+    w.show('저고리').map((x) => x[1]),
+    [{ worn: 1 }, { worn: 1 }],
+  );
   w.run(5);
-  same(w.show('저고리').map((x) => Object.keys(x[1])[0]).sort(), ['hand', 'worn']);
+  same(
+    w
+      .show('저고리')
+      .map((x) => Object.keys(x[1])[0])
+      .sort(),
+    ['hand', 'worn'],
+  );
   w.run(30);
   /* 옷이 아닌 것은 걸쳐지지 않는다 */ same(w.show('빵')[0][1], { hand: [1] });
 });
@@ -111,21 +143,41 @@ test('짐은 등에 지면 손이 남는다. 사람도 업힌다. 힘이 모자�
   };
   same(run(12), [true, [0.5, 0, 3.2], 'lie', true]);
   same(run(8)[0], false);
-  const v = world([man(1, [0, 0, 0])], [{ kind: '자루', at: { p: [0.4, 0, 0] } }, { kind: '빵', at: { p: [-0.4, 0, 0] } }], { 1: [[grip([0.4, 0, 0], '자루'), carry({ hand: 0 }), grip([-0.4, 0, 0], '빵')]] });
+  const v = world(
+    [man(1, [0, 0, 0])],
+    [
+      { kind: '자루', at: { p: [0.4, 0, 0] } },
+      { kind: '빵', at: { p: [-0.4, 0, 0] } },
+    ],
+    { 1: [[grip([0.4, 0, 0], '자루'), carry({ hand: 0 }), grip([-0.4, 0, 0], '빵')]] },
+  );
   v.run(10);
   same([v.show('자루')[0][1], v.show('빵')[0][1]], [{ back: 1 }, { hand: [1] }]);
 });
 test('손을 얹으면 그 사람이 살로 느끼고 누구인지 본다. 손이 안 닿으면 아무 일도 없다', () => {
-  for (const [x, felt] of [[0.7, true], [3, false]]) {
+  for (const [x, felt] of [
+    [0.7, true],
+    [3, false],
+  ]) {
     const w = world([man(1, [0, 0, 0]), man(2, [x, 0, 0])], [], { 1: [[rest(2), touch(2, [x, 0, 0])]] });
     w.run(6);
-    ok.equal(w.log[2].some((v) => v.felt?.some((f) => f.what === 'touch') && v.happened.some((h) => h.touch && h.to.hand === 'me' && h.who.face === 1)), felt);
-    ok.equal(w.did(1).some((d) => d.act.what?.self && d.no), !felt);
+    ok.equal(
+      w.log[2].some((v) => v.felt?.some((f) => f.what === 'touch') && v.happened.some((h) => h.touch && h.to.hand === 'me' && h.who.face === 1)),
+      felt,
+    );
+    ok.equal(
+      w.did(1).some((d) => d.act.what?.self && d.no),
+      !felt,
+    );
   }
 });
 test('소리는 멀수록 벽이 겹칠수록 여리다. 여리면 말뜻은 모르고, 자는 사람은 큰 소리만 듣는다', () => {
   const heard = ({ z = 2, wall = 0, loud = 0.3, asleep = 0 }) => {
-    const w = world([man(1, [0, 0, 0]), man(2, [0, 0, z])], Array.from({ length: wall }, (_, i) => ({ kind: '벽', at: { p: [0, 0, 0.5 + 0.4 * i] } })), { 1: [{ acts: [rest(50)], say: { to: { p: [0, 0, z], face: 2 }, loud, c: { s: 'hunger', w: 'i' } } }] });
+    const w = world(
+      [man(1, [0, 0, 0]), man(2, [0, 0, z])],
+      Array.from({ length: wall }, (_, i) => ({ kind: '벽', at: { p: [0, 0, 0.5 + 0.4 * i] } })),
+      { 1: [{ acts: [rest(50)], say: { to: { p: [0, 0, z], face: 2 }, loud, c: { s: 'hunger', w: 'i' } } }] },
+    );
     if (asleep) w.own.bodies.do.sleep(w.k(2), 36000);
     w.run(8);
     return (w.log[2] ?? []).flatMap((v) => v.heard ?? []).filter((h) => h.voice === 1)[0];
@@ -139,4 +191,46 @@ test('소리는 멀수록 벽이 겹칠수록 여리다. 여리면 말뜻은 모
   ok.ok(far && far.voice === 1 && far.c === undefined);
   ok.equal(heard({ asleep: 1, loud: 0.1 }), undefined);
   ok.ok(heard({ asleep: 1, loud: 1 }).c);
+});
+test('설계 6: 1m와 1.5m에서 와 함께 업으면 둘이 맞들고, 늦게 온 사람은 못 업는다. 걷는 사람도 따라가 붙잡는다. 차례를 뒤섞어도 결과가 하나다', () => {
+  const orders = [
+    [0, 1, 2],
+    [2, 1, 0],
+    [1, 2, 0],
+  ];
+  const both = (order, x) => {
+    const L = [man(1, [-1, 0, 0.3]), man(2, [0, 0, 0], { at: { pose: 'lie' } }), man(3, [x, 0, 0.3])],
+      w = world(
+        order.map((i) => L[i]),
+        [],
+        { 1: [[go([-0.45, 0, 0.3]), carry({ p: [0, 0, 0], face: 2 }), rest(50)]], 2: [[rest(500)]], 3: [[go([0.45, 0, 0.3]), carry({ p: [0, 0, 0], face: 2 }), rest(50)]] },
+      );
+    w.run(20);
+    const at = w.T.of(w.k(2)).at;
+    return at.back === undefined ? (at.hand ?? []).map((k) => w.own.bodies.read.of(k).key).sort() : w.own.bodies.read.of(at.back).key;
+  };
+  /* 4m에서 온 사람은 늦는다. 같은 초에 똑같이 가까이 닿으면 누구의 등도 아니라 둘이 맞든다 */ same(
+    orders.map((o) => both(o, 4)),
+    [1, 1, 1],
+  );
+  same(
+    orders.map((o) => both(o, 1.5)),
+    [
+      [1, 3],
+      [1, 3],
+      [1, 3],
+    ],
+  );
+  const chase = (order, pace) => {
+    const L = [man(1, [-2, 0, 0]), man(2, [0, 0, 0])],
+      hold = { act: { do: 'join', how: 'lay', what: { self: 1 }, to: { hand: { p: [0, 0, 0], face: 2 } } }, for: 5, feet: { after: { p: [0, 0, 0], face: 2 }, pace, gap: 0.5 } },
+      w = world(
+        order.map((i) => L[i]),
+        [],
+        { 1: [[rest(1), hold]], 2: [[rest(1), go([6, 0, 0])]] },
+      );
+    w.run(16);
+    return w.log[2].some((v) => v.felt?.some((f) => f.what === 'touch'));
+  };
+  same([chase([0, 1], 0.9), chase([1, 0], 0.9), chase([0, 1], 0.3)], [true, true, false]);
 });
