@@ -1,11 +1,10 @@
 // 누구나 겉으로 아는 땅에서 한 번만 세어 두는 것. 사람마다 다르게 믿는 것은 여기에 없다
 import { boxOf, moved, bounds, heap, NOTURN } from '../0-kernel/shape.js';
-import { make as gridOf } from '../0-kernel/grid.js';
+import { make as gridOf, matters } from '../0-kernel/grid.js';
 import { index, floorCells } from '../0-kernel/sight.js';
 import { heightAt } from '../0-land/height.js';
-// 이보다 작은 것 뒤는 보인다 · 이보다 작은 것은 딛지 않는다. 법칙과 같은 값
-const HIDES = 0.6,
-  FOOT = 0.12;
+// 이보다 작은 것 뒤는 보인다. 법칙과 같은 값
+const HIDES = 0.6;
 export const make = (known) => {
   const { ground, kinds } = known,
     half = (ground.N * ground.C) / 2,
@@ -25,7 +24,7 @@ export const make = (known) => {
     const K = kinds[o.like ?? o.kind],
       boxes = (o.shape ?? K?.parts ?? [heap(0.004)]).map(boxOf),
       b = bounds(boxes),
-      f = { boxes, wide: Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]), top: b.hi[1], flows: !!K?.flows };
+      f = { boxes, wide: Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]), top: b.hi[1], flows: !!K?.flows, /* 길에 걸리나 */ bars: !K?.flows && matters(b) };
     FORM.set(key, f);
     return f;
   };
@@ -34,21 +33,23 @@ export const make = (known) => {
       const f = form(o);
       if (!o.at.p) return { i, kind: o.kind, n: o.n ?? 1, in: o.at.in, wide: f.wide };
       const boxes = placed(o, o.at.p, o.at.q).map((b) => Object.assign(b, { i }));
-      return { i, kind: o.kind, n: o.n ?? 1, p: o.at.p, q: o.at.q, boxes, wide: f.wide, cell: cellAt(o.at.p[0], o.at.p[2]), loose: o.at.hung !== undefined || o.at.twig !== undefined, flows: f.flows };
+      return { i, kind: o.kind, n: o.n ?? 1, p: o.at.p, q: o.at.q, boxes, wide: f.wide, cell: cellAt(o.at.p[0], o.at.p[2]), loose: o.at.hung !== undefined || o.at.twig !== undefined, flows: f.flows, bars: f.bars && o.at.hung === undefined && o.at.twig === undefined };
     }),
     cells = new Map(),
     d = new Set();
   for (const o of first) {
     if (!o.p) continue;
     (cells.get(o.cell) ?? cells.set(o.cell, []).get(o.cell)).push(o.i);
-    if (!o.loose && !o.flows) grid.put(o.i, o.boxes, o.wide <= FOOT, d);
+    if (!o.loose && !o.flows) grid.put(o.i, o.boxes, !o.bars, d);
   }
   grid.all();
+  const bars = first.filter((o) => o.bars).map((o) => o.i);
   return {
     kinds,
     first,
     cells,
     grid,
+    bars,
     cellAt,
     rows,
     // 바닥 칸의 가운데
@@ -68,7 +69,7 @@ export const make = (known) => {
         x = c % N;
       if (!like || (![1, -1].some((d) => x + d >= 0 && x + d < N && !ground.wet[c + d]) && ![N, -N].some((d) => c + d >= 0 && c + d < N * N && !ground.wet[c + d]))) return [];
       const p = [(x + 0.5) * ground.C - half, (ground.y[c] + ground.water[c]) / 100, (Math.floor(c / N) + 0.5) * ground.C - half];
-      return [{ like, p, n: 50, cell: cellAt(p[0], p[2]) }];
+      return [{ like, p, n: Math.round((ground.water[c] / 100) * ground.C * ground.C * 1000), cell: cellAt(p[0], p[2]) }];
     }),
     // 처음에 무엇의 속에 무엇이 있었나
     holds: (() => {
@@ -77,7 +78,6 @@ export const make = (known) => {
       return M;
     })(),
     HIDES,
-    FOOT,
     can: (kind, use) => !!kinds[kind]?.use?.includes(known.uses[use]),
   };
 };

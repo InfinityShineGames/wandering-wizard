@@ -9,10 +9,10 @@ export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   const speed = (who, pace) => {
     const b = bodies.of(who),
-      legs = Math.min(1, b.tall / 1.6) * (b.age > 60 ? 0.8 : 1),
+      /* 쉰부터 해마다 1%씩 느려진다. 잠정 */ legs = Math.min(1, b.tall / 1.6) * Math.max(0.6, 1 - 0.01 * Math.max(0, b.age - 50)),
       hurt = 1 - Math.min(0.7, (b.wounds.leg ?? 0) / 100) - Math.min(0.4, b.sick / 200),
       load = things.load(who) - things.kg(who);
-    return Math.max(0.15, RUN * legs * hurt * pace * Math.max(0.3, 1 - load / (60 * b.strong)) * (b.g.tired > 88 ? 0.75 : 1) * (things.pose(who) === 'crawl' ? 0.25 : 1));
+    return Math.max(0.15, RUN * legs * hurt * pace * Math.max(0.3, 1 - load / (60 * b.strong)) * (1 - 0.006 * Math.max(0, b.g.tired - 50)) * (things.pose(who) === 'crawl' ? 0.25 : 1));
   };
   // 지날 점들 [x, y, z]을 발밑으로 따라가 본다. 디딜 면이 없거나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
   const trace = (p, P) => {
@@ -98,20 +98,20 @@ export const make = (read, submit) => {
       submit(ops, who);
       return 1;
     },
-    // 이 초만 다르게 간다: 남의 몸에 닿아 미끄러지거나 선다
+    // 이 초만 다르게 간다: 남의 몸에 닿아 미끄러지거나 선다. p 닿은 데 [x, y, z]
     slip: (who, p) => {
       const t = time.now(),
         w = things.at(who, t),
-        d = Math.sqrt((p[0] - w.p[0]) * (p[0] - w.p[0]) + (p[1] - w.p[2]) * (p[1] - w.p[2]));
+        d = Math.sqrt((p[0] - w.p[0]) * (p[0] - w.p[0]) + (p[1] - w.p[1]) * (p[1] - w.p[1]) + (p[2] - w.p[2]) * (p[2] - w.p[2]));
       if (d < 1e-3) return stand(who, t);
-      submit([['things.move', who, 1, things.of(who).at, { way: [w.p, [p[0], w.p[1], p[1]]], from: t, v: d, end: t + 1 }]], who);
+      submit([['things.move', who, 1, things.of(who).at, { way: [w.p, p], from: t, v: d, end: t + 1 }]], who);
     },
-    // 벽과 땅 때문에 a에서 b로 갈 수 있는 몫
-    free: (a, b, y) => {
+    // 높이 y 에서 a 에서 b 로 가면 { f 벽과 땅 때문에 갈 수 있는 몫, y 닿은 데의 높이 }
+    along: (a, b, y) => {
       const { W } = trace([a[0], y, a[1]], [[b[0], y, b[1]]]),
         q = W.at(-1),
         n = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
-      return n < 1e-9 ? 1 : Math.min(1, Math.sqrt((q[0] - a[0]) * (q[0] - a[0]) + (q[2] - a[1]) * (q[2] - a[1])) / n);
+      return { f: n < 1e-9 ? 1 : Math.min(1, Math.sqrt((q[0] - a[0]) * (q[0] - a[0]) + (q[2] - a[1]) * (q[2] - a[1])) / n), y: q[1] };
     },
     // 좇는 것이 지금 있는 데. 안 보이면 마지막으로 보인 데
     after: (f, who) => from.find(who, f.after, f.eyes, 1)?.p ?? f.after.p,

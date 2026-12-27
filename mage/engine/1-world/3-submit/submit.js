@@ -8,7 +8,7 @@ const SUM = { 'things.move': [0, 1], 'things.lose': [0, 1], 'ground.pour': [0, 1
 export const make = (own, { strict = true } = {}) => {
   const T = own.time.read,
     seen = new Map(),
-    weigh = () => own.things.read.total() + (own.ground?.read.total?.() ?? 0);
+    /* 무게가 있는 소유자는 모두 total 을 내놓는다 */ weigh = () => Object.values(own).reduce((s, o) => s + (o.read?.total?.() ?? 0), 0);
   let changed = new Set(),
     MOVES = [],
     Q = null /* 모으는 중인 제출들 */,

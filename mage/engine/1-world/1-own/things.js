@@ -80,10 +80,11 @@ export const make = ({ known, truth }) => {
     return f;
   };
   // 흐르는 것은 양에서 모양이 나온다. 그릇의 속에 있으면 그릇의 모양이다
+  const volOf = (kind, n) => n / (truth.mats[known.kinds[kind].mat].dens * (known.kinds[kind].fill ?? 1));
   const pile = (th) => {
     const K = known.kinds[th.kind],
       n = th.n ?? 1,
-      o = heap(n / (truth.mats[K.mat].dens * (K.fill ?? 1)));
+      o = heap(volOf(th.kind, n));
     return { boxes: [boxOf(o)], kg: 1, lo: [-o.h[0], 0, -o.h[2]], hi: [o.h[0], 2 * o.h[1], o.h[2]], reach: o.h[0] * 1.4143, wide: 2 * o.h[0], flows: true, holds: 0, parts: [o] };
   };
   // 돌려 놓은 뒤의 옆으로 가장 먼 데
@@ -336,6 +337,8 @@ export const make = ({ known, truth }) => {
     },
     ways: () => [...ways],
     // i 째 뒤로 바뀐 것들의 번호. 너무 오래됐으면 null: 처음부터 다시 센다
+    // 흐르는 것 n kg의 부피(m³)
+    vol: volOf,
     since: (i) => (i < LOG.from ? null : { ks: LOG.L.slice(i - LOG.from), to: LOG.from + LOG.L.length }),
     end: () => LOG.from + LOG.L.length,
   };

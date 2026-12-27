@@ -14,7 +14,7 @@ export const make = (known) => {
   return {
     // 처음 기억을 담은 마음. 무엇을 아는지는 부르는 쪽(3-run/first)이 정한다
     born: ({ more: extra, ...o }) => {
-      const m = { t: o.start, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, places: [], aims: [], did: [], movers: [], why: {}, doing: null, woke: 0, curious: 0.6, ...o };
+      const m = { t: o.start, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, places: [], aims: [], movers: [], why: {}, doing: null, woke: 0, curious: 0.6, ...o };
       for (const p of T.parts) p.born?.(m, extra ?? {});
       return m;
     },
@@ -34,9 +34,15 @@ export const make = (known) => {
         b = band(v.self.g),
         up = was && band(was.g).some((x, i) => b[i] > x);
       M.near(m, v);
-      m.did = [...m.did, ...v.did].slice(-12);
+      /* 끝낸 칸의 결과는 그 뜻에 모은다. 그 뜻의 다음 차례를 물을 때까지 남는다 */ for (const d of v.did) m.aims.find((a) => a.id === d.tag)?.did.push(d);
       let think = 0;
       const by = [];
+      /* 떠올리기로 한 때가 된 뜻 */ for (const a of m.aims)
+        if ((a.when && a.when <= m.t) || (a.wait && a.wait <= m.t)) {
+          a.when = a.wait = null;
+          think = 1;
+          by.push(a.part);
+        }
       for (const p of T.parts)
         if (p.near?.(m, v)) {
           think = 1;

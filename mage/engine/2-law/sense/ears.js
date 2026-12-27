@@ -6,6 +6,9 @@ const FADE = 60,
   ASLEEP = 0.12,
   SEEN = 30;
 export const loudAt = (n, d) => n.loud / (1 + (d * d) / FADE);
+// 이 일이 이 거리의 사람을 깨우나. 들리지도 보이지도 않을 만큼 멀면 아니다
+export const reaches = (n, d, asleep) => loudAt(n, d) > (asleep ? ASLEEP : AWAKE) || (n.kind === 'event' && !asleep && d < SEEN);
+export const needs = { read: ['things.at', 'bodies.of', 'news.due', 'news.hums', 'from.see'] };
 export const make = ({ things, bodies, news, from }, truth, known, X) => ({
   near: ({ k, t, w, e, sl }) => {
     const heard = [],

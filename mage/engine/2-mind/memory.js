@@ -26,7 +26,7 @@ export const make = (C) => {
       m.fails = m.fails.filter((f) => v.t - f.t < (f.sour ?? SOUR));
       for (const d of v.did) {
         const g = d.act;
-        /* 길의 끝에 못 닿았다: 선 데 앞이 막힌 것이다 */ if (g.do === 'go' && g.path && !d.cut) {
+        /* 길의 끝에 못 닿았다: 선 데 앞이 막힌 것이다(사람에게 막히면 끊긴 것으로 온다) */ if (g.do === 'go' && g.path && !d.cut) {
           const e = g.path.at(-1),
             x = e[0] - d.at[0],
             z = e[2] - d.at[2],
@@ -69,15 +69,16 @@ export const make = (C) => {
           k = { id: m.nid++ };
           m.more.push(k);
         }
+        /* 모양과 자국도 볼 때마다 지금 것으로 */ delete k.shape;
+        delete k.marks;
         Object.assign(k, { like: o.like, p: o.p, q: o.q, look: o.look, n: o.look.n ?? 1, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {});
         seen.add('m' + k.id);
       }
       m.folk = m.folk ?? {};
       for (const q of v.people) if (q.face !== undefined) m.folk[q.face] = { ...q, t };
       /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m);
-      /* 그 점 둘레의 밝기. 상 위의 것은 그 밑의 바닥이 안 보여도 보인다. 둘레는 가장 어두운 쪽으로 친다 */ const bright = (c) => {
-          if (lit.has(c)) return lit.get(c);
-          let b;
+      /* 그 점 둘레의 밝기 가운데 가장 어두운 것. 처마 밑은 곁의 마당보다 어둡고, 상 위의 것은 그 밑의 바닥이 안 보여도 보인다. 의심스러우면 믿던 대로 둔다 */ const bright = (c) => {
+          let b = lit.get(c);
           for (const d of [1, -1, C.rows, -C.rows, C.rows + 1, C.rows - 1, 1 - C.rows, -1 - C.rows]) if (lit.has(c + d)) b = Math.min(b ?? 1, lit.get(c + d));
           return b;
         },

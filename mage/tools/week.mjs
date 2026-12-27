@@ -15,6 +15,7 @@ const minds = {
       for (const f of v.felt) if (f.what === 'blocked') r.막힘++;
       for (const d of v.did) {
         if (d.do === 'gulp' && !d.no && d.sec > 2) d.act.what.p ? r.마심++ : r.먹음++;
+        if (d.do === 'go' && !d.cut && d.moved < 0.05) { r.헛걸음 = (r.헛걸음 ?? 0) + 1; if (process.argv[4]) console.log('헛걸음', v.t, land.known.faces[m.me]?.name, d.at.join(), JSON.stringify(d.act.path).slice(0, 120)); }
         if (d.no) r.안됨[d.how ?? d.act.pose ?? d.do] = (r.안됨[d.how ?? d.act.pose ?? d.do] ?? 0) + 1;
       }
     }
@@ -32,5 +33,5 @@ for (let i = 0; i < +hours * 12; i++) { w.run(300); for (const b of own.bodies.r
 console.log(n, hours + '시간', 'CPU', ((process.cpuUsage().user - c) / 1e6).toFixed(1), '초, 한 분에', ((process.cpuUsage().user - c) / 1e3 / (+hours * 60)).toFixed(1) + 'ms');
 for (const b of own.bodies.read.all()) {
   const name = land.known.faces[b.face]?.name ?? b.face, r = R[name];
-  console.log(name, '고름', r.고름, '막힘', r.막힘, '먹음', r.먹음, '마심', r.마심, '잠', (sleep[b.k] ?? 0).toFixed(1), '허기', Math.round(b.g.hunger), '목', Math.round(b.g.thirst), '지침', Math.round(b.g.tired), own.things.read.pose(b.k), b.alive ? '' : '숨짐', JSON.stringify(r.까닭), Object.keys(r.안됨).length ? '안됨 ' + JSON.stringify(r.안됨) : '');
+  console.log(name, '고름', r.고름, '막힘', r.막힘, ...(r.헛걸음 ? ['헛걸음', r.헛걸음] : []), '먹음', r.먹음, '마심', r.마심, '잠', (sleep[b.k] ?? 0).toFixed(1), '허기', Math.round(b.g.hunger), '목', Math.round(b.g.thirst), '지침', Math.round(b.g.tired), own.things.read.pose(b.k), b.alive ? '' : '숨짐', JSON.stringify(r.까닭), Object.keys(r.안됨).length ? '안됨 ' + JSON.stringify(r.안됨) : '');
 }

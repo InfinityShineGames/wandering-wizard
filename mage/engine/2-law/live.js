@@ -3,7 +3,6 @@
 export const needs = {
   read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'bodies.all', 'time.now', 'sky.light', 'sky.rain', 'sky.wind', 'from.covers'],
   submit: ['things.lose', 'things.turn', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake'],
-  every: 60,
 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 // 못 견디게 된 만큼. 18까지는 아무렇지 않다. 지금 엔진의 식
@@ -28,7 +27,7 @@ export const make = (read, submit, truth) => {
         });
         const kg = things.kg(b.k),
           /* 몸무게의 4분의 3제곱에 견준 하루의 필요. 60kg이 1 */ r = kg / 60,
-          burn = Math.sqrt(r * Math.sqrt(r)) * (b.age > 60 ? 0.9 : 1),
+          burn = Math.sqrt(r * Math.sqrt(r)) * Math.max(0.8, 1 - 0.005 * Math.max(0, b.age - 50)),
           sl = b.asleep > 0,
           act = b.feet || (b.hands && b.hands.act.do !== 'rest') ? 1 : 0,
           g = b.g,
@@ -44,7 +43,7 @@ export const make = (read, submit, truth) => {
         const d = {
           hunger: (sl ? 0.044 : 0.068 + 0.014 * act) * burn - eaten.hunger / m,
           thirst: (sl ? 0.036 : 0.088) * (0.45 + 0.55 * burn) - eaten.thirst / m,
-          tired: (sl ? -0.172 : 0.071) + (b.age > 60 && !sl ? 0.01 : 0),
+          /* 앉거나 누워 쉬면 고단함이 풀린다. 깨어 있던 만큼의 졸음은 남는다(아래). 잠정 */ tired: (sl ? -0.172 : !act && things.pose(b.k) !== 'stand' ? -0.05 : 0.071) + (sl ? 0 : 0.0006 * Math.max(0, b.age - 50)),
           cold: cold - 0.1 - 0.05 * sun,
           dirt: sl ? 0 : act ? 0.09 : 0.03,
           full: (sl ? 0.03 : 0.085) + eaten.full / m,

@@ -5,12 +5,22 @@
 //   round(m, v)     둘러본 것에서 제 기억을 고친다. 돌려준 참이면 다시 따져 본다
 //   mend(m, why)    하던 일을 두고 걸음만 고칠 때 새 차례. 없으면 null
 //   cand(m, x)      할 만한 일을 x.add(까닭, 값, () => 차례나 { acts, say, aim }, 무엇에 대한 것, 가야 할 데, 뜻)로 낸다
-//                   입으로 할 것은 x.say(까닭, 값, () => 말, 무엇에 대한 것). 손발이 하던 일은 그대로다
-//   next(m, aim, did) 이 갈래가 품은 뜻의 다음 차례. did 는 앞 차례의 결과 줄 전부(몸짓 act 가 함께 있다). 고친 뜻은 aim 으로 돌려준다. 다 했거나 그만두면 null
+//                   입으로 할 것은 x.say(까닭, 값, () => 말이나 { say, aim, mind }, 무엇에 대한 것). 손발이 하던 일은 그대로다
+//   next(m, aim, did) 이 갈래가 품은 뜻의 다음 차례. did 는 지난번에 물은 뒤로 이 뜻으로 끝낸 칸의 결과 전부(몸짓 act 가 함께 있다)
+//                   돌려주는 것: { acts, say, aim(고친 뜻), mind(그 초에 near 를 부른다) } · 지금은 안 되면 { wait: 초 }(그때까지 후보에서 빠진다) · 다 했거나 그만두면 null
 //   worth(m, aim, x) 그 뜻의 지금의 값. 다른 일을 하다 돌아올지를 이것으로 견준다. 0 이하면 잊는다. 없으면 고른 때의 값
 // }
-// 여러 번에 걸친 뜻은 m.aims 에 [{ id, part, what, key, aim, v, since }] 로 남는다. 갈래가 따로 칸을 만들지 않는다
+// 여러 번에 걸친 뜻은 m.aims 에 [{ id, part, what, key, at, aim, v, since, did, when, wait }] 로 남는다. 갈래가 따로 칸을 만들지 않는다
 // 때가 되면 떠올릴 것이 있으면 차례와 함께 { mind: 초 }를 낸다. 그 초에 near 가 불린다
 import { make as body } from './parts/body.js';
 import { make as yields } from './parts/yield.js';
-export const PARTS = { yields, body };
+export const PARTS = {
+  yields,
+  body,
+  // 묶음마다 제 자리에 한 줄씩 더한다
+  // 말과 사이:
+  // 힘과 이어짐 · 짓기:
+  // 물과 불:
+  // 만들기와 자람:
+  // 병과 짐승:
+};

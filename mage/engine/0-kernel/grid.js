@@ -7,6 +7,9 @@ export const GIRTH = 0.2,
   HEAD = 1.55,
   WADE = 0.9;
 // path { N, C, way, wall 땅의 끝 }, y(x, z) 땅의 높이나 null, deep(x, z) 물의 깊이
+// 길에 걸리는 것인가. 한 걸음에 넘는 것 가운데 발 하나보다 좁은 것은 딛지도 막지도 않는다. lo hi 는 그것의 겉
+const FOOT = 0.25;
+export const matters = ({ lo, hi }) => hi[1] - lo[1] > STEP || Math.min(hi[0] - lo[0], hi[2] - lo[2]) > FOOT;
 export const make = ({ path, y, deep }) => {
   const { N, C, way, wall: edge } = path,
     H = (N * C) / 2,
@@ -29,13 +32,13 @@ export const make = ({ path, y, deep }) => {
     for (const o of L) if (o.top !== null && o.top >= g - 0.05) T.push(o.top);
     if (deep(x, z) <= WADE) T.push(g);
     T.sort((a, b) => a - b);
-    return T.filter((f, i) => !(T[i + 1] <= f + STEP) && !L.some((o) => o.lo < f + HEAD && o.hi > f + STEP));
+    return T.filter((f, i) => !(T[i + 1] <= f + STEP) && !L.some((o) => !o.slight && o.lo < f + HEAD && o.hi > f + STEP));
   };
   const cell = (c) => {
     setFloors(map, c, stand(c, AT.get(c) ?? NONE));
   };
-  // 상자들이 걸친 칸마다 [칸, { lo, hi, top }]. thin 이면 밟고 설 면으로 치지 않는다
-  const spread = (boxes, thin) => {
+  // 상자들이 걸친 칸마다 [칸, { lo, hi, top, slight }]. slight 는 길에 걸리지 않는 작은 것이다. 무엇이 어디 놓였나만 안다
+  const spread = (boxes, slight) => {
     const R = [];
     for (const b of boxes) {
       const F = fat(b, GIRTH);
@@ -45,8 +48,8 @@ export const make = ({ path, y, deep }) => {
             z = (j + 0.5) * C - H,
             s = spanAt(F, x, z);
           if (!s) continue;
-          const t = thin ? null : spanAt(b, x, z);
-          R.push([j * N + i, { lo: s[0], hi: s[1], top: t ? t[1] : null }]);
+          const t = slight ? null : spanAt(b, x, z);
+          R.push([j * N + i, { lo: s[0], hi: s[1], top: t ? t[1] : null, slight }]);
         }
     }
     return R;
@@ -54,21 +57,22 @@ export const make = ({ path, y, deep }) => {
   return {
     map,
     // dirty 에 바뀐 칸을 모은다. 다 넣은 뒤 count 로 센다
-    put: (k, boxes, thin, dirty) => {
+    put: (k, boxes, slight, dirty) => {
       const cells = new Set();
-      for (const [c, o] of spread(boxes, thin)) {
+      for (const [c, o] of spread(boxes, slight)) {
         (AT.get(c) ?? AT.set(c, []).get(c)).push({ k, ...o });
         cells.add(c);
-        dirty.add(c);
+        if (!slight) dirty.add(c);
       }
       HAS.set(k, cells);
     },
     take: (k, dirty) => {
       for (const c of HAS.get(k) ?? []) {
-        const L = AT.get(c).filter((o) => o.k !== k);
+        const A = AT.get(c),
+          L = A.filter((o) => o.k !== k);
         if (L.length) AT.set(c, L);
         else AT.delete(c);
-        dirty.add(c);
+        if (A.some((o) => o.k === k && !o.slight)) dirty.add(c);
       }
       HAS.delete(k);
     },
@@ -88,7 +92,7 @@ export const make = ({ path, y, deep }) => {
     other: (gone, more, shut) => {
       const D = new Map();
       for (const k of gone) for (const c of HAS.get(k) ?? []) D.set(c, []);
-      for (const [boxes, thin] of more) for (const [c, o] of spread(boxes, thin)) (D.get(c) ?? D.set(c, []).get(c)).push(o);
+      for (const [boxes, slight] of more) for (const [c, o] of spread(boxes, slight)) (D.get(c) ?? D.set(c, []).get(c)).push(o);
       const O = new Map();
       for (const [c, add] of D) {
         const F = stand(c, [...(AT.get(c) ?? NONE).filter((o) => !gone.has(o.k)), ...add]),

@@ -1,20 +1,28 @@
 // 지각. 무엇이 누구의 눈과 귀와 살에 닿나. 여기서 만드는 것은 값뿐이고, 세계의 번호는 하나도 넣지 않는다
 // 갈래마다 파일 하나다. 저마다 near(닿은 것)와 round(둘러본 것)의 칸 몇을 채우고, 여기서 한데 모은다
 import { eyeOf } from '../0-kernel/arm.js';
-import { make as marks } from './sense/marks.js';
-import { make as self } from './sense/self.js';
-import { make as ears } from './sense/ears.js';
-import { make as eyes } from './sense/eyes.js';
-export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.still', 'things.all', 'things.in', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.form', 'bodies.of', 'bodies.all', 'news.due', 'news.hums', 'time.now', 'from.see', 'from.first'],
-  submit: [],
-};
-const PARTS = [self, ears, eyes],
+import * as marks from './sense/marks.js';
+import * as self from './sense/self.js';
+import * as ears from './sense/ears.js';
+import * as eyes from './sense/eyes.js';
+const PARTS = [
+    self,
+    ears,
+    eyes,
+    // 묶음마다 제 자리에 한 줄씩 더한다
+    // 말과 사이:
+    // 힘과 이어짐:
+    // 물과 불:
+    // 만들기와 자람:
+    // 병과 짐승:
+  ],
   EMPTY = { floor: [], things: [], people: [], beasts: [], plants: [], land: [], gate: null };
+// 갈래마다 제 파일의 needs 에 읽는 함수를 적는다. 여기서 모은다
+export const needs = { read: [...new Set(['things.of', 'things.at', 'things.pose', 'bodies.of', 'time.now', ...[marks, ...PARTS].flatMap((p) => p.needs.read)])], submit: [] };
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time } = read,
-    X = marks(read, known),
-    L = PARTS.map((f) => f(read, truth, known, X));
+    X = marks.make(read, known),
+    L = PARTS.map((p) => p.make(read, truth, known, X));
   const of = (k) => {
     const t = time.now(),
       b = bodies.of(k),

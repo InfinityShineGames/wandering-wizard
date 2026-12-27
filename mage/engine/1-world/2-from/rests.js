@@ -10,13 +10,13 @@ export const make = ({ things, floors, ground }) => {
       P = [];
     for (const b of L) {
       if (b.c[1] - b.e[1] > lo + TOUCH) continue;
-      for (const [u, v] of [
-        [0, 0],
-        [0.8, 0.8],
-        [0.8, -0.8],
-        [-0.8, 0.8],
-        [-0.8, -0.8],
-      ]) {
+      /* 두 쪽으로 30cm마다, 끝에서는 겉까지. 긴 널은 끝만 걸쳐도 받친다 */ const steps = (h) => {
+          const n = Math.max(1, Math.ceil(h / 0.15));
+          return Array.from({ length: 2 * Math.min(n, 12) + 1 }, (_, i) => 0.97 * (i / Math.min(n, 12) - 1));
+        },
+        U = steps(b.h[0] * Math.sqrt(1 - b.u[1] * b.u[1])),
+        V = steps(Math.max(b.h[1] * Math.sqrt(1 - b.v[1] * b.v[1]), b.h[2] * Math.sqrt(1 - b.w[1] * b.w[1])));
+      for (const [u, v] of U.flatMap((u) => V.map((v) => [u, v]))) {
         const x = b.c[0] + b.u[0] * b.h[0] * u + b.v[0] * b.h[1] * v + b.w[0] * b.h[2] * v,
           z = b.c[2] + b.u[2] * b.h[0] * u + b.v[2] * b.h[1] * v + b.w[2] * b.h[2] * v,
           s = spanAt(b, x, z);

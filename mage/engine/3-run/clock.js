@@ -3,7 +3,7 @@ import { whole, flow, room, sum } from '../0-kernel/share.js';
 import { overlap } from '../0-kernel/shape.js';
 import { lawOf } from './laws.js';
 import { make as walker } from './walk.js';
-import { loudAt } from '../2-law/sense/ears.js';
+import { reaches } from '../2-law/sense/ears.js';
 // 저절로 되는 느린 것의 간격 · 아무 일이 없어도 둘러보는 간격(초)
 // · 한 초에 하는 말마디
 const SLOW = 60,
@@ -49,11 +49,11 @@ export const make = (W, minds, { strict } = {}) => {
   // 차례의 i 째를 시작한다. K [[몸, 차례, i]] 를 함께
   const start = (K) => {
     const t = now();
-    for (const [k, list, i] of K) {
+    for (const [k, list, i, tag] of K) {
       const c = list[i],
         L = law(c),
         p = T.at(k, t).p;
-      tell.begin(k, { list, i, act: c.act, from: t, since: t, end: t + 1, had: count(k), p0: p });
+      tell.begin(k, { list, i, ...(tag ? { tag } : {}), act: c.act, from: t, since: t, end: t + 1, had: count(k), p0: p });
       const g = eye(k, { ...c.act, ...(c.till ? { till: c.till } : {}), ...(c.let ? { let: 1 } : {}) });
       if (L.feet || c.feet) {
         /* 손이 일하는 동안의 걸음은 그 칸의 것이다 */ const f = L.feet ? g : eye(k, c.feet);
@@ -167,7 +167,7 @@ export const make = (W, minds, { strict } = {}) => {
         if (d < -1e-6) left.push({ like, n: round(-d) });
       }
       const p = T.at(e.k, t).p;
-      tell.note(e.k, { i: h.i, act: h.list[h.i].act, do: h.act.do, ...(h.act.how ? { how: h.act.how } : {}), sec: t - h.from, moved: round(Math.sqrt((p[0] - h.p0[0]) * (p[0] - h.p0[0]) + (p[2] - h.p0[2]) * (p[2] - h.p0[2]))), at: p.map(round), got, left, ...(e.cut || e.broke ? { cut: 1 } : {}), ...(e.no ? { no: 1 } : {}) });
+      tell.note(e.k, { i: h.i, ...(h.tag ? { tag: h.tag } : {}), act: h.list[h.i].act, do: h.act.do, ...(h.act.how ? { how: h.act.how } : {}), sec: t - h.from, moved: round(Math.sqrt((p[0] - h.p0[0]) * (p[0] - h.p0[0]) + (p[2] - h.p0[2]) * (p[2] - h.p0[2]))), at: p.map(round), got, left, ...(e.cut || e.broke ? { cut: 1 } : {}), ...(e.no ? { no: 1 } : {}) });
       e.short = e.broke || e.no || short(h.act, p);
     }
     return E;
@@ -213,12 +213,12 @@ export const make = (W, minds, { strict } = {}) => {
     const S = [];
     for (const [k, a] of R) {
       if (a.say) speak(k, a.say);
-      if (a.mind) tell.mind(k, a.mind);
+      if ((a.mind ?? null) !== B.of(k).mindAt) tell.mind(k, a.mind ?? null);
       own.ledger.do.line({ t, who: k, why: a.why, acts: a.acts, keep: a.keep });
       if (a.keep && B.of(k).hands) continue;
       const list = a.acts?.length ? a.acts : [{ act: { do: 'rest' }, for: ROUND }];
       if (B.of(k).asleep && list[0].act.do !== 'rest') tell.wake(k, t);
-      S.push([k, list, 0]);
+      S.push([k, list, 0, a.tag]);
     }
     if (S.length) start(S);
     react();
@@ -279,7 +279,7 @@ export const make = (W, minds, { strict } = {}) => {
       if (e.mid && !e.broke) continue;
       const n = e.h.i + 1,
         next = e.h.list[n];
-      if (!e.short && next && (isFeet(next) || next.feet || !next.act.what || from.find(e.k, next.act.what) || from.pool(e.k, next.act.what))) S.push([e.k, e.h.list, n]);
+      if (!e.short && next && (isFeet(next) || next.feet || !next.act.what || from.find(e.k, next.act.what) || from.pool(e.k, next.act.what))) S.push([e.k, e.h.list, n, e.h.tag]);
       else {
         tell.begin(e.k, null);
         wake.add(e.k);
@@ -291,7 +291,7 @@ export const make = (W, minds, { strict } = {}) => {
         if (!b.alive || n.by === b.k) continue;
         const p = T.at(b.k, t).p,
           d = Math.sqrt((p[0] - n.p[0]) * (p[0] - n.p[0]) + (p[2] - n.p[2]) * (p[2] - n.p[2]));
-        if (loudAt(n, d) > (b.asleep ? 0.12 : 0.02) || (n.kind === 'event' && !b.asleep && d < 30)) wake.add(b.k);
+        if (reaches(n, d, !!b.asleep)) wake.add(b.k);
       }
     for (const b of B.all()) {
       if (!b.alive) continue;

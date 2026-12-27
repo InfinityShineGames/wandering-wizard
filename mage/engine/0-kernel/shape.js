@@ -100,7 +100,6 @@ export const spanAt = (b, x, z) => {
   }
   return [b.c[1] + t0, b.c[1] + t1];
 };
-export const topAt = (b, x, z) => spanAt(b, x, z)?.[1] ?? null;
 // 옆으로만 r 만큼 부푼 상자. 굵기가 r 인 몸의 가운데가 못 들어가는 데
 export const fat = (b, r) => {
   const g = (ax) => r * sqrt(Math.max(0, 1 - ax[1] * ax[1]));

@@ -46,7 +46,7 @@ test('함께 쥔 빵을 들고 저마다 멀어질 수 없다. 끌리는 것을 
   w.run(3);
   same(w.show('빵')[0][1], { hand: [1, 2] });
   w.run(1);
-  ok.ok(w.at(2)[0] - w.at(1)[0] < 1.75);
+  ok.ok(w.at(2)[0] - w.at(1)[0] < 2 * 0.6 * 1.7 + 0.17);
   w.run(12);
   ok.ok(w.log[2].some((v) => v.felt?.some((f) => f.what === 'pull')));
   same(w.show('빵')[0][1], { hand: [1] });

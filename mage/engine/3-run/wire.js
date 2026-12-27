@@ -28,7 +28,22 @@ const pick = (from, names, who) => {
   return o;
 };
 export const wire = (land, { seed, strict }) => {
-  const own = { time: time({ seed }), sky: sky(land), ground: ground(land), things: things(land), joins: joins(), bodies: bodies(), news: news(), ledger: ledger() },
+  const own = {
+      time: time({ seed }),
+      sky: sky(land),
+      ground: ground(land),
+      things: things(land),
+      joins: joins(),
+      bodies: bodies(),
+      news: news(),
+      ledger: ledger(),
+      // 묶음마다 제 자리에 한 줄씩 더한다
+      // 말과 사이:
+      // 힘과 이어짐:
+      // 물과 불:
+      // 만들기와 자람:
+      // 병과 짐승:
+    },
     { truth, known } = land,
     T = own.things.read,
     S = solid({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, known });
@@ -37,7 +52,7 @@ export const wire = (land, { seed, strict }) => {
     { rests, on, base } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
     { find, can, pool } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
-    see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, rev: S.rev, covers, first, light: own.sky.read.light, fires: () => [] }),
+    see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, rev: S.rev, covers, first, light: own.sky.read.light, /* 불이 있으면 그 빛 [{ p, W }] */ fires: () => own.fire?.read.lights() ?? [] }),
     // 이 몸이 그 자세가 되면 차지할 모양
     up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, T.dry(k), truth.mats[known.kinds[T.of(k).kind].mat].dens),
     // 그것에 함께 손을 대고 있는 다른 이의 수
@@ -48,7 +63,9 @@ export const wire = (land, { seed, strict }) => {
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };
   delete read.ledger;
   const sub = submitter(own, { strict });
+  /* 무엇이 바뀌면 부를지. 없는 이름을 적으면 조용히 안 불리므로 여기서 멈춘다 */ const changes = (n) => ['things.place', 'things.state', 'joins', 'ground'].includes(n) || ((m, f) => own[m]?.do[f] !== undefined)(...n.split('.'));
   const build = (L, name) => {
+    for (const n of L.needs.on ?? []) if (!changes(n)) throw new Error(`${name}: 없는 바뀜 ${n}`);
     const may = new Set(L.needs.submit),
       gate = (ops, by, why) => {
         for (const [f] of ops) if (!may.has(f)) throw new Error(`${name}: needs 에 없는 제출 ${f}`);

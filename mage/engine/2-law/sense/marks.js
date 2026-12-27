@@ -5,6 +5,7 @@ export const r2 = (v) => Math.round(v * 100) / 100,
   dist = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 // 얼굴을 알아보는 거리(m, 한낮). 잠정
 const FACE = 12;
+export const needs = { read: ['things.form', 'things.in'] };
 export const make = ({ things }, known) => {
   // 생김새: 무엇인가
   const like = (o) => ({ like: o.kind, ...(o.shape ? { shape: o.shape } : {}), ...(o.marks ? { marks: o.marks } : {}) });

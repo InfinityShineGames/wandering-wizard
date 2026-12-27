@@ -14,13 +14,15 @@ export const make = (C, M, W, X) => {
     return [...free(m), ...go(m, P), { act: { do: 'join', how: 'grip', what, n } }, { act: { do: 'pose', pose: 'sit' } }, { act: { do: 'gulp', what: { hand: 0, like: s.like }, n } }];
   };
   const cand = (m, x) => {
-    const { g, t, h, dark, late, far, add, L } = x;
+    const { g, t, dark, late, far, add, L } = x,
+      had = L.length,
+      /* 이 갈래가 이미 낸 후보 가운데 이 까닭의 것이 있나 */ has = (n) => L.slice(had).some((c) => c.what === n);
     // 먹기 · 마시기
     if (g.hunger > 41 || g.thirst > 24 || m.woke)
       for (const s of x.stock()) {
         const e = m.eats[s.like];
         if (!e) continue;
-        const wet = C.kinds[s.like]?.flows && e.d >= 8;
+        /* 배고픔보다 목마름을 더 푸는 흐르는 것이 마실 것이다 */ const wet = C.kinds[s.like]?.flows && e.d > e.h;
         if (wet ? g.thirst <= 24 && !m.woke : g.hunger <= 41) continue;
         if (sour(m, wet ? 'gulp' : 'grip', s.p, s.like)) continue;
         if (wet) {
@@ -45,8 +47,8 @@ export const make = (C, M, W, X) => {
       }
       /* 아는 데가 없으면 안 본 데로 나아간다 */ for (const q of X.edge(m)) add(what, v * 0.45 - cost(m, far(q.p), dark), () => ((P) => P && [...go(m, P), { act: { do: 'rest' }, for: 5 }])(W.near(m, q.p, 1.5)), { cell: q.cell }, q.p);
     };
-    if (g.thirst > 24 && !L.some((c) => c.what === '목마름')) seek('목마름', press(g.thirst));
-    if (g.hunger > 41 && !L.some((c) => c.what === '허기')) seek('허기', press(g.hunger) * 0.8);
+    if (g.thirst > 24 && !has('목마름')) seek('목마름', press(g.thirst));
+    if (g.hunger > 41 && !has('허기')) seek('허기', press(g.hunger) * 0.8);
     // 눕기
     const nightly = dark > 0.6 ? cl((g.tired - 24) * 0.55, 0, 24) : 0;
     if (late || g.tired > 78 || nightly) {
@@ -64,7 +66,7 @@ export const make = (C, M, W, X) => {
     if (g.tired > 24 && !late)
       for (const o of C.first) {
         if (!o.p || m.on[o.i] !== 1 || !C.can(o.kind, 'sit') || C.can(o.kind, 'relieve') || sour(m, 'pose', o.p)) continue;
-        add('피로', press(g.tired) * 0.2 + (h > 11.5 && h < 15 ? 2 : 0) - cost(m, far(o.p), dark), () => sit(m, o), { i: o.i }, o.p);
+        add('피로', press(g.tired) * 0.2 - cost(m, far(o.p), dark), () => sit(m, o), { i: o.i }, o.p);
       }
     // 오래 안 가 본 데일수록 끌린다. 크기는 호기심이 정한다. 잠정: 하루면 다 새롭다
     if (dark < 0.5) {
@@ -111,6 +113,7 @@ export const make = (C, M, W, X) => {
     // 눈으로 둘러본 데는 가 본 데다. 고르기만 하고 못 간 데는 아니다
     round: (m, v) => {
       for (const [k, q] of m.places.entries()) if ((q.p[0] - m.self.p[0]) * (q.p[0] - m.self.p[0]) + (q.p[2] - m.self.p[2]) * (q.p[2] - m.self.p[2]) < Math.max(1.5, q.r * 0.8) * Math.max(1.5, q.r * 0.8)) m.been[k] = v.t;
+      /* 곁까지 와서 둘러보았는데도 안 보이는 데는 볼 것이 없는 데다. 다시 찾아 나서지 않는다 */ for (const q of X.edge(m)) if (gap(m.self.p, [q.p[0], m.self.p[1], q.p[2]]) < 2.2) m.when[q.cell] = v.t;
       return 0;
     },
   };

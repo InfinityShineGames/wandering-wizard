@@ -1,5 +1,6 @@
 // 제 몸이 느끼는 것
 import { r2, r3, pt } from './marks.js';
+export const needs = { read: ['things.pose', 'things.gut', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, w, b, sl }) => {
     const g = { ...b.g };

@@ -36,8 +36,10 @@ export const setFloors = (m, c, F) => {
 };
 // 몇 칸만 다른 지도. L [[칸, 높이들], …]. 앞 지도는 그대로다
 export const mapWith = (m, L) => {
-  const o = { ...m, wall: Uint8Array.from(m.wall), h: Float64Array.from(m.h), more: new Map(m.more), group: null };
+  const o = { ...m, wall: Uint8Array.from(m.wall), h: Float64Array.from(m.h), more: new Map(m.more) };
   for (const [c, F] of L) setFloors(o, c, F);
+  /* 어느 지도의 어느 칸을 고친 것인가. 무리를 처음부터 다시 세지 않으려고 */ o.base = { m, L: [...L].map(([c]) => c) };
+  o.group = null;
   return o;
 };
 // 높이 y 에서 한 걸음에 디딜 수 있는 면. 여럿이면 가장 가까운 것. 없으면 null
@@ -99,15 +101,23 @@ function near(m, p) {
   }
   return null;
 }
-// 걸어서 오갈 수도 있는 칸끼리의 무리. 다른 무리면 길이 없다. 지도 하나에 한 번, 처음 물을 때 센다
-const groups = (m) => {
-  if (m.group) return m.group;
+// 걸어서 오갈 수도 있는 칸끼리의 무리. 다른 무리면 길이 없다. 같은 무리라도 길이 없을 수는 있다. 지도 하나에 한 번, 처음 물을 때 센다
+// 몇 칸만 다른 지도는 앞 지도의 무리에서 센다: 새로 트인 칸이 잇는 무리들을 합친다. 막힌 칸이 가르는 것은 세지 않는다(같은 무리로 남는다)
+const groups = (m) => m.group ?? (m.group = m.base ? patch(m) : flood(m));
+const heights = (m, c) => (m.wall[c] === 0 ? [m.h[c]] : m.wall[c] === 1 ? NONE : m.more.get(c));
+const linked = (m, a, y, q, v, dx, dz) => {
+  if (Math.abs(v - y) > STEP) return false;
+  if (!dx || !dz) return true;
+  /* 모서리를 돌 때는 두 옆이 다 디딜 데여야 한다. 어느 쪽에서 보든 되면 이어진 것으로 친다 */ const s = a + dx,
+    u = a + dz * m.N;
+  return (stepOn(m, s, y) !== null && stepOn(m, u, y) !== null) || (stepOn(m, s, v) !== null && stepOn(m, u, v) !== null);
+};
+const flood = (m) => {
   const { N, wall, h } = m,
     NN = N * N,
     id = new Int32Array(NN),
     up = new Map() /* 면이 여럿인 칸은 면마다 */,
     size = [0],
-    can = (c, y) => (wall[c] === 0 ? Math.abs(h[c] - y) <= STEP : wall[c] === 2 && stepOn(m, c, y) !== null),
     of = (n) => (n < NN && wall[n] !== 2 ? id[n] : (up.get(n) ?? 0)),
     S = [];
   const set = (n, g) => {
@@ -133,29 +143,64 @@ const groups = (m) => {
           const q = a + dz * N + dx;
           if (wall[q] === 1) continue;
           const F = wall[q] === 0 ? null : m.more.get(q);
-          for (let i = 0; i < (F ? F.length : 1); i++) {
-            const o = q + NN * i,
-              v = F ? F[i] : h[q];
-            if (Math.abs(v - y) > STEP || of(o)) continue;
-            /* 모서리를 돌 때는 두 옆이 다 디딜 데여야 한다. 어느 쪽에서 보든 되면 이어진 것으로 친다 */ if (dx && dz && !(can(a + dx, y) && can(a + dz * N, y)) && !(can(a + dx, v) && can(a + dz * N, v))) continue;
-            set(o, g);
-          }
+          for (let i = 0; i < (F ? F.length : 1); i++) if (!of(q + NN * i) && linked(m, a, y, q, F ? F[i] : h[q], dx, dz)) set(q + NN * i, g);
         }
       }
     }
   }
-  return (m.group = { of, size });
+  return { of, size: (g) => size[g] };
+};
+const patch = (m) => {
+  const { m: b, L } = m.base,
+    G = groups(b),
+    { N } = m,
+    NN = N * N,
+    own = new Map() /* 고친 칸의 면 → 무리 */,
+    root = new Map(),
+    diff = new Set(L),
+    top = (g) => {
+      while (root.has(g)) g = root.get(g);
+      return g;
+    };
+  let fresh = -1;
+  for (const c of diff) {
+    const was = heights(b, c);
+    heights(m, c).forEach((y, l) => {
+      const i = was.findIndex((v) => Math.abs(v - y) < 1e-6);
+      own.set(c + NN * l, i < 0 ? fresh-- : G.of(c + NN * i));
+    });
+  }
+  const at = (n) => (diff.has(n % NN) ? own.get(n) : G.of(n));
+  for (const c of diff) {
+    const x = c % N,
+      z = Math.floor(c / N);
+    heights(m, c).forEach((y, l) => {
+      for (const [dx, dz] of NB) {
+        if (x + dx < 0 || z + dz < 0 || x + dx >= N || z + dz >= N) continue;
+        const q = c + dz * N + dx;
+        heights(m, q).forEach((v, i) => {
+          const u = top(at(c + NN * l)),
+            w = top(at(q + NN * i));
+          if (u !== w && linked(m, c, y, q, v, dx, dz)) root.set(Math.min(u, w), Math.max(u, w));
+        });
+      }
+    });
+  }
+  /* 합친 무리의 넓이 */ const sum = new Map();
+  for (const g of new Set([...root.keys(), ...[...root.keys()].map(top)])) sum.set(top(g), (sum.get(top(g)) ?? 0) + (g < 0 ? 1 : G.size(g)));
+  return { of: (n) => top(at(n)), size: (g) => sum.get(g) ?? (g < 0 ? 1 : G.size(g)) };
 };
 // 이 칸의 이 높이에서 걸어 다닐 수 있는 넓이(m²)
 export const roomOf = (m, c, y) => {
   const F = floorsOf(m, c),
     i = F.indexOf(y),
     G = groups(m);
-  return i < 0 ? 0 : G.size[G.of(c + m.N * m.N * i)] * m.C * m.C;
+  return i < 0 ? 0 : G.size(G.of(c + m.N * m.N * i)) * m.C * m.C;
 };
 // 지날 점들 [x, y, z]. 막혀서 못 가면 null. 닿을 데가 막힌 칸이면 그 곁까지
 // close 손이 닿는 거리(m): 그 안의 칸이면 어디서든 멈춘다. may(x, y, z): 거기 서면 되나(벽 너머가 아닌가)
-export function route(m, a, b, close = 0, may) {
+// most 이보다 먼 길은 찾지 않는다(m)
+export function route(m, a, b, close = 0, may, most = 1e6) {
   if (!close) {
     const y = straight(m, a, b);
     if (y !== null && Math.abs(y - b[1]) <= STEP) return [[b[0], y, b[2]]];
@@ -225,7 +270,8 @@ export function route(m, a, b, close = 0, may) {
     e0 = est(A[0]);
   note(s, 0, -1);
   let goal = -1;
-  for (let d = 0; d < Q.length && goal < 0; d++) {
+  /* 칸 하나를 가는 데 10. 모서리로 가면 14 */ const stop = (most / m.C) * 14;
+  for (let d = 0; d < Q.length && goal < 0 && d <= stop; d++) {
     const L = Q[d];
     if (!L) continue;
     for (let i = 0; i < L.length; i += 2) {

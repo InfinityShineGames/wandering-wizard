@@ -2,10 +2,9 @@
 // 무엇이 옮겨지면 그것이 걸친 칸만 다시 센다. 저장하지 않는다. all() 로 처음부터 다시 세면 같은 답이어야 한다
 import { spanAt } from '../../0-kernel/shape.js';
 import { put, take } from '../../0-kernel/sight.js';
-import { make as gridOf } from '../../0-kernel/grid.js';
-// 이보다 작은 것 뒤는 고개만 돌려도 보인다 · 이보다 작은 것은 딛고 서지 않는다(m). 잠정
-export const HIDES = 0.6,
-  FOOT = 0.12;
+import { make as gridOf, matters } from '../../0-kernel/grid.js';
+// 이보다 작은 것 뒤는 고개만 돌려도 보인다(m). 잠정
+export const HIDES = 0.6;
 export const make = ({ things, ground, joins, bodies, known }) => {
   const G = gridOf({ path: ground.path, y: ground.y, deep: ground.water }),
     { N, C } = ground.path,
@@ -32,7 +31,7 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     const f = things.form(k);
     if (f.flows) return;
     const L = things.boxes(k).map((b) => Object.assign(b, { k }));
-    if (!limp(o)) G.put(k, L, f.wide <= FOOT, dirty);
+    if (!limp(o)) G.put(k, L, !matters(f), dirty);
     if (f.wide > HIDES) {
       for (const b of L) put(SEE, b);
       BOX.set(k, L);

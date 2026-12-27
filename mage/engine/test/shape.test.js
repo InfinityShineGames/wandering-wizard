@@ -1,6 +1,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { boxOf, moved, facing, spin, topAt, overlap, volumeOf, bounds, mul } from '../0-kernel/shape.js';
+const topAt = (b, x, z) => spanAt(b, x, z)?.[1] ?? null;
+import { boxOf, moved, facing, spin, spanAt, overlap, volumeOf, bounds, mul } from '../0-kernel/shape.js';
 const near = (a, b, e = 1e-9) => a.forEach((v, i) => ok.ok(Math.abs(v - b[i]) < e, `${a} / ${b}`));
 test('막대와 판과 덩이가 상자가 되고, 돌리고 옮겨도 크기가 같다', () => {
   const rod = boxOf({ rod: [[0, 0, 0], [0, 2, 0]], r: 0.1 }),
