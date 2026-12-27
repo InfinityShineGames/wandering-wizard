@@ -70,7 +70,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       : [],
     row = new Map(across.flatMap((r, i) => Array.from({ length: N }, (_, k) => [r.cell(k), i])));
   const solve = (q, y) => levels(across.map((r) => ({ y: Array.from({ length: N }, (_, k) => y(r.cell(k))), a: r.a, b: r.b })), { q, C, slope: T.stream.slope, rough: T.stream.rough, plain: T.stream.plain });
-  /* 처음 땅의 물낯이 정본이다. 셈한 물낯은 처음 것과의 차이만 쓴다 */ const H0 = river ? solve(T.stream.q, (c) => land.y[c] / 100) : null;
+  /* 처음 땅의 물낯이 정본이다. 셈한 물낯은 처음 것과의 차이만 쓴다 */ const H0 = river ? solve(Math.round(T.stream.q * 12) / 12, (c) => land.y[c] / 100) : null;
   let UP = [] /* 산과 비탈에 내려 아직 오는 중인 물(m³) */,
     Q = 0,
     LV = null /* 줄마다의 물낯. 흐르는 양과 바닥에서 나오는 값 */,
@@ -215,19 +215,26 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         wade(c, was);
         return { [why.air]: -(a + b) * KG };
       },
-      // 물이 한 분을 산다. mm 한 시간에 내리는 비 · to 덮인 칸에 내린 비가 떨어지는 칸(-1 그대로) · leak 덮였어도 새는 몫 · E S 벽이 가른 데 · sun 볕(0 ~ 1). 바깥과 드나든 것을 까닭마다 돌려준다
-      flow: ({ mm = 0, to, leak, E, S, sun = 0 } = {}) => {
+      // 물이 한 분을 산다. mm 한 시간에 내리는 비 · to 덮인 칸에 내린 비가 떨어지는 칸(-1 그대로) · drip part 그 가운데 새어 떨어지는 칸과 몫 · caught 그릇이 받아 간 비 [[칸, kg]] · E S 벽이 가른 데 · sun 볕(0 ~ 1). 바깥과 드나든 것을 까닭마다 돌려준다
+      flow: ({ mm = 0, to, drip, part, caught = [], E, S, sun = 0 } = {}) => {
         const n = { rain: 0, come: 0, gone: 0, deep: 0, air: 0 },
           was = Float64Array.from(W),
           r = mm / 60000;
         if (r)
           for (let c = 0; c < NN; c++) {
-            const t = to ? to[c] : -1,
-              k = t < 0 ? 1 : (leak?.[c] ?? 0);
-            W[c] += r * k;
-            if (t >= 0) W[t] += r * (1 - k);
+            const t = to ? to[c] : -1;
             n.rain += r;
+            if (t < 0) W[c] += r;
+            else {
+              W[t] += r * (1 - part[c]);
+              if (part[c]) W[drip[c]] += r * part[c];
+            }
           }
+        for (const [c, kg] of caught) {
+          const m = Math.min(W[c], kg / KG);
+          W[c] -= m;
+          n.rain -= m;
+        }
         // 산과 비탈에 내린 비가 늦게 내려온다
         const S0 = T.stream;
         if (river) {

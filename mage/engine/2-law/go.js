@@ -1,6 +1,6 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
-import { cellOf, stepOn, line } from '../0-kernel/path.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.clear'], submit: ['things.move', 'things.shape'] };
+import { cellOf, midOf, floorsOf, stepOn, line } from '../0-kernel/path.js';
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.clear', 'from.float', 'ground.level', 'ground.water'], submit: ['things.move', 'things.shape'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
@@ -8,19 +8,33 @@ const RUN = 4.5,
   /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002,
   /* 벽이나 가구에 붙어 있던 몸이 옆으로 빠져나올 수 있는 거리 · 몸이 지나는지 보는 높이(m). 잠정 */ SQUEEZE = 0.8,
   KNEE = 0.45,
-  CHEST = 1.1;
+  CHEST = 1.1,
+  /* 뜬 몸의 물낯에서 몸의 자리까지(from.float 과 같다) · 물에서 짚고 오를 수 있는 높이는 키의 이만큼. 잠정 */ AFLOAT = 0.4,
+  CLIMB = 0.4;
 export const make = (read, submit) => {
-  const { things, bodies, time, from } = read;
+  const { things, bodies, time, ground, from } = read;
   const speed = (who, pace) => {
     const b = bodies.of(who),
       /* 쉰부터 해마다 1%씩 느려진다. 잠정 */ legs = Math.min(1, b.tall / 1.6) * Math.max(0.6, 1 - 0.01 * Math.max(0, b.age - 50)),
       hurt = 1 - Math.min(0.7, (b.wounds.leg ?? 0) / 100) - Math.min(0.4, b.sick / 200),
       load = things.load(who) - things.kg(who);
-    return Math.max(0.15, RUN * legs * hurt * pace * Math.max(0.3, 1 - load / (60 * b.strong)) * (1 - 0.006 * Math.max(0, Math.max(b.g.tired, b.g.sleepy) - 50)) * (things.pose(who) === 'crawl' ? 0.25 : 1));
+    /* 물에 잠긴 만큼 다리가 더디다 */ const p = things.at(who, time.now()).p,
+      wade = 1 - 0.6 * Math.min(1, Math.max(0, (ground.level(p[0], p[2]) ?? p[1]) - p[1]) / 0.9);
+    return Math.max(0.15, RUN * wade * legs * hurt * pace * Math.max(0.3, 1 - load / (60 * b.strong)) * (1 - 0.006 * Math.max(0, Math.max(b.g.tired, b.g.sleepy) - 50)) * (things.pose(who) === 'crawl' ? 0.25 : 1));
+  };
+  // 떠 있는 몸이 헤엄쳐 갈 수 있는 높이: 아직 깊으면 물낯에 뜬 높이, 발이 닿거나 손을 짚고 오를 만한 데면 그 바닥. 못 가면 null
+  const swims = (m, c, who, tall) => {
+    const [x, z] = midOf(m, c),
+      top = ground.level(x, z),
+      F = floorsOf(m, c),
+      y = top ?? things.at(who, time.now()).p[1] + AFLOAT,
+      f = F.filter((h) => h <= y + CLIMB * tall && h >= y - 1).at(-1);
+    return f ?? (top !== null && !F.length && ground.water(x, z) > 0.5 ? top - AFLOAT : null);
   };
   // 지날 점들 [x, y, z]을 발밑으로 따라가 본다. 디딜 면이 없거나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
-  const trace = (p, P) => {
+  const trace = (p, P, who) => {
     const m = from.walls(),
+      sea = who !== undefined && from.float.at(who, p) !== null && stepOn(m, cellOf(m, p[0], p[2]), p[1]) === null,
       W = [p],
       c0 = cellOf(m, p[0], p[2]);
     let a = p,
@@ -46,7 +60,8 @@ export const make = (read, submit) => {
       };
       /* 붙어 있던 데서 나가는 길에 몸이 벽이나 가구를 지나나. 무릎과 가슴 높이로 본다 */ const through = (s) => [KNEE, CHEST].some((h) => !from.clear([a[0], y + h, a[2]], [a[0] + x * s, y + h, a[2] + z * s]));
       const go = line(m, a, b, (c, s) => {
-        const h = c < 0 ? null : stepOn(m, c, y);
+        let h = c < 0 ? null : stepOn(m, c, y);
+        /* 물에 뜬 몸은 물낯을 따라간다 */ if (h === null && c >= 0 && sea) h = swims(m, c, who, bodies.of(who).tall);
         if (h === null && (c < 0 || !inside)) return stop(s);
         if (h === null) {
           /* 아직 붙어 있다 */ if (deep + s * n > SQUEEZE || through(s)) return stop(s);
@@ -107,7 +122,7 @@ export const make = (read, submit) => {
         up = things.pose(who),
         o = things.of(who).at;
       /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다 */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls) return 0;
-      const { W } = trace(p, f.path),
+      const { W } = trace(p, f.path, who),
         ops = [];
       if (W.length < 2) return 0;
       if (up !== null && up !== 'stand' && up !== 'crawl') ops.push(['things.shape', who, from.up(who, 'stand')]);

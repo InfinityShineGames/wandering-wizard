@@ -19,6 +19,10 @@ export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
   const find = (who, w, eyes, sight) => {
     if (w.hand !== undefined) {
       const o = things.held(who)[w.hand];
+      /* 손에 든 그릇 속의 것 { hand, in: 생김새 } */ if (w.in !== undefined) {
+        const c = o && kinds[o.kind].opens && things.in(o.k).find((x) => x.kind === w.in);
+        return c ? { k: c.k, p: things.at(o.k, time.now()).p, d: 0 } : null;
+      }
       return o && alike(o, w) ? { k: o.k, p: things.at(o.k, time.now()).p, d: 0 } : null;
     }
     if (w.self) return { k: who, p: things.at(who, time.now()).p, d: 0 };

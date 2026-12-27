@@ -190,11 +190,12 @@ export const make = ({ known, truth }) => {
     if (!o) throw new Error('없는 번호 ' + k);
     return o;
   };
+  /* 탄 만큼(burnt) 가벼워진다. 흐르는 것은 양이 줄므로 따로 세지 않는다 */ const lean = (o, f) => (f.flows ? o.n : o.n * f.kg * (1 - (o.s.burnt ?? 0)));
   const wetKg = (o, dry) => (o.s.wet ? dry * o.s.wet * (truth.mats[known.kinds[o.kind].mat].sip ?? 0) : 0);
   const kg = (k) => {
     const o = need(k),
       f = formOf(o),
-      dry = f.flows ? o.n : o.n * f.kg;
+      dry = lean(o, f);
     return dry + wetKg(o, dry);
   };
   // 무게로 평균한 상태. 받은 일은 갈래마다 따로다
@@ -274,9 +275,8 @@ export const make = ({ known, truth }) => {
     bulk,
     // 젖은 물을 뺀 무게
     dry: (k) => {
-      const o = need(k),
-        f = formOf(o);
-      return f.flows ? o.n : o.n * f.kg;
+      const o = need(k);
+      return lean(o, formOf(o));
     },
     of: (k) => M.get(k) ?? null,
     all: () => [...M.values()],
