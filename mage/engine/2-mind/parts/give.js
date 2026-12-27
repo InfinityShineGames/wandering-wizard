@@ -1,5 +1,5 @@
 // 부탁하고, 주고, 받고, 갚는다. 건네기는 말로 정하지 않는다: 내민 손을 저 손이 쥐어야 간다. 줄지도 받을지도 저마다 정한다
-import { press, cl } from '../tools.js';
+import { press, cl, BOTHER } from '../tools.js';
 import { aye, bid, nay, secs } from '../../0-kernel/say.js';
 // 대답을 기다리는 동안 · 손을 내밀고 있는 동안 · 돌려받지 못한 것을 빚으로 여기기까지 · 갚으러 가기까지(초). 뒤의 둘은 옛 엔진(willing · consider 빚)의 이틀과 1300분
 const WAIT = 12,
@@ -51,12 +51,12 @@ export const make = (C, M, W, X) => {
       L = x.stock();
     let best = null;
     const fed = m.self.hands.some((o) => m.eats[o.like]?.h > 2) || m.may.some((a) => m.eats[a.x]?.h > 2);
-    if (!m.aims.some((a) => a.part === 'give' && a.what === '부탁') && m.age >= 7 && ((g.hunger > 41 && !fed) || g.thirst > 24))
+    if (!m.aims.some((a) => a.part === 'give' && a.what === '부탁') && m.age >= 7 && Math.max(fed ? 0 : press(g.hunger), press(g.thirst)) > BOTHER)
       for (const s of L) {
         const e = m.eats[s.like];
         if (!e || e.ill || s.shore) continue;
         const wet = C.kinds[s.like]?.flows && e.d > e.h;
-        if (wet ? g.thirst <= 24 : g.hunger <= 41 || fed || e.h < 2) continue;
+        if (!wet && (fed || !(e.h > 0))) continue;
         const o = P.owner(m, s);
         if (P.ours(m, o) || P.may(m, s, o) || !(s.n >= (wet ? 0.3 : 1))) continue;
         const F = (o.h !== undefined ? P.dwell(m, o.h) : [o.w]).filter((f) => !P.young(m, f) && t - P.rel(m, f).no > 64800 && !(t - (m.lost[f] ?? -1e9) < 10200));
@@ -292,7 +292,7 @@ export const make = (C, M, W, X) => {
       // 쓸데없이 들고 있는 것은 집에 갖다 둔다. 같은 것이 있는 데, 없으면 늘 그런 것을 두던 데. 옛 엔진(mind.consider 살림)의 다섯
       if (m.home !== null && m.homes[m.home] && !x.late)
         m.self.hands.forEach((o, i) => {
-          if (m.aims.some((a) => a.part === 'give' && a.aim.x === o.like) || (m.eats[o.like]?.h > 2 && g.hunger > 30)) return;
+          if (m.aims.some((a) => a.part === 'give' && a.aim.x === o.like)) return;
           const s = [...L.filter((s) => s.like === o.like && P.flat(s.p, m.homes[m.home].p) < m.homes[m.home].r), shelf(m, o.like), { p: m.homes[m.home].p }].find((s) => s && !X.sour(m, 'lay', s.p));
           if (!s) return;
           /* 그릇에 든 것과 한데 두려면 그 그릇의 속에 넣는다 */ const to = s.in ? { in: { p: s.p, like: s.i !== undefined ? C.first[s.i].kind : m.more.find((q) => q.id === s.id)?.like } } : { p: s.p };

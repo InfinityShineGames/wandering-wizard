@@ -1,6 +1,6 @@
 // 말을 걸고 묻고 대답하고 옮긴다. 대꾸가 없을 수 있다. 들은 것은 참이 아니라 「누가 그렇게 말했다」로 남는다
 // 들은 말은 여기서 먼저 알아듣고 m.heard 에 적어 둔다. 무엇을 달라는 말은 give 가, 누가 가져갔느냐는 말은 own 이, 고맙고 미안한 말은 folk 가 거기서 읽는다
-import { press, cl } from '../tools.js';
+import { press, cl, BOTHER } from '../tools.js';
 import { ask, bid, core, hole, isAsk, secs } from '../../0-kernel/say.js';
 // 같은 말을 같은 사람에게 다시 하지 않는 동안 · 대꾸를 기다리는 동안 · 이야기를 새로 걸기까지 · 식구에게(초). 앞의 하나와 셋째 넷째는 옛 엔진(world.talks)의 수, 나머지는 잠정
 const AGAIN = 21600,
@@ -92,7 +92,7 @@ export const make = (C, M, W, X) => {
       /* 거기 있다더라. 가 보고 없으면 그 사람 말을 덜 믿게 된다(round) */ const o = m.more.find((q) => q.like === f.x && X.gap(q.p, f.p) < 0.6);
       if (!o && f.n > 0) m.more.push({ id: m.nid++, like: f.x, p: f.p, look: {}, n: f.n, t: m.t, said: by ?? '?' });
       /* 먹을 것이 어디 있느냐고 물은 데 대한 답이면, 모르던 것도 먹을 것인 줄 안다 */ if (me && f.n > 0 && m.talk.quest && m.t - m.talk.quest.t < 60) X.heed(m, f.x, by ?? '?');
-      return m.eats[f.x] && Math.max(m.self.g.hunger, m.self.g.thirst) > 24 ? 1 : 0;
+      return m.eats[f.x] && press(Math.max(m.self.g.hunger, m.self.g.thirst)) > BOTHER ? 1 : 0;
     }
     if (f.do && f.w !== 'me') {
       const { src, hop, hey, ...e } = f;
@@ -157,15 +157,15 @@ export const make = (C, M, W, X) => {
     const s = lack(m);
     if (s !== 'well') add(12 + (s === 'ill' ? 10 : press(g[s]) * 0.2), { s, w: 'me' });
     if (m.talk.sought && m.talk.sought.w !== w && t - m.talk.sought.t < 14400 && !m.talk.sought.asked.includes(w)) add(58, ask({ w: m.talk.sought.w, p: '?' }), { seek: 1 });
-    /* 어디 있는지 모르는 먹을 것과 마실 것은 곁의 사람에게 묻는다 */ for (const [n, k, d] of [
-      ['hunger', 'h', 42],
-      ['thirst', 'd', 30],
+    /* 어디 있는지 모르는 먹을 것과 마실 것은 곁의 사람에게 묻는다 */ for (const [n, k] of [
+      ['hunger', 'h'],
+      ['thirst', 'd'],
     ])
-      if (g[n] > d) {
+      if (press(g[n]) > BOTHER) {
         const A = Object.keys(m.eats)
           .filter((y) => m.eats[y][k] > (k === 'h' ? 5 : 8) && !m.eats[y].ill)
           .sort((a, b) => m.eats[b][k] - m.eats[a][k] || (a < b ? -1 : 1));
-        if (A.length && !x.stock().some((o) => o.n >= 0.3 && m.eats[o.like]?.[k] > 2 && P.shy(m, o) === 0)) add(20 + press(g[n]) * 0.4 - (P.named(m, w) ? 0 : 14 * T.겁), ask({ x: A[0], p: '?' }));
+        if (A.length && !x.stock().some((o) => o.n >= 0.3 && m.eats[o.like]?.[k] > 2 && P.shy(m, o) === 0)) /* 허기 42에서 옛 엔진의 값(20)과 같고, 그 밑에서는 수고만큼 준다. 잠정 */ add(20 * Math.min(1, (press(g[n]) - BOTHER) / 5.6) + press(g[n]) * 0.4 - (P.named(m, w) ? 0 : 14 * T.겁), ask({ x: A[0], p: '?' }));
       }
     if (m.home !== null && m.who[w]?.home !== m.home && m.age > 10) {
       const n = X.larder(m, x.stock());

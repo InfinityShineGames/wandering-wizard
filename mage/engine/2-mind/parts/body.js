@@ -1,7 +1,10 @@
 // 제 몸을 돌보는 일: 먹고 마시고 눕고 앉고, 오래 안 가 본 데를 둘러본다
-import { cl, press } from '../tools.js';
+import { cl, press, BOTHER } from '../tools.js';
 import { STUFFED } from '../../0-kernel/body.js';
 import { catches } from '../../0-kernel/sight.js';
+// 날것을 꺼리는 만큼 · 맨바닥이 배기는 만큼. 필요와 같은 자로 잰 값이다. 잠정
+const RAW = 8,
+  HARD = 14;
 export const make = (C, M, W, X) => {
   const { cost, sour, free, go, gap, eff } = X;
   // 있는 것을 손에 넣어 먹거나, 그 자리에서 마신다
@@ -18,32 +21,30 @@ export const make = (C, M, W, X) => {
   // 손 앞에 두고도 안 보일 만큼 어두우면 더듬어야 하고, 그러면 셋에 하나쯤만 찾는다. 놓인 데를 아는 그릇 속의 것은 어두워도 집는다. 잠정
   const grope = (m, s) => (s.in || catches(0.7, C.form(s).wide, m.light) ? 1 : 0.3);
   const cand = (m, x) => {
-    const { g, t, dark, late, far, add, L } = x,
+    const { g, t, dark, far, add, L } = x,
       had = L.length,
       /* 이 갈래가 이미 낸 후보 가운데 이 까닭의 것이 있나 */ has = (n) => L.slice(had).some((c) => c.what === n);
     // 먹기 · 마시기
     /* 배가 차 있으면 더 들어갈 데가 없다 */ const room = m.self.belly < STUFFED;
-    if (room && (g.hunger > 41 || g.thirst > 24 || m.woke))
+    /* 이만큼도 못 되게 배고프고 목마르면 벌일 일이 아니다 */ if (room && Math.max(press(g.hunger), press(g.thirst)) > BOTHER)
       for (const s of x.stock()) {
         const e = eff(m, s.like);
         /* 못 삼켜 본 것은 먹을 것으로 안 친다 */ if (!e || e.no) continue;
         /* 배고픔보다 목마름을 더 푸는 흐르는 것이 마실 것이다 */ const wet = C.kinds[s.like]?.flows && e.d > e.h;
-        if (wet ? g.thirst <= 24 && !m.woke : g.hunger <= 41) continue;
         if (sour(m, wet ? 'gulp' : 'grip', s.p, s.like)) continue;
         /* 남의 것을 허락 없이 집기는 꺼려지고, 앓는 줄 아는 것과 낯선 것은 입에 넣기 겁난다. 묻는 길은 give 가 따로 낸다 */ const shy = X.who.shy(m, s) + X.dare(m, e);
         if (wet) {
           const n = Math.min(s.n, cl((g.thirst + 4) / e.d, 0.1, 1.2));
-          add('목마름', press(g.thirst + (m.woke ? 14 : 0)) - press(g.thirst - n * e.d) + (m.woke ? 6 : 0) + (e.h > 2 ? (press(g.hunger) - press(Math.max(0, g.hunger - e.h * n))) * 0.6 : 0) - cost(m, far(s.p), dark) - shy, () => gulps(m, s), s, s.p);
-        } else if (e.h >= 2) {
+          add('목마름', press(g.thirst) - press(g.thirst - n * e.d) + (press(g.hunger) - press(Math.max(0, g.hunger - e.h * n))) * 0.6 - BOTHER - shy - cost(m, far(s.p), dark), () => gulps(m, s), s, s.p);
+        } else if (e.h > 0) {
           const n = cl(Math.round((g.hunger - 6) / e.h), 1, Math.max(1, Math.min(3, Math.floor(s.n))));
-          if (s.n < 0.2) continue;
-          add('허기', (press(g.hunger) - press(g.hunger - e.h * Math.min(n, s.n))) * (e.raw && g.hunger < 78 ? 0.3 : 1) * grope(m, s) - cost(m, far(s.p), dark) - shy, () => gulps(m, s), s, s.p);
+          add('허기', (press(g.hunger) - press(g.hunger - e.h * Math.min(n, s.n))) * grope(m, s) - (e.raw ? RAW : 0) - BOTHER - shy - cost(m, far(s.p), dark), () => gulps(m, s), s, s.p);
         }
       }
     // 손에 든 것
     m.self.hands.forEach((o, i) => {
       const e = eff(m, o.like);
-      if (room && e && !e.no && e.h >= 2 && g.hunger > 30) add('허기', press(g.hunger) - press(g.hunger - e.h * Math.min(1, o.n ?? 1)) + 3 - X.dare(m, e), () => [{ act: { do: 'gulp', what: { hand: i, like: o.like }, n: o.n ?? 1 } }], { hand: i });
+      if (room && e && !e.no) add('허기', press(g.hunger) - press(g.hunger - e.h * Math.min(1, o.n ?? 1)) - (e.raw ? RAW : 0) - X.dare(m, e), () => [{ act: { do: 'gulp', what: { hand: i, like: o.like }, n: o.n ?? 1 } }], { hand: i });
     });
     // 먹을 것이나 마실 것이 어디 있는지 모르면 오래 안 본 데를 찾아본다
     const seek = (what, v) => {
@@ -53,12 +54,11 @@ export const make = (C, M, W, X) => {
       }
       /* 아는 데가 없으면 안 본 데로 나아간다 */ for (const q of X.edge(m)) add(what, v * 0.45 - cost(m, far(q.p), dark), () => ((P) => P && [...go(m, P), { act: { do: 'rest' }, for: 5 }])(W.near(m, q.p, 1.5)), { cell: q.cell }, q.p);
     };
-    if (g.thirst > 24 && !has('목마름')) seek('목마름', press(g.thirst));
-    if (g.hunger > 41 && !has('허기')) seek('허기', press(g.hunger) * 0.8);
-    // 눕기
-    const nightly = dark > 0.6 ? cl((g.sleepy - 26) * 0.55, 0, 24) : 0;
-    if (late || g.sleepy > 78 || g.tired > 78 || nightly) {
-      const v = press(g.sleepy) * (late ? 1 : 0.3) + press(g.tired) * 0.3 + nightly;
+    if (!has('목마름')) seek('목마름', press(g.thirst) - BOTHER);
+    if (!has('허기')) seek('허기', press(g.hunger) - BOTHER);
+    // 눕기. 낮에는 할 일이 있어 덜 끌린다
+    const v = press(g.sleepy) * (0.3 + 0.7 * dark) + press(g.tired) * 0.3;
+    if (v > 0) {
       for (const o of C.first) {
         if (!o.p || m.on[o.i] !== 1 || !C.can(o.kind, 'lie')) continue;
         const mine = o.i === m.bed;
@@ -66,24 +66,24 @@ export const make = (C, M, W, X) => {
         if (taken || sour(m, 'pose', o.p)) continue;
         add('졸림', v + (mine ? 6 : -4) - cost(m, far(o.p), dark) * 0.6, () => lie(m, o), { i: o.i }, o.p);
       }
-      add('졸림', v - 14 + Math.max(0, Math.max(g.sleepy, g.tired) - 86) * 6, () => here(m), { here: 1 });
+      add('졸림', v - HARD, () => here(m), { here: 1 });
     }
     // 앉아 쉬기
-    if (g.tired > 24 && !late)
+    if (g.tired > 0)
       for (const o of C.first) {
         if (!o.p || m.on[o.i] !== 1 || !C.can(o.kind, 'sit') || C.can(o.kind, 'relieve') || sour(m, 'pose', o.p)) continue;
         add('피로', press(g.tired) * 0.2 - cost(m, far(o.p), dark), () => sit(m, o), { i: o.i }, o.p);
       }
     // 오래 안 가 본 데일수록 끌린다. 크기는 호기심이 정한다. 잠정: 하루면 다 새롭다
-    if (dark < 0.5) {
-      for (const q of X.edge(m)) add('새로움', 7 * m.curious - cost(m, far(q.p), dark), () => ((P) => P && [...go(m, P), { act: { do: 'rest' }, for: 30 }])(W.near(m, q.p, 1.5)), { cell: q.cell }, q.p);
+    if (dark < 1) {
+      for (const q of X.edge(m)) add('새로움', 7 * (1 - dark) * m.curious - cost(m, far(q.p), dark), () => ((P) => P && [...go(m, P), { act: { do: 'rest' }, for: 30 }])(W.near(m, q.p, 1.5)), { cell: q.cell }, q.p);
       for (const [k, q] of (m.places ?? []).entries()) {
         const old = Math.min(1, (t - (m.been[k] ?? -1e6)) / 86400);
-        add('새로움', 7 * old * m.curious - cost(m, far(q.p), dark), () => ((P) => P && [...go(m, P), { act: { do: 'rest' }, for: 300 + Math.round(600 * m.curious) }])(W.near(m, q.p, Math.max(0.8, q.r * 0.6))), { place: k }, q.p);
+        add('새로움', 7 * (1 - dark) * old * m.curious - cost(m, far(q.p), dark), () => ((P) => P && [...go(m, P), { act: { do: 'rest' }, for: 300 + Math.round(600 * m.curious) }])(W.near(m, q.p, Math.max(0.8, q.r * 0.6))), { place: k }, q.p);
       }
     }
     /* 할 일이 없으면 쉰다. 캄캄하면 제 잠자리에 눕고, 아니면 가까운 데 앉는다. 둘 다 안 되면 그 자리에 앉는다 */ const bed = m.bed !== null && m.on[m.bed] === 1 ? C.first[m.bed] : null;
-    if (bed && dark > 0.6 && !sour(m, 'pose', bed.p)) add('쉼', 3 - cost(m, far(bed.p), 0), () => lie(m, bed), { i: bed.i }, bed.p);
+    if (bed && !sour(m, 'pose', bed.p)) add('쉼', 3 * dark - cost(m, far(bed.p), 0), () => lie(m, bed), { i: bed.i }, bed.p);
     if (m.self.pose !== 'stand') add('쉼', 0.3, () => [{ act: { do: 'rest' }, for: 600 }], {});
     else add('쉼', 0.2, () => [{ act: { do: 'pose', pose: 'sit' } }, { act: { do: 'rest' }, for: 600 }], {});
   };
