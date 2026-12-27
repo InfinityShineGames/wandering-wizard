@@ -48,20 +48,22 @@ if (main(import.meta.url)) {
     try {
       at = git('rev-parse', '--short', x + '^{commit}');
       git('merge-base', '--is-ancestor', at, 'HEAD');
+      /* 지난 검토 뒤에 엔진이 바뀌었으면 그 바뀐 것을 담은 커밋이어야 한다 */ if (git('log', '--oneline', at + '..HEAD', '--', 'sky').length) throw 0;
     } catch {
-      no('검토할 커밋을 적는다. 지금 가지에 있는 커밋이어야 한다');
+      no('엔진이 지금과 같은 커밋을 적는다. 옛 커밋은 검토한 것이 아니다');
     }
     delete P.off;
     P.reviews.push({ n: +n, at, start: Date.now() });
     keep(P);
   } else if (cmd === 'back' || cmd === 'told') {
     if (!r) no('그런 검토가 없다');
-    if (cmd === 'told' && !fs.existsSync(new URL(`../reports/reviews/${n}.md`, F))) no(`reports/reviews/${n}.md 에 결과를 먼저 적는다`);
+    const R = new URL(`../reports/reviews/${n}.md`, F);
+    if (cmd === 'told' && !(fs.existsSync(R) && fs.statSync(R).size > 200)) no(`reports/reviews/${n}.md 에 결과를 먼저 적는다`);
     r[cmd] = Date.now();
     if (cmd === 'told') r.back ??= r.told;
     keep(P);
   }
-  else if (cmd === 'off') ((P.off = n || '쉼'), keep(P));
+  else if (cmd === 'off') n?.length > 5 ? ((P.off = n), keep(P)) : no('왜 쉬는지 적는다');
   else if (cmd === 'check') gate();
   else if (cmd === 'wait') {
     while (!late() && !(min(read()?.reviews.at(-1)?.start ?? 0) > EVERY - 0.5)) await new Promise((go) => setTimeout(go, 5000));

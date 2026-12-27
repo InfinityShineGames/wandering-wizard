@@ -364,7 +364,8 @@ export const Hands = {
       }
     }
     const [x, z] = b ?? s.xz ?? [me.x + 0.6, me.z];
-    /* 눕히면 함께 업었던 사람의 손도 빈다 */ for (const o of this.p) if (o?.bear === q.id) o.bear = 0;
+    /* 자리에 눕히면 함께 업었던 사람의 손도 빈다. 그냥 손을 떼는 것이면 남은 사람이 들 수 있는 한 업고 있다 */ if (!b && !s.xz && !this.unhands(me)) return true;
+    for (const o of this.p) if (o?.bear === q.id) o.bear = 0;
     q.carried = 0;
     q.x = x;
     q.z = z;

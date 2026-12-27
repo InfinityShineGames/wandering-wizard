@@ -67,8 +67,8 @@ export const Rest = {
       }
       if (n) {
         f.done = 0;
-        this.tell({ w: 0, a: '지음', s: '삭음', to: f.ref, k: f.k, way: '위', n }, [f.g?.cx ?? 0, 1.5, f.g?.cz ?? 0]);
-        for (const p of this.p) if (p?.mem.irk?.[f.k]) p.mem.irk[f.k].n = Math.max(p.mem.irk[f.k].n, 1);
+        const e = this.tell({ w: 0, a: '지음', s: '삭음', to: f.ref, k: f.k, way: '위', n }, [f.g?.cx ?? 0, 1.5, f.g?.cz ?? 0]);
+        /* 못 본 사람은 와서 보거나 비를 맞아 봐야 안다 */ for (const i of e.seen) if (this.p[i].mem.irk?.[f.k]) this.p[i].mem.irk[f.k].n = Math.max(this.p[i].mem.irk[f.k].n, 1);
       }
     }
   },

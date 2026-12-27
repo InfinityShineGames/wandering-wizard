@@ -84,6 +84,34 @@ test('둘이 업은 사람: 하나가 그만두면 남은 사람이 마저 업�
     }
   }
 });
+test('둘이 업은 사람을 하나가 내려놓아도, 혼자 들 수 있는 사람은 그대로 업고 간다. 따르기로 한 사람은 끝까지 손을 떼지 않는다', () => {
+  const scene = (like) => {
+    const W = stage(10, [1, 2, 3]),
+      a = at(W, 1, -9, -5),
+      b = at(W, 2, -8.6, -5.6),
+      d = at(W, 3, -8.4, -5);
+    a.age = b.age = 30;
+    Object.assign(d, { down: true, sick: 80, pose: '눕기' });
+    b.mem.rel[1].like = like;
+    b.t = { ...b.t, 인정: like > 0 ? 0.6 : 0 };
+    const up = { a: '잇기', how: '얹음', x: 'p3', n: 1 },
+      hold = { a: '쉬기', n: 60, x: 'p3' };
+    W.set(a, { why: '걱정', v: 99, s: [up, { ...hold, n: 3 }, { a: '이동', xz: [-19, -5], r: 1 }, hold] });
+    W.set(b, { why: '걱정', v: 12, s: [up, { ...hold, n: 3 }, { a: '이동', xz: [1, -5], r: 1 }, hold] });
+    /* 놓은 뒤에 걱정이 되어 다시 붙드는 것은 그 사람의 새 판단이다. 놓는 때까지만 본다 */     for (let i = 0; i < 22 && (!i || b.bear || i < 6); i++) {
+      run(W, 1);
+    }
+    run(W, b.bear ? 0 : 2);
+    return { a, b, d };
+  };
+  const kind = scene(90),
+    cold = scene(-80);
+  ok.equal(kind.a.bear, 3);
+  ok.equal(kind.b.bear, 3, '따르는 사람은 계속 업고 있다');
+  ok.equal(cold.b.bear, 0);
+  ok.equal(cold.a.bear, 3, '남은 사람은 혼자 업는다');
+  ok.ok(Math.hypot(cold.a.x - cold.d.x, cold.a.z - cold.d.z) < 0.1);
+});
 test('깔린 것을 치울 때 보고만 있는 사람의 힘은 보태지지 않는다', () => {
   const same = (help) => {
     const W = stage(10, [1, 2, 3]),
@@ -132,8 +160,9 @@ test('셋이 들어도, 어느 쪽 끝을 쥐어도 들보의 길이는 그대�
       q.at = 's:널터';
       W.set(q, { why: '심심', v: 12, s: [wait(1), grip, wait(6 - i), { a: '이동', xz: E1, r: 1 }, wait(40)] });
     });
-    run(W, 20, () => Q[0].grip?.moved);
+    run(W, 25, () => Q.every((q) => q.grip?.moved && q.grip === Q[0].grip));
     const L = Q[0].grip;
+    ok.equal(Object.keys(L?.by ?? {}).length, who.length, `${who}: 정말로 다 함께 들고 있다`);
     for (let i = 0; i < 5 && L; i++) {
       run(W, 1);
       ok.ok(Math.abs(Math.hypot(L.a[0] - L.b[0], L.a[2] - L.b[2]) - 2 * half) < 0.02, `${who} ${JSON.stringify([L.a, L.b])}`);

@@ -286,13 +286,16 @@ export const Flow = {
           to: f.ref,
           k: f.k,
           at: f.ref,
-          seen: this.p.filter((q) => q && !q.sleep && q.home === f.ref).map((q) => q.id),
+          /* 집에 있거나 집이 보이는 데 있던 사람만 안다 */ seen: this.p
+            .filter((q) => q && !q.sleep && !q.away && !q.dead && (this.nook(q) === f.ref || this.sees3(q, HOMES[f.ref].x, HOMES[f.ref].z)))
+            .map((q) => q.id),
           t: this.t,
           i: this.base + this.log.length,
         };
         this.log.push(e);
         for (const q of e.seen) {
           M.remember(this.p[q], e, this.t);
+          if (this.p[q].home !== f.ref) continue;
           this.p[q].g.심심 = Math.max(0, this.p[q].g.심심 - 15);
           if (this.p[q].mem.irk) delete this.p[q].mem.irk['~' + f.ref];
         }
@@ -440,10 +443,11 @@ export const Flow = {
     const S = this.sea,
       N = me.mem.flood?.[me.home];
     if (!N?.out) return false;
-    if (this.run && (!s.on || s.bank)) {
+    if (this.run && (s.bank ?? !s.on)) {
       const r = this.dams(me, s, N);
       if (r === 1) return this.sees2(me, s, N);
-      if (r) return r === 2 ? true : undefined;
+      if (r === 2) s.bank = s.on = 0; /* 물가에는 까닭이 없다. 물이 온 쪽을 거슬러 본다 */
+      else if (r) return;
     }
     if (!s.on) {
       s.on = 1;
@@ -511,9 +515,9 @@ export const Flow = {
       N.traced = this.t;
       this.moved(me, { to: me.home, trace: 1 });
     } else {
-      const c = Object.keys(this.run.fill).find((c) => this.sees3(me, ...midAt(+c), 81));
-      if (c !== undefined) {
-        s.dam = midAt(+c)[1];
+      /* 몇 칸 떨어진 흙은 막은 것이 아니다. 잠정 */ const F = Object.keys(this.run.fill).filter((c) => this.sees3(me, ...midAt(+c), 81));
+      if (F.length > 3) {
+        s.dam = midAt(+F[F.length >> 1])[1];
         return 1;
       }
       /* 한 번에 여섯 걸음씩. 물길이 끝나도록 없으면 다른 까닭이다 */ s.dam += 6 * (this.levelAt(h.z + 6) <= this.levelAt(h.z - 6) ? 1 : -1);

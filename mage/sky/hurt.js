@@ -369,7 +369,7 @@ export const Hurt = {
   // 업은 사람을 데려다줄 마음이 끊겼으면 그 자리에 내려놓는다. 업힌 채로 남지 않는다
   bearing(me) {
     const id = 'p' + me.bear;
-    if (me.goal?.who === me.bear || me.plan.some((k) => k.x === id)) return;
+    if (me.goal?.who === me.bear || me.goal?.x === id || me.plan.some((k) => k.x === id)) return;
     const q = this.p[me.bear];
     if (!this.unhands(me)) return;
     q.x = me.x;

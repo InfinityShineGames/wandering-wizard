@@ -1463,7 +1463,7 @@ export const Span = {
       if (bad.how === '묶은 데') C.nolash = 1;
       else if (bad.how === '떠내려감') C.turns = Math.max(style(q).turns, (bad.q.ties ?? 1) + 1);
       else lesson(q, bad.how, { deep: bad.q.deep, turns: bad.q.ties, tilt: f.tilt });
-      /* 곁에 함께 있던 사람도 알겠거니 한다 */ for (const o of seen) if (o !== q && this.open(q, o)) for (const key in C) if (C[key] && C[key] !== C0[key]) (q.mem.told ??= {})[o.id + key] = C[key];
+      /* 곁에 함께 있던 사람도 알겠거니 한다 */ for (const o of seen) if (o !== q && this.open(q, o)) for (const key in C) if (C[key] && (C[key] !== C0[key] || (key === 'nolash' && bad.how === '묶은 데'))) (q.mem.told ??= {})[o.id + key] = C[key];
       irk(q, f.k[0] === 'c' ? `c:${sideOf(q.x, q.z)}:${f.z}` : f.k, 1.2, this.t, 0);
     }
     for (const q of fallen) this.plunge(q, f.k, bad.how);

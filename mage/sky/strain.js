@@ -137,7 +137,10 @@ export function strain(P, env) {
   };
   // 얹힌 것부터 받치는 것 차례로 짐을 넘긴다. 겹쳐 묶은 둘은 한 막대이니, 둘 가운데 어느 쪽에 얹힌 것도 먼저 넘긴 뒤에 함께 따진다. 적힌 차례는 묻지 않는다
   const above = P.map(() => []),
-    mate = (i) => (P[i].lash !== undefined && P[P[i].lash] && !P[P[i].lash].gone ? P[i].lash : -1),
+    /* 서로를 가리키는 둘만 한 막대다. 셋째는 제 받침으로 선다 */ mate = (i) => {
+      const m = P[i].lash;
+      return m !== undefined && P[m] && !P[m].gone && P[m].lash === i ? m : -1;
+    },
     Q = [],
     seen = new Set(),
     lay = (i) => {
@@ -181,7 +184,7 @@ export function strain(P, env) {
       continue;
     }
     // 겹쳐 묶은 둘은 한 막대처럼 휘고, 겹친 데가 벌어진다
-    const k2 = o.lash !== undefined && P[o.lash] && !P[o.lash].gone ? P[o.lash] : null,
+    const k2 = P[mate(i)] ?? null,
       S = [];
     const foot = (c, j) => {
       const sup = c.rests.filter((r) => r >= 0).map((r) => ({ to: r, ...meet(c, P[r]) })),

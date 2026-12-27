@@ -262,7 +262,7 @@ export const practise = (me, k, h) => {
 };
 export const GARB = Object.keys(X).filter((x) => X[x].dress);
 // ---- 살림: 우리 집에 이것이 하나 더 있으면 얼마나 좋은가
-const best = (me, p) => Math.max(...crew(me).map((q) => (together(me.id, q) ? (PEOPLE[q].sk[p] ?? 0) : me.mem.who?.[q]?.does?.[p] ? 0.6 : 0)), 0.25);
+const best = (me, p) => Math.max(...crew(me).map((q) => (q === me.id ? (me.sk[p] ?? 0) : (me.mem.deft?.[q]?.[p] ?? (me.mem.who?.[q]?.does?.[p] ? 0.6 : 0)))), 0.25);
 // 이것을 드는 일에 우리 집에서 가장 익숙한 손. many 한 번에 많이 나오는 것을 만드는 일인가
 const hand = (me, x, many) =>
   Math.max(
@@ -533,7 +533,9 @@ export const handsOf = (me, c) => ({
       c.near
         .filter((o) => !o.child && !o.sleep && !o.sick && !o.busy && o.id !== q.id && (kin(q.id, o.id) || rel(q, o.id).like > 35))
         .sort((a, b) => (kin(q.id, b.id) ? 40 : 0) + rel(q, b.id).like - (kin(q.id, a.id) ? 40 : 0) - rel(q, a.id).like)[0]?.id ??
-      PEOPLE.findIndex((o, i) => o && i !== q.id && o.home === PEOPLE[q.id].home && o.age > 15);
+      /* 곁에 없으면 집의 어른 가운데 가장 가까운 사이. 죽은 줄 아는 사람은 부르지 않는다 */ crew(q)
+        .filter((o) => o !== q.id && PEOPLE[o].age > 15 && !q.mem.gone?.[o] && !(q.mem.nogo?.[o] > c.t - wait4(q, o)))
+        .sort((a, b) => rel(q, b).like - rel(q, a).like || (q.mem.seen[b]?.t ?? 0) - (q.mem.seen[a]?.t ?? 0))[0];
     return near > 0 && !(q.mem.nogo?.[near] > c.t - wait4(q, near)) ? near : null;
   },
   craft: (q, x, c2, v) => {
@@ -1066,9 +1068,10 @@ export function consider(me, c) {
     if (youth(me.id) > 0 && !c.wet) {
       const f = c.near.filter((q) => youth(q.id) > 0 && q.id !== me.id && !q.sleep && !q.sick);
       if (f.length)
-        add('심심', (bore + 6) * youth(me.id) * (0.4 + 0.6 * youth(f[0].id)) + rel(me, f[0].id).like * 0.05, tag(f[c.pick(f.length)].id), {
-          key: '놀이',
-        });
+        for (const q of f)
+          add('심심', (bore + 6) * youth(me.id) * (0.4 + 0.6 * youth(q.id)) + rel(me, q.id).like * 0.05, tag(q.id), {
+            key: '놀이',
+          });
       else
         for (const q of KIDS)
           if (q !== me.id && face(me, q)) {
@@ -1826,7 +1829,9 @@ export function suspect(me, x, t) {
       b = Q;
     }
   }
-  const h = me.mem.ev.find((k) => k.e.sly && k.e.own === me.home && k.e.w && k.e.w !== me.id && t - k.t < 2880);
+  /* 바로 그것을 가져가는 것을 보았으면 안다. 다른 것을 가져간 일은 의심만 키운다 */ const h = me.mem.ev.find(
+    (k) => k.e.sly && k.e.x === x && k.e.own === me.home && k.e.w && k.e.w !== me.id && t - k.t < 2880,
+  );
   return h ? { w: h.e.w, sure: true } : b ? { w: b, sure: false } : null;
 }
 // 깨뜨린 사람이 스스로 말했다. 엉뚱한 사람을 나무랐다면 그 사람에게 갚을 말이 생긴다
@@ -1908,10 +1913,12 @@ export function mourn(me, w, t) {
 // 죽은 줄 알았던 사람이 눈앞에 있다
 export function found(me, w) {
   delete me.mem.gone[w];
-  if (me.lost === PEOPLE[w].name) {
-    me.lost = undefined;
-    me.grief = 0;
-  }
+  /* 그 사람 몫의 슬픔만 걷힌다. 아직 잃은 줄 아는 사람은 그대로 그립다 */ const L = Object.keys(me.mem.gone)
+    .map(Number)
+    .filter((q) => rel(me, q).like > 40)
+    .sort((a, b) => rel(me, b).like - rel(me, a).like);
+  if (rel(me, w).like > 40) me.grief = L.length ? Math.max(0, me.grief - rel(me, w).like * 0.8) : 0;
+  if (me.lost === PEOPLE[w].name) me.lost = L.length ? PEOPLE[L[0]].name : undefined;
 }
 // ---- 곧바로 하는 것
 export const onRain0 = (me, c) => {
