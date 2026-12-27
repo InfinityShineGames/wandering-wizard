@@ -20,12 +20,14 @@ export const firmness = (m, wet = 0, hot = 20) => {
 export const carries = (c, S) => (c.w / (c.w + ARM)) * (c.run ? 1 : Math.min(1, S / (4 * c.w)));
 // 1분 동안 닿는 것이 하는 일(J)
 export const labor = (c, act) => 60 * POWER * act.S * act.size * carries(c, act.S);
+// 한 번 닿을 때의 세기(J). down 은 아래로 향한 몫이다. 사람이 맞을 때도 같은 세기다
+export const impact = (c, act, down = 0) => (SWING * act.S * carries(c, act.S) + (c.run ? 0 : c.w * G * FALL * down)) * act.size;
 // 그 일 가운데 재료를 바꾸는 데 쓰이는 몫
 export function gives(r, c, act, on, by) {
   const [dx, dy, dz] = act.dir,
     l = sqrt(dx * dx + dy * dy + dz * dz) || 1,
     down = Math.max(0, -dy / l),
-    /* 한 번 닿을 때의 세기 */ E = (SWING * act.S * carries(c, act.S) + (c.run ? 0 : c.w * G * FALL * down)) * act.size,
+    E = impact(c, act, down),
     Y = firmness(on.mat, on.wet, on.hot),
     A = c.wd * (c.th + WEDGE);
   // 한 번에 deep 만큼은 들어가거나 눌려야 남는다. 모자라면 튕긴다

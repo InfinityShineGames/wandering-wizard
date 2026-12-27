@@ -1258,13 +1258,22 @@ const arms = (me, w, at0, c) => {
       n = m + far * 2 + (x ? X[x].w * 0.5 : 0);
     if (!b || n < b.n) b = { x, src, m, far, n };
   }
-  return b && { ...b, d: K.d, z: K.z };
+  if (!b) return null;
+  /* 지치면 온 힘을 주지 못한다. 부지런한 사람은 더 버틴다. 잠정 */ const z =
+    K.z * clamp(1 - ((me.g.피로 - 45) / 100) * (1.3 - 0.7 * me.t.부지런), 0.4, 1);
+  return { ...b, m: b.m / z, d: K.d, z: Math.round(z * 100) / 100 };
 };
 // 곁에서 일하는 사람을 거든다. 같은 데에 같은 쪽으로 힘을 준다. 마땅한 것이 손에 없으면 붙들어 준다
 const lend = (me, q) => {
   const k = q.work,
     b = { ref: k.ref, at: k.spot, i: k.i };
-  if (k.a === '힘') return [{ a: k.a, with: k.tool && held(me, k.tool) >= 1 ? k.tool : null, on: k.on, dir: k.dir, size: k.size, aid: q.id, b }];
+  if (k.a === '힘') {
+    const x = k.tool,
+      s = (y) => ({ a: k.a, with: y, on: k.on, dir: k.dir, size: k.size, aid: q.id, b });
+    if (!x || held(me, x) >= 1) return [s(x ?? null)];
+    const id = P_(me.id);
+    return me.at === k.ref && bel(me, k.ref, x) >= 1 && X[x].w <= strong(me) * 0.6 ? [mv(x, 1, k.ref, id), s(x), mv(x, 1, id, k.ref)] : [s(null)];
+  }
   if (k.a === '잇기') return [{ a: k.a, how: k.how, x: k.x, aid: q.id, b }];
   return [{ a: k.a, by: k.by, with: q.id, b }];
 };
@@ -1297,6 +1306,7 @@ export const spark = (me, c, at0, b, x, from = me.at) => {
   return { more: 1, pre: [], s: [{ a: '힘', with: x, on: x, dir: [0, 0, 1], size: 1, hot: 1, b }], m: 14 };
 };
 // 그 성질이 듣는 자리들: 그 물건이 있는 곳, 불이 넉넉히 센 곳, 받칠 것이 단단하고 판판한 곳, 걸쳐 말릴 데, 어디서나 되면 드는 것이 있는 곳
+const BEARS = new Map();
 function sites(me, w, c) {
   const r = w.r,
     home = me.home,
@@ -1337,9 +1347,15 @@ function sites(me, w, c) {
         size: 1,
         S: 12,
       },
-      q = (L) => works(w.push, a, { L, hot: w.push.hot?.[0] ?? 20, wet: 0 }),
-      soil = q([]),
-      V = by((s) => P[s] || s === home).map((s) => [s, wide(s) ? q(beside0(s)) : 0]),
+      q = (s) => {
+        /* 아는 자리의 받침은 바뀌지 않는다. 한 번 셈한 것을 쓴다 */ let M = BEARS.get(w.push);
+        if (!M) BEARS.set(w.push, (M = new Map()));
+        let v = M.get(s);
+        if (v === undefined) M.set(s, (v = works(w.push, a, { L: s ? beside0(s) : [], hot: w.push.hot?.[0] ?? 20, wet: 0 })));
+        return v;
+      },
+      soil = q(''),
+      V = by((s) => P[s] || s === home).map((s) => [s, wide(s) ? q(s) : 0]),
       top = Math.max(soil, ...V.map((o) => o[1])),
       /* 드는 것과 쥘 것이 있는 데에서 가까운 곳부터 */ T = prized(me, called(w.push)),
       y = Object.keys(w.need)[0],
