@@ -89,6 +89,7 @@ export const make = (known) => {
         think = 1;
         by.push('again');
       }
+      /* 눈앞에서 붙거나 꺼지거나 커진 불은 하던 일과 상관없이 돌아보게 한다 */ if (v.happened.some((h) => h.lit !== undefined && h.lit !== h.was)) turn = 1;
       if (lips) m.why = { ...m.why, lips: 1 };
       if (slept) m.woke = 1;
       const done = !m.doing || !v.self.act,
