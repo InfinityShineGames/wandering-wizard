@@ -97,7 +97,7 @@ export const make = (read, submit, truth, known) => {
       b = from.driven(N.B[0], wind),
       p = [...b.p],
       q = [...b.q];
-    const r = flow({ ...N, sec: 0.6 });
+    /* 떨어짐의 법칙이 보는 만큼과 같은 1초. 다르면 하나는 멎었다 하고 하나는 아니라 하여 끝없이 되풀이한다 */ const r = flow({ ...N, sec: 1 });
     return !r.quiet || Math.abs(b.p[0] - p[0]) + Math.abs(b.p[1] - p[1]) + Math.abs(b.p[2] - p[2]) > 0.03 || Math.abs(b.q[0] - q[0]) + Math.abs(b.q[1] - q[1]) + Math.abs(b.q[2] - q[2]) > 0.03;
   };
   const tell = (k, p, what, loud) => submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, ...what }, loud }]], k);

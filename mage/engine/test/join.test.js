@@ -171,3 +171,13 @@ test('버그 8: 겉에 보이는 것만 온다. 몇 번 감겼는지는 오고 �
   ok.equal(JSON.stringify(see(0.9, 0.4)), JSON.stringify(a));
   ok.ok(!JSON.stringify(a).includes('firm'));
 });
+test('낮은 턱에 모서리만 걸친 것은 한 번 미끄러져 내려앉고 끝난다. 놓였다 떨어졌다를 되풀이하지 않는다', () => {
+  for (const over of [0.002, 0.004, 0.01, 0.03]) {
+    const w = world([man(1, [3, 0, 3])], [{ kind: '굽', at: { p: [0, 0, 0] } }, { kind: '빵', at: { p: [0.33 - over, 0.0525, 0.1], q: [0, 0.2298, 0, 0.9732] } }], {}, { more: { ...more, kinds: { ...more.kinds, 굽: { mat: '나무', parts: [{ block: [0, 0.026, 0], h: [0.25, 0.026, 0.25] }] } } } });
+    move(w, '빵', [0.33 - over, 0.0521, 0.1]);
+    w.run(8);
+    w.own.ledger.do.take();
+    w.run(20);
+    ok.ok(quiet(w) && !w.own.ledger.do.take().some((l) => l.why === 'fall'), over + ' ' + JSON.stringify(one(w, '빵').at));
+  }
+});

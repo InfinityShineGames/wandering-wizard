@@ -10,6 +10,7 @@ export const needs = {
 };
 // 땅 끝 아래로 이만큼 내려가면 세계에서 떠난 것이다(m). 잠정
 const GONE = 25,
+  LIFT = 0.02,
   /* 이보다 덜 움직였고 덜 돌았으면 그 자리에 도로 앉은 것이다(m) */ SAME = 0.004;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, ground, joins, from } = read;
@@ -56,7 +57,7 @@ export const make = (read, submit, truth, known) => {
         let p = d < SAME * 2 && Math.abs(q[1] - things.at(k, t).q[1]) + Math.abs(q[0] - things.at(k, t).q[0]) + Math.abs(q[2] - things.at(k, t).q[2]) < 0.004 ? [p0[0], w.p[1], p0[2]] : w.p.map((v) => Math.round(v * 1e5) / 1e5);
         const Q = p[0] === p0[0] && p[2] === p0[2] ? things.at(k, t).q : q;
         /* 공으로 굴린 것을 제 모양으로 앉힌다: 닿는 데까지 내리거나 묻힌 만큼 올린다 */ const h = from.gap(k, things.form(k).boxes.map((x) => lay(x, p, Q)), 0.06);
-        if (h !== null && Math.abs(h) < 0.06) p = [p[0], p[1] - h, p[2]];
+        /* 올리는 것은 공으로 굴린 어긋남만큼만. 더 올리면 스치며 내려앉은 것을 그 옆의 것 위로 도로 올려놓아 끝없이 떨어진다 */ if (h !== null && h < 0.06 && h > -LIFT) p = [p[0], p[1] - h, p[2]];
         ops.push(['things.move', k, o.n, o.at, from.seat(k, p, Q)]);
       } else ops.push(['things.move', k, o.n, o.at, { way: [p0, w.p], from: t - 1, v: dist(p0, w.p), end: t + 1, q, falls: 1, go: { v: b.v.map(tidy), w: b.w.map(tidy), ...(at(k).wind ? { wind: 1 } : {}), ...(at(k).root && !b.done ? { sunk: 1, root: at(k).root } : {}) } }]);
       if (hit[i] > 0.02 || (r.quiet && fell > 0.02)) ops.push(noise(k, w.p, kin[i], Math.max(fell, hit[i] / (kin[i] * 9.8))));
