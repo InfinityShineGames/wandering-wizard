@@ -227,7 +227,7 @@ export const make = ({ known, truth }) => {
   // 무엇이 얹히거나 담기거나 이어져 있으면 합치지 않는다: 그것들이 이 번호를 가리키고 있다
   const alike = (a, b) => a === b || canon(a) === canon(b);
   const join = (th, tied) => {
-    const h = th.at.in ?? th.at.gut ?? (th.at.hand?.length === 1 ? th.at.hand[0] : undefined);
+    const h = th.at.in ?? th.at.gut ?? th.at.twig ?? (th.at.hand?.length === 1 ? th.at.hand[0] : undefined);
     if (h === undefined || tied?.(th.k) || KEPT.has(th.k)) return put(th), th.k;
     const f = formOf(th);
     for (const k of KEPT.get(h) ?? []) {
@@ -349,7 +349,7 @@ export const make = ({ known, truth }) => {
     load: (k) => {
       let n = kg(k);
       for (const i of kept(k)) n += read.load(i.k) / (i.at.hand?.length || 1);
-      return n;
+      /* 더한 차례(번호)가 끝자리에 새지 않게 */ return Math.round(n * 1e9) / 1e9;
     },
     total: () => {
       let n = 0;

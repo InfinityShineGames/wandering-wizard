@@ -16,7 +16,7 @@ export const make = (read, submit, truth) => {
       for (const b of bodies.all()) {
         if (!b.alive) continue;
         const eaten = { hunger: 0, thirst: 0, full: 0 };
-        /* 몸속의 것이 삭으며 기운이 된다. 1kg이 네 시간쯤, 물은 한 시간. 잠정 */ const gut = things.gut(b.k).map((o) => {
+        /* 몸속의 것이 삭으며 기운이 된다. 1kg이 네 시간쯤, 물은 한 시간. 잠정 */ const gut = things.gut(b.k).filter((o) => truth.kinds[o.kind]?.eat).map((o) => {
           const K = truth.kinds[o.kind]?.eat ?? {},
             each = things.kg(o.k) / o.n,
             n = Math.min(o.n, ((K.L && !K.kcal ? 0.0167 : 0.0042) * m) / each);
@@ -50,7 +50,7 @@ export const make = (read, submit, truth) => {
         };
         for (const n in d) d[n] = cl(d[n] * m, -g[n], 100 - g[n]);
         ops.push(['bodies.need', b.k, d]);
-        if (wet > 0) ops.push(['things.turn', b.k, { wet: -Math.min(wet, 0.0022 * m) }]);
+        if (wet > 0) ops.push(['things.turn', b.k, { wet: -Math.min(wet, 0.0022 * m) }, truth.why.dry]);
         const ill = (g.hunger > 93 ? 0.03 : 0) + (g.thirst > 93 ? 0.05 : 0) + (g.sleepy > 98 ? 0.08 : 0),
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - 0.6 * press(g.thirst) - 0.45 * press(g.hunger) - 0.3 * press(g.cold)) : 0;
         if (ill || mend) ops.push(['bodies.ail', b.k, (ill - mend) * m]);

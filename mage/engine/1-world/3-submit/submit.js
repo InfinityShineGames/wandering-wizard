@@ -95,7 +95,10 @@ export const make = (own, { strict = true } = {}) => {
         if (strict && Math.abs(R.total() - b + kg) > 1e-6) throw new Error(`${kg}kg을 없앴는데 ${R.total() - b}kg이 달라졌다`);
         if (how) count(how, -kg);
       } else if (own[m].fresh?.includes(g)) made[i] = own[m].do[g](a[0], fresh(by));
-      else if (f === 'things.turn') count(a[2], own.things.do.turn(a[0], a[1]));
+      else if (f === 'things.turn') {
+        /* 까닭이 없으면 앞뒤 무게가 같아야 한다: 그 물은 같은 제출의 다른 줄에서 온 것이다 */ const d = own.things.do.turn(a[0], a[1]);
+        if (a[2]) count(a[2], d);
+      }
       else {
         own[m].do[g](...a);
         if (f === 'things.shape') MOVES.push({ k: a[0], from: R.of(a[0]).at });

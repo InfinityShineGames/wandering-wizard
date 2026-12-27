@@ -1,5 +1,5 @@
 // 쥐기. 손이 저 점의 저렇게 생긴 것에 닿으면 그것이 손에 있다. 없으면 빈손으로 닫힌다
-export const needs = { read: ['things.of', 'things.held', 'things.load', 'things.form', 'bodies.of', 'from.find'], submit: ['things.grip', 'bodies.feel'] };
+export const needs = { read: ['things.of', 'things.held', 'things.load', 'things.form', 'bodies.of', 'from.find', 'from.turns'], submit: ['things.grip', 'bodies.feel'] };
 // 손 하나가 감싸는 부피(m³) · 한 손으로 드는 무게(kg) · 두 손이 필요한 크기(m). 잠정
 const FIST = 0.009,
   ONE = 9,
@@ -19,6 +19,7 @@ export const make = (read, submit) => {
   };
   // 이 손들이 이것을 몇이나 더 쥘 수 있나
   const room = (who, k) => {
+    /* 줄기에 붙은 낟알과 물속의 물고기는 집어서는 안 온다. 베거나 그물로 훑어야 떨어진다 */ if (from.turns.clings(k)) return 0;
     /* 저를 받치는 것을 당기면 저도 함께 눌린다. 제 몸을 제가 들 수는 없다 */ if (under(who).includes(k)) return 0;
     const H = things.held(who).filter((o) => o.k !== k),
       free = 2 - H.reduce((s, o) => s + hands(o.k, o.n), 0),

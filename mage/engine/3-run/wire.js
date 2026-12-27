@@ -23,6 +23,8 @@ import { make as seeOf } from '../1-world/2-from/see.js';
 // 힘과 이어짐:
 // 물과 불:
 // 만들기와 자람:
+import { make as growth } from '../1-world/1-own/growth.js';
+import { make as turnsOf } from '../1-world/2-from/turns.js';
 // 병과 짐승:
 const pick = (from, names, who) => {
   const o = {};
@@ -49,6 +51,7 @@ export const wire = (land, { seed, strict }) => {
       // 힘과 이어짐:
       // 물과 불:
       // 만들기와 자람:
+      growth: growth(),
       // 병과 짐승:
     },
     { truth, known } = land,
@@ -91,6 +94,7 @@ export const wire = (land, { seed, strict }) => {
       // 힘과 이어짐:
       // 물과 불:
       // 만들기와 자람:
+      turns: turnsOf({ things: T, bodies: own.bodies.read, truth, known }),
       // 병과 짐승:
     },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };

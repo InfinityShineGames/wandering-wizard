@@ -10,6 +10,7 @@ import * as eyes from './sense/eyes.js';
 // 힘과 이어짐:
 // 물과 불:
 // 만들기와 자람:
+import * as plants from './sense/plants.js';
 // 병과 짐승:
 const PARTS = [
     self,
@@ -20,6 +21,7 @@ const PARTS = [
     // 힘과 이어짐:
     // 물과 불:
     // 만들기와 자람:
+    plants,
     // 병과 짐승:
   ],
   EMPTY = { floor: [], things: [], people: [], beasts: [], plants: [], land: [], gate: null };
