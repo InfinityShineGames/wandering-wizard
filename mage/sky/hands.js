@@ -364,7 +364,7 @@ export const Hands = {
       }
     }
     const [x, z] = b ?? s.xz ?? [me.x + 0.6, me.z];
-    me.bear = 0;
+    /* 눕히면 함께 업었던 사람의 손도 빈다 */ for (const o of this.p) if (o?.bear === q.id) o.bear = 0;
     q.carried = 0;
     q.x = x;
     q.z = z;
@@ -417,10 +417,7 @@ export const Hands = {
       this.stow(q, x, k);
     }
     const eat = M.given(q, x, k);
-    if (eat && !q.wait) {
-      q.plan = [...eat, ...q.plan.filter((v) => v.a !== '삼키기')];
-      q.why = '허기';
-    }
+    /* 받은 것을 지금 먹을지는 하던 일과 견줘 그 사람이 정한다 */ if (eat && !q.wait) q.think = 1;
     return e;
   },
   // 남의 입에 넣어 준다. 받은 사람이 삼킨다

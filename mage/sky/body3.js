@@ -643,7 +643,7 @@ export const Body3 = {
       (me.mem.toodeep ??= {})[q.id] = this.t;
       return false;
     }
-    const near = this.p.filter((o) => o && o !== me && o !== q && !o.sleep && !o.down && d2w(o, q) < 9 && this.footY(o) > this.footY(q) + 0.5),
+    const near = this.p.filter((o) => o && o !== me && o !== q && !o.sleep && !o.down && this.sameDeed(o, s) && d2w(o, q) < 9 && this.footY(o) > this.footY(q) + 0.5),
       pull = (M.strong(me) + near.reduce((n, o) => n + M.strong(o), 0)) * 5.7 * (q.down ? 1 : 1.8);
     if (pull < this.heft(q)) return false;
     s.hw = (s.hw ?? 0) + 1;
@@ -655,7 +655,7 @@ export const Body3 = {
     q.stuck = 0;
     q.path = null;
     this.emit({ w: me.id, a: '몸', s: '끌어올림', of: q.id, d: [['p' + q.id, '몸', Math.round(16 + deep * 6)]] });
-    for (const o of this.p) if (o?.mem.seen[q.id]) o.mem.seen[q.id].stuck = 0;
+    for (const o of this.p) if (o?.mem.seen[q.id] && (o === me || o === q || (!o.sleep && !o.away && this.sees3(o, q.x, q.z)))) o.mem.seen[q.id].stuck = 0;
     return q.down ? true : true;
   },
   // 높은 데로 오른다. 짚고 오를 만한 데를 밟고 올라서고, 그 위가 버티지 못하면 사람째 꺼진다

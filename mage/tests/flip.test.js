@@ -44,6 +44,59 @@ test('함께 든 것은 힘을 더한 쪽으로 간다. 센 사람을 바꾸면 
     ok.ok(B.dx > 0.25, `${ids} 동쪽이 센데 ${B.dx}`);
   }
 });
+test('약한 둘이 뜻을 모으면 센 하나를 끌고 간다. 가장 센 사람의 길로 가는 것이 아니다', () => {
+  const W = stage(10, [1, 2, 3]),
+    age = [30, 72, 71],
+    to = [W1, E1, E1],
+    Q = [1, 2, 3].map((id, i) => at(W, id, -9.8 + 1.2 * i, -5));
+  W.put('s:널터', x, [{ n: 1, made: [], day: W.t, P: [[-8.6, 0.08, -5.6, 1, 0]] }]);
+  Q.forEach((q, i) => {
+    q.at = 's:널터';
+    q.age = age[i];
+    W.set(q, { why: '심심', v: 40, s: [wait(1), grip, wait(6 - i), { a: '이동', xz: to[i], r: 1 }, wait(40)] });
+  });
+  ok.ok(M.strong(Q[0]) > M.strong(Q[1]) && M.strong(Q[1]) + M.strong(Q[2]) > M.strong(Q[0]) * 1.1, `${Q.map(M.strong)}`);
+  run(W, 30, () => Q.every((q) => q.path));
+  const L = Q[0].grip,
+    c0 = (L.a[0] + L.b[0]) / 2;
+  run(W, 4);
+  ok.ok((L.a[0] + L.b[0]) / 2 > c0 + 0.1, `${c0} ${(L.a[0] + L.b[0]) / 2}`);
+});
+test('둘이 업은 사람: 하나가 그만두면 남은 사람이 마저 업거나 함께 내려놓는다. 빈 몸으로 업은 줄 알고 걷지 않는다', () => {
+  for (const age of [30, 12]) {
+    const W = stage(10, [1, 2, 3]),
+      a = at(W, 1, -9, -5),
+      b = at(W, 2, -8.6, -5.6),
+      d = at(W, 3, -8.4, -5);
+    b.age = age;
+    Object.assign(d, { down: true, sick: 80, pose: '눕기' });
+    const up = { a: '잇기', how: '얹음', x: 'p3', n: 1 },
+      hold = { a: '쉬기', n: 60, x: 'p3' };
+    W.set(a, { why: '걱정', s: [up, wait(3), { a: '쉬기', n: 60 }] });
+    W.set(b, { why: '걱정', s: [up, { ...hold, n: 8 }, { a: '이동', xz: [-2, -9], r: 1 }, hold] });
+    run(W, 5);
+    W.set(a, { why: '쉼', s: [wait(60)] });
+    for (let i = 0; i < 15; i++) {
+      run(W, 1);
+      const far = Math.hypot(b.x - d.x, b.z - d.z);
+      ok.ok(!b.bear || (d.carried === 2 && far < 0.1), `나이 ${age} ${i}분: 업은 줄 아는데 ${far}`);
+      ok.ok(!d.carried || W.p[d.carried].bear === 3, `${d.carried}`);
+    }
+  }
+});
+test('깔린 것을 치울 때 보고만 있는 사람의 힘은 보태지지 않는다', () => {
+  const same = (help) => {
+    const W = stage(10, [1, 2, 3]),
+      a = at(W, 1, -9, -5),
+      b = at(W, 2, -8, -5.5),
+      s = { a: '잇기', how: '얹음', x: 'p3', n: 1 };
+    a.plan = [s];
+    b.plan = [help ? { ...s } : wait(9)];
+    return W.sameDeed(b, s);
+  };
+  ok.equal(same(1), true);
+  ok.equal(same(0), false);
+});
 test('뜻이 같으면 함께 가고 묻지 않는다. 뜻이 다르면 묻고, 좋아하면 따라가고 싫으면 놓는다', () => {
   const same = pull([1, 2], [E1, E1], [30, 30]);
   ok.ok(same.dx > 1.5, `${same.dx}`);

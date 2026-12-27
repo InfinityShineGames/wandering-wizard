@@ -397,7 +397,7 @@ export const Doing = {
     /* 대답을 기다리는 동안(분). 잠정 */ if (K.to === undefined && this.t - K.asked < 4) return false;
     const v = aids(me, g.w, M.handsOf(me, this.view(me)));
     if (v > (me.val ?? 0)) {
-      this.set(me, { why: '정', v, whom: g.w, goal: { with: g.w, x, from: me.at, got: 1, t0: this.t }, s: [{ a: '쉬기', n: 2 }] });
+      this.set(me, { why: '정', v, whom: g.w, goal: { with: g.w, x, from: me.at, got: 1, t0: this.t }, s: [{ a: '쉬기', n: 2, x }] });
       return true;
     }
     const b = me.bear;

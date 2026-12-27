@@ -135,7 +135,24 @@ export function strain(P, env) {
     }
     return { R, T };
   };
-  for (let i = P.length - 1; i >= 0; i--) {
+  // 얹힌 것부터 받치는 것 차례로 짐을 넘긴다. 겹쳐 묶은 둘은 한 막대이니, 둘 가운데 어느 쪽에 얹힌 것도 먼저 넘긴 뒤에 함께 따진다. 적힌 차례는 묻지 않는다
+  const above = P.map(() => []),
+    mate = (i) => (P[i].lash !== undefined && P[P[i].lash] && !P[P[i].lash].gone ? P[i].lash : -1),
+    Q = [],
+    seen = new Set(),
+    lay = (i) => {
+      const m = mate(i),
+        h = Math.max(i, m);
+      if (seen.has(h)) return;
+      seen.add(h);
+      for (const j of [...above[i], ...(m >= 0 ? above[m] : [])].sort((a, b) => b - a)) if (j !== i && j !== m) lay(j);
+      Q.push(h);
+    };
+  P.forEach((o, i) => {
+    if (!o.gone) for (const r of o.rests) if (r >= 0) above[r].push(i);
+  });
+  for (let i = P.length - 1; i >= 0; i--) if (!P[i].gone) lay(i);
+  for (const i of Q) {
     const o = P[i];
     if (o.gone) continue;
     if (o.post) {

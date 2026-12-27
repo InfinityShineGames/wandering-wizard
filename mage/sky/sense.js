@@ -39,8 +39,7 @@ export const Sense = {
       q.fx = p[0] - q.x;
       q.fz = p[2] - q.z;
       if (call) {
-        q.plan = [];
-        q.pose = null;
+        q.think = 1;
       }
     }
   },

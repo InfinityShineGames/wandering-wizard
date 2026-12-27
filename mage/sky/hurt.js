@@ -1,7 +1,7 @@
 // 떨어진 것이 사람에게 닿을 때. 아는 것은 몸의 크기와, 부딪힌 세기(J)와, 얹힌 무게뿐이다. 집이 무너졌는지 단지가 떨어졌는지는 모른다
 // 다침 → 깔림 → 들어내기 → 업어 옮기기 → 낫거나 숨지기 → 묻기. 업고 돌보고 그리워하는 것은 앓는 사람에게 하던 것 그대로다
 import { bid } from './said.js';
-import { sit } from './limbs.js';
+import { sit, HOW } from './limbs.js';
 import { STUFF as X, WATER, HOMES, SPOTS, GROUND, PEOPLE } from './land.js';
 import { rot, makeBody } from './phys.js';
 import { cellAt, midAt, GRID } from './wet.js';
@@ -301,7 +301,7 @@ export const Hurt = {
         s.hurt = this.t;
         s.stuck = 1;
         if (!q.doing || q.doing.left > 10) {
-          if (!q.bear) q.plan = [];
+          q.think = 1; /* 가 볼지는 하던 일과 견줘 그 사람이 정한다 */
         }
       }
     }
@@ -315,7 +315,7 @@ export const Hurt = {
       return true;
     }
     const o = L[0],
-      H = this.p.filter((v) => v && !v.sleep && !v.down && !v.away && (v === me || sq(v.x - q.x) + sq(v.z - q.z) < 9) && this.open(v, q));
+      H = this.p.filter((v) => v && !v.sleep && !v.down && !v.away && (v === me || (this.sameDeed(v, s) && sq(v.x - q.x) + sq(v.z - q.z) < 9)) && this.open(v, q)); /* 보고만 있는 사람의 힘은 보태지지 않는다 */
     if (X[o.x].w * 0.5 > HEAVE * H.reduce((n, v) => n + M.strong(v), 0)) {
       if ((s.w8 = (s.w8 ?? 0) + 1) > 60) return false;
       if (s.w8 % 12 === 1) {
@@ -344,13 +344,30 @@ export const Hurt = {
       if (me.sick >= 100) this.die(me, null, (me.wound.머리 ?? 0) > (me.wound.몸 ?? 0) ? '머리' : '몸');
     }
   },
+  // 지금 같은 것에 같은 짓을 하고 있나. 손을 대고 있는 사람만 힘이 된다
+  sameDeed(q, s) {
+    const k = q.plan[0];
+    return !!k && k.a === s.a && k.x === s.x && !q.path;
+  },
+  // 업은 사람에게서 손을 뗀다. 함께 업은 사람이 혼자 들 수 있으면 그 사람이 마저 업고, 아니면 그 자리에 내려진다. 내려졌으면 참
+  unhands(me) {
+    const q = this.p[me.bear],
+      L = this.p.filter((o) => o && o !== me && o.bear === q.id);
+    me.bear = 0;
+    if (L.length && L.reduce((n, o) => n + M.strong(o), 0) * HOW.얹음.bears >= this.mass(q)) {
+      if (q.carried === me.id) q.carried = L[0].id;
+      return false;
+    }
+    for (const o of L) o.bear = 0;
+    q.carried = 0;
+    return true;
+  },
   // 업은 사람을 데려다줄 마음이 끊겼으면 그 자리에 내려놓는다. 업힌 채로 남지 않는다
   bearing(me) {
     const id = 'p' + me.bear;
     if (me.goal?.who === me.bear || me.plan.some((k) => k.x === id)) return;
     const q = this.p[me.bear];
-    me.bear = 0;
-    q.carried = 0;
+    if (!this.unhands(me)) return;
     q.x = me.x;
     q.z = me.z;
     q.at = me.at;
@@ -366,10 +383,7 @@ export const Hurt = {
   die(me, x, part) {
     if (me.dead) return;
     this.stop(me);
-    if (me.bear) {
-      this.p[me.bear].carried = 0;
-      me.bear = 0;
-    }
+    if (me.bear) this.unhands(me);
     me.dead = this.t;
     me.down = true;
     me.sleep = 1;

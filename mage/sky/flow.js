@@ -1,6 +1,6 @@
 // 물과 사람 사이. 물이 방에 들고, 바닥의 것이 젖고, 사람이 퍼내고 파고 따라가 보고, 들고 가던 것을 쏟는다
 import { feels } from './said.js';
-import { WATER, HOMES, STUFF as X, BODY, SPOTS } from './land.js';
+import { WATER, HOMES, STUFF as X, BODY, SPOTS, GROUND } from './land.js';
 import { Pool, cellAt, midAt, GRID, ROOMS } from './wet.js';
 import { course, extend, entry, upstream, depthOf, runs, sideOf, yields } from './course.js';
 import { around } from './keep.js';
@@ -440,8 +440,11 @@ export const Flow = {
     const S = this.sea,
       N = me.mem.flood?.[me.home];
     if (!N?.out) return false;
-    if (this.run && !s.on && this.dams(me, s, N)) return;
-    if (s.dam) return this.sees2(me, s, N);
+    if (this.run && (!s.on || s.bank)) {
+      const r = this.dams(me, s, N);
+      if (r === 1) return this.sees2(me, s, N);
+      if (r) return r === 2 ? true : undefined;
+    }
     if (!s.on) {
       s.on = 1;
       let c0 = -1,
@@ -498,17 +501,26 @@ export const Flow = {
     if (0.25 + me.t.성미 + (me.t.말수 - 0.5) * 0.3 - me.t.겁 * 0.2 > 0.3) me.mem.say.push({ to: w, c: feels(me.id, -1, { ...e }), t: this.t });
     return true;
   },
-  // 방에 든 물이 개울이 넘친 것이고 아래쪽이 메워져 있으면, 물가를 따라 내려가 본다
+  // 방에 든 물이 개울이 넘친 것이면, 어디가 막혔는지는 모른 채 물가를 따라 내려가며 본다. 메운 데가 눈에 들어오면 거기까지다
   dams(me, s, N) {
-    const F = Object.keys(this.run.fill),
-      h = HOMES[me.home];
-    if (F.length < 4 || this.volume() < 0.6 || this.levelAt(h.z) < lift(h.x, h.z) - 0.35) return false;
-    const [x, z] = midAt(+F[F.length >> 1]);
+    const h = HOMES[me.home];
+    if (!s.bank) {
+      if (this.volume() < 0.6 || this.levelAt(h.z) < lift(h.x, h.z) - 0.35) return false;
+      s.bank = 1;
+      s.dam = h.z;
+      N.traced = this.t;
+      this.moved(me, { to: me.home, trace: 1 });
+    } else {
+      const c = Object.keys(this.run.fill).find((c) => this.sees3(me, ...midAt(+c), 81));
+      if (c !== undefined) {
+        s.dam = midAt(+c)[1];
+        return 1;
+      }
+      /* 한 번에 여섯 걸음씩. 물길이 끝나도록 없으면 다른 까닭이다 */ s.dam += 6 * (this.levelAt(h.z + 6) <= this.levelAt(h.z - 6) ? 1 : -1);
+      if (Math.abs(s.dam) > 18) return 2;
+    }
     s.on = 1;
-    s.dam = z;
-    N.traced = this.t;
-    this.moved(me, { to: me.home, trace: 1 });
-    this.head(me, null, this.stand(me, [x - 4.6, z]));
+    this.head(me, null, this.stand(me, [GROUND.STREAM.mid(s.dam) - 4.6, s.dam]));
     return true;
   },
   sees2(me, s, N) {

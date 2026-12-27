@@ -395,13 +395,16 @@ const dry = (E, h) => {
 // ---- 남이 바란 것: 그 사람이 쥐고 있는 동안 나도 쥐고 있는다
 const beside = (E, g) => {
   const { me, c } = E,
-    L = me.grip?.x === g.x ? me.grip : null;
+    L = me.grip?.x === g.x ? me.grip : null,
+    B = !!me.bear && 'p' + me.bear === g.x;
   return {
-    ok: () => g.got && !L,
-    first: () => (L ? [] : [{ ok: () => me.at === g.from, act: () => steps(go(g.from)) }]),
+    ok: () => g.got && !L && !B,
+    first: () => (L || B ? [] : [{ ok: () => me.at === g.from, act: () => steps(go(g.from)) }]),
     act: () => {
+      const hold = { s: [{ a: '쉬기', n: 2, x: g.x }] };
+      /* 함께 업은 사람이 손을 뗐으면 나도 내려놓는다 */ if (B) return c.near.some((q) => q.id === g.with && q.bears === g.x) ? hold : NO;
       if (!L) return c.t - g.t0 > 45 ? NO : { ...steps(take(g.x, 1, g.from)), x: g.x };
-      return L.by[g.with] === undefined && c.t - L.t > 30 ? NO : { s: [{ a: '쉬기', n: 2 }] };
+      return L.by[g.with] === undefined && c.t - L.t > 30 ? NO : hold;
     },
   };
 };

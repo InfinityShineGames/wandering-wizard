@@ -656,7 +656,7 @@ export class World {
             d: Math.sqrt(d),
             child: q.age < 14,
             sleep: !!q.sleep,
-            sick: q.sick > 45,
+            sick: !!m.ill && !(q.down && m.ill < 45),
             down: q.down,
             hungry: !!m.hun,
             dry: !!m.dry,
@@ -664,6 +664,7 @@ export class World {
             tired: !!m.tired,
             asks: this.begs(q),
             clad: q.clad ?? null,
+            bears: q.bear ? P_(q.bear) : null,
             eating: !!q.eating,
             doing: q.doing?.p,
             left: q.doing?.left ?? 0,
@@ -731,7 +732,7 @@ export class World {
       s.cold = q.mien?.cold ?? 0;
       s.sick = v.sick;
       s.down = v.down;
-      s.bad = v.sick || v.down ? Math.round(q.sick) : 0;
+      s.bad = q.mien?.ill ?? 0;
       if (s.said && t - s.said.t < 150) s[s.said.f] = Math.max(s[s.said.f] ?? 0, s.said.v);
       /* 말로 들은 형편은 겉으로 안 보여도 안다 */ s.stuck = q.stuck || q.pin ? 1 : 0;
       {
@@ -1467,6 +1468,7 @@ export class World {
       dry: g.목마름 > 62 ? Math.round(g.목마름 / 10) * 10 : 0,
       cold: g.추움 > 48 || me.wet > 75 ? Math.max(52, Math.round(g.추움 / 10) * 10) : 0,
       tired: g.피로 > 74 ? 1 : 0,
+      ill: me.sick > 45 || me.down ? Math.round(me.sick / 20) * 20 : 0,
     };
     if (g.허기 > 93 && !me.down) me.sick = Math.max(me.sick, Math.min(62, me.sick + 0.03));
     if (g.목마름 > 93 && !me.down) me.sick = Math.max(me.sick, Math.min(92, me.sick + 0.05));
@@ -1687,7 +1689,7 @@ export class World {
       for (const q of this.p)
         if (q?.doing?.with === me.id) {
           q.doing = null;
-          q.plan = [];
+          q.think = 1; /* 혼자서도 할지는 그 사람이 다시 따진다 */
         }
   }
   stop(me) {
@@ -2442,7 +2444,7 @@ export class World {
         q.doing = null;
         if (q === me) continue;
         if (q === boss && ok) q.plan.shift();
-        else q.plan = [];
+        else q.think = 1;
       }
     return lead ? true : ok;
   }
