@@ -58,6 +58,12 @@ const level = (m, c, y) => {
   for (const h of floorsOf(m, c)) if (b === null || Math.abs(h - y) < Math.abs(b - y)) b = h;
   return b;
 };
+// 고친 지도들이 처음 갈라져 나온 지도. 찾을 때 쓰는 빈 칸들은 여기 하나만 둔다
+const origin = (m) => {
+  let o = m;
+  while (o.base) o = o.base.m;
+  return o;
+};
 // 이 금이 들어가는 칸을 차례로 하나도 빠짐없이 들른다. visit(칸, 금의 몇째 몫에서 들어가나) 가 false 를 돌려주면 거기서 그친다. 땅 밖이면 칸은 -1
 // 걷는 법칙과 길을 찾는 마음이 이것 하나를 함께 쓴다. 띄엄띄엄 짚으면 모서리를 스치는 칸을 한쪽만 놓쳐서, 갈 수 있다고 믿은 길이 첫 걸음에 막힌다
 export function line(m, a, b, visit) {
@@ -313,7 +319,7 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
     if (!ends.size) return null;
   }
   const
-    /* 거의 모든 칸은 면이 하나라 배열로 두고, 둘째 면부터만 따로 적는다. 배열은 찾을 때마다 새로 만들지 않고 몇 번째 찾기에서 적었는지로 가린다 */ tmp = (m.tmp ??= { G: new Int32Array(NN), F: new Int32Array(NN), S: new Uint32Array(NN), n: 0 }),
+    /* 거의 모든 칸은 면이 하나라 배열로 두고, 둘째 면부터만 따로 적는다. 배열은 찾을 때마다 새로 만들지 않고 몇 번째 찾기에서 적었는지로 가린다 */ tmp = (origin(m).tmp ??= { G: new Int32Array(NN), F: new Int32Array(NN), S: new Uint32Array(NN), n: 0 }),
     turn = ++tmp.n,
     { G: G0, F: F0, S: S0 } = tmp,
     G1 = new Map(),
@@ -336,7 +342,7 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
       const h = one(c);
       return h === undefined ? stepOn(m, c, y) !== null : Math.abs(h - y) <= STEP;
     },
-    /* 가장 걷기 쉬운 칸의 값. 이보다 싸게 갈 수는 없다 */ least = (m.least ??= way.reduce((a, b) => Math.min(a, b), 10) / 10),
+    /* 가장 걷기 쉬운 칸의 값. 이보다 싸게 갈 수는 없다 */ least = (origin(m).least ??= way.reduce((a, b) => Math.min(a, b), 10) / 10),
     bx = B0[0] % N,
     bz = Math.floor(B0[0] / N),
     /* 닿는 거리만큼은 덜 가도 되므로 그만큼 뺀다 */ less = Math.ceil(close / m.C),

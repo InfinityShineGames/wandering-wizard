@@ -2,6 +2,7 @@
 import { between } from '../0-kernel/sight.js';
 import { spin, facing, bounds } from '../0-kernel/shape.js';
 import { gap } from './memory.js';
+import { once } from './once.js';
 // 머리 높이 · 지붕을 찾아보는 높이 · 지붕 밑을 짚어 보는 눈금(m) · 불이 났던 데는 이만큼 지나면 꺼졌으리라 여긴다(초). 잠정
 const HEAD = 1.7,
   SKY = 8,
@@ -10,11 +11,6 @@ const HEAD = 1.7,
   /* 화덕에서 이 안이면 화덕의 불이다(m) */ PIT = 0.5;
 export const make = (C, M, W) => {
   const { kinds } = C,
-    /* 한 번 고르는 동안 거듭 묻는 것은 한 번만 센다. 기억이 바뀌면 forget 이 비운다. 저장하지 않는다 */ MEMO = new WeakMap(),
-    once = (m, what, f) => {
-      const o = MEMO.get(m) ?? MEMO.set(m, {}).get(m);
-      return (o[what] ??= { v: f() }).v;
-    },
     up = (p) => [p[0], p[1] + SKY, p[2]];
   // 이 점 위에 덮인 것이 있다고 믿나
   const lid = (m, p, B = M.blocks(m)) => {
@@ -145,5 +141,5 @@ export const make = (C, M, W) => {
     }
     return !!b && b.i !== m.bed && !(C.first[m.bed] && gap(b.p, C.first[m.bed].p) < 5);
   };
-  return { forget: (m) => MEMO.delete(m), others, lid, roofs, pits, fires, alive, hearth, feed, seat, water, vessels, held, tight, gap };
+  return { others, lid, roofs, pits, fires, alive, hearth, feed, seat, water, vessels, held, tight, gap };
 };

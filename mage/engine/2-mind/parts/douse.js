@@ -10,7 +10,7 @@ export const make = (C, M, W, X) => {
   const wild = (m) => T.fires(m).filter((f) => !f.pit && m.t - f.t < 900 && !m.self.hands.some((o) => o.lit));
   const step = (m, aim) => {
     const f = wild(m).find((o) => T.gap(o.p, aim.p) < 1.2);
-    if (!f) return null;
+    if (!f) return {};
     const h = T.held(m);
     if (h && h.n >= 1) {
       const P = W.near(m, f.p, f.lit > 2 ? NEAR * 1.05 : NEAR);

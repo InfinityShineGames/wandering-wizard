@@ -68,7 +68,7 @@ export const make = (C, M, W, X) => {
       const x = { stock: () => X.stock(m) };
       if (aim.in) return step(m, x);
       const i = mine(m);
-      if (i < 0) return null;
+      if (i < 0) return {};
       const f = m.sky?.sun ? null : T.fires(m).find((o) => o.lit < 3),
         P = f ? W.near(m, f.p, 1.2) : W.off(m, 14, (a, y, z) => !T.lid(m, [a, y, z]));
       return P ? { acts: down(m, i, P) } : null;
