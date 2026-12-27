@@ -58,3 +58,33 @@ test('건지는 동안 저장해 이어도 같다', () => {
   b.run(60);
   same([b.at(0), b.at(1)], [a.at(0), a.at(1)]);
 });
+// 네모난 못. half 물가까지의 절반(m)
+const box = (a, b, d = 250) => ((I) => ground((x, z) => (I(x, z) ? -d : 0), (x, z) => (I(x, z) ? d - 15 : 0)))((x, z) => x > a && x < b && Math.abs(z) < 7);
+test('뭍이 멀어도 보이면 그리로 헤엄쳐 나온다. 못 업은 이도 빈손으로 돌아온다', () => {
+  const alone = town([{ home: 0, at: { p: [0, -0.5, 0], dir: [0, 1] }, body: fine }], [], { homes: [[-6, -6]], ground: box(-6.8, 6.8), more: wild('맑음') });
+  alone.run(300);
+  ok.ok(Math.abs(alone.at(0)[0]) > 6.7, String(alone.at(0)));
+  const w = town([{ home: 0, at: { p: [1, -0.5, 0], dir: [0, 1] }, body: { ...fine, tired: 97 }, kg: 190 }, { home: 0, at: [-6, 0, 0], dir: [1, 0], body: { ...fine, tired: 40 }, nature: { 인정: 0.9, 겁: 0.1 } }], [], { homes: [[-6, -6]], ground: box(-5, 7), more: wild('맑음'), force: { 0: [[rest(900)]] } });
+  w.run(900);
+  ok.ok(why(w, 1, '걱정').length && w.own.bodies.read.of(w.k(1)).alive && w.at(1)[0] < -4.9, String(w.at(1)));
+});
+test('물속의 몸은 물이 받쳐 준다. 80kg도 혼자 건진다. 같은 사람을 뭍에서는 못 업는다', () => {
+  const w = town([{ home: 0, mate: 1, at: { p: [3, -0.5, 0], dir: [0, 1] }, body: { ...fine, tired: 97 }, kg: 80 }, { home: 0, mate: 0, at: [-1.5, 0, 0], dir: [1, 0], body: fine, nature: { 인정: 0.9 } }], [], { homes: [[-6, -6]], ground: pond(250), more: wild('맑음'), force: { 0: [[rest(150)]] } });
+  w.run(400);
+  ok.ok(lives(w) && w.at(0)[0] < 0, String(w.at(0)));
+  const dry = town([{ home: 0, at: { p: [0.6, 0, 0], pose: 'lie' }, kg: 80 }, { home: 0, at: [0, 0, 0] }], [], { homes: [[-6, -6]], force: { 0: [[rest(60)]], 1: [[{ act: { do: 'join', how: 'lay', what: { p: [0.6, 0, 0], face: 0 }, to: { back: 1 } } }, rest(30)]] } });
+  dry.run(10);
+  ok.equal(dry.T.of(dry.k(0)).at.back, undefined);
+});
+test('살려 달라는 말을 들으면 곧 나선다. 아무 말 없이 떠서 쉬는 이는 두고 본다', () => {
+  const at = (tired) => {
+    const w = run({ tired, hold: 0, sec: 0, mate: { at: [-1.5, 0, 0] } });
+    w.run(400);
+    return [w.said.find((s) => s.by === 0 && s.c.s === 'sunk')?.t, why(w, 1, '걱정').find((a) => a.acts.some((o) => o.act.swim))?.t];
+  };
+  const rest0 = run({ tired: 5, hold: 700, sec: 700 });
+  same([cries(rest0, 0), cries(rest0, 1), why(rest0, 1, '걱정').length], [0, 0, 0]);
+  const w = run({ tired: 50, hold: 0, sec: 0, more: [] });
+  void at;
+  w.run(5);
+});

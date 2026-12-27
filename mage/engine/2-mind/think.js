@@ -13,7 +13,7 @@ const TRIES = 3,
   LATER = 600,
   /* 가서 머물 만한 동안(초). 갈래가 따로 말하지 않으면 이만큼으로 본다. 잠정 · 걷는 빠르기(m/s) */ STAY = 600,
   STROLL = 1.35,
-  /* 길이 없어 못 한 것을 처음 다시 해 보기까지(초). 거듭되면 두 배씩. 잠정 */ FIRST = 60;
+  /* 해 보고 안 된 것을 처음 다시 해 보기까지(초). 거듭되면 두 배씩. 잠정 */ FIRST = 60;
 const same = (a, b) => a.what === b.what && JSON.stringify(a.key ?? {}) === JSON.stringify(b.key ?? {});
 export const make = (C, M, W) => {
   const X = { ...tools(C, M, W), /* 불과 물과 지붕에 대해 믿는 것 */ T: nature(C, M, W) },
@@ -43,7 +43,7 @@ export const make = (C, M, W) => {
       // what 까닭의 이름(화면과 기록) · v 값 · plan 몸짓의 차례를 내는 함수 · key 무엇에 대한 것인가 · at 가야 할 데 · aim 이어 갈 뜻(글로 적을 수 있는 값) · stay 거기 머무는 초
       add: (what, v, plan, key = {}, at, aim, stay = STAY) => {
         /* 비 오는 한데로 나서려면 젖는 값을 치른다. 오가고 머무는 만큼만 젖는다 */ const u = at ? v - tolls(m, at, stay + (2 * X.gap(m.self.p, at) * 1.25) / STROLL) : v;
-        if (u > 0 && (!at || !X.sour(m, 'way', at)) && !m.fails.some((f) => f.do === 'aim' && live(m, f) && same(f, { what, key }))) L.push({ what, v: u, plan, key, at, aim, part: now });
+        if (u > 0 && (!at || !X.sour(m, 'way', at)) && !m.fails.some((f) => f.do === 'aim' && live(m, f) && same(f, { what, key }) && (!f.at || !at || X.gap(f.at, at) < 0.3))) L.push({ what, v: u, plan, key, at, aim, part: now });
       },
       // 입으로 할 것. 손발이 하던 일은 그대로다. words 는 말이나 { say, aim, mind }(묻고 기다리는 뜻)
       say: (what, v, words, key = {}) => {
@@ -52,8 +52,12 @@ export const make = (C, M, W) => {
       by: (n) => (now = n),
     };
   };
-  // 길이 없어 못 한 것을 적는다. 처음에는 잠깐 뒤에 다시 해 보고, 거듭 안 될수록 오래 둔다. 그사이 길이 트였으면 다음에 된다
-  const balk = (m, f) => m.fails.push({ ...f, t: m.t, sour: FIRST * (1 << Math.min(6, m.fails.filter((o) => o.do === f.do && (f.do === 'aim' ? same(o, f) : X.gap(o.p, f.p) < 0.3)).length)) });
+  // 하려다 못 한 것을 적는다. 길이 안 나온 것이면 어디로 가려다 막혔는지를 적고, 그 길이 트인 것을 볼 때까지 둔다(mend). 해 봤는데 안 된 것이면 잠깐 뒤에 다시 해 보고, 거듭 안 될수록 오래 둔다
+  const balk = (m, c) => {
+    const f = { do: 'aim', what: c.what, key: c.key ?? {}, ...(c.at ? { at: c.at } : {}), p: m.self.p, t: m.t },
+      q = W.lost(m);
+    m.fails.push(q ? { ...f, q, map: W.print(m) } : { ...f, sour: FIRST * (1 << Math.min(6, m.fails.filter((o) => o.do === 'aim' && !o.q && same(o, f)).length)) });
+  };
   const order = (a, b) => b.v - a.v || (JSON.stringify([a.what, a.key]) < JSON.stringify([b.what, b.key]) ? -1 : 1);
   // 몸짓의 차례만 낼 수도, 말을 함께 낼 수도 있다
   const plan = (r) => (Array.isArray(r) ? { acts: r } : (r ?? {}));
@@ -106,8 +110,9 @@ export const make = (C, M, W) => {
   const ask = (m, a) => {
     const did = a.did;
     a.did = [];
+    W.lost(m);
     const r = part(a.part)?.next?.(m, a.aim, did);
-    if (r === null) balk(m, { do: 'aim', what: a.what, key: a.key ?? {}, p: m.self.p });
+    if (r === null) balk(m, a);
     return plan(r);
   };
   const done = (r) => !r.acts?.length && !r.say && !r.aim && !r.wait;
@@ -183,6 +188,7 @@ export const make = (C, M, W) => {
     const tried = {};
     for (const c of L) {
       if ((tried[c.what] = (tried[c.what] ?? 0) + 1) > TRIES) continue;
+      W.lost(m);
       const raw = c.plan(),
         r = plan(raw);
       if (c.old && done(r)) {
@@ -192,8 +198,7 @@ export const make = (C, M, W) => {
       if (!r.acts?.length) {
         if (r.say && !say) say = r.say;
         if (r.say || r.aim || r.wait) keep(m, c, { ...r, aim: r.aim ?? c.aim });
-        /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다. 여러 걸음의 뜻은 어느 걸음이 막혔는지 모르므로 그 뜻이 안 되는 것으로 적고, 한 걸음의 일은 그 데에 길이 없는 것으로 적는다 */ else if (raw === null && !c.old && c.aim && !W.pinned(m)) balk(m, { do: 'aim', what: c.what, key: c.key ?? {}, p: m.self.p });
-        else if (c.at && !W.pinned(m)) balk(m, { do: 'way', p: c.at });
+        /* 못 하는 일이다. 그 데로 가는 다른 일까지 안 되는 것은 아니다 */ else if (!c.old && (c.aim || c.at) && !W.pinned(m)) balk(m, c);
         continue;
       }
       /* 물어본 뒤에는 하지 못해도 달라진 뜻을 적는다. 끝낸 칸의 결과를 그 뜻이 벌써 받아 갔기 때문이다 */ const put = () => c.old && later(keep(m, c, { ...r, aim: r.aim ?? c.aim }), m.t, LATER);
@@ -217,7 +222,7 @@ export const make = (C, M, W) => {
     judge: (m) => {
       const r = choose(m);
       /* 말하지 못한 채 남은 입의 뜻은 곧 다시 떠올린다 */ for (const a of m.aims) if (a.lips && !a.when && !a.wait) a.when = m.t + 2;
-      const T = [r.mind, ...m.aims.flatMap((a) => [a.when, a.wait])].filter((t) => t && t > m.t);
+      const T = [r.mind, ...m.aims.flatMap((a) => [a.when, a.wait]), /* 접어 둔 일을 다시 해 볼 때 */ ...m.fails.map((f) => f.do === 'aim' && f.sour && f.t + f.sour)].filter((t) => t && t > m.t);
       return { ...r, ...(m.doing?.id ? { tag: m.doing.id } : {}), mind: T.length ? Math.min(...T) : null };
     },
   };

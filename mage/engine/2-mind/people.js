@@ -17,9 +17,10 @@ const THERE = 2.5,
   ONCE = 240,
   /* 답이 없던 사람에게 다시 물을 마음이 반으로 돌아오는 동안(초). 옛 엔진(mind.lostFor)이 다시 묻기까지의 300분 */ HUSH = 18000,
   /* 자던 사람이 깼을 만하다고 여기기까지(초). 잠정 */ NAP = 14400,
-  /* 잠긴 채 이만큼 지나면 살아 있으리라는 바람이 줄기 시작한다(초). 물속의 숨은 4분이다 · 떠 있기만 해도 이만큼이면 허우적거리는 것만큼 마음이 쓰인다(초) · 허우적거리는 이의 위태로움. 잠정 */ BREATH = 300,
+  /* 잠긴 채 이만큼 지나면 살아 있으리라는 바람이 줄기 시작한다(초). 물속의 숨은 4분이다 · 살려 달라는 말을 들으면 이만큼은 그 말을 믿는다(초) · 허우적거리는 이의 위태로움. 잠정 */ BREATH = 300,
   /* 이 안에 놓인 것이면 한 살림으로 본다(m). 방 하나의 반. 잠정 */ ROOM = 3,
   LONG = 600,
+  /* 재워 준다고 권한 자리를 비워 두는 동안(초). 하룻밤 */ OFFER = 43200,
   FLAILS = 85,
   DAY = 86400,
   cl = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -86,12 +87,19 @@ export const make = (C) => {
     crew: (m) => (m.home === null ? 1 : O.dwell(m, m.home).length + 1),
     // 그 집에 남는 잠자리. 자리가 거기 사는 줄 아는 사람보다 많을 때만. 없으면 null
     // 그 집에 무엇이 있던지는 그 땅에 산 사람이 안다(first). 없어진 것을 본 적이 없으면 있는 줄 안다
-    room: (m, h) => {
+    // to 에게 권할 자리. 방금 딴 사람에게 권한 자리는 뺀다
+    room: (m, h, to) => {
       const H = m.homes[h],
-        L = H ? C.first.filter((o) => o.i >= H.from && o.i <= H.to && o.p && m.gone[o.i] === undefined && C.can(o.kind, 'lie')) : [];
+        L = H ? C.first.filter((o) => o.i >= H.from && o.i <= H.to && o.p && m.gone[o.i] === undefined && C.can(o.kind, 'lie') && !(m.t - (m.lent?.[o.i]?.t ?? -1e9) < OFFER && m.lent[o.i].w !== to)) : [];
       /* 식구가 누구의 자리인지 아는 데는 뺀다 */ return L.length > O.dwell(m, h).length + (h === m.home ? 1 : 0) ? (L.find((o) => o.i !== m.bed && m.kit[o.i] === undefined)?.p ?? null) : null;
     },
-    spare: (m) => (m.home === null ? null : O.room(m, m.home)),
+    // 이 자리를 그 사람에게 권했다
+    offer: (m, p, to) => {
+      const i = C.first.findIndex((o) => o.p && C.can(o.kind, 'lie') && flat(o.p, p) < 0.5);
+      if (i >= 0) m.lent = { ...m.lent, [i]: { w: to, t: m.t } };
+      return p;
+    },
+    spare: (m, to) => (m.home === null ? null : O.room(m, m.home, to)),
     // 그 사람이 이 집에 산다고 안다. 우리 집에 묵게 되면 내 집이 된다
     // p 는 그 사람의 잠자리
     lives: (m, f, h, p) => {
@@ -172,14 +180,13 @@ export const make = (C) => {
         kid = O.young(m, f);
       return cl((m.age - 4) / 6, 0, 1) * ((kid && kin ? 1 : cl(1.6 - m.self.g.hunger / 100, 0.6, 1)) * (kin ? 1 : (O.rel(m, f).like / 100) * 0.45 + m.nature.인정 * 0.4) + (m.who[f]?.mine ? 0.5 : 0) + (kid ? 0.15 : 0));
     },
-    // 물에 든 그 사람이 얼마나 위태로워 보이나 0 ~ 100. 잠겼으면 숨이 남은 동안만 바라고, 허우적거리면 곧 잠길 줄 알고, 떠 있기만 하면 오래될수록 마음이 쓰인다. 헤엄쳐 가고 있으면 괜찮다
+    // 물에 든 그 사람이 얼마나 위태로워 보이나 0 ~ 100. 잠겼으면 숨이 남은 동안만 바라고, 허우적거리거나 살려 달라고 하면 곧 잠길 줄 안다
     peril: (m, f) => {
       const w = m.wet[f],
         dt = m.t - (w?.since ?? m.t);
       if (!w) return 0;
       if (w.is === 'sunk') return 100 * cl(BREATH / Math.max(1, dt), 0, 1);
-      if (w.is === 'flails') return FLAILS;
-      return m.movers.some((q) => q.face === +f && (q.v[0] || q.v[1])) ? 0 : FLAILS * cl(dt / LONG, 0, 1);
+      /* 떠 있기만 한 이는 쉬는지 헤엄치는지 버티는지 겉으로는 모른다. 힘들면 말하거나 허우적거린다 */ return w.is === 'flails' || m.t - (w.cry ?? -1e9) < LONG ? FLAILS : 0;
     },
     // 지금 걱정되는 만큼. 이만큼은 한담할 마음이 없다
     fret: (m) => Object.keys(m.wet).reduce((v, f) => Math.max(v, press(O.peril(m, f)) * O.caring(m, +f)), 0),

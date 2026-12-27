@@ -1,5 +1,6 @@
 // 부탁하고, 주고, 받고, 갚는다. 건네기는 말로 정하지 않는다: 내민 손을 저 손이 쥐어야 간다. 줄지도 받을지도 저마다 정한다
-import { press, cl, BOTHER } from '../tools.js';
+import { press, cl, drowse, BOTHER } from '../tools.js';
+import { darkAt } from '../../0-kernel/day.js';
 import { aye, bid, nay, secs } from '../../0-kernel/say.js';
 // 대답을 기다리는 동안 · 손을 내밀고 있는 동안 · 돌려받지 못한 것을 빚으로 여기기까지 · 갚으러 가기까지(초). 뒤의 둘은 옛 엔진(willing · consider 빚)의 이틀과 1300분
 const WAIT = 12,
@@ -7,7 +8,8 @@ const WAIT = 12,
   LATE = 172800,
   DUE = 78000,
   DAY = 86400,
-  /* 바닥에서 자는 것보다 제 잠자리가 나은 만큼. body 의 바닥 14와 제 자리 6을 더한 것 */ BED = 20;
+  /* 바닥에서 자는 것보다 제 잠자리가 나은 만큼. body 의 바닥 14와 제 자리 6을 더한 것 */ BED = 20,
+  /* 어두워지기 이만큼 앞서 잘 데를 걱정한다(시간). 물어보고 찾아가는 데 드는 동안. 잠정 */ DUSKY = 3;
 export const make = (C, M, W, X) => {
   const P = X.who;
   const hold = (m, x) => m.self.hands.findIndex((o) => o.like === x);
@@ -86,10 +88,10 @@ export const make = (C, M, W, X) => {
       }
     return best;
   };
-  // 잘 데가 없으면 재워 줄 수 있느냐고 묻는다. 밤이 가까울수록 급하다. 정오에 0, 저녁 여덟 시부터 다. 잠정
+  // 잘 데가 없으면 재워 줄 수 있느냐고 묻는다. 곧 어두워질 것 같을수록, 졸릴수록 급하다
   // 들어줄 만함과 어려움은 위의 부탁과 같은 식이다. 집이 있는 줄 아는 사람에게, 어른에게 묻는다
   const lodge = (m, x, by) => {
-    const near = x.h < 5 ? 1 : cl((x.h - 12) / 8, 0, 1);
+    const near = Math.max(darkAt((x.h + DUSKY) % 24), cl(drowse(m, x.dark) / BED, 0, 1));
     if (m.home !== null || m.bed !== null || !(near > 0) || m.age < 7 || m.aims.some((a) => a.part === 'give' && a.what === '부탁')) return null;
     const t = m.t,
       F = Object.keys(m.who)
@@ -139,11 +141,11 @@ export const make = (C, M, W, X) => {
     }
     if (f.do === 'pose' && f.pose === 'lie' && f.w === by && !f.p) {
       /* 재워 달라고 한다. 남는 자리가 있고 그 사람을 위할 마음이 있으면 거기 누우라고 한다. 집안 일은 어른이 정한다(talk 의 묵고 가라는 말과 같은 나이) */ const kind = willing(m, by),
-        p = m.age > 25 && kind ? P.spare(m) : null;
-      if (p) return X.reply(m, by, bid({ ...f, p })) && 1;
+        p = m.age > 25 && kind ? P.spare(m, by) : null;
+      if (p) return X.reply(m, by, bid({ ...f, p: P.offer(m, p, by) })) && 1;
       /* 우리는 자리가 없어도, 자리가 남는 줄 아는 집이 있으면 거기로 가 보라고 한다 */ const [H] = kind
         ? Object.keys(m.homes)
-            .filter((h) => +h !== m.home && P.dwell(m, +h).length && P.room(m, +h))
+            .filter((h) => +h !== m.home && P.dwell(m, +h).length && P.room(m, +h, by))
             .map((h) => m.homes[h].p)
             .sort((a, b) => X.gap(m.self.p, a) - X.gap(m.self.p, b))
         : [];

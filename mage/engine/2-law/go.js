@@ -1,6 +1,6 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
 import { cellOf, midOf, floorsOf, stepOn, line } from '../0-kernel/path.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'ground.level', 'ground.water'], submit: ['things.move', 'things.shape'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
@@ -8,6 +8,8 @@ const RUN = 4.5,
   /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002,
   /* 뜬 몸의 물낯에서 몸의 자리까지(from.float 과 같다) · 물에서 짚고 오를 수 있는 높이는 키의 이만큼. 잠정 */ AFLOAT = 0.4,
   CLIMB = 0.4,
+  /* 맨손으로 힘껏 끄는 힘(N, 힘 1) · 다 못 지고 끌면 무게의 이만큼이 땅에 문질린다. 잠정 */ PULL = 450,
+  RUB = 0.3,
   /* 물인 줄 알고 들어서면 기슭에서 이만큼까지 뛰어내린다(m). 잠정 */ DROP = 2;
 export const make = (read, submit) => {
   const { things, bodies, time, ground, from } = read;
@@ -123,6 +125,9 @@ export const make = (read, submit) => {
         o = things.of(who).at;
       /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다 */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls) return 0;
       /* 쥔 것이 무엇에 묶여 있으면 놓기 전에는 못 간다 */ if (things.held(who).some((x) => from.tied(x.k)) || from.burden(who) > from.lift(who)) return 0;
+      /* 등에 진 것이 버거우면 발을 땅에 끌며 간다. 끌 힘도 모자라면 못 간다. 물속에서는 물이 받친다 */ const kg = things.back(who).reduce((s, x) => s + things.load(x.k), 0),
+        b = bodies.of(who);
+      if (kg * 9.8 * RUB > PULL * b.strong && !((ground.level(p[0], p[2]) ?? -1e9) - ground.y(p[0], p[2]) > 0.6 * b.tall)) return 0;
       const { W } = trace(p, f.path, who, f.swim),
         ops = [];
       if (W.length < 2) return 0;

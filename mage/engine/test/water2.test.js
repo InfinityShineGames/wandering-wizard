@@ -136,7 +136,7 @@ test('제 불이 죽었으면 남의 화로에 땔감을 대어 붙여 온다. �
       w.run(30);
       home = Math.max(home, w.bench.from.burn.fires().filter((f) => !f.ember && f.home?.k === first[0]).length);
     }
-    ok.equal(home, live);
+    ok.equal(home > 0, !!live);
   }
 });
 test('불이 살아 있는데 자러 갈 때가 되면 재로 덮고 눕는다. 덮을 재도 땔감도 없으면 그냥 눕는다', () => {

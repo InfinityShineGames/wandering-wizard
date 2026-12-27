@@ -189,8 +189,8 @@ export const make = (C, M, W, X) => {
     /* 처음 보는 사람: 누구인지 묻고 제 이름을 댄다 */ if (!P.named(m, w)) add(26 + 12 * (T.말수 ?? 0.5) - 10 * T.겁 + (old ? 5 : 0), ask({ w, nm: '?' }));
     if (m.nm !== null && !m.who[w]?.told && !P.named(m, w)) add(20 + 14 * (T.말수 ?? 0.5) - 12 * T.겁, { w: 'me', nm: m.nm });
     /* 잘 데가 없어 보이는 사람에게 묵고 가라고 한다. 옛 엔진(talk.topic 묵음)의 식 */ if (m.age > 25 && m.home !== null && P.meet(m, w).home === undefined) {
-      const b = P.spare(m);
-      if (b) add(6 + 18 * T.인정 + r.like * 0.3 - 8 * T.겁 + (h > 15 ? 16 : 0), bid({ do: 'pose', pose: 'lie', w, p: b }));
+      const b = P.spare(m, w);
+      if (b) add(6 + 18 * T.인정 + r.like * 0.3 - 8 * T.겁 + (h > 15 ? 16 : 0), bid({ do: 'pose', pose: 'lie', w, p: b }), { room: b });
     }
     /* 못 보던 사람이 왔다 */ for (const k in m.who) {
       const o = m.who[k];
@@ -218,6 +218,7 @@ export const make = (C, M, W, X) => {
     if (k.pass) k.pass.sent = 1;
     if (isAsk(k.c) && k.c.want.know.x !== undefined) m.talk.quest = { x: k.c.want.know.x, t: m.t };
     if (k.seek) m.talk.sought.asked.push(w);
+    if (k.room) P.offer(m, k.room, w);
     if (k.spread) (m.who[k.spread].spread ??= {})[w] = 1;
     if (k.c.nm !== undefined && k.c.w === 'me') P.meet(m, w).told = 1;
     m.heart.lonely = Math.max(0, m.heart.lonely - 2);
