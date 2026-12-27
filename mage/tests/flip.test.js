@@ -46,7 +46,7 @@ test('함께 든 것은 힘을 더한 쪽으로 간다. 센 사람을 바꾸면 
 });
 test('약한 둘이 뜻을 모으면 센 하나를 끌고 간다. 가장 센 사람의 길로 가는 것이 아니다', () => {
   const W = stage(10, [1, 2, 3]),
-    age = [30, 72, 71],
+    age = [30, 68, 67],
     to = [W1, E1, E1],
     Q = [1, 2, 3].map((id, i) => at(W, id, -9.8 + 1.2 * i, -5));
   W.put('s:널터', x, [{ n: 1, made: [], day: W.t, P: [[-8.6, 0.08, -5.6, 1, 0]] }]);
@@ -72,7 +72,7 @@ test('둘이 업은 사람: 하나가 그만두면 남은 사람이 마저 업�
     Object.assign(d, { down: true, sick: 80, pose: '눕기' });
     const up = { a: '잇기', how: '얹음', x: 'p3', n: 1 },
       hold = { a: '쉬기', n: 60, x: 'p3' };
-    W.set(a, { why: '걱정', s: [up, wait(3), { a: '쉬기', n: 60 }] });
+    W.set(a, { why: '걱정', s: [up, hold] });
     W.set(b, { why: '걱정', s: [up, { ...hold, n: 8 }, { a: '이동', xz: [-2, -9], r: 1 }, hold] });
     run(W, 5);
     W.set(a, { why: '쉼', s: [wait(60)] });

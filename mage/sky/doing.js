@@ -223,7 +223,9 @@ export const Doing = {
       half = KIND(x).half ?? bodyOf(x).size[0];
     if (me.grip) return me.grip.x === x;
     if (me.at !== ref) return false;
-    let L = (this.loads ?? []).find((o) => o.x === x && o.ref === ref && !o.up && Object.keys(o.by).length < 4);
+    /* 벌써 들린 것도 곁에 가면 함께 쥔다 */ let L = (this.loads ?? []).find(
+      (o) => o.x === x && Object.keys(o.by).length < 4 && (o.ref === ref || ['a', 'b'].some((e) => sq(o[e][0] - me.x) + sq(o[e][2] - me.z) < 6)),
+    );
     if (!L) {
       const g = this.grasp(me, ref, x, s);
       if (g !== true) return g;

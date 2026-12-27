@@ -355,7 +355,11 @@ export const Hurt = {
       L = this.p.filter((o) => o && o !== me && o.bear === q.id);
     me.bear = 0;
     if (L.length && L.reduce((n, o) => n + M.strong(o), 0) * HOW.얹음.bears >= this.mass(q)) {
-      if (q.carried === me.id) q.carried = L[0].id;
+      if (q.carried === me.id) {
+        q.carried = L[0].id;
+        q.x = L[0].x;
+        q.z = L[0].z;
+      }
       return false;
     }
     for (const o of L) o.bear = 0;

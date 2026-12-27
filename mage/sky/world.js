@@ -2029,6 +2029,7 @@ export class World {
       }
   }
   walk(me) {
+    /* 쥔 것이 들려 있지 않으면 따라오지 않는다. 걸으려면 손을 놓아야 한다 */ if (me.grip && !me.grip.up) this.ungrip(me);
     /* 여럿이 든 것은 힘을 더한 쪽으로 간다 */ const T = (me.grip?.up || me.bear) && this.crewOf(me).length > 1 ? this.tugs(me) : null;
     if (T && T.lead !== me.id) return;
     const goal = me.path.at(-1);
