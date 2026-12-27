@@ -68,7 +68,7 @@ export const make = (C, lived) => {
       continue;
     }
     (OF.get(r.a) ?? OF.set(r.a, []).get(r.a)).push(r);
-    if (r.then !== undefined && r.then !== r.a) (MADE.get(r.then) ?? MADE.set(r.then, []).get(r.then)).push(r);
+    for (const [at, j] of r.then ?? []) (MADE.get(j) ?? MADE.set(j, []).get(j)).push({ ...r, at });
   }
   // 몸 줄: 한 번에 얼마(삼키기), 한 시간에 얼마(곁에 있기 · 눕기 · 덮기)
   const EAT = new Map(),
@@ -100,8 +100,10 @@ export const make = (C, lived) => {
     alone: (i) => ALONE.get(i)?.l ?? [],
     // 이것에 무엇을 댔을 때의 줄들
     lines: (i) => OF.get(i) ?? [],
-    // 이런 것이 되던 줄들
+    // 이런 것이 되던 줄들 { a, b, put, at 몇 초 뒤에 }
     made: (i) => MADE.get(i) ?? [],
+    // 곁에 있거나 삼키면 느낌 g 를 줄이는 것들
+    all: () => L.keys(),
     grips: (i) => GRIP.get(i) === 1,
     keeps: (i, j) => KEEP.get(i + ' ' + j) ?? null,
   };

@@ -187,19 +187,26 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
   // 처음 모습. 마음은 이것에 가장 닮은 것을 찾는다
   const look = S.map((a) => ({ ...base({ a, sky: '낮' }, HOUR)[0][1], g: a.g, like: a.like })),
     kindOf = new Map(R.groups().flatMap((g) => g.all.map((n) => [n, g.key]))),
-    /* 끝에 무엇이 되었나: 겪은 것들 가운데 지금 모습이 가장 가까운 것 */ then = (T, a) => {
-      const l = T.at(-1)[1];
-      if (l.gone) return {};
+    /* 지금 모습이 겪은 것들 가운데 무엇에 가장 가까운가 */ nearest = (l, a) => {
+      if (l.gone) return -1;
       const g = kindOf.get(l.as ?? a.like),
         far = (q) => Math.abs((q.wet ?? 0) - (l.wet ?? 0)) + 2 * Math.abs((q.lit ?? 0) - (l.lit ?? 0)) + Math.abs((q.burnt ?? 0) - (l.burnt ?? 0)) + 0.1 * Math.abs((q.n ?? 1) - (l.n ?? 1)),
         L = look.map((q, i) => [q.g === g ? far(q) : Infinity, i]).sort((x, y) => x[0] - y[0]);
-      return L[0][0] < Infinity ? { then: L[0][1] } : {};
+      return L[0][0] < Infinity ? L[0][1] : -1;
+    },
+    /* 거쳐 간 모습들 [[초, 무엇], …]. 처음 것은 뺀다. 거기서 저절로 이어지는 것은 그 모습의 줄이 말한다 */ then = (T, a, i) => {
+      const L = [];
+      for (const [t, l] of T) {
+        const j = nearest(l, a);
+        if (j >= 0 && j !== (L.at(-1)?.[1] ?? i)) L.push([t, j]);
+      }
+      return L.length ? { then: L } : {};
     };
   S.forEach((a, i) => {
     if (!mine(i)) return;
     for (const sky of ['낮', '비']) {
       const l = R.tell(sky === '낮' ? null : base({ a, sky: '낮' }, 2 * HOUR), base({ a, sky }, 2 * HOUR), 2 * HOUR);
-      if (l.length) things.push({ a: i, sky, l, ...then(base({ a, sky }, 2 * HOUR), a) });
+      if (l.length) things.push({ a: i, sky, l, ...then(base({ a, sky }, 2 * HOUR), a, i) });
     }
     S.forEach((b, j) => {
       for (const put of PUTS) {
@@ -208,7 +215,7 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
           l = R.tell(base({ a, sky: '낮' }, HOUR), T, HOUR);
         if (!l.length) continue;
         /* 빛이 사라졌으면 한참 뒤에 걷어 본다. 묻힌 것인지 꺼진 것인지는 걷어 봐야 안다 */ const hid = (a.lit && !b.lit && l.some((x) => x.what === 'lit' && x.to === 0) ? R.trial({ a, b, put, sec: LONG + 600, away: LONG, step: 300 }).at(-1)[1] : null);
-        things.push({ a: i, b: j, put, l, ...then(T, a), ...(hid?.lit ? { back: { lit: hid.lit, at: LONG } } : {}) });
+        things.push({ a: i, b: j, put, l, ...then(T, a, i), ...(hid?.lit ? { back: { lit: hid.lit, at: LONG } } : {}) });
       }
       if (R.K.kinds[a.like].flows && !R.K.kinds[b.like].flows) {
         const h = R.hand(a, b);
