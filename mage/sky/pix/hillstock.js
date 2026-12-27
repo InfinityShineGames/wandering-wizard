@@ -1,0 +1,16 @@
+// 비탈에서 놓인 것이 아닌 것: 밭과 덤불과 억새밭과 숲에 난 것, 재와 두엄, 못에 건 옷, 통에 담아 나른 물
+import { HOMES } from '../land.js'; import { local, HEAP } from '../solid.js'; import { keep } from '../keep.js'; import { landH } from './stage.js'; import { ROWS } from '../lands/hill_ground.js';
+const N = (W, r, x) => Math.round((W.store[r]?.[x] ?? []).reduce((v, l) => v + (l.at ? 0 : l.n), 0)), DUST = new Set(['재', '거름', '뒷거름', '샘물']);
+export class HillStock {
+  lists(V, W, put) {
+    const n = (r, x) => N(W, r, x), F = ROWS['s:메밀밭'], Y = ROWS['s:마밭'];
+    for (let i = 0, m = Math.min(46, n('s:메밀밭', '메밀')) * 2; i < m; i++) { const [x, z] = F[i % 4], k = Math.floor(i / 4); put(i % 3 ? '선 메밀' : '잎', x - 2.05 + (k % 23) * 0.186, 0.1, z + ((i * 7) % 5 - 2) * 0.05, i * 1.9, 1.5 + ((i * 5) % 4) * 0.14, ['s:메밀밭', '메밀', i >> 1, null], { w: 0.12 }); }
+    for (let i = 0, m = Math.min(46, n('s:마밭', '마')); i < m; i++) { const [x, z] = Y[i % 4], k = Math.floor(i / 4); put('잎', x - 2.0 + k * 0.36, 0.10, z + ((i * 7) % 5 - 2) * 0.03, i * 1.9, 1.3 + ((i * 5) % 4) * 0.14, ['s:마밭', '마', i, null], { w: 0.1 }); }
+    { const P = keep('s:억새밭', '억새').pts; for (let i = 0, m = n('s:억새밭', '억새') * 4; i < m; i++) { const p = P[i % P.length], a = i * 2.4, d = 0.13 * Math.sqrt(i), X = p[0] + Math.cos(a) * d, Z = p[2] + Math.sin(a) * d; put('선 억새', X, landH(X, Z), Z, a, 1.8 + ((i * 7) % 5) * 0.13, ['s:억새밭', '억새', i >> 2, null], { w: 0.24, t: 0.9 }); } }
+    { const P = keep('s:숲', '장대').pts; for (let i = 0, m = Math.min(24, n('s:숲', '장대')); i < m; i++) { const p = P[i % P.length], a = i * 2.4, d = 0.05 + 0.09 * Math.floor(i / P.length), X = p[0] + Math.cos(a) * d, Z = p[2] + Math.sin(a) * d; put('선 장대', X, landH(X, Z), Z, a, 1, ['s:숲', '장대', i, null], { w: 0.05 }); } }
+    for (const [x, m] of [['나물', '나물'], ['들꽃', '선 들꽃']]) { const P = keep('s:덤불', x).pts; for (let i = 0, c = Math.min(30, n('s:덤불', x)); i < c; i++) { const p = P[(i * 5) % P.length], a = i * 2.4, d = 0.1 + 0.05 * Math.sqrt(i), X = p[0] + Math.cos(a) * d, Z = p[2] + Math.sin(a) * d; put(m, X, landH(X, Z), Z, a, 1.2, ['s:덤불', x, i, null], { w: 0.08 }); } }
+    for (const r in W.store) for (const x in W.store[r]) { const h = HOMES[r]; if (h && x === '재' && n(r, x)) { const [a, b] = local(h, 2.15, 0.3); put(x, a, 0.055, b, 0, 0.7, [r, x, 0, null]); } if (r === 's:화덕' && x === '재' && n(r, x)) { const p = keep(r, x).pts[0]; put(x, p[0], 0, p[2], 0, 1, [r, x, 0, null]); }
+      for (const l of W.store[r][x]) if (l.at && !l.P && !l.q) { if (h && (x === '샘물' || x === '나물국')) continue; const c = Math.min(8, Math.ceil(l.n / (DUST.has(x) ? 6 : 1))); for (let i = 0; i < c; i++) { const a = i * 2.4, d = 0.12 * Math.sqrt(i); put(x, l.at[0] + Math.cos(a) * d, l.at[1] < 0.16 ? Math.max(0, landH(l.at[0], l.at[2])) : l.at[1] - 0.02, l.at[2] + Math.sin(a) * d, a, 1, [r, x, i, l]); } } }
+    let k = 0; for (const [x, per] of [['거름', 6], ['뒷거름', 6], ['억새', 3], ['못 쓸 것', 1], ['재', 6]]) { const c = Math.min(40, Math.ceil(n('s:버림터', x) / per)); for (let j = 0; j < c; j++) { const i = j + k, a = i * 2.4, l = Math.floor(i / 14), t = Math.max(0.1, 0.55 - l * 0.12) * Math.sqrt(((i % 14) + 1) / 14); put(x, HEAP[0] + Math.cos(a) * t, l * 0.09, HEAP[1] + Math.sin(a) * t, a, 1, ['s:버림터', x, j, null]); } k += c; }
+  }
+}

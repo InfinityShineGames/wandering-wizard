@@ -1,0 +1,4 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { RUINS } from '../ruins.js'; import { combos, opens, text } from './all.mjs';
+// 정답은 데이터에 적지 않는다. 조합을 전부 돌려 풀리는지, 아무거나 끼워도 풀리지는 않는지 본다.
+for (const id of Object.keys(RUINS)) test(`${id}: 조각을 전부 맞춰 보면 답이 있고, 답은 드물다`, () => { let n = 0; const ok = []; for (const L of combos(RUINS[id])) { n++; if (opens(id, L).opened) ok.push(text(L)); } console.log(' ', id, n, ok.length); assert.ok(ok.length >= 1, '풀 수 있다'); assert.ok(ok.length / n <= 0.1, `너무 쉽다 ${ok.length}/${n}`); });
+test('발생기는 같은 조각이면 늘 같은 결과를 낸다', () => { for (const id of Object.keys(RUINS)) for (const L of [...combos(RUINS[id])].slice(0, 25)) { const f = (s) => JSON.stringify(s.bodies.map((b) => [b.kind, b.x, b.z, b.Q, b.T])); assert.equal(f(opens(id, L, 2)), f(opens(id, L, 2))); } });

@@ -1,0 +1,39 @@
+/* 가로 화면. 배치의 까닭은 LANDSCAPE.md. 자주 누르는 것은 오른손 엄지, 가끔은 왼손 엄지, 보기만 하는 것은 위 */
+.side .score,.side .tray,.side .tray .pick,.side #insight .in,.side #insight .ws,.side #sky .body{touch-action:none} /* 돌려 그리면 기기의 밀기가 방향을 헷갈린다. 밀기는 turn.js 가 한다 */
+#tools #turn,#sky .tools .turn{display:none}.canturn #tools #turn,.canturn #sky .tools .turn{display:grid}
+@media(orientation:portrait){#tools{width:150px;flex-wrap:wrap;justify-content:flex-end}#eye{position:static;order:9}#tools #turn,#sky .tools .turn{order:8}#sky .tools{width:216px;flex-wrap:wrap;justify-content:flex-end}}
+#wide{position:fixed;inset:0;z-index:20;background:#1c2540;overflow:hidden}#wide iframe{position:absolute;border:0;left:0;top:0;width:100%;height:100%;display:block}
+@media(orientation:portrait){#wide.side iframe{left:50%;top:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg)}}
+#wide p{position:absolute;inset:0;margin:0;display:grid;place-content:center;font:700 19px "Gowun Batang",serif}
+@media(orientation:landscape) and (max-height:560px){
+  :root{--ex:calc(14px + var(--l));--ey:calc(14px + var(--r));--et:calc(10px + var(--t));--eb:calc(12px + var(--b))}
+  #hud::before{height:128px}
+  /* 위 왼쪽: 보기만 하는 것 */
+  #stat{left:var(--ex);top:var(--et);bottom:auto;width:auto;display:flex;gap:6px;align-items:center}#stat .b{width:112px;margin:0}#flow{margin:0 0 0 4px;height:auto;white-space:nowrap}
+  #bad{left:calc(50% + 6px);top:var(--et);bottom:auto;font-size:14px;padding:0 9px}
+  #goal{left:var(--ex);top:calc(30px + var(--t));right:auto;max-width:min(480px,56vw);display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center}
+  #goal h1{font-size:19px;line-height:44px;pointer-events:auto;cursor:pointer;white-space:nowrap}#goal h1::after{content:"";display:inline-block;width:7px;height:7px;margin:0 3px 4px 9px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(45deg);opacity:.8}
+  #goal nav{gap:14px}#goal .txt{min-height:44px;font-size:14px;white-space:nowrap}#goal p{order:3;grid-column:1/-1;margin:-6px 0 0;font-size:14.5px;display:none}#goal.tell p{display:block}#goal.tell h1::after{transform:translateY(4px) rotate(225deg)}
+  #tools{right:var(--ey);top:var(--et);width:auto}#eye{position:static}
+  /* 아래: 왼손은 책과 기다리기, 오른손은 마법과 쏘기. 가운데는 마법사의 자리 */
+  #bar{left:var(--ex);right:var(--ey);bottom:var(--eb);width:auto;max-width:none;transform:none;pointer-events:none;gap:8px;align-items:flex-end}#bar>*{pointer-events:auto}
+  #bookB{order:1}#wait{order:2}#slots{order:3;flex:0 1 auto;margin-left:auto;gap:8px}
+  .slot{height:72px;width:78px;flex:0 0 78px}.slot svg{width:30px;height:30px}#bookB,#wait{height:58px;width:68px;flex:0 0 68px}#bookB svg,#wait svg{width:24px;height:24px}
+  #aimbar{right:var(--ey);bottom:calc(94px + var(--b));gap:10px}#fire{width:118px;height:64px}#stop{height:50px}
+  #free,#talk{left:var(--ex);right:auto;translate:none;transform:none;bottom:calc(80px + var(--b))}#free{flex-direction:row-reverse}
+  #log{left:var(--ex);right:auto;bottom:calc(138px + var(--b));align-items:flex-start;max-width:34vw}
+  #hands{right:var(--ey);bottom:calc(94px + var(--b))}#hands button{min-height:46px}
+  #tongue{right:var(--ey);bottom:var(--eb)}
+  .ruin #tools{left:var(--ex);right:auto;top:auto;bottom:var(--eb)}.ruin #goal{top:calc(4px + var(--t));right:calc(min(400px,48vw) + 26px + var(--r));display:block}.ruin #goal p{margin:-4px 0 0}#gen{right:var(--ey);bottom:var(--eb)}
+  #gen{padding:4px 9px 7px;max-height:calc(100% - 14px - var(--b))}#gen header{padding-bottom:1px}#gen header b{font-size:16px}.gls{gap:2px;padding:4px 5px}.gl{min-height:42px}.trs{margin:4px 0}
+  #insight{right:var(--ey)}#insight .ws button,#insight header>button,#insight nav button{min-height:44px}#tongue button{min-height:42px}#tongue .tw>b{line-height:42px}.sl,.gls .pc{height:42px}
+  #book{padding:calc(8px + var(--t)) calc(9px + var(--r)) calc(8px + var(--b)) calc(9px + var(--l))}
+  /* 하늘섬: 왼쪽 위는 때와 따라가는 사람, 왼쪽 아래는 빠르기, 오른쪽 아래는 다음 장면 */
+  #sky .top{left:var(--ex);top:var(--et);right:50%;display:flex;align-items:baseline;gap:12px;white-space:nowrap}#sky .top h1{font-size:19px}#sky .top p{margin:0;font-size:13.5px}
+  #sky .tools{right:var(--ey);top:var(--et);width:auto}#sky .foot{left:var(--ex);right:var(--ey);top:calc(44px + var(--t));bottom:var(--eb);justify-content:space-between}
+  #sky .who{width:218px;padding:7px 12px 0;background:#10142ac4}#sky .who h2{font-size:16px;line-height:1.25}#sky .who p{margin:0;font-size:13.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sky .who .g{margin-top:5px;gap:8px}#sky .who .g span{font-size:12.5px;line-height:1.35}#sky .who .g i{height:6px}#sky .who nav{gap:14px}#sky .who nav button{min-height:44px;font-size:14px;white-space:nowrap}
+  #sky .run{margin-top:auto;justify-content:space-between;pointer-events:none}#sky .run>*{pointer-events:auto}#sky .sp button{min-width:46px}#sky .go{flex:0 0 172px;max-width:none;margin:0}
+  #sky .toast{top:calc(64px + var(--t));max-width:38vw}#sky .sheet{right:calc(8px + var(--r));z-index:3}
+}
+@media(orientation:landscape) and (max-height:372px){.gl{min-height:38px}.sl,.gls .pc{height:38px}.tr .pc{height:42px}#gen footer button{height:42px}}
+#river{position:fixed;inset:0;z-index:9;background:#18203a}#river iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#river p{position:absolute;inset:0;margin:0;display:grid;place-items:center;font:700 19px "Gowun Batang",serif;color:var(--ivory)}

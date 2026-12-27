@@ -1,0 +1,24 @@
+// 고른 것과 손 — 무엇을 골랐는지 보이고, 손으로 할 일을 고른다. 할 수 있는지는 규칙이 정하고 여기서는 묻기만 한다.
+import { ARM } from './laws.js'; import { heft } from './fracture.js'; import { canLift, kgOf } from './thing.js'; import { NAME } from './words.js'; import { gearOf, inside, freeSlot, fits, beltable } from './gear.js'; import { watchers } from './people.js'; import { nameOf as actName } from './acts.js';
+const ON = { hand: '손', grip: '손', belt: '허리', back: '등' };
+const KIND = { tree: '나무', fence: '울타리', post: '가로등', well: '우물', crate: '상자', tower: '돌탑', house: '집', wall: '돌담', den: '늑대 굴', wolf: '늑대', villager: '마을 사람' };
+export const nameOf = (b) => NAME[b.key] ?? (b.F ? b.name : KIND[b.kind]) ?? '물건';
+const eul = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c % 28 ? '을' : '를'); }, kgText = (k) => (k >= 950 ? `${(k / 1000).toFixed(1)}톤` : `${k < 10 ? k.toFixed(1) : Math.round(k)}kg`);
+export class Hands {
+  constructor(el, o) { this.el = el; this.o = o; this.id = null; this.last = ''; el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) o.act(b.dataset.k, this.id, +b.dataset.i || null); }); }
+  pick(id) { this.id = id; this.o.view().sel = id; this.last = ''; }
+  held(sim) { return sim.player.holds ? sim.bodies.find((b) => b.id === sim.player.holds) : null; }
+  gear(sim) { const p = sim.player; return [['belt', '허리'], ['pack', '등']].map(([k, w]) => { const b = p[k] && sim.bodies.find((o) => o.id === p[k]); return b && { b, k, w }; }).filter(Boolean); }
+  // 달라진 때만 다시 그린다
+  draw(sim, show) {
+    const p = sim.player, self = this.id === p.id, b = !self && this.id && sim.bodies.find((o) => o.id === this.id), h = this.held(sim), my = self ? this.gear(sim) : []; if (self && !h && !my.length || !self && this.id && (!b || !b.alive || b.hid || b.dead != null && b.kind !== 'wolf' && b.kind !== 'villager')) return this.pick(null); this.el.hidden = !show || (!b && !h && !self); document.body.classList.toggle('picked', !this.el.hidden); if (this.el.hidden) return;
+    const kg = b?.F ? kgOf(b) : b?.pieces ? Math.round(b.pieces.reduce((n, p) => n + heft(p), 0) * 2.4 * 100) * 10 : 0, live = b?.hp > 0, can = b?.F && canLift(p, b), folk = b?.kind === 'villager', near = folk && Math.hypot(b.x - p.x, b.z - p.z) < 3.4, G = folk ? gearOf(sim, b) : [], see = folk && (G.length || h) ? watchers(sim, b, b).map((o) => NAME[o.key]) : null, asked = !!sim.ask;
+    const L = [], R = [], bt = (id, t, o = {}) => `<button data-k="${id}" ${o.i ? `data-i="${o.i}"` : ''} class="${o.c ?? ''}" ${o.off ? 'aria-disabled="true"' : ''}>${t}${o.s ? `<small>${o.s}</small>` : ''}</button>`;
+    if (folk && live) L.push(bt('speak', '말하기', { c: h ? '' : 'go' })); else if (!b && this.o.talks?.()) L.push(bt('talk', asked ? '대답하기' : '말하기', { c: asked ? 'go' : '' })); if (h) { L.push(bt('throw', '던지기', { c: b && !folk ? 'go' : '' })); if (!folk) L.push(bt('put', '놓기')); if (!folk && beltable(h) && !p.belt) L.push(bt('belt', '허리에 차기')); }
+    if (b) { L.push(bt('hit', '때리기'), bt('push', '밀기')); if (b.F && !h) L.push(bt('lift', '들기', can ? { c: 'go' } : { off: true, s: `${ARM.lift}kg까지` })); }
+    const call = (o, from, to, who = 'w') => actName({ do: '옮김', who, what: 't' + o.id, from, to }, { of: this.o.owner?.(o), by: 'w' }); // 단추의 이름도 말과 같은 이름표에서 나온다
+    if (folk) { if (h && live) { R.push(bt('give', call(h, 'w', { to: b.key }), { i: h.id, c: 'go' })); if (G.some((g) => fits(g.b, h))) R.push(bt('plant', call(h, 'w', { to: b.key, box: true }), { i: h.id })); } const had = new Set(); for (const g of G) { const off = !freeSlot(p, g.b); R.push(bt('take', call(g.b, b.key, { to: 'w' }), { i: g.b.id, off, s: off ? '손이 참' : `${ON[g.at]} ${g.b.name}` })); if (near) for (const q of inside(sim, g.b)) if (!had.has(q.name)) { had.add(q.name); R.push(bt('take', call(q, b.key, { to: 'w' }), { i: q.id, off: !freeSlot(p, q), s: `${g.b.name} 속 ${q.name}` })); } } }
+    for (const g of my) { R.push(bt('draw', g.k === 'pack' ? '내려놓기' : '꺼내기', { i: g.b.id, off: g.k === 'belt' && !!h, s: `${g.w} ${g.b.name}` })); if (g.k === 'pack') for (const q of inside(sim, g.b)) R.push(bt('draw', '꺼내기', { i: q.id, off: !!h, s: `${g.b.name} 속 ${q.name}` })); if (g.k === 'pack' && h && fits(g.b, h)) R.push(bt('stash', '바구니에 넣기', { i: h.id })); }
+    const eye = see && R.length ? `<p class="eye ${see.length ? 'on' : ''}">${see.length ? `보고 있는 사람: ${see.join(', ')}` : '보고 있는 다른 사람 없음'}</p>` : '', html = `<p>${h ? `<b>${eul(nameOf(h))} 들고 있음</b> ${kgText(kgOf(h))}` : self ? '<b>내가 지닌 것</b>' : ''}${b ? `${h ? '<i></i>' : ''}<b>${nameOf(b)}${b.dead != null ? ' (쓰러짐)' : ''}</b>${kg ? ` ${kgText(kg)}` : ''}` : ''}</p><div>${L.join('')}${b || self ? '<button data-k="x" class="x" aria-label="고르기 취소">✕</button>' : ''}</div>${eye}${R.length ? `<div class="gear">${R.join('')}</div>` : ''}`; if (html === this.last) return; this.last = html; this.el.innerHTML = html;
+  }
+}
