@@ -84,6 +84,7 @@ export const wire = (land, { seed, strict }) => {
       others,
       clear,
       walls: S.walls,
+      leave: S.leave,
       blocks: S.blocks,
       floors: S.floors,
       covers,

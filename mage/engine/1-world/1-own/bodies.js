@@ -1,5 +1,6 @@
 // 사람과 짐승의 몸만의 값과 하고 있는 몸짓. 자리와 자세와 젖음은 things 에 있다. 뜻도 기억도 성미도 여기 없다
 // 바꾸는 일마다 이름이 있다. 아무 칸이나 고치는 함수는 두지 않는다
+import { NOON } from '../../0-kernel/sleep.js';
 const freeze = (o) => {
     if (o && typeof o === 'object' && !Object.isFrozen(o)) {
       for (const k in o) freeze(o[k]);
@@ -32,6 +33,7 @@ export const make = () => {
         sawAt: -1e9,
         mindAt: null,
         wokeAt: 0,
+        /* 눈에 든 빛의 쪽(0-kernel/sleep) */ sun: NOON,
         ...structuredClone(o),
         g: { ...Object.fromEntries(NEEDS.map((n) => [n, 0])), ...o.g },
       }),
@@ -46,6 +48,8 @@ export const make = () => {
     gasp: (k, n) => mend(k, { gasp: n }),
     sleep: (k, t) => mend(k, { asleep: t }),
     wake: (k, t) => mend(k, { asleep: 0, wokeAt: t }),
+    // 눈에 든 빛
+    sun: (k, d) => mend(k, { sun: M.get(k).sun.map((v, i) => v + d[i]) }),
     learn: (k, what, d) => mend(k, { skill: { ...M.get(k).skill, [what]: (M.get(k).skill[what] ?? 0) + d } }),
     // 손의 진행: { list 차례, i 지금 몇째, act, from 앞에 센 초, end, … }. 없으면 쉬고 있다
     begin: (k, hands) => mend(k, { hands: hands && structuredClone(hands) }),

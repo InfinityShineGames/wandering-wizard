@@ -1,14 +1,11 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
 import { cellOf, midOf, floorsOf, stepOn, line } from '../0-kernel/path.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.clear', 'from.float', 'ground.level', 'ground.water'], submit: ['things.move', 'things.shape'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'ground.level', 'ground.water'], submit: ['things.move', 'things.shape'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
 const RUN = 4.5,
   /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002,
-  /* 벽이나 가구에 붙어 있던 몸이 옆으로 빠져나올 수 있는 거리 · 몸이 지나는지 보는 높이(m). 잠정 */ SQUEEZE = 0.8,
-  KNEE = 0.45,
-  CHEST = 1.1,
   /* 뜬 몸의 물낯에서 몸의 자리까지(from.float 과 같다) · 물에서 짚고 오를 수 있는 높이는 키의 이만큼. 잠정 */ AFLOAT = 0.4,
   CLIMB = 0.4;
 export const make = (read, submit) => {
@@ -40,8 +37,7 @@ export const make = (read, submit) => {
     let a = p,
       y = stepOn(m, c0, p[1]) ?? p[1],
       last = p[1],
-      /* 못 디디는 칸 안에 있나: 벽이나 가구에 몸이 닿을 만큼 붙어 있다. 거기서 나가는 것은 막지 않는다 */ inside = stepOn(m, c0, y) === null,
-      deep = 0;
+      /* 못 디디는 칸 안에 있나: 벽이나 가구에 몸이 닿을 만큼 붙어 있다. 거기서 떨어지는 쪽으로는 나갈 수 있다 */ inside = !sea && stepOn(m, c0, y) === null;
     for (const b of P) {
       const x = b[0] - a[0],
         z = b[2] - a[2],
@@ -58,16 +54,16 @@ export const make = (read, submit) => {
         W.push(at(Math.max(was, s - EDGE / n)));
         return false;
       };
-      /* 붙어 있던 데서 나가는 길에 몸이 벽이나 가구를 지나나. 무릎과 가슴 높이로 본다 */ const through = (s) => [KNEE, CHEST].some((h) => !from.clear([a[0], y + h, a[2]], [a[0] + x * s, y + h, a[2] + z * s]));
+      const far = inside ? from.leave(a, b, y) : 1;
       const go = line(m, a, b, (c, s) => {
         let h = c < 0 ? null : stepOn(m, c, y);
-        /* 물에 뜬 몸은 물낯을 따라간다 */ if (h === null && c >= 0 && sea) h = swims(m, c, who, bodies.of(who).tall);
-        if (h === null && (c < 0 || !inside)) return stop(s);
-        if (h === null) {
-          /* 아직 붙어 있다 */ if (deep + s * n > SQUEEZE || through(s)) return stop(s);
-          return true;
+        /* 물에 뜬 몸은 물낯을 따라간다. 물속의 단단한 것에는 막힌다 */ if (h === null && c >= 0 && sea) {
+          h = swims(m, c, who, bodies.of(who).tall);
+          const f = h === null || floorsOf(m, c).length ? 1 : from.leave(a, b, y, c);
+          if (f < 1) return stop(Math.min(s, f));
         }
-        if (inside && through(s)) return stop(s);
+        if (inside && s > far) return stop(far);
+        if (h === null) return (inside && c >= 0 && !floorsOf(m, c).length) || stop(c < 0 ? s : Math.min(s, from.leave(a, b, y, c)));
         inside = false;
         /* 높이는 늘 그 칸의 것이다. 점은 눈에 띄게 달라질 때만 찍고, 턱에서는 넘기 앞과 뒤에 찍는다 */ if (Math.abs(h - last) > 0.04) {
           flush(s);
@@ -81,9 +77,11 @@ export const make = (read, submit) => {
         return true;
       });
       if (!go) return { W, stopped: 1 };
-      if (inside && through(1)) return { W, stopped: 1 };
+      if (inside && far < 1) {
+        stop(far);
+        return { W, stopped: 1 };
+      }
       flush(1);
-      deep += n;
       W.push([b[0], y, b[2]]);
       a = b;
     }

@@ -26,9 +26,9 @@ export const make = (read, submit) => {
       const h = things.at(o.k, t);
       submit([['things.let', o.k, k, { p: h.p, q: h.q }]], k);
     }
-    /* 남이 안거나 업은 몸은 그대로 거기 있다 */ if (things.of(k).at.hand || things.of(k).at.back !== undefined || things.of(k).at.way?.falls) return;
-    const lies = things.pose(k) === 'lie',
-      f = from.floors(w.p[0], w.p[2], k).find((s) => !s.slight && s.y <= w.p[1] + 0.1);
+    const lies = things.pose(k) === 'lie';
+    /* 남이 안거나 업은 몸과 떨어지는 몸은 거기 있는 채로 늘어진다 */ if (things.of(k).at.hand || things.of(k).at.back !== undefined || things.of(k).at.way?.falls) return void (lies || submit([['things.shape', k, from.up(k, 'lie')]], k));
+    const f = from.floors(w.p[0], w.p[2], k).find((s) => !s.slight && s.y <= w.p[1] + 0.1);
     if (lies && !things.of(k).at.way) return;
     const p = [w.p[0], f?.y ?? w.p[1], w.p[2]],
       seat = (q) => things.seat(f ? f.k : 0, p, q, t);

@@ -19,15 +19,18 @@ export const make = (C, M, W, X) => {
   };
   const mine = (m) => m.self.hands.findIndex((o) => C.can(o.like, 'wear') || C.can(o.like, 'burn'));
   // 손에 든 것을 저 데에 놓는다
-  const down = (m, i, P) => {
+  const down = (m, i, P, q) => {
     const to = P.at(-1) ?? m.self.p;
-    return [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { hand: i }, to: { p: [to[0] + 0.35, to[1] + 0.02, to[2]] } } }];
+    return [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { hand: i }, to: { p: q ? [q[0], to[1] + 0.02, q[2]] : [to[0] + 0.35, to[1] + 0.02, to[2]] } } }];
   };
   const step = (m, x) => {
     const i = mine(m);
     if (i >= 0 && m.sky?.rain) {
-      const P = T.roofs(m, 3).map((p) => W.near(m, p, 0.6)).find(Boolean);
-      return P ? { acts: down(m, i, P), aim: { in: 1 } } : null;
+      /* 지붕 밑이라고 믿는 바로 그 점에 둔다. 처마 끝에 두면 도로 비를 맞는다 */ for (const q of T.roofs(m, 3)) {
+        const P = W.near(m, q, 0.6);
+        if (P) return { acts: down(m, i, P, q), aim: { in: 1 } };
+      }
+      return null;
     }
     const s = out(m, x)[0],
       P = s && W.reach(m, s.p, s);

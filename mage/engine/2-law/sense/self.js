@@ -2,10 +2,10 @@
 import { r2, r3 } from './marks.js';
 import { bellyOf } from '../../0-kernel/body.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
-export const needs = { read: ['things.pose', 'things.gut', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
+export const needs = { read: ['things.pose', 'things.gut', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, t, w, b, sl }) => {
-    /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600)) };
+    /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
     /* 몸속에 든 것이 아직 삭지 않았어도 배는 차 있다 */ for (const o of things.gut(k)) {
       const K = truth.kinds[o.kind]?.eat ?? {};
       g.hunger -= ((K.kcal ?? 0) / truth.unit.kcal) * o.n;
@@ -19,7 +19,7 @@ export const make = ({ things, bodies }, truth, known, X) => ({
         pose: things.pose(k),
         asleep: sl ? 1 : 0,
         g,
-        /* 배가 찬 만큼 0 ~ 1 */ belly: r2(Math.min(1, things.gut(k).reduce((s, o) => s + things.kg(o.k), 0) / bellyOf(things.dry(k)))),
+        /* 배가 찬 만큼 0 ~ 1 */ belly: r2(Math.min(1, things.fed(k) / bellyOf(things.dry(k)))),
         sick: Math.round(b.sick),
         wounds: b.wounds,
         wet: r2(things.of(k).s.wet ?? 0),

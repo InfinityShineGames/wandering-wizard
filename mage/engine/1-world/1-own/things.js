@@ -222,15 +222,9 @@ export const make = ({ known, truth }) => {
     return s;
   };
   const part = (s, m) => (s.work ? { ...s, work: Object.fromEntries(Object.entries(s.work).map(([j, v]) => [j, v * m])) } : s);
-  // 그것이 세계에서 없어진다. 그 위와 그 속에 있던 것은 있던 데에 남는다
+  // 그것이 세계에서 없어진다. 딸린 것은 제출이 먼저 내려놓는다
   const gone = (o) => {
-    const w = POS.get(o.k) ?? read.at(o.k, 0);
-    for (const k of [...(KEPT.get(o.k) ?? [])]) {
-      const c = M.get(k),
-        at = c.at.on === o.k ? up(w, c.at) : w;
-      drop(c);
-      put({ ...c, at: { p: at.p, q: at.q } });
-    }
+    if (KEPT.has(o.k)) throw new Error('딸린 것이 있는 채로 없어질 수 없다 ' + o.k);
     drop(o);
   };
   // 같은 데 있는 같은 것과 합친다. 흐르는 것은 같은 속에 있으면 섞인다. 온전한 것은 모습과 자국까지 같아야 한 무더기다
@@ -256,6 +250,11 @@ export const make = ({ known, truth }) => {
   // h 가 k 이거나 k 에 딸려 있나
   const inside = (h, k) => {
     for (let i = h; i !== undefined; i = M.has(i) ? holderOf(M.get(i).at)[0] : undefined) if (i === k) return true;
+    return false;
+  };
+  // 누구의 몸속에 있나. 몸속의 것은 무엇도 받치거나 담지 못한다
+  const eaten = (h) => {
+    for (let i = h; M.has(i); i = holderOf(M.get(i).at)[0]) if (M.get(i).at.gut !== undefined) return true;
     return false;
   };
   // 부피(L)
@@ -291,6 +290,13 @@ export const make = ({ known, truth }) => {
     all: () => [...M.values()],
     in: (k) => kept(k).filter((o) => o.at.in === k),
     gut: (k) => kept(k).filter((o) => o.at.gut === k),
+    // 배 속에 든 무게. 작은 것부터 더한다(번호가 끝자리에 새지 않게)
+    fed: (k) =>
+      kept(k)
+        .filter((o) => o.at.gut === k)
+        .map((o) => kg(o.k))
+        .sort((a, b) => a - b)
+        .reduce((s, v) => s + v, 0),
     held: (k) => kept(k).filter((o) => o.at.hand?.includes(k)).sort((a, b) => (a.at.i ?? 0) - (b.at.i ?? 0) || a.k - b.k),
     worn: (k) => kept(k).filter((o) => o.at.worn === k),
     back: (k) => kept(k).filter((o) => o.at.back === k),
@@ -356,9 +362,10 @@ export const make = ({ known, truth }) => {
     kg,
     // 속에 든 것과 지닌 것까지
     load: (k) => {
-      let n = kg(k);
-      for (const i of kept(k)) n += read.load(i.k) / (i.at.hand?.length || 1);
-      return n;
+      /* 작은 것부터 더한다. 번호의 차례로 더하면 끝자리가 번호를 따라 달라지고, 걸음의 빠르기까지 간다 */ return kept(k)
+        .map((i) => read.load(i.k) / (i.at.hand?.length || 1))
+        .sort((a, b) => a - b)
+        .reduce((s, v) => s + v, kg(k));
     },
     total: () => {
       let n = 0;
@@ -423,7 +430,7 @@ export const make = ({ known, truth }) => {
     // 할 수 있나. 같은 것에 걸린 n 은 제출이 미리 더해 온다
     can: {
       // 가는 데가 있고, 제 속이나 제 위가 아니고, 들어갈 만큼이고, 온전한 것을 쪼개지 않나
-      move: (k, n, from, to) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && same(M.get(k).at, from) && !!to && holderOf(to).every((h) => (M.has(h) || to.twig !== undefined) && !inside(h, k)) && (to.in === undefined || fits(k, n, to.in)) && (to.gut !== undefined || piece(k, n)),
+      move: (k, n, from, to) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && same(M.get(k).at, from) && !!to && holderOf(to).every((h) => (M.has(h) || to.twig !== undefined) && !inside(h, k) && !eaten(h)) && (to.in === undefined || fits(k, n, to.in)) && (to.gut !== undefined || piece(k, n)),
       turn: (k) => M.has(k),
       gain: (th) => !!known.kinds[th.kind] && th.n > 0,
       lose: (k, n, from) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && (!from || same(M.get(k).at, from)),

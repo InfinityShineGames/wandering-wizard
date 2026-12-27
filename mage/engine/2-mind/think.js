@@ -6,11 +6,11 @@ import { SLEEPY } from '../0-kernel/sleep.js';
 import { make as tools } from './tools.js';
 import { make as nature } from './nature.js';
 import { PARTS } from './parts.js';
+import { jams } from './jam.js';
 // 까닭 하나마다 길을 찾아 보는 후보의 수. 길 찾기는 비싸다 · 막힌 길을 몇 번쯤 다시 가 보나 · 접었다가 얼마 뒤에 다시 생각하나(초). 잠정
 const TRIES = 3,
   PATIENT = 3,
-  LATER = 600,
-  /* 막힌 쪽을 접어 두는 동안(초) */ WAITS = 180;
+  LATER = 600;
 const same = (a, b) => a.what === b.what && JSON.stringify(a.key ?? {}) === JSON.stringify(b.key ?? {});
 export const make = (C, M, W) => {
   const X = { ...tools(C, M, W), /* 불과 물과 지붕에 대해 믿는 것 */ T: nature(C, M, W) },
@@ -65,15 +65,8 @@ export const make = (C, M, W) => {
   };
   // 참을 만큼 막힌 쪽으로 다시 나서는 차례인가. 무슨 일을 하러 가든 거기는 막혀 있다. 사람에게 막혀 줄 서는 것이면 갑절을 참는다
   const jammed = (m, acts) => {
-    const j = m.jam,
-      g = acts.find((o) => o.act.do === 'go' && o.act.path);
-    if (!j || !g || m.t - j.t >= WAITS || j.n <= PATIENT * (1.5 - m.nature.성미) * (acts.some((o) => o.queue) ? 2 : 1)) return false;
-    const p = m.self.p,
-      q = g.act.path[0],
-      x = q[0] - p[0],
-      z = q[2] - p[2],
-      n = Math.sqrt(x * x + z * z);
-    return (j.p[0] - p[0]) * (j.p[0] - p[0]) + (j.p[2] - p[2]) * (j.p[2] - p[2]) < 0.25 && n > 0.02 && (x * j.u[0] + z * j.u[1]) / n > 0.5;
+    const g = acts.find((o) => o.act.do === 'go' && o.act.path);
+    return !!g && jams(m, g.act.path) > PATIENT * (1.5 - m.nature.성미) * (acts.some((o) => o.queue) ? 2 : 1);
   };
   const drop = (m, id) => (m.aims = m.aims.filter((a) => a.id !== id));
   // 이어 갈 뜻을 남는 뜻에 적는다. 때가 되면 떠올릴 것이면 그때도 뜻에 적는다
@@ -98,7 +91,7 @@ export const make = (C, M, W) => {
   // 고른 것을 하는 일로 적는다
   const take = (m, c, r) => {
     const a = keep(m, c, r);
-    m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, ...(a ? { id: a.id } : {}), ...(c.again ? { again: c.again } : {}) };
+    m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, ...(a ? { id: a.id } : {}) };
     return { acts: r.acts, say: r.say, why: c.what };
   };
   // 그 뜻의 다음 차례를 묻는다. 끝낸 칸의 결과는 물을 때 건네고 비운다
@@ -186,8 +179,7 @@ export const make = (C, M, W) => {
         put();
         continue;
       }
-      /* 줄 서는 쉼의 길이가 이것으로 늘어난다 */ const again = w.stuck && m.jam ? m.jam.n : 0;
-      const o = take(m, { ...c, again }, r);
+      const o = take(m, c, r);
       return { ...o, say: say ?? o.say };
     }
     m.doing = { what: '쉼', key: {}, v: 0, acts: [{ act: { do: 'rest' }, for: 300 }], t: m.t };

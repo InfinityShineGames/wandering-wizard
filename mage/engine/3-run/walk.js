@@ -4,14 +4,26 @@ import { girth, over } from '../0-kernel/body.js';
 import { armOf } from '../0-kernel/arm.js';
 // 몇 초 앞에서 알아차리나 · 몇 초를 못 나아가면 막힌 것을 느끼나. 잠정
 const AHEAD = 3,
-  STUCK = 3;
+  STUCK = 3,
+  /* 곁에서 못 나아가는 사람이 눈에 띄는 거리(m) */ CLOSE = 1.2,
+  /* 어깨 너비에 견준 몸의 두께. 옆으로 튼 몸이 차지하는 만큼. 어른의 어깨 45cm에 가슴 두께 26cm. 잠정 */ THIN = 0.6;
 export const make = ({ own, go }) => {
   const B = own.bodies.read,
     T = own.things.read,
     now = own.time.read.now,
     tell = own.bodies.do,
     TC = new Map() /* 짝 → 닿는 초. 걷는 길에서 나오는 값이라 저장하지 않는다 */;
-  const wide = (k) => girth(B.of(k).tall, T.kg(k));
+  const wide = (k) => girth(B.of(k).tall, T.kg(k)),
+    /* 남에게 막혀 못 나아간 초부터 몸을 튼다. 나아가면 다시 편다 */ slim = (k) => wide(k) * (B.of(k).feet?.slow ? THIN : 1);
+  // 막혀 선 사람은 곁의 깨어 있는 이들 눈에 띈다
+  const halted = (k) => {
+    const p = T.at(k, now()).p;
+    for (const b of alive()) {
+      if (b.k === k || b.asleep) continue;
+      const q = T.at(b.k, now()).p;
+      if ((q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]) < CLOSE * CLOSE && Math.abs(q[1] - p[1]) < 1) tell.feel(b.k, { what: 'near' });
+    }
+  };
   // 한 물건을 함께 쥔 짝들 [몸, 몸, 둘이 멀어질 수 있는 만큼: 두 팔과 쥔 것의 길이]
   const shared = () => {
     const L = [];
@@ -203,7 +215,7 @@ export const make = ({ own, go }) => {
         const /* 누구든 길을 꺾는 때마다 나눠 센다. 한 초를 곧은 금 하나로 보면 모서리를 가로질러 벽에 걸린다 */ cuts = [...new Set([t, t + 1, ...K.flatMap((k) => segs(k).map((g) => g[0]))])].filter((s) => s >= t && s <= t + 1).sort((a, b) => a - b),
           pulled = new Map(),
           press = [],
-          r = K.map(wide),
+          r = K.map(slim),
           tied = pairs.filter(([a]) => K.includes(a)).map(([a, b, n]) => [K.indexOf(a), K.indexOf(b), n]);
         let at = K.map((k) => flat(k, t)),
           y = K.map((k) => T.at(k, t).p[1]);
@@ -251,7 +263,7 @@ export const make = ({ own, go }) => {
             const e = E.find((x) => x[0] === b.k),
               q = e ? e[1] : flat(b.k, t + 1),
               h = e ? e[2] : T.at(b.k, t + 1).p[1];
-            if (Math.abs(h - y) > 1.4 || d(p, q) > wide(k) + wide(b.k) - 1e-3) continue;
+            if (Math.abs(h - y) > 1.4 || d(p, q) > slim(k) + slim(b.k) - 1e-3) continue;
             unite(k, b.k);
             more = 1;
           }
@@ -285,7 +297,10 @@ export const make = ({ own, go }) => {
             slow = far > (b.feet.far ?? Infinity) - 0.1 ? (b.feet.slow ?? 0) + 1 : 0;
           go.slip(k, [p[0], y[i], p[1]]);
           tell.walk(k, { ...b.feet, path: P, slip: 1, slow: slow % STUCK, far: slow ? (b.feet.far ?? far) : far });
-          if (slow === STUCK) tell.feel(k, { what: 'blocked', sec: STUCK });
+          if (slow === STUCK) {
+            tell.feel(k, { what: 'blocked', sec: STUCK });
+            halted(k);
+          }
         });
         for (const k of K) refresh(k);
       }

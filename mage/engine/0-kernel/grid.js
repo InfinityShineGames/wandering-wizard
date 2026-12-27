@@ -1,6 +1,6 @@
 // 길 지도. 상자들이 놓인 땅에서 어느 칸을 딛고 설 수 있나, 그 높이는 얼마인가
 // 법칙은 참 물건으로, 마음은 믿는 물건으로 이 식 하나를 쓴다. 다르면 벽 모서리에서 되풀이해 막힌다
-import { spanAt, fat } from './shape.js';
+import { spanAt, fat, slab, apart } from './shape.js';
 import { STEP, floorsOf, setFloors, mapWith } from './path.js';
 // 몸의 반 굵기 · 선 몸이 드는 높이 · 건널 수 있는 물의 깊이(m). 어른 기준이고 잠정
 export const GIRTH = 0.2,
@@ -10,6 +10,33 @@ export const GIRTH = 0.2,
 // 길에 걸리는 것인가. 한 걸음에 넘는 것 가운데 발 하나보다 좁은 것은 딛지도 막지도 않는다. lo hi 는 그것의 겉
 const FOOT = 0.25;
 export const matters = ({ lo, hi }) => hi[1] - lo[1] > STEP || Math.min(hi[0] - lo[0], hi[2] - lo[2]) > FOOT;
+// 벽이나 가구에 붙은 몸이 a 에서 b 로 가는 길에 갈 수 있는 몫 0 ~ 1. 몸은 한 걸음 높이부터 머리까지의 기둥이다
+// 단단한 것에 지금보다 더 깊이 닿는 쪽으로는 못 간다. 옅어지는 쪽과 그대로인 쪽으로는 간다. 볼록한 것까지의 거리는 금을 따라 한 번 줄었다 느는 것뿐이라, 처음 넘는 데를 반씩 좁혀 찾는다
+export const slide = (boxes, a, b, y) => {
+  const S = boxes.map((o) => slab(o, y + STEP, y + HEAD)).filter((L) => L.length),
+    /* 이만큼까지는 다가갈 수 있다: 지금 가장 가까운 것까지 */ lim = Math.min(GIRTH, ...S.map((L) => apart(L, a[0], a[2]))) - 1e-6;
+  let most = 1;
+  for (const L of S) {
+    const at = (s) => apart(L, a[0] + (b[0] - a[0]) * s, a[2] + (b[2] - a[2]) * s);
+    let lo = 0,
+      hi = most;
+    /* 가장 가까워지는 데 */ for (let i = 0; i < 40; i++) {
+      const u = lo + (hi - lo) / 3,
+        v = hi - (hi - lo) / 3;
+      if (at(u) <= at(v)) hi = v;
+      else lo = u;
+    }
+    if (at(hi) >= lim) continue;
+    lo = 0;
+    for (let i = 0; i < 40; i++) {
+      const m = (lo + hi) / 2;
+      if (at(m) < lim) hi = m;
+      else lo = m;
+    }
+    most = lo;
+  }
+  return most;
+};
 export const make = ({ path, y, deep }) => {
   const { N, C, way, wall: edge } = path,
     H = (N * C) / 2,
