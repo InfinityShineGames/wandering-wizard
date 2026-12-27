@@ -11,8 +11,15 @@ export const make = (read, submit) => {
       o = things.of(k);
     return f.wide > BIG || (things.load(k) / o.n) * n > ONE ? 2 : 1;
   };
+  // 이 사람이 딛거나 앉아 있는 것들
+  const under = (who) => {
+    const L = [];
+    for (let i = things.of(who).at.on; i !== undefined; i = things.of(i).at.on) L.push(i);
+    return L;
+  };
   // 이 손들이 이것을 몇이나 더 쥘 수 있나
   const room = (who, k) => {
+    /* 저를 받치는 것을 당기면 저도 함께 눌린다. 제 몸을 제가 들 수는 없다 */ if (under(who).includes(k)) return 0;
     const H = things.held(who).filter((o) => o.k !== k),
       free = 2 - H.reduce((s, o) => s + hands(o.k, o.n), 0),
       f = things.form(k),

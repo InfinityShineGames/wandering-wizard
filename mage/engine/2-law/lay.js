@@ -2,7 +2,7 @@
 import { overlap, moved, NOTURN } from '../0-kernel/shape.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.form', 'things.room', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.gap', 'from.base'],
-  submit: ['things.move', 'things.let'],
+  submit: ['things.let'],
 };
 // 붓는 빠르기(L/s). 한 초에 다 붓는 셈이라 크게 둔다 · 몸과 겹치면 밀어 놓는 눈금과 가장 먼 만큼(m). 잠정
 const POUR = 100,
@@ -14,7 +14,7 @@ export const make = (read, submit) => {
   const what = (g, who) => {
     const f = from.find(who, g.what),
       o = f && things.of(f.k);
-    return o?.at.hand?.includes(who) ? { k: f.k, o, n: Math.min(g.n ?? o.n, o.n) } : null;
+    /* 온전한 것은 하나씩이다 */ return o?.at.hand?.includes(who) ? { k: f.k, o, n: Math.min(things.form(f.k).flows ? (g.n ?? o.n) : Math.ceil((g.n ?? o.n) - 1e-6), o.n) } : null;
   };
   const shape = (k, p, q) => things.form(k).boxes.map((b) => moved(b, p, q ?? NOTURN));
   // 가리킨 데보다 조금 위에서 내려, 모양의 어디든 먼저 닿는 데서 선다. 사람 위에는 놓지 않는다
@@ -48,7 +48,7 @@ export const make = (read, submit) => {
       if (!x) return [];
       if (g.to.in) {
         const c = from.find(who, g.to.in);
-        return c && things.form(c.k).holds ? [{ on: 'room' + c.k, kind: 'flow', have: things.room(c.k), n: things.bulk(x.k, x.n), rate: POUR, into: c.k }] : [];
+        return c && things.form(c.k).holds && things.form(c.k).opens ? [{ on: 'room' + c.k, kind: 'flow', have: things.room(c.k), n: things.bulk(x.k, x.n), rate: POUR, into: c.k }] : [];
       }
       if (!g.to.p || !from.can(who, g.to.p, { k: x.k })) return [];
       const at = spot(g, who, x, g.to.p);
@@ -58,7 +58,7 @@ export const make = (read, submit) => {
       const x = what(g, who),
         w = got[0];
       if (!x || !w) return false;
-      /* 여럿이 쥔 것은 제 손만 뗀다 */ const put = (n, at) => submit(x.o.at.hand.length > 1 ? [['things.let', x.k, who, at]] : [['things.move', x.k, n, x.o.at, at]], who);
+      /* 손에서 떠나는 것은 모두 놓기다. 여럿이 쥔 것은 제 손만 뗀다. 같은 초에 남이 쥐는 것과 함께 풀린다 */ const put = (n, at) => submit([['things.let', x.k, who, at, n]], who);
       if (w.into) {
         const one = things.bulk(x.k, 1),
           m = things.form(x.k).flows ? w.n / one : Math.floor(w.n / one + 1e-9);

@@ -53,7 +53,7 @@ export const make = (C, M, W) => {
     for (const { act: g } of acts) {
       if (g.do === 'go' && g.path) p = g.path.at(-1);
       if (g.do === 'pose' && g.pose !== 'stand' && X.sour(m, 'pose', g.at ?? p)) return true;
-      if ((g.how === 'grip' || g.do === 'gulp') && g.what.p && X.sour(m, g.how ?? g.do, g.what.p, g.what.like)) return true;
+      if ((g.how === 'grip' || g.do === 'gulp') && X.sour(m, g.how ?? g.do, g.what.p ?? p, g.what.like)) return true;
     }
     return false;
   };
@@ -141,7 +141,8 @@ export const make = (C, M, W) => {
       say = r.say;
       keep(m, q, r);
     }
-    /* 하던 일의 지금 값. 뜻이 지워졌으면 할 까닭도 없다. 쉬는 것은 벌여 놓은 일이 아니므로, 쉴 까닭이 없어졌으면 그만둔다 */ const idle = m.doing?.acts[m.self.act?.i]?.act.do === 'rest',
+    /* 하던 일의 지금 값. 뜻이 지워졌으면 할 까닭도 없다. 쉬는 것은 벌여 놓은 일이 아니므로, 쉴 까닭이 없어졌으면 그만둔다. 까닭이 있어 기다리는 쉼은 뜻(id)이나 줄(queue)로 적혀 있다 */ const now = m.doing?.acts[m.self.act?.i],
+      idle = now?.act.do === 'rest' && !now.queue,
       cur = w.done || !m.doing ? null : m.doing.id && !m.aims.some((a) => a.id === m.doing.id) ? 0 : (L.find((c) => same(c, m.doing))?.v ?? (idle ? 0 : m.doing.v));
     /* 하던 일이 남아 있으면 훨씬 나은 일일 때만 바꾼다 */ if (cur !== null && (!L.length || (cur > 0 && same(L[0], m.doing)) || L[0].v < cur * 1.2 + (cur > 0 ? 4 : 0))) return { keep: 1, say, why: m.doing.what };
     const tried = {};

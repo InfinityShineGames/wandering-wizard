@@ -1,6 +1,7 @@
 // 제 몸이 느끼는 것
 import { r2, r3 } from './marks.js';
-export const needs = { read: ['things.pose', 'things.gut', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'bodies.of'] };
+import { bellyOf } from '../../0-kernel/body.js';
+export const needs = { read: ['things.pose', 'things.gut', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, w, b, sl }) => {
     const g = { ...b.g };
@@ -17,6 +18,7 @@ export const make = ({ things, bodies }, truth, known, X) => ({
         pose: things.pose(k),
         asleep: sl ? 1 : 0,
         g,
+        /* 배가 찬 만큼 0 ~ 1 */ belly: r2(Math.min(1, things.gut(k).reduce((s, o) => s + things.kg(o.k), 0) / bellyOf(things.dry(k)))),
         sick: Math.round(b.sick),
         wounds: b.wounds,
         wet: r2(things.of(k).s.wet ?? 0),
