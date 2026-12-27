@@ -1,6 +1,7 @@
 // 눈길. 눈에서 그 점까지 막는 것이 있나, 이 거리와 밝기에서 그만한 것이 보이나
 // 보는 쪽(지각의 법칙)과 「보였어야 하는데 안 보였나」를 세는 쪽(마음)이 이 식 하나를 함께 쓴다
 // 막는 것 하나는 shape.js 의 상자다. 누구의 무엇인지 모른다
+import { bulk } from './body.js';
 const sq = (x) => x * x;
 const CELL = 2;
 const each = (b, f) => {
@@ -108,6 +109,26 @@ export const clear = (G, a, p, L, skip) => {
       if (t > 1e-6 && t < till) till = t;
     }
   return !between(G, a, p, skip, till, 1);
+};
+// 앞에 있는 몸들이 그 점을 가리나. L [{ p, pose }]. 보는 법칙과 마음이 함께 쓴다
+export const hides = (L, eye, p) => {
+  const x = p[0] - eye[0],
+    y = p[1] - eye[1],
+    z = p[2] - eye[2],
+    n = x * x + z * z;
+  if (n < 0.01) return false;
+  for (const q of L) {
+    const a = q.p[0] - eye[0],
+      b = q.p[2] - eye[2],
+      s = (a * x + b * z) / n;
+    if (s <= 0.05 || s >= 0.97) continue;
+    const [r, top] = bulk(q.pose),
+      u = a - x * s,
+      v = b - z * s,
+      h = eye[1] + y * s - q.p[1];
+    if (u * u + v * v < r * r && h < top && h > -0.05) return true;
+  }
+  return false;
 };
 // 그 점의 밝기. 0 캄캄 ~ 1 한낮. light { sky 하늘의 밝기, fires [{ p, W 세기 }] }, open 하늘이 드는 몫
 export const bright = (light, p, open = 1) => {

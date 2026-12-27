@@ -1,17 +1,18 @@
 // 무엇을 할까. 갈래마다 할 만한 일을 내고, 값이 가장 큰 것을 고른다. 우연은 없다
-// 뜻과 차례를 나눈다: 뜻이 남아 있으면 그 갈래에 다음 차례만 묻고, 온 후보는 뜻이 다했거나 값이 달라졌을 때만 따진다
+// 뜻과 차례를 나눈다. 뜻은 여러 번에 걸친 일이고 m.aims 에 여럿이 남아 있을 수 있다: 밥을 먹고 와도 짓던 집의 뜻은 그대로다
+// 뜻이 이어지는 동안은 그 갈래에 다음 차례만 묻고, 온 후보는 뜻이 다했거나 몸의 느낌이 달라졌을 때만 따진다
 import { darkAt } from '../0-kernel/day.js';
 import { make as tools } from './tools.js';
 import { PARTS } from './parts.js';
-// 길을 찾아 보는 후보의 수. 길 찾기는 비싸다
-// · 막힌 길을 몇 번쯤 다시 가 보나 · 접었다가 얼마 뒤에 다시 생각하나(초). 잠정
-const TRIES = 7,
+// 까닭 하나마다 길을 찾아 보는 후보의 수. 길 찾기는 비싸다 · 막힌 길을 몇 번쯤 다시 가 보나 · 접었다가 얼마 뒤에 다시 생각하나(초). 잠정
+const TRIES = 3,
   PATIENT = 3,
   LATER = 600;
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a, b) => a.what === b.what && JSON.stringify(a.key ?? {}) === JSON.stringify(b.key ?? {});
 export const make = (C, M, W) => {
   const X = tools(C, M, W),
-    P = Object.entries(PARTS).map(([name, f]) => ({ name, ...f(C, M, W, X) }));
+    P = Object.entries(PARTS).map(([name, f]) => ({ name, ...f(C, M, W, X) })),
+    part = (n) => P.find((q) => q.name === n);
   // 갈래들이 함께 받는 것. 비싼 것은 처음 물을 때 한 번 센다
   const context = (m) => {
     const g = m.self.g,
@@ -19,10 +20,12 @@ export const make = (C, M, W) => {
       h = (t % 86400) / 3600,
       dark = darkAt(h);
     let S = null,
-      part = null;
-    const L = [];
+      now = null;
+    const L = [],
+      Q = [];
     return {
       L,
+      Q,
       g,
       t,
       h,
@@ -32,62 +35,109 @@ export const make = (C, M, W) => {
       stock: () => (S ??= X.stock(m)),
       // what 까닭의 이름(화면과 기록) · v 값 · plan 몸짓의 차례를 내는 함수 · key 무엇에 대한 것인가 · at 가야 할 데 · aim 이어 갈 뜻(글로 적을 수 있는 값)
       add: (what, v, plan, key = {}, at, aim) => {
-        if (v > 0 && (!at || !X.sour(m, 'way', at))) L.push({ what, v, plan, key, at, aim, part });
+        if (v > 0 && (!at || !X.sour(m, 'way', at))) L.push({ what, v, plan, key, at, aim, part: now });
       },
-      by: (n) => (part = n),
+      // 입으로 할 것. 손발이 하던 일은 그대로다
+      say: (what, v, words, key = {}) => {
+        if (v > 0) Q.push({ what, v, words, key, part: now });
+      },
+      by: (n) => (now = n),
     };
   };
   const order = (a, b) => b.v - a.v || (JSON.stringify([a.what, a.key]) < JSON.stringify([b.what, b.key]) ? -1 : 1);
   // 몸짓의 차례만 낼 수도, 말을 함께 낼 수도 있다
-  const plan = (r) => (Array.isArray(r) ? { acts: r } : r);
+  const plan = (r) => (Array.isArray(r) ? { acts: r } : (r ?? {}));
+  // 이 차례 가운데 벌써 거기서 안 됐던 것이 있나. 갈래마다 묻게 두면 빠뜨린다
+  const vain = (m, acts) => {
+    let p = m.self.p;
+    for (const { act: g } of acts) {
+      if (g.do === 'go' && g.path) p = g.path.at(-1);
+      if (g.do === 'pose' && g.pose !== 'stand' && X.sour(m, 'pose', g.at ?? p)) return true;
+      if ((g.how === 'grip' || g.do === 'gulp') && g.what.p && X.sour(m, g.how ?? g.do, g.what.p, g.what.like)) return true;
+    }
+    return false;
+  };
+  const drop = (m, id) => (m.aims = m.aims.filter((a) => a.id !== id));
+  // 고른 것을 하는 일로 적는다. 이어 갈 뜻이 있으면 남는 뜻에도 적는다
+  const take = (m, c, r) => {
+    const aim = r.aim ?? c.aim;
+    let id = c.id;
+    if (aim) {
+      const a = m.aims.find((q) => (id ? q.id === id : q.part === c.part && same(q, c)));
+      if (a) {
+        a.aim = aim;
+        id = a.id;
+      } else {
+        id = m.nid++;
+        m.aims.push({ id, part: c.part, what: c.what, key: c.key, aim, v: c.v, since: m.t });
+      }
+    }
+    m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, ...(id && aim ? { id } : {}), ...(c.again ? { again: c.again } : {}) };
+    return { acts: r.acts, say: r.say, why: c.what };
+  };
   return {
     parts: P,
     judge: (m) => {
-      const w = m.why;
+      const w = m.why,
+        did = m.did ?? [];
       m.why = {};
+      m.did = [];
       /* 하던 일을 두고 걸음만 고치기 */ if (!w.done && m.doing)
         for (const p of P) {
           const acts = p.mend?.(m, w);
           if (acts) {
             m.doing = { ...m.doing, acts };
-            return { acts, why: m.doing.what };
+            /* 그 초에 들은 말은 다음 초에 따진다 */ if (w.by) m.why = { by: w.by };
+            return { acts, why: m.doing.what, ...(w.by ? { mind: m.t + 1 } : {}) };
           }
         }
-      /* 뜻이 남아 있으면 다음 차례만 */ if (w.done && !w.stuck && m.doing?.aim) {
-        const p = P.find((q) => q.name === m.doing.part),
-          r = p?.next?.(m, m.doing.aim, w.ok);
-        if (r) {
-          const { acts = [], say, aim = m.doing.aim } = plan(r);
-          m.doing = { ...m.doing, acts, aim, t: m.t };
-          return { acts, say, why: m.doing.what };
-        }
+      const own = m.doing?.id ? m.aims.find((a) => a.id === m.doing.id) : null;
+      let say;
+      /* 뜻이 남아 있으면 다음 차례만. 몸의 느낌이 달라졌으면 온 후보를 따진다. 대꾸를 기다리던 뜻은 말이 들린 초에 이어진다 */ if (own && !w.stuck && !w.band && (w.done || w.by?.includes(own.part))) {
+        const r = plan(part(own.part)?.next?.(m, own.aim, did));
+        say = r.say;
+        if (r.acts?.length) return take(m, { ...own, v: m.doing.v }, { ...r, aim: r.aim ?? own.aim });
+        if (r.aim) own.aim = r.aim;
+        else if (!say) drop(m, own.id);
       }
       const x = context(m);
       for (const p of P) {
         x.by(p.name);
         p.cand?.(m, x);
       }
-      const L = x.L.sort(order);
-      /* 하던 일이 남아 있으면 훨씬 나은 일일 때만 바꾼다 */ if (!w.done && m.doing && (!L.length || L[0].v < m.doing.v * 1.2 + 4 || L[0].what === m.doing.what)) return { keep: 1, why: m.doing.what };
-      let n = 0;
+      /* 남아 있는 뜻도 저마다 지금의 값으로 견준다. 값이 다한 뜻은 잊는다 */ for (const a of [...m.aims]) {
+        const p = part(a.part),
+          v = p?.worth ? p.worth(m, a.aim, x) : a.v;
+        for (let i = x.L.length - 1; i >= 0; i--) if (x.L[i].part === a.part && same(x.L[i], a)) x.L.splice(i, 1);
+        if (!(v > 0)) drop(m, a.id);
+        else x.L.push({ ...a, v, plan: () => p.next(m, a.aim, a.id === own?.id ? did : []) });
+      }
+      const L = x.L.sort(order),
+        q = x.Q.sort(order)[0];
+      if (!m.self.says && q) say ??= q.words();
+      const cur = !w.done && m.doing ? (L.find((c) => same(c, m.doing))?.v ?? m.doing.v) : null;
+      /* 하던 일이 남아 있으면 훨씬 나은 일일 때만 바꾼다 */ if (cur !== null && (!L.length || same(L[0], m.doing) || L[0].v < cur * 1.2 + 4)) return { keep: 1, say, why: m.doing.what };
+      const tried = {};
       for (const c of L) {
-        if (n++ >= TRIES) break;
+        if ((tried[c.what] = (tried[c.what] ?? 0) + 1) > TRIES) continue;
         const r = plan(c.plan());
-        if (!r?.acts?.length && !r?.say) {
-          /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다 */ if (c.at) m.fails.push({ do: 'way', p: c.at, t: m.t });
+        if (!r.acts?.length) {
+          if (r.say) say ??= r.say;
+          else if (c.id) drop(m, c.id);
+          /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다 */ else if (c.at) m.fails.push({ do: 'way', p: c.at, t: m.t });
           continue;
         }
-        /* 막혀서 다시 하는 같은 일이다. 참을 만큼 해 보았으면 한동안 접는다 */ const again = w.stuck && m.doing?.what === c.what && same(m.doing.key, c.key) ? (m.doing.again ?? 0) + 1 : 0;
+        if (vain(m, r.acts)) continue;
+        /* 막혀서 다시 하는 같은 일이다. 참을 만큼 해 보았으면 한동안 접는다 */ const again = w.stuck && m.doing && same(m.doing, c) ? (m.doing.again ?? 0) + 1 : 0;
         if (again > PATIENT * (1.5 - m.nature.성미) && c.at) {
           m.fails.push({ do: 'way', p: c.at, t: m.t, sour: LATER });
           continue;
         }
-        if (c.key.place !== undefined) m.been[c.key.place] = m.t;
-        m.doing = { what: c.what, v: c.v, acts: r.acts ?? [], t: m.t, part: c.part, key: c.key, ...(again ? { again } : {}), ...(r.aim ?? c.aim ? { aim: r.aim ?? c.aim } : {}) };
-        return { acts: m.doing.acts, say: r.say, why: c.what };
+        const o = take(m, { ...c, again }, r);
+        return { ...o, say: o.say ?? say };
       }
-      m.doing = { what: '쉼', v: 0, acts: [{ act: { do: 'rest' }, for: 300 }], t: m.t };
-      return { acts: m.doing.acts, why: '쉼' };
+      m.doing = { what: '쉼', key: {}, v: 0, acts: [{ act: { do: 'rest' }, for: 300 }], t: m.t };
+      return { acts: m.doing.acts, say, why: '쉼' };
     },
   };
 };

@@ -29,14 +29,14 @@ export const make = ({ things, ground, blocks, rev, covers, first, light, fires 
     }
     return v;
   };
-  const seen = (eye, L, wide) => {
+  const seen = (eye, L, wide, hid) => {
     for (const p of fivePoints(L)) {
       const d = Math.sqrt((p[0] - eye[0]) * (p[0] - eye[0]) + (p[1] - eye[1]) * (p[1] - eye[1]) + (p[2] - eye[2]) * (p[2] - eye[2]));
-      if (d * NEED < wide && clear(blocks(), eye, p, L)) return { p, r: Math.max(0.2, d) / wide };
+      if (d * NEED < wide && !hid?.(p) && clear(blocks(), eye, p, L)) return { p, r: Math.max(0.2, d) / wide };
     }
     return null;
   };
-  const visible = (eye, k, t) => seen(eye, things.boxes(k, t), things.form(k).wide);
+  const visible = (eye, k, t, hid) => seen(eye, things.boxes(k, t), things.form(k).wide, hid);
   const ok = (r, b) => catches(r, 1, b);
   // 제 눈의 자리에서 센다. 가만히 있는 사람은 자리가 그대로라 다시 세지 않는다. 처음 표의 것은 표의 자리로 세므로, 그사이 들렸다 돌아와도 같다
   const fixed = (eye) => {
@@ -76,15 +76,15 @@ export const make = ({ things, ground, blocks, rev, covers, first, light, fires 
     // 이 눈에서 지금 보이는 바닥 칸과 밝기 [[칸, 밝기]]
     floor: (eye, t) => fixed(eye).cells.map(([c, x, y, z]) => [c, lit([x, y, z], t)]),
     // 처음 그대로인 것 가운데 보이는 것 [번호, 처음 표의 몇째]
-    still: (eye, t) => {
+    still: (eye, t, hid) => {
       const N = first.now(),
         L = [];
-      for (const [i, p, r] of fixed(eye).L) if (N.has(i) && ok(r, lit(p, t))) L.push([N.get(i), i]);
+      for (const [i, p, r] of fixed(eye).L) if (N.has(i) && !hid?.(p) && ok(r, lit(p, t))) L.push([N.get(i), i]);
       return L;
     },
-    // 그 밖의 것 하나
-    sees: (eye, k, t) => {
-      const v = visible(eye, k, t);
+    // 그 밖의 것 하나. hid(점) 남의 몸이 그 점을 가리나
+    sees: (eye, k, t, hid) => {
+      const v = visible(eye, k, t, hid);
       return !!v && ok(v.r, lit(v.p, t));
     },
   };

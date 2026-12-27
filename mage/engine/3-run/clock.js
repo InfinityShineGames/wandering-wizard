@@ -167,7 +167,7 @@ export const make = (W, minds, { strict } = {}) => {
         if (d < -1e-6) left.push({ like, n: round(-d) });
       }
       const p = T.at(e.k, t).p;
-      tell.note(e.k, { i: h.i, do: h.act.do, ...(h.act.how ? { how: h.act.how } : {}), sec: t - h.from, moved: round(Math.sqrt((p[0] - h.p0[0]) * (p[0] - h.p0[0]) + (p[2] - h.p0[2]) * (p[2] - h.p0[2]))), at: p.map(round), got, left, ...(e.cut || e.broke ? { cut: 1 } : {}), ...(e.no ? { no: 1 } : {}) });
+      tell.note(e.k, { i: h.i, act: h.list[h.i].act, do: h.act.do, ...(h.act.how ? { how: h.act.how } : {}), sec: t - h.from, moved: round(Math.sqrt((p[0] - h.p0[0]) * (p[0] - h.p0[0]) + (p[2] - h.p0[2]) * (p[2] - h.p0[2]))), at: p.map(round), got, left, ...(e.cut || e.broke ? { cut: 1 } : {}), ...(e.no ? { no: 1 } : {}) });
       e.short = e.broke || e.no || short(h.act, p);
     }
     return E;
@@ -213,6 +213,7 @@ export const make = (W, minds, { strict } = {}) => {
     const S = [];
     for (const [k, a] of R) {
       if (a.say) speak(k, a.say);
+      if (a.mind) tell.mind(k, a.mind);
       own.ledger.do.line({ t, who: k, why: a.why, acts: a.acts, keep: a.keep });
       if (a.keep && B.of(k).hands) continue;
       const list = a.acts?.length ? a.acts : [{ act: { do: 'rest' }, for: ROUND }];
@@ -278,7 +279,7 @@ export const make = (W, minds, { strict } = {}) => {
       if (e.mid && !e.broke) continue;
       const n = e.h.i + 1,
         next = e.h.list[n];
-      if (!e.short && next && (isFeet(next) || next.feet || !next.act.what || from.find(e.k, next.act.what))) S.push([e.k, e.h.list, n]);
+      if (!e.short && next && (isFeet(next) || next.feet || !next.act.what || from.find(e.k, next.act.what) || from.pool(e.k, next.act.what))) S.push([e.k, e.h.list, n]);
       else {
         tell.begin(e.k, null);
         wake.add(e.k);
@@ -292,7 +293,14 @@ export const make = (W, minds, { strict } = {}) => {
           d = Math.sqrt((p[0] - n.p[0]) * (p[0] - n.p[0]) + (p[2] - n.p[2]) * (p[2] - n.p[2]));
         if (loudAt(n, d) > (b.asleep ? 0.12 : 0.02) || (n.kind === 'event' && !b.asleep && d < 30)) wake.add(b.k);
       }
-    for (const b of B.all()) if (b.alive && t - b.sawAt >= ROUND) wake.add(b.k);
+    for (const b of B.all()) {
+      if (!b.alive) continue;
+      if (t - b.sawAt >= ROUND) wake.add(b.k);
+      /* 떠올리기로 한 때. 자면 깰 때까지 미뤄진다 */ if (b.mindAt && b.mindAt <= t && !b.asleep) {
+        tell.mind(b.k, null);
+        wake.add(b.k);
+      }
+    }
     feel([...wake].filter((k) => B.of(k).alive).sort((a, b) => a - b));
     own.news.do.clear(t);
     walk.clash();
@@ -306,6 +314,7 @@ export const make = (W, minds, { strict } = {}) => {
       if (!b.alive) continue;
       if (b.mouth) n = Math.min(n, Math.max(t + 1, b.mouth.end));
       if (b.felt.length) n = t + 1;
+      if (b.mindAt && !b.asleep) n = Math.min(n, Math.max(t + 1, b.mindAt));
       n = Math.min(n, Math.max(t + 1, b.hands ? (b.hands.end ?? t + ROUND) : t + 1), Math.max(t + 1, b.sawAt + ROUND));
     }
     for (const k of T.ways()) if (T.of(k).at.falls) n = Math.min(n, Math.max(t + 1, T.of(k).at.end));

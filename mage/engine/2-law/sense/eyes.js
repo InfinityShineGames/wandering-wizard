@@ -1,7 +1,7 @@
 // 눈. 둘레의 바닥과 물건과 사람. 크기와 밝기와 막힌 것이 무엇이 보이는지를 정한다
 import { soon } from '../../0-kernel/meet.js';
 import { spin } from '../../0-kernel/shape.js';
-import { catches } from '../../0-kernel/sight.js';
+import { catches, hides } from '../../0-kernel/sight.js';
 import { r2, r3, pt, dist } from './marks.js';
 // 이보다 멀면 움직임을 눈여겨보지 않는다(m) · 몇 초 앞까지 내다보나. 잠정
 // · 몸이 맞닿은 만큼(m)
@@ -50,16 +50,6 @@ export const make = ({ things, bodies, from }, truth, known, X) => {
       const L = [],
         P = [],
         far = (p) => dist(p, w.p);
-      for (const [i, n] of see.still(e, t)) {
-        const l = X.look(things.of(i));
-        L.push([far(things.at(i, t).p), Object.keys(l).length ? { i: n, look: l } : { i: n }]);
-      }
-      for (const o of things.all()) {
-        if (!(o.at.p || o.at.way) || first.same(o.k) || bodies.of(o.k)) continue;
-        if (!see.sees(e, o.k, t)) continue;
-        const v = things.at(o.k, t);
-        L.push([far(v.p), { ...X.like(o), p: pt(v.p), q: v.q.map(r3), look: X.look(o) }]);
-      }
       for (const q of bodies.all()) {
         if (q.k === k) continue;
         const v = body(e, q, t);
@@ -81,6 +71,18 @@ export const make = ({ things, bodies, from }, truth, known, X) => {
             ...(q.sick > 45 && v.d < 8 ? { ill: 1 } : {}),
           },
         ]);
+      }
+      /* 보이는 사람의 몸은 그 뒤의 것을 가린다 */ const B = P.map((x) => x[1]).filter((q) => Math.abs(q.p[0] - w.p[0]) + Math.abs(q.p[2] - w.p[2]) > 0.05),
+        hid = (p) => hides(B, e, p);
+      for (const [i, n] of see.still(e, t, hid)) {
+        const l = X.look(things.of(i));
+        L.push([far(things.at(i, t).p), Object.keys(l).length ? { i: n, look: l } : { i: n }]);
+      }
+      for (const o of things.all()) {
+        if (!(o.at.p || o.at.way) || first.same(o.k) || bodies.of(o.k)) continue;
+        if (!see.sees(e, o.k, t, hid)) continue;
+        const v = things.at(o.k, t);
+        L.push([far(v.p), { ...X.like(o), p: pt(v.p), q: v.q.map(r3), look: X.look(o) }]);
       }
       const sort = (A) => A.sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1]) < JSON.stringify(b[1]) ? -1 : 1)).map((x) => x[1]);
       return { floor: see.floor(e, t).map(([c, b]) => [c, r2(b)]), things: sort(L), people: sort(P) };

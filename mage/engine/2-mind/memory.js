@@ -1,10 +1,9 @@
 // 기억. 믿는 것은 늘 마지막으로 본 대로다. 보였어야 하는데 안 보인 것은 「없더라」로 고쳐 적고 지우지 않는다
 // 마음 m 은 글로 적을 수 있는 값뿐이다
-import { clear as open, catches, fivePoints, index } from '../0-kernel/sight.js';
+import { clear as open, catches, fivePoints, index, hides } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
-// 같은 것으로 보는 거리(m) · 사람 하나가 가리는 반 너비(m) · 어긋난 일을 기억하는 동안(초). 잠정
+// 같은 것으로 보는 거리(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
-  BACK = 0.25,
   SOUR = 7200;
 const gap = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 export const make = (C) => {
@@ -15,16 +14,6 @@ export const make = (C) => {
   };
   // 믿는 것들 사이로 그 점이 보이나. L 은 보려는 그것의 상자들
   const clear = (m, B, eye, p, L) => open(C.see, eye, p, L, B.skip) && (!B.more || open(B.more, eye, p, L));
-  // 앞에 선 사람의 등이 가리나
-  const behind = (people, eye, p) =>
-    people.some((q) => {
-      const x = p[0] - eye[0],
-        z = p[2] - eye[2],
-        n = x * x + z * z;
-      if (n < 0.01) return false;
-      const s = ((q.p[0] - eye[0]) * x + (q.p[2] - eye[2]) * z) / n;
-      return s > 0.05 && s < 0.97 && (q.p[0] - eye[0] - x * s) * (q.p[0] - eye[0] - x * s) + (q.p[2] - eye[2] - z * s) * (q.p[2] - eye[2] - z * s) < BACK * BACK;
-    });
   return {
     blocks,
     clear,
@@ -36,9 +25,7 @@ export const make = (C) => {
       m.movers = v.movers;
       m.fails = m.fails.filter((f) => v.t - f.t < (f.sour ?? SOUR));
       for (const d of v.did) {
-        const c = m.doing?.acts[d.i],
-          g = c?.act;
-        if (!g || g.do !== d.do) continue;
+        const g = d.act;
         /* 길의 끝에 못 닿았다: 선 데 앞이 막힌 것이다 */ if (g.do === 'go' && g.path && !d.cut) {
           const e = g.path.at(-1),
             x = e[0] - d.at[0],
@@ -53,7 +40,7 @@ export const make = (C) => {
         }
         /* 손을 뻗었는데 빈손이다: 거기 그것이 없더라 */ if (g.how === 'grip' && !d.got.length && !d.cut) {
           m.fails.push({ do: 'grip', p: g.what.p, like: g.what.like, t: v.t });
-          less(m, g.what, Infinity, v.t);
+          /* 닿았는데 못 든 것이면 거기 있는 것이다 */ if (!v.felt.some((f) => f.what === 'heavy')) less(m, g.what, Infinity, v.t);
         }
         if (g.how === 'grip') for (const x of d.got) less(m, { ...g.what, like: x.like }, x.n, v.t);
         if (g.do === 'gulp' && g.what.p && !d.left.length && d.sec < 2) m.fails.push({ do: 'gulp', p: g.what.p, like: g.what.like, t: v.t });
@@ -77,6 +64,7 @@ export const make = (C) => {
           continue;
         }
         let k = m.more.find((x) => x.like === o.like && gap(x.p, o.p) < SAME && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id));
+        /* 없어졌던 것 가운데 똑같은 것이 있으면 그것이 옮겨진 것으로 안다 */ k ??= m.more.find((x) => x.n === 0 && x.like === o.like && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id));
         if (!k) {
           k = { id: m.nid++ };
           m.more.push(k);
@@ -87,22 +75,31 @@ export const make = (C) => {
       m.folk = m.folk ?? {};
       for (const q of v.people) if (q.face !== undefined) m.folk[q.face] = { ...q, t };
       /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m);
-      const should = (o, self) => {
-        const L = self.i !== undefined ? C.first[self.i].boxes : C.placed(o, o.p, o.q),
-          w = C.form(self.i !== undefined ? C.first[self.i] : o).wide,
-          p = fivePoints(L)[0],
-          b = lit.get(C.cellAt(p[0], p[2]));
-        return b !== undefined && catches(gap(eye, p) * 1.1, w, b) && !behind(v.people, eye, p) && clear(m, B, eye, p, L);
-      };
+      /* 그 점 둘레의 밝기. 상 위의 것은 그 밑의 바닥이 안 보여도 보인다. 둘레는 가장 어두운 쪽으로 친다 */ const bright = (c) => {
+          if (lit.has(c)) return lit.get(c);
+          let b;
+          for (const d of [1, -1, C.rows, -C.rows, C.rows + 1, C.rows - 1, 1 - C.rows, -1 - C.rows]) if (lit.has(c + d)) b = Math.min(b ?? 1, lit.get(c + d));
+          return b;
+        },
+        should = (o, self) => {
+          const L = self.i !== undefined ? C.first[self.i].boxes : C.placed(o, o.p, o.q),
+            w = C.form(self.i !== undefined ? C.first[self.i] : o).wide,
+            p = fivePoints(L)[0],
+            b = bright(C.cellAt(p[0], p[2]));
+          return b !== undefined && catches(gap(eye, p) * 1.1, w, b) && !hides(v.people, eye, p) && clear(m, B, eye, p, L);
+        },
+        round = new Set();
       for (const [c] of v.floor) {
         m.when[c] = t;
+        for (const d of [0, 1, -1, C.rows, -C.rows, C.rows + 1, C.rows - 1, 1 - C.rows, -1 - C.rows]) round.add(c + d);
+      }
+      for (const c of round)
         for (const i of C.cells.get(c) ?? [])
           if (m.on[i] === 1 && !seen.has(i) && should(null, { i })) {
             m.on[i] = 0;
             m.gone[i] = t;
             delete m.look[i];
           }
-      }
       for (const o of m.more)
         if (o.n > 0 && !seen.has('m' + o.id) && should(o, { id: o.id })) {
           o.n = 0;

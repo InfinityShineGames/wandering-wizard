@@ -23,7 +23,14 @@ export const make = (read, submit, truth, known) => {
   };
   const all = (f, k) => {
     const x = of(k);
-    return Object.assign({ t: x.t }, f === 'round' ? EMPTY : {}, ...L.map((p) => p[f]?.(x)));
+    const o = { t: x.t, ...(f === 'round' ? EMPTY : {}) };
+    for (const p of L)
+      for (const [n, v] of Object.entries(p[f]?.(x) ?? {})) {
+        /* 여러 갈래가 같은 목록을 채우면 잇는다. 하나뿐인 값을 둘이 내면 잘못이다 */ if (Array.isArray(v) && Array.isArray(o[n])) o[n] = [...o[n], ...v];
+        else if (o[n] !== undefined && o[n] !== null) throw new Error('지각의 두 갈래가 같은 칸을 낸다: ' + n);
+        else o[n] = v;
+      }
+    return o;
   };
   return { near: (k) => all('near', k), round: (k) => all('round', k) };
 };

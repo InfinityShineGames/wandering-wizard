@@ -203,9 +203,11 @@ export const make = ({ own, go }) => {
           const p = at[i];
           if (d(p, flat(k, t + 1)) < 1e-6) return;
           const left = go.left(k, t),
-            slow = d(p, S[i]) < 0.1 ? (b.feet.slow ?? 0) + 1 : 0;
+            P = left.length ? left : b.feet.path,
+            /* 길의 끝까지 남은 만큼. 옆으로 미끄러지기만 하면 줄지 않는다 */ far = P.reduce((s, q, n) => s + d([q[0], q[2]], n ? [P[n - 1][0], P[n - 1][2]] : p), 0),
+            slow = far > (b.feet.far ?? Infinity) - 0.1 ? (b.feet.slow ?? 0) + 1 : 0;
           go.slip(k, p);
-          tell.walk(k, { ...b.feet, path: left.length ? left : b.feet.path, slip: 1, slow: slow % STUCK });
+          tell.walk(k, { ...b.feet, path: P, slip: 1, slow: slow % STUCK, far: slow ? (b.feet.far ?? far) : far });
           if (slow === STUCK) tell.feel(k, { what: 'blocked', sec: STUCK });
         });
         for (const k of K) refresh(k);

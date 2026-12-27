@@ -32,10 +32,11 @@ export const setFloors = (m, c, F) => {
   m.h[c] = F.length ? F[0] : -1e3;
   if (F.length > 1) m.more.set(c, F);
   else m.more.delete(c);
+  m.group = null;
 };
 // 몇 칸만 다른 지도. L [[칸, 높이들], …]. 앞 지도는 그대로다
 export const mapWith = (m, L) => {
-  const o = { ...m, wall: Uint8Array.from(m.wall), h: Float64Array.from(m.h), more: new Map(m.more) };
+  const o = { ...m, wall: Uint8Array.from(m.wall), h: Float64Array.from(m.h), more: new Map(m.more), group: null };
   for (const [c, F] of L) setFloors(o, c, F);
   return o;
 };
@@ -68,11 +69,13 @@ export function straight(m, a, b) {
   }
   return y;
 }
+// 이만큼 넘게 위나 아래에 있는 면은 거기 있는 것이 아니다(m). 침대 곁의 바닥과 지붕을 가른다. 잠정
+const APART = 0.7;
 // 가장 가까운 디딜 칸과 그 높이
 function near(m, p) {
   const c = cellOf(m, p[0], p[2]),
     h = c < 0 ? null : level(m, c, p[1]);
-  if (h !== null) return [c, h];
+  if (h !== null && Math.abs(h - p[1]) <= APART) return [c, h];
   const o = (m.N * m.C) / 2,
     i0 = Math.floor((p[0] + o) / m.C),
     j0 = Math.floor((p[2] + o) / m.C);
@@ -84,7 +87,7 @@ function near(m, p) {
         if (Math.max(Math.abs(i), Math.abs(j)) !== r || i0 + i < 0 || i0 + i >= m.N || j0 + j < 0 || j0 + j >= m.N) continue;
         const q = (j0 + j) * m.N + i0 + i,
           y = level(m, q, p[1]);
-        if (y === null) continue;
+        if (y === null || Math.abs(y - p[1]) > APART) continue;
         const [x, z] = midOf(m, q),
           d = (x - p[0]) * (x - p[0]) + (z - p[2]) * (z - p[2]);
         if (d < bd) {
@@ -96,6 +99,60 @@ function near(m, p) {
   }
   return null;
 }
+// 걸어서 오갈 수도 있는 칸끼리의 무리. 다른 무리면 길이 없다. 지도 하나에 한 번, 처음 물을 때 센다
+const groups = (m) => {
+  if (m.group) return m.group;
+  const { N, wall, h } = m,
+    NN = N * N,
+    id = new Int32Array(NN),
+    up = new Map() /* 면이 여럿인 칸은 면마다 */,
+    size = [0],
+    can = (c, y) => (wall[c] === 0 ? Math.abs(h[c] - y) <= STEP : wall[c] === 2 && stepOn(m, c, y) !== null),
+    of = (n) => (n < NN && wall[n] !== 2 ? id[n] : (up.get(n) ?? 0)),
+    S = [];
+  const set = (n, g) => {
+    if (n < NN && wall[n] !== 2) id[n] = g;
+    else up.set(n, g);
+    size[g]++;
+    S.push(n);
+  };
+  for (let c = 0; c < NN; c++) {
+    if (wall[c] === 1) continue;
+    for (let l = 0; l < (wall[c] === 2 ? m.more.get(c).length : 1); l++) {
+      if (of(c + NN * l)) continue;
+      const g = size.push(0) - 1;
+      set(c + NN * l, g);
+      while (S.length) {
+        const n = S.pop(),
+          a = n % NN,
+          y = wall[a] === 0 ? h[a] : m.more.get(a)[Math.floor(n / NN)],
+          x = a % N,
+          z = Math.floor(a / N);
+        for (const [dx, dz] of NB) {
+          if (x + dx < 0 || z + dz < 0 || x + dx >= N || z + dz >= N) continue;
+          const q = a + dz * N + dx;
+          if (wall[q] === 1) continue;
+          const F = wall[q] === 0 ? null : m.more.get(q);
+          for (let i = 0; i < (F ? F.length : 1); i++) {
+            const o = q + NN * i,
+              v = F ? F[i] : h[q];
+            if (Math.abs(v - y) > STEP || of(o)) continue;
+            /* 모서리를 돌 때는 두 옆이 다 디딜 데여야 한다. 어느 쪽에서 보든 되면 이어진 것으로 친다 */ if (dx && dz && !(can(a + dx, y) && can(a + dz * N, y)) && !(can(a + dx, v) && can(a + dz * N, v))) continue;
+            set(o, g);
+          }
+        }
+      }
+    }
+  }
+  return (m.group = { of, size });
+};
+// 이 칸의 이 높이에서 걸어 다닐 수 있는 넓이(m²)
+export const roomOf = (m, c, y) => {
+  const F = floorsOf(m, c),
+    i = F.indexOf(y),
+    G = groups(m);
+  return i < 0 ? 0 : G.size[G.of(c + m.N * m.N * i)] * m.C * m.C;
+};
 // 지날 점들 [x, y, z]. 막혀서 못 가면 null. 닿을 데가 막힌 칸이면 그 곁까지
 // close 손이 닿는 거리(m): 그 안의 칸이면 어디서든 멈춘다. may(x, y, z): 거기 서면 되나(벽 너머가 아닌가)
 export function route(m, a, b, close = 0, may) {
@@ -110,14 +167,28 @@ export function route(m, a, b, close = 0, may) {
     /* 자리의 이름: 칸, 그리고 그 칸의 몇째 면 */ NN = N * N,
     of = (c, h) => c + NN * Math.max(0, floorsOf(m, c).indexOf(h)),
     high = (n) => floorsOf(m, n % NN)[Math.floor(n / NN)],
-    end = (n) => {
-      const c = n % NN,
-        h = high(n);
-      if (!close) return c === B0[0] && h === B0[1];
-      const [x, z] = midOf(m, c);
-      return (x - b[0]) * (x - b[0]) + (z - b[2]) * (z - b[2]) <= close * close && (!may || may(x, h, z));
-    },
     s = of(...A),
+    G = groups(m),
+    mine = G.of(s),
+    /* 닿으면 되는 자리들. 걸어서 못 갈 무리는 처음부터 뺀다 */ ends = new Set();
+  if (!close) {
+    if (G.of(of(...B0)) !== mine) return null;
+    ends.add(of(...B0));
+  } else {
+    const o = (N * m.C) / 2,
+      r = Math.ceil(close / m.C);
+    for (let j = Math.max(0, Math.floor((b[2] + o) / m.C) - r); j <= Math.min(N - 1, Math.floor((b[2] + o) / m.C) + r); j++)
+      for (let i = Math.max(0, Math.floor((b[0] + o) / m.C) - r); i <= Math.min(N - 1, Math.floor((b[0] + o) / m.C) + r); i++) {
+        const c = j * N + i,
+          [x, z] = midOf(m, c);
+        if ((x - b[0]) * (x - b[0]) + (z - b[2]) * (z - b[2]) > close * close) continue;
+        floorsOf(m, c).forEach((h, l) => {
+          if (G.of(c + NN * l) === mine && (!may || may(x, h, z))) ends.add(c + NN * l);
+        });
+      }
+    if (!ends.size) return null;
+  }
+  const
     /* 거의 모든 칸은 면이 하나라 배열로 두고, 둘째 면부터만 따로 적는다. 배열은 찾을 때마다 새로 만들지 않고 몇 번째 찾기에서 적었는지로 가린다 */ tmp = (m.tmp ??= { G: new Int32Array(NN), F: new Int32Array(NN), S: new Uint32Array(NN), n: 0 }),
     turn = ++tmp.n,
     { G: G0, F: F0, S: S0 } = tmp,
@@ -161,7 +232,7 @@ export function route(m, a, b, close = 0, may) {
       const n = L[i],
         g = L[i + 1];
       if (cost(n) !== g) continue;
-      if (end(n)) {
+      if (ends.has(n)) {
         goal = n;
         break;
       }

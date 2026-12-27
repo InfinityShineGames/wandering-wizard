@@ -16,7 +16,7 @@ export const make = (known) => {
       return i < 0 || j < 0 || i >= ground.N || j >= ground.N ? 0 : Math.max(0, ground.water[j * ground.N + i] / 100);
     },
     grid = gridOf({ path: ground.path, y, deep }),
-    { at: cellAt } = floorCells(half),
+    { at: cellAt, N: rows, C: wide } = floorCells(half),
     FORM = new Map();
   // 생김새 하나의 상자들과 크기
   const form = (o) => {
@@ -50,6 +50,13 @@ export const make = (known) => {
     cells,
     grid,
     cellAt,
+    rows,
+    // 바닥 칸의 가운데
+    midAt: (c) => {
+      const x = ((c % rows) + 0.5) * wide - half,
+        z = (Math.floor(c / rows) + 0.5) * wide - half;
+      return [x, y(x, z) ?? 0, z];
+    },
     form,
     placed,
     y,
@@ -60,7 +67,8 @@ export const make = (known) => {
       const N = ground.N,
         x = c % N;
       if (!like || (![1, -1].some((d) => x + d >= 0 && x + d < N && !ground.wet[c + d]) && ![N, -N].some((d) => c + d >= 0 && c + d < N * N && !ground.wet[c + d]))) return [];
-      return [{ like, p: [(x + 0.5) * ground.C - half, (ground.y[c] + ground.water[c]) / 100, (Math.floor(c / N) + 0.5) * ground.C - half], n: 50 }];
+      const p = [(x + 0.5) * ground.C - half, (ground.y[c] + ground.water[c]) / 100, (Math.floor(c / N) + 0.5) * ground.C - half];
+      return [{ like, p, n: 50, cell: cellAt(p[0], p[2]) }];
     }),
     // 처음에 무엇의 속에 무엇이 있었나
     holds: (() => {

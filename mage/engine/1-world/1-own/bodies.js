@@ -30,6 +30,7 @@ export const make = () => {
         did: [],
         felt: [],
         sawAt: -1e9,
+        mindAt: null,
         wokeAt: 0,
         ...structuredClone(o),
         g: { ...Object.fromEntries(NEEDS.map((n) => [n, 0])), ...o.g },
@@ -62,6 +63,8 @@ export const make = () => {
       mend(k, { told: v === undefined ? rest : { ...rest, [what]: v } });
     },
     looked: (k, t) => mend(k, { sawAt: t }),
+    // 스스로 떠올리기로 한 때
+    mind: (k, t) => mend(k, { mindAt: t }),
     die: (k, t, how) => mend(k, { alive: 0, diedAt: t, how, hands: null, feet: null, mouth: null, asleep: 0, did: [], felt: [] }),
   };
   const can = Object.fromEntries(Object.keys(doing).map((f) => [f, (k) => f === 'add' || M.has(k)]));

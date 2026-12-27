@@ -20,7 +20,8 @@ export const make = (read, submit) => {
       W = [p];
     let c0 = cellOf(m, p[0], p[2]),
       a = p,
-      y = p[1],
+      y = stepOn(m, c0, p[1]) ?? p[1],
+      last = p[1],
       /* 막힌 데 안에 있으면 나가는 쪽으로 걷는 것은 막지 않는다 */ free = stepOn(m, c0, y) !== null;
     for (const b of P) {
       const x = b[0] - a[0],
@@ -41,8 +42,11 @@ export const make = (read, submit) => {
             W.push(ok);
             return { W, stopped: 1 };
           }
-          if (h !== null && Math.abs(h - y) > 0.04) {
-            W.push(ok);
+          /* 높이는 늘 그 칸의 것이다. 조금씩 어긋난 것이 쌓이면 길 찾기와 다른 데를 딛는다. 점은 눈에 띄게 달라질 때만 찍는다 */ if (h !== null) {
+            if (Math.abs(h - last) > 0.04) {
+              W.push(ok);
+              last = h;
+            }
             y = h;
           }
           c0 = c;

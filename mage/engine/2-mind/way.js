@@ -1,11 +1,13 @@
 // 길. 제가 믿는 땅에서 지날 점들을 찾는다. 모르는 벽은 없는 줄로 알고 간다
-import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith } from '../0-kernel/path.js';
+import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf } from '../0-kernel/path.js';
 import { armOf, shoulderOf, under } from '../0-kernel/arm.js';
 import { between } from '../0-kernel/sight.js';
 // 사람을 본 지 얼마 동안 아직 거기 있다고 여기나(초). 잠정
 // · 몸 둘이 비켜 가는 데 드는 사이(m)
 const SEEN = 30,
-  NEAR = 0.42;
+  NEAR = 0.42,
+  /* 일어나며 옮겨 설 수 있는 거리(m) */ SHIFT = 1.2,
+  /* 허리를 굽혀 손이 닿는 깊이(m). 몸이 닿는 0.6보다 조금 넉넉히 */ STOOP = 0.55;
 export const make = (C, M) => {
   const N = C.grid.map.N,
     O = new WeakMap() /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도]. 외운 것이라 저장하지 않는다 */;
@@ -92,21 +94,26 @@ export const make = (C, M) => {
       D = over(m);
     if (m.self.pose === 'stand' || m.self.pose === 'crawl') return { p };
     const c = cellOf(g, p[0], p[2]),
-      R = 6,
+      R = 7,
       full = [...Object.values(m.folk).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p)];
     let b = null,
-      bd = 1e9;
+      bd = 1e9,
+      most = 0;
     for (let j = -R; j <= R; j++)
       for (let i = -R; i <= R; i++) {
         const q = c + j * N + i;
         if (q < 0 || q >= N * N) continue;
         const [x, z] = midOf(g, q),
           d = (x - p[0]) * (x - p[0]) + (z - p[2]) * (z - p[2]);
-        /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ if (d > 1 || d >= bd || full.some((s) => (x - s[0]) * (x - s[0]) + (z - s[2]) * (z - s[2]) < 0.18)) continue;
-        /* 침대 위가 아니라 바닥으로 */ const F = floorsOf(D, q).filter((h) => h <= Math.max(p[1] - 0.1, C.y(x, z) + 0.12) && h > p[1] - 1);
-        if (!F.length) continue;
-        bd = d;
-        b = [x, F.at(-1), z];
+        /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ if (d > SHIFT * SHIFT || full.some((s) => (x - s[0]) * (x - s[0]) + (z - s[2]) * (z - s[2]) < 0.18)) continue;
+        /* 걸어 나가면 가장 넓은 데로 이어지는 바닥으로, 그 가운데 가장 가까운 데로. 침대의 낮은 틀도 디딜 수는 있지만 거기서는 아무 데도 못 간다 */ for (const h of floorsOf(D, q)) {
+          if (h > Math.max(p[1] - 0.1, C.y(x, z) + 0.12) || h <= p[1] - 1) continue;
+          const r = roomOf(D, q, h);
+          if (r < most || (r === most && d >= bd)) continue;
+          most = r;
+          bd = d;
+          b = [x, h, z];
+        }
       }
     return b ? { p: b, off: b } : { p };
   };
@@ -117,7 +124,7 @@ export const make = (C, M) => {
         may = (x, h, z) => {
           const s = shoulderOf([x, h, z], 'stand', m.tall);
           const no = (b) => b && !under(b, p) && (self.i === undefined || b.i !== self.i) && (self.id === undefined || b.of !== self.id);
-          return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - 0.6 && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
+          return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - STOOP && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
         };
       return find(m, p, armOf(m.tall) - 0.12, may);
     },
@@ -144,6 +151,11 @@ export const make = (C, M) => {
     open: (m, x, z) => {
       const c = cellOf(C.grid.map, x, z);
       return c >= 0 && stepOn(over(m), c, m.self.p[1]) !== null;
+    },
+    // 그 점에 이 높이로 평평한 바닥이 있고 아무도 없나
+    flat: (m, x, y, z) => {
+      const c = cellOf(C.grid.map, x, z);
+      return c >= 0 && floorsOf(shut(m, still(m)), c).some((h) => Math.abs(h - y) < 0.12);
     },
     // 지금 있는 데서 걸어서 d 안의, ok 인 가장 가까운 데까지
     off: (m, d, ok) => route(shut(m, still(m)), m.self.p, m.self.p, d, ok),

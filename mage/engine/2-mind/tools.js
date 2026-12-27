@@ -21,14 +21,29 @@ export const make = (C, M, W) => {
       L.push({ like: o.like, p: o.p, n: o.n, id: o.id });
       for (const c of o.look?.in ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, id: o.id, in: 1 });
     }
-    /* 가까운 물가 셋 */ const S = C.shore.map((o) => [gap(m.self.p, o.p), o]).sort((a, b) => a[0] - b[0] || a[1].p[0] - b[1].p[0] || a[1].p[2] - b[1].p[2]);
-    for (const [, o] of S.filter(([d, o], i) => i === 0 || S.slice(0, i).every(([, q]) => gap(q.p, o.p) > 2)).slice(0, 3)) L.push({ ...o, shore: 1 });
+    /* 가까운 물가 셋. 본 적 있는 데만 */ const S = C.shore.filter((o) => m.old || m.when[o.cell] !== undefined).map((o) => [gap(m.self.p, o.p), o]).sort((a, b) => a[0] - b[0] || a[1].p[0] - b[1].p[0] || a[1].p[2] - b[1].p[2]);
+    for (const [, o] of S.filter(([d, o], i) => i === 0 || S.slice(0, i).every(([, q]) => gap(q.p, o.p) > 2)).slice(0, 3)) L.push({ like: o.like, p: o.p, n: o.n, shore: 1 });
     return L;
   };
   // 안 됐던 데는 한동안 안 고른다
   const sour = (m, what, p, like) => {
     for (const f of m.fails) if (f.do === what && (like === undefined || f.like === like) && Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3) return true;
     return false;
+  };
+  // 본 데와 맞닿은 안 본 데. 가까운 것부터 몇 곳. 낯선 땅에 온 사람은 여기로 나아간다
+  const edge = (m) => {
+    if (m.old) return [];
+    const N = C.rows,
+      L = [];
+    for (const c in m.when)
+      for (const d of [1, -1, N, -N]) {
+        const q = +c + d;
+        if (q < 0 || q >= N * N || m.when[q] !== undefined || (Math.abs(d) === 1 && Math.floor(q / N) !== Math.floor(c / N))) continue;
+        const p = C.midAt(q);
+        L.push([gap(m.self.p, p), q, p]);
+      }
+    L.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return L.filter(([, q], i) => i === 0 || L[i - 1][1] !== q).slice(0, 6).map(([, q, p]) => ({ cell: q, p }));
   };
   const free = (m) => m.self.hands.map((_, i) => ({ act: { do: 'part', how: 'drop', what: { hand: 0 } } }));
   // 걷기. 누웠거나 앉았으면 먼저 내려선다. 벌써 거기 있으면 걷지 않는다
@@ -38,5 +53,5 @@ export const make = (C, M, W) => {
     return [
       ...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), /* 돌아갈 데 없이 막고 선 사람이 있으면 잠깐 기다렸다 간다 */ ...(far && W.held(m, P) ? [{ act: { do: 'rest' }, for: 5 }] : []), ...(far ? [{ act: { do: 'go', path: P, pace } }] : [])];
   };
-  return { cost, stock, sour, free, go, gap };
+  return { cost, stock, edge, sour, free, go, gap };
 };

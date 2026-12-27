@@ -43,6 +43,7 @@ export const make = (C, M, W, X) => {
         const old = (t - (m.been[k] ?? -1e6)) / 3600;
         if (old > 1) add(what, v * 0.45 * Math.min(1, old / 12) - cost(m, far(q.p), dark), () => ((P) => P && [...go(m, P), { act: { do: 'rest' }, for: 5 }])(W.near(m, q.p, 1.2)), { place: k }, q.p);
       }
+      /* 아는 데가 없으면 안 본 데로 나아간다 */ for (const q of X.edge(m)) add(what, v * 0.45 - cost(m, far(q.p), dark), () => ((P) => P && [...go(m, P), { act: { do: 'rest' }, for: 5 }])(W.near(m, q.p, 1.5)), { cell: q.cell }, q.p);
     };
     if (g.thirst > 24 && !L.some((c) => c.what === '목마름')) seek('목마름', press(g.thirst));
     if (g.hunger > 41 && !L.some((c) => c.what === '허기')) seek('허기', press(g.hunger) * 0.8);
@@ -57,7 +58,7 @@ export const make = (C, M, W, X) => {
         if (taken || sour(m, 'pose', o.p)) continue;
         add('졸림', v + (mine ? 6 : -4) - cost(m, far(o.p), dark) * 0.6, () => lie(m, o), { i: o.i }, o.p);
       }
-      add('졸림', v - 14 + (g.tired > 86 ? (g.tired - 86) * 6 : 0), () => [{ act: { do: 'pose', pose: 'lie' } }, { act: { do: 'rest' }, for: 28800 }], { here: 1 });
+      add('졸림', v - 14 + (g.tired > 86 ? (g.tired - 86) * 6 : 0), () => here(m), { here: 1 });
     }
     // 앉아 쉬기
     if (g.tired > 24 && !late)
@@ -66,12 +67,24 @@ export const make = (C, M, W, X) => {
         add('피로', press(g.tired) * 0.2 + (h > 11.5 && h < 15 ? 2 : 0) - cost(m, far(o.p), dark), () => sit(m, o), { i: o.i }, o.p);
       }
     // 오래 안 가 본 데일수록 끌린다. 크기는 호기심이 정한다. 잠정: 하루면 다 새롭다
-    if (dark < 0.5)
+    if (dark < 0.5) {
+      for (const q of X.edge(m)) add('새로움', 7 * m.curious - cost(m, far(q.p), dark), () => ((P) => P && [...go(m, P), { act: { do: 'rest' }, for: 30 }])(W.near(m, q.p, 1.5)), { cell: q.cell }, q.p);
       for (const [k, q] of (m.places ?? []).entries()) {
         const old = Math.min(1, (t - (m.been[k] ?? -1e6)) / 86400);
         add('새로움', 7 * old * m.curious - cost(m, far(q.p), dark), () => ((P) => P && [...go(m, P), { act: { do: 'rest' }, for: 300 + Math.round(600 * m.curious) }])(W.near(m, q.p, Math.max(0.8, q.r * 0.6))), { place: k }, q.p);
       }
-    add('쉼', 0.2, () => [{ act: { do: 'rest' }, for: 600 }], {});
+    }
+    /* 할 일이 없으면 쉰다. 캄캄하면 제 잠자리에 눕고, 아니면 가까운 데 앉는다. 둘 다 안 되면 그 자리에 앉는다 */ const bed = m.bed !== null && m.on[m.bed] === 1 ? C.first[m.bed] : null;
+    if (bed && dark > 0.6 && !sour(m, 'pose', bed.p)) add('쉼', 3 - cost(m, far(bed.p), 0), () => lie(m, bed), { i: bed.i }, bed.p);
+    if (m.self.pose !== 'stand') add('쉼', 0.3, () => [{ act: { do: 'rest' }, for: 600 }], {});
+    else add('쉼', 0.2, () => [{ act: { do: 'pose', pose: 'sit' } }, { act: { do: 'rest' }, for: 600 }], {});
+  };
+  // 잠자리가 없으면 몸 하나 누울 빈 바닥에. 지금 선 데가 안 되면 가까운 다른 데
+  const here = (m) => {
+    const lies = [{ act: { do: 'pose', pose: 'lie' } }, { act: { do: 'rest' }, for: 28800 }];
+    if (!sour(m, 'pose', m.self.p)) return lies;
+    const P = W.off(m, 6, (x, y, z) => !sour(m, 'pose', [x, y, z]) && [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].every(([a, b]) => W.flat(m, x + a, y, z + b)));
+    return P && [...go(m, P), ...lies];
   };
   const lie = (m, o) => {
     if (m.self.pose === 'lie' && gap(m.self.p, [o.p[0], m.self.p[1], o.p[2]]) < 0.4) return [{ act: { do: 'rest' }, for: 28800 }];
@@ -93,5 +106,12 @@ export const make = (C, M, W, X) => {
     const P = W.near(m, o.p, 0.95);
     return P && [...go(m, P), { act: { do: 'pose', pose: 'sit', at: [o.p[0], o.p[1] + C.form(o).top, o.p[2]] } }, { act: { do: 'rest' }, for: 1500 }];
   };
-  return { cand };
+  return {
+    cand,
+    // 눈으로 둘러본 데는 가 본 데다. 고르기만 하고 못 간 데는 아니다
+    round: (m, v) => {
+      for (const [k, q] of m.places.entries()) if ((q.p[0] - m.self.p[0]) * (q.p[0] - m.self.p[0]) + (q.p[2] - m.self.p[2]) * (q.p[2] - m.self.p[2]) < Math.max(1.5, q.r * 0.8) * Math.max(1.5, q.r * 0.8)) m.been[k] = v.t;
+      return 0;
+    },
+  };
 };
