@@ -10,7 +10,7 @@ const HELP = 0.3,
   DONE = 0.05,
   SPOILT = 0.09;
 const x15 = (v) => v * Math.sqrt(v);
-export const make = (read, submit) => {
+export const make = (read, submit, truth) => {
   const { things, bodies, time, from } = read,
     { turns } = from;
   return {
@@ -26,7 +26,7 @@ export const make = (read, submit) => {
           if (!l || l.J > 1e-6 * l.all) continue;
           const m = turns.match(k, 'work', way),
             p = things.at(k, t).p,
-            /* 지금 거기 손을 대고 있는 이들 */ H = bodies.all().filter((b) => b.alive && m.L.some((x) => x.k === b.hands?.on)),
+            /* 지금 거기에, 또는 그것을 가는 돌짝에 손을 대고 있는 이들 */ H = bodies.all().filter((b) => b.alive && b.hands?.act.do === 'force' && m.L.some((x) => x.k === b.hands.on || ((x.at.on === b.hands.on || x.at.in === b.hands.on) && truth.kinds[things.of(b.hands.on).kind]?.mill))),
             sk = H.map((b) => [b.skill[m.r.as] ?? 0, b]).sort((a, b) => b[0] - a[0] || (a[1].key < b[1].key ? -1 : 1)),
             /* 손이 여물지 않으면 망친다. 가장 익은 손이 이끌고 나머지가 거든다 */ bad = !!m.r.hard && sk.length > 0 && chance(time.seed(), t, sk[0][1].key, '서투름') < Math.min(0.9, Math.max(0, m.r.hard * x15(1 - Math.min(1, sk[0][0])) - HELP * sk.slice(1).reduce((s, x) => s + x[0], 0))),
             to = bad ? null : Object.keys(m.r.to ?? m.r.of)[0];

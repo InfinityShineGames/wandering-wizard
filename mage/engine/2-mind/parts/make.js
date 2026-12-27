@@ -3,7 +3,8 @@
 import { cl } from '../tools.js';
 import { make as house } from '../house.js';
 import { make as hearth } from './hearth.js';
-import { facing, bounds } from '../../0-kernel/shape.js';
+import { bounds, swing } from '../../0-kernel/shape.js';
+import { longOf } from '../../0-kernel/cleave.js';
 // 걷는 빠르기(m/s) · 하루를 넘긴 뜻은 잊는다(초). 잠정
 const PACE = 1.3,
   OLD = 43200,
@@ -11,6 +12,8 @@ const PACE = 1.3,
   /* 방금 들여다본 것으로 치는 동안(초) */ LOOKED = 60,
   /* 덜 된 것을 본 지 이만큼 안이면 그 사이에 된 것이다(초) · 다 탄 것을 보면 믿는 때를 이만큼 줄인다. 잠정 */ SURE = 1200,
   LATE = 0.3,
+  /* 얹을 데를 짚는 여덟 쪽 · 가장자리에서 이만큼 안쪽(m). 잠정 */ RIM = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7071, 0.7071], [0.7071, -0.7071], [-0.7071, 0.7071], [-0.7071, -0.7071]],
+  EDGE = 0.15,
   /* 본 수만큼 할 만하다고 여기는 것: 하나 볼 때마다 모르는 몫이 0.62배. 옛 pow6 */ UNSURE = 0.62;
 export const make = (C, M, W, X) => {
   const H = house(C, M, W, X, 'make'),
@@ -23,6 +26,14 @@ export const make = (C, M, W, X) => {
       { p, q } = Z.feed(h, like);
     return { p: [p[0] - h.u[1] * side, p[1] + 0.02, p[2] + h.u[0] * side], q };
   };
+  // 결을 따라 쪼개려면 세워 놓는다 { q 놓는 쪽, up 그때 가운데가 떠 있는 높이 }
+  const stood = (like) => {
+    const g = longOf(C.kinds[like].parts[0]),
+      q = swing(g.x, [0, 1, 0]);
+    return { q, up: -Math.min(...C.placed({ like }, [0, 0, 0], q).map((b) => b.c[1] - b.e[1])) };
+  };
+  // 힘을 줄 데 { p, like, at? }. 돌짝에 가는 것은 돌짝을 민다: 손은 그 위에 댄다. 아니면 재료를 친다
+  const mark = (aim, k, w, p) => (aim.on ? { p: aim.on, like: k.on, at: aim.p } : { p: p ?? [aim.p[0], aim.p[1] + (aim.up ?? 0), aim.p[2]], like: w.of[0].kind });
   // 남의 집 안인가
   const theirs = (m, p) => !H.inside(m, p) && C.spots.some((o) => o.home !== undefined && Math.abs(o.p[0] - p[0]) < 3 && Math.abs(o.p[2] - p[2]) < 3);
   const things = (m, f) => [...C.first.filter((o) => o.p && m.on[o.i] === 1 && f(o.kind)).map((o) => ({ like: o.kind, p: o.p, q: o.q, i: o.i, look: m.look[o.i] })), ...m.more.filter((o) => o.n > 0 && f(o.like))];
@@ -53,19 +64,23 @@ export const make = (C, M, W, X) => {
         if (!theirs(m, o.p) && !things(m, (n) => C.can(n, 'fire')).some((h) => Math.abs(o.p[0] - h.p[0]) < 0.35 && Math.abs(o.p[2] - h.p[2]) < 0.35)) L.push({ p: o.p, v: o.like, vi: o.i, cup: C.can(o.like, 'wash') ? 0 : 3 });
     } else if (s.sun) {
       for (const o of C.spots) if (o.home === undefined && !o.use && !theirs(m, o.p) && !C.deep(o.p[0], o.p[2]) && m.places.some((q) => H.near(q.p, o.p))) L.push({ p: [o.p[0], C.y(o.p[0], o.p[2]) ?? o.p[1], o.p[2]] });
-    } else if (k.on) for (const o of things(m, (n) => n === k.on)) L.push({ p: [o.p[0], o.p[1] + top(o.like), o.p[2]] });
+    } else if (k.on) for (const o of things(m, (n) => n === k.on)) L.push(...rims(o));
     else if (m.house) L.push({ p: m.house.p });
     else L.push({ p: [...m.self.p] });
-    return L.filter((o) => !busy(o.p) && idle(m, x, o.p, o.v, w) && !X.sour(m, 'way', o.p))
+    const how = k.way === 'split' ? stood(w.of[0].kind) : null;
+    return L.map((o) => (how ? { ...o, ...how } : o))
+      .filter((o) => !busy(o.p) && idle(m, x, o.p, o.v, w) && !X.sour(m, 'way', o.p))
       .map((o) => [gap(m.self.p, o.p) + (m.house ? gap(m.house.p, o.p) : 0) + (o.cup ?? 0), o])
       .sort((a, b) => a[0] - b[0])[0]?.[1];
   };
-  /* 가운데에서 얹을 면. 축이 솟아 있으면 그 곁 */ const top = (kind) => {
-    const B = C.form({ like: kind }).boxes,
-      b = B.filter((o) => o.h[0] > 0.2 || o.h[2] > 0.2).sort((a, c) => c.c[1] + c.e[1] - a.c[1] - a.e[1])[0];
-    return b ? b.c[1] + b.e[1] : 0.5;
+  // 넓은 윗면의 가장자리 여덟 데. 가운데는 손이 안 닿는다 { p, on 그것의 자리 }
+  const rims = (o) => {
+    const b = C.placed(o, o.p, o.q)
+      .filter((c) => c.e[0] > 0.2 && c.e[2] > 0.2)
+      .sort((a, c) => c.c[1] + c.e[1] - a.c[1] - a.e[1])[0];
+    return b ? RIM.map(([x, z]) => ({ p: [b.c[0] + x * (b.e[0] - EDGE), b.c[1] + b.e[1], b.c[2] + z * (b.e[2] - EDGE)], on: o.p })) : [];
   };
-  const arm = (m, x, k, p, w) => H.arm(m, x, k, p, w.of[0].kind, 1, (q) => !theirs(m, q.p));
+  const arm = (m, x, k, o) => H.arm(m, x, k, o.p, o.like, 1, (q) => !theirs(m, q.p));
   const kindOf = (o) => (o.kind ? o.kind : o);
   const many = (m, x, o) => x.stock().reduce((n, s) => (s.like === kindOf(o) && !!s.marks?.soil === !!o.marks?.soil && !theirs(m, s.p) ? n + s.n : n), 0) + m.self.hands.reduce((n, h) => (h.like === kindOf(o) ? n + (h.n ?? 1) : n), 0);
   const chip = (o) => o.marks?.chip;
@@ -91,14 +106,14 @@ export const make = (C, M, W, X) => {
       /* 솜씨를 부리는 즐거움까지 쳐도 손을 대는 수고에 못 미치면 더 볼 것 없다 */ if (gain * z + k.sk * 5 * z <= H.BOTHER) continue;
       const site = sites(m, x, w, { ...k, w: i });
       if (!site) continue;
-      const tool = k.J ? arm(m, x, k, site.p, w) : null;
+      const tool = k.J ? arm(m, x, k, mark(site, k, w)) : null;
       if (k.J && !tool) continue;
-      const far = w.of.reduce((d, o) => d + (H.at(m, x, site.p, site.v).N[o.kind] >= o.n * f * 0.9 ? 0 : ((q) => (q ? gap(q.p, site.p) : 0))(H.from(m, x, o.kind)[0])), gap(m.self.p, site.p)),
+      const far = w.of.reduce((d, o) => d + (H.at(m, x, site.p, site.v, site.up).N[o.kind] >= o.n * f * 0.9 ? 0 : ((q) => (q ? gap(q.p, site.p) : 0))(H.from(m, x, o.kind)[0])), gap(m.self.p, site.p)),
         min = (k.J ? ((tool.sec * f) / 60) * (1.5 - 0.6 * k.sk) : 5) + far / 40,
         /* 해 본 적 없으면 본 만큼만 믿고, 겁이 많으면 덜 나선다 */ sure = k.n ? 1 : 1 - Array.from({ length: Math.min(12, k.seen ?? 0) }).reduce((u) => u * UNSURE, 1),
         v = gain * k.ok * z * sure + k.sk * 5 * cl(0.5 + gain / 14, 0, 1) * z - (k.n ? 0 : 3 * m.nature.겁) - X.cost(m, far + min, x.dark) - (k.J ? min * 0.015 : 0) - H.BOTHER;
       if (!(v > 0)) continue;
-      const aim = { w: i, f, p: site.p, ...(site.q ? { q: site.q } : {}), ...(site.v ? { v: site.v, vi: site.vi ?? null } : {}), ...(site.h === undefined ? {} : { h: site.h }), put: {}, t: m.t, g: gain };
+      const aim = { w: i, f, p: site.p, ...(site.q ? { q: site.q } : {}), ...(site.up ? { up: site.up } : {}), ...(site.on ? { on: site.on } : {}), ...(site.v ? { v: site.v, vi: site.vi ?? null } : {}), ...(site.h === undefined ? {} : { h: site.h }), put: {}, t: m.t, g: gain };
       x.add('만들기', v, () => next(m, aim, []), { w: w.name }, site.p, aim);
     }
   };
@@ -125,7 +140,7 @@ export const make = (C, M, W, X) => {
       if (d.do === 'force' && !d.no) aim.worked = (aim.worked ?? 0) + d.sec;
     }
     if (m.t - aim.t > OLD) return H.close(m, aim);
-    const { N, T, seen } = H.at(m, x, aim.p, aim.v),
+    const { N, T, P: S, seen } = H.at(m, x, aim.p, aim.v, aim.up),
       give = (acts) => (acts ? { acts, aim } : null);
     // 다 됐다
     const made = same ? N[out] > 0 && !(N[names(w)[0]] > 0) && Object.keys(aim.put).length : N[out] > 0;
@@ -165,7 +180,8 @@ export const make = (C, M, W, X) => {
     }
     // 힘
     if (k.J && !(k.hot && !hot(m, aim))) {
-      const A = arm(m, x, k, aim.p, w);
+      const to = mark(aim, k, w, S[names(w)[0]]),
+        A = arm(m, x, k, to);
       if (!A) return null;
       const i = A.like === '-' ? -1 : H.held(m, A.like);
       if (A.like !== '-' && i < 0) {
@@ -173,7 +189,7 @@ export const make = (C, M, W, X) => {
         return give(P && [...H.drop(m), ...P, { act: { do: 'join', how: 'grip', what: { p: A.s.p, like: A.like }, n: 1 } }]);
       }
       const P = H.walk(m, aim.p, { i: aim.vi ?? undefined });
-      return give(P && [...H.drop(m, (h) => h.like === A.like), ...P, { act: { do: 'force', with: A.like === '-' ? null : { hand: 0, like: A.like }, on: { p: aim.p, like: w.of[0].kind }, dir: k.dir, size: cl(1 - ((m.self.g.tired - 45) / 100) * (1.3 - 0.7 * m.nature.부지런), 0.4, 1) }, till: { give: 0 }, for: Math.min(5400, Math.round(k.J / A.v) * 2) }]);
+      return give(P && [...H.drop(m, (h) => h.like === A.like), ...P, { act: { do: 'force', with: A.like === '-' ? null : { hand: 0, like: A.like }, on: to, dir: k.dir, size: cl(1 - ((m.self.g.tired - 45) / 100) * (1.3 - 0.7 * m.nature.부지런), 0.4, 1) }, till: { give: 0 }, for: Math.min(5400, Math.round(k.J / A.v) * 2) }]);
     }
     // 불
     if (k.fire) {

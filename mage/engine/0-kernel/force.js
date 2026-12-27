@@ -10,6 +10,19 @@ const sqrt = Math.sqrt,
   /* 날은 들어갈수록 두꺼워진다. 1cm 들어갔을 때 늘어난 두께(m) */ WEDGE = 0.003,
   /* 어른이 두 손으로 힘껏 미는 힘(N). 옛 hands.js, 잠정 */ PULL = 450 / 12;
 const band = (v, [lo, hi]) => (v < lo ? v / lo : hi && v > hi ? hi / v : 1);
+// 날로 보는 두께(m). 이보다 두꺼우면 날이 아니다. 옛 stuff.js edge, 잠정 · 이보다 나란하면 결을 따라가는 힘이다
+const BLADE = 0.004,
+  GRAIN = 0.7;
+// 물건이 닿는 데의 모양. 날이 있으면 날로, 없으면 한 귀퉁이로 닿는다. edge 날 { th, wd, pan?, tip? } · lo hi 제 몸의 크기 · kg · hard. 법칙과, 연장을 보고 어림하는 사람이 같은 식을 쓴다
+export const tipOf = (edge, { lo, hi }, kg, hard) => {
+  if (edge?.th) return { w: kg, th: edge.th, wd: edge.wd, pan: edge.pan ?? edge.th * edge.wd, tip: edge.tip ?? 0, hard };
+  const z = [0, 1, 2].map((i) => (hi[i] - lo[i]) / 2).sort((a, b) => a - b),
+    th = z[0] * 0.6,
+    wd = z[1] * 0.6;
+  return { w: kg, th, wd, pan: th * wd, tip: 0, hard };
+};
+// 어떤 갈래의 일인가. 날은 결을 따르면 쪼개고(split) 가로지르면 가른다(cut). 날이 아니면 아래로 실린 것은 누르고 치는 것(press), 옆으로 간 것은 비비고 미는 것(rub)이다. grain 힘의 쪽이 결과 나란한 만큼 0 ~ 1
+export const wayOf = (c, [x, y, z], grain = 0) => (c.th < BLADE ? (grain > GRAIN ? 'split' : 'cut') : y * y > 0.5 * (x * x + y * y + z * z) ? 'press' : 'rub');
 // 이 재질이 지금 얼마나 단단한가(Pa). 젖으면 무르고, 달구면 무르다
 export const firmness = (m, wet = 0, hot = 20) => {
   let v = m.hard ?? 1e6;
@@ -34,13 +47,13 @@ export const shove = (act) => PULL * act.S * act.size;
 export const thrown = (kg, act) => sqrt((2 * SWING * act.S * act.size * Math.min(1, act.S / (4 * kg))) / (kg + ARM));
 // 닿는 것이 파고드는 넓이(m²)
 export const bite = (c) => c.wd * (c.th + WEDGE);
-// 그 일 가운데 재질을 바꾸는 데 쓰이는 몫. r 재질이 바라는 것 { deep th wd pan firm lean under room }. 적힌 것이 없으면 조금만 들어가면 된다
+// 그 일 가운데 재질을 바꾸는 데 쓰이는 몫. r 바라는 꼴 { deep th wd pan firm lean under room }. 적히지 않은 것은 묻지 않는다
 export const gives = (r, c, act, on, by) => {
   const [dx, dy, dz] = act.dir,
     l2 = dx * dx + dy * dy + dz * dz || 1,
     Y = firmness(on.mat, on.wet, on.hot),
     A = bite(c);
-  /* 한 번에 deep 만큼은 들어가거나 눌려야 남는다. 모자라면 튕긴다 */ let v = Math.min(1, impact(c, act) / (A * Y * r.deep));
+  /* 한 번에 deep 만큼은 들어가거나 눌려야 남는다. 모자라면 튕긴다 */ let v = r.deep ? Math.min(1, impact(c, act) / (A * Y * r.deep)) : 1;
   v *= v;
   /* 닿는 것이 재질보다 무르면 제가 뭉개진다 */ v *= Math.min(1, c.hard / Y);
   if (r.th) v *= band(c.th, r.th);

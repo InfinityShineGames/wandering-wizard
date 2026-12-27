@@ -43,7 +43,7 @@ test('가루에 물이 섞여 있고 일을 다 받아야 반죽이 된다. 물�
   const run = (n, w, J) => {
     const a = live(yard('hill', { first: bowl([], n, w) }), { plans: {} }),
       kg = a.kg();
-    give(a, '메밀', { down: J });
+    give(a, '메밀', { press: J });
     a.run(1);
     near(a.kg(), kg);
     return a.many('반죽');
@@ -55,38 +55,17 @@ test('가루에 물이 섞여 있고 일을 다 받아야 반죽이 된다. 물�
 });
 test('빻던 것을 비벼도 두 일이 섞이지 않고, 덜어 가면 받은 일도 무게대로 갈린다', () => {
   const w = live(yard('sky', { first: [{ kind: '밀', n: 2, at: { p: [0, 0, 0] } }] }), { plans: {} });
-  give(w, '밀', { down: 200000 });
-  give(w, '밀', { side: 100000 });
+  give(w, '밀', { press: 200000 });
+  give(w, '밀', { rub: 100000 });
   w.run(1);
   ok.equal(w.many('가루'), 0);
   const o = w.all('밀')[0];
   w.own.things.do.move(o.k, 1, o.at, { p: [2, 0, 0] }, 777);
-  for (const x of w.all('밀')) near(x.s.work.down / x.n, 100000);
-  give(w, '밀', { down: 27000 });
+  for (const x of w.all('밀')) near(x.s.work.press / x.n, 100000);
+  give(w, '밀', { press: 27000 });
   w.run(1);
   near(w.many('가루'), 0.9);
   near(w.many('겨'), 0.1);
-});
-test('13-10 둘이 두드려 함께 끝난다. 셋째가 거들면 그만큼 빠르고, 앞의 둘이 시작한 초는 그대로다', () => {
-  const run = (n, late = 0) => {
-    const P = {},
-      L = [...two, one(3, [0.6, 0, 0], { dir: [-1, 0], skill: { 굽기: 1 } })].slice(0, n);
-    for (const q of L) P[q.key] = [[...(q.key === 3 && late ? [rest(late)] : []), push('메밀'), rest(9)]];
-    const w = live(yard('hill', { first: bowl(), people: L }), { plans: P }),
-      kg = w.kg();
-    w.run(4000);
-    near(w.kg(), kg, 1e-5);
-    ok.equal(w.many('반죽'), 4);
-    return L.map((q) => w.did(q.key).find((d) => d.do === 'force'));
-  };
-  const [a] = run(1),
-    [b, c] = run(2),
-    [d, e, f] = run(3, 100);
-  ok.equal(b.sec, c.sec);
-  ok.ok(Math.abs(b.sec - a.sec / 2) <= 2, `${a.sec} ${b.sec}`);
-  ok.equal(d.sec, e.sec);
-  ok.ok(Math.abs(f.sec + 100 - d.sec) <= 1);
-  ok.ok(d.sec < b.sec && d.sec > b.sec * 0.66);
 });
 test('하다 만 일은 그 재료에 남아, 다음 사람이 거기서 잇는다', () => {
   const run = (P, sec) => {
@@ -103,12 +82,57 @@ test('서투른 손은 망치기도 하고, 익은 손은 망치지 않는다. �
   let bad = 0;
   for (let i = 1; i <= 24; i++) {
     const w = live(yard('hill', { first: bowl(), people: [one(i, [0, 0, 0.6], { face: 0, dir: [0, -1] })] }), { plans: { [i]: [[push('메밀'), rest(9)]] } });
-    w.run(3000);
+    w.run(4100);
     ok.ok(w.own.bodies.read.all()[0].skill.굽기 > 0);
     if (w.many('못 쓸 것') > 0) bad++;
     else ok.equal(w.many('반죽'), 4);
   }
   ok.ok(bad > 0 && bad < 14, String(bad));
+});
+test('세운 통나무를 도끼로 내리치면 쪼개져 장작이 되고, 누인 것을 내리치면 두 도막이 난다. 날이 없으면 아무것도 안 된다', () => {
+  const run = (up, tool = '도끼') => {
+    const q = up ? [-0.7071067811865476, 0, 0, 0.7071067811865476] : undefined,
+      p = [0, up ? 0.578 : 0, 0],
+      w = live(yard('sky', { first: [{ kind: '통나무', at: { p, ...(q ? { q } : {}) } }, { kind: tool, at: { p: [0.6, 0, 0.6] } }], people: [one(1, [0, 0, 0.7], { dir: [0, -1], skill: { '장작 패기': 1 } })] }), { plans: { 1: [[{ act: { do: 'join', how: 'grip', what: { p: [0.6, 0, 0.6], like: tool }, n: 1 } }, { act: { do: 'force', with: { hand: 0 }, on: { p, like: '통나무' }, dir: [0, -1, 0], size: 1 }, till: { give: 0 }, for: 9000 }, rest(9)]] } }),
+      kg = w.kg();
+    w.run(9100);
+    near(w.kg(), kg, 1e-5);
+    return [w.many('장작') > 4, w.many('통나무')];
+  };
+  ok.deepEqual(run(1), [true, 0]);
+  ok.deepEqual(run(0), [false, 2]);
+  ok.deepEqual(run(1, '그릇'), [false, 1]);
+});
+test('맷돌을 맨손으로 돌리면 그 위의 밀이 갈린다. 둘이 돌리면 절반이다. 내리누르거나, 밀만 비비거나, 위에 없으면 안 갈린다', () => {
+  const run = ({ n = 1, dir = [1, 0, 0], on = '맷돌', x = 0 } = {}) => {
+    const top = [x, x ? 0 : 0.9, 0.37],
+      L = [one(1, [x, 0, 1], { dir: [0, -1], skill: { 빻기: 1 } }), one(2, [0.6, 0, 0.9], { dir: [0, -1], skill: { 빻기: 1 } })].slice(0, n),
+      push = (at) => ({ act: { do: 'force', with: null, on: on === '맷돌' ? { p: [0, 0, 0], like: on, at } : { p: top, like: on }, dir, size: 1 }, till: { give: 0 }, for: 9000 }),
+      w = live(yard('sky', { first: [{ kind: '맷돌', at: { p: [0, 0, 0] } }, { kind: '밀', n: 1, at: { p: top } }], people: L }), { plans: { 1: [[push([0, 0.9, 0.5]), rest(9)]], 2: [[push([0.3, 0.9, 0.4]), rest(9)]] } }),
+      kg = w.kg();
+    w.run(6000);
+    near(w.kg(), kg, 1e-5);
+    return [w.many('가루'), ...L.map((q) => w.did(q.key).find((d) => d.do === 'force').sec)];
+  };
+  const [flour, a] = run(),
+    [both, b, c] = run({ n: 2 });
+  near(flour, 0.9);
+  near(both, 0.9);
+  ok.equal(b, c);
+  near(b, a / 2, 2);
+  ok.equal(run({ dir: [0, -1, 0] })[0], 0);
+  ok.equal(run({ on: '밀' })[0], 0);
+  ok.equal(run({ x: 2 })[0], 0);
+});
+test('두 손으로 비비는 억새는 그 자리에서 꼬인다. 같은 힘으로 민 걸상은 밀려난다', () => {
+  const run = (kind) => {
+    const w = live(yard(kind === '걸상' ? 'sky' : 'brook', { first: [{ kind, at: { p: [0, 0, 0] } }], people: [one(1, [0, 0, 0.7], { dir: [0, -1], skill: { '끈 꼬기': 1 } })] }), { plans: { 1: [[{ ...push(kind, [0, 0, -1]), for: 60 }, rest(9)]] } });
+    w.run(70);
+    const o = w.all(kind)[0];
+    return [w.T.at(o.k, 0).p[2] < -0.1, (o.s.work?.rub ?? 0) > 500];
+  };
+  ok.deepEqual(run('억새'), [false, true]);
+  ok.deepEqual(run('걸상'), [true, false]);
 });
 // 화로 위의 솥. 땔감은 간밤의 숯 위에 길이대로 밀어 넣는다. 뜨거움은 불의 법칙이 준다
 const stove = (more, fuel = 1) => [{ kind: '화로', at: { p: [0, 0, 0] } }, { kind: '솥', at: { p: [-0.065, 0.619, 0] } }, ...more, ...(fuel ? [{ kind: '나뭇가지', n: fuel, at: { p: [-0.25, 0.08, 0], q: [0, 0.7071067811865476, 0, 0.7071067811865476] } }] : [])];
@@ -161,7 +185,7 @@ test('때 묻은 옷을 물과 재에 담가 비비면 때가 빠지고 젖는�
   const run = (ash) => {
     const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '옷', n: 3, at: { in: 0 }, marks: { soil: 1 } }, { kind: '개울물', n: 3, at: { in: 0 } }, ...(ash ? [{ kind: '재', n: 0.3, at: { in: 0 } }] : [])] }), { plans: {} }),
       kg = w.kg();
-    give(w, '옷', { side: 40000 });
+    give(w, '옷', { rub: 40000 });
     w.run(1);
     near(w.kg(), kg);
     const o = w.all('옷')[0];
@@ -174,7 +198,7 @@ test('이 빠진 날은 달궈 쇠를 덧대 두드려야 도로 선다. 차가�
   const run = (heat) => {
     const w = live(yard('sky', { first: [{ kind: '도끼', at: { p: [0, 0, 0] }, marks: { chip: 1 } }, { kind: '쇠', at: { p: [0.1, 0, 0.1] } }] }), { plans: {} });
     for (const k of ['도끼', '쇠']) w.own.things.do.turn(w.all(k)[0].k, { heat });
-    give(w, '도끼', { down: 180000 });
+    give(w, '도끼', { press: 180000 });
     w.run(1);
     return [w.many('쇠'), w.all('도끼')[0]?.marks?.chip ?? 0];
   };

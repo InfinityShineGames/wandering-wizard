@@ -1,6 +1,5 @@
 // 만들기와 살림을 본다: node tools/life.mjs <땅> <시간> [볼 까닭들 쉼표로 | - ] [글 줄 수]
 // 하루마다 먹을 것의 수와 사람마다의 허기를 적고, 고른 까닭의 수와 까닭마다 드나든 무게를 적는다. 힘의 묶음이 없으면 대역으로 돈다
-import '../engine/test/stand.js';
 import { load } from '../engine/0-land/load.js';
 import { build } from '../engine/3-run/build.js';
 import { make as mindOf } from '../engine/2-mind/mind.js';

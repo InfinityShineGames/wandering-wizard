@@ -109,3 +109,25 @@ test('무게: 굽고 먹고 놓는 동안 없어진 것은 까닭마다 적힌 �
   hours(w, 4);
   ok.ok(Math.abs(w.kg() - kg) < 1e-5, `${w.kg() - kg}`);
 });
+// 집 하나와 그 곁의 물건. 할 일은 시키지 않는다
+const shed = (more, skill, { spots = [], hunger = 10 } = {}) => {
+  const first = [{ kind: '화로', at: { p: [-4, 0, -5] } }, ...more.home];
+  return yard('sky', { common: { skill: {} }, first: [...first, ...(more.out ?? [])], people: [one(1, [-2, 0, -3], { roams: spots.map((_, i) => i + 1).concat(0), skill, knows: { eaten: ['빵'] }, body: { hunger } })], places: [{ home: 0, p: [-4, 0, -4], r: 2.7, first: [0, first.length - 1] }, ...spots] });
+};
+test('땔감이 아쉬우면 통나무를 세워 놓고 도끼로 팬다. 도끼가 없거나 할 줄 모르면 벌이지 않는다', () => {
+  const run = (axe, sk) => {
+    const w = hours(live(shed({ home: axe ? [{ kind: '도끼', at: { p: [-3, 0, -3] } }] : [], out: [{ kind: '통나무', at: { p: [-2, 0, -2] } }] }, sk ? { '장작 패기': 0.8 } : {}), { lit: 1 }), 3);
+    return [w.many('장작') > 4, did(w, 1).some((d) => d.do === 'force')];
+  };
+  ok.deepEqual(run(1, 1), [true, true]);
+  ok.deepEqual(run(0, 1), [false, false]);
+  ok.deepEqual(run(1, 0), [false, false]);
+});
+test('밀은 맷돌에 얹고 맷돌을 돌려 간다. 맷돌이 없으면 맨손으로 비비지 않는다', () => {
+  const run = (mill) => {
+    const w = hours(live(shed({ home: [{ kind: '자루', at: { p: [-3, 0, -5.2] } }, { kind: '밀', n: 2, at: { in: 1 } }, { kind: '양동이', at: { p: [-2.4, 0, -4] } }], out: mill ? [{ kind: '맷돌', at: { p: [2, 0, 0] } }] : [] }, { 빻기: 0.9, 굽기: 0.8 }, { hunger: 30, spots: [{ name: '방앗간', p: [2, 0, 1.5], r: 2 }] }), { lit: 1 }), 2.2);
+    return [w.many('가루') > 1.7, did(w, 1).filter((d) => d.do === 'force').map((d) => d.act.on.like).find((k) => k !== '맷돌') ?? null];
+  };
+  ok.deepEqual(run(1), [true, null]);
+  ok.deepEqual(run(0), [false, null]);
+});

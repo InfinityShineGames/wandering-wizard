@@ -161,19 +161,21 @@ export const make = (C, M, W, X, part) => {
     m.craft = { ...m.craft, [i]: { ...k, J: k.J * 2 } };
     m.fails.push({ do: 'force', p: d.act.on.p, like: d.act.on.like, by, t: m.t });
   };
-  // 이 그릇이나 이 자리에 지금 있다고 믿는 것 { like: n } 과 되어 가는 만큼, 그것을 마지막으로 본 때
-  const at = (m, x, p, vessel) => {
+  // 이 그릇이나 이 자리에 지금 있다고 믿는 것 { like: n } 과 되어 가는 만큼(T), 어디에 있나(P), 마지막으로 본 때. up 세워 둔 것의 가운데가 떠 있는 높이(m)
+  const at = (m, x, p, vessel, up = 0) => {
     const N = {},
-      T = {};
+      T = {},
+      P = {};
     let seen = null;
     for (const s of x.stock()) {
-      if (vessel ? !s.in || !near(s.p, p) : s.in || s.shore || Math.abs(s.p[0] - p[0]) + Math.abs(s.p[2] - p[2]) > 0.35 || Math.abs(s.p[1] - p[1]) > 0.3) continue;
+      if (vessel ? !s.in || !near(s.p, p) : s.in || s.shore || Math.abs(s.p[0] - p[0]) + Math.abs(s.p[2] - p[2]) > 0.35 || s.p[1] - p[1] > 0.3 + up || p[1] - s.p[1] > 0.3) continue;
       const k = s.like + (s.marks?.soil ? '*' : '');
       N[k] = (N[k] ?? 0) + s.n;
+      P[k] ??= s.p;
       if (s.turned) T[s.like] = Math.max(T[s.like] ?? 0, s.turned);
       seen = Math.max(seen ?? s.t, s.t);
     }
-    return { N, T, seen };
+    return { N, T, P, seen };
   };
   // 손에 든 것을 먹을 것 두던 데에 놓는다. 벌써 놓인 것 위로 쌓인다. 거기 안 놓이면 집 안의 다른 데에
   const put = (m, i, want = m.house?.larder) => {

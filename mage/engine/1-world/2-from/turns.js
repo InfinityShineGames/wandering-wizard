@@ -2,7 +2,7 @@
 // 재기만 한다. 바꾸는 것은 법칙이 낸다: into 가 그 제출의 줄들을 만들어 준다
 const NEAR = 0.25 /* 같은 데 놓여 맞닿았다고 보는 사이(m). 잠정 */;
 export const make = ({ things, truth, known }) => {
-  const R = (truth.turns ?? []).map((r) => ({ ...r, kinds: Object.keys(r.of) })).sort((a, b) => b.kinds.length - a.kinds.length),
+  const R = truth.turns.map((r) => ({ ...r, kinds: Object.keys(r.of) })).sort((a, b) => b.kinds.length - a.kinds.length),
     OF = new Map();
   for (const r of R) for (const k of r.kinds) (OF.get(k) ?? OF.set(k, []).get(k)).push(r);
   const kg = (L) => L.reduce((s, o) => s + things.kg(o.k), 0);
@@ -48,11 +48,11 @@ export const make = ({ things, truth, known }) => {
     }
     return null;
   };
-  // 이것에 이 갈래의 일을 더 하면 되나. { J 다 되기까지 남은 일, takes 이 일을 받아들이는 꼴, mat 섞인 것이 무엇처럼 받아들이나(없으면 제 재질) }. 아무것도 안 되면 null
+  // 이것에 이 갈래의 일을 더 하면 되나. { J 다 되기까지 남은 일, all 다 되는 데 드는 일, takes 이 일을 받아들이는 꼴, mat 섞인 것이 무엇처럼 받아들이나(없으면 제 재질), as 손에 배는 솜씨, ks 함께 달라질 것들 }. 아무것도 안 되면 null
   const left = (k, way) => {
     const m = match(k, 'work', way);
     if (!m || (m.r.hot && m.heat < m.r.hot)) return null;
-    return { J: Math.max(0, m.r.work[way] * m.kg - m.L.reduce((s, o) => s + (o.s.work?.[way] ?? 0), 0)), all: m.r.work[way] * m.kg, takes: m.r.takes ?? null, mat: m.r.mat ?? null };
+    return { J: Math.max(0, m.r.work[way] * m.kg - m.L.reduce((s, o) => s + (o.s.work?.[way] ?? 0), 0)), all: m.r.work[way] * m.kg, takes: m.r.takes ?? null, mat: m.r.mat ?? null, as: m.r.as, ks: m.L.map((o) => o.k) };
   };
   const unit = (kind) => (known.kinds[kind].flows ? 1 : things.formOf(kind).kg);
   // 다 됐을 때의 제출. 앞뒤 무게가 맞고, 모자란 만큼에는 까닭이 있다. bad 면 망친 것이다
@@ -107,7 +107,8 @@ export const make = ({ things, truth, known }) => {
       if (off > 1e-9) ops.push(['things.lose', o.k, o.n * off, o.at, truth.why[r.loss ?? 'crumb']]);
       ops.push(['things.lose', o.k, off > 1e-9 ? o.n * (1 - off) : o.n, o.at]);
     }
-    for (const { kind, n } of N) ops.push(['things.gain', { kind, n, s: heat > 0 ? { heat } : {} }, at]);
+    /* 딴것이 되면 놓인 쪽도 제 모양을 따른다: 세워 놓고 쪼갠 통나무의 토막은 서 있지 않다 */ const { q, ...loose } = at;
+    for (const { kind, n } of N) ops.push(['things.gain', { kind, n, s: heat > 0 ? { heat } : {} }, q && !r.kinds.includes(kind) ? loose : at]);
     return ops;
   };
   return {

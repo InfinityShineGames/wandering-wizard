@@ -40,9 +40,15 @@ const UNIT = freeze({ kcal: 25, sip: 34 }),
   /* 엔진이 묻는 쓰임 → 자료에 적힌 말 */ USES = freeze({ lie: '눕는다', sit: '앉는다', relieve: '똥오줌', wash: '씻는다', drink: '마신다', wear: '입는다', burn: '땐다', fire: '불을 담는다', trash: '버리는 것', dung: '똥오줌', feed: '땅을 기름지게 한다', soil: '흙' }),
   /* 만드는 법의 걸음 → 자료에 적힌 말 */ DOES = freeze({ lay: '한데 놓는다', force: '힘을 준다', fire: '불에 데운다', sun: '볕에 둔다', wind: '감는다', wait: '기다린다' }),
   /* 엔진이 묻는 솜씨 → 자료에 적힌 말. 묶고 쌓는 솜씨 · 파는 솜씨 · 날을 쓰는 솜씨 */ SKILLS = freeze({ tie: '짓기', dig: '물길', cut: '장작 패기' });
+// 눌러 보고 두드려 보아 아는 단단함(Pa). 한 자리 수까지다: 돌이 나무보다 서른 배쯤 단단한 줄은 알아도 얼마인지는 모른다
+const about = (v) => {
+  let e = 1;
+  while (v >= 10 * e) e *= 10;
+  return Math.round(v / e) * e;
+};
 export const load = (name) => {
   if (!LANDS[name]) throw Error(`없는 땅: ${name}`);
   const [known, truth] = LANDS[name];
   /* 흐르는 것 1kg이 얼마나 자리를 차지하나는 보면 안다(m³) */ const kinds = Object.fromEntries(Object.entries(known.kinds).map(([k, K]) => [k, K.flows ? { ...K, vol: 1 / (truth.mats[K.mat].dens * (K.fill ?? 1)) } : K]));
-  return freeze({ known: { ...known, /* 타고 남는 것과 물이 새는 재질은 누구나 안다 */ cinder: truth.ash, leaky: Object.keys(truth.mats).filter((x) => truth.mats[x].soft), uses: USES, does: DOES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, unit: UNIT, why: WHY, spoil: SPOIL, skills: SKILLS, ground: { ...truth.ground, mat: '흙' /* 땅을 이루는 재질 */ } } });
+  return freeze({ known: { ...known, /* 타고 남는 것과 물이 새는 재질은 누구나 안다 */ cinder: truth.ash, leaky: Object.keys(truth.mats).filter((x) => truth.mats[x].soft), feels: Object.fromEntries(Object.entries(truth.mats).filter(([, m]) => m.hard).map(([k, m]) => [k, about(m.hard)])), uses: USES, does: DOES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, unit: UNIT, why: WHY, spoil: SPOIL, skills: SKILLS, ground: { ...truth.ground, mat: '흙' /* 땅을 이루는 재질 */ } } });
 };

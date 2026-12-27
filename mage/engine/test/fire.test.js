@@ -2,7 +2,6 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { scene } from './kit4.js';
-import './stand.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';
 import { make as commonOf } from '../2-mind/common.js';
