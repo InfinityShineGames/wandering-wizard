@@ -680,6 +680,32 @@ test('검토 18: 써도 된다는 말은 말한 사람의 것에만 통한다. �
     ],
   );
 });
+test('배고픈 이에게 갈 길이 없으면 먹을 것을 집지도 않고, 그 일은 한동안 접는다. 길이 있으면 가져다준다', () => {
+  const run = (shut) => {
+    const Q = [0, Math.SQRT1_2, 0, Math.SQRT1_2],
+      walls = [
+        { p: [5, 0, 3.2] },
+        { p: [5, 0, 6.8] },
+        { p: [3.2, 0, 5], q: Q },
+        { p: [6.8, 0, 5], q: Q },
+      ].map((at) => ({ kind: '벽', at })),
+      w = town([{ home: 0, at: [-4, 0, -2.6], nature: { 인정: 0.9 }, likes: { 1: 70 } }, { home: 1, at: [5, 0, 5], body: { hunger: 90 }, likes: { 0: 60 } }], [bread(8), ...(shut ? walls : [])], {
+        ...TWO,
+        watch: once({ 0: 1 }, (m, v) => {
+          m.said[1] = { s: 'hunger', t: v.t };
+          m.spot[1] = [[5, 0, 5], v.t];
+          /* 벽이 있는 줄 안다. 모르면 가 보고 막힌다 */ m.on = m.on.map(() => 1);
+        }),
+      });
+    w.run(500);
+    const took = w.log[0].flatMap((v) => v.did ?? []).filter((d) => d.how === 'grip' && d.got.length).length;
+    return [took, w.acts[0].filter((x) => x.why === '걱정').length, ate(w, 1) > 0];
+  };
+  const a = run(1),
+    b = run(0);
+  ok.ok(a[0] === 0 && a[1] === 0 && !a[2], JSON.stringify(a));
+  ok.ok(b[0] >= 1 && b[1] <= 5 && b[2], JSON.stringify(b));
+});
 test('사람 차례를 뒤섞어도, 저장해 이어도 말과 물건이 똑같다', () => {
   const run = (order) => {
     const w = theft(0.1, order);

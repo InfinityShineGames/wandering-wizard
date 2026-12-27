@@ -143,6 +143,7 @@ export const make = (C, M, W, X) => {
     return 0;
   };
   // 다음 차례. 물건이 손에 없으면 가지러 가고, 있으면 그 사람 곁으로 가서 내민다
+  // 다 했으면 {} 를, 할 길이 없으면 null 을 낸다. null 은 한동안 안 됐던 일로 남는다(think.ask)
   const pass = (m, a, did) => {
     const last = did.findLast((d) => d.act.to?.hand || d.act.to?.worn);
     if (last) {
@@ -152,11 +153,11 @@ export const make = (C, M, W, X) => {
         if (a.owe) m.goods.owe = forget(m.goods.owe, a.w, a.x, n);
         else if (a.asked) m.goods.lent.push({ to: a.w, x: a.x, n, t: m.t });
         P.note(m, { do: 'join', how: 'lay', w: 'me', to: a.w, x: a.x, n, t: m.t });
-        return null;
+        return {};
       }
       /* 안 받는다. 한 번 더 내밀어 보고 그만둔다. 됐다는 것으로 알고 한동안 다시 권하지 않는다 */ if (a.miss >= 1) {
         m.goods.gave[a.w] = m.t;
-        return null;
+        return {};
       }
       a = { ...a, miss: a.miss + 1 };
     }
@@ -175,11 +176,11 @@ export const make = (C, M, W, X) => {
       const f = { do: 'join', how: 'lay', w: 'me', to: a.w, x: a.x, n: left, p, t: m.t };
       P.note(m, f);
       m.talk.say.push({ to: a.w, c: f, t: m.t });
-      return null;
+      return {};
     }
     const i = hold(m, a.x);
     if (i < 0) {
-      if (did.some((d) => d.how === 'grip')) return null;
+      /* 집었는데 손에 없다. 그 사람에게 갈 길이 떠오르지 않으면 집지도 않는다 */ if (did.some((d) => d.how === 'grip') || !X.visit(m, a.w, 0.8)) return null;
       const s = X.mine(m, X.stock(m))
         .filter((o) => o.like === a.x && o.n >= (C.kinds[a.x]?.flows ? 0.1 : 1) && !o.shore)
         /* 빌린 그것이 있으면 그것을 돌려준다 */ .sort((p, q) => (a.owe ? back(m, q, a.w) - back(m, p, a.w) : 0) || X.gap(m.self.p, p.p) - X.gap(m.self.p, q.p) || p.p[0] - q.p[0] || p.p[2] - q.p[2])[0];
@@ -381,7 +382,7 @@ export const make = (C, M, W, X) => {
       const q = wish(m, x);
       if (q && P.here(m, q.aim.w, 5) && P.awake(m, q.aim.w)) x.say('부탁', q.v, () => asks(m, q.aim), { w: q.aim.w });
     },
-    next: (m, a, did) => (a.go ? along(m, a, did) : a.p ? asking(m, a, did) : pass(m, a, did)) ?? {},
+    next: (m, a, did) => (a.go ? along(m, a, did) : a.p ? asking(m, a, did) : pass(m, a, did)),
     worth: (m, a, x) => {
       const r = P.rel(m, a.w);
       if (a.p) return a.t0 ? 0.01 : Math.max(2, press(Math.max(m.self.g.hunger, m.self.g.thirst)) * 0.6);
@@ -415,7 +416,7 @@ export const make = (C, M, W, X) => {
       if (m.t < a.t0 + WAIT) return { aim: a, mind: a.t0 + WAIT + 1 };
       /* 대답이 없다. 한 번 더 말해 보고 그만둔다 */ if (a.miss >= 1 || !P.here(m, a.w, 8)) {
         P.snubbed(m, a.w);
-        return null;
+        return {};
       }
       return { ...asks(m, { ...a, miss: a.miss + 1 }), acts: [{ act: { do: 'rest' }, for: WAIT }] };
     }
@@ -429,7 +430,7 @@ export const make = (C, M, W, X) => {
     return { acts: A, aim: a };
   }
   function along(m, a, did) {
-    if (did.length) return null;
+    if (did.length) return {};
     const R = W.near(m, a.go, 1.2);
     return R && { acts: [...X.go(m, R), { act: { do: 'rest' }, for: 600 }], aim: a };
   }
