@@ -108,7 +108,7 @@ export const LABELS = [
   ['불씨 내기', (e) => e.a === '힘' && e.hot, (e) => `${J(word(e.with), '을', '를')} 비벼 불씨를 낸다`],
   ['불 얻기', (e) => e.a === '잇기' && e.hot && e.from, (e) => `${place(e.from)}에서 ${word(e.x)}에 불을 붙여 든다`],
   ['불 붙이기', (e) => e.a === '잇기' && e.hot, (e) => (SPOTS[e.at] || HOMES[e.at] ? `${FUEL}에 불을 붙인다` : '불을 옮겨 붙인다')],
-  ['손대기', (e) => e.a === '손쓰기' || (e.a === '힘' && !P(e.on)) || (e.a === '잇기' && (e.b || e.how === '두름') && !P(e.x)), (e) => `${label2(e)} 시작한다`],
+  ['손대기', (e) => e.a === '손쓰기' || ((e.a === '힘' || e.a === '잇기') && e.p), (e) => `${label2(e)} 시작한다`],
   ['짐 받아 들기', (e) => N.picks(e) && P(e.from) && e.let, (e) => `${plain(num(e.from))}의 짐을 받아 든다`],
   ['빼앗기', (e) => N.picks(e) && P(e.from), (e) => `${plain(num(e.from))}의 손에서 ${J(word(e.x), '을', '를')} 빼앗는다`],
   [
