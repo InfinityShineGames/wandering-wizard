@@ -9,7 +9,8 @@ const SEEN = 0.01,
   SWAYS = 0.3,
   /* 이만큼은 파여야 벤 자국이 보인다 */ NICK = 0.05,
   /* 숯이 버티는 몫(1.5제곱하면 나무의 3%, 1MPa쯤) · 이보다 짧은 반 길이는 막대가 아니다(m). 잠정 */ COAL = 0.1,
-  SPAN = 0.1;
+  SPAN = 0.1,
+  /* 이음이 비트는 힘이 누르는 힘에 견주어 이만큼 안쪽이면 당기고 받치기만 하는 것이다. 잠정 */ TWIST = 0.02;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, hold: base, currents }) => {
   const matOf = (k) => truth.mats[things.form(k).parts[0]?.mat ?? kinds[things.of(k).kind].mat];
@@ -38,14 +39,14 @@ export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, h
       up = [-v[0] * v[1], 1 - v[1] * v[1], -v[2] * v[1]],
       n = Math.sqrt(dot(up, up));
     if (i < 0) return [];
-    let bound = false;
+    let bound = 0;
     F.L.forEach((x, j) => {
       const s = x.a === i ? 1 : x.b === i ? -1 : 0;
       if (!s) return;
       const o = s > 0 ? x.of : F.K[x.a],
         e = { p: x.p, f: r.f[j].map((y) => s * y), m: r.m[j].map((y) => s * y), o };
       E.push(e);
-      if (x.kind !== 'lean') return void (bound = e.held = true);
+      if (x.kind !== 'lean') return void ((e.held = true), (bound += x.kind === 'root' ? Infinity : Math.sqrt(dot(e.m, e.m))));
       const N = x.n.map((y) => s * y);
       /* 밑에서 받치는 데끼리 모은다 */ if (dot(N, up) < 0.3) return;
       const key = [x.a, x.b, x.of].join();
@@ -65,7 +66,7 @@ export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, h
       /* 처지는 것이 누르는 힘은 고르게 편다 */ sag = new Map();
     for (const x of E) if (x.o && !x.held && dot(x.f, e) < 0 && things.of(x.o) && !bodies.of(x.o) && matOf(x.o).soft) (sag.get(x.o) ?? sag.set(x.o, []).get(x.o)).push(x);
     for (const L of sag.values()) swap(L, spread(L.map((x) => [at(x.p), dot(x.f, e)])));
-    /* 묶이거나 박힌 것은 이음이 나눠 받은 그대로다 */ if (bound || !G.size) return out();
+    /* 박힌 것과 이음이 비틀어 붙든 것은 나눠 받은 그대로다. 이음이 당기거나 받치기만 하면 그 힘을 실린 것으로 보고 받치는 데끼리 다시 나눈다 */ if (!G.size || bound > TWIST * l * E.reduce((s, x) => s + Math.abs(dot(x.f, e)), 0)) return out();
     const under = [...G.values()].flatMap((g) => g.L),
       rest = E.filter((x) => !under.includes(x)),
       Q = rest.map((x) => [at(x.p), -dot(x.f, e)]),

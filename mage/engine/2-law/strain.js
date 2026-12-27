@@ -101,6 +101,14 @@ export const make = (read, submit, truth, known) => {
   };
   // 정말 움직이나: 가만히 있을 수 없다고 나온 것들을 함께 조금 흘려 본다. 받침의 계산은 문질림으로 아슬아슬하게 버티는 것을 움직인다고 할 수 있다. push 걸린 힘 [[번호, 점, 힘], …], dry 물이 없다면
   const moves = (ks, wind, push = [], dry) => {
+    /* 함께 흘려 보아 움직인 것만 움직이면, 가만히 있던 것이 막아 결국 제자리일 수 있다. 움직인 것끼리만 다시 흘려 보아 달라지지 않을 때까지 추린다 */ let L = ks;
+    for (;;) {
+      const M = drift(L, wind, push, dry);
+      if (M.length === L.length || !M.length) return M;
+      L = M;
+    }
+  };
+  const drift = (ks, wind, push, dry) => {
     if (!ks.length) return [];
     const N = from.scene(ks, time.now()),
       was = N.B.map((b) => {

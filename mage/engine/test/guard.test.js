@@ -7,6 +7,7 @@ import { build } from '../3-run/build.js';
 import { make as mindOf } from '../2-mind/mind.js';
 import { make as firstOf } from '../3-run/first.js';
 import { chance } from '../0-kernel/rand.js';
+import { balance } from '../0-kernel/strain.js';
 const ROOT = new URL('../', import.meta.url),
   DIRS = ['0-kernel', '0-land', '1-world/1-own', '1-world/2-from', '1-world/3-submit', '2-law', '2-law/sense', '2-mind', '2-mind/parts', '3-run'],
   FILES = DIRS.flatMap((d) => readdirSync(new URL(d + '/', ROOT)).filter((f) => f.endsWith('.js')).map((f) => ({ d, f, s: readFileSync(new URL(`${d}/${f}`, ROOT), 'utf8') }))),
@@ -57,6 +58,29 @@ test('S6 · S14 세계가 서면 아무것도 떨어지지 않고, 한나절을 
     const d = own.things.read.total() + own.ground.read.total() - kg;
     ok.ok(Math.abs(d - Object.values(sub.outside()).reduce((a, b) => a + b, 0)) < 1e-6);
     ok.ok(own.things.read.all().every((o) => o.at.p || o.at.way || o.at.in || o.at.gut || o.at.hand || o.at.worn || o.at.back || o.at.hung || o.at.twig));
+  }
+});
+test('S6 네 땅의 처음을 힘으로 재면 풀릴 이음도, 부러질 막대도, 못 견디는 조각도 없다', () => {
+  for (const l of ['brook', 'hill', 'river', 'sky']) {
+    const { own, from } = build(load(l), { strict: true }).bench,
+      T = own.things.read,
+      body = (k) => own.bodies.read.of(k),
+      done = new Set();
+    for (const o of T.all()) {
+      if (done.has(o.k) || !T.still(o.k) || body(o.k)) continue;
+      const g = from.group([o.k]);
+      for (const k of g.ks) done.add(k);
+      const F = from.frame(g.ks, { T: g.T, push: g.ks.flatMap((k) => from.currents(k, 0).map(([p, f]) => [k, p, f])) }),
+        r = balance(F.P, F.L);
+      F.L.forEach((x, i) => ok.ok(x.kind === 'lean' || r.r[i] <= 1, l + ' ' + x.kind + ' ' + T.of(F.K[x.a]).kind + ' ' + r.r[i]));
+      F.K.forEach((k, i) => {
+        if (body(k)) return;
+        ok.ok(!r.moves[i], l + ' ' + T.of(k).kind + ' ' + T.at(k, 0).p);
+        if (T.form(k).parts.length > 1 || T.form(k).flows) return;
+        const b = from.bent(k, from.loads(k, F, r));
+        ok.ok(!b || b.r <= 1, l + ' ' + T.of(k).kind + ' ' + b?.r);
+      });
+    }
   }
 });
 test('S7 저장하고 이으면 줄곧 산 세계와 똑같다', () => {

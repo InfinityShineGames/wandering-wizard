@@ -1,10 +1,11 @@
 // 바람과 흐르는 물이 이것을 미는 힘. 물에 잠긴 데는 물이, 나온 데는 바람이 민다. 바람이 오는 쪽을 무엇이 가리면 잔잔하다
 import { drag } from '../../0-kernel/strain.js';
+import { spin } from '../../0-kernel/shape.js';
 const AIR = 1.2,
   WATER = 1000,
   /* 바람막이 뒤로 잔잔한 거리(m) · 겉에서 이만큼 떨어진 데에서 바람을 본다(m). 옛 push.js, 잠정 */ LEE = 4.5,
   OFF = 0.15;
-// float.hull(k) 다 잠기면 밀어내는 물(m3). stream(x, z) 그 데의 물이 흐르는 빠르기 [vx, vz] m/s. 물 묶음이 땅에 달면 그것을 쓴다
+// float.hulls(k) 물을 밀어내는 덩이들. stream(x, z) 그 데의 물이 흐르는 빠르기 [vx, vz] m/s. 물 묶음이 땅에 달면 그것을 쓴다
 export const make = ({ things, ground, sky, hold, clear, stream, float, kinds }) => {
   // [[점, 힘(N), 물이 미나], …]. v 는 바람의 세기를 바꿔 물을 때
   return (k, v = sky.wind()) => {
@@ -15,23 +16,25 @@ export const make = ({ things, ground, sky, hold, clear, stream, float, kinds })
       n = Math.sqrt(d[0] * d[0] + d[1] * d[1]) || 1,
       w = [d[0] / n, 0, d[1] / n];
     /* 바람도 물도 없으면 셀 것이 없다 */ if (v < 0.05 && !(ground.water(things.at(k, 0).p[0], things.at(k, 0).p[2]) > 0)) return L;
-    const B = hold.boxes(k),
-      size = (b) => b.h[0] * b.h[1] * b.h[2],
-      all = B.reduce((s, b) => s + size(b), 0) || 1;
-    for (const b of B) {
+    const at = things.at(k, 0);
+    if (ground.water(at.p[0], at.p[2]) > 0)
+      for (const g of float.hulls(k)) {
+        const [a, b, e3] = [g.u, g.v, g.w].map((x) => spin(at.q, x)),
+          c = spin(at.q, g.c).map((x, i) => x + at.p[i]),
+          e = Math.abs(a[1]) * g.h[0] + Math.abs(b[1]) * g.h[1] + Math.abs(e3[1]) * g.h[2],
+          top = ground.level(c[0], c[2]),
+          /* 잠긴 만큼만 띄우고 민다 */ deep = top === null ? 0 : Math.max(0, Math.min(1, (top - c[1] + e) / (2 * e)));
+        if (!deep) continue;
+        const s = stream(c[0], c[2]);
+        L.push([c, drag({ c, h: g.h, u: a, v: b, w: e3, round: g.round }, { rho: WATER, v: [s[0], 0, s[1]], m3: g.m3 }).map((x) => x * deep), 1]);
+      }
+    if (v < 0.05) return L;
+    for (const b of hold.boxes(k)) {
       const part = parts[b.i],
         fill = part.fill ?? kinds[o.kind].fill ?? 1,
         /* 성긴 것은 바람이 지나간다. 잎은 센 바람에 휘어 넓이가 준다(Mayhead 1973의 0.2 ~ 0.3) */ thick = part.rod ? 1 : Math.min(1, 0.25 + fill),
-        c = ground.cellOf(b.c[0], b.c[2]),
-        pool = c < 0 ? null : ground.pool(c),
         y0 = ground.y(b.c[0], b.c[2]) ?? 0;
-      /* 잠긴 만큼만 띄우고 민다 */ const deep = pool ? Math.max(0, Math.min(1, (pool.top - b.c[1] + b.e[1]) / (2 * b.e[1]))) : 0;
-      if (deep > 0) {
-        const s = stream(b.c[0], b.c[2]);
-        L.push([b.c, drag(b, { rho: WATER, v: [s[0], 0, s[1]], fill, m3: (float.hull(k) * size(b)) / all }).map((x) => x * deep), 1]);
-        if (deep > 0.5) continue;
-      }
-      if (v < 0.05 || b.c[1] + b.e[1] < y0) continue;
+      if (b.c[1] + b.e[1] < y0 || b.c[1] < (ground.level(b.c[0], b.c[2]) ?? -Infinity)) continue;
       const g = v * Math.max(0.25, Math.min(1, 0.25 + (b.c[1] - y0) * 0.85)),
         /* 넓은 면의 앞과 뒤. 한쪽만 트였으면 반만 민다 */ X = [
           [b.u, b.h[0]],

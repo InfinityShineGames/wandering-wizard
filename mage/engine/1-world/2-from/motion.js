@@ -36,7 +36,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
       });
     if (go?.sunk) b.sunk = 1;
     if (truth.mats[kinds[o.kind].mat].soft) b.gives = 1;
-    b.hull = float.hull(k);
+    b.hull = float.hulls(k);
     b.k = k;
     return b;
   };
@@ -105,9 +105,10 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
           },
           a = I.has(j.a) ? I.get(j.a) : -1,
           b = I.has(j.b) ? I.get(j.b) : -1,
-          far = (n, p) => (n ? hold.spot(n, p) : p);
-        if (a >= 0) T.push({ i: j.i, a, b, pa: at(a, j.pa), pb: b >= 0 ? at(b, j.pb) : far(j.b, j.pb), to: j.b });
-        else T.push({ i: j.i, a: b, b: -1, pa: at(b, j.pb), pb: far(j.a, j.pa), to: j.a });
+          far = (n, p) => (n ? hold.spot(n, p) : p),
+          turn = hold.cap(j) * hold.wide(j);
+        if (a >= 0) T.push({ i: j.i, a, b, pa: at(a, j.pa), pb: b >= 0 ? at(b, j.pb) : far(j.b, j.pb), to: j.b, turn });
+        else T.push({ i: j.i, a: b, b: -1, pa: at(b, j.pb), pb: far(j.a, j.pa), to: j.a, turn });
       }
     for (const b of B) if (b.sunk) T.push({ a: B.indexOf(b), b: -1, pa: back(b.q, go(b.k).root.map((v, i) => v - b.p[i])), pb: go(b.k).root });
     return { B, S, T, y: ground.y, sea: ground.level, run: ground.run };

@@ -217,10 +217,19 @@ export const balance = (P, L) => {
   }
   const far = LOOSE * all,
     /* 문질림이 끝내 못 따라잡고 자꾸 밀려나는 것도 움직이는 것이다. 정말 그런지는 흘려 보고 안다 */ slid = SLID * all;
+  const skid = P.map(() => 0);
+  if (out.turns >= TURNS)
+    L.forEach((l, i) => {
+      if (l.kind !== 'lean' || S[i].open) return;
+      const g = gap(l),
+        t = len(add(g, l.n, -dot(g, l.n)));
+      skid[l.a] = Math.max(skid[l.a], t);
+      if (l.b >= 0) skid[l.b] = Math.max(skid[l.b], t);
+    });
   P.forEach((o, i) => {
     let m = 0;
     for (let k = 0; k < 6; k++) m = Math.max(m, abs(x[i * 6 + k]));
-    if (!(m <= far && (out.turns < TURNS || m <= slid)) && !o.fix) {
+    if ((!(m <= far) || skid[i] > slid) && !o.fix) {
       out.moves[i] = 1;
     }
     out.lean[i] = [x[i * 6 + 3], x[i * 6 + 4], x[i * 6 + 5]];
