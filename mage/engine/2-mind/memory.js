@@ -2,12 +2,15 @@
 // 마음 m 은 글로 적을 수 있는 값뿐이다
 import { clear as open, catches, points, index, hides } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
+import { bulk, STUFFED } from '../0-kernel/body.js';
 import { line, midOf, ahead } from '../0-kernel/path.js';
+import { make as foods } from './food.js';
 // 같은 것으로 보는 거리(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
   SOUR = 7200;
 const gap = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 export const make = (C) => {
+  const F = foods(C);
   // 믿는 벽들로 눈길이 막히나
   const blocks = (m) => {
     const add = m.more.filter((o) => o.n > 0 && C.form(o).wide > C.HIDES).flatMap((o) => C.placed(o, o.p, o.q).map((b) => Object.assign(b, { of: o.id })));
@@ -47,7 +50,10 @@ export const make = (C) => {
           /* 닿았는데 못 든 것이면 거기 있는 것이다 */ if (!v.felt.some((f) => f.what === 'heavy')) less(m, g.what, Infinity, v.t);
         }
         if (g.how === 'grip') for (const x of d.got) less(m, { ...g.what, like: x.like }, x.n, v.t);
-        /* 하나도 못 삼켰다 */ if (g.do === 'gulp' && !d.cut && !(d.n > 0)) m.fails.push({ do: 'gulp', p: g.what.p ?? v.self.p, like: g.what.like, t: v.t });
+        /* 하나도 못 삼켰다 */ if (g.do === 'gulp' && !d.cut && !(d.n > 0)) {
+          m.fails.push({ do: 'gulp', p: g.what.p ?? v.self.p, like: g.what.like, t: v.t });
+          /* 손에 그대로 있고 배도 안 찼는데 안 넘어갔으면, 이대로는 못 먹는 것이다 */ if (v.self.belly < STUFFED && v.self.hands.some((h) => h.like === g.what.like)) F.tried(m, g.what.like, v.t);
+        } else if (g.do === 'gulp' && d.n > 0) F.tried(m, g.what.like);
         /* 놓으려다 못 놓은 데 */ if (g.how === 'lay' && d.no && (g.to?.p ?? g.to?.in?.p)) m.fails.push({ do: 'lay', p: g.to.p ?? g.to.in.p, t: v.t });
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) m.fails.push({ do: 'pose', p: g.at ?? v.self.p, t: v.t });
       }
@@ -80,7 +86,7 @@ export const make = (C) => {
         seen.add('m' + k.id);
       }
       m.folk = m.folk ?? {};
-      for (const q of v.people) if (q.face !== undefined) m.folk[q.face] = { ...q, t };
+      for (const q of v.people) if (q.face !== undefined) m.folk[q.face] = { ...(m.folk[q.face]?.met ? { met: m.folk[q.face].met } : {}), ...q, t };
       /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m);
       const should = (o, self) => {
           const f = self.i !== undefined ? C.first[self.i] : o,
@@ -96,6 +102,13 @@ export const make = (C) => {
       }
       /* 다 따져 본 뒤에 한꺼번에 고쳐 적는다. 하나를 지우고 그 뒤의 것을 따지면, 가려서 안 보인 것까지 없다고 여긴다 */ const lost = round.flatMap((c) => (C.cells.get(c) ?? []).filter((i) => m.on[i] === 1 && !seen.has(i) && should(null, { i }))),
         lone = m.more.filter((o) => o.n > 0 && !seen.has('m' + o.id) && should(o, { id: o.id }));
+      /* 사람도 같다: 거기 있었으면 보였어야 하는데 안 보이면 거기 없더라. 멀리 있는 누구인지 모를 사람이 그 사람인지는 모른다 */ for (const q of Object.values(m.folk)) {
+        if (q.t === t || q.gone) continue;
+        const [, top] = bulk(q.pose),
+          p = [q.p[0], q.p[1] + top * 0.6, q.p[2]],
+          b = lit.get(C.spot(p));
+        if (b !== undefined && catches(gap(eye, p) * 1.1, top, b) && !hides(v.people, eye, p) && clear(m, B, eye, p)) q.gone = t;
+      }
       for (const i of lost) {
         m.on[i] = 0;
         m.gone[i] = t;

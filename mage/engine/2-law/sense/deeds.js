@@ -19,7 +19,7 @@ export const make = ({ things, bodies, news, from }, truth, known, X) => ({
       return { [s.hand ? 'hand' : s.gut ? 'mouth' : s.worn ? 'worn' : 'back']: N.length > 1 ? N : N[0] };
     };
     for (const n of news.due(t)) {
-      if (n.kind !== 'deed' || n.by === k) continue;
+      /* 제 손이 한 일은 결과로 안다. 다만 제가 쥐는 초에 남의 손이 놓았으면, 그 손은 눈에 보인다 */ if (n.kind !== 'deed' || (n.by === k && !n.a?.who?.some((h) => h !== k && !n.b?.who?.includes(h)))) continue;
       const mine = n.a?.who?.includes(k) || n.b?.who?.includes(k),
         d = dist(n.p, w.p);
       /* 내 몸이나 손에 닿은 것은 눈을 감아도 안다. 자는 사람은 손에서 빠져나간 것도 모른다 */ if (sl || (!mine && (d > n.far || !see.sees(e, n.by, t)))) continue;

@@ -33,6 +33,16 @@ export const make = (own, { strict = true } = {}) => {
     const i = s.indexOf('.');
     return [s.slice(0, i), s.slice(i + 1)];
   };
+  // 받치거나 담고 있던 것이 세계에서 없어지거나 몸속으로 간다. 그 위와 그 속의 것은 있던 데에 남고, 옮겨진 것으로 적혀 떨어짐이 불린다
+  const shed = (k, inside) => {
+    const R = own.things.read;
+    for (const c of R.kept(k)) {
+      if (c.at.on !== k && !inside) continue;
+      const w = R.at(c.k, T.now());
+      own.things.do.move(c.k, c.n, c.at, { p: w.p, q: w.q });
+      MOVES.push({ k: c.k, from: { p: w.p } });
+    }
+  };
   // ops [[이름, …받는 것], …]. by 만든 쪽(사람의 열쇠나 어미 물건의 번호나 칸)
   // 줄 하나가 앞줄이 옮기거나 만든 것을 가리킬 때는 번호 대신 { of: 몇째 줄 }
   // late 는 모아 둔 것을 받는 중이라는 뜻이다. 그 초의 다른 이가 먼저 바꾼 것이면 잘못이 아니라 늦은 것이다
@@ -75,6 +85,7 @@ export const make = (own, { strict = true } = {}) => {
       const [m, g] = split(f);
       if (a[0]?.of !== undefined) a[0] = made[a[0].of];
       if (f === 'things.move') {
+        if (a[3].gut !== undefined && a[1] >= R.of(a[0]).n - 1e-9) shed(a[0]);
         made[i] = own.things.do.move(a[0], a[1], a[2], a[3], fresh(by), tied);
         /* to 는 옮겨 간 것의 번호, n 은 옮긴 만큼 */ MOVES.push({ k: a[0], from: a[2], n: a[1], to: made[i] });
         if (made[i] !== a[0]) MOVES.push({ k: made[i] });
@@ -87,8 +98,9 @@ export const make = (own, { strict = true } = {}) => {
         if (strict && Math.abs(R.total() - b - kg) > 1e-6) throw new Error(`${kg}kg이 생겼는데 ${R.total() - b}kg이 달라졌다`);
         if (how) count(how, kg);
       } else if (f === 'things.lose') {
-        const [k, n, , how] = a,
-          b = strict ? R.total() : 0,
+        const [k, n, , how] = a;
+        if (n >= R.of(k).n - 1e-9) shed(k, 1);
+        const b = strict ? R.total() : 0,
           kg = (R.kg(k) / R.of(k).n) * Math.min(n, R.of(k).n);
         own.things.do.lose(k, n);
         MOVES.push({ k, from: a[2] });
@@ -114,8 +126,12 @@ export const make = (own, { strict = true } = {}) => {
   const hands = (L, late) => {
     const by = new Map(),
       no = [];
-    /* 서로를 쥐면 아무도 딛고 설 데가 없다. 쥐는 이를 따라가다 저에게 돌아오는 쥐기는 모두 안 된다 */ const holds = new Map();
-    for (const { ops } of L) for (const [f, k, , H] of ops) if (f === 'things.grip') for (const h of H) (holds.get(k) ?? holds.set(k, []).get(k)).push(h);
+    /* 서로를 쥐거나 서로에게 담기면 아무도 딛고 설 데가 없다. 쥐는 이와 담는 것을 따라가다 저에게 돌아오는 것은 모두 안 된다 */ const holds = new Map(),
+      add = (k, h) => (holds.get(k) ?? holds.set(k, []).get(k)).push(h);
+    for (const { ops } of L)
+      for (const [f, k, , x] of ops)
+        if (f === 'things.grip') for (const h of x) add(k, h);
+        else if (x) for (const h of holderOf(x)) add(k, h);
     const round = (k, h, seen = new Set()) => {
       if (h === k) return true;
       if (seen.has(h)) return false;
@@ -126,6 +142,7 @@ export const make = (own, { strict = true } = {}) => {
     for (const { ops, who } of L)
       for (const [f, k, ...a] of ops) {
         if (f === 'things.grip' && a[1].some((h) => round(k, h))) no.push(...a[1]);
+        else if (f === 'things.let' && a[1] && holderOf(a[1]).some((h) => round(k, h))) no.push(a[0]);
         else (by.get(k) ?? by.set(k, []).get(k)).push({ f, who, a });
       }
     for (const [k, A] of [...by].sort((x, y) => x[0] - y[0])) {
@@ -162,9 +179,16 @@ export const make = (own, { strict = true } = {}) => {
       const H = uni(whole.flatMap((x) => x.a[1]));
       if (rest > 1e-9) {
         if (H.length && (whole.length || gone.size)) ops.push(['things.move', k, rest, o.at, { hand: H, i: whole.length && !was.length ? i : (o.at.i ?? i) }]);
-        else if (!H.length && gone.size) ops.push(['things.move', k, rest, o.at, full[0].a[1]]);
+        else if (!H.length && gone.size) {
+          /* 마지막 손들이 저마다 다른 데로 놓으면 어디로도 못 간다. 있던 데에서 떨어진다 */ const w = own.things.read.at(k, i),
+            one = full.every((x) => JSON.stringify(x.a[1]) === JSON.stringify(full[0].a[1]));
+          ops.push(['things.move', k, rest, o.at, one ? full[0].a[1] : { p: w.p, q: w.q }]);
+        }
       }
-      if (ops.length && !now(ops, k, 'hands', late)) for (const x of on) no.push(...x.a[1]);
+      if (ops.length && !now(ops, k, 'hands', late)) {
+        for (const x of on) no.push(...x.a[1]);
+        for (const x of off) no.push(x.a[0]);
+      }
     }
     return no;
   };

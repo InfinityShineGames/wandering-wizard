@@ -77,19 +77,20 @@ test('함께 쥔 것은 센 손에 남는다. 둘이 똑같이 당기면 그대�
     same(run(5, 12, order, 0), [1, 2]);
   }
 });
-test('자는 사람의 손에서는 여린 힘으로도 빠진다. 깬 사람은 버틴다', () => {
-  const run = (asleep) => {
-    const w = world([man(1, [-0.4, 0, 0], { strong: 5 }), man(2, [0.5, 0, 0], { at: { pose: 'lie' }, body: { hunger: 10, thirst: 10, tired: 60, sleepy: 90, gut: 0 } })], [{ kind: '빵', at: { p: [0.4, 0, 0.2] } }], { 1: [[rest(100), grip([0.5, 0.3, 0.3], '빵'), tug(), rest(20)]], 2: [[grip([0.4, 0, 0.2], '빵'), rest(5000)]] });
+test('잠든 사람의 손은 풀려 여린 사람도 가져간다. 깬 사람은 버틴다', () => {
+  const run = (sleepy) => {
+    const w = world([man(1, [-0.4, 0, 0], { strong: 5 }), man(2, [0.5, 0, 0], { at: { pose: 'lie' }, body: { hunger: 10, thirst: 10, tired: 60, sleepy, gut: 0 } })], [{ kind: '빵', at: { p: [0.4, 0, 0.2] } }], { 1: [[rest(3000)]], 2: [[grip([0.4, 0, 0.2], '빵'), rest(9000)]] });
     w.run(10);
-    if (asleep) w.own.bodies.do.sleep(w.k(2), 36010);
     const p = w.T.at(w.T.held(w.k(2))[0].k, 0).p;
-    w.bench.minds.get(w.k(1)).load({ key: 1, n: 0, plans: [[grip(p, '빵'), tug(), rest(20)]] });
+    w.run(200);
+    const down = !w.T.held(w.k(2)).length;
+    w.bench.minds.get(w.k(1)).load({ key: 1, n: 0, plans: [[grip(down ? w.show('빵')[0][1].p : p, '빵'), tug(), rest(20)]] });
     w.own.bodies.do.begin(w.k(1), null);
     w.run(8);
-    return w.show('빵')[0][1].hand;
+    return [down, w.show('빵')[0][1].hand];
   };
-  same(run(1), [1]);
-  same(run(0), [1, 2]);
+  same(run(95), [true, [1]]);
+  same(run(0), [false, [1, 2]]);
 });
 test('입은 옷 위에 또 걸치면 앞의 것도 몸에 남는다. 걸친 것은 손으로 벗는다', () => {
   const w = world([man(1, [0, 0, 0])], [{ kind: '저고리', n: 2, at: { p: [0.4, 0, 0] } }, { kind: '빵', at: { p: [-0.4, 0, 0] } }], { 1: [[grip([0.4, 0, 0], '저고리'), wear(), grip([0.4, 0, 0], '저고리'), wear(), { act: { do: 'join', how: 'grip', what: { worn: 0 }, n: 1 } }, rest(5), grip([-0.4, 0, 0], '빵'), wear(1)]] });

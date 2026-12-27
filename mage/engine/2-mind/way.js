@@ -1,18 +1,20 @@
 // 길. 제가 믿는 땅에서 지날 점들을 찾는다. 모르는 벽은 없는 줄로 알고 간다
-import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf } from '../0-kernel/path.js';
+import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead } from '../0-kernel/path.js';
+import { slide } from '../0-kernel/grid.js';
 import { armOf, shoulderOf, under } from '../0-kernel/arm.js';
 import { between } from '../0-kernel/sight.js';
+import { over as stepOver, SHIFT as REACH } from '../0-kernel/body.js';
 // 사람을 본 지 얼마 동안 아직 거기 있다고 여기나(초). 잠정
 // · 몸 둘이 비켜 가는 데 드는 사이(m)
 const SEEN = 30,
   NEAR = 0.42,
   /* 서 있는 사람을 돌아가느라 더 걸을 만한 길이(m). 그보다 멀면 비킬 때까지 기다린다 */ AROUND = 6,
-  /* 일어나며 옮겨 설 수 있는 거리(m) */ SHIFT = 1.2,
+  /* 일어나며 옮겨 설 수 있는 거리(m). 제 자리를 어림으로 아는 만큼 덜 잡는다 */ SHIFT = REACH - 0.05,
   /* 이만큼 돌아다닐 수 있으면 갇힌 데가 아니다(m²) */ ROOM = 12,
   /* 허리를 굽혀 손이 닿는 깊이(m). 몸이 닿는 0.6보다 조금 넉넉히 */ STOOP = 0.55;
 export const make = (C, M) => {
   const N = C.grid.map.N,
-    O = new WeakMap() /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도, 막혔던 데를 뺀 지도, 내려설 데를 물은 때의 모습, 내려설 데]. 외운 것이라 저장하지 않는다 */;
+    O = new WeakMap(); /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도, 막혔던 데를 뺀 지도, 내려설 데를 물은 때의 모습, 내려설 데]. 외운 것이라 저장하지 않는다 */
   // 외운 것이 아직 맞는지는 길을 정하는 것들의 내용으로 안다. 누가 고쳤는지 따로 알릴 필요가 없다
   const print = (m) => {
     let a = 17,
@@ -22,12 +24,13 @@ export const make = (C, M) => {
       b = (Math.imul(b ^ v, 0x85ebca6b) + 7) | 0;
     };
     /* 길에 걸리는 것만. 빵이 옮겨졌다고 지도를 다시 만들지 않는다 */ for (const i of C.bars) if (m.on[i] !== 1) add(i + 1);
-    for (const o of m.more) if (o.n > 0 && C.form(o).bars) {
-      add(o.id);
-      if (o.shape) for (const c of JSON.stringify(o.shape)) add(c.charCodeAt(0));
-      for (const v of o.p) add(Math.round(v * 1000));
-      for (const v of o.q ?? []) add(Math.round(v * 1000));
-    }
+    for (const o of m.more)
+      if (o.n > 0 && C.form(o).bars) {
+        add(o.id);
+        if (o.shape) for (const c of JSON.stringify(o.shape)) add(c.charCodeAt(0));
+        for (const v of o.p) add(Math.round(v * 1000));
+        for (const v of o.q ?? []) add(Math.round(v * 1000));
+      }
     for (const f of m.fails) if (f.do === 'go') for (const v of f.p) add(Math.round(v * 1000) + 3);
     return a * 4294967296 + b;
   };
@@ -38,13 +41,17 @@ export const make = (C, M) => {
     const gone = new Set();
     for (const i of C.bars) if (m.on[i] !== 1) gone.add(i);
     const more = m.more.filter((o) => o.n > 0 && C.form(o).bars).map((o) => [C.placed(o, o.p, o.q), false]),
-      /* 전에 막혔던 데 */ stop = m.fails.filter((f) => f.do === 'go').map((f) => cellOf(C.grid.map, f.p[0], f.p[2])).filter((c) => c >= 0),
+      /* 전에 막혔던 데 */ stop = m.fails
+        .filter((f) => f.do === 'go')
+        .map((f) => cellOf(C.grid.map, f.p[0], f.p[2]))
+        .filter((c) => c >= 0),
       D = C.grid.other(gone, more, stop);
     O.set(m, [key, D, null, null, stop.length ? () => C.grid.other(gone, more, []) : null]);
     return D;
   };
-  // 방금 본, 가만히 있는 사람들. 걷는 사람은 곧 지나가므로 길을 막는다고 여기지 않는다
-  const still = (m) => Object.values(m.folk).filter((q) => m.t - q.t < SEEN && !m.movers.some((o) => (o.v[0] || o.v[1]) && (o.p[0] - q.p[0]) * (o.p[0] - q.p[0]) + (o.p[2] - q.p[2]) * (o.p[2] - q.p[2]) < 0.09));
+  // 방금 본, 가만히 있는 사람들. 걷는 사람은 곧 지나가므로 길을 막는다고 여기지 않는다. 누운 사람은 넘어간다
+  const still = (m) => Object.values(m.folk).filter((q) => !q.gone && m.t - q.t < SEEN && !m.movers.some((o) => (o.v[0] || o.v[1]) && (o.p[0] - q.p[0]) * (o.p[0] - q.p[0]) + (o.p[2] - q.p[2]) * (o.p[2] - q.p[2]) < 0.09));
+  const stand = (m) => still(m).filter((q) => !stepOver(q.pose));
   const shut = (m, F) => {
     const D = over(m),
       me = m.self.p,
@@ -83,10 +90,36 @@ export const make = (C, M) => {
     }
     return false;
   };
+  // 벽이나 가구에 붙어 서 있으면 먼저 어디로 떨어지나. 걷는 법칙과 같은 식으로, 있다고 믿는 것들에 더 붙지 않고 갈 수 있는 가장 가까운 디딜 데
+  const loose = (m, p) => {
+    const g = C.grid.map,
+      D = over(m),
+      c = cellOf(g, p[0], p[2]);
+    if (c < 0 || floorsOf(D, c).length) return p;
+    const by = (L) => L.filter((b) => Math.abs(b.c[0] - p[0]) - b.e[0] < SHIFT + 0.3 && Math.abs(b.c[2] - p[2]) - b.e[2] < SHIFT + 0.3),
+      B = [...C.bars.filter((i) => m.on[i] === 1).flatMap((i) => by(C.first[i].boxes)), ...m.more.filter((o) => o.n > 0 && C.form(o).bars).flatMap((o) => by(C.placed(o, o.p, o.q)))],
+      R = Math.ceil(SHIFT / g.C),
+      L = [];
+    for (let j = -R; j <= R; j++)
+      for (let i = -R; i <= R; i++) {
+        const q = c + j * N + i,
+          h = q < 0 || q >= N * N ? null : stepOn(D, q, p[1]);
+        if (h === null) continue;
+        const [x, z] = midOf(g, q);
+        L.push([(x - p[0]) * (x - p[0]) + (z - p[2]) * (z - p[2]), q, [x, h, z]]);
+      }
+    L.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return L.find(([d, , b]) => d <= SHIFT * SHIFT && slide(B, p, b, p[1]) >= 1)?.[2] ?? p;
+  };
   // 서 있는 사람을 돌아서 찾고, 돌아갈 데가 없으면 그 사람이 비킬 줄로 알고 찾는다
   const find = (m, p, close, may) => {
-    const a = start(m).p,
-      F = still(m),
+    const from = start(m).p,
+      a = loose(m, from),
+      P = seek(m, a, p, close, may);
+    return P && a !== from ? [a, ...P] : P;
+  };
+  const seek = (m, a, p, close, may) => {
+    const F = stand(m),
       P0 = route(over(m), a, p, close, may),
       again = P0 ? null : O.get(m)[4],
       /* 다른 길이 없으면 전에 막혔던 데로도 다시 가 본다 */ P = P0 ?? (again ? route(again(), a, p, close, may) : null);
@@ -98,7 +131,12 @@ export const make = (C, M) => {
       g = C.grid.map,
       D = over(m);
     if (m.self.pose === 'stand' || m.self.pose === 'crawl') return { p };
-    /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ const full = [...Object.values(m.folk).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p)],
+    /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ const full = [
+        ...Object.values(m.folk)
+          .filter((q) => !q.gone && m.t - q.t < 60)
+          .map((q) => q.p),
+        ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p),
+      ],
       memo = O.get(m),
       key = JSON.stringify([p, full]);
     if (memo[5] === key) return memo[6];
@@ -140,8 +178,16 @@ export const make = (C, M) => {
     },
     // 그 점까지. 못 가면 null
     start,
-    to: (m, p) => find(m, p, 0),
     near: (m, p, d) => find(m, p, d),
+    // 저 위에 앉거나 누울 수 있는 곁까지. 옮겨 앉는 법칙과 같은 거리이고, 가슴 높이로 트여 있어야 한다
+    beside: (m, p) => {
+      const B = M.blocks(m),
+        may = (x, h, z) => {
+          const y = Math.max(h, p[1]) + 0.9;
+          return !between(C.see, [x, y, z], [p[0], y, p[2]], B.skip) && !(B.more && between(B.more, [x, y, z], [p[0], y, p[2]]));
+        };
+      return find(m, p, SHIFT, may);
+    },
     // 이 길의 첫머리를 막고 선 사람이 있나
     held: (m, P) => {
       const p = m.self.p,
@@ -149,14 +195,18 @@ export const make = (C, M) => {
         x = q[0] - p[0],
         z = q[2] - p[2],
         n = Math.sqrt(x * x + z * z);
-      return still(m).some((o) => {
+      return stand(m).some((o) => {
         const a = o.p[0] - p[0],
           b = o.p[2] - p[2],
           s = n < 1e-6 ? 0 : (a * x + b * z) / n;
         return s > 0.05 && s < 1 && Math.abs(a * z - b * x) / (n || 1) < 0.35;
       });
     },
-    len: (m, P) => lengthOf(m.self.p, P),
+    // 가던 길을 지금 선 데서 잇는다. 다음 점까지 곧게 트였으면 그대로, 아니면 끝까지 다시 찾는다
+    rejoin: (m, P) => {
+      const L = ahead(P, m.self.p);
+      return straight(over(m), m.self.p, L[0]) !== null ? L : (find(m, P.at(-1), 0) ?? L);
+    },
     // 지금 있는 데서 한 걸음에 디딜 수 있나
     open: (m, x, z) => {
       const c = cellOf(C.grid.map, x, z);

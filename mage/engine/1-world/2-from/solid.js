@@ -2,7 +2,8 @@
 // 무엇이 옮겨지면 그것이 걸친 칸만 다시 센다. 저장하지 않는다. all() 로 처음부터 다시 세면 같은 답이어야 한다
 import { spanAt } from '../../0-kernel/shape.js';
 import { put, take } from '../../0-kernel/sight.js';
-import { make as gridOf, matters } from '../../0-kernel/grid.js';
+import { make as gridOf, matters, slide } from '../../0-kernel/grid.js';
+import { line, cellOf, floorsOf } from '../../0-kernel/path.js';
 // 이보다 작은 것 뒤는 고개만 돌려도 보인다(m). 잠정
 export const HIDES = 0.6;
 export const make = ({ things, ground, joins, bodies, known }) => {
@@ -68,6 +69,31 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     watch: (f) => (rest = f),
     all,
     walls: () => (fresh(), G.map),
+    // 디딜 데가 아닌 칸에 선 몸이 a 에서 b 로 갈 수 있는 몫. 붙어 있던 것에 더 붙거나 더 깊은 물로 가지 않는다. 다시 디딜 칸에 들면 그 뒤는 묻지 않는다
+    // c 를 주면 그 칸을 막은 것까지: 트인 데서 걸어온 몸이 벽의 면 앞 어디에 서나
+    leave: (a, b, y, c) => {
+      fresh();
+      if (c !== undefined) return slide([...new Set(G.at(c).filter((o) => !o.slight).map((o) => o.k))].flatMap((k) => things.boxes(k)), a, b, y);
+      const K = new Set(),
+        c0 = cellOf(G.map, a[0], a[2]),
+        d0 = ground.water(a[0], a[2]) + 0.01,
+        n = (p, s) => p[0] + (p[1] - p[0]) * s;
+      for (const o of G.at(c0)) if (!o.slight) K.add(o.k);
+      let end = 1;
+      line(G.map, a, b, (c, s) => {
+        const F = c < 0 ? [] : floorsOf(G.map, c);
+        if (F.length) return false;
+        const L = c < 0 ? [] : G.at(c).filter((o) => !o.slight);
+        /* 단단한 것도 없는데 못 디디는 데: 땅의 끝이거나 깊은 물이다 */ if (!L.length && (c < 0 || ground.y(n([a[0], b[0]], s), n([a[2], b[2]], s)) === null || ground.water(n([a[0], b[0]], s), n([a[2], b[2]], s)) > d0)) {
+          end = s;
+          return false;
+        }
+        for (const o of L) K.add(o.k);
+      });
+      const B = [];
+      for (const k of K) B.push(...things.boxes(k));
+      return Math.min(end, slide(B, a, b, y));
+    },
     blocks: () => (fresh(), SEE),
     // 눈길을 막는 것이 바뀐 판. 작은 것이 옮겨진 것으로는 오르지 않는다
     rev: () => (fresh(), rev),

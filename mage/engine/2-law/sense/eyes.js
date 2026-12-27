@@ -47,7 +47,7 @@ export const make = ({ things, bodies, from }, truth, known, X) => {
             x = w.p[0] - at[0],
             z = w.p[2] - at[2],
             n = Math.sqrt(x * x + z * z),
-            /* 몸이 맞닿은 채 내 쪽을 보고 섰다. 지나가려는 사람이다 */ face = n < mine + his + TOUCH && Math.abs(w.p[1] - at[1]) < 1 && x * f[0] + z * f[1] > 0.5 * n,
+            /* 몸이 맞닿은 채 발을 떼려 하거나 내 쪽을 보고 섰다. 지나가려는 사람이다 */ face = n < mine + his + TOUCH && Math.abs(w.p[1] - at[1]) < 1 && (!!q.feet || x * f[0] + z * f[1] > 0.5 * n),
             s = face ? 0 : soon({ p: [w.p[0], w.p[2]], v: my, r: mine }, { p: [at[0], at[2]], v, r: his }, AHEAD);
           /* 움직이는 것과 내 길에 서 있는 것 */ if (s === null && !things.of(q.k).at.way) continue;
           const o = body(e, q, t);

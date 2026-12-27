@@ -2,12 +2,14 @@
 // 뜻과 차례를 나눈다. 뜻은 여러 번에 걸친 일이고 m.aims 에 여럿이 남아 있을 수 있다: 밥을 먹고 와도 짓던 집의 뜻은 그대로다
 // 뜻이 이어지는 동안은 그 갈래에 다음 차례만 묻고, 온 후보는 뜻이 다했거나 몸의 느낌이 달라졌을 때만 따진다
 import { darkAt } from '../0-kernel/day.js';
+import { SLEEPY } from '../0-kernel/sleep.js';
 import { make as tools } from './tools.js';
 import { PARTS } from './parts.js';
 // 까닭 하나마다 길을 찾아 보는 후보의 수. 길 찾기는 비싸다 · 막힌 길을 몇 번쯤 다시 가 보나 · 접었다가 얼마 뒤에 다시 생각하나(초). 잠정
 const TRIES = 3,
   PATIENT = 3,
-  LATER = 600;
+  LATER = 600,
+  /* 막힌 쪽을 접어 두는 동안(초) */ WAITS = 180;
 const same = (a, b) => a.what === b.what && JSON.stringify(a.key ?? {}) === JSON.stringify(b.key ?? {});
 export const make = (C, M, W) => {
   const X = tools(C, M, W),
@@ -30,7 +32,7 @@ export const make = (C, M, W) => {
       t,
       h,
       dark,
-      /* 캄캄하고 졸리면 잘 때다. 새벽에는 조금만 졸려도 다시 눕는다. 잠정 */ late: dark > 0.7 && g.sleepy > (h < 5 ? 14 : 38),
+      /* 캄캄하고, 누우면 곧 잠들 만큼 졸리다 */ late: dark > 0.7 && g.sleepy > SLEEPY - 4,
       far: (p) => X.gap(m.self.p, p) * 1.25,
       stock: () => (S ??= X.stock(m)),
       // what 까닭의 이름(화면과 기록) · v 값 · plan 몸짓의 차례를 내는 함수 · key 무엇에 대한 것인가 · at 가야 할 데 · aim 이어 갈 뜻(글로 적을 수 있는 값)
@@ -57,6 +59,18 @@ export const make = (C, M, W) => {
       if (g.how === 'lay' && (g.to?.p ?? g.to?.in?.p) && X.sour(m, 'lay', g.to.p ?? g.to.in.p)) return true;
     }
     return false;
+  };
+  // 참을 만큼 막힌 쪽으로 다시 나서는 차례인가. 무슨 일을 하러 가든 거기는 막혀 있다. 사람에게 막혀 줄 서는 것이면 갑절을 참는다
+  const jammed = (m, acts) => {
+    const j = m.jam,
+      g = acts.find((o) => o.act.do === 'go' && o.act.path);
+    if (!j || !g || m.t - j.t >= WAITS || j.n <= PATIENT * (1.5 - m.nature.성미) * (acts.some((o) => o.queue) ? 2 : 1)) return false;
+    const p = m.self.p,
+      q = g.act.path[0],
+      x = q[0] - p[0],
+      z = q[2] - p[2],
+      n = Math.sqrt(x * x + z * z);
+    return (j.p[0] - p[0]) * (j.p[0] - p[0]) + (j.p[2] - p[2]) * (j.p[2] - p[2]) < 0.25 && n > 0.02 && (x * j.u[0] + z * j.u[1]) / n > 0.5;
   };
   const drop = (m, id) => (m.aims = m.aims.filter((a) => a.id !== id));
   // 이어 갈 뜻을 남는 뜻에 적는다. 때가 되면 떠올릴 것이면 그때도 뜻에 적는다
@@ -179,12 +193,11 @@ export const make = (C, M, W) => {
         put();
         continue;
       }
-      /* 막혀서 다시 하는 같은 일이다. 참을 만큼 해 보았으면 한동안 접는다. 사람에게 막혀 기다렸다 가는 것이면 갑절을 참는다 */ const again = w.stuck && m.doing && same(m.doing, c) ? (m.doing.again ?? 0) + 1 : 0;
-      if (again > PATIENT * (1.5 - m.nature.성미) * (r.acts.some((o) => o.queue) ? 2 : 1)) {
-        if (c.old) put();
-        else if (c.at) m.fails.push({ do: 'way', p: c.at, t: m.t, sour: LATER });
-        if (c.old || c.at) continue;
+      if (jammed(m, r.acts)) {
+        put();
+        continue;
       }
+      /* 줄 서는 쉼의 길이가 이것으로 늘어난다 */ const again = w.stuck && m.jam ? m.jam.n : 0;
       const o = take(m, { ...c, again }, r);
       return { ...o, say: say ?? o.say };
     }
