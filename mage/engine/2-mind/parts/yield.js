@@ -1,9 +1,9 @@
 // 마주 오는 몸을 보고 비킨다. 비킬지, 어느 쪽으로 얼마나 비킬지는 저마다의 성미와 그 순간 본 것에서 나온다
 import { press } from '../tools.js';
-import { ahead } from '../../0-kernel/path.js';
-// 물러나서라도 비켜설 만한 거리(m) · 한 가지 일을 하는 동안 비켜 보는 수. 잠정
+// 물러나서라도 비켜설 만한 거리(m) · 한 사람과 마주쳐 비켜 보는 수 · 이만큼 안 마주치면 다른 마주침이다(초). 잠정
 const BACK = 8,
   MENDS = 6,
+  APART = 60,
   /* 앉은 사람이 일어나 비켜 줄 만큼 다가온 거리(m). 서 있는 사람은 앉은 사람을 돌아서 갈 줄 알므로, 이만큼 왔으면 돌아갈 데가 없는 것이다 */ CLOSE = 1;
 export const make = (C, M, W) => {
   // 제 길을 가려는 만큼
@@ -21,18 +21,26 @@ export const make = (C, M, W) => {
           /* 그 사람이 지나갈 줄에서 몸 둘만큼 떨어진 데. 등 뒤로 돌아가지는 않는다 */ return Math.abs(a * u[1] - b * u[0]) >= 0.5 && a * u[0] + b * u[1] > 0.2;
         }),
       /* 곁에 비켜설 데가 없으면 온 쪽으로 물러나 넓은 데서 비켜선다 */ P = off(1.4) ?? off(BACK);
-    /* 앉아 있었으면 일어나 비켜서, 거기 다시 앉는다 */ if (P && m.self.pose === 'sit') {
+    /* 앉아 있었으면 일어나 비켜서, 거기 다시 앉는다 */ if (P && m.self.pose !== 'stand') {
       const s = W.start(m);
-      return [...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), { act: { do: 'go', path: P, pace: 0.3 } }, { act: { do: 'pose', pose: 'sit' } }, ...left];
+      return [...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), { act: { do: 'go', path: P, pace: 0.3 } }, { act: { do: 'pose', pose: m.self.pose } }, ...left];
     }
     /* 비켜선 채 보내고 나서 하던 것을 잇는다. 얼마나 기다리나는 성미가 정한다. 그래서 둘 다 물러났어도 급한 쪽이 먼저 간다 */ return P && [{ act: { do: 'go', path: P, pace: 0.3 } }, { act: { do: 'rest' }, for: 3 + Math.round(9 * (1 - m.nature.성미)) }, ...left];
   };
   // 비켜 갈지. 급하거나 성미가 센 사람은 제 길을 가고, 아이와 짐 진 사람 앞에서는 물러난다
   const yields = (m) => {
-    const q = m.movers.filter((o) => o.soon !== undefined).sort((a, b) => a.soon - b.soon)[0],
-      /* 남은 차례. 하던 걸음은 벌써 지나온 데를 뺀다 */ left = (m.doing?.acts.slice(m.self.act?.i ?? 0) ?? []).map((o, i) => (i || o.act.do !== 'go' || !o.act.path ? o : { ...o, act: { ...o.act, path: ahead(o.act.path, m.self.p) } }));
-    /* 몇 번을 비켜도 그대로면 그냥 제 길을 간다 */ if (!q || !left.length || (m.doing.mends ?? 0) > MENDS) return null;
-    if (left[0].act.do === 'rest' && (m.self.pose === 'stand' || (m.self.pose === 'sit' && (q.p[0] - m.self.p[0]) * (q.p[0] - m.self.p[0]) + (q.p[2] - m.self.p[2]) * (q.p[2] - m.self.p[2]) < CLOSE * CLOSE))) return firm(m) > 0.75 ? null : aside(m, q, left);
+    const q = m.movers.filter((o) => o.soon !== undefined).sort((a, b) => a.soon - b.soon)[0];
+    if (!q || !m.doing) return null;
+    /* 몇 번을 비켜도 그대로면 그냥 제 길을 간다. 무슨 일을 하던 중인지가 아니라 그 사람과의 마주침에 센다 */ const f = m.folk[q.face],
+      met = f?.met && m.t - f.met.t < APART ? f.met.n : 0;
+    if (met >= MENDS) return null;
+    const /* 남은 차례. 하던 걸음은 비키기 앞의 길에서 아직 안 지난 데부터 잇는다 */ left = m.doing.acts.slice(m.self.act?.i ?? 0).map((o, i) => (i || o.act.do !== 'go' || !o.act.path ? o : { ...o, way: o.way ?? o.act.path, act: { ...o.act, path: W.rejoin(m, o.way ?? o.act.path) } }));
+    if (!left.length) return null;
+    const count = (acts) => {
+      if (acts && f) f.met = { n: met + 1, t: m.t };
+      return acts;
+    };
+    if (left[0].act.do === 'rest' && (m.self.pose === 'stand' || (m.self.pose !== 'stand' && (q.p[0] - m.self.p[0]) * (q.p[0] - m.self.p[0]) + (q.p[2] - m.self.p[2]) * (q.p[2] - m.self.p[2]) < CLOSE * CLOSE))) return firm(m) > 0.75 ? null : count(aside(m, q, left));
     if (left[0].act.do !== 'go') return null;
     const p = m.self.p,
       path = left[0].act.path,
@@ -47,9 +55,9 @@ export const make = (C, M, W) => {
     const rest = path.slice(path.indexOf(to));
     for (const k of [s, -s]) {
       const a = [p[0] + u[0] * 0.55 - u[1] * 0.5 * k, p[1], p[2] + u[1] * 0.55 + u[0] * 0.5 * k];
-      if (W.open(m, a[0], a[2]) && W.open(m, (a[0] + p[0]) / 2, (a[2] + p[2]) / 2)) return [{ act: { ...left[0].act, path: [a, ...rest] } }, ...left.slice(1)];
+      if (W.open(m, a[0], a[2]) && W.open(m, (a[0] + p[0]) / 2, (a[2] + p[2]) / 2)) return count([{ ...left[0], act: { ...left[0].act, path: [a, ...rest] } }, ...left.slice(1)]);
     }
-    /* 옆으로 못 비키면 물러나거나, 그 자리에 멈춰 보낸다 */ return aside(m, q, left) ?? [{ act: { do: 'rest' }, for: 3 }, ...left];
+    /* 옆으로 못 비키면 물러나거나, 그 자리에 멈춰 보낸다 */ return count(aside(m, q, left) ?? [{ act: { do: 'rest' }, for: 3 }, ...left]);
   };
   return {
     // 하던 일을 버리지 않고 걸음만 고친다. 고칠 것이 없으면 null
