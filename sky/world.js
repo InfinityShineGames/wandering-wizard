@@ -57,6 +57,7 @@ import { Hurt } from './hurt.js';
 import { Stream, STREAM, inBed } from './stream.js';
 import { Span, barred, isSpan, spotOf, sideOf } from './span.js';
 import { Push } from './push.js';
+import { Doing, sameGoal } from './doing.js';
 import { DRYAIR, Heat } from './heat.js';
 import { Body3 } from './body3.js';
 import { Sense } from './sense.js';
@@ -578,10 +579,6 @@ export class World {
       const v = this.p[e.w];
       (q.mem.body ??= {})[e.w] = [v.x, v.z, t];
     }
-    if (e.bury && e.of) {
-      const g = this.graves?.at(-1);
-      if (g) (q.mem.tomb ??= {})[g.w] = [g.x, g.z];
-    }
     if (e.a === '옮김' && X[e.x]?.common && M.onGreed(q, e, { t, pick: (n) => this.pick(n, 6, q.id) }))
       ((q.scold = t), this.say(q, { to: e.w, tone: '나무람', c: { a: '옮김', w: e.w, x: e.x, n: e.n, from: e.from, much: true } }, 1));
     const hurt = e.a === '말' && e.tone === '나무람' ? e.to : e.a === '닿음' && e.how >= 3 ? num(e.to) : 0;
@@ -589,7 +586,7 @@ export class World {
       const s = (q.mem.seen[hurt] ??= { t });
       s.hurt = t;
     }
-    if (e.a === '바꿈') {
+    if (e.a === '바꿈' && e.p) {
       q.mem.watched[e.p] = (q.mem.watched[e.p] ?? 0) + 1;
       if (e.ok && !together(q.id, e.w)) {
         const D = (about(q, e.w).does ??= {});
@@ -669,7 +666,8 @@ export class World {
             left: q.doing?.left ?? 0,
             with: q.doing?.with ?? 0,
             hands: q.doing ? this.p.filter((o) => o?.doing?.with === q.id).map((o) => o.id) : [],
-            work: q.doing && !q.doing.with ? { by: q.doing.by, ref: q.doing.at, spot: q.doing.spot, i: q.doing.i } : null,
+            act: q.doing && !q.doing.with ? (q.doing.act ?? null) : null,
+            work: q.doing?.by && !q.doing.with ? { by: q.doing.by, ref: q.doing.at, spot: q.doing.spot, i: q.doing.i } : null,
             going: q.path && m?.a === '이동' && m.to && m.to[0] !== 'p' ? m.to : null,
             busy: !!q.doing || !!q.sleep || q.key === '놀이',
             play: q.key === '놀이',
@@ -1125,6 +1123,7 @@ export class World {
     this.rest();
     this.tidy();
     this.talks();
+    this.unheld();
     prowl(this);
   }
   weather() {
@@ -1625,6 +1624,7 @@ export class World {
     me.hunt = k.hunt;
     me.since = this.t;
     me.vow = k.vow ?? null;
+    me.goal = k.goal ? { ...k.goal, since: this.t } : null;
     if (k.joy) me.mem.joy = this.t;
     if (k.gaze) me.mem.looked = this.t;
     if (k.looks) (me.mem.seen[k.looks] ??= { t: 330 }).looked = this.t;
@@ -1643,7 +1643,9 @@ export class World {
   }
   stop(me) {
     this.quit(me);
+    if (me.grip) this.ungrip(me);
     me.plan = [];
+    me.goal = null;
     me.path = null;
     me.eating = 0;
     me.food = null;
@@ -1672,6 +1674,13 @@ export class World {
     }
     const s = me.plan[0];
     if (me.doing && !me.plan.includes(me.doing.s)) this.quit(me); // 손을 떼고 물건을 나르는 동안은 일하는 것이 아니다
+    if (!s && me.goal && !me.down) {
+      /* 바라는 것이 아직 남았으면 지금 모자란 것부터 이어 한다 */ const L = this.onward(me);
+      if (L?.length) {
+        me.plan = L;
+        return this.act(me);
+      }
+    }
     if (!s) {
       if (me.down) return;
       if (me.chat && !(me.g.허기 > 78 || me.g.목마름 > 76) && !(this.view(me).late && me.g.피로 > 40)) return;
@@ -1688,11 +1697,25 @@ export class World {
       if (L[0]) this.set(me, L[0]);
       return;
     }
-    // 몸이 하는 것은 여섯뿐이다. 나머지는 이것들의 이어 붙임이고, 이름은 labels.js 가 나중에 붙인다
+    // 몸이 하는 것은 여덟뿐이다(doing.js). 나머지는 이것들의 이어 붙임이고, 이름은 labels.js 가 나중에 붙인다. 옮김 · 손쓰기 · 쉼 · 닿음은 아직 옮기지 못한 옛것이다
     if (me.think && this.weigh(me)) return;
-    const r = this['do_' + { 이동: 'go', 옮김: 'move', 손쓰기: 'force', 쉼: 'rest', 닿음: 'touch', 말: 'say' }[s.a]](me, s);
-    if (s.a === '손쓰기' && me.doing && !me.doing.put && M.kg(me.hand) > 0.3)
-      me.doing.put = this.beside2(me, me.doing.spot ?? [me.x, 0, me.z]);
+    const r = this[
+      'do_' +
+        {
+          이동: 'go',
+          자세: 'pose',
+          잇기: 'tie',
+          끊기: 'free',
+          힘: 'push',
+          쉬기: 'wait',
+          말: s.tone === undefined && s.c ? 'tell' : 'say',
+          옮김: 'move',
+          손쓰기: 'force',
+          쉼: 'rest',
+          닿음: 'touch',
+        }[s.a]
+    ](me, s);
+    if (s.a === '손쓰기' && me.doing && !me.doing.put && M.kg(me.hand) > 0.3) me.doing.put = this.beside2(me, me.doing.spot ?? [me.x, 0, me.z]);
     /* 무슨 일이든 손을 쓰려면 들고 온 것을 내려놓는다 */ if (r === true) {
       M.worked(me, s);
       me.plan.shift();
@@ -1714,6 +1737,9 @@ export class World {
         if (q?.wait) q.wait.done = false;
       } else {
         me.plan = [];
+        me.goal = null;
+        me.doing = null;
+        if (me.grip) this.ungrip(me);
         if (!me.down) me.pose = null;
       }
     }
@@ -1725,7 +1751,7 @@ export class World {
     const c = this.view(me, this.look(me)),
       L = M.heart(me, c),
       k = L[0];
-    if (!k || k.v < (me.val ?? 0) * 1.1 + 4 || (k.why === me.why && k.whom === me.whom && k.x === me.x3)) return false;
+    if (!k || k.v < (me.val ?? 0) * 1.1 + 4 || (k.why === me.why && k.whom === me.whom && k.x === me.x3) || sameGoal(k.goal, me.goal)) return false;
     this.set(me, k);
     return true;
   }
@@ -1777,6 +1803,11 @@ export class World {
     if (s.trace) return this.trace2(me, s);
     if (s.ford) return me.at?.[0] === 'c' && me.mem.deep ? this.fords(me) : false;
     if (STREAM && !s.xz && !s.flee && !s.on && this.halted(me, s)) return this.brink(me, s, s.to);
+    if (me.grip) {
+      if (!me.grip.up) this.ungrip(me);
+      else me.tow = null;
+    }
+    if (s.xz && s.r) return this.comes(me, s);
     if (s.xz) {
       if (s.on) return true;
       s.on = 1;
@@ -1923,6 +1954,7 @@ export class World {
       me.doing ||
       (me.key === '놀이' && me.plan.length) ||
       me.bear ||
+      me.grip ||
       me.carried
     )
       return;
@@ -1958,11 +1990,12 @@ export class World {
       (me.age > 65 ? 1.5 : me.age < 10 ? 1.9 : 2.2) *
       (me.why === '비' ? 1.6 : 1) *
       (me.plan[0]?.run ? (me.plan[0].flee ? 1.6 : 1.9) : 1) *
-      (me.bear ? 0.55 : 1) *
+      (me.bear ? 0.55 + 0.15 * this.p.filter((q) => q && q !== me && q.bear === me.bear).length : 1) *
       (me.down ? 0.4 : 1) *
       (1 - 0.35 * Math.min(1, Math.max(me.wound?.왼다리 ?? 0, me.wound?.오른다리 ?? 0))) *
       (me.g.피로 > 88 ? 0.75 : 1) *
-      (M.kg(me.hand) > 9 ? 0.85 : 1);
+      (M.kg(me.hand) > 9 ? 0.85 : 1) *
+      (me.grip ? 0.5 : 1);
     while (v > 0 && me.path.length) {
       const p = me.path[0],
         dx = p[0] - me.x,
@@ -1990,16 +2023,18 @@ export class World {
       if (me.swim || !me.path) return;
     }
     if (WATER && !me.via && !(STREAM && this.deepAt(me.x, me.z) > 0.05)) this.slip(me);
-    if (me.bear) {
+    if (me.bear && this.p[me.bear].carried === me.id) {
       const q = this.p[me.bear];
       q.x = me.x;
       q.z = me.z;
       q.at = null;
     }
+    if (me.path.length && (me.grip || me.bear)) this.hauls(me);
     if (!me.path.length) {
       me.path = null;
       me.at = me.dest ?? this.where(me);
       if (me.bear) this.p[me.bear].at = me.at;
+      if (me.grip || me.bear) this.hauls(me);
       this.look(me);
       if (me.plan[0]?.a === '쉼' && me.plan[0].pose === '눕기' && me.plan[0].to) this.act(me); /* 침대에 닿으면 곧바로 눕는다 */
     }
@@ -3867,7 +3902,7 @@ for (const m of [
   ...(JOIN ? [Raise] : []),
   ...(WATER ? [Flow] : []),
   ...(STREAM ? [Stream] : []),
-  ...(JOIN ? [Span, Push] : []),
+  ...(JOIN ? [Span, Push, Doing] : []),
 ])
   for (const k in m) {
     if (k in World.prototype && !(m === Span && ['ruins', 'agree'].includes(k))) throw Error(`이름이 겹친다: ${k}`);

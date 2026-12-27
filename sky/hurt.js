@@ -7,6 +7,7 @@ import { cellAt, midAt, GRID } from './wet.js';
 import { clear, sq } from './solid.js';
 import { roadAt, GATE } from './nav.js';
 import * as M from './mind.js';
+import { order, spent } from './order.js';
 import { TOUGH, FATAL, DOWN, dent, pile, vital, illOf } from './harm.js';
 const sqrt = Math.sqrt,
   abs = Math.abs,
@@ -17,7 +18,8 @@ const sqrt = Math.sqrt,
 const SOFT = 0.3,
   NOTE = 0.15,
   GRAVE = 0.7,
-  HEAVE = 2.2;
+  HEAVE = 2.2,
+  DEEP = 36000; /* 누운 몸이 덮일 만큼의 깊이(0.01mm). 잠정 */
 export const tall = (q) => Math.min((PEOPLE[q.id] ?? q).sex === 'f' ? 1.6 : 1.7, 0.78 + 0.06 * q.age),
   flat = (q) => !!(q.sleep || q.down);
 export const Hurt = {
@@ -344,7 +346,7 @@ export const Hurt = {
   // 업은 사람을 데려다줄 마음이 끊겼으면 그 자리에 내려놓는다. 업힌 채로 남지 않는다
   bearing(me) {
     const id = 'p' + me.bear;
-    if (me.plan.some((k) => k.x === id)) return;
+    if (me.goal?.who === me.bear || me.plan.some((k) => k.x === id)) return;
     const q = this.p[me.bear];
     me.bear = 0;
     q.carried = 0;
@@ -389,6 +391,49 @@ export const Hurt = {
     }
     (me.mem.body ??= {})[q.id] = [r3(q.x), r3(q.z), this.t];
   },
+  // 주검이 그대로 있는 것을 아는 사람은 어디를 얼마나 낮추고 어디로 도로 메울지 땅에 그려 본다. 남이 벌써 낮추고 있으면 거기를 함께 한다
+  pits(me, w) {
+    const q = this.p[w],
+      S = this.sea,
+      L = (me.mem.pit ??= {});
+    let G = L[w];
+    const seen = q.pit && sq(q.pit[0] - me.x) + sq(q.pit[1] - me.z) < 60 ? q.pit : null;
+    if (!G || (seen && seen[0] !== G.at[0])) {
+      const at = seen ?? this.plotFor(me);
+      if (!at) return;
+      const row = (v) => [-0.5, 0, 0.5].map((u) => cellAt(at[0] + u, at[1] + v)),
+        A = row(0),
+        B = row(0.55),
+        cell = (c, to, b) => ({ c, at: midAt(c), to: midAt(to), b, y: S.z(c) });
+      G = L[w] = {
+        at: at.slice(),
+        side: [at[0], r3(at[1] - 1.3)],
+        low: A.map((c, i) => cell(c, B[i], S.z(c) - S.cut[c] - DEEP)),
+        high: B.map((c, i) => cell(c, A[i], S.z(c) - S.cut[c])),
+      };
+    }
+    if (sq(G.at[0] - me.x) + sq(G.at[1] - me.z) < 56) for (const o of [...G.low, ...G.high]) o.y = S.z(o.c);
+    if (sq(q.x - me.x) + sq(q.z - me.z) < 60 && !q.carried && this.open(me, q)) me.mem.body[w] = [r3(q.x), r3(q.z), me.mem.body[w][2]];
+    G.done = !!me.mem.tomb?.[w];
+  },
+  // 흙이 몸을 덮었나. 덮인 주검은 거기 묻힌 것이다
+  covers(c, me) {
+    const [x, z] = midAt(c);
+    for (const q of this.p) {
+      if (!q?.dead || q.buried || q.carried || q.lay0 === undefined || sq(q.x - x) + sq(q.z - z) > 0.6) continue;
+      const over = [-0.5, 0, 0.5].every((u) => this.sea.z(cellAt(q.x + u, q.z)) - q.lay0 >= DEEP * 0.95);
+      if (!over) continue;
+      (this.graves ??= []).push({ x: q.x, z: q.z, w: q.id, by: me.id, t: this.t });
+      q.away = 1;
+      q.buried = this.t;
+      delete q.pit;
+      delete q.lay0;
+      this.emit({ w: me.id, a: '몸', s: '묻음', of: q.id });
+      for (const o of this.p)
+        if (o && !o.sleep && !o.away && (o === me || this.log.at(-1).seen.includes(o.id))) (o.mem.tomb ??= {})[q.id] = [q.x, q.z];
+      me.g.신심 = Math.max(0, me.g.신심 - 10);
+    }
+  },
   // 묻을 자리: 사람들이 그리워하러 가는 데가 있으면 그 곁, 없으면 비는 데 곁. 집과 길에서 떨어진 무른 땅
   plotFor(me) {
     const G = Object.keys(me.mem.place).filter((s) => SPOTS[s]),
@@ -425,33 +470,26 @@ export const Hurt = {
   },
 };
 // 판단: 숨진 사람이 그대로 누워 있는 것을 알면 묻어 주고 싶고, 묻은 데를 알면 그리울 때 찾아간다
-export function mourning(me, c, add, { cost, kin, like, mv, dig }) {
-  const id = 'p' + me.id;
+export function mourning(me, c, add, H) {
+  const cost = (m) => H.cost(me, m, c);
   for (const q in me.mem.body ?? {}) {
-    const [x, z, t] = me.mem.body[q];
+    const [, , t] = me.mem.body[q];
     if (me.mem.tomb?.[q]) {
       delete me.mem.body[q];
+      delete me.mem.pit?.[q];
       continue;
     }
     if (me.age < 15 || c.late || c.wet || c.t - t > 4320 || Object.keys(me.hand).length > 3) continue;
-    const v = (kin(+q) ? 1 : 0.2 + (like(+q) / 100) * 0.5 + me.t.인정 * 0.4) * 44 + me.t.믿음 * 8;
-    void x;
-    void z;
-    add(
-      '그리움',
-      v - cost(c.dist('p' + q)),
-      [
-        { a: '이동', to: 'p' + q },
-        { a: '손쓰기', by: dig, bury: +q, b: { ref: null } },
-      ],
-      { whom: +q },
-    );
+    const r = order(me, { who: +q }, c, H);
+    if (!r || r.no) continue;
+    add('그리움', (H.kin(+q) ? 1 : 0.2 + (H.rel(+q).like / 100) * 0.5 + me.t.인정 * 0.4) * 44 + me.t.믿음 * 8 - cost(spent(me, r, c)), r.s, {
+      whom: +q,
+      goal: { who: +q },
+    });
   }
-  void mv;
-  void id;
   if (me.lost && !c.late && !c.wet)
     for (const q in me.mem.tomb ?? {})
-      if (like(+q) > 40 || kin(+q)) {
+      if (H.rel(+q).like > 40 || H.kin(+q)) {
         const [x, z] = me.mem.tomb[q];
         if (!(me.mem.wept?.[q] > c.t - 1440))
           add('그리움', me.grief * 0.16 - cost(sqrt(sq(x - me.x) + sq(z - me.z)) / 1.8), [

@@ -131,7 +131,7 @@ export const Shell = {
     }
   },
   // 둘레를 파서 안을 돋울 자리. 위쪽 한가운데에서 두 갈래로 내려가고, 땅이 판 바닥보다 낮아지는 데까지 이어진다
-  plot(k, by, g) {
+  plot(k, g) {
     const S = this.sea,
       [cx, cz] = siteOf(k),
       up = g?.up ?? [0, -1],
@@ -163,28 +163,11 @@ export const Shell = {
         y = Math.round(y);
         if (!seen.has(c)) {
           seen.add(c);
-          out.push({ c, b: y, e: -1, up: 0 });
+          out.push({ c, b: y, e: -1 });
         }
       }
     }
-    const f = {
-      k: k + '^',
-      id: (this.cutn = (this.cutn ?? 0) + 1),
-      ref: k,
-      by,
-      t: this.t,
-      cells: out.reverse(),
-      fill,
-      deep: 0.07,
-      side: up,
-      ...(g ? { foot: { w: g.w, up } } : {}),
-      near: [],
-      avoid: [],
-      done: 0,
-      good: 0,
-    };
-    (this.cuts ??= []).push(f);
-    return f;
+    return { ref: k, cells: out.reverse(), fill, deep: 0.07, side: up, ...(g ? { foot: { w: g.w, up } } : {}) };
   },
   yields2(me, f) {
     if (f.fill && me.mem.irk?.[f.ref] && this.p[f.by].home !== me.home) delete me.mem.irk[f.ref];
