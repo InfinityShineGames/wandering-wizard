@@ -18,6 +18,7 @@ const THERE = 2.5,
   /* 답이 없던 사람에게 다시 물을 마음이 반으로 돌아오는 동안(초). 옛 엔진(mind.lostFor)이 다시 묻기까지의 300분 */ HUSH = 18000,
   /* 자던 사람이 깼을 만하다고 여기기까지(초). 잠정 */ NAP = 14400,
   /* 잠긴 채 이만큼 지나면 살아 있으리라는 바람이 줄기 시작한다(초). 물속의 숨은 4분이다 · 떠 있기만 해도 이만큼이면 허우적거리는 것만큼 마음이 쓰인다(초) · 허우적거리는 이의 위태로움. 잠정 */ BREATH = 300,
+  /* 이 안에 놓인 것이면 한 살림으로 본다(m). 방 하나의 반. 잠정 */ ROOM = 3,
   LONG = 600,
   FLAILS = 85,
   DAY = 86400,
@@ -399,9 +400,16 @@ export const make = (C) => {
       if (O.ours(m, o)) return Infinity;
       return m.may.reduce((n, a) => (O.may(m, s, o) && a.x === s.like ? Math.max(n, a.n) : n), 0) || Infinity;
     },
+    // 거기 눕기가 얼마나 꺼려지나. 누구의 자리인지 몰라도 둘레에 살림이 있으면 누가 사는 데다. 빈 데 홀로 놓인 침대면 꺼릴 까닭이 없다
+    abed: (m, o) => {
+      const s = { i: o.i, like: o.kind, p: o.p },
+        w = O.owner(m, s);
+      if (o.i === m.bed) return 0;
+      if (w) return O.shy(m, s, w);
+      const n = C.first.filter((q) => q.i !== o.i && q.p && m.on[q.i] === 1 && gap(q.p, o.p) < ROOM).length + m.more.filter((q) => q.n > 0 && gap(q.p, o.p) < ROOM).length;
+      return (O.shy(m, s, { w: '?' }) * n) / (n + 1);
+    },
     // 허락 없이 집으려면 얼마나 꺼려지나. 부끄러움은 정직에서, 겁은 들킬 것 같은 정도에서. 옛 엔진(mind.reach)의 식
-    // 거기 눕기가 얼마나 꺼려지나. 잠자리는 누구인지 몰라도 누군가의 것이다
-    abed: (m, o) => (o.i === m.bed ? 0 : O.shy(m, { i: o.i, like: o.kind, p: o.p }, O.owner(m, { i: o.i, like: o.kind, p: o.p }) ?? { w: '?' })),
     shy: (m, s, o = O.owner(m, s)) => {
       if (O.ours(m, o) || O.may(m, s, o)) return 0;
       const T = m.nature,
