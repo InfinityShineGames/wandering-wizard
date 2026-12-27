@@ -1,12 +1,13 @@
 // 갈무리. 손에 든 것을 제자리에 두고, 밖에 있는 우리에게 아쉬운 것을 들이고, 못 쓸 것을 내다 버린다
+import { meant } from '../tools.js';
 import { make as house } from '../house.js';
 // 못 쓸 것이 집에 있는 거슬림(옛 7과 하나에 0.5 ~ 1.7) · 요강과 재는 이만큼(kg) 쌓이면 못 쓸 것 하나만큼 거슬린다. 잠정
 const FOUL = 8,
   POT = 3,
-  MISS = 4,
+  /* 이만큼 지난 뜻은 잊는다(초) */ OLD = 14400,
   FAR = 40;
 export const make = (C, M, W, X) => {
-  const H = house(C, M, W, X),
+  const H = house(C, M, W, X, 'store'),
     { gap } = X,
     dumps = C.spots.filter((o) => o.use?.includes('버림'));
   const theirs = (m, p) => !H.inside(m, p) && C.spots.some((o) => o.home !== undefined && Math.abs(o.p[0] - p[0]) < 3 && Math.abs(o.p[2] - p[2]) < 3);
@@ -16,11 +17,11 @@ export const make = (C, M, W, X) => {
   const foul = (s) => (C.can(s.like, 'trash') || C.can(s.like, 'dung') ? (H.flows(s.like) ? Math.min(1, s.n / POT) : 1) : 0);
   const cand = (m, x) => {
     const z = H.zeal(m, x),
-      h = m.self.hands[0];
-    /* 쥐고 있는 것은 제자리에 */ if (h && m.house && !m.aims.some((a) => a.part !== 'store' && a.id === m.doing?.id)) {
+      h = loose(m) >= 0;
+    /* 쓸 데 없이 쥐고 있는 것은 제자리에 */ if (h && m.house) {
       const v = 6 + 2 * m.nature.부지런 - X.cost(m, gap(m.self.p, m.house.p), x.dark) * 0.4;
-      x.add('갈무리', v, () => next(m, { do: 'put', t: m.t, g: v, miss: 0 }, []), { do: 'put' }, m.house.p, { do: 'put', t: m.t, g: v, miss: 0 });
-    } else if (h && !m.house) x.add('갈무리', 1, () => H.drop(m), { do: 'drop' });
+      x.add('갈무리', v, () => next(m, { do: 'put', t: m.t, g: v }, []), { do: 'put' }, m.house.p, { do: 'put', t: m.t, g: v });
+    } else if (h && !m.house) x.add('갈무리', 1, () => H.drop(m, (o) => meant(m, o.like, 'store')), { do: 'drop' });
     if (!m.house) return;
     // 밖에 있는 아쉬운 것을 들인다
     const by = {};
@@ -35,7 +36,7 @@ export const make = (C, M, W, X) => {
         n = H.flows(like) ? Math.min(s.n, 6) : Math.min(s.n, H.fist(like)),
         gain = H.sum(m, x, like, n);
       const v = gain * z - X.cost(m, gap(m.self.p, s.p) + gap(s.p, m.house.p), x.dark) - H.BOTHER,
-        aim = { do: 'in', like, n, p: s.p, t: m.t, g: gain, miss: 0 };
+        aim = { do: 'in', like, n, p: s.p, t: m.t, g: gain };
       x.add('갈무리', v, () => next(m, aim, []), { do: 'in', like }, s.p, aim);
     }
     // 못 쓸 것을 내다 버린다
@@ -44,31 +45,34 @@ export const make = (C, M, W, X) => {
       for (const s of x.stock()) {
         if (!H.inside(m, s.p) || !foul(s) || X.sour(m, 'grip', s.p, s.like)) continue;
         const v = (FOUL + Math.min(s.n, 10) * (0.5 + 1.2 * m.nature.부지런)) * foul(s) * z - X.cost(m, gap(m.self.p, s.p) + gap(s.p, D.p), x.dark) * 0.7 - H.BOTHER,
-          aim = { do: 'out', like: s.like, p: s.p, in: s.in ? (pot(x, s)?.like ?? null) : null, to: D.p, t: m.t, g: v, miss: 0 };
+          aim = { do: 'out', like: s.like, p: s.p, in: s.in ? (pot(x, s)?.like ?? null) : null, to: D.p, t: m.t, g: v };
         x.add('치우기', v, () => next(m, aim, []), { like: s.like, p: Math.round(s.p[0] * 10) }, s.p, aim);
       }
   };
+  // 다른 뜻이 쓰려고 든 것이 아닌, 손에 든 것
+  const loose = (m) => m.self.hands.findIndex((o) => !meant(m, o.like, 'store'));
   // 그것이 든 그릇
   const pot = (x, s) => x.stock().find((o) => !o.in && C.kinds[o.like].opens && H.near(o.p, s.p));
   const next = (m, a0, did) => {
     if (a0.over) return H.over(a0);
     const aim = { ...a0 },
       x = { stock: () => X.stock(m) };
-    for (const d of did) if (d.no && !d.cut) aim.miss++;
-    if (aim.miss > MISS || m.t - aim.t > 14400) return H.close(m, aim);
+    if (m.t - aim.t > OLD) return H.close(m, aim);
     const go = (acts) => (acts?.length ? { acts, aim } : H.lost(m, aim.p)),
       h = m.self.hands[0];
     if (aim.do === 'put') {
-      if (!h) return {};
-      const D = dump(m);
-      if (C.can(h.like, 'trash') && D) return go(H.put(m, 0, D.p));
-      /* 먹을 것은 먹을 것 두는 데, 나머지는 땔감 곁에. 물이 든 그릇은 그대로 내려놓는다 */ return go(H.put(m, 0, H.fills(m, h.like) > 0 ? m.house.larder : m.house.heap)) ?? H.close(m, aim);
+      const j = loose(m),
+        o = m.self.hands[j],
+        D = dump(m);
+      if (!o) return {};
+      /* 못 쓸 것은 버리는 데에, 먹을 것은 먹을 것 두는 데에, 나머지는 땔감 곁에. 갈 길이 없으면 선 데에 놓는다 */ const A = H.put(m, j, C.can(o.like, 'trash') && D ? D.p : H.fills(m, o.like) > 0 ? m.house.larder : m.house.heap);
+      return A ? go(A) : H.close(m, aim);
     }
     if (aim.do === 'in') {
       const i = H.held(m, aim.like);
       if (H.flows(aim.like)) {
         if (aim.laid || did.some((d) => d.how === 'lay' && !d.no && d.act.to.in?.p)) return H.close(m, aim, 1);
-        const V = x.stock().filter((o) => !o.in && C.kinds[o.like].opens && C.kinds[o.like].holds > 12 && !C.can(o.like, 'dung') && H.inside(m, o.p)),
+        const V = x.stock().filter((o) => !o.in && C.kinds[o.like].opens && C.kinds[o.like].holds > 12 && !C.can(o.like, 'dung') && H.inside(m, o.p) && !X.sour(m, 'lay', o.p)),
           has = (o) => x.stock().filter((c) => c.in && H.near(c.p, o.p)),
           b = V.find((o) => has(o).some((c) => c.like === aim.like)) ?? V.find((o) => !has(o).length);
         return go(b && H.bring(m, x, aim.like, aim.n, { in: { p: b.p, like: b.like } }, { ok: (s) => !H.inside(m, s.p) }));
@@ -103,5 +107,5 @@ export const make = (C, M, W, X) => {
     const P = H.walk(m, s.p, s);
     return go(P && [...H.drop(m), ...P, { act: { do: 'join', how: 'grip', what: { p: s.p, like: aim.like }, n: Math.min(Math.ceil(s.n), H.fist(aim.like)) } }]);
   };
-  return { cand, next, worth: (m, aim, x) => (m.t - aim.t > 14400 ? 0 : Math.max(0.5, aim.g + 3 - X.cost(m, aim.p ? gap(m.self.p, aim.p) : 0, x.dark) * 0.5)) };
+  return { cand, next, worth: (m, aim, x) => (m.t - aim.t > OLD ? 0 : Math.max(0.5, aim.g + 3 - X.cost(m, aim.p ? gap(m.self.p, aim.p) : 0, x.dark) * 0.5)) };
 };

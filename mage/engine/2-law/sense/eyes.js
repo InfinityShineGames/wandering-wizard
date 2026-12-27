@@ -99,7 +99,7 @@ export const make = ({ things, bodies, from }, truth, known, X) => {
         if (!(o.at.p || o.at.way) || bodies.of(i)) continue;
         if (!see.sees(e, o.k, t, hid)) continue;
         const v = things.at(o.k, t);
-        L.push([far(v.p), { ...X.like(o), p: pt(v.p), q: v.q.map(r3), look: X.look(o) }]);
+        L.push([far(v.p), { ...X.like(o), p: pt(v.p), q: v.q.map(r3), look: X.look(o), /* 포기에 달려 있나 떨어져 있나는 눈에 보인다 */ ...(o.at.twig !== undefined ? { hung: 1 } : {}) }]);
       }
       const sort = (A) => A.sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1]) < JSON.stringify(b[1]) ? -1 : 1)).map((x) => x[1]);
       return { floor: see.floor(e, t).map(([c, b, z]) => (z === 0 ? [c, r3(b), 0] : [c, r3(b)])), things: sort(L), people: sort(P) };

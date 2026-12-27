@@ -2,18 +2,19 @@
 // 몇 번째 걸음인지는 적어 두지 않는다. 그 자리에 지금 무엇이 있다고 믿는지를 보고 다음 한 걸음을 낸다. 그래서 누가 치우거나 보태도, 밥을 먹고 와도 이어진다
 import { cl } from '../tools.js';
 import { make as house } from '../house.js';
+import { make as hearth } from './hearth.js';
 import { facing, bounds } from '../../0-kernel/shape.js';
-// 걷는 빠르기(m/s) · 이만큼 안 되면 접는다 · 하루를 넘긴 뜻은 잊는다(초). 잠정
+// 걷는 빠르기(m/s) · 하루를 넘긴 뜻은 잊는다(초). 잠정
 const PACE = 1.3,
-  MISS = 5,
   OLD = 43200,
   /* 불에 올린 것을 가지러 가는 값. 옛 24 */ READY = 24,
-  /* 땔감을 넣고 불이 붙는지 지켜보는 동안 (초). 잠정 */ CATCH = 150,
+  /* 방금 들여다본 것으로 치는 동안(초) */ LOOKED = 60,
   /* 덜 된 것을 본 지 이만큼 안이면 그 사이에 된 것이다(초) · 다 탄 것을 보면 믿는 때를 이만큼 줄인다. 잠정 */ SURE = 1200,
   LATE = 0.3,
   /* 본 수만큼 할 만하다고 여기는 것: 하나 볼 때마다 모르는 몫이 0.62배. 옛 pow6 */ UNSURE = 0.62;
 export const make = (C, M, W, X) => {
-  const H = house(C, M, W, X),
+  const H = house(C, M, W, X, 'make'),
+    K = hearth(C, M, W, X),
     { gap, T: Z } = X;
   // 구울 것을 화덕의 어디에 어느 쪽으로 두나 { p, q }: 땔감 곁에 나란히
   const lays = (h, like) => {
@@ -64,17 +65,7 @@ export const make = (C, M, W, X) => {
       b = B.filter((o) => o.h[0] > 0.2 || o.h[2] > 0.2).sort((a, c) => c.c[1] + c.e[1] - a.c[1] - a.e[1])[0];
     return b ? b.c[1] + b.e[1] : 0.5;
   };
-  // 무엇으로 할까: 있다고 믿는 것 가운데 가장 이른 것. { like(맨손은 '-'), s 어디 있나, v J/s }
-  const arm = (m, x, k, p) => {
-    const L = [];
-    for (const like in k.tools) {
-      const v = k.tools[like],
-        i = H.held(m, like),
-        s = like === '-' || i >= 0 ? null : H.from(m, x, like, (q) => !theirs(m, q.p) && !q.marks?.chip)[0];
-      if (like === '-' || i >= 0 || s) L.push({ like, s, v, sec: k.J / v + (s ? ((gap(m.self.p, s.p) + gap(s.p, p)) / PACE) * 2 : 0) });
-    }
-    return L.sort((a, b) => a.sec - b.sec || (a.like < b.like ? -1 : 1))[0] ?? null;
-  };
+  const arm = (m, x, k, p, w) => H.arm(m, x, k, p, w.of[0].kind, 1, (q) => !theirs(m, q.p));
   const kindOf = (o) => (o.kind ? o.kind : o);
   const many = (m, x, o) => x.stock().reduce((n, s) => (s.like === kindOf(o) && !!s.marks?.soil === !!o.marks?.soil && !theirs(m, s.p) ? n + s.n : n), 0) + m.self.hands.reduce((n, h) => (h.like === kindOf(o) ? n + (h.n ?? 1) : n), 0);
   const chip = (o) => o.marks?.chip;
@@ -100,14 +91,14 @@ export const make = (C, M, W, X) => {
       /* 솜씨를 부리는 즐거움까지 쳐도 손을 대는 수고에 못 미치면 더 볼 것 없다 */ if (gain * z + k.sk * 5 * z <= H.BOTHER) continue;
       const site = sites(m, x, w, { ...k, w: i });
       if (!site) continue;
-      const tool = k.J ? arm(m, x, k, site.p) : null;
+      const tool = k.J ? arm(m, x, k, site.p, w) : null;
       if (k.J && !tool) continue;
       const far = w.of.reduce((d, o) => d + (H.at(m, x, site.p, site.v).N[o.kind] >= o.n * f * 0.9 ? 0 : ((q) => (q ? gap(q.p, site.p) : 0))(H.from(m, x, o.kind)[0])), gap(m.self.p, site.p)),
         min = (k.J ? ((tool.sec * f) / 60) * (1.5 - 0.6 * k.sk) : 5) + far / 40,
         /* 해 본 적 없으면 본 만큼만 믿고, 겁이 많으면 덜 나선다 */ sure = k.n ? 1 : 1 - Array.from({ length: Math.min(12, k.seen ?? 0) }).reduce((u) => u * UNSURE, 1),
         v = gain * k.ok * z * sure + k.sk * 5 * cl(0.5 + gain / 14, 0, 1) * z - (k.n ? 0 : 3 * m.nature.겁) - X.cost(m, far + min, x.dark) - (k.J ? min * 0.015 : 0) - H.BOTHER;
       if (!(v > 0)) continue;
-      const aim = { w: i, f, p: site.p, ...(site.q ? { q: site.q } : {}), ...(site.v ? { v: site.v, vi: site.vi ?? null } : {}), ...(site.h === undefined ? {} : { h: site.h }), put: {}, miss: 0, t: m.t, g: gain };
+      const aim = { w: i, f, p: site.p, ...(site.q ? { q: site.q } : {}), ...(site.v ? { v: site.v, vi: site.vi ?? null } : {}), ...(site.h === undefined ? {} : { h: site.h }), put: {}, t: m.t, g: gain };
       x.add('만들기', v, () => next(m, aim, []), { w: w.name }, site.p, aim);
     }
   };
@@ -126,25 +117,16 @@ export const make = (C, M, W, X) => {
       same = w.of.some((o) => o.kind === out),
       x = { stock: () => X.stock(m) };
     for (const d of did) {
-      if (d.no && !d.cut) aim.miss++;
       if (d.how === 'lay' && !d.no && (d.act.to.in?.p ? H.near(d.act.to.in.p, aim.p) : d.act.to.p && H.near(d.act.to.p, aim.p))) {
         const like = d.act.what.like;
         if (like) aim.put[like] = Math.round(((aim.put[like] ?? 0) + (d.n ?? d.left.reduce((n, q) => (q.like === like ? n + q.n : n), 0))) * 1000) / 1000;
         aim.seen = m.t;
       }
-      /* 땔감을 넣었다. 자리가 차서 안 들어갔으면 벌써 들어 있는 것이다 */ if (d.how === 'lay' && C.can(d.act.what.like, 'burn') && aim.h !== undefined && !d.cut && !w.of.some((o) => o.kind === d.act.what.like)) aim.fed = m.t;
       if (d.do === 'force' && !d.no) aim.worked = (aim.worked ?? 0) + d.sec;
     }
-    if (aim.miss > MISS || m.t - aim.t > OLD) {
-      learn(m, aim.w, { sour: m.t + 7200 });
-      return H.close(m, aim);
-    }
+    if (m.t - aim.t > OLD) return H.close(m, aim);
     const { N, T, seen } = H.at(m, x, aim.p, aim.v),
-      give = (acts) => (acts ? { acts, aim } : again());
-    /* 지금은 길이 없다 */ function again() {
-      aim.miss++;
-      return { aim, wait: 900 };
-    }
+      give = (acts) => (acts ? { acts, aim } : null);
     // 다 됐다
     const made = same ? N[out] > 0 && !(N[names(w)[0]] > 0) && Object.keys(aim.put).length : N[out] > 0;
     if (made || aim.done) {
@@ -158,7 +140,7 @@ export const make = (C, M, W, X) => {
       if (i >= 0 && (!(N[out] > 0) || (m.self.hands[i].n ?? 1) >= H.fist(out))) return give(H.put(m, i));
       if (N[out] > 0 && !H.flows(out) && !H.near(aim.p, m.house?.larder ?? aim.p)) {
         const P = H.walk(m, aim.p, { i: aim.vi ?? undefined });
-        return P ? { acts: [...H.drop(m, (h) => h.like === out), ...P, { act: { do: 'join', how: 'grip', what: { p: aim.p, like: out }, n: Math.min(Math.ceil(N[out]), H.fist(out)) } }], aim } : again();
+        return P ? { acts: [...H.drop(m, (h) => h.like === out), ...P, { act: { do: 'join', how: 'grip', what: { p: aim.p, like: out }, n: Math.min(Math.ceil(N[out]), H.fist(out)) } }], aim } : null;
       }
       return {};
     }
@@ -168,6 +150,7 @@ export const make = (C, M, W, X) => {
       learn(m, aim.w, { ok: Math.round(k.ok * 80) / 100, ...(aim.hot && k.sec ? { sec: Math.round(k.sec * 0.8) } : {}), sour: m.t + 14400 });
       return null;
     }
+    /* 힘을 다 들였는데 재료가 그대로 있다 */ for (const d of did) if (d.do === 'force' && !d.no && !d.cut && seen === m.t && N[names(w)[0]] > 0) H.spent(m, aim.w, d);
     // 모자란 재료부터
     for (const [j, o] of w.of.entries()) {
       const key = names(w)[j],
@@ -179,8 +162,8 @@ export const make = (C, M, W, X) => {
     }
     // 힘
     if (k.J && !(k.hot && !hot(m, aim))) {
-      const A = arm(m, x, k, aim.p);
-      if (!A) return again();
+      const A = arm(m, x, k, aim.p, w);
+      if (!A) return null;
       const i = A.like === '-' ? -1 : H.held(m, A.like);
       if (A.like !== '-' && i < 0) {
         const P = H.walk(m, A.s.p, A.s);
@@ -193,34 +176,28 @@ export const make = (C, M, W, X) => {
     if (k.fire) {
       const h = Z.pits(m).find((q) => q.i === aim.h),
         fire = burning(m, aim.h);
-      if (!h) return again();
+      if (!h) return null;
       if (fire) {
         aim.hot ??= m.t;
-        delete aim.fed;
+        delete aim.light;
+      }
+      /* 불에 얹어 둔 것이 있으면 불이 꺼졌으리라 여겨도 먼저 들여다본다 */ if (aim.hot && (fire || !(m.t - (seen ?? 0) < LOOKED))) {
         /* 마지막으로 보았을 때 익은 만큼에서 그 뒤로 지난 때를 뺀다. 익은 것이 안 보였으면 불에 얹은 때부터 센다 */ const far = Math.max(0, ...Object.values(T)),
           left = far > 0 ? k.sec * (1 - far) - (m.t - seen) : k.sec - (m.t - aim.hot),
           go = left - gap(m.self.p, aim.p) / PACE;
         if (seen > aim.hot) aim.raw = seen;
         aim.due = m.t + Math.max(0, Math.round(left));
-        if (go > 60) return { aim, wait: Math.round(go) };
+        if (fire && go > 60) return { aim, wait: Math.round(go) };
         /* 때가 됐다. 가서 들여다본다. 방금 보았는데 덜 됐으면 조금 뒤에 다시 */ if (m.t - (aim.peek ?? 0) > 60) {
           const P = H.look(m, aim.p, aim.v ?? w.of[0].kind, aim.vi);
           aim.peek = m.t + Math.round(gap(m.self.p, aim.p) / PACE);
           return give(P && [...P, { act: { do: 'rest' }, for: 3 }]);
         }
-        return { aim, wait: Math.max(120, Math.round(left)) };
+        if (fire) return { aim, wait: Math.max(120, Math.round(left)) };
       }
-      const L = Object.keys(C.kinds).filter((q) => C.can(q, 'burn')),
-        dry = (o) => !(o.wet > 0.25) && !theirs(m, o.p) && !Z.pits(m).some((q) => gap(q.p, o.p) < 0.6),
-        kind = L.find((q) => H.held(m, q) >= 0) ?? L.map((q) => [H.from(m, x, q, dry)[0], q]).filter((q) => q[0]).sort((a, b) => gap(m.self.p, a[0].p) - gap(m.self.p, b[0].p))[0]?.[1];
-      /* 넣은 것은 기억한다: 화덕 속은 덮개에 가려 안 보일 수 있다 */ if (!aim.fed) {
-        if (!Z.alive(m, h)) return null;
-        if (!kind) return again();
-        return give(H.bring(m, x, kind, 1, Z.feed(h, kind), { ok: dry }));
-      }
-      /* 넣어 두고 붙는지 지켜본다. 안 붙으면 불씨가 죽은 화덕이다 */ if (m.t - aim.fed < CATCH) return { acts: [{ act: { do: 'rest' }, for: 60 }], aim };
-      m.embers = { ...m.embers, [aim.h]: { t: m.t, until: 0 } };
-      return null;
+      /* 불꽃이 없으면 올린다. 재를 헤치고 땔감을 넣고 붙는 것을 보기까지는 불씨를 지키는 갈래의 일을 그대로 빌린다 */ const r = K.light(m, aim.light ?? { h: aim.h });
+      if (!r) return null;
+      return r.acts ? { acts: r.acts, aim: { ...aim, light: r.aim } } : null;
     }
     // 볕
     if (s.sun) {
@@ -228,7 +205,7 @@ export const make = (C, M, W, X) => {
       const left = k.sec * (1 - Math.max(0, ...Object.values(T))) - (T[w.of[0].kind] ? 0 : m.t - aim.hot);
       return { aim, wait: Math.max(600, Math.round(left)) };
     }
-    return again();
+    return null;
   };
   // 자국이 있는 것(때 묻은 옷, 이 빠진 날)을 그 자리에 갖다 놓는다
   const marked = (m, x, o, aim) => {

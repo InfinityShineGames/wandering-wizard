@@ -66,7 +66,7 @@ export const wire = (land, { seed, strict }) => {
     S = solid({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, known });
   S.watch(() => [own.ground.rev('floor'), own.joins.rev()]);
   const covers = coversOf(S),
-    { rests, on, base, borne, gap } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
+    { rests, on, base, borne, gap, full } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
     { find, can, pool } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
     rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
@@ -93,6 +93,7 @@ export const wire = (land, { seed, strict }) => {
       floors: S.floors,
       covers,
       rests,
+      full,
       borne,
       gap,
       on,

@@ -5,7 +5,7 @@ export const make = () => {
   let R = 0;
   return {
     read: {
-      // { k 타는 물건의 번호, W 세기, t 붙은 때, from 옮아 온 불의 번호나 0, damp 물에 앗긴 열(J), ember 불꽃 없이 숯만 탄다, buried 재에 묻혔다 }
+      // { k 타는 물건의 번호, W 세기, t 붙은 때, from 옮아 온 불의 번호나 0, damp 물에 앗긴 열(J), ember 불꽃 없이 숯만 탄다 }
       of: (k) => M.get(k) ?? null,
       all: () => [...M.values()].sort((a, b) => a.k - b.k),
     },
@@ -15,7 +15,7 @@ export const make = () => {
         M.set(o.k, freeze({ W: 0, from: 0, damp: 0, ...o }));
         R++;
       },
-      // 세기가 달라지거나 숯이 되거나 재에 묻힌다
+      // 세기가 달라지거나 숯이 된다
       turn: (k, d) => {
         M.set(k, freeze({ ...M.get(k), ...d }));
         R++;

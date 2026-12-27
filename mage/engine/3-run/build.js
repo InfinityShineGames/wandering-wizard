@@ -45,7 +45,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
       const w = T.read.at(k, start);
       T.do.move(k, T.read.of(k).n, null, T.read.seat(b, w.p, w.q, start), 0);
     }
-    /* 처음부터 살아 있던 불씨 */ for (const e of truth.embers ?? []) if (e.of !== undefined) own.fire.do.light({ k: no[e.of], t: start, ember: 1, buried: 1, W: 0 });
+    /* 처음부터 살아 있던 불씨 */ for (const e of truth.embers ?? []) if (e.of !== undefined) own.fire.do.light({ k: no[e.of], t: start, ember: 1, W: 0 });
     const L = people ?? truth.people ?? [];
     L.forEach((q, i) => {
       const k = number(salt, '몸', q.key),

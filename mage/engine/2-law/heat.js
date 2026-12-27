@@ -32,7 +32,7 @@ export const make = (read, submit, truth, known) => {
       seat = things.still(o.k) ? (from.burn.over(o.k) ?? from.burn.hearth(b)) : null,
       W = seat ? from.burn.fires().filter((q) => q.home?.k === seat.k && q.k !== o.k && !q.buried).reduce((s, q) => s + q.W, 0) : 0,
       m = mat(o),
-      /* 불꽃에 닿은 타는 것은 불길만큼, 화덕에 얹힌 다른 것은 그 화덕이 데우는 만큼 뜨거워진다 */ { q, by } = from.burn.warmth(p, r, o.k, seat?.k),
+      /* 불꽃에 닿은 타는 것은 불길만큼, 화덕에 얹힌 다른 것은 그 화덕이 데우는 만큼 뜨거워진다 */ { q, by } = from.burn.warmth(p, r, o.k),
       env = Math.min(TOP, W && !m.crit ? air + (seat.hot - air) * Math.min(1, W / seat.W) : air + q / H),
       L = all(o),
       was = o.s.heat ?? air;

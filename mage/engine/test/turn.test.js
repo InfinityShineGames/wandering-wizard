@@ -114,7 +114,7 @@ test('서투른 손은 망치기도 하고, 익은 손은 망치지 않는다. �
 const stove = (more, fuel = 1) => [{ kind: '화로', at: { p: [0, 0, 0] } }, { kind: '솥', at: { p: [-0.065, 0.619, 0] } }, ...more, ...(fuel ? [{ kind: '나뭇가지', n: fuel, at: { p: [-0.25, 0.08, 0], q: [0, 0.7071067811865476, 0, 0.7071067811865476] } }] : [])];
 test('불 위의 마는 데워진 뒤 마흔 분이면 익고, 오래 두면 타서 재가 된다. 불이 없으면 날것 그대로다', () => {
   const run = (sec, lit, fuel) => {
-    const w = live(yard('brook', { first: stove([{ kind: '마', n: 4, at: { in: 1 } }], fuel) }), { plans: {}, lit }),
+    const w = live(yard('brook', { bare: 1, first: stove([{ kind: '마', n: 4, at: { in: 1 } }], fuel) }), { plans: {}, lit }),
       kg = w.kg();
     w.run(sec);
     near(w.kg(), kg, 1e-5);
@@ -122,13 +122,13 @@ test('불 위의 마는 데워진 뒤 마흔 분이면 익고, 오래 두면 타
   };
   ok.deepEqual(run(1800, 1).slice(0, 2), [4, 0]);
   ok.deepEqual(run(4200, 1).slice(0, 2), [0, 4]);
-  ok.deepEqual(run(4200, 0), [4, 0, true]);
+  ok.deepEqual(run(4200, 0), [4, 0, false]);
   const [raw, left] = run(16000, 1, 2);
   ok.ok(raw === 0 && left === 0);
 });
 test('물이 든 솥은 끓는 데서 멈춰 국이 되고, 물이 없으면 국이 아니다. 놓아둔 물은 졸아든다', () => {
   const run = (water, sec = 3000) => {
-    const w = live(yard('brook', { first: stove([{ kind: '나물', n: 3, at: { in: 1 } }, ...(water ? [{ kind: '개울물', n: water, at: { in: 1 } }] : [])]) }), { plans: {}, lit: 1 });
+    const w = live(yard('brook', { bare: 1, first: stove([{ kind: '나물', n: 3, at: { in: 1 } }, ...(water ? [{ kind: '개울물', n: water, at: { in: 1 } }] : [])]) }), { plans: {}, lit: 1 });
     w.run(sec);
     return [w.many('나물국'), w.many('개울물')];
   };
@@ -182,7 +182,7 @@ test('이 빠진 날은 달궈 쇠를 덧대 두드려야 도로 선다. 차가�
   ok.equal(run(950)[0], 0);
 });
 test('저장해 이어도, 번호를 새로 매겨도 같다', () => {
-  const L = yard('brook', { first: stove([{ kind: '마', n: 4, at: { in: 1 } }, { kind: '억새', at: { p: [2, 0, 2] } }]), people: [one(1, [2, 0, 2.6], { dir: [0, -1] })] }),
+  const L = yard('brook', { bare: 1, first: stove([{ kind: '마', n: 4, at: { in: 1 } }, { kind: '억새', at: { p: [2, 0, 2] } }]), people: [one(1, [2, 0, 2.6], { dir: [0, -1] })] }),
     P = () => ({ plans: { 1: [[push('억새', [0, 0, -1], [2, 0, 2]), rest(9)]] }, lit: 1 }),
     a = live(L, P());
   a.run(1300);

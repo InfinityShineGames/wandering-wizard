@@ -1,6 +1,6 @@
 // 살림의 자. 우리 집에 이것이 하나 더 있으면 얼마나 좋은가, 무엇을 어디서 가져와 어디에 두나. 모두 제가 믿는 곳간과 제가 겪은 배고픔에서 나온다
 // 만들기 · 밭 · 갈무리 · 몸가짐의 갈래가 함께 쓴다
-import { cl, press, BOTHER } from './tools.js';
+import { cl, press, BOTHER, meant } from './tools.js';
 import { spanAt } from '../0-kernel/shape.js';
 import { once } from './once.js';
 // 한 사람이 넉넉하다고 여기는 먹을 것(허기 점수). 하루 88점이니 이틀 치가 안 된다. 옛 crave 의 값
@@ -10,8 +10,10 @@ const PLENTY = 150,
   /* 두 손이 감싸는 부피(m³). 법칙과 같은 값 */ FISTS = 0.018,
   /* 떠 나를 그릇의 크기(L) */ CUP = 0.9,
   PAIL = 12,
+  /* 걷는 빠르기(m/s) */ PACE = 1.3,
   /* 이만큼 탄 것은 쓸 것으로 안 친다 */ CHAR = 0.3;
-export const make = (C, M, W, X) => {
+// part 는 이 자를 쓰는 갈래
+export const make = (C, M, W, X, part) => {
   const { gap, go, sour } = X,
     flows = (k) => !!C.kinds[k]?.flows,
     vol = (k) => C.kinds[k].vol ?? 0.001,
@@ -55,11 +57,11 @@ export const make = (C, M, W, X) => {
     if (!h && !flows(like)) v = Math.max(v, (C.kinds[like].worth ?? 0) * 0.75 * cl(1 - have / 6, 0, 1) * (deep || m.craft && Object.keys(m.craft).some((i) => C.ways[i].to?.[0]?.kind === like) ? 0.5 : 0));
     return (H.memo[key] = v);
   };
-  // n 이 더 생기면 얼마나 좋은가
-  const sum = (m, x, like, n) => {
+  // n 이 더 생기면 얼마나 좋은가. more 는 벌써 생긴 줄 아는 것
+  const sum = (m, x, like, n, more = 0) => {
     let v = 0;
     const k = Math.min(40, Math.ceil(n));
-    for (let i = 0; i < k; i++) v += crave(m, x, like, (i * n) / k) * (n / k);
+    for (let i = 0; i < k; i++) v += crave(m, x, like, more + (i * n) / k) * (n / k);
     return v;
   };
   // 이만큼 부지런히. 어두울수록, 앓을수록 덜. 옛 dil · dayk
@@ -87,10 +89,20 @@ export const make = (C, M, W, X) => {
       .map((s) => [gap(m.self.p, s.p), s])
       .sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1].p) < JSON.stringify(b[1].p) ? -1 : 1))
       .map((q) => q[1]);
+  // 손이 안 닿는 것(s) 위에 덮인 것이 있으면 한 아름 걷어 선 데에 내려놓는다. 덮인 것이 없으면 null
+  const bare = (m, x, s) => {
+    const o = x
+        .stock()
+        .filter((q) => !q.in && !q.shore && !q.twig && !q.lit && q.like !== s.like && !flows(q.like) && near(q.p, s.p) && !sour(m, 'grip', q.p, q.like))
+        .sort((a, b) => b.p[1] - a.p[1] || (a.like < b.like ? -1 : 1))[0],
+      P = o && walk(m, o.p, o);
+    return P ? [...drop(m), ...P, { act: { do: 'join', how: 'grip', what: { p: o.p, like: o.like }, n: Math.min(fist(o.like), Math.ceil(o.n)) } }, { act: { do: 'part', how: 'drop', what: { hand: 0 } } }] : null;
+  };
   // like 를 n 만큼 저기(to { in: { p, like } } 나 { p })에 갖다 놓는 다음 한 걸음. 길이 없으면 null
   const bring = (m, x, like, n, to, { ok, keep = () => false } = {}) => {
-    const there = to.in ?? to,
-      at = to.in ? { in: { p: to.in.p, like: to.in.like } } : { p: to.p, ...(to.q ? { q: to.q } : {}) },
+    const there = to.in ?? to;
+    /* 거기에는 안 놓였다 */ if (sour(m, 'lay', there.p)) return null;
+    const at = to.in ? { in: { p: to.in.p, like: to.in.like } } : { p: to.p, ...(to.q ? { q: to.q } : {}) },
       away = (s) => !near(s.p, there.p) && (!ok || ok(s)),
       i = held(m, like);
     if (i >= 0) {
@@ -101,6 +113,7 @@ export const make = (C, M, W, X) => {
     if (!flows(like)) {
       const s = from(m, x, like, (q) => away(q) && !q.cling)[0],
         P = s && walk(m, s.p, s);
+      if (s && !P) return bare(m, x, s);
       return P && [...drop(m, (h) => keep(h) || h.like === like), ...P, { act: { do: 'join', how: 'grip', what: { p: s.p, like }, n: Math.max(1, Math.min(Math.ceil(n), fist(like), Math.ceil(s.n))) } }];
     }
     // 흐르는 것은 그릇으로
@@ -114,9 +127,10 @@ export const make = (C, M, W, X) => {
     }
     const s = from(m, x, like, away)[0];
     if (!s) return null;
+    const Q = walk(m, s.p, s);
+    if (!Q) return bare(m, x, s);
     if (b >= 0 && (j === b || !m.self.hands[b].in?.length)) {
-      const P = walk(m, s.p, s);
-      return P && [...P, { act: { do: 'join', how: 'lay', what: { p: s.p, like }, to: { in: { hand: b } }, n: Math.round(full(m.self.hands[b]) * 100) / 100 } }];
+      return [...Q, { act: { do: 'join', how: 'lay', what: { p: s.p, like }, to: { in: { hand: b } }, n: Math.round(full(m.self.hands[b]) * 100) / 100 } }];
     }
     /* 빈 그릇부터 */ const L = x
         .stock()
@@ -126,6 +140,26 @@ export const make = (C, M, W, X) => {
       v = L[0]?.[1],
       P = v && walk(m, v.p, v);
     return P && [...drop(m, keep), ...P, { act: { do: 'join', how: 'grip', what: { p: v.p, like: v.like }, n: 1 } }];
+  };
+  // 무엇으로 할까: 있다고 믿는 연장 가운데 가장 이른 것. { like(맨손은 '-'), s 어디 있나, v J/s, sec }. 이것에 써 보고 안 된 연장은 뺀다
+  const arm = (m, x, k, p, like, n = 1, ok = () => true) => {
+    const L = [];
+    for (const by in k.tools) {
+      if (m.fails.some((f) => f.do === 'force' && f.by === by && f.like === like && near(f.p, p))) continue;
+      const v = k.tools[by],
+        i = held(m, by),
+        s = by === '-' || i >= 0 ? null : from(m, x, by, (q) => !q.marks?.chip && ok(q))[0];
+      if (by === '-' || i >= 0 || s) L.push({ like: by, s, v, sec: (k.J * n) / v + (s ? ((gap(m.self.p, s.p) + gap(s.p, p)) / PACE) * 2 : 0) });
+    }
+    return L.sort((a, b) => a.sec - b.sec || (a.like < b.like ? -1 : 1))[0] ?? null;
+  };
+  // 이 법(i)에 힘 d 를 다 들였는데 n 개가 그대로다. 넉넉히 잡은 때(갑절)를 다 썼으면 생각보다 갑절은 더 드는 일이고, 그 연장으로는 여기서 안 되는 것이다
+  const spent = (m, i, d, n = 1) => {
+    const k = m.craft[i],
+      by = d.act.with?.like ?? '-';
+    if (d.sec < ((k.J * n) / (k.tools[by] ?? 1)) * 1.9) return;
+    m.craft = { ...m.craft, [i]: { ...k, J: k.J * 2 } };
+    m.fails.push({ do: 'force', p: d.act.on.p, like: d.act.on.like, by, t: m.t });
   };
   // 이 그릇이나 이 자리에 지금 있다고 믿는 것 { like: n } 과 되어 가는 만큼, 그것을 마지막으로 본 때
   const at = (m, x, p, vessel) => {
@@ -141,8 +175,9 @@ export const make = (C, M, W, X) => {
     }
     return { N, T, seen };
   };
-  // 손에 든 것을 먹을 것 두던 데에 놓는다. 벌써 놓인 것 위로 쌓인다
-  const put = (m, i, p0 = m.house?.larder) => {
+  // 손에 든 것을 먹을 것 두던 데에 놓는다. 벌써 놓인 것 위로 쌓인다. 거기 안 놓이면 집 안의 다른 데에
+  const put = (m, i, want = m.house?.larder) => {
+    const p0 = [want, m.house?.heap, m.house?.larder, m.house?.p].find((p) => p && !sour(m, 'lay', p));
     if (!p0) return null;
     /* 거기 쌓인 것의 맨 위에 */ const p = [p0[0], heap(m, p0), p0[2]],
       o = m.self.hands[i],
@@ -160,10 +195,10 @@ export const make = (C, M, W, X) => {
     for (const [lo, hi] of L) if (lo < y + 0.08 && hi > y && hi < p[1] + 0.8) y = hi + 0.01;
     return y;
   };
-  // 일을 끝낸다. 손에 든 것을 놓고, 다음에 물으면 끝난 뜻이다. well 은 다 한 것이고 아니면 할 길이 없어 접은 것이다
+  // 일을 끝낸다. 이 일에 쓰던 것을 놓고, 다음에 물으면 끝난 뜻이다. well 은 다 한 것이고 아니면 할 길이 없어 접은 것이다
   const over = (aim) => (aim.over === 'well' ? {} : null),
-    close = (m, aim, well) => (m.self.hands.length ? { acts: drop(m), aim: { ...aim, over: well ? 'well' : 'no' } } : well ? {} : null);
+    close = (m, aim, well) => ((acts) => (acts.length ? { acts, aim: { ...aim, over: well ? 'well' : 'no' } } : well ? {} : null))(drop(m, (h) => meant(m, h.like, part)));
   // 벌인 일의 길이 막혔다. 한동안 거기로는 나서지 않는다
   const lost = (m, p) => (m.fails.push({ do: 'way', p: p ?? m.self.p, t: m.t, sour: 3600 }), null);
-  return { BOTHER, fills, look, over, close, lost, flows, vol, fist, inside, home, crew, crave, sum, zeal, walk, drop, held, inHand, pail, near, from, bring, at, put, press };
+  return { BOTHER, arm, spent, fills, look, over, close, lost, flows, vol, fist, inside, home, crew, crave, sum, zeal, walk, drop, held, inHand, pail, near, from, bring, at, put, press };
 };

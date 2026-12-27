@@ -45,7 +45,7 @@ test('불이 세어 탔으면 믿는 때가 준다. 다음에는 더 일찍 간�
   ok.ok(craft(a) < was, `${was} ${craft(a)}`);
 });
 test('까닭을 뒤집은 짝: 불씨가 없으면, 땔 것이 없으면, 하는 법을 모르면, 배가 부르고 먹을 것이 많으면 굽지 않는다', () => {
-  const baked = (L, o = {}) => ((w) => w.many('구운 마'))(hours(live(L, { lit: 1, ...o }), 0.9));
+  const baked = (L, o = {}) => ((w) => w.many('구운 마'))(hours(live(L, { lit: 1, ...o }), 1.02));
   ok.ok(baked(scene()) > 0);
   ok.equal(baked(scene(), { lit: 0 }), 0);
   ok.equal(baked(scene({ fuel: 0 })), 0);

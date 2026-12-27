@@ -85,7 +85,7 @@ export const give = (i, face, p, n, sec = 20) => ({ act: { do: 'join', how: 'lay
   tug = (i = 0, size = 1) => ({ act: { do: 'force', with: null, on: { hand: i }, dir: [0, 0, -1], size } });
 // 진짜 마음을 가진 사람들의 작은 마을. L [{ name, age, home, kids, mate, at, nature, body, likes, since, … }] 의 몇째가 얼굴이다
 // homes [[x, z], …] 집마다 반지름 2.6m의 자리. first 의 것 가운데 home 이 적힌 것이 그 집의 것이다. said 에 한 말이, log 에 받은 것이 쌓인다
-export const town = (L, first = [], { homes = [], ground, more, saved, order, start, watch, salt } = {}) => {
+export const town = (L, first = [], { homes = [], ground, more, saved, order, start, watch, salt, force } = {}) => {
   const F = [...first].sort((a, b) => (a.home ?? 99) - (b.home ?? 99)),
     l = land(F.map(({ home, ...o }) => o), ground, more);
   l.known.faces = L.map((q, i) => ({ name: q.name ?? '가' + i, home: q.home ?? null, sex: q.sex ?? 'm', age: q.age ?? 30, ...(q.kids ? { kids: q.kids } : {}), ...(q.mate !== undefined ? { mate: q.mate } : {}) }));
@@ -100,6 +100,7 @@ export const town = (L, first = [], { homes = [], ground, more, saved, order, st
     said = [],
     log = {},
     acts = {},
+    run = {},
     minds = {
       born: B,
       receive: (m, v) => {
@@ -108,6 +109,10 @@ export const town = (L, first = [], { homes = [], ground, more, saved, order, st
         return M.receive(m, v);
       },
       judge: (m) => {
+        /* force { 얼굴: [차례, …] } 시험이 정해 둔 몸짓. 다 하고 나면 제 마음대로 한다. 그동안에도 보고 듣고 기억한다 */ const Q = force?.[m.me];
+        if (run[m.me] && m.self.act) return { keep: 1, why: '대본' };
+        run[m.me] = !!Q?.length;
+        if (run[m.me]) return { acts: Q.shift(), why: '대본' };
         const r = M.judge(m);
         if (r.say) said.push({ t: m.t, by: m.me, to: r.say.to?.face ?? r.say.to, c: r.say.c });
         if (!r.keep) (acts[m.me] ??= []).push({ t: m.t, why: r.why, acts: r.acts });

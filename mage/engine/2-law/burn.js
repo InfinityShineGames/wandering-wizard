@@ -12,8 +12,6 @@ const ASH = 0.1,
   LAST = 6600,
   COVER = 4,
   KEEP = 0.55,
-  /* 덮은 것으로 치는 재나 흙의 양(kg)과 거리(m). 잠정 */ BURY = 0.2,
-  NEAR = 0.22,
   /* 물 1kg이 김이 되며 앗아 가는 열(J) · 불이 스스로 메우는 몫 · 이만큼 못 메우면 꺼진다(초). 비가 떨어지는 넓이(㎡). 옛 엔진의 값 */ STEAM = 2.3e6,
   HOLD = 0.3,
   OUT = 180,
@@ -23,10 +21,7 @@ const ASH = 0.1,
 export const make = (read, submit, truth, known) => {
   const { things, fire, time, sky, ground, joins, from } = read,
     { kinds } = known;
-  const mat = (o) => truth.mats[kinds[o.kind].mat],
-    earth = (o) => kinds[o.kind].flows && mat(o).earth;
-  // 재나 흙이 그 위를 덮고 있나
-  const buried = (o, p) => things.near(p, NEAR, time.now()).some((q) => q.k !== o.k && earth(q) && q.n >= BURY && things.still(q.k) && Math.abs(things.at(q.k, 0).p[1] - p[1]) < NEAR);
+  const mat = (o) => truth.mats[kinds[o.kind].mat];
   const drowned = (p) => {
     const y = ground.level(p[0], p[2]);
     return y !== null && y > p[1];
@@ -86,11 +81,9 @@ export const make = (read, submit, truth, known) => {
         const coal = Math.min(0.9, Math.max(0, ((char - ASH) * COAL) / m.heat));
         d = Math.min((W * T * (1 - char)) / (kg0 * m.heat * (1 - coal)), 1 - char - was);
       } else {
-        const deep = buried(o, p) ? 1 : 0,
-          sec = LAST * (deep ? COVER : 1) * (f.home ? 1 + KEEP * (1 - f.home.guard) : 1);
+        const sec = LAST * (f.buried ? COVER : 1) * (f.home ? 1 + KEEP * (1 - f.home.guard) : 1);
         W = (kg0 * Math.max(0, char - ASH) * COAL) / sec;
         d = (T / sec) * Math.max(0, char - ASH);
-        if (deep !== (f.buried ?? 0)) submit([['fire.turn', f.k, { buried: deep }]], f.k);
       }
       if (was + d >= 1 - ASH - 1e-6 || d <= 0) {
         ends(f, o, p);

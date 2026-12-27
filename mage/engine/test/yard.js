@@ -10,22 +10,22 @@ const N = 32,
   P = 80,
   flat = (v) => Array(N * N).fill(v);
 // 화덕마다 간밤의 숯을 재에 묻어 둔다. 그 땅의 자료에 적힌 불씨 그대로다
-const banked = ({ known, truth }, first) => {
+const banked = ({ known, truth }, first, bare) => {
   const e = truth.embers[0].of;
   return first.flatMap((o) => {
     const K = known.kinds[o.kind].pit;
     if (!K || !o.at.p) return [];
     const s = spin(o.at.q ?? NOTURN, K.p),
       p = o.at.p.map((v, i) => v + s[i]);
-    return [{ kind: known.first[e].kind, shape: known.first[e].shape, at: { p }, s: truth.first[e].s, coal: 1 }, { kind: truth.ash, n: 0.6, at: { p } }];
+    return [{ kind: known.first[e].kind, shape: known.first[e].shape, at: { p }, s: truth.first[e].s, coal: 1 }, ...(bare ? [] : [{ kind: truth.ash, n: 0.6, at: { p } }])];
   });
 };
 // 바뀌지 않는 하늘. 맑음 · 비(시간당 mm) · 바람(여느 바람 부는 날의 몇 곱)
 const still = (is, mm = 5, gale = 1, air) => ({ start: is, rain: { start: 0, stop: 0, fogAfter: 0, mm: [{ of: 1, from: mm, to: mm }] }, fog: { from: 0, to: 0, start: 0, clears: 24, stop: 0 }, wind: { start: 0, stop: 0, strong: [{ of: 1, times: gale }] }, spell: { days: 8, times: [1] }, air });
-// 땅 자료 하나를 빌려 물건과 사람만 새로 놓는다. o { first, plants, grow, fields, places, faces, people, water(칸 → 깊이 cm), dips(물 없는 웅덩이 cm), start, common(누구나 아는 것), sky(하늘. 없으면 맑음), mm, gale }
+// 땅 자료 하나를 빌려 물건과 사람만 새로 놓는다. o { first, plants, grow, fields, places, faces, people, water(칸 → 깊이 cm), dips(물 없는 웅덩이 cm), start, common(누구나 아는 것), sky(하늘. 없으면 맑음), mm, gale, bare(숯이 드러나 있다) }
 export const yard = (name, o = {}) => {
   const { known, truth } = load(name),
-    first = [...(o.first ?? []), ...banked({ known, truth }, o.first ?? [])],
+    first = [...(o.first ?? []), ...banked({ known, truth }, o.first ?? [], o.bare)],
     water = flat(0),
     wet = flat(null),
     y = flat(0),

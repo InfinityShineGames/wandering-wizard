@@ -80,7 +80,7 @@ near:  { t, self: { p, q, pose, asleep, g: { hunger, thirst, tired, sleepy, cold
          heard: [{ from:[dx,dz] 온 쪽, loud, voice, to:'me|other|all|sky', c 내용 } | { from, loud, noise }],
          happened: [{ p, …무슨 일(like, n, fell, …), who?: { face … } }],
          felt: [{ what: 'near|blocked|pull|heavy|…', … }], did: [결과] }
-round: { t, floor: [[칸, 밝기], [칸, 밝기, 0](바닥은 안 보이고 바로 곁이 보인다)], things: [{ i 처음 표의 몇째, look? } | { like, p, q, shape?, marks?, look }],
+round: { t, floor: [[칸, 밝기], [칸, 밝기, 0](바닥은 안 보이고 바로 곁이 보인다)], things: [{ i 처음 표의 몇째, look? } | { like, p, q, shape?, marks?, hung?(포기에 달려 있다), look }],
          people: [{ face?, build?, p, pose, still, hands, worn, act?, hurt?, thin?, shivers?, ill? }], beasts, plants, land, gate }
 ```
 정확한 것은 `2-law/sense/*.js`를 읽는다.
@@ -90,7 +90,9 @@ round: { t, floor: [[칸, 밝기], [칸, 밝기, 0](바닥은 안 보이고 바�
 `2-mind/parts/<이름>.js`에 갈래 하나를 짓고 `2-mind/parts.js`에 한 줄. 갈래의 모양은 그 파일 머리에 있다.
 
 - 갈래가 함께 쓰는 자(값의 크기, 가는 데 드는 것, 있다고 믿는 것)는 `2-mind/tools.js`에 있다. 거기에 더할 것이 있으면 더하되 남의 것을 고치지 않는다.
-- 끝낸 칸의 결과는 그 칸을 낸 뜻에 모였다가 `next(m, aim, did)`로 온다. `did`의 줄마다 몸짓 `act`가 함께 있다. 뜻을 낼 때는 `{ acts, aim }`, 지금 못 하면 `{ aim, wait: 초 }`, 때가 되면 떠올릴 것이면 `mind: 초`.
+- 끝낸 칸의 결과는 그 칸을 낸 뜻에 모였다가 `next(m, aim, did)`로 온다. `did`의 줄마다 몸짓 `act`가 함께 있다. 뜻을 낼 때는 `{ acts, aim }`, 지금 못 하면 `{ aim, wait: 초 }`, 때가 되면 떠올릴 것이면 `mind: 초`. 다 했으면 `{}`, 할 길이 없으면 `null`이고 null은 「안 됐던 일」로 한동안 남는다.
+- 해 보고 안 된 것은 횟수로 세지 않는다. `2-mind/memory.js`가 `m.fails`에 무엇이(`grip` `lay` `force` `go` …) 어디서 안 됐는지 적고, 후보와 다음 차례가 `X.sour`로 그것을 뺀다. 남는 길이 없으면 `null`.
+- 뜻이 집거나 쓰는 것의 생김새는 `think.js`가 그 뜻의 `uses`에 적는다. 손에 든 것이 다른 뜻이 쓰려고 든 것인지는 `tools.js`의 `meant(m, like, 묻는 갈래)` 하나로 묻는다.
 - 사람에게 막혀 줄 서는 쉼에는 `queue: 1`을 적는다. 쉬는 길이로 알아보지 않는다.
 - 마음 `m`은 글로 적을 수 있는 값뿐이다. 새 칸은 `born`에서 놓는다. 참에서 오는 처음 값(성미, 사이, 솜씨, 아는 법)은 `3-run/first.js`가 `more: { … }`로 건넨다.
 - `m.self`(지금 제 몸) `m.t` `m.on`(처음 표의 몇째를 거기 있다고 믿나) `m.look`(그 지금 모습) `m.more`(다르게 본 것) `m.folk`(얼굴 → 마지막으로 본 모습) `m.fails`(안 됐던 데) `m.eats` `m.places` `m.nature` `m.doing`.

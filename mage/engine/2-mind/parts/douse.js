@@ -11,7 +11,7 @@ export const make = (C, M, W, X) => {
   const step = (m, aim) => {
     const f = wild(m).find((o) => T.gap(o.p, aim.p) < 1.2);
     if (!f) return {};
-    const h = T.held(m);
+    const h = T.held(m, 'douse');
     if (h && h.n >= 1) {
       const P = W.near(m, f.p, f.lit > 2 ? NEAR * 1.05 : NEAR);
       return P && { acts: [...X.go(m, P, 0.7), { act: { do: 'join', how: 'lay', what: { hand: h.i, in: h.of }, n: Math.min(THROW, h.n), to: { p: [f.p[0], f.p[1] + 0.1, f.p[2]] } } }, { act: { do: 'rest' }, for: 5 }], aim };

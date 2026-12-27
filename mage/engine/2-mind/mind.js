@@ -1,12 +1,13 @@
 // 마음. 받은 값으로 기억을 고치고, 따져 볼 까닭이 있으면 고른다. 세계를 부를 길이 없다
 import { make as common } from './common.js';
-import { make as memory } from './memory.js';
+import { make as memory, gap } from './memory.js';
 import { make as ways } from './way.js';
 import { make as think } from './think.js';
 import { jam } from './jam.js';
 import { forget } from './once.js';
 // 몸의 느낌을 가르는 구간의 너비. 구간이 오르면 하던 일을 다시 따져 본다
-const BAND = 15;
+const BAND = 15,
+  /* 이만큼도 못 갔으면 한 발도 못 뗀 것이다(m). 잠정 */ STEP = 0.1;
 export const make = (known) => {
   const C = common(known),
     M = memory(C),
@@ -43,6 +44,7 @@ export const make = (known) => {
         m.woke = 0;
         return { look: 0, think: 0 };
       }
+      if (slept) m.rose = m.t;
       let think = 0,
         lips = 0;
       const by = [];
@@ -68,6 +70,7 @@ export const make = (known) => {
       const done = !m.doing || !v.self.act,
         soon = v.movers.some((q) => q.soon !== undefined),
         stuck = v.felt.some((f) => f.what === 'blocked');
+      /* 나서자마자 막혀 한 발도 못 떼었다 */ for (const d of v.did) if (!stuck && d.do === 'go' && d.act.path && !d.cut && d.moved < STEP && gap(d.at, d.act.path.at(-1)) > 0.3) jam(m, d.act.path);
       if (stuck) jam(m, m.doing?.acts[m.self.act?.i ?? 0]?.act.path ?? m.doing?.acts.find((o) => o.act.path)?.act.path);
       m.why = { ...m.why, ...(done || slept ? { done: 1 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(up ? { band: 1 } : {}), ...(by.length ? { by: [...(m.why.by ?? []), ...by] } : {}) };
       return { look: done || stuck || slept ? 1 : 0, think: think || lips || m.why.by || done || soon || stuck || slept || up ? 1 : 0 };

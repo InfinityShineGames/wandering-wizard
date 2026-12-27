@@ -11,6 +11,8 @@ const x15 = (v) => v * Math.sqrt(v),
 export const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82) * 100);
 // 무엇이든 일어나 손을 대는 수고. 필요와 같은 자로 잰 값이고 어느 갈래나 이것으로 견준다. 잠정
 export const BOTHER = 3;
+// 다른 뜻이 쓰려고 든 것인가. 뜻마다 제 차례에서 집거나 쓰는 것의 생김새를 uses 로 적어 둔다(think). 뜻이 남아 있으면 쓸데없이 든 것이 아니다. part 는 묻는 갈래다
+export const meant = (m, like, part) => m.aims.some((a) => a.part !== part && (a.uses?.includes(like) || a.aim?.x === like));
 // 다니며 둘레의 땅을 눈에 익힌 거리(m). 잠정
 const ROUND = 12,
   /* 길을 물어보는 안 본 데의 수. 걸어서 못 갈 데는 금방 알 수 있어 많아도 된다 */ FAR = 60;
@@ -49,7 +51,7 @@ export const make = (C, M, W) => {
     }
     for (const o of m.more) {
       if (o.n <= 0) continue;
-      L.push({ like: o.like, p: o.p, n: o.n, id: o.id, t: o.t, ...how(o.look, o.marks), ...(C.plants.some((q) => Math.abs(q.p[0] - o.p[0]) + Math.abs(q.p[2] - o.p[2]) < 0.3) ? { twig: 1 } : {}) });
+      L.push({ like: o.like, p: o.p, n: o.n, id: o.id, t: o.t, ...how(o.look, o.marks), ...(o.hung ? { twig: 1 } : {}) });
       for (const c of o.look?.in ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, id: o.id, t: o.t, in: 1, ...how(c, c.marks) });
     }
     /* 가까운 물가 셋. 본 적 있는 데만. 둘레 2m 안에서 가장 가까운 데가 그 물가다 */ const S = C.shore.map((o) => (aware(m, o.cell) ? gap(m.self.p, o.p) : null)),
