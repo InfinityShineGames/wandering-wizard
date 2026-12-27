@@ -27,19 +27,18 @@ export const make = (read, submit, truth, known) => {
   };
   const matOf = (k, i = 0) => truth.mats[things.form(k).parts[i]?.mat ?? known.kinds[things.of(k).kind].mat];
   // 같은 놓임에는 같은 답이다. 무리의 자리 · 쪽 · 무게 · 닿은 데 · 걸린 힘 · 타고 젖고 파인 만큼이 끝자리까지 같으면 앞의 답을 쓰고, 하나라도 다르면 다시 센다. 저장하지 않는다
-  const once = (memo) => (sort, sig, make) => {
-    const o = memo.get(sort);
-    if (o && o.sig === sig) return o.v;
-    if (memo.size >= KEEP) memo.clear();
-    const v = make();
-    memo.set(sort, { sig, v });
-    return v;
-  };
-  const answer = once(new Map()),
-    flowed = once(new Map());
+  const told = new Map(),
+    once = (sort, sig, make) => {
+      const o = told.get(sort);
+      if (o && o.sig === sig) return o.v;
+      if (told.size >= KEEP) told.clear();
+      const v = make();
+      told.set(sort, { sig, v });
+      return v;
+    };
   // 하중과, 조각마다 휘는 만큼
   const reckon = (F) =>
-    answer(F.K.join(), JSON.stringify([F.P, F.L, F.K.map((k) => ((o) => [things.at(k, time.now()).q, o.s.burnt, o.s.wet, o.s.work, o.shape ? things.form(k).boxes.length : 0])(things.of(k)))]), () => {
+    once(F.K.join(), JSON.stringify([F.P, F.L, F.K.map((k) => ((o) => [things.at(k, time.now()).q, o.s.burnt, o.s.wet, o.s.work, o.shape ? things.form(k).boxes.length : 0])(things.of(k)))]), () => {
       const r = balance(F.P, F.L);
       return { r, bend: F.K.map((k, i) => (r.moves[i] || things.form(k).parts.length > 1 || things.form(k).flows || bodies.of(k) ? null : from.bent(k, from.loads(k, F, r)))) };
     });
@@ -213,7 +212,11 @@ export const make = (read, submit, truth, known) => {
         g = longOf(f.parts[0]),
         m = matOf(b.on),
         k = firm || (K.stiff ?? (f.parts[0].rod && m.stiff ? springOf({ stiff: m.stiff, r: f.parts[0].r, l: g.l, post: joins.of(b.on).length < 2 }) : FIRM));
-      const N = peak(b.J, k);
+      /* 때린 것보다 맞은 것이 무거우면 세기의 대부분은 때린 쪽이 도로 가져간다 */ const m0 = b.J > 0 ? (b.P * b.P) / (2 * b.J) : 0,
+        E = b.J > 0 ? (b.J * m0) / (m0 + things.kg(b.on)) : 0,
+        ties = joins.of(b.on),
+        /* 감아 묶은 데는 버티다 못하면 미끄러지며 세기를 먹는다. 묶인 것의 굵기만큼 미끄러지면 벗겨진다. 잠정 */ slides = ties.length && ties.every((j) => j.by.k !== undefined) && !L.some((x) => !x.k && x.d > 0.08),
+        N = slides ? Math.min(peak(E, k), E / g.deep) : peak(E, k);
       /* 엮은 벽과 얇은 판은 맞은 데가 뚫린다 */ if (!firm && K.tear && N > K.tear) {
         const w = things.at(b.on, time.now()),
           p = spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], b.p.map((v, i) => v - w.p[i]));

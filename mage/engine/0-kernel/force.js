@@ -28,6 +28,10 @@ export const impact = (c, act) => {
     down = Math.max(0, -y / (sqrt(x * x + y * y + z * z) || 1));
   return (SWING * act.S * carries(c, act.S) + (c.run ? 0 : c.w * G * FALL * down)) * act.size;
 };
+// 한 번 휘두르고 되돌리는 데 드는 초: 휘두르는 데 드는 일을 이어 낼 수 있는 힘으로 나눈 것. 세게 치든 살살 치든 같다
+export const BEAT = SWING / POWER;
+// 휘두른 것이 닿을 때 함께 가는 무게(kg): 쥔 것과 팔
+export const behind = (c) => c.w + ARM;
 // 이어서 미는 힘(N)
 export const shove = (act) => PULL * act.S * act.size;
 // 던진 것이 손을 떠나는 빠르기(m/s)
