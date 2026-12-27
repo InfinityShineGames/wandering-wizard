@@ -10,8 +10,8 @@ const kinds = {
 // 너비 2·half 의 문이 난 벽(z 에)과 옆벽(x 에)
 export const door = (z, half) => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [1, -1].map((s) => ({ kind: '담', at: { p: [s * (half + 0.5 + i), 0, z] } }))),
   side = (x, z0, z1) => Array.from({ length: Math.ceil(z1 - z0) }, (_, i) => ({ kind: '담', at: { p: [x, 0, z0 + 0.5 + i], q: [0, Math.SQRT1_2, 0, Math.SQRT1_2] } }));
-export const live = (people, first, { force = {}, start, salt } = {}) => {
-  const L = land(first, {}, { kinds });
+export const live = (people, first, { force = {}, start, salt, ground = {}, more = {} } = {}) => {
+  const L = land(first, ground, { ...more, kinds: { ...kinds, ...more.kinds } });
   L.truth.kinds.떡 = L.truth.kinds.빵;
   if (start) L.truth.start = start;
   const M = mindOf(L.known),

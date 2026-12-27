@@ -32,6 +32,12 @@ export const make = ({ known, truth, mind, from }) => {
     SEEN.set(key, S);
     return S;
   };
+  // 처음에 불씨가 묻힌 화덕들 처음 표의 몇째
+  const EMBERS = (truth.embers ?? []).flatMap((e) => {
+    const p = known.first[e.of]?.at.p,
+      h = p ? known.first.findIndex((o) => known.kinds[o.kind].pit && o.at.p && Math.abs(o.at.p[0] - p[0]) < 0.6 && Math.abs(o.at.p[2] - p[2]) < 0.6) : -1;
+    return h < 0 ? [] : [h];
+  });
   return (q, i) => {
     const eats = {},
       off = (what) => 0.85 + 0.3 * chance(q.key, '어림', what);
@@ -40,7 +46,11 @@ export const make = ({ known, truth, mind, from }) => {
       if (e) eats[like] = { h: Math.round(((e.kcal ?? 0) / truth.unit.kcal) * off(like) * 10) / 10, d: Math.round((e.L ?? 0) * truth.unit.sip * off(like + ' L') * 10) / 10, ...(e.raw ? { raw: 1 } : {}) };
     }
     /* 다니는 데에서 본 것을 안다. 얼마나 오래 살았는지는 묻지 않는다: 가 본 데가 말한다 */ const places = (q.roams ?? []).map((k) => known.places[k]).map((o) => ({ p: o.p, r: o.r ?? 1.5 })),
-      L = [...places, ...(q.at.bed === undefined ? [] : [{ p: known.first[q.at.bed].at.p, r: 1 }])].map(seen);
+      L = [...places, ...(q.at.bed === undefined ? [] : [{ p: known.first[q.at.bed].at.p, r: 1 }])].map(seen),
+      on = known.first.map((_, j) => (L.some((S) => S.has(j)) ? 1 : 0));
+    /* 간밤에 어느 화덕에 불씨를 묻었는지는 그 화덕을 보고 사는 사람이 안다. 얼마나 갈지는 어림이다 */ const start = truth.start ?? 0,
+      embers = {};
+    for (const h of EMBERS) if (on[h]) embers[h] = { t: start - 21600, until: start + Math.round(14400 * off('불씨')) };
     // 함께 살아온 사이는 서로의 얼굴과 이름과 사는 집을 안다. 다른 땅에서 온 사람과는 서로 하나도 모른다. 사이는 자료에 적힌 것, 없으면 식구 75 이웃 20(옛 엔진 mind.rel)
     const folks = () => {
       const F = known.faces,
@@ -71,6 +81,8 @@ export const make = ({ known, truth, mind, from }) => {
       /* 갈래마다 제 처음 기억 */ more: {
         // 말과 사이
         ...folks(),
+        // 물과 불: 어느 화덕에 간밤의 불씨가 묻혀 있나
+        embers,
         // 만들기와 자람: 아는 하는 법과 솜씨, 집과 식구
         ...crafts({ ...q, face: q.face ?? i }),
       },
@@ -84,7 +96,7 @@ export const make = ({ known, truth, mind, from }) => {
       lure: truth.common?.lure ?? {},
       /* 이름을 아는 것. 늘 보고 살면서 먹지 않았으면 먹는 것이 아닌 줄 안다 */ names: q.knows?.names ?? truth.common?.kinds ?? [],
       places,
-      on: known.first.map((_, j) => (L.some((S) => S.has(j)) ? 1 : 0)),
+      on,
     });
   };
 };

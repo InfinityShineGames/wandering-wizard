@@ -1,0 +1,89 @@
+// 물에 뜨고 떠내려간다. 물이 띄우는 것은 물낯까지 오르고, 흐르는 물은 뜬 것과 버티지 못하는 것을 데려간다. 땅의 끝을 지나면 떠난 것이다
+export const needs = {
+  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.form', 'things.load', 'things.boxes', 'things.kept', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.gap'],
+  submit: ['things.move', 'things.lose'],
+};
+const G = 9.8,
+  /* 물이 미는 힘 ½ρCd, Cd 1.1 · 바닥에 문지르는 만큼 · 몇 초마다 물길을 다시 보나 · 이보다 느리면 떠 있을 뿐이다(m/s). 옛 엔진의 값 */ PUSH = 550,
+  RUB = 0.7,
+  STEP = 5,
+  SLOW = 0.02;
+export const make = (read, submit, truth) => {
+  const { things, bodies, time, ground, from } = read;
+  // 흐르는 물이 바닥에 앉은 이것을 끌고 가나
+  const dragged = (k, p) => {
+    const f = things.form(k),
+      y = ground.level(p[0], p[2]),
+      h = Math.max(0.02, f.hi[1] - f.lo[1]),
+      deep = y - p[1] - f.lo[1],
+      sub = Math.min(1, deep / h);
+    if (sub <= 0) return false;
+    const v = ground.run(p[0], p[2]),
+      s = Math.sqrt(v[0] * v[0] + v[1] * v[1]),
+      /* 바닥 가까이는 물이 느리다 */ u = h < deep * 0.4 ? s * 0.6 : s,
+      W = things.load(k) * G,
+      lift = (f.holds ? (f.hi[0] - f.lo[0]) * (f.hi[2] - f.lo[2]) * h * 0.75 : f.bulk / 1000) * things.of(k).n * 1000 * G * sub;
+    return PUSH * u * u * Math.max(f.hi[0] - f.lo[0], f.hi[2] - f.lo[2]) * h * sub > RUB * Math.max(0, W - lift);
+  };
+  // 한 분 동안 물이 데려가는 점들. 얕아지거나 막히면 거기서 멎는다. off 땅 밖으로 나갔다
+  const course = (k, p, T) => {
+    const P = [p];
+    let a = p,
+      off = 0;
+    for (let s = 0; s < T; s += STEP) {
+      const v = ground.run(a[0], a[2]);
+      if (v[0] * v[0] + v[1] * v[1] < SLOW * SLOW) break;
+      const x = a[0] + v[0] * STEP,
+        z = a[2] + v[1] * STEP;
+      if (ground.cellOf(x, z) < 0 || ground.y(x, z) === null) {
+        off = 1;
+        break;
+      }
+      const h = from.float.at(k, [x, 0, z]),
+        q = [x, h ?? ground.y(x, z) - (bodies.of(k) ? 0 : things.form(k).lo[1]), z];
+      if (h === null && !(ground.water(x, z) > 0.05 && dragged(k, q))) break;
+      if (!from.clear([a[0], a[1] + 0.2, a[2]], [q[0], q[1] + 0.2, q[2]])) break;
+      P.push(q);
+      a = q;
+    }
+    return { P, off };
+  };
+  const len = (P) => P.reduce((s, q, i) => (i ? s + Math.sqrt((q[0] - P[i - 1][0]) * (q[0] - P[i - 1][0]) + (q[1] - P[i - 1][1]) * (q[1] - P[i - 1][1]) + (q[2] - P[i - 1][2]) * (q[2] - P[i - 1][2])) : 0), 0);
+  // 딸린 것까지 모두 떠나간다. 속의 것부터
+  const leaves = (o) => {
+    for (const c of things.kept(o.k)) leaves(c);
+    submit([['things.lose', o.k, o.n, o.at, truth.why.gone]], o.k);
+  };
+  return {
+    run: (T) => {
+      const t = time.now(),
+        R = truth.kinds;
+      for (const o of things.all()) {
+        const b = bodies.of(o.k),
+          riding = o.at.way && o.at.floats;
+        if (!riding && (!things.still(o.k) || o.at.on !== undefined && ground.water(...((p) => [p[0], p[2]])(things.at(o.k, t).p)) <= 0)) continue;
+        /* 걷거나 헤엄치는 몸은 제 발이 옮긴다 */ if (b?.feet) continue;
+        const w = things.at(o.k, t),
+          p = w.p,
+          y = ground.level(p[0], p[2]);
+        if (!riding && (y === null || y < p[1] + things.form(o.k).lo[1] + 0.02)) continue;
+        if (R[o.kind]?.alive || from.tied(o.k) || o.at.hung !== undefined || o.at.twig !== undefined || things.form(o.k).flows) continue;
+        const h = from.float.at(o.k, p),
+          down = h === null && !b && dragged(o.k, p),
+          /* 선 몸은 swim 이 띄운 뒤에 떠내려간다 */ goes = b ? h !== null && p[1] > ground.y(p[0], p[2]) + 0.3 : h !== null || down;
+        if (!goes) {
+          if (riding) submit([['things.move', o.k, o.n, o.at, things.seat(from.base(o.k, p, w.q), p, w.q, t)]], o.k);
+          continue;
+        }
+        const a = h === null ? p : [p[0], h, p[2]],
+          { P, off } = course(o.k, a, T);
+        if (off && !b) {
+          leaves(o);
+          continue;
+        }
+        if (P.length > 1) submit([['things.move', o.k, o.n, o.at, { way: P, from: t, v: len(P) / T, end: t + T, q: w.q, floats: 1 }]], o.k);
+        else if (riding || Math.abs(a[1] - p[1]) > 0.02) submit([['things.move', o.k, o.n, o.at, { p: a, q: w.q }]], o.k);
+      }
+    },
+  };
+};

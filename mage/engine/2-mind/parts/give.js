@@ -323,7 +323,7 @@ export const make = (C, M, W, X) => {
       const q = wish(m, x);
       if (q && P.here(m, q.aim.w, 5)) x.say('부탁', q.v, () => asks(m, q.aim), { w: q.aim.w });
     },
-    next: (m, a, did) => (a.go ? along(m, a, did) : a.p ? asking(m, a, did) : pass(m, a, did)),
+    next: (m, a, did) => (a.go ? along(m, a, did) : a.p ? asking(m, a, did) : pass(m, a, did)) ?? {},
     worth: (m, a, x) => {
       const r = P.rel(m, a.w);
       if (a.p) return a.t0 ? 0.01 : Math.max(2, press(Math.max(m.self.g.hunger, m.self.g.thirst)) * 0.6);

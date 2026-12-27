@@ -3,6 +3,7 @@ import { gap } from './memory.js';
 import { make as people } from './people.js';
 import { jams } from './jam.js';
 import { make as foods } from './food.js';
+import { once } from './once.js';
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 const x15 = (v) => v * Math.sqrt(v),
   /* 밭 한 자리라고 치는 둘레(m). 잠정 */ AROUND = 4;
@@ -32,10 +33,12 @@ export const make = (C, M, W) => {
   const aware = (m, c) => m.when[c] !== undefined || knew(m)[c] === 1;
   // 가는 데 드는 것: 멀수록, 지칠수록, 게으를수록, 어두울수록. 지금 엔진의 식
   const cost = (m, d, dark) => d * (0.052 - 0.028 * m.nature.부지런 + 0.13 * x15(m.self.g.tired / 100)) + dark * d * (0.03 + 0.15 * m.nature.겁);
-  // 그것의 지금 모습 가운데 고를 때 보는 것: 젖음 · 되어 가는 만큼 · 자국
-  const how = (l, marks) => ({ ...(l?.wet ? { wet: l.wet } : {}), ...(l?.turned ? { turned: l.turned } : {}), ...(marks ? { marks } : {}) });
+  // 그것의 지금 모습 가운데 고를 때 보는 것: 젖음 · 불 · 탄 만큼 · 되어 가는 만큼 · 자국
+  const how = (l, marks) => ({ ...(l?.wet ? { wet: l.wet } : {}), ...(l?.lit ? { lit: l.lit } : {}), ...(l?.burnt ? { burnt: l.burnt } : {}), ...(l?.turned ? { turned: l.turned } : {}), ...(marks ? { marks } : {}) });
+  // 물가마다 2m 안의 다른 물가들
+  const BESIDE = C.shore.map((o, i) => C.shore.flatMap((q, j) => (i !== j && gap(o.p, q.p) <= 2 ? [j] : [])));
   // 있다고 믿는 것들: 그 자리에 놓인 것과 그릇에 든 것
-  const stock = (m) => {
+  const stock = (m) => once(m, 'stock', () => {
     const L = [];
     for (const o of C.first) {
       if (!o.p || m.on[o.i] !== 1) continue;
@@ -49,13 +52,11 @@ export const make = (C, M, W) => {
       L.push({ like: o.like, p: o.p, n: o.n, id: o.id, t: o.t, ...how(o.look, o.marks), ...(C.plants.some((q) => Math.abs(q.p[0] - o.p[0]) + Math.abs(q.p[2] - o.p[2]) < 0.3) ? { twig: 1 } : {}) });
       for (const c of o.look?.in ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, id: o.id, t: o.t, in: 1, ...how(c, c.marks) });
     }
-    /* 가까운 물가 셋. 본 적 있는 데만 */ const S = C.shore
-      .filter((o) => aware(m, o.cell))
-      .map((o) => [gap(m.self.p, o.p), o])
-      .sort((a, b) => a[0] - b[0] || a[1].p[0] - b[1].p[0] || a[1].p[2] - b[1].p[2]);
-    for (const [, o] of S.filter(([d, o], i) => i === 0 || S.slice(0, i).every(([, q]) => gap(q.p, o.p) > 2)).slice(0, 3)) L.push({ like: o.like, p: o.p, n: o.n, shore: 1 });
+    /* 가까운 물가 셋. 본 적 있는 데만. 둘레 2m 안에서 가장 가까운 데가 그 물가다 */ const S = C.shore.map((o) => (aware(m, o.cell) ? gap(m.self.p, o.p) : null)),
+      ahead = (a, b) => S[a] - S[b] || C.shore[a].p[0] - C.shore[b].p[0] || C.shore[a].p[2] - C.shore[b].p[2];
+    for (const i of C.shore.map((_, i) => i).filter((i) => S[i] !== null && BESIDE[i].every((j) => S[j] === null || ahead(i, j) < 0)).sort(ahead).slice(0, 3)) L.push({ like: C.shore[i].like, p: C.shore[i].p, n: C.shore[i].n, shore: 1 });
     return L;
-  };
+  });
   // 안 됐던 데는 한동안 안 고른다
   const sour = (m, what, p, like) => {
     let near = 0;

@@ -5,8 +5,8 @@ export const r2 = (v) => Math.round(v * 100) / 100,
   dist = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 // 얼굴을 알아보는 거리(m, 한낮). 잠정
 const FACE = 12;
-export const needs = { read: ['things.form', 'things.in', 'from.turns'] };
-export const make = ({ things, from }, known) => {
+export const needs = { read: ['things.form', 'things.in', 'fire.of', 'from.rain', 'from.turns'] };
+export const make = ({ things, fire, from }, known) => {
   // 되어 가는 만큼 0 ~ 0.9. 0.1씩. 다 되면 다른 것이 되므로 1은 없다
   const turned = (o) => {
     let v = Math.max(o.s.done ?? 0, o.s.aired ?? 0);
@@ -24,8 +24,10 @@ export const make = ({ things, from }, known) => {
       l = {};
     if (o.n !== 1) l.n = r2(o.n);
     if (o.s.wet > 0.1) l.wet = r2(o.s.wet);
-    if (o.s.heat > 45 || (f.opens && things.in(o.k).some((i) => i.s.heat > 45))) l.steam = 1;
-    /* 불이 타는 화덕. 불의 묶음이 오면 그쪽의 말로 바꾼다 */ if (o.s.fire > 0) l.fire = 1;
+    /* 불꽃의 크기 1 숯불 · 2 모닥불 · 3 큰불 · 4 집 한 채. 재에 묻힌 불씨는 안 보인다. 새는 지붕에서는 물이 떨어진다 */ const b = fire.of(o.k);
+    if (b && !b.buried) l.lit = b.ember ? 1 : b.W < 12000 ? 2 : b.W < 200000 ? 3 : 4;
+    else if (o.s.heat > 45) l.steam = 1;
+    if (from.rain.drips(o.k)) l.drips = 1;
     if (o.s.rot > 0.4) l.rot = r2(o.s.rot);
     if (o.s.burnt > 0.05) l.burnt = r2(o.s.burnt);
     /* 겉이 익은 만큼, 마른 만큼, 빻이고 치대진 만큼. 손가락 하나의 눈금으로 */ const far = turned(o);

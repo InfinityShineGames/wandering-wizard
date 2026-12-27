@@ -1,8 +1,8 @@
 // 씻기. 물을 제 몸에 끼얹는다: 잇기 { how 얹기, what 물, to { self } }. 때가 물에 씻겨 내려가고 몸이 젖는다
 export const needs = { read: ['things.of', 'things.at', 'things.dry', 'things.form', 'bodies.of', 'ground.cellOf', 'time.now', 'from.find', 'from.pool'], submit: ['things.lose', 'things.turn', 'ground.pour', 'bodies.need'] };
-// 끼얹는 빠르기(kg/s) · 1kg에 씻기는 때 · 몸에 남는 몫. 옛 엔진은 물 한 되로 다 씻었다. 3kg이면 다 씻기게 잡았다. 잠정
+// 끼얹는 빠르기(kg/s) · 1kg에 씻기는 때(puddle 과 같은 값) · 몸에 남는 몫. 잠정
 const RATE = 0.3,
-  WASH = 33,
+  WASH = 25,
   KEEPS = 0.1;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, ground, time, from } = read,

@@ -405,7 +405,7 @@ export const make = (C, M, W, X) => {
         m.talk.sought = { w: a.w, t: m.t, asked: m.talk.sought?.w === a.w ? m.talk.sought.asked : [] };
         for (const s of m.talk.say) if (s.to === a.w) s.tried = m.t;
       }
-      return null;
+      return {};
     },
     worth: (m, a) => (a.c !== undefined || a.left !== undefined ? 0.01 : 8),
   };

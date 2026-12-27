@@ -1,6 +1,6 @@
 // 어느 눈에서 무엇까지 막히지 않고 보이나, 그 자리는 얼마나 밝은가. 누가 보는지는 모른다
 // 같은 데서 여러 번 둘러보므로, 눈의 자리마다 땅의 칸과 처음 표의 것들은 한 번만 센다. 눈길을 막는 것이 바뀌면 버린다
-import { clear, bright, catches, points, floorCells, FAR, NEED } from '../../0-kernel/sight.js';
+import { between, clear, bright, catches, points, floorCells, FAR, NEED } from '../../0-kernel/sight.js';
 import { cellOf, floorsOf } from '../../0-kernel/path.js';
 // 이만큼 큰 것은 둘레의 바닥이 안 보여도 담 너머로 보인다(m). 잠정
 const SMALL = 1,
@@ -11,7 +11,8 @@ export const make = ({ things, ground, blocks, walls, rev, covers, first, light,
     was = -1,
     at = -1,
     dark = -1,
-    flames = null;
+    flames = null,
+    last = null /* 마지막으로 물은 바닥 */;
   const { N, NN, C: CELL, at: cellAt, spot, mid, level, beside } = floorCells(ground.half, ground.y);
   const open = (eye, p) => clear(blocks(), eye, p);
   // 그 칸의 가운데에서 디딜 면들 [[층, 높이]]. 땅은 0층이고, 한 층에 여럿이면 가장 높은 것
@@ -25,7 +26,12 @@ export const make = ({ things, ground, blocks, walls, rev, covers, first, light,
     if (q >= 0) for (const h of floorsOf(w, q)) if (level(c, h) > 0) M.set(level(c, h), h);
     return M;
   };
-  const glow = (q, t) => bright({ sky: light(t), fires: fires() }, q, 1 - covers(q));
+  /* 불빛은 벽에 막힌다. 저를 담은 화덕에는 안 막힌다. 너무 여려 보탬이 안 되는 것은 뺀다 */ const shines = (f, q) => {
+    const x = f.p[0] - q[0],
+      z = f.p[2] - q[2];
+    return f.W / (4000 * (0.3 + x * x + z * z)) > 0.004 && !between(blocks(), [f.p[0], f.p[1] + 0.1, f.p[2]], q, (b) => b.k === f.of, 0.98, 1);
+  };
+  const glow = (q, t) => bright({ sky: light(t), fires: fires().filter((f) => shines(f, q)) }, q, 1 - covers(q));
   // 이 칸의 밝기. 둘러본 사람에게 보내는 밝기와 물건이 보이는지를 가르는 밝기가 같은 값이어야, 마음이 「보였어야 하는데 없다」를 틀리지 않는다
   // 분이 바뀌거나 막는 것이나 불이 바뀌면 다시 센다. 그 분의 첫 초의 하늘로 센다: 누가 먼저 보았는지에 달리지 않게
   const cell = (c, t) => {
@@ -102,9 +108,13 @@ export const make = ({ things, ground, blocks, walls, rev, covers, first, light,
     open,
     // 이 눈에서 지금 보이는 바닥 칸과 밝기 [칸, 밝기]. 바닥은 안 보여도 바로 곁이 보이는 칸은 얼마나 어두운 데인지는 안다 [칸, 밝기, 0]
     floor: (eye, t) => {
+      /* 한 사람의 여러 감각이 한 초에 거듭 묻는다 */ const key = eye.join() + ' ' + t;
+      if (last && last[0] === key && last[1] === rev() && last[2] === fires()) return last[3];
       const f = fixed(eye),
-        S = new Set(f.cells);
-      return [...f.cells.map((c) => [c, cell(c, t)]), ...[...f.lit].filter((c) => !S.has(c)).map((c) => [c, cell(c, t), 0])];
+        S = new Set(f.cells),
+        L = [...f.cells.map((c) => [c, cell(c, t)]), ...[...f.lit].filter((c) => !S.has(c)).map((c) => [c, cell(c, t), 0])];
+      last = [key, rev(), fires(), L];
+      return L;
     },
     // 처음 그대로인 것 가운데 보이는 것 [번호, 처음 표의 몇째]
     still: (eye, t, hid) => {

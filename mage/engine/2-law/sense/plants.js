@@ -7,7 +7,7 @@ const DRY = 0.3,
   PALE = 0.4,
   /* 흙빛과 잎빛은 이 안에서 알아본다(m) */ CLOSE = 8;
 const r1 = (v) => Math.round(v * 10) / 10;
-export const needs = { read: ['growth.all', 'ground.half', 'ground.y', 'from.see'] };
+export const needs = { read: ['growth.all', 'ground.half', 'ground.y', 'ground.moist', 'from.see'] };
 export const make = ({ growth, ground, from }, truth, known) => {
   const { spot } = floorCells(ground.half, ground.y),
     wide = Object.fromEntries((known.plants ?? []).map((o) => [o.kind, ((b) => Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1]))(bounds((known.kinds[o.kind]?.parts ?? [{ block: [0, 0.1, 0], h: [0.3, 0.1, 0.3] }]).map(boxOf)))]));
@@ -19,7 +19,7 @@ export const make = ({ growth, ground, from }, truth, known) => {
         if (!o.kind || o.of !== undefined || !S.has(spot(o.p))) continue;
         const d = dist(o.p, e);
         if (!catches(d, Math.max(0.1, (wide[o.kind] ?? 0.3) * (o.sown ? 0.3 + 0.7 * o.grown : 0.3)), from.see.lit(o.p, t))) continue;
-        L.push([dist(o.p, w.p), { like: o.kind, p: pt(o.p), ...(o.sown ? (o.grown < 1 ? { grown: r1(o.grown) } : {}) : { bare: 1 }), ...(o.live < 0.95 ? { wilt: r1(1 - o.live) } : {}), ...(d < CLOSE && o.moist < DRY ? { dry: 1 } : {}), ...(d < CLOSE && o.poor > PALE ? { pale: 1 } : {}) }]);
+        L.push([dist(o.p, w.p), { like: o.kind, p: pt(o.p), ...(o.sown ? (o.grown < 1 ? { grown: r1(o.grown) } : {}) : { bare: 1 }), ...(o.live < 0.95 ? { wilt: r1(1 - o.live) } : {}), ...(d < CLOSE && ground.moist(o.p[0], o.p[2]) < DRY ? { dry: 1 } : {}), ...(d < CLOSE && o.poor > PALE ? { pale: 1 } : {}) }]);
       }
       return { plants: L.sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1]) < JSON.stringify(b[1]) ? -1 : 1)).map((x) => x[1]) };
     },

@@ -108,15 +108,18 @@ export const make = (own, { strict = true } = {}) => {
         if (how) count(how, -kg);
       } else if (own[m].fresh?.includes(g)) made[i] = own[m].do[g](a[0], fresh(by));
       else if (f === 'things.turn') {
-        /* 까닭이 없으면 앞뒤 무게가 같아야 한다: 그 물은 같은 제출의 다른 줄에서 온 것이다 */ const d = own.things.do.turn(a[0], a[1]);
-        if (a[2]) count(a[2], d);
+        const d = own.things.do.turn(a[0], a[1]);
+        /* 까닭이 있으면 바깥과 드나든 것이고, 없으면 같은 제출 안에서 짝이 맞아야 한다 */ if (a[2]) count(a[2], d);
       }
       else {
-        own[m].do[g](...a);
+        /* 소유자가 제 안에서 돌린 계산이 바깥과 드나든 것을 { 까닭: kg }로 돌려주면 그대로 센다 */ const r = own[m].do[g](...a);
+        if (r && typeof r === 'object') for (const how in r) if (r[how]) count(how, r[how]);
         if (f === 'things.shape') MOVES.push({ k: a[0], from: R.of(a[0]).at });
       }
       const name = m === 'things' ? (g === 'turn' ? 'things.state' : 'things.place') : m === 'joins' || m === 'ground' ? m : f;
-      (changed.get(name) ?? changed.set(name, []).get(name)).push(made[i] ?? a[0]);
+      const L = changed.get(name) ?? changed.set(name, []).get(name),
+        n = made[i] ?? a[0];
+      /* 소유자가 제 안에서 온통 센 것에는 번호가 없다 */ if (typeof n !== 'object') L.push(n);
     });
     if (strict) {
       const d = weigh() - before - outside;

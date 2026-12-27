@@ -1,12 +1,11 @@
-// 뜨거움과 볕이 하는 일. 뜨거운 데 있던 만큼 익고, 지나치면 타고, 물은 졸아든다. 볕과 바람을 받은 만큼 마른 것이 된다
+// 뜨거움과 볕이 하는 일. 뜨거운 데 있던 만큼 익고, 지나치면 탄다. 볕과 바람을 받은 만큼 마른 것이 된다. 얼마나 뜨거운지와 물이 졸아드는 것은 heat 가 센다
 export const needs = {
-  read: ['things.all', 'things.of', 'things.at', 'things.kg', 'things.still', 'time.now', 'sky.light', 'sky.rain', 'sky.wind', 'from.turns', 'from.covers'],
+  read: ['things.all', 'things.of', 'things.at', 'things.kg', 'things.formOf', 'things.still', 'time.now', 'sky.light', 'sky.rain', 'sky.wind', 'from.turns', 'from.covers'],
   submit: ['things.lose', 'things.gain', 'things.turn', 'news.put'],
 };
-// 이만큼 뜨거우면 겉이 탄다(도). 빵 껍질이 갈색이 되는 데서 스무남은 도 위. 물이 끓는 데(도). 잠정
+// 이만큼 뜨거우면 겉이 탄다(도). 빵 껍질이 갈색이 되는 데서 스무남은 도 위 · 다 탄 것에서 남는 재의 몫. 땔감과 같다. 잠정
 const SEAR = 160,
-  BOIL = 95,
-  /* 다 탄 것에서 남는 재의 몫 */ ASH = 0.06,
+  ASH = 0.1,
   /* 볕을 세는 간격(초) */ AIR = 600;
 // 볕과 바람이 드는 만큼 0 ~ 1.3. 덮인 데와 밤에는 조금만. 옛 matter 의 값(맑은 낮의 한데가 1)
 export const airy = (light, lid, rain, wind) => (rain > 0 && lid < 1 ? 0 : Math.min(1.3, (0.15 + 0.85 * light * (1 - lid)) * (wind > 6 ? 1.3 : 1)));
@@ -36,18 +35,12 @@ export const make = (read, submit, truth) => {
         }
         if (!C) continue;
         gone.add(o.k);
-        if (C.to === null) {
-          /* 물은 김이 되어 졸아든다. 옛 자료: 한 되(1kg)가 아흔 분 */ if (h >= BOIL) submit([['things.lose', o.k, Math.min(o.n, T / C.sec), o.at, truth.why.steam]], o.k);
-          continue;
-        }
         if (h < SEAR) continue;
-        const d = T / C.sec,
-          was = o.s.burnt ?? 0;
-        if (was + d < 1 - 1e-9) submit([['things.turn', o.k, { burnt: d }]], o.k);
-        else {
-          const kg = things.kg(o.k);
-          submit([['things.lose', o.k, o.n * (1 - ASH), o.at, truth.why.burnt], ['things.lose', o.k, o.n * ASH, o.at], ['things.gain', { kind: C.to, n: kg * ASH, s: {} }, o.at], event([o], C.to, t, 'fire')], o.k);
-        }
+        /* 탄 만큼 가벼워진다. 흐르는 것은 그만큼 준다 */ const d = T / C.sec,
+          was = o.s.burnt ?? 0,
+          flows = things.formOf(o.kind).flows;
+        if (was + d < 1 - ASH - 1e-9) submit([['things.turn', o.k, { burnt: d }, truth.why.burn], ...(flows ? [['things.lose', o.k, (o.n * d) / (1 - was), o.at, truth.why.burn]] : [])], o.k);
+        else submit([['things.lose', o.k, o.n, o.at, truth.why.burn], ['things.gain', { kind: C.to, n: things.kg(o.k), s: {} }, o.at, truth.why.burn], event([o], C.to, t, 'fire')], o.k);
       }
       if (t % AIR || !dries.size) return;
       for (const { k } of things.all()) {

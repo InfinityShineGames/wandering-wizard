@@ -56,7 +56,7 @@ test('까닭을 뒤집은 짝: 불씨가 없으면, 땔 것이 없으면, 하는
 test('불씨가 죽은 화덕은 땔 것을 넣어 보아야 안다. 한 번 데이면 한동안 거기서 벌이지 않는다', () => {
   const w = hours(live(scene(), { lit: 0 }), 3),
     m = w.save().minds[0][1];
-  ok.ok(m.fails.some((f) => f.do === 'fire'));
+  ok.ok(Object.values(m.embers)[0].until === 0);
   ok.ok(did(w, 1).filter((d) => d.how === 'lay' && d.act.what.like === '나뭇가지').length <= 2);
 });
 test('곁에서 굽는 것을 보면 하는 법을 배운다. 불이 없어 안 구워지면 배울 것도 없다', () => {

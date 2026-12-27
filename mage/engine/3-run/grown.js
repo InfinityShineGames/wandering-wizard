@@ -5,7 +5,7 @@ export const make = ({ known, truth }, no) => {
   const { N, C, water } = known.ground,
     /* 물에 사는 것은 잠겨도 시들지 않는다 */ deep = (p) => water[Math.floor((p[2] + (N * C) / 2) / C) * N + Math.floor((p[0] + (N * C) / 2) / C)] > 0;
   const P = known.plants ?? [],
-    L = P.map((o, i) => ({ kind: o.kind, p: o.p, ...(o.of === undefined ? {} : { of: no[o.of] }), gives: [], bud: {}, moist: 0.8, ...(deep(o.p) ? { wades: 1 } : {}), ...truth.plants?.[i] })),
+    L = P.map((o, i) => ({ kind: o.kind, p: o.p, ...(o.of === undefined ? {} : { of: no[o.of] }), gives: [], bud: {}, ...(deep(o.p) ? { wades: 1 } : {}), ...truth.plants?.[i] })),
     /* 그 포기의 그것이 달리는 데. 처음에 달려 있던 데이고, 없으면 같은 포기들이 다는 데만큼 떨어진 데다 */ hung = {},
     rich = (g) => (g.poor ? { poor: g.poor } : {});
   for (const o of known.first)
@@ -26,7 +26,7 @@ export const make = ({ known, truth }, no) => {
     if (!g.plants) {
       const at = g.at ?? [known.first[g.near].at.p[0], known.first[g.near].at.p[2]],
         herd = g.each ? truth.beasts.filter((b) => b.kind === g.each).length : 0;
-      L.push({ p: [at[0], heightAt(known.ground, ...at), at[1]], r: g.r ?? 1, moist: 0.8, bud: { [g.kind]: 0.5 }, gives: [{ ...one, ...(herd ? { day: herd * g.starved, wet: herd * g.starved, max: 3 * herd, eats: { ...g.eats, day: herd * (g.fed - g.starved) } } : {}) }] });
+      L.push({ p: [at[0], heightAt(known.ground, ...at), at[1]], r: g.r ?? 1, bud: { [g.kind]: 0.5 }, gives: [{ ...one, ...(herd ? { day: herd * g.starved, wet: herd * g.starved, max: 3 * herd, eats: { ...g.eats, day: herd * (g.fed - g.starved) } } : {}) }] });
       continue;
     }
     for (const i of g.plants) {

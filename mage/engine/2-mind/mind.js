@@ -4,6 +4,7 @@ import { make as memory } from './memory.js';
 import { make as ways } from './way.js';
 import { make as think } from './think.js';
 import { jam } from './jam.js';
+import { forget } from './once.js';
 // 몸의 느낌을 가르는 구간의 너비. 구간이 오르면 하던 일을 다시 따져 본다
 const BAND = 15;
 export const make = (known) => {
@@ -22,6 +23,7 @@ export const make = (known) => {
     receive: (m, v) => {
       if (v.floor) {
         M.round(m, v);
+        forget(m);
         let think = 0;
         for (const p of T.parts)
           if (p.round?.(m, v)) {
@@ -35,6 +37,7 @@ export const make = (known) => {
         b = band(v.self.g),
         up = was && band(was.g).some((x, i) => b[i] > x);
       M.near(m, v);
+      forget(m);
       /* 끝낸 칸의 결과는 그 뜻에 모은다. 그 뜻의 다음 차례를 물을 때까지 남는다 */ for (const d of v.did) m.aims.find((a) => a.id === d.tag)?.did.push(d);
       /* 자는 동안에는 고르지 않는다. 때가 된 뜻도 깬 뒤에 떠올린다. 깨우는 것은 몸과 닿은 것이다 */ if (v.self.asleep) {
         m.woke = 0;
@@ -70,6 +73,7 @@ export const make = (known) => {
       return { look: done || stuck || slept ? 1 : 0, think: think || lips || m.why.by || done || soon || stuck || slept || up ? 1 : 0 };
     },
     judge: (m) => {
+      forget(m);
       const r = T.judge(m);
       if (!r.keep) m.woke = 0;
       return r;

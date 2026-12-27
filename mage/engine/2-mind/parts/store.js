@@ -51,15 +51,15 @@ export const make = (C, M, W, X) => {
   // 그것이 든 그릇
   const pot = (x, s) => x.stock().find((o) => !o.in && C.kinds[o.like].opens && H.near(o.p, s.p));
   const next = (m, a0, did) => {
-    if (a0.over) return null;
+    if (a0.over) return H.over(a0);
     const aim = { ...a0 },
-      x = { stock: ((S) => () => (S ??= X.stock(m)))(null) };
+      x = { stock: () => X.stock(m) };
     for (const d of did) if (d.no && !d.cut) aim.miss++;
     if (aim.miss > MISS || m.t - aim.t > 14400) return H.close(m, aim);
     const go = (acts) => (acts?.length ? { acts, aim } : H.lost(m, aim.p)),
       h = m.self.hands[0];
     if (aim.do === 'put') {
-      if (!h) return null;
+      if (!h) return {};
       const D = dump(m);
       if (C.can(h.like, 'trash') && D) return go(H.put(m, 0, D.p));
       /* 먹을 것은 먹을 것 두는 데, 나머지는 땔감 곁에. 물이 든 그릇은 그대로 내려놓는다 */ return go(H.put(m, 0, H.fills(m, h.like) > 0 ? m.house.larder : m.house.heap)) ?? H.close(m, aim);
@@ -67,7 +67,7 @@ export const make = (C, M, W, X) => {
     if (aim.do === 'in') {
       const i = H.held(m, aim.like);
       if (H.flows(aim.like)) {
-        if (aim.laid || did.some((d) => d.how === 'lay' && !d.no && d.act.to.in?.p)) return H.close(m, aim);
+        if (aim.laid || did.some((d) => d.how === 'lay' && !d.no && d.act.to.in?.p)) return H.close(m, aim, 1);
         const V = x.stock().filter((o) => !o.in && C.kinds[o.like].opens && C.kinds[o.like].holds > 12 && !C.can(o.like, 'dung') && H.inside(m, o.p)),
           has = (o) => x.stock().filter((c) => c.in && H.near(c.p, o.p)),
           b = V.find((o) => has(o).some((c) => c.like === aim.like)) ?? V.find((o) => !has(o).length);
@@ -79,7 +79,7 @@ export const make = (C, M, W, X) => {
         const P = H.walk(m, s.p, s);
         if (P) return go([...H.drop(m, (q) => q.like === aim.like), ...P, { act: { do: 'join', how: 'grip', what: { p: s.p, like: aim.like }, n: Math.min(Math.ceil(s.n), H.fist(aim.like) - n) } }]);
       }
-      if (i < 0) return null;
+      if (i < 0) return aim.home ? {} : null;
       aim.home = 1;
       return go(H.put(m, i, H.fills(m, aim.like) > 0 ? m.house.larder : m.house.heap));
     }
@@ -90,11 +90,11 @@ export const make = (C, M, W, X) => {
     if (j >= 0) {
       /* 그릇째 들고 와 비운다 */ const p = [aim.to[0], C.y(aim.to[0], aim.to[2]) ?? aim.to[1], aim.to[2]],
         P = H.walk(m, p);
-      return go(P && [...P, { act: { do: 'join', how: 'lay', what: { hand: j, like: aim.like }, to: { p }, n: Math.ceil(m.self.hands[j].in.find((c) => c.like === aim.like).n * 10) / 10 } }]);
+      return go(P && [...P, { act: { do: 'join', how: 'lay', what: { hand: j, in: aim.like }, to: { p }, n: Math.ceil(m.self.hands[j].in.find((c) => c.like === aim.like).n * 10) / 10 } }]);
     }
     if (aim.in && h?.like === aim.in) return go(H.put(m, 0, aim.p)); /* 비운 그릇을 있던 데로 */
     const s = H.from(m, x, aim.like, (q) => H.near(q.p, aim.p))[0];
-    if (!s) return m.self.hands.length ? go(H.put(m, 0, m.house.heap)) : null;
+    if (!s) return m.self.hands.length ? go(H.put(m, 0, m.house.heap)) : {};
     if (aim.in) {
       const P = H.walk(m, aim.p, pot(x, s) ?? s);
       return go(P && [...H.drop(m), ...P, { act: { do: 'join', how: 'grip', what: { p: aim.p, like: aim.in }, n: 1 } }]);

@@ -1,5 +1,5 @@
-// 대역. 힘(묶음 B)과 불(묶음 D)의 법칙이 오기 전까지 시험과 도구가 쓴다. 진짜가 와 있으면 아무것도 하지 않는다
-import { ACTS, SLOW, REACT } from '../3-run/laws.js';
+// 대역. 힘(묶음 3)의 법칙이 오기 전까지 시험과 도구가 쓴다. 진짜가 와 있으면 아무것도 하지 않는다
+import { ACTS } from '../3-run/laws.js';
 import { labor, gives, wayOf, contact } from '../0-kernel/toil.js';
 const force = {
   needs: { read: ['things.of', 'things.at', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.find', 'from.turns'], submit: ['things.turn'] },
@@ -55,63 +55,4 @@ const force = {
     };
   },
 };
-// 화덕의 불: 그 속이나 바로 위의 땔감이 불씨나 불에 닿으면 타고, 타는 동안 둘레의 것을 그 화덕의 뜨거움까지 데운다. 물이 있으면 끓는 데서 멈춘다
-const hearth = {
-  needs: { read: ['things.all', 'things.of', 'things.at', 'things.in', 'things.near', 'things.kg', 'things.still', 'things.formOf', 'time.now'], submit: ['things.turn', 'things.lose', 'things.gain'] },
-  make: (read, submit, truth, known) => {
-    const { things, time } = read;
-    return {
-      run: (T) => {
-        const t = time.now();
-        for (const h of things.all()) {
-          const H = truth.kinds[h.kind]?.hearth;
-          if (!H) continue;
-          const p = things.at(h.k, t).p,
-            r = 0.55,
-            near = things.near([p[0], p[1] + 0.4, p[2]], r, t).filter((o) => o.k !== h.k && things.still(o.k) && o.at.p && Math.abs(things.at(o.k, t).p[0] - p[0]) < r && Math.abs(things.at(o.k, t).p[2] - p[2]) < r && things.at(o.k, t).p[1] < p[1] + 1.1);
-          let fire = h.s.fire ?? 0,
-            ember = h.s.ember ?? 0;
-          if (fire > 0 || ember > 0)
-            for (const o of near) {
-              if (!known.kinds[o.kind].use?.includes(known.uses.burn) || o.s.wet > 0.25 || fire > 3600) continue;
-              const kg = things.kg(o.k) / o.n,
-                ash = truth.kinds[o.kind].ash;
-              submit([['things.lose', o.k, 1, o.at, truth.why.burnt], ...(ash ? [['things.gain', { kind: ash, n: kg * 0.03 }, o.at, truth.why.burnt]] : [])], o.k);
-              fire += (H.sec * kg) / 1.5;
-              break;
-            }
-          const was = [h.s.fire ?? 0, h.s.ember ?? 0];
-          if (fire > 0) {
-            fire = Math.max(0, fire - T);
-            ember = 36000 * (1 - H.guard);
-          } else ember = Math.max(0, ember - T);
-          if (fire !== was[0] || ember !== was[1]) submit([['things.turn', h.k, { fire: fire - was[0], ember: ember - was[1] }]], h.k);
-          const heat = (L, wet) => {
-            for (const o of L) {
-              const to = fire > 0 ? (wet ? 100 : H.hot) : 0,
-                d = (to - (o.s.heat ?? 0)) * (fire > 0 ? 0.2 : 0.1);
-              if (Math.abs(d) > 0.5) submit([['things.turn', o.k, { heat: d }]], o.k);
-            }
-          };
-          for (const o of near) {
-            if (known.kinds[o.kind].opens) heat(things.in(o.k), things.in(o.k).some((x) => truth.kinds[x.kind]?.eat?.L >= 0.2));
-            else if (truth.kinds[o.kind]?.chars) heat([o], 0);
-          }
-        }
-        /* 불에서 내려놓은 것은 식는다 */ for (const o of things.all()) if (o.s.heat > 0 && !o.at.in && o.at.hand) submit([['things.turn', o.k, { heat: -Math.min(o.s.heat, 20 + o.s.heat * 0.1) }]], o.k);
-      },
-    };
-  },
-};
-export const stand = () => {
-  if (!ACTS.force) ACTS.force = force;
-  const names = (L) => L.map(([n]) => n);
-  if (!names(SLOW).some((n) => ['fire', 'burn', 'heat', 'hearth'].includes(n)) && !names(REACT).includes('fire')) SLOW.splice(names(SLOW).indexOf('bake'), 0, ['hearth', hearth]);
-};
-stand();
-// 처음부터 살아 있던 불씨를 화덕에 넣는다. 진짜 불의 소유자가 있으면 그것이 한다
-export const embers = (w, land) => {
-  if (w.bench.own.fire) return;
-  const T = w.bench.own.things;
-  for (const o of T.read.all()) if (land.truth.kinds[o.kind]?.hearth) T.do.turn(o.k, { ember: 14400 });
-};
+if (!ACTS.force) ACTS.force = force;

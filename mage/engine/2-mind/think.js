@@ -4,6 +4,7 @@
 import { darkAt } from '../0-kernel/day.js';
 import { SLEEPY } from '../0-kernel/sleep.js';
 import { make as tools } from './tools.js';
+import { make as nature } from './nature.js';
 import { PARTS } from './parts.js';
 import { jams } from './jam.js';
 // 까닭 하나마다 길을 찾아 보는 후보의 수. 길 찾기는 비싸다 · 막힌 길을 몇 번쯤 다시 가 보나 · 접었다가 얼마 뒤에 다시 생각하나(초). 잠정
@@ -12,9 +13,10 @@ const TRIES = 3,
   LATER = 600;
 const same = (a, b) => a.what === b.what && JSON.stringify(a.key ?? {}) === JSON.stringify(b.key ?? {});
 export const make = (C, M, W) => {
-  const X = tools(C, M, W),
+  const X = { ...tools(C, M, W), /* 불과 물과 지붕에 대해 믿는 것 */ T: nature(C, M, W) },
     P = Object.entries(PARTS).map(([name, f]) => ({ name, ...f(C, M, W, X) })),
     part = (n) => P.find((q) => q.name === n);
+  const tolls = (m, at) => P.reduce((s, p) => s + (p.toll?.(m, at) ?? 0), 0);
   // 갈래들이 함께 받는 것. 비싼 것은 처음 물을 때 한 번 센다
   const context = (m) => {
     const g = m.self.g,
@@ -37,7 +39,8 @@ export const make = (C, M, W) => {
       stock: () => (S ??= X.stock(m)),
       // what 까닭의 이름(화면과 기록) · v 값 · plan 몸짓의 차례를 내는 함수 · key 무엇에 대한 것인가 · at 가야 할 데 · aim 이어 갈 뜻(글로 적을 수 있는 값)
       add: (what, v, plan, key = {}, at, aim) => {
-        if (v > 0 && (!at || !X.sour(m, 'way', at))) L.push({ what, v, plan, key, at, aim, part: now });
+        /* 비 오는 한데로 나서려면 젖는 값을 치른다 */ const u = at ? v - tolls(m, at) : v;
+        if (u > 0 && (!at || !X.sour(m, 'way', at)) && !m.fails.some((f) => f.do === 'aim' && same(f, { what, key }))) L.push({ what, v: u, plan, key, at, aim, part: now });
       },
       // 입으로 할 것. 손발이 하던 일은 그대로다. words 는 말이나 { say, aim, mind }(묻고 기다리는 뜻)
       say: (what, v, words, key = {}) => {
@@ -56,6 +59,7 @@ export const make = (C, M, W) => {
     for (const { act: g } of acts) {
       if (g.do === 'go' && g.path) p = g.path.at(-1);
       if (g.do === 'pose' && g.pose !== 'stand' && X.sour(m, 'pose', g.at ?? p)) return true;
+      if (g.how === 'lay' && (g.to.p || g.to.in?.p) && X.sour(m, 'lay', g.to.p ?? g.to.in.p)) return true;
       if ((g.how === 'grip' || g.do === 'gulp') && X.sour(m, g.how ?? g.do, g.what.p ?? p, g.what.like)) return true;
       if (g.how === 'lay' && (g.to?.p ?? g.to?.in?.p) && X.sour(m, 'lay', g.to.p ?? g.to.in.p)) return true;
     }
@@ -92,11 +96,14 @@ export const make = (C, M, W) => {
     m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, ...(a ? { id: a.id } : {}) };
     return { acts: r.acts, say: r.say, why: c.what };
   };
-  // 그 뜻의 다음 차례를 묻는다. 끝낸 칸의 결과는 물을 때 건네고 비운다
+  // 그 뜻의 다음 차례를 묻는다. 끝낸 칸의 결과는 물을 때 건네고 비운다. 갈래는 다 했으면 {} 를, 할 길이 없으면 null 을 낸다
+  // 길이 없어 접은 것도 겪은 일이다. 적어 두지 않으면 까닭이 그대로라 같은 일을 곧바로 다시 벌인다
   const ask = (m, a) => {
     const did = a.did;
     a.did = [];
-    return plan(part(a.part)?.next?.(m, a.aim, did));
+    const r = part(a.part)?.next?.(m, a.aim, did);
+    if (r === null) m.fails.push({ do: 'aim', what: a.what, key: a.key ?? {}, p: m.self.p, t: m.t, sour: LATER });
+    return plan(r);
   };
   const done = (r) => !r.acts?.length && !r.say && !r.aim && !r.wait;
   const choose = (m) => {

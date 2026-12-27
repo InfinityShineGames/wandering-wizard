@@ -2,13 +2,15 @@
 // 만들기 · 밭 · 갈무리 · 몸가짐의 갈래가 함께 쓴다
 import { cl, press, BOTHER } from './tools.js';
 import { spanAt } from '../0-kernel/shape.js';
+import { once } from './once.js';
 // 한 사람이 넉넉하다고 여기는 먹을 것(허기 점수). 하루 88점이니 이틀 치가 안 된다. 옛 crave 의 값
 const PLENTY = 150,
   /* 재료의 값은 그것으로 만들 것의 값에서 나온다: 0.42배. 옛 값 */ SHARE = 0.42,
   /* 집 안으로 치는 데: 가운데에서 이만큼(m) */ WALLS = 3,
   /* 두 손이 감싸는 부피(m³). 법칙과 같은 값 */ FISTS = 0.018,
   /* 떠 나를 그릇의 크기(L) */ CUP = 0.9,
-  PAIL = 12;
+  PAIL = 12,
+  /* 이만큼 탄 것은 쓸 것으로 안 친다 */ CHAR = 0.3;
 export const make = (C, M, W, X) => {
   const { gap, go, sour } = X,
     flows = (k) => !!C.kinds[k]?.flows,
@@ -19,8 +21,7 @@ export const make = (C, M, W, X) => {
   const fills = (m, k) => ((e) => (!e || e.no ? 0 : e.h * (e.raw ? 0.3 : 1) * (e.sure ?? 1)))(X.eff(m, k));
   const inside = (m, p) => !!m.house && Math.abs(p[0] - m.house.p[0]) < WALLS && Math.abs(p[2] - m.house.p[2]) < WALLS;
   // 한 번 따지는 동안 함께 쓰는 셈
-  const home = (m, x) =>
-    (x.home ??= (() => {
+  const home = (m, x) => once(m, 'home', () => {
       const N = {};
       let food = 0;
       for (const s of x.stock()) {
@@ -30,7 +31,7 @@ export const make = (C, M, W, X) => {
       }
       for (const h of m.self.hands) N[h.like] = (N[h.like] ?? 0) + (h.n ?? 1);
       return { N, food, memo: {} };
-    })());
+    });
   const crew = (m) => m.house?.n ?? 1;
   // 이것이 하나 더 있으면 얼마나 좋은가. more 는 벌써 더 있다고 치는 수
   const crave = (m, x, like, more = 0, deep = 0) => {
@@ -82,7 +83,7 @@ export const make = (C, M, W, X) => {
   const from = (m, x, like, ok = () => true) =>
     x
       .stock()
-      .filter((s) => s.like === like && !s.marks?.soil && s.n > 0.05 && !sour(m, 'grip', s.p, like) && ok(s))
+      .filter((s) => s.like === like && !s.marks?.soil && !s.lit && !(s.burnt > CHAR) && s.n > 0.05 && !sour(m, 'grip', s.p, like) && ok(s))
       .map((s) => [gap(m.self.p, s.p), s])
       .sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1].p) < JSON.stringify(b[1].p) ? -1 : 1))
       .map((q) => q[1]);
@@ -109,7 +110,7 @@ export const make = (C, M, W, X) => {
       has = j >= 0 ? m.self.hands[j].in.find((c) => c.like === like).n : 0;
     if (j >= 0 && has >= full(m.self.hands[j]) * 0.6) {
       const P = walk(m, there.p, to.in ?? {});
-      return P && [...P, { act: { do: 'join', how: 'lay', what: { hand: j, like }, to: at, n: Math.round(Math.min(n, has) * 100) / 100 } }];
+      return P && [...P, { act: { do: 'join', how: 'lay', what: { hand: j, in: like }, to: at, n: Math.round(Math.min(n, has) * 100) / 100 } }];
     }
     const s = from(m, x, like, away)[0];
     if (!s) return null;
@@ -159,9 +160,10 @@ export const make = (C, M, W, X) => {
     for (const [lo, hi] of L) if (lo < y + 0.08 && hi > y && hi < p[1] + 0.8) y = hi + 0.01;
     return y;
   };
-  // 일을 접는다. 손에 든 것을 놓고, 다음에 물으면 끝난 뜻이다
-  const close = (m, aim) => (m.self.hands.length ? { acts: drop(m), aim: { ...aim, over: 1 } } : null);
+  // 일을 끝낸다. 손에 든 것을 놓고, 다음에 물으면 끝난 뜻이다. well 은 다 한 것이고 아니면 할 길이 없어 접은 것이다
+  const over = (aim) => (aim.over === 'well' ? {} : null),
+    close = (m, aim, well) => (m.self.hands.length ? { acts: drop(m), aim: { ...aim, over: well ? 'well' : 'no' } } : well ? {} : null);
   // 벌인 일의 길이 막혔다. 한동안 거기로는 나서지 않는다
   const lost = (m, p) => (m.fails.push({ do: 'way', p: p ?? m.self.p, t: m.t, sour: 3600 }), null);
-  return { BOTHER, fills, look, close, lost, flows, vol, fist, inside, home, crew, crave, sum, zeal, walk, drop, held, inHand, pail, near, from, bring, at, put, press };
+  return { BOTHER, fills, look, over, close, lost, flows, vol, fist, inside, home, crew, crave, sum, zeal, walk, drop, held, inHand, pail, near, from, bring, at, put, press };
 };

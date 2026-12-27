@@ -103,9 +103,9 @@ export const make = (C, M, W, X) => {
     return V.find((o) => has(o).some((c) => c.like === like)) ?? V.find((o) => !has(o).length && !C.first.some((h) => h.p && C.can(h.kind, 'fire') && Math.abs(h.p[0] - o.p[0]) < 0.4 && Math.abs(h.p[2] - o.p[2]) < 0.4)) ?? null;
   };
   const next = (m, a0, did) => {
-    if (a0.over) return null;
+    if (a0.over) return H.over(a0);
     const aim = { ...a0 },
-      x = { stock: ((S) => () => (S ??= X.stock(m)))(null) };
+      x = { stock: () => X.stock(m) };
     for (const d of did) if (d.no && !d.cut) aim.miss++;
     if (aim.miss > MISS || m.t - aim.t > 28800) return aim.do === 'reap' ? null : H.close(m, aim);
     const go = (acts) => (acts?.length ? { acts, aim } : H.lost(m, aim.p)),
@@ -135,7 +135,7 @@ export const make = (C, M, W, X) => {
         const P = W.off(m, 8, (a, b, c) => !Object.values(m.field).some((o) => spread(o.p, [a, b, c]) < 1));
         return go([...(P ? X.go(m, P) : []), ...H.drop(m)]);
       }
-      return null;
+      return {};
     }
     if (aim.do === 'give') {
       const F = Object.values(m.field).filter((o) => o[aim.need] && !(o['did ' + aim.need] > m.t - 43200) && spread(o.p, aim.p) < ROUND * ROUND);
@@ -145,12 +145,12 @@ export const make = (C, M, W, X) => {
           if (o) m.field[at(o.p)] = { ...o, ['did ' + aim.need]: m.t };
         }
       const L = F.filter((o) => !(m.field[at(o.p)]['did ' + aim.need] > m.t - 43200)).sort((a, b) => gap(m.self.p, a.p) - gap(m.self.p, b.p));
-      if (!L.length) return H.close(m, aim);
+      if (!L.length) return H.close(m, aim, 1);
       const j = H.inHand(m, aim.like),
         has = j >= 0 ? m.self.hands[j].in.find((c) => c.like === aim.like).n : 0;
       /* 한 그릇 떠 와서 포기마다 나눠 준다 */ if (has >= aim.kg * 0.6) {
         const P = H.walk(m, L[0].p);
-        return go(P && [...P, { act: { do: 'join', how: 'lay', what: { hand: j, like: aim.like }, to: { p: L[0].p }, n: aim.kg } }]);
+        return go(P && [...P, { act: { do: 'join', how: 'lay', what: { hand: j, in: aim.like }, to: { p: L[0].p }, n: aim.kg } }]);
       }
       return go(H.bring(m, x, aim.like, Math.min(8, aim.kg * L.length), { p: L[0].p }));
     }
@@ -161,7 +161,7 @@ export const make = (C, M, W, X) => {
       for (const d of did) if (d.do === 'force' && !d.no) aim.worked = 1;
       if (!T) {
         /* 떨어진 것을 나르는 것은 갈무리의 일이다 */ m.craft = { ...m.craft, [aim.w]: { ...k, n: k.n + (aim.worked ? 1 : 0) } };
-        return null;
+        return {};
       }
       const A = arm(m, x, k, aim.p);
       if (!A) return null;
@@ -175,9 +175,9 @@ export const make = (C, M, W, X) => {
     // 거둬 오기
     if (H.flows(aim.like)) {
       const b = bin(m, x, aim.like);
-      if (!b || aim.laid) return H.close(m, aim);
+      if (!b || aim.laid) return H.close(m, aim, aim.laid);
       if (did.some((d) => d.how === 'lay' && !d.no && d.act.to.in?.p)) aim.laid = 1;
-      if (aim.laid) return H.close(m, aim);
+      if (aim.laid) return H.close(m, aim, 1);
       return go(H.bring(m, x, aim.like, aim.n, { in: { p: b.p, like: b.like } }, { ok: (s) => !H.inside(m, s.p) }));
     }
     const i = H.held(m, aim.like),
@@ -191,7 +191,7 @@ export const make = (C, M, W, X) => {
       aim.home = 1;
       return go(H.put(m, i, C.can(aim.like, 'burn') || !(H.fills(m, aim.like) > 0) ? m.house.heap : m.house.larder));
     }
-    return null;
+    /* 갖다 두었으면 다 한 것이고, 하나도 못 땄으면 헛걸음이다 */ return aim.home ? {} : null;
   };
   return {
     born: (m) => {

@@ -1,12 +1,14 @@
 import { spin } from '../0-kernel/shape.js';
 // 떨어짐. 놓인 것 밑에 아무것도 없으면 내려가기 시작하고, 닿는 초에 그 면에 놓인다. 까닭은 묻지 않는다
-export const needs = { read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'from.borne', 'from.gap', 'from.base', 'from.tied'], submit: ['things.move', 'news.put'], on: ['things.place', 'joins', 'ground'] };
+export const needs = { read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.float'], submit: ['things.move', 'news.put'], on: ['things.place', 'joins', 'ground'] };
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   const drop = (o, t) => {
     const w = things.at(o.k, t),
       p = w.p,
-      /* 모양의 어디든 먼저 닿는 데까지 */ h = from.gap(o.k, things.boxes(o.k, t));
+      /* 물에 뜨는 것은 물낯까지만 내려간다 */ y = from.float.at(o.k, p),
+      /* 모양의 어디든 먼저 닿는 데까지 */ gap = from.gap(o.k, things.boxes(o.k, t)),
+      h = y === null ? gap : Math.min(gap ?? Infinity, p[1] - y);
     if (h === null || h < 0.03) return null;
     const sec = Math.sqrt((2 * h) / 9.8);
     return [['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - h, p[2]]], from: t, v: h / sec, end: t + Math.max(1, Math.ceil(sec)), q: w.q, falls: 1 }]];

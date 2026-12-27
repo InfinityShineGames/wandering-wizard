@@ -1,5 +1,5 @@
 // 먹은 것의 남는 몫이 몸속에서 똥이 된다. 몸이 그것을 놓으면 밑에 있는 그릇이나 땅에 떨어진다
-export const needs = { read: ['things.of', 'things.gut', 'things.at', 'things.near', 'things.form', 'things.room', 'things.bulk', 'things.still', 'bodies.of', 'bodies.all', 'time.now'], submit: ['things.lose', 'things.gain', 'things.move', 'bodies.need'] };
+export const needs = { read: ['things.of', 'things.gut', 'things.at', 'things.near', 'things.form', 'things.kg', 'things.room', 'things.bulk', 'things.still', 'bodies.of', 'bodies.all', 'time.now'], submit: ['things.lose', 'things.gain', 'things.move', 'bodies.need'] };
 // 먹은 것 1kg에서 남는 몫. 하루 1.5kg을 먹고 0.25kg을 눈다. 오줌과 땀과 숨은 「몸이 씀」이다 · 삭는 빠르기 kg/분(live.js 와 같은 값) · 세는 간격(초)
 const LEFT = 0.17,
   GONE = 0.0042,
@@ -18,7 +18,7 @@ export const make = (read, submit, truth, known) => {
         if (!b.alive) continue;
         for (const o of things.gut(b.k)) {
           if (!truth.kinds[o.kind]?.eat?.kcal) continue;
-          const each = things.form(o.k).flows ? 1 : things.form(o.k).kg,
+          const each = things.kg(o.k) / o.n,
             n = Math.min(o.n, (GONE * LEFT * (EACH / 60)) / each);
           submit([['things.lose', o.k, n, o.at], ['things.gain', { kind: dung, n: n * each, s: {} }, { gut: b.k }]], b.k);
         }

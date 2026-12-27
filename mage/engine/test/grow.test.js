@@ -38,18 +38,23 @@ test('잡풀이 나면 덜 자란다. 뽑으면 도로 자란다. 거름을 주�
 test('가물면 덜 자라고, 물을 부으면 흙이 젖는다. 오래 잠기면 시든다', () => {
   const L = yam({ dry: { days: 5, times: 0.6 } }),
     a = days('sky', { ...L, plants: L.plants.map((o) => ({ ...o, kind: '채소 포기' })), grow: L.grow.map((g) => ({ ...g, kind: '채소' })) }, 9),
-    b = days('sky', { ...L, plants: L.plants.map((o) => ({ ...o, kind: '채소 포기' })), grow: L.grow.map((g) => ({ ...g, kind: '채소' })) }, 9, (w) => w.own.sky.do.turn({ rain: 3 }));
+    b = days('sky', { ...L, sky: '비', mm: 1, plants: L.plants.map((o) => ({ ...o, kind: '채소 포기' })), grow: L.grow.map((g) => ({ ...g, kind: '채소' })) }, 9);
   ok.ok(b.many('채소') > a.many('채소') * 1.15, `${a.many('채소')} ${b.many('채소')}`);
   const w = live(yard('brook', yam()), { plans: {} });
   w.run(5 * DAY);
   const G = () => w.own.growth.read.all()[0],
-    dry = G().moist;
+    moist = () => w.own.ground.read.moist(0, 0),
+    dry = moist();
   w.own.ground.do.pour(w.own.ground.read.cellOf(0, 0), 3);
   w.run(3600);
-  ok.ok(dry < 0.35 && G().moist > 0.9);
-  w.own.ground.do.pour(w.own.ground.read.cellOf(0, 0), 60);
-  w.run(2 * DAY);
-  ok.equal(G().live, 0);
+  ok.ok(dry < 0.05 && moist() > 0.15, `${dry} ${moist()}`);
+  /* 웅덩이에 물이 차면 이틀이면 죽고, 물이 없으면 산다 */ const sunk = (kg) => {
+    const w = live(yard('brook', { ...yam(), dips: [[0, 0, 40]] }), { plans: {} });
+    if (kg) w.own.ground.do.pour(w.own.ground.read.cellOf(0, 0), kg);
+    w.run(2 * DAY);
+    return w.own.growth.read.all()[0].live;
+  };
+  ok.deepEqual([sunk(80), sunk(0)], [0, 1]);
 });
 const wheat = (grown) => ({ plants: [{ kind: '밀 포기', p: [0, 0, 0], bears: ['밀'], t: { grown, sown: 1 } }], grow: [{ kind: '밀', plants: [0], grown: 0.066, gives: { 밀: 18, 밀짚: 18 }, wears: 0.3, poor: { least: 0.68, slope: 1.08 }, dry: { times: 0.7, worst: 0.25 } }] });
 const cut = (tool, like) => ({ act: { do: 'force', with: tool === null ? null : { hand: 0 }, on: { p: [0, 0, 0], like }, dir: [0, 0, 1], size: 1 }, for: 14400 }),
@@ -79,14 +84,13 @@ test('다 여문 밀은 손으로 집히지 않고, 낫으로 베면 떨어진�
   }
 });
 test('센 바람에 나무의 열매가 떨어지고, 풀에 달린 것은 그대로다', () => {
-  const run = (wind) => {
-    const w = live(yard('brook', { first: [{ kind: '열매나무', at: { p: [0, 0, 0] } }, { kind: '산열매', n: 40, at: { twig: 0, p: [0.8, 1.6, 0] } }], plants: [{ kind: '열매나무', p: [0, 0, 0], of: 0, bears: ['산열매'] }] }), { plans: {} });
-    w.own.sky.do.turn({ wind });
+  const run = (gale) => {
+    const w = live(yard('brook', { sky: '바람', gale, first: [{ kind: '열매나무', at: { p: [0, 0, 0] } }, { kind: '산열매', n: 40, at: { twig: 0, p: [0.8, 1.6, 0] } }], plants: [{ kind: '열매나무', p: [0, 0, 0], of: 0, bears: ['산열매'] }] }), { plans: {} });
     w.run(7200);
     return w.all('산열매').reduce((n, o) => (o.at.twig === undefined ? n + o.n : n), 0);
   };
-  ok.equal(run(5), 0);
-  ok.ok(run(25) > 5);
+  ok.equal(run(0.5), 0);
+  ok.ok(run(2.5) > 5);
 });
 test('먹은 것의 얼마가 몸속에서 남고, 뒷간에 앉아 놓으면 밑의 통에 떨어진다. 한데면 땅에', () => {
   const run = (out) => {
@@ -109,7 +113,7 @@ test('물을 끼얹으면 때가 씻기고 몸이 젖는다. 물이 없으면 �
     w.run(30);
     near(w.kg(), kg);
     const b = w.own.bodies.read.all()[0];
-    return [b.g.dirt < 5, (w.T.of(b.k).s.wet ?? 0) > 0.05];
+    return [b.g.dirt < 10, (w.T.of(b.k).s.wet ?? 0) > 0.05];
   };
   ok.deepEqual(run(1), [true, true]);
   ok.deepEqual(run(0), [false, false]);

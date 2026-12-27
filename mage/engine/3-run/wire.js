@@ -23,6 +23,12 @@ import { make as seeOf } from '../1-world/2-from/see.js';
 import { make as mufflesOf } from '../1-world/2-from/muffles.js';
 // 힘과 이어짐:
 // 물과 불:
+import { make as fire } from '../1-world/1-own/fire.js';
+import { make as rainOf } from '../1-world/2-from/rain.js';
+import { make as banksOf } from '../1-world/2-from/banks.js';
+import { make as breezeOf } from '../1-world/2-from/breeze.js';
+import { make as burnOf } from '../1-world/2-from/burn.js';
+import { make as floatOf } from '../1-world/2-from/float.js';
 // 만들기와 자람:
 import { make as growth } from '../1-world/1-own/growth.js';
 import { make as turnsOf } from '../1-world/2-from/turns.js';
@@ -36,7 +42,6 @@ const pick = (from, names, who) => {
   }
   return o;
 };
-const DARK = Object.freeze([]);
 export const wire = (land, { seed, strict }) => {
   const own = {
       time: time({ seed }),
@@ -51,6 +56,7 @@ export const wire = (land, { seed, strict }) => {
       // 말과 사이:
       // 힘과 이어짐:
       // 물과 불:
+      fire: fire(),
       // 만들기와 자람:
       growth: growth(),
       // 병과 짐승:
@@ -58,12 +64,17 @@ export const wire = (land, { seed, strict }) => {
     { truth, known } = land,
     T = own.things.read,
     S = solid({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, known });
-  S.watch(() => [own.ground.rev('wall') + own.ground.rev('floor'), own.joins.rev()]);
+  S.watch(() => [own.ground.rev('floor'), own.joins.rev()]);
   const covers = coversOf(S),
     { rests, on, base, borne, gap } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
     { find, can, pool } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
+    rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
+    banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
+    breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read }),
+    burn = burnOf({ things: T, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, sky: own.sky.read, breeze, known, truth }),
+    float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
-    see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불이 있으면 그 빛 [{ p, W }]. 바뀔 때만 새 목록을 준다 */ fires: () => own.fire?.read.lights() ?? DARK }),
+    see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
     // 이 몸이 그 자세가 되면 차지할 모양
     up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, T.dry(k), truth.mats[known.kinds[T.of(k).kind].mat].dens),
     // 그것에 함께 손을 대고 있는 다른 이의 수
@@ -96,6 +107,11 @@ export const wire = (land, { seed, strict }) => {
       muffles: mufflesOf({ things: T, blocks: S.blocks }),
       // 힘과 이어짐:
       // 물과 불:
+      rain,
+      banks,
+      breeze,
+      burn,
+      float,
       // 만들기와 자람:
       turns: turnsOf({ things: T, bodies: own.bodies.read, truth, known }),
       // 병과 짐승:

@@ -1,25 +1,111 @@
-// 땅. 처음 높이에서 달라진 만큼과 칸마다의 물. 처음 높이는 자료에 있고 여기에는 달라진 것만 있다
+// 땅. 처음 높이에서 달라진 만큼과 칸마다의 물과 흙에 밴 물. 처음 높이는 자료에 있고 여기에는 달라진 것만 있다
+// 물은 하늘에서 온 것도 동이에서 쏟은 것도 같은 물이다. 도랑도 웅덩이도 모른다
 import { WADE } from '../../0-kernel/grid.js';
-// ground { N 한 줄의 칸, C 한 칸(m), y 칸 가운데의 높이(cm), water 칸마다의 물 깊이(cm), soil 흙의 이름, path 길 지도 }
-export const make = ({ known: { ground: land } }) => {
+import { order, spread, levels, speed } from '../../0-kernel/water.js';
+// 깊이가 이만큼 달라졌으면 물이 불거나 준 것이다(m) · 벽에 막힌 데와 트인 데가 넘친 물로 한 분에 차오르는 만큼(m) · 더 흐를 것이 없다고 보는 양(칸마다의 깊이의 합, m) · 한 분에 가장 많이 퍼뜨리는 수. 옛 엔진의 값
+const SEEM = 0.03,
+  INTO = 0.012,
+  OVER = 0.1,
+  STILL = 0.6,
+  RUNS = 16,
+  /* 깊은 데로 빠지는 물은 스미는 빠르기의 이만한 몫. 옛 엔진의 풀밭 값 */ DEEP = 1 / 18,
+  /* 한 분에 마르는 두께(m): 그늘 · 볕. 옛 엔진의 값 */ DRY = 1e-6,
+  SUN = 4e-6;
+// ground { N 한 줄의 칸, C 한 칸(m), y 칸 가운데의 높이(cm), water 칸마다의 물 깊이(cm), wet 물의 이름, waters 물마다, rain 하늘에서 오는 물, soil 흙의 이름, path 길 지도 }
+export const make = ({ known: { ground: land }, truth = {} }) => {
   const { N, C } = land,
+    NN = N * N,
+    KG = C * C * 1000 /* 물 1m 깊이의 무게 */,
     half = (N * C) / 2,
-    D = new Float64Array(N * N) /* 파이고 쌓인 만큼 */,
-    W = new Float64Array(N * N) /* 물의 깊이 */,
-    R = { wall: 0, floor: 0 };
-  let touched = new Set();
+    T = truth.ground ?? {},
+    why = truth.why ?? {},
+    D = new Float64Array(NN) /* 파이고 쌓인 만큼 */,
+    W = new Float64Array(NN) /* 물의 깊이 */,
+    G = new Float64Array(NN) /* 흙에 밴 물(m) */,
+    W0 = new Float64Array(NN),
+    IN = new Float64Array(NN) /* 한 분에 스미는 만큼(m) */,
+    HOLD = new Float64Array(NN),
+    F = new Float64Array(NN),
+    /* 0 땅 · 1 흐르는 물길 · 2 땅의 끝과 섬 밖 */ KIND = new Uint8Array(NN),
+    R = { wall: 0, floor: 0 },
+    /* 디딜 면이나 물이 막는 데가 바뀐 칸을 난 차례로. 저장하지 않는다 */ LOG = { from: 0, L: [] };
+  for (let c = 0; c < NN; c++) {
+    const s = T.soils?.[land.soil[c]];
+    if (land.water) W0[c] = Math.max(0, land.water[c] / 100);
+    if (land.y[c] <= -9999) KIND[c] = 2;
+    if (!s) continue;
+    IN[c] = s.in / 60000;
+    HOLD[c] = s.hold / 1000;
+    F[c] = s.film / 1000;
+  }
+  // 이름난 물마다: 흘러 지나가는 물(flows)과 솟는 물(springs)
+  const BODY = (land.waters ?? []).map((w) => {
+      const cells = w.runs.flatMap(([a, n]) => Array.from({ length: n }, (_, i) => a + i));
+      if (w.flows) for (const c of cells) KIND[c] = 1;
+      return { ...w, cells, day: (truth.grow ?? []).find((g) => g.water && g.kind === w.kind)?.day ?? 0 };
+    }),
+    river = BODY.find((w) => w.flows && T.stream) ?? null;
+  for (let i = 0; i < N; i++) for (const c of [i, NN - N + i, i * N, i * N + N - 1]) if (!KIND[c]) KIND[c] = 2;
   const cellOf = (x, z) => {
       const i = Math.floor((x + half) / C),
         j = Math.floor((z + half) / C);
       return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i;
     },
     base = (c) => land.y[c] / 100 + D[c];
+  // 물길을 가로지르는 줄. 흐르는 쪽이 z 면 줄이 x 로 놓인다
+  const across = river
+      ? ((d) => {
+          const along = Math.abs(d[2]) >= Math.abs(d[0]) ? 1 : 0,
+            down = (along ? d[2] : d[0]) >= 0,
+            at = (i, k) => {
+              const n = down ? i : N - 1 - i;
+              return along ? n * N + k : k * N + n;
+            },
+            On = new Set(river.cells);
+          return Array.from({ length: N }, (_, i) => {
+            const K = Array.from({ length: N }, (_, k) => k).filter((k) => On.has(at(i, k)));
+            return K.length ? { cell: (k) => at(i, k), a: K[0], b: K.at(-1), dir: along ? [0, down ? 1 : -1] : [down ? 1 : -1, 0] } : null;
+          }).filter(Boolean);
+        })(river.flows)
+      : [],
+    row = new Map(across.flatMap((r, i) => Array.from({ length: N }, (_, k) => [r.cell(k), i])));
+  const solve = (q, y) => levels(across.map((r) => ({ y: Array.from({ length: N }, (_, k) => y(r.cell(k))), a: r.a, b: r.b })), { q, C, slope: T.stream.slope, rough: T.stream.rough, plain: T.stream.plain });
+  /* 처음 땅의 물낯이 정본이다. 셈한 물낯은 처음 것과의 차이만 쓴다 */ const H0 = river ? solve(Math.round(T.stream.q * 12) / 12, (c) => land.y[c] / 100) : null;
+  let UP = [] /* 산과 비탈에 내려 아직 오는 중인 물(m³) */,
+    Q = 0,
+    LV = null /* 줄마다의 물낯. 흐르는 양과 바닥에서 나오는 값 */,
+    sig = null,
+    O = null,
+    Z = null;
+  const flow = () => {
+    const s = river ? Math.round(Q * 12) + '|' + bed : '';
+    if (LV && s === sig) return LV;
+    sig = s;
+    LV = river ? solve(Math.round(Q * 12) / 12, base).map((o, i) => ({ ...o, h: Math.round((river.top / 100 + o.h - H0[i].h) * 1e4) / 1e4 })) : [];
+    return LV;
+  };
+  let bed = 0 /* 바닥이 바뀐 횟수 */;
   const fill = () => {
     D.fill(0);
-    W.fill(0);
-    if (land.water) for (let c = 0; c < N * N; c++) W[c] = Math.max(0, land.water[c] / 100);
+    W.set(W0);
+    for (let c = 0; c < NN; c++) G[c] = KIND[c] ? 0 : HOLD[c] * (T.damp ?? 0);
+    UP = [0, ...(T.draws ?? []).map(() => 0)];
+    Q = T.stream?.q ?? 0;
+    LV = O = Z = null;
+    bed++;
   };
   fill();
+  const lay = () => {
+    Z ??= Float64Array.from({ length: NN }, (_, c) => base(c));
+    O ??= order(Z);
+  };
+  const log = (c) => {
+    LOG.L.push(c);
+    if (LOG.L.length > 8192) {
+      LOG.L.splice(0, 4096);
+      LOG.from += 4096;
+    }
+  };
   const read = {
     N,
     C,
@@ -43,57 +129,247 @@ export const make = ({ known: { ground: land } }) => {
       const c = cellOf(x, z);
       return c < 0 ? 0 : W[c];
     },
+    // 칸 하나: 바닥의 높이 · 물의 깊이 · 흙이 젖은 만큼(0 ~ 1)
+    low: base,
+    depth: (c) => W[c],
+    damp: (c) => (HOLD[c] ? G[c] / HOLD[c] : 0),
+    // 여기 뿌리가 마실 물기 0 ~ 1. 흙은 가득의 3분의 1까지만 붙들고 나머지는 깊은 데로 빠지므로, 붙들 만큼 다 붙든 것이 1이다. 물이 고인 데도 1
+    moist: (x, z) => {
+      const c = cellOf(x, z);
+      return c < 0 ? 0 : KIND[c] || W[c] > F[c] ? 1 : HOLD[c] ? Math.min(1, (G[c] * 3) / HOLD[c]) : 0;
+    },
+    // 흙에 붙어 흐르지 않는 막보다 두꺼운 물이 있나
+    runny: (c) => c >= 0 && W[c] > F[c],
+    // 물낯의 높이(m). 물이 없으면 null
+    level: (x, z) => {
+      const c = cellOf(x, z);
+      return c < 0 || W[c] <= 0 ? null : base(c) + W[c];
+    },
+    // 여기 물이 흘러가는 쪽과 빠르기(m/s) [x, z]. 고인 물은 0
+    run: (x, z) => {
+      const c = cellOf(x, z);
+      if (c < 0 || W[c] < 0.02) return [0, 0];
+      const i = row.get(c);
+      if (i !== undefined && river) {
+        const L = flow()[i],
+          r = across[i],
+          at = r.dir[0] ? Math.floor(c / N) : c % N,
+          v = at >= L.l && at <= L.r ? speed(W[c], L.s, at < r.a || at > r.b ? T.stream.plain : T.stream.rough) : 0;
+        return [r.dir[0] * v, r.dir[1] * v];
+      }
+      /* 흐르는 수치가 없는 강은 느리게 흐른다. 잠정 */ const w = KIND[c] === 1 ? BODY.find((b) => b.cells.includes(c)) : null;
+      return w ? [w.flows[0] * 0.4, w.flows[2] * 0.4] : [0, 0];
+    },
     // 그 칸의 물이 무슨 물이고 몇 kg인가
-    pool: (c) => (W[c] > 0 ? { kind: land.wet?.[c] ?? land.rain, kg: W[c] * C * C * 1000, top: base(c) + W[c] } : null),
+    pool: (c) => (W[c] > 0 ? { kind: land.wet?.[c] ?? land.rain, kg: W[c] * KG, top: base(c) + W[c] } : null),
     soil: (x, z) => {
       const c = cellOf(x, z);
       return c < 0 ? null : land.soil[c];
     },
-    // 처음과 달라진 칸들
-    cells: () => [...touched].sort((a, b) => a - b),
+    // 지금 처음과 눈에 띄게 다른 칸들: 높이나 물
+    differs: () => {
+      const L = [];
+      for (let c = 0; c < NN; c++) if (Math.abs(D[c]) > SEEM || Math.abs(W[c] - W0[c]) > (W0[c] ? 0.1 : SEEM)) L.push(c);
+      return L;
+    },
     dug: (c) => D[c],
+    // 개울에 흐르는 양(m³/s)
+    flows: () => Q,
     total: () => {
       let n = 0;
-      for (let c = 0; c < N * N; c++) n += W[c];
-      return n * C * C * 1000;
+      for (let c = 0; c < NN; c++) n += W[c] + G[c];
+      return n * KG;
     },
+    since: (i) => (i < LOG.from ? null : { cells: LOG.L.slice(i - LOG.from), to: LOG.from + LOG.L.length }),
+    end: () => LOG.from + LOG.L.length,
   };
-  const mark = (c) => {
-    touched.add(c);
-    R.floor++;
-    R.wall++;
+  /* 건널 수 있는 깊이를 넘나든 때만 길이 달라진다 */ const wade = (c, was) => {
+    if (was > WADE !== W[c] > WADE) {
+      R.wall++;
+      log(c);
+    }
   };
   return {
     read,
     can: {
-      dig: (c) => c >= 0 && c < N * N,
+      dig: (c) => c >= 0 && c < NN,
       // L 이 0보다 작으면 떠내는 것
-      pour: (c, L) => c >= 0 && c < N * N && W[c] * C * C * 1000 + L >= -1e-6,
+      pour: (c, L) => c >= 0 && c < NN && W[c] * KG + L >= -1e-6,
+      bake: (c) => c >= 0 && c < NN,
     },
     do: {
       dig: (c, m) => {
         D[c] += m;
-        mark(c);
+        R.floor++;
+        bed++;
+        LV = O = Z = null;
+        log(c);
       },
       pour: (c, L) => {
         const was = W[c];
-        W[c] = Math.max(0, was + L / (C * C * 1000));
-        touched.add(c);
-        /* 건널 수 있는 깊이를 넘나든 때만 길이 달라진다 */ if (was > WADE !== W[c] > WADE) R.wall++;
+        W[c] = Math.max(0, was + L / KG);
+        wade(c, was);
+      },
+      // 열이 고인 물과 흙을 말린다(kg)
+      bake: (c, L) => {
+        const a = Math.min(W[c], L / KG),
+          b = Math.min(G[c], L / KG - a),
+          was = W[c];
+        W[c] -= a;
+        G[c] -= b;
+        wade(c, was);
+        return { [why.air]: -(a + b) * KG };
+      },
+      // 물이 한 분을 산다. mm 한 시간에 내리는 비 · to 덮인 칸에 내린 비가 떨어지는 칸(-1 그대로) · drip part 그 가운데 새어 떨어지는 칸과 몫 · caught 그릇이 받아 간 비 [[칸, kg]] · E S 벽이 가른 데 · sun 볕(0 ~ 1). 바깥과 드나든 것을 까닭마다 돌려준다
+      flow: ({ mm = 0, to, drip, part, caught = [], E, S, sun = 0 } = {}) => {
+        const n = { rain: 0, come: 0, gone: 0, deep: 0, air: 0 },
+          was = Float64Array.from(W),
+          r = mm / 60000;
+        if (r)
+          for (let c = 0; c < NN; c++) {
+            const t = to ? to[c] : -1;
+            n.rain += r;
+            if (t < 0) W[c] += r;
+            else {
+              W[t] += r * (1 - part[c]);
+              if (part[c]) W[drip[c]] += r * part[c];
+            }
+          }
+        for (const [c, kg] of caught) {
+          const m = Math.min(W[c], kg / KG);
+          W[c] -= m;
+          n.rain -= m;
+        }
+        // 산과 비탈에 내린 비가 늦게 내려온다
+        const S0 = T.stream;
+        if (river) {
+          if (mm > S0.keep) UP[0] += ((mm - S0.keep) / 60000) * S0.m2;
+          const m = UP[0] * S0.lag;
+          UP[0] = UP[0] - m < 1 ? 0 : UP[0] - m;
+          Q = S0.q + m / 60;
+        }
+        (T.draws ?? []).forEach((d, i) => {
+          if (mm > d.keep) UP[i + 1] += ((mm - d.keep) / 60000) * d.m2;
+          const m = UP[i + 1] * d.lag;
+          if (m < 0.002) return void (UP[i + 1] = 0);
+          UP[i + 1] -= m;
+          const c = cellOf(...d.at);
+          W[c] += m / 2 / (C * C);
+          W[c - 1] += m / 2 / (C * C);
+          n.come += m / (C * C);
+        });
+        // 솟는 물은 제 물낯까지 찬다
+        for (const b of BODY)
+          if (b.springs) {
+            const top = b.top / 100;
+            let left = b.day / 1440 / KG;
+            for (const c of b.cells) {
+              const m = Math.min(left / b.cells.length, Math.max(0, top - base(c) - W[c]));
+              W[c] += m;
+              n.come += m;
+            }
+          }
+        // 물길은 제 물낯까지. 둑을 넘으면 둑 밖으로 차오른다
+        const level = (c, h, most) => {
+          const m = Math.min(most, h - base(c)) - W[c];
+          if (m > 0) n.come += m;
+          else n.gone -= m;
+          W[c] += m;
+        };
+        if (river)
+          flow().forEach((L, i) => {
+            const A = across[i],
+              wall = (k, d) => {
+                const c = A.cell(k),
+                  e = A.cell(k + d);
+                return A.dir[0] ? S?.[Math.min(c, e)] : E?.[Math.min(c, e)];
+              };
+            for (let k = A.a; k <= A.b; k++) level(A.cell(k), Math.max(L.h, base(A.cell(k))), Infinity);
+            for (const [k0, end, d] of [
+              [A.a, L.l, -1],
+              [A.b, L.r, 1],
+            ]) {
+              let most = OVER;
+              for (let k = k0; k !== end && (end - k) * d > 0; k += d) {
+                if (wall(k, d)) most = INTO;
+                const c = A.cell(k + d);
+                if (KIND[c] === 2) break;
+                if (L.h > base(c) + W[c]) level(c, L.h, W[c] + most);
+              }
+            }
+          });
+        for (const b of BODY) if (b.flows && b !== river) for (const c of b.cells) level(c, Math.max(b.top / 100, base(c)), Infinity);
+        // 스민다
+        let any = 0;
+        for (let c = 0; c < NN; c++) {
+          if (!W[c] || KIND[c] === 1) continue;
+          const s = Math.max(0, Math.min(IN[c], W[c], HOLD[c] - G[c]));
+          W[c] -= s;
+          G[c] += s;
+          if (W[c] > F[c]) any = 1;
+        }
+        // 흐른다
+        if (any) {
+          lay();
+          for (let i = 0; i < RUNS; i++) if (spread({ N, O, Z, W, F, STAY: KIND, E, S }) < STILL) break;
+        }
+        // 땅의 끝에 닿은 물은 떠난다. 깊은 데로 빠지고 마른다
+        const a = DRY + SUN * sun;
+        for (let c = 0; c < NN; c++) {
+          if (KIND[c] === 1) continue;
+          if (KIND[c] === 2) {
+            n.gone += W[c];
+            W[c] = 0;
+            continue;
+          }
+          if (G[c] * 3 > HOLD[c]) {
+            const m = Math.min(G[c], IN[c] * DEEP);
+            G[c] -= m;
+            n.deep += m;
+          }
+          const m = Math.min(W[c] || G[c], a);
+          if (W[c]) W[c] -= m;
+          else G[c] -= m;
+          n.air += m;
+        }
+        for (let c = 0; c < NN; c++) if (W[c] !== was[c]) wade(c, was[c]);
+        return { [why.rain]: n.rain * KG, [why.come]: n.come * KG, [why.gone]: -n.gone * KG, [why.deep]: -n.deep * KG, [why.air]: -n.air * KG };
       },
     },
     rev: (w) => R[w],
-    save: () => read.cells().map((c) => [c, D[c], W[c]]),
-    load: (L) => {
+    // 같은 값이 이어진 만큼을 한 줄로 [값, 칸의 수]. 달라진 데가 없으면 비어 있다
+    save: () => {
+      const run = (A) => {
+        const L = [];
+        for (let i = 0; i < NN; ) {
+          let j = i + 1;
+          while (j < NN && A[j] === A[i]) j++;
+          L.push(j - i > 1 ? [A[i], j - i] : A[i]);
+          i = j;
+        }
+        return L;
+      };
+      return { up: UP, q: Q, dug: run(D), water: run(W), damp: run(G) };
+    },
+    load: (o) => {
+      const put = (A, L) => {
+        let i = 0;
+        for (const v of L) {
+          const [x, n] = Array.isArray(v) ? v : [v, 1];
+          A.fill(x, i, i + n);
+          i += n;
+        }
+      };
       fill();
-      touched = new Set();
-      for (const [c, d, w] of L) {
-        D[c] = d;
-        W[c] = w;
-        touched.add(c);
-      }
+      UP = [...o.up];
+      Q = o.q;
+      put(D, o.dug);
+      put(W, o.water);
+      put(G, o.damp);
       R.wall++;
       R.floor++;
+      LOG.from += LOG.L.length + 1;
+      LOG.L = [];
     },
   };
 };
