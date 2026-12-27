@@ -57,6 +57,12 @@ export function order(me, g, c, H) {
             : null;
 }
 // ---- 손에 닿는 것들
+// 지금 쥔 것 가운데 땅에 가장 잘 드는 것
+const blade = (me, H) => {
+  let b = null;
+  for (const x in me.hand) if (H.held(me, x) >= 1 && digs(x) > 0 && (!b || digs(x) > digs(b))) b = x;
+  return b;
+};
 function eyes(me, g, c, H) {
   const base = HOMES[me.home] && !barred(me, me.home) ? me.home : null,
     memo = new Map();
@@ -131,11 +137,7 @@ function eyes(me, g, c, H) {
         act: () => ({ ...steps(me.at === base ? [] : go(base), take(b, 1, base)), x: b }),
       };
     },
-    blade: () => {
-      let b = null;
-      for (const x in me.hand) if (H.held(me, x) >= 1 && digs(x) > 0 && (!b || digs(x) > digs(b))) b = x;
-      return b;
-    },
+    blade: () => blade(me, H),
     // 혼자 못 드는 것이 들려 있다: 다른 사람도 저마다 그것을 쥐어야 한다
     lifted: (x, ref, site) => {
       const L = () => me.grip;
@@ -466,12 +468,7 @@ export function joining(me, c, add, H) {
     if (!a || q.id === me.id || q.sleep || q.hands.length >= 2 || me.grip) continue;
     const v =
       (H.rel(q.id).like / 100) * 9 + me.t.인정 * 6 + (H.kin(q.id) ? 3 : 0) + (H.rel(q.id).kind ?? 0) * 2 - 0.09 * q.left * (1 + me.g.피로 / 60) - 1.5;
-    if (a.a === '힘' && a.on?.xz) add('정', v, [{ a: '힘', with: E2(me, H), on: a.on, dir: a.dir, size: 1, til: a.til, k: a.k }], { whom: q.id });
+    if (a.a === '힘' && a.on?.xz) add('정', v, [{ a: '힘', with: blade(me, H), on: a.on, dir: a.dir, size: 1, til: a.til, k: a.k }], { whom: q.id });
     else if (a.on?.q && q.left > 8) add('정', v, [{ a: '잇기', how: '쥠', x: a.on.q.x, n: 1, from: a.on }], { whom: q.id });
   }
 }
-const E2 = (me, H) => {
-  let b = null;
-  for (const x in me.hand) if (H.held(me, x) >= 1 && digs(x) > 0 && (!b || digs(x) > digs(b))) b = x;
-  return b;
-};

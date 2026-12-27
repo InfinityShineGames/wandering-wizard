@@ -37,7 +37,7 @@ const KIDS = PEOPLE.map((p, i) => (p && p.age < 17 ? i : 0)).filter(Boolean),
 export const press = (v) => (v <= 18 ? 0 : sq((v - 18) / 82) * 100);
 export const kg = (hand) => {
     let w = 0;
-    for (const x in hand) for (const l of hand[x]) w += l.n * X[x].w;
+    for (const x in hand) for (const l of hand[x]) w += l.n * X[x].w + (l.fill ?? 0); // 그릇에 뜬 물까지
     return w;
   },
   n0 = (lots) => {

@@ -1,18 +1,17 @@
 // 몸이 하는 것이 세계에서 무엇이 되나: 땅 · 조각 · 물 · 몸에 대한 잇기, 끊기, 힘 주기, 기울이기, 말하기
 // 무엇이 되는지는 닿은 것이 정한다. 땅에 힘을 주면 흙이 떨어져 나와 힘이 향한 쪽에 쌓이고, 박은 것에 주면 들어가고, 걸친 것을 떠받치면 거기 얹힌 것이 따라 기운다
 // 얼마나 했는지는 하는 사람에게 적지 않는다. 판 깊이, 박힌 깊이, 감긴 끈, 쌓인 높이가 곧 그것이다. 다른 사람이 이어 해도, 누가 도로 풀어도 거기서부터다
-import { STUFF as X, JOIN, WATER, HOMES } from './land.js';
-import { KIND, bit, holdsOf, digs } from './stuff.js';
+import { STUFF as X, JOIN, WATER } from './land.js';
+import { KIND, holdsOf } from './stuff.js';
 import { cellAt, midAt, GRID, SIDE, roomOf } from './wet.js';
 import { STREAM as D, inBed } from './stream.js';
-import { part, free, route } from './nav.js';
-import { clear, sq } from './solid.js';
+import { part, free } from './nav.js';
+import { sq } from './solid.js';
 import { bodyOf } from './tops.js';
 import { axis3 } from './body3.js';
-import { keep } from './keep.js';
 import { isStood, stoodOf, lumps } from './stood.js';
 import { flatOf } from './raise.js';
-import { same, pairs, midOf, ends, mine, later, refOf } from './span.js';
+import { same, midOf, ends, mine, later, refOf } from './span.js';
 import { order } from './order.js';
 import { feels } from './said.js';
 import * as M from './mind.js';
@@ -78,7 +77,7 @@ const sqrt = Math.sqrt,
               : 'bar'
             : (['sheet', 'run', 'roll', 'leaf', 'side', 'bed', 'slope'].find((n) => q[n]) ?? 'bar'),
   // 그 조각으로 볼 것 가운데 가장 가까이 있는 것
-  spotOf8 = (P, q) => {
+  nearestLike = (P, q) => {
     let b = -1,
       bd = 1e9;
     (P ?? []).forEach((o, i) => {
@@ -151,9 +150,9 @@ export const Doing = {
       by: f.hands.filter((o) => o !== me.id),
     });
     me.g.심심 = Math.max(0, me.g.심심 - 25);
-    this.shown8();
+    this.allSee();
   },
-  shown8() {
+  allSee() {
     for (const o of this.p)
       if (o && !o.sleep && !o.away) {
         this.eyes(o);
@@ -250,12 +249,12 @@ export const Doing = {
     } else {
       const e = this.endOf(L, me),
         p = L[e];
-      if (sq(p[0] - me.x) + sq(p[2] - me.z) > 1.7 && (s.go8 = (s.go8 ?? 0) + 1) < 6 && this.shift(me, this.around(me, p[0], p[2]))) return undefined;
+      if (sq(p[0] - me.x) + sq(p[2] - me.z) > 1.7 && (s.tries = (s.tries ?? 0) + 1) < 6 && this.shift(me, this.around(me, p[0], p[2]))) return undefined;
     }
     L.by[me.id] = this.endOf(L, me);
     L.t = this.t;
     me.grip = L;
-    this.heaves8(L);
+    this.hoist(L);
     this.emit({
       w: me.id,
       a: '잇기',
@@ -280,7 +279,7 @@ export const Doing = {
     return T.includes('a') && !T.includes('b') ? 'b' : T.includes('b') && !T.includes('a') ? 'a' : d('a') <= d('b') ? 'a' : 'b';
   },
   // 쥔 힘이 무게를 넘나. 들리면 두 끝이 어깨 높이에 오고, 못 들면 놓인 끝이 땅에 있다
-  heaves8(L) {
+  hoist(L) {
     const H = Object.keys(L.by).map((q) => this.p[q]),
       up = H.reduce((n, q) => n + M.strong(q), 0) * HEAVE >= X[L.x].w ? 1 : 0;
     if (up)
@@ -299,7 +298,7 @@ export const Doing = {
       e = L.by[me.id];
     me.grip = null;
     delete L.by[me.id];
-    this.heaves8(L);
+    this.hoist(L);
     const r = KIND(L.x).r ?? 0.1;
     if (Object.keys(L.by).length) {
       if (was && !L.up) {
@@ -389,12 +388,12 @@ export const Doing = {
   // 끈을 조각에 두른다. 감은 만큼 버틴다
   winds(me, s) {
     const f = this.spanAt(s.on.k),
-      q = f?.parts[spotOf8(f.parts, s.on.q)],
+      q = f?.parts[nearestLike(f.parts, s.on.q)],
       id = P_(me.id);
     if (!q || !this.reaches(me, q, s.on.q)) return false;
-    if (this.has(id, s.x) < 1 || (s.did ?? 0) >= s.n) return this.done8(me, f);
+    if (this.has(id, s.x) < 1 || (s.did ?? 0) >= s.n) return this.wrapUp(me, f);
     const v = this.deft(me, q);
-    this.begins(me, s, { a: '잇기', how: '두름', on: { k: f.k, q } }, this.palm(me, q), (WIND * (s.n - (s.did ?? 0)) - (s.k8 ?? 0)) / v, {
+    this.begins(me, s, { a: '잇기', how: '두름', on: { k: f.k, q } }, this.palm(me, q), (WIND * (s.n - (s.did ?? 0)) - (s.spent ?? 0)) / v, {
       a: '잇기',
       how: '두름',
       x: s.x,
@@ -402,18 +401,18 @@ export const Doing = {
       to: f.ref,
       raise: f.k,
     });
-    this.holds8(q, me);
-    s.k8 = (s.k8 ?? 0) + v;
+    this.handOn(q, me);
+    s.spent = (s.spent ?? 0) + v;
     me.g.피로 = Math.min(100, me.g.피로 + 0.05);
-    if (s.k8 < WIND) return;
-    s.k8 -= WIND;
+    if (s.spent < WIND) return;
+    s.spent -= WIND;
     s.did = (s.did ?? 0) + 1;
     for (const l of this.take(id, s.x, 1)) this.ended(l, '묶음', me.id, s.x);
     q.ties = (q.ties ?? 0) + 1;
     if (s.did < s.n) return;
-    return this.done8(me, f);
+    return this.wrapUp(me, f);
   },
-  done8(me, f) {
+  wrapUp(me, f) {
     me.doing = null;
     if (f?.over) this.bearFree(f, this.gustNow());
     return true;
@@ -426,7 +425,7 @@ export const Doing = {
     if (!o || !this.reaches(me, at, at)) {
       if (me.doing?.s === s) me.doing = null;
       if (!o) return true;
-      if ((s.go8 = (s.go8 ?? 0) + 1) > 6) return false;
+      if ((s.tries = (s.tries ?? 0) + 1) > 6) return false;
       return this.shift(me, this.around(me, at.from?.[0] ?? midOf(at)[0], at.from?.[1] ?? midOf(at)[2])) ? undefined : false;
     }
     this.begins(me, s, { a: '잇기', how: '쥠', on: s.from }, this.palm(me, at), o.doing.left, {
@@ -439,13 +438,13 @@ export const Doing = {
       raise: s.from.k,
     });
     me.doing.with = o.id;
-    const q = f?.parts[spotOf8(f.parts, at)];
-    if (q) this.holds8(q, me);
+    const q = f?.parts[nearestLike(f.parts, at)];
+    if (q) this.handOn(q, me);
     me.g.피로 = Math.min(100, me.g.피로 + 0.03);
     me.g.외로움 = Math.max(0, me.g.외로움 - 0.15);
     return undefined;
   },
-  holds8(q, me) {
+  handOn(q, me) {
     (q.held ??= {})[me.id] = this.t;
   },
   // 손이 닿나: 서서 일할 데로 봐 둔 곳 곁이거나, 조각 곁이다
@@ -488,18 +487,18 @@ export const Doing = {
     let f = this.spanAt(k);
     if (L ? !L.up : this.has(id, x) < 1) return false;
     if (!this.reaches(me, q, q)) return false;
-    const idx = (o) => (o ? spotOf8(f?.parts, o) : -1),
+    const idx = (o) => (o ? nearestLike(f?.parts, o) : -1),
       was = f?.parts[idx(q)],
       full = was && was.grow === undefined && [0, 1, 2].every((i) => abs(midOf(was)[i] - midOf(q)[i]) < 0.06);
     /* 그새 누가 놓았거나 받칠 것이 없어졌다. 다시 본다 */ if (full || on.some((o) => o && idx(o) < 0)) return false;
     const all = many ? 4 + 2 * n : 5 + 0.3 * X[x].w,
       v = this.deft(me, q);
-    this.begins(me, s, { a: '끊기', on: { k, q } }, this.palm(me, q), (all - (s.k8 ?? 0)) / v, { a: '끊기', x, n, to: refOf(k), raise: k });
+    this.begins(me, s, { a: '끊기', on: { k, q } }, this.palm(me, q), (all - (s.spent ?? 0)) / v, { a: '끊기', x, n, to: refOf(k), raise: k });
     if (midOf(q)[1] > JOIN.step.reach && !q.post) me.doing.step = 1;
-    s.k8 = (s.k8 ?? 0) + v;
+    s.spent = (s.spent ?? 0) + v;
     me.g.피로 = Math.min(100, me.g.피로 + (q.big ? 0.08 : 0.05));
     if (D && this.deepAt(me.x, me.z) > 0.05) me.wet = Math.min(60, me.wet + 1);
-    if (s.k8 < all) return;
+    if (s.spent < all) return;
     me.doing = null;
     const by = L
       ? Object.keys(L.by)
@@ -518,13 +517,13 @@ export const Doing = {
     if (!f) {
       f = isStood(k)
         ? { ...stoodOf(k), parts: [], done: 0, by: me.id, t: this.t }
-        : { k, ref: refOf(k), by: me.id, t: this.t, wet: 0, parts: [], ...siteOf8(k) };
+        : { k, ref: refOf(k), by: me.id, t: this.t, wet: 0, parts: [], ...roleOf(k) };
       (isStood(k) ? this.stood : (this.frames ??= [])).push(f);
     }
     const lot = { made: l.made, id: l.id, h: l.h };
     if (many) {
       /* 짐을 쌓아 올린다. 쌓은 만큼 높아진다 */ let o = was?.grow === undefined ? null : was;
-      const all8 = lumps(q);
+      const whole = lumps(q);
       if (!o) {
         o = { ...structuredClone(q), rests: on.map(idx), up: this.t, w: me.id, wet: 0, grow: 0, lot };
         delete o.crushed;
@@ -532,17 +531,17 @@ export const Doing = {
       }
       o.on = o.rests.filter((i) => i >= 0);
       o.grow += n;
-      const t = Math.min(1, o.grow / all8);
+      const t = Math.min(1, o.grow / whole);
       o.b = q.a.map((w, i) => r3(w + (q.b[i] - w) * Math.max(0.15, t)));
       o.kg = Math.round(q.kg * t);
-      if (o.grow >= all8) {
+      if (o.grow >= whole) {
         delete o.grow;
         o.b = q.b.slice();
         o.kg = q.kg;
       }
     } else {
       const up = q.post ? q.deep : 0,
-        rise = (p) => [p[0], r3(p[1] + up + (q.bed ? this.mound8(q.p) : 0)), p[2]],
+        rise = (p) => [p[0], r3(p[1] + up + (q.bed ? this.raisedAt(q.p) : 0)), p[2]],
         o = {
           x,
           r: q.r,
@@ -568,7 +567,7 @@ export const Doing = {
         o.lash = j;
         f.parts[j].lash = f.parts.length - 1;
       }
-      this.holds8(o, me);
+      this.handOn(o, me);
     }
     this.fv = (this.fv ?? 0) + 1;
     shapeOf(f);
@@ -580,43 +579,43 @@ export const Doing = {
     this.show(me.id, x, n, '남김', f.ref, midOf(q));
     if (many) this.settles(f, me);
     if (f.over) this.bearFree(f, this.gustNow());
-    this.shown8();
+    this.allSee();
     return true;
   },
-  mound8(p) {
+  raisedAt(p) {
     const c = p ? cellAt(p[0], p[2]) : -1;
     return c < 0 || !this.sea ? 0 : Math.max(0, this.sea.cut[c] / U);
   },
   // 서 있던 것을 푼다. 내려놓을 힘이 되면 곁에 내려놓고, 안 되면 떨어진다
   unties(me, s) {
     const f = this.spanAt(s.from.k),
-      j = spotOf8(f?.parts, s.from.q);
+      j = nearestLike(f?.parts, s.from.q);
     if (j < 0) return false;
     const q = f.parts[j],
       all = 6 + 0.55 * X[q.x].w,
       v = this.deft(me, q);
     if (!this.reaches(me, q, q)) return false;
-    this.begins(me, s, { a: '끊기', on: { k: f.k, q } }, this.palm(me, q), (all - (s.k8 ?? 0)) / v, {
+    this.begins(me, s, { a: '끊기', on: { k: f.k, q } }, this.palm(me, q), (all - (s.spent ?? 0)) / v, {
       a: '끊기',
       x: q.x,
       n: 1,
       from: f.ref,
       raise: f.k,
     });
-    s.k8 = (s.k8 ?? 0) + v;
+    s.spent = (s.spent ?? 0) + v;
     me.g.피로 = Math.min(100, me.g.피로 + 0.05);
-    if (s.k8 < all) return;
+    if (s.spent < all) return;
     me.doing = null;
     if (f.done && f.drip) f.fix = 1;
     if (X[q.x].w <= HEAVE * M.strong(me)) this.loosen(f, j, me);
-    else this.drops8(f, j, me);
+    else this.comesDown(f, j, me);
     this.emit({ w: me.id, a: '바꿈', out: q.x, n: 1, ok: true, raise: f.k, sit: 'off' });
     this.repic(f.k);
-    this.shown8();
+    this.allSee();
     return true;
   },
   // 붙든 것이 없어진 조각이 제 무게로 떨어진다
-  drops8(f, j, me) {
+  comesDown(f, j, me) {
     const q = f.parts[j],
       m = midOf(q),
       ref = this.nearRef(m[0], m[2]),
@@ -649,16 +648,16 @@ export const Doing = {
       this.emit({ w: me.id, a: '끊기', x, n, to: this.nearRef(...at) });
       return true;
     }
-    this.begins(me, s, { a: '끊기', on: { xz: at } }, [at[0], 0, at[1]], 3 - (s.k8 ?? 0), {
+    this.begins(me, s, { a: '끊기', on: { xz: at } }, [at[0], 0, at[1]], 3 - (s.spent ?? 0), {
       a: '끊기',
       x,
       n,
       to: k ?? this.nearRef(...at),
       raise: k,
     });
-    s.k8 = (s.k8 ?? 0) + 1;
+    s.spent = (s.spent ?? 0) + 1;
     me.g.피로 = Math.min(100, me.g.피로 + 0.12);
-    if (s.k8 < 3) return;
+    if (s.spent < 3) return;
     me.doing = null;
     for (const l of this.take(id, x, n)) this.ended(l, '쏟음', me.id, x);
     const C = [c, ...SIDE.map((d) => c + d)].filter((o) => o >= 0 && inBed(...midAt(o)));
@@ -694,13 +693,13 @@ export const Doing = {
   },
   // ---- 힘
   do_push(me, s) {
-    if (s.on?.xz) return this.digs8(me, s);
+    if (s.on?.xz) return this.scoops(me, s);
     if (s.on?.wet) return this.wipes(me, s);
-    if (s.on?.q) return s.dir[1] < 0 ? this.drives(me, s) : this.props8(me, s);
+    if (s.on?.q) return s.dir[1] < 0 ? this.drives(me, s) : this.propsUp(me, s);
     return false;
   },
   // 땅: 흙이 떨어져 나와 힘이 향한 쪽에 쌓인다. 뾰족하고 넓적할수록, 성길수록 많이 뜬다. 흙은 늘거나 사라지지 않는다
-  digs8(me, s) {
+  scoops(me, s) {
     const S = this.sea,
       [x, z] = s.on.xz,
       c = cellAt(x, z),
@@ -740,7 +739,7 @@ export const Doing = {
     me.sk[WATER.key] = sk + (1 - sk) * 0.015;
     me.worked = this.t;
     if (s.k?.[0] === 'p') this.p[num(s.k)].pit ??= me.mem.pit?.[num(s.k)]?.at.slice();
-    if (s.k && this.trace8) this.trace8(me, s.k, c);
+    if (s.k && this.traces) this.traces(me, s.k, c);
     if (e >= 0) this.covers(e, me);
     if (F && s.k?.[0] === 'c' && this.clogs(+s.k.split(':')[2]) < 0.12) {
       this.levels();
@@ -787,7 +786,7 @@ export const Doing = {
       c = cellAt(x, z),
       e = cellAt(x + s.dir[0], z + s.dir[2]);
     if (!S || c < 0 || e < 0 || sq(x - me.x) + sq(z - me.z) > 4) return false;
-    this.begins(me, s, { a: '힘', on: s.on, dir: s.dir }, [x, 0.05, z], s.n - (s.k8 ?? 0), {
+    this.begins(me, s, { a: '힘', on: s.on, dir: s.dir }, [x, 0.05, z], s.n - (s.spent ?? 0), {
       a: '힘',
       with: null,
       to: me.at,
@@ -797,7 +796,7 @@ export const Doing = {
     });
     S.add(e, S.draw(c, 1.1)); /* 두 손으로 쓸어 보내는 양(L). 잠정 */
     me.g.피로 = Math.min(100, me.g.피로 + 0.12);
-    if ((s.k8 = (s.k8 ?? 0) + 1) < s.n && S.depth(c) > 0.003) return;
+    if ((s.spent = (s.spent ?? 0) + 1) < s.n && S.depth(c) > 0.003) return;
     me.doing = null;
     return true;
   },
@@ -818,7 +817,7 @@ export const Doing = {
       size: s.size,
       raise: f.k,
     });
-    this.holds8(q, me);
+    this.handOn(q, me);
     const d = Math.min(left, v);
     q.deep = Math.round((q.deep + d) * 10000) / 10000;
     q.a[1] = Math.round((q.a[1] - d) * 10000) / 10000;
@@ -829,11 +828,11 @@ export const Doing = {
     this.fv = (this.fv ?? 0) + 1;
     const by = this.p.filter((o) => o?.doing?.with === me.id).map((o) => o.id);
     this.emit({ w: me.id, a: '바꿈', out: q.x, n: 1, ok: true, raise: f.k, sit: sitOf(q), deep: r3(q.deep), ...(by.length ? { by } : {}) });
-    this.shown8();
-    return this.done8(me, f);
+    this.allSee();
+    return this.wrapUp(me, f);
   },
   // 걸친 것을 떠받쳐 올린다. 맨 데는 느슨해지고, 거기 얹힌 것은 건너편 받침을 축으로 따라 기운다
-  props8(me, s) {
+  propsUp(me, s) {
     const f = this.spanAt(s.on.k),
       j =
         f?.parts.findIndex(
@@ -845,7 +844,7 @@ export const Doing = {
     const P = f.parts,
       v = 0.02 * this.deft(me, q) * s.size /* 1분에 떠받쳐 올리는 높이(m). 잠정 */,
       left = s.til - q.a[1];
-    if (left <= 0.005) return this.done8(me, f);
+    if (left <= 0.005) return this.wrapUp(me, f);
     this.begins(me, s, { a: '힘', on: { k: f.k, q }, dir: s.dir, til: s.til }, this.palm(me, q), left / v, {
       a: '힘',
       with: null,
@@ -881,12 +880,12 @@ export const Doing = {
     }
     f.done = 0;
     f.fix = 1;
-    this.holds8(q, me);
+    this.handOn(q, me);
     this.fv = (this.fv ?? 0) + 1;
     shapeOf(f);
     me.g.피로 = Math.min(100, me.g.피로 + 0.07);
     if (left - dy > 0.005) return;
-    return this.done8(me, f);
+    return this.wrapUp(me, f);
   },
   // ---- 자세
   do_pose(me, s) {
@@ -915,7 +914,7 @@ export const Doing = {
   },
   // 가만히 있는다. 자세는 앞서 잡은 대로다
   do_wait(me, s) {
-    return (s.k8 = (s.k8 ?? 0) + 1) >= s.n ? true : undefined;
+    return (s.spent = (s.spent ?? 0) + 1) >= s.n ? true : undefined;
   },
   // ---- 말. 바라는 것과 하겠다는 것이 듣는 사람의 기억에 남는다. 그다음은 그 사람의 판단이다
   do_tell(me, s) {
@@ -953,7 +952,7 @@ export const Doing = {
       for (const q of gone)
         if (q.post && !(q.base > 0) && q.deep < SHY) {
           const j = f.parts.indexOf(q);
-          if (j >= 0 && !f.parts.some((o) => o.rests.includes(j))) this.drops8(f, j, null);
+          if (j >= 0 && !f.parts.some((o) => o.rests.includes(j))) this.comesDown(f, j, null);
         }
       if (!f.parts.length || this.bearFree(f, this.gustNow())) continue;
       this.settles(f, this.p[gone[0].w]);
@@ -976,7 +975,7 @@ export const Doing = {
   },
 };
 // 그 자리에 세우는 것이 무엇 노릇을 하는지는 자리의 이름에 이미 있다: 물을 건너는 줄, 가장자리, 그 밖에는 위를 막는 것
-const siteOf8 = (k) =>
+const roleOf = (k) =>
   k[0] === 'c' ? { z: +k.split(':')[2] } : k.includes('|') ? { edge: k.split('|').slice(1).map(Number) } : { over: 1, tilt: 0, dir: [0, 1] };
 // 이어진 것의 모양에서 읽는 것: 어디가 가운데인가, 덮은 것이 어느 쪽으로 얼마나 기울었나, 누울 자리가 몇인가
 export const shapeOf = (f) => {
@@ -1011,10 +1010,3 @@ export const shapeOf = (f) => {
   f.g = { ...(f.g ?? {}), cx: r3((x0 + x1) / 2), cz: r3((z0 + z1) / 2), C: [], up: f.dir };
   if (beds.size) f.rest = beds.size;
 };
-void pairs;
-void bit;
-void digs;
-void clear;
-void route;
-void HOMES;
-void keep;

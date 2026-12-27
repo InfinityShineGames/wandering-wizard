@@ -306,7 +306,7 @@ export const Flow = {
   eye2(me) {
     for (const f of this.cuts ?? []) {
       const a = midAt(f.cells[f.cells.length >> 1].c);
-      if (!this.sees8(me, f.cells) || this.split(me.x, me.z, ...a)) continue;
+      if (!this.inSight(me, f.cells) || this.split(me.x, me.z, ...a)) continue;
       const left = f.cells.filter((q) => this.sea.z(q.c) > q.b + EVEN),
         i = left[0];
       this.yields2(me, f);
@@ -321,9 +321,9 @@ export const Flow = {
       };
       for (const q of this.p) if (q?.doing?.k === f.k) (me.mem.dug ??= {})[f.k] = q.id;
     }
-    for (const k in me.mem.cut ?? {}) this.levels8(me, me.mem.cut[k]);
+    for (const k in me.mem.cut ?? {}) this.resees(me, me.mem.cut[k]);
   },
-  sees8(me, cells) {
+  inSight(me, cells) {
     return cells.some((q, i) => {
       if (i % 4) return false;
       const [x, z] = midAt(q.c);
@@ -331,7 +331,7 @@ export const Flow = {
     });
   },
   // 보이는 데의 높이를 다시 본다
-  levels8(me, d) {
+  resees(me, d) {
     if (d.none) return;
     for (const o of [...d.cells, ...(d.heap ?? [])]) if (sq(o.at[0] - me.x) + sq(o.at[1] - me.z) < 56) o.y = this.topOf(o.c);
   },
@@ -360,7 +360,7 @@ export const Flow = {
       : { none: 1, t: this.t });
   },
   // 물이 드는 집마다: 물이 오는 쪽을 가로질러 낮은 데까지 이어지는 줄. 넘치면 더 깊게, 남의 집으로 갔으면 비켜 가게 고쳐 그린다
-  courses8(me) {
+  ditches(me) {
     for (const k in me.mem.irk ?? {}) {
       if (k[0] !== '~' || this.sky === '비') continue;
       const ref = k.slice(1),
@@ -399,7 +399,7 @@ export const Flow = {
     else if (p.g) this.lines(me, ck, this.plot(k, p.g));
   },
   // 판 자취: 누가 어디를 얼마나 낮췄나. 줄을 그린 사람이 첫 흙을 뜰 때 남고, 다 낮아지면 물이 갈 길이 생긴 것이다
-  trace8(me, k, c) {
+  traces(me, k, c) {
     const d = me.mem.cut?.[k];
     if (!d?.cells) return;
     let f = this.cut2(k);

@@ -414,6 +414,11 @@ export class World {
       if (!out.at(-1).id) out.at(-1).id = out.at(-1).k;
       l.n -= k;
       n -= k;
+      /* 손에 든 그릇의 물은 손을 떠날 때 그 자리에 쏟아진다 */ if (l.fill > 0 && ref[0] === 'p') {
+        const q = this.p[num(ref)];
+        this.sea?.add(cellAt(q.x, q.z), l.fill);
+        delete l.fill;
+      }
       if (l.n <= 0) {
         if (l.P && ref[0] !== 'p') for (const q of l.P) if (q) (((this.hands ??= {})[ref] ??= {}).took ??= []).push([x, q]);
         b.splice(i, 1);
