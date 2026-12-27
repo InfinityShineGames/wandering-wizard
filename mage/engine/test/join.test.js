@@ -202,3 +202,12 @@ test('걷는 이의 무게는 다리를 지나 받치는 데까지 간다. 묶�
   const kid = run({ tall: 1.1, kg: 18, strong: 3, age: 6 }, 5);
   ok.ok(kid.at(1)[0] > 2.5 && kid.own.joins.read.all().length === 2, kid.at(1).join());
 });
+test('얇은 돌판은 무거운 것을 얹으면 부러져 두 조각이 되고, 본 사람에게 조각으로 보인다. 두꺼운 것은 그대로다', () => {
+  const run = (th) => {
+    const w = world([man(1, [0, 0, 3])], [{ kind: '굄', at: { p: [-1.4, 0, 0] } }, { kind: '굄', at: { p: [1.4, 0, 0] } }, { kind: '얇은판', at: { p: [0, 0.5, 0] } }, { kind: '큰돌', at: { p: [0, 0.5 + 2 * th, 0] } }], { 1: [[rest(9000)]] }, { more: { ...more, kinds: { ...more.kinds, 굄: { mat: '돌', parts: [{ block: [0, 0.25, 0], h: [0.15, 0.25, 0.4] }] }, 얇은판: { mat: '돌', parts: [{ plate: [0, th, 0], u: [1, 0, 0], v: [0, 0, 1], a: 1.5, b: 0.4, th }] }, 큰돌: { mat: '돌', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] } } } });
+    w.bench.sub.submit([['things.move', one(w, '큰돌').k, 1, one(w, '큰돌').at, { p: [0, 0.505 + 2 * th, 0] }]]);
+    w.run(20);
+    return all(w, '얇은판').length;
+  };
+  ok.deepEqual([run(0.012), run(0.08)], [2, 1]);
+});

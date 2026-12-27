@@ -1,6 +1,6 @@
 // 가리킨 것을 손이 찾는다: 저 점에 있는 저렇게 생긴 것. 세계의 번호를 묻지 않는다
 import { between } from '../../0-kernel/sight.js';
-import { spin } from '../../0-kernel/shape.js';
+import { spin, boxOf, moved } from '../../0-kernel/shape.js';
 import { HAND, spans, shoulderOf, under, hollow, rim } from '../../0-kernel/arm.js';
 /* 이만큼 넘게 땅에 들어가 있으면 묻힌 것이다(m) */ const SUNK = 0.08;
 // 가리킨 사람이 그새 움직였어도 그 사람으로 보는 거리(m). 잠정
@@ -60,7 +60,10 @@ export const make = ({ things, bodies, blocks, time, kinds, ground, knots }) => 
         return q[1] - (ground.y(q[0], q[2]) ?? -1e9);
       };
     return o.shape.flatMap((s) => {
-      if (!s.rod) return up(s.block) + s.h[1] < 0 ? [] : [s];
+      if (!s.rod) {
+        /* 상자든 비스듬한 판이든 가장 높은 데가 땅 밑이면 안 보인다 */ const b = moved(boxOf(s), w.p, w.q);
+        return b.c[1] + b.e[1] < (ground.y(b.c[0], b.c[2]) ?? -1e9) ? [] : [s];
+      }
       const [a, b] = s.rod,
         x = up(a),
         y = up(b);
