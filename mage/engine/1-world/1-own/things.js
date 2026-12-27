@@ -306,7 +306,7 @@ export const make = ({ known, truth }) => {
       if (POS.has(k)) return POS.get(k);
       if (a.p) return a.on === undefined ? { p: a.p, q: a.q ?? NOTURN } : up(read.at(a.on, t), a);
       if (a.way) return along(a, t);
-      /* 어디를 쥐었는지 아는 것은 쥔 손들을 따라 놓인다 */ if (a.g) return carried(a.g.map(([h, g]) => ({ ...held1(h, t), g })), a.q);
+      /* 어디를 쥐었는지 아는 것은 쥔 손들을 따라 놓인다 */ if (a.g) return carried(a.g.map(([h, g]) => ({ ...held1(h, t), g })), a.q, a.low);
       if (a.hand?.length > 1) {
         /* 여럿이 쥔 것은 쥔 이들의 가운데에 있다 */ const L = a.hand.map((h) => held1(h, t)),
           p = [0, 1, 2].map((i) => L.reduce((s, x) => s + x.p[i], 0) / L.length);
@@ -416,6 +416,13 @@ export const make = ({ known, truth }) => {
       drop(o);
       put({ ...o, n: o.n - n, s: part(o.s, (o.n - n) / o.n) });
     },
+    // 손에 든 채 한쪽 끝이 땅에 닿아 있다. low 땅에 닿은 점(제 자리에서 잰), 없으면 반듯이 들렸다
+    tip: (k, low) => {
+      const o = need(k),
+        { low: _, ...at } = o.at;
+      drop(o);
+      put({ ...o, at: low ? { ...at, low } : at });
+    },
     shape: (k, shape, marks) => {
       const o = need(k);
       drop(o);
@@ -433,6 +440,7 @@ export const make = ({ known, truth }) => {
       gain: (th) => !!known.kinds[th.kind] && th.n > 0,
       lose: (k, n, from) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && (!from || same(M.get(k).at, from)),
       shape: (k) => M.has(k),
+      tip: (k) => !!M.get(k)?.at.g,
     },
     rev: (w) => R[w],
     save: () => [...M.values()],
