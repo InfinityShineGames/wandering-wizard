@@ -1,0 +1,8 @@
+run/
+node_modules/
+sky/days/
+sky/riverdays/
+sky/hilldays/
+sky/brookdays/
+sky/wetdays/
+*.png

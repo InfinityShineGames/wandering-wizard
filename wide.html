@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko" class="turned">
+<head>
+<meta charset="utf-8">
+<title>열을 배우는 마법사</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="sky/sky.css">
+<link rel="stylesheet" href="land.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="마을 마당"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <header id="goal"><h1></h1><p></p><nav><button id="hint" class="txt">실마리 보기</button><button id="pickS" class="txt">장면 고르기</button></nav></header>
+  <div id="tools">
+    <button id="full" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="snd" aria-label="소리 켜고 끄기"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4zM16.5 9a4 4 0 010 6"/><path class="off" d="M4 4l16 16"/></svg></button>
+    <button id="eye" hidden aria-label="마을 사람과 늑대의 기억과 판단 보기"><svg viewBox="0 0 24 24"><path d="M2.500 12C5 7.500 8.300 5.500 12 5.500S19 7.500 21.500 12C19 16.500 15.700 18.500 12 18.500S5 16.500 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button id="turn" aria-label="화면 돌리기"><svg viewBox="0 0 24 24"><rect x="2.500" y="11" width="19" height="10" rx="2"/><path d="M5.500 14.500v3M5 7.500c3.500-4 9.500-4.500 13.500-1M18.800 2.800v4h-4"/></svg></button>
+    <button id="again" aria-label="이 장면 다시"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 11-2.2-5.1M19 4v4.5h-4.5"/></svg></button>
+  </div>
+  <div id="log" aria-live="polite"></div>
+  <div id="stat"><div class="b hp"><i></i><span>체력 <b></b></span></div><div class="b mp"><i></i><span>마나 <b></b></span></div><em id="flow"></em></div>
+  <strong id="bad" hidden></strong>
+  <div id="free" hidden><button id="call">늑대 부르기</button><span id="made"></span></div>
+  <div id="bar"><div id="slots"></div><button id="bookB"><svg viewBox="0 0 24 24"><path d="M12 6C9.500 4.500 6.500 4.300 4 5v13c2.500-.7 5.500-.5 8 1 2.500-1.500 5.500-1.700 8-1V5c-2.500-.7-5.500-.5-8 1zM12 6v13"/></svg><span>마법서</span></button><button id="wait"><svg viewBox="0 0 24 24"><path d="M7 4h10M7 20h10M8 4c0 5 8 5 8 8s-8 3-8 8M16 4c0 5-8 5-8 8s8 3 8 8"/></svg><span>기다리기</span></button></div>
+  <section id="gen" hidden aria-label="마법 발생기"></section>
+  <button id="talk" hidden>말하기</button>
+  <section id="hands" hidden aria-label="고른 것에 할 일"></section>
+  <section id="insight" hidden aria-label="기억과 판단"></section>
+  <section id="tongue" hidden aria-label="말 고르기"></section>
+  <div id="aimbar" hidden><button id="stop">취소</button><button id="fire">쏘기</button></div>
+</div>
+<div id="fade"></div>
+<div id="sky" hidden></div>
+<section id="book" hidden aria-label="마법서"></section>
+<section id="card" hidden></section>
+<div id="load"><h2>열을 배우는 마법사</h2><p>마을 마당을 짓는 중</p></div>
+<script>setTimeout(()=>{const p=document.querySelector("#load p");if(p)p.textContent="아직 불러오지 못했습니다. 연결을 확인하고 새로 고쳐 주세요."},25000)</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

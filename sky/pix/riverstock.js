@@ -1,0 +1,16 @@
+// 강가에서 놓인 것이 아닌 것: 밭과 덤불과 갈대밭에 난 것, 말뚝에 건 그물, 재와 두엄, 걸이에 걸린 뒤지개, 통에 담아 나른 물
+import { HOMES } from '../land.js'; import { local, HEAP, RACK, WORK } from '../solid.js'; import { keep } from '../keep.js'; import { landH } from './stage.js'; import { RACKS, RIDGES } from '../lands/river_ground.js'; void RACK; void WORK;
+const N = (W, r, x) => Math.round((W.store[r]?.[x] ?? []).reduce((v, l) => v + (l.at ? 0 : l.n), 0));
+export class RiverStock {
+  constructor(E) { this.hung = RACKS.map(([x, z]) => E.prop({ model: 'netw', x, y: 0, z, off: 1, r: 1, tall: 1.3 })); }
+  lists(V, W, put) {
+    for (const o of this.hung) o.off = 1; const n = (r, x) => N(W, r, x);
+    for (let i = 0, m = Math.min(66, n('s:마밭', '마')); i < m; i++) put('잎', 18.35 + (i % 11) * 0.45 + ((i * 7) % 5) * 0.02, 0.10, RIDGES[Math.floor(i / 11) % 4][1] + (i >= 44 ? 0.2 : 0) - 0.02 * (i % 3), i * 1.9, 1.25 + ((i * 5) % 4) * 0.14, ['s:마밭', '마', i, null], { w: 0.1 });
+    { const P = keep('s:갈대밭', '갈대').pts; for (let i = 0, m = n('s:갈대밭', '갈대') * 4; i < m; i++) { const p = P[i % 8], a = i * 2.4, d = 0.12 * Math.sqrt(i), X = p[0] + Math.cos(a) * d, Z = p[2] + Math.sin(a) * d; put('선 갈대', X, Math.max(-0.3, landH(X, Z)), Z, a, 1.9 + ((i * 7) % 5) * 0.13, ['s:갈대밭', '갈대', i >> 2, null], { w: 0.22, t: 0.4 }); } }
+    for (const [x, m] of [['나물', '나물'], ['들꽃', '선 들꽃']]) { const P = keep('s:덤불숲', x).pts; for (let i = 0, c = Math.min(30, n('s:덤불숲', x)); i < c; i++) { const p = P[(i * 5) % P.length], a = i * 2.4, d = 0.1 + 0.05 * Math.sqrt(i), X = p[0] + Math.cos(a) * d, Z = p[2] + Math.sin(a) * d; put(m, X, landH(X, Z), Z, a, 1.2, ['s:덤불숲', x, i, null], { w: 0.08 }); } }
+    for (const r in W.store) for (const x in W.store[r]) { const h = HOMES[r], S = W.store[r][x]; if (x === '뒤지개') { const K = keep(r, x), c = Math.min(3, n(r, x)); if (K) for (let i = 0; i < c; i++) put(x, K.pts[0][0] + 0.02, 0.28, K.pts[0][2] + i * 0.2, Math.PI / 2, 1, [r, x, i, null]); continue; }
+      if (h && x === '재' && n(r, x)) { const [a, b] = local(h, 2.15, 0.3); put(x, a, 0.055, b, 0, 0.7, [r, x, 0, null]); } if (r === 's:불터' && x === '재' && n(r, x)) { const p = keep(r, x).pts[0]; put(x, p[0], 0, p[2], 0, 1, [r, x, 0, null]); }
+      for (const l of S) if (l.at && !l.P && !l.q && r !== 's:말림터') { if (r === 's:말뚝' && x.includes('그물')) { const i = RACKS.reduce((m, p, j) => (Math.hypot(p[0] - l.at[0], p[1] - l.at[2]) < Math.hypot(RACKS[m][0] - l.at[0], RACKS[m][1] - l.at[2]) ? j : m), 0); this.hung[i].off = 0; this.hung[i].model = x === '그물' ? 'netd' : 'netw'; continue; } if (h && (x === '강물' || x === '조개국')) continue; const c = Math.min(8, Math.ceil(l.n / (x === '재' || x === '거름' || x === '뒷거름' || x === '강물' ? 6 : 1))); for (let i = 0; i < c; i++) { const a = i * 2.4, d = 0.12 * Math.sqrt(i); put(x, l.at[0] + Math.cos(a) * d, l.at[1] < 0.16 ? Math.max(0, landH(l.at[0], l.at[2])) : l.at[1] - 0.02, l.at[2] + Math.sin(a) * d, a, 1, [r, x, i, l]); } } }
+    let k = 0; for (const [x, per] of [['거름', 6], ['뒷거름', 6], ['갈대', 3], ['못 쓸 것', 1], ['재', 6]]) { const c = Math.min(40, Math.ceil(n('s:버림터', x) / per)); for (let j = 0; j < c; j++) { const i = j + k, a = i * 2.4, l = Math.floor(i / 14), t = Math.max(0.1, 0.55 - l * 0.12) * Math.sqrt(((i % 14) + 1) / 14); put(x, HEAP[0] + Math.cos(a) * t, l * 0.09, HEAP[1] + Math.sin(a) * t, a, 1, ['s:버림터', x, j, null]); } k += c; }
+  }
+}
