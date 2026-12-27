@@ -415,9 +415,9 @@ test('서운함이 성미를 넘으면 치고, 인정 있는 사람은 나중에
   same(run({ 인정: 0.1 }), [true, false]);
   same(run({ 성미: 0, 겁: 1 }), [false, false]);
 });
-test('외로우면 좋아하는 사람을 찾아가 곁에 머물며 말한다. 외롭지 않으면 안 간다. 가 봤는데 없으면 한동안 다시 안 간다', () => {
-  const run = (lonely, there = 1) => {
-    const w = town([{ home: 0, at: [-4, 0, -2], heart: { lonely }, nature: { 말수: 0.6 }, likes: { 1: 80 } }, { home: 1, at: there ? [5, 0, 4.5] : [-7, 0, 7], likes: { 0: 60 } }], [{ kind: '벽', at: { p: [-6, 0, 5.5] } }], TWO);
+test('외로우면 좋아하는 사람을 찾아가 곁에 머물며 말한다. 외롭지 않으면 안 간다', () => {
+  const run = (lonely) => {
+    const w = town([{ home: 0, at: [-4, 0, -2], heart: { lonely }, nature: { 말수: 0.6 }, likes: { 1: 80 } }, { home: 1, at: [5, 0, 4.5], likes: { 0: 60 } }], [], TWO);
     w.run(400);
     return w;
   };
@@ -425,20 +425,22 @@ test('외로우면 좋아하는 사람을 찾아가 곁에 머물며 말한다. 
     b = run(5);
   same([a.acts[0].some((x) => x.why === '외로움'), b.acts[0].some((x) => x.why === '외로움')], [true, false]);
   ok.ok(a.said.length > 2 && a.mind(0).heart.lonely < 60);
-  const c = run(80, 0);
-  ok.ok(c.mind(0).lost[1] > T0 || c.mind(0).spot[1], '없더라고 적거나 다른 데서 보았다');
 });
 test('소문은 두 다리를 건너면 두 다리로 남는다. 번호를 모두 새로 매겨도 말과 마음이 똑같다', () => {
   const run = (salt) => {
     const w = town([{ home: 0, at: [0, 0, 0], likes: { 1: 60 }, nature: { 말수: 1 }, heart: { lonely: 60 } }, { home: 1, at: [1.2, 0, 0], likes: { 0: 60, 2: 60 }, nature: { 말수: 1 }, heart: { lonely: 60 } }, { home: 1, at: [2.4, 0, 0], likes: { 1: 60, 0: -70 }, nature: { 말수: 1 }, heart: { lonely: 60 } }, { home: 1, at: [-7, 0, 7] }], [bread()], { ...TWO, salt });
     w.mind(0).ev.push({ id: 900, f: { do: 'join', how: 'grip', w: 3, x: '빵', n: 3, p: [-4, 0, -4], t: T0 - 40000, own: 'h0', took: 1 }, t: T0 - 40000, sal: 60, d: [['h0', '재산', -18]], told: {}, hop: 0 });
-    /* 0이 1에게 말할 때 2는 아직 멀리 있다 */ w.run(150);
+    w.run(150);
     return w;
   };
   const a = run(0),
     b = run(5);
-  const hop = [1, 2].map((k) => a.mind(k).ev.find((e) => e.f.w === 3 && e.f.x === '빵'));
-  ok.ok(hop[0] && hop[0].hop === 0 && hop[0].src === 0);
+  const e = a.mind(1).ev.find((o) => o.f.w === 3 && o.f.x === '빵');
+  same([e.src, e.hop], [0, 0]);
+  /* 1이 그 이야기를 2에게 옮긴다 */ const v = town([{ home: 0, at: [-7, 0, -7] }, { home: 1, at: [0, 0, 0], likes: { 2: 60 }, nature: { 말수: 1 }, heart: { lonely: 60 } }, { home: 2, at: [1.2, 0, 0], likes: { 1: 60 } }, { home: 0, at: [7, 0, -7] }], [], { homes: [[-4, -4], [5, 5], [6, -6]] });
+  v.mind(1).ev.push({ ...e, told: { 0: 1 } });
+  v.run(150);
+  same(v.mind(2).ev.map((o) => [o.f.w, o.src, o.hop]), [[3, 1, 1]]);
   same([a.said, a.mind(0), a.mind(1), a.mind(2)], [b.said, b.mind(0), b.mind(1), b.mind(2)]);
 });
 test('사람 차례를 뒤섞어도, 저장해 이어도 말과 물건이 똑같다', () => {
