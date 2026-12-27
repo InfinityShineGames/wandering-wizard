@@ -12,6 +12,7 @@ import * as deeds from './sense/deeds.js';
 // 물과 불:
 import * as land from './sense/land.js';
 // 만들기와 자람:
+import * as plants from './sense/plants.js';
 // 병과 짐승:
 const PARTS = [
     self,
@@ -24,6 +25,7 @@ const PARTS = [
     // 물과 불:
     land,
     // 만들기와 자람:
+    plants,
     // 병과 짐승:
   ],
   EMPTY = { floor: [], things: [], people: [], beasts: [], plants: [], land: [], gate: null };

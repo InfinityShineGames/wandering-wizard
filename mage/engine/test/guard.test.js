@@ -2,6 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import './stand.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';
 import { make as mindOf } from '../2-mind/mind.js';

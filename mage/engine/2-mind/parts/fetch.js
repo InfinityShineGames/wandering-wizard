@@ -14,7 +14,7 @@ export const make = (C, M, W, X) => {
   /* 남의 잠자리 곁의 그릇은 남의 물이다 */ const { others } = T;
   const sources = (m, j) =>
     X.stock(m)
-      .filter((s) => T.water(s.like) && !(s.in && T.gap(s.p, j.p) < 0.2) && s.n > 5 && !(s.in && others(m, s.p)) && !X.sour(m, 'join', s.p, s.like) && !X.sour(m, 'way', s.p))
+      .filter((s) => T.water(s.like) && !(s.in && T.gap(s.p, j.p) < 0.2) && s.n > 5 && !(s.in && others(m, s.p)) && !X.sour(m, 'grip', s.p, s.like) && !X.sour(m, 'way', s.p))
       .sort((a, b) => T.gap(j.p, a.p) - T.gap(j.p, b.p) || a.p[0] - b.p[0]);
   // 걸어서 닿는 가장 가까운 물 [물, 길]
   const source = (m, j) => {
@@ -26,7 +26,7 @@ export const make = (C, M, W, X) => {
   };
   const step = (m, aim) => {
     const j = jar(m),
-      h = T.held(m);
+      h = T.held(m, 'fetch');
     if (!j) return null;
     if (h && h.n >= Math.min(2, h.holds * 0.5)) {
       const P = W.reach(m, j.p, j);

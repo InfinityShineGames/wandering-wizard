@@ -71,6 +71,9 @@ export const make = (C, M, W) => {
     return !!g && jams(m, g.act.path) > PATIENT * (1.5 - m.nature.성미) * (acts.some((o) => o.queue) ? 2 : 1);
   };
   const drop = (m, id) => (m.aims = m.aims.filter((a) => a.id !== id));
+  // 이 차례에서 집거나 쓰는 것의 생김새. 손에서 떨구는 것은 뺀다
+  const used = (m, acts = []) =>
+    acts.flatMap(({ act: g }) => (g.how === 'drop' ? [] : [g.how === 'grip' ? g.what.like : undefined, ...[g.with?.hand, g.what?.hand, g.to?.in?.hand].map((i) => (typeof i === 'number' ? m.self.hands[i]?.like : undefined))])).filter((x) => x !== undefined);
   // 이어 갈 뜻을 남는 뜻에 적는다. 때가 되면 떠올릴 것이면 그때도 뜻에 적는다
   const keep = (m, c, r) => {
     const aim = r.aim ?? c.aim;
@@ -81,6 +84,7 @@ export const make = (C, M, W) => {
       m.aims.push(a);
     }
     a.aim = aim;
+    /* 무엇을 쓰려고 들었는지는 제가 안다. 손을 떠난 것은 잊는다 */ a.uses = [...new Set([...(a.uses ?? []).filter((x) => m.self.hands.some((h) => h.like === x)), ...used(m, r.acts)])];
     a.when = r.mind ?? null;
     a.wait = r.wait ? m.t + r.wait : null;
     return a;
@@ -153,7 +157,7 @@ export const make = (C, M, W) => {
         else {
           say = r.say;
           /* 뜻을 이어 가는 동안에도 입은 따로 논다. 찾아간 사람 곁에 서서 말을 거는 것도 이때다 */ speak();
-          if (r.acts?.length && !vain(m, r.acts)) return take(m, { ...own, v }, { ...r, say, aim: r.aim ?? own.aim });
+          if (r.acts?.length && !vain(m, r.acts) && !jammed(m, r.acts)) return take(m, { ...own, v }, { ...r, say, aim: r.aim ?? own.aim });
           keep(m, own, { ...r, aim: r.aim ?? own.aim });
           if (r.acts?.length) later(own, m.t, LATER);
         }

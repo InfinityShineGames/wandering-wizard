@@ -22,9 +22,9 @@ export const make = (read, submit, truth, known) => {
       /* 모양의 어디든 먼저 닿는 데까지 */ h = from.gap(o.k, things.boxes(o.k, t)),
       /* 물에 뜨는 것은 물낯까지만 내려간다 */ y = from.float.at(o.k, p),
       far = Math.min(h ?? GONE, y === null ? Infinity : p[1] - y);
-    if (far < 0.03) return;
+    if (far < 0.03) return null;
     const sec = Math.sqrt((2 * far) / 9.8);
-    submit([['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - far, p[2]]], from: t, v: far / sec, end: t + Math.max(1, Math.ceil(sec)), q: w.q, falls: 1 }]], o.k);
+    return [['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - far, p[2]]], from: t, v: far / sec, end: t + Math.max(1, Math.ceil(sec)), q: w.q, falls: 1 }]];
   };
   const noise = (k, p, kg, h) => ['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: things.of(k).n, fell: Math.max(0, h) }, loud: Math.min(1, 0.05 * kg * Math.max(0, h)) }];
   // 움직이는 것들의 한 초
@@ -96,11 +96,13 @@ export const make = (read, submit, truth, known) => {
         const j = joins.was(i);
         if (j && !joins.get(i)) for (const k of [j.a, j.b]) if (k && things.of(k) && things.still(k)) S.add(k);
       }
+      /* 받침을 잃은 것을 모두 본 뒤에 한꺼번에 떨어뜨린다. 하나씩 하면 밑의 것과 그 위의 것이 함께 내려가는지가 번호를 탄다 */ const L = [];
       for (const k of [...S].sort((a, b) => a - b)) {
         const o = things.of(k);
         if (!(flows(k) || bodies.of(k)) || from.tied(k) || o.at.hung !== undefined || o.at.twig !== undefined) continue;
-        /* 몸도 같다: 발밑이 없어지면 떨어진다 */ if (!from.borne(k)) drop(o, t);
+        /* 몸도 같다: 발밑이 없어지면 떨어진다 */ if (!from.borne(k)) L.push([k, drop(o, t)]);
       }
+      for (const [k, ops] of L) if (ops) submit(ops, k);
     },
     // 떨어지던 것의 한 초가 찼다
     land: (k) => {

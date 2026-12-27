@@ -26,9 +26,10 @@ export const make = (C, M, W, X) => {
     glow = (m, q) => T.fires(m).filter((f) => (q.pit ? f.pit?.i === q.pit.i : T.gap(f.p, q.p) < 0.6)),
     flame = (m, q) => glow(m, q).find((f) => f.lit > 1);
   // 그 속이 보이는 데로 가는 길. 벌써 거기면 빈 길이다. 등 뒤에서는 화덕의 속이 안 보인다
-  const face = (m, q) => {
-    const P = W.look(m, q.p, C.placed({ like: C.cinder }, q.p));
-    return P && T.gap(P.at(-1) ?? m.self.p, m.self.p) < 0.3 ? [] : P;
+  const face = (m, q, s) => {
+    /* 얹은 땔감이 숯을 가리면 땔감을 본다 */ const o = s && (s.i !== undefined ? C.first[s.i] : m.more.find((k) => k.id === s.id)),
+      P = W.look(m, q.p, o ? (o.boxes ?? C.placed(o, o.p, o.q)) : C.placed({ like: C.cinder }, q.p));
+    return P && /* 한 뼘 옆에서도 돌에 가린다 */ T.gap(P.at(-1) ?? m.self.p, m.self.p) < 0.12 ? [] : P;
   };
   // 불을 얻어 올 데: 타는 것이 보였거나 불씨가 묻혀 있다고 아는 다른 화덕
   const source = (m, h) =>
@@ -63,9 +64,10 @@ export const make = (C, M, W, X) => {
       return P && { acts: [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { hand: k }, to: { p: to } } }], aim };
     }
     if (a) return ((A) => A && { acts: [...(m.self.hands.length > 1 ? X.free(m) : []), ...A], aim: { ...aim, bared: 1 } })(hold(m, a, 0.4));
-    if (laid(m, q)) {
+    const wood = laid(m, q);
+    if (wood) {
       /* 붙나 지켜본다. 속이 보이는 데서 숯도 안 보이면 그 불은 죽은 것이다 */ const since = aim.laid ?? m.t,
-        P = face(m, q);
+        P = face(m, q, wood);
       if (P && !P.length && !glow(m, q).length && m.t - since >= LOOK) {
         if (q.pit) m.embers = { ...m.embers, [q.pit.i]: { t: m.t, until: 0 } };
         return q === own ? step(m, { h: aim.h }) : null;
@@ -103,6 +105,7 @@ export const make = (C, M, W, X) => {
   const care = (m) => 6 + 7 * m.nature.부지런;
   const worth = (m) => Math.max(press(m.self.g.cold) - press(Math.max(0, m.self.g.cold - 30)), care(m)) - BOTHER;
   return {
+    /* 불꽃을 올리는 다음 차례. 불이 있어야 하는 다른 갈래도 이것을 부른다. {} 면 불꽃이 올랐다 */ light: step,
     // 어느 화덕에 간밤의 불씨가 묻혀 있는지는 그 집에 산 사람이 안다
     born: (m, o) => {
       m.embers = o.embers ?? {};
@@ -121,7 +124,10 @@ export const make = (C, M, W, X) => {
           h = to && T.pits(m).find((q) => T.gap(q.p, to) < INSIDE);
         if (!h || !T.alive(m, h)) continue;
         if (d.left?.some((o) => o.like === C.cinder)) m.embers[h.i] = { t: v.t, until: v.t + KEEPS };
-        else if (d.left?.some((o) => C.can(o.like, 'burn')) && m.embers[h.i]) m.embers[h.i] = { ...m.embers[h.i], coal: undefined };
+        else if (d.left?.some((o) => C.can(o.like, 'burn')) && m.embers[h.i]) {
+          const { coal, ...e } = m.embers[h.i];
+          m.embers[h.i] = e;
+        }
       }
       return 0;
     },

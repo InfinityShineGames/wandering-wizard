@@ -3,6 +3,7 @@ import { between } from '../0-kernel/sight.js';
 import { spin, facing, bounds } from '../0-kernel/shape.js';
 import { gap } from './memory.js';
 import { once } from './once.js';
+import { meant } from './tools.js';
 // 머리 높이 · 지붕을 찾아보는 높이 · 지붕 밑을 짚어 보는 눈금(m) · 불이 났던 데는 이만큼 지나면 꺼졌으리라 여긴다(초). 잠정
 const HEAD = 1.7,
   SKY = 8,
@@ -117,9 +118,9 @@ export const make = (C, M, W) => {
     for (const o of m.more) if (o.n > 0) put(o.like, o.p, o.look?.in ?? [], { id: o.id });
     return L.sort((a, b) => gap(m.self.p, a.p) - gap(m.self.p, b.p) || a.p[0] - b.p[0] || a.p[2] - b.p[2]);
   });
-  // 손에 든 그릇 { i, like, holds, n, of }. 없으면 null
-  const held = (m) => {
-    const i = m.self.hands.findIndex((o) => kinds[o.like]?.holds && kinds[o.like].opens);
+  // 물을 뜨려고 묻는, 손에 든 그릇 { i, like, holds, n, of }. 없으면 null. 다른 뜻이 쓰려고 든 것과 딴것이 든 것은 뺀다. part 는 묻는 갈래
+  const held = (m, part) => {
+    const i = m.self.hands.findIndex((o) => kinds[o.like]?.holds && kinds[o.like].opens && !(o.in ?? []).some((c) => !water(c.like) && c.n > 0.05) && !meant(m, o.like, part));
     if (i < 0) return null;
     const o = m.self.hands[i],
       w = (o.in ?? []).find((c) => water(c.like));

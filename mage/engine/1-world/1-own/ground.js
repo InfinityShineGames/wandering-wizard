@@ -134,6 +134,11 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
     low: base,
     depth: (c) => W[c],
     damp: (c) => (HOLD[c] ? G[c] / HOLD[c] : 0),
+    // 여기 뿌리가 마실 물기 0 ~ 1. 흙은 가득의 3분의 1까지만 붙들고 나머지는 깊은 데로 빠지므로, 붙들 만큼 다 붙든 것이 1이다. 물이 고인 데도 1
+    moist: (x, z) => {
+      const c = cellOf(x, z);
+      return c < 0 ? 0 : KIND[c] || W[c] > F[c] ? 1 : HOLD[c] ? Math.min(1, (G[c] * 3) / HOLD[c]) : 0;
+    },
     // 흙에 붙어 흐르지 않는 막보다 두꺼운 물이 있나
     runny: (c) => c >= 0 && W[c] > F[c],
     // 물낯의 높이(m). 물이 없으면 null

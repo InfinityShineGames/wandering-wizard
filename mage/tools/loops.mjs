@@ -1,6 +1,7 @@
 // 헛돎 찾기: 사람마다 10분 안에 새로 고른 횟수를 세어, 같은 일을 거듭 고른 때를 보인다. node tools/loops.mjs <땅> <시간> [많다고 볼 횟수] [비|맑음] [시작 시각]
 import { load } from '../engine/0-land/load.js';
 import { build } from '../engine/3-run/build.js';
+import '../engine/test/stand.js';
 const [land = 'brook', hours = 24, many = 12, sky, from] = process.argv.slice(2);
 const L0 = load(land),
   L = sky || from ? structuredClone({ known: L0.known, truth: L0.truth }) : L0;

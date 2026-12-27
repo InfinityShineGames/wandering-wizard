@@ -1,0 +1,141 @@
+// 자람: 포기에서 나고, 물과 땅심과 김매기를 타고, 베면 비고, 씨를 뿌리면 다시 선다. 몸이 놓는 것과 씻기와 닳기도 여기서 본다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { yard, one, live } from './yard.js';
+const near = (a, b, e = 1e-6) => ok.ok(Math.abs(a - b) <= e, `${a} ${b}`);
+const DAY = 86400,
+  yam = (o = {}) => ({ plants: [0, 1, 2, 3].map((i) => ({ kind: '마 덩굴', p: [i, 0, 0], bears: ['마'] })), grow: [{ kind: '마', plants: [0, 1, 2, 3], day: 4, wet: 4, max: 40, ...o }] });
+const days = (land, L, n, f) => {
+  const w = live(yard(land, L), { plans: {} }),
+    kg = w.kg();
+  f?.(w);
+  w.run(n * DAY);
+  near(w.kg(), kg, 1e-4);
+  return w;
+};
+test('포기에서 하루에 하나씩 나고, 가득 달리면 더 나지 않는다. 포기가 없으면 나지 않는다', () => {
+  ok.ok(Math.abs(days('brook', yam(), 3).many('마') - 12) <= 2);
+  ok.equal(days('brook', yam({ max: 8 }), 5).many('마'), 8);
+  ok.equal(days('brook', { ...yam(), grow: [] }, 2).many('마'), 0);
+  /* 같은 데 달린 것은 한 무더기다 */ ok.ok(days('brook', yam(), 3).all('마').length <= 4);
+});
+test('잡풀이 나면 덜 자란다. 뽑으면 도로 자란다. 거름을 주면 땅심이 돌아온다', () => {
+  const L = yam({ weeds: { kind: '잡풀', day: 0.5, most: 3, times: 0.8 }, poor: { least: 0.63, slope: 1.08 } }),
+    pull = (w) => w.all('잡풀').forEach((o) => w.own.things.do.lose(o.k, o.n)),
+    a = days('river', L, 8),
+    b = live(yard('river', L), { plans: {} });
+  for (let i = 0; i < 8; i++) {
+    b.run(DAY);
+    pull(b);
+  }
+  ok.ok(a.many('잡풀') >= 10);
+  ok.ok(b.many('마') > a.many('마') * 1.4, `${a.many('마')} ${b.many('마')}`);
+  const F = { ...L, fields: [{ what: '밭', plants: [0, 1, 2, 3], tired: 0.8, day: 0 }] },
+    poor = (w) => w.own.growth.read.all().reduce((s, o) => s + o.poor, 0);
+  ok.ok(poor(days('river', F, 1)) > 3.1);
+  ok.ok(poor(days('river', { ...F, first: [0, 1, 2, 3].map((i) => ({ kind: '거름', n: 0.5, at: { p: [i, 0, 0.3] } })) }, 1)) < 0.3);
+});
+test('가물면 덜 자라고, 물을 부으면 흙이 젖는다. 오래 잠기면 시든다', () => {
+  const L = yam({ dry: { days: 5, times: 0.6 } }),
+    a = days('sky', { ...L, plants: L.plants.map((o) => ({ ...o, kind: '채소 포기' })), grow: L.grow.map((g) => ({ ...g, kind: '채소' })) }, 9),
+    b = days('sky', { ...L, sky: '비', mm: 1, plants: L.plants.map((o) => ({ ...o, kind: '채소 포기' })), grow: L.grow.map((g) => ({ ...g, kind: '채소' })) }, 9);
+  ok.ok(b.many('채소') > a.many('채소') * 1.15, `${a.many('채소')} ${b.many('채소')}`);
+  const w = live(yard('brook', yam()), { plans: {} });
+  w.run(5 * DAY);
+  const G = () => w.own.growth.read.all()[0],
+    moist = () => w.own.ground.read.moist(0, 0),
+    dry = moist();
+  w.own.ground.do.pour(w.own.ground.read.cellOf(0, 0), 3);
+  w.run(3600);
+  ok.ok(dry < 0.05 && moist() > 0.15, `${dry} ${moist()}`);
+  /* 웅덩이에 물이 차면 이틀이면 죽고, 물이 없으면 산다 */ const sunk = (kg) => {
+    const w = live(yard('brook', { ...yam(), dips: [[0, 0, 40]] }), { plans: {} });
+    if (kg) w.own.ground.do.pour(w.own.ground.read.cellOf(0, 0), kg);
+    w.run(2 * DAY);
+    return w.own.growth.read.all()[0].live;
+  };
+  ok.deepEqual([sunk(80), sunk(0)], [0, 1]);
+});
+const wheat = (grown) => ({ plants: [{ kind: '밀 포기', p: [0, 0, 0], bears: ['밀'], t: { grown, sown: 1 } }], grow: [{ kind: '밀', plants: [0], grown: 0.066, gives: { 밀: 18, 밀짚: 18 }, wears: 0.3, poor: { least: 0.68, slope: 1.08 }, dry: { times: 0.7, worst: 0.25 } }] });
+const cut = (tool, like) => ({ act: { do: 'force', with: tool === null ? null : { hand: 0 }, on: { p: [0, 0, 0], like }, dir: [0, 0, 1], size: 1 }, for: 14400 }),
+  grip = (p, like, n = 1) => ({ act: { do: 'join', how: 'grip', what: { p, like }, n } });
+test('다 여문 밀은 손으로 집히지 않고, 낫으로 베면 떨어진다. 다 베면 빈 자리이고, 낟알을 떨어뜨려 두면 다시 싹이 난다', () => {
+  const run = (tool, more = [], sec = 40000) => {
+    const w = live(yard('sky', { ...wheat(1), first: [{ kind: '낫', at: { p: [0.6, 0, 0.9] } }], people: [one(1, [0, 0, 0.8], { dir: [0, -1], skill: { 거두기: 1 } })] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 4000 }, ...(tool ? [grip([0.6, 0, 0.9], '낫')] : []), cut(tool, '밀'), cut(tool, '밀짚'), ...more]] } });
+    w.run(sec);
+    return w;
+  };
+  const w = run('낫'),
+    G = w.own.growth.read.all()[0];
+  ok.deepEqual([w.many('밀'), w.many('밀짚')], [18, 18]);
+  ok.ok(w.all('밀').every((o) => o.at.twig === undefined), JSON.stringify(w.did(1)));
+  ok.equal(G.sown, 0);
+  ok.ok(G.poor > 0.25);
+  /* 짝: 맨손으로는 안 베인다 */ ok.ok(run(null).all('밀')[0].at.twig !== undefined);
+  const hand = live(yard('sky', { ...wheat(1), people: [one(1, [0, 0, 0.8], { dir: [0, -1] })] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 4000 }, grip([0, 0, 0], '밀', 0.4)]] } });
+  hand.run(4100);
+  ok.equal(hand.T.held(hand.k(1)).length, 0);
+  /* 떨어진 낟알에서 다시 선다. 멀면 안 난다 */ for (const [x, sown] of [[0.3, 1], [2, 0]]) {
+    const b = live(yard('sky', { ...wheat(0), plants: [{ ...wheat(0).plants[0], t: { grown: 0, sown: 0 } }], first: [{ kind: '밀', n: 0.4, at: { p: [x, 0, 0.3] } }] }), { plans: {} });
+    b.run(3 * DAY);
+    const g = b.own.growth.read.all()[0];
+    ok.equal(g.sown, sown);
+    ok.equal(g.grown > 0.1, !!sown);
+  }
+});
+test('센 바람에 나무의 열매가 떨어지고, 풀에 달린 것은 그대로다', () => {
+  const run = (gale) => {
+    const w = live(yard('brook', { sky: '바람', gale, first: [{ kind: '열매나무', at: { p: [0, 0, 0] } }, { kind: '산열매', n: 40, at: { twig: 0, p: [0.8, 1.6, 0] } }], plants: [{ kind: '열매나무', p: [0, 0, 0], of: 0, bears: ['산열매'] }] }), { plans: {} });
+    w.run(7200);
+    return w.all('산열매').reduce((n, o) => (o.at.twig === undefined ? n + o.n : n), 0);
+  };
+  ok.equal(run(0.5), 0);
+  ok.ok(run(2.5) > 5);
+});
+test('먹은 것의 얼마가 몸속에서 남고, 뒷간에 앉아 놓으면 밑의 통에 떨어진다. 한데면 땅에', () => {
+  const run = (out) => {
+    const w = live(yard('brook', { first: [{ kind: '뒷간', at: { p: [0, 0, 0] } }, { kind: '뒷간 통', at: { p: [0, 0, 0.25] } }, { kind: '구운 마', n: 3, at: { p: [0.4, 0, -1.6] } }], people: [one(1, [0, 0, -1.2], { body: { hunger: 80, gut: 60 } })] }), { plans: { 1: [[grip([0.4, 0, -1.6], '구운 마', 3), { act: { do: 'gulp', what: { hand: 0, like: '구운 마' }, n: 3 } }, { act: { do: 'rest' }, for: 9000 }, ...(out ? [] : [{ act: { do: 'go', path: [[0, 0, -0.6], [0, 0, -0.3]], pace: 0.3 } }, { act: { do: 'pose', pose: 'sit', at: [0, 0.43, 0.25] } }]), { act: { do: 'part', how: 'drop', what: { self: 1 } } }]] } }),
+      kg = w.kg();
+    w.run(12000);
+    near(w.kg(), kg, 1e-5);
+    const d = w.all('뒷거름').filter((o) => o.at.gut === undefined);
+    ok.ok(w.own.bodies.read.all()[0].g.full < 10, JSON.stringify(w.did(1)));
+    ok.ok(d.length === 1 && d[0].n > 0.05, JSON.stringify(d));
+    return w.T.of(d[0].at.in)?.kind ?? '땅';
+  };
+  ok.equal(run(0), '뒷간 통');
+  ok.equal(run(1), '땅');
+});
+test('물을 끼얹으면 때가 씻기고 몸이 젖는다. 물이 없으면 그대로다', () => {
+  const run = (water) => {
+    const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, ...(water ? [{ kind: '개울물', n: 4, at: { in: 0 } }] : [])], people: [one(1, [0, 0, 0.6], { dir: [0, -1], body: { dirt: 80 } })] }), { plans: { 1: [[{ act: { do: 'join', how: 'lay', what: { p: [0, 0, 0], like: '개울물' }, to: { self: 1 }, n: 3 } }]] } }),
+      kg = w.kg();
+    w.run(30);
+    near(w.kg(), kg);
+    const b = w.own.bodies.read.all()[0];
+    return [b.g.dirt < 10, (w.T.of(b.k).s.wet ?? 0) > 0.05];
+  };
+  ok.deepEqual(run(1), [true, true]);
+  ok.deepEqual(run(0), [false, false]);
+});
+test('날은 쓴 만큼 무뎌져 이가 빠지고 가벼워진다. 안 쓰면 그대로다', () => {
+  const run = (use) => {
+    const w = live(yard('sky', { first: [{ kind: '도끼', at: { p: [0.5, 0, 0.7] }, s: { worn: 0.99 } }, { kind: '통나무', n: 4, at: { p: [0, 0, 0] } }], people: [one(1, [0, 0, 0.9], { dir: [0, -1] })] }), { plans: { 1: [[grip([0.5, 0, 0.7], '도끼'), ...(use ? [{ act: { do: 'force', with: { hand: 0 }, on: { p: [0, 0, 0], like: '통나무' }, dir: [0, -1, 0], size: 1 }, for: 7200 }] : [])]] } }),
+      kg = w.kg();
+    w.run(7300);
+    near(w.kg(), kg, 1e-5);
+    const o = w.all('도끼')[0];
+    return [o.marks?.chip ?? 0, w.T.kg(o.k) < 1.5];
+  };
+  ok.deepEqual(run(1), [1, true]);
+  ok.deepEqual(run(0), [0, false]);
+});
+test('저장해 이으면 줄곧 산 것과 같다. 포기의 차례를 바꿔도 난 만큼이 같다', () => {
+  const L = yard('river', yam({ weeds: { kind: '잡풀', day: 0.5, most: 3, times: 0.8 } })),
+    a = live(L, { plans: {} });
+  a.run(1.3 * DAY);
+  const b = live(L, { plans: {}, saved: a.save() });
+  a.run(DAY);
+  b.run(DAY);
+  ok.equal(JSON.stringify(b.save().own), JSON.stringify(a.save().own));
+});

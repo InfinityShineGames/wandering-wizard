@@ -1,5 +1,5 @@
 // 비가 오면 한데 둔 것을 걷어 들인다: 입는 것과 때는 것. 젖은 옷은 볕이나 불가에 넌다
-import { BOTHER } from '../tools.js';
+import { BOTHER, meant } from '../tools.js';
 // 젖으면 아까운 값 · 집에서 이 안의 것만 챙긴다(m) · 젖은 옷이 거슬리는 값. 잠정
 const LOSS = 11,
   FAR = 20,
@@ -19,7 +19,8 @@ export const make = (C, M, W, X) => {
           .sort((p, q) => T.gap(m.self.p, p.p) - T.gap(m.self.p, q.p) || p.p[0] - q.p[0])
       : [];
   };
-  const mine = (m) => m.self.hands.findIndex((o) => C.can(o.like, 'wear') || C.can(o.like, 'burn'));
+  // 걷거나 널려고 든 것. 다른 일에 쓰려고 든 것은 뺀다
+  const mine = (m) => m.self.hands.findIndex((o) => (C.can(o.like, 'wear') || C.can(o.like, 'burn')) && !meant(m, o.like, 'airing'));
   // 손에 든 것을 저 데에 놓는다
   const down = (m, i, P, q) => {
     const to = P.at(-1) ?? m.self.p;
@@ -56,7 +57,7 @@ export const make = (C, M, W, X) => {
   };
   return {
     cand: (m, x) => {
-      /* 다른 일에 쓰려고 쥔 것이 있으면 그 일부터 한다 */ const v = mine(m) < 0 ? worth(m, x) : 0;
+      /* 다른 일에 쓰려고 쥔 것이 있으면 그 일부터 한다 */ const v = m.self.hands.some((o) => meant(m, o.like, 'airing')) ? 0 : worth(m, x);
       if (v > 0) x.add('걷기', v, () => step(m, x), { rain: 1 }, out(m, x)[0]?.p);
       const h = hang(m, x);
       if (h)
