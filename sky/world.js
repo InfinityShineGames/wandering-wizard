@@ -2906,6 +2906,12 @@ export class World {
       const g = this.toward(me, [h.at], around(h.at, h.ref), '일', s);
       if (g !== true) return g;
     }
+    /* 곁에 불이 있으면 비빌 까닭이 없다. 그 불을 옮긴다 */ if (this.flame(me, h.ref, h)) {
+      me.doing = null;
+      for (const k of ['with', 'on', 'dir', 'size']) delete s[k];
+      Object.assign(s, { a: '잇기', how: '얹음' });
+      return;
+    }
     const m = match(this.on(h), h.kind, this.state(h), (r) => (heats(r) && within(r, EMBER) ? 1 : 0));
     if (!m) return false;
     if (me.doing?.s !== s) {
