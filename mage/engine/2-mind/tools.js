@@ -89,7 +89,7 @@ export const make = (C, M, W) => {
     const s = W.start(m),
       /* 거기서 막혔던 만큼 더 기다린다. 5초에서 두 배씩 20초까지 */ wait = Math.min(20, 5 * (1 << Math.min(6, Math.max(0, jams(m, P) - 1)))),
       far = P.some((q) => (q[0] - s.p[0]) * (q[0] - s.p[0]) + (q[2] - s.p[2]) * (q[2] - s.p[2]) > 0.02);
-    return [...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), /* 돌아갈 데 없이 막고 선 사람이 있으면 잠깐 기다렸다 간다 */ ...(far && W.held(m, P) ? [{ act: { do: 'rest' }, for: wait, queue: 1 }] : []), ...(far ? [{ act: { do: 'go', path: P, pace } }] : [])];
+    return [...(s.via ? [{ act: { do: 'pose', pose: 'sit', at: s.via } }] : []), ...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), /* 돌아갈 데 없이 막고 선 사람이 있으면 잠깐 기다렸다 간다 */ ...(far && W.held(m, P) ? [{ act: { do: 'rest' }, for: wait, queue: 1 }] : []), ...(far ? [{ act: { do: 'go', path: P, pace } }] : [])];
   };
   // 사람에 대한 기억과 말(people.js)
   const who = people(C);

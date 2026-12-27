@@ -1,6 +1,6 @@
 // 가리킨 것을 손이 찾는다: 저 점에 있는 저렇게 생긴 것. 세계의 번호를 묻지 않는다
 import { between } from '../../0-kernel/sight.js';
-import { HAND, spans, shoulderOf, under } from '../../0-kernel/arm.js';
+import { HAND, spans, shoulderOf, under, hollow, rim } from '../../0-kernel/arm.js';
 // 가리킨 사람이 그새 움직였어도 그 사람으로 보는 거리(m). 잠정
 const STEP = 1.5;
 const alike = (o, w) => (w.like === undefined || o.kind === w.like) && (w.marks === undefined || JSON.stringify(o.marks ?? null) === JSON.stringify(w.marks));
@@ -10,6 +10,12 @@ export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
     if (!spans(things.at(k, time.now()).p, things.pose(k), bodies.of(k).tall, p)) return false;
     const b = between(blocks(), shoulder(k), p);
     return !b || b.k === own?.k || under(b, p);
+  };
+  // 그 물건에 닿나. 속이 트인 그릇과 그 속의 것은 속에서 가장 가까운 데에 손을 넣는다
+  const hand = (k, o, p) => {
+    if (!kinds[things.of(o).kind].opens || !things.still(o)) return can(k, p, { k: o });
+    const [x, , z] = things.at(k, time.now()).p;
+    return can(k, rim(p, hollow(things.boxes(o, time.now()), p), x, z), { k: o });
   };
   // 속에 든 것은 그릇의 자리로 본다
   const spot = (k, t) => {
@@ -61,7 +67,7 @@ export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
     for (const o of things.near(p, 0.8, t)) look(o, o.k, o.k);
     /* 같은 거리면 자리와 모습의 차례로. 번호가 가르지 않는다 */ const by = (o) => JSON.stringify([o.p, things.of(o.k).s, things.of(o.k).n]);
     L.sort((a, b) => (Math.abs(a.d - b.d) > 1e-6 ? a.d - b.d : by(a) < by(b) ? -1 : by(a) > by(b) ? 1 : a.k - b.k));
-    return L.find((o) => (sight ? !eyes || o.k === eyes : can(who, o.p, { k: o.of }))) ?? null;
+    return L.find((o) => (sight ? !eyes || o.k === eyes : hand(who, o.of, o.p))) ?? null;
   };
   // 가리킨 데에 고인 물. 손으로 뜬다 { on 칸, kind, kg }
   const pool = (who, w) => {

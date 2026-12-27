@@ -187,8 +187,8 @@ export const make = (C, M, W) => {
       if (!r.acts?.length) {
         if (r.say && !say) say = r.say;
         if (r.say || r.aim || r.wait) keep(m, c, { ...r, aim: r.aim ?? c.aim });
-        /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다 */ else if (raw === null && !c.old && c.aim && !W.pinned(m)) m.fails.push({ do: 'aim', what: c.what, key: c.key ?? {}, p: m.self.p, t: m.t, sour: LATER });
-        /* 여러 걸음의 뜻은 어느 걸음이 막혔는지 모르므로 그 뜻이 안 되는 것으로 적고, 한 걸음의 일은 그 데에 길이 없는 것으로 적는다 */ else if (c.at && !W.pinned(m)) m.fails.push({ do: 'way', p: c.at, t: m.t });
+        /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다. 여러 걸음의 뜻은 어느 걸음이 막혔는지 모르므로 그 뜻이 안 되는 것으로 적고, 한 걸음의 일은 그 데에 길이 없는 것으로 적는다 */ else if (raw === null && !c.old && c.aim && !W.pinned(m)) m.fails.push({ do: 'aim', what: c.what, key: c.key ?? {}, p: m.self.p, t: m.t, sour: LATER });
+        else if (c.at && !W.pinned(m)) m.fails.push({ do: 'way', p: c.at, t: m.t, sour: LATER });
         continue;
       }
       /* 물어본 뒤에는 하지 못해도 달라진 뜻을 적는다. 끝낸 칸의 결과를 그 뜻이 벌써 받아 갔기 때문이다 */ const put = () => c.old && later(keep(m, c, { ...r, aim: r.aim ?? c.aim }), m.t, LATER);

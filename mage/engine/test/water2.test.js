@@ -93,3 +93,28 @@ test('물이 고인 데에 앉아 쉬지 않고 마른 데로 옮겨 쉰다', ()
   ok.equal(w.pose(1), 'sit');
   ok.ok(Math.max(Math.abs(p[0]), Math.abs(p[2])) > 1.4, JSON.stringify(p));
 });
+test('팔이 가운데까지 안 닿는 넓은 수조에서도 가장자리에서 물을 마신다. 둘레를 벽으로 막으면 못 마신다', () => {
+  const ring = Array.from({ length: 16 }, (_, i) => {
+      const a = [1, 0.9239, 0.7071, 0.3827, 0, -0.3827, -0.7071, -0.9239, -1, -0.9239, -0.7071, -0.3827, 0, 0.3827, 0.7071, 0.9239][i],
+        b = [0, 0.3827, 0.7071, 0.9239, 1, 0.9239, 0.7071, 0.3827, 0, -0.3827, -0.7071, -0.9239, -1, -0.9239, -0.7071, -0.3827][i];
+      return { plate: [1.4 * a, 0.3, 1.4 * b], u: [0, 1, 0], v: [-b, 0, a], a: 0.3, b: 0.3, th: 0.15 };
+    }),
+    수조 = { mat: '돌', holds: 900, opens: 1, parts: [...ring, { block: [0, 0.02, 0], h: [1.3, 0.02, 1.3] }] },
+    run = (x) => {
+      const w = home([man(1, [0, 0, -4], { knows: { eaten: ['물'] }, body: body({ thirst: 70 }) })], [{ kind: '수조', at: { p: [0, 0, 1] } }, { kind: '물', n: 200, at: { in: 0 } }, ...x], { more: { kinds: { 수조 } } });
+      w.run(300);
+      return w.did(1).filter((d) => d.do === 'gulp' && d.n > 0).length;
+    };
+  ok.ok(run([]) > 0);
+  ok.equal(run([...side(2.2, -2, 4), ...side(-2.2, -2, 4), ...door(-2, 0.01), ...door(4, 0.01)]), 0);
+});
+test('구석의 침대에서 깬 사람은 옆 침대로 옮겨 앉아 내려선다. 그 사이가 벽이면 못 나온다', () => {
+  const run = (wall) => {
+    const beds = [{ kind: '침대', at: { p: [0, 0, 0] } }, { kind: '침대', at: { p: [1.1, 0, 0] } }, { kind: '빵', at: { p: [3.2, 0, 0] } }],
+      w = home([man(1, [0, 0, 0], { knows: { eaten: ['빵'] }, at: { bed: 0 }, body: body({ hunger: 60 }) })], [...beds, ...side(-0.6, -1.2, 1.2), ...door(-1.12, 0.01), ...door(1.12, 0.01).filter((o) => o.at.p[0] < 1.2), ...(wall ? side(0.55, -1.2, 1.2) : [])], {});
+    w.run(200);
+    return w.at(1)[0];
+  };
+  ok.ok(run(0) > 1.5, String(run(0)));
+  ok.ok(run(1) < 0.55, String(run(1)));
+});
