@@ -482,10 +482,11 @@ export const costOf = (me, m, c) => cost(me, m, c),
 const cost = (me, m, c) =>
   m * (0.052 - 0.028 * me.t.부지런 + 0.13 * p15(me.g.피로 / 100)) + (c.dark > 0.6 ? m * 0.06 + me.t.겁 * 4 : 0) + (c.wet ? m * 0.08 : 0);
 const stash = (me, x, n) => [go(me.home), loose(x, n, me.home)];
-// 손에 든 것을 먹거나 마신다. 끼니는 제집에서면 앉아서 먹는다. s 는 손에 넣기까지의 길
+// 손에 든 것을 먹거나 마신다. 끼니는 어디서든 앉아서 먹는다. 걸터앉을 것이 있으면 거기, 없으면 땅에. s 는 손에 넣기까지의 길
 const dine = (me, s, x, n) => {
-  const at = s.findLast((k) => k.a === '이동')?.to ?? me.at;
-  return [...s, ...(at === me.home && HOMES[at] && eff(me, x).h + eff(me, x).raw > 0 ? [posed('앉기', at, { opt: 1 })] : []), swallow(x, n)];
+  const at = s.findLast((k) => k.a === '이동')?.to ?? me.at,
+    e = eff(me, x);
+  return [...s, ...(e.h + e.raw > 0 ? [posed('앉기', at ?? null, { opt: 1 })] : []), swallow(x, n)];
 };
 // ---- 지금 할 만한 일들
 // 제 몸을 돌보는 일은 앓아도 덜 끌리지 않는다
@@ -2524,7 +2525,8 @@ export const onGreed = (me, e, c) =>
   !((me.scold ?? -1e9) > c.t - 900) &&
   X[e.x].common &&
   !X[e.x].fuel &&
-  e.from[0] === 's' &&
+  spot(me, e.from) &&
+  !spot(me, e.from).own &&
   e.n >= 5 &&
   parch(me, 0.3) &&
   !kin(me.id, e.w) &&

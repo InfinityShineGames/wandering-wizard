@@ -1,5 +1,5 @@
 // 마을이 함께 쓰는 자리와 집 안의 살림. 자리는 모두 solid.js 의 것이고, 놓인 물건은 goods.js 가 세계에 있는 만큼 그린다
-import { qy, qmul, fit, cl } from './kit.js'; import { landH, rimAt } from './stage.js'; import { HOMES, THATCH } from '../land.js';
+import { qy, qmul, fit, cl } from './kit.js'; import { landH, rimAt } from './stage.js'; import { HOMES, THATCH, GROUND } from '../land.js';
 import { HW, HD, ALTAR, BLOCK, ANVIL, FORGE, TUB, LINE, HIVES, COOP, DUMMY, PRIVY, RACK, HOOK, CHEST, BASIN, HAMPER, POTTY, RAIL, CRATE, local } from '../solid.js';
 const rot = (a) => [Math.sin(a / 2), 0, 0, Math.cos(a / 2)], rz = (a) => [0, 0, Math.sin(a / 2), Math.cos(a / 2)], RANK = { rank: (p) => p.k ?? 5, min: 0.003 };
 const putter = (E) => (L, name, wx = [0.25, 0.2, 0, 0], c) => { for (const p of L.P) { p.wx ??= wx; if (c) p.wc ??= c; } return E.batch(fit.run(L.P, RANK), name); };

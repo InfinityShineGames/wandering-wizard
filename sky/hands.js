@@ -191,6 +191,8 @@ export const Hands = {
         return g;
       },
       take: (n, e) => {
+        const was = (this.bag(from)[x] ?? []).filter((l) => !s.off || l.at === s.off);
+        if (was.length && was.every((l) => l.hand && liveAt(me, l.hand) === me.home)) e.back = 1; /* 우리가 놓았던 것을 도로 집는다 */
         this.skipUp = s.low ? 1 : 0;
         const L = this.take(from, x, n, me, s.off, s.sly);
         this.skipUp = 0;
@@ -199,12 +201,8 @@ export const Hands = {
           return false;
         }
         e.n = M.n0(L);
-        if (L.every((l) => l.hand && liveAt(me, l.hand) === me.home)) e.back = 1;
         if (s.off && L.some((l) => ['떨어짐', '날림', '깨짐'].includes(l.h?.at(-1)?.[1]))) e.fell = 1;
-        for (const l of L) {
-          l.hand = undefined;
-          if (H.back) l.back = 1;
-        }
+        if (H.back) for (const l of L) l.back = 1;
         this.put(own, x, L);
         return true;
       },
@@ -564,6 +562,7 @@ export const Hands = {
   // ---- 자세. 관절을 바꾸고, 그 자세를 받칠 데로 몇 걸음 옮긴다
   do_pose(me, s) {
     if (s.at && me.at !== s.at) return false;
+    if (s.x) return this.tilts(me, s);
     const r = this.berth(me, s);
     if (r !== true) return r;
     const lie = s.pose === '눕기',
@@ -581,6 +580,20 @@ export const Hands = {
       }
     }
     this.emit({ w: me.id, a: '자세', pose: s.pose, ...(b ? { bed: true } : {}) });
+    return true;
+  },
+  // 쥔 것을 기울인다. 부어지는 것이면 기울인 데로 흘러내린다. xz 는 팔이 닿는 데
+  tilts(me, s) {
+    const x = s.x,
+      n = Math.min(s.n ?? 99, this.has(P_(me.id), x)),
+      [a, b] = s.xz ?? [me.x + (me.fx ?? 0) * 0.5, me.z + (me.fz ?? 1) * 0.5];
+    if (!(n > 0) || !bodyOf(x).pour || sq(a - me.x) + sq(b - me.z) > LONG * LONG) return false;
+    const L = this.take(P_(me.id), x, n);
+    this.emit({ w: me.id, a: '자세', pose: s.pose, x, n: M.n0(L) });
+    if (X[x].d && this.sea) {
+      this.pourOut(x, M.n0(L), a, b);
+      for (const l of L) this.ended(l, '쏟음', me.id, x);
+    } else for (const l of L) this.dropAt(x, l, [a, this.soilY(a, b) + 0.1, b], '놓침', me.id);
     return true;
   },
   // 그 자세를 받칠 데. 눕는 데는 잠자리, 앉는 데는 걸터앉을 것이나 불가, 쪼그리는 데는 뒷간이나 남의 눈이 없는 데

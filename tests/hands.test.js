@@ -195,6 +195,28 @@ test('훔치기라는 이름은 기록을 읽는 쪽에서만 붙는다', () => 
   ok.notEqual(labelOf(e).name, '훔치기');
   ok.ok(steals([e], 0, V) && !steals([yes, e], 1, V));
 });
+test('일하는 자리에 놓은 것은 놓은 사람이 물건에 남는다. 남은 가려서 손대지 않을 뿐 막히지 않는다', () => {
+  const ref = 's:화덕',
+    f = (id, sly) => {
+      const W = alone(stage(12, [1, 5])),
+        q = at(W, 1, ...W.slot(W.p[1], ref));
+      q.at = ref;
+      W.put('p1', '채소', [{ n: 3, made: [] }]);
+      const b = { ref };
+      play(W, q, [loose('채소', 3, ref, { b })]);
+      ok.equal(W.store[ref].채소[0].hand, 1);
+      W.t += 10; /* 막 손대던 참은 지났다 */
+      const p = id === 1 ? q : at(W, id, ...W.slot(W.p[id], ref));
+      p.at = ref;
+      p.g.허기 = 99;
+      play(W, p, [grab('채소', 3, ref, { off: W.store[ref].채소[0].at, ...(sly ? { sly: true } : {}) })]);
+      const e = did(W, (e) => e.a === '잇기' && e.w === id)[0];
+      return [W.has('p' + id, '채소'), e?.back];
+    };
+  ok.deepEqual(f(1), [3, 1], '제가 놓은 것을 도로 집는다');
+  ok.deepEqual(f(5), [0, undefined], '남의 것인 줄 알면 고르지 않는다');
+  ok.deepEqual(f(5, 1), [3, undefined], '마음먹으면 집어진다');
+});
 test('건네려면 받는 사람이 깨어 있고, 손이 남고, 받을 마음이 있어야 한다', () => {
   const f = (g) => {
     const W = alone(stage(12, [1, 3])),
@@ -248,6 +270,22 @@ test('먹여 주면 받은 사람이 삼키고, 놓아 버리면 땅에 떨어�
       .flatMap((B) => B.도끼 ?? [])
       .some((l) => l.fall && Math.hypot(l.at[0] - q.x, l.at[2] - q.z) < 1.2 && l.at[1] < 0.3),
   );
+});
+test('쥔 물을 기울이면 그 자리의 땅으로 흐르고, 손에서 없어진 만큼 땅에 있다', () => {
+  const W = alone(stage(12, [1])),
+    q = at(W, 1, ...EMPTY),
+    was = W.sea.W.reduce((a, b) => a + b, 0),
+    wet = () => W.sea.W.reduce((a, b) => a + b, 0) - was;
+  W.put('p1', '물', [{ n: 4, made: [] }]);
+  play(W, q, [posed('기울이기', null, { x: '물', n: 3 })]);
+  ok.equal(W.has('p1', '물'), 1);
+  const a = wet();
+  ok.ok(a > 0);
+  play(W, q, [posed('기울이기', null, { x: '물', n: 1 })]);
+  ok.ok(Math.abs(wet() - (a * 4) / 3) < a * 0.02, `${a} ${wet()}`);
+  W.put('p1', '물', [{ n: 1, made: [] }]);
+  play(W, q, [posed('기울이기', null, { x: '물', xz: [q.x + 4, q.z] })]);
+  ok.equal(W.has('p1', '물'), 1, '팔이 닿지 않는 데로는 못 붓는다');
 });
 test('볼일은 쪼그려 쉬는 동안 몸이 비우는 것이고, 앉아 쉬어서는 비지 않는다', () => {
   const f = (s) => {
