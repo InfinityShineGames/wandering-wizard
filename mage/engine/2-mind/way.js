@@ -3,7 +3,7 @@ import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, stra
 import { slide } from '../0-kernel/grid.js';
 import { heading } from './jam.js';
 import { foot, apart } from '../0-kernel/shape.js';
-import { armOf, shoulderOf, eyeOf, under } from '../0-kernel/arm.js';
+import { armOf, shoulderOf, eyeOf, under, hollow, rim } from '../0-kernel/arm.js';
 import { between, points } from '../0-kernel/sight.js';
 import { over as stepOver, SHIFT as REACH } from '../0-kernel/body.js';
 // 사람을 본 지 얼마 동안 아직 거기 있다고 여기나(초). 잠정
@@ -139,7 +139,7 @@ export const make = (C, M) => {
       q = [b[0], y, b[2]];
     return !between(C.see, p, q, B.skip) && !(B.more && between(B.more, p, q));
   };
-  // 어디서부터 걷나. 눕거나 앉아 있으면 먼저 곁에 내려선다. { p 걷기 시작할 데, off 내려설 데 }
+  // 어디서부터 걷나. 눕거나 앉아 있으면 먼저 곁에 내려선다. { p 걷기 시작할 데, off 내려설 데, via 그 앞에 옮겨 앉을 데 }
   const start = (m) => {
     const p = m.self.p,
       g = C.grid.map,
@@ -149,19 +149,24 @@ export const make = (C, M) => {
       memo = O.get(m),
       key = JSON.stringify([p, full]);
     if (memo[5] === key) return memo[6];
-    const c = cellOf(g, p[0], p[2]),
-      R = 7,
-      L = [];
-    for (let j = -R; j <= R; j++)
-      for (let i = -R; i <= R; i++) {
-        const q = c + j * N + i;
-        if (q < 0 || q >= N * N) continue;
-        const [x, z] = midOf(g, q),
-          d = (x - p[0]) * (x - p[0]) + (z - p[2]) * (z - p[2]);
-        if (d > SHIFT * SHIFT || full.some((s) => (x - s[0]) * (x - s[0]) + (z - s[2]) * (z - s[2]) < 0.18)) continue;
-        /* 몸을 옮길 틈이 있어야 한다: 앉고 누울 때와 같은 자로, 가슴 높이로 트였나 본다 */ for (const h of floorsOf(D, q)) if (h <= Math.max(p[1] - 0.1, C.y(x, z) + 0.12) && h > p[1] - 1 && clear(m, p, [x, h, z])) L.push([d, q, x, h, z]);
-      }
-    L.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[3] - b[3]);
+    // 앉은 채 a 에서 옮겨 갈 수 있는 바닥들 [거리의 제곱, 칸, x, 높이, z]. 가까운 차례로
+    // low 이보다 낮은 데만(m, a 의 높이에서). 내려설 때는 앉은 데보다 낮은 바닥이고, 옮겨 앉을 때는 같은 높이도 된다
+    const near = (a, low) => {
+      const c = cellOf(g, a[0], a[2]),
+        R = 7,
+        L = [];
+      for (let j = -R; j <= R; j++)
+        for (let i = -R; i <= R; i++) {
+          const q = c + j * N + i;
+          if (q < 0 || q >= N * N) continue;
+          const [x, z] = midOf(g, q),
+            d = (x - a[0]) * (x - a[0]) + (z - a[2]) * (z - a[2]);
+          if (d > SHIFT * SHIFT || full.some((s) => (x - s[0]) * (x - s[0]) + (z - s[2]) * (z - s[2]) < 0.18)) continue;
+          /* 몸을 옮길 틈이 있어야 한다: 앉고 누울 때와 같은 자로, 가슴 높이로 트였나 본다 */ for (const h of floorsOf(D, q)) if (h <= Math.max(a[1] + low, C.y(x, z) + 0.12) && h > a[1] - 1 && clear(m, a, [x, h, z])) L.push([d, q, x, h, z]);
+        }
+      return L.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[3] - b[3]);
+    };
+    const L = near(p, -0.1);
     /* 걸어 나가면 가장 넓은 데로 이어지는 바닥으로, 그 가운데 가장 가까운 데로. 침대의 낮은 틀도 디딜 수는 있지만 거기서는 아무 데도 못 간다 */ let b = null,
       most = 0;
     for (const [, q, x, h, z] of L) {
@@ -171,25 +176,37 @@ export const make = (C, M) => {
       b = [x, h, z];
       if (r >= ROOM - 1e-9) break;
     }
+    /* 곧바로 내려설 데가 막다른 데뿐이면(구석의 침대) 옆 침대로 한 번 옮겨 앉아 내려선다 */ let via = null;
+    if (most < ROOM - 1e-9)
+      for (const [, , x, h, z] of near(p, 0.05)) {
+        const t = near([x, h, z], -0.1).find(([, q, , k]) => roomOf(D, q, k, ROOM) >= ROOM - 1e-9);
+        if (!t) continue;
+        via = [x, h, z];
+        b = [t[2], t[3], t[4]];
+        break;
+      }
     memo[5] = key;
-    return (memo[6] = b ? { p: b, off: b } : { p });
+    return (memo[6] = b ? { p: b, off: b, ...(via ? { via } : {}) } : { p });
   };
   return {
     // 앉거나 누운 데서 일어설 틈이 없나. 그러면 어디로도 길이 안 나오지만, 저기가 막힌 것은 아니다
     pinned: (m) => m.self.pose !== 'stand' && m.self.pose !== 'crawl' && !start(m).off,
     // p 에 손이 닿는 데까지. self 는 집으려는 그것(처음 표의 몇째나 따로 적은 것)
     // L 은 거기 놓으려는 것의 상자들. 제 몸이 선 데에는 못 놓으므로 비켜 선다
-    reach: (m, p, self = {}, L = []) => {
+    reach: (m, c, self = {}, L = []) => {
       const PUT = L.map((b) => [foot(b), b.c[1] - b.e[1], b.c[1] + b.e[1]]),
         B = M.blocks(m),
+        /* 속이 트인 그릇이면 가운데가 아니라 가장자리에서 손을 넣는다 */ pot = self.i !== undefined ? C.first[self.i] : self.id !== undefined ? m.more.find((o) => o.id === self.id) : null,
+        r = pot && C.kinds[pot.kind ?? pot.like]?.opens ? hollow(pot.boxes ?? C.placed(pot, pot.p, pot.q), c) : 0,
         may = (x, h, z) => {
-          const s = shoulderOf([x, h, z], 'stand', m.tall);
+          const s = shoulderOf([x, h, z], 'stand', m.tall),
+            p = rim(c, r, x, z);
           const no = (b) => b && !under(b, p) && (self.i === undefined || b.i !== self.i) && (self.id === undefined || b.of !== self.id);
           return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - STOOP && !PUT.some(([f, lo, hi]) => hi > h + 0.05 && lo < h + m.tall && apart(f, x, z) < WAIST) && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
         };
       /* 누가 서거나 앉은 데는 뺀다. 남은 데가 없으면 그 사람이 비킬 줄로 알고 간다 */ const F = still(m),
         room = (x, h, z) => !F.some((q) => (x - q.p[0]) * (x - q.p[0]) + (z - q.p[2]) * (z - q.p[2]) < NEAR * NEAR);
-      return (F.length ? find(m, p, armOf(m.tall) - 0.12, (x, h, z) => room(x, h, z) && may(x, h, z)) : null) ?? find(m, p, armOf(m.tall) - 0.12, may);
+      return (F.length ? find(m, c, armOf(m.tall) - 0.12 + r, (x, h, z) => room(x, h, z) && may(x, h, z)) : null) ?? find(m, c, armOf(m.tall) - 0.12 + r, may);
     },
     // p 에 있는 그것(L 상자들)이 서서 보이는 데까지. 손이 닿는 데와 다르다: 벽감 속은 바로 앞에서 덮개에 가린다
     look: (m, p, L) => {

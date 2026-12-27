@@ -1,7 +1,7 @@
 // 가리킨 것을 손이 찾는다: 저 점에 있는 저렇게 생긴 것. 세계의 번호를 묻지 않는다
 import { between } from '../../0-kernel/sight.js';
 import { spin } from '../../0-kernel/shape.js';
-import { HAND, spans, shoulderOf, under } from '../../0-kernel/arm.js';
+import { HAND, spans, shoulderOf, under, hollow, rim } from '../../0-kernel/arm.js';
 /* 이만큼 넘게 땅에 들어가 있으면 묻힌 것이다(m) */ const SUNK = 0.08;
 // 가리킨 사람이 그새 움직였어도 그 사람으로 보는 거리(m). 잠정
 const STEP = 1.5;
@@ -71,6 +71,12 @@ export const make = ({ things, bodies, blocks, time, kinds, ground, knots }) => 
       return [{ ...s, rod: x < 0 ? [m, b] : [a, m] }];
     });
   };
+  // 그 물건에 닿나. 속이 트인 그릇과 그 속의 것은 속에서 가장 가까운 데에 손을 넣는다
+  const hand = (k, o, p) => {
+    if (!kinds[things.of(o).kind].opens || !things.still(o)) return can(k, p, { k: o });
+    const [x, , z] = things.at(k, time.now()).p;
+    return can(k, rim(p, hollow(things.boxes(o, time.now()), p), x, z), { k: o });
+  };
   // 속에 든 것은 그릇의 자리로 본다
   const spot = (k, t) => {
     let i = k;
@@ -121,7 +127,7 @@ export const make = ({ things, bodies, blocks, time, kinds, ground, knots }) => 
     for (const o of things.near(p, 0.8, t)) look(o, o.k, o.k);
     /* 같은 거리면 자리와 모습의 차례로. 번호가 가르지 않는다 */ const by = (o) => JSON.stringify([o.p, things.of(o.k).s, things.of(o.k).n]);
     L.sort((a, b) => (Math.abs(a.d - b.d) > 1e-6 ? a.d - b.d : by(a) < by(b) ? -1 : by(a) > by(b) ? 1 : a.k - b.k));
-    if (sight || !w.at) return L.find((o) => (sight ? !eyes || o.k === eyes : can(who, o.p, { k: o.of }))) ?? null;
+    if (sight || !w.at) return L.find((o) => (sight ? !eyes || o.k === eyes : hand(who, o.of, o.p))) ?? null;
     /* 손을 댈 데가 따로 있다: 긴 들보의 끝, 말뚝의 머리. 정말 그것의 겉이어야 한다 */ /* 그것이 옮겨졌으면 댈 데도 함께 옮겨졌다 */ const on = (o) => w.at.map((v, i) => v + o.p[i] - w.p[i]),
       o = L.find((o) => skin(o.k, on(o)) < HAND && can(who, on(o), { k: o.of }));
     return o ? { ...o, p: on(o) } : null;

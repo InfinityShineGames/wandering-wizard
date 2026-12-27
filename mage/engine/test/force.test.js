@@ -167,3 +167,27 @@ test('말뚝의 머리를 치면 땅에 박힌다. 세게 칠수록 깊다. 보�
     b = -at(drive(0.4, 60), '말뚝')[1];
   ok.ok(a > 0.1 && a > b * 1.2, `${a} ${b}`);
 });
+test('맨손으로 치면 얼굴을 가리키든 점을 가리키든 같은 부딪힘이다. 상처는 세기와 맞은 데에서 나오고, 여린 주먹은 느낌만 남는다', () => {
+  const hit = (on, size, x = {}) => {
+    const w = world([man(1, [0, 0, 0], x), man(2, [0, 0, 0.7], { dir: [0, -1] })], [], { 1: [[force(on, [0, 0, 1], size)], [rest(50)]], 2: [[rest(50)]] }, { more });
+    w.run(3);
+    return [w.own.bodies.read.of(w.k(2)).wounds, felt(w, 2).filter((f) => f.what === 'hit').map((f) => [f.where, f.n])];
+  };
+  const face = hit({ p: [0, 0, 0.7], face: 2 }, 1);
+  ok.deepEqual(face, hit({ p: [0, 0, 0.7], like: '사람' }, 1));
+  ok.ok(face[1].length === 1 && face[1][0][1] > 5, JSON.stringify(face));
+  ok.ok(hit({ p: [0, 0, 0.7], face: 2 }, 0.3)[1][0][1] < face[1][0][1]);
+  ok.deepEqual(hit({ p: [0, 0, 0.7], face: 2 }, 0.3)[0], {});
+  /* 짝: 머리를 치면 다친다. 어른 둘 몫의 힘이면 몸도 다친다 */ ok.ok(hit({ p: [0, 0, 0.7], like: '사람', at: [0, 1.6, 0.53] }, 1)[0].head > 20);
+  ok.ok(hit({ p: [0, 0, 0.7], face: 2 }, 1, { strong: 24 })[0].body > 0);
+});
+test('혼자 쥔 가는 막대는 꺾이고 굵은 것은 안 꺾인다. 함께 쥔 것을 당기면 겨룬다', () => {
+  const bend = (kind, x = {}) => {
+    const w = world([man(1, [0, 0, 0], x)], [{ kind, at: { p: [0, 0, 0.5] } }], { 1: [[grip([0, 0, 0.5], kind), force({ hand: 0 }, [0, -1, 0], 1), rest(50)]] }, { more: { ...more, kinds: { ...more.kinds, 잔가지: { mat: '나무', parts: [{ rod: [[-0.4, 0.008, 0], [0.4, 0.008, 0]], r: 0.008 }] } } } });
+    w.run(4);
+    return w.T.all().filter((o) => o.kind === kind).length;
+  };
+  ok.equal(bend('잔가지'), 2);
+  ok.equal(bend('장대'), 1);
+  ok.equal(bend('잔가지', { tall: 1, strong: 0.5, kg: 14, age: 4 }), 1);
+});

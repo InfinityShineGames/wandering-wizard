@@ -3,6 +3,13 @@
 import { press, cl } from '../tools.js';
 import { feels } from '../../0-kernel/say.js';
 const /* 한 번 안아 준 사람을 다시 안기까지(초). 옛 엔진(mind.onSee)의 900분 */ HELD = 54000;
+// 내게서 그쪽으로. 힘의 쪽은 세계에서 잰다
+const toward = (a, b) => {
+  const x = b[0] - a[0],
+    z = b[2] - a[2],
+    n = Math.sqrt(x * x + z * z);
+  return n < 0.05 ? [0, 0, 1] : [Math.round((x / n) * 100) / 100, 0, Math.round((z / n) * 100) / 100];
+};
 export const make = (C, M, W, X) => {
   const P = X.who;
   // 어린 만큼(0 ~ 1): 뛰노는 것이 좋은 나이에서 차츰 준다. 옛 엔진(mind.youth)
@@ -109,7 +116,7 @@ export const make = (C, M, W, X) => {
           x.add('정', 10 + r.like * 0.1, () => ((A) => A && [...A, { act: { do: 'join', how: 'lay', what: { self: 1 }, to: { hand: { p: s[0], face: f } } } }])(X.visit(m, f, 0.8)), { w: f });
         if (P.kin(m, f)) continue;
         const a = rage(m, f);
-        if (m.age > 13 && r.sore > 40 && a > 58 && P.here(m, f, 2.6)) x.add('화', (a - 50) * 0.6, () => ((A) => A && [...A, { act: { do: 'force', with: null, on: { p: s[0], face: f }, dir: [0, 0, 1], size: Math.round(cl(a / 130, 0.2, 1) * 100) / 100 } }])(X.visit(m, f, 0.8)), { w: f });
+        if (m.age > 13 && r.sore > 40 && a > 58 && P.here(m, f, 2.6)) x.add('화', (a - 50) * 0.6, () => ((A) => A && [...A, { act: { do: 'force', with: null, on: { p: s[0], face: f }, dir: toward(m.self.p, s[0]), size: Math.round(cl(a / 130, 0.2, 1) * 100) / 100 } }])(X.visit(m, f, 0.8)), { w: f });
         /* 보기 싫은 사람 곁을 떠난다 */ else if ((r.sore > 34 || r.like < -28) && t - m.folks.shun > 14400 && !(m.home !== null && P.flat(m.homes[m.home].p, m.self.p) < 3))
           x.add(
             '피함',
