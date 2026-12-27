@@ -503,7 +503,7 @@ const chilled = (me, s, why, c, long = 0) => {
     } else if (k.a === '손쓰기' && out(k.b?.ref ?? at)) n += 30;
     else if (k.a === '쉼' && out(k.at ?? at)) n += k.n ?? 10;
     else if (k.a === '옮김' && out(at)) n += 1;
-    else if ((k.a === '힘' || k.a === '끊기' || k.how === '두름') && out(k.at ?? at)) n += 10;
+    else if ((k.a === '힘' || k.a === '끊기' || k.on) && out(k.at ?? at)) n += 10;
   }
   if (out(at)) n = Math.max(n, long);
   return n ? press(Math.min(100, me.g.추움 + n * r)) - press(me.g.추움) : 0;

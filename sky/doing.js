@@ -206,7 +206,7 @@ export const Doing = {
   },
   // ---- 잇기
   do_tie(me, s) {
-    if (s.how === '두름') return this.winds(me, s);
+    if (s.on) return this.winds(me, s); // 무엇에 두르나
     if (s.from?.q) return this.steadies(me, s);
     if (s.x[0] === 'p') return this.takesUp(me, s);
     if (X[s.x].w > M.strong(me)) return this.grips(me, s);

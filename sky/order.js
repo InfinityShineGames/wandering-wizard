@@ -434,7 +434,7 @@ export const spent = (me, r, c) => {
         m += at === me.at ? c.dist(s.to) : c.span(at, s.to);
         at = s.to;
       }
-    } else m += s.a === '힘' ? 12 : s.a === '끊기' ? 8 : s.how === '두름' ? 5 * s.n : 1;
+    } else m += s.a === '힘' ? 12 : s.a === '끊기' ? 8 : s.on ? 5 * s.n : 1;
   }
   return m;
 };
