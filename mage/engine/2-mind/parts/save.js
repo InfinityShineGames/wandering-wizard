@@ -2,8 +2,7 @@
 // 헤엄쳐 가 닿으면 업고 나온다. 못 닿으면 물가에서 사람을 부른다. 저도 빠질 수 있다는 겁을 함께 잰다
 import { press, cl, BOTHER } from '../tools.js';
 import { dives } from '../../0-kernel/arm.js';
-const /* 헤엄치는 한 분에 지치는 만큼과 짐 15kg마다의 곱 · 다시 외치기까지 마음이 차는 동안(초). 잠정 */ TIRE = 3,
-  LOAD = 15,
+const /* 헤엄치는 한 분에 지치는 만큼 · 다시 외치기까지 마음이 차는 동안(초). 잠정 */ TIRE = 3,
   CRY = 600,
   /* 헤엄치는 빠르기(m/s) · 물가에서 떨어져 내려놓는 데(m). 잠정 */ SWIM = 0.8,
   DRY = 0.75,
@@ -13,7 +12,7 @@ export const make = (C, M, W, X) => {
     flat = P.flat;
   const mark = (m, f, is, p, t) => {
     const was = m.wet[f];
-    m.wet[f] = { is, p, t, since: was?.is === is ? was.since : t };
+    m.wet[f] = { is, p, t, since: was?.is === is ? was.since : t, ...(was?.cry ? { cry: was.cry } : {}) };
     return !was || was.is !== is;
   };
   const load = (m) => (m.self.back ?? []).findIndex((o) => o.like === C.body);
@@ -39,7 +38,7 @@ export const make = (C, M, W, X) => {
   const fear = (m, f, r) => {
     if (!r.far) return 0;
     const kg = 22 * (m.folk[f]?.tall ?? 1.6) * (m.folk[f]?.tall ?? 1.6),
-      T = m.self.g.tired + (r.far / SWIM / 60) * TIRE * (2 + kg / LOAD) * (m.age < 14 || m.age > 65 ? 1.6 : 1);
+      /* 홀로 가고, 물이 받쳐 주는 몸을 그 부피만큼 더 헤치며 끌고 온다 */ T = m.self.g.tired + (r.far / SWIM / 60) * TIRE * (2 + kg / (22 * m.tall * m.tall)) * (m.age < 14 || m.age > 65 ? 1.6 : 1);
     return press(cl(T, 0, 100)) * (0.5 + m.nature.겁) + 10 * m.nature.겁;
   };
   const go = (m, f) => {
@@ -47,7 +46,7 @@ export const make = (C, M, W, X) => {
       r = way(m, w);
     if (!r) return null;
     const A = [...X.free(m), ...X.go(m, r.walk, 0.9)];
-    if (r.far) A.push({ act: { do: 'go', path: [r.sea], pace: 0.9, swim: 1 } });
+    /* 물에 든 이는 떠내려간다. 처음 본 데가 아니라 그 사람을 좇는다 */ if (r.far) A.push({ act: { do: 'go', after: { p: w.p, face: f }, pace: 0.9, gap: 0.6, swim: 1 } });
     return { acts: [...A, { act: { do: 'join', how: 'lay', what: { p: w.p, face: f }, to: { back: 1 } } }], aim: { w: f, edge: r.edge ?? r.walk.at(-1) ?? m.self.p } };
   };
   const dry = (m, f) => {
@@ -68,9 +67,21 @@ export const make = (C, M, W, X) => {
         if (h.ashore) dry(m, f);
         else if (mark(m, f, h.sunk ? 'sunk' : h.flails ? 'flails' : 'swims', h.p, m.t)) think = 1;
       }
+      /* 제 입으로 살려 달라고 한다. 겉모습보다 먼저 믿는다 */ for (const { by, c } of m.heard)
+        if (c.s === 'sunk' && by !== null && c.w === by && !c.want) {
+          const p = m.wet[by]?.p ?? c.p ?? m.spot[by]?.[0];
+          if (!p) continue;
+          if (!(m.t - (m.wet[by]?.cry ?? -1e9) < CRY)) think = 1;
+          if (!m.wet[by]) mark(m, by, 'swims', p, m.t);
+          m.wet[by].cry = m.t;
+        }
       /* 벌써 아는 일은 다시 들었다고 새로워지지 않는다. 그러지 않으면 서로의 외침이 메아리친다 */ for (const { by, c } of m.heard) if (c.s === 'sunk' && typeof c.w === 'number' && !c.want && !m.wet[c.w] && !(m.t - (m.rescue.dry[c.w] ?? -1e9) < EYES)) {
         const p = c.p ?? m.spot[c.w]?.[0];
         if (by !== null && p && mark(m, c.w, 'flails', p, m.t)) think = 1;
+      }
+      /* 첨벙거리는 소리가 나면 그쪽을 돌아본다 */ if (!think && v.heard.some((h) => h.noise === 'splash') && m.t - (m.rescue.turned ?? -1e9) > 20) {
+        m.rescue.turned = m.t;
+        think = 'look';
       }
       /* 업으려다 못 업었다 */ for (const d of v.did) if (d.no && !d.cut && d.act.to?.back && m.wet[d.act.what?.face]) m.rescue.miss[d.act.what.face] = m.t;
       return think;

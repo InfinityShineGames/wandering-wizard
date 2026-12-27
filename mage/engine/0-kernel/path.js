@@ -138,15 +138,16 @@ export function straight(m, a, b) {
 }
 // 이만큼 넘게 위나 아래에 있는 면은 거기 있는 것이 아니다(m). 침대 곁의 바닥과 지붕을 가른다. 잠정
 const APART = 0.7;
-// 가장 가까운 디딜 칸과 그 높이
-function near(m, p) {
+// 가장 가까운 디딜 칸과 그 높이. most 칸 안에서. 물 가운데서 뭍을 찾을 때는 땅 끝까지다
+export const nearest = (m, p) => near(m, p, m.N);
+function near(m, p, most = 28) {
   const c = cellOf(m, p[0], p[2]),
     h = c < 0 ? null : level(m, c, p[1]);
   if (h !== null && Math.abs(h - p[1]) <= APART) return [c, h];
   const o = (m.N * m.C) / 2,
     i0 = Math.floor((p[0] + o) / m.C),
     j0 = Math.floor((p[2] + o) / m.C);
-  for (let r = 1; r < 28; r++) {
+  for (let r = 1; r < most; r++) {
     let b = null,
       bd = 1e9;
     for (let j = -r; j <= r; j++)

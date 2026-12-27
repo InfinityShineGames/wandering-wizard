@@ -24,8 +24,8 @@ export const make = (C, M, W, X) => ({
   cand: (m, x) => {
     if (!m.deep) return;
     /* 숨을 못 쉬면 더는 못 견딘다. 떠 있으면 지쳐 가라앉을 때가 가까운 만큼이다 */ x.add('숨', press(m.deep > 1 ? 100 : cl(60 + 0.4 * m.self.g.tired, 0, 100)), () => {
-      const P = W.off(m, 14, () => true);
-      return P && P.length ? [{ act: { do: 'go', path: P, pace: 0.9 } }, { act: { do: 'pose', pose: 'stand' } }] : null;
+      /* 뭍이 어디인지 알면 멀어도 그쪽으로 헤엄친다 */ const p = W.shore(m);
+      return p && [{ act: { do: 'go', path: [p], pace: 0.9 } }, { act: { do: 'pose', pose: 'stand' } }];
     });
   },
 });

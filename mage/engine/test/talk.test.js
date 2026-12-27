@@ -428,11 +428,11 @@ test('잘 데 없는 낯선 사람에게 묵고 가라고 한다. 남는 자리�
   same([stay(c), c.mind(1).home], [true, null]);
 });
 test('잘 데 없는 사람은 저녁에 사람을 찾아가 재워 달라고 하고, 자리가 남는 집이면 거기 눕는다. 한낮이거나 제 집이 있으면 안 묻고, 자리가 없으면 거절당한다', () => {
-  const run = (beds, start = 68400, home = null) => {
+  const run = (beds, start = 68400, home = null, body = { tired: 50, sleepy: 60 }) => {
     const w = town(
       [
         /* 말수도 적고 먼저 권할 줄도 모르지만 인정은 있다 */ { name: '한이', home: 0, age: 40, at: [-1, 0, -1], nature: { 말수: 0, 인정: 0.7, 겁: 0.6 } },
-        { name: '두리', ...(home === null ? { from: '먼 데' } : { home }), at: { p: [4, 0, 1], dir: [-1, 0, -0.4] }, nature: { 말수: 0, 겁: 0.2 }, body: { tired: 50, sleepy: 60 } },
+        { name: '두리', ...(home === null ? { from: '먼 데' } : { home }), at: { p: [4, 0, 1], dir: [-1, 0, -0.4] }, nature: { 말수: 0, 겁: 0.2 }, body },
         { home: 0, age: 9, at: [-3, 0, -3] },
       ],
       Array.from({ length: beds }, (_, i) => BED([-5 + i * 1.1, 0, -5], 0)),
@@ -445,7 +445,8 @@ test('잘 데 없는 사람은 저녁에 사람을 찾아가 재워 달라고 �
   };
   same(run(3), [true, true, true, true]);
   same(run(2).slice(0, 2), [true, false]);
-  same(run(3, 43200)[0], false);
+  /* 잘 데 걱정은 어두워질 때가 가깝거나 졸릴 때 난다. 시각이 정하지 않는다 */ same([12, 13, 14.9].map((h) => run(3, h * 3600, null, {})[0]), [false, false, false]);
+  same([run(3, 57600, null, {})[0], run(3, 46800)[0]], [true, true]);
   same(run(3, 68400, 1)[0], false);
 });
 test('우리 집에 자리가 없으면 자리가 남는 줄 아는 집으로 가 보라고 한다. 거기 가서 청받아 눕는다. 그런 집을 모르면 거절만 한다', () => {
@@ -927,7 +928,7 @@ test('검토 18: 업힌 사람이 깨면 내려선다. 앓는 사람은 업힌 �
     ],
   );
   const held = (strong) => {
-    const w = world([man(1, [0, 0, 0], { strong: 12 }), man(2, [0.6, 0, 0], { strong, tall: 1.2, kg: 24, at: { pose: 'lie' } })], [], { 1: [[rest(1), grip([0.6, 0, 0], '사람'), rest(300)]], 2: [[rest(6), { act: { do: 'part', how: 'drop', what: { self: 1 } } }, rest(300)]] });
+    const w = world([man(1, [0, 0, 0], { strong: 12 }), man(2, [0.6, 0, 0], { strong, tall: 1.2, kg: 24, at: { pose: 'lie' } })], [], { 1: [[rest(1), grip([0.6, 0, 0], '사람'), rest(300)]], 2: [[rest(6), { act: { do: 'part', how: 'drop', what: { self: 1 }, dir: [1, 0] } }, rest(300)]] });
     w.run(5);
     const up = !!w.T.of(w.k(2)).at.hand;
     w.run(8);

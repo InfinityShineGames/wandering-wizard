@@ -12,6 +12,21 @@ export const make = (known) => {
     M = memory(C),
     W = ways(C, M),
     T = think(C, M, W);
+  // 접어 둔 일 가운데 다시 떠오르는 것이 있나: 막혔던 길이 트인 것을 보았거나, 다시 해 볼 때가 되었다
+  const again = (m) => {
+    let r = m.fails.some((f) => f.sour && f.do === 'aim' && f.t + f.sour === m.t);
+    if (!m.fails.some((f) => f.q)) return r;
+    const now = W.print(m),
+      open = new Map(),
+      ask = (q) => ((k) => open.get(k) ?? open.set(k, W.opened(m, q)).get(k))(JSON.stringify(q));
+    m.fails = m.fails.filter((f) => {
+      if (!f.q || f.map === now) return true;
+      if (ask(f.q)) return !(r = true);
+      f.map = now;
+      return true;
+    });
+    return r;
+  };
   const band = (g) => ['hunger', 'thirst', 'tired', 'sleepy', 'cold'].map((n) => Math.floor(g[n] / BAND));
   return {
     // 처음 기억을 담은 마음. 무엇을 아는지는 부르는 쪽(3-run/first)이 정한다
@@ -30,6 +45,10 @@ export const make = (known) => {
             think = 1;
             m.why = { ...m.why, by: [...(m.why.by ?? []), p.name] };
           }
+        if (again(m)) {
+          think = 1;
+          m.why = { ...m.why, by: [...(m.why.by ?? []), 'again'] };
+        }
         return { look: 0, think };
       }
       const was = m.self,
@@ -65,6 +84,10 @@ export const make = (known) => {
           think = 1;
           by.push(p.name);
         }
+      }
+      if (again(m)) {
+        think = 1;
+        by.push('again');
       }
       if (lips) m.why = { ...m.why, lips: 1 };
       if (slept) m.woke = 1;
