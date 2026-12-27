@@ -106,7 +106,7 @@ export const solid = ({ boxes, kg, p, q, v = [0, 0, 0], w = [0, 0, 0], rub = 0.6
 // 점 p(세계)에 P(N·s)만큼 맞은 몸이 얻는 빠르기 { v, w }
 export const struck = (b, p, P) => {
   const c = cross([p[0] - b.p[0], p[1] - b.p[1], p[2] - b.p[2]], P);
-  return { v: P.map((x) => x * b.im), w: rot(b.q, by(b.iI, back(b.q, c))).map((x) => cl(x, -20, 20)) };
+  return { v: P.map((x) => x * b.im), w: rot(b.q, by(b.iI, back(b.q, c))) };
 };
 // 굳은 몸의 놓인 데를 도로 제 자리의 점으로
 export const placeOf = (b) => {
@@ -166,47 +166,58 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
     b.land = 1;
     hold(b, r, n);
   };
-  // b 의 r 을 n 쪽으로 밀 때 정말 움직이는 쪽. 벌써 무엇이 받치고 있는 데는 그리로 밀리지 않고, 미는 힘이 받치는 데로 곧장 간다. 돌려주는 것 { m 옮겨 가는 쪽, t 도는 쪽, g 얼마나 가볍게 밀리나 }
-  const aim = (b, r, n) => {
-    const spinOf = (w) => rot(b.q, by(b.iI, back(b.q, w))),
-      by2 = (x, y) => b.im * dot(x.n, y.n) + dot(x.w, y.t),
-      full = (n, w) => ({ n, w, t: spinOf(w) }),
-      less = (x, y, k) => ({ n: x.n.map((v, i) => v - y.n[i] * k), w: x.w.map((v, i) => v - y.w[i] * k), t: x.t.map((v, i) => v - y.t[i] * k) }),
-      E = [];
-    let x = full(n, cross(r, n));
-    const L = b.held.map((h) => ({ ...h, c: by2(x, h) })).filter((h) => h.c < -1e-9);
-    if (L.length > 1) L.sort((p, q) => p.c - q.c);
-    for (const h of L) {
-      /* 이 사이에 간 만큼 */ const go = [b.p[0] - b.o[0], b.p[1] - b.o[1], b.p[2] - b.o[2]],
-        spin = spun(b.oq, b.q, 1),
-        off = (y) => dot(go, y.n) + dot(spin, y.w);
-      /* 앞의 것이 받쳐서 이제 안 눌리는 데와 벌써 떨어지고 있는 데는 받치지 않는다 */ if (by2(x, h) > -1e-9 || off(h) > 1e-6) continue;
-      let y = h;
-      for (const e of E) y = less(y, e, by2(y, e));
-      const s = by2(y, y);
-      if (s < 1e-6 * by2(h, h)) continue;
-      const k = 1 / sqrt(s),
-        e = { n: y.n.map((v) => v * k), w: y.w.map((v) => v * k), t: y.t.map((v) => v * k) };
-      E.push(e);
-      /* 받치는 데로 가던 것은 거기서 먼저 멎는다 */ shift(b, { m: e.n.map((v) => v * b.im), t: e.t }, -off(e));
-      x = less(x, e, by2(x, e));
-    }
-    return { m: x.n.map((v) => v * b.im), t: x.t, g: by2(x, x) };
+  // 몸 하나를 미는 것과 그 몸이 가는 것은 여섯 수로 적는다: n 세계에서 잰 쪽, w 몸에서 잰 비트는 쪽, t 그것이 몸을 돌리는 쪽
+  // 도는 쪽을 몸에서 재는 까닭: 가는 막대는 제 축으로는 만 배나 쉽게 돈다. 세계에서 재어 두면 몸이 조금만 돌아도 축으로 돌던 것이 막대를 휘두르는 것으로 바뀌어 없던 힘이 생긴다
+  const lever = (b, r, n) => {
+    const w = back(b.q, cross(r, n));
+    return { n, w, t: by(b.iI, w) };
   };
+  // 두 쪽이 서로 얼마나 거드나. 저와 저의 것은 그쪽으로 얼마나 가볍게 밀리나
+  const along = (b, x, y) => b.im * dot(x.n, y.n) + dot(x.w, y.t),
+    mix = (x, y, k) => ({ n: x.n.map((v, i) => v + y.n[i] * k), w: x.w.map((v, i) => v + y.w[i] * k), t: x.t.map((v, i) => v + y.t[i] * k) });
   const shift = (b, x, l) => {
-    for (let i = 0; i < 3; i++) b.p[i] += x.m[i] * l;
-    turn(b.q, x.t, l);
+    for (let i = 0; i < 3; i++) b.p[i] += x.n[i] * b.im * l;
+    turn(b.q, rot(b.q, x.t), l);
   };
   const lay = (b, x, l) => {
-    shift(b, x, l);
-    for (let i = 0; i < 3; i++) b.o[i] += x.m[i] * l;
-    turn(b.oq, x.t, l);
+    const t = rot(b.q, x.t);
+    for (let i = 0; i < 3; i++) {
+      b.p[i] += x.n[i] * b.im * l;
+      b.o[i] += x.n[i] * b.im * l;
+    }
+    turn(b.q, t, l);
+    turn(b.oq, t, l);
   };
-  // b 의 r 을 무엇이 n 쪽으로 받치고 있다
+  // b 의 r 을 n 쪽으로 밀 때 정말 움직이는 쪽. 벌써 무엇이 받치고 있는 데는 그리로 밀리지 않고, 미는 힘이 받치는 데로 곧장 간다
+  // 받치는 데로 가던 것은 먼저 거기서 멎는다. 받치는 힘은 일을 하지 않으므로 이것은 지닌 힘을 줄이기만 한다
+  const aim = (b, r, n) => {
+    let x = lever(b, r, n);
+    const L = b.held.map((h) => ({ h, c: along(b, x, h) })).filter((o) => o.c < -1e-9);
+    if (!L.length) return { ...x, g: along(b, x, x) };
+    if (L.length > 1) L.sort((p, q) => p.c - q.c);
+    const go = [b.p[0] - b.o[0], b.p[1] - b.o[1], b.p[2] - b.o[2]],
+      spin = back(b.q, spun(b.oq, b.q, 1)),
+      E = [];
+    let stop = null;
+    const off = (y) => dot(go, y.n) + dot(spin, y.w) + (stop ? along(b, stop, y) : 0);
+    for (const { h } of L) {
+      /* 앞의 것이 받쳐서 이제 안 눌리는 데와 벌써 떨어지고 있는 데는 받치지 않는다 */ if (along(b, x, h) > -1e-9 || off(h) > 1e-6) continue;
+      let y = h;
+      for (const e of E) y = mix(y, e, -along(b, y, e));
+      const s = along(b, y, y);
+      if (s < 1e-6 * along(b, h, h)) continue;
+      const e = mix({ n: [0, 0, 0], w: [0, 0, 0], t: [0, 0, 0] }, y, 1 / sqrt(s));
+      E.push(e);
+      stop = mix(stop ?? { n: [0, 0, 0], w: [0, 0, 0], t: [0, 0, 0] }, e, -off(e));
+      x = mix(x, e, -along(b, x, e));
+    }
+    if (stop) shift(b, stop, 1);
+    return { ...x, g: along(b, x, x) };
+  };
+  // b 의 r 을 무엇이 n 쪽으로 받치고 있다. 저장하지 않고 짧은 사이마다 다시 모은다
   const hold = (b, r, n) => {
-    if (b.held.length > 7 || b.held.some((h) => dot(h.n, n) > 0.99 && abs(h.r[0] - r[0]) + abs(h.r[1] - r[1]) + abs(h.r[2] - r[2]) < 0.01)) return;
-    const w = cross(r, n);
-    b.held.push({ r, n, w, t: rot(b.q, by(b.iI, back(b.q, w))) });
+    if (b.held.some((h) => dot(h.n, n) > 0.99 && abs(h.r[0] - r[0]) + abs(h.r[1] - r[1]) + abs(h.r[2] - r[2]) < 0.01)) return;
+    b.held.push({ r, ...lever(b, r, n) });
   };
   const touch = (a, ra, b, rb, n, d, ia, ib) => {
     const no = [-n[0], -n[1], -n[2]],
@@ -651,10 +662,6 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
           if (vy < -0.35 && dv > 0 && b.e) b.v[1] += -vy * b.e * cl(dv / -vy, 0, 1) * 0.5;
           const j = cl(1 - b.roll * b.land * H * 6, 0, 1);
           for (let i = 0; i < 3; i++) b.w[i] *= j;
-        }
-        for (let i = 0; i < 3; i++) {
-          b.v[i] = cl(b.v[i], -34, 34);
-          b.w[i] = cl(b.w[i], -40, 40);
         }
       }
       time += H;

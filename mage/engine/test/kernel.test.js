@@ -4,6 +4,7 @@ import { hash, chance, number } from '../0-kernel/rand.js';
 import { route, straight, mapWith, cellOf, midOf, lengthOf } from '../0-kernel/path.js';
 import { props, balance } from '../0-kernel/strain.js';
 import { solid, flow } from '../0-kernel/tumble.js';
+import { spin } from '../0-kernel/shape.js';
 
 test('우연은 누가 · 언제 · 무엇 때문에에서만 나오고 고르다', () => {
   ok.equal(chance(7, 100, 3, '떨림', 0), chance(7, 100, 3, '떨림', 0));
@@ -135,4 +136,52 @@ test('덩이의 면과 모서리도 닿는다. 어떤 크기의 덩이도 어떤
   };
   for (const size of [0.05, 0.1, 0.2, 0.3]) for (const r of [0.01, 0.02, 0.05, 0.1]) for (const x of [0, 0.3 * size, 0.6 * size]) for (const q of [[0, 0, 0, 1], [0, 0.382683, 0, 0.92388], [0.13, 0.05, 0.2, 0.96975]]) ok.ok(run(size, r, x, q) > 0.65 + r, [size, r, x, run(size, r, x, q)].join());
   ok.ok(run(0.1, 0.02, 0.2) < 0.56);
+});
+// 지닌 힘의 합: 높이 · 가는 것 · 도는 것
+const heldBy = (B) =>
+  B.reduce((s, b) => {
+    const back = spin([-b.q[0], -b.q[1], -b.q[2], b.q[3]], b.w),
+      [xx, yy, zz, xy, xz, yz] = b.I,
+      [x, y, z] = back;
+    return s + b.m * 9.81 * b.p[1] + 0.5 * b.m * (b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]) + 0.5 * (xx * x * x + yy * y * y + zz * z * z) + xy * x * y + xz * x * z + yz * y * z;
+  }, 0);
+test('사람도 바람도 없으면 지닌 힘의 합은 늘지 않는다: 가는 막대 · 얇은 판 · 긴 것 · 덩이가 겹쳐 떨어져도', () => {
+  const kinds = [[rod(0.01, 1.5), 0.53], [rod(0.005, 0.4), 0.035], [rod(0.04, 2), 11], [box([0.6, 0.015, 0.1]), 3], [box([0.5, 0.004, 0.5]), 4], [box([0.15, 0.15, 0.15]), 20], [box([1.5, 0.1, 0.1]), 34]],
+    Q = [[0, 0, 0, 1], [0.19, 0.05, 0.23, 0.95303], [0.1, 0.3, 0.1, 0.94340], [0.5, 0.1, 0.3, 0.80623]],
+    /* 우연 대신 고르게 훑는다 */ pick = (n, m) => hash(5, n, m) % 1000 / 1000;
+  let most = 0;
+  for (let n = 0; n < 60; n++) {
+    const B = Array.from({ length: 2 + (n % 3) }, (_, i) => {
+      const [b, kg] = kinds[(n * 3 + i * (1 + (n % 5))) % kinds.length],
+        q = i ? Q[(n + i) % 4] : Q[0];
+      return solid({ boxes: [b], kg, p: [(pick(n, i) - 0.5) * 0.6, i ? 0.5 + i * 1.9 : 0.1 + (b.round ? b.h[0] : b.h[1]), (pick(n, i + 9) - 0.5) * 0.6], q, v: i ? [0, -6 * pick(n, i + 20), 4 * (pick(n, i + 30) - 0.5)] : [0, 0, 0] });
+    }),
+      S = n % 2 ? [-0.9, 0.9].map((x, i) => ({ k: 10 + i, boxes: [{ ...box([0.05, 0.05, 0.3], [x, 0.05, 0]) }], rub: 0.6 })) : [],
+      base = B.reduce((s, b) => s + b.m * 9.81 * 0.02, 0),
+      all = heldBy(B) - base;
+    let low = heldBy(B),
+      up = 0;
+    for (let i = 0; i < 130; i++) {
+      flow({ B, S, y: () => 0, sec: 1 / 60, least: 9 });
+      const e = heldBy(B);
+      up = Math.max(up, e - low);
+      low = Math.min(low, e);
+    }
+    most = Math.max(most, up / all);
+    /* 겹친 자리를 맞추느라 조금 들리는 것이 백에 둘까지 */ ok.ok(up < 0.02 * all, n + ': ' + up.toFixed(2) + 'J / ' + all.toFixed(1) + 'J');
+  }
+  ok.ok(most < 0.02);
+});
+test('깔린 가는 막대는 튀어 나가지 않는다. 널이 비스듬히 떨어진 지름 2cm 막대', () => {
+  for (const [sp, tilt, off] of [[4, 0.8, 0], [4, 0.8, 0.05], [8, 0, 0], [8, 0.8, 0.05]]) {
+    const b = solid({ boxes: [box([0.6, 0.015, 0.1])], kg: 3, p: [0, 1.42, off - 0.8 * (tilt ? 1.02964 : 0)], q: [0.19, 0.05, 0.23, 0.95303], v: [0, -sp * (tilt ? 0.696707 : 1), tilt ? sp * 0.717356 : 0] }),
+      r = solid({ boxes: [{ ...rod(0.01, 1.5), u: [0, 1, 0], v: [1, 0, 0], w: [0, 0, 1] }], kg: 0.53, p: [0, 0.61, 0], q: [0, 0, 0, 1] }),
+      S = [-1.3, 1.3].map((x, i) => ({ k: 10 + i, boxes: [box([0.05, 0.05, 0.3], [x, 0.55, 0])], rub: 0.6 }));
+    let fast = 0;
+    for (let i = 0; i < 120; i++) {
+      flow({ B: [b, r], S, y: () => 0, sec: 1 / 60, least: 9 });
+      for (const x of [b, r]) fast = Math.max(fast, Math.sqrt(x.v[0] * x.v[0] + x.v[1] * x.v[1] + x.v[2] * x.v[2]));
+    }
+    ok.ok(fast < sp + 7, [sp, tilt, off, fast].join());
+  }
 });
