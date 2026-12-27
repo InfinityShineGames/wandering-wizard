@@ -1,6 +1,6 @@
 import { spin } from '../0-kernel/shape.js';
 // 떨어짐. 놓인 것 밑에 아무것도 없으면 내려가기 시작하고, 닿는 초에 그 면에 놓인다. 까닭은 묻지 않는다
-export const needs = { read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.near', 'things.still', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'from.rests', 'from.floors', 'from.base', 'from.tied'], submit: ['things.move', 'news.put'], on: ['things.place', 'joins', 'ground'] };
+export const needs = { read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.near', 'things.still', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'from.borne', 'from.floors', 'from.base', 'from.tied'], submit: ['things.move', 'news.put'], on: ['things.place', 'joins', 'ground'] };
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   const drop = (o, t) => {
@@ -32,7 +32,7 @@ export const make = (read, submit) => {
       for (const k of [...S].sort((a, b) => a - b)) {
         const o = things.of(k);
         /* 매인 것이 버티는지는 이어짐의 법칙이 센다 */ if (from.tied(k) || o.at.hung !== undefined || o.at.twig !== undefined) continue;
-        /* 몸도 같다: 발밑이 없어지면 떨어진다 */ if (!from.rests(k).length) drop(o, t);
+        /* 몸도 같다: 발밑이 없어지면 떨어진다 */ if (!from.borne(k)) drop(o, t);
       }
     },
     // 떨어지던 것이 닿는 초

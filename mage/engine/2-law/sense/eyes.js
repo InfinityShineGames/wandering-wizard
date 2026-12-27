@@ -14,7 +14,7 @@ const ahead = (q) => {
   const v = spin(q, [0, 0, 1]);
   return [v[0], v[2]];
 };
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.all', 'things.held', 'things.worn', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.held', 'things.worn', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first'] };
 export const make = ({ things, bodies, from }, truth, known, X) => {
   const { see, first } = from;
   const body = (e, q, t) => {
@@ -86,14 +86,15 @@ export const make = ({ things, bodies, from }, truth, known, X) => {
         const l = X.look(things.of(i));
         L.push([far(things.at(i, t).p), Object.keys(l).length ? { i: n, look: l } : { i: n }]);
       }
-      for (const o of things.all()) {
-        if (!(o.at.p || o.at.way) || first.same(o.k) || bodies.of(o.k)) continue;
+      for (const i of first.rest()) {
+        const o = things.of(i);
+        if (!(o.at.p || o.at.way) || bodies.of(i)) continue;
         if (!see.sees(e, o.k, t, hid)) continue;
         const v = things.at(o.k, t);
         L.push([far(v.p), { ...X.like(o), p: pt(v.p), q: v.q.map(r3), look: X.look(o) }]);
       }
       const sort = (A) => A.sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1]) < JSON.stringify(b[1]) ? -1 : 1)).map((x) => x[1]);
-      return { floor: see.floor(e, t).map(([c, b]) => [c, r2(b)]), things: sort(L), people: sort(P) };
+      return { floor: see.floor(e, t).map(([c, b, z]) => (z === 0 ? [c, r3(b), 0] : [c, r3(b)])), things: sort(L), people: sort(P) };
     },
   };
 };

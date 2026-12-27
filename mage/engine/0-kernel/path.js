@@ -25,7 +25,11 @@ export const midOf = (m, c) => {
   return [((c % m.N) + 0.5) * m.C - o, (Math.floor(c / m.N) + 0.5) * m.C - o];
 };
 // 그 칸에서 디딜 수 있는 높이들
-export const floorsOf = (m, c) => (m.wall[c] === 0 ? [m.h[c]] : m.wall[c] === 1 ? NONE : m.more.get(c));
+export const floorsOf = (m, c) => (m.wall[c] === 0 ? [m.h[c]] : m.wall[c] === 1 ? NONE : several(m, c));
+// 면이 여럿인 칸의 높이들. 고친 지도는 고친 칸만 갖고 나머지는 앞 지도에서 읽는다
+const several = (m, c) => {
+  for (let o = m; o; o = o.base?.m) if (o.more.has(c)) return o.more.get(c);
+};
 // 그 칸의 디딜 높이들을 적는다
 export const setFloors = (m, c, F) => {
   m.wall[c] = F.length === 1 ? 0 : F.length ? 2 : 1;
@@ -36,7 +40,7 @@ export const setFloors = (m, c, F) => {
 };
 // 몇 칸만 다른 지도. L [[칸, 높이들], …]. 앞 지도는 그대로다
 export const mapWith = (m, L) => {
-  const o = { ...m, wall: Uint8Array.from(m.wall), h: Float64Array.from(m.h), more: new Map(m.more) };
+  const o = { ...m, wall: new Uint8Array(m.wall), h: new Float64Array(m.h), more: new Map() };
   for (const [c, F] of L) setFloors(o, c, F);
   /* 어느 지도의 어느 칸을 고친 것인가. 무리를 처음부터 다시 세지 않으려고 */ o.base = { m, L: [...L].map(([c]) => c) };
   o.group = null;
@@ -104,7 +108,7 @@ function near(m, p) {
 // 걸어서 오갈 수도 있는 칸끼리의 무리. 다른 무리면 길이 없다. 같은 무리라도 길이 없을 수는 있다. 지도 하나에 한 번, 처음 물을 때 센다
 // 몇 칸만 다른 지도는 앞 지도의 무리에서 센다: 새로 트인 칸이 잇는 무리들을 합친다. 막힌 칸이 가르는 것은 세지 않는다(같은 무리로 남는다)
 const groups = (m) => m.group ?? (m.group = m.base ? patch(m) : flood(m));
-const heights = (m, c) => (m.wall[c] === 0 ? [m.h[c]] : m.wall[c] === 1 ? NONE : m.more.get(c));
+const heights = floorsOf;
 const linked = (m, a, y, q, v, dx, dz) => {
   if (Math.abs(v - y) > STEP) return false;
   if (!dx || !dz) return true;
@@ -128,21 +132,21 @@ const flood = (m) => {
   };
   for (let c = 0; c < NN; c++) {
     if (wall[c] === 1) continue;
-    for (let l = 0; l < (wall[c] === 2 ? m.more.get(c).length : 1); l++) {
+    for (let l = 0; l < (wall[c] === 2 ? several(m, c).length : 1); l++) {
       if (of(c + NN * l)) continue;
       const g = size.push(0) - 1;
       set(c + NN * l, g);
       while (S.length) {
         const n = S.pop(),
           a = n % NN,
-          y = wall[a] === 0 ? h[a] : m.more.get(a)[Math.floor(n / NN)],
+          y = wall[a] === 0 ? h[a] : several(m, a)[Math.floor(n / NN)],
           x = a % N,
           z = Math.floor(a / N);
         for (const [dx, dz] of NB) {
           if (x + dx < 0 || z + dz < 0 || x + dx >= N || z + dz >= N) continue;
           const q = a + dz * N + dx;
           if (wall[q] === 1) continue;
-          const F = wall[q] === 0 ? null : m.more.get(q);
+          const F = wall[q] === 0 ? null : several(m, q);
           for (let i = 0; i < (F ? F.length : 1); i++) if (!of(q + NN * i) && linked(m, a, y, q, F ? F[i] : h[q], dx, dz)) set(q + NN * i, g);
         }
       }
@@ -257,6 +261,7 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
       const h = one(c);
       return h === undefined ? stepOn(m, c, y) !== null : Math.abs(h - y) <= STEP;
     },
+    /* 가장 걷기 쉬운 칸의 값. 이보다 싸게 갈 수는 없다 */ least = (m.least ??= way.reduce((a, b) => Math.min(a, b), 10) / 10),
     bx = B0[0] % N,
     bz = Math.floor(B0[0] / N),
     /* 닿는 거리만큼은 덜 가도 되므로 그만큼 뺀다 */ less = Math.ceil(close / m.C),
@@ -264,7 +269,7 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
       const x = Math.max(0, Math.abs((c % N) - bx) - less),
         z = Math.max(0, Math.abs(Math.floor(c / N) - bz) - less),
         k = Math.min(x, z);
-      return Math.floor((14 * k + 10 * (Math.max(x, z) - k)) * 0.7);
+      return Math.floor((14 * k + 10 * (Math.max(x, z) - k)) * least);
     },
     Q = [[s, 0]],
     e0 = est(A[0]);

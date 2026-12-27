@@ -1,6 +1,6 @@
 // 기억. 믿는 것은 늘 마지막으로 본 대로다. 보였어야 하는데 안 보인 것은 「없더라」로 고쳐 적고 지우지 않는다
 // 마음 m 은 글로 적을 수 있는 값뿐이다
-import { clear as open, catches, fivePoints, index, hides } from '../0-kernel/sight.js';
+import { clear as open, catches, points, index, hides } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
 // 같은 것으로 보는 거리(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
@@ -51,7 +51,7 @@ export const make = (C) => {
     round: (m, v) => {
       const eye = eyeOf(m.self.p, m.self.pose, m.tall),
         seen = new Set(),
-        lit = new Map(v.floor),
+        lit = new Map(v.floor.map(([c, b]) => [c, b])),
         t = v.t;
       for (const o of v.things) {
         if (o.i !== undefined) {
@@ -77,22 +77,19 @@ export const make = (C) => {
       m.folk = m.folk ?? {};
       for (const q of v.people) if (q.face !== undefined) m.folk[q.face] = { ...q, t };
       /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m);
-      /* 그 점 둘레의 밝기 가운데 가장 어두운 것. 처마 밑은 곁의 마당보다 어둡고, 상 위의 것은 그 밑의 바닥이 안 보여도 보인다. 의심스러우면 믿던 대로 둔다 */ const bright = (c) => {
-          let b = lit.get(c);
-          for (const d of [1, -1, C.rows, -C.rows, C.rows + 1, C.rows - 1, 1 - C.rows, -1 - C.rows]) if (lit.has(c + d)) b = Math.min(b ?? 1, lit.get(c + d));
-          return b;
+      const should = (o, self) => {
+          const f = self.i !== undefined ? C.first[self.i] : o,
+            /* 그 칸이나 그 곁의 바닥이 보일 때만 밝기를 안다. 그 밖은 믿던 대로 둔다 */ b = lit.get(C.cellAt(f.p[0], f.p[2]));
+          if (b === undefined) return false;
+          const L = self.i !== undefined ? f.boxes : C.placed(o, o.p, o.q),
+            w = C.form(f).wide,
+            p = points(L)[0];
+          return catches(gap(eye, p) * 1.1, w, b) && !hides(v.people, eye, p) && clear(m, B, eye, p, L);
         },
-        should = (o, self) => {
-          const L = self.i !== undefined ? C.first[self.i].boxes : C.placed(o, o.p, o.q),
-            w = C.form(self.i !== undefined ? C.first[self.i] : o).wide,
-            p = fivePoints(L)[0],
-            b = bright(C.cellAt(p[0], p[2]));
-          return b !== undefined && catches(gap(eye, p) * 1.1, w, b) && !hides(v.people, eye, p) && clear(m, B, eye, p, L);
-        },
-        round = new Set();
-      for (const [c] of v.floor) {
-        m.when[c] = t;
-        for (const d of [0, 1, -1, C.rows, -C.rows, C.rows + 1, C.rows - 1, 1 - C.rows, -1 - C.rows]) round.add(c + d);
+        round = [];
+      for (const [c, , hid] of v.floor) {
+        /* 바닥을 본 칸만 본 데다 */ if (hid !== 0) m.when[c] = t;
+        round.push(c);
       }
       for (const c of round)
         for (const i of C.cells.get(c) ?? [])

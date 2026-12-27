@@ -46,9 +46,11 @@ export const make = ({ known, truth }) => {
     KEPT = new Map(),
     GRID = new Map(),
     POS = new Map() /* 멈춰 있는 것의 세계의 자리 */,
+    BOXES = new Map() /* 멈춰 있는 것의 상자들. 저장하지 않는다 */,
     ways = new Set(),
     R = { block: 0, floor: 0, place: 0 },
     /* 길이나 눈길이나 딛는 면을 바꾼 것의 번호를 난 차례로. 나온 값을 세는 쪽이 어디까지 셌는지를 쥔다. 저장하지 않는다 */ LOG = { from: 0, L: [] },
+    /* 자리가 바뀐 것 모두 */ MOVED = { from: 0, L: [] },
     FORMS = new Map();
   // 생김새 하나의 상자들과 마른 무게와 크기
   const formOf = (th) => {
@@ -80,7 +82,7 @@ export const make = ({ known, truth }) => {
     return f;
   };
   // 흐르는 것은 양에서 모양이 나온다. 그릇의 속에 있으면 그릇의 모양이다
-  const volOf = (kind, n) => n / (truth.mats[known.kinds[kind].mat].dens * (known.kinds[kind].fill ?? 1));
+  const volOf = (kind, n) => n * (known.kinds[kind].vol ?? 1 / (truth.mats[known.kinds[kind].mat].dens * (known.kinds[kind].fill ?? 1)));
   const pile = (th) => {
     const K = known.kinds[th.kind],
       n = th.n ?? 1,
@@ -150,6 +152,11 @@ export const make = ({ known, truth }) => {
   // 뜻마다 바뀐 횟수. 작은 것은 길도 눈길도 막지 않는다
   const bump = (th) => {
     R.place++;
+    MOVED.L.push(th.k);
+    if (MOVED.L.length > 8192) {
+      MOVED.L.splice(0, 4096);
+      MOVED.from += 4096;
+    }
     if (!th.at.p) return;
     const f = formOf(th);
     if (f.flows) return;
@@ -318,8 +325,13 @@ export const make = ({ known, truth }) => {
       return L.sort((a, b) => a.k - b.k);
     },
     boxes: (k, t) => {
-      const w = read.at(k, t);
-      return formOf(need(k)).boxes.map((b) => moved(b, w.p, w.q));
+      const w = read.at(k, t),
+        f = formOf(need(k)),
+        c = BOXES.get(k);
+      /* 멈춰 있는 것은 자리와 모양이 그대로인 동안 한 번만 센다 */ if (c && c.w === w && c.f === f) return c.L;
+      const L = freeze(f.boxes.map((b) => moved(b, w.p, w.q)));
+      if (POS.has(k) && !f.flows) BOXES.set(k, { w, f, L });
+      return L;
     },
     form: (k) => formOf(need(k)),
     formOf: (kind) => formOf({ kind }),
@@ -341,6 +353,8 @@ export const make = ({ known, truth }) => {
     vol: volOf,
     since: (i) => (i < LOG.from ? null : { ks: LOG.L.slice(i - LOG.from), to: LOG.from + LOG.L.length }),
     end: () => LOG.from + LOG.L.length,
+    // 무엇이든 i 째 뒤로 자리가 바뀐 것들. 너무 오래됐으면 null
+    moved: (i) => (i < MOVED.from ? null : { ks: MOVED.L.slice(i - MOVED.from), to: MOVED.from + MOVED.L.length }),
   };
   const doing = {
     // nk 는 나뉠 때 새로 붙는 번호. 떠난 자리에 남은 쪽이 옛 번호를 잇는다. 옮겨 간 것의 번호를 돌려준다
@@ -400,7 +414,7 @@ export const make = ({ known, truth }) => {
     rev: (w) => R[w],
     save: () => [...M.values()],
     load: (L) => {
-        for (const m of [M, KEPT, GRID, POS, ways, FORMS]) m.clear();
+        for (const m of [M, KEPT, GRID, POS, BOXES, ways, FORMS]) m.clear();
       for (const o of L) {
         const f = freeze(structuredClone(o));
         M.set(f.k, f);
@@ -412,6 +426,8 @@ export const make = ({ known, truth }) => {
       R.place++;
       LOG.from += LOG.L.length + 1;
       LOG.L = [];
+      MOVED.from += MOVED.L.length + 1;
+      MOVED.L = [];
     },
   };
 };

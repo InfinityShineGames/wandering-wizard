@@ -154,8 +154,16 @@ export const floorCells = (half) => {
     },
   };
 };
-// 물건 하나의 다섯 점: 가장 큰 상자의 가운데와, 가장 긴 두 쪽의 양 끝. 하나라도 보이면 보인 것이다
-export const fivePoints = (L) => {
+// 물건 하나에서 눈이 가는 점들: 가장 큰 상자의 가운데와, 크기에 따라 가장 긴 쪽의 양 끝, 그다음 긴 쪽의 양 끝. 하나라도 보이면 보인 것이다
+// 작은 것은 가운데가 가리면 끝도 가린다. 같은 상자 묶음에는 한 번만 센다
+const ENDS = [0.3, 2.5]; /* 이보다 길면 한 쪽의 끝까지 · 두 쪽의 끝까지 본다(m). 잠정 */
+const PTS = new WeakMap() /* 얼린 상자 목록마다 한 번 센 점. 세계의 값이 아니다 */;
+export const points = (L) => {
+  let v = PTS.get(L);
+  if (!v) PTS.set(L, (v = spots(L)));
+  return v;
+};
+const spots = (L) => {
   let big = L[0];
   for (const b of L) if (b.h[0] * b.h[1] * b.h[2] > big.h[0] * big.h[1] * big.h[2]) big = b;
   const P = [big.c],
@@ -163,9 +171,10 @@ export const fivePoints = (L) => {
       [big.u, big.h[0]],
       [big.v, big.h[1]],
       [big.w, big.h[2]],
-    ]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 2);
-  for (const [u, h] of ax) for (const s of [0.85, -0.85]) P.push([big.c[0] + u[0] * h * s, big.c[1] + u[1] * h * s, big.c[2] + u[2] * h * s]);
+    ].sort((a, b) => b[1] - a[1]);
+  ENDS.forEach((most, i) => {
+    const [u, h] = ax[i];
+    if (2 * ax[0][1] > most) for (const s of [0.85, -0.85]) P.push([big.c[0] + u[0] * h * s, big.c[1] + u[1] * h * s, big.c[2] + u[2] * h * s]);
+  });
   return P;
 };

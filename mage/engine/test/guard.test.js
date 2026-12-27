@@ -125,7 +125,8 @@ test('S5 집 안의 사람은 다른 집 안의 것이 바뀐 것을 가 보기 
     T = twin(empty);
   for (const me of [0, 1]) {
     const [i, A, B] = cut(T, me);
-    if (i < A.length) ok.ok(JSON.parse(A[i]).floor || JSON.parse(B[i]).floor || JSON.parse(A[i]).did?.length, '본 것이나 겪은 것에서 처음 갈려야 한다');
+    /* 둘 가운데 하나에는 둘러본 것, 제가 한 일, 움직이는 사람이나 들은 말이 있어야 한다 */ const met = (x) => ((v) => v.floor || ['did', 'movers', 'heard', 'happened', 'felt'].some((k) => v[k]?.length))(JSON.parse(x));
+    if (i < A.length) ok.ok(met(A[i]) || met(B[i]), '본 것이나 겪은 것에서 처음 갈려야 한다');
     ok.ok(i > 6, `${me}: ${i}`);
   }
   ok.ok(cut(T, 2)[0] < cut(T, 0)[0], '제 집의 것이 없어진 사람이 먼저 안다');

@@ -58,8 +58,31 @@ export const make = ({ own, go }) => {
     return best;
   };
   const key = (a, b) => (a < b ? a + ' ' + b : b + ' ' + a);
+  // 길이 지나는 네모. 둘의 네모가 떨어져 있으면 닿을 일이 없다
+  const span = (k) => {
+    const P = T.of(k).at.way ?? [T.at(k, 0).p];
+    let a = 1e9,
+      b = -1e9,
+      c = 1e9,
+      d = -1e9;
+    for (const p of P) {
+      if (p[0] < a) a = p[0];
+      if (p[0] > b) b = p[0];
+      if (p[2] < c) c = p[2];
+      if (p[2] > d) d = p[2];
+    }
+    return [a, b, c, d];
+  };
   const refresh = (k) => {
-    for (const b of alive()) if (b.k !== k) TC.set(key(k, b.k), T.of(k).at.way || T.of(b.k).at.way ? touch(k, b.k, now()) : Infinity);
+    const mine = T.of(k).at.way,
+      A = span(k),
+      ra = wide(k);
+    for (const b of alive()) {
+      if (b.k === k) continue;
+      const Z = span(b.k),
+        r = ra + wide(b.k);
+      TC.set(key(k, b.k), (mine || T.of(b.k).at.way) && A[0] - r < Z[1] && A[1] + r > Z[0] && A[2] - r < Z[3] && A[3] + r > Z[2] ? touch(k, b.k, now()) : Infinity);
+    }
   };
   // 남은 점들로 다시 걷는다
   const launch = (k) => {

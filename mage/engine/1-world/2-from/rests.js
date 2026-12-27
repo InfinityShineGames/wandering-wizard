@@ -10,8 +10,8 @@ export const make = ({ things, floors, ground }) => {
       P = [];
     for (const b of L) {
       if (b.c[1] - b.e[1] > lo + TOUCH) continue;
-      /* 두 쪽으로 30cm마다, 끝에서는 겉까지. 긴 널은 끝만 걸쳐도 받친다 */ const steps = (h) => {
-          const n = Math.max(1, Math.ceil(h / 0.15));
+      /* 두 쪽으로 50cm마다, 끝에서는 겉까지. 긴 널은 끝만 걸쳐도 받친다 */ const steps = (h) => {
+          const n = Math.max(1, Math.ceil(h / 0.25));
           return Array.from({ length: 2 * Math.min(n, 12) + 1 }, (_, i) => 0.97 * (i / Math.min(n, 12) - 1));
         },
         U = steps(b.h[0] * Math.sqrt(1 - b.u[1] * b.u[1])),
@@ -26,11 +26,13 @@ export const make = ({ things, floors, ground }) => {
     return P;
   };
   // 받치는 것들 [{ k 또는 0, p }]
-  const rests = (k, boxes) => {
+  // any 하나라도 있으면 그만 센다
+  const rests = (k, boxes, any) => {
     const L = [];
     for (const p of feet(k, boxes)) {
       const f = floors(p[0], p[2], k).find((s) => s.y <= p[1] + TOUCH && s.y >= p[1] - TOUCH) ?? (ground.y(p[0], p[2]) > p[1] ? { k: 0 } : null);
       if (f) L.push({ k: f.k, p });
+      if (any && L.length) break;
     }
     return L;
   };
@@ -49,6 +51,8 @@ export const make = ({ things, floors, ground }) => {
   return {
     base,
     rests,
+    // 무엇이라도 받치나
+    borne: (k) => rests(k, undefined, 1).length > 0,
     // 그 위에 얹힌 것들
     on: (k) => {
       const o = things.of(k);

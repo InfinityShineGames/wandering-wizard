@@ -104,7 +104,7 @@ test('돌려준 모양과 상자를 고쳐도 세계는 그대로다. 눕힌 긴
   const T = set(),
     kg = T.read.total();
   ok.throws(() => (T.read.form(2).kg = 0));
-  T.read.boxes(2, 0)[0].h[0] = 9;
+  ok.throws(() => (T.read.boxes(2, 0)[0].h[0] = 9));
   ok.equal(T.read.boxes(2, 0)[0].h[0], 0.1);
   ok.equal(T.read.total(), kg);
   const p = [20, 0, 20];

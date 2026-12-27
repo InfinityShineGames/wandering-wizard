@@ -49,7 +49,7 @@ export const wire = (land, { seed, strict }) => {
     S = solid({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, known });
   S.watch(() => [own.ground.rev('wall') + own.ground.rev('floor'), own.joins.rev()]);
   const covers = coversOf(S),
-    { rests, on, base } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
+    { rests, on, base, borne } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
     { find, can, pool } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, rev: S.rev, covers, first, light: own.sky.read.light, /* 불이 있으면 그 빛 [{ p, W }] */ fires: () => own.fire?.read.lights() ?? [] }),
@@ -59,7 +59,7 @@ export const wire = (land, { seed, strict }) => {
     others = (who, on) => own.bodies.read.all().filter((b) => b.k !== who && b.hands?.on === on).length,
     tied = (k) => own.joins.read.of(k).length > 0,
     clear = (a, b) => !between(S.blocks(), a, b),
-    from = { up, tied, others, clear, walls: S.walls, blocks: S.blocks, floors: S.floors, covers, rests, on, base, find, can, pool, first, see },
+    from = { up, tied, others, clear, walls: S.walls, blocks: S.blocks, floors: S.floors, covers, rests, borne, on, base, find, can, pool, first, see },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };
   delete read.ledger;
   const sub = submitter(own, { strict });

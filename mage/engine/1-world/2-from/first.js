@@ -28,23 +28,42 @@ export const make = ({ things, table, kinds }) => {
       b = bounds(L);
     return [{ i, p: o.at.p, boxes: L.map((x) => moved(x, o.at.p, o.at.q ?? NOTURN)), wide: Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]) }];
   });
-  let now = null,
-    rev = -1;
+  const now = new Map() /* 처음 표의 몇째 → 번호 */,
+    rest = new Set(),
+    WAS = new Map() /* 번호 → 몇째 */;
+  let seen = -1;
+  const put = (k) => {
+    const i = things.of(k) ? of(k) : null,
+      w = WAS.get(k);
+    if (w !== undefined && w >= 0 && now.get(w) === k) now.delete(w);
+    rest.delete(k);
+    WAS.delete(k);
+    if (i === null) return;
+    WAS.set(k, i);
+    if (i >= 0) now.set(i, k);
+    else rest.add(k);
+  };
+  // 자리가 바뀐 것만 다시 가른다
+  const sort = () => {
+    const s = seen < 0 ? null : things.moved(seen);
+    if (!s) {
+      now.clear();
+      rest.clear();
+      WAS.clear();
+      for (const o of things.all()) put(o.k);
+      seen = things.moved(Infinity).to;
+      return;
+    }
+    for (const k of new Set(s.ks)) put(k);
+    seen = s.to;
+  };
   return {
     of,
     same: (k) => of(k) >= 0,
     table: T,
     // 지금 처음 그대로인 것: 처음 표의 몇째 → 번호
-    now: () => {
-      if (rev !== things.end()) {
-        now = new Map();
-        for (const o of things.all()) {
-          const i = of(o.k);
-          if (i >= 0) now.set(i, o.k);
-        }
-        rev = things.end();
-      }
-      return now;
-    },
+    now: () => (sort(), now),
+    // 처음 그대로가 아닌 것들의 번호
+    rest: () => (sort(), rest),
   };
 };

@@ -40,5 +40,6 @@ const UNIT = freeze({ kcal: 25, sip: 34 }),
 export const load = (name) => {
   if (!LANDS[name]) throw Error(`없는 땅: ${name}`);
   const [known, truth] = LANDS[name];
-  return freeze({ known: { ...known, uses: USES, body: '사람', kinds: { ...known.kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, unit: UNIT, why: WHY } });
+  /* 흐르는 것 1kg이 얼마나 자리를 차지하나는 보면 안다(m³) */ const kinds = Object.fromEntries(Object.entries(known.kinds).map(([k, K]) => [k, K.flows ? { ...K, vol: 1 / (truth.mats[K.mat].dens * (K.fill ?? 1)) } : K]));
+  return freeze({ known: { ...known, uses: USES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, unit: UNIT, why: WHY } });
 };

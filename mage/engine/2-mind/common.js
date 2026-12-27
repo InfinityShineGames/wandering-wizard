@@ -19,12 +19,14 @@ export const make = (known) => {
     FORM = new Map();
   // 생김새 하나의 상자들과 크기
   const form = (o) => {
-    const key = o.shape ? JSON.stringify(o.shape) : o.like ?? o.kind;
-    if (FORM.has(key)) return FORM.get(key);
     const K = kinds[o.like ?? o.kind],
-      boxes = (o.shape ?? K?.parts ?? [heap(0.004)]).map(boxOf),
+      /* 더미의 크기는 양에서 나온다 */ n = K?.flows ? (o.n ?? 1) : 0,
+      key = o.shape ? JSON.stringify(o.shape) : (o.like ?? o.kind) + (n ? ' ' + n : '');
+    if (FORM.has(key)) return FORM.get(key);
+    const boxes = (o.shape ?? K?.parts ?? [heap(n * (K?.vol ?? 0.001))]).map(boxOf),
       b = bounds(boxes),
       f = { boxes, wide: Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]), top: b.hi[1], flows: !!K?.flows, /* 길에 걸리나 */ bars: !K?.flows && matters(b) };
+    if (n && FORM.size > 2000) FORM.clear();
     FORM.set(key, f);
     return f;
   };

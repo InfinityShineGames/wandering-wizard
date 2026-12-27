@@ -77,13 +77,15 @@ export const make = (own, { strict = true } = {}) => {
         if (made[i] !== a[0]) MOVES.push({ k: made[i] });
       } else if (f === 'things.gain') {
         const [th, to, how] = a,
-          b = R.total();
-        made[i] = own.things.do.gain(th, to, fresh(by), tied);
-        MOVES.push({ k: made[i] });
-        if (how) count(how, R.total() - b);
+          b = strict ? R.total() : 0,
+          k = (made[i] = own.things.do.gain(th, to, fresh(by), tied)),
+          kg = (R.kg(k) / R.of(k).n) * (th.n ?? 1);
+        MOVES.push({ k });
+        if (strict && Math.abs(R.total() - b - kg) > 1e-6) throw new Error(`${kg}kg이 생겼는데 ${R.total() - b}kg이 달라졌다`);
+        if (how) count(how, kg);
       } else if (f === 'things.lose') {
         const [k, n, , how] = a,
-          b = R.total(),
+          b = strict ? R.total() : 0,
           kg = (R.kg(k) / R.of(k).n) * Math.min(n, R.of(k).n);
         own.things.do.lose(k, n);
         MOVES.push({ k, from: a[2] });
