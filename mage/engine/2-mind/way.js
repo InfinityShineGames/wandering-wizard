@@ -30,7 +30,7 @@ export const make = (C, M) => {
     };
     /* 길에 걸리는 것만. 빵이 옮겨졌다고 지도를 다시 만들지 않는다 */ for (const i of C.bars) if (m.on[i] !== 1) add(i + 1);
     for (const o of m.more)
-      if (o.n > 0 && C.form(o).bars) {
+      if (o.n > 0 && !o.hung && C.form(o).bars) {
         add(o.id);
         if (o.shape) for (const c of JSON.stringify(o.shape)) add(c.charCodeAt(0));
         for (const v of o.p) add(Math.round(v * 1000));
@@ -49,7 +49,7 @@ export const make = (C, M) => {
     if (c && c[0] === key) return c[1];
     const gone = new Set();
     for (const i of C.bars) if (m.on[i] !== 1) gone.add(i);
-    const more = m.more.filter((o) => o.n > 0 && C.form(o).bars).map((o) => [C.placed(o, o.p, o.q), false]),
+    const more = m.more.filter((o) => o.n > 0 && !o.hung && C.form(o).bars).map((o) => [C.placed(o, o.p, o.q), false]),
       /* 전에 막혔던 데 */ stop = m.fails.filter((f) => f.do === 'go').map((f) => cellOf(C.grid.map, f.p[0], f.p[2])).filter((c) => c >= 0),
       L = C.land.bars(m),
       land = L.length ? { cells: C.land.paths(L), y: (x, z) => C.land.y(m, x, z), deep: (x, z) => C.land.deep(m, x, z) } : undefined,
@@ -105,7 +105,7 @@ export const make = (C, M) => {
       c = cellOf(g, p[0], p[2]);
     if (c < 0 || floorsOf(D, c).length) return p;
     const by = (L) => L.filter((b) => Math.abs(b.c[0] - p[0]) - b.e[0] < SHIFT + 0.3 && Math.abs(b.c[2] - p[2]) - b.e[2] < SHIFT + 0.3),
-      B = [...C.bars.filter((i) => m.on[i] === 1).flatMap((i) => by(C.first[i].boxes)), ...m.more.filter((o) => o.n > 0 && C.form(o).bars).flatMap((o) => by(C.placed(o, o.p, o.q)))],
+      B = [...C.bars.filter((i) => m.on[i] === 1).flatMap((i) => by(C.first[i].boxes)), ...m.more.filter((o) => o.n > 0 && !o.hung && C.form(o).bars).flatMap((o) => by(C.placed(o, o.p, o.q)))],
       R = Math.ceil(SHIFT / g.C),
       L = [];
     for (let j = -R; j <= R; j++)

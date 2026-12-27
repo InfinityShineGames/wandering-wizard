@@ -42,6 +42,13 @@ import * as drift from '../2-law/drift.js';
 import * as blow from '../2-law/blow.js';
 import * as slip from '../2-law/slip.js';
 // 만들기와 자람:
+import * as turn from '../2-law/turn.js';
+import * as bake from '../2-law/bake.js';
+import * as rot from '../2-law/rot.js';
+import * as grow from '../2-law/grow.js';
+import * as dung from '../2-law/dung.js';
+import * as bathe from '../2-law/bathe.js';
+import * as wear from '../2-law/wear.js';
 // 병과 짐승:
 // 몸짓의 이름 → 법칙. 쥐기 · 얹기 · 놓기는 방식으로 갈린다. 묶음마다 제 자리에 한 줄씩 더한다
 export const ACTS = {
@@ -65,12 +72,16 @@ export const ACTS = {
   // 물과 불:
   'join.pour': pour,
   // 만들기와 자람:
+  'part.void': dung.act,
+  'join.wash': bathe,
   // 병과 짐승:
 };
-// 얹기는 받는 것이 사람의 손이면 give, 몸과 등이면 bear, 얹는 것이 제 몸이면 touch, 제 손에 들지 않은 것(고인 물, 그릇 속의 것)이면 떠 담고 붓는 pour, 나머지는 lay 다.
+// 얹기는 받는 것이 사람의 손이면 give, 몸과 등이면 bear, 제 몸에 끼얹으면 wash, 얹는 것이 제 몸이면 touch, 제 손에 들지 않은 것(고인 물, 그릇 속의 것)이면 떠 담고 붓는 pour, 나머지는 lay 다
+// 떼기는 가리킨 것으로 갈린다. { gut } 제 뱃속의 것이면 몸 밖으로 내놓는 void, { self } 제 몸이면 남의 등과 손에서 내려서는 free 다
 export const lawOf = (g) => {
-  /* 떼어 놓는 것이 제 몸이면 남의 등과 손에서 내려서는 것이다 */ if (g.do === 'part' && g.what?.self) return 'part.free';
-  if (g.do === 'join' && g.how === 'lay') return g.what?.self ? 'join.touch' : g.to?.hand ? 'join.give' : g.what?.back !== undefined || g.to?.worn || g.to?.back ? 'join.bear' : g.what && (g.what.hand === undefined || g.what.in !== undefined) ? 'join.pour' : 'join.lay';
+  if (g.do === 'part' && g.what?.gut) return 'part.void';
+  if (g.do === 'part' && g.what?.self) return 'part.free';
+  if (g.do === 'join' && g.how === 'lay') return g.what?.self ? 'join.touch' : g.to?.hand ? 'join.give' : g.what?.back !== undefined || g.to?.worn || g.to?.back ? 'join.bear' : g.to?.self ? 'join.wash' : g.what && (g.what.hand === undefined || g.what.in !== undefined) ? 'join.pour' : 'join.lay';
   return g.how ? `${g.do}.${g.how}` : g.do;
 };
 // 저절로 되는 느린 것. 60초마다 이 차례로
@@ -89,8 +100,13 @@ export const SLOW = [
   ['burn', burn],
   ['heat', heat],
   // 익고 탐:
+  ['bake', bake],
   // 썩음:
+  ['rot', rot],
   // 자람:
+  ['grow', grow],
+  ['dung', dung],
+  ['wear', wear],
   ['live', live],
   // 물과 불: 몸이 식고 데고 젖는다
   ['chill', chill],
@@ -116,5 +132,6 @@ export const REACT = [
   ['burn', burn],
   ['skin', skin],
   // 만들기와 자람:
+  ['turn', turn],
   // 병과 짐승:
 ];

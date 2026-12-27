@@ -6,6 +6,7 @@ import { wire } from './wire.js';
 import { make as clockOf } from './clock.js';
 import { make as mindOf } from '../2-mind/mind.js';
 import { make as firstOf } from './first.js';
+import { make as grownOf } from './grown.js';
 export const build = (land, { seed = 1, strict = false, people, minds: brains, saved, salt = 0 } = {}) => {
   const { known, truth } = land,
     W = wire(land, { seed, strict }),
@@ -29,6 +30,9 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
     own.time.do.step(start);
     known.first.forEach((o, i) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: truth.first?.[i]?.s ?? {}, shape: o.shape, marks: o.marks }, spot(o.at), no[i]));
     (known.joins ?? []).forEach((j, i) => own.joins.do.tie({ ...j, a: no[j.a], b: j.b === null ? 0 : no[j.b], by: j.by.k !== undefined ? { ...j.by, k: no[j.by.k] } : j.by, firm: truth.joins?.[i] ?? 1 }, number(0, '이음', i)));
+    const G = grownOf(land, no);
+    G.plants.forEach((o, i) => own.growth.do.sow(o, grown[i]));
+    G.spots.forEach((o, i) => own.growth.do.sow(o, number(0, '나는 데', i)));
     /* 이어진 것은 땅에서 잰다. 그냥 얹힌 것은 받치는 것에서 잰다 */ const seats = [];
     for (const k of no) {
       const o = T.read.of(k);

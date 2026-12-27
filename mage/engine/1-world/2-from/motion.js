@@ -68,7 +68,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
         if (x * x + z * z < r * r || joins.of(L[i].k).some((n) => n.a === L[j].k || n.b === L[j].k)) G[top(j)] = top(i);
       }
     const R = new Map();
-    /* 번호가 아니라 놓인 데의 차례로 */ const name = (o) => JSON.stringify([o.p, things.of(o.k).kind]);
+    /* 번호가 아니라 놓인 데의 차례로 */ const name = (o) => hold.named(o.k, t);
     L.forEach((o, i) => (R.get(top(i)) ?? R.set(top(i), []).get(top(i))).push(o));
     return [...R.values()].map((g) => g.map((o) => [name(o), o.k]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1])).map((x) => x[1]));
   };
@@ -92,7 +92,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
         S.push(s);
       }
     }
-    S.sort((a, b) => a.boxes[0].c[0] - b.boxes[0].c[0] || a.boxes[0].c[2] - b.boxes[0].c[2] || a.k - b.k);
+    S.sort((a, b) => a.boxes[0].c[0] - b.boxes[0].c[0] || a.boxes[0].c[2] - b.boxes[0].c[2] || a.boxes[0].c[1] - b.boxes[0].c[1] || a.boxes.length - b.boxes.length || a.k - b.k);
     const T = [],
       seen = new Set();
     for (const k of ks)

@@ -2,6 +2,11 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { scene } from './kit4.js';
+import { load } from '../0-land/load.js';
+import { build } from '../3-run/build.js';
+import { make as commonOf } from '../2-mind/common.js';
+import { make as natureOf } from '../2-mind/nature.js';
+import { moved } from '../0-kernel/shape.js';
 const HOME = { kind: '화로', at: { p: [0, 0, 0] } },
   IN = [-0.25, 0.06, 0],
   FUEL = { kind: '가지', at: { p: IN, q: [0, 0.7071067811865476, 0, 0.7071067811865476] } };
@@ -82,4 +87,36 @@ test('비가 오면 한데의 불은 꺼지고 지붕 밑의 불은 산다', () 
   ok.equal(run('비', 0), 0);
   ok.equal(run('비', 1), 1);
   ok.equal(run('맑음', 0), 1);
+});
+test('숯은 재에 묻혀 있으면 얹은 땔감에 옮지 않고, 드러나 있으면 옮는다. 드러난 숯에서도 떨어진 것에는 안 옮는다', () => {
+  const FAGGOT = [{ rod: [[0, 0.08, -0.36], [0, 0.08, 0.36]], r: 0.08 }],
+    lit = (ash, p, q) => {
+      /* 무너져 납작해진 숯 */ const coal = [{ block: [0, 0.02, 0], h: [0.08, 0.02, 0.08], fill: 2.7 }],
+        w = scene([HOME, { kind: '가지', shape: coal, at: { p: [-0.07, 0.06, 0] } }, { kind: '나뭇단', at: { p, q } }, ...(ash ? [{ kind: '재', n: 0.6, at: { p: [-0.07, 0.06, 0] } }] : [])], { light: [['가지', 0]], more: { kinds: { 나뭇단: { mat: '나무', use: ['땐다'], parts: FAGGOT, fill: 0.185 } }, top: { first: [{}, { s: { burnt: 0.86, heat: 600 } }] } } });
+      w.run(600);
+      return w.fires().filter((f) => !f.ember).length;
+    };
+  ok.deepEqual([lit(0, [-0.25, 0.1, 0], FUEL.at.q), lit(1, [-0.25, 0.1, 0], FUEL.at.q), lit(0, [-0.9, 0, 0])], [1, 0, 0]);
+});
+test('네 땅의 불 놓는 데마다 거기 있는 땔감이 들어간다', () => {
+  for (const land of ['sky', 'hill', 'brook', 'river']) {
+    const L = load(land),
+      w = build(L, {}),
+      { own, from } = w.bench,
+      T = own.things.read,
+      C = commonOf(L.known),
+      N = natureOf(C, {}, {}),
+      logs = Object.keys(L.known.kinds).filter((k) => C.can(k, 'burn') && !C.can(k, 'wear')),
+      pits = N.pits({ on: L.known.first.map(() => 1), aims: [] });
+    ok.ok(pits.length && logs.length);
+    for (const h of pits)
+      for (const like of logs) {
+        const o = T.all().find((q) => q.kind === like && !q.s.burnt && q.at.twig === undefined);
+        if (!o || !T.all().some((q) => q.kind === like && q.at.p && Math.abs(T.at(q.k, 0).p[0] - h.p[0]) + Math.abs(T.at(q.k, 0).p[2] - h.p[2]) < 4)) continue;
+        const { p, q } = N.feed(h, like),
+          at = (y) => T.form(o.k).boxes.map((b) => moved(b, [p[0], y, p[2]], q)),
+          y = p[1] + 0.15 - from.gap(o.k, at(p[1] + 0.15), 0, (i) => i && own.bodies.read.of(i));
+        ok.ok(!from.full(o.k, at(y), [p[0], y, p[2]], L.truth.start, (b) => own.bodies.read.of(b.k)), `${land} ${h.kind} ${like} ${p}`);
+      }
+  }
 });
