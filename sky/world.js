@@ -1642,7 +1642,6 @@ export class World {
         }
   }
   stop(me) {
-    if (me.tote) this.untote(me);
     this.quit(me);
     me.plan = [];
     me.path = null;
@@ -1655,10 +1654,6 @@ export class World {
   // ---- 계획의 한 걸음
   act(me) {
     if (me.swim) return this.swims(me);
-    if (me.towed) {
-      if (this.p[me.towed]?.tote?.q === me.id) return;
-      me.towed = 0;
-    }
     if (me.sleep || (me.down && (!me.crawl || me.carried))) return;
     if (me.hold > this.t && !me.eating && !me.down && !((me.g.목마름 > 66 || me.g.허기 > 70) && !me.hunt && me.plan.length)) return;
     if (me.down && !me.plan.length) me.crawl = 0;
@@ -1696,7 +1691,7 @@ export class World {
     // 몸이 하는 것은 여섯뿐이다. 나머지는 이것들의 이어 붙임이고, 이름은 labels.js 가 나중에 붙인다
     if (me.think && this.weigh(me)) return;
     const r = this['do_' + { 이동: 'go', 옮김: 'move', 손쓰기: 'force', 쉼: 'rest', 닿음: 'touch', 말: 'say' }[s.a]](me, s);
-    if (s.a === '손쓰기' && me.doing && !me.doing.put && !me.doing.raise && M.kg(me.hand) > 0.3)
+    if (s.a === '손쓰기' && me.doing && !me.doing.put && M.kg(me.hand) > 0.3)
       me.doing.put = this.beside2(me, me.doing.spot ?? [me.x, 0, me.z]);
     /* 무슨 일이든 손을 쓰려면 들고 온 것을 내려놓는다 */ if (r === true) {
       M.worked(me, s);
@@ -1967,8 +1962,7 @@ export class World {
       (me.down ? 0.4 : 1) *
       (1 - 0.35 * Math.min(1, Math.max(me.wound?.왼다리 ?? 0, me.wound?.오른다리 ?? 0))) *
       (me.g.피로 > 88 ? 0.75 : 1) *
-      (M.kg(me.hand) > 9 ? 0.85 : 1) *
-      (me.tote ? 0.5 : 1);
+      (M.kg(me.hand) > 9 ? 0.85 : 1);
     while (v > 0 && me.path.length) {
       const p = me.path[0],
         dx = p[0] - me.x,
@@ -1996,7 +1990,6 @@ export class World {
       if (me.swim || !me.path) return;
     }
     if (WATER && !me.via && !(STREAM && this.deepAt(me.x, me.z) > 0.05)) this.slip(me);
-    if (me.tote) this.towing(me);
     if (me.bear) {
       const q = this.p[me.bear];
       q.x = me.x;
@@ -2108,7 +2101,6 @@ export class World {
     (this.shown ??= []).push({ w, x, n, how, o, at });
   }
   do_move(me, s) {
-    if (s.pair) return this.tote(me, s);
     if (s.help) {
       const q = this.p[num(s.from)];
       if (!q || q.sleep || !this.open(q, me)) return false;
@@ -2676,11 +2668,6 @@ export class World {
   }
   // 손쓰기: 놓인 것에 힘을 준다. 여럿이 한 자리에 힘을 주면 그만큼 빨리 찬다
   do_force(me, s) {
-    if (s.span) return this.do_span(me, s);
-    if (s.bury) return this.do_bury(me, s);
-    if (WATER && s.bail) return this.do_bail(me, s);
-    if (WATER && s.ditch) return this.do_dig(me, s);
-    if (JOIN && (s.raise || (s.with && this.p[s.with].doing?.raise))) return this.do_raise(me, s);
     if (me.at !== s.b.ref) return false;
     if (s.with && this.p[s.with].doing?.spot !== s.b.at) return true;
     const h = this.heap(me, s.b);

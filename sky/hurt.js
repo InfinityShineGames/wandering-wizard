@@ -298,7 +298,7 @@ export const Hurt = {
         s.hurt = this.t;
         s.stuck = 1;
         if (!q.doing || q.doing.left > 10) {
-          if (!q.bear && !q.tote) q.plan = [];
+          if (!q.bear) q.plan = [];
         }
       }
     }
@@ -344,7 +344,7 @@ export const Hurt = {
   // 업은 사람을 데려다줄 마음이 끊겼으면 그 자리에 내려놓는다. 업힌 채로 남지 않는다
   bearing(me) {
     const id = 'p' + me.bear;
-    if (me.plan.some((k) => k.x === id || k.bury === me.bear)) return;
+    if (me.plan.some((k) => k.x === id)) return;
     const q = this.p[me.bear];
     me.bear = 0;
     q.carried = 0;
@@ -418,120 +418,6 @@ export const Hurt = {
         b = [x, z];
       }
     return b;
-  },
-  // 묻는다: 업고 가서, 땅을 파고, 눕히고, 흙을 덮는다
-  do_bury(me, s) {
-    const q = this.p[s.bury],
-      S = this.sea,
-      far = (x, z) => sq(me.x - x) + sq(me.z - z);
-    if (!q || q.buried) return true;
-    if (this.sky === '비' && !me.bear) return false;
-    let T = q.pit;
-    const on = T && this.p[T.by],
-      held = on && on !== me && !on.sleep && !on.down && (on.bear === q.id || on.plan.some((k) => k.bury === q.id && !k.with));
-    if (held || (q.carried && q.carried !== me.id)) {
-      /* 먼저 나선 사람이 있으면 곁에서 거든다 */ if (!T?.k || (s.w9 = (s.w9 ?? 0) + 1) > 90)
-        return (s.w9 ?? 0) > 40 ? false : ((s.w9 = (s.w9 ?? 0) + 1), undefined);
-      const d = on.doing;
-      if (!d || d.with) return;
-      if (far(T.x, T.z) > 4) {
-        if ((s.far = (s.far ?? 0) + 1) > 12) return false;
-        this.head(me, null, this.stand(me, [T.x + (s.far % 2 ? 1 : -1), T.z + 0.9]));
-        return;
-      }
-      if (me.doing?.s !== s) {
-        s.with = on.id;
-        me.doing = { ...d, s, with: on.id };
-        me.pose = null;
-        this.emit({ w: me.id, a: '손쓰기', by: s.by, p: '묻기', with: on.id });
-      }
-      me.doing.left = d.left;
-      me.g.피로 = Math.min(100, me.g.피로 + 0.05);
-      return;
-    }
-    s.with = undefined;
-    if (!T?.k) {
-      if (me.bear !== q.id) {
-        if (far(q.x, q.z) > 6 || !this.open(q, me)) return false;
-        if (q.pin) {
-          const r = this.unpin(me, s, q);
-          if (r !== true) return r === false ? false : undefined;
-        }
-        const g = this.plotFor(me);
-        if (!g) return false;
-        T = q.pit = { x: g[0], z: g[1], k: 0, c: 0, n: 0, by: me.id };
-        q.carried = me.id;
-        me.bear = q.id;
-        q.inbed = false;
-        this.emit({ w: me.id, a: '옮김', x: 'p' + q.id, n: 1, from: 'ground', to: '땅', bury: 1 });
-        this.head(me, null, this.stand(me, [T.x, T.z + 0.9]));
-        return;
-      }
-      q.carried = 0;
-      me.bear = 0;
-      q.x = T.x;
-      q.z = T.z - 1.3;
-      q.at = null;
-      q.fx = 1;
-      q.fz = 0;
-      T.k = 2;
-    }
-    T.by = me.id;
-    const { x, z } = T,
-      row = (v) => [-0.5, 0, 0.5].map((u) => cellAt(x + u, z + v)),
-      cells = row(0),
-      side = row(0.55),
-      D = Math.round(0.36 * U);
-    if (far(x, z) > 4) {
-      if ((s.far = (s.far ?? 0) + 1) > 12) return false;
-      this.head(me, null, this.stand(me, [x, z + 0.9]));
-      return;
-    }
-    me.fx = x - me.x;
-    me.fz = z - me.z;
-    if (me.doing?.s !== s) {
-      me.doing = { s, by: s.by, p: '묻기', at: null, spot: [x, 0.1, z], xyz: [x, 0.1, z], all: 80, left: 80 };
-      me.pose = null;
-      this.emit({ w: me.id, a: '손쓰기', by: s.by, p: '묻기' });
-    }
-    const hands = this.p.filter((o) => o?.doing?.with === me.id).length,
-      v = (1 + 0.7 * hands) * this.digging(me);
-    T.n += v;
-    me.g.피로 = Math.min(100, me.g.피로 + 0.07);
-    me.doing.left = Math.max(1, ((T.k === 2 ? (3 - T.c) * 22 : 0) + 14 - T.n) / v);
-    if (T.k === 2) {
-      if (T.n < 22) return;
-      T.n = 0;
-      if (S) {
-        S.dig(cells[T.c], -D);
-        S.dig(side[T.c], D);
-      }
-      if (++T.c < 3) return;
-      T.k = 3;
-      q.x = x;
-      q.z = z;
-      return;
-    }
-    if (T.n < 14) return;
-    if (S)
-      for (let i = 0; i < 3; i++) {
-        S.dig(cells[i], D);
-        S.dig(side[i], -D);
-      }
-    me.doing = null;
-    for (const o of this.p)
-      if (o?.doing?.with === me.id) {
-        o.doing = null;
-        o.plan.shift();
-      }
-    (this.graves ??= []).push({ x, z, w: q.id, by: me.id, t: this.t });
-    q.away = 1;
-    q.buried = this.t;
-    q.pit = undefined;
-    this.emit({ w: me.id, a: '몸', s: '묻음', of: q.id, bury: 1 });
-    me.g.신심 = Math.max(0, me.g.신심 - 10);
-    this.eye3(me);
-    return true;
   },
   // 무덤이 눈에 들어온다. 누구의 것인지는 묻는 것을 봤거나 가까웠던 사람만 안다
   eye3(me) {
