@@ -8,6 +8,7 @@ export const make = (own, { strict = true } = {}) => {
     seen = new Map(),
     weigh = () => own.things.read.total() + (own.ground?.read.total?.() ?? 0);
   let changed = new Set(),
+    MOVES = [],
     out = {},
     at = -1;
   // 이 초에 이 사람이나 이 물건이 만든 몇째인가
@@ -52,10 +53,13 @@ export const make = (own, { strict = true } = {}) => {
       if (f === 'things.move') {
         const k = left.get(a[0]) ?? a[0];
         left.set(a[0], own.things.do.move(k, a[1], a[2], a[3], fresh(by)) || k);
+        MOVES.push({ k: a[0], from: a[2] });
       } else if (f === 'things.gain') {
         const [th, to, how] = a,
           b = own.things.read.total();
-        own.things.do.gain(th, to, fresh(by));
+        const nk = fresh(by);
+        own.things.do.gain(th, to, nk);
+        MOVES.push({ k: nk });
         const d = own.things.read.total() - b;
         if (how) {
           out[how] = (out[how] ?? 0) + d;
@@ -65,6 +69,7 @@ export const make = (own, { strict = true } = {}) => {
         const [k, n, , how] = a,
           b = own.things.read.total();
         own.things.do.lose(left.get(k) ?? k, n);
+        MOVES.push({ k, from: a[2] });
         const d = own.things.read.total() - b;
         if (how) {
           out[how] = (out[how] ?? 0) + d;
@@ -89,6 +94,12 @@ export const make = (own, { strict = true } = {}) => {
       const c = changed;
       changed = new Set();
       return c;
+    },
+    // 지난번에 물은 뒤로 자리가 바뀐 것들 [{ k, from }]
+    moves: () => {
+      const L = MOVES;
+      MOVES = [];
+      return L;
     },
     // 까닭마다 드나든 kg
     outside: () => out,
