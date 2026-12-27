@@ -4,7 +4,7 @@ import { spin, moved as lay } from '../0-kernel/shape.js';
 import { flow, placeOf } from '../0-kernel/tumble.js';
 import { plunge, share } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'bodies.of', 'time.now', 'ground.y', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.hard', 'from.driven'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'ground.y', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.hard', 'from.driven'],
   submit: ['things.move', 'things.lose', 'news.put', 'blows.put'],
   on: ['things.place', 'joins', 'ground'],
 };
@@ -12,7 +12,7 @@ export const needs = {
 const GONE = 25,
   /* 이보다 덜 움직였고 덜 돌았으면 그 자리에 도로 앉은 것이다(m) */ SAME = 0.004;
 export const make = (read, submit, truth, known) => {
-  const { things, bodies, time, ground, from } = read;
+  const { things, bodies, time, ground, joins, from } = read;
   const flows = (k) => !!known.kinds[things.of(k).kind].flows;
   // 흐르는 것과 몸: 밑에 닿을 데까지 곧게
   const drop = (o, t) => {
@@ -61,13 +61,19 @@ export const make = (read, submit, truth, known) => {
       } else ops.push(['things.move', k, o.n, o.at, { way: [p0, w.p], from: t - 1, v: dist(p0, w.p), end: t + 1, q, falls: 1, go: { v: b.v.map(tidy), w: b.w.map(tidy), ...(at(k).wind ? { wind: 1 } : {}), ...(at(k).root && !b.done ? { sunk: 1, root: at(k).root } : {}) } }]);
       if (hit[i] > 0.02 || (r.quiet && fell > 0.02)) ops.push(noise(k, w.p, kin[i], Math.max(fell, hit[i] / (kin[i] * 9.8))));
       submit(ops, k);
+      /* 멎으면 걸려 있던 것은 못에서 벗겨진다. 묶고 있는 끈은 남는다 */ if (r.quiet)
+        for (const c of things.kept(k)) {
+          if (c.at.hung !== k || from.tied(c.k)) continue;
+          const d = things.at(c.k, t);
+          submit([['things.move', c.k, c.n, c.at, { p: d.p, q: d.q }]], k);
+        }
     });
   };
   const tidy = (v) => Math.round(v * 1e6) / 1e6,
     dist = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
   return {
     // moved: [{ k, from 떠난 자리 }]. 굳은 것이 버티는지는 받침의 법칙(strain)이 센다
-    run: (moved) => {
+    run: (moved, names) => {
       const t = time.now(),
         S = new Set(),
         around = (p, r) => {
@@ -81,6 +87,10 @@ export const make = (read, submit, truth, known) => {
           const b = m.from.on === undefined ? { p: [0, 0, 0], q: [0, 0, 0, 1] } : things.of(m.from.on) && things.at(m.from.on, t);
           if (b) around(m.from.on === undefined ? m.from.p : spin(b.q, m.from.p).map((v, i) => v + b.p[i]), r);
         }
+      }
+      /* 붙어 있던 것이 떨어졌다 */ for (const i of names?.get('joins') ?? []) {
+        const j = joins.was(i);
+        if (j && !joins.get(i)) for (const k of [j.a, j.b]) if (k && things.of(k) && things.still(k)) S.add(k);
       }
       for (const k of [...S].sort((a, b) => a - b)) {
         const o = things.of(k);

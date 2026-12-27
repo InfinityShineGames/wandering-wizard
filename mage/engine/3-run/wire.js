@@ -65,14 +65,18 @@ export const wire = (land, { seed, strict }) => {
   S.watch(() => [own.ground.rev('wall') + own.ground.rev('floor'), own.joins.rev()]);
   const covers = coversOf(S),
     { rests, on, base, borne, gap } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
-    { find, can, pool, earth, palm } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
+    /* 그것이 묶고 있는 것들. 걸려 있기만 하면 걸린 데 */ knots = (k) => {
+      const h = T.of(k)?.at.hung;
+      return h === undefined ? [] : [h, ...own.joins.read.of(h).flatMap((j) => (j.by.k === k ? [j.a, j.b] : []))];
+    },
+    { find, can, pool, earth, palm, skin } = reach({ knots, things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불이 있으면 그 빛 [{ p, W }]. 바뀔 때만 새 목록을 준다 */ fires: () => own.fire?.read.lights() ?? DARK }),
     // 이 몸이 그 자세가 되면 차지할 모양
     up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, T.dry(k), truth.mats[known.kinds[T.of(k).kind].mat].dens),
     // 그것에 함께 손을 대고 있는 다른 이의 수
     others = (who, on) => own.bodies.read.all().filter((b) => b.k !== who && b.hands?.on === on).length,
-    tied = (k) => own.joins.read.of(k).length > 0,
+    /* 이어져 있거나, 그것이 무엇을 묶고 있거나 */ tied = (k) => own.joins.read.of(k).length > 0 || knots(k).length > 1,
     clear = (a, b) => !between(S.blocks(), a, b),
     hold = holdOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
     halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches }),
@@ -122,6 +126,7 @@ export const wire = (land, { seed, strict }) => {
       need: halves.need,
       earth,
       palm,
+      skin,
       pushes,
       driven: motion.driven,
       // 물과 불:

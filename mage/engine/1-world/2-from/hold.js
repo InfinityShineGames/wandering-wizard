@@ -41,7 +41,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     return n;
   };
   // 제 무게로 놓여 있나. 걸리거나 가지에 달린 것은 건 데가 받친다
-  const rests = (k) => things.still(k) && !flows(k) && things.of(k).at.hung === undefined && things.of(k).at.twig === undefined;
+  const rests = (k) => things.still(k) && (!flows(k) || joins.of(k).length > 0) && things.of(k).at.hung === undefined && things.of(k).at.twig === undefined;
   const flows = (k) => !!kinds[things.of(k).kind].flows;
   // 땅에 닿은 데. 흙에 얼마나 깊이 박혔나는 모양과 지금 땅에서 센다
   const soil = (B) => {
@@ -83,9 +83,9 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       const o = things.of(j.by.k);
       return o ? tieOf(o.kind) * (j.by.turns ?? 1) * (j.firm ?? 1) : 0;
     }
-    /* 붙인 것: 붙은 넓이만큼. 젖어 있는 동안은 거의 못 버틴다. 잠정 */ const o = things.of(j.a),
+    /* 붙인 것: 붙은 넓이만큼. 젖어 있는 동안은 무른 만큼 덜 버틴다. 버티는 세기를 모르는 재질은 단단함의 열에 셋. 잠정 */ const o = things.of(j.a),
       m = truth.mats[kinds[o.kind].mat];
-    return (m.hold ?? 0) * (j.by.area ?? 0) * (1 - 0.9 * Math.min(1, o.s.wet ?? 0)) * (j.firm ?? 1);
+    return ((m.hold ?? 0.3 * (m.hard ?? 0)) * (j.by.area ?? 0) * (j.firm ?? 1) * firmness(m, o.s.wet ?? 0, o.s.heat ?? 20)) / (m.hard || 1);
   };
   // 한 번 감은 것이 버티는 힘. 꼬아 만든 것은 자료에 있고, 그냥 부드러운 것은 훨씬 여리다. 뻣뻣한 것은 감기지 않는다. 잠정
   const tieOf = (kind) => truth.kinds[kind]?.tie ?? (truth.mats[kinds[kind].mat].soft ? 20 : 0);

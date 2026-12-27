@@ -35,6 +35,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
         roll: K.roll ?? 0.6,
       });
     if (go?.sunk) b.sunk = 1;
+    if (truth.mats[kinds[o.kind].mat].soft) b.gives = 1;
     b.k = k;
     return b;
   };
@@ -81,7 +82,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
       for (const o of things.near(b.p, b.R + v + 0.6, t)) {
         if (had.has(o.k) || (!things.still(o.k) && !bodies.of(o.k)) || kinds[o.kind].flows || o.at.hung !== undefined || o.at.twig !== undefined) continue;
         had.add(o.k);
-        const s = { k: o.k, boxes: things.boxes(o.k, t), rub: mu(o.k) };
+        const s = { k: o.k, boxes: things.boxes(o.k, t), rub: mu(o.k), ...(bodies.of(o.k) ? { gives: 1 } : {}) };
         if (walked && o.at.way) {
           const p = things.at(o.k, t).p,
             q = things.at(o.k, t + 1).p;

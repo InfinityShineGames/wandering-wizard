@@ -2,12 +2,13 @@
 import { between } from '../../0-kernel/sight.js';
 import { HAND, spans, shoulderOf, under } from '../../0-kernel/arm.js';
 const alike = (o, w) => (w.like === undefined || o.kind === w.like) && (w.marks === undefined || JSON.stringify(o.marks ?? null) === JSON.stringify(w.marks));
-export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
+// knots 그것이 묶고 있는 것들. 매듭은 묶인 것에 가려도 손이 닿는다
+export const make = ({ things, bodies, blocks, time, kinds, ground, knots }) => {
   const shoulder = (k) => shoulderOf(things.at(k, time.now()).p, things.pose(k), bodies.of(k).tall);
   const can = (k, p, own) => {
     if (!spans(things.at(k, time.now()).p, things.pose(k), bodies.of(k).tall, p)) return false;
     const b = between(blocks(), shoulder(k), p);
-    return !b || b.k === own?.k || under(b, p);
+    return !b || b.k === own?.k || under(b, p) || (own?.k !== undefined && knots(own.k).includes(b.k));
   };
   // 이 점이 그것의 겉에서 얼마나 떨어졌나(m)
   const skin = (k, p) =>
@@ -90,5 +91,5 @@ export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
     const p = [w.p[0], y, w.p[2]];
     return can(who, p) ? { on: 'soil' + c, c, p } : null;
   };
-  return { find, can, shoulder, pool, earth, palm };
+  return { find, can, shoulder, pool, earth, palm, skin };
 };

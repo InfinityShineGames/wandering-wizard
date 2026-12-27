@@ -17,6 +17,9 @@ import * as harm from '../2-law/harm.js';
 import * as force from '../2-law/force.js';
 import * as sever from '../2-law/sever.js';
 import * as carry from '../2-law/carry.js';
+import * as wind from '../2-law/wind.js';
+import * as stick from '../2-law/stick.js';
+import * as peel from '../2-law/peel.js';
 // 물과 불:
 // 만들기와 자람:
 // 병과 짐승:
@@ -32,6 +35,9 @@ export const ACTS = {
   // 말과 사이:
   // 힘과 이어짐:
   force,
+  'join.wind': wind,
+  'join.stick': stick,
+  'part.peel': peel,
   // 물과 불:
   // 만들기와 자람:
   // 병과 짐승:

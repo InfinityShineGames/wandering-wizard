@@ -21,7 +21,7 @@ export const make = (read, submit, truth, known) => {
   const { things, bodies, time, joins, ground, sky, from, blows } = read;
   const solidly = (k) => {
     const o = things.of(k);
-    return !!o && things.still(k) && !known.kinds[o.kind].flows && o.at.hung === undefined && o.at.twig === undefined;
+    return !!o && things.still(k) && (!known.kinds[o.kind].flows || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
   };
   const matOf = (k, i = 0) => truth.mats[things.form(k).parts[i]?.mat ?? known.kinds[things.of(k).kind].mat];
   const single = (k) => things.form(k).parts.length === 1 && !things.form(k).flows;
@@ -117,9 +117,15 @@ export const make = (read, submit, truth, known) => {
       o = things.of(k);
     if (!o || o.at.way || o.at.hand) return;
     const w = things.at(k, t),
-      /* 위에 얹혀 있던 것도 저마다 움직인다 */ top = things.on(k).filter((c) => !bodies.of(c.k) && !known.kinds[c.kind].flows).map((c) => c.k);
+      /* 위에 얹혀 있던 것도 저마다 움직인다 */ top = things.on(k).filter((c) => c.at.hung === undefined && !bodies.of(c.k) && !known.kinds[c.kind].flows).map((c) => c.k);
     submit([['things.move', k, o.n, o.at, { way: [w.p], from: t, v: 0, end: t + 1, q: w.q, falls: 1, go: { v: go.v ?? [0, 0, 0], w: go.w ?? [0, 0, 0], ...(go.wind ? { wind: 1 } : {}), ...(go.root ? { root: go.root, sunk: 1 } : {}) } }]], k);
     for (const c of top) launch(c);
+    /* 땅에서 잰 자리로 걸려 있던 것은 이제 걸린 것을 따라간다 */ for (const c of things.kept(k)) {
+      if (c.at.hung !== k || c.at.on !== undefined) continue;
+      const u = [-w.q[0], -w.q[1], -w.q[2], w.q[3]],
+        d = things.at(c.k, t);
+      submit([['things.move', c.k, c.n, c.at, { hung: k, on: k, p: spin(u, d.p.map((v, i) => v - w.p[i])), q: mul(u, d.q) }]], k);
+    }
   };
   // 정말 움직이나: 조금 흘려 본다. 받침의 계산은 아슬아슬한 것을 움직인다고 할 수 있다
   const moves = (k, wind) => {

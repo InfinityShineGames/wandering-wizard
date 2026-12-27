@@ -6,6 +6,7 @@ const G = 9.81,
   FR = 60,
   SUB = 8,
   H = 1 / FR / SUB,
+  /* 이보다 깊이 겹쳐 있으면 부딪힌 것이 아니라 처음부터 겹쳐 있던 것이다(m). 잠정 */ DEEP = 0.04,
   sqrt = Math.sqrt,
   abs = Math.abs,
   cl = (x, a, b) => (x < a ? a : x > b ? b : x),
@@ -365,13 +366,29 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
   for (const b of B) {
     b.o = [...b.p];
     b.oq = [...b.q];
+    /* 산 몸이나 부드러운 것과 처음부터 겹쳐 있으면 그것이 비켜 준다. 서로 떨어질 때까지 밀지 않는다 */ b.not = R.map((s) => !!(s.gives || b.gives) && b.S.some((x) => s.box.some((o) => {
+      const r = rot(b.q, x);
+      return (meet(o, b.p[0] + r[0] - o.c[0], b.p[1] + r[1] - o.c[1], b.p[2] + r[2] - o.c[2], x[3])?.d ?? 0) > DEEP / 2;
+    })));
   }
+  const mixed = new Set();
+  B.forEach((a, i) =>
+    B.forEach((b, j) => {
+      if (i === j || !(a.gives || b.gives)) return;
+      if (a.S.some((x) => {
+        const r = rot(a.q, x),
+          v = back(b.q, [a.p[0] + r[0] - b.p[0], a.p[1] + r[1] - b.p[1], a.p[2] + r[2] - b.p[2]]);
+        return b.B.some((o) => (meet(o, v[0] - o.c[0], v[1] - o.c[1], v[2] - o.c[2], x[3])?.d ?? 0) > DEEP / 2);
+      })) mixed.add(Math.min(i, j) * 1000 + Math.max(i, j));
+    }),
+  );
   let quiet = 0;
   while (time < sec - 1e-9) {
     /* 이 60분의 1초 동안 닿을 만한 것만 추린다 */ for (const b of B) {
       const m = b.R + 0.05 + sqrt(dot(b.v, b.v)) / FR;
       b.by = [];
       R.forEach((s, j) => {
+        if (b.not[j]) return;
         if (s.box.some((o) => {
           const g = s.go ?? [0, 0, 0],
             x = o.c[0] + g[0] * time - b.p[0],
@@ -388,7 +405,7 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
       for (let j = i + 1; j < B.length; j++) {
         const d = [B[i].p[0] - B[j].p[0], B[i].p[1] - B[j].p[1], B[i].p[2] - B[j].p[2]],
           k = B[i].R + B[j].R + 0.08;
-        /* 이어진 둘은 서로 밀어내지 않는다: 끼워 맞춘 것은 처음부터 겹쳐 있다 */ if (dot(d, d) < k * k && !T.some((t) => (t.a === i && t.b === j) || (t.a === j && t.b === i))) pair.push([i, j]);
+        /* 이어진 둘은 서로 밀어내지 않는다: 끼워 맞춘 것은 처음부터 겹쳐 있다 */ if (dot(d, d) < k * k && !mixed.has(i * 1000 + j) && !T.some((t) => (t.a === i && t.b === j) || (t.a === j && t.b === i))) pair.push([i, j]);
       }
     pair.sort((x, z) => Math.min(B[x[0]].p[1], B[x[1]].p[1]) - Math.min(B[z[0]].p[1], B[z[1]].p[1]));
     for (let s = 0; s < SUB; s++) {

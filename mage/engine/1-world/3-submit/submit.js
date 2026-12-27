@@ -17,7 +17,7 @@ export const make = (own, { strict = true } = {}) => {
     out = {},
     at = -1;
   // 이 초에 이 사람이나 이 물건이 만든 몇째인가
-  const tied = (k) => own.joins.read.of(k).length > 0,
+  const tied = (k) => own.joins.read.of(k).length > 0 || (own.things.read.of(k)?.at.hung !== undefined && own.joins.read.of(own.things.read.of(k).at.hung).some((j) => j.by.k === k)),
     /* 번호를 매기는 소유자들 */ NUM = [own.things.read.of, ...Object.values(own).filter((o) => o.fresh).map((o) => o.read.get)];
   const fresh = (by) => {
     const t = T.now();
@@ -155,7 +155,7 @@ export const make = (own, { strict = true } = {}) => {
     };
     for (const { ops, who } of L)
       for (const [f, k, ...a] of ops) {
-        if (f === 'things.grip' && a[1].some((h) => round(k, h))) no.push(...a[1]);
+        /* 무엇에 이어진 것은 손에 들리지 않는다 */ if (f === 'things.grip' && (tied(k) || a[1].some((h) => round(k, h)))) no.push(...a[1]);
         else if (f === 'things.let' && a[1] && holderOf(a[1]).some((h) => round(k, h))) no.push(a[0]);
         else (by.get(k) ?? by.set(k, []).get(k)).push({ f, who, a });
       }
