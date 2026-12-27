@@ -24,7 +24,7 @@ export const make = (C, M, W, X) => {
       for (const s of x.stock()) {
         if (s.shore || s.twig || s.marks?.soil || !inside(m, s.p)) continue;
         N[s.like] = (N[s.like] ?? 0) + s.n;
-        const e = m.eats[s.like];
+        const e = X.eff(m, s.like);
         if (e && !e.no && e.h > 0) food += e.h * s.n * (e.raw ? 0.3 : 1);
       }
       for (const h of m.self.hands) N[h.like] = (N[h.like] ?? 0) + (h.n ?? 1);
@@ -38,7 +38,7 @@ export const make = (C, M, W, X) => {
     if (H.memo[key] !== undefined) return H.memo[key];
     H.memo[key] = 0; /* 돌고 도는 것은 거기서 멈춘다 */
     const have = (H.N[like] ?? 0) + more,
-      e = m.eats[like],
+      e = X.eff(m, like),
       h = !e || e.no ? 0 : e.h * (e.raw ? 0.3 : 1);
     let v = h > 0 ? (h / 30) * 9.5 * cl(1 - (H.food + more * h) / (crew(m) * PLENTY), 0, 1) : 0;
     /* 때는 것은 식구마다 두엇씩은 있어야 밤을 난다. 잠정 */ if (C.can(like, 'burn')) v = Math.max(v, 3.5 * cl(1.15 - have / (2 + 2 * crew(m)), 0, 1.15));
@@ -89,7 +89,7 @@ export const make = (C, M, W, X) => {
   // like 를 n 만큼 저기(to { in: { p, like } } 나 { p })에 갖다 놓는 다음 한 걸음. 길이 없으면 null
   const bring = (m, x, like, n, to, { ok, keep = () => false } = {}) => {
     const there = to.in ?? to,
-      at = to.in ? { in: { p: to.in.p, like: to.in.like } } : { p: to.p },
+      at = to.in ? { in: { p: to.in.p, like: to.in.like } } : { p: to.p, ...(to.q ? { q: to.q } : {}) },
       away = (s) => !near(s.p, there.p) && (!ok || ok(s)),
       i = held(m, like);
     if (i >= 0) {

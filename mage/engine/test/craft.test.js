@@ -14,7 +14,7 @@ const HOME = [{ name: '물가', p: [6, 0, 6], r: 1.5 }, { name: '마밭', p: [5,
     plants: Array.from({ length: n }, (_, i) => ({ kind: '마 덩굴', p: [4 + (i % 4) * 0.8, 0, -4 + Math.floor(i / 4) * 0.8], bears: ['마'] })),
     hung: Array.from({ length: n }, (_, i) => ({ kind: '마', n: 2, at: { twig: i, p: [4 + (i % 4) * 0.8, 0.05, -4 + Math.floor(i / 4) * 0.8] } })),
   }),
-  cook = (key, p, x = {}) => one(key, p, { roams: [0, 1, 2], eaten: ['마', '구운 마', '개울물'], ...x, skill: x.skill ?? { '마 굽기': 0.8 }, body: { hunger: 48, ...x.body } }),
+  cook = (key, p, x = {}) => one(key, p, { roams: [0, 1, 2], knows: { eaten: ['마', '구운 마', '개울물'] }, ...x, skill: x.skill ?? { '마 굽기': 0.8 }, body: { hunger: 48, ...x.body } }),
   scene = ({ people = [cook(1, [-3, 0, -3])], more, fuel, raw, plants = 6 } = {}) => {
     const F = field(plants);
     return yard('brook', { common: { skill: {} }, first: [...house(more, { fuel, raw }), ...F.hung], plants: F.plants, people, places: [...HOME, { home: 0, p: [-4, 0, -4], r: 2.7, first: [0, 3] }], water: [[6, 6, 40], [6.5, 6, 40], [6, 6.5, 40], [6.5, 6.5, 40]], start: 36000 });
@@ -60,10 +60,15 @@ test('불씨가 죽은 화덕은 땔 것을 넣어 보아야 안다. 한 번 데
   ok.ok(did(w, 1).filter((d) => d.how === 'lay' && d.act.what.like === '나뭇가지').length <= 2);
 });
 test('곁에서 굽는 것을 보면 하는 법을 배운다. 불이 없어 안 구워지면 배울 것도 없다', () => {
-  const two = scene({ people: [cook(1, [-3, 0, -3]), cook(2, [-3, 0, -2], { skill: {}, body: { hunger: 20, tired: 50 }, roams: [] })] }),
-    knows = (w) => Object.keys(w.save().minds.find(([, m]) => m.me === 1)[1].craft).length;
-  ok.ok(knows(hours(live(two, { lit: 1 }), 1.5)) > 0);
-  ok.equal(knows(hours(live(two, { lit: 0 }), 1.5)), 0);
+  /* 둘째는 화로 앞에 앉아 있기만 한다. 셋째는 등 뒤 먼 데 있다 */ const sit = [{ act: { do: 'pose', pose: 'sit' } }, { act: { do: 'rest' }, for: 120 }],
+    look = (p, dir) => cook(2, p, { dir, skill: {}, body: { hunger: 20 }, roams: [] }),
+    knows = (p, o) => {
+      const w = hours(live(scene({ people: [cook(1, [-3, 0, -3]), look(p, [1, 0])] }), { acts: { 2: [sit] }, ...o }), 1.2);
+      return Object.values(w.save().minds.find(([, m]) => m.me === 1)[1].craft).filter((k) => k.seen > 0).length;
+    };
+  ok.ok(knows([-6, 0, -4], { lit: 1 }) > 0);
+  ok.equal(knows([-6, 0, -4], { lit: 0 }), 0);
+  ok.equal(knows([2, 0, 7], { lit: 1 }), 0);
 });
 test('저장해 이으면 같고, 사람의 차례와 번호를 바꿔도 같은 하루다', () => {
   const people = [cook(1, [-3, 0, -3]), cook(2, [-2, 0, -4], { face: 1, body: { hunger: 60 } })],

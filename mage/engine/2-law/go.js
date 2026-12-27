@@ -1,14 +1,11 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
-import { cellOf, stepOn, line } from '../0-kernel/path.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.clear'], submit: ['things.move', 'things.shape'] };
+import { cellOf, stepOn, line, floorsOf } from '../0-kernel/path.js';
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave'], submit: ['things.move', 'things.shape'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
 const RUN = 4.5,
-  /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002,
-  /* 벽이나 가구에 붙어 있던 몸이 옆으로 빠져나올 수 있는 거리 · 몸이 지나는지 보는 높이(m). 잠정 */ SQUEEZE = 0.8,
-  KNEE = 0.45,
-  CHEST = 1.1;
+  /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002;
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   const speed = (who, pace) => {
@@ -26,8 +23,7 @@ export const make = (read, submit) => {
     let a = p,
       y = stepOn(m, c0, p[1]) ?? p[1],
       last = p[1],
-      /* 못 디디는 칸 안에 있나: 벽이나 가구에 몸이 닿을 만큼 붙어 있다. 거기서 나가는 것은 막지 않는다 */ inside = stepOn(m, c0, y) === null,
-      deep = 0;
+      /* 못 디디는 칸 안에 있나: 벽이나 가구에 몸이 닿을 만큼 붙어 있다. 거기서 떨어지는 쪽으로는 나갈 수 있다 */ inside = stepOn(m, c0, y) === null;
     for (const b of P) {
       const x = b[0] - a[0],
         z = b[2] - a[2],
@@ -44,15 +40,11 @@ export const make = (read, submit) => {
         W.push(at(Math.max(was, s - EDGE / n)));
         return false;
       };
-      /* 붙어 있던 데서 나가는 길에 몸이 벽이나 가구를 지나나. 무릎과 가슴 높이로 본다 */ const through = (s) => [KNEE, CHEST].some((h) => !from.clear([a[0], y + h, a[2]], [a[0] + x * s, y + h, a[2] + z * s]));
+      const far = inside ? from.leave(a, b, y) : 1;
       const go = line(m, a, b, (c, s) => {
         const h = c < 0 ? null : stepOn(m, c, y);
-        if (h === null && (c < 0 || !inside)) return stop(s);
-        if (h === null) {
-          /* 아직 붙어 있다 */ if (deep + s * n > SQUEEZE || through(s)) return stop(s);
-          return true;
-        }
-        if (inside && through(s)) return stop(s);
+        if (inside && s > far) return stop(far);
+        if (h === null) return (inside && c >= 0 && !floorsOf(m, c).length) || stop(c < 0 ? s : Math.min(s, from.leave(a, b, y, c)));
         inside = false;
         /* 높이는 늘 그 칸의 것이다. 점은 눈에 띄게 달라질 때만 찍고, 턱에서는 넘기 앞과 뒤에 찍는다 */ if (Math.abs(h - last) > 0.04) {
           flush(s);
@@ -66,9 +58,11 @@ export const make = (read, submit) => {
         return true;
       });
       if (!go) return { W, stopped: 1 };
-      if (inside && through(1)) return { W, stopped: 1 };
+      if (inside && far < 1) {
+        stop(far);
+        return { W, stopped: 1 };
+      }
       flush(1);
-      deep += n;
       W.push([b[0], y, b[2]]);
       a = b;
     }

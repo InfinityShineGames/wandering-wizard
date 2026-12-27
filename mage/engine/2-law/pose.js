@@ -1,8 +1,7 @@
 // 자세. 앉고 눕고 선다. 몸도 자리를 차지하므로 남과 겹치면 물러난 데에 하고, 물러난 데에 받칠 것이 없으면 그 자세가 되지 않는다
 import { overlap, boxOf, moved, facing } from '../0-kernel/shape.js';
+import { SHIFT } from '../0-kernel/body.js';
 export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.seat', 'bodies.of', 'time.now', 'from.floors', 'from.up', 'from.clear'], submit: ['things.move', 'things.shape'] };
-// 일어나 옮겨 앉으며 갈 수 있는 거리(m). 침대 하나를 넘어 내려서는 만큼. 잠정
-const SHIFT = 1.25;
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   // 어디에 어떻게 할 셈인가

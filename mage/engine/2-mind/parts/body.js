@@ -1,11 +1,12 @@
 // 제 몸을 돌보는 일: 먹고 마시고 눕고 앉고, 오래 안 가 본 데를 둘러본다
 import { cl, press } from '../tools.js';
 import { STUFFED } from '../../0-kernel/body.js';
+import { catches } from '../../0-kernel/sight.js';
 export const make = (C, M, W, X) => {
-  const { cost, sour, free, go, gap } = X;
+  const { cost, sour, free, go, gap, eff } = X;
   // 있는 것을 손에 넣어 먹거나, 그 자리에서 마신다
   const gulps = (m, s) => {
-    const e = m.eats[s.like],
+    const e = eff(m, s.like),
       g = m.self.g,
       P = W.reach(m, s.p, s);
     if (!P) return null;
@@ -14,6 +15,8 @@ export const make = (C, M, W, X) => {
     const n = cl(Math.round((g.hunger - 6) / Math.max(1, e.h)), 1, Math.max(1, Math.min(3, Math.floor(s.n))));
     return [...free(m), ...go(m, P), { act: { do: 'join', how: 'grip', what, n } }, { act: { do: 'pose', pose: 'sit' } }, { act: { do: 'gulp', what: { hand: 0, like: s.like }, n } }];
   };
+  // 손 앞에 두고도 안 보일 만큼 어두우면 더듬어야 하고, 그러면 셋에 하나쯤만 찾는다. 놓인 데를 아는 그릇 속의 것은 어두워도 집는다. 잠정
+  const grope = (m, s) => (s.in || catches(0.7, C.form(s).wide, m.light) ? 1 : 0.3);
   const cand = (m, x) => {
     const { g, t, dark, late, far, add, L } = x,
       had = L.length,
@@ -22,7 +25,7 @@ export const make = (C, M, W, X) => {
     /* 배가 차 있으면 더 들어갈 데가 없다 */ const room = m.self.belly < STUFFED;
     if (room && (g.hunger > 41 || g.thirst > 24 || m.woke))
       for (const s of x.stock()) {
-        const e = m.eats[s.like];
+        const e = eff(m, s.like);
         /* 못 삼켜 본 것은 먹을 것으로 안 친다 */ if (!e || e.no) continue;
         /* 배고픔보다 목마름을 더 푸는 흐르는 것이 마실 것이다 */ const wet = C.kinds[s.like]?.flows && e.d > e.h;
         if (wet ? g.thirst <= 24 && !m.woke : g.hunger <= 41) continue;
@@ -33,12 +36,12 @@ export const make = (C, M, W, X) => {
         } else if (e.h >= 2) {
           const n = cl(Math.round((g.hunger - 6) / e.h), 1, Math.max(1, Math.min(3, Math.floor(s.n))));
           if (s.n < 0.2) continue;
-          add('허기', (press(g.hunger) - press(g.hunger - e.h * Math.min(n, s.n))) * (e.raw && g.hunger < 78 ? 0.3 : 1) - cost(m, far(s.p), dark), () => gulps(m, s), s, s.p);
+          add('허기', (press(g.hunger) - press(g.hunger - e.h * Math.min(n, s.n))) * (e.raw && g.hunger < 78 ? 0.3 : 1) * grope(m, s) - cost(m, far(s.p), dark), () => gulps(m, s), s, s.p);
         }
       }
     // 손에 든 것
     m.self.hands.forEach((o, i) => {
-      const e = m.eats[o.like];
+      const e = eff(m, o.like);
       if (room && e && !e.no && e.h >= 2 && g.hunger > 30) add('허기', press(g.hunger) - press(g.hunger - e.h * Math.min(1, o.n ?? 1)) + 3, () => [{ act: { do: 'gulp', what: { hand: i, like: o.like }, n: o.n ?? 1 } }], { hand: i });
     });
     // 먹을 것이나 마실 것이 어디 있는지 모르면 오래 안 본 데를 찾아본다
@@ -58,7 +61,7 @@ export const make = (C, M, W, X) => {
       for (const o of C.first) {
         if (!o.p || m.on[o.i] !== 1 || !C.can(o.kind, 'lie')) continue;
         const mine = o.i === m.bed;
-        /* 거기 누운 것을 보았고, 없더라고 고쳐 적지 않았다 */ const taken = Object.values(m.folk).some((q) => !q.gone && q.pose === 'lie' && gap(q.p, o.p) < 0.7);
+        /* 거기 누운 것을 보았고, 없더라고 고쳐 적지 않았다 */ const taken = M.bodies(m).some((q) => q.pose === 'lie' && gap(q.p, o.p) < 0.7);
         if (taken || sour(m, 'pose', o.p)) continue;
         add('졸림', v + (mine ? 6 : -4) - cost(m, far(o.p), dark) * 0.6, () => lie(m, o), { i: o.i }, o.p);
       }
@@ -101,7 +104,7 @@ export const make = (C, M, W, X) => {
   const lie = (m, o) => {
     if (m.self.pose === 'lie' && gap(m.self.p, [o.p[0], m.self.p[1], o.p[2]]) < 0.4) return [{ act: { do: 'rest' }, for: 28800 }];
     const top = o.p[1] + C.form(o).top,
-      P = W.near(m, o.p, 0.95);
+      P = W.beside(m, [o.p[0], top, o.p[2]]);
     if (!P) return null;
     /* 침대의 긴 쪽으로 눕는다 */ const b = o.boxes.reduce((a, c) => (c.h[0] * c.h[2] > a.h[0] * a.h[2] ? c : a)),
       ax = [
@@ -115,7 +118,7 @@ export const make = (C, M, W, X) => {
   };
   const sit = (m, o) => {
     /* 벌써 앉아 있으면 그대로 */ if (m.self.pose === 'sit' && gap(m.self.p, [o.p[0], m.self.p[1], o.p[2]]) < 0.3) return [{ act: { do: 'rest' }, for: 1500 }];
-    const P = W.near(m, o.p, 0.95);
+    const P = W.beside(m, [o.p[0], o.p[1] + C.form(o).top, o.p[2]]);
     return P && [...go(m, P), { act: { do: 'pose', pose: 'sit', at: [o.p[0], o.p[1] + C.form(o).top, o.p[2]] } }, { act: { do: 'rest' }, for: 1500 }];
   };
   return {

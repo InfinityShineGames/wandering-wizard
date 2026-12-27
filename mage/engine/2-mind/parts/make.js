@@ -2,7 +2,7 @@
 // 몇 번째 걸음인지는 적어 두지 않는다. 그 자리에 지금 무엇이 있다고 믿는지를 보고 다음 한 걸음을 낸다. 그래서 누가 치우거나 보태도, 밥을 먹고 와도 이어진다
 import { cl } from '../tools.js';
 import { make as house } from '../house.js';
-import { spanAt, spin, NOTURN } from '../../0-kernel/shape.js';
+import { spanAt, spin, mul, facing, bounds, NOTURN } from '../../0-kernel/shape.js';
 // 이보다 덜 아쉬우면 나서지 않는다 · 걷는 빠르기(m/s) · 이만큼 안 되면 접는다 · 하루를 넘긴 뜻은 잊는다(초). 잠정
 const WORTH = 1,
   PACE = 1.3,
@@ -12,12 +12,13 @@ const WORTH = 1,
   /* 불에 올린 것을 가지러 가는 값. 옛 24 */ READY = 24,
   /* 땔감을 넣고 불이 붙는지 지켜보는 동안 · 불씨가 없던 화덕을 믿지 않는 동안(초). 잠정 */ CATCH = 150,
   COLD = 21600,
+  /* 화덕의 입에서 팔을 넣는 깊이(m) */ ARM = 0.2,
   /* 본 수만큼 할 만하다고 여기는 것: 하나 볼 때마다 모르는 몫이 0.62배. 옛 pow6 */ UNSURE = 0.62;
 export const make = (C, M, W, X) => {
   const H = house(C, M, W, X),
     { gap } = X,
     NOOK = new Map();
-  // 화덕의 속: 불을 두는 데와 구울 것을 두는 데(화덕에서 잰 점). 위에 덮개가 있고 밑이 평평한 데의 가운데와, 거기서 트인 쪽
+  // 화덕의 속: 위에 덮개가 있고 밑이 평평한 데의 가운데(c), 거기서 트인 쪽(open), 그 쪽으로 속이 끝나는 데(end)와 뒷벽(back). 화덕에서 잰 값
   const nook = (kind) => {
     if (NOOK.has(kind)) return NOOK.get(kind);
     const B = C.form({ like: kind }).boxes,
@@ -44,15 +45,22 @@ export const make = (C, M, W, X) => {
         [0, 1],
         [0, -1],
       ].find(([a, b]) => L.length && [0.3, 0.45, 0.6, 0.8].every((d) => !at(c[0] + a * d, c[2] + b * d).some((s) => s[0] < c[1] + 0.3 && s[1] > c[1] + 0.06))) ?? [0, 1],
-      /* 트인 쪽으로 속이 끝나는 데. 불은 거기서 팔 하나 안쪽, 구울 것은 그 앞 */ end = L.length ? Math.max(...L.map((p) => (p[0] - c[0]) * open[0] + (p[2] - c[2]) * open[1])) : 0.3,
-      put = (d) => [c[0] + open[0] * d, c[1] + 0.02, c[2] + open[1] * d],
-      r = { fire: put(L.length ? end - 0.2 : -0.08), food: put(end - 0.05) };
+      far = (k) => Math.max(...L.map((p) => k * ((p[0] - c[0]) * open[0] + (p[2] - c[2]) * open[1]))),
+      r = { c, open, ...(L.length ? { end: far(1), back: far(-1) } : {}) };
     NOOK.set(kind, r);
     return r;
   };
-  const into = (o, p) => {
-    const s = spin(o.q ?? NOTURN, p);
-    return [o.p[0] + s[0], o.p[1] + s[1], o.p[2] + s[2]];
+  // 이것을 화덕 h 의 어디에 어느 쪽으로 두나 { p, q }. 긴 쪽을 트인 쪽으로 해서 뒷벽에 닿게 밀어 넣되, 팔이 닿는 만큼만. 구울 것(by)은 땔감 곁에 나란히
+  const lays = (h, like, by) => {
+    const { c, open, end, back } = nook(h.like),
+      size = (k) => ((b) => [(b.hi[0] - b.lo[0]) / 2, (b.hi[2] - b.lo[2]) / 2])(bounds(C.form({ like: k }).boxes)),
+      [x, z] = size(like),
+      long = Math.max(x, z),
+      d = end === undefined ? 0 : Math.max(long + 0.04 - back, end - ARM),
+      side = by ? Math.min(x, z) + 0.05 + Math.max(...Object.keys(C.kinds).filter((k) => C.can(k, 'burn')).map((k) => Math.min(...size(k)))) : 0,
+      o = h.q ?? NOTURN,
+      s = spin(o, [c[0] + open[0] * d - open[1] * side, c[1] + 0.02, c[2] + open[1] * d + open[0] * side]);
+    return { p: [h.p[0] + s[0], h.p[1] + s[1], h.p[2] + s[2]], q: mul(o, x > z ? facing(open[1], -open[0]) : facing(...open)) };
   };
   // 남의 집 안인가
   const theirs = (m, p) => !H.inside(m, p) && C.spots.some((o) => o.home !== undefined && Math.abs(o.p[0] - p[0]) < 3 && Math.abs(o.p[2] - p[2]) < 3);
@@ -75,14 +83,14 @@ export const make = (C, M, W, X) => {
         if (theirs(m, h.p) || m.fails.some((f) => f.do === 'fire' && H.near(f.p, h.p))) continue;
         const pot = things(m, (n) => C.kinds[n].opens && C.kinds[n].holds >= 4).find((o) => Math.abs(o.p[0] - h.p[0]) < 0.35 && Math.abs(o.p[2] - h.p[2]) < 0.35 && o.p[1] > h.p[1] + 0.15);
         if (pot) L.push({ p: pot.p, v: pot.like, vi: pot.i, h });
-        else if (w.of.length === 1 && !H.flows(w.of[0].kind)) L.push({ p: into(h, nook(h.like).food), h });
+        else if (w.of.length === 1 && !H.flows(w.of[0].kind)) L.push({ ...lays(h, w.of[0].kind, 1), h });
       }
     } else if (s.lay && w.of.some((o) => H.flows(o.kind))) {
       /* 섞을 그릇: 넉넉하고 비었거나 하던 것이 든 것 */ const need = w.of.reduce((n, o) => n + (H.flows(o.kind) ? o.n * H.vol(o.kind) * 1000 : 0), 0);
       for (const o of things(m, (n) => C.kinds[n].opens && C.kinds[n].holds >= need * 1.1 && C.kinds[n].holds < 60 && !C.can(n, 'dung')))
         if (!theirs(m, o.p) && !things(m, (n) => C.can(n, 'fire')).some((h) => Math.abs(o.p[0] - h.p[0]) < 0.35 && Math.abs(o.p[2] - h.p[2]) < 0.35)) L.push({ p: o.p, v: o.like, vi: o.i, cup: C.can(o.like, 'wash') ? 0 : 3 });
     } else if (s.sun) {
-      for (const o of C.spots) if (o.home === undefined && !o.use && !theirs(m, o.p) && !C.deep(o.p[0], o.p[2]) && (m.old || m.places.some((q) => H.near(q.p, o.p)))) L.push({ p: [o.p[0], C.y(o.p[0], o.p[2]) ?? o.p[1], o.p[2]] });
+      for (const o of C.spots) if (o.home === undefined && !o.use && !theirs(m, o.p) && !C.deep(o.p[0], o.p[2]) && m.places.some((q) => H.near(q.p, o.p))) L.push({ p: [o.p[0], C.y(o.p[0], o.p[2]) ?? o.p[1], o.p[2]] });
     } else if (k.on) for (const o of things(m, (n) => n === k.on)) L.push({ p: [o.p[0], o.p[1] + top(o.like), o.p[2]] });
     else if (m.house) L.push({ p: m.house.p });
     else L.push({ p: [...m.self.p] });
@@ -138,7 +146,7 @@ export const make = (C, M, W, X) => {
         /* 해 본 적 없으면 본 만큼만 믿고, 겁이 많으면 덜 나선다 */ sure = k.n ? 1 : 1 - Array.from({ length: Math.min(12, k.seen ?? 0) }).reduce((u) => u * UNSURE, 1),
         v = gain * k.ok * z * sure + k.sk * 5 * cl(0.5 + gain / 14, 0, 1) * z - (k.n ? 0 : 3 * m.nature.겁) - X.cost(m, far + min, x.dark) - (k.J ? min * 0.015 : 0) - 1;
       if (!(v > 0)) continue;
-      const aim = { w: i, f, p: site.p, ...(site.v ? { v: site.v, vi: site.vi ?? null } : {}), ...(site.h ? { h: { p: site.h.p, like: site.h.like, q: site.h.q ?? null, i: site.h.i ?? null, id: site.h.id ?? null } } : {}), put: {}, miss: 0, t: m.t, g: gain };
+      const aim = { w: i, f, p: site.p, ...(site.q ? { q: site.q } : {}), ...(site.v ? { v: site.v, vi: site.vi ?? null } : {}), ...(site.h ? { h: { p: site.h.p, like: site.h.like, q: site.h.q ?? null, i: site.h.i ?? null, id: site.h.id ?? null } } : {}), put: {}, miss: 0, t: m.t, g: gain };
       x.add('만들기', v, () => next(m, aim, []), { w: w.name }, site.p, aim);
     }
   };
@@ -202,7 +210,7 @@ export const make = (C, M, W, X) => {
         need = o.n * aim.f,
         /* 어두워 안 보이면 넣은 줄로 안다 */ have = N[key] ?? (m.light < 0.1 || !Object.keys(N).length ? (aim.put[o.kind] ?? 0) : 0);
       if (have >= need * 0.9 - 1e-6) continue;
-      const acts = o.marks ? marked(m, x, o, aim) : H.bring(m, x, o.kind, need - have, aim.v ? { in: { p: aim.p, like: aim.v } } : { p: aim.p }, { ok: (q) => !theirs(m, q.p) && !(q.wet > 0.5 && !o.s?.wet) });
+      const acts = o.marks ? marked(m, x, o, aim) : H.bring(m, x, o.kind, need - have, aim.v ? { in: { p: aim.p, like: aim.v } } : { p: aim.p, q: aim.q }, { ok: (q) => !theirs(m, q.p) && !(q.wet > 0.5 && !o.s?.wet) });
       return give(acts);
     }
     // 힘
@@ -236,15 +244,13 @@ export const make = (C, M, W, X) => {
         }
         return { aim, wait: Math.max(120, Math.round(left)) };
       }
-      const nk = nook(h.like),
-        f = into(h, nk.fire),
-        F = H.at(m, x, f, null).N,
-        fuel = Object.keys(F).find((q) => C.can(q, 'burn'));
+      const L = Object.keys(C.kinds).filter((q) => C.can(q, 'burn')),
+        kind = L.find((q) => H.held(m, q) >= 0) ?? L.map((q) => [H.from(m, x, q, (o) => !(o.wet > 0.25) && !theirs(m, o.p) && !H.near(o.p, lays(h, q).p))[0], q]).filter((q) => q[0]).sort((a, b) => gap(m.self.p, a[0].p) - gap(m.self.p, b[0].p))[0]?.[1],
+        f = lays(h, kind ?? L[0]),
+        fuel = Object.keys(H.at(m, x, f.p, null).N).find((q) => C.can(q, 'burn'));
       /* 화덕 속은 덮개에 가려 안 보인다. 제가 넣은 것은 기억한다 */ if (!fuel && !aim.fed) {
-        const L = Object.keys(C.kinds).filter((q) => C.can(q, 'burn')),
-          kind = L.find((q) => H.held(m, q) >= 0) ?? L.map((q) => [H.from(m, x, q, (o) => !(o.wet > 0.25) && !theirs(m, o.p))[0], q]).filter((q) => q[0]).sort((a, b) => gap(m.self.p, a[0].p) - gap(m.self.p, b[0].p))[0]?.[1];
         if (!kind) return again();
-        return give(H.bring(m, x, kind, 1, { p: f }, { ok: (o) => !(o.wet > 0.25) && !theirs(m, o.p) }));
+        return give(H.bring(m, x, kind, 1, f, { ok: (o) => !(o.wet > 0.25) && !theirs(m, o.p) }));
       }
       /* 넣어 두고 붙는지 지켜본다. 안 붙으면 불씨가 죽은 화덕이다 */ aim.fed ??= m.t;
       if (m.t - aim.fed < CATCH) return { acts: [{ act: { do: 'rest' }, for: 60 }], aim };
@@ -273,10 +279,17 @@ export const make = (C, M, W, X) => {
       P = q && H.walk(m, q.p, q);
     return P && [...H.drop(m), ...P, { act: { do: 'join', how: 'grip', what: { p: q.p, like: o.kind }, n: Math.min(Math.ceil(q.n), H.fist(o.kind)) } }];
   };
+  // 하는 것을 보았다. 볼수록 할 만하다고 여긴다. 해 본 것은 본다고 더 알지 않는다
+  const saw = (m, i, e) => {
+    const k = m.craft[i];
+    if (k?.n) return;
+    learn(m, i, { ...(k ?? { sk: 0.1, n: 0, ok: 0.5, ...(e.how === 'force' ? { J: 60000, dir: e.dir ?? [0, -1, 0], tools: { [e.with ?? '-']: 14 } } : { sec: 2700, fire: Object.keys(C.kinds).filter((q) => C.can(q, 'fire')) }) }), seen: (k?.seen ?? 0) + 1 });
+  };
   const hot = (m, aim) => !!lookOf(m, aim.h).fire;
   return {
     born: (m, o) => {
       m.craft = o.craft ?? {};
+      m.stew = {}; /* 그릇마다 마지막으로 본 속: { 'x y z': [생김새, …] } */
       m.house = o.house ?? null;
     },
     nook,
@@ -294,9 +307,22 @@ export const make = (C, M, W, X) => {
         if (!e.was || !e.how) continue;
         const i = C.ways.findIndex((w) => w.to?.[0]?.kind === e.like && w.of.length === e.was.length && w.of.every((o) => e.was.includes(o.kind)) && (e.how === 'force') === w.steps.includes(C.does.force));
         if (i < 0) continue;
-        const k = m.craft[i];
-        if (k?.n) continue;
-        learn(m, i, { ...(k ?? { sk: 0.1, n: 0, ok: 0.5, ...(e.how === 'force' ? { J: 60000, dir: e.dir ?? [0, -1, 0], tools: { [e.with ?? '-']: 14 } } : { sec: 2700, fire: Object.keys(C.kinds).filter((q) => C.can(q, 'fire')) }) }), seen: (k?.seen ?? 0) + 1 });
+        saw(m, i, e);
+      }
+      return 0;
+    },
+    // 아까 그것이 들어 있던 그릇에 딴것이 들어 있으면, 그것이 그것이 된 줄 안다. 무엇을 했는지는 못 보았어도
+    round: (m, v) => {
+      for (const o of v.things) {
+        const like = o.like ?? C.first[o.i].kind;
+        if (!C.kinds[like].opens) continue;
+        const key = (o.p ?? C.first[o.i].p).join(' '),
+          now = [...new Set((o.look?.in ?? []).map((c) => c.like))].sort(),
+          was = m.stew[key];
+        if (was && now.join() === was.join()) continue;
+        if (was)
+          for (const [i, w] of C.ways.entries()) if (w.to?.length && now.includes(w.to[0].kind) && !was.includes(w.to[0].kind) && w.of.length && w.of.every((c) => was.includes(c.kind))) saw(m, i, { how: w.steps.includes(C.does.force) ? 'force' : 'heat' });
+        m.stew = { ...m.stew, [key]: now };
       }
       return 0;
     },

@@ -2,9 +2,9 @@
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
   read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'bodies.all', 'time.now', 'sky.light', 'sky.rain', 'sky.wind', 'from.covers'],
-  submit: ['things.lose', 'things.turn', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake'],
+  submit: ['things.lose', 'things.turn', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
 };
-import { drift, clock, wakes, dozes } from '../0-kernel/sleep.js';
+import { drift, clock, wakes, dozes, shine } from '../0-kernel/sleep.js';
 // 자다가도 깨는 만큼. 목이 타고, 춥고, 볼일이 급하고, 허기져서. 잠정
 const ROUSE = { thirst: 85, cold: 60, full: 85, hunger: 92 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -32,7 +32,8 @@ export const make = (read, submit, truth) => {
           /* 몸무게의 4분의 3제곱에 견준 하루의 필요. 60kg이 1 */ r = kg / 60,
           burn = Math.sqrt(r * Math.sqrt(r)) * Math.max(0.8, 1 - 0.005 * Math.max(0, b.age - 50)),
           sl = !!b.asleep,
-          beat = clock(b.key, (t % 86400) / 3600),
+          h = (t % 86400) / 3600,
+          beat = clock(b.key, h, b.sun),
           act = b.feet || (b.hands && b.hands.act.do !== 'rest') ? 1 : 0,
           g = b.g,
           p = things.at(b.k, t).p,
@@ -54,6 +55,7 @@ export const make = (read, submit, truth) => {
         };
         for (const n in d) d[n] = cl(d[n] * m, -g[n], 100 - g[n]);
         ops.push(['bodies.need', b.k, d]);
+        /* 감은 눈에는 빛이 안 든다 */ if (!sl) ops.push(['bodies.sun', b.k, shine(b.sun, h, light * (1 - 0.8 * lid), m)]);
         if (wet > 0) ops.push(['things.turn', b.k, { wet: -Math.min(wet, 0.0022 * m) }, truth.why.dry]);
         const ill = (g.hunger > 93 ? 0.03 : 0) + (g.thirst > 93 ? 0.05 : 0) + (g.sleepy > 98 ? 0.08 : 0),
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - 0.6 * press(g.thirst) - 0.45 * press(g.hunger) - 0.3 * press(g.cold)) : 0;

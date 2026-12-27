@@ -13,7 +13,7 @@ export const make = (C, M, W, X) => {
     dumps = C.spots.filter((o) => o.use?.includes('버림'));
   const theirs = (m, p) => !H.inside(m, p) && C.spots.some((o) => o.home !== undefined && Math.abs(o.p[0] - p[0]) < 3 && Math.abs(o.p[2] - p[2]) < 3);
   // 아는 버리는 데 가운데 가까운 것
-  const dump = (m) => dumps.filter((o) => m.old || m.places.some((q) => H.near(q.p, o.p))).sort((a, b) => gap(m.self.p, a.p) - gap(m.self.p, b.p))[0];
+  const dump = (m) => dumps.filter((o) => m.places.some((q) => H.near(q.p, o.p))).sort((a, b) => gap(m.self.p, a.p) - gap(m.self.p, b.p))[0];
   // 치울 것: 못 쓸 것과, 수북한 재와, 찬 요강
   const foul = (s) => (C.can(s.like, 'dung') && H.flows(s.like) ? s.n > POT : C.can(s.like, 'trash') && (!H.flows(s.like) || s.n > HEAP));
   const cand = (m, x) => {
@@ -66,7 +66,7 @@ export const make = (C, M, W, X) => {
       if (!h) return null;
       const D = dump(m);
       if (C.can(h.like, 'trash') && D) return go(H.put(m, 0, D.p));
-      /* 먹을 것은 먹을 것 두는 데, 나머지는 땔감 곁에. 물이 든 그릇은 그대로 내려놓는다 */ return go(H.put(m, 0, m.eats[h.like]?.h > 0 ? m.house.larder : m.house.heap)) ?? H.close(m, aim);
+      /* 먹을 것은 먹을 것 두는 데, 나머지는 땔감 곁에. 물이 든 그릇은 그대로 내려놓는다 */ return go(H.put(m, 0, X.eff(m, h.like)?.h > 0 ? m.house.larder : m.house.heap)) ?? H.close(m, aim);
     }
     if (aim.do === 'in') {
       const i = H.held(m, aim.like);
@@ -85,7 +85,7 @@ export const make = (C, M, W, X) => {
       }
       if (i < 0) return null;
       aim.home = 1;
-      return go(H.put(m, i, m.eats[aim.like]?.h > 0 ? m.house.larder : m.house.heap));
+      return go(H.put(m, i, X.eff(m, aim.like)?.h > 0 ? m.house.larder : m.house.heap));
     }
     // 내다 버리기
     const j = H.inHand(m, aim.like),

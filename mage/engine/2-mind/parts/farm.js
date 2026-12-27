@@ -191,7 +191,7 @@ export const make = (C, M, W, X) => {
     }
     if (n) {
       aim.home = 1;
-      return go(H.put(m, i, C.can(aim.like, 'burn') || !m.eats[aim.like] ? m.house.heap : m.house.larder));
+      return go(H.put(m, i, C.can(aim.like, 'burn') || !(X.eff(m, aim.like)?.h > 0) ? m.house.heap : m.house.larder));
     }
     return null;
   };

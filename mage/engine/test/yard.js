@@ -28,8 +28,8 @@ export const yard = (name, o = {}) => {
 };
 export const one = (key, p, x = {}) => ({ key, face: x.face ?? key - 1, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, nature: { 부지런: 0.7, 겁: 0.4, 성미: 0.4 }, skill: {}, since: 30, roams: [], ...x, body: { hunger: 20, thirst: 5, tired: 10, sleepy: 5, gut: 0, dirt: 10, ...x.body }, at: { p, dir: x.dir ?? [0, 1], ...(x.at ?? {}) } });
 // plans { 열쇠: [차례, …] } 면 대본, 없으면 진짜 마음. saved 로 잇는다
-// taught 는 그 사람이 하는 법을 배운 땅. 없으면 여기다
-export const live = (L, { plans, saved, salt, lit = 0, seed = 1, taught = L } = {}) => {
+// acts { 열쇠: [차례, …] } 는 몸만 대본이고 기억은 진짜다 · taught 는 그 사람이 하는 법을 배운 땅. 없으면 여기다
+export const live = (L, { plans, saved, salt, lit = 0, seed = 1, taught = L, acts = {} } = {}) => {
   const log = {},
     mind = mindOf(L.known),
     born = plans ? null : firstOf({ ...L, truth: { ...L.truth, turns: taught.truth.turns }, mind });
@@ -39,7 +39,16 @@ export const live = (L, { plans, saved, salt, lit = 0, seed = 1, taught = L } = 
         receive: (m, v) => ((log[m.key] ??= []).push(v), { look: 0, think: v.floor ? 0 : v.self.act ? 0 : 1 }),
         judge: (m) => ((a) => (a ? { acts: a, why: '대본' } : { acts: [{ act: { do: 'rest' }, for: 100000 }], why: '끝' }))(m.plans[m.n++]),
       }
-    : { born, receive: (m, v) => ((log[m.me] ??= []).push(v), mind.receive(m, v)), judge: (m) => ((r) => ((log.why ??= []).push([m.me, m.t, r.keep ? '=' : '', r.why, r.keep ? null : r.acts]), r))(mind.judge(m)) };
+    : {
+        born,
+        receive: (m, v) => ((log[m.me] ??= []).push(v), mind.receive(m, v)),
+        judge: (m) => {
+          const A = acts[m.me + 1],
+            r = A ? { acts: A[(m.n = (m.n ?? 0) + 1) - 1] ?? A.at(-1), why: '대본' } : mind.judge(m);
+          (log.why ??= []).push([m.me, m.t, r.keep ? '=' : '', r.why, r.keep ? null : r.acts]);
+          return r;
+        },
+      };
   const w = build(L, { strict: true, minds, seed, salt, ...(saved ? { saved } : {}) }),
     { own } = w.bench,
     T = own.things.read;
