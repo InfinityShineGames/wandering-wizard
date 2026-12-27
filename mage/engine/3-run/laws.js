@@ -8,6 +8,12 @@ import * as pose from '../2-law/pose.js';
 import * as rest from '../2-law/rest.js';
 import * as live from '../2-law/live.js';
 import * as fall from '../2-law/fall.js';
+// 묶음마다 제 자리에 불러오는 줄을 더한다
+// 말과 사이:
+// 힘과 이어짐:
+// 물과 불:
+// 만들기와 자람:
+// 병과 짐승:
 // 몸짓의 이름 → 법칙. 쥐기 · 얹기 · 놓기는 방식으로 갈린다. 묶음마다 제 자리에 한 줄씩 더한다
 export const ACTS = {
   go,

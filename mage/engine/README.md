@@ -59,17 +59,31 @@
 ## 3. 새 법칙을 더하는 법
 
 - 파일 `2-law/<이름>.js`: `export const needs = { read: ['things.of', 'from.find', …], submit: ['things.move', …], on: ['things.place' | 'things.state' | 'joins' | 'ground' | '모듈.함수'] }`와 `export const make = (read, submit, truth, known) => ({ … })`. `read`에는 적은 함수만 온다.
-- **몸짓의 법칙**은 `begin(g, who)` `due(g, who) → 초나 null` `wants(g, who, sec) → 바람들` `done(g, who, got)`(뜻대로 안 됐으면 `false`를 돌려준다) `sofar(g, who, got) → 남은 몸짓`(이어지는 것만). 바람은 `{ on: 번호나 이름, kind: 'whole|flow|room|force', n, rate, d, f, have }`이고 `3-run/clock.js`의 `settle`이 같은 것끼리 모아 나눈다(`0-kernel/share.js`). `g`에는 차례의 칸(`till` `let`)과 눈으로 좇는 것(`eyes`)이 들어 있다.
-- **느린 법칙**은 `run(T초)`, **바뀌면 불리는 법칙**은 `run(moves, names)`. `needs.on`에 없는 이름을 적으면 세울 때 멈춘다. 등록은 `3-run/laws.js`에 불러오는 한 줄과, `ACTS` `SLOW` `REACT`의 **제 묶음 자리**(`// 힘과 이어짐:` 같은 줄 바로 밑)에 한 줄.
+- **몸짓의 법칙**은 `begin(g, who)` `due(g, who) → 초나 null` `wants(g, who, sec) → 바람들` `done(g, who, got)`(뜻대로 안 됐으면 `false`를 돌려준다) `sofar(g, who, got) → 남은 몸짓`(이어지는 것만). 바람은 `{ on: 번호나 이름, kind: 'whole|flow|room|force', n, rate, d, f, have }`이고 `3-run/clock.js`의 `settle`이 같은 것끼리 모아 나눈다(`0-kernel/share.js`). 힘은 모두에게 합 `f`가 오고 한 사람에게만 `lead: 1`이 온다: 그 사람이 옮기는 제출을 낸다. 같은 초에 남이 먼저 바꿔서 제출이 안 받아지면 그 사람의 결과에 `no`가 간다. `g`에는 차례의 칸(`till` `let`)과 눈으로 좇는 것(`eyes`)이 들어 있다.
+- **느린 법칙**은 `run(T초)`, **바뀌면 불리는 법칙**은 `run(moves, names)`. `names`는 `Map(바뀐 것의 이름 → [번호나 칸, …])`이라 온 땅을 훑지 않아도 된다. `needs.on`에 없는 이름을 적으면 세울 때 멈춘다. 등록은 `3-run/laws.js`에 불러오는 한 줄과, `ACTS` `SLOW` `REACT`의 **제 묶음 자리**(`// 힘과 이어짐:` 같은 줄 바로 밑)에 한 줄.
 - 제출 `submit([['things.move', k, n, from, to], …], 만든 쪽)`: 다 되거나 하나도 안 된다. `things.gain(생김새, to, 까닭)` `things.lose(k, n, from, 까닭)`의 까닭이 없으면 앞뒤 무게가 같아야 한다. 앞줄이 옮기거나 만든 것은 `{ of: 줄 번호 }`로 가리킨다. 물이 드나드는 것은 `things.turn(k, { wet: d }, 까닭)`. 쥐기와 놓기는 `things.grip(k, n, [몸])` `things.let(k, 몸, 놓을 자리, n)`.
 - 자는 사람을 깨우는 것도 사람을 까닭 있게 부르는 것도 법칙이 **느낌**을 제출해서 한다: `['bodies.feel', 몸, { what, … }]`. 같은 느낌을 되풀이해 보내지 않게, 앞에 알린 세기를 `bodies.told`에 적고 눈에 띄게 달라졌을 때만 보낸다.
 - 상태의 소유자를 더하려면 `1-world/1-own/<이름>.js`에 `make → { read, can, do, rev, save, load }`를 짓고 `3-run/wire.js`의 `own`의 제 묶음 자리에 한 줄. 무게를 가진 소유자는 `read.total()`(kg)을 내놓는다. 제출마다 모든 소유자의 합을 비교해 새는 것을 잡는다. 붙들어 둔 값은 저장하지 않고, 저장했다 이은 것과 답이 같아야 한다.
+- 소유자가 새 번호를 받는 함수가 있으면 `make`가 돌려주는 것에 `fresh: ['light', …]`를 적는다. 제출이 그 함수를 `do.light(값, 새 번호)`로 부른다(`joins.tie`가 본보기다).
+- 몸의 느낌 값(허기 · 졸음 …)은 `bodies.js`의 `NEEDS`에 제 묶음 줄로 더하고, 그것을 바꾸는 식은 제 법칙 파일에서 `bodies.need`로 낸다. `live.js`에 더하지 않는다.
+- 놓기 `lay`의 `to`: `{ p, q }` `{ in }`은 있다. `{ hand: 가리킴 }`(건네기) `{ worn: 가리킴 }`(입히고 입기) `{ back: 가리킴 }`(업기)은 말과 사람 사이 묶음이 짓는다.
 - 불의 소유자 이름은 `fire`이고 `read.lights()`가 `[{ p, W }]`를 준다. 밝기는 그것을 읽는다. 바뀔 때만 새 목록을 돌려준다.
 - 여러 소유자에서 나오는 값은 `1-world/2-from`. 지금 있는 것: `walls() blocks() floors(x, z) rests(k) gap(k, 상자들, 묻혀도 되는 깊이, 받치지 못하는 것)`(그대로 내리면 얼마 만에 처음 닿나) `on(k) covers(p) find(몸, 가리킴, eyes, 눈으로만) can(몸, 점) pool(몸, 가리킴) clear(a, b) up(몸, 자세) tied(k) first see`.
 
 ## 4. 지각을 더하는 법
 
-`2-law/sense/<이름>.js`: `export const needs = { read: […] }`와 `make(read, truth, known, X) → { near(ctx), round(ctx) }`. 여러 감각이 같은 칸(목록)을 채우면 이어 붙는다. 저마다 7절의 칸 몇을 채워 돌려주고 `2-law/sense.js`의 `PARTS`에 한 줄. `ctx = { k, t, b, w 자리, e 눈, sl 자나 }`. 세계의 번호를 담지 않는다. 겉에서 안 보이는 것을 담지 않는다. 가까운 것부터.
+`2-law/sense/<이름>.js`: `export const needs = { read: […] }`와 `make(read, truth, known, X) → { near(ctx), round(ctx) }`. 여러 감각이 같은 칸(목록)을 채우면 이어 붙는다. 저마다 7절의 칸 몇을 채워 돌려주고 `2-law/sense.js`의 `PARTS`에 한 줄. `ctx = { k, t, b, w 자리, e 눈, sl 자나 }`. 세계의 번호를 담지 않는다. 겉에서 안 보이는 것을 담지 않는다. 가까운 것부터. 받는 칸의 뜻은 DESIGN 7절이고, 모양은 이렇다:
+
+```js
+near:  { t, self: { p, q, pose, asleep, g: { hunger, thirst, tired, sleepy, cold, full, dirt }, sick, wounds, wet, hands: [{ like, look, with? }], worn, back, load, act: { i, do } | null, says? },
+         movers: [{ face?, build?, p, v: [vx, vz], dir?, soon? }], light 0~1,
+         heard: [{ voice, p, loud, me?: 1(나에게 한 말), c 내용 } | { p, loud, hum? }],
+         happened: [{ p, …무슨 일(like, n, fell, …), who?: { face … } }],
+         felt: [{ what: 'near|blocked|pull|heavy|…', … }], did: [결과] }
+round: { t, floor: [[칸, 밝기], [칸, 밝기, 0](바닥은 안 보이고 바로 곁이 보인다)], things: [{ i 처음 표의 몇째, look? } | { like, p, q, shape?, marks?, look }],
+         people: [{ face?, build?, p, pose, still, hands, worn, act?, hurt?, thin?, shivers?, ill? }], beasts, plants, land, gate }
+```
+정확한 것은 `2-law/sense/*.js`를 읽는다.
 
 ## 5. 판단을 더하는 법
 

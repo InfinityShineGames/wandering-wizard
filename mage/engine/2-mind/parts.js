@@ -14,6 +14,12 @@
 // 때가 되면 떠올릴 것이 있으면 차례와 함께 { mind: 초 }를 낸다. 그 초에 near 가 불린다
 import { make as body } from './parts/body.js';
 import { make as yields } from './parts/yield.js';
+// 묶음마다 제 자리에 불러오는 줄을 더한다
+// 말과 사이:
+// 힘과 이어짐:
+// 물과 불:
+// 만들기와 자람:
+// 병과 짐승:
 export const PARTS = {
   yields,
   body,

@@ -18,6 +18,12 @@ import { between } from '../0-kernel/sight.js';
 import { bodyShape } from '../0-kernel/body.js';
 import { make as firstOf } from '../1-world/2-from/first.js';
 import { make as seeOf } from '../1-world/2-from/see.js';
+// 묶음마다 제 자리에 불러오는 줄을 더한다
+// 말과 사이:
+// 힘과 이어짐:
+// 물과 불:
+// 만들기와 자람:
+// 병과 짐승:
 const pick = (from, names, who) => {
   const o = {};
   for (const n of names) {
@@ -60,7 +66,33 @@ export const wire = (land, { seed, strict }) => {
     others = (who, on) => own.bodies.read.all().filter((b) => b.k !== who && b.hands?.on === on).length,
     tied = (k) => own.joins.read.of(k).length > 0,
     clear = (a, b) => !between(S.blocks(), a, b),
-    from = { up, tied, others, clear, walls: S.walls, blocks: S.blocks, floors: S.floors, covers, rests, borne, gap, on, base, find, can, pool, first, see },
+    // 여러 소유자에서 나오는 값
+    from = {
+      up,
+      tied,
+      others,
+      clear,
+      walls: S.walls,
+      blocks: S.blocks,
+      floors: S.floors,
+      covers,
+      rests,
+      borne,
+      gap,
+      on,
+      base,
+      find,
+      can,
+      pool,
+      first,
+      see,
+      // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
+      // 말과 사이:
+      // 힘과 이어짐:
+      // 물과 불:
+      // 만들기와 자람:
+      // 병과 짐승:
+    },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };
   delete read.ledger;
   const sub = submitter(own, { strict });
