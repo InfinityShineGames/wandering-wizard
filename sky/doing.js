@@ -825,7 +825,7 @@ export const Doing = {
     q.b[1] = Math.round((q.b[1] - d) * 10000) / 10000;
     me.g.피로 = Math.min(100, me.g.피로 + 0.1);
     if (D && this.deepAt(me.x, me.z) > 0.05) me.wet = Math.min(60, me.wet + 1);
-    if (q.deep < s.til - 1e-6) return;
+    if (q.deep < s.til - 0.001) return;
     this.fv = (this.fv ?? 0) + 1;
     const by = this.p.filter((o) => o?.doing?.with === me.id).map((o) => o.id);
     this.emit({ w: me.id, a: '바꿈', out: q.x, n: 1, ok: true, raise: f.k, sit: sitOf(q), deep: r3(q.deep), ...(by.length ? { by } : {}) });

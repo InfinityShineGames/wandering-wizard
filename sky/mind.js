@@ -489,7 +489,8 @@ const BODILY = new Set(['허기', '목마름', '피로', '추움', '앓음', '�
 // 어린 만큼(0~1): 뛰노는 것이 좋은 나이에서 차츰 준다
 const youth = (q) => clamp((17 - PEOPLE[q].age) / 5, 0, 1);
 // 젖은 몸으로, 또는 비를 맞으며 밖에 있을 만큼 더 추워지리라 여긴다. 무슨 일을 하러 나서든 같은 저울에서 빠진다
-const chilled = (me, s, why, c) => {
+// 이어 할 일이면(long) 첫 행동만이 아니라 한참 할 것을 친다
+const chilled = (me, s, why, c, long = 0) => {
   const r = (globalThis.NOCH ? 0 : 0.14) * Math.max(c.wet ? 1 : 0, me.wet > 20 ? me.wet / 100 : 0);
   if (!r || why === '추움' || why === '비') return 0;
   let n = 0,
@@ -497,13 +498,14 @@ const chilled = (me, s, why, c) => {
   const out = (k) => k && !HOMES[k] && !spot(me, k)?.see?.roof;
   for (const k of s) {
     if (k.a === '이동') {
-      n += /^p\d/.test(k.to ?? '') ? 6 : at === k.to ? 0 : (c.span?.(at, k.to) ?? 6);
-      at = k.to;
+      n += /^p\d/.test(k.to ?? '') ? 6 : at === k.to ? 0 : k.to ? (c.span?.(at, k.to) ?? 6) : 2;
+      at = k.to ?? k.at ?? at;
     } else if (k.a === '손쓰기' && out(k.b?.ref ?? at)) n += 30;
     else if (k.a === '쉼' && out(k.at ?? at)) n += k.n ?? 10;
     else if (k.a === '옮김' && out(at)) n += 1;
     else if ((k.a === '힘' || k.a === '끊기' || k.how === '두름') && out(k.at ?? at)) n += 10;
   }
+  if (out(at)) n = Math.max(n, long);
   return n ? press(Math.min(100, me.g.추움 + n * r)) - press(me.g.추움) : 0;
 };
 // 순서(order.js)가 묻는 것: 제 손과 힘, 제가 아는 데, 제 사이, 만들 줄 아는 것
@@ -543,7 +545,7 @@ export function consider(me, c) {
     T = me.t,
     home = me.home,
     add = (why, v, s, o) => {
-      v -= chilled(me, s, why, c) + (me.mem.way ? fording(me, c, s) : 0);
+      v -= chilled(me, s, why, c, o?.goal ? 45 : 0) + (me.mem.way ? fording(me, c, s) : 0);
       if (weak && !BODILY.has(why)) v = v * (1 - 0.72 * weak) - 9 * weak * weak;
       if (me.mem.deep && v > 30 && me.g && !s.some((k) => k.ford)) {
         const i = s.findIndex((k) => k.a === '이동' && barred(me, k.to ?? ''));

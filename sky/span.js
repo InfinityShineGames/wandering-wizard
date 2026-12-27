@@ -1208,7 +1208,6 @@ export const Span = {
       };
     S.pass = this.passes(z);
     S.shore = [E[0], z];
-    for (let u = 0; u < 6 && this.stands(E[0] + d * u, z, 0.94); u += 0.2) S.shore = [r3(E[0] + d * u), z];
     if (me.mem.craft?.vent && this.clogs(z) > 0.12) {
       const F = this.run.fill;
       S.clog = [];
@@ -1226,6 +1225,11 @@ export const Span = {
     }
     if (p?.fill) {
       const F = this.fills(me, z, p.fill);
+      /* 마른 데서 던져 넣을 수 있으면 물에 들어가지 않는다. 닿지 않는 만큼만 들어선다 */ const need = F ? F.cells.filter(([c, r]) => this.bedAt(...midAt(c)) < F.y - r).map(([c]) => midAt(c)) : [];
+      for (let u = 0; u < 6 && this.stands(E[0] + d * u, z, 0.94); u += 0.2) {
+        S.shore = [r3(E[0] + d * u), z];
+        if (need.some((o) => sq(o[0] - S.shore[0]) + sq(o[1] - z) < 2.9)) break;
+      }
       S.fill = F ? { vol: F.vol, cells: F.cells.map(([c, r]) => ({ ...up(c), t: Math.round((F.y - r) * U) })) } : { vol: 0, cells: [] };
     }
   },
