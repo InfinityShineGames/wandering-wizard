@@ -253,3 +253,21 @@ test('걸쳐 놓은 널은 떨어진 것에 맞아도 휜다. 부러지는 데 �
   /* 손셈: 34MPa에서 부러지기까지 삼키는 일이 두께 2cm는 108J, 5cm는 271J */ ok.deepEqual([run(10, 0.5, 0.01), run(30, 0.6, 0.01), run(20, 0.8, 0.025), run(30, 2, 0.025)], [1, 2, 1, 2]);
   ok.equal(run(30, 0.6, 0.01, 0), 1);
 });
+test('놓여 있던 가벼운 것이 떨어진 것에 옆으로 맞으면 함께 갈 만큼만 받는다. 무거운 것은 거의 그대로고 친 것이 튄다', () => {
+  const run = (kg) => {
+    const K = { ...more.kinds, 놓인것: { mat: '나무', parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }], fill: kg / 0.56 }, 날아온것: { mat: '돌', parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }], fill: 0.8 } },
+      w = world([man(1, [0, 0, 5])], [{ kind: '놓인것', at: { p: [0, 0, 0] } }, { kind: '날아온것', at: { p: [-0.6, 0.02, 0] } }], { 1: [[rest(900)]] }, { more: { ...more, kinds: K } }),
+      o = one(w, '날아온것');
+    w.bench.sub.submit([['things.move', o.k, 1, o.at, { way: [o.at.p], from: 36000, v: 0, end: 36001, q: [0, 0, 0, 1], falls: 1, go: { v: [6, 0, 0], w: [0, 0, 0] } }]]);
+    let fast = 0;
+    for (let i = 0; i < 6; i++) {
+      w.run(1);
+      fast = Math.max(fast, Math.sqrt((one(w, '놓인것').at.go?.v ?? [0]).reduce((s, v) => s + v * v, 0)));
+    }
+    return { fast, x: at(w, '놓인것')[0], me: at(w, '날아온것')[0] };
+  };
+  const light = run(0.1),
+    heavy = run(60);
+  ok.ok(light.fast < 12 && light.x > 0.3, JSON.stringify(light));
+  ok.ok(heavy.x < 0.1 && heavy.me < 0, JSON.stringify(heavy));
+});

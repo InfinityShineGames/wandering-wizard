@@ -3,6 +3,8 @@ import { touch, grounded, SUNK, TOUCH } from '../../0-kernel/touch.js';
 import { rooted } from '../../0-kernel/strain.js';
 import { firmness } from '../../0-kernel/force.js';
 import { spin, moved } from '../../0-kernel/shape.js';
+import { spanOf } from '../../0-kernel/harm.js';
+import { longOf } from '../../0-kernel/cleave.js';
 // 홈에 끼우고 쐐기를 박은 이음 하나가 버티는 힘(N). 옛 집의 이음은 끈 일흔다섯 번 감은 만큼이었다(stood.js 의 ties 75 × 끈 한 번 170N)
 const FIT = 75 * 170,
   /* 땅의 문질림. 옛 phys.js */ MUD = 0.7,
@@ -10,7 +12,9 @@ const FIT = 75 * 170,
   NEAR = 0.006,
   /* 이보다 옆으로 닿은 것은 얹힌 것이 아니라 기댄 것이다 */ LEAN = 0.5,
   /* 한 무리로 세는 가장 많은 수. 넘으면 먼 것은 움직이지 않는 것으로 친다. 잠정 */ MANY = 60,
-  /* 두 손을 벌려 쥔 사이의 반. 키의 이만큼(어른 25cm). 잠정 */ APART = 0.15;
+  /* 두 손을 벌려 쥔 사이의 반. 키의 이만큼(어른 25cm). 잠정 */ APART = 0.15,
+  /* 맞은 데가 눌리는 뻣뻣함(N/m). 휘는 뻣뻣함을 모르는 것도 이만큼은 물러난다. 잠정 */ FIRM = 2e5,
+  /* 나무의 결을 가로질러 손바닥 반만 한 데를 누를 때의 뻣뻣함(N/m): 4e8Pa × 5cm */ PRESS = 2e7;
 export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   const FORM = new WeakMap() /* 모양 → { c 무게중심, ms 상자마다의 무게 몫, thin 가장 얇은 데 } */;
   const mat = (o, i) => truth.mats[things.form(o.k).parts[i]?.mat ?? kinds[o.kind].mat] ?? {};
@@ -232,10 +236,28 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const end = c[n] > most(1) ? f.hi[n] : c[n] < most(-1) ? f.lo[n] : null;
     return end === null ? {} : { low: [0, 1, 2].map((i) => Math.round(1e3 * (i === n ? end : c[i] - up[i] * inner(k).thin)) / 1e3) };
   };
+  // 놓인 것 k 를 p 에서 dir 로 칠 때, 그 쪽을 막는 받침이 맞은 데의 두 옆에 다 있으면 그것이 얼마나 뻣뻣하게 버티나(N/m). 없으면 0: 밀려나거나 한쪽이 들린다
+  const braced = (k, p, dir, L = touches(k)) => {
+    const f = things.form(k),
+      g = longOf(f.parts[0]),
+      w = things.at(k, time.now()),
+      x = spin(w.q, g.x),
+      s = (q) => q.reduce((n, v, i) => n + (v - w.p[i]) * x[i], 0),
+      at = s(p),
+      S = L.filter((t) => t.n[0] * dir[0] + t.n[1] * dir[1] + t.n[2] * dir[2] < -0.3).flatMap((t) => t.P.map(s)),
+      a = Math.min(...S.map((v) => (v <= at + 0.01 ? Math.max(0, at - v) : Infinity))),
+      b = Math.min(...S.map((v) => (v >= at - 0.01 ? Math.max(0, v - at) : Infinity)));
+    if (a === Infinity || b === Infinity) return 0;
+    const m = mat(things.of(k), 0),
+      h = things.boxes(k, time.now())[0].h,
+      [th, wide] = [...h].sort((i, j) => i - j);
+    /* 덩이는 밑의 것까지 함께 물러난다 */ if (!m.stiff || g.l < 3 * th || !(a * b > 0)) return FIRM;
+    /* 휘는 것과 닿은 데가 눌리는 것이 이어져 함께 물러난다 */ return 1 / (1 / PRESS + 1 / spanOf({ stiff: m.stiff, r: f.parts[0].r, wide, th, a, b }));
+  };
   // 이 몸을 위에서 누르는 무게(kg). 여럿이 받치는 것은 받치는 수만큼 나눠 진다
   const burden = (who) => {
     const U = new Set(touches(who).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k));
     return [...U].reduce((s, i) => s + things.load(i) / Math.max(1, new Set(touches(i).filter((x) => x.n[1] > LEAN).map((x) => x.k)).size), 0);
   };
-  return { named, sound, seat, lift, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
+  return { braced, named, sound, seat, lift, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
 };

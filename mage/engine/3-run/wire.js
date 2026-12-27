@@ -131,6 +131,8 @@ export const wire = (land, { seed, strict }) => {
       seat: hold.seat,
       lift: hold.lift,
       heave: hold.heave,
+      braced: hold.braced,
+      named: hold.named,
       burden: hold.burden,
       mass: hold.mass,
       scene: motion.scene,

@@ -4,9 +4,9 @@ import { balance } from '../0-kernel/strain.js';
 import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
-import { peak, springOf, spanOf } from '../0-kernel/harm.js';
+import { peak, springOf } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.braced'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -16,7 +16,6 @@ const BREEZE = 4,
   /* 지고 있는 무게를 몇으로 나눈 눈금인가. 잠정 */ STEP = 10,
   /* 때린 것의 세기로 얻은 빠르기가 이보다 느리면 문질림에 멎는다(m/s) */ NUDGE = 0.12,
   /* 맞은 데가 눌리는 뻣뻣함(N/m). 휘는 뻣뻣함을 모르는 것도 이만큼은 물러난다. 잠정 */ FIRM = 2e5,
-  /* 나무의 결을 가로질러 손바닥 반만 한 데를 누를 때의 뻣뻣함(N/m): 4e8Pa × 5cm */ PRESS = 2e7,
   /* 밟은 무게를 따라 내려가는 가장 많은 수. 잠정 */ DEEP = 12,
   /* 이만큼 단단히 감긴 끈은 미끄러지지 않고 끊어진다. 잠정 */ TIGHT = 0.8;
 export const make = (read, submit, truth, known) => {
@@ -169,38 +168,26 @@ export const make = (read, submit, truth, known) => {
     for (const k of go) if (things.of(k) && things.still(k)) launch(k, { wind });
     return go;
   };
-  // 놓인 것 o 를 p 에서 dir 로 칠 때, 그 쪽을 막는 받침이 맞은 데의 두 옆에 다 있으면 그것이 얼마나 뻣뻣하게 버티나(N/m). 없으면 0: 밀려나거나 한쪽이 들린다
-  const braced = (k, p, dir, L) => {
-    const f = things.form(k),
-      g = longOf(f.parts[0]),
-      w = things.at(k, time.now()),
-      x = spin(w.q, g.x),
-      s = (q) => q.reduce((n, v, i) => n + (v - w.p[i]) * x[i], 0),
-      at = s(p),
-      S = L.filter((t) => t.n[0] * dir[0] + t.n[1] * dir[1] + t.n[2] * dir[2] < -0.3).flatMap((t) => t.P.map(s)),
-      a = Math.min(...S.map((v) => (v <= at + 0.01 ? Math.max(0, at - v) : Infinity))),
-      b = Math.min(...S.map((v) => (v >= at - 0.01 ? Math.max(0, v - at) : Infinity)));
-    if (a === Infinity || b === Infinity) return 0;
-    const m = matOf(k),
-      h = things.boxes(k, time.now())[0].h,
-      [th, wide] = [...h].sort((i, j) => i - j);
-    /* 덩이는 밑의 것까지 함께 물러난다 */ if (!m.stiff || g.l < 3 * th || !(a * b > 0)) return FIRM;
-    /* 휘는 것과 닿은 데가 눌리는 것이 이어져 함께 물러난다 */ return 1 / (1 / PRESS + 1 / spanOf({ stiff: m.stiff, r: f.parts[0].r, wide, th, a, b }));
-  };
   // 맞은 것. 붙들리거나 받쳐진 것은 휘며 멈추는 힘을, 그냥 놓인 것은 밀려난 빠르기를 얻는다
   const hits = () => {
     const P = [];
     for (const b of blows.all()) {
       const o = things.of(b.on);
-      /* 떨어지다 부딪힌 것이 얼마나 튀었는지는 떨어짐의 계산에 벌써 들어 있다 */ if (!o || b.fell || bodies.of(b.on) || !solidly(b.on)) continue;
+      /* 떨어지다 부딪힌 것이 얼마나 튀었는지는 떨어짐의 계산에 벌써 들어 있다 */ if (!o || b.fell || !(b.P > 0 || b.J > 0) || bodies.of(b.on) || !solidly(b.on)) continue;
       const f = things.form(b.on),
         L = from.touches(b.on),
         held = joins.of(b.on).length || L.some((x) => !x.k && x.d > 0.08),
-        firm = held ? 0 : braced(b.on, b.p, b.dir, L);
+        firm = held ? 0 : from.braced(b.on, b.p, b.dir, L);
       if (!held && !firm) {
         const w = things.at(b.on, time.now()),
           g = from.inner(b.on),
-          s = struck(solid({ boxes: f.boxes.map((x, i) => ({ ...x, c: [...x.c], m: g.ms[i] })), kg: from.mass(b.on), p: w.p, q: w.q }), b.p, b.dir.map((v) => v * b.P)),
+          me = solid({ boxes: f.boxes.map((x, i) => ({ ...x, c: [...x.c], m: g.ms[i] })), kg: from.mass(b.on), p: w.p, q: w.q }),
+          /* 때린 것의 빠르기와 무게는 받은 세기 J 와 미는 양 P 에 들어 있다. 맞은 것이 가벼우면 다 받지 않고 함께 갈 만큼만 받는다 */ v0 = b.J > 0 ? (2 * b.J) / b.P : 0,
+          one = struck(me, b.p, b.dir),
+          r = b.p.map((v, i) => v - me.p[i]),
+          /* 1N·s 에 맞은 데가 얻는 빠르기 */ g2 = b.dir.reduce((s, d, i) => s + d * (one.v[i] + one.w[(i + 1) % 3] * r[(i + 2) % 3] - one.w[(i + 2) % 3] * r[(i + 1) % 3]), 0),
+          P = b.J > 0 ? Math.min(b.P, v0 / (v0 / b.P + g2)) : b.P,
+          s = struck(me, b.p, b.dir.map((v) => v * P)),
           v = Math.sqrt(s.v[0] * s.v[0] + s.v[1] * s.v[1] + s.v[2] * s.v[2]);
         if (v > NUDGE) launch(b.on, s);
         continue;
