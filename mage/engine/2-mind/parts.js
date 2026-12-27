@@ -24,6 +24,7 @@ import { make as give } from './parts/give.js';
 import { make as own } from './parts/own.js';
 import { make as learn } from './parts/learn.js';
 import { make as care } from './parts/care.js';
+import { make as save } from './parts/save.js';
 // 힘과 이어짐:
 // 물과 불:
 import { make as shelter } from './parts/shelter.js';
@@ -48,6 +49,7 @@ export const PARTS = {
   own,
   learn,
   care,
+  save,
   // 힘과 이어짐 · 짓기:
   // 물과 불:
   swim,

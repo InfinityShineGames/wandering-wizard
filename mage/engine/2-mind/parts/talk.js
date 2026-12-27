@@ -79,7 +79,7 @@ export const make = (C, M, W, X) => {
         m.spot[f.w] = [f.p, m.t - 301];
         delete m.lost[f.w];
       }
-      /* 배고프거나 아프다는 말이면 무엇을 해 줄지 따져 본다 */ return f.s === 'hunger' || f.s === 'ill' ? 1 : 0;
+      /* 배고프거나 아프거나 물에 빠졌다는 말이면 무엇을 해 줄지 따져 본다 */ return f.s === 'hunger' || f.s === 'ill' || f.s === 'sunk' ? 1 : 0;
     }
     if (f.own !== undefined && !f.do && typeof f.w === 'number') {
       /* 누구네 집에 산다더라 */ if (typeof f.own === 'string') P.lives(m, f.w, +f.own.slice(1));
@@ -339,7 +339,7 @@ export const make = (C, M, W, X) => {
         }
         x.say(
           '이야기',
-          10 + k.v * 0.1,
+          10 + k.v * 0.1 - P.fret(m),
           () => {
             const say = speak(m, w, k),
               done = t + secs(say.c);
@@ -369,7 +369,7 @@ export const make = (C, M, W, X) => {
         if (k)
           x.say(
             '이야기',
-            bv,
+            bv - P.fret(m),
             () => {
               const w = b,
                 say = speak(m, w, k),

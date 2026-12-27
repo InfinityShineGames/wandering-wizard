@@ -6,6 +6,8 @@ export const shoulderOf = (p, pose, tall) => [p[0], p[1] + (SHOULDER[pose] ?? 0.
 export const eyeOf = (p, pose, tall) => [p[0], p[1] + (EYE[pose] ?? 0.93) * tall, p[2]];
 // 어깨에서 손끝까지(m). 팔은 키의 0.44배이고, 몸을 굽힌 만큼 더 닿는다
 export const armOf = (tall) => 0.6 * tall;
+// 물에 뜬 이가 숨을 참고 거꾸로 서서 손을 뻗는 깊이(m). 발이 물낯에 있을 때의 키와 머리 위로 뻗은 팔: 키의 1.25배. 누운 몸의 두께 0.28m 위까지 닿으면 잡는다
+export const dives = (tall, top, y) => top - (y + 0.28) <= 1.25 * tall;
 // 손 하나가 더듬는 너비(m)
 export const HAND = 0.16;
 // 막는 것을 묻지 않고 거리만. 허리를 굽히면 발밑까지 닿는다

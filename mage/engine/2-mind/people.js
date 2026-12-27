@@ -17,9 +17,14 @@ const THERE = 2.5,
   ONCE = 240,
   /* 답이 없던 사람에게 다시 물을 마음이 반으로 돌아오는 동안(초). 옛 엔진(mind.lostFor)이 다시 묻기까지의 300분 */ HUSH = 18000,
   /* 자던 사람이 깼을 만하다고 여기기까지(초). 잠정 */ NAP = 14400,
+  /* 잠긴 채 이만큼 지나면 살아 있으리라는 바람이 줄기 시작한다(초). 물속의 숨은 4분이다 · 떠 있기만 해도 이만큼이면 허우적거리는 것만큼 마음이 쓰인다(초) · 허우적거리는 이의 위태로움. 잠정 */ BREATH = 300,
+  LONG = 600,
+  FLAILS = 85,
   DAY = 86400,
   cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 const flat = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2]));
+// 못 견디게 된 만큼 0 ~ 100(tools.press 와 같은 식. 저쪽이 이 파일을 부르므로 여기 따로 둔다)
+const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82) * 100);
 const r1 = (v) => Math.round(v * 10) / 10;
 export const make = (C) => {
   // 물건의 값어치. 겉으로 아는 것이다. 옛 엔진(feel.worth)의 식
@@ -63,7 +68,7 @@ export const make = (C) => {
       return !!s && m.t - s[1] < 300 && flat(s[0], m.self.p) < d;
     },
     // 눈을 감고 있는 것을 보지 못했으면 깨어 있는 줄로 안다
-    awake: (m, f) => !(m.folk[f]?.shut && m.t - m.folk[f].t < 1800),
+    awake: (m, f) => m.wet[f]?.is !== 'sunk' && !(m.folk[f]?.shut && m.t - m.folk[f].t < 1800),
     // 그 집에 산다고 아는 사람들. 나는 빼고
     dwell: (m, h) =>
       h === null || h === undefined
@@ -149,6 +154,17 @@ export const make = (C) => {
         kid = O.young(m, f);
       return cl((m.age - 4) / 6, 0, 1) * ((kid && kin ? 1 : cl(1.6 - m.self.g.hunger / 100, 0.6, 1)) * (kin ? 1 : (O.rel(m, f).like / 100) * 0.45 + m.nature.인정 * 0.4) + (m.who[f]?.mine ? 0.5 : 0) + (kid ? 0.15 : 0));
     },
+    // 물에 든 그 사람이 얼마나 위태로워 보이나 0 ~ 100. 잠겼으면 숨이 남은 동안만 바라고, 허우적거리면 곧 잠길 줄 알고, 떠 있기만 하면 오래될수록 마음이 쓰인다. 헤엄쳐 가고 있으면 괜찮다
+    peril: (m, f) => {
+      const w = m.wet[f],
+        dt = m.t - (w?.since ?? m.t);
+      if (!w) return 0;
+      if (w.is === 'sunk') return 100 * cl(BREATH / Math.max(1, dt), 0, 1);
+      if (w.is === 'flails') return FLAILS;
+      return m.movers.some((q) => q.face === +f && (q.v[0] || q.v[1])) ? 0 : FLAILS * cl(dt / LONG, 0, 1);
+    },
+    // 지금 걱정되는 만큼. 이만큼은 한담할 마음이 없다
+    fret: (m) => Object.keys(m.wet).reduce((v, f) => Math.max(v, press(O.peril(m, f)) * O.caring(m, +f)), 0),
     // ---- 일
     // 그 사람이나 그 집의 일이 얼마나 내 일인가. 집은 'h몇'. 옛 엔진(feel.stake)의 식
     stake: (m, who) => {
@@ -374,8 +390,7 @@ export const make = (C) => {
         J = T.정직 ?? 0.5,
         F = o.h !== undefined ? O.dwell(m, o.h) : [o.w],
         eyes = Object.keys(m.spot).filter((f) => m.t - m.spot[f][1] < 300 && flat(m.spot[f][0], s.p) < 6 && O.awake(m, +f) && !O.kin(m, +f)).length || 0.2 + 0.8 * O.up(m, F),
-        g = m.self.g.hunger,
-        x = g <= 18 ? 0 : ((g - 18) / 82) * ((g - 18) / 82) * 100;
+        x = press(m.self.g.hunger);
       /* 그 집 사람이 보고 있으면 손을 거둔다. 몹시 주리면 그래도 집는다. 옛 엔진(mind.dares)의 문턱 */ if (x <= 62 + 30 * T.겁 && F.some((f) => m.t - (m.spot[f]?.[1] ?? -1e9) < 300 && flat(m.spot[f][0], s.p) < 9 && O.awake(m, f))) return 90;
       return Math.max(1, 46 * J * (0.62 + 0.38 * J) + eyes * (14 + 18 * T.겁) - x * 0.12);
     },

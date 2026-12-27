@@ -127,7 +127,7 @@ export const make = (C, M, W) => {
     let say;
     // 입으로 할 것 하나를 고른다. 손발이 하던 일은 그대로다
     const speak = () => {
-      if (m.self.says || say || m.self.asleep) return;
+      /* 물에 잠긴 입으로는 말을 못 한다 */ if (m.self.says || say || m.self.asleep || m.deep === 2) return;
       for (const p of P) {
         x.by(p.name);
         p.lips?.(m, x);
@@ -167,7 +167,7 @@ export const make = (C, M, W) => {
       const v = worth(a);
       for (let i = x.L.length - 1; i >= 0; i--) if (x.L[i].part === a.part && same(x.L[i], a)) x.L.splice(i, 1);
       if (!(v > 0)) drop(m, a.id);
-      else if (!a.wait || a.wait <= m.t) x.L.push({ ...a, v, old: a, plan: () => ask(m, a) });
+      /* 입으로만 하는 뜻은 손발의 일과 견주지 않는다 */ else if (!a.lips && (!a.wait || a.wait <= m.t)) x.L.push({ ...a, v, old: a, plan: () => ask(m, a) });
     }
     const L = x.L.sort(order);
     speak();

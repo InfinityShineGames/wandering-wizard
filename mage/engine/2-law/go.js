@@ -7,7 +7,8 @@ export const feet = 1;
 const RUN = 4.5,
   /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002,
   /* 뜬 몸의 물낯에서 몸의 자리까지(from.float 과 같다) · 물에서 짚고 오를 수 있는 높이는 키의 이만큼. 잠정 */ AFLOAT = 0.4,
-  CLIMB = 0.4;
+  CLIMB = 0.4,
+  /* 물인 줄 알고 들어서면 기슭에서 이만큼까지 뛰어내린다(m). 잠정 */ DROP = 2;
 export const make = (read, submit) => {
   const { things, bodies, time, ground, from } = read;
   const speed = (who, pace) => {
@@ -20,18 +21,19 @@ export const make = (read, submit) => {
     return Math.max(0.15, RUN * wade * legs * hurt * pace * Math.max(0.3, 1 - load / (60 * b.strong)) * (1 - 0.006 * Math.max(0, Math.max(b.g.tired, b.g.sleepy) - 50)) * (things.pose(who) === 'crawl' ? 0.25 : 1));
   };
   // 떠 있는 몸이 헤엄쳐 갈 수 있는 높이: 아직 깊으면 물낯에 뜬 높이, 발이 닿거나 손을 짚고 오를 만한 데면 그 바닥. 못 가면 null
-  const swims = (m, c, who, tall) => {
+  const swims = (m, c, who, tall, dive) => {
     const [x, z] = midOf(m, c),
       top = ground.level(x, z),
       F = floorsOf(m, c),
       y = top ?? things.at(who, time.now()).p[1] + AFLOAT,
-      f = F.filter((h) => h <= y + CLIMB * tall && h >= y - 1).at(-1);
+      f = F.filter((h) => h <= y + CLIMB * tall && h >= y - (dive ? DROP : 1)).at(-1);
     return f ?? (top !== null && !F.length && ground.water(x, z) > 0.5 ? top - AFLOAT : null);
   };
   // 지날 점들 [x, y, z]을 발밑으로 따라가 본다. 디딜 면이 없거나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
-  const trace = (p, P, who) => {
+  // dive: 깊은 물인 줄 알고 들어선다. 그러지 않은 걸음은 물가에서 선다
+  const trace = (p, P, who, dive) => {
     const m = from.walls(),
-      sea = who !== undefined && from.float.at(who, p) !== null && stepOn(m, cellOf(m, p[0], p[2]), p[1]) === null,
+      sea = who !== undefined && ((dive && from.float.draft(who) !== null) || (from.float.at(who, p) !== null && stepOn(m, cellOf(m, p[0], p[2]), p[1]) === null)),
       W = [p],
       c0 = cellOf(m, p[0], p[2]);
     let a = p,
@@ -58,7 +60,7 @@ export const make = (read, submit) => {
       const go = line(m, a, b, (c, s) => {
         let h = c < 0 ? null : stepOn(m, c, y);
         /* 물에 뜬 몸은 물낯을 따라간다. 물속의 단단한 것에는 막힌다 */ if (h === null && c >= 0 && sea) {
-          h = swims(m, c, who, bodies.of(who).tall);
+          h = swims(m, c, who, bodies.of(who).tall, dive);
           const f = h === null || floorsOf(m, c).length ? 1 : from.leave(a, b, y, c);
           if (f < 1) return stop(Math.min(s, f));
         }
@@ -120,7 +122,7 @@ export const make = (read, submit) => {
         up = things.pose(who),
         o = things.of(who).at;
       /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다 */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls) return 0;
-      const { W } = trace(p, f.path, who),
+      const { W } = trace(p, f.path, who, f.swim),
         ops = [];
       if (W.length < 2) return 0;
       if (up !== null && up !== 'stand' && up !== 'crawl') ops.push(['things.shape', who, from.up(who, 'stand')]);
