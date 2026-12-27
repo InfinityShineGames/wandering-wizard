@@ -130,6 +130,10 @@ export const make = (W, minds, { strict } = {}) => {
           w.e.got.push({ on, n: g.got.get(w.by), ...(m ? { bothN: m.n, both: A.filter((x) => m.by.includes(x.by)).map((x) => x.e.k).sort((a, b) => a - b) } : {}) });
         }
       }
+      /* 누구에게만 놓으려는 손: 그 사람이 이 초에 가져간 만큼 */ for (const w of of('let')) {
+        const o = [...F, ...A].filter((x) => x.e.k === w.to);
+        w.e.got.push({ on, to: w.to, n: o.reduce((s, x) => s + x.e.got.filter((g) => g.on === on).reduce((a, g) => a + (g.n ?? 0) + (g.bothN ?? 0), 0), 0) });
+      }
       if (P.length) {
         const f = sum(P.map((w) => w.f));
         for (const w of P) w.e.got.push({ on, f });

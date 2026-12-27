@@ -20,6 +20,7 @@ import { make as firstOf } from '../1-world/2-from/first.js';
 import { make as seeOf } from '../1-world/2-from/see.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
+import { make as mufflesOf } from '../1-world/2-from/muffles.js';
 // 힘과 이어짐:
 // 물과 불:
 // 만들기와 자람:
@@ -88,6 +89,7 @@ export const wire = (land, { seed, strict }) => {
       see,
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
+      muffles: mufflesOf({ things: T, blocks: S.blocks }),
       // 힘과 이어짐:
       // 물과 불:
       // 만들기와 자람:

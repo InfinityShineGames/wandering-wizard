@@ -13,20 +13,22 @@ export const kinds = {
   통: { mat: '나무', holds: 10, opens: 1, parts: block([0, 0.15, 0], [0.12, 0.15, 0.12], { fill: 0.15 }) },
   함: { mat: '나무', holds: 60, parts: block([0, 0.2, 0], [0.3, 0.2, 0.2], { fill: 0.2 }) },
   물: { mat: '물', flows: 1 },
+  저고리: { mat: '천', use: ['입는다'], parts: block([0, 0.02, 0], [0.2, 0.02, 0.15]) },
+  자루: { mat: '날것', parts: block([0, 0.2, 0], [0.2, 0.2, 0.2]) },
   사람: { mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] },
 };
-export const mats = { 나무: { dens: 560, sip: 0.35 }, 날것: { dens: 600 }, 물: { dens: 1000 }, 살: { dens: 1000, sip: 0.05 } };
+export const mats = { 나무: { dens: 560, sip: 0.35 }, 날것: { dens: 600 }, 물: { dens: 1000 }, 살: { dens: 1000, sip: 0.05 }, 천: { dens: 300, sip: 1 } };
 export const land = (first = [], ground = {}, more = {}) => {
   const N = 32,
     C = 0.5,
     n = N * N,
     P = 80;
   return {
-    known: { kinds: { ...kinds, ...more.kinds }, body: '사람', uses: { lie: '눕는다', sit: '앉는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground } },
+    known: { kinds: { ...kinds, ...more.kinds }, body: '사람', uses: { lie: '눕는다', sit: '앉는다', wear: '입는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground } },
     truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀' }, mats: { ...mats, ...more.mats }, kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] } },
   };
 };
-export const man = (key, p, x = {}) => ({ key, face: key, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, body: { hunger: 40, thirst: 40, tired: 20, sleepy: 8, gut: 0 }, at: { p, dir: x.dir ?? [0, 1], ...(x.at ?? {}) }, ...x });
+export const man = (key, p, { at, ...x } = {}) => ({ key, face: key, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, body: { hunger: 40, thirst: 40, tired: 20, sleepy: 8, gut: 0 }, at: { p, dir: x.dir ?? [0, 1], ...at }, ...x });
 // plans { 열쇠: [차례, …] }. 앞 차례가 끝나면 다음 차례를 낸다. log 에 받은 것이 쌓인다
 export const world = (people, first, plans, { ground, more, think, saved, look = 0 } = {}) => {
   const log = {},
@@ -59,7 +61,7 @@ export const world = (people, first, plans, { ground, more, think, saved, look =
         .map((o) => {
           const who = (h) => own.bodies.read.of(h)?.key ?? T.of(h)?.kind,
             a = o.at;
-          return [Math.round(o.n * 1000) / 1000, a.hand ? { hand: a.hand.map(who).sort() } : a.gut ? { gut: who(a.gut) } : a.in ? { in: who(a.in) } : { p: T.at(o.k, own.time.read.now()).p.map((v) => Math.round(v * 100) / 100), ...(a.on ? { on: who(a.on) } : {}) }];
+          return [Math.round(o.n * 1000) / 1000, a.hand ? { hand: a.hand.map(who).sort() } : a.gut ? { gut: who(a.gut) } : a.in ? { in: who(a.in) } : a.worn ? { worn: who(a.worn) } : a.back ? { back: who(a.back) } : { p: T.at(o.k, own.time.read.now()).p.map((v) => Math.round(v * 100) / 100), ...(a.on ? { on: who(a.on) } : {}) }];
         }),
     did: (key) => (log[key] ?? []).flatMap((v) => v.did ?? []),
     at: (key) => T.at(k(key), own.time.read.now()).p,
@@ -74,3 +76,8 @@ export const go = (...path) => ({ act: { do: 'go', path, pace: 0.3 } }),
   pose = (p, at, dir) => ({ act: { do: 'pose', pose: p, ...(at ? { at } : {}), ...(dir ? { dir } : {}) } }),
   drop = (i = 0) => ({ act: { do: 'part', how: 'drop', what: { hand: i } } }),
   rest = (sec) => ({ act: { do: 'rest' }, for: sec });
+export const give = (i, face, p, n, sec = 20) => ({ act: { do: 'join', how: 'lay', what: { hand: i }, to: { hand: { p, face } }, ...(n ? { n } : {}) }, for: sec }),
+  wear = (i = 0) => ({ act: { do: 'join', how: 'lay', what: { hand: i }, to: { worn: 1 } } }),
+  carry = (what) => ({ act: { do: 'join', how: 'lay', what, to: { back: 1 } } }),
+  touch = (face, p) => ({ act: { do: 'join', how: 'lay', what: { self: 1 }, to: { hand: { p, face } } } }),
+  tug = (i = 0, size = 1) => ({ act: { do: 'force', with: null, on: { hand: i }, dir: [0, 0, -1], size } });
