@@ -92,8 +92,8 @@ export const make = (C, M, W, X) => {
     const mine = m.aims.find((a) => a.part === 'give' && a.what === '부탁' && a.aim.w === by && a.aim.x === f.x);
     if (c.will) {
       /* 묵고 가겠다고 했다. 이제 우리 집 사람이다. 식구에게도 말해 둔다 */ if (f.do === 'pose' && m.home !== null && P.meet(m, by).home === undefined) {
-        for (const q of P.dwell(m, m.home)) m.talk.say.push({ to: q, c: { w: by, own: 'h' + m.home }, t: m.t });
-        P.lives(m, by, m.home);
+        for (const q of P.dwell(m, m.home)) m.talk.say.push({ to: q, c: { w: by, own: 'h' + m.home, ...(f.p ? { p: f.p } : {}) }, t: m.t });
+        P.lives(m, by, m.home, f.p);
       }
       /* 주겠다고 했다. 올 때까지 기다린다 */ if (mine && f.to === 'me') mine.aim = { ...mine.aim, t0: m.t + 120 };
       return 0;

@@ -773,6 +773,34 @@ test('검토 18: 업힌 사람이 깨면 내려선다. 앓는 사람은 업힌 �
   };
   same([held(4), held(11)], [[true, false], [true, true]]);
 });
+test('남의 잠자리에는 허락 없이 눕기 꺼려진다. 손님은 남는 자리로 청받으면 거기 눕고, 자리가 없으면 바닥에 눕는다. 임자들은 저마다 제 자리에 눕는다', () => {
+  const run = (beds) => {
+    const w = town(
+      [
+        { name: '한이', home: 0, age: 40, at: [-0.5, 0, -1], nature: { 말수: 0.9, 인정: 0.9, 겁: 0.1 }, heart: { lonely: 60 }, body: { sleepy: 30, tired: 40 } },
+        { name: '세이', home: 0, age: 38, at: [0.5, 0, -1.5], nature: { 말수: 0 }, body: { sleepy: 30, tired: 40 } },
+        { name: '두리', from: '먼 데', age: 15, at: [-1.5, 0, -1.5], nature: { 말수: 0.6, 겁: 0.1, 믿음: 0.9, 정직: 0.8 }, body: { sleepy: 60, tired: 70 } },
+      ],
+      Array.from({ length: beds }, (_, i) => BED([-5.6 + i * 1.8, 0, -5], 0)),
+      {
+        ...TWO,
+        start: 68400,
+        watch: once({ 0: 1, 1: 1 }, (m) => {
+          m.bed = m.me;
+          m.kit[1 - m.me] = 1 - m.me;
+          m.on = m.on.map(() => 1);
+        }),
+      },
+    );
+    w.run(3600);
+    return [0, 1, 2].map((k) => (w.T.of(w.k(k)).at.on === undefined ? '바닥' : Math.round((w.at(k)[0] + 5.6) / 1.8)));
+  };
+  same([run(3), run(2)], [[0, 1, 2], [0, 1, '바닥']]);
+});
+test('누가 어디서 자는지는 함께 사는 사람만 처음부터 안다', () => {
+  const w = town([{ home: 0, at: { bed: 0 } }, { home: 0, at: { bed: 1 } }, { home: 1, at: { bed: 2 } }], [BED([-5.6, 0, -5], 0), BED([-3.8, 0, -5], 0), BED([5, 0, 5], 1)], TWO);
+  same([w.mind(0).kit, w.mind(1).kit, w.mind(2).kit], [{ 1: 1 }, { 0: 0 }, {}]);
+});
 test('사람 차례를 뒤섞어도, 저장해 이어도 말과 물건이 똑같다', () => {
   const run = (order) => {
     const w = theft(0.1, order);

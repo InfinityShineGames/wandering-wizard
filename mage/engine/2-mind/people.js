@@ -90,8 +90,11 @@ export const make = (C) => {
       /* 식구가 누구의 자리인지 아는 데는 뺀다 */ return L.length > O.crew(m) ? (L.find((o) => o.i !== m.bed && m.kit[o.i] === undefined)?.p ?? null) : null;
     },
     // 그 사람이 이 집에 산다고 안다. 우리 집에 묵게 되면 내 집이 된다
-    lives: (m, f, h) => {
+    // p 는 그 사람의 잠자리
+    lives: (m, f, h, p) => {
       O.meet(m, f).home = h;
+      const i = p ? C.first.findIndex((o) => o.p && C.can(o.kind, 'lie') && flat(o.p, p) < 0.5) : -1;
+      if (i >= 0) m.kit[i] = f;
     },
     // 그 점에 있던 사람
     near: (m, p, d = THERE) => {

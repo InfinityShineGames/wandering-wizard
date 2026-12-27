@@ -82,7 +82,7 @@ export const make = (C, M, W, X) => {
       /* 배고프거나 아프거나 물에 빠졌다는 말이면 무엇을 해 줄지 따져 본다 */ return f.s === 'hunger' || f.s === 'ill' || f.s === 'sunk' ? 1 : 0;
     }
     if (f.own !== undefined && !f.do && typeof f.w === 'number') {
-      /* 누구네 집에 산다더라 */ if (typeof f.own === 'string') P.lives(m, f.w, +f.own.slice(1));
+      /* 누구네 집에 산다더라 */ if (typeof f.own === 'string') P.lives(m, f.w, +f.own.slice(1), f.p);
       return 0;
     }
     if (f.eat && f.x) {
