@@ -2,10 +2,10 @@
 import { cl, press } from '../tools.js';
 import { STUFFED } from '../../0-kernel/body.js';
 export const make = (C, M, W, X) => {
-  const { cost, sour, free, go, gap } = X;
+  const { cost, sour, free, go, gap, eff } = X;
   // 있는 것을 손에 넣어 먹거나, 그 자리에서 마신다
   const gulps = (m, s) => {
-    const e = m.eats[s.like],
+    const e = eff(m, s.like),
       g = m.self.g,
       P = W.reach(m, s.p, s);
     if (!P) return null;
@@ -22,7 +22,7 @@ export const make = (C, M, W, X) => {
     /* 배가 차 있으면 더 들어갈 데가 없다 */ const room = m.self.belly < STUFFED;
     if (room && (g.hunger > 41 || g.thirst > 24 || m.woke))
       for (const s of x.stock()) {
-        const e = m.eats[s.like];
+        const e = eff(m, s.like);
         /* 못 삼켜 본 것은 먹을 것으로 안 친다 */ if (!e || e.no) continue;
         /* 배고픔보다 목마름을 더 푸는 흐르는 것이 마실 것이다 */ const wet = C.kinds[s.like]?.flows && e.d > e.h;
         if (wet ? g.thirst <= 24 && !m.woke : g.hunger <= 41) continue;
@@ -38,7 +38,7 @@ export const make = (C, M, W, X) => {
       }
     // 손에 든 것
     m.self.hands.forEach((o, i) => {
-      const e = m.eats[o.like];
+      const e = eff(m, o.like);
       if (room && e && !e.no && e.h >= 2 && g.hunger > 30) add('허기', press(g.hunger) - press(g.hunger - e.h * Math.min(1, o.n ?? 1)) + 3, () => [{ act: { do: 'gulp', what: { hand: i, like: o.like }, n: o.n ?? 1 } }], { hand: i });
     });
     // 먹을 것이나 마실 것이 어디 있는지 모르면 오래 안 본 데를 찾아본다
@@ -101,7 +101,7 @@ export const make = (C, M, W, X) => {
   const lie = (m, o) => {
     if (m.self.pose === 'lie' && gap(m.self.p, [o.p[0], m.self.p[1], o.p[2]]) < 0.4) return [{ act: { do: 'rest' }, for: 28800 }];
     const top = o.p[1] + C.form(o).top,
-      P = W.near(m, o.p, 0.95);
+      P = W.beside(m, [o.p[0], top, o.p[2]]);
     if (!P) return null;
     /* 침대의 긴 쪽으로 눕는다 */ const b = o.boxes.reduce((a, c) => (c.h[0] * c.h[2] > a.h[0] * a.h[2] ? c : a)),
       ax = [
@@ -115,7 +115,7 @@ export const make = (C, M, W, X) => {
   };
   const sit = (m, o) => {
     /* 벌써 앉아 있으면 그대로 */ if (m.self.pose === 'sit' && gap(m.self.p, [o.p[0], m.self.p[1], o.p[2]]) < 0.3) return [{ act: { do: 'rest' }, for: 1500 }];
-    const P = W.near(m, o.p, 0.95);
+    const P = W.beside(m, [o.p[0], o.p[1] + C.form(o).top, o.p[2]]);
     return P && [...go(m, P), { act: { do: 'pose', pose: 'sit', at: [o.p[0], o.p[1] + C.form(o).top, o.p[2]] } }, { act: { do: 'rest' }, for: 1500 }];
   };
   return {

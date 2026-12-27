@@ -1,14 +1,15 @@
 // 길. 제가 믿는 땅에서 지날 점들을 찾는다. 모르는 벽은 없는 줄로 알고 간다
 import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead } from '../0-kernel/path.js';
+import { slide } from '../0-kernel/grid.js';
 import { armOf, shoulderOf, under } from '../0-kernel/arm.js';
 import { between } from '../0-kernel/sight.js';
-import { over as stepOver } from '../0-kernel/body.js';
+import { over as stepOver, SHIFT as REACH } from '../0-kernel/body.js';
 // 사람을 본 지 얼마 동안 아직 거기 있다고 여기나(초). 잠정
 // · 몸 둘이 비켜 가는 데 드는 사이(m)
 const SEEN = 30,
   NEAR = 0.42,
   /* 서 있는 사람을 돌아가느라 더 걸을 만한 길이(m). 그보다 멀면 비킬 때까지 기다린다 */ AROUND = 6,
-  /* 일어나며 옮겨 설 수 있는 거리(m) */ SHIFT = 1.2,
+  /* 일어나며 옮겨 설 수 있는 거리(m). 제 자리를 어림으로 아는 만큼 덜 잡는다 */ SHIFT = REACH - 0.05,
   /* 이만큼 돌아다닐 수 있으면 갇힌 데가 아니다(m²) */ ROOM = 12,
   /* 허리를 굽혀 손이 닿는 깊이(m). 몸이 닿는 0.6보다 조금 넉넉히 */ STOOP = 0.55;
 export const make = (C, M) => {
@@ -85,10 +86,36 @@ export const make = (C, M) => {
     }
     return false;
   };
+  // 벽이나 가구에 붙어 서 있으면 먼저 어디로 떨어지나. 걷는 법칙과 같은 식으로, 있다고 믿는 것들에 더 붙지 않고 갈 수 있는 가장 가까운 디딜 데
+  const loose = (m, p) => {
+    const g = C.grid.map,
+      D = over(m),
+      c = cellOf(g, p[0], p[2]);
+    if (c < 0 || floorsOf(D, c).length) return p;
+    const by = (L) => L.filter((b) => Math.abs(b.c[0] - p[0]) - b.e[0] < SHIFT + 0.3 && Math.abs(b.c[2] - p[2]) - b.e[2] < SHIFT + 0.3),
+      B = [...C.bars.filter((i) => m.on[i] === 1).flatMap((i) => by(C.first[i].boxes)), ...m.more.filter((o) => o.n > 0 && C.form(o).bars).flatMap((o) => by(C.placed(o, o.p, o.q)))],
+      R = Math.ceil(SHIFT / g.C),
+      L = [];
+    for (let j = -R; j <= R; j++)
+      for (let i = -R; i <= R; i++) {
+        const q = c + j * N + i,
+          h = q < 0 || q >= N * N ? null : stepOn(D, q, p[1]);
+        if (h === null) continue;
+        const [x, z] = midOf(g, q);
+        L.push([(x - p[0]) * (x - p[0]) + (z - p[2]) * (z - p[2]), q, [x, h, z]]);
+      }
+    L.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return L.find(([d, , b]) => d <= SHIFT * SHIFT && slide(B, p, b, p[1]) >= 1)?.[2] ?? p;
+  };
   // 서 있는 사람을 돌아서 찾고, 돌아갈 데가 없으면 그 사람이 비킬 줄로 알고 찾는다
   const find = (m, p, close, may) => {
-    const a = start(m).p,
-      F = stand(m),
+    const from = start(m).p,
+      a = loose(m, from),
+      P = seek(m, a, p, close, may);
+    return P && a !== from ? [a, ...P] : P;
+  };
+  const seek = (m, a, p, close, may) => {
+    const F = stand(m),
       P0 = route(over(m), a, p, close, may),
       again = P0 ? null : O.get(m)[4],
       /* 다른 길이 없으면 전에 막혔던 데로도 다시 가 본다 */ P = P0 ?? (again ? route(again(), a, p, close, may) : null);
@@ -143,6 +170,15 @@ export const make = (C, M) => {
     // 그 점까지. 못 가면 null
     start,
     near: (m, p, d) => find(m, p, d),
+    // 저 위에 앉거나 누울 수 있는 곁까지. 옮겨 앉는 법칙과 같은 거리이고, 가슴 높이로 트여 있어야 한다
+    beside: (m, p) => {
+      const B = M.blocks(m),
+        may = (x, h, z) => {
+          const y = Math.max(h, p[1]) + 0.9;
+          return !between(C.see, [x, y, z], [p[0], y, p[2]], B.skip) && !(B.more && between(B.more, [x, y, z], [p[0], y, p[2]]));
+        };
+      return find(m, p, SHIFT, may);
+    },
     // 이 길의 첫머리를 막고 선 사람이 있나
     held: (m, P) => {
       const p = m.self.p,

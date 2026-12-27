@@ -8,6 +8,7 @@ export const needs = {
 const POUR = 100,
   PUSH = 0.05,
   FAR = 0.9,
+  /* 이만큼까지 파묻힌 것은 닿은 것으로 본다(m) */ SUNK = 0.03,
   /* 가리킨 데보다 이만큼 위에서 내리기 시작한다(m). 낮은 것 위를 가리킨 줄 모르고 놓아도 그 위에 놓인다 */ LIFT = 0.15;
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
@@ -24,7 +25,9 @@ export const make = (read, submit) => {
       h = from.gap(k, shape(k, [p[0], y, p[2]], q), 0, (i) => i && bodies.of(i));
     return h === null ? null : [p[0], y - h, p[2]];
   };
-  // 놓일 자리. 제 몸과 겹치면 그만큼 바깥으로
+  // 거기 온전한 것이 벌써 있나. 단단한 것 둘은 한 데에 있을 수 없다. 몸도 같다
+  const full = (k, L, at, t) => things.near(at, things.form(k).reach, t).some((o) => o.k !== k && !things.form(o.k).flows && things.boxes(o.k, t).some((c) => L.some((b) => overlap(b, c) > SUNK)));
+  // 놓일 자리. 무엇과 겹치면 그만큼 바깥으로. 밀린 데에도 손이 닿아야 한다
   const spot = (g, who, x, p) => {
     const t = time.now(),
       me = things.at(who, t).p,
@@ -35,8 +38,8 @@ export const make = (read, submit) => {
       const a = [p[0] + (dx / n) * d, p[1], p[2] + (dz / n) * d],
         at = down(x.k, a, g.to.q);
       if (!at) return null;
-      const L = shape(x.k, at, g.to.q);
-      if (!things.near(at, 1, t).some((o) => bodies.of(o.k) && things.boxes(o.k, t).some((c) => L.some((b) => overlap(b, c) > 0.03)))) return at;
+      if (d && !from.can(who, at, { k: x.k })) return null;
+      if (things.form(x.k).flows || !full(x.k, shape(x.k, at, g.to.q), at, t)) return at;
     }
     return null;
   };

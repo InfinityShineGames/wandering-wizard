@@ -1,10 +1,29 @@
 // 할 일을 고를 때 어느 갈래나 함께 쓰는 자: 가는 데 드는 것, 있다고 믿는 것들, 안 됐던 데, 걸음과 손의 차례
 import { gap } from './memory.js';
+import { make as foods } from './food.js';
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 const x15 = (v) => v * Math.sqrt(v);
 // 못 견디게 된 만큼 0 ~ 100. 18까지는 아무렇지 않다. 지금 엔진의 식
 export const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82) * 100);
+// 다니며 둘레의 땅을 눈에 익힌 거리(m). 잠정
+const ROUND = 12;
 export const make = (C, M, W) => {
+  // 처음부터 아는 칸: 다니는 데와 잠자리에서 둘러보이는 바닥. 마음에는 다니는 데만 적혀 있고 칸은 여기서 센다. 외운 것이라 저장하지 않는다
+  const KNEW = new WeakMap();
+  const knew = (m) => {
+    const c = KNEW.get(m.places);
+    if (c && c.n === m.places.length) return c.A;
+    const n = C.rows * C.rows,
+      A = new Uint8Array(n),
+      L = [...m.places.map((o) => [o.p, (o.r ?? 1.5) + ROUND]), ...(m.bed === null ? [] : [[C.first[m.bed].p, ROUND]])];
+    for (let i = 0; i < n; i++) {
+      const p = C.midAt(i);
+      if (L.some(([q, r]) => (p[0] - q[0]) * (p[0] - q[0]) + (p[2] - q[2]) * (p[2] - q[2]) < r * r)) A[i] = 1;
+    }
+    KNEW.set(m.places, { n: m.places.length, A });
+    return A;
+  };
+  const aware = (m, c) => m.when[c] !== undefined || knew(m)[c] === 1;
   // 가는 데 드는 것: 멀수록, 지칠수록, 게으를수록, 어두울수록. 지금 엔진의 식
   const cost = (m, d, dark) => d * (0.052 - 0.028 * m.nature.부지런 + 0.13 * x15(m.self.g.tired / 100)) + (dark > 0.6 ? d * 0.06 + m.nature.겁 * 4 : 0);
   // 있다고 믿는 것들: 그 자리에 놓인 것과 그릇에 든 것
@@ -21,7 +40,7 @@ export const make = (C, M, W) => {
       L.push({ like: o.like, p: o.p, n: o.n, id: o.id });
       for (const c of o.look?.in ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, id: o.id, in: 1 });
     }
-    /* 가까운 물가 셋. 본 적 있는 데만 */ const S = C.shore.filter((o) => m.old || m.when[o.cell] !== undefined).map((o) => [gap(m.self.p, o.p), o]).sort((a, b) => a[0] - b[0] || a[1].p[0] - b[1].p[0] || a[1].p[2] - b[1].p[2]);
+    /* 가까운 물가 셋. 본 적 있는 데만 */ const S = C.shore.filter((o) => aware(m, o.cell)).map((o) => [gap(m.self.p, o.p), o]).sort((a, b) => a[0] - b[0] || a[1].p[0] - b[1].p[0] || a[1].p[2] - b[1].p[2]);
     for (const [, o] of S.filter(([d, o], i) => i === 0 || S.slice(0, i).every(([, q]) => gap(q.p, o.p) > 2)).slice(0, 3)) L.push({ like: o.like, p: o.p, n: o.n, shore: 1 });
     return L;
   };
@@ -32,13 +51,12 @@ export const make = (C, M, W) => {
   };
   // 본 데와 맞닿은 안 본 데. 가까운 것부터 몇 곳. 낯선 땅에 온 사람은 여기로 나아간다
   const edge = (m) => {
-    if (m.old) return [];
     const N = C.rows,
       L = [];
-    for (const c in m.when)
-      for (const d of [1, -1, N, -N]) {
-        const q = +c + d;
-        if (q < 0 || q >= N * N || m.when[q] !== undefined || (Math.abs(d) === 1 && Math.floor(q / N) !== Math.floor(c / N))) continue;
+    for (let c = 0; c < N * N; c++)
+      for (const d of aware(m, c) ? [1, -1, N, -N] : []) {
+        const q = c + d;
+        if (q < 0 || q >= N * N || aware(m, q) || (Math.abs(d) === 1 && Math.floor(q / N) !== Math.floor(c / N))) continue;
         const p = C.midAt(q);
         L.push([gap(m.self.p, p), q, p]);
       }
@@ -54,5 +72,5 @@ export const make = (C, M, W) => {
     return [
       ...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), /* 돌아갈 데 없이 막고 선 사람이 있으면 잠깐 기다렸다 간다 */ ...(far && W.held(m, P) ? [{ act: { do: 'rest' }, for: wait, queue: 1 }] : []), ...(far ? [{ act: { do: 'go', path: P, pace } }] : [])];
   };
-  return { cost, stock, edge, sour, free, go, gap };
+  return { ...foods(C), cost, stock, edge, sour, free, go, gap };
 };

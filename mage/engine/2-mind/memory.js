@@ -4,11 +4,13 @@ import { clear as open, catches, points, index, hides } from '../0-kernel/sight.
 import { eyeOf } from '../0-kernel/arm.js';
 import { bulk, STUFFED } from '../0-kernel/body.js';
 import { line, midOf, ahead } from '../0-kernel/path.js';
+import { make as foods } from './food.js';
 // 같은 것으로 보는 거리(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
   SOUR = 7200;
 const gap = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 export const make = (C) => {
+  const F = foods(C);
   // 믿는 벽들로 눈길이 막히나
   const blocks = (m) => {
     const add = m.more.filter((o) => o.n > 0 && C.form(o).wide > C.HIDES).flatMap((o) => C.placed(o, o.p, o.q).map((b) => Object.assign(b, { of: o.id })));
@@ -50,8 +52,8 @@ export const make = (C) => {
         if (g.how === 'grip') for (const x of d.got) less(m, { ...g.what, like: x.like }, x.n, v.t);
         /* 하나도 못 삼켰다 */ if (g.do === 'gulp' && !d.cut && !(d.n > 0)) {
           m.fails.push({ do: 'gulp', p: g.what.p ?? v.self.p, like: g.what.like, t: v.t });
-          /* 손에 그대로 있고 배도 안 찼는데 안 넘어갔으면, 이대로는 못 먹는 것이다 */ if (m.eats[g.what.like] && v.self.belly < STUFFED && v.self.hands.some((h) => h.like === g.what.like)) m.eats = { ...m.eats, [g.what.like]: { ...m.eats[g.what.like], no: v.t } };
-        }
+          /* 손에 그대로 있고 배도 안 찼는데 안 넘어갔으면, 이대로는 못 먹는 것이다 */ if (v.self.belly < STUFFED && v.self.hands.some((h) => h.like === g.what.like)) F.tried(m, g.what.like, v.t);
+        } else if (g.do === 'gulp' && d.n > 0) F.tried(m, g.what.like);
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) m.fails.push({ do: 'pose', p: g.at ?? v.self.p, t: v.t });
       }
     },

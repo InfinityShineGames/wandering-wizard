@@ -210,7 +210,7 @@ export const make = (W, minds, { strict } = {}) => {
       let v = sense.near(k);
       if (B.of(k).asleep) {
         /* 잠결에 닿을 만큼 큰 소리와 몸에 닿은 것은 깨운다. 아니면 고르지 않고 계속 잔다 */ if (v.felt.length || v.heard.length) {
-          tell.wake(k, t);
+          sub.submit([['bodies.wake', k, t]], k, 'wake');
           v = sense.near(k);
         } else {
           M.receive(pass(v));
@@ -264,7 +264,7 @@ export const make = (W, minds, { strict } = {}) => {
   };
   const utter = (k, m, cut) => {
     const p = T.at(k, now()).p;
-    own.news.do.put({ t: now(), kind: 'say', by: k, voice: B.of(k).voice, p: [p[0], p[1] + 1.2, p[2]], to: m.to, loud: m.loud, c: cut ? { cut: 1 } : m.c });
+    /* 하다 만 말은 이 초의 소리를 나눠 준 뒤에 끊긴다. 다음 초에 닿는다 */ own.news.do.put({ t: now() + (cut ? 1 : 0), kind: 'say', by: k, voice: B.of(k).voice, p: [p[0], p[1] + 1.2, p[2]], to: m.to, loud: m.loud, c: cut ? { cut: 1 } : m.c });
     tell.speak(k, null);
   };
   const step = () => {

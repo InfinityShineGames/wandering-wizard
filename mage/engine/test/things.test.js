@@ -129,9 +129,7 @@ test('상 위의 빵은 상에서 잰 점이다. 상을 들고 걸어도 빵의 
   ok.equal(T.read.of(31).at, was);
   /* 다시 내려놓으면 놓은 데에 있다 */ T.do.move(30, 1, T.read.of(30).at, { p: [2, 0, 2] }, 0);
   ok.ok(T.read.near([2, 0.7, 2], 0.6).some((o) => o.k === 31));
-  /* 상이 타 없어지면 빵은 있던 데에 남는다 */ const p = T.read.at(31, 0).p;
-  T.do.lose(30, 1);
-  ok.deepEqual(T.read.of(31).at.p, p);
+  /* 얹힌 것을 둔 채로는 없어지지 않는다. 먼저 내려놓는 것은 제출의 일이다 */ ok.throws(() => T.do.lose(30, 1));
   const U = make(D);
   U.load(JSON.parse(JSON.stringify(T.save())));
   ok.deepEqual(U.save(), T.save());

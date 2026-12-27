@@ -7,7 +7,7 @@ import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 import { peak, springOf } from '../0-kernel/harm.js';
 import { firmness } from '../0-kernel/force.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -170,7 +170,7 @@ export const make = (read, submit, truth, known) => {
     const P = [];
     for (const b of blows.all()) {
       const o = things.of(b.on);
-      if (!o || bodies.of(b.on) || !solidly(b.on)) continue;
+      /* 떨어지다 부딪힌 것이 얼마나 튀었는지는 떨어짐의 계산에 벌써 들어 있다 */ if (!o || b.fell || bodies.of(b.on) || !solidly(b.on)) continue;
       const f = things.form(b.on),
         L = from.touches(b.on),
         held = joins.of(b.on).length || L.some((x) => !x.k && x.d > 0.08);
@@ -250,6 +250,7 @@ export const make = (read, submit, truth, known) => {
         if (x.n[1] >= 0.5) stir(x.k, -kg);
         else if (!body) put(x.k);
       }
+      /* 닿아 있지는 않았어도 그 바로 위에 떠 있던 것은 이제 받치는 것이 없는 줄 드러난다 */ if (!body) for (const n of things.near(p, f.reach, t)) if (solidly(n.k) && !bodies.of(n.k) && !joins.of(n.k).length && !from.borne(n.k)) A.add(n.k);
     }
     for (const i of names.get('joins') ?? []) {
       const j = joins.get(i) ?? joins.was(i);

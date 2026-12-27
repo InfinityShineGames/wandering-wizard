@@ -117,10 +117,8 @@ export const fat = (b, r) => {
   const g = (ax) => r * sqrt(Math.max(0, 1 - ax[1] * ax[1]));
   return box(b.c, [b.h[0] + g(b.u), b.h[1] + g(b.v), b.h[2] + g(b.w)], b.u, b.v, b.w);
 };
-// 위에서 본 테두리 [[x, z]], 한 방향으로 돈다
-export const foot = (b) => {
-  const P = [];
-  for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) P.push([b.c[0] + b.u[0] * b.h[0] * i + b.v[0] * b.h[1] * j + b.w[0] * b.h[2] * k, b.c[2] + b.u[2] * b.h[0] * i + b.v[2] * b.h[1] * j + b.w[2] * b.h[2] * k]);
+// 점들을 싸는 가장 작은 테두리 [[x, z]], 한 방향으로 돈다
+const hull = (P) => {
   P.sort((a, c) => a[0] - c[0] || a[1] - c[1]);
   const half = (L) => {
     const H = [];
@@ -132,6 +130,46 @@ export const foot = (b) => {
     return H;
   };
   return [...half(P), ...half(P.slice().reverse())];
+};
+// 여덟 귀. 번호의 세 자리가 축마다 어느 쪽인가다
+const corners = (b) => [0, 1, 2, 3, 4, 5, 6, 7].map((n) => [0, 1, 2].map((i) => b.c[i] + b.u[i] * b.h[0] * (n & 1 ? 1 : -1) + b.v[i] * b.h[1] * (n & 2 ? 1 : -1) + b.w[i] * b.h[2] * (n & 4 ? 1 : -1)));
+// 위에서 본 테두리
+export const foot = (b) => hull(corners(b).map((p) => [p[0], p[2]]));
+// 높이 lo 와 hi 사이에 든 토막의 테두리. 그 사이에 없으면 빈 목록
+export const slab = (b, lo, hi) => {
+  if (b.c[1] - b.e[1] >= hi || b.c[1] + b.e[1] <= lo) return [];
+  const K = corners(b),
+    P = K.filter((p) => p[1] >= lo && p[1] <= hi).map((p) => [p[0], p[2]]);
+  for (let n = 0; n < 8; n++)
+    for (const d of [1, 2, 4]) {
+      if (n & d) continue;
+      const a = K[n],
+        c = K[n | d];
+      for (const y of [lo, hi])
+        if ((a[1] < y && c[1] > y) || (a[1] > y && c[1] < y)) {
+          const s = (y - a[1]) / (c[1] - a[1]);
+          P.push([a[0] + (c[0] - a[0]) * s, a[2] + (c[2] - a[2]) * s]);
+        }
+    }
+  return P.length > 2 ? hull(P) : [];
+};
+// 점에서 테두리까지의 거리(m). 안에 있으면 가장 가까운 가장자리까지가 음수다
+export const apart = (L, x, z) => {
+  let out = Infinity,
+    inn = Infinity;
+  for (let i = 0; i < L.length; i++) {
+    const a = L[i],
+      b = L[(i + 1) % L.length],
+      dx = b[0] - a[0],
+      dz = b[1] - a[1],
+      n = dx * dx + dz * dz,
+      s = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / n)),
+      u = x - a[0] - dx * s,
+      v = z - a[1] - dz * s;
+    out = Math.min(out, sqrt(u * u + v * v));
+    inn = Math.min(inn, (dx * (z - a[1]) - dz * (x - a[0])) / sqrt(n));
+  }
+  return inn > 0 ? -inn : out;
 };
 // 두 테두리가 겹친 데의 테두리. 안 겹치면 빈 목록
 export const common = (P, Q) => {
