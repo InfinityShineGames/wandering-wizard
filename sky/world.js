@@ -2867,7 +2867,7 @@ export class World {
       ok = this.turn1(h, m, boss, 1);
     for (const q of this.p)
       if (q?.doing?.spot === h.at) {
-        if (q.doing.tool) this.blunt(q, q.doing.tool, m);
+        if (q.doing.tool) this.blunt(q, q.doing.tool, m, h.at);
         q.doing = null;
         if (q === me) continue;
         if (q === boss && ok) q.plan.shift();
@@ -3006,10 +3006,12 @@ export class World {
     if (best && by(best) > by(me)) me.mem.say.push({ to: best.id, tone: '알림', c: { x: T, at: ref, low: true, gone: 1 }, t: this.t });
   }
   // 연장은 쓸수록 무뎌진다. 받은 일이 많고 닿은 재질이 깔깔할수록 빨리. 무딘 것은 쇠를 덧대 벼려야 다시 쓴다
-  blunt(me, x, m) {
+  blunt(me, x, m, at) {
     const D = X[x]?.dull,
       r = m.r,
-      grit = (r.skin ?? MAT(Object.keys(r.of ?? {})[0])).gritty ?? 0;
+      /* 얇은 날이 재료를 지나 돌이나 쇠 받침에 닿으면 훨씬 빨리 상한다. 잠정 */ bed =
+        r.of && !r.skin && shape(x).th < 0.01 && beside(at[0], at[2]).some((o) => o.d < 0.45 && o.hard > 5e8) ? 4 : 1,
+      grit = ((r.skin ?? MAT(Object.keys(r.of ?? {})[0])).gritty ?? 0) * bed;
     if (!D || !r.J || this.pick(1000, 92, me.id) >= 40 * grit * (r.J / 1.6e5) /* 하루 일 한 번에 스물다섯에 하나쯤. 잠정 */) return;
     const L = this.take(P_(me.id), x, 1);
     if (!M.n0(L)) return;
