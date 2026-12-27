@@ -107,6 +107,18 @@ test('제 손에 없는 것은 놓지 못하고, 남의 손의 빵은 입이 닿
   w.run(5);
   ok.ok(w.show('빵')[0][1].p[2] < 0);
 });
+test('손 바로 앞에 장이 있어도 놓은 것은 장의 모서리에 매달리지 않고 바닥까지 떨어진다. 손 밑에 상이 있으면 상 위에 놓인다', () => {
+  const kinds = { 장: { mat: '나무', parts: [{ block: [0, 0.475, 0], h: [0.3, 0.475, 0.1] }] }, 높은상: { mat: '나무', parts: [{ block: [0, 0.4, 0], h: [0.3, 0.4, 0.3] }] } },
+    fall = (kind, z) => {
+      const w = world([man(1, [0, 0, 0])], [{ kind, at: { p: [0, 0, z] } }, { kind: '통', at: { p: [0.5, 0, 0] } }], { 1: [[grip([0.5, 0, 0], '통'), rest(1), drop()]] }, { more: { kinds } });
+      w.run(8);
+      const o = w.T.all().find((q) => q.kind === '통');
+      ok.ok(o.at.p && w.T.still(o.k), JSON.stringify(o.at));
+      return w.T.at(o.k, 0).p[1];
+    };
+  ok.ok(fall('장', 0.48) < 0.05);
+  ok.ok(Math.abs(fall('높은상', 0.5) - 0.8) < 0.05);
+});
 test('서로를 같은 초에 안으면 아무도 안지 못한다. 하나만 안으면 안긴다', () => {
   for (const both of [1, 0]) {
     const w = world([kid(1, [0, 0, 0], { strong: 30 }), kid(2, [0, 0, 0.5], { dir: [0, -1], strong: 30 })], [], { 1: [[grip([0, 0, 0.5], '사람')]], 2: both ? [[grip([0, 0, 0], '사람')]] : [] });

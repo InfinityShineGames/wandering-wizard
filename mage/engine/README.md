@@ -51,7 +51,12 @@
 - **굳은 것이 움직일 때** `at: { way, from, v, end, q, falls: 1, go: { v, w, wind?, root? } }`. 초마다 `fall.land`가 굳은 몸의 계산을 1초 돌린다. 손을 떠나 던져지는 것도 같다.
 - **가리킴의 `at`**: 손을 댈 데가 물건의 자리와 다를 때 `{ p, like, at: [x, y, z] }`(들보의 끝, 말뚝의 머리). 긴 것을 쥐면 쥔 데가 `at.g`에 남는다. 차례에 `till: { give: 1 }`이 있는 쥐기는 남이 거들어 들릴 때까지 붙들고 있다.
 - **감기** `to: { p, like?, and? }` 저 점에서 맞닿은 둘. **붙이기** `to: { p }`. **떼기** `what`은 끈이나 이어진 조각, `with: { hand }` 연장.
-- **받은 일** `s.work`(J): `cut:<조각>:<가운데에서 잰 m>`(다 차면 `sever`가 가른다) · `split` 결 따라 · `press` 내리누름 · `rub` 문지름. 무엇이 되는지는 만들기 묶음이 짓는다.
+- **받은 일** `s.work`(J). 갈래의 이름은 넷이다(`0-kernel/force.js`의 `wayOf`): `split` 날로 결을 따라 쪼갬 · `cut` 날로 가로질러 가름 · `press` 내리누르고 침 · `rub` 비비고 돌림. 땅 자료의 `truth.turns[].work`도 같은 이름을 쓴다.
+  - 힘의 법칙은 이것이 그 갈래의 일로 딴것이 될 수 있는지를 묻고(`from.works.turned`), 있으면 그것이 바라는 꼴로 먹힌 몫을 세어 갈래의 이름으로 쌓는다. 다 차면 `turn`이 딴것으로 바꾼다. 없으면 가로지른 날만 `cut:<조각>:<가운데에서 잰 m>`로 자리마다 쌓고, 다 차면 `sever`가 가른다. 나머지 힘은 남는 것이 없다. 줄기에 달린 낟알처럼 포개진 것은 자리로 나누지 않는다.
+  - 힘은 무엇이 되는지 모르고 변하는 법은 무엇으로 쳤는지 모른다. 둘은 `2-from/works.js`에서만 만난다: `contact(몸, with)` 닿는 것의 모양 · `meets(몸, 힘, with, k, 점)` 정말 닿는 것과 결 · `turned(닿는 것, 힘, k, 결, 받침)` 먹힌 몫과 남은 일.
+  - 맨손으로 돌짝을 옆으로 밀면 그 위나 속의 것이 갈린다(`truth.kinds[].mill`). 가리키는 것은 갈릴 것이 아니라 돌짝이고, 손을 댈 데는 `at`이다. 섞인 것과 돌짝 위의 것은 저마다 다른 데에 손을 대도 한 가지 일로 함께 센다.
+  - 딴것으로 바꾸는 데 먹힌 몫은 밀지 않는다(`from.pushes`). 가지 · 그릇 · 손이 붙들고 있거나 맨손으로 들 만한 것은 맞아도 물러나지 않는다.
+  - `till: { give: 0 }` 먹히는 동안만 한다. 한 번 해 보아 안 먹히면 그 초에 안 된 것(`no`)으로 끝난다.
 - **겉에 보이는 이어짐**(`look`): `winds` 감긴 횟수 · `cut` 벤 자국 · `sags` 휜 만큼 · `sways` 바람에 흔들림 · `stuck`. **느낌**: `press` 눌림 · `stuck` 매여 있음 · `loose` 안 붙음 · `gives` 먹히는 몫 · `pull` `push` `hit` `heavy`.
 - **물과 바람**: 매이거나 박힌 것이 버티는지는 `strain`이 60초마다 센다(물은 `ground.run(x, z)`, 바람은 `sky.wind()` `sky.blows()`). 매이지 않은 것이 뜨고 떠내려가는 것은 `drift`, 가벼운 천이 날리는 것은 `blow`다. 떨어지던 것이 뜨는 것이면 물낯에서 멎는다(`from.float`).
 - **힘은 하나다**(`2-law/force.js`). `dir`은 세계에서 잰 쪽이다. 사람을 얼굴로 가리키든 점으로 가리키든 부딪힘에서 상처가 나온다. 맨손으로 남과 함께 쥔 것을 당기면 겨루기(`tug.js`), 혼자 쥔 막대면 꺾기, 끝에 손을 펴면(`let`) 던지기다.
@@ -63,6 +68,7 @@
 { do: 'pose', pose: 'stand|sit|lie|kneel|crawl', at, dir }
 { do: 'join', how: 'grip|lay|wind|stick', what: 가리킴, n, to, turns }
 { do: 'part', how: 'drop|peel', what: 가리킴, n }
+// 떼기의 가리킴: { hand } 든 것을 놓는다 · { self: 1 } 제 몸이면 남의 등과 손에서 내려선다 · { gut: 1 } 뱃속의 것이면 몸 밖으로 내놓는다
 { do: 'force', with: 가리킴 | null(맨손), on: 가리킴, dir: [x, y, z], size 0~1 }
 { do: 'gulp', what: 가리킴, n }      { do: 'rest' }
 // 가리킴: { p, like, marks } 저 점에 있는 저렇게 생긴 것(그릇에 든 것은 그릇의 점) · { hand: i } 내 손의 몇째 · { self: 1 }
@@ -85,7 +91,7 @@
 - 몸의 느낌 값(허기 · 졸음 …)은 `bodies.js`의 `NEEDS`에 제 묶음 줄로 더하고, 그것을 바꾸는 식은 제 법칙 파일에서 `bodies.need`로 낸다. `live.js`에 더하지 않는다.
 - 놓기 `lay`의 `to`: `{ p, q }` `{ in }`은 있다. `{ hand: 가리킴 }`(건네기) `{ worn: 가리킴 }`(입히고 입기) `{ back: 가리킴 }`(업기)은 말과 사람 사이 묶음이 짓는다.
 - 불의 소유자 이름은 `fire`이고 `read.lights()`가 `[{ p, W }]`를 준다. 밝기는 그것을 읽는다. 바뀔 때만 새 목록을 돌려준다.
-- 여러 소유자에서 나오는 값은 `1-world/2-from`. 지금 있는 것: `walls() blocks() floors(x, z) rests(k) gap(k, 상자들, 묻혀도 되는 깊이, 받치지 못하는 것)`(그대로 내리면 얼마 만에 처음 닿나) `on(k) covers(p) find(몸, 가리킴, eyes, 눈으로만) can(몸, 점) pool(몸, 가리킴) clear(a, b) up(몸, 자세) tied(k) first see`.
+- 여러 소유자에서 나오는 값은 `1-world/2-from`. 지금 있는 것(힘과 변하는 법은 위 「힘과 이어짐」): `walls() blocks() floors(x, z) rests(k) gap(k, 상자들, 묻혀도 되는 깊이, 받치지 못하는 것)`(그대로 내리면 얼마 만에 처음 닿나) `on(k) covers(p) find(몸, 가리킴, eyes, 눈으로만) can(몸, 점) pool(몸, 가리킴) clear(a, b) up(몸, 자세) tied(k) first see`.
 
 ## 4. 지각을 더하는 법
 
@@ -97,7 +103,7 @@ near:  { t, self: { p, q, pose, asleep, g: { hunger, thirst, tired, sleepy, cold
          heard: [{ from:[dx,dz] 온 쪽, loud, voice, to:'me|other|all|sky', c 내용 } | { from, loud, noise }],
          happened: [{ p, …무슨 일(like, n, fell, …), who?: { face … } }],
          felt: [{ what: 'near|blocked|pull|heavy|…', … }], did: [결과] }
-round: { t, floor: [[칸, 밝기], [칸, 밝기, 0](바닥은 안 보이고 바로 곁이 보인다)], things: [{ i 처음 표의 몇째, look? } | { like, p, q, shape?, marks?, look }],
+round: { t, floor: [[칸, 밝기], [칸, 밝기, 0](바닥은 안 보이고 바로 곁이 보인다)], things: [{ i 처음 표의 몇째, look? } | { like, p, q, shape?, marks?, hung?(포기에 달려 있다), look }],
          people: [{ face?, build?, p, pose, still, hands, worn, act?, hurt?, thin?, shivers?, ill? }], beasts, plants, land, gate }
 ```
 정확한 것은 `2-law/sense/*.js`를 읽는다.
@@ -107,7 +113,8 @@ round: { t, floor: [[칸, 밝기], [칸, 밝기, 0](바닥은 안 보이고 바�
 `2-mind/parts/<이름>.js`에 갈래 하나를 짓고 `2-mind/parts.js`에 한 줄. 갈래의 모양은 그 파일 머리에 있다.
 
 - 갈래가 함께 쓰는 자(값의 크기, 가는 데 드는 것, 있다고 믿는 것)는 `2-mind/tools.js`에 있다. 거기에 더할 것이 있으면 더하되 남의 것을 고치지 않는다.
-- 끝낸 칸의 결과는 그 칸을 낸 뜻에 모였다가 `next(m, aim, did)`로 온다. `did`의 줄마다 몸짓 `act`가 함께 있다. 뜻을 낼 때는 `{ acts, aim }`, 지금 못 하면 `{ aim, wait: 초 }`, 때가 되면 떠올릴 것이면 `mind: 초`.
+- 끝낸 칸의 결과는 그 칸을 낸 뜻에 모였다가 `next(m, aim, did)`로 온다. `did`의 줄마다 몸짓 `act`가 함께 있다. 뜻을 낼 때는 `{ acts, aim }`, 지금 못 하면 `{ aim, wait: 초 }`, 때가 되면 떠올릴 것이면 `mind: 초`. 다 했으면 `{}`, 할 길이 없으면 `null`이고 null은 「안 됐던 일」로 한동안 남는다.
+- 해 보고 안 된 것은 횟수로 세지 않는다. `2-mind/memory.js`가 `m.fails`에 무엇이(`grip` `lay` `force` `go` …) 어디서 안 됐는지 적고, 후보와 다음 차례가 `X.sour`로 그것을 뺀다. 남는 길이 없으면 `null`.
 - 사람에게 막혀 줄 서는 쉼에는 `queue: 1`을 적는다. 쉬는 길이로 알아보지 않는다.
 - 마음 `m`은 글로 적을 수 있는 값뿐이다. 새 칸은 `born`에서 놓는다. 참에서 오는 처음 값(성미, 사이, 솜씨, 아는 법)은 `3-run/first.js`가 `more: { … }`로 건넨다.
 - `m.self`(지금 제 몸) `m.t` `m.on`(처음 표의 몇째를 거기 있다고 믿나) `m.look`(그 지금 모습) `m.more`(다르게 본 것) `m.folk`(얼굴 → 마지막으로 본 모습) `m.fails`(안 됐던 데) `m.eats` `m.places` `m.nature` `m.doing`.
