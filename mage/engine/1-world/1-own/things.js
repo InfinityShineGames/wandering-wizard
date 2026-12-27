@@ -24,7 +24,7 @@ const same = (a, b) => {
 // 가는 중인 것이 t 초에 어디 있나. 지날 점들을 v m/s 로 간다. fall 이면 빠르기가 붙는다
 const along = (w, t) => {
   const s = Math.max(0, t - w.from);
-  /* 떨어지는 것은 빨라진다 */ let d = w.falls ? 4.9 * s * s : s * w.v;
+  /* 떨어지는 것은 빨라진다 */ let d = w.falls && !w.go ? 4.9 * s * s : s * w.v;
   const P = w.way;
   for (let i = 1; i < P.length; i++) {
     const a = P[i - 1],

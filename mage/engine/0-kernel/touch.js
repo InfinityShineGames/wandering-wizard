@@ -117,8 +117,6 @@ export const grounded = (b, y, tol = TOUCH) => {
   const g = y(b.c[0], b.c[2]);
   if (b.c[1] - b.e[1] > (g ?? -1e9) + b.e[0] + b.e[2] + 1) return null;
   const P = [],
-    n = Math.min(8, Math.max(1, Math.ceil((2 * b.h[1]) / EDGE))),
-    m = b.round ? 0 : 1,
     e = 0.25,
     [cx, , cz] = b.c,
     gx = ((y(cx + e, cz) ?? g ?? 0) - (y(cx - e, cz) ?? g ?? 0)) / (2 * e),
@@ -127,21 +125,38 @@ export const grounded = (b, y, tol = TOUCH) => {
     up = [-gx / l, 1 / l, -gz / l];
   let d = -1e9,
     low = null;
-  const ask = (p) => {
+  // 땅에 닿았으면 1
+  const ask = (p, under) => {
     const h = y(p[0], p[2]);
-    if (h === null) return;
+    if (h === null) return 0;
     if (h - p[1] > d) d = h - p[1];
-    if (p[1] <= h + tol) P.push(p);
     if (!low || p[1] < low[1]) low = p;
+    if (p[1] > h + tol || !under) return 0;
+    P.push(p);
+    return 1;
   };
-  /* 누운 둥근 막대는 땅을 마주 보는 줄로, 선 것은 밑면의 네 귀로 */ if (m || abs(b.v[1]) > 0.7) {
-    const r = m ? 1 : 0.7;
-    for (let k = 0; k <= n; k++) for (const i of [-1, 1]) for (const j of [-1, 1]) ask(add(add(add(b.c, b.u, i * r * b.h[0]), b.w, j * r * b.h[2]), b.v, b.h[1] * ((2 * k) / n - 1)));
-  } else for (let k = 0; k <= n; k++) ask(round(b, up, add(b.c, b.v, b.h[1] * ((2 * k) / n - 1))));
+  const steps = (h) => {
+    const n = Math.min(8, Math.max(1, Math.ceil((2 * h) / EDGE)));
+    return Array.from({ length: n - 1 }, (_, i) => (2 * (i + 1)) / n - 1);
+  };
+  /* 누운 둥근 막대는 땅을 마주 보는 줄로 */ if (b.round && abs(b.v[1]) <= 0.7) for (const k of [-1, ...steps(b.h[1]), 1]) ask(round(b, up, add(b.c, b.v, b.h[1] * k)), 1);
+  else {
+    const r = b.round ? 0.7 : 1,
+      R = [r * b.h[0], b.h[1], r * b.h[2]],
+      Y = [b.u[1], b.v[1], b.w[1]],
+      a = abs(Y[1]) >= abs(Y[0]) && abs(Y[1]) >= abs(Y[2]) ? 1 : abs(Y[0]) >= abs(Y[2]) ? 0 : 2,
+      lo = Y[a] > 0 ? -1 : 1,
+      flat = abs(Y[a]) > 0.8,
+      at = (I) => add(add(add(b.c, b.u, I[0] * R[0]), b.v, I[1] * R[1]), b.w, I[2] * R[2]);
+    /* 밑면의 점만 받친다. 묻힌 옆구리의 점은 받치는 점이 아니다. 모로 선 것은 어느 귀든 */ let n = 0;
+    for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) n += ask(at([i, j, k]), !flat || [i, j, k][a] === lo);
+    /* 네 귀가 다 닿지 않았으면 사이도 짚어 본다: 턱에 걸친 바위, 우묵한 데 놓인 널 */ if (!flat || n < 4) {
+      const X = [0, 1, 2].map((q) => (q === a && flat ? [lo] : [-1, ...steps(R[q]), 1]));
+      for (const i of X[0]) for (const j of X[1]) for (const k of X[2]) if (abs(i * j * k) < 0.999) ask(at([i, j, k]), 1);
+    }
+  }
   if (!P.length) return null;
-  /* 밑의 것만 받친다. 묻힌 옆구리의 점은 받치는 점이 아니다 */ const lo = Math.min(...P.map((p) => p[1])),
-    F = P.filter((p) => p[1] <= lo + (d > SUNK ? 0.02 : 1)),
-    S = [];
-  for (const p of F) if (!S.some((o) => abs(o[0] - p[0]) + abs(o[1] - p[1]) + abs(o[2] - p[2]) < 0.012)) S.push(p);
+  const S = [];
+  for (const p of P) if (!S.some((o) => abs(o[0] - p[0]) + abs(o[1] - p[1]) + abs(o[2] - p[2]) < 0.012)) S.push(p);
   return { d, P: S, low, n: up };
 };

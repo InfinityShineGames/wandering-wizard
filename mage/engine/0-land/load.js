@@ -35,11 +35,11 @@ const open = (g) => {
 const BODY = freeze({ mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] });
 // 허기 1점이 몇 kcal인가 · 물 1L가 목마름 몇 점인가(NOTES 「먹을 것의 양」)
 const UNIT = freeze({ kcal: 25, sip: 34 }),
-  /* 없어지고 생기는 까닭의 말 */ WHY = freeze({ body: '몸이 씀' }),
+  /* 없어지고 생기는 까닭의 말 */ WHY = freeze({ body: '몸이 씀', off: '땅 끝으로 떨어짐' }),
   /* 엔진이 묻는 쓰임 → 자료에 적힌 말 */ USES = freeze({ lie: '눕는다', sit: '앉는다', relieve: '똥오줌', wash: '씻는다', drink: '마신다', wear: '입는다', burn: '땐다', fire: '불을 담는다' });
 export const load = (name) => {
   if (!LANDS[name]) throw Error(`없는 땅: ${name}`);
   const [known, truth] = LANDS[name];
   /* 흐르는 것 1kg이 얼마나 자리를 차지하나는 보면 안다(m³) */ const kinds = Object.fromEntries(Object.entries(known.kinds).map(([k, K]) => [k, K.flows ? { ...K, vol: 1 / (truth.mats[K.mat].dens * (K.fill ?? 1)) } : K]));
-  return freeze({ known: { ...known, uses: USES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, unit: UNIT, why: WHY } });
+  return freeze({ known: { ...known, uses: USES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, unit: UNIT, why: WHY, ground: { ...truth.ground, mat: '흙' /* 땅을 이루는 재질 */ } } });
 };

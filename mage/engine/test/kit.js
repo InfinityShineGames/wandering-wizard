@@ -15,7 +15,7 @@ export const kinds = {
   물: { mat: '물', flows: 1 },
   사람: { mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] },
 };
-export const mats = { 나무: { dens: 560, sip: 0.35, hard: 3e7 }, 날것: { dens: 600, hard: 2e5 }, 물: { dens: 1000, hard: 200 }, 살: { dens: 1000, sip: 0.05, hard: 3e5 } };
+export const mats = { 나무: { dens: 560, sip: 0.35, hard: 3e7, limp: 0.6, hold: 34e6, stiff: 9e9, takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: [0.85, 1] } }, 날것: { dens: 600, hard: 2e5 }, 물: { dens: 1000, hard: 200 }, 살: { dens: 1000, sip: 0.05, hard: 3e5 }, 흙: { dens: 1600, hard: 1.4e6, limp: 0.2, earth: 1, hold: 6e5, sip: 0.25, takes: { deep: 0.05, th: [0, 0.01], pan: 0.02, lean: [0.4, 1] } } };
 export const land = (first = [], ground = {}, more = {}) => {
   const N = 32,
     C = 0.5,
@@ -23,7 +23,7 @@ export const land = (first = [], ground = {}, more = {}) => {
     P = 80;
   return {
     known: { kinds: { ...kinds, ...more.kinds }, body: '사람', uses: { lie: '눕는다', sit: '앉는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground } },
-    truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀' }, mats: { ...mats, ...more.mats }, kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] } },
+    truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀', off: '땅 끝으로 떨어짐' }, bare: { w: 0.5, th: 0.02, wd: 0.08, pan: 0.012, mat: '살' }, ground: { mat: '흙', grip: 6200, digs: 300000, damp: 0.4, soils: {} }, mats: { ...mats, ...more.mats }, kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] } },
   };
 };
 export const man = (key, p, x = {}) => ({ key, face: key, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, body: { hunger: 40, thirst: 40, tired: 20, sleepy: 8, gut: 0 }, at: { p, dir: x.dir ?? [0, 1], ...(x.at ?? {}) }, ...x });

@@ -1,18 +1,75 @@
-import { spin } from '../0-kernel/shape.js';
-// 떨어짐. 놓인 것 밑에 아무것도 없으면 내려가기 시작하고, 닿는 초에 그 면에 놓인다. 까닭은 묻지 않는다
-export const needs = { read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'from.borne', 'from.gap', 'from.base', 'from.tied'], submit: ['things.move', 'news.put'], on: ['things.place', 'joins', 'ground'] };
-export const make = (read, submit) => {
-  const { things, bodies, time, from } = read;
+// 떨어짐. 움직이기 시작한 것이 떨어지고 넘어지고 구르고 미끄러지다 멎는다. 까닭은 묻지 않는다: 밑이 없어졌는지 던져졌는지 맞았는지 모른다
+// 굳은 것은 초마다 굳은 몸의 계산을 한 번 돌린다. 그 초에 사람이 어디로 비켰는지를 알고 돌리므로, 비킨 사람은 맞지 않는다. 흐르는 것과 몸은 곧게 내려온다
+import { spin, moved as lay } from '../0-kernel/shape.js';
+import { flow, placeOf } from '../0-kernel/tumble.js';
+import { plunge, share } from '../0-kernel/harm.js';
+export const needs = {
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'bodies.of', 'time.now', 'ground.y', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.hard', 'from.currents'],
+  submit: ['things.move', 'things.lose', 'news.put', 'blows.put'],
+  on: ['things.place', 'joins', 'ground'],
+};
+// 땅 끝 아래로 이만큼 내려가면 세계에서 떠난 것이다(m). 잠정
+const GONE = 25,
+  /* 이보다 덜 움직였고 덜 돌았으면 그 자리에 도로 앉은 것이다(m) */ SAME = 0.004;
+export const make = (read, submit, truth, known) => {
+  const { things, bodies, time, ground, from } = read;
+  const flows = (k) => !!known.kinds[things.of(k).kind].flows;
+  // 흐르는 것과 몸: 밑에 닿을 데까지 곧게
   const drop = (o, t) => {
     const w = things.at(o.k, t),
       p = w.p,
-      /* 모양의 어디든 먼저 닿는 데까지 */ h = from.gap(o.k, things.boxes(o.k, t));
-    if (h === null || h < 0.03) return;
-    const sec = Math.sqrt((2 * h) / 9.8);
-    submit([['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - h, p[2]]], from: t, v: h / sec, end: t + Math.max(1, Math.ceil(sec)), q: w.q, falls: 1 }]], o.k);
+      /* 모양의 어디든 먼저 닿는 데까지 */ h = from.gap(o.k, things.boxes(o.k, t)),
+      far = h ?? GONE;
+    if (far < 0.03) return;
+    const sec = Math.sqrt((2 * far) / 9.8);
+    submit([['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - far, p[2]]], from: t, v: far / sec, end: t + Math.max(1, Math.ceil(sec)), q: w.q, falls: 1 }]], o.k);
   };
+  const noise = (k, p, kg, h) => ['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: things.of(k).n, fell: Math.max(0, h) }, loud: Math.min(1, 0.05 * kg * Math.max(0, h)) }];
+  // 움직이는 것들의 한 초
+  const step = (ks, t) => {
+    const at = (k) => things.of(k).at.go,
+      N = from.scene(ks, t - 1, { go: at, walked: 1 });
+    for (const b of N.B) {
+      const F = at(b.k).wind ? from.currents(b.k) : [];
+      if (F.length) b.f = F.reduce((s, [, f]) => [s[0] + f[0], s[1] + f[1], s[2] + f[2]], [0, 0, 0]);
+    }
+    const was = N.B.map((b) => [...b.p]),
+      kin = N.B.map((b) => b.m),
+      r = flow({ ...N, sec: 1 });
+    /* 부딪힌 것마다 받은 세기. 때린 것과 맞은 것이 함께 받는다 */ const hit = N.B.map(() => 0);
+    for (const h of r.hits) {
+      const me = ks[h.i],
+        to = h.g ? 0 : h.s !== undefined ? N.S[h.s].k : ks[h.b],
+        P = (2 * h.J) / Math.max(0.3, h.v),
+        like = (k) => (k ? things.of(k).kind : undefined);
+      hit[h.i] += h.J;
+      submit([['blows.put', { on: me, p: h.p, dir: h.n, J: h.J, P, hard: from.hard(to), with: like(to), fell: 1 }], ...(to ? [['blows.put', { on: to, p: h.p, dir: h.n.map((v) => -v), J: h.J, P, hard: from.hard(me), with: like(me), ...(h.b !== undefined ? { fell: 1 } : {}) }]] : [])], me);
+    }
+    N.B.forEach((b, i) => {
+      const k = ks[i],
+        o = things.of(k),
+        w = placeOf(b),
+        p0 = things.at(k, t).p,
+        fell = was[i][1] - b.p[1];
+      if (w.p[1] < (ground.y(w.p[0], w.p[2]) ?? 0) - GONE || Math.max(Math.abs(w.p[0]), Math.abs(w.p[2])) > ground.half) return void submit([['things.lose', k, o.n, o.at, truth.why.off]], k);
+      const q = w.q.map((v) => Math.round(v * 1e6) / 1e6),
+        ops = [];
+      if (r.quiet) {
+        /* 처음부터 거의 안 움직였으면 있던 데다 */ const d = Math.abs(w.p[0] - p0[0]) + Math.abs(w.p[2] - p0[2]);
+        let p = d < SAME * 2 && Math.abs(q[1] - things.at(k, t).q[1]) + Math.abs(q[0] - things.at(k, t).q[0]) + Math.abs(q[2] - things.at(k, t).q[2]) < 0.004 ? [p0[0], w.p[1], p0[2]] : w.p.map((v) => Math.round(v * 1e5) / 1e5);
+        const Q = p[0] === p0[0] && p[2] === p0[2] ? things.at(k, t).q : q;
+        /* 공으로 굴린 것을 제 모양으로 앉힌다: 닿는 데까지 내리거나 묻힌 만큼 올린다 */ const h = from.gap(k, things.form(k).boxes.map((x) => lay(x, p, Q)), 0.06);
+        if (h !== null && Math.abs(h) < 0.06) p = [p[0], p[1] - h, p[2]];
+        ops.push(['things.move', k, o.n, o.at, from.seat(k, p, Q)]);
+      } else ops.push(['things.move', k, o.n, o.at, { way: [p0, w.p], from: t - 1, v: dist(p0, w.p), end: t + 1, q, falls: 1, go: { v: b.v.map(tidy), w: b.w.map(tidy), ...(at(k).wind ? { wind: 1 } : {}), ...(at(k).root && !b.done ? { sunk: 1, root: at(k).root } : {}) } }]);
+      if (hit[i] > 0.02 || (r.quiet && fell > 0.02)) ops.push(noise(k, w.p, kin[i], Math.max(fell, hit[i] / (kin[i] * 9.8))));
+      submit(ops, k);
+    });
+  };
+  const tidy = (v) => Math.round(v * 1e6) / 1e6,
+    dist = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
   return {
-    // moved: [{ k, from 떠난 자리 }]
+    // moved: [{ k, from 떠난 자리 }]. 굳은 것이 버티는지는 받침의 법칙(strain)이 센다
     run: (moved) => {
       const t = time.now(),
         S = new Set(),
@@ -30,24 +87,35 @@ export const make = (read, submit) => {
       }
       for (const k of [...S].sort((a, b) => a - b)) {
         const o = things.of(k);
-        /* 매인 것이 버티는지는 이어짐의 법칙이 센다 */ if (from.tied(k) || o.at.hung !== undefined || o.at.twig !== undefined) continue;
+        if (!(flows(k) || bodies.of(k)) || from.tied(k) || o.at.hung !== undefined || o.at.twig !== undefined) continue;
         /* 몸도 같다: 발밑이 없어지면 떨어진다 */ if (!from.borne(k)) drop(o, t);
       }
     },
-    // 떨어지던 것이 닿는 초
+    // 떨어지던 것의 한 초가 찼다
     land: (k) => {
       const o = things.of(k),
         t = time.now(),
         w = o.at.way,
         p = w.at(-1),
         kg = things.kg(k);
-      submit(
-        [
-          ['things.move', k, o.n, o.at, things.seat(from.base(k, p, o.at.q), p, o.at.q, t)],
-          ['news.put', { t, kind: 'event', p, what: { like: o.kind, n: o.n, fell: w[0][1] - p[1] }, loud: Math.min(1, 0.05 * kg * (w[0][1] - p[1])) }],
-        ],
-        k,
-      );
+      if (o.at.go) {
+        /* 함께 움직이는 것은 함께 푼다. 처음 불릴 때 모두 */ const L = things.ways().filter((i) => things.of(i).at.go && things.of(i).at.end <= t);
+        for (const ks of from.flocks(L, t)) step(ks, t);
+        return;
+      }
+      if (from.gap(k, things.boxes(k, t), 0.05) === null && w[0][1] - p[1] >= GONE - 0.01) return void submit([['things.lose', k, o.n, o.at, truth.why.off]], k);
+      const h = w[0][1] - p[1],
+        b = bodies.of(k),
+        base = from.base(k, p, o.at.q),
+        ops = [
+          ['things.move', k, o.n, o.at, things.seat(base, p, o.at.q, t)],
+          ['news.put', { t, kind: 'event', p, what: { like: o.kind, n: o.n, fell: h }, loud: Math.min(1, 0.05 * kg * h) }],
+        ];
+      /* 떨어진 몸은 부위마다 제 무게만큼 받는다 */ if (b && h > 0.3) {
+        const E = plunge(kg, h, things.pose(k), b.alive && !b.asleep, share(from.hard(k), from.hard(base)));
+        for (const part in E) if (E[part] > 1) ops.push(['blows.put', { on: k, p, dir: [0, 1, 0], J: E[part], P: 0, hard: Infinity, part, fell: 1 }]);
+      }
+      submit(ops, k);
     },
   };
 };

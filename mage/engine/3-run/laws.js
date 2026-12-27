@@ -12,6 +12,8 @@ import * as slack from '../2-law/slack.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
 // 힘과 이어짐:
+import * as strain from '../2-law/strain.js';
+import * as harm from '../2-law/harm.js';
 // 물과 불:
 // 만들기와 자람:
 // 병과 짐승:
@@ -36,6 +38,7 @@ export const SLOW = [
   // 하늘:
   // 땅의 물:
   // 바람과 받침:
+  ['strain', strain],
   // 불:
   // 익고 탐:
   // 썩음:
@@ -49,6 +52,8 @@ export const REACT = [
   ['fall', fall],
   // 말과 사이:
   // 힘과 이어짐:
+  ['strain', strain],
+  ['harm', harm],
   // 물과 불:
   // 만들기와 자람:
   // 병과 짐승:

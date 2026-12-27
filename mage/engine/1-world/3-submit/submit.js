@@ -29,6 +29,8 @@ export const make = (own, { strict = true } = {}) => {
     const k = number(t, by, n);
     /* 저장하고 이은 초에 이미 있는 번호면 그다음 것 */ return NUM.some((f) => f(k)) ? fresh(by) : k;
   };
+  const refs = (j) => !!j?.by && [j.a, j.b, j.by.k].some((v) => v?.of !== undefined),
+    real = (v, made) => (v?.of !== undefined ? made[v.of] : v);
   const split = (s) => {
     const i = s.indexOf('.');
     return [s.slice(0, i), s.slice(i + 1)];
@@ -59,7 +61,7 @@ export const make = (own, { strict = true } = {}) => {
         s = SUM[f],
         b = s ? a.map((v, i) => (i === s[1] ? sums.get(id(f, a)) : v)) : a;
       if (!own[m]?.do[g]) throw new Error('없는 함수 ' + f);
-      if (a[0]?.of !== undefined) continue;
+      if (a[0]?.of !== undefined || refs(a[0])) continue;
       if (ask && !ask(...b)) return refuse(f, a);
       /* 이어진 채로 없어질 수 없다. 같은 제출에서 먼저 푼다 */ if (f === 'things.lose' && a[1] >= own.things.read.of(a[0]).n - 1e-9 && own.joins.read.of(a[0]).some((j) => !once.has('joins.untie' + j.i))) return refuse(f, a);
     }
@@ -74,6 +76,7 @@ export const make = (own, { strict = true } = {}) => {
     ops.forEach(([f, ...a], i) => {
       const [m, g] = split(f);
       if (a[0]?.of !== undefined) a[0] = made[a[0].of];
+      /* 이어짐은 양쪽과 끈이 모두 앞줄의 것일 수 있다 */ if (refs(a[0])) a[0] = { ...a[0], a: real(a[0].a, made), b: real(a[0].b, made), by: { ...a[0].by, ...(a[0].by.k !== undefined ? { k: real(a[0].by.k, made) } : {}) } };
       if (f === 'things.move') {
         made[i] = own.things.do.move(a[0], a[1], a[2], a[3], fresh(by), tied);
         MOVES.push({ k: a[0], from: a[2] });
@@ -168,7 +171,7 @@ export const make = (own, { strict = true } = {}) => {
   };
   const isHand = ([f]) => f === 'things.grip' || f === 'things.let';
   // 낸 때의 세계에서 될 일인가. 모으는 동안에도 법칙의 잘못은 바로 드러나게 한다
-  const fine = (ops) => ops.every(([f, ...a]) => a[0]?.of !== undefined || (([m, g]) => !own[m]?.can[g] || own[m].can[g](...a))(split(f)));
+  const fine = (ops) => ops.every(([f, ...a]) => a[0]?.of !== undefined || refs(a[0]) || (([m, g]) => !own[m]?.can[g] || own[m].can[g](...a))(split(f)));
   const submit = (ops, by = 0, why) => {
     const h = ops.filter(isHand),
       o = ops.filter((x) => !isHand(x));

@@ -63,11 +63,11 @@ const solve = (K, N, f) => {
 //   'lean' 닿았다. n b 가 a 를 미는 쪽, mu 문질림, part 한 자리를 나눠 이루는 점의 수, roll 둥근 것
 //   'tie'  이었다. cap 버티는 힘(N), r 이은 데의 반 너비(m)
 //   'root' 땅에 박혔다. cap { up, down, turn } 뽑히는 힘 · 꺼지는 힘(N) · 넘어가는 힘(N·m), r 깊이(m)
-// 돌려주는 것 { f 붙든 데마다 a 가 받는 힘, m 비트는 힘, r 걸린 힘 ÷ 버티는 힘, off 떨어졌거나 미끄러지나, moves 조각마다 가만히 못 있나, u 움직이려는 쪽 }
+// 돌려주는 것 { f 붙든 데마다 a 가 받는 힘, m 비트는 힘, r 걸린 힘 ÷ 버티는 힘, off 떨어졌거나 미끄러지나, moves 조각마다 가만히 못 있나, lean 기울려는 쪽 }
 export const balance = (P, L) => {
   const N = P.length * 6,
     S = L.map((l) => ({ open: 0, slide: null, rolls: null, t: l.n ? sides(l.n) : null })),
-    out = { f: L.map(() => [0, 0, 0]), m: L.map(() => [0, 0, 0]), r: L.map(() => 0), off: L.map(() => 0), moves: P.map(() => 0), u: P.map(() => null) };
+    out = { f: L.map(() => [0, 0, 0]), m: L.map(() => [0, 0, 0]), r: L.map(() => 0), off: L.map(() => 0), moves: P.map(() => 0), lean: P.map(() => [0, 0, 0]) };
   if (!N) return out;
   const load = new Float64Array(N);
   let all = 0;
@@ -216,6 +216,7 @@ export const balance = (P, L) => {
         }
       }
     });
+    out.turns = n + 1;
     if (!change) break;
   }
   const far = LOOSE * all;
@@ -224,8 +225,8 @@ export const balance = (P, L) => {
     for (let k = 0; k < 6; k++) m = Math.max(m, abs(x[i * 6 + k]));
     if (m > far && !o.fix) {
       out.moves[i] = 1;
-      out.u[i] = [0, 1, 2, 3, 4, 5].map((k) => x[i * 6 + k] / m);
     }
+    out.lean[i] = [x[i * 6 + 3], x[i * 6 + 4], x[i * 6 + 5]];
   });
   L.forEach((l, i) => {
     const s = S[i],

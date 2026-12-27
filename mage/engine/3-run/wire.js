@@ -21,6 +21,10 @@ import { make as seeOf } from '../1-world/2-from/see.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
 // 힘과 이어짐:
+import { make as holdOf } from '../1-world/2-from/hold.js';
+import { make as motionOf } from '../1-world/2-from/motion.js';
+import { make as currentsOf } from '../1-world/2-from/currents.js';
+import { make as blows } from '../1-world/1-own/blows.js';
 // 물과 불:
 // 만들기와 자람:
 // 병과 짐승:
@@ -33,7 +37,8 @@ const pick = (from, names, who) => {
   }
   return o;
 };
-const DARK = Object.freeze([]);
+const DARK = Object.freeze([]),
+  STILL = Object.freeze([0, 0]);
 export const wire = (land, { seed, strict }) => {
   const own = {
       time: time({ seed }),
@@ -47,6 +52,7 @@ export const wire = (land, { seed, strict }) => {
       // 묶음마다 제 자리에 한 줄씩 더한다
       // 말과 사이:
       // 힘과 이어짐:
+      blows: blows(),
       // 물과 불:
       // 만들기와 자람:
       // 병과 짐승:
@@ -66,6 +72,10 @@ export const wire = (land, { seed, strict }) => {
     others = (who, on) => own.bodies.read.all().filter((b) => b.k !== who && b.hands?.on === on).length,
     tied = (k) => own.joins.read.of(k).length > 0,
     clear = (a, b) => !between(S.blocks(), a, b),
+    hold = holdOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
+    motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold }),
+    /* 물 묶음이 땅에 흐르는 빠르기를 달면 그것을 쓴다 */ stream = own.ground.read.flow ?? (() => STILL),
+    currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream, kinds: known.kinds }), { wet: !!own.ground.read.flow }),
     // 여러 소유자에서 나오는 값
     from = {
       up,
@@ -89,6 +99,19 @@ export const wire = (land, { seed, strict }) => {
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
       // 힘과 이어짐:
+      touches: hold.touches,
+      group: hold.group,
+      frame: hold.frame,
+      inner: hold.inner,
+      spot: hold.spot,
+      cap: hold.cap,
+      tieOf: hold.tieOf,
+      seat: hold.seat,
+      lift: hold.lift,
+      scene: motion.scene,
+      flocks: motion.flocks,
+      hard: motion.hard,
+      currents,
       // 물과 불:
       // 만들기와 자람:
       // 병과 짐승:

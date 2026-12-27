@@ -2,7 +2,8 @@
 const freeze = (o) => Object.freeze({ ...o, pa: Object.freeze([...o.pa]), pb: Object.freeze([...o.pb]), by: Object.freeze({ ...o.by }) });
 export const make = () => {
   const M = new Map(),
-    OF = new Map();
+    OF = new Map(),
+    WAS = new Map() /* 방금 푼 것. 무엇이 풀렸는지 그 초에 묻는 법칙이 본다. 저장하지 않는다 */;
   let R = 0;
   const link = (j, on) => {
     for (const k of [j.a, j.b]) {
@@ -16,6 +17,7 @@ export const make = () => {
       of: (k) => [...(OF.get(k) ?? [])].sort((a, b) => a - b).map((i) => M.get(i)),
       all: () => [...M.values()],
       get: (i) => M.get(i) ?? null,
+      was: (i) => WAS.get(i) ?? null,
     },
     /* 새 번호를 받는 것 */ fresh: ['tie'],
     can: { tie: (j) => j.a > 0 && j.a !== j.b, untie: (i) => M.has(i), turn: (i) => M.has(i) },
@@ -28,6 +30,8 @@ export const make = () => {
       },
       untie: (i) => {
         link(M.get(i), 0);
+        if (WAS.size > 256) WAS.clear();
+        WAS.set(i, M.get(i));
         M.delete(i);
         R++;
       },
