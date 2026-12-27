@@ -129,7 +129,61 @@ export const balance = (P, L) => {
       const at = (i) => (i < 0 ? [0, 0, 0] : [x[i * 6 + 3], x[i * 6 + 4], x[i * 6 + 5]]);
       return sub(at(l.a), at(l.b));
     };
-  const stiff = (l) => (l.kind === 'lean' ? FIRM / (l.part ?? 1) : 1);
+  const stiff = (l) => (l.kind === 'lean' ? FIRM / (l.part ?? 1) : 1),
+    square = (v) => dot(v, v);
+  // 지금 붙들린 것들이 d 만큼 가는 데 드는 일의 두 배
+  const work = (d) => {
+    const was = x;
+    x = d;
+    let n = 0;
+    for (let i = 0; i < N; i++) n += (FAINT + (P[Math.floor(i / 6)].fix ? 1e6 : 0)) * d[i] * d[i];
+    L.forEach((l, i) => {
+      const s = S[i];
+      if (l.kind !== 'lean') return void (n += square(gap(l)) + s.w * square(twist(l)));
+      if (s.open) return;
+      const g = gap(l),
+        a = dot(g, l.n);
+      n += stiff(l) * a * a;
+      for (const e of s.t) n += s.k * dot(g, e) * dot(g, e);
+      if (l.roll && !s.rolls) for (const e of s.t) n += 0.02 * dot(twist(l), e) * dot(twist(l), e);
+    });
+    x = was;
+    return n;
+  };
+  // 푼 데까지 다 가지 않고, 가는 동안 닿거나 떨어지는 데까지 쳐서 가장 편한 만큼만 간다. 다 가면 닿은 데를 한꺼번에 놓쳐, 눌린 채 떠 있는 줄 안다
+  const step = (from, to) => {
+    const d = to.map((v, i) => v - from[i]),
+      all = work(d),
+      side = (at) => {
+        const was = x;
+        x = at;
+        const n = L.map((l) => (l.kind === 'lean' ? dot(gap(l), l.n) : 0));
+        x = was;
+        return n;
+      },
+      g0 = side(from),
+      g1 = side(to),
+      /* 이만큼 갔을 때 더 가려는 힘. 0보다 작으면 더 간다 */ still = (a) => {
+        let n = (a - 1) * all;
+        L.forEach((l, i) => {
+          if (l.kind !== 'lean') return;
+          const e = g1[i] - g0[i],
+            g = g0[i] + a * e;
+          n += stiff(l) * (Math.min(0, g) - (S[i].open ? 0 : g)) * e;
+        });
+        return n;
+      };
+    if (still(1) <= 1e-9 * all) return [to, 1];
+    let a = 0,
+      b = 1;
+    for (let n = 0; n < 40; n++) {
+      const m = (a + b) / 2;
+      if (still(m) < 0) a = m;
+      else b = m;
+    }
+    return [from.map((v, i) => v + a * d[i]), a];
+  };
+  let cur = new Float64Array(N);
   for (let n = 0; n < TURNS; n++) {
     const K = new Float64Array(N * N),
       f = Float64Array.from(load);
@@ -153,8 +207,9 @@ export const balance = (P, L) => {
       for (const d of X3) hold(K, l, d, 1);
       /* 이은 데도 너비가 있어 비트는 힘을 버틴다 */ for (const d of X3) hold(K, l, d, s.w, 1);
     });
-    x = solve(K, N, f);
-    let change = 0;
+    const [to, part] = step(cur, solve(K, N, f));
+    x = cur = to;
+    let change = part < 1 ? 1 : 0;
     L.forEach((l, i) => {
       const s = S[i];
       /* 매듭은 버티는 만큼보다 세게 비틀면 풀리지 않고 돌아간다: 강가에 묶어 둔 통나무가 물을 따라 돈다 */ if (l.kind === 'tie') {
@@ -167,19 +222,16 @@ export const balance = (P, L) => {
       if (l.kind !== 'lean') return;
       const g = gap(l),
         N1 = -stiff(l) * dot(g, l.n);
-      if (s.open) {
-        /* 뗀 데가 도로 눌리면 다시 닿은 것이다 */ if (n < 12 && N1 > 1e-7 * all) {
-          s.open = 0;
-          s.k = rub0(l);
-          s.rolls = null;
-          change = 1;
-        }
+      if (N1 < -1e-9 * all) {
+        if (!s.open) change = 1;
+        s.open = 1;
         return;
       }
-      if (N1 < -1e-9 * all) {
-        s.open = 1;
+      /* 뗀 데가 도로 눌리면 다시 닿은 것이다 */ if (s.open) {
+        if (N1 < 1e-9 * all) return;
+        s.open = 0;
+        s.rolls = null;
         change = 1;
-        return;
       }
       /* 누르는 힘이 버티는 만큼보다 세게 당기면 그만큼 물러져 미끄러진다. 용수철이라 문지르는 힘은 늘 가는 쪽을 거스른다 */ const most = l.mu * Math.max(0, N1),
         c = dot(g, l.n),

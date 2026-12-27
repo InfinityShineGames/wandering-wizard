@@ -16,6 +16,7 @@ const BREEZE = 4,
   /* 지고 있는 무게를 몇으로 나눈 눈금인가. 잠정 */ STEP = 10,
   /* 때린 것의 세기로 얻은 빠르기가 이보다 느리면 문질림에 멎는다(m/s) */ NUDGE = 0.12,
   /* 맞은 데가 눌리는 뻣뻣함(N/m). 휘는 뻣뻣함을 모르는 것도 이만큼은 물러난다. 잠정 */ FIRM = 2e5,
+  /* 외워 두는 답의 수. 넘치면 모두 잊고 다시 센다 */ KEEP = 400,
   /* 밟은 무게를 따라 내려가는 가장 많은 수. 잠정 */ DEEP = 12,
   /* 이만큼 단단히 감긴 끈은 미끄러지지 않고 끊어진다. 잠정 */ TIGHT = 0.8;
 export const make = (read, submit, truth, known) => {
@@ -25,6 +26,23 @@ export const make = (read, submit, truth, known) => {
     return !!o && things.still(k) && (!known.kinds[o.kind].flows || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
   };
   const matOf = (k, i = 0) => truth.mats[things.form(k).parts[i]?.mat ?? known.kinds[things.of(k).kind].mat];
+  // 같은 놓임에는 같은 답이다. 무리의 자리 · 쪽 · 무게 · 닿은 데 · 걸린 힘 · 타고 젖고 파인 만큼이 끝자리까지 같으면 앞의 답을 쓰고, 하나라도 다르면 다시 센다. 저장하지 않는다
+  const once = (memo) => (sort, sig, make) => {
+    const o = memo.get(sort);
+    if (o && o.sig === sig) return o.v;
+    if (memo.size >= KEEP) memo.clear();
+    const v = make();
+    memo.set(sort, { sig, v });
+    return v;
+  };
+  const answer = once(new Map()),
+    flowed = once(new Map());
+  // 하중과, 조각마다 휘는 만큼
+  const reckon = (F) =>
+    answer(F.K.join(), JSON.stringify([F.P, F.L, F.K.map((k) => ((o) => [things.at(k, time.now()).q, o.s.burnt, o.s.wet, o.s.work, o.shape ? things.form(k).boxes.length : 0])(things.of(k)))]), () => {
+      const r = balance(F.P, F.L);
+      return { r, bend: F.K.map((k, i) => (r.moves[i] || things.form(k).parts.length > 1 || things.form(k).flows || bodies.of(k) ? null : from.bent(k, from.loads(k, F, r)))) };
+    });
   // 한 무리를 센다. push [[번호, 점, 힘], …]
   const weigh = (seeds, push = [], up) => {
     const { ks, T } = from.group(seeds, new Map(), up);
@@ -34,14 +52,14 @@ export const make = (read, submit, truth, known) => {
       R = { ks, untie: [], up: new Map(), snap: new Map(), loose: [], worst: 0 },
       gone = new Set(),
       less = new Set();
-    let F, r;
+    let F, r, bend;
     for (let n = 0; n < 40; n++) {
       F = from.frame(
         ks.filter((k) => !less.has(k)),
         { T, gone, less, push },
       );
       if (!F.K.length) break;
-      r = balance(F.P, F.L);
+      ({ r, bend } = reckon(F));
       const bad = [];
       F.L.forEach((l, i) => {
         if (l.kind === 'tie' && r.r[i] > 1) bad.push({ r: r.r[i], tie: l.i });
@@ -49,8 +67,7 @@ export const make = (read, submit, truth, known) => {
         if (l.kind !== 'lean') R.worst = Math.max(R.worst, r.r[i]);
       });
       F.K.forEach((k, i) => {
-        /* 가만히 있을 수 없는 것은 버티지 않고 움직인다. 그 힘은 뜻이 없다 */ if (r.moves[i] || things.form(k).parts.length > 1 || things.form(k).flows || bodies.of(k)) return;
-        const b = from.bent(k, from.loads(k, F, r));
+        /* 가만히 있을 수 없는 것은 버티지 않고 움직인다. 그 힘은 뜻이 없다 */ const b = bend[i];
         if (b) R.worst = Math.max(R.worst, b.r);
         if (b && b.r > 1) bad.push({ r: b.r, snap: k, s: b.s });
       });
@@ -327,8 +344,9 @@ export const make = (read, submit, truth, known) => {
     let wet = 0,
       lost = 0;
     for (const k of g.ks) {
-      wet += Math.max(0, Math.floor(10 * (things.kg(k) / Math.max(1e-6, things.dry(k)) - 1) + 1e-6));
-      lost += Math.floor(10 * (things.of(k).s.burnt ?? 0));
+      const o = things.of(k);
+      if (o.s.wet > 0) wet += Math.max(0, Math.floor(10 * (things.kg(k) / Math.max(1e-6, things.dry(k)) - 1) + 1e-6));
+      lost += Math.floor(10 * (o.s.burnt ?? 0));
       for (const c of things.kept(k)) if (c.at.hung === k) lost += Math.floor(10 * (c.s.burnt ?? 0));
     }
     return [wet, lost];
