@@ -1660,7 +1660,7 @@ export class World {
     me.food = null;
     me.wait = null;
     me.key = null;
-    me.grip = null;
+    me.clasp = null;
     if (!me.sleep && !me.down) me.pose = null;
   }
   // ---- 계획의 한 걸음
@@ -1725,7 +1725,8 @@ export class World {
       }
       if (s.run && me.plan[0]?.a === '잇기') return this.act(me);
       if (s.a === '자세' && me.plan[0]?.a === '쉬기') return this.act(me); /* 자세를 잡으면 곧 쉬는 것이다 */
-      if (s.a === '잇기' && me.grip && me.plan[0]?.a === '끊기' && me.plan[0].x === s.x) return this.act(me); /* 안았다 놓는 것은 한 분 안의 일이다 */
+      if (s.a === '잇기' && me.clasp && me.plan[0]?.a === '끊기' && me.plan[0].x === s.x)
+        return this.act(me); /* 안았다 놓는 것은 한 분 안의 일이다 */
     } else if (r === false && s.opt) me.plan.shift();
     else if (r === false) {
       M.vain(me, s, this.t);
@@ -1874,7 +1875,7 @@ export class World {
     me.leave = me.at;
     me.at = null;
     me.pose = null;
-    me.grip = null; /* 걸어가면 붙들고 있던 것을 놓친다 */
+    me.clasp = null; /* 걸어가면 붙들고 있던 것을 놓친다 */
     me.inbed = false;
   }
   taken(me, x, z) {

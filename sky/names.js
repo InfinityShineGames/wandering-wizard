@@ -1,6 +1,6 @@
 // 일어난 일을 읽어 이름을 붙이는 잣대. 엔진이 적는 것은 잇고 끊고 삼킨 것뿐이고, 그것을 먹기 · 건네기 · 훔치기 · 업기라고 부르는 것은 읽는 쪽이다
 // 화면(labels · ui · voice)과 장면 세기(book · lands/*_book)와 시험만 부른다. 엔진 파일이 부르면 tests/hands.test.js 가 떨어진다
-import { HOMES, SPOTS } from './land.js';
+import { HOMES, SPOTS, STUFF as X } from './land.js';
 import { named } from './said.js';
 export const id = (r) => +String(r).slice(1),
   isP = (r) => /^p\d/.test(r ?? ''),
@@ -16,7 +16,7 @@ export const picks = (e) => join(e, '쥠') && !isP(e.x), // 자리나 남의 손
   gives = (e) => hands(e) || feeds(e),
   eats = (e) => e.a === '삼키기',
   washes = (e) => part(e) && isB(e.to),
-  dresses = (e) => join(e, '두름') && !isP(e.x);
+  dresses = (e) => join(e, '두름') && !!(X[e.x]?.wear || X[e.x]?.dress) && !e.on; // 끈을 무엇에 두르는 것은 입는 것이 아니다
 // 사람
 export const hugs = (e) => join(e, '두름') && isP(e.x),
   carries = (e) => join(e, '얹음') && isP(e.x),

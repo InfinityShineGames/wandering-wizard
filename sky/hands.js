@@ -86,7 +86,7 @@ export const Hands = {
         n: 1,
         from: r.ref,
         near: () => stands(r.end[0], r.end[2]) && this.toward(me, [r.end], around(r.end, r.ref), '줄', s),
-        take: () => !!(me.grip = r.k),
+        take: () => !!(me.clasp = r.k),
       };
     return X[s.x] ? this.thing4(me, s, H) : null;
   },
@@ -101,7 +101,7 @@ export const Hands = {
       out: () => (H.back ? this.frees(me, s, q) : 0),
       near: () => this.nigh(me, q, s),
       take: () => {
-        if (!H.back) return !!(me.grip = s.x);
+        if (!H.back) return !!(me.clasp = s.x);
         q.carried = me.id;
         me.bear = q.id;
         q.inbed = false;
@@ -296,7 +296,7 @@ export const Hands = {
     if (!s.to) return this.drops(me, x, n);
     if (me.at !== s.to) return false;
     if (s.pan) return this.catches(me, s);
-    if (s.b) return this.sets(me, s, n);
+    if (s.b) return this.benches(me, s, n);
     const g = this.grasp(me, s.to, x, s, true);
     if (g !== true) return g;
     const L = worn ? [me.cladLot ?? { n: 1, made: [] }] : this.take(own, x, n);
@@ -336,8 +336,8 @@ export const Hands = {
     if (!q) return false;
     const e = { w: me.id, a: '끊기', x: s.x, n: 1, to: s.to ?? me.at ?? null };
     if (me.bear !== q.id) {
-      if (me.grip === s.x) {
-        me.grip = null;
+      if (me.clasp === s.x) {
+        me.clasp = null;
         this.emit(e);
       }
       return true;
@@ -494,7 +494,7 @@ export const Hands = {
     return true;
   },
   // 일하는 자리에 놓는다. 누구 손이 놓았는지가 물건에 남는다
-  sets(me, s, n) {
+  benches(me, s, n) {
     const h = this.heap(me, s.b);
     if (!h) return false;
     h.last = this.t;
@@ -792,7 +792,7 @@ export const Hands = {
   // 쥔 줄을 당긴다. 힘은 줄을 타고 끝에 매인 것에 간다. 버티는 힘을 넘으면 그것이 끌려오거나 흔들리고, 흔들린 만큼 제 재질대로 소리가 난다
   pulls(me, s) {
     const r = this.roped(s.on);
-    if (!r || me.grip !== r.k) return false;
+    if (!r || me.clasp !== r.k) return false;
     const size = cl(s.size ?? 0.5, 0, 1),
       F = (PULL * size * M.strong(me)) / 12,
       T = this.end4(r);
@@ -891,7 +891,7 @@ export const Hands = {
           to: q ? { who: q.id } : m ? { post: +o.slice(2) } : { lot: (lot.k ??= ++this.uid) },
         };
         (this.ropes ??= []).push(r);
-        me.grip = r.k;
+        me.clasp = r.k;
         return true;
       },
     };
@@ -899,7 +899,7 @@ export const Hands = {
   // 줄을 놓는다. how 가 매듭이면 풀어서 손에 거둔다
   unrope(me, s) {
     const r = this.roped(s.x);
-    if (me.grip === r.k) me.grip = null;
+    if (me.clasp === r.k) me.clasp = null;
     if (HOW[s.how]?.knot) {
       if (!r.l) return false;
       this.ropes = this.ropes.filter((q) => q !== r);

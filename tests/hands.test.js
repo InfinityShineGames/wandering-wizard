@@ -108,7 +108,7 @@ const line = (what, size = 1, age = 35) => {
   const k = W.ropes.at(-1).k;
   ok.equal(ends(W, 'p1', cord), 0, '줄은 매인 채 손을 떠났다');
   /* 물러서서 당긴다 */ q.x = EMPTY[0] - 1.6;
-  q.grip = k;
+  q.clasp = k;
   W.p[2].mem.heard = null;
   W.do_push(q, shove(k, size));
   const o =
@@ -372,10 +372,10 @@ test('안아 주면 둘 다 덜 외롭고, 손을 풀면 이어진 것이 끊긴
   p.g.외로움 = q.g.외로움 = 50;
   W.set(q, { why: '시킴', s: [don('p3'), loose('p3', 1)] });
   ok.equal(W.do_join(q, q.plan.shift()), true);
-  ok.equal(q.grip, 'p3');
+  ok.equal(q.clasp, 'p3');
   ok.ok(p.g.외로움 < 25 && q.g.외로움 < 40);
   W.act(q);
-  ok.equal(q.grip, null);
+  ok.equal(q.clasp, null);
 });
 test('잡힌 아이가 되쫓으면 잡은 아이는 달아난다. 제자리에서 번갈아 잡기만 하지 않는다', () => {
   const [i, j] = LAND.PEOPLE.map((p, i) => (p && p.age < 12 && p.age > 5 ? i : 0)).filter(Boolean),
@@ -395,7 +395,7 @@ test('잡힌 아이가 되쫓으면 잡은 아이는 달아난다. 제자리에�
 test('줄을 매고 쥔 채로 저장했다 이으면 똑같이 산다', () => {
   const { W, q } = line(Object.keys(S).find((x) => S[x].mat.dens > 7000 && S[x].w < 3));
   for (const k of ['look', 'sense', 'speak', 'weather', 'gate']) delete W[k];
-  W.p[1].grip = W.ropes.at(-1).k;
+  W.p[1].clasp = W.ropes.at(-1).k;
   W.set(W.p[2], { why: '시킴', s: [...sit(null, 30)] });
   void q;
   const A = World.load(W.save()),
