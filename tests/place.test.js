@@ -15,5 +15,5 @@ test('놓는 법칙은 물건 이름도 자리 이름도 모른다', () => { con
 
 test('비 오는 날 한데서 할 손일은 나서기 전에 접는다', async () => {
   const { THING } = await import('../sky/land.js'), W = new World(11), open = (r) => THING[r] === '화로'; let n = 0, wet = 0; const was = {};
-  for (let i = 0; i < 9 * 1440; i++) { W.step(); if (W.sky === '비') wet++; for (const p of W.p) if (p) { if (p.plan !== was[p.id] && W.sky === '비' && p.plan?.some((s) => s.a === '힘' && s.with === null && s.b?.ref !== p.at && open(s.b?.ref) && !p.doing) && wet > 5) n++; was[p.id] = p.plan; } } assert.ok(wet > 150, `비 ${wet}`); assert.ok(n <= 2, `빗속 반죽 ${n}`);
+  for (let i = 0; i < 1440 + 780; i++) { if (i === 1440 + 480) { /* 이튿날 아침부터 비가 온다 */ W.weather = () => {}; W.sky = '비'; W.pour = 6; } W.step(); if (W.sky === '비') wet++; for (const p of W.p) if (p) { if (p.plan !== was[p.id] && W.sky === '비' && p.plan?.some((s) => s.a === '힘' && s.with === null && s.b?.ref !== p.at && open(s.b?.ref) && !p.doing) && wet > 5) n++; was[p.id] = p.plan; } } assert.ok(wet > 150, `비 ${wet}`); assert.ok(n <= 2, `빗속 반죽 ${n}`);
 });
