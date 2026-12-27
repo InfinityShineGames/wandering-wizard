@@ -147,6 +147,7 @@ export const make = (C, M, W, X) => {
   const learn = (m, i, d) => (m.craft = { ...m.craft, [i]: { ...m.craft[i], ...d } });
   // ---- 다음 한 걸음
   const next = (m, a0, did) => {
+    if (a0.over) return null;
     const aim = { ...a0, put: { ...a0.put } },
       w = C.ways[aim.w],
       k = m.craft[aim.w],
@@ -155,19 +156,20 @@ export const make = (C, M, W, X) => {
       same = w.of.some((o) => o.kind === out),
       x = { stock: ((S) => () => (S ??= X.stock(m)))(null) };
     for (const d of did) {
-      if (d.no) aim.miss++;
+      if (d.no && !d.cut) aim.miss++;
       if (d.how === 'lay' && !d.no && (d.act.to.in?.p ? H.near(d.act.to.in.p, aim.p) : d.act.to.p && H.near(d.act.to.p, aim.p))) {
         const like = d.act.what.like;
         if (like) aim.put[like] = Math.round(((aim.put[like] ?? 0) + (d.n ?? d.left.reduce((n, q) => (q.like === like ? n + q.n : n), 0))) * 1000) / 1000;
         aim.seen = m.t;
       }
+      /* 땔감을 넣었다. 자리가 차서 안 들어갔으면 벌써 들어 있는 것이다 */ if (d.how === 'lay' && C.can(d.act.what.like, 'burn') && aim.h && !d.cut && !w.of.some((o) => o.kind === d.act.what.like)) aim.fed = m.t;
       if (d.do === 'force' && !d.no) aim.worked = (aim.worked ?? 0) + d.sec;
     }
     if (aim.miss > MISS || m.t - aim.t > OLD) {
       learn(m, aim.w, { sour: m.t + 7200 });
-      return H.drop(m).length ? { acts: H.drop(m) } : null;
+      return H.close(m, aim);
     }
-    const { N, T } = H.at(m, x, aim.p, aim.v),
+    const { N, T, seen } = H.at(m, x, aim.p, aim.v),
       give = (acts) => (acts ? { acts, aim } : again());
     /* 지금은 길이 없다 */ function again() {
       aim.miss++;
@@ -221,23 +223,28 @@ export const make = (C, M, W, X) => {
         l = lookOf(m, aim.h);
       if (l.fire || l.steam) {
         aim.hot ??= m.t;
-        /* 겉이 익은 만큼을 보고 남은 때를 어림한다 */ const far = Math.max(0, ...Object.values(T)),
-          left = far > 0 ? k.sec * (1 - far) : k.sec - (m.t - aim.hot),
-          go = gap(m.self.p, aim.p) / PACE;
-        aim.due = m.t + Math.max(120, Math.round(left));
-        return { aim, wait: Math.max(60, Math.round(left - go)) };
+        delete aim.fed;
+        /* 마지막으로 보았을 때 익은 만큼에서 그 뒤로 지난 때를 뺀다. 익은 것이 안 보였으면 불에 얹은 때부터 센다 */ const far = Math.max(0, ...Object.values(T)),
+          left = far > 0 ? k.sec * (1 - far) - (m.t - seen) : k.sec - (m.t - aim.hot),
+          go = left - gap(m.self.p, aim.p) / PACE;
+        aim.due = m.t + Math.max(0, Math.round(left));
+        if (go > 60) return { aim, wait: Math.round(go) };
+        /* 때가 됐다. 가서 들여다본다. 방금 보았는데 덜 됐으면 조금 뒤에 다시 */ if (m.t - (aim.peek ?? 0) > 60) {
+          const P = H.look(m, aim.p, aim.v ?? w.of[0].kind, aim.vi);
+          aim.peek = m.t + Math.round(gap(m.self.p, aim.p) / PACE);
+          return give(P && [...P, { act: { do: 'rest' }, for: 3 }]);
+        }
+        return { aim, wait: Math.max(120, Math.round(left)) };
       }
       const nk = nook(h.like),
         f = into(h, nk.fire),
         F = H.at(m, x, f, null).N,
         fuel = Object.keys(F).find((q) => C.can(q, 'burn'));
-      if (!fuel && !(aim.fed && m.t - aim.fed < 30)) {
+      /* 화덕 속은 덮개에 가려 안 보인다. 제가 넣은 것은 기억한다 */ if (!fuel && !aim.fed) {
         const L = Object.keys(C.kinds).filter((q) => C.can(q, 'burn')),
           kind = L.find((q) => H.held(m, q) >= 0) ?? L.map((q) => [H.from(m, x, q, (o) => !(o.wet > 0.25) && !theirs(m, o.p))[0], q]).filter((q) => q[0]).sort((a, b) => gap(m.self.p, a[0].p) - gap(m.self.p, b[0].p))[0]?.[1];
         if (!kind) return again();
-        const r = H.bring(m, x, kind, 1, { p: f }, { ok: (o) => !(o.wet > 0.25) && !theirs(m, o.p) });
-        if (r?.at(-1).act.how === 'lay') aim.fed = m.t;
-        return give(r);
+        return give(H.bring(m, x, kind, 1, { p: f }, { ok: (o) => !(o.wet > 0.25) && !theirs(m, o.p) }));
       }
       /* 넣어 두고 붙는지 지켜본다. 안 붙으면 불씨가 죽은 화덕이다 */ aim.fed ??= m.t;
       if (m.t - aim.fed < CATCH) return { acts: [{ act: { do: 'rest' }, for: 60 }], aim };

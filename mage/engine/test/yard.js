@@ -8,7 +8,7 @@ const N = 32,
   C = 0.5,
   P = 80,
   flat = (v) => Array(N * N).fill(v);
-// 땅 자료 하나를 빌려 물건과 사람만 새로 놓는다. o { first, plants, grow, fields, places, faces, people, water(칸 → 깊이 cm), start }
+// 땅 자료 하나를 빌려 물건과 사람만 새로 놓는다. o { first, plants, grow, fields, places, faces, people, water(칸 → 깊이 cm), start, common(누구나 아는 것) }
 export const yard = (name, o = {}) => {
   const { known, truth } = load(name),
     water = flat(0),
@@ -23,15 +23,16 @@ export const yard = (name, o = {}) => {
   }
   return {
     known: { ...known, first: o.first ?? [], joins: [], plants: o.plants ?? [], places: o.places ?? [], faces: o.faces ?? (o.people ?? []).map(() => ({ home: 0 })), ground: { N, C, y, water, wet, soil: flat('풀'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) } } },
-    truth: { ...truth, start: o.start ?? 32400, first: (o.first ?? []).map((q) => (q.s ? { s: q.s } : {})), joins: [], people: o.people ?? [], plants: (o.plants ?? []).map((q) => q.t ?? {}), grow: o.grow ?? [], fields: o.fields ?? [], beasts: [], rots: { ...truth.rots } },
+    truth: { ...truth, common: { ...truth.common, ...o.common }, start: o.start ?? 32400, first: (o.first ?? []).map((q) => (q.s ? { s: q.s } : {})), joins: [], people: o.people ?? [], plants: (o.plants ?? []).map((q) => q.t ?? {}), grow: o.grow ?? [], fields: o.fields ?? [], beasts: [], rots: { ...truth.rots } },
   };
 };
 export const one = (key, p, x = {}) => ({ key, face: x.face ?? key - 1, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, nature: { 부지런: 0.7, 겁: 0.4, 성미: 0.4 }, skill: {}, since: 30, roams: [], ...x, body: { hunger: 20, thirst: 5, tired: 10, sleepy: 5, gut: 0, dirt: 10, ...x.body }, at: { p, dir: x.dir ?? [0, 1], ...(x.at ?? {}) } });
 // plans { 열쇠: [차례, …] } 면 대본, 없으면 진짜 마음. saved 로 잇는다
-export const live = (L, { plans, saved, salt, lit = 0, seed = 1 } = {}) => {
+// taught 는 그 사람이 하는 법을 배운 땅. 없으면 여기다
+export const live = (L, { plans, saved, salt, lit = 0, seed = 1, taught = L } = {}) => {
   const log = {},
     mind = mindOf(L.known),
-    born = plans ? null : firstOf({ ...L, mind });
+    born = plans ? null : firstOf({ ...L, truth: { ...L.truth, turns: taught.truth.turns }, mind });
   const minds = plans
     ? {
         born: (q) => ({ key: q.key, plans: plans[q.key] ?? [], n: 0 }),

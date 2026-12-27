@@ -2,7 +2,7 @@
 // 손에 든 것을 그대로 넣는 것은 얹기(lay) 그대로다. 그릇을 쥐었으면 그릇으로 뜨고, 맨손이면 두 손으로 떠 나른다
 import * as lay from './lay.js';
 export const needs = {
-  read: [...new Set([...lay.needs.read, 'things.held', 'things.in', 'things.dry', 'ground.cellOf', 'from.pool'])],
+  read: [...new Set([...lay.needs.read, 'things.held', 'things.in', 'things.dry', 'ground.cellOf', 'ground.y', 'from.pool'])],
   submit: ['things.let', 'things.move', 'things.gain', 'things.lose', 'ground.pour'],
 };
 // 그릇으로 뜨고 붓는 빠르기 · 두 손으로 떠 나르는 빠르기(kg/s). 양동이 하나를 3초에. 잠정
@@ -40,7 +40,7 @@ export const make = (read, submit, truth, known) => {
   const plan = (g, who) => {
     const a = src(g, who),
       b = a && dst(g, who);
-    if (!b || (b.c !== undefined && !thin(a.kind))) return null;
+    /* 땅의 물은 그릇으로 떠야 나른다 */ if (!b || (b.c !== undefined && a.pool !== undefined)) return null;
     const L = (kg) => (kg / truth.mats[known.kinds[a.kind].mat].dens / (known.kinds[a.kind].fill ?? 1)) * 1000;
     return { a, b, rate: a.by || b.by ? SCOOP : HANDS, most: Math.min(a.have, b.L === undefined ? Infinity : b.L / L(1)) };
   };
@@ -55,7 +55,8 @@ export const make = (read, submit, truth, known) => {
       n += k;
       const { a, b } = m;
       if (b.k !== undefined) submit(a.k !== undefined ? [['things.move', a.k, k, things.of(a.k).at, { in: b.k }]] : [['ground.pour', a.pool, -k], ['things.gain', { kind: a.kind, n: k, s: {} }, { in: b.k }]], who);
-      else if (a.k !== undefined) submit([['things.lose', a.k, k, things.of(a.k).at], ['ground.pour', b.c, k]], who);
+      else if (thin(a.kind)) submit([['things.lose', a.k, k, things.of(a.k).at], ['ground.pour', b.c, k]], who);
+      /* 스미지 않는 것은 거기 더미로 쌓인다 */ else submit([['things.move', a.k, k, things.of(a.k).at, { p: [g.to.p[0], ground.y(g.to.p[0], g.to.p[2]) ?? g.to.p[1], g.to.p[2]] }]], who);
     }
     return { ...g, n: (g.n ?? 1) - n };
   };

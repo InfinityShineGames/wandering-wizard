@@ -1,7 +1,8 @@
 // 할 일을 고를 때 어느 갈래나 함께 쓰는 자: 가는 데 드는 것, 있다고 믿는 것들, 안 됐던 데, 걸음과 손의 차례
 import { gap } from './memory.js';
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
-const x15 = (v) => v * Math.sqrt(v);
+const x15 = (v) => v * Math.sqrt(v),
+  /* 밭 한 자리라고 치는 둘레(m). 잠정 */ AROUND = 4;
 // 못 견디게 된 만큼 0 ~ 100. 18까지는 아무렇지 않다. 지금 엔진의 식
 export const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82) * 100);
 export const make = (C, M, W) => {
@@ -13,13 +14,13 @@ export const make = (C, M, W) => {
     for (const o of C.first) {
       if (!o.p || m.on[o.i] !== 1) continue;
       const l = m.look[o.i];
-      L.push({ like: o.kind, p: o.p, n: l ? (l.n ?? 1) : o.n, i: o.i, dry: 1, ...(l?.wet ? { wet: l.wet } : {}), ...(o.marks ? { marks: o.marks } : {}), ...(o.twig !== undefined ? { twig: 1 } : {}) });
-      for (const c of l ? (l.in ?? []) : (C.holds.get(o.i) ?? [])) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, i: o.i, in: 1, ...(c.marks ? { marks: c.marks } : {}), ...(c.turned ? { turned: c.turned } : {}), ...(c.wet ? { wet: c.wet } : {}) });
+      L.push({ like: o.kind, p: o.p, n: l ? (l.n ?? 1) : o.n, i: o.i, ...(l?.turned ? { turned: l.turned } : {}), t: l?.t ?? m.start, ...(l?.wet ? { wet: l.wet } : {}), ...(o.marks ? { marks: o.marks } : {}), ...(o.twig !== undefined ? { twig: 1 } : {}) });
+      for (const c of l ? (l.in ?? []) : (C.holds.get(o.i) ?? [])) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, i: o.i, in: 1, t: l?.t ?? m.start, ...(c.marks ? { marks: c.marks } : {}), ...(c.turned ? { turned: c.turned } : {}), ...(c.wet ? { wet: c.wet } : {}) });
     }
     for (const o of m.more) {
       if (o.n <= 0) continue;
-      L.push({ like: o.like, p: o.p, n: o.n, id: o.id, ...(o.look?.wet ? { wet: o.look.wet } : {}), ...(o.marks ? { marks: o.marks } : {}), ...(o.look?.turned ? { turned: o.look.turned } : {}), ...(C.plants.length && C.plants.some((q) => Math.abs(q.p[0] - o.p[0]) + Math.abs(q.p[2] - o.p[2]) < 0.3) ? { twig: 1 } : {}) });
-      for (const c of o.look?.in ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, id: o.id, in: 1, ...(c.marks ? { marks: c.marks } : {}), ...(c.turned ? { turned: c.turned } : {}), ...(c.wet ? { wet: c.wet } : {}) });
+      L.push({ like: o.like, p: o.p, n: o.n, id: o.id, t: o.t, ...(o.look?.wet ? { wet: o.look.wet } : {}), ...(o.marks ? { marks: o.marks } : {}), ...(o.look?.turned ? { turned: o.look.turned } : {}), ...(C.plants.length && C.plants.some((q) => Math.abs(q.p[0] - o.p[0]) + Math.abs(q.p[2] - o.p[2]) < 0.3) ? { twig: 1 } : {}) });
+      for (const c of o.look?.in ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, id: o.id, in: 1, t: o.t, ...(c.marks ? { marks: c.marks } : {}), ...(c.turned ? { turned: c.turned } : {}), ...(c.wet ? { wet: c.wet } : {}) });
     }
     /* 가까운 물가 셋. 본 적 있는 데만 */ const S = C.shore.filter((o) => m.old || m.when[o.cell] !== undefined).map((o) => [gap(m.self.p, o.p), o]).sort((a, b) => a[0] - b[0] || a[1].p[0] - b[1].p[0] || a[1].p[2] - b[1].p[2]);
     for (const [, o] of S.filter(([d, o], i) => i === 0 || S.slice(0, i).every(([, q]) => gap(q.p, o.p) > 2)).slice(0, 3)) L.push({ like: o.like, p: o.p, n: o.n, shore: 1 });
@@ -27,8 +28,14 @@ export const make = (C, M, W) => {
   };
   // 안 됐던 데는 한동안 안 고른다
   const sour = (m, what, p, like) => {
-    for (const f of m.fails) if (f.do === what && (like === undefined || f.like === like) && Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3) return true;
-    return false;
+    let near = 0;
+    for (const f of m.fails) {
+      if (f.do !== what || (like !== undefined && f.like !== like)) continue;
+      const d = Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]);
+      if (d < 0.3) return true;
+      if (d < AROUND) near++;
+    }
+    /* 같은 것을 찾아 곁의 둘을 더듬었는데 다 비었으면, 그 둘레도 빈 줄로 안다. 보면 다시 안다 */ return what === 'grip' && like !== undefined && near >= 2;
   };
   // 본 데와 맞닿은 안 본 데. 가까운 것부터 몇 곳. 낯선 땅에 온 사람은 여기로 나아간다
   const edge = (m) => {

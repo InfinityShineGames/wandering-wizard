@@ -20,6 +20,10 @@ import { make as yields } from './parts/yield.js';
 // 물과 불:
 // 만들기와 자람:
 import { make as making } from './parts/make.js';
+import { make as farm } from './parts/farm.js';
+import { make as store } from './parts/store.js';
+import { make as clean } from './parts/clean.js';
+import { make as taste } from './parts/taste.js';
 // 병과 짐승:
 export const PARTS = {
   yields,
@@ -30,5 +34,9 @@ export const PARTS = {
   // 물과 불:
   // 만들기와 자람:
   make: making,
+  farm,
+  store,
+  clean,
+  taste,
   // 병과 짐승:
 };

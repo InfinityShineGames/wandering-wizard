@@ -35,13 +35,14 @@ const open = (g) => {
 const BODY = freeze({ mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] });
 // 허기 1점이 몇 kcal인가 · 물 1L가 목마름 몇 점인가(NOTES 「먹을 것의 양」)
 const UNIT = freeze({ kcal: 25, sip: 34 }),
+  /* 누구나 타고나기를 끌리는 냄새. 짐작하는 배부름의 점수. 옛 LURE */ LURE = freeze({ 단내: 20, 구수: 12 }),
   /* 망치면 되는 것 */ SPOIL = '못 쓸 것',
   /* 없어지고 생기는 까닭의 말 */ WHY = freeze({ body: '몸이 씀', grow: '자람', steam: '김', crumb: '부스러기', rot: '썩음', soil: '흙이 됨', dry: '마름', wear: '닳음', sprout: '싹이 남', burnt: '탐', drift: '떠내려옴', wet: '적심' }),
-  /* 엔진이 묻는 쓰임 → 자료에 적힌 말 */ USES = freeze({ lie: '눕는다', sit: '앉는다', relieve: '똥오줌', wash: '씻는다', drink: '마신다', wear: '입는다', burn: '땐다', fire: '불을 담는다', trash: '버리는 것', dung: '똥오줌' }),
+  /* 엔진이 묻는 쓰임 → 자료에 적힌 말 */ USES = freeze({ lie: '눕는다', sit: '앉는다', relieve: '똥오줌', wash: '씻는다', drink: '마신다', wear: '입는다', burn: '땐다', fire: '불을 담는다', trash: '버리는 것', dung: '똥오줌', feed: '땅을 기름지게 한다' }),
   /* 만드는 법의 걸음 → 자료에 적힌 말 */ DOES = freeze({ lay: '한데 놓는다', force: '힘을 준다', fire: '불에 데운다', sun: '볕에 둔다', wind: '감는다', wait: '기다린다' });
 export const load = (name) => {
   if (!LANDS[name]) throw Error(`없는 땅: ${name}`);
   const [known, truth] = LANDS[name];
   /* 흐르는 것 1kg이 얼마나 자리를 차지하나는 보면 안다(m³) */ const kinds = Object.fromEntries(Object.entries(known.kinds).map(([k, K]) => [k, K.flows ? { ...K, vol: 1 / (truth.mats[K.mat].dens * (K.fill ?? 1)) } : K]));
-  return freeze({ known: { ...known, uses: USES, does: DOES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, unit: UNIT, why: WHY, spoil: SPOIL } });
+  return freeze({ known: { ...known, uses: USES, does: DOES, lure: LURE, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, unit: UNIT, why: WHY, spoil: SPOIL } });
 };

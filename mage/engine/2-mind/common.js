@@ -50,6 +50,7 @@ export const make = (known) => {
     kinds,
     /* 만드는 법의 차례와 재료, 포기가 선 데, 이름난 자리. 사람마다 아는 것은 기억에 켜져 있다 */ ways: known.ways ?? [],
     does: known.does ?? {},
+    /* 타고나기를 끌리는 냄새 */ lure: known.lure ?? {},
     plants: known.plants ?? [],
     spots: known.places ?? [],
     first,

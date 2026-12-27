@@ -1,7 +1,7 @@
 // 길. 제가 믿는 땅에서 지날 점들을 찾는다. 모르는 벽은 없는 줄로 알고 간다
 import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead } from '../0-kernel/path.js';
-import { armOf, shoulderOf, under } from '../0-kernel/arm.js';
-import { between } from '../0-kernel/sight.js';
+import { armOf, shoulderOf, eyeOf, under } from '../0-kernel/arm.js';
+import { between, points } from '../0-kernel/sight.js';
 import { over as stepOver } from '../0-kernel/body.js';
 // 사람을 본 지 얼마 동안 아직 거기 있다고 여기나(초). 잠정
 // · 몸 둘이 비켜 가는 데 드는 사이(m)
@@ -10,6 +10,7 @@ const SEEN = 30,
   /* 서 있는 사람을 돌아가느라 더 걸을 만한 길이(m). 그보다 멀면 비킬 때까지 기다린다 */ AROUND = 6,
   /* 일어나며 옮겨 설 수 있는 거리(m) */ SHIFT = 1.2,
   /* 이만큼 돌아다닐 수 있으면 갇힌 데가 아니다(m²) */ ROOM = 12,
+  /* 속을 들여다볼 만한 거리(m). 잠정 */ PEEK = 2.2,
   /* 허리를 굽혀 손이 닿는 깊이(m). 몸이 닿는 0.6보다 조금 넉넉히 */ STOOP = 0.55;
 export const make = (C, M) => {
   const N = C.grid.map.N,
@@ -139,6 +140,12 @@ export const make = (C, M) => {
           return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - STOOP && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
         };
       return find(m, p, armOf(m.tall) - 0.12, may);
+    },
+    // p 에 있는 그것(L 상자들)이 서서 보이는 데까지. 손이 닿는 데와 다르다: 벽감 속은 바로 앞에서 덮개에 가린다
+    look: (m, p, L) => {
+      const B = M.blocks(m),
+        P = points(L);
+      return find(m, p, PEEK, (x, h, z) => ((e) => P.some((q) => M.clear(m, B, e, q, L)))(eyeOf([x, h, z], 'stand', m.tall)));
     },
     // 그 점까지. 못 가면 null
     start,

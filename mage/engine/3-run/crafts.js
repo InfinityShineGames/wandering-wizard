@@ -74,6 +74,6 @@ export const make = ({ known, truth }) => {
         for (let i = a; i <= b; i++) if (known.first[i].at.p && f(known.first[i])) return known.first[i].at.p;
         return null;
       };
-    return { craft: L, house: { p: H.p, r: H.r, n: known.faces.filter((f) => f.home === H.home).length, /* 먹을 것을 두던 데 */ larder: at((o) => truth.kinds[o.kind]?.eat?.kcal && !known.kinds[o.kind].flows) ?? H.p } };
+    return { craft: L, house: { p: H.p, r: H.r, n: known.faces.filter((f) => f.home === H.home).length, /* 먹을 것을 두던 데 */ larder: at((o) => truth.kinds[o.kind]?.eat?.kcal && !known.kinds[o.kind].flows) ?? H.p, /* 땔감을 두던 데 */ heap: at((o) => known.kinds[o.kind].use?.includes(known.uses.burn)) ?? H.p } };
   };
 };

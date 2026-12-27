@@ -1,6 +1,7 @@
 // 살림의 자. 우리 집에 이것이 하나 더 있으면 얼마나 좋은가, 무엇을 어디서 가져와 어디에 두나. 모두 제가 믿는 곳간과 제가 겪은 배고픔에서 나온다
 // 만들기 · 밭 · 갈무리 · 몸가짐의 갈래가 함께 쓴다
 import { cl, press } from './tools.js';
+import { spanAt } from '../0-kernel/shape.js';
 // 한 사람이 넉넉하다고 여기는 먹을 것(허기 점수). 하루 88점이니 이틀 치가 안 된다. 옛 crave 의 값
 const PLENTY = 150,
   /* 재료의 값은 그것으로 만들 것의 값에서 나온다: 0.42배. 옛 값 */ SHARE = 0.42,
@@ -67,6 +68,11 @@ export const make = (C, M, W, X) => {
     const P = W.reach(m, p, self ?? {});
     return P && go(m, P);
   };
+  // 거기 있는 것(처음 표의 i 번째나 그 생김새)이 보이는 데로
+  const look = (m, p, like, i) => {
+    const P = W.look(m, p, i === null || i === undefined ? C.placed({ like }, p) : C.first[i].boxes);
+    return P && go(m, P);
+  };
   const drop = (m, keep = () => false) => m.self.hands.map((h, i) => (keep(h) ? null : { act: { do: 'part', how: 'drop', what: { hand: i } } })).filter(Boolean).reverse();
   const held = (m, like) => m.self.hands.findIndex((h) => h.like === like),
     /* 내 그릇에 든 것 */ inHand = (m, like) => m.self.hands.findIndex((h) => h.in?.some((c) => c.like === like)),
@@ -119,22 +125,41 @@ export const make = (C, M, W, X) => {
       P = v && walk(m, v.p, v);
     return P && [...drop(m, keep), ...P, { act: { do: 'join', how: 'grip', what: { p: v.p, like: v.like }, n: 1 } }];
   };
-  // 이 그릇이나 이 자리에 지금 있다고 믿는 것 { like: n } 과 되어 가는 만큼
+  // 이 그릇이나 이 자리에 지금 있다고 믿는 것 { like: n } 과 되어 가는 만큼, 그것을 마지막으로 본 때
   const at = (m, x, p, vessel) => {
     const N = {},
       T = {};
+    let seen = null;
     for (const s of x.stock()) {
       if (vessel ? !s.in || !near(s.p, p) : s.in || s.shore || Math.abs(s.p[0] - p[0]) + Math.abs(s.p[2] - p[2]) > 0.35 || Math.abs(s.p[1] - p[1]) > 0.3) continue;
       const k = s.like + (s.marks?.soil ? '*' : '');
       N[k] = (N[k] ?? 0) + s.n;
       if (s.turned) T[s.like] = Math.max(T[s.like] ?? 0, s.turned);
+      seen = Math.max(seen ?? s.t, s.t);
     }
-    return { N, T };
+    return { N, T, seen };
   };
   // 손에 든 것을 먹을 것 두던 데에 놓는다. 벌써 놓인 것 위로 쌓인다
-  const put = (m, i, p = m.house?.larder) => {
-    const P = p && walk(m, p);
+  const put = (m, i, p0 = m.house?.larder) => {
+    if (!p0) return null;
+    /* 거기 쌓인 것의 맨 위에 */ const p = [p0[0], heap(m, p0), p0[2]],
+      P = walk(m, p);
     return P && [...P, { act: { do: 'join', how: 'lay', what: { hand: i }, to: { p } } }];
   };
-  return { flows, vol, fist, inside, home, crew, crave, sum, zeal, walk, drop, held, inHand, pail, near, from, bring, at, put, press };
+  // 그 점에 지금 쌓여 있다고 믿는 것의 꼭대기. 선반의 윗단은 아니다
+  const heap = (m, p) => {
+    let y = p[1];
+    const L = [...C.first.filter((o) => o.p && m.on[o.i] === 1 && !o.flows && gap(o.p, p) < 1.2).map((o) => o.boxes), ...m.more.filter((o) => o.n > 0 && !flows(o.like) && gap(o.p, p) < 1.2).map((o) => C.placed(o, o.p, o.q))]
+      .flat()
+      .map((b) => spanAt(b, p[0], p[2]))
+      .filter(Boolean)
+      .sort((a, b) => a[0] - b[0]);
+    for (const [lo, hi] of L) if (lo < y + 0.08 && hi > y && hi < p[1] + 0.8) y = hi + 0.01;
+    return y;
+  };
+  // 일을 접는다. 손에 든 것을 놓고, 다음에 물으면 끝난 뜻이다
+  const close = (m, aim) => (m.self.hands.length ? { acts: drop(m), aim: { ...aim, over: 1 } } : null);
+  // 벌인 일의 길이 막혔다. 한동안 거기로는 나서지 않는다
+  const lost = (m, p) => (m.fails.push({ do: 'way', p: p ?? m.self.p, t: m.t, sour: 3600 }), null);
+  return { look, close, lost, flows, vol, fist, inside, home, crew, crave, sum, zeal, walk, drop, held, inHand, pail, near, from, bring, at, put, press };
 };
