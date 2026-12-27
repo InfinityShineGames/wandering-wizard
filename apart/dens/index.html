@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>곰굴 두 개</title>
+<meta name="claude:search" content="겨울잠 자는 곰의 굴을 잘라 본 3D 두 개를 번갈아 보고, 어느 쪽이 정말 곰이 사는 굴 같은지 고르는 화면. 고른 뒤에는 놓은 것과 놓지 않은 것의 이유가 나온다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Gowun+Batang:wght@700&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body><canvas id="c" aria-label="잘라 본 곰굴"></canvas><div id="tags"></div>
+<header><h1 id="q">어느 쪽이 정말 곰이 사는 굴 같나요?</h1><button id="full" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button></header>
+<section id="card" hidden></section>
+<footer><div id="two" role="tablist"><button data-k="0" role="tab">첫째 굴</button><button data-k="1" role="tab">둘째 굴</button></div><button id="pick">이 굴로 고르기</button></footer>
+<p id="load">굴을 파는 중</p>
+<script src="shaders.js"></script><script src="rig.js"></script><script src="engine.js"></script><script src="stage.js"></script><script src="words.js"></script><script src="scene.js"></script></body></html>

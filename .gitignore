@@ -1,4 +1,4 @@
-target/
 node_modules/
+raw/
+shots/
 .DS_Store
-save/

@@ -1,0 +1,3 @@
+#!/bin/sh
+# 검토가 밀렸으면 커밋하지 않는다
+exec node "$(git rev-parse --show-toplevel)/mage/tools/pulse.mjs" check
