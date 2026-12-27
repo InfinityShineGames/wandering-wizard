@@ -1,5 +1,6 @@
 // 짓기와 물과 다침에서 저절로 나와야 하는 장면. 어느 땅에서나 같고, 덮는 것의 이름만 그 땅의 것이다. 엔진은 이 파일을 모른다
 import { JOIN } from '../land.js';
+import { jobOf } from '../span_words.js';
 const AS = JOIN.as,
   m = JOIN.mat.x,
   last = (m.charCodeAt(m.length - 1) - 0xac00) % 28,
@@ -11,7 +12,7 @@ const S = (group, key, title, text, test) => ({ group, key, title, text, test })
     for (let j = i - 1; j >= 0 && L[i].t - L[j].t <= m; j--) if (f(L[j])) return L[j];
     return null;
   };
-const built = (e, p) => e.a === '바꿈' && !!e.raise && (!p || e.p === p),
+const built = (e, p) => e.a === '바꿈' && !!e.raise && (!p || jobOf(e) === p),
   made = (e, s) => e.a === '지음' && e.s === s,
   over = (e) => e.way === '위',
   rain = (L, i) => {
@@ -26,7 +27,7 @@ const built = (e, p) => e.a === '바꿈' && !!e.raise && (!p || e.p === p),
     return false;
   };
 const water = (e, s) => e.a === '물길' && e.s === s,
-  dug = (e) => e.a === '바꿈' && !!e.ditch;
+  dug = (e) => e.a === '바꿈' && !!e.dug && /^[~n]/.test(e.dug);
 export const WORKS = [
   S(
     '불편',
@@ -54,7 +55,7 @@ export const WORKS = [
     'join',
     '세우는 사람을 거든다',
     '장대를 붙들어 주는 손이 하나 더 있으면 훨씬 빠르다.',
-    (L, i) => L[i].a === '손쓰기' && !!L[i].with && laying.has(L[i].p),
+    (L, i) => L[i].a === '잇기' && L[i].how === '쥠' && !!L[i].raise,
   ),
   S(
     '짓기',
@@ -105,7 +106,7 @@ export const WORKS = [
     (L, i) =>
       built(L[i]) &&
       !!back(L, i, 4000, (e) => made(e, '무너짐')) &&
-      !!back(L, i, 90, (e) => e.a === '옮김' && e.w === L[i].w && e.x === L[i].out && e.from === e.at && e.fell),
+      !!back(L, i, 90, (e) => (e.a === '옮김' || e.a === '잇기') && e.w === L[i].w && e.x === L[i].out && e.from === e.at && e.fell),
   ),
   S(
     '겪고 고치기',
@@ -164,7 +165,7 @@ export const WORKS = [
     'carrybeam',
     '둘이 들보를 멘다',
     '32kg 남짓한 통나무라 혼자서는 못 든다. 찾아가 부탁하고, 들보가 있는 데서 만나 앞뒤로 멘다.',
-    (L, i) => L[i].a === '옮김' && !!L[i].pair,
+    (L, i) => L[i].a === '잇기' && L[i].how === '쥠' && !!L[i].by?.length && !L[i].raise && L[i].x[0] !== 'p',
   ),
   S('새 집', 'setbeam', '기둥 위에 들보를 얹는다', '맞들 사람이 올 때까지 기다린다. 손이 닿지 않는 높이라 디딤나무를 딛고 선다.', (L, i) =>
     built(L[i], '들보 얹기'),
@@ -174,7 +175,7 @@ export const WORKS = [
     'thanksbeam',
     '같이 들어 줘서 고맙다고 한다',
     '혼자서는 못 하는 일이었다.',
-    (L, i) => L[i].a === '말' && L[i].tone === '고마움' && L[i].c?.p === '들보 얹기',
+    (L, i) => L[i].a === '말' && L[i].c?.feel > 0 && L[i].c.of?.sit === 'beam',
   ),
   S(
     '새 집',
@@ -236,7 +237,7 @@ export const WORKS = [
     'bail',
     '방의 물을 퍼낸다',
     '퍼낸 물은 문 밖에 쏟는다. 비가 오는 동안에는 도로 들어온다.',
-    (L, i) => L[i].a === '손쓰기' && L[i].p === '물 퍼내기',
+    (L, i) => (L[i].a === '자세' && L[i].L > 0) || (L[i].a === '힘' && !!L[i].wet),
   ),
   S('물', 'soaked', '장작이 젖어 버린다', '치우기 전에 물이 먼저 닿았다. 다시 말려야 한다.', (L, i) => water(L[i], '젖음')),
   S('물', 'follow', '물이 온 데를 따라 올라가 본다', '비가 그친 뒤 땅에 남은 자국을 거슬러 오른다.', (L, i) => L[i].a === '이동' && !!L[i].trace),
@@ -252,7 +253,7 @@ export const WORKS = [
     'digpair',
     '둘이 함께 판다',
     '한 사람이 파면 식구가 다음 자리를 이어서 판다.',
-    (L, i) => dug(L[i]) && !!back(L, i, 25, (e) => dug(e) && e.ditch === L[i].ditch && e.w !== L[i].w),
+    (L, i) => dug(L[i]) && !!back(L, i, 25, (e) => dug(e) && e.dug === L[i].dug && e.w !== L[i].w),
   ),
   S('물', 'turned', '물이 돌아가게 다 팠다', '파낸 흙은 집 쪽에 돋웠다. 다음 큰비에 알 수 있다.', (L, i) => water(L[i], '돌림')),
   S('물', 'overflow', '판 데가 넘친다', '얕게 팠다. 큰비에는 물이 넘어 도로 방으로 든다.', (L, i) => water(L[i], '넘침')),

@@ -165,9 +165,9 @@ function eyes(me, g, c, H) {
 }
 // ---- 땅
 // 여기 땅이 b 까지 낮다. to 로 흙을 던진다
-const low = (E, o, to, k, r = ARM) => ({
+const low = (E, o, to, k, stand) => ({
   ok: () => o.y <= o.b + EVEN,
-  first: () => [E.tool(), E.near(o.at, null, r)],
+  first: () => [E.tool(), stand ? E.near(stand, null, 0.5) : E.near(o.at)],
   act: () => {
     const d = [to[0] - o.at[0], to[1] - o.at[1]],
       n = sqrt(d[0] * d[0] + d[1] * d[1]) || 1,
@@ -207,7 +207,7 @@ function shape(E, k) {
     L = see.parts;
   // 물이 지나갈 데가 막혀 있으면 거기부터 낮춘다
   if (see.clog?.length && me.mem.craft?.vent && !p.fill?.low)
-    return any(see.clog.filter((o) => !taken(E, o.at)).map((o) => low(E, o, [me.x, me.z], k, FLING)));
+    return any(see.clog.filter((o) => !taken(E, o.at)).map((o) => low(E, o, [see.shore[0] + (see.shore[0] - o.at[0]), o.at[1]], k, see.shore)));
   const leaks = see.whole && see.drip && style(me).tilt > see.tilt + 0.05,
     { hit } = pairs(p.parts, L),
     loose = leaks && p.parts.length === L.length ? pairs(p.parts, L, 0.75).hit : null,

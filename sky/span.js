@@ -1211,6 +1211,8 @@ export const Span = {
     if (me.mem.craft?.vent && this.clogs(z) > 0.12) {
       const F = this.run.fill;
       S.clog = [];
+      /* 걷어 낼 데에 손이 닿게 다가설 수 있는 데 */ const d8 = me.x < v ? -1 : 1;
+      for (let u = 6; u > 0.8; u -= 0.2) if (this.stands(v + d8 * u, z) && free(v + d8 * u, z)) S.shore = [r3(v + d8 * u), z];
       for (let dz = -2.25; dz <= 2.26; dz += 0.5)
         for (let x = v - 0.5; x <= v + 0.55; x += 0.5) {
           const c = cellAt(x, z + dz);
