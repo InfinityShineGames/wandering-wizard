@@ -273,7 +273,7 @@ export const TURNS = [
     th: [0.01],
     wd: [0.1],
     firm: [0, 5e7],
-    lean: 0,
+    lean: [0, 0.3],
     J: 59e3,
     add: { torn: [5, 0] },
     out: '허수아비',

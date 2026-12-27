@@ -5,7 +5,7 @@
 //   나무 20~40MPa(브리넬), 밀알 30~100MPa(눌러 깨기), 풀 줄기 5~10MPa(자르기), 다져진 흙 1MPa 안팎(콘 지수)이고 젖으면 몇 분의 일, 연철 1~1.5GPa(브리넬)이고 900도쯤이면 수십 MPa, 무른 돌 1GPa 는 흔히 쓰는 범위에서 골랐다
 //   반죽 · 천 · 밀랍 · 살 · 물은 어림이다. 잠정
 // takes 그 재질이 힘을 받아들이는 꼴. 이 범위를 벗어난 만큼 덜 먹힌다(force.js). 힘에 이름이 있는 것이 아니라 재질마다 받는 꼴이 다르다
-//   deep 한 번에 이만큼은 들어가거나 눌려야 남는다(m). 닿는 자리의 th 얇은 쪽 · wd 넓은 쪽(m) · pan 떠 옮기는 넓이(m2) · firm 단단함(Pa). 둘이면 [부터, 까지], lean 아래로 실려야 하는 몫(1 곧게 내려, 0 옆으로)
+//   deep 한 번에 이만큼은 들어가거나 눌려야 남는다(m). 닿는 자리의 th 얇은 쪽 · wd 넓은 쪽(m) · pan 떠 옮기는 넓이(m2) · firm 단단함(Pa). 둘이면 [부터, 까지], lean 아래로 실려야 하는 몫([부터, 까지]. 1 곧게 내려, 0 옆으로)
 //   under 받치는 것이 이만큼은 단단해야(Pa), room 이만큼은 판판해야(m2). 수는 흔한 연장의 치수와 재료의 굳기에서 어림한 잠정값이다
 // gritty 날을 갈아 먹는 정도(풀 1). 흙에는 모래가 섞여 있다. 잠정
 export const MADE = {
@@ -21,7 +21,7 @@ export const MADE = {
     hard: 8e6,
     limp: 0.7,
     gritty: 1,
-    takes: { deep: 0.003, th: [0, 0.0012], wd: [0.4], lean: 0 },
+    takes: { deep: 0.003, th: [0, 0.0012], wd: [0.4], lean: [0, 0.15] },
   },
   나무: {
     heat: 15.5e6,
@@ -33,7 +33,7 @@ export const MADE = {
     hard: 3e7,
     limp: 0.6,
     gritty: 1,
-    takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: 1 },
+    takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: [0.85, 1] },
   },
   굵은나무: {
     heat: 15.5e6,
@@ -45,7 +45,7 @@ export const MADE = {
     hard: 3e7,
     limp: 0.6,
     gritty: 1,
-    takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: 1 },
+    takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: [0.85, 1] },
   },
   숯: { heat: 29e6, last: 110, crit: 17000, sip: 0.3, dry: 0.05, dens: 300, hard: 5e6 },
   천: {
@@ -57,7 +57,7 @@ export const MADE = {
     dry: 0.14,
     dens: 300,
     hard: 5e4,
-    takes: { deep: 0.01, th: [0.012], wd: [0.04, 0.3], pan: 0.01, firm: [0, 1e6], lean: 0.3, under: 2e7, room: 0.4 },
+    takes: { deep: 0.01, th: [0.012], wd: [0.04, 0.3], pan: 0.01, firm: [0, 1e6], lean: [0.1, 0.6], under: 2e7, room: 0.4 },
   },
   밀랍: {
     heat: 40e6,
@@ -68,15 +68,24 @@ export const MADE = {
     dens: 930,
     hard: 5e5,
     melt: [30, 60, 0.05],
-    takes: { deep: 0.002, pan: 0.01, firm: [0, 1e6], lean: 0 },
+    takes: { deep: 0.002, pan: 0.01, firm: [0, 1e6], lean: [0, 0.3] },
   },
   날것: { mash: 8 /* 뭉개지기까지 한 알이 견디는 세기(J). 잠정 */, sip: 0, dry: 0, dens: 980, hard: 2e5 },
   낟알: { mash: 8, sip: 0, dry: 0, dens: 980, hard: 3e7, limp: 0.3, takes: { deep: 0.0005, th: [0.008] } },
-  가루: { mash: 8, sip: 0, dry: 0, dens: 980, hard: 3e3, takes: { deep: 0.03, th: [0.015], pan: 0.01, firm: [0, 1e6], lean: 0.5 } },
-  물: { sip: 0, dry: 0, dens: 1000, hard: 2e2, takes: { deep: 0.05, wd: [2], pan: 2, lean: 0 } },
+  가루: { mash: 8, sip: 0, dry: 0, dens: 980, hard: 3e3, takes: { deep: 0.03, th: [0.015], pan: 0.01, firm: [0, 1e6], lean: [0.2, 0.9] } },
+  물: { sip: 0, dry: 0, dens: 1000, hard: 2e2, takes: { deep: 0.05, wd: [2], pan: 2, lean: [0, 0.3] } },
   돌: { sip: 0, dry: 0, dens: 2500, hard: 1e9, gritty: 6 },
-  쇠: { sip: 0, dry: 0, dens: 7800, hard: 1.5e9, melt: [400, 900, 0.055], takes: { deep: 0.0005, th: [0.012], pan: 0.001, lean: 1 } },
-  흙: { sip: 0.25, dry: 0.05, dens: 1600, hard: 1.4e6, limp: 0.2, earth: 1, gritty: 1, takes: { deep: 0.05, th: [0, 0.01], pan: 0.02, lean: 1 } },
+  쇠: { sip: 0, dry: 0, dens: 7800, hard: 1.5e9, melt: [400, 900, 0.055], takes: { deep: 0.0005, th: [0.012], pan: 0.001, lean: [0.85, 1] } },
+  흙: {
+    sip: 0.25,
+    dry: 0.05,
+    dens: 1600,
+    hard: 1.4e6,
+    limp: 0.2,
+    earth: 1,
+    gritty: 1,
+    takes: { deep: 0.05, th: [0, 0.01], pan: 0.02, lean: [0.4, 1] },
+  },
   살: { hard: 3e5 },
 };
 // 맨손이 닿는 모양. w 휘두를 때 실리는 손의 무게(kg), 나머지는 아래 EDGE 와 같다. 잠정

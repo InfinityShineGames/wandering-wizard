@@ -37,8 +37,11 @@ export function gives(r, c, act, on, by) {
   if (r.wd) v *= band(c.wd, r.wd);
   if (r.pan) v *= band(c.pan, [r.pan]);
   if (r.firm) v *= band(c.hard, r.firm);
-  // 방향: lean 은 아래로 실려야 하는 몫이다(1 곧게 내려, 0 옆으로)
-  if (r.lean !== undefined) v *= Math.max(0.05, 1 - Math.abs((dy * dy) / (l * l) - r.lean));
+  // 방향: lean 은 아래로 실려야 하는 몫의 범위다(1 곧게 내려, 0 옆으로)
+  if (r.lean) {
+    const p = (dy * dy) / (l * l);
+    v *= Math.max(0.05, 1 - Math.max(0, r.lean[0] - p, p - r.lean[1]));
+  }
   // 받치는 것이 무르면 힘이 그리로 샌다. 얇은 것 밑으로는 힘이 퍼지지 못한다
   if (by) {
     const s = sqrt(A) + 2 * (on.thick ?? 0.05),

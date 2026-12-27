@@ -2750,7 +2750,7 @@ export class World {
     const x = s.with ?? null,
       act = { x, dir: s.dir, size: s.size, S: M.strong(me) };
     if (x && this.has(P_(me.id), x) < 1) return false; /* 손에 있어야 그것으로 한다 */
-    if (s.on === SOIL && s.xz) return this.delves(me, s, act);
+    if (s.on?.xz) return this.delves(me, s, act);
     if (x && isFuel(x) && isFuel(s.on)) return this.chafes(me, s, act);
     return this.toils(me, s, (r, at, h) => (r.J && this.meets(r, h, s.on) ? works(r, act, at) : 0), (0.1 + 0.02 * shape(x).w) * s.size, act);
   }
@@ -2921,50 +2921,56 @@ export class World {
     me.doing = null;
     return this.turn1(h, m, me, 1);
   }
-  // 땅에 힘을 준다: 헐거워진 만큼 낮아지고, 그 흙은 to 쪽에 쌓인다. 어디를 얼마나(deep, m) 팔지는 마음이 정한다
+  // 이 힘이 이 칸의 흙을 1분에 얼마나 헐겁게 하나(m3)와, 온 힘의 몇 할이 먹혔나. 젖은 흙은 무르다
+  loosens(me, act, c) {
+    const mat = X[SOIL].mat,
+      t = shape(act.x),
+      J = gives(mat.takes, t, act, { mat, wet: this.sea?.damp(c) ?? 0.4 }) * labor(t, act);
+    return { v: J / DIG / (1.4 - 0.5 * (me.sk[WATER.key] ?? 0)), k: J / labor(ALL, act) };
+  }
+  // 땅에 힘을 준다: on { xz } 칸이 til(그 땅의 눈금)까지 낮아지고, 떨어져 나온 흙은 힘이 옆으로 향한 쪽에 쌓인다
   delves(me, s, act) {
     const S = this.sea,
-      c = S ? cellAt(...s.xz) : -1;
+      [x, z] = s.on.xz,
+      c = S ? cellAt(x, z) : -1;
     if (c < 0) return false;
-    const at = [s.xz[0], 0.1, s.xz[1]],
+    const at = [x, 0.1, z],
       g = this.toward(me, [at], around(at, null), '일', s);
     if (g !== true) return g;
-    const mat = X[SOIL].mat,
-      k = gives(mat.takes, shape(act.x), act, { mat, wet: S.damp(c) }),
-      v = (k * labor(shape(act.x), act)) / DIG / (1.4 - 0.5 * (me.sk[WATER.key] ?? 0)),
+    const { v, k } = this.loosens(me, act, c),
       A = GRID.C * GRID.C,
-      goal = s.deep * A;
-    if (me.doing?.s !== s) {
-      me.doing = { s, a: s.a, p: WATER.as[0], at: me.at, spot: at, xyz: at, all: goal / v, left: goal / v, tool: act.x ?? undefined };
-      me.pose = null;
-      s.vol = 0;
-      s.cut = 0;
-      this.emit({
-        w: me.id,
-        a: s.a,
-        p: WATER.as[0],
-        with: act.x,
-        on: s.on,
-        dir: s.dir,
-        size: s.size,
-        v: Math.round((k * labor(shape(act.x), act) * 100) / labor(ALL, act)) / 100,
-      });
+      left = S.z(c) - s.til,
+      e = Math.abs(s.dir[0]) + Math.abs(s.dir[2]) > 0.1 ? cellAt(x + s.dir[0], z + s.dir[2]) : -1;
+    if (left > 0) {
+      if (me.doing?.s !== s) {
+        me.doing = { s, a: s.a, p: WATER.as[0], at: me.at, spot: at, xyz: at, tool: act.x ?? undefined };
+        me.pose = null;
+        this.emit({ w: me.id, a: s.a, p: WATER.as[0], with: act.x, on: s.on, dir: s.dir, size: s.size, v: Math.round(k * 100) / 100 });
+        s.top = S.z(c);
+        s.v = 0;
+      }
+      s.v += v;
+      const n = Math.min(left, Math.floor((s.v / A) * 100000));
+      s.v -= (n * A) / 100000;
+      if (n) {
+        S.dig(c, -n);
+        if (e >= 0 && e !== c) S.dig(e, n);
+        else S.lost = (S.lost ?? 0) + n;
+      }
+      me.g.피로 = Math.min(100, me.g.피로 + (0.1 + 0.02 * shape(act.x).w) * s.size);
+      const min = (h) => ((h / 100000) * A) / Math.max(1e-9, v);
+      Object.assign(me.doing, { all: min(s.top - s.til), left: min(left - n), n: (me.doing.n ?? 0) + 1 });
+      if (left - n > 0) {
+        if (me.doing.n < 10 || me.doing.left < DAY) return;
+        M.felt(me, WATER.as[0], act, k);
+        return false;
+      }
     }
-    s.vol += v;
-    const n = Math.floor((Math.min(goal, s.vol) / A) * 100000 + 1e-6) - s.cut,
-      e = s.to ? cellAt(...s.to) : -1;
-    if (n > 0) {
-      s.cut += n;
-      S.dig(c, -n);
-      if (e >= 0) S.dig(e, n);
-      else S.lost = (S.lost ?? 0) + n;
-    }
-    me.g.피로 = Math.min(100, me.g.피로 + (0.1 + 0.02 * shape(act.x).w) * s.size);
-    me.doing.left = Math.max(0, (goal - s.vol) / Math.max(1e-9, v));
-    if (s.vol < goal) return me.doing.left > DAY && s.vol > v * 9 ? false : undefined;
     me.doing = null;
-    M.felt(me, WATER.as[0], act, (k * labor(shape(act.x), act)) / labor(ALL, act));
-    this.emit({ w: me.id, a: '바꿈', p: WATER.as[0], out: SOIL, n: Math.max(1, Math.round((goal * mat.dens) / X[SOIL].w)), ok: true });
+    if (!(s.top > s.til)) return true;
+    M.felt(me, WATER.as[0], act, k);
+    const kg = ((s.top - s.til) / 100000) * A * X[SOIL].mat.dens;
+    this.emit({ w: me.id, a: '바꿈', p: WATER.as[0], out: SOIL, n: Math.max(1, Math.round(kg / X[SOIL].w)), ok: true });
     return true;
   }
   // 두 손을 쓰려면 들고 있던 것을 발치에 놓는다. 일하는 자리에서 먼 쪽의 빈 곳

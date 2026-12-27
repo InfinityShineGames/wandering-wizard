@@ -41,10 +41,13 @@ const dig = (x, dir = DOWN, wet) => {
     c = cellAt(1.6, 9);
   if (wet !== undefined) W.sea.damp = () => wet;
   if (x) W.put('p12', x, [{ n: 1, made: [] }]);
-  const s = { a: '힘', with: x, on: L.SOIL, dir, size: 1, xz: [1.6, 9], deep: 0.4, b: { ref: null } },
-    z0 = W.sea.z(c);
+  const z0 = W.sea.z(c),
+    s = { a: '힘', with: x, on: { xz: [1.6, 9] }, dir, size: 1, til: z0 - 40000 },
+    sum = () => W.sea.cut.reduce((n, v) => n + v, 0) + (W.sea.lost ?? 0),
+    all = sum();
   q.plan = [s];
   for (let i = 0; i < 40; i++) if (W.do_force(q, s) !== undefined) break;
+  ok.equal(sum(), all, '흙은 늘거나 사라지지 않는다');
   return (z0 - W.sea.z(c)) / 1000; // cm
 };
 
@@ -52,6 +55,7 @@ test('땅: 괭이로는 깊이 파이고, 도끼로는 서툴게 파이고, 맨�
   const hoe = dig('괭이'),
     axe = dig('도끼'),
     hand = dig(null);
+  ok.ok(dig('괭이', [1, -1, 0]) > 5, '당겨서 옆에 쌓는다');
   ok.ok(hoe > axe * 2.5 && axe > hand * 4 && hand < 2, `${hoe} ${axe} ${hand}`);
   ok.ok(dig(null, DOWN, 0.95) > hand * 5, '젖은 흙');
 });
@@ -160,4 +164,89 @@ test('엔진 파일에 힘의 이름이 없다. 자료에도 힘의 이름표와
   }
   for (const l of ['sky', 'hill', 'river', 'brook']) ok.ok(!/\b(FORCE|TOOLS)\b/.test(src(`lands/${l}.js`)), l);
   for (const r of L.TURNS) ok.ok(!('by' in r), JSON.stringify(r.of ?? r.on));
+});
+// ---- 이어지는 것: 하다 말고, 거들고, 무뎌지고, 보고 배우고, 저장했다 잇는다
+const { World } = await import('./lawkit.js');
+const reap = (ids = [12]) => {
+  const W = stage(9, ids),
+    q = at(W, 12, 19.5, 2),
+    i = W.plots.findIndex((p) => p.own === q.home);
+  q.at = 's:밀밭';
+  Object.assign(W.plots[i], { sown: true, g: 100 });
+  W.know(q);
+  const w = ways().find((k) => k.r.on === '밭' && k.goods),
+    k = make(q, w, W.view(q, W.look(q)), 1, 60);
+  W.set(q, { ...k, v: 999 });
+  return { W, q, w, i };
+};
+const count = (W, x) => Object.keys(W.store).reduce((n, r) => n + W.has(r, x), 0) + W.p.reduce((n, p) => n + (p ? W.has('p' + p.id, x) : 0), 0);
+test('하다 말아도 쥔 연장은 집어 온 데로 돌아간다', () => {
+  const { W, q } = reap(),
+    n = count(W, '낫');
+  run(W, 60, () => q.doing?.n > 5);
+  ok.ok(W.has('p12', '낫') === 1, '손에 쥐고 한다');
+  W.stop(q);
+  run(W, 240, () => W.has('p12', '낫') < 1);
+  ok.equal(W.has('p12', '낫'), 0);
+  ok.equal(W.has('s:밀밭', '낫'), n);
+});
+test('둘이 하면 빨라진다. 연장이 없는 사람도 붙들어 준다', () => {
+  const f = (two) => {
+    const { W, q } = reap(two ? [12, 13] : [12]);
+    run(W, 40, () => q.doing);
+    if (two) {
+      const o = at(W, 13, q.x + 0.5, q.z + 0.5);
+      o.at = q.at;
+      const d = q.doing;
+      W.set(o, {
+        why: '정',
+        whom: 12,
+        v: 999,
+        s: [{ a: '힘', with: null, on: d.s.on, dir: d.s.dir, size: 1, aid: 12, b: { ref: d.at, at: d.spot, i: d.i } }],
+      });
+    }
+    const t = W.t;
+    run(W, 400, () => W.log.some((e) => e.a === '바꿈' && e.w === 12));
+    const e = W.log.find((k) => k.a === '바꿈' && k.w === 12);
+    return [W.t - t, e?.by ?? []];
+  };
+  const [a] = f(0),
+    [b, by] = f(1);
+  ok.ok(b < a * 0.92, `${a} ${b}`);
+  ok.deepEqual(by, [13]);
+});
+test('쓰다 무뎌진 것은 무딘 채로 제자리에 놓인다. 수는 줄지 않는다', () => {
+  const { W, q } = reap(),
+    n = count(W, '낫');
+  const pick = W.pick;
+  W.pick = function (m, k, w) {
+    return k === 92 ? 0 : pick.call(this, m, k, w);
+  };
+  run(W, 400, () => q.why !== '살림' || !q.plan.length);
+  ok.equal(count(W, '낫'), n - 1);
+  ok.equal(count(W, '무딘 낫'), 1);
+  ok.equal(W.has('p12', '무딘 낫'), 0, '들고 가지 않는다');
+});
+test('곁에서 본 아이는 무엇으로 어떻게 하는지 안다', () => {
+  const { W, q, w } = reap([12, 14]),
+    kid = at(W, 14, 17.4, 2);
+  kid.at = 's:밀밭';
+  const name = w.name;
+  ok.equal(kid.mem.how?.[name], undefined);
+  run(W, 60, () => {
+    W.set(kid, { why: '쉼', v: 999, s: [{ a: '쉼', pose: '앉기', n: 9999 }] });
+    return q.doing?.n > 2;
+  });
+  ok.ok(kid.mem.how?.[name]?.t.낫 > 0.4, JSON.stringify(kid.mem.how));
+});
+test('일하는 가운데 저장했다 이어도 한 줄도 다르지 않다', () => {
+  const { W, q } = reap();
+  run(W, 60, () => q.doing?.n > 20);
+  const A = World.load(W.save());
+  A.weather = W.weather;
+  A.gate = W.gate;
+  const n = W.log.length;
+  run(W, 200);
+  run(A, 200);
+  ok.equal(JSON.stringify(A.log), JSON.stringify(W.log.slice(n)));
 });

@@ -147,8 +147,11 @@ export function works(r, act, at) {
 }
 // 그 재료가 가장 잘 받는 방향. 몸이 익히는 것이다
 export const bent = (r) => {
-  const l = takes(r)?.lean ?? 1;
-  return l > 0.8 ? [0, -1, 0] : l < 0.2 ? [0, 0, -1] : [0, -Math.round(Math.sqrt(l) * 100) / 100, Math.round(Math.sqrt(1 - l) * 100) / 100];
+  const [a, b] = takes(r)?.lean ?? [1, 1];
+  if (b >= 1) return [0, -1, 0];
+  if (a <= 0) return [0, 0, -1];
+  const p = (a + b) / 2;
+  return [0, -Math.round(Math.sqrt(p) * 100) / 100, Math.round(Math.sqrt(1 - p) * 100) / 100];
 };
 // 어른이 이 땅에 있는 것 가운데 가장 잘 듣는 것으로 할 때: 무엇으로(x), 1분에 얼마나(v)
 const ADULT = 12,
