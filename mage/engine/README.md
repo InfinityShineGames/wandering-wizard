@@ -77,7 +77,7 @@
 ```js
 near:  { t, self: { p, q, pose, asleep, g: { hunger, thirst, tired, sleepy, cold, full, dirt }, sick, wounds, wet, hands: [{ like, look, with? }], worn, back, load, act: { i, do } | null, says? },
          movers: [{ face?, build?, p, v: [vx, vz], dir?, soon? }], light 0~1,
-         heard: [{ voice, p, loud, me?: 1(나에게 한 말), c 내용 } | { p, loud, hum? }],
+         heard: [{ from:[dx,dz] 온 쪽, loud, voice, to:'me|other|all|sky', c 내용 } | { from, loud, noise }],
          happened: [{ p, …무슨 일(like, n, fell, …), who?: { face … } }],
          felt: [{ what: 'near|blocked|pull|heavy|…', … }], did: [결과] }
 round: { t, floor: [[칸, 밝기], [칸, 밝기, 0](바닥은 안 보이고 바로 곁이 보인다)], things: [{ i 처음 표의 몇째, look? } | { like, p, q, shape?, marks?, look }],

@@ -92,19 +92,24 @@ export function line(m, a, b, visit) {
   /* 끝점이 칸의 경계에 딱 놓이면 그 점은 다음 칸의 것이다 */ const c = cellOf(m, b[0], b[2]);
   return c === (i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i) || visit(c, 1) !== false;
 }
-// 이 길에서 아직 안 지난 점들. p 가 있는 토막의 끝부터다. 비켜설 때와 막힌 데를 적을 때 함께 쓴다
-const OFF = 0.6; /* 길에서 이만큼 벗어나도 그 토막에 있는 것으로 본다(m) */
+// 이 길에서 아직 안 지난 점들. p 가 가장 가까이 붙은 토막의 끝부터다. 되돌아오는 길이면 먼저 지나는 토막이다
 export const ahead = (P, p) => {
-  let n = 0;
+  let n = 0,
+    best = Infinity;
   for (let i = 1; i < P.length; i++) {
     const x = P[i][0] - P[i - 1][0],
       z = P[i][2] - P[i - 1][2],
       s = Math.max(0, Math.min(1, ((p[0] - P[i - 1][0]) * x + (p[2] - P[i - 1][2]) * z) / (x * x + z * z || 1))),
       a = P[i - 1][0] + x * s - p[0],
-      b = P[i - 1][2] + z * s - p[2];
-    if (a * a + b * b < OFF * OFF) n = i;
+      b = P[i - 1][2] + z * s - p[2],
+      d = Math.sqrt(a * a + b * b);
+    if (d < best - 0.01) {
+      best = d;
+      n = i;
+    }
   }
-  return P.slice(n);
+  /* 첫 점에도 아직 못 갔다 */ const f = P[0] ? Math.sqrt((P[0][0] - p[0]) * (P[0][0] - p[0]) + (P[0][2] - p[2]) * (P[0][2] - p[2])) : 0;
+  return P.slice(f < best - 0.01 ? 0 : n);
 };
 // 두 점 사이가 곧게 트였나. 트였으면 닿았을 때의 높이, 아니면 null. 제 자리를 어림으로 아는 만큼(1cm) 양옆으로도 트여야 한다
 const SURE = 0.01;

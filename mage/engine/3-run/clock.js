@@ -205,12 +205,24 @@ export const make = (W, minds, { strict } = {}) => {
     /* 모두 같은 세계를 본다: 다 고른 뒤에 움직인다 */ for (const k of K) {
       const M = minds.get(k);
       if (!M) continue;
-      const sl = B.of(k).asleep,
-        due = t - B.of(k).sawAt >= ROUND;
-      let r = M.receive(pass(sense.near(k)));
+      let v = sense.near(k);
+      if (B.of(k).asleep) {
+        /* 잠결에 닿을 만큼 큰 소리와 몸에 닿은 것은 깨운다. 아니면 고르지 않고 계속 잔다 */ if (v.felt.length || v.heard.length) {
+          tell.wake(k, t);
+          v = sense.near(k);
+        } else {
+          M.receive(pass(v));
+          tell.looked(k, t);
+          tell.heard(k);
+          if (!B.of(k).hands) R.push([k, { acts: [{ act: { do: 'rest' }, for: ROUND }], why: '잠' }]);
+          continue;
+        }
+      }
+      const due = t - B.of(k).sawAt >= ROUND;
+      let r = M.receive(pass(v));
       let think = r.think;
       if (due || r.look) tell.looked(k, t);
-      if ((r.look || due) && !sl) think = M.receive(pass(sense.round(k))).think || think;
+      if (r.look || due) think = M.receive(pass(sense.round(k))).think || think;
       tell.heard(k);
       if (think || !B.of(k).hands) R.push([k, pass(M.judge())]);
     }
@@ -226,7 +238,6 @@ export const make = (W, minds, { strict } = {}) => {
       own.ledger.do.line({ t, who: k, why: a.why, acts: a.acts, keep: a.keep });
       if (a.keep && B.of(k).hands) continue;
       const list = a.acts?.length ? a.acts : [{ act: { do: 'rest' }, for: ROUND }];
-      if (B.of(k).asleep && list[0].act.do !== 'rest') tell.wake(k, t);
       S.push([k, list, 0, a.tag]);
     }
     if (S.length) start(S);
