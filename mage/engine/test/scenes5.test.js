@@ -1,19 +1,34 @@
 // 검토 24가 깨뜨린 장면. 진짜 마음이 산다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { man, grip, gulp, pose, rest } from './kit.js';
+import { world, man, grip, gulp, lay, pose, rest } from './kit.js';
+import { load } from '../0-land/load.js';
+import { build } from '../3-run/build.js';
+import { make as foods } from '../2-mind/food.js';
 import { live, door, side } from './live.js';
 import { turn, clock, drift, shine, wakes, dozes, NOON } from '../0-kernel/sleep.js';
 const body = (x) => ({ hunger: 5, thirst: 5, tired: 10, sleepy: 8, gut: 0, ...x }),
-  goer = (key, p, eat, 성미) => man(key, p, { knows: { eaten: [eat] }, nature: { 성미 }, dir: [0, p[2] > 0 ? -1 : 1], body: body({ hunger: 60 }) }),
-  hall = (w) => [...door(-3, w), ...door(3, w), ...side(w + 0.08, -3, 3), ...side(-w - 0.08, -3, 3)];
-test('70cm 복도에서 마주친 둘은 몸을 틀어 지나간다. 성미가 같아도 된다', () => {
-  for (const [a, b] of [[0.5, 0.5], [1, 1], [0, 0], [0, 1]]) {
-    const w = live([goer(1, [0, 0, -4], '빵', a), goer(2, [0, 0, 4], '떡', b)], [...hall(0.35), { kind: '빵', at: { p: [0, 0, 6] } }, { kind: '떡', at: { p: [0, 0, -6] } }]);
-    w.run(90);
-    ok.ok(w.at(1)[2] > 3 && w.at(2)[2] < -3, JSON.stringify([a, b, w.at(1), w.at(2)]));
-    ok.ok((w.stuck[1] ?? 0) + (w.stuck[2] ?? 0) < 4);
-  }
+  // 길이 2·len 너비 2·w 복도의 양 끝에서 마주 온다
+  meet = (len, w, a, b, x = 0) => live([goer(1, [x, 0, -len - 1], '빵', a), goer(2, [0, 0, len + 1], '떡', b)], [...door(-len, w), ...door(len, w), ...side(w + 0.08, -len, len), ...side(-w - 0.08, -len, len), { kind: '빵', at: { p: [0, 0, len + 3] } }, { kind: '떡', at: { p: [0, 0, -len - 3] } }]),
+  goer = (key, p, eat, 성미) => man(key, p, { knows: { eaten: [eat] }, nature: { 성미 }, dir: [0, p[2] > 0 ? -1 : 1], body: body({ hunger: 60 }) });
+test('복도에서 똑바로 마주 온 둘은 저마다 제 쪽 벽으로 붙고 몸을 틀어 지나간다. 길이 · 너비 · 성미가 어떻든', () => {
+  for (const len of [1, 1.5, 2, 3, 4])
+    for (const half of [0.33, 0.35, 0.4, 0.45, 0.6])
+      for (const [a, b] of [[0.5, 0.5], [1, 1], [0, 1]]) {
+        const w = meet(len, half, a, b);
+        w.run(90);
+        ok.ok(w.at(1)[2] > len && w.at(2)[2] < -len, JSON.stringify([len, half, a, b, w.at(1), w.at(2)]));
+        ok.ok((w.stuck[1] ?? 0) + (w.stuck[2] ?? 0) < 4);
+      }
+});
+test('누군지 모를 사람이 지나가고 나면 그 자리는 빈 줄로 안다. 누워 있던 자리는 한동안 찬 줄로 안다', () => {
+  const run = (lies) => {
+    const w = live([man(1, [2.5, 0, 0], { dir: [-1, 0], body: body() }), man(2, [0, 0, 0], { body: body() })], [], { start: 75600, force: { 1: [[rest(3600)]], 2: [[...(lies ? [pose('lie')] : [{ act: { do: 'go', path: [[0, 0, -7]], pace: 0.3 } }]), rest(3600)]] } });
+    w.run(400);
+    return w.mind(1).dim.filter((q) => Math.abs(q.p[2]) < 1).length;
+  };
+  ok.equal(run(0), 0);
+  ok.equal(run(1), 1);
 });
 test('문간에 앉거나 선 사람은 누가 지나가려 하면 비켜 준다. 급한 일이 있어 못 비키는 짝에서는 못 지나간다', () => {
   for (const p of ['sit', 'stand']) {
@@ -77,4 +92,48 @@ test('새벽에 깬 사람이 곧바로 다시 잠들지 않고, 이틀을 새�
   const a = L[2],
     b = L.at(-2);
   ok.ok(Math.abs((a.from % 24) - (b.from % 24)) < 0.7 && Math.abs(a.to - a.from - b.to + b.from) < 0.5, JSON.stringify(L));
+});
+test('늘 보고 살면서 안 먹는 것은 배고파도 안 깨문다. 처음 보는 것은 닮은 것에 비춰 짐작한다', () => {
+  const L = load('river'),
+    M = [...build(L).bench.minds.values()].map((m) => m.save()),
+    F = foods({ kinds: L.known.kinds }),
+    yona = M.find((m) => !m.eats.강물),
+    mara = M[0];
+  for (const like of ['들꽃', '갈대', '나뭇가지']) ok.equal(F.eff(mara, like), null, like);
+  ok.ok(F.eff({ ...mara, names: [] }, '들꽃'));
+  ok.ok(F.eff(yona, '강물').d > 5 && F.eff(yona, '강물').sure < 1);
+  ok.equal(F.eff(yona, '돌'), null);
+});
+test('먹어 보면 짐작이 몸으로 안 것으로 바뀐다', () => {
+  const w = live([man(1, [0, 0, 0], { knows: { eaten: ['콩'], names: [] }, body: body({ hunger: 70 }) })], [{ kind: '떡', at: { p: [0, 0, 0.5] } }], { force: { 1: [[grip([0, 0, 0.5], '떡'), gulp({ hand: 0, like: '떡' })]] } });
+  w.run(900);
+  ok.ok(Math.abs(w.mind(1).eats.떡.h - 32) < 3, JSON.stringify(w.mind(1).eats));
+});
+test('벽 너머와 남의 집 안의 작은 것은 처음부터 알지 못한다. 사람마다 아는 것이 다르다', () => {
+  const L = load('river'),
+    M = [...build(L).bench.minds.values()].map((m) => m.save()),
+    n = M.map((m) => m.on.reduce((a, b) => a + b, 0));
+  ok.equal(Math.min(...n), 0);
+  ok.ok(Math.max(...n) < L.known.first.filter((o) => o.at.p).length * 0.9, JSON.stringify(n));
+  ok.ok(new Set(n).size > 4);
+});
+test('가리킨 데가 찼으면 옆의 빈 데에 놓는다. 제 발밑에도 놓는다. 온통 찼으면 못 놓는다', () => {
+  const kinds = { 넓은상: { mat: '나무', parts: [{ block: [0, 0.35, 0], h: [0.6, 0.35, 0.3] }] }, 병: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.05, 0.1, 0.05] }] } },
+    run = (bottles, to) => {
+      const w = world([man(1, [0, 0, 0])], [{ kind: '넓은상', at: { p: [0, 0, 0.6] } }, ...bottles.map((p) => ({ kind: '병', at: { p } })), { kind: '빵', at: { p: [0.5, 0, 0] } }], { 1: [[grip([0.5, 0, 0], '빵'), lay(0, { p: to })]] }, { more: { kinds } });
+      w.run(10);
+      return w.show('빵')[0][1];
+    };
+  const row = [0.35, 0.5, 0.65, 0.8].map((z) => [0, 0.7, z]);
+  const a = run(row, [0, 0.7, 0.5]);
+  ok.ok(a.on === '넓은상' && Math.abs(a.p[0]) > 0.09, JSON.stringify(a));
+  ok.ok(run([], [0, 0, 0]).p[1] < 0.1);
+  const all = Array.from({ length: 9 }, (_, i) => -0.52 + i * 0.13).flatMap((x) => [0.36, 0.49, 0.62, 0.75, 0.88].map((z) => [x, 0.7, z]));
+  ok.ok(run(all, [0, 0.7, 0.5]).hand);
+});
+test('함께 든 것을 같은 데에 함께 놓으면 거기 놓인다', () => {
+  const w = world([man(1, [-0.6, 0, 0]), man(2, [0.6, 0, 0])], [{ kind: '빵', at: { p: [0, 0, 0] } }], { 1: [[grip([0, 0, 0], '빵'), rest(3), lay(0, { p: [0, 0, 0.5] })]], 2: [[grip([0, 0, 0], '빵'), rest(3), lay(0, { p: [0, 0, 0.5] })]] });
+  w.run(12);
+  const [, at] = w.show('빵')[0];
+  ok.ok(at.p && Math.abs(at.p[2] - 0.5) < 0.02, JSON.stringify(at));
 });

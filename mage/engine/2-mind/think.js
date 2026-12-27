@@ -32,7 +32,7 @@ export const make = (C, M, W) => {
       t,
       h,
       dark,
-      /* 캄캄하고, 누우면 곧 잠들 만큼 졸리다 */ late: dark > 0.7 && g.sleepy > SLEEPY - 4,
+      /* 캄캄하고, 누우면 곧 잠들 만큼 졸리다. 말을 걸거나 일을 벌일 때가 아니라고 여긴다 */ late: dark > 0.7 && g.sleepy > SLEEPY - 4,
       far: (p) => X.gap(m.self.p, p) * 1.25,
       stock: () => (S ??= X.stock(m)),
       // what 까닭의 이름(화면과 기록) · v 값 · plan 몸짓의 차례를 내는 함수 · key 무엇에 대한 것인가 · at 가야 할 데 · aim 이어 갈 뜻(글로 적을 수 있는 값)

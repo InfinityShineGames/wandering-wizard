@@ -52,7 +52,7 @@ export const flow = (have, L) => {
   }
   return got;
 };
-// 자리. 겹치면 저마다 온 쪽으로, 서로 닿는 데까지 물러난다. L [{ by, p, from, boxes }]. over(a, b) 두 상자가 겹친 깊이
+// 자리. 겹치면 저마다 온 쪽으로, 서로 닿는 데까지 물러난다. 한 물건(k)을 함께 놓는 이들은 서로 비키지 않는다. L [{ by, k, p, from, boxes }]. over(a, b) 두 상자가 겹친 깊이
 const BACK = 0.05;
 export const room = (L, over) => {
   const R = L.map((w) => {
@@ -69,7 +69,7 @@ export const room = (L, over) => {
       a.u = b ? [-b.u[0], -b.u[1]] : [0, 0];
     }
   for (let i = 0; i < 40; i++) {
-    const hit = R.filter((a) => R.some((b) => b !== a && at(a).some((x) => at(b).some((y) => over(x, y) > 0.02))));
+    const hit = R.filter((a) => R.some((b) => b !== a && (a.k === undefined || b.k !== a.k) && at(a).some((x) => at(b).some((y) => over(x, y) > 0.02))));
     if (!hit.length) break;
     for (const a of hit) a.s += BACK;
   }
