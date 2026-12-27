@@ -15,7 +15,7 @@ const ahead = (q) => {
   const v = spin(q, [0, 0, 1]);
   return [v[0], v[2]];
 };
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.held', 'things.worn', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.held', 'things.worn', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first', 'from.find'] };
 export const make = ({ things, bodies, from }, truth, known, X) => {
   const { see, first } = from;
   const body = (e, q, t) => {
@@ -23,6 +23,8 @@ export const make = ({ things, bodies, from }, truth, known, X) => {
       p = [w.p[0], w.p[1] + 0.5 * q.tall * (things.pose(q.k) === 'stand' ? 1.4 : 0.5), w.p[2]];
     return see.sees(e, q.k, t) ? { d: dist(e, p), b: see.lit(p, t), w } : null;
   };
+  // 이 사람이 k 에게 손을 내밀고 있나
+  const offers = (q, k) => !!q.hands?.act.to?.hand && from.find(q.k, q.hands.act.to.hand)?.k === k;
   // 앞 초에서 지금까지 간 만큼. 앞으로 꺾을 것은 모른다
   const pace = (k, t) => {
     const a = things.at(k, t - 1).p,
@@ -75,7 +77,10 @@ export const make = ({ things, bodies, from }, truth, known, X) => {
             still: things.of(q.k).at.way ? 0 : 1,
             hands: things.held(q.k).filter(near).map(X.whole),
             worn: things.worn(q.k).filter(near).map(X.like),
+            /* 아이인지 어른인지는 키로 안다 */ tall: Math.round(q.tall * 10) / 10,
             ...(q.hands ? { act: q.hands.act.do } : {}),
+            /* 손에 든 것을 나에게 내밀고 있다 */ ...(offers(q, k) ? { gives: 1 } : {}),
+            ...(q.asleep && fine ? { shut: 1 } : {}),
             ...(Object.keys(q.wounds).length && fine ? { hurt: 1 } : {}),
             ...(q.g.hunger > 80 && fine ? { thin: 1 } : {}),
             ...(q.g.cold > 55 && fine ? { shivers: 1 } : {}),

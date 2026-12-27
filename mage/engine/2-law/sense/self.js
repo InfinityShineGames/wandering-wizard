@@ -18,6 +18,7 @@ export const make = ({ things, bodies }, truth, known, X) => ({
         q: w.q.map(r3),
         pose: things.pose(k),
         asleep: sl ? 1 : 0,
+        /* 남의 등이나 팔에 들려 있다. 딛고 선 데가 없다 */ ...(things.of(k).at.back !== undefined || things.of(k).at.hand ? { borne: 1 } : {}),
         g,
         /* 배가 찬 만큼 0 ~ 1 */ belly: r2(Math.min(1, things.fed(k) / bellyOf(things.dry(k)))),
         sick: Math.round(b.sick),

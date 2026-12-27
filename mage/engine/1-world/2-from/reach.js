@@ -1,6 +1,8 @@
 // 가리킨 것을 손이 찾는다: 저 점에 있는 저렇게 생긴 것. 세계의 번호를 묻지 않는다
 import { between } from '../../0-kernel/sight.js';
 import { HAND, spans, shoulderOf, under } from '../../0-kernel/arm.js';
+// 가리킨 사람이 그새 움직였어도 그 사람으로 보는 거리(m). 잠정
+const STEP = 1.5;
 const alike = (o, w) => (w.like === undefined || o.kind === w.like) && (w.marks === undefined || JSON.stringify(o.marks ?? null) === JSON.stringify(w.marks));
 export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
   const shoulder = (k) => shoulderOf(things.at(k, time.now()).p, things.pose(k), bodies.of(k).tall);
@@ -21,8 +23,22 @@ export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
       const o = things.held(who)[w.hand];
       return o && alike(o, w) ? { k: o.k, p: things.at(o.k, time.now()).p, d: 0 } : null;
     }
+    for (const s of ['worn', 'back'])
+      if (w[s] !== undefined) {
+        /* 제 몸에 걸친 것과 등에 진 것의 몇째 */ const o = things[s](who)[w[s]];
+        return o && alike(o, w) ? { k: o.k, p: things.at(o.k, time.now()).p, d: 0, own: 1 } : null;
+      }
     if (w.self) return { k: who, p: things.at(who, time.now()).p, d: 0 };
     if (!w.p) return null;
+    /* 사람은 얼굴로 알아본다. 한 걸음 움직여도 그 사람이다 */ if (w.face !== undefined) {
+      const t = time.now(),
+        d = (o) => Math.sqrt((things.at(o.k, t).p[0] - w.p[0]) * (things.at(o.k, t).p[0] - w.p[0]) + (things.at(o.k, t).p[2] - w.p[2]) * (things.at(o.k, t).p[2] - w.p[2])),
+        /* 눈으로 좇던 사람이면 간 데까지 안다. 벽에 가려지면 마지막으로 가리킨 데만 안다 */ kept = eyes && bodies.of(eyes)?.face === w.face ? bodies.of(eyes) : null,
+        q = kept && things.at(kept.k, t).p,
+        wall = q && between(blocks(), shoulder(who), [q[0], q[1] + 1, q[2]]),
+        b = kept ?? bodies.all().filter((o) => o.face === w.face && o.k !== who)[0];
+      return b && ((kept && (!wall || wall.k === kept.k)) || d(b) < STEP) ? { k: b.k, p: things.at(b.k, t).p, d: d(b), of: b.k } : null;
+    }
     const t = time.now(),
       e = eyes && things.of(eyes) ? spot(eyes, t) : null,
       b = e && between(blocks(), shoulder(who), e.p),

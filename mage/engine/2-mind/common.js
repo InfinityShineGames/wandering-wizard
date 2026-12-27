@@ -32,10 +32,11 @@ export const make = (known) => {
   };
   const placed = (o, p, q) => form(o).boxes.map((b) => moved(b, p, q ?? NOTURN));
   const first = known.first.map((o, i) => {
-      const f = form(o);
-      if (!o.at.p) return { i, kind: o.kind, n: o.n ?? 1, in: o.at.in, wide: f.wide };
+      const f = form(o),
+        /* 눈에 띄는 자국 */ mark = o.marks ? { marks: o.marks } : {};
+      if (!o.at.p) return { i, kind: o.kind, n: o.n ?? 1, in: o.at.in, wide: f.wide, ...mark };
       const boxes = placed(o, o.at.p, o.at.q).map((b) => Object.assign(b, { i }));
-      return { i, kind: o.kind, n: o.n ?? 1, p: o.at.p, q: o.at.q, boxes, wide: f.wide, cell: spot(points(boxes)[0]), loose: o.at.hung !== undefined || o.at.twig !== undefined, flows: f.flows, bars: f.bars && o.at.hung === undefined && o.at.twig === undefined };
+      return { i, kind: o.kind, n: o.n ?? 1, p: o.at.p, q: o.at.q, ...mark, boxes, wide: f.wide, cell: spot(points(boxes)[0]), loose: o.at.hung !== undefined || o.at.twig !== undefined, flows: f.flows, bars: f.bars && o.at.hung === undefined && o.at.twig === undefined };
     }),
     cells = new Map(),
     d = new Set();
@@ -60,6 +61,7 @@ export const make = (known) => {
       const [x, z] = mid(c);
       return [x, y(x, z) ?? 0, z];
     },
+    /* 사람의 몸은 무엇처럼 생겼나 */ body: known.body,
     form,
     placed,
     y,

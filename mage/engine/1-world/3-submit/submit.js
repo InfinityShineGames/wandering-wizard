@@ -87,7 +87,7 @@ export const make = (own, { strict = true } = {}) => {
       if (f === 'things.move') {
         if (a[3].gut !== undefined && a[1] >= R.of(a[0]).n - 1e-9) shed(a[0]);
         made[i] = own.things.do.move(a[0], a[1], a[2], a[3], fresh(by), tied);
-        MOVES.push({ k: a[0], from: a[2] });
+        /* to 는 옮겨 간 것의 번호, n 은 옮긴 만큼 */ MOVES.push({ k: a[0], from: a[2], n: a[1], to: made[i] });
         if (made[i] !== a[0]) MOVES.push({ k: made[i] });
       } else if (f === 'things.gain') {
         const [th, to, how] = a,
@@ -153,13 +153,15 @@ export const make = (own, { strict = true } = {}) => {
       }
       const was = o.at.hand ?? [],
         i = T.now(),
-        off = A.filter((x) => x.f === 'things.let').sort((x, y) => x.a[0] - y.a[0]),
+        /* 누구에게만 놓는 손(건네기): 그 사람이 쥔 만큼에서만 손을 뗀다 */ pass = A.filter((x) => x.f === 'things.let' && x.a[3] !== undefined),
+        off = A.filter((x) => x.f === 'things.let' && x.a[3] === undefined).sort((x, y) => x.a[0] - y.a[0]),
         /* 혼자 쥔 것은 일부만 내려놓을 수 있다 */ part = off.filter((x) => was.length === 1 && x.a[2] !== undefined && x.a[2] < o.n - 1e-9),
         full = off.filter((x) => !part.includes(x)),
         gone = new Set(full.map((x) => x.a[0])),
         stay = was.filter((h) => !gone.has(h)),
         on = A.filter((x) => x.f === 'things.grip').sort((x, y) => x.a[1][0] - y.a[1][0]);
-      const uni = (H) => [...new Set([...stay, ...H])].sort((x, y) => x - y),
+      const left = (H) => new Set(pass.filter((x) => H.includes(x.a[3])).map((x) => x.a[0])),
+        uni = (H) => [...new Set([...stay, ...H])].filter((h) => !left(H).has(h)).sort((x, y) => x - y),
         ops = [];
       let rest = o.n;
       for (const x of part) {

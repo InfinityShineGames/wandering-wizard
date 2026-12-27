@@ -39,7 +39,34 @@ export const make = ({ known, truth, mind, from }) => {
     }
     /* 다니는 데에서 본 것을 안다. 얼마나 오래 살았는지는 묻지 않는다: 가 본 데가 말한다 */ const places = (q.roams ?? []).map((k) => known.places[k]).map((o) => ({ p: o.p, r: o.r ?? 1.5 })),
       L = [...places, ...(q.at.bed === undefined ? [] : [{ p: known.first[q.at.bed].at.p, r: 1 }])].map(seen);
+    // 함께 살아온 사이는 서로의 얼굴과 이름과 사는 집을 안다. 다른 땅에서 온 사람과는 서로 하나도 모른다. 사이는 자료에 적힌 것, 없으면 식구 75 이웃 20(옛 엔진 mind.rel)
+    const folks = () => {
+      const F = known.faces,
+        A = truth.people,
+        me = q.face ?? i,
+        my = F[me] ?? {},
+        lodge = (k) => (A[k]?.since ?? 9) < 2,
+        kin = (k) => (my.home !== undefined && my.home !== null && F[k].home === my.home && !lodge(k) && !lodge(me)) || my.kids?.includes(k) || F[k].kids?.includes(me) || my.mate === k,
+        who = {},
+        rel = {},
+        voices = {},
+        homes = {},
+        kit = {};
+      F.forEach((f, k) => {
+        if (k === me || !A[k] || !!A[k].from !== !!q.from) return;
+        const mine = kin(k),
+          like = q.likes?.[k] ?? (mine ? 75 : 20);
+        who[k] = { f: 0, nm: f.name, told: 1, ...(f.home === null || f.home === undefined ? {} : { home: f.home }), ...(mine ? { kin: 1 } : {}), ...(f.age < 14 ? { young: 1 } : {}), ...(my.kids?.includes(k) ? { mine: 1 } : {}), ...(f.kids?.includes(me) || (mine && f.age > (my.age ?? 30) + 25) ? { elder: 1 } : {}) };
+        rel[k] = { like, sore: 0, no: -1e9, base: mine ? 75 : 20 };
+        voices[A[k].face ?? k] = k;
+        for (const n of A[k].mine ?? []) kit[n] = k;
+      });
+      for (const n of q.mine ?? []) kit[n] = 'me';
+      /* 어느 집이 어디이고 거기 있던 것이 무엇인지는 이 땅에 산 사람이 안다 */ if (!q.from) for (const o of known.places) if (o.home !== undefined) homes[o.home] = { p: o.p, r: o.r, from: o.first[0], to: o.first[1] };
+      return { nm: my.name ?? null, age: q.age ?? my.age ?? 30, home: my.home ?? null, who, rel, voices, homes, kit, heart: q.heart ? { lonely: q.heart.lonely, bored: q.heart.bored } : {} };
+    };
     return mind.born({
+      more: folks(),
       me: q.face ?? i,
       tall: q.tall,
       nature: { 부지런: 0.5, 겁: 0.5, 성미: 0.5, ...q.nature },

@@ -11,6 +11,12 @@ import * as fall from '../2-law/fall.js';
 import * as slack from '../2-law/slack.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
+import * as give from '../2-law/give.js';
+import * as bear from '../2-law/bear.js';
+import * as touch from '../2-law/touch.js';
+import * as tug from '../2-law/tug.js';
+import * as hit from '../2-law/hit.js';
+import * as deed from '../2-law/deed.js';
 // 힘과 이어짐:
 // 물과 불:
 // 만들기와 자람:
@@ -25,12 +31,22 @@ export const ACTS = {
   pose,
   rest,
   // 말과 사이:
+  'join.give': give,
+  'join.bear': bear,
+  'join.touch': touch,
+  'force.tug': tug,
+  'force.hit': hit,
   // 힘과 이어짐:
   // 물과 불:
   // 만들기와 자람:
   // 병과 짐승:
 };
-export const lawOf = (g) => (g.how ? `${g.do}.${g.how}` : g.do);
+// 얹기는 받는 것이 바닥과 그릇이면 lay, 사람의 손이면 give, 몸과 등이면 bear, 얹는 것이 제 몸이면 touch 다. 맨손의 힘은 함께 쥔 것에 걸면 tug, 사람에게 쓰면 hit 다
+export const lawOf = (g) => {
+  if (g.do === 'join' && g.how === 'lay') return g.what?.self ? 'join.touch' : g.to?.hand ? 'join.give' : g.what?.back !== undefined || g.to?.worn || g.to?.back ? 'join.bear' : 'join.lay';
+  if (g.do === 'force' && !g.with && (g.on?.hand !== undefined || g.on?.face !== undefined)) return g.on.hand !== undefined ? 'force.tug' : 'force.hit';
+  return g.how ? `${g.do}.${g.how}` : g.do;
+};
 // 저절로 되는 느린 것. 60초마다 이 차례로
 export const SLOW = [
   // 하늘:
@@ -48,6 +64,7 @@ export const REACT = [
   ['slack', slack],
   ['fall', fall],
   // 말과 사이:
+  ['deed', deed],
   // 힘과 이어짐:
   // 물과 불:
   // 만들기와 자람:

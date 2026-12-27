@@ -1,10 +1,9 @@
 // 제 몸을 돌보는 일: 먹고 마시고 눕고 앉고, 오래 안 가 본 데를 둘러본다
-import { cl, press } from '../tools.js';
+import { cl, press, BOTHER } from '../tools.js';
 import { STUFFED } from '../../0-kernel/body.js';
 import { catches } from '../../0-kernel/sight.js';
-// 무엇이든 일어나 손을 대는 수고 · 날것을 꺼리는 만큼 · 맨바닥이 배기는 만큼. 필요와 같은 자로 잰 값이다. 잠정
-const BOTHER = 3,
-  RAW = 8,
+// 날것을 꺼리는 만큼 · 맨바닥이 배기는 만큼. 필요와 같은 자로 잰 값이다. 잠정
+const RAW = 8,
   HARD = 14;
 export const make = (C, M, W, X) => {
   const { cost, sour, free, go, gap, eff } = X;
@@ -16,7 +15,7 @@ export const make = (C, M, W, X) => {
     if (!P) return null;
     const what = { p: s.p, like: s.like };
     if (C.kinds[s.like]?.flows) return [...go(m, P), { act: { do: 'gulp', what, n: Math.min(s.n, cl((g.thirst + 4) / Math.max(1, e.d), 0.1, 1.2)) } }];
-    const n = cl(Math.round((g.hunger - 6) / Math.max(1, e.h)), 1, Math.max(1, Math.min(3, Math.floor(s.n))));
+    /* 허락받은 것은 허락받은 만큼만 */ const n = cl(Math.round((g.hunger - 6) / Math.max(1, e.h)), 1, Math.max(1, Math.min(3, Math.floor(s.n), X.who.most(m, s))));
     return [...free(m), ...go(m, P), { act: { do: 'join', how: 'grip', what, n } }, { act: { do: 'pose', pose: 'sit' } }, { act: { do: 'gulp', what: { hand: 0, like: s.like }, n } }];
   };
   // 손 앞에 두고도 안 보일 만큼 어두우면 더듬어야 하고, 그러면 셋에 하나쯤만 찾는다. 놓인 데를 아는 그릇 속의 것은 어두워도 집는다. 잠정
@@ -35,18 +34,19 @@ export const make = (C, M, W, X) => {
         /* 못 삼켜 본 것은 먹을 것으로 안 친다 */ if (!e || e.no) continue;
         /* 배고픔보다 목마름을 더 푸는 흐르는 것이 마실 것이다 */ const wet = C.kinds[s.like]?.flows && e.d > e.h;
         if (sour(m, wet ? 'gulp' : 'grip', s.p, s.like)) continue;
+        /* 남의 것을 허락 없이 집기는 꺼려지고, 앓는 줄 아는 것과 낯선 것은 입에 넣기 겁난다. 묻는 길은 give 가 따로 낸다 */ const shy = X.who.shy(m, s) + X.dare(m, e);
         if (wet) {
           const n = Math.min(s.n, cl((g.thirst + 4) / e.d, 0.1, 1.2));
-          add('목마름', press(g.thirst) - press(g.thirst - n * e.d) + (press(g.hunger) - press(Math.max(0, g.hunger - e.h * n))) * 0.6 - BOTHER - cost(m, far(s.p), dark), () => gulps(m, s), s, s.p);
+          add('목마름', press(g.thirst) - press(g.thirst - n * e.d) + (press(g.hunger) - press(Math.max(0, g.hunger - e.h * n))) * 0.6 - BOTHER - shy - cost(m, far(s.p), dark), () => gulps(m, s), s, s.p);
         } else if (e.h > 0) {
           const n = cl(Math.round((g.hunger - 6) / e.h), 1, Math.max(1, Math.min(3, Math.floor(s.n))));
-          add('허기', (press(g.hunger) - press(g.hunger - e.h * Math.min(n, s.n))) * grope(m, s) * left(m, s) - (e.raw ? RAW : 0) - BOTHER - cost(m, far(s.p), dark), () => gulps(m, s), s, s.p);
+          add('허기', (press(g.hunger) - press(g.hunger - e.h * Math.min(n, s.n))) * grope(m, s) * left(m, s) - (e.raw ? RAW : 0) - BOTHER - shy - cost(m, far(s.p), dark), () => gulps(m, s), s, s.p);
         }
       }
     // 손에 든 것
     m.self.hands.forEach((o, i) => {
       const e = eff(m, o.like);
-      if (room && e && !e.no) add('허기', press(g.hunger) - press(g.hunger - e.h * Math.min(1, o.n ?? 1)) - (e.raw ? RAW : 0), () => [{ act: { do: 'gulp', what: { hand: i, like: o.like }, n: o.n ?? 1 } }], { hand: i });
+      if (room && e && !e.no) add('허기', press(g.hunger) - press(g.hunger - e.h * Math.min(1, o.n ?? 1)) - (e.raw ? RAW : 0) - X.dare(m, e), () => [{ act: { do: 'gulp', what: { hand: i, like: o.like }, n: o.n ?? 1 } }], { hand: i });
     });
     // 먹을 것이나 마실 것이 어디 있는지 모르면 오래 안 본 데를 찾아본다
     const E = X.edge(m).filter((q) => !sour(m, 'way', q.p));

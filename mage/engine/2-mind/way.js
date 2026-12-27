@@ -15,7 +15,7 @@ const SEEN = 30,
   /* 허리를 굽혀 손이 닿는 깊이(m). 몸이 닿는 0.6보다 조금 넉넉히 */ STOOP = 0.55;
 export const make = (C, M) => {
   const N = C.grid.map.N,
-    O = new WeakMap() /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도, 막혔던 데를 뺀 지도, 내려설 데를 물은 때의 모습, 내려설 데]. 외운 것이라 저장하지 않는다 */;
+    O = new WeakMap(); /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도, 막혔던 데를 뺀 지도, 내려설 데를 물은 때의 모습, 내려설 데]. 외운 것이라 저장하지 않는다 */
   // 외운 것이 아직 맞는지는 길을 정하는 것들의 내용으로 안다. 누가 고쳤는지 따로 알릴 필요가 없다
   const print = (m) => {
     let a = 17,
@@ -25,12 +25,13 @@ export const make = (C, M) => {
       b = (Math.imul(b ^ v, 0x85ebca6b) + 7) | 0;
     };
     /* 길에 걸리는 것만. 빵이 옮겨졌다고 지도를 다시 만들지 않는다 */ for (const i of C.bars) if (m.on[i] !== 1) add(i + 1);
-    for (const o of m.more) if (o.n > 0 && C.form(o).bars) {
-      add(o.id);
-      if (o.shape) for (const c of JSON.stringify(o.shape)) add(c.charCodeAt(0));
-      for (const v of o.p) add(Math.round(v * 1000));
-      for (const v of o.q ?? []) add(Math.round(v * 1000));
-    }
+    for (const o of m.more)
+      if (o.n > 0 && C.form(o).bars) {
+        add(o.id);
+        if (o.shape) for (const c of JSON.stringify(o.shape)) add(c.charCodeAt(0));
+        for (const v of o.p) add(Math.round(v * 1000));
+        for (const v of o.q ?? []) add(Math.round(v * 1000));
+      }
     for (const f of m.fails) if (f.do === 'go') for (const v of f.p) add(Math.round(v * 1000) + 3);
     return a * 4294967296 + b;
   };
@@ -41,7 +42,10 @@ export const make = (C, M) => {
     const gone = new Set();
     for (const i of C.bars) if (m.on[i] !== 1) gone.add(i);
     const more = m.more.filter((o) => o.n > 0 && C.form(o).bars).map((o) => [C.placed(o, o.p, o.q), false]),
-      /* 전에 막혔던 데 */ stop = m.fails.filter((f) => f.do === 'go').map((f) => cellOf(C.grid.map, f.p[0], f.p[2])).filter((c) => c >= 0),
+      /* 전에 막혔던 데 */ stop = m.fails
+        .filter((f) => f.do === 'go')
+        .map((f) => cellOf(C.grid.map, f.p[0], f.p[2]))
+        .filter((c) => c >= 0),
       D = C.grid.other(gone, more, stop);
     O.set(m, [key, D, null, null, stop.length ? () => C.grid.other(gone, more, []) : null]);
     return D;

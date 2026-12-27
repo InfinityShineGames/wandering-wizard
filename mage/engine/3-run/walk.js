@@ -63,7 +63,7 @@ export const make = ({ own, go }) => {
       for (const y of segs(b)) {
         const s = Math.max(x[0], y[0], t0),
           e = Math.min(x[1], y[1]);
-        if (e <= s || s >= best || Math.abs(x[4] - y[4]) > 1.4 + ((x[3][0] || x[3][1] || y[3][0] || y[3][1]) ? 1 : 0)) continue;
+        if (e <= s || s >= best || Math.abs(x[4] - y[4]) > 1.4 + (x[3][0] || x[3][1] || y[3][0] || y[3][1] ? 1 : 0)) continue;
         const at = (g) => [g[2][0] + (g[3][0] ? g[3][0] * (s - g[0]) : 0), g[2][1] + (g[3][1] ? g[3][1] * (s - g[0]) : 0)],
           h = soon({ p: at(x), v: x[3], r: ra }, { p: at(y), v: y[3], r: rb }, Math.min(e - s, 1e6));
         if (h !== null) best = Math.min(best, s + h);
