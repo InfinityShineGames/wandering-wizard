@@ -1,6 +1,7 @@
 // 마을을 돌리는 길은 이것 하나다. 한 시간마다 세계 전체를 저장하고, 나빠지면 스스로 멈춘다.
 //   node tools/village.mjs run   <땅> <씨> <날> [--year wet]     이어서 돌린다. 탈이 났던 마을은 탈 나기 이틀 앞 저장에서 다시 돌려, 그때를 무사히 넘겨야 다음으로 간다
 //                                                               --at 18.9 까닭이 더 앞에 있으면 그 까닭이 생기기 앞 저장에서 (뒤로 미루지는 못한다)
+//                                                               날마다 낮 한 시간은 저장에서 이은 세계를 나란히 살려 똑같은지 잰다
 //   node tools/village.mjs final <땅> <씨> <날> [--year wet]     처음부터 끝까지 돌려 나날을 굽는다. 끝까지 무사히 간 마을만 된다
 //   node tools/village.mjs ok    <땅> <씨> <날> "까닭"           탈이 아니라 없어서 그런 것이면 까닭을 적고 지나간다
 //   node tools/village.mjs kind  <땅> <씨> <날> 엔진|땅 "근거"   탈이 어느 쪽 잘못인지 먼저 가른다. 다른 땅에 놓아도 틀리면 엔진, 그 땅의 자료만 고치면 풀리면 땅
@@ -25,7 +26,9 @@ fs.mkdirSync(dir, { recursive: true }); const W = from ? load(from) : new World(
 // ---- 탈: 멈춤, 굶주림과 목마름, 쓰러짐, 헛돎
 let since = null, n = W.base + W.log.length, H = 0; const last = {}, idle = {}, fine = (t) => S.ok.some((o) => t >= o.since - DAY && t <= o.t + 5 * DAY), halt = (why, s) => { S.trouble = { t: W.t, since: s ?? W.t, why, engine: E, from }; S.reached = Math.min(S.reached, W.t); S.past.push(`${when(W.t)} ${why}`); keep(); say(`멈춤 ${when(W.t)}: ${why}`); process.exit(3); };
 const all = [], hh = []; let low = 99, out = null; if (!from) { /* 처음부터 한 번도 안 멈추고 가면 그것이 마지막 돌리기다 */ out = path.join(dir, 'days'); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out); }
+/* 저장에서 이은 세계가 줄곧 산 세계와 같은가. 다르면 저장 슬롯을 믿을 수 없으니 바로 선다 */ let twin = null;
 while (W.t < END) {
+  if (W.t % DAY === 12 * HOUR) twin = { B: World.load(W.save()), t: W.t, i: W.base + W.log.length }; else if (twin && W.t === twin.t + HOUR) { const { B, i } = twin, t0 = twin.t; twin = null; while (B.t < W.t) B.step(); if (B.n !== W.n || JSON.stringify(W.log.slice(i - W.base)) !== JSON.stringify(B.log.slice(i - B.base))) halt('저장에서 이으면 다르게 산다', t0); }
   try { W.step(); } catch (e) { halt('엔진이 멈춤: ' + String(e.stack).split('\n').slice(0, 2).join(' ').replace(/file:\S*\/sky\//, '').slice(0, 160)); }
   for (; n < W.base + W.log.length; n++) { const e = W.log[n - W.base]; if (!e) continue; if (e.w && !(e.a === '이동' && last[e.w]?.a === '이동')) last[e.w] = { t: W.t, a: e.a }; if (typeof e.to === 'string' && /^p\d/.test(e.to)) last[+e.to.slice(1)] = { t: W.t }; if (out) all.push(e); if (e.a === '바꿈' && e.raise && e.p === '조각 풀기') { const I = (idle['풀기 ' + e.raise] = (idle['풀기 ' + e.raise] ?? []).filter((t) => W.t - t < DAY)); I.push(W.t); if (I.length >= 15 && !fine(W.t)) halt(`놓았다 풀었다 되풀이: ${e.raise}`, I[0]); } }
   for (const p of W.p) if (p && !p.dead) { const o = (last[p.id] ??= { t: W.t }); if (p.sleep || p.down || p.pose || p.doing || p.eating || p.carried || p.away) o.t = W.t; else if (W.t - o.t === 120) { const s = p.plan?.[0] ?? {}, k = `${PEOPLE[p.id].name} ${p.why ?? ''} ${s.a ?? ''} ${s.x ?? s.to ?? s.at ?? ''}`, I = (idle[k] = (idle[k] ?? []).filter((t) => W.t - t < 3 * DAY)); I.push(W.t); if (I.length >= 5 && !fine(W.t)) halt(`헛돎: ${k}`, I[0]); } }

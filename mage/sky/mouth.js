@@ -176,10 +176,12 @@ export const Mouth = {
     for (const p of [me, q]) p.g.외로움 = Math.max(0, p.g.외로움 - 7);
     me.mem.seen[q.id] ??= { t: this.t };
     me.mem.seen[q.id].met = this.t;
-    if (!together(me.id, q.id)) for (const p of [me, q]) if (p.key !== '놀이') p.hold = this.t + 5; /* 낯선 사이는 걸음을 멈추고 마주 본다 */
+    if (me.chat?.w === q.id) me.chat.said = this.t;
+    const heed = this.heeds(q, me);
+    /* 낯선 사이는 걸음을 멈추고 마주 본다. 들은 쪽은 대꾸할 마음이 있을 때만 선다 */ if (!together(me.id, q.id)) for (const p of heed ? [me, q] : [me]) if (p.key !== '놀이') p.hold = this.t + 5;
     if (!me.path && !q.path) {
       this.turn(me, q);
-      if (!q.doing) this.turn(q, me);
+      if (heed && !q.doing) this.turn(q, me);
     }
     if (k.act) this.acts(me, q, k.act);
     if (k.c.feel <= -1 && f.w !== me.id) {

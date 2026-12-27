@@ -181,7 +181,7 @@ export class World {
         me.slept = 330 - 420;
         me.pose = '눕기';
         me.inbed = true;
-        this.know(me);
+        this.know(me, 1);
         this.lived(me);
       }
     for (const [a, b, v] of TIES) M.rel(this.p[a], b).like = v;
@@ -599,9 +599,14 @@ export class World {
     }
     if (e.a === '바꿈' && e.p) {
       q.mem.watched[e.p] = (q.mem.watched[e.p] ?? 0) + 1;
+      const K = ways().find((w) => w.name === e.p)?.key;
+      /* 해내는 것을 볼 때마다 저 사람이 할 줄 안다고 조금씩 더 여긴다. 손에 익는 것과 같은 빠르기 */ if (e.ok && K && together(q.id, e.w)) {
+        const D = ((q.mem.deft ??= {})[e.w] ??= {});
+        D[K] = (D[K] ?? 0) + (1 - (D[K] ?? 0)) * 0.05;
+      }
       if (e.ok && !together(q.id, e.w)) {
         const D = (about(q, e.w).does ??= {});
-        const k = ways().find((w) => w.name === e.p)?.key;
+        const k = K;
         if (k && !D[k]) {
           D[k] = 1;
           q.mem.wv = (q.mem.wv ?? 0) + 1;
@@ -634,13 +639,18 @@ export class World {
     else me.mem.say.push({ to: w, c: feels(me.id, 1, c), t: this.t });
   }
   // ---- 지각: 제 곳간, 와 있는 자리, 눈앞의 사람
-  know(me) {
-    const h = me.home;
+  /* 눈이 닿는 데인가: 열다섯 걸음 안이고 가리는 것이 없다. 잠정 */ seesAt(me, o) {
+    return !!o && sq(o.x - me.x) + sq(o.z - me.z) < 144 && this.open(me, o);
+  }
+  // 우리 밭이 어떤지 눈으로 본다. 처음에는 늘 보아 온 밭이라 다 안다(all)
+  know(me, all = 0) {
+    const h = me.home,
+      was = new Map(me.mem.plots.map((k) => [k.i, k]));
     for (const q of this.plots)
       if (q.own === h) {
         me.mem.plots = this.plots
           .filter((k) => k.own === h)
-          .map((k) => ({
+          .map((k) => (!all && was.has(k.i) && !this.seesAt(me, PLOTS[k.i]) ? was.get(k.i) : {
             i: k.i,
             own: h,
             g: k.g,
@@ -1118,9 +1128,15 @@ export class World {
     let b = null,
       bd = me.habit[ways().find((w) => KIND[w.r.on] === 'lamp')?.key] ? 2500 : 240;
     LAMPS.forEach(([x, z], i) => {
-      if (this.lamps[i] || OUTER[NH + i].gone) return;
       const d = sq(x - me.x) + sq(z - me.z);
-      if (d < bd) {
+      if (d >= bd) return;
+      /* 켜졌는지는 보이는 데서만 안다. 안 보이면 조금 앞에 본 대로 여긴다 */ if (this.open(me, { x, z })) {
+        if (this.lamps[i] || OUTER[NH + i].gone) {
+          (me.mem.lit ??= {})[i] = this.t;
+          return;
+        }
+      } else if (this.t - (me.mem.lit?.[i] ?? -1e9) < 480) return;
+      {
         bd = d;
         b = { ref: 'l' + i };
       }
@@ -1165,8 +1181,8 @@ export class World {
     if (h === 6) this.lamps.fill(false);
     this.gate();
     for (const me of this.p) if (me && !me.dead) this.body(me);
-    /* 한 분 안에서 누가 먼저 움직이는지는 번호가 아니라 우연이다 */ for (const me of this.p.filter(Boolean).sort((a, b) => mix(this.seed, t, a.id, 977) - mix(this.seed, t, b.id, 977)))
-      if (me && !me.away && !me.dead) {
+    for (const me of this.folk())
+      if (!me.away && !me.dead) {
         if (me.pin && this.pinned(me)) {
           this.speak(me);
           continue;
@@ -1222,6 +1238,7 @@ export class World {
       if (this.sky === '비') this.dry = 0;
     }
   }
+  // 하루에 자라고 마르는 법칙은 grows 하나다. 안 보고 짐작하는 사람도 이 셈으로 어림한다
   dawnless() {
     // 하루에 한 번: 자라고, 닳고, 상하고, 잊는다
     this.creeps();
@@ -1234,10 +1251,7 @@ export class World {
           q.g = 1;
           q.bare = 0;
         }
-      } else if (q.sown && q.g < 100) {
-        q.dry = wet ? 0 : Math.min(100, q.dry + 9);
-        q.g = Math.min(100, q.g + 6.6 * (1.08 - 0.4 * Math.min(1, q.thin / 100)) * (q.dry > 75 ? 0.25 : q.dry > 50 ? 0.7 : 1));
-      }
+      } else if (q.sown) grows(q, wet);
     const S = this.store;
     for (const g of GIVES) {
       if (g.per) {
@@ -1292,11 +1306,12 @@ export class World {
             l.h.push([this.t, '상함', r, 0, q]);
           }
           if (bad.length) this.put(r, into, bad);
-        } // 상한 것은 그 자리에 남는다 for (const h of HK) this.share(h);
+        } // 상한 것은 그 자리에 남는다
+    for (const h of HK) this.share(h);
     for (const me of this.p)
       if (me) {
-        this.know(me);
-        me.mem.dry = this.dry;
+        /* 보지 않은 밭은 늘 그랬던 만큼 자랐으려니 한다. 비를 못 본 날은 하루 더 마른 것이다 */ for (const q of me.mem.plots) if (q.sown) grows(q, (me.mem.dry ?? 0) < 1);
+        me.mem.dry = (me.mem.dry ?? 0) + 1;
         for (const k in me.mem.st)
           for (const q in me.mem.st[k]) if (STATE[k]?.[q]) me.mem.st[k][q] = Math.min(STATE[k][q].max, me.mem.st[k][q] + STATE[k][q].day);
         me.mem.guilt *= 0.93;
@@ -1533,7 +1548,7 @@ export class World {
         )
           continue;
         const d = HOMES[ref] ? 0 : sqrt3(sq(POS[ref][0] - me.x) + sq(POS[ref][1] - me.z)),
-          x = d < bd && L.find((k) => M.held2(me, ref, k) >= 1 && this.spare(ref, k) >= 1);
+          x = d < bd && L.find((k) => M.held2(me, ref, k) >= 1); /* 가 보기 앞에는 있는 줄로만 안다 */
         if (x) {
           bd = d;
           b = [ref, x];
@@ -1541,7 +1556,7 @@ export class World {
       }
       if (b) {
         const [ref, x] = b,
-          n = Math.max(1, Math.min(8, Math.floor(this.spare(ref, x)), Math.ceil(36 / Math.max(1, (g.목마름 > 84 ? X[x].d : X[x].h) ?? 1))));
+          n = Math.max(1, Math.min(8, Math.floor(M.held2(me, ref, x)), Math.ceil(36 / Math.max(1, (g.목마름 > 84 ? X[x].d : X[x].h) ?? 1))));
         me.crawl = 1;
         me.why = g.목마름 > 84 ? '목마름' : '허기';
         me.plan = [...(me.at === ref ? [] : [{ a: '이동', to: ref }]), grab(x, n, ref), swallow(x, n), ...lie(ref)];
@@ -1613,6 +1628,7 @@ export class World {
     me.inbed = false;
     if (bed) this.shift(me, this.around(me, me.x, me.z));
     /* 일어나면 침대에서 내려온다 */ me.wokeAt = this.t;
+    /* 세 시간 넘게 잤으면 새 하루다. 잠정 */ if (n >= 180) me.risen = this.t;
     this.emit({ w: me.id, a: '깸', slept: n });
     me.plan = [];
   }
@@ -1654,7 +1670,7 @@ export class World {
     }
     {
       const v = near.find((v) => v.d < 5 && !v.sleep && !v.down && !named(me, v.id));
-      if (v && me.age > 4 && !me.chat && !me.voice.length && !this.p[v.id].chat && this.t - (me.mem.hailed?.[v.id] ?? -1e9) > 200) {
+      if (v && me.age > 4 && !me.chat && !me.voice.length && this.t - this.p[v.id].spokeAt > 3 && this.t - (me.mem.hailed?.[v.id] ?? -1e9) > 200) {
         (me.mem.hailed ??= {})[v.id] = this.t;
         if (this.pick(100, 83, me.id) < 22 + 50 * me.t.말수 - 34 * me.t.겁) this.chat(me, this.p[v.id]);
       }
@@ -2036,8 +2052,7 @@ export class World {
         !q.path &&
         !q.carried &&
         q.id !== me.bear &&
-        sq(q.x - me.x) + sq(q.z - me.z) < 0.27 &&
-        (q.sleep || q.down || q.doing || q.id < me.id)
+        /* 먼저 움직이는 쪽이 비킨다. 누가 먼저인지는 우연이다 */ sq(q.x - me.x) + sq(q.z - me.z) < 0.27
       ) {
         this.shift(me, this.around(me, me.x, me.z));
         return;
@@ -2233,7 +2248,7 @@ export class World {
     me.mem.out = {};
     for (const q of F.p) if (q !== p && !q.gone && !me.mem.gone?.[q.id]) me.mem.out[q.id] = this.t;
     this.emit({ w: id, a: '문', s: '나옴', at: HERE });
-    const q = this.around(me, DOOR[0] + (id % 2 ? 2 : -2), DOOR[1] + 1.4) ?? [DOOR[0] + 2, DOOR[1] + 1.4];
+    const q = this.around(me, DOOR[0] + (this.pick(2, 41, id) ? 2 : -2), DOOR[1] + 1.4) ?? [DOOR[0] + 2, DOOR[1] + 1.4];
     if (p.down) {
       me.x = q[0];
       me.z = q[1];
@@ -2544,7 +2559,7 @@ export class World {
     M.note(me, ref, T, 0, this.t);
     if (me.age < 14 || me.mem.say.some((s) => s.c?.x === T)) return;
     const key = ways().find((w) => w.out === T)?.key,
-      by = (q) => q.sk[key] ?? 0,
+      /* 누가 얼마나 하는지는 내가 아는 만큼 */ by = (q) => M.canDo(me, q.id, key),
       best = this.p.filter((q) => q && q !== me && !q.down && !me.mem.gone?.[q.id]).sort((a, b) => by(b) - by(a))[0];
     (me.mem.told ??= {})[ref + T] = this.t;
     if (best && by(best) > by(me)) me.mem.say.push({ to: best.id, c: { x: T, at: ref, low: true, gone: 1 }, t: this.t });
@@ -2730,11 +2745,7 @@ export class World {
     }
     me.sk[k] = sk + (1 - sk) * (ok ? 0.05 : 0.09);
     me.worked = this.t;
-    for (const q of this.p)
-      if (q && q.home === me.home) {
-        this.know(q);
-        if (this.st[e.at]) q.mem.st[e.at] = { ...this.st[e.at] };
-      }
+    this.know(me);
     if (this.st[e.at]) me.mem.st[e.at] = { ...this.st[e.at] };
     if (!ok) {
       (me.mem.fail ??= {})[k] = this.t;
@@ -2856,46 +2867,60 @@ export class World {
     a.fx = dx / d;
     a.fz = dz / d;
   }
+  /* 한 분 안에서 누가 먼저인지는 번호가 아니라 우연이다 */ folk() {
+    const k = (p) => mix(this.seed, this.t, p.id, 977);
+    return this.p.filter(Boolean).sort((a, b) => k(a) - k(b));
+  }
+  // 이야기는 저마다 제 쪽만 지닌다. 말을 걸 마음을 먹으면 내 쪽이 열리고, 들은 사람은 대꾸할 마음이 있을 때 제 쪽을 연다(heeds)
   chat(me, q) {
-    if (me.chat || q.chat || me.key === '놀이' || q.key === '놀이') return;
-    const C = { a: me.id, b: q.id, turn: me.id, left: 2 + this.pick(3, 81, me.id) + Math.round((me.t.말수 + q.t.말수) * 1.2), next: this.t, dud: 0 };
-    me.chat = q.chat = C;
-    me.met[q.id] = q.met[me.id] = this.t;
+    if (me.chat || me.key === '놀이') return;
+    me.chat = { w: q.id, left: 1 + this.pick(2, 81, me.id) + Math.round(me.t.말수 * 1.6), next: this.t, heard: this.t, said: -1, dud: 0 };
+    me.met[q.id] = this.t;
+  }
+  // 나에게 말을 건 사람에게 대꾸하고 이야기를 이어 갈까. 내 몸과 내가 그 사람을 어떻게 여기는지로 정한다
+  heeds(me, q) {
+    const C = me.chat;
+    if (C) {
+      if (C.w === q.id) C.heard = this.t;
+      return C.w === q.id;
+    }
+    if (me.key === '놀이' || me.run || me.g.허기 > 78 || me.g.목마름 > 76 || M.rel(me, q.id).like < -5 || this.t - (me.met[q.id] ?? -1e9) <= 60) return false;
+    this.chat(me, q);
+    if (me.chat) me.chat.next = this.t + 3;
+    return !!me.chat;
   }
   talks() {
-    const t = this.t;
-    for (const me of this.p) {
-      if (!me || me.away) continue;
+    const t = this.t,
+      F = this.folk();
+    for (const me of F) {
+      if (me.away || me.dead) continue;
       const C = me.chat;
       if (C) {
-        if (this.p[C.a].chat !== C || this.p[C.b].chat !== C) {
-          me.chat = null;
-          continue;
-        }
-        /* 상대가 먼저 떠났으면 이야기는 끝난 것이다 */ if (C.a !== me.id) continue;
-        const a = this.p[C.a],
-          b = this.p[C.b],
+        const o = this.p[C.w],
           end = () => {
-            a.chat = b.chat = null;
-            a.met[b.id] = b.met[a.id] = t;
+            me.chat = null;
+            me.met[C.w] = t;
           };
-        if (a.sleep || b.sleep || a.down || b.down || d2(a, b) > 30 || !this.open(a, b) || C.left <= 0 || C.dud > 1) {
+        /* 가 버렸거나 잠들었거나 말이 안 닿으면, 또는 할 말을 다 했으면 내 쪽을 닫는다 */ if (!o || o.away || o.dead || o.sleep || o.down || me.sleep || me.down || d2(me, o) > 30 || !this.open(me, o) || C.left <= 0) {
           end();
           continue;
         }
-        if (t < C.next || a.voice.length || b.voice.length) continue;
-        const s = this.p[C.turn],
-          o = this.p[C.turn === C.a ? C.b : C.a],
-          k = topic(s, o.id, this.view(s), true);
-        C.turn = o.id;
-        C.left--;
+        if (t < C.next || me.voice.length || t - o.spokeAt < 2) continue;
+        /* 대꾸를 기다리다 없으면 한 번 더 말해 보고, 그래도 없으면 그만둔다 */ if (C.heard < C.said) {
+          if (t - C.said < 5) continue;
+          if (++C.dud > 1) {
+            end();
+            continue;
+          }
+        } else C.dud = 0;
+        const k = topic(me, o.id, this.view(me), true);
         if (!k) {
-          C.dud++;
+          end();
           continue;
         }
-        C.dud = 0;
+        C.left--;
         C.next = t + 3;
-        this.utter(s, o, { to: o.id, ...k });
+        this.utter(me, o, { to: o.id, ...k });
         continue;
       }
       if (
@@ -2909,13 +2934,13 @@ export class World {
         (this.view(me).late && me.why !== '할 말')
       )
         continue;
-      for (const q of this.p) {
-        if (!q || q === me || q.sleep || q.down || q.chat || q.asks || q.key === '놀이' || q.path || d2(q, me) > 16 || !this.open(q, me)) continue;
-        const due = me.mem.say.some((s) => s.to === q.id),
-          r = M.rel(me, q.id),
+      /* 할 말이 있는 사람부터, 그다음은 가까운 사람부터 */ const due = (q) => me.mem.say.some((s) => s.to === q.id),
+        near = F.filter((q) => q !== me && !q.away && !q.dead && !q.sleep && !q.down && !q.path && t - q.spokeAt > 3 && d2(q, me) <= 16 && this.open(q, me)).sort((a, b) => due(b) - due(a) || d2(a, me) - d2(b, me));
+      for (const q of near) {
+        const r = M.rel(me, q.id),
           gap = t - (me.met[q.id] ?? -1e9);
-        if (due ? gap < 8 : gap < (M.kin(me.id, q.id) ? 260 : 150) || r.like < -5) continue;
-        if (due || this.pick(100, 82, me.id) < 1 + me.t.말수 * 4 + me.g.외로움 * 0.22 + r.like * 0.02 + (named(me, q.id) ? 0 : 3 + 4 * me.t.말수)) {
+        if (due(q) ? gap < 8 : gap < (M.kin(me.id, q.id) ? 260 : 150) || r.like < -5) continue;
+        if (due(q) || this.pick(100, 82, me.id) < 1 + me.t.말수 * 4 + me.g.외로움 * 0.22 + r.like * 0.02 + (named(me, q.id) ? 0 : 3 + 4 * me.t.말수)) {
           this.chat(me, q);
           break;
         }
@@ -2961,6 +2986,11 @@ export class World {
   }
 }
 const t0 = (t, k) => t % k === 0;
+const grows = (q, wet) => {
+  if (q.g >= 100) return;
+  q.dry = wet ? 0 : Math.min(100, q.dry + 9);
+  q.g = Math.min(100, q.g + 6.6 * (1.08 - 0.4 * Math.min(1, q.thin / 100)) * (q.dry > 75 ? 0.25 : q.dry > 50 ? 0.7 : 1));
+};
 void FAMILY;
 
 // 같은 것을 가리키는 것끼리 이어진 채로 글자로 옮긴다

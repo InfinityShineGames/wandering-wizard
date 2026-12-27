@@ -262,7 +262,8 @@ export const practise = (me, k, h) => {
 };
 export const GARB = Object.keys(X).filter((x) => X[x].dress);
 // ---- 살림: 우리 집에 이것이 하나 더 있으면 얼마나 좋은가
-const best = (me, p) => Math.max(...crew(me).map((q) => (q === me.id ? (me.sk[p] ?? 0) : (me.mem.deft?.[q]?.[p] ?? (me.mem.who?.[q]?.does?.[p] ? 0.6 : 0)))), 0.25);
+/* 저 사람이 그 일을 얼마나 하는지, 내가 아는 만큼 */ export const canDo = (me, q, p) => (q === me.id ? (me.sk[p] ?? 0) : (me.mem.deft?.[q]?.[p] ?? (me.mem.who?.[q]?.does?.[p] ? 0.6 : 0)));
+const best = (me, p) => Math.max(...crew(me).map((q) => canDo(me, q, p)), 0.25);
 // 이것을 드는 일에 우리 집에서 가장 익숙한 손. many 한 번에 많이 나오는 것을 만드는 일인가
 const hand = (me, x, many) =>
   Math.max(
@@ -271,29 +272,19 @@ const hand = (me, x, many) =>
       .filter((w) => w.need[x] && !mid(w.out) && (many ? w.n >= 8 : !w.goods))
       .map((w) => best(me, w.key)),
   );
-const MINE = new WeakMap(),
-  shelf = (me) => {
-    const v = (me.mem.wv ?? 0) + me.home + Object.keys(me.mem.gone ?? {});
-    let q = MINE.get(me);
-    if (q?.v !== v) MINE.set(me, (q = { v, T: {} }));
-    return q.T;
-  }; // 식구가 바뀌면 다시 센다
 export const target = (me, x) => {
   if (me.mem.razed?.['*' + x]) return 0;
   /* 담아 둘 것이 없다 */ const h = me.home,
-    k = x,
-    TARGET = shelf(me);
-  if (TARGET[k] !== undefined) return TARGET[k];
+    K = X[x].keep;
+  if (!K) return 0;
   const M = crew(me).length;
-  const K = X[x].keep;
-  if (!K) return (TARGET[k] = 0);
   const big = K.big || K.sq ? hand(me, x, 1) : 0;
   let n = (K.n ?? 0) + (K.per ?? 0) * M;
   if (K.big && big > K.big[0]) n += K.big[1];
   else if (K.any && hand(me, x, 0) > K.any[0]) n += K.any[1];
   if (K.sq) n = big > K.sq[0] ? K.sq[1] + K.sq[2] * sq(big) : K.sq[3];
   if (K.roof) n = THATCH.includes('r' + h.slice(1)) ? K.roof : K.one && hand(me, x, 0) > K.one[0] ? K.one[1] : 0;
-  return (TARGET[k] = n);
+  return n;
 };
 const GOODS = () => ways().filter((w) => w.goods && !mid(w.out)); // 만들어 둘 수 있는 것들
 export const foodAt = (me, ref) => {
@@ -531,7 +522,7 @@ export const handsOf = (me, c) => ({
   mate: (q) => {
     const near =
       c.near
-        .filter((o) => !o.child && !o.sleep && !o.sick && !o.busy && o.id !== q.id && (kin(q.id, o.id) || rel(q, o.id).like > 35))
+        .filter((o) => !o.child && !o.sleep && !o.down && !o.sick && !o.busy && o.id !== q.id && (kin(q.id, o.id) || rel(q, o.id).like > 35))
         .sort((a, b) => (kin(q.id, b.id) ? 40 : 0) + rel(q, b.id).like - (kin(q.id, a.id) ? 40 : 0) - rel(q, a.id).like)[0]?.id ??
       /* 곁에 없으면 집의 어른 가운데 가장 가까운 사이. 죽은 줄 아는 사람은 부르지 않는다 */ crew(q)
         .filter((o) => o !== q.id && PEOPLE[o].age > 15 && !q.mem.gone?.[o] && !q.mem.seen[o]?.down && !q.mem.seen[o]?.sick && !(q.mem.nogo?.[o] > c.t - wait4(q, o)))
@@ -590,7 +581,7 @@ export function consider(me, c) {
   // 먹기 · 마시기
   const meal = hb(me, '끼니', h) > 0.9,
     table = me.at === home ? c.near.filter((q) => kin(me.id, q.id) && q.eating).length : 0;
-  /* 깨어서 아직 빌지 않았다. 믿음이 깊을수록 먹기를 미루고, 배가 고플수록 못 미룬다. 몫은 잠정 */ const fast = (me.prayed ?? -1e9) < (me.wokeAt ?? t) && t - (me.wokeAt ?? t) < 240 ? Math.max(0, 20 * (T.믿음 - 0.5) - press(g.허기) * 0.08) : 0;
+  /* 밤잠에서 깨어 아직 빌지 않았다. 낮잠은 새 하루가 아니다. 믿음이 깊을수록 먹기를 미루고, 배가 고플수록 못 미룬다. 몫은 잠정 */ const fast = me.risen !== undefined && (me.prayed ?? -1e9) < me.risen && t - me.risen < 240 ? Math.max(0, 20 * (T.믿음 - 0.5) - press(g.허기) * 0.08) : 0;
   if (g.허기 > (meal || table ? 34 : 41))
     for (const x of [...foods(me), ...lists(me).odd]) {
       const e = eff(me, x),
@@ -972,7 +963,7 @@ export function consider(me, c) {
     add('신심', v, pray(me, c, me.at ?? null));
   } // 빌 자리가 없으면 있는 데서 빈다
   const rope = belfry && spot(me, belfry).pull;
-  /* 거기 매인 줄을 당기면 멀리까지 들린다. 언제 치는지는 정해져 있지 않다: 늘 치던 때와, 동트고 해 지는 하늘이 마음을 부른다 */ const ring = rope && me.age > 13 && bell > 300 ? Math.min(1, hb(me, belfry, h)) * (c.dark > 0.05 && c.dark < 0.9 ? 1 : 0.4) : 0;
+  /* 거기 매인 줄을 당기면 멀리까지 들린다. 언제 치는지는 정해져 있지 않다: 늘 치던 때이거나, 동트고 해 지는 하늘이 마음을 부를 때 */ const ring = rope && me.age > 13 && bell > 300 ? Math.min(1, hb(me, belfry, h) + (c.dark > 0.05 && c.dark < 0.9 ? 0.6 : 0)) : 0;
   if (ring > 0)
     add(
       '신심',
@@ -1067,6 +1058,9 @@ export function consider(me, c) {
           whom: b,
         });
     }
+    /* 방금 잡혔으면 되쫓고, 방금 잡았으면 달아난다. 놀 마음이 있을 때만 */ const tagd = me.mem.tag;
+    if (tagd && t - tagd.t < 4 && playful(me, c) && rel(me, tagd.w).like >= 0 && c.near.some((q) => q.id === tagd.w && !q.sleep && !q.down))
+      add('심심', (bore + 14) * youth(me.id) + rel(me, tagd.w).like * 0.05, tagd.it ? chaseBack(tagd.w) : [{ a: '이동', to: home, away: P_(tagd.w), flee: 1, run: 1 }], { key: '놀이', whom: tagd.w });
     if (youth(me.id) > 0 && !c.wet) {
       const f = c.near.filter((q) => youth(q.id) > 0 && q.id !== me.id && !q.sleep && !q.sick);
       if (f.length)
@@ -1923,7 +1917,7 @@ export function found(me, w) {
     all = Object.values(S).reduce((n, v) => n + v, 0),
     L = Object.keys(S)
       .map(Number)
-      .filter((q) => q !== w)
+      .filter((q) => q > 0 && q !== w)
       .sort((a, b) => S[b] - S[a]);
   if (S[w]) me.grief *= 1 - S[w] / all;
   delete S[w];

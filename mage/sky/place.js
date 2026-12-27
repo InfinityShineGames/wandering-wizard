@@ -472,7 +472,10 @@ export const Place = {
         per = Math.min(l.n, u.b.per ?? 1);
       l.n -= per;
       l.P[u.i] = null;
-      if (lost) continue;
+      if (lost) {
+        this.ended({ ...l, n: per }, '아래로 빠짐', w, u.x);
+        continue;
+      }
       if (this.swept(u.x, l, p)) continue;
       const to = brk ? SPOIL : u.x,
         n = {
@@ -497,6 +500,7 @@ export const Place = {
       n.k = ++this.uid;
       ((this.store[bag] ??= {})[to] ??= []).push(n);
       u.k2 = n.k;
+      u.l2 = { ref: bag, l: n };
     }
     for (const [u] of gone) if (u.l.P) u.l.P = u.l.P.filter((p) => p !== null);
     for (const x of Object.keys(S)) {

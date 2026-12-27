@@ -242,13 +242,13 @@ export const Heat = {
       /* 든 것에 불이 붙으면 놓아 버린다 */ const me = g.held,
         l = this.take('p' + me.id, g.x, g.l.n)[0];
       if (!l) return;
-      this.dropAt(g.x, l, [me.x, this.footY(me) + 0.7, me.z], '놓침', me.id);
-      g.ref = this.nearRef(me.x, me.z);
-      g.l = l;
-      if (!l.k) return;
-      g.k = 'l' + l.k;
-      g.held = null;
+      /* 떨어져 구른 것은 새 묶음이 된다. 불은 거기 옮겨 가 있다 */ const o = this.dropAt(g.x, l, [me.x, this.footY(me) + 0.7, me.z], '놓침', me.id);
       this.stop(me);
+      if (!o?.l.k) return;
+      g.ref = o.ref;
+      g.l = o.l;
+      g.k = 'l' + o.l.k;
+      g.held = null;
     }
     if (g.q) g.q.burn = 1;
     const last = m.last * (0.6 + 0.4 * Math.min(4, kg));

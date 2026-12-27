@@ -214,7 +214,7 @@ export const Raise = {
             }
           }
         }
-        if (ok && f.wet > 0.6) Object.assign((f.proof ??= {}), { rain: 1, at: this.t });
+        if (ok && f.wet > 0.6) Object.assign((f.proof ??= {}), { rain: this.t });
       }
     }
   },

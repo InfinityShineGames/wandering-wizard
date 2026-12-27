@@ -1,0 +1,131 @@
+// 적대적 검토에서 나온 잘못이 되살아나지 않는지. 시험마다 어느 검토에서 나왔는지 적는다
+import './lawland.js';
+import test from 'node:test';
+import ok from 'node:assert/strict';
+const { stage, at, home, run, lay, U, cellAt, S, LAND } = await import('./lawkit.js');
+const M = await import('../sky/mind.js'),
+  { STREAM: D } = await import('../sky/stream.js'),
+  { isFuel } = await import('../sky/stuff.js'),
+  { bodyOf } = await import('../sky/tops.js'),
+  { floats } = await import('../sky/body3.js'),
+  { ways } = await import('../sky/matter.js');
+const EMPTY = [-14, -12],
+  heart = (W, q) => M.heart(q, W.view(q, W.look(q))),
+  count = (W, x) => Object.values(W.store).reduce((n, r) => n + (r[x] ?? []).reduce((m, l) => m + l.n, 0), 0);
+test('5차: 물이 쓸어 가는 것은 물에 잠긴 바로 그것이다. 마른 땅에 놓인 같은 물건은 그대로 있다', () => {
+  const W = stage(10, [1]),
+    x = Object.keys(S).find((k) => !bodyOf(k).pour && floats(k) && (bodyOf(k).per ?? 1) === 1 && bodyOf(k).size[1] > 0.02 && S[k].w < 9 && !LAND.STUFF[k].soak);
+  let z = 0,
+    d = 0;
+  for (let q = -12; q < 12; q += 0.5) if (W.deepAt(D.mid(q), q) > d) [d, z] = [W.deepAt(D.mid(q), q), q];
+  const m = D.mid(z),
+    ref = W.nearRef(m, z);
+  for (const r in W.store) delete W.store[r][x];
+  for (const q of W.p) if (q) delete q.hand[x];
+  lay(W, ref, x, 1, [m + 5, W.soilY(m + 5, z), z]);
+  lay(W, ref, x, 1, [m, W.soilY(m, z), z]);
+  W.t = Math.ceil(W.t / 5) * 5;
+  W.sweeps();
+  ok.equal(count(W, x), 1);
+  ok.equal(W.run.afloat?.length ?? 0, 1);
+  const l = W.store[ref][x][0];
+  ok.ok(Math.abs((l.at ?? l.P[0])[0] - m) > 3, '남은 것은 마른 땅의 것이다');
+});
+test('5차: 땅 파기를 거들어도 한 삽보다 깊이 지나치지 않는다', () => {
+  const go = (both) => {
+      const W = stage(10, [1, 2]),
+        a = at(W, 1, EMPTY[0] - 0.8, EMPTY[1]),
+        b = at(W, 2, EMPTY[0] + 0.8, EMPTY[1]),
+        c = cellAt(...EMPTY),
+        y = W.topOf(c),
+        x = LAND.JOIN.tool.dig;
+      a.age = b.age = 30;
+      b.t = { ...b.t, 인정: 1 };
+      M.rel(b, 1).like = 90;
+      for (const q of [a, b]) W.put('p' + q.id, x, [{ n: 1, made: [] }]);
+      W.set(a, { why: '살림', v: 99, s: [{ a: '힘', with: x, on: { xz: EMPTY }, dir: [0, -0.7, 0.9], size: 1, til: y - 0.05 * U }] });
+      let n = 0;
+      for (let i = 0; i < 60; i++) {
+        W.step();
+        const k = both && a.doing && !b.doing && heart(W, b).find((o) => o.s?.[0]?.a === '힘' && o.whom === 1);
+        if (k) n += W.set(b, k) === false ? 0 : 1;
+      }
+      return [(y - W.topOf(c)) / U, n];
+    },
+    [one] = go(0),
+    [two, n] = go(1);
+  ok.ok(Math.abs(one - 0.05) < 0.005, one + '');
+  ok.ok(n > 0, '곁에서 거들었다');
+  ok.ok(two < 0.075, two + '');
+});
+test('5차: 손에 든 것에 붙은 불은 놓은 뒤에도 그것을 태운다', () => {
+  const W = stage(10, [1]),
+    me = at(W, 1, ...EMPTY),
+    x = Object.keys(S).find((k) => S[k].mat?.heat && isFuel(k));
+  W.put('p1', x, [{ n: 1, made: [] }]);
+  let o = null;
+  W.each((k) => {
+    if (k.held === me && k.x === x) o = k;
+  });
+  o.p = o.spot([EMPTY[0], 0, EMPTY[1]]);
+  W.kindle(o, null);
+  ok.equal(me.hand[x], undefined);
+  W.burning();
+  ok.equal(W.blaze.length, 1);
+});
+test('5차: 낮잠에서 깼다고 단식을 다시 하지 않는다', () => {
+  const eat = (nap) => {
+    const W = stage(13.5, [1]),
+      q = home(W, 1);
+    q.age = 40;
+    q.t = { ...q.t, 믿음: 1 };
+    q.g.허기 = 50;
+    q.risen = W.t - 510;
+    q.prayed = W.t - 410;
+    q.wokeAt = nap ? W.t - 5 : q.risen;
+    return heart(W, q).find((k) => k.why === '허기').v;
+  };
+  ok.equal(eat(1), eat(0));
+});
+test('5차: 쓰러져 누운 사람에게 함께 들자고 하지 않는다', () => {
+  const f = (down) => {
+    const W = stage(10, [1, 2]),
+      me = at(W, 1, -13, -12),
+      q = at(W, 2, -14, -12);
+    if (down) Object.assign(q, { down: true, pose: '눕기', sick: 40, mien: { ...(q.mien ?? {}), ill: 40 } });
+    M.rel(me, 2).like = 80;
+    return M.handsOf(me, W.view(me, W.look(me))).mate(me);
+  };
+  ok.equal(f(0), 2);
+  ok.notEqual(f(1), 2);
+});
+test('5차: 멀리서 자는 식구는 남이 마친 일과 갚은 빚을 모른다', () => {
+  const W = stage(10, [1, 2]),
+    a = at(W, 1, ...EMPTY),
+    b = home(W, 2);
+  b.sleep = 1;
+  b.mem.st = { 's:널터': { 어지름: 77 } };
+  W.st['s:널터'] = { 어지름: 3 };
+  const r = ways().find((w) => w.key);
+  W.learn(a, r, true, 0.3, 0.3, { w: 1, a: '바꿈', at: 's:널터', ok: true, xz: [...EMPTY] });
+  ok.equal(b.mem.st['s:널터'].어지름, 77);
+});
+test('5차: 남의 참 솜씨가 아니라 내가 아는 솜씨로 누구에게 말할지 고른다', () => {
+  const W = stage(10, [1, 2, 3]),
+    me = home(W, 1);
+  const pick = (real, known) => {
+    me.mem.say = [];
+    me.mem.deft = {};
+    for (const i of [2, 3]) {
+      for (const k in W.p[i].sk) W.p[i].sk[k] = 0;
+      me.mem.deft[i] = {};
+    }
+    for (const k in me.sk) me.sk[k] = 0;
+    W.p[real].sk['끈 꼬기'] = 0.9;
+    me.mem.deft[known]['끈 꼬기'] = 0.9;
+    W.short(me, 'h1', '끈');
+    return me.mem.say.at(-1)?.to;
+  };
+  ok.equal(pick(2, 3), 3);
+  ok.equal(pick(3, 2), 2);
+});

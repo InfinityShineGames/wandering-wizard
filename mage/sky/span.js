@@ -470,15 +470,16 @@ export const Span = {
     if (sq(c[0] - me.x) + sq(c[1] - me.z) > 150) return;
     const was = (me.mem.fr ??= {})[f.k];
     /* t0 다 선 것을 처음 본 때 */ me.mem.fr[f.k] = { whole: !!f.done, tilt: f.tilt ?? 0, n: f.parts.length, drip: !!f.drip, t: this.t, free: 1, ...(f.done ? { t0: was?.t0 ?? this.t } : {}) };
-    /* 바람과 비가 오기 전부터 서 있던 것을 본 사람만, 그것이 버텼다는 것을 안다 */ if (f.by !== me.id && f.proof?.at > (me.mem.fr[f.k].t0 ?? 1e9) && f.done && me.age > 10) {
+    /* 바람이나 비가 오기 전부터 서 있던 것을 본 사람만, 그것이 거기에 버텼다는 것을 안다 */ const t0 = me.mem.fr[f.k].t0 ?? 1e9;
+    if (f.by !== me.id && f.proof && f.done && me.age > 10) {
       /* 비와 바람에 버틴 것을 보면 그 모양을 배운다 */ const S = style(me),
         P = f.proof,
         c = {};
-      if (P.wind) {
+      if (P.wind > t0) {
         /* 끈을 몇 번 감았는지는 보이고, 땅에 묻힌 깊이는 안 보인다 */ const turns = Math.min(4, P.turns);
         if (turns > S.turns) c.turns = turns;
       }
-      if (P.rain && Math.min(0.46, f.tilt) > S.tilt + 0.03) c.tilt = f.tilt;
+      if (P.rain > t0 && Math.min(0.46, f.tilt) > S.tilt + 0.03) c.tilt = f.tilt;
       if (Object.keys(c).length) {
         Object.assign((me.mem.craft ??= {}), c);
         this.knew(me, '보고 배움', JOIN.key, { of: f.by, use: Object.keys(c)[0], at2: f.ref });

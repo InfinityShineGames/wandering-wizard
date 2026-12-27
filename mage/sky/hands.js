@@ -143,13 +143,13 @@ export const Hands = {
     }
     if (me.key === '놀이') this.tagged(me, q);
   },
-  // 잡힌 아이가 놀 마음이면 이번에는 그 아이가 쫓는다
+  // 놀다가 손이 닿았다. 잡은 쪽도 잡힌 쪽도 그것을 알 뿐이고, 되쫓을지 달아날지는 저마다 정한다(mind.js tagging)
   tagged(me, q) {
     M.rel(me, q.id).like = Math.min(100, M.rel(me, q.id).like + 0.8);
-    if (q.sleep || q.doing || q.eating || !M.playful(q, this.view(q, [])) || M.rel(q, me.id).like < 0 || this.over(q.x, q.z)) return;
-    this.set(q, { why: '심심', key: '놀이', whom: me.id, s: M.chaseBack(me.id) });
-    me.plan.push({ a: '이동', to: me.home, away: P_(q.id), flee: 1, run: 1 });
-    me.key = '놀이';
+    me.mem.tag = { w: q.id, t: this.t, it: 0 };
+    if (q.sleep) return;
+    q.mem.tag = { w: me.id, t: this.t, it: 1 };
+    if (!q.doing && !q.eating) q.think = 1;
   },
   // 물건. 자리에 놓인 것, 남의 손에 든 것, 이미 제 손에 든 것
   thing4(me, s, H) {
@@ -326,8 +326,7 @@ export const Hands = {
     this.emit(e);
     if (due) {
       /* 임자의 자리에 도로 갖다 놓은 것도 갚은 것이다. 그 집 사람은 봐야 안다 */ me.mem.owe = me.mem.owe.filter((d) => d !== due);
-      const F = this.p.filter((q) => q && q.home === h2);
-      if (F.some((q) => e.seen?.includes(q.id))) for (const q of F) q.mem.lent = q.mem.lent.filter((d) => d.to !== me.id);
+      for (const q of this.p) if (q && q.home === h2 && e.seen?.includes(q.id)) q.mem.lent = q.mem.lent.filter((d) => d.to !== me.id);
     }
     if (P?.alms) {
       me.mem.gave = this.t;
@@ -380,7 +379,7 @@ export const Hands = {
     let q = this.p[who(s.to)];
     if (!q || q === me) return false;
     if (s.any && s.re === undefined && (q.sleep || !this.open(q, me) || d2(q, me) > 100))
-      q = this.p.find((o) => o && o !== me && liveAt(me, o.id) === liveAt(me, q.id) && !o.sleep && this.open(o, me) && d2(o, me) < 100) ?? q;
+      q = this.p.filter((o) => o && o !== me && !o.away && !o.dead && liveAt(me, o.id) === liveAt(me, q.id) && !o.sleep && this.open(o, me) && d2(o, me) < 100).sort((a, b) => d2(a, me) - d2(b, me))[0] ?? q;
     if (q.sleep || d2(q, me) > (s.re !== undefined || s.any ? 100 : 9) || !this.open(q, me)) return false;
     const g = this.nigh(me, q, s, 1.7);
     if (g !== true) return g;
@@ -414,7 +413,7 @@ export const Hands = {
     M.gave(me, q.id, { 허기: X[x].h, 목마름: X[x].d, 추움: X[x].dress }, this.t);
     if (due) {
       me.mem.owe = me.mem.owe.filter((d) => d !== due);
-      for (const p of this.p) if (p && p.home === q.home) p.mem.lent = p.mem.lent.filter((d) => d.to !== me.id);
+      for (const p of this.p) if (p && p.home === q.home && (p === q || e.seen?.includes(p.id))) p.mem.lent = p.mem.lent.filter((d) => d.to !== me.id);
       this.stow(q, x, k);
     }
     const eat = M.given(q, x, k);

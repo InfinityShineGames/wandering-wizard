@@ -271,15 +271,12 @@ export const Give = {
     ]);
     this.put(ref, x, [l], { how, w });
     this.quiet = 1;
-    this.tumble(
-      ref,
-      l.P.map((q, i) => ({ x, l, i, p: q, b, v: [0, 0, 0] })),
-      { how, w, ...(wind ? { wind } : {}) },
-    );
+    const U = l.P.map((q, i) => ({ x, l, i, p: q, b, v: [0, 0, 0] }));
+    this.tumble(ref, U, { how, w, ...(wind ? { wind } : {}) });
     this.quiet = 0;
+    /* 어디에 놓였나. 물에 쓸려 갔거나 밑으로 빠졌으면 없다 */ return U.map((u) => u.l2).find(Boolean) ?? (l.n > 0 ? { ref, l } : null);
   },
   lets(q, how = '놓침') {
-    if (0) return;
     for (const x of Object.keys(q.hand)) for (const l of this.take('p' + q.id, x, 99)) this.dropAt(x, l, [q.x, this.footY(q) + 0.7, q.z], how, q.id);
   },
   // ---- 힘. 떨어지고 날아온 것이 닿은 데마다 세기(J)를 넘긴다

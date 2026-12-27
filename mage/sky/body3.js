@@ -447,15 +447,12 @@ export const Body3 = {
             push = 550 * u * u * 2 * b.size[0] * h * sub;
           if (lift < W && push < 0.7 * (W - lift)) continue;
           if (this.split(p[0], p[2], D.mid(p[2]), p[2]) > 0) continue;
-          /* 개울까지 벽이 막고 있으면 방 안에서 떠돌 뿐이다 */ const S = this.store[ref],
-            out = this.take(ref, x, l.n, null, l.at);
-          void out;
-          const i = S[x]?.indexOf(l) ?? -1;
-          if (i >= 0) {
-            S[x].splice(i, 1);
-            if (!S[x].length) delete S[x];
-          }
-          for (const o of out.length ? out : [l]) this.adrift(x, o, p[0], p[2], 1);
+          /* 개울까지 벽이 막고 있으면 방 안에서 떠돌 뿐이다. 떠내려가는 것은 물에 잠긴 바로 그 묶음이다 */ const S = this.store[ref],
+            i = S[x]?.indexOf(l) ?? -1;
+          if (i < 0) continue;
+          S[x].splice(i, 1);
+          if (!S[x].length) delete S[x];
+          this.adrift(x, l, p[0], p[2], 1);
         }
       }
     }

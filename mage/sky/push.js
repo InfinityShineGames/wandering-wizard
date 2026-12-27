@@ -263,8 +263,7 @@ export const Push = {
       const P = (f.proof ??= {}),
         T = f.parts.filter((q) => q.post),
         B = f.parts.filter((q) => q.bar || q.slope);
-      P.wind = 1;
-      P.at = this.t;
+      P.wind = this.t;
       if (T.length) P.deep = Math.min(...T.map((q) => q.deep));
       if (B.length) P.turns = Math.min(...B.map((q) => q.ties));
     }
