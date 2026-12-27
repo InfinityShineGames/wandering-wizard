@@ -26,7 +26,7 @@ export const land = (first = [], ground = {}, more = {}) => {
     n = N * N,
     P = 80;
   return {
-    known: { kinds: { ...kinds, ...more.kinds }, body: '사람', uses: { lie: '눕는다', sit: '앉는다', wear: '입는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground } },
+    known: { kinds: { ...kinds, ...more.kinds }, body: '사람', uses: { lie: '눕는다', sit: '앉는다', wear: '입는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground }, ...more.known },
     truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀', rain: '하늘이 내림', come: '물이 실어 옴', gone: '물에 떠나감', deep: '스며듦', air: '마름', burn: '탐' }, mats: { ...mats, ...more.mats }, kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] }, ...more.top },
   };
 };
