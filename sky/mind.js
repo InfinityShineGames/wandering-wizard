@@ -1238,6 +1238,8 @@ const arms = (me, w, at0, c) => {
     for (const x in me.mem.stock[ref] ?? {})
       if (!C.has(x) && !w.need[x] && X[x] && !X[x].h && !X[x].tap && bel(me, ref, x) >= 1 && X[x].w <= strong(me) * 0.6) C.set(x, ref);
   };
+  /* 함께 사는 사람이 제 몸처럼 지니는 것은 말없이 집어 쓰지 않는다 */ for (const o of PEOPLE)
+    if (o?.kit && 'h' + o.home === home) for (const x of o.kit) if (!me.kit?.includes(x) && !C.has(x)) C.set(x, undefined);
   near(at0);
   near(home);
   for (const x in K.t)
@@ -1248,6 +1250,7 @@ const arms = (me, w, at0, c) => {
       }
   let b = null;
   for (const [x, src] of C) {
+    if (src === undefined) continue;
     const v = hopeOf(K, x);
     if (v < top * 0.04) continue;
     const far = src && src !== at0 && src !== me.at ? c.span(src, at0) : 0,
@@ -1437,7 +1440,7 @@ const resembles = (me, w) => {
   }
   return b;
 };
-function make(me, w, c, k, joy, after) {
+export function make(me, w, c, k, joy, after) {
   const r = w.r,
     h = c.h,
     id = P_(me.id),
