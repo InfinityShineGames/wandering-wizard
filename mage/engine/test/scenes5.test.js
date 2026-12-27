@@ -8,15 +8,27 @@ import { make as foods } from '../2-mind/food.js';
 import { live, door, side } from './live.js';
 import { turn, clock, drift, shine, wakes, dozes, NOON } from '../0-kernel/sleep.js';
 const body = (x) => ({ hunger: 5, thirst: 5, tired: 10, sleepy: 8, gut: 0, ...x }),
-  goer = (key, p, eat, 성미) => man(key, p, { knows: { eaten: [eat] }, nature: { 성미 }, dir: [0, p[2] > 0 ? -1 : 1], body: body({ hunger: 60 }) }),
-  hall = (w) => [...door(-3, w), ...door(3, w), ...side(w + 0.08, -3, 3), ...side(-w - 0.08, -3, 3)];
-test('70cm 복도에서 마주친 둘은 몸을 틀어 지나간다. 성미가 같아도 된다', () => {
-  for (const [a, b] of [[0.5, 0.5], [1, 1], [0, 0], [0, 1]]) {
-    const w = live([goer(1, [0, 0, -4], '빵', a), goer(2, [0, 0, 4], '떡', b)], [...hall(0.35), { kind: '빵', at: { p: [0, 0, 6] } }, { kind: '떡', at: { p: [0, 0, -6] } }]);
-    w.run(90);
-    ok.ok(w.at(1)[2] > 3 && w.at(2)[2] < -3, JSON.stringify([a, b, w.at(1), w.at(2)]));
-    ok.ok((w.stuck[1] ?? 0) + (w.stuck[2] ?? 0) < 4);
-  }
+  // 길이 2·len 너비 2·w 복도의 양 끝에서 마주 온다
+  meet = (len, w, a, b, x = 0) => live([goer(1, [x, 0, -len - 1], '빵', a), goer(2, [0, 0, len + 1], '떡', b)], [...door(-len, w), ...door(len, w), ...side(w + 0.08, -len, len), ...side(-w - 0.08, -len, len), { kind: '빵', at: { p: [0, 0, len + 3] } }, { kind: '떡', at: { p: [0, 0, -len - 3] } }]),
+  goer = (key, p, eat, 성미) => man(key, p, { knows: { eaten: [eat] }, nature: { 성미 }, dir: [0, p[2] > 0 ? -1 : 1], body: body({ hunger: 60 }) });
+test('복도에서 똑바로 마주 온 둘은 저마다 제 쪽 벽으로 붙고 몸을 틀어 지나간다. 길이 · 너비 · 성미가 어떻든', () => {
+  for (const len of [1, 1.5, 2, 3, 4])
+    for (const half of [0.33, 0.35, 0.4, 0.45, 0.6])
+      for (const [a, b] of [[0.5, 0.5], [1, 1], [0, 1]]) {
+        const w = meet(len, half, a, b);
+        w.run(90);
+        ok.ok(w.at(1)[2] > len && w.at(2)[2] < -len, JSON.stringify([len, half, a, b, w.at(1), w.at(2)]));
+        ok.ok((w.stuck[1] ?? 0) + (w.stuck[2] ?? 0) < 4);
+      }
+});
+test('누군지 모를 사람이 지나가고 나면 그 자리는 빈 줄로 안다. 누워 있던 자리는 한동안 찬 줄로 안다', () => {
+  const run = (lies) => {
+    const w = live([man(1, [2.5, 0, 0], { dir: [-1, 0], body: body() }), man(2, [0, 0, 0], { body: body() })], [], { start: 75600, force: { 1: [[rest(3600)]], 2: [[...(lies ? [pose('lie')] : [{ act: { do: 'go', path: [[0, 0, -7]], pace: 0.3 } }]), rest(3600)]] } });
+    w.run(400);
+    return w.mind(1).dim.filter((q) => Math.abs(q.p[2]) < 1).length;
+  };
+  ok.equal(run(0), 0);
+  ok.equal(run(1), 1);
 });
 test('문간에 앉거나 선 사람은 누가 지나가려 하면 비켜 준다. 급한 일이 있어 못 비키는 짝에서는 못 지나간다', () => {
   for (const p of ['sit', 'stand']) {

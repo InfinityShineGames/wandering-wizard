@@ -9,6 +9,10 @@ import { make as foods } from './food.js';
 const SAME = 0.3,
   SOUR = 7200;
 const gap = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+// 다시 보지 않아도 그 자세로 거기 그대로 있다고 믿는 동안(초). 선 사람은 곧 움직이고, 앉은 사람은 한참, 누운 사람은 한잠을 거기 있다 · 사람이 걷는 빠르기(m/s). 잠정
+const TRUST = { stand: 60, sit: 1800, kneel: 600, crawl: 30, lie: 28800 },
+  STROLL = 1.35;
+const stays = (q, t) => t - q.t < (TRUST[q.pose] ?? 60);
 export const make = (C) => {
   const F = foods(C);
   // 믿는 벽들로 눈길이 막히나
@@ -114,7 +118,13 @@ export const make = (C) => {
           return b !== undefined && catches(gap(eye, p) * 1.1, top, b) && !hides(v.people, eye, p) && clear(m, B, eye, p);
         };
       for (const q of Object.values(m.folk)) if (q.t !== t && !q.gone && !dim.some((o) => gap(o.p, q.p) < SAME * 2) && empty(q)) q.gone = t;
-      /* 누군지 몰라도 몸이 있으면 자리는 찼다. 다시 보일 때까지 거기 있다고 믿는다 */ m.dim = [...dim.map((q) => ({ ...q, t })), ...m.dim.filter((q) => !v.people.some((o) => gap(o.p, q.p) < SAME * 2) && !empty(q))];
+      /* 누군지 몰라도 몸이 있으면 자리는 찼다. 다시 보일 때까지 거기 있다고 믿는다 */ const was = m.dim.filter((q) => !v.people.some((o) => gap(o.p, q.p) < SAME * 2) && !empty(q)).sort((a, b) => a.t - b.t);
+      /* 몸은 하나라 한 번에 한 자리에만 있다. 새로 보인 누군지 모를 몸은, 그동안 걸어올 수 있던 데에 있던 몸이 옮겨 온 것이다. 걷는 몸은 자리로 적지 않는다 */ for (const o of v.people) {
+        if (m.dim.some((q) => gap(o.p, q.p) < SAME * 2)) continue;
+        const i = was.findLastIndex((q) => gap(o.p, q.p) < STROLL * (t - q.t) + SAME);
+        if (i >= 0) was.splice(i, 1);
+      }
+      m.dim = [...dim.filter((q) => q.still).map((q) => ({ ...q, t })), ...was.filter((q) => stays(q, t))];
       for (const i of lost) {
         m.on[i] = 0;
         m.gone[i] = t;
@@ -128,7 +138,7 @@ export const make = (C) => {
   };
   // 거기 있다고 믿는 몸들. 누군지 아는 사람과 모르는 몸
   function bodies(m) {
-    return [...Object.values(m.folk).filter((q) => !q.gone), ...m.dim];
+    return [...Object.values(m.folk), ...m.dim].filter((q) => !q.gone && stays(q, m.t));
   }
   // 거기 있던 그것이 n 만큼 줄었다고 고쳐 적는다
   function less(m, w, n, t) {
