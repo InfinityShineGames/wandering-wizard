@@ -64,7 +64,7 @@ export const make = (C) => {
           F.tried(m, g.what.like);
           if (m.ate) F.felt(m, g.what.like, m.ate, v.self.g, d.n);
         }
-        /* 놓으려다 못 놓은 데 */ if (g.how === 'lay' && d.no && (g.to?.p ?? g.to?.in?.p)) m.fails.push({ do: 'lay', p: g.to.p ?? g.to.in.p, t: v.t });
+        /* 놓으려던 데에 못 놓았다 */ if (g.how === 'lay' && d.no && !d.cut) m.fails.push({ do: 'lay', p: g.to.p ?? g.to.in?.p ?? v.self.p, t: v.t });
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) m.fails.push({ do: 'pose', p: g.at ?? v.self.p, t: v.t });
       }
       /* 먹고 마시고 쉰 데는 다니는 데가 된다. 처음 온 사람도 이렇게 제 데가 생긴다 */ for (const d of v.did) if ((d.do === 'gulp' && d.n > 0) || (d.do === 'rest' && d.sec > STAY)) if (!m.places.some((o) => gap(o.p, d.at) < APART + (o.r ?? 0))) m.places = [...m.places, { p: d.at, r: 1.5 }];
@@ -72,6 +72,7 @@ export const make = (C) => {
     },
     // 둘러본 것
     round: (m, v) => {
+      C.land.round(m, v);
       const eye = eyeOf(m.self.p, m.self.pose, m.tall),
         seen = new Set(),
         lit = new Map(v.floor.map(([c, b]) => [c, b])),

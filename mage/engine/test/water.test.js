@@ -1,0 +1,135 @@
+// 물. 비가 내려 흐르고 고이고 새고, 젖고 마르고, 띄우고 떠내려가고, 숨을 막는다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { go, grip, lay, rest, man, drop, gulp } from './kit.js';
+import { scene, ground, cell } from './kit4.js';
+const post = { 말뚝: { mat: '나무', parts: [{ block: [0, 1.1, 0], h: [0.05, 1.1, 0.05] }] } },
+  hut = (kind, y = 2.2) => [{ kind, at: { p: [0, y, 0] } }, ...[-1.4, 1.4].flatMap((x) => [-1.4, 1.4].map((z) => ({ kind: '말뚝', at: { p: [x, 0, z] } })))],
+  depth = (w, x, z) => w.own.ground.read.water(x, z);
+test('비는 낮은 데로 흘러 고이고, 온 것과 스민 것과 마른 것과 나간 것을 다 더하면 0이다', () => {
+  const w = scene([], { sky: '비', ground: ground((x, z) => 40 - (Math.abs(x) < 1.6 && Math.abs(z) < 1.6 ? 30 : 0)) });
+  w.run(3600);
+  ok.ok(depth(w, 0, 0) > 0.015, String(depth(w, 0, 0)));
+  ok.ok(depth(w, 5, 5) < 0.006);
+  ok.ok(w.even() < 1e-6);
+  const dry = scene([], { sky: '맑음', ground: ground((x, z) => (Math.abs(x) < 1.6 && Math.abs(z) < 1.6 ? 10 : 40)) });
+  dry.run(3600);
+  ok.equal(depth(dry, 0, 0), 0);
+});
+test('지붕 밑은 마르고 처마 끝에 물이 떨어진다. 눕힌 짚은 새고, 새는 데 받친 그릇에 물이 찬다', () => {
+  const run = (kind, x = []) => {
+    const w = scene([...hut(kind), ...x], { sky: '비', more: { kinds: post }, ground: ground((x, z) => (Math.abs(x) < 1.2 && Math.abs(z) < 1.2 ? 15 : 0)) });
+    w.run(1800);
+    return w;
+  };
+  const wood = run('판'),
+    straw = run('지붕'),
+    pan = run('지붕', [{ kind: '양동이', at: { p: [0, 0.15, 0] } }]);
+  ok.ok(depth(wood, 0.25, 0.75) < 1e-6);
+  const to = wood.bench.from.rain.map().to;
+  ok.equal(to[cell(0.25, 0.75)], cell(0.75, 1.75), '덮인 데의 비는 가까운 처마 밑으로 간다');
+  ok.equal(to[cell(5, 5)], -1);
+  ok.ok(straw.own.ground.read.damp(cell(0.1, 0.1)) > wood.own.ground.read.damp(cell(0.1, 0.1)));
+  ok.ok(pan.find('물')?.n > 1, String(pan.find('물')?.n));
+  ok.equal(run('판', [{ kind: '양동이', at: { p: [0, 0.15, 0] } }]).find('물'), undefined);
+  ok.ok(pan.even() < 1e-6);
+});
+test('한데 놓은 옷은 비에 젖고 볕에 마른다. 지붕 밑의 것은 젖지 않는다', () => {
+  const wet = (sky, first, x) => {
+    const w = scene(first, { sky, ground: ground((x, z) => (Math.abs(x) < 1.2 && Math.abs(z) < 1.2 ? 15 : 0)), more: { kinds: post, top: { first: x ?? [] } } });
+    w.run(3 * 3600);
+    return w.find('옷').s.wet ?? 0;
+  };
+  ok.ok(wet('비', [{ kind: '옷', at: { p: [0, 0.15, 0] } }]) > 0.9);
+  ok.equal(wet('비', [{ kind: '옷', at: { p: [0, 0.15, 0] } }, ...hut('판', 2.2)]), 0);
+  ok.ok(wet('맑음', [{ kind: '옷', at: { p: [0, 0.15, 0] } }], [{ s: { wet: 1 } }]) < 0.7);
+});
+const LAKE = ground((x) => (x > 0 ? -200 : 0), (x) => (x > 0 ? 180 : 0));
+test('13-4 물 담긴 양동이를 집다 그만두어도, 물 뜨다 그만두어도 물은 하나도 사라지지 않는다', () => {
+  const first = [{ kind: '양동이', at: { p: [-1, 0, 0] } }, { kind: '물', n: 8, at: { in: 0 } }],
+    run = (sec, plan) => {
+      const w = scene(first, { people: [man(1, [-0.6, 0, 0.3], { dir: [1, 0] })], plans: { 1: [plan] }, ground: LAKE });
+      w.run(sec);
+      ok.ok(w.even() < 1e-6);
+      return w;
+    };
+  for (const s of [1, 2, 3]) {
+    const w = run(s, [grip([-1, 0, 0], '양동이'), rest(1), drop(0), rest(50)]);
+    ok.ok(Math.abs(w.T.all().filter((o) => o.kind === '물').reduce((n, o) => n + o.n, 0) - 8) < 1e-9);
+  }
+  /* 물가에서 2초 뜨다 그만둔다 */ const cup = [{ kind: '양동이', at: { p: [-0.9, 0, 0] } }],
+    w = scene(cup, { people: [man(1, [-0.5, 0, 0.2], { dir: [1, 0] })], plans: { 1: [[grip([-0.9, 0, 0], '양동이'), { act: { do: 'join', how: 'lay', what: { p: [0.25, -0.2, 0.25], like: '물' }, to: { in: { hand: 0 } } }, for: 2 }, rest(50)]] }, ground: LAKE });
+  w.run(6);
+  ok.ok(Math.abs(w.find('물').n - 6) < 0.01, String(w.find('물')?.n));
+  ok.deepEqual(w.show('물')[0][1], { in: '양동이' });
+  ok.ok(w.even() < 1e-6);
+});
+test('든 그릇의 물을 불에 부으면 꺼지고, 곁의 땅에 부으면 안 꺼진다. 부은 물은 김과 땅의 물이 된다', () => {
+  const run = (x) => {
+    const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }, { kind: '양동이', at: { p: [-1, 0, 0.3] } }, { kind: '물', n: 5, at: { in: 1 } }], {
+      light: [['가지', 0]],
+      people: [man(1, [-0.8, 0, 0], { dir: [1, 0] })],
+      plans: { 1: [[grip([-1, 0, 0.3], '양동이'), { act: { do: 'join', how: 'lay', what: { hand: 0, in: '물' }, n: 4, to: { p: [x, 0.1, 0] } } }, rest(50)]] },
+    });
+    w.run(20);
+    ok.ok(w.even() < 1e-6);
+    return w;
+  };
+  const a = run(-0.1),
+    b = run(-0.75);
+  ok.equal(a.fires().length, 0);
+  ok.equal(b.fires().length, 1);
+  ok.ok(Math.abs(a.find('물').n - 1) < 0.01);
+  ok.ok(depth(b, -0.75, 0.1) + depth(b, -0.75, -0.1) > 0.005);
+});
+test('쥔 물은 손에서 새고, 엮은 바구니의 물도 샌다. 그릇의 물은 그대로다', () => {
+  const left = (kind) => {
+    const w = scene([{ kind, at: { p: [0, 0, 0] } }, { kind: '물', n: 3, at: { in: 0 } }], {});
+    w.run(180);
+    ok.ok(w.even() < 1e-6);
+    return w.find('물')?.n ?? 0;
+  };
+  ok.ok(left('바구니') < 0.8);
+  ok.equal(left('양동이'), 3);
+  const w = scene([{ kind: '양동이', at: { p: [0, 0, 0.4] } }, { kind: '물', n: 3, at: { in: 0 } }], { people: [man(1, [0, 0, 0])], plans: { 1: [[grip([0, 0, 0.4], '물', 0.4), rest(200)]] } });
+  w.run(5);
+  ok.ok(w.show('물').some(([n, a]) => a.hand && n > 0.3));
+  w.run(120);
+  ok.ok(!w.show('물').some(([, a]) => a.hand));
+  ok.ok(w.even() < 1e-6);
+});
+const RIVER = { rain: '물', waters: [{ kind: '물', top: -20, flows: [0, 0, 1], runs: Array.from({ length: 32 }, (_, j) => [j * 32 + 18, 8]) }] },
+  bed = (x, z) => (x > 1 && x < 5 ? -150 : 0),
+  STREAM = { ground: { stream: { q: 3, slope: 0.0004, rough: 0.04, plain: 0.07, m2: 1e6, keep: 5, lag: 0.02, bears: { deep: 1.15, fast: 0.8, both: 0.8 } } } },
+  brook = () => ground(bed, (x) => (x > 1 && x < 5 ? 130 : 0), RIVER);
+test('뜨는 것은 물을 따라 떠내려가고, 가라앉는 것은 바닥에 있고, 물 밖의 것은 그대로다', () => {
+  const w = scene([{ kind: '통나무', at: { p: [3, -0.3, -4] } }, { kind: '돌', at: { p: [3, -1.5, -4] } }, { kind: '양동이', at: { p: [-2, 0, 0] } }], { ground: brook(), more: STREAM });
+  const v = w.own.ground.read.run(3, 0);
+  ok.ok(v[1] > 0.2 && v[1] < 1.5, String(v));
+  w.run(300);
+  ok.equal(w.find('통나무'), undefined, '땅의 끝을 지나 떠났다');
+  ok.ok(w.out()['물에 떠나감'] < -50);
+  ok.deepEqual(w.show('돌')[0][1].p, [3, -1.5, -4]);
+  ok.deepEqual(w.show('양동이')[0][1].p, [-2, 0, 0]);
+  ok.ok(w.even() < 1e-5, String(w.even()));
+});
+test('깊은 물에 빠진 몸은 떠서 버티고, 헤엄쳐 나온다. 힘이 다한 몸은 가라앉아 숨진다', () => {
+  const pit = (x, z) => x > 0 && x < 6 && Math.abs(z) < 5,
+    POND = ground((x, z) => (pit(x, z) ? -250 : 0), (x, z) => (pit(x, z) ? 235 : 0)),
+    run = (body, plan, sec) => {
+      const w = scene([], { people: [man(1, [3, -0.5, 0], { body: { hunger: 20, thirst: 20, tired: 20, sleepy: 8, gut: 0, ...body } })], plans: { 1: plan }, ground: POND });
+      w.run(sec);
+      return w;
+    },
+    out = [[rest(70), { act: { do: 'go', path: [[-1, 0, 0]], pace: 0.8 } }, { act: { do: 'pose', pose: 'stand' } }, rest(999)]];
+  const a = run({}, [[rest(9999)]], 600);
+  ok.equal(a.own.bodies.read.of(a.k(1)).alive, 1);
+  ok.ok(a.at(1)[1] > -0.7, String(a.at(1)));
+  ok.ok(a.own.bodies.read.of(a.k(1)).g.tired > 40);
+  const b = run({}, out, 120);
+  ok.ok(b.at(1)[0] < 0 && b.at(1)[1] === 0, String(b.at(1)));
+  const c = run({ tired: 95 }, [[rest(9999)]], 900);
+  ok.equal(c.own.bodies.read.of(c.k(1)).alive, 0);
+  ok.ok(c.at(1)[1] < -2);
+});
+void go, lay, gulp;

@@ -19,6 +19,20 @@ import * as hit from '../2-law/hit.js';
 import * as deed from '../2-law/deed.js';
 // 힘과 이어짐:
 // 물과 불:
+import * as weather from '../2-law/weather.js';
+import * as flow from '../2-law/flow.js';
+import * as burn from '../2-law/burn.js';
+import * as heat from '../2-law/heat.js';
+import * as wet from '../2-law/wet.js';
+import * as chill from '../2-law/chill.js';
+import * as skin from '../2-law/skin.js';
+import * as pour from '../2-law/pour.js';
+import * as puddle from '../2-law/puddle.js';
+import * as leak from '../2-law/leak.js';
+import * as swim from '../2-law/swim.js';
+import * as drift from '../2-law/drift.js';
+import * as blow from '../2-law/blow.js';
+import * as slip from '../2-law/slip.js';
 // 만들기와 자람:
 // 병과 짐승:
 // 몸짓의 이름 → 법칙. 쥐기 · 얹기 · 놓기는 방식으로 갈린다. 묶음마다 제 자리에 한 줄씩 더한다
@@ -38,25 +52,39 @@ export const ACTS = {
   'force.hit': hit,
   // 힘과 이어짐:
   // 물과 불:
+  'join.pour': pour,
   // 만들기와 자람:
   // 병과 짐승:
 };
-// 얹기는 받는 것이 바닥과 그릇이면 lay, 사람의 손이면 give, 몸과 등이면 bear, 얹는 것이 제 몸이면 touch 다. 맨손의 힘은 함께 쥔 것에 걸면 tug, 사람에게 쓰면 hit 다
+// 얹기는 받는 것이 사람의 손이면 give, 몸과 등이면 bear, 얹는 것이 제 몸이면 touch, 제 손에 들지 않은 것(고인 물, 그릇 속의 것)이면 떠 담고 붓는 pour, 나머지는 lay 다. 맨손의 힘은 함께 쥔 것에 걸면 tug, 사람에게 쓰면 hit 다
 export const lawOf = (g) => {
-  if (g.do === 'join' && g.how === 'lay') return g.what?.self ? 'join.touch' : g.to?.hand ? 'join.give' : g.what?.back !== undefined || g.to?.worn || g.to?.back ? 'join.bear' : 'join.lay';
+  if (g.do === 'join' && g.how === 'lay') return g.what?.self ? 'join.touch' : g.to?.hand ? 'join.give' : g.what?.back !== undefined || g.to?.worn || g.to?.back ? 'join.bear' : g.what && (g.what.hand === undefined || g.what.in !== undefined) ? 'join.pour' : 'join.lay';
   if (g.do === 'force' && !g.with && (g.on?.hand !== undefined || g.on?.face !== undefined)) return g.on.hand !== undefined ? 'force.tug' : 'force.hit';
   return g.how ? `${g.do}.${g.how}` : g.do;
 };
 // 저절로 되는 느린 것. 60초마다 이 차례로
 export const SLOW = [
   // 하늘:
+  ['weather', weather],
   // 땅의 물:
+  ['flow', flow],
+  ['leak', leak],
+  ['drift', drift],
+  ['wet', wet],
   // 바람과 받침:
+  ['blow', blow],
   // 불:
+  ['burn', burn],
+  ['heat', heat],
   // 익고 탐:
   // 썩음:
   // 자람:
   ['live', live],
+  // 물과 불: 몸이 식고 데고 젖는다
+  ['chill', chill],
+  ['slip', slip],
+  ['swim', swim],
+  ['skin', skin],
   // 병과 짐승:
 ];
 // 무엇이 바뀌면 불리는 것. needs.on 에 적힌 것이 바뀐 초에
@@ -67,6 +95,9 @@ export const REACT = [
   ['deed', deed],
   // 힘과 이어짐:
   // 물과 불:
+  ['puddle', puddle],
+  ['burn', burn],
+  ['skin', skin],
   // 만들기와 자람:
   // 병과 짐승:
 ];

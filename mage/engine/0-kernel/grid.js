@@ -49,15 +49,15 @@ export const make = ({ path, y, deep }) => {
   const NONE = [];
   const mid = (c) => [((c % N) + 0.5) * C - H, (Math.floor(c / N) + 0.5) * C - H];
   // 그 칸에서 디딜 수 있는 높이들. 낮은 것부터. 한 걸음 안의 바로 위에 다른 면이 덮고 있으면 밑의 것은 뺀다
-  const stand = (c, L) => {
+  const stand = (c, L, high = y, water = deep) => {
     if (edge[c]) return NONE;
     const [x, z] = mid(c),
-      g = y(x, z);
+      g = high(x, z);
     if (g === null) return NONE;
-    if (!L.length) return deep(x, z) <= WADE ? [g] : NONE;
+    if (!L.length) return water(x, z) <= WADE ? [g] : NONE;
     const T = [];
     for (const o of L) if (o.top !== null && o.top >= g - 0.05) T.push(o.top);
-    if (deep(x, z) <= WADE) T.push(g);
+    if (water(x, z) <= WADE) T.push(g);
     T.sort((a, b) => a - b);
     return T.filter((f, i) => !(T[i + 1] <= f + STEP) && !L.some((o) => !o.slight && o.lo < f + HEAD && o.hi > f + STEP));
   };
@@ -115,14 +115,15 @@ export const make = ({ path, y, deep }) => {
       HAS.clear();
     },
     at: (c) => AT.get(c) ?? NONE,
-    // 이 지도에서 몇을 빼고 몇을 더했다고 믿을 때의 지도. shut 은 막혔다고 믿는 칸들
-    other: (gone, more, shut) => {
+    // 이 지도에서 몇을 빼고 몇을 더했다고 믿을 때의 지도. shut 은 막혔다고 믿는 칸들 · land { cells 땅이 다르다고 믿는 칸들, y, deep 믿는 높이와 물 }
+    other: (gone, more, shut, land) => {
       const D = new Map();
+      for (const c of land?.cells ?? []) D.set(c, []);
       for (const k of gone) for (const c of HAS.get(k) ?? []) D.set(c, []);
       for (const [boxes, slight] of more) for (const [c, o] of spread(boxes, slight)) (D.get(c) ?? D.set(c, []).get(c)).push(o);
       const O = new Map();
       for (const [c, add] of D) {
-        const F = stand(c, [...(AT.get(c) ?? NONE).filter((o) => !gone.has(o.k)), ...add]),
+        const F = stand(c, [...(AT.get(c) ?? NONE).filter((o) => !gone.has(o.k)), ...add], land?.y, land?.deep),
           G = floorsOf(map, c);
         if (F.length !== G.length || F.some((v, i) => Math.abs(v - G[i]) > 1e-6)) O.set(c, F);
       }

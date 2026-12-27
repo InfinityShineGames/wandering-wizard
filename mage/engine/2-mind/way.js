@@ -33,6 +33,10 @@ export const make = (C, M) => {
         for (const v of o.q ?? []) add(Math.round(v * 1000));
       }
     for (const f of m.fails) if (f.do === 'go') for (const v of f.p) add(Math.round(v * 1000) + 3);
+    /* 땅이 파였거나 물이 불었다고 본 데 */ for (const c of C.land.bars(m)) {
+      add(c + 5);
+      add(m.land[c][1] ?? -(m.land[c][0] > 90));
+    }
     return a * 4294967296 + b;
   };
   const over = (m) => {
@@ -42,12 +46,11 @@ export const make = (C, M) => {
     const gone = new Set();
     for (const i of C.bars) if (m.on[i] !== 1) gone.add(i);
     const more = m.more.filter((o) => o.n > 0 && C.form(o).bars).map((o) => [C.placed(o, o.p, o.q), false]),
-      /* 전에 막혔던 데 */ stop = m.fails
-        .filter((f) => f.do === 'go')
-        .map((f) => cellOf(C.grid.map, f.p[0], f.p[2]))
-        .filter((c) => c >= 0),
-      D = C.grid.other(gone, more, stop);
-    O.set(m, [key, D, null, null, stop.length ? () => C.grid.other(gone, more, []) : null]);
+      /* 전에 막혔던 데 */ stop = m.fails.filter((f) => f.do === 'go').map((f) => cellOf(C.grid.map, f.p[0], f.p[2])).filter((c) => c >= 0),
+      L = C.land.bars(m),
+      land = L.length ? { cells: C.land.paths(L), y: (x, z) => C.land.y(m, x, z), deep: (x, z) => C.land.deep(m, x, z) } : undefined,
+      D = C.grid.other(gone, more, stop, land);
+    O.set(m, [key, D, null, null, stop.length ? () => C.grid.other(gone, more, [], land) : null]);
     return D;
   };
   // 방금 본, 가만히 있는 사람들. 걷는 사람은 곧 지나가므로 길을 막는다고 여기지 않는다. 누운 사람은 넘어간다
