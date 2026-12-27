@@ -15,7 +15,7 @@ test('백 일의 끝에도 스물네 사람이 살고 있다', async () => { con
 // ---- 겹치지 않기
 test('설 자리와 앉을 자리는 물건에 닿지 않고 서로 떨어져 있다', async () => {
   const N = await import('../sky/nav.js'), S = await import('../sky/solid.js'), L = await import('../sky/land.js');
-  for (const k of [...Object.keys(L.HOMES), ...Object.keys(L.SPOTS)]) { const { A, B, C } = N.slots(k), all = [...A, ...B, ...C]; assert.ok(all.length >= 9, k); for (let i = 0; i < all.length; i++) { const [x, z] = all[i]; for (const o of S.OUTER) if (!o.sit) assert.ok(!S.hit(o, x, z, 0.2), `${k} ${o.name}`); for (let j = 0; j < i; j++) if (i < A.length + B.length || j >= A.length + B.length) /* 문밖과 방 안은 벽이 가른다 */ assert.ok(Math.hypot(x - all[j][0], z - all[j][1]) > 0.55, `${k} ${i} ${j}`); } }
+  for (const k of [...Object.keys(L.HOMES), ...Object.keys(L.SPOTS)]) { const { A, B, C } = N.slots(k), all = [...A, ...B, ...C]; assert.ok(all.length >= 9, k); for (let i = 0; i < all.length; i++) { const [x, z] = all[i]; for (const o of S.OUTER) if (!o.sit && !o.gone) assert.ok(!S.hit(o, x, z, 0.2), `${k} ${o.name}`); for (let j = 0; j < i; j++) if (i < A.length + B.length || j >= A.length + B.length) /* 문밖과 방 안은 벽이 가른다 */ assert.ok(Math.hypot(x - all[j][0], z - all[j][1]) > 0.55, `${k} ${i} ${j}`); } }
 });
 test('엿새 동안 멈춘 사람끼리 겹치지 않고, 그려지는 걸음은 서로 비켜 간다', async () => {
   const { World } = await import('../sky/world.js'), { Passing } = await import('../sky/pass.js'), { OUTER, hit } = await import('../sky/solid.js'), { parted } = await import('../sky/nav.js'), W = new World(1), P = new Passing(); let still = 0, drawn = 0, solid = 0;
@@ -36,7 +36,7 @@ test('몸이 하는 것은 여덟뿐이고, 엔진과 마음은 일의 이름으
 });
 test('물건은 놓인 자리에서 바뀌고, 손에는 집거나 건네받아야 들어온다', async () => {
   const { STUFF, SPOIL } = await import('../sky/land.js'), { ways } = await import('../sky/matter.js'), W = new World(1), sum = (o) => { const r = {}; for (const x in o) r[x] = o[x].reduce((v, l) => v + l.n, 0); return r; }; let was = W.p.map((p) => (p ? sum(p.hand) : 0)), spoil = 0; const born = new Set();
-  for (let i = 0; i < 8 * 1440; i++) { const spots = W.heaps.map((h) => h.at); W.step(); const now = W.p.map((p) => (p ? sum(p.hand) : 0)); for (const s of W.shown) if (s.how === '생김') { assert.ok(spots.includes(s.at), `${s.x} 가 일하던 자리가 아닌 곳에서 생김`); born.add(s.x); } for (let q = 1; q < now.length; q++) for (const x in now[q]) if (now[q][x] > (was[q][x] ?? 0)) assert.ok(W.shown.some((s) => s.x === x && ((s.w === q && s.how === '집음') || (s.how === '건넴' && s.o === 'p' + q))), `${x} 가 손에 저절로 생김`); was = now; }
+  for (let i = 0; i < 8 * 1440; i++) { const spots = W.heaps.map((h) => h.at); W.step(); const now = W.p.map((p) => (p ? sum(p.hand) : 0)); for (const s of W.shown) if (s.how === '생김') { assert.ok(spots.includes(s.at), `${s.x} 가 일하던 자리가 아닌 곳에서 생김`); born.add(s.x); } for (let q = 1; q < now.length; q++) for (const x in now[q]) if (now[q][x] > (was[q][x] ?? 0)) assert.ok(W.shown.some((s) => s.x === x && ((s.w === q && s.how === '집음') || (s.how === '건넴' && s.o === 'p' + q))) || Object.keys(was[q]).some((y) => STUFF[y].dull === x && (now[q][y] ?? 0) < was[q][y]) /* 쓰다 무뎌졌다 */, `${x} 가 손에 저절로 생김`); was = now; }
   for (const w of ways()) if (w.goods && w.key !== '볶기' && !w.r.coil && !(w.r.J && w.r.hot) && !w.r.of?.달걀) assert.ok(born.has(w.out), `${w.out} 이 나온 적 없음`); for (const r in W.store) spoil += W.has(r, SPOIL); assert.ok(spoil > 0 && W.has('s:거름', SPOIL) > 0, '상한 것이 남고 치워진다'); void STUFF;
 });
 test('굽는 것은 사람이 아니라 불이다: 곁에 없어도 익고, 늦으면 타고, 다른 것을 놓으면 다른 것이 된다', async () => {

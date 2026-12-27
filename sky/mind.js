@@ -1010,7 +1010,7 @@ export function consider(me, c) {
       if (c.hush || (small && !s.via)) continue;
       const q = me.mem.seen[s.to],
         ref = q && t - q.t < 90 && q.at ? q.at : liveAt(me, s.to);
-      if (ref) add('할 말', v - cost(me, c.dist(ref), c), [go(ref), { a: '말', ...s, done: s }], { whom: s.to });
+      if (ref) add('할 말', v - cost(me, c.dist(ref), c), [go(P_(s.to)), { a: '말', ...s, done: s }], { whom: s.to }); /* 그 사람에게 간다. 물 건너면 물가에서 소리친다 */
     }
   // 사람 곁 · 해넘이 · 놀이
   if (!c.late) {

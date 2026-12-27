@@ -355,7 +355,7 @@ export const short = (s, p, raw) => {
     return s.to === '신'
       ? '기도하기'
       : s.to[0] === 'h'
-        ? `${placeAs(p, s.to)}에 ${itemAs(p, s.c.x)} ${s.c.give ? '바꾸자고 하기' : '부탁하기'}`
+        ? `${placeAs(p, s.to)}에 ${itemAs(p, s.c.want?.x ?? s.c.x)} ${s.c.want?.give ? '바꾸자고 하기' : '부탁하기'}`
         : s.open
           ? `${seenAs(p, s.to)} 만나기`
           : `${seenAs(p, s.to)}에게 말하기`;

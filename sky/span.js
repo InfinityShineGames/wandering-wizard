@@ -1129,6 +1129,8 @@ export const Span = {
           (me.mem.thot ??= {})[kk] = { how: p.how, t: this.t };
         }
       }
+      /* 무너질 줄 아는 사람은 제가 지을 생각이 없어도 보고 말해 준다. 물 건너에서도 소리친다 */ if (f && !f.done && f.by !== me.id && this.folly(me, k, f))
+        this.warns(me, f.by, k);
       if (p.none) continue;
       if (f && !f.done && f.by !== me.id) p = this.agrees(me, k, p, f);
       if (isSite(k)) this.rings(me, k, p);
@@ -1143,16 +1145,16 @@ export const Span = {
   agrees(me, k, p, f) {
     const o = this.p[f.by],
       q = o?.mem.pic?.[f.k] ?? o?.mem.pic?.[k];
-    if (!q || q.none || q.t === p.t2) return p;
-    const wise = me.mem.craft?.nolash,
-      fool = !o.mem.craft?.nolash && q.parts.some((o) => o.lash !== undefined);
-    if (wise && fool) {
-      this.warns(me, f.by, k);
-      return p;
-    }
+    if (!q || q.none || q.t === p.t2 || this.folly(me, k, f)) return p;
     if (o.sleep || this.t - (me.mem.seen[f.by]?.t ?? -1e9) > 1440 || (f.k !== k && f.k !== twin(k))) return p;
     const c = structuredClone(q);
     return (me.mem.pic[k] = { ...c, sig: p.sig, t: this.t, t2: q.t, from: f.by, how: c.how });
+  },
+  // 저렇게 하면 무너지는 것을 나는 겪어 아는데 저 사람은 모르고 있나
+  folly(me, k, f) {
+    const o = this.p[f.by],
+      q = o?.mem.pic?.[f.k] ?? o?.mem.pic?.[k];
+    return !!me.mem.craft?.nolash && !!q?.parts && !o.mem.craft?.nolash && q.parts.some((v) => v.lash !== undefined);
   },
   warns(me, q, k) {
     if (me.mem.say.some((s) => s.to === q && s.c?.s === '받쳐야 함') || (me.mem.told?.['w' + q] ?? -1e9) > this.t - 1440) return;

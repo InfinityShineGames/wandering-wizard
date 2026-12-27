@@ -1824,6 +1824,8 @@ export class World {
       if (!me.grip.up) this.ungrip(me);
       else me.tow = null;
     }
+    /* 같은 것을 함께 든 사람이 벌써 길을 잡고 걷고 있으면 따로 가지 않고 따라간다 */ if (!s.on && (me.grip || me.bear) && this.led(me))
+      return s.to && me.at === s.to ? true : undefined;
     if (s.xz && s.r) return this.comes(me, s);
     if (s.xz) {
       if (s.on) return true;
@@ -1843,6 +1845,9 @@ export class World {
     s.on = 1;
     this.moved(me, s);
     this.head(me, ref);
+  }
+  led(me) {
+    return this.p.some((q) => q && q !== me && q.path && ((me.grip && q.grip === me.grip) || (me.bear && q.bear === me.bear)));
   }
   // 달아나는 사람을 뒤쫓는다. 그때그때 있는 데로 방향을 고친다
   after(me, q, s) {
