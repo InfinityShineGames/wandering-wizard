@@ -8,7 +8,7 @@ import { chance } from '../0-kernel/rand.js';
 import { spin } from '../0-kernel/shape.js';
 import * as wrest from './tug.js';
 export const needs = {
-  read: ['from.can', 'things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.clear', 'from.floors', 'from.pushes'],
+  read: ['from.can', 'things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.clear', 'from.floors', 'from.pushes'],
   submit: ['things.turn', 'things.move', 'things.let', 'things.gain', 'things.shape', 'ground.dig', 'blows.put', 'bodies.need', 'bodies.feel', 'bodies.learn', 'news.put'],
 };
 // 3mm가 넘으면 날이 아니다(옛 stuff.js edge) · 이보다 덜 먹히면 튕긴다. 잠정
@@ -23,7 +23,7 @@ export const make = (read, submit, truth, known) => {
   const { things, bodies, time, joins, ground, from } = read,
     /* 함께 쥔 것을 저마다 당기는 겨루기 */ rival = wrest.make(read, submit),
     earthy = truth.ground.mat,
-    /* 떠낸 흙이 무엇이 되나 */ SOIL = Object.keys(known.kinds).find((k) => known.kinds[k].flows && known.kinds[k].mat === earthy && (known.kinds[k].use ?? []).includes(known.uses.soil)) ?? null;
+    /* 떠낸 흙이 무엇이 되나 */ SOIL = Object.keys(known.kinds).find((k) => known.kinds[k].flows && known.kinds[k].mat === earthy) ?? null;
   const skillOf = (who, what) => Math.min(1, bodies.of(who).skill[truth.skills[what]] ?? 0),
     /* 솜씨가 있으면 덜 헛친다. 옛 world.js toils */ deft = (who, what) => 1 / (1.5 - 0.6 * skillOf(who, what));
   const strong = (who) => {
@@ -231,7 +231,7 @@ export const make = (read, submit, truth, known) => {
     const ops = [...firm(who, D.k), tire(who, D.act, sec), ['bodies.learn', who, truth.skills.dig, (1 - skillOf(who, 'dig')) * 0.00002 * sec]];
     let V = D.v * sec;
     /* 자갈밭과 무너진 비탈은 거기 있는 것이 나온다 */ const gift = D.S?.gives?.kind ?? SOIL,
-      pot = gift && things.near(to, 0.3, time.now()).find((o) => known.kinds[o.kind].opens && things.form(o.k).holds && things.room(o.k) > 0.01 && o.at.p);
+      pot = gift && things.near(to, 0.3, time.now()).find((o) => things.open(o.k) && things.room(o.k) > 0.01 && o.at.p);
     if (D.S?.gives && !known.kinds[gift].flows) {
       const one = things.formOf(gift).kg,
         m = Math.floor((V * ground.dens) / one);

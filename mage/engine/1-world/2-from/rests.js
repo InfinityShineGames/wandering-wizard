@@ -64,14 +64,14 @@ export const make = ({ things, floors, ground }) => {
     }
     return L;
   };
-  // 이 모양을 그대로 내리면 얼마 만에 처음 닿나(m). 밑에 아무것도 없으면 null. slack 만큼 파묻힌 것은 그 위로 친다. but(번호) 받치지 못하는 것
-  const gap = (k, boxes, slack = TOUCH, but = () => false) => {
+  // 이 모양을 그대로 내리면 얼마 만에 처음 닿나(m). 밑에 아무것도 없으면 null. slack 만큼 파묻힌 것은 그 위로 친다. also 디딜 면은 아니지만 받치는 상자들: 몸
+  const gap = (k, boxes, slack = TOUCH, also = []) => {
     let best = null;
     const B = round(k, boxes);
     for (const b of boxes)
       for (const p of feet(b, B.filter((c) => c.c[1] - c.e[1] < b.c[1] + b.e[1]))) {
-        const f = floors(p[0], p[2], k).find((s) => s.y <= p[1] + slack && !but(s.k));
-        if (f && (best === null || p[1] - f.y < best)) best = p[1] - f.y;
+        const y = [floors(p[0], p[2], k).find((s) => s.y <= p[1] + slack)?.y, ...also.map((c) => spanAt(c, p[0], p[2])?.[1])].filter((y) => y !== undefined && y <= p[1] + slack);
+        for (const v of y) if (best === null || p[1] - v < best) best = p[1] - v;
       }
     return best;
   };

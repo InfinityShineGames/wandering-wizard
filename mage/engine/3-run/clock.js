@@ -39,7 +39,7 @@ export const make = (W, minds, { strict } = {}) => {
         const f = from.find(k, g[w], 0, 1);
         if (f) return { ...g, eyes: f.k };
       }
-    /* 손을 뻗는 상대도 눈으로 좇는다 */ const q = g.to?.hand ?? g.to?.worn,
+    /* 손을 뻗는 상대도 눈으로 좇는다 */ const q = g.to?.hand ?? g.to?.worn ?? g.to?.back,
       f = q?.p && from.find(k, q, 0, 1);
     return f ? { ...g, eyes: f.k } : g;
   };
@@ -97,7 +97,7 @@ export const make = (W, minds, { strict } = {}) => {
     for (const b of B.all()) {
       if (!b.alive || !b.hands || inE.has(b.k) || skip.has(b.k)) continue;
       const L = law(b.hands.list[b.hands.i]);
-      if (L.feet || !L.sofar) continue;
+      /* 때가 차야 되는 것은 그사이에 나눠 세지 않는다 */ if (L.feet || !L.sofar || L.once?.(b.hands.act, b.k)) continue;
       const e = { k: b.k, mid: 1 };
       ask(e);
       if (e.W.some((w) => on.has(w.on))) E.push(e);
@@ -161,7 +161,7 @@ export const make = (W, minds, { strict } = {}) => {
     for (const e of E) {
       const h = e.h;
       if (e.L.feet) continue;
-      if (e.mid || e.cut) e.rest = e.L.sofar?.(h.act, e.k, e.got);
+      if (e.mid || e.cut) e.rest = e.L.once?.(h.act, e.k) ? undefined : e.L.sofar?.(h.act, e.k, e.got);
       else {
         const r = e.L.done(h.act, e.k, e.got);
         e.no = r === false;

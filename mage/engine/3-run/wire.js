@@ -48,12 +48,13 @@ const pick = (from, names, who) => {
   return o;
 };
 export const wire = (land, { seed, strict }) => {
-  const own = {
+  const J = joins(),
+    own = {
       time: time({ seed }),
       sky: sky(land),
       ground: ground(land),
-      things: things(land),
-      joins: joins(),
+      things: things(land, { of: J.read.of, rev: J.rev }),
+      joins: J,
       bodies: bodies(),
       news: news(),
       ledger: ledger(),
@@ -76,12 +77,12 @@ export const wire = (land, { seed, strict }) => {
       const h = T.of(k)?.at.hung;
       return h === undefined ? [] : [h, ...own.joins.read.of(h).flatMap((j) => (j.by.k === k ? [j.a, j.b] : []))];
     },
-    { find, can, pool, earth, palm, skin, mark, above } = reach({ knots, things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
+    { find, can, pool, earth, palm, skin, mark, above } = reach({ knots, things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, ground: own.ground.read }),
     rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read }),
     burn = burnOf({ things: T, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, sky: own.sky.read, breeze, known, truth }),
-    float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read }),
+    float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, woven: (k) => !!truth.mats[known.kinds[T.of(k).kind].mat].soft }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
     // 이 몸이 그 자세가 되면 차지할 모양
