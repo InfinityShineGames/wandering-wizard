@@ -6,7 +6,7 @@ import { wire } from './wire.js';
 import { make as clockOf } from './clock.js';
 import { make as mindOf } from '../2-mind/mind.js';
 import { make as firstOf } from './first.js';
-export const build = (land, { seed = 1, strict = false, people, minds: brains, saved } = {}) => {
+export const build = (land, { seed = 1, strict = false, people, minds: brains, saved, salt = 0 } = {}) => {
   const { known, truth } = land,
     W = wire(land, { seed, strict }),
     { own, sub, from } = W,
@@ -23,7 +23,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
     for (const [k, m] of saved.minds) hold(k, structuredClone(m));
   } else {
     const start = truth.start ?? 0,
-      no = known.first.map((_, i) => number(0, '처음', i)),
+      /* salt 는 시험이 번호를 모두 새로 매겨 볼 때만 쓴다 */ no = known.first.map((_, i) => number(salt, '처음', i)),
       grown = (known.plants ?? []).map((_, i) => number(0, '포기', i)),
       spot = (a) => (a.in !== undefined ? { in: no[a.in] } : a.hung !== undefined ? { ...a, hung: no[a.hung] } : a.twig !== undefined ? { ...a, twig: grown[a.twig] } : a);
     own.time.do.step(start);
@@ -44,7 +44,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
     }
     const L = people ?? truth.people ?? [];
     L.forEach((q, i) => {
-      const k = number(0, '몸', q.key),
+      const k = number(salt, '몸', q.key),
         bed = q.at.bed === undefined ? null : no[q.at.bed],
         pose = q.at.pose ?? (bed ? 'lie' : 'stand');
       own.bodies.do.add({
@@ -75,7 +75,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
     });
     sub.moves();
     const born = firstOf({ known, truth, own, from, mind });
-    L.forEach((q, i) => hold(number(0, '몸', q.key), brains ? brains.born(q, i) : born(q, i)));
+    L.forEach((q, i) => hold(number(salt, '몸', q.key), brains ? brains.born(q, i) : born(q, i)));
   }
   const C = clockOf(W, minds, { strict });
   C.again();

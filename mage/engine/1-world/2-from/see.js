@@ -20,10 +20,17 @@ export const make = ({ things, ground, blocks, rev, covers, first, light, fires 
       at = m;
       dark = rev();
     }
-    const q = [Math.floor(p[0]) + 0.5, Math.floor(p[1] * 2) / 2 + 0.25, Math.floor(p[2]) + 0.5],
-      key = q.join();
-    if (!LIT.has(key)) LIT.set(key, bright({ sky: light(t), fires: fires() }, q, 1 - covers(q)));
-    return LIT.get(key);
+    const i = Math.floor(p[0]),
+      j = Math.floor(p[1] * 2),
+      k = Math.floor(p[2]),
+      key = ((i + 512) * 1024 + k + 512) * 1024 + j + 512;
+    let v = LIT.get(key);
+    if (v === undefined) {
+      const q = [i + 0.5, j / 2 + 0.25, k + 0.5];
+      v = bright({ sky: light(t), fires: fires() }, q, 1 - covers(q));
+      LIT.set(key, v);
+    }
+    return v;
   };
   const seen = (eye, L, wide, own) => {
     for (const p of fivePoints(L)) {

@@ -8,7 +8,7 @@ export const make = (read, submit) => {
     wants: () => [],
     done: (g, who) => {
       const f = from.find(who, g.what);
-      if (!f) return;
+      if (!f) return false;
       const w = things.at(f.k, time.now());
       submit([['things.let', f.k, who, { p: w.p, q: w.q }, g.n]], who);
     },

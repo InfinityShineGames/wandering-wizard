@@ -105,8 +105,26 @@ export function route(m, a, b, over, close = 0, may) {
       return (x - b[0]) * (x - b[0]) + (z - b[2]) * (z - b[2]) <= close * close && (!may || may(x, h, z));
     },
     s = of(...A),
-    cost = new Map([[s, 0]]),
-    from = new Map([[s, -1]]),
+    /* 거의 모든 칸은 면이 하나라 배열로 두고, 둘째 면부터만 따로 적는다 */ G0 = new Int32Array(NN).fill(1e9),
+    F0 = new Int32Array(NN).fill(-1),
+    G1 = new Map(),
+    F1 = new Map(),
+    cost = (n) => (n < NN ? G0[n] : (G1.get(n) ?? 1e9)),
+    from = (n) => (n < NN ? F0[n] : F1.get(n)),
+    note = (n, g, p) => {
+      if (n < NN) {
+        G0[n] = g;
+        F0[n] = p;
+      } else {
+        G1.set(n, g);
+        F1.set(n, p);
+      }
+    },
+    /* 면이 하나인 칸의 높이. 막혔으면 NaN, 여럿이거나 다르게 믿으면 undefined */ one = (c) => (over?.has(c) || m.more?.has(c) ? undefined : m.wall[c] ? NaN : (m.h?.[c] ?? 0)),
+    can = (c, y) => {
+      const h = one(c);
+      return h === undefined ? stepOn(m, over, c, y) !== null : Math.abs(h - y) <= STEP;
+    },
     bx = B0[0] % N,
     bz = Math.floor(B0[0] / N),
     /* 닿는 거리만큼은 덜 가도 되므로 그만큼 뺀다 */ less = Math.ceil(close / m.C),
@@ -118,6 +136,7 @@ export function route(m, a, b, over, close = 0, may) {
     },
     Q = [[s, 0]],
     e0 = est(A[0]);
+  note(s, 0, -1);
   let goal = -1;
   for (let d = 0; d < Q.length && goal < 0; d++) {
     const L = Q[d];
@@ -125,27 +144,34 @@ export function route(m, a, b, over, close = 0, may) {
     for (let i = 0; i < L.length; i += 2) {
       const n = L[i],
         g = L[i + 1];
-      if (cost.get(n) !== g) continue;
+      if (cost(n) !== g) continue;
       if (end(n)) {
         goal = n;
         break;
       }
       const c = n % NN,
-        y = high(n),
+        y0 = n < NN ? one(c) : undefined,
+        y = y0 === undefined ? high(n) : y0,
         x = c % N,
         z = Math.floor(c / N);
       for (const [dx, dz, w] of NB) {
         if (x + dx < 0 || z + dz < 0 || x + dx >= N || z + dz >= N) continue;
         const q = c + dz * N + dx,
-          F = floorsOf(m, over, q);
+          h = one(q);
+        if (h !== undefined && !(Math.abs(h - y) <= STEP)) continue;
+        if (dx && dz && (!can(c + dx, y) || !can(c + dz * N, y))) continue;
+        const t = g + Math.floor((w * m.way[q]) / 10);
+        if (h !== undefined) {
+          if (G0[q] <= t) continue;
+          note(q, t, n);
+          (Q[Math.max(d, t + est(q) - e0)] ??= []).push(q, t);
+          continue;
+        }
+        const F = floorsOf(m, over, q);
         for (let l = 0; l < F.length; l++) {
-          if (Math.abs(F[l] - y) > STEP) continue;
-          if (dx && dz && (stepOn(m, over, c + dx, y) === null || stepOn(m, over, c + dz * N, y) === null)) continue;
-          const o = q + NN * l,
-            t = g + Math.floor((w * m.way[q]) / 10);
-          if ((cost.get(o) ?? 1e9) <= t) continue;
-          cost.set(o, t);
-          from.set(o, n);
+          const o = q + NN * l;
+          if (Math.abs(F[l] - y) > STEP || cost(o) <= t) continue;
+          note(o, t, n);
           (Q[Math.max(d, t + est(q) - e0)] ??= []).push(o, t);
         }
       }
@@ -154,7 +180,7 @@ export function route(m, a, b, over, close = 0, may) {
   }
   if (goal < 0) return null;
   const P = [];
-  for (let n = goal; n >= 0; n = from.get(n)) {
+  for (let n = goal; n >= 0; n = from(n)) {
     const [x, z] = midOf(m, n % NN);
     P.push([x, high(n), z]);
   }

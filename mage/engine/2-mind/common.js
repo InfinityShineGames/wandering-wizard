@@ -55,6 +55,13 @@ export const make = (known) => {
     y,
     deep,
     see: index(first.filter((o) => o.p && !o.loose && !o.flows && o.wide > HIDES).flatMap((o) => o.boxes)),
+    // 물가: 곁에 마른 칸이 있는 물 칸 [{ p, like }]
+    shore: ground.wet.flatMap((like, c) => {
+      const N = ground.N,
+        x = c % N;
+      if (!like || (![1, -1].some((d) => x + d >= 0 && x + d < N && !ground.wet[c + d]) && ![N, -N].some((d) => c + d >= 0 && c + d < N * N && !ground.wet[c + d]))) return [];
+      return [{ like, p: [(x + 0.5) * ground.C - half, (ground.y[c] + ground.water[c]) / 100, (Math.floor(c / N) + 0.5) * ground.C - half], n: 50 }];
+    }),
     // 처음에 무엇의 속에 무엇이 있었나
     holds: (() => {
       const M = new Map();

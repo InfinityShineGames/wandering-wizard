@@ -145,7 +145,7 @@ export const make = (own, { strict = true } = {}) => {
     return !o.length || now(o, by, why);
   };
   // 일부를 떼어 가는 것이 먼저, 남은 것을 옮기는 것이 뒤
-  const rank = (ops) => (ops.some(([f, k, n]) => SUM[f] && n < own.things.read.of(k).n - 1e-9) ? 0 : 1);
+  const rank = (ops) => (ops.some(([f, k, n]) => f === 'ground.pour' || (SUM[f] && n < own.things.read.of(k).n - 1e-9)) ? 0 : 1);
   return {
     submit,
     fresh,

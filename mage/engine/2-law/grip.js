@@ -37,6 +37,7 @@ export const make = (read, submit) => {
       return [{ on: f.k, kind: flows ? 'flow' : 'whole', n: Math.min(n, o.n), d: f.d, rate: 0.4 }];
     },
     done: (g, who, got) => {
+      if (!got.some((w) => w.n > 0 || w.both)) return false;
       for (const w of got) {
         if (w.n > 0) submit([['things.grip', w.on, w.n, [who]]], who);
         /* 남은 하나를 여럿이 함께 쥐었다. 그 가운데 하나가 모두의 손을 적는다 */ if (w.both && w.both[0] === who) submit([['things.grip', w.on, w.bothN, w.both]], who);

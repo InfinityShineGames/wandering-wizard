@@ -109,11 +109,11 @@ export const make = (W, minds, { strict } = {}) => {
         for (const w of R) w.e.got.push({ on, p: g.get(w.by) });
         continue;
       }
-      let left = T.of(on)?.n ?? 0;
+      let left = Q[0].have ?? T.of(on)?.n ?? 0;
       if (F.length) {
         const g = flow(left, F);
         for (const w of F) {
-          w.e.got.push({ on, n: g.get(w.by) });
+          w.e.got.push({ on, n: g.get(w.by), ...(w.pool ? { pool: w.pool } : {}) });
           left -= g.get(w.by);
         }
       }
@@ -135,7 +135,7 @@ export const make = (W, minds, { strict } = {}) => {
       const h = e.h;
       if (e.L.feet) continue;
       if (e.mid || e.cut) e.rest = e.L.sofar?.(h.act, e.k, e.got);
-      else e.L.done(h.act, e.k, e.got);
+      else e.no = e.L.done(h.act, e.k, e.got) === false;
     }
     sub.settle();
     for (const e of E) {
@@ -162,16 +162,15 @@ export const make = (W, minds, { strict } = {}) => {
       }
       const p = T.at(e.k, t).p;
       tell.note(e.k, { i: h.i, do: h.act.do, ...(h.act.how ? { how: h.act.how } : {}), sec: t - h.from, moved: round(Math.sqrt((p[0] - h.p0[0]) * (p[0] - h.p0[0]) + (p[2] - h.p0[2]) * (p[2] - h.p0[2]))), at: p.map(round), got, left, ...(e.cut || e.broke ? { cut: 1 } : {}) });
-      e.short = e.broke || short(h.act, p, got);
+      e.short = e.broke || e.no || short(h.act, p);
     }
     return E;
   };
   const round = (v) => Math.round(v * 1000) / 1000;
-  // 뜻대로 안 됐나: 길의 끝에 못 닿았거나 손을 뻗었는데 빈손이다
-  const short = (g, p, got) => {
+  // 길의 끝에 못 닿았나. 손과 자세의 일이 안 된 것은 법칙이 알려 준다
+  const short = (g, p) => {
     const q = g.path?.at(-1);
-    if (q) return (q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]) > 0.09;
-    return g.how === 'grip' && !got.length;
+    return !!q && (q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]) > 0.09;
   };
   // 바뀐 것이 부르는 법칙. 그 초에 이어서 부르고, 새로 바뀐 것이 없으면 멈춘다
   const react = () => {

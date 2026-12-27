@@ -2,12 +2,18 @@
 import { between } from '../../0-kernel/sight.js';
 import { HAND, spans, shoulderOf, under } from '../../0-kernel/arm.js';
 const alike = (o, w) => (w.like === undefined || o.kind === w.like) && (w.marks === undefined || JSON.stringify(o.marks ?? null) === JSON.stringify(w.marks));
-export const make = ({ things, bodies, blocks, time, kinds }) => {
+export const make = ({ things, bodies, blocks, time, kinds, ground }) => {
   const shoulder = (k) => shoulderOf(things.at(k, time.now()).p, things.pose(k), bodies.of(k).tall);
   const can = (k, p, own) => {
     if (!spans(things.at(k, time.now()).p, things.pose(k), bodies.of(k).tall, p)) return false;
     const b = between(blocks(), shoulder(k), p);
     return !b || b.k === own?.k || under(b, p);
+  };
+  // 속에 든 것은 그릇의 자리로 본다
+  const spot = (k, t) => {
+    let i = k;
+    while (things.of(i).at.in !== undefined) i = things.of(i).at.in;
+    return { p: things.at(i, t).p, of: i };
   };
   // 그 점에서 집는 것 { k, p, d 손 너비 안에서 얼마나 어긋났나 }. 없으면 null. eyes 는 눈으로 좇던 것: 아직 보이면 그것이 간 데를 잡는다. sight 면 손이 닿는지는 묻지 않는다
   const find = (who, w, eyes, sight) => {
@@ -18,8 +24,9 @@ export const make = ({ things, bodies, blocks, time, kinds }) => {
     if (w.self) return { k: who, p: things.at(who, time.now()).p, d: 0 };
     if (!w.p) return null;
     const t = time.now(),
-      e = eyes && things.of(eyes) && between(blocks(), shoulder(who), things.at(eyes, t).p, null)?.k,
-      follow = eyes && things.of(eyes) && (!e || e === eyes) ? things.at(eyes, t).p : null,
+      e = eyes && things.of(eyes) ? spot(eyes, t) : null,
+      b = e && between(blocks(), shoulder(who), e.p),
+      follow = e && (!b || b.k === eyes || b.k === e.of || under(b, e.p)) ? e.p : null,
       p = follow ?? w.p,
       L = [],
       far = (q) => Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]) + (q[2] - p[2]) * (q[2] - p[2]));
@@ -36,5 +43,12 @@ export const make = ({ things, bodies, blocks, time, kinds }) => {
     L.sort((a, b) => (Math.abs(a.d - b.d) > 1e-6 ? a.d - b.d : by(a) < by(b) ? -1 : by(a) > by(b) ? 1 : a.k - b.k));
     return L.find((o) => (sight ? !eyes || o.k === eyes : can(who, o.p, { k: o.of }))) ?? null;
   };
-  return { find, can, shoulder };
+  // 가리킨 데에 고인 물. 손으로 뜬다 { on 칸, kind, kg }
+  const pool = (who, w) => {
+    if (!w.p) return null;
+    const c = ground.cellOf(w.p[0], w.p[2]),
+      o = c < 0 ? null : ground.pool(c);
+    return o && (w.like === undefined || w.like === o.kind) && can(who, [w.p[0], o.top, w.p[2]]) ? { ...o, on: c } : null;
+  };
+  return { find, can, shoulder, pool };
 };

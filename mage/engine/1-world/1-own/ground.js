@@ -43,6 +43,8 @@ export const make = ({ known: { ground: land } }) => {
       const c = cellOf(x, z);
       return c < 0 ? 0 : W[c];
     },
+    // 그 칸의 물이 무슨 물이고 몇 kg인가
+    pool: (c) => (W[c] > 0 ? { kind: land.wet?.[c] ?? land.rain, kg: W[c] * C * C * 1000, top: base(c) + W[c] } : null),
     soil: (x, z) => {
       const c = cellOf(x, z);
       return c < 0 ? null : land.soil[c];

@@ -1,8 +1,7 @@
 // 눈길. 눈에서 그 점까지 막는 것이 있나, 이 거리와 밝기에서 그만한 것이 보이나
 // 보는 쪽(지각의 법칙)과 「보였어야 하는데 안 보였나」를 세는 쪽(마음)이 이 식 하나를 함께 쓴다
 // 막는 것 하나는 shape.js 의 상자다. 누구의 무엇인지 모른다
-const sq = (x) => x * x,
-  dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const sq = (x) => x * x;
 const CELL = 2;
 const each = (b, f) => {
   for (let i = Math.floor((b.c[0] - b.e[0]) / CELL); i <= Math.floor((b.c[0] + b.e[0]) / CELL); i++) for (let j = Math.floor((b.c[2] - b.e[2]) / CELL); j <= Math.floor((b.c[2] + b.e[2]) / CELL); j++) f(i * 4096 + j);
@@ -24,26 +23,39 @@ export const index = (L) => {
   for (const b of L) put(G, b);
   return G;
 };
-// 선분이 이 상자를 지나나. 지나면 처음 닿는 몫(0 ~ 1), 아니면 2
+// 선분이 이 상자를 지나나. 지나면 처음 닿는 몫(0 ~ 1), 아니면 2. 많이 불리므로 풀어 쓴다
 const hit = (b, a, d) => {
-  const o = [a[0] - b.c[0], a[1] - b.c[1], a[2] - b.c[2]];
+  const c = b.c,
+    e = b.e,
+    x = a[0] - c[0],
+    y = a[1] - c[1],
+    z = a[2] - c[2],
+    dx = d[0],
+    dy = d[1],
+    dz = d[2];
+  /* 겉을 싸는 상자도 안 스치면 볼 것 없다 */ if (x > e[0] ? x + dx > e[0] : x < -e[0] && x + dx < -e[0]) return 2;
+  if (z > e[2] ? z + dz > e[2] : z < -e[2] && z + dz < -e[2]) return 2;
+  if (y > e[1] ? y + dy > e[1] : y < -e[1] && y + dy < -e[1]) return 2;
   let t0 = 0,
     t1 = 1;
-  for (const [ax, h] of [
-    [b.u, b.h[0]],
-    [b.v, b.h[1]],
-    [b.w, b.h[2]],
-  ]) {
-    const p = dot(o, ax),
-      r = dot(d, ax);
-    if (Math.abs(r) < 1e-9) {
-      if (Math.abs(p) > h) return 2;
+  for (let i = 0; i < 3; i++) {
+    const ax = i === 0 ? b.u : i === 1 ? b.v : b.w,
+      h = b.h[i],
+      p = x * ax[0] + y * ax[1] + z * ax[2],
+      r = dx * ax[0] + dy * ax[1] + dz * ax[2];
+    if (r < 1e-9 && r > -1e-9) {
+      if (p > h || p < -h) return 2;
       continue;
     }
-    const x = (-h - p) / r,
-      y = (h - p) / r;
-    t0 = Math.max(t0, Math.min(x, y));
-    t1 = Math.min(t1, Math.max(x, y));
+    let m = (-h - p) / r,
+      n = (h - p) / r;
+    if (m > n) {
+      const q = m;
+      m = n;
+      n = q;
+    }
+    if (m > t0) t0 = m;
+    if (n < t1) t1 = n;
     if (t0 > t1) return 2;
   }
   return t0;
@@ -64,10 +76,12 @@ export function between(G, a, to, skip) {
     best = null,
     bt = 0.999;
   for (let n = 0; n < 200; n++) {
-    for (const b of G.get(i * 4096 + j) ?? [])
-      if (!skip || !skip(b)) {
-        const t = hit(b, a, d);
-        if (t < bt && t > 1e-6) {
+    const L = G.get(i * 4096 + j);
+    if (L)
+      for (let q = 0; q < L.length; q++) {
+        const b = L[q],
+          t = hit(b, a, d);
+        if (t < bt && t > 1e-6 && (!skip || !skip(b))) {
           bt = t;
           best = b;
         }

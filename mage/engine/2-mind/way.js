@@ -1,5 +1,5 @@
 // 길. 제가 믿는 땅에서 지날 점들을 찾는다. 모르는 벽은 없는 줄로 알고 간다
-import { route, lengthOf, cellOf, midOf, stepOn } from '../0-kernel/path.js';
+import { route, lengthOf, cellOf, midOf, stepOn, floorsOf } from '../0-kernel/path.js';
 import { armOf, shoulderOf, under } from '../0-kernel/arm.js';
 import { between } from '../0-kernel/sight.js';
 export const make = (C, M) => {
@@ -31,6 +31,31 @@ export const make = (C, M) => {
     }
     return E;
   };
+  // 어디서부터 걷나. 눕거나 앉아 있으면 먼저 곁에 내려선다. { p 걷기 시작할 데, off 내려설 데 }
+  const start = (m) => {
+    const p = m.self.p,
+      g = C.grid.map,
+      D = over(m);
+    if (m.self.pose === 'stand' || m.self.pose === 'crawl') return { p };
+    const c = cellOf(g, p[0], p[2]),
+      R = 6,
+      full = [...Object.values(m.folk).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p)];
+    let b = null,
+      bd = 1e9;
+    for (let j = -R; j <= R; j++)
+      for (let i = -R; i <= R; i++) {
+        const q = c + j * N + i;
+        if (q < 0 || q >= N * N) continue;
+        const [x, z] = midOf(g, q),
+          d = (x - p[0]) * (x - p[0]) + (z - p[2]) * (z - p[2]);
+        /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ if (d > 1 || d >= bd || full.some((s) => (x - s[0]) * (x - s[0]) + (z - s[2]) * (z - s[2]) < 0.18)) continue;
+        /* 침대 위가 아니라 바닥으로 */ const F = floorsOf(g, D, q).filter((h) => h <= Math.max(p[1] - 0.1, C.y(x, z) + 0.12) && h > p[1] - 1);
+        if (!F.length) continue;
+        bd = d;
+        b = [x, F.at(-1), z];
+      }
+    return b ? { p: b, off: b } : { p };
+  };
   return {
     // p 에 손이 닿는 데까지. self 는 집으려는 그것(처음 표의 몇째나 따로 적은 것)
     reach: (m, p, self = {}) => {
@@ -40,11 +65,12 @@ export const make = (C, M) => {
           const no = (b) => b && !under(b, p) && (self.i === undefined || b.i !== self.i) && (self.id === undefined || b.of !== self.id);
           return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - 0.6 && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
         };
-      return route(C.grid.map, m.self.p, p, over(m), armOf(m.tall) - 0.12, may);
+      return route(C.grid.map, start(m).p, p, over(m), armOf(m.tall) - 0.12, may);
     },
     // 그 점까지. 못 가면 null
-    to: (m, p, folk = []) => route(C.grid.map, m.self.p, p, shut(m, folk)),
-    near: (m, p, d) => route(C.grid.map, m.self.p, p, over(m), d),
+    start,
+    to: (m, p, folk = []) => route(C.grid.map, start(m).p, p, shut(m, folk)),
+    near: (m, p, d) => route(C.grid.map, start(m).p, p, over(m), d),
     len: (m, P) => lengthOf(m.self.p, P),
     // 지금 있는 데서 한 걸음에 디딜 수 있나
     open: (m, x, z) => {

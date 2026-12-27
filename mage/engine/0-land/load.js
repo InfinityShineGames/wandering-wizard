@@ -24,8 +24,12 @@ const open = (g) => {
   const { N, C, way } = g.path,
     row = way.join(''),
     water = new Array(g.N * g.N).fill(0);
-  for (const w of g.waters) for (const [from, n] of w.runs) for (let c = from; c < from + n; c++) water[c] = w.top - g.y[c];
-  return { ...g, soil: [...g.soil.join('')], water, path: { N, C, way: Array.from(row, (k) => WAY[k]), wall: Array.from(row, (k) => (k === '#' ? 1 : 0)) } };
+  /* 그 칸의 물이 무슨 물인가 */ const wet = new Array(g.N * g.N).fill(null);
+  for (const w of g.waters) for (const [from, n] of w.runs) for (let c = from; c < from + n; c++) {
+    water[c] = w.top - g.y[c];
+    wet[c] = w.kind;
+  }
+  return { ...g, soil: [...g.soil.join('')], water, wet, path: { N, C, way: Array.from(row, (k) => WAY[k]), wall: Array.from(row, (k) => (k === '#' ? 1 : 0)) } };
 };
 // 사람의 몸도 물건이다. 자세와 키마다 모양이 다르므로 여기에는 재질만 있다
 const BODY = freeze({ mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] });

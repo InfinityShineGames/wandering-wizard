@@ -29,7 +29,7 @@ export const make = (known) => {
         return { look: 0, think: 0 };
       }
       if (slept) m.woke = 1;
-      const done = v.did.length > 0 || !m.doing || !v.self.act,
+      const done = !m.doing || !v.self.act,
         soon = v.movers.some((q) => q.soon !== undefined),
         stuck = v.felt.some((f) => f.what === 'blocked');
       m.why = { ...m.why, ...(done || slept ? { done: 1 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(up ? { band: 1 } : {}) };

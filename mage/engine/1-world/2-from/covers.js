@@ -16,9 +16,12 @@ export const make = ({ blocks, rev }) => {
       M = new Map();
       was = rev();
     }
-    /* 반 미터 안은 같은 데로 본다 */ const q = p.map((v) => Math.floor(v * 2) / 2 + 0.25),
-      key = q.join();
+    /* 반 미터 안은 같은 데로 본다 */ const i = Math.floor(p[0] * 2),
+      j = Math.floor(p[1] * 2),
+      k = Math.floor(p[2] * 2),
+      key = ((i + 1024) * 2048 + k + 1024) * 1024 + j + 512;
     if (M.has(key)) return M.get(key);
+    const q = [i / 2 + 0.25, j / 2 + 0.25, k / 2 + 0.25];
     const G = blocks(),
       v = UP.filter((d) => between(G, q, [q[0] + d[0], q[1] + d[1], q[2] + d[2]])).length / UP.length;
     M.set(key, v);

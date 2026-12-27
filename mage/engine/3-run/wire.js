@@ -12,6 +12,7 @@ import { make as solid } from '../1-world/2-from/solid.js';
 import { make as restsOf } from '../1-world/2-from/rests.js';
 import { make as coversOf } from '../1-world/2-from/covers.js';
 import { make as reach } from '../1-world/2-from/reach.js';
+import { between } from '../0-kernel/sight.js';
 import { bodyShape } from '../0-kernel/body.js';
 import { make as firstOf } from '../1-world/2-from/first.js';
 import { make as seeOf } from '../1-world/2-from/see.js';
@@ -45,13 +46,14 @@ export const wire = (land, { seed, strict }) => {
   S.watch(() => [own.ground.rev('wall') + own.ground.rev('floor'), own.joins.rev()]);
   const covers = coversOf(S),
     { rests, on } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
-    { find, can } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds }),
+    { find, can, pool } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, rev: S.rev, covers, first, light: own.sky.read.light, fires: () => [] }),
     // 이 몸이 그 자세가 되면 차지할 모양
     up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, T.dry(k), truth.mats[known.kinds[T.of(k).kind].mat].dens),
     tied = (k) => own.joins.read.of(k).length > 0,
-    from = { up, tied, walls: S.walls, blocks: S.blocks, floors: S.floors, covers, rests, on, find, can, first, see },
+    clear = (a, b) => !between(S.blocks(), a, b),
+    from = { up, tied, clear, walls: S.walls, blocks: S.blocks, floors: S.floors, covers, rests, on, find, can, pool, first, see },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };
   delete read.ledger;
   const sub = submitter(own, { strict });
