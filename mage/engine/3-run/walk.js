@@ -2,9 +2,9 @@
 import { meet, soon } from '../0-kernel/meet.js';
 import { girth, over } from '../0-kernel/body.js';
 import { armOf } from '../0-kernel/arm.js';
-import { tug } from '../0-kernel/tug.js';
+import { tug, spanOf } from '../0-kernel/tug.js';
 import { carried, handOf } from '../0-kernel/carried.js';
-import { moved, overlap, facing } from '../0-kernel/shape.js';
+import { moved, overlap, facing, spin } from '../0-kernel/shape.js';
 // 몇 초 앞에서 알아차리나 · 몇 초를 못 나아가면 막힌 것을 느끼나. 잠정
 const AHEAD = 3,
   STUCK = 3,
@@ -84,6 +84,34 @@ export const make = ({ own, go, lift, floors }) => {
           }
     return L;
   };
+  // 셋 넘게 쥔 것은 굳은 하나다. 가장 먼 두 손이 그것의 자리를 정하고, 나머지는 제 쥔 데에서 팔이 닿는 만큼 안에 있다. K 의 몸들에서 [{ w, lo, hi }]. 세는 차례는 번호가 아니라 선 데의 차례(rank)다
+  const stiff = (K, rank) => {
+    const L = [],
+      seen = new Set();
+    for (const k of K)
+      for (const o of T.held(k)) {
+        if (o.at.hand.length < 3 || !o.at.g || seen.has(o.k) || !o.at.hand.every((h) => K.includes(h))) continue;
+        seen.add(o.k);
+        const q = T.at(o.k, now()).q,
+          G = o.at.g.map(([h, g]) => [K.indexOf(h), spin(q, g)]).sort((a, b) => rank[a[0]] - rank[b[0]]);
+        let [x, y, far] = [G[0], G[0], 0];
+        for (const i of G)
+          for (const j of G) {
+            const d = (i[1][0] - j[1][0]) * (i[1][0] - j[1][0]) + (i[1][2] - j[1][2]) * (i[1][2] - j[1][2]);
+            if (d > far + 1e-9) [far, x, y] = [d, i, j];
+          }
+        if (far < 0.01) continue;
+        for (const j of G) {
+          if (j === x || j === y) continue;
+          /* 두 끝 사이에서 어디쯤인가: 늘이고 돌린 만큼 */ const u = [y[1][0] - x[1][0], y[1][2] - x[1][2]],
+            v = [j[1][0] - x[1][0], j[1][2] - x[1][2]],
+            a = (v[0] * u[0] + v[1] * u[1]) / far,
+            b = (v[1] * u[0] - v[0] * u[1]) / far;
+          L.push({ w: [[j[0], 1, 0], [x[0], a - 1, b], [y[0], -a, -b]], lo: 0, hi: SLACK * armOf(B.of(K[j[0]]).tall) });
+        }
+      }
+    return L.sort((p, q) => rank[p.w[0][0]] - rank[q.w[0][0]] || rank[p.w[1][0]] - rank[q.w[1][0]] || p.hi - q.hi);
+  };
   // 함께 든 긴 것이 벽이나 남의 몸에 걸리나. K 의 몸들이 A 에서 Z 로 갈 때 갈 수 있는 몫과 닿은 몸 { f, on }. 처음부터 겹친 것은 더 파고들 때만 막는다
   const barred = (K, A, Z, ya, yz) => {
     const t = now(),
@@ -105,6 +133,7 @@ export const make = ({ own, go, lift, floors }) => {
                 return { ...handOf({ p: at(i, s), q: x * x + z * z > 1e-8 ? facing(x, z) : T.at(h, t).q }, T.form(h).hi[1]), g };
               }),
               o.at.q,
+              o.at.low,
             );
             return form.boxes.map((b) => moved(b, w.p, w.q));
           },
@@ -340,7 +369,9 @@ export const make = ({ own, go, lift, floors }) => {
           press = [],
           shoved = [] /* 든 것에 밀리는 몸 */,
           r = K.map(slim),
-          tied = pairs.filter(([a]) => K.includes(a)).map(([a, b, n, m]) => [Math.min(K.indexOf(a), K.indexOf(b)), Math.max(K.indexOf(a), K.indexOf(b)), n, m]).sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]),
+          rank = ((P) => P.map((_, i) => i).sort((a, b) => P[a][0] - P[b][0] || P[a][1] - P[b][1] || a - b).reduce((R, i, n) => ((R[i] = n), R), []))(K.map((k) => flat(k, t))),
+          tied = pairs.filter(([a]) => K.includes(a)).map(([a, b, n, m]) => [...[K.indexOf(a), K.indexOf(b)].sort((x, y) => rank[x] - rank[y]), n, m]).sort((x, y) => rank[x[0]] - rank[y[0]] || rank[x[1]] - rank[y[1]] || x[2] - y[2]),
+          bound = [...tied.map(([i, j, hi, lo]) => ({ w: [[i, 1, 0], [j, -1, 0]], lo, hi })), ...(tied.length ? stiff(K, rank) : [])],
           /* 다 와 갈수록 덜 끈다. 그래야 먼저 닿은 이가 아직 갈 이를 붙들지 않는다. 옛 doing.js */ might = (k, i) => {
             if (!T.of(k).at.way) return lift(k);
             const far = go.left(k, t).reduce((s, q, n, P) => s + d([q[0], q[2]], n ? [P[n - 1][0], P[n - 1][2]] : at[i]), 0),
@@ -360,10 +391,10 @@ export const make = ({ own, go, lift, floors }) => {
               return { p: at[i], d: [(q[0] - at[i][0]) * f, (q[1] - at[i][1]) * f], r: r[i], y: y[i] };
             });
           /* 함께 쥔 이들은 힘껏 제 쪽으로 가려 하고, 쥔 것이 그 힘을 서로에게 옮긴다 */ if (tied.length) {
-            const Q = [...new Set(tied.flatMap(([i, j]) => [i, j]))].sort((a, b) => a - b),
+            const Q = [...new Set(tied.flatMap(([i, j]) => [i, j]))].sort((a, b) => rank[a] - rank[b]),
               X = tug(
                 Q.map((i) => ({ p: at[i], d: L[i].d, f: might(K[i], i) })),
-                tied.map(([i, j, hi, lo]) => [Q.indexOf(i), Q.indexOf(j), lo, hi]),
+                bound.map((t) => ({ ...t, w: t.w.map(([i, a, b]) => [Q.indexOf(i), a, b]) })),
               );
             Q.forEach((i, n) => {
               const o = drag.get(i) ?? drag.set(i, [0, 0]).get(i);
@@ -376,16 +407,17 @@ export const make = ({ own, go, lift, floors }) => {
             if (L[i].d[0] || L[i].d[1]) for (const j of o.met) press.push([i, j]);
           });
           /* 벽이나 남의 몸에 걸려 하나가 덜 갔으면 함께 쥔 모두가 거기서 선다. 짝마다 따로 줄이면 뒤 짝이 앞 짝을 다시 늘이므로, 모두를 함께 줄이는 몫 하나로 센다 */ let f = 1;
-          for (const [i, j, most] of tied) {
-            const then = d(M[i].p, M[j].p);
-            if (then <= most + 2e-3 || then <= d(at[i], at[j]) + 1e-9) continue;
-            const g = [at[i][0] - at[j][0], at[i][1] - at[j][1]],
-              h = [M[i].p[0] - M[j].p[0] - g[0], M[i].p[1] - M[j].p[1] - g[1]],
+          for (const { w, hi } of bound) {
+            const g = spanOf(w, (i) => at[i]),
+              e = spanOf(w, (i) => M[i].p),
+              then = Math.sqrt(e[0] * e[0] + e[1] * e[1]);
+            if (then <= hi + 2e-3 || then <= Math.sqrt(g[0] * g[0] + g[1] * g[1]) + 1e-9) continue;
+            const h = [e[0] - g[0], e[1] - g[1]],
               A = h[0] * h[0] + h[1] * h[1],
               H = g[0] * h[0] + g[1] * h[1],
-              C = g[0] * g[0] + g[1] * g[1] - most * most;
+              C = g[0] * g[0] + g[1] * g[1] - hi * hi;
             f = Math.min(f, C >= 0 ? 0 : Math.max(0, Math.min(1, (Math.sqrt(H * H - A * C) - H) / A)));
-            pulled.set(i, [at[j][0] - at[i][0], at[j][1] - at[i][1]]).set(j, [at[i][0] - at[j][0], at[i][1] - at[j][1]]);
+            if (w.length === 2) pulled.set(w[0][0], [-g[0], -g[1]]).set(w[1][0], g);
           }
           const held = new Set(tied.flatMap(([i, j]) => [i, j]));
           /* 든 것이 벽이나 몸에 걸리면 함께 든 모두가 거기서 선다 */ if (held.size) {

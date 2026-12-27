@@ -9,7 +9,8 @@ const FIT = 75 * 170,
   RUB = 0.6,
   NEAR = 0.006,
   /* 이보다 옆으로 닿은 것은 얹힌 것이 아니라 기댄 것이다 */ LEAN = 0.5,
-  /* 한 무리로 세는 가장 많은 수. 넘으면 먼 것은 움직이지 않는 것으로 친다. 잠정 */ MANY = 60;
+  /* 한 무리로 세는 가장 많은 수. 넘으면 먼 것은 움직이지 않는 것으로 친다. 잠정 */ MANY = 60,
+  /* 두 손을 벌려 쥔 사이의 반. 키의 이만큼(어른 25cm). 잠정 */ APART = 0.15;
 export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   const FORM = new WeakMap() /* 모양 → { c 무게중심, ms 상자마다의 무게 몫, thin 가장 얇은 데 } */;
   const mat = (o, i) => truth.mats[things.form(o.k).parts[i]?.mat ?? kinds[o.kind].mat] ?? {};
@@ -39,6 +40,12 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     let n = things.kg(k);
     for (const o of things.kept(k)) if (o.at.on === undefined && o.at.hung === undefined) n += things.load(o.k) / (o.at.hand?.length || 1);
     return n;
+  };
+  // 늘어놓는 차례를 정하는 열쇠. 자리만으로는 갓 갈라진 두 조각이 갈리지 않으므로 모양과 상태와 빠르기까지 넣는다. 번호는 넣지 않는다
+  const named = (k, t = time.now()) => {
+    const o = things.of(k),
+      w = things.at(k, t);
+    return JSON.stringify([w.p, o.kind, w.q, o.n, o.at.go ?? 0, o.shape ?? 0, o.s, o.marks ?? 0]);
   };
   // 제 무게로 놓여 있나. 걸리거나 가지에 달린 것은 건 데가 받친다
   const rests = (k) => things.still(k) && (!flows(k) || joins.of(k).length > 0) && things.of(k).at.hung === undefined && things.of(k).at.twig === undefined;
@@ -127,8 +134,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 하중 계산에 넣을 조각과 붙든 데. ks 는 번호들. 번호의 차례가 답에 남지 않게 놓인 데로 늘어놓는다
   const frame = (ks, { T = new Map(), push = [], gone = new Set(), less = new Set(), damp = 1 } = {}) => {
-    const name = (k) => JSON.stringify([things.at(k, time.now()).p, things.of(k).kind, things.of(k).n]),
-      K = ks.map((k) => [k, name(k)]).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] - b[0])).map((x) => x[0]),
+    const K = ks.map((k) => [k, named(k)]).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] - b[0])).map((x) => x[0]),
       I = new Map(K.map((k, i) => [k, i])),
       P = K.map((k) => {
         const g = inner(k),
@@ -200,10 +206,36 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const b = bodies.of(who);
     return b.alive && !b.asleep ? 40 * b.strong * (1 - 0.7 * Math.min(1, (b.wounds.arm ?? 0) / 100)) : 0;
   };
+  // 쥔 이들이 이것을 어떻게 드나. 반듯이 들면 {}, 힘은 되지만 무게중심이 쥔 데들 사이에 없어 한쪽 끝이 처지면 { low 그 끝 }, 힘이 모자라면 null
+  // 손은 드는 만큼 누를 수도 있다. 두 손을 벌려 쥔 만큼은 혼자서도 비트는 힘을 버틴다
+  const heave = (k) => {
+    const { hand, g } = things.of(k).at,
+      W = things.load(k);
+    if (hand.reduce((s, h) => s + lift(h), 0) < W - 0.01) return null;
+    if (!g) return {};
+    const f = things.form(k),
+      c = inner(k).c,
+      q = things.at(k, time.now()).q,
+      up = spin([-q[0], -q[1], -q[2], q[3]], [0, 1, 0]),
+      n = [0, 1, 2].filter((i) => Math.abs(up[i]) < 0.7).sort((i, j) => f.hi[j] - f.lo[j] - f.hi[i] + f.lo[i])[0],
+      /* 손마다 [잰 점, 버티는 힘] */ L = g.flatMap(([h, p]) => [-1, 1].map((s) => [p[n] + s * APART * bodies.of(h).tall, lift(h) / 2])),
+      /* 무게를 다 들면서 한쪽으로 가장 멀리 버틸 수 있는 데 */ most = (side) => {
+        let left = W + L.reduce((s, x) => s + x[1], 0),
+          m = 0;
+        for (const [p, F] of [...L].sort((a, b) => (b[0] - a[0]) * side)) {
+          const x = Math.min(2 * F, left);
+          left -= x;
+          m += p * (x - F);
+        }
+        return m / W;
+      };
+    const end = c[n] > most(1) ? f.hi[n] : c[n] < most(-1) ? f.lo[n] : null;
+    return end === null ? {} : { low: [0, 1, 2].map((i) => Math.round(1e3 * (i === n ? end : c[i] - up[i] * inner(k).thin)) / 1e3) };
+  };
   // 이 몸을 위에서 누르는 무게(kg). 여럿이 받치는 것은 받치는 수만큼 나눠 진다
   const burden = (who) => {
     const U = new Set(touches(who).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k));
     return [...U].reduce((s, i) => s + things.load(i) / Math.max(1, new Set(touches(i).filter((x) => x.n[1] > LEAN).map((x) => x.k)).size), 0);
   };
-  return { sound, seat, lift, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
+  return { named, sound, seat, lift, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
 };

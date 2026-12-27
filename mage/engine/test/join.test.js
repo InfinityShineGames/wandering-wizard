@@ -241,3 +241,15 @@ test('이은 뼈대는 기둥을 빼면 무너지되 곧 멎고, 옆으로 기�
   w.run(120);
   ok.deepEqual(mid(w), c);
 });
+test('걸쳐 놓은 널은 떨어진 것에 맞아도 휜다. 부러지는 데 드는 일보다 세면 부러지고, 땅에 누운 널은 안 부러진다', () => {
+  const run = (kg, h, th, up = 0.8) => {
+    const K = { ...more.kinds, 걸친널: { mat: '나무', parts: [{ block: [0, th, 0], h: [1, th, 0.2] }] }, 굄돌: { mat: '돌', parts: [{ block: [0, up / 2, 0], h: [0.05, up / 2, 0.3] }] }, 짐돌: { mat: '돌', parts: [{ block: [0, 0.1, 0], h: [0.1, 0.1, 0.1] }], fill: kg / 20 } },
+      w = world([man(1, [0, 0, 5])], [...(up ? [-0.95, 0.95].map((x) => ({ kind: '굄돌', at: { p: [x, 0, 0] } })) : []), { kind: '걸친널', at: { p: [0, up, 0] } }, { kind: '짐돌', at: { p: [3, 0, 0] } }], { 1: [[rest(900)]] }, { more: { ...more, kinds: K } });
+    w.run(1);
+    move(w, '짐돌', [0, up + 2 * th + h, 0]);
+    w.run(8);
+    return all(w, '걸친널').length;
+  };
+  /* 손셈: 34MPa에서 부러지기까지 삼키는 일이 두께 2cm는 108J, 5cm는 271J */ ok.deepEqual([run(10, 0.5, 0.01), run(30, 0.6, 0.01), run(20, 0.8, 0.025), run(30, 2, 0.025)], [1, 2, 1, 2]);
+  ok.equal(run(30, 0.6, 0.01, 0), 1);
+});
