@@ -25,6 +25,7 @@ import { make as holdOf } from '../1-world/2-from/hold.js';
 import { make as motionOf } from '../1-world/2-from/motion.js';
 import { make as currentsOf } from '../1-world/2-from/currents.js';
 import { make as halvesOf } from '../1-world/2-from/halves.js';
+import { make as bendOf } from '../1-world/2-from/bend.js';
 import { make as pushesOf } from '../1-world/2-from/pushes.js';
 import { make as blows } from '../1-world/1-own/blows.js';
 // 물과 불:
@@ -69,7 +70,7 @@ export const wire = (land, { seed, strict }) => {
       const h = T.of(k)?.at.hung;
       return h === undefined ? [] : [h, ...own.joins.read.of(h).flatMap((j) => (j.by.k === k ? [j.a, j.b] : []))];
     },
-    { find, can, pool, earth, palm, skin } = reach({ knots, things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
+    { find, can, pool, earth, palm, skin, mark, above } = reach({ knots, things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불이 있으면 그 빛 [{ p, W }]. 바뀔 때만 새 목록을 준다 */ fires: () => own.fire?.read.lights() ?? DARK }),
     // 이 몸이 그 자세가 되면 차지할 모양
@@ -82,6 +83,7 @@ export const wire = (land, { seed, strict }) => {
     halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches }),
     /* 물 묶음이 땅에 흐르는 빠르기를 달면 그것을 쓴다 */ stream = own.ground.read.flow ?? (() => STILL),
     currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream, kinds: known.kinds }), { wet: !!own.ground.read.flow }),
+    { bent, built } = bendOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, sky: own.sky.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes }),
     // 여러 소유자에서 나오는 값
@@ -123,6 +125,10 @@ export const wire = (land, { seed, strict }) => {
       flocks: motion.flocks,
       hard: motion.hard,
       currents,
+      bent,
+      built,
+      mark,
+      above,
       cut: halves.cut,
       need: halves.need,
       earth,

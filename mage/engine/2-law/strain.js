@@ -1,13 +1,12 @@
 // 받침. 무엇이 놓이거나 떼이거나 맞거나 바람이 불면, 닿고 이어진 것들이 그 힘을 버티는지 센다. 버티지 못하는 데가 풀리거나 뽑히거나 부러지고, 붙들 것이 없는 것은 움직이기 시작한다
 // 셋보다 많은 함수를 제출하는 까닭: 풀림 · 부러짐 · 움직임이 한 번의 계산에서 함께 나온다
-import { balance, bends } from '../0-kernel/strain.js';
-import { longOf, notchOf } from '../0-kernel/cleave.js';
+import { balance } from '../0-kernel/strain.js';
+import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 import { peak, springOf } from '../0-kernel/harm.js';
-import { firmness } from '../0-kernel/force.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -24,40 +23,6 @@ export const make = (read, submit, truth, known) => {
     return !!o && things.still(k) && (!known.kinds[o.kind].flows || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
   };
   const matOf = (k, i = 0) => truth.mats[things.form(k).parts[i]?.mat ?? known.kinds[things.of(k).kind].mat];
-  const single = (k) => things.form(k).parts.length === 1 && !things.form(k).flows;
-  // 파인 데: 받은 일 가운데 날이 판 것 [가운데에서 잰 점, 남은 몫]
-  const thin = (k) => {
-    const o = things.of(k),
-      L = [];
-    for (const key in o.s.work ?? {}) {
-      const [how, i, s] = key.split(':');
-      if (how !== 'cut' || +i) continue;
-      const g = longOf(things.form(k).parts[0]),
-        Y = firmness(matOf(k), o.s.wet ?? 0);
-      L.push([+s, Math.max(0.05, 1 - o.s.work[key] / notchOf(g, Y))]);
-    }
-    return L;
-  };
-  // 이 조각이 받은 힘에 얼마나 휘나
-  const bent = (k, F) => {
-    const o = things.of(k),
-      m = matOf(k),
-      hold = truth.kinds[o.kind]?.hold ?? m.hold;
-    if (!hold) return null;
-    const b = things.boxes(k, time.now())[0],
-      p = things.form(k).parts[0],
-      x = p.rod
-        ? { v: b.v, l: b.h[1], rod: p.r }
-        : (([l, w, th]) => ({ v: l[0], l: l[1], b: w[1], th: th[1], n: th[0] }))(
-            [
-              [b.u, b.h[0]],
-              [b.v, b.h[1]],
-              [b.w, b.h[2]],
-            ].sort((a, c) => c[1] - a[1]),
-          );
-    /* 덩이는 휘지 않는다 */ if (!p.rod && x.l < 3 * x.th) return null;
-    return bends({ c: b.c, ...x, kg: things.kg(k), hold, stiff: m.stiff, thin: thin(k) }, F);
-  };
   // 한 무리를 센다. push [[번호, 점, 힘], …]
   const weigh = (seeds, push = [], up) => {
     const { ks, T } = from.group(seeds, new Map(), up);
@@ -81,14 +46,14 @@ export const make = (read, submit, truth, known) => {
         if (l.kind !== 'lean') R.worst = Math.max(R.worst, r.r[i]);
       });
       F.K.forEach((k, i) => {
-        if (!single(k) || bodies.of(k)) return;
+        if (things.form(k).parts.length > 1 || things.form(k).flows || bodies.of(k)) return;
         const A = [];
         F.L.forEach((l, j) => {
           if (l.a === i) A.push([l.p, r.f[j], r.m[j]]);
           else if (l.b === i) A.push([l.p, r.f[j].map((v) => -v), r.m[j].map((v) => -v)]);
         });
         for (const [p, f] of F.P[i].push) A.push([p, f]);
-        const b = bent(k, A);
+        const b = from.bent(k, A);
         if (b) R.worst = Math.max(R.worst, b.r);
         if (b && b.r > 1) bad.push({ r: b.r, snap: k, s: b.s });
       });

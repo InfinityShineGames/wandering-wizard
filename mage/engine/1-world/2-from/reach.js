@@ -1,6 +1,8 @@
 // 가리킨 것을 손이 찾는다: 저 점에 있는 저렇게 생긴 것. 세계의 번호를 묻지 않는다
 import { between } from '../../0-kernel/sight.js';
+import { spin } from '../../0-kernel/shape.js';
 import { HAND, spans, shoulderOf, under } from '../../0-kernel/arm.js';
+/* 이만큼 넘게 땅에 들어가 있으면 묻힌 것이다(m) */ const SUNK = 0.08;
 const alike = (o, w) => (w.like === undefined || o.kind === w.like) && (w.marks === undefined || JSON.stringify(o.marks ?? null) === JSON.stringify(w.marks));
 // knots 그것이 묶고 있는 것들. 매듭은 묶인 것에 가려도 손이 닿는다
 export const make = ({ things, bodies, blocks, time, kinds, ground, knots }) => {
@@ -38,6 +40,35 @@ export const make = ({ things, bodies, blocks, time, kinds, ground, knots }) => 
     }
     return best.p;
   };
+  // 겉으로 드러난 자리. 땅에 묻힌 것은 땅 위로 나온 데로 가리킨다. 얼마나 깊은지는 눈도 손도 모른다
+  const mark = (k, t = time.now()) => {
+    const p = things.at(k, t).p;
+    if (!things.still(k)) return p;
+    const y = ground.y(p[0], p[2]);
+    return y !== null && p[1] < y - SUNK ? [p[0], y, p[2]] : p;
+  };
+  // 제 모양을 따로 가진 것의 땅 위로 나온 조각들. 다 나와 있으면 그대로
+  const above = (k) => {
+    const o = things.of(k);
+    if (!o.shape || !things.still(k)) return o.shape;
+    const w = things.at(k, time.now()),
+      up = (p) => {
+        const d = spin(w.q, p),
+          q = [w.p[0] + d[0], w.p[1] + d[1], w.p[2] + d[2]];
+        return q[1] - (ground.y(q[0], q[2]) ?? -1e9);
+      };
+    return o.shape.flatMap((s) => {
+      if (!s.rod) return up(s.block) + s.h[1] < 0 ? [] : [s];
+      const [a, b] = s.rod,
+        x = up(a),
+        y = up(b);
+      if (x > -SUNK && y > -SUNK) return [s];
+      if (x <= 0 && y <= 0) return [];
+      const n = x / (x - y),
+        m = a.map((v, i) => Math.round((v + (b[i] - v) * n) * 100) / 100);
+      return [{ ...s, rod: x < 0 ? [m, b] : [a, m] }];
+    });
+  };
   // 속에 든 것은 그릇의 자리로 본다
   const spot = (k, t) => {
     let i = k;
@@ -63,7 +94,7 @@ export const make = ({ things, bodies, blocks, time, kinds, ground, knots }) => 
     const look = (o, of, w0) => {
       if (o.k === who) return;
       /* 속에 든 것은 그릇의 자리로 가리킨다 */ const q = o.at.in !== undefined ? w0 : things.at(o.k, t).p,
-        d = far(q);
+        d = Math.min(far(q), o.at.in !== undefined ? 1e9 : far(mark(o.k, t)));
       if (d <= HAND && alike(o, w) && (o.at.in === undefined || w.like !== undefined)) L.push({ k: o.k, p: q, d, of });
       for (const i of things.kept(o.k)) if (i.at.gut === undefined && !things.still(i.k) && (i.at.in === undefined || kinds[o.kind].opens)) look(i, o.at.in === undefined ? o.k : of, q);
     };
@@ -91,5 +122,5 @@ export const make = ({ things, bodies, blocks, time, kinds, ground, knots }) => 
     const p = [w.p[0], y, w.p[2]];
     return can(who, p) ? { on: 'soil' + c, c, p } : null;
   };
-  return { find, can, shoulder, pool, earth, palm, skin };
+  return { find, can, shoulder, pool, earth, palm, skin, mark, above };
 };
