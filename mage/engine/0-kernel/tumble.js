@@ -7,6 +7,8 @@ const G = 9.81,
   SUB = 8,
   H = 1 / FR / SUB,
   /* 이보다 깊이 겹쳐 있으면 부딪힌 것이 아니라 처음부터 겹쳐 있던 것이다(m). 잠정 */ DEEP = 0.04,
+  /* 물이 붙드는 힘 ½ρCd, Cd 1.1 (drift.js 와 같다) */ DRAG = 550,
+  /* 이보다 느리면 멎은 것이다(m²/s²). 한 토막 동안 떨어지며 얻는 빠르기의 세 배까지는 셈의 찌꺼기다 */ REST = 9 * G * G * H * H,
   sqrt = Math.sqrt,
   abs = Math.abs,
   cl = (x, a, b) => (x < a ? a : x > b ? b : x),
@@ -88,7 +90,7 @@ export const solid = ({ boxes, kg, p, q, v = [0, 0, 0], w = [0, 0, 0], rub = 0.6
   /* 가는 것도 조금은 돌기 싫어한다 */ for (let i = 0; i < 3; i++) I[i] += m * 1e-5;
   const o = rot(q, c),
     S = B.flatMap(balls);
-  return { p: [p[0] + o[0], p[1] + o[1], p[2] + o[2]], q: [...q], v: [...v], w: [...w], c, B, S, im: 1 / m, m, iI: inverse(I), R: Math.max(...S.map((s) => sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]) + s[3])), mu: rub, e: bounce, roll, still: 0, land: 0 };
+  return { p: [p[0] + o[0], p[1] + o[1], p[2] + o[2]], q: [...q], v: [...v], w: [...w], c, B, S, im: 1 / m, m, I, iI: inverse(I), R: Math.max(...S.map((s) => sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]) + s[3])), mu: rub, e: bounce, roll, still: 0, land: 0 };
 };
 // 점 p(세계)에 P(N·s)만큼 맞은 몸이 얻는 빠르기 { v, w }
 export const struck = (b, p, P) => {
@@ -101,9 +103,10 @@ export const placeOf = (b) => {
   return { p: [b.p[0] - o[0], b.p[1] - o[1], b.p[2] - o[2]], q: [...b.q] };
 };
 // B 움직이는 굳은 몸들(solid), S 멈춰 있는 것 [{ boxes 세계의 상자, rub, go [x, y, z] m/s(걷는 몸) }], y 땅의 높이, mud 땅의 문질림
-// T 이은 데 [{ a 몇째, b 몇째나 -1, pa 가운데에서 잰 점, pb 가운데에서 잰 점이나 세계의 점 }], sec 초
+// sea(x, z) 물낯의 높이나 null, run(x, z) 물이 흐르는 빠르기. 몸의 hull 은 다 잠기면 밀어내는 물(m3)
+// T 이은 데 [{ a 몇째, b 몇째나 -1, pa 가운데에서 잰 점, pb 가운데에서 잰 점이나 세계의 점, to 멈춰 있는 것의 번호 }], sec 초
 // 돌려주는 것 { quiet 모두 멎었나, sec 흐른 초, hits [{ i 몇째, s 멈춰 있는 것의 몇째 | b 몸의 몇째 | g 땅, p, n, J, v }] }
-export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) => {
+export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least = 0.2 }) => {
   const hits = new Map(),
     top = B.map((b) => 0.5 * b.m * dot(b.v, b.v) + b.m * G * b.p[1]) /* 지닌 힘보다 세게 때릴 수는 없다 */,
     R = S.map((s) => ({ ...s, box: s.boxes.map((b) => ({ ...b, r: sqrt(dot(b.h, b.h)) })) }));
@@ -136,9 +139,10 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
   const fixed = (b, r, n, d, mu, key, i, what, go) => {
     const w = gain(b, r, n),
       vn = dot(b.v, n) + dot(cross(b.w, r), n) - (go ? dot(go, n) : 0),
-      l = Math.min(d, Math.max(0, -vn) * H * 1.02) / w,
-      sunk = Math.min(d, 0.0015 + Math.max(0, -vn) * H * 1.5) / w - l;
-    note(key, i, what, b, r, n, vn, w);
+      /* 이 짧은 동안 이미 되밀린 만큼은 다시 밀지 않는다. 처음 빠르기로 거듭 밀면 들어온 것보다 세게 튕겨 없던 힘이 생긴다 */ g0 = Math.max(0, -dot(slid(b, r), n) + (go ? dot(go, n) * H : 0)),
+      l = Math.min(d, g0 * 1.02) / w,
+      sunk = Math.min(d, 0.0015 + g0 * 1.5) / w - l;
+    /* 묶인 데서 서로 눌리는 것은 이음이 받는 힘이지 부딪힌 것이 아니다 */ if (what.s === undefined || !b.knot.includes(R[what.s].k)) note(key, i, what, b, r, n, vn, w);
     push(b, r, n, l);
     if (sunk > 0) ease(b, r, n, sunk);
     const s = slid(b, r);
@@ -158,8 +162,11 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
       va = cross(a.w, ra),
       vb = cross(b.w, rb),
       vn = (a.v[0] + va[0] - b.v[0] - vb[0]) * n[0] + (a.v[1] + va[1] - b.v[1] - vb[1]) * n[1] + (a.v[2] + va[2] - b.v[2] - vb[2]) * n[2],
-      l = Math.min(d, Math.max(0, -vn) * H * 1.02) / (wa + wb),
-      sunk = Math.min(d, 0.0015 + Math.max(0, -vn) * H * 1.5) / (wa + wb) - l;
+      ga = slid(a, ra),
+      gb = slid(b, rb),
+      g0 = Math.max(0, -dot([ga[0] - gb[0], ga[1] - gb[1], ga[2] - gb[2]], n)),
+      l = Math.min(d, g0 * 1.02) / (wa + wb),
+      sunk = Math.min(d, 0.0015 + g0 * 1.5) / (wa + wb) - l;
     if (vn < -0.12 && !(a.still > 9 && b.still > 9)) a.still = b.still = 0;
     note('b' + ia + ' ' + ib, ia, { b: ib }, a, ra, n, vn, wa + wb);
     push(a, ra, n, l);
@@ -347,6 +354,49 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
         }
       }
   };
+  // 물은 잠긴 만큼 띄우고, 물보다 빠르거나 느린 만큼 붙든다. 긴 것은 토막마다 따로 받아 물낯에 눕는다
+  const swim = (b) => {
+    for (const { r, h, X, m3 } of b.wet) {
+      const p = rot(b.q, r),
+        A = X.map((x) => rot(b.q, x)),
+        e = abs(A[0][1]) * h[0] + abs(A[1][1]) * h[1] + abs(A[2][1]) * h[2],
+        deep = cl((b.sea - (b.p[1] + p[1] - e)) / (2 * e), 0, 1);
+      if (!deep) continue;
+      const J = [0, 1000 * G * m3 * deep * H, 0],
+        t = cross(b.w, p),
+        u = [b.v[0] + t[0] - b.run[0], b.v[1] + t[1], b.v[2] + t[2] - b.run[1]],
+        s = sqrt(dot(u, u));
+      if (s > 1e-4) {
+        const n = [u[0] / s, u[1] / s, u[2] / s],
+          a = 4 * (abs(dot(n, A[0])) * h[1] * h[2] + abs(dot(n, A[1])) * h[0] * h[2] + abs(dot(n, A[2])) * h[0] * h[1]),
+          k = Math.min(DRAG * a * s * s * deep * H, (0.5 * s) / gain(b, p, n));
+        for (let i = 0; i < 3; i++) J[i] -= n[i] * k;
+      }
+      const w = rot(b.q, by(b.iI, back(b.q, cross(p, J))));
+      for (let i = 0; i < 3; i++) {
+        b.v[i] += J[i] * b.im;
+        b.w[i] += w[i];
+      }
+      /* 물에 떠서 멎은 것도 멎은 것이다 */ b.land = Math.max(b.land, 0.05);
+    }
+  };
+  // 긴 쪽은 둘로 나눈다
+  const lumps = (b) => {
+    const size = (x) => x.h[0] * x.h[1] * x.h[2],
+      all = b.B.reduce((s, x) => s + size(x), 0) || 1;
+    return b.B.flatMap((x) => {
+      const X = [x.u, x.v, x.w],
+        m = Math.min(...x.h),
+        n = x.h.map((h) => (h > 2 * m ? 2 : 1)),
+        h = x.h.map((v, i) => v / n[i]),
+        L = [];
+      for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) {
+        const at = [i, j, k].map((v, a) => (n[a] > 1 ? (2 * v - 1) * h[a] : 0));
+        L.push({ r: [0, 1, 2].map((a) => x.c[a] + X[0][a] * at[0] + X[1][a] * at[1] + X[2][a] * at[2]), h, X, m3: ((b.hull ?? 0) * size(x)) / all / (n[0] * n[1] * n[2]) });
+      }
+      return L;
+    });
+  };
   // 이은 데는 벌어지지 않는다
   const tie = (t) => {
     const a = B[t.a],
@@ -363,9 +413,10 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
     push(a, ra, n, -k);
     if (b) push(b, rb, n, k);
   };
-  for (const b of B) {
+  for (const [i, b] of B.entries()) {
     b.o = [...b.p];
     b.oq = [...b.q];
+    b.knot = T.flatMap((t) => (t.a === i && t.b < 0 && t.to ? [t.to] : []));
     /* 산 몸이나 부드러운 것과 처음부터 겹쳐 있으면 그것이 비켜 준다. 서로 떨어질 때까지 밀지 않는다 */ b.not = R.map((s) => !!(s.gives || b.gives) && b.S.some((x) => s.box.some((o) => {
       const r = rot(b.q, x);
       return (meet(o, b.p[0] + r[0] - o.c[0], b.p[1] + r[1] - o.c[1], b.p[2] + r[2] - o.c[2], x[3])?.d ?? 0) > DEEP / 2;
@@ -386,6 +437,12 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
   while (time < sec - 1e-9) {
     /* 이 60분의 1초 동안 닿을 만한 것만 추린다 */ for (const b of B) {
       const m = b.R + 0.05 + sqrt(dot(b.v, b.v)) / FR;
+      b.sea = b.hull && sea ? sea(b.p[0], b.p[2]) : null;
+      if (b.sea === null || b.p[1] - m > b.sea) b.sea = null;
+      else {
+        b.wet ??= lumps(b);
+        b.run = run ? run(b.p[0], b.p[2]) : [0, 0];
+      }
       b.by = [];
       R.forEach((s, j) => {
         if (b.not[j]) return;
@@ -424,6 +481,7 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
           }
         }
         b.land = 0;
+        if (b.sea !== null) swim(b);
         for (let i = 0; i < 3; i++) b.p[i] += b.v[i] * H;
         turn(b.q, b.w, H);
       }
@@ -464,8 +522,12 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
       time += H;
     }
     for (const b of B) {
-      const e = dot(b.v, b.v) + b.R * b.R * dot(b.w, b.w);
-      b.still = e < 0.0012 && b.land ? b.still + 1 : 0;
+      const w = back(b.q, b.w),
+        /* 지닌 힘으로 잰다. 가는 막대가 제자리에서 도르르 도는 것은 거의 멎은 것이다 */ e = dot(b.v, b.v) + (3 * dot(w, by(b.I, w))) / b.m;
+      b.still = e < REST && b.land ? b.still + 1 : 0;
+      /* 깔린 것이 조금씩 밀려나는 것은 공으로 굴리는 셈의 어긋남이다. 느리게 넘어가는 것은 갈수록 빨라지지만, 이것은 빨라지지 않는다 */ if (e > 0.01 || !b.land) b.slow = 0;
+      else if (!b.slow) [b.slow, b.at0] = [1, e];
+      else if (++b.slow > 40 && e <= b.at0) b.still = Math.max(b.still, 13);
       if (b.still > 8)
         for (let i = 0; i < 3; i++) {
           b.v[i] *= 0.8;

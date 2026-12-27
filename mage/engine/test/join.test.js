@@ -42,18 +42,18 @@ test('버그 14: 서투르게 감은 매듭은 적게 감으면 풀리고 많이
   ok.ok(run(3.4) > 0.9, '' + run(3.4));
 });
 test('감다 말면 감은 데까지 남고, 다른 사람이 풀면 감았던 그 끈이 손에 온다(버그 6). 저장해 이어도 같다', () => {
-  const F = [{ kind: '장대', at: { p: [0, 0, 0.5] } }, { kind: '장대', at: { p: [0, 0.08, 0.5], q: [0, 0.7071, 0, 0.7071] } }, { kind: '노끈', at: { p: [0.4, 0, 0.1] } }, { kind: '끈', at: { p: [-0.4, 0, 0.1] } }],
-    plans = { 1: [[grip([0.4, 0, 0.1], '노끈'), wind(0, [0, 0.08, 0.5], {}, { for: 100 }), rest(9000)]], 2: [[rest(200), grip([0, 0, 0.5], '장대'), rest(2)], [peel({ p: [0, 0.08, 0.5], like: '노끈' }), rest(9000)]] },
+  const F = [{ kind: '장대', at: { p: [0, 0, 0.5] } }, { kind: '장대', at: { p: [0, 0.08, 0.5], q: [0, 0.7071, 0, 0.7071] } }, { kind: '띠', at: { p: [0.4, 0, 0.1] } }, { kind: '끈', at: { p: [-0.4, 0, 0.1] } }],
+    plans = { 1: [[grip([0.4, 0, 0.1], '띠'), wind(0, [0, 0.08, 0.5], {}, { for: 100 }), rest(9000)]], 2: [[rest(200), grip([0, 0, 0.5], '장대'), rest(2)], [peel({ p: [0, 0.08, 0.5], like: '띠' }), rest(9000)]] },
     make = (saved) => world([man(1, [0, 0, 0]), man(2, [0, 0, 1], { dir: [0, -1] })], F, plans, { more, saved });
   const w = make();
   w.run(150);
   const j = w.own.joins.read.all()[0];
-  ok.ok(j.by.turns > 1 && j.by.turns < 3 && one(w, '노끈').at.hung !== undefined, JSON.stringify(j));
+  ok.ok(j.by.turns > 1 && j.by.turns < 3 && one(w, '띠').at.hung !== undefined, JSON.stringify(j));
   const b = make(w.save());
   for (const x of [w, b]) x.run(400);
   ok.equal(JSON.stringify(b.save().own), JSON.stringify(w.save().own));
   ok.ok(felt(w, 2).some((f) => f.what === 'stuck'), '매인 것은 들리지 않는다');
-  ok.deepEqual(w.show('노끈')[0][1].hand, [2]);
+  ok.deepEqual(w.show('띠')[0][1].hand, [2]);
   ok.ok(w.show('끈')[0][1].p, '다른 끈은 그대로다');
   ok.equal(w.own.joins.read.all().length, 0);
 });
@@ -74,9 +74,9 @@ test('무른 것만 붙는다. 젖은 흙은 기둥에 붙고 마른 흙은 도�
 // 마른 골짜기에 걸친 널
 const N = 32,
   gap = { y: Array.from({ length: N * N }, (_, i) => (Math.abs(((i % N) + 0.5) * 0.5 - 8) < 1 ? -160 : 0)) },
-  board = (th) => ({ ...more, kinds: { ...more.kinds, 다리널: { mat: '나무', parts: [{ block: [0, th, 0], h: [1.5, th, 0.35] }] } } });
+  board = (th, r = 0.04) => ({ ...more, kinds: { ...more.kinds, 버팀목: { mat: '나무', parts: [{ rod: [[0, 0, 0], [0, 1.6, 0]], r }] }, 다리널: { mat: '나무', parts: [{ block: [0, th, 0], h: [1.5, th, 0.35] }] } } });
 const cross = (th, x = {}, prop) => {
-  const w = world([man(1, [-3, 0, 0], x)], [{ kind: '다리널', at: { p: [0, 0, 0] } }, ...(prop ? [{ kind: '말뚝', at: { p: [0, -1.2, 0] } }] : [])], { 1: [[go([3, 0, 0])], [rest(9000)]] }, { more: board(th), ground: gap });
+  const w = world([man(1, [-3, 0, 0], x)], [{ kind: '다리널', at: { p: [0, 0, 0] } }, ...(prop ? [{ kind: '버팀목', at: { p: [0, -1.6, 0] } }] : [])], { 1: [[go([3, 0, 0])], [rest(9000)]] }, { more: board(th), ground: gap });
   w.run(12);
   return w;
 };
@@ -139,7 +139,7 @@ test('세워 둔 발은 센 바람에 넘어가고, 여린 바람에는 선다. 
 test('13-6 흐르는 물은 걸친 통나무를 민다. 느리면 그대로 있고 빠르면 떠내려간다(물이 흐르는 빠르기는 물 묶음이 넣는다)', () => {
   const w = world([man(1, [5, 0, 5])], [{ kind: '서까래', at: { p: [0, 0, 0] } }], {}, { more, ground: { water: Array(N * N).fill(30), wet: Array(N * N).fill('물') } }),
     k = one(w, '서까래').k,
-    F = (v) => currentsOf({ things: w.T, ground: w.own.ground.read, sky: w.own.sky.read, hold: { boxes: (i) => w.T.boxes(i, 0).map((b, n) => ({ ...b, i: n, round: true })) }, clear: () => true, stream: () => [0, v], kinds: more.kinds })(k),
+    F = (v) => currentsOf({ things: w.T, ground: w.own.ground.read, sky: w.own.sky.read, hold: { boxes: (i) => w.T.boxes(i, 0).map((b, n) => ({ ...b, i: n, round: true })) }, clear: () => true, stream: () => [0, v], float: w.bench.from.float, kinds: more.kinds })(k),
     stays = (v) => {
       const f = w.bench.from.frame([k], { push: F(v).map(([p, x]) => [k, p, [x[0], 0, x[2]]]) }),
         r = balance(f.P, f.L);
@@ -180,4 +180,25 @@ test('낮은 턱에 모서리만 걸친 것은 한 번 미끄러져 내려앉고
     w.run(20);
     ok.ok(quiet(w) && !w.own.ledger.do.take().some((l) => l.why === 'fall'), over + ' ' + JSON.stringify(one(w, '빵').at));
   }
+});
+test('걷는 이의 무게는 다리를 지나 받치는 데까지 간다. 묶은 끈이 약하면 어른이 가운데를 밟을 때 풀려 떨어지고, 아이는 지나간다', () => {
+  /* 가운데 기둥 옆에 가로대를 묶고, 두 널이 그 위에서 만난다 */ const more2 = { ...more, truth: { ...more.truth, 끈: { tie: 60 } }, kinds: { ...more.kinds, 반널: { mat: '나무', parts: [{ block: [0, 0.03, 0], h: [1, 0.03, 0.3] }] }, 깊은기둥: { mat: '나무', parts: [{ rod: [[0, -0.8, 0], [0, 1.55, 0]], r: 0.08 }] }, 가로대: { mat: '나무', parts: [{ block: [0, 0.05, 0], h: [0.1, 0.05, 0.5] }] } } };
+  const run = (x, turns) => {
+    const w = world([man(1, [-3, 0, 0], x)], [{ kind: '깊은기둥', at: { p: [0, -1.6, -0.42] } }, { kind: '깊은기둥', at: { p: [0, -1.6, 0.42] } }, { kind: '가로대', at: { p: [0.18, -0.1, 0] } }, { kind: '반널', at: { p: [-0.83, 0, 0] } }, { kind: '반널', at: { p: [1.19, 0, 0] } }, { kind: '끈', at: { p: [5, 0, 5] } }, { kind: '끈', at: { p: [5, 0, 5.3] } }], { 1: [[rest(3), go([3, 0, 0])], [rest(9000)]] }, { more: more2, ground: gap }),
+      [a, b] = all(w, '깊은기둥'),
+      c = one(w, '가로대');
+    [a, b].forEach((o, i) => {
+      const r = all(w, '끈').find((x) => x.at.p),
+        z = i ? 0.42 : -0.42;
+      w.bench.sub.submit([['things.move', r.k, 1, r.at, { hung: o.k, on: o.k, p: [0.08, 1.55, 0] }], ['joins.tie', { a: o.k, pa: [0.08, 1.55, 0], b: c.k, pb: [-0.1, 0.05, z], by: { k: { of: 0 }, turns }, firm: 1 }]]);
+    });
+    w.run(14);
+    return w;
+  };
+  const strong = run({}, 20);
+  ok.ok(strong.at(1)[0] > 2.5 && strong.own.joins.read.all().length === 2, strong.at(1).join());
+  const weak = run({}, 5);
+  ok.ok(weak.own.joins.read.all().length < 2 && weak.at(1)[1] < -0.5, weak.at(1).join() + ' ' + weak.own.joins.read.all().length);
+  const kid = run({ tall: 1.1, kg: 18, strong: 3, age: 6 }, 5);
+  ok.ok(kid.at(1)[0] > 2.5 && kid.own.joins.read.all().length === 2, kid.at(1).join());
 });

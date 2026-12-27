@@ -191,3 +191,18 @@ test('혼자 쥔 가는 막대는 꺾이고 굵은 것은 안 꺾인다. 함께 
   ok.equal(bend('장대'), 1);
   ok.equal(bend('잔가지', { tall: 1, strong: 0.5, kg: 14, age: 4 }), 1);
 });
+test('함께 든 긴 들보는 벽에 걸리고 남의 몸을 민다. 비켜 가면 지나간다', () => {
+  const run = (first, who = [], x = 0) => {
+    const P = [man(1, [-1.8, 0, 0]), man(2, [0, 0, 0]), man(3, [1.8, 0, 0]), ...who],
+      w = world(P, [{ kind: '들보', at: { p: [0, 0, 0.5] } }, ...first], Object.fromEntries([1, 2, 3].map((k) => [k, [[take([-1.8, 0, 1.8][k - 1], '들보', 0.12), go([[-1.8, 0, 1.8][k - 1] + x, 0, 6])], [rest(9000)]]]).concat([[9, [[rest(9000)]]]])), { more: { ...more, kinds: { ...more.kinds, 담장: { mat: '나무', parts: [{ block: [0, 1, 0], h: [0.3, 1, 0.1] }] } } } });
+    w.run(14);
+    return w;
+  };
+  /* 담장은 두 사람 사이에 있어 몸은 안 걸리고 들보만 걸린다 */ const wall = run([{ kind: '담장', at: { p: [0.9, 0, 3] } }]);
+  ok.ok(wall.at(1)[2] < 2.6 && at(wall, '들보')[2] < 2.9, wall.at(1).join() + ' ' + at(wall, '들보'));
+  ok.ok(felt(wall, 1).some((f) => f.what === 'blocked'));
+  ok.ok(run([]).at(1)[2] > 5.9);
+  const man9 = run([], [man(9, [0.9, 0, 3], { dir: [0, -1] })]);
+  ok.ok(at(man9, '들보')[2] < 2.9 && felt(man9, 9).some((f) => f.what === 'push' && f.dir[1] > 0.9), at(man9, '들보').join() + JSON.stringify(felt(man9, 9)));
+  /* 짝: 낮은 담이면 그 위로 지나간다 */ ok.ok(run([{ kind: '받침', at: { p: [0.9, 0, 3] } }]).at(1)[2] > 5.9);
+});

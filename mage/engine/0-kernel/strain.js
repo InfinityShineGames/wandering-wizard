@@ -13,7 +13,10 @@ export const G = 9.8;
 const FIRM = 100,
   /* 옆으로 문지르는 데 */ RUB = 20,
   /* 떠 있는 것을 알아보려는 아주 약한 붙듦 */ FAINT = 1e-9,
-  LOOSE = 1e6,
+  /* 문질림이 가장 물러진 것 */ SOFT = 1e-9,
+  /* 버티는 것은 아무리 물러도 모두의 무게의 몇 배까지만 밀린다. 그보다 훨씬 멀리 간 것은 붙든 데가 없는 것이다: 무거운 담 곁의 가는 막대도 놓치지 않게 */ LOOSE = 1e4,
+  /* 풀기를 되풀이하는 수 · 이만큼 밀려나면 버티지 못하는 것이다 */ TURNS = 30,
+  SLID = 0.5,
   /* 둥근 것은 누르는 힘의 이만큼(m)까지는 구르지 않는다. 풀밭과 거친 나무 위의 통나무. 잠정 */ ROLL = 0.012;
 const X3 = [
   [1, 0, 0],
@@ -64,9 +67,10 @@ const solve = (K, N, f) => {
 //   'tie'  이었다. cap 버티는 힘(N), r 이은 데의 반 너비(m)
 //   'root' 땅에 박혔다. cap { up, down, turn } 뽑히는 힘 · 꺼지는 힘(N) · 넘어가는 힘(N·m), r 깊이(m)
 // 돌려주는 것 { f 붙든 데마다 a 가 받는 힘, m 비트는 힘, r 걸린 힘 ÷ 버티는 힘, off 떨어졌거나 미끄러지나, moves 조각마다 가만히 못 있나, lean 기울려는 쪽 }
+const rub0 = (l) => (l.kind === 'lean' ? RUB / (l.part ?? 1) : 1);
 export const balance = (P, L) => {
   const N = P.length * 6,
-    S = L.map((l) => ({ open: 0, slide: null, rolls: null, t: l.n ? sides(l.n) : null })),
+    S = L.map((l) => ({ open: 0, k: rub0(l), w: l.kind === 'lean' ? 0 : l.kind === 'root' ? (l.r * l.r) / 3 : l.r * l.r, slips: 0, rolls: null, t: l.n ? sides(l.n) : null })),
     out = { f: L.map(() => [0, 0, 0]), m: L.map(() => [0, 0, 0]), r: L.map(() => 0), off: L.map(() => 0), moves: P.map(() => 0), lean: P.map(() => [0, 0, 0]) };
   if (!N) return out;
   const load = new Float64Array(N);
@@ -125,9 +129,8 @@ export const balance = (P, L) => {
       const at = (i) => (i < 0 ? [0, 0, 0] : [x[i * 6 + 3], x[i * 6 + 4], x[i * 6 + 5]]);
       return sub(at(l.a), at(l.b));
     };
-  const stiff = (l) => (l.kind === 'lean' ? FIRM / (l.part ?? 1) : 1),
-    rub = (l) => (l.kind === 'lean' ? RUB / (l.part ?? 1) : 1);
-  for (let n = 0; n < 24; n++) {
+  const stiff = (l) => (l.kind === 'lean' ? FIRM / (l.part ?? 1) : 1);
+  for (let n = 0; n < TURNS; n++) {
     const K = new Float64Array(N * N),
       f = Float64Array.from(load);
     for (let i = 0; i < N; i++) K[i * N + i] = FAINT;
@@ -137,10 +140,7 @@ export const balance = (P, L) => {
       if (l.kind === 'lean') {
         if (s.open) return;
         hold(K, l, l.n, stiff(l));
-        if (s.slide) {
-          pushOn(f, l.a, l.p, s.slide);
-          if (l.b >= 0) pushOn(f, l.b, l.p, [-s.slide[0], -s.slide[1], -s.slide[2]]);
-        } else for (const d of s.t) hold(K, l, d, rub(l));
+        for (const d of s.t) hold(K, l, d, s.k);
         if (l.roll && s.rolls) {
           for (const [j, k] of [
             [l.a, 1],
@@ -151,20 +151,27 @@ export const balance = (P, L) => {
         return;
       }
       for (const d of X3) hold(K, l, d, 1);
-      /* 이은 데도 너비가 있어 비트는 힘을 버틴다 */ const w = l.kind === 'root' ? (l.r * l.r) / 3 : l.r * l.r;
-      for (const d of X3) hold(K, l, d, w, 1);
+      /* 이은 데도 너비가 있어 비트는 힘을 버틴다 */ for (const d of X3) hold(K, l, d, s.w, 1);
     });
     x = solve(K, N, f);
     let change = 0;
     L.forEach((l, i) => {
       const s = S[i];
+      /* 매듭은 버티는 만큼보다 세게 비틀면 풀리지 않고 돌아간다: 강가에 묶어 둔 통나무가 물을 따라 돈다 */ if (l.kind === 'tie') {
+        const t = len(twist(l)),
+          w = t > 1e-15 ? Math.min(l.r * l.r, (l.cap * l.r) / t) : l.r * l.r;
+        if (abs(w - s.w) * t > 0.02 * l.cap * l.r + 1e-7 * all) change = 1;
+        s.w = w;
+        return;
+      }
       if (l.kind !== 'lean') return;
       const g = gap(l),
         N1 = -stiff(l) * dot(g, l.n);
       if (s.open) {
         /* 뗀 데가 도로 눌리면 다시 닿은 것이다 */ if (n < 12 && N1 > 1e-7 * all) {
           s.open = 0;
-          s.slide = s.rolls = null;
+          s.k = rub0(l);
+          s.rolls = null;
           change = 1;
         }
         return;
@@ -174,25 +181,14 @@ export const balance = (P, L) => {
         change = 1;
         return;
       }
-      const most = l.mu * Math.max(0, N1);
-      if (s.slide) {
-        /* 누르는 힘이 달라지면 문지르는 힘도 달라진다 */ const was = len(s.slide);
-        if (abs(was - most) > 0.01 * all * 0.01 + 0.02 * most) {
-          s.slide = was > 1e-12 ? s.slide.map((v) => (v * most) / was) : s.slide;
-          change = 1;
-        }
-      } else {
-        const T = [0, 0, 0];
-        for (const d of s.t) {
-          const v = -rub(l) * dot(g, d);
-          for (let k = 0; k < 3; k++) T[k] += v * d[k];
-        }
-        const t = len(T);
-        if (t > most + 1e-7 * all) {
-          s.slide = T.map((v) => (v * most) / t);
-          change = 1;
-        }
-      }
+      /* 누르는 힘이 버티는 만큼보다 세게 당기면 그만큼 물러져 미끄러진다. 용수철이라 문지르는 힘은 늘 가는 쪽을 거스른다 */ const most = l.mu * Math.max(0, N1),
+        c = dot(g, l.n),
+        t = len(add(g, l.n, -c)),
+        /* 버티지 못하는 것은 되풀이할수록 더 밀려난다. 늦게까지 안 맞으면 두 배로 물러 빨리 드러낸다 */ x1 = t > 1e-15 ? most / t : 1e9,
+        k = Math.max(SOFT, Math.min(rub0(l), n < 12 || x1 > s.k ? x1 : (x1 * x1) / s.k));
+      if (abs(k - s.k) * t > 0.02 * most + 1e-6 * all) change = 1;
+      s.k = k;
+      s.slips = k < 0.999 * rub0(l) ? 1 : 0;
       if (l.roll) {
         const lim = ROLL * Math.max(0, N1);
         if (s.rolls) {
@@ -219,11 +215,12 @@ export const balance = (P, L) => {
     out.turns = n + 1;
     if (!change) break;
   }
-  const far = LOOSE * all;
+  const far = LOOSE * all,
+    /* 문질림이 끝내 못 따라잡고 자꾸 밀려나는 것도 움직이는 것이다. 정말 그런지는 흘려 보고 안다 */ slid = SLID * all;
   P.forEach((o, i) => {
     let m = 0;
     for (let k = 0; k < 6; k++) m = Math.max(m, abs(x[i * 6 + k]));
-    if (m > far && !o.fix) {
+    if (!(m <= far && (out.turns < TURNS || m <= slid)) && !o.fix) {
       out.moves[i] = 1;
     }
     out.lean[i] = [x[i * 6 + 3], x[i * 6 + 4], x[i * 6 + 5]];
@@ -236,27 +233,75 @@ export const balance = (P, L) => {
         const v = -k * dot(g, d);
         for (let j = 0; j < 3; j++) f[j] += v * d[j];
       };
-    out.off[i] = s.open || s.slide || s.rolls ? 1 : 0;
+    out.off[i] = s.open || s.slips || s.rolls ? 1 : 0;
     if (l.kind === 'lean') {
       if (s.open) return;
       put(l.n, stiff(l));
-      if (s.slide) for (let j = 0; j < 3; j++) f[j] += s.slide[j];
-      else for (const d of s.t) put(d, rub(l));
+      for (const d of s.t) put(d, s.k);
       out.f[i] = f;
       return;
     }
     for (const d of X3) put(d, 1);
-    const w = l.kind === 'root' ? (l.r * l.r) / 3 : l.r * l.r,
-      M = twist(l).map((v) => -v * w);
+    const M = twist(l).map((v) => -v * s.w);
     out.f[i] = f;
     out.m[i] = M;
-    /* 이은 데는 당기는 힘과 비트는 힘을 함께 받는다 */ if (l.kind === 'tie') out.r[i] = l.cap > 0 ? (len(f) + len(M) / l.r) / l.cap : 99;
+    if (l.kind === 'tie') out.r[i] = l.cap > 0 ? len(f) / l.cap : 99;
     else {
       const t = sqrt(M[0] * M[0] + M[2] * M[2]);
       out.r[i] = Math.max(t / Math.max(1e-6, l.cap.turn), f[1] < 0 ? -f[1] / Math.max(1e-6, l.cap.up) : 0);
     }
   });
   return out;
+};
+// 여러 데가 받치는 막대 하나. 굳은 것이 아니라 휘는 것으로 보고, 받치는 데마다 얼마를 받나를 푼다. 받치는 데는 밀기만 하고 당기지 못한다
+// l 반 길이, S 받치는 데 [가운데에서 잰 점, …], Q 누르는 힘 [[점, N], …], w 고르게 실린 무게(N/m). 돌려주는 것 받치는 데마다의 힘. 받쳐지지 않으면 null
+export const props = (l, S, Q, w) => {
+  const X = [...new Set([-l, l, ...S, ...Q.map((q) => q[0])])].sort((a, b) => a - b),
+    N = 2 * X.length,
+    at = S.map((s) => X.indexOf(s)),
+    on = S.map(() => 1);
+  let tight = 1e9;
+  for (let i = 1; i < X.length; i++) tight = Math.min(tight, X[i] - X[i - 1]);
+  const HARD = 1e4 / (tight * tight * tight);
+  for (let n = 0; n < 4 * S.length + 4; n++) {
+    if (new Set(at.filter((_, i) => on[i])).size < 2) return null;
+    const K = new Float64Array(N * N),
+      f = new Float64Array(N);
+    for (let i = 1; i < X.length; i++) {
+      const L = X[i] - X[i - 1],
+        k = 1 / (L * L * L),
+        A = [
+          [12, 6 * L, -12, 6 * L],
+          [6 * L, 4 * L * L, -6 * L, 2 * L * L],
+          [-12, -6 * L, 12, -6 * L],
+          [6 * L, 2 * L * L, -6 * L, 4 * L * L],
+        ],
+        o = 2 * (i - 1);
+      for (let a = 0; a < 4; a++) for (let b = 0; b <= a; b++) K[(o + a) * N + o + b] += k * A[a][b];
+      f[o] += (w * L) / 2;
+      f[o + 1] += (w * L * L) / 12;
+      f[o + 2] += (w * L) / 2;
+      f[o + 3] -= (w * L * L) / 12;
+    }
+    for (const [s, F] of Q) f[2 * X.indexOf(s)] += F;
+    at.forEach((i, j) => {
+      if (on[j]) K[2 * i * N + 2 * i] += HARD;
+    });
+    const x = solve(K, N, f),
+      R = at.map((i, j) => (on[j] ? HARD * x[2 * i] : 0));
+    /* 당기는 데는 떼고, 뗀 데로 내려앉았으면 도로 받친다 */ let bad = -1;
+    R.forEach((r, j) => {
+      if (r < -1e-6 * (1 + abs(R[bad] ?? 0)) && (bad < 0 || r < R[bad])) bad = j;
+    });
+    if (bad >= 0) {
+      on[bad] = 0;
+      continue;
+    }
+    const back = at.findIndex((i, j) => !on[j] && x[2 * i] > 1e-9 && n < 3 * S.length);
+    if (back < 0) return R.map((r) => Math.max(0, r));
+    on[back] = 1;
+  }
+  return null;
 };
 // 막대나 판 하나가 받은 힘들에 얼마나 휘나. 어디가 가장 버거운가 { r 걸린 힘 ÷ 버티는 힘, s 가운데에서 잰 점(m), sag 휜 만큼(m) }
 // o { c 가운데, v 긴 쪽, l 반 길이, rod 반지름 | b 반 너비와 th 반 두께와 n 넓은 면이 보는 쪽, kg, hold 버티는 세기(Pa), stiff 뻣뻣함(Pa), thin [[s, 남은 몫], …] 파인 데 }
@@ -308,9 +353,9 @@ export const rooted = ({ deep, around, foot, grip, hard }) => {
 };
 // 흐르는 것이 미는 힘(N). 공기든 물이든 같다: 무거울수록, 빠를수록, 넓을수록 세고, 잠긴 만큼 띄운다
 // b 상자, rho 무게(kg/m³), v 빠르기 [x, y, z], open 앞뒤 가운데 트인 몫. 판이 비스듬히 받는 힘은 Hoerner(1965)의 식, 크기의 0.6은 잠정
-export const drag = (b, { rho, v, open = 1, fill = 1 }) => {
+export const drag = (b, { rho, v, open = 1, fill = 1, m3 = 8 * b.h[0] * b.h[1] * b.h[2] * fill }) => {
   const s = len(v),
-    F = [0, rho * G * 8 * b.h[0] * b.h[1] * b.h[2] * fill, 0];
+    F = [0, rho * G * m3, 0];
   if (s < 0.05) return F;
   const d = [v[0] / s, v[1] / s, v[2] / s],
     q = 0.5 * rho * s * s;

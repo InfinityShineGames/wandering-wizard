@@ -111,7 +111,10 @@ export const make = (own, { strict = true } = {}) => {
         /* 없어진 것이 무엇이었는지는 받치던 것이 알아야 한다 */ MOVES.push({ k, from: a[2], like, kg });
         if (strict && Math.abs(R.total() - b + kg) > 1e-6) throw new Error(`${kg}kg을 없앴는데 ${R.total() - b}kg이 달라졌다`);
         if (how) count(how, -kg);
-      } else if (own[m].fresh?.includes(g)) made[i] = own[m].do[g](a[0], fresh(by));
+      } else if (own[m].fresh?.includes(g)) {
+        /* 바뀐 것으로 알리는 것은 새로 받은 번호다 */ const n = fresh(by);
+        made[i] = own[m].do[g](a[0], n) ?? n;
+      }
       else if (f === 'things.turn') {
         const d = own.things.do.turn(a[0], a[1]);
         /* 까닭이 있으면 바깥과 드나든 것이고, 없으면 같은 제출 안에서 짝이 맞아야 한다 */ if (a[2]) count(a[2], d);

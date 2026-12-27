@@ -6,7 +6,7 @@ import { spin } from '../../0-kernel/shape.js';
 const LIMP = 2e4,
   /* 무엇을 밀며 따라갈 수 있는 빠르기(m/s). 짧게 내는 힘은 온종일 내는 힘의 네 배쯤이다. 잠정 */ FAST = 0.8,
   /* 이 둘레 안의 움직이는 것은 함께 푼다(m) */ NEAR = 2.5;
-export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, currents, pushes }) => {
+export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, currents, pushes, float }) => {
   const mu = (k) => truth.kinds[things.of(k).kind]?.rub ?? 0.6;
   // 겉의 단단함(Pa). 0은 땅
   const hard = (k, i = 0) => {
@@ -36,12 +36,13 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
       });
     if (go?.sunk) b.sunk = 1;
     if (truth.mats[kinds[o.kind].mat].soft) b.gives = 1;
+    b.hull = float.hull(k);
     b.k = k;
     return b;
   };
-  // 바람과 물과 손이 미는 힘을 굳은 몸에 싣는다
+  // 바람과 손이 미는 힘을 굳은 몸에 싣는다. 물이 띄우고 미는 것은 가는 동안 잠긴 만큼 달라지므로 굴리면서 센다
   const driven = (b, wind) => {
-    const F = wind ? currents(b.k) : [];
+    const F = wind ? currents(b.k).filter((x) => !x[2]) : [];
     if (F.length) b.f = F.reduce((s, [, f]) => [s[0] + f[0], s[1] + f[1], s[2] + f[2]], [0, 0, 0]);
     const P = pushes(b.k);
     if (P.length) b.push = P.map((h) => ({ r: back(b.q, [h.p[0] - b.p[0], h.p[1] - b.p[1], h.p[2] - b.p[2]]), F: h.F, v: Math.min(FAST, (4 * effort(h.act)) / Math.max(1, Math.sqrt(h.F[0] * h.F[0] + h.F[1] * h.F[1] + h.F[2] * h.F[2]))) }));
@@ -105,11 +106,11 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
           a = I.has(j.a) ? I.get(j.a) : -1,
           b = I.has(j.b) ? I.get(j.b) : -1,
           far = (n, p) => (n ? hold.spot(n, p) : p);
-        if (a >= 0) T.push({ i: j.i, a, b, pa: at(a, j.pa), pb: b >= 0 ? at(b, j.pb) : far(j.b, j.pb) });
-        else T.push({ i: j.i, a: b, b: -1, pa: at(b, j.pb), pb: far(j.a, j.pa) });
+        if (a >= 0) T.push({ i: j.i, a, b, pa: at(a, j.pa), pb: b >= 0 ? at(b, j.pb) : far(j.b, j.pb), to: j.b });
+        else T.push({ i: j.i, a: b, b: -1, pa: at(b, j.pb), pb: far(j.a, j.pa), to: j.a });
       }
     for (const b of B) if (b.sunk) T.push({ a: B.indexOf(b), b: -1, pa: back(b.q, go(b.k).root.map((v, i) => v - b.p[i])), pb: go(b.k).root });
-    return { B, S, T, y: ground.y };
+    return { B, S, T, y: ground.y, sea: ground.level, run: ground.run };
   };
   return { scene, flocks, hard, body, driven };
 };
