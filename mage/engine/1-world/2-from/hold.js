@@ -108,7 +108,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
         };
       T.set(k, L);
       for (const t of L) if (t.k && (up ? -t.n[1] : Math.abs(t.n[1])) >= LEAN) add(t.k);
-      for (const j of joins.of(k)) for (const i of [j.a, j.b]) if (i) add(i);
+      /* up 이 2면 이어진 것도 끄떡없다고 보고 이것 하나만 센다 */ if (up !== 2) for (const j of joins.of(k)) for (const i of [j.a, j.b]) if (i) add(i);
     }
     return { ks: [...S], T };
   };
@@ -182,5 +182,10 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const b = bodies.of(who);
     return b.alive && !b.asleep ? 40 * b.strong * (1 - 0.7 * Math.min(1, (b.wounds.arm ?? 0) / 100)) : 0;
   };
-  return { seat, lift, mass: load, touches, group, frame, cap, tieOf, inner, spot, boxes, rub, mat };
+  // 이 몸을 위에서 누르는 무게(kg). 여럿이 받치는 것은 받치는 수만큼 나눠 진다
+  const burden = (who) => {
+    const U = new Set(touches(who).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k));
+    return [...U].reduce((s, i) => s + things.load(i) / Math.max(1, new Set(touches(i).filter((x) => x.n[1] > LEAN).map((x) => x.k)).size), 0);
+  };
+  return { seat, lift, burden, mass: load, touches, group, frame, cap, tieOf, inner, spot, boxes, rub, mat };
 };

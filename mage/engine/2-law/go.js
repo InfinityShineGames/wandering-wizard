@@ -1,6 +1,6 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
 import { cellOf, stepOn, line, floorsOf } from '../0-kernel/path.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.tied'], submit: ['things.move', 'things.shape'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.tied', 'from.burden', 'from.lift'], submit: ['things.move', 'things.shape'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
@@ -101,7 +101,7 @@ export const make = (read, submit) => {
         up = things.pose(who),
         o = things.of(who).at;
       /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다 */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls) return 0;
-      /* 쥔 것이 무엇에 묶여 있으면 놓기 전에는 못 간다 */ if (things.held(who).some((x) => from.tied(x.k))) return 0;
+      /* 쥔 것이 무엇에 묶여 있으면 놓기 전에는 못 간다 */ if (things.held(who).some((x) => from.tied(x.k)) || from.burden(who) > from.lift(who)) return 0;
       const { W } = trace(p, f.path),
         ops = [];
       if (W.length < 2) return 0;

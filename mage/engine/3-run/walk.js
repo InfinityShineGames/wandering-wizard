@@ -9,12 +9,41 @@ const AHEAD = 3,
   /* 무거운 것을 든 팔은 몸 가까이 있다. 앞뒤로 내줄 수 있는 것은 팔 길이의 이만큼 */ SLACK = 0.4,
   /* 가려던 데서 이만큼(m) 다르게 가면 끌리는 것을 느낀다 */ DRAGGED = 0.15;
 // lift 그 사람이 힘껏 드는 무게
-export const make = ({ own, go, lift }) => {
+// floors 그 점의 디딜 면들
+export const make = ({ own, go, lift, floors }) => {
   const B = own.bodies.read,
     T = own.things.read,
     now = own.time.read.now,
     tell = own.bodies.do,
     TC = new Map() /* 짝 → 닿는 초. 걷는 길에서 나오는 값이라 저장하지 않는다 */;
+  // 걷는 길이 밟고 지날 것들: 몸 → [[초, 밟을 것, 밟는 점], …]. 길에서 나오는 값이라 저장하지 않는다
+  const UPON = new Map(),
+    /* 이만큼마다 짚어 본다(m) */ PACE = 0.3;
+  const ahead = (k) => {
+    const L = [];
+    UPON.delete(k);
+    if (!B.of(k)?.alive || !T.of(k).at.way || T.of(k).at.falls) return;
+    const best = new Map();
+    for (const [t0, t1, p, v] of segs(k)) {
+      if (t1 === Infinity) break;
+      const n = Math.sqrt(v[0] * v[0] + v[1] * v[1]) * (t1 - t0),
+        m = Math.max(1, Math.ceil(n / PACE));
+      for (let i = 0; i <= m; i++) {
+        const t = t0 + ((t1 - t0) * i) / m,
+          x = p[0] + v[0] * (t - t0),
+          z = p[1] + v[1] * (t - t0),
+          y = T.at(k, t).p[1],
+          f = floors(x, z, k).find((s) => !s.slight && s.y <= y + 0.12 && s.y > y - 0.12);
+        if (!f?.k || B.of(f.k)) continue;
+        /* 가운데를 밟을 때 가장 휜다 */ const c = T.at(f.k, t).p,
+          d = (x - c[0]) * (x - c[0]) + (z - c[2]) * (z - c[2]),
+          s = Math.max(now() + 1, Math.round(t));
+        if (t > now() && (!best.has(f.k) || d < best.get(f.k)[1])) best.set(f.k, [s, d, [x, f.y, z]]);
+      }
+    }
+    for (const [i, [s, , p]] of best) L.push([s, i, p]);
+    if (L.length) UPON.set(k, L.sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  };
   const wide = (k) => girth(B.of(k).tall, T.kg(k));
   // 한 물건을 함께 쥔 짝들 [몸, 몸, 가장 멀리, 가장 가까이]. 쥔 데를 알면 두 손의 사이에서 팔이 내줄 만큼, 모르면 쥔 것의 길이와 두 팔
   const shared = () => {
@@ -97,6 +126,7 @@ export const make = ({ own, go, lift }) => {
   // 이 초에 걷고 있는 쪽과 빠르기
   const pace = (k, t) => (T.of(k).at.way ? segs(k).findLast((g) => g[0] <= t)[3] : [0, 0]);
   const refresh = (k) => {
+    ahead(k);
     const mine = T.of(k).at.way,
       A = span(k),
       ra = wide(k);
@@ -131,6 +161,7 @@ export const make = ({ own, go, lift }) => {
     all: () => {
       TC.clear();
       const L = alive();
+      for (const a of L) ahead(a.k);
       for (const a of L) for (const b of L) if (a.k < b.k) TC.set(key(a.k, b.k), touch(a.k, b.k, now()));
     },
     // 발에게 볼일이 있는 다음 초
@@ -147,9 +178,12 @@ export const make = ({ own, go, lift }) => {
         const s = Math.floor(v);
         /* 곧 닿을 사이면 초마다 본다: 상대가 앞으로 꺾을 길은 모르므로, 언제 알아차릴지는 그때그때의 걸음이 정한다 */ n = Math.min(n, s - AHEAD > t ? s - AHEAD : s > t ? t + 1 : Infinity);
       }
+      for (const L of UPON.values()) for (const [s] of L) if (s > t) n = Math.min(n, s);
       if (shared().some(([a, b]) => B.of(a).feet || B.of(b).feet)) n = t + 1;
       return Math.max(t + 1, n);
     },
+    // 이 초에 밟는 것들 [[몸, 밟은 것, 밟는 점], …]
+    upon: () => [...UPON].flatMap(([k, L]) => L.filter(([s]) => s === now()).map(([, i, p]) => [k, i, p])).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
     // 길이 끝난 몸을 세우고, 이어 갈 길이 있으면 다시 걷게 한다. 돌려주는 것: 길이 다 끝난 몸
     arrive: () => {
       const t = now(),

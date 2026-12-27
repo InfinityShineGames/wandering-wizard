@@ -4,7 +4,7 @@ import { FATAL, DOWN, NOTE, dent, pile, vital, illOf, share, partAt, bearJ, bear
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'time.now', 'ground.cellOf', 'ground.y', 'blows.all', 'from.hard', 'from.cut', 'from.up', 'from.floors', 'from.touches'],
+  read: ['things.of', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'time.now', 'ground.cellOf', 'ground.y', 'blows.all', 'from.hard', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
   submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'ground.pour', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place'],
 };
@@ -101,9 +101,7 @@ export const make = (read, submit, truth, known) => {
   const crushed = (k) => {
     const b = bodies.of(k);
     if (!b?.alive || things.of(k).at.way) return;
-    const over = from.touches(k).filter((x) => x.k && x.n[1] < -0.5);
-    if (!over.length) return;
-    const F = 9.8 * [...new Set(over.map((x) => x.k))].reduce((s, i) => s + things.load(i) / Math.max(1, new Set(from.touches(i).filter((x) => x.n[1] > 0.5).map((x) => x.k)).size), 0),
+    const F = 9.8 * from.burden(k),
       most = bears(things.kg(k));
     /* 넘친 힘이 몸을 5cm 누르는 일 */ return F > most ? { on: k, part: 'body', dir: [0, -1, 0], J: (F - most) * 0.05, hard: Infinity } : null;
   };

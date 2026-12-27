@@ -18,7 +18,8 @@ export const make = (W, minds, { strict } = {}) => {
     T = own.things.read,
     now = own.time.read.now,
     tell = own.bodies.do,
-    walk = walker({ own, go: acts.go, lift: from.lift });
+    walk = walker({ own, go: acts.go, lift: from.lift, floors: from.floors }),
+    treads = on.find((L) => L.tread);
   const law = (c) => {
     const L = acts[lawOf(c.act)];
     if (!L) throw new Error('모르는 몸짓 ' + JSON.stringify(c.act));
@@ -297,6 +298,13 @@ export const make = (W, minds, { strict } = {}) => {
       const a = T.of(k)?.at;
       if (a?.falls && a.end <= t) lands.land(k);
     }
+    /* 밟은 것이 무너지면 걷던 몸도 거기서 떨어진다 */ for (const [k, i, p] of walk.upon())
+      if (T.of(k)?.at.way && T.of(i) && treads.tread(k, i, p)) {
+        walk.stop(k);
+        const h = B.of(k).hands;
+        if (h && isFeet(h.list[h.i])) tell.step(k, { end: t + 1 });
+      }
+    react();
     /* 걸음을 먼저 풀고, 손은 그 뒤의 자리로 본다 */ const ended = walk.arrive();
     /* 앞 초에 닿은 것을 느낀 사람과 할 일이 빈 사람 */ for (const b of B.all()) if (b.alive && (b.felt.length || !b.hands)) wake.add(b.k);
     const E = B.all()

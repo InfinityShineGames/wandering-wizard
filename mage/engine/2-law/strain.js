@@ -120,6 +120,11 @@ export const make = (read, submit, truth, known) => {
       /* 위에 얹혀 있던 것도 저마다 움직인다 */ top = things.on(k).filter((c) => c.at.hung === undefined && !bodies.of(c.k) && !known.kinds[c.kind].flows).map((c) => c.k);
     submit([['things.move', k, o.n, o.at, { way: [w.p], from: t, v: 0, end: t + 1, q: w.q, falls: 1, go: { v: go.v ?? [0, 0, 0], w: go.w ?? [0, 0, 0], ...(go.wind ? { wind: 1 } : {}), ...(go.root ? { root: go.root, sunk: 1 } : {}) } }]], k);
     for (const c of top) launch(c);
+    /* 그 위에 있던 몸은 제 무게로 따로 떨어진다. 무엇이 저를 받치는지는 떨어짐의 법칙이 본다 */ for (const c of things.on(k)) {
+      if (!bodies.of(c.k) || c.at.way) continue;
+      const d = things.at(c.k, t);
+      submit([['things.move', c.k, 1, c.at, { p: d.p, q: d.q }]], k);
+    }
     /* 땅에서 잰 자리로 걸려 있던 것은 이제 걸린 것을 따라간다 */ for (const c of things.kept(k)) {
       if (c.at.hung !== k || c.at.on !== undefined) continue;
       const u = [-w.q[0], -w.q[1], -w.q[2], w.q[3]],
@@ -160,7 +165,8 @@ export const make = (read, submit, truth, known) => {
     submit(ops, j.a);
     tell(j.a, from.spot(j.a, j.pa), { how: 'slip' }, 0.2);
   };
-  const act = (R, wind) => {
+  // sure 는 다시 흘려 보지 않아도 된다는 뜻이다
+  const act = (R, wind, laden) => {
     for (const i of R.untie) undo(i);
     for (const [k, s] of R.snap) snap(k, s);
     for (const [k, b] of R.up) {
@@ -168,7 +174,7 @@ export const make = (read, submit, truth, known) => {
       tell(k, things.at(k, time.now()).p, { how: 'up' }, 0.3);
       launch(k, { w: [(0.15 * b.lean[0]) / n, 0, (0.15 * b.lean[2]) / n], root: b.root, wind });
     }
-    const sure = R.untie.length + R.snap.size + R.up.size > 0;
+    const sure = laden || R.untie.length + R.snap.size + R.up.size > 0;
     for (const k of R.loose) if (things.of(k) && things.still(k) && (sure || joins.of(k).length || moves(k, wind))) launch(k, { wind });
   };
   // 맞은 것. 붙들린 것은 휘며 멈추는 힘을, 그냥 놓인 것은 밀려난 빠르기를 얻는다
@@ -227,6 +233,7 @@ export const make = (read, submit, truth, known) => {
         a = m.from,
         body = o && bodies.of(m.k),
         kg = o ? things.load(m.k) : (m.kg ?? 0);
+      /* 몸이 움직이거나 자세를 바꾸면 그 위에 얹혀 있던 것이 흘러내린다 */ if (body) for (const c of things.on(m.k)) A.add(c.k);
       if (o && solidly(m.k)) {
         if (joins.of(m.k).length) S.add(m.k);
         else if (!body) A.add(m.k);
@@ -256,7 +263,7 @@ export const make = (read, submit, truth, known) => {
         if (x.n[1] >= 0.5) stir(x.k, -kg);
         else if (!body) put(x.k);
       }
-      /* 닿아 있지는 않았어도 그 바로 위에 떠 있던 것은 이제 받치는 것이 없는 줄 드러난다 */ if (!body) for (const n of things.near(p, f.reach, t)) if (solidly(n.k) && !bodies.of(n.k) && !joins.of(n.k).length && !from.borne(n.k)) A.add(n.k);
+      /* 닿아 있지는 않았어도 그 바로 위에 떠 있던 것은 이제 받치는 것이 없는 줄 드러난다. 몸은 자세가 바뀌면 떠난 모양을 모르므로 늘 이렇게 본다 */ for (const n of things.near(p, body ? 0.9 : f.reach, t)) if (solidly(n.k) && !bodies.of(n.k) && !joins.of(n.k).length && !from.borne(n.k)) A.add(n.k);
     }
     for (const i of names.get('joins') ?? []) {
       const j = joins.get(i) ?? joins.was(i);
@@ -324,5 +331,13 @@ export const make = (read, submit, truth, known) => {
       if (R.untie.length || R.up.size || R.snap.size || R.loose.length) act(R, 1);
     }
   };
-  return { run: (a, names) => (names ? react(a, names) : slow()), weigh };
+  // 걷는 몸이 그 위를 지난다. 밟고 지나는 점 p 에 몸무게를 실어, 그것이 휘어 부러지거나 떨어지는지 본다. 돌려주는 것: 디딘 것이 무너졌나
+  const tread = (who, k, p) => {
+
+    if (!solidly(k)) return false;
+    const R = weigh([k], [[k, p, [0, -9.8 * things.load(who), 0]]], 2);
+    act({ ...R, loose: R.loose.filter((i) => i === k) }, 0, 1);
+    return !things.of(k) || !things.still(k) || R.snap.has(k);
+  };
+  return { run: (a, names) => (names ? react(a, names) : slow()), weigh, tread };
 };
