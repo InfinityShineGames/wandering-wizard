@@ -1,6 +1,7 @@
 // 길. 제가 믿는 땅에서 지날 점들을 찾는다. 모르는 벽은 없는 줄로 알고 간다
 import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead } from '../0-kernel/path.js';
 import { slide } from '../0-kernel/grid.js';
+import { heading } from './jam.js';
 import { armOf, shoulderOf, under } from '../0-kernel/arm.js';
 import { between } from '../0-kernel/sight.js';
 import { over as stepOver, SHIFT as REACH } from '../0-kernel/body.js';
@@ -46,7 +47,7 @@ export const make = (C, M) => {
     return D;
   };
   // 방금 본, 가만히 있는 사람들. 걷는 사람은 곧 지나가므로 길을 막는다고 여기지 않는다. 누운 사람은 넘어간다
-  const still = (m) => Object.values(m.folk).filter((q) => !q.gone && m.t - q.t < SEEN && !m.movers.some((o) => (o.v[0] || o.v[1]) && (o.p[0] - q.p[0]) * (o.p[0] - q.p[0]) + (o.p[2] - q.p[2]) * (o.p[2] - q.p[2]) < 0.09));
+  const still = (m) => M.bodies(m).filter((q) => m.t - q.t < SEEN && !m.movers.some((o) => (o.v[0] || o.v[1]) && (o.p[0] - q.p[0]) * (o.p[0] - q.p[0]) + (o.p[2] - q.p[2]) * (o.p[2] - q.p[2]) < 0.09));
   const stand = (m) => still(m).filter((q) => !stepOver(q.pose));
   const shut = (m, F) => {
     const D = over(m),
@@ -127,7 +128,7 @@ export const make = (C, M) => {
       g = C.grid.map,
       D = over(m);
     if (m.self.pose === 'stand' || m.self.pose === 'crawl') return { p };
-    /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ const full = [...Object.values(m.folk).filter((q) => !q.gone && m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p)],
+    /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ const full = [...M.bodies(m).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p)],
       memo = O.get(m),
       key = JSON.stringify([p, full]);
     if (memo[5] === key) return memo[6];
@@ -182,15 +183,12 @@ export const make = (C, M) => {
     // 이 길의 첫머리를 막고 선 사람이 있나
     held: (m, P) => {
       const p = m.self.p,
-        q = P[0],
-        x = q[0] - p[0],
-        z = q[2] - p[2],
-        n = Math.sqrt(x * x + z * z);
-      return stand(m).some((o) => {
+        u = heading(p, P);
+      return !!u && stand(m).some((o) => {
         const a = o.p[0] - p[0],
           b = o.p[2] - p[2],
-          s = n < 1e-6 ? 0 : (a * x + b * z) / n;
-        return s > 0.05 && s < 1 && Math.abs(a * z - b * x) / (n || 1) < 0.35;
+          s = a * u[0] + b * u[1];
+        return s > 0.05 && s < 1 && Math.abs(a * u[1] - b * u[0]) < 0.35;
       });
     },
     // 가던 길을 지금 선 데서 잇는다. 다음 점까지 곧게 트였으면 그대로, 아니면 끝까지 다시 찾는다
@@ -198,10 +196,14 @@ export const make = (C, M) => {
       const L = ahead(P, m.self.p);
       return straight(over(m), m.self.p, L[0]) !== null ? L : (find(m, P.at(-1), 0) ?? L);
     },
-    // 지금 있는 데서 한 걸음에 디딜 수 있나
-    open: (m, x, z) => {
-      const c = cellOf(C.grid.map, x, z);
-      return c >= 0 && stepOn(over(m), c, m.self.p[1]) !== null;
+    // 점 a 를 거쳐, 가던 길 P 의 아직 안 간 데로 잇는다. 여기서(from 을 주면 거기서) a 까지 곧게 안 트였으면 null
+    past: (m, a, P, from = m.self.p) => {
+      const D = over(m),
+        y = straight(D, from, a);
+      if (y === null) return null;
+      const b = [a[0], y, a[2]],
+        L = ahead(P, b);
+      return [b, ...(straight(D, b, L[0]) !== null ? L : (route(D, b, P.at(-1)) ?? L))];
     },
     // 그 점에 이 높이로 평평한 바닥이 있고 아무도 없나
     flat: (m, x, y, z) => {

@@ -135,3 +135,22 @@ test('가 본 적 없는 건너편의 작은 것은 모르고, 이쪽에서 보�
   ok.ok(far.some(([o, i]) => o.kind === '나무' && m.on[i] === 1));
   ok.ok(far.filter(([o]) => o.kind === '산열매').every(([, i]) => m.on[i] === 0));
 });
+test('먹어 본 것이라고 적힌 것은 모두 이로 먹을 수 있다', () => {
+  for (const name of LAND_NAMES) {
+    const { known, truth } = load(name),
+      T = build(load(name)).bench.own.things.read,
+      no = [...new Set([...truth.common.eaten, ...truth.people.flatMap((q) => q.knows?.eaten ?? [])])].filter((k) => !known.kinds[k].flows && Math.min(T.formOf(k).wide, known.kinds[k].bits ?? 1e9) > 0.05 && truth.mats[known.kinds[k].mat].hard > 5e6);
+    ok.deepEqual(no, [], name);
+  }
+});
+test('흐르는 것도 낟알은 씹는 만큼만 넘어간다. 물은 들이켠다', () => {
+  const kinds = { 낟알: { mat: '나무', flows: 1, parts: [{ block: [0, 0.03, 0], h: [0.1, 0.03, 0.1] }] } },
+    eaten = (kind) => {
+      const w = world([man(1, [0, 0, 0])], [{ kind: '통', at: { p: [0, 0, 0.5] } }, { kind, n: 1, at: { in: 0 } }], { 1: [[gulp({ p: [0, 0, 0.5], like: kind }, 1)]] }, { more: { kinds, truth: { 낟알: { eat: { kcal: 3000 } } } } });
+      w.run(20);
+      w.run(1);
+      return 1 - w.T.all().filter((o) => o.kind === kind && o.at.in).reduce((s, o) => s + o.n, 0);
+    };
+  ok.ok(eaten('물') > 0.9);
+  ok.ok(eaten('낟알') < 0.12, eaten('낟알'));
+});
