@@ -35,7 +35,7 @@ const open = (g) => {
 const BODY = freeze({ mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] });
 // 허기 1점이 몇 kcal인가 · 물 1L가 목마름 몇 점인가(NOTES 「먹을 것의 양」)
 const UNIT = freeze({ kcal: 25, sip: 34 }),
-  /* 없어지고 생기는 까닭의 말 */ WHY = freeze({ body: '몸이 씀' }),
+  /* 없어지고 생기는 까닭의 말 */ WHY = freeze({ body: '몸이 씀', /* 물과 불 */ rain: '하늘이 내림', come: '물이 실어 옴', gone: '물에 떠나감', deep: '스며듦', air: '마름', burn: '탐' }),
   /* 엔진이 묻는 쓰임 → 자료에 적힌 말 */ USES = freeze({ lie: '눕는다', sit: '앉는다', relieve: '똥오줌', wash: '씻는다', drink: '마신다', wear: '입는다', burn: '땐다', fire: '불을 담는다' });
 export const load = (name) => {
   if (!LANDS[name]) throw Error(`없는 땅: ${name}`);

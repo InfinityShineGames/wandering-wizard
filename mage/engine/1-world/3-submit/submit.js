@@ -94,7 +94,8 @@ export const make = (own, { strict = true } = {}) => {
       } else if (f === 'joins.tie') own.joins.do.tie(a[0], fresh(by));
       else if (f === 'things.turn') count(a[2], own.things.do.turn(a[0], a[1]));
       else {
-        own[m].do[g](...a);
+        /* 소유자가 제 안에서 돌린 계산이 바깥과 드나든 것을 { 까닭: kg }로 돌려주면 그대로 센다 */ const r = own[m].do[g](...a);
+        if (r && typeof r === 'object') for (const how in r) if (r[how]) count(how, r[how]);
         if (f === 'things.shape') MOVES.push({ k: a[0], from: R.of(a[0]).at });
       }
       changed.add(m === 'things' ? (g === 'turn' ? 'things.state' : 'things.place') : m === 'joins' || m === 'ground' ? m : f);
