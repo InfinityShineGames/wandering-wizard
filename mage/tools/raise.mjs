@@ -49,7 +49,7 @@ export const make = (land, only) => {
     };
     if (b) at(b, spot());
     const eye = me ? [0, 0, 0] : [0, 0, 2.4],
-      w = world([man(1, eye, { dir: me ? [1, 0] : [0, -1], body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), rest(1e7)]] }, { look: 1, ground: ground(), think: () => 0, more: wild(air, { kinds: K.kinds, truth: B.kinds, top: { first: S, start: hour * HOUR, turns: B.turns } }) }),
+      w = world([man(1, eye, { dir: me ? [1, 0] : [0, -1], body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), rest(1e7)]] }, { look: 1, ground: ground(), think: () => 0, more: wild(air, { kinds: K.kinds, truth: B.kinds, top: { first: S, start: hour * HOUR, turns: B.turns, why: { ...B.why } } }) }),
       { own, sub } = w.bench,
       T = own.things.read,
       I = T.all().filter((o) => o.kind !== '사람').map((o) => o.k),
@@ -132,7 +132,7 @@ export const make = (land, only) => {
       g.rain = like;
     }
     const F = b ? [{ kind: b.like, at: { p: [-0.5, 0, 0] } }] : [{ kind: like, ...(a.n ? { n: a.n } : {}), at: { p: [0.5, 0, 0] } }],
-      w = world([man(1, [0, 0, 0], { dir: [1, 0], body: { gut: 0 } })], F, { 1: [b ? [{ act: { do: 'join', how: 'lay', what: { p: [0.75, -0.05, 0.25], like }, to: { in: { p: [-0.5, 0, 0], like: b.like } } }, for: 60 }, rest(1e7)] : [{ act: { do: 'join', how: 'grip', what: { p: [0.5, size(like).h * 0.5, 0], like }, n: 1 }, for: 30 }, rest(1e7)]] }, { ground: g, more: wild(null, { kinds: K.kinds, truth: B.kinds, top: { start: 11 * HOUR, turns: B.turns }, ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 }, 뻘: { in: 0, hold: 5, film: 0.6 } } } }) }),
+      w = world([man(1, [0, 0, 0], { dir: [1, 0], body: { gut: 0 } })], F, { 1: [b ? [{ act: { do: 'join', how: 'lay', what: { p: [0.75, -0.05, 0.25], like }, to: { in: { p: [-0.5, 0, 0], like: b.like } } }, for: 60 }, rest(1e7)] : [{ act: { do: 'join', how: 'grip', what: { p: [0.5, size(like).h * 0.5, 0], like }, n: 1 }, for: 30 }, rest(1e7)]] }, { ground: g, more: wild(null, { kinds: K.kinds, truth: B.kinds, top: { start: 11 * HOUR, turns: B.turns, why: { ...B.why } }, ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 }, 뻘: { in: 0, hold: 5, film: 0.6 } } } }) }),
       T = w.bench.own.things.read,
       inn = () => (b ? T.in(T.all().find((o) => o.kind === b.like).k).reduce((s, o) => s + (o.kind === like ? o.n : 0), 0) : 0);
     w.run(60);

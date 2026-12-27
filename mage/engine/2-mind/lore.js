@@ -79,7 +79,7 @@ export const make = (C, lived) => {
     if (r.pose) BARE.set(r.pose + ' ' + r.sky, Object.fromEntries(r.l.map((x) => [x.what, x.rate])));
     else if (r.do === 'gulp') {
       const e = Object.fromEntries(strong(r.l).map((x) => [x.what, (x.rate * x.for) / HOUR / r.n]));
-      if (Object.keys(e).length) EAT.set(r.b, e);
+      if (Object.keys(e).length) EAT.set(r.b, { ...e, sec: r.sec });
     } else {
       const e = strong(r.l);
       if (e.length) (BY.get(r.b) ?? BY.set(r.b, []).get(r.b)).push({ ...(r.gap !== undefined ? { gap: r.gap } : r.under ? { under: 1 } : { over: 1 }), e: Object.fromEntries(e.map((x) => [x.what, x.rate])) });
