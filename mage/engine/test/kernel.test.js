@@ -185,6 +185,17 @@ test('깔린 가는 막대는 튀어 나가지 않는다. 널이 비스듬히 �
     ok.ok(fast < sp + 7, [sp, tilt, off, fast].join());
   }
 });
+test('처음부터 겹쳐 있던 것을 떼느라 땅속으로 밀어 넣지 않는다. 앞에서는 덩이가 40cm까지 들어갔다', () => {
+  const run = (h, x, z, hit, on = 0) => {
+    const b = solid({ boxes: [box([1.5, h, 0.2])], kg: 40 * h, p: [0, h + on, 0], q: [0, 0, 0, 1], v: hit ? [0, -0.5, 0.3] : [0, 0, 0] });
+    b.still = hit ? 0 : 13;
+    for (let i = 0; i < 3; i++) flow({ B: [b], S: [{ k: 1, boxes: [box([0.2, 0.2, 0.2], [x, 0.2, z])] }], y: () => 0, sec: 1 });
+    return Math.min(...b.S.map((s) => b.p[1] + spin(b.q, s)[1] - s[3]));
+  };
+  for (const h of [0.03, 0.05, 0.1, 0.35]) for (const x of [0, 0.4, 0.9]) for (const z of [0, 0.15]) for (const hit of [0, 1]) ok.ok(run(h, x, z, hit) > -0.005, [h, x, z, hit, run(h, x, z, hit)].join());
+  /* 짝: 받치는 쪽으로가 아니면 겹친 것은 떨어진다. 덩이의 위쪽에 겹친 널은 그 위로 올라온다 */ const up = run(0.03, 0, 0, 0, 0.36);
+  ok.ok(up > 0.39, '' + up);
+});
 test('화로에 끼운 두 가지는 가만히 있다. 닿은 데를 한꺼번에 놓쳐 움직인다고 하지 않는다', () => {
   const lean = (a, b, p, n, part, roll) => ({ a, b, p, n, kind: 'lean', mu: 0.6, part, ...(roll ? { roll: 1 } : {}) }),
     down = [0, -0.967, 0.255],

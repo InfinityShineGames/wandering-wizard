@@ -3,17 +3,17 @@
 import { gives, tipOf, wayOf } from '../../0-kernel/force.js';
 import { longOf, spotOn } from '../../0-kernel/cleave.js';
 import { spin } from '../../0-kernel/shape.js';
-export const make = ({ things, time, turns, truth, known }) => {
+export const make = ({ things, time, turns, hard, truth, known }) => {
   const mat = (k) => truth.mats[known.kinds[things.of(k).kind].mat];
   // 닿는 것의 모양 { k 연장, w th wd pan tip hard }. w 가 없으면 맨손이다
   const contact = (who, w) => {
     const o = w ? things.held(who)[w.hand] : null;
     if (w && !o) return null;
-    if (!o) return { ...truth.bare, hard: truth.mats[truth.bare.mat].hard, tip: 0 };
+    if (!o) return { ...truth.bare, hard: hard(who), tip: 0 };
     const K = known.kinds[o.kind],
       f = things.form(o.k),
       e = (o.marks?.chip && truth.kinds[o.kind]?.dull?.blade) || (o.shape ? null : K.edge);
-    return { k: o.k, ...tipOf(e && { ...e, tip: K.edge.tip }, f, things.kg(o.k) / (f.flows ? 1 : o.n), mat(o.k).hard ?? 1e5) };
+    return { k: o.k, ...tipOf(e && { ...e, tip: K.edge.tip }, f, things.kg(o.k) / (f.flows ? 1 : o.n), hard(o.k)) };
   };
   // 이 힘이 이것을 딴것으로 바꾸나 { way 갈래, v 먹히는 몫, J 남은 일, all, as, ks }. grain 결과 나란한 만큼, by 받치는 것. 아무것도 안 되면 null
   const turned = (c, act, k, grain, by, on = {}) => {
@@ -28,7 +28,7 @@ export const make = ({ things, time, turns, truth, known }) => {
   const mill = (k, act) => {
     const M = truth.kinds[things.of(k).kind]?.mill;
     if (!M) return null;
-    const c = { ...M, hard: mat(k).hard, run: 1, tip: 0 },
+    const c = { ...M, hard: hard(k), run: 1, tip: 0 },
       way = wayOf(c, act.dir),
       name = (o) => JSON.stringify([o.at.p, o.kind, o.s]);
     if (way !== 'rub') return null;

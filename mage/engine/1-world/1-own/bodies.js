@@ -33,6 +33,7 @@ export const make = () => {
         sawAt: -1e9,
         mindAt: null,
         wokeAt: 0,
+        /* 마지막으로 휘둘러 닿은 초. 팔을 되돌리기 전에는 다시 못 휘두른다 */ swung: -1e9,
         /* 눈에 든 빛의 쪽(0-kernel/sleep) */ sun: NOON,
         ...structuredClone(o),
         g: { ...Object.fromEntries(NEEDS.map((n) => [n, 0])), ...o.g },
@@ -50,6 +51,7 @@ export const make = () => {
     wake: (k, t) => mend(k, { asleep: 0, wokeAt: t }),
     // 눈에 든 빛
     sun: (k, d) => mend(k, { sun: M.get(k).sun.map((v, i) => v + d[i]) }),
+    swing: (k, t) => mend(k, { swung: t }),
     learn: (k, what, d) => mend(k, { skill: { ...M.get(k).skill, [what]: (M.get(k).skill[what] ?? 0) + d } }),
     // 손의 진행: { list 차례, i 지금 몇째, act, from 앞에 센 초, end, … }. 없으면 쉬고 있다
     begin: (k, hands) => mend(k, { hands: hands && structuredClone(hands) }),
