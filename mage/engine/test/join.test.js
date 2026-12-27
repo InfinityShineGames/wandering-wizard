@@ -211,3 +211,33 @@ test('얇은 돌판은 무거운 것을 얹으면 부러져 두 조각이 되고
   };
   ok.deepEqual([run(0.012), run(0.08)], [2, 1]);
 });
+test('이은 뼈대는 기둥을 빼면 무너지되 곧 멎고, 옆으로 기어가지 않는다', () => {
+  const K = { ...more.kinds, 얕은기둥: { mat: '나무', parts: [{ rod: [[0, -0.05, 0], [0, 2, 0]], r: 0.07 }] }, 긴보: { mat: '나무', parts: [{ rod: [[-1.2, 0.05, 0], [1.2, 0.05, 0]], r: 0.05 }] } },
+    Q = [0, 0.7071068, 0, 0.7071068],
+    moving = (w) => w.T.all().filter((o) => o.at.way && o.kind !== '사람').length,
+    /* 무게중심의 자리 */ mid = (w) => {
+      const L = [...all(w, '얕은기둥'), ...all(w, '긴보')],
+        kg = L.reduce((s, o) => s + w.T.kg(o.k), 0);
+      return [0, 1, 2].map((i) => L.reduce((s, o) => s + w.T.kg(o.k) * w.T.boxes(o.k, w.own.time.read.now())[0].c[i], 0) / kg);
+    };
+  const w = world([man(1, [0, 0, 6])], [...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => ({ kind: '얕은기둥', at: { p: [x, 0, z] } })), ...[-1, 1].map((z) => ({ kind: '긴보', at: { p: [0, 2, z] } })), ...[-1, 1].map((x) => ({ kind: '긴보', at: { p: [x, 2.1, 0], q: Q } }))], { 1: [[rest(9000)]] }, { more: { ...more, kinds: K } }),
+    post = (x, z) => all(w, '얕은기둥').find((o) => Math.abs(at(w, o)[0] - x) < 0.1 && Math.abs(at(w, o)[2] - z) < 0.1);
+  for (const b of all(w, '긴보')) {
+    const a = w.T.at(b.k, 0),
+      side = Math.abs(a.q[1]) > 0.1;
+    for (const e of [-1, 1]) w.bench.sub.submit([['joins.tie', { a: b.k, b: post(side ? a.p[0] : e, side ? -e : a.p[2]).k, pa: [e, 0.05, 0], pb: [0, a.p[1] + 0.05, 0], by: { fit: 1 }, firm: 1 }]]);
+  }
+  w.run(30);
+  ok.equal(moving(w), 0);
+  const drop = (o) => w.bench.sub.submit([...w.own.joins.read.of(o.k).map((j) => ['joins.untie', j.i]), ['things.lose', o.k, 1, o.at, '시험']]);
+  drop(post(-1, -1));
+  w.run(20);
+  drop(all(w, '얕은기둥')[0]);
+  w.run(45);
+  const c = mid(w);
+  ok.ok(c[1] < 1.2, '무너졌다 ' + c);
+  ok.equal(moving(w), 0);
+  ok.ok(Math.abs(c[0]) < 1.2 && Math.abs(c[2]) < 1.2, '제자리 둘레다 ' + c);
+  w.run(120);
+  ok.deepEqual(mid(w), c);
+});

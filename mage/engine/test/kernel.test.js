@@ -99,6 +99,7 @@ test('무거운 것에 깔린 가는 막대도 들어온 힘보다 세게 튕기
   } while (!r.quiet && ++n < 12);
   ok.ok(r.quiet, '멎었다');
   for (const b of B) ok.ok(Math.abs(b.p[0]) < 2.5 && Math.abs(b.p[2]) < 2.5, '멀리 날아가지 않는다 ' + b.p);
+  ok.ok(B[0].p[1] > 0.17, '막대 위에 얹혀 있다. 무거워도 막대를 땅속으로 눌러 넣지 않는다 ' + B[0].p);
 });
 test('물은 잠긴 만큼만 띄운다. 깊이 잠긴 통나무는 떠올라 물낯에 눕고, 돌은 가라앉는다. 흐르는 물은 물의 빠르기까지만 데려간다', () => {
   const run = (kg, v = [0, 0]) => {
@@ -124,4 +125,14 @@ test('벽에 홈 하나로 끼운 시렁은 비트는 힘을 버티는 만큼 �
     return b.p[1];
   };
   ok.ok(Math.abs(run(80) - 1) < 1e-6 && run(20) < 0.9, [run(80), run(20)].join());
+});
+test('덩이의 면과 모서리도 닿는다. 어떤 크기의 덩이도 어떤 굵기의 막대도 지나가지 않고, 비켜 놓으면 떨어진다', () => {
+  const run = (size, r, x = 0, q = [0, 0, 0, 1]) => {
+    const b = solid({ boxes: [box([size, size, size])], kg: 20, p: [x, 1 + size + r + 0.4, 0], q }),
+      bar = { boxes: [{ c: [0, 1, 0], h: [r, 1.5, r], u: [1, 0, 0], v: [0, 0, 1], w: [0, 1, 0], round: true, e: [r, r, 1.5] }] };
+    /* 막히지 않으면 이때 밑이 0.535 + r 에 있다 */ flow({ B: [b], S: [bar], y: () => 0, sec: 0.42 });
+    return b.p[1] - size;
+  };
+  for (const size of [0.05, 0.1, 0.2, 0.3]) for (const r of [0.01, 0.02, 0.05, 0.1]) for (const x of [0, 0.3 * size, 0.6 * size]) for (const q of [[0, 0, 0, 1], [0, 0.382683, 0, 0.92388], [0.13, 0.05, 0.2, 0.96975]]) ok.ok(run(size, r, x, q) > 0.65 + r, [size, r, x, run(size, r, x, q)].join());
+  ok.ok(run(0.1, 0.02, 0.2) < 0.56);
 });
