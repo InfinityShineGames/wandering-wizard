@@ -27,10 +27,11 @@ export const make = (read, submit) => {
       /* 위에 얹힌 것과 담긴 것까지 함께 들린다 */ each = things.load(k) / things.of(k).n,
       most = 40 * bodies.of(who).strong;
     if (free < 1) return 0;
-    if (f.flows) return Math.min(0.4, most); /* 흐르는 것은 한 움큼 */
+    /* 벌써 쥔 같은 것까지 쳐서 두 손에 드는 만큼이다 */ const has = things.held(who).reduce((s, o) => (o.k !== k && o.kind === things.of(k).kind && !o.shape ? s + o.n : s), 0);
+    if (f.flows) return Math.max(0, Math.min(0.4, most) - has); /* 흐르는 것은 한 움큼 */
     const size = f.parts.reduce((s, _, i) => s + 8 * f.boxes[i].h[0] * f.boxes[i].h[1] * f.boxes[i].h[2], 0),
-      n = Math.max(1, Math.floor((FIST * free) / size));
-    return hands(k, 1) > free || each > most ? 0 : Math.min(n, Math.max(1, Math.floor((free > 1 ? most : ONE) / each)));
+      /* 같은 것을 쥔 손에는 더 쥘 수 있다 */ n = has ? Math.floor((FIST * (free + 1)) / size) - has : Math.max(1, Math.floor((FIST * free) / size));
+    return hands(k, 1) > free || each > most ? 0 : Math.max(0, Math.min(n, Math.max(1, Math.floor((free > 1 ? most : ONE) / each))));
   };
   return {
     begin: () => {},

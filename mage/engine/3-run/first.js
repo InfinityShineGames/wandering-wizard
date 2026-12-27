@@ -1,7 +1,10 @@
 // 처음 기억을 심는다. 참을 읽고 마음에 쓰는 곳은 여기 하나뿐이고, 도는 동안에는 부르지 않는다
 import { chance } from '../0-kernel/rand.js';
 import { floorCells } from '../0-kernel/sight.js';
-export const make = ({ known, truth, mind }) => (q, i) => {
+import { make as craftsOf } from './crafts.js';
+export const make = ({ known, truth, mind }) => {
+  const crafts = craftsOf({ known, truth });
+  return (q, i) => {
   const eats = {},
     off = (what) => 0.85 + 0.3 * chance(q.key, '어림', what);
   for (const like of q.eaten ?? truth.common?.eaten ?? []) {
@@ -31,5 +34,10 @@ export const make = ({ known, truth, mind }) => (q, i) => {
     places,
     /* 온 땅의 큰 것을 아는 사람은 물가도 안다. 아니면 다니는 데의 물가만 */ ...(all ? { old: 1 } : { when: seen(knows) }),
     on: known.first.map((o) => (o.at.p && (all || knows(o.at.p)) ? 1 : 0)),
+    /* 갈래마다 제 처음 기억 */ more: {
+      // 만들기와 자람: 아는 하는 법과 솜씨, 집과 식구
+      ...crafts({ ...q, face: q.face ?? i }),
+    },
   });
+  };
 };

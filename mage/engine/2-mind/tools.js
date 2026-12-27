@@ -13,13 +13,13 @@ export const make = (C, M, W) => {
     for (const o of C.first) {
       if (!o.p || m.on[o.i] !== 1) continue;
       const l = m.look[o.i];
-      L.push({ like: o.kind, p: o.p, n: l ? (l.n ?? 1) : o.n, i: o.i, dry: 1 });
-      for (const c of l ? (l.in ?? []) : (C.holds.get(o.i) ?? [])) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, i: o.i, in: 1 });
+      L.push({ like: o.kind, p: o.p, n: l ? (l.n ?? 1) : o.n, i: o.i, dry: 1, ...(l?.wet ? { wet: l.wet } : {}), ...(o.marks ? { marks: o.marks } : {}), ...(o.twig !== undefined ? { twig: 1 } : {}) });
+      for (const c of l ? (l.in ?? []) : (C.holds.get(o.i) ?? [])) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, i: o.i, in: 1, ...(c.marks ? { marks: c.marks } : {}), ...(c.turned ? { turned: c.turned } : {}), ...(c.wet ? { wet: c.wet } : {}) });
     }
     for (const o of m.more) {
       if (o.n <= 0) continue;
-      L.push({ like: o.like, p: o.p, n: o.n, id: o.id });
-      for (const c of o.look?.in ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, id: o.id, in: 1 });
+      L.push({ like: o.like, p: o.p, n: o.n, id: o.id, ...(o.look?.wet ? { wet: o.look.wet } : {}), ...(o.marks ? { marks: o.marks } : {}), ...(o.look?.turned ? { turned: o.look.turned } : {}), ...(C.plants.length && C.plants.some((q) => Math.abs(q.p[0] - o.p[0]) + Math.abs(q.p[2] - o.p[2]) < 0.3) ? { twig: 1 } : {}) });
+      for (const c of o.look?.in ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, id: o.id, in: 1, ...(c.marks ? { marks: c.marks } : {}), ...(c.turned ? { turned: c.turned } : {}), ...(c.wet ? { wet: c.wet } : {}) });
     }
     /* 가까운 물가 셋. 본 적 있는 데만 */ const S = C.shore.filter((o) => m.old || m.when[o.cell] !== undefined).map((o) => [gap(m.self.p, o.p), o]).sort((a, b) => a[0] - b[0] || a[1].p[0] - b[1].p[0] || a[1].p[2] - b[1].p[2]);
     for (const [, o] of S.filter(([d, o], i) => i === 0 || S.slice(0, i).every(([, q]) => gap(q.p, o.p) > 2)).slice(0, 3)) L.push({ like: o.like, p: o.p, n: o.n, shore: 1 });

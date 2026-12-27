@@ -19,6 +19,7 @@ import { make as yields } from './parts/yield.js';
 // 힘과 이어짐:
 // 물과 불:
 // 만들기와 자람:
+import { make as making } from './parts/make.js';
 // 병과 짐승:
 export const PARTS = {
   yields,
@@ -28,5 +29,6 @@ export const PARTS = {
   // 힘과 이어짐 · 짓기:
   // 물과 불:
   // 만들기와 자람:
+  make: making,
   // 병과 짐승:
 };

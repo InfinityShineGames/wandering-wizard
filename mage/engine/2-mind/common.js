@@ -35,7 +35,7 @@ export const make = (known) => {
       const f = form(o);
       if (!o.at.p) return { i, kind: o.kind, n: o.n ?? 1, in: o.at.in, wide: f.wide };
       const boxes = placed(o, o.at.p, o.at.q).map((b) => Object.assign(b, { i }));
-      return { i, kind: o.kind, n: o.n ?? 1, p: o.at.p, q: o.at.q, boxes, wide: f.wide, cell: spot(points(boxes)[0]), loose: o.at.hung !== undefined || o.at.twig !== undefined, flows: f.flows, bars: f.bars && o.at.hung === undefined && o.at.twig === undefined };
+      return { i, kind: o.kind, n: o.n ?? 1, p: o.at.p, q: o.at.q, boxes, wide: f.wide, ...(o.marks ? { marks: o.marks } : {}), ...(o.at.twig !== undefined ? { twig: o.at.twig } : {}), cell: spot(points(boxes)[0]), loose: o.at.hung !== undefined || o.at.twig !== undefined, flows: f.flows, bars: f.bars && o.at.hung === undefined && o.at.twig === undefined };
     }),
     cells = new Map(),
     d = new Set();
@@ -48,6 +48,10 @@ export const make = (known) => {
   const bars = first.filter((o) => o.bars).map((o) => o.i);
   return {
     kinds,
+    /* 만드는 법의 차례와 재료, 포기가 선 데, 이름난 자리. 사람마다 아는 것은 기억에 켜져 있다 */ ways: known.ways ?? [],
+    does: known.does ?? {},
+    plants: known.plants ?? [],
+    spots: known.places ?? [],
     first,
     cells,
     grid,

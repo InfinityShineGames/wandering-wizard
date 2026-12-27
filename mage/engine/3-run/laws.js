@@ -22,6 +22,7 @@ import * as grow from '../2-law/grow.js';
 import * as dung from '../2-law/dung.js';
 import * as bathe from '../2-law/bathe.js';
 import * as wear from '../2-law/wear.js';
+import * as pour from '../2-law/pour.js';
 // 병과 짐승:
 // 몸짓의 이름 → 법칙. 쥐기 · 얹기 · 놓기는 방식으로 갈린다. 묶음마다 제 자리에 한 줄씩 더한다
 export const ACTS = {
@@ -38,6 +39,8 @@ export const ACTS = {
   // 만들기와 자람:
   'part.drop.self': dung.act,
   'join.lay.self': bathe,
+  'join.lay.in': pour,
+  'join.lay.p': pour,
   // 병과 짐승:
 };
 // 같은 방식이라도 어디에 하는지로 법칙이 갈리면 「방식.자리」로 적는다: 제 몸에(self) · 속에(in) · 남의 손에(hand) …. 없으면 방식의 법칙이다
