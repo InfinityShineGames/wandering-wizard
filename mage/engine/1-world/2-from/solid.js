@@ -21,8 +21,10 @@ export const make = ({ things, ground, joins, bodies, known }) => {
   const limp = (o) => kinds[o.kind].drapes && !joins.of(o.k).some((j) => (j.a === o.k ? j.pa : j.pb)[1] < 0.4);
   const off = (k, dirty) => {
     G.take(k, dirty);
-    for (const b of BOX.get(k) ?? []) take(SEE, b);
+    if (!BOX.has(k)) return;
+    for (const b of BOX.get(k)) take(SEE, b);
     BOX.delete(k);
+    rev++;
   };
   const on = (k, dirty) => {
     const o = things.of(k);
@@ -34,6 +36,7 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     if (f.wide > HIDES) {
       for (const b of L) put(SEE, b);
       BOX.set(k, L);
+      rev++;
     }
   };
   let rest = () => [0, 0];
@@ -60,7 +63,6 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     }
     G.count(d);
     seen = s.to;
-    rev++;
   };
   return {
     // 땅과 이어짐의 판을 묻는 함수를 건네받는다 () → [땅, 이음]. 물이 조금 불어난 것으로는 다시 세지 않는다
@@ -68,6 +70,7 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     all,
     walls: () => (fresh(), G.map),
     blocks: () => (fresh(), SEE),
+    // 눈길을 막는 것이 바뀐 판. 작은 것이 옮겨진 것으로는 오르지 않는다
     rev: () => (fresh(), rev),
     // 이 점을 지나는 면들. 높은 것부터 [{ y, k }]. 땅은 k 0
     floors: (x, z, but) => {

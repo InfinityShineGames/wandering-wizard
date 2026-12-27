@@ -34,28 +34,28 @@ const field = () => {
 };
 test('벽을 돌아가고, 트였다고 믿으면 곧장 간다. 지도는 그대로다', () => {
   const m = field(),
-    a = [-4, 0],
-    b = [4, 0],
+    a = [-4, 0, 0],
+    b = [4, 0, 0],
     P = route(m, a, b);
   ok.ok(lengthOf(a, P) > 13, lengthOf(a, P) + '');
   let p = a;
   for (const q of P) {
-    ok.ok(straight(m, p, q));
+    ok.notEqual(straight(m, p, q), null);
     p = q;
   }
   ok.deepEqual(P.at(-1), b);
   const over = new Map();
-  for (let z = -1; z <= 1; z += 0.1) over.set(cellOf(m, 0.1, z), 0);
+  for (let z = -1; z <= 1; z += 0.1) over.set(cellOf(m, 0.1, z), [0]);
   ok.deepEqual(route(m, a, b, over), [b]);
   ok.ok(lengthOf(a, route(m, a, b)) > 13);
 });
 test('없던 벽을 믿으면 돌아가고, 갇혔으면 길이 없다', () => {
   const m = field(),
     over = new Map();
-  for (let z = -2; z <= 2; z += 0.1) over.set(cellOf(m, -2.1, z), null);
-  ok.ok(lengthOf([-4, 0], route(m, [-4, 0], [-1, 0], over)) > 4.5);
+  for (let z = -2; z <= 2; z += 0.1) over.set(cellOf(m, -2.1, z), []);
+  ok.ok(lengthOf([-4, 0, 0], route(m, [-4, 0, 0], [-1, 0, 0], over)) > 4.5);
   const box = new Map();
-  for (let v = -1; v <= 1.01; v += 0.1) for (const [x, z] of [[-5 + v, -1], [-5 + v, 1], [-6, v], [-4, v]]) box.set(cellOf(m, x, z), null);
-  ok.equal(route(m, [-5, 0], [4, 0], box), null);
+  for (let v = -1; v <= 1.01; v += 0.1) for (const [x, z] of [[-5 + v, -1], [-5 + v, 1], [-6, v], [-4, v]]) box.set(cellOf(m, x, z), []);
+  ok.equal(route(m, [-5, 0, 0], [4, 0, 0], box), null);
   ok.deepEqual(midOf(m, cellOf(m, 1.1, 1.1)).map((v) => Math.round(v * 10) / 10), [1.1, 1.1]);
 });

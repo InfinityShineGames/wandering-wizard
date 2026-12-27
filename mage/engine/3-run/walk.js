@@ -184,6 +184,6 @@ export const make = ({ own, go }) => {
       z = q[2] - p[2],
       d = Math.sqrt(x * x + z * z),
       n = d - (f.gap ?? 0.5);
-    return n < 0.05 ? [] : [[p[0] + (x * n) / d, p[2] + (z * n) / d]];
+    return n < 0.05 ? [] : [[p[0] + (x * n) / d, q[1], p[2] + (z * n) / d]];
   }
 };

@@ -74,7 +74,7 @@ export const make = (C, M, W) => {
     const seek = (what, v) => {
       for (const [k, q] of (m.places ?? []).entries()) {
         const old = (t - (m.been[k] ?? -1e6)) / 3600;
-        if (old > 1) add(what, v * 0.45 * Math.min(1, old / 12) - cost(m, far(q.p), dark), () => ((P) => P && [...go(P), { act: { do: 'rest' }, for: 5 }])(W.near(m, q.p[0], q.p[2], 1.2)), { place: k });
+        if (old > 1) add(what, v * 0.45 * Math.min(1, old / 12) - cost(m, far(q.p), dark), () => ((P) => P && [...go(P), { act: { do: 'rest' }, for: 5 }])(W.near(m, q.p, 1.2)), { place: k });
       }
     };
     if (g.thirst > 24 && !L.some((c) => c.what === '목마름')) seek('목마름', press(g.thirst));
@@ -102,14 +102,14 @@ export const make = (C, M, W) => {
     if (dark < 0.5)
       for (const [k, q] of (m.places ?? []).entries()) {
         const old = Math.min(1, (t - (m.been[k] ?? -1e6)) / 86400);
-        add('새로움', 7 * old * m.curious - cost(m, far(q.p), dark), () => ((P) => P && [...go(P), { act: { do: 'rest' }, for: 300 + Math.round(600 * m.curious) }])(W.near(m, q.p[0], q.p[2], Math.max(0.8, q.r * 0.6))), { place: k });
+        add('새로움', 7 * old * m.curious - cost(m, far(q.p), dark), () => ((P) => P && [...go(P), { act: { do: 'rest' }, for: 300 + Math.round(600 * m.curious) }])(W.near(m, q.p, Math.max(0.8, q.r * 0.6))), { place: k });
       }
     add('쉼', 0.2, () => [{ act: { do: 'rest' }, for: 600 }], {});
     return L;
   };
   const lie = (m, o) => {
     const top = o.p[1] + C.form(o).top,
-      P = W.near(m, o.p[0], o.p[2], 0.95);
+      P = W.near(m, o.p, 0.95);
     if (!P) return null;
     /* 침대의 긴 쪽으로 눕는다 */ const b = o.boxes.reduce((a, c) => (c.h[0] * c.h[2] > a.h[0] * a.h[2] ? c : a)),
       ax = [
@@ -122,7 +122,7 @@ export const make = (C, M, W) => {
     return [...free(m), ...go(P), { act: { do: 'pose', pose: 'lie', at: [o.p[0], top, o.p[2]], dir: [ax[0], ax[2]] } }, { act: { do: 'rest' }, for: 28800 }];
   };
   const sit = (m, o) => {
-    const P = W.near(m, o.p[0], o.p[2], 0.95);
+    const P = W.near(m, o.p, 0.95);
     return P && [...go(P), { act: { do: 'pose', pose: 'sit', at: [o.p[0], o.p[1] + C.form(o).top, o.p[2]] } }, { act: { do: 'rest' }, for: 1500 }];
   };
   // 비켜 갈지. 급하거나 성미가 센 사람은 제 길을 가고, 아이와 짐 진 사람 앞에서는 물러난다
@@ -132,9 +132,9 @@ export const make = (C, M, W) => {
     if (!q || !left.length || left[0].act.do !== 'go') return null;
     const p = m.self.p,
       path = left[0].act.path,
-      to = path.find((s) => (s[0] - p[0]) * (s[0] - p[0]) + (s[1] - p[2]) * (s[1] - p[2]) > 0.2) ?? path.at(-1),
+      to = path.find((s) => (s[0] - p[0]) * (s[0] - p[0]) + (s[2] - p[2]) * (s[2] - p[2]) > 0.2) ?? path.at(-1),
       dx = to[0] - p[0],
-      dz = to[1] - p[2],
+      dz = to[2] - p[2],
       n = Math.sqrt(dx * dx + dz * dz) || 1,
       u = [dx / n, dz / n],
       /* 그 사람이 내 길의 어느 쪽에 있나. 똑바로 마주 오면 저마다 제 오른쪽 */ side = (q.p[0] - p[0]) * u[1] - (q.p[2] - p[2]) * u[0],
@@ -143,8 +143,8 @@ export const make = (C, M, W) => {
     if (firm > 0.75) return null;
     const rest = path.slice(path.indexOf(to));
     for (const k of [s, -s]) {
-      const a = [p[0] + u[0] * 0.55 - u[1] * 0.5 * -k * -1, p[2] + u[1] * 0.55 + u[0] * 0.5 * -k * -1];
-      if (W.open(m, a[0], a[1]) && W.open(m, (a[0] + p[0]) / 2, (a[1] + p[2]) / 2)) return [{ act: { ...left[0].act, path: [a, ...rest] } }, ...left.slice(1)];
+      const a = [p[0] + u[0] * 0.55 - u[1] * 0.5 * k, p[1], p[2] + u[1] * 0.55 + u[0] * 0.5 * k];
+      if (W.open(m, a[0], a[2]) && W.open(m, (a[0] + p[0]) / 2, (a[2] + p[2]) / 2)) return [{ act: { ...left[0].act, path: [a, ...rest] } }, ...left.slice(1)];
     }
     /* 비켜설 데가 없으면 멈춰 보낸다 */ return [{ act: { do: 'rest' }, for: 3 }, ...left];
   };

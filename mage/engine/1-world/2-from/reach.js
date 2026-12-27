@@ -2,7 +2,7 @@
 import { between } from '../../0-kernel/sight.js';
 import { HAND, spans, shoulderOf, under } from '../../0-kernel/arm.js';
 const alike = (o, w) => (w.like === undefined || o.kind === w.like) && (w.marks === undefined || JSON.stringify(o.marks ?? null) === JSON.stringify(w.marks));
-export const make = ({ things, bodies, blocks, time }) => {
+export const make = ({ things, bodies, blocks, time, kinds }) => {
   const shoulder = (k) => shoulderOf(things.at(k, time.now()).p, things.pose(k), bodies.of(k).tall);
   const can = (k, p, own) => {
     if (!spans(things.at(k, time.now()).p, things.pose(k), bodies.of(k).tall, p)) return false;
@@ -29,10 +29,11 @@ export const make = ({ things, bodies, blocks, time }) => {
       /* 속에 든 것은 그릇의 자리로 가리킨다 */ const q = o.at.in !== undefined ? w0 : things.at(o.k, t).p,
         d = far(q);
       if (d <= HAND && alike(o, w) && (o.at.in === undefined || w.like !== undefined)) L.push({ k: o.k, p: q, d, of });
-      for (const i of things.kept(o.k)) if (i.at.gut === undefined && !things.still(i.k)) look(i, o.at.in === undefined ? o.k : of, q);
+      for (const i of things.kept(o.k)) if (i.at.gut === undefined && !things.still(i.k) && (i.at.in === undefined || kinds[o.kind].opens)) look(i, o.at.in === undefined ? o.k : of, q);
     };
     for (const o of things.near(p, 0.8, t)) look(o, o.k, o.k);
-    L.sort((a, b) => a.d - b.d || a.k - b.k);
+    /* 같은 거리면 자리와 모습의 차례로. 번호가 가르지 않는다 */ const by = (o) => JSON.stringify([o.p, things.of(o.k).s, things.of(o.k).n]);
+    L.sort((a, b) => (Math.abs(a.d - b.d) > 1e-6 ? a.d - b.d : by(a) < by(b) ? -1 : by(a) > by(b) ? 1 : a.k - b.k));
     return L.find((o) => (sight ? !eyes || o.k === eyes : can(who, o.p, { k: o.of }))) ?? null;
   };
   return { find, can, shoulder };

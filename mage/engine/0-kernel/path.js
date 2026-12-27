@@ -1,17 +1,19 @@
 // 길 찾기. 눈금 지도 하나와, 이 사람이 다르게 믿는 칸만 덧댄 것에서 찾는다. 누구의 땅인지 모른다
-// map { N 한 줄의 칸, C 한 칸의 길이(m), wall 막힌 칸, way 걷기 힘든 만큼(10이 보통), h 딛는 높이(m) }
+// map { N 한 줄의 칸, C 한 칸의 길이(m), way 걷기 힘든 만큼(10이 보통), wall 디딜 데가 없는 칸, h 가장 낮은 디딜 면의 높이(m), more 칸 → 디딜 면이 둘 이상일 때의 높이들 }
+// 다리 위와 밑처럼 한 칸에 디딜 면이 여럿일 수 있다. 자리는 「칸과 높이」이고, 한 걸음에 오르내릴 수 있는 면으로만 간다
 // 한 걸음에 오르내릴 수 있는 높이(m). 층계 한 단의 두 배. 잠정
 export const STEP = 0.36;
 const NB = [
-  [1, 0, 10],
-  [-1, 0, 10],
-  [0, 1, 10],
-  [0, -1, 10],
-  [1, 1, 14],
-  [1, -1, 14],
-  [-1, 1, 14],
-  [-1, -1, 14],
-];
+    [1, 0, 10],
+    [-1, 0, 10],
+    [0, 1, 10],
+    [0, -1, 10],
+    [1, 1, 14],
+    [1, -1, 14],
+    [-1, 1, 14],
+    [-1, -1, 14],
+  ],
+  NONE = [];
 export const cellOf = (m, x, z) => {
   const o = (m.N * m.C) / 2,
     i = Math.floor((x + o) / m.C),
@@ -22,123 +24,161 @@ export const midOf = (m, c) => {
   const o = (m.N * m.C) / 2;
   return [((c % m.N) + 0.5) * m.C - o, (Math.floor(c / m.N) + 0.5) * m.C - o];
 };
-// over: 칸 → 딛는 높이, 막혔으면 null. 없는 칸은 지도대로
-const shut = (m, over, c) => (over?.has(c) ? over.get(c) === null : !!m.wall[c]),
-  high = (m, over, c) => over?.get(c) ?? m.h?.[c] ?? 0;
-// 두 점 사이가 곧게 트였나
+// 그 칸에서 디딜 수 있는 높이들. over: 칸 → 다르게 믿는 높이들(막혔으면 빈 목록)
+export const floorsOf = (m, over, c) => over?.get(c) ?? m.more?.get(c) ?? (m.wall[c] ? NONE : [m.h?.[c] ?? 0]);
+// 높이 y 에서 한 걸음에 디딜 수 있는 면. 여럿이면 가장 가까운 것. 없으면 null
+export const stepOn = (m, over, c, y) => {
+  let b = null;
+  for (const h of floorsOf(m, over, c)) if (Math.abs(h - y) <= STEP && (b === null || Math.abs(h - y) < Math.abs(b - y))) b = h;
+  return b;
+};
+// 그 칸에서 y 에 가장 가까운 면
+const level = (m, over, c, y) => {
+  let b = null;
+  for (const h of floorsOf(m, over, c)) if (b === null || Math.abs(h - y) < Math.abs(b - y)) b = h;
+  return b;
+};
+// 두 점 사이가 곧게 트였나. 트였으면 닿았을 때의 높이, 아니면 null
 export function straight(m, a, b, over) {
   const dx = b[0] - a[0],
-    dz = b[1] - a[1],
+    dz = b[2] - a[2],
     n = Math.ceil(Math.sqrt(dx * dx + dz * dz) / (m.C * 0.45));
-  let was = -1;
+  let was = -1,
+    y = a[1];
   for (let i = 0; i <= n; i++) {
-    const c = cellOf(m, a[0] + (dx * i) / (n || 1), a[1] + (dz * i) / (n || 1));
-    if (c < 0 || shut(m, over, c) || (was >= 0 && steep(m, over, was, c))) return false;
+    const c = cellOf(m, a[0] + (dx * i) / (n || 1), a[2] + (dz * i) / (n || 1));
+    if (c === was) continue;
+    const h = c < 0 ? null : was < 0 ? level(m, over, c, y) : stepOn(m, over, c, y);
+    if (h === null) return null;
+    y = h;
     was = c;
   }
-  return true;
+  return y;
 }
-const steep = (m, over, c, q) => Math.abs(high(m, over, c) - high(m, over, q)) > STEP;
-// 가장 가까운 트인 칸
+// 가장 가까운 디딜 칸과 그 높이
 function near(m, p, over) {
-  const c = cellOf(m, p[0], p[1]);
-  if (c >= 0 && !shut(m, over, c)) return c;
+  const c = cellOf(m, p[0], p[2]),
+    h = c < 0 ? null : level(m, over, c, p[1]);
+  if (h !== null) return [c, h];
   const o = (m.N * m.C) / 2,
     i0 = Math.floor((p[0] + o) / m.C),
-    j0 = Math.floor((p[1] + o) / m.C);
+    j0 = Math.floor((p[2] + o) / m.C);
   for (let r = 1; r < 28; r++) {
-    let b = -1,
+    let b = null,
       bd = 1e9;
     for (let j = -r; j <= r; j++)
       for (let i = -r; i <= r; i++) {
         if (Math.max(Math.abs(i), Math.abs(j)) !== r || i0 + i < 0 || i0 + i >= m.N || j0 + j < 0 || j0 + j >= m.N) continue;
-        const q = (j0 + j) * m.N + i0 + i;
-        if (shut(m, over, q)) continue;
+        const q = (j0 + j) * m.N + i0 + i,
+          y = level(m, over, q, p[1]);
+        if (y === null) continue;
         const [x, z] = midOf(m, q),
-          d = (x - p[0]) * (x - p[0]) + (z - p[1]) * (z - p[1]);
+          d = (x - p[0]) * (x - p[0]) + (z - p[2]) * (z - p[2]);
         if (d < bd) {
           bd = d;
-          b = q;
+          b = [q, y];
         }
       }
-    if (b >= 0) return b;
+    if (b) return b;
   }
-  return -1;
+  return null;
 }
-// 지날 점들. 막혀서 못 가면 null. 닿을 데가 막힌 칸이면 그 곁까지
-// close 손이 닿는 거리(m): 그 안의 칸이면 어디서든 멈춘다. may(x, z): 거기 서면 되나(벽 너머가 아닌가)
+// 지날 점들 [x, y, z]. 막혀서 못 가면 null. 닿을 데가 막힌 칸이면 그 곁까지
+// close 손이 닿는 거리(m): 그 안의 칸이면 어디서든 멈춘다. may(x, y, z): 거기 서면 되나(벽 너머가 아닌가)
 export function route(m, a, b, over, close = 0, may) {
-  if (!close && straight(m, a, b, over)) return [b];
-  const A = near(m, a, over);
-  let B = close ? cellOf(m, b[0], b[1]) : near(m, b, over);
-  if (A < 0 || B < 0) return null;
-  const end = (c) => {
-    if (!close) return c === B;
-    const [x, z] = midOf(m, c);
-    return (x - b[0]) * (x - b[0]) + (z - b[1]) * (z - b[1]) <= close * close && (!may || may(x, z, high(m, over, c)));
-  };
+  if (!close) {
+    const y = straight(m, a, b, over);
+    if (y !== null && Math.abs(y - b[1]) <= STEP) return [[b[0], y, b[2]]];
+  }
+  const A = near(m, a, over),
+    B0 = close ? [cellOf(m, b[0], b[2]), b[1]] : near(m, b, over);
+  if (!A || !B0 || B0[0] < 0) return null;
   const { N } = m,
-    cost = new Map([[A, 0]]),
-    from = new Map([[A, -1]]),
-    bx = B % N,
-    bz = Math.floor(B / N),
+    /* 자리의 이름: 칸, 그리고 그 칸의 몇째 면 */ NN = N * N,
+    of = (c, h) => c + NN * Math.max(0, floorsOf(m, over, c).indexOf(h)),
+    high = (n) => floorsOf(m, over, n % NN)[Math.floor(n / NN)],
+    end = (n) => {
+      const c = n % NN,
+        h = high(n);
+      if (!close) return c === B0[0] && h === B0[1];
+      const [x, z] = midOf(m, c);
+      return (x - b[0]) * (x - b[0]) + (z - b[2]) * (z - b[2]) <= close * close && (!may || may(x, h, z));
+    },
+    s = of(...A),
+    cost = new Map([[s, 0]]),
+    from = new Map([[s, -1]]),
+    bx = B0[0] % N,
+    bz = Math.floor(B0[0] / N),
+    /* 닿는 거리만큼은 덜 가도 되므로 그만큼 뺀다 */ less = Math.ceil(close / m.C),
     est = (c) => {
-      const x = Math.abs((c % N) - bx),
-        z = Math.abs(Math.floor(c / N) - bz),
+      const x = Math.max(0, Math.abs((c % N) - bx) - less),
+        z = Math.max(0, Math.abs(Math.floor(c / N) - bz) - less),
         k = Math.min(x, z);
       return Math.floor((14 * k + 10 * (Math.max(x, z) - k)) * 0.7);
-    } /* 닿는 거리만큼 덜 가도 되지만, 모두 똑같이 덜므로 고르는 차례는 그대로다 */,
-    Q = [[A, 0]],
-    e0 = est(A);
-  let ok = end(A);
-  if (ok) B = A;
-  for (let d = 0; d < Q.length && !ok; d++) {
+    },
+    Q = [[s, 0]],
+    e0 = est(A[0]);
+  let goal = -1;
+  for (let d = 0; d < Q.length && goal < 0; d++) {
     const L = Q[d];
     if (!L) continue;
     for (let i = 0; i < L.length; i += 2) {
-      const c = L[i],
+      const n = L[i],
         g = L[i + 1];
-      if (cost.get(c) !== g) continue;
-      if (end(c)) {
-        ok = true;
-        B = c;
+      if (cost.get(n) !== g) continue;
+      if (end(n)) {
+        goal = n;
         break;
       }
-      const x = c % N,
+      const c = n % NN,
+        y = high(n),
+        x = c % N,
         z = Math.floor(c / N);
       for (const [dx, dz, w] of NB) {
         if (x + dx < 0 || z + dz < 0 || x + dx >= N || z + dz >= N) continue;
-        const q = c + dz * N + dx;
-        if (shut(m, over, q) || steep(m, over, c, q) || (dx && dz && (shut(m, over, c + dx) || shut(m, over, c + dz * N)))) continue;
-        const n = g + Math.floor((w * m.way[q]) / 10);
-        if ((cost.get(q) ?? 1e9) <= n) continue;
-        cost.set(q, n);
-        from.set(q, c);
-        (Q[Math.max(d, n + est(q) - e0)] ??= []).push(q, n);
+        const q = c + dz * N + dx,
+          F = floorsOf(m, over, q);
+        for (let l = 0; l < F.length; l++) {
+          if (Math.abs(F[l] - y) > STEP) continue;
+          if (dx && dz && (stepOn(m, over, c + dx, y) === null || stepOn(m, over, c + dz * N, y) === null)) continue;
+          const o = q + NN * l,
+            t = g + Math.floor((w * m.way[q]) / 10);
+          if ((cost.get(o) ?? 1e9) <= t) continue;
+          cost.set(o, t);
+          from.set(o, n);
+          (Q[Math.max(d, t + est(q) - e0)] ??= []).push(o, t);
+        }
       }
     }
     Q[d] = undefined;
   }
-  if (!ok) return null;
+  if (goal < 0) return null;
   const P = [];
-  for (let c = B; c >= 0; c = from.get(c)) P.push(midOf(m, c));
+  for (let n = goal; n >= 0; n = from.get(n)) {
+    const [x, z] = midOf(m, n % NN);
+    P.push([x, high(n), z]);
+  }
   P.reverse();
+  const last = !close && cellOf(m, b[0], b[2]) === B0[0] ? [b[0], B0[1], b[2]] : null;
   /* 굽은 데만 남긴다 */ const R = [];
   let p = a;
   for (let i = 0; i < P.length; i++) {
-    const n = P[i + 1] ?? (!close && cellOf(m, b[0], b[1]) === B ? b : null);
-    if (n && straight(m, p, n, over)) continue;
+    const n = P[i + 1] ?? last;
+    if (n) {
+      const y = straight(m, p, n, over);
+      if (y !== null && Math.abs(y - n[1]) < 1e-6) continue;
+    }
     R.push(P[i]);
     p = P[i];
   }
-  if (!close && cellOf(m, b[0], b[1]) === B) R.push(b);
+  if (last) R.push(last);
   return R;
 }
 export const lengthOf = (a, P) => {
   let d = 0,
     p = a;
   for (const q of P) {
-    d += Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]));
+    d += Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]));
     p = q;
   }
   return d;

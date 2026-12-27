@@ -45,7 +45,7 @@ export const boxOf = (o) => {
 // 놓인 데로 옮긴다
 export const moved = (b, p, q = NOTURN) => {
   const c = spin(q, b.c);
-  return box([c[0] + p[0], c[1] + p[1], c[2] + p[2]], b.h, spin(q, b.u), spin(q, b.v), spin(q, b.w));
+  return box([c[0] + p[0], c[1] + p[1], c[2] + p[2]], [...b.h], spin(q, b.u), spin(q, b.v), spin(q, b.w));
 };
 export const volumeOf = (o) => (o.rod ? 3.14159265 * o.r * o.r * 2 * boxOf(o).h[1] : o.plate ? 8 * o.a * o.b * o.th : 8 * o.h[0] * o.h[1] * o.h[2]) * (o.fill ?? 1);
 // 세제곱근. 더하고 곱하고 나누기만 한다(기기마다 같게)

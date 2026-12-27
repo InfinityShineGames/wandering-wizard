@@ -170,7 +170,7 @@ export const make = (W, minds, { strict } = {}) => {
   // 뜻대로 안 됐나: 길의 끝에 못 닿았거나 손을 뻗었는데 빈손이다
   const short = (g, p, got) => {
     const q = g.path?.at(-1);
-    if (q) return (q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[2]) * (q[1] - p[2]) > 0.09;
+    if (q) return (q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]) > 0.09;
     return g.how === 'grip' && !got.length;
   };
   // 바뀐 것이 부르는 법칙. 그 초에 이어서 부르고, 새로 바뀐 것이 없으면 멈춘다

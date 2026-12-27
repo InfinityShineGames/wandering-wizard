@@ -3,7 +3,8 @@
 // 한 초의 몸짓들이 낸 것은 모아 두었다가 함께 받는다(gather → settle). 그동안 읽는 것은 모두 그 초 앞의 세계다
 import { number } from '../../0-kernel/rand.js';
 // 같은 것에 걸린 양은 더해서 묻는다. [번호가 몇째 인자인가, 양이 몇째 인자인가]
-const SUM = { 'things.move': [0, 1], 'things.lose': [0, 1] };
+const SUM = { 'things.move': [0, 1], 'things.lose': [0, 1], 'ground.pour': [0, 1] },
+  /* 한 제출에 한 번만 */ ONCE = new Set(['joins.untie', 'things.shape']);
 export const make = (own, { strict = true } = {}) => {
   const T = own.time.read,
     seen = new Map(),
@@ -14,6 +15,7 @@ export const make = (own, { strict = true } = {}) => {
     out = {},
     at = -1;
   // 이 초에 이 사람이나 이 물건이 만든 몇째인가
+  const tied = (k) => own.joins.read.of(k).length > 0;
   const fresh = (by) => {
     const t = T.now();
     if (t !== at) {
@@ -22,71 +24,82 @@ export const make = (own, { strict = true } = {}) => {
     }
     const n = seen.get(by) ?? 0;
     seen.set(by, n + 1);
-    return number(t, by, n);
+    const k = number(t, by, n);
+    /* 저장하고 이은 초에 이미 있는 번호면 그다음 것 */ return own.things.read.of(k) || own.joins.read.get(k) ? fresh(by) : k;
   };
   const split = (s) => {
     const i = s.indexOf('.');
     return [s.slice(0, i), s.slice(i + 1)];
   };
   // ops [[이름, …받는 것], …]. by 만든 쪽(사람의 열쇠나 어미 물건의 번호나 칸)
+  // 줄 하나가 앞줄이 옮기거나 만든 것을 가리킬 때는 번호 대신 { of: 몇째 줄 }
   const now = (ops, by, why) => {
-    const sums = new Map();
+    const sums = new Map(),
+      once = new Set(),
+      refuse = (f, a) => {
+        own.ledger?.do.line({ t: T.now(), no: f, a, why });
+        if (strict) throw new Error(`거절: ${f} ${JSON.stringify(a)} 지금 ${JSON.stringify(own.things.read.of(a[0])?.at)} ${why ?? ''}`);
+        return false;
+      },
+      id = (f, a) => f.slice(0, f.indexOf('.')) + a[0];
     for (const [f, ...a] of ops) {
       const s = SUM[f];
-      if (s) sums.set(a[s[0]], (sums.get(a[s[0]]) ?? 0) + a[s[1]]);
+      if (s) sums.set(id(f, a), (sums.get(id(f, a)) ?? 0) + a[s[1]]);
+      if (ONCE.has(f)) {
+        if (once.has(f + a[0])) return refuse(f, a);
+        once.add(f + a[0]);
+      }
     }
     for (const [f, ...a] of ops) {
       const [m, g] = split(f),
         ask = own[m]?.can[g],
         s = SUM[f],
-        b = s ? a.map((v, i) => (i === s[1] ? sums.get(a[s[0]]) : v)) : a;
+        b = s ? a.map((v, i) => (i === s[1] ? sums.get(id(f, a)) : v)) : a;
       if (!own[m]?.do[g]) throw new Error('없는 함수 ' + f);
-      if (ask && !ask(...b)) {
-        own.ledger?.do.line({ t: T.now(), no: f, a, why });
-        if (strict) throw new Error(`거절: ${f} ${JSON.stringify(a)} 지금 ${JSON.stringify(own.things.read.of(a[0])?.at)} ${why ?? ''}`);
-        return false;
-      }
+      if (a[0]?.of !== undefined) continue;
+      if (ask && !ask(...b)) return refuse(f, a);
+      /* 이어진 채로 없어질 수 없다. 같은 제출에서 먼저 푼다 */ if (f === 'things.lose' && a[1] >= own.things.read.of(a[0]).n - 1e-9 && own.joins.read.of(a[0]).some((j) => !once.has('joins.untie' + j.i))) return refuse(f, a);
     }
     const before = strict ? weigh() : 0,
-      left = new Map(); /* 같은 제출 안에서 앞의 줄이 나눈 뒤, 그 자리에 남은 것의 번호 */
+      made = [],
+      R = own.things.read;
     let outside = 0;
-    for (const [f, ...a] of ops) {
+    const count = (how, d) => {
+      outside += d;
+      if (how) out[how] = (out[how] ?? 0) + d;
+    };
+    ops.forEach(([f, ...a], i) => {
       const [m, g] = split(f);
+      if (a[0]?.of !== undefined) a[0] = made[a[0].of];
       if (f === 'things.move') {
-        const k = left.get(a[0]) ?? a[0];
-        left.set(a[0], own.things.do.move(k, a[1], a[2], a[3], fresh(by)) || k);
+        made[i] = own.things.do.move(a[0], a[1], a[2], a[3], fresh(by), tied);
         MOVES.push({ k: a[0], from: a[2] });
+        if (made[i] !== a[0]) MOVES.push({ k: made[i] });
       } else if (f === 'things.gain') {
         const [th, to, how] = a,
-          b = own.things.read.total(),
-          nk = fresh(by);
-        own.things.do.gain(th, to, nk);
-        MOVES.push({ k: nk });
-        const d = own.things.read.total() - b;
-        if (how) {
-          out[how] = (out[how] ?? 0) + d;
-          outside += d;
-        }
+          b = R.total();
+        made[i] = own.things.do.gain(th, to, fresh(by), tied);
+        MOVES.push({ k: made[i] });
+        if (how) count(how, R.total() - b);
       } else if (f === 'things.lose') {
         const [k, n, , how] = a,
-          b = own.things.read.total();
-        own.things.do.lose(left.get(k) ?? k, n);
+          b = R.total(),
+          kg = (R.kg(k) / R.of(k).n) * Math.min(n, R.of(k).n);
+        own.things.do.lose(k, n);
         MOVES.push({ k, from: a[2] });
-        const d = own.things.read.total() - b;
-        if (how) {
-          out[how] = (out[how] ?? 0) + d;
-          outside += d;
-        }
+        if (strict && Math.abs(R.total() - b + kg) > 1e-6) throw new Error(`${kg}kg을 없앴는데 ${R.total() - b}kg이 달라졌다`);
+        if (how) count(how, -kg);
       } else if (f === 'joins.tie') own.joins.do.tie(a[0], fresh(by));
+      else if (f === 'things.turn') count(a[2], own.things.do.turn(a[0], a[1]));
       else {
         own[m].do[g](...a);
-        if (f === 'things.shape') MOVES.push({ k: a[0], from: own.things.read.of(a[0]).at });
+        if (f === 'things.shape') MOVES.push({ k: a[0], from: R.of(a[0]).at });
       }
       changed.add(m === 'things' ? (g === 'turn' ? 'things.state' : 'things.place') : f);
-    }
+    });
     if (strict) {
       const d = weigh() - before - outside;
-      /* 젖고 마르는 것은 물이 드나드는 것이라 turn 이 따로 적는다 */ if (Math.abs(d) > 1e-6 && !ops.some(([f]) => f === 'things.turn')) throw new Error(`무게가 ${d}kg 달라졌다: ${JSON.stringify(ops)}`);
+      if (Math.abs(d) > 1e-6) throw new Error(`무게가 ${d}kg 달라졌다: ${JSON.stringify(ops)}`);
     }
     own.ledger?.do.line({ t: T.now(), by, ops, why });
     return true;

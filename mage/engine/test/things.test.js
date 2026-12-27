@@ -21,7 +21,7 @@ const set = () => {
   T.do.gain({ kind: '물', n: 6 }, { in: 3 }, 4);
   return T;
 };
-test('나누면 많은 쪽이 번호를 잇고, 무게와 받은 일이 그대로다', () => {
+test('나누면 떠난 자리에 남은 쪽이 번호를 잇고, 무게와 받은 일이 그대로다', () => {
   const T = set(),
     kg = T.read.total();
   T.do.move(2, 2, { p: [1, 0.7, 0] }, { hand: [1], i: 0 }, 9);
@@ -44,9 +44,9 @@ test('그릇을 들면 담긴 물이 함께 가고, 흐르는 것은 섞인다',
 });
 test('떠나는 자리가 다르면 못 옮긴다. 돌려준 것은 고칠 수 없다', () => {
   const T = set();
-  ok.equal(T.can.move(2, 1, { p: [1, 0.7, 0] }), true);
-  ok.equal(T.can.move(2, 1, { p: [1, 0.8, 0] }), false);
-  ok.equal(T.can.move(2, 6, { p: [1, 0.7, 0] }), false);
+  ok.equal(T.can.move(2, 1, { p: [1, 0.7, 0] }, { hand: [1] }), true);
+  ok.equal(T.can.move(2, 1, { p: [1, 0.8, 0] }, { hand: [1] }), false);
+  ok.equal(T.can.move(2, 6, { p: [1, 0.7, 0] }, { hand: [1] }), false);
   ok.throws(() => (T.read.of(2).n = 99));
   ok.throws(() => (T.read.of(2).at.p[0] = 99));
 });
@@ -79,6 +79,39 @@ test('작은 것이 움직이면 길과 눈길의 판은 그대로고, 큰 것�
   ok.ok(b[1] > a[1]);
   T.do.gain({ kind: '상', n: 1 }, { p: [5, 0, 5] }, 30);
   ok.ok(T.rev('block') > b[0]);
+});
+test('널 무더기 위의 그릇은 밑의 널을 셋 빼도 제자리에 있다. 물 든 통끼리는 합쳐지지 않는다', () => {
+  const T = set();
+  T.do.gain({ kind: '상', n: 5 }, { p: [6, 0, 6] }, 40);
+  T.do.gain({ kind: '빵', n: 1 }, T.read.seat(40, [6, 0.7, 6]), 41);
+  T.do.move(40, 3, { p: [6, 0, 6] }, { hand: [1], i: 0 }, 42);
+  ok.deepEqual(T.read.at(41, 0).p, [6, 0.7, 6]);
+  T.do.gain({ kind: '통', n: 1 }, { in: 3 }, 50);
+  T.do.gain({ kind: '물', n: 2 }, { in: 50 }, 51);
+  T.do.gain({ kind: '통', n: 1 }, { in: 3 }, 52);
+  ok.equal(T.read.of(51).at.in, 50);
+  ok.equal(T.read.in(3).filter((o) => o.kind === '통').length, 2);
+});
+test('이 빠진 자국이 다른 것과는 한 무더기가 되지 않고, 칸을 적은 차례가 달라도 같은 것은 합쳐진다', () => {
+  const T = set();
+  T.do.gain({ kind: '빵', n: 1, marks: { chip: 1 } }, { in: 3 }, 60);
+  T.do.gain({ kind: '빵', n: 1 }, { in: 3 }, 61);
+  T.do.gain({ kind: '빵', n: 1, s: { wet: 0.2, rot: 0.1 } }, { in: 3 }, 62);
+  T.do.gain({ kind: '빵', n: 1, s: { rot: 0.1, wet: 0.2 } }, { in: 3 }, 63);
+  ok.deepEqual(T.read.in(3).filter((o) => o.kind === '빵').map((o) => [o.n, !!o.marks]).sort(), [[1, false], [1, true], [2, false]].sort());
+});
+test('돌려준 모양과 상자를 고쳐도 세계는 그대로다. 눕힌 긴 것도 둘레에 잡힌다', () => {
+  const T = set(),
+    kg = T.read.total();
+  ok.throws(() => (T.read.form(2).kg = 0));
+  T.read.boxes(2, 0)[0].h[0] = 9;
+  ok.equal(T.read.boxes(2, 0)[0].h[0], 0.1);
+  ok.equal(T.read.total(), kg);
+  const p = [20, 0, 20];
+  T.do.gain({ kind: '몸', n: 1 }, { p, q: [0, 0, 0.7071067811865476, 0.7071067811865476] }, 70);
+  ok.ok(T.read.near([18.6, 0, 20], 0.2).some((o) => o.k === 70));
+  p[0] = 77;
+  ok.equal(T.read.at(70, 0).p[0] === 77, false);
 });
 test('상 위의 빵은 상에서 잰 점이다. 상을 들고 걸어도 빵의 값은 그대로이고 함께 간다', () => {
   const T = set();

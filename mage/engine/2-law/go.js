@@ -1,5 +1,5 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
-import { cellOf, STEP } from '../0-kernel/path.js';
+import { cellOf, stepOn } from '../0-kernel/path.js';
 export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up'], submit: ['things.move', 'things.shape'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
@@ -14,30 +14,39 @@ export const make = (read, submit) => {
       load = things.load(who) - things.kg(who);
     return Math.max(0.15, RUN * legs * hurt * pace * Math.max(0.3, 1 - load / (60 * b.strong)) * (b.g.tired > 88 ? 0.75 : 1) * (things.pose(who) === 'crawl' ? 0.25 : 1));
   };
-  // 지날 점들을 발밑으로 따라가 본다. 막힌 칸이나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
+  // 지날 점들 [x, y, z]을 발밑으로 따라가 본다. 디딜 면이 없거나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
   const trace = (p, P) => {
     const m = from.walls(),
       W = [p];
     let c0 = cellOf(m, p[0], p[2]),
-      a = [p[0], p[2]],
-      y = p[1];
+      a = p,
+      y = p[1],
+      /* 막힌 데 안에 있으면 나가는 쪽으로 걷는 것은 막지 않는다 */ free = stepOn(m, null, c0, y) !== null;
     for (const b of P) {
       const x = b[0] - a[0],
-        z = b[1] - a[1],
+        z = b[2] - a[2],
         n = Math.max(1, Math.ceil(Math.sqrt(x * x + z * z) / (m.C * 0.45)));
-      let ok = [a[0], y, a[1]];
+      let ok = [a[0], y, a[2]];
       for (let i = 1; i <= n; i++) {
-        const q = [a[0] + (x * i) / n, a[1] + (z * i) / n],
+        const q = [a[0] + (x * i) / n, a[2] + (z * i) / n],
           c = cellOf(m, q[0], q[1]);
-        if (c < 0 || (c !== c0 && (m.wall[c] || (!m.wall[c0] && Math.abs(m.h[c] - m.h[c0]) > STEP)))) {
+        if (c < 0) {
           W.push(ok);
           return { W, stopped: 1 };
         }
-        if (c !== c0 && Math.abs(m.h[c] - y) > 0.04) {
-          W.push(ok);
-          y = m.h[c];
+        if (c !== c0) {
+          const h = stepOn(m, null, c, y);
+          if (h !== null) free = true;
+          else if (free) {
+            W.push(ok);
+            return { W, stopped: 1 };
+          }
+          if (h !== null && Math.abs(h - y) > 0.04) {
+            W.push(ok);
+            y = h;
+          }
+          c0 = c;
         }
-        c0 = c;
         ok = [q[0], y, q[1]];
       }
       W.push(ok);
@@ -65,7 +74,7 @@ export const make = (read, submit) => {
         y = P[i][1] - P[i - 1][1],
         z = P[i][2] - P[i - 1][2],
         n = Math.sqrt(x * x + y * y + z * z);
-      if (d < n - 1e-6) return P.slice(i).map((q) => [q[0], q[2]]);
+      if (d < n - 1e-6) return P.slice(i);
       d -= n;
     }
     return [];
@@ -95,7 +104,7 @@ export const make = (read, submit) => {
     },
     // 벽과 땅 때문에 a에서 b로 갈 수 있는 몫
     free: (a, b, y) => {
-      const { W } = trace([a[0], y, a[1]], [b]),
+      const { W } = trace([a[0], y, a[1]], [[b[0], y, b[1]]]),
         q = W.at(-1),
         n = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
       return n < 1e-9 ? 1 : Math.min(1, Math.sqrt((q[0] - a[0]) * (q[0] - a[0]) + (q[2] - a[1]) * (q[2] - a[1])) / n);

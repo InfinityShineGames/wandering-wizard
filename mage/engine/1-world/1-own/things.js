@@ -2,8 +2,10 @@
 // 돌려주는 것은 얼려 있고, 바꿀 때마다 새것으로 갈아 끼운다
 import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, NOTURN } from '../../0-kernel/shape.js';
 const CELL = 2,
+  DONE = new WeakSet() /* 이미 속까지 얼린 것. 세계의 값이 아니다 */,
   freeze = (o) => {
-    if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    /* 겉이 얼어 있어도 속을 본다 */ if (o && typeof o === 'object' && !DONE.has(o)) {
+      DONE.add(o);
       for (const k in o) freeze(o[k]);
       Object.freeze(o);
     }
@@ -36,6 +38,8 @@ const along = (w, t) => {
     b = P.at(-1);
   return { p: b, q: w.q ?? (a !== b && (b[0] - a[0] || b[2] - a[2]) ? facing(b[0] - a[0], b[2] - a[2]) : NOTURN) };
 };
+// 적은 차례와 상관없이 같은 것은 같은 글로
+const canon = (v) => (v && typeof v === 'object' ? (Array.isArray(v) ? '[' + v.map(canon).join() + ']' : '{' + Object.keys(v).sort().map((k) => k + ':' + canon(v[k])).join() + '}') : v === undefined ? '' : JSON.stringify(v));
 export const make = ({ known, truth }) => {
   const M = new Map(),
     KEPT = new Map(),
@@ -66,9 +70,11 @@ export const make = ({ known, truth }) => {
       reach: Math.sqrt(Math.max(b.lo[0] * b.lo[0], b.hi[0] * b.hi[0]) + Math.max(b.lo[2] * b.lo[2], b.hi[2] * b.hi[2])),
       wide: Math.max(b.hi[0] - b.lo[0], b.hi[2] - b.lo[2], b.hi[1] - b.lo[1]),
       flows: !!K.flows,
+      bulk: boxes.reduce((s, b) => s + 8000 * b.h[0] * b.h[1] * b.h[2], 0) / (K.per ?? 1),
       holds: K.holds ?? 0,
       parts,
     };
+    freeze(f);
     FORMS.set(key, f);
     return f;
   };
@@ -79,13 +85,20 @@ export const make = ({ known, truth }) => {
       o = heap(n / (truth.mats[K.mat].dens * (K.fill ?? 1)));
     return { boxes: [boxOf(o)], kg: 1, lo: [-o.h[0], 0, -o.h[2]], hi: [o.h[0], 2 * o.h[1], o.h[2]], reach: o.h[0] * 1.4143, wide: 2 * o.h[0], flows: true, holds: 0, parts: [o] };
   };
+  // 돌려 놓은 뒤의 옆으로 가장 먼 데
+  const spanOf = (th, q) => {
+    const f = formOf(th);
+    if (!q || (Math.abs(q[0]) < 1e-9 && Math.abs(q[2]) < 1e-9)) return f.reach;
+    const b = bounds(f.boxes.map((x) => moved(x, [0, 0, 0], q)));
+    return Math.sqrt(Math.max(b.lo[0] * b.lo[0], b.hi[0] * b.hi[0]) + Math.max(b.lo[2] * b.lo[2], b.hi[2] * b.hi[2]));
+  };
   // 무엇에서 잰 자리를 세계의 자리로
   const up = (b, a) => {
     const d = spin(b.q, a.p);
     return { p: [b.p[0] + d[0], b.p[1] + d[1], b.p[2] + d[2]], q: a.q ? mul(b.q, a.q) : b.q };
   };
   const cells = (th, p) => {
-    const r = formOf(th).reach,
+    const r = spanOf(th, POS.get(th.k)?.q),
       L = [];
     for (let i = Math.floor((p[0] - r) / CELL); i <= Math.floor((p[0] + r) / CELL); i++) for (let j = Math.floor((p[2] - r) / CELL); j <= Math.floor((p[2] + r) / CELL); j++) L.push(i * 4096 + j);
     return L;
@@ -141,16 +154,17 @@ export const make = ({ known, truth }) => {
     if (f.wide > 0.3) R.block++;
     if (f.wide > 0.12) {
       R.floor++;
-      LOG.L.push(th.k);
-      if (LOG.L.length > 8192) {
-        LOG.L.splice(0, 4096);
-        LOG.from += 4096;
-      }
+    }
+    LOG.L.push(th.k);
+    if (LOG.L.length > 8192) {
+      LOG.L.splice(0, 4096);
+      LOG.from += 4096;
     }
     /* 그 위에 놓인 것도 함께 옮겨진다 */ for (const k of KEPT.get(th.k) ?? []) if (M.get(k)?.at.on === th.k) bump(M.get(k));
   };
   const put = (th) => {
-    const o = freeze(th);
+    if (M.has(th.k)) throw new Error('이미 있는 번호 ' + th.k);
+    /* 건네받은 자리를 밖에서 고칠 수 없게 베껴 둔다 */ const o = freeze({ ...th, at: Object.isFrozen(th.at) ? th.at : structuredClone(th.at) });
     M.set(o.k, o);
     seat(o);
     bump(o);
@@ -198,23 +212,48 @@ export const make = ({ known, truth }) => {
     }
     drop(o);
   };
-  // 같은 데 있는 같은 것과 합친다. 흐르는 것은 같은 속에 있으면 섞인다. 온전한 것은 모습까지 같아야 한 무더기다
-  const join = (th) => {
+  // 같은 데 있는 같은 것과 합친다. 흐르는 것은 같은 속에 있으면 섞인다. 온전한 것은 모습과 자국까지 같아야 한 무더기다
+  // 무엇이 얹히거나 담기거나 이어져 있으면 합치지 않는다: 그것들이 이 번호를 가리키고 있다
+  const alike = (a, b) => a === b || canon(a) === canon(b);
+  const join = (th, tied) => {
     const h = th.at.in ?? th.at.gut ?? (th.at.hand?.length === 1 ? th.at.hand[0] : undefined);
-    if (h === undefined) return put(th);
+    if (h === undefined || tied?.(th.k) || KEPT.has(th.k)) return put(th), th.k;
     const f = formOf(th);
     for (const k of KEPT.get(h) ?? []) {
       const o = M.get(k);
-      if (o.kind !== th.kind || !same({ ...o.at, i: 0 }, { ...th.at, i: 0 }) || o.shape !== th.shape || (!f.flows && JSON.stringify(o.s) !== JSON.stringify(th.s))) continue;
+      if (o.kind !== th.kind || !same({ ...o.at, i: 0 }, { ...th.at, i: 0 }) || !alike(o.shape, th.shape) || !alike(o.marks, th.marks) || (!f.flows && !alike(o.s, th.s)) || KEPT.has(k) || tied?.(k)) continue;
       const big = o.n >= th.n ? o : th,
         n = o.n + th.n;
       drop(o);
-      return put({ ...big, n, at: o.at, s: blend(o.s, o.n, th.s, th.n) });
+      put({ ...big, n, at: o.at, s: blend(o.s, o.n, th.s, th.n) });
+      return big.k;
     }
     put(th);
+    return th.k;
   };
   /* 담긴 차례가 답에 새지 않게 번호로 늘어놓는다 */ const kept = (k) => [...(KEPT.get(k) ?? [])].sort((a, b) => a - b).map((i) => M.get(i));
+  // h 가 k 이거나 k 에 딸려 있나
+  const inside = (h, k) => {
+    for (let i = h; i !== undefined; i = M.has(i) ? holderOf(M.get(i).at)[0] : undefined) if (i === k) return true;
+    return false;
+  };
+  // 부피(L)
+  const bulk = (k, n) => {
+    const f = formOf(need(k));
+    return f.flows ? (n / truth.mats[known.kinds[M.get(k).kind].mat].dens) * 1000 : n * f.bulk;
+  };
+  const room = (k) => formOf(need(k)).holds - kept(k).reduce((s, o) => (o.at.in === k ? s + bulk(o.k, o.n) : s), 0);
+  const fits = (k, n, h) => bulk(k, n) <= room(h) + 1e-6;
   const read = {
+    // 그 속에 더 들어갈 L · 그만큼이 차지하는 L
+    room,
+    bulk,
+    // 젖은 물을 뺀 무게
+    dry: (k) => {
+      const o = need(k),
+        f = formOf(o);
+      return f.flows ? o.n : o.n * f.kg;
+    },
     of: (k) => M.get(k) ?? null,
     all: () => [...M.values()],
     in: (k) => kept(k).filter((o) => o.at.in === k),
@@ -260,7 +299,7 @@ export const make = ({ known, truth }) => {
       for (const k of S) {
         const o = M.get(k),
           c = (POS.get(k) ?? along(o.at, t)).p,
-          m = r + formOf(o).reach;
+          m = r + spanOf(o, POS.get(k)?.q);
         if ((c[0] - p[0]) * (c[0] - p[0]) + (c[2] - p[2]) * (c[2] - p[2]) <= m * m) L.push(o);
       }
       return L.sort((a, b) => a.k - b.k);
@@ -289,23 +328,19 @@ export const make = ({ known, truth }) => {
     end: () => LOG.from + LOG.L.length,
   };
   const doing = {
-    // nk 는 나뉠 때 새로 붙는 번호. 많은 쪽이 옛 번호를 잇는다. 떠난 자리에 남은 것의 번호를 돌려준다
-    move: (k, n, from, to, nk) => {
+    // nk 는 나뉠 때 새로 붙는 번호. 떠난 자리에 남은 쪽이 옛 번호를 잇는다. 옮겨 간 것의 번호를 돌려준다
+    move: (k, n, from, to, nk, tied) => {
       const o = need(k);
       drop(o);
-      if (n >= o.n - 1e-9) {
-        join({ ...o, at: to });
-        return 0;
-      }
-      const rest = o.n - n,
-        keep = rest >= n;
-      put({ ...o, k: keep ? k : nk, n: rest, s: part(o.s, rest / o.n) });
-      join({ ...o, k: keep ? nk : k, n, at: to, s: part(o.s, n / o.n) });
-      return keep ? k : nk;
+      if (n >= o.n - 1e-9) return join({ ...o, at: to }, tied);
+      const rest = o.n - n;
+      put({ ...o, n: rest, s: part(o.s, rest / o.n) });
+      return join({ ...o, k: nk, n, at: to, s: part(o.s, n / o.n) }, tied);
     },
-    // 상태를 바뀐 만큼 더한다. 0이 된 칸은 지운다
+    // 상태를 바뀐 만큼 더한다. 0이 된 칸은 지운다. 젖거나 말라 달라진 kg을 돌려준다
     turn: (k, d) => {
       const o = need(k),
+        was = kg(k),
         s = { ...o.s };
       for (const j in d) {
         if (j === 'work') {
@@ -320,8 +355,9 @@ export const make = ({ known, truth }) => {
       const f = freeze({ ...o, s });
       M.set(k, f);
       R.place++;
+      return kg(k) - was;
     },
-    gain: (th, to, nk) => join({ k: nk, kind: th.kind, n: th.n, at: to, s: th.s ?? {}, ...(th.shape ? { shape: th.shape } : {}), ...(th.marks ? { marks: th.marks } : {}) }),
+    gain: (th, to, nk, tied) => join({ k: nk, kind: th.kind, n: th.n, at: to, s: th.s ?? {}, ...(th.shape ? { shape: th.shape } : {}), ...(th.marks ? { marks: th.marks } : {}) }, tied),
     lose: (k, n) => {
       const o = need(k);
       if (n >= o.n - 1e-9) return gone(o);
@@ -339,7 +375,8 @@ export const make = ({ known, truth }) => {
     do: doing,
     // 할 수 있나. 같은 것에 걸린 n 은 제출이 미리 더해 온다
     can: {
-      move: (k, n, from) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && same(M.get(k).at, from),
+      // 가는 데가 있고, 제 속이나 제 위가 아니고, 들어갈 만큼인가
+      move: (k, n, from, to) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && same(M.get(k).at, from) && !!to && holderOf(to).every((h) => (M.has(h) || to.twig !== undefined) && !inside(h, k)) && (to.in === undefined || fits(k, n, to.in)),
       turn: (k) => M.has(k),
       gain: (th) => !!known.kinds[th.kind] && th.n > 0,
       lose: (k, n, from) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && (!from || same(M.get(k).at, from)),

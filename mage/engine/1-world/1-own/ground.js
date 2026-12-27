@@ -1,4 +1,5 @@
 // 땅. 처음 높이에서 달라진 만큼과 칸마다의 물. 처음 높이는 자료에 있고 여기에는 달라진 것만 있다
+import { WADE } from '../../0-kernel/grid.js';
 // ground { N 한 줄의 칸, C 한 칸(m), y 칸 가운데의 높이(cm), water 칸마다의 물 깊이(cm), soil 흙의 이름, path 길 지도 }
 export const make = ({ known: { ground: land } }) => {
   const { N, C } = land,
@@ -76,7 +77,7 @@ export const make = ({ known: { ground: land } }) => {
         const was = W[c];
         W[c] = Math.max(0, was + L / (C * C * 1000));
         touched.add(c);
-        if (Math.floor(was / 0.1) !== Math.floor(W[c] / 0.1)) R.wall++;
+        /* 건널 수 있는 깊이를 넘나든 때만 길이 달라진다 */ if (was > WADE !== W[c] > WADE) R.wall++;
       },
     },
     rev: (w) => R[w],

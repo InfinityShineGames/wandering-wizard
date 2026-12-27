@@ -45,13 +45,13 @@ export const make = (C) => {
         /* 길의 끝에 못 닿았다: 선 데 앞이 막힌 것이다 */ if (g.do === 'go' && g.path && !d.cut) {
           const e = g.path.at(-1),
             x = e[0] - d.at[0],
-            z = e[1] - d.at[2],
+            z = e[2] - d.at[2],
             n = Math.sqrt(x * x + z * z);
           if (n > 0.3) {
-            const q = g.path.find((p) => (p[0] - d.at[0]) * (p[0] - d.at[0]) + (p[1] - d.at[2]) * (p[1] - d.at[2]) > 0.04) ?? e,
-              u = [q[0] - d.at[0], q[1] - d.at[2]],
+            const q = g.path.find((p) => (p[0] - d.at[0]) * (p[0] - d.at[0]) + (p[2] - d.at[2]) * (p[2] - d.at[2]) > 0.04) ?? e,
+              u = [q[0] - d.at[0], q[2] - d.at[2]],
               l = Math.sqrt(u[0] * u[0] + u[1] * u[1]) || 1;
-            m.fails.push({ do: 'go', p: [d.at[0] + (u[0] / l) * 0.35, d.at[2] + (u[1] / l) * 0.35], t: v.t });
+            m.fails.push({ do: 'go', p: [d.at[0] + (u[0] / l) * 0.35, d.at[1], d.at[2] + (u[1] / l) * 0.35], t: v.t });
             m.rev++;
           }
         }

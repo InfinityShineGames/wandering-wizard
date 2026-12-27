@@ -1,6 +1,6 @@
 // 자세. 앉고 눕고 선다. 몸도 자리를 차지하므로 남과 겹치면 물러난 데에 하고, 물러난 데에 받칠 것이 없으면 그 자세가 되지 않는다
 import { overlap, boxOf, moved, facing } from '../0-kernel/shape.js';
-export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.seat', 'bodies.of', 'time.now', 'from.floors', 'from.up'], submit: ['things.move', 'things.shape'] };
+export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.seat', 'bodies.of', 'time.now', 'from.floors', 'from.up', 'from.can', 'from.walls'], submit: ['things.move', 'things.shape'] };
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   // 어디에 어떻게 할 셈인가
@@ -27,7 +27,7 @@ export const make = (read, submit) => {
       const p = got[0].p,
         here = m.from,
         s = from.floors(p[0], p[2], who).find((y) => y.y <= p[1] + 0.2 && y.y <= here[1] + 0.8 && !bodies.of(y.k));
-      if (!s || s.y < p[1] - 0.3) return;
+      if (!s || s.y < p[1] - 0.3 || !from.can(who, [p[0], s.y + 0.1, p[2]], { k: s.k })) return;
       const at = [p[0], s.y, p[2]],
         L = m.shape.map((r) => moved(boxOf(r), at, m.q));
       /* 먼저 있던 몸은 물러나지 않는다 */ for (const b of things.near(at, 1, t)) if (b.k !== who && bodies.of(b.k) && !b.at.way) for (const c of things.boxes(b.k, t)) if (L.some((a) => overlap(a, c) > 0.05)) return;

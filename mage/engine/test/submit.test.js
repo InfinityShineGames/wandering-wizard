@@ -7,12 +7,13 @@ import { make as bodies } from '../1-world/1-own/bodies.js';
 import { make as ledger } from '../1-world/1-own/ledger.js';
 import { make as submit } from '../1-world/3-submit/submit.js';
 const D = {
-  known: { kinds: { 끈: { mat: '삼', parts: [{ rod: [[0, 0, 0], [1, 0, 0]], r: 0.01 }] }, 통: { mat: '나무', holds: 10, parts: [{ block: [0, 0.15, 0], h: [0.15, 0.15, 0.15], fill: 0.2 }] }, 물: { mat: '물', flows: 1, parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }] } } },
+  known: { kinds: { 몸: { mat: '물', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] }, 끈: { mat: '삼', parts: [{ rod: [[0, 0, 0], [1, 0, 0]], r: 0.01 }] }, 통: { mat: '나무', holds: 10, parts: [{ block: [0, 0.15, 0], h: [0.15, 0.15, 0.15], fill: 0.2 }] }, 물: { mat: '물', flows: 1, parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }] } } },
   truth: { mats: { 삼: { dens: 800 }, 나무: { dens: 560 }, 물: { dens: 1000 } } },
 };
 const set = (strict = true) => {
   const own = { things: things(D), time: time({ seed: 3, t: 100 }), joins: joins(), bodies: bodies(), ledger: ledger() },
     S = submit(own, { strict });
+  for (const k of [7, 8, 9]) own.things.do.gain({ kind: '몸', n: 1 }, { p: [k * 10, 0, 0] }, k);
   S.submit([['things.gain', { kind: '끈', n: 5 }, { p: [0, 0, 0] }, '처음'], ['things.gain', { kind: '통', n: 1 }, { p: [2, 0, 0] }, '처음'], ['bodies.add', { k: 7, key: 'a' }]]);
   return { own, S, k: (kind) => own.things.read.all().find((o) => o.kind === kind).k };
 };
@@ -51,6 +52,38 @@ test('번호는 만든 쪽마다 따로라, 한 사람이 한 번 더 나눠도 
     return own.things.read.near([5, 0, 5], 0.1)[0].k;
   };
   ok.equal(run(0), run(1));
+});
+test('땅의 물 5L에서 3L씩 두 번은 못 뜬다. 젖는 줄을 곁에 붙여도 까닭 없는 물은 걸린다. 같은 이음은 두 번 못 푼다', () => {
+  const { own, S, k } = set(false);
+  let W = 5;
+  own.ground = { read: { total: () => W }, can: { pour: (c, L) => W + L >= -1e-9 }, do: { pour: (c, L) => (W += L) } };
+  const up = [['ground.pour', 3, -3], ['things.gain', { kind: '물', n: 3 }, { in: k('통') }]];
+  ok.equal(S.submit([...up, ...up]), false);
+  ok.equal(W, 5);
+  ok.equal(S.submit(up), true);
+  const T = set();
+  ok.throws(() => T.S.submit([['things.gain', { kind: '물', n: 3 }, { in: T.k('통') }], ['things.turn', T.k('끈'), { heat: 5 }]]));
+  S.submit([['joins.tie', { a: k('끈'), pa: [0, 0, 0], b: k('통'), pb: [0, 0, 0], by: { fit: 1 }, firm: 1 }]]);
+  const j = own.joins.read.all()[0].i;
+  ok.equal(S.submit([['joins.untie', j], ['joins.untie', j]]), false);
+  /* 이어진 채로 없어질 수 없다 */ ok.equal(S.submit([['things.lose', k('통'), 1, { p: [2, 0, 0] }, '탐']]), false);
+  ok.equal(S.submit([['joins.untie', j], ['things.lose', k('통'), 1, { p: [2, 0, 0] }, '탐']]), true);
+  /* 담긴 물은 있던 데에 남는다 */ ok.equal(own.things.read.all().find((o) => o.kind === '물').at.p[0], 2);
+});
+test('제 속에 넣거나, 없는 사람의 손에 놓거나, 넘치게 담을 수 없다', () => {
+  const { own, S, k } = set(false);
+  own.things.do.gain({ kind: '통', n: 1 }, { in: k('통') }, 55);
+  ok.equal(S.submit([['things.move', k('통'), 1, { p: [2, 0, 0] }, { in: 55 }]]), false);
+  ok.equal(S.submit([['things.move', k('끈'), 1, { p: [0, 0, 0] }, { hand: [999], i: 0 }]]), false);
+  own.things.do.gain({ kind: '물', n: 99 }, { p: [9, 0, 9] }, 56);
+  ok.equal(S.submit([['things.move', 56, 99, { p: [9, 0, 9] }, { in: k('통') }]]), false);
+});
+test('뜨거운 물을 부으면 섞인 물이 데워진다. 옮긴 것은 몇째 줄인지로 가리킨다', () => {
+  const { own, S, k } = set();
+  own.things.do.gain({ kind: '물', n: 5 }, { in: k('통') }, 60);
+  own.things.do.gain({ kind: '물', n: 2 }, { hand: [7], i: 0 }, 61);
+  S.submit([['things.move', 61, 2, { hand: [7], i: 0 }, { in: k('통') }], ['things.turn', { of: 0 }, { heat: 14 }]]);
+  ok.deepEqual(own.things.read.in(k('통')).map((o) => [o.n, o.s.heat]), [[7, 14]]);
 });
 test('한 제출에서 많은 쪽을 옮기고 나머지를 써도, 나머지는 떠난 자리의 것이다', () => {
   const { own, S, k } = set(),
