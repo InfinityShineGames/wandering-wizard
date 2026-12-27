@@ -1,0 +1,288 @@
+// 있는 것 모두의 자리와 모양과 상태. 물건도 물도 벽도 사람의 몸도 여기 한 곳에만 있다
+// 돌려주는 것은 얼려 있고, 바꿀 때마다 새것으로 갈아 끼운다
+import { boxOf, moved, bounds, volumeOf, spin, facing, NOTURN } from '../../0-kernel/shape.js';
+const CELL = 2,
+  freeze = (o) => {
+    if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+      for (const k in o) freeze(o[k]);
+      Object.freeze(o);
+    }
+    return o;
+  },
+  HOLD = ['back', 'worn', 'in', 'gut', 'hung', 'twig'];
+// 자리가 누구나 무엇에 딸렸나. 놓였거나 가는 중이면 없다
+export const holderOf = (at) => (at.hand ? at.hand : HOLD.filter((h) => at[h] !== undefined).map((h) => at[h]));
+const same = (a, b) => {
+  const ka = Object.keys(a),
+    kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => (typeof a[k] === 'object' ? JSON.stringify(a[k]) === JSON.stringify(b[k]) : a[k] === b[k]));
+};
+// 가는 중인 것이 t 초에 어디 있나. 지날 점들을 v m/s 로 간다. fall 이면 빠르기가 붙는다
+const along = (w, t) => {
+  let d = Math.max(0, t - w.from) * w.v;
+  const P = w.way;
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1],
+      b = P[i],
+      x = b[0] - a[0],
+      y = b[1] - a[1],
+      z = b[2] - a[2],
+      n = Math.sqrt(x * x + y * y + z * z);
+    if (d < n) return { p: [a[0] + (x * d) / n, a[1] + (y * d) / n, a[2] + (z * d) / n], q: w.q ?? (x || z ? facing(x, z) : NOTURN) };
+    d -= n;
+  }
+  const a = P.at(-2) ?? P[0],
+    b = P.at(-1);
+  return { p: b, q: w.q ?? (a !== b && (b[0] - a[0] || b[2] - a[2]) ? facing(b[0] - a[0], b[2] - a[2]) : NOTURN) };
+};
+export const make = ({ known, truth }) => {
+  const M = new Map(),
+    KEPT = new Map(),
+    GRID = new Map(),
+    ways = new Set(),
+    R = { block: 0, floor: 0, place: 0 },
+    FORMS = new Map();
+  // 생김새 하나의 상자들과 마른 무게와 크기
+  const formOf = (th) => {
+    const key = th.shape ?? th.kind;
+    let f = FORMS.get(key);
+    if (f) return f;
+    const K = known.kinds[th.kind];
+    if (!K) throw new Error('모르는 생김새 ' + th.kind);
+    const parts = th.shape ?? K.parts,
+      boxes = parts.map(boxOf),
+      b = bounds(boxes);
+    let kg = 0;
+    for (const o of parts) kg += volumeOf(o) * truth.mats[o.mat ?? K.mat].rho;
+    f = {
+      boxes,
+      kg,
+      lo: b.lo,
+      hi: b.hi,
+      reach: Math.sqrt(Math.max(b.lo[0] * b.lo[0], b.hi[0] * b.hi[0]) + Math.max(b.lo[2] * b.lo[2], b.hi[2] * b.hi[2])),
+      wide: Math.max(b.hi[0] - b.lo[0], b.hi[2] - b.lo[2], b.hi[1] - b.lo[1]),
+      flows: !!K.flows,
+      holds: K.holds ?? 0,
+      parts,
+    };
+    FORMS.set(key, f);
+    return f;
+  };
+  const cells = (th) => {
+    const p = th.at.p,
+      r = formOf(th).reach,
+      L = [];
+    for (let i = Math.floor((p[0] - r) / CELL); i <= Math.floor((p[0] + r) / CELL); i++) for (let j = Math.floor((p[2] - r) / CELL); j <= Math.floor((p[2] + r) / CELL); j++) L.push(i * 4096 + j);
+    return L;
+  };
+  const seat = (th) => {
+    if (th.at.p && th.at.hung === undefined && th.at.twig === undefined)
+      for (const c of cells(th)) {
+        if (GRID.has(c)) GRID.get(c).add(th.k);
+        else GRID.set(c, new Set([th.k]));
+      }
+    else if (th.at.way) ways.add(th.k);
+    for (const h of holderOf(th.at)) {
+      if (KEPT.has(h)) KEPT.get(h).add(th.k);
+      else KEPT.set(h, new Set([th.k]));
+    }
+  };
+  const lift = (th) => {
+    if (th.at.p && th.at.hung === undefined && th.at.twig === undefined) for (const c of cells(th)) GRID.get(c)?.delete(th.k);
+    ways.delete(th.k);
+    for (const h of holderOf(th.at)) {
+      KEPT.get(h)?.delete(th.k);
+      if (!KEPT.get(h)?.size) KEPT.delete(h);
+    }
+  };
+  // 뜻마다 바뀐 횟수. 작은 것은 길도 눈길도 막지 않는다
+  const bump = (th) => {
+    R.place++;
+    if (!th.at.p) return;
+    const f = formOf(th);
+    if (f.flows) return;
+    if (f.wide > 0.3) R.block++;
+    if (f.wide > 0.12) R.floor++;
+  };
+  const put = (th) => {
+    const o = freeze(th);
+    M.set(o.k, o);
+    seat(o);
+    bump(o);
+  };
+  const drop = (o) => {
+    lift(o);
+    bump(o);
+    M.delete(o.k);
+  };
+  const need = (k) => {
+    const o = M.get(k);
+    if (!o) throw new Error('없는 번호 ' + k);
+    return o;
+  };
+  const wetKg = (o, dry) => (o.s.wet ? dry * o.s.wet * (truth.mats[known.kinds[o.kind].mat].sip ?? 0) : 0);
+  const kg = (k) => {
+    const o = need(k),
+      f = formOf(o),
+      dry = f.flows ? o.n : o.n * f.kg;
+    return dry + wetKg(o, dry);
+  };
+  // 무게로 평균한 상태. 받은 일은 갈래마다 따로다
+  const blend = (a, na, b, nb) => {
+    const s = {},
+      n = na + nb;
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      if (k === 'work') {
+        const w = {};
+        for (const j of new Set([...Object.keys(a.work ?? {}), ...Object.keys(b.work ?? {})])) w[j] = (a.work?.[j] ?? 0) + (b.work?.[j] ?? 0);
+        s.work = w;
+      } else if (k === 'born') s.born = na >= nb ? a.born : b.born;
+      else s[k] = ((a[k] ?? 0) * na + (b[k] ?? 0) * nb) / n;
+    }
+    return s;
+  };
+  const part = (s, m) => (s.work ? { ...s, work: Object.fromEntries(Object.entries(s.work).map(([j, v]) => [j, v * m])) } : s);
+  // 같은 데 있는 같은 것과 합친다. 흐르는 것은 같은 속에 있으면 섞인다. 온전한 것은 모습까지 같아야 한 무더기다
+  const join = (th) => {
+    const h = th.at.in ?? th.at.gut;
+    if (h === undefined) return put(th);
+    const f = formOf(th);
+    for (const k of KEPT.get(h) ?? []) {
+      const o = M.get(k);
+      if (o.kind !== th.kind || !same(o.at, th.at) || o.shape !== th.shape || (!f.flows && JSON.stringify(o.s) !== JSON.stringify(th.s))) continue;
+      const big = o.n >= th.n ? o : th,
+        n = o.n + th.n;
+      drop(o);
+      return put({ ...big, n, at: o.at, s: blend(o.s, o.n, th.s, th.n) });
+    }
+    put(th);
+  };
+  /* 담긴 차례가 답에 새지 않게 번호로 늘어놓는다 */ const kept = (k) => [...(KEPT.get(k) ?? [])].sort((a, b) => a - b).map((i) => M.get(i));
+  const read = {
+    of: (k) => M.get(k) ?? null,
+    all: () => [...M.values()],
+    in: (k) => kept(k).filter((o) => o.at.in === k),
+    gut: (k) => kept(k).filter((o) => o.at.gut === k),
+    held: (k) => kept(k).filter((o) => o.at.hand?.includes(k)).sort((a, b) => (a.at.i ?? 0) - (b.at.i ?? 0) || a.k - b.k),
+    worn: (k) => kept(k).filter((o) => o.at.worn === k),
+    back: (k) => kept(k).filter((o) => o.at.back === k),
+    // 딸린 것까지 모두: 손 · 등 · 속 · 걸린 것
+    kept,
+    // t 초에 어디 있나. 손과 속에 있으면 그것을 지닌 데
+    at: (k, t) => {
+      const o = need(k),
+        a = o.at;
+      if (a.p) return { p: a.p, q: a.q ?? NOTURN };
+      if (a.way) return along(a, t);
+      const h = holderOf(a)[0],
+        w = read.at(h, t),
+        f = formOf(need(h)),
+        up = a.hand ? [0, f.hi[1] * 0.55, 0.3] : a.back !== undefined ? [0, f.hi[1] * 0.6, -0.2] : [0, (f.lo[1] + f.hi[1]) / 2, 0],
+        s = spin(w.q, up);
+      return { p: [w.p[0] + s[0], w.p[1] + s[1], w.p[2] + s[2]], q: w.q };
+    },
+    // 점 둘레 r 안에 걸친 것. 놓인 것과 가는 중인 것. 손과 속에 든 것은 빼고
+    near: (p, r, t = 0) => {
+      const S = new Set(),
+        L = [];
+      for (let i = Math.floor((p[0] - r) / CELL); i <= Math.floor((p[0] + r) / CELL); i++) for (let j = Math.floor((p[2] - r) / CELL); j <= Math.floor((p[2] + r) / CELL); j++) for (const k of GRID.get(i * 4096 + j) ?? []) S.add(k);
+      for (const k of ways) S.add(k);
+      for (const k of S) {
+        const o = M.get(k),
+          c = o.at.p ?? along(o.at, t).p,
+          m = r + formOf(o).reach;
+        if ((c[0] - p[0]) * (c[0] - p[0]) + (c[2] - p[2]) * (c[2] - p[2]) <= m * m) L.push(o);
+      }
+      return L.sort((a, b) => a.k - b.k);
+    },
+    boxes: (k, t) => {
+      const w = read.at(k, t);
+      return formOf(need(k)).boxes.map((b) => moved(b, w.p, w.q));
+    },
+    form: (k) => formOf(need(k)),
+    formOf: (kind) => formOf({ kind }),
+    kg,
+    // 속에 든 것과 지닌 것까지
+    load: (k) => {
+      let n = kg(k);
+      for (const i of KEPT.get(k) ?? []) n += read.load(i) / (M.get(i).at.hand?.length || 1);
+      return n;
+    },
+    total: () => {
+      let n = 0;
+      for (const k of M.keys()) n += kg(k);
+      return n;
+    },
+    ways: () => [...ways],
+  };
+  const doing = {
+    // nk 는 나뉠 때 새로 붙는 번호. 많은 쪽이 옛 번호를 잇는다. 떠난 자리에 남은 것의 번호를 돌려준다
+    move: (k, n, from, to, nk) => {
+      const o = need(k);
+      drop(o);
+      if (n >= o.n - 1e-9) {
+        join({ ...o, at: to });
+        return 0;
+      }
+      const rest = o.n - n,
+        keep = rest >= n;
+      put({ ...o, k: keep ? k : nk, n: rest, s: part(o.s, rest / o.n) });
+      join({ ...o, k: keep ? nk : k, n, at: to, s: part(o.s, n / o.n) });
+      return keep ? k : nk;
+    },
+    // 상태를 바뀐 만큼 더한다. 0이 된 칸은 지운다
+    turn: (k, d) => {
+      const o = need(k),
+        s = { ...o.s };
+      for (const j in d) {
+        if (j === 'work') {
+          s.work = { ...s.work };
+          for (const w in d.work) s.work[w] = (s.work[w] ?? 0) + d.work[w];
+          continue;
+        }
+        const v = (s[j] ?? 0) + d[j];
+        if (Math.abs(v) < 1e-9) delete s[j];
+        else s[j] = v;
+      }
+      const f = freeze({ ...o, s });
+      M.set(k, f);
+      R.place++;
+    },
+    gain: (th, to, nk) => join({ k: nk, kind: th.kind, n: th.n, at: to, s: th.s ?? {}, ...(th.shape ? { shape: th.shape } : {}), ...(th.marks ? { marks: th.marks } : {}) }),
+    lose: (k, n) => {
+      const o = need(k);
+      drop(o);
+      if (n < o.n - 1e-9) put({ ...o, n: o.n - n, s: part(o.s, (o.n - n) / o.n) });
+    },
+    shape: (k, shape, marks) => {
+      const o = need(k);
+      drop(o);
+      put({ ...o, ...(shape ? { shape } : {}), ...(marks ? { marks: { ...o.marks, ...marks } } : {}) });
+    },
+  };
+  return {
+    read,
+    do: doing,
+    // 할 수 있나. 같은 것에 걸린 n 은 제출이 미리 더해 온다
+    can: {
+      move: (k, n, from) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && same(M.get(k).at, from),
+      turn: (k) => M.has(k),
+      gain: (th) => !!known.kinds[th.kind] && th.n > 0,
+      lose: (k, n, from) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && (!from || same(M.get(k).at, from)),
+      shape: (k) => M.has(k),
+    },
+    rev: (w) => R[w],
+    save: () => [...M.values()],
+    load: (L) => {
+      for (const m of [M, KEPT, GRID, ways, FORMS]) m.clear();
+      for (const o of L) {
+        const f = freeze(structuredClone(o));
+        M.set(f.k, f);
+      }
+      for (const o of M.values()) seat(o);
+      R.block++;
+      R.floor++;
+      R.place++;
+    },
+  };
+};

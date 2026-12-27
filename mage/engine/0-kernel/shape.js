@@ -1,0 +1,104 @@
+// 모양. 막대 · 판 · 덩이를 네모난 상자로 풀고, 놓인 데로 옮기고, 부피와 크기와 윗면을 센다. 무엇의 모양인지 모른다
+const sqrt = Math.sqrt,
+  abs = Math.abs;
+export const NOTURN = Object.freeze([0, 0, 0, 1]);
+export const mul = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+export const spin = (q, v) => {
+  const [x, y, z, w] = q,
+    a = 2 * (y * v[2] - z * v[1]),
+    b = 2 * (z * v[0] - x * v[2]),
+    c = 2 * (x * v[1] - y * v[0]);
+  return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a];
+};
+// 위에서 보아 (dx, dz) 쪽을 보게 도는 방향. 각도를 거치지 않는다(기기마다 답이 다를 수 있어서)
+export const facing = (dx, dz) => {
+  const n = sqrt(dx * dx + dz * dz);
+  if (n < 1e-9) return [...NOTURN];
+  const c = dz / n,
+    w = sqrt((1 + c) / 2);
+  return w < 1e-6 ? [0, 1, 0, 0] : [0, dx / n / (2 * w), 0, w];
+};
+const unit = (v) => {
+  const n = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;
+  return [v[0] / n, v[1] / n, v[2] / n];
+};
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const box = (c, h, u, v, w) => ({ c, h, u, v, w, e: [0, 1, 2].map((i) => abs(u[i]) * h[0] + abs(v[i]) * h[1] + abs(w[i]) * h[2]) });
+// 조각 하나를 상자로. 막대는 굵기만 한 네모로 본다
+export const boxOf = (o) => {
+  if (o.rod) {
+    const [a, b] = o.rod,
+      d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+      v = unit(d),
+      u = unit(cross(v, abs(v[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+    return box([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], [o.r, sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / 2, o.r], u, v, cross(u, v));
+  }
+  if (o.plate) return box(o.plate, [o.a, o.b, o.th], o.u, o.v, unit(cross(o.u, o.v)));
+  const q = o.q ?? NOTURN;
+  return box(o.block, o.h, spin(q, [1, 0, 0]), spin(q, [0, 1, 0]), spin(q, [0, 0, 1]));
+};
+// 놓인 데로 옮긴다
+export const moved = (b, p, q = NOTURN) => {
+  const c = spin(q, b.c);
+  return box([c[0] + p[0], c[1] + p[1], c[2] + p[2]], b.h, spin(q, b.u), spin(q, b.v), spin(q, b.w));
+};
+export const volumeOf = (o) => (o.rod ? 3.14159265 * o.r * o.r * 2 * boxOf(o).h[1] : o.plate ? 8 * o.a * o.b * o.th : 8 * o.h[0] * o.h[1] * o.h[2]) * (o.fill ?? 1);
+// 상자들을 다 싸는 크기 { lo, hi }
+export const bounds = (L) => {
+  const lo = [1e9, 1e9, 1e9],
+    hi = [-1e9, -1e9, -1e9];
+  for (const b of L)
+    for (let i = 0; i < 3; i++) {
+      lo[i] = Math.min(lo[i], b.c[i] - b.e[i]);
+      hi[i] = Math.max(hi[i], b.c[i] + b.e[i]);
+    }
+  return { lo, hi };
+};
+// 이 점 (x, z)에서 이 상자의 윗면 높이. 지나지 않으면 null
+export const topAt = (b, x, z) => {
+  if (abs(x - b.c[0]) > b.e[0] || abs(z - b.c[2]) > b.e[2]) return null;
+  const o = [x - b.c[0], 0, z - b.c[2]];
+  let t0 = -1e9,
+    t1 = 1e9;
+  for (const [ax, h] of [
+    [b.u, b.h[0]],
+    [b.v, b.h[1]],
+    [b.w, b.h[2]],
+  ]) {
+    const p = o[0] * ax[0] + o[2] * ax[2],
+      r = ax[1];
+    if (abs(r) < 1e-9) {
+      if (abs(p) > h) return null;
+      continue;
+    }
+    const m = (-h - p) / r,
+      n = (h - p) / r;
+    t0 = Math.max(t0, Math.min(m, n));
+    t1 = Math.min(t1, Math.max(m, n));
+    if (t0 > t1) return null;
+  }
+  return b.c[1] + t1;
+};
+// 두 상자가 가장 덜 겹친 축에서 겹친 깊이. 0보다 작으면 그만큼 떨어져 있다
+export const overlap = (a, b) => {
+  const d = [b.c[0] - a.c[0], b.c[1] - a.c[1], b.c[2] - a.c[2]],
+    A = [a.u, a.v, a.w],
+    B = [b.u, b.v, b.w],
+    L = [...A, ...B];
+  for (const p of A)
+    for (const q of B) {
+      const c = cross(p, q);
+      if (c[0] * c[0] + c[1] * c[1] + c[2] * c[2] > 1e-6) L.push(unit(c));
+    }
+  let m = 1e9;
+  for (const n of L) {
+    const on = (o, X) => abs(X[0][0] * n[0] + X[0][1] * n[1] + X[0][2] * n[2]) * o.h[0] + abs(X[1][0] * n[0] + X[1][1] * n[1] + X[1][2] * n[2]) * o.h[1] + abs(X[2][0] * n[0] + X[2][1] * n[1] + X[2][2] * n[2]) * o.h[2];
+    m = Math.min(m, on(a, A) + on(b, B) - abs(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]));
+  }
+  return m;
+};

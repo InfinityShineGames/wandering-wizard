@@ -1,0 +1,82 @@
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { make } from '../1-world/1-own/things.js';
+const D = {
+  known: {
+    kinds: {
+      몸: { mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.2, fill: 0.3 }] },
+      상: { mat: '나무', parts: [{ block: [0, 0.35, 0], h: [0.5, 0.35, 0.3] }] },
+      빵: { mat: '날것', parts: [{ block: [0, 0.05, 0], h: [0.1, 0.05, 0.1] }] },
+      통: { mat: '나무', holds: 10, parts: [{ block: [0, 0.15, 0], h: [0.15, 0.15, 0.15], fill: 0.2 }] },
+      물: { mat: '물', flows: 1, parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }] },
+    },
+  },
+  truth: { mats: { 살: { rho: 1000 }, 나무: { rho: 560, sip: 0.5 }, 날것: { rho: 600, sip: 1 }, 물: { rho: 1000 } } },
+};
+const set = () => {
+  const T = make(D);
+  T.do.gain({ kind: '몸', n: 1 }, { p: [0, 0, 0] }, 1);
+  T.do.gain({ kind: '빵', n: 5, s: { work: { 치댐: 100 } } }, { p: [1, 0.7, 0] }, 2);
+  T.do.gain({ kind: '통', n: 1 }, { p: [3, 0, 0] }, 3);
+  T.do.gain({ kind: '물', n: 6 }, { in: 3 }, 4);
+  return T;
+};
+test('나누면 많은 쪽이 번호를 잇고, 무게와 받은 일이 그대로다', () => {
+  const T = set(),
+    kg = T.read.total();
+  T.do.move(2, 2, { p: [1, 0.7, 0] }, { hand: [1], i: 0 }, 9);
+  ok.equal(T.read.of(2).n, 3);
+  ok.equal(T.read.of(9).n, 2);
+  ok.deepEqual([T.read.of(2).s.work.치댐, T.read.of(9).s.work.치댐], [60, 40]);
+  ok.ok(Math.abs(T.read.total() - kg) < 1e-9);
+  ok.deepEqual(T.read.held(1).map((o) => o.k), [9]);
+});
+test('그릇을 들면 담긴 물이 함께 가고, 흐르는 것은 섞인다', () => {
+  const T = set();
+  T.do.move(3, 1, { p: [3, 0, 0] }, { hand: [1], i: 0 }, 8);
+  ok.equal(T.read.in(3)[0].n, 6);
+  ok.ok(Math.abs(T.read.at(4, 0).p[0]) < 0.5);
+  ok.ok(T.read.load(1) > T.read.kg(1) + 6);
+  T.do.gain({ kind: '물', n: 2, s: { heat: 60 } }, { in: 3 }, 7);
+  ok.equal(T.read.in(3).length, 1);
+  ok.equal(T.read.in(3)[0].n, 8);
+  ok.equal(T.read.in(3)[0].s.heat, 15);
+});
+test('떠나는 자리가 다르면 못 옮긴다. 돌려준 것은 고칠 수 없다', () => {
+  const T = set();
+  ok.equal(T.can.move(2, 1, { p: [1, 0.7, 0] }), true);
+  ok.equal(T.can.move(2, 1, { p: [1, 0.8, 0] }), false);
+  ok.equal(T.can.move(2, 6, { p: [1, 0.7, 0] }), false);
+  ok.throws(() => (T.read.of(2).n = 99));
+  ok.throws(() => (T.read.of(2).at.p[0] = 99));
+});
+test('가는 중인 몸이 어느 초에 어디 있는지, 둘레에 무엇이 있는지', () => {
+  const T = set();
+  T.do.move(1, 1, { p: [0, 0, 0] }, { way: [[0, 0, 0], [4, 0, 0], [4, 0, 4]], from: 10, v: 1 }, 0);
+  ok.deepEqual(T.read.at(1, 12).p, [2, 0, 0]);
+  ok.deepEqual(T.read.at(1, 16).p, [4, 0, 2]);
+  ok.deepEqual(T.read.at(1, 99).p, [4, 0, 4]);
+  ok.ok(T.read.near([2, 0, 0], 0.3, 12).some((o) => o.k === 1));
+  ok.ok(!T.read.near([2, 0, 0], 0.3, 16).some((o) => o.k === 1));
+});
+test('긴 것은 끝이 걸쳐도 둘레에 든다. 적었다 읽으면 똑같다', () => {
+  const T = set();
+  T.do.gain({ kind: '빵', n: 1, shape: [{ rod: [[-3, 0.1, 0], [3, 0.1, 0]], r: 0.1, mat: '나무' }] }, { p: [10, 0, 0] }, 20);
+  ok.ok(T.read.near([7.2, 0, 0], 0.3).some((o) => o.k === 20));
+  const U = make(D);
+  U.load(JSON.parse(JSON.stringify(T.save())));
+  ok.deepEqual(U.save(), T.save());
+  ok.deepEqual(U.read.near([1, 0, 0], 2).map((o) => o.k), T.read.near([1, 0, 0], 2).map((o) => o.k));
+  ok.equal(U.read.total(), T.read.total());
+});
+test('작은 것이 움직이면 길과 눈길의 판은 그대로고, 큰 것이 움직이면 오른다', () => {
+  const T = set(),
+    r = () => [T.rev('block'), T.rev('place')],
+    a = r();
+  T.do.move(2, 1, { p: [1, 0.7, 0] }, { hand: [1], i: 0 }, 9);
+  const b = r();
+  ok.equal(b[0], a[0]);
+  ok.ok(b[1] > a[1]);
+  T.do.gain({ kind: '상', n: 1 }, { p: [5, 0, 5] }, 30);
+  ok.ok(T.rev('block') > b[0]);
+});
