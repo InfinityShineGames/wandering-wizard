@@ -35,7 +35,7 @@ export const Push = {
   heft(q) {
     const o = q.bear ? this.p[typeof q.bear === 'object' ? q.bear.id : q.bear] : null,
       T = q.tote;
-    return 22 * tall(q) * tall(q) + M.kg(q.hand) + (o ? 22 * tall(o) * tall(o) : 0) + (T?.x ? X[T.x].w / 2 : 0);
+    return 22 * tall(q) * tall(q) + M.kg(q.hand, 1) + (o ? 22 * tall(o) * tall(o) : 0) + (T?.x ? X[T.x].w / 2 : 0);
   },
   // 지금 부는 바람. 한 시간에 한 번 세게 몰아친다
   gustNow() {

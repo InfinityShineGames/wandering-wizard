@@ -6,6 +6,7 @@ import { SCENES, GROUPS } from './scenes.js';
 import { PEOPLE, SPOTS, HOMES, PARTY, LAND, SAY } from './land.js';
 import { sentence, plain, J, place } from './voice.js';
 import { labelOf, doingOf, steps, meaningOf, thought } from './labels.js';
+import { hugs, hits, rings, toWhom } from './names.js';
 import { word, seenAs, itemAs, placeAs, looksOf } from './voice.js';
 import { face, named } from './known.js';
 import { annotate } from './coin.js';
@@ -198,7 +199,7 @@ export class Sky {
         l = H.at(-1);
       if (H.length > 8 || (l && e.t - l[0] < D)) continue;
       if (s.test(this.full, i, PEOPLE) && (STRICT[s.key]?.(e) ?? true))
-        H.push([e.t, whoOf(e), !whoOf(e) ? e.to : typeof e.to === 'number' ? e.to : /^[pm]\d/.test(e.to ?? '') ? +e.to.slice(1) : 0]);
+        H.push([e.t, whoOf(e), !whoOf(e) ? e.to : toWhom(e)]);
     }
   }
   show(e) {
@@ -217,12 +218,11 @@ export class Sky {
         }
       }
       if (this.speed <= 20) this.bubble(e);
-    } else if (e.a === '닿음') {
-      if (SPOTS[e.to]?.use?.부름) {
-        this.view.ring = 5;
-        if (v) v.ring = 3;
-      } else if (v && e.how === 1) v.hug = 2;
-      else if (v && e.how >= 3) v.hit = 0.5;
+    } else if (v && hugs(e)) v.hug = 2;
+    else if (v && hits(e)) v.hit = 0.5;
+    else if (rings(e)) {
+      if (this.W.roped(e.on)?.to.hung) this.view.ring = 5 * e.size;
+      if (v) v.ring = 3;
     }
     if (this.speed <= 20) {
       let k = null;
@@ -977,11 +977,11 @@ export class Sky {
       tie = [...new Set([...R.slice(0, 3), ...R.slice(-3).filter((r) => r[1] < 12 || r[2] > 20)])];
     return [
       `${P.name} ${P.age}세`,
-      `${hot ? `<p class="lead">사람들이 보기에는 ${hot}입니다. 직업을 정해 준 것이 아니라, 솜씨가 있고 자주 해서 붙은 이름입니다.</p>` : ''}<h3>지금 몸과 마음</h3><div class="bars">${G6.map((k) => `<span>${k}<i class="${p.g[k] > 70 ? 'hot' : ''}"><b style="width:${p.g[k]}%"></b></i></span>`).join('')}</div>${mv.length ? `<h3>마지막으로 따져 본 것</h3><ol class="why">${mv.map((k, i) => `<li class="${i ? '' : 'first'}"><b>${esc(step(k) || '쉬기')}</b><small>${k.why === '쉼' ? '할 일이 없음' : k.why}${k.whom ? ` · ${esc(seenAs(p, k.whom))}` : ''}</small><i><b style="width:${Math.max(3, (k.v / mx) * 100)}%"></b></i></li>`).join('')}</ol>` : ''}<h3>기억하는 일</h3>${
+      `${hot ? `<p class="lead">사람들이 보기에는 ${hot}입니다. 직업을 정해 준 것이 아니라, 솜씨가 있고 자주 해서 붙은 이름입니다.</p>` : ''}<h3>지금 몸과 마음</h3><div class="bars">${G6.map((k) => `<span>${k}<i class="${p.g[k] > 70 ? 'hot' : ''}"><b style="width:${p.g[k]}%"></b></i></span>`).join('')}</div>${mv.length ? `<h3>마지막으로 따져 본 것</h3><ol class="why">${mv.map((k, i) => `<li class="${i ? '' : 'first'}"><b>${esc(step(k) || '쉬기')}</b><small>${k.why === '숨 돌림' ? '할 일이 없음' : k.why}${k.whom ? ` · ${esc(seenAs(p, k.whom))}` : ''}</small><i><b style="width:${Math.max(3, (k.v / mx) * 100)}%"></b></i></li>`).join('')}</ol>` : ''}<h3>기억하는 일</h3>${
         ev.length
           ? `<ul class="mem">${ev
               .map((v) => {
-                const who = v.e.w === ear || v.e.to === ear || v.e.to === 'p' + ear ? (ear === 1 ? 3 : p.id === 1 ? 4 : 1) : ear,
+                const who = v.e.w === ear || v.e.to === ear || toWhom(v.e) === ear ? (ear === 1 ? 3 : p.id === 1 ? 4 : 1) : ear,
                   s = sentence(annotate(p, { a: '말', w: p.id, to: who === p.id ? 9 : who, tone: '알림', c: v.e, src: v.src, t: W.t })),
                   no = !W.real(v.e);
                 return `<li><b>${esc(s)}</b><small>${v.src ? `${esc(seenAs(p, v.src))}에게 들음${v.hop ? ` · ${v.hop + 1}사람을 거침` : ''}` : v.e.w === p.id ? '제가 한 일' : '직접 봄'}${no ? ' · <em>사실과 다름</em>' : ''}</small></li>`;

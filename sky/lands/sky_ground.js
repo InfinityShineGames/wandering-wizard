@@ -109,8 +109,11 @@ export const RACK = {
       u = (i - 1.5) * 0.24;
     return [x + c * u, 0.95, z + s * u];
   },
-  HOOK = [7.02, 1.0, -5.12],
-  ROPE = [SPOTS['s:종'].x, 1.25, SPOTS['s:종'].z + 0.62]; // HOOK 풀무 화로 옆 망치 거는 못
+  HOOK = [7.02, 1.0, -5.12]; // 풀무 화로 옆 망치 거는 못
+// 매어 둔 줄. end 손이 닿는 끝, to 다른 끝에 매인 것(p 어디에, hung 매달려 있나). 얼마나 무겁고 얼마나 울리는지는 그 물건의 성질이다(made_of.js)
+export const ROPES = [
+  { k: '종 줄', ref: 's:종', end: [SPOTS['s:종'].x, 1.25, SPOTS['s:종'].z + 0.62], to: { name: '종', p: [SPOTS['s:종'].x, 3.42, SPOTS['s:종'].z], hung: 1 } },
+];
 export const LOGS = [
   [-21.9, 13.2],
   [-23.5, 14.7],

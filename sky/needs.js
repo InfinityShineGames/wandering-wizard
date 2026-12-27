@@ -7,10 +7,10 @@ import { hearth } from './matter.js';
 import { alike, holdsOf, RODS } from './stuff.js';
 import { tall } from './hurt.js';
 import { barred } from './span.js';
+import { HOW, grab, don, shoulder, loose, swallow, sit } from './limbs.js';
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v),
   P_ = (q) => 'p' + q,
-  go = (to, o) => ({ a: '이동', to, ...o }),
-  mv = (x, n, from, to, o) => ({ a: '옮김', x, n, from, to, ...o });
+  go = (to, o) => ({ a: '이동', to, ...o });
 // 자라는 만큼 할 수 있는 것이 는다. a 살이면 다 하고, 어릴수록 덜 나선다
 export const ripe = (me, a) => cl((me.age - a + 6) / 6, 0, 1);
 // 몸의 괴로움: 지금 값과, 그것을 덜어 준 기억이 적힌 칸
@@ -30,8 +30,7 @@ const warmAt = (me, c, ref) => {
 };
 // 불을 지피는 길: 때는 것을 하나 가져다 놓고 불을 붙인다
 function kindling(me, c, ref) {
-  const id = P_(me.id),
-    home = me.home;
+  const home = me.home;
   let x = null,
     from = null;
   for (const [y] of alike(FUEL)) {
@@ -50,9 +49,9 @@ function kindling(me, c, ref) {
   const b = { ref },
     s = [];
   if (me.at !== from) s.push(go(from));
-  s.push(mv(x, 1, from, id));
+  s.push(grab(x, 1, from));
   if (ref !== from) s.push(go(ref));
-  s.push(mv(x, 1, id, ref, { b }), { a: '손쓰기', by: LIGHT, p: LIGHT, b });
+  s.push(loose(x, 1, ref, { b }), { a: '손쓰기', by: LIGHT, p: LIGHT, b });
   return { s, m: (me.at === from ? 0 : c.dist(from)) + (ref === from ? 0 : c.span(from, ref)) + 6 };
 }
 // 입어 본 적 없는 옷도 입어 본 것과 닮은 만큼 따뜻하리라 여긴다
@@ -63,8 +62,7 @@ const E2 = (me, S, x, worn) => {
 };
 // ---- 제 괴로움
 export function relief(me, c, add) {
-  const id = P_(me.id),
-    home = me.home,
+  const home = me.home,
     cost = (m) => M.costOf(me, m, c),
     D = (r) => (me.at === r ? 0 : c.dist(r)),
     to = (r) => (me.at === r ? [] : [go(r)]);
@@ -77,7 +75,7 @@ export function relief(me, c, add) {
       const k = me.mem.tried[x][F] ?? 0;
       if (k <= 0 || me.mem.tried[x].ill > 10) continue;
       for (const w of M.reach(me, x, 1, c))
-        add(S, gain(v, k) * w.p + (S === '앓음' ? 14 : 0) - cost(w.m) - w.sh, [...w.s, mv(x, 1, id, 'm' + me.id)], { x, sly: w.sly, ask: w.ask });
+        add(S, gain(v, k) * w.p + (S === '앓음' ? 14 : 0) - cost(w.m) - w.sh, [...w.s, swallow(x, 1)], { x, sly: w.sly, ask: w.ask });
     }
     const worn = Object.keys(E).filter((h) => h[0] === 'w');
     if (worn.length) for (const x of M.GARB) if (!E['w:' + x]) E2(me, S, x, worn);
@@ -86,15 +84,15 @@ export function relief(me, c, add) {
         x = how.slice(how[0] === '@' ? 1 : 2);
       if (how[0] === 'w') {
         if (me.wet < 25 || M.held2(me, home, x) < 1 || !HOMES[home] || barred(me, home)) continue;
-        add(S, gain(v, k) + me.wet * 0.1 - cost(D(home)), [...to(home), mv(x, 1, home, id), mv(x, 1, id, 'b' + me.id)], { x });
+        add(S, gain(v, k) + me.wet * 0.1 - cost(D(home)), [...to(home), grab(x, 1, home), don(x)], { x });
       }
       if (how[0] === '@') {
         if (barred(me, x)) continue;
-        const sit = { a: '쉼', pose: '앉기', at: x, n: 40, warm: 1 };
-        if (warmAt(me, c, x)) add(S, gain(v, k) - cost(D(x)), [...to(x), sit]);
+        const by = sit(x, 40, { warm: 1 });
+        if (warmAt(me, c, x)) add(S, gain(v, k) - cost(D(x)), [...to(x), ...by]);
         else {
           const K = kindling(me, c, x);
-          if (K) add(S, gain(v, k) - cost(K.m) - 2, [...K.s, sit]);
+          if (K) add(S, gain(v, k) - cost(K.m) - 2, [...K.s, ...by]);
         }
       }
     }
@@ -114,7 +112,7 @@ export function shelter(me, c, add) {
   if (!L.length) return;
   const g = me.g.추움 ?? 0,
     v = M.press(Math.min(100, g + 34)) - M.press(g) + (100 - me.wet) * (0.1 + 0.06 * me.t.겁);
-  add('비', v - M.costOf(me, c.dist(L[0]), { ...c, wet: 0 }), [go(L[0], { away: '비' }), { a: '쉼', pose: '앉기', at: L[0], n: 24 }]);
+  add('비', v - M.costOf(me, c.dist(L[0]), { ...c, wet: 0 }), [go(L[0], { away: '비' }), ...sit(L[0], 24)]);
 }
 // ---- 남의 괴로움. 보거나 들어서 아는 만큼만
 const seenAil = (s, S) =>
@@ -142,7 +140,6 @@ export const caring = (me, q, t) => {
 };
 export function tending(me, c, add) {
   const t = c.t,
-    id = P_(me.id),
     home = me.home,
     cost = (m) => M.costOf(me, m, c),
     R = ripe(me, 10);
@@ -182,7 +179,7 @@ export function tending(me, c, add) {
           add(
             '걱정',
             u * care - M.loss(me, x, w.n) * (same ? 0 : 0.7) - cost(w.m + far) - w.sh - 2 - full,
-            [...w.s, go(P_(Q)), mv(x, S === '허기' ? w.n : 1, id, hand(x), { ail: S })],
+            [...w.s, go(P_(Q)), loose(x, S === '허기' ? w.n : 1, hand(x), { ail: S })],
             { whom: Q },
           );
         }
@@ -211,7 +208,7 @@ export function tending(me, c, add) {
       if (S === '앓음' && bad && !(s.gave?.목마름 > t - 300) && !(t - s.t < 300 && !(s.dry > 40)) /* 보니 목이 마르지 않다 */)
         for (const x of M.drinks(me))
           for (const w of M.reach(me, x, 1, c, { own: true }))
-            add('걱정', 32 * care - cost(w.m + far) - full, [...w.s, go(P_(Q)), mv(x, 1, id, 'm' + Q, { ail: '목마름' })], { whom: Q });
+            add('걱정', 32 * care - cost(w.m + far) - full, [...w.s, go(P_(Q)), loose(x, 1, 'm' + Q, { ail: '목마름' })], { whom: Q });
     }
     // 지치거나 다친 사람이 짐을 지고 있으면 받아 들고 함께 간다
     if (vis && s.load && (vis.tired || s.lame) && !bad && !M.isChild(me.id)) {
@@ -222,14 +219,14 @@ export function tending(me, c, add) {
         add(
           '걱정',
           (10 + Math.min(12, n * X[x].w)) * care - cost(far + c.dist(h2) * 0.5) - 2,
-          [go(P_(Q)), mv(x, n, P_(Q), id, { help: 1 }), go(h2), mv(x, n, id, h2)],
+          [go(P_(Q)), grab(x, n, P_(Q)), go(h2), loose(x, n, h2)],
           { whom: Q },
         );
     }
     // 데려다 눕힌다: 들 힘이 있을 때만
     const nest = liveAt(me, Q) ?? (c.spare > 0 ? home : null),
       mass = 22 * tall(PEOPLE[Q]) * tall(PEOPLE[Q]),
-      lift = M.strong(me) * 5.7 >= mass;
+      lift = M.strong(me) * HOW.얹음.bears >= mass;
     if (nest && (s.down || s.stuck) && !s.bed && t - s.t < 240 && M.kg(me.hand) < 4) {
       const pole =
         s.stuck && me.mem.toodeep?.[Q] > t - 240 && !Object.keys(RODS()).some((x) => M.held(me, x) >= 1)
@@ -242,7 +239,7 @@ export function tending(me, c, add) {
         add(
           '걱정',
           46 * care + 8 - cost(c.dist(s.at ?? nest)) - (pole ? cost(pole.m) : 0),
-          [...(pole?.s ?? []), go(P_(Q)), mv(P_(Q), 1, 'ground', nest), ...(s.stuck && !s.down ? [] : [go(nest), mv(P_(Q), 1, id, 'bed')])],
+          [...(pole?.s ?? []), go(P_(Q)), shoulder(P_(Q)), ...(s.stuck && !s.down ? [] : [go(nest), loose(P_(Q), 1, nest)])],
           { whom: Q },
         );
       // 혼자서는 못 하는 일이면 할 수 있는 사람을 부르러 간다
@@ -298,7 +295,7 @@ export function tending(me, c, add) {
       add(
         '걱정',
         13 * care - cost(c.dist(liveAt(me, Q))) - full,
-        [go(P_(Q)), { a: '말', to: Q, tone: '달램', c: { s: '앓음', w: Q } }, { a: '닿음', to: P_(Q), how: 1 }],
+        [go(P_(Q)), { a: '말', to: Q, tone: '달램', c: { s: '앓음', w: Q } }, don(P_(Q)), loose(P_(Q), 1)],
         { whom: Q },
       );
     // 들은 일이 마음에 걸린다: 제 눈으로 보러 간다
@@ -313,8 +310,7 @@ export function tending(me, c, add) {
 }
 // ---- 새는 데 밑에 받칠 것: 물을 담을 수 있는 것이면 된다
 export function catching(me, c, add) {
-  const id = P_(me.id),
-    home = me.home;
+  const home = me.home;
   if (!c.rain || !HOMES[home]) return;
   for (const h of [home, ...Object.keys(me.mem.drip ?? {}).filter((k) => k !== home)]) {
     const q = me.mem.drip?.[h];
@@ -329,7 +325,7 @@ export function catching(me, c, add) {
     add(
       '불편',
       (8 + q.v * 0.14) * (0.55 + 0.6 * me.t.부지런) * w - M.costOf(me, (me.at === home ? 0 : c.dist(home)) + (own ? 0 : c.span(home, h) + 2), c),
-      [...(me.at === home ? [] : [go(home)]), mv(x, 1, home, id), ...(own ? [] : [go(h)]), mv(x, 1, id, h, { pan: 1 })],
+      [...(me.at === home ? [] : [go(home)]), grab(x, 1, home), ...(own ? [] : [go(h)]), loose(x, 1, h, { pan: 1 })],
       { x },
     );
   }

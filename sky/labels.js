@@ -1,6 +1,8 @@
 // 이름표. 행위의 조합과 조건을 보고 사람이 부르는 이름을 붙인다. 판단에는 쓰지 않는다. 지워도 마을은 똑같이 산다.
 import { PEOPLE, SPOTS, HOMES, STUFF as X, FUEL, LIGHT, FORCE, SAY, WATER } from './land.js';
 import { isStood } from './stood.js';
+import * as N from './names.js';
+import { HOW } from './limbs.js';
 import { SPAN_LABELS, spanKnew, spanThink, fellBy, BY } from './span_words.js';
 import { past as did } from './verbs.js';
 import { cause, plain, place, stoodName, J, bat, looksOf, word, seenAs, itemAs, placeAs } from './voice.js';
@@ -16,6 +18,7 @@ const sip = (x) => X[x]?.d && !X[x].h,
   alms = (r) => !!SPOTS[r]?.alms,
   inA = (x) => X[x]?.wear;
 const HILLY = !!WATER?.draws?.length;
+const ropeName = (k) => (k?.[0] === '~' ? '줄' : k);
 export const LABELS = [
   ...SPAN_LABELS,
   [
@@ -31,11 +34,11 @@ export const LABELS = [
   ['터 돋움', (e) => e.a === '물길' && e.s === '터 돋움', () => '둘레를 판 흙으로 집터를 다 돋웠다'],
   [
     '맞듦',
-    (e) => e.a === '옮김' && e.pair,
+    (e) => N.picks(e) && e.pair,
     (e) =>
       `${plain(e.by[0])}${/[가-힣]$/.test(plain(e.by[0])) && (plain(e.by[0]).charCodeAt(plain(e.by[0]).length - 1) - 0xac00) % 28 ? '과' : '와'} 둘이 ${J(word(e.x), '을', '를')} 멘다`,
   ],
-  ['새 집에서 잠', (e) => e.a === '쉼' && e.pose === '눕기' && e.at?.[0] === 'n', () => '새 집에 깐 자리에 눕는다'],
+  ['새 집에서 잠', (e) => N.sleeps(e) && e.at?.[0] === 'n', () => '새 집에 깐 자리에 눕는다'],
   [
     '다 세움',
     (e) => e.a === '지음' && e.s === '섬',
@@ -72,7 +75,7 @@ export const LABELS = [
   ['더 깊이 팜', (e) => e.a === '물길' && e.s === '더 팜', (e) => `${place(e.to)} 둘레를 더 깊이 다 팠다`],
   ['물길 비켜 줌', (e) => e.a === '물길' && e.s === '비켜 줌', (e) => `물이 ${place(e.to)}로 가지 않게 다시 돌렸다`],
   ['쏟음', (e) => e.a === '물길', (e) => `미끄러지면서 들고 가던 ${J(word(e.x), '을', '를')} 쏟는다`],
-  ['물건 올리기', (e) => e.a === '옮김' && e.high, (e) => `${J(word(e.x), '을', '를')} 젖지 않게 시렁에 올린다`],
+  ['물건 올리기', (e) => N.puts(e) && e.high, (e) => `${J(word(e.x), '을', '를')} 젖지 않게 시렁에 올린다`],
   ['물길 따라가기', (e) => e.a === '이동' && e.trace, () => '물이 어디서 왔는지 따라 올라가 본다'],
   ['나가 보기', (e) => e.a === '이동' && e.xz, () => '집 밖을 돌아본다'],
   ['미끄러짐', (e) => e.a === '몸' && e.s === '미끄러짐', () => '젖은 땅에서 미끄러진다'],
@@ -84,54 +87,66 @@ export const LABELS = [
     (e) =>
       `${J(word(e.x) + few(e.n), '이', '가')} ${e.how === '바람' ? '바람에 날아간다' : e.how === '깨짐' ? '떨어져 깨진다' : e.how === '무게' ? '무거워서 천에서 떨어진다' : e.how === '손' ? '손에서 빗나가 떨어진다' : e.how === '밀림' ? '밀려서 떨어진다' : '굴러 떨어진다'}`,
   ],
-  ['업어 옮기기', (e) => e.a === '옮김' && P(e.x), (e) => `${J(plain(num(e.x)), '을', '를')} 업어 옮긴다`],
-  ['먹여 주기', (e) => e.a === '옮김' && M(e.to) && num(e.to) !== e.w, (e) => `${plain(num(e.to))}에게 ${J(e.x, '을', '를')} 먹여 준다`],
-  ['물 마시기', (e) => e.a === '옮김' && M(e.to) && sip(e.x), () => '물을 마신다'],
-  ['먹기', (e) => e.a === '옮김' && M(e.to), (e) => `${J(word(e.x), '을', '를')} 먹는다`],
-  ['내려놓기', (e) => e.a === '옮김' && e.to?.startsWith('o:'), (e) => `${J(e.x + few(e.n), '을', '를')} 일할 자리에 내려놓는다`],
+  ['주검 옮기기', (e) => N.carries(e) && e.bury, (e) => `${J(plain(num(e.x)), '을', '를')} 묻으러 업고 간다`],
+  ['업기', (e) => N.carries(e), (e) => `${J(plain(num(e.x)), '을', '를')} 업는다`],
+  ['안아 주기', (e) => N.hugs(e), (e) => `${J(plain(num(e.x)), '을', '를')} 안아 준다`],
+  ['술래잡기', (e) => N.catches(e) && kid(e.w) && kid(num(e.x)), (e) => `${J(plain(num(e.x)), '을', '를')} 잡았다`],
+  ['붙들기', (e) => N.catches(e), (e) => `${J(plain(num(e.x)), '을', '를')} 붙든다`],
+  ['눕히기', (e) => e.a === '끊기' && P(e.x) && HOMES[e.to], (e) => `${J(plain(num(e.x)), '을', '를')} 데려다 눕힌다`],
+  ['손 놓기', (e) => e.a === '끊기' && P(e.x), (e) => `${J(plain(num(e.x)), '을', '를')} 놓아준다`],
+  ['먹여 주기', (e) => N.feeds(e), (e) => `${plain(num(e.to))}에게 ${J(e.x, '을', '를')} 먹여 준다`],
+  ['받아 먹기', (e) => N.eats(e) && e.by, (e) => `${plain(e.by)}${bat(plain(e.by)) ? '이' : '가'} 넣어 준 ${J(word(e.x), '을', '를')} ${sip(e.x) ? '마신다' : '먹는다'}`],
+  ['물 마시기', (e) => N.eats(e) && sip(e.x), () => '물을 마신다'],
+  ['먹기', (e) => N.eats(e), (e) => `${J(word(e.x), '을', '를')} 먹는다`],
+  ['내려놓기', (e) => N.puts(e) && e.b, (e) => `${J(e.x + few(e.n), '을', '를')} 일할 자리에 내려놓는다`],
   ['거들기', (e) => e.a === '손쓰기' && e.with, (e) => `${plain(e.with)}의 일을 거든다`],
   ['불 붙이기', (e) => e.a === '손쓰기' && e.by === LIGHT, () => `${FUEL}에 불을 붙인다`],
   ['손대기', (e) => e.a === '손쓰기', (e) => `${label2(e)} 시작한다`],
-  ['훔치기', (e) => e.a === '옮김' && e.sly, (e) => `${place(e.from)}에서 ${J(e.x, '을', '를')} 몰래 가져간다`],
-  ['갚기', (e) => e.a === '옮김' && e.debt, (e) => `${plain(num(e.to))}에게 ${J(e.x, '을', '를')} 갚는다`],
-  ['맞바꾸기', (e) => e.a === '옮김' && P(e.to) && e.give, (e) => `${plain(num(e.to))}에게 ${e.x}${few(e.n)} 건네고 바꾼다`],
-  [
-    '꾸어 주기',
-    (e) => e.a === '옮김' && P(e.to) && num(e.to) !== e.w && e.re !== undefined,
-    (e) => `${plain(num(e.to))}에게 ${e.x}${few(e.n)} 내준다`,
-  ],
-  ['챙겨 주기', (e) => e.a === '옮김' && P(e.to) && num(e.to) !== e.w, (e) => `${plain(num(e.to))}에게 ${J(e.x, '을', '를')} 가져다준다`],
-  ['씻기', (e) => e.a === '옮김' && e.to?.[0] === 'b' && X[e.x]?.wash, () => '얼굴과 손을 씻는다'],
-  ['차려입기', (e) => e.a === '옮김' && e.to?.[0] === 'b' && inA(e.x), (e) => `${J(e.x, '을', '를')} 걸친다`],
-  ['벗기', (e) => e.a === '옮김' && e.from?.[0] === 'b', (e) => `${J(e.x, '을', '를')} 벗어 둔다`],
-  ['옷 갈아입기', (e) => e.a === '옮김' && e.to?.[0] === 'b', () => '깨끗한 옷으로 갈아입는다'],
-  ['버리기', (e) => e.a === '옮김' && use(e.to, '버림'), (e) => `${J(e.x, '을', '를')} ${place(e.to)}에 붓는다`],
-  ['초 채우기', (e) => e.a === '옮김' && alms(e.to) && X[e.x]?.tap, () => '신전의 초 상자를 채운다'],
-  [
-    '가져다 두기',
-    (e) => e.a === '옮김' && SPOTS[e.to] && !alms(e.to) && !use(e.to, '그리움'),
-    (e) => `${place(e.to)}에 ${J(e.x, '을', '를')} 가져다 둔다`,
-  ],
-  ['바치기', (e) => e.a === '옮김' && alms(e.to), (e) => `제단에 ${J(e.x, '을', '를')} 바친다`],
-  ['성묘', (e) => e.a === '옮김' && use(e.to, '그리움'), (e) => `${place(e.to)}에 꽃을 올린다`],
-  ['물 긷기', (e) => e.a === '옮김' && SPOTS[e.from] && X[e.x]?.common && !X[e.x].fuel, (e) => `${J(e.x, '을', '를')} 뜬다`],
-  ['따기', (e) => e.a === '옮김' && SPOTS[e.from] && P(e.to), (e) => `${J(word(e.x), '을', '를')} 거둬 담는다`],
-  ['꺼내기', (e) => e.a === '옮김' && P(e.to), (e) => `${J(word(e.x), '을', '를')} 꺼낸다`],
-  ['들여놓기', (e) => e.a === '옮김', (e) => `${J(word(e.x), '을', '를')} 집에 들여놓는다`],
+  ['짐 받아 들기', (e) => N.picks(e) && P(e.from) && e.let, (e) => `${plain(num(e.from))}의 짐을 받아 든다`],
+  ['빼앗기', (e) => N.picks(e) && P(e.from), (e) => `${plain(num(e.from))}의 손에서 ${J(word(e.x), '을', '를')} 빼앗는다`],
+  ['훔치기', (e, L) => !!L && N.foreign(e, PEOPLE) && !N.allowed(L, L.indexOf(e), PEOPLE), (e) => `${place(e.from)}에서 ${J(e.x, '을', '를')} 몰래 가져간다`],
+  ['남의 집에서 가져가기', (e) => N.foreign(e, PEOPLE), (e) => `${place(e.from)}에서 ${J(e.x, '을', '를')} 가져간다`],
+  ['갚기', (e) => N.hands(e) && e.debt, (e) => `${plain(num(e.to))}에게 ${J(e.x, '을', '를')} 갚는다`],
+  ['도로 갖다 놓기', (e) => N.puts(e) && e.debt, (e) => `꾸었던 ${J(e.x, '을', '를')} ${place(e.to)}에 도로 갖다 놓는다`],
+  ['맞바꾸기', (e) => N.hands(e) && e.give, (e) => `${plain(num(e.to))}에게 ${e.x}${few(e.n)} 건네고 바꾼다`],
+  ['꾸어 주기', (e) => N.hands(e) && e.re !== undefined, (e) => `${plain(num(e.to))}에게 ${e.x}${few(e.n)} 내준다`],
+  ['챙겨 주기', (e) => N.hands(e), (e) => `${plain(num(e.to))}에게 ${J(e.x, '을', '를')} 가져다준다`],
+  ['씻기', (e) => N.washes(e), () => '얼굴과 손을 씻는다'],
+  ['차려입기', (e) => N.dresses(e) && inA(e.x), (e) => `${J(e.x, '을', '를')} 걸친다`],
+  ['옷 갈아입기', (e) => N.dresses(e), () => '깨끗한 옷으로 갈아입는다'],
+  ['지기', (e) => e.a === '잇기' && HOW[e.how]?.back, (e) => `${J(word(e.x), '을', '를')} 등에 진다`],
+  ['매기', (e) => e.a === '잇기' && HOW[e.how]?.knot, (e) => `${J(word(e.x), '을', '를')} 맨다`],
+  ['벗기', (e) => N.puts(e) && e.worn, (e) => `${J(e.x, '을', '를')} 벗어 둔다`],
+  ['줄 쥐기', (e) => N.picks(e) && !X[e.x], (e) => `${J(e.x, '을', '를')} 쥔다`],
+  ['줄 놓기', (e) => e.a === '끊기' && !X[e.x], (e) => `${J(ropeName(e.x), '을', '를')} 놓는다`],
+  ['떨어뜨리기', (e) => e.a === '끊기' && !e.to, (e) => `${J(word(e.x), '을', '를')} 손에서 놓는다`],
+  ['버리기', (e) => N.puts(e) && use(e.to, '버림'), (e) => `${J(e.x, '을', '를')} ${place(e.to)}에 붓는다`],
+  ['초 채우기', (e) => N.puts(e) && alms(e.to) && X[e.x]?.tap, () => '신전의 초 상자를 채운다'],
+  ['바치기', (e) => N.puts(e) && alms(e.to), (e) => `제단에 ${J(e.x, '을', '를')} 바친다`],
+  ['성묘', (e) => N.puts(e) && use(e.to, '그리움'), (e) => `${place(e.to)}에 꽃을 올린다`],
+  ['가져다 두기', (e) => N.puts(e) && SPOTS[e.to], (e) => `${place(e.to)}에 ${J(e.x, '을', '를')} 가져다 둔다`],
+  ['들여놓기', (e) => N.puts(e), (e) => `${J(word(e.x), '을', '를')} 집에 들여놓는다`],
+  ['물 긷기', (e) => N.picks(e) && SPOTS[e.from] && X[e.x]?.common && !X[e.x].fuel, (e) => `${J(e.x, '을', '를')} 뜬다`],
+  ['따기', (e) => N.picks(e) && SPOTS[e.from], (e) => `${J(word(e.x), '을', '를')} 거둬 담는다`],
+  ['꺼내기', (e) => N.picks(e), (e) => `${J(word(e.x), '을', '를')} 꺼낸다`],
   ['원자재 받기', (e) => e.a === '바꿈' && e.p === '내림', (e) => `기도하자 제단에 ${J(e.out, '이', '가')} 생겼다`],
   ['망치기', (e) => e.a === '바꿈' && e.ok === false, (e) => `${label2(e)} 망쳤다`],
   ['함께 일하기', (e) => e.a === '바꿈' && e.by?.length, (e) => `${e.by.map(plain).join('와 ')} 도움으로 ${label2(e)} 마쳤다`],
   ['일하기', (e) => e.a === '바꿈', (e) => `${label2(e)} 마쳤다`],
-  ['볼일 보기', (e) => e.a === '쉼' && e.pose === '볼일', () => '볼일을 본다'],
-  ['노숙', (e) => e.a === '쉼' && e.pose === '눕기' && !e.bed, () => '그 자리에 쓰러져 잔다'],
-  ['잠', (e) => e.a === '쉼' && e.pose === '눕기', () => '잠자리에 눕는다'],
-  ['해넘이 보기', (e) => e.a === '쉼' && view(e.at) && (e.t / 60) % 24 > 16.5, (e) => `${place(e.at)}에 앉아 해넘이를 본다`],
-  ['앉아 쉬기', (e) => e.a === '쉼', () => '앉아 쉰다'],
+  ['볼일 보기', (e) => N.squats(e) || (e.a === '몸' && e.s === '비움'), () => '볼일을 본다'],
+  ['노숙', (e) => N.sleeps(e) && !e.bed, () => '그 자리에 쓰러져 잔다'],
+  ['잠', (e) => N.sleeps(e), () => '잠이 든다'],
+  ['해넘이 보기', (e) => N.sits(e) && view(e.at) && (e.t / 60) % 24 > 16.5, (e) => `${place(e.at)}에 앉아 해넘이를 본다`],
+  ['앉아 쉬기', (e) => N.sits(e), () => '앉아 쉰다'],
+  ['숨 고르기', (e) => e.a === '쉬기', () => '잠시 머문다'],
+  ['눕기', (e) => e.a === '자세' && e.pose === '눕기', () => '잠자리에 눕는다'],
+  ['앉기', (e) => e.a === '자세' && e.pose === '앉기', () => '앉는다'],
+  ['자세 바꾸기', (e) => e.a === '자세', () => '일어선다'],
   ['깨기', (e) => e.a === '깸', () => '잠에서 깬다'],
-  ['종 치기', (e) => e.a === '닿음' && use(e.to, '부름'), () => '종을 친다'],
-  ['술래잡기', (e) => e.a === '닿음' && e.how === 0, (e) => `${J(plain(num(e.to)), '을', '를')} 잡았다`],
-  ['안아 주기', (e) => e.a === '닿음' && e.how === 1, (e) => `${J(plain(num(e.to)), '을', '를')} 안아 준다`],
-  ['밀치기', (e) => e.a === '닿음', (e) => `${J(plain(num(e.to)), '을', '를')} 밀친다`],
+  ['종 치기', (e) => N.rings(e) && use(e.at, '부름'), () => '종을 친다'],
+  ['줄 당기기', (e) => N.rings(e), (e) => `${J(ropeName(e.on), '을', '를')} 당긴다`],
+  ['때리기', (e) => N.hits(e) && e.with, (e) => `${word(e.with)}(으)로 ${J(plain(num(e.on)), '을', '를')} 친다`],
+  ['밀치기', (e) => N.hits(e), (e) => `${J(plain(num(e.on)), '을', '를')} 밀친다`],
   ['문 열림', (e) => e.a === '문' && !e.w, (e) => (e.s === '열림' ? '제단 뒤에 문이 열렸다' : '문이 닫혔다')],
   ['문 넘기', (e) => e.a === '문', (e) => (e.s === '들어감' ? '문으로 들어간다' : '문에서 나온다')],
   ['비 피하기', (e) => e.a === '이동' && e.away === '비', (e) => `비를 피해 ${place(e.to)}로 뛴다`],
@@ -154,7 +169,6 @@ export const LABELS = [
   ],
   ['숨지기', (e) => e.a === '몸' && e.s === '숨짐', () => '숨을 거두었다'],
   ['묻기', (e) => e.a === '몸' && e.s === '묻음', (e) => `${J(plain(e.of), '을', '를')} 땅에 묻었다`],
-  ['주검 옮기기', (e) => e.a === '옮김' && e.bury, (e) => `${J(plain(+e.x.slice(1)), '을', '를')} 묻으러 업고 간다`],
   ['쓰러지기', (e) => e.a === '몸' && e.s === '쓰러짐', () => '쓰러졌다'],
   ['앓기', (e) => e.a === '몸' && e.s === '앓음', () => '배를 앓기 시작했다'],
   ['낫기', (e) => e.a === '몸' && e.s === '나음', () => '나아서 일어났다'],
@@ -178,8 +192,9 @@ const fix = (s) =>
     const k = (c.charCodeAt(0) - 0xac00) % 28;
     return c + (k > 0 && k !== 8 ? '으로' : '로');
   });
-export function labelOf(e) {
-  for (const [n, f, s] of LABELS) if (f(e)) return { name: n, text: fix(s(e)) };
+// L 은 기록. 허락을 받았는지는 기록을 봐야 안다. 없으면 허락을 따지는 이름은 붙이지 않는다
+export function labelOf(e, L) {
+  for (const [n, f, s] of LABELS) if (f(e, L)) return { name: n, text: fix(s(e)) };
   return { name: e.a, text: e.a };
 }
 // 지금 하는 일: 앞으로의 계획에서 읽는다
@@ -226,68 +241,82 @@ const ACT = {
 export const short = (s, p, raw) => {
   if (s.a === '손쓰기' && raw && !s.with) return ACT[s.by] ?? s.by;
   if (s.a === '손쓰기') return s.with ? `${seenAs(p, s.with)} 거들기` : name(s.p ?? s.by);
-  if (s.a === '옮김')
+  const it = X[s.x] ? itemAs(p, s.x) : P(s.x) ? seenAs(p, num(s.x)) : s.x;
+  if (s.a === '삼키기') return `${it} ${sip(s.x) ? '마시기' : '먹기'}`;
+  if (s.a === '잇기')
     return P(s.x)
-      ? '업어 나르기'
-      : s.b
-        ? `${itemAs(p, s.x)} 내려놓기`
-        : s.to[0] === 'm'
-          ? num(s.to) === p.id
-            ? sip(s.x)
-              ? `${itemAs(p, s.x)} 마시기`
-              : `${itemAs(p, s.x)} 먹기`
-            : `${itemAs(p, s.x)} 먹여 주기`
-          : s.debt
-            ? `${itemAs(p, s.x)} 갚기`
-            : s.re !== undefined
-              ? `${itemAs(p, s.x)} 내주기`
-              : s.off
-                ? `${itemAs(p, s.x)} 불에서 내리기`
-                : s.sly && s.from[0] === 'h'
-                  ? `${itemAs(p, s.x)} 몰래 가져가기`
-                  : s.from[0] === 'b'
-                    ? `${itemAs(p, s.x)} 벗기`
-                    : s.to[0] === 'b'
-                      ? X[s.x].wash
-                        ? '씻기'
-                        : inA(s.x)
-                          ? `${itemAs(p, s.x)} 걸치기`
-                          : '옷 갈아입기'
+      ? HOW[s.how].back
+        ? '업어 나르기'
+        : HOW[s.how].wrap
+          ? '안아 주기'
+          : '잡기'
+      : !X[s.x]
+        ? `${it} 쥐기`
+        : HOW[s.how].wrap
+          ? inA(s.x)
+            ? `${it} 걸치기`
+            : '옷 갈아입기'
+          : s.off
+            ? `${it} 불에서 내리기`
+            : s.sly && s.from[0] === 'h'
+              ? `${it} 몰래 가져가기`
+              : P(s.from)
+                ? '짐 받아 들기'
+                : SPOTS[s.from] && X[s.x].common && !X[s.x].fuel
+                  ? '물 긷기'
+                  : `${it} 챙기기`;
+  if (s.a === '끊기')
+    return P(s.x)
+      ? HOMES[s.to]
+        ? '데려다 눕히기'
+        : '놓아주기'
+      : !X[s.x]
+        ? `${it} 놓기`
+        : s.b
+          ? `${it} 내려놓기`
+          : M(s.to)
+            ? `${it} 먹여 주기`
+            : s.to?.[0] === 'b'
+              ? '씻기'
+              : s.debt
+                ? `${it} 갚기`
+                : s.re !== undefined
+                  ? `${it} 내주기`
+                  : P(s.to)
+                    ? `${seenAs(p, num(s.to))}에게 ${it} 주기`
+                    : p.clad === s.x
+                      ? `${it} 벗기`
                       : use(s.to, '버림')
-                        ? `${itemAs(p, s.x)} 버리기`
-                        : alms(s.to) && X[s.x].tap
-                          ? '초 채우기'
-                          : alms(s.to)
-                            ? `${itemAs(p, s.x)} 바치기`
-                            : use(s.to, '그리움')
-                              ? '성묘'
-                              : SPOTS[s.from] && X[s.x]?.common && !X[s.x].fuel
-                                ? '물 긷기'
-                                : s.to === p.home
-                                  ? HOMES[p.home]
-                                    ? `${itemAs(p, s.x)} 들여놓기`
-                                    : `${itemAs(p, s.x)} 내려 두기`
-                                  : P(s.to) && num(s.to) !== p.id
-                                    ? `${seenAs(p, num(s.to))}에게 ${itemAs(p, s.x)} 주기`
-                                    : `${itemAs(p, s.x)} 챙기기`;
-  if (s.relief) return '볼일 보기';
-  if (s.a === '쉼')
+                        ? `${it} 버리기`
+                        : alms(s.to)
+                          ? X[s.x].tap
+                            ? '초 채우기'
+                            : `${it} 바치기`
+                          : use(s.to, '그리움')
+                            ? '성묘'
+                            : s.to === p.home && HOMES[p.home]
+                              ? `${it} 들여놓기`
+                              : `${it} 내려 두기`;
+  const pose = s.a === '자세' ? s.pose : p.pose;
+  if (s.a === '자세' || s.a === '쉬기')
     return s.til === '답'
       ? '대답 기다리기'
       : s.til
         ? '불 위를 지켜보기'
-        : s.pose === '눕기'
-          ? '잠'
-          : s.pose === '서기'
-            ? '함께 있기'
-            : use(s.at, '빔')
-              ? '제단 앞에 앉기'
-              : view(s.at)
-                ? `${placeAs(p, s.at)}에 앉기`
-                : use(s.at, '청함')
-                  ? '제단에서 빌기'
-                  : '앉아 쉬기';
-  if (s.a === '닿음') return use(s.to, '부름') ? '종 치기' : s.how === 0 ? '잡기' : '안아 주기';
+        : pose === '쪼그리기'
+          ? '볼일 보기'
+          : pose === '눕기'
+            ? '잠'
+            : pose !== '앉기'
+              ? '함께 있기'
+              : use(s.at, '빔')
+                ? '제단 앞에 앉기'
+                : view(s.at)
+                  ? `${placeAs(p, s.at)}에 앉기`
+                  : use(s.at, '청함')
+                    ? '제단에서 빌기'
+                    : '앉아 쉬기';
+  if (s.a === '힘') return P(s.on) ? '밀치기' : use(p.at, '부름') ? '종 치기' : '줄 당기기';
   if (s.a === '말')
     return s.to === '신'
       ? '기도하기'
@@ -305,7 +334,7 @@ export function steps(L, p) {
   const O = [],
     job = L.find((s) => s.a === '손쓰기' && !s.with);
   for (const s of L) {
-    if ((s.a === '이동' || s.pose === '서기') && L.length > 1) continue;
+    if ((s.a === '이동' || s.a === '쉬기' || (s.a === '끊기' && !X[s.x])) && L.length > 1) continue;
     const t =
         s.a === '이동'
           ? s.to === p.home && HOMES[p.home]

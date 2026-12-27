@@ -1,4 +1,5 @@
 // 작은 개울에서 저절로 나와야 하는 장면. 엔진은 이 파일을 모른다. 판별은 일어난 일의 기록만 본다
+import { picks } from '../names.js';
 import { SCENES as ALL, LAID } from '../book.js';
 import { WORKS } from './works_book.js';
 import { SAY } from '../land.js';
@@ -32,7 +33,7 @@ const BROOK = [
     '가진 나무가 물보다 짧다. 아직 무너지는 것을 본 적이 없다.',
     (L, i) => knew(L[i], '떠올림') && crossK(L[i]) && L[i].use === '묶음',
   ),
-  S('건너기', 'carrytwo', '들보를 둘이 멘다', '혼자 들 수 없는 무게다.', (L, i) => L[i].a === '옮김' && !!L[i].pair),
+  S('건너기', 'carrytwo', '들보를 둘이 멘다', '혼자 들 수 없는 무게다.', (L, i) => picks(L[i]) && !!L[i].pair),
   S('건너기', 'lashed', '이어 묶은 나무가 개울에 걸린다', '겹친 데를 끈으로 감았다.', (L, i) => over(L[i], '섬') && L[i].how === '묶음'),
   S(
     '건너기',
@@ -68,7 +69,7 @@ const BROOK = [
     'fruit',
     '건너편 열매를 따 온다',
     '이쪽 밭에서 나는 것만으로는 모자랐다.',
-    (L, i) => L[i].a === '옮김' && L[i].x === '산열매' && L[i].from === 's:열매숲',
+    (L, i) => picks(L[i]) && L[i].x === '산열매' && L[i].from === 's:열매숲',
   ),
   S('건너기', 'others', '놓지 않은 사람도 그 길로 다닌다', '눈으로 보고 건널 수 있는 것을 안다.', (L, i) => knew(L[i], '건널 데를 봄')),
   S('큰물', 'washed', '불어난 물에 떠내려간다', '산에 내린 큰비가 한꺼번에 내려온다.', (L, i) => over(L[i], '무너짐') && L[i].push === 'water'),

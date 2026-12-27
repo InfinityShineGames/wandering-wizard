@@ -20,6 +20,31 @@ export const Sense = {
     }
     return Math.max(0, Math.min(1, (loud * 700) / (d2 + 40) - 0.35));
   },
+  // 소리가 퍼진다. 들은 사람은 어디서 났는지 알고 자던 사람은 깰 수 있다. rope 는 그 소리를 낸 줄, by 는 당긴 사람
+  // 거기가 부르는 데인 줄 아는 사람에게는 부름으로 들린다. 무엇이 울렸는지는 묻지 않는다
+  sounds(p, loud, rope, by) {
+    for (const q of this.p) {
+      if (!q || q.away || q.dead || q.pin) continue;
+      const v = this.hears(q, p[0], p[2], q.sleep ? loud * 0.3 /* 잠결에는 멀게 들린다. 잠정 */ : loud),
+        call = rope && !!q.mem.place[rope.ref]?.use.부름;
+      if (v <= 0.02) continue;
+      if (call) q.mem.bell = this.t;
+      if (q.sleep) {
+        if (M.rouses(q, v, call, call ? (n) => this.pick(n, 52, q.id) : (n) => this.dice3(q, 11) % n)) this.wake(q);
+        continue;
+      }
+      q.mem.heard = { t: this.t, p: [Math.round(p[0] * 1000) / 1000, Math.round(p[2] * 1000) / 1000], v: Math.round(v * 1000) / 1000 };
+      if (q === by || q.down) continue;
+      /* 제가 하려던 부름을 남이 먼저 했다 */ if (rope && q.plan.some((s) => s.on === rope.k)) this.stop(q);
+      if (q.path || q.doing || q.eating) continue;
+      q.fx = p[0] - q.x;
+      q.fz = p[2] - q.z;
+      if (call) {
+        q.plan = [];
+        q.pose = null;
+      }
+    }
+  },
   // 저절로 일어난 일을 가까이 있던 사람이 본다
   tell(e, p, R = 81) {
     e.t = this.t;

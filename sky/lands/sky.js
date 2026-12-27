@@ -33,7 +33,7 @@ export const SPOTS = {
     has: { 빵: 4, 초: 14 },
     name: '신전',
   },
-  's:종': { x: 5.4, z: -15.6, r: 1, name: '종탑', use: { 부름: 1 } },
+  's:종': { x: 5.4, z: -15.6, r: 1, name: '종탑', use: { 부름: 1 }, pull: '종 줄' },
   's:무덤': { x: 17.5, z: -19, r: 2.2, open: true, gift: true, name: '무덤', use: { 그리움: 1 } },
   's:방앗간': { x: -23, z: -9, r: 2.3, gate: [-20.2, -8], roof: true, see: { roof: 1 }, name: '방앗간' },
   's:숲': { x: -20, z: 14.5, r: 4.2, open: true, has: { 열매: 10, 장대: 14, 들보: 6 }, name: '숲' },

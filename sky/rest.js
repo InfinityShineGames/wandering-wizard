@@ -197,7 +197,7 @@ export const Rest = {
         n = {
           n: 1,
           made: l.made,
-          own: l.own,
+          hand: l.hand,
           day: this.t,
           at: [p[0], Math.max(0.03, p[1]), p[2]],
           q,

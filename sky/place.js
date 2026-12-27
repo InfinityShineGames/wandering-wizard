@@ -478,7 +478,7 @@ export const Place = {
         n = {
           n: per,
           made: l.made,
-          own: l.own,
+          hand: l.hand,
           day: this.t,
           at: [p[0], p[1], p[2]],
           P: [pose(p, q)],
