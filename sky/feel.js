@@ -1,6 +1,6 @@
 // 사건은 이름이 아니라 「누구의 무엇이 얼마나 달라졌나」다. 기억에 남는 만큼도, 고맙고 미운 것도, 걱정과 다행도 여기서 나온다
 // d: [누구(p사람, h집, 자리), 무엇(몸 · 재산 · 쓸모 · 마음), 얼마나(나빠지면 음수)]
-import { STUFF as X, HOMES, SPOTS, FORCE } from './land.js';
+import { STUFF as X, HOMES, FORCE } from './land.js';
 import * as M from './mind.js';
 import { ways } from './matter.js';
 import { liveAt, named } from './known.js';
@@ -14,7 +14,6 @@ export const worth = (x, n) => (X[x] ? r1(Math.min(80, n * (X[x].val ?? 0.2) * 4
 export function deltas(W, e) {
   if (e.d) return e.d;
   const D = [],
-    own = (r) => (HOMES[r] ? r : (SPOTS[r]?.own ?? null)),
     to = e.to,
     x = e.x,
     n = e.n ?? 1,
@@ -59,9 +58,9 @@ export function deltas(W, e) {
       ] ?? 0,
     ]);
   else if (e.a === '떨어짐') {
-    if (e.how === '깨짐') D.push([own(e.to) ?? e.to, '재산', -Math.max(6, worth(x, e.n ?? 1) * 1.5)]);
+    if (e.how === '깨짐') D.push([e.to, '재산', -Math.max(6, worth(x, e.n ?? 1) * 1.5)]);
     else if (e.how === '무게') D.push([e.to, '쓸모', -14]);
-    else if (e.how === '바람') D.push([own(e.to) ?? e.to, '재산', -3]);
+    else if (e.how === '바람') D.push([e.to, '재산', -3]);
   } else if (e.a === '말') {
     const v = { 거절: -6, 나무람: -14, 사과: 10, 고마움: 6, 달램: 8 }[e.tone];
     if (v && typeof to === 'number') D.push(['p' + to, '마음', v]);
