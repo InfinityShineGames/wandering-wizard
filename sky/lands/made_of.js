@@ -1,18 +1,19 @@
 // 무엇으로 된 물건인가. 어느 땅에서나 같은 성질이다. 엔진은 물건의 이름이 아니라 이 성질로만 태우고 적시고 띄운다
+// ring 흔들리거나 끌리거나 부딪힐 때 울리는 크기(1 이 사람이 힘껏 외치는 소리). 단단할수록 크다. 잠정
 // heat 1kg 이 타며 내는 열(J), last 불이 붙으면 타는 동안(분), crit 불이 붙기 시작하는 열의 세기(W/m2), sip 제 무게의 몇 배까지 물을 머금나, dry 한 시간에 마르는 몫(볕에서), dens 무게(kg/m3, 속이 찬 것)
 // 마른 풀과 나무의 열과 불붙는 세기는 화재 공학에서 흔히 쓰는 값(풀 약 10, 나무 약 12.5kW/m2, 열 약 15MJ/kg)이고 나머지는 잠정
 export const MADE = {
   마른풀: { soft: 1, grass: 1, heat: 15e6, last: 4, crit: 9000, sip: 0.9, dry: 0.12, dens: 150 },
-  나무: { heat: 15.5e6, last: 45, crit: 12500, sip: 0.35, dry: 0.05, dens: 560 },
-  굵은나무: { heat: 15.5e6, last: 150, crit: 16000, sip: 0.2, dry: 0.02, dens: 560 },
+  나무: { ring: 0.3, heat: 15.5e6, last: 45, crit: 12500, sip: 0.35, dry: 0.05, dens: 560 },
+  굵은나무: { ring: 0.3, heat: 15.5e6, last: 150, crit: 16000, sip: 0.2, dry: 0.02, dens: 560 },
   숯: { heat: 29e6, last: 110, crit: 17000, sip: 0.3, dry: 0.05, dens: 300 },
   천: { soft: 1, heat: 16e6, last: 6, crit: 11000, sip: 0.8, dry: 0.14, dens: 300 },
   밀랍: { heat: 40e6, last: 30, crit: 14000, sip: 0, dry: 0, dens: 930 },
   날것: { mash: 8 /* 뭉개지기까지 한 알이 견디는 세기(J). 잠정 */, sip: 0, dry: 0, dens: 980 },
   물: { sip: 0, dry: 0, dens: 1000 },
-  돌: { sip: 0, dry: 0, dens: 2500 },
-  쇠: { sip: 0, dry: 0, dens: 7800 },
-  흙: { sip: 0.25, dry: 0.05, dens: 1600 },
+  돌: { ring: 0.45, sip: 0, dry: 0, dens: 2500 },
+  쇠: { ring: 0.9, sip: 0, dry: 0, dens: 7800 },
+  흙: { ring: 0.05, sip: 0.25, dry: 0.05, dens: 1600 },
 };
 const L = {
     마른풀: '억새 갈대 밀짚 끈 겨 마른_나물 화관',
@@ -61,6 +62,7 @@ const F = {
   화덕: ['돌', 1500, 0.9, 0.2],
   '반죽 탁자': ['나무', 38, 0.8, 0],
   종탑: ['나무', 900, 5.2, 1.2],
+  종: ['쇠', 240, 0.9, 0, 0, 14 /* 속이 비어 있어 매달아 놓으면 온 마을에 들린다 */],
   바위: ['돌', 1900, 0.7, 0.35],
   너럭바위: ['돌', 2600, 0.6, 0.3],
   '긴 의자': ['나무', 30, 0.42, 0],
@@ -123,6 +125,6 @@ const HOLD = { 나무: 34e6, 굵은나무: 34e6, 돌: 6e6, 쇠: 250e6 };
 export const fixedOf = (n) => {
   if (SOILS.has(n)) return null;
   if (!F[n]) throw Error(`무엇으로 됐는지 안 적었다: ${n}`);
-  const [m, kg, high, deep, alive] = F[n];
-  return { mat: MADE[m], hold: HOLD[m], kg, high, deep, alive };
+  const [m, kg, high, deep, alive, ring] = F[n];
+  return { mat: MADE[m], hold: HOLD[m], kg, high, deep, alive, ring: ring ?? MADE[m].ring ?? 0 };
 };

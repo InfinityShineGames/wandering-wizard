@@ -449,13 +449,15 @@ function clause(c, me, to) {
       J(word(c.x), '이 ', '가 ') + (c.how === '바람' ? '바람에 ' : CLOTH[c.to] ? (SAY.bed ?? '거기') + '에서 ' : ''),
       { p: c.how === '바람' ? '날아갔' : c.how === '깨짐' ? '떨어져 깨졌' : '떨어졌' },
     ];
-  if (c.a === '닿음') return SPOTS[c.to]?.use?.부름 ? [s + '종을 ', V.치] : [s + J(who(num(c.to), 0), '을 ', '를 '), c.how >= 3 ? V.때리 : V.안];
+  if (c.a === '힘')
+    return isP(c.on) ? [s + J(who(num(c.on), 0), '을 ', '를 '), V.때리] : [s + J(String(c.on).replace(/ 줄$/, ''), '을 ', '를 '), V.치];
+  if (c.a === '자세' || c.a === '쉬기') return [s, { p: c.pose === '눕기' ? '누웠' : c.pose === '앉기' ? '앉았' : '쉬었' }];
   if (c.a === '이동') return [s + place(c.to) + '에 ', V.가];
   if (c.a === '말') {
     const o = c.to === '신' ? '신께 ' : who(c.to, 0) + '한테 ';
     if (c.tone === '거절' && c.c?.x) return [s + o + J(word(c.c.x), '을 ', '를 '), { p: '안 줬' }];
     if (c.tone === '거절' && c.c?.a === '이동') return [s + o, { p: '싫다고 했' }];
-    if (c.tone === '나무람' && c.c?.a === '옮김')
+    if (c.tone === '나무람' && c.c?.a === '잇기')
       return [
         s +
           who(c.to, 0) +
@@ -465,15 +467,20 @@ function clause(c, me, to) {
       ];
     return [s + (c.tone === '나무람' ? J(who(c.to, 0), '을 ', '를 ') : o), c.tone === '나무람' ? V.나무라 : c.tone === '거절' ? V.마다 : V.말하];
   }
-  if (c.a === '옮김') {
+  if (c.a === '잇기' || c.a === '끊기' || c.a === '삼키기') {
     const x = c.x,
-      q = isP(c.to) ? num(c.to) : 0;
-    if (c.help)
+      q = isP(c.to) ? num(c.to) : 0,
+      give = c.a === '끊기';
+    if (isP(x))
       return [
-        s + (c.help === me ? '' : call(me, c.help) + ' ') + J(word(x), '을 ', '를 '),
+        s + J(who(num(x), 0), '을 ', '를 '),
+        give ? { p: c.to?.[0] === 'h' ? '데려다 눕혔' : '놓아주었' } : c.how === '두름' ? V.안 : c.how === '얹음' ? V.업 : { p: '붙들었' },
+      ];
+    if (isP(c.from) && c.let)
+      return [
+        s + (num(c.from) === me ? '' : call(me, num(c.from)) + ' ') + J(word(x), '을 ', '를 '),
         { p: '들어 줬', r: '들어', n: '들어 주는', g: '들어 줄' },
       ];
-    if (x[0] === 'p') return [s + J(who(num(x), 0), '을 ', '를 '), V.업];
     const o = J(word(x) + few(c.n, x), '을 ', '를 '),
       home = c.own ?? (c.from?.[0] === 'h' ? c.from : null);
     if (c.sly)
@@ -491,7 +498,10 @@ function clause(c, me, to) {
           o,
         V.훔치,
       ];
-    if (c.to?.[0] === 'm') return q === c.w ? [s + o, sip(x) ? V.마시 : V.먹] : [s + who(q, 0) + '한테 ' + o, V.먹이];
+    if (c.a === '삼키기') return [s + o, sip(x) ? V.마시 : V.먹];
+    if (c.a === '잇기')
+      return [s + o, c.how === '두름' ? { p: '걸쳤' } : c.miss2 ? { p: '썼' } : { p: '가져갔', r: '가져가', n: '가져가는', g: '가져갈' }];
+    if (c.to?.[0] === 'm') return [s + who(num(c.to), 0) + '한테 ' + o, V.먹이];
     if (q && q !== c.w) return [s + (q === me ? '' : who(q, 0) + '한테 ') + o, c.debt ? V.갚 : V.주];
     if (SPOTS[c.to]?.alms) return [s + '제단에 ' + o, V.바치];
     if (SPOTS[c.to]?.use?.그리움) return [s + place(c.to) + '에 ' + o, V.놓];
@@ -811,7 +821,7 @@ function told(e, now) {
         const w = Wd(c.p);
         return E(L, `저 대신 ${w[0]} 좀 ${w[2]} 주시겠어요?`, `나 대신 ${w[0]} 좀 ${w[2]} 줄래?`, `나 대신 ${w[0]} 좀 ${w[2]} 주겠나?`);
       }
-      if (c.a === '옮김') {
+      if (c.a === '끊기') {
         const w = `${word(c.x)}${few(c.n, c.x)}`;
         return c.mk
           ? E(
@@ -873,7 +883,7 @@ function told(e, now) {
               `네가 만든 ${word(c.x)} 맛있더라`,
               `자네가 만든 ${J(word(c.x), '이', '가')} 맛있더구먼`,
             )
-          : c?.a && c.a !== '옮김'
+          : c?.a && !['잇기', '끊기'].includes(c.a)
             ? ((g) => E(L, `${g} 줘서 고마워요`, `${g} 줘서 고마워`, `${g} 줘서 고맙네`))(
                 c.a === '바꿈'
                   ? c.with === me || !c.out
@@ -936,7 +946,7 @@ function told(e, now) {
         const w = Wd(c.p);
         return `${w[0]} ${w[3]}${E(L, ' 거예요?', ' 거야?', ' 겐가?')}`;
       }
-      if (c.a === '옮김') return E(L, `그 ${word(c.x)} 어디로 가져가요?`, `그 ${word(c.x)} 어디 가져가?`, `그 ${word(c.x)} 어디로 가져가나?`);
+      if (c.a === '끊기') return E(L, `그 ${word(c.x)} 어디로 가져가요?`, `그 ${word(c.x)} 어디 가져가?`, `그 ${word(c.x)} 어디로 가져가나?`);
     }
     if (T === '알림') {
       if (c.miss2) {

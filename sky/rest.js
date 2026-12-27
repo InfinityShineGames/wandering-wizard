@@ -1,6 +1,6 @@
 import { feels } from './said.js';
 import { isSheet } from './stuff.js'; // 놓인 것이 실제로 받쳐지는가. 물건을 내려놓거나 집거나 바람이 불면, 그 자리의 물리를 가라앉을 때까지 흘려 보고 그 결과를 세계에 적는다
-import { STUFF as X, SPOIL, GROUND, BODY, HOMES, SPOTS, JOIN } from './land.js';
+import { STUFF as X, SPOIL, GROUND, BODY, HOMES, JOIN } from './land.js';
 import { Phys, makeBody, makeCloth } from './phys.js';
 import { OUTER } from './solid.js';
 import { keep } from './keep.js';
@@ -198,7 +198,7 @@ export const Rest = {
         n = {
           n: 1,
           made: l.made,
-          own: l.own,
+          hand: l.hand,
           day: this.t,
           at: [p[0], Math.max(0.03, p[1]), p[2]],
           q,
@@ -272,7 +272,7 @@ export const Rest = {
   },
   // 남의 것을 깨뜨렸다. 임자가 보지 못했으면 말할지 말지는 그 사람의 정직에 달렸다
   owned(me, x, n, ref, e) {
-    const h = HOMES[ref] ? ref : (SPOTS[ref]?.own ?? SPOTS[ref]?.alms);
+    const h = HOMES[ref] ? ref : (me.mem.place[ref]?.own ?? me.mem.place[ref]?.alms);
     if (!h) return;
     const q = this.p.filter((o) => o && o.home === h && o !== me && o.age > 13 && !e.seen?.includes(o.id)).sort((a, b) => b.age - a.age)[0];
     if (!q) return;

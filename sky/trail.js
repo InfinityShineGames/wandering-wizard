@@ -29,7 +29,7 @@ const TURN = {
 };
 const step = (h, b) => {
   if (TURN[h[1]]) return TURN[h[1]](h);
-  if (h[1] !== '옮김') return (BIRTH[h[1]] ?? BIRTH.남김)(h);
+  if (h[1] !== '쥠' && h[1] !== '놓음') return (BIRTH[h[1]] ?? BIRTH.남김)(h);
   const a = b?.[2],
     P = (r) => r?.[0] === 'p';
   return P(a) && P(h[2])

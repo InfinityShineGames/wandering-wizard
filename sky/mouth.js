@@ -1,6 +1,7 @@
 // 입과 귀. 말은 소리로 나가고, 크기와 거리와 막힌 것이 누가 듣는지를 정한다. 들은 뒤는 저마다의 마음(talk.js)이 한다
 import { JOIN, WATER, SPOTS, STUFF as X } from './land.js';
-import { TAKE, core, feels } from './said.js';
+import { TAKE, HAND, core, feels } from './said.js';
+import { grab, loose, sit } from './limbs.js';
 import * as M from './mind.js';
 import * as T from './talk.js';
 import { together, named, about } from './known.js';
@@ -35,8 +36,7 @@ export const Mouth = {
           me.mem.wv = (me.mem.wv ?? 0) + 1;
         }
       }
-      const f = { ...s.c.want, to: P_(me.id) };
-      f.w = f.from === s.to ? q.id : me.id; /* 집에 있는 것은 그 사람이 꺼내 주고, 밖에 둔 것은 내가 가서 가져온다 */
+      /* 집에 있는 것은 그 사람이 꺼내 주기를 바라고, 밖에 둔 것은 내가 가서 가져오기를 바란다 */ const f = { ...s.c.want, ...(s.c.want.from === s.to ? { a: HAND, w: q.id, to: P_(me.id) } : { a: TAKE, w: me.id }) };
       if (f.give) {
         const n = Math.min(f.give.n, this.has(P_(me.id), f.give.x));
         if (n >= 1) f.give = { ...f.give, n };
@@ -274,7 +274,7 @@ export const Mouth = {
           why: '함께',
           s: [
             { a: '이동', to: o.go.to, with: o.go.with },
-            { a: '쉼', pose: '앉기', at: o.go.to, n: 40 },
+            ...sit(o.go.to, 40),
           ],
         });
       return;
@@ -297,8 +297,8 @@ export const Mouth = {
     }
     me.pose = null;
     const L = [];
-    if (own < n) L.push({ a: TAKE, x: g.x, n: n - own, from: me.home, to: id, ...more });
-    L.push({ a: TAKE, x: g.x, n, from: id, to: P_(q.id), re: 1, swap: g.give, of: g.of, ...(g.mk ? { mk: g.mk } : {}), ...more });
+    if (own < n) L.push(grab(g.x, n - own, me.home, more));
+    L.push(loose(g.x, n, P_(q.id), { re: 1, swap: g.give, of: g.of, ...(g.mk ? { mk: g.mk } : {}), ...more }));
     me.plan.splice(me.eating ? 1 : 0, 0, ...L);
   },
   // 바란 것이 손에 들어왔다. 바꾸기로 했으면 맞바꿀 것을 주고, 아니면 서로의 기억에 빚으로 남는다
@@ -353,7 +353,7 @@ export const Mouth = {
     if (f.ill) return !!X[f.x].ill;
     if (f.a === TAKE && f.sly) {
       const yes =
-        f.i !== undefined ? this.facts[f.i]?.w === f.w && !f.big : !f.w || this.thefts.some((d) => d.w === f.w && d.own === f.own && d.x === f.x);
+        f.i !== undefined ? this.facts[f.i]?.w === f.w && !f.big : !f.w || this.grabs.some((d) => d.w === f.w && d.own === f.own && d.x === f.x);
       return f.not ? !yes : yes;
     }
     if (f.a === '떨어짐' && f.miss) {

@@ -6,8 +6,9 @@ export const bid = (w, f) => ({ w, want: f }),
   ask = (w, f) => ({ w, want: { know: f } }),
   knows = (w, f, o) => ({ w, know: f, ...o }),
   feels = (w, v, f) => ({ w, feel: v, of: f });
-// 물건이 이 손에서 저 손으로, 자리에서 손으로 가는 일의 이름
-export const TAKE = '옮김';
+// 물건이 손에 드는 일과 손을 떠나는 일. 집기는 손으로 잇는 것이고, 건네기는 네 손에 대고 놓는 것이다
+export const TAKE = '잇기',
+  HAND = '끊기';
 // 껍질을 벗긴 사실
 export const core = (c) => (c?.want ? core(c.want) : c?.will ? core(c.will) : c?.know ? core(c.know) : c?.feel !== undefined ? core(c.of) : c);
 export const isAsk = (c) => !!c?.want?.know,
@@ -69,7 +70,7 @@ export function naming(c, w, to, re) {
     const f = c.want;
     if (!f.a) {
       if (f.of !== undefined) return { tone: '알림', c: { s: '편히', who: f.of } };
-      return { tone: '달램', c: { s: { 쉼: '피곤', 나음: '앓음', 버팀: '버텨' }[f.s] ?? f.s, w: f.w } };
+      return { tone: '달램', c: { s: { 쉬기: '피곤', 나음: '앓음', 버팀: '버텨' }[f.s] ?? f.s, w: f.w } };
     }
     if (c.not) {
       if (f.a === '엶') return { tone: '부탁', c: { s: '문미룸' } };
@@ -77,7 +78,7 @@ export function naming(c, w, to, re) {
       if (f.a === '묵음') return { tone: '거절', c: { s: '묵음', at: f.to } };
       return { tone: '거절', c: { ...wish(f, to, me), ...(c.none ? { none: true } : {}) } };
     }
-    if (f.a === TAKE && f.w === to && f.to === 'p' + to) return { tone: '승낙', c: f }; // 그대가 가져가기를 바란다
+    if (f.a === TAKE && f.w === to) return { tone: '승낙', c: f }; // 그대가 가져가기를 바란다
     return { tone: '부탁', c: wish(f, me, to) };
   }
   if (c.will) {
@@ -87,7 +88,7 @@ export function naming(c, w, to, re) {
     if (f.a === '엶') return { tone: '승낙', c: { s: '문날응', day: f.day } };
     if (f.a === '빔') return { tone: '승낙', c: { s: '문청응', day: f.day } };
     if (f.a === '붙듦') return { tone: '승낙', c: { s: '붙들마' } };
-    /* 부탁받지 않았는데 하겠다고 하면 제 할 일을 말하는 것이다. 가져갈 데를 물은 답도 그렇다 */ if (re === undefined || (f.a === TAKE && f.to !== 'p' + to))
+    /* 부탁받지 않았는데 하겠다고 하면 제 할 일을 말하는 것이다. 가져갈 데를 물은 답도 그렇다 */ if (re === undefined || (f.a === HAND && f.to !== 'p' + to))
       return { tone: '알림', c: { ...f, will: true } };
     return { tone: '승낙', c: wish(f, to, me) };
   }

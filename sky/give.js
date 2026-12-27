@@ -385,22 +385,7 @@ export const Give = {
   // ---- 소리. 부딪힌 세기만큼 크고, 거리와 벽만큼 준다. 자던 사람은 깨고 깬 사람은 돌아본다
   noise(p, e) {
     const loud = Math.min(1.6, 0.1 + 0.03 * sqrt(e));
-    for (const q of this.p) {
-      if (!q || q.away || q.dead || q.pin) continue;
-      const v = this.hears(q, p[0], p[2], q.sleep ? loud * 0.3 /* 잠결에는 멀게 들린다. 잠정 */ : loud);
-      if (v <= 0.02) continue;
-      if (q.sleep) {
-        if (this.dice3(q, 11) % 100 < v * 120 * (0.6 + 0.8 * q.t.겁)) this.wake(q);
-        continue;
-      }
-      (q.mem.heard ??= {}).t = this.t;
-      q.mem.heard.p = [r3(p[0]), r3(p[2])];
-      q.mem.heard.v = r3(v);
-      if (!q.path && !q.doing && !q.down) {
-        q.fx = p[0] - q.x;
-        q.fz = p[2] - q.z;
-      }
-    }
+    this.sounds(p, loud);
     for (const b of this.beasts ?? [])
       if (!b.in && !b.dead) {
         const d = sqrt(sq(b.x - p[0]) + sq(b.z - p[2])) || 0.1;

@@ -66,6 +66,7 @@ export const LIGHT = Object.keys(FORCE).find((x) => FORCE[x].light) ?? null;
 const stood = (G) => ({
   ...G,
   WALL,
+  ...(G.ROPES ? { ROPES: G.ROPES.map((o) => ({ ...o, to: { ...o.to, ...fixedOf(o.to.name) } })) } : {}),
   ...(G.OUT ? { OUT: G.OUT.map((o) => ({ ...o, made: fixedOf(o.name), ...(o.name === '나무' ? { tree: 1 } : {}) })) } : {}),
 });
 export const GROUND = mask(stood(await import(`./lands/${LAND}_ground.js`)));

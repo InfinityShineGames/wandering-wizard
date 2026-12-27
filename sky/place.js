@@ -9,7 +9,6 @@ import { floats } from './body3.js';
 import { Phys, makeBody, rot } from './phys.js';
 import { sq, clear, padOf } from './solid.js';
 import { HOMES } from './land.js';
-import { SPOTS } from './land.js';
 import * as M from './mind.js';
 import { keep, around } from './keep.js';
 import { tops, uv, xz, topY, bodyOf, kindAt, around3, high, CLOTH, FOOT } from './tops.js';
@@ -282,7 +281,7 @@ export const Place = {
           if (!((me.mem.nope?.[l.k] ?? -1e9) > t - 1440) && around(l.at).length) F.push({ x, at: l.at, t, mine, k: l.k });
           if (l.was && !me.mem.shard?.[l.k]) {
             (me.mem.shard ??= {})[l.k] = t;
-            if (ref === me.home || SPOTS[ref]?.own === me.home || SPOTS[ref]?.alms === me.home) (N[l.was] ??= []).push(l);
+            if (ref === me.home || me.mem.place[ref]?.own === me.home || me.mem.place[ref]?.alms === me.home) (N[l.was] ??= []).push(l);
           }
         }
     (me.mem.fell ??= {})[ref] = F.slice(0, 4);
@@ -479,7 +478,7 @@ export const Place = {
         n = {
           n: per,
           made: l.made,
-          own: l.own,
+          hand: l.hand,
           day: this.t,
           at: [p[0], p[1], p[2]],
           P: [pose(p, q)],

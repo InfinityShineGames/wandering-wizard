@@ -1,10 +1,11 @@
 // 사건은 이름이 아니라 「누구의 무엇이 얼마나 달라졌나」다. 기억에 남는 만큼도, 고맙고 미운 것도, 걱정과 다행도 여기서 나온다
 // d: [누구(p사람, h집, 자리), 무엇(몸 · 재산 · 쓸모 · 마음), 얼마나(나빠지면 음수)]
 import { head, weighs } from './said.js';
-import { STUFF as X, HOMES, SPOTS, FORCE } from './land.js';
+import { STUFF as X, HOMES, FORCE } from './land.js';
 import * as M from './mind.js';
 import { ways } from './matter.js';
 import { liveAt, named } from './known.js';
+import { HOW } from './limbs.js';
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v),
   num = (r) => +String(r).slice(1),
   isP = (r) => typeof r === 'string' && r[0] === 'p' && r.length < 4,
@@ -14,36 +15,35 @@ export const worth = (x, n) => (X[x] ? r1(Math.min(80, n * (X[x].val ?? 0.2) * 4
 export function deltas(W, e) {
   if (e.d) return e.d;
   const D = [],
-    own = (r) => (HOMES[r] ? r : (SPOTS[r]?.own ?? null)),
     to = e.to,
-    x = e.x;
-  if (e.a === '옮김') {
-    if (x?.[0] === 'p') D.push([x, '몸', e.to?.[0] === 'h' || e.to === 'bed' ? 26 : 6]);
-    else {
-      const v = worth(x, e.n ?? 1),
-        a = own(e.from),
-        b = isP(to) ? to : own(to);
-      if (a && (!W.p[e.w] || a !== W.p[e.w].home)) D.push([a, '재산', -v]);
-      else if (e.from && !a && !e.mine && !isP(e.from) && e.from[0] !== 'b' && W.store[e.from]) {
-        const n = e.n ?? 1,
-          left = W.has(e.from, x),
-          k = n / (left + n),
-          lose = r1(v * k * k);
-        if (lose >= 1) D.push([e.from, '재산', -lose]);
-      }
-      if (to?.[0] === 'm') {
-        const q = num(to),
-          k = e.n ?? 1,
-          h = W.eased?.(q, x, k) ?? 0;
-        D.push(['p' + q, '몸', h]);
-      } else if (b && b !== 'p' + e.w && b !== a) {
-        D.push([b, '재산', v]);
-        if (isP(b)) {
-          const h = Math.round((W.eased?.(num(b), x, e.n ?? 1) ?? 0) * 0.6);
-          if (h) D.push([b, '몸', h]);
-        }
-      }
-    }
+    x = e.x,
+    n = e.n ?? 1,
+    v = worth(x, n),
+    /* 함께 쓰는 데에서는 거기 있던 것 가운데 얼마를 덜거나 보탰나로 친다 */ part = (r) => {
+      const k = n / Math.max(n, W.has(r, x) + (e.a === '잇기' ? n : 0));
+      return r1(v * k * k);
+    };
+  if (e.a === '잇기') {
+    const H = HOW[e.how];
+    if (isP(x)) {
+      if (H.back) D.push([x, '몸', 6]);
+      else if (H.wrap) D.push([x, '마음', 12]);
+    } else if (!X[x] || !e.from || e.from === 'p' + e.w || e.back);
+    else if (isP(e.from) || (HOMES[e.from] && e.from !== W.p[e.w]?.home)) D.push([e.from, '재산', -v]);
+    else if (W.store[e.from] && !HOMES[e.from] && part(e.from) >= 1) D.push([e.from, '재산', -part(e.from)]);
+  } else if (e.a === '끊기') {
+    if (isP(x)) {
+      if (HOMES[to]) D.push([x, '몸', 26]);
+    } else if (to?.[0] === 'm') D.push(['p' + num(to), '몸', W.eased?.(num(to), x, n) ?? 0]);
+    else if (isP(to)) {
+      D.push([to, '재산', v]);
+      const h = Math.round((W.eased?.(num(to), x, n) ?? 0) * 0.6);
+      if (h) D.push([to, '몸', h]);
+    } else if (HOMES[to] && !e.b) D.push([to, '재산', v]);
+    else if (W.store[to] && !e.b && part(to) >= 1) D.push([to, '재산', part(to)]);
+  } else if (e.a === '삼키기') D.push(['p' + e.w, '몸', W.eased?.(e.w, x, n) ?? 0]);
+  else if (e.a === '힘') {
+    if (isP(e.on)) D.push([e.on, '몸', -Math.round(8 + 28 * (e.size ?? 0.5))]);
   } else if (e.a === '바꿈') {
     const h = W.p[e.w]?.home;
     if (e.ok === false) D.push([h, '재산', -6]);
@@ -59,12 +59,9 @@ export function deltas(W, e) {
       ] ?? 0,
     ]);
   else if (e.a === '떨어짐') {
-    if (e.how === '깨짐') D.push([own(e.to) ?? e.to, '재산', -Math.max(6, worth(x, e.n ?? 1) * 1.5)]);
+    if (e.how === '깨짐') D.push([e.to, '재산', -Math.max(6, worth(x, e.n ?? 1) * 1.5)]);
     else if (e.how === '무게') D.push([e.to, '쓸모', -14]);
-    else if (e.how === '바람') D.push([own(e.to) ?? e.to, '재산', -3]);
-  } else if (e.a === '닿음') {
-    if (e.how === 1) D.push([to, '마음', 12]);
-    else if (e.how >= 3) D.push([to, '몸', -22]);
+    else if (e.how === '바람') D.push([e.to, '재산', -3]);
   } else if (e.a === '말') {
     const v = weighs(e.c, e.w, to);
     if (v && typeof to === 'number') D.push(['p' + to, '마음', v]);
@@ -99,7 +96,7 @@ export const feel = (me, e) => {
   return v;
 };
 // 몸이 늘 하는 것들. 이것만으로는 이야깃거리가 아니다
-const COMMON = new Set(['이동', '옮김', '손쓰기', '쉼', '바꿈', '닿음', '말', '깸', '날', '묵음']);
+const COMMON = new Set(['이동', '잇기', '끊기', '삼키기', '자세', '쉬기', '힘', '손쓰기', '바꿈', '말', '깸', '날', '묵음']);
 // 얼마나 기억에 남나: 달라진 크기와, 내 일인 정도와, 드문 정도. 늘 있는 일은 곧 잊는다
 export const mark = (me, e) => {
   let v = 0;
@@ -167,30 +164,36 @@ export function learnOf(me, e, t, trust = 1, at = null) {
 }
 // 남의 것을 가져가는 것을 보고 스스로 판별한다: 누구의 것이라고 믿나, 허락한 기억이 있나, 주인이 곁에 있나. 가져가는 사람의 속은 모른다
 export function judge(me, e, near) {
-  if (e.a === '옮김' && HOMES[e.to] && e.w && e.w !== me.id && liveAt(me, e.w) !== e.to && !e.give) {
+  if (e.a === '끊기' && HOMES[e.to] && X[e.x] && e.w && e.w !== me.id && liveAt(me, e.w) !== e.to) {
     const k = e.to + e.x,
       B = (me.mem.put2 ??= {}),
       o = B[k];
     B[k] = { w: e.w, n: (o?.w === e.w ? o.n : 0) + (e.n ?? 1), t: e.t };
   }
-  if (e.a !== '옮김' || !e.from || e.from[0] === 'p' || e.x?.[0] === 'p' || !e.w || e.w === me.id) return e;
-  const o = { ...e };
-  delete o.sly;
-  const own = HOMES[e.from] ? e.from : (me.mem.place[e.from]?.own ?? null);
-  if (!own || liveAt(me, e.w) === own || M.dwellOf(me, own).includes(e.w)) return o;
-  if (X[e.x]?.trash || (me.mem.put2?.[own + e.x]?.w === e.w && me.mem.put2[own + e.x].n >= (e.n ?? 1))) return o;
-  const L = me.mem.let?.[e.w];
-  if (own === me.home) {
-    if (L && e.t - L.t < 2880 && (!L.x || L.x === e.x)) {
-      o.let = 1;
-      return o;
-    }
-    o.sly = true;
-  } else if (!near.some((q) => M.dwellOf(me, own).includes(q)) && M.rel(me, e.w).like < 45) o.sly = true;
-  if (o.sly) {
-    o.own = own;
-    o.took = 1;
+  if (e.a !== '잇기' || !e.from || !X[e.x] || !e.w || e.w === me.id || e.let || e.back) return e;
+  const hand = isP(e.from),
+    own = hand ? (num(e.from) === me.id ? me.home : liveAt(me, num(e.from))) : HOMES[e.from] ? e.from : (me.mem.place[e.from]?.own ?? null),
+    o = { ...e };
+  if (!own || (!hand && (liveAt(me, e.w) === own || M.dwellOf(me, own).includes(e.w)))) {
+    /* 제집 것이거나 누구의 것도 아닌 줄 안다 */ if (own) o.d = (e.d ?? []).filter(([r]) => r !== e.from);
+    return o;
   }
+  if (X[e.x]?.trash || (me.mem.put2?.[own + e.x]?.w === e.w && me.mem.put2[own + e.x].n >= (e.n ?? 1))) return o;
+  const L = me.mem.let?.[e.w],
+    ours = own === me.home;
+  if (ours && L && e.t - L.t < 2880 && (!L.x || L.x === e.x)) {
+    o.let = 1;
+    return o;
+  }
+  /* 남의 집 것이면, 그 집 사람이 곁에 있거나 믿을 만한 사람일 때는 허락을 받았겠거니 한다 */ if (
+    !ours &&
+    (near.some((q) => M.dwellOf(me, own).includes(q)) || M.rel(me, e.w).like >= 45)
+  )
+    return o;
+  if (ours) o.d = [...(e.d ?? []).filter(([r]) => r !== e.from), [own, '재산', -worth(e.x, e.n ?? 1)]]; /* 덜어 간 만큼이 고스란히 우리 손해다 */
+  if (!hand) o.sly = true;
+  o.own = own;
+  o.took = 1;
   return o;
 }
 // 하루에 그만큼은 식구가 쓴다. 그보다 많이 비었으면 누가 가져간 것이다

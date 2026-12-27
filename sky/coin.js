@@ -102,7 +102,7 @@ export function annotate(me, e) {
     if (!c) return;
     seen(c.w, c.bn);
     seen(c.who);
-    for (const r of [c.to, c.from, c.at, c.own]) {
+    for (const r of [c.to, c.from, c.at, c.own, c.on]) {
       if (typeof r === 'number') seen(r);
       else if (/^[pm]\d/.test(r ?? '')) seen(num(r));
       else if (HOMES[r] || SPOTS[r]) {

@@ -8,9 +8,10 @@ import { mourning } from './hurt.js';
 import { draining, yields } from './course.js';
 import { mark, usual, sway, learnOf, feel } from './feel.js';
 import { relief, shelter, tending, catching, ripe, eased, caring } from './needs.js';
+import { HOW, grab, don, loose, swallow, posed, ease, shove, sit, squat, lie, isBody, who } from './limbs.js';
 export { eased };
 import { servesAs, alike, base, edge, digs, isSheet } from './stuff.js';
-import { TAKE, bid, core, feels } from './said.js';
+import { TAKE, HAND, bid, core, feels } from './said.js';
 import { prayer, urge } from './talk.js';
 import { together, face, named, liveAt, dwell, crew, bond, about } from './known.js';
 import { ways, fits, named0 as thing, fires0 as hearth, grip0 as grip, windy, mid, kindOf } from './matter.js';
@@ -36,11 +37,11 @@ export const isChild = (q) => PEOPLE[q].age < 14;
 const KIDS = PEOPLE.map((p, i) => (p && p.age < 17 ? i : 0)).filter(Boolean),
   parentOf = (a, b) => (FAMILY.parent[a] ?? []).includes(b);
 export const press = (v) => (v <= 18 ? 0 : sq((v - 18) / 82) * 100);
-export const kg = (hand) => {
+export const kg = (hand, all) => {
     let w = 0;
-    for (const x in hand) for (const l of hand[x]) w += l.n * X[x].w;
+    for (const x in hand) for (const l of hand[x]) if (all || !l.back) w += l.n * X[x].w;
     return w;
-  },
+  } /* 손에 실린 무게. all 이면 등에 진 것까지 */,
   n0 = (lots) => {
     let n = 0;
     for (const l of lots ?? []) n += l.n;
@@ -172,6 +173,7 @@ export const meet = (me, ref, S, old) =>
     alms: S.alms,
     gift: S.gift,
     lend: S.lend,
+    pull: S.pull,
     wild: old ? S.has : undefined,
     use: old ? { ...S.use } : {},
     folk: old ? (S.use?.모임 ?? 0) : 0,
@@ -239,11 +241,10 @@ export const note = (me, ref, x, n, t, src) => {
   const s = (me.mem.stock[ref] ??= {});
   s[x] = { n: Math.max(0, n), t, src, top: Math.max(n, (s[x]?.top ?? 0) * (src ? 1 : 0.9995)) };
 };
-const go = (to, o) => ({ a: '이동', to, ...o }),
-  mv = (x, n, from, to, o) => ({ a: '옮김', x, n, from, to, ...o });
-const wait = (n, o) => ({ a: '쉼', pose: '서기', n, ...o }),
+const go = (to, o) => ({ a: '이동', to, ...o });
+const wait = ease,
   ask = (h, x, n, give, o) => [
-    { a: '말', to: h, c: bid(0, { a: TAKE, x, n, from: h, ...(give ? { give } : {}), ...o }) },
+    { a: '말', to: h, c: bid(0, { a: HAND, x, n, from: h, ...(give ? { give } : {}), ...o }) },
     wait(14, { til: '답' }),
   ];
 const hb = (me, k, h) => {
@@ -372,8 +373,7 @@ export function reach(me, x, n, c, o = {}) {
   const have = held(me, x),
     L = [];
   if (have >= n) return [{ s: [], m: 0, p: 1, sh: 0, n }];
-  const t = c.t,
-    id = P_(me.id);
+  const t = c.t;
   let k = Math.min(n - have, room(me, x));
   const lay = [];
   /* 손이 차 있으면 무거운 것부터 내려놓고 집는다 */ if (k <= 0) {
@@ -395,7 +395,7 @@ export function reach(me, x, n, c, o = {}) {
     const q = Math.min(k, Math.floor(grown(me, ref, x, t)));
     if (q >= 1)
       L.push({
-        s: [...to(ref), ...lay.map((y) => mv(y, n0(me.hand[y]), id, ref)), mv(x, q, ref, id, own)],
+        s: [...to(ref), ...lay.map((y) => loose(y, n0(me.hand[y]), ref)), grab(x, q, ref, own)],
         m: D(ref) + 2 + lay.length,
         p,
         sh,
@@ -435,7 +435,7 @@ export function reach(me, x, n, c, o = {}) {
     // 허락 없이: 부끄러움은 정직에서, 겁은 들킬 것 같은 정도에서 나온다
     const eyes = me.at === h ? c.near.filter((v) => !v.sleep && v.id !== me.id && !v.child).length : 0.2 + awake(me, h, c);
     L.push({
-      s: [...to(h), mv(x, Math.min(q, 3), h, id, { sly: true })],
+      s: [...to(h), grab(x, Math.min(q, 3), h, { sly: true })],
       m: D(h) + 2,
       p: 0.9,
       sh: 46 * p13(me.t.정직) + eyes * (14 + 18 * me.t.겁) - (t - no < 2880 ? 5 : 0) - press(me.g.허기) * 0.12,
@@ -453,7 +453,7 @@ export function reach(me, x, n, c, o = {}) {
         const up = awake(me, h, c),
           like = Math.max(...F.map((v) => rel(me, v).like));
         L.push({
-          s: [...to(h), ...ask(h, x, q, null, { from: f, ...(lacks(me, h, o.for) ? { mk: o.for } : {}) }), go(f), mv(x, q, f, id)],
+          s: [...to(h), ...ask(h, x, q, null, { from: f, ...(lacks(me, h, o.for) ? { mk: o.for } : {}) }), go(f), grab(x, q, f)],
           m: D(h) + c.span(h, f) + 7,
           p: clamp(0.45 + like / 160 - (t - no < 7200 ? 0.3 : 0), 0.1, 0.92) * (0.05 + 0.95 * up),
           sh: 4 + me.t.겁 * 4 + 2 * me.mem.owe.length + 16 * (1 - up),
@@ -463,7 +463,7 @@ export function reach(me, x, n, c, o = {}) {
       }
       const eyes = 0.2 + 0.8 * awake(me, f, c);
       L.push({
-        s: [...to(f), mv(x, Math.min(k, 3), f, id, { sly: true })],
+        s: [...to(f), grab(x, Math.min(k, 3), f, { sly: true })],
         m: D(f) + 2,
         p: 0.9,
         sh: 38 * p13(me.t.정직) + eyes * (10 + 14 * me.t.겁),
@@ -483,10 +483,16 @@ export const costOf = (me, m, c) => cost(me, m, c),
   crew2 = (me) => crew(me).length;
 const cost = (me, m, c) =>
   m * (0.052 - 0.028 * me.t.부지런 + 0.13 * p15(me.g.피로 / 100)) + (c.dark > 0.6 ? m * 0.06 + me.t.겁 * 4 : 0) + (c.wet ? m * 0.08 : 0);
-const stash = (me, x, n) => [go(me.home), mv(x, n, P_(me.id), me.home)];
+const stash = (me, x, n) => [go(me.home), loose(x, n, me.home)];
+// 손에 든 것을 먹거나 마신다. 끼니는 어디서든 앉아서 먹는다. 걸터앉을 것이 있으면 거기, 없으면 땅에. s 는 손에 넣기까지의 길
+const dine = (me, s, x, n) => {
+  const at = s.findLast((k) => k.a === '이동')?.to ?? me.at,
+    e = eff(me, x);
+  return [...s, ...(e.h + e.raw > 0 ? [posed('앉기', at ?? null, { opt: 1 })] : []), swallow(x, n)];
+};
 // ---- 지금 할 만한 일들
 // 제 몸을 돌보는 일은 앓아도 덜 끌리지 않는다
-const BODILY = new Set(['허기', '목마름', '피로', '추움', '앓음', '볼일', '비', '불길', '쉼', '어둠']);
+const BODILY = new Set(['허기', '목마름', '피로', '추움', '앓음', '볼일', '비', '불길', '숨 돌림', '어둠']);
 // 어린 만큼(0~1): 뛰노는 것이 좋은 나이에서 차츰 준다
 const youth = (q) => clamp((17 - PEOPLE[q].age) / 5, 0, 1);
 // 젖은 몸으로, 또는 비를 맞으며 밖에 있을 만큼 더 추워지리라 여긴다. 무슨 일을 하러 나서든 같은 저울에서 빠진다
@@ -501,8 +507,8 @@ const chilled = (me, s, why, c) => {
       n += /^p\d/.test(k.to ?? '') ? 6 : at === k.to ? 0 : (c.span?.(at, k.to) ?? 6);
       at = k.to;
     } else if (k.a === '손쓰기' && out(k.b?.ref ?? at)) n += 30;
-    else if (k.a === '쉼' && out(k.at ?? at)) n += k.n ?? 10;
-    else if (k.a === '옮김' && out(at)) n += 1;
+    else if (k.a === '쉬기' && out(k.at ?? at)) n += k.n ?? 10;
+    else if ((k.a === '잇기' || k.a === '끊기' || k.a === '삼키기') && out(at)) n += 1;
   }
   return n ? press(Math.min(100, me.g.추움 + n * r)) - press(me.g.추움) : 0;
 };
@@ -511,7 +517,6 @@ export function consider(me, c) {
     t = c.t,
     h = c.h,
     g = me.g,
-    id = P_(me.id),
     kid = isChild(me.id),
     small = me.age < 10,
     weak = clamp((me.sick - 22) / 62, 0, 1),
@@ -534,7 +539,7 @@ export function consider(me, c) {
       if (
         v > 0 &&
         s.length &&
-        !(me.mem.deep && s.some((k) => (k.a === '이동' || k.a === '쉼') && barred(me, k.to ?? k.at ?? '') && !k.ford)) &&
+        !(me.mem.deep && s.some((k) => (k.a === '이동' || k.a === '자세') && barred(me, k.to ?? k.at ?? '') && !k.ford)) &&
         !s.some((k) => k.a === '이동' && /^p\d/.test(k.to ?? '') && lostNow(me, num(k.to), c))
       )
         L.push({ why, v, s, ...o });
@@ -571,22 +576,16 @@ export function consider(me, c) {
           risk +
           (e.ill ? 0 : lure(x) * (me.age < 14 ? 0.55 : 0.25));
       for (const w of reach(me, x, n, c))
-        add(
-          '허기',
-          gain * w.p * Math.min(1, w.n / n) - cost(me, w.m, c) - w.sh * (w.sly && small ? 0.8 : 1),
-          [...w.s, mv(x, Math.min(n, w.n), id, 'm' + me.id)],
-          { sly: w.sly, ask: w.ask, x },
-        );
+        add('허기', gain * w.p * Math.min(1, w.n / n) - cost(me, w.m, c) - w.sh * (w.sly && small ? 0.8 : 1), dine(me, w.s, x, Math.min(n, w.n)), {
+          sly: w.sly,
+          ask: w.ask,
+          x,
+        });
     }
   if (g.허기 > 78)
     for (const x of lists(me).raw)
       for (const w of reach(me, x, 4, c, { own: true }))
-        add(
-          '허기',
-          (press(g.허기) - press(g.허기 - me.mem.tried[x].raw * 4)) * 0.7 - cost(me, w.m, c),
-          [...w.s, mv(x, Math.min(4, w.n), id, 'm' + me.id)],
-          { x },
-        ); // 굶으면 날것이라도 씹는다
+        add('허기', (press(g.허기) - press(g.허기 - me.mem.tried[x].raw * 4)) * 0.7 - cost(me, w.m, c), dine(me, w.s, x, Math.min(4, w.n)), { x }); // 굶으면 날것이라도 씹는다
   if (g.목마름 > 24 || c.woke) {
     let got = 0;
     for (const x of [...drinks(me), ...lists(me).odd]) {
@@ -601,7 +600,7 @@ export function consider(me, c) {
           (e.h > 2 ? Math.max(0, press(g.허기) - press(Math.max(0, g.허기 - e.h * n))) * 0.6 - lose(me, x, n) * 0.6 : 0);
       for (const w of reach(me, x, n, c, { most: 2 })) {
         got = 1;
-        add('목마름', gain * w.p - cost(me, w.m, c) - w.sh, [...w.s, mv(x, Math.min(n, w.n), id, 'm' + me.id)], { sly: w.sly, x });
+        add('목마름', gain * w.p - cost(me, w.m, c) - w.sh, dine(me, w.s, x, Math.min(n, w.n)), { sly: w.sly, x });
       }
     }
     if (!got) seek('목마름', press(g.목마름));
@@ -614,12 +613,12 @@ export function consider(me, c) {
   catching(me, c, add);
   if (g.피로 > 22 || ill || c.late) {
     const v = press(g.피로) * (c.late ? 1 : 0.3 + 0.7 * weak) + nightly * Math.min(1, g.피로 / 30) + 40 * weak;
-    if (c.late || ill || g.피로 > 78 || nightly) add('피로', v - cost(me, D(home), c) * 0.6, [...to(home), { a: '쉼', pose: '눕기', at: home }]);
+    if (c.late || ill || g.피로 > 78 || nightly) add('피로', v - cost(me, D(home), c) * 0.6, [...to(home), ...lie(home)]);
     {
       const N = JOIN && (c.late || g.피로 > 78 || nightly) ? rests(me, c) : null;
-      if (N) add('피로', v + N.v - cost(me, D(N.k), c) * 0.6, [...(me.at === N.k ? [] : [go(N.k)]), { a: '쉼', pose: '눕기', at: N.k, nest: 1 }]);
+      if (N) add('피로', v + N.v - cost(me, D(N.k), c) * 0.6, [...(me.at === N.k ? [] : [go(N.k)]), ...lie(N.k, { nest: 1 })]);
     }
-    if (g.피로 > 86) add('피로', v + (g.피로 - 86) * 6 - 14, [{ a: '쉼', pose: '눕기', at: me.at }]);
+    if (g.피로 > 86) add('피로', v + (g.피로 - 86) * 6 - 14, lie(me.at));
   }
   if (g.피로 > 24 && !c.late && !c.wet)
     for (const s of [...where(me, (S, q) => S.see.seat && !S.see.foul && !S.alms && q !== me.at), me.at])
@@ -627,26 +626,23 @@ export function consider(me, c) {
         add(
           '피로',
           press(g.피로) * 0.2 + (h > 11.5 && h < 15 ? 2 : 0) + (c.t - (me.worked ?? -1e9) < 60 ? 2.5 : 0) - cost(me, s === me.at ? 0 : D(s), c),
-          [...(s === me.at ? [] : to(s)), { a: '쉼', pose: '앉기', at: s, n: 25 }],
+          [...(s === me.at ? [] : to(s)), ...sit(s, 25)],
         );
   if (me.gut > 52)
     for (const s of [...(HOMES[home] ? [home] : []), ...where(me, (S) => S.use.볼일 || (S.see.foul && S.see.seat))])
       add('볼일', press(me.gut) * 0.9 + (c.woke ? 4 : 0) + (s === home ? (c.late ? 3 : -3) : 1) - cost(me, D(s), c) * 1.2, [
         ...to(s),
-        { a: '쉼', pose: '앉기', at: s, n: 4, relief: 1 },
+        ...squat(s, 4),
       ]);
   if (me.gut > 70 && !HOMES[me.at])
-    add('볼일', press(me.gut) * 0.9 - 11 - 5 * c.near.filter((q) => !q.sleep).length, [
-      { a: '쉼', pose: '앉기', at: me.at ?? null, n: 4, relief: 1, off: 1 },
-    ]); // 급하면 사람 눈을 피해 한데서 본다
+    add('볼일', press(me.gut) * 0.9 - 11 - 5 * c.near.filter((q) => !q.sleep).length, squat(me.at ?? null, 4, { off: 1 })); // 급하면 사람 눈을 피해 한데서 본다
   if (me.down) return L;
   if (!c.late && me.age >= 6 && HOMES[home]) {
     const W = drinks(me).find((x) => X[x].wash);
     if (me.grime > 55 && W && bel(me, home, W) >= 2)
-      add('몸가짐', (me.grime - 50) * 0.22 + (c.woke ? 5 : 0) - cost(me, D(home), c), [...to(home), mv(W, 1, home, id), mv(W, 1, id, 'b' + me.id)]);
+      add('몸가짐', (me.grime - 50) * 0.22 + (c.woke ? 5 : 0) - cost(me, D(home), c), [...to(home), grab(W, 1, home), loose(W, 1, 'b' + me.id)]);
     const O = GARB.find((x) => bel(me, home, x) >= 1);
-    if (me.worn >= 3 && O)
-      add('몸가짐', 4 + me.worn * 0.9 + (c.woke ? 5 : 0) - cost(me, D(home), c), [...to(home), mv(O, 1, home, id), mv(O, 1, id, 'b' + me.id)]);
+    if (me.worn >= 3 && O) add('몸가짐', 4 + me.worn * 0.9 + (c.woke ? 5 : 0) - cost(me, D(home), c), [...to(home), grab(O, 1, home), don(O)]);
   }
   // 살림: 있는 데서 가져다 놓기, 바꾸러 가기
   const dil = (0.55 + 0.75 * T.부지런) * (HOMES[home] ? 1 : 0.2) * ripe(me, 11),
@@ -657,7 +653,7 @@ export function consider(me, c) {
     wick = lampw && Object.keys(lampw.need)[0],
     wk = wick && tap(me, wick),
     dusk = lampw && h > 16 && h < 20 && hb(me, lampw.key, 18.7) > 1;
-  if (dusk && h < 18.7 && held(me, wick) < 4 && wk) add('어둠', 13 - cost(me, D(wk), c), [...to(wk), mv(wick, 7, wk, id)]);
+  if (dusk && h < 18.7 && held(me, wick) < 4 && wk) add('어둠', 13 - cost(me, D(wk), c), [...to(wk), grab(wick, 7, wk)]);
   for (const x of carry) {
     if (x === wick && dusk) continue;
     const n = held(me, x),
@@ -665,7 +661,7 @@ export function consider(me, c) {
     if (n > keep)
       add('살림', 5 + kg(me.hand) * 0.8 + sum(me, x, n) * 0.25 - cost(me, D(home), c) * 0.4 - (me.at === home ? 0 : 3), [
         ...to(home),
-        mv(x, n, id, home),
+        loose(x, n, home),
       ]);
   }
   // 두고 온 것을 가지러 간다. 못 쓸 것은 거름더미로 치운다
@@ -691,7 +687,7 @@ export function consider(me, c) {
           ) {
             const n = Math.min(room(me, x), Math.floor(K[x].n));
             if (n >= 2)
-              add('살림', sum(me, x, n) * dil * 0.9 + 3 - cost(me, D(s) + c.span(s, home), c), [...to(s), mv(x, n, s, id), ...stash(me, x, n)], {
+              add('살림', sum(me, x, n) * dil * 0.9 + 3 - cost(me, D(s) + c.span(s, home), c), [...to(s), grab(x, n, s), ...stash(me, x, n)], {
                 x,
               });
           }
@@ -709,13 +705,13 @@ export function consider(me, c) {
             add(
               '살림',
               (s === home ? 7 : S?.alms ? 4 + 8 * T.믿음 : 2) + Math.min(w, 10) * (0.5 + 1.2 * T.부지런) - cost(me, D(s) + c.span(s, dump), c) * 0.7,
-              [...to(s), mv(x, n, s, id), go(dump), mv(x, n, id, dump)],
+              [...to(s), grab(x, n, s), go(dump), loose(x, n, dump)],
               { x },
             );
         }
     }
   if (dump)
-    for (const x in me.hand) if (X[x].trash && held(me, x) >= 1) add('살림', 12 - cost(me, D(dump), c) * 0.4, [...to(dump), mv(x, 99, id, dump)]);
+    for (const x in me.hand) if (X[x].trash && held(me, x) >= 1) add('살림', 12 - cost(me, D(dump), c) * 0.4, [...to(dump), loose(x, 99, dump)]);
   // 함께 쓰는 자리에 있어야 할 것이 모자라면 채운다: 가진 것을 가져다 놓거나, 만들 줄 알면 만든다
   if (me.age >= 11 && !c.late)
     for (const s in WANT)
@@ -724,17 +720,17 @@ export function consider(me, c) {
           const n = WANT[s][x],
             b = bel(me, s, x),
             left = b < n && FORCE_TOOL.has(x) && Object.keys(me.mem.stock).find((q) => q !== s && spot(me, q) && !WANT[q]?.[x] && bel(me, q, x) >= 1);
-          if (left) add('살림', 20 * dil - cost(me, D(left) + c.span(left, s), c), [...to(left), mv(x, 1, left, id), go(s), mv(x, 1, id, s)], { x });
+          if (left) add('살림', 20 * dil - cost(me, D(left) + c.span(left, s), c), [...to(left), grab(x, 1, left), go(s), loose(x, 1, s)], { x });
           if (b >= n || !me.mem.stock[s]?.[x]) continue;
           const v = 8 + 7 * T.인정 + 14 * (1 - b / n) + (FORCE_TOOL.has(x) ? 5 : 0),
             own = Math.floor(bel(me, home, x)) - (X[x].tap ? 1 : 0),
             k = Math.min(own, n * 2, room(me, x));
           if (left) continue;
-          if (k >= 1) add('살림', v * dil - cost(me, D(home) + c.span(home, s), c), [...to(home), mv(x, k, home, id), go(s), mv(x, k, id, s)], { x });
+          if (k >= 1) add('살림', v * dil - cost(me, D(home) + c.span(home, s), c), [...to(home), grab(x, k, home), go(s), loose(x, k, s)], { x });
           else
             for (const w of ways())
               if (w.out === x && (me.sk[w.key] ?? 0) >= 0.3) {
-                const q = make(me, w, c, dil, v * (0.5 + 0.7 * me.sk[w.key]), (at0) => [mv(x, 99, at0, id), go(s), mv(x, 99, id, s)]);
+                const q = make(me, w, c, dil, v * (0.5 + 0.7 * me.sk[w.key]), (at0) => [grab(x, 99, at0), go(s), loose(x, 99, s)]);
                 if (q) {
                   delete q.joy;
                   L.push(q);
@@ -775,7 +771,7 @@ export function consider(me, c) {
             add(
               '살림',
               (sum(me, x, q) * dil - lose(me, y, m)) * clamp(0.6 + like / 200, 0.2, 1) - cost(me, D(home) + c.span(home, b) * 2, c) - 1,
-              [...to(home), mv(y, m, home, id), go(b), ...ask(b, x, q, { x: y, n: m }), ...stash(me, x, q)],
+              [...to(home), grab(y, m, home), go(b), ...ask(b, x, q, { x: y, n: m }), ...stash(me, x, q)],
               { x, swap: y },
             );
           }
@@ -801,12 +797,11 @@ export function consider(me, c) {
         const v = (o.mine ? 15 : own ? 7 : S?.alms ? 3 + 9 * T.믿음 : 2) + 8 * T.부지런 * (o.mine || own || S?.alms ? 1 : 0.4) - cost(me, D(s), c);
         if (X[o.x].trash) {
           if (dump)
-            add('살림', v - cost(me, c.span(s, dump), c) * 0.6, [...to(s), mv(o.x, 1, s, id, { off: o.at }), go(dump), mv(o.x, 99, id, dump)], {
+            add('살림', v - cost(me, c.span(s, dump), c) * 0.6, [...to(s), grab(o.x, 1, s, { off: o.at }), go(dump), loose(o.x, 99, dump)], {
               x: o.x,
               whom: 'fell',
             });
-        } else if (S?.alms || !S?.wild?.[o.x])
-          add('살림', v, [...to(s), mv(o.x, 1, s, id, { off: o.at }), mv(o.x, 1, id, s)], { x: o.x, whom: 'fell' });
+        } else if (S?.alms || !S?.wild?.[o.x]) add('살림', v, [...to(s), grab(o.x, 1, s, { off: o.at }), loose(o.x, 1, s)], { x: o.x, whom: 'fell' });
       }
     }
   // 바꿈: 드는 것을 모으고, 하는 곳으로 가고, 나온 것을 집에 둔다
@@ -829,12 +824,7 @@ export function consider(me, c) {
       add(
         '살림',
         24 + sum(me, o.x, o.n) * 0.4 - cost(me, d, c) * 0.5,
-        [
-          ...to(o.ref),
-          wait(60, { til: o }),
-          mv(o.x, 99, o.ref, id, { off: o.at }),
-          ...(o.ref === home ? [mv(o.x, 99, id, home)] : stash(me, o.x, 99)),
-        ],
+        [...to(o.ref), wait(60, { til: o }), grab(o.x, 99, o.ref, { off: o.at }), ...(o.ref === home ? [loose(o.x, 99, home)] : stash(me, o.x, 99))],
         { x: o.x, whom: 'hot' },
       );
   }
@@ -857,7 +847,7 @@ export function consider(me, c) {
           c,
           1,
           press(g.심심) * (kid ? 0.7 : 0.2) + 7 * X[w.out].joy * (0.4 + T.인정) + (kid ? 4 : 0),
-          b ? [go(P_(b)), mv(w.out, 1, id, P_(b))] : stash(me, w.out, 1),
+          b ? [go(P_(b)), loose(w.out, 1, P_(b))] : stash(me, w.out, 1),
         );
         if (k) {
           k.why = '심심';
@@ -897,7 +887,7 @@ export function consider(me, c) {
     } else {
       const w = ways().find((q) => q.name === v.k.p),
         den = liveAt(me, v.to),
-        k = w && make(me, w, c, 1, val, (at0) => [mv(w.out, 99, at0, id), ...(den ? [go(den), mv(w.out, 99, id, P_(v.to), { any: 1 })] : [])]);
+        k = w && make(me, w, c, 1, val, (at0) => [grab(w.out, 99, at0), ...(den ? [go(den), loose(w.out, 99, P_(v.to), { any: 1 })] : [])]);
       if (k) {
         k.why = '약속';
         k.vow = v;
@@ -939,29 +929,28 @@ export function consider(me, c) {
           (me.mem.awe ?? 0) * 6 -
           lose(me, f, 2) * 0.6 -
           cost(me, D(home) + c.span(home, shrine), c),
-        [...to(home), mv(f, 2, home, id), go(shrine), mv(f, 2, id, shrine), ...pray(me, c, shrine)],
+        [...to(home), grab(f, 2, home), go(shrine), loose(f, 2, shrine), ...pray(me, c, shrine)],
       );
   }
   if (!shrine && !c.late) {
     const v = press(g.신심) * 0.3 + me.mem.guilt * 12 * T.정직 + (me.mem.awe ?? 0) * 6 * pious - (t - (me.prayed ?? -1e9) < 300 ? 26 : 0);
     add('신심', v, pray(me, c, me.at ?? null));
   } // 빌 자리가 없으면 있는 데서 빈다
-  if (belfry && me.age > 13 && bell > 300 && ((h > 5.1 && h < 6.6) || (h > 17.9 && h < 19.2)))
-    add('신심', 9 * pious * pious + hb(me, belfry, h) * 1.6 - cost(me, D(belfry), c) * 0.6 - 4, [...to(belfry), { a: '닿음', to: belfry, how: 2 }], {
-      key: belfry,
-    });
+  const rope = belfry && spot(me, belfry).pull;
+  /* 거기 매인 줄을 당기면 멀리까지 들린다 */ if (rope && me.age > 13 && bell > 300 && ((h > 5.1 && h < 6.6) || (h > 17.9 && h < 19.2)))
+    add(
+      '신심',
+      9 * pious * pious + hb(me, belfry, h) * 1.6 - cost(me, D(belfry), c) * 0.6 - 4,
+      [...to(belfry), grab(rope, 1, belfry), shove(rope, 1, { dir: [0, -1, 0] }), loose(rope, 1, belfry)],
+      { key: belfry },
+    );
   const grave = usedFor(me, '그리움');
   if (me.lost && grave && !c.late && !c.wet) {
     const v = me.grief * 0.16;
     for (const x in X)
       if (X[x].see?.includes('고움') && !X[x].joy)
         for (const w of reach(me, x, 1, c, { own: true }))
-          add('그리움', v - cost(me, w.m + c.span(w.ref ?? me.at, grave), c), [
-            ...w.s,
-            go(grave),
-            mv(x, 1, id, grave),
-            { a: '쉼', pose: '앉기', at: grave, n: 18 },
-          ]);
+          add('그리움', v - cost(me, w.m + c.span(w.ref ?? me.at, grave), c), [...w.s, go(grave), loose(x, 1, grave), ...sit(grave, 18)]);
   }
   // 빚과 되갚음
   for (const o of me.mem.owe)
@@ -977,9 +966,9 @@ export function consider(me, c) {
       if (n > room(me, x) || bel(me, home, x) < n) continue;
       add('빚', 6 + 12 * T.정직 - lose(me, x, n) * 0.4 - cost(me, D(home) + c.span(home, liveAt(me, o.to)), c), [
         ...to(home),
-        mv(x, n, home, id),
+        grab(x, n, home),
         go(liveAt(me, o.to)),
-        mv(x, n, id, P_(o.to), { any: 1, debt: o }),
+        loose(x, n, P_(o.to), { any: 1, debt: o }),
       ]);
     }
   // 할 말이 남은 사람에게 간다
@@ -1005,14 +994,14 @@ export function consider(me, c) {
           [
             ...(w && !w.child && me.at !== at0 ? [{ a: '말', to: w.id, c: bid(me.id, { a: '이동', w: w.id, to: at0, with: me.id }) }] : []),
             ...to(at0),
-            { a: '쉼', pose: '앉기', at: at0, n: 45 },
+            ...sit(at0, 45),
           ],
         );
       }
     for (const at0 of where(me, (S) => S.see.seat && S.folk > 0.5 && !S.see.foul && !S.alms && !S.see.roof))
       add('외로움', (lone + bore * 0.4 + 2 * T.말수) * Math.min(1.15, 0.45 + 0.2 * spot(me, at0).folk) - cost(me, D(at0), c) - (c.wet ? 8 : 0), [
         ...to(at0),
-        { a: '쉼', pose: '앉기', at: at0, n: 22 },
+        ...sit(at0, 22),
       ]);
     if (me.age > 5 && !c.wet)
       for (const s in me.mem.place) {
@@ -1090,10 +1079,10 @@ export function consider(me, c) {
       },
     });
   if (JOIN && me.mem.gone)
-    mourning(me, c, add, { cost: (m) => cost(me, m, c), kin: (q) => kin(me.id, q), like: (q) => rel(me, q).like, mv, dig: JOIN.dig });
+    mourning(me, c, add, { cost: (m) => cost(me, m, c), kin: (q) => kin(me.id, q), like: (q) => rel(me, q).like, dig: JOIN.dig });
   if (WATER) draining(me, c, calm, { held, bel, strong: (q) => strong(q) - kg(q.hand), cost, w: (x) => X[x].w });
   // 차려입은 채로 살지는 않는다
-  if (me.clad && !c.late) add('몸가짐', 24 - cost(me, D(home), c), [...to(home), mv(me.clad, 1, 'b' + me.id, home)]);
+  if (me.clad && !c.late) add('몸가짐', 24 - cost(me, D(home), c), [...to(home), loose(me.clad, 1, home)]);
   // 거들기: 눈앞에서 일하는 사람
   if (!c.late && me.age >= 6)
     for (const q of c.near)
@@ -1122,7 +1111,7 @@ export function consider(me, c) {
       add('함께', 5 + (small ? 9 : 0) + (h > 17 ? 6 : 0) + rel(me, q.id).like * 0.04, [go(q.going, { with: q.id })]);
   if ((c.dark > 0.45 || h > 19) && me.at !== home) add('어둠', 4 + T.겁 * 7 + (small ? 10 : 0) + (c.late ? 6 : 0), [go(home)]);
   const sweet = spot(me, me.at)?.see.foul && near1(me, c, (S) => S.see.seat && !S.see.foul);
-  add('쉼', 0.8, sweet ? [...to(sweet), { a: '쉼', pose: '앉기', at: sweet, n: 26 }] : [{ a: '쉼', pose: '앉기', at: me.at, n: 26 }]);
+  add('숨 돌림', 0.8, sweet ? [...to(sweet), ...sit(sweet, 26)] : sit(me.at, 26));
   return L;
 }
 // 몸에 익히는 일: 품은 뜻이 있는 사람은 하루에 한 번은 하고 싶고, 아이나 젊은이는 심심풀이로 따라 한다
@@ -1226,12 +1215,7 @@ const source = (me, x) => {
   return b;
 };
 // 가운데 제단에 앉아 원자재를 빈다
-const plead = (x, at) => [
-  go(at),
-  { a: '쉼', pose: '앉기', at, n: 3 },
-  { a: '말', to: '신', c: bid(0, { a: '내림', x }) },
-  { a: '쉼', pose: '앉기', at, n: 3 },
-];
+const plead = (x, at) => [go(at), ...sit(at, 3), { a: '말', to: '신', c: bid(0, { a: '내림', x }) }, ease(3, { at })];
 // 무엇을 만들까: 드는 것을 모아 그 자리에 놓고 힘을 주거나 불을 붙인다. joy 가 있으면 쓸모 대신 그 값으로 따진다
 const joyful = (w) => !!X[w.out]?.joy;
 // 이 자리가 이만한 것을 받칠까. 겪거나 보거나 들은 것으로만 따진다. 들어 본 것끼리는 무게로 견주고, 들어 본 적 없는 것은 그 물건만 안다
@@ -1292,7 +1276,6 @@ const resembles = (me, w) => {
 function make(me, w, c, k, joy, after) {
   const r = w.r,
     h = c.h,
-    id = P_(me.id),
     p = w.key,
     sk = me.sk[p] ?? 0,
     seen = me.mem.watched[w.name] ?? 0,
@@ -1386,7 +1369,7 @@ function make(me, w, c, k, joy, after) {
       load -= n * X[x].w;
       if (hb1(x) >= n) {
         step(home);
-        s.push(mv(x, n, home, id));
+        s.push(grab(x, n, home));
       } else {
         const q = source(me, x);
         if (q && bel(me, q, x) >= n + (X[x].wash ? 3 : 0)) far.push([x, n, q]);
@@ -1416,11 +1399,11 @@ function make(me, w, c, k, joy, after) {
       shy += o.sh;
       const mk = o.s.find((k) => k.c?.mk),
         to = mk && lacks(me, spot(me, mk.c.from)?.own ?? mk.c.from, w.out);
-      if (to) aft = (at2) => [mv(w.out, 99, at2, id), go(to), mv(w.out, 99, id, to)]; /* 만들어 주겠다고 한 것은 그 집에 갖다 준다 */
+      if (to) aft = (at2) => [grab(w.out, 99, at2), go(to), loose(w.out, 99, to)]; /* 만들어 주겠다고 한 것은 그 집에 갖다 준다 */
     }
     for (const [x, n, q] of far) {
       step(q);
-      s.push(mv(x, X[x].grab ? Math.min(X[x].grab, Math.floor(bel(me, q, x))) : n, q, id));
+      s.push(grab(x, X[x].grab ? Math.min(X[x].grab, Math.floor(bel(me, q, x))) : n, q));
     }
     if (me.g.허기 > 14 && at === home && at0 !== home && w.m > 60 && load >= 0.5 && !foods(me).some((x) => held(me, x))) {
       let b = null,
@@ -1430,16 +1413,16 @@ function make(me, w, c, k, joy, after) {
           bv = me.mem.tried[x].h;
           b = x;
         }
-      if (b) s.push(mv(b, 1, home, id));
+      if (b) s.push(grab(b, 1, home));
     } // 도시락
     step(at0);
-    for (const [x, n] of pick) s.push(mv(x, n, at0, id));
+    for (const [x, n] of pick) s.push(grab(x, n, at0));
     const B = { ref: at0 };
     if (FORCE[r.by]?.table && at0 === home) B.tab = 1;
     if (b.i !== undefined) B.i = b.i;
     let wait2 = 0;
     for (const q of w.steps) {
-      if (q.lay) for (const x in q.lay) s.push(mv(A[x].x, need(x), id, at0, { b: B }));
+      if (q.lay) for (const x in q.lay) s.push(loose(A[x].x, need(x), at0, { b: B }));
       else if (q.by) s.push({ a: '손쓰기', by: q.by, p: w.name, b: B });
       else wait2 = q.wait;
     } // 불 위의 것은 기다리지 않아도 된다. 때를 기억했다가 돌아온다
@@ -1450,9 +1433,9 @@ function make(me, w, c, k, joy, after) {
         ...(typeof aft === 'function'
           ? aft(at0)
           : [
-              mv(w.out, 99, at0, id),
-              ...more.map((x) => mv(x, 99, at0, id)),
-              ...(aft ?? (cut ? [] : [...stash(me, w.out, 99), ...more.map((x) => mv(x, 99, id, home))])),
+              grab(w.out, 99, at0),
+              ...more.map((x) => grab(x, 99, at0)),
+              ...(aft ?? (cut ? [] : [...stash(me, w.out, 99), ...more.map((x) => loose(x, 99, home))])),
             ]),
       );
       m += 2 + hsp(at0) * 0.5;
@@ -1494,14 +1477,14 @@ function make(me, w, c, k, joy, after) {
 // ---- 쫓고 쫓기기: 놀 마음이 있는 아이끼리만
 export const playful = (me, c) =>
   youth(me.id) > 0.15 && !me.down && !me.sleep && me.g.피로 < 82 && me.g.허기 < 76 && me.g.심심 > 5 && c.sky !== '비' && !c.late;
-const tag = (q) => [go(P_(q), { run: 1 }), { a: '닿음', to: P_(q), how: 0 }];
+const tag = (q) => [go(P_(q), { run: 1 }), grab(P_(q), 1), loose(P_(q), 1)];
 export const chaseBack = (q) => [wait(1), ...tag(q)];
 // 기도: 앉아서 숨을 고르고, 하늘에 대고 말하고, 잠시 더 앉아 있는다
 const pray = (me, c, at) => {
   const [a, b] = prayer(me, c),
-    sit = (n) => ({ a: '쉼', pose: '앉기', at, n }),
+    rest = (n) => ease(n, { at }),
     say = (k) => ({ a: '말', to: '신', ...k });
-  return [sit(2), say(a), sit(6), ...(b ? [say(b)] : []), sit(5)];
+  return [...sit(at, 2), say(a), rest(6), ...(b ? [say(b)] : []), rest(5)];
 };
 // ---- 일어난 일이 기억이 된다. sal 얼마나 이야깃거리인가
 export function remember(me, e, t, o = {}) {
@@ -1588,6 +1571,11 @@ export const shape = (e) => {
     'src',
     'tree',
     'fix',
+    'on',
+    'with',
+    'size',
+    'pose',
+    'back',
   ])
     if (e[k] !== undefined) o[k] = e[k];
   return o;
@@ -1725,7 +1713,14 @@ export const onRain0 = (me, c) => {
       return null;
   }
   const L = [...(HOMES[me.home] ? [me.home] : []), ...where(me, (S) => S.see.roof)].sort((a, b) => c.dist(a) - c.dist(b));
-  return L[0] && [go(L[0], { away: '비' }), { a: '쉼', pose: '앉기', at: L[0], n: 24 }];
+  return L[0] && [go(L[0], { away: '비' }), ...sit(L[0], 24)];
+};
+// 화가 제 사람됨이 붙드는 것을 넘으면 쥔 것째로 친다. 아니면 맨손이다. 수치는 잠정
+const brandish = (me, rage) => {
+  if (rage - 45 * me.t.인정 < 62) return null;
+  let b = null;
+  for (const x in me.hand) if (X[x].w >= 0.8 && X[x].w < 8 && !eff(me, x).h && !eff(me, x).d && (!b || X[x].w > X[b].w)) b = x;
+  return b;
 };
 export function onSee(me, q, c) {
   // 곁에 온 사람을 보고
@@ -1735,14 +1730,14 @@ export function onSee(me, q, c) {
   if (me.down || c.near.length > 14) return null;
   if (r.like > 38 && s.hurt && t - s.hurt < 700 && !(s.held > t - 900) && q.d < 3.2 && !q.sleep) {
     s.held = t;
-    return { now: [{ a: '닿음', to: P_(q.id), how: 1 }] };
+    return { now: [don(P_(q.id)), loose(P_(q.id), 1)] };
   }
   if (kin(me.id, q.id) || (me.shun ?? -1e9) > t - 240) return null;
   const rage = r.sore + me.t.성미 * 34 - me.t.겁 * 12;
   if (me.age > 13 && r.sore > 40 && rage > 58 && q.d < 2.6 && c.pick(10) < 3) {
     me.shun = t;
     r.sore *= 0.45;
-    return { now: [{ a: '닿음', to: P_(q.id), how: 3 }] };
+    return { now: [shove(P_(q.id), clamp(rage / 130, 0.2, 1), { with: brandish(me, rage) })] };
   }
   if ((r.sore > 34 || r.like < -28) && q.d < 5.5 && !me.busy && me.at !== me.home && c.pick(10) < 6) {
     me.shun = t;
@@ -1776,9 +1771,9 @@ export const lostFor = (me, c) => {
   return null;
 };
 // 해 보고 안 된 것은 기억에 남는다. 한 번은 다시 해 보지만, 거듭 안 되면 그만큼 마음이 떠나고, 시간이 지나면 다시 해 볼 만해진다. 무슨 일이든 같다
-const sign = (s) => `${s.a} ${s.x ?? s.p ?? s.by ?? s.pose ?? ''} ${s.from ?? s.b?.ref ?? s.at ?? ''} ${s.to ?? ''}`;
+const sign = (s) => `${s.a} ${s.x ?? s.p ?? s.by ?? s.on ?? s.pose ?? ''} ${s.from ?? s.b?.ref ?? s.at ?? ''} ${s.to ?? ''}`;
 export const vain = (me, s, t) => {
-    if (s.a === '쉼' && !s.at) return;
+    if ((s.a === '쉬기' || s.a === '자세') && !s.at) return;
     /* 어디서든 하는 것은 그 자리 탓이 아니다 */ const V = (me.mem.vain ??= {}),
       k = sign(s),
       o = V[k];
@@ -1809,11 +1804,63 @@ export const heart = (me, c) => {
   return L;
 };
 // 모자란 물을 많이 떠 가는 사람을 보았다
+// ---- 손을 쓰기 바로 앞과 뒤의 마음. 세계는 이것을 묻고 받아 적을 뿐이다
+// 이 걸음에 앞서 먼저 들 것: 담아야 들리는 것을 뜨러 왔는데 빈 그릇이 곁에 있는 줄 알면 그것부터 든다. 물 뜨러 나설 때는 집의 것을 챙긴다
+export const before = (me, s) => {
+  if (s.got || (s.a !== '잇기' && s.a !== '이동')) return null;
+  s.got = 1;
+  const pot = (v, ref) => (v && held(me, v) < 1 && bel(me, ref, v) >= 1 ? grab(v, 1, ref, { opt: 1, got: 1 }) : null);
+  if (s.a === '이동') {
+    const k = me.at === me.home && me.plan.find((q) => q.a === '잇기' && q.from === s.to && X[q.x]?.big && q.n > 2);
+    return k ? pot(X[k.x].big, me.home) : null;
+  }
+  return s.off || !X[s.x] || !s.from || isBody(s.from) ? null : pot(X[s.x].in ?? (s.n > 2 ? X[s.x].big : null), s.from);
+};
+// 허락 없이 집으려는 참에 그 집 사람이 보고 있으면 손을 거둔다. 몹시 주리면 그래도 집는다
+export const dares = (me, s, c) => {
+  const own = HOMES[s.from] ? s.from : spot(me, s.from)?.own;
+  if (!own || me.at !== s.from || press(me.g.허기) > 62 + 30 * me.t.겁) return true;
+  const F = dwell(me, own);
+  return !c.near.some((v) => !v.sleep && F.includes(v.id));
+};
+// 내가 한 일을 나는 안다. 허락 없이 가져온 것은 마음에 걸린다
+export const sneaked = (me, e) => {
+  me.mem.did.push({ ...shape(e), sly: true, own: HOMES[e.from] ? e.from : (spot(me, e.from)?.own ?? null) });
+  me.mem.guilt = Math.min(2, me.mem.guilt + me.t.정직);
+};
+// 우리 것에서 꺼내 썼다. 나중에 없어졌다고 물으면 이것으로 답한다
+export const used = (me, x, n, t) => {
+  const o = me.mem.took?.[x];
+  (me.mem.took ??= {})[x] = { n: ((o?.t ?? -1e9) > t - 600 ? o.n : 0) + n, t };
+};
+// 때리거나 밀친 뒤에 남는 것
+export const regrets = (me, c, t, pick) => {
+  me.mem.guilt = Math.min(2, me.mem.guilt + 0.35 * me.t.인정);
+  if (pick(10) < 3 + me.t.인정 * 7) me.mem.say.push({ to: who(c.on), c: feels(me.id, -1, { ...c, w: me.id }), t: t + 200 });
+};
+// 손을 내밀어 받을까, 받으면 몇이나. 미운 사람 것은 굶지 않는 한 받지 않고, 손이 차면 드는 만큼만 받는다. 맞바꿀 것은 곧 손을 떠나니 치지 않는다
+export const takes = (me, q, x, n, swap) => {
+  if (rel(me, q).like < -45 && press(me.g.허기) < 30) return 0;
+  const load = kg(me.hand) - (swap ? X[swap.x].w * swap.n : 0);
+  return Math.min(n, Math.max(0, Math.floor((strong(me) * HOW.쥠.bears - load) / X[x].w + 0.01)));
+};
+// 받은 것이 먹을 것이고 배가 고프면 그 자리에서 먹는다
+export const given = (me, x, n) => (me.g.허기 > 40 && eff(me, x).h > 2 && !me.doing && !me.sleep ? [swallow(x, Math.min(n, 2))] : null);
+// 내 짐을 대신 들겠다는 사람에게 놓아 줄까
+export const lets = (me, q) => rel(me, q).like > 0 && rel(me, q).sore < 40;
+// 그 사람의 괴로움을 덜어 준 줄 안다. S 는 괴로움마다 덜리는 만큼
+export const gave = (me, q, S, t) => {
+  const s = me.mem.seen[q];
+  if (s) for (const k in S) if (S[k]) (s.gave ??= {})[k] = t;
+};
+// 자다가 소리를 들었다. 늘 듣던 부름은 듣고 싶은 사람만, 낯선 소리는 겁이 많은 사람일수록 잘 깬다
+export const rouses = (me, v, call, pick) => (call ? me.g.피로 < 38 && pick(10) < 3 + me.t.믿음 * 6 : pick(100) < v * 120 * (0.6 + 0.8 * me.t.겁));
 export const onGreed = (me, e, c) =>
   !((me.scold ?? -1e9) > c.t - 900) &&
   X[e.x].common &&
   !X[e.x].fuel &&
-  e.from[0] === 's' &&
+  spot(me, e.from) &&
+  !spot(me, e.from).own &&
   e.n >= 5 &&
   parch(me, 0.3) &&
   !kin(me.id, e.w) &&

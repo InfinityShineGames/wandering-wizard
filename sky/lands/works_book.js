@@ -1,4 +1,5 @@
 // 짓기와 물과 다침에서 저절로 나와야 하는 장면. 어느 땅에서나 같고, 덮는 것의 이름만 그 땅의 것이다. 엔진은 이 파일을 모른다
+import { picks, puts, sleeps } from '../names.js';
 import { JOIN } from '../land.js';
 const AS = JOIN.as,
   m = JOIN.mat.x,
@@ -105,7 +106,7 @@ export const WORKS = [
     (L, i) =>
       built(L[i]) &&
       !!back(L, i, 4000, (e) => made(e, '무너짐')) &&
-      !!back(L, i, 90, (e) => e.a === '옮김' && e.w === L[i].w && e.x === L[i].out && e.from === e.at && e.fell),
+      !!back(L, i, 90, (e) => picks(e) && e.w === L[i].w && e.x === L[i].out && e.from === e.at && e.fell),
   ),
   S(
     '겪고 고치기',
@@ -164,7 +165,7 @@ export const WORKS = [
     'carrybeam',
     '둘이 들보를 멘다',
     '32kg 남짓한 통나무라 혼자서는 못 든다. 찾아가 부탁하고, 들보가 있는 데서 만나 앞뒤로 멘다.',
-    (L, i) => L[i].a === '옮김' && !!L[i].pair,
+    (L, i) => picks(L[i]) && !!L[i].pair,
   ),
   S('새 집', 'setbeam', '기둥 위에 들보를 얹는다', '맞들 사람이 올 때까지 기다린다. 손이 닿지 않는 높이라 디딤나무를 딛고 선다.', (L, i) =>
     built(L[i], '들보 얹기'),
@@ -203,18 +204,14 @@ export const WORKS = [
     'firstnight',
     '새 집에서 처음 잔다',
     `깐 ${m} 위에 눕는다. 살림은 아직 옛 집에 있다.`,
-    (L, i) =>
-      L[i].a === '쉼' &&
-      L[i].at?.[0] === 'n' &&
-      L[i].pose === '눕기' &&
-      !back(L, i, 1e9, (e) => e.a === '쉼' && e.at === L[i].at && e.w === L[i].w && e.pose === '눕기'),
+    (L, i) => sleeps(L[i]) && L[i].at?.[0] === 'n' && !back(L, i, 1e9, (e) => sleeps(e) && e.at === L[i].at && e.w === L[i].w),
   ),
   S(
     '새 집',
     'dryrain',
     '비 오는 밤에 새 집에서 잔다',
     '옛 방에 물이 드는 비다. 여기는 마르다.',
-    (L, i) => L[i].a === '쉼' && L[i].at?.[0] === 'n' && L[i].pose === '눕기' && rain(L, i),
+    (L, i) => sleeps(L[i]) && L[i].at?.[0] === 'n' && rain(L, i),
   ),
   S(
     '물',
@@ -230,7 +227,7 @@ export const WORKS = [
     '밤에 방바닥이 젖었다.',
     (L, i) => L[i].a === '깸' && (L[i].t / 60) % 24 < 5.5 && !!back(L, i, 90, (e) => water(e, '듦') && e.to === L[i].at),
   ),
-  S('물', 'lift', '바닥의 장작을 시렁에 올린다', '젖으면 못 땐다. 늘 두던 바닥에서 높은 널로 옮긴다.', (L, i) => L[i].a === '옮김' && !!L[i].high),
+  S('물', 'lift', '바닥의 장작을 시렁에 올린다', '젖으면 못 땐다. 늘 두던 바닥에서 높은 널로 옮긴다.', (L, i) => puts(L[i]) && !!L[i].high),
   S(
     '물',
     'bail',

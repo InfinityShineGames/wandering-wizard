@@ -1,4 +1,5 @@
 // 강가에서 저절로 나와야 하는 장면. 엔진은 이 파일을 모른다. 판별은 일어난 일의 기록만 본다
+import { sits, sleeps } from '../names.js';
 import { SCENES as ALL, LAID } from '../book.js';
 const H = (t) => (t / 60) % 24,
   DAY = (t) => Math.floor(t / 1440),
@@ -16,7 +17,7 @@ const who = (L, i, m, f) => {
 };
 const S = (group, key, title, text, test) => ({ group, key, title, text, test }),
   knew = (e, how, x) => e.a === '앎' && e.how === how && (!x || (x === '?' ? odd(e.x) : e.x === x)),
-  sun = (e) => e.a === '쉼' && e.pose === '앉기' && H(e.t) >= 16.5 && H(e.t) < 20;
+  sun = (e) => sits(e) && H(e.t) >= 16.5 && H(e.t) < 20;
 const NEW = [
   S('요나', 'seek', '둥근 돌담을 찾아 헤맨다', '하늘섬에서 물은 둥근 돌담 안에 있었다. 목이 마른 요나는 돌이 보이는 데부터 가 본다.', (L, i, V) => {
     const e = L[i];
@@ -111,7 +112,7 @@ const NEW = [
     'outside',
     '한데서 잔다',
     '아무도 재워 주지 않았거나, 아직 낯설어 마다했다.',
-    (L, i, V) => !!V[L[i].w]?.from && L[i].a === '쉼' && L[i].pose === '눕기' && !L[i].bed && (H(L[i].t) > 19 || H(L[i].t) < 4),
+    (L, i, V) => !!V[L[i].w]?.from && sleeps(L[i]) && !L[i].bed && (H(L[i].t) > 19 || H(L[i].t) < 4),
   ),
   S(
     '요나',
@@ -190,7 +191,7 @@ const NEW = [
     'gather',
     '바위에 사람이 모인다',
     '앉기 좋고 해가 지는 쪽이 보인다. 아무도 정하지 않았는데 넷이 모였다.',
-    (L, i) => L[i].a === '쉼' && L[i].at === 's:바위' && who(L, i, 45, (q) => q.a === '쉼' && q.at === 's:바위').size >= 4,
+    (L, i) => sits(L[i]) && L[i].at === 's:바위' && who(L, i, 45, (q) => sits(q) && q.at === 's:바위').size >= 4,
   ),
   S('바위', 'name', '부르는 말이 생긴다', '가자고 말하려니 부를 말이 있어야 한다. 거기서 한 일로 부른다.', (L, i) => knew(L[i], '이름')),
   S('바위', 'spread', '그 말이 퍼진다', '들은 사람도 그 자리를 그렇게 부른다.', (L, i) => knew(L[i], '이름 들음')),
@@ -213,7 +214,7 @@ const NEW = [
     'ring',
     '불터에 둘러앉는다',
     '하루 일을 마치고 넷이 불 곁에 앉는다.',
-    (L, i) => L[i].a === '쉼' && L[i].at === 's:불터' && who(L, i, 40, (q) => q.a === '쉼' && q.at === 's:불터').size >= 4,
+    (L, i) => sits(L[i]) && L[i].at === 's:불터' && who(L, i, 40, (q) => sits(q) && q.at === 's:불터').size >= 4,
   ),
 ];
 const KEEP = [

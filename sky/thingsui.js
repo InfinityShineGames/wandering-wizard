@@ -215,9 +215,7 @@ export const ThingsUI = {
       w = (t) => this.when(t);
     const end = f ? null : ending(W.fate[T.k], x),
       S = X[x] ?? {},
-      kin = kindred(W, T.id).filter((q) => q.k !== T.k),
-      own = f?.l.own && P('p' + String(f.l.own).slice(1)) ? null : null;
-    void own;
+      kin = kindred(W, T.id).filter((q) => q.k !== T.k);
     const id = f && (f.ref[0] === 'b' || P(f.ref)) ? +f.ref.slice(1) : 0;
     return [
       esc(word(x)),

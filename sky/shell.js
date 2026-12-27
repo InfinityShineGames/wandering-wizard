@@ -217,7 +217,7 @@ export const Shell = {
       [me.x, me.z],
       [q.x, q.z],
     ];
-    this.emit({ w: me.id, a: '옮김', x: s.x, n: 1, from: s.from, to: s.to, by: [q.id], pair: 1 });
+    this.emit({ w: me.id, a: '잇기', how: '쥠', x: s.x, n: 1, from: s.from, to: s.to, by: [q.id], pair: 1 });
     M.rel(me, q.id).like = Math.min(100, M.rel(me, q.id).like + 2);
     this.head(me, s.to);
   },
