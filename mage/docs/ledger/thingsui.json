@@ -1,0 +1,21 @@
+[
+ {"name":"esc","line":9},
+ {"name":"many","line":11},
+ {"name":"row","line":15},
+ {"name":"lots","line":17},
+ {"name":"heap","line":21},
+ {"name":"lotOf","line":32},
+ {"name":"tapThing","line":42},
+ {"name":"tapGround","line":54},
+ {"name":"pan_water","line":68},
+ {"name":"openFrame","line":91},
+ {"name":"pan_frame","line":97},
+ {"name":"builds","line":153},
+ {"name":"openThing","line":160},
+ {"name":"chase","line":166},
+ {"name":"chaseSpot","line":178},
+ {"name":"pan_thing","line":203},
+ {"name":"pan_bag","line":232},
+ {"name":"laidAt","line":260},
+ {"name":"handLine","line":265}
+]

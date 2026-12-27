@@ -1,5 +1,5 @@
 // 제 몸이 느끼는 것
-import { r2, r3, pt } from './marks.js';
+import { r2, r3 } from './marks.js';
 export const needs = { read: ['things.pose', 'things.gut', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, w, b, sl }) => {
@@ -12,7 +12,7 @@ export const make = ({ things, bodies }, truth, known, X) => ({
     for (const n in g) g[n] = Math.max(0, Math.round(g[n] * 10) / 10);
     return {
       self: {
-        p: pt(w.p),
+        /* 제가 선 데는 몸이 안다. 어림하면 칸의 끝에 붙어 선 사람이 딴 칸에 있는 줄로 안다 */ p: [...w.p],
         q: w.q.map(r3),
         pose: things.pose(k),
         asleep: sl ? 1 : 0,

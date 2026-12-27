@@ -1,0 +1,19 @@
+[
+ {"name":"el","line":6},
+ {"name":"nm","line":18},
+ {"name":"constructor","line":107},
+ {"name":"ready","line":119},
+ {"name":"open","line":147},
+ {"name":"close","line":154},
+ {"name":"say","line":161},
+ {"name":"frame","line":166},
+ {"name":"camera","line":203},
+ {"name":"fit","line":249},
+ {"name":"bubble","line":300},
+ {"name":"place","line":309},
+ {"name":"hud","line":341},
+ {"name":"inside","line":385},
+ {"name":"tap","line":453},
+ {"name":"why","line":483},
+ {"name":"bind","line":493}
+]

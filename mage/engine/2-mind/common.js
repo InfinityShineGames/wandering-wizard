@@ -1,7 +1,7 @@
 // 누구나 겉으로 아는 땅에서 한 번만 세어 두는 것. 사람마다 다르게 믿는 것은 여기에 없다
 import { boxOf, moved, bounds, heap, NOTURN } from '../0-kernel/shape.js';
 import { make as gridOf, matters } from '../0-kernel/grid.js';
-import { index, floorCells } from '../0-kernel/sight.js';
+import { index, floorCells, points } from '../0-kernel/sight.js';
 import { heightAt } from '../0-land/height.js';
 // 이보다 작은 것 뒤는 보인다. 법칙과 같은 값
 const HIDES = 0.6;
@@ -15,7 +15,7 @@ export const make = (known) => {
       return i < 0 || j < 0 || i >= ground.N || j >= ground.N ? 0 : Math.max(0, ground.water[j * ground.N + i] / 100);
     },
     grid = gridOf({ path: ground.path, y, deep }),
-    { at: cellAt, N: rows, C: wide } = floorCells(half),
+    { at: cellAt, N: rows, NN, mid, spot } = floorCells(half, y),
     FORM = new Map();
   // 생김새 하나의 상자들과 크기
   const form = (o) => {
@@ -35,7 +35,7 @@ export const make = (known) => {
       const f = form(o);
       if (!o.at.p) return { i, kind: o.kind, n: o.n ?? 1, in: o.at.in, wide: f.wide };
       const boxes = placed(o, o.at.p, o.at.q).map((b) => Object.assign(b, { i }));
-      return { i, kind: o.kind, n: o.n ?? 1, p: o.at.p, q: o.at.q, boxes, wide: f.wide, cell: cellAt(o.at.p[0], o.at.p[2]), loose: o.at.hung !== undefined || o.at.twig !== undefined, flows: f.flows, bars: f.bars && o.at.hung === undefined && o.at.twig === undefined };
+      return { i, kind: o.kind, n: o.n ?? 1, p: o.at.p, q: o.at.q, boxes, wide: f.wide, cell: spot(points(boxes)[0]), loose: o.at.hung !== undefined || o.at.twig !== undefined, flows: f.flows, bars: f.bars && o.at.hung === undefined && o.at.twig === undefined };
     }),
     cells = new Map(),
     d = new Set();
@@ -52,12 +52,12 @@ export const make = (known) => {
     cells,
     grid,
     bars,
-    cellAt,
+    spot,
     rows,
+    NN,
     // 바닥 칸의 가운데
     midAt: (c) => {
-      const x = ((c % rows) + 0.5) * wide - half,
-        z = (Math.floor(c / rows) + 0.5) * wide - half;
+      const [x, z] = mid(c);
       return [x, y(x, z) ?? 0, z];
     },
     form,

@@ -109,6 +109,41 @@ export const fat = (b, r) => {
   const g = (ax) => r * sqrt(Math.max(0, 1 - ax[1] * ax[1]));
   return box(b.c, [b.h[0] + g(b.u), b.h[1] + g(b.v), b.h[2] + g(b.w)], b.u, b.v, b.w);
 };
+// 위에서 본 테두리 [[x, z]], 한 방향으로 돈다
+export const foot = (b) => {
+  const P = [];
+  for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) P.push([b.c[0] + b.u[0] * b.h[0] * i + b.v[0] * b.h[1] * j + b.w[0] * b.h[2] * k, b.c[2] + b.u[2] * b.h[0] * i + b.v[2] * b.h[1] * j + b.w[2] * b.h[2] * k]);
+  P.sort((a, c) => a[0] - c[0] || a[1] - c[1]);
+  const half = (L) => {
+    const H = [];
+    for (const p of L) {
+      while (H.length > 1 && (H.at(-1)[0] - H.at(-2)[0]) * (p[1] - H.at(-2)[1]) - (H.at(-1)[1] - H.at(-2)[1]) * (p[0] - H.at(-2)[0]) <= 1e-12) H.pop();
+      H.push(p);
+    }
+    H.pop();
+    return H;
+  };
+  return [...half(P), ...half(P.slice().reverse())];
+};
+// 두 테두리가 겹친 데의 테두리. 안 겹치면 빈 목록
+export const common = (P, Q) => {
+  let L = P;
+  for (let i = 0; i < Q.length && L.length; i++) {
+    const a = Q[i],
+      b = Q[(i + 1) % Q.length],
+      s = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]),
+      R = [];
+    L.forEach((p, n) => {
+      const q = L[(n + 1) % L.length],
+        u = s(p),
+        v = s(q);
+      if (u >= 0) R.push(p);
+      if (u * v < 0) R.push([p[0] + ((q[0] - p[0]) * u) / (u - v), p[1] + ((q[1] - p[1]) * u) / (u - v)]);
+    });
+    L = R;
+  }
+  return L;
+};
 // 두 상자가 가장 덜 겹친 축에서 겹친 깊이. 0보다 작으면 그만큼 떨어져 있다
 export const overlap = (a, b) => {
   const d = [b.c[0] - a.c[0], b.c[1] - a.c[1], b.c[2] - a.c[2]],

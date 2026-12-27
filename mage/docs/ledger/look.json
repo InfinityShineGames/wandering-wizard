@@ -1,0 +1,19 @@
+[
+ {"name":"V3","line":4},
+ {"name":"hash","line":5},
+ {"name":"constructor","line":11},
+ {"name":"at","line":18},
+ {"name":"add","line":23},
+ {"name":"box","line":48},
+ {"name":"cyl","line":51},
+ {"name":"ball","line":54},
+ {"name":"mesh","line":57},
+ {"name":"V","line":67},
+ {"name":"wallGeo","line":71},
+ {"name":"roofGeo","line":93},
+ {"name":"ovenGeo","line":115},
+ {"name":"boulderGeo","line":133},
+ {"name":"lookOf","line":159},
+ {"name":"ease","line":248},
+ {"name":"sitMorph","line":252}
+]

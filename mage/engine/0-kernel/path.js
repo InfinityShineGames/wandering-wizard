@@ -156,20 +156,19 @@ const flood = (m) => {
     NN = N * N,
     id = new Int32Array(NN),
     up = new Map() /* 면이 여럿인 칸은 면마다 */,
-    size = [0],
     of = (n) => (n < NN && wall[n] !== 2 ? id[n] : (up.get(n) ?? 0)),
     S = [];
   const set = (n, g) => {
     if (n < NN && wall[n] !== 2) id[n] = g;
     else up.set(n, g);
-    size[g]++;
     S.push(n);
   };
+  let last = 0;
   for (let c = 0; c < NN; c++) {
     if (wall[c] === 1) continue;
     for (let l = 0; l < (wall[c] === 2 ? several(m, c).length : 1); l++) {
       if (of(c + NN * l)) continue;
-      const g = size.push(0) - 1;
+      const g = ++last;
       set(c + NN * l, g);
       while (S.length) {
         const n = S.pop(),
@@ -187,7 +186,7 @@ const flood = (m) => {
       }
     }
   }
-  return { of, size: (g) => size[g] };
+  return { of };
 };
 const patch = (m) => {
   const { m: b, L } = m.base,
@@ -225,16 +224,37 @@ const patch = (m) => {
       }
     });
   }
-  /* 합친 무리의 넓이 */ const sum = new Map();
-  for (const g of new Set([...root.keys(), ...[...root.keys()].map(top)])) sum.set(top(g), (sum.get(top(g)) ?? 0) + (g < 0 ? 1 : G.size(g)));
-  return { of: (n) => top(at(n)), size: (g) => sum.get(g) ?? (g < 0 ? 1 : G.size(g)) };
+  return { of: (n) => top(at(n)) };
 };
-// 이 칸의 이 높이에서 걸어 다닐 수 있는 넓이(m²)
-export const roomOf = (m, c, y) => {
-  const F = floorsOf(m, c),
-    i = F.indexOf(y),
-    G = groups(m);
-  return i < 0 ? 0 : G.size(G.of(c + m.N * m.N * i)) * m.C * m.C;
+// 이 칸의 이 높이에서 걸어 다닐 수 있는 넓이(m²). enough 를 넘으면 그만 센다
+// 무리의 크기로 답하지 않는다: 새로 막힌 것이 무리를 갈라도 무리는 그대로 남아 있어서, 막다른 틈도 넓은 데로 보인다
+export const roomOf = (m, c, y, enough) => {
+  const { N, C, wall, h: tall } = m,
+    NN = N * N,
+    l = floorsOf(m, c).indexOf(y);
+  if (l < 0) return 0;
+  const most = Math.ceil(enough / (C * C)),
+    S = new Set([c + NN * l]),
+    Q = [c + NN * l];
+  for (let i = 0; i < Q.length && Q.length < most; i++) {
+    const a = Q[i] % NN,
+      h = wall[a] === 0 ? tall[a] : floorsOf(m, a)[Math.floor(Q[i] / NN)],
+      x = a % N,
+      z = Math.floor(a / N);
+    for (const [dx, dz] of NB) {
+      if (x + dx < 0 || z + dz < 0 || x + dx >= N || z + dz >= N) continue;
+      const q = a + dz * N + dx;
+      if (wall[q] === 1) continue;
+      const F = wall[q] === 0 ? null : floorsOf(m, q);
+      for (let k = 0; k < (F ? F.length : 1); k++) {
+        const n = q + NN * k;
+        if (S.has(n) || !linked(m, a, h, q, F ? F[k] : tall[q], dx, dz)) continue;
+        S.add(n);
+        Q.push(n);
+      }
+    }
+  }
+  return Math.min(Q.length, most) * C * C;
 };
 // 지날 점들 [x, y, z]. 막혀서 못 가면 null. 닿을 데가 막힌 칸이면 그 곁까지
 // close 손이 닿는 거리(m): 그 안의 칸이면 어디서든 멈춘다. may(x, y, z): 거기 서면 되나(벽 너머가 아닌가)

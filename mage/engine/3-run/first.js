@@ -14,9 +14,9 @@ export const make = ({ known, truth, mind }) => (q, i) => {
   // 다니는 데의 바닥은 처음 때에 본 것으로 적는다
   const seen = (knows) => {
     const half = (known.ground.N * known.ground.C) / 2,
-      { N, C } = floorCells(half),
+      { NN, mid } = floorCells(half, () => 0),
       W = {};
-    for (let c = 0; c < N * N; c++) if (knows([((c % N) + 0.5) * C - half, 0, (Math.floor(c / N) + 0.5) * C - half])) W[c] = truth.start ?? 0;
+    for (let c = 0; c < NN; c++) if (knows([mid(c)[0], 0, mid(c)[1]])) W[c] = truth.start ?? 0;
     return W;
   };
   const all = (q.since ?? 0) >= 2; /* 두 해를 산 사람은 온 땅의 큰 것을 안다. 잠정 */

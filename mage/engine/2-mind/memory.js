@@ -83,30 +83,27 @@ export const make = (C) => {
       /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m);
       const should = (o, self) => {
           const f = self.i !== undefined ? C.first[self.i] : o,
-            /* 그 칸이나 그 곁의 바닥이 보일 때만 밝기를 안다. 그 밖은 믿던 대로 둔다 */ b = lit.get(C.cellAt(f.p[0], f.p[2]));
-          if (b === undefined) return false;
-          const L = self.i !== undefined ? f.boxes : C.placed(o, o.p, o.q),
-            w = C.form(f).wide,
-            p = points(L)[0];
-          return catches(gap(eye, p) * 1.1, w, b) && !hides(v.people, eye, p) && clear(m, B, eye, p, L);
+            L = self.i !== undefined ? f.boxes : C.placed(o, o.p, o.q),
+            p = points(L)[0],
+            /* 그 칸이나 그 곁의 바닥이 보일 때만 밝기를 안다. 그 밖은 믿던 대로 둔다 */ b = lit.get(C.spot(p));
+          return b !== undefined && catches(gap(eye, p) * 1.1, C.form(f).wide, b) && !hides(v.people, eye, p) && clear(m, B, eye, p, L);
         },
         round = [];
       for (const [c, , hid] of v.floor) {
-        /* 바닥을 본 칸만 본 데다 */ if (hid !== 0) m.when[c] = t;
+        /* 바닥을 본 칸만 본 데다 */ if (hid !== 0 && c < C.NN) m.when[c] = t;
         round.push(c);
       }
-      for (const c of round)
-        for (const i of C.cells.get(c) ?? [])
-          if (m.on[i] === 1 && !seen.has(i) && should(null, { i })) {
-            m.on[i] = 0;
-            m.gone[i] = t;
-            delete m.look[i];
-          }
-      for (const o of m.more)
-        if (o.n > 0 && !seen.has('m' + o.id) && should(o, { id: o.id })) {
-          o.n = 0;
-          o.t = t;
-        }
+      /* 다 따져 본 뒤에 한꺼번에 고쳐 적는다. 하나를 지우고 그 뒤의 것을 따지면, 가려서 안 보인 것까지 없다고 여긴다 */ const lost = round.flatMap((c) => (C.cells.get(c) ?? []).filter((i) => m.on[i] === 1 && !seen.has(i) && should(null, { i }))),
+        lone = m.more.filter((o) => o.n > 0 && !seen.has('m' + o.id) && should(o, { id: o.id }));
+      for (const i of lost) {
+        m.on[i] = 0;
+        m.gone[i] = t;
+        delete m.look[i];
+      }
+      for (const o of lone) {
+        o.n = 0;
+        o.t = t;
+      }
     },
   };
   // 거기 있던 그것이 n 만큼 줄었다고 고쳐 적는다

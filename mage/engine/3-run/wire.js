@@ -27,6 +27,7 @@ const pick = (from, names, who) => {
   }
   return o;
 };
+const DARK = Object.freeze([]);
 export const wire = (land, { seed, strict }) => {
   const own = {
       time: time({ seed }),
@@ -49,17 +50,17 @@ export const wire = (land, { seed, strict }) => {
     S = solid({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, known });
   S.watch(() => [own.ground.rev('wall') + own.ground.rev('floor'), own.joins.rev()]);
   const covers = coversOf(S),
-    { rests, on, base, borne } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
+    { rests, on, base, borne, gap } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
     { find, can, pool } = reach({ things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
-    see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, rev: S.rev, covers, first, light: own.sky.read.light, /* 불이 있으면 그 빛 [{ p, W }] */ fires: () => own.fire?.read.lights() ?? [] }),
+    see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불이 있으면 그 빛 [{ p, W }]. 바뀔 때만 새 목록을 준다 */ fires: () => own.fire?.read.lights() ?? DARK }),
     // 이 몸이 그 자세가 되면 차지할 모양
     up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, T.dry(k), truth.mats[known.kinds[T.of(k).kind].mat].dens),
     // 그것에 함께 손을 대고 있는 다른 이의 수
     others = (who, on) => own.bodies.read.all().filter((b) => b.k !== who && b.hands?.on === on).length,
     tied = (k) => own.joins.read.of(k).length > 0,
     clear = (a, b) => !between(S.blocks(), a, b),
-    from = { up, tied, others, clear, walls: S.walls, blocks: S.blocks, floors: S.floors, covers, rests, borne, on, base, find, can, pool, first, see },
+    from = { up, tied, others, clear, walls: S.walls, blocks: S.blocks, floors: S.floors, covers, rests, borne, gap, on, base, find, can, pool, first, see },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };
   delete read.ledger;
   const sub = submitter(own, { strict });

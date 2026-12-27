@@ -27,7 +27,7 @@ export const make = (read, submit, truth, known) => {
     const t = time.now(),
       b = bodies.of(k),
       w = things.at(k, t);
-    return { k, t, b, w, /* 마음에 건네는 자리와 같은 점에서 본다 */ e: eyeOf(marks.pt(w.p), things.pose(k), b.tall), sl: b.asleep > 0 };
+    return { k, t, b, w, e: eyeOf(w.p, things.pose(k), b.tall), sl: b.asleep > 0 };
   };
   const all = (f, k) => {
     const x = of(k);

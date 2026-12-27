@@ -8,10 +8,11 @@ const SEEN = 30,
   NEAR = 0.42,
   /* 서 있는 사람을 돌아가느라 더 걸을 만한 길이(m). 그보다 멀면 비킬 때까지 기다린다 */ AROUND = 6,
   /* 일어나며 옮겨 설 수 있는 거리(m) */ SHIFT = 1.2,
+  /* 이만큼 돌아다닐 수 있으면 갇힌 데가 아니다(m²) */ ROOM = 12,
   /* 허리를 굽혀 손이 닿는 깊이(m). 몸이 닿는 0.6보다 조금 넉넉히 */ STOOP = 0.55;
 export const make = (C, M) => {
   const N = C.grid.map.N,
-    O = new WeakMap() /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도]. 외운 것이라 저장하지 않는다 */;
+    O = new WeakMap() /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도, 막혔던 데를 뺀 지도, 내려설 데를 물은 때의 모습, 내려설 데]. 외운 것이라 저장하지 않는다 */;
   // 외운 것이 아직 맞는지는 길을 정하는 것들의 내용으로 안다. 누가 고쳤는지 따로 알릴 필요가 없다
   const print = (m) => {
     let a = 17,
@@ -97,29 +98,34 @@ export const make = (C, M) => {
       g = C.grid.map,
       D = over(m);
     if (m.self.pose === 'stand' || m.self.pose === 'crawl') return { p };
+    /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ const full = [...Object.values(m.folk).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p)],
+      memo = O.get(m),
+      key = JSON.stringify([p, full]);
+    if (memo[5] === key) return memo[6];
     const c = cellOf(g, p[0], p[2]),
       R = 7,
-      full = [...Object.values(m.folk).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p)];
-    let b = null,
-      bd = 1e9,
-      most = 0;
+      L = [];
     for (let j = -R; j <= R; j++)
       for (let i = -R; i <= R; i++) {
         const q = c + j * N + i;
         if (q < 0 || q >= N * N) continue;
         const [x, z] = midOf(g, q),
           d = (x - p[0]) * (x - p[0]) + (z - p[2]) * (z - p[2]);
-        /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ if (d > SHIFT * SHIFT || full.some((s) => (x - s[0]) * (x - s[0]) + (z - s[2]) * (z - s[2]) < 0.18)) continue;
-        /* 걸어 나가면 가장 넓은 데로 이어지는 바닥으로, 그 가운데 가장 가까운 데로. 침대의 낮은 틀도 디딜 수는 있지만 거기서는 아무 데도 못 간다 */ for (const h of floorsOf(D, q)) {
-          if (h > Math.max(p[1] - 0.1, C.y(x, z) + 0.12) || h <= p[1] - 1) continue;
-          const r = roomOf(D, q, h);
-          if (r < most || (r === most && d >= bd)) continue;
-          most = r;
-          bd = d;
-          b = [x, h, z];
-        }
+        if (d > SHIFT * SHIFT || full.some((s) => (x - s[0]) * (x - s[0]) + (z - s[2]) * (z - s[2]) < 0.18)) continue;
+        for (const h of floorsOf(D, q)) if (h <= Math.max(p[1] - 0.1, C.y(x, z) + 0.12) && h > p[1] - 1) L.push([d, q, x, h, z]);
       }
-    return b ? { p: b, off: b } : { p };
+    L.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[3] - b[3]);
+    /* 걸어 나가면 가장 넓은 데로 이어지는 바닥으로, 그 가운데 가장 가까운 데로. 침대의 낮은 틀도 디딜 수는 있지만 거기서는 아무 데도 못 간다 */ let b = null,
+      most = 0;
+    for (const [, q, x, h, z] of L) {
+      const r = roomOf(D, q, h, ROOM);
+      if (r <= most) continue;
+      most = r;
+      b = [x, h, z];
+      if (r >= ROOM - 1e-9) break;
+    }
+    memo[5] = key;
+    return (memo[6] = b ? { p: b, off: b } : { p });
   };
   return {
     // p 에 손이 닿는 데까지. self 는 집으려는 그것(처음 표의 몇째나 따로 적은 것)

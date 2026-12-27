@@ -1,0 +1,9 @@
+[
+ {"name":"canTry","line":8},
+ {"name":"tryOn","line":11},
+ {"name":"tryOff","line":52},
+ {"name":"trySay","line":62},
+ {"name":"tryTold","line":66},
+ {"name":"tryHud","line":77},
+ {"name":"tapTry","line":89}
+]

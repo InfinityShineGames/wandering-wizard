@@ -60,22 +60,27 @@
 
 - 파일 `2-law/<이름>.js`: `export const needs = { read: ['things.of', 'from.find', …], submit: ['things.move', …], on: ['things.place' | 'things.state' | 'joins' | 'ground' | '모듈.함수'] }`와 `export const make = (read, submit, truth, known) => ({ … })`. `read`에는 적은 함수만 온다.
 - **몸짓의 법칙**은 `begin(g, who)` `due(g, who) → 초나 null` `wants(g, who, sec) → 바람들` `done(g, who, got)`(뜻대로 안 됐으면 `false`를 돌려준다) `sofar(g, who, got) → 남은 몸짓`(이어지는 것만). 바람은 `{ on: 번호나 이름, kind: 'whole|flow|room|force', n, rate, d, f, have }`이고 `3-run/clock.js`의 `settle`이 같은 것끼리 모아 나눈다(`0-kernel/share.js`). `g`에는 차례의 칸(`till` `let`)과 눈으로 좇는 것(`eyes`)이 들어 있다.
-- **느린 법칙**은 `run(T초)`, **바뀌면 불리는 법칙**은 `run(moves, names)`. 등록은 `3-run/laws.js`에 한 줄.
+- **느린 법칙**은 `run(T초)`, **바뀌면 불리는 법칙**은 `run(moves, names)`. `needs.on`에 없는 이름을 적으면 세울 때 멈춘다. 등록은 `3-run/laws.js`에 불러오는 한 줄과, `ACTS` `SLOW` `REACT`의 **제 묶음 자리**(`// 힘과 이어짐:` 같은 줄 바로 밑)에 한 줄.
 - 제출 `submit([['things.move', k, n, from, to], …], 만든 쪽)`: 다 되거나 하나도 안 된다. `things.gain(생김새, to, 까닭)` `things.lose(k, n, from, 까닭)`의 까닭이 없으면 앞뒤 무게가 같아야 한다. 앞줄이 옮기거나 만든 것은 `{ of: 줄 번호 }`로 가리킨다. 물이 드나드는 것은 `things.turn(k, { wet: d }, 까닭)`. 쥐기와 놓기는 `things.grip(k, n, [몸])` `things.let(k, 몸, 놓을 자리, n)`.
-- 상태의 소유자를 더하려면 `1-world/1-own/<이름>.js`에 `make → { read, can, do, rev, save, load }`를 짓고 `3-run/wire.js`의 `own`에 한 줄.
-- 여러 소유자에서 나오는 값은 `1-world/2-from`. 지금 있는 것: `walls() blocks() floors(x, z) rests(k) on(k) covers(p) find(몸, 가리킴, eyes, 눈으로만) can(몸, 점) pool(몸, 가리킴) clear(a, b) up(몸, 자세) tied(k) first see`.
+- 자는 사람을 깨우는 것도 사람을 까닭 있게 부르는 것도 법칙이 **느낌**을 제출해서 한다: `['bodies.feel', 몸, { what, … }]`. 같은 느낌을 되풀이해 보내지 않게, 앞에 알린 세기를 `bodies.told`에 적고 눈에 띄게 달라졌을 때만 보낸다.
+- 상태의 소유자를 더하려면 `1-world/1-own/<이름>.js`에 `make → { read, can, do, rev, save, load }`를 짓고 `3-run/wire.js`의 `own`의 제 묶음 자리에 한 줄. 무게를 가진 소유자는 `read.total()`(kg)을 내놓는다. 제출마다 모든 소유자의 합을 비교해 새는 것을 잡는다. 붙들어 둔 값은 저장하지 않고, 저장했다 이은 것과 답이 같아야 한다.
+- 불의 소유자 이름은 `fire`이고 `read.lights()`가 `[{ p, W }]`를 준다. 밝기는 그것을 읽는다. 바뀔 때만 새 목록을 돌려준다.
+- 여러 소유자에서 나오는 값은 `1-world/2-from`. 지금 있는 것: `walls() blocks() floors(x, z) rests(k) gap(k, 상자들, 묻혀도 되는 깊이, 받치지 못하는 것)`(그대로 내리면 얼마 만에 처음 닿나) `on(k) covers(p) find(몸, 가리킴, eyes, 눈으로만) can(몸, 점) pool(몸, 가리킴) clear(a, b) up(몸, 자세) tied(k) first see`.
 
 ## 4. 지각을 더하는 법
 
-`2-law/sense/<이름>.js`: `make(read, truth, known, X) → { near(ctx), round(ctx) }`. 저마다 7절의 칸 몇을 채워 돌려주고 `2-law/sense.js`의 `PARTS`에 한 줄. `ctx = { k, t, b, w 자리, e 눈, sl 자나 }`. 세계의 번호를 담지 않는다. 겉에서 안 보이는 것을 담지 않는다. 가까운 것부터.
+`2-law/sense/<이름>.js`: `export const needs = { read: […] }`와 `make(read, truth, known, X) → { near(ctx), round(ctx) }`. 여러 감각이 같은 칸(목록)을 채우면 이어 붙는다. 저마다 7절의 칸 몇을 채워 돌려주고 `2-law/sense.js`의 `PARTS`에 한 줄. `ctx = { k, t, b, w 자리, e 눈, sl 자나 }`. 세계의 번호를 담지 않는다. 겉에서 안 보이는 것을 담지 않는다. 가까운 것부터.
 
 ## 5. 판단을 더하는 법
 
 `2-mind/parts/<이름>.js`에 갈래 하나를 짓고 `2-mind/parts.js`에 한 줄. 갈래의 모양은 그 파일 머리에 있다.
 
+- 갈래가 함께 쓰는 자(값의 크기, 가는 데 드는 것, 있다고 믿는 것)는 `2-mind/tools.js`에 있다. 거기에 더할 것이 있으면 더하되 남의 것을 고치지 않는다.
+- 끝낸 칸의 결과는 그 칸을 낸 뜻에 모였다가 `next(m, aim, did)`로 온다. `did`의 줄마다 몸짓 `act`가 함께 있다. 뜻을 낼 때는 `{ acts, aim }`, 지금 못 하면 `{ aim, wait: 초 }`, 때가 되면 떠올릴 것이면 `mind: 초`.
+- 사람에게 막혀 줄 서는 쉼에는 `queue: 1`을 적는다. 쉬는 길이로 알아보지 않는다.
 - 마음 `m`은 글로 적을 수 있는 값뿐이다. 새 칸은 `born`에서 놓는다. 참에서 오는 처음 값(성미, 사이, 솜씨, 아는 법)은 `3-run/first.js`가 `more: { … }`로 건넨다.
 - `m.self`(지금 제 몸) `m.t` `m.on`(처음 표의 몇째를 거기 있다고 믿나) `m.look`(그 지금 모습) `m.more`(다르게 본 것) `m.folk`(얼굴 → 마지막으로 본 모습) `m.fails`(안 됐던 데) `m.eats` `m.places` `m.nature` `m.doing`.
-- 있다고 믿는 것은 `x.stock()` → `[{ like, p, n, i | id, in }]`. 길은 `W.reach(m, p, s)`(손이 닿는 데까지) `W.near(m, p, d)` `W.to(m, p)`. 걸음의 차례는 `X.go(m, 길)`.
+- 있다고 믿는 것은 `x.stock()` → `[{ like, p, n, i | id, in }]`. 길은 `W.reach(m, p, s)`(손이 닿는 데까지) `W.near(m, p, d)`(그 점의 d 안까지) `W.off(m, d, ok)`(지금 있는 데서 걸어서 d 안의 ok인 데). 걸음의 차례는 `X.go(m, 길)`이 내려서기와 줄서기까지 붙여 준다. 지도가 필요하면 `0-kernel/path.js`의 `route(지도, 시작, 끝, 닿는 거리, 서도 되나, 가장 먼 길)` · `line(지도, a, b, 들르기)`를 쓴다.
 - 여러 번에 걸친 일은 `aim`(뜻)을 두고 `next`로 잇는다. 한 번에 멀리까지 다 적지 말고 한 자리에서 할 만큼만 낸다.
 - 값의 크기는 옛 엔진의 식을 옮긴다. 갈래마다 같은 저울이어야 한다: 못 견디게 된 허기가 100까지, 소일은 0 ~ 8.
 
@@ -84,3 +89,12 @@
 - `build(load('brook'), { seed, strict: true, people, minds, saved }) → { run(초), save(), bench: { own, sub, from, minds } }`. `strict`면 제출마다 무게를 재고, 오가는 값을 글로 적었다 읽는다.
 - 한 사람의 하루 보기: `node tools/day.mjs <땅> <시간>`.
 - `node --test engine/test/*.test.js`.
+- 한 사람을 한 줄로 보기: `node tools/week.mjs <땅> <시간>`(고른 수, 막힘, 먹고 마신 수, 잔 시간, 까닭마다의 수).
+
+## 7. 나눠 짓기
+
+- 묶음마다 제 작업 폴더(git worktree)에서 짓고 제 가지에 커밋한다. main에는 합치는 사람 하나가 올린다. 30분쯤마다 돌아가는 데까지 커밋한다.
+- **제 자리**: 새 파일, 그리고 `3-run/laws.js` `3-run/wire.js` `2-mind/parts.js` `2-law/sense.js`의 제 묶음 줄. 함께 쓰는 파일(`0-kernel/*` `1-world/*` `3-run/clock.js` `walk.js` `2-mind/{think,memory,way,tools,common}.js`)은 정말 모자랄 때만, 남이 쓰는 뜻을 바꾸지 않게 더하기만 한다. 더한 것은 보고에 적는다.
+- **옮긴 표**: `docs/ledger/<옛 파일>.json`. 옮기거나 버린 함수마다 `to`(새 파일#함수)나 `to: 'x'`와 `why`를 적는다. `node tools/ledger.mjs left <옛 파일>`이 남은 것을 말한다. 줄 하나에 함수 하나라 여럿이 고쳐도 겹치지 않는다.
+- **다 됐다**는 것: 그 묶음의 `DESIGN.md` 13절 장면과 `MUST.md`의 장면이 진짜 마음과 진짜 법칙으로 돌아가고, 까닭을 뒤집은 짝이 있고, 저장해 이어도 같고, 짧은 시험이 모두 통과하고, 제 파일들의 표에 남음이 없다.
+- 보고는 작업 폴더의 `.report.md`: 된 장면 · 안 된 장면 · 빠져 있던 법칙 · 잠정으로 둔 수 · 함께 쓰는 파일에서 바꾼 것 · 다음 사람이 알아야 할 것.

@@ -1,13 +1,14 @@
 // 얹기. 손에 든 것을 저 점에, 무엇의 속에 놓는다. 실제로 닿는 데까지 내려놓는다. 그릇의 빈 데와 놓을 자리는 같은 초의 남과 나눈다
 import { overlap, moved, NOTURN } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.form', 'things.room', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.floors', 'from.base'],
+  read: ['things.of', 'things.at', 'things.form', 'things.room', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.gap', 'from.base'],
   submit: ['things.move', 'things.let'],
 };
 // 붓는 빠르기(L/s). 한 초에 다 붓는 셈이라 크게 둔다 · 몸과 겹치면 밀어 놓는 눈금과 가장 먼 만큼(m). 잠정
 const POUR = 100,
   PUSH = 0.05,
-  FAR = 0.9;
+  FAR = 0.9,
+  /* 가리킨 데보다 이만큼 위에서 내리기 시작한다(m). 낮은 것 위를 가리킨 줄 모르고 놓아도 그 위에 놓인다 */ LIFT = 0.15;
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   const what = (g, who) => {
@@ -15,7 +16,15 @@ export const make = (read, submit) => {
       o = f && things.of(f.k);
     return o?.at.hand?.includes(who) ? { k: f.k, o, n: Math.min(g.n ?? o.n, o.n) } : null;
   };
-  // 놓일 자리: 가리킨 높이보다 조금 위에서 내려놓아 가장 먼저 닿는 면. 제 몸과 겹치면 그만큼 바깥으로
+  const shape = (k, p, q) => things.form(k).boxes.map((b) => moved(b, p, q ?? NOTURN));
+  // 가리킨 데보다 조금 위에서 내려, 모양의 어디든 먼저 닿는 데서 선다. 사람 위에는 놓지 않는다
+  const down = (k, p, q) => {
+    /* 돌려 놓는 것은 점의 밑으로도 내려간다. 가장 낮은 데가 가리킨 데보다 조금 위에 오게 든다 */ const under = Math.min(0, ...shape(k, [0, 0, 0], q).map((b) => b.c[1] - b.e[1])),
+      y = p[1] + LIFT - under,
+      h = from.gap(k, shape(k, [p[0], y, p[2]], q), 0, (i) => i && bodies.of(i));
+    return h === null ? null : [p[0], y - h, p[2]];
+  };
+  // 놓일 자리. 제 몸과 겹치면 그만큼 바깥으로
   const spot = (g, who, x, p) => {
     const t = time.now(),
       me = things.at(who, t).p,
@@ -24,10 +33,9 @@ export const make = (read, submit) => {
       n = Math.sqrt(dx * dx + dz * dz) || 1;
     for (let d = 0; d <= FAR; d += PUSH) {
       const a = [p[0] + (dx / n) * d, p[1], p[2] + (dz / n) * d],
-        s = from.floors(a[0], a[2], x.k).find((y) => y.y <= a[1] + 0.15 && !bodies.of(y.k));
-      if (!s) return null;
-      const at = [a[0], s.y, a[2]],
-        L = things.form(x.k).boxes.map((b) => moved(b, at, g.to.q ?? NOTURN));
+        at = down(x.k, a, g.to.q);
+      if (!at) return null;
+      const L = shape(x.k, at, g.to.q);
       if (!things.near(at, 1, t).some((o) => bodies.of(o.k) && things.boxes(o.k, t).some((c) => L.some((b) => overlap(b, c) > 0.03)))) return at;
     }
     return null;
@@ -44,7 +52,7 @@ export const make = (read, submit) => {
       }
       if (!g.to.p || !from.can(who, g.to.p, { k: x.k })) return [];
       const at = spot(g, who, x, g.to.p);
-      return at ? [{ on: 'room', kind: 'room', p: at, from: things.at(who, time.now()).p, boxes: things.form(x.k).boxes.map((b) => moved(b, at, g.to.q ?? NOTURN)) }] : [];
+      return at ? [{ on: 'room', kind: 'room', p: at, from: things.at(who, time.now()).p, boxes: shape(x.k, at, g.to.q) }] : [];
     },
     done: (g, who, got) => {
       const x = what(g, who),
@@ -58,9 +66,8 @@ export const make = (read, submit) => {
         put(Math.min(x.n, m), { in: w.into });
         return;
       }
-      const s = from.floors(w.p[0], w.p[2], x.k).find((y) => y.y <= w.p[1] + 0.15 && !bodies.of(y.k));
-      if (!s) return false;
-      const p = [w.p[0], s.y, w.p[2]];
+      const p = down(x.k, w.p, g.to.q);
+      if (!p) return false;
       put(x.n, things.seat(from.base(x.k, p, g.to.q), p, g.to.q, time.now()));
     },
   };

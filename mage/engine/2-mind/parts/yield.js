@@ -42,12 +42,12 @@ export const make = (C, M, W) => {
   // 비켜 갈지. 급하거나 성미가 센 사람은 제 길을 가고, 아이와 짐 진 사람 앞에서는 물러난다
   const yields = (m) => {
     const q = m.movers.filter((o) => o.soon !== undefined).sort((a, b) => a.soon - b.soon)[0],
-      left = m.doing?.acts.slice(m.self.act?.i ?? 0) ?? [];
+      /* 남은 차례. 하던 걸음은 벌써 지나온 데를 뺀다 */ left = (m.doing?.acts.slice(m.self.act?.i ?? 0) ?? []).map((o, i) => (i || o.act.do !== 'go' || !o.act.path ? o : { ...o, act: { ...o.act, path: ahead(o.act.path, m.self.p) } }));
     /* 몇 번을 비켜도 그대로면 그냥 제 길을 간다 */ if (!q || !left.length || (m.doing.mends ?? 0) > MENDS) return null;
     if (left[0].act.do === 'rest' && (m.self.pose === 'stand' || (m.self.pose === 'sit' && (q.p[0] - m.self.p[0]) * (q.p[0] - m.self.p[0]) + (q.p[2] - m.self.p[2]) * (q.p[2] - m.self.p[2]) < CLOSE * CLOSE))) return firm(m) > 0.75 ? null : aside(m, q, left);
     if (left[0].act.do !== 'go') return null;
     const p = m.self.p,
-      path = ahead(left[0].act.path, p),
+      path = left[0].act.path,
       to = path.find((s) => (s[0] - p[0]) * (s[0] - p[0]) + (s[2] - p[2]) * (s[2] - p[2]) > 0.2) ?? path.at(-1),
       dx = to[0] - p[0],
       dz = to[2] - p[2],

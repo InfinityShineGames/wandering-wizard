@@ -69,7 +69,10 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
           f = from.floors(w.p[0], w.p[2])[0],
           y = from.floors(w.p[0], w.p[2]).find((s) => s.k === bed)?.y ?? f.y;
         at = T.read.seat(bed, [w.p[0], y, w.p[2]], w.q, start);
-      } else at = { p: [q.at.p[0], q.at.p[1] ?? from.floors(q.at.p[0], q.at.p.at(-1))[0].y, q.at.p.at(-1)], q: facing(...(q.at.dir ?? [0, 1])) };
+      } else {
+        /* 두 수로 적으면 [x, z]이고 그 데의 면에 선다 */ const [x, h, z] = q.at.p.length === 2 ? [q.at.p[0], undefined, q.at.p[1]] : q.at.p;
+        at = { p: [x, h ?? from.floors(x, z)[0].y, z], q: facing(...(q.at.dir ?? [0, 1])) };
+      }
       T.do.gain({ kind: known.body, n: 1, shape: bodyShape(pose, q.tall, q.kg, rho) }, at, k);
     });
     sub.moves();

@@ -158,13 +158,14 @@ export const make = (C, M, W) => {
         /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다 */ else if (c.at) m.fails.push({ do: 'way', p: c.at, t: m.t });
         continue;
       }
+      /* 물어본 뒤에는 하지 못해도 달라진 뜻을 적는다. 끝낸 칸의 결과를 그 뜻이 벌써 받아 갔기 때문이다 */ const put = () => c.old && later(keep(m, c, { ...r, aim: r.aim ?? c.aim }), m.t, LATER);
       if (vain(m, r.acts)) {
-        if (c.old) later(c.old, m.t, LATER);
+        put();
         continue;
       }
       /* 막혀서 다시 하는 같은 일이다. 참을 만큼 해 보았으면 한동안 접는다. 사람에게 막혀 기다렸다 가는 것이면 갑절을 참는다 */ const again = w.stuck && m.doing && same(m.doing, c) ? (m.doing.again ?? 0) + 1 : 0;
-      if (again > PATIENT * (1.5 - m.nature.성미) * (r.acts.some((o) => o.act.do === 'rest' && o.for <= 20) ? 2 : 1)) {
-        if (c.old) later(c.old, m.t, LATER);
+      if (again > PATIENT * (1.5 - m.nature.성미) * (r.acts.some((o) => o.queue) ? 2 : 1)) {
+        if (c.old) put();
         else if (c.at) m.fails.push({ do: 'way', p: c.at, t: m.t, sour: LATER });
         if (c.old || c.at) continue;
       }

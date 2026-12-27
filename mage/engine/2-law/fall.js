@@ -1,16 +1,15 @@
 import { spin } from '../0-kernel/shape.js';
 // 떨어짐. 놓인 것 밑에 아무것도 없으면 내려가기 시작하고, 닿는 초에 그 면에 놓인다. 까닭은 묻지 않는다
-export const needs = { read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.near', 'things.still', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'from.borne', 'from.floors', 'from.base', 'from.tied'], submit: ['things.move', 'news.put'], on: ['things.place', 'joins', 'ground'] };
+export const needs = { read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'from.borne', 'from.gap', 'from.base', 'from.tied'], submit: ['things.move', 'news.put'], on: ['things.place', 'joins', 'ground'] };
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   const drop = (o, t) => {
     const w = things.at(o.k, t),
       p = w.p,
-      s = from.floors(p[0], p[2], o.k).find((y) => y.y <= p[1] + 0.03);
-    if (!s || p[1] - s.y < 0.03) return;
-    const h = p[1] - s.y,
-      sec = Math.sqrt((2 * h) / 9.8);
-    submit([['things.move', o.k, o.n, o.at, { way: [p, [p[0], s.y, p[2]]], from: t, v: h / sec, end: t + Math.max(1, Math.ceil(sec)), q: w.q, falls: 1 }]], o.k);
+      /* 모양의 어디든 먼저 닿는 데까지 */ h = from.gap(o.k, things.boxes(o.k, t));
+    if (h === null || h < 0.03) return;
+    const sec = Math.sqrt((2 * h) / 9.8);
+    submit([['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - h, p[2]]], from: t, v: h / sec, end: t + Math.max(1, Math.ceil(sec)), q: w.q, falls: 1 }]], o.k);
   };
   return {
     // moved: [{ k, from 떠난 자리 }]

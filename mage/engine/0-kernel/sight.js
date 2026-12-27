@@ -108,7 +108,7 @@ export const clear = (G, a, p, L, skip) => {
   if (L)
     for (const b of L) {
       const t = hit(b.f, a[0], a[1], a[2], p[0] - a[0], p[1] - a[1], p[2] - a[2]);
-      if (t > 1e-6 && t < till) till = t;
+      /* 그것의 겉에 닿기 조금 앞까지. 끝자리가 달라도 저를 저로 가리지 않는다 */ if (t > 1e-6 && t - 1e-5 < till) till = t - 1e-5;
     }
   return !between(G, a, p, skip, till, 1);
 };
@@ -141,18 +141,40 @@ export const bright = (light, p, open = 1) => {
 // 이만한 것이 이 거리에서 이 밝기에 보이나. 어두울수록 커 보여야 한다
 export const NEED = 0.02;
 export const catches = (d, size, b) => b > 0.004 && size / Math.max(0.2, d) > NEED / Math.min(1, 0.12 + b * 1.6);
-// 바닥을 세는 칸(m)과 바닥이 보이는 가장 먼 데(m)
-const FLOOR = 2;
+// 바닥을 세는 칸(m)과 바닥이 보이는 가장 먼 데(m) · 땅에서 이만큼 오를 때마다 딴 층이다(m). 다락의 것은 그 밑의 방만큼 어둡지 않다
+const FLOOR = 2,
+  STOREY = 2;
 export const FAR = 26;
-export const floorCells = (half) => {
-  const N = Math.ceil((2 * half) / FLOOR);
-  return {
-    N,
-    C: FLOOR,
-    at: (x, z) => {
+// 밝기와 「보였나」를 세는 칸. 칸의 이름은 몇째 칸인지와 몇째 층인지다. 보는 법칙과 마음이 함께 쓴다. y(x, z) 땅의 높이
+export const floorCells = (half, y) => {
+  const N = Math.ceil((2 * half) / FLOOR),
+    NN = N * N,
+    at = (x, z) => {
       const i = Math.floor((x + half) / FLOOR),
         j = Math.floor((z + half) / FLOOR);
       return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i;
+    },
+    mid = (c) => [(((c % NN) % N) + 0.5) * FLOOR - half, (Math.floor((c % NN) / N) + 0.5) * FLOOR - half],
+    level = (c, h) => Math.max(0, Math.min(7, Math.floor((h - (y(...mid(c)) ?? h)) / STOREY)));
+  return {
+    N,
+    NN,
+    C: FLOOR,
+    at,
+    mid,
+    level,
+    // 이 점이 드는 칸
+    spot: (p) => {
+      const c = at(p[0], p[2]);
+      return c < 0 ? -1 : c + NN * level(c, p[1]);
+    },
+    // 같은 층의 곁의 칸들. 저도 든다
+    beside: (c) => {
+      const i = (c % NN) % N,
+        j = Math.floor((c % NN) / N),
+        L = [];
+      for (let b = Math.max(0, j - 1); b <= Math.min(N - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(N - 1, i + 1); a++) L.push(c - (c % NN) + b * N + a);
+      return L;
     },
   };
 };
