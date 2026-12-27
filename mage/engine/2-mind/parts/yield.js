@@ -47,7 +47,7 @@ export const make = (C, M, W) => {
     // 비켜서서 보낸다. 앉아 있었으면 일어나 비키고, 거기 다시 앉는다. 얼마나 기다리나는 성미가 정한다. 그래서 둘 다 물러났어도 급한 쪽이 먼저 간다
     const step = (P) => {
       if (!P) return null;
-      const s = up ? null : W.start(m).off,
+      const s = up ? null : ((o) => (o.via ? null : o.off))(W.start(m)),
         away = [...(s ? [{ act: { do: 'pose', pose: 'stand', at: s }, mend: 1 }] : []), { act: { do: 'go', path: P, pace: 0.3 }, mend: 1 }];
       if (!up) return [...away, { act: { do: 'pose', pose: m.self.pose } }, ...rest];
       const on = road ? W.past(m, P.at(-1), road, P.at(-1)) : null;
