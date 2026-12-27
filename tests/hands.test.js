@@ -42,10 +42,13 @@ test('자리의 빵은 쥐어야 삼킬 수 있다', () => {
   ok.equal(q.g.허기, 70);
   play(W, q, [grab('빵', 1, 'h1'), swallow('빵', 1)]);
   ok.ok(q.g.허기 < 45);
-  ok.deepEqual(did(W, (e) => e.w === 1 && ['잇기', '삼키기'].includes(e.a)).map((e) => [e.a, e.how, e.x, e.n, e.from]), [
-    ['잇기', '쥠', '빵', 1, 'h1'],
-    ['삼키기', undefined, '빵', 1, undefined],
-  ]);
+  ok.deepEqual(
+    did(W, (e) => e.w === 1 && ['잇기', '삼키기'].includes(e.a)).map((e) => [e.a, e.how, e.x, e.n, e.from]),
+    [
+      ['잇기', '쥠', '빵', 1, 'h1'],
+      ['삼키기', undefined, '빵', 1, undefined],
+    ],
+  );
 });
 test('사람을 드는 것과 물건을 드는 것은 같은 길이다: 들리는지는 무게와 힘과 방식에서만 나온다', () => {
   const heavy = J.big.x,
@@ -83,7 +86,10 @@ test('업은 사람은 따라오고, 놓으면 거기 눕는다', () => {
   ok.equal(p.carried, 0);
   ok.equal(W.nook(p), 'h1');
   ok.ok(p.inbed);
-  ok.deepEqual(did(W, (e) => e.a === '끊기').map((e) => [e.x, e.to]), [['p3', 'h1']]);
+  ok.deepEqual(
+    did(W, (e) => e.a === '끊기').map((e) => [e.x, e.to]),
+    [['p3', 'h1']],
+  );
 });
 const line = (what, size = 1, age = 35) => {
   const W = alone(stage(12, [1, 2, 3])),
@@ -105,7 +111,13 @@ const line = (what, size = 1, age = 35) => {
   q.grip = k;
   W.p[2].mem.heard = null;
   W.do_push(q, shove(k, size));
-  const o = what === 'p3' ? [p.x] : W.store[W.nearRef(x0, EMPTY[1])]?.[what]?.[0]?.P[0] ?? Object.values(W.store).flatMap((B) => B[what] ?? []).find((l) => l.P)?.P[0];
+  const o =
+    what === 'p3'
+      ? [p.x]
+      : (W.store[W.nearRef(x0, EMPTY[1])]?.[what]?.[0]?.P[0] ??
+        Object.values(W.store)
+          .flatMap((B) => B[what] ?? [])
+          .find((l) => l.P)?.P[0]);
   return { W, moved: x0 - o[0], heard: !!W.p[2].mem.heard, q, k };
 };
 test('종이 아니어도 줄로 이어진 것은 당기면 끌려오고, 재질만큼 소리 난다', () => {
@@ -154,7 +166,13 @@ test('남의 것을 쥐어도 세계는 막지도 몰래라고 적지도 않는�
     p.g.허기 = 95;
     for (let i = 0; i < 20 && p.plan.length; i++) W.act(p);
     const e = did(W, (e) => e.a === '잇기' && e.w === 5)[0];
-    return { e, got: W.has('p5', '빵'), saw: own.mem.ev.find((v) => v.e.a === '잇기' && v.e.w === 5)?.e, less: M0(own, 5) < like, knows: p.mem.did.length };
+    return {
+      e,
+      got: W.has('p5', '빵'),
+      saw: own.mem.ev.find((v) => v.e.a === '잇기' && v.e.w === 5)?.e,
+      less: M0(own, 5) < like,
+      knows: p.mem.did.length,
+    };
   };
   const M0 = (me, q) => me.mem.rel[q]?.like ?? 0;
   const a = f(0, 1),
@@ -188,10 +206,22 @@ test('건네려면 받는 사람이 깨어 있고, 손이 남고, 받을 마음�
     play(W, q, [loose('밀', 2, 'p3')]);
     return W.has('p3', '밀');
   };
-  ok.equal(f(() => {}), 2);
-  ok.equal(f((p) => (p.sleep = 1)), 0);
-  ok.equal(f((p, W) => W.put('p3', '통나무', [{ n: 2, made: [] }])), 0);
-  ok.equal(f((p) => (p.mem.rel[1] = { like: -80, sore: 90, no: 0 })), 0);
+  ok.equal(
+    f(() => {}),
+    2,
+  );
+  ok.equal(
+    f((p) => (p.sleep = 1)),
+    0,
+  );
+  ok.equal(
+    f((p, W) => W.put('p3', '통나무', [{ n: 2, made: [] }])),
+    0,
+  );
+  ok.equal(
+    f((p) => (p.mem.rel[1] = { like: -80, sore: 90, no: 0 })),
+    0,
+  );
 });
 test('먹여 주면 받은 사람이 삼키고, 놓아 버리면 땅에 떨어진다', () => {
   const W = alone(stage(12, [1, 3])),
@@ -203,14 +233,21 @@ test('먹여 주면 받은 사람이 삼키고, 놓아 버리면 땅에 떨어�
   W.put('p1', '물', [{ n: 1, made: [] }]);
   play(W, q, [loose('물', 1, 'm3')]);
   ok.ok(p.g.목마름 < 60);
-  ok.deepEqual(did(W, (e) => ['끊기', '삼키기'].includes(e.a)).map((e) => [e.w, e.a, e.to, e.by]), [
-    [1, '끊기', 'm3', undefined],
-    [3, '삼키기', undefined, 1],
-  ]);
+  ok.deepEqual(
+    did(W, (e) => ['끊기', '삼키기'].includes(e.a)).map((e) => [e.w, e.a, e.to, e.by]),
+    [
+      [1, '끊기', 'm3', undefined],
+      [3, '삼키기', undefined, 1],
+    ],
+  );
   W.put('p1', '도끼', [{ n: 1, made: [] }]);
   play(W, q, [loose('도끼', 1)]);
   ok.equal(W.has('p1', '도끼'), 0);
-  ok.ok(Object.values(W.store).flatMap((B) => B.도끼 ?? []).some((l) => l.fall && Math.hypot(l.at[0] - q.x, l.at[2] - q.z) < 1.2 && l.at[1] < 0.3));
+  ok.ok(
+    Object.values(W.store)
+      .flatMap((B) => B.도끼 ?? [])
+      .some((l) => l.fall && Math.hypot(l.at[0] - q.x, l.at[2] - q.z) < 1.2 && l.at[1] < 0.3),
+  );
 });
 test('볼일은 쪼그려 쉬는 동안 몸이 비우는 것이고, 앉아 쉬어서는 비지 않는다', () => {
   const f = (s) => {
@@ -221,7 +258,10 @@ test('볼일은 쪼그려 쉬는 동안 몸이 비우는 것이고, 앉아 쉬�
     return q.gut;
   };
   ok.ok(f((h) => squat(h, 4)) < 5);
-  ok.equal(f((h) => sit(h, 12)), 80);
+  ok.equal(
+    f((h) => sit(h, 12)),
+    80,
+  );
 });
 test('누워 쉬면 깊어져 잠들고, 앉아서는 잠들지 않는다. 덜리는 피로는 자세와 받침에서 나온다', () => {
   const f = (s, inn) => {
@@ -265,11 +305,26 @@ test('안아 주면 둘 다 덜 외롭고, 손을 풀면 이어진 것이 끊긴
     p = at(W, 3, EMPTY[0] + 1, EMPTY[1]);
   p.g.외로움 = q.g.외로움 = 50;
   W.set(q, { why: '시킴', s: [don('p3'), loose('p3', 1)] });
-  W.act(q);
+  ok.equal(W.do_join(q, q.plan.shift()), true);
   ok.equal(q.grip, 'p3');
   ok.ok(p.g.외로움 < 25 && q.g.외로움 < 40);
   W.act(q);
   ok.equal(q.grip, null);
+});
+test('잡힌 아이가 되쫓으면 잡은 아이는 달아난다. 제자리에서 번갈아 잡기만 하지 않는다', () => {
+  const [i, j] = LAND.PEOPLE.map((p, i) => (p && p.age < 12 && p.age > 5 ? i : 0)).filter(Boolean),
+    W = stage(11, [i, j]),
+    a = at(W, i, ...EMPTY),
+    b = at(W, j, EMPTY[0] + 3, EMPTY[1]);
+  for (const q of [a, b]) {
+    q.g.심심 = 95;
+    q.mem.rel[q === a ? j : i] = { like: 60, sore: 0, no: -1e9 };
+  }
+  W.set(a, { why: '심심', key: '놀이', whom: j, s: [{ a: '이동', to: 'p' + j, run: 1 }, grab('p' + j, 1), loose('p' + j, 1)] });
+  run(W, 30);
+  const c = did(W, (e) => e.a === '잇기' && /^p/.test(e.x)).length,
+    f = did(W, (e) => e.a === '이동' && e.after).length;
+  ok.ok(c >= 2 && f >= c - 1, `잡음 ${c} 달아남 ${f}`); /* 잡힐 때마다 달아난다 */
 });
 test('줄을 매고 쥔 채로 저장했다 이으면 똑같이 산다', () => {
   const { W, q } = line(Object.keys(S).find((x) => S[x].mat.dens > 7000 && S[x].w < 3));

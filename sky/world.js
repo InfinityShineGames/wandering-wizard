@@ -1725,6 +1725,7 @@ export class World {
       }
       if (s.run && me.plan[0]?.a === '잇기') return this.act(me);
       if (s.a === '자세' && me.plan[0]?.a === '쉬기') return this.act(me); /* 자세를 잡으면 곧 쉬는 것이다 */
+      if (s.a === '잇기' && me.grip && me.plan[0]?.a === '끊기' && me.plan[0].x === s.x) return this.act(me); /* 안았다 놓는 것은 한 분 안의 일이다 */
     } else if (r === false && s.opt) me.plan.shift();
     else if (r === false) {
       M.vain(me, s, this.t);
