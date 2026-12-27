@@ -184,6 +184,34 @@ test('남의 것을 쥐어도 세계는 막지도 몰래라고 적지도 않는�
   ok.ok(a.saw?.sly && a.less && a.knows === 1, JSON.stringify(a.saw));
   ok.ok(!b.saw?.sly && !b.less && b.knows === 0);
 });
+test('허락 없이 집으려다 그 집 사람이 보고 있으면 손을 거두고, 몹시 주리면 그래도 집는다', () => {
+  const f = (hungry, there) => {
+    const W = alone(stage(12, there ? [1, 5] : [5])),
+      p = W.p[5];
+    delete W.look;
+    if (there) home(W, 1);
+    p.at = 'h1';
+    [p.x, p.z] = W.around(p, LAND.HOMES.h1.x, LAND.HOMES.h1.z);
+    p.g.허기 = hungry;
+    W.put('h1', '빵', [{ n: 4, made: [] }]);
+    play(W, p, [grab('빵', 2, 'h1', { sly: true })]);
+    return W.has('p5', '빵');
+  };
+  ok.deepEqual([f(45, 1), f(45, 0), f(99, 1)], [0, 2, 2]);
+});
+test('씻는 것은 물 받을 것 앞에서 하고, 그것이 없는 데서도 씻긴다', async () => {
+  const { OUTER } = await import('../sky/solid.js'),
+    f = (inn) => {
+      const W = alone(stage(12, [1])),
+        q = inn ? home(W, 1) : at(W, 1, ...EMPTY);
+      q.grime = 80;
+      W.put('p1', '물', [{ n: 1, made: [] }]);
+      play(W, q, [loose('물', 1, 'b1')]);
+      return [q.grime, Math.min(...OUTER.filter((o) => o.wash).map((o) => Math.hypot(o.x - q.x, o.z - q.z))) < 0.9];
+    };
+  ok.deepEqual(f(1), [0, true]);
+  ok.deepEqual(f(0), [0, false]);
+});
 test('훔치기라는 이름은 기록을 읽는 쪽에서만 붙는다', () => {
   const V = LAND.PEOPLE,
     w = V.findIndex((p) => p && p.home !== 1),

@@ -3,7 +3,7 @@
 import { STUFF as X, HOMES, SPOTS, DUNG, SPOIL } from './land.js';
 import * as M from './mind.js';
 import { HOW, DEPTH, BEDDING, AILING, DEEP, isBody, isMouth, isSkin, who } from './limbs.js';
-import { local, seated, lying, still as stands, clear, BASIN, POTTY, OUTER, sq } from './solid.js';
+import { local, seated, lying, still as stands, clear, POTTY, OUTER, sq } from './solid.js';
 import { around, keep, REACH, LONG } from './keep.js';
 import { slots, free } from './nav.js';
 import { makes } from './matter.js';
@@ -444,17 +444,19 @@ export const Hands = {
   gut3(me) {
     return [Math.round(me.g.허기), Math.round(me.g.목마름), Math.round(me.g.피로)];
   },
-  // 몸에 끼얹어 씻는다. 집에서는 대야 앞에서
+  // 몸에 끼얹어 씻는다. 가까이에 물 받을 것이 서 있으면 그 앞에서, 없으면 선 자리에서
   bathes(me, s, n) {
     const q = this.p[who(s.to)];
     if (!q || !X[s.x].wash) return false;
     if (q !== me) {
       const g = this.nigh(me, q, s);
       if (g !== true) return g;
-    } else if (HOMES[me.at]) {
-      const [a, c] = local(HOMES[me.at], ...BASIN),
-        p = [a, 0.5, c],
-        g = this.toward(me, [p], around(p, me.at), '몸', s);
+    } else {
+      const o = OUTER.filter((o) => o.wash && !o.gone && sq(o.x - me.x) + sq(o.z - me.z) < 30 && !this.split(me.x, me.z, o.x, o.z)).sort(
+          (a, b) => sq(a.x - me.x) + sq(a.z - me.z) - sq(b.x - me.x) - sq(b.z - me.z),
+        )[0],
+        p = o && [o.x, 0.5, o.z],
+        g = !p || this.toward(me, [p], around(p, me.at), '몸', s);
       if (g !== true) return g;
     }
     for (const l of this.take(P_(me.id), s.x, n)) this.ended(l, '씀', me.id, s.x);

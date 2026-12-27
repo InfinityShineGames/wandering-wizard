@@ -59,7 +59,7 @@ const goods = Object.keys(HOMES).flatMap((k) => {
     turn(h, ...WOOD, 0.2, 0.28, { name: '장작더미' }),
     ...SACKS.map(([u, v]) => dot(u, v, 0.18, { name: '자루', keeps: 1 })),
     turn(h, ...CHEST, 0.36, 0.15, { name: '옷 궤짝' }),
-    dot(...BASIN, 0.18, { name: '대야' }),
+    dot(...BASIN, 0.18, { name: '대야', wash: 1 /* 물을 받아 씻는다 */ }),
     dot(...HAMPER, 0.16, { name: '빨랫감 바구니' }),
   ].map((o) => ({ ...o, own: k, made: fixedOf(o.name) }));
 });
