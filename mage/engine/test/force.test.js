@@ -3,6 +3,7 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, go, grip, rest, drop, lay, force, pose } from './kit.js';
 import { more } from './tools.js';
+import { yard, one as body, live } from './yard.js';
 const D = [0, -1, 0],
   near = (p, q, d = 0.05) => p.every((v, i) => Math.abs(v - q[i]) < d),
   one = (w, kind) => w.T.all().find((o) => o.kind === kind),
@@ -90,23 +91,42 @@ const broke = (w, most = 600) => {
   return Infinity;
 };
 const spent = (w, k) => w.did(k).find((d) => d.do === 'force')?.sec;
-test('13-10 같은 데를 함께 치면 받은 일이 더해져 쌓인다. 늦게 거든 이가 있으면 그만큼 일찍, 모두 같은 초에 끝난다', () => {
-  const kg = (w) => w.T.all().filter((o) => o.kind === '장대').reduce((s, o) => s + w.T.kg(o.k), 0);
-  const a = chops(['도끼']),
-    k0 = kg(a),
-    t1 = broke(a);
-  a.run(3);
-  ok.ok(Math.abs(kg(a) - k0) < 1e-6, '갈라져도 무게는 같다');
-  const b = chops(['도끼', '도끼']),
-    t2 = broke(b);
-  b.run(3);
-  ok.ok(Math.abs(spent(b, 1) - spent(a, 1) / 2) <= 1, `${spent(b, 1)} ${spent(a, 1)}`);
-  ok.equal(spent(b, 1), spent(b, 2));
-  const c = chops(['도끼', '도끼', '도끼'], [0, 0, 60]),
-    t3 = broke(c);
-  c.run(3);
-  ok.ok(Math.abs(spent(c, 1) - (60 + ((spent(b, 1) - 60) * 2) / 3)) <= 2, `${spent(c, 1)}`);
-  ok.ok(t3 < t2 && t2 < t1);
+// 대야의 가루와 물을 맨손으로 함께 친다. 셋째는 늦게 온다
+const knead = (n, late) => {
+  const at = [[0, 0, 0.6], [0, 0, -0.6], [0.6, 0, 0]],
+    L = at.slice(0, n).map((p, i) => body(i + 1, p, { dir: [-p[0], -p[2]], skill: { 굽기: 1 } })),
+    press = { act: { do: 'force', with: null, on: { p: [0, 0, 0], like: '메밀' }, dir: D, size: 1 } },
+    w = live(yard('hill', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '메밀', n: 2.4, at: { in: 0 } }, { kind: '샘물', n: 1, at: { in: 0 } }], people: L }), { plans: Object.fromEntries(L.map((q) => [q.key, [[...(q.key === 3 ? [rest(late)] : []), press, rest(9)]]])) }),
+    kg = w.kg();
+  w.run(4000);
+  ok.equal(w.many('반죽'), 4);
+  ok.ok(Math.abs(w.kg() - kg) < 1e-5, '치는 동안 무게는 같다');
+  return L.map((q) => w.did(q.key).find((d) => d.do === 'force').sec);
+};
+// 받침 위의 장대를 도끼로 함께 벤다
+const hew = (n, late) => {
+  const w = chops(Array(n).fill('도끼'), [0, 0, late]),
+    kg = () => w.T.all().filter((o) => o.kind === '장대').reduce((s, o) => s + w.T.kg(o.k), 0),
+    was = kg();
+  ok.ok(broke(w) < Infinity);
+  w.run(3);
+  ok.ok(Math.abs(kg() - was) < 1e-6, '갈라져도 무게는 같다');
+  return Array.from({ length: n }, (_, i) => spent(w, i + 1));
+};
+test('13-10 둘이 함께 두드리면 받은 일이 더해져 쌓인다. 셋째가 늦게 거들면 그만큼 일찍, 모두 같은 초에 끝나고 앞의 둘은 처음부터 센다. 베는 것도 치대는 것도 같다', () => {
+  for (const [work, late] of [
+    [hew, 60],
+    [knead, 100],
+  ]) {
+    const [a] = work(1, late),
+      [b, c] = work(2, late),
+      [d, e, f] = work(3, late);
+    ok.equal(b, c);
+    ok.ok(Math.abs(b - a / 2) <= 1, `${a} ${b}`);
+    ok.equal(d, e);
+    ok.ok(Math.abs(f + late - d) <= 1, `${f} ${d}`);
+    ok.ok(Math.abs(d - (late + ((b - late) * 2) / 3)) <= 2, `${b} ${d}`);
+  }
   /* 짝: 날이 없는 것으로는 안 갈린다 */ ok.equal(broke(chops(['뭉툭'])), Infinity);
 });
 test('베다 만 데는 그대로 남아 다른 사람이 이어 벤다. 가운데에서 저장해 이어도 같다', () => {
@@ -167,7 +187,7 @@ test('말뚝의 머리를 치면 땅에 박힌다. 세게 칠수록 깊다. 보�
     b = -at(drive(0.4, 60), '말뚝')[1];
   ok.ok(a > 0.1 && a > b * 1.2, `${a} ${b}`);
 });
-test('맨손으로 치면 얼굴을 가리키든 점을 가리키든 같은 부딪힘이다. 상처는 세기와 맞은 데에서 나오고, 여린 주먹은 느낌만 남는다', () => {
+test('맨손으로 치면 얼굴을 가리키든 점을 가리키든 같은 부딪힘이다. 상처는 세기와 맞은 데에서 나오고, 여린 주먹은 자국만 남긴다. 약한 매도 거듭 맞으면 쌓인다', () => {
   const hit = (on, size, x = {}) => {
     const w = world([man(1, [0, 0, 0], x), man(2, [0, 0, 0.7], { dir: [0, -1] })], [], { 1: [[force(on, [0, 0, 1], size)], [rest(50)]], 2: [[rest(50)]] }, { more });
     w.run(3);
@@ -177,9 +197,58 @@ test('맨손으로 치면 얼굴을 가리키든 점을 가리키든 같은 부�
   ok.deepEqual(face, hit({ p: [0, 0, 0.7], like: '사람' }, 1));
   ok.ok(face[1].length === 1 && face[1][0][1] > 5, JSON.stringify(face));
   ok.ok(hit({ p: [0, 0, 0.7], face: 2 }, 0.3)[1][0][1] < face[1][0][1]);
-  ok.deepEqual(hit({ p: [0, 0, 0.7], face: 2 }, 0.3)[0], {});
+  ok.ok(hit({ p: [0, 0, 0.7], face: 2 }, 0.3)[0].body < 1);
   /* 짝: 머리를 치면 다친다. 어른 둘 몫의 힘이면 몸도 다친다 */ ok.ok(hit({ p: [0, 0, 0.7], like: '사람', at: [0, 1.6, 0.53] }, 1)[0].head > 20);
-  ok.ok(hit({ p: [0, 0, 0.7], face: 2 }, 1, { strong: 24 })[0].body > 0);
+  ok.ok(hit({ p: [0, 0, 0.7], face: 2 }, 1, { strong: 24 })[0].body > 3);
+  /* 같은 매를 여러 번: 저마다는 작아도 쌓이고, 쌓인 것이 한 번 세게 맞은 것보다 크지는 않다 */ const many = (n, J) => {
+    const w = world([man(1, [0, 0, 3])], [], { 1: [[rest(900)]] }, { more });
+    for (let i = 0; i < n; i++) {
+      w.bench.sub.submit([['blows.put', { on: w.k(1), p: [0, 1.2, 3], dir: [0, 0, 1], J, P: 0, hard: Infinity, part: 'body' }]]);
+      w.run(2);
+    }
+    return w.own.bodies.read.of(w.k(1)).wounds.body ?? 0;
+  };
+  ok.ok(many(1, 12) > 1 && many(1, 12) < 8, String(many(1, 12)));
+  ok.ok(many(10, 12) > 5 * many(1, 12) && many(10, 12) < many(1, 120), [many(10, 12), many(1, 120)].join());
+  /* 짝: 토닥이는 것은 백 번이어도 상처가 아니다 */ ok.ok(many(100, 1) < 1, String(many(100, 1)));
+});
+test('긴 것의 한쪽 끝만 쥐면 먼 끝이 땅에 끌린다. 가운데를 쥐거나 두 끝을 쥐면 반듯이 들린다', () => {
+  const run = (X, kind = '서까래', r = 0.07) => {
+    const w = world(X.map((x, i) => man(i + 1, [x, 0, 0])), [{ kind, at: { p: [0, 0, 0.5] } }], Object.fromEntries(X.map((x, i) => [i + 1, [[take(x, kind, r), rest(3), go([x, 0, 3]), rest(900)]]])), { more });
+    w.run(20);
+    const o = one(w, kind),
+      b = w.T.boxes(o.k, w.own.time.read.now())[0];
+    ok.equal(o.at.hand?.length, X.length);
+    return { low: b.c[1] - b.e[1], high: b.c[1] + b.e[1], z: b.c[2], w };
+  };
+  const tip = run([1.8]);
+  ok.ok(Math.abs(tip.low) < 0.06 && tip.high > 0.9, JSON.stringify([tip.low, tip.high]));
+  ok.ok(tip.z > 2, '끌고 간다 ' + tip.z);
+  ok.ok(felt(tip.w, 1).some((f) => f.what === 'heavy'));
+  ok.ok(run([1, 1.8]).low < 0.06, '둘이 한쪽에만 서도 같다');
+  for (const X of [[0], [-1.8, 1.8], [-1, 1.8]]) ok.ok(run(X).low > 0.6, X.join());
+  ok.ok(run([0.6, 1.2, 1.8], '들보', 0.12).low < 0.06);
+});
+test('셋이 저마다 다른 쪽으로 가도 막대는 굳은 하나다. 쥔 데에서 팔이 닿는 만큼 안에 있다', () => {
+  const run = (X, to) => {
+    const w = world(X.map((x, i) => man(i + 1, [x, 0, 0])), [{ kind: '서까래', at: { p: [0, 0, 0.5] } }], Object.fromEntries(X.map((x, i) => [i + 1, [[take(x, '서까래', 0.07), rest(3), go([x + to[i][0], 0, to[i][1]]), rest(900)]]])), { more });
+    let far = 0;
+    for (let t = 0; t < 25; t++) {
+      w.run(1);
+      const o = one(w, '서까래');
+      if (!o.at.g) continue;
+      const q = w.T.at(o.k, w.own.time.read.now());
+      /* 서까래는 x 쪽으로 누웠다가 도니, 제 쪽을 상자에서 읽는다 */ const v = w.T.boxes(o.k, w.own.time.read.now())[0].v;
+      for (const [h, g] of o.at.g) {
+        const p = w.T.at(h, w.own.time.read.now()).p,
+          s = g[0] * (Math.sign(v[0]) || 1);
+        far = Math.max(far, Math.sqrt((q.p[0] + v[0] * s - p[0]) ** 2 + (q.p[2] + v[2] * s - p[2]) ** 2));
+      }
+    }
+    return far;
+  };
+  ok.ok(run([-1.8, 0, 1.8], [[-4, 0], [0, 4], [4, 0]]) < 0.75);
+  ok.ok(run([-1.8, -0.6, 0.6, 1.8], [[0, 4], [0, 4], [0, 4], [0, -4]]) < 0.75);
 });
 test('혼자 쥔 가는 막대는 꺾이고 굵은 것은 안 꺾인다. 함께 쥔 것을 당기면 겨룬다', () => {
   const bend = (kind, x = {}) => {

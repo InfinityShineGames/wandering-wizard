@@ -1,5 +1,5 @@
-// 처음 표의 몇째와 똑같이 놓여 있나. 번호가 아니라 생김새와 자리로 비교한다. 똑같은 것을 바꿔 놓으면 같다고 나온다
-const name = (o, w) => JSON.stringify([o.kind, o.shape ?? 0, o.marks ?? 0, w.p.map((v) => Math.round(v * 1000)), (w.q ?? [0, 0, 0, 1]).map((v) => Math.round(v * 1000))]);
+// 처음 표의 몇째와 똑같이 놓여 있나. 번호가 아니라 생김새와 자리로 비교한다. 똑같은 것을 바꿔 놓으면 같다고 나온다. 달린 것과 떨어진 것은 겉으로 다르다
+const name = (o, w) => JSON.stringify([o.kind, o.at.twig !== undefined ? 1 : 0, o.shape ?? 0, o.marks ?? 0, w.p.map((v) => Math.round(v * 1000)), (w.q ?? [0, 0, 0, 1]).map((v) => Math.round(v * 1000))]);
 import { bounds, boxOf, moved, heap, NOTURN } from '../../0-kernel/shape.js';
 // 흐르는 것이 처음보다 이 몫보다 더 달라지면 달라진 것이 눈에 띈다. 잠정
 const SEEM = 0.1;
@@ -18,10 +18,10 @@ export const make = ({ things, table, kinds }) => {
     if (!o || !things.still(k)) return -1;
     const w = things.at(k, 0),
       m = M.get(k);
-    if (m && m[0] === w && m[2] === o.shape && m[3] === o.marks && m[4] === o.n) return m[1];
+    if (m && m[0] === w && m[2] === o.shape && m[3] === o.marks && m[4] === o.n && m[5] === o.at.twig) return m[1];
     const i = I.get(name(o, w)) ?? -1,
       /* 흐르는 것은 양이 모양이다. 눈에 띄게 줄거나 늘었으면 처음 그것이 아니다 */ j = i >= 0 && kinds[o.kind].flows && Math.abs(o.n - (table[i].n ?? 1)) > SEEM * (table[i].n ?? 1) ? -1 : i;
-    M.set(k, [w, j, o.shape, o.marks, o.n]);
+    M.set(k, [w, j, o.shape, o.marks, o.n, o.at.twig]);
     return j;
   };
   // 처음 표의 것들의 상자. 놓인 데는 표의 것이라 바뀌지 않는다

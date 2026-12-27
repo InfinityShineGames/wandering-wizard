@@ -1,5 +1,5 @@
 // 15분 검토가 지켜지는지 재는 것. 어기면 시험도 마을도 커밋도 돌지 않는다 (사용자 지시 2026-12-27: 반드시 지켜지게)
-//   node tools/pulse.mjs start <번호> <커밋>   검토를 띄웠다
+//   node tools/pulse.mjs start <번호> <커밋> [대원칙]   검토를 띄웠다. 세 번에 한 번은 대원칙 검토다(사용자 지시 2026-12-28). 그 차례에는 「대원칙」을 적어야 받는다
 //   node tools/pulse.mjs back <번호>           결과가 왔다
 //   node tools/pulse.mjs told <번호>           사용자에게 보고했다
 //   node tools/pulse.mjs check                 어겼으면 까닭을 말하고 1로 끝난다
@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 const F = new URL('../run/pulse.json', import.meta.url),
   EVERY = 15,
   TELL = 3,
+  /* 이만큼마다 한 번은 바뀐 코드가 아니라 엔진 전체를 대원칙으로 본다 */ ROOT = 3,
   min = (t) => (Date.now() - t) / 60000,
   read = () => (fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, 'utf8')) : null),
   keep = (P) => (fs.mkdirSync(new URL('.', F), { recursive: true }), fs.writeFileSync(F, JSON.stringify(P, null, 1) + '\n'));
@@ -34,7 +35,7 @@ export const gate = () => {
 };
 export const main = (u) => !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(u));
 if (main(import.meta.url)) {
-  const [cmd, n, x] = process.argv.slice(2),
+  const [cmd, n, x, kind] = process.argv.slice(2),
     P = read() ?? { reviews: [] },
     r = P.reviews.find((o) => o.n === +n);
   const no = (why) => {
@@ -44,16 +45,17 @@ if (main(import.meta.url)) {
     git = (...a) => execFileSync('git', a, { cwd: new URL('..', F), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   if (cmd === 'start') {
     if (+n !== (P.reviews.at(-1)?.n ?? 0) + 1) no(`다음 번호는 ${(P.reviews.at(-1)?.n ?? 0) + 1}이다`);
+    if ((+n % ROOT === 0) !== (kind === '대원칙')) no(+n % ROOT === 0 ? `${n}번은 대원칙 검토 차례다. docs/PRINCIPLE.md의 물음을 새 에이전트에게 맡기고 끝에 「대원칙」을 적는다` : `${n}번은 보통 검토 차례다`);
     let at;
     try {
       at = git('rev-parse', '--short', x + '^{commit}');
       git('merge-base', '--is-ancestor', at, 'HEAD');
-      /* 지난 검토 뒤에 엔진이 바뀌었으면 그 바뀐 것을 담은 커밋이어야 한다 */ if (git('log', '--oneline', at + '..HEAD', '--', 'sky').length) throw 0;
+      /* 지난 검토 뒤에 엔진이 바뀌었으면 그 바뀐 것을 담은 커밋이어야 한다 */ if (git('log', '--oneline', at + '..HEAD', '--', 'engine').length) throw 0;
     } catch {
       no('엔진이 지금과 같은 커밋을 적는다. 옛 커밋은 검토한 것이 아니다');
     }
     delete P.off;
-    P.reviews.push({ n: +n, at, start: Date.now() });
+    P.reviews.push({ n: +n, at, start: Date.now(), ...(kind ? { kind } : {}) });
     keep(P);
   } else if (cmd === 'back' || cmd === 'told') {
     if (!r) no('그런 검토가 없다');

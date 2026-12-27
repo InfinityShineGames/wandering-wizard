@@ -30,12 +30,19 @@ import * as wet from '../2-law/wet.js';
 import * as chill from '../2-law/chill.js';
 import * as skin from '../2-law/skin.js';
 import * as puddle from '../2-law/puddle.js';
+import * as tip from '../2-law/tip.js';
 import * as leak from '../2-law/leak.js';
 import * as swim from '../2-law/swim.js';
 import * as drift from '../2-law/drift.js';
 import * as blow from '../2-law/blow.js';
 import * as slip from '../2-law/slip.js';
 // 만들기와 자람:
+import * as turn from '../2-law/turn.js';
+import * as bake from '../2-law/bake.js';
+import * as rot from '../2-law/rot.js';
+import * as grow from '../2-law/grow.js';
+import * as dung from '../2-law/dung.js';
+import * as wear from '../2-law/wear.js';
 // 병과 짐승:
 // 몸짓의 이름 → 법칙. 잇기는 쥐기 · 대기 · 감기 · 붙이기, 끊기는 놓기 · 떼기의 방식이 있다
 export const ACTS = {
@@ -73,8 +80,13 @@ export const SLOW = [
   ['burn', burn],
   ['heat', heat],
   // 익고 탐:
+  ['bake', bake],
   // 썩음:
+  ['rot', rot],
   // 자람:
+  ['grow', grow],
+  ['dung', dung],
+  ['wear', wear],
   ['live', live],
   // 물과 불: 몸이 식고 데고 젖는다
   ['chill', chill],
@@ -95,9 +107,11 @@ export const REACT = [
   ['harm', harm],
   ['carry', carry],
   // 물과 불:
+  ['tip', tip],
   ['puddle', puddle],
   ['burn', burn],
   ['skin', skin],
   // 만들기와 자람:
+  ['turn', turn],
   // 병과 짐승:
 ];

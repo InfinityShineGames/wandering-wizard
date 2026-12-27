@@ -135,4 +135,38 @@ test('깊은 물에 빠진 몸은 떠서 버티고, 헤엄쳐 나온다. 힘이 
   ok.equal(c.own.bodies.read.of(c.k(1)).alive, 0);
   ok.ok(c.at(1)[1] < -2);
 });
+test('뜨기 · 담기 · 붓기는 한 법칙이다: 그릇에서 그릇으로, 바닥에 남을 만큼 적으면 마저 턴다. 물이 아닌 것은 땅에 더미로 남는다. 맨손은 느리고, 안 쥔 그릇은 못 붓는다', () => {
+  const pour = (what, to, n) => ({ act: { do: 'join', how: 'lay', what, to, ...(n ? { n } : {}) } }),
+    run = (acts, sec, first = []) => {
+      const w = scene([{ kind: '양동이', at: { p: [-0.5, 0, 0.3] } }, { kind: '물', n: 5.004, at: { in: 0 } }, { kind: '솥', at: { p: [0.5, 0, 0.3] } }, ...first], { people: [man(1, [0, 0, 0])], plans: { 1: [[...acts, rest(500)]] } });
+      w.run(sec);
+      ok.ok(w.even() < 1e-6);
+      return w;
+    },
+    into = (w, kind) => w.show('물').filter(([, a]) => a.in === kind).reduce((s, [n]) => s + n, 0),
+    take = grip([-0.5, 0, 0.3], '양동이'),
+    pot = { in: { p: [0.5, 0, 0.3], like: '솥' } };
+  const a = run([take, pour({ hand: 0, in: '물' }, pot, 5)], 20);
+  ok.deepEqual([into(a, '솥'), into(a, '양동이')], [5.004, 0]);
+  /* 맨손으로 떠 나르면 열 초에 2kg쯤이다 */ const b = run([{ ...pour({ p: [-0.5, 0, 0.3], like: '물' }, pot), for: 10 }], 15);
+  ok.ok(into(b, '솥') > 1 && into(b, '솥') < 3, `${into(b, '솥')}`);
+  ok.equal(into(run([pour({ p: [-0.5, 0, 0.3], like: '물' }, { p: [0.3, 0, 0.4] })], 20), '양동이'), 5.004);
+  const c = run([grip([0, 0, 0.6], '그릇'), pour({ hand: 0, in: '국' }, { p: [0.3, 0, 0.5] })], 20, [{ kind: '그릇', at: { p: [0, 0, 0.6] } }, { kind: '국', n: 0.3, at: { in: 3 } }]);
+  ok.ok(c.show('국')[0][1].p, JSON.stringify(c.show('국')));
+});
+test('든 그릇을 기울이면 온전한 것도 하나씩 굴러 나와 거기 쌓인 것 위에 얹힌다. 덜 부으면 남고, 안 쥔 그릇에서는 안 나온다', () => {
+  const run = ({ hold = 1, n, pile = 0 } = {}) => {
+    const what = hold ? { hand: 0, in: '돌' } : { p: [-0.5, 0, 0.3], like: '돌' },
+      w = scene([{ kind: '바구니', at: { p: [-0.5, 0, 0.3] } }, { kind: '돌', n: 2, at: { in: 0 } }, ...(pile ? [{ kind: '돌', at: { p: [0.4, 0, 0.5] } }] : [])], { people: [man(1, [0, 0, 0], { strong: 40 })], plans: { 1: [[...(hold ? [grip([-0.5, 0, 0.3], '바구니')] : []), { act: { do: 'join', how: 'lay', what, to: { p: [0.4, 0, 0.5] }, ...(n ? { n } : {}) } }, rest(500)]] } });
+    w.run(60);
+    ok.ok(w.even() < 1e-6);
+    const L = w.T.all().filter((o) => o.kind === '돌'),
+      out = L.filter((o) => o.at.p);
+    return [out.reduce((s, o) => s + o.n, 0), L.filter((o) => o.at.in !== undefined).reduce((s, o) => s + o.n, 0), Math.max(0, ...out.map((o) => w.T.at(o.k, 0).p[1])) > 0.1];
+  };
+  ok.deepEqual(run(), [2, 0, false]);
+  ok.deepEqual(run({ n: 1 }), [1, 1, false]);
+  ok.deepEqual(run({ hold: 0 }), [0, 2, false]);
+  ok.deepEqual(run({ n: 1, pile: 1 }), [2, 1, true]);
+});
 void go, lay, gulp;

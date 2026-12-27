@@ -24,7 +24,7 @@ const layers = (B, x, z, grain) => {
   S.forEach((s, i) => E.push([s[1], S[i + 1]?.[0] ?? Infinity, s[2]]));
   return E;
 };
-// 상자들이 담는 것 { L 부피(L), low 바닥, top 넘치는 높이, mouth 위로 트인 넓이(m²), wide 트인 데의 너비(m), at 트인 데의 가운데 [x, z], by 바닥이 된 것의 k }. 아무것도 안 담으면 null
+// 상자들이 담는 것 { L 부피(L), low 바닥, top 넘치는 높이, mouth 위로 트인 넓이(m²), wide 트인 데의 너비(m), half 트인 데의 반 크기 [x, z], at 그 가운데 [x, z], by 바닥이 된 것의 k }. 아무것도 안 담으면 null
 // grain 담을 것의 가장 작은 크기(m). 이보다 좁은 틈으로는 안 빠진다
 export const hollow = (boxes, grain = TIGHT) => {
   /* 조각 하나는 어디도 패어 있지 않다 */ if (boxes.length < 2) return null;
@@ -110,5 +110,5 @@ export const hollow = (boxes, grain = TIGHT) => {
   });
   if (!(V > 0)) return null;
   /* 네 귀에서 두 번 깎인 만큼 */ V += g * g * (top - low);
-  return { L: V * 1000, low, top, mouth: open, wide: open ? Math.min(b[1] - b[0], b[3] - b[2]) + s + g : 0, by: [...BY].sort((p, q) => q[1] - p[1] || p[0] - q[0])[0][0], at: open ? [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2] : null };
+  return { L: V * 1000, low, top, mouth: open, wide: open ? Math.min(b[1] - b[0], b[3] - b[2]) + s + g : 0, half: [(b[1] - b[0] + s + g) / 2, (b[3] - b[2] + s + g) / 2], by: [...BY].sort((p, q) => q[1] - p[1] || p[0] - q[0])[0][0], at: open ? [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2] : null };
 };

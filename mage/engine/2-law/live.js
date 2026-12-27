@@ -20,7 +20,7 @@ export const make = (read, submit, truth) => {
       for (const b of bodies.all()) {
         if (!b.alive) continue;
         const eaten = { hunger: 0, thirst: 0, full: 0 };
-        /* 몸속의 것이 삭으며 기운이 된다. 1kg이 네 시간쯤, 물은 한 시간. 잠정 */ const gut = things.gut(b.k).map((o) => {
+        /* 몸속의 것이 삭으며 기운이 된다. 1kg이 네 시간쯤, 물은 한 시간. 잠정 */ const gut = things.gut(b.k).filter((o) => truth.kinds[o.kind]?.eat).map((o) => {
           const K = truth.kinds[o.kind]?.eat ?? {},
             each = things.kg(o.k) / o.n,
             n = Math.min(o.n, ((K.L && !K.kcal ? 0.0167 : 0.0042) * m) / each);

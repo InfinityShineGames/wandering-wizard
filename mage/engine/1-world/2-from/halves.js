@@ -29,7 +29,7 @@ export const make = ({ things, joins, truth, kinds, time, touches }) => {
       R = cleave(f.parts, i, Math.max(-0.97 * g.l, Math.min(0.97 * g.l, s)));
     if (R.length < 2) return null;
     const { work, ...st } = o.s,
-      rest = Object.fromEntries(Object.entries(work ?? {}).filter(([n]) => !n.startsWith('cut'))),
+      rest = Object.fromEntries(Object.entries(work ?? {}).filter(([n]) => !n.startsWith('cut:'))),
       marks = { ...o.marks, ...mark },
       /* 손과 등과 속에 있던 것의 떨어진 도막은 거기서 떨어진다 */ spot = (off) => (o.at.way ? { ...o.at, way: o.at.way.map((v) => shifted(v, w.q, off)) } : { p: shifted(w.p, w.q, off), q: w.q }),
       make = (parts) => {
@@ -54,7 +54,7 @@ export const make = ({ things, joins, truth, kinds, time, touches }) => {
       at.set(n, [ops.length, C.off]);
       ops.push(['things.gain', th, spot(C.off)]);
     });
-    if (work) ops.push(['things.turn', k, { work: Object.fromEntries(Object.entries(work).filter(([n]) => n.startsWith('cut')).map(([n, v]) => [n, -v])) }]);
+    if (work) ops.push(['things.turn', k, { work: Object.fromEntries(Object.entries(work).filter(([n]) => n.startsWith('cut:')).map(([n, v]) => [n, -v])) }]);
     for (const j of J) {
       const mine = j.a === k ? 'a' : 'b',
         p = mine === 'a' ? j.pa : j.pb,

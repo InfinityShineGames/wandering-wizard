@@ -1,11 +1,11 @@
 // 댄다. 이것을 저 점에 가져다 댄다. 대는 법칙은 이 하나다
-// 그다음은 거기 있는 것과 대는 것의 물성이 정한다: 쥐는 손이 있으면 건네지고, 속이 트인 데면 담기고, 무르고 넓은 것이 선 몸에 닿으면 걸쳐지고, 어깨가 버티면 지고, 아니면 닿는 데에 얹힌다
+// 끊기면 그때까지 옮긴 만큼은 옮겨져 있다. 그다음은 거기 있는 것과 대는 것의 물성이 정한다: 쥐는 손이 있으면 건네지고, 속이 트인 데면 담기고, 무르고 넓은 것이 선 몸에 닿으면 걸쳐지고, 어깨가 버티면 지고, 아니면 닿는 데에 얹힌다
 // 셋보다 많은 함수를 내는 까닭: 몸짓은 하나인데 옮겨 가는 데마다 자리의 이름이 다르다
 import { boxOf, overlap, moved, spin, NOTURN } from '../0-kernel/shape.js';
 import { armOf, dives, haul, smooths, pours } from '../0-kernel/arm.js';
 import { skinOf, sheet, wraps, shoulder } from '../0-kernel/drape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.load', 'things.form', 'things.pose', 'things.room', 'things.cave', 'things.thin', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'things.still', 'things.in', 'things.back', 'things.held', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.gap', 'from.base', 'from.seat', 'from.pool', 'from.up', 'from.float', 'from.lift', 'from.tied', 'ground.level', 'ground.y'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.load', 'things.form', 'things.pose', 'things.room', 'things.cave', 'things.thin', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'things.still', 'things.in', 'things.back', 'things.held', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.gap', 'from.base', 'from.seat', 'from.pool', 'from.up', 'from.float', 'from.lift', 'from.tied', 'from.full', 'ground.level', 'ground.y'],
   submit: ['things.let', 'things.grip', 'things.move', 'things.gain', 'things.shape', 'ground.pour', 'bodies.feel', 'news.put'],
 };
 // 찬 데면 빈 데를 짚어 보는 눈금과 가장 먼 만큼(m). 잠정
@@ -13,18 +13,21 @@ const PUSH = 0.1,
   FAR = 0.9,
   /* 상 위에 놓으려던 것을 바닥에 놓지는 않는다: 가리킨 데보다 이만큼 넘게 낮은 데는 다른 데다(m) */ SAME = 0.3,
   /* 짚어 보는 쪽들. 몸에서 바깥으로, 그다음 양옆으로 번갈아 [앞, 오른쪽] */ WAYS = [[1, 0], [0.7071, 0.7071], [0.7071, -0.7071], [0, 1], [0, -1], [-0.7071, 0.7071], [-0.7071, -0.7071], [-1, 0]],
-  /* 이만큼까지 파묻힌 것은 닿은 것으로 본다(m) */ SUNK = 0.03,
+  /* 이만큼은 어긋나도 맞닿은 것이다(m) */ TOUCH = 0.03,
   /* 가리킨 데보다 이만큼 위에서 내리기 시작한다(m). 낮은 것 위를 가리킨 줄 모르고 놓아도 그 위에 놓인다 */ ABOVE = 0.15,
   /* 등에 질 수 있는 무게(kg, 힘 1). 옛 엔진(limbs.HOW 얹음)의 5.7 × 12 */ BACK = 68,
   /* 키의 이만큼 넘게 잠기면 진 것을 물이 함께 받친다. 잠정 */ WAIST = 0.6,
   /* 두 손으로 떠 나르는 한 움큼(L). 잠정 */ PALM = 0.4,
+  /* 이만큼은 그릇에 남기지 않고 턴다(kg) · 온전한 것이 굴러 나오는 높이(m): 허리께에 든 그릇의 가장자리. 잠정 */ DREG = 0.01,
+  SPOUT = 0.9,
   /* 자는 살이 느끼는 가장 작은 누름(Pa). 잠정 */ LIGHT = 200;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, ground, from } = read,
     now = time.now,
     far = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2])),
     matOf = (k) => truth.mats[known.kinds[things.of(k).kind].mat];
-  // 대는 것. { self } 제 손 | { pool } 고인 물 | { k, o, n, held 내 손에, mine 나 혼자, run 부어야 옮겨지나, pot 그것이 든 그릇 }. p 있던 데
+  const holds = (who, k) => things.held(who).some((o) => o.k === k && o.at.hand.length === 1);
+  // 대는 것. { self } 제 손 | { pool } 고인 물 | { k, o, n, held 내 손에, mine 나 혼자, run 기울이거나 떠야 옮겨지나, solid 그러면 하나씩 굴러 나오나, pot 그것이 든 그릇 }. p 있던 데
   const what = (g, who) => {
     if (g.what?.self) return { self: 1, p: things.at(who, now()).p };
     const f = g.what && from.find(who, g.what, g.eyes);
@@ -35,10 +38,10 @@ export const make = (read, submit, truth, known) => {
     const o = things.of(f.k),
       flows = things.form(f.k).flows,
       held = !!o.at.hand?.includes(who),
+      /* 든 그릇을 기울이면 온전한 것도 나온다 */ solid = !flows && o.at.in !== undefined && holds(who, o.at.in),
       /* 온전한 것은 하나씩이다 */ n = Math.min(flows ? (g.n ?? o.n) : Math.ceil((g.n ?? o.n) - 1e-6), o.n);
-    return { k: f.k, d: f.d ?? 0, p: f.p, o, n, held, flows, mine: held && o.at.hand.length === 1, run: flows && !held, one: flows ? things.bulk(f.k, 1) : 0, pot: o.at.in };
+    return { k: f.k, d: f.d ?? 0, p: f.p, o, n, held, flows, mine: held && o.at.hand.length === 1, run: (flows && !held) || solid, solid, one: things.bulk(f.k, 1), pot: o.at.in };
   };
-  const holds = (who, k) => things.held(who).some((o) => o.k === k && o.at.hand.length === 1);
   // 몸의 모양은 눕힌 모양으로 내려놓는다
   const shape = (x, p, q) => (bodies.of(x.k) ? from.up(x.k, 'lie').map(boxOf) : things.form(x.k).boxes).map((b) => moved(b, p, q ?? NOTURN));
   // 둘레의 몸들. 몸도 받친다
@@ -50,8 +53,7 @@ export const make = (read, submit, truth, known) => {
       h = from.gap(x.k, shape(x, [p[0], y, p[2]], q), 0, flesh(p, things.form(x.k).reach, x.k).flatMap((o) => things.boxes(o.k, now())));
     return h === null ? null : [p[0], y - h, p[2]];
   };
-  // 거기 온전한 것이 벌써 있나. 단단한 것 둘은 한 데에 있을 수 없다. 몸도 같다
-  const full = (x, L, at) => !x.flows && things.near(at, things.form(x.k).reach, now()).some((o) => o.k !== x.k && !things.form(o.k).flows && things.boxes(o.k, now()).some((c) => L.some((b) => overlap(b, c) > SUNK)));
+  const full = (x, L, at) => !x.flows && from.full(x.k, L, at, now());
   const free = (x, a, p, q) => {
     const at = down(x, a, q);
     return at && at[1] > p[1] - SAME && !full(x, shape(x, at, q), at) ? at : null;
@@ -79,7 +81,13 @@ export const make = (read, submit, truth, known) => {
     if (!h?.rim) return null;
     const w = things.at(k, now()),
       d = spin(w.q, h.rim);
-    return { k, at: w.p.map((v, i) => v + d[i]), low: w.p[1] + h.low, wide: h.wide, room: things.room(k, x.pool || x.flows ? undefined : things.thin(x.k)) };
+    /* 그 점이 입 안에 드나. 둥근 입은 네모보다 좁다 */ const over = (p) => {
+      const [x, , z] = spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], p.map((v, i) => (i === 1 ? 0 : v - w.p[i] - d[i]))),
+        a = x / h.half[0],
+        b = z / h.half[1];
+      return h.mouth < 3.6 * h.half[0] * h.half[1] ? a * a + b * b < 1 : Math.abs(a) < 1 && Math.abs(b) < 1;
+    };
+    return { k, over, at: w.p.map((v, i) => v + d[i]), low: w.p[1] + h.low, wide: h.wide, room: things.room(k, x.pool || x.flows ? undefined : things.thin(x.k)) };
   };
   // 그 점에서 내리면 들어갈 입. 부은 것은 높은 데서도 떨어져 들고, 놓는 것은 놓은 데까지만 간다
   const cup = (x, p) =>
@@ -87,7 +95,7 @@ export const make = (read, submit, truth, known) => {
       .near(p, 0.05, now())
       .filter((o) => o.k !== x.k && o.k !== x.pot && things.still(o.k) && !bodies.of(o.k) && !bodies.of(x.k))
       .map((o) => mouth(o.k, x))
-      .filter((m) => m && Math.abs(m.at[0] - p[0]) < m.wide / 2 && Math.abs(m.at[2] - p[2]) < m.wide / 2 && p[1] > m.low - SUNK && (x.run || (p[1] < m.at[1] + ABOVE && things.form(x.k).wide <= m.wide)))
+      .filter((m) => m && m.over(p) && p[1] > m.low - TOUCH && (x.run || (p[1] < m.at[1] + ABOVE && things.form(x.k).wide <= m.wide)))
       .sort((a, b) => b.at[1] - a.at[1])[0] ?? null;
   // 손이 그 몸에 닿나. 물에 뜬 이는 물속으로 고개를 박는다
   const reaches = (who, k) => {
@@ -140,6 +148,11 @@ export const make = (read, submit, truth, known) => {
       const q = one(to.hand);
       return x.held && q && bodies.of(q)?.alive ? { hand: q } : null;
     }
+    /* 제 머리 위에서 붓는다 */ if (to.self) {
+      const p = things.at(who, now()).p,
+        q = [p[0], p[1] + things.form(who).hi[1], p[2]];
+      return x.run ? { at: q, p: q, me: 1 } : null;
+    }
     if (to.worn || to.back) {
       const q = one(to.worn ?? to.back);
       return q && q !== x.k && bodies.of(q) && !x.run ? onto(g, who, x, q) : null;
@@ -164,7 +177,8 @@ export const make = (read, submit, truth, known) => {
     const tilt = x.pot !== undefined && holds(who, x.pot) ? (things.cave(x.pot)?.wide ?? 0) : 0,
       dip = y.into && (things.of(y.into.k).at.hand ? holds(who, y.into.k) : tilt) ? y.into.wide : 0;
     if (tilt || dip) return pours(Math.min(tilt || Infinity, y.into ? y.into.wide : Infinity));
-    return y.into && !things.held(who).length ? PALM / (2 * haul(far(x.p, y.p))) : 0;
+    const bare = 1 - Math.min(2, things.held(who).length) / 2;
+    return (y.into || y.me) && !x.solid ? (bare * PALM) / (2 * haul(far(x.p, y.p))) : 0;
   };
   // 무엇을 어디에. 할 수 없으면 null
   const plan = (g, who) => {
@@ -173,14 +187,13 @@ export const make = (read, submit, truth, known) => {
     if (!y) return null;
     if (x.run) {
       const rate = speed(who, x, y);
-      return rate ? { x, y, rate: rate / x.one, most: Math.min(x.n, y.into && !y.over ? Math.max(0, y.into.room) / x.one : Infinity) } : null;
+      return rate ? { x, y, rate: rate / x.one, most: Math.min(x.pool ? x.pool.kg : x.o.n, y.into && !y.over ? Math.max(0, y.into.room) / x.one : Infinity) } : null;
     }
     if (x.self || y.hand) return { x, y };
-    /* 제 몸에 있던 것과 손에 든 것은 옮기면 된다. 다른 데 있는 것은 들어 올리며 댄다: 어깨에 지는 것은 어깨가, 아니면 빈손이 버텨야 한다 */ const at = x.o.at,
+    /* 제 몸에 있던 것과 손에 든 것은 옮기면 된다. 다른 데 있는 것은 어깨에만 바로 진다. 그 밖의 데로는 먼저 쥐어야 한다 */ const at = x.o.at,
       own = x.held || at.back === who || at.worn === who;
     if (!own) {
-      if (x.k === who || at.way || at.hand || at.back !== undefined || at.worn !== undefined || from.tied(x.k) || (bodies.of(x.k) && !reaches(who, x.k))) return null;
-      if (!y.back && (things.held(who).length || things.load(x.k) > from.lift(who))) return null;
+      if (!y.back || x.k === who || at.way || at.hand || at.back !== undefined || at.worn !== undefined || from.tied(x.k) || (bodies.of(x.k) && !reaches(who, x.k))) return null;
     }
     /* 지거나 걸칠 것을 남과 함께 쥐고 있으면 못 한다 */ return (y.back || y.worn) && x.held && !x.mine ? null : { x, y, own };
   };
@@ -193,21 +206,25 @@ export const make = (read, submit, truth, known) => {
       area = (F.hi[0] - F.lo[0]) * (F.hi[2] - F.lo[2]);
     return bodies.of(q).asleep && (things.load(x.k) * 9.8) / area < LIGHT ? [] : [['bodies.feel', q, { what: 'touch', ...more }]];
   };
+  // 온전한 것은 하나씩만 나온다. 바닥에 남을 만큼 적으면 마저 턴다
+  const amount = (x, n) => (x.pool ? n : x.solid ? (n < x.o.n - 1e-9 ? Math.floor(n + 1e-9) : n) : n > 1e-9 && x.o.n - n < DREG ? x.o.n : n);
+  // 굴러 나온 것이 멎는 데: 그릇의 가장자리에서 내려오다 처음 닿는 데
+  const rolls = (x, p) => (x.solid ? (down(x, [p[0], p[1] + SPOUT, p[2]]) ?? p) : [p[0], p[1] + 0.05, p[2]]);
   const flowing = (g, who, got) => {
     const a = plan(g, who);
     if (!a?.x.run) return { ...g };
     const { x, y } = a,
-      from0 = got.find((w) => w.on === (x.pool ? 'pool' + x.pool.on : x.k))?.n ?? 0,
+      from0 = amount(x, got.find((w) => w.on === (x.pool ? 'pool' + x.pool.on : x.k))?.n ?? 0),
       room = y.into ? (got.find((w) => w.on === 'room' + y.into.k)?.n ?? 0) / x.one : 0,
-      /* 다 차면 넘친다. 그릇을 대고 뜨는 것은 차면 그친다 */ n = y.into && !y.over ? Math.min(from0, room) : from0,
-      m = Math.min(n, room);
+      /* 다 차면 넘친다. 그릇을 대고 뜨는 것은 차면 그친다 */ n = y.into && !y.over ? Math.min(from0, x.solid ? Math.floor(room + 1e-9) : room) : from0,
+      m = Math.min(n, x.solid ? Math.floor(room + 1e-9) : room);
     if (!(n > 1e-9)) return { ...g };
     const ops = x.pool ? [['ground.pour', x.pool.on, -n]] : [],
-      put = (n, to) => ops.push(x.pool ? ['things.gain', { kind: x.pool.kind, n }, to] : ['things.move', x.k, n, x.o.at, to]);
+      put = (n, to) => ops.push(x.pool ? ['things.gain', { kind: x.pool.kind, n, s: {} }, to] : ['things.move', x.k, n, x.o.at, to]);
     if (m > 1e-9) put(m, { in: y.into.k });
-    if (n - m > 1e-9) put(n - m, { p: [y.p[0], (y.into ? y.into.at[1] : y.p[1]) + 0.05, y.p[2]] });
+    if (n - m > 1e-9) put(n - m, { p: rolls(x, [y.p[0], y.into ? y.into.at[1] : y.p[1], y.p[2]]) });
     submit(ops, who);
-    return { ...g, ...(g.n === undefined ? {} : { n: g.n - n }) };
+    return { ...g, ...(g.n === undefined ? {} : { n: Math.max(0, g.n - n) }) };
   };
   // 내민 손에서 그 손이 쥔 만큼 내 손을 뗀다. 남은 것은 아직 내민 채다
   const passing = (g, who, got) => {
@@ -242,7 +259,7 @@ export const make = (read, submit, truth, known) => {
       if (x.self) return [{ on: y.touch, kind: 'whole', n: 1, d: 0, have: 99 }];
       if (y.hand) return [{ on: x.k, kind: 'let', n: x.n, to: y.hand }];
       if (x.run) {
-        const n = Math.min(g.n ?? Infinity, a.most, a.rate * sec);
+        const n = Math.min(a.most, amount(x, Math.min(g.n ?? Infinity, a.most, a.rate * sec)));
         if (n <= 1e-9 && sec > 0) return [];
         const L = [x.pool ? { on: 'pool' + x.pool.on, kind: 'flow', n, rate: a.rate, have: x.pool.kg } : { on: x.k, kind: 'flow', n, rate: a.rate }];
         if (y.into) L.push({ on: 'room' + y.into.k, kind: 'flow', n: n * x.one, rate: a.rate * x.one, have: y.into.room });
@@ -301,7 +318,7 @@ export const make = (read, submit, truth, known) => {
         p = w && down(x, w.p, g.to.q);
       /* 같은 초의 남과 나누느라 물러난 데가 벽 속이면 안 된 것이다 */ if (!p || full(x, shape(x, p, g.to.q), p)) return false;
       const q = g.to.q ?? (bodies.of(x.k) ? things.at(x.k, t).q : undefined),
-        /* 몸이 받치면 그 몸에서 잰 자리다. 몸이 움직이면 함께 흔들리고, 일어나면 흘러내린다 */ U = flesh(p, things.form(x.k).reach, x.k).filter((o) => things.boxes(o.k, t).some((c) => Math.abs(c.c[1] + c.e[1] - p[1]) < SUNK && shape(x, p, g.to.q).some((b) => overlap(b, c) > -SUNK)));
+        /* 몸이 받치면 그 몸에서 잰 자리다. 몸이 움직이면 함께 흔들리고, 일어나면 흘러내린다 */ U = flesh(p, things.form(x.k).reach, x.k).filter((o) => things.boxes(o.k, t).some((c) => Math.abs(c.c[1] + c.e[1] - p[1]) < TOUCH && shape(x, p, g.to.q).some((b) => overlap(b, c) > -TOUCH)));
       submit([send(who, x, x.n, U.length ? from.seat(x.k, p, q ?? NOTURN) : things.seat(from.base(x.k, p, g.to.q), p, q, t)), ...(bodies.of(x.k) ? [['things.shape', x.k, from.up(x.k, 'lie')], ...feels(x.k, x)] : []), ...U.flatMap((o) => (o.k === who ? [] : feels(o.k, x)))], who);
     },
     // 그때까지 부은 만큼, 넘어간 만큼

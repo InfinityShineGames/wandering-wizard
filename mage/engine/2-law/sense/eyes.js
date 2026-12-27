@@ -90,7 +90,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
             /* 손에 든 것을 나에게 내밀고 있다 */ ...(offers(q, k) ? { gives: 1 } : {}),
             ...inWater(q, v.w.p),
             ...(q.asleep && fine ? { shut: 1 } : {}),
-            ...(Object.keys(q.wounds).length && fine ? { hurt: 1 } : {}),
+            /* 백에 하나도 안 되는 상처는 겉에 안 보인다. 잠정 */ ...(fine && Object.values(q.wounds).some((v) => v > 1) ? { hurt: 1 } : {}),
             ...(q.g.hunger > 80 && fine ? { thin: 1 } : {}),
             ...(q.g.cold > 55 && fine ? { shivers: 1 } : {}),
             ...(q.sick > 45 && fine ? { ill: 1 } : {}),
@@ -109,7 +109,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
         if (!see.sees(e, o.k, t, hid)) continue;
         const v = things.at(o.k, t),
           s = from.above(o.k);
-        /* 묻힌 데는 안 보인다. 드러난 자리와 드러난 모양만 */ L.push([far(v.p), { ...X.like(o), ...(s ? { shape: s } : {}), p: pt(from.mark(o.k, t)), q: v.q.map(r3), look: X.look(o) }]);
+        /* 묻힌 데는 안 보인다. 드러난 자리와 드러난 모양만 */ L.push([far(v.p), { ...X.like(o), ...(s ? { shape: s } : {}), p: pt(from.mark(o.k, t)), q: v.q.map(r3), look: X.look(o), /* 포기에 달려 있나 떨어져 있나는 눈에 보인다 */ ...(o.at.twig !== undefined ? { hung: 1 } : {}) }]);
       }
       const sort = (A) => A.sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1]) < JSON.stringify(b[1]) ? -1 : 1)).map((x) => x[1]);
       return { floor: see.floor(e, t).map(([c, b, z]) => (z === 0 ? [c, r3(b), 0] : [c, r3(b)])), things: sort(L), people: sort(P) };

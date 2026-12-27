@@ -6,7 +6,7 @@ import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 import { peak, springOf } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.braced'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -15,6 +15,8 @@ const BREEZE = 4,
   NOTCH = 0.5,
   /* 지고 있는 무게를 몇으로 나눈 눈금인가. 잠정 */ STEP = 10,
   /* 때린 것의 세기로 얻은 빠르기가 이보다 느리면 문질림에 멎는다(m/s) */ NUDGE = 0.12,
+  /* 맞은 데가 눌리는 뻣뻣함(N/m). 휘는 뻣뻣함을 모르는 것도 이만큼은 물러난다. 잠정 */ FIRM = 2e5,
+  /* 외워 두는 답의 수. 넘치면 모두 잊고 다시 센다 */ KEEP = 400,
   /* 밟은 무게를 따라 내려가는 가장 많은 수. 잠정 */ DEEP = 12,
   /* 이만큼 단단히 감긴 끈은 미끄러지지 않고 끊어진다. 잠정 */ TIGHT = 0.8;
 export const make = (read, submit, truth, known) => {
@@ -24,6 +26,23 @@ export const make = (read, submit, truth, known) => {
     return !!o && things.still(k) && (!known.kinds[o.kind].flows || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
   };
   const matOf = (k, i = 0) => truth.mats[things.form(k).parts[i]?.mat ?? known.kinds[things.of(k).kind].mat];
+  // 같은 놓임에는 같은 답이다. 무리의 자리 · 쪽 · 무게 · 닿은 데 · 걸린 힘 · 타고 젖고 파인 만큼이 끝자리까지 같으면 앞의 답을 쓰고, 하나라도 다르면 다시 센다. 저장하지 않는다
+  const once = (memo) => (sort, sig, make) => {
+    const o = memo.get(sort);
+    if (o && o.sig === sig) return o.v;
+    if (memo.size >= KEEP) memo.clear();
+    const v = make();
+    memo.set(sort, { sig, v });
+    return v;
+  };
+  const answer = once(new Map()),
+    flowed = once(new Map());
+  // 하중과, 조각마다 휘는 만큼
+  const reckon = (F) =>
+    answer(F.K.join(), JSON.stringify([F.P, F.L, F.K.map((k) => ((o) => [things.at(k, time.now()).q, o.s.burnt, o.s.wet, o.s.work, o.shape ? things.form(k).boxes.length : 0])(things.of(k)))]), () => {
+      const r = balance(F.P, F.L);
+      return { r, bend: F.K.map((k, i) => (r.moves[i] || things.form(k).parts.length > 1 || things.form(k).flows || bodies.of(k) ? null : from.bent(k, from.loads(k, F, r)))) };
+    });
   // 한 무리를 센다. push [[번호, 점, 힘], …]
   const weigh = (seeds, push = [], up) => {
     const { ks, T } = from.group(seeds, new Map(), up);
@@ -33,14 +52,14 @@ export const make = (read, submit, truth, known) => {
       R = { ks, untie: [], up: new Map(), snap: new Map(), loose: [], worst: 0 },
       gone = new Set(),
       less = new Set();
-    let F, r;
+    let F, r, bend;
     for (let n = 0; n < 40; n++) {
       F = from.frame(
         ks.filter((k) => !less.has(k)),
         { T, gone, less, push },
       );
       if (!F.K.length) break;
-      r = balance(F.P, F.L);
+      ({ r, bend } = reckon(F));
       const bad = [];
       F.L.forEach((l, i) => {
         if (l.kind === 'tie' && r.r[i] > 1) bad.push({ r: r.r[i], tie: l.i });
@@ -48,8 +67,7 @@ export const make = (read, submit, truth, known) => {
         if (l.kind !== 'lean') R.worst = Math.max(R.worst, r.r[i]);
       });
       F.K.forEach((k, i) => {
-        /* 가만히 있을 수 없는 것은 버티지 않고 움직인다. 그 힘은 뜻이 없다 */ if (r.moves[i] || things.form(k).parts.length > 1 || things.form(k).flows || bodies.of(k)) return;
-        const b = from.bent(k, from.loads(k, F, r));
+        /* 가만히 있을 수 없는 것은 버티지 않고 움직인다. 그 힘은 뜻이 없다 */ const b = bend[i];
         if (b) R.worst = Math.max(R.worst, b.r);
         if (b && b.r > 1) bad.push({ r: b.r, snap: k, s: b.s });
       });
@@ -167,29 +185,36 @@ export const make = (read, submit, truth, known) => {
     for (const k of go) if (things.of(k) && things.still(k)) launch(k, { wind });
     return go;
   };
-  // 맞은 것. 붙들린 것은 휘며 멈추는 힘을, 그냥 놓인 것은 밀려난 빠르기를 얻는다
+  // 맞은 것. 붙들리거나 받쳐진 것은 휘며 멈추는 힘을, 그냥 놓인 것은 밀려난 빠르기를 얻는다
   const hits = () => {
     const P = [];
     for (const b of blows.all()) {
       const o = things.of(b.on);
-      /* 떨어지다 부딪힌 것이 얼마나 튀었는지는 떨어짐의 계산에 벌써 들어 있다 */ if (!o || b.fell || bodies.of(b.on) || !solidly(b.on)) continue;
+      /* 떨어지다 부딪힌 것이 얼마나 튀었는지는 떨어짐의 계산에 벌써 들어 있다 */ if (!o || b.fell || !(b.P > 0 || b.J > 0) || bodies.of(b.on) || !solidly(b.on)) continue;
       const f = things.form(b.on),
         L = from.touches(b.on),
-        held = joins.of(b.on).length || L.some((x) => !x.k && x.d > 0.08);
-      if (!held) {
+        held = joins.of(b.on).length || L.some((x) => !x.k && x.d > 0.08),
+        firm = held ? 0 : from.braced(b.on, b.p, b.dir, L);
+      if (!held && !firm) {
         const w = things.at(b.on, time.now()),
           g = from.inner(b.on),
-          s = struck(solid({ boxes: f.boxes.map((x, i) => ({ ...x, c: [...x.c], m: g.ms[i] })), kg: from.mass(b.on), p: w.p, q: w.q }), b.p, b.dir.map((v) => v * b.P)),
+          me = solid({ boxes: f.boxes.map((x, i) => ({ ...x, c: [...x.c], m: g.ms[i] })), kg: from.mass(b.on), p: w.p, q: w.q }),
+          /* 때린 것의 빠르기와 무게는 받은 세기 J 와 미는 양 P 에 들어 있다. 맞은 것이 가벼우면 다 받지 않고 함께 갈 만큼만 받는다 */ v0 = b.J > 0 ? (2 * b.J) / b.P : 0,
+          one = struck(me, b.p, b.dir),
+          r = b.p.map((v, i) => v - me.p[i]),
+          /* 1N·s 에 맞은 데가 얻는 빠르기 */ g2 = b.dir.reduce((s, d, i) => s + d * (one.v[i] + one.w[(i + 1) % 3] * r[(i + 2) % 3] - one.w[(i + 2) % 3] * r[(i + 1) % 3]), 0),
+          P = b.J > 0 ? Math.min(b.P, v0 / (v0 / b.P + g2)) : b.P,
+          s = struck(me, b.p, b.dir.map((v) => v * P)),
           v = Math.sqrt(s.v[0] * s.v[0] + s.v[1] * s.v[1] + s.v[2] * s.v[2]);
-        if (v > NUDGE && b.dir[1] > -0.8) launch(b.on, s);
+        if (v > NUDGE) launch(b.on, s);
         continue;
       }
       const K = truth.kinds[o.kind] ?? {},
         g = longOf(f.parts[0]),
         m = matOf(b.on),
-        k = K.stiff ?? (f.parts[0].rod && m.stiff ? springOf({ stiff: m.stiff, r: f.parts[0].r, l: g.l, post: joins.of(b.on).length < 2 }) : 2e5);
+        k = firm || (K.stiff ?? (f.parts[0].rod && m.stiff ? springOf({ stiff: m.stiff, r: f.parts[0].r, l: g.l, post: joins.of(b.on).length < 2 }) : FIRM));
       const N = peak(b.J, k);
-      /* 엮은 벽과 얇은 판은 맞은 데가 뚫린다 */ if (K.tear && N > K.tear) {
+      /* 엮은 벽과 얇은 판은 맞은 데가 뚫린다 */ if (!firm && K.tear && N > K.tear) {
         const w = things.at(b.on, time.now()),
           p = spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], b.p.map((v, i) => v - w.p[i]));
         snap(b.on, (p[0] - g.c[0]) * g.x[0] + (p[1] - g.c[1]) * g.x[1] + (p[2] - g.c[2]) * g.x[2]);
@@ -319,8 +344,9 @@ export const make = (read, submit, truth, known) => {
     let wet = 0,
       lost = 0;
     for (const k of g.ks) {
-      wet += Math.max(0, Math.floor(10 * (things.kg(k) / Math.max(1e-6, things.dry(k)) - 1) + 1e-6));
-      lost += Math.floor(10 * (things.of(k).s.burnt ?? 0));
+      const o = things.of(k);
+      if (o.s.wet > 0) wet += Math.max(0, Math.floor(10 * (things.kg(k) / Math.max(1e-6, things.dry(k)) - 1) + 1e-6));
+      lost += Math.floor(10 * (o.s.burnt ?? 0));
       for (const c of things.kept(k)) if (c.at.hung === k) lost += Math.floor(10 * (c.s.burnt ?? 0));
     }
     return [wet, lost];

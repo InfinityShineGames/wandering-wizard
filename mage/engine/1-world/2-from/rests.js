@@ -1,9 +1,10 @@
 // 무엇이 무엇에 얹혔나. 적어 두지 않고 모양과 자리에서 센다
-import { spanAt, moved, foot, common, NOTURN } from '../../0-kernel/shape.js';
+import { spanAt, moved, foot, common, overlap, NOTURN } from '../../0-kernel/shape.js';
 // 이만큼 떨어져도 닿은 것으로 본다(m) · 땅은 굽었으므로 밑면을 이만큼마다 짚어 본다(m)
 const TOUCH = 0.03,
   STEP = 0.5,
-  FULL = 24 /* 한 쪽으로 짚는 가장 많은 수 */;
+  FULL = 24 /* 한 쪽으로 짚는 가장 많은 수 */,
+  /* 이만큼까지 파묻힌 것은 닿은 것으로 본다(m) */ SUNK = 0.03;
 export const make = ({ things, floors, ground }) => {
   const low = (b, x, z) => spanAt(b, x, z)?.[0] ?? b.c[1] - b.e[1];
   // 이 상자가 닿을 수 있는 점들 [x, 밑면의 높이, z]: 밑에 있는 것과 위에서 보아 겹치는 데의 귀와 가운데, 그리고 땅을 짚어 볼 점들. 겹치는 데로 세므로 받침이 아무리 좁아도 빠지지 않는다
@@ -87,10 +88,13 @@ export const make = ({ things, floors, ground }) => {
     const [a, ...rest] = S.map(up);
     return a.find((i) => rest.every((L) => L.includes(i))) ?? 0;
   };
+  // 상자들 L 이 차지할 데에 온전한 것이 벌써 있나. 단단한 것 둘은 한 데에 있을 수 없다. 몸도 같다. but(물건) 치지 않는 것
+  const full = (k, L, at, t, but = () => false) => things.near(at, things.form(k).reach, t).some((o) => o.k !== k && !things.form(o.k).flows && !but(o) && things.boxes(o.k, t).some((c) => L.some((b) => overlap(b, c) > SUNK)));
   return {
     base,
     rests,
     gap,
+    full,
     // 무엇이라도 받치나
     borne: (k) => rests(k, undefined, 1).length > 0,
     // 그 위에 얹힌 것들

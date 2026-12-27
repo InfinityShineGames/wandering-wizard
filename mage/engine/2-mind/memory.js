@@ -19,7 +19,7 @@ export const make = (C) => {
   const F = foods(C);
   // 믿는 벽들로 눈길이 막히나
   const blocks = (m) => {
-    const add = m.more.filter((o) => o.n > 0 && C.form(o).wide > C.HIDES).flatMap((o) => C.placed(o, o.p, o.q).map((b) => Object.assign(b, { of: o.id })));
+    /* 달려서 흔들리는 것은 눈도 손도 막지 않는다. 처음 표의 것도 그렇게 친다 */ const add = m.more.filter((o) => o.n > 0 && !o.hung && C.form(o).wide > C.HIDES).flatMap((o) => C.placed(o, o.p, o.q).map((b) => Object.assign(b, { of: o.id })));
     return { skip: (b) => b.i !== undefined && m.on[b.i] !== 1, more: add.length ? index(add) : null };
   };
   // 믿는 것들 사이로 그 점이 보이나. L 은 보려는 그것의 상자들
@@ -64,7 +64,8 @@ export const make = (C) => {
           F.tried(m, g.what.like);
           if (m.ate) F.felt(m, g.what.like, m.ate, v.self.g, d.n);
         }
-        /* 놓으려던 데에 못 놓았다 */ if (g.how === 'lay' && d.no && !d.cut) m.fails.push({ do: 'lay', p: g.to.p ?? g.to.in?.p ?? v.self.p, t: v.t });
+        /* 떠 담으려는데 안 떠졌으면 거기 그것이 없는 것이고, 놓으려는데 안 놓였으면 그 자리가 안 되는 것이다 */ if (g.how === 'lay' && d.no && !d.cut) m.fails.push(g.what.p ? { do: 'grip', p: g.what.p, like: g.what.like, t: v.t } : { do: 'lay', p: g.to.p ?? g.to.in?.p ?? v.self.p, t: v.t });
+        /* 힘을 써도 꿈쩍 않는다. 그 연장으로는 안 되는 것이다 */ if (g.do === 'force' && g.on?.p && d.no && !d.cut) m.fails.push({ do: 'force', p: g.on.p, like: g.on.like, by: g.with?.like ?? '-', t: v.t });
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) m.fails.push({ do: 'pose', p: g.at ?? v.self.p, t: v.t });
       }
       /* 먹고 마시고 쉰 데는 다니는 데가 된다. 처음 온 사람도 이렇게 제 데가 생긴다 */ for (const d of v.did) if ((d.do === 'gulp' && d.n > 0) || (d.do === 'rest' && d.sec > STAY)) if (!m.places.some((o) => gap(o.p, d.at) < APART + (o.r ?? 0))) m.places = [...m.places, { p: d.at, r: 1.5 }];
@@ -87,15 +88,15 @@ export const make = (C) => {
           if (o.look || m.look[o.i] || C.holds.has(o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...(o.look ?? {}), t };
           continue;
         }
-        let k = m.more.find((x) => x.like === o.like && gap(x.p, o.p) < SAME && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id));
-        /* 없어졌던 것 가운데 똑같은 것이 있으면 그것이 옮겨진 것으로 안다 */ k ??= m.more.find((x) => x.n === 0 && x.like === o.like && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id));
+        /* 달린 것과 떨어진 것은 다른 것이다 */ let k = m.more.find((x) => x.like === o.like && !x.hung === !o.hung && gap(x.p, o.p) < SAME && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id));
+        /* 없어졌던 것 가운데 똑같은 것이 있으면 그것이 옮겨진 것으로 안다 */ k ??= m.more.find((x) => x.n === 0 && x.like === o.like && !x.hung === !o.hung && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id));
         if (!k) {
           k = { id: m.nid++ };
           m.more.push(k);
         }
         /* 모양과 자국도 볼 때마다 지금 것으로 */ delete k.shape;
         delete k.marks;
-        Object.assign(k, { like: o.like, p: o.p, q: o.q, look: o.look, n: o.look.n ?? 1, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {});
+        Object.assign(k, { like: o.like, p: o.p, q: o.q, look: o.look, n: o.look.n ?? 1, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});
         seen.add('m' + k.id);
       }
       m.folk = m.folk ?? {};

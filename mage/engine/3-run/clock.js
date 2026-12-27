@@ -219,10 +219,10 @@ export const make = (W, minds, { strict } = {}) => {
     }
     return E;
   };
-  // 차례의 다음 칸을 할 수 있나: 가리킨 것이 손이나 닿는 데에 있다
+  // 차례의 다음 칸을 할 수 있나: 가리킨 것이 손이나 닿는 데에 있다. 제 뱃속은 늘 제게 있다
   const ready = (k, list, i) => {
     const c = list[i];
-    return isFeet(c) || !!c.feet || !c.act.what || !!from.find(k, c.act.what) || !!from.pool(k, c.act.what);
+    return isFeet(c) || !!c.feet || !c.act.what || !!c.act.what.gut || !!from.find(k, c.act.what) || !!from.pool(k, c.act.what);
   };
   const round = (v) => Math.round(v * 1000) / 1000;
   // 양이 있는 이어지는 몸짓이 그동안 한 만큼
