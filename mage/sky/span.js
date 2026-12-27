@@ -19,7 +19,7 @@ import { ripe } from './needs.js';
 import { isStood, stoodOf, siteAt, lumps } from './stood.js';
 import { ask } from './said.js';
 import { face } from './known.js';
-import { STEPS, RODS, SHEETS, isSheet, digs, bit } from './stuff.js';
+import { STEPS, RODS, rodsBy, SHEETS, isSheet, digs, bit } from './stuff.js';
 import { order, effort, spent } from './order.js';
 const sqrt = Math.sqrt,
   abs = Math.abs,
@@ -32,7 +32,7 @@ const sqrt = Math.sqrt,
   OUTB = 0.75;
 void U;
 void lay;
-const KITS = () => [...Object.keys(RODS()), ...Object.keys(SHEETS()), ...LUMPS],
+const KITS = () => [...rodsBy().map((o) => o.x), ...Object.keys(SHEETS()), ...LUMPS],
   LUMPS = [...new Set(Object.values(GROUND.WALL ?? {}).map((w) => w.x))].filter((x) => X[x]),
   { TREES = [] } = GROUND;
 // 땅을 팔 때 쥘 것: 가진 것 가운데 가장 뾰족하고 넓적한 것
@@ -863,7 +863,7 @@ export const Span = {
     for (const q of me.mem.site?.[k]?.parts ?? []) add(q.x, 1);
     if (isSite(k))
       for (const L of [
-        Object.values(RODS())
+        rodsBy()
           .filter((o) => !o.heavy)
           .map((o) => o.x),
         Object.keys(SHEETS()),
@@ -910,7 +910,7 @@ export const Span = {
             .filter(Boolean),
       cloths = Object.values(SHEETS()).sort((a, b) => Math.min(40, W[b.x] ?? 0) * (1 - b.sheds) - Math.min(40, W[a.x] ?? 0) * (1 - a.sheds)),
       kit = {
-        rods: Object.values(RODS())
+        rods: rodsBy()
           .filter((o) => W[o.x] > 0 || o.x === J.rod.x)
           .map((o) => ({ x: o.x, half: o.half, r: o.r, w: X[o.x].w, n: W[o.x] ?? 0, ...(o.heavy ? { heavy: 1 } : {}) })),
         sheet: { x: cloths[0].x, a: cloths[0].a, b: cloths[0].b, th: cloths[0].th, n: W[cloths[0].x] ?? 0 },
@@ -1242,7 +1242,7 @@ export const Span = {
           const c = cellAt(x, z + dz);
           if (F[c]?.length && !S.clog.some((o) => o.c === c)) {
             const o = up(c);
-            S.clog.push({ c, ...o, b: o.y - Math.round(F[c].reduce((n, q) => n + q[1], 0) * U) });
+            /* one 맨 위의 것 한 짐의 두께. 그보다 얇게 남은 것은 더 못 걷는다 */ S.clog.push({ c, ...o, one: Math.ceil((X[F[c].at(-1)[0]].vol / (GRID.C * GRID.C)) * U), b: o.y - Math.round(F[c].reduce((n, q) => n + q[1], 0) * U) });
           }
         }
       /* 높이 쌓인 데부터, 손이 닿는 순으로 */ S.clog.sort((o, q) => q.y - o.y || o.c - q.c);

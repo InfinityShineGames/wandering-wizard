@@ -251,9 +251,9 @@ export const Give = {
   },
   // 쥐고 있던 넓은 것이 바람에 채여 날아간다
   torn(q, o, v, d) {
-    const l = this.take('p' + q.id, o.x, o.l.n)[0];
-    if (!l) return;
-    this.dropAt(o.x, l, [q.x + d[0] * 0.5, this.footY(q) + 1, q.z + d[1] * 0.5], '날림', q.id, { v: v / 1.15, d, seed: this.t % 997 });
+    /* 두 번에 나눠 쥔 것이면 조각도 둘이다 */ const T = this.take('p' + q.id, o.x, o.l.n);
+    if (!T.length) return;
+    for (const l of T) this.dropAt(o.x, l, [q.x + d[0] * 0.5, this.footY(q) + 1, q.z + d[1] * 0.5], '날림', q.id, { v: v / 1.15, d, seed: this.t % 997 });
     this.stop(q);
   },
   // 손에서 놓친 것이 그 자리에서 떨어진다
@@ -347,8 +347,9 @@ export const Give = {
           r = sqrt(sq(i) + sq(j)) * GRID.C;
         if (c >= 0 && r > 0.3 && r < R && !(run && inBed(x, z))) C.push(c);
       }
-    if (!run) this.sea.draw(cellAt(p[0], p[2]), L);
-    if (C.length) for (const c of C) this.sea.add(c, (run ? L * 0.5 : L) / C.length);
+    /* 고인 물은 거기 있던 만큼만 튄다. 떨어질 데가 없으면 튀지 않는다 */ if (!C.length) return;
+    const got = run ? L * 0.5 : this.sea.draw(cellAt(p[0], p[2]), L);
+    for (const c of C) this.sea.add(c, got / C.length);
     (this.splashes ??= []).push([this.t, r3(p[0]), r3(y), r3(p[2]), Math.round(L * 10) / 10, r3(R)]);
     if (this.splashes.length > 20) this.splashes.shift();
     this.each((o) => {

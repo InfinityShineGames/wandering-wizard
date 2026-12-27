@@ -43,7 +43,7 @@ export const Push = {
   },
   // 지금 부는 바람(m/s). 바람이 일 때마다 세기가 다르다: 대개 보통이고, 드물게 거세고, 아주 드물게 지붕을 뜯을 만하다(잠정)
   windv() {
-    return [7, 9, 9, 11][Math.floor(this.t / 60 + this.turned) % 4] * (this.blowy ?? 1);
+    return [7, 9, 9, 11][(((Math.floor((this.t + this.turned) / 60) % 4) + 4) % 4)] * (this.blowy ?? 1);
   },
   floorAt(x, z) {
     return D && inBed(x, z) ? this.bedAt(x, z) : (this.raised?.(x, z) ?? 0);

@@ -169,7 +169,7 @@ function eyes(me, g, c, H) {
 // ---- 땅
 // 여기 땅이 b 까지 낮다. to 로 흙을 던진다
 const low = (E, o, to, k, stand) => ({
-  ok: () => o.y <= o.b + EVEN,
+  ok: () => o.y <= o.b + Math.max(EVEN, o.one ?? 0),
   first: () => [E.tool(), stand ? E.near(stand, null, 0.5) : E.near(o.at)],
   act: () => {
     const d = [to[0] - o.at[0], to[1] - o.at[1]],

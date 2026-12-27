@@ -469,7 +469,13 @@ export const Place = {
     const S = this.store[ref];
     for (const [u, p, q, brk, lost] of gone) {
       const l = u.l,
-        per = Math.min(l.n, u.b.per ?? 1);
+        per = Math.min(l.n, u.b.per ?? 1),
+        /* 담긴 물은 떨어진 데에 쏟아진다 */ pour = l.fill > 0 ? (l.fill * per) / l.n : 0;
+      if (pour) {
+        l.fill -= pour;
+        if (l.fill < 1e-9) delete l.fill;
+        this.sea?.add(cellAt(p[0], p[2]), pour);
+      }
       l.n -= per;
       l.P[u.i] = null;
       if (lost) {
@@ -489,6 +495,8 @@ export const Place = {
           id: l.id,
           h: (l.h ?? []).slice(),
           ...(l.of ? { of: l.of } : {}),
+          ...(l.wet !== undefined ? { wet: l.wet } : {}),
+          ...(l.lit > this.t ? { lit: l.lit } : {}),
           ...(brk ? { was: u.x } : {}),
         };
       n.h.push([this.t, wind ? '날림' : brk ? '깨짐' : '떨어짐', ref, w]);

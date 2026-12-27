@@ -255,3 +255,56 @@ test('7차: 반 개가 상하면 반 개만 상한 것이 된다', () => {
   W.dawnless();
   ok.ok(Math.abs(count(W, x) + count(W, LAND.SPOIL) - 30) < 1e-6, count(W, x) + ' + ' + count(W, LAND.SPOIL));
 });
+test('8차: 두 번에 나눠 쥔 것이 바람에 채이거나 불이 붙어도 다 남는다', () => {
+  const x = Object.keys(S).find((k) => S[k].mat?.heat && isFuel(k)),
+    all = (W) => count(W, x) + (W.p[1].hand[x] ?? []).reduce((n, l) => n + l.n, 0),
+    W = stage(10, [1]),
+    q = at(W, 1, ...EMPTY);
+  for (const r in W.store) delete W.store[r][x];
+  W.put('p1', x, [{ n: 2, made: [] }]);
+  W.put('p1', x, [{ n: 3, made: [] }]);
+  let o = null;
+  W.each((k) => {
+    if (k.held === q && k.x === x) o ??= k;
+  });
+  W.torn(q, { x, l: { n: 5 } }, 20, [1, 0, 0]);
+  ok.equal(all(W), 5);
+});
+test('8차: 고인 물에 무거운 것이 떨어져도 물은 늘지 않는다', () => {
+  const W = stage(10, [1]),
+    c = cellAt(...EMPTY),
+    sum = () => W.sea.W.reduce((a, b) => a + b, 0);
+  W.sea.W[c] = 0.04 * U;
+  const n = sum();
+  W.splash([EMPTY[0], W.soilY(...EMPTY), EMPTY[1]], 9e4, 0.04);
+  ok.ok(sum() <= n + 2, `${n} → ${sum()}`);
+  ok.ok(W.sea.W[c] < 0.04 * U, '튀었다');
+});
+test('8차: 떨어진 그릇의 물은 땅에 쏟아지고, 떨어진 나무는 젖은 채다', async () => {
+  const { holdsOf } = await import('../sky/stuff.js'),
+    W = stage(10, [1]),
+    pot = Object.keys(S).find((k) => holdsOf(k) >= 5),
+    wood = Object.keys(S).find((k) => S[k].mat?.heat && isFuel(k)),
+    sum = () => W.sea.W.reduce((a, b) => a + b, 0),
+    n = sum();
+  W.dropAt(pot, { n: 1, made: [], k: 9001, fill: 5 }, [EMPTY[0], W.soilY(...EMPTY) + 1, EMPTY[1]], '놓침', 1);
+  ok.ok(sum() > n, '쏟아졌다');
+  const o = W.dropAt(wood, { n: 1, made: [], k: 9002, wet: 0.9 }, [EMPTY[0] + 2, W.soilY(...EMPTY) + 1, EMPTY[1]], '놓침', 1);
+  ok.equal(o.l.wet, 0.9);
+});
+test('8차: 시험 무대에서도 바람은 숫자다', () => {
+  for (let h = 0; h < 10; h++) ok.ok(stage(h, [1]).windv() >= 7);
+});
+test('8차: 한 짐이 못 되게 남은 흙 앞에서 헛손질하지 않는다', () => {
+  const W = stage(10, [1]),
+    m = D.mid(2),
+    e = D.half(2),
+    p = [m - e + 0.3, 2],
+    q = at(W, 1, m - e - 0.5, 2);
+  W.running();
+  W.heapIn([cellAt(...p)], '돌', 2);
+  const s = { a: '힘', with: null, on: { xz: p }, dir: [-0.9, 0.3, 0], size: 1, til: W.topOf(cellAt(...p)) - 0.01 * U };
+  let n = 0;
+  while (W.scoops(q, s) === undefined && n++ < 60);
+  ok.ok(n < 3, n + '분');
+});

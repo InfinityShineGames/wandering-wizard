@@ -240,9 +240,9 @@ export const Heat = {
       h = g.shell;
     if (g.held) {
       /* 든 것에 불이 붙으면 놓아 버린다 */ const me = g.held,
-        l = this.take('p' + me.id, g.x, g.l.n)[0];
-      if (!l) return;
-      /* 떨어져 구른 것은 새 묶음이 된다. 불은 거기 옮겨 가 있다 */ const o = this.dropAt(g.x, l, [me.x, this.footY(me) + 0.7, me.z], '놓침', me.id);
+        T = this.take('p' + me.id, g.x, g.l.n);
+      if (!T.length) return;
+      /* 떨어져 구른 것은 새 묶음이 된다. 불은 거기 옮겨 가 있다 */ const o = T.map((l) => this.dropAt(g.x, l, [me.x, this.footY(me) + 0.7, me.z], '놓침', me.id))[0];
       this.stop(me);
       if (!o?.l.k) return;
       g.ref = o.ref;

@@ -836,7 +836,8 @@ export const Doing = {
         /* 기슭으로 걷는 것은 한 짐씩이다. 한 짐이 못 되는 힘은 다음 분에 보탠다 */ const did = this.shovels(F, c, n / U, e, to);
         s.v += (n / U - did.h) * A;
         s.L -= ((n / U - did.h) * A * 1000);
-        if (!did.stuck && this.topOf(c) > s.til && (s.m = (s.m ?? 0) + 1) < 40) return;
+        /* 남은 것이 한 짐도 안 되면 더 걷을 것이 없다 */ const one = F.length && !(e >= 0 && inBed(...to)) ? X[F.at(-1)[0]].vol / A : 0;
+        if (!did.stuck && (this.topOf(c) - s.til) / U > Math.max(one - 1e-9, 0) && (s.m = (s.m ?? 0) + 1) < 40) return;
       } else {
         S.dig(c, -n);
         if (e >= 0) S.dig(e, n);
@@ -845,6 +846,7 @@ export const Doing = {
       if (!F && left - n > 0 && (s.m = (s.m ?? 0) + 1) < 40) return;
     }
     me.doing = null;
+    if (F && !(s.L > 1e-6)) return true;
     if (F) this.run.v = (this.run.v ?? 0) + 1;
     this.emit({ w: me.id, a: '바꿈', n: Math.round(s.L ?? 0), ok: true, dug: s.k ?? 1 });
     me.sk[WATER.key] = sk + (1 - sk) * 0.015;

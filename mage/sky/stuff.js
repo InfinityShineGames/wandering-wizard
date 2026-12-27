@@ -104,6 +104,11 @@ export const STEPS = () =>
       );
     })
     .sort((a, b) => BODY[b].size[1] - BODY[a].size[1]));
+// 막대로 쓰는 것을 이름 차례로. 먼저 생긴 차례는 저장했다 이으면 달라진다
+export const rodsBy = () =>
+  Object.keys(RODS())
+    .sort()
+    .map((x) => RODS()[x]);
 export const RODS = () => (rs ??= RS()),
   SHEETS = () => (ss ??= SS()),
   isSheet = (x) => !!SHEETS()[x],
