@@ -3,6 +3,7 @@ import { picks } from '../names.js';
 import { SCENES as ALL, LAID } from '../book.js';
 import { WORKS } from './works_book.js';
 import { SAY } from '../land.js';
+import { jobOf } from '../span_words.js';
 const S = (group, key, title, text, test) => ({ group, key, title, text, test }),
   back = (L, i, m, f) => {
     for (let j = i - 1; j >= 0 && L[i].t - L[j].t <= m; j--) if (f(L[j])) return L[j];
@@ -14,7 +15,7 @@ const over = (e, s) => e.a === '지음' && (e.k ?? '')[0] === 'c' && (!s || e.s 
   body = (e, s) => e.a === '몸' && e.s === s,
   knew = (e, h) => e.a === '앎' && e.how === h,
   crossK = (e) => e.at2?.[0] === 'c',
-  laid = (e, p) => e.a === '바꿈' && !!e.raise && e.raise[0] === 'c' && (!p || e.p === p);
+  laid = (e, p) => e.a === '바꿈' && !!e.raise && e.raise[0] === 'c' && (!p || jobOf(e) === p);
 const BROOK = [
   S('막힘', 'wade', '개울에 들어섰다가 돌아 나온다', '건너편 나무에 열매가 보인다. 발을 담가 보고, 버틸 수 없는 물인 것을 안다.', (L, i) =>
     body(L[i], '물에 막힘'),
@@ -33,7 +34,7 @@ const BROOK = [
     '가진 나무가 물보다 짧다. 아직 무너지는 것을 본 적이 없다.',
     (L, i) => knew(L[i], '떠올림') && crossK(L[i]) && L[i].use === '묶음',
   ),
-  S('건너기', 'carrytwo', '들보를 둘이 멘다', '혼자 들 수 없는 무게다.', (L, i) => picks(L[i]) && !!L[i].pair),
+  S('건너기', 'carrytwo', '들보를 둘이 멘다', '혼자 들 수 없는 무게다.', (L, i) => L[i].a === '잇기' && L[i].how === '쥠' && !!L[i].by?.length && !L[i].raise && L[i].x[0] !== 'p'),
   S('건너기', 'lashed', '이어 묶은 나무가 개울에 걸린다', '겹친 데를 끈으로 감았다.', (L, i) => over(L[i], '섬') && L[i].how === '묶음'),
   S(
     '건너기',
@@ -97,14 +98,14 @@ const BROOK = [
     '곧은 나무는 이제 없다. 돌은 얼마든지 있다.',
     (L, i) => knew(L[i], '떠올림') && L[i].use === '메움',
   ),
-  S('메우기', 'pour', '돌을 져다 붓는다', '한 번에 한두 짐이다. 수백 번을 오간다.', (L, i) => laid(L[i]) && L[i].p === '짐 붓기'),
+  S('메우기', 'pour', '돌을 져다 붓는다', '한 번에 한두 짐이다. 수백 번을 오간다.', (L, i) => laid(L[i], '짐 붓기')),
   S('메우기', 'wadeable', '서서 건널 만해진다', '바닥이 물속에서 턱을 이룬다.', (L, i) => over(L[i], '섬') && L[i].way === '메움'),
   S(
     '메우기',
     'flood',
     '집에 물이 든다',
     '메운 데가 물을 막아 위쪽이 차오른다.',
-    (L, i) => L[i].a === '물길' && L[i].s === '듦' && !!back(L, i, 1e9, (e) => laid(e) && e.p === '짐 붓기'),
+    (L, i) => L[i].a === '물길' && L[i].s === '듦' && !!back(L, i, 1e9, (e) => laid(e, '짐 붓기')),
   ),
   S(
     '메우기',

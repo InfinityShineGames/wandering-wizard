@@ -19,7 +19,8 @@ import { darkAt } from './light.js';
 import { floats } from './body3.js';
 import { ripe } from './needs.js';
 import { planOf, ownOf, isStood, stoodOf, siteAt, lumps } from './stood.js';
-import { CORDS, STEPS, MAT, RODS, SHEETS, isSheet, digs, bit } from './stuff.js';
+import { STEPS, MAT, RODS, SHEETS, isSheet, digs, bit } from './stuff.js';
+import { order, effort, spent } from './order.js';
 const sqrt = Math.sqrt,
   abs = Math.abs,
   r3 = (v) => Math.round(v * 1000) / 1000,
@@ -90,6 +91,8 @@ const gist = (p) => {
   }
   return o;
 };
+// 물을 건너는 줄도 가장자리도 아닌, 세워서 위를 막는 것
+export const LID = { over: 1, tilt: 0, dir: [0, 1] };
 export const isSpan = (k) => k?.[1] === ':' && (k[0] === 'c' || k[0] === 'l' || k[0] === 'u');
 export const ends = (z) => {
   const m = D.mid(z),
@@ -112,12 +115,42 @@ const banks = (me) => {
   }
   me.bank ??= sideOf(me.x, me.z);
 };
+// 조각에서 눈에 보이는 것
+const SEEN = [
+    'x',
+    'r',
+    'p',
+    'ties',
+    'deep',
+    'grow',
+    'wall',
+    'post',
+    'bar',
+    'big',
+    'slope',
+    'sheet',
+    'run',
+    'roll',
+    'leaf',
+    'side',
+    'bed',
+    'tough',
+    'kg',
+    'from',
+    'lap',
+  ],
+  sight3 = (q) => {
+    const o = { a: q.a.slice(), b: q.b.slice(), rests: q.rests.slice() };
+    for (const n of SEEN) if (q[n] !== undefined) o[n] = q[n];
+    return o;
+  };
 const twin = (k) => (k[0] === 'c' ? (k[2] === 'w' ? 'c:e:' : 'c:w:') + k.split(':')[2] : null);
-const midOf = (q) => q.p ?? [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2, (q.a[2] + q.b[2]) / 2],
-  near3 = (a, b, e) => abs(a[0] - b[0]) < e && abs(a[1] - b[1]) < e && abs(a[2] - b[2]) < e,
+export const refOf = (k) => (isStood(k) ? siteAt(k) : k.split('|')[0]);
+export const midOf = (q) => q.p ?? [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2, (q.a[2] + q.b[2]) / 2];
+const near3 = (a, b, e) => abs(a[0] - b[0]) < e && abs(a[1] - b[1]) < e && abs(a[2] - b[2]) < e,
   flat3 = (a, b) => abs(a[0] - b[0]) < 0.3 && abs(a[2] - b[2]) < 0.3,
   laid = (q) => !q.grow && !(q.rests ?? []).some((i) => i >= 0),
-  same = (p, q) =>
+  alike3 = (p, q) =>
     p.x === q.x &&
     (laid(p) && laid(q)
       ? /* 땅에 놓인 것의 높이는 땅이 정한다. 놓인 데와 제 크기만 본다 */ abs(abs(p.b[1] - p.a[1]) - abs(q.b[1] - q.a[1])) < 0.3 &&
@@ -125,6 +158,8 @@ const midOf = (q) => q.p ?? [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2, (q.a[
       : q.grow || p.grow
         ? !!p.wall === !!q.wall && near3(p.a, q.a, 0.05)
         : (near3(p.a, q.a, 0.3) && near3(p.b, q.b, 0.3)) || (near3(p.a, q.b, 0.3) && near3(p.b, q.a, 0.3)));
+// 같은 조각인가: 같은 것이 같은 데에 같은 쪽으로 있나
+export const same = alike3;
 const kindOf = (q) =>
     q.wall
       ? 14
@@ -151,10 +186,9 @@ const kindOf = (q) =>
                         : q.bed
                           ? 9
                           : 1,
-  refOf = (k) => (isStood(k) ? siteAt(k) : k.split('|')[0]),
   still = (k) => k[0] !== 'c'; // 물을 건너는 데가 아니면 가만히 서 있는 것이다
 // 놓은 조각과 그림의 조각을 짝짓는다. up 은 높이만 이만큼 달라도 같은 조각으로 본다(높은 쪽을 올려 맨 것)
-const pairs = (P, L, up) => {
+export const pairs = (P, L, up) => {
   const took = new Set(),
     hit = P.map((q) => {
       let b = -1,
@@ -205,8 +239,7 @@ export const wading = (me, c) => {
     s: (to) => [...(me.at === k ? [] : [{ a: '이동', to: k }]), { a: '이동', to, ford: 1 }],
   };
 };
-const go = (to) => ({ a: '이동', to }),
-  mv = (x, n, from, to, o) => (isBody(to) ? grab(x, n, from, o) : loose(x, n, to, o));
+const go = (to) => ({ a: '이동', to });
 // 끝이 멀어 보이는 일은 손이 덜 간다. 남은 일이 며칠 치인지와 얼마나 부지런한지에서 나온다. 잠정
 const longing = (me, mins) => 1 / (1 + mins / 480 / (2 + 4 * me.t.부지런));
 export function building(me, c, add, calm, H) {
@@ -225,234 +258,47 @@ export function building(me, c, add, calm, H) {
   }
   const able = ripe(me, 14);
   if (able <= 0 || me.g.피로 > 74) return;
-  const id = P_(me.id),
-    D0 = (r) => (me.at === r ? 0 : c.dist(r)),
-    homey = !barred(me, me.home),
-    base = homey ? me.home : null,
-    cx = CORDS()
-      .map((x) => [x, H.held(me, x) * 3 + (base ? H.bel(me, base, x) : 0)])
-      .sort((a, b) => b[1] - a[1])[0][0],
-    tool = digger(me, homey ? me.home : null);
   for (const k in me.mem.pic ?? {}) {
     const I = me.mem.irk?.[k],
       p = me.mem.pic[k],
-      N = p.next,
       ref = refOf(k),
-      inn = HOMES[ref];
+      inn = HOMES[ref],
+      begun = me.mem.site?.[k]?.parts.length ?? 0;
+    p.lack = null;
     if (inn && ref !== me.home && !isStood(k)) continue;
-    if (!I || p.none || !N || (p.begun || k[0] === 'l' ? 0.5 : p.parts?.length === 1 ? 0.8 : 1.5) > I.n) continue;
-    /* 조각 하나면 되는 일은 한 번 겪고도 하고, 여럿이 드는 일은 거듭 겪어야 나선다 */ if (c.late && k[0] !== 'l') continue;
-    if (c.rain && k[0] !== 'l' && !inn) continue;
-    const put = k[0] === 'c' ? add : k[0] === 'l' ? add : calm,
-      eager =
+    /* 조각 하나면 되는 일은 한 번 겪고도 하고, 여럿이 드는 일은 거듭 겪어야 나선다 */ if (
+      !I ||
+      p.none ||
+      (begun || me.mem.camp === k ? 0.5 : p.parts?.length === 1 ? 0.8 : 1.5) > I.n
+    )
+      continue;
+    if (later(me, c, k) || barred(me, ref)) continue;
+    const eager =
         Math.min(6, I.n) * 3.4 * able * (0.55 + 0.75 * me.t.부지런) +
         (me.sk[JOIN.key] ?? 0) * 4 +
-        (p.begun ? 8 : 0) +
-        (k[0] === 'l' ? (c.rain ? 22 : 12) : 0),
-      work = (o) => ({ a: '손쓰기', b: { ref }, span: k, ...o });
-    if (barred(me, ref)) continue;
-    /* 물을 겪고 고른 자리는 바닥부터 돋운다. 판 데로 간 물이 남의 집에 들었다고 들었으면 돌려 준다 */ if (isSite(k)) {
-      const o = me.mem.ct?.[k + '^'],
-        Y = me.mem.sorry?.[k + '^'],
-        turn = Y && o && !o.avoid?.includes(Y.to);
-      if (H.dig && (!o?.whole || turn)) {
-        put(
-          '불편',
-          eager + (turn ? 9 * me.t.인정 : 6) - H.cost(me, D0(ref) + 30, c),
-          [
-            ...(H.held(me, tool) < 1 && base && H.bel(me, base, tool) >= 1 ? [...(me.at === base ? [] : [go(base)]), mv(tool, 1, base, id)] : []),
-            go(ref),
-            ...Array.from({ length: turn ? 1 : 3 }, () => ({
-              a: '손쓰기',
-              by: JOIN.dig,
-              p: H.dig,
-              b: { ref },
-              ditch: k + '^',
-              ...(turn ? { around: Y.to } : {}),
-            })),
-          ],
-          { key: JOIN.key },
-        );
-        continue;
-      }
-    }
-    if (N.mend) {
-      const need = N.cords - H.held(me, cx),
-        s = [];
-      if (need > 0) {
-        if (!base || H.bel(me, base, cx) < need) {
-          const q = H.craft(me, cx, c, eager);
-          if (q) put('불편', q.v, q.s, { key: q.key, x: cx });
-          continue;
-        }
-        s.push(...(me.at === base ? [] : [go(base)]), mv(cx, need, base, id));
-      }
-      put(
-        '불편',
-        eager + 3 - H.cost(me, D0(ref) + 35, c),
-        [...s, ...(me.at === ref && !s.length ? [] : [go(ref)]), work({ by: JOIN.by, p: JOIN.as[5], mend: 1 })],
-        { key: JOIN.key },
-      );
-      continue;
-    }
-    if (N.undo) {
-      put('불편', eager + 2 - H.cost(me, D0(ref) + 12, c), [...(me.at === ref ? [] : [go(ref)]), work({ by: JOIN.by, p: JOIN.as[12], undo: 1 })], {
-        key: JOIN.key,
-      });
-      continue;
-    }
-    if (N.dredge) {
-      add(
-        '불편',
-        eager + 12 - H.cost(me, D0(k) + 14, c),
-        [
-          ...(H.kg(me.hand) > 3 && base ? [go(base), ...Object.keys(me.hand).map((x) => mv(x, 99, id, base))] : []),
-          ...(me.at === k ? [] : [go(k)]),
-          work({ by: JOIN.dig, p: JOIN.as[13], dredge: 1 }),
-        ],
-        { key: JOIN.key },
-      );
-      continue;
-    }
-    if (N.pour) {
-      const src = N.src,
-        n = Math.max(1, Math.floor((H.strong(me) - H.kg(me.hand)) / X[N.pour].w));
-      if (H.held(me, N.pour) < 1 && (H.strong(me) - H.kg(me.hand) < X[N.pour].w || !src)) {
-        if (H.kg(me.hand) > 1 && base) for (const x in me.hand) put('불편', 6, [go(base), mv(x, 99, id, base)], { x });
-        continue;
-      }
-      put(
-        '불편',
-        (eager + 4) * longing(me, (N.left / n) * (src ? 2 * c.span(src, k) + 6 : 6)) - H.cost(me, D0(src) + c.span(src, k) + 4, c) * 0.6,
-        [
-          ...(H.held(me, N.pour) >= 1 ? [] : [...(me.at === src ? [] : [go(src)]), mv(N.pour, n, src, id)]),
-          go(k),
-          work({ by: JOIN.dig, p: JOIN.as[11], pour: N.pour }),
-          ...(src
-            ? Array.from({ length: Math.max(0, Math.min(8, Math.ceil(N.left / n)) - 1) }, () => [
-                go(src),
-                mv(N.pour, n, src, id),
-                go(k),
-                work({ by: JOIN.dig, p: JOIN.as[11], pour: N.pour }),
-              ]).flat()
-            : []),
-        ],
-        { key: JOIN.key, x: N.pour },
-      );
-      continue;
-    } /* 나선 김에 여러 짐을 잇달아 나른다 */
-    const x = N.x,
-      need = Math.max(0, N.cords - H.held(me, cx)),
-      s = [];
-    let at = me.at,
-      m = 0;
-    const step = (r) => {
-      if (at !== r) {
-        s.push(go(r));
-        m += at === me.at ? c.dist(r) : c.span(at, r);
-        at = r;
-      }
-    };
-    if (N.hi && !(p.stool > 0)) {
-      let q = STEPS().find((x) => H.held(me, x) >= 1),
-        src = null;
-      if (!q)
-        for (const y of STEPS())
-          for (const r of Object.keys(me.mem.stock))
-            if (r !== ref && (r[0] !== 'h' || r === base) && !barred(me, r) && H.bel(me, r, y) >= 1 && (!src || c.span(r, ref) < c.span(src, ref))) {
-              q = y;
-              src = r;
-            }
-      /* 전에 딛고 일하던 데에 두고 온 것도 가져온다 */ if (!q) continue;
-      if (src) {
-        step(src);
-        s.push(mv(q, 1, src, id));
-      }
-      step(ref);
-      s.push(mv(q, 1, id, ref));
-      put('불편', eager + 3 - H.cost(me, m + 4, c), s, { key: JOIN.key, x: q });
-      continue;
-    }
-    if (need > 0) {
-      const src =
-        base && H.bel(me, base, cx) >= need
-          ? base
-          : Object.keys(me.mem.stock).find((r) => r !== me.home && r[0] !== 'h' && !barred(me, r) && H.bel(me, r, cx) >= need);
-      if (!src) {
-        const q = H.craft(me, cx, c, eager);
-        if (q) put('불편', q.v, q.s, { key: q.key, x: cx });
-        continue;
-      }
-      step(src);
-      s.push(mv(cx, need, src, id));
-    }
-    if (N.post && base && H.held(me, tool) < 1 && H.bel(me, base, tool) >= 1) {
-      step(base);
-      s.push(mv(tool, 1, base, id));
-    }
-    const here = p.loose?.[x] ?? 0,
-      far = () => {
-        let b = null;
-        for (const r in me.mem.stock) {
-          if (r === ref || (r[0] === 'h' && r !== me.home) || barred(me, r)) continue;
-          if (H.bel(me, r, x) >= 1 && (!b || c.span(r, ref) < c.span(b, ref))) b = r;
-        }
-        return b;
-      };
-    if (N.big) {
-      if (here >= 1) {
-        step(ref);
-        s.push(work({ by: JOIN.by, p: JOIN.as[N.kind], x }));
-        put('불편', eager + 4 - H.cost(me, m + 25, c), s, { key: JOIN.key, x });
-        continue;
-      }
-      const src = far(),
-        q = H.mate(me);
-      if (!src || !q) continue;
-      if (!(me.at === src && need <= 0 && c.near.some((o) => o.id === q)))
-        s.push(go('p' + q), { a: '말', to: q, c: bid(me.id, { a: '이동', w: q, to: src, with: me.id, x }) }, ease(4));
-      s.push(go(src), grab(x, 1, src, { to: ref, pair: q }), work({ by: JOIN.by, p: JOIN.as[N.kind], x }));
-      put('불편', eager + 4 - H.cost(me, D0(src) + 40, c), s, { key: JOIN.key, x, whom: q });
-      continue;
-    }
-    if (N.many && H.held(me, x) < 1 && H.strong(me) - H.kg(me.hand) < X[x].w) {
-      if (base && H.kg(me.hand) > 0.3)
-        put('불편', eager, [...(me.at === base ? [] : [go(base)]), ...Object.keys(me.hand).map((y) => mv(y, 99, id, base))], { key: JOIN.key });
-      continue;
-    } /* 손이 차 있으면 먼저 내려놓는다 */
-    const cap = Math.max(1, Math.min(N.many ?? N.n, Math.floor((H.strong(me) - 0.6 - (N.post ? 1.4 : 0)) / X[x].w), N.many ? 20 : 3)),
-      miss = cap - H.held(me, x);
-    if (miss > 0) {
-      if (here >= 1) {
-        step(ref);
-        const F = p.lie?.[x] ?? [],
-          n = Math.min(miss, here);
-        for (const o of F.slice(0, n)) s.push(mv(x, 1, ref, id, { off: o }));
-        if (n > F.length) s.push(mv(x, n - F.length, ref, id)); /* 흩어진 것은 떨어진 데로 가서 줍는다 */
-      } else {
-        const src = far();
-        if (!src) continue;
-        step(src);
-        s.push(mv(x, miss, src, id));
-      }
-    }
-    step(ref);
-    for (let i = 0; i < (N.many ? 1 : Math.max(1, Math.min(cap, here || cap))); i++)
-      s.push(work({ by: N.post ? JOIN.dig : JOIN.by, p: JOIN.as[N.kind], x }));
-    if (N.many) {
-      /* 나선 김에 여러 짐을 잇달아 나른다 */ const src = here >= 1 ? ref : far(),
-        n = Math.max(1, Math.min(20, Math.floor((H.strong(me) - 0.6) / X[x].w)));
-      for (let i = 0; src && i < Math.min(7, Math.ceil(N.many / n) - 1); i++)
-        s.push(go(src), mv(x, n, src, id), go(ref), work({ by: JOIN.by, p: JOIN.as[N.kind], x }));
-    }
-    put(
+        (begun ? 8 : 0) +
+        (me.mem.camp === k ? (c.rain ? 22 : 12) : 0) +
+        (me.mem.cut?.[k + '^']?.turn ? 9 * me.t.인정 : 0),
+      r = order(me, { k, v: eager }, c, H);
+    /* 모자란 것이 안 보이는데 아직 다 됐다고 여기지 않았다: 가서 본다 */ if (!r && begun && !me.mem.site[k].whole)
+      calm('불편', eager - H.cost(me, c.dist(ref), c), [go(ref)], { key: JOIN.key, goal: { k, v: eager } });
+    if (!r || r.no) continue;
+    p.lack = { x: r.x, big: X[r.x]?.w > H.strong(me) ? 1 : 0 };
+    (me.mem.camp === k || p.role?.z !== undefined ? add : calm)(
       '불편',
-      eager * (N.many ? longing(me, (N.many / Math.max(1, cap)) * (2 * m + 6)) : 1) - H.cost(me, m + (N.post ? 30 : 12) * (N.many ? 2 : cap), c),
-      s,
-      { key: JOIN.key, x },
+      r.v ?? (eager + 4) * longing(me, effort(me, k, c, H)) - H.cost(me, spent(me, r, c), c),
+      r.s,
+      {
+        key: r.key ?? JOIN.key,
+        x: r.x,
+        whom: r.whom,
+        goal: { k, v: eager },
+      },
     );
   }
 }
+// 지금은 손댈 때가 아니다: 한데의 일은 비가 오거나 밤이면 미룬다. 당장 누울 자리는 그렇지 않다
+export const later = (me, c, k) => me.mem.camp !== k && (c.late || (c.rain && !HOMES[refOf(k)]));
 // ---- 세계 쪽
 // 헐린 것이 쌓인 모양: 서 있던 줄을 따라 밑이 넓고 위로 갈수록 좁은 더미. 흙덩이가 담처럼 곧게 쌓이지는 않는다
 const SPIN = [
@@ -839,7 +685,7 @@ export const Span = {
   },
   // 밟고 지나는 동안: 무게가 실리고, 좁으면 발이 미끄러진다
   tread(me, tr) {
-    if (!me.via && !me.wade && !me.plan?.some((o) => o.span) && tr.some((p) => inBed(...p) && this.deepAt(...p) > 0.3)) {
+    if (!me.via && !me.wade && me.goal?.k?.[0] !== 'c' && tr.some((p) => inBed(...p) && this.deepAt(...p) > 0.3)) {
       me.wet = Math.min(100, me.wet + 14);
       if (this.t - (me.mem.soaked ?? -1e9) > 120) {
         me.mem.soaked = this.t;
@@ -1008,8 +854,7 @@ export const Span = {
     for (const r in me.mem.stock)
       if ((r[0] !== 'h' || r === me.home) && !barred(me, r)) for (const x of KITS()) if (me.mem.stock[r][x]) add(x, Math.floor(M.held2(me, r, x)));
     for (const x of KITS()) add(x, Math.floor(this.has(P_(me.id), x)));
-    const f = this.spanAt(k);
-    for (const q of f?.parts ?? []) add(q.x, 1);
+    for (const q of me.mem.site?.[k]?.parts ?? []) add(q.x, 1);
     if (isSite(k))
       for (const L of [
         Object.values(RODS())
@@ -1032,7 +877,7 @@ export const Span = {
         tilt: S.tilt,
         lash: !c.nolash,
         wide: c.wide ?? (me.t.겁 > 0.5 ? 0.3 : 0.14),
-        have: this.spanAt(k)?.parts,
+        have: me.mem.site?.[k]?.parts,
       },
       loose = still(k)
         ? []
@@ -1065,7 +910,7 @@ export const Span = {
         sheet: { x: cloths[0].x, a: cloths[0].a, b: cloths[0].b, th: cloths[0].th, n: W[cloths[0].x] ?? 0 },
         loose,
       };
-    const own = this.spanAt(k),
+    const own = me.mem.site?.[k],
       G2 = {
         y: (x, z) => (D ? this.bedAt(x, z) : 0),
         stand: (x, z) =>
@@ -1078,10 +923,12 @@ export const Span = {
         clear: (x, z) => inBed(x, z) || clear(x, z, 0.09) || !!own?.parts.some((q) => q.post && sq(q.b[0] - x) + sq(q.b[2] - z) < 0.06),
       };
     let L = [],
-      extra = {};
+      extra = {},
+      /* 이것이 무엇 노릇을 할 것인가: 위를 막는 것인가, 물을 건너는 줄인가, 가장자리인가. 세우는 것이 이 값을 그대로 지닌다 */ role = LID;
     if (k[0] === 'c') {
       const [, a, z] = k.split(':'),
         E = ends(+z);
+      role = { z: +z };
       const d = a === 'w' ? 1 : -1,
         g3 = { ...G2, y: (x, q) => (inBed(x, q) ? this.bedAt(x, q) : 0) },
         v = this.ventAt(+z),
@@ -1109,19 +956,27 @@ export const Span = {
       L = [
         {
           how: '덮음',
-          parts: stoodOf(k).parts.map((q) => ({ ...q, a: q.a.slice(), b: q.b.slice(), ...(q.p ? { p: q.p.slice() } : {}) })),
-          tilt: own?.tilt,
-          dir: own?.dir,
-          g: own?.g,
+          /* 쐐기를 박아 끼운 데도 고칠 때는 제 버릇대로 끈으로 맨다 */ parts: stoodOf(k).parts.map((q) => ({
+            ...q,
+            a: q.a.slice(),
+            b: q.b.slice(),
+            ...(q.p ? { p: q.p.slice() } : {}),
+            ...(lumps(q) > 1 || !q.ties ? {} : { ties: Math.min(q.ties, S.turns) }),
+          })),
         },
       ]; /* 늘 보던 것이 본디 어떻게 생겼는지는 안다 */
     else if (isSite(k)) {
-      const [cx, cz] = siteOf(k),
-        C = me.mem.ct?.[k + '^'] && this.cut2(k + '^');
-      L = nook({ n: this.mates(me.home).length, cx, cz, fix: C?.foot, ups: this.slopes(cx, cz) }, { ...G2, y: () => 0, stand: () => true }, kit, how);
+      const [cx, cz] = siteOf(k);
+      L = nook(
+        { n: this.mates(me.home).length, cx, cz, fix: me.mem.cut?.[k + '^']?.foot, ups: this.slopes(cx, cz) },
+        { ...G2, y: () => 0, stand: () => true },
+        kit,
+        how,
+      );
     } else if (k.includes('|')) {
       const [ref, ti, side] = k.split('|'),
         T = tops(ref)[+ti];
+      role = { edge: [+ti, +side] };
       if (T && T.p[1] !== null) {
         const at = (v, r) => {
             const u = +side * (T.a - 0.005 + r);
@@ -1141,6 +996,7 @@ export const Span = {
       ? {
           ...(g2 ? { g2 } : {}),
           ...(b.rest ? { rest: b.rest } : {}),
+          role,
           how: b.how ?? (b.parts[0]?.roll ? '댐' : '덮음'),
           parts: b.parts,
           fill: b.fill,
@@ -1255,21 +1111,16 @@ export const Span = {
       else if (k.includes('|') ? refOf(k) !== me.home && HOMES[refOf(k)] : !SPOTS[k]) continue;
       if (me.mem.irk[k].n < 0.5 || barred(me, refOf(k))) continue;
       const f = this.spanAt(k),
-        P = (me.mem.pic ??= {});
+        P = (me.mem.pic ??= {}),
+        S = this.regards(me, k);
       let p = P[k];
-      if (f?.done && p && !p.none && p.sig === sig && (f.z === undefined || this.passes(f.z)) && !f.drip) {
-        this.nextOf(me, k, p, f);
-        continue;
-      }
-      if (this.sky === '비' && p && k[0] === 'c' && p.sig === sig) {
-        this.nextOf(me, k, p, f);
-        continue;
-      }
-      /* 물이 불어 있는 동안에는 다시 그리지 않는다 */ const lack = p && !p.none && !p.fill && this.short3(me, k, p, f);
+      if (p && !p.none && p.sig === sig && S?.whole && S.pass !== false && !S.drip) continue;
+      /* 물이 불어 있는 동안에는 다시 그리지 않는다 */ if (this.sky === '비' && p && k[0] === 'c' && p.sig === sig) continue;
+      const lack = p && !p.none && !p.fill && this.short3(me, k, p);
       if (!p || p.sig !== sig || lack || this.t - p.t > (p.none ? 360 : 1440) || (p.fill && this.t - p.t > 60)) {
         const old = p,
           o2 = P[twin(k)],
-          fresh = o2 && o2 !== p && !o2.none && o2.sig === sig && this.t - o2.t < 1440 && (o2.fill || !this.short3(me, k, o2, f));
+          fresh = o2 && o2 !== p && !o2.none && o2.sig === sig && this.t - o2.t < 1440 && (o2.fill || !this.short3(me, k, o2));
         /* 어느 기슭에서 보든 건너는 데는 하나다 */ p = P[k] = fresh ? { ...o2 } : this.imagine(me, k);
         p.sig = sig;
         const kk = k[0] === 'c' ? k.slice(4) : k,
@@ -1282,9 +1133,13 @@ export const Span = {
       }
       if (p.none) continue;
       if (f && !f.done && f.by !== me.id) p = this.agrees(me, k, p, f);
-      this.nextOf(me, k, p, f);
+      if (isSite(k)) this.rings(me, k, p);
     }
-    for (const k in me.mem.pic ?? {}) if (!me.mem.irk?.[k]) delete me.mem.pic[k];
+    for (const L of [me.mem.pic, me.mem.site]) for (const k in L ?? {}) if (!me.mem.irk?.[k]) delete L[k];
+    if (this.sea) {
+      this.ditches(me);
+      for (const w in me.mem.body ?? {}) this.resting(me, +w);
+    }
   },
   // 남이 벌여 놓은 일이면 그 사람 그림을 듣고 따른다. 그 그림이 무너질 줄 아는 사람은 말해 준다
   agrees(me, k, p, f) {
@@ -1292,7 +1147,7 @@ export const Span = {
       q = o?.mem.pic?.[f.k] ?? o?.mem.pic?.[k];
     if (!q || q.none || q.t === p.t2) return p;
     const wise = me.mem.craft?.nolash,
-      fool = !o.mem.craft?.nolash && q.how === '묶음';
+      fool = !o.mem.craft?.nolash && q.parts.some((o) => o.lash !== undefined);
     if (wise && fool) {
       this.warns(me, f.by, k);
       return p;
@@ -1314,97 +1169,79 @@ export const Span = {
     for (const k in q.mem.pic ?? {}) q.mem.pic[k].t = -1e9;
     this.knew(q, '들어서 앎', c.at, { use: '받침', at2: c.at });
   },
-  short3(me, k, p, f) {
+  short3(me, k, p) {
     const W = this.known(me, k),
       N = {};
-    void f;
     for (const q of p.parts) N[q.x] = (N[q.x] ?? 0) + 1;
     for (const x in N) if (N[x] > (W[x] ?? 0)) return true;
     return false;
   },
-  // 그림과 놓인 것을 맞대어 다음에 할 것을 안다
-  nextOf(me, k, p, f) {
-    if (p.none || !p.parts) {
-      p.next = null;
-      return;
-    }
-    /* 건널 것이 서 있어도, 메운 데가 물을 막는 줄 알면 가운데부터 튼다 */
-    if (k[0] === 'c' && me.mem.craft?.vent && !p.fill?.low && this.clogs(+k.split(':')[2]) > 0.12) {
-      p.next = { dredge: 1 };
-      return;
-    }
-    const L = f?.parts ?? [],
+  // 거기 지금 무엇이 어떻게 서 있고 놓여 있는지가 눈에 들어온다. 멀면 마지막으로 본 대로 안다
+  regards(me, k) {
+    const f = this.spanAt(k),
       ref = refOf(k),
-      { hit: hit0 } = pairs(p.parts, L),
-      left = L.map((_, i) => i).filter((i) => !hit0.includes(i)),
-      hit = hit0.map((h) => (h >= 0 && L[h].grow ? -2 : h)) /* 쌓다 만 것은 아직 놓인 것이 아니다 */,
-      leaks = f?.done && f.drip && style(me).tilt > f.tilt + 0.05;
-    p.begun = L.length;
-    p.loose = {};
-    for (const x of KITS())
-      if (this.store[ref]?.[x]) {
-        const n = this.spare(ref, x);
-        if (n >= 1) p.loose[x] = n;
-      }
-    p.lie = {};
-    for (const x in p.loose) for (const l of this.store[ref]?.[x] ?? []) if (l.fall && l.at && l.n >= 1) (p.lie[x] ??= []).push(l.at);
-    p.stool = STEPS().reduce((n, x) => n + this.has(ref, x), 0);
-    /* 새는 까닭을 안다: 조각이 다 있으면 높은 쪽을 올려 매기만 하면 된다 */ if (
-      leaks &&
-      p.parts.length === L.length &&
-      !pairs(p.parts, L, 0.75).hit.includes(-1)
-    ) {
-      p.next = { mend: 1, cords: 3 };
-      return;
-    }
-    const more = f?.done && f.z !== undefined && !left.length && hit.some((h, i) => h < 0 && p.parts[i].run);
-    /* 다 놓였어도 좁다고 여기면 곁에 더 놓는다 */ if (f?.done && !more && !leaks && (f.z === undefined || this.passes(f.z))) {
-      p.next = null;
-      return;
-    }
-    if (f?.done && left.length && f.z !== undefined && this.passes(f.z)) {
-      p.next = null;
-      return;
-    }
-    if (left.length && !p.fill) {
-      p.next = { undo: 1 };
-      return;
-    } /* 메울 때는 서 있는 것을 풀 까닭이 없다. 사이로 붓는다 */
-    if (p.fill) {
-      const v = this.fills(me, +k.split(':')[2], p.fill),
-        src = Object.keys(me.mem.stock)
-          .filter((q) => q[0] !== 'h' && !barred(me, q) && M.held2(me, q, p.fill.x) >= 1)
-          .sort((a, b) => sq(POS[a][0] - me.x) - sq(POS[b][0] - me.x))[0];
-      p.next = v && src ? { pour: p.fill.x, src, left: Math.ceil(v.vol / X[p.fill.x].vol) } : null;
-      return;
-    }
-    const i = p.parts.findIndex(
-      (q, j) => hit[j] < 0 && q.rests.every((r) => r < 0 || hit[r] >= 0) && (q.lash === undefined || q.lash > j || hit[q.lash] >= 0),
-    );
-    if (i < 0) {
-      p.next = null;
-      return;
-    }
-    const q = p.parts[i];
-    let n = 0;
-    p.parts.forEach((o, j) => {
-      if (hit[j] < 0 && o.x === q.x && kindOf(o) === kindOf(q) && o.rests.every((r) => r < 0 || hit[r] >= 0)) n++;
+      z = k[0] === 'c' ? +k.split(':')[2] : null,
+      H = HOMES[ref],
+      c = z !== null ? [D.mid(z), z] : f?.g ? [f.g.cx, f.g.cz] : H ? [H.x, H.z] : POS[ref],
+      L = (me.mem.site ??= {});
+    if (!c || sq(c[0] - me.x) + sq(c[1] - me.z) > 150 || (k.includes('|') ? this.nook(me) !== ref : f && !this.views(me, f))) return L[k];
+    const S = (L[k] = {
+      t: this.t,
+      parts: (f?.parts ?? []).map(sight3),
+      whole: !!f?.done,
+      drip: !!f?.drip,
+      tilt: f?.tilt ?? 0,
+      loose: {},
+      lie: {},
+      stool: STEPS().reduce((n, x) => n + this.has(ref, x), 0),
     });
-    p.next = {
-      i,
-      x: q.x,
-      n,
-      ...(lumps(q) > 1 ? { many: lumps(q) - (hit0[i] >= 0 ? L[hit0[i]].grow : 0) } : {}),
-      kind: kindOf(q),
-      post: lumps(q) > 1 ? 0 : q.post,
-      big: lumps(q) > 1 ? 0 : q.big,
-      bar: q.bar,
-      slope: q.slope,
-      sheet: q.sheet,
-      run: q.run,
-      cords: lumps(q) > 1 ? 0 : q.big ? (q.ties ?? 0) : (q.ties ?? 0) * Math.min(n, 2),
-      hi: midOf(q)[1] > JOIN.step.reach && !q.post && !q.wall ? 1 : 0,
-    };
+    for (const x in this.store[ref] ?? {}) {
+      const n = this.spare(ref, x);
+      if (n >= 1) S.loose[x] = n;
+    }
+    for (const x in S.loose) for (const l of this.store[ref]?.[x] ?? []) if (l.fall && l.at && l.n >= 1) (S.lie[x] ??= []).push(l.at);
+    if (z !== null) this.fathoms(me, k, z, S);
+    return S;
+  },
+  // 물가에서 보이는 것: 서서 건널 만한가, 어디까지 들어설 수 있나, 어디가 얼마나 높나
+  fathoms(me, k, z, S) {
+    const p = me.mem.pic?.[k],
+      a = k.split(':')[1],
+      E = ends(z)[a],
+      d = a === 'w' ? 1 : -1,
+      v = this.ventAt(z),
+      up = (c) => {
+        const at = midAt(c);
+        return { at, y: Math.round(this.bedAt(...at) * U) };
+      };
+    S.pass = this.passes(z);
+    S.shore = [E[0], z];
+    if (me.mem.craft?.vent && this.clogs(z) > 0.12) {
+      const F = this.run.fill;
+      S.clog = [];
+      /* 걷어 낼 데에 손이 닿게 다가설 수 있는 데 */ const hand1 = me.x < v ? -1 : 1;
+      for (let u = 6; u > 0.8; u -= 0.2) if (this.stands(v + hand1 * u, z) && free(v + hand1 * u, z)) S.shore = [r3(v + hand1 * u), z];
+      for (let dz = -2.25; dz <= 2.26; dz += 0.5)
+        for (let x = v - 0.5; x <= v + 0.55; x += 0.5) {
+          const c = cellAt(x, z + dz);
+          if (F[c]?.length && !S.clog.some((o) => o.c === c)) {
+            const o = up(c);
+            S.clog.push({ c, ...o, b: o.y - Math.round(F[c].reduce((n, q) => n + q[1], 0) * U) });
+          }
+        }
+      /* 높이 쌓인 데부터, 손이 닿는 순으로 */ S.clog.sort((o, q) => q.y - o.y || o.c - q.c);
+    }
+    if (p?.fill) {
+      const F = this.fills(me, z, p.fill);
+      /* 마른 데서 던져 넣을 수 있으면 물에 들어가지 않는다. 닿지 않는 만큼만 들어선다 */ const need = F
+        ? F.cells.filter(([c, r]) => this.bedAt(...midAt(c)) < F.y - r).map(([c]) => midAt(c))
+        : [];
+      for (let u = 0; u < 6 && this.stands(E[0] + d * u, z, 0.94); u += 0.2) {
+        S.shore = [r3(E[0] + d * u), z];
+        if (need.some((o) => sq(o[0] - S.shore[0]) + sq(o[1] - z) < 2.9)) break;
+      }
+      S.fill = F ? { vol: F.vol, cells: F.cells.map(([c, r]) => ({ ...up(c), t: Math.round((F.y - r) * U) })) } : { vol: 0, cells: [] };
+    }
   },
   // 한데서 밤을 나야 할 때: 가까운 마른 데에 누울 자리를 본다
   camps(me) {
@@ -1435,464 +1272,6 @@ export const Span = {
     me.mem.camp = k;
     irk(me, k, 3, this.t, 0);
     this.knew(me, '누울 데', k, { at2: k });
-  },
-  // ---- 손: 그림의 다음 조각을 놓는다
-  do_span(me, s) {
-    const k = s.span,
-      ref = refOf(k),
-      id = P_(me.id);
-    if (me.at !== ref) return false;
-    if (this.sky === '비' && k[0] !== 'l' && !HOMES[ref] && this.t % 10 === 0) return (this.stop(me), false);
-    let f = this.spanAt(k);
-    const p = me.mem.pic?.[k];
-    if (!p || p.none) return false;
-    this.nextOf(me, k, p, f);
-    const N = p.next;
-    if (!N) return false;
-    const sk = me.sk[JOIN.key] ?? 0,
-      begin = (at, all, name) => {
-        if (me.doing?.s !== s) {
-          me.doing = { s, by: s.by, p: name, at: ref, spot: (s.b.at ??= at), xyz: at, all, left: all, raise: k, part: 0 };
-          me.pose = null;
-          this.emit({ w: me.id, a: '손쓰기', by: s.by, p: name });
-        }
-      },
-      hands = this.p.filter((o) => o?.doing?.with === me.id),
-      v = ((1 + 0.6 * hands.length) * (N.post ? this.digging(me) : 1)) / (1.5 - 0.6 * sk),
-      free1 = () => {
-        const by = hands.map((o) => o.id);
-        for (const o of hands) {
-          o.doing = null;
-          o.plan.shift();
-        }
-        me.doing = null;
-        return by;
-      };
-    if (s.mend) {
-      if (!N.mend) return true;
-      const cd = this.cordOf(id),
-        n = Math.min(3, this.has(id, cd));
-      if (n < 1) return false;
-      const H1 = p.parts.find((q) => q.bar),
-        w = this.reachTo(me, H1.from, s);
-      if (w !== true) return w;
-      begin([me.x, 0.6, me.z], 34, JOIN.as[5]);
-      s.k = (s.k ?? 0) + v;
-      me.g.피로 = Math.min(100, me.g.피로 + 0.05);
-      me.doing.left = Math.max(0, (34 - s.k) / v);
-      if (s.k < 34) return;
-      for (const c of this.take(id, cd, n)) this.ended(c, '묶음', me.id, cd);
-      const { hit } = pairs(p.parts, f.parts, 0.75);
-      p.parts.forEach((q, i) => {
-        const o = f.parts[hit[i]];
-        if (!o) return;
-        o.a = q.a.slice();
-        o.b = q.b.slice();
-        if (q.p) o.p = q.p.slice();
-        if (q.bar) o.ties = Math.max(o.ties, style(me).turns);
-      });
-      Object.assign(f, { tilt: p.tilt, top: p.top, dir: p.dir, g: p.g, drip: 0 });
-      if (f.proof) f.proof.rain = 0;
-      this.fv = (this.fv ?? 0) + 1;
-      free1();
-      this.nextOf(me, k, p, f);
-      this.emit({ w: me.id, a: '지음', s: '고침', to: ref, k, way: '위' });
-      for (const o of this.p) if (o && !o.sleep) this.eyes(o);
-      return true;
-    }
-    if (s.undo) {
-      if (!N.undo) return true;
-      const L = f.parts,
-        j = L.findLastIndex((q, i) => !p.parts.some((o) => same(o, q)) && !L.some((o) => o.rests.includes(i)));
-      if (j < 0) return false;
-      const q = L[j],
-        w = this.reachTo(me, q.from ?? [midOf(q)[0], midOf(q)[2]], s);
-      if (w !== true) return w;
-      begin([me.x, 0.4, me.z], q.big ? 24 : 10, JOIN.as[12]);
-      s.k = (s.k ?? 0) + v;
-      if (q.big && X[q.x].w > 2.2 * this.might(me)) return this.wantHands(me, s, k);
-      me.doing.left = Math.max(0, me.doing.all - s.k) / v;
-      if (s.k < me.doing.all) return;
-      if (f.done && f.drip) f.fix = 1;
-      this.loosen(f, j, me);
-      free1();
-      this.emit({ w: me.id, a: '바꿈', p: JOIN.as[12], out: q.x, n: 1, ok: true, raise: k });
-      this.repic(k);
-      return true;
-    }
-    if (s.pour) {
-      const x = s.pour;
-      if (this.has(id, x) < 1 || N.pour !== x) return false;
-      const z = +k.split(':')[2],
-        F = this.fills(me, z, me.mem.pic[k]?.fill);
-      if (!F) return true;
-      const a = k.split(':')[1],
-        E = ends(z),
-        A = E[a],
-        d = a === 'w' ? 1 : -1;
-      let q = [A[0], z];
-      for (let u = 0; u < 6; u += 0.2) {
-        const xx = A[0] + d * u;
-        if (!this.stands(xx, z, 0.94)) break;
-        q = [xx, z];
-      }
-      const w = this.reachTo(me, q, s);
-      if (w !== true) return w;
-      begin([me.x + d * 0.7, 0, z], 3, JOIN.as[11]);
-      s.k = (s.k ?? 0) + 1;
-      me.g.피로 = Math.min(100, me.g.피로 + 0.12);
-      if (s.k < 3) return;
-      const L = F.cells
-          .filter(([c, r]) => {
-            const [m, b] = midAt(c);
-            return abs(m - me.x) < 1.7 && this.bedAt(m, b) < F.y - r;
-          })
-          .sort((o, i) => this.bedAt(...midAt(o[0])) + o[1] - this.bedAt(...midAt(i[0])) - i[1])
-          .slice(0, 7) /* 깊은 데부터 */,
-        n = Math.floor(this.has(id, x));
-      for (const l of this.take(id, x, n)) this.ended(l, '쏟음', me.id, x);
-      this.heapIn(
-        (L.length ? L : F.cells).map((o) => o[0]),
-        x,
-        n,
-        Object.fromEntries(F.cells),
-      );
-      free1();
-      this.emit({ w: me.id, a: '바꿈', p: JOIN.as[11], out: x, n, ok: true, raise: k });
-      me.sk[JOIN.key] = sk + (1 - sk) * 0.003;
-      if (!this.run.fillBy?.includes(me.id)) (this.run.fillBy ??= []).push(me.id);
-      if (this.passes(z) && !this.run.forded) {
-        this.run.forded = this.t;
-        this.emit({ w: me.id, a: '지음', s: '섬', to: k, k, way: '메움', by: this.run.fillBy.filter((o) => o !== me.id) });
-        this.levels();
-      }
-      return true;
-    }
-    if (s.dredge) {
-      if (!N.dredge) return true;
-      const z = +k.split(':')[2],
-        v = this.ventAt(z),
-        d = me.x < v ? -1 : 1;
-      let q = [ends(z)[k.split(':')[1]][0], z];
-      for (let u = 6; u > 0.8; u -= 0.2) if (this.stands(v + d * u, z) && this.bedAt(v + d * u, z) > -1.2) q = [v + d * u, z];
-      const w = this.reachTo(me, q, s);
-      if (w !== true) return w;
-      begin([me.x - d * 0.7, 0, z], 8, JOIN.as[13]);
-      s.k = (s.k ?? 0) + v0(me, sk);
-      me.g.피로 = Math.min(100, me.g.피로 + 0.12);
-      me.wet = Math.min(70, me.wet + 1);
-      if (s.k < 8) return;
-      const got = this.scoop(z, 3);
-      free1();
-      for (const x in got) {
-        /* 걷은 것은 기슭에 무더기로 올려놓는다 */ const c = k.split(':')[1],
-          o = c === 'w' ? -1 : 1,
-          e = ends(z)[c][0],
-          i = Math.floor(this.has(k, x) / 3),
-          P = Array.from({ length: Math.min(3, got[x]) }, (_, j) => {
-            const m = i * 3 + j,
-              w = m % 35,
-              up = Math.floor(m / 35);
-            return [r3(e + o * (0.55 + 0.27 * (w % 5) + 0.13 * up)), r3(0.1 + 0.17 * up), r3(z + 1.5 + 0.27 * Math.floor(w / 5) + 0.13 * up), 1, 0];
-          });
-        this.put(k, x, [{ n: got[x], made: [], day: this.t, P }], { how: '걷어 냄', w: me.id });
-      }
-      this.emit({ w: me.id, a: '바꿈', p: JOIN.as[13], out: Object.keys(got)[0], n: 3, ok: true, raise: k });
-      if (this.clogs(z) < 0.12) {
-        this.levels();
-        this.repic(k);
-        this.emit({ w: me.id, a: '지음', s: '틔움', to: k, k, way: '메움' });
-      }
-      return true;
-    }
-    if (N.undo || N.pour || N.dredge || N.x !== s.x) return false;
-    const q = p.parts[N.i],
-      many = N.many ? lumps(q) : 0,
-      big = !!q.big && !many,
-      C = many ? 0 : (q.ties ?? 0);
-    if (this.has(big ? ref : id, q.x) < 1 || (C && this.has(id, this.cordOf(id)) < 1)) return false;
-    if (N.hi && !(p.stool > 0)) return false;
-    const w = this.reachTo(me, q.from, s);
-    if (w !== true) return w;
-    const all = many ? 4 + 2 * Math.min(N.many, this.has(id, q.x)) : big ? 40 : q.post ? 8 + 60 * q.deep : 6 + 5 * C,
-      name = JOIN.as[kindOf(q)];
-    begin([me.x, 0.5, me.z], all, name);
-    if (N.hi) me.doing.step = 1;
-    if (big && X[q.x].w > 2.2 * this.might(me)) return this.wantHands(me, s, k);
-    s.k = (s.k ?? 0) + v;
-    me.g.피로 = Math.min(100, me.g.피로 + (q.post ? 0.1 : 0.05));
-    if (q.post && D && this.deepAt(me.x, me.z) > 0.05) me.wet = Math.min(60, me.wet + 1);
-    me.doing.left = Math.max(0, (all - s.k) / v);
-    if (s.k < all) return;
-    if (many) {
-      /* 짐을 쌓아 올린다. 쌓은 만큼 높아진다 */ const k1 = Math.min(N.many, Math.floor(this.has(id, q.x))),
-        [l0] = this.take(id, q.x, k1);
-      if (!l0) return false;
-      if (!f) this.stood.push((f = { ...stoodOf(k), parts: [], done: 0, by: me.id, t: this.t }));
-      let o = f.parts.find((r) => r.grow && same(q, r));
-      if (!o) {
-        o = {
-          ...structuredClone(q),
-          rests: q.rests.map((i) => (i < 0 ? -1 : f.parts.findIndex((r) => same(p.parts[i], r)))),
-          ties: q.ties,
-          up: this.t,
-          w: me.id,
-          wet: 0,
-          grow: 0,
-          lot: { made: l0.made, id: l0.id, h: l0.h },
-        };
-        delete o.crushed;
-        o.on = o.rests.filter((i) => i >= 0);
-        f.parts.push(o);
-      }
-      o.grow += k1;
-      const t = Math.min(1, o.grow / many);
-      o.b = q.a.map((v, i) => r3(v + (q.b[i] - v) * Math.max(0.15, t)));
-      o.kg = Math.round(q.kg * t);
-      if (o.grow >= many) {
-        delete o.grow;
-        o.b = q.b.slice();
-        o.kg = q.kg;
-        this.whole(f);
-      }
-      this.fv = (this.fv ?? 0) + 1;
-      const by = free1();
-      this.emit({ w: me.id, a: '바꿈', p: name, out: q.x, n: k1, ok: true, raise: k, ...(by.length ? { by } : {}) });
-      me.sk[JOIN.key] = sk + (1 - sk) * 0.004;
-      me.worked = this.t;
-      this.show(me.id, q.x, k1, '남김', ref, midOf(q));
-      this.nextOf(me, k, p, f);
-      if (f.done) this.emit({ w: me.id, a: '지음', s: '고침', to: ref, k, way: '위', by: [] });
-      for (const v of this.p) if (v && !v.sleep) this.eyes(v);
-      return true;
-    }
-    const [l] = this.take(big ? ref : id, q.x, 1);
-    if (!l) return false;
-    const cd = this.cordOf(id),
-      n = Math.min(C, this.has(id, cd));
-    if (n) for (const c of this.take(id, cd, n)) this.ended(c, '묶음', me.id, cd);
-    if (!f && isStood(k)) this.stood.push((f = { ...stoodOf(k), parts: [], done: 0, by: me.id, t: this.t }));
-    if (!f) {
-      f = {
-        k,
-        ref,
-        by: me.id,
-        t: this.t,
-        wet: 0,
-        parts: [],
-        ...(k[0] === 'c'
-          ? { z: +k.split(':')[2] }
-          : q.roll
-            ? { edge: k.split('|').slice(1).map(Number) }
-            : { ...(p.rest ? { rest: p.rest } : {}), over: 1, tilt: p.tilt, top: p.top, dir: p.dir, g: p.g }),
-      };
-      (this.frames ??= []).push(f);
-    }
-    const L = f.parts,
-      idx = (i) => (i < 0 ? -1 : L.findIndex((o) => same(p.parts[i], o)));
-    L.push({
-      x: q.x,
-      r: q.r,
-      a: q.a.slice(),
-      b: q.b.slice(),
-      ...(q.p ? { p: q.p.slice() } : {}),
-      rests: q.rests.map(idx),
-      from: q.from,
-      ...(q.post ? { post: 1, deep: q.deep } : {}),
-      ...(q.bar ? { bar: 1 } : {}),
-      ...(q.slope ? { slope: 1 } : {}),
-      ...(q.sheet ? { sheet: 1 } : {}),
-      ...Object.fromEntries(
-        [
-          'run',
-          'big',
-          'girt',
-          'side',
-          'leaf',
-          'hung',
-          'bed',
-          'roll',
-          'patch',
-          'wide',
-          'kg',
-          'wall',
-          'th',
-          'tear',
-          'stiff',
-          'hold',
-          'mat',
-          'base',
-          'tough',
-          'clad',
-          'rib',
-          'lid',
-        ]
-          .filter((o) => q[o])
-          .map((o) => [o, q[o]]),
-      ),
-      ...(q.lash !== undefined ? { lap: q.lap } : {}),
-      up: this.t,
-      w: me.id,
-      ties: n,
-      q: r3(Math.min(1, 0.5 + 0.45 * sk + (this.dice(131) % 100) / 700)),
-      on: [],
-      lot: { made: l.made, id: l.id, h: l.h },
-    });
-    {
-      const o = L.at(-1);
-      if (o.bed) {
-        /* 돋운 바닥 위에 깐다 */ const c = cellAt(o.p[0], o.p[2]),
-          y = c < 0 ? 0 : Math.max(0, this.sea.cut[c] / U);
-        for (const v of [o.p, o.a, o.b]) v[1] = r3(v[1] + y);
-      }
-      o.on = o.rests.filter((i) => i >= 0);
-      if (q.lash !== undefined && q.lash < N.i) {
-        const j = idx(q.lash);
-        if (j >= 0) {
-          o.lash = j;
-          L[j].lash = L.length - 1;
-        }
-      }
-    }
-    this.fv = (this.fv ?? 0) + 1;
-    const by = free1();
-    this.emit({ w: me.id, a: '바꿈', p: name, out: q.x, n: 1, ok: true, raise: k, ...(by.length ? { by } : {}) });
-    if (big) for (const o of by) me.mem.say.push({ to: o, c: feels(me.id, 1, { a: '바꿈', w: o, p: name, t: this.t }), t: this.t });
-    me.sk[JOIN.key] = sk + (1 - sk) * 0.02;
-    me.worked = this.t;
-    this.show(me.id, q.x, 1, '남김', ref, midOf(q));
-    this.nextOf(me, k, p, f);
-    if (!f.done && isStood(k)) {
-      this.whole(f);
-      if (f.done) this.emit({ w: me.id, a: '지음', s: '고침', to: ref, k, way: '위', by: by.filter((o) => o !== me.id) });
-    } else if (!p.next && !f.done) {
-      f.done = this.t;
-      const all2 = [...new Set(L.map((o) => o.w))];
-      f.hands = all2;
-      const fixed = f.fix;
-      if (f.over) {
-        Object.assign(f, { tilt: p.tilt, top: p.top, dir: p.dir, g: p.g, drip: 0 });
-        delete f.fix;
-      }
-      this.emit({
-        w: me.id,
-        a: '지음',
-        s: fixed ? '고침' : '섬',
-        to: ref,
-        k,
-        way: k[0] === 'c' ? '건너' : f.rest ? '안' : f.edge ? '가' : '위',
-        how: p.how,
-        ...(k[0] === 'c' && p.g2 ? { gap: 1 } : {}),
-        by: all2.filter((o) => o !== me.id),
-      });
-      me.g.심심 = Math.max(0, me.g.심심 - 25);
-    }
-    if (f.over) this.bearFree(f, this.gustNow());
-    for (const o of this.p)
-      if (o && !o.sleep) {
-        this.eyes(o);
-        if (D) this.farther(o);
-      }
-    return true;
-  },
-  // 가운데에 쌓인 것을 위에서부터 걷는다. 몇 짐인지 돌려준다
-  scoop(z, n) {
-    const F = this.run.fill,
-      A = GRID.C * GRID.C,
-      got = {};
-    let left = n;
-    for (let g = 0; g < 40 && left > 0; g++) {
-      let b = null,
-        bs = -9;
-      for (let dz = -2.25; dz <= 2.26; dz += 0.5)
-        for (let x = this.ventAt(z) - 0.5; x <= this.ventAt(z) + 0.55; x += 0.5) {
-          const c = cellAt(x, z + dz);
-          if (F[c]?.length) {
-            const [a, q] = midAt(c),
-              y = this.bedAt(a, q);
-            if (y > bs) {
-              bs = y;
-              b = c;
-            }
-          }
-        }
-      if (b === null) break;
-      const o = F[b].at(-1),
-        h = Math.min(o[1], (left * X[o[0]].vol) / A);
-      o[1] -= h;
-      left -= (h * A) / X[o[0]].vol;
-      got[o[0]] = (got[o[0]] ?? 0) + (h * A) / X[o[0]].vol;
-      if (o[1] < 1e-6) {
-        F[b].pop();
-        if (!F[b].length) delete F[b];
-      }
-    }
-    for (const x in got) got[x] = Math.max(1, Math.round(got[x]));
-    this.run.v = (this.run.v ?? 0) + 1;
-    return got;
-  },
-  might(me) {
-    return this.p.reduce((n, o) => n + (o?.doing?.with === me.id ? M.strong(o) : 0), M.strong(me));
-  },
-  // 혼자 못 드는 것은 맞들 사람이 와야 올라간다
-  wantHands(me, s, k) {
-    if ((s.idle = (s.idle ?? 0) + 1) > 90) return false;
-    if (s.idle % 5 !== 2) return undefined;
-    /* 둘이 저마다 손이 모자라 기다리고 있으면 한 사람이 다른 사람 것을 맞든다 */ const too = (q) =>
-        q.doing?.raise === k && q.plan[0]?.idle && q.plan[0].idle <= s.idle,
-      o = this.p
-        .filter(
-          (q) =>
-            q &&
-            q !== me &&
-            q.age > 14 &&
-            !q.sleep &&
-            !q.down &&
-            !q.dead &&
-            (!q.doing || too(q)) &&
-            !q.eating &&
-            !q.path &&
-            sq(q.x - me.x) + sq(q.z - me.z) < 90 &&
-            q.g.피로 < 85,
-        )
-        .sort((a, b) => (b.id === me.mem.mate) - (a.id === me.mem.mate) || sq(a.x - me.x) + sq(a.z - me.z) - sq(b.x - me.x) - sq(b.z - me.z))[0];
-    if (o && too(o)) {
-      o.doing = null;
-      o.plan = [];
-    }
-    if (o) this.set(o, { why: '정', whom: me.id, s: [{ a: '손쓰기', by: s.by, with: me.id, b: { ref: k, at: me.doing.spot } }] });
-    return undefined;
-  },
-  // 일할 데까지 간다. 물속이면 걸어 들어간다
-  reachTo(me, p, s) {
-    if (sq(p[0] - me.x) + sq(p[1] - me.z) < 0.36) return true;
-    if ((s.rt = (s.rt ?? 0) + 1) > 8) return sq(p[0] - me.x) + sq(p[1] - me.z) < 1.6;
-    if (D && s.span?.[0] === 'c' && part(...p) !== part(me.x, me.z)) {
-      /* 물 건너에서는 닿지 않는다. 이쪽에서 가장 가까운 데에 서서 손이 닿으면 한다 */ const e = ends(p[1])[mine(me)],
-        d = e[0] < p[0] ? 1 : -1;
-      let b = null;
-      for (let u = 0; u <= abs(p[0] - e[0]); u += 0.1) {
-        const x = e[0] + d * u;
-        if (part(x, p[1]) !== part(me.x, me.z) || !free(x, p[1])) continue;
-        b = [r3(x), p[1]];
-      }
-      if (!b || abs(b[0] - p[0]) > 1.3) return false;
-      if (sq(b[0] - me.x) + sq(b[1] - me.z) < 0.2) return true;
-      p = b;
-    }
-    const q = free(...p) ? p : (this.around(me, p[0], p[1], null) ?? p);
-    if (inBed(...p) && this.stands(...p)) {
-      me.path = [...route([me.x, me.z], free(...p) ? p : q)];
-      me.spot = p.slice();
-      me.dest = me.at;
-      me.path[me.path.length - 1] = p.slice();
-    } else if (!this.shift(me, [...q])) return true;
-    me.keepAt = me.at;
-    return undefined;
-  },
-  // 손에 든 묶을 것 가운데 넉넉한 것
-  cordOf(id) {
-    return CORDS().sort((a, b) => this.has(id, b) - this.has(id, a))[0];
   },
   loosen(f, j, me) {
     const L = f.parts,
@@ -2207,7 +1586,6 @@ export const Span = {
     this.knew(q, '씻기는 것을 봄', x, { use: x });
   },
 };
-const v0 = (me, sk) => 1 / (1.5 - 0.6 * sk);
 const homeOK = (me) => !barredHome(me);
 const barredHome = (me) => HOMES[me.home] && barred(me, me.home);
 void FUEL;

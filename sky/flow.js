@@ -1,6 +1,6 @@
 // 물과 사람 사이. 물이 방에 들고, 바닥의 것이 젖고, 사람이 퍼내고 파고 따라가 보고, 들고 가던 것을 쏟는다
 import { feels } from './said.js';
-import { WATER, HOMES, STUFF as X, BODY, JOIN, SPOTS } from './land.js';
+import { WATER, HOMES, STUFF as X, BODY, SPOTS } from './land.js';
 import { Pool, cellAt, midAt, GRID, ROOMS } from './wet.js';
 import { course, extend, entry, upstream, depthOf, runs, sideOf, yields } from './course.js';
 import { around } from './keep.js';
@@ -8,13 +8,15 @@ import { GATE, roadAt } from './nav.js';
 import { HD, HW, sq, clear, padOf } from './solid.js';
 import { lift } from './terrain.js';
 import { bodyOf } from './tops.js';
+import { inBed } from './stream.js';
 import { irk } from './want.js';
 import { dwell } from './known.js';
 import * as M from './mind.js';
 const HK = Object.keys(HOMES),
   U = 100000,
   r2 = (v) => Math.round(v * 100) / 100,
-  P_ = (q) => 'p' + q;
+  P_ = (q) => 'p' + q,
+  EVEN = 400; /* 이만큼 안이면 고르다고 본다. 잠정 */
 void SPOTS;
 void HD;
 void HW;
@@ -165,9 +167,9 @@ export const Flow = {
         if (n) low[x] = n;
       }
     m.t = this.t;
-    m.d = I.d;
     m.low = Object.keys(low);
     m.lows = low;
+    this.puddles(q, h);
     if (G.side) {
       m.side = G.side;
       const D = Math.abs(G.side[0] * H.f[0] + G.side[1] * H.f[1]) > 0.5 ? HD : HW;
@@ -183,6 +185,25 @@ export const Flow = {
       if (q.plan.length && !q.doing && !q.eating && !q.path) this.stop(q);
     }
     void S;
+  },
+  // 눈에 보이는 방의 물: 얼마나 깊은가, 손이 닿는 어디에 고였나, 문 밖 어디에 버리나
+  puddles(q, h) {
+    const m = q.mem.flood?.[h],
+      S = this.sea,
+      [gx, gz] = GATE[h],
+      f = HOMES[h].f;
+    if (!m) return;
+    const I = S.inside(h);
+    m.d = I.d;
+    m.out2 = [r2(gx + f[0] * 0.9), r2(gz + f[1] * 0.9)];
+    m.pools = [];
+    if (I.d < 0.004) return;
+    for (const c of ROOMS[HK.indexOf(h)]) {
+      if (S.W[c] < 400) continue;
+      const [x, z] = midAt(c),
+        A = around([x, 0, z], h);
+      if (A.length && !A.far) m.pools.push({ at: [x, z], d: S.depth(c) });
+    }
   },
   // 바닥에 놓여 물에 잠긴 것
   sunk(h, x) {
@@ -277,21 +298,17 @@ export const Flow = {
         }
       }
   },
-  // 판 자리가 눈에 들어온다. 파고 있는 사람을 보면 누가 팠는지도 안다
+  // 여기 땅의 높이(0.01mm). 물길 바닥이면 거기 부은 것까지 친다
+  topOf(c) {
+    const at = midAt(c);
+    return inBed(...at) ? Math.round(this.bedAt(...at) * U) : this.sea.z(c);
+  },
+  // 판 자리가 눈에 들어온다. 파고 있는 사람을 보면 누가 팠는지도 안다. 땅에 그려 둔 줄이 있으면 지금 높이를 다시 본다
   eye2(me) {
     for (const f of this.cuts ?? []) {
-      const a = midAt(f.cells[f.cells.length >> 1].c),
-        d = Math.min(
-          ...f.cells
-            .filter((_, i) => i % 4 === 0)
-            .map((q) => {
-              const [x, z] = midAt(q.c);
-              return sq(x - me.x) + sq(z - me.z);
-            }),
-        );
-      void a;
-      if (d > 56 || this.split(me.x, me.z, ...a)) continue;
-      const left = f.cells.filter((q) => !q.up),
+      const a = midAt(f.cells[f.cells.length >> 1].c);
+      if (!this.inSight(me, f.cells) || this.split(me.x, me.z, ...a)) continue;
+      const left = f.cells.filter((q) => this.sea.z(q.c) > q.b + EVEN),
         i = left[0];
       this.yields2(me, f);
       (me.mem.ct ??= {})[f.k] = {
@@ -303,181 +320,120 @@ export const Flow = {
         at: i ? midAt(i.c).map(r2) : midAt(f.cells[0].c).map(r2),
         t: this.t,
       };
-      for (const q of this.p) if (q?.doing?.raise === f.k) (me.mem.dug ??= {})[f.k] = q.doing.with || q.id;
+      for (const q of this.p) if (q?.doing?.k === f.k) (me.mem.dug ??= {})[f.k] = q.id;
     }
+    for (const k in me.mem.cut ?? {}) this.resees(me, me.mem.cut[k]);
   },
-  // 흙을 한 자리 파고, 파낸 흙을 곁에 돋운다
-  do_dig(me, s) {
-    if (s.with) return this.do_raise(me, s);
-    const k = s.ditch,
-      S = this.sea,
-      id = me.id;
-    if (this.sky === '비') return (this.stop(me), false);
-    let f = this.cut2(k);
-    if (!f && k.at(-1) === '^') {
-      const g = me.mem.pic?.[s.b.ref];
-      if (me.mem.pic && !g?.g) return false;
-      f = this.plot(s.b.ref, id, g?.g);
-    } /* 바닥은 머릿속에 그린 만큼 돋운다 */
-    if (!f) {
-      const N = me.mem.flood?.[s.b.ref];
-      if (!N?.side) return false;
-      const far = me.t.인정 + (me.sk[WATER.key] ?? 0) * 0.6 > 0.92 ? HK.filter((h) => h !== s.b.ref) : [],
-        d = course(S, s.b.ref, N.side, depthOf(me), far) ?? course(S, s.b.ref, N.side, depthOf(me));
-      if (!d) {
-        (me.mem.ct ??= {})[k] = { none: 1 };
-        return false;
-      }
-      f = {
-        k,
-        id: (this.cutn = (this.cutn ?? 0) + 1),
-        ref: s.b.ref,
-        by: id,
-        t: this.t,
-        cells: d.cells,
-        deep: d.deep,
-        side: d.side,
-        near: d.near,
-        avoid: far,
-        done: 0,
-        good: 0,
-      };
-      (this.cuts ??= []).push(f);
-    }
-    if (f.done && s.around && !f.avoid.includes(s.around)) {
-      const E = extend(S, f, [...f.avoid, s.around]);
-      f.avoid = [...f.avoid, s.around];
-      if (!E) {
-        this.eye2(me);
-        return false;
-      }
-      f.cells.unshift(...E.cells);
-      f.near = E.near;
-      f.done = 0;
-      f.turn = s.around;
-    }
-    if (f.done && s.deeper) {
-      const d = depthOf(me);
-      if (d < f.deep + 0.02) return true;
-      for (const q of f.cells) {
-        q.b -= Math.round((d - f.deep) * U);
-        q.up = 0;
-      }
-      f.deep = d;
-      f.done = 0;
-      f.again = 1;
-    }
-    const busy = new Set(this.p.filter((q) => q?.doing?.raise === k && !q.doing.with && q !== me).map((q) => q.doing.part));
-    let i = me.doing?.s === s ? me.doing.part : f.cells.findIndex((q, j) => !q.up && !busy.has(j));
-    if (i < 0) {
-      this.eye2(me);
-      return true;
-    }
-    const q = f.cells[i],
-      [x, z] = midAt(q.c),
-      at = [x, 0.2, z],
-      g = this.toward(me, [at], around(at, null), '일', s);
-    if (g !== true) return g;
-    const v0 = Math.max(0, S.z(q.c) - q.b) / U,
-      vol = v0 * GRID.C * GRID.C,
-      all = 3 + vol / 0.0045;
-    if (me.doing?.s !== s) {
-      me.doing = { s, by: s.by, p: s.p, at: s.b.ref, spot: (s.b.at ??= at), xyz: at, all, left: all, raise: k, part: i };
-      me.pose = null;
-      this.emit({ w: id, a: '손쓰기', by: s.by, p: s.p, k });
-    }
-    const hands = this.p.filter((o) => o?.doing?.with === id),
-      v = ((Math.min(1, M.strong(me) / 11) * (1 + 0.7 * hands.length)) / (1.4 - 0.5 * (me.sk[WATER.key] ?? 0))) * this.digging(me);
-    s.k = (s.k ?? 0) + v;
-    me.g.피로 = Math.min(100, me.g.피로 + 0.09);
-    me.doing.left = Math.max(0, (all - s.k) / v);
-    if (s.k < all) return;
-    const n = Math.max(0, S.z(q.c) - q.b);
-    S.dig(q.c, -n);
-    if (f.fill) this.mound(f, n);
-    else if (q.e >= 0) S.dig(q.e, n);
-    else S.lost = (S.lost ?? 0) + n;
-    q.up = this.t;
-    q.w = id;
-    q.d = n;
-    const by = hands.map((o) => o.id);
-    for (const o of hands) {
-      o.doing = null;
-      o.plan.shift();
-    }
-    me.doing = null;
-    this.emit({ w: id, a: '바꿈', p: s.p, ditch: k, n: 1, ok: true, ...(by.length ? { by } : {}) });
-    me.sk[WATER.key] = (me.sk[WATER.key] ?? 0) + (1 - (me.sk[WATER.key] ?? 0)) * 0.015;
-    me.worked = this.t;
-    if (f.cells.every((o) => o.up)) {
-      f.done = this.t;
-      const all2 = [...new Set(f.cells.map((o) => o.w))];
-      this.emit({
-        w: id,
-        a: '물길',
-        s: f.fill ? '터 돋움' : f.turn ? '비켜 줌' : f.again ? '더 팜' : '돌림',
-        to: f.turn || f.ref,
-        k,
-        by: all2.filter((o) => o !== id),
-      });
-      if (f.turn) {
-        const T = dwell(me, f.turn)[0];
-        if (T) me.mem.say.push({ to: T, c: { a: '물길', s: '비켜 줌', w: id, to: f.turn, t: this.t }, t: this.t });
-        f.turn = 0;
-      }
-      f.again = 0;
-    }
-    for (const o of this.p) if (o && !o.sleep) this.eye2(o);
-    return true;
+  inSight(me, cells) {
+    return cells.some((q, i) => {
+      if (i % 4) return false;
+      const [x, z] = midAt(q.c);
+      return sq(x - me.x) + sq(z - me.z) < 56;
+    });
   },
-  // 바닥의 물을 떠서 문 밖에 버린다
-  do_bail(me, s) {
-    const h = s.b.ref,
-      S = this.sea;
-    if (me.at !== h && this.nook(me) !== h) return false;
-    const I = S.inside(h);
-    if (I.d < 0.004 || (s.k ?? 0) > 45) {
-      if (me.doing?.s === s) me.doing = null;
-      if (me.mem.flood?.[h]) me.mem.flood[h].d = I.d;
-      return true;
-    }
-    let c = me.doing?.s === s ? me.doing.cell : -1;
-    if (c < 0 || S.depth(c) < 0.004) {
-      let b = -1,
-        bs = -1;
-      for (const q of ROOMS[HK.indexOf(h)]) {
-        const w = S.W[q];
-        if (w < 400) continue;
-        const [x, z] = midAt(q);
-        if (!around([x, 0, z], h).length || around([x, 0, z], h).far) continue;
-        const v = w / 1000 - Math.sqrt(sq(x - me.x) + sq(z - me.z)) * 1.5;
-        if (v > bs || b < 0) {
-          bs = v;
-          b = q;
+  // 보이는 데의 높이를 다시 본다
+  resees(me, d) {
+    if (d.none) return;
+    for (const o of [...d.cells, ...(d.heap ?? [])]) if (sq(o.at[0] - me.x) + sq(o.at[1] - me.z) < 56) o.y = this.topOf(o.c);
+  },
+  // 땅에 줄을 그려 본다: 어느 칸을 얼마나 낮추고 파낸 흙을 어디로 보내나. 남이 벌여 놓은 줄을 보았으면 그 줄을 잇는다
+  lines(me, k, d) {
+    const cell = (q) => {
+        const at = midAt(q.c),
+          n = Math.sqrt(sq(at[0] - me.x) + sq(at[1] - me.z)) || 1;
+        return { c: q.c, at, b: q.b, y: this.topOf(q.c), to: q.e >= 0 ? midAt(q.e) : [at[0] + (at[0] - me.x) / n, at[1] + (at[1] - me.z) / n] };
+      },
+      f = me.mem.ct?.[k] && this.cut2(k),
+      o = f ?? d;
+    return ((me.mem.cut ??= {})[k] = o
+      ? {
+          k,
+          ref: o.ref,
+          deep: o.deep,
+          side: o.side,
+          near: o.near ?? [],
+          avoid: (o.avoid ?? []).slice(),
+          ...(o.foot ? { foot: o.foot } : {}),
+          cells: o.cells.map(cell),
+          ...(o.fill ? { heap: o.fill.map((c) => ({ c, at: midAt(c), y: this.topOf(c) })) } : {}),
+          t: this.t,
         }
-      }
-      c = b;
+      : { none: 1, t: this.t });
+  },
+  // 물이 드는 집마다: 물이 오는 쪽을 가로질러 낮은 데까지 이어지는 줄. 넘치면 더 깊게, 남의 집으로 갔으면 비켜 가게 고쳐 그린다
+  ditches(me) {
+    for (const k in me.mem.irk ?? {}) {
+      if (k[0] !== '~' || this.sky === '비') continue;
+      const ref = k.slice(1),
+        N = me.mem.flood?.[ref];
+      if (!N?.side || me.mem.irk[k].n < 0.4) continue;
+      const ck = k + '.' + sideOf(ref, N.side),
+        d = me.mem.cut?.[ck];
+      if (d?.none && this.t - d.t < 1440) continue;
+      if (!d || d.none) {
+        const far = me.t.인정 + (me.sk[WATER.key] ?? 0) * 0.6 > 0.92 ? HK.filter((h) => h !== ref) : [],
+          o = me.mem.ct?.[ck] ? null : (course(this.sea, ref, N.side, depthOf(me), far) ?? course(this.sea, ref, N.side, depthOf(me)));
+        this.lines(me, ck, o && { ...o, ref, avoid: far });
+      } else this.redraws(me, ck, d);
     }
-    if (c < 0) return true;
-    const [x, z] = midAt(c),
-      at = [x, 0.03, z],
-      g = this.toward(me, [at], around(at, h), '일' + c, s);
-    if (g !== true) return g;
-    if (me.doing?.s !== s) {
-      me.doing = { s, by: s.by, p: s.p, at: h, spot: at, xyz: at, all: 45, left: 12 };
-      me.pose = null;
-      this.emit({ w: me.id, a: '손쓰기', by: s.by, p: s.p });
+  },
+  redraws(me, k, d) {
+    if (d.cells.some((o) => o.y > o.b + EVEN)) return;
+    const Y = me.mem.sorry?.[k],
+      deep = depthOf(me);
+    if (Y && !d.avoid.includes(Y.to)) {
+      const E = extend(this.sea, d, [...d.avoid, Y.to]);
+      d.avoid = [...d.avoid, Y.to];
+      if (!E) return;
+      const add = E.cells.map((q) => ({ c: q.c, at: midAt(q.c), b: q.b, y: this.topOf(q.c), to: midAt(q.e >= 0 ? q.e : q.c + 1) }));
+      Object.assign(d, { cells: [...add, ...d.cells], near: E.near, turn: Y.to });
+    } else if (me.mem.over?.[k] > (this.cut2(k)?.done ?? 0) && deep > d.deep + 0.02) {
+      for (const o of d.cells) o.b -= Math.round((deep - d.deep) * U);
+      Object.assign(d, { deep, again: 1 });
     }
-    me.doing.cell = c;
-    me.doing.xyz = me.doing.spot = at;
-    s.k = (s.k ?? 0) + 1;
-    me.g.피로 = Math.min(100, me.g.피로 + 0.12);
-    const L = S.draw(c, Object.keys(X).some((y) => X[y].bail && this.has(h, y) >= 1) ? 3.2 : 1.1),
-      [gx, gz] = GATE[h],
-      H = HOMES[h];
-    S.add(cellAt(gx + H.f[0] * 0.9, gz + H.f[1] * 0.9), L);
-    me.bailed ??= 0;
-    me.bailed += L;
+  },
+  // 머물 자리의 둘레: 그림의 크기만큼 둘러 낮추고 그 흙으로 안을 돋운다
+  rings(me, k, p) {
+    const ck = k + '^',
+      d = me.mem.cut?.[ck];
+    if (d && !d.none) this.redraws(me, ck, d);
+    else if (p.g) this.lines(me, ck, this.plot(k, p.g));
+  },
+  // 판 자취: 누가 어디를 얼마나 낮췄나. 줄을 그린 사람이 첫 흙을 뜰 때 남고, 다 낮아지면 물이 갈 길이 생긴 것이다
+  traces(me, k, c) {
+    const d = me.mem.cut?.[k];
+    if (!d?.cells) return;
+    let f = this.cut2(k);
+    if (!f)
+      (this.cuts ??= []).push((f = { k, id: (this.cutn = (this.cutn ?? 0) + 1), ref: d.ref, by: me.id, t: this.t, cells: [], done: 0, good: 0 }));
+    if (f.cells.length !== d.cells.length || f.deep !== d.deep) {
+      const was = new Map(f.cells.map((q) => [q.c, q]));
+      f.cells = d.cells.map((o) => ({ up: 0, w: 0, ...was.get(o.c), c: o.c, b: o.b, e: cellAt(...o.to) }));
+      if (d.heap) f.fill = d.heap.map((o) => o.c);
+      Object.assign(f, { deep: d.deep, side: d.side, near: d.near, avoid: d.avoid.slice(), done: 0, ...(d.foot ? { foot: d.foot } : {}) });
+    }
+    for (const q of f.cells) {
+      const ok = this.sea.z(q.c) <= q.b + EVEN;
+      if (ok && !q.up) Object.assign(q, { up: this.t, w: q.c === c ? me.id : q.w || me.id });
+      else if (!ok) q.up = 0;
+    }
+    if (f.done || f.cells.some((q) => !q.up)) return;
+    f.done = this.t;
+    f.good = 0;
+    this.emit({
+      w: me.id,
+      a: '물길',
+      s: f.fill ? '터 돋움' : d.turn ? '비켜 줌' : d.again ? '더 팜' : '돌림',
+      to: d.turn || f.ref,
+      k,
+      by: [...new Set(f.cells.map((o) => o.w))].filter((o) => o && o !== me.id),
+    });
+    if (d.turn) {
+      const T = dwell(me, d.turn)[0];
+      if (T) me.mem.say.push({ to: T, c: { a: '물길', s: '비켜 줌', w: me.id, to: d.turn, t: this.t }, t: this.t });
+    }
+    delete d.turn;
+    delete d.again;
   },
   // 물이 온 데를 거슬러 올라가 본다. 판 자리에 닿으면 그것이 까닭이다
   trace2(me, s) {

@@ -78,7 +78,7 @@ export function naming(c, w, to, re) {
       if (f.a === '묵음') return { tone: '거절', c: { s: '묵음', at: f.to } };
       return { tone: '거절', c: { ...wish(f, to, me), ...(c.none ? { none: true } : {}) } };
     }
-    if (f.a === TAKE && f.w === to) return { tone: '승낙', c: f }; // 그대가 가져가기를 바란다
+    if (f.a === TAKE && f.w === to && re !== undefined) return { tone: '승낙', c: f }; // 그대가 가져가기를 바란다. 묻지 않았는데 하면 함께 들어 달라는 말이다
     return { tone: '부탁', c: wish(f, me, to) };
   }
   if (c.will) {

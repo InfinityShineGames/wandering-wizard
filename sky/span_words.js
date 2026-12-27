@@ -1,5 +1,21 @@
 // 건너는 데와 한뎃잠에서 일어나는 일을 사람이 읽을 말로 옮긴다. 판단에는 쓰지 않는다
 import { STREAM } from './stream.js';
+import { JOIN, WATER } from './land.js';
+// 일의 이름. 엔진은 무엇이 어떤 모양으로 놓였는지(sit)와 땅이 낮아졌는지(dug)만 남기고, 사람이 부르는 이름은 여기서 붙인다
+const NAME = ['post', 'bar', 'slope', 'sheet', 'roll', 'mend', 'beam', 'side', 'leaf', 'bed', 'run', 'fill', 'off', 'clear', 'wall', 'tough'];
+export const jobOf = (e) =>
+  !e || !JOIN
+    ? null
+    : e.dug
+      ? e.dug[0] === 'c'
+        ? JOIN.as[13]
+        : (WATER?.as[0] ?? null)
+      : e.sit
+        ? (JOIN.as[NAME.indexOf(e.sit)] ?? null)
+        : null;
+// 지금 하는 몸짓의 이름: 손이 닿은 것에서 읽는다
+const sitOf = (q) => (q.wall ? 'wall' : q.tough ? 'tough' : q.post ? 'post' : q.bar ? (q.big ? 'beam' : 'bar') : (['sheet', 'run', 'roll', 'leaf', 'side', 'bed', 'slope'].find((n) => q[n]) ?? 'bar'));
+export const deedOf = (a) => (!a ? null : a.on?.wet || a.pose ? (WATER?.as[1] ?? null) : a.on?.xz ? (a.a === '힘' ? jobOf({ dug: a.k ?? 1 }) : JOIN?.as[11]) : a.a === '힘' && a.dir?.[1] > 0 ? JOIN?.as[5] : a.on?.q ? jobOf({ sit: sitOf(a.on.q) }) : null);
 const E = (L, a, b, d) => (L === 0 ? a : L === 1 ? b : d),
   BROKE = {
     '묶은 데': ['내려앉는다', '이어 묶은 데가 벌어졌다'],

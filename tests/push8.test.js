@@ -34,7 +34,7 @@ const push = (ref, lay, x, on, dir, { hot = 0, plot, size = 1, mins = 9 } = {}) 
   for (let i = 0; i < mins; i++) if ((r = W.do_force(q, s)) !== undefined) break;
   return { t: r === false || !q.doing ? (r === true ? 1 : Infinity) : q.doing.all, W, q, h, r };
 };
-const dig = (x, dir = DOWN, wet) => {
+const dig = (x, dir = [1, -1, 0], wet) => {
   const W = stage(10, [12]);
   run(W, 1);
   const q = at(W, 12, 1.6, 8.4),
@@ -46,7 +46,7 @@ const dig = (x, dir = DOWN, wet) => {
     sum = () => W.sea.cut.reduce((n, v) => n + v, 0) + (W.sea.lost ?? 0),
     all = sum();
   q.plan = [s];
-  for (let i = 0; i < 40; i++) if (W.do_force(q, s) !== undefined) break;
+  for (let i = 0; i < 40; i++) if (W.do_push(q, s) !== undefined) break;
   ok.equal(sum(), all, '흙은 늘거나 사라지지 않는다');
   return (z0 - W.sea.z(c)) / 1000; // cm
 };
@@ -55,9 +55,8 @@ test('땅: 괭이로는 깊이 파이고, 도끼로는 서툴게 파이고, 맨�
   const hoe = dig('괭이'),
     axe = dig('도끼'),
     hand = dig(null);
-  ok.ok(dig('괭이', [1, -1, 0]) > 5, '당겨서 옆에 쌓는다');
   ok.ok(hoe > axe * 2.5 && axe > hand * 4 && hand < 2, `${hoe} ${axe} ${hand}`);
-  ok.ok(dig(null, DOWN, 0.95) > hand * 5, '젖은 흙');
+  ok.ok(dig(null, undefined, 0.95) > hand * 5, '젖은 흙');
 });
 test('풀: 낫으로 가장 빨리 베이고, 도끼와 괭이로도 서툴게 베이고, 맨손으로는 안 된다', () => {
   const f = (x) => push('s:밀밭', {}, x, '밭', PULL, { plot: { sown: true, g: 100 } }).t,

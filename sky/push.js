@@ -31,11 +31,11 @@ const sheet = (q) => !!q.wide || isSheet(q.x);
 export const NAME = { root: '뽑힘', tie: '풀림', lash: '묶은 데', break: '부러짐' };
 const TEAR = 1800; /* 엮은 풀이 한 점에서 버티는 힘(N). 잠정 */
 export const Push = {
-  // 발에 실리는 무게: 제 몸과 손에 든 것과 업은 사람과 둘이 멘 것의 절반. 몸무게는 키의 제곱에 22를 곱한다(보통 몸의 체질량 지수)
+  // 발에 실리는 무게: 제 몸과 손에 든 것과 업은 사람과 함께 쥔 것의 제 몫. 몸무게는 키의 제곱에 22를 곱한다(보통 몸의 체질량 지수)
   heft(q) {
     const o = q.bear ? this.p[typeof q.bear === 'object' ? q.bear.id : q.bear] : null,
-      T = q.tote;
-    return 22 * tall(q) * tall(q) + M.kg(q.hand, 1) + (o ? 22 * tall(o) * tall(o) : 0) + (T?.x ? X[T.x].w / 2 : 0);
+      T = q.grip?.up ? q.grip : null;
+    return 22 * tall(q) * tall(q) + M.kg(q.hand, 1) + (o ? 22 * tall(o) * tall(o) : 0) + (T ? X[T.x].w / Object.keys(T.by).length : 0);
   },
   // 지금 부는 바람. 한 시간에 한 번 세게 몰아친다
   gustNow() {
@@ -86,7 +86,7 @@ export const Push = {
               }
             : {}),
         });
-      if (skip?.has(i)) o.gone = 1;
+      /* 붙들고 있는 것은 그 사람의 손이 받친다 */ if (skip?.has(i) || (q.held && !f.parts.some((r) => r.rests.includes(i)))) o.gone = 1;
       o.flank = o.flat && abs(o.u[1]) > 0.7;
       return o;
     });

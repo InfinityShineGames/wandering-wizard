@@ -118,7 +118,7 @@ export const usual = (me, e) => {
 };
 // 누가 한 일인가. 스스로 당한 일은 누구 탓도 아니다
 export const doer = (e) =>
-  e.by && typeof e.by === 'number' ? e.by : e.of && !e.bury ? e.w : (e.d ?? []).some(([who]) => who === 'p' + e.w) && e.a === '몸' ? 0 : e.w;
+  e.by && typeof e.by === 'number' ? e.by : e.of ? e.w : (e.d ?? []).some(([who]) => who === 'p' + e.w) && e.a === '몸' ? 0 : e.w;
 // 그 일을 한 사람을 다시 본다: 나와 내 사람에게 좋았으면 고맙고, 나빴으면 서운하다. 일부러가 아니라고 여기면 덜하다
 export function sway(me, e, t, trust = 1) {
   const w = doer(e);

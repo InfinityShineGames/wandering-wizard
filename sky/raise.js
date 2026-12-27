@@ -179,23 +179,6 @@ export const Raise = {
   eye(me) {
     this.eyes(me);
   },
-  // 남이 하는 일을 곁에서 붙든다. 여럿이 붙들면 빠르다
-  do_raise(me, s) {
-    if (!s.with) return false;
-    const L = this.p[s.with].doing;
-    if (!L?.raise || L.spot !== s.b.at) return true;
-    const g = this.toward(me, [L.xyz], around(L.xyz, L.at[0] === 'h' ? L.at : null), '일', s);
-    if (g !== true) return g;
-    if (me.doing?.s !== s) {
-      me.doing = { s, by: L.by, p: L.p, at: L.at, spot: L.spot, xyz: L.xyz, all: L.all, left: L.left, with: s.with, raise: L.raise, part: L.part };
-      me.pose = null;
-      this.emit({ w: me.id, a: '손쓰기', by: L.by, p: L.p, with: s.with });
-    }
-    me.doing.left = L.left;
-    me.g.피로 = Math.min(100, me.g.피로 + 0.03);
-    me.g.외로움 = Math.max(0, me.g.외로움 - 0.15);
-    return;
-  },
   weathers() {
     if (!this.frames) return;
     const rain = this.sky === '비',

@@ -4,7 +4,7 @@ import { isTool } from './matter.js';
 import { isStood } from './stood.js';
 import * as N from './names.js';
 import { HOW } from './limbs.js';
-import { SPAN_LABELS, spanKnew, spanThink, fellBy, BY } from './span_words.js';
+import { SPAN_LABELS, spanKnew, spanThink, fellBy, BY, jobOf, deedOf } from './span_words.js';
 import { past as did } from './verbs.js';
 import { cause, plain, place, stoodName, J, bat, looksOf, word, seenAs, itemAs, placeAs } from './voice.js';
 const num = (r) => +String(r).slice(1),
@@ -35,7 +35,7 @@ export const LABELS = [
   ['터 돋움', (e) => e.a === '물길' && e.s === '터 돋움', () => '둘레를 판 흙으로 집터를 다 돋웠다'],
   [
     '맞듦',
-    (e) => N.picks(e) && e.pair,
+    (e) => e.a === '잇기' && e.how === '쥠' && e.by?.length && !e.raise && !P(e.x),
     (e) =>
       `${plain(e.by[0])}${/[가-힣]$/.test(plain(e.by[0])) && (plain(e.by[0]).charCodeAt(plain(e.by[0]).length - 1) - 0xac00) % 28 ? '과' : '와'} 둘이 ${J(word(e.x), '을', '를')} 멘다`,
   ],
@@ -86,8 +86,19 @@ export const LABELS = [
     '떨어짐',
     (e) => e.a === '떨어짐',
     (e) =>
-      `${J(word(e.x) + few(e.n), '이', '가')} ${e.how === '바람' ? '바람에 날아간다' : e.how === '깨짐' ? '떨어져 깨진다' : e.how === '무게' ? '무거워서 천에서 떨어진다' : e.how === '손' ? '손에서 빗나가 떨어진다' : e.how === '밀림' ? '밀려서 떨어진다' : '굴러 떨어진다'}`,
+      `${J(word(e.x) + few(e.n), '이', '가')} ${e.how === '바람' ? '바람에 날아간다' : e.how === '깨짐' ? '떨어져 깨진다' : e.how === '무게' ? '무거워서 천에서 떨어진다' : e.how === '놓침' ? '손에서 놓여 떨어진다' : e.how === '손' ? '손에서 빗나가 떨어진다' : e.how === '밀림' ? '밀려서 떨어진다' : '굴러 떨어진다'}`,
   ],
+  ['맞잡기', (e) => e.a === '잇기' && e.how === '쥠' && e.raise, (e) => `${plain(e.by?.[0])}의 일을 거든다`],
+  ['함께 들기', (e) => e.a === '잇기' && P(e.x) && e.by?.length, (e) => `${J(plain(num(e.x)), '을', '를')} 함께 든다`],
+  ['끈 두르기', (e) => e.a === '잇기' && e.how === '두름' && e.raise, (e) => `${J(word(e.x), '을', '를')} 두른다`],
+  ['풀기', (e) => e.a === '끊기' && e.raise && e.from, (e) => `${J(word(e.x), '을', '를')} 푼다`],
+  ['대기', (e) => e.a === '끊기' && e.raise, (e) => `${J(word(e.x), '을', '를')} 가져다 댄다`],
+  ['땅 파기', (e) => e.a === '힘' && e.dug, (e) => `${e.with ? J(word(e.with), '으로', '로') + ' ' : '맨손으로 '}${label2({ p: jobOf(e) })} 시작한다`],
+  ['물 쓸어 내기', (e) => e.a === '힘' && e.wet, () => '고인 물을 손으로 쓸어 낸다'],
+  ['떠받치기', (e) => e.a === '힘' && e.dir?.[1] > 0, (e) => `${J(word(e.x), '을', '를')} 떠받쳐 올린다`],
+  ['박기', (e) => e.a === '힘' && e.x, (e) => `${J(word(e.x), '을', '를')} 땅에 박는다`],
+  ['물 뜨기', (e) => e.a === '자세' && e.L > 0, (e) => `${J(word(e.x), '을', '를')} 기울여 고인 물을 뜬다`],
+  ['물 버리기', (e) => e.a === '자세' && e.L < 0, () => '떠 온 물을 문 밖에 버린다'],
   ['주검 옮기기', (e) => N.carries(e) && e.bury, (e) => `${J(plain(num(e.x)), '을', '를')} 묻으러 업고 간다`],
   ['업기', (e) => N.carries(e), (e) => `${J(plain(num(e.x)), '을', '를')} 업는다`],
   ['안아 주기', (e) => N.hugs(e), (e) => `${J(plain(num(e.x)), '을', '를')} 안아 준다`],
@@ -197,7 +208,7 @@ const W = {
     거름주기: '밭에 거름 주기를',
     ...SAY.jobs,
   },
-  label2 = (e) => W[e.p] ?? J(e.p, '을', '를'),
+  label2 = (e) => ((p) => W[p] ?? J(p ?? '일', '을', '를'))(e.p ?? jobOf(e)),
   name = (p) => (W[p] ?? p).replace(/기를$/, '기');
 const fix = (s) =>
   s.replace(/(\S)\(으\)로/g, (_, c) => {
@@ -223,7 +234,7 @@ export function doingOf(p) {
         ? p.doing.tool
           ? '나무를 비벼 불씨를 낸다'
           : '불을 붙인다'
-        : name(p.doing.p) + ' · 하는 중';
+        : name(p.doing.p ?? deedOf(p.doing.act) ?? '일') + ' · 하는 중';
   if (p.eating) return '먹는다';
   if (p.hunt && p.plan.length) {
     const S = SPOTS[p.hunt]?.see ?? {};
@@ -232,6 +243,7 @@ export function doingOf(p) {
   const s = p.plan[0];
   if (!s) return p.chat ? '이야기한다' : '생각한다';
   if (s.a === '이동') {
+    if (!s.to) return s.at ? fix(`${placeAs(p, s.at)}(으)로 간다`) : '걸어간다';
     const k = p.plan.find((q) => work1(q)) ?? p.plan.find((q) => q.a !== '이동');
     return (
       fix(
@@ -251,6 +263,12 @@ const thrust = (s, p) => {
   return `${s.with ? J(itemAs(p, s.with), '으로', '로') : '손으로'} ${J(it, '을', '를')} ${y < -0.9 ? (s.with ? '내려치기' : '누르기') : z < 0 ? '당기기' : y < -0.3 ? '눌러 밀기' : '밀기'}`;
 };
 export const short = (s, p, raw) => {
+  if (s.from?.q || s.to?.q || s.to?.xz || s.on?.q || s.on?.xz || s.on?.wet || (s.a === '자세' && s.x)) {
+    /* 땅과 조각과 물에 하는 것 */ if (s.a === '잇기') return s.how === '두름' ? '끈 두르기' : '맞잡기';
+    if (s.a === '끊기') return P(s.x) ? '내려놓기' : s.from?.q ? '조각 풀기' : s.to?.q ? (deedOf({ a: s.a, on: s.to }) ?? '놓기') : `${itemAs(p, s.x)} 붓기`;
+    return deedOf(s) ?? (s.a === '힘' ? '힘 주기' : '몸 바꾸기');
+  }
+  if (s.a === '말' && s.c?.want && typeof s.to === 'number') return `${seenAs(p, s.to)}에게 부탁하기`;
   if (s.aid) return `${seenAs(p, s.aid)} 거들기`;
   if (s.hot) return s.a === '힘' ? '비벼서 불씨 내기' : s.b ? '불 붙이기' : '불 얻기';
   if (s.a === '힘') return raw || !s.p ? thrust(s, p) : name(s.p);
@@ -353,7 +371,9 @@ export function steps(L, p) {
     if ((s.a === '이동' || s.a === '쉬기' || (s.a === '끊기' && !X[s.x])) && L.length > 1) continue;
     const t =
         s.a === '이동'
-          ? s.to === p.home && HOMES[p.home]
+          ? !s.to
+            ? '걸어가기'
+            : s.to === p.home && HOMES[p.home]
             ? '집으로 가기'
             : s.to[0] === 'p'
               ? `${seenAs(p, num(s.to))}에게 가기`

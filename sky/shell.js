@@ -131,7 +131,7 @@ export const Shell = {
     }
   },
   // 둘레를 파서 안을 돋울 자리. 위쪽 한가운데에서 두 갈래로 내려가고, 땅이 판 바닥보다 낮아지는 데까지 이어진다
-  plot(k, by, g) {
+  plot(k, g) {
     const S = this.sea,
       [cx, cz] = siteOf(k),
       up = g?.up ?? [0, -1],
@@ -163,114 +163,11 @@ export const Shell = {
         y = Math.round(y);
         if (!seen.has(c)) {
           seen.add(c);
-          out.push({ c, b: y, e: -1, up: 0 });
+          out.push({ c, b: y, e: -1 });
         }
       }
     }
-    const f = {
-      k: k + '^',
-      id: (this.cutn = (this.cutn ?? 0) + 1),
-      ref: k,
-      by,
-      t: this.t,
-      cells: out.reverse(),
-      fill,
-      deep: 0.07,
-      side: up,
-      ...(g ? { foot: { w: g.w, up } } : {}),
-      near: [],
-      avoid: [],
-      done: 0,
-      good: 0,
-    };
-    (this.cuts ??= []).push(f);
-    return f;
-  },
-  mound(f, n) {
-    const m = Math.floor(n / f.fill.length);
-    f.fill.forEach((c, i) => this.sea.dig(c, m + (i < n - m * f.fill.length ? 1 : 0)));
-  },
-  // 혼자 들 수 없는 것을 둘이 멘다. 앞사람이 길을 잡고 뒷사람은 나무 길이만큼 떨어져 따라온다
-  tote(me, s) {
-    if (me.tote) {
-      const T = me.tote,
-        q = this.p[T.q];
-      if (me.at !== s.to) return (this.untote(me), false);
-      this.untote(me, siteOf(s.to));
-      void q;
-      return true;
-    }
-    if (me.at !== s.from) return false;
-    const q = this.p[s.pair];
-    if (!q || q.sleep || q.down || (s.n = (s.n ?? 0) + 1) > 60) {
-      (me.mem.nogo ??= {})[s.pair] = this.t;
-      return false;
-    }
-    const free = !q.path && !q.doing && !q.eating && !this.over(q.x, q.z);
-    if (sq(q.x - me.x) + sq(q.z - me.z) > 16 || !free) return;
-    if (this.has(s.from, s.x) < 1 || X[s.x].w > 2.2 * (M.strong(me) + M.strong(q)) || q.g.피로 > 80) return false;
-    const [l] = this.take(s.from, s.x, 1);
-    this.stop(q);
-    me.tote = { x: s.x, l, q: q.id };
-    q.towed = me.id;
-    me.tow = [
-      [me.x, me.z],
-      [q.x, q.z],
-    ];
-    this.emit({ w: me.id, a: '잇기', how: '쥠', x: s.x, n: 1, from: s.from, to: s.to, by: [q.id], pair: 1 });
-    M.rel(me, q.id).like = Math.min(100, M.rel(me, q.id).like + 2);
-    this.head(me, s.to);
-  },
-  // 놓는다. 제자리가 아니면 그 자리에 내려놓은 채 남는다
-  untote(me, at) {
-    const T = me.tote;
-    if (!T) return;
-    const q = this.p[T.q],
-      ref = at ? me.at : (this.where(me) ?? '길');
-    me.tote = null;
-    me.tow = null;
-    if (q) {
-      q.towed = 0;
-      q.at = me.at;
-      q.path = null;
-    }
-    if (at) {
-      this.put(ref, T.x, [T.l], { how: '놓음', w: me.id });
-      T.l.P = [[r3(at[0]), KIND(T.x).r + 0.01, r3(at[1] + HD + 1.5 + 0.35 * (this.has(ref, T.x) - 1)), 1, 0]];
-      T.l.at = undefined;
-    } else {
-      const s = Object.keys(SPOTS).find((k) => SPOTS[k].has?.[T.x]) ?? ref;
-      this.put(s, T.x, [T.l], { how: '놓음', w: me.id });
-    }
-  },
-  towing(me) {
-    const q = this.p[me.tote.q],
-      L = me.tow,
-      need = 2 * KIND(me.tote.x).half - 0.9,
-      p = L[0];
-    if (sq(me.x - p[0]) + sq(me.z - p[1]) > 0.04) L.unshift([me.x, me.z]);
-    let d = 0,
-      i = 1;
-    for (; i < L.length; i++) {
-      const e = Math.sqrt(sq(L[i][0] - L[i - 1][0]) + sq(L[i][1] - L[i - 1][1]));
-      if (d + e >= need) {
-        const t = (need - d) / e;
-        const a = [L[i - 1][0] + (L[i][0] - L[i - 1][0]) * t, L[i - 1][1] + (L[i][1] - L[i - 1][1]) * t];
-        if (Math.sqrt(sq(a[0] - q.x) + sq(a[1] - q.z)) > 0.02) {
-          q.fx = me.x - a[0];
-          q.fz = me.z - a[1];
-        }
-        this.trail[q.id] = [[q.x, q.z], a];
-        q.x = a[0];
-        q.z = a[1];
-        L.length = i + 1;
-        break;
-      }
-      d += e;
-    }
-    q.at = null;
-    q.path = null;
-    q.pose = null;
+    return { ref: k, cells: out.reverse(), fill, deep: 0.07, side: up, ...(g ? { foot: { w: g.w, up } } : {}) };
   },
   yields2(me, f) {
     if (f.fill && me.mem.irk?.[f.ref] && this.p[f.by].home !== me.home) delete me.mem.irk[f.ref];

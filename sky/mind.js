@@ -4,6 +4,7 @@ import { WATER, JOIN, SPOIL, STUFF as X, PEOPLE, FAMILY, HOMES, WANT, THATCH, CA
 import { doorway } from './rite.js';
 import { building, barred, wading, fording } from './span.js';
 import { rests } from './shell.js';
+import { granting, joining } from './order.js';
 import { mourning } from './hurt.js';
 import { draining, yields } from './course.js';
 import { mark, usual, sway, learnOf, feel } from './feel.js';
@@ -40,7 +41,7 @@ const KIDS = PEOPLE.map((p, i) => (p && p.age < 17 ? i : 0)).filter(Boolean),
 export const press = (v) => (v <= 18 ? 0 : sq((v - 18) / 82) * 100);
 export const kg = (hand, all) => {
     let w = 0;
-    for (const x in hand) for (const l of hand[x]) if (all || !l.back) w += l.n * X[x].w;
+    for (const x in hand) for (const l of hand[x]) if (all || !l.back) w += l.n * X[x].w + (l.fill ?? 0); // 그릇에 뜬 물까지
     return w;
   } /* 손에 실린 무게. all 이면 등에 진 것까지 */,
   n0 = (lots) => {
@@ -497,7 +498,8 @@ const BODILY = new Set(['허기', '목마름', '피로', '추움', '앓음', '�
 // 어린 만큼(0~1): 뛰노는 것이 좋은 나이에서 차츰 준다
 const youth = (q) => clamp((17 - PEOPLE[q].age) / 5, 0, 1);
 // 젖은 몸으로, 또는 비를 맞으며 밖에 있을 만큼 더 추워지리라 여긴다. 무슨 일을 하러 나서든 같은 저울에서 빠진다
-const chilled = (me, s, why, c) => {
+// 이어 할 일이면(long) 첫 행동만이 아니라 한참 할 것을 친다
+const chilled = (me, s, why, c, long = 0) => {
   const r = (globalThis.NOCH ? 0 : 0.14) * Math.max(c.wet ? 1 : 0, me.wet > 20 ? me.wet / 100 : 0);
   if (!r || why === '추움' || why === '비') return 0;
   let n = 0,
@@ -505,14 +507,40 @@ const chilled = (me, s, why, c) => {
   const out = (k) => k && !HOMES[k] && !spot(me, k)?.see?.roof;
   for (const k of s) {
     if (k.a === '이동') {
-      n += /^p\d/.test(k.to ?? '') ? 6 : at === k.to ? 0 : (c.span?.(at, k.to) ?? 6);
-      at = k.to;
-    } else if (((k.a === '힘' && !isBody(k.on)) || (k.a === '잇기' && k.b) || k.a === '손쓰기') && out(k.b?.ref ?? at)) n += 30;
+      n += /^p\d/.test(k.to ?? '') ? 6 : at === k.to ? 0 : k.to ? (c.span?.(at, k.to) ?? 6) : 2;
+      at = k.to ?? k.at ?? at;
+    } else if (((k.a === '힘' || k.a === '잇기') && k.b) && out(k.b.ref ?? at)) n += 30;
     else if (k.a === '쉬기' && out(k.at ?? at)) n += k.n ?? 10;
+    else if ((k.a === '힘' && !isBody(k.on)) || k.on?.q || k.to?.q || k.to?.xz) n += out(k.at ?? at) ? 10 : 0;
     else if ((k.a === '잇기' || k.a === '끊기' || k.a === '삼키기') && out(at)) n += 1;
   }
+  if (out(at)) n = Math.max(n, long);
   return n ? press(Math.min(100, me.g.추움 + n * r)) - press(me.g.추움) : 0;
 };
+// 순서(order.js)가 묻는 것: 제 손과 힘, 제가 아는 데, 제 사이, 만들 줄 아는 것
+export const handsOf = (me, c) => ({
+  held,
+  bel,
+  kg,
+  strong,
+  cost,
+  w: (x) => X[x].w,
+  rel: (q) => rel(me, q),
+  kin: (q) => kin(me.id, q),
+  // 함께 들자고 할 사람: 곁에 있는 식구나 가까운 사람, 없으면 집의 어른
+  mate: (q) => {
+    const near =
+      c.near
+        .filter((o) => !o.child && !o.sleep && !o.sick && !o.busy && o.id !== q.id && (kin(q.id, o.id) || rel(q, o.id).like > 35))
+        .sort((a, b) => (kin(q.id, b.id) ? 40 : 0) + rel(q, b.id).like - (kin(q.id, a.id) ? 40 : 0) - rel(q, a.id).like)[0]?.id ??
+      PEOPLE.findIndex((o, i) => o && i !== q.id && o.home === PEOPLE[q.id].home && o.age > 15);
+    return near > 0 && !(q.mem.nogo?.[near] > c.t - wait4(q, near)) ? near : null;
+  },
+  craft: (q, x, c2, v) => {
+    const w = ways().find((k) => k.out === x);
+    return w && make(q, w, c2, 1, v);
+  },
+});
 export function consider(me, c) {
   const L = [],
     t = c.t,
@@ -525,7 +553,7 @@ export function consider(me, c) {
     T = me.t,
     home = me.home,
     add = (why, v, s, o) => {
-      v -= chilled(me, s, why, c) + (me.mem.way ? fording(me, c, s) : 0);
+      v -= chilled(me, s, why, c, o?.goal ? 45 : 0) + (me.mem.way ? fording(me, c, s) : 0);
       if (weak && !BODILY.has(why)) v = v * (1 - 0.72 * weak) - 9 * weak * weak;
       if (me.mem.deep && v > 30 && me.g && !s.some((k) => k.ford)) {
         const i = s.findIndex((k) => k.a === '이동' && barred(me, k.to ?? ''));
@@ -1060,31 +1088,12 @@ export function consider(me, c) {
       clamp(1.5 - g.허기 / 62, 0.12, 1) *
       (HOMES[home] ? (foodAt(me, home) < crew(me).length * 40 ? 0.55 : 1) * (FUEL && bel(me, home, FUEL) < 1 ? 0.6 : 1) : 1),
     calm = (why, v, s, o) => add(why, why === '불편' && v > 0 ? v * ease : v, s, o);
-  if (JOIN)
-    building(me, c, add, calm, {
-      held,
-      bel,
-      kg,
-      strong,
-      cost,
-      dig: WATER?.as[0],
-      mate: (q) => {
-        const near =
-          c.near
-            .filter((o) => !o.child && !o.sleep && !o.sick && !o.busy && o.id !== q.id && (kin(q.id, o.id) || rel(q, o.id).like > 35))
-            .sort((a, b) => (kin(q.id, b.id) ? 40 : 0) + rel(q, b.id).like - (kin(q.id, a.id) ? 40 : 0) - rel(q, a.id).like)[0]?.id ??
-          PEOPLE.findIndex((o, i) => o && i !== q.id && o.home === PEOPLE[q.id].home && o.age > 15);
-        return near > 0 && !(q.mem.nogo?.[near] > c.t - wait4(q, near)) ? (q.mem.mate = near) : null;
-      },
-      craft: (q, x, c2, v) => {
-        const w = ways().find((k) => k.out === x),
-          k = w && make(q, w, c2, 1, v);
-        return k;
-      },
-    });
-  if (JOIN && me.mem.gone)
-    mourning(me, c, add, { cost: (m) => cost(me, m, c), kin: (q) => kin(me.id, q), like: (q) => rel(me, q).like, dig: JOIN.dig });
-  if (WATER) draining(me, c, calm, { held, bel, strong: (q) => strong(q) - kg(q.hand), cost, w: (x) => X[x].w });
+  const kit = handsOf(me, c);
+  if (JOIN) building(me, c, add, calm, kit);
+  if (JOIN && me.mem.gone) mourning(me, c, add, kit);
+  if (WATER) draining(me, c, calm, kit);
+  granting(me, c, add, kit);
+  if (!c.late && me.age >= 6) joining(me, c, add, kit);
   // 차려입은 채로 살지는 않는다
   if (me.clad && !c.late) add('몸가짐', 24 - cost(me, D(home), c), [...to(home), loose(me.clad, 1, home)]);
   // 거들기: 눈앞에서 일하는 사람
@@ -1779,6 +1788,9 @@ export const shape = (e) => {
     'size',
     'pose',
     'back',
+    'raise',
+    'sit',
+    'dug',
   ])
     if (e[k] !== undefined) o[k] = e[k];
   return o;
@@ -1974,7 +1986,8 @@ export const lostFor = (me, c) => {
   return null;
 };
 // 해 보고 안 된 것은 기억에 남는다. 한 번은 다시 해 보지만, 거듭 안 되면 그만큼 마음이 떠나고, 시간이 지나면 다시 해 볼 만해진다. 무슨 일이든 같다
-const sign = (s) => `${s.a} ${s.x ?? s.p ?? s.by ?? s.on ?? s.pose ?? ''} ${s.from ?? s.b?.ref ?? s.at ?? ''} ${s.to ?? ''}`;
+const nm = (v) => (v && typeof v === 'object' ? (v.k ?? v.xz?.join()) : v),
+  sign = (s) => `${s.a} ${s.x ?? s.p ?? s.by ?? nm(s.on) ?? s.pose ?? ''} ${nm(s.from) ?? s.b?.ref ?? s.at ?? s.k ?? ''} ${nm(s.to) ?? ''}`;
 export const vain = (me, s, t) => {
     if ((s.a === '쉬기' || s.a === '자세') && !s.at) return;
     /* 어디서든 하는 것은 그 자리 탓이 아니다 */ const V = (me.mem.vain ??= {}),

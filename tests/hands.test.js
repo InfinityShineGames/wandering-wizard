@@ -65,7 +65,7 @@ test('사람을 드는 것과 물건을 드는 것은 같은 길이다: 들리�
       if (what !== 'p3') W.put(r, what, [{ n: 1, made: [], P: [[EMPTY[0] + 0.7, 0.13, EMPTY[1], 1, 0]] }]);
       play(W, q, [{ a: '잇기', how, x: what, n: 1, ...(what === 'p3' ? {} : { from: r }) }]);
       const e = did(W, (e) => e.a === '잇기' && e.w === 1)[0];
-      return e ? [e.how, e.x, e.n, W.backs(q) > 0] : null;
+      return e && !(q.grip && !q.grip.up) /* 쥐었어도 땅에서 안 떨어지면 든 것이 아니다 */ ? [e.how, e.x, e.n, W.backs(q) > 0] : null;
     };
   ok.ok(S[heavy].w > 20);
   for (const x of ['p3', heavy]) {

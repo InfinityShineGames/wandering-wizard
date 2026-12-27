@@ -82,6 +82,7 @@ import { topic, overhear } from './talk.js';
 import { Mouth } from './mouth.js';
 import { Span, barred, isSpan, spotOf, sideOf } from './span.js';
 import { Push } from './push.js';
+import { Doing, sameGoal } from './doing.js';
 import { DRYAIR, Heat, EMBER, CARRY, coal } from './heat.js';
 import { Body3 } from './body3.js';
 import { Sense } from './sense.js';
@@ -108,7 +109,6 @@ const DO = {
   자세: 'do_pose',
   쉬기: 'do_ease',
   힘: 'do_push',
-  손쓰기: 'do_order',
   말: 'do_say',
 };
 export const DAY = 1440;
@@ -458,6 +458,11 @@ export class World {
       if (!out.at(-1).id) out.at(-1).id = out.at(-1).k;
       l.n -= k;
       n -= k;
+      /* 손에 든 그릇의 물은 손을 떠날 때 그 자리에 쏟아진다 */ if (l.fill > 0 && ref[0] === 'p') {
+        const q = this.p[num(ref)];
+        this.sea?.add(cellAt(q.x, q.z), l.fill);
+        delete l.fill;
+      }
       if (l.n <= 0) {
         if (l.P && ref[0] !== 'p') for (const q of l.P) if (q) (((this.hands ??= {})[ref] ??= {}).took ??= []).push([x, q]);
         b.splice(i, 1);
@@ -627,10 +632,6 @@ export class World {
       const v = this.p[e.w];
       (q.mem.body ??= {})[e.w] = [v.x, v.z, t];
     }
-    if (e.bury && e.of) {
-      const g = this.graves?.at(-1);
-      if (g) (q.mem.tomb ??= {})[g.w] = [g.x, g.z];
-    }
     if (e.a === TAKE && X[e.x]?.common && M.onGreed(q, e, { t, pick: (n) => this.pick(n, 6, q.id) }))
       ((q.scold = t), this.say(q, { to: e.w, c: feels(q.id, -1, { a: TAKE, w: e.w, x: e.x, n: e.n, from: e.from, much: true }) }, 1));
     if (e.a === '힘' && e.v) M.watched(q, e);
@@ -639,7 +640,7 @@ export class World {
       const s = (q.mem.seen[hurt] ??= { t });
       s.hurt = t;
     }
-    if (e.a === '바꿈') {
+    if (e.a === '바꿈' && e.p) {
       q.mem.watched[e.p] = (q.mem.watched[e.p] ?? 0) + 1;
       if (e.ok && !together(q.id, e.w)) {
         const D = (about(q, e.w).does ??= {});
@@ -719,6 +720,7 @@ export class World {
             left: q.doing?.left ?? 0,
             with: q.doing?.with ?? 0,
             hands: q.doing ? this.p.filter((o) => o?.doing?.with === q.id).map((o) => o.id) : [],
+            act: q.doing && !q.doing.with ? (q.doing.act ?? null) : null,
             work:
               q.doing && !q.doing.with
                 ? {
@@ -1196,6 +1198,7 @@ export class World {
     this.rest();
     this.tidy();
     this.talks();
+    this.unheld();
     prowl(this);
   }
   weather() {
@@ -1693,6 +1696,7 @@ export class World {
     me.hunt = k.hunt;
     me.since = this.t;
     me.vow = k.vow ?? null;
+    me.goal = k.goal ? { ...k.goal, since: this.t } : null;
     if (k.joy) me.mem.joy = this.t;
     if (k.gaze) me.mem.looked = this.t;
     if (k.looks) (me.mem.seen[k.looks] ??= { t: 330 }).looked = this.t;
@@ -1710,9 +1714,10 @@ export class World {
         }
   }
   stop(me) {
-    if (me.tote) this.untote(me);
     this.quit(me);
+    if (me.grip) this.ungrip(me);
     me.plan = [];
+    me.goal = null;
     me.path = null;
     me.eating = 0;
     me.food = null;
@@ -1724,10 +1729,6 @@ export class World {
   // ---- 계획의 한 걸음
   act(me) {
     if (me.swim) return this.swims(me);
-    if (me.towed) {
-      if (this.p[me.towed]?.tote?.q === me.id) return;
-      me.towed = 0;
-    }
     if (me.sleep || (me.down && (!me.crawl || me.carried))) return;
     if (me.hold > this.t && !me.eating && !me.down && !((me.g.목마름 > 66 || me.g.허기 > 70) && !me.hunt && me.plan.length)) return;
     if (me.down && !me.plan.length) me.crawl = 0;
@@ -1746,6 +1747,13 @@ export class World {
     }
     const s = me.plan[0];
     if (me.doing && !me.plan.includes(me.doing.s)) this.quit(me); // 손을 떼고 물건을 나르는 동안은 일하는 것이 아니다
+    if (!s && me.goal && !me.down) {
+      /* 바라는 것이 아직 남았으면 지금 모자란 것부터 이어 한다 */ const L = this.onward(me);
+      if (L?.length) {
+        me.plan = L;
+        return this.act(me);
+      }
+    }
     if (!s) {
       if (me.down) return;
       if (me.chat && !(me.g.허기 > 78 || me.g.목마름 > 76) && !(this.view(me).late && me.g.피로 > 40)) return;
@@ -1797,6 +1805,9 @@ export class World {
         if (q?.wait) q.wait.done = false;
       } else {
         me.plan = [];
+        me.goal = null;
+        me.doing = null;
+        if (me.grip) this.ungrip(me);
         if (!me.down) me.pose = null;
       }
     }
@@ -1808,7 +1819,7 @@ export class World {
     const c = this.view(me, this.look(me)),
       L = M.heart(me, c),
       k = L[0];
-    if (!k || k.v < (me.val ?? 0) * 1.1 + 4 || (k.why === me.why && k.whom === me.whom && k.x === me.x3)) return false;
+    if (!k || k.v < (me.val ?? 0) * 1.1 + 4 || (k.why === me.why && k.whom === me.whom && k.x === me.x3) || sameGoal(k.goal, me.goal)) return false;
     this.set(me, k);
     return true;
   }
@@ -1860,6 +1871,11 @@ export class World {
     if (s.trace) return this.trace2(me, s);
     if (s.ford) return me.at?.[0] === 'c' && me.mem.deep ? this.fords(me) : false;
     if (STREAM && !s.xz && !s.flee && !s.on && this.halted(me, s)) return this.brink(me, s, s.to);
+    if (me.grip) {
+      if (!me.grip.up) this.ungrip(me);
+      else me.tow = null;
+    }
+    if (s.xz && s.r) return this.comes(me, s);
     if (s.xz) {
       if (s.on) return true;
       s.on = 1;
@@ -2003,6 +2019,7 @@ export class World {
       me.doing ||
       (me.key === '놀이' && me.plan.length) ||
       me.bear ||
+      me.grip ||
       me.carried
     )
       return;
@@ -2038,12 +2055,12 @@ export class World {
       (me.age > 65 ? 1.5 : me.age < 10 ? 1.9 : 2.2) *
       (me.why === '비' ? 1.6 : 1) *
       (me.plan[0]?.run ? (me.plan[0].flee ? 1.6 : 1.9) : 1) *
-      (this.backs(me) > 9 ? 0.55 : 1) *
+      /* 업으면 느리고, 함께 들면 덜 느리다. 잠정 */ (this.backs(me) > 9 ? 0.55 + 0.15 * this.p.filter((q) => q && q !== me && me.bear && q.bear === me.bear).length : 1) *
       (me.down ? 0.4 : 1) *
       (1 - 0.35 * Math.min(1, Math.max(me.wound?.왼다리 ?? 0, me.wound?.오른다리 ?? 0))) *
       (me.g.피로 > 88 ? 0.75 : 1) *
       (M.kg(me.hand) > 9 ? 0.85 : 1) *
-      (me.tote ? 0.5 : 1);
+      /* 여럿이 든 것을 끌고 갈 때. 잠정 */ (me.grip ? 0.5 : 1);
     while (v > 0 && me.path.length) {
       const p = me.path[0],
         dx = p[0] - me.x,
@@ -2071,17 +2088,18 @@ export class World {
       if (me.swim || !me.path) return;
     }
     if (WATER && !me.via && !(STREAM && this.deepAt(me.x, me.z) > 0.05)) this.slip(me);
-    if (me.tote) this.towing(me);
-    if (me.bear) {
+    if (me.bear && this.p[me.bear].carried === me.id) {
       const q = this.p[me.bear];
       q.x = me.x;
       q.z = me.z;
       q.at = null;
     }
+    if (me.path.length && (me.grip || me.bear)) this.hauls(me);
     if (!me.path.length) {
       me.path = null;
       me.at = me.dest ?? this.where(me);
       if (me.bear) this.p[me.bear].at = me.at;
+      if (me.grip || me.bear) this.hauls(me);
       this.look(me);
       if (me.plan[0]?.a === '자세' && me.plan[0].on) this.act(me); /* 잠자리나 앉을 데에 닿으면 곧바로 자세를 잡는다 */
     }
@@ -2312,20 +2330,11 @@ export class World {
     }
     return h;
   }
-  // 아직 통째로 하는 순서들(span · bury · bail · ditch · raise). 마음이 여덟 가지로 이어 세우게 되면 없어진다
-  do_order(me, s) {
-    if (s.span) return this.do_span(me, s);
-    if (s.bury) return this.do_bury(me, s);
-    if (WATER && s.bail) return this.do_bail(me, s);
-    if (WATER && s.ditch) return this.do_dig(me, s);
-    return JOIN ? this.do_raise(me, s) : false;
-  }
   // 힘: 무엇으로(with, null 이면 맨손) · 무엇에(on) · 어느 쪽으로(dir) · 얼마나 세게(size). 무엇이 되는지는 닿은 것의 재질이 안다
   do_force(me, s) {
     const x = s.with ?? null,
       act = { x, dir: s.dir, size: s.size, S: M.strong(me) };
     if (x && this.has(P_(me.id), x) < 1) return false; /* 손에 있어야 그것으로 한다 */
-    if (s.on?.xz) return this.delves(me, s, act);
     if (x && isFuel(x) && isFuel(s.on)) return this.chafes(me, s, act);
     return this.toils(me, s, (r, at, h) => (r.J && this.meets(r, h, s.on) ? works(r, act, at) : 0), (0.1 + 0.02 * shape(x).w) * s.size, act);
   }
@@ -2508,51 +2517,6 @@ export class World {
       t = shape(act.x),
       J = gives(mat.takes, t, act, { mat, wet: this.sea?.damp(c) ?? 0.4 }) * labor(t, act);
     return { v: J / DIG / (1.4 - 0.5 * (me.sk[WATER.key] ?? 0)), k: J / labor(ALL, act) };
-  }
-  // 땅에 힘을 준다: on { xz } 칸이 til(그 땅의 눈금)까지 낮아지고, 떨어져 나온 흙은 힘이 옆으로 향한 쪽에 쌓인다
-  delves(me, s, act) {
-    const S = this.sea,
-      [x, z] = s.on.xz,
-      c = S ? cellAt(x, z) : -1;
-    if (c < 0) return false;
-    const at = [x, 0.1, z],
-      g = this.toward(me, [at], around(at, null), '일', s);
-    if (g !== true) return g;
-    const { v, k } = this.loosens(me, act, c),
-      A = GRID.C * GRID.C,
-      left = S.z(c) - s.til,
-      e = Math.abs(s.dir[0]) + Math.abs(s.dir[2]) > 0.1 ? cellAt(x + s.dir[0], z + s.dir[2]) : -1;
-    if (left > 0) {
-      if (me.doing?.s !== s) {
-        me.doing = { s, a: s.a, p: WATER.as[0], at: me.at, spot: at, xyz: at, tool: act.x ?? undefined };
-        me.pose = null;
-        this.emit({ w: me.id, a: s.a, p: WATER.as[0], with: act.x, on: s.on, dir: s.dir, size: s.size, v: Math.round(k * 100) / 100 });
-        s.top = S.z(c);
-        s.v = 0;
-      }
-      s.v += v;
-      const n = Math.min(left, Math.floor((s.v / A) * 100000));
-      s.v -= (n * A) / 100000;
-      if (n) {
-        S.dig(c, -n);
-        if (e >= 0 && e !== c) S.dig(e, n);
-        else S.lost = (S.lost ?? 0) + n;
-      }
-      me.g.피로 = Math.min(100, me.g.피로 + (0.1 + 0.02 * shape(act.x).w) * s.size);
-      const min = (h) => ((h / 100000) * A) / Math.max(1e-9, v);
-      Object.assign(me.doing, { all: min(s.top - s.til), left: min(left - n), n: (me.doing.n ?? 0) + 1 });
-      if (left - n > 0) {
-        if (me.doing.n < 10 || me.doing.left < DAY) return;
-        M.felt(me, WATER.as[0], act, k);
-        return false;
-      }
-    }
-    me.doing = null;
-    if (!(s.top > s.til)) return true;
-    M.felt(me, WATER.as[0], act, k);
-    const kg = ((s.top - s.til) / 100000) * A * X[SOIL].mat.dens;
-    this.emit({ w: me.id, a: '바꿈', p: WATER.as[0], out: SOIL, n: Math.max(1, Math.round(kg / X[SOIL].w)), ok: true });
-    return true;
   }
   // 두 손을 쓰려면 들고 있던 것을 발치에 놓는다. 일하는 자리에서 먼 쪽의 빈 곳
   beside2(me, at) {
@@ -3061,7 +3025,7 @@ for (const m of [
   ...(JOIN ? [Raise] : []),
   ...(WATER ? [Flow] : []),
   ...(STREAM ? [Stream] : []),
-  ...(JOIN ? [Span, Push] : []),
+  ...(JOIN ? [Span, Push, Doing] : []),
 ])
   for (const k in m) {
     if (k in World.prototype && !(m === Span && ['ruins', 'agree'].includes(k))) throw Error(`이름이 겹친다: ${k}`);

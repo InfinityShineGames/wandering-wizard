@@ -16,6 +16,8 @@ const LACK = { 허기: '배고픔', 목마름: '목마름', 피로: '피곤' },
 // 말한 형편이 듣는 사람의 어느 앎이 되나
 const SAID = { 배고픔: ['hun', 66], 목마름: ['dry', 72], 앓음: ['bad', 50], 추움: ['cold', 60] };
 
+// 내 것이 저 사람 손으로 가는 일인가: 내가 건네거나, 저 사람이 집어 간다
+const gift = (me, q, f) => f.x && ((f.a === HAND && f.w === me.id) || (f.a === TAKE && f.w === q));
 // ---- 남이 바라는 일을 내가 할까. 무엇을 바라든 저울은 하나다: 그 사람을 위하는 마음과 내게 돌아오는 것에서, 드는 것과 꺼림을 뺀다. 몫은 잠정
 export function willing(me, q, f, c) {
   const r = rel(me, q),
@@ -23,7 +25,7 @@ export function willing(me, q, f, c) {
     g = me.g,
     warm = (r.like / 100) * 9 + T.인정 * 8 + T.믿음 * 1.5 - r.sore * 0.2 - (c.t - r.no < 14400 ? 7 * (0.5 + T.성미) : 0) - 4.5,
     toil = g.피로 * 0.05 + (c.busy ? 6 : 0) + (me.sick > 40 ? 20 : 0);
-  if (f.x && (f.a === TAKE || f.a === HAND)) {
+  if (gift(me, q, f)) {
     // 내 것이 줄어드는 일. 얼마나 아쉬운지는 지금 가진 것과 쓸 데에서, 반가움은 받을 것과 그 사람의 형편에서 나온다
     const mine = (s) => s === me.home || spot(me, s)?.own === me.home,
       have = f.from && (f.from !== me.home || f.w === q) ? bel(me, f.from, f.x) : held(me, f.x) + (me.at === me.home ? bel(me, me.home, f.x) : 0),
@@ -59,7 +61,7 @@ function bidden(me, q, f, c, say) {
   const y = willing(me, q, f, c),
     t = c.t;
   if (!y.yes) return say(y.none ? { ...nay(me.id, f), none: 1 } : nay(me.id, f));
-  if (f.x && (f.a === TAKE || f.a === HAND)) {
+  if (gift(me, q, f)) {
     const g = { ...f, n: y.n };
     (me.mem.let ??= {})[q] = { x: f.x, t }; // 가져가도 된다고 했다. 나중에 없어진 것을 보아도 까닭을 안다
     if (f.a === TAKE) {
@@ -69,6 +71,10 @@ function bidden(me, q, f, c, say) {
     return say(aye(me.id, g), { act: { give: { ...g, of: f.n } } });
   }
   if (f.a === '말') me.mem.say.push({ to: f.to, c: f.c, src: q, via: q, t });
+  else if (f.a === TAKE) {
+    /* 저기 있는 것을 함께 들어 달라 */ (me.mem.bid = (me.mem.bid ?? []).filter((b) => b.w !== q).slice(-3)).push({ w: q, f, t });
+    me.think = 1;
+  }
   else if (f.a === '엶') {
     me.mem.say = me.mem.say.filter((s) => !(core(s.c)?.a === '엶' && s.to === q));
     if (me.mem.pact && me.mem.pact.day <= f.day) return say(aye(me.id, { ...f, day: me.mem.pact.day }));
@@ -353,6 +359,10 @@ export function hear(me, e, c) {
     if (f.know) return fill(me, q, f.know, c, say);
     if (k.not) {
       if (mine) me.wait.done = false;
+      if (me.mem.bade?.to === q && me.mem.bade.x === f.x) {
+        (me.mem.nogo ??= {})[q] = t;
+        delete me.mem.bade;
+      }
       if (f.a === '엶') me.mem.pact = null;
       return null;
     }
@@ -619,6 +629,7 @@ export const spoke = (me, q, k) => {
   const L = (me.told[q] ??= []);
   L.push(sig(k.c));
   while (L.length > 9) L.shift();
+  if (k.c.want?.a === TAKE && k.c.want.w === q && k.re === undefined) me.mem.bade = { x: f.x, to: q, t: me.spokeAt }; // 함께 들어 달라고 했다. 올 때까지 기다린다
   if (f.lore) (me.mem.told ??= {})[q + f.lore[0]] = +f.lore[1];
   if (f.ill && me.mem.tried[f.x]) (me.mem.tried[f.x].to ??= {})[q] = 1;
   if (k.ev) {

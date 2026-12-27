@@ -1,8 +1,7 @@
 // 물이 어디로 가고 어디로 보낼 수 있나. 「낮은 데로 간다, 파면 낮아진다」만 안다. 집 이름도 도랑이라는 말도 없다
 // 막을 것을 겪은 사람은 물이 들어오는 쪽을 가로질러, 더 낮은 데에 닿을 때까지 이어지는 낮은 길을 찾는다
-import { grab, loose } from './limbs.js';
-import { WATER, HOMES, JOIN } from './land.js';
-import { digger } from './span.js';
+import { WATER, HOMES } from './land.js';
+import { order, spent } from './order.js';
 import { ripe, caring } from './needs.js';
 import { dwell } from './known.js';
 import { cellAt, midAt, SIDE, GRID, roomOf } from './wet.js';
@@ -226,8 +225,7 @@ const go = (to, o) => ({ a: '이동', to, ...o });
 // 겪은 물에서 하고 싶은 일로. 제 기억에 있는 것만 받는다
 export function draining(me, c, add, H) {
   const home = me.home,
-    F = me.mem.flood,
-    tool = digger(me, home);
+    F = me.mem.flood;
   if (!F || me.age < 9) return;
   const N = F[home],
     T = me.t,
@@ -236,7 +234,7 @@ export function draining(me, c, add, H) {
   // 지금 방바닥에 물이 있다: 젖으면 못 쓰게 되는 것을 올리고, 퍼낸다
   if (now && me.g.피로 < 92) {
     for (const x of N.low ?? []) {
-      const n = Math.min(3, Math.floor(H.strong(me) / H.w(x)), N.lows?.[x] ?? 1);
+      const n = Math.min(3, Math.floor((H.strong(me) - H.kg(me.hand)) / H.w(x)), N.lows?.[x] ?? 1);
       if (n >= 1)
         add(
           '불편',
@@ -245,12 +243,8 @@ export function draining(me, c, add, H) {
           { x, key: 'lift' },
         );
     }
-    add(
-      '불편',
-      (10 + Math.min(14, N.d * 500)) * dil - H.cost(me, me.at === home ? 0 : c.dist(home), c),
-      [...(me.at === home ? [] : [go(home)]), { a: '손쓰기', by: WATER.by, p: WATER.as[1], b: { ref: home }, bail: 1 }],
-      { key: 'bail' },
-    );
+    const r = order(me, { dry: home }, c, H);
+    if (r && !r.no) add('불편', (10 + Math.min(14, N.d * 500)) * dil - H.cost(me, spent(me, r, c), c), r.s, { goal: { dry: home } });
   }
   const able = ripe(me, 13);
   if (able <= 0 || c.late || c.rain || me.g.피로 > 74) return;
@@ -267,29 +261,12 @@ export function draining(me, c, add, H) {
     const mine = ref === home ? 1 : 0.7 * Math.max(0, ...dwell(me, ref).map((q) => caring(me, q, c.t)));
     if (mine < 0.3 || !N2?.side) continue;
     /* 이웃집에 든 물도 그 사람이 마음에 걸리는 만큼 걸린다 */ const ck = k + '.' + sideOf(ref, N2.side),
-      f = me.mem.ct?.[ck];
-    if (I.n < (f ? 0.4 : 0.9)) continue;
-    const eager = Math.min(6, I.n) * 3.4 * dil * able * mine + Math.min(14, (N2.d ?? 0) * 60) + (f && !f.whole ? 9 : 0),
-      S = me.mem.sorry?.[ck];
-    let more = null;
-    if (f?.whole) {
-      if (S && !f.avoid.includes(S.to)) more = { around: S.to };
-      else if (me.mem.over?.[ck] > f.done && depthOf(me) > f.deep + 0.02) more = { deeper: 1 };
-      else continue;
-    } else if (f?.none) continue;
-    const at = f?.at ?? N2.out;
-    const step = { a: '손쓰기', by: JOIN.dig, p: WATER.as[0], b: { ref }, ditch: ck, ...more };
-    add(
-      '불편',
-      eager + (S && more?.around ? 9 * T.인정 + 5 : 0) - H.cost(me, c.dist(ref) + 24, c),
-      [
-        ...(H.held(me, tool) < 1 && H.bel(me, me.home, tool) >= 1 ? [...(me.at === me.home ? [] : [go(me.home)]), grab(tool, 1, me.home)] : []),
-        go(ref, { xz: at }),
-        step,
-        { ...step, b: { ref } },
-        { ...step, b: { ref } },
-      ],
-      { key: WATER.key },
-    );
+      d = me.mem.cut?.[ck],
+      f = me.mem.ct?.[ck],
+      begun = f && !f.whole;
+    if (!d || d.none || I.n < (f ? 0.4 : 0.9)) continue;
+    const eager = Math.min(6, I.n) * 3.4 * dil * able * mine + Math.min(14, (N2.d ?? 0) * 60) + (begun ? 9 : 0) + (d.turn ? 9 * T.인정 + 5 : 0),
+      r = order(me, { cut: ck }, c, H);
+    if (r && !r.no) add('불편', eager - H.cost(me, spent(me, r, c), c), r.s, { key: WATER.key, x: r.x, goal: { cut: ck } });
   }
 }

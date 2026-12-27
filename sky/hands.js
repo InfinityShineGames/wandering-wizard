@@ -63,7 +63,8 @@ export const Hands = {
   // ---- 잇기. 사람도 줄도 물건도 이 하나다. 무엇인지에 따라 다른 것은 어디 있고(near) 얼마나 무겁고(w) 몇이 있고(n) 이어지면 무엇이 따라오는지(take)뿐이다
   do_join(me, s) {
     if (s.b || s.hot) return this.coils(me, s); /* 놓인 일감에 두르거나 뜨거운 것을 댄다 */
-    if (s.pair) return this.tote(me, s); /* 둘이 맞드는 것은 아직 shell.js 가 한다 */
+    const T0 = this.ties(me, s); /* 조각과 여럿이 드는 것 */
+    if (T0 !== null) return T0;
     const H = HOW[s.how],
       T = H && this.aim3(me, s, H);
     if (!T) return false;
@@ -286,6 +287,8 @@ export const Hands = {
   },
   // ---- 끊기. 손에서 놓는다. 어디에서 놓느냐가 놓기 · 건네기 · 먹이기 · 떨어뜨리기를 가른다
   do_part(me, s) {
+    const T0 = this.frees2(me, s); /* 조각 · 땅 · 함께 쥔 것 */
+    if (T0 !== null) return T0;
     if (isBody(s.x)) return this.unhand(me, s);
     if (this.roped(s.x)) return this.unrope(me, s);
     const x = s.x,
@@ -568,7 +571,7 @@ export const Hands = {
   // ---- 자세. 관절을 바꾸고, 그 자세를 받칠 데로 몇 걸음 옮긴다
   do_pose(me, s) {
     if (s.at && me.at !== s.at) return false;
-    if (s.x) return this.tilts(me, s);
+    if (s.x) return holdsOf(s.x) ? this.leans(me, s) : this.tilts(me, s); /* 담는 것이면 뜨거나 쏟고, 아니면 쥔 것이 흘러내린다 */
     const r = this.berth(me, s);
     if (r !== true) return r;
     const lie = s.pose === '눕기',
@@ -761,6 +764,7 @@ export const Hands = {
   // ---- 힘. 손에 쥔 것이나 맨손으로 사람을, 또는 쥔 줄을
   do_push(me, s) {
     if (isBody(s.on)) return this.jostle(me, s);
+    if (s.on?.xz || s.on?.wet || s.on?.q) return this.thrusts(me, s); /* 땅 · 고인 물 · 세운 조각 */
     return this.roped(s.on) ? this.pulls(me, s) : this.do_force(me, s);
   },
   // 사람에게. 다치는 정도는 준 세기와 닿은 것의 무게와 날에서만 나온다
