@@ -6,13 +6,17 @@
 // m.spot { 얼굴: [점, 때] } 마지막으로 본 데 · m.lost { 얼굴: 때 } 가 봤더니 없더라 · m.homes { 집: { p, r, from, to 처음 표의 몇째부터 몇째까지 } }
 // m.ev [{ id, f 사실, t, src 누구에게 들었나, hop, sal 얼마나 남나, d 누구의 무엇이 얼마나, told { 얼굴: 1 }, by [함께 본 얼굴] }]
 // m.tags [{ like, marks }] 내 것에 난 자국. 어디서 보아도 알아본다
-// m.laid [{ like, p, w 누가 거기 두었나, t }] · m.may [{ x, w 누가 써도 된다고 했나, n, t }] · m.liar { 얼굴: 얼마나 못 믿나 }
+// m.laid [{ like, p, w 누가 거기 두었나, own 누구 것인가, marks, t }] · m.carry { 'me' 나 얼굴: { 무엇: { own, marks, t } } } 쥐고 있는 그것이 누구 것인가
+// 누가 두었나와 누구 것인가는 다르다. 집을 때 알던 임자가 손을 거쳐 놓은 데까지 따라가고, 준 사람이 주었을 때만 바뀐다
+// · m.may [{ x, w 누가 써도 된다고 했나, n, t }] · m.liar { 얼굴: 얼마나 못 믿나 }
 import { swap, core, loudFor, PERSON } from '../0-kernel/say.js';
 import { gap } from './memory.js';
 // 이름을 모르는 사람이 거기 있던 사람인지 맞춰 보는 거리(m) · 기억하는 일의 수 · 같은 일로 보는 때의 어긋남(초). 잠정
 const THERE = 2.5,
   KEEP = 70,
   ONCE = 240,
+  /* 답이 없던 사람에게 다시 물을 마음이 반으로 돌아오는 동안(초). 옛 엔진(mind.lostFor)이 다시 묻기까지의 300분 */ HUSH = 18000,
+  /* 자던 사람이 깼을 만하다고 여기기까지(초). 잠정 */ NAP = 14400,
   DAY = 86400,
   cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 const flat = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2]));
@@ -24,7 +28,7 @@ export const make = (C) => {
     flat,
     worthOf,
     born: (m, o) => {
-      Object.assign(m, { nm: o.nm ?? null, age: o.age ?? 30, home: o.home ?? null, who: o.who ?? {}, rel: o.rel ?? {}, voices: o.voices ?? {}, homes: o.homes ?? {}, kit: o.kit ?? {}, spot: {}, lost: {}, ev: [], used: {}, laid: [], may: [], liar: {}, tags: [], relT: m.t });
+      Object.assign(m, { nm: o.nm ?? null, age: o.age ?? 30, home: o.home ?? null, who: o.who ?? {}, rel: o.rel ?? {}, voices: o.voices ?? {}, homes: o.homes ?? {}, kit: o.kit ?? {}, spot: {}, lost: {}, ev: [], used: {}, laid: [], may: [], liar: {}, tags: [], carry: {}, relT: m.t });
       const H = m.homes[m.home];
       /* 제 것과 제집 것에 난 자국은 손에 익었다 */ for (const o of C.first) if (o.marks && (m.kit[o.i] === 'me' || (H && m.kit[o.i] === undefined && o.i >= H.from && o.i <= H.to))) O.tag(m, { like: o.kind, marks: o.marks });
     },
@@ -289,8 +293,8 @@ export const make = (C) => {
     // { w 얼굴이나 'me' } · { h 집 } · 모르면 null
     owner: (m, s) => {
       if (O.marked(m, s)) return { w: 'me', ...(m.home !== null ? { h: m.home } : {}) };
-      const L = m.laid.filter((o) => o.like === s.like && gap(o.p, s.p) < 0.4).at(-1);
-      if (L) return L.w === 'me' ? { w: 'me', ...(m.home !== null ? { h: m.home } : {}) } : { w: L.w, ...(m.who[L.w]?.home !== undefined ? { h: m.who[L.w].home } : {}) };
+      const L = O.laid(m, s);
+      if (L) return L.own;
       if (s.i !== undefined) {
         if (m.kit[s.i] !== undefined) return { w: m.kit[s.i] };
         for (const h in m.homes) if (s.i >= m.homes[h].from && s.i <= m.homes[h].to) return { h: +h };
@@ -299,8 +303,63 @@ export const make = (C) => {
       return null;
     },
     ours: (m, o) => !o || o.w === 'me' || (o.h !== undefined && o.h === m.home),
+    // 그 사람 것이라고 하면 이렇게 적는다. 그 사람이 사는 집의 것이기도 하다
+    of: (m, f) => ((h) => ({ w: f, ...(h === null || h === undefined ? {} : { h }) }))(f === 'me' ? m.home : m.who[f]?.home),
+    // 그 사람(집)의 것인가
+    his: (m, o, f) => (f === 'me' ? O.ours(m, o) : !o || o.w === f || (o.h !== undefined && o.h === m.who[f]?.home)),
+    // 거기 놓이는 것을 본 기억. 자국이 다르면 다른 것이다
+    laid: (m, s) => m.laid.filter((o) => o.like === s.like && gap(o.p, s.p) < 0.4 && JSON.stringify(o.marks ?? 0) === JSON.stringify(s.marks ?? 0)).at(-1),
+    // 거기서 집었다. 임자가 따라간다. 임자 없던 것은 집은 사람의 것이다
+    lifts: (m, f, like, p) => {
+      const marks = O.marks(m, like, p),
+        i = C.first.findIndex((o) => o.kind === like && o.p && gap(o.p, p) < 0.4),
+        s = { like, p, ...(marks ? { marks } : {}), ...(i < 0 ? {} : { i }) },
+        own = O.owner(m, s),
+        L = O.laid(m, s);
+      m.laid = m.laid.filter((o) => o !== L);
+      O.holds(m, f, like, own ?? O.of(m, f), marks);
+      return own;
+    },
+    holds: (m, f, like, own, marks) => ((m.carry[f] ??= {})[like] = { own, ...(marks ? { marks } : {}), t: m.t }),
+    // 내려놓았다. 쥐고 있던 것의 임자가 그대로 남는다. 자국 없는 것이 똑같은 것 무더기에 섞이면 거기 것과 가리지 못한다
+    lays: (m, f, like, p) => {
+      const c = m.carry[f]?.[like],
+        has = (L) => !!L?.some((q) => q.like === like && q.n > 0),
+        there = m.more.some((o) => gap(o.p, p) < 0.4 && ((o.like === like && o.n > 0) || has(o.look?.in))) || C.first.some((o) => o.p && m.on[o.i] === 1 && gap(o.p, p) < 0.4 && (o.kind === like || has(m.look[o.i] ? m.look[o.i].in : C.holds.get(o.i))));
+      if (there && !c?.marks) return;
+      const o = { like, p, w: f, own: c?.own ?? O.of(m, f), ...(c?.marks ? { marks: c.marks } : {}), t: m.t },
+        was = O.laid(m, o);
+      m.laid = [...m.laid.filter((q) => q !== was), o];
+    },
+    // 손에서 손으로 갔다. 제 것을 주었으면 받은 사람 것이 된다. 남의 것을 건네거나 빌려주는 것(lent)으로는 안 바뀐다
+    hands: (m, a, b, like, lent) => {
+      const c = m.carry[a]?.[like],
+        keeps = lent || (c && !O.his(m, c.own, a)),
+        own = keeps ? (c?.own ?? O.of(m, a)) : O.of(m, b);
+      O.holds(m, b, like, own, c?.marks);
+      if (a === 'me' && !keeps) O.gives(m, like, c?.marks);
+    },
+    // 내 것이던 것을 아주 주었다. 그 자국은 이제 남의 것의 자국이다
+    gives: (m, like, marks) => {
+      if (marks) m.tags = m.tags.filter((o) => !(o.like === like && JSON.stringify(o.marks) === JSON.stringify(marks)));
+    },
+    // 쓰면 없어지는 것인가. 이런 것은 같은 것으로 갚고, 아닌 것은 빌려도 그 사람 것이다
+    spent: (m, x) => !!m.eats[x] || !!C.kinds[x]?.flows,
+    // ---- 물어도 말이 없더라. 들어줄 만함을 여기서도 읽는다
+    asked: (m, f) => {
+      const r = O.rel(m, f);
+      r.mute = { n: (r.mute?.n ?? 0) + 1, t: m.t };
+    },
+    answered: (m, f) => delete O.rel(m, f).mute,
+    // 물으면 대답해 줄 만한가(0 ~ 1). 답이 없던 사람에게는 방금일수록, 거듭될수록 물을 마음이 준다
+    heeds: (m, f) => {
+      const q = m.rel[f]?.mute;
+      return q ? (m.t - q.t) / (m.t - q.t + HUSH * q.n) : 1;
+    },
+    // 끝내 말이 없었다. 마다한 것만큼 서운하다
+    snubbed: (m, f) => O.here(m, f, 8) && O.awake(m, f) && O.sway(m, { w: f }, [['me', '마음', -6]]),
     // 써도 된다고 들은 것인가
-    may: (m, s, o) => m.may.some((a) => a.x === s.like && a.n > 0 && m.t - a.t < 7200 && (a.w === o.w || (o.h !== undefined && m.who[a.w]?.home === o.h))),
+    may: (m, s, o) => m.may.some((a) => a.x === s.like && a.n > 0 && m.t - a.t < 7200 && O.his(m, o, a.w)) || /* 빌려다 둔 것은 돌려줄 때까지 쓴다 */ (O.laid(m, s)?.w === 'me' && !!m.goods?.owe.some((q) => q.x === s.like && O.his(m, o, q.to))),
     // 이만큼까지 써도 된다고 들었다. 내 것이면 끝이 없다
     most: (m, s) => {
       const o = O.owner(m, s);
@@ -325,8 +384,9 @@ export const make = (C) => {
       const L = F.filter((f) => O.here(m, f, 12));
       if (L.length) return L.some((f) => O.awake(m, f)) ? 1 : 0.1;
       const h = (m.t % DAY) / 3600,
-        n = h > 12 ? h : h + 24;
-      return cl((23 - n) / 2.5, 0, 1) || cl((n - 28.4) / 1.2, 0, 1);
+        n = h > 12 ? h : h + 24,
+        /* 자는 것을 보았으면 얼마 동안은 아직 자는 줄 안다 */ rested = (f) => ((q) => (q?.shut ? (m.t - q.t) / (m.t - q.t + NAP) : 1))(m.folk[f]);
+      return (cl((23 - n) / 2.5, 0, 1) || cl((n - 28.4) / 1.2, 0, 1)) * F.reduce((v, f) => Math.max(v, rested(f)), 0);
     },
   };
   return O;

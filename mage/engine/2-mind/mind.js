@@ -43,6 +43,7 @@ export const make = (known) => {
         m.woke = 0;
         return { look: 0, think: 0 };
       }
+      if (slept) m.rose = m.t;
       let think = 0,
         lips = 0;
       const by = [];

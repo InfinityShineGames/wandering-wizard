@@ -1,5 +1,6 @@
 // 누구 것인가를 두고 벌어지는 일: 없어진 것을 알아채고, 식구에게 묻고, 의심하고, 따지고, 인정하거나 아니라고 한다
 // 주인은 세계에 없다. 누가 거기 두는 것을 보았나, 누구 집에 있던 것인가 하는 제 기억뿐이라 틀릴 수 있다
+import { BOTHER } from '../tools.js';
 import { ask, feels, secs } from '../../0-kernel/say.js';
 const DAY = 86400,
   /* 제집 둘레(m) · 이 동안 집 둘레에서 본 사람을 의심한다(초). 옛 엔진(mind.suspect)의 1200분 */ ROUND = 8,
@@ -64,7 +65,7 @@ export const make = (C, M, W, X) => {
       const s = o.i === undefined ? o : { like: C.first[o.i].kind, marks: C.first[o.i].marks, p: C.first[o.i].p };
       if (!s.marks) continue;
       if (!P.marked(m, s)) {
-        /* 내 것에 새로 난 자국을 외운다 */ if (P.owner(m, { ...s, i: o.i })?.w === 'me' || (s.p && inside(m, s.p))) P.tag(m, s);
+        /* 내 것에 새로 난 자국을 외운다 */ if (((w) => w && P.ours(m, w))(P.owner(m, { ...s, i: o.i }))) P.tag(m, s);
         continue;
       }
       const h = Object.keys(m.homes).find((h) => +h !== m.home && P.flat(m.homes[h].p, s.p) < m.homes[h].r);
@@ -85,21 +86,19 @@ export const make = (C, M, W, X) => {
         D.guilt *= 1 - 0.07 * k;
         D.did = D.did.filter((d) => m.t - d.t < 12 * DAY);
         D.seen = D.seen.filter((d) => m.t - d.t < DAY);
-        m.laid = m.laid.filter((o) => m.t - o.t < 3 * DAY).slice(-60);
+        /* 남의 것을 내가 갖다 둔 것은 오래 지나도 남의 것이다 */ const odd = (o) => !P.ours(m, o.own);
+        m.laid = [...m.laid.filter(odd).slice(-60), ...m.laid.filter((o) => !odd(o) && m.t - o.t < 3 * DAY).slice(-60)];
       }
       let think = 0;
-      const put = (like, p, w) => {
-          m.laid = m.laid.filter((o) => !(o.like === like && P.flat(o.p, p) < 0.4));
-          m.laid.push({ like, p, w, t: m.t });
-        },
-        lift = (like, p) => (m.laid = m.laid.filter((o) => !(o.like === like && P.flat(o.p, p) < 0.4)));
       // 눈앞에서 놓이고 들린 것
       for (const f of m.saw) {
-        if (f.x === '?' || !f.p) continue;
-        if (f.how === 'drop' && typeof f.w === 'number') put(f.x, f.p, f.w);
+        if (f.x === '?') continue;
+        /* 남끼리 건넨 것. 나에게 온 것은 give 가 적는다 */ if (f.how === 'lay' && !f.touch && !f.offer && typeof f.w === 'number' && typeof f.to === 'number') P.hands(m, f.w, f.to, f.x);
+        if (!f.p) continue;
+        if (f.how === 'drop' && typeof f.w === 'number') P.lays(m, f.w, f.x, f.p);
         if (f.how !== 'grip') continue;
         D.seen.push({ x: f.x, p: f.p, w: f.w, t: m.t });
-        lift(f.x, f.p);
+        if (typeof f.w === 'number') P.lifts(m, f.w, f.x, f.p);
         /* 우리 것을 가져가는 것을 보면 그 자리에서 따지거나, 벼르다가 따진다. 옛 엔진(world.witness)의 식에서 던지던 것을 가운데 값으로 */ if (f.took && f.own === 'h' + m.home && typeof f.w === 'number' && !P.kin(m, f.w) && m.age > 8) {
           if (m.nature.성미 + 0.27 - 0.3 * m.nature.겁 > 0.3) X.reply(m, f.w, feels(-1, f), 15);
           else m.talk.say.push({ to: f.w, c: feels(-1, f), t: m.t });
@@ -109,22 +108,28 @@ export const make = (C, M, W, X) => {
       // 제 손이 한 것. 허락 없이 가져온 것은 마음에 걸린다
       for (const d of v.did) {
         const g = d.act,
-          p = g.what?.p;
-        if (g.how === 'lay' && g.to?.p && d.left.length) for (const o of d.left) put(o.like, d.at && P.flat(g.to.p, d.at) < 2 ? g.to.p : d.at, 'me');
-        if (g.how === 'drop') for (const o of d.left) put(o.like, d.at, 'me');
+          p = g.what?.p,
+          to = g.to?.p ?? g.to?.in?.p;
+        if (g.how === 'lay' && to) for (const o of d.left) P.lays(m, 'me', o.like, d.at && P.flat(to, d.at) < 2 ? to : d.at);
+        if (g.how === 'lay' && g.to?.hand) for (const o of d.left) P.hands(m, 'me', g.to.hand.face, o.like, m.aims.find((a) => a.id === d.tag)?.aim.asked && !P.spent(m, o.like));
+        if (g.how === 'drop') for (const o of d.left) P.lays(m, 'me', o.like, d.at);
         const n = g.how === 'grip' && p ? d.got.reduce((s, o) => s + o.n, 0) : g.do === 'gulp' && p ? (d.n ?? 0) : 0;
         /* 남이 건넨 것은 가져온 것이 아니다 */ if (!(n > 0) || (m.goods.got?.x === g.what.like && m.t - m.goods.got.t < 5)) continue;
-        const s = { like: g.what.like, p, marks: P.marks(m, g.what.like, p) },
-          o = P.owner(m, s);
-        lift(s.like, p);
+        const s = { like: g.what.like, p },
+          o = P.lifts(m, 'me', s.like, p);
         if (P.ours(m, o)) {
           D.took[s.like] = { n: (m.t - (D.took[s.like]?.t ?? -1e9) < 36000 ? D.took[s.like].n : 0) + n, t: m.t };
           continue;
         }
-        if (m.goods.owe.some((q) => q.x === s.like && q.t === m.t)) continue;
+        if (m.goods.owe.some((q) => q.x === s.like && q.t === m.t)) {
+          /* 허락받고 가져왔다. 먹어 없앨 것은 내 것이 되고 빚이 남는다 */ if (P.spent(m, s.like)) P.holds(m, 'me', s.like, P.of(m, 'me'));
+          continue;
+        }
         D.did.push({ x: s.like, n: Math.round(n * 100) / 100, p, own: o.h !== undefined ? 'h' + o.h : o.w, t: m.t });
         D.guilt = Math.min(2, D.guilt + (m.nature.정직 ?? 0.5));
       }
+      /* 손을 떠난 것은 잊는다 */ for (const x in m.carry.me ?? {}) if (![...m.self.hands, ...(m.self.back ?? []), ...(m.self.worn ?? [])].some((o) => o.like === x)) delete m.carry.me[x];
+      for (const f in m.carry) for (const x in m.carry[f]) if (f !== 'me' && m.t - m.carry[f][x].t > DAY) delete m.carry[f][x];
       for (const { by, me, c } of m.heard) {
         if (by === null) continue;
         const f = c.want?.know ?? (c.feel < 0 ? c.of : c);
@@ -217,15 +222,16 @@ export const make = (C, M, W, X) => {
     lips: (m, x) => {
       for (const a of m.aims) {
         if (a.part !== 'own') continue;
-        const w = a.aim.left.find((f) => P.here(m, f, 6) && P.awake(m, f) && !(m.t - (a.aim.told?.[f] ?? -1e9) < 600));
+        const w = a.aim.left.find((f) => P.here(m, f, 6) && P.awake(m, f));
         if (w === undefined) continue;
         x.say(
           '찾기',
-          24,
+          24 * P.heeds(m, w) - BOTHER,
           () => {
             const say = P.call(m, w, ask({ do: 'join', how: 'grip', w: '?', x: a.aim.x, n: a.aim.n, p: a.aim.p.map((n) => Math.round(n * 10) / 10) }));
             m.talk.until = m.t + secs(say.c);
-            return { say, aim: { ...a.aim, told: { ...(a.aim.told ?? {}), [w]: m.t } }, mind: m.t + 610 };
+            P.asked(m, w);
+            return { say, aim: a.aim, mind: m.t + 1800 };
           },
           a.key,
         );
