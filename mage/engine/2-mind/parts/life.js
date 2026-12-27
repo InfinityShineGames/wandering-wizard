@@ -12,7 +12,9 @@ const PACE = 81 /* 걷는 빠르기(m/분) */,
   /* 집었다 놓고 삼키는 데 드는 분. 잠정 */ HAND = 0.4,
   /* 이만큼은 닮아야 그것으로 친다. 잠정 */ SURE = 0.6,
   NEAR = 4,
-  /* 이 안이면 대어 있는 것으로 본다(m). 잠정 */ TOUCH = 0.45;
+  /* 이 안이면 대어 있는 것으로 본다(m) · 이 안이면 덮은 것으로 본다 · 걷은 것을 이만큼 옆에 놓는다. 잠정 */ TOUCH = 0.45,
+  COVER = 0.2,
+  ASIDE = 0.7;
 export const make = (C, M, W, X) => {
   const A = C.lore;
   if (!A) return {};
@@ -22,7 +24,7 @@ export const make = (C, M, W, X) => {
         const o = s.i !== undefined ? m.look[s.i] : m.more.find((q) => q.id === s.id)?.look,
           l = s.in ? o?.in?.find((c) => c.like === s.like) : o,
           k = A.kin({ like: s.like, n: s.n, look: l });
-        return { ...s, look: l, kin: k.sure >= SURE ? k.i : -1 };
+        return { ...s, look: l, kin: k.sure >= SURE ? k.i : -1, from: s.id === undefined ? m.born : (m.more.find((q) => q.id === s.id)?.from ?? m.t) };
       })),
     base = (m) => (m.bed !== null && m.bed !== undefined ? C.first[m.bed].p : (m.places[0]?.p ?? m.self.p)),
     /* 앞날을 얼마나 무겁게 보나(분). 성미가 급하면 가볍게 본다 */ ahead = (m) => DAY * (2 - 1.6 * m.nature.성미),
@@ -66,6 +68,21 @@ export const make = (C, M, W, X) => {
         return { s, a: -e[g], /* 하나 삼키는 데 드는 분 */ min: (e.sec ?? 0) / 60, K: u * (2 * walk(b, s.p) + HAND), all: s.shore ? Infinity : -e[g] * s.n };
       });
   };
+  // 그것을 덮은 것. 덮어 두면 오래가더라는 것으로 안다 { s 덮은 것, keep 덮은 뒤로 사는 분 }
+  const under = (m, f) => {
+    for (const s of things(m)) {
+      if (s === f || s.in || gap(s.p, f.p) > COVER) continue;
+      const r = A.lines(f.kin).find((q) => q.b === s.kin && q.back);
+      if (r) return { s, keep: r.back.at / 60 };
+    }
+    return null;
+  };
+  // 이대로 두면 몇 분 뒤에 없어지거나 꺼지나
+  const lasts = (m, f) => {
+    const u = under(m, f);
+    if (u) return Math.max(0, u.keep - (m.t - u.s.from) / 60);
+    return Math.max(0, A.ends(f.kin) - (m.t - f.t) / 60);
+  };
   // 이런 것이 되게 하는 가장 싼 길: 무엇을 무엇 곁에 대면 되더라. { r 그 줄, a 댈 것, b 거기 있는 것, min 손 가는 분, wait 되기까지의 분, held 벌써 손에 있나, laid 벌써 대어 있나 }
   const makes = (m, j) => {
     const T = things(m),
@@ -74,19 +91,30 @@ export const make = (C, M, W, X) => {
     for (const r of A.made(j)) {
       if (r.b === undefined || r.put.gap > 0.5 || !A.grips(r.a)) continue;
       const near = r.put.gap ?? 0;
-      for (const b of T.filter((s) => s.kin === r.b)) {
-        const h = m.self.hands.findIndex((q) => A.kin({ like: q.like, look: q }).i === r.a),
+      for (const b of T.filter((s) => s.kin === r.b && lasts(m, s) > 0)) {
+        const lid = under(m, b)?.s,
+          h = m.self.hands.findIndex((q) => A.kin({ like: q.like, look: q }).i === r.a),
           on = T.find((s) => s.kin === r.a && s !== b && gap(s.p, b.p) < TOUCH + near),
           a = on ?? (h >= 0 ? { p } : T.filter((s) => s.kin === r.a && s.n >= 0.95 && !X.sour(m, 'grip', s.p, s.like)).sort((c, d) => walk(p, c.p) + walk(c.p, b.p) - walk(p, d.p) - walk(d.p, b.p))[0]);
         if (!a) continue;
-        const min = on ? 0 : walk(p, a.p) + walk(a.p, b.p) + (h >= 0 ? HAND : 2 * HAND);
-        if (!best || min < best.min) best = { r, a, b, min, wait: r.at / 60, held: h, laid: on ? 1 : 0 };
+        const min = on ? 0 : walk(p, a.p) + walk(a.p, b.p) + (h >= 0 ? HAND : 2 * HAND) + (lid ? 2 * HAND : 0);
+        if (!best || min < best.min) best = { r, a, b, min, wait: r.at / 60, held: h, laid: on ? 1 : 0, lid };
       }
     }
     return best;
   };
   // 그 길의 첫 걸음
   const lay = (m, w) => {
+    /* 덮여 있으면 걷고 나서 댄다 */ if (w.lid) {
+      const i = m.self.hands.findIndex((q) => q.like === w.lid.like && !q.lit);
+      if (i >= 0) {
+        const n = Math.max(0.05, gap(m.self.p, w.b.p)),
+          to = [w.b.p[0] + ((m.self.p[0] - w.b.p[0]) / n) * ASIDE, C.y(w.b.p[0], w.b.p[2]) ?? w.b.p[1], w.b.p[2] + ((m.self.p[2] - w.b.p[2]) / n) * ASIDE];
+        return [{ act: { do: 'join', how: 'lay', what: { hand: i }, to: { p: to } } }];
+      }
+      const P = W.reach(m, w.lid.p, w.lid);
+      return P && [...X.free(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what: { p: w.lid.p, like: w.lid.like }, n: w.lid.n } }];
+    }
     if (w.held < 0) {
       const P = W.reach(m, w.a.p, w.a);
       return P && [...X.free(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what: { p: w.a.p, like: w.a.like }, n: 1 } }];
@@ -217,11 +245,36 @@ export const make = (C, M, W, X) => {
         }, { by: o.p.map((e) => Math.round(e * 2)), ...(w && !w.laid ? { make: 1 } : {}) }, o.p);
       }
     }
+    /* 쓰이는 것이 없어지지 않게: 없어지면 다시 얻는 데 드는 만큼 잃는다. 덮어 두거나, 새것으로 이어 준다 */ for (const f of things(m)) {
+      if (!A.lines(f.kin).some((r) => r.back) || !A.by(f.kin).length) continue;
+      const T = lasts(m, f);
+      if (T === Infinity || T <= 0) continue;
+      const H = ahead(m),
+        /* 다시 얻는 길: 같은 것이 있는 다른 데 */ far = things(m).filter((s) => s !== f && s.kin === f.kin && lasts(m, s) > 0).map((s) => 2 * walk(f.p, s.p) + 4 * HAND),
+        V = (usual(m) * Math.min(SEEK, ...far)) / (1 + T / H);
+      let best = null;
+      const put = (min, more, plan) => {
+        const c = (v * min) / more;
+        if (more > T && v * min < V && (!best || c < best.c)) best = { c, min, plan };
+      };
+      if (!under(m, f))
+        for (const r of A.lines(f.kin)) {
+          if (!r.back) continue;
+          const h = m.self.hands.findIndex((q) => A.kin({ like: q.like, n: q.n, look: q }).i === r.b),
+            s = h >= 0 ? null : things(m).filter((q) => q.kin === r.b && !q.in && A.grips(r.b) && !X.sour(m, 'grip', q.p, q.like)).sort((a, c) => walk(p, a.p) - walk(p, c.p))[0];
+          if (h < 0 && !s) continue;
+          const w = { r: { put: { over: 1 } }, a: s, b: f, held: h };
+          put((s ? walk(p, s.p) + walk(s.p, f.p) + HAND : walk(p, f.p)) + HAND, r.back.at / 60, () => lay(m, w));
+        }
+      const j = makes(m, f.kin);
+      if (j && j.b === f && !j.laid) put(j.min, T + j.wait + lasts(m, { ...f, t: m.t }), () => lay(m, j));
+      if (best) x.need('keep', { D: best.min, loss: (t) => (t > T ? V : 0) }, best.plan, { of: f.p.map((e) => Math.round(e * 2)) }, f.p);
+    }
     /* 눕고 앉아 푸는 것 */ for (const pose of ['lie', 'sit']) {
       const e = A.bare(pose, sky(m)),
         L = Object.keys(e).filter((g) => e[g] < 0 && G[g] > 0 && g !== 'cold');
       if (!L.length) continue;
-      const D = Math.max(...L.map((g) => (G[g] / -e[g]) * 60)),
+      const D = pose === 'lie' && A.sleeps(sky(m)) ? A.sleeps(sky(m)) : Math.max(...L.map((g) => (G[g] / -e[g]) * 60)),
         q = L.reduce((s, g) => s + press(G[g]), 0);
       if (q > v * 0.02) x.need(L.sort((a, c) => press(G[c]) - press(G[a]))[0], { D: Math.max(10, D), loss: (t) => L.reduce((s, g) => s + pile(G[g], (A.bare('stand', sky(m))[g] ?? 0) / 60, t), 0) }, () => [...(m.self.pose === pose ? [] : [{ act: { do: 'pose', pose } }]), { act: { do: 'rest' }, for: pose === 'lie' ? 28800 : 600 }], { pose });
     }
