@@ -276,7 +276,8 @@ export function building(me, c, add, calm, H) {
         (k[0] === 'l' ? (c.rain ? 22 : 12) : 0) +
         (me.mem.cut?.[k + '^']?.turn ? 9 * me.t.인정 : 0),
       r = order(me, { k, v: eager }, c, H);
-    /* 모자란 것이 안 보이는데 아직 다 됐다고 여기지 않았다: 가서 본다 */ if (!r && begun && !me.mem.site[k].whole) calm('불편', eager - H.cost(me, c.dist(ref), c), [go(ref)], { key: JOIN.key, goal: { k, v: eager } });
+    /* 모자란 것이 안 보이는데 아직 다 됐다고 여기지 않았다: 가서 본다 */ if (!r && begun && !me.mem.site[k].whole)
+      calm('불편', eager - H.cost(me, c.dist(ref), c), [go(ref)], { key: JOIN.key, goal: { k, v: eager } });
     if (!r || r.no) continue;
     p.lack = { x: r.x, big: X[r.x]?.w > H.strong(me) ? 1 : 0 };
     (k[1] === ':' && (k[0] === 'c' || k[0] === 'l') ? add : calm)(
@@ -1186,11 +1187,10 @@ export const Span = {
       lie: {},
       stool: STEPS().reduce((n, x) => n + this.has(ref, x), 0),
     });
-    for (const x of KITS())
-      if (this.store[ref]?.[x]) {
-        const n = this.spare(ref, x);
-        if (n >= 1) S.loose[x] = n;
-      }
+    for (const x in this.store[ref] ?? {}) {
+      const n = this.spare(ref, x);
+      if (n >= 1) S.loose[x] = n;
+    }
     for (const x in S.loose) for (const l of this.store[ref]?.[x] ?? []) if (l.fall && l.at && l.n >= 1) (S.lie[x] ??= []).push(l.at);
     if (z !== null) this.fathoms(me, k, z, S);
     return S;
@@ -1225,7 +1225,9 @@ export const Span = {
     }
     if (p?.fill) {
       const F = this.fills(me, z, p.fill);
-      /* 마른 데서 던져 넣을 수 있으면 물에 들어가지 않는다. 닿지 않는 만큼만 들어선다 */ const need = F ? F.cells.filter(([c, r]) => this.bedAt(...midAt(c)) < F.y - r).map(([c]) => midAt(c)) : [];
+      /* 마른 데서 던져 넣을 수 있으면 물에 들어가지 않는다. 닿지 않는 만큼만 들어선다 */ const need = F
+        ? F.cells.filter(([c, r]) => this.bedAt(...midAt(c)) < F.y - r).map(([c]) => midAt(c))
+        : [];
       for (let u = 0; u < 6 && this.stands(E[0] + d * u, z, 0.94); u += 0.2) {
         S.shore = [r3(E[0] + d * u), z];
         if (need.some((o) => sq(o[0] - S.shore[0]) + sq(o[1] - z) < 2.9)) break;

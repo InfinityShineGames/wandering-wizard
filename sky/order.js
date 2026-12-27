@@ -92,7 +92,7 @@ function eyes(me, g, c, H) {
       if (site?.loose?.[x] >= 1) see(ref, 0);
       for (const r in me.mem.stock)
         if (
-          !(r === ref && site) &&
+          !(r === ref && site?.loose?.[x] >= 1) &&
           (r[0] !== 'h' || r === me.home) &&
           !barred(me, r) &&
           (me.mem.place[r]?.own ?? me.home) === me.home &&
@@ -108,7 +108,7 @@ function eyes(me, g, c, H) {
         if (E.room() < X[x].w) return E.unload(x);
         const r = E.where(x, ref, site);
         if (!r) return E.make(x);
-        const n = Math.max(1, Math.min(want, Math.floor(E.room() / X[x].w + 1e-6), site && r === ref ? site.loose[x] : H.bel(me, r, x))),
+        const n = Math.max(1, Math.min(want, Math.floor(E.room() / X[x].w + 1e-6), (r === ref ? site?.loose?.[x] : null) ?? H.bel(me, r, x))),
           lie = site && r === ref ? (site.lie?.[x] ?? []).slice(0, n) : [];
         return {
           ...steps(me.at === r ? [] : go(r), ...lie.map((o) => take(x, 1, r, { off: o })), n > lie.length ? take(x, n - lie.length, r) : []),
