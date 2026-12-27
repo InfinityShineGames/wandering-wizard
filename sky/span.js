@@ -89,6 +89,8 @@ const gist = (p) => {
   }
   return o;
 };
+// 물을 건너는 줄도 가장자리도 아닌, 세워서 위를 막는 것
+export const LID = { over: 1, tilt: 0, dir: [0, 1] };
 export const isSpan = (k) => k?.[1] === ':' && (k[0] === 'c' || k[0] === 'l' || k[0] === 'u');
 export const ends = (z) => {
   const m = D.mid(z),
@@ -265,7 +267,7 @@ export function building(me, c, add, calm, H) {
     /* 조각 하나면 되는 일은 한 번 겪고도 하고, 여럿이 드는 일은 거듭 겪어야 나선다 */ if (
       !I ||
       p.none ||
-      (begun || k[0] === 'l' ? 0.5 : p.parts?.length === 1 ? 0.8 : 1.5) > I.n
+      (begun || me.mem.camp === k ? 0.5 : p.parts?.length === 1 ? 0.8 : 1.5) > I.n
     )
       continue;
     if (later(me, c, k) || barred(me, ref)) continue;
@@ -273,14 +275,14 @@ export function building(me, c, add, calm, H) {
         Math.min(6, I.n) * 3.4 * able * (0.55 + 0.75 * me.t.부지런) +
         (me.sk[JOIN.key] ?? 0) * 4 +
         (begun ? 8 : 0) +
-        (k[0] === 'l' ? (c.rain ? 22 : 12) : 0) +
+        (me.mem.camp === k ? (c.rain ? 22 : 12) : 0) +
         (me.mem.cut?.[k + '^']?.turn ? 9 * me.t.인정 : 0),
       r = order(me, { k, v: eager }, c, H);
     /* 모자란 것이 안 보이는데 아직 다 됐다고 여기지 않았다: 가서 본다 */ if (!r && begun && !me.mem.site[k].whole)
       calm('불편', eager - H.cost(me, c.dist(ref), c), [go(ref)], { key: JOIN.key, goal: { k, v: eager } });
     if (!r || r.no) continue;
     p.lack = { x: r.x, big: X[r.x]?.w > H.strong(me) ? 1 : 0 };
-    (k[1] === ':' && (k[0] === 'c' || k[0] === 'l') ? add : calm)(
+    (me.mem.camp === k || p.role?.z !== undefined ? add : calm)(
       '불편',
       r.v ?? (eager + 4) * longing(me, effort(me, k, c, H)) - H.cost(me, spent(me, r, c), c),
       r.s,
@@ -294,7 +296,7 @@ export function building(me, c, add, calm, H) {
   }
 }
 // 지금은 손댈 때가 아니다: 한데의 일은 비가 오거나 밤이면 미룬다. 당장 누울 자리는 그렇지 않다
-export const later = (me, c, k) => k[0] !== 'l' && (c.late || (c.rain && !HOMES[refOf(k)]));
+export const later = (me, c, k) => me.mem.camp !== k && (c.late || (c.rain && !HOMES[refOf(k)]));
 // ---- 세계 쪽
 // 헐린 것이 쌓인 모양: 서 있던 줄을 따라 밑이 넓고 위로 갈수록 좁은 더미. 흙덩이가 담처럼 곧게 쌓이지는 않는다
 const SPIN = [
@@ -919,10 +921,12 @@ export const Span = {
         clear: (x, z) => inBed(x, z) || clear(x, z, 0.09) || !!own?.parts.some((q) => q.post && sq(q.b[0] - x) + sq(q.b[2] - z) < 0.06),
       };
     let L = [],
-      extra = {};
+      extra = {},
+      /* 이것이 무엇 노릇을 할 것인가: 위를 막는 것인가, 물을 건너는 줄인가, 가장자리인가. 세우는 것이 이 값을 그대로 지닌다 */ role = LID;
     if (k[0] === 'c') {
       const [, a, z] = k.split(':'),
         E = ends(+z);
+      role = { z: +z };
       const d = a === 'w' ? 1 : -1,
         g3 = { ...G2, y: (x, q) => (inBed(x, q) ? this.bedAt(x, q) : 0) },
         v = this.ventAt(+z),
@@ -970,6 +974,7 @@ export const Span = {
     } else if (k.includes('|')) {
       const [ref, ti, side] = k.split('|'),
         T = tops(ref)[+ti];
+      role = { edge: [+ti, +side] };
       if (T && T.p[1] !== null) {
         const at = (v, r) => {
             const u = +side * (T.a - 0.005 + r);
@@ -989,6 +994,7 @@ export const Span = {
       ? {
           ...(g2 ? { g2 } : {}),
           ...(b.rest ? { rest: b.rest } : {}),
+          role,
           how: b.how ?? (b.parts[0]?.roll ? '댐' : '덮음'),
           parts: b.parts,
           fill: b.fill,
@@ -1139,7 +1145,7 @@ export const Span = {
       q = o?.mem.pic?.[f.k] ?? o?.mem.pic?.[k];
     if (!q || q.none || q.t === p.t2) return p;
     const wise = me.mem.craft?.nolash,
-      fool = !o.mem.craft?.nolash && q.how === '묶음';
+      fool = !o.mem.craft?.nolash && q.parts.some((o) => o.lash !== undefined);
     if (wise && fool) {
       this.warns(me, f.by, k);
       return p;

@@ -1995,12 +1995,12 @@ export class World {
       (me.age > 65 ? 1.5 : me.age < 10 ? 1.9 : 2.2) *
       (me.why === '비' ? 1.6 : 1) *
       (me.plan[0]?.run ? (me.plan[0].flee ? 1.6 : 1.9) : 1) *
-      (me.bear ? 0.55 + 0.15 * this.p.filter((q) => q && q !== me && q.bear === me.bear).length : 1) *
+      /* 업으면 느리고, 함께 들면 덜 느리다. 잠정 */ (me.bear ? 0.55 + 0.15 * this.p.filter((q) => q && q !== me && q.bear === me.bear).length : 1) *
       (me.down ? 0.4 : 1) *
       (1 - 0.35 * Math.min(1, Math.max(me.wound?.왼다리 ?? 0, me.wound?.오른다리 ?? 0))) *
       (me.g.피로 > 88 ? 0.75 : 1) *
       (M.kg(me.hand) > 9 ? 0.85 : 1) *
-      (me.grip ? 0.5 : 1);
+      /* 여럿이 든 것을 끌고 갈 때. 잠정 */ (me.grip ? 0.5 : 1);
     while (v > 0 && me.path.length) {
       const p = me.path[0],
         dx = p[0] - me.x,

@@ -11,7 +11,7 @@ import { bodyOf } from './tops.js';
 import { axis3 } from './body3.js';
 import { isStood, stoodOf, lumps } from './stood.js';
 import { flatOf } from './raise.js';
-import { same, midOf, ends, mine, later, refOf } from './span.js';
+import { same, midOf, ends, mine, later, refOf, LID } from './span.js';
 import { order } from './order.js';
 import { feels } from './said.js';
 import * as M from './mind.js';
@@ -249,7 +249,8 @@ export const Doing = {
     } else {
       const e = this.endOf(L, me),
         p = L[e];
-      if (sq(p[0] - me.x) + sq(p[2] - me.z) > 1.7 && (s.tries = (s.tries ?? 0) + 1) < 6 && this.shift(me, this.around(me, p[0], p[2]))) return undefined;
+      if (sq(p[0] - me.x) + sq(p[2] - me.z) > 1.7 && (s.tries = (s.tries ?? 0) + 1) < 6 && this.shift(me, this.around(me, p[0], p[2])))
+        return undefined;
     }
     L.by[me.id] = this.endOf(L, me);
     L.t = this.t;
@@ -285,7 +286,7 @@ export const Doing = {
     if (up)
       for (const q of H) {
         const p = L[L.by[q.id]];
-        p[1] = r3(this.soilY(p[0], p[2]) + 1.2);
+        p[1] = r3(this.soilY(p[0], p[2]) + 1.2); /* 어깨에 멘 높이(m). 잠정 */
       }
     if (up && !L.up) L.t = this.t;
     L.up = up;
@@ -464,7 +465,7 @@ export const Doing = {
     const n =
       this.p.filter((o) => o && o !== me && o.doing?.with === me.id && o.doing.act?.on?.q && same(o.doing.act.on.q, q)).length +
       (me.grip ? Object.keys(me.grip.by).length - 1 : 0);
-    return (1 + 0.6 * n) / (1.5 - 0.6 * (me.sk[JOIN.key] ?? 0));
+    /* 손이 하나 붙을 때마다, 솜씨가 있을수록 빠르다. 잠정 */ return (1 + 0.6 * n) / (1.5 - 0.6 * (me.sk[JOIN.key] ?? 0));
   },
   // ---- 끊기
   do_free(me, s) {
@@ -477,7 +478,7 @@ export const Doing = {
   },
   // 쥔 것을 거기 대고 놓는다. 받치는 것이 그대로 있어야 놓인다. 놓은 것이 서 있을지는 힘의 법칙이 정한다
   sets(me, s) {
-    const { k, q, on, lash } = s.to,
+    const { k, q, on, lash, role } = s.to,
       x = s.x,
       id = P_(me.id),
       many = lumps(q) > 1,
@@ -491,7 +492,7 @@ export const Doing = {
       was = f?.parts[idx(q)],
       full = was && was.grow === undefined && [0, 1, 2].every((i) => abs(midOf(was)[i] - midOf(q)[i]) < 0.06);
     /* 그새 누가 놓았거나 받칠 것이 없어졌다. 다시 본다 */ if (full || on.some((o) => o && idx(o) < 0)) return false;
-    const all = many ? 4 + 2 * n : 5 + 0.3 * X[x].w,
+    /* 대고 놓는 데 드는 때(분): 무거울수록, 짐이 많을수록. 잠정 */ const all = many ? 4 + 2 * n : 5 + 0.3 * X[x].w,
       v = this.deft(me, q);
     this.begins(me, s, { a: '끊기', on: { k, q } }, this.palm(me, q), (all - (s.spent ?? 0)) / v, { a: '끊기', x, n, to: refOf(k), raise: k });
     if (midOf(q)[1] > JOIN.step.reach && !q.post) me.doing.step = 1;
@@ -517,7 +518,7 @@ export const Doing = {
     if (!f) {
       f = isStood(k)
         ? { ...stoodOf(k), parts: [], done: 0, by: me.id, t: this.t }
-        : { k, ref: refOf(k), by: me.id, t: this.t, wet: 0, parts: [], ...roleOf(k) };
+        : { k, ref: refOf(k), by: me.id, t: this.t, wet: 0, parts: [], ...structuredClone(role ?? LID) };
       (isStood(k) ? this.stood : (this.frames ??= [])).push(f);
     }
     const lot = { made: l.made, id: l.id, h: l.h };
@@ -592,7 +593,7 @@ export const Doing = {
       j = nearestLike(f?.parts, s.from.q);
     if (j < 0) return false;
     const q = f.parts[j],
-      all = 6 + 0.55 * X[q.x].w,
+      all = 6 + 0.55 * X[q.x].w /* 푸는 데 드는 때(분). 잠정 */,
       v = this.deft(me, q);
     if (!this.reaches(me, q, q)) return false;
     this.begins(me, s, { a: '끊기', on: { k: f.k, q } }, this.palm(me, q), (all - (s.spent ?? 0)) / v, {
@@ -667,7 +668,8 @@ export const Doing = {
     const sk = me.sk[JOIN.key] ?? 0;
     me.sk[JOIN.key] = sk + (1 - sk) * 0.003;
     if (!this.run.fillBy?.includes(me.id)) (this.run.fillBy ??= []).push(me.id);
-    if (k?.[0] === 'c' && !this.run.forded && this.passes(+k.split(':')[2])) {
+    const G = me.mem.site?.[k];
+    if (G?.fill && !this.run.forded && this.passes(G.shore[1])) {
       this.run.forded = this.t;
       this.emit({ w: me.id, a: '지음', s: '섬', to: k, k, way: '메움', by: this.run.fillBy.filter((o) => o !== me.id) });
       this.levels();
@@ -738,10 +740,12 @@ export const Doing = {
     this.emit({ w: me.id, a: '바꿈', n: Math.round(s.L ?? 0), ok: true, dug: s.k ?? 1 });
     me.sk[WATER.key] = sk + (1 - sk) * 0.015;
     me.worked = this.t;
-    if (s.k?.[0] === 'p') this.p[num(s.k)].pit ??= me.mem.pit?.[num(s.k)]?.at.slice();
+    /* 누구를 눕히려고 그린 줄을 파기 시작했으면 남도 그 줄을 본다 */ for (const w in me.mem.pit ?? {})
+      if (!this.p[w].buried && me.mem.pit[w].low.some((o) => o.c === c)) this.p[w].pit ??= me.mem.pit[w].at.slice();
     if (s.k && this.traces) this.traces(me, s.k, c);
     if (e >= 0) this.covers(e, me);
-    if (F && s.k?.[0] === 'c' && this.clogs(+s.k.split(':')[2]) < 0.12) {
+    const G = me.mem.site?.[s.k];
+    if (F && G?.clog?.some((o) => o.c === c) && this.clogs(G.shore[1]) < 0.12) {
       this.levels();
       this.repic(s.k);
       this.emit({ w: me.id, a: '지음', s: '틔움', to: s.k, k: s.k, way: '메움' });
@@ -974,9 +978,6 @@ export const Doing = {
       });
   },
 };
-// 그 자리에 세우는 것이 무엇 노릇을 하는지는 자리의 이름에 이미 있다: 물을 건너는 줄, 가장자리, 그 밖에는 위를 막는 것
-const roleOf = (k) =>
-  k[0] === 'c' ? { z: +k.split(':')[2] } : k.includes('|') ? { edge: k.split('|').slice(1).map(Number) } : { over: 1, tilt: 0, dir: [0, 1] };
 // 이어진 것의 모양에서 읽는 것: 어디가 가운데인가, 덮은 것이 어느 쪽으로 얼마나 기울었나, 누울 자리가 몇인가
 export const shapeOf = (f) => {
   if (!f.over) return;

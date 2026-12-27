@@ -153,7 +153,7 @@ function eyes(me, g, c, H) {
     },
     // 누가 함께 쥐어 주기로 했다. 말의 내용은 「네가 이것을 쥐기를 바란다」다
     asked: (x, ref, site) => ({
-      ok: () => me.mem.bade?.x === x && c.t - me.mem.bade.t < 45,
+      /* 부탁하고 기다리는 동안(분). 잠정 */ ok: () => me.mem.bade?.x === x && c.t - me.mem.bade.t < 45,
       act: () => {
         const r = E.where(x, ref, site),
           q = r && H.mate(me);
@@ -288,6 +288,7 @@ function shape(E, k) {
                       q,
                       on: q.rests.map((r) => (r < 0 ? null : P[r])),
                       ...(q.lash !== undefined ? { lash: P[q.lash] } : {}),
+                      ...(p.role ? { role: p.role } : {}),
                     },
                     { at: ref },
                   ),
@@ -444,7 +445,7 @@ export const spent = (me, r, c) => {
 export function granting(me, c, add, H) {
   for (const b of me.mem.bid ?? []) {
     const f = b.f;
-    if (c.t - b.t > 45 || b.done || f.a !== '잇기' || !f.x || f.x[0] === 'p') continue;
+    /* 들은 부탁이 살아 있는 동안(분). 잠정 */ if (c.t - b.t > 45 || b.done || f.a !== '잇기' || !f.x || f.x[0] === 'p') continue;
     const r = H.rel(b.w),
       v =
         (r.like / 100) * 14 +
