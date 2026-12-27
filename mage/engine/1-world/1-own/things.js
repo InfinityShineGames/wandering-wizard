@@ -305,7 +305,7 @@ export const make = ({ known, truth }) => {
           }
         const put = (q, g, p) => {
           const o = spin(q, g);
-          return { p: [p[0] - o[0], p[1] - o[1], p[2] - o[2]], q };
+          /* 손을 더한 차례가 끝자리에 남지 않게 */ return { p: p.map((v, n) => Math.round((v - o[n]) * 1e6) / 1e6), q: q.map((v) => Math.round(v * 1e6) / 1e6) };
         };
         if (far < 0.1) return put(q0, x.g, x.p);
         const l = Math.sqrt(far),

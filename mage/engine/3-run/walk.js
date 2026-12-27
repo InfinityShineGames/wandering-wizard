@@ -271,7 +271,7 @@ export const make = ({ own, go, lift, floors }) => {
           drag = new Map(),
           press = [],
           r = K.map(slim),
-          tied = pairs.filter(([a]) => K.includes(a)).map(([a, b, n, m]) => [K.indexOf(a), K.indexOf(b), n, m]),
+          tied = pairs.filter(([a]) => K.includes(a)).map(([a, b, n, m]) => [Math.min(K.indexOf(a), K.indexOf(b)), Math.max(K.indexOf(a), K.indexOf(b)), n, m]).sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]),
           /* 다 와 갈수록 덜 끈다. 그래야 먼저 닿은 이가 아직 갈 이를 붙들지 않는다. 옛 doing.js */ might = (k, i) => {
             if (!T.of(k).at.way) return lift(k);
             const far = go.left(k, t).reduce((s, q, n, P) => s + d([q[0], q[2]], n ? [P[n - 1][0], P[n - 1][2]] : at[i]), 0),
