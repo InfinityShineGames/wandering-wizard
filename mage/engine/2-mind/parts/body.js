@@ -30,7 +30,7 @@ export const make = (C, M, W, X) => {
         /* 배고픔보다 목마름을 더 푸는 흐르는 것이 마실 것이다 */ const wet = C.kinds[s.like]?.flows && e.d > e.h;
         if (wet ? g.thirst <= 24 && !m.woke : g.hunger <= 41) continue;
         if (sour(m, wet ? 'gulp' : 'grip', s.p, s.like)) continue;
-        /* 남의 것을 허락 없이 집기는 꺼려진다. 묻는 길은 give 가 따로 낸다 */ const shy = X.who.shy(m, s);
+        /* 남의 것을 허락 없이 집기는 꺼려지고, 앓는 줄 아는 것과 낯선 것은 입에 넣기 겁난다. 묻는 길은 give 가 따로 낸다 */ const shy = X.who.shy(m, s) + X.dare(m, e);
         if (wet) {
           const n = Math.min(s.n, cl((g.thirst + 4) / e.d, 0.1, 1.2));
           add('목마름', press(g.thirst + (m.woke ? 14 : 0)) - press(g.thirst - n * e.d) + (m.woke ? 6 : 0) + (e.h > 2 ? (press(g.hunger) - press(Math.max(0, g.hunger - e.h * n))) * 0.6 : 0) - cost(m, far(s.p), dark) - shy, () => gulps(m, s), s, s.p);
@@ -43,7 +43,7 @@ export const make = (C, M, W, X) => {
     // 손에 든 것
     m.self.hands.forEach((o, i) => {
       const e = eff(m, o.like);
-      if (room && e && !e.no && e.h >= 2 && g.hunger > 30) add('허기', press(g.hunger) - press(g.hunger - e.h * Math.min(1, o.n ?? 1)) + 3, () => [{ act: { do: 'gulp', what: { hand: i, like: o.like }, n: o.n ?? 1 } }], { hand: i });
+      if (room && e && !e.no && e.h >= 2 && g.hunger > 30) add('허기', press(g.hunger) - press(g.hunger - e.h * Math.min(1, o.n ?? 1)) + 3 - X.dare(m, e), () => [{ act: { do: 'gulp', what: { hand: i, like: o.like }, n: o.n ?? 1 } }], { hand: i });
     });
     // 먹을 것이나 마실 것이 어디 있는지 모르면 오래 안 본 데를 찾아본다
     const seek = (what, v) => {

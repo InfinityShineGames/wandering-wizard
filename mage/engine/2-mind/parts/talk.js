@@ -41,9 +41,12 @@ export const make = (C, M, W, X) => {
       return X.reply(m, by, s && !s.home ? { w: f.w, p: s.p.map((v) => Math.round(v * 10) / 10), t: s.t } : { w: f.w, p: null });
     }
     if (h === 'p' && f.x !== undefined) {
-      /* 남의 집 것은 그 집 사람이 아닌 이에게 일러 주지 않는다 */ const L = X.stock(m).filter((s) => s.like === f.x && s.n >= 0.5 && ((o) => !o || o.h === undefined || o.h === m.who[by]?.home || P.ours(m, o))(P.owner(m, s))),
-        s = L.sort((a, b) => X.gap(m.self.p, a.p) - X.gap(m.self.p, b.p))[0];
-      return X.reply(m, by, s ? { x: f.x, p: s.p.map((v) => Math.round(v * 10) / 10), n: Math.round(s.n * 10) / 10 } : { x: f.x, p: null });
+      /* 남의 집 것은 그 집 사람이 아닌 이에게 일러 주지 않는다 */ const L = X.stock(m)
+          .filter((s) => s.n >= 0.5 && ((o) => !o || o.h === undefined || o.h === m.who[by]?.home || P.ours(m, o))(P.owner(m, s)))
+          .sort((a, b) => X.gap(m.self.p, a.p) - X.gap(m.self.p, b.p)),
+        e = m.eats[f.x],
+        /* 그것이 없으면 그만큼 배를 채우거나 목을 축일 다른 것이라도 */ s = L.find((s) => s.like === f.x) ?? (e && L.find((s) => ((k) => m.eats[s.like]?.[k] > 5 && !m.eats[s.like].ill && !m.eats[s.like].no)(e.d > e.h ? 'd' : 'h')));
+      return X.reply(m, by, s ? { x: s.like, p: s.p.map((v) => Math.round(v * 10) / 10), n: Math.round(s.n * 10) / 10 } : { x: f.x, p: null });
     }
     return null;
   };
@@ -75,13 +78,12 @@ export const make = (C, M, W, X) => {
       /* 배고프거나 아프다는 말이면 무엇을 해 줄지 따져 본다 */ return f.s === 'hunger' || f.s === 'ill' ? 1 : 0;
     }
     if (f.eat && f.x) {
-      const e = m.eats[f.x];
-      if (e && !e.ill && !(e.n > 3)) e.ill = by ?? 1;
-      return 0;
+      /* 지금 그것을 먹으러 가던 길일 수도 있다 */ return X.warn(m, f.x, by ?? '?') ? 1 : 0;
     }
     if (f.x && f.p && !f.do) {
       /* 거기 있다더라. 가 보고 없으면 그 사람 말을 덜 믿게 된다(round) */ const o = m.more.find((q) => q.like === f.x && X.gap(q.p, f.p) < 0.6);
-      if (!o && f.n > 0) m.more.push({ id: m.nid++, like: f.x, p: f.p, look: {}, n: f.n, t: m.t, said: by ?? 0 });
+      if (!o && f.n > 0) m.more.push({ id: m.nid++, like: f.x, p: f.p, look: {}, n: f.n, t: m.t, said: by ?? '?' });
+      /* 먹을 것이 어디 있느냐고 물은 데 대한 답이면, 모르던 것도 먹을 것인 줄 안다 */ if (me && f.n > 0 && m.talk.quest && m.t - m.talk.quest.t < 60) X.heed(m, f.x, by ?? '?');
       return m.eats[f.x] && Math.max(m.self.g.hunger, m.self.g.thirst) > 24 ? 1 : 0;
     }
     if (f.do && f.w !== 'me') {
@@ -181,7 +183,7 @@ export const make = (C, M, W, X) => {
       const o = m.who[k];
       if (+k !== w && o.nm === undefined && t - o.f < 2 * DAY && P.named(m, w) && Object.keys(o.spread ?? {}).length < 4) add(34 - (t - o.f) / 9600, { w: +k, p: m.spot[k]?.[0], t: m.spot[k]?.[1], new: 1 }, { spread: +k });
     }
-    for (const k in m.eats) if (m.eats[k].ill && m.eats[k].ill !== w) add(42 - (t - (m.eats[k].t ?? t)) / 13200, { x: k, eat: 'ill' });
+    for (const k in m.eats) if (m.eats[k].ill && m.eats[k].by !== w) add(42 - (t - (m.eats[k].t ?? t)) / 13200, { x: k, eat: 'ill' });
     add(9, ask({ w, s: '?' }));
     if (h > 5 && h < 9.5) add(15, { feel: 0.5, of: { w } });
     else if (h > 19.5) add(10, { feel: 0.5, of: { w } });
@@ -196,6 +198,7 @@ export const make = (C, M, W, X) => {
     if (k.ev) m.ev.find((e) => e.id === k.ev).told[w] = 1;
     if (k.say) m.talk.say = m.talk.say.filter((s) => s !== k.say);
     if (k.pass) k.pass.sent = 1;
+    if (isAsk(k.c) && k.c.want.know.x !== undefined) m.talk.quest = { x: k.c.want.know.x, t: m.t };
     if (k.seek) m.talk.sought.asked.push(w);
     if (k.spread) (m.who[k.spread].spread ??= {})[w] = 1;
     if (k.c.nm !== undefined && k.c.w === 'me') P.meet(m, w).told = 1;
@@ -264,7 +267,7 @@ export const make = (C, M, W, X) => {
       /* 있다더니 가 보니 없다. 그 사람 말을 덜 믿는다 */ for (const o of m.more) {
         if (o.said === undefined) continue;
         if (o.n > 0 && o.t !== v.t) continue;
-        if (o.n === 0 && o.said) m.liar[o.said] = (m.liar[o.said] ?? 0) + 0.3;
+        if (o.n === 0 && o.said !== '?') m.liar[o.said] = (m.liar[o.said] ?? 0) + 0.3;
         delete o.said;
       }
       return 0;
@@ -284,6 +287,7 @@ export const make = (C, M, W, X) => {
           else
             x.say('대꾸', 20 + v, () => {
               X.uproot(m, a);
+              /* 물어서 답한 것도 한 말이다 */ (m.talk.told[w] ??= {})[sig(a.aim.c)] = t;
               const say = P.call(m, w, a.aim.c);
               m.talk.until = t + secs(say.c);
               return say;

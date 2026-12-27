@@ -327,6 +327,31 @@ test('설계 2: 바구니의 똑같은 빵 다섯 가운데 둘을 남이 제 �
   same(run(2), run(null));
   ok.notEqual(run(0)[0], run(null)[0]);
 });
+const WOODS = { kinds: { 버섯: { mat: '날것', worth: 1, see: ['갈색', '갓'], parts: [{ block: [0, 0.03, 0], h: [0.05, 0.03, 0.05] }] }, 빵: { mat: '날것', worth: 1.5, see: ['갈색', '구수한 냄새'], parts: [{ block: [0, 0.04, 0], h: [0.08, 0.04, 0.08] }] } }, truth: { 버섯: { eat: { kcal: 400 } } } };
+test('겪어 배우기: 먹고 앓으면 요 몇 시간에 먹은 가장 낯선 것을 탓한다. 남이 먹는 것을 보면 먹을 것인 줄 알고, 앓는다는 말을 들으면 안 먹는다', () => {
+  const run = (ail) => {
+    const w = town([{ at: [0, 0, 0], body: { hunger: 72 }, heart: { lonely: 50 }, nature: { 말수: 0.9, 겁: 0.1 } }, { at: [1.5, 0, 0] }], [{ kind: '버섯', n: 8, at: { p: [1, 0, 3] } }], { more: WOODS });
+    /* 아까 빵도 먹었다 */ w.mind(0).bit.push({ x: '빵', t: T0 - 600 });
+    w.run(400);
+    if (ail) w.own.bodies.do.ail(w.k(0), ail);
+    w.run(600);
+    return w;
+  };
+  const a = run(50),
+    b = run(0);
+  ok.ok(a.T.all().some((o) => o.kind === '버섯' && o.at.gut));
+  same([a.mind(0).eats.버섯.by, a.mind(0).eats.빵.ill], ['me', undefined]);
+  same([b.mind(0).eats.버섯.ill, b.mind(0).eats.버섯.n > 0], [undefined, true]);
+  ok.equal(b.mind(1).eats.버섯.src, 0, '곁에서 본 사람은 먹을 것인 줄 안다');
+  const hear = (told) => {
+    const w = town([{ at: [0, 0, 0], heart: { lonely: 60 }, nature: { 말수: 1 }, likes: { 1: 60 } }, { at: [1.5, 0, 0], body: { hunger: 72 }, nature: { 겁: 0.1 }, likes: { 0: 60 } }], [{ kind: '버섯', n: 8, at: { p: [3, 0, 3] } }], { more: WOODS });
+    if (told) w.mind(0).eats.버섯 = { h: 10, d: 1, ill: 1, by: 'me', hurt: 60, t: T0 - 4000, n: 1 };
+    w.run(300);
+    return [w.mind(1).eats.버섯?.by, w.T.all().some((o) => o.kind === '버섯' && o.at.gut === w.k(1))];
+  };
+  same(hear(1), [0, false]);
+  same(hear(0), [undefined, true]);
+});
 test('사람 차례를 뒤섞어도, 저장해 이어도 말과 물건이 똑같다', () => {
   const run = (order) => {
     const w = theft(0.1, order);
