@@ -49,7 +49,7 @@ export const make = (land, only) => {
     };
     if (b) at(b, spot());
     const eye = me ? [0, 0, 0] : [0, 0, 2.4],
-      w = world([man(1, eye, { dir: me ? [1, 0] : [0, -1], body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), rest(1e7)]] }, { look: 1, ground: ground(), think: () => 0, more: wild(air, { kinds: K.kinds, truth: B.kinds, top: { first: S, start: hour * HOUR, start0: 1 } }) }),
+      w = world([man(1, eye, { dir: me ? [1, 0] : [0, -1], body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), rest(1e7)]] }, { look: 1, ground: ground(), think: () => 0, more: wild(air, { kinds: K.kinds, truth: B.kinds, top: { first: S, start: hour * HOUR, turns: B.turns } }) }),
       { own, sub } = w.bench,
       T = own.things.read,
       I = T.all().filter((o) => o.kind !== '사람').map((o) => o.k),
@@ -58,13 +58,14 @@ export const make = (land, only) => {
       if (o.lit) own.fire.do.light({ k: I[me && !i ? 0 : i], t: t0 });
     });
     const out = [];
-    let was = '';
+    let was = '',
+      busy = 0;
     const note = () => {
       const s = w.bench.sense.round(w.k(1)),
         n = w.bench.sense.near(w.k(1)),
-        o = me ? null : s.things.find((x) => (x.i !== undefined ? x.i === 0 : x.like === a.like && Math.abs(x.p[0]) < 0.5)),
+        /* 달라져 딴것이 되었으면 그 자리에 있는 것이 그것이다 */ o = me ? null : (s.things.find((x) => (x.i !== undefined ? x.i === 0 && x.like === undefined : x.like === a.like && Math.abs(x.p[0]) < 0.5)) ?? s.things.find((x) => x.i === undefined && !(b && x.like === b.like) && Math.abs(x.p[0]) < 0.3 && Math.abs(x.p[2]) < 0.3)),
         /* 가려서 안 보이는 것은 없어진 것이 아니다. 앞에 본 대로 둔다 */ hid = !me && !o && T.of(I[0]),
-        l = me ? { ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: Object.values(n.self.wounds).reduce((u, v) => u + v, 0) } : o ? { ...(o.look ?? {}) } : hid ? (out.at(-1)?.[1] ?? {}) : { gone: 1 },
+        l = me ? { ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: Object.values(n.self.wounds).reduce((u, v) => u + v, 0) } : o ? { ...(o.look ?? {}), ...(o.like !== undefined && o.like !== a.like ? { as: o.like } : {}) } : hid ? (out.at(-1)?.[1] ?? {}) : { gone: 1 },
         k = JSON.stringify(l);
       if (k !== was) out.push([own.time.read.now() - t0, l]);
       was = k;
@@ -77,8 +78,11 @@ export const make = (land, only) => {
         sub.submit([['things.move', o.k, o.n, o.at, { p: [FAR, 0, 0], q: [0, 0, 0, 1] }]], 0);
       }
       w.run(step);
+      const u = me && w.did(1).find((d) => d.do === 'gulp');
+      if (u) busy = u.sec;
       if (note()) break;
     }
+    if (busy) out.sec = busy;
     return out;
   };
   // 두 판을 견준다. alone 홀로, near 곁에 두었을 때. 홀로일 때와 다른 만큼만 적는다
@@ -95,7 +99,7 @@ export const make = (land, only) => {
   };
   const tell = (alone, near, sec, from = 0) => {
     const L = [],
-      names = new Set([...(alone ?? []), ...near].flatMap(([, l]) => Object.keys(l)));
+      names = new Set([...(alone ?? []), ...near].flatMap(([, l]) => Object.keys(l)).filter((n) => n !== 'as' && n !== 'in'));
     for (const n of [...names].sort()) {
       const A = alone && series(alone, n),
         N = series(near, n);
@@ -119,16 +123,23 @@ export const make = (land, only) => {
   };
   // 손으로 되나: 쥐어 보고, 흐르는 것이면 속 빈 것에 떠 본다. { got 손에 든 것, kept 그릇에 남은 몫, later 반 시간 뒤 }
   const hand = (a, b) => {
-    const F = [{ kind: a.like, ...(a.n ? { n: a.n } : {}), at: { p: [0.5, 0, 0] } }, ...(b ? [{ kind: b.like, at: { p: [-0.5, 0, 0] } }] : [])],
-      like = a.like,
-      w = world([man(1, [0, 0, 0], { dir: [1, 0], body: { gut: 0 } })], F, { 1: [b ? [{ act: { do: 'join', how: 'lay', what: { p: [0.5, 0.02, 0], like }, to: { in: { p: [-0.5, size(b.like).h * 0.5, 0], like: b.like } } }, for: 60 }, rest(1e7)] : [{ act: { do: 'join', how: 'grip', what: { p: [0.5, size(a.like).h * 0.5, 0], like }, n: 1 }, for: 30 }, rest(1e7)]] }, { ground: ground(), more: wild(null, { kinds: K.kinds, truth: B.kinds, top: { start: 11 * HOUR } }) }),
+    const IN = (x, z) => x > 0.5 && x < 1.5 && Math.abs(z) < 1,
+      g = ground((x, z) => (b && IN(x, z) ? -40 : 0), (x, z) => (b && IN(x, z) ? 35 : 0)),
+      like = a.like;
+    /* 뜨는 것은 고인 데서 뜬다 */ if (b) {
+      g.wet = g.water.map((v) => (v > 0 ? like : null));
+      g.soil = g.water.map((v) => (v > 0 ? '뻘' : '흙'));
+      g.rain = like;
+    }
+    const F = b ? [{ kind: b.like, at: { p: [-0.5, 0, 0] } }] : [{ kind: like, ...(a.n ? { n: a.n } : {}), at: { p: [0.5, 0, 0] } }],
+      w = world([man(1, [0, 0, 0], { dir: [1, 0], body: { gut: 0 } })], F, { 1: [b ? [{ act: { do: 'join', how: 'lay', what: { p: [0.75, -0.05, 0.25], like }, to: { in: { p: [-0.5, 0, 0], like: b.like } } }, for: 60 }, rest(1e7)] : [{ act: { do: 'join', how: 'grip', what: { p: [0.5, size(like).h * 0.5, 0], like }, n: 1 }, for: 30 }, rest(1e7)]] }, { ground: g, more: wild(null, { kinds: K.kinds, truth: B.kinds, top: { start: 11 * HOUR, turns: B.turns }, ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 }, 뻘: { in: 0, hold: 5, film: 0.6 } } } }) }),
       T = w.bench.own.things.read,
       inn = () => (b ? T.in(T.all().find((o) => o.kind === b.like).k).reduce((s, o) => s + (o.kind === like ? o.n : 0), 0) : 0);
     w.run(60);
     const h = w.bench.sense.near(w.k(1)).self,
       now = inn();
     if (b) w.run(1800);
-    return b ? { kept: Math.round((now / (a.n ?? 1)) * 100) / 100, later: now ? Math.round((inn() / now) * 100) / 100 : 0 } : { got: h.hands.length ? 1 : 0 };
+    return b ? { kept: Math.round(now * 10) / 10, later: now ? Math.round((inn() / now) * 100) / 100 : 0 } : { got: h.hands.length ? 1 : 0 };
   };
   return { K, B, size, groups, trial, tell, hand };
 };
@@ -154,6 +165,7 @@ export const states = (R) => {
   return out;
 };
 const PUTS = [{ gap: 0 }, { gap: 0.5 }, { gap: 1 }, { gap: 2.4 }, { over: 1 }],
+  /* 덮어 두고 걷어 보기까지(초) */ LONG = 6 * HOUR,
   /* 몸에 댈 때: 곁에 앉기 · 그 위에 눕기 · 덮고 눕기 */ BODY = { hunger: 50, thirst: 50, tired: 50, sleepy: 60, cold: 40 };
 if (process.argv[1]?.endsWith('raise.mjs')) {
   const land = process.argv[2] ?? 'brook',
@@ -173,18 +185,30 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
       return alone.get(k) ?? alone.set(k, R.trial({ ...o, sec })).get(k);
     };
   // 처음 모습. 마음은 이것에 가장 닮은 것을 찾는다
-  const look = S.map((a) => ({ ...base({ a, sky: '낮' }, HOUR)[0][1], g: a.g, like: a.like }));
+  const look = S.map((a) => ({ ...base({ a, sky: '낮' }, HOUR)[0][1], g: a.g, like: a.like })),
+    kindOf = new Map(R.groups().flatMap((g) => g.all.map((n) => [n, g.key]))),
+    /* 끝에 무엇이 되었나: 겪은 것들 가운데 지금 모습이 가장 가까운 것 */ then = (T, a) => {
+      const l = T.at(-1)[1];
+      if (l.gone) return {};
+      const g = kindOf.get(l.as ?? a.like),
+        far = (q) => Math.abs((q.wet ?? 0) - (l.wet ?? 0)) + 2 * Math.abs((q.lit ?? 0) - (l.lit ?? 0)) + Math.abs((q.burnt ?? 0) - (l.burnt ?? 0)) + 0.1 * Math.abs((q.n ?? 1) - (l.n ?? 1)),
+        L = look.map((q, i) => [q.g === g ? far(q) : Infinity, i]).sort((x, y) => x[0] - y[0]);
+      return L[0][0] < Infinity ? { then: L[0][1] } : {};
+    };
   S.forEach((a, i) => {
     if (!mine(i)) return;
     for (const sky of ['낮', '비']) {
       const l = R.tell(sky === '낮' ? null : base({ a, sky: '낮' }, 2 * HOUR), base({ a, sky }, 2 * HOUR), 2 * HOUR);
-      if (l.length) things.push({ a: i, sky, l });
+      if (l.length) things.push({ a: i, sky, l, ...then(base({ a, sky }, 2 * HOUR), a) });
     }
     S.forEach((b, j) => {
       for (const put of PUTS) {
         if (put.over && R.K.kinds[a.like].flows) continue;
-        const l = R.tell(base({ a, sky: '낮' }, HOUR), R.trial({ a, b, put, sec: HOUR }), HOUR);
-        if (l.length) things.push({ a: i, b: j, put, l });
+        const T = R.trial({ a, b, put, sec: HOUR }),
+          l = R.tell(base({ a, sky: '낮' }, HOUR), T, HOUR);
+        if (!l.length) continue;
+        /* 빛이 사라졌으면 한참 뒤에 걷어 본다. 묻힌 것인지 꺼진 것인지는 걷어 봐야 안다 */ const hid = (a.lit && !b.lit && l.some((x) => x.what === 'lit' && x.to === 0) ? R.trial({ a, b, put, sec: LONG + 600, away: LONG, step: 300 }).at(-1)[1] : null);
+        things.push({ a: i, b: j, put, l, ...then(T, a), ...(hid?.lit ? { back: { lit: hid.lit, at: LONG } } : {}) });
       }
       if (R.K.kinds[a.like].flows && !R.K.kinds[b.like].flows) {
         const h = R.hand(a, b);
@@ -195,8 +219,9 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
     // 내 몸에 대 본다. 삼키기 · 곁에 앉기 · 그 위에 눕기 · 덮고 눕기
     const me = { like: 'me', body: BODY },
       put = (o, x, sec) => {
-        const l = R.tell(base({ a: me, pose: o.pose, sky: o.sky }, sec), R.trial({ a: me, b: a, ...o, sec }), sec);
-        if (l.length) body.push({ b: i, ...x, l });
+        const T = R.trial({ a: me, b: a, ...o, sec }),
+          l = R.tell(base({ a: me, pose: o.pose, sky: o.sky }, sec), T, sec);
+        if (l.length) body.push({ b: i, ...x, ...(T.sec ? { sec: T.sec } : {}), l });
       },
       hot = 0.02,
       flows = R.K.kinds[a.like].flows,
