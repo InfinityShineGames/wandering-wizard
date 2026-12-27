@@ -161,21 +161,29 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       }
     return { K, P, L };
   };
-  // k 를 세계의 (p, q)에 놓으면 무엇에서 잰 자리로 적나. 하나가 받치면 그것, 여럿이 받치면 그것들이 함께 딛고 있는 것, 없거나 이어져 있으면 땅. 사람의 몸도 받친다
+  // k 를 세계의 (p, q)에 놓으면 무엇에서 잰 자리로 적나. 하나가 받치면 그것, 여럿이 받치면 그것들이 함께 딛고 있는 것이나 그 가운데 밑의 것, 없거나 이어져 있으면 땅. 사람의 몸도 받친다
   const seat = (k, p, q) => {
     const t = time.now();
     if (joins.of(k).length) return things.seat(0, p, q, t);
     const f = things.form(k),
       B = f.boxes.map((b, i) => ({ ...moved(b, p, q), round: !!f.parts[i]?.rod, i })),
       U = [...new Set(touches(k, B).filter((x) => x.n[1] >= LEAN).map((x) => x.k))];
-    if (!U.length || U.includes(0)) return things.seat(0, p, q, t);
+    const X = U.filter((i) => i);
+    if (!X.length) return things.seat(0, p, q, t);
     const up = (i) => {
-      const L = [i];
-      for (let j = things.of(i).at.on; j !== undefined; j = things.of(j).at.on) L.push(j);
-      return L;
-    };
-    const [a, ...rest] = U.map(up);
-    return things.seat(a.find((i) => rest.every((L) => L.includes(i))) ?? 0, p, q, t);
+        const L = [i];
+        for (let j = things.of(i).at.on; j !== undefined; j = things.of(j).at.on) L.push(j);
+        return L;
+      },
+      [a, ...rest] = X.map(up),
+      base = a.find((i) => rest.every((L) => L.includes(i)));
+    /* 땅에도 닿았으면, 무게중심이 그 위에 있을 때만 그것에 얹힌 것이다: 화로에 걸친 장작은 화로의 것이고, 돌에 한 끝만 걸친 통나무는 땅의 것이다 */ if (base !== undefined && U.includes(0)) {
+      const d = spin(q ?? [0, 0, 0, 1], inner(k).c),
+        c = [p[0] + d[0], p[2] + d[2]],
+        L = things.boxes(base, t);
+      if (![0, 2].every((n, i) => c[i] > Math.min(...L.map((b) => b.c[n] - b.e[n])) && c[i] < Math.max(...L.map((b) => b.c[n] + b.e[n])))) return things.seat(0, p, q, t);
+    }
+    return things.seat(base ?? 0, p, q, t);
   };
   // 이 사람이 두 손으로 들 수 있는 무게(kg). 팔을 다치면 준다. 어른 40은 잠정
   const lift = (who) => {

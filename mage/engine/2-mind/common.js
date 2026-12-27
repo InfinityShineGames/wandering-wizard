@@ -3,6 +3,7 @@ import { boxOf, moved, bounds, heap, NOTURN } from '../0-kernel/shape.js';
 import { make as gridOf, matters } from '../0-kernel/grid.js';
 import { index, floorCells, points } from '../0-kernel/sight.js';
 import { heightAt } from '../0-land/height.js';
+import { make as landOf } from './land.js';
 // 이보다 작은 것 뒤는 보인다. 법칙과 같은 값
 const HIDES = 0.6;
 export const make = (known) => {
@@ -32,10 +33,11 @@ export const make = (known) => {
   };
   const placed = (o, p, q) => form(o).boxes.map((b) => moved(b, p, q ?? NOTURN));
   const first = known.first.map((o, i) => {
-      const f = form(o);
-      if (!o.at.p) return { i, kind: o.kind, n: o.n ?? 1, in: o.at.in, wide: f.wide };
+      const f = form(o),
+        /* 눈에 띄는 자국 */ mark = o.marks ? { marks: o.marks } : {};
+      if (!o.at.p) return { i, kind: o.kind, n: o.n ?? 1, in: o.at.in, wide: f.wide, ...mark };
       const boxes = placed(o, o.at.p, o.at.q).map((b) => Object.assign(b, { i }));
-      return { i, kind: o.kind, n: o.n ?? 1, p: o.at.p, q: o.at.q, boxes, wide: f.wide, cell: spot(points(boxes)[0]), loose: o.at.hung !== undefined || o.at.twig !== undefined, flows: f.flows, bars: f.bars && o.at.hung === undefined && o.at.twig === undefined };
+      return { i, kind: o.kind, n: o.n ?? 1, p: o.at.p, q: o.at.q, ...mark, boxes, wide: f.wide, cell: spot(points(boxes)[0]), loose: o.at.hung !== undefined || o.at.twig !== undefined, flows: f.flows, bars: f.bars && o.at.hung === undefined && o.at.twig === undefined };
     }),
     cells = new Map(),
     d = new Set();
@@ -48,6 +50,10 @@ export const make = (known) => {
   const bars = first.filter((o) => o.bars).map((o) => o.i);
   return {
     kinds,
+    land: landOf(known),
+    /* 하늘에서 오는 물 · 타고 남는 것 · 물이 새는 재질 */ rain: ground.rain,
+    cinder: known.cinder,
+    leaky: known.leaky,
     first,
     cells,
     grid,
@@ -60,6 +66,7 @@ export const make = (known) => {
       const [x, z] = mid(c);
       return [x, y(x, z) ?? 0, z];
     },
+    /* 사람의 몸은 무엇처럼 생겼나 */ body: known.body,
     form,
     placed,
     y,

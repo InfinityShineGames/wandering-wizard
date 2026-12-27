@@ -1,0 +1,32 @@
+// 물에 뜨나. 뜨는 것은 물낯에 잠긴 만큼에서 멈추고, 못 뜨는 것은 바닥에 있다
+// 산 몸이 떠 있을 때 물낯에서 몸의 자리까지(m): 엎드린 몸의 머리만 물 밖에 있다 · 이만큼 지치거나 앓으면 못 뜬다 · 그릇이 밀어내는 물은 겉 크기의 이만큼. 잠정
+const AFLOAT = 0.4,
+  SPENT = 98,
+  /* 한번 가라앉은 몸이 다시 뜨려면 이만큼은 쉬어야 한다 */ AGAIN = 85,
+  ILL = 66,
+  HULL = 0.75;
+export const make = ({ things, bodies, ground }) => {
+  // 물낯에서 얼마나 잠기나(m). 못 뜨면 null
+  const draft = (k) => {
+    const b = bodies.of(k);
+    if (b) return b.alive && !b.asleep && b.g.tired < (b.told.deep === 'under' ? AGAIN : SPENT) && b.sick < ILL ? AFLOAT : null;
+    const f = things.form(k);
+    if (f.flows) return null;
+    const s = [0, 1, 2].map((i) => f.hi[i] - f.lo[i]),
+      m3 = (f.holds ? s[0] * s[1] * s[2] * HULL : f.bulk / 1000) * things.of(k).n,
+      dens = things.load(k) / Math.max(1e-6, m3);
+    return dens >= 1000 ? null : (s[1] * dens) / 1000;
+  };
+  return {
+    draft,
+    // 이 점에서 물이 k 를 띄우면 떠 있을 자리의 높이. 물이 얕아 바닥에 닿거나 못 뜨면 null
+    at: (k, p) => {
+      const y = ground.level(p[0], p[2]);
+      if (y === null) return null;
+      const d = draft(k);
+      if (d === null) return null;
+      const h = y - d - (bodies.of(k) ? 0 : things.form(k).lo[1]);
+      return h > ground.y(p[0], p[2]) + (bodies.of(k) ? 0.45 : 0.01) ? h : null;
+    },
+  };
+};

@@ -30,6 +30,12 @@ export const make = ({ known, truth, mind, from }) => {
     SEEN.set(key, S);
     return S;
   };
+  // 처음에 불씨가 묻힌 화덕들 처음 표의 몇째
+  const EMBERS = (truth.embers ?? []).flatMap((e) => {
+    const p = known.first[e.of]?.at.p,
+      h = p ? known.first.findIndex((o) => known.kinds[o.kind].pit && o.at.p && Math.abs(o.at.p[0] - p[0]) < 0.6 && Math.abs(o.at.p[2] - p[2]) < 0.6) : -1;
+    return h < 0 ? [] : [h];
+  });
   return (q, i) => {
     const eats = {},
       off = (what) => 0.85 + 0.3 * chance(q.key, '어림', what);
@@ -38,8 +44,39 @@ export const make = ({ known, truth, mind, from }) => {
       if (e) eats[like] = { h: Math.round(((e.kcal ?? 0) / truth.unit.kcal) * off(like) * 10) / 10, d: Math.round((e.L ?? 0) * truth.unit.sip * off(like + ' L') * 10) / 10, ...(e.raw ? { raw: 1 } : {}) };
     }
     /* 다니는 데에서 본 것을 안다. 얼마나 오래 살았는지는 묻지 않는다: 가 본 데가 말한다 */ const places = (q.roams ?? []).map((k) => known.places[k]).map((o) => ({ p: o.p, r: o.r ?? 1.5 })),
-      L = [...places, ...(q.at.bed === undefined ? [] : [{ p: known.first[q.at.bed].at.p, r: 1 }])].map(seen);
+      L = [...places, ...(q.at.bed === undefined ? [] : [{ p: known.first[q.at.bed].at.p, r: 1 }])].map(seen),
+      on = known.first.map((_, j) => (L.some((S) => S.has(j)) ? 1 : 0));
+    /* 간밤에 어느 화덕에 불씨를 묻었는지는 그 화덕을 보고 사는 사람이 안다. 얼마나 갈지는 어림이다 */ const start = truth.start ?? 0,
+      embers = {};
+    for (const h of EMBERS) if (on[h]) embers[h] = { t: start - 21600, until: start + Math.round(14400 * off('불씨')) };
+    // 함께 살아온 사이는 서로의 얼굴과 이름과 사는 집을 안다. 다른 땅에서 온 사람과는 서로 하나도 모른다. 사이는 자료에 적힌 것, 없으면 식구 75 이웃 20(옛 엔진 mind.rel)
+    const folks = () => {
+      const F = known.faces,
+        A = truth.people,
+        me = q.face ?? i,
+        my = F[me] ?? {},
+        lodge = (k) => (A[k]?.since ?? 9) < 2,
+        kin = (k) => (my.home !== undefined && my.home !== null && F[k].home === my.home && !lodge(k) && !lodge(me)) || my.kids?.includes(k) || F[k].kids?.includes(me) || my.mate === k,
+        who = {},
+        rel = {},
+        voices = {},
+        homes = {},
+        kit = {};
+      F.forEach((f, k) => {
+        if (k === me || !A[k] || !!A[k].from !== !!q.from) return;
+        const mine = kin(k),
+          like = q.likes?.[k] ?? (mine ? 75 : 20);
+        who[k] = { f: 0, nm: f.name, told: 1, ...(f.home === null || f.home === undefined ? {} : { home: f.home }), ...(mine ? { kin: 1 } : {}), ...(f.age < 14 ? { young: 1 } : {}), ...(my.kids?.includes(k) ? { mine: 1 } : {}), ...(f.kids?.includes(me) || (mine && f.age > (my.age ?? 30) + 25) ? { elder: 1 } : {}) };
+        rel[k] = { like, sore: 0, no: -1e9, base: mine ? 75 : 20 };
+        voices[A[k].face ?? k] = k;
+        for (const n of A[k].mine ?? []) kit[n] = k;
+      });
+      for (const n of q.mine ?? []) kit[n] = 'me';
+      /* 어느 집이 어디이고 거기 있던 것이 무엇인지는 이 땅에 산 사람이 안다 */ if (!q.from) for (const o of known.places) if (o.home !== undefined) homes[o.home] = { p: o.p, r: o.r, from: o.first[0], to: o.first[1] };
+      return { nm: my.name ?? null, age: q.age ?? my.age ?? 30, home: my.home ?? null, who, rel, voices, homes, kit, heart: q.heart ? { lonely: q.heart.lonely, bored: q.heart.bored } : {} };
+    };
     return mind.born({
+      more: { ...folks(), embers },
       me: q.face ?? i,
       tall: q.tall,
       nature: { 부지런: 0.5, 겁: 0.5, 성미: 0.5, ...q.nature },
@@ -50,7 +87,7 @@ export const make = ({ known, truth, mind, from }) => {
       lure: truth.common?.lure ?? {},
       /* 이름을 아는 것. 늘 보고 살면서 먹지 않았으면 먹는 것이 아닌 줄 안다 */ names: q.knows?.names ?? truth.common?.kinds ?? [],
       places,
-      on: known.first.map((_, j) => (L.some((S) => S.has(j)) ? 1 : 0)),
+      on,
     });
   };
 };

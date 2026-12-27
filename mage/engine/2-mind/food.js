@@ -26,6 +26,8 @@ export const make = (C) => {
     const e = m.eats[like] ?? guess(m, like);
     return e?.no && m.t - e.no > AGAIN ? { ...e, no: undefined } : e;
   };
+  // 어려서부터 먹은 것인가. 몇 번인지 세지 않고, 누구에게 배운 것도 아니다
+  const old = (e) => !!e && e.n === undefined && e.src === undefined;
   // 먹고 나서 몸이 달라진 만큼으로 배운다. was now 삼키기 앞과 뒤의 { hunger, thirst }, n 삼킨 만큼. 배가 다 찬 뒤로는 얼마나 더 찼는지 못 느낀다
   // 처음 먹어 본 것은 그대로 믿고, 먹어 온 것은 조금씩 고쳐 안다
   const felt = (m, like, was, now, n) => {
@@ -39,12 +41,46 @@ export const make = (C) => {
       { sure: _, ...k } = e;
     m.eats = { ...m.eats, [like]: { ...k, h: Math.round(per(was.hunger, now.hunger, e.h) * 10) / 10, d: Math.round(per(was.thirst, now.thirst, e.d) * 10) / 10 } };
   };
-  // 먹어 봤다. 못 삼켜 봤다(no): 이대로는 못 먹는 것이다
+  // 먹어 봤다. 못 삼켜 봤다(no): 이대로는 못 먹는 것이다. 어려서부터 먹은 것이 아니면 몇 번 먹었는지 센다
   const tried = (m, like, no) => {
-    const e = eff(m, like) ?? { h: 0, d: 0, sure: 0 };
-    if (m.eats[like] && !no && !m.eats[like].no) return;
-    const { no: _, ...k } = e;
-    m.eats = { ...m.eats, [like]: no ? { ...k, no } : k };
+    const was = m.eats[like],
+      n = old(was) ? undefined : no ? (was?.n ?? 0) : Math.min(9, (was?.n ?? 0) + 1);
+    if (was && !no && !was.no && was.n === n) return;
+    const { no: _, n: __, src, ...k } = eff(m, like) ?? { h: 0, d: 0, sure: 0 };
+    m.eats = { ...m.eats, [like]: { ...k, ...(n === undefined ? {} : { n }), ...(no ? { no, ...(src === undefined ? {} : { src }) } : {}) } };
   };
-  return { eff, tried, felt };
+  // 남이 먹는 것을 보았거나 먹을 것이라고 들었다. 먹을 만한 것으로 안다. 옛 엔진(mind.heed)의 수. 새로 배웠으면 참
+  const heed = (m, like, src) => {
+    if (m.eats[like] || !words(like).length) return false;
+    const g = guess(m, like) ?? { h: 0, d: 0 },
+      wet = C.kinds[like].flows;
+    m.eats = { ...m.eats, [like]: { h: wet ? g.h : Math.max(g.h, 10), d: wet ? Math.max(g.d, 20) : g.d, src } };
+    return true;
+  };
+  // 먹고 앓는 것이라고 안다. src 는 겪은 사람('me')이거나 말해 준 사람, hurt 는 앓은 만큼 0 ~ 100. 여러 번 먹고 멀쩡했던 것은 말만 듣고 믿지 않는다. 문턱은 옛 엔진(talk.tell)의 셋
+  const warn = (m, like, src, hurt = 60) => {
+    const e = m.eats[like];
+    if (e?.ill || (src !== 'me' && (old(e) || e?.n > 3))) return false;
+    const { sure: _, ...k } = eff(m, like) ?? { h: 0, d: 0 };
+    m.eats = { ...m.eats, [like]: { ...k, ill: 1, by: src, hurt, t: m.t, ...(e || src === 'me' ? {} : { src }) } };
+    /* 지금 그것을 먹으러 가던 길이면 갈 까닭이 없어졌다 */ if (m.doing?.key?.like === like) m.doing = { ...m.doing, v: 0 };
+    return true;
+  };
+  // 앓는다. 네 시간 안에 먹은 것 가운데 가장 낯선 것을 탓한다. 틀릴 수 있다. 옛 엔진(mind.blame)
+  const blame = (m, hurt) => {
+    let b = null,
+      bn = 4;
+    for (const q of m.bit) {
+      const e = m.eats[q.x],
+        n = old(e) ? 9 : (e?.n ?? 0);
+      if (m.t - q.t < 14400 && n < bn) {
+        bn = n;
+        b = q.x;
+      }
+    }
+    return b !== null && warn(m, b, 'me', hurt) ? b : null;
+  };
+  // 입에 넣기 겁나는 만큼: 앓는 줄 아는 것과 낯선 것. 옛 엔진(mind.dare)의 식
+  const dare = (m, e) => (e.ill ? 20 + e.hurt * 0.8 : 0) + (e.sure === undefined ? 0 : (1 - e.sure) * (9 + 26 * m.nature.겁 - (m.age < 14 ? 7 : 0)));
+  return { eff, tried, felt, heed, warn, blame, dare };
 };

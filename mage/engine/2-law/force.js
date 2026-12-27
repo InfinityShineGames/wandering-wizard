@@ -15,7 +15,6 @@ const BLADE = 0.004,
   NIL = 0.01,
   /* 한 번 휘두르는 데 드는 초. 48W로 80J쯤을 내는 사이. 잠정 */ SWING = 2,
   /* 버티고 선 사람의 발이 땅을 미는 정도. 옛 hands.js, 잠정 */ SOLE = 0.5,
-  /* 쥔 손은 제가 당기는 힘의 이만큼까지 버틴다. 옛 엔진은 힘이 한 배 반이어야 뺏었다 */ GRASP = 1.5,
   /* 두 손으로 꺾을 때 손과 손 사이의 반(m) */ APART = 0.3,
   /* 한 번 뒤집힌 흙은 이만큼 쉽게 떠진다. 옛 doing.js LOOSE */ LOOSE = 4,
   /* 파낸 흙이 떨어지는 거리(m). 옛 엔진은 한 걸음 옆 칸 */ TOSS = 1;
@@ -167,25 +166,7 @@ export const make = (read, submit, truth, known) => {
     const o = things.of(k),
       act = actOf(g, who),
       H = o.at.hand.filter((h) => h !== who);
-    if (H.length) {
-      /* 여럿이 쥐었다: 저마다 당기는 힘을 다 더해, 손아귀가 못 버티는 손이 풀린다 */ const pull = (h) => {
-          const a = bodies.of(h).hands?.act,
-            mine = a?.do === 'force' && a.on?.hand !== undefined && things.held(h)[a.on.hand]?.k === k;
-          if (!mine) return [0, 0, 0];
-          const x = actOf(a, h);
-          return x.dir.map((v) => v * shove(x));
-        },
-        P = o.at.hand.map((h) => [h, pull(h)]);
-      for (const h of H) {
-        const b = bodies.of(h),
-          F = P.filter(([i]) => i !== h).reduce((s, [, f]) => s.map((v, i) => v + f[i]), [0, 0, 0]),
-          N = Math.sqrt(F[0] * F[0] + F[1] * F[1] + F[2] * F[2]),
-          grasp = b.alive && !b.asleep ? GRASP * shove({ S: strong(h), size: 1 }) : 0.1 * GRASP * shove({ S: strong(h), size: 1 });
-        if (N > grasp && who === P.filter(([i]) => i !== h).sort((x, y) => len(y[1]) - len(x[1]) || (bodies.of(x[0]).key < bodies.of(y[0]).key ? -1 : 1))[0][0]) submit([['things.let', k, h, { p: things.at(k, time.now()).p }], ['bodies.feel', h, { what: 'pull', dir: F.map((v) => Math.round((v / N) * 100) / 100), n: Math.round(N) }]], who);
-        else if (N > 1) submit([['bodies.feel', h, { what: 'pull', dir: F.map((v) => Math.round((v / N) * 100) / 100), n: Math.round(N) }]], who);
-      }
-      return submit([tire(who, act, sec)], who);
-    }
+    /* 함께 쥔 것의 겨루기는 tug 가 한다 */ if (H.length) return false;
     /* 혼자 쥔 가늘고 긴 것은 꺾인다 */ const f = things.form(k),
       e = f.parts.length === 1 && o.n === 1 ? longOf(f.parts[0]) : null,
       hold = truth.kinds[o.kind]?.hold ?? truth.mats[known.kinds[o.kind].mat].hold;

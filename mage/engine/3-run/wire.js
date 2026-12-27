@@ -20,6 +20,7 @@ import { make as firstOf } from '../1-world/2-from/first.js';
 import { make as seeOf } from '../1-world/2-from/see.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
+import { make as mufflesOf } from '../1-world/2-from/muffles.js';
 // 힘과 이어짐:
 import { make as holdOf } from '../1-world/2-from/hold.js';
 import { make as motionOf } from '../1-world/2-from/motion.js';
@@ -29,6 +30,12 @@ import { make as bendOf } from '../1-world/2-from/bend.js';
 import { make as pushesOf } from '../1-world/2-from/pushes.js';
 import { make as blows } from '../1-world/1-own/blows.js';
 // 물과 불:
+import { make as fire } from '../1-world/1-own/fire.js';
+import { make as rainOf } from '../1-world/2-from/rain.js';
+import { make as banksOf } from '../1-world/2-from/banks.js';
+import { make as breezeOf } from '../1-world/2-from/breeze.js';
+import { make as burnOf } from '../1-world/2-from/burn.js';
+import { make as floatOf } from '../1-world/2-from/float.js';
 // 만들기와 자람:
 // 병과 짐승:
 const pick = (from, names, who) => {
@@ -40,8 +47,6 @@ const pick = (from, names, who) => {
   }
   return o;
 };
-const DARK = Object.freeze([]),
-  STILL = Object.freeze([0, 0]);
 export const wire = (land, { seed, strict }) => {
   const own = {
       time: time({ seed }),
@@ -57,13 +62,14 @@ export const wire = (land, { seed, strict }) => {
       // 힘과 이어짐:
       blows: blows(),
       // 물과 불:
+      fire: fire(),
       // 만들기와 자람:
       // 병과 짐승:
     },
     { truth, known } = land,
     T = own.things.read,
     S = solid({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, known });
-  S.watch(() => [own.ground.rev('wall') + own.ground.rev('floor'), own.joins.rev()]);
+  S.watch(() => [own.ground.rev('floor'), own.joins.rev()]);
   const covers = coversOf(S),
     { rests, on, base, borne, gap } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
     /* 그것이 묶고 있는 것들. 걸려 있기만 하면 걸린 데 */ knots = (k) => {
@@ -71,8 +77,13 @@ export const wire = (land, { seed, strict }) => {
       return h === undefined ? [] : [h, ...own.joins.read.of(h).flatMap((j) => (j.by.k === k ? [j.a, j.b] : []))];
     },
     { find, can, pool, earth, palm, skin, mark, above } = reach({ knots, things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
+    rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
+    banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
+    breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read }),
+    burn = burnOf({ things: T, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, sky: own.sky.read, breeze, known, truth }),
+    float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
-    see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불이 있으면 그 빛 [{ p, W }]. 바뀔 때만 새 목록을 준다 */ fires: () => own.fire?.read.lights() ?? DARK }),
+    see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
     // 이 몸이 그 자세가 되면 차지할 모양
     up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, T.dry(k), truth.mats[known.kinds[T.of(k).kind].mat].dens),
     // 그것에 함께 손을 대고 있는 다른 이의 수
@@ -81,8 +92,7 @@ export const wire = (land, { seed, strict }) => {
     clear = (a, b) => !between(S.blocks(), a, b),
     hold = holdOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
     halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches }),
-    /* 물 묶음이 땅에 흐르는 빠르기를 달면 그것을 쓴다 */ stream = own.ground.read.flow ?? (() => STILL),
-    currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream, kinds: known.kinds }), { wet: !!own.ground.read.flow }),
+    currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream: own.ground.read.run, kinds: known.kinds }), {}),
     { bent, loads, built } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, sky: own.sky.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes }),
@@ -109,6 +119,7 @@ export const wire = (land, { seed, strict }) => {
       see,
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
+      muffles: mufflesOf({ things: T, blocks: S.blocks }),
       // 힘과 이어짐:
       touches: hold.touches,
       group: hold.group,
@@ -138,6 +149,11 @@ export const wire = (land, { seed, strict }) => {
       pushes,
       driven: motion.driven,
       // 물과 불:
+      rain,
+      banks,
+      breeze,
+      burn,
+      float,
       // 만들기와 자람:
       // 병과 짐승:
     },

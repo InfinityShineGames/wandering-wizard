@@ -147,7 +147,7 @@ test('버그 4: 둘이 한 데를 파고 쌓아도, 쌓던 데를 도로 파도 
       g = w.own.ground.read,
       kg = g.total() + w.T.total();
     w.run(230);
-    const H = g.cells().map((c) => g.dug(c));
+    const H = Array.from({ length: g.N * g.N }, (_, c) => g.dug(c));
     ok.ok(Math.abs(g.total() + w.T.total() - kg) < 1e-6);
     ok.ok(Math.abs(H.reduce((s, v) => s + v, 0)) < 1e-9);
     return H.filter((v) => v < 0).reduce((s, v) => s - v, 0);
@@ -166,15 +166,4 @@ test('말뚝의 머리를 치면 땅에 박힌다. 세게 칠수록 깊다. 보�
   const a = -at(drive(1, 60), '말뚝')[1],
     b = -at(drive(0.4, 60), '말뚝')[1];
   ok.ok(a > 0.1 && a > b * 1.2, `${a} ${b}`);
-});
-test('버그 11: 쥔 것을 당기면 손아귀보다 세야 뺏는다. 잠든 손에서는 쉽게 빠진다', () => {
-  const tug = (strong, sleepy) => {
-    const w = world([man(1, [0, 0, 0], sleepy ? { body: { hunger: 0, thirst: 0, tired: 50, sleepy: 95, gut: 0 } } : {}), man(2, [0, 0, 1], { dir: [0, -1], strong })], [{ kind: '막대', at: { p: [0, 0, 0.5] } }], { 1: [[grip([0, 0, 0.5], '막대'), rest(100)]], 2: [[grip([0, 0, 0.5], '막대'), rest(1), force({ hand: 0 }, [0, 0, 1], 1, 5)]] }, { more });
-    w.run(10);
-    return w;
-  };
-  const a = tug(12);
-  ok.equal(one(a, '막대').at.hand.length, 2);
-  ok.ok(felt(a, 1).some((f) => f.what === 'pull'));
-  ok.deepEqual(tug(24).show('막대')[0][1].hand, [2]);
 });

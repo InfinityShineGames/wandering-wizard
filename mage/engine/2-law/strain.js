@@ -6,7 +6,7 @@ import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 import { peak, springOf } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -71,6 +71,12 @@ export const make = (read, submit, truth, known) => {
     R.r = r;
     return R;
   };
+  // 물이 띄우고 있나
+  const afloat = (k) => {
+    const p = things.at(k, time.now()).p,
+      y = from.float.at(k, p);
+    return y !== null && p[1] <= y + 0.03;
+  };
   const launch = (k, go = {}) => {
     const t = time.now(),
       o = things.of(k);
@@ -134,7 +140,7 @@ export const make = (read, submit, truth, known) => {
       launch(k, { w: [(0.15 * b.lean[0]) / n, 0, (0.15 * b.lean[2]) / n], root: b.root, wind });
     }
     const sure = laden || R.untie.length + R.snap.size + R.up.size > 0;
-    for (const k of R.loose) if (things.of(k) && things.still(k) && (sure || joins.of(k).length || moves(k, wind))) launch(k, { wind });
+    for (const k of R.loose) if (things.of(k) && things.still(k) && !afloat(k) && (sure || joins.of(k).length || (moves(k, wind) && /* 바람 없이도 움직이는 것은 바람 탓이 아니다: 처음부터 겹쳐 놓인 솥과 화로를 바람이 들어 올리지 않는다 */ !(wind && moves(k))))) launch(k, { wind });
   };
   // 맞은 것. 붙들린 것은 휘며 멈추는 힘을, 그냥 놓인 것은 밀려난 빠르기를 얻는다
   const hits = () => {
@@ -276,13 +282,21 @@ export const make = (read, submit, truth, known) => {
     }
     return new Set(OF.values());
   };
+  // 흐르는 물에 잠겨 있나
+  const streams = (k) => {
+    const p = things.at(k, time.now()).p,
+      v = ground.run(p[0], p[2]);
+    return v[0] * v[0] + v[1] * v[1] > 0.0004;
+  };
   const slow = () => {
     const v = Math.ceil(sky.wind() / NOTCH) * NOTCH;
-    if (v < BREEZE && !from.currents.wet) return;
+    const calm = v < BREEZE;
     const d = sky.blows();
     for (const g of flocks()) {
       const sig = [v, d[0], d[1], ...g.ks.map((k) => Math.round(things.kg(k) * 10))].join();
       if (g.was === sig) continue;
+      /* 바람이 없으면 흐르는 물에 잠긴 것만 본다. 매이지도 박히지도 않은 것은 물에 떠내려가고, 가벼운 천은 바람에 날린다: 그것은 물과 바람의 법칙이 한다 */ const free = g.ks.length === 1 && !joins.of(g.ks[0]).length && !from.touches(g.ks[0]).some((x) => !x.k && x.d > 0.08);
+      if ((calm || (free && truth.kinds[things.of(g.ks[0]).kind]?.air)) && (free || !g.ks.some(streams))) continue;
       const push = g.ks.flatMap((k) => from.currents(k, v).map(([p, F]) => [k, p, F]));
       g.was = sig;
       if (!push.length) continue;

@@ -52,10 +52,19 @@ export const make = ({ known, truth }) => {
     R = { block: 0, floor: 0, place: 0 },
     /* 길이나 눈길이나 딛는 면을 바꾼 것의 번호를 난 차례로. 나온 값을 세는 쪽이 어디까지 셌는지를 쥔다. 저장하지 않는다 */ LOG = { from: 0, L: [] },
     /* 자리가 바뀐 것 모두 */ MOVED = { from: 0, L: [] },
-    FORMS = new Map();
+    FORMS = new Map(),
+    PILES = new Map() /* 흐르는 것은 양마다 */;
   // 생김새 하나의 상자들과 마른 무게와 크기
   const formOf = (th) => {
-    if (known.kinds[th.kind]?.flows) return pile(th);
+    if (known.kinds[th.kind]?.flows) {
+      const key = th.kind + ' ' + (th.n ?? 1);
+      let p = PILES.get(key);
+      if (!p) {
+        if (PILES.size > 4000) PILES.clear();
+        PILES.set(key, (p = freeze(pile(th))));
+      }
+      return p;
+    }
     const key = th.shape ?? th.kind;
     let f = FORMS.get(key);
     if (f) return f;
@@ -190,11 +199,12 @@ export const make = ({ known, truth }) => {
     if (!o) throw new Error('없는 번호 ' + k);
     return o;
   };
+  /* 탄 만큼(burnt) 가벼워진다. 흐르는 것은 양이 줄므로 따로 세지 않는다 */ const lean = (o, f) => (f.flows ? o.n : o.n * f.kg * (1 - (o.s.burnt ?? 0)));
   const wetKg = (o, dry) => (o.s.wet ? dry * o.s.wet * (truth.mats[known.kinds[o.kind].mat].sip ?? 0) : 0);
   const kg = (k) => {
     const o = need(k),
       f = formOf(o),
-      dry = f.flows ? o.n : o.n * f.kg;
+      dry = lean(o, f);
     return dry + wetKg(o, dry);
   };
   // 무게로 평균한 상태. 받은 일은 갈래마다 따로다
@@ -273,9 +283,8 @@ export const make = ({ known, truth }) => {
     bulk,
     // 젖은 물을 뺀 무게
     dry: (k) => {
-      const o = need(k),
-        f = formOf(o);
-      return f.flows ? o.n : o.n * f.kg;
+      const o = need(k);
+      return lean(o, formOf(o));
     },
     of: (k) => M.get(k) ?? null,
     all: () => [...M.values()],
@@ -451,7 +460,7 @@ export const make = ({ known, truth }) => {
     rev: (w) => R[w],
     save: () => [...M.values()],
     load: (L) => {
-        for (const m of [M, KEPT, GRID, POS, BOXES, ways, FORMS]) m.clear();
+        for (const m of [M, KEPT, GRID, POS, BOXES, ways, FORMS, PILES]) m.clear();
       for (const o of L) {
         const f = freeze(structuredClone(o));
         M.set(f.k, f);
