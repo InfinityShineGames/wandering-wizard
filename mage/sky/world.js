@@ -1712,7 +1712,7 @@ export class World {
     if (me.path && me.plan[0]?.run && !me.plan[0].flee) me.path = null;
     if (me.path) {
       if (me.think && this.weigh(me)) return;
-      if (me.tug && this.tugged(me)) return;
+      if (me.drawn && this.drawnOff(me)) return;
       return this.walk(me);
     }
     if (me.eating) {
@@ -2027,7 +2027,9 @@ export class World {
       }
   }
   walk(me) {
-    /* 여럿이 든 것은 힘을 더한 쪽으로 간다 */ if ((me.grip?.up || me.bear) && this.tugs(me) !== me.id) return;
+    /* 여럿이 든 것은 힘을 더한 쪽으로 간다 */ const T = (me.grip?.up || me.bear) && this.crewOf(me).length > 1 ? this.tugs(me) : null;
+    if (T && T.lead !== me.id) return;
+    const goal = me.path.at(-1);
     if (this.pitL?.length && this.minds(me) && me.spot && !me.via) me.path = this.goes(me, [me.x, me.z], me.spot);
     const tr = (this.trail[me.id] = [[me.x, me.z]]);
     let v =
@@ -2039,7 +2041,12 @@ export class World {
       (1 - 0.35 * Math.min(1, Math.max(me.wound?.왼다리 ?? 0, me.wound?.오른다리 ?? 0))) *
       (me.g.피로 > 88 ? 0.75 : 1) *
       (M.kg(me.hand) > 9 ? 0.85 : 1) *
-      /* 여럿이 든 것을 끌고 갈 때. 잠정 */ (me.grip ? 0.5 : 1);
+      /* 여럿이 든 것을 끌고 갈 때. 잠정 */ (me.grip ? 0.5 : 1) *
+      (T?.k ?? 1);
+    if (T?.off) {
+      /* 뜻이 갈리면 누구의 길도 아닌 데로 끌려간다. 막힌 데면 제 길로 돌아간다 */ const to = [me.x + T.u[0] * v, me.z + T.u[1] * v];
+      if (free(...to) && !this.split(me.x, me.z, ...to)) me.path = [to, goal];
+    }
     while (v > 0 && me.path.length) {
       const p = me.path[0],
         dx = p[0] - me.x,
@@ -2060,6 +2067,7 @@ export class World {
         tr.push([me.x, me.z]);
       }
     }
+    if (T?.off && me.path?.length && !(me.x === goal[0] && me.z === goal[1])) me.path = [...this.goes(me, [me.x, me.z], goal)];
     this.feet(me, tr);
     if (me.swim || !me.path || me.dead) return;
     if (STREAM) {
@@ -2314,7 +2322,7 @@ export class World {
     const x = s.with ?? null,
       act = { x, dir: s.dir, size: s.size, S: M.strong(me) };
     if (x && this.has(P_(me.id), x) < 1) return false; /* 손에 있어야 그것으로 한다 */
-    if (x && isFuel(x) && isFuel(s.on)) return this.chafes(me, s, act);
+    if (x && s.on && isFuel(x) && isFuel(s.on)) return this.chafes(me, s, act); /* 비비려면 맞댈 것이 있어야 한다 */
     return this.toils(me, s, (r, at, h) => (r.J && this.meets(r, h, s.on) ? works(r, act, at) : 0), (0.1 + 0.02 * shape(x).w) * s.size, act);
   }
   // 잇기 가운데 놓인 것에 하는 둘: 긴 것을 두르고, 뜨거운 것을 댄다

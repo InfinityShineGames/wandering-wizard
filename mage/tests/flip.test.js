@@ -40,8 +40,8 @@ test('함께 든 것은 힘을 더한 쪽으로 간다. 센 사람을 바꾸면 
   ]) {
     const A = pull(ids, [W1, E1], [30, 72], undefined, 3),
       B = pull(ids, [W1, E1], [72, 30], undefined, 3);
-    ok.ok(A.dx < -0.5, `${ids} 서쪽이 센데 ${A.dx}`);
-    ok.ok(B.dx > 0.5, `${ids} 동쪽이 센데 ${B.dx}`);
+    ok.ok(A.dx < -0.25, `${ids} 서쪽이 센데 ${A.dx}`);
+    ok.ok(B.dx > 0.25, `${ids} 동쪽이 센데 ${B.dx}`);
   }
 });
 test('뜻이 같으면 함께 가고 묻지 않는다. 뜻이 다르면 묻고, 좋아하면 따라가고 싫으면 놓는다', () => {
@@ -53,6 +53,60 @@ test('뜻이 같으면 함께 가고 묻지 않는다. 뜻이 다르면 묻고, 
   ok.equal(asks(kind.W, 2), 1, '끌리는 사람은 어디로 가는지 한 번 묻는다');
   ok.ok(kind.Q[1].grip && kind.Q[1].whom === 1, '좋아하는 사람이면 제 갈 데를 두고 따라간다');
   ok.ok(!cold.Q[1].grip, '싫은 사람이면 손을 놓는다');
+});
+test('비스듬히 갈리면 누구의 길도 아닌 사이로, 남은 힘만큼 천천히 간다', () => {
+  const N1 = [-9, -17],
+    { W, Q } = pull([1, 2], [W1, N1], [30, 30], undefined, 0),
+    p = [Q[0].x + Q[1].x, Q[0].z + Q[1].z].map((v) => v / 2);
+  run(W, 3);
+  const d = [(Q[0].x + Q[1].x) / 2 - p[0], (Q[0].z + Q[1].z) / 2 - p[1]];
+  ok.ok(d[0] < -0.4 && d[1] < -0.4, `${d}`);
+  const both = pull([1, 2], [W1, W1], [30, 30], undefined, 3);
+  ok.ok(Math.hypot(...d) < Math.abs(both.dx) * 0.9, `${Math.hypot(...d)} ${both.dx}`);
+});
+test('셋이 들어도, 어느 쪽 끝을 쥐어도 들보의 길이는 그대로다', async () => {
+  const { KIND } = await import('../sky/stuff.js'),
+    half = KIND(x).half;
+  for (const who of [
+    [1, 2],
+    [1, 2, 3],
+    [3, 2, 1],
+  ]) {
+    const W = stage(10, who),
+      Q = who.map((id, i) => at(W, id, -10 + 1.2 * i, -5));
+    W.put('s:널터', x, [{ n: 1, made: [], day: W.t, P: [[-8.6, 0.08, -5.6, 1, 0]] }]);
+    Q.forEach((q, i) => {
+      q.at = 's:널터';
+      W.set(q, { why: '심심', v: 12, s: [wait(1), grip, wait(6 - i), { a: '이동', xz: E1, r: 1 }, wait(40)] });
+    });
+    run(W, 20, () => Q[0].grip?.moved);
+    const L = Q[0].grip;
+    for (let i = 0; i < 5 && L; i++) {
+      run(W, 1);
+      ok.ok(Math.abs(Math.hypot(L.a[0] - L.b[0], L.a[2] - L.b[2]) - 2 * half) < 0.02, `${who} ${JSON.stringify([L.a, L.b])}`);
+    }
+  }
+});
+test('다 와서 한 뼘 남아도 멈춰 서 있지 않는다', () => {
+  for (let k = 0; k < 24; k++) {
+    const { W, Q } = pull([1, 2], [[-13 - k * 0.07, -5], [-13 - k * 0.07, -5]], [30, 30], undefined, 0);
+    ok.ok(run(W, 25, () => !Q[0].path && !Q[1].path) < 25, `${k} ${JSON.stringify(Q.map((q) => [q.x, q.path]))}`);
+  }
+});
+test('한 뼘 넘는 데서 외친 말도 닿고, 안 들릴 데면 나가지 않는다', () => {
+  const say = (d) => {
+    const W = stage(10, [1, 2]),
+      a = at(W, 1, -9.6, -5),
+      b = at(W, 2, -9.6 + d, -5);
+    W.say(a, { to: 2, c: { x, at: 's:널터', n: 1 } });
+    run(W, 4);
+    return W.log.filter((e) => e.a === '말' && e.w === 1).map((e) => e.loud);
+  };
+  const near = say(2),
+    far = say(9);
+  ok.equal(near.length, 1);
+  ok.equal(far.length, 1);
+  ok.ok(far[0] > near[0], `${far} ${near}`);
 });
 // 한 사람이 이어 묶은 것을 세우고 있고, 다른 사람은 그것이 버티지 못함을 겪어 안다
 const watch = (o = {}) => {

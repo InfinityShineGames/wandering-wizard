@@ -1130,7 +1130,7 @@ export const Span = {
         if (S.parts.some((q) => !p.parts.some((o) => alike3(q, o)))) p.t = -1e9;
         p.saw = S.parts.length;
       }
-      const lack = p && !p.none && !p.fill && this.short3(me, k, p);
+      /* 들은 그림은 내게 없는 것도 그 사람이 마련할 셈일 수 있다 */ const lack = p && !p.none && !p.fill && p.from === undefined && this.short3(me, k, p);
       if (!p || p.sig !== sig || lack || this.t - p.t > (p.none ? 360 : 1440) || (p.fill && this.t - p.t > 60)) {
         const old = p,
           o2 = P[twin(k)],
@@ -1160,7 +1160,7 @@ export const Span = {
     const H = me.mem.hands?.[k] ?? me.mem.hands?.[twin(k)] ?? {};
     return Object.keys(H)
       .map(Number)
-      .filter((w) => w !== me.id && !me.mem.gone?.[w])
+      .filter((w) => w !== me.id && !me.mem.gone?.[w] && this.t - H[w] < 2880) /* 이틀 넘게 안 보인 사람은 손을 뗀 것으로 여긴다. 잠정 */
       .sort((a, b) => H[b] - H[a]);
   },
   // 버티지 못하는 것을 겪어 아는데 지금 눈앞에서 그렇게 잇고 있다. 저 사람이 아는지는 모른다: 함께 겪었거나 내가 말한 적이 있으면 알겠거니 한다
@@ -1173,7 +1173,7 @@ export const Span = {
   },
   // 남이 벌여 놓은 일을 거들려면 어떻게 지을 생각인지 물어본다. 듣기 전에는 보이는 것에서 제 나름으로 짐작한다
   consults(me, k, S, p) {
-    if (!S || S.whole || !S.parts.length || p.from !== undefined || (me.mem.asked3?.[k] ?? -1e9) >= p.t) return;
+    if (!S || S.whole || !S.parts.length || p.from !== undefined || this.t - (me.mem.asked3?.[k] ?? -1e9) < 1440) return; /* 하루에 한 번. 잠정 */
     const w = this.busyAt(me, k)[0];
     if (w === undefined || Object.keys(me.mem.hands[k] ?? me.mem.hands[twin(k)]).includes(P_(me.id).slice(1))) return;
     (me.mem.asked3 ??= {})[k] = this.t;
@@ -1458,11 +1458,12 @@ export const Span = {
       M.remember(q, e, this.t);
       if (live || f.own) continue;
       q.mem.fall = { k: f.k, how: bad.how, push: bad.by };
-      const C = (q.mem.craft ??= {});
+      const C = (q.mem.craft ??= {}),
+        C0 = { ...C };
       if (bad.how === '묶은 데') C.nolash = 1;
       else if (bad.how === '떠내려감') C.turns = Math.max(style(q).turns, (bad.q.ties ?? 1) + 1);
       else lesson(q, bad.how, { deep: bad.q.deep, turns: bad.q.ties, tilt: f.tilt });
-      /* 곁에 함께 있던 사람도 알겠거니 한다 */ for (const o of seen) if (o !== q && this.open(q, o)) for (const key in C) if (C[key]) (q.mem.told ??= {})[o.id + key] ??= C[key];
+      /* 곁에 함께 있던 사람도 알겠거니 한다 */ for (const o of seen) if (o !== q && this.open(q, o)) for (const key in C) if (C[key] && C[key] !== C0[key]) (q.mem.told ??= {})[o.id + key] = C[key];
       irk(q, f.k[0] === 'c' ? `c:${sideOf(q.x, q.z)}:${f.z}` : f.k, 1.2, this.t, 0);
     }
     for (const q of fallen) this.plunge(q, f.k, bad.how);

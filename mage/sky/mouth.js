@@ -127,7 +127,7 @@ export const Mouth = {
     me.voice.shift();
     const k = v.k,
       q = this.p[k.to];
-    if (!q || q.sleep || d2(q, me) > 36 || !this.open(q, me)) {
+    if (!q || q.sleep || !this.callable(me, q)) {
       if (k.re !== undefined && q?.wait) q.wait.done = false;
       return;
     }
@@ -135,7 +135,7 @@ export const Mouth = {
   },
   // 힘껏 외치면 저 사람에게 들리나
   callable(me, q) {
-    return !q.away && !q.sleep && this.open(q, me) && this.hears(q, me.x, me.z, 1) > 0;
+    return !q.away && this.open(q, me) && this.hears(q, me.x, me.z, 1) > 0;
   },
   // 얼마나 크게 말하나: 그 사람에게 닿을 만큼. 화가 나면 저도 모르게 커지고, 가까이 있는 사람 이야기는 낮춘다
   loudness(me, q, c) {
@@ -211,6 +211,7 @@ export const Mouth = {
       delete q.mem.lost2;
       this.accuse(q, o.x, o.n);
     }
+    /* 함께 든 것을 어디로 가져가는지 들었다 */ if (e.c.will && f.a === HAND && q.mem.yank?.w === me.id && q.mem.yank.x === f.x) q.mem.yank.to = f.to;
     if (JOIN && f.pic?.parts) r = this.follows(q, f, me.id) ?? r;
     if (JOIN && f.irk && f === k.c) {
       let on = f.irk;
