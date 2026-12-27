@@ -7,7 +7,8 @@ export const needs = {
 };
 // 그릇으로 뜨고 붓는 빠르기 · 두 손으로 떠 나르는 빠르기(kg/s). 양동이 하나를 3초에. 잠정
 const SCOOP = 3,
-  HANDS = 0.2;
+  HANDS = 0.2,
+  /* 이만큼은 그릇에 남기지 않는다(kg) */ DREG = 0.01;
 export const make = (read, submit, truth, known) => {
   const base = lay.make(read, submit, truth, known),
     { things, ground, from } = read,
@@ -50,7 +51,7 @@ export const make = (read, submit, truth, known) => {
     for (const w of got) {
       const m = w.n > 1e-9 && plan(g, who);
       if (!m) continue;
-      const k = Math.min(w.n, m.most);
+      /* 바닥에 남을 만큼 적으면 마저 턴다 */ const k = m.a.have - w.n < DREG && m.most > m.a.have - 1e-9 ? m.a.have : Math.min(w.n, m.most);
       if (!(k > 1e-9)) continue;
       n += k;
       const { a, b } = m;

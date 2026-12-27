@@ -2,6 +2,7 @@
 import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead } from '../0-kernel/path.js';
 import { slide } from '../0-kernel/grid.js';
 import { heading } from './jam.js';
+import { foot, apart } from '../0-kernel/shape.js';
 import { armOf, shoulderOf, eyeOf, under } from '../0-kernel/arm.js';
 import { between, points } from '../0-kernel/sight.js';
 import { over as stepOver, SHIFT as REACH } from '../0-kernel/body.js';
@@ -13,6 +14,7 @@ const SEEN = 30,
   /* 일어나며 옮겨 설 수 있는 거리(m). 제 자리를 어림으로 아는 만큼 덜 잡는다 */ SHIFT = REACH - 0.05,
   /* 이만큼 돌아다닐 수 있으면 갇힌 데가 아니다(m²) */ ROOM = 12,
   /* 속을 들여다볼 만한 거리(m). 잠정 */ PEEK = 2.2,
+  /* 놓을 것과 제 몸 사이에 두는 틈(m). 몸통의 반지름보다 조금 넉넉히 */ WAIST = 0.22,
   /* 허리를 굽혀 손이 닿는 깊이(m). 몸이 닿는 0.6보다 조금 넉넉히 */ STOOP = 0.55;
 export const make = (C, M) => {
   const N = C.grid.map.N,
@@ -160,12 +162,14 @@ export const make = (C, M) => {
   };
   return {
     // p 에 손이 닿는 데까지. self 는 집으려는 그것(처음 표의 몇째나 따로 적은 것)
-    reach: (m, p, self = {}) => {
-      const B = M.blocks(m),
+    // L 은 거기 놓으려는 것의 상자들. 제 몸이 선 데에는 못 놓으므로 비켜 선다
+    reach: (m, p, self = {}, L = []) => {
+      const F = L.map((b) => [foot(b), b.c[1] - b.e[1], b.c[1] + b.e[1]]),
+        B = M.blocks(m),
         may = (x, h, z) => {
           const s = shoulderOf([x, h, z], 'stand', m.tall);
           const no = (b) => b && !under(b, p) && (self.i === undefined || b.i !== self.i) && (self.id === undefined || b.of !== self.id);
-          return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - STOOP && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
+          return p[1] <= s[1] + armOf(m.tall) && p[1] >= h - STOOP && !F.some(([f, lo, hi]) => hi > h + 0.05 && lo < h + m.tall && apart(f, x, z) < WAIST) && !no(between(C.see, s, p, B.skip)) && !(B.more && no(between(B.more, s, p)));
         };
       return find(m, p, armOf(m.tall) - 0.12, may);
     },

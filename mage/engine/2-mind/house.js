@@ -15,6 +15,8 @@ export const make = (C, M, W, X) => {
     vol = (k) => C.kinds[k].vol ?? 0.001,
     /* 온전한 것 하나의 부피(m³). 눈으로 안다 */ size = (k) => C.form({ like: k }).boxes.reduce((s, b) => s + 8 * b.h[0] * b.h[1] * b.h[2], 0) / (C.kinds[k].per ?? 1),
     fist = (k) => Math.max(1, Math.floor(FISTS / size(k)));
+  // 하나가 채우는 허기. 날것은 덜 치고, 먹어 본 적 없는 것은 닮은 것을 아는 만큼만 믿는다
+  const fills = (m, k) => ((e) => (!e || e.no ? 0 : e.h * (e.raw ? 0.3 : 1) * (e.sure ?? 1)))(X.eff(m, k));
   const inside = (m, p) => !!m.house && Math.abs(p[0] - m.house.p[0]) < WALLS && Math.abs(p[2] - m.house.p[2]) < WALLS;
   // 한 번 따지는 동안 함께 쓰는 셈
   const home = (m, x) =>
@@ -24,8 +26,7 @@ export const make = (C, M, W, X) => {
       for (const s of x.stock()) {
         if (s.shore || s.twig || s.marks?.soil || !inside(m, s.p)) continue;
         N[s.like] = (N[s.like] ?? 0) + s.n;
-        const e = X.eff(m, s.like);
-        if (e && !e.no && e.h > 0) food += e.h * s.n * (e.raw ? 0.3 : 1);
+        food += fills(m, s.like) * s.n;
       }
       for (const h of m.self.hands) N[h.like] = (N[h.like] ?? 0) + (h.n ?? 1);
       return { N, food, memo: {} };
@@ -38,8 +39,7 @@ export const make = (C, M, W, X) => {
     if (H.memo[key] !== undefined) return H.memo[key];
     H.memo[key] = 0; /* 돌고 도는 것은 거기서 멈춘다 */
     const have = (H.N[like] ?? 0) + more,
-      e = X.eff(m, like),
-      h = !e || e.no ? 0 : e.h * (e.raw ? 0.3 : 1);
+      h = fills(m, like);
     let v = h > 0 ? (h / 30) * 9.5 * cl(1 - (H.food + more * h) / (crew(m) * PLENTY), 0, 1) : 0;
     /* 때는 것은 식구마다 두엇씩은 있어야 밤을 난다. 잠정 */ if (C.can(like, 'burn')) v = Math.max(v, 3.5 * cl(1.15 - have / (2 + 2 * crew(m)), 0, 1.15));
     if (deep < 3)
@@ -64,8 +64,8 @@ export const make = (C, M, W, X) => {
   // 이만큼 부지런히. 밤에는 덜. 옛 dil · dayk
   const zeal = (m, x) => (0.55 + 0.75 * m.nature.부지런) * (x.late ? 0.25 : x.dark > 0.6 ? 0.5 : 1);
   // 걸어갈 데. 이것(self)을 집으려는 것이면 그것이 손을 막지 않는다
-  const walk = (m, p, self) => {
-    const P = W.reach(m, p, self ?? {});
+  const walk = (m, p, self, L) => {
+    const P = W.reach(m, p, self ?? {}, L);
     return P && go(m, P);
   };
   // 거기 있는 것(처음 표의 i 번째나 그 생김새)이 보이는 데로
@@ -93,7 +93,8 @@ export const make = (C, M, W, X) => {
       away = (s) => !near(s.p, there.p) && (!ok || ok(s)),
       i = held(m, like);
     if (i >= 0) {
-      const P = walk(m, there.p, to.in ?? {});
+      /* 거기 쌓인 것이 있으면 그 위로 */ if (at.p) at.p = [at.p[0], heap(m, at.p), at.p[2]];
+      const P = walk(m, at.p ?? there.p, to.in ?? {}, at.p && !flows(like) ? C.placed({ like }, at.p, at.q) : []);
       return P && [...P, { act: { do: 'join', how: 'lay', what: { hand: i, like }, to: at, ...(flows(like) || (m.self.hands[i].n ?? 1) <= n ? {} : { n: Math.ceil(n) }) } }];
     }
     if (!flows(like)) {
@@ -143,7 +144,8 @@ export const make = (C, M, W, X) => {
   const put = (m, i, p0 = m.house?.larder) => {
     if (!p0) return null;
     /* 거기 쌓인 것의 맨 위에 */ const p = [p0[0], heap(m, p0), p0[2]],
-      P = walk(m, p);
+      o = m.self.hands[i],
+      P = o && walk(m, p, {}, flows(o.like) ? [] : C.placed(o, p));
     return P && [...P, { act: { do: 'join', how: 'lay', what: { hand: i }, to: { p } } }];
   };
   // 그 점에 지금 쌓여 있다고 믿는 것의 꼭대기. 선반의 윗단은 아니다
@@ -161,5 +163,5 @@ export const make = (C, M, W, X) => {
   const close = (m, aim) => (m.self.hands.length ? { acts: drop(m), aim: { ...aim, over: 1 } } : null);
   // 벌인 일의 길이 막혔다. 한동안 거기로는 나서지 않는다
   const lost = (m, p) => (m.fails.push({ do: 'way', p: p ?? m.self.p, t: m.t, sour: 3600 }), null);
-  return { look, close, lost, flows, vol, fist, inside, home, crew, crave, sum, zeal, walk, drop, held, inHand, pail, near, from, bring, at, put, press };
+  return { fills, look, close, lost, flows, vol, fist, inside, home, crew, crave, sum, zeal, walk, drop, held, inHand, pail, near, from, bring, at, put, press };
 };

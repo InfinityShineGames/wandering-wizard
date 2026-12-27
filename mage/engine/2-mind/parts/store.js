@@ -66,7 +66,7 @@ export const make = (C, M, W, X) => {
       if (!h) return null;
       const D = dump(m);
       if (C.can(h.like, 'trash') && D) return go(H.put(m, 0, D.p));
-      /* 먹을 것은 먹을 것 두는 데, 나머지는 땔감 곁에. 물이 든 그릇은 그대로 내려놓는다 */ return go(H.put(m, 0, X.eff(m, h.like)?.h > 0 ? m.house.larder : m.house.heap)) ?? H.close(m, aim);
+      /* 먹을 것은 먹을 것 두는 데, 나머지는 땔감 곁에. 물이 든 그릇은 그대로 내려놓는다 */ return go(H.put(m, 0, H.fills(m, h.like) > 0 ? m.house.larder : m.house.heap)) ?? H.close(m, aim);
     }
     if (aim.do === 'in') {
       const i = H.held(m, aim.like);
@@ -85,7 +85,7 @@ export const make = (C, M, W, X) => {
       }
       if (i < 0) return null;
       aim.home = 1;
-      return go(H.put(m, i, X.eff(m, aim.like)?.h > 0 ? m.house.larder : m.house.heap));
+      return go(H.put(m, i, H.fills(m, aim.like) > 0 ? m.house.larder : m.house.heap));
     }
     // 내다 버리기
     const j = H.inHand(m, aim.like),
