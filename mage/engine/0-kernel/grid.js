@@ -1,7 +1,7 @@
 // 길 지도. 상자들이 놓인 땅에서 어느 칸을 딛고 설 수 있나, 그 높이는 얼마인가
 // 법칙은 참 물건으로, 마음은 믿는 물건으로 이 식 하나를 쓴다. 다르면 벽 모서리에서 되풀이해 막힌다
 import { spanAt, fat } from './shape.js';
-import { STEP, floorsOf } from './path.js';
+import { STEP, floorsOf, setFloors, mapWith } from './path.js';
 // 몸의 반 굵기 · 선 몸이 드는 높이 · 건널 수 있는 물의 깊이(m). 어른 기준이고 잠정
 export const GIRTH = 0.2,
   HEAD = 1.55,
@@ -15,7 +15,7 @@ export const make = ({ path, y, deep }) => {
     AT = new Map() /* 칸 → 거기 걸친 것 [{ k, lo, hi, top }] */,
     HAS = new Map() /* 이름 → 걸친 칸들 */,
     more = new Map(),
-    map = { N, C, wall, way, h, more };
+    map = { N, C, wall, way, h, more, tmp: { G: new Int32Array(N * N), F: new Int32Array(N * N), S: new Uint32Array(N * N), n: 0 } };
   const NONE = [];
   const mid = (c) => [((c % N) + 0.5) * C - H, (Math.floor(c / N) + 0.5) * C - H];
   // 그 칸에서 디딜 수 있는 높이들. 낮은 것부터. 한 걸음 안의 바로 위에 다른 면이 덮고 있으면 밑의 것은 뺀다
@@ -32,11 +32,7 @@ export const make = ({ path, y, deep }) => {
     return T.filter((f, i) => !(T[i + 1] <= f + STEP) && !L.some((o) => o.lo < f + HEAD && o.hi > f + STEP));
   };
   const cell = (c) => {
-    const F = stand(c, AT.get(c) ?? NONE);
-    wall[c] = F.length ? 0 : 1;
-    h[c] = F.length ? F[0] : -1e3;
-    if (F.length > 1) more.set(c, F);
-    else more.delete(c);
+    setFloors(map, c, stand(c, AT.get(c) ?? NONE));
   };
   // 상자들이 걸친 칸마다 [칸, { lo, hi, top }]. thin 이면 밟고 설 면으로 치지 않는다
   const spread = (boxes, thin) => {
@@ -88,18 +84,19 @@ export const make = ({ path, y, deep }) => {
       HAS.clear();
     },
     at: (c) => AT.get(c) ?? NONE,
-    // 이 지도에서 몇을 빼고 몇을 더했다고 믿으면 달라지는 칸. 칸 → 디딜 높이들(막혔으면 빈 목록)
-    other: (gone, more) => {
+    // 이 지도에서 몇을 빼고 몇을 더했다고 믿을 때의 지도. shut 은 막혔다고 믿는 칸들
+    other: (gone, more, shut) => {
       const D = new Map();
       for (const k of gone) for (const c of HAS.get(k) ?? []) D.set(c, []);
       for (const [boxes, thin] of more) for (const [c, o] of spread(boxes, thin)) (D.get(c) ?? D.set(c, []).get(c)).push(o);
       const O = new Map();
       for (const [c, add] of D) {
         const F = stand(c, [...(AT.get(c) ?? NONE).filter((o) => !gone.has(o.k)), ...add]),
-          G = floorsOf(map, null, c);
+          G = floorsOf(map, c);
         if (F.length !== G.length || F.some((v, i) => Math.abs(v - G[i]) > 1e-6)) O.set(c, F);
       }
-      return O;
+      for (const c of shut) O.set(c, NONE);
+      return mapWith(map, O);
     },
   };
 };

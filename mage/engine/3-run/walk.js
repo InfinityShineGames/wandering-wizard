@@ -101,30 +101,43 @@ export const make = ({ own, go }) => {
       if (shared().some(([a, b]) => B.of(a).feet || B.of(b).feet)) n = t + 1;
       return Math.max(t + 1, n);
     },
-    // 이 초의 걸음을 푼다. 돌려주는 것 { ended: 길이 끝난 몸, felt: 까닭이 난 몸 }
-    step: () => {
+    // 길이 끝난 몸을 세우고, 이어 갈 길이 있으면 다시 걷게 한다. 돌려주는 것: 길이 다 끝난 몸
+    arrive: () => {
       const t = now(),
-        ended = new Set(),
-        felt = new Set();
+        ended = new Set();
       for (const b of alive()) {
         if (!b.feet) continue;
         const a = T.of(b.k).at;
         if (a.way && a.end > t && !b.feet.slip && !b.feet.after) continue;
         const rest = b.feet.after ? chase(b.k, b.feet) : b.feet.slip ? b.feet.path : [];
         if (a.way && a.end <= t) go.stand(b.k, t);
-        if (!rest.length) {
-          tell.walk(b.k, null);
-          refresh(b.k);
-          ended.add(b.k);
-          continue;
-        }
-        tell.walk(b.k, { ...b.feet, path: rest, slip: 0 });
-        if (!launch(b.k)) {
-          tell.walk(b.k, null);
-          ended.add(b.k);
+        if (rest.length) tell.walk(b.k, { ...b.feet, path: rest, slip: 0 });
+        if (rest.length && launch(b.k)) continue;
+        tell.walk(b.k, null);
+        refresh(b.k);
+        ended.add(b.k);
+      }
+      return ended;
+    },
+    // 이 초에서 다음 초까지의 걸음을 함께 푼다. 모두 고르고 걷기 시작한 뒤에 부른다. 느낀 것은 몸에 적혀 다음 초에 닿는다
+    clash: () => {
+      const t = now(),
+        pairs = shared();
+      /* 걸음을 풀기 앞에: 풀고 나면 막혀 선 사람은 더 다가오지 않는다 */
+      /* 곧 닿을 몸을 알아차린다. 앞에 알린 것과 다를 때만 */ for (const [key, v] of TC) {
+        if (v === Infinity || Math.floor(v) - AHEAD > t || v < t) continue;
+        const [a, b] = key.split(' ').map(Number);
+        for (const [x, y] of [
+          [a, b],
+          [b, a],
+        ]) {
+          const q = B.of(x),
+            was = q.told['몸' + y];
+          if (q.asleep || (was !== undefined && Math.abs(was - v) < 2)) continue;
+          sense(x, '몸' + y, Math.round(v * 10) / 10, { what: 'near' });
         }
       }
-      /* 이 초 안에 닿을 짝들을 무리로 묶는다. 다른 무리의 걸음은 이것에 달리지 않는다 */ const hot = [];
+      /* 이 초 안에 닿을 짝과 한 물건을 함께 쥔 짝을 무리로 묶는다. 다른 무리의 걸음은 이것에 달리지 않는다 */ const hot = pairs.filter(([a, b]) => B.of(a).feet || B.of(b).feet);
       for (const [k, v] of TC) if (v < t + 1) hot.push(k.split(' ').map(Number));
       const G = new Map(),
         of = (k) => {
@@ -138,80 +151,74 @@ export const make = ({ own, go }) => {
           y = of(b);
         if (x !== y) G.set(Math.max(x, y), Math.min(x, y));
       }
-      /* 한 물건을 함께 쥔 이들도 한 무리다 */ const pairs = shared();
-      for (const [a, b] of pairs) {
-        if (!B.of(a).feet && !B.of(b).feet) continue;
-        for (const k of [a, b]) if (!G.has(k)) G.set(k, k);
-        const x = of(a),
-          y = of(b);
-        if (x !== y) G.set(Math.max(x, y), Math.min(x, y));
-      }
       const sets = new Map();
       for (const k of [...G.keys()].sort((a, b) => a - b)) (sets.get(of(k)) ?? sets.set(of(k), []).get(of(k))).push(k);
+      const name = (k) => B.of(k).key,
+        order = (a, b) => (name(a) < name(b) ? -1 : 1);
       for (const K of sets.values()) {
-        const L = K.map((k) => {
-            const p = T.at(k, t).p,
-              q = T.at(k, t + 1).p;
-            return { p: [p[0], p[2]], d: T.of(k).at.way ? [q[0] - p[0], q[2] - p[2]] : [0, 0], r: R, y: p[1] };
-          }),
-          M = meet(L, (a, b) => go.free(a, b, L[0].y));
-        /* 팔이 닿는 만큼보다 멀어질 수 없다. 힘의 법칙이 서기 전에는 둘 다 거기서 선다 */ for (const [a, b] of pairs) {
-          const i = K.indexOf(a),
-            j = K.indexOf(b);
-          if (i < 0 || j < 0) continue;
-          const d = (P, Q) => Math.sqrt((P[0] - Q[0]) * (P[0] - Q[0]) + (P[1] - Q[1]) * (P[1] - Q[1])),
-            now2 = d(L[i].p, L[j].p),
-            then = d(M[i].p, M[j].p);
-          if (then <= ARMS || then <= now2) continue;
-          for (const [x, y] of [
-            [i, j],
-            [j, i],
-          ]) {
-            M[x] = { ...M[x], p: L[x].p };
-            tell.feel(K[x], { what: 'pull', dir: [Math.round((L[y].p[0] - L[x].p[0]) * 100) / 100, Math.round((L[y].p[1] - L[x].p[1]) * 100) / 100] });
-            if (B.of(K[x]).told['끌림'] !== 1) {
-              tell.told(K[x], '끌림', 1);
-              felt.add(K[x]);
-            }
+        /* 번호가 아니라 사람의 열쇠로 줄 세운다 */ K.sort(order);
+        const d = (P, Q) => Math.sqrt((P[0] - Q[0]) * (P[0] - Q[0]) + (P[1] - Q[1]) * (P[1] - Q[1])),
+          flat = (k, s) => {
+            const p = T.at(k, s).p;
+            return [p[0], p[2]];
+          },
+          S = K.map((k) => flat(k, t)),
+          up = K.map((k) => T.at(k, t).p[1]),
+          /* 누구든 길을 꺾는 때마다 나눠 센다. 한 초를 곧은 금 하나로 보면 모서리를 가로질러 벽에 걸린다 */ cuts = [...new Set([t, t + 1, ...K.flatMap((k) => segs(k).map((g) => g[0]))])].filter((s) => s >= t && s <= t + 1).sort((a, b) => a - b),
+          pulled = new Map(),
+          tied = pairs.map(([a, b]) => [K.indexOf(a), K.indexOf(b)].sort((x, y) => x - y)).filter(([i]) => i >= 0).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+        let at = S;
+        for (let c = 1; c < cuts.length; c++) {
+          const span = cuts[c] - cuts[c - 1];
+          if (span < 1e-9) continue;
+          const L = K.map((k, i) => {
+              const a = T.of(k).at,
+                q = a.way ? flat(k, cuts[c]) : at[i],
+                n = d(q, at[i]),
+                /* 옆으로 밀렸으면 제 빠르기로 다가가는 만큼만 */ f = n > 1e-9 ? Math.min(1, ((a.v ?? 0) * span * 1.0000001) / n) : 0;
+              return { p: at[i], d: [(q[0] - at[i][0]) * f, (q[1] - at[i][1]) * f], r: R };
+            }),
+            M = meet(L, (a, b, i) => go.free(a, b, up[i]));
+          /* 팔이 닿는 만큼보다 멀어질 수 없다. 힘의 법칙이 서기 전에는 둘 다 거기서 선다 */ for (const [i, j] of tied) {
+            const then = d(M[i].p, M[j].p);
+            if (then <= ARMS || then <= d(at[i], at[j]) + 1e-9) continue;
+            /* 팔 길이가 되는 데까지만 함께 간다 */ const g = [at[i][0] - at[j][0], at[i][1] - at[j][1]],
+              h = [M[i].p[0] - M[j].p[0] - g[0], M[i].p[1] - M[j].p[1] - g[1]],
+              A = h[0] * h[0] + h[1] * h[1],
+              H = g[0] * h[0] + g[1] * h[1],
+              C = g[0] * g[0] + g[1] * g[1] - ARMS * ARMS,
+              f = C >= 0 ? 0 : Math.max(0, Math.min(1, (Math.sqrt(H * H - A * C) - H) / A));
+            for (const x of [i, j]) M[x] = { ...M[x], p: [at[x][0] + (M[x].p[0] - at[x][0]) * f, at[x][1] + (M[x].p[1] - at[x][1]) * f] };
+            pulled.set(i, j).set(j, i);
           }
+          at = M.map((o) => o.p);
+        }
+        for (const [x, y] of pulled) {
+          const r = (v) => Math.round(v * 100) / 100;
+          sense(K[x], '끌림', 1, { what: 'pull', dir: [r(S[y][0] - S[x][0]), r(S[y][1] - S[x][1])] });
         }
         K.forEach((k, i) => {
           const b = B.of(k);
           if (!b.feet) return;
-          const w = L[i],
-            m = M[i],
-            off = Math.abs(m.p[0] - w.p[0] - w.d[0]) + Math.abs(m.p[1] - w.p[1] - w.d[1]);
-          if (off < 1e-6) return;
+          const p = at[i];
+          if (d(p, flat(k, t + 1)) < 1e-6) return;
           const left = go.left(k, t),
-            went = Math.sqrt((m.p[0] - w.p[0]) * (m.p[0] - w.p[0]) + (m.p[1] - w.p[1]) * (m.p[1] - w.p[1])),
-            slow = went < 0.1 ? (b.feet.slow ?? 0) + 1 : 0;
-          go.slip(k, m.p);
+            slow = d(p, S[i]) < 0.1 ? (b.feet.slow ?? 0) + 1 : 0;
+          go.slip(k, p);
           tell.walk(k, { ...b.feet, path: left.length ? left : b.feet.path, slip: 1, slow: slow % STUCK });
-          if (slow === STUCK) {
-            tell.feel(k, { what: 'blocked', sec: STUCK });
-            felt.add(k);
-          }
+          if (slow === STUCK) tell.feel(k, { what: 'blocked', sec: STUCK });
         });
         for (const k of K) refresh(k);
       }
-      /* 곧 닿을 몸을 알아차린다. 앞에 알린 것과 다를 때만 */ for (const [key, v] of TC) {
-        if (v === Infinity || v - AHEAD > t || v < t) continue;
-        const [a, b] = key.split(' ').map(Number);
-        for (const [x, y] of [
-          [a, b],
-          [b, a],
-        ]) {
-          const q = B.of(x);
-          if (q.asleep) continue;
-          const was = q.told['몸' + y];
-          if (was !== undefined && Math.abs(was - v) < 2) continue;
-          tell.told(x, '몸' + y, Math.round(v * 10) / 10);
-          felt.add(x);
-        }
-      }
-      return { ended, felt };
+      for (const b of B.all()) if (b.told['끌림'] && !pairs.some((x) => x.includes(b.k))) tell.told(b.k, '끌림', undefined);
     },
   };
+  // 까닭이 되었던 것을 적고, 처음이거나 달라졌을 때만 느낀다
+  function sense(k, what, v, f) {
+    const was = B.of(k).told[what];
+    tell.told(k, what, v);
+    if (was !== v) tell.feel(k, f);
+  }
   // 좇아가는 길: 그것이 지금 있는 데까지 곧게. gap 만큼 앞에서 선다
   function chase(k, f) {
     const q = go.after(f, k),

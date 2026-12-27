@@ -57,7 +57,10 @@ export const make = () => {
     feel: (k, f) => mend(k, { felt: [...M.get(k).felt.filter((o) => o.what !== f.what), structuredClone(f)] }),
     heard: (k) => mend(k, { did: [], felt: [] }),
     // 이 사람에게 까닭이 되었던 것과 그때의 값. 달라질 때만 다시 까닭이 된다
-    told: (k, what, v) => mend(k, { told: { ...M.get(k).told, [what]: v } }),
+    told: (k, what, v) => {
+      const { [what]: _, ...rest } = M.get(k).told;
+      mend(k, { told: v === undefined ? rest : { ...rest, [what]: v } });
+    },
     looked: (k, t) => mend(k, { sawAt: t }),
     die: (k, t, how) => mend(k, { alive: 0, diedAt: t, how, hands: null, feet: null, mouth: null, asleep: 0, did: [], felt: [] }),
   };

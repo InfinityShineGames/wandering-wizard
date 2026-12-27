@@ -35,7 +35,7 @@ export const world = (people, first, plans, { ground, more, think, saved, look =
       receive: (m, v) => {
         (log[m.key] ??= []).push(v);
         if (v.floor) return { look: 0, think: 0 };
-        return { look, think: v.did.length > 0 || (think?.(m, v) ?? false) ? 1 : 0 };
+        return { look, think: !v.self.act || (think?.(m, v) ?? false) ? 1 : 0 };
       },
       judge: (m) => {
         const a = m.plans[m.n++];

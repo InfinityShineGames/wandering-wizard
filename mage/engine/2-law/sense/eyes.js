@@ -1,10 +1,18 @@
 // 눈. 둘레의 바닥과 물건과 사람. 크기와 밝기와 막힌 것이 무엇이 보이는지를 정한다
 import { soon } from '../../0-kernel/meet.js';
+import { spin } from '../../0-kernel/shape.js';
 import { catches } from '../../0-kernel/sight.js';
 import { r2, r3, pt, dist } from './marks.js';
 // 이보다 멀면 움직임을 눈여겨보지 않는다(m) · 몇 초 앞까지 내다보나. 잠정
+// · 몸이 맞닿은 만큼(m)
 const WATCH = 14,
-  AHEAD = 3;
+  AHEAD = 3,
+  TOUCH = 0.45;
+// 몸이 향한 쪽
+const ahead = (q) => {
+  const v = spin(q, [0, 0, 1]);
+  return [v[0], v[2]];
+};
 export const make = ({ things, bodies, from }, truth, known, X) => {
   const { see, first } = from;
   const body = (e, q, t) => {
@@ -29,10 +37,12 @@ export const make = ({ things, bodies, from }, truth, known, X) => {
             d = dist(at, w.p);
           if (d > WATCH) continue;
           const v = pace(q.k, t),
-            s = soon({ p: [w.p[0], w.p[2]], v: my, r: 0.2 }, { p: [at[0], at[2]], v, r: 0.2 }, AHEAD);
+            f = ahead(things.at(q.k, t).q),
+            /* 몸이 맞닿은 채 나를 보고 섰다. 지나가려는 사람이다 */ face = d < TOUCH && (w.p[0] - at[0]) * f[0] + (w.p[2] - at[2]) * f[1] > 0.7 * d,
+            s = face ? 0 : soon({ p: [w.p[0], w.p[2]], v: my, r: 0.2 }, { p: [at[0], at[2]], v, r: 0.2 }, AHEAD);
           /* 움직이는 것과 내 길에 서 있는 것 */ if (s === null && !things.of(q.k).at.way) continue;
           const o = body(e, q, t);
-          if (o) movers.push({ ...X.face(q, o.d, o.b), p: pt(at), v: v.map(r2), ...(s === null ? {} : { soon: Math.ceil(s) }), d });
+          if (o) movers.push({ ...X.face(q, o.d, o.b), p: pt(at), v: v.map(r2), ...(face ? { dir: f.map(r2) } : {}), ...(s === null ? {} : { soon: Math.ceil(s) }), d });
         }
       return { movers: movers.sort((a, b) => a.d - b.d).map(({ d, ...o }) => o), light: r2(see.lit(e, t)) };
     },

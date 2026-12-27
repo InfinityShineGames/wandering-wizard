@@ -259,8 +259,8 @@ export const make = (W, minds, { strict } = {}) => {
       const a = T.of(k)?.at;
       if (a?.falls && a.end <= t) lands.land(k);
     }
-    /* 걸음을 먼저 풀고, 손은 그 뒤의 자리로 본다 */ const { ended, felt } = walk.step();
-    for (const k of felt) wake.add(k);
+    /* 걸음을 먼저 풀고, 손은 그 뒤의 자리로 본다 */ const ended = walk.arrive();
+    /* 앞 초에 닿은 것을 느낀 사람과 할 일이 빈 사람 */ for (const b of B.all()) if (b.alive && (b.felt.length || !b.hands)) wake.add(b.k);
     const E = B.all()
       .filter((b) => b.alive && b.hands && ((b.hands.end !== null && b.hands.end <= t) || (ended.has(b.k) && isFeet(b.hands.list[b.hands.i]))))
       .filter((b) => {
@@ -295,6 +295,8 @@ export const make = (W, minds, { strict } = {}) => {
     for (const b of B.all()) if (b.alive && t - b.sawAt >= ROUND) wake.add(b.k);
     feel([...wake].filter((k) => B.of(k).alive).sort((a, b) => a - b));
     own.news.do.clear(t);
+    walk.clash();
+    react();
   };
   // 다음에 무슨 일이 있는 초
   const next = () => {
@@ -303,6 +305,7 @@ export const make = (W, minds, { strict } = {}) => {
     for (const b of B.all()) {
       if (!b.alive) continue;
       if (b.mouth) n = Math.min(n, Math.max(t + 1, b.mouth.end));
+      if (b.felt.length) n = t + 1;
       n = Math.min(n, Math.max(t + 1, b.hands ? (b.hands.end ?? t + ROUND) : t + 1), Math.max(t + 1, b.sawAt + ROUND));
     }
     for (const k of T.ways()) if (T.of(k).at.falls) n = Math.min(n, Math.max(t + 1, T.of(k).at.end));

@@ -21,7 +21,7 @@ export const make = (read, submit) => {
     let c0 = cellOf(m, p[0], p[2]),
       a = p,
       y = p[1],
-      /* 막힌 데 안에 있으면 나가는 쪽으로 걷는 것은 막지 않는다 */ free = stepOn(m, null, c0, y) !== null;
+      /* 막힌 데 안에 있으면 나가는 쪽으로 걷는 것은 막지 않는다 */ free = stepOn(m, c0, y) !== null;
     for (const b of P) {
       const x = b[0] - a[0],
         z = b[2] - a[2],
@@ -35,7 +35,7 @@ export const make = (read, submit) => {
           return { W, stopped: 1 };
         }
         if (c !== c0) {
-          const h = stepOn(m, null, c, y);
+          const h = stepOn(m, c, y);
           if (h !== null) free = true;
           else if (free) {
             W.push(ok);

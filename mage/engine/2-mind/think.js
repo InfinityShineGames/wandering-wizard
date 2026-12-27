@@ -4,7 +4,11 @@ import { darkAt } from '../0-kernel/day.js';
 import { make as tools } from './tools.js';
 import { PARTS } from './parts.js';
 // 길을 찾아 보는 후보의 수. 길 찾기는 비싸다
-const TRIES = 7;
+// · 막힌 길을 몇 번쯤 다시 가 보나 · 접었다가 얼마 뒤에 다시 생각하나(초). 잠정
+const TRIES = 7,
+  PATIENT = 3,
+  LATER = 600;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export const make = (C, M, W) => {
   const X = tools(C, M, W),
     P = Object.entries(PARTS).map(([name, f]) => ({ name, ...f(C, M, W, X) }));
@@ -73,8 +77,13 @@ export const make = (C, M, W) => {
           /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다 */ if (c.at) m.fails.push({ do: 'way', p: c.at, t: m.t });
           continue;
         }
+        /* 막혀서 다시 하는 같은 일이다. 참을 만큼 해 보았으면 한동안 접는다 */ const again = w.stuck && m.doing?.what === c.what && same(m.doing.key, c.key) ? (m.doing.again ?? 0) + 1 : 0;
+        if (again > PATIENT * (1.5 - m.nature.성미) && c.at) {
+          m.fails.push({ do: 'way', p: c.at, t: m.t, sour: LATER });
+          continue;
+        }
         if (c.key.place !== undefined) m.been[c.key.place] = m.t;
-        m.doing = { what: c.what, v: c.v, acts: r.acts ?? [], t: m.t, part: c.part, ...(r.aim ?? c.aim ? { aim: r.aim ?? c.aim } : {}) };
+        m.doing = { what: c.what, v: c.v, acts: r.acts ?? [], t: m.t, part: c.part, key: c.key, ...(again ? { again } : {}), ...(r.aim ?? c.aim ? { aim: r.aim ?? c.aim } : {}) };
         return { acts: m.doing.acts, say: r.say, why: c.what };
       }
       m.doing = { what: '쉼', v: 0, acts: [{ act: { do: 'rest' }, for: 300 }], t: m.t };

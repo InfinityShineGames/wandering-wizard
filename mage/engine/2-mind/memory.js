@@ -1,6 +1,6 @@
 // 기억. 믿는 것은 늘 마지막으로 본 대로다. 보였어야 하는데 안 보인 것은 「없더라」로 고쳐 적고 지우지 않는다
 // 마음 m 은 글로 적을 수 있는 값뿐이다
-import { between, catches, fivePoints, index } from '../0-kernel/sight.js';
+import { clear as open, catches, fivePoints, index } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
 // 같은 것으로 보는 거리(m) · 사람 하나가 가리는 반 너비(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
@@ -13,11 +13,8 @@ export const make = (C) => {
     const add = m.more.filter((o) => o.n > 0 && C.form(o).wide > C.HIDES).flatMap((o) => C.placed(o, o.p, o.q).map((b) => Object.assign(b, { of: o.id })));
     return { skip: (b) => b.i !== undefined && m.on[b.i] !== 1, more: add.length ? index(add) : null };
   };
-  const clear = (m, B, eye, p, self) => {
-    const b = between(C.see, eye, p, (o) => B.skip(o) || (self.i !== undefined && o.i === self.i));
-    if (b) return false;
-    return !B.more || !between(B.more, eye, p, (o) => self.id !== undefined && o.of === self.id);
-  };
+  // 믿는 것들 사이로 그 점이 보이나. L 은 보려는 그것의 상자들
+  const clear = (m, B, eye, p, L) => open(C.see, eye, p, L, B.skip) && (!B.more || open(B.more, eye, p, L));
   // 앞에 선 사람의 등이 가리나
   const behind = (people, eye, p) =>
     people.some((q) => {
@@ -37,7 +34,7 @@ export const make = (C) => {
       m.light = v.light;
       m.self = v.self;
       m.movers = v.movers;
-      m.fails = m.fails.filter((f) => v.t - f.t < SOUR);
+      m.fails = m.fails.filter((f) => v.t - f.t < (f.sour ?? SOUR));
       for (const d of v.did) {
         const c = m.doing?.acts[d.i],
           g = c?.act;
@@ -95,7 +92,7 @@ export const make = (C) => {
           w = C.form(self.i !== undefined ? C.first[self.i] : o).wide,
           p = fivePoints(L)[0],
           b = lit.get(C.cellAt(p[0], p[2]));
-        return b !== undefined && catches(gap(eye, p) * 1.1, w, b) && !behind(v.people, eye, p) && clear(m, B, eye, p, self);
+        return b !== undefined && catches(gap(eye, p) * 1.1, w, b) && !behind(v.people, eye, p) && clear(m, B, eye, p, L);
       };
       for (const [c] of v.floor) {
         m.when[c] = t;

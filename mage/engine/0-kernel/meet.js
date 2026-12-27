@@ -19,14 +19,14 @@ const when = (a, b, left) => {
   const t = (-k - sqrt(D)) / A;
   return t <= left ? t : Infinity;
 };
-// free(a, b): 벽과 땅 때문에 a에서 b로 갈 수 있는 몫 0 ~ 1
+// free(a, b, i): 벽과 땅 때문에 i째 몸이 a에서 b로 갈 수 있는 몫 0 ~ 1
 export function meet(L, free = () => 1) {
   const B = L.map((o) => ({ p: [...o.p], v: [...o.d], r: o.r, met: new Set() }));
   let left = 1;
   const go = (t) => {
-    for (const b of B) {
+    for (const [i, b] of B.entries()) {
       const q = [b.p[0] + b.v[0] * t, b.p[1] + b.v[1] * t],
-        f = b.v[0] || b.v[1] ? free(b.p, q) : 1;
+        f = b.v[0] || b.v[1] ? free(b.p, q, i) : 1;
       b.p = f >= 1 ? q : [b.p[0] + (q[0] - b.p[0]) * f, b.p[1] + (q[1] - b.p[1]) * f];
       if (f < 1) {
         b.v = [0, 0];

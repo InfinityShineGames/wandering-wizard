@@ -60,8 +60,8 @@ const hit = (b, a, d) => {
   }
   return t0;
 };
-// 눈에서 to 까지 가로막는 첫 번째 것. 없으면 null. skip(b): 없는 것으로 치나
-export function between(G, a, to, skip) {
+// 눈에서 to 까지 가로막는 첫 번째 것. 없으면 null. skip(b): 없는 것으로 치나 · till 여기까지의 것만(몫) · any 아무 하나만 찾으면 된다
+export function between(G, a, to, skip, till = 0.999, any = 0) {
   const d = [to[0] - a[0], to[1] - a[1], to[2] - a[2]];
   let i = Math.floor(a[0] / CELL),
     j = Math.floor(a[2] / CELL);
@@ -74,7 +74,7 @@ export function between(G, a, to, skip) {
   let ti = d[0] ? ((i + (si > 0 ? 1 : 0)) * CELL - a[0]) / d[0] : 1e9,
     tj = d[2] ? ((j + (sj > 0 ? 1 : 0)) * CELL - a[2]) / d[2] : 1e9,
     best = null,
-    bt = 0.999;
+    bt = till;
   for (let n = 0; n < 200; n++) {
     const L = G.get(i * 4096 + j);
     if (L)
@@ -82,6 +82,7 @@ export function between(G, a, to, skip) {
         const b = L[q],
           t = hit(b, a, d);
         if (t < bt && t > 1e-6 && (!skip || !skip(b))) {
+          if (any) return b;
           bt = t;
           best = b;
         }
@@ -97,6 +98,17 @@ export function between(G, a, to, skip) {
   }
   return best;
 }
+// 눈에서 그 점까지 트였나. L 은 보려는 그것의 상자들: 그것의 겉에 닿기 앞의 것만 가린다
+export const clear = (G, a, p, L, skip) => {
+  const d = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+  let till = 0.999;
+  if (L)
+    for (const b of L) {
+      const t = hit(b, a, d);
+      if (t > 1e-6 && t < till) till = t;
+    }
+  return !between(G, a, p, skip, till, 1);
+};
 // 그 점의 밝기. 0 캄캄 ~ 1 한낮. light { sky 하늘의 밝기, fires [{ p, W 세기 }] }, open 하늘이 드는 몫
 export const bright = (light, p, open = 1) => {
   let v = light.sky * (0.25 + 0.75 * open);

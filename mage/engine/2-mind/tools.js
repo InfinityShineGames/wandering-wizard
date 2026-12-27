@@ -35,7 +35,8 @@ export const make = (C, M, W) => {
   const go = (m, P, pace = 0.3) => {
     const s = W.start(m),
       far = P.some((q) => (q[0] - s.p[0]) * (q[0] - s.p[0]) + (q[2] - s.p[2]) * (q[2] - s.p[2]) > 0.02);
-    return [...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), ...(far ? [{ act: { do: 'go', path: P, pace } }] : [])];
+    return [
+      ...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), /* 돌아갈 데 없이 막고 선 사람이 있으면 잠깐 기다렸다 간다 */ ...(far && W.held(m, P) ? [{ act: { do: 'rest' }, for: 5 }] : []), ...(far ? [{ act: { do: 'go', path: P, pace } }] : [])];
   };
   return { cost, stock, sour, free, go, gap };
 };
