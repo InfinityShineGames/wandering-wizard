@@ -3,7 +3,7 @@
 import { STUFF as SKY, SPOIL as BAD } from './sky.js';
 import { MADE } from './made_of.js';
 import { STUFF as RIVER, BODY as RB } from './river.js';
-import { join, words } from './works.js';
+import { join } from './works.js';
 export const R = 25;
 // floor 방바닥이 집터 한가운데의 땅보다 얼마나 높나(m). 가장 오래된 집은 바닥이 닳고 내려앉았다
 export const HOMES = {

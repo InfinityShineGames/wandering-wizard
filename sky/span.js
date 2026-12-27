@@ -1,14 +1,12 @@
 // 막힌 길과 막힌 하늘. 하려던 일이 무엇에 막혔는지를 기억하고, 거기 무엇이 있어야 하는지를 제 머릿속에 그리고, 그림대로 하나씩 놓는다
 // 그림은 사람의 기억에만 있다. 세계에는 실제로 놓인 조각만 있고, 남의 그림은 말로 들어야 안다. 다리도 비가림도 둑도 모른다
-import { bid, feels } from './said.js';
-import { grab, loose, ease, isBody } from './limbs.js';
 import { JOIN, STUFF as X, GROUND, SPOTS, HOMES, FUEL } from './land.js';
 import { foot, cover, rim, nook } from './hold.js';
 import { STREAM as D, LV, inBed } from './stream.js';
 import { axis3 } from './body3.js';
 import { cellAt, midAt, GRID } from './wet.js';
 import { POS, part, route, free, roadAt } from './nav.js';
-import { clear, sq, WORK } from './solid.js';
+import { clear, sq } from './solid.js';
 import { around } from './keep.js';
 import { bodyOf, tops } from './tops.js';
 import { isSite, siteOf } from './shell.js';
@@ -18,8 +16,8 @@ import * as M from './mind.js';
 import { darkAt } from './light.js';
 import { floats } from './body3.js';
 import { ripe } from './needs.js';
-import { planOf, ownOf, isStood, stoodOf, siteAt, lumps } from './stood.js';
-import { STEPS, MAT, RODS, SHEETS, isSheet, digs, bit } from './stuff.js';
+import { isStood, stoodOf, siteAt, lumps } from './stood.js';
+import { STEPS, RODS, SHEETS, isSheet, digs, bit } from './stuff.js';
 import { order, effort, spent } from './order.js';
 const sqrt = Math.sqrt,
   abs = Math.abs,

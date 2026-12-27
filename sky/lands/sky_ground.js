@@ -1,5 +1,5 @@
 // 하늘섬의 땅 위에 놓인 것들. 길찾기와 설 자리와 화면이 모두 이 목록을 쓴다. 여기 없는 것은 그리지도, 피하지도 않는다
-import { SPOTS, LAMPS, HOMES } from './sky.js';
+import { SPOTS } from './sky.js';
 import { RIM } from './basin.js';
 import { FLOOR, CRATE, box, disc, sq, R12, SHELF, WOOD, SACKS, POT, BARREL, CHEST, HAMPER, STRAW, POTTY, PAIL, BASIN } from '../shape.js';
 export const TEMPLE = { x: 0, z: -19, w: 3.6, d: 4.9 },

@@ -4,7 +4,7 @@ import { bid, core } from './said.js';
 import { PEOPLE } from './land.js';
 import { ALTAR } from './solid.js';
 import { SOLID, KNEEL, REST, GATE, hit, edge } from './ash.js';
-import { LAW, HOLD, SEND, EMBERS, PARTS, body, shell, hurtOf, legs, cracks, covers, windOf } from './war.js';
+import { LAW, EMBERS, body, shell, legs, cracks } from './war.js';
 import { brave, lordly, mark, hear, saw } from './nerve.js';
 export const DT = 0.05;
 const sq = (v) => v * v,

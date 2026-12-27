@@ -1,7 +1,7 @@
 // 서 있는 물체들. 길찾기와 설 데와 화면이 모두 이 목록을 쓴다. 집 안의 것과 밖의 것을 나누지 않는다
 import { HOMES, LAMPS, PEOPLE, GROUND } from './land.js';
 import { fixedOf } from './lands/made_of.js';
-import { HW, HD, BODY, local, box, disc, hit, BED, TABLE, STOOL, SHELF, WOOD, SACKS, BARREL, CHEST, BASIN, HAMPER } from './shape.js';
+import { HW, HD, BODY, local, box, disc, hit, BED, TABLE, STOOL, WOOD, SACKS, BARREL, CHEST, BASIN, HAMPER } from './shape.js';
 export * from './shape.js';
 export const {
   TEMPLE,

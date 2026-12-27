@@ -1,6 +1,6 @@
 // 넘어가는 것들: 힘, 열, 물기, 바람, 소리, 빛. 무엇에 닿든 넘어가고, 받은 것은 제 성질대로 달라진다
 // 법칙은 상대가 물건인지 집인지 나무인지 사람인지 묻지 않는다. 묻는 것은 어디에 있나, 얼마나 크고 무거운가, 무엇으로 됐나, 얼마나 젖었나뿐이다
-import { STUFF as X, JOIN, HOMES } from './land.js';
+import { STUFF as X, JOIN } from './land.js';
 import { MAT, soft, heavy, KIND, isSheet } from './stuff.js';
 import { POS, free } from './nav.js';
 import { sq, padOf } from './solid.js';

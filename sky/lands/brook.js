@@ -1,7 +1,7 @@
 // 작은 개울 마을의 자료. 엔진은 다른 세 마을과 똑같은 것이고, 여기 적힌 것만 다르다
 // 산에서 내려온 개울이 땅을 둘로 가른다. 이쪽은 오래 캐고 뜯어 땅이 여위었고, 건너편은 아무도 간 적이 없어 산열매가 그대로 달려 있다
 import { STUFF as HILL, BODY as HB, SPOIL as BAD, TURNS as HT, COMMON as HC, CARE as HR, SAY as HS } from './hill.js';
-import { STUFF as RIVER, BODY as RB } from './river.js';
+import { STUFF as RIVER } from './river.js';
 import { THINGS, BODIES, join, words, units, acts } from './works.js';
 export const R = 24;
 export const HOMES = { h1: { x: -6.4, z: -10.4, f: [0, 1], floor: 0.09 }, h2: { x: -13.4, z: 3.4, f: [1, 0], floor: 0.12 } };

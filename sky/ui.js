@@ -7,7 +7,7 @@ import { PEOPLE, SPOTS, HOMES, PARTY, LAND, SAY } from './land.js';
 import { sentence, plain, J, place } from './voice.js';
 import { labelOf, doingOf, steps, meaningOf, thought } from './labels.js';
 import { hugs, hits, rings, toWhom } from './names.js';
-import { word, seenAs, itemAs, placeAs, looksOf } from './voice.js';
+import { seenAs, itemAs, placeAs, looksOf } from './voice.js';
 import { face, named } from './known.js';
 import { annotate } from './coin.js';
 import { POS } from './nav.js';

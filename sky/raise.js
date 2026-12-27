@@ -1,16 +1,14 @@
 // 조각을 대고 잇는 법칙. 길고 곧은 것(rod), 물이 겉으로 흐르는 것(mat), 묶는 것(cord)과 흙이 버티는 힘만 안다. 집도 덮개도 턱도 모른다
 // 막을 길이 넓으면 조각이 여럿 들고 좁으면 하나로 된다. 모든 조각은 땅이나 이미 선 것에 기대야 하고, 가장 약한 데가 버티는 힘을 넘으면 거기부터 무너진다
-import { JOIN, SPOIL, SPOTS, STUFF as X } from './land.js';
-import { WORK, clear, sq } from './solid.js';
-import { KIND } from './stuff.js';
-import { roadAt, posts as mark } from './nav.js';
+import { JOIN, SPOIL, SPOTS } from './land.js';
+import { WORK, sq } from './solid.js';
+import { posts as mark } from './nav.js';
 import { around } from './keep.js';
-import { tops, bodyOf, uv } from './tops.js';
+import { tops, uv } from './tops.js';
 import { irk, lesson } from './want.js';
 import * as M from './mind.js';
 import { Shell, isSite, siteOf } from './shell.js';
 import { isStood } from './stood.js';
-import { STREAM, wetWalls } from './stream.js';
 const sqrt = Math.sqrt,
   abs = Math.abs,
   r3 = (v) => Math.round(v * 1000) / 1000,

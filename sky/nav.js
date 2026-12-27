@@ -1,6 +1,6 @@
 // 길찾기. 0.2m 눈금. 집 안과 밖이 한 눈금이고, 벽 조각이 막고 문 자리가 비어 있을 뿐이다
 import { HOMES, SPOTS, LAMPS, PLOTS, THATCH, GROUND } from './land.js';
-import { HW, HD, TEMPLE, MILL, local, clear, seated, sat, OUTER, disc, padOf, forget, FIXED } from './solid.js';
+import { HW, HD, TEMPLE, MILL, local, clear, OUTER, disc, padOf, forget, FIXED } from './solid.js';
 export { HW, HD, TEMPLE, MILL, local };
 const { ROADS = [], HALL = {}, land, slow = () => false } = GROUND;
 export { ROADS };

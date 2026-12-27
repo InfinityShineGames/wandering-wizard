@@ -7,7 +7,7 @@ import { STREAM as D, inBed } from './stream.js';
 import { cellAt, midAt, GRID } from './wet.js';
 import { sq, clear, padOf } from './solid.js';
 import { tall } from './hurt.js';
-import { GATE, POS, free, route } from './nav.js';
+import { GATE, free, route } from './nav.js';
 import * as M from './mind.js';
 const sqrt = Math.sqrt,
   abs = Math.abs,

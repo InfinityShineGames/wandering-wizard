@@ -1,7 +1,6 @@
 // 문 너머의 화면. 마을은 그동안에도 산다: 문을 붙든 사람이 지치면 문이 닫힌다
 import { Field, DT } from './field.js';
 import { WHY, REST, GATE } from './ash.js';
-import { PEOPLE } from './land.js';
 import { sentence, plain, J } from './voice.js';
 import { PARTS, SHELL } from './war.js';
 const el = (t, c, h) => {

@@ -2,9 +2,8 @@
 // 다침 → 깔림 → 들어내기 → 업어 옮기기 → 낫거나 숨지기 → 묻기. 업고 돌보고 그리워하는 것은 앓는 사람에게 하던 것 그대로다
 import { bid } from './said.js';
 import { sit } from './limbs.js';
-import { STUFF as X, JOIN, WATER, HOMES, SPOTS, GROUND, PEOPLE } from './land.js';
+import { STUFF as X, WATER, HOMES, SPOTS, GROUND, PEOPLE } from './land.js';
 import { rot, makeBody } from './phys.js';
-import { high, bodyOf } from './tops.js';
 import { cellAt, midAt, GRID } from './wet.js';
 import { clear, sq } from './solid.js';
 import { roadAt, GATE } from './nav.js';

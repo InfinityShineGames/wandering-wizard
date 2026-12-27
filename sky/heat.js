@@ -1,13 +1,12 @@
 // 열과 물은 닿은 것끼리 건너간다. 화덕도 지붕도 억새도 사람도 여기서는 「어디에 있는, 이만큼 넓고, 이만큼 젖은 것」일 뿐이다
 // 타는 것은 모두 불이고, 불은 거리와 바람만큼 열을 건넨다. 받은 것은 마르고, 더 받으면 붙고, 살이면 덴다
-import { STUFF as X, HOMES, SPOTS, JOIN, WATER, HEARTH, BURNS, FUEL } from './land.js';
-import { MAT, soft, FUELS, isFuel } from './stuff.js';
+import { STUFF as X, HOMES, SPOTS, WATER, HEARTH, BURNS, FUEL } from './land.js';
+import { MAT, FUELS, isFuel } from './stuff.js';
 import { hearth, fires0 } from './matter.js';
 import { POS } from './nav.js';
-import { HW, HD, sq, TREES } from './solid.js';
+import { sq } from './solid.js';
 import { bodyOf, ROOTED } from './tops.js';
 import { cellAt } from './wet.js';
-import { darkAt } from './light.js';
 const sqrt = Math.sqrt,
   abs = Math.abs,
   PI4 = 12.566,

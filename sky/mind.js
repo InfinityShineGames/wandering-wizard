@@ -6,16 +6,16 @@ import { building, barred, wading, fording } from './span.js';
 import { rests } from './shell.js';
 import { granting, joining } from './order.js';
 import { mourning } from './hurt.js';
-import { draining, yields } from './course.js';
-import { mark, usual, sway, learnOf, feel } from './feel.js';
+import { draining } from './course.js';
+import { mark, usual, sway } from './feel.js';
 import { relief, shelter, tending, catching, ripe, eased, caring } from './needs.js';
 import { HOW, grab, don, loose, swallow, posed, ease, shove, sit, squat, lie, isBody, who } from './limbs.js';
 export { eased };
-import { alike, base, digs, isSheet, isFuel, akin, MAT } from './stuff.js';
+import { alike, isFuel, akin, MAT } from './stuff.js';
 import { coal } from './heat.js';
-import { TAKE, HAND, bid, core, feels } from './said.js';
+import { HAND, bid, core, feels } from './said.js';
 import { prayer, urge } from './talk.js';
-import { together, face, named, liveAt, dwell, crew, bond, about } from './known.js';
+import { together, face, named, liveAt, dwell, crew, about } from './known.js';
 import { ways, fits, named0 as thing, fires0 as hearth, mid, kindOf, isTool, best as finest, works, beside0, bent, called, waits } from './matter.js';
 export const sq = (v) => v * v,
   p15 = (v) => v * Math.sqrt(v),

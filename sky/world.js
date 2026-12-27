@@ -1,69 +1,19 @@
 // 세계. 사람의 계획을 실제로 해 보고, 일어난 일을 기록하고, 본 사람의 기억에만 남긴다. 장면은 모른다.
 import { darkAt } from './light.js';
-import {
-  WATER,
-  JOIN,
-  WEATHER,
-  GIVES,
-  BURNS,
-  ROTS,
-  STATE,
-  KIND,
-  FUEL,
-  DRESS,
-  HENS,
-  NEWS,
-  GROUND,
-  PARTY,
-  HOMES,
-  SPOTS,
-  LAMPS,
-  PLOTS,
-  STUFF as X,
-  COMMON,
-  PEOPLE,
-  FAMILY,
-  LARDER,
-  TIES,
-  THATCH,
-  WANT,
-  SOIL,
-  MEALS,
-} from './land.js';
+import { WATER, JOIN, WEATHER, GIVES, BURNS, ROTS, STATE, KIND, FUEL, DRESS, NEWS, GROUND, PARTY, HOMES, SPOTS, LAMPS, PLOTS, STUFF as X, COMMON, PEOPLE, FAMILY, LARDER, TIES, THATCH, WANT, SOIL, MEALS } from './land.js';
 import { bodyOf } from './tops.js';
 import { tall } from './hurt.js';
 import * as M from './mind.js';
 import { illOf } from './harm.js';
 import { isSite, siteOf } from './shell.js';
-import { route, slots, POS, GATE, local, free } from './nav.js';
+import { slots, POS, GATE, local, free } from './nav.js';
 import { OUTER, ALTAR, BED, seated, still, padOf, clear } from './solid.js';
 export { BED };
 import { keep, around, work, REACH, LONG } from './keep.js';
 import { Hands } from './hands.js';
-import { isBody, still as resting, grab, swallow, lie, sit, loose } from './limbs.js';
+import { isBody, still as resting, grab, swallow, lie, loose } from './limbs.js';
 import { SPOIL } from './land.js';
-import {
-  thing,
-  hearth,
-  there,
-  goneAt,
-  match,
-  span,
-  part,
-  called,
-  first,
-  makes,
-  ways,
-  mid,
-  works,
-  beside,
-  airy,
-  heats,
-  waits,
-  within,
-  isTool,
-  COIL,
-} from './matter.js';
+import { thing, hearth, there, goneAt, match, span, part, called, first, makes, ways, mid, works, beside, airy, heats, waits, within, COIL } from './matter.js';
 import { labor, gives, FAIR } from './force.js';
 import { DIG } from './lands/made_of.js';
 import { Rest, CLOTH } from './rest.js';
@@ -73,7 +23,6 @@ import { Give } from './give.js';
 import { Shelter } from './shelter.js';
 import { Grown } from './grown.js';
 import { Raise } from './raise.js';
-import { irk } from './want.js';
 import { Flow } from './flow.js';
 import { Hurt } from './hurt.js';
 import { Stream, STREAM } from './stream.js';
@@ -87,11 +36,11 @@ import { DRYAIR, Heat, EMBER, CARRY, coal } from './heat.js';
 import { Body3 } from './body3.js';
 import { Sense } from './sense.js';
 import { deltas, sway, learnOf, judge, doer, unaccounted, worth, stake } from './feel.js';
-import { MAT, FUELS, isFuel, fuelJ, heavy, recut, edge, shape, alike, holdsOf } from './stuff.js';
-import { Pool, cellAt, GRID } from './wet.js';
+import { MAT, FUELS, isFuel, fuelJ, recut, shape, alike, holdsOf } from './stuff.js';
+import { Pool, cellAt } from './wet.js';
 const LOADS = Object.keys(CLOTH).length > 0;
 import { hatch, prowl } from './beasts.js';
-import { coin, annotate, nameX, placeNm, namesIn, itemsIn } from './coin.js';
+import { nameX } from './coin.js';
 import { together, named, liveAt, about, outsider } from './known.js';
 import { HERE, DOOR, NEED, PULL, faith, vow } from './rite.js';
 const { sq, p15 } = M;

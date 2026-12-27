@@ -1,6 +1,6 @@
 // 받치는 면. 선반도 제단도 바닥도 천도 「얼마나 높은 데에 얼마나 넓은 판판한 데가 있나」 하나로 적는다. 물건 이름은 여기 없다
 import { HOMES, STUFF as X, BODY, GROUND, JOIN } from './land.js';
-import { FLOOR, local, sq, HW, HD, SHELF, CHEST, OUTER, about, hit, MEMO, FIXED } from './solid.js';
+import { FLOOR, local, sq, SHELF, CHEST, OUTER, about, hit, MEMO, FIXED } from './solid.js';
 import { keep } from './keep.js';
 export { FLOOR };
 export const CLOTH = GROUND.CLOTH ?? {},

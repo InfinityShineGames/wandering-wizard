@@ -1,5 +1,4 @@
 // 보고 듣는 것. 안과 밖은 이름이 아니라 사이에 무엇이 막고 있나로 갈린다. 두른 억새도 돌벽도 막은 만큼 막는다
-import { KIND } from './stuff.js';
 import { deltas, learnOf } from './feel.js';
 import { sq } from './solid.js';
 import * as M from './mind.js';

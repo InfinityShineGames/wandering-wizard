@@ -1,11 +1,10 @@
 // 누울 자리를 둘러막는 법. 위에서 오는 것, 옆에서 오는 것, 밑으로 오는 것을 저마다 막고 사람 하나 드나들 틈만 남긴다. 무엇이라 부르는지는 모른다
 // 바닥: 둘레를 얕게 파고 그 흙을 안에 돋운다. 위: 두 사람이 드는 굵은 나무 둘을 얹고 낮은 쪽으로 기울인다. 옆: 잎을 세워 두른다
-import { JOIN, WATER, HOMES, SPOTS, STUFF as X, GROUND } from './land.js';
+import { JOIN, HOMES, SPOTS, GROUND } from './land.js';
 import { cellAt, midAt, GRID } from './wet.js';
 import { clear, sq } from './solid.js';
 import { roadAt, POS, posts as mark } from './nav.js';
 import { irk, style } from './want.js';
-import { KIND } from './stuff.js';
 import * as M from './mind.js';
 import { inBed } from './stream.js';
 import { barred } from './span.js';

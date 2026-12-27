@@ -1,6 +1,6 @@
 import { feels } from './said.js';
 import { isSheet } from './stuff.js'; // 놓인 것이 실제로 받쳐지는가. 물건을 내려놓거나 집거나 바람이 불면, 그 자리의 물리를 가라앉을 때까지 흘려 보고 그 결과를 세계에 적는다
-import { STUFF as X, SPOIL, GROUND, BODY, HOMES, JOIN } from './land.js';
+import { STUFF as X, SPOIL, GROUND, BODY, HOMES } from './land.js';
 import { Phys, makeBody, makeCloth } from './phys.js';
 import { OUTER } from './solid.js';
 import { keep } from './keep.js';

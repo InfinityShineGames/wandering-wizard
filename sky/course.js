@@ -2,6 +2,7 @@
 // 막을 것을 겪은 사람은 물이 들어오는 쪽을 가로질러, 더 낮은 데에 닿을 때까지 이어지는 낮은 길을 찾는다
 import { WATER, HOMES } from './land.js';
 import { order, spent } from './order.js';
+import { grab, loose } from './limbs.js';
 import { ripe, caring } from './needs.js';
 import { dwell } from './known.js';
 import { cellAt, midAt, SIDE, GRID, roomOf } from './wet.js';
