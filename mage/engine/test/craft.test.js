@@ -70,6 +70,24 @@ test('곁에서 굽는 것을 보면 하는 법을 배운다. 불이 없어 안 
   ok.equal(knows([-6, 0, -4], { lit: 0 }), 0);
   ok.equal(knows([2, 0, 7], { lit: 1 }), 0);
 });
+test('솥에 앉힌 것을 누가 꺼내 갔으면, 가서 보고 끝난 줄 안다. 그대로 있으면 다 될 때까지 다시 들여다본다', () => {
+  const run = (taken) => {
+    const w = live(scene({ plants: 0 }), { lit: 1 }),
+      pot = w.all('솥')[0].k,
+      inside = () => w.T.in(pot).filter((o) => /마/.test(o.kind));
+    for (let i = 0; i < 90 && !inside().length; i++) w.run(60);
+    ok.ok(inside().length);
+    w.run(600);
+    if (taken) for (const o of inside()) w.own.things.do.lose(o.k, o.n);
+    const from = w.log.why.length;
+    w.run(4 * 3600);
+    return [w.log.why.slice(from).filter(([, , keep, y]) => !keep && y === '만들기').length, w.save().minds[0][1].aims.filter((a) => a.what === '만들기').length, w.many('구운 마') + w.T.gut(w.k(1)).length];
+  };
+  const [n, left] = run(1);
+  ok.ok(n < 12, String(n));
+  ok.equal(left, 0);
+  ok.ok(run(0)[2] > 0);
+});
 test('저장해 이으면 같고, 사람의 차례와 번호를 바꿔도 같은 하루다', () => {
   const people = [cook(1, [-3, 0, -3]), cook(2, [-2, 0, -4], { face: 1, body: { hunger: 60 } })],
     L = scene({ people, plants: 8 }),

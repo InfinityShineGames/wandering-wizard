@@ -124,7 +124,10 @@ export const make = (C, M, W, X) => {
           h = to && T.pits(m).find((q) => T.gap(q.p, to) < INSIDE);
         if (!h || !T.alive(m, h)) continue;
         if (d.left?.some((o) => o.like === C.cinder)) m.embers[h.i] = { t: v.t, until: v.t + KEEPS };
-        else if (d.left?.some((o) => C.can(o.like, 'burn')) && m.embers[h.i]) m.embers[h.i] = { ...m.embers[h.i], coal: undefined };
+        else if (d.left?.some((o) => C.can(o.like, 'burn')) && m.embers[h.i]) {
+          const { coal, ...e } = m.embers[h.i];
+          m.embers[h.i] = e;
+        }
       }
       return 0;
     },

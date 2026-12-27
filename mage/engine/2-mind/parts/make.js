@@ -150,12 +150,15 @@ export const make = (C, M, W, X) => {
       learn(m, aim.w, { ok: Math.round(k.ok * 80) / 100, ...(aim.hot && k.sec ? { sec: Math.round(k.sec * 0.8) } : {}), sour: m.t + 14400 });
       return null;
     }
+    /* 넣은 뒤로 그 자리를 다시 보았나. 보았는데 아무것도 없으면 누가 꺼내 간 것이다. 불에 익던 것이었으면 할 일이 끝났다 */ const saw = aim.v ? (aim.vi === null || aim.vi === undefined ? m.more.find((o) => o.n > 0 && o.like === aim.v && H.near(o.p, aim.p))?.t : m.look[aim.vi]?.t) : m.when[C.spot(aim.p)],
+      bare = saw > (aim.seen ?? Infinity) && !Object.keys(N).length;
+    if (bare && aim.hot) return {};
     /* 힘을 다 들였는데 재료가 그대로 있다 */ for (const d of did) if (d.do === 'force' && !d.no && !d.cut && seen === m.t && N[names(w)[0]] > 0) H.spent(m, aim.w, d);
     // 모자란 재료부터
     for (const [j, o] of w.of.entries()) {
       const key = names(w)[j],
         need = o.n * aim.f,
-        /* 어두워 안 보이면 넣은 줄로 안다 */ have = N[key] ?? (m.light < 0.1 || !Object.keys(N).length ? (aim.put[o.kind] ?? 0) : 0);
+        /* 어두워 안 보이면 넣은 줄로 안다 */ have = N[key] ?? (m.light < 0.1 || (!bare && !Object.keys(N).length) ? (aim.put[o.kind] ?? 0) : 0);
       if (have >= need * 0.9 - 1e-6) continue;
       const acts = o.marks ? marked(m, x, o, aim) : H.bring(m, x, o.kind, need - have, aim.v ? { in: { p: aim.p, like: aim.v } } : { p: aim.p, q: aim.q }, { ok: (q) => !theirs(m, q.p) && !(q.wet > 0.5 && !o.s?.wet) });
       return give(acts);
