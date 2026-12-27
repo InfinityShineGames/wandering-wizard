@@ -128,7 +128,7 @@ const bodyOf = (K, o) => {
   const m = Math.max(1, Math.ceil((o.n ?? 1) / (K.per ?? 1))),
     up = K.nest ?? topOf(K),
     L = [];
-  for (let i = 0; i < m; i++) for (const p of K.parts) L.push({ ...solid(p, [o.at.p[0], o.at.p[1] + i * up, o.at.p[2]], o.at.q), airy: p.fill < 0.1 });
+  for (let i = 0; i < m; i++) for (const p of o.shape ?? K.parts) L.push({ ...solid(p, [o.at.p[0], o.at.p[1] + i * up, o.at.p[2]], o.at.q), airy: p.fill < 0.1 });
   return L;
 };
 const stand = ({ known }) =>
