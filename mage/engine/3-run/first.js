@@ -72,6 +72,9 @@ export const make = ({ known, truth, mind, from }) => {
         for (const n of A[k].mine ?? []) kit[n] = k;
       });
       for (const n of q.mine ?? []) kit[n] = 'me';
+      /* 누가 어디서 자는지는 함께 사는 사람이 안다 */ F.forEach((f, k) => {
+        if (k !== me && A[k]?.at.bed !== undefined && my.home !== null && my.home !== undefined && f.home === my.home) kit[A[k].at.bed] = k;
+      });
       /* 어느 집이 어디이고 거기 있던 것이 무엇인지는 이 땅에 산 사람이 안다 */ if (!q.from) for (const o of known.places) if (o.home !== undefined) homes[o.home] = { p: o.p, r: o.r, from: o.first[0], to: o.first[1] };
       return { nm: my.name ?? null, age: q.age ?? my.age ?? 30, home: my.home ?? null, who, rel, voices, homes, kit, heart: q.heart ? { lonely: q.heart.lonely, bored: q.heart.bored } : {} };
     };

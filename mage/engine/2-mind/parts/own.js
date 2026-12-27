@@ -41,6 +41,13 @@ export const make = (C, M, W, X) => {
   };
   // 없어졌다. 식구가 있으면 식구에게 먼저 묻는다
   const miss = (m, x, n, p) => {
+    /* 써도 된다고 한 것이 없어졌으면 그 사람에게 가져갔느냐고 묻는다. 안 가져갔을 수도 있다 */ const f = Object.keys(m.let).map(Number).find((k) => m.let[k].x === x && m.let[k].n > 0 && m.t - m.let[k].t < 2 * DAY);
+    if (f !== undefined) {
+      if (m.deeds.asked[x] > m.t - DAY) return;
+      m.deeds.asked[x] = m.t;
+      m.talk.say.push({ to: f, c: ask({ do: 'join', how: 'grip', w: '?', x, n, p: p.map((v) => Math.round(v * 10) / 10) }), t: m.t });
+      return;
+    }
     if (!((C.kinds[x]?.worth ?? 0) > 0) || m.deeds.asked[x] > m.t - DAY) return;
     m.deeds.asked[x] = m.t;
     const F = P.dwell(m, m.home).filter((f) => !P.young(m, f));
@@ -65,14 +72,26 @@ export const make = (C, M, W, X) => {
       const s = o.i === undefined ? o : { like: C.first[o.i].kind, marks: C.first[o.i].marks, p: C.first[o.i].p };
       if (!s.marks) continue;
       if (!P.marked(m, s)) {
-        /* 내 것에 새로 난 자국을 외운다 */ if (((w) => w && P.ours(m, w))(P.owner(m, { ...s, i: o.i }))) P.tag(m, s);
+        /* 내 것에 새로 난 자국을 외운다. 어디서 났는지 모르는 것은 제집에 있어도 외우지 않는다 */ if ((o.i !== undefined || P.laid(m, s)) && ((w) => w && P.ours(m, w))(P.owner(m, { ...s, i: o.i }))) P.tag(m, s);
         continue;
       }
       const h = Object.keys(m.homes).find((h) => +h !== m.home && P.flat(m.homes[h].p, s.p) < m.homes[h].r);
-      if (h !== undefined) find(s, P.dwell(m, +h).filter((f) => !P.young(m, f))[0], s.p, 0);
+      if (h === undefined) continue;
+      /* 가져가는 것을 본 사람이 있으면 그 사람이고, 아니면 누구인지 모른다. 그 집에 물어본다 */ const F = P.dwell(m, +h).filter((f) => !P.young(m, f)),
+        e = m.ev.find((k) => k.f.took && k.f.x === s.like && F.includes(k.f.w) && !k.f.guess);
+      if (e) find(s, e.f.w, s.p, 0);
+      else if (F.length) wonder(m, s, F);
     }
     for (const q of v.people) if (q.face !== undefined) for (const o of q.hands ?? []) if (P.marked(m, o)) find(o, q.face, q.p, 1);
     return n;
+  };
+  // 남의 집에 내 것이 있다. 거기 사는 이에게 누가 가져왔느냐고 묻는다
+  const wonder = (m, s, F) => {
+    if (m.t - (m.deeds.found[s.like] ?? -1e9) < DAY || m.goods.lent.some((q) => q.x === s.like) || F.some((f) => m.let[f]?.x === s.like && m.t - m.let[f].t < 2 * DAY) || P.laid(m, s)?.w === 'me') return;
+    m.deeds.found[s.like] = m.t;
+    for (const a of m.aims.filter((a) => a.part === 'own' && a.aim.x === s.like)) X.uproot(m, a);
+    const p = s.p.map((v) => Math.round(v * 10) / 10);
+    m.talk.say.push({ to: P.first(m, F, (f) => (P.here(m, f, 8) ? 50 : 0) + P.rel(m, f).like), c: ask({ do: 'join', how: 'grip', w: '?', x: s.like, n: 1, p, own: m.home === null ? 'me' : 'h' + m.home }), t: m.t });
   };
   return {
     born: (m) => {
@@ -136,7 +155,22 @@ export const make = (C, M, W, X) => {
         if (f?.do !== 'join' || f.how !== 'grip') continue;
         if (c.want?.know && f.w === '?' && me) {
           /* 이것을 누가 가져갔느냐고 묻는다. 내가 꺼내 썼으면 그렇다고, 남이 가져가는 것을 보았으면 누구라고 한다 */ const a = D.took[f.x],
-            s = D.seen.findLast((q) => q.x === f.x);
+            s = D.seen.findLast((q) => q.x === f.x),
+            /* 허락 없이 가져온 것이면 정직한 만큼 털어놓는다. 따질 때와 같은 자다 */ d = !a && D.did.find((o) => o.x === f.x && m.t - o.t < 10 * DAY && 0.9 * (m.nature.정직 ?? 0.5) + 0.2 * D.guilt - P.worthOf(o.x, o.n) / 200 > 0.5);
+          /* 허락받고 가져온 것이면 그렇다고 한다 */ const o = !a && m.goods.owe.find((q) => q.to === by && q.x === f.x);
+          if (o) {
+            X.reply(m, by, { do: f.do, how: f.how, w: 'me', x: f.x, n: o.n });
+            think = 'lips';
+            continue;
+          }
+          if (d) {
+            X.reply(m, by, feels(-1, { do: f.do, how: f.how, w: 'me', x: d.x, n: d.n, took: 1 }), 12);
+            if (!d.told) m.goods.owe.push({ to: by, x: d.x, n: d.n, t: m.t - 78000 });
+            d.told = 1;
+            D.guilt *= 0.5;
+            think = 'lips';
+            continue;
+          }
           X.reply(m, by, a && m.t - a.t < 2 * DAY ? { ...f, w: 'me', n: Math.round(a.n * 10) / 10 } : s ? { ...f, w: s.w } : { ...f, w: '?', none: 1 });
           think = 'lips';
           continue;

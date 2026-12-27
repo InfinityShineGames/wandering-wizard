@@ -26,7 +26,8 @@ export const make = (C, M, W, X) => {
         /* 잔 동안은 외롭지도 심심하지도 않다. 깬 때부터 센다 */ dt = (v.t - Math.max(H.t, m.rose ?? H.t)) / 60;
       H.t = v.t;
       if (!v.self.asleep && dt > 0) {
-        /* 깨어 있는 동안 쌓인다. 옛 엔진(world.body)의 분마다의 수 */ H.lonely = cl(H.lonely + (0.03 + 0.04 * (m.nature.말수 ?? 0.5)) * dt, 0, 100);
+        /* 깨어 있는 동안 쌓인다. 옛 엔진(world.body)의 분마다의 수 */ /* 좋아하는 이가 곁에 있으면 말이 없어도 그만큼 덜 외롭다. 잠정: 쌓이는 빠르기 그대로 풀린다 */ const by = Object.keys(m.spot).some((f) => P.here(m, +f, 4) && P.awake(m, +f) && P.rel(m, +f).like > 0) ? -1 : 1;
+        H.lonely = cl(H.lonely + by * (0.03 + 0.04 * (m.nature.말수 ?? 0.5)) * dt, 0, 100);
         H.bored = cl(H.bored + ((m.age < 14 ? 0.11 : 0.045) - (v.self.act && !['rest', 'pose'].includes(v.self.act.do) ? 0.03 : 0)) * dt, 0, 100);
       }
       let think = 0;

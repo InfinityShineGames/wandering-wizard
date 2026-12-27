@@ -67,7 +67,7 @@ export const make = (C, M, W, X) => {
         const mine = o.i === m.bed;
         /* 거기 누운 것을 보았고, 없더라고 고쳐 적지 않았다 */ const taken = M.bodies(m).some((q) => q.pose === 'lie' && gap(q.p, o.p) < 0.7);
         if (taken || sour(m, 'pose', o.p)) continue;
-        add('졸림', v + (mine ? 6 : -4) - cost(m, far(o.p), dark) * 0.6, () => lie(m, o), { i: o.i }, o.p);
+        /* 제 자리는 편하고, 남의 자리는 허락 없이 눕기 꺼려진다 */ add('졸림', v + (mine ? 6 : 0) - X.who.abed(m, o) - cost(m, far(o.p), dark) * 0.6, () => lie(m, o), { i: o.i }, o.p);
       }
       add('졸림', v - HARD, () => here(m), { here: 1 });
     }

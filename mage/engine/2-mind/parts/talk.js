@@ -197,11 +197,14 @@ export const make = (C, M, W, X) => {
       if (+k !== w && o.nm === undefined && t - o.f < 2 * DAY && P.named(m, w) && Object.keys(o.spread ?? {}).length < 4) add(34 - (t - o.f) / 9600, { w: +k, p: m.spot[k]?.[0], t: m.spot[k]?.[1], new: 1 }, { spread: +k });
     }
     for (const k in m.eats) if (m.eats[k].ill && m.eats[k].by !== w) add(42 - (t - (m.eats[k].t ?? t)) / 13200, { x: k, eat: 'ill' });
-    add(9, ask({ w, s: '?' }));
-    if (h > 5 && h < 9.5) add(15, { feel: 0.5, of: { w } });
-    else if (h > 19.5) add(10, { feel: 0.5, of: { w } });
+    /* 묻는 것은 모르기 때문이다. 어떤지 들은 지 오래일수록 궁금하고, 눈앞에서 성해 보이면 덜 궁금하다 */ const heard = m.said[w] ? t - m.said[w].t : Infinity,
+      unsure = (dt) => (dt === Infinity ? 1 : dt / (dt + DAY));
+    add(14 * unsure(heard) * (0.4 + P.caring(m, w)) * (q ? 0.6 : 1), ask({ w, s: '?' }));
+    /* 반가움은 못 본 동안에서 나온다. 시각이 정하지 않는다 */ const met = m.talk.met[w] === undefined ? Infinity : t - m.talk.met[w];
+    add(16 * unsure(met * 2) * (0.4 + Math.max(0, r.like) / 100), { feel: 0.5, of: { w } });
+    /* 밖에서 본 먹을 것은 그 사람에게도 쓸모가 있다 */ for (const o of m.more) if (o.n >= 1 && o.said === undefined && t - o.t < DAY && m.eats[o.like]?.h > 2 && !m.eats[o.like].ill && !m.eats[o.like].no && P.owner(m, { like: o.like, p: o.p, marks: o.marks }) === null) add(5 + press(P.caring(m, w) * 60), { x: o.like, p: o.p.map((v) => Math.round(v * 10) / 10), n: Math.round(o.n * 10) / 10 });
     L.sort((a, b) => b.v - a.v || (a.k < b.k ? -1 : 1));
-    return L[0]?.v >= 9 ? L[0] : null;
+    return L[0]?.v > BOTHER ? L[0] : null;
   };
   // 말했다. 무엇을 누구에게 했는지 기억한다
   const spoke = (m, w, k) => {

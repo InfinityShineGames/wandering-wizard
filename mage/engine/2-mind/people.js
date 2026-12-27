@@ -69,6 +69,12 @@ export const make = (C) => {
     },
     // 눈을 감고 있는 것을 보지 못했으면 깨어 있는 줄로 안다
     awake: (m, f) => m.wet[f]?.is !== 'sunk' && !(m.folk[f]?.shut && m.t - m.folk[f].t < 1800),
+    // 여럿 가운데 하나를 고른다. 값이 같으면 가까이 있다고 믿는 이, 그다음은 이름의 차례다. 번호는 아무것도 정하지 않는다
+    first: (m, F, fit = () => 0) => {
+      const far = (f) => ((s) => (s ? flat(s.p, m.self.p) : 1e6))(O.where(m, f)),
+        name = (f) => m.who[f]?.nm ?? '';
+      return [...F].sort((a, b) => fit(b) - fit(a) || far(a) - far(b) || (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0))[0];
+    },
     // 그 집에 산다고 아는 사람들. 나는 빼고
     dwell: (m, h) =>
       h === null || h === undefined
@@ -81,7 +87,7 @@ export const make = (C) => {
     spare: (m) => {
       const H = m.homes[m.home],
         L = H ? C.first.filter((o) => o.i >= H.from && o.i <= H.to && o.p && m.on[o.i] === 1 && C.can(o.kind, 'lie')) : [];
-      return L.length > O.crew(m) ? (L.findLast((o) => o.i !== m.bed)?.p ?? null) : null;
+      /* 식구가 누구의 자리인지 아는 데는 뺀다 */ return L.length > O.crew(m) ? (L.find((o) => o.i !== m.bed && m.kit[o.i] === undefined)?.p ?? null) : null;
     },
     // 그 사람이 이 집에 산다고 안다. 우리 집에 묵게 되면 내 집이 된다
     lives: (m, f, h) => {
@@ -132,7 +138,7 @@ export const make = (C) => {
       swap(c, (v) => {
         if (typeof v === 'string' && v[0] === 'h') {
           /* 어느 집의 것인지는 거기 사는 사람으로 말한다 */ const h = +v.slice(1);
-          v = h === m.home ? 'me' : m.who[to]?.home === h ? to : (O.dwell(m, h)[0] ?? '?');
+          v = h === m.home ? 'me' : m.who[to]?.home === h ? to : (O.first(m, O.dwell(m, h)) ?? '?');
         }
         if (v === 'me') return 'i';
         if (v === to) return 'you';
@@ -383,8 +389,9 @@ export const make = (C) => {
       return m.may.reduce((n, a) => (O.may(m, s, o) && a.x === s.like ? Math.max(n, a.n) : n), 0) || Infinity;
     },
     // 허락 없이 집으려면 얼마나 꺼려지나. 부끄러움은 정직에서, 겁은 들킬 것 같은 정도에서. 옛 엔진(mind.reach)의 식
-    shy: (m, s) => {
-      const o = O.owner(m, s);
+    // 거기 눕기가 얼마나 꺼려지나. 잠자리는 누구인지 몰라도 누군가의 것이다
+    abed: (m, o) => (o.i === m.bed ? 0 : O.shy(m, { i: o.i, like: o.kind, p: o.p }, O.owner(m, { i: o.i, like: o.kind, p: o.p }) ?? { w: '?' })),
+    shy: (m, s, o = O.owner(m, s)) => {
       if (O.ours(m, o) || O.may(m, s, o)) return 0;
       const T = m.nature,
         J = T.정직 ?? 0.5,

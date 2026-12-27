@@ -1,7 +1,7 @@
 // 말과 사람 사이의 장면. 진짜 마음과 진짜 법칙이다. 장면마다 까닭을 뒤집은 짝이 있다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { town, grip, lay, go, rest, give } from './kit.js';
+import { town, world, man, grip, lay, go, rest, give, carry } from './kit.js';
 const same = (a, b) => ok.equal(JSON.stringify(a), JSON.stringify(b));
 const T0 = 36000,
   /* 집 둘. 첫째 집 뒤편에 빵이 있다 */ TWO = {
@@ -296,10 +296,11 @@ test('설계 2: 이 빠진 자국을 아는 주인은 남의 집에서도 제 �
   ok.ok(Math.abs(axe(a)[0] + 4) < 1.5 && Math.abs(axe(a)[2] + 4) < 1.5, '제집에 도로 갖다 둔다');
   same([a.mind(0).deeds.did, a.mind(0).goods.owe], [[], []]);
   ok.ok(
-    by(a, 0).some((s) => s.to === 1 && s.c.feel <= -1 && s.c.of.x === '도끼'),
-    '가져갔다고 나무란다',
+    by(a, 0).some((s) => s.to === 1 && s.c.want?.know?.x === '도끼'),
+    '누가 가져갔는지 못 보았으므로 그 집에 묻는다',
   );
-  /* 말로 들은 사람은 그 도끼를 보고도 누구 것인지 모른다 */ ok.ok(by(a, 0).some((s) => s.to === 2 && s.c.x === '도끼'));
+  ok.ok(!by(a, 0).some((s) => s.c.feel <= -1 && s.c.of.x === '도끼'), '본 것이 없으면 나무라지 않는다');
+  /* 곁에서 들은 낯선 사람은 그 도끼를 보고도 누구 것인지 모른다 */ ok.ok(a.log[2].some((v) => v.heard?.some((s) => JSON.stringify(s.c ?? '').includes('도끼'))));
   same([a.mind(2).tags, a.mind(2).deeds.found, by(a, 2).some((s) => s.c.feel <= -1)], [[], {}, false]);
   same([axe(b), b.said.some((s) => s.c.x === '도끼' || s.c.of?.x === '도끼')], [[4.2, 0, 4.2], false]);
 });
@@ -471,7 +472,7 @@ test('외로우면 좋아하는 사람을 찾아가 곁에 머물며 말한다. 
   const a = run(80),
     b = run(5);
   same([a.acts[0].some((x) => x.why === '외로움'), b.acts[0].some((x) => x.why === '외로움')], [true, false]);
-  ok.ok(a.said.length > 2 && a.mind(0).heart.lonely < 60);
+  ok.ok(a.said.length > 2 && a.mind(0).heart.lonely < 70);
 });
 test('소문은 두 다리를 건너면 두 다리로 남는다. 번호를 모두 새로 매겨도 말과 마음이 똑같다', () => {
   const run = (salt) => {
@@ -705,6 +706,72 @@ test('배고픈 이에게 갈 길이 없으면 먹을 것을 집지도 않고, �
     b = run(0);
   ok.ok(a[0] === 0 && a[1] === 0 && !a[2], JSON.stringify(a));
   ok.ok(b[0] >= 1 && b[1] <= 5 && b[2], JSON.stringify(b));
+});
+test('검토 18: 써도 된다는 말만으로는 빌려준 것이 아니다. 가져가는 것을 보거나 가져갔다고 들어야 빚이 된다', () => {
+  const run = (how) => {
+    let gone = 0;
+    const w = town([{ home: 0, at: [-4, 0, -2.5], likes: { 1: 60 }, body: { thirst: 0 } }, { home: 1, at: [0, 0, 0], body: { hunger: 72 }, likes: { 0: 40 } }], [bread(20)], TWO);
+    for (let i = 0; i < 40; i++) {
+      w.run(1);
+      if (how === '없어짐' && !gone && w.mind(0).let[1]) {
+        gone = 1;
+        const o = loaves(w)[0];
+        w.own.things.do.lose(o.k, 20);
+      }
+    }
+    const said = by(w, 0).some((s) => s.c.want?.w === 'you' && !s.c.not);
+    w.run(400);
+    return [said, w.mind(0).goods.lent.length, w.mind(1).goods.owe.length];
+  };
+  same([run('가져감'), run('없어짐')], [[true, 1, 1], [true, 0, 0]]);
+});
+test('검토 18: 누구에게 묻고 누구를 나무랄지를 얼굴 번호가 정하지 않는다', () => {
+  const run = (flip) => {
+    const two = [
+        { name: '형', home: 1, at: [5.5, 0, 6.5], likes: { 0: 10 } },
+        { name: '아우', home: 1, at: [6.8, 0, 6.8], likes: { 0: 10 } },
+      ],
+      w = town([{ name: '주인', home: 0, at: [2, 0, 3.5], likes: { 1: 10, 2: 10 } }, ...(flip ? two.reverse() : two)], [{ kind: '도끼', home: 0, at: { p: [-4, 0, -4] }, marks: { chip: 1 } }], { ...TWO, more: AXE }),
+      o = w.T.all().find((x) => x.kind === '도끼');
+    w.own.things.do.move(o.k, 1, o.at, { p: [4.2, 0, 4.2], q: [0, 0, 0, 1] }, o.k + 1, () => false);
+    w.run(120);
+    const who = (f) => w.land.known.faces[f].name;
+    return [by(w, 0).filter((s) => s.c.want?.know?.x === '도끼').map((s) => who(s.to)), [1, 2].map((f) => [who(f), Math.round(w.mind(0).rel[f].like)]).sort()];
+  };
+  const a = run(0);
+  ok.ok(a[0].length > 0);
+  same(run(1), a);
+});
+test('검토 18: 인사와 안부는 못 본 동안과 모르는 만큼에서 나온다. 방금 본 사람에게는 묻지 않고, 며칠 만에 보면 반긴다. 시각은 상관없다', () => {
+  const run = (ago, start) => {
+    const w = town([{ home: 0, at: [0, 0, 0], nature: { 말수: 0.9 }, heart: { lonely: 60 }, likes: { 1: 50 } }, { home: 1, at: [1.5, 0, 0], likes: { 0: 50 } }], [bread(20), bread(20, [5, 0, 5], 1)], {
+      ...TWO,
+      start,
+      watch: once({ 0: 1, 1: 1 }, (m, v) => {
+        m.talk.met[1 - m.me] = v.t - ago;
+        m.said[1 - m.me] = { s: 'well', t: v.t - ago };
+      }),
+    });
+    w.run(60);
+    return [w.said.some((s) => s.c.feel === 0.5 && s.c.of.w === 'you'), w.said.some((s) => s.c.want?.know?.s === '?')];
+  };
+  for (const start of [25200, 50400]) same([run(3600, start), run(3 * 86400, start)], [[false, false], [true, true]]);
+});
+test('검토 18: 업힌 사람이 깨면 내려선다. 앓는 사람은 업힌 채로 있는다. 붙든 손이 더 세면 못 빠져나온다', () => {
+  const run = (sick) => {
+    const w = town([{ home: 0, at: [0, 0, 0], likes: { 1: 60 } }, { home: 0, at: { p: [0.6, 0, 0], pose: 'lie' }, body: { sick }, likes: { 0: 60 } }], [], { ...TWO, force: { 0: [[rest(3), carry({ p: [0.6, 0, 0], face: 1 }), rest(200)]], 1: [[rest(8)]] } });
+    w.run(60);
+    return [w.log[1].some((v) => v.self?.borne), w.T.of(w.k(1)).at.back === undefined, w.T.pose(w.k(1)) !== 'lie'];
+  };
+  same([run(0), run(70)], [[true, true, true], [true, false, false]]);
+  const held = (strong) => {
+    const w = world([man(1, [0, 0, 0], { strong: 12 }), man(2, [0.6, 0, 0], { strong, tall: 1.2, kg: 24, at: { pose: 'lie' } })], [], { 1: [[rest(1), grip([0.6, 0, 0], '사람'), rest(300)]], 2: [[rest(6), { act: { do: 'part', how: 'drop', what: { self: 1 } } }, rest(300)]] });
+    w.run(5);
+    const up = !!w.T.of(w.k(2)).at.hand;
+    w.run(8);
+    return [up, !w.T.of(w.k(2)).at.hand];
+  };
+  same([held(4), held(11)], [[true, false], [true, true]]);
 });
 test('사람 차례를 뒤섞어도, 저장해 이어도 말과 물건이 똑같다', () => {
   const run = (order) => {

@@ -17,6 +17,14 @@ export const make = (C, M, W, X) => {
       s = m.said[f];
     return Math.max(q?.thin && m.t - q.t < 43200 ? 85 : 0, s?.s === 'hunger' && m.t - s.t < 9000 ? 66 : 0);
   };
+  // 써도 된다고 한 것이 정말 갔다. 그만큼 빌려준 것이 된다
+  const lends = (m, f, x, n = 1) => {
+    const a = m.let[f];
+    if (!a || a.x !== x || !(a.n > 0) || m.t - a.t > 2 * DAY) return;
+    const k = Math.min(n, a.n);
+    a.n -= k;
+    m.goods.lent.push({ to: f, x, n: k, t: m.t });
+  };
   // 그 사람을 위하는 마음. 옛 엔진(talk.willing)의 식
   const warm = (m, f) => {
     const r = P.rel(m, f);
@@ -63,7 +71,7 @@ export const make = (C, M, W, X) => {
         if (!F.length) continue;
         const up = P.up(m, F),
           fit = (f) => (P.here(m, f, 8) ? 50 : 0) + P.rel(m, f).like + 50 * P.heeds(m, f),
-          w = F.sort((a, b) => fit(b) - fit(a) || a - b)[0],
+          w = P.first(m, F, fit),
           r = P.rel(m, w),
           n = wet ? 0.5 : cl(Math.round((g.hunger - 6) / e.h), 1, Math.min(3, Math.floor(s.n))),
           gain = wet ? press(g.thirst) - press(g.thirst - n * e.d) : press(g.hunger) - press(g.hunger - n * e.h),
@@ -105,8 +113,7 @@ export const make = (C, M, W, X) => {
     if (f.how === 'grip' && f.w === by && f.x !== undefined) {
       const n = spare(m, by, f.x, f.n ?? 1, L);
       if (!(n > 0)) return X.reply(m, by, nay(f)) && 1;
-      m.let[by] = { x: f.x, t: m.t };
-      m.goods.lent.push({ to: by, x: f.x, n, t: m.t });
+      /* 써도 된다고 했을 뿐이다. 빌려준 것은 가져가는 것을 보거나, 가져갔다고 듣거나, 그만큼 없어진 것을 알 때 생긴다 */ m.let[by] = { x: f.x, n, t: m.t };
       return X.reply(m, by, bid({ ...f, n })) && 1;
     }
     if (f.w !== 'me') return 0;
@@ -244,6 +251,7 @@ export const make = (C, M, W, X) => {
       for (const { by, me, c } of m.heard) {
         if (!me || by === null) continue;
         if (hear(m, by, c)) think = 1;
+        /* 써도 된다고 한 것을 가져갔다고 한다 */ if (c.do === 'join' && c.how === 'grip' && c.w === by && !c.took && !c.not && c.want === undefined) lends(m, by, c.x, c.n);
         /* 내 것을 갖다 놨다고 한다. 빌려준 것이면 갚은 것이고, 아니면 받은 것이다 */ if (c.do === 'join' && c.how === 'lay' && c.w === by && c.to === 'me' && c.p) {
           m.goods.lent = forget(m.goods.lent, by, c.x, c.n);
           m.laid = [...m.laid.filter((o) => !(o.like === c.x && P.flat(o.p, c.p) < 0.4)), { like: c.x, p: c.p, w: by, own: P.of(m, 'me'), t: m.t }];
@@ -266,7 +274,8 @@ export const make = (C, M, W, X) => {
           m.goods.offer = null;
           m.goods.got = { x: f.x, t: m.t };
           think = 1;
-        } else if (f.how === 'grip' && f.from === 'me' && f.both) {
+        } else if (f.how === 'grip' && f.let) lends(m, f.w, f.x, f.n);
+        else if (f.how === 'grip' && f.from === 'me' && f.both) {
           /* 내가 쥔 것에 남이 손을 댔다 */ m.goods.tug = { w: f.w, x: f.x, t: m.t };
           think = 1;
         }
@@ -283,6 +292,7 @@ export const make = (C, M, W, X) => {
         if (!P.ours(m, o) && a) {
           a.n -= n;
           m.goods.owe.push({ to: a.w, x: s.like, n: Math.round(n * 100) / 100, t: m.t });
+          /* 그 사람이 못 보았으면 가져갔다고 말해 준다 */ if (!P.here(m, a.w, 8) || !P.awake(m, a.w)) m.talk.say.push({ to: a.w, c: { do: 'join', how: 'grip', w: 'me', x: s.like, n: Math.round(n * 10) / 10, p: p.map((q) => Math.round(q * 10) / 10), t: m.t }, t: m.t });
         }
       }
       return think;
