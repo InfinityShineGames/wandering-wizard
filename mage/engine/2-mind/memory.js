@@ -34,7 +34,7 @@ export const make = (C) => {
       m.light = v.light;
       m.self = v.self;
       m.movers = v.movers;
-      m.fails = m.fails.filter((f) => v.t - f.t < (f.sour ?? SOUR));
+      m.fails = m.fails.filter((f) => v.t - f.t < Math.max(SOUR, f.sour ?? 0));
       for (const d of v.did) {
         const g = d.act;
         /* 길의 끝에 못 닿았다: 선 데 앞이 막힌 것이다(사람에게 막히면 끊긴 것으로 온다) */ if (g.do === 'go' && g.path && !d.cut) {

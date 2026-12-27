@@ -3,7 +3,6 @@ import { between } from '../0-kernel/sight.js';
 import { spin, facing, bounds } from '../0-kernel/shape.js';
 import { gap } from './memory.js';
 import { once } from './once.js';
-import { meant } from './tools.js';
 // 머리 높이 · 지붕을 찾아보는 높이 · 지붕 밑을 짚어 보는 눈금(m) · 불이 났던 데는 이만큼 지나면 꺼졌으리라 여긴다(초). 잠정
 const HEAD = 1.7,
   SKY = 8,
@@ -36,12 +35,12 @@ export const make = (C, M, W) => {
     };
   })();
   // 가까운 지붕 밑 몇 곳
-  const roofs = (m, n = 3) => {
+  const roofs = (m, n = 3, far = 1.5) => {
     const L = ROOFS()
       .filter(([, i]) => m.on[i] === 1)
       .map(([p]) => [gap(m.self.p, p), p])
       .sort((a, b) => a[0] - b[0] || a[1][0] - b[1][0] || a[1][2] - b[1][2]);
-    return L.filter(([, p], i) => L.slice(0, i).every(([, q]) => gap(p, q) > 1.5)).slice(0, n).map(([, p]) => p);
+    return L.filter(([, p], i) => L.slice(0, i).every(([, q]) => gap(p, q) > far)).slice(0, n).map(([, p]) => p);
   };
   // 불을 담는 것들 { i, kind, p 불 놓는 데, u 트인 쪽, in 안쪽 깊이, y 바닥 }. 놓인 데는 안 바뀐다고 믿는 동안만
   const PITS = C.first.filter((o) => o.p && kinds[o.kind].pit);
@@ -118,9 +117,9 @@ export const make = (C, M, W) => {
     for (const o of m.more) if (o.n > 0) put(o.like, o.p, o.look?.in ?? [], { id: o.id });
     return L.sort((a, b) => gap(m.self.p, a.p) - gap(m.self.p, b.p) || a.p[0] - b.p[0] || a.p[2] - b.p[2]);
   });
-  // 물을 뜨려고 묻는, 손에 든 그릇 { i, like, holds, n, of }. 없으면 null. 다른 뜻이 쓰려고 든 것과 딴것이 든 것은 뺀다. part 는 묻는 갈래
-  const held = (m, part) => {
-    const i = m.self.hands.findIndex((o) => kinds[o.like]?.holds && kinds[o.like].opens && !(o.in ?? []).some((c) => !water(c.like) && c.n > 0.05) && !meant(m, o.like, part));
+  // 손에 든 그릇 { i, like, holds, n, of }. 없으면 null
+  const held = (m) => {
+    const i = m.self.hands.findIndex((o) => kinds[o.like]?.holds && kinds[o.like].opens);
     if (i < 0) return null;
     const o = m.self.hands[i],
       w = (o.in ?? []).find((c) => water(c.like));

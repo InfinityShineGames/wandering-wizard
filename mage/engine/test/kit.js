@@ -26,7 +26,7 @@ export const land = (first = [], ground = {}, more = {}) => {
     n = N * N,
     P = 80;
   return {
-    known: { kinds: { ...kinds, ...more.kinds }, body: '사람', feels: Object.fromEntries(Object.entries({ ...mats, ...more.mats }).map(([k, m]) => [k, m.hard])), uses: { lie: '눕는다', sit: '앉는다', wear: '입는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground }, ...more.known },
+    known: { kinds: { ...kinds, ...more.kinds }, body: '사람', uses: { lie: '눕는다', sit: '앉는다', wear: '입는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground }, ...more.known },
     truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀', off: '땅 끝으로 떨어짐', rain: '하늘이 내림', come: '물이 실어 옴', gone: '물에 떠나감', deep: '스며듦', air: '마름', burn: '탐' }, skills: { tie: '묶기', dig: '파기', cut: '썰기' }, bare: { w: 0.5, th: 0.02, wd: 0.08, pan: 0.012, mat: '살' }, mats: { ...mats, ...more.mats }, turns: [], kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] }, ...more.top, ground: { mat: '흙', grip: 6200, digs: 300000, damp: 0.4, soils: {}, ...more.top?.ground } },
   };
 };
@@ -118,7 +118,7 @@ export const town = (L, first = [], { homes = [], ground, more, saved, order, st
         /* force { 얼굴: [차례, …] } 시험이 정해 둔 몸짓. 다 하고 나면 제 마음대로 한다. 그동안에도 보고 듣고 기억한다 */ const Q = force?.[m.me];
         if (run[m.me] && m.self.act) return { keep: 1, why: '대본' };
         run[m.me] = !!Q?.length;
-        if (run[m.me]) return { acts: Q.shift(), why: '대본' };
+        if (run[m.me]) return ((q) => (Array.isArray(q) ? { acts: q, why: '대본' } : { ...q, why: '대본' }))(Q.shift());
         const r = M.judge(m);
         if (r.say) said.push({ t: m.t, by: m.me, to: r.say.to?.face ?? r.say.to, c: r.say.c });
         if (!r.keep) (acts[m.me] ??= []).push({ t: m.t, why: r.why, acts: r.acts });

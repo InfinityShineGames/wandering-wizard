@@ -2,6 +2,8 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { hash, chance, number } from '../0-kernel/rand.js';
 import { route, straight, mapWith, cellOf, midOf, lengthOf } from '../0-kernel/path.js';
+import { props, balance } from '../0-kernel/strain.js';
+import { solid, flow } from '../0-kernel/tumble.js';
 
 test('우연은 누가 · 언제 · 무엇 때문에에서만 나오고 고르다', () => {
   ok.equal(chance(7, 100, 3, '떨림', 0), chance(7, 100, 3, '떨림', 0));
@@ -58,4 +60,79 @@ test('없던 벽을 믿으면 돌아가고, 갇혔으면 길이 없다', () => {
   for (let v = -1; v <= 1.01; v += 0.1) for (const [x, z] of [[-5 + v, -1], [-5 + v, 1], [-6, v], [-4, v]]) box.set(cellOf(m, x, z), []);
   ok.equal(route(mapWith(m, box), [-5, 0, 0], [4, 0, 0]), null);
   ok.deepEqual(midOf(m, cellOf(m, 1.1, 1.1)).map((v) => Math.round(v * 10) / 10), [1.1, 1.1]);
+});
+test('여러 데가 받치는 막대는 휘어서 힘을 나눈다. 고르게 실린 막대를 양 끝과 가운데서 받치면 가운데가 열에 여섯을 넘게 받는다', () => {
+  /* 이어진 두 칸 들보의 받치는 힘은 wL 의 3/16 · 10/16 · 3/16 */ const R = props(1, [-1, 0, 1], [], 100);
+  for (const [i, v] of [37.5, 125, 37.5].entries()) ok.ok(Math.abs(R[i] - v) < 0.2, R.join());
+  /* 받치는 데 바로 위를 누르면 거기로 다 간다 */ ok.ok(props(1.5, [-1.5, 0, 1.5], [[0, 600]], 0)[1] > 599);
+  /* 짝: 가운데 받침이 없으면 양 끝이 반씩 */ ok.ok(Math.abs(props(1.5, [-1.5, 1.5], [[0, 600]], 0)[0] - 300) < 0.1);
+  /* 받치지 못하는 데로 넘치게 실으면 없다 */ ok.equal(props(1, [-1, 0], [[0.5, 10]], 0), null);
+});
+test('비탈에 놓인 덩이는 문질림이 버티는 만큼만 선다', () => {
+  const on = (slope, mu) => {
+    const l = Math.sqrt(1 + slope * slope),
+      n = [-slope / l, 1 / l, 0];
+    return balance([{ c: [0, 0.2, 0], kg: 10, push: [] }], [-0.3, 0.3].flatMap((x) => [-0.3, 0.3].map((z) => ({ a: 0, b: -1, p: [x, slope * x, z], kind: 'lean', n, mu, part: 4 })))).moves[0];
+  };
+  ok.deepEqual([on(0.2, 0.6), on(0.5, 0.6), on(0.7, 0.6), on(0.2, 0.1)], [0, 0, 1, 1]);
+});
+const box = (h, c = [0, 0, 0]) => ({ c, h, u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }),
+  rod = (r, l) => ({ c: [0, 0, 0], h: [r, l, r], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0], round: true });
+test('무거운 담 곁에 놓여도 받칠 데 없는 가는 막대는 가만히 못 있다', () => {
+  const wall = { c: [0, 0.6, 0], kg: 5000 },
+    lean = (a, p, part) => ({ a, b: -1, p, kind: 'lean', n: [0, 1, 0], mu: 0.6, part }),
+    foot = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => lean(0, [x, 0, 0.2 * z], 4));
+  /* 막대의 한쪽 끝만 받친다 */ const r = balance([wall, { c: [5, 1, 0], kg: 1 }], [...foot, lean(1, [4.4, 1, 0.02], 2), lean(1, [4.4, 1, -0.02], 2)]);
+  ok.deepEqual(r.moves, [0, 1]);
+  ok.deepEqual(balance([wall, { c: [5, 1, 0], kg: 1 }], [...foot, ...[4.4, 5.6].flatMap((x) => [lean(1, [x, 1, 0.02], 4), lean(1, [x, 1, -0.02], 4)])]).moves, [0, 0]);
+});
+test('무거운 것에 깔린 가는 막대도 들어온 힘보다 세게 튕기지 않고, 곧 멎는다', () => {
+  const B = [solid({ boxes: [box([0.6, 0.15, 1.2])], kg: 120, p: [0, 1.2, 0], q: [0, 0, 0, 1] }), solid({ boxes: [rod(0.0185, 0.8)], kg: 1.1, p: [0.3, 0.6, 0.3], q: [0.2, 0.1, 0, 0.9746794] }), solid({ boxes: [rod(0.0185, 0.8)], kg: 1.1, p: [-0.4, 0.9, -0.2], q: [0, 0.3, 0.1, 0.9486833] })],
+    has = () => B.reduce((s, b) => s + b.m * (9.81 * b.p[1] + 0.5 * b.v.reduce((n, v) => n + v * v, 0)), 0);
+  let was = has(),
+    n = 0,
+    r;
+  do {
+    r = flow({ B, y: () => 0, sec: 1 });
+    ok.ok(has() < was + 0.5, n + '초에 ' + was + ' 에서 ' + has());
+    was = has();
+  } while (!r.quiet && ++n < 12);
+  ok.ok(r.quiet, '멎었다');
+  for (const b of B) ok.ok(Math.abs(b.p[0]) < 2.5 && Math.abs(b.p[2]) < 2.5, '멀리 날아가지 않는다 ' + b.p);
+  ok.ok(B[0].p[1] > 0.17, '막대 위에 얹혀 있다. 무거워도 막대를 땅속으로 눌러 넣지 않는다 ' + B[0].p);
+});
+test('물은 잠긴 만큼만 띄운다. 깊이 잠긴 통나무는 떠올라 물낯에 눕고, 돌은 가라앉는다. 흐르는 물은 물의 빠르기까지만 데려간다', () => {
+  const run = (kg, v = [0, 0]) => {
+    const b = solid({ boxes: [rod(0.12, 1.5)], kg, p: [0, -1.5, 0], q: [0.1, 0, 0, 0.9949874] });
+    b.hull = [{ ...rod(0.12, 1.5), m3: 0.1357 }];
+    let high = -9;
+    for (let i = 0; i < 20; i++) {
+      flow({ B: [b], y: () => -2, sea: () => 0, run: () => v, sec: 1 });
+      high = Math.max(high, b.p[1]);
+    }
+    return { y: b.p[1], high, v: b.v, tilt: Math.abs(b.q[0]) };
+  };
+  const log = run(80);
+  ok.ok(Math.abs(log.y - (0.12 - 0.24 * (80 / 135.7))) < 0.04 && log.high < 0.4 && log.tilt < 0.02 && Math.abs(log.v[1]) < 0.02, JSON.stringify(log));
+  ok.ok(run(300).y < -1.8);
+  const go = run(80, [0, 1.1]);
+  ok.ok(go.v[2] > 0.9 && go.v[2] < 1.11, JSON.stringify(go));
+});
+test('벽에 홈 하나로 끼운 시렁은 비트는 힘을 버티는 만큼 그대로 있고, 약하면 돌아 내려간다', () => {
+  const run = (turn) => {
+    const b = solid({ boxes: [box([0.6, 0.015, 0.2])], kg: 9, p: [0, 1, 0], q: [0, 0, 0, 1] });
+    /* 한쪽 끝의 한 점만 벽에 이었다. 무게가 55N·m로 비튼다 */ flow({ B: [b], y: () => 0, T: [{ a: 0, b: -1, pa: [-0.6, 0, -0.2], pb: [-0.6, 1, -0.2], to: 1, turn }], sec: 1 });
+    return b.p[1];
+  };
+  ok.ok(Math.abs(run(80) - 1) < 1e-6 && run(20) < 0.9, [run(80), run(20)].join());
+});
+test('덩이의 면과 모서리도 닿는다. 어떤 크기의 덩이도 어떤 굵기의 막대도 지나가지 않고, 비켜 놓으면 떨어진다', () => {
+  const run = (size, r, x = 0, q = [0, 0, 0, 1]) => {
+    const b = solid({ boxes: [box([size, size, size])], kg: 20, p: [x, 1 + size + r + 0.4, 0], q }),
+      bar = { boxes: [{ c: [0, 1, 0], h: [r, 1.5, r], u: [1, 0, 0], v: [0, 0, 1], w: [0, 1, 0], round: true, e: [r, r, 1.5] }] };
+    /* 막히지 않으면 이때 밑이 0.535 + r 에 있다 */ flow({ B: [b], S: [bar], y: () => 0, sec: 0.42 });
+    return b.p[1] - size;
+  };
+  for (const size of [0.05, 0.1, 0.2, 0.3]) for (const r of [0.01, 0.02, 0.05, 0.1]) for (const x of [0, 0.3 * size, 0.6 * size]) for (const q of [[0, 0, 0, 1], [0, 0.382683, 0, 0.92388], [0.13, 0.05, 0.2, 0.96975]]) ok.ok(run(size, r, x, q) > 0.65 + r, [size, r, x, run(size, r, x, q)].join());
+  ok.ok(run(0.1, 0.02, 0.2) < 0.56);
 });

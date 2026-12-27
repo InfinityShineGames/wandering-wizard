@@ -1,5 +1,5 @@
 // 길. 제가 믿는 땅에서 지날 점들을 찾는다. 모르는 벽은 없는 줄로 알고 간다
-import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead } from '../0-kernel/path.js';
+import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead, nearest } from '../0-kernel/path.js';
 import { slide } from '../0-kernel/grid.js';
 import { heading } from './jam.js';
 import { foot, apart } from '../0-kernel/shape.js';
@@ -18,6 +18,7 @@ const SEEN = 30,
   /* 허리를 굽혀 손이 닿는 깊이(m). 몸이 닿는 0.6보다 조금 넉넉히 */ STOOP = 0.55;
 export const make = (C, M) => {
   const N = C.grid.map.N,
+    LOST = new WeakMap() /* 마음 → 방금 길이 안 나온 물음 [어떻게, 어디로, 얼마나 가까이, 무엇을]. 한 번 고르는 동안에만 쓰고 저장하지 않는다 */,
     O = new WeakMap(); /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도, 막혔던 데를 뺀 지도, 내려설 데를 물은 때의 모습, 내려설 데]. 외운 것이라 저장하지 않는다 */
   // 외운 것이 아직 맞는지는 길을 정하는 것들의 내용으로 안다. 누가 고쳤는지 따로 알릴 필요가 없다
   const print = (m) => {
@@ -188,12 +189,17 @@ export const make = (C, M) => {
     memo[5] = key;
     return (memo[6] = b ? { p: b, off: b, ...(via ? { via } : {}) } : { p });
   };
-  return {
+  const lost = (m, P, ...q) => {
+    if (P === null) LOST.set(m, q);
+    return P;
+  };
+  const api = {
     // 앉거나 누운 데서 일어설 틈이 없나. 그러면 어디로도 길이 안 나오지만, 저기가 막힌 것은 아니다
     pinned: (m) => m.self.pose !== 'stand' && m.self.pose !== 'crawl' && !start(m).off,
     // p 에 손이 닿는 데까지. self 는 집으려는 그것(처음 표의 몇째나 따로 적은 것)
     // L 은 거기 놓으려는 것의 상자들. 제 몸이 선 데에는 못 놓으므로 비켜 선다
-    reach: (m, c, self = {}, L = []) => {
+    reach: (m, c, self = {}, L = []) => lost(m, api.touch(m, c, self, L), 'reach', c, 0, self),
+    touch: (m, c, self, L) => {
       const PUT = L.map((b) => [foot(b), b.c[1] - b.e[1], b.c[1] + b.e[1]]),
         B = M.blocks(m),
         /* 속이 트인 그릇이면 가운데가 아니라 가장자리에서 손을 넣는다 */ pot = self.i !== undefined ? C.first[self.i] : self.id !== undefined ? m.more.find((o) => o.id === self.id) : null,
@@ -212,15 +218,34 @@ export const make = (C, M) => {
     look: (m, p, L) => {
       const B = M.blocks(m),
         P = points(L);
-      return find(m, p, PEEK, (x, h, z) => ((e) => P.some((q) => M.clear(m, B, e, q, L)))(eyeOf([x, h, z], 'stand', m.tall)));
+      return lost(m, find(m, p, PEEK, (x, h, z) => ((e) => P.some((q) => M.clear(m, B, e, q, L)))(eyeOf([x, h, z], 'stand', m.tall))), 'near', p, PEEK);
+    },
+    // 지금 선 데서, 믿는 것들 사이로 저 상자들이 보이나. 살필 만한 거리에서만
+    sees: (m, L) => {
+      const e = eyeOf(m.self.p, m.self.pose, m.tall),
+        B = M.blocks(m);
+      return points(L).some((q) => (q[0] - e[0]) * (q[0] - e[0]) + (q[2] - e[2]) * (q[2] - e[2]) < PEEK * PEEK * 1.2 && M.clear(m, B, e, q, L));
     },
     // 그 점까지. 못 가면 null
     start,
-    near: (m, p, d, ok) => find(m, p, d, ok),
+    near: (m, p, d, ok) => lost(m, find(m, p, d, ok), 'near', p, d),
+    // 방금 고르다가 길이 안 나온 물음. 읽으면 비운다. 막힌 것이 없었으면 null
+    lost: (m) => {
+      const q = LOST.get(m) ?? null;
+      LOST.delete(m);
+      return q;
+    },
+    // 그때 안 나오던 길이 지금 믿는 땅에서는 나오나
+    opened: (m, [how, p, d, self]) => {
+      const P = how === 'reach' ? api.touch(m, p, self, []) : find(m, p, d);
+      return P !== null;
+    },
+    // 믿는 땅의 자국. 달라지지 않았으면 같은 물음에 같은 길이 나온다
+    print,
     // 저 위에 앉거나 누울 수 있는 곁까지. 옮겨 앉는 법칙과 같은 거리이고, 가슴 높이로 트여 있어야 한다
     beside: (m, p) => {
       const B = M.blocks(m);
-      return find(m, p, SHIFT, (x, h, z) => clear(m, [x, h, z], p, B));
+      return lost(m, find(m, p, SHIFT, (x, h, z) => clear(m, [x, h, z], p, B)), 'near', p, SHIFT);
     },
     // 이 길의 첫머리를 막고 선 사람이 있나
     held: (m, P) => {
@@ -259,6 +284,12 @@ export const make = (C, M) => {
     },
     // 지금 있는 데서 걸어서 d 안의, ok 인 가장 가까운 데까지
     off: (m, d, ok) => ((a) => route(shut(m, still(m)), a, a, d, ok, d * 3))(start(m).p),
+    // 물에 뜬 사람이 헤엄쳐 갈 가장 가까운 디딜 데. 멀어도 아는 뭍이면 된다. 없으면 null
+    shore: (m) => {
+      const a = nearest(over(m), m.self.p);
+      return a && ((c) => [c[0], a[1], c[1]])(midOf(C.grid.map, a[0]));
+    },
     map: over,
   };
+  return api;
 };

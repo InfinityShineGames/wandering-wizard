@@ -92,19 +92,21 @@ test('센 바람에 나무의 열매가 떨어지고, 풀에 달린 것은 그�
   ok.equal(run(0.5), 0);
   ok.ok(run(2.5) > 5);
 });
-test('먹은 것의 얼마가 몸속에서 남고, 뒷간에 앉아 놓으면 밑의 통에 떨어진다. 한데면 땅에', () => {
-  const run = (out) => {
-    const w = live(yard('brook', { first: [{ kind: '뒷간', at: { p: [0, 0, 0] } }, { kind: '뒷간 통', at: { p: [0, 0, 0.25] } }, { kind: '구운 마', n: 3, at: { p: [0.4, 0, -1.6] } }], people: [one(1, [0, 0, -1.2], { body: { hunger: 80, gut: 60 } })] }), { plans: { 1: [[grip([0.4, 0, -1.6], '구운 마', 3), { act: { do: 'gulp', what: { hand: 0, like: '구운 마' }, n: 3 } }, { act: { do: 'rest' }, for: 9000 }, ...(out ? [] : [{ act: { do: 'go', path: [[0, 0, -0.6], [0, 0, -0.3]], pace: 0.3 } }, { act: { do: 'pose', pose: 'sit', at: [0, 0.43, 0.25] } }]), { act: { do: 'part', how: 'drop', what: { self: 1 } } }]] } }),
+test('먹은 것의 얼마가 몸속에서 남고, 뒷간에 앉아 놓으면 밑의 통에 떨어진다. 한데면 땅에. 가리킨 것이 뱃속이 아니라 제 몸이면 나오지 않는다', () => {
+  const run = (out, what = { gut: 1 }) => {
+    const w = live(yard('brook', { first: [{ kind: '뒷간', at: { p: [0, 0, 0] } }, { kind: '뒷간 통', at: { p: [0, 0, 0.25] } }, { kind: '구운 마', n: 3, at: { p: [0.4, 0, -1.6] } }], people: [one(1, [0, 0, -1.2], { body: { hunger: 80, gut: 60 } })] }), { plans: { 1: [[grip([0.4, 0, -1.6], '구운 마', 3), { act: { do: 'gulp', what: { hand: 0, like: '구운 마' }, n: 3 } }, { act: { do: 'rest' }, for: 9000 }, ...(out ? [] : [{ act: { do: 'go', path: [[0, 0, -0.6], [0, 0, -0.3]], pace: 0.3 } }, { act: { do: 'pose', pose: 'sit', at: [0, 0.43, 0.25] } }]), { act: { do: 'part', how: 'drop', what } }]] } }),
       kg = w.kg();
     w.run(12000);
     near(w.kg(), kg, 1e-5);
     const d = w.all('뒷거름').filter((o) => o.at.gut === undefined);
+    if (what.self) return d.length;
     ok.ok(w.own.bodies.read.all()[0].g.full < 10, JSON.stringify(w.did(1)));
     ok.ok(d.length === 1 && d[0].n > 0.05, JSON.stringify(d));
     return w.T.of(d[0].at.in)?.kind ?? '땅';
   };
   ok.equal(run(0), '뒷간 통');
   ok.equal(run(1), '땅');
+  ok.equal(run(1, { self: 1 }), 0);
 });
 test('물을 끼얹으면 때가 씻기고 몸이 젖는다. 물이 없으면 그대로다', () => {
   const run = (water) => {

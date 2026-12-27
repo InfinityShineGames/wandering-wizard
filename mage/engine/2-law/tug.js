@@ -1,4 +1,4 @@
-// 맨손의 힘 겨루기. 여럿이 함께 쥔 것을 저마다 당기면, 가장 센 손보다 여린 손들이 미끄러져 떨어진다. 당기지 않고 쥐고만 있는 손도 버틴다
+// 맨손의 힘 겨루기. 힘의 법칙(force)이 함께 쥔 것일 때 이것을 부른다. 여럿이 함께 쥔 것을 저마다 당기면, 가장 센 손보다 여린 손들이 미끄러져 떨어진다. 당기지 않고 쥐고만 있는 손도 버틴다
 export const needs = { read: ['things.of', 'things.at', 'bodies.of', 'time.now', 'from.find'], submit: ['things.let', 'bodies.feel'] };
 // 잠들거나 숨진 몸의 손은 slack 이 먼저 풀어 여기 오지 않는다
 // 당기지 않고 쥐고 있는 손의 몫 · 이만큼 더 세야 빼낸다 · 한 번 겨루는 초. 잠정
@@ -24,7 +24,7 @@ export const make = (read, submit) => {
       const k = what(g, who);
       if (k) for (const h of things.of(k).at.hand) if (h !== who) submit([['bodies.feel', h, { what: 'tug', hard: Math.round(10 * (g.size ?? 1)) / 10 }]], who);
     },
-    due: () => SEC,
+    /* 남의 손과 함께 세느라 다시 물어도, 시작한 때부터 센다 */ due: (g, who) => Math.max(1, SEC - (time.now() - (bodies.of(who).hands?.from ?? time.now()))),
     wants: (g, who) => {
       const k = what(g, who);
       return k ? [{ on: k, kind: 'force', f: [force(who, k), 0, 0] }] : [];

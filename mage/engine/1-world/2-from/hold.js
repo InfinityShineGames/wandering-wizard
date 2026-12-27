@@ -73,20 +73,33 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
         }
       }
     }
-    for (const g of soil(B)) L.push({ k: 0, n: g.n, P: g.P, d: g.d, b: g.b, r: g.b.round && Math.abs(g.b.v[1]) < 0.7 });
+    for (const g of soil(B)) {
+      /* 땅이 보는 쪽이 다른 데는 따로 닿은 것이다. 박힌 것은 한 번만 센다 */ const W = [];
+      g.P.forEach((p, i) => {
+        const n = g.N[i],
+          w = W.find((x) => x.n[0] * n[0] + x.n[1] * n[1] + x.n[2] * n[2] > 0.999);
+        if (w) w.P.push(p);
+        else W.push({ k: 0, n, P: [p], d: W.length ? Math.min(g.d, 0) : g.d, b: g.b, r: g.b.round && Math.abs(g.b.v[1]) < 0.7 });
+      });
+      L.push(...W);
+    }
     return L;
   };
+  // 타고 남은 성한 몫
+  const sound = (o) => Math.max(0, 1 - (o.s.burnt ?? 0) / (1 - (truth.mats[kinds[o.kind].mat].char ?? 0)));
   // 이음 하나가 버티는 힘(N)
   const cap = (j) => {
-    if (j.by.fit) return FIT * (j.firm ?? 1);
+    /* 홈에 끼운 것은 둘 가운데 더 탄 쪽만큼 */ if (j.by.fit) return FIT * (j.firm ?? 1) * Math.min(...[j.a, j.b].map((k) => (k && things.of(k) ? sound(things.of(k)) : 1)));
     if (j.by.k !== undefined) {
       const o = things.of(j.by.k);
-      return o ? tieOf(o.kind) * (j.by.turns ?? 1) * (j.firm ?? 1) : 0;
+      return o ? tieOf(o.kind) * (j.by.turns ?? 1) * (j.firm ?? 1) * sound(o) : 0;
     }
     /* 붙인 것: 붙은 넓이만큼. 젖어 있는 동안은 무른 만큼 덜 버틴다. 버티는 세기를 모르는 재질은 단단함의 열에 셋. 잠정 */ const o = things.of(j.a),
       m = truth.mats[kinds[o.kind].mat];
     return ((m.hold ?? 0.3 * (m.hard ?? 0)) * (j.by.area ?? 0) * (j.firm ?? 1) * firmness(m, o.s.wet ?? 0, o.s.heat ?? 20)) / (m.hard || 1);
   };
+  // 이은 데의 반 너비(m). 이만한 지레로 비트는 힘을 버틴다
+  const wide = (j) => Math.max(0.02, Math.min(0.3, inner(j.a).thin, j.b ? inner(j.b).thin : 0.3));
   // 한 번 감은 것이 버티는 힘. 꼬아 만든 것은 자료에 있고, 그냥 부드러운 것은 훨씬 여리다. 뻣뻣한 것은 감기지 않는다. 잠정
   const tieOf = (kind) => truth.kinds[kind]?.tie ?? (truth.mats[kinds[kind].mat].soft ? 20 : 0);
   const spot = (k, p) => {
@@ -151,13 +164,10 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
         if (seen.has(j.i) || gone.has(j.i)) continue;
         seen.add(j.i);
         if (less.has(j.a) || less.has(j.b)) continue;
-        const a = I.get(j.a),
-          b = j.b ? (I.get(j.b) ?? -1) : -1;
-        if (a === undefined) continue;
+        /* 둘 가운데 하나만 무리에 있으면 다른 쪽은 끄떡없는 것으로 본다 */ const [a, b] = I.has(j.a) ? [I.get(j.a), j.b ? (I.get(j.b) ?? -1) : -1] : [I.get(j.b), -1];
         const pa = spot(j.a, j.pa),
-          pb = j.b ? spot(j.b, j.pb) : j.pb,
-          r = Math.max(0.02, Math.min(0.3, Math.min(inner(j.a).thin, j.b ? inner(j.b).thin : 0.3)));
-        L.push({ a, b, p: [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2], kind: 'tie', cap: cap(j), r, i: j.i });
+          pb = j.b ? spot(j.b, j.pb) : j.pb;
+        L.push({ a, b, p: [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2], kind: 'tie', cap: cap(j), r: wide(j), i: j.i });
       }
     return { K, P, L };
   };
@@ -195,5 +205,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const U = new Set(touches(who).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k));
     return [...U].reduce((s, i) => s + things.load(i) / Math.max(1, new Set(touches(i).filter((x) => x.n[1] > LEAN).map((x) => x.k)).size), 0);
   };
-  return { seat, lift, burden, mass: load, touches, group, frame, cap, tieOf, inner, spot, boxes, rub, mat };
+  return { sound, seat, lift, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
 };

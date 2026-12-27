@@ -3,20 +3,23 @@
 // 뜻이 이어지는 동안은 그 갈래에 다음 차례만 묻고, 온 후보는 뜻이 다했거나 몸의 느낌이 달라졌을 때만 따진다
 import { darkAt } from '../0-kernel/day.js';
 import { SLEEPY } from '../0-kernel/sleep.js';
-import { make as tools } from './tools.js';
+import { make as tools, live } from './tools.js';
 import { make as nature } from './nature.js';
 import { PARTS } from './parts.js';
 import { jams } from './jam.js';
 // 까닭 하나마다 길을 찾아 보는 후보의 수. 길 찾기는 비싸다 · 막힌 길을 몇 번쯤 다시 가 보나 · 접었다가 얼마 뒤에 다시 생각하나(초). 잠정
 const TRIES = 3,
   PATIENT = 3,
-  LATER = 600;
+  LATER = 600,
+  /* 가서 머물 만한 동안(초). 갈래가 따로 말하지 않으면 이만큼으로 본다. 잠정 · 걷는 빠르기(m/s) */ STAY = 600,
+  STROLL = 1.35,
+  /* 해 보고 안 된 것을 처음 다시 해 보기까지(초). 거듭되면 두 배씩. 잠정 */ FIRST = 60;
 const same = (a, b) => a.what === b.what && JSON.stringify(a.key ?? {}) === JSON.stringify(b.key ?? {});
 export const make = (C, M, W) => {
   const X = { ...tools(C, M, W), /* 불과 물과 지붕에 대해 믿는 것 */ T: nature(C, M, W) },
     P = Object.entries(PARTS).map(([name, f]) => ({ name, ...f(C, M, W, X) })),
     part = (n) => P.find((q) => q.name === n);
-  const tolls = (m, at) => P.reduce((s, p) => s + (p.toll?.(m, at) ?? 0), 0);
+  const tolls = (m, at, sec) => P.reduce((s, p) => s + (p.toll?.(m, at, sec) ?? 0), 0);
   // 갈래들이 함께 받는 것. 비싼 것은 처음 물을 때 한 번 센다
   const context = (m) => {
     const g = m.self.g,
@@ -37,10 +40,10 @@ export const make = (C, M, W) => {
       /* 캄캄하고, 누우면 곧 잠들 만큼 졸리다. 말을 걸거나 일을 벌일 때가 아니라고 여긴다 */ late: dark > 0.7 && g.sleepy > SLEEPY - 4,
       far: (p) => X.gap(m.self.p, p) * 1.25,
       stock: () => (S ??= X.stock(m)),
-      // what 까닭의 이름(화면과 기록) · v 값 · plan 몸짓의 차례를 내는 함수 · key 무엇에 대한 것인가 · at 가야 할 데 · aim 이어 갈 뜻(글로 적을 수 있는 값)
-      add: (what, v, plan, key = {}, at, aim) => {
-        /* 비 오는 한데로 나서려면 젖는 값을 치른다 */ const u = at ? v - tolls(m, at) : v;
-        if (u > 0 && (!at || !X.sour(m, 'way', at)) && !m.fails.some((f) => f.do === 'aim' && same(f, { what, key }))) L.push({ what, v: u, plan, key, at, aim, part: now });
+      // what 까닭의 이름(화면과 기록) · v 값 · plan 몸짓의 차례를 내는 함수 · key 무엇에 대한 것인가 · at 가야 할 데 · aim 이어 갈 뜻(글로 적을 수 있는 값) · stay 거기 머무는 초
+      add: (what, v, plan, key = {}, at, aim, stay = STAY) => {
+        /* 비 오는 한데로 나서려면 젖는 값을 치른다. 오가고 머무는 만큼만 젖는다 */ const u = at ? v - tolls(m, at, stay + (2 * X.gap(m.self.p, at) * 1.25) / STROLL) : v;
+        if (u > 0 && (!at || !X.sour(m, 'way', at)) && !m.fails.some((f) => f.do === 'aim' && live(m, f) && same(f, { what, key }) && (!f.at || !at || X.gap(f.at, at) < 0.3))) L.push({ what, v: u, plan, key, at, aim, part: now });
       },
       // 입으로 할 것. 손발이 하던 일은 그대로다. words 는 말이나 { say, aim, mind }(묻고 기다리는 뜻)
       say: (what, v, words, key = {}) => {
@@ -48,6 +51,12 @@ export const make = (C, M, W) => {
       },
       by: (n) => (now = n),
     };
+  };
+  // 하려다 못 한 것을 적는다. 길이 안 나온 것이면 어디로 가려다 막혔는지를 적고, 그 길이 트인 것을 볼 때까지 둔다(mend). 해 봤는데 안 된 것이면 잠깐 뒤에 다시 해 보고, 거듭 안 될수록 오래 둔다
+  const balk = (m, c) => {
+    const f = { do: 'aim', what: c.what, key: c.key ?? {}, ...(c.at ? { at: c.at } : {}), p: m.self.p, t: m.t },
+      q = W.lost(m);
+    m.fails.push(q ? { ...f, q, map: W.print(m) } : { ...f, sour: FIRST * (1 << Math.min(6, m.fails.filter((o) => o.do === 'aim' && !o.q && same(o, f)).length)) });
   };
   const order = (a, b) => b.v - a.v || (JSON.stringify([a.what, a.key]) < JSON.stringify([b.what, b.key]) ? -1 : 1);
   // 몸짓의 차례만 낼 수도, 말을 함께 낼 수도 있다
@@ -71,9 +80,6 @@ export const make = (C, M, W) => {
     return !!g && jams(m, g.act.path) > PATIENT * (1.5 - m.nature.성미) * (acts.some((o) => o.queue) ? 2 : 1);
   };
   const drop = (m, id) => (m.aims = m.aims.filter((a) => a.id !== id));
-  // 이 차례에서 집거나 쓰는 것의 생김새. 손에서 떨구는 것은 뺀다
-  const used = (m, acts = []) =>
-    acts.flatMap(({ act: g }) => (g.how === 'drop' ? [] : [g.how === 'grip' ? g.what.like : undefined, ...[g.with?.hand, g.what?.hand, g.to?.in?.hand].map((i) => (typeof i === 'number' ? m.self.hands[i]?.like : undefined))])).filter((x) => x !== undefined);
   // 이어 갈 뜻을 남는 뜻에 적는다. 때가 되면 떠올릴 것이면 그때도 뜻에 적는다
   const keep = (m, c, r) => {
     const aim = r.aim ?? c.aim;
@@ -84,7 +90,6 @@ export const make = (C, M, W) => {
       m.aims.push(a);
     }
     a.aim = aim;
-    /* 무엇을 쓰려고 들었는지는 제가 안다. 손을 떠난 것은 잊는다 */ a.uses = [...new Set([...(a.uses ?? []).filter((x) => m.self.hands.some((h) => h.like === x)), ...used(m, r.acts)])];
     a.when = r.mind ?? null;
     a.wait = r.wait ? m.t + r.wait : null;
     return a;
@@ -105,8 +110,9 @@ export const make = (C, M, W) => {
   const ask = (m, a) => {
     const did = a.did;
     a.did = [];
+    W.lost(m);
     const r = part(a.part)?.next?.(m, a.aim, did);
-    if (r === null) m.fails.push({ do: 'aim', what: a.what, key: a.key ?? {}, p: m.self.p, t: m.t, sour: LATER });
+    if (r === null) balk(m, a);
     return plan(r);
   };
   const done = (r) => !r.acts?.length && !r.say && !r.aim && !r.wait;
@@ -131,7 +137,7 @@ export const make = (C, M, W) => {
     let say;
     // 입으로 할 것 하나를 고른다. 손발이 하던 일은 그대로다
     const speak = () => {
-      if (m.self.says || say || m.self.asleep) return;
+      /* 물에 잠긴 입으로는 말을 못 한다 */ if (m.self.says || say || m.self.asleep || m.deep === 2) return;
       for (const p of P) {
         x.by(p.name);
         p.lips?.(m, x);
@@ -157,7 +163,7 @@ export const make = (C, M, W) => {
         else {
           say = r.say;
           /* 뜻을 이어 가는 동안에도 입은 따로 논다. 찾아간 사람 곁에 서서 말을 거는 것도 이때다 */ speak();
-          if (r.acts?.length && !vain(m, r.acts) && !jammed(m, r.acts)) return take(m, { ...own, v }, { ...r, say, aim: r.aim ?? own.aim });
+          if (r.acts?.length && !vain(m, r.acts)) return take(m, { ...own, v }, { ...r, say, aim: r.aim ?? own.aim });
           keep(m, own, { ...r, aim: r.aim ?? own.aim });
           if (r.acts?.length) later(own, m.t, LATER);
         }
@@ -171,7 +177,7 @@ export const make = (C, M, W) => {
       const v = worth(a);
       for (let i = x.L.length - 1; i >= 0; i--) if (x.L[i].part === a.part && same(x.L[i], a)) x.L.splice(i, 1);
       if (!(v > 0)) drop(m, a.id);
-      else if (!a.wait || a.wait <= m.t) x.L.push({ ...a, v, old: a, plan: () => ask(m, a) });
+      /* 입으로만 하는 뜻은 손발의 일과 견주지 않는다 */ else if (!a.lips && (!a.wait || a.wait <= m.t)) x.L.push({ ...a, v, old: a, plan: () => ask(m, a) });
     }
     const L = x.L.sort(order);
     speak();
@@ -182,7 +188,9 @@ export const make = (C, M, W) => {
     const tried = {};
     for (const c of L) {
       if ((tried[c.what] = (tried[c.what] ?? 0) + 1) > TRIES) continue;
-      const r = plan(c.plan());
+      W.lost(m);
+      const raw = c.plan(),
+        r = plan(raw);
       if (c.old && done(r)) {
         drop(m, c.id);
         continue;
@@ -190,7 +198,7 @@ export const make = (C, M, W) => {
       if (!r.acts?.length) {
         if (r.say && !say) say = r.say;
         if (r.say || r.aim || r.wait) keep(m, c, { ...r, aim: r.aim ?? c.aim });
-        /* 가는 길을 못 찾았다. 한동안 다시 찾지 않는다 */ else if (c.at && !W.pinned(m)) m.fails.push({ do: 'way', p: c.at, t: m.t, sour: LATER });
+        /* 못 하는 일이다. 그 데로 가는 다른 일까지 안 되는 것은 아니다 */ else if (!c.old && (c.aim || c.at) && !W.pinned(m)) balk(m, c);
         continue;
       }
       /* 물어본 뒤에는 하지 못해도 달라진 뜻을 적는다. 끝낸 칸의 결과를 그 뜻이 벌써 받아 갔기 때문이다 */ const put = () => c.old && later(keep(m, c, { ...r, aim: r.aim ?? c.aim }), m.t, LATER);
@@ -214,7 +222,7 @@ export const make = (C, M, W) => {
     judge: (m) => {
       const r = choose(m);
       /* 말하지 못한 채 남은 입의 뜻은 곧 다시 떠올린다 */ for (const a of m.aims) if (a.lips && !a.when && !a.wait) a.when = m.t + 2;
-      const T = [r.mind, ...m.aims.flatMap((a) => [a.when, a.wait])].filter((t) => t && t > m.t);
+      const T = [r.mind, ...m.aims.flatMap((a) => [a.when, a.wait]), /* 접어 둔 일을 다시 해 볼 때 */ ...m.fails.map((f) => f.do === 'aim' && f.sour && f.t + f.sour)].filter((t) => t && t > m.t);
       return { ...r, ...(m.doing?.id ? { tag: m.doing.id } : {}), mind: T.length ? Math.min(...T) : null };
     },
   };

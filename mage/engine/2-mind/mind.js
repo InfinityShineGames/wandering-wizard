@@ -1,18 +1,32 @@
 // 마음. 받은 값으로 기억을 고치고, 따져 볼 까닭이 있으면 고른다. 세계를 부를 길이 없다
 import { make as common } from './common.js';
-import { make as memory, gap } from './memory.js';
+import { make as memory } from './memory.js';
 import { make as ways } from './way.js';
 import { make as think } from './think.js';
 import { jam } from './jam.js';
 import { forget } from './once.js';
 // 몸의 느낌을 가르는 구간의 너비. 구간이 오르면 하던 일을 다시 따져 본다
-const BAND = 15,
-  /* 이만큼도 못 갔으면 한 발도 못 뗀 것이다(m). 잠정 */ STEP = 0.1;
+const BAND = 15;
 export const make = (known) => {
   const C = common(known),
     M = memory(C),
     W = ways(C, M),
     T = think(C, M, W);
+  // 접어 둔 일 가운데 다시 떠오르는 것이 있나: 막혔던 길이 트인 것을 보았거나, 다시 해 볼 때가 되었다
+  const again = (m) => {
+    let r = m.fails.some((f) => f.sour && f.do === 'aim' && f.t + f.sour === m.t);
+    if (!m.fails.some((f) => f.q)) return r;
+    const now = W.print(m),
+      open = new Map(),
+      ask = (q) => ((k) => open.get(k) ?? open.set(k, W.opened(m, q)).get(k))(JSON.stringify(q));
+    m.fails = m.fails.filter((f) => {
+      if (!f.q || f.map === now) return true;
+      if (ask(f.q)) return !(r = true);
+      f.map = now;
+      return true;
+    });
+    return r;
+  };
   const band = (g) => ['hunger', 'thirst', 'tired', 'sleepy', 'cold'].map((n) => Math.floor(g[n] / BAND));
   return {
     // 처음 기억을 담은 마음. 무엇을 아는지는 부르는 쪽(3-run/first)이 정한다
@@ -31,6 +45,10 @@ export const make = (known) => {
             think = 1;
             m.why = { ...m.why, by: [...(m.why.by ?? []), p.name] };
           }
+        if (again(m)) {
+          think = 1;
+          m.why = { ...m.why, by: [...(m.why.by ?? []), 'again'] };
+        }
         return { look: 0, think };
       }
       const was = m.self,
@@ -46,7 +64,8 @@ export const make = (known) => {
       }
       if (slept) m.rose = m.t;
       let think = 0,
-        lips = 0;
+        lips = 0,
+        turn = 0;
       const by = [];
       /* 떠올리기로 한 때가 된 뜻 */ for (const a of m.aims)
         if ((a.when && a.when <= m.t) || (a.wait && a.wait <= m.t)) {
@@ -60,20 +79,25 @@ export const make = (known) => {
       for (const p of T.parts) {
         const r = p.near?.(m, v);
         if (r === 'lips') lips = 1;
+        /* 누가 부르는지 돌아본다 */ else if (r === 'look') lips = turn = 1;
         else if (r) {
           think = 1;
           by.push(p.name);
         }
       }
+      if (again(m)) {
+        think = 1;
+        by.push('again');
+      }
+      /* 눈앞에서 붙거나 꺼지거나 커진 불은 하던 일과 상관없이 돌아보게 한다 */ if (v.happened.some((h) => h.lit !== undefined && h.lit !== h.was)) turn = 1;
       if (lips) m.why = { ...m.why, lips: 1 };
       if (slept) m.woke = 1;
       const done = !m.doing || !v.self.act,
         soon = v.movers.some((q) => q.soon !== undefined),
         stuck = v.felt.some((f) => f.what === 'blocked');
-      /* 나서자마자 막혀 한 발도 못 떼었다 */ for (const d of v.did) if (!stuck && d.do === 'go' && d.act.path && !d.cut && d.moved < STEP && gap(d.at, d.act.path.at(-1)) > 0.3) jam(m, d.act.path);
       if (stuck) jam(m, m.doing?.acts[m.self.act?.i ?? 0]?.act.path ?? m.doing?.acts.find((o) => o.act.path)?.act.path);
       m.why = { ...m.why, ...(done || slept ? { done: 1 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(up ? { band: 1 } : {}), ...(by.length ? { by: [...(m.why.by ?? []), ...by] } : {}) };
-      return { look: done || stuck || slept ? 1 : 0, think: think || lips || m.why.by || done || soon || stuck || slept || up ? 1 : 0 };
+      return { look: done || stuck || slept || turn ? 1 : 0, think: think || lips || m.why.by || done || soon || stuck || slept || up ? 1 : 0 };
     },
     judge: (m) => {
       forget(m);

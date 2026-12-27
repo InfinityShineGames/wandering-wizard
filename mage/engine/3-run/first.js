@@ -2,11 +2,9 @@
 import { chance } from '../0-kernel/rand.js';
 import { boxOf, bounds, heap, moved, NOTURN } from '../0-kernel/shape.js';
 import { catches, clear, points, FAR } from '../0-kernel/sight.js';
-import { make as craftsOf } from './crafts.js';
 // 선 사람의 눈높이(m)
 const EYE = 1.55;
 export const make = ({ known, truth, mind, from }) => {
-  const crafts = craftsOf({ known, truth });
   // 물건의 크기(m). 여러 사람이 같은 것을 묻는다
   const parts = (o) => o.shape ?? known.kinds[o.kind].parts ?? [heap((o.n ?? 1) * (known.kinds[o.kind].vol ?? 0.001))],
     boxes = (o) => parts(o).map((b) => moved(boxOf(b), o.at.p, o.at.q ?? NOTURN)),
@@ -74,18 +72,14 @@ export const make = ({ known, truth, mind, from }) => {
         for (const n of A[k].mine ?? []) kit[n] = k;
       });
       for (const n of q.mine ?? []) kit[n] = 'me';
+      /* 누가 어디서 자는지는 함께 사는 사람이 안다 */ F.forEach((f, k) => {
+        if (k !== me && A[k]?.at.bed !== undefined && my.home !== null && my.home !== undefined && f.home === my.home) kit[A[k].at.bed] = k;
+      });
       /* 어느 집이 어디이고 거기 있던 것이 무엇인지는 이 땅에 산 사람이 안다 */ if (!q.from) for (const o of known.places) if (o.home !== undefined) homes[o.home] = { p: o.p, r: o.r, from: o.first[0], to: o.first[1] };
       return { nm: my.name ?? null, age: q.age ?? my.age ?? 30, home: my.home ?? null, who, rel, voices, homes, kit, heart: q.heart ? { lonely: q.heart.lonely, bored: q.heart.bored } : {} };
     };
     return mind.born({
-      /* 갈래마다 제 처음 기억 */ more: {
-        // 말과 사이
-        ...folks(),
-        // 물과 불: 어느 화덕에 간밤의 불씨가 묻혀 있나
-        embers,
-        // 만들기와 자람: 아는 하는 법과 솜씨, 집과 식구
-        ...crafts({ ...q, face: q.face ?? i }),
-      },
+      more: { ...folks(), embers },
       me: q.face ?? i,
       tall: q.tall,
       nature: { 부지런: 0.5, 겁: 0.5, 성미: 0.5, ...q.nature },

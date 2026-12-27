@@ -43,11 +43,11 @@ export const yard = (name, o = {}) => {
 };
 export const one = (key, p, x = {}) => ({ key, face: x.face ?? key - 1, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, nature: { 부지런: 0.7, 겁: 0.4, 성미: 0.4 }, skill: {}, since: 30, roams: [], ...x, body: { hunger: 20, thirst: 5, tired: 10, sleepy: 5, gut: 0, dirt: 10, ...x.body }, at: { p, dir: x.dir ?? [0, 1], ...(x.at ?? {}) } });
 // plans { 열쇠: [차례, …] } 면 대본, 없으면 진짜 마음. saved 로 잇는다
-// acts { 열쇠: [차례, …] } 는 몸만 대본이고 기억은 진짜다 · taught 는 그 사람이 하는 법을 배운 땅. 없으면 여기다
-export const live = (L, { plans, saved, salt, lit = 0, seed = 1, taught = L, acts = {} } = {}) => {
+// acts { 열쇠: [차례, …] } 는 몸만 대본이고 기억은 진짜다
+export const live = (L, { plans, saved, salt, lit = 0, seed = 1, acts = {} } = {}) => {
   const log = {},
     mind = mindOf(L.known),
-    born = plans ? null : firstOf({ ...L, truth: { ...L.truth, turns: taught.truth.turns }, mind });
+    born = plans ? null : firstOf({ ...L, mind });
   const minds = plans
     ? {
         born: (q) => ({ key: q.key, plans: plans[q.key] ?? [], n: 0 }),

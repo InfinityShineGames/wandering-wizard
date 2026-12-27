@@ -21,7 +21,7 @@ export const make = (C, M, W, X) => {
     return drips(m).filter((p) => !V.some((v) => under(v, p) && v.n < v.holds * 0.9) && !X.sour(m, 'lay', p));
   };
   const step = (m, aim) => {
-    const h = T.held(m, 'leak');
+    const h = T.held(m);
     if (!h) {
       const v = T.vessels(m)
           .filter((o) => !C.can(o.like, 'relieve') && o.holds >= SIZE && o.holds < 30 && !o.other && T.tight(o.like) && (o.n < o.holds * 0.3 || under(o, aim.p)) && !drips(m).some((p) => p[0] !== aim.p[0] && under(o, p)) && !X.sour(m, 'grip', o.p, o.like))

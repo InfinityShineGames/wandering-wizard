@@ -26,7 +26,7 @@ export const make = (read, submit, truth, known) => {
     },
   };
 };
-// 몸짓: 끊기 { how 놓기, what { self } }. 몸속에 쌓인 것을 놓는다
+// 몸짓: 떼기 { how: 'drop', what: { gut: 1 } }. 뱃속에 쌓인 것을 몸 밖으로 놓는다. 제 몸을 남의 등에서 떼는 것(free)과 가리킴이 다르다
 export const act = {
   needs,
   make: (read, submit, truth, known) => {

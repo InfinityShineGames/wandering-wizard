@@ -18,7 +18,7 @@ export const make = (W, minds, { strict } = {}) => {
     walk = walker({ own, go: acts.go, lift: from.lift, floors: from.floors }),
     treads = on.find((L) => L.tread);
   const law = (c) => {
-    const L = acts[lawOf(c.act, c)];
+    const L = acts[lawOf(c.act)];
     if (!L) throw new Error('모르는 몸짓 ' + JSON.stringify(c.act));
     return L;
   };
@@ -219,10 +219,10 @@ export const make = (W, minds, { strict } = {}) => {
     }
     return E;
   };
-  // 차례의 다음 칸을 할 수 있나: 가리킨 것이 손이나 닿는 데에 있다
+  // 차례의 다음 칸을 할 수 있나: 가리킨 것이 손이나 닿는 데에 있다. 제 뱃속은 늘 제게 있다
   const ready = (k, list, i) => {
     const c = list[i];
-    return isFeet(c) || !!c.feet || !c.act.what || !!from.find(k, c.act.what) || !!from.pool(k, c.act.what);
+    return isFeet(c) || !!c.feet || !c.act.what || !!c.act.what.gut || !!from.find(k, c.act.what) || !!from.pool(k, c.act.what);
   };
   const round = (v) => Math.round(v * 1000) / 1000;
   // 양이 있는 이어지는 몸짓이 그동안 한 만큼
@@ -296,6 +296,7 @@ export const make = (W, minds, { strict } = {}) => {
     const t = now(),
       was = B.of(k).mouth;
     if (was) utter(k, was, 1);
+    /* 입이 물에 잠기면 소리가 안 난다 */ if (B.of(k).told.deep === 'under') return;
     let to = say.to;
     if (to?.p) {
       /* 그 점에 있는 그 얼굴 */ const L = B.all().filter((b) => b.k !== k && b.alive && (to.face === undefined || b.face === to.face));

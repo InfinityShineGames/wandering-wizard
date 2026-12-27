@@ -17,7 +17,7 @@ export const make = (C, M, W, X) => {
       .sort((a, q) => q.w - a.w || T.gap(m.self.p, a.p) - T.gap(m.self.p, q.p) || a.c - q.c);
   };
   const step = (m, aim) => {
-    const h = T.held(m, 'bail'),
+    const h = T.held(m),
       rain = C.rain;
     if (h && h.n > h.holds * 0.4) {
       /* 집보다 낮은 한데에 버린다. 도로 들지 않게 */ const y = m.self.p[1],
@@ -48,7 +48,7 @@ export const make = (C, M, W, X) => {
       const v = worth(m, x);
       if (v > 0) x.add('물 퍼내기', v, () => step(m, {}), { home: 1 }, pools(m)[0].p);
     },
-    worth: (m, aim, x) => (T.held(m, 'bail')?.n > 0.5 ? 12 : worth(m, x)),
+    worth: (m, aim, x) => (T.held(m)?.n > 0.5 ? 12 : worth(m, x)),
     next: (m, aim) => step(m, aim),
   };
 };

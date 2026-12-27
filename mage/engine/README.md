@@ -41,8 +41,10 @@
 
 ### 힘과 이어짐
 
-- **하중**(`0-kernel/strain.js`, 순수 함수라 마음도 제가 믿는 물건으로 부를 수 있다): `balance(P, L) → { f, m, r, off, moves, lean }`. `P` 조각 `[{ c 무게중심, kg, push: [[점, 힘 N], …], fix }]`, `L` 붙든 데 `[{ a 몇째, b 몇째나 -1(땅), p 점, kind }]`: `lean` 닿음 `{ n b가 a를 미는 쪽, mu, part }` · `tie` 이음 `{ cap N, r }` · `root` 박힘 `{ cap: { up, down, turn }, r 깊이 }`. `r`이 1을 넘은 데가 풀리고, `moves`가 1인 조각은 가만히 있을 수 없다. 하나가 휘는 것은 `bends(막대나 판, [[점, 힘], …]) → { r, s 가장 버거운 데, sag }`. 박힌 힘은 `rooted`, 바람과 물은 `drag`. 마음은 겉으로 보이는 모양과 겪어 배운 `cap` `hold`만 넣는다. 묻힌 깊이와 `firm`은 지각이 주지 않는다.
-- 법칙이 참 물건으로 같은 것을 셀 때: `from.group(번호들)` `from.frame(번호들, { push })`가 `P` `L`을 만든다.
+- **하중**(`0-kernel/strain.js`, 순수 함수라 마음도 제가 믿는 물건으로 부를 수 있다): `balance(P, L) → { f, m, r, off, moves, lean }`. `P` 조각 `[{ c 무게중심, kg, push: [[점, 힘 N], …], fix }]`, `L` 붙든 데 `[{ a 몇째, b 몇째나 -1(땅), p 점, kind }]`: `lean` 닿음 `{ n b가 a를 미는 쪽, mu, part }` · `tie` 이음 `{ cap N, r }` · `root` 박힘 `{ cap: { up, down, turn }, r 깊이 }`. `r`은 당기는 힘 ÷ 버티는 힘이라 1을 넘은 데가 풀린다. 매듭은 버티는 것보다 세게 비틀면 풀리지 않고 돌아간다. `moves`가 1인 조각은 가만히 있기 어렵다는 **어림**이다. 정말 움직이는지는 법칙이 1초 흘려 보고(`2-law/strain.js`의 `moves`) 정한다. 여러 데가 받치는 막대가 데마다 얼마를 받나는 `props(반 길이, 받치는 점들, 누르는 힘들, N/m)`. 하나가 휘는 것은 `bends(막대나 판, [[점, 힘], …]) → { r, s 가장 버거운 데, sag }`. 박힌 힘은 `rooted`, 바람과 물은 `drag`. 마음은 겉으로 보이는 모양과 겪어 배운 `cap` `hold`만 넣는다. 묻힌 깊이와 `firm`은 지각이 주지 않는다.
+- 법칙이 참 물건으로 같은 것을 셀 때: `from.group(번호들)` `from.frame(번호들, { push })`가 `P` `L`을 만든다. 밟는 무게는 `tread`가 받치는 것과 묶고 있는 것을 따라 하나씩 내려가며 센다. 탄 만큼 가늘어지고 끈도 약해진다(`hold.sound`). 젖거나 탄 조각이 있는 무리는 그만큼이 달라질 때마다 다시 센다.
+- **물이 띄우는 힘**: 덩이마다 잠긴 만큼(`from.float.hulls(k)`, 속이 빈 그릇은 겉이 한 덩이). 받침은 `from.currents(k, v)`에서 읽고(셋째 값이 1이면 물), 움직이는 동안은 `tumble.flow`가 `sea` `run`과 `hull`로 짧은 사이마다 다시 센다. `ground.level`은 비탈의 얇은 물을 땅을 따라 덮는 것으로 본다.
+- **이은 것이 움직일 때** `flow`의 `T: [{ a, b, pa, pb, to, turn N·m }]`: `turn`까지는 비틀어도 돌지 않는다. 굳은 몸이 멎었는지는 빠르기가 아니라 정말 옮겨 간 만큼으로 본다.
 - **부딪힘** `['blows.put', { on, p, dir, J, P N·s, hard Pa, by?, with?, edge?, part?, fell? }]`. 받침(`strain`)과 다침(`harm`)이 그 초에 읽고 비운다. 무엇이 때렸든 여기에 넣으면 된다.
 - **굳은 것이 움직일 때** `at: { way, from, v, end, q, falls: 1, go: { v, w, wind?, root? } }`. 초마다 `fall.land`가 굳은 몸의 계산을 1초 돌린다. 손을 떠나 던져지는 것도 같다.
 - **가리킴의 `at`**: 손을 댈 데가 물건의 자리와 다를 때 `{ p, like, at: [x, y, z] }`(들보의 끝, 말뚝의 머리). 긴 것을 쥐면 쥔 데가 `at.g`에 남는다. 차례에 `till: { give: 1 }`이 있는 쥐기는 남이 거들어 들릴 때까지 붙들고 있다.
@@ -55,7 +57,7 @@
   - `till: { give: 0 }` 먹히는 동안만 한다. 한 번 해 보아 안 먹히면 그 초에 안 된 것(`no`)으로 끝난다.
 - **겉에 보이는 이어짐**(`look`): `winds` 감긴 횟수 · `cut` 벤 자국 · `sags` 휜 만큼 · `sways` 바람에 흔들림 · `stuck`. **느낌**: `press` 눌림 · `stuck` 매여 있음 · `loose` 안 붙음 · `gives` 먹히는 몫 · `pull` `push` `hit` `heavy`.
 - **물과 바람**: 매이거나 박힌 것이 버티는지는 `strain`이 60초마다 센다(물은 `ground.run(x, z)`, 바람은 `sky.wind()` `sky.blows()`). 매이지 않은 것이 뜨고 떠내려가는 것은 `drift`, 가벼운 천이 날리는 것은 `blow`다. 떨어지던 것이 뜨는 것이면 물낯에서 멎는다(`from.float`).
-- **힘의 갈림**(`3-run/laws.js`의 `lawOf`): 맨손으로 함께 쥔 것에 걸면 `tug`, 얼굴을 가리키면 `hit`, 끝에 손을 펴면(`let`) 던지기, 나머지는 `force`.
+- **힘은 하나다**(`2-law/force.js`). `dir`은 세계에서 잰 쪽이다. 사람을 얼굴로 가리키든 점으로 가리키든 부딪힘에서 상처가 나온다. 맨손으로 남과 함께 쥔 것을 당기면 겨루기(`tug.js`), 혼자 쥔 막대면 꺾기, 끝에 손을 펴면(`let`) 던지기다.
 
 ### 몸짓 · 차례 · 가리킴
 
@@ -64,6 +66,7 @@
 { do: 'pose', pose: 'stand|sit|lie|kneel|crawl', at, dir }
 { do: 'join', how: 'grip|lay|wind|stick', what: 가리킴, n, to, turns }
 { do: 'part', how: 'drop|peel', what: 가리킴, n }
+// 떼기의 가리킴: { hand } 든 것을 놓는다 · { self: 1 } 제 몸이면 남의 등과 손에서 내려선다 · { gut: 1 } 뱃속의 것이면 몸 밖으로 내놓는다
 { do: 'force', with: 가리킴 | null(맨손), on: 가리킴, dir: [x, y, z], size 0~1 }
 { do: 'gulp', what: 가리킴, n }      { do: 'rest' }
 // 가리킴: { p, like, marks } 저 점에 있는 저렇게 생긴 것(그릇에 든 것은 그릇의 점) · { hand: i } 내 손의 몇째 · { self: 1 }
@@ -110,7 +113,6 @@ round: { t, floor: [[칸, 밝기], [칸, 밝기, 0](바닥은 안 보이고 바�
 - 갈래가 함께 쓰는 자(값의 크기, 가는 데 드는 것, 있다고 믿는 것)는 `2-mind/tools.js`에 있다. 거기에 더할 것이 있으면 더하되 남의 것을 고치지 않는다.
 - 끝낸 칸의 결과는 그 칸을 낸 뜻에 모였다가 `next(m, aim, did)`로 온다. `did`의 줄마다 몸짓 `act`가 함께 있다. 뜻을 낼 때는 `{ acts, aim }`, 지금 못 하면 `{ aim, wait: 초 }`, 때가 되면 떠올릴 것이면 `mind: 초`. 다 했으면 `{}`, 할 길이 없으면 `null`이고 null은 「안 됐던 일」로 한동안 남는다.
 - 해 보고 안 된 것은 횟수로 세지 않는다. `2-mind/memory.js`가 `m.fails`에 무엇이(`grip` `lay` `force` `go` …) 어디서 안 됐는지 적고, 후보와 다음 차례가 `X.sour`로 그것을 뺀다. 남는 길이 없으면 `null`.
-- 뜻이 집거나 쓰는 것의 생김새는 `think.js`가 그 뜻의 `uses`에 적는다. 손에 든 것이 다른 뜻이 쓰려고 든 것인지는 `tools.js`의 `meant(m, like, 묻는 갈래)` 하나로 묻는다.
 - 사람에게 막혀 줄 서는 쉼에는 `queue: 1`을 적는다. 쉬는 길이로 알아보지 않는다.
 - 마음 `m`은 글로 적을 수 있는 값뿐이다. 새 칸은 `born`에서 놓는다. 참에서 오는 처음 값(성미, 사이, 솜씨, 아는 법)은 `3-run/first.js`가 `more: { … }`로 건넨다.
 - `m.self`(지금 제 몸) `m.t` `m.on`(처음 표의 몇째를 거기 있다고 믿나) `m.look`(그 지금 모습) `m.more`(다르게 본 것) `m.folk`(얼굴 → 마지막으로 본 모습) `m.fails`(안 됐던 데) `m.eats` `m.places` `m.nature` `m.doing`.

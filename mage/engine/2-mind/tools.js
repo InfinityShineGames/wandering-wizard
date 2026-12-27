@@ -5,14 +5,15 @@ import { jams } from './jam.js';
 import { make as foods } from './food.js';
 import { once } from './once.js';
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
-const x15 = (v) => v * Math.sqrt(v),
-  /* 밭 한 자리라고 치는 둘레(m). 잠정 */ AROUND = 4;
+// 아직 꺼려지는 일인가. 적힌 때가 지난 것은 몇 번째인지를 셀 때만 쓴다
+export const live = (m, f) => f.sour === undefined || m.t - f.t < f.sour;
+const x15 = (v) => v * Math.sqrt(v);
 // 못 견디게 된 만큼 0 ~ 100. 18까지는 아무렇지 않다. 지금 엔진의 식
 export const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82) * 100);
+// 눕고 싶은 만큼. 낮에는 할 일이 있어 덜 끌린다
+export const drowse = (m, dark) => press(m.self.g.sleepy) * (0.3 + 0.7 * dark) + press(m.self.g.tired) * 0.3;
 // 무엇이든 일어나 손을 대는 수고. 필요와 같은 자로 잰 값이고 어느 갈래나 이것으로 견준다. 잠정
 export const BOTHER = 3;
-// 다른 뜻이 쓰려고 든 것인가. 뜻마다 제 차례에서 집거나 쓰는 것의 생김새를 uses 로 적어 둔다(think). 뜻이 남아 있으면 쓸데없이 든 것이 아니다. part 는 묻는 갈래다
-export const meant = (m, like, part) => m.aims.some((a) => a.part !== part && (a.uses?.includes(like) || a.aim?.x === like));
 // 다니며 둘레의 땅을 눈에 익힌 거리(m). 잠정
 const ROUND = 12,
   /* 길을 물어보는 안 본 데의 수. 걸어서 못 갈 데는 금방 알 수 있어 많아도 된다 */ FAR = 60;
@@ -35,8 +36,6 @@ export const make = (C, M, W) => {
   const aware = (m, c) => m.when[c] !== undefined || knew(m)[c] === 1;
   // 가는 데 드는 것: 멀수록, 지칠수록, 게으를수록, 어두울수록. 지금 엔진의 식
   const cost = (m, d, dark) => d * (0.052 - 0.028 * m.nature.부지런 + 0.13 * x15(m.self.g.tired / 100)) + dark * d * (0.03 + 0.15 * m.nature.겁);
-  // 그것의 지금 모습 가운데 고를 때 보는 것: 젖음 · 불 · 탄 만큼 · 되어 가는 만큼 · 자국
-  const how = (l, marks) => ({ ...(l?.wet ? { wet: l.wet } : {}), ...(l?.lit ? { lit: l.lit } : {}), ...(l?.burnt ? { burnt: l.burnt } : {}), ...(l?.turned ? { turned: l.turned } : {}), ...(marks ? { marks } : {}) });
   // 물가마다 2m 안의 다른 물가들
   const BESIDE = C.shore.map((o, i) => C.shore.flatMap((q, j) => (i !== j && gap(o.p, q.p) <= 2 ? [j] : [])));
   // 있다고 믿는 것들: 그 자리에 놓인 것과 그릇에 든 것
@@ -46,13 +45,13 @@ export const make = (C, M, W) => {
       if (!o.p || m.on[o.i] !== 1) continue;
       const l = m.look[o.i],
         /* 마지막으로 본 때. 보지 못했으면 처음부터 알던 것이다 */ t = Math.max(l?.t ?? 0, m.when[o.cell] ?? 0, m.born);
-      L.push({ like: o.kind, p: o.p, n: l ? (l.n ?? 1) : o.n, i: o.i, t, dry: 1, ...how(l, o.marks), ...(o.twig !== undefined ? { twig: 1 } : {}) });
-      for (const c of l ? (l.in ?? []) : (C.holds.get(o.i) ?? [])) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, i: o.i, t, in: 1, ...how(c, c.marks) });
+      L.push({ like: o.kind, p: o.p, n: l ? (l.n ?? 1) : o.n, i: o.i, t, dry: 1, ...(o.marks ? { marks: o.marks } : {}) });
+      for (const c of l ? (l.in ?? []) : (C.holds.get(o.i) ?? [])) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, i: o.i, t, in: 1 });
     }
     for (const o of m.more) {
       if (o.n <= 0) continue;
-      L.push({ like: o.like, p: o.p, n: o.n, id: o.id, t: o.t, ...how(o.look, o.marks), ...(o.hung ? { twig: 1 } : {}) });
-      for (const c of o.look?.in ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, id: o.id, t: o.t, in: 1, ...how(c, c.marks) });
+      L.push({ like: o.like, p: o.p, n: o.n, id: o.id, t: o.t, ...(o.marks ? { marks: o.marks } : {}) });
+      for (const c of o.look?.in ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, id: o.id, t: o.t, in: 1 });
     }
     /* 가까운 물가 셋. 본 적 있는 데만. 둘레 2m 안에서 가장 가까운 데가 그 물가다 */ const S = C.shore.map((o) => (aware(m, o.cell) ? gap(m.self.p, o.p) : null)),
       ahead = (a, b) => S[a] - S[b] || C.shore[a].p[0] - C.shore[b].p[0] || C.shore[a].p[2] - C.shore[b].p[2];
@@ -61,14 +60,8 @@ export const make = (C, M, W) => {
   });
   // 안 됐던 데는 한동안 안 고른다
   const sour = (m, what, p, like) => {
-    let near = 0;
-    for (const f of m.fails) {
-      if (f.do !== what || (like !== undefined && f.like !== like)) continue;
-      const d = Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]);
-      if (d < 0.3) return true;
-      if (d < AROUND) near++;
-    }
-    /* 같은 것을 찾아 곁의 둘을 더듬었는데 다 비었으면, 그 둘레도 빈 줄로 안다. 보면 다시 안다 */ return what === 'grip' && like !== undefined && near >= 2;
+    for (const f of m.fails) if (f.do === what && live(m, f) && (like === undefined || f.like === like) && Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3) return true;
+    return false;
   };
   // 본 데와 맞닿은 안 본 데. 가까운 것부터. 낯선 땅에 온 사람은 여기로 나아간다
   const edge = (m) => {

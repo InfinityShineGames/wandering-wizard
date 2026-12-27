@@ -143,6 +143,9 @@ test('짐은 등에 지면 손이 남는다. 사람도 업힌다. 힘이 모자�
   };
   same(run(12), [true, [0.5, 0, 3.2], 'lie', true]);
   same(run(8)[0], false);
+  /* 손이 안 닿는 데 누운 사람은 업히지 않는다 */ const far = world([man(1, [0, 0, 0]), man(2, [2, 0, 0], { at: { pose: 'lie' } })], [], { 1: [[rest(3), carry({ p: [2, 0, 0], face: 2 })]], 2: [[rest(500)]] });
+  far.run(8);
+  same(far.T.of(far.k(2)).at.back === undefined, true);
   const v = world(
     [man(1, [0, 0, 0])],
     [
