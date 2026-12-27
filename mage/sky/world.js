@@ -650,7 +650,7 @@ export class World {
       if (q && q !== me && !q.away) {
         const d = d2(q, me);
         if (d < 81 && (d < 20 || this.gloom(q.x, q.z) <= 0.6) && this.open(me, q)) {
-          const m = q.plan[0];
+          const m = q.mien ?? {};
           L.push({
             id: q.id,
             d: Math.sqrt(d),
@@ -658,10 +658,10 @@ export class World {
             sleep: !!q.sleep,
             sick: q.sick > 45,
             down: q.down,
-            hungry: q.g.허기 > 58,
-            dry: q.g.목마름 > 62,
-            cold: q.g.추움 > 48 || q.wet > 75,
-            tired: q.g.피로 > 74,
+            hungry: !!m.hun,
+            dry: !!m.dry,
+            cold: !!m.cold,
+            tired: !!m.tired,
             asks: this.begs(q),
             clad: q.clad ?? null,
             eating: !!q.eating,
@@ -686,7 +686,7 @@ export class World {
                     i: q.doing.i,
                   }
                 : null,
-            going: q.path && m?.a === '이동' && m.to && m.to[0] !== 'p' ? m.to : null,
+            going: q.path ? this.bound(me, q) : null,
             busy: !!q.doing || !!q.sleep || q.key === '놀이',
             play: q.key === '놀이',
             carry: Object.keys(q.hand).find((x) => M.n0(q.hand[x]) >= 3),
@@ -694,6 +694,24 @@ export class World {
         }
       }
     return L.sort((a, b) => a.d - b.d);
+  }
+  // 저 사람이 어디로 가는 것 같나: 걷는 쪽에 있는, 내가 아는 데 가운데 가장 똑바로 향한 데
+  bound(me, q) {
+    const n = Math.sqrt(sq(q.fx ?? 0) + sq(q.fz ?? 0));
+    if (!(n > 0)) return null;
+    let b = null,
+      bv = 0.94; /* 스무 도 안쪽. 잠정 */
+    for (const r of new Set([me.home, ...Object.keys(me.mem.place)])) {
+      const p = POS[r],
+        d = p && Math.sqrt(sq(p[0] - q.x) + sq(p[1] - q.z));
+      if (!d || d < 1) continue;
+      const v = ((p[0] - q.x) * q.fx + (p[1] - q.z) * q.fz) / (d * n);
+      if (v > bv) {
+        bv = v;
+        b = r;
+      }
+    }
+    return b;
   }
   look(me) {
     const t = this.t,
@@ -708,9 +726,9 @@ export class World {
       s.x = q.x;
       s.z = q.z;
       s.inn = this.nook(q);
-      s.hun = v.hungry ? q.g.허기 : 0;
-      s.dry = v.dry ? q.g.목마름 : 0;
-      s.cold = v.cold ? Math.max(52, q.g.추움) : 0;
+      s.hun = q.mien?.hun ?? 0;
+      s.dry = q.mien?.dry ?? 0;
+      s.cold = q.mien?.cold ?? 0;
       s.sick = v.sick;
       s.down = v.down;
       s.bad = v.sick || v.down ? Math.round(q.sick) : 0;
@@ -991,11 +1009,12 @@ export class World {
   }
   // 같은 방에 깨어 있는 식구는 함께 본다. 나가 있는 식구는 돌아와 보거나 들어야 안다
   share(h) {
-    for (const me of this.mates(h)) {
-      if (me.sleep || this.nook(me) !== h) continue;
-      for (const x of new Set([...Object.keys(this.store[h] ?? {}), ...Object.keys(me.mem.stock[h] ?? {})]))
-        if (this.t - (me.mem.stock[h]?.[x]?.t ?? -1e9) < 3 || me.at !== h) M.note(me, h, x, this.spare(h, x), this.t);
-    }
+    for (const q of this.mates(h)) if (!q.sleep && this.nook(q) === h) this.counts(q, h);
+  }
+  // 그 방에 있는 사람이 거기 놓인 것의 수를 눈으로 센다
+  counts(me, h) {
+    for (const x of new Set([...Object.keys(this.store[h] ?? {}), ...Object.keys(me.mem.stock[h] ?? {})]))
+      if (this.t - (me.mem.stock[h]?.[x]?.t ?? -1e9) < 3 || me.at !== h) M.note(me, h, x, this.spare(h, x), this.t);
   }
   accuse(me, x, n) {
     const s = M.suspect(me, x, this.t),
@@ -1443,6 +1462,12 @@ export class World {
     }
     if (this.sky === '비') me.wet = Math.min(100, me.wet + 1 - this.over(me.x, me.z));
     this.chill(me);
+    /* 얼굴과 몸짓에 드러난 만큼. 남은 이것만 본다 */ me.mien = {
+      hun: g.허기 > 58 ? Math.round(g.허기 / 10) * 10 : 0,
+      dry: g.목마름 > 62 ? Math.round(g.목마름 / 10) * 10 : 0,
+      cold: g.추움 > 48 || me.wet > 75 ? Math.max(52, Math.round(g.추움 / 10) * 10) : 0,
+      tired: g.피로 > 74 ? 1 : 0,
+    };
     if (g.허기 > 93 && !me.down) me.sick = Math.max(me.sick, Math.min(62, me.sick + 0.03));
     if (g.목마름 > 93 && !me.down) me.sick = Math.max(me.sick, Math.min(92, me.sick + 0.05));
     if (g.피로 > 98) me.sick += 0.08;
@@ -1635,7 +1660,10 @@ export class World {
     }
   }
   set(me, k) {
+    /* 새로 하려는 일도 지금 쥔 것을 쥐고 있는 일이면 손을 놓지 않는다 */ const L = me.grip && k.goal?.x === me.grip.x ? me.grip : null;
+    if (L) me.grip = null;
     this.stop(me);
+    if (L) me.grip = L;
     me.plan = k.s.map((s) => ({ ...s }));
     me.why = k.why;
     me.val = k.v ?? 40;

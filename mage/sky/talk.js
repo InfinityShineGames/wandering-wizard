@@ -7,6 +7,7 @@ import { rel, kin, isChild, press, powi, bel, belT, held, foods, drinks, tap, ef
 import { together, face, named, liveAt, crew, bond, about } from './known.js';
 import { ways } from './matter.js';
 import { yields } from './course.js';
+import { POS } from './nav.js';
 import { sway, learnOf, feel } from './feel.js';
 const P_ = (q) => 'p' + q,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -90,6 +91,13 @@ function bidden(me, q, f, c, say) {
     (me.mem.vow = (me.mem.vow ?? []).filter((v) => v.to !== q).slice(-3)).push({ to: q, k: f, day: f.day ?? today(t), t });
   return say(aye(me.id, f));
 }
+// 지금 어디로 가던 참인가. 이름 없는 데로 가던 중이면 거기서 가장 가까운, 내가 아는 데
+const bound = (me) => {
+  const k = me.plan.find((s) => s.a === '이동' && (s.to || s.xz));
+  if (!k || k.to) return k?.to;
+  const d = (r) => (POS[r][0] - k.xz[0]) * (POS[r][0] - k.xz[0]) + (POS[r][1] - k.xz[1]) * (POS[r][1] - k.xz[1]);
+  return [me.home, ...Object.keys(me.mem.place)].filter((r) => POS[r]).sort((a, b) => d(a) - d(b))[0];
+};
 // 무엇을 알고 싶어 한다. 빈칸이 무엇이든 제 기억에서 찾아 채우고, 모르면 모른다고 한다
 function fill(me, q, f, c, say) {
   const h = hole(f),
@@ -138,7 +146,7 @@ function fill(me, q, f, c, say) {
     const { sig: _s, t: _t, from: _f, saw: _w, ...pic } = p;
     return say(aye(me.id, { a: f.a, w: me.id, at: f.at, pic: structuredClone(pic) }));
   }
-  if (h === 'to') return say(aye(me.id, { a: f.a, w: me.id, x: f.x, to: me.plan.find((k) => k.a === '이동' && k.to)?.to ?? me.mem.dest ?? me.home }));
+  if (h === 'to') return say(aye(me.id, { a: f.a, w: me.id, x: f.x, to: bound(me) ?? me.mem.dest ?? me.home }));
   if (f.a) return say({ a: f.a, w: me.id, p: f.p, for: true });
   return say({ s: me.sick > 40 ? '앓음' : me.g[most(me)] > 45 ? LACK[most(me)] : '괜찮음', w: me.id });
 }
@@ -410,6 +418,7 @@ export function hear(me, e, c) {
 // 곁에서 들었다. 나에게 한 말이 아니어도 귀에 들어온 사실은 내 것이 된다
 export const overhear = (me, e, c) => {
   const f = core(e.c);
+  /* 동료가 벌써 누구에게 붙들어 달라고 청하는 것을 들었다 */ if (me.aim && e.c.want?.a === '붙듦') me.mem.holder ??= -1;
   if (!f || isAsk(e.c) || e.c.want || e.c.will || e.c.know || (f.w === me.id && !f.a) || f.ans || f.nm !== undefined) return;
   if (f.a || f.at) tell(me, e, f, c);
 };

@@ -345,9 +345,10 @@ export const Doing = {
         if (!p) return null;
         const d = [p[0] - q.x, p[1] - q.z],
           n = sqrt(d[0] * d[0] + d[1] * d[1]);
-        return { q, u: [d[0] / n, d[1] / n], f: M.strong(q), far: sqrt(sq(e[0] - q.x) + sq(e[1] - q.z)) };
+        const far = sqrt(sq(e[0] - q.x) + sq(e[1] - q.z));
+        /* 다 와 갈수록 덜 끈다. 가려던 데서 멀어지면 다시 버틴다 */ return { q, u: [d[0] / n, d[1] / n], f: M.strong(q) * Math.min(1, far / near), far };
       }).filter(Boolean),
-      /* 거의 다 온 사람은 더 끌지 않는다 */ P = A.some((v) => v.far > near) ? A.filter((v) => v.far > near) : A,
+      /* 팔이 닿을 만큼 왔으면 다 온 것이다. 잠정 */ P = A.filter((v) => v.far > 1.2),
       N = [0, 1].map((i) => P.reduce((n, v) => n + v.f * v.u[i], 0)),
       all = P.reduce((n, v) => n + v.f, 0),
       n = sqrt(N[0] * N[0] + N[1] * N[1]),
@@ -355,11 +356,18 @@ export const Doing = {
     /* 디디고 선 발이 버티는 몫. 잠정 */ const moves = n > 0.1 * all;
     P.sort((v, w) => along(w) * w.f - along(v) * v.f || v.far - w.far || v.q.x - w.q.x || v.q.z - w.q.z);
     const lead = moves ? P[0].q : null;
+    if (!P.length) for (const v of A) this.arrives(v.q);
     if (P.length > 1) for (const v of P) if (!lead || (v.q !== lead && along(v) < 0.5)) v.q.tug = { t: this.t, w: (lead ?? P.find((w) => w !== v).q).id };
     if (lead && o.tug?.lead !== lead.id) lead.tow = null;
     o.tug = { t: this.t, lead: lead?.id ?? 0 };
     if (lead?.bear) this.p[lead.bear].carried = lead.id;
     return o.tug.lead;
+  },
+  arrives(me) {
+    me.path = null;
+    me.at = me.dest ?? this.where(me);
+    if (me.bear) this.p[me.bear].at = me.at;
+    this.look(me);
   },
   // 함께 든 것이 내가 가려던 데와 다른 쪽으로 끌린다. 어디로 가져가는지 묻고, 그래도 그러면 그 사람을 따르거나 손을 놓는다
   tugged(me) {

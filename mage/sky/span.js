@@ -1105,6 +1105,7 @@ export const Span = {
         Math.round((c.tilt ?? 0) * 20),
       ]);
     me.mem.sig3 = sig;
+    /* 제가 지을 생각이 없어도 눈앞에서 벌어지는 일은 본다 */ if (Object.keys(RISK).some((r) => c[r])) for (const f of this.frames ?? []) if (!f.done) this.cautions(me, f.k, this.regards(me, f.k));
     for (const k in me.mem.irk ?? {}) {
       if (k[0] === '~') continue;
       if (isStood(k)) {
@@ -1144,7 +1145,6 @@ export const Span = {
           (me.mem.thot ??= {})[kk] = { how: p.how, t: this.t };
         }
       }
-      this.cautions(me, k, S);
       if (p.none) continue;
       this.consults(me, k, S, p);
       if (isSite(k)) this.rings(me, k, p);
@@ -1484,9 +1484,6 @@ export const Span = {
       } else if (!f.own) this.frames = this.frames.filter((o) => o !== f);
     }
     for (const q of new Set([...seen, ...fallen])) this.repic(q, f.k);
-    if (bad.how === '묶은 데')
-      for (const q of new Set([...seen, ...fallen]))
-        for (const o of this.p) if (o && o.age > 13 && !seen.includes(o) && !fallen.includes(o)) this.warns(q, o.id, f.k);
     for (const o of seen) {
       this.eyes(o);
       if (D) this.farther(o);

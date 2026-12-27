@@ -67,16 +67,15 @@ export function vow(me, c) {
         gone = (q) => (M.out ?? {})[q] !== undefined;
       M.door ??= t;
       if (!all.every((q) => here(q) || gone(q))) return R;
-      // 남을 가장 잘 헤아리는 이가, 함께 빌던 사람 가운데 가장 가까운 이에게 청한다
-      if (all.every((q) => PEOPLE[q].t.인정 <= me.t.인정) && !M.holder) {
+      // 남을 먼저 헤아리는 이가, 함께 빌던 사람 가운데 가장 가까운 이에게 청한다
+      if (!M.holder && t >= M.door + Math.round(6 * (1 - me.t.인정))) {
         const L = c.near.filter((v) => v.asks === '문' && !PEOPLE[v.id].aim).sort((a, b) => like(me, b.id) - like(me, a.id));
         M.holder = L[0]?.id ?? -1;
         if (L[0]) R.say = [{ to: L[0].id, c: bid(me.id, { a: '붙듦', w: L[0].id }) }];
       }
       // 겁이 적은 사람부터 들어간다
       if (
-        t >= M.door + 5 &&
-        all.every((q) => gone(q) || near(q)?.going === 'x:문' || q === me.id || PEOPLE[q].t.겁 > me.t.겁) &&
+        t >= M.door + 5 + Math.round(24 * me.t.겁) /* 겁이 클수록 오래 망설인다. 잠정 */ &&
         !me.plan.some((s) => s.to === 'x:문') &&
         !me.voice.length
       )

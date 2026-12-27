@@ -22,7 +22,7 @@ export function watch(W) {
             if (on && cur && cur !== p) {
               on = false;
               const s = new Error().stack.split('\n').slice(2).filter((l) => l.includes('/sky/'));
-              if (s.some((l) => /\b(ponder|heart|weigh|view|sight)\b/.test(l))) {
+              if (s.some((l) => /\b(ponder|heart|weigh|view|sight|look|tugged|onward|vow)\b/.test(l))) {
                 const f = s[0].match(/at (?:async )?(\S+).*\/sky\/([a-z0-9_]+\.js):(\d+)/) ?? [0, '?', '?', 0],
                   key = `${f[2]}:${f[3]} ${f[1]} 남의 ${INNER[k]}`;
                 hits[key] = (hits[key] ?? 0) + 1;
@@ -36,19 +36,25 @@ export function watch(W) {
           },
         });
       }
-  const act = World.prototype.act;
-  W.act = function (me) {
-    const a = cur,
-      b = on;
-    cur = me;
-    on = true;
-    try {
-      return act.call(this, me);
-    } finally {
-      cur = a;
-      on = b;
-    }
-  };
+  // 누구를 위해 도는 함수인가: 첫 칸에 사람을 받은 함수는 그 사람의 일이다. 내 판단 끝에 세계가 남에게 보여 주는 것은 그 사람의 지각이다
+  const P = new Set(W.p.filter(Boolean));
+  for (const n of Object.getOwnPropertyNames(World.prototype)) {
+    const f = Object.getOwnPropertyDescriptor(World.prototype, n).value;
+    if (n === 'constructor' || typeof f !== 'function' || f.constructor.name === 'GeneratorFunction') continue;
+    W[n] = function (...L) {
+      if (!P.has(L[0])) return f.apply(this, L);
+      const a = cur,
+        b = on;
+      cur = L[0];
+      on = b || n === 'act';
+      try {
+        return f.apply(this, L);
+      } finally {
+        cur = a;
+        on = b;
+      }
+    };
+  }
   return hits;
 }
 

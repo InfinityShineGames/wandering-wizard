@@ -1,0 +1,84 @@
+// 까닭을 뒤집은 짝: 같은 장면에서 까닭 하나만 바꾸면 하는 일이 달라져야 한다. 달라지지 않으면 판단이 아니라 박아 둔 것이다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+await import('./lawland.js');
+const { stage, at, run, J, D } = await import('./lawkit.js');
+const M = await import('../sky/mind.js');
+const x = J.big.x,
+  grip = { a: '잇기', how: '쥠', x, n: 1, from: 's:널터' },
+  wait = (n) => ({ a: '쉬기', n }),
+  asks = (W, w) => W.log.filter((e) => e.a === '말' && e.w === w && e.c?.want?.know?.to === '?').length;
+// 둘이 들보를 맞들고 저마다 dx 쪽으로 가려 한다. 나이와 몸이 힘을 정한다
+const pull = (ids, to, age, like = [50, 50], n = 6) => {
+  const W = stage(10, ids),
+    Q = ids.map((id, i) => at(W, id, -9.6 + 2 * i, -5));
+  W.put('s:널터', x, [{ n: 1, made: [], day: W.t, P: [[-8.6, 0.08, -5.6, 1, 0]] }]);
+  Q.forEach((q, i) => {
+    q.at = 's:널터';
+    q.age = age[i];
+    q.mem.rel[ids[1 - i]].like = like[i];
+    q.mem.rel[ids[1 - i]].sore = like[i] < 0 ? 60 : 0;
+    q.t = { ...q.t, 인정: like[i] < 0 ? 0 : 0.6 };
+    W.set(q, { why: '심심', v: 12, s: [wait(1), grip, wait(6 - i), { a: '이동', xz: to[i], r: 1 }, wait(40)] });
+  });
+  run(W, 30, () => Q.every((q) => q.path));
+  ok.ok(Q[0].grip?.up && Q[1].grip === Q[0].grip, '둘이 함께 들고 있다');
+  const L = Q[0].grip,
+    c = () => (L.a[0] + L.b[0]) / 2,
+    c0 = c();
+  run(W, n);
+  return { W, Q, dx: c() - c0, L };
+};
+const W1 = [-19, -5],
+  E1 = [1, -5];
+test('함께 든 것은 힘을 더한 쪽으로 간다. 센 사람을 바꾸면 가는 쪽이 바뀌고, 번호를 바꿔도 그대로다', () => {
+  const strong = (a) => M.strong({ ...stage(10, [1]).p[1], age: a });
+  ok.ok(strong(30) > strong(72) * 1.15, `${strong(30)} ${strong(72)}`);
+  for (const ids of [
+    [1, 2],
+    [2, 1],
+  ]) {
+    const A = pull(ids, [W1, E1], [30, 72], undefined, 3),
+      B = pull(ids, [W1, E1], [72, 30], undefined, 3);
+    ok.ok(A.dx < -0.5, `${ids} 서쪽이 센데 ${A.dx}`);
+    ok.ok(B.dx > 0.5, `${ids} 동쪽이 센데 ${B.dx}`);
+  }
+});
+test('뜻이 같으면 함께 가고 묻지 않는다. 뜻이 다르면 묻고, 좋아하면 따라가고 싫으면 놓는다', () => {
+  const same = pull([1, 2], [E1, E1], [30, 30]);
+  ok.ok(same.dx > 1.5, `${same.dx}`);
+  ok.equal(asks(same.W, 1) + asks(same.W, 2), 0);
+  const kind = pull([1, 2], [W1, E1], [30, 72], [50, 90], 12),
+    cold = pull([1, 2], [W1, E1], [30, 72], [50, -80], 12);
+  ok.equal(asks(kind.W, 2), 1, '끌리는 사람은 어디로 가는지 한 번 묻는다');
+  ok.ok(kind.Q[1].grip && kind.Q[1].whom === 1, '좋아하는 사람이면 제 갈 데를 두고 따라간다');
+  ok.ok(!cold.Q[1].grip, '싫은 사람이면 손을 놓는다');
+});
+// 한 사람이 이어 묶은 것을 세우고 있고, 다른 사람은 그것이 버티지 못함을 겪어 안다
+const watch = (o = {}) => {
+  const W = stage(10, [1, 2]),
+    z = 0,
+    a = at(W, 1, ...(o.far ? [-19, -17] : [D.mid(z) - 4, z + 1])),
+    b = at(W, 2, D.mid(z) - 3, z),
+    k = 'c:w:0',
+    mid = D.mid(z),
+    rod = (x0, x1, more) => ({ x: J.rod?.x ?? x, a: [x0, 0.1, z], b: [x1, 0.1, z], r: 0.05, rests: [-1], ties: 0, run: 1, ...more });
+  W.frames = [{ k, z, ref: 's:널터', by: 2, t: W.t, wet: 0, done: 0, parts: [rod(mid - 2.5, mid + 0.4), rod(mid - 0.4, mid + 2.5, o.plain ? {} : { lash: 0 })] }];
+  if (!o.fresh) (a.mem.craft ??= {}).nolash = 1;
+  else delete a.mem.craft?.nolash;
+  if (o.known) (b.mem.craft ??= {}).nolash = 1;
+  else delete b.mem.craft?.nolash;
+  if (!o.unseen) (a.mem.hands ??= {})[k] = { 2: W.t };
+  if (o.both) (a.mem.told ??= {})['2nolash'] = 1;
+  W.ponder(a);
+  return a.mem.say.filter((s) => s.to === 2 && s.c.lore?.[0] === 'nolash').length;
+};
+test('겪어 아는 사람만, 눈으로 볼 때만, 상대가 모른다고 여길 때만 말한다. 상대의 속은 모른다', () => {
+  ok.equal(watch(), 1);
+  ok.equal(watch({ fresh: 1 }), 0, '겪은 적이 없으면 할 말이 없다');
+  ok.equal(watch({ far: 1 }), 0, '멀어서 안 보이면 모른다');
+  ok.equal(watch({ plain: 1 }), 0, '이어 묶은 데가 없으면 걱정하지 않는다');
+  ok.equal(watch({ both: 1 }), 0, '함께 겪은 사람이면 알겠거니 한다');
+  ok.equal(watch({ unseen: 1 }), 0, '누가 하는 일인지 못 봤으면 말할 상대가 없다');
+  ok.equal(watch({ known: 1 }), 1, '상대가 이미 알아도 나는 그것을 모르니 말한다');
+});
