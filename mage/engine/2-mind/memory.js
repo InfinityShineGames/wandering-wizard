@@ -54,9 +54,13 @@ export const make = (C) => {
         /* 하나도 못 삼켰다 */ if (g.do === 'gulp' && !d.cut && !(d.n > 0)) {
           m.fails.push({ do: 'gulp', p: g.what.p ?? v.self.p, like: g.what.like, t: v.t });
           /* 혼자 쥔 손에 그대로 있고 배도 안 찼는데 안 넘어갔으면, 이대로는 못 먹는 것이다 */ if (v.self.belly < STUFFED && v.self.hands.some((h) => h.like === g.what.like && !h.with)) F.tried(m, g.what.like, v.t);
-        } else if (g.do === 'gulp' && d.n > 0) F.tried(m, g.what.like);
+        } else if (g.do === 'gulp' && d.n > 0) {
+          F.tried(m, g.what.like);
+          if (m.ate) F.felt(m, g.what.like, m.ate, v.self.g, d.n);
+        }
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) m.fails.push({ do: 'pose', p: g.at ?? v.self.p, t: v.t });
       }
+      /* 삼키기 앞의 몸. 먹고 나서 달라진 만큼을 여기에 견준다 */ if (v.self.act?.do !== 'gulp') m.ate = { hunger: v.self.g.hunger, thirst: v.self.g.thirst };
     },
     // 둘러본 것
     round: (m, v) => {
