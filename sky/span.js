@@ -276,6 +276,7 @@ export function building(me, c, add, calm, H) {
         (k[0] === 'l' ? (c.rain ? 22 : 12) : 0) +
         (me.mem.cut?.[k + '^']?.turn ? 9 * me.t.인정 : 0),
       r = order(me, { k, v: eager }, c, H);
+    /* 모자란 것이 안 보이는데 아직 다 됐다고 여기지 않았다: 가서 본다 */ if (!r && begun && !me.mem.site[k].whole) calm('불편', eager - H.cost(me, c.dist(ref), c), [go(ref)], { key: JOIN.key, goal: { k, v: eager } });
     if (!r || r.no) continue;
     p.lack = { x: r.x, big: X[r.x]?.w > H.strong(me) ? 1 : 0 };
     (k[1] === ':' && (k[0] === 'c' || k[0] === 'l') ? add : calm)(
