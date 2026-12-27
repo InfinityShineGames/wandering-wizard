@@ -1,6 +1,7 @@
 // 제 몸을 돌보는 일: 먹고 마시고 눕고 앉고, 오래 안 가 본 데를 둘러본다
 import { cl, press } from '../tools.js';
 import { STUFFED } from '../../0-kernel/body.js';
+import { catches } from '../../0-kernel/sight.js';
 export const make = (C, M, W, X) => {
   const { cost, sour, free, go, gap, eff } = X;
   // 있는 것을 손에 넣어 먹거나, 그 자리에서 마신다
@@ -14,6 +15,8 @@ export const make = (C, M, W, X) => {
     /* 허락받은 것은 허락받은 만큼만 */ const n = cl(Math.round((g.hunger - 6) / Math.max(1, e.h)), 1, Math.max(1, Math.min(3, Math.floor(s.n), X.who.most(m, s))));
     return [...free(m), ...go(m, P), { act: { do: 'join', how: 'grip', what, n } }, { act: { do: 'pose', pose: 'sit' } }, { act: { do: 'gulp', what: { hand: 0, like: s.like }, n } }];
   };
+  // 손 앞에 두고도 안 보일 만큼 어두우면 더듬어야 하고, 그러면 셋에 하나쯤만 찾는다. 놓인 데를 아는 그릇 속의 것은 어두워도 집는다. 잠정
+  const grope = (m, s) => (s.in || catches(0.7, C.form(s).wide, m.light) ? 1 : 0.3);
   const cand = (m, x) => {
     const { g, t, dark, late, far, add, L } = x,
       had = L.length,
@@ -34,7 +37,7 @@ export const make = (C, M, W, X) => {
         } else if (e.h >= 2) {
           const n = cl(Math.round((g.hunger - 6) / e.h), 1, Math.max(1, Math.min(3, Math.floor(s.n))));
           if (s.n < 0.2) continue;
-          add('허기', (press(g.hunger) - press(g.hunger - e.h * Math.min(n, s.n))) * (e.raw && g.hunger < 78 ? 0.3 : 1) - cost(m, far(s.p), dark) - shy, () => gulps(m, s), s, s.p);
+          add('허기', (press(g.hunger) - press(g.hunger - e.h * Math.min(n, s.n))) * (e.raw && g.hunger < 78 ? 0.3 : 1) * grope(m, s) - cost(m, far(s.p), dark) - shy, () => gulps(m, s), s, s.p);
         }
       }
     // 손에 든 것
@@ -59,7 +62,7 @@ export const make = (C, M, W, X) => {
       for (const o of C.first) {
         if (!o.p || m.on[o.i] !== 1 || !C.can(o.kind, 'lie')) continue;
         const mine = o.i === m.bed;
-        /* 거기 누운 것을 보았고, 없더라고 고쳐 적지 않았다 */ const taken = Object.values(m.folk).some((q) => !q.gone && q.pose === 'lie' && gap(q.p, o.p) < 0.7);
+        /* 거기 누운 것을 보았고, 없더라고 고쳐 적지 않았다 */ const taken = M.bodies(m).some((q) => q.pose === 'lie' && gap(q.p, o.p) < 0.7);
         if (taken || sour(m, 'pose', o.p)) continue;
         add('졸림', v + (mine ? 6 : -4) - cost(m, far(o.p), dark) * 0.6, () => lie(m, o), { i: o.i }, o.p);
       }

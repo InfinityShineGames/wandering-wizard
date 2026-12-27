@@ -1,6 +1,7 @@
 // 할 일을 고를 때 어느 갈래나 함께 쓰는 자: 가는 데 드는 것, 있다고 믿는 것들, 안 됐던 데, 걸음과 손의 차례
 import { gap } from './memory.js';
 import { make as people } from './people.js';
+import { jams } from './jam.js';
 import { make as foods } from './food.js';
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 const x15 = (v) => v * Math.sqrt(v);
@@ -73,7 +74,7 @@ export const make = (C, M, W) => {
   // 걷기. 누웠거나 앉았으면 먼저 내려선다. 벌써 거기 있으면 걷지 않는다
   const go = (m, P, pace = 0.3) => {
     const s = W.start(m),
-      /* 막혀서 다시 가는 만큼 더 기다린다. 5초에서 두 배씩 20초까지 */ wait = Math.min(20, 5 * (1 << Math.min(6, m.jam && m.t - m.jam.t < 60 ? m.jam.n - 1 : 0))),
+      /* 거기서 막혔던 만큼 더 기다린다. 5초에서 두 배씩 20초까지 */ wait = Math.min(20, 5 * (1 << Math.min(6, Math.max(0, jams(m, P) - 1)))),
       far = P.some((q) => (q[0] - s.p[0]) * (q[0] - s.p[0]) + (q[2] - s.p[2]) * (q[2] - s.p[2]) > 0.02);
     return [...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), /* 돌아갈 데 없이 막고 선 사람이 있으면 잠깐 기다렸다 간다 */ ...(far && W.held(m, P) ? [{ act: { do: 'rest' }, for: wait, queue: 1 }] : []), ...(far ? [{ act: { do: 'go', path: P, pace } }] : [])];
   };

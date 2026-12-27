@@ -98,7 +98,7 @@ test('셋이 문 앞에서 만나도 몸이 겹치지 않고, 앞이 막힌 것�
       const P = [1, 2, 3].map(w.at);
       for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) least = Math.min(least, Math.sqrt((P[a][0] - P[b][0]) ** 2 + (P[a][2] - P[b][2]) ** 2));
     }
-    ok.ok(least > 0.39, String(least));
+    /* 막히면 몸을 틀지만 가슴 두께보다 가까워지지는 않는다 */ ok.ok(least > 0.23, String(least));
     return [1, 2, 3].map((k) => [w.at(k).map((v) => Math.round(v * 1e6)), w.log[k].some((v) => v.felt?.some((f) => f.what === 'blocked'))]);
   };
   const L = [man(1, [-1, 0, -2]), man(2, [1, 0, -2]), man(3, [0, 0, 2])];

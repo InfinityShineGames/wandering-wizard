@@ -3,10 +3,9 @@ import { make as common } from './common.js';
 import { make as memory } from './memory.js';
 import { make as ways } from './way.js';
 import { make as think } from './think.js';
-import { ahead } from '../0-kernel/path.js';
+import { jam } from './jam.js';
 // 몸의 느낌을 가르는 구간의 너비. 구간이 오르면 하던 일을 다시 따져 본다
-const BAND = 15,
-  /* 이만큼 지나면 막혔던 데로 다시 가 본다(초). 잠정 */ JAM = 180;
+const BAND = 15;
 export const make = (known) => {
   const C = common(known),
     M = memory(C),
@@ -16,7 +15,7 @@ export const make = (known) => {
   return {
     // 처음 기억을 담은 마음. 무엇을 아는지는 부르는 쪽(3-run/first)이 정한다
     born: ({ more: extra, ...o }) => {
-      const m = { t: o.start, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, places: [], aims: [], movers: [], why: {}, doing: null, woke: 0, curious: 0.6, ...o };
+      const m = { t: o.start, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, places: [], aims: [], movers: [], why: {}, jams: [], dim: [], met: {}, doing: null, woke: 0, curious: 0.6, ...o };
       for (const p of T.parts) p.born?.(m, extra ?? {});
       return m;
     },
@@ -66,19 +65,7 @@ export const make = (known) => {
       const done = !m.doing || !v.self.act,
         soon = v.movers.some((q) => q.soon !== undefined),
         stuck = v.felt.some((f) => f.what === 'blocked');
-      /* 막힌 자리와 쪽을 센다. 어디로 가려던 것이든 같은 데서 같은 쪽이면 같은 막힘이다 */ if (stuck) {
-        const P = m.doing?.acts[m.self.act?.i ?? 0]?.act.path ?? m.doing?.acts.find((o) => o.act.path)?.act.path,
-          q = P && ahead(P, m.self.p).find((o) => (o[0] - m.self.p[0]) * (o[0] - m.self.p[0]) + (o[2] - m.self.p[2]) * (o[2] - m.self.p[2]) > 1e-4);
-        if (q) {
-          const x = q[0] - m.self.p[0],
-            z = q[2] - m.self.p[2],
-            n = Math.sqrt(x * x + z * z),
-            u = [x / n, z / n],
-            j = m.jam,
-            old = j && m.t - j.t < JAM && (j.p[0] - m.self.p[0]) * (j.p[0] - m.self.p[0]) + (j.p[2] - m.self.p[2]) * (j.p[2] - m.self.p[2]) < 0.25 && j.u[0] * u[0] + j.u[1] * u[1] > 0.5;
-          m.jam = { p: m.self.p, u, n: old ? j.n + 1 : 1, t: m.t };
-        }
-      }
+      if (stuck) jam(m, m.doing?.acts[m.self.act?.i ?? 0]?.act.path ?? m.doing?.acts.find((o) => o.act.path)?.act.path);
       m.why = { ...m.why, ...(done || slept ? { done: 1 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(up ? { band: 1 } : {}), ...(by.length ? { by: [...(m.why.by ?? []), ...by] } : {}) };
       return { look: done || stuck || slept ? 1 : 0, think: think || lips || m.why.by || done || soon || stuck || slept || up ? 1 : 0 };
     },
