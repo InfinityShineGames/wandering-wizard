@@ -18,7 +18,7 @@ export const make = (W, minds, { strict } = {}) => {
     walk = walker({ own, go: acts.go, lift: from.lift, floors: from.floors }),
     treads = on.find((L) => L.tread);
   const law = (c) => {
-    const L = acts[lawOf(c.act, c)];
+    const L = acts[lawOf(c.act)];
     if (!L) throw new Error('모르는 몸짓 ' + JSON.stringify(c.act));
     return L;
   };

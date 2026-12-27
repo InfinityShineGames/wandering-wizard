@@ -139,7 +139,9 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
     // 물낯의 높이(m). 물이 없으면 null
     level: (x, z) => {
       const c = cellOf(x, z);
-      return c < 0 || W[c] <= 0 ? null : base(c) + W[c];
+      if (c < 0 || W[c] <= 0) return null;
+      /* 비탈에 내린 얇은 물은 고이지 않고 땅을 따라 덮는다. 칸의 높이로 재면 낮은 쪽이 깊은 물이 되어 빗속의 자루가 뜬다 */ const y = read.y(x, z);
+      return base(c) - y > W[c] ? y + W[c] : base(c) + W[c];
     },
     // 여기 물이 흘러가는 쪽과 빠르기(m/s) [x, z]. 고인 물은 0
     run: (x, z) => {

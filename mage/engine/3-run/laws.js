@@ -14,8 +14,6 @@ import * as slack from '../2-law/slack.js';
 import * as give from '../2-law/give.js';
 import * as bear from '../2-law/bear.js';
 import * as touch from '../2-law/touch.js';
-import * as tug from '../2-law/tug.js';
-import * as hit from '../2-law/hit.js';
 import * as deed from '../2-law/deed.js';
 import * as free from '../2-law/free.js';
 // 힘과 이어짐:
@@ -58,8 +56,6 @@ export const ACTS = {
   'join.bear': bear,
   'join.touch': touch,
   'part.free': free,
-  'force.tug': tug,
-  'force.hit': hit,
   // 힘과 이어짐:
   force,
   'join.wind': wind,
@@ -70,12 +66,10 @@ export const ACTS = {
   // 만들기와 자람:
   // 병과 짐승:
 };
-// 얹기는 받는 것이 사람의 손이면 give, 몸과 등이면 bear, 얹는 것이 제 몸이면 touch, 제 손에 들지 않은 것(고인 물, 그릇 속의 것)이면 떠 담고 붓는 pour, 나머지는 lay 다. 맨손의 힘은 함께 쥔 것에 걸면 tug, 사람에게 쓰면 hit 다
-// 쥔 것에 힘을 주다 끝에 손을 펴는(let) 것은 던지기라 force 다. c 는 차례의 칸
-export const lawOf = (g, c) => {
+// 얹기는 받는 것이 사람의 손이면 give, 몸과 등이면 bear, 얹는 것이 제 몸이면 touch, 제 손에 들지 않은 것(고인 물, 그릇 속의 것)이면 떠 담고 붓는 pour, 나머지는 lay 다.
+export const lawOf = (g) => {
   /* 떼어 놓는 것이 제 몸이면 남의 등과 손에서 내려서는 것이다 */ if (g.do === 'part' && g.what?.self) return 'part.free';
   if (g.do === 'join' && g.how === 'lay') return g.what?.self ? 'join.touch' : g.to?.hand ? 'join.give' : g.what?.back !== undefined || g.to?.worn || g.to?.back ? 'join.bear' : g.what && (g.what.hand === undefined || g.what.in !== undefined) ? 'join.pour' : 'join.lay';
-  if (g.do === 'force' && !g.with && !c?.let && (g.on?.hand !== undefined || g.on?.face !== undefined)) return g.on.hand !== undefined ? 'force.tug' : 'force.hit';
   return g.how ? `${g.do}.${g.how}` : g.do;
 };
 // 저절로 되는 느린 것. 60초마다 이 차례로

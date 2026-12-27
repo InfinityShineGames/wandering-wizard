@@ -6,9 +6,10 @@ import { longOf, spotOn, notchOf } from '../0-kernel/cleave.js';
 import { rooted } from '../0-kernel/strain.js';
 import { chance } from '../0-kernel/rand.js';
 import { spin } from '../0-kernel/shape.js';
+import * as wrest from './tug.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.clear', 'from.floors', 'from.pushes'],
-  submit: ['things.turn', 'things.move', 'things.let', 'things.gain', 'things.shape', 'ground.dig', 'blows.put', 'bodies.need', 'bodies.feel', 'bodies.learn'],
+  read: ['from.can', 'things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.clear', 'from.floors', 'from.pushes'],
+  submit: ['things.turn', 'things.move', 'things.let', 'things.gain', 'things.shape', 'ground.dig', 'blows.put', 'bodies.need', 'bodies.feel', 'bodies.learn', 'news.put'],
 };
 // 3mm가 넘으면 날이 아니다(옛 stuff.js edge) · 이보다 덜 먹히면 튕긴다. 잠정
 const BLADE = 0.004,
@@ -20,6 +21,7 @@ const BLADE = 0.004,
   /* 파낸 흙이 떨어지는 거리(m). 옛 엔진은 한 걸음 옆 칸 */ TOSS = 1;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, joins, ground, from } = read,
+    /* 함께 쥔 것을 저마다 당기는 겨루기 */ rival = wrest.make(read, submit),
     earthy = truth.ground.mat,
     /* 떠낸 흙이 무엇이 되나 */ SOIL = Object.keys(known.kinds).find((k) => known.kinds[k].flows && known.kinds[k].mat === earthy && (known.kinds[k].use ?? []).includes(known.uses.soil)) ?? null;
   const skillOf = (who, what) => Math.min(1, bodies.of(who).skill[truth.skills[what]] ?? 0),
@@ -53,7 +55,10 @@ export const make = (read, submit, truth, known) => {
   const target = (g, who) => {
     if (!g.on) return null;
     const f = from.find(who, g.on, g.eyes);
-    if (f) return { k: f.k, p: g.on.at || g.on.hand !== undefined ? f.p : from.palm(who, f.k) };
+    if (f) {
+      const p = g.on.at || g.on.hand !== undefined ? f.p : from.palm(who, f.k);
+      /* 얼굴로 찾은 사람은 손이 닿는지 아직 안 물었다 */ return g.on.face !== undefined && !from.can(who, p, { k: f.k }) ? null : { k: f.k, p };
+    }
     const e = from.earth(who, g.on);
     return e && { earth: e };
   };
@@ -161,13 +166,17 @@ export const make = (read, submit, truth, known) => {
     }
     submit([['things.let', k, who, { way: [p], from: t, v: 0, end: t + 1, q: w.q, falls: 1, go: { v: d.map((x) => Math.round(x * v * 1e6) / 1e6), w: [0, 0, 0] } }, g.n], tire(who, act, 1)], who);
   };
-  // 쥔 것을 당기거나 꺾는다
-  const tug = (g, who, k, sec) => {
+  // 남과 함께 쥔 것을 맨손으로 당기나
+  const shared = (g, who) => {
+    if (g.with || g.let || g.on?.hand === undefined) return false;
+    const f = from.find(who, g.on);
+    return !!f && things.of(f.k).at.hand?.length > 1;
+  };
+  // 혼자 쥔 가늘고 긴 것을 꺾는다
+  const snap = (g, who, k, sec) => {
     const o = things.of(k),
       act = actOf(g, who),
-      H = o.at.hand.filter((h) => h !== who);
-    /* 함께 쥔 것의 겨루기는 tug 가 한다 */ if (H.length) return false;
-    /* 혼자 쥔 가늘고 긴 것은 꺾인다 */ const f = things.form(k),
+      f = things.form(k),
       e = f.parts.length === 1 && o.n === 1 ? longOf(f.parts[0]) : null,
       hold = truth.kinds[o.kind]?.hold ?? truth.mats[known.kinds[o.kind].mat].hold;
     if (!e || !hold) return false;
@@ -177,7 +186,6 @@ export const make = (read, submit, truth, known) => {
     if (M < hold * Z) return void submit(firm(who, 0), who);
     /* 꺾는 것은 가운데를 다 벤 것과 같다. 갈라지는 것은 갈라짐의 법칙이 한다 */ submit([['things.turn', k, { work: { 'cut:0:0': notchOf(e, firmness(truth.mats[known.kinds[o.kind].mat], o.s.wet ?? 0)) } }], tire(who, act, sec)], who);
   };
-  const len = (v) => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
   // 사람이나 짐승의 몸에. 다치는 정도는 준 세기와 닿은 것의 무게와 날에서만 나온다
   const strike = (g, who, k, p, sec) => {
     const act = actOf(g, who),
@@ -188,6 +196,7 @@ export const make = (read, submit, truth, known) => {
       E = impact(c, act),
       /* 날과 끝은 살을 더 깊이 연다. 옛 hands.js heft3, 잠정 */ edge = 1 + 6 * Math.max(0, Math.min(1, (0.0032 - c.th) / 0.003)) * (c.k && c.wd > 0.05 ? 1 : 0) + 5 * c.tip,
       ops = [tire(who, act, sec)];
+    /* 곁의 눈에 보인다 */ ops.push(['news.put', { t, kind: 'deed', hit: Math.round(10 * act.size) / 10, by: who, p: things.at(who, t).p, b: { hand: [k], who: [k] }, loud: 0.1 + 0.2 * act.size, far: 15 }]);
     for (let i = 0; i < Math.min(5, Math.max(1, Math.round(sec / SWING))); i++) ops.push(['blows.put', { on: k, p, dir: act.dir, J: E, P: 0, hard: c.hard, edge, by: who }]);
     const kg = things.kg(k),
       N = shove(act),
@@ -303,7 +312,7 @@ export const make = (read, submit, truth, known) => {
       if (g.let) {
         if (!end) return g;
         r = toss(g, who, t.k);
-      } else if (g.on.hand !== undefined && !g.with) r = tug(g, who, t.k, sec);
+      } else if (g.on.hand !== undefined && !g.with) r = snap(g, who, t.k, sec);
       else r = work(g, who, t.k, t.p, sec);
     } else if (bodies.of(t.k)) r = strike(g, who, t.k, t.p, sec);
     else r = work(g, who, t.k, t.p, sec);
@@ -312,10 +321,12 @@ export const make = (read, submit, truth, known) => {
   return {
     // 밀기 시작한 것을 받침의 법칙이 다시 세게 한다
     begin: (g, who) => {
+      if (shared(g, who)) return rival.begin(g, who);
       const t = reach(g, who);
       if (t?.k && !bodies.of(t.k) && !things.of(t.k).at.hand) submit([['blows.put', { on: t.k, p: t.p, dir: actOf(g, who).dir, J: 0, P: 0, hard: 0, push: 1 }]], who);
     },
     due: (g, who) => {
+      if (shared(g, who)) return rival.due(g, who);
       const t = reach(g, who);
       if (!t) return 1;
       if (t.earth) return null;
@@ -331,6 +342,7 @@ export const make = (read, submit, truth, known) => {
       return Math.max(0, w.need - (o.s.work?.[w.key] ?? 0)) / J;
     },
     wants: (g, who, sec) => {
+      if (shared(g, who)) return rival.wants(g, who);
       const t = reach(g, who);
       if (!t) return [];
       const a = actOf(g, who),
@@ -338,7 +350,7 @@ export const make = (read, submit, truth, known) => {
       void sec;
       return [{ on: t.on, kind: 'force', f: a.dir.map((v) => v * N) }];
     },
-    done: (g, who, got) => go(g, who, got, 1),
-    sofar: (g, who, got) => go(g, who, got, 0) || g,
+    done: (g, who, got) => (shared(g, who) ? rival.done(g, who, got) : go(g, who, got, 1)),
+    sofar: (g, who, got) => (shared(g, who) ? g : go(g, who, got, 0) || g),
   };
 };

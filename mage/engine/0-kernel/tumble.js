@@ -7,6 +7,8 @@ const G = 9.81,
   SUB = 8,
   H = 1 / FR / SUB,
   /* 이보다 깊이 겹쳐 있으면 부딪힌 것이 아니라 처음부터 겹쳐 있던 것이다(m). 잠정 */ DEEP = 0.04,
+  /* 물이 붙드는 힘 ½ρCd, Cd 1.1 (drift.js 와 같다) */ DRAG = 550,
+  /* 이보다 느리면 멎은 것이다(m²/s²). 1초에 세 치 반 */ REST = 0.0012,
   sqrt = Math.sqrt,
   abs = Math.abs,
   cl = (x, a, b) => (x < a ? a : x > b ? b : x),
@@ -28,6 +30,17 @@ const turn = (q, w, k) => {
   q[3] += 0.5 * (-x * a - y * b - z * c);
   norm(q);
 };
+// o 에서 q 로 sec 초에 돈 빠르기
+const spun = (o, q, sec) => {
+  const w = q[3] * o[3] + q[0] * o[0] + q[1] * o[1] + q[2] * o[2],
+    k = (w < 0 ? -2 : 2) / sec;
+  return [(q[0] * o[3] - q[3] * o[0] - q[1] * o[2] + q[2] * o[1]) * k, (q[1] * o[3] - q[3] * o[1] - q[2] * o[0] + q[0] * o[2]) * k, (q[2] * o[3] - q[3] * o[2] - q[0] * o[1] + q[1] * o[0]) * k];
+};
+// 상자의 귀가 둥근 만큼(m). 막대와 납작한 것은 그 반 두께이고, 덩이는 조금만 둥글다
+const skin = (b) => {
+  const [x, , z] = [...b.h].sort((p, q) => p - q);
+  return b.round ? b.h[0] : x > 0.45 * z ? x * 0.3 : x;
+};
 // 상자 하나를 채우는 공들 [x, y, z, 반지름]. 둥근 막대는 줄지어, 납작한 것은 아홉, 덩이는 여덟 귀와 가운데
 const balls = (b) => {
   const at = (i, j, k, r) => [0, 1, 2].map((n) => b.c[n] + b.u[n] * i + b.v[n] * j + b.w[n] * k).concat(r);
@@ -40,7 +53,7 @@ const balls = (b) => {
   const m = Math.min(...b.h),
     s = [...b.h].sort((x, y) => x - y);
   if (s[0] > 0.45 * s[2]) {
-    const r = s[0] * 0.3 /* 귀는 조금만 둥글다 */,
+    const r = skin(b),
       L = [];
     for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) L.push(at(i * (b.h[0] - r), j * (b.h[1] - r), k * (b.h[2] - r), r));
     return L;
@@ -65,7 +78,7 @@ export const solid = ({ boxes, kg, p, q, v = [0, 0, 0], w = [0, 0, 0], rub = 0.6
     all = W.reduce((a, b) => a + b, 0) || 1,
     m = Math.max(0.005, kg),
     c = [0, 1, 2].map((i) => boxes.reduce((s, b, n) => s + b.c[i] * W[n], 0) / all),
-    B = boxes.map((b) => ({ ...b, c: [b.c[0] - c[0], b.c[1] - c[1], b.c[2] - c[2]] })),
+    B = boxes.map((b) => ({ ...b, c: [b.c[0] - c[0], b.c[1] - c[1], b.c[2] - c[2]], r: skin(b) })),
     I = [0, 0, 0, 0, 0, 0];
   B.forEach((b, n) => {
     const k = (m * W[n]) / all,
@@ -88,7 +101,7 @@ export const solid = ({ boxes, kg, p, q, v = [0, 0, 0], w = [0, 0, 0], rub = 0.6
   /* 가는 것도 조금은 돌기 싫어한다 */ for (let i = 0; i < 3; i++) I[i] += m * 1e-5;
   const o = rot(q, c),
     S = B.flatMap(balls);
-  return { p: [p[0] + o[0], p[1] + o[1], p[2] + o[2]], q: [...q], v: [...v], w: [...w], c, B, S, im: 1 / m, m, iI: inverse(I), R: Math.max(...S.map((s) => sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]) + s[3])), mu: rub, e: bounce, roll, still: 0, land: 0 };
+  return { p: [p[0] + o[0], p[1] + o[1], p[2] + o[2]], q: [...q], v: [...v], w: [...w], c, B, S, im: 1 / m, m, I, iI: inverse(I), R: Math.max(...S.map((s) => sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]) + s[3])), mu: rub, e: bounce, roll, still: 0, land: 0 };
 };
 // 점 p(세계)에 P(N·s)만큼 맞은 몸이 얻는 빠르기 { v, w }
 export const struck = (b, p, P) => {
@@ -101,9 +114,10 @@ export const placeOf = (b) => {
   return { p: [b.p[0] - o[0], b.p[1] - o[1], b.p[2] - o[2]], q: [...b.q] };
 };
 // B 움직이는 굳은 몸들(solid), S 멈춰 있는 것 [{ boxes 세계의 상자, rub, go [x, y, z] m/s(걷는 몸) }], y 땅의 높이, mud 땅의 문질림
-// T 이은 데 [{ a 몇째, b 몇째나 -1, pa 가운데에서 잰 점, pb 가운데에서 잰 점이나 세계의 점 }], sec 초
+// sea(x, z) 물낯의 높이나 null, run(x, z) 물이 흐르는 빠르기. 몸의 hull 은 물을 밀어내는 덩이들 [제 자리에서 잰 상자, m3 다 잠기면 밀어내는 물]
+// T 이은 데 [{ a 몇째, b 몇째나 -1, pa 가운데에서 잰 점, pb 가운데에서 잰 점이나 세계의 점, to 멈춰 있는 것의 번호, turn 이만큼(N·m)까지는 비틀어도 안 돈다 }], sec 초
 // 돌려주는 것 { quiet 모두 멎었나, sec 흐른 초, hits [{ i 몇째, s 멈춰 있는 것의 몇째 | b 몸의 몇째 | g 땅, p, n, J, v }] }
-export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) => {
+export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least = 0.2 }) => {
   const hits = new Map(),
     top = B.map((b) => 0.5 * b.m * dot(b.v, b.v) + b.m * G * b.p[1]) /* 지닌 힘보다 세게 때릴 수는 없다 */,
     R = S.map((s) => ({ ...s, box: s.boxes.map((b) => ({ ...b, r: sqrt(dot(b.h, b.h)) })) }));
@@ -136,9 +150,10 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
   const fixed = (b, r, n, d, mu, key, i, what, go) => {
     const w = gain(b, r, n),
       vn = dot(b.v, n) + dot(cross(b.w, r), n) - (go ? dot(go, n) : 0),
-      l = Math.min(d, Math.max(0, -vn) * H * 1.02) / w,
-      sunk = Math.min(d, 0.0015 + Math.max(0, -vn) * H * 1.5) / w - l;
-    note(key, i, what, b, r, n, vn, w);
+      /* 이 짧은 동안 이미 되밀린 만큼은 다시 밀지 않는다. 처음 빠르기로 거듭 밀면 들어온 것보다 세게 튕겨 없던 힘이 생긴다 */ g0 = Math.max(0, -dot(slid(b, r), n) + (go ? dot(go, n) * H : 0)),
+      l = Math.min(d, g0 * 1.02) / w,
+      sunk = Math.min(d, 0.0015 + g0 * 1.5) / w - l;
+    /* 묶인 데서 서로 눌리는 것은 이음이 받는 힘이지 부딪힌 것이 아니다 */ if (what.s === undefined || !b.knot.includes(R[what.s].k)) note(key, i, what, b, r, n, vn, w);
     push(b, r, n, l);
     if (sunk > 0) ease(b, r, n, sunk);
     const s = slid(b, r);
@@ -151,23 +166,75 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
       push(b, r, t, -Math.min(tl / gain(b, r, t), mu * l));
     }
     b.land = 1;
+    hold(b, r, n);
+  };
+  // b 의 r 을 n 쪽으로 밀 때 정말 움직이는 쪽. 벌써 무엇이 받치고 있는 데는 그리로 밀리지 않고, 미는 힘이 받치는 데로 곧장 간다. 돌려주는 것 { m 옮겨 가는 쪽, t 도는 쪽, g 얼마나 가볍게 밀리나 }
+  const aim = (b, r, n) => {
+    const spinOf = (w) => rot(b.q, by(b.iI, back(b.q, w))),
+      by2 = (x, y) => b.im * dot(x.n, y.n) + dot(x.w, y.t),
+      full = (n, w) => ({ n, w, t: spinOf(w) }),
+      less = (x, y, k) => ({ n: x.n.map((v, i) => v - y.n[i] * k), w: x.w.map((v, i) => v - y.w[i] * k), t: x.t.map((v, i) => v - y.t[i] * k) }),
+      E = [];
+    let x = full(n, cross(r, n));
+    const L = b.held.map((h) => ({ ...h, c: by2(x, h) })).filter((h) => h.c < -1e-9);
+    if (L.length > 1) L.sort((p, q) => p.c - q.c);
+    for (const h of L) {
+      /* 이 사이에 간 만큼 */ const go = [b.p[0] - b.o[0], b.p[1] - b.o[1], b.p[2] - b.o[2]],
+        spin = spun(b.oq, b.q, 1),
+        off = (y) => dot(go, y.n) + dot(spin, y.w);
+      /* 앞의 것이 받쳐서 이제 안 눌리는 데와 벌써 떨어지고 있는 데는 받치지 않는다 */ if (by2(x, h) > -1e-9 || off(h) > 1e-6) continue;
+      let y = h;
+      for (const e of E) y = less(y, e, by2(y, e));
+      const s = by2(y, y);
+      if (s < 1e-6 * by2(h, h)) continue;
+      const k = 1 / sqrt(s),
+        e = { n: y.n.map((v) => v * k), w: y.w.map((v) => v * k), t: y.t.map((v) => v * k) };
+      E.push(e);
+      /* 받치는 데로 가던 것은 거기서 먼저 멎는다 */ shift(b, { m: e.n.map((v) => v * b.im), t: e.t }, -off(e));
+      x = less(x, e, by2(x, e));
+    }
+    return { m: x.n.map((v) => v * b.im), t: x.t, g: by2(x, x) };
+  };
+  const shift = (b, x, l) => {
+    for (let i = 0; i < 3; i++) b.p[i] += x.m[i] * l;
+    turn(b.q, x.t, l);
+  };
+  const lay = (b, x, l) => {
+    shift(b, x, l);
+    for (let i = 0; i < 3; i++) b.o[i] += x.m[i] * l;
+    turn(b.oq, x.t, l);
+  };
+  // b 의 r 을 무엇이 n 쪽으로 받치고 있다
+  const hold = (b, r, n) => {
+    if (b.held.length > 7 || b.held.some((h) => dot(h.n, n) > 0.99 && abs(h.r[0] - r[0]) + abs(h.r[1] - r[1]) + abs(h.r[2] - r[2]) < 0.01)) return;
+    const w = cross(r, n);
+    b.held.push({ r, n, w, t: rot(b.q, by(b.iI, back(b.q, w))) });
   };
   const touch = (a, ra, b, rb, n, d, ia, ib) => {
-    const wa = gain(a, ra, n),
+    const no = [-n[0], -n[1], -n[2]],
+      A = aim(a, ra, n),
+      Z = aim(b, rb, no),
+      wa = gain(a, ra, n),
       wb = gain(b, rb, n),
+      all = Math.max(A.g + Z.g, 0.01 * (wa + wb)),
       va = cross(a.w, ra),
       vb = cross(b.w, rb),
       vn = (a.v[0] + va[0] - b.v[0] - vb[0]) * n[0] + (a.v[1] + va[1] - b.v[1] - vb[1]) * n[1] + (a.v[2] + va[2] - b.v[2] - vb[2]) * n[2],
-      l = Math.min(d, Math.max(0, -vn) * H * 1.02) / (wa + wb),
-      sunk = Math.min(d, 0.0015 + Math.max(0, -vn) * H * 1.5) / (wa + wb) - l;
+      ga = slid(a, ra),
+      gb = slid(b, rb),
+      g0 = Math.max(0, -dot([ga[0] - gb[0], ga[1] - gb[1], ga[2] - gb[2]], n)),
+      l = Math.min(d, g0 * 1.02) / all,
+      sunk = Math.min(d, 0.0015 + g0 * 1.5) / all - l;
     if (vn < -0.12 && !(a.still > 9 && b.still > 9)) a.still = b.still = 0;
     note('b' + ia + ' ' + ib, ia, { b: ib }, a, ra, n, vn, wa + wb);
-    push(a, ra, n, l);
-    push(b, rb, n, -l);
+    shift(a, A, l);
+    shift(b, Z, l);
     if (sunk > 0) {
-      ease(a, ra, n, sunk);
-      ease(b, rb, n, -sunk);
+      lay(a, A, sunk);
+      lay(b, Z, sunk);
     }
+    /* 밀리지 않는 것에 닿은 데는 저도 받친다. 쌓인 것은 밑에서부터 차례로 받쳐진다 */ if (Z.g < 0.05 * wb) hold(a, ra, n);
+    if (A.g < 0.05 * wa) hold(b, rb, no);
     const sa = slid(a, ra),
       sb = slid(b, rb),
       t = [sa[0] - sb[0], sa[1] - sb[1], sa[2] - sb[2]],
@@ -208,43 +275,57 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
     }
     return { n: [0, 1, 2].map((j) => n[0] * o.u[j] + n[1] * o.v[j] + n[2] * o.w[j]), d };
   };
-  // 긴 것과 넓은 것은 공 사이가 성겨, 가는 기둥이 그 사이로 빠진다. 상대와 가장 가까운 데에 공을 하나 더 둔다. B 제 상자(가운데에서 잰), o 상대의 상자, c 몸의 가운데에서 잰 상대의 가운데(몸의 쪽으로 돌린), A 몸의 쪽으로 돌린 상대의 축
+  // 공은 귀와 끝에만 있어 그 사이로 가는 것이 빠져나간다. 상대와 가장 가까운 데에 공을 하나 더 둔다. 나란히 닿으면 닿은 데가 길므로 상대의 두 끝에서 저마다 찾는다. 덩이든 막대든 판이든 같다
+  // B 제 상자(가운데에서 잰, r 귀가 둥근 만큼), o 상대의 상자, c 몸의 가운데에서 잰 상대의 가운데(몸의 쪽으로 돌린), A 몸의 쪽으로 돌린 상대의 축. 돌려주는 것 [[x, y, z, 반지름], …]
   const nearest = (B, o, c, A) => {
-    const r = Math.min(...B.h),
+    const r = B.r,
       X = [B.u, B.v, B.w],
-      Y = A;
-    let p = c;
-    for (let n = 0; n < 5; n++) {
-      const d = [p[0] - B.c[0], p[1] - B.c[1], p[2] - B.c[2]],
-        q = [...B.c];
-      X.forEach((x, i) => {
-        const v = cl(dot(d, x), -(B.h[i] - r), B.h[i] - r);
-        for (let j = 0; j < 3; j++) q[j] += x[j] * v;
-      });
-      p = q;
-      if (n === 4) break;
-      const e = [q[0] - c[0], q[1] - c[1], q[2] - c[2]],
-        z = [...c];
-      Y.forEach((x, i) => {
-        const v = cl(dot(e, x), -o.h[i], o.h[i]);
-        for (let j = 0; j < 3; j++) z[j] += x[j] * v;
-      });
-      p = z;
+      long = o.h[0] >= o.h[1] && o.h[0] >= o.h[2] ? 0 : o.h[1] >= o.h[2] ? 1 : 2,
+      L = [];
+    for (const side of [1, -1]) {
+      let p = [0, 1, 2].map((j) => c[j] + A[long][j] * o.h[long] * side);
+      for (let n = 0; n < 5; n++) {
+        const d = [p[0] - B.c[0], p[1] - B.c[1], p[2] - B.c[2]],
+          q = [...B.c];
+        for (let i = 0; i < 3; i++) {
+          const h = Math.max(0, B.h[i] - r),
+            v = cl(dot(d, X[i]), -h, h);
+          for (let j = 0; j < 3; j++) q[j] += X[i][j] * v;
+        }
+        p = q;
+        if (n === 4) break;
+        const e = [q[0] - c[0], q[1] - c[1], q[2] - c[2]],
+          z = [...c];
+        for (let i = 0; i < 3; i++) {
+          const v = cl(dot(e, A[i]), -o.h[i], o.h[i]);
+          for (let j = 0; j < 3; j++) z[j] += A[i][j] * v;
+        }
+        p = z;
+      }
+      if (!L.length || abs(L[0][0] - p[0]) + abs(L[0][1] - p[1]) + abs(L[0][2] - p[2]) > 0.005) L.push([p[0], p[1], p[2], r]);
     }
-    return [p[0], p[1], p[2], r];
+    return L;
   };
-  const thinly = (B) => Math.max(...B.h) > 3 * Math.min(...B.h);
+  // 상자 o 와 그 가운데에서 d 만큼 떨어진 점의 거리의 제곱
+  const apart = (o, d) => {
+    const a = Math.max(0, abs(dot(d, o.u)) - o.h[0]),
+      b = Math.max(0, abs(dot(d, o.v)) - o.h[1]),
+      c = Math.max(0, abs(dot(d, o.w)) - o.h[2]);
+    return a * a + b * b + c * c;
+  };
   // 땅과 멈춰 있는 것에 닿은 데를 모두 찾아 함께 민다. 하나씩 차례로 밀면 먼저 민 귀가 몸을 돌려, 반듯이 떨어진 것도 쓰러진다
   const PASS = 3;
   const floor = (b, i) => {
-    /* 이 사이에 가장 가까운 데의 공들 [공, 몇째, 상자] */ const more = [];
+    /* 이 사이에 가장 가까운 데의 공들 [공, 몇째, 상자] */ const more = [],
+      by = [];
     for (const j of b.by)
       for (const o of R[j].box) {
         const go = R[j].go,
           c = back(b.q, [0, 1, 2].map((k) => o.c[k] + (go ? go[k] * time : 0) - b.p[k]));
-        if (dot(c, c) > (b.R + o.r) * (b.R + o.r)) continue;
+        if (dot(c, c) > (b.R + o.r) * (b.R + o.r) || apart(o, [0, 1, 2].map((k) => b.p[k] - o.c[k] - (go ? go[k] * time : 0))) > (b.R + 0.03) * (b.R + 0.03)) continue;
+        by.push([j, o]);
         const A = [o.u, o.v, o.w].map((x) => back(b.q, x));
-        for (const B of b.B) if (thinly(B)) more.push([nearest(B, o, c, A), j, o]);
+        for (const B of b.B) for (const s of nearest(B, o, c, A)) more.push([s, j, o]);
       }
     for (let n = 0; n < PASS; n++) {
       const L = [];
@@ -269,8 +350,7 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
           const d = (g - (py - s[3])) * N[1];
           /* 땅속에 박혀 있던 데는 흙을 가르며 나온다 */ if (d > 0 && !(b.sunk && d > s[3] * 2)) put(N, Math.min(d, 0.05), sqrt(mud * b.mu), 'g' + i, { g: 1 });
         }
-        for (const j of b.by)
-          for (const o of R[j].box) {
+        for (const [j, o] of by) {
             const go = R[j].go,
               cx = x - o.c[0] - (go ? go[0] * time : 0),
               cy = py - o.c[1] - (go ? go[1] * time : 0),
@@ -322,53 +402,141 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
     for (const [p, q, ip, iq] of [
       [a, b, ia, ib],
       [b, a, ib, ia],
-    ])
-      {
-        const c = back(p.q, [q.p[0] - p.p[0], q.p[1] - p.p[1], q.p[2] - p.p[2]]),
-          more = [];
-        for (const B of p.B)
-          if (thinly(B))
-            for (const o of q.B) {
-              const f = back(p.q, rot(q.q, o.c));
-              more.push(nearest(B, o, [c[0] + f[0], c[1] + f[1], c[2] + f[2]], [o.u, o.v, o.w].map((x) => back(p.q, rot(q.q, x)))));
-            }
-        for (const s of more.length ? [...p.S, ...more] : p.S) {
+    ]) {
+      /* p 의 쪽에서 본 q 의 상자들 */ const c = back(p.q, [q.p[0] - p.p[0], q.p[1] - p.p[1], q.p[2] - p.p[2]]),
+        L = [...p.S],
+        by = [];
+      for (const o of q.B) {
+        const f = back(p.q, rot(q.q, o.c)),
+          A = [o.u, o.v, o.w].map((x) => back(p.q, rot(q.q, x))),
+          g = [c[0] + f[0], c[1] + f[1], c[2] + f[2]];
+        if (apart({ u: A[0], v: A[1], w: A[2], h: o.h }, g) > (p.R + 0.03) * (p.R + 0.03)) continue;
+        by.push(o);
+        for (const B of p.B) L.push(...nearest(B, o, g, A));
+      }
+      if (by.length) for (const s of L) {
         const r = rot(p.q, s),
           d = [p.p[0] + r[0] - q.p[0], p.p[1] + r[1] - q.p[1], p.p[2] + r[2] - q.p[2]];
         if (dot(d, d) > (q.R + s[3]) * (q.R + s[3])) continue;
         const v = back(q.q, d);
-        for (const o of q.B) {
+        for (const o of by) {
           const h = meet(o, v[0] - o.c[0], v[1] - o.c[1], v[2] - o.c[2], s[3]);
           if (!h) continue;
           const n = rot(q.q, h.n),
             rp = [r[0] - n[0] * s[3], r[1] - n[1] * s[3], r[2] - n[2] * s[3]];
           touch(p, rp, q, [p.p[0] + rp[0] - q.p[0], p.p[1] + rp[1] - q.p[1], p.p[2] + rp[2] - q.p[2]], n, Math.min(h.d, 0.02), ip, iq);
         }
-        }
       }
+    }
   };
-  // 이은 데는 벌어지지 않는다
+  // 물은 잠긴 만큼 띄우고, 물보다 빠르거나 느린 만큼 붙든다. 긴 것은 토막마다 따로 받아 물낯에 눕는다
+  const swim = (b) => {
+    for (const { r, h, X, m3 } of b.wet) {
+      const p = rot(b.q, r),
+        A = X.map((x) => rot(b.q, x)),
+        e = abs(A[0][1]) * h[0] + abs(A[1][1]) * h[1] + abs(A[2][1]) * h[2],
+        deep = cl((b.sea - (b.p[1] + p[1] - e)) / (2 * e), 0, 1);
+      if (!deep) continue;
+      const J = [0, 1000 * G * m3 * deep * H, 0],
+        t = cross(b.w, p),
+        u = [b.v[0] + t[0] - b.run[0], b.v[1] + t[1], b.v[2] + t[2] - b.run[1]],
+        s = sqrt(dot(u, u));
+      if (s > 1e-4) {
+        const n = [u[0] / s, u[1] / s, u[2] / s],
+          a = 4 * (abs(dot(n, A[0])) * h[1] * h[2] + abs(dot(n, A[1])) * h[0] * h[2] + abs(dot(n, A[2])) * h[0] * h[1]),
+          k = Math.min(DRAG * a * s * s * deep * H, (0.5 * s) / gain(b, p, n));
+        for (let i = 0; i < 3; i++) J[i] -= n[i] * k;
+      }
+      /* 물낯에서 까딱이는 것은 물결을 일으켜 곧 잦아든다. 저절로 멎는 데 드는 만큼의 넷에 하나. 잠정 */ if (deep < 1) J[1] -= u[1] * Math.min(500 * m3 * sqrt((G * deep) / (2 * e)) * H, 0.5 / gain(b, p, [0, 1, 0]));
+      const w = rot(b.q, by(b.iI, back(b.q, cross(p, J))));
+      for (let i = 0; i < 3; i++) {
+        b.v[i] += J[i] * b.im;
+        b.w[i] += w[i];
+      }
+      /* 물에 떠서 멎은 것도 멎은 것이다 */ b.land = Math.max(b.land, 0.05);
+    }
+  };
+  // 긴 쪽은 둘로 나눈다
+  const lumps = (b) =>
+    b.hull.flatMap((x) => {
+      const X = [x.u, x.v, x.w],
+        m = Math.min(...x.h),
+        n = x.h.map((h) => (h > 2 * m ? 2 : 1)),
+        h = x.h.map((v, i) => v / n[i]),
+        L = [];
+      for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) {
+        const at = [i, j, k].map((v, a) => (n[a] > 1 ? (2 * v - 1) * h[a] : 0));
+        L.push({ r: [0, 1, 2].map((a) => x.c[a] - b.c[a] + X[0][a] * at[0] + X[1][a] * at[1] + X[2][a] * at[2]), h, X, m3: x.m3 / (n[0] * n[1] * n[2]) });
+      }
+      return L;
+    });
+  // 이은 데는 벌어지지 않고, 너비가 있어 버티는 만큼은 비틀어도 돌지 않는다
   const tie = (t) => {
+    if (t.turn && t.b < 0 && fast(t)) return;
+    /* 다 맞았으면 그만한다 */ for (let i = t.turn && t.b >= 0 ? 6 : 1; i > 0 && hinge(t) > 1e-6; i--);
+  };
+  // 멈춰 있는 것에 이은 것은 돈 것과 벌어진 것을 한꺼번에 되돌린다. 거기 드는 비트는 힘을 이음이 버티지 못하면 0
+  const fast = (t) => {
+    const a = B[t.a],
+      r = rot(a.oq, t.pa),
+      d = [0, 1, 2].map((i) => t.pb[i] - a.p[i] - r[i]),
+      w = spun(a.oq, a.q, 1),
+      L = rot(a.q, by(a.I, back(a.q, w))),
+      M = cross(r, d),
+      T1 = [0, 1, 2].map((i) => (-L[i] - M[i] * a.m) / (H * H));
+    if (dot(T1, T1) > t.turn * t.turn) return 0;
+    /* 붙들려 멎은 것도 멎은 것이다 */ a.land = Math.max(a.land, 0.05);
+    a.q = [...a.oq];
+    for (let i = 0; i < 3; i++) a.p[i] += d[i];
+    a.o = [...a.p];
+    return 1;
+  };
+  const hinge = (t) => {
     const a = B[t.a],
       b = t.b >= 0 ? B[t.b] : null,
       ra = rot(a.q, t.pa),
-      rb = b ? rot(b.q, t.pb) : null,
-      e = b ? b.p : [0, 0, 0],
-      pb = b ? [e[0] + rb[0], e[1] + rb[1], e[2] + rb[2]] : t.pb,
-      d = [a.p[0] + ra[0] - pb[0], a.p[1] + ra[1] - pb[1], a.p[2] + ra[2] - pb[2]],
-      l = sqrt(dot(d, d));
-    if (l < 1e-7) return;
-    const n = [d[0] / l, d[1] / l, d[2] / l],
-      k = Math.min(l, 0.02) / (gain(a, ra, n) + (b ? gain(b, rb, n) : 0));
-    push(a, ra, n, -k);
-    if (b) push(b, rb, n, k);
+      rb = b ? rot(b.q, t.pb) : null;
+    /* 버티는 만큼을 넘으면 돌아간다 */ if (t.turn) {
+      const wa = spun(a.oq, a.q, 1),
+        wb = b ? spun(b.oq, b.q, 1) : [0, 0, 0],
+        w = [wa[0] - wb[0], wa[1] - wb[1], wa[2] - wb[2]],
+        s = sqrt(dot(w, w));
+      if (s > 1e-9) {
+        const n = [w[0] / s, w[1] / s, w[2] / s],
+          bend = (o) => rot(o.q, by(o.iI, back(o.q, n))),
+          A = bend(a),
+          B1 = b ? bend(b) : [0, 0, 0],
+          k = Math.min(s / (dot(A, n) + dot(B1, n)), t.turn * H * H);
+        turn(a.q, A, -k);
+        if (b) turn(b.q, B1, k);
+      }
+    }
+    /* 이 사이에 벌어진 만큼은 이음이 당겨 막은 것이라 빠르기가 되고, 전부터 벌어져 있던 만큼은 자리만 맞춘다. 앞에서는 모두 빠르기가 되어, 닿은 데가 밀어 놓은 것을 이음이 당길 때마다 없던 힘이 생겼다 */ const pull = (d, most, move) => {
+      const l = sqrt(dot(d, d));
+      if (l < 1e-9) return 0;
+      const n = [d[0] / l, d[1] / l, d[2] / l],
+        k = Math.min(l, most) / (gain(a, ra, n) + (b ? gain(b, rb, n) : 0));
+      move(a, ra, n, -k);
+      if (b) move(b, rb, n, k);
+      return l;
+    };
+    /* 멎을 수 있는 것에 이은 것도 멎을 수 있다 */ const on = b ? Math.max(a.land, b.land) : 1;
+    if (on) for (const x of b ? [a, b] : [a]) x.land = Math.max(x.land, 0.05);
+    const sa = slid(a, ra),
+      sb = b ? slid(b, rb) : [0, 0, 0];
+    const one = pull([sa[0] - sb[0], sa[1] - sb[1], sa[2] - sb[2]], 1, push);
+    const qa = rot(a.q, t.pa),
+      qb = b ? rot(b.q, t.pb) : null,
+      pb = b ? [b.p[0] + qb[0], b.p[1] + qb[1], b.p[2] + qb[2]] : t.pb;
+    return Math.max(one, pull([a.p[0] + qa[0] - pb[0], a.p[1] + qa[1] - pb[1], a.p[2] + qa[2] - pb[2]], 0.02, ease));
   };
-  for (const b of B) {
+  for (const [i, b] of B.entries()) {
     b.o = [...b.p];
     b.oq = [...b.q];
-    /* 산 몸이나 부드러운 것과 처음부터 겹쳐 있으면 그것이 비켜 준다. 서로 떨어질 때까지 밀지 않는다 */ b.not = R.map((s) => !!(s.gives || b.gives) && b.S.some((x) => s.box.some((o) => {
+    b.knot = T.flatMap((t) => (t.a === i && t.b < 0 && t.to ? [t.to] : []));
+    /* 산 몸이나 부드러운 것과 처음부터 겹쳐 있으면 그것이 비켜 준다. 서로 떨어질 때까지 밀지 않는다 */ /* 끼워 맞춘 것도 처음부터 겹쳐 있다. 이음이 붙드는 것을 겉이 밀어내지 않는다 */ b.not = R.map((s) => (s.gives || b.gives || b.knot.includes(s.k)) && b.S.some((x) => s.box.some((o) => {
       const r = rot(b.q, x);
-      return (meet(o, b.p[0] + r[0] - o.c[0], b.p[1] + r[1] - o.c[1], b.p[2] + r[2] - o.c[2], x[3])?.d ?? 0) > DEEP / 2;
+      return (meet(o, b.p[0] + r[0] - o.c[0], b.p[1] + r[1] - o.c[1], b.p[2] + r[2] - o.c[2], x[3])?.d ?? 0) > (b.knot.includes(s.k) ? 0.002 : DEEP / 2);
     })));
   }
   const mixed = new Set();
@@ -385,7 +553,15 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
   let quiet = 0;
   while (time < sec - 1e-9) {
     /* 이 60분의 1초 동안 닿을 만한 것만 추린다 */ for (const b of B) {
+      b.was = [...b.p];
+      b.turned = [...b.q];
       const m = b.R + 0.05 + sqrt(dot(b.v, b.v)) / FR;
+      b.sea = b.hull && sea ? sea(b.p[0], b.p[2]) : null;
+      if (b.sea === null || b.p[1] - m > b.sea) b.sea = null;
+      else {
+        b.wet ??= lumps(b);
+        b.run = run ? run(b.p[0], b.p[2]) : [0, 0];
+      }
       b.by = [];
       R.forEach((s, j) => {
         if (b.not[j]) return;
@@ -424,6 +600,8 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
           }
         }
         b.land = 0;
+        b.held = [];
+        if (b.sea !== null) swim(b);
         for (let i = 0; i < 3; i++) b.p[i] += b.v[i] * H;
         turn(b.q, b.w, H);
       }
@@ -442,14 +620,7 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
         }
         const vy = b.v[1];
         for (let i = 0; i < 3; i++) b.v[i] = (b.p[i] - b.o[i]) / H;
-        const o = b.oq,
-          q = b.q,
-          x = q[0] * o[3] - q[3] * o[0] - q[1] * o[2] + q[2] * o[1],
-          yy = q[1] * o[3] - q[3] * o[1] - q[2] * o[0] + q[0] * o[2],
-          z = q[2] * o[3] - q[3] * o[2] - q[0] * o[1] + q[1] * o[0],
-          w = q[3] * o[3] + q[0] * o[0] + q[1] * o[1] + q[2] * o[2],
-          k = (w < 0 ? -2 : 2) / H;
-        b.w = [x * k, yy * k, z * k];
+        b.w = spun(b.oq, b.q, H);
         if (b.land) {
           const dv = b.v[1] - vy;
           if (vy < -0.35 && dv > 0 && b.e) b.v[1] += -vy * b.e * cl(dv / -vy, 0, 1) * 0.5;
@@ -464,8 +635,13 @@ export const flow = ({ B, S = [], y, mud = 0.7, T = [], sec = 1, least = 0.2 }) 
       time += H;
     }
     for (const b of B) {
-      const e = dot(b.v, b.v) + b.R * b.R * dot(b.w, b.w);
-      b.still = e < 0.0012 && b.land ? b.still + 1 : 0;
+      /* 정말 옮겨 간 만큼으로 잰다: 눌려서 떨기만 하고 제자리인 것은 멎은 것이다. 가는 막대가 제자리에서 도르르 도는 것도 거의 멎은 것이다 */ const u = [0, 1, 2].map((i) => (b.p[i] - b.was[i]) * FR),
+        w = back(b.q, spun(b.turned, b.q, 1 / FR)),
+        e = dot(u, u) + (3 * dot(w, by(b.I, w))) / b.m;
+      b.still = e < REST && b.land ? b.still + 1 : 0;
+      /* 깔린 것이 조금씩 밀려나는 것은 공으로 굴리는 셈의 어긋남이다. 느리게 넘어가는 것은 갈수록 빨라지지만, 이것은 빨라지지 않는다 */ if (e > 0.01 || !b.land) b.slow = 0;
+      else if (!b.slow) [b.slow, b.at0] = [1, e];
+      else if (++b.slow > 40 && e <= b.at0) b.still = Math.max(b.still, 13);
       if (b.still > 8)
         for (let i = 0; i < 3; i++) {
           b.v[i] *= 0.8;

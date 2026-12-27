@@ -3,10 +3,13 @@ import { meet, soon } from '../0-kernel/meet.js';
 import { girth, over } from '../0-kernel/body.js';
 import { armOf } from '../0-kernel/arm.js';
 import { tug } from '../0-kernel/tug.js';
+import { carried, handOf } from '../0-kernel/carried.js';
+import { moved, overlap, facing } from '../0-kernel/shape.js';
 // 몇 초 앞에서 알아차리나 · 몇 초를 못 나아가면 막힌 것을 느끼나. 잠정
 const AHEAD = 3,
   STUCK = 3,
   /* 무거운 것을 든 팔은 몸 가까이 있다. 앞뒤로 내줄 수 있는 것은 팔 길이의 이만큼 */ SLACK = 0.4,
+  /* 든 것이 이만큼(m) 겹쳐야 걸린 것이다 */ GRAZE = 0.015,
   /* 가려던 데서 이만큼(m) 다르게 가면 끌리는 것을 느낀다 */ DRAGGED = 0.15,
   /* 곁에서 못 나아가는 사람이 눈에 띄는 거리(m) */ CLOSE = 1.2,
   /* 어깨 너비에 견준 몸의 두께. 옆으로 튼 몸이 차지하는 만큼. 어른의 어깨 45cm에 가슴 두께 26cm. 잠정 */ THIN = 0.6;
@@ -37,13 +40,19 @@ export const make = ({ own, go, lift, floors }) => {
           y = T.at(k, t).p[1],
           f = floors(x, z, k).find((s) => !s.slight && s.y <= y + 0.12 && s.y > y - 0.12);
         if (!f?.k || B.of(f.k)) continue;
-        /* 가운데를 밟을 때 가장 휜다 */ const c = T.at(f.k, t).p,
+        /* 가운데를 밟을 때 가장 휘고, 두 끝을 밟을 때 그 끝의 받침이 가장 버겁다 */ const c = T.at(f.k, t).p,
           d = (x - c[0]) * (x - c[0]) + (z - c[2]) * (z - c[2]),
-          s = Math.max(now() + 1, Math.round(t));
-        if (t > now() && (!best.has(f.k) || d < best.get(f.k)[1])) best.set(f.k, [s, d, [x, f.y, z]]);
+          s = [Math.max(now() + 1, Math.round(t)), d, [x, f.y, z]];
+        if (t <= now()) continue;
+        const b = best.get(f.k);
+        if (!b) best.set(f.k, { in: s, mid: s, out: s });
+        else {
+          b.out = s;
+          if (d < b.mid[1]) b.mid = s;
+        }
       }
     }
-    for (const [i, [s, , p]] of best) L.push([s, i, p]);
+    for (const [i, b] of best) for (const [s, , p] of new Set([b.in, b.mid, b.out])) L.push([s, i, p]);
     if (L.length) UPON.set(k, L.sort((a, b) => a[0] - b[0] || a[1] - b[1]));
   };
   const wide = (k) => girth(B.of(k).tall, T.kg(k)),
@@ -74,6 +83,65 @@ export const make = ({ own, go, lift, floors }) => {
             } else L.push([b.k, h, arm + T.form(o.k).wide, 0]);
           }
     return L;
+  };
+  // 함께 든 긴 것이 벽이나 남의 몸에 걸리나. K 의 몸들이 A 에서 Z 로 갈 때 갈 수 있는 몫과 닿은 몸 { f, on }. 처음부터 겹친 것은 더 파고들 때만 막는다
+  const barred = (K, A, Z, ya, yz) => {
+    const t = now(),
+      seen = new Set();
+    let f = 1,
+      on = null;
+    for (const k of K)
+      for (const o of T.held(k)) {
+        if (o.at.hand.length < 2 || !o.at.g || seen.has(o.k) || !o.at.hand.every((h) => K.includes(h))) continue;
+        seen.add(o.k);
+        const form = T.form(o.k),
+          at = (i, s) => [A[i][0] + (Z[i][0] - A[i][0]) * s, ya[i] + (yz[i] - ya[i]) * s, A[i][1] + (Z[i][1] - A[i][1]) * s],
+          boxes = (s) => {
+            const w = carried(
+              o.at.g.map(([h, g]) => {
+                const i = K.indexOf(h),
+                  x = Z[i][0] - A[i][0],
+                  z = Z[i][1] - A[i][1];
+                return { ...handOf({ p: at(i, s), q: x * x + z * z > 1e-8 ? facing(x, z) : T.at(h, t).q }, T.form(h).hi[1]), g };
+              }),
+              o.at.q,
+            );
+            return form.boxes.map((b) => moved(b, w.p, w.q));
+          },
+          c = T.at(o.k, t).p,
+          L = T.near(c, form.reach + form.wide / 2 + 1.5, t).filter((x) => x.k !== o.k && !o.at.hand.includes(x.k) && !T.form(x.k).flows && (B.of(x.k) ? !over(T.pose(x.k)) || T.still(x.k) : T.still(x.k)));
+        const hits = (s) => {
+          const M = boxes(s);
+          return L.map((x) => {
+            const i = K.indexOf(x.k),
+              S = T.boxes(x.k, t).map((b) => (i < 0 ? b : { ...b, c: [b.c[0] + (at(i, s)[0] - A[i][0]), b.c[1], b.c[2] + (at(i, s)[2] - A[i][1])] }));
+            return Math.max(...M.flatMap((a) => S.map((b) => overlap(a, b))));
+          });
+        };
+        const was = hits(0),
+          stuck = (s) => {
+            const i = hits(s).findIndex((v, n) => v > Math.max(GRAZE, was[n] + 1e-3));
+            return i < 0 ? null : L[i].k;
+          };
+        let lo = 0;
+        for (let s = 0.2; s < 1.01 && lo < f; s += 0.2) {
+          let hit = stuck(Math.min(1, s));
+          if (hit === null) {
+            lo = Math.min(1, s);
+            continue;
+          }
+          let hi = Math.min(1, s);
+          for (let n = 0; n < 7; n++) {
+            const m = (lo + hi) / 2,
+              h = stuck(m);
+            if (h === null) lo = m;
+            else [hi, hit] = [m, h];
+          }
+          if (lo < f) [f, on] = [lo, hit];
+          break;
+        }
+      }
+    return { f, on };
   };
   const alive = () => B.all().filter((b) => b.alive && !T.of(b.k).at.back && !T.of(b.k).at.hand);
   // 길을 토막으로: [시작 초, 끝 초, 처음 점, 빠르기]
@@ -270,6 +338,7 @@ export const make = ({ own, go, lift, floors }) => {
           pulled = new Map() /* 누가 어느 쪽으로 끌리나 */,
           drag = new Map(),
           press = [],
+          shoved = [] /* 든 것에 밀리는 몸 */,
           r = K.map(slim),
           tied = pairs.filter(([a]) => K.includes(a)).map(([a, b, n, m]) => [Math.min(K.indexOf(a), K.indexOf(b)), Math.max(K.indexOf(a), K.indexOf(b)), n, m]).sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]),
           /* 다 와 갈수록 덜 끈다. 그래야 먼저 닿은 이가 아직 갈 이를 붙들지 않는다. 옛 doing.js */ might = (k, i) => {
@@ -319,11 +388,19 @@ export const make = ({ own, go, lift, floors }) => {
             pulled.set(i, [at[j][0] - at[i][0], at[j][1] - at[i][1]]).set(j, [at[i][0] - at[j][0], at[i][1] - at[j][1]]);
           }
           const held = new Set(tied.flatMap(([i, j]) => [i, j]));
+          /* 든 것이 벽이나 몸에 걸리면 함께 든 모두가 거기서 선다 */ if (held.size) {
+            const Z = M.map((o, i) => (f < 1 && held.has(i) ? [at[i][0] + (o.p[0] - at[i][0]) * f, at[i][1] + (o.p[1] - at[i][1]) * f] : o.p)),
+              b = barred(K, at, Z, y, M.map((o) => o.y));
+            if (b.f < 1) {
+              f *= b.f;
+              if (B.of(b.on)) shoved.push([b.on, [...held].reduce((s, i) => [s[0] + Z[i][0] - at[i][0], s[1] + Z[i][1] - at[i][1]], [0, 0])]);
+            }
+          }
           at = M.map((o, i) => (f < 1 && held.has(i) ? [at[i][0] + (o.p[0] - at[i][0]) * f, at[i][1] + (o.p[1] - at[i][1]) * f] : o.p));
           y = M.map((o, i) => (f < 1 && held.has(i) ? go.along(L[i].p, at[i], y[i]).y : o.y));
         }
         for (const [i, v] of drag) if (v[0] * v[0] + v[1] * v[1] > DRAGGED * DRAGGED) pulled.set(i, v);
-        return { K, at, y, pulled, press };
+        return { K, at, y, pulled, press, shoved };
       };
       /* 미끄러져서 무리 밖의 사람에게 닿으면 그 사람까지 넣어 다시 푼다 */ let done;
       for (let n = 0; ; n++) {
@@ -345,7 +422,13 @@ export const make = ({ own, go, lift, floors }) => {
         bind();
       }
       const pressed = new Set();
-      for (const { K, at, y, pulled, press } of done) {
+      for (const { K, at, y, pulled, press, shoved } of done) {
+        for (const [k, u] of shoved) {
+          const n = Math.sqrt(u[0] * u[0] + u[1] * u[1]) || 1,
+            r = (v) => Math.round(v * 100) / 100;
+          pressed.add(k);
+          sense(k, '밀림', JSON.stringify([Math.round((2 * u[0]) / n), Math.round((2 * u[1]) / n)]), { what: 'push', dir: [r(u[0] / n), r(u[1] / n)] });
+        }
         const S = K.map((k) => flat(k, t));
         for (const [i, j] of press) {
           const u = [S[j][0] - S[i][0], S[j][1] - S[i][1]],

@@ -6,19 +6,35 @@ const AFLOAT = 0.4,
   ILL = 66,
   HULL = 0.75;
 export const make = ({ things, bodies, ground }) => {
+  // 다 잠기면 밀어내는 물(m3). 산 몸은 숨을 쉬는 동안 제 무게보다 조금 더 밀어낸다
+  const hull = (k) => {
+    if (bodies.of(k)) return (things.load(k) * (draft(k) === null ? 0.97 : 1.03)) / 1000;
+    const f = things.form(k),
+      s = [0, 1, 2].map((i) => f.hi[i] - f.lo[i]);
+    return (f.holds ? s[0] * s[1] * s[2] * HULL : f.bulk / 1000) * things.of(k).n;
+  };
+  // 물을 밀어내는 덩이들. 제 자리에서 잰 상자마다 다 잠기면 밀어내는 물 m3. 속이 빈 그릇은 바닥과 벽이 따로가 아니라 겉이 한 덩이로 민다
+  const hulls = (k) => {
+    const f = things.form(k),
+      all = hull(k);
+    if (f.holds) return [{ c: [0, 1, 2].map((i) => (f.lo[i] + f.hi[i]) / 2), h: [0, 1, 2].map((i) => Math.max(0.001, (f.hi[i] - f.lo[i]) / 2)), u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1], m3: all }];
+    const size = (b) => b.h[0] * b.h[1] * b.h[2],
+      sum = f.boxes.reduce((s, b) => s + size(b), 0) || 1;
+    return f.boxes.map((b, i) => ({ c: b.c, h: b.h, u: b.u, v: b.v, w: b.w, round: !!f.parts[i]?.rod, m3: (all * size(b)) / sum }));
+  };
   // 물낯에서 얼마나 잠기나(m). 못 뜨면 null
   const draft = (k) => {
     const b = bodies.of(k);
     if (b) return b.alive && !b.asleep && b.g.tired < (b.told.deep === 'under' ? AGAIN : SPENT) && b.sick < ILL ? AFLOAT : null;
     const f = things.form(k);
     if (f.flows) return null;
-    const s = [0, 1, 2].map((i) => f.hi[i] - f.lo[i]),
-      m3 = (f.holds ? s[0] * s[1] * s[2] * HULL : f.bulk / 1000) * things.of(k).n,
-      dens = things.load(k) / Math.max(1e-6, m3);
-    return dens >= 1000 ? null : (s[1] * dens) / 1000;
+    const dens = things.load(k) / Math.max(1e-6, hull(k));
+    return dens >= 1000 ? null : ((f.hi[1] - f.lo[1]) * dens) / 1000;
   };
   return {
     draft,
+    hull,
+    hulls,
     // 이 점에서 물이 k 를 띄우면 떠 있을 자리의 높이. 물이 얕아 바닥에 닿거나 못 뜨면 null
     at: (k, p) => {
       const y = ground.level(p[0], p[2]);
