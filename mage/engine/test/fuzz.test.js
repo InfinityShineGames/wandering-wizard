@@ -27,7 +27,7 @@ const play = (S, saved) => {
     },
     F = Array.from({ length: 7 }, () => pick(['빵', '빵', '콩', '잔', '통', '함', '받침', '상', '널', '끈', '끈', '도끼', '막대', '저고리', '자루'])).map((kind) => ({ kind, n: kind === '콩' ? 20 : kind === '빵' ? pick([1, 2, 0.3]) : 1, at: { p: lone() } }));
   F.push({ kind: '통', at: { p: lone() } }, { kind: '물', n: 3, at: { in: F.length } }, { kind: '진흙', n: 1, at: { p: lone() } });
-  const people = [1, 2, 3, 4].map((k) => man(k, spot(), k === 4 ? { tall: 1.1, kg: 18, strong: 4, age: 6 } : {})),
+  const people = [1, 2, 3, 4].map((k) => man(k, lone(), k === 4 ? { tall: 1.1, kg: 18, strong: 4, age: 6 } : {})),
     done = [];
   let W;
   const point = () => {

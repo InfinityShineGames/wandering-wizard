@@ -13,6 +13,7 @@ import { make as submitter } from '../1-world/3-submit/submit.js';
 import { make as solid } from '../1-world/2-from/solid.js';
 import { make as restsOf } from '../1-world/2-from/rests.js';
 import { make as coversOf } from '../1-world/2-from/covers.js';
+import { make as underOf } from '../1-world/2-from/under.js';
 import { make as reach } from '../1-world/2-from/reach.js';
 import { between } from '../0-kernel/sight.js';
 import { bodyShape } from '../0-kernel/body.js';
@@ -89,6 +90,7 @@ export const wire = (land, { seed, strict }) => {
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, woven: (k) => !!truth.mats[known.kinds[T.of(k).kind].mat].soft }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
+    under = underOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
     // 이 몸이 그 자세가 되면 차지할 모양
     up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, T.dry(k), truth.mats[known.kinds[T.of(k).kind].mat].dens),
     // 그것에 함께 손을 대고 있는 다른 이의 수
@@ -106,6 +108,7 @@ export const wire = (land, { seed, strict }) => {
     // 여러 소유자에서 나오는 값
     from = {
       up,
+      under,
       tied,
       others,
       clear,

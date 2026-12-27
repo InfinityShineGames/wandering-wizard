@@ -31,7 +31,7 @@ export const hollow = (boxes, grain = TIGHT) => {
   const { lo, hi } = bounds(boxes),
     s = Math.max(LEAST, Math.max(hi[0] - lo[0], hi[2] - lo[2]) / FINE),
     g = Math.max(TIGHT, grain),
-    B = boxes.map((b) => fat(b, g / 2)),
+    B = boxes.map((b) => ({ ...fat(b, g / 2), k: b.k })),
     /* 둘레에 한 줄은 바깥이다 */ X = Math.ceil((hi[0] - lo[0] + g) / s) + 2,
     Z = Math.ceil((hi[2] - lo[2] + g) / s) + 2,
     x0 = (lo[0] + hi[0]) / 2 - ((X - 1) * s) / 2,
@@ -95,12 +95,12 @@ export const hollow = (boxes, grain = TIGHT) => {
   G.forEach((L, i) => {
     for (const n of L) {
       const d = Math.min(n.e, n.b) - n.a;
-      if (!(d > FLAT) || n.a === -Infinity || n.e === Infinity) continue;
+      if (!(d > FLAT) || n.a === -Infinity) continue;
       /* 부풀린 벽만큼 좁아진 속을 되돌린다 */ const walls = near(i).filter((k) => !G[k].some((o) => Math.min(n.b, o.b) - Math.max(n.a, o.a) > 1e-9 && o.a < n.e)).length;
       V += d * (s * s + (walls * s * g) / 2);
       BY.set(n.k, (BY.get(n.k) ?? 0) + 1);
       low = Math.min(low, n.a);
-      top = Math.max(top, n.e);
+      /* 온통 막힌 속은 천장까지 찬다 */ top = Math.max(top, Math.min(n.e, n.b));
       if (n.b !== Infinity) continue;
       const x = x0 + (i % X) * s,
         z = z0 + Math.floor(i / X) * s;

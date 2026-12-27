@@ -222,6 +222,7 @@ export const make = (read, submit, truth, known) => {
     const ops = x.pool ? [['ground.pour', x.pool.on, -n]] : [],
       put = (n, to) => ops.push(x.pool ? ['things.gain', { kind: x.pool.kind, n, s: {} }, to] : ['things.move', x.k, n, x.o.at, to]);
     if (m > 1e-9) put(m, { in: y.into.k });
+    /* 넘친 것은 따로 낸다. 담기는 것과 함께 물으면 다 담으려는 것이 된다 */ if (n - m > 1e-9 && m > 1e-9) submit(ops.splice(0), who);
     if (n - m > 1e-9) put(n - m, { p: rolls(x, [y.p[0], y.into ? y.into.at[1] : y.p[1], y.p[2]]) });
     submit(ops, who);
     return { ...g, ...(g.n === undefined ? {} : { n: Math.max(0, g.n - n) }) };

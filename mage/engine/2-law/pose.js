@@ -1,7 +1,7 @@
 // 자세. 앉고 눕고 선다. 몸도 자리를 차지하므로 남과 겹치면 물러난 데에 하고, 물러난 데에 받칠 것이 없으면 그 자세가 되지 않는다
 import { overlap, boxOf, moved, facing } from '../0-kernel/shape.js';
 import { SHIFT } from '../0-kernel/body.js';
-export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.seat', 'bodies.of', 'time.now', 'from.floors', 'from.up', 'from.clear', 'from.burden', 'from.lift'], submit: ['things.move', 'things.shape', 'bodies.feel'] };
+export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.seat', 'bodies.of', 'time.now', 'from.floors', 'from.up', 'from.clear', 'from.burden', 'from.lift', 'from.under'], submit: ['things.move', 'things.shape', 'bodies.feel'] };
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   // 어디에 어떻게 할 셈인가
@@ -32,12 +32,17 @@ export const make = (read, submit) => {
       }
       const p = got[0].p,
         here = m.from,
-        s = from.floors(p[0], p[2], who).find((y) => y.y <= p[1] + 0.2 && y.y <= here[1] + 0.8 && !y.slight && !bodies.of(y.k));
+        s = from.floors(p[0], p[2], who).find((y) => y.y <= p[1] + 0.2 && y.y <= here[1] + 0.8 && !y.slight && !bodies.of(y.k)),
+        /* 앉거나 누우면 몸의 밑이 다 얹혀야 한다. 단단한 것 속으로는 못 들어간다: 이미 끼여 있던 만큼까지는 된다 */ rests = g.pose === 'lie' || g.pose === 'sit',
+        low = s && from.under.at(who, m.shape[0], [p[0], rests ? Math.min(p[1], here[1] + 0.6) : s.y, p[2]], m.q, !rests),
+        was = low?.laps > from.under.SQUEEZE ? (from.under.of(who)?.laps ?? 0) : 0;
+      if (low && ((rests && !low.holds) || low.laps > Math.max(from.under.SQUEEZE, was + 0.01))) return false;
       /* 가슴 높이로 곧게 트여 있어야 한다: 벽 너머에 앉을 수 없다 */ if (!s || s.y < p[1] - 0.3 || !from.clear([here[0], Math.max(here[1], s.y) + 0.9, here[2]], [p[0], Math.max(here[1], s.y) + 0.9, p[2]])) return false;
-      const at = [p[0], s.y, p[2]],
+      const up = !!low && low.y > s.y + 0.01,
+        at = [p[0], up ? low.y : s.y, p[2]],
         L = m.shape.map((r) => moved(boxOf(r), at, m.q));
       /* 먼저 있던 몸은 물러나지 않는다 */ for (const b of things.near(at, 1, t)) if (b.k !== who && bodies.of(b.k) && !b.at.way) for (const c of things.boxes(b.k, t)) if (L.some((a) => overlap(a, c) > 0.05)) return false;
-      submit([['things.move', who, 1, o.at, things.seat(s.k, at, m.q, t)], ['things.shape', who, m.shape]], who);
+      submit([['things.move', who, 1, o.at, things.seat(up ? low.by : s.k, at, m.q, t)], ['things.shape', who, m.shape]], who);
     },
   };
 };
