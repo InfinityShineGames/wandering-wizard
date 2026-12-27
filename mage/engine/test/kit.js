@@ -26,7 +26,7 @@ export const land = (first = [], ground = {}, more = {}) => {
     truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀' }, mats: { ...mats, ...more.mats }, kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] } },
   };
 };
-export const man = (key, p, x = {}) => ({ key, face: key, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, body: { hunger: 40, thirst: 40, tired: 20, gut: 0 }, at: { p, dir: x.dir ?? [0, 1], ...(x.at ?? {}) }, ...x });
+export const man = (key, p, x = {}) => ({ key, face: key, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, body: { hunger: 40, thirst: 40, tired: 20, sleepy: 8, gut: 0 }, at: { p, dir: x.dir ?? [0, 1], ...(x.at ?? {}) }, ...x });
 // plans { 열쇠: [차례, …] }. 앞 차례가 끝나면 다음 차례를 낸다. log 에 받은 것이 쌓인다
 export const world = (people, first, plans, { ground, more, think, saved, look = 0 } = {}) => {
   const log = {},

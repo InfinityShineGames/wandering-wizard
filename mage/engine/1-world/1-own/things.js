@@ -4,7 +4,7 @@ import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, NOTURN } from 
 const CELL = 2,
   DONE = new WeakSet() /* 이미 속까지 얼린 것. 세계의 값이 아니다 */,
   freeze = (o) => {
-    /* 겉이 얼어 있어도 속을 본다 */ if (o && typeof o === 'object' && !DONE.has(o)) {
+    /* 겉이 얼어 있어도 속을 본다. 수를 한 줄로 편 것은 얼릴 수 없다 */ if (o && typeof o === 'object' && !ArrayBuffer.isView(o) && !DONE.has(o)) {
       DONE.add(o);
       for (const k in o) freeze(o[k]);
       Object.freeze(o);

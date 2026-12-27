@@ -8,7 +8,7 @@ const freeze = (o) => {
     return o;
   },
   cl = (x) => (x < 0 ? 0 : x > 100 ? 100 : x);
-const NEEDS = ['hunger', 'thirst', 'tired', 'cold', 'full', 'dirt'];
+const NEEDS = ['hunger', 'thirst', 'tired', 'sleepy', 'cold', 'full', 'dirt'];
 export const make = () => {
   const M = new Map();
   const put = (o) => M.set(o.k, freeze(o)),

@@ -10,7 +10,7 @@ export const make = (known) => {
     M = memory(C),
     W = ways(C, M),
     T = think(C, M, W);
-  const band = (g) => ['hunger', 'thirst', 'tired', 'cold'].map((n) => Math.floor(g[n] / BAND));
+  const band = (g) => ['hunger', 'thirst', 'tired', 'sleepy', 'cold'].map((n) => Math.floor(g[n] / BAND));
   return {
     // 처음 기억을 담은 마음. 무엇을 아는지는 부르는 쪽(3-run/first)이 정한다
     born: ({ more: extra, ...o }) => {

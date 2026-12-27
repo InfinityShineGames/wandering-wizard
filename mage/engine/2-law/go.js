@@ -1,10 +1,11 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
-import { cellOf, stepOn } from '../0-kernel/path.js';
+import { cellOf, stepOn, line } from '../0-kernel/path.js';
 export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up'], submit: ['things.move', 'things.shape'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
-const RUN = 4.5;
+const RUN = 4.5,
+  /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002;
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   const speed = (who, pace) => {
@@ -12,48 +13,41 @@ export const make = (read, submit) => {
       /* 쉰부터 해마다 1%씩 느려진다. 잠정 */ legs = Math.min(1, b.tall / 1.6) * Math.max(0.6, 1 - 0.01 * Math.max(0, b.age - 50)),
       hurt = 1 - Math.min(0.7, (b.wounds.leg ?? 0) / 100) - Math.min(0.4, b.sick / 200),
       load = things.load(who) - things.kg(who);
-    return Math.max(0.15, RUN * legs * hurt * pace * Math.max(0.3, 1 - load / (60 * b.strong)) * (1 - 0.006 * Math.max(0, b.g.tired - 50)) * (things.pose(who) === 'crawl' ? 0.25 : 1));
+    return Math.max(0.15, RUN * legs * hurt * pace * Math.max(0.3, 1 - load / (60 * b.strong)) * (1 - 0.006 * Math.max(0, Math.max(b.g.tired, b.g.sleepy) - 50)) * (things.pose(who) === 'crawl' ? 0.25 : 1));
   };
   // 지날 점들 [x, y, z]을 발밑으로 따라가 본다. 디딜 면이 없거나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
   const trace = (p, P) => {
     const m = from.walls(),
       W = [p];
-    let c0 = cellOf(m, p[0], p[2]),
-      a = p,
+    const c0 = cellOf(m, p[0], p[2]);
+    let a = p,
       y = stepOn(m, c0, p[1]) ?? p[1],
       last = p[1],
       /* 막힌 데 안에 있으면 나가는 쪽으로 걷는 것은 막지 않는다 */ free = stepOn(m, c0, y) !== null;
     for (const b of P) {
       const x = b[0] - a[0],
         z = b[2] - a[2],
-        n = Math.max(1, Math.ceil(Math.sqrt(x * x + z * z) / (m.C * 0.45)));
-      let ok = [a[0], y, a[2]];
-      for (let i = 1; i <= n; i++) {
-        const q = [a[0] + (x * i) / n, a[2] + (z * i) / n],
-          c = cellOf(m, q[0], q[1]);
-        if (c < 0) {
-          W.push(ok);
-          return { W, stopped: 1 };
-        }
-        if (c !== c0) {
-          const h = stepOn(m, c, y);
+        n = Math.sqrt(x * x + z * z) || 1;
+      const at = (s) => [a[0] + x * s, y, a[2] + z * s],
+        go = line(m, a, b, (c, s) => {
+          const h = c < 0 ? null : stepOn(m, c, y);
           if (h !== null) free = true;
-          else if (free) {
-            W.push(ok);
-            return { W, stopped: 1 };
+          else if (c < 0 || free) {
+            /* 그 칸에 들어가기 바로 앞에서 선다 */ W.push(at(Math.max(0, s - EDGE / n)));
+            return false;
           }
-          /* 높이는 늘 그 칸의 것이다. 조금씩 어긋난 것이 쌓이면 길 찾기와 다른 데를 딛는다. 점은 눈에 띄게 달라질 때만 찍는다 */ if (h !== null) {
+          /* 높이는 늘 그 칸의 것이다. 점은 눈에 띄게 달라질 때만 찍고, 턱에서는 넘기 앞과 뒤에 찍는다 */ if (h !== null) {
             if (Math.abs(h - last) > 0.04) {
-              W.push(ok);
+              W.push(at(s));
+              y = h;
+              W.push(at(Math.min(1, s + EDGE / n)));
               last = h;
             }
             y = h;
           }
-          c0 = c;
-        }
-        ok = [q[0], y, q[1]];
-      }
-      W.push(ok);
+        });
+      if (!go) return { W, stopped: 1 };
+      W.push([b[0], y, b[2]]);
       a = b;
     }
     return { W: W.filter((q, i) => !i || q.some((v, j) => v !== W[i - 1][j])) };

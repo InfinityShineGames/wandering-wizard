@@ -25,25 +25,23 @@ export const index = (L) => {
   return G;
 };
 // 선분이 이 상자를 지나나. 지나면 처음 닿는 몫(0 ~ 1), 아니면 2. 많이 불리므로 풀어 쓴다
-const hit = (b, a, d) => {
-  const c = b.c,
-    e = b.e,
-    x = a[0] - c[0],
-    y = a[1] - c[1],
-    z = a[2] - c[2],
-    dx = d[0],
-    dy = d[1],
-    dz = d[2];
-  /* 겉을 싸는 상자도 안 스치면 볼 것 없다 */ if (x > e[0] ? x + dx > e[0] : x < -e[0] && x + dx < -e[0]) return 2;
-  if (z > e[2] ? z + dz > e[2] : z < -e[2] && z + dz < -e[2]) return 2;
-  if (y > e[1] ? y + dy > e[1] : y < -e[1] && y + dy < -e[1]) return 2;
+const hit = (f, ox, oy, oz, dx, dy, dz) => {
+  const x = ox - f[0],
+    y = oy - f[1],
+    z = oz - f[2],
+    ex = f[3],
+    ey = f[4],
+    ez = f[5];
+  /* 겉을 싸는 상자도 안 스치면 볼 것 없다 */ if (x > ex ? x + dx > ex : x < -ex && x + dx < -ex) return 2;
+  if (z > ez ? z + dz > ez : z < -ez && z + dz < -ez) return 2;
+  if (y > ey ? y + dy > ey : y < -ey && y + dy < -ey) return 2;
   let t0 = 0,
     t1 = 1;
   for (let i = 0; i < 3; i++) {
-    const ax = i === 0 ? b.u : i === 1 ? b.v : b.w,
-      h = b.h[i],
-      p = x * ax[0] + y * ax[1] + z * ax[2],
-      r = dx * ax[0] + dy * ax[1] + dz * ax[2];
+    const k = 6 + i * 3,
+      h = f[15 + i],
+      p = x * f[k] + y * f[k + 1] + z * f[k + 2],
+      r = dx * f[k] + dy * f[k + 1] + dz * f[k + 2];
     if (r < 1e-9 && r > -1e-9) {
       if (p > h || p < -h) return 2;
       continue;
@@ -63,17 +61,22 @@ const hit = (b, a, d) => {
 };
 // 눈에서 to 까지 가로막는 첫 번째 것. 없으면 null. skip(b): 없는 것으로 치나 · till 여기까지의 것만(몫) · any 아무 하나만 찾으면 된다
 export function between(G, a, to, skip, till = 0.999, any = 0) {
-  const d = [to[0] - a[0], to[1] - a[1], to[2] - a[2]];
-  let i = Math.floor(a[0] / CELL),
-    j = Math.floor(a[2] / CELL);
+  const x = a[0],
+    y = a[1],
+    z = a[2],
+    dx = to[0] - x,
+    dy = to[1] - y,
+    dz = to[2] - z;
+  let i = Math.floor(x / CELL),
+    j = Math.floor(z / CELL);
   const i1 = Math.floor(to[0] / CELL),
     j1 = Math.floor(to[2] / CELL),
-    si = d[0] > 0 ? 1 : -1,
-    sj = d[2] > 0 ? 1 : -1,
-    di = d[0] ? Math.abs(CELL / d[0]) : 1e9,
-    dj = d[2] ? Math.abs(CELL / d[2]) : 1e9;
-  let ti = d[0] ? ((i + (si > 0 ? 1 : 0)) * CELL - a[0]) / d[0] : 1e9,
-    tj = d[2] ? ((j + (sj > 0 ? 1 : 0)) * CELL - a[2]) / d[2] : 1e9,
+    si = dx > 0 ? 1 : -1,
+    sj = dz > 0 ? 1 : -1,
+    di = dx ? Math.abs(CELL / dx) : 1e9,
+    dj = dz ? Math.abs(CELL / dz) : 1e9;
+  let ti = dx ? ((i + (si > 0 ? 1 : 0)) * CELL - x) / dx : 1e9,
+    tj = dz ? ((j + (sj > 0 ? 1 : 0)) * CELL - z) / dz : 1e9,
     best = null,
     bt = till;
   for (let n = 0; n < 200; n++) {
@@ -81,7 +84,7 @@ export function between(G, a, to, skip, till = 0.999, any = 0) {
     if (L)
       for (let q = 0; q < L.length; q++) {
         const b = L[q],
-          t = hit(b, a, d);
+          t = hit(b.f, x, y, z, dx, dy, dz);
         if (t < bt && t > 1e-6 && (!skip || !skip(b))) {
           if (any) return b;
           bt = t;
@@ -101,11 +104,10 @@ export function between(G, a, to, skip, till = 0.999, any = 0) {
 }
 // 눈에서 그 점까지 트였나. L 은 보려는 그것의 상자들: 그것의 겉에 닿기 앞의 것만 가린다
 export const clear = (G, a, p, L, skip) => {
-  const d = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
   let till = 0.999;
   if (L)
     for (const b of L) {
-      const t = hit(b, a, d);
+      const t = hit(b.f, a[0], a[1], a[2], p[0] - a[0], p[1] - a[1], p[2] - a[2]);
       if (t > 1e-6 && t < till) till = t;
     }
   return !between(G, a, p, skip, till, 1);

@@ -50,9 +50,9 @@ export const make = (C, M, W, X) => {
     if (g.thirst > 24 && !has('목마름')) seek('목마름', press(g.thirst));
     if (g.hunger > 41 && !has('허기')) seek('허기', press(g.hunger) * 0.8);
     // 눕기
-    const nightly = dark > 0.6 ? cl((g.tired - 24) * 0.55, 0, 24) : 0;
-    if (late || g.tired > 78 || nightly) {
-      const v = press(g.tired) * (late ? 1 : 0.3) + nightly * Math.min(1, g.tired / 30);
+    const nightly = dark > 0.6 ? cl((g.sleepy - 26) * 0.55, 0, 24) : 0;
+    if (late || g.sleepy > 78 || g.tired > 78 || nightly) {
+      const v = press(g.sleepy) * (late ? 1 : 0.3) + press(g.tired) * 0.3 + nightly;
       for (const o of C.first) {
         if (!o.p || m.on[o.i] !== 1 || !C.can(o.kind, 'lie')) continue;
         const mine = o.i === m.bed;
@@ -60,7 +60,7 @@ export const make = (C, M, W, X) => {
         if (taken || sour(m, 'pose', o.p)) continue;
         add('졸림', v + (mine ? 6 : -4) - cost(m, far(o.p), dark) * 0.6, () => lie(m, o), { i: o.i }, o.p);
       }
-      add('졸림', v - 14 + (g.tired > 86 ? (g.tired - 86) * 6 : 0), () => here(m), { here: 1 });
+      add('졸림', v - 14 + Math.max(0, Math.max(g.sleepy, g.tired) - 86) * 6, () => here(m), { here: 1 });
     }
     // 앉아 쉬기
     if (g.tired > 24 && !late)

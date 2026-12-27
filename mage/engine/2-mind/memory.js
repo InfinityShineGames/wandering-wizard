@@ -2,6 +2,7 @@
 // 마음 m 은 글로 적을 수 있는 값뿐이다
 import { clear as open, catches, points, index, hides } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
+import { line, midOf } from '../0-kernel/path.js';
 // 같은 것으로 보는 거리(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
   SOUR = 7200;
@@ -33,9 +34,12 @@ export const make = (C) => {
             n = Math.sqrt(x * x + z * z);
           if (n > 0.3) {
             const q = g.path.find((p) => (p[0] - d.at[0]) * (p[0] - d.at[0]) + (p[2] - d.at[2]) * (p[2] - d.at[2]) > 0.04) ?? e,
-              u = [q[0] - d.at[0], q[2] - d.at[2]],
-              l = Math.sqrt(u[0] * u[0] + u[1] * u[1]) || 1;
-            m.fails.push({ do: 'go', p: [d.at[0] + (u[0] / l) * 0.35, d.at[1], d.at[2] + (u[1] / l) * 0.35], t: v.t });
+              w = [];
+            /* 그 쪽으로 처음 들어가려던 칸 */ line(C.grid.map, d.at, q, (c) => (w.push(c), false));
+            if (w[0] >= 0) {
+              const [a, b] = midOf(C.grid.map, w[0]);
+              m.fails.push({ do: 'go', p: [a, d.at[1], b], t: v.t });
+            }
           }
         }
         /* 손을 뻗었는데 빈손이다: 거기 그것이 없더라 */ if (g.how === 'grip' && !d.got.length && !d.cut) {

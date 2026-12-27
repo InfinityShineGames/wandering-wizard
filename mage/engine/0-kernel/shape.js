@@ -28,7 +28,11 @@ const unit = (v) => {
   return [v[0] / n, v[1] / n, v[2] / n];
 };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const box = (c, h, u, v, w) => ({ c, h, u, v, w, e: [0, 1, 2].map((i) => abs(u[i]) * h[0] + abs(v[i]) * h[1] + abs(w[i]) * h[2]) });
+// f 는 같은 수를 한 줄로 편 것: 가운데 · 세계 축으로 잰 반 크기 · 세 축 · 반 크기. 눈길처럼 아주 많이 묻는 데가 쓴다
+const box = (c, h, u, v, w) => {
+  const e = [0, 1, 2].map((i) => abs(u[i]) * h[0] + abs(v[i]) * h[1] + abs(w[i]) * h[2]);
+  return { c, h, u, v, w, e, f: Float64Array.of(c[0], c[1], c[2], e[0], e[1], e[2], u[0], u[1], u[2], v[0], v[1], v[2], w[0], w[1], w[2], h[0], h[1], h[2]) };
+};
 // 조각 하나를 상자로. 막대는 굵기만 한 네모로 본다
 export const boxOf = (o) => {
   if (o.rod) {

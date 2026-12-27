@@ -58,22 +58,57 @@ const level = (m, c, y) => {
   for (const h of floorsOf(m, c)) if (b === null || Math.abs(h - y) < Math.abs(b - y)) b = h;
   return b;
 };
-// 두 점 사이가 곧게 트였나. 트였으면 닿았을 때의 높이, 아니면 null
+// 이 금이 들어가는 칸을 차례로 하나도 빠짐없이 들른다. visit(칸, 금의 몇째 몫에서 들어가나) 가 false 를 돌려주면 거기서 그친다. 땅 밖이면 칸은 -1
+// 걷는 법칙과 길을 찾는 마음이 이것 하나를 함께 쓴다. 띄엄띄엄 짚으면 모서리를 스치는 칸을 한쪽만 놓쳐서, 갈 수 있다고 믿은 길이 첫 걸음에 막힌다
+export function line(m, a, b, visit) {
+  const { N, C } = m,
+    o = (N * C) / 2,
+    x = (a[0] + o) / C,
+    z = (a[2] + o) / C,
+    dx = (b[0] - a[0]) / C,
+    dz = (b[2] - a[2]) / C,
+    si = dx > 0 ? 1 : -1,
+    sj = dz > 0 ? 1 : -1,
+    di = dx ? Math.abs(1 / dx) : Infinity,
+    dj = dz ? Math.abs(1 / dz) : Infinity,
+    /* 꼭짓점을 이만큼 가까이 지나면 비스듬히 곧장 넘어간 것이다 */ near = 1e-6 * Math.min(di, dj);
+  let i = Math.floor(x),
+    j = Math.floor(z),
+    ti = dx ? (si > 0 ? i + 1 - x : x - i) * di : Infinity,
+    tj = dz ? (sj > 0 ? j + 1 - z : z - j) * dj : Infinity;
+  while (Math.min(ti, tj) < 1) {
+    const s = Math.min(ti, tj),
+      both = Math.abs(ti - tj) <= near;
+    if (both || ti < tj) {
+      i += si;
+      ti += di;
+    }
+    if (both || tj <= s) {
+      j += sj;
+      tj += dj;
+    }
+    if (visit(i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i, s) === false) return false;
+  }
+  return true;
+}
+// 두 점 사이가 곧게 트였나. 트였으면 닿았을 때의 높이, 아니면 null. 제 자리를 어림으로 아는 만큼(1cm) 양옆으로도 트여야 한다
+const SURE = 0.01;
 export function straight(m, a, b) {
   const dx = b[0] - a[0],
     dz = b[2] - a[2],
-    n = Math.ceil(Math.sqrt(dx * dx + dz * dz) / (m.C * 0.45));
-  let was = -1,
-    y = a[1];
-  for (let i = 0; i <= n; i++) {
-    const c = cellOf(m, a[0] + (dx * i) / (n || 1), a[2] + (dz * i) / (n || 1));
-    if (c === was) continue;
-    const h = c < 0 ? null : was < 0 ? level(m, c, y) : stepOn(m, c, y);
-    if (h === null) return null;
-    y = h;
-    was = c;
+    n = Math.sqrt(dx * dx + dz * dz),
+    u = n < 1e-9 ? [0, 0] : [(-dz / n) * SURE, (dx / n) * SURE];
+  let end = null;
+  for (const k of n < 1e-9 ? [0] : [1, -1]) {
+    const p = [a[0] + u[0] * k, 0, a[2] + u[1] * k],
+      c = cellOf(m, p[0], p[2]);
+    let y = c < 0 ? null : level(m, c, a[1]);
+    if (y === null) return null;
+    if (!line(m, p, [b[0] + u[0] * k, 0, b[2] + u[1] * k], (q) => (y = q < 0 ? null : stepOn(m, q, y)) !== null)) return null;
+    if (end !== null && Math.abs(end - y) > STEP) return null;
+    end = k === 1 || end === null ? y : end;
   }
-  return y;
+  return end;
 }
 // 이만큼 넘게 위나 아래에 있는 면은 거기 있는 것이 아니다(m). 침대 곁의 바닥과 지붕을 가른다. 잠정
 const APART = 0.7;

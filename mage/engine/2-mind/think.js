@@ -30,7 +30,7 @@ export const make = (C, M, W) => {
       t,
       h,
       dark,
-      late: dark > 0.7 && g.tired > (h < 5 ? 14 : 34),
+      /* 캄캄하고 졸리면 잘 때다. 새벽에는 조금만 졸려도 다시 눕는다. 잠정 */ late: dark > 0.7 && g.sleepy > (h < 5 ? 14 : 38),
       far: (p) => X.gap(m.self.p, p) * 1.25,
       stock: () => (S ??= X.stock(m)),
       // what 까닭의 이름(화면과 기록) · v 값 · plan 몸짓의 차례를 내는 함수 · key 무엇에 대한 것인가 · at 가야 할 데 · aim 이어 갈 뜻(글로 적을 수 있는 값)
@@ -141,7 +141,8 @@ export const make = (C, M, W) => {
       say = r.say;
       keep(m, q, r);
     }
-    /* 하던 일의 지금 값. 뜻이 지워졌으면 할 까닭도 없다 */ const cur = w.done || !m.doing ? null : m.doing.id && !m.aims.some((a) => a.id === m.doing.id) ? 0 : (L.find((c) => same(c, m.doing))?.v ?? m.doing.v);
+    /* 하던 일의 지금 값. 뜻이 지워졌으면 할 까닭도 없다. 쉬는 것은 벌여 놓은 일이 아니므로, 쉴 까닭이 없어졌으면 그만둔다 */ const idle = m.doing?.acts[m.self.act?.i]?.act.do === 'rest',
+      cur = w.done || !m.doing ? null : m.doing.id && !m.aims.some((a) => a.id === m.doing.id) ? 0 : (L.find((c) => same(c, m.doing))?.v ?? (idle ? 0 : m.doing.v));
     /* 하던 일이 남아 있으면 훨씬 나은 일일 때만 바꾼다 */ if (cur !== null && (!L.length || (cur > 0 && same(L[0], m.doing)) || L[0].v < cur * 1.2 + (cur > 0 ? 4 : 0))) return { keep: 1, say, why: m.doing.what };
     const tried = {};
     for (const c of L) {
@@ -161,8 +162,8 @@ export const make = (C, M, W) => {
         if (c.old) later(c.old, m.t, LATER);
         continue;
       }
-      /* 막혀서 다시 하는 같은 일이다. 참을 만큼 해 보았으면 한동안 접는다. 사람에게 막혔으면 기다렸다 가는 차례가 온다 */ const again = w.stuck && m.doing && same(m.doing, c) ? (m.doing.again ?? 0) + 1 : 0;
-      if (again > PATIENT * (1.5 - m.nature.성미) && !r.acts.some((o) => o.act.do === 'rest' && o.for <= 20)) {
+      /* 막혀서 다시 하는 같은 일이다. 참을 만큼 해 보았으면 한동안 접는다. 사람에게 막혀 기다렸다 가는 것이면 갑절을 참는다 */ const again = w.stuck && m.doing && same(m.doing, c) ? (m.doing.again ?? 0) + 1 : 0;
+      if (again > PATIENT * (1.5 - m.nature.성미) * (r.acts.some((o) => o.act.do === 'rest' && o.for <= 20) ? 2 : 1)) {
         if (c.old) later(c.old, m.t, LATER);
         else if (c.at) m.fails.push({ do: 'way', p: c.at, t: m.t, sour: LATER });
         if (c.old || c.at) continue;

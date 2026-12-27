@@ -162,7 +162,7 @@ export const make = (C, M) => {
       return c >= 0 && floorsOf(shut(m, still(m)), c).some((h) => Math.abs(h - y) < 0.12);
     },
     // 지금 있는 데서 걸어서 d 안의, ok 인 가장 가까운 데까지
-    off: (m, d, ok) => route(shut(m, still(m)), m.self.p, m.self.p, d, ok, d * 3),
+    off: (m, d, ok) => ((a) => route(shut(m, still(m)), a, a, d, ok, d * 3))(start(m).p),
     map: over,
   };
 };
