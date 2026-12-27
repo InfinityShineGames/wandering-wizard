@@ -20,7 +20,7 @@ export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, h
       L = [];
     for (const key in o.s.work ?? {}) {
       const [how, i, s] = key.split(':');
-      if (how !== 'cut' || +i) continue;
+      if (how !== 'cut' || s === undefined || +i) continue;
       const g = longOf(things.form(k).parts[0]),
         Y = firmness(matOf(k), o.s.wet ?? 0);
       L.push([+s, Math.max(0.05, 1 - o.s.work[key] / notchOf(g, Y))]);

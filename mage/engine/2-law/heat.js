@@ -11,6 +11,7 @@ const H = 35,
   SAME = 2,
   DAMP = 70,
   WET = 0.1,
+  /* 화덕의 불이 낸 열 가운데 그 위의 솥이 받는 몫. 재래식 화덕의 효율 1 ~ 3할의 위쪽. 잠정 */ TAKES = 0.3,
   /* 이보다 센 불만 땅을 말린다(W). 옛 엔진의 값 */ BAKE = 2500;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, fire, time, sky, ground, from } = read,
@@ -49,7 +50,7 @@ export const make = (read, submit, truth, known) => {
     /* 물기가 남은 동안 넘치는 열은 김이 된다 */ if (soup.length) {
       const top = Math.min(...soup.map(boils));
       if (now > top) {
-        let kg = Math.max(0, T * H * A * (env - top) - C * Math.max(0, top - was)) / STEAM;
+        let kg = Math.max(0, Math.min(T * H * A * (env - top), seat ? T * TAKES * W : Infinity) - C * Math.max(0, top - was)) / STEAM;
         now = top;
         for (const x of soup) {
           const n = Math.min(x.n, kg);

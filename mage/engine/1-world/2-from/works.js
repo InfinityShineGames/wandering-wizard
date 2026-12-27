@@ -1,0 +1,58 @@
+// 힘과 변하는 법이 만나는 데. 쥔 것이 어떤 꼴로 닿고, 그 힘이 닿은 것을 딴것으로 바꾸는 데 얼마나 먹히나
+// 힘은 무엇이 되는지 모르고 갈래와 먹힌 몫만 안다. 변하는 법(turns)은 무엇으로 쳤는지 모르고 바라는 꼴과 남은 일만 안다
+import { gives, tipOf, wayOf } from '../../0-kernel/force.js';
+import { longOf, spotOn } from '../../0-kernel/cleave.js';
+import { spin } from '../../0-kernel/shape.js';
+export const make = ({ things, time, turns, hard, truth, known }) => {
+  const mat = (k) => truth.mats[known.kinds[things.of(k).kind].mat];
+  // 닿는 것의 모양 { k 연장, w th wd pan tip hard }. w 가 없으면 맨손이다
+  const contact = (who, w) => {
+    const o = w ? things.held(who)[w.hand] : null;
+    if (w && !o) return null;
+    if (!o) return { ...truth.bare, hard: hard(who), tip: 0 };
+    const K = known.kinds[o.kind],
+      f = things.form(o.k),
+      e = (o.marks?.chip && truth.kinds[o.kind]?.dull?.blade) || (o.shape ? null : K.edge);
+    return { k: o.k, ...tipOf(e && { ...e, tip: K.edge.tip }, f, things.kg(o.k) / (f.flows ? 1 : o.n), hard(o.k)) };
+  };
+  // 이 힘이 이것을 딴것으로 바꾸나 { way 갈래, v 먹히는 몫, J 남은 일, all, as, ks }. grain 결과 나란한 만큼, by 받치는 것. 아무것도 안 되면 null
+  const turned = (c, act, k, grain, by, on = {}) => {
+    const way = wayOf(c, act.dir, grain),
+      l = turns.left(k, way);
+    if (!l) return null;
+    const o = things.of(k),
+      m = l.mat ? truth.mats[l.mat] : mat(k);
+    return { ...l, way, v: gives(l.takes ?? m.takes, c, act, { ...on, mat: m, wet: o.s.wet ?? 0, hot: o.s.heat ?? 20 }, by) };
+  };
+  // 돌리면 그 위나 속의 것을 가는 것 { c 닿는 것, k 갈릴 것 }. 돌아가려면 옆으로 밀어야 한다. 갈 것이 여럿이면 많은 것부터
+  const mill = (k, act) => {
+    const M = truth.kinds[things.of(k).kind]?.mill;
+    if (!M) return null;
+    const c = { ...M, hard: hard(k), run: 1, tip: 0 },
+      way = wayOf(c, act.dir),
+      name = (o) => JSON.stringify([o.at.p, o.kind, o.s]);
+    if (way !== 'rub') return null;
+    const L = things
+      .kept(k)
+      .filter((o) => (o.at.on === k || o.at.in === k) && turns.left(o.k, way))
+      .sort((a, b) => things.kg(b.k) - things.kg(a.k) || (name(a) < name(b) ? -1 : 1));
+    return L.length ? { c, k: L[0].k } : null;
+  };
+  // 쥔 것(w)이 무엇에 닿나 { c 닿는 것, k 정말 닿는 것, run 돌짝인가, grain 힘이 결과 나란한 만큼 }. 맨손으로 돌짝을 돌리면 그 위의 것이 갈린다
+  const meets = (who, act, w, k, p) => {
+    const c = contact(who, w);
+    if (!c || c.k === k) return null;
+    const run = w ? null : mill(k, act);
+    if (run) return { ...run, run: 1, grain: 0 };
+    const f = things.form(k),
+      l = Math.sqrt(act.dir[0] * act.dir[0] + act.dir[1] * act.dir[1] + act.dir[2] * act.dir[2]) || 1;
+    /* 가지에 달린 것은 그 줄기가 선 쪽이 결이고, 흐르는 것에는 결이 없다 */ if (things.of(k).at.twig !== undefined) return { c, k, grain: Math.abs(act.dir[1]) / l };
+    if (f.flows) return { c, k, grain: 0 };
+    const a = things.at(k, time.now()),
+      u = [-a.q[0], -a.q[1], -a.q[2], a.q[3]],
+      { x } = longOf(f.parts[spotOn(f.parts, spin(u, p.map((v, i) => v - a.p[i]))).i]),
+      d = spin(u, act.dir);
+    return { c, k, grain: Math.abs(d[0] * x[0] + d[1] * x[1] + d[2] * x[2]) / l };
+  };
+  return { contact, turned, meets };
+};
