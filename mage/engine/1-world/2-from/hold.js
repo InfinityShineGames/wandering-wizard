@@ -6,6 +6,7 @@ import { spin, moved, hull, apart } from '../../0-kernel/shape.js';
 import { spanOf, springOf, plateOf } from '../../0-kernel/harm.js';
 import { longOf } from '../../0-kernel/cleave.js';
 import { strand as strandOf } from '../../0-kernel/yarn.js';
+import { able, FULL, might } from './pushes.js';
 // 홈에 끼우고 쐐기를 박은 이음 하나가 버티는 힘(N). 옛 집의 이음은 끈 일흔다섯 번 감은 만큼이었다(stood.js 의 ties 75 × 끈 한 번 170N)
 const FIT = 75 * 170,
   /* 땅의 문질림. 옛 phys.js */ MUD = 0.7,
@@ -224,13 +225,10 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     }
     return things.seat(base ?? 0, p, q, t);
   };
-  // 이 사람이 두 손으로 들 수 있는 무게(kg). 팔을 다치면 준다. 어른 40은 잠정
-  const lift = (who) => {
-    const b = bodies.of(who);
-    return b.alive && !b.asleep ? 40 * b.strong * (1 - 0.7 * Math.min(1, (b.wounds.arm ?? 0) / 100)) : 0;
-  };
+  // 이 사람이 쉬었을 때 두 손으로 들 수 있는 무게(kg)
+  const lift = (who) => (FULL * able(bodies.of(who))) / 9.8;
   // 지금 손에 남은 힘(kg). 버티던 팔은 지친 만큼 못 든다
-  const grasp = (who) => lift(who) * (1 - bodies.of(who).arm.weak / 100);
+  const grasp = (who) => (FULL * might(bodies.of(who))) / 9.8;
   // 이 사람의 손이 받치고 있는 무게(kg). 여럿이 들면 힘만큼 나누고, 한쪽 끝이 땅에 끌리면 땅이 반을 받친다. 잠정
   const bearing = (who) =>
     things.held(who).reduce((s, o) => {

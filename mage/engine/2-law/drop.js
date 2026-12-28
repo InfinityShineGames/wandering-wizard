@@ -1,10 +1,10 @@
 // 놓는다. 몸이 붙들고 있던 것과의 사이를 푼다. 쥔 것은 그 손 밑으로 떨어지기 시작하고, 뱃속의 것은 몸 밑의 그릇이나 땅으로 가고, 제 몸이면 남의 등과 손에서 빠져 고른 쪽(dir)으로 내려선다: 등에서는 미끄러져 내리면 되고, 붙든 손에서는 버티는 손들보다 세야 한다
 import { overlap, boxOf, moved } from '../0-kernel/shape.js';
 import { haul } from '../0-kernel/arm.js';
+import { clasp, MORE } from '../1-world/2-from/pushes.js';
 export const needs = { read: ['things.of', 'things.at', 'things.form', 'things.near', 'things.boxes', 'things.still', 'things.gut', 'things.open', 'things.bulk', 'things.room', 'things.seat', 'bodies.of', 'time.now', 'from.find', 'from.clear', 'from.floors', 'from.up', 'from.full', 'from.gap', 'from.tied'], submit: ['things.move', 'things.let', 'things.shape', 'bodies.feel', 'bodies.need'] };
-// 붙들고만 있는 손의 몫(tug 와 같다) · 내려서는 데까지(m). 잠정
-const HOLD = 0.6,
-  STEP = 0.55,
+// 내려서는 데까지(m). 잠정
+const STEP = 0.55,
   /* 빈 데를 찾아 손을 옮기는 눈금: 뻗은 손에서 제 몸까지를 이만큼으로 나누고, 그래도 없으면 몸 둘레를 손의 쪽에서 양옆으로 돌아간다 [앞, 오른쪽] */ BACK = 4,
   WAYS = [[0.7071, 0.7071], [0.7071, -0.7071], [0, 1], [0, -1], [-0.7071, 0.7071], [-0.7071, -0.7071], [-1, 0]],
   /* 이만큼도 못 내려가고 닿으면 곁의 것에 걸린 것이다(m) */ CAUGHT = 0.03,
@@ -28,8 +28,7 @@ export const make = (read, submit, truth) => {
     const o = things.of(who),
       H = o.at.back !== undefined ? [o.at.back] : (o.at.hand ?? []);
     if (!H.length) return false;
-    const might = (h) => bodies.of(h).strong * (1 - Math.min(0.5, bodies.of(h).sick / 150));
-    if (o.at.hand && might(who) < HOLD * H.reduce((s, h) => s + might(h), 0)) return false;
+    /* 온 힘으로 뿌리쳐 붙든 손들보다 세야 한다 */ if (o.at.hand && clasp(bodies.of(who), 1) < MORE * H.reduce((s, h) => s + clasp(bodies.of(h)), 0)) return false;
     const L = from.up(who, 'stand'),
       s = g.dir && spot(who, H[0], L, g.dir);
     if (!s) return false;

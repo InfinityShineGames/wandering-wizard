@@ -283,15 +283,29 @@ test('놓여 있던 가벼운 것이 떨어진 것에 옆으로 맞으면 함께
   ok.ok(light.fast < 12 && light.x > 0.3, JSON.stringify(light));
   ok.ok(heavy.x < 0.1 && heavy.me < 0, JSON.stringify(heavy));
 });
-test('센 바람은 손에 쥔 넓은 것을 채 간다. 작은 것, 여린 바람, 벽 뒤, 센 손은 그대로다. 옷인지 발인지는 묻지 않는다', () => {
-  const held = (kind, v, { lee, strong = 12 } = {}) => {
-    const w = world([man(1, [0, 0, 0], { strong })], [{ kind, at: { p: [0, 0, 0.4] } }, ...(lee ? [{ kind: '돌담', at: { p: [0, 0, -1.5] } }] : [])], { 1: [[grip([0, 0, 0.4], kind), rest(9000)]] }, { more: { ...more, top: { ...more.top, sky: steady({ wind: v, to: [0, 1] }) }, kinds: { ...more.kinds, 덮개: { mat: '나무', parts: [{ block: [0, 0.7, 0], h: [1.2, 0.7, 0.01] }], fill: 0.05 }, 쪽널: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.1, 0.2, 0.01] }] }, 돌담: { mat: '돌', parts: [{ block: [0, 1.5, 0], h: [2, 1.5, 0.2] }] } } } });
-    w.run(60);
-    ok.ok(one(w, kind).at.hand, '쥐었다');
-    w.run(3000);
-    return !!one(w, kind)?.at.hand;
-  };
-  ok.deepEqual([held('덮개', 22), held('덮개', 7), held('쪽널', 22), held('덮개', 22, { lee: 1 }), held('덮개', 22, { strong: 40 })], [false, true, true, true, true]);
+// 쥔 것을 그 바람에 다섯 분 안에 놓치나. n 쥔 사람 수, 팔을 다친 만큼 · 앓는 만큼, lee 바람을 막는 담
+const HELD = { 덮개: { mat: '나무', parts: [{ block: [0, 0.7, 0], h: [0.6, 0.7, 0.01] }], fill: 0.05 }, 무거운덮개: { mat: '나무', parts: [{ block: [0, 0.7, 0], h: [0.6, 0.7, 0.01] }], fill: 0.5 }, 쪽널: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.1, 0.2, 0.01] }] }, 돌담: { mat: '돌', parts: [{ block: [0, 1.5, 0], h: [2, 1.5, 0.2] }] } },
+  loses = (kind, v, { n = 1, strong = 12, other = strong, arm = 0, sick = 0, lee } = {}) => {
+    const P = [man(1, [0, 0, 0], { strong }), ...(n > 1 ? [man(2, [1, 0, 0.4], { strong: other })] : [])],
+      w = world(P, [{ kind, at: { p: [0, 0, 0.4] } }, ...(lee ? [{ kind: '돌담', at: { p: [0, 0, -1.5] } }] : [])], Object.fromEntries(P.map((_, i) => [i + 1, [[grip([0, 0, 0.4], kind), rest(9000)]]])), { more: { ...more, top: { ...more.top, sky: steady({ wind: v, to: [0, 1] }) }, kinds: { ...more.kinds, ...HELD } } });
+    w.run(10);
+    ok.equal(one(w, kind).at.hand?.length, n, '쥐었다');
+    const b = w.own.bodies.read.all()[0];
+    if (arm) w.own.bodies.do.hurt(b.k, 'arm', arm);
+    if (sick) w.own.bodies.do.ail(b.k, sick);
+    w.run(300);
+    return !one(w, kind)?.at.hand;
+  },
+  /* 놓치기 시작하는 바람(m/s) */ gale = (x, kind = '덮개') => [3, 5, 7, 9, 11, 13, 15, 18, 21, 25, 30, 36, 43, 52].find((v) => loses(kind, v, x)) ?? Infinity;
+test('쥔 것이 받는 힘이 쥔 손들이 버티는 힘을 넘으면 놓친다: 센 바람, 넓은 것, 무거운 것일수록 먼저. 여럿이 쥐면 합쳐 버틴다', () => {
+  const alone = gale();
+  ok.ok(alone > 9 && alone < 36, String(alone));
+  ok.ok(gale({ strong: 6 }) < alone && gale({ strong: 24 }) > alone);
+  ok.ok(gale({ arm: 90 }) < alone && gale({ sick: 70 }) < alone);
+  ok.ok(gale({ n: 2 }) > alone);
+  /* 여린 손과 센 손이 함께 쥐면 둘을 더한 만큼이다 */ ok.equal(gale({ n: 2, strong: 6, other: 18 }), gale({ n: 2 }));
+  ok.ok(gale({}, '무거운덮개') < alone);
+  ok.deepEqual([loses('쪽널', 25), loses('덮개', 25, { lee: 1 })], [false, false]);
 });
 test('처음부터 허공에 놓인 것도 떨어진다. 밑에 받치는 것이 있거나 매달려 있으면 그대로다. 사람도 같다', () => {
   const K = { ...more.kinds, 덩이: { mat: '돌', parts: [{ block: [0, 0.1, 0], h: [0.1, 0.1, 0.1] }] }, 단: { mat: '돌', parts: [{ block: [0, 0.5, 0], h: [0.3, 0.5, 0.3] }] } },

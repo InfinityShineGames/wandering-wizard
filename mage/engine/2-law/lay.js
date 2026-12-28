@@ -6,7 +6,7 @@ import { armOf, dives, haul, smooths, pours } from '../0-kernel/arm.js';
 import { toils } from '../0-kernel/toil.js';
 import { skinOf, sheet, wraps, shoulder } from '../0-kernel/drape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.load', 'things.form', 'things.pose', 'things.room', 'things.cave', 'things.thin', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'things.still', 'things.in', 'things.back', 'things.held', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.gap', 'from.base', 'from.seat', 'from.pool', 'from.up', 'from.float', 'from.lift', 'from.tied', 'from.full', 'ground.level', 'ground.y'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.load', 'things.form', 'things.pose', 'things.room', 'things.cave', 'things.thin', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'things.still', 'things.in', 'things.back', 'things.worn', 'things.held', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.gap', 'from.base', 'from.seat', 'from.pool', 'from.up', 'from.float', 'from.lift', 'from.tied', 'from.full', 'ground.level', 'ground.y'],
   submit: ['things.let', 'things.grip', 'things.move', 'things.gain', 'things.shape', 'ground.pour', 'bodies.feel', 'bodies.need', 'news.put'],
 };
 // 찬 데면 빈 데를 짚어 보는 눈금과 가장 먼 만큼(m). 잠정
@@ -306,7 +306,7 @@ export const make = (read, submit, truth, known) => {
         const q = y.worn ?? y.back;
         if (!got.length) return false;
         /* 어깨까지 올린 만큼 힘이 든다 */ const J = things.load(x.k) * 9.8 * Math.max(0, y.p[1] - things.at(x.k, t).p[1]);
-        submit([['bodies.need', who, toils(J, bodies.of(who), things.dry(who))], send(who, x, y.worn ? Math.min(1, x.n) : x.n, y.worn ? { worn: q } : { back: q }), ...(q === who ? [] : feels(q, x)), ...(bodies.of(x.k) ? feels(x.k, x, { up: 1 }) : [])], who);
+        submit([['bodies.need', who, toils(J, bodies.of(who), things.dry(who))], send(who, x, y.worn ? Math.min(1, x.n) : x.n, y.worn ? { worn: q, /* 먼저 입은 것이 살에 가깝다 */ i: 1 + Math.max(-1, ...things.worn(q).map((w) => w.at.i ?? 0)) } : { back: q }), ...(q === who ? [] : feels(q, x)), ...(bodies.of(x.k) ? feels(x.k, x, { up: 1 }) : [])], who);
         return;
       }
       if (y.into) {
