@@ -104,7 +104,7 @@ export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, h
   const bent = (k, F) => {
     const o = things.of(k),
       m = matOf(k),
-      hold = truth.kinds[o.kind]?.hold ?? m.hold;
+      hold = m.hold;
     if (!hold) return null;
     const b = things.boxes(k, time.now())[0],
       p = things.form(k).parts[0],

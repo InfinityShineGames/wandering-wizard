@@ -22,7 +22,7 @@ export const make = (read, submit, truth) => {
       s = Math.sqrt(v[0] * v[0] + v[1] * v[1]),
       /* 바닥 가까이는 물이 느리다 */ u = h < deep * 0.4 ? s * 0.6 : s,
       W = things.load(k) * G,
-      lift = (f.holds ? (f.hi[0] - f.lo[0]) * (f.hi[2] - f.lo[2]) * h * 0.75 : f.bulk / 1000) * things.of(k).n * 1000 * G * sub;
+      lift = (bodies.of(k) ? f.bulk / 1000 : from.float.hull(k)) * 1000 * G * sub;
     return { push: PUSH * u * u * Math.max(f.hi[0] - f.lo[0], f.hi[2] - f.lo[2]) * h * sub, up: lift - W };
   };
   // 흐르는 물이 바닥에 앉은 이것을 끌고 가나

@@ -39,7 +39,7 @@ export const make = (W, minds, { strict } = {}) => {
         const f = from.find(k, g[w], 0, 1);
         if (f) return { ...g, eyes: f.k };
       }
-    /* 손을 뻗는 상대도 눈으로 좇는다 */ const q = g.to?.hand ?? g.to?.worn,
+    /* 손을 뻗는 상대도 눈으로 좇는다 */ const q = g.to?.hand ?? g.to?.worn ?? g.to?.back,
       f = q?.p && from.find(k, q, 0, 1);
     return f ? { ...g, eyes: f.k } : g;
   };
@@ -47,6 +47,17 @@ export const make = (W, minds, { strict } = {}) => {
     const d = L.due(g, k),
       e = Math.min(d === null ? Infinity : t + Math.max(1, Math.ceil(d - 1e-9)), c.for ? t + Math.max(1, Math.ceil(c.for)) : Infinity);
     /* 끝도 때도 없는 것은 둘러볼 때까지다 */ return e === Infinity ? t + ROUND : e;
+  };
+  // 되풀이해 휘두르는 몸짓: 휘두를 때가 되었으면 휘두르고 다음 때를 적어 둔다
+  const beat = (ks) => {
+    if (!ks.length) return;
+    /* 같은 초에 휘두르는 이들은 모두 그 초 앞의 세계를 본다 */ sub.gather();
+    for (const k of ks) {
+      const h = B.of(k).hands,
+        n = h && law(h.list[h.i]).beat?.(h.act, k);
+      if (n || h?.beat) tell.step(k, { beat: n ?? null });
+    }
+    sub.settle();
   };
   // 남의 일과 함께 세다가 이 초에 이뤄져 다음 칸으로 넘어갈 이들. 그 초 안에 비운다
   const NEXT = [];
@@ -58,7 +69,7 @@ export const make = (W, minds, { strict } = {}) => {
         L = law(c),
         p = T.at(k, t).p;
       tell.begin(k, { list, i, ...(tag ? { tag } : {}), act: c.act, from: t, since: t, end: t + 1, had: count(k), p0: p });
-      const g = eye(k, { ...c.act, ...(c.till ? { till: c.till } : {}), ...(c.let ? { let: 1 } : {}) });
+      const g = eye(k, { ...c.act, ...(c.till ? { till: c.till } : {}), ...(c.let ? { let: 1 } : {}), ...(c.for ? { for: c.for } : {}) });
       if (L.feet || c.feet) {
         /* 손이 일하는 동안의 걸음은 그 칸의 것이다 */ const f = L.feet ? g : eye(k, c.feet);
         const on = walk.start(k, f);
@@ -72,6 +83,7 @@ export const make = (W, minds, { strict } = {}) => {
       tell.step(k, { act: g, on: w && w.on !== 'room' ? w.on : null });
       tell.step(k, { end: endOf(k, L, g, c, t) });
     }
+    beat(K.map(([k]) => k).filter((k) => B.of(k).hands));
     /* 새로 손댄 것에 이미 걸려 있던 이들은 그때까지를 센다 */ const fresh = new Set(K.map(([k]) => k)),
       on = new Set();
     for (const [k, list, i] of K) if (!isFeet(list[i])) for (const w of law(list[i]).wants(B.of(k).hands.act, k, 0)) if (w.on !== 'room') on.add(w.on);
@@ -97,7 +109,7 @@ export const make = (W, minds, { strict } = {}) => {
     for (const b of B.all()) {
       if (!b.alive || !b.hands || inE.has(b.k) || skip.has(b.k)) continue;
       const L = law(b.hands.list[b.hands.i]);
-      if (L.feet || !L.sofar) continue;
+      /* 때가 차야 되는 것은 그사이에 나눠 세지 않는다 */ if (L.feet || !L.sofar || L.once?.(b.hands.act, b.k)) continue;
       const e = { k: b.k, mid: 1 };
       ask(e);
       if (e.W.some((w) => on.has(w.on))) E.push(e);
@@ -161,7 +173,7 @@ export const make = (W, minds, { strict } = {}) => {
     for (const e of E) {
       const h = e.h;
       if (e.L.feet) continue;
-      if (e.mid || e.cut) e.rest = e.L.sofar?.(h.act, e.k, e.got);
+      if (e.mid || e.cut) e.rest = e.L.once?.(h.act, e.k) ? undefined : e.L.sofar?.(h.act, e.k, e.got);
       else {
         const r = e.L.done(h.act, e.k, e.got);
         e.no = r === false;
@@ -355,6 +367,11 @@ export const make = (W, minds, { strict } = {}) => {
         return false;
       })
       .map((b) => ({ k: b.k }));
+    beat(
+      B.all()
+        .filter((b) => b.alive && b.hands?.beat && b.hands.beat <= t && !(b.hands.end !== null && b.hands.end <= t))
+        .map((b) => b.k),
+    );
     const done = settle(E),
       S = [];
     react();
@@ -403,6 +420,7 @@ export const make = (W, minds, { strict } = {}) => {
     for (const b of B.all()) {
       if (!b.alive) continue;
       if (b.mouth) n = Math.min(n, Math.max(t + 1, b.mouth.end));
+      if (b.hands?.beat) n = Math.min(n, Math.max(t + 1, b.hands.beat));
       if (b.felt.length) n = t + 1;
       if (b.mindAt && !b.asleep) n = Math.min(n, Math.max(t + 1, b.mindAt));
       n = Math.min(n, Math.max(t + 1, b.hands ? (b.hands.end ?? t + ROUND) : t + 1), Math.max(t + 1, b.sawAt + ROUND));

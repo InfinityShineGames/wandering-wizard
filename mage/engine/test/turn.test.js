@@ -183,7 +183,7 @@ test('젖은 가지와 옷은 볕에 마르고, 물에 담긴 것은 마르지 �
 });
 test('때 묻은 옷을 물과 재에 담가 비비면 때가 빠지고 젖는다. 재가 없으면 안 빠진다', () => {
   const run = (ash) => {
-    const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '옷', n: 3, at: { in: 0 }, marks: { soil: 1 } }, { kind: '개울물', n: 3, at: { in: 0 } }, ...(ash ? [{ kind: '재', n: 0.3, at: { in: 0 } }] : [])] }), { plans: {} }),
+    const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '옷', n: 1, at: { in: 0 }, marks: { soil: 1 } }, { kind: '개울물', n: 1.5, at: { in: 0 } }, ...(ash ? [{ kind: '재', n: 0.1, at: { in: 0 } }] : [])] }), { plans: {} }),
       kg = w.kg();
     give(w, '옷', { rub: 40000 });
     w.run(1);

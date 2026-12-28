@@ -1,5 +1,6 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
+import { tub } from './kit.js';
 import { make } from '../1-world/1-own/things.js';
 const D = {
   known: {
@@ -7,7 +8,7 @@ const D = {
       몸: { mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.2, fill: 0.3 }] },
       상: { mat: '나무', parts: [{ block: [0, 0.35, 0], h: [0.5, 0.35, 0.3] }] },
       빵: { mat: '날것', parts: [{ block: [0, 0.05, 0], h: [0.1, 0.05, 0.1] }] },
-      통: { mat: '나무', holds: 10, parts: [{ block: [0, 0.15, 0], h: [0.15, 0.15, 0.15], fill: 0.2 }] },
+      통: { mat: '나무', parts: tub([0.1025, 0.15, 0.1025], 0.01) },
       물: { mat: '물', flows: 1, parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }] },
     },
   },

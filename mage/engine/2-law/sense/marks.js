@@ -5,7 +5,7 @@ export const r2 = (v) => Math.round(v * 100) / 100,
   dist = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 // 얼굴을 알아보는 거리(m, 한낮). 잠정
 const FACE = 12;
-export const needs = { read: ['things.form', 'things.in', 'fire.of', 'from.rain', 'from.burn', 'from.built', 'from.turns'] };
+export const needs = { read: ['things.form', 'things.in', 'things.open', 'fire.of', 'from.rain', 'from.burn', 'from.built', 'from.turns'] };
 export const make = ({ things, fire, from }, known) => {
   // 되어 가는 만큼 0 ~ 0.9. 0.1씩. 다 되면 다른 것이 되므로 1은 없다
   const turned = (o) => {
@@ -32,7 +32,7 @@ export const make = ({ things, fire, from }, known) => {
     if (o.s.burnt > 0.05) l.burnt = r2(o.s.burnt);
     /* 겉이 익은 만큼, 마른 만큼, 빻이고 치대진 만큼. 손가락 하나의 눈금으로 */ const far = turned(o);
     if (far) l.turned = far;
-    if (f.holds && known.kinds[o.kind].opens) {
+    if (things.open(o.k)) {
       const L = things.in(o.k).map((i) => ((x) => ({ like: i.kind, n: r2(i.n), ...(i.s.wet > 0.1 ? { wet: r2(i.s.wet) } : {}), ...(i.marks ? { marks: i.marks } : {}), ...(i.s.burnt > 0.05 ? { burnt: r2(i.s.burnt) } : {}), ...(x ? { turned: x } : {}) }))(turned(i)));
       /* 속의 차례는 보이는 모습의 차례다. 번호가 새지 않게 */ if (L.length) l.in = L.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
     }

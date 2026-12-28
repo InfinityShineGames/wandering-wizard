@@ -1,9 +1,12 @@
 // 있는 것 모두의 자리와 모양과 상태. 물건도 물도 벽도 사람의 몸도 여기 한 곳에만 있다
 // 돌려주는 것은 얼려 있고, 바꿀 때마다 새것으로 갈아 끼운다
-import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, NOTURN } from '../../0-kernel/shape.js';
+import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, swing, NOTURN } from '../../0-kernel/shape.js';
 import { carried, handOf } from '../../0-kernel/carried.js';
+import { hollow, TIGHT } from '../../0-kernel/hollow.js';
 const CELL = 2,
   OUT = 2.5 /* 그릇의 가장 긴 쪽의 이 배까지 꽂아 둘 수 있다 */,
+  GRAIN = [0.15, 0.06, 0.02, TIGHT] /* 담을 것의 크기(m). 이보다 좁은 틈으로는 안 빠진다. 넷으로 가른다. 잠정 */,
+  HAND = 0.03 /* 손이나 눈이 들어가려면 이만큼은 트여야 한다(m). 잠정 */,
   DONE = new WeakSet() /* 이미 속까지 얼린 것. 세계의 값이 아니다 */,
   freeze = (o) => {
     /* 겉이 얼어 있어도 속을 본다. 수를 한 줄로 편 것은 얼릴 수 없다 */ if (o && typeof o === 'object' && !ArrayBuffer.isView(o) && !DONE.has(o)) {
@@ -43,7 +46,8 @@ const along = (w, t) => {
 };
 // 적은 차례와 상관없이 같은 것은 같은 글로
 const canon = (v) => (v && typeof v === 'object' ? (Array.isArray(v) ? '[' + v.map(canon).join() + ']' : '{' + Object.keys(v).sort().map((k) => k + ':' + canon(v[k])).join() + '}') : v === undefined ? '' : JSON.stringify(v));
-export const make = ({ known, truth }) => {
+// bonds 이어짐의 읽기 { of, rev }. 이어 붙인 것은 함께 한 모양이다
+export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) => {
   const M = new Map(),
     KEPT = new Map(),
     GRID = new Map(),
@@ -55,7 +59,9 @@ export const make = ({ known, truth }) => {
     /* 길이나 눈길이나 딛는 면을 바꾼 것의 번호를 난 차례로. 나온 값을 세는 쪽이 어디까지 셌는지를 쥔다. 저장하지 않는다 */ LOG = { from: 0, L: [] },
     /* 자리가 바뀐 것 모두 */ MOVED = { from: 0, L: [] },
     FORMS = new Map(),
-    PILES = new Map() /* 흐르는 것은 양마다 */;
+    PILES = new Map() /* 흐르는 것은 양마다 */,
+    HOLES = new WeakMap() /* 모양 → 기운 쪽마다의 속 */,
+    SETS = new Map() /* 번호 → 이어진 것이 함께 이룬 속. 이음과 자리와 모양이 그대로인 동안만 쓴다 */;
   // 생김새 하나의 상자들과 마른 무게와 크기
   const formOf = (th) => {
     if (known.kinds[th.kind]?.flows) {
@@ -86,8 +92,6 @@ export const make = ({ known, truth }) => {
       wide: Math.max(b.hi[0] - b.lo[0], b.hi[2] - b.lo[2], b.hi[1] - b.lo[1]),
       flows: !!K.flows,
       bulk: boxes.reduce((s, b) => s + 8000 * b.h[0] * b.h[1] * b.h[2], 0) / (K.per ?? 1),
-      /* 갈라지거나 깨진 그릇에는 담기지 않는다 */ holds: th.shape ? 0 : (K.holds ?? 0),
-      opens: !!K.opens,
       parts,
     };
     freeze(f);
@@ -100,7 +104,7 @@ export const make = ({ known, truth }) => {
     const K = known.kinds[th.kind],
       n = th.n ?? 1,
       o = heap(volOf(th.kind, n));
-    return { boxes: [boxOf(o)], kg: 1, lo: [-o.h[0], 0, -o.h[2]], hi: [o.h[0], 2 * o.h[1], o.h[2]], reach: o.h[0] * 1.4143, wide: 2 * o.h[0], flows: true, holds: 0, parts: [o] };
+    return { boxes: [boxOf(o)], kg: 1, lo: [-o.h[0], 0, -o.h[2]], hi: [o.h[0], 2 * o.h[1], o.h[2]], reach: o.h[0] * 1.4143, wide: 2 * o.h[0], flows: true, parts: [o] };
   };
   // 돌려 놓은 뒤의 옆으로 가장 먼 데
   const spanOf = (th, q) => {
@@ -268,9 +272,58 @@ export const make = ({ known, truth }) => {
     const f = formOf(need(k));
     return f.flows ? (n / truth.mats[known.kinds[M.get(k).kind].mat].dens) * 1000 : n * f.bulk;
   };
-  const room = (k) => formOf(need(k)).holds - kept(k).reduce((s, o) => (o.at.in === k ? s + bulk(o.k, o.n) : s), 0);
+  // 그것이 지금 기운 채로 담는 속 { L, low 바닥과 top 넘치는 데의 높이(그것의 자리에서), mouth, wide, rim 입의 가운데(그것에서 잰 점) }. 못 담으면 null. 쓰임이 아니라 모양에서 센다
+  const cave = (k, size = TIGHT) => {
+    const o = need(k),
+      f = formOf(o),
+      g = GRAIN.find((x) => x <= size + 1e-9) ?? TIGHT;
+    if (f.flows) return null;
+    if (bonds.of(k).length) return shared(k, g);
+    if (f.boxes.length < 2) return null;
+    const q = POS.get(k)?.q ?? NOTURN,
+      /* 그것에서 본 위쪽 */ v = q[0] || q[2] ? spin([-q[0], -q[1], -q[2], q[3]], [0, 1, 0]).map((x) => Math.round(x * 50) / 50) : [0, 1, 0],
+      key = g + ' ' + v;
+    let H = HOLES.get(f);
+    if (!H) HOLES.set(f, (H = new Map()));
+    if (!H.has(key)) {
+      const n = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]),
+        T = swing(v.map((x) => x / n), [0, 1, 0]),
+        h = hollow(v[1] === 1 ? f.boxes : f.boxes.map((b) => moved(b, [0, 0, 0], T)), g);
+      H.set(key, h && freeze({ ...h, rim: h.at && spin([-T[0], -T[1], -T[2], T[3]], [h.at[0], h.top, h.at[1]]) }));
+    }
+    return H.get(key);
+  };
+  // 이어진 것끼리 함께 이룬 속. 속은 그 바닥이 된 것의 것이다
+  const shared = (k, g) => {
+    if (!POS.has(k)) return null;
+    let c = SETS.get(k);
+    if (!c || c.rev !== bonds.rev() || c.off.some((i) => POS.has(i)) || !c.S.every(([i, w, f]) => POS.get(i) === w && M.has(i) && formOf(M.get(i)) === f)) {
+      const S = [k],
+        off = [];
+      for (const i of S) for (const j of bonds.of(i)) for (const n of [j.a, j.b]) if (n && !S.includes(n)) (POS.has(n) ? S : off).push(n);
+      c = { rev: bonds.rev(), off, S: S.sort((a, b) => a - b).map((i) => [i, POS.get(i), formOf(M.get(i))]), H: new Map() };
+      for (const i of S) SETS.set(i, c);
+    }
+    if (!c.H.has(g)) {
+      const h = hollow(
+        c.S.flatMap(([i, w, f]) => (f.flows ? [] : f.boxes.map((b) => ({ ...moved(b, w.p, w.q), k: i })))),
+        g,
+      );
+      c.H.set(g, h);
+    }
+    const h = c.H.get(g);
+    if (!h || h.by !== k) return null;
+    const w = POS.get(k);
+    return { ...h, low: h.low - w.p[1], top: h.top - w.p[1], rim: h.at && spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], [h.at[0] - w.p[0], h.top - w.p[1], h.at[1] - w.p[2]]) };
+  };
+  const room = (k, size) => (cave(k, size)?.L ?? 0) - kept(k).reduce((s, o) => (o.at.in === k ? s + bulk(o.k, o.n) : s), 0);
+  // 얼마나 좁은 틈으로 빠지나: 가장 얇은 쪽의 크기
+  const thin = (k) => {
+    const f = formOf(need(k));
+    return f.flows ? TIGHT : Math.min(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1], f.hi[2] - f.lo[2]);
+  };
   // 들어가고, 넘어지지 않을 만큼만 삐져나오나. 잠정
-  const fits = (k, n, h) => bulk(k, n) <= room(h) + 1e-6 && (formOf(need(k)).flows || formOf(need(k)).wide <= OUT * formOf(need(h)).wide);
+  const fits = (k, n, h) => bulk(k, n) <= room(h, thin(k)) + 1e-6 && (formOf(need(k)).flows || formOf(need(k)).wide <= OUT * formOf(need(h)).wide);
   // 온전한 것은 하나씩만 떼어 간다. 베어 먹던 하나는 그대로 하나다
   const piece = (k, n) => {
     const o = need(k),
@@ -280,9 +333,13 @@ export const make = ({ known, truth }) => {
   // 한 사람의 손 앞
   const held1 = (h, t) => handOf(read.at(h, t), formOf(need(h)).hi[1]);
   const read = {
-    // 그 속에 더 들어갈 L · 그만큼이 차지하는 L
+    // 그 속에 더 들어갈 L · 그만큼이 차지하는 L · 담는 속 · 가장 얇은 쪽
     room,
     bulk,
+    cave,
+    thin,
+    // 손과 눈이 드나들 만큼 위로 트인 속이 있나
+    open: (k) => (cave(k)?.wide ?? 0) > HAND,
     // 젖은 물을 뺀 무게
     dry: (k) => {
       const o = need(k);
@@ -455,7 +512,7 @@ export const make = ({ known, truth }) => {
     rev: (w) => R[w],
     save: () => [...M.values()],
     load: (L) => {
-        for (const m of [M, KEPT, GRID, POS, BOXES, ways, HOT, FORMS, PILES]) m.clear();
+        for (const m of [M, KEPT, GRID, POS, BOXES, ways, HOT, FORMS, PILES, SETS]) m.clear();
       for (const o of L) {
         const f = freeze(structuredClone(o));
         M.set(f.k, f);

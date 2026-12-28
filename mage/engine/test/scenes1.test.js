@@ -36,10 +36,13 @@ test('둘이 한 잔에 같은 초에 부으면 빈 데를 나눈다. 열쇠를 
     return w.show('콩').map(([n, at]) => [n, at.in ?? 'hand']).sort();
   };
   same(run(1, 2), run(2, 1));
-  const R = run(1, 2);
+  const R = run(1, 2),
+    left = R.filter((x) => x[1] === 'hand').map((x) => x[0]),
+    /* 콩 하나가 8mL, 잔의 속은 모양에서 나온다 */ T = world([], [{ kind: '잔', at: { p: [0, 0, 0] } }], {}).T,
+    L = T.room(T.all()[0].k);
   ok.equal(R.reduce((s, x) => s + x[0], 0), 80);
-  ok.ok(R.filter((x) => x[1] === '잔').reduce((s, x) => s + x[0], 0) > 50);
-  ok.deepEqual(R.filter((x) => x[1] === 'hand').map((x) => x[0]), [9, 9]);
+  ok.ok(80 - left[0] - left[1] <= L / 0.008 && 82 - left[0] - left[1] > L / 0.008 - 1, String([left, L]));
+  ok.ok(left.length === 2 && left[0] === left[1]);
 });
 test('함께 쥔 빵을 들고 저마다 멀어질 수 없다. 끌리는 것을 느낀다. 하나가 놓으면 남은 손에 있다', () => {
   const w = world([man(1, [-0.5, 0, 0]), man(2, [0.5, 0, 0])], [{ kind: '빵', at: { p: [0, 0, 0] } }], { 1: [[grip([0, 0, 0], '빵'), go([-7, 0, 0])]], 2: [[grip([0, 0, 0], '빵'), go([7, 0, 0])], [drop()]] }, { think: (m, v) => m.key === 2 && v.felt.some((f) => f.what === 'pull') });

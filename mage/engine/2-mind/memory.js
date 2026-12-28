@@ -94,6 +94,7 @@ export const make = (C) => {
           k = { id: m.nid++ };
           m.more.push(k);
         }
+        /* 언제부터 거기 있나 */ if (!k.p || gap(k.p, o.p) >= SAME || k.n === 0) k.from = t;
         /* 모양과 자국도 볼 때마다 지금 것으로 */ delete k.shape;
         delete k.marks;
         Object.assign(k, { like: o.like, p: o.p, q: o.q, look: o.look, n: o.look.n ?? 1, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});

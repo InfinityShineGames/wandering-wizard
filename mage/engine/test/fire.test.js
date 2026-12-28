@@ -120,7 +120,7 @@ test('네 땅의 불 놓는 데마다 거기 있는 땔감이 들어간다', () 
         if (!o || !T.all().some((q) => q.kind === like && q.at.p && Math.abs(T.at(q.k, 0).p[0] - h.p[0]) + Math.abs(T.at(q.k, 0).p[2] - h.p[2]) < 4)) continue;
         const { p, q } = N.feed(h, like),
           at = (y) => T.form(o.k).boxes.map((b) => moved(b, [p[0], y, p[2]], q)),
-          y = p[1] + 0.15 - from.gap(o.k, at(p[1] + 0.15), 0, (i) => i && own.bodies.read.of(i));
+          y = p[1] + 0.15 - from.gap(o.k, at(p[1] + 0.15), 0);
         ok.ok(!from.full(o.k, at(y), [p[0], y, p[2]], L.truth.start, (b) => own.bodies.read.of(b.k)), `${land} ${h.kind} ${like} ${p}`);
       }
   }

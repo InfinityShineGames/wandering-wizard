@@ -13,6 +13,7 @@ import { make as submitter } from '../1-world/3-submit/submit.js';
 import { make as solid } from '../1-world/2-from/solid.js';
 import { make as restsOf } from '../1-world/2-from/rests.js';
 import { make as coversOf } from '../1-world/2-from/covers.js';
+import { make as underOf } from '../1-world/2-from/under.js';
 import { make as reach } from '../1-world/2-from/reach.js';
 import { between } from '../0-kernel/sight.js';
 import { bodyShape } from '../0-kernel/body.js';
@@ -53,12 +54,13 @@ const pick = (from, names, who) => {
   return o;
 };
 export const wire = (land, { seed, strict }) => {
-  const own = {
+  const J = joins(),
+    own = {
       time: time({ seed }),
       sky: sky(land),
       ground: ground(land),
-      things: things(land),
-      joins: joins(),
+      things: things(land, { of: J.read.of, rev: J.rev }),
+      joins: J,
       bodies: bodies(),
       news: news(),
       ledger: ledger(),
@@ -82,16 +84,17 @@ export const wire = (land, { seed, strict }) => {
       const h = T.of(k)?.at.hung;
       return h === undefined ? [] : [h, ...own.joins.read.of(h).flatMap((j) => (j.by.k === k ? [j.a, j.b] : []))];
     },
-    { find, can, pool, earth, palm, skin, mark, above } = reach({ knots, things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, kinds: known.kinds, ground: own.ground.read }),
+    { find, can, pool, earth, palm, skin, mark, above } = reach({ knots, things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, ground: own.ground.read }),
     rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read }),
     cloak = cloakOf({ things: T, bodies: own.bodies.read, known, truth }),
     bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, cloak, kinds: known.kinds }),
     burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
-    float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read }),
+    float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, woven: (k) => !!truth.mats[known.kinds[T.of(k).kind].mat].soft }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
+    under = underOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
     // 이 몸이 그 자세가 되면 차지할 모양
     up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, T.dry(k), truth.mats[known.kinds[T.of(k).kind].mat].dens),
     // 그것에 함께 손을 대고 있는 다른 이의 수
@@ -103,12 +106,13 @@ export const wire = (land, { seed, strict }) => {
     currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream: own.ground.read.run, float, kinds: known.kinds }), {}),
     { bent, loads, built } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, sky: own.sky.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
     turns = turnsOf({ things: T, truth, known }),
-    works = worksOf({ things: T, time: own.time.read, turns, truth, known }),
+    works = worksOf({ things: T, time: own.time.read, turns, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), truth, known }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm, works }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes, float }),
     // 여러 소유자에서 나오는 값
     from = {
       up,
+      under,
       tied,
       others,
       clear,
@@ -143,13 +147,17 @@ export const wire = (land, { seed, strict }) => {
       root: hold.root,
       lift: hold.lift,
       heave: hold.heave,
-      braced: hold.braced,
+      flex: hold.flex,
+      jolt: hold.jolt,
       named: hold.named,
       burden: hold.burden,
       mass: hold.mass,
       scene: motion.scene,
       flocks: motion.flocks,
       hard: motion.hard,
+      rind: motion.rind,
+      round: motion.round,
+      yields: motion.yields,
       currents,
       bent,
       loads,

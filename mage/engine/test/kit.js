@@ -3,6 +3,15 @@ import { build } from '../3-run/build.js';
 import { make as mindOf } from '../2-mind/mind.js';
 import { make as firstOf } from '../3-run/first.js';
 const block = (c, h, x = {}) => [{ block: c, h, ...x }];
+// 바닥과 네 벽(뚜껑). 담기는 것은 이 모양에서만 나온다. w · h · d 겉의 반 크기, th 널의 두께
+export const tub = ([w, h, d], th, lid) => [
+  { block: [0, th / 2, 0], h: [w, th / 2, d] },
+  ...[1, -1].flatMap((s) => [
+    { block: [s * (w - th / 2), h, 0], h: [th / 2, h, d] },
+    { block: [0, h, s * (d - th / 2)], h: [w - th, h, th / 2] },
+  ]),
+  ...(lid ? [{ block: [0, 2 * h + th / 2, 0], h: [w, th / 2, d] }] : []),
+];
 export const kinds = {
   벽: { mat: '나무', parts: block([0, 1.2, 0], [2, 1.2, 0.08]) },
   상: { mat: '나무', parts: block([0, 0.35, 0], [0.5, 0.35, 0.3], { fill: 0.1 }) },
@@ -11,15 +20,15 @@ export const kinds = {
   받침: { mat: '나무', parts: block([0, 0.2, 0], [0.2, 0.2, 0.2], { fill: 0.1 }) },
   빵: { mat: '날것', worth: 1.5, parts: block([0, 0.04, 0], [0.08, 0.04, 0.08]) },
   콩: { mat: '날것', parts: block([0, 0.01, 0], [0.01, 0.01, 0.01]) },
-  잔: { mat: '나무', worth: 1, holds: 0.5, opens: 1, parts: block([0, 0.05, 0], [0.04, 0.05, 0.04], { fill: 0.3 }) },
-  통: { mat: '나무', holds: 10, opens: 1, parts: block([0, 0.15, 0], [0.12, 0.15, 0.12], { fill: 0.15 }) },
-  함: { mat: '나무', holds: 60, parts: block([0, 0.2, 0], [0.3, 0.2, 0.2], { fill: 0.2 }) },
+  잔: { mat: '나무', worth: 1, holds: 0.5, opens: 1, parts: tub([0.04, 0.05, 0.04], 0.004) },
+  통: { mat: '나무', holds: 10, opens: 1, parts: tub([0.1025, 0.15, 0.1025], 0.01) },
+  함: { mat: '나무', holds: 60, parts: tub([0.3, 0.2, 0.2], 0.02, 1) },
   물: { mat: '물', flows: 1 },
   저고리: { mat: '천', worth: 2, use: ['입는다'], parts: block([0, 0.02, 0], [0.2, 0.02, 0.15]) },
   자루: { mat: '천', parts: block([0, 0.2, 0], [0.2, 0.2, 0.2], { fill: 0.3 }) },
   사람: { mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] },
 };
-export const mats = { 나무: { dens: 560, sip: 0.35, hard: 3e7, limp: 0.6, hold: 34e6, stiff: 9e9, takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: [0.85, 1] } }, 날것: { dens: 600, hard: 2e5 }, 물: { dens: 1000, hard: 200 }, 살: { dens: 1000, sip: 0.004, dry: 3, hard: 3e5, lead: 0.4, c: 3500 }, 흙: { dens: 1600, hard: 1.4e6, limp: 0.2, earth: 1, hold: 6e5, sip: 0.25, takes: { deep: 0.05, th: [0, 0.01], pan: 0.02, lean: [0.4, 1] } }, 천: { dens: 300, sip: 1, hard: 2e7, soft: 1 } };
+export const mats = { 나무: { dens: 560, c: 1700, lead: 0.12, sip: 0.35, hard: 3e7, limp: 0.6, hold: 34e6, stiff: 9e9, takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: [0.85, 1] } }, 날것: { dens: 600, hard: 2e5 }, 물: { dens: 1000, hard: 200 }, 살: { dens: 1000, sip: 0.004, dry: 3, hard: 3e5, lead: 0.4, c: 3500 }, 흙: { dens: 1600, hard: 1.4e6, limp: 0.2, earth: 1, hold: 6e5, stiff: 2e8, sip: 0.25, takes: { deep: 0.05, th: [0, 0.01], pan: 0.02, lean: [0.4, 1] } }, 천: { dens: 300, sip: 1, hard: 2e7, soft: 1, ply: 0.0015, bends: 0.03, lead: 0.04, c: 1300 } };
 export const land = (first = [], ground = {}, more = {}) => {
   const N = 32,
     C = 0.5,
@@ -27,7 +36,7 @@ export const land = (first = [], ground = {}, more = {}) => {
     P = 80;
   return {
     known: { kinds: { ...kinds, ...more.kinds }, body: '사람', uses: { lie: '눕는다', sit: '앉는다', wear: '입는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground }, ...more.known },
-    truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀', off: '땅 끝으로 떨어짐', rain: '하늘이 내림', come: '물이 실어 옴', gone: '물에 떠나감', deep: '스며듦', air: '마름', burn: '탐' }, skills: { tie: '묶기', dig: '파기', cut: '썰기' }, bare: { w: 0.5, th: 0.02, wd: 0.08, pan: 0.012, mat: '살' }, mats: { ...mats, ...more.mats }, turns: [], kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] }, ...more.top, ground: { mat: '흙', grip: 6200, digs: 300000, damp: 0.4, soils: {}, ...more.top?.ground } },
+    truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀', off: '땅 끝으로 떨어짐', rain: '하늘이 내림', come: '물이 실어 옴', gone: '물에 떠나감', deep: '스며듦', air: '마름', burn: '탐' }, skills: { tie: '묶기', dig: '파기', cut: '썰기' }, bare: { w: 0.5, th: 0.02, wd: 0.08, pan: 0.012, mat: '살' }, mats: { ...mats, ...more.mats }, turns: [], dung: more.dung, kinds: { 빵: { eat: { kcal: 800, L: 0.1 } }, 콩: { eat: { kcal: 5 } }, 물: { eat: { L: 1 } }, ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] }, ...more.top, ground: { mat: '흙', grip: 6200, digs: 300000, damp: 0.4, soils: {}, ...more.top?.ground } },
   };
 };
 export const man = (key, p, { at, ...x } = {}) => ({ key, face: key, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, body: { hunger: 40, thirst: 40, tired: 20, sleepy: 8, gut: 0 }, at: { p, dir: x.dir ?? [0, 1], ...at }, ...x });

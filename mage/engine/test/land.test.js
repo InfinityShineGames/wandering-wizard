@@ -4,6 +4,8 @@ import ok from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { load } from '../0-land/load.js';
 import { heightAt } from '../0-land/height.js';
+import { hollow } from '../0-kernel/hollow.js';
+import { boxOf } from '../0-kernel/shape.js';
 // 모양을 재는 자. 막대는 끝이 판판한 둥근 막대, 판과 덩이는 네모난 덩이로 본다
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
   add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
@@ -334,8 +336,15 @@ each('담긴 것은 그릇에 들어가고, 달린 것은 그 포기에 있다',
     }
   }
   for (const i in sum) {
-    const K = known.kinds[known.first[i].kind];
-    ok.ok(K.holds >= sum[i], `${known.first[i].kind} ${K.holds}L 에 ${sum[i].toFixed(1)}L`);
+    const K = known.kinds[known.first[i].kind],
+      { L } = hollow(K.parts.map(boxOf));
+    ok.ok(L >= sum[i], `${known.first[i].kind} ${L}L 에 ${sum[i].toFixed(1)}L`);
+  }
+  /* 마음이 눈으로 어림하는 크기(holds)는 모양에서 센 속과 크게 다르지 않고, 담긴다고 아는 것은 정말 담긴다 */ for (const k in known.kinds) {
+    const K = known.kinds[k];
+    if (!K.holds) continue;
+    const h = hollow(K.parts.map(boxOf));
+    ok.ok(h && (h.wide > 0.03) === !!K.opens && K.holds < 1.4 * h.L && K.holds > 0.7 * h.L, `${k} ${K.holds}L ${h?.L}`);
   }
 });
 each('땅의 칸이 다 차 있고, 물은 바닥보다 높다', ({ known, truth }) => {
