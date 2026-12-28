@@ -1,0 +1,25 @@
+// 12 떨림의 경우 다섯. node scenes/laws/경우/12-떨림.mjs [이름 …]
+import { go, r, K, B } from './함께.mjs';
+import { lab } from './8-스밈.mjs';
+import { man, rest, pose, grip, force } from '../../../engine/test/kit.js';
+const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x }), all = (w, kind) => w.T.all().filter((o) => o.kind === kind);
+const wall = (mat, th, x = {}) => box(mat, [7.9, 1.5, th], x);
+const kinds = { 흙벽: wall('흙', 0.15), 새흙벽: wall('흙', 0.15), 널벽: wall('나무', 0.02), 짚벽: wall('마른풀', 0.2, { fill: 0.5 }), 천막: wall('천', 0.001), 옆벽: box('흙', [0.15, 1.5, 7.9]), 담: box('흙', [1.5, 1, 0.15]), 선반: { mat: '나무', parts: [{ block: [0, 1.2, 0], h: [0.8, 0.02, 0.15] }, { block: [0.75, 0.6, 0], h: [0.04, 0.58, 0.1] }, { block: [-0.75, 0.6, 0], h: [0.04, 0.58, 0.1] }] }, 달걀: { mat: '날것', parts: [{ rod: [[0, 0.02, 0], [0, 0.035, 0]], r: 0.02 }] }, 질그릇: box('질그릇', [0.05, 0.05, 0.05], { fill: 0.4 }), 큰돌: box('돌', [0.4, 0.4, 0.4]), 널다리: box('나무', [0.3, 0.03, 4]), 토막: box('나무', [0.15, 0.15, 0.15]) };
+const truth = { 달걀: { of: { 물: 0.75, 단백질: 0.13, 기름: 0.11, 광물: 0.01 }, leak: 0.002 } };
+const L = (first, people, plans, o = {}) => lab(first, { sky: { wind: 0.5, air: { day: 20, night: 20 } }, people, plans, ...o, kinds: { ...kinds, ...o.kinds }, truth });
+const say = (p, loud) => ({ acts: [rest(200)], why: '말', say: { to: { p, face: 1 }, loud, c: { s: 'well', w: 'i' } } });
+const ears = (w, k = 1) => (w.log[k] ?? []).flatMap((v) => v.heard ?? []).map((h) => [r(h.loud), h.noise ?? (h.c ? '알아들음' : '못알아들음')]);
+export const S = {
+  // 잘 옮긴다. 벽 너머 말소리를 벽에 귀를 붙이고, 1m 떨어져서. 멀리 걷는 이의 발소리를 땅에 누워서와 서서. 나와야 하는 것: 붙인 귀와 누운 몸이 더 잘 안다
+  '잘옮긴다': () => ({ 벽너머말소리: [0.35, 1.2].flatMap((d) => ['흙벽', '널벽'].map((k) => { const w = L([{ kind: k, at: { p: [0, 0, 0] } }], [man(1, [0, 0, -d]), man(2, [0, 0, 1])], { 1: [[rest(99)]], 2: [[rest(5)], say([0, 0, -d], 1)] }); w.run(20); return [k, '벽에서 ' + d + 'm', ears(w)]; })), 발소리: ['stand', 'lie'].map((q) => { const w = L([], [man(1, [0, 0, -7], { at: { pose: q } }), man(2, [-2, 0, 2]), man(3, [2, 0, 2])], { 1: [[rest(99)]], 2: [[{ act: { do: 'go', path: [[-2, 0, -3]], pace: 1 } }, rest(99)]], 3: [[{ act: { do: 'go', path: [[2, 0, -3]], pace: 1 } }, rest(99)]] }); w.run(15); return [q, '둘이 달린 것을 들었나', ears(w)]; }), 널다리: (() => { const w = L([{ kind: '널다리', at: { p: [0, 0.3, 0] } }], [man(1, [0, 0.36, -3.5]), man(2, [0, 0.36, 3.5])], { 1: [[rest(99)]], 2: [[{ act: { do: 'go', path: [[0, 0.36, 0]], pace: 1 } }, rest(99)]] }); w.run(15); return [ears(w), (w.log[1] ?? []).flatMap((v) => v.felt ?? [])]; })() }),
+  // 못 옮긴다. 같은 말소리가 흙벽 · 새흙벽 · 짚 · 널 · 천막 뒤에서. 나와야 하는 것: 1㎡가 무거울수록 막고 천막은 거의 안 막는다
+  '못옮긴다': () => [null, '천막', '널벽', '짚벽', '흙벽', '새흙벽'].map((k) => { const w = L(k ? [{ kind: k, at: { p: [0, 0, 0] } }] : [], [man(1, [0, 0, -1.5])], { 1: [[rest(99)]] }); return [k ?? '없음', '1㎡_kg', k ? r(w.T.kg(all(w, k)[0].k) / (15.8 * 3)) : 0, '남는몫', r(w.bench.from.muffles([0, 1.5, 1.5], [0, 1.5, -1.5], 1e-9))]; }),
+  // 비슷하다. 문을 연 방과 닫은 방, 담을 돌아온 소리와 지난 소리. 나와야 하는 것: 둘을 더한 것이 들린다
+  '비슷하다': () => { const at = (first) => { const w = L(first, [man(1, [0, 0, -1.5])], { 1: [[rest(99)]] }); return r(w.bench.from.muffles([0, 1.2, 1.5], [0, 1.2, -1.5], 1e-9)); }, two = (th) => ({ 돌아오는길만: at([{ kind: '담돌', at: { p: [0, 0, 0] } }]), 둘다: 0 }); const run = (mat, th) => { const w = L([{ kind: 'x', at: { p: [0, 0, 0] } }], [man(1, [0, 0, -1.5])], { 1: [[rest(99)]] }, { kinds: { x: box(mat, [1.5, 1, th]) } }); return r(w.bench.from.muffles([0, 1.2, 1.5], [0, 1.2, -1.5], 1e-9)); }, full = (mat, th) => { const w = L([{ kind: 'x', at: { p: [0, 0, 0] } }], [man(1, [0, 0, -1.5])], { 1: [[rest(99)]] }, { kinds: { x: box(mat, [7.95, 6, th]) } }); return r(w.bench.from.muffles([0, 1.2, 1.5], [0, 1.2, -1.5], 1e-9)); };
+    return ['돌', '나무', '천'].map((m) => { const th = m === '천' ? 0.004 : m === '나무' ? 0.008 : 0.15; return [m, '낮은담_돌고지나고', run(m, th), '높은벽_지나기만', full(m, th), '무거운낮은담_돌기만', run('쇠', 0.15)]; }); },
+  // 세다. 선반 곁 1m에 2m에서 512kg 돌이 떨어진다. 나와야 하는 것: 달걀과 그릇이 떨다 떨어지고 물이 일렁인다
+  '세다': () => { const w = L([{ kind: '선반', at: { p: [0, 0, 0] } }, { kind: '달걀', at: { p: [0.2, 1.22, 0.1] } }, { kind: '질그릇', at: { p: [-0.2, 1.22, 0.09] } }, { kind: '큰돌', at: { p: [0, 3, 1.2] } }], [man(1, [3, 0, 0])], { 1: [[rest(99)]] }); const f = () => ['달걀', '질그릇', '큰돌'].map((k) => ((o) => [k, o ? w.T.at(o.k, w.own.time.read.now()).p.map((v) => r(v)) : '없음'])(all(w, k)[0])); const a = f(); w.run(20); return { 돌_kg: r(w.T.kg(all(w, '큰돌')[0].k)), 처음: a, 뒤: f(), 들은것: ears(w), 닿은것: (w.log[1] ?? []).flatMap((v) => v.felt ?? []) }; },
+  // 여럿이다. 말소리 하나, 넷이 한꺼번에 말할 때, 비가 쏟아질 때. 나와야 하는 것: 더한 만큼 크고 그 속의 말은 못 알아듣는다
+  '여럿이다': () => [['혼자', 1, 0], ['넷이함께', 4, 0], ['폭우', 1, 25]].map(([n, many, rain]) => { const w = L([], [man(1, [0, 0, 0]), ...[0, 1, 2, 3].slice(0, many).map((i) => man(2 + i, [2 + i * 0.7, 0, 2.5]))], { 1: [[rest(300)]], ...Object.fromEntries([0, 1, 2, 3].slice(0, many).map((i) => [2 + i, [[rest(70)], say([0, 0, 0], i ? 1 : 0.15)]])) }, { sky: { rain, wind: 1, air: { day: 20, night: 20 } } }); w.run(100); return [n, ears(w)]; }),
+};
+if (process.argv[1].includes('12-')) await go(S);

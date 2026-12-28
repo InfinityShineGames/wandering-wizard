@@ -177,7 +177,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       s = spun(k),
       how = { per: K.per, d: things.grain(k), rub: rub(k) };
     /* 포갠 것은 하나씩 꼬인다. 여기서 주는 것은 하나의 몫이다 */ if (s) return strandOf(f, truth.mats[K.mat], { ...how, spun: { t: s.t, part: Math.min(1, s.W / s.t.J) / Math.max(1, o.n) } });
-    const at = o.kind;
+    const at = `${o.kind} ${how.d}`;
     let L = CORDS.get(f);
     if (!L) CORDS.set(f, (L = new Map()));
     if (!L.has(at)) L.set(at, strandOf(f, truth.mats[K.mat], how));
