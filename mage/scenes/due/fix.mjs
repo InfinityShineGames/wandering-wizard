@@ -1,6 +1,6 @@
 // 고쳤다고 적힌 것을 처지를 바꿔 다시 본다. node scenes/due/fix.mjs <지적 번호 …>. 엔진은 읽기만 한다
 // 줄마다 적은 「바른 답」은 돌리기 앞에 적었다
-import { place, body, now, play, say, r } from './kit.mjs';
+import { place, body, now, mind, play, say, r } from './kit.mjs';
 import { yard, live as grow } from '../../engine/test/yard.js';
 import { man, pose, rest } from '../../engine/test/kit.js';
 import { scene, ground } from '../../engine/test/kit4.js';
@@ -22,6 +22,10 @@ await play({
       }
       say(kind + '로 적음', n, '| 부러진 가장 낮은 높이', at === null ? '3m에서도 안 부러짐' : at + 'm');
     }
+  }],
+  '67-1': ['추위 55인 이가 옷을 입고 찬물을 마시며 밤을 두 시간 산다. 마음에는 앞서 한 일이 마저 할 만큼(due)이 남아 있다. 고장: 마저 올 덕을 지금 다 온 것으로 쳐서 추위 51인 사람이 저를 0으로 놓고 견준다. 바른 답: 견주기는 느끼는 그대로에서 시작한다', () => {
+    const w = place({ h: 21, water: 3, sky: { wind: 2, air: { day: 12, night: 6 } }, who: { body: { cold: 55, thirst: 30, tired: 30 } }, first: [{ kind: '옷', at: { p: [1, 0, 1] } }, { kind: '침대', at: { p: [-2, 0, 0] } }] });
+    for (const t of [10, 30, 60, 120]) { w.run(t * 60 - (now(w) - 75600)); const q = mind(w); say(t + '분', '| 느끼는 추위', r(q.m.self.g.cold, 0), '배김', r(q.m.self.g.sore, 0), '| 마저 올 줄 아는 만큼', JSON.stringify(r(Object.fromEntries(Object.entries(q.F.due(q.m)).filter(([g]) => /cold|sore/.test(g))), 0)), '| 견주기의 처음 값: 추위', r(q.F.state(q.m).cold, 0), '배김', r(q.F.state(q.m).sore, 0)); }
   }],
   '67-3': ['물가(x 5부터 물)의 여러 데에 누워 반 시간. 고장: 몸의 스무 날에 하나만 걸치고 누워 한 시간에 140 ~ 572 배긴다. 바른 답: 못 눕거나, 누웠으면 맨땅에서와 비슷하게 배긴다', () => {
     for (const [x, z] of [[-3, 0], [4.5, 1.7], [4.5, 2.7], [4.88, 2.4], [4.7, 0], [7.5, 0.3], [7.2, 1]]) for (const dir of [[1, 0], [0, 1]]) {
