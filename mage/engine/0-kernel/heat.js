@@ -198,8 +198,8 @@ export const settle = (N, L, air, sec) => {
 // 두 것이 맞닿은 데의 온도: 열을 머금고 내주는 힘(√ 빠르기 × 무게 × 데우는 열)대로 만난다. 쇠는 제 온도 그대로 닿고, 천은 뜨거워도 미지근하다
 const pull = (m) => sqrt(m.lead * m.dens * m.c);
 export const meet = (a, Ta, b, Tb) => (Ta * pull(a) + Tb * pull(b)) / (pull(a) + pull(b));
-// 열 q(W/㎡)를 sec 초 쬔 겉이 붙나. crit 붙기까지 버티는 열, T 지금 온도. 버티는 열을 넘고, 두꺼운 것의 겉이 그 동안 붙는 온도에 이르러야 한다(π/4 × 빠르기 · 무게 · 데우는 열, Quintiere)
-export const kindles = (m, crit, T, q, sec) => {
-  const at = level(crit, 20);
+// 열 q(W/㎡)를 sec 초 쬔 겉이 붙나. at 붙는 온도, T 지금 온도. 그 온도의 겉이 내주는 것보다 많이 받고(crit), 두꺼운 것의 겉이 그 동안 붙는 온도에 이르러야 한다(π/4 × 빠르기 · 무게 · 데우는 열, Quintiere)
+export const kindles = (m, at, T, q, sec) => {
+  const crit = loses(at, 20);
   return T >= at || (q + loses(T, 20) >= crit && q * sqrt(sec) >= sqrt(0.785) * pull(m) * Math.max(0, at - T));
 };

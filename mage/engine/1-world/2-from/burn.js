@@ -12,9 +12,8 @@ const sqrt = Math.sqrt,
   SHUT = 0.02,
   /* 큰 것은 불 하나가 이만한 넓이만 데운다(㎡) · 이보다 뜨거워야 멀리까지 데운다(도). 잠정 */ HEATED = 0.25,
   WARM = 60,
-  /* 다 타고 재로 남는 몫(옛 화로: 장작 하나에 재 0.15kg) · 숯의 열(J/kg, 재질표의 숯) · 트인 숯의 겉 1㎡ 에서 1초에 타는 숯(kg). 장작 하나의 숯이 드러난 채 110분 가는 데 맞췄다 */ ASH = 0.1,
-  COAL = 29e6,
-  RED = 4.5e-4,
+  /* 숯의 열(J/kg) · 트인 숯의 겉 1㎡ 에서 1초에 타는 숯(kg). 트인 겉에 드는 산소 2.7g(Qin 등)이 태우는 만큼이다: 산소 2.67kg에 탄소 1kg */ COAL = 29e6,
+  RED = 1e-3,
   /* 불꽃은 트인 때의 이만큼은 공기가 들어야 난다. 겉에서 뿜는 김이 4g/㎡·s 밑이면 꺼진다(Emberley 등). 트인 데서 타는 나무는 11 ~ 13g 이다 · 속으로 타는 불도 공기가 0.08g/㎡·s 는 들어야 탄다(Qin 등). 트인 겉에는 2.7g 이 든다 */ FLAME = 0.33,
   STARVE = 0.03,
   /* 성분의 열 가운데 불에서 정말 나는 몫. 나머지는 타다 만 연기로 간다. 트인 장작불의 값 · 불꽃의 열은 드러난 겉에만 닿는다. 속까지 가는 짚단도 트인 겉 1㎡ 에서 1초에 12g 까지만 김이 난다(Emberley 등) */ DONE = 0.85,
@@ -28,7 +27,7 @@ const TOP = [800, 600],
   /* 땅 가까이 부는 여느 바람(1.5m/s)이 앗고 대는 만큼은 위의 값에 들어 있다. 겉에 스치는 공기(W/㎡·도)가 이보다 셀 때만 는다. 불꽃은 제가 끌어올리는 바람이 있어 더 센 바람이라야 는다 */ USUAL = 10.6,
   STIR = 15,
   /* 공기를 이만큼 쓰면 불꽃이 죽는다: 산소가 21%에서 15%로 */ THIN = 0.3;
-export { ALIVE, ASH, COAL, HOT, MOST, RAYS, TOP };
+export { ALIVE, COAL, HOT, MOST, RAYS, TOP };
 export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, ground, known, truth, inner, cloak }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat];
@@ -104,22 +103,21 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
   };
   // 트인 땅 위에서 불꽃으로 타는 세기(W): 1초에 나는 김 × 그 열. 두께로 드는 만큼과 드러난 겉이 내는 만큼 가운데 모자란 쪽이다. 타 들어갈수록 남은 겉이 준다. q 땔감으로 본 것
   const open = (o, q = fuel({ ...o, s: {} })) => {
-    if (!mat(o).crit || !(q.heat > 0)) return 0;
+    if (!(q.heat > 0) || q.char >= 1) return 0;
     const left = Math.max(0, 1 - q.was / (1 - q.char)),
       gas = Math.min(q.kg * fronts(things.form(o.k).half, mat(o).dens) * sqrt(left), GIVES * rind(o.k).A);
     return gas * q.heat * (1 - q.coal) * (1 - things.mix(o).wicks);
   };
-  /* 열 가운데 숯에 남는 몫 */ const cinder = (m, heat) => (heat ? Math.min(0.9, Math.max(0, ((m.char ?? 0) - ASH) * COAL) / heat) : 0);
-  // 땔감으로 본 것: { kg 처음의 무게, was 탄 몫, char 숯으로 남는 몫, coal 열 가운데 숯에 남는 몫, sap 1kg 이 품은 물, heat 1kg 의 열 }
+  // 땔감으로 본 것: { kg 처음의 무게, was 탄 몫, char 김이 다 빠진 뒤 남는 몫(숯과 재), ash 다 타고 남는 몫, coal 열 가운데 숯에 남는 몫, sap 1kg 이 품은 물, heat 1kg 의 열 }
   const fuel = (o) => {
-    const m = mat(o),
+    const M = things.mix(o),
       was = o.s.burnt ?? 0,
-      char = m.char ?? 0,
-      own = things.mix(o).sap,
+      char = Math.min(1, M.char + M.ash),
+      own = M.sap,
       left = own * (1 - (o.s.sere ?? 0)),
       sap = left / Math.max(1e-6, 1 - own + left),
-      heat = DONE * things.mix(o).heat * (1 - sap);
-    return { kg: things.weighs({ ...o, s: { ...o.s, wet: 0 } }) / Math.max(1e-6, 1 - was), was, char, sap, heat, coal: cinder(m, heat) };
+      heat = DONE * M.heat * (1 - sap);
+    return { kg: things.weighs({ ...o, s: { ...o.s, wet: 0 } }) / Math.max(1e-6, 1 - was), was, char, ash: M.ash, sap, heat, coal: heat > 0 ? Math.min(1, (M.char * COAL) / heat) : 0 };
   };
   // 공기가 드는 몫 s(그 가운데 앞의 빈 데서 드는 몫 void)와 열을 잃는 몫 l. 트인 땅 위에 놓인 것이 저마다 1이다. 땅에 묻히거나 물에 잠긴 겉에는 공기가 안 든다. 공기가 안 드는 겉은 타지 않으므로 제 두께를 지나온 열만 잃는다
   const draws = (f) => {
@@ -185,7 +183,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       l = d.l * (1 + Math.max(0, blow - USUAL) / HOT),
       air = sky.air(time.now()),
       rest = air + ((ember ? TOP[1] : TOP[0]) - air) * Math.min(MOST, s / l);
-    /* 한 분에 낼 수 있는 것은 남은 것까지다 */ const most = (q.kg * (ember === 2 ? COAL * (1 - ASH - q.was) : ((1 - q.char - q.was) * q.heat * (ember ? 1 : 1 - q.coal)) / (ember ? 1 : 1 - q.char))) / MINUTE;
+    /* 한 분에 낼 수 있는 것은 남은 것까지다 */ const most = (q.kg * (ember === 2 ? COAL * (1 - q.ash - q.was) : ((1 - q.char - q.was) * q.heat * (ember ? 1 : 1 - q.coal)) / (ember ? 1 : 1 - q.char))) / MINUTE;
     return { ...d, s: s < STARVE ? 0 : s, l, ember, W0, W: s < STARVE ? 0 : Math.min(Math.max(0, most), W0 * s * Math.max(0, Math.min(1, ((o.s.heat ?? rest) - ALIVE) / Math.max(1, rest - ALIVE)))) };
   };
   let was = '',

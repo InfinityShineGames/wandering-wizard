@@ -424,6 +424,13 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
         m = runs(o) && mixOf(o);
       return m && m.visc !== undefined ? slurry(m.visc, 1 - read.fluid(k)) : undefined;
     },
+    /* 다 타고 남는 성분의 몫. 여느 재와 같으면 없다 */ leaves: (k) => {
+      const of = made(need(k)) ?? {},
+        L = Object.keys(of).filter((n) => truth.stuff[n].ash).sort(),
+        all = L.reduce((s, n) => s + of[n], 0),
+        q = Object.fromEntries(L.map((n) => [n, of[n] / all]));
+      return !L.length || alike(q, made({ kind: truth.ash })) ? undefined : q;
+    },
     /* 녹고 어는 줄들(0-kernel/stuff) */ thaws: (k) => {
       const o = need(k),
         f = formOf(o);

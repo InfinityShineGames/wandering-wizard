@@ -6,7 +6,7 @@ export const needs = {
   read: ['things.of', 'things.all', 'things.mix', 'things.visc', 'things.thaws', 'things.hot', 'things.near', 'things.dry', 'things.warmth', 'things.own', 'things.lost', 'things.sips', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle', 'from.face', 'from.blood'],
   submit: ['things.turn', 'things.lose', 'fire.light', 'ground.bake', 'bodies.need'],
 };
-import { kindles, level, meet, settle, sum } from '../0-kernel/heat.js';
+import { kindles, meet, settle, sum } from '../0-kernel/heat.js';
 import { boil, latent } from '../0-kernel/steam.js';
 import { carries, sweats } from '../0-kernel/blood.js';
 import { points } from '../0-kernel/body.js';
@@ -429,15 +429,16 @@ export const make = (read, submit, truth, known) => {
       if (Math.abs(off) > LEAST) ops.push(['things.turn', x.k, { spot: off }]);
       if (Math.abs(hot) > 0.5 || (hot && !face.has(x.k))) ops.push(['things.turn', x.k, { skin: hot }]);
       if (x.s.bare && (cool || !n.warms)) ops.push(['things.turn', x.k, { bare: -Math.min(x.s.bare, cool ? 1 : T / 3600) }]);
-      /* 붙을 만큼 뜨거워졌나: 제 온도로든, 쬐는 열로든, 닿은 데의 온도로든 */ if (!m.crit || !sere(x)) continue;
+      /* 붙을 만큼 뜨거워졌나: 제 온도로든, 쬐는 열로든, 닿은 데의 온도로든 */ const lights = things.mix(x).lights;
+      if (!lights || !sere(x)) continue;
       const w = from.cloak.of(x);
-      let by = heat.by && kindles(w, m.crit, now, x === o ? heat.q : 0, T) ? heat.by : 0;
+      let by = heat.by && kindles(w, lights, now, x === o ? heat.q : 0, T) ? heat.by : 0;
       if (!by && x === o)
         for (const y of beside) {
-          if (!by && !y.body && y.T > now && kindles(w, m.crit, meet(from.cloak.of(y.o), y.T, w, now), 0, T)) by = y.o.k;
+          if (!by && !y.body && y.T > now && kindles(w, lights, meet(from.cloak.of(y.o), y.T, w, now), 0, T)) by = y.o.k;
         }
       const y = ground.level(n.p[0], n.p[2]);
-      /* 붙은 겉은 붙는 온도다 */ if (by && (y === null || y <= things.boxes(x.k, t)[0].c[1])) ops.push(['fire.light', { k: x.k, t, from: by }], ['things.turn', x.k, { heat: Math.max(0, level(m.crit, 20) - (cool ? 0 : at)) }]);
+      /* 붙은 겉은 붙는 온도다 */ if (by && (y === null || y <= things.boxes(x.k, t)[0].c[1])) ops.push(['fire.light', { k: x.k, t, from: by }], ['things.turn', x.k, { heat: Math.max(0, lights - (cool ? 0 : at)) }]);
     }
     O.push(...ops);
   };

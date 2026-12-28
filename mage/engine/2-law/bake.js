@@ -4,7 +4,7 @@ import { PACK } from '../0-kernel/mash.js';
 import { able, dies, fronts, pace, turned, warm } from '../0-kernel/stuff.js';
 export const needs = {
   read: ['things.all', 'things.of', 'things.thaws', 'things.still', 'things.kept', 'things.cave', 'joins.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now', 'sky.air'],
-  submit: ['things.lose', 'things.gain', 'things.turn', 'things.shape', 'news.put'],
+  submit: ['things.turn', 'things.shape'],
 };
 const /* 고인 것이 퍼지다 멎는 두께(m): 겉이 당기는 힘과 제 무게가 맞서는 데. 녹은 밀랍 3.3mm */ POOL = 0.0033,
   /* 다 누레진 것을 1로, 이만큼까지 검어진다 */ BLACK = 3,
@@ -44,18 +44,10 @@ export const make = (read, submit, truth, known) => {
     const face = heat + (o.s.skin ?? 0),
       brown = o.s.brown ?? 0;
     if (m.browns.length && brown < BLACK) ((n) => n > 1e-6 && (d.brown = Math.min(BLACK - brown, n)))(turned(m.browns, face, T) * Math.min(1, 2 * m.browns.reduce((s, q) => s + q[3], 0)));
-    /* 뜨거운 겉부터 숯이 되어 든다. 숯이 남는 재질은 숯에서 멎고, 안 남는 것은 재까지 간다 */ const coal = pace(...COALS, face);
+    /* 뜨거운 겉부터 숯이 되어 든다. 숯에서 멎는다. 숯은 불이 붙어야 탄다(burn) */ const coal = pace(...COALS, face);
     if (m.heat && coal > 0) {
-      const char = truth.mats[known.kinds[o.kind].mat].char ?? 0,
-        burnt = o.s.burnt ?? 0,
-        q = Math.min(T / (1 / coal + 1 / fronts(h, truth.mats[known.kinds[o.kind].mat].dens)), char ? Math.max(0, 1 - char - burnt) : 1);
-      if (!char && burnt + q >= 1 - Math.max(0.01, m.ash)) {
-        const kg = things.kg(o.k),
-          keep = kg * Math.max(0.01, m.ash);
-        return truth.ash
-          ? [['things.lose', o.k, o.n, o.at, truth.why.burn], ['things.gain', { kind: truth.ash, n: keep, s: { heat } }, o.at, truth.why.burn], ['news.put', { t, kind: 'event', p: things.at(o.k, t).p, what: { like: truth.ash, was: [o.kind], how: 'fire' }, loud: 0.02 }]]
-          : [];
-      }
+      const burnt = o.s.burnt ?? 0,
+        q = Math.min(T / (1 / coal + 1 / fronts(h, truth.mats[known.kinds[o.kind].mat].dens)), Math.max(0, 1 - m.char - m.ash - burnt));
       if (q > 1e-6) d.burnt = q;
     }
     return Object.keys(d).length ? [['things.turn', o.k, d, ...(d.burnt ? [truth.why.burn] : [])]] : [];
