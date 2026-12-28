@@ -7,8 +7,8 @@ import { bodyShape } from '../0-kernel/body.js';
 export const make = (C, W, X, R, B, F) => {
   const A = C.lore;
   const { aside, flush } = F;
-  const { base, things, wide, boxes } = B;
-  const { flows, kin } = R;
+  const { base, things, wide, boxes, off } = B;
+  const { flows, kin, gaps } = R;
   const toward = (m, p, d) => aside(p, m.self.p, d);
   const take = (m, s, n = 1) => {
     const P = W.reach(m, s.p, s);
@@ -45,6 +45,13 @@ export const make = (C, W, X, R, B, F) => {
       }
     return null;
   };
+  // 그것을 집어 그 곁의 빈 바닥에 내려놓는다 { to 놓을 데, acts }. 그려 본 것과 하는 것이 한 군데다
+  const shift = (m, s) => {
+    const P = W.reach(m, s.p, s),
+      e = P?.at(-1) ?? m.self.p,
+      to = P && spare(m, s.like, e, s.p);
+    return to && { to, acts: [...take(m, s, s.n), { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: to }, ...(s.n > 1 ? { n: s.n } : {}) } }] };
+  };
   const draw = (m, h, V, f) => {
     const P = W.reach(m, f.p, f.s);
     if (!P || !W.near(m, base(m), LAY)) return null;
@@ -68,6 +75,7 @@ export const make = (C, W, X, R, B, F) => {
     for (const [c, s] of ROUND) {
       const to = flush(m, like, b, space, c, s),
         L = boxes({ like, p: to });
+      /* 놓아 보니 안 되던 데다 */ if (X.sour(m, 'lay', to)) continue;
       if (near.some((q) => boxes(q).some((y) => L.some((x) => overlap(x, y) > 0.01)))) continue;
       const P = W.reach(m, to, b);
       /* 거기 선 제 몸도 자리를 차지한다. 제 발밑에 놓으려 하면 딴 데로 밀려나, 대려던 것에 안 닿는다 */ if (P && !bodyShape('stand', m.tall, 1, 1).some((o) => L.some((x) => overlap(moved(boxOf(o), P.at(-1) ?? m.self.p, [0, 0, 0, 1]), x) > 0.01))) return { P, p: to };
@@ -95,6 +103,11 @@ export const make = (C, W, X, R, B, F) => {
       }
     return b;
   };
+  // 거기 누우면 어느 쪽으로 뻗나. 곁에 있으면 몸이 달라지더라는 것 가운데 가장 가까운 것의 옆으로 눕는다. 그래야 앉아 있을 때와 같은 만큼 떨어진다
+  const beside = (m, p) => {
+    const t = things(m).filter((s) => !s.in && s.hand === undefined && gaps(m, s.kin).length && gap(s.p, p) > 0.05).map((s) => ({ s, d: off(s, p) })).sort((a, b) => a.d - b.d)[0];
+    return t && t.d < C.form({ like: C.body }).top ? ((x, z) => ((n) => [-z / n, x / n])(Math.sqrt(x * x + z * z)))(t.s.p[0] - p[0], t.s.p[2] - p[2]) : null;
+  };
   // 거기 가서 그렇게 있는다. 덮을 것이 있으면 먼저 쥐고, 누운 뒤에 덮는다
   const stay = (m, o, sec) => {
     if (o.free) return ((L) => L && [...X.free(m), ...L])(stay(m, { ...o, free: 0 }, sec));
@@ -112,7 +125,11 @@ export const make = (C, W, X, R, B, F) => {
     const P = o.p === m.self.p ? [] : W.near(m, o.p, 0.35);
     if (!P) return null;
     const e = P.at(-1) ?? m.self.p;
-    /* 어디에 그렇게 있으려는지를 적는다. 안 되면 그 자리가 안 됐던 데로 남는다 */ return [...X.go(m, P), { act: { do: 'pose', pose: o.pose, ...(o.p === m.self.p ? {} : { at: [o.p[0], e[1], o.p[2]] }) } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [e[0], e[1] + 0.3, e[2]] } } }] : []), rest];
+    /* 어디에 그렇게 있으려는지를 적는다. 안 되면 그 자리가 안 됐던 데로 남는다 */ return [...X.go(m, P), { act: { do: 'pose', pose: o.pose, ...(o.p === m.self.p ? {} : { at: [o.p[0], e[1], o.p[2]] }), ...((d) => (d ? { dir: d } : {}))(o.pose === 'lie' ? beside(m, o.p) : null) } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [e[0], e[1] + 0.3, e[2]] } } }] : []), rest];
   };
-  return { take, leg, bring, draw, join, eat, stay };
+  // 몸에 걸친 것 하나를 곁에 벗어 놓는다
+  const strip = (m, s) => ((p) => p && [{ act: { do: 'join', how: 'lay', what: s.on, to: { p } } }])(spare(m, s.like, m.self.p, [m.self.p[0] + 1, 0, m.self.p[2]]));
+  // 곁의 것을 집어 입는다
+  const don = (m, s) => ((L) => L && [...L, { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { worn: 1 } } }])(take(m, s, 1));
+  return { take, leg, bring, shift, draw, join, eat, stay, strip, don };
 };

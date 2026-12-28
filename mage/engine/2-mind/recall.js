@@ -3,8 +3,9 @@
 import { once } from './once.js';
 import { darkAt } from '../0-kernel/day.js';
 import { gap } from './memory.js';
+import { AWAY, farOf } from './lore.js';
+export { AWAY };
 export const DAY = 1440;
-export const /* 겪어 본 데가 없는 것의 거리의 칸(m) */ AWAY = [0.4, 0.8, 1.6];
 export const /* 한 일과 곁에 있던 것은 마음에 남아 이만큼(시간)에 걸쳐 흐려진다. 남은 만큼 나중에 달라진 것의 덕을 나눠 받는다. 잠정 */ LATE = 3;
 export const /* 한 번에 삼키는 가장 많은 만큼(흐르는 것 kg, 온전한 것 개). 잠정 */ GULP = 1.2;
 export const BITES = 3;
@@ -86,6 +87,10 @@ export const make = (C, M, X) => {
   const naked = (m, pose, i) => mine(m, 'p ' + pose + ' ' + i, () => A.bare(pose, i)) ?? {};
   /* 깔고 · 덮고 누우면 한 시간에 */
   const laidOn = (m, i, how) => mine(m, how[0] + ' ' + A.same(i), () => { const l = like(m, i, (b) => laidOn(m, b, how)); return l ? l.e : A.laid(i, how); });
+  /* 입거나 지고 있으면 맨몸보다 한 시간에. 입어 본 적 없으면 몸에 닿았을 때의 것이다 */
+  const clad = (m, i) => mine(m, 'c ' + A.same(i), () => { const l = like(m, i, (b) => clad(m, b)); return l ? l.e : (A.clad(i) ?? beside(m, i, 0)); });
+  /* 처음 기억을 겪던 몸은 이것들을 입고 있었다. 하늘 아래 그 자세의 줄에는 입은 것이 벌써 들어 있다. 그래서 안 입고 있으면 그만큼을 던다 */
+  const usual = A.wear.map((like) => A.same(A.kin({ like }).i));
   /* 그것에서 d 만큼 떨어져 있으면 한 시간에. 겪어 고친 것은 거리의 칸마다 */
   const beside = (m, i, d) => (d >= 2 * (A.gaps(i).at(-1) ?? AWAY.at(-1)) ? null : kept(m, i * 1e6 + Math.round(d * 1e4), () => {
     const l = like(m, i, (b) => beside(m, b, d)),
@@ -107,9 +112,12 @@ export const make = (C, M, X) => {
         c.near.set(+a, [...L, +g]);
       }
     }
-    const more = c.near.get(A.same(i));
-    return more ? kept(m, i, () => [...A.gaps(i), ...more].sort((a, b) => a - b), 'gap') : A.gaps(i);
+    const more = c.near.get(A.same(i)) ?? [],
+      t = !more.includes(0) && Object.keys(A.touch(i) ?? {}).length ? [0] : [];
+    return more.length || t.length ? kept(m, i, () => [...t, ...A.gaps(i), ...more].sort((a, b) => a - b), 'gap') : A.gaps(i);
   };
+  /* 어디까지 미치나(m). 곁에 있어도 달라질 것이 없는 것이면 -1 */
+  const reach = (m, i) => ((L) => (L.length ? farOf(L.at(-1)) : -1))(gaps(m, i));
   /* 한 번에 이만큼도 안 달라지면 아무 보람도 탈도 없는 것이다 */
   const plain = (e) => e && Object.fromEntries(Object.entries(e).filter(([n, v]) => n === 'sec' || v >= 1 || v <= -1));
   /* 삼키면 그 자리에서 하나마다 */
@@ -154,7 +162,7 @@ export const make = (C, M, X) => {
   // 그것에 대해 지금 믿는 것
   const belief = (m, key) => {
     const [k, a, b] = key.split(' ');
-    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
+    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
-  return { lidded, flows, kin, akin, sky, under, hour, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, band, gaps, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, bareLate };
+  return { lidded, flows, kin, akin, sky, under, hour, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, bareLate };
 };

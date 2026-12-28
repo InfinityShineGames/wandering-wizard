@@ -37,6 +37,11 @@ const over = (old, now, d) => {
   if (far.length) o.smell = { ...Object.fromEntries(far), ...now.smell };
   return o;
 };
+// 해 봤는데 안 됐다. 몇 번이나 그랬는지와 마지막 때를 적는다. 언제 다시 할지는 정하지 않는다: 될 가망이 준 만큼 드는 것이 늘 뿐이다(odds) 
+const fail = (m, f) => {
+  const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && there(o.p, f.p));
+  m.fails = [...m.fails.filter((o) => o !== was), { ...f, t: m.t, k: 1 + (was?.k ?? 0) }];
+};
 export const make = (C) => {
   const F = foods(C);
   // 믿는 벽들로 눈길이 막히나
@@ -69,10 +74,7 @@ export const make = (C) => {
       m.self = v.self;
       m.movers = v.movers;
       m.fails = m.fails.filter((f) => (f.k !== undefined ? odds(f, v.t) > 1.1 : v.t - f.t < Math.max(SOUR, f.sour ?? 0)));
-      /* 해 봤는데 안 됐다. 몇 번이나 그랬는지와 마지막 때를 적는다. 언제 다시 할지는 정하지 않는다: 될 가망이 준 만큼 드는 것이 늘 뿐이다(odds) */ const balk = (f) => {
-        const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && there(o.p, f.p));
-        m.fails = [...m.fails.filter((o) => o !== was), { ...f, t: v.t, k: 1 + (was?.k ?? 0) }];
-      };
+      const balk = (f) => fail(m, f);
       for (const d of v.did) {
         const g = d.act;
         /* 길의 끝에 못 닿았다: 선 데 앞이 막힌 것이다(사람에게 막히면 끊긴 것으로 온다) */ if (g.do === 'go' && g.path && !d.cut) {
@@ -135,7 +137,7 @@ export const make = (C) => {
             m.on[o.i] = 1;
             delete m.gone[o.i];
           }
-          if (o.look || m.look[o.i] || C.holds.has(o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...over(m.look[o.i] ?? (C.holds.has(o.i) ? { in: C.holds.get(o.i) } : undefined), o.look ?? {}, gap(eye, C.first[o.i].p)), t };
+          if (o.look || m.look[o.i] || C.within(m, o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...over(m.look[o.i] ?? (C.within(m, o.i) ? { in: C.within(m, o.i) } : undefined), o.look ?? {}, gap(eye, C.first[o.i].p)), t };
           sniff(C.first[o.i].kind, o.look);
           continue;
         }
@@ -197,6 +199,10 @@ export const make = (C) => {
         o.n = 0;
         o.t = t;
       }
+      /* 제가 놓은 것이 놓으려던 데에 없으면(차 있어 밀려났다) 그 자리는 안 되는 데다 */ for (const o of m.more) if (o.put) {
+        if (o.n === 0 || gap(o.p, o.put) >= 0.03) fail(m, { do: 'lay', p: o.put });
+        delete o.put;
+      }
     },
   };
   // 거기 있다고 믿는 몸들. 누군지 아는 사람과 모르는 몸
@@ -231,7 +237,7 @@ export const make = (C) => {
             m.gone[o.i] = t;
           }
         }]);
-      const K = m.look[o.i]?.in ?? C.holds.get(o.i),
+      const K = C.within(m, o.i),
         c = K?.find((x) => x.like === w.like);
       if (c) L.push([d, () => (m.look[o.i] = { ...(m.look[o.i] ?? {}), in: K.map((x) => (x === c ? { ...x, n: Math.max(0, x.n - n) } : x)), t })]);
     }
