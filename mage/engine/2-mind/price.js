@@ -5,6 +5,7 @@ import { toil, pile, press, brim, weight, ALL, tour } from './worth.js';
 import { once } from './once.js';
 import { MEND, HAND } from './ahead.js';
 import { gap } from './memory.js';
+import { FEEL } from './credit.js';
 import { SPAN, REACH } from './trust.js';
 import { STUFFED } from '../0-kernel/body.js';
 export const /* 한 번에 할 수 있는 만큼 가운데 얼마나 할지 견주는 몫들 */ SHARE = [0.1, 0.2, 0.35, 0.5, 0.75, 1];
@@ -192,24 +193,28 @@ export const make = (C, X, R, B, F) => {
     /* 삼키거나 제 몸으로 하는 것 모두 */ const O = mouths(m, T, p, 1)
         .filter((o) => (o.self || m.self.belly < STUFFED) && o.from < o.to)
         .map((o) => ({ o, use: o.self ? 0 : price(o.make?.a ?? o.t) })),
-      /* 느낌 g 를 달고 살 때 가장 싼 길 { K 한 번 나서는 데 드는 것, k 하나 푸는 데 축나고 드는 것, s 한 분에 풀리는 만큼, lag 풀리기 시작하기까지, c 분마다 드는 것, at 이만큼이면 갈 때, none 아는 길이 없다 } */ rule = (g) =>
-        once(m, 'rule ' + g, () => {
+      /* 느낌 g 를 푸는 길들. 싼 것부터 { K 한 번 나서는 데 드는 것, k 하나 푸는 데 축나고 드는 것, s 한 분에 풀리는 만큼, lag 풀리기 시작하기까지, c 분마다 드는 것, at 이만큼이면 갈 때, none 아는 길이 없다 }. 풀고 있는 동안은 딴 일을 못 하므로 드는 것은 매이지 않은 분마다로 센다: 느리게 푸는 길일수록 비싸다. 모든 면에서 못한 길은 뺀다 */ roads = (g) =>
+        once(m, 'roads ' + g, () => {
           const r = r0(g),
             u = usual(m),
-            by = (K, B, k, s, lag, x) => ((q) => ({ K: K + B.reduce((a, [b]) => a + b, 0), k, s, lag, c: q.c + k * r, at: q.at, ...x }))(tour(K, B, r, will(m)));
+            by = (K, B, k, s, lag, x) => ((n) => ((q) => ({ K: K + B.reduce((a, [b]) => a + b, 0), k, s, lag, c: q.c * n + k * r, at: q.at, ...x }))(tour(K / n, B.map(([b, room]) => [b / n, room / n]), r, will(m))))(1 + r / s);
           return [
             ...O.filter(({ o }) => !o.odd && o.e[g] < 0 && o.from <= 0).map(({ o, use }) => by(u * (o.min - o.sec), toll(m, o.e), (use + u * o.sec) / -o.e[g], -o.e[g] / Math.max(HAND, o.sec), o.min - o.sec)),
             ...S.filter(({ o, e }) => !o.odd && e[g] < 0).map(({ o, e }) => by(u * Math.max(HAND, o.min), [], 0, -e[g], o.min)),
             by(u * search(m, g), [], 0, 100 / HAND, search(m, g), { none: 1 }),
-          ].reduce((a, c) => (c.c < a.c ? c : a));
+          ]
+            .sort((a, b) => a.c - b.c)
+            .filter((a, i, L) => !L.slice(0, i).some((b) => b.K <= a.K && b.k <= a.k && b.s >= a.s && b.lag <= a.lag));
         }),
-      /* 느낌 g 가 x 인 채로 남으면 앞으로 더 드는 것. 저절로 느는 것은 가장 싼 길로 풀며 산다고 보고 센다: 갈 때가 되기 앞이면 갈 때가 가까워진 만큼, 지났으면 나서서 풀릴 때까지 */ owe = (g, x) => {
+      rule = (g) => roads(g)[0],
+      /* 느낌 g 가 x 인 채로 남으면 앞으로 더 드는 것. 저절로 느는 것은 가장 덜 드는 길로 풀며 산다고 보고 센다: 갈 때가 되기 앞이면 갈 때가 가까워진 만큼, 지났으면 나서서 풀릴 때까지. 다 풀렸으면 0이고 남은 만큼 는다 */ owe = (g, x) => {
         if (m.self.g[g] === undefined) return ail(m, g, x);
         const r = r0(g);
         if (!(r > 0)) return bear(m, g, x, r, DAY);
-        const q = rule(g),
-          /* 나서서 다 풀릴 때까지 견디는 것 */ out = (y) => ((z) => bear(m, g, y, r, q.lag) + bear(m, g, z, -q.s, z / q.s))(cap(y + r * q.lag));
-        return q.k * x + (x < q.at ? Math.max(0, q.K - ((q.c - q.k * r) * (q.at - x)) / r + pile(x, r, (q.at - x) / r, will(m))) + out(q.at) : q.K + out(x));
+        return roads(g).reduce((least, q) => {
+          const /* 나서서 다 풀릴 때까지 견디는 것 */ out = (y) => ((z) => bear(m, g, y, r, q.lag) + bear(m, g, z, -q.s, z / q.s))(cap(y + r * q.lag));
+          return Math.min(least, q.k * x + (x < q.at ? Math.max(0, q.K + out(q.at) - ((q.c - q.k * r) * (q.at - x)) / r + pile(x, r, (q.at - x) / r, will(m))) : q.K + out(x)));
+        }, Infinity);
       },
       /* 그렇게 하면 느낌마다 { x 끝에 얼마인가, s 드는 것 }: 그 동안 견디는 것과, 그 뒤에 남은 느낌 때문에 앞으로 드는 것. 떠난 뒤에 마저 올 것과 앞서 한 일이 아직 덜 한 것은 끝에 더한다 */ bears = (L, add) => {
         const left = still(L.reduce((s, [, t]) => s + t, 0)),
@@ -230,20 +235,26 @@ export const make = (C, X, R, B, F) => {
         );
       },
       /* 그것을 다 더한 것. L [[느낌마다 분마다, 몇 분, 떠난 뒤에 마저 올 만큼, 그 끝에 한꺼번에 달라지는 만큼], …], add 맨 끝에 한꺼번에 달라지는 만큼. 무엇을 하든 이것 하나로 견준다 */ cost = (L, add) => Object.values(bears(L, add)).reduce((u, o) => u + o.s, 0),
+      /* 다 하면 한꺼번에 달라지는 만큼은 그 일의 끝에 온다 */ ends = (L, add) => L.map((q, i) => (i === L.length - 1 ? [q[0], q[1], q[2], add] : q)),
       idle = new Map(),
       /* 견줄 둘 { still 여기 이대로 선 채로 있는 것, done 이것을 하고 남은 동안 여기 있는 것 }. 무엇을 하든 같은 때까지 센다: 돌아볼 때까지, 그보다 오래 걸리면 다 할 때까지. 금방 되는 일이라고 그동안만 견주면, 안 했을 때 견딜 것이 빠진다 */ pair = (L, add) => {
         const t = L.reduce((s, [, n]) => s + n, 0),
           T = Math.max(t, SPAN / 60);
         if (!idle.has(T)) idle.set(T, lasting(p, 'stand', R0, 0, T));
-        const M = L.map((q, i) => (i === L.length - 1 ? [q[0], q[1], q[2], add] : q));
+        const M = ends(L, add);
         return { T, still: idle.get(T), done: T > t ? [...M, ...lasting(p, 'stand', R0, t, T - t)] : M };
       },
-      costs = new Map(),
-      /* 여기 이대로 있는 것과 견주어 나은 만큼. L 하는 동안, add 다 하면 한꺼번에 달라지는 만큼, w 수고와 축나는 것 */ gain = (L, add, w) => {
+      stills = new Map(),
+      /* 여기 이대로 있는 것과 견주어 { u 나은 만큼, g 무엇이 가장 많이 나아지나, share 느낌마다 }. L 하는 동안, add 다 하면 한꺼번에 달라지는 만큼. 다 하고도 어느 느낌 하나 달라진 줄 모를 만큼이면 하나 마나다 */ gain = (L, add) => {
         const { T, still, done } = pair(L, add);
-        if (!costs.has(T)) costs.set(T, cost(still));
-        return costs.get(T) - cost(done) - w;
+        if (!stills.has(T)) stills.set(T, bears(still));
+        const A = stills.get(T),
+          B = bears(done),
+          moot = ALL_G.every((g) => Math.abs(A[g].x - B[g].x) < FEEL),
+          share = Object.fromEntries(ALL_G.map((g) => [g, moot ? 0 : A[g].s - B[g].s]));
+        return { u: ALL_G.reduce((s, g) => s + share[g], 0), g: F.reduce((a, g) => (share[g] > (share[a] ?? 0) ? g : a), null), share };
       },
+      /* t 분 늦게 하면 더 드는 것: 그동안 여기 있다가 하는 것과, 지금 하고 나서 그만큼 있는 것의 차이. 둘은 같은 때에 끝나므로 남는 느낌까지 하나의 셈으로 견준다. L(at) at 분 뒤에 할 때 그 하는 동안 */ late = (L, add) => (t) => (t > 0 ? ((M) => cost([...lasting(p, 'stand', R0, 0, t), ...ends(L(t), add)]) - cost([...M, ...lasting(p, 'stand', R0, M.reduce((s, q) => s + q[1], 0), t)]))(ends(L(0), add)) : 0),
       /* 그 값을 때로 나눈 것. 돌아볼 때까지는 다 같은 때다 */ pace = (u, t) => u / Math.max(t, SPAN / 60),
       /* 어떨지 모르는 것(key)을 dose 만큼 해 보는 값. 훨씬 낫거나 그대로거나 훨씬 나쁘거나로 어림한다(여섯에 하나, 넷, 하나). 나으면 앞으로 그 길로 산다. 나을 쪽은 창의력만큼, 나쁠 쪽은 겁만큼 무겁게 친다. K 그 길로 한 번 나서는 수고, w 타고나기를 끌리거나 역한 만큼, h 몇 시간에 걸쳐, use 하나마다 축나는 것 */ luck = (key, dose, K, w, h, use = 0) => {
         const known = belief(m, key),
@@ -263,9 +274,8 @@ export const make = (C, X, R, B, F) => {
             then = q ? way(a + wide * bares(m, key, g, dose, h), r) : 0;
           return u + (good * (here - owe(g, cap(x - d)))) / 6 - (bad * (owe(g, cap(x + d)) - here)) / 6 + (good * Math.max(0, now - then) * ahead(m)) / 6;
         }, 0);
-      },
-      /* 무엇이 가장 많이 풀리나 */ lead = (add) => F.reduce((a, g) => ((k) => (k > a.k ? { g, k } : a))(owe(g, G[g]) - owe(g, cap(G[g] + (add[g] ?? 0)))), { g: null, k: 0 });
-    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, pair, gain, pace, luck, lead };
+      };
+    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, gain, late, pace, luck, ahead: ahead(m) };
   });
   return { will, savor, usual, bear, living, tally };
 };

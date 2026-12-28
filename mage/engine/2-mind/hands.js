@@ -45,6 +45,13 @@ export const make = (C, W, X, R, B, F) => {
       }
     return null;
   };
+  // 그것을 집어 그 곁의 빈 바닥에 내려놓는다 { to 놓을 데, acts }. 그려 본 것과 하는 것이 한 군데다
+  const shift = (m, s) => {
+    const P = W.reach(m, s.p, s),
+      e = P?.at(-1) ?? m.self.p,
+      to = P && spare(m, s.like, e, s.p);
+    return to && { to, acts: [...take(m, s, s.n), { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: to }, ...(s.n > 1 ? { n: s.n } : {}) } }] };
+  };
   const draw = (m, h, V, f) => {
     const P = W.reach(m, f.p, f.s);
     if (!P || !W.near(m, base(m), LAY)) return null;
@@ -114,5 +121,5 @@ export const make = (C, W, X, R, B, F) => {
     const e = P.at(-1) ?? m.self.p;
     /* 어디에 그렇게 있으려는지를 적는다. 안 되면 그 자리가 안 됐던 데로 남는다 */ return [...X.go(m, P), { act: { do: 'pose', pose: o.pose, ...(o.p === m.self.p ? {} : { at: [o.p[0], e[1], o.p[2]] }) } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [e[0], e[1] + 0.3, e[2]] } } }] : []), rest];
   };
-  return { take, leg, bring, draw, join, eat, stay };
+  return { take, leg, bring, shift, draw, join, eat, stay };
 };
