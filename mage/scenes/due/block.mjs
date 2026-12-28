@@ -10,7 +10,7 @@ import { eve, kindsOf, tale } from '../../engine/test/lives.js';
 const sum = (L) => L.reduce((a, b) => a + b, 0),
   long = (f) => { const T = kindsOf('나뭇가지'); return { 나뭇가지: { ...T, parts: T.parts.map((p) => ({ ...p, rod: p.rod.map(([x, y, z]) => [x * f, y, z * f]) })) } }; };
 await play({
-  'H-2': ['빈 양동이(9L)와 3kg이 든 양동이 위 60cm에서 물이 쏟아진다. 고장: 넘치게 담는 것이 거절되어 세계가 선다. 바른 답: 9L까지 차고 나머지는 흘러 땅으로 간다. 무게가 맞고 세계는 간다', () => {
+  'H-2': ['빈 양동이와 3kg이 든 양동이 위 60cm에서 물이 쏟아진다. 고장: 넘치게 담는 것이 거절되어 세계가 선다. 바른 답: 통이 담는 만큼만 차고 나머지는 흘러 땅으로 간다. 무게가 맞고 세계는 간다', () => {
     for (const had of [0, 3]) for (const n of [8, 8.66, 9.9, 12, 30]) {
       const w = world([man(1, [0, 0, 0], { dir: [0, 1] })], [{ kind: '양동이', at: { p: [0, 0, 0.5] } }, ...(had ? [{ kind: '개울물', n: had, at: { in: 0 } }] : [])], { 1: [[rest(1e6)]] }, { ground: ground(), more: wild({}, { kinds: { 양동이: K.kinds.양동이, 개울물: K.kinds.개울물 }, truth: B.kinds }) }),
         all = () => w.T.total() + w.own.ground.read.total() - sum(Object.values(w.bench.sub.outside())), a = all();
