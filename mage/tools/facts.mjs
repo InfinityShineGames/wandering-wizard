@@ -167,6 +167,7 @@ export const READS = {
   'from.sea': LAND,
   'from.deep': (k, x) => x.F.deep(x.p),
   'from.soak.leaks': (k, x) => x.F.soak.leaks(k),
+  'from.soak.room': (k, x) => x.F.soak.room(k),
   'from.soak.takes': (k, x) => x.F.soak.takes(k, 60),
   'from.float.draft': (k, x) => x.F.float.draft(k) ?? undefined,
   'from.float.hull': (k, x) => (x.f.flows ? undefined : x.F.float.hull(k)),
