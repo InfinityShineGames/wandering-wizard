@@ -25,7 +25,7 @@ export const make = (read, submit, truth, known) => {
     if (!knead || !K.flows) return [['things.turn', o.k, { ...done, ...(film ? damp(film) : {}) }]];
     /* 거기 든 물 모두. 물이 여럿이면 저마다의 몫만큼 먹는다 */ const seas = (from.bath(o.k)?.seas ?? []).map(things.of),
       water = seas.reduce((s, q) => s + q.n, 0),
-      room = o.shape ? Infinity : from.soak.takes(o.k, Infinity).film,
+      room = o.shape ? Infinity : from.soak.room(o.k),
       add = Math.min(water, room, knead / STIR),
       took = add > DROP ? (water - add < 10 * DROP ? Math.min(water, room) : add) : 0,
       part = (q) => (q.n * took) / water,

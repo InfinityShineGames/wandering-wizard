@@ -3,10 +3,8 @@ import { twice } from './num.js';
 /* 물이 속에서 번지는 빠르기(㎡/s): 살과 뿌리의 속 1e-10 ~ 1e-9 의 가운데. 상자 모양의 가장 느린 물결. 20도 오르면 두 배, 언 물은 이만큼만. 잠정 */ const SEEP = 5e-10,
   WAVE = 2.47,
   ICE = 0.1,
-  /* 틈에 밴 물은 틈을 타고 열 곱절. 잠정 */ PORE = 10,
-  /* 겉과 틈은 재질의 dry(한 시간의 몫)의 이 곱절로 열 분에 물을 먹는다. 천이 열 분 남짓에, 장작이 한 시간쯤에 다 젖는다. 잠정 */ SOAK = 5,
-  TEN = 600;
+  /* 틈에 밴 물은 틈을 타고 열 곱절. 잠정 */ PORE = 10;
 // sec 초 동안 속의 물 가운데 겉까지 오가는 몫. half 반 두께 셋(m), T 온도
 export const seeps = (sec, half, T, pore) => sec * WAVE * SEEP * (pore ? PORE : 1) * twice((T - 20) / 20) * (T < -2 ? ICE : 1) * (1 / (half[0] * half[0]) + 1 / (half[1] * half[1]) + 1 / (half[2] * half[2]));
-// sec 초 동안 겉과 틈이 채우는 몫. pace 재질의 빠르기, wide 잘아져 겉이 넓어진 만큼
-export const soaks = (sec, pace, wide = 1) => (pace > 0 ? (SOAK * pace * wide * sec) / TEN : 0);
+// 물에 닿은 겉이 sec 초 동안 더 빨아들이는 물(kg). 마른 겉 1㎡ 는 wick·√때 만큼 먹고(Washburn 1921), 깊이 밸수록 먼 길을 가므로 더디다. has 벌써 든 물, skin 겉(㎡), part 그 가운데 닿은 몫
+export const soaks = (sec, wick, skin, part, has) => ((a) => Math.sqrt(has * has + a * a * sec) - has)(wick * skin * part);
