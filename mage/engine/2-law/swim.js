@@ -1,5 +1,5 @@
 // 깊은 물의 몸. 힘이 남은 몸은 엎드려 떠서 버티고, 버티는 만큼 지친다. 못 뜨는 몸은 가라앉아 숨이 막히고, 오래 막히면 숨진다
-import { MOUTH, FLAIL } from '../0-kernel/body.js';
+import { MOUTH, FLAIL, DEAD } from '../0-kernel/body.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.pose', 'things.load', 'things.kg', 'things.boxes', 'things.back', 'things.held', 'bodies.all', 'time.now', 'ground.level', 'ground.run', 'ground.y', 'from.float', 'from.gap', 'from.up'],
   submit: ['things.move', 'things.shape', 'bodies.need', 'bodies.gasp', 'bodies.ail', 'bodies.die', 'bodies.feel', 'bodies.told', 'news.put'],
@@ -8,11 +8,10 @@ export const needs = {
 const NECK = 0.8,
   BOTH = 0.8,
   KNEE = 0.4,
-  /* 떠 있는 한 분에 지치는 만큼 · 짐 15kg이면 두 배 · 못 쉰 분마다 앓는 만큼과 숨지는 분. 옛 엔진의 값 */ TIRE = 3,
+  /* 떠 있는 한 분에 지치는 만큼 · 짐 15kg이면 두 배 · 못 쉰 분마다 앓는 만큼. 옛 엔진의 값 */ TIRE = 3,
   LOAD = 15,
   /* 가라앉는 빠르기(m/s). 잠정 */ SINK = 0.5,
   CHOKE = 20,
-  DEAD = 4,
   /* 물에 빠진 것이 보이고 첨벙거리는 소리가 들리는 데(m). 잠정 */ FAR = 25;
 export const make = (read, submit, truth) => {
   const { things, bodies, time, ground, from } = read,

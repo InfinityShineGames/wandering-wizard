@@ -14,6 +14,8 @@ export const SHIFT = 1.25;
 export const MOUTH = { stand: 0.9, sit: 0.42, kneel: 0.58, crawl: 0.22, lie: 0.1 };
 // 떠서 버티다 이만큼 지치면 허우적거리는 것이 겉으로 보인다. 잠정
 export const FLAIL = 85;
+// 숨을 못 쉬고 숨지기까지(분)
+export const DEAD = 4;
 // 배에 들어가는 양(L). 60kg 어른이 2L, 몸무게를 따른다. 잠정
 export const bellyOf = (kg) => kg / 30;
 // 몸이 지닌 기운과 물과, 견딜 수 있는 찌꺼기. 0 ~ 100 은 저마다 제 몸이 지닌 것의 몫이고, 지닌 것은 몸무게를 따른다
@@ -38,3 +40,6 @@ export const bodyShape = (pose, tall, kg, rho) => {
   const o = FORM[pose](tall);
   return [{ pose, ...o, fill: kg / (volumeOf(o) * rho) }];
 };
+
+// 코와 혀가 타고나기를 끌리거나(+) 꺼리는(-) 만큼. 겪어 본 적 없는 것 앞에서만 쓰인다. 단내와 익은 냄새에 끌리고 썩은 냄새를 꺼린다(Steiner 1979의 갓난아이, Stevenson 2010의 냄새). 수는 잠정
+export const LURE = { 단내: 20, 구수: 12, toast: 20, foul: -80 };

@@ -1,0 +1,69 @@
+// 소리는 지나온 것의 무게와 두께, 돌아온 길, 거리만큼 여려진다. 말소리도 물소리도 같은 자다. 까닭을 하나씩 바꿔 본다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { world, man, rest } from './kit.js';
+import { ground } from './kit4.js';
+import { around, layers, through } from '../0-kernel/sound.js';
+import { spread } from '../0-kernel/water.js';
+/* 둘레를 다 막은 방 한 칸의 네 벽과 지붕. gap 문간의 너비 */ const room = (dens, thick, gap = 0) => {
+  const h = thick / 2,
+    side = (p, H) => ({ block: p, h: H });
+  return { kinds: { 방: { mat: '막', parts: [side([0, 1.25, -1.5], [1.5, 1.25, h]), side([-1.5, 1.25, 0], [h, 1.25, 1.5]), side([1.5, 1.25, 0], [h, 1.25, 1.5]), side([0, 2.5, 0], [1.5, h, 1.5]), ...(gap ? [side([-(1.5 + gap / 2) / 2, 1.25, 1.5], [(1.5 - gap / 2) / 2, 1.25, h]), side([(1.5 + gap / 2) / 2, 1.25, 1.5], [(1.5 - gap / 2) / 2, 1.25, h])] : [side([0, 1.25, 1.5], [1.5, 1.25, h])])] } }, mats: { 막: { dens } } };
+};
+// 방 안의 사람이 외치면 밖에서 얼마나 들리나
+const call = ({ dens, thick, gap, x = 0, z = 4, loud = 1 } = {}) => {
+  const w = world([man(1, [0, 0, 0]), man(2, [x, 0, z])], dens ? [{ kind: '방', at: { p: [0, 0, 0] } }] : [], { 1: [{ acts: [rest(50)], say: { to: 'all', loud, c: { s: 'hunger', w: 'i' } } }] }, { more: dens ? room(dens, thick, gap) : undefined });
+  w.run(8);
+  const h = (w.log[2] ?? []).flatMap((v) => v.heard ?? []).find((o) => o.voice === 1);
+  return { loud: h?.loud ?? 0, clear: !!h?.c };
+};
+test('막은 것이 무겁고 두꺼울수록 여리다: 천막 너머의 말은 알아듣고 돌집 안의 말은 안 들린다', () => {
+  const open = call(),
+    tent = call({ dens: 300, thick: 0.002 }),
+    felt = call({ dens: 300, thick: 0.01 }),
+    stone = call({ dens: 2500, thick: 0.3 });
+  ok.ok(open.loud >= tent.loud && tent.loud > felt.loud && felt.loud > stone.loud, JSON.stringify([open, tent, felt, stone]));
+  ok.ok(tent.clear && !stone.clear && stone.loud === 0);
+  /* 짝: 같은 돌이라도 종잇장만큼 얇으면 천처럼 샌다 */ ok.ok(call({ dens: 2500, thick: 0.00024 }).loud > felt.loud);
+});
+test('무게가 같으면 재질이 달라도 같게 막고, 두 겹은 붙은 한 겹보다 더 막는다', () => {
+  ok.ok(Math.abs(layers([[0, 0.02, 600]]) - layers([[0, 0.005, 2400]])) < 1e-9);
+  ok.ok(layers([[0, 0.02, 600], [0.5, 0.52, 600]]) < layers([[0, 0.04, 600]]));
+  ok.ok(Math.abs(layers([[0, 0.02, 600], [0.02, 0.04, 600]]) - through(24)) < 1e-9);
+  ok.ok(around(0) > around(0.5) && around(0.5) > around(2));
+});
+test('돌집에도 문간이 트여 있으면 그리로 샌다. 문간 앞이 옆보다 잘 들린다', () => {
+  const front = call({ dens: 2500, thick: 0.3, gap: 0.9 }),
+    side = call({ dens: 2500, thick: 0.3, gap: 0.9, x: 4, z: 0 });
+  ok.ok(front.loud > side.loud && front.loud > 0.1, JSON.stringify([front, side]));
+});
+// 도랑. 비탈을 따라 한 분마다 L 리터를 흘려보낸다. 처음 지도에는 물길이 없다. 마지막에 들은 물소리. wait 붓기를 멈추고 기다린 분
+const ditch = ({ tilt = 30, L = 0, wall = 0, wait = 0 } = {}) => {
+  const w = world([man(1, [0, 0, 1])], wall ? [{ kind: '방', at: { p: [0, 0, 1] } }] : [], { 1: [[rest(1e6)]] }, { ground: ground((x, z) => (z > 3 && z < 3.6 ? -20 - tilt * (8 - x) * 0.5 : 0)), more: { ...(wall ? room(2500, 0.3) : {}), ground: { soils: { 흙: { in: 0, hold: 0, film: 0.6 } } } } });
+  for (let i = 0; i < 10; i++) {
+    if (L) w.own.ground.do.pour(w.own.ground.read.cellOf(6, 3.3), L);
+    w.run(60);
+  }
+  w.run(60 * wait);
+  const v = w.bench.sense.near(w.k(1));
+  return v.heard.find((h) => h.noise === 'water')?.loud ?? 0;
+};
+test('살면서 튼 도랑도 물이 흐르면 소리가 난다. 많이, 가파르게 흐를수록 크고, 멎으면 없다. 돌집 안에서는 안 들린다', () => {
+  const much = [0, 900, 1800, 3600].map((L) => ditch({ L })),
+    steep = [15, 30, 60].map((tilt) => ditch({ tilt, L: 1800 }));
+  ok.equal(much[0], 0);
+  for (const T of [much, steep]) for (let i = 1; i < T.length; i++) ok.ok(T[i] > T[i - 1], String([much, steep]));
+  ok.equal(ditch({ L: 3600, wait: 60 }), 0);
+  ok.equal(ditch({ L: 3600, wall: 1 }), 0);
+});
+test('떨어지며 잃는 힘은 높이의 차이만큼이다', () => {
+  const N = 5,
+    run = (high) => {
+      const LOSS = new Float64Array(25),
+        W = new Float64Array(25);
+      W[12] = 0.1;
+      spread({ N, O: [12], Z: Float64Array.from({ length: 25 }, (_, i) => (i === 12 ? high : 0)), W, F: new Float64Array(25), STAY: new Uint8Array(25), LOSS });
+      return LOSS[12];
+    };
+  ok.ok(run(1) > run(0.2) && run(0.2) > run(0) && run(0) > 0);
+});

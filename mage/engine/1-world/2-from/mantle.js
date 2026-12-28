@@ -7,8 +7,7 @@ const /* 몇 시간 누워 데운 땅이 막는 만큼(㎡·도/W) · 물속에�
   WATER = 150,
   DAMP = 2.1,
   /* 한낮의 볕(W/㎡) 가운데 겉이 받는 몫 · 불을 보는 쪽의 몫 */ SUN = 800 * 0.7,
-  SIDE = 0.3,
-  /* 몸이 데울 수 있는 끝(도): 살 겉 */ WARMTH = 33;
+  SIDE = 0.3;
 export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, cloak, room, bonds }) => {
   // k 의 드러난 겉 { A 겉넓이, open 드러난 넓이, air 둘레의 공기(도), hc 바람이 데려가는 열(W/㎡·도), W 볕이 주고 하늘이 앗는 열(W), Q 멀리서 비치는 불이 주는 열(W), soil 땅에 닿은 넓이, earth 땅의 온도, sea 물에 잠긴 넓이 }
   const skin = (k) => {
@@ -50,19 +49,21 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       sea,
     };
   };
-  // 산 몸에 닿은 것. 열이 옆으로 잘 안 퍼지는 것은 닿은 둘레만 데워지고 나머지는 둘레의 공기와 같다. 몸이 데울 수 있는 것보다 뜨겁거나 하늘이 식힐 수 있는 것보다 차면 통째로 그런 것이다
-  // { S 몸에 닿은 넓이, part 데워진 몫, lat 그 넓이의 몫, T 닿은 데의 온도, w 그것의 겉 }
-  const spot = (k) => {
-    const o = things.of(k),
+  // 한 데만 데워진 것의 [그 데의 온도, 나머지의 온도]. 적힌 heat 는 통째의 가운데 온도이고 spot 은 그 데가 거기서 벗어난 만큼이다. part 그 데의 몫. 나머지가 제 온도와 둘레의 공기 사이를 벗어날 만큼 벗어나지는 못한다
+  const split = (k, part) => {
+    const s = things.of(k).s,
       air = sky.air(time.now()),
-      T = o.s.heat ?? air,
-      S = sum(bonds.of(k).flatMap((x) => (bodies.of(x.k)?.alive ? [x.S] : []))),
-      w = things.still(k) ? skin(k) : null;
-    if (!S) return { S, part: 1, lat: 1, T, w };
-    const [lat, deep] = bonds.share(k, S),
-      end = T >= air ? WARMTH - air : w?.open ? Math.max(0, -w.W) / (w.open * w.hc) : 0,
-      part = Math.min(1, Math.max(lat * deep, Math.abs(T - air) / Math.max(1e-9, end)));
-    return { S, part, lat: Math.min(1, part / deep), T: air + (T - air) / part, w };
+      T = s.heat ?? air,
+      q = 1 - part,
+      x = Math.max((T - q * Math.max(air, T)) / part, Math.min((T - q * Math.min(air, T)) / part, T + (s.spot ?? 0)));
+    return part < 1 ? [x, (T - part * x) / q] : [T, T];
+  };
+  // 산 몸에 닿은 것. 열이 옆으로 잘 안 퍼지는 것은 닿은 둘레만 데워지고 식는다 { S 몸에 닿은 넓이, part 그 둘레의 몫, lat 넓이로 친 몫, T 그 둘레의 온도, rest 나머지의 온도, w 그것의 겉 }
+  const spot = (k) => {
+    const S = sum(bonds.of(k).flatMap((x) => (bodies.of(x.k)?.alive ? [x.S] : []))),
+      [lat, deep] = S ? bonds.share(k, S) : [1, 1],
+      [T, rest] = split(k, lat * deep);
+    return { S, part: lat * deep, lat, T, rest, w: things.still(k) ? skin(k) : null };
   };
   // 산 몸의 살에서 나가는 길들 [{ k 닿은 것(0이면 바깥), S 넓이, R 살 밖이 막는 만큼, T 그 바깥의 온도 }]. 닿은 것이 따로 온도를 지녔으면 그 온도다. 입은 것이 있으면 물에 잠긴 데 말고는 모두 그 안쪽 것에 먼저 닿는다
   const ways = (b, s = skin(b)) => {
@@ -78,5 +79,5 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     for (const x of bonds.of(b)) if (!bodies.of(x.k)?.alive) L.push({ k: x.k, S: x.S, R: x.R + bonds.half(x.k), T: things.of(x.k).s.heat === undefined ? s.air : spot(x.k).T });
     return L;
   };
-  return { skin, spot, ways, FLESH, EARTH };
+  return { skin, split, spot, ways, FLESH, EARTH };
 };

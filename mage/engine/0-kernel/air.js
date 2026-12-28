@@ -19,7 +19,8 @@ const sqrt = Math.sqrt,
   FALL = 1.5,
   FADE = 1.45,
   /* 떨어지다 땅에 닿기 앞에 마르는 만큼(mm/시간) */ VIRGA = 0.1,
-  /* 땅과 물과 풀에서 오르는 김이 땅 가까운 공기를 기온 쪽으로 이만큼 적신다 */ RISE = 0.5,
+  /* 땅과 물과 풀에서 오르는 김이 땅 가까운 공기의 이슬점을 그 땅의 밤 기온 쪽으로 끌어올리는 몫. 여느 땅의 이슬점은 새벽 기온쯤이다(FAO 56) · 이만큼(mm/시간) 오는 비는 떨어지며 말라 땅 가까운 공기를 거의 다 적신다 */ RISE = 0.7,
+  DRENCH = 1,
   /* 맑고 잔잔한 밤에 땅 가까운 공기가 둘레보다 더 식는 만큼(도) · 이 바람(m/s)이면 위의 공기와 섞여 안 식는다 · 이슬점 밑으로 1도 식은 공기가 한 시간에 안개로 내놓는 몫 · 볕과 바람이 걷는 몫 */ SINK = 4,
   STIR = 4,
   MIST = 0.06,
@@ -27,8 +28,11 @@ const sqrt = Math.sqrt,
   MIX = 0.04;
 // 물기: 이슬점 q 의 공기가 머금은 물. 10도에서 1이고 10도마다 두 배쯤
 export const vapor = (q) => Math.max(0.05, 1 + 0.067 * (q - 10) + 0.0022 * (q - 10) * (q - 10));
-// 땅 가까운 공기의 이슬점. T 기온
-export const dewOf = (S, T) => S.q + RISE * Math.max(0, T - S.q);
+// 땅 가까운 공기의 이슬점. T 기온, night 그 땅의 밤 기온
+export const dewOf = (S, T, night) => {
+  const d = Math.min(T, S.q + RISE * Math.max(0, night - S.q));
+  return d + Math.min(1, rainOf(S) / DRENCH) * Math.max(0, T - 0.8 - d);
+};
 // 구름이 하늘을 덮은 몫
 export const coverOf = (S) => cl(S.cloud / VEIL, 0, 1);
 export const rainOf = (S) => Math.max(0, FALL * (S.cloud - HOLD) - VIRGA);
@@ -60,6 +64,6 @@ export const pass = (S, A, { T, sun, more = 0 }, h, roll) => {
     cloud = (S.cloud + h * (made + falls * HOLD)) / (1 + h * (FADE + falls)),
     wind = windOf({ g, p }).v,
     under = T - SINK * (1 - Math.min(1, cloud / VEIL)) * Math.max(0, 1 - wind / STIR) * (1 - sun),
-    mist = cl((S.mist + h * MIST * Math.max(0, dewOf({ q }, T) - under)) / (1 + h * (BURN * sun + MIX * wind)), 0, 1);
+    mist = cl((S.mist + h * MIST * Math.max(0, dewOf({ q, cloud }, T, A.air.night) - under)) / (1 + h * (BURN * sun + MIX * wind)), 0, 1);
   return { g, p, q, lump, cloud, mist };
 };
