@@ -1,5 +1,5 @@
 // 장면들. node scenes/people/run.mjs [낱말 | 흔들기 | 빼기]. ok 는 「사람이라면」이고, 만든 사람의 판단이다
-import { man, thing, pick, options, care, V1, V2, V3, V4, mem, load, owe, living, u, walk, d, soft, cl, H } from './model.mjs';
+import { man, thing, pick, options, care, V1, V2, V3, V4, V5, mem, load, owe, living, u, walk, d, soft, cl, H } from './model.mjs';
 const R = (use, cr, days, did) => ({ use, care: cr, days, ways: { did } }),
   kin = (days = 3000) => R(0.4, [1, 1, 1, 1, 1, 1], days, [8, 1]), mate = R(0.1, [0.5, 0.5], 60, [3, 1]), foe = R(-0.6, [-1, -1, -1], 20, [0, 3]);
 const know = (m, f, e) => (m.M.set(f.id, structuredClone(e)), m);
@@ -136,9 +136,9 @@ export const swap = (V) => [[5, -5], [5, -5, 6, -6, 7]].map((Q) => { const go = 
 if (!key || !['흔들기', '빼기'].includes(key)) {
   for (const s of SC) {
     if (key && !s.name.includes(key)) continue;
-    const a = one1(V1, s), b = one1(V2, s), e = one1(V3, s), h = one1(V4, s);
-    console.log(`${[a, b, e, h].map((x) => (x.good ? '○' : '×')).join('')} ${s.name} [${s.want}]\n     1판 ${show(a.r)}\n     2판 ${show(b.r)}\n     3판 ${show(e.r)}\n     4판 ${show(h.r)}`);
-    if (key) for (const [V, x] of [[V1, a], [V2, b], [V3, e], [V4, h]]) console.log(V.name, x.S.P.filter((f) => f !== x.S.me).map((f) => 'c ' + (f.tag ?? f.id) + ' ' + care(V, x.S.me, f).toFixed(2)).join(', '), x.r.all.slice(0, 8).map((o) => o.name + ' ' + Math.round(o.v) + (o.cut !== undefined ? ' (남이 안 할 만큼 ' + o.cut.toFixed(2) + ')' : '') + (o.p !== undefined ? ' (p ' + o.p.toFixed(2) + ')' : '')).join(' | '));
+    const a = one1(V1, s), b = one1(V2, s), e = one1(V3, s), h = one1(V4, s), z = one1(V5, s);
+    console.log(`${[a, b, e, h, z].map((x) => (x.good ? '○' : '×')).join('')} ${s.name} [${s.want}]\n     1판 ${show(a.r)}\n     2판 ${show(b.r)}\n     3판 ${show(e.r)}\n     4판 ${show(h.r)}\n     5판 ${show(z.r)}`);
+    if (key) for (const [V, x] of [[V1, a], [V2, b], [V3, e], [V4, h], [V5, z]]) console.log(V.name, x.S.P.filter((f) => f !== x.S.me).map((f) => 'c ' + (f.tag ?? f.id) + ' ' + care(V, x.S.me, f).toFixed(2)).join(', '), x.r.all.slice(0, 8).map((o) => o.name + ' ' + Math.round(o.v) + (o.cut !== undefined ? ' (남이 안 할 만큼 ' + o.cut.toFixed(2) + ')' : '') + (o.p !== undefined ? ' (p ' + o.p.toFixed(2) + ')' : '')).join(' | '));
   }
   if (!key || '여섯'.includes(key)) for (const o of [{}, { sync: 1 }, { sync: 1, same: 1 }, { same: 1 }, { n: 1 }, { n: 3 }, { n: 3, thirst: 30 }, { n: 12 }]) console.log('라 앓는 하나와 여섯', JSON.stringify(o), '\n     1판', JSON.stringify(six(V1, o)), '\n     2판', JSON.stringify(six(V2, o)));
   if (!key || '서로'.includes(key)) for (const n of [0, 50]) console.log('마 서로 청한 둘', n, '\n     1판', JSON.stringify(both(V1, n)), '\n     2판', JSON.stringify(both(V2, n)));
@@ -152,9 +152,9 @@ if (!key || '빵 하나'.includes(key)) {
 if (!key || '외딴'.includes(key)) console.log('9 외딴 집: 혼자(외로움 60)', detour(V1, 60, 0), ', 식구 다섯과(5)', detour(V1, 5, 1), ', 혼자인데 방금 만났다(5)', detour(V1, 5, 0));
 if (!key || '문간'.includes(key)) for (const [x, n] of [[[60, 20], [2, 2]], [[40, 40], [2, 2]], [[40, 40], [2, 3]]]) console.log('11 문간의 둘 급함', x.join(':'), '남은 초', n.join(':'), ' 1판', door(V1, x, n), ' 2판', door(V2, x, n));
 if (!key || '번호'.includes(key)) console.log('아 번호 바꾸기\n     1판', swap(V1), '\n     2판', swap(V2));
-if (key === '흔들기') for (const V of process.argv[3] ? [V3, V4] : [V1, V2]) {
+if (key === '흔들기') for (const V of process.argv[3] ? [V3, V4, V5] : [V1, V2]) {
   const base = SC.map((s) => one1(V, s).r.name);
-  for (const [k, L] of Object.entries({ k: [0.1, 0.2, 0.25, 0.35, 0.4, 0.6], max: [0.6, 0.8, 0.95, 1], top: [1, 2, 3, 6], n0: [0.5, 1, 3, 5], ...(V.N ? { stuck: [], top: [], max: [], n0: [], k: [0.15, 0.6], N: [30, 120], uu: [0.5, 2] } : { stuck: ['search', 'end'] }) })) for (const x of L) {
+  for (const [k, L] of Object.entries({ k: [0.1, 0.2, 0.25, 0.35, 0.4, 0.6], max: [0.6, 0.8, 0.95, 1], top: [1, 2, 3, 6], n0: [0.5, 1, 3, 5], ...(V.N ? { stuck: [], top: [], max: [], n0: [], k: [0.15, 0.6], N: [30, 120], ...(V.span ? { wide: [0.2, 0.8] } : { uu: [0.5, 2] }) } : { stuck: ['search', 'end'] }) })) for (const x of L) {
     const f = SC.map((s, i) => [s.name, base[i], one1({ ...V, [k]: x }, s).r.name]).filter(([, a, b]) => a !== b);
     if (f.length) console.log(V.name, k, V[k], '→', x, f.map(([n, a, b]) => `\n     ${n}: ${a} → ${b}`).join(''));
   }
