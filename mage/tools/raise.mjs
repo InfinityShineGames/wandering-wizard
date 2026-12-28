@@ -166,7 +166,7 @@ export const states = (R) => {
   return out;
 };
 const /* 덮어 두고 걷어 보기까지(초) */ LONG = 6 * HOUR,
-  /* 몸에 댈 때: 곁에 앉기 · 그 위에 눕기 · 덮고 눕기 */ BODY = { hunger: 50, thirst: 50, tired: 50, sleepy: 60, cold: 40 };
+  /* 몸에 댈 때: 곁에 앉기 · 그 위에 눕기 · 덮고 눕기 */ BODY = { hunger: 50, thirst: 50, tired: 50, sleepy: 60, cold: 40, sore: 40 };
 if (process.argv[1]?.endsWith('raise.mjs')) {
   const land = process.argv[2] ?? 'brook',
     [part, all] = (process.argv[3] ?? '0/1').split('/').map(Number),
@@ -245,9 +245,9 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
     console.error(i, a.g, a.as, things.length, body.length, Math.round((Date.now() - t0) / 1000) + '초');
   });
   /* 아무것도 없을 때의 몸 */ if (part === 0)
-    for (const pose of ['stand', 'sit', 'lie'])
+    for (const pose of ['stand', 'sit', 'lie', 'go'])
       for (const sky of ['낮', '밤', '비']) {
-        const o = { a: { like: 'me', body: BODY }, pose, sky },
+        /* 걷는 몸은 두 시간 내내 오간다 */ const o = { a: { like: 'me', body: BODY }, sky, ...(pose === 'go' ? { does: Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } })) } : { pose }) },
           /* 누우면 얼마 뒤에 잠들어 얼마나 자나 */ Z = pose === 'lie' ? R.trial({ ...o, sec: 14 * HOUR }).map(([t, l]) => [t, l.sleeps]) : [],
           a = Z.find(([, s]) => s)?.[0],
           e = Z.find(([t, s]) => t > a && !s)?.[0];
