@@ -5,6 +5,7 @@ import * as marks from './sense/marks.js';
 import * as self from './sense/self.js';
 import * as ears from './sense/ears.js';
 import * as eyes from './sense/eyes.js';
+import * as nose from './sense/nose.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
 import * as deeds from './sense/deeds.js';
@@ -18,6 +19,7 @@ const PARTS = [
     self,
     ears,
     eyes,
+    nose,
     // 묶음마다 제 자리에 한 줄씩 더한다
     // 말과 사이:
     deeds,
