@@ -3,7 +3,7 @@
 import { fade, CLEAR } from '../../0-kernel/say.js';
 import { farther, least } from '../../0-kernel/sound.js';
 import { r2, pt, dist } from './marks.js';
-// 깨어 있을 때와 잘 때 들리는 문턱 · 밝은 데서 일이 보이는 거리. 잠정
+// 깨어 있을 때와 잘 때 들리는 문턱 · 이보다 멀리서 난 일은 보였는지 묻지도 않는다(m). 잠정
 const AWAKE = 0.02,
   ASLEEP = 0.12,
   SEEN = 30;
@@ -25,7 +25,7 @@ export const make = ({ things, bodies, news, from }, truth, known, X) => ({
         const loud = fade(n.loud, farther(d, from.muffles(e, n.p, least(n.loud, d, floor))));
         if (loud > floor) {
           const /* 말하는 이가 누구를 보고 하는 말인지는 보여야 안다 */ q = typeof n.to === 'number' && n.to !== k ? bodies.of(n.to) : null,
-            face = q && !sl && see.sees(e, n.by, t) && see.sees(e, n.to, t) ? X.face(q, dist(e, things.at(n.to, t).p), see.lit(things.at(n.to, t).p, t)) : null;
+            face = q && !sl && see.sees(e, n.by, t, k) && see.sees(e, n.to, t, k) ? X.face(q, dist(e, things.at(n.to, t).p), see.lit(things.at(n.to, t).p, t)) : null;
           heard.push({
             from: [r2(n.p[0] - w.p[0]), r2(n.p[2] - w.p[2])],
             loud: r2(loud),
@@ -33,10 +33,10 @@ export const make = ({ things, bodies, news, from }, truth, known, X) => ({
           });
         }
       }
-      if (n.kind === 'event' && !sl && see.open(e, [n.p[0], n.p[1] + 0.1, n.p[2]]) && d < SEEN * see.lit(n.p, t)) {
-        const by = n.by !== undefined ? bodies.of(n.by) : null,
-          q = by && things.at(n.by, t).p;
-        happened.push({ p: pt(n.p), ...n.what, ...(by && see.sees(e, n.by, t) ? { who: X.face(by, dist(e, q), see.lit(q, t)) } : {}) });
+      const by = n.by !== undefined ? bodies.of(n.by) : null;
+      /* 난 일도 물건이나 사람과 같이 그 크기만큼만 보인다: 떨어진 것, 튄 물, 허우적거리는 몸 */ if (n.kind === 'event' && !sl && see.at(e, [n.p[0], n.p[1] + 0.1, n.p[2]], Math.max(n.what?.wide ?? 0, n.what?.like ? X.wide(n.what.like, n.what.n ?? 1) : 0, by && !n.what?.like ? by.tall : 0), t, k)) {
+        const q = by && things.at(n.by, t).p;
+        happened.push({ p: pt(n.p), ...n.what, ...(by && see.sees(e, n.by, t, k) ? { who: X.face(by, dist(e, q), see.lit(q, t)) } : {}) });
       }
     }
     /* 물은 여기저기서 한꺼번에 소리를 내고, 저마다 제 길로 온다. 가장 크게 들리는 쪽에서 오는 줄로 듣는다 */ const water = from.rushes.hears(e, floor);

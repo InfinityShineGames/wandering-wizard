@@ -12,8 +12,8 @@ export const make = ({ growth, ground, from }, truth, known) => {
   const { spot } = floorCells(ground.half, ground.y),
     wide = Object.fromEntries((known.plants ?? []).map((o) => [o.kind, ((b) => Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1]))(bounds((known.kinds[o.kind]?.parts ?? [{ block: [0, 0.1, 0], h: [0.3, 0.1, 0.3] }]).map(boxOf)))]));
   return {
-    round: ({ t, w, e }) => {
-      const S = new Set(from.see.floor(e, t).filter((c) => c[2] !== 0).map((c) => c[0])),
+    round: ({ k, t, w, e }) => {
+      const S = new Set(from.see.floor(e, t, k).filter((c) => c[2] !== 0).map((c) => c[0])),
         L = [];
       for (const o of growth.all()) {
         if (!o.kind || o.of !== undefined || !S.has(spot(o.p))) continue;
