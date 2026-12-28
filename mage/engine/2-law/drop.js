@@ -42,7 +42,7 @@ export const make = (read, submit, truth) => {
       t = time.now(),
       p = things.at(who, t).p,
       L = things.gut(who).filter((o) => o.kind === truth.dung);
-    if (b.g.full < 5 && !L.length) return false;
+    /* 든 만큼 비운다. 조금 들었으면 조금 나온다 */ if (!(b.g.full > 0) && !L.length) return false;
     /* 바로 밑에 입을 벌린 것이 있으면 거기로 */ const d = (o) => ((q) => (q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]))(things.at(o.k, t).p),
       pot = things
         .near(p, UNDER, t)
