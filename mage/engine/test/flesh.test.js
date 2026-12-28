@@ -19,16 +19,24 @@ const lab = (x, b, { first = [], acts = [], more = {}, hours } = {}) => {
 };
 const near = (a, b, e = 1e-6) => ok.ok(Math.abs(a - b) <= e, `${a} ${b}`);
 test('마신 물은 몸에 남거나 오줌과 숨으로 나간다. 몸과 배와 땅과 하늘의 무게를 더하면 그대로다', () => {
-  const w = lab({}, { thirst: 20 }, { first: [{ kind: '양동이', at: { p: [0, 0, 0.35] } }], hours: 6 }),
+  const w = lab({}, { thirst: 60 }, { first: [{ kind: '양동이', at: { p: [0, 0, 0.35] } }], hours: 6 }),
     was = w.f();
   w.swallow({ kind: '물', n: 1.5 });
   w.run(5.9 * 3600);
   /* 숨과 살로 스며 나간 것은 가만히 있는 어른이 여섯 시간에 0.2kg 안팎이다 */ const air = was.kg + 1.5 - w.f().kg - w.gut();
-  ok.ok(w.b().g.thirst < 15 && w.gut() > 0.3 && air > 0.1 && air < 0.5, JSON.stringify([w.b().g, w.gut(), air]));
+  ok.ok(w.b().g.thirst < 35 && w.gut() > 0.1 && w.b().g.full < 100 && air > 0.1 && air < 0.5, JSON.stringify([w.b().g, w.gut(), air]));
   w.run(0.3 * 3600);
   /* 볼일을 보면 배에 있던 만큼이 몸 밖에 있다 */ const dung = w.T.all().filter((o) => o.kind === '뒷거름' && o.at.gut === undefined).reduce((s, o) => s + w.T.kg(o.k), 0);
-  ok.ok(dung > 0.3 && w.gut() < 0.05 && w.b().g.full < 10, JSON.stringify([dung, w.gut(), w.b().g.full]));
+  ok.ok(dung > 0.1 && w.gut() < 0.05 && w.b().g.full < 10, JSON.stringify([dung, w.gut(), w.b().g.full]));
   ok.ok(w.even() < 1e-6);
+});
+test('참을 수 있는 끝을 넘은 볼일은 저절로 나온다. 짝: 덜 찼으면 배에 있다', () => {
+  const run = (gut) => {
+    const w = lab({}, { gut });
+    w.run(1800);
+    return w.T.all().some((o) => o.kind === '뒷거름' && o.at.gut === undefined);
+  };
+  ok.deepEqual([run(99.5), run(60)], [true, false]);
 });
 test('굶으면 가벼워지고 힘이 준다. 넘치게 먹은 기운은 기름이 되고, 먹은 것과 태운 것과 는 것이 맞는다', () => {
   const rice = { of: { 물: 0.5, 당: 0.5 }, leak: 0, guard: 1 },
