@@ -105,7 +105,7 @@ export const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
 // 잔잔한 데서도 더운 겉은 제 둘레의 공기를 끌어올린다(W/㎡·도): 온도 차의 넷째 제곱근을 따른다. 1.6 은 30cm 쯤인 겉의 값(공학 표의 1.42 × (차 ÷ 높이)의 넷째 제곱근)
 const lifts = (d) => 1.6 * sqrt(sqrt(Math.abs(d)));
 // 여럿이 sec 초 동안 열을 주고받는다. 준 만큼 받는다: 하나가 잃은 열은 다른 것이 얻었거나 바깥으로 나갔다
-// N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 받는 열(W), wet 젖은 넓이, fix 온도가 안 변하는 것(타는 것, 산 몸),
+// N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 불에서 껍질까지 든 열(W), sky 겉에 닿은 볕과 하늘의 열(W), wet 젖은 넓이, fix 온도가 안 변하는 것(타는 것, 산 몸),
 //   air 둘레의 공기(도), hc 스치는 바람이 데려가는 열(W/㎡·도), Ri 속의 가운데에서 겉까지가 막는 만큼(㎡·도/W), E 땅처럼 온도가 정해진 바깥 [[1도에 건너는 열, 도]] }]
 // L [{ i, j, G 맞닿아 1도에 건너는 열(W/도), K 마주 보는 넓이(㎡) }]
 // → [{ T 나중의 온도, got 얻은 열(J), air 공기로 나간 열, wet 김이 가져간 열, out 땅으로 나간 열(J) }]. 차례를 바꿔도 같다
@@ -129,7 +129,7 @@ export const settle = (N, L, air, sec) => {
       open = Math.max(0, n.A - seen[i]),
       /* 겉이 막는 만큼 겉은 속보다 덜 뜨겁다 */ h = n.A * hc + (Math.abs(t - a) > 1e-9 ? (open * RAD * (four(t) - four(a))) / (t - a) : 0),
       b = n.A > 0 ? 1 / (1 + ((n.Ri ?? 0) * h) / n.A) : 1;
-    return { in: sum(F), W: (n.W ?? 0) * b, air: h * b * (t - a), wet: ((n.wet ?? 0) * hc * steams(t, a)) / AIRY, out: sum((n.E ?? []).map(([g, T0]) => g * (t - T0))) };
+    return { in: sum(F), W: (n.W ?? 0) + (n.sky ?? 0) * b, air: h * b * (t - a), wet: ((n.wet ?? 0) * hc * steams(t, a)) / AIRY, out: sum((n.E ?? []).map(([g, T0]) => g * (t - T0))) };
   };
   for (let r = 0; r < 80; r++) {
     let most = 0;

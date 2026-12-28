@@ -121,7 +121,7 @@ export const make = (read, submit, truth, known) => {
           /* 몸에 닿은 것은 닿은 둘레만 데워지고, 그 겉도 몸의 겉처럼 바람과 볕과 하늘을 만난다. 몸에 덮인 데로는 나가지 않는다 */ const { S, part, lat, T, w } = from.mantle.spot(k),
             far = from.bonds.far(k),
             A = Math.max(0, lat * ((w?.open ?? n.A) + S) - S);
-          Object.assign(n, { part, lat, T, A, C0: n.C, C: n.C * part, Ri: far }, w ? { W: n.W + (w.open ? (w.W * A) / w.open : 0), hc: w.hc, air: w.air, E: w.soil ? [[(lat * w.soil) / (far + from.mantle.EARTH), w.earth]] : [] } : {});
+          Object.assign(n, { part, lat, T, A, C0: n.C, C: n.C * part, Ri: far }, w ? { sky: w.open ? (w.W * A) / w.open : 0, hc: w.hc, air: w.air, E: w.soil ? [[(lat * w.soil) / (far + from.mantle.EARTH), w.earth]] : [] } : {});
         }
         n.wet = n.A * damp;
         return n;
@@ -196,7 +196,7 @@ export const make = (read, submit, truth, known) => {
           N.push({ o: n.o, inner: 1, piece: 1, T: n.T, C: Math.max(1, (n.C * S) / all), A: 0, Ri: h, air: s.air, hc: s.hc });
         }
         N[i].out.set(to, at);
-        if (to === 'open') Object.assign(N[at], { A: S, W: s.W + s.Q, wet: S * Math.min(1, (on.at(-1).o.s.wet ?? 0) / SOAKED) });
+        if (to === 'open') Object.assign(N[at], { A: S, sky: s.W + s.Q, wet: S * Math.min(1, (on.at(-1).o.s.wet ?? 0) / SOAKED) });
         if (to === 'soil') N[at].E = [[S / (R + from.mantle.EARTH), s.earth]];
       }
     }

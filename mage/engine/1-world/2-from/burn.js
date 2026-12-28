@@ -54,7 +54,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     under *= n;
     const rho = dry / Math.max(1e-9, V * n),
       R = depth(m.lead, Math.max(1, rho), m.c),
-      /* 속까지 가는 길이 그보다 짧으면 통째로다 */ kg = f.half[0] <= R ? dry : Math.min(dry, A * R * rho);
+      /* 속까지 가는 길이 그보다 짧으면 통째로다 */ kg = /* 끓는 것은 저절로 돌아 고루 데워진다 */ mat(o).boils || f.half[0] <= R ? dry : Math.min(dry, A * R * rho);
     return { A, under, kg, C: kg * m.c + (things.kg(k) - dry) * 4190, part: Math.min(1, HEATED / A), deep: (dry - kg) * m.c };
   };
   // 타는 것의 둘레. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다. { p 가운데, reach 불길의 높이, bare 밑을 뺀 겉넓이, side 옆이 트인 몫, shows 겉에서 보이나, 그리고 cloak 이 센 것 }

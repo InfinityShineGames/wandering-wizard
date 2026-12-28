@@ -1,6 +1,6 @@
 // 무엇이 무엇에 얼마나 넓게 닿아 있나. 닿은 넓이는 여기서만 잰다: 입은 것도 덮은 것도 깐 것도 기댄 것도 밟은 것도 쥔 것도 돌 위의 돌도 같다
 // 겉의 조각마다 곧게 나가 가장 먼저 만나는 것을 본다. 떨어진 만큼 덜 마주 보고, 그 사이는 틈의 공기가 막는다. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다
-import { depth } from '../../0-kernel/heat.js';
+import { chord, depth } from '../../0-kernel/heat.js';
 const /* 이 안의 것을 본다(m) · 산 몸은 따뜻해서 더 멀리까지 본다. 그만큼 벌어지면 마주 보는 몫이 거의 없다 */ WRAP = 0.3,
   BESIDE = 1.2,
   /* 땅에 이만큼 붙은 것은 닿은 것이다(m) */ TOUCH = 0.03,
@@ -37,6 +37,11 @@ export const make = ({ things, bodies, time, ground, cloak }) => {
     const f = things.form(k);
     return Math.max(0.05, Math.min(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1], f.hi[2] - f.lo[2]));
   };
+  // 제 겉을 마주 보는 조각인가. 움푹한 안쪽(그릇의 속, 다리 사이)은 저와 주고받으므로 입만큼만 바깥과 주고받는다
+  const inward = (B, a, u, far) => B.some((b) => {
+    const c = chord(b, [a[0] + u[0] * 1e-4, a[1] + u[1] * 1e-4, a[2] + u[2] * 1e-4], u, far);
+    return c !== null && c[1] - c[0] > 1e-4;
+  });
   // 그것의 겉 { A 넓이, touch 번호 → { S 마주 보는 넓이, R 그 틈이 막는 만큼 }, soil 땅에 닿은 넓이, open 드러난 조각들 [{ a, n, S }] }
   const view = (k) => {
     const t = time.now(),
@@ -48,7 +53,8 @@ export const make = ({ things, bodies, time, ground, cloak }) => {
       C = cloak.around(k, t, WRAP, WRAP, body ? BESIDE : WRAP),
       n = things.form(k).flows ? 1 : o.n,
       touch = new Map(),
-      open = [];
+      open = [],
+      B = things.boxes(k, t);
     let A = 0,
       soil = 0;
     for (const { a, n: u, S: S0, H } of C.L) {
@@ -56,6 +62,7 @@ export const make = ({ things, bodies, time, ground, cloak }) => {
         g = u[1] < -0.3 ? (a[1] - (ground.y(a[0], a[2]) ?? -1e9)) / -u[1] : Infinity,
         x = H[0];
       A += S;
+      if (B.length > 1 && inward(B, a, u, 2 * things.form(k).reach)) continue;
       if (g < TOUCH && g <= (x?.gap ?? Infinity) + 1e-6) {
         soil += S;
         continue;
