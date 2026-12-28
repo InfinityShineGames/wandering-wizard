@@ -423,11 +423,11 @@ export const make = (read, submit, truth, known) => {
       ...things.boxes(k, time.now()).flatMap((b) => [ground.water(b.c[0], b.c[2]), ...ground.run(b.c[0], b.c[2]), from.soil(b.c).hard]),
       joins.of(k).length && joins.of(k).reduce((n, j) => n + (j.firm ?? 1) + (j.by.turns ?? 1) + (j.by.worn ?? 0), 0),
     ]);
-  // 하중 셈이 정말 읽는 수들: 무게 · 물이 미는 힘 · 이음과 박힌 흙이 버티는 힘 · 조각의 지금 세기 · 벤 데에 남은 몫. 셈이 쓰는 것(frame · now)에서 바로 꺼내므로 따로 적은 열쇠가 없다
+  // 하중 셈이 정말 읽는 수들: 무게 · 물이 미는 힘 · 문질림 · 이음과 박힌 흙이 버티는 힘 · 조각의 지금 세기 · 벤 데에 남은 몫. 셈이 쓰는 것(frame · now)에서 바로 꺼내므로 따로 적은 열쇠가 없다
   const gauge = (g) => {
     const F = from.frame(g.ks, { push: g.ks.flatMap((k) => from.currents(k, 0).map(([p, f]) => [k, p, f])) }),
       W = 9.8 * F.P.reduce((n, p) => n + p.kg, 0);
-    return { rel: [...F.P.map((p) => p.kg), ...F.L.flatMap((l) => (l.cap === undefined ? [] : Object.values(typeof l.cap === 'object' ? l.cap : { l: l.cap }))), ...F.K.flatMap((k) => [from.now(k).hard, ...from.nicks(k).map((x) => x[1])])], abs: F.P.flatMap((p) => p.push.flatMap(([, f]) => f.map((v) => v / W))) };
+    return { rel: [...F.P.map((p) => p.kg), ...F.L.flatMap((l) => [l.mu ?? 0, ...(l.cap === undefined ? [] : Object.values(typeof l.cap === 'object' ? l.cap : { l: l.cap }))]), ...F.K.flatMap((k) => [from.now(k).hard, ...from.nicks(k).map((x) => x[1])])], abs: F.P.flatMap((p) => p.push.flatMap(([, f]) => f.map((v) => v / W))) };
   };
   // 앞에 센 때 a 와 지금 b 가 가장 많이 다른 몫
   const apart = (a, b) => (a.rel.length !== b.rel.length || a.abs.length !== b.abs.length ? Infinity : Math.max(0, ...a.rel.map((v, i) => (v === b.rel[i] ? 0 : Math.abs(v - b.rel[i]) / Math.max(1e-9, Math.min(Math.abs(v), Math.abs(b.rel[i]))))), ...a.abs.map((v, i) => Math.abs(v - b.abs[i]))));
