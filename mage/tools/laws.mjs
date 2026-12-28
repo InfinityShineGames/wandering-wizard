@@ -3,13 +3,15 @@
 // 보는 것
 //   node tools/laws.mjs                         main 을 막는 것
 //   node tools/laws.mjs big [큰 법칙]           법칙마다 남은 「지울 것」의 수. 번호를 주면 줄마다 지금 어디에 있는지, 어느 카드가 지웠는지
-//   node tools/laws.mjs ask                     이번에 새로 넣은 숫자와 거르는 줄 가운데 답을 안 적은 것
+//   node tools/laws.mjs ask                     이번에 새로 넣은 숫자 · 물성 · 거르는 줄 가운데 답을 안 적은 것
 // 쓰는 것
 //   node tools/laws.mjs add <큰 법칙> 지움 "<파일:줄 이름, …>" "<장면>" ["<이름만 바꾼 것이 아닌 까닭>"]   문서의 「지울 것」을 없앴다. 먼저 지우고 적는다
 //   node tools/laws.mjs add <큰 법칙> 물성|경우 "<파일:이름, …>" "<장면>"   없던 물성을 적고 읽게 했다 · 안 나오던 경우가 나온다
 //   node tools/laws.mjs add <큰 법칙> 남김 "<파일:줄 이름, …>" "<까닭>"    살펴보니 지울 것이 아니었다. 「나왔다」는 판정을 받아야 수가 준다
 //   node tools/laws.mjs gone <카드> "<파일:줄 이름, …>" ["<까닭>"]          다른 카드로 고치다가 함께 없앤 줄
 //   node tools/laws.mjs src <카드> "<ask 가 말한 열쇠>" "<온 데나 까닭>"     숫자가 온 데(모르면 「잠정」으로 시작), 거르는 까닭
+//   node tools/laws.mjs need <카드> "<사람에게 닿는 장면: 넣은 엔진과 뺀 엔진에서 무엇이 달라졌나>" <지운 수> <더한 수>
+//     새 숫자나 새 물성이 드는 카드는 「더하기 앞에 묻는 둘」(docs/LAWS.md)에 답해야 한다
 //   node tools/laws.mjs none "<까닭>"            법칙이 달라지지 않는 고침(빠르기 · 정리 · 멈춤). 이것도 감사가 골라 본다
 //   node tools/laws.mjs put <카드> <큰 법칙> [지움|물성|경우]   옛 꼴로 쓴 카드에 번호를 붙인다
 //   node tools/laws.mjs new <번호> "<있는 법칙 어디에도 안 드는 까닭>"   문서에 새 절을 쓴 뒤. 감사 둘과 사용자의 확인을 받아야 그 번호로 카드를 쓴다
@@ -28,7 +30,7 @@
 //   node tools/laws.mjs check                    커밋의 문. 무엇을 막는지는 docs/LAWS.md 의 「막는 것」
 //   node tools/laws.mjs push                     올리는 문. main 으로 엔진을 올릴 때
 import fs from 'node:fs';
-import { git, text, tree, doc, print, stays, copies, twins, renamed, grown, lacks, key, say, struck, left, passed, shut, stood, owed, answered, SMALL, WHOLE } from './big.mjs';
+import { git, text, tree, doc, print, stays, copies, twins, renamed, grown, newProps, lacks, key, say, struck, left, passed, shut, stood, owed, answered, weighed, SMALL, WHOLE } from './big.mjs';
 const F = new URL('../docs/laws.json', import.meta.url),
   RULES = ['일반', '맞춤', '조각'],
   CAME = ['나왔다', '안 나왔다'],
@@ -102,9 +104,12 @@ if (!cmd) {
     }
   }
 } else if (cmd === 'ask') {
-  const Q = grown(tree(null), tree('HEAD')).filter((q) => !answered(L, q.key));
+  const A = [...grown(tree(null), tree('HEAD')), ...newProps(null, 'HEAD')],
+    Q = A.filter((q) => !answered(L, q.key)),
+    W = A.filter((q) => answered(L, q.key) && !weighed(L, q));
   for (const q of Q) console.log(`${q.kind}  ${q.key}  ${q.file}:${q.line}  ${q.say}`);
-  if (!Q.length) console.log('물을 것이 없다');
+  for (const q of W) console.log(`둘  ${q.key}  답을 적은 카드에 need 가 없다`);
+  if (!Q.length && !W.length) console.log('물을 것이 없다');
 } else if (cmd === 'add') {
   const [n, fill, where, scene, why] = A,
     D = book();
@@ -130,6 +135,13 @@ if (!cmd) {
   if (!A[1] || !(A[2]?.length > 5)) stop('src <카드> "<열쇠>" "<온 데나 까닭>". 열쇠는 ask 가 말해 준다');
   (o.src ??= {})[A[1]] = A[2];
   keep();
+} else if (cmd === 'need') {
+  const o = find(A[0]),
+    [cut, add] = [+A[2], +A[3]];
+  if (!(A[1]?.length > 15) || !Number.isInteger(cut) || !Number.isInteger(add) || cut < 0 || add < 0) stop('need <카드> "<사람에게 닿는 장면: 넣은 엔진과 뺀 엔진에서 무엇이 달라졌나>" <지운 수> <더한 수>');
+  o.need = { near: A[1], cut, add };
+  keep();
+  if (add >= cut) console.log(`더하는 것(${add})이 지우는 것(${cut})보다 적지 않다. 꼭 넣어야 하나 다시 본다`);
 } else if (cmd === 'none') {
   if (!(A[0]?.length > 5)) stop('무엇을 왜 고쳤는지 적는다');
   L.push({ id: next(L), none: 1, law: A[0], at: now() });
@@ -182,6 +194,7 @@ if (!cmd) {
     섬: '큰 법칙 전체를 LAWS.md 의 여섯으로 깬다. 절의 경우를 모두 돌린다. 일반 · 조각 · 맞춤',
     새로: '이 큰 법칙이 있는 법칙들의 한 경우가 아닌가. 문장의 낱말마다 더 넓은 말로 바꿔 본다. 일반 · 조각 · 맞춤',
   }[o.fill];
+  if (o.need) console.log(`\n더하기 앞에 묻는 둘에 적은 답: 사람에게 닿는 데 「${o.need.near}」, 지운 수 ${o.need.cut}, 더한 수 ${o.need.add}. 그 장면을 넣은 엔진과 뺀 엔진으로 돌려 정말 달라지는지 본다. 안 달라지면 안 나왔다`);
   if (ask) console.log(`\n물음: ${ask}\n까닭에 돌린 장면과 값을 적는다. 읽기만 한 것은 판정이 아니다. 장면은 적은 쪽이 가린 것이니 묻지 않는다.`);
   if (l) {
     const { gone } = struck(L);
@@ -318,6 +331,7 @@ if (!cmd) {
     if (!began) continue;
     if (!o.fill || !(SMALL.includes(o.fill) || WHOLE.includes(o.fill)) || !N.laws.has(o.big)) bad.push(`카드 ${o.id} 에 큰 법칙의 번호나 무엇을 채웠는지가 없다. laws.mjs add <큰 법칙> 지움|물성|경우 …`);
     else if (o.fill !== '새로' && !ready(C, o.big)) bad.push(`카드 ${o.id}: 큰 법칙 ${o.big} 은 감사 둘과 사용자의 확인을 아직 안 받았다`);
+    else if (o.fill === '물성' && !o.need) bad.push(`카드 ${o.id} 는 새 물성을 넣는데 「더하기 앞에 묻는 둘」에 답이 없다. laws.mjs need`);
     else if (o.fill === '지움' && !(o.gone ?? []).some((r) => N.all.has(r) && !before.has(r))) bad.push(`카드 ${o.id} 는 「지움」인데 남은 수가 안 줄었다`);
   }
   for (const o of C) {
@@ -340,10 +354,19 @@ if (!cmd) {
   const lost = prints.filter(({ e, out }) => !out && !struck(C).kept.has(e.ref) && !stays(T, N.base, e));
   if (lost.length) tell.push(`안 보이는데 카드가 없어 남은 것으로 세는 줄 ${lost.length}: ${lost.slice(0, 4).map((x) => x.e.ref).join(' · ')}${lost.length > 4 ? ' …' : ''}`);
   /* 새 숫자와 거르는 줄에는 온 데와 까닭이 있어야 한다. 가지에서는 이번에 넣은 것만, main 에서는 기준 뒤의 것 모두 */ if (engine) {
-    const dumb = (Q) => Q.filter((q) => !answered(C, q.key)),
-      line = (q) => `${q.kind === '숫자' ? '새 숫자의 온 데가 없다' : '새로 거르는 줄의 까닭이 없다'}: ${q.file}:${q.line}  ${q.say}\n      laws.mjs src <카드> "${q.key}" "…"`,
-      mine = dumb(grown(T, ...olds.map(tree))),
-      all = dumb(grown(T, tree(N.base)));
+    const dumb = (Q) => Q.filter((q) => !answered(C, q.key) || !weighed(C, q)),
+      line = (q) =>
+        answered(C, q.key)
+          ? `더하기 앞에 묻는 둘에 답이 없다: ${q.say}\n      laws.mjs need <그 카드> "<사람에게 닿는 장면>" <지운 수> <더한 수>`
+          : `${{ 숫자: '새 숫자의 온 데가 없다', 물성: '새 물성의 온 데가 없다', 거름: '새로 거르는 줄의 까닭이 없다' }[q.kind]}: ${q.file}:${q.line}  ${q.say}\n      laws.mjs src <카드> "${q.key}" "…"`,
+      fresh = [...grown(T, ...olds.map(tree)), ...newProps('', ...olds)],
+      mine = dumb(fresh),
+      all = dumb([...grown(T, tree(N.base)), ...newProps('', N.base)]);
+    /* 적은 수가 본 것보다 적으면 안 된다 */ for (const o of C)
+      if (o.need) {
+        const n = fresh.filter((q) => q.kind !== '거름' && o.src?.[q.key]).length;
+        if (n > o.need.add) bad.push(`카드 ${o.id}: 더한 수를 ${o.need.add} 라 적었는데 새 숫자와 물성이 ${n} 이다`);
+      }
     bad.push(...(main ? all : mine).map(line));
     if (!main && all.length > mine.length) tell.push(`기준 뒤에 들어왔는데 온 데나 까닭을 안 적은 것 ${all.length - mine.length}. main 에서는 막힌다`);
   }
@@ -367,7 +390,7 @@ if (!cmd) {
     if (same) continue;
     const D = doc(text(mine, 'docs/BIG.md')),
       C = JSON.parse(text(mine, 'docs/laws.json') ?? '[]'),
-      O = D.base ? [...owed(D, C), ...grown(tree(mine), tree(D.base)).filter((q) => !answered(C, q.key)).map((q) => `온 데나 까닭이 없다: ${q.key}`)] : ['docs/BIG.md 가 없다'];
+      O = D.base ? [...owed(D, C), ...[...grown(tree(mine), tree(D.base)), ...newProps(mine, D.base)].filter((q) => !answered(C, q.key) || !weighed(C, q)).map((q) => `온 데나 까닭이 없다: ${q.key}`)] : ['docs/BIG.md 가 없다'];
     if (O.length) stop('막힘: main 에 올릴 엔진에 덜 끝난 법칙이 있다\n' + O.map((s) => '  ' + s).join('\n'));
   }
 } else stop('모르는 말: ' + cmd);

@@ -146,7 +146,8 @@ const hash = (s) => createHash('sha1').update(s).digest('hex').slice(0, 6);
           deep = 0;
         for (; j < W.length && j < i + 40 && (deep || !/^[,;)]$/.test(W[j])); j++) deep += /^[([{]$/.test(W[j]) ? 1 : /^[)\]}]$/.test(W[j]) ? -1 : 0;
         const v = W.slice(i + 2, j).join('');
-        if (/(^|[^\p{L}_$])\d/u.test(v) && !v.includes('=>')) put(`${W[i]}=${v}`, { kind: '숫자', key: `${f.slice(7)}:${W[i]}=${v.length > 40 ? hash(v) : v}`, file: f, line: N[i], say: `${W[i]} = ${v.slice(0, 80)}` });
+        /* 숫자와 딴 상수로만 된 것. 이름표(head: 23)와 Math 는 숫자로 친다 */ const bare = v.replace(/[\p{L}\d_$'"]+:/gu, '').replace(/Math\.\w+/g, '').replace(/(^|[^\p{L}\d_$])[A-Z][A-Z0-9_]*/gu, '$1');
+        if (/\d/.test(bare) && !/[\p{L}_$]/u.test(bare.replace(/\d[\d_.]*e[+-]?\d+/g, '0'))) put(`${W[i]}=${v}`, { kind: '숫자', key: `${f.slice(7)}:${W[i]}=${v.length > 40 ? hash(v) : v}`, file: f, line: N[i], say: `${W[i]} = ${v.slice(0, 80)}` });
       }
       const body = W[i] === 'bodies' && W[i + 1] === '.' && W[i + 2] === 'of',
         many = W[i] === 'parts' && W[i + 1] === '.' && W[i + 2] === 'length';
@@ -161,6 +162,19 @@ const hash = (s) => createHash('sha1').update(s).digest('hex').slice(0, 6);
   }
   return O;
 };
+/* 그 판의 물성의 이름: 0-land 의 자료에서 성분(stuff) · 재질(mats) · 물건(kinds)마다 적힌 칸 */ const PROPS = new Map();
+export const props = (at) => {
+  if (PROPS.has(at)) return PROPS.get(at);
+  const list = (at === null ? git('ls-files', '-co', '--exclude-standard', '--', 'engine/0-land') : at === '' ? git('ls-files', '--', 'engine/0-land') : git('ls-tree', '-r', '--name-only', at, '--', 'engine/0-land')).split('\n').filter((p) => p.endsWith('.json')),
+    P = new Map();
+  for (const [f, s] of texts(at, list)) {
+    const o = JSON.parse(s);
+    for (const part of ['stuff', 'mats', 'kinds']) for (const [name, row] of Object.entries(o[part] ?? {})) for (const k of Object.keys(row)) P.has(k) || P.set(k, { kind: '물성', key: '물성:' + k, file: f, line: part, say: `${name} 에 적힌 새 물성 ${k}` });
+  }
+  PROPS.set(at, P);
+  return P;
+};
+export const newProps = (now, ...olds) => [...props(now)].filter(([k]) => !olds.some((at) => props(at).has(k))).map(([, q]) => q);
 /* 새 판에서 늘어난 것. 앞의 판이 여럿이면(합침) 어느 쪽에도 없던 만큼 */ export const grown = (now, ...olds) => {
   const A = asks(now),
     B = olds.map(asks),
@@ -176,7 +190,7 @@ const REF = /`([0-3]-[\w-]+\/[\w\/.-]+\.js):(\d+) ([^`@]+?)(?:@([0-9a-f]{7,40}))
     law = null,
     part = '';
   for (const l of (s ?? '').split('\n')) {
-    if (l.startsWith('## ')) (on = l.startsWith('## 3. ')), (law = null);
+    if (l.startsWith('## ')) (on = /^## \d+\. 법칙마다/.test(l)), (law = null);
     else if (on && l.startsWith('### ')) {
       const m = l.match(/^### (\d+|[ㄱ-ㅎ]) (.+)$/);
       law = m ? { n: m[1], name: m[2].replace(/ \(.*/, ''), body: l, refs: [], keep: [], cases: 0, parts: new Set() } : null;
@@ -240,3 +254,4 @@ export const left = (D, L, n) => {
   return O;
 };
 /* 물은 것에 답이 있나 */ export const answered = (L, k) => L.some((o) => (o.src?.[k]?.length ?? 0) > 5);
+/* 새 숫자와 새 물성은 「더하기 앞에 묻는 둘」(LAWS.md)에도 답해야 한다. 답을 적은 그 카드에 */ export const weighed = (L, q) => q.kind === '거름' || L.some((o) => o.src?.[q.key] && o.need);

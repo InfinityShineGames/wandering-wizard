@@ -148,8 +148,27 @@ try {
     block(what, save(), '없다');
     const id = String(cards().at(-1).id);
     for (const q of laws('ask').out.trim().split('\n')) must(laws('src', id, q.split('  ')[1], '잠정. 문을 어겨 보는 것'));
+    if (kind === '숫자') {
+      block(`${what}에 온 데만 적고 「묻는 둘」에 답을 안 한다`, save(), '묻는 둘');
+      must(laws('need', id, '넣은 엔진에서는 아이가 깨고 뺀 엔진에서는 안 깬다', '3', '0'));
+      block('더한 수를 적게 적는다', save(), '더한 수를');
+      must(laws('need', id, '넣은 엔진에서는 아이가 깨고 뺀 엔진에서는 안 깬다', '3', '1'));
+    }
     pass(`${what}에 온 데나 까닭을 적는다`, save());
   }
+
+  fresh();
+  edit('engine/0-land/matter.json', (s) => {
+    const o = JSON.parse(s);
+    Object.values(o.mats)[0].gateway = 1;
+    return JSON.stringify(o, null, 1);
+  });
+  must(laws('add', a.n, '물성', '0-land/matter.json:gateway', '장면'));
+  block('새 물성을 온 데 없이 넣는다', save(), '새 물성');
+  must(laws('src', String(cards().at(-1).id), '물성:gateway', '잠정. 문을 어겨 보는 것'));
+  block('새 물성에 「묻는 둘」의 답이 없다', save(), '묻는 둘');
+  must(laws('need', String(cards().at(-1).id), '넣은 엔진에서는 아이가 깨고 뺀 엔진에서는 안 깬다', '2', '1'));
+  pass('새 물성에 온 데와 둘의 답을 적는다', save());
 
   console.log('\n판정');
   fresh(gone);
@@ -173,7 +192,7 @@ try {
   console.log('\n새 큰 법칙');
   fresh();
   const sect = (cases) => `### 15 시험\n\n**문장.** 문을 어겨 보는 법칙이다.\n\n- **읽는 물성:** 무게.\n- **바꾸는 양:** 자리.\n- **식:** a = b.\n- **지울 것:** 없다.\n- **경우:**\n${'  - 하나.\n'.repeat(cases)}- **작은 세계:** 하나.\n- **세상의 값:** 하나.\n\n`,
-    grow = (n) => edit('docs/BIG.md', (s) => s.replace('## 4. ', () => sect(n) + '## 4. '));
+    grow = (n) => edit('docs/BIG.md', (s) => s.replace(/(^## \d+\. 법칙마다[^]*?)(^## )/m, (_, a, b) => a + sect(n) + b));
   grow(5);
   block('새 절만 쓰고 커밋한다', save(), '문을 안 지났다');
   fresh();
