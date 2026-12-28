@@ -361,5 +361,13 @@
 {"id":"60s-3","what":"가득 찬 공기가 식어도 안 엉긴다. 엉김이 솟아 식은 공기에만 걸린다","kind":"대원칙","where":"1-world/1-own/sky.js","why":"법칙 감사 60이 돌려서 봄. scenes/laws/s60-*.mjs","state":"열림","how":"맡김: D(5 · 9)"},
 {"id":"60s-4","what":"비가 땅에 한 번, 짚에 또 한 번 온다(짚 40단에 74kg이 더 생김)","kind":"고칠 것","where":"2-law/wet.js","why":"법칙 감사 60이 돌려서 봄. scenes/laws/s60-*.mjs","state":"열림","how":"맡김: E"},
 {"id":"60s-5","what":"천둥이 거리의 제곱을 곱해 내 300m보다 12km에서 더 크게 들린다","kind":"대원칙","where":"2-law/weather.js","why":"법칙 감사 60이 돌려서 봄. scenes/laws/s60-*.mjs","state":"열림","how":"맡김: D"},
-{"id":"60s-6","what":"기압만 낮아도 바람이 세지는 줄은 맞춤이라 지운다. 완만한 오르막과 높은 기압에서 비의 차례가 거꾸로다","kind":"대원칙","where":"1-world/1-own/sky.js","why":"법칙 감사 60이 돌려서 봄. scenes/laws/s60-*.mjs","state":"열림","how":"맡김: D"}
+{"id":"60s-6","what":"기압만 낮아도 바람이 세지는 줄은 맞춤이라 지운다. 완만한 오르막과 높은 기압에서 비의 차례가 거꾸로다","kind":"대원칙","where":"1-world/1-own/sky.js","why":"법칙 감사 60이 돌려서 봄. scenes/laws/s60-*.mjs","state":"열림","how":"맡김: D"},
+{"id":"61-1","what":"덩이 곁의 적은 물을 이기면 물 0.015kg이 사라지고 세계가 멈춘다","kind":"막는 것","where":"2-law/mash.js:28","why":"검토 61이 돌려서 봄. scenes/61/pairs.mjs","state":"열림","how":"맡김: P"},
+{"id":"61-2","what":"담 곁에 쏟은 물을 담이 먹는 만큼이 담의 온 길이와 조각 수로 정해진다","kind":"고칠 것","where":"2-law/puddle.js:33","why":"검토 61이 돌려서 봄. scenes/61/pairs.mjs","state":"열림","how":"맡김: E"},
+{"id":"61-3","what":"물이 고인 데의 것은 비를 안 읽는다(비를 맞으며 2cm 물에 선 몸이 덜 젖음)","kind":"고칠 것","where":"2-law/wet.js:76","why":"검토 61이 돌려서 봄. scenes/61/pairs.mjs","state":"열림","how":"맡김: E"},
+{"id":"61-4","what":"담긴 것은 비를 안 맞는다","kind":"고칠 것","where":"2-law/wet.js:66","why":"검토 61이 돌려서 봄. scenes/61/pairs.mjs","state":"열림","how":"맡김: E"},
+{"id":"61-5","what":"물건이 받은 비만큼 비가 더 온다","kind":"고칠 것","where":"1-world/1-own/ground.js:297 · 2-law/wet.js:78","why":"검토 61이 돌려서 봄. scenes/61/pairs.mjs","state":"열림","how":"맡김: E"},
+{"id":"61-6","what":"흐르는 물에서는 하늘로 아무것도 안 오른다","kind":"고칠 것","where":"1-world/1-own/ground.js:384","why":"검토 61이 돌려서 봄. scenes/61/pairs.mjs","state":"열림","how":"맡김: D"},
+{"id":"61-7","what":"이름이 다른 두 물이 한 통에 있으면 번호가 어느 물이 줄지를 고른다","kind":"고칠 것","where":"1-world/2-from/bath.js:7","why":"검토 61이 돌려서 봄. scenes/61/pairs.mjs","state":"열림","how":"맡김: D(from.sunk)"},
+{"id":"61-8","what":"소리의 길 찾기가 벽 수를 따라 무거워진다(벽 160에 1001ms)","kind":"고칠 것","where":"1-world/2-from/muffles.js","why":"검토 61이 돌려서 봄. scenes/61/pairs.mjs","state":"열림","how":"맡김: D"}
 ]
