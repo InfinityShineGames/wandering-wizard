@@ -7,6 +7,8 @@
 //   node tools/issues.mjs give <번호 …> <이름>       맡긴다. 이름은 docs/crew.json 에 있는 이나 메인
 //   node tools/issues.mjs fix <번호> <커밋> [고친 이]   그 커밋에서 고쳤다. 아직 확인된 것이 아니다
 //   node tools/issues.mjs ran <번호> 그대로|풀림 "<값>" [돌린 이]   지금 커밋에서 다시 돌려 봤다. 풀림이면 「확인됨」, 그대로면 「열림」이 된다. 고친 이와 맡은 이는 풀림을 못 적는다
+//   node tools/issues.mjs ran <번호> 못돌림 "<오류>"   장면이 낡아 서지 못했다. 그대로도 풀림도 아니므로 다시 돌린 것으로 치지 않는다. 장면을 고치거나 새로 짓고 아래로 적는다
+//   node tools/issues.mjs scene <번호> "<명령>"       다시 돌릴 명령을 바꾼다
 //   node tools/issues.mjs set <번호> 열림|버림 "<까닭>"   도로 열거나 버린다
 //   node tools/issues.mjs check [번호]             적어 둔 명령을 다시 돌려 본다. 하나에 60초까지. 번호가 없으면 다시 돌려 볼 때가 된 것을 차례로
 //   node tools/issues.mjs where                    합치며 밀린 줄 번호를 그 줄의 글(line)로 다시 찾아 적는다. 못 찾은 것은 이름을 댄다
@@ -51,7 +53,7 @@ export const ledger = () => {
     age = (o, ...T) => Math.min(...T.filter(Boolean).map((t) => hours(t, now)));
   return {
     nobody: block.filter((o) => !o.owner),
-    cold: block.filter((o) => age(o, o.at, o.ran?.when) > AGE),
+    cold: block.filter((o) => age(o, o.at, o.ran?.say !== '못 돌림' && o.ran?.when) > AGE),
     unseen: L.filter((o) => o.state === '고침' && age(o, o.fix?.when ?? o.at) > AGE),
   };
 };
@@ -106,6 +108,13 @@ export const merge = (B, K, O, { key = 'id', name = (o) => o.what, next } = {}) 
         const v = b && eq(z[f], b[f]) && !eq(a[f], b[f]) ? a[f] : z[f] ?? (b && b[f] !== undefined ? undefined : a[f]);
         if (v !== undefined) r[f] = v;
       }
+      /* 상태와 그 근거(다시 돌린 것 · 고친 커밋)는 한 덩이다. 이쪽의 상태에 저쪽의 근거가 붙으면 거짓이 된다. 둘 다 고쳤으면 정말 돌려 본 쪽, 그다음은 나중 쪽 */ const JUDGED = ['state', 'ran', 'fix'],
+        /* 못 돌렸다는 것은 판정이 아니다. 저쪽이 무엇이든 정했으면 그것을 둔다 */ told = [k, o].filter((x) => !b || JUDGED.some((f) => !eq(x[f], b[f]))),
+        firm = told.filter((x) => x.ran?.say !== '못 돌림' || x.state !== b?.state),
+        moved = firm.length ? firm : told,
+        real = moved.filter((x) => x.ran && x.ran.say !== '못 돌림' && !eq(x.ran, b?.ran)),
+        J = (real.length ? real : moved).sort((x, y) => (touched(x) < touched(y) ? 1 : -1))[0];
+      if (J) for (const f of JUDGED) J[f] === undefined ? delete r[f] : (r[f] = J[f]);
       return whole(r);
     }),
     moved = [];
@@ -157,7 +166,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     const O = old(L);
     for (const [k, s] of [['nobody', '맡은 이 없는 막는 것'], ['cold', `${AGE}시간 넘게 안 돌려 본 막는 것`], ['unseen', `고쳤다고 적고 ${AGE}시간 넘게 딴 이가 안 본 것`]]) {
       console.log(`\n${s} ${O[k].length}`);
-      for (const o of O[k]) console.log(line(o) + (o.check ? `\n      ${o.check}` : ''));
+      for (const o of O[k]) console.log(line(o) + (o.check ? `\n      ${o.check}${o.ran?.say === '못 돌림' ? ' ← 장면이 낡아 못 돌린다. 고쳐서 scene 으로' : ''}` : '\n      돌릴 명령이 없다'));
     }
   } else if (cmd === 'add') {
     const [head, kind, what, where, why, ...rest] = A,
@@ -184,12 +193,18 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
   } else if (cmd === 'ran') {
     const o = find(A[0]),
       by = A[3] ?? who();
-    if (!['그대로', '풀림'].includes(A[1]) || !(A[2]?.length > 1)) stop('ran <번호> 그대로|풀림 "<돌려서 나온 값>" [돌린 이]');
+    if (!['그대로', '풀림', '못돌림'].includes(A[1]) || !(A[2]?.length > 1)) stop('ran <번호> 그대로|풀림|못돌림 "<돌려서 나온 값>" [돌린 이]');
     if (A[1] === '풀림' && (same(by, o.fix?.by) || same(by, o.owner))) stop(`막힘: ${o.id} 는 ${by}가 맡았거나 고친 것이다. 고치지 않은 이가 돌려 보고 적는다(대신 적으면 끝에 돌린 이를 적는다)`);
     if (o.state === '버림') stop(`${o.id} 는 버린 것이다`);
-    Object.assign(o, { state: A[1] === '풀림' ? '확인됨' : '열림', ran: { at: commit('HEAD'), when: stamp(), by, say: A[1], val: A[2] } });
+    /* 못 돌린 것은 고쳤는지도 모른다. 상태를 그대로 둔다 */ Object.assign(o, { state: A[1] === '풀림' ? '확인됨' : A[1] === '그대로' ? '열림' : o.state, ran: { at: commit('HEAD'), when: stamp(), by, say: A[1] === '못돌림' ? '못 돌림' : A[1], val: A[2] } });
     save();
     console.log(line(o), '→', o.state);
+    if (o.state === '열림' && o.kind === '막는 것' && !o.owner) console.log(`맡은 이가 없다. 다음 검토가 안 뜬다. issues.mjs give ${o.id} <이름>`);
+  } else if (cmd === 'scene') {
+    const o = find(A[0]);
+    if (!(A[1]?.length > 4)) stop('scene <번호> "<명령>"');
+    (o.check = A[1]), save();
+    console.log(line(o) + '\n      ' + o.check);
   } else if (cmd === 'set') {
     const o = find(A[0]);
     if (!['열림', '버림'].includes(A[1])) stop(`set 으로는 열림과 버림만 적는다. 고쳤으면 fix ${o.id} <커밋>, 돌려 봤으면 ran ${o.id} 그대로|풀림 "<값>"`);
@@ -209,6 +224,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
         r = spawnSync(c, { shell: true, cwd: fileURLToPath(HOME), encoding: 'utf8', timeout: 60000, killSignal: 'SIGKILL', maxBuffer: 1 << 28 });
       console.log((r.stdout + r.stderr).split('\n').filter(Boolean).slice(0, 40).map((s) => '    ' + s.slice(0, 260)).join('\n'));
       console.log(`  → ${r.error ? '60초 안에 안 끝남' : '끝 값 ' + r.status} · ${Math.round((Date.now() - t) / 1000)}초 · ${c}`);
+      if (r.status && /(Type|Syntax|Reference)Error|ERR_MODULE_NOT_FOUND/.test(r.stdout + r.stderr)) console.log('  장면이 낡아 서지 못한 것으로 보인다. 그대로도 풀림도 아니다. ran … 못돌림 "<오류>"');
       console.log(`  본 것을 적는다: ${W.map((o) => `node tools/issues.mjs ran ${o.id} 그대로|풀림 "<값>"`).join(' · ')}\n`);
     }
   } else if (cmd === 'where') {

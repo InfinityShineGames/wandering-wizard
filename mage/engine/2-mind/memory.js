@@ -10,6 +10,8 @@ import { make as foods } from './food.js';
 // 같은 것으로 보는 거리(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
   SOUR = 7200;
+// 안 됐던 데가 거기인가. 적을 때도 찾을 때도 이 자 하나로 본다
+export const there = (a, b) => (a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2]) < SAME * SAME;
 const gap = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 // 다시 보지 않아도 그 자세로 거기 그대로 있다고 믿는 동안(초). 선 사람은 곧 움직이고, 앉은 사람은 한참, 누운 사람은 한잠을 거기 있다 · 사람이 걷는 빠르기(m/s). 잠정
 const TRUST = { stand: 60, sit: 1800, kneel: 600, crawl: 30, lie: 28800 },
@@ -70,7 +72,7 @@ export const make = (C) => {
       m.movers = v.movers;
       m.fails = m.fails.filter((f) => (f.k !== undefined ? odds(f, v.t) > 1.1 : v.t - f.t < Math.max(SOUR, f.sour ?? 0)));
       /* 해 봤는데 안 됐다. 몇 번이나 그랬는지와 마지막 때를 적는다. 언제 다시 할지는 정하지 않는다: 될 가망이 준 만큼 드는 것이 늘 뿐이다(odds) */ const balk = (f) => {
-        const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && gap(o.p, f.p) < SAME);
+        const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && there(o.p, f.p));
         m.fails = [...m.fails.filter((o) => o !== was), { ...f, t: v.t, k: 1 + (was?.k ?? 0) }];
       };
       for (const d of v.did) {

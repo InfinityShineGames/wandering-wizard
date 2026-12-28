@@ -156,7 +156,7 @@ test('세워 둔 발은 센 바람에 넘어가고, 여린 바람에는 선다. 
 test('13-6 흐르는 물은 걸친 통나무를 민다. 느리면 그대로 있고 빠르면 떠내려간다(물이 흐르는 빠르기는 물 묶음이 넣는다)', () => {
   const w = world([man(1, [5, 0, 5])], [{ kind: '서까래', at: { p: [0, 0, 0] } }], {}, { more, ground: { water: Array(N * N).fill(30), wet: Array(N * N).fill('물') } }),
     k = one(w, '서까래').k,
-    F = (v) => currentsOf({ things: w.T, ground: w.own.ground.read, sky: w.own.sky.read, hold: { boxes: (i) => w.T.boxes(i, 0).map((b, n) => ({ ...b, i: n, round: true })) }, clear: () => true, stream: () => [0, v], sunk: w.bench.from.sunk ? { sunk: w.bench.from.sunk } : 0, breeze: w.bench.from.breeze, kinds: more.kinds })(k),
+    F = (v) => currentsOf({ things: w.T, ground: w.own.ground.read, sky: w.own.sky.read, hold: { boxes: (i) => w.T.boxes(i, 0).map((b, n) => ({ ...b, i: n, round: true })) }, clear: () => true, stream: () => [0, v], sunk: w.bench.from.sunk ? { sunk: w.bench.from.sunk } : 0, kinds: more.kinds })(k),
     stays = (v) => {
       const f = w.bench.from.frame([k], { push: F(v).map(([p, x]) => [k, p, [x[0], 0, x[2]]]) }),
         r = balance(f.P, f.L);
