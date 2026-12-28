@@ -6,12 +6,12 @@ import { world, man, rest } from './kit.js';
 import { wild, ground } from './kit4.js';
 import { credit } from '../2-mind/credit.js';
 import { yet } from './yet.js';
-import { cooked, day, dim, eve, gulp, kindsOf, like, scat, spots, tale, those } from './lives.js';
+import { cold, cooked, day, eve, gulp, kindsOf, like, scat, spots, tale, those } from './lives.js';
 const LIVED = JSON.parse(fs.readFileSync(new URL('./lived.json', import.meta.url)));
 /* 다시 잴 때까지 */ const LATER = { skip: '처음 기억(lived.json)이 옛 속에서 잰 것이다: 날것인 마에 물이 7할 든 것도, 불에서 멀어질수록 이어져 식는 것도 모른다. 다시 잰 뒤 뗀다' };
 const id = (w) => tale(w).id,
   same = those(LIVED, '개울물'),
-  /* 밤이 추워지더라고 아는 저녁 */ chill = (l) => dim(l).forEach((r) => (r.l.find((x) => x.what === 'cold').rate = 6)),
+  /* 밤이 추워지더라고 아는 저녁 */ chill = cold(6),
   no = (l) => (l.body = l.body.filter((r) => r.gap === undefined)),
   night = (f = () => {}, o) =>
     eve((l) => {

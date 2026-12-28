@@ -11,8 +11,9 @@ export const make = (A, B, F, V) => {
   // 「그대로 있으면」과 「이것을 하면」. to 그렇게 하면, still 그대로 있으면, share 느낌마다 덜 견디는 불편
   const both = (m, t, L, add) => {
     const I = here(m, t),
-      a = bears(m, I),
-      b = bears(m, L, add);
+      { still, done } = V.tally(m).pair(L, add),
+      a = bears(m, still),
+      b = bears(m, done);
     return { t, to: end(m, L, add), still: end(m, I), share: Object.fromEntries(Object.keys(a).map((g) => [g, a[g] - b[g]])) };
   };
   // 여기 선 채로 t 분
