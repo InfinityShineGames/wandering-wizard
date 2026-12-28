@@ -108,12 +108,14 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
       hi = Math.max(...E.map((e) => e[1]));
     return { c: B[i].c.map((x, j) => x + (v[j] * (lo + hi)) / 2), v, l: (hi - lo) / 2, B, i, n: X[i][2][0], thick: X[i][2][1], long: X[i][0][1] };
   };
+  // 덩이와 한 뼘이 안 되는 토막은 휘지 않는다
+  const lump = (k, { i, thick, long } = beam(k)) => long < SPAN || (!things.form(k).parts[i].rod && long < 3 * thick);
   // F [[점, 힘, 비트는 힘], …] 이 받은 힘. 몇 조각이든 그 자리를 지나는 조각들이 함께 버틴다. 덩이는 휘지 않는 것으로 보아 null
   const bent = (k, F) => {
     const P = things.form(k).parts,
       { c, v, l, B, i, n, thick, long } = beam(k),
       side = [n[1] * v[2] - n[2] * v[1], n[2] * v[0] - n[0] * v[2], n[0] * v[1] - n[1] * v[0]];
-    /* 덩이와 한 뼘이 안 되는 토막은 휘지 않는다 */ if (long < SPAN || (!P[i].rod && long < 3 * thick)) return null;
+    if (lump(k, { i, thick, long })) return null;
     const m = P.map((_, j) => base.now(k, j)),
       from = (b, a) => dot([b.c[0] - c[0], b.c[1] - c[1], b.c[2] - c[2]], a),
       cuts = thin(k).map(([s, z]) => [from(B[0], v) + s, z]),
@@ -169,7 +171,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
     }
     if (f.wide < 1 || !things.still(k) || bodies.of(k)) return l;
     const top = things.on(k).filter((c) => c.at.hung === undefined);
-    if (top.length && things.load(k) > 1.2 * things.kg(k)) {
+    if (top.length && things.load(k) > 1.2 * things.kg(k) && !lump(k)) {
       const { sag } = alone(k);
       if (sag > SEEN) l.sags = Math.round(sag * 100) / 100;
     }
