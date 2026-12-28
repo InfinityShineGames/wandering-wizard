@@ -12,9 +12,23 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
   const hard = (k, i = 0) => {
     if (!k) return firmness(truth.mats[truth.ground.mat], truth.ground.damp ?? 0.4);
     const o = things.of(k),
-      m = truth.mats[things.form(k).parts[i]?.mat ?? kinds[o.kind].mat];
+      m = truth.mats[truth.kinds[o.kind]?.rind?.mat ?? things.form(k).parts[i]?.mat ?? kinds[o.kind].mat];
     return m.soft ? LIMP : firmness(m, o.s.wet ?? 0, o.s.heat ?? 20);
   };
+  // 껍데기로 감싼 것 { th 두께, shell 그 둥근 반지름 }. 속이 빈 그릇의 옆과, 껍데기가 따로 있는 것. 아니면 null. i 몇째 조각
+  const rind = (k, i = 0) => {
+    const f = things.form(k),
+      K = truth.kinds[things.of(k).kind]?.rind;
+    if (K) return { th: K.th, shell: Math.max(...f.boxes[i].h) };
+    if (!f.holds) return null;
+    const p = f.parts[i],
+      [x, y, z] = f.boxes[i].h;
+    /* 덩이로 적힌 그릇은 속이 비어 있다: 든 재질을 겉에 고루 편 두께다. 조각으로 적힌 그릇은 옆과 밑이 서로를 붙들어 한 껍데기로 버틴다 */ return { th: p?.plate || p?.rod ? 2 * Math.min(x, y, z) : ((p?.fill ?? kinds[things.of(k).kind].fill ?? 1) * x * y * z) / (x * y + y * z + z * x), shell: f.wide / 2 };
+  };
+  // 닿는 데의 둥근 반지름(m). 땅은 판판하다
+  const round = (k, i = 0) => (k ? (rind(k, i)?.shell ?? Math.min(...things.form(k).boxes[i].h)) : Infinity);
+  // 이쪽으로 맞으면 물러나는 무게(kg). 묶였거나 박혔거나 뒤에 무엇이 받치면 안 물러난다
+  const yields = (k, dir) => (joins.of(k).length || (things.still(k) && hold.touches(k).some((t) => (!t.k && t.d > 0.08) || t.n[0] * dir[0] + t.n[1] * dir[1] + t.n[2] * dir[2] < -0.5)) ? Infinity : hold.mass(k));
   const back = (q, v) => spin([-q[0], -q[1], -q[2], q[3]], v);
   // 움직이는 것 k 의 굳은 몸. 자리와 빠르기는 at 에 있다
   const body = (k, t, go) => {
@@ -113,5 +127,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     for (const b of B) if (b.sunk) T.push({ a: B.indexOf(b), b: -1, pa: back(b.q, go(b.k).root.map((v, i) => v - b.p[i])), pb: go(b.k).root });
     return { B, S, T, y: ground.y, sea: ground.level, run: ground.run };
   };
-  return { scene, flocks, hard, body, driven };
+  return { scene, flocks, hard, rind, round, yields, body, driven };
 };
