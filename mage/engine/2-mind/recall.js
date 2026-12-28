@@ -91,7 +91,7 @@ export const make = (C, M, X) => {
     const l = like(m, i, (b) => beside(m, b, d)),
       e = l ? l.e : A.beside(i, d),
       k = m.know['n ' + A.same(i) + ' ' + band(i, d)];
-    return k ? { ...e, ...plain(k) } : e;
+    return k ? { ...e, ...k } : e;
   }));
   /* 거리의 칸: 몸에 닿은 것(0)과 겪어 본 거리들. 겪어 본 데가 없으면 손 닿는 데부터 두 배씩 */
   const band = (i, d) => [0, ...(A.gaps(i).length ? A.gaps(i) : AWAY)].reduce((a, g) => (Math.abs(g - d) < Math.abs(a - d) ? g : a));
@@ -103,7 +103,7 @@ export const make = (C, M, X) => {
       for (const k in m.know) {
         /* 나중에 오는 것(l n …)도 그것에 대한 앎이다 */ const [t, a, g] = (k.startsWith('l ') ? k.slice(2) : k).split(' '),
           L = c.near.get(+a) ?? [];
-        if (t !== 'n' || A.gaps(+a).includes(+g) || L.includes(+g) || !Object.keys(plain(m.know[k])).length) continue;
+        if (t !== 'n' || A.gaps(+a).includes(+g) || L.includes(+g)) continue;
         c.near.set(+a, [...L, +g]);
       }
     }

@@ -74,7 +74,7 @@ test('몸이 느끼는 것은 모두 처음 기억에도 있다', () => {
 // 세계의 참: 서 있으면 배긴 것이 분마다 1씩 풀리고 앉으면 0.3씩 는다. 먹는 것은 아무 상관이 없다
 // K { know, seen } 는 앎과, 저마다 얼마나 겪어 봤나
 const turn = (K, L, was, now, h = 1 / 12) => {
-  const { know, seen } = credit(L.map(([key, x]) => ({ key, x, b: K.know[key], ...K.seen[key] })), { sore: was }, { sore: now }, { h, idle: { sore: 15 }, doubt: 0.6 });
+  const { know, seen } = credit(L.map(([key, x]) => ({ key, x, b: K.know[key], ...K.seen[key] })), { sore: was }, { sore: now }, { h, idle: { sore: [15, 15] }, doubt: 0.6 });
   for (const [k, g, v] of know) K.know[k] = { ...K.know[k], [g]: v };
   Object.assign(K.seen, seen);
   return K;
