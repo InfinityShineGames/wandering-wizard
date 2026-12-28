@@ -222,29 +222,36 @@ export const make = (C, M, W) => {
       idle = now?.act.do === 'rest' && !now.queue,
       cur = w.done || !m.doing ? null : m.doing.id && !m.aims.some((a) => a.id === m.doing.id) ? 0 : (L.find((c) => same(c, m.doing))?.v ?? (idle ? 0 : m.doing.v));
     /* 하던 일이 남아 있으면 훨씬 나은 일일 때만 바꾼다 */ if (cur !== null && ((!L.length && (idle || cur > 0)) || (cur > 0 && same(L[0], m.doing)) || (C.lore ? L[0].v <= cur : L[0].v < cur * 1.2 + (cur > 0 ? 4 : 0)))) return { keep: 1, say, why: m.doing.what };
-    const tried = {};
-    for (const c of L) {
+    const tried = {},
+      Q = [...L];
+    while (Q.length) {
+      const c = Q.shift(),
+        /* 앞의 것이 안 되면, 그것을 뺀 남은 것으로 차례를 다시 견준다. 첫째 뒤에 하려던 일이 지금 하기에 좋은 일은 아니다 */ next = () => C.lore && Q.length && (first(Q), Q.sort(order));
       if ((tried[c.what] = (tried[c.what] ?? 0) + 1) > TRIES) continue;
       W.lost(m);
       const raw = c.plan(),
         r = plan(raw);
       if (c.old && done(r)) {
         drop(m, c.id);
+        next();
         continue;
       }
       if (!r.acts?.length) {
         if (r.say && !say) say = r.say;
         if (r.say || r.aim || r.wait) keep(m, c, { ...r, aim: r.aim ?? c.aim });
         /* 못 하는 일이다. 그 데로 가는 다른 일까지 안 되는 것은 아니다 */ else if (!c.old && (c.aim || c.at) && !W.pinned(m)) balk(m, c);
+        next();
         continue;
       }
       /* 물어본 뒤에는 하지 못해도 달라진 뜻을 적는다. 끝낸 칸의 결과를 그 뜻이 벌써 받아 갔기 때문이다 */ const put = () => c.old && later(keep(m, c, { ...r, aim: r.aim ?? c.aim }), m.t, LATER);
       if (vain(m, r.acts)) {
         put();
+        next();
         continue;
       }
       if (jammed(m, r.acts)) {
         put();
+        next();
         continue;
       }
       const o = take(m, c, r);
