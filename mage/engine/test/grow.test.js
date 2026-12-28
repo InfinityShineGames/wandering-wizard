@@ -2,6 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { yard, one, live } from './yard.js';
+import { lean, ROOT } from '../0-kernel/soil.js';
 const near = (a, b, e = 1e-6) => ok.ok(Math.abs(a - b) <= e, `${a} ${b}`);
 const DAY = 86400,
   yam = (o = {}) => ({ plants: [0, 1, 2, 3].map((i) => ({ kind: '마 덩굴', p: [i, 0, 0], bears: ['마'] })), grow: [{ kind: '마', plants: [0, 1, 2, 3], day: 4, wet: 4, max: 40, ...o }] });
@@ -31,9 +32,30 @@ test('잡풀이 나면 덜 자란다. 뽑으면 도로 자란다. 거름을 주�
   ok.ok(a.many('잡풀') >= 10);
   ok.ok(b.many('마') > a.many('마') * 1.4, `${a.many('마')} ${b.many('마')}`);
   const F = { ...L, fields: [{ what: '밭', plants: [0, 1, 2, 3], tired: 0.8, day: 0 }] },
-    poor = (w) => w.own.growth.read.all().reduce((s, o) => s + o.poor, 0);
+    poor = (w) => [0, 1, 2, 3].reduce((s, x) => s + lean(w.own.ground.read.fed(x, 0, ROOT)), 0);
   ok.ok(poor(days('river', F, 1)) > 3.1);
-  ok.ok(poor(days('river', { ...F, first: [0, 1, 2, 3].map((i) => ({ kind: '거름', n: 0.5, at: { p: [i, 0, 0.3] } })) }, 1)) < 0.3);
+});
+test('거름은 젖고 따뜻한 땅에 닿은 만큼 흙에 섞여 그 칸의 땅심이 된다. 마르거나 언 땅, 돌판 위에서는 그대로다', () => {
+  const run = (kind, { on, s, days = 8, ...x } = {}) => {
+    const w = live(yard('river', { ...x, first: [...(on ? [{ kind: '걸상', at: { p: [0, 0, 0] } }] : []), { kind, n: 0.5, at: { p: [0, on ? 0.6 : 0, 0] }, ...(s ? { s } : {}) }] }), { plans: {} }),
+      kg = w.kg();
+    w.run(days * DAY);
+    near(w.kg(), kg, 1e-5);
+    return [w.many(kind), w.own.ground.read.fed(0, 0, 1)];
+  };
+  const mild = { day: 20, night: 20, rain: 0 },
+    rain = { sky: '비', mm: 1, air: mild },
+    wet = run('거름', rain),
+    dry = run('거름', { air: mild }),
+    cold = run('거름', { sky: '비', mm: 1, air: { day: -5, night: -5, rain: 0 } }),
+    up = run('거름', { ...rain, on: 1 }),
+    say = JSON.stringify({ wet, dry, cold, up });
+  ok.ok(wet[0] < 0.45 && wet[1] > 0.001, say);
+  for (const x of [cold, up]) ok.ok(x[0] > 0.49 && x[1] === 0, say);
+  ok.ok(dry[0] > wet[0] && dry[1] < 0.5 * wet[1], say);
+  /* 덜 썩은 것은 아직 한 덩이라 안 섞인다. 나무는 거의 안 썩으므로 그대로다 */ const [raw] = run('마', { ...rain, days: 2 }),
+    [wood] = run('나뭇가지', rain);
+  ok.ok(raw === 0.5 && wood === 0.5, `${raw} ${wood}`);
 });
 test('가물면 덜 자라고, 물을 부으면 흙이 젖는다. 오래 잠기면 시든다', () => {
   const L = yam({ dry: { days: 5, times: 0.6 } }),
@@ -70,7 +92,7 @@ test('다 여문 밀은 손으로 집히지 않고, 낫으로 베면 떨어진�
   ok.deepEqual([w.many('밀'), w.many('밀짚')], [18, 18]);
   ok.ok(w.all('밀').every((o) => o.at.twig === undefined), JSON.stringify(w.did(1)));
   ok.equal(G.sown, 0);
-  ok.ok(G.poor > 0.25);
+  ok.ok(lean(w.own.ground.read.fed(0, 0, ROOT)) > 0.25);
   /* 짝: 맨손으로는 안 베인다 */ ok.ok(run(null).all('밀')[0].at.twig !== undefined);
   const hand = live(yard('sky', { ...wheat(1), people: [one(1, [0, 0, 0.8], { dir: [0, -1] })] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 4000 }, grip([0, 0, 0], '밀', 0.4)]] } });
   hand.run(4100);
@@ -83,15 +105,24 @@ test('다 여문 밀은 손으로 집히지 않고, 낫으로 베면 떨어진�
     ok.equal(g.grown > 0.1, !!sown);
   }
 });
-test('땅에 얹힌 무거운 것에 깔리면 시들고, 위에 떠받쳐진 것은 무거워도 누르지 않는다', () => {
-  const run = (first) => live(yard('brook', { ...yam(), first }), { plans: {} }),
-    after = (w) => (w.run(DAY / 2), w.own.growth.read.all()[0].live),
+test('덮인 풀은 볕을 못 받아 시들고, 무거워도 떠받쳐진 것은 덮지 않는다. 무게가 줄기를 넘으면 그 자리에서 꺾인다', () => {
+  const run = (first, days, o = {}) => {
+      const w = live(yard('brook', { ...yam(), ...o, first }), { plans: { 1: [[rest]] } });
+      w.run(days * DAY);
+      return w.own.growth.read.all()[0].live;
+    },
+    rest = { act: { do: 'rest' }, for: 9e6 },
+    board = (dens) => ({ 덮개: [{ mat: '나무', parts: [{ block: [0, 0.01, 0], h: [0.5, 0.01, 0.5] }], fill: dens }, {}] }),
+    lid = [{ kind: '덮개', at: { p: [0, 0, 0] } }],
     shed = [{ kind: '들보', at: { p: [0, 1.5, 0] } }, ...[-1.5, 1.5].map((z) => ({ kind: '기둥', at: { p: [0, -0.57, z] } }))];
-  ok.equal(after(run([])), 1);
-  ok.ok(after(run([{ kind: '바위', at: { p: [0, 0.35, 0] } }])) < 0.4);
-  const w = run(shed),
-    b = w.all('들보')[0];
-  ok.equal(after(w), 1, JSON.stringify(b.at));
+  ok.equal(run([], 8), 1);
+  ok.equal(run(shed, 8), 1);
+  /* 가벼운 널이든 무거운 널이든 덮은 만큼 똑같이 시든다. 하루로는 거의 멀쩡하다 */ const [light, heavy] = [0.05, 1].map((x) => run(lid, 8, { kinds: board(x) }));
+  near(light, heavy, 1e-9);
+  ok.ok(light < 0.6 && light > 0.3 && run(lid, 1, { kinds: board(1) }) > 0.9, String(light));
+  /* 사람이 하룻밤 누웠다 가도 풀은 산다 */ ok.ok(run([], 0.5, { people: [one(1, [0, 0, 0], { at: { pose: 'lie' } })] }) > 0.95);
+  /* 좁은 발에 온 무게가 실리면 닿은 데의 줄기는 그 자리에서 꺾인다 */ const foot = (kg) => run([{ kind: '발', at: { p: [0, 0, 0] } }], 0.1, { kinds: { 발: [{ mat: '돌', parts: [{ block: [0, kg / 2500 / 0.09, 0], h: [0.15, kg / 2500 / 0.09, 0.15] }] }, {}] } });
+  ok.ok(foot(40) > 0.99 && foot(4000) < 0.9, `${foot(40)} ${foot(4000)}`);
 });
 test('물에 잠겨도 사는 풀은 어디에 심었느냐가 아니라 어떤 풀이냐로 정해진다', () => {
   const run = (kind) => {
