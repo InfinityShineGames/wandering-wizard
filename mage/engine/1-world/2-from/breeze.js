@@ -14,8 +14,8 @@ const /* 바람의 쪽은 한 분 사이에도 흔들린다: 가운데와 양쪽
   /* 붙들어 두는 점의 수와 쪽의 수. 넘으면 버리고 다시 센다. 답은 그대로다 */ KEEP = 20000,
   WAYS = 40;
 const rise = (h) => ln(1 + Math.max(0.01, h) / ROUGH) / FULL;
-// pass(상자, 지나는 두께, 바람의 빠르기) 성긴 것을 지나온 바람의 몫(2-from/bonds 의 through) · alike(상자, 상자) 찬 몫과 재질이 같나
-export const make = ({ blocks, rev, sky, things, time, ground, pass, alike }) => {
+// pass(상자, 지나는 두께, 바람의 빠르기) 성긴 것을 지나온 바람의 몫(2-from/bonds 의 through) · fill(상자) 찬 몫 · alike(상자, 상자) 찬 몫과 재질이 같나
+export const make = ({ blocks, rev, sky, things, time, ground, pass, fill, alike }) => {
   let was = -1,
     M = new Map(),
     N = M,
@@ -77,7 +77,10 @@ export const make = ({ blocks, rev, sky, things, time, ground, pass, alike }) =>
       N = M.get(d.join()) ?? M.set(d.join(), new Map()).get(d.join());
     }
     if (N.size > KEEP) N.clear();
-    const make = () => SWAY.map(([c, n, w]) => [w, lets(p, -(d[0] * c - d[1] * n), -(d[1] * c + d[0] * n), (b) => b.k === k)]);
+    /* { L 흔들리는 쪽마다 [몫, 덩이들], ks 바람이 지나는 덩이의 것들, V · by · s 앞에 센 바람과 그것들의 상태와 답 } */ const make = () => {
+      const L = SWAY.map(([c, n, w]) => [w, lets(p, -(d[0] * c - d[1] * n), -(d[1] * c + d[0] * n), (b) => b.k === k)]);
+      return { L, ks: [...new Set(L.flatMap(([, S]) => S.flatMap(([, Q]) => (Q.some(([b]) => fill(b) >= 1) ? [] : Q.map(([b]) => b.k)))))], V: null, by: [], s: 0 };
+    };
     let v;
     if (k) {
       /* 물건 하나의 점은 몇 안 된다. 글로 바꾸지 않고 그대로 견준다 */ const L = N.get(k) ?? N.set(k, []).get(k);
@@ -90,7 +93,11 @@ export const make = ({ blocks, rev, sky, things, time, ground, pass, alike }) =>
       const key = p.join();
       v = N.get(key) ?? N.set(key, make()).get(key);
     }
-    return v.reduce((s, [w, L]) => s + w * L.reduce((m, [back, Q]) => m * (back + (1 - back) * leaks(Q, V)), 1), 0);
+    /* 성긴 것이 없으면 답이 하나고, 있으면 바람과 그것들의 상태가 그대로일 때 앞의 답이다 */ if (v.V !== null && (!v.ks.length || (v.V === V && v.ks.every((x, i) => things.of(x) === v.by[i])))) return v.s;
+    v.V = V;
+    v.by = v.ks.map(things.of);
+    v.s = v.L.reduce((s, [w, L]) => s + w * L.reduce((m, [back, Q]) => m * (back + (1 - back) * leaks(Q, V)), 1), 0);
+    return v.s;
   };
   // 점 p 를 스치는 공기 { v 빠르기(m/s), v2 같은 가림으로 2m 높이의 바람, dir 스치는 쪽 [x, y, z], gust 몰아칠 때의 빠르기 }. k 거기 있는 것(저를 가리지 않는다), go 그것이 가는 빠르기, sky · way 하늘의 바람과 쪽을 바꿔 물을 때
   const wind = (p, { k, go, sky: V = sky.wind(), way = sky.blows() } = {}) => {

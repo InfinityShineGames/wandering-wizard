@@ -102,7 +102,7 @@ export const wire = (land, { seed, strict }) => {
     rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     filled = (b) => T.form(b.k).parts[b.i]?.fill ?? known.kinds[T.of(b.k).kind].fill ?? 1,
-    breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read, things: T, time: own.time.read, ground: own.ground.read, pass: (b, th, v) => bonds.through(b.k, filled(b), th, v), alike: (a, b) => filled(a) === filled(b) && cloak.mesh(a.k) === cloak.mesh(b.k) }),
+    breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read, things: T, time: own.time.read, ground: own.ground.read, pass: (b, th, v) => bonds.through(b.k, filled(b), th, v), fill: filled, alike: (a, b) => filled(a) === filled(b) && cloak.mesh(a.k) === cloak.mesh(b.k) }),
     cloak = cloakOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, known, truth }),
     bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, ground: own.ground.read, dug: () => own.ground.rev('floor') + ' ' + own.joins.rev(), cloak, wind: (k) => breeze.on(k).v }),
     burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, rev: S.rev, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
