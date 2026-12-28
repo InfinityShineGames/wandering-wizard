@@ -1,0 +1,25 @@
+#!/bin/sh
+# 법칙 하나씩을 뺀 엔진을 /tmp/s2-<이름> 에 만든다. 원본은 건드리지 않는다
+cd "$(dirname "$0")/../.." || exit 1
+cut() { n=$1; f=$2; shift 2; rm -rf /tmp/s2-$n; mkdir -p /tmp/s2-$n/scenes; cp -r engine /tmp/s2-$n/; cp -r scenes/49 scenes/laws /tmp/s2-$n/scenes/; cp package.json /tmp/s2-$n/; sed -i "$@" /tmp/s2-$n/engine/$f; echo "== $n $(diff -r engine /tmp/s2-$n/engine | grep -c '^>')줄"; }
+cut calm 2-law/strain.js 's/calm = wind \&\& L.length ? moves(L, 0, \[\], 1) : \[\]/calm = []/'
+cut bed 2-law/harm.js 's/bedded = things.still(k).*;$/bedded = false;/'
+cut roll 2-law/aside.js 's/^          roll(b, M, r);$//'
+cut give 2-law/fall.js 's/gives = Math.min(1, Y \/ skin)/gives = 1/'
+cut disc 0-kernel/tumble.js 's/  if (b.round \&\& b.h\[1\] < b.h\[0\]) {/  if (false) {/'
+cut fixed 0-kernel/tumble.js 's/if (ground || !b.held.length) ease/if (true) ease/'
+cut shell 1-world/2-from/motion.js 's/if (w.curve) return {/if (w.curve) return null; if (0) return {/'
+cut beat 0-kernel/force.js 's/export const BEAT = SWING \/ POWER/export const BEAT = 1/'
+cut yield 2-law/force.js 's/E = M === Infinity ? J : .*,$/E = J,/'
+cut slide 2-law/strain.js 's/N = slides ? .* : from.jolt(E, k);/N = from.jolt(E, k);/'
+cut dent 2-law/aside.js 's/if (r.stays) dent(b, r.V);/if (r.stays) ;/'
+cut wetall 2-law/puddle.js 's/Math.max(things.at(o.k, 0).p\[1\], .*));$/things.at(o.k, 0).p[1]);/'
+cut grain 2-law/harm.js 's/hold: m.across?.hold ?? m.hold, stiff: m.across ? .* : m.stiff, th:/hold: m.hold, stiff: m.stiff, th:/'
+cut lean 0-kernel/force.js 's/if (r.lean) {/if (0) {/'
+cut shaken 2-law/harm.js 's/if (down || top > SHAKEN)/if (down)/'
+cut reel 2-law/force.js 's/if (flesh) ops.push(...reel(who, k, act));//'
+cut blow 2-law/blow.js 's/if (t % HOUR !== AT || /if (1 || /'
+cut edge 2-law/force.js 's/, ...(flesh ? { edge } : {}), by: who/, by: who/'
+cut land 0-kernel/harm.js 's/export const LAND = 1.2/export const LAND = 0/'
+cut drive 2-law/force.js 's/if (!tall || R.down/if (1 || R.down/'
+cut fit 1-world/2-from/hold.js 's/if (j.by.fit) return FIT/if (j.by.fit) return FIT * 0.1/'
