@@ -433,7 +433,7 @@ export const make = (read, submit, truth, known) => {
       /* 바람이 없으면 흐르는 물에 잠긴 것만 본다. 매이지도 박히지도 않은 것은 물에 떠내려간다: 그것은 물의 법칙이 한다 */ const free = g.ks.length === 1 && !joins.of(g.ks[0]).length && !from.touches(g.ks[0]).some((x) => !x.k && x.d > 0.08);
       if (calm && (free || !g.ks.some(streams))) continue;
       /* 넉넉히 센 바람부터 견주어 본다. 그것을 버티면 거기까지는 더 셀 것이 없다 */ for (const w of [Math.max(PROBE, 1.5 * v), v]) {
-        const push = g.ks.flatMap((k) => from.currents(k, w, { d }).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]])));
+        const push = g.ks.flatMap((k) => from.currents(k, w, { d, gust: 1 }).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]])));
         g.stood.set(to, w);
         if (!push.length && !g.ks.some(streams)) break;
         const R = weigh(g.ks, push);

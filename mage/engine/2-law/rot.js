@@ -30,7 +30,7 @@ export const make = (read, submit, truth) => {
           p = things.at(k, t).p,
           top = p[1] + f.hi[1],
           T = o.s.heat ?? air + (sun && o.at.in === undefined ? SUN * sun * (1 - from.covers([p[0], top + 0.02, p[2]])) : 0),
-          sunk = !!from.bath(k)?.over,
+          /* 잠긴 데는 겉이 다 젖었으나 숨을 못 쉰다 */ sunk = from.bath(k)?.part ?? 0,
           rot = o.s.rot ?? 0,
           dead = o.s.dead ?? 0,
           d = {};
@@ -38,8 +38,8 @@ export const make = (read, submit, truth) => {
         /* 잘리거나 베어 문 데로 든다 */ const cut = o.shape && !bodies.of(k) ? 1 : f.flows ? 0 : Math.ceil(o.n - 1e-9) - o.n,
           guard = (K.guard ?? 0) * (1 - dead) * (1 - cut) * (1 - SOFT * (o.s.wet ?? 0)),
           /* 젖은 겉에서는 물이 다 자유롭다 */ own = free(m, things.damp(k)),
-          a = own + (1 - own) * (sunk ? 1 : Math.min(1, (o.s.wet ?? 0) / FILM)),
-          v = (RATE / DAY) * m.food * damp(a) * warm(T) * (1 - guard) * (sunk ? SUNK : 1);
+          a = own + (1 - own) * Math.max(sunk, Math.min(1, (o.s.wet ?? 0) / FILM)),
+          v = (RATE / DAY) * m.food * damp(a) * warm(T) * (1 - guard) * (1 - sunk * (1 - SUNK));
         if (v > 1e-7 && rot < 1) d.rot = Math.min(1 - rot, v);
         if (Object.keys(d).length) submit([['things.turn', k, d, truth.why.rot]], k);
         /* 반 넘게 삭으면 부스러지고, 부스러진 것은 닿은 땅이 젖고 따뜻한 만큼 흙에 섞여 그 칸의 땅심이 된다. 껍질과 뼈처럼 재가 될 것만 남는 것은 그대로다 */ const now = things.of(k),

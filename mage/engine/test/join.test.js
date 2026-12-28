@@ -156,7 +156,7 @@ test('세워 둔 발은 센 바람에 넘어가고, 여린 바람에는 선다. 
 test('13-6 흐르는 물은 걸친 통나무를 민다. 느리면 그대로 있고 빠르면 떠내려간다(물이 흐르는 빠르기는 물 묶음이 넣는다)', () => {
   const w = world([man(1, [5, 0, 5])], [{ kind: '서까래', at: { p: [0, 0, 0] } }], {}, { more, ground: { water: Array(N * N).fill(30), wet: Array(N * N).fill('물') } }),
     k = one(w, '서까래').k,
-    F = (v) => currentsOf({ things: w.T, ground: w.own.ground.read, sky: w.own.sky.read, hold: { boxes: (i) => w.T.boxes(i, 0).map((b, n) => ({ ...b, i: n, round: true })) }, clear: () => true, stream: () => [0, v], float: w.bench.from.float, kinds: more.kinds })(k),
+    F = (v) => currentsOf({ things: w.T, ground: w.own.ground.read, sky: w.own.sky.read, hold: { boxes: (i) => w.T.boxes(i, 0).map((b, n) => ({ ...b, i: n, round: true })) }, clear: () => true, stream: () => [0, v], sunk: w.bench.from.sunk ? { sunk: w.bench.from.sunk } : 0, breeze: w.bench.from.breeze, kinds: more.kinds })(k),
     stays = (v) => {
       const f = w.bench.from.frame([k], { push: F(v).map(([p, x]) => [k, p, [x[0], 0, x[2]]]) }),
         r = balance(f.P, f.L);
@@ -296,10 +296,11 @@ const HELD = { 덮개: { mat: '나무', parts: [{ block: [0, 0.7, 0], h: [0.6, 0
     w.run(300);
     return !one(w, kind)?.at.hand;
   },
-  /* 놓치기 시작하는 바람(m/s) */ gale = (x, kind = '덮개') => [3, 5, 7, 9, 11, 13, 15, 18, 21, 25, 30, 36, 43, 52].find((v) => loses(kind, v, x)) ?? Infinity;
+  /* 놓치기 시작하는 바람(m/s) */ gale = (x, kind = '덮개') => [3, 5, 7, 9, 11, 13, 15, 18, 21, 25, 30, 36, 43, 52, 62, 75, 90].find((v) => loses(kind, v, x)) ?? Infinity;
 test('쥔 것이 받는 힘이 쥔 손들이 버티는 힘을 넘으면 놓친다: 센 바람, 넓은 것, 무거운 것일수록 먼저. 여럿이 쥐면 합쳐 버틴다', () => {
-  const alone = gale();
-  ok.ok(alone > 9 && alone < 36, String(alone));
+  /* 하늘의 바람은 10m 높이의 값이다. 0.7m 높이의 덮개에는 ln(1 + 0.7 / 0.03) / ln(1 + 10 / 0.03) = 0.55 만 든다 */ const alone = gale(),
+    there = alone * 0.55;
+  ok.ok(there > 9 && there < 36, String(alone));
   ok.ok(gale({ strong: 6 }) < alone && gale({ strong: 24 }) > alone);
   ok.ok(gale({ arm: 90 }) < alone && gale({ sick: 70 }) < alone);
   ok.ok(gale({ n: 2 }) > alone);
