@@ -134,9 +134,9 @@ test('배가 부른 것은 찬 만큼 바로, 기운은 내려가며 온다. 흙
   };
   const [none, soil, water, yam] = [run('흙', 0), run('흙', 1.5), run('개울물', 0.8), run('마', 2, { set: 1, dead: 1 })],
     say = JSON.stringify({ none, soil, water, yam });
-  /* 삼킨 바로 뒤: 참값은 그대로인데 느낌은 무엇으로 찼든 줄었다 */ for (const x of [soil, water, yam]) ok.ok(x.lack === none.lack && x.now < 0.6 * none.now, say);
+  /* 삼킨 바로 뒤: 참값은 그대로인데 느낌은 무엇으로 찼든 줄었다 */ for (const x of [soil, water, yam]) ok.ok(x.lack === none.lack && x.now < 0.75 * none.now, say);
   /* 세 시간 뒤: 흙과 물은 도로 고프고, 기운은 하나도 안 왔다 */ for (const x of [soil, water]) ok.ok(x.later > 0.9 * none.later && Math.abs(x.real - none.real) < 0.5, say);
-  ok.ok(yam.later < 0.6 * none.later && yam.real < none.real - 10, say);
+  ok.ok(yam.now < 0.8 * water.now && yam.later < 0.7 * none.later && yam.real < none.real - 10, say);
 });
 // 자료에 없던 것 셋: 도토리(낟알), 칡(뿌리), 모시풀(풀). 재질은 있는 것이고 속만 새로 지었다
 const NEW = {

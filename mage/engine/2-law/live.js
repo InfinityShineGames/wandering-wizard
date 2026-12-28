@@ -1,13 +1,13 @@
 // 몸이 산다. 60초마다 허기 · 목마름 · 졸림 · 때가 흐르고, 먹은 것이 삭고, 누워 쉬다 졸리면 잠든다. 추위와 젖음은 chill 과 wet 이 센다
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.load', 'things.meal', 'bodies.all', 'time.now', 'from.see', 'from.under'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'bodies.all', 'time.now', 'from.see', 'from.under'],
   submit: ['things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
 };
 import { eyeOf } from '../0-kernel/arm.js';
 import { drift, clock, wakes, dozes, shine } from '../0-kernel/sleep.js';
 import { eases } from '../0-kernel/drape.js';
-import { passes } from '../0-kernel/gut.js';
+import { passes, size } from '../0-kernel/gut.js';
 // 자다가도 깨는 만큼. 목이 타고, 볼일이 급하고, 허기지고, 배겨서. 추워서 깨는 것은 chill 이 센다. 잠정
 const ROUSE = { thirst: 85, full: 85, hunger: 92, sore: 60 },
   /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만큼. 앉은 널에서 두 시간이면 자리를 고쳐 앉는다 · 움직이거나 무른 데 누우면 한 분에 풀리는 만큼 · 추우면 잠이 이만큼까지 얕다. 잠정 */ ACHE = 25,
@@ -46,7 +46,7 @@ export const make = (read, submit, truth) => {
           deep = ease * (1 - SHALLOW * cl((g.cold - 20) / 60, 0, 1)),
           ops = [],
           /* 배에 든 것이 내려간다. 삭는 것은 기운과 물이 되고, 남는 것은 나갈 데로 간다 */ In = things.gut(b.k).filter((o) => !(o.s.spent >= 1)).map((o) => ({ o, e: things.meal({ ...o, s: { ...o.s, spent: 0 } }) }));
-        passes(In.map(({ o, e }) => ({ water: Math.min(1, e.L / (things.kg(o.k) / o.n)), kcal: e.kcal * o.n })), burn).forEach((v, i) => {
+        passes(In.map(({ o, e }) => ({ water: Math.min(1, e.L / (things.kg(o.k) / o.n)), kcal: e.kcal * o.n })), size(things.dry(b.k))).forEach((v, i) => {
           const { o, e } = In[i],
             f = Math.min(1, v * m),
             each = things.kg(o.k) / o.n,

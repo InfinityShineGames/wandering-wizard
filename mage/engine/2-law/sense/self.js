@@ -1,16 +1,18 @@
 // 제 몸이 느끼는 것
 import { r2, r3 } from './marks.js';
 import { bellyOf } from '../../0-kernel/body.js';
-import { hungry, thirsty } from '../../0-kernel/gut.js';
+import { feeding, hungry, size, thirsty } from '../../0-kernel/gut.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
 export const needs = { read: ['things.pose', 'things.gut', 'things.meal', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, t, w, b, sl }) => {
     /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
-    /* 배가 찬 것은 바로 느끼고, 기운과 물은 내려가며 온다(live). 무엇이 들었는지, 앞으로 얼마나 낼지는 모른다 */ const room = bellyOf(things.dry(k)),
-      belly = Math.min(1, things.fed(k) / room);
-    g.hunger = hungry(g.hunger, belly);
-    g.thirst = thirsty(g.thirst, things.gut(k).map((o) => (o.s.spent >= 1 ? 0 : things.meal(o).L * o.n)).sort((a, b) => a - b).reduce((s, v) => s + v, 0) / room);
+    /* 배가 찬 것은 바로 느끼고, 기운과 물은 내려가며 온다(live). 무엇이 들었는지, 앞으로 얼마나 낼지는 모른다 */ const kg = things.dry(k),
+      room = bellyOf(kg),
+      belly = Math.min(1, things.fed(k) / room),
+      In = things.gut(k).filter((o) => !(o.s.spent >= 1)).map((o) => ((e) => ({ L: e.L * o.n, water: Math.min(1, e.L / e.kg), kcal: e.kcal * o.n }))(things.meal(o)));
+    g.hunger = hungry(g.hunger, belly, feeding(In, size(kg)));
+    g.thirst = thirsty(g.thirst, In.map((x) => x.L).sort((a, b) => a - b).reduce((s, v) => s + v, 0) / room);
     for (const n in g) g[n] = Math.max(0, Math.round(g[n] * 10) / 10);
     return {
       self: {
