@@ -106,6 +106,11 @@ const sum = (r) => {
   return { ...r, ok: r.end && !T.some((t) => !t.ok && !t.todo) && T.length > 0 && !r.crash, fail: T.filter((t) => !t.ok && !t.todo), todo: T.filter((t) => t.todo), skip: T.filter((t) => t.skip), pass: T.filter((t) => t.ok && !t.todo && !t.skip) };
 };
 /* 앞서 끝까지 돈 결과. 없으면 null */ export const had = (name, root = ROOT) => ((r) => (r?.end ? sum(r) : null))(read(file(name, root)));
+/* 합치는 문이 돌리는 것은 붐비는 기계에서도 먼저 끝나게 한다. 못 올리는 기계면 그냥 둔다 */ export const lift = (pid) => {
+  try {
+    os.setPriority(pid, -12);
+  } catch {}
+};
 /* 시험 하나를 돌린다. { name, end 끝까지 갔나, ok, pass, fail, todo, skip, cpu 초, was 앞의 것인가 } */ export const one = async (name, { root = ROOT, sec = Infinity, again = false, first = false, tell = () => {}, env = {} } = {}) => {
   const born = Date.now(),
     F = file(name, root),
@@ -129,7 +134,8 @@ const sum = (r) => {
       base = R.cpu,
       skip = Object.values(R.T).filter((t) => t.deep === 0).map((t) => '--test-skip-pattern=' + exact(t.name)),
       { NODE_TEST_CONTEXT, NODE_OPTIONS, ...env0 } = process.env,
-      p = spawn(process.execPath, [...skip, ...(like ? ['--test-name-pattern=' + like] : []), '--test-reporter=' + EVENTS, path.join(root, 'engine/test', f + '.test.js')], { cwd: root, env: { ...env0, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+      p = spawn(process.execPath, [...skip, ...(like ? ['--test-name-pattern=' + like] : []), '--test-reporter=' + EVENTS, path.join(root, 'engine/test', f + '.test.js')], { cwd: root, /* 자리를 받고 띄운 것이라는 표. 시험이 스스로 줄을 서지 않게 한다(engine/test/line.js) */ env: { ...env0, ...env, MAGE_SEAT: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    if (first) lift(p.pid);
     let buf = '',
       err = '',
       cut = false;
@@ -220,7 +226,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
   }
   if (A[0] === '--') {
     const free = await seat(A.slice(1).join(' ').slice(0, 80), console.error),
-      p = spawn(A[1], A.slice(2), { stdio: 'inherit' });
+      p = spawn(A[1], A.slice(2), { stdio: 'inherit', env: { ...process.env, MAGE_SEAT: '1' } });
     for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => p.kill(s));
     const code = await new Promise((go) => p.on('close', (c, s) => go(c ?? (s ? 130 : 1))));
     free();
