@@ -159,8 +159,7 @@ const note = (sha, o) => {
   if (LONG.length) {
     const h = B.long ? (Date.now() - B.long.t) / 3600000 : Infinity,
       n = B.long?.merges ?? Infinity;
-    if (!B.long) O.push('오래 걸리는 시험을 줄기에서 한 번도 안 돌렸다. node tools/merge.mjs long');
-    else if (h > HOURS || n >= MERGES) O.push(`오래 걸리는 시험이 묵었다(${h.toFixed(1)}시간, 합침 ${n}번). node tools/merge.mjs long`);
+    if (B.long && (h > HOURS || n >= MERGES)) O.push(`오래 걸리는 시험이 묵었다(${h.toFixed(1)}시간, 합침 ${n}번). node tools/merge.mjs long`);
     if (B.long?.bad?.length) O.push(`오래 걸리는 시험이 떨어져 있다: ${B.long.bad.join(' · ')}`);
   }
   return O;
@@ -264,6 +263,7 @@ if (cmd === 'push') {
   if (r.bad.length) no('녹색이 아니다', 1);
   if (r.wait) no('때가 다 됐다. 같은 줄을 한 번 더', 8);
   note(sha, { by: '줄기', cpu: r.cpu, tests: r.tests });
+  /* 처음 녹색이 된 때부터 긴 시험의 시계가 간다 */ if (!book().long) put(GREEN, { ...book(), long: { t: Date.now(), sha: '아직', merges: 0, bad: [] } });
   console.log(`녹색 ${sha.slice(0, 7)} 시험 ${r.tests}`);
 } else if (cmd === 'long') {
   const sha = at(TOP, 'rev-parse', 'HEAD').out,
