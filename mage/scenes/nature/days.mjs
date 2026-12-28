@@ -29,6 +29,6 @@ while (half < +days * 2 && Date.now() - t0 < +sec * 1000) {
     top = {};
     sum = { m: 0, c: {} };
   }
-  fs.writeFileSync(file, JSON.stringify({ w: w.save(), half, top, sum, log }));
+  fs.writeFileSync(file, JSON.stringify({ w: structuredClone(w.save()), half, top, sum, log }));
 }
 console.log(half / 2 + '날째', ((Date.now() - t0) / 1000) | 0, '초');
