@@ -2,7 +2,7 @@
 import { make as linesOf } from './lines.js';
 import { once } from './once.js';
 import { gap } from './memory.js';
-import { overlap } from '../0-kernel/shape.js';
+import { overlap, spin } from '../0-kernel/shape.js';
 import { AWAY, LATE } from './recall.js';
 import { edge } from './worth.js';
 import { unsure, shows, shocked, credit } from './credit.js';
@@ -57,6 +57,16 @@ export const make = (C, M, X, R) => {
   const size = (s) => SIZE.get(s.like) ?? SIZE.set(s.like, C.form({ like: s.like })).get(s.like);
   const wide = (s) => size(s).wide;
   const between = (a, b) => (gap(a.p, b.p) > wide(a) + wide(b) + FARTHEST ? Infinity : Math.max(0, Math.min(...boxes(a).flatMap((x) => boxes(b).map((y) => -overlap(x, y))))));
+  /* 저기 p 에 있는 내 몸의 겉에서 그것의 겉까지(m). 몸은 선 채로든 앉은 채로든 이만큼 굵다. 누우면 옆으로 눕는다(hands 의 stay). 겪어 잴 때도 겉에서 겉까지다: 가운데끼리 재면 큰 것 곁에 갈수록 잰 것보다 바싹 다가선다 */
+  const ME = C.form({ like: C.body });
+  const off = (s, p) => {
+    const F = size(s),
+      q = s.q,
+      d = [p[0] - s.p[0], Math.max(p[1], Math.min(p[1] + ME.hi[1], s.p[1])) - s.p[1], p[2] - s.p[2]],
+      l = q ? spin([-q[0], -q[1], -q[2], q[3]], d) : d,
+      o = l.map((v, i) => Math.max(0, F.lo[i] - v, v - F.hi[i]));
+    return Math.max(0, Math.sqrt(o[0] * o[0] + o[1] * o[1] + o[2] * o[2]) - ME.hi[0]);
+  };
   // 겪은 줄 r 처럼 대어 있나. 줄의 over 는 b 를 a 위에 얹은 것이다. 겪어 본 틈보다 조금 더 먼 데까지는 같은 일이 나는 줄로 여긴다
   const laid = (m, a, b, r) => (r.put.over ? over(b, a) : !over(b, a) && !over(a, b) && (between(a, b) <= r.put.gap + SLACK || /* 물가의 물은 한 점이 아니다. 그 물에 들어 있으면 닿은 것이다 */ (!!b.shore && a.p[1] < (C.y(a.p[0], a.p[2]) ?? 0) + C.land.deep(m, a.p[0], a.p[2]) - 0.02)));
   // 아까 손이 닿는 데를 못 찾은 것. 길이 트인 것을 보면 그 기억은 지워진다
@@ -72,8 +82,9 @@ export const make = (C, M, X, R) => {
     for (const s of things(m)) {
       if (s.in || s.hand !== undefined) continue;
       const g = A.gaps(s.kin),
-        d = gap(s.p, p);
-      /* 곁에 있는 것은 무엇이든 탓할 수 있다 */ if (d < 2 * (g.at(-1) ?? AWAY.at(-1))) by(s, d);
+        d = gap(s.p, p),
+        far = 2 * (g.at(-1) ?? AWAY.at(-1));
+      /* 곁에 있는 것은 무엇이든 탓할 수 있다 */ if (d < far + wide(s) + ME.hi[0]) ((x) => x < far && by(s, x))(off(s, p));
       if (me.pose !== 'lie' || s.shore || d > wide(s) + 0.2) continue;
       const lift = p[1] - s.p[1] - C.form({ like: s.like }).top;
       /* 깔고 누운 것 · 몸 위에 얹힌 것 */ if (lift > -0.05 && lift < 0.05) L.set('u ' + A.same(s.kin), 1);
@@ -91,7 +102,7 @@ export const make = (C, M, X, R) => {
     const late = key.startsWith('l '),
       [k, a, d] = (late ? key.slice(2) : key).split(' '),
       s = m.seen[key],
-      /* 처음 기억에 잰 것인가. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것, 그리고 나중에 오는 것 가운데 처음 기억에 없는 것 */ old = k !== 'w' && (!late || (k === 'e' && !!A.late?.(+a))) && !(k === 'n' && A.gaps(+a).length && !A.gaps(+a).includes(+d)),
+      /* 처음 기억에 잰 것인가. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것, 그리고 나중에 오는 것 가운데 처음 기억에 없는 것 */ old = k !== 'w' && (!late || (k === 'e' && !!A.late?.(+a))) && !(k === 'n' && (d === '0' ? !A.touch(+a) : A.gaps(+a).length && !A.gaps(+a).includes(+d))),
       /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'u' || k === 'o' || k === 'e' ? akin(m, +a) : 1,
       got = old ? { held: HELD, like } : {};
     if (!s) return { key, x, b: belief(m, key), n: {}, one: (late ? LATE : 1) * (k === 'w' ? 1 : A.span(k)), ...got };
@@ -99,8 +110,8 @@ export const make = (C, M, X, R) => {
     return { key, x, b: belief(m, key), one: s.one, n: Object.fromEntries(Object.entries(s.n).map(([g, n]) => [g, n * f])), ...got };
   };
   const how = (m) => ({ idle: IDLE, doubt: 1 - 0.8 * (1 - m.nature.고집) });
-  // 해 보면 될 줄로 여기는 몫 0 ~ 1. 안 되더라는 것도 겪은 것이다: 삼키려 해도 안 넘어가고 올라 누우려 해도 안 되던 것과 닮은 만큼은 이것도 안 될 줄 안다
-  const able = (m, key) => ((n) => ((c) => (c === null ? 1 : 1 - akin(m, n) * (1 - c)))(A.can(n, key[0])))(+key.split(' ')[1]);
+  // 해 보면 될 줄로 여기는 몫 0 ~ 1. 안 되더라는 것도 겪은 것이다: 삼키려 해도 안 넘어가고 올라 누우려 해도 안 되던 것과 닮은 만큼은 이것도 안 될 줄 알고, 안 닮은 만큼은 여느 것만큼 될 줄 안다
+  const able = (m, key) => ((n, w) => ((c, all) => (c === null ? all : akin(m, n) * c + (1 - akin(m, n)) * all))(A.can(n, w), A.can(null, w)))(+key.split(' ')[1], key[0]);
   // 그것이 느낌 g 에 어떨지 모르는 만큼. 많이 겪은 것일수록, 안 될 줄 아는 것일수록 작다
   const dim = (m, key, g) => able(m, key) * unsure(once(m, 'dim ' + key, () => cue(m, key, 1)), g, how(m));
   /* x 만큼 h 시간에 걸쳐 해 보면 그 모르는 폭 가운데 드러나는 몫 */
@@ -192,7 +203,7 @@ export const make = (C, M, X, R) => {
           const at = m.more.filter((q) => q.like === o.like && gap(q.p, g.to.p) < 0.1);
           if (at.some((q) => q.n > 0)) continue;
           if (!at.length) m.more.push({ id: m.nid++ });
-          Object.assign(at[0] ?? m.more.at(-1), { like: o.like, p: [...g.to.p], q: [0, 0, 0, 1], look: { ...(old?.in ? { in: old.in } : {}), ...(old?.lit ? { lit: old.lit } : {}), ...(o.n !== 1 ? { n: o.n } : {}) }, n: o.n, t: m.t, from: m.t });
+          Object.assign(at[0] ?? m.more.at(-1), { like: o.like, p: [...g.to.p], put: [...g.to.p], q: [0, 0, 0, 1], look: { ...(old?.in ? { in: old.in } : {}), ...(old?.lit ? { lit: old.lit } : {}), ...(o.n !== 1 ? { n: o.n } : {}) }, n: o.n, t: m.t, from: m.t });
         }
       if (g.how === 'grip') m.full = 0;
     }
@@ -225,5 +236,5 @@ export const make = (C, M, X, R) => {
     /* 곁까지 와서 둘러보았는데도 안 보이는 데는 볼 것이 없는 데다 */ for (const q of X.edge(m)) if (gap(m.self.p, [q.p[0], m.self.p[1], q.p[2]]) < 2.2) m.when[q.cell] = v.t;
     return 0;
   };
-  return { N, things, borne, base, all, felt, over, boxes, size, wide, between, laid, shut, load, about, dim, bares, search, watch, born, learn, visited };
+  return { N, things, borne, base, all, felt, over, boxes, size, wide, off, between, laid, shut, load, about, dim, bares, search, watch, born, learn, visited };
 };

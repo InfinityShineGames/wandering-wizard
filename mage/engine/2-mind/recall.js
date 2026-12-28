@@ -3,8 +3,9 @@
 import { once } from './once.js';
 import { darkAt } from '../0-kernel/day.js';
 import { gap } from './memory.js';
+import { AWAY, farOf } from './lore.js';
+export { AWAY };
 export const DAY = 1440;
-export const /* 겪어 본 데가 없는 것의 거리의 칸(m) */ AWAY = [0.4, 0.8, 1.6];
 export const /* 한 일과 곁에 있던 것은 마음에 남아 이만큼(시간)에 걸쳐 흐려진다. 남은 만큼 나중에 달라진 것의 덕을 나눠 받는다. 잠정 */ LATE = 3;
 export const /* 한 번에 삼키는 가장 많은 만큼(흐르는 것 kg, 온전한 것 개). 잠정 */ GULP = 1.2;
 export const BITES = 3;
@@ -107,9 +108,12 @@ export const make = (C, M, X) => {
         c.near.set(+a, [...L, +g]);
       }
     }
-    const more = c.near.get(A.same(i));
-    return more ? kept(m, i, () => [...A.gaps(i), ...more].sort((a, b) => a - b), 'gap') : A.gaps(i);
+    const more = c.near.get(A.same(i)) ?? [],
+      t = !more.includes(0) && Object.keys(A.touch(i) ?? {}).length ? [0] : [];
+    return more.length || t.length ? kept(m, i, () => [...t, ...A.gaps(i), ...more].sort((a, b) => a - b), 'gap') : A.gaps(i);
   };
+  /* 어디까지 미치나(m). 곁에 있어도 달라질 것이 없는 것이면 -1 */
+  const reach = (m, i) => ((L) => (L.length ? farOf(L.at(-1)) : -1))(gaps(m, i));
   /* 한 번에 이만큼도 안 달라지면 아무 보람도 탈도 없는 것이다 */
   const plain = (e) => e && Object.fromEntries(Object.entries(e).filter(([n, v]) => n === 'sec' || v >= 1 || v <= -1));
   /* 삼키면 그 자리에서 하나마다 */
@@ -156,5 +160,5 @@ export const make = (C, M, X) => {
     const [k, a, b] = key.split(' ');
     return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
-  return { lidded, flows, kin, akin, sky, under, hour, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, band, gaps, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, bareLate };
+  return { lidded, flows, kin, akin, sky, under, hour, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, bareLate };
 };
