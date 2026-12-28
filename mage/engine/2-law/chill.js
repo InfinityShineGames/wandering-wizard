@@ -5,7 +5,7 @@ import { points } from '../0-kernel/body.js';
 import { breezy, DEBT, heavens, loses, sum } from '../0-kernel/heat.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.worn', 'things.pose', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'sky.air', 'sky.sun', 'sky.rain', 'sky.fog', 'ground.y', 'ground.level', 'from.covers', 'from.breeze', 'from.clear', 'from.burn', 'from.cloak'],
-  submit: ['bodies.need', 'bodies.ail', 'bodies.wake'],
+  submit: ['bodies.need', 'bodies.ail'],
 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
   /* 몸속의 온도(도) · 가만히 앉은 몸이 내는 열(W/㎡, 1 met). 자면 0.8, 서면 1.2, 손을 쓰면 2, 걷고 뛰면 걸음의 빠르기만큼(Compendium · ASHRAE 55) · 숨과 살로 스며 나가는 물이 가져가는 몫 */ CORE = 36.5,
@@ -29,8 +29,7 @@ const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
   SWEAT = 300,
   STEAM = 2.43e6,
   KCAL = 4184,
-  /* 이 둘레 안에서 감싼 것을 본다(m) · 자다가도 추워서 깨는 만큼. 잠정 */ WRAP = 0.3,
-  ROUSE = 60;
+  /* 이 둘레 안에서 감싼 것을 본다(m) */ WRAP = 0.3;
 export const make = (read, submit, truth) => {
   const { things, bodies, time, sky, ground, from } = read;
   // 그 데의 공기: 바깥의 기온과, 둘러막힌 만큼 벽과 불이 고르는 온도
@@ -107,7 +106,6 @@ export const make = (read, submit, truth) => {
     if (sweat > USUAL) need.thirst = (((Math.min(SWEAT, sweat) - USUAL) * A * T) / STEAM) * points(things.dry(b.k)).L;
     if (sweat > SWEAT) need.tired = ((sweat - SWEAT) * T) / DEBT;
     O.push(['bodies.need', b.k, need]);
-    if (b.asleep && b.g.cold < ROUSE && b.g.cold + d >= ROUSE) O.push(['bodies.wake', b.k, t]);
     /* 떤 만큼 앓는다 */ if (b.g.cold > 45 && chance(time.seed(), t, b.key, '앓음') < ((1 + (b.g.cold - 45) * 0.06 + b.g.tired * 0.02) / 1000) * (T / 60)) {
       const ill = 18 + (b.g.cold - 45) * 0.8 + 16 * chance(time.seed(), t, b.key, '앓음', 1);
       if (ill > b.sick) O.push(['bodies.ail', b.k, ill - b.sick]);

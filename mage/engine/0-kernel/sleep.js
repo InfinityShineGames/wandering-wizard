@@ -31,11 +31,18 @@ export const clock = (key, h, sun = NOON) => {
     [a, b] = turn(h - LAG - 3 * (chance(key, '몸의 시계') - 0.5));
   return -(a * sun[0] + b * sun[1]) / n;
 };
-// 자다가 여기까지 풀리면 깬다
-export const wakes = (s, c) => s < DOWN + SWING * c;
-// 가만히 누우면 여기부터 잠든다
+// 견디기 어려운 것이 잠을 막는 만큼. 저마다 이만큼 찼을 때 졸음 50 어치를 막고, 끝으로 갈수록 가파르다(네 제곱). 여럿이면 더한다. 잠정
+const STIR = { thirst: 85, full: 85, hunger: 92, sore: 60, cold: 70 };
+export const stir = (g) =>
+  Object.keys(STIR).reduce((s, n) => {
+    const v = (g[n] ?? 0) / STIR[n];
+    return s + 50 * v * v * v * v;
+  }, 0);
+// 자다가 여기까지 풀리면 깬다. 견디기 어려운 만큼 일찍 깬다
+export const wakes = (s, c, up = 0) => s < DOWN + SWING * c + up;
+// 가만히 누우면 여기부터 잠든다. 견디기 어려운 만큼 더 졸려야 한다
 const high = (c) => UP + SWING * c;
-export const dozes = (s, c) => s > high(c);
+export const dozes = (s, c, up = 0) => s > high(c) + up;
 // 느끼는 졸림 0 ~ 100. 45면 누우면 잠든다
 export const SLEEPY = 45;
 export const felt = (s, c) => Math.min(100, (SLEEPY * s) / high(c));
