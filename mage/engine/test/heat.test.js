@@ -187,7 +187,7 @@ test('입은 옷에 불이 붙으면 살이 덴다. 물을 맞거나 물에 들�
       o = c.find('옷');
     c.own.things.do.turn(o.k, { heat: 500 });
     c.own.fire.do.light({ k: o.k, t: c.own.time.read.now() });
-    c.run(70);
+    /* 처음에는 물속에 서 있다. 첫 분에 떠올라 눕고 그다음 분에 꺼진다 */ c.run(130);
     return c.fires().length;
   };
   ok.deepEqual([deep(0), deep(240)], [1, 0]);

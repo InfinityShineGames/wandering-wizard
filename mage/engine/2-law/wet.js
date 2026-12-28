@@ -7,6 +7,7 @@ export const needs = {
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
   /* 물건은 이만큼마다 한 번 센다(초) */ TEN = 600,
   /* 이보다 뜨거운 데 떨어진 비는 김이 된다(도) */ HISS = 100,
+  /* 가는 틈을 타고 물이 오르는 높이(m). 2 × 물 겉이 당기는 힘 0.072 ÷ (물의 무게 × 틈의 반지름 0.3mm)(Jurin) */ CLIMB = 0.05,
   /* 살 겉의 온도(도) */ SKIN = 33;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, sky, ground, from } = read,
@@ -28,20 +29,20 @@ export const make = (read, submit, truth, known) => {
       d = cl(kg / (things.own(o.k) + things.lost(o.k)), -s, 1 - s);
     if (Math.abs(d) > 1e-6) submit([['things.turn', o.k, { sere: d }, truth.why.air]], o.k);
   };
-  // 무슨 물에 닿아 있나. { sea 담긴 물 } { c 고인 물의 칸 } { rain 그동안 떨어진 비(kg) } { own 제 겉의 물 }, 어디까지 잠겼나 up. 몸에 딸린 것은 그 몸이 있는 데에 있다
-  const meets = (o, t, T) => {
-    /* 밑이 젖으면 잠긴 데보다 위로도 번진다 */ const B = from.bath(o.k),
-      up = B && Math.min(1, 0.4 + B.part);
-    if (B) return B.seas ? { sea: B.seas, up } : { c: B.c, up };
-    if (o.at.in === undefined) {
-      const by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? o.k,
-        w = things.at(by, t).p,
-        f = things.form(by),
-        g = things.form(o.k);
-      const n = sky.rain() ? Math.min(3, from.rain.at([w[0], w[1] + f.hi[1], w[2]])) : 0;
-      /* 위에서 본 넓이에 떨어진 비. 뜨거운 데 떨어진 것은 김이 된다 */ if (n) return (o.s.heat ?? 0) > HISS ? null : { rain: (sky.rain() / 3600) * T * n * (g.hi[0] - g.lo[0]) * (g.hi[2] - g.lo[2]) * (by === o.k && !g.flows ? o.n : 1), up: 1 };
-    }
-    return o.s.wet > 0 && things.lost(o.k) > 0 ? { own: 1, up: 1 } : null;
+  // 잠긴 물 { sea 담긴 물들 | c 고인 물의 칸, up 어디까지 젖나, over 다 잠겼나 }. 밑이 젖으면 잠긴 데보다 위로도 번진다
+  const bathes = (o) => {
+    const B = from.bath(o.k),
+      f = B && things.form(o.at.worn ?? o.k);
+    return B && { ...(B.seas ? { sea: B.seas } : { c: B.c }), up: Math.min(1, B.part + CLIMB / Math.max(1e-6, f.hi[1] - f.lo[1])), over: B.over };
+  };
+  // 그동안 위에서 본 넓이에 떨어진 비(kg) { rain }. 뜨거운 데 떨어진 것은 김이 된다. 몸에 딸린 것은 그 몸이 있는 데에 있다
+  const rains = (o, t, T) => {
+    if (!sky.rain() || o.at.in !== undefined || (o.s.heat ?? 0) > HISS) return null;
+    const by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? o.k,
+      p = things.at(by, t).p,
+      g = things.form(o.k),
+      n = Math.min(3, from.rain.at([p[0], p[1] + things.form(by).hi[1], p[2]]));
+    return n ? { rain: (sky.rain() / 3600) * T * n * (g.hi[0] - g.lo[0]) * (g.hi[2] - g.lo[2]) * (by === o.k && !g.flows ? o.n : 1), up: 1 } : null;
   };
   // 받는다. 닿은 물은 그 물에 닿은 것들이 저마다 받을 수 있는 만큼에 비례해 나눠 받는다. 물이 모자라면 모두 그만큼씩 덜 받는다. 받은 것마다 따로 낸다
   const take = (L, T) => {
@@ -71,14 +72,18 @@ export const make = (read, submit, truth, known) => {
       });
     }
   };
-  // 물에 잠겼거나 비를 맞는 동안은 안 마른다
+  // 고인 물과 비를 차례로 받는다. 둘 다 안 닿은 것은 마르고, 겉에 머금은 물은 속이 도로 먹는다
   const pass = (all, t, T) => {
-    const L = all.filter((o) => o.at.gut === undefined && o.at.twig === undefined).map((o) => [o, mat(o).boils === undefined ? meets(o, t, T) : null]);
-    take(L, T);
-    for (const [{ k }, B] of L) {
-      const o = B && !B.own ? null : things.of(k);
-      if (o) dry(o, t, T);
-    }
+    const L = all.filter((o) => o.at.gut === undefined && o.at.twig === undefined),
+      N = L.filter((o) => mat(o).boils === undefined),
+      now = (o) => things.of(o.k),
+      B = N.map((o) => [o, bathes(o)]),
+      R = B.map(([o, b]) => [o, b?.over ? null : rains(o, t, T)]),
+      met = new Set([...B, ...R].flatMap(([o, b]) => (b ? [o.k] : [])));
+    take(B, T);
+    take(R.map(([o, r]) => [now(o), r]), T);
+    take(N.flatMap((o) => (!met.has(o.k) && now(o).s.wet > 0 && things.lost(o.k) > 0 ? [[now(o), { own: 1, up: 1 }]] : [])), T);
+    for (const { k } of L) if (!met.has(k) && things.of(k)) dry(things.of(k), t, T);
   };
   return {
     run: (T) => {
