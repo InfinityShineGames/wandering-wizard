@@ -10,8 +10,19 @@ const freeze = (o) => {
   },
   cl = (x) => (x < 0 ? 0 : x > 100 ? 100 : x);
 const NEEDS = ['hunger', 'thirst', 'tired', 'sleepy', 'full', 'dirt', /* 눌려 배긴 만큼 */ 'sore'];
-export const make = () => {
-  const M = new Map();
+// warm 그 몸이 지닌 열에서 읽은 { cold, heat }(1-world/2-from/blood.js). 추위와 더위는 여기 적지 않는다: 읽을 때마다 거기서 나온다
+export const make = ({ warm } = {}) => {
+  const M = new Map(),
+    SEEN = new WeakMap();
+  const view = (o) => {
+    if (!o) return null;
+    let v = SEEN.get(o);
+    if (!v) {
+      const get = (n) => ({ enumerable: true, get: () => warm(o.k)[n] });
+      SEEN.set(o, (v = Object.freeze({ ...o, g: Object.freeze(Object.defineProperties({ ...o.g }, { cold: get('cold'), heat: get('heat') })) })));
+    }
+    return v;
+  };
   const put = (o) => M.set(o.k, freeze(o)),
     mend = (k, d) => put({ ...M.get(k), ...d });
   const doing = {
@@ -83,7 +94,7 @@ export const make = () => {
   };
   const can = Object.fromEntries(Object.keys(doing).map((f) => [f, (k) => f === 'add' || M.has(k)]));
   return {
-    read: { of: (k) => M.get(k) ?? null, all: () => [...M.values()] },
+    read: { of: (k) => view(M.get(k)), all: () => [...M.values()].map(view) },
     can,
     do: doing,
     rev: () => 0,

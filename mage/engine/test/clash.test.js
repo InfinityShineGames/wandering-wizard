@@ -1,0 +1,99 @@
+// 부딪힘은 하나다. 떨어진 사람도 떨어진 짚단도 날아온 돌도 휘두른 도끼도, 만나는 빠르기와 저마다의 무게와 닿은 넓이와 겉의 단단함만으로 풀린다. 누가 움직였는지는 묻지 않는다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { world, man, rest, pose, force, grip } from './kit.js';
+import { more } from './tools.js';
+const Q = [0, 0, 0, 1],
+  side = Math.cbrt(63 / 2500) / 2,
+  kinds = {
+    ...more.kinds,
+    돌63: { mat: '돌', parts: [{ block: [0, side, 0], h: [side, side, side] }] },
+    짚63: { mat: '마른풀', parts: [{ block: [0, 0.3, 0], h: [0.6, 0.3, 0.6] }], fill: 0.4861 },
+    작은돌: { mat: '돌', parts: [{ block: [0, 0.03, 0], h: [0.03, 0.03, 0.03] }] },
+    단: { mat: '돌', parts: [{ block: [0, 0.6, 0], h: [0.6, 0.6, 0.6] }] },
+  },
+  mats = { ...more.mats, 마른풀: { soft: 1, dens: 150, hard: 8e6, pile: { hard: 3e4, solid: 1500 } } },
+  M = { ...more, kinds, mats },
+  all = (w, kind) => w.T.all().filter((o) => o.kind === kind),
+  hurt = (w, k) => Object.values(w.own.bodies.read.of(w.k(k)).wounds).reduce((s, v) => s + v, 0),
+  now = (w) => w.own.time.read.now();
+// 곧게 떨어뜨린다. 몸은 곧게, 굳은 것은 굴리며
+const drop = (w, k, p, h, v = [0, 0, 0], q = Q) => {
+  const o = w.T.of(k),
+    flesh = !!w.own.bodies.read.of(k);
+  w.bench.sub.submit([['things.move', k, 1, o.at, { way: flesh ? [[p[0], p[1] + h, p[2]], p] : [[p[0], p[1] + h, p[2]]], from: now(w), v: flesh ? 4 : 0, end: now(w) + 1, q, falls: 1, ...(flesh ? {} : { go: { v, w: [0, 0, 0] } }) }]]);
+  w.run(4);
+};
+// 누운 사람 2와 그 위로 떨어지는 것
+const onto = (what, h = 3) => {
+  const w = world([man(1, [-6, 0, -6]), man(2, [0, 0, 0])], [{ kind: '짚63', at: { p: [6, 0, 6] } }, { kind: '돌63', at: { p: [6, 0, -6] } }], { 1: [[rest(999)]], 2: [[pose('lie'), rest(999)]] }, { more: M });
+  w.run(5);
+  const b = w.T.boxes(w.k(2), now(w))[0];
+  drop(w, what === '사람' ? w.k(1) : all(w, what)[0].k, [b.c[0], b.c[1] + b.e[1], b.c[2]], h);
+  return [hurt(w, 1), hurt(w, 2)];
+};
+test('떨어진 몸도 밑의 것을 친다. 밑에 누운 사람도 떨어진 사람도 다친다', () => {
+  const [a, b] = onto('사람');
+  ok.ok(a > 20 && b > 20, [a, b].join());
+  /* 짝: 낮은 데서면 둘 다 멀쩡하다 */ const c = onto('사람', 0.25);
+  ok.ok(c[0] < 1 && c[1] < 0.4 * b, c.join());
+});
+test('짚단에 떨어지든 짚단이 떨어지든 같다. 같은 무게의 돌은 어느 쪽이든 크게 다친다', () => {
+  const under = (kind) => {
+    const w = world([man(1, [-3, 0, -3])], [{ kind, at: { p: [0, 0, 0] } }], { 1: [[pose('lie'), rest(999)]] }, { more: M });
+    w.run(5);
+    const b = w.T.boxes(all(w, kind)[0].k, now(w))[0];
+    drop(w, w.k(1), [0, b.c[1] + b.e[1], 0], 3);
+    return hurt(w, 1);
+  };
+  ok.ok(under('짚63') < 3 && onto('짚63')[1] < 3, [under('짚63'), onto('짚63')[1]].join());
+  ok.ok(under('돌63') > 60 && onto('돌63')[1] > 60, [under('돌63'), onto('돌63')[1]].join());
+});
+test('좁게 닿을수록 깊이 상한다: 떨어진 도끼도 날로 맞으면 더 다친다', () => {
+  const run = (q) => {
+    const w = world([man(1, [0, 0, 0])], [{ kind: '도끼', at: { p: [6, 0, 6] } }], { 1: [[rest(99)]] }, { more: M });
+    drop(w, all(w, '도끼')[0].k, [0, 1.75, 0], 1.5, [0, 0, 0], q);
+    return hurt(w, 1);
+  };
+  const [flat, edge] = [run(Q), run([0, 0, Math.SQRT1_2, Math.SQRT1_2])];
+  ok.ok(edge > 1.5 * flat && flat > 5, [flat, edge].join());
+});
+test('맞은 몸은 받은 운동량만큼 밀려난다. 주먹에는 거의 안 밀리고, 무겁고 빠를수록 멀리, 벽이 있으면 거기까지, 끝이면 떨어진다', () => {
+  const run = (kind, v, { at = [0, 0, 0], first = [] } = {}) => {
+    const w = world([man(1, at)], [{ kind, at: { p: [6, 0, 6] } }, ...first], { 1: [[rest(99)]] }, { more: M }),
+      k = all(w, kind)[0].k;
+    w.run(1);
+    drop(w, k, [at[0], at[1] + 1.1, at[2] - 0.6], 0, [0, 0, v]);
+    const p = w.T.at(w.k(1), now(w)).p;
+    return [p[2] - at[2], p[1] - at[1]];
+  };
+  const [slow, fast, light] = [run('돌63', 4), run('돌63', 9), run('작은돌', 9)];
+  ok.ok(fast[0] > 2 * slow[0] && slow[0] > 0.1 && light[0] < 0.05, JSON.stringify([slow, fast, light]));
+  ok.ok(run('돌63', 9, { first: [{ kind: '벽', at: { p: [0, 0, 0.5] } }] })[0] < 0.6 * fast[0]);
+  /* 짝: 1.2m 높이의 단 끝에 선 사람은 떨어진다 */ const edge = run('돌63', 9, { at: [0, 1.2, 0.35], first: [{ kind: '단', at: { p: [0, 0, 0] } }] });
+  ok.ok(edge[1] < -1, JSON.stringify(edge));
+  const w = world([man(1, [0, 0, 0]), man(2, [0, 0, 0.7], { dir: [0, -1] })], [], { 1: [[force({ p: [0, 0, 0.7], face: 2, at: [0, 1.2, 0.6] }, [0, 0, 1], 1, 1), rest(99)]], 2: [[rest(999)]] }, { more: M });
+  w.run(5);
+  ok.ok(Math.abs(w.T.at(w.k(2), now(w)).p[2] - 0.7) < 0.05);
+});
+test('말뚝은 무엇에 맞든 박힌다. 떨어진 무거운 돌도 망치도, 무거울수록 높을수록 깊다', () => {
+  const run = (kind, h) => {
+    const w = world([man(1, [-6, 0, -6])], [{ kind: '말뚝', at: { p: [0, 0, 0] } }, { kind, at: { p: [6, 0, 6] } }], { 1: [[rest(99)]] }, { more: M }),
+      k = all(w, '말뚝')[0].k;
+    w.run(1);
+    drop(w, all(w, kind)[0].k, [0, 1.2, 0], h);
+    return w.T.of(k) ? -w.T.at(k, now(w)).p[1] : NaN;
+  };
+  const [a, b, c] = [run('돌63', 1), run('돌63', 0.3), run('작은돌', 1)];
+  ok.ok(a > 0.05 && a > 1.5 * b && b > 0 && c < 0.1 * a, [a, b, c].join());
+});
+test('다리는 그 사람의 힘만큼 삼킨다. 짐을 지거나 여리면 낮은 데서도 다친다', () => {
+  const run = (h, x = {}, heavy) => {
+    const w = world([man(1, [0, 0, 0], x)], [{ kind: '돌63', at: { p: [6, 0, 6] } }], { 1: [[rest(99)]] }, { more: M });
+    if (heavy) w.bench.sub.submit([['things.move', all(w, '돌63')[0].k, 1, all(w, '돌63')[0].at, { back: w.k(1) }]]);
+    drop(w, w.k(1), [0, 0, 0], h);
+    return hurt(w, 1);
+  };
+  ok.ok(run(1.1) < 1 && run(3) > 20, [run(1.1), run(3)].join());
+  ok.ok(run(1.1, {}, 1) > 20 && run(1.1, { strong: 5 }) > 20, [run(1.1, {}, 1), run(1.1, { strong: 5 })].join());
+});

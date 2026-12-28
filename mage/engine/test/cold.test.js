@@ -36,7 +36,7 @@ const still = ({ first = [], S = [], sky = '맑음', at = 23, hours = 4, pose = 
   const was = w.own.bodies.read.all().find((q) => q.key === 1).g.thirst;
   w.run(hours * 3600);
   const m = w.own.bodies.read.all().find((q) => q.key === 1);
-  return { cold: w.bench.from.blood.cold(m.k), thirst: m.g.thirst - was, hunger: m.g.hunger, asleep: m.asleep, w };
+  return { cold: m.g.cold, thirst: m.g.thirst - was, hunger: m.g.hunger, asleep: m.asleep, w };
 };
 const cold = (x) => still(x).cold,
   room = [{ kind: '방', at: { p: [0, 0, 0] } }];

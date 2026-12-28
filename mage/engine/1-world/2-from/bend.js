@@ -2,14 +2,12 @@
 // 얼마나 단단히 감겼는지, 땅에 얼마나 깊이 박혔는지는 겉에 없으므로 내놓지 않는다
 import { balance, bends, props } from '../../0-kernel/strain.js';
 import { longOf, notchOf } from '../../0-kernel/cleave.js';
-import { firmness } from '../../0-kernel/force.js';
 // 길이의 이만큼은 휘어야 눈에 띈다(l/100은 사람이 바로 알아보는 처짐) · 이보다 센 바람부터 흔들림을 본다(m/s) · 버티는 힘의 이만큼이 걸리면 흔들린다. 잠정
 const SEEN = 0.01,
   BREEZE = 4,
   SWAYS = 0.3,
   /* 이만큼은 파여야 벤 자국이 보인다 */ NICK = 0.05,
-  /* 숯이 버티는 몫(1.5제곱하면 나무의 3%, 1MPa쯤) · 이보다 짧은 반 길이는 막대가 아니다(m). 잠정 */ COAL = 0.1,
-  SPAN = 0.1,
+  /* 이보다 짧은 반 길이는 막대가 아니다(m). 잠정 */ SPAN = 0.1,
   /* 이음이 비트는 힘이 누르는 힘에 견주어 이만큼 안쪽이면 당기고 받치기만 하는 것이다. 잠정 */ TWIST = 0.02;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, hold: base, currents }) => {
@@ -22,7 +20,7 @@ export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, h
       const [how, i, s] = key.split(':');
       if (how !== 'cut' || s === undefined || +i) continue;
       const g = longOf(things.form(k).parts[0]),
-        Y = firmness(matOf(k), o.s.wet ?? 0);
+        Y = base.now(k).hard;
       L.push([+s, Math.max(0.05, 1 - o.s.work[key] / notchOf(g, Y))]);
     }
     return L;
@@ -103,9 +101,8 @@ export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, h
   // F [[점, 힘, 비트는 힘], …] 이 받은 힘. 덩이와 여러 조각짜리는 휘지 않는 것으로 보아 null
   const bent = (k, F) => {
     const o = things.of(k),
-      m = matOf(k),
-      hold = m.hold;
-    if (!hold) return null;
+      m = base.now(k);
+    if (!m.hold) return null;
     const b = things.boxes(k, time.now())[0],
       p = things.form(k).parts[0],
       x = p.rod
@@ -118,8 +115,7 @@ export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, h
             ].sort((a, c) => c[1] - a[1]),
           );
     /* 덩이와 한 뼘이 안 되는 토막은 휘지 않는다 */ if (x.l < SPAN || (!p.rod && x.l < 3 * x.th)) return null;
-    /* 탄 만큼 가늘어진 셈이다: 버티는 크기는 남은 넓이의 1.5제곱을 따른다. 다 탄 숯도 조금은 버틴다 */ const left = Math.max(COAL, base.sound(o));
-    return { ...bends({ c: b.c, ...x, kg: things.kg(k), hold: hold * left * Math.sqrt(left), stiff: m.stiff, thin: thin(k) }, F), l: x.l };
+    /* 타서 줄어든 만큼 가늘기도 하다: 휨을 버티는 크기는 남은 넓이의 1.5제곱을 따른다 */ return { ...bends({ c: b.c, ...x, kg: things.kg(k), hold: m.hold * Math.sqrt(m.left), stiff: m.stiff, thin: thin(k) }, F), l: x.l };
   };
   // 이것 하나만, 받치는 것은 끄떡없다고 보고 센 것 { sag 휜 만큼 ÷ 길이, r 가장 버거운 데 }
   const alone = (k, push = []) => {
@@ -167,5 +163,5 @@ export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, h
     }
     return l;
   };
-  return { bent, loads, built };
+  return { bent, loads, built, nicks: thin };
 };

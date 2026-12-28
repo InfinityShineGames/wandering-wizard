@@ -1,6 +1,8 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
 import { cellOf, midOf, floorsOf, stepOn, line } from '../0-kernel/path.js';
 import { strides, costs } from '../0-kernel/toil.js';
+import { fit } from '../0-kernel/might.js';
+import { might } from '../1-world/2-from/pushes.js';
 export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
@@ -21,7 +23,7 @@ export const make = (read, submit, truth) => {
       load = things.load(who) - things.kg(who);
     /* 물에 잠긴 만큼 다리가 더디다 */ const p = things.at(who, time.now()).p,
       wade = 1 - 0.6 * Math.min(1, Math.max(0, (ground.level(p[0], p[2]) ?? p[1]) - p[1]) / 0.9);
-    return Math.max(0.15, RUN * wade * legs * hurt * pace * Math.max(0.3, 1 - load / (60 * b.strong)) * (1 - 0.006 * Math.max(0, Math.max(b.g.tired, b.g.sleepy) - 50)) * (things.pose(who) === 'crawl' ? 0.25 : 1));
+    return Math.max(0.15, RUN * wade * legs * hurt * pace * Math.max(0.3, 1 - load / Math.max(1e-6, 60 * fit(b))) * (1 - 0.006 * Math.max(0, Math.max(b.g.tired, b.g.sleepy) - 50)) * (things.pose(who) === 'crawl' ? 0.25 : 1));
   };
   // 떠 있는 몸이 헤엄쳐 갈 수 있는 높이: 아직 깊으면 물낯에 뜬 높이, 발이 닿거나 손을 짚고 오를 만한 데면 그 바닥. 못 가면 null
   const swims = (m, c, who, tall, dive) => {
@@ -151,7 +153,7 @@ export const make = (read, submit, truth) => {
       /* 쥔 것이 무엇에 묶여 있으면 놓기 전에는 못 간다 */ if (things.held(who).some((x) => from.tied(x.k)) || from.burden(who) > from.lift(who)) return 0;
       /* 등에 진 것이 버거우면 발을 땅에 끌며 간다. 끌 힘도 모자라면 못 간다. 물속에서는 물이 받친다 */ const kg = things.back(who).reduce((s, x) => s + things.load(x.k), 0),
         b = bodies.of(who);
-      if (kg * 9.8 * RUB > PULL * b.strong && !((ground.level(p[0], p[2]) ?? -1e9) - ground.y(p[0], p[2]) > 0.6 * b.tall)) return 0;
+      if (kg * 9.8 * RUB > PULL * might(b) && !((ground.level(p[0], p[2]) ?? -1e9) - ground.y(p[0], p[2]) > 0.6 * b.tall)) return 0;
       const { W } = trace(p, f.path, who, f.swim),
         ops = [];
       if (W.length < 2) return 0;

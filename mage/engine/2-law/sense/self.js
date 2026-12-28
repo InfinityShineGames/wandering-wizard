@@ -3,12 +3,11 @@ import { r2, r3 } from './marks.js';
 import { bellyOf, breath } from '../../0-kernel/body.js';
 import { feeding, hungry, size, thirsty } from '../../0-kernel/gut.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
-export const needs = { read: ['things.pose', 'things.gut', 'things.meal', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of', 'from.blood'] };
-export const make = ({ things, bodies, from }, truth, known, X) => ({
+export const needs = { read: ['things.pose', 'things.gut', 'things.meal', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
+export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, t, w, b, e, bow, sl }) => {
     const me = { e, t, bow };
-    /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const { cold, heat } = from.blood.now(k),
-      g = { ...b.g, cold, heat, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
+    /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
     /* 배가 찬 것은 바로 느끼고, 기운과 물은 내려가며 온다(live). 무엇이 들었는지, 앞으로 얼마나 낼지는 모른다 */ const kg = things.dry(k),
       room = bellyOf(kg),
       belly = Math.min(1, things.fed(k) / room),

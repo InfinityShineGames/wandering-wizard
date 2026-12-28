@@ -14,12 +14,17 @@ export const make = () => {
     /* 0 ~ 1 인 값들. 바꾸는 법칙마다 제 함수가 있다 */ mend = (k, d) => M.set(k, freeze({ ...M.get(k), ...d }));
   return {
     read: { of: (k) => M.get(k) ?? null, get: (k) => M.get(k) ?? null, all: () => [...M.values()] },
-    can: Object.fromEntries(['grow', 'wilt', 'reap', 'seed', 'bud'].map((f) => [f, (k) => M.has(k)])),
+    can: Object.fromEntries(['grow', 'wilt', 'shade', 'reap', 'seed', 'bud'].map((f) => [f, (k) => M.has(k)])),
     do: {
       // 새로 뿌리내린다
       sow: (o, k) => M.set(k, freeze({ sown: 1, grown: 1, live: 1, bud: {}, ...structuredClone(o), k })),
       grow: (k, d) => mend(k, { grown: cl(M.get(k).grown + d) }),
       wilt: (k, d) => mend(k, { live: cl(M.get(k).live - d) }),
+      // t 초부터 이만큼이 덮여 있다. 0이면 다 드러났다
+      shade: (k, v, t) => {
+        const { dim: _, ...o } = M.get(k);
+        M.set(k, freeze(v > 0 ? { ...o, dim: { v, t } } : o));
+      },
       // 여물어 달렸다 · 다 베어 냈다
       reap: (k, ripe) => mend(k, ripe ? { ripe: 1 } : { ripe: 0, sown: 0, grown: 0 }),
       // 빈 자리에 다시 심겼다

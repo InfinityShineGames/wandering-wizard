@@ -51,8 +51,10 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
       T.do.move(k, T.read.of(k).n, null, T.read.seat(b, w.p, w.q, start), 0);
     }
     /* 처음부터 살아 있던 불씨 */ for (const e of truth.embers ?? []) if (e.of !== undefined) own.fire.do.light({ k: no[e.of], t: start, ember: 1, W: 0 });
-    const Q = people ?? truth.people ?? [],
-      B = blood(Q, known.faces),
+    const LAND = truth.people ?? [],
+      /* 누구인지는 열쇠로 안다. 차례를 바꾸거나 몇만 골라 세워도 제 얼굴과 제 부모다 */ FACE = new Map(LAND.map((q, i) => [q.key, q.face ?? i])),
+      Q = (people ?? LAND).map((q, i) => ({ ...q, face: q.face ?? FACE.get(q.key) ?? i })),
+      B = blood(Q, known.faces, LAND),
       /* 타고난 것은 몸에 있고, 그 몸에서 드러난 것이 태어날 때 마음에 한 번 건네진다 */ L = Q.map((q, i) => ({ ...q, ...B[i] }));
     L.forEach((q, i) => {
       const k = number(salt, '몸', q.key),

@@ -83,13 +83,13 @@ test('든 채 버티는 팔은 지친다: 무거울수록 빨리 밑에 내려�
   ok.equal(held({ n: 0.5 }).off, Infinity);
   ok.ok(held({ strong: 16 }).off > b);
 });
-test('선 채든 앉든 눕든 무거운 것을 몇 시간씩 쥐고 있을 수 없다. 처진 팔은 짐을 바닥에 앉히고, 든 채 잠들면 손이 풀려 떨어진다', () => {
+test('선 채든 앉든 눕든 무거운 것을 몇 시간씩 쥐고 있을 수 없다. 처진 팔은 짐을 밑에 앉히고(누웠으면 배 위), 든 채 잠들면 손이 풀려 놓인다', () => {
   for (const p of [null, 'sit', 'lie']) {
     const r = held({ p });
-    ok.ok(r.off < 900 && Math.abs(r.y) < 0.03 && r.in > 9.9, JSON.stringify([p, r.off, r.y, r.in]));
+    /* 누운 이의 짐 밑에는 제 배가 있다 */ ok.ok(r.off < 900 && Math.abs(r.y - (p === 'lie' ? 0.28 : 0)) < 0.03 && r.in > 9.9, JSON.stringify([p, r.off, r.y, r.in]));
   }
   const z = held({ p: 'lie', sleepy: 95 });
-  ok.ok(z.off < 120 && z.off < held({ p: 'lie' }).off && Math.abs(z.y) < 0.03, String([z.off, z.y]));
+  ok.ok(z.off < 120 && z.off < held({ p: 'lie' }).off && Math.abs(z.y - 0.28) < 0.03, String([z.off, z.y]));
 });
 test('지친 팔로는 바로 다시 못 들고, 몇 분 쉬면 든다', () => {
   const again = (wait) => {
@@ -106,7 +106,7 @@ const burnt = (list, { kg = 20, more: x = sack(kg), ground: q = {}, first = [], 
     was = b().g.hunger;
   let heat = 0;
   for (let i = 0; i < sec / 60; i++) w.run(60), (heat += b().warm * 60);
-  return { J: ((b().g.hunger - was) / points(63).kcal) * 4184, heat, W: heat / sec, cold: w.bench.from.blood.cold(b().k) };
+  return { J: ((b().g.hunger - was) / points(63).kcal) * 4184, heat, W: heat / sec, cold: b().g.cold };
 };
 const BACK = carry({ p: [0, 0, 0.6], like: '짐' }),
   LAPS = Array.from({ length: 40 }, (_, i) => ({ act: { do: 'go', path: [i % 2 ? [-6, 0, 0] : [6, 0, 0]], pace: 0.3 } })),
