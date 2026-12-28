@@ -27,10 +27,12 @@ export const make = (read, submit, truth, known) => {
         met = Math.max(0, Math.min(1, (top + SPLASH - w[1] - f.lo[1]) / Math.max(0.01, f.hi[1] - f.lo[1])));
       if (bodies.of(q.k)) return [q, ...things.kept(q.k).filter((x) => x.at.worn !== undefined || x.at.back !== undefined || x.at.hand)].map((x) => ({ k: x.k, y: w[1] + f.hi[1], met, area: Infinity }));
       const over = B.filter((b) => Math.abs(p[0] - b.c[0]) < b.e[0] && Math.abs(p[2] - b.c[2]) < b.e[2]),
-        /* 바로 밑이면 그 낯이, 곁이면 가장 높은 낯이 맞는다 */ face = (L) => Math.max(-Infinity, ...L.map((b) => b.c[1] + b.e[1]).filter((y) => y < top + 0.05)),
-        y = over.length ? face(over) : face(B);
-      if (y === -Infinity) return [];
-      return [{ k: q.k, y, met, pot: over.length > 0 && !mat(q).soft && things.still(q.k) && things.open(q.k) ? things.bulk(o.k, 1) : 0, /* 낯에 떨어진 물은 그 낯을 따라 퍼진다 */ area: sum(things.boxes(q.k, t).filter((b) => Math.abs(b.c[1] + b.e[1] - y) < EVEN).map((b) => 4 * b.e[0] * b.e[2])) }];
+        up = (b) => b.c[1] + b.e[1],
+        /* 바로 밑이면 그 낯이, 곁이면 가장 높은 낯이 맞는다. 물보다 높이 선 것은 옆이 닿는다 */ L = (over.length ? over : B).filter((b) => up(b) < top + 0.05),
+        side = L.length ? null : B.filter((b) => b.c[1] - b.e[1] < top + 0.05);
+      if (side) return side.length ? [{ k: q.k, y: top, met, pot: 0, area: sum(side.map((b) => 2 * Math.max(b.e[0], b.e[2]) * SPLASH)) }] : [];
+      const y = Math.max(...L.map(up));
+      return [{ k: q.k, y, met, pot: over.length > 0 && !mat(q).soft && things.still(q.k) && things.open(q.k) ? things.bulk(o.k, 1) : 0, /* 낯에 떨어진 물은 그 낯을 따라 퍼진다 */ area: sum(things.boxes(q.k, t).filter((b) => Math.abs(up(b) - y) < EVEN).map((b) => 4 * b.e[0] * b.e[2])) }];
     });
   // 이것이 이 물을 얼마나 받을 수 있나(kg): 100도까지 식으며 김이 될 만큼, 담을 만큼, 스밀 만큼. 엮고 짠 것은 물이 속까지 지나가고, 막힌 낯은 거기 머문 물만 먹는다
   const wants = (h, o) => {
