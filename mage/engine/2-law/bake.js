@@ -3,7 +3,7 @@
 import { PACK } from '../0-kernel/mash.js';
 import { able, dies, fronts, pace, turned, warm } from '../0-kernel/stuff.js';
 export const needs = {
-  read: ['things.all', 'things.of', 'things.fluid', 'things.still', 'things.kept', 'things.cave', 'joins.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now', 'sky.air'],
+  read: ['things.all', 'things.of', 'things.thaws', 'things.still', 'things.kept', 'things.cave', 'joins.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now', 'sky.air'],
   submit: ['things.lose', 'things.gain', 'things.turn', 'things.shape', 'news.put'],
 };
 const /* 고인 것이 퍼지다 멎는 두께(m): 겉이 당기는 힘과 제 무게가 맞서는 데. 녹은 밀랍 3.3mm */ POOL = 0.0033,
@@ -11,10 +11,10 @@ const /* 고인 것이 퍼지다 멎는 두께(m): 겉이 당기는 힘과 제 �
   /* 숯이 되는 [온도, 초]: 300도의 얇은 것이 열 분이다(나무를 볶는 온도 200 ~ 300도의 값). 잠정 */ COALS = [200, 614400];
 export const make = (read, submit, truth, known) => {
   const { things, fire, time, sky, joins } = read;
-  // 녹아 굳은 것끼리 안 닿게 되면 제 모양으로 못 서고, 그릇이 받치는 데까지 퍼진다. 식으면 퍼진 그대로 굳는다
+  // 굳어 있던 것이 녹아 남은 것끼리 안 닿게 되면 제 모양으로 못 서고, 그릇이 받치는 데까지 퍼진다. 식으면 퍼진 그대로 굳는다
   const melts = (o) => {
     const f = things.form(o.k);
-    if (f.flows || !o.s.thaw || things.fluid(o.k) <= 1 - PACK || joins.of(o.k).length || things.kept(o.k).length || !(things.still(o.k) || o.at.in !== undefined)) return [];
+    if (f.flows || !o.s.thaw || things.thaws(o.k).reduce((s, q) => s + (q.ice ? 0 : q.odd), 0) <= (1 - PACK) * things.kg(o.k) || joins.of(o.k).length || things.kept(o.k).length || !(things.still(o.k) || o.at.in !== undefined)) return [];
     const K = known.kinds[o.kind],
       dens = truth.mats[K.mat].dens,
       V = (f.kg * (K.per ?? 1)) / dens,

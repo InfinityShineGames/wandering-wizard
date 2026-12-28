@@ -53,7 +53,9 @@ test('가지에 달린 산 열매는 스스로 막고, 얼어 죽은 것과 죽�
 });
 // 한 온도에 붙들어 두면 [익은 몫, 누런 만큼, 탄 몫]
 const held = (kind, T, min, land = 'sky') => {
-  const w = live(yard(land, { first: [{ kind, at: { p: [0, 0, 0] } }], air: AIR }), { plans: {} });
+  const w = live(yard(land, { first: [{ kind, at: { p: [0, 0, 0] } }], air: AIR }), { plans: {} }),
+    k = w.all(kind)[0].k;
+  /* 그 온도에 온 것이면 거기서 녹는 기름은 벌써 녹았다 */ w.own.things.do.turn(k, { thaw: w.T.thaws(k).reduce((s, q) => s + (!q.ice && q.at < T ? q.J : 0), 0) / w.T.form(k).kg });
   for (let i = 0; i < min; i++) {
     const o = w.all(kind)[0];
     if (!o) return [1, 3, 1];
