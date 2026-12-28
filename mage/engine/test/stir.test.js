@@ -94,7 +94,7 @@ test('치대어 물을 먹인 것은 가루와 물을 더한 것이다. 물이 �
 });
 test('이긴 것은 양이 많다고 도로 흩어지지 않는다. 제 무게를 못 이긴 만큼 낮게 퍼진다', () => {
   const run = (kg, J = 2e4) => {
-    const w = made([{ kind: '흙', n: kg, at: { p: [0, 0, 0] }, s: { wet: 0.6 } }], 'sky');
+    const w = made([{ kind: '흙', n: kg, at: { p: [0, 0, 0] }, s: { wet: 0.85 } }], 'sky');
     w.bench.sub.submit([['things.turn', w.all('흙')[0].k, { work: { knead: J * kg } }]], 0);
     w.run(1);
     const o = w.all('흙')[0];
