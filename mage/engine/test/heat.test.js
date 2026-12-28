@@ -44,7 +44,7 @@ test('달군 돌에 맞댄 마른 짚은 붙고, 찬 돌에 맞댄 짚은 그대
   const run = (T) => {
     const w = scene([{ kind: '덩이돌', at: { p: [0, 0, 0] } }, { kind: '짚단', at: { p: [0.42, 0, 0] } }, { kind: '돌판', at: { p: [-0.72, 0, 0] } }], { more: { kinds, top: { first: [{ s: T ? { heat: T } : {} }] } } });
     /* 붙은 짚이 돌을 도로 데우기 앞에 본다 */ w.run(180);
-    return [heat(w, '짚단') > 300 || !w.find('짚단'), heat(w, '돌판'), heat(w, '덩이돌')];
+    return [w.fires().length > 0 || !w.find('짚단'), heat(w, '돌판'), heat(w, '덩이돌')];
   };
   const [hot, cold] = [run(800), run(0)];
   /* 여든 킬로가 넘는 판이라 통째로는 조금만 오른다 */ ok.ok(hot[0] && !cold[0] && hot[1] > cold[1] + 0.1 && hot[2] < 800, JSON.stringify([hot, cold]));
