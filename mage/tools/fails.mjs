@@ -46,7 +46,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     if (!test?.includes(' › ') || !who || !issue) no('add "<파일 › 시험의 이름>" <맡은 이> <지적 번호>');
     if (!I.some((x) => x.id === issue || x.same?.includes(issue))) no(`장부(docs/issues.json)에 ${issue} 가 없다. 지적부터 적는다`);
     if (L.some((o) => o.test === test)) no('벌써 있다');
-    save([...L, { test, since: new Date(Date.now() + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' '), who, issue }]);
+    save([...L, { test, how: test.includes(' › 아직: ') ? '아직' : '떨어짐', since: new Date(Date.now() + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' '), who, issue }]);
   } else if (cmd === 'drop') {
     if (!L.some((o) => o.test === test)) no('그런 줄이 없다');
     save(L.filter((o) => o.test !== test));
