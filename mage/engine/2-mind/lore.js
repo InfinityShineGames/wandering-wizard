@@ -13,10 +13,10 @@ const twice = (x) => {
   return n;
 };
 // 눈과 코가 준 모습을 칸마다 수로 편다. 칸의 이름을 모른다: 수면 한 눈금(넷에 하나)으로 어림하고, 수의 줄(빛깔)이면 칸 여럿이고, 그 밖의 것(속에 든 것, 감긴 끈)은 있나 없나다
-// 안 적힌 칸은 그것이 본디 지닌 값(kind 의 같은 칸)이거나 없는 것이다. 무엇인가(g · like)와 얼마나 많은가(n)는 모습이 아니다
+// 안 적힌 칸은 그것이 본디 지닌 값(kind 의 같은 칸)이거나 없는 것이다. 무엇인가(g · like)와 얼마나 많은가(n)와 무엇에 비춰 아나(via)는 모습이 아니다
 const STEP = 4,
   /* 겪어서 무게를 알기 앞에는 어느 칸이든 하나만큼 다르면 이만큼 다른 것이다. 잠정 */ WEIGH = 0.3,
-  BESIDE = new Set(['g', 'like', 'n']),
+  BESIDE = new Set(['g', 'like', 'n', 'via']),
   row = (x) => Array.isArray(x) && x.length > 0 && x.every((v) => typeof v === 'number');
 export const rough = (l, kind) => {
   const o = {},
@@ -109,7 +109,28 @@ const words = (g) => {
   const [mat, size, ...more] = g.split(' ');
   return { mat, size: size === 'f' ? null : +size, open: more[0] === 'o', see: more.filter((w) => w && w !== 'o') };
 };
-export const make = (C, lived) => {
+// 그 세계의 사람들이 처음부터 그렇다고 여기는 것. 참이든 거짓이든 겪은 것과 똑같이 놓인다: 그 뒤로 살며 맞으면 굳고 틀리면 풀린다
+// tales [{ like, look 겉모습, do 'gulp' | gap | under | over, l [{ what, rate, for }], runs 몇 번 겪은 만큼 }]. 적힌 느낌만 바꾸고 나머지는 겪은 대로 둔다
+const told = (C, lived) => {
+  const T = C.tales ?? [];
+  if (!T.length) return lived;
+  const body = lived.body.map((r) => ({ ...r }));
+  for (const { like, look, l, runs, ...how } of T) {
+    const K = C.kinds[like],
+      x = rough(look, K),
+      b = lived.look.map((q, i) => [q.like === like ? apart(rough(q, K), x, lived.weigh?.look) : Infinity, i]).sort((p, q) => p[0] - q[0] || p[1] - q[1])[0];
+    if (!(b?.[0] < Infinity)) throw new Error('처음 기억에 없는 것에 대한 이야기: ' + like);
+    let r = body.find((q) => q.b === b[1] && Object.entries(how).every(([n, v]) => q[n] === v));
+    if (!r) body.push((r = { b: b[1], ...how, l: [] }));
+    if (r.no) delete r.no;
+    r.l = [...r.l.filter((q) => !l.some((z) => z.what === q.what)), ...l];
+    if (runs) r.runs = runs;
+    if (r.do === 'gulp') r.n ??= 1;
+  }
+  return { ...lived, body };
+};
+export const make = (C, raw) => {
+  const lived = told(C, raw);
   const L = lived.look.map((l) => ({ ...l, w: words(l.g), r: rough(l, C.kinds[l.like]) })),
     /* 칸마다의 무게: 물건의 모습과 하늘 */ { look: WL, sky: WS } = lived.weigh ?? {},
     KIN = new Map(),
@@ -134,11 +155,12 @@ export const make = (C, lived) => {
   const NAMES = Object.keys(C.kinds).sort(),
     AT = new Map(NAMES.map((n, i) => [n, i])),
     NEW = new Map(),
-    /* 번호의 칸 [무엇, 한 눈금, 몇 가지]: 겪은 것들에 나온 칸 모두. 온수만 나온 칸은 하나씩, 아니면 한 눈금씩, 겪은 가장 큰 값까지. 겪어 보지 않은 칸은 무엇을 뜻하는지 모른다 */ PLACE = ((S) =>
-      Object.keys(S).sort().map((n) => ((V) => ((step) => [n, step, Math.round(Math.max(1, ...V) / step) + 1])(V.every((v) => v % 1 === 0) ? 1 : 1 / STEP))(L.map((q) => q.r[n] ?? 0))))(Object.assign({}, ...L.map((q) => q.r))),
+    LIST = new Set(lived.look.flatMap((l) => Object.keys(l).filter((n) => typeof l[n] !== 'number' && !row(l[n])))),
+    /* 번호의 칸 [무엇, 한 눈금, 몇 가지]: 겪은 것들에 나온 칸 모두. 둘 셋으로 세는 칸은 하나씩, 아니면 한 눈금씩, 겪은 가장 큰 값까지. 있나 없나뿐인 칸(LIST)은 둘이다. 겪어 보지 않은 칸은 무엇을 뜻하는지 모르고, 겪어 보니 아무것도 안 가르던 칸(무게 0)은 안 본다 */ PLACE = ((S) =>
+      Object.keys(S).filter((n) => WL?.[n] !== 0).sort().map((n) => ((V) => ((step) => [n, step, Math.round(Math.max(1, ...V) / step) + 1])(LIST.has(n) || (Math.max(...V) > 1 && V.every((v) => v % 1 === 0)) ? 1 : 1 / STEP))(L.map((q) => q.r[n] ?? 0))))(Object.assign({}, ...L.map((q) => q.r))),
     /* 서로 대어 본 것 가운데 가장 가까운 것. 대어 보지 않은 모습은 그것에 비춰 안다 */ via = (i) => L[i].via ?? i,
     /* 흐르는 것이 얼마나 많은가. 두 배마다, 여덟에 하나부터 이백쉰여섯까지 */ MUCH = 12;
-  /* 마음은 번호에 백만을 곱해 거리와 함께 적는다. 그 셈이 정수로 남아야 한다 */ if (NAMES.length * PLACE.reduce((s, [, , n]) => s * n, MUCH) > 9e9) throw new Error(`모습의 칸이 너무 많아 번호를 매길 수 없다: 이름 ${NAMES.length} · 칸 ${PLACE.map(([n, , m]) => n + ' ' + m).join(', ')}`);
+  /* 번호는 정수로 남아야 한다 */ if (!(NAMES.length * PLACE.reduce((v, [, , n]) => v * n, MUCH) < Number.MAX_SAFE_INTEGER)) throw new Error(`모습의 칸이 너무 많아 번호를 매길 수 없다: 이름 ${NAMES.length} · 칸 ${PLACE.map(([n, , m]) => n + ' ' + m).join(', ')}`);
   // s 편 모습, n 얼마나 많은가
   const near = (like, s, n) => {
     const w = mine(like);

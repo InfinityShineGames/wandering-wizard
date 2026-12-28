@@ -2,14 +2,13 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import fs from 'node:fs';
-import { yet } from './yet.js';
 import { LAND_NAMES, load } from '../0-land/load.js';
 import { bare, changed, say, stale, stamp } from './stamp.js';
 import { man, rest, world } from './kit.js';
 import { ground, wild } from './kit4.js';
 const LIVED = JSON.parse(fs.readFileSync(new URL('./lived.json', import.meta.url))),
   LIKES = [...new Set(LIVED.look.map((l) => l.like))];
-yet('처음 기억은 지금 법칙에서 겪은 것이다', () => {
+test('처음 기억은 지금 법칙에서 겪은 것이다', () => {
   const S = stale(LIVED);
   ok.ok(!Object.keys(S).length, say(S));
 });
@@ -42,13 +41,11 @@ test('지문은 달라진 것의 이름을 댄다: 법칙 파일, 재질, 겪어
 // 처음 기억을 다시 잴 때마다 돈다. 느낌의 목록은 몸에서 읽는다: 하나가 통째로 빠지면 사람은 그것을 어쩔 줄 모른다
 const FEELS = ((w) => (w.run(60), [...Object.keys(w.bench.sense.near(w.k(1)).self.g), 'sick']))(world([man(1, [0, 0, 0])], [], { 1: [[rest(3600)]] }, { ground: ground(), more: wild(null) })),
   /* 그 느낌이 이만큼 이쪽으로 움직인 줄 */ moved = (n, way) => LIVED.body.filter((r) => !r.no).flatMap((r) => [...r.l, ...(r.late ?? [])]).filter((x) => x.what === n && (way * x.rate * x.for) / 3600 >= 1).length,
-  lacks = (L) => L.flatMap((n) => [[1, '느는 것'], [-1, '주는 것']].filter(([way]) => !moved(n, way)).map(([, s]) => `${n} ${s}`)),
-  /* 아직 겪지 않는 것: 때는 씻기를 겪게 한 뒤에 */ LATER = ['dirt'];
+  lacks = (L) => L.flatMap((n) => [[1, '느는 것'], [-1, '주는 것']].filter(([way]) => !moved(n, way)).map(([, s]) => `${n} ${s}`));
 test('몸의 느낌마다 느는 것과 주는 것을 겪었다', () => {
   ok.ok(FEELS.length > 6, FEELS.join());
-  ok.deepEqual(lacks(FEELS.filter((n) => !LATER.includes(n))), []);
+  ok.deepEqual(lacks(FEELS), []);
 });
-for (const n of LATER) yet(`${n}도 느는 것과 주는 것을 겪었다`, () => ok.deepEqual(lacks([n]), []));
 test('누우면 잠들더라는 것을 겪었다', () => {
   ok.ok(LIVED.body.some((r) => r.pose === 'lie' && r.sleep), '맨몸으로 누워 잔 줄이 없다');
   ok.ok(LIVED.body.some((r) => r.under && r.sleep), '깔고 누워 잔 줄이 없다');

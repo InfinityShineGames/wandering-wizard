@@ -47,6 +47,7 @@ export const make = (land, only) => {
       const b = bounds(k.parts.map(boxOf));
       return { r: Math.max(b.hi[0] - b.lo[0], b.hi[2] - b.lo[2]) / 2, x: (b.hi[0] - b.lo[0]) / 2, z: (b.hi[2] - b.lo[2]) / 2, h: b.hi[1], lo: b.lo[1] };
     };
+  /* 겪는 몸은 그 땅 사람들이 입고 사는 것을 입는다. 맨몸으로 산 사람은 없다 */ const WEAR = (B.people?.[0]?.clad ?? []).map(({ kind, n, s }) => ({ kind, ...(n ? { n } : {}), ...(s ? { s } : {}) }));
   // 같은 재질과 비슷한 크기(두 배마다)와 속이 비었나로 묶고, 묶음마다 하나로 겪는다
   const groups = () => {
     const G = new Map();
@@ -97,10 +98,10 @@ export const make = (land, only) => {
       side = b ? spot()[0] : 0;
     if (b) at(b, spot());
     /* 손이 닿을 만한 데 앉아서 지켜본다. 냄새는 가까이에서만 난다 */ const eye = me ? [0, deep ? -deep - 0.05 : 0, 0] : [0, 0, Math.max(ra.z ?? ra.r, b ? (size(b.like).z ?? size(b.like).r) : 0) + 0.5],
-      w = world([man(1, eye, { dir, ...(me ? {} : { at: { pose: 'sit' } }), body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), ...(me && put.over ? [{ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: [0, 0.3, 0] } } }] : []), rest(1e7)]] }, { look: 1, seed: air.seed, ground: pond(pool, deep), think: () => 0, more: wilds(air, S, pool) }),
+      w = world([man(1, eye, { dir, ...(me ? { clad: WEAR } : { at: { pose: 'sit' } }), body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), ...(me && put.over ? [{ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: [0, 0.3, 0] } } }] : []), rest(1e7)]] }, { look: 1, seed: air.seed, ground: pond(pool, deep), think: () => 0, more: wilds(air, S, pool) }),
       { own, sub } = w.bench,
       T = own.things.read,
-      I = T.all().filter((o) => o.kind !== '사람').map((o) => o.k),
+      I = T.all().filter((o) => o.kind !== '사람' && o.at.worn === undefined).map((o) => o.k),
       t0 = own.time.read.now();
     if (air.S) own.sky.do.turn(air.S);
     [me ? null : a, b].filter(Boolean).forEach((o, i) => {
@@ -213,7 +214,7 @@ export const make = (land, only) => {
   const heavens = (days, seed, nights) => {
     const walk = new Proxy([], { get: () => Array.from({ length: 100 }, (_, j) => ({ act: { do: 'go', path: [[j % 2 ? -6 : 6, 0, 6]] } })) }),
       /* 자 보는 판은 덜 졸린 몸과 더 졸린 몸 둘 */ own0 = (i) => (nights ? { ...EVE, sleepy: EVE.sleepy + (i ? 8 : -4) } : BODY),
-      who = POSES.slice(0, nights ? 2 : 4).map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { dir: [1, 0], ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...own0(i), gut: 0 } })),
+      who = POSES.slice(0, nights ? 2 : 4).map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { dir: [1, 0], clad: WEAR, ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...own0(i), gut: 0 } })),
       w = world(who, [], { 1: [rest(1e9)], 2: [rest(1e9)], 3: [rest(1e9)], 4: nights ? [rest(1e9)] : walk }, { look: 1, seed, ground: ground(), think: () => 0, more: wilds({ t: 0, S: 1 }, []) }),
       { own } = w.bench,
       ks = who.map((_, i) => w.k(i + 1)),
@@ -541,7 +542,7 @@ export const work = (Q, S, A, near) => {
     if (!flows) for (const how of ['under', 'over']) stay({ [how]: 1 }, 'lie', { [how]: 1, hand: p }, 4 * HOUR);
     return out;
   };
-  // 아무것도 없을 때의 몸: 뱃속의 것을 내놓기, 앓고 다친 채 있기, 느낌마다 끝까지 간 채로 있기. 하늘 아래 맨몸은 gather 가 잰다
+  // 곁에 아무것도 없을 때의 몸: 뱃속의 것을 내놓기, 앓고 다친 채 있기, 느낌마다 끝까지 간 채로 있기. 하늘 아래 맨몸은 gather 가 잰다
   const bare = (n) => {
     const out = [];
     {
@@ -590,7 +591,7 @@ const main = async ([land, how, ...rest]) => {
     { known: K, truth: B } = load(land),
     /* 겪던 것들 가운데 지금도 있는 것과, 겪게 하는 데 쓰는 것(불씨가 되는 것과 타고 남는 것) */ only = how === 'all' ? undefined : [...new Set([...likesOf(old, land), ...B.embers.map((e) => K.first[e.of].kind), K.cinder])].filter((n) => K.kinds[n]),
     law = stamp(land, only ?? likesOf({ law: { all: 1 } }, land)),
-    /* 재는 길과 모습의 자가 바뀌어도 다시 한다 */ id = hash(JSON.stringify([law, only]) + ['./raise.mjs', '../engine/2-mind/lore.js'].map((u) => fs.readFileSync(new URL(u, import.meta.url), 'utf8')).join('')),
+    /* 재는 길과 모습의 자가 바뀌어도 다시 한다 */ id = hash(JSON.stringify([law, only]) + fs.readFileSync(new URL(import.meta.url), 'utf8') + [apart, many, rough, skiesOf, weigh].join('')),
     [part, ways] = (rest.find((x) => /^\d+\/\d+$/.test(x)) ?? '/').split('/').map(Number),
     /* 이만큼(초)만 하고 멈춘다. 다시 부르면 이어서 한다 */ LIMIT = 1000 * parseInt(rest.find((x) => /^\d+초$/.test(x)) ?? '1000000초'),
     t0 = Date.now(),
