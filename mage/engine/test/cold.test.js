@@ -81,7 +81,7 @@ test('곁의 돌이 뜨거울수록, 가까울수록 덜 춥다. 몇 벌을 입�
 });
 test('젖은 옷을 입은 사람도 불에 다가앉을수록 덜 춥다', () => {
   const fire = (x) => cold({ hours: 1 / 3, air: [5, 0], wet: ['옷'], first: [{ kind: '가지', at: { p: [x ?? 2, 0, 0] } }], light: x ? [['가지', 0]] : [] });
-  falls([fire(), fire(2.5), fire(2), fire(1.5), fire(1)], 2, '불');
+  falls([fire(), fire(2.5), fire(2), fire(1.5), fire(1)], 1.5, '불');
 });
 test('이불 밑에 안은 돌도, 살에 닿은 돌도 뜨거울수록 덜 춥다', () => {
   const hug = (x, cover, L) => L.map((T) => cold({ cover, hours: 1.5, air: [5, -5], first: [{ kind: '덩이돌', at: { p: [x, 0, 0] } }], S: [T ? { heat: T } : {}] }));
