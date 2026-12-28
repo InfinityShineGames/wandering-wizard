@@ -14,8 +14,8 @@ const /* 바람의 쪽은 한 분 사이에도 흔들린다: 가운데와 양쪽
   /* 붙들어 두는 점의 수와 쪽의 수. 넘으면 버리고 다시 센다. 답은 그대로다 */ KEEP = 20000,
   WAYS = 40;
 const rise = (h) => ln(1 + Math.max(0.01, h) / ROUGH) / FULL;
-// pass(상자, 지나는 두께, 바람의 빠르기) 성긴 것을 지나온 바람의 몫(2-from/bonds 의 through) · alike(상자, 상자) 찬 몫과 재질이 같나
-export const make = ({ blocks, rev, sky, things, time, ground, pass, alike }) => {
+// pass(상자, 지나는 두께, 바람의 빠르기) 성긴 것을 지나온 바람의 몫(2-from/bonds 의 through) · alike(상자, 상자) 찬 몫과 재질이 같나 · full(상자) 속이 꽉 찼나
+export const make = ({ blocks, rev, sky, things, time, ground, pass, alike, full }) => {
   let was = -1,
     M = new Map(),
     N = M,
@@ -57,10 +57,10 @@ export const make = ({ blocks, rev, sky, things, time, ground, pass, alike }) =>
       mass = [[b, e - s]];
       if (back < 0.999) L.push([back, mass]);
     }
-    return L;
+    /* 꽉 찬 것이 하나라도 낀 덩이는 아무것도 안 지나온다. 다시 물을 것이 없다 */ return L.map(([back, Q]) => [back, Q.some(([b]) => full(b)) ? null : Q]);
   };
   // 맞붙은 덩이를 지나온 몫. 같은 것을 여러 조각으로 붙여 놓아도 하나로 이은 것과 같다: 가장 빽빽한 것이 정하고, 두께는 같은 것끼리 더한다
-  const leaks = (Q, V) => Q.reduce((m, [b]) => Math.min(m, pass(b, Q.reduce((s, [c, th]) => (alike(b, c) ? s + th : s), 0), V)), 1);
+  const leaks = (Q, V) => (!Q ? 0 : Q.reduce((m, [b]) => Math.min(m, pass(b, Q.reduce((s, [c, th]) => (alike(b, c) ? s + th : s), 0), V)), 1));
   // 불어 가는 쪽 d 의 바람이 그 점에 드는 몫. 덩이마다 앗기고, 성긴 것은 틈으로 지나온 만큼(V 거기 바람)이 더 든다. 옆과 불어 가는 쪽의 벽은 안 막는다. k 저는 저를 안 가린다
   const share = (p, k, d, V) => {
     if (was !== rev() || M.size > WAYS) {

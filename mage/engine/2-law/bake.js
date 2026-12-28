@@ -6,6 +6,8 @@ export const needs = {
   submit: ['things.lose', 'things.gain', 'things.turn', 'news.put'],
 };
 const /* 다 누레진 것을 1로, 이만큼까지 검어진다 */ BLACK = 3,
+  /* 익지도 타지도 않는 온도(도)의 것은 이만큼마다 한 번, 그동안의 것을 한꺼번에 센다(초). 빠르기만을 위한 것이다 */ MILD = 40,
+  TEN = 600,
   /* 숯이 되는 [온도, 초]: 300도의 얇은 것이 열 분이다(나무를 볶는 온도 200 ~ 300도의 값). 잠정 */ COALS = [200, 614400];
 export const make = (read, submit, truth, known) => {
   const { things, fire, time } = read;
@@ -50,9 +52,10 @@ export const make = (read, submit, truth, known) => {
     run: (T) => {
       const t = time.now();
       /* 물건마다 저 하나만 보므로 차례를 타지 않는다. 재가 된 것은 한 무더기로 합쳐질 수 있어 그때그때 다시 본다 */ for (const { k } of things.all()) {
-        const o = things.of(k);
-        if (!o) continue;
-        const ops = one(o, T, t);
+        const o = things.of(k),
+          sec = !o ? 0 : Math.max(o.s.heat, o.s.core ?? o.s.heat) > MILD ? T : t % TEN ? 0 : TEN;
+        if (!sec) continue;
+        const ops = one(o, sec, t);
         if (ops.length) submit(ops, k);
       }
     },
