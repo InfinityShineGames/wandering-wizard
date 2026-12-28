@@ -17,6 +17,7 @@ const PACE = 81 /* 걷는 빠르기(m/분) */,
   /* 겪어 본 틈(m)에서 이만큼 더 멀어도 같은 줄로 친다. 겪어 재기가 틈을 0.15씩 벌리는 것의 반 · 이보다 멀면 재 보지 않는다 */ SLACK = 0.075,
   /* 언제까지일 줄로 어림한 때의 이만큼까지만 믿고 미룬다. 잠정 */ SAFE = 0.8,
   FARTHEST = 5,
+  /* 겪어 재 본 가장 먼 틈 둘레. 이보다 멀면 서로 달라지게 하지 않는다 */ REACH = 1,
   /* 얹힌 것으로 보는 옆 거리. 걷은 것을 이만큼 옆에, 가져온 것을 사는 데에서 이만큼 옆에 놓는다(m). 잠정 */ COVER = 0.2,
   ASIDE = 0.7,
   LAY = 1.2,
@@ -85,53 +86,96 @@ export const make = (C, M, W, X) => {
     /* 함께 오는 해. 하루를 앓는 것으로 친다 */ harm = (m, e) => Object.keys(e).reduce((s, n) => s + (e[n] > 0 && n !== 'sec' && rise(m, n) === 0 ? press(e[n]) * DAY : 0), 0),
     felt = (m) => Object.keys(m.self.g);
   // a 가 b 위에 얹혀 있나. on 은 얹었다고 그려 본 것
-  const over = (a, b) => a.on === b || (a !== b && (a.p[0] - b.p[0]) * (a.p[0] - b.p[0]) + (a.p[2] - b.p[2]) * (a.p[2] - b.p[2]) < COVER * COVER && a.p[1] > b.p[1] + C.form({ like: b.like }).top * 0.5);
+  const over = (a, b) => a.on === b || (a !== b && (a.p[0] - b.p[0]) * (a.p[0] - b.p[0]) + (a.p[2] - b.p[2]) * (a.p[2] - b.p[2]) < COVER * COVER && a.p[1] > b.p[1] + size(b).top * 0.5);
   // 두 겉 사이의 틈(m). 놓을 때도, 대어 있는지 볼 때도 이것 하나로 잰다
   const BOX = new WeakMap(),
     boxes = (s) => BOX.get(s) ?? BOX.set(s, C.placed(s.i !== undefined ? C.first[s.i] : s, s.p, s.q)).get(s),
-    wide = (s) => C.form({ like: s.like }).wide,
+    SIZE = new Map(),
+    size = (s) => SIZE.get(s.like) ?? SIZE.set(s.like, C.form({ like: s.like })).get(s.like),
+    wide = (s) => size(s).wide,
     between = (a, b) => (gap(a.p, b.p) > wide(a) + wide(b) + FARTHEST ? Infinity : Math.max(0, Math.min(...boxes(a).flatMap((x) => boxes(b).map((y) => -overlap(x, y))))));
   // 겪은 줄 r 처럼 대어 있나. 줄의 over 는 b 를 a 위에 얹은 것이다. 겪어 본 틈보다 조금 더 먼 데까지는 같은 일이 나는 줄로 여긴다
   const laid = (a, b, r) => (r.put.over ? over(b, a) : !over(b, a) && !over(a, b) && between(a, b) <= r.put.gap + SLACK);
   // 있는 것들의 목록 S 에 앞날을 붙인 표 [{ s, kin, p, n, from 몇 분 뒤부터, to 몇 분 뒤까지, hid 덮였나, grown 딴것이 된 것인가 }]
   // S 는 믿는 것들이거나, 무엇을 옮겼다고 그려 본 것이다. since 는 그 자리에 있게 된 때라 앞날일 수도 있다. 대어 있는 것들이 서로를 어떻게 바꾸는지는 겪은 줄에서 읽는다
+  // 믿는 그대로의 표는 한 번만 센다. 옮겨 본 목록이면, 바뀐 것에서 먼 것은 그 표의 줄을 그대로 쓴다
   const world = (m, S) => {
-    const L = [],
+    const B = once(m, 'base', () => ({ set: new Set(things(m)), N: new Map(), E: new Map() })),
+      here = new Set(S),
+      odd = [...S.filter((s) => !B.set.has(s)), ...[...B.set].filter((s) => !here.has(s))],
+      fresh = odd.filter((s) => here.has(s)),
+      mixes = (s) => s.kin >= 0 && !s.in && s.hand === undefined,
+      near = (s, q) => q !== s && mixes(q) && gap(s.p, q.p) < wide(s) + wide(q) + REACH,
+      /* 닿을 만한 데 있는 것들 */ round = (s) => {
+        const N = B.N.get(s) ?? [...B.set].filter((q) => near(s, q));
+        if (B.set.has(s)) B.N.set(s, N);
+        return odd.length ? [...N.filter((q) => here.has(q)), ...fresh.filter((q) => near(s, q))] : N;
+      },
       age = (s) => (m.t - s.since) / 60,
-      lids = new Map();
-    for (const f of S) {
-      if (f.kin < 0 || f.hand !== undefined) continue;
-      /* 덮어 두면 오래가더라는 것으로 덮였나. 적어도 그만큼 간 것을 봤으므로 그 갑절쯤 갈 줄로 여긴다 */ for (const q of S) {
-        const r = q.kin >= 0 && q.hand === undefined && over(q, f) && A.pair(f.kin, q.kin).find((o) => o.back);
-        if (r) lids.set(f, { s: q, keep: r.back.at / 30 });
+      lids = new Map(),
+      /* 덮어 두면 오래가더라는 것으로 덮였나. 적어도 그만큼 간 것을 봤으므로 그 갑절쯤 갈 줄로 여긴다 */ lid = (f) => {
+        if (lids.has(f)) return lids.get(f);
+        let u = null;
+        if (mixes(f))
+          for (const q of round(f)) {
+            const r = A.pair(f.kin, q.kin).find((o) => o.back);
+            if (r && over(q, f)) u = { s: q, keep: r.back.at / 30 };
+          }
+        lids.set(f, u);
+        return u;
+      },
+      /* 이대로 두면 몇 분 뒤에 그 보람이 없어지나 */ till = (s) => {
+        /* 흐르는 물가는 마르지 않고, 새지 않더라는 것에 담긴 것은 그대로 있다 */ if (s.shore || s.in) return Infinity;
+        const u = lid(s),
+          own = Math.max(0, A.ends(s.kin) - (m.t - s.was) / 60);
+        return u && own + age(u.s) >= 0 ? Math.max(0, u.keep - age(u.s)) : own;
+      },
+      rows = (s) => {
+        const L = [];
+        let turn = Infinity;
+        if (mixes(s))
+          for (const b of round(s)) {
+            /* 덮여서 안 보이는 것(back)은 딴것이 된 것이 아니다 */ const r = A.pair(s.kin, b.kin).find((o) => o.then && !o.back && laid(s, b, o));
+            if (!r || lid(b) || !(till(b) > 0)) continue;
+            /* 벌써 됐어야 하는데 본 때까지 그대로였으면 여기서는 안 되는 것이다 */ if (r.then[0][0] * 1.5 + 120 < s.t - Math.max(s.since, b.since)) continue;
+            for (const [at, j] of r.then) {
+              const from = Math.max(0, at / 60 - Math.min(age(s), age(b)));
+              if (from >= till(b)) break;
+              if (from < turn && j !== s.kin) L.push({ s, kin: j, p: s.p, n: s.n, from, to: from + A.ends(j), grown: 1 });
+              if (j !== s.kin) turn = Math.min(turn, from);
+            }
+          }
+        const to = Math.min(till(s), turn),
+          from = Math.max(0, -age(s)),
+          u = lid(s);
+        if (to > from) L.push({ s, kin: s.kin, p: s.p, n: s.shore ? Infinity : s.n, from, to, ...(u ? { hid: 1, lid: u.s } : {}) });
+        return L;
+      };
+    return S.flatMap((s) => {
+      if (s.kin < 0) return [];
+      const calm = B.set.has(s) && !odd.some((c) => gap(s.p, c.p) < wide(s) + wide(c) + 2 * REACH);
+      if (!calm) return rows(s);
+      if (!B.E.has(s)) B.E.set(s, rows(s));
+      return B.E.get(s);
+    });
+  };
+  // 표 하나를 쓰임마다 갈라 둔 것: 닮은 것마다 · 곁에 있으면 달라지는 것 · 깔고 눕는 것 · 덮는 것 · 삼키는 것
+  const SORT = new WeakMap();
+  const sorted = (m, T) => {
+    if (SORT.has(T)) return SORT.get(T);
+    const kin = new Map(),
+      I = { kin, heat: [], bed: [], wrap: [], food: [] };
+    for (const t of T) {
+      (kin.get(t.kin) ?? kin.set(t.kin, []).get(t.kin)).push(t);
+      if (A.gaps(t.kin).length && t.s.hand === undefined) I.heat.push(t);
+      if (!t.s.in) {
+        if (t.s.hand === undefined && laidOn(m, t.kin, 'under')) I.bed.push(t);
+        if (laidOn(m, t.kin, 'over')) I.wrap.push(t);
       }
+      if (eats(m, t.kin)) I.food.push(t);
     }
-    /* 이대로 두면 몇 분 뒤에 그 보람이 없어지나 */ const till = (s) => {
-      /* 흐르는 물가는 마르지 않고, 새지 않더라는 것에 담긴 것은 그대로 있다 */ if (s.shore || s.in) return Infinity;
-      const u = lids.get(s),
-        own = Math.max(0, A.ends(s.kin) - (m.t - s.was) / 60);
-      return u && own + age(u.s) >= 0 ? Math.max(0, u.keep - age(u.s)) : own;
-    };
-    for (const s of S) {
-      if (s.kin < 0) continue;
-      let turn = Infinity;
-      for (const b of S) {
-        if (b === s || b.kin < 0 || s.in || b.in || s.hand !== undefined || b.hand !== undefined || lids.has(b)) continue;
-        /* 덮여서 안 보이는 것(back)은 딴것이 된 것이 아니다 */ const r = A.pair(s.kin, b.kin).find((o) => o.then && !o.back && laid(s, b, o));
-        if (!r || !(till(b) > 0)) continue;
-        /* 벌써 됐어야 하는데 본 때까지 그대로였으면 여기서는 안 되는 것이다 */ if (r.then[0][0] * 1.5 + 120 < s.t - Math.max(s.since, b.since)) continue;
-        for (const [at, j] of r.then) {
-          const from = Math.max(0, at / 60 - Math.min(age(s), age(b)));
-          if (from >= till(b)) break;
-          if (from < turn && j !== s.kin) L.push({ s, kin: j, p: s.p, n: s.n, from, to: from + A.ends(j), grown: 1 });
-          if (j !== s.kin) turn = Math.min(turn, from);
-        }
-      }
-      const to = Math.min(till(s), turn),
-        from = Math.max(0, -age(s));
-      if (to > from) L.push({ s, kin: s.kin, p: s.p, n: s.shore ? Infinity : s.n, from, to, ...(lids.has(s) ? { hid: 1, lid: lids.get(s).s } : {}) });
-    }
-    return L;
+    SORT.set(T, I);
+    return I;
   };
   // 옮겼다고 그려 본 목록. was 를 빼고(여럿이면 하나만) 그것을 min 분 뒤부터 거기 둔다
   const moved = (m, was, now, min, n) => [...things(m).flatMap((s) => (s !== was ? [s] : n !== undefined && s.n > n + 0.05 ? [{ ...s, n: s.n - n }] : [])), { ...was, hand: undefined, ...now, since: m.t + min * 60, t: m.t, was: was.was ?? m.t, ...(n !== undefined ? { n } : {}) }];
@@ -142,10 +186,11 @@ export const make = (C, M, W, X) => {
     let best = null;
     for (const r of A.made(j)) {
       if (r.b === undefined || !(r.put.gap <= 0.5) || !A.grips(r.a)) continue;
-      for (const b of T)
-        if (b.kin === r.b && b.from === 0 && b.s.hand === undefined) {
-          for (const a of T) {
-            if (a.kin !== r.a || a.s === b.s || a.s.in || a.from > 0 || a.n < 0.95) continue;
+      const I = sorted(m, T).kin;
+      for (const b of I.get(r.b) ?? [])
+        if (b.from === 0 && b.s.hand === undefined) {
+          for (const a of I.get(r.a) ?? []) {
+            if (a.s === b.s || a.s.in || a.from > 0 || a.n < 0.95) continue;
             if (a.s.hand === undefined && (X.sour(m, 'grip', a.p, a.s.like) || shut(m, a.p) || /* 벌써 대어 있는데 안 된 것이거나, 딴것이 되어 가는 것이다 */ laid(a.s, b.s, r) || T.some((q) => q.grown && q.s === a.s))) continue;
             const min = walk(from, a.p) + walk(a.p, b.p) + (a.s.hand === undefined && from === m.self.p && m.self.hands.length ? 3 : 2) * HAND + (b.lid ? 2 * HAND : 0);
             if (!best || min < best.min) best = { r, a, b, min, wait: r.at / 60, lid: b.lid ?? null };
@@ -160,7 +205,7 @@ export const make = (C, M, W, X) => {
       add = (q) => {
         for (const n in q ?? {}) e[n] = (e[n] ?? 0) + q[n];
       };
-    for (const t of T) if (!t.hid && t.from === 0 && t.s.hand === undefined && A.gaps(t.kin).length) add(beside(m, t.kin, gap(t.p, p)));
+    for (const t of sorted(m, T).heat) if (!t.hid && t.from === 0) add(beside(m, t.kin, gap(t.p, p)));
     if (extra) add(beside(m, extra.kin, gap(extra.p, p)));
     if (pose === 'lie') {
       if (bed) add(laidOn(m, bed.kin, 'under'));
@@ -170,11 +215,12 @@ export const make = (C, M, W, X) => {
     return e;
   };
   // 그 위에 딴것이 얹혀 있나. 얹혔으면 거기 누워도 그것 위에 눕는 것이다
-  const topped = (T, t) => T.find((q) => q !== t && !q.s.in && q.s.hand === undefined && q.from === 0 && !flows(q.s) && q.p[1] > t.p[1] + C.form({ like: t.s.like }).top * 0.5 && gap(q.p, t.p) < wide(t.s) && boxes(q.s).some((x) => boxes(t.s).some((y) => overlap({ ...x, c: [x.c[0], y.c[1], x.c[2]] }, y) > 0)));
+  const topped = (T, t) => T.find((q) => q !== t && q.p[1] > t.p[1] + size(t.s).top * 0.5 && !q.s.in && q.s.hand === undefined && q.from === 0 && gap(q.p, t.p) < wide(t.s) && !flows(q.s) && boxes(q.s).some((x) => boxes(t.s).some((y) => overlap({ ...x, c: [x.c[0], y.c[1], x.c[2]] }, y) > 0)));
   // 앉거나 누울 만한 데들 { p, pose, bed 깔 것, wrap 덮을 것, extra 먼저 만들 것, make, min 거기까지의 손과 걸음 }
   const spots = (m, T, from, night) => {
     const L = [],
-      wraps = T.filter((t) => !t.s.in && t.from === 0 && A.grips(t.kin) && Object.values(laidOn(m, t.kin, 'over') ?? {}).some((v) => v < 0)).sort((a, b) => walk(from, a.p) - walk(from, b.p)),
+      I = sorted(m, T),
+      wraps = I.wrap.filter((t) => t.from === 0 && A.grips(t.kin) && Object.values(laidOn(m, t.kin, 'over') ?? {}).some((v) => v < 0)).sort((a, b) => walk(from, a.p) - walk(from, b.p)),
       put = (p, x, min) => {
         for (const pose of ['sit', 'lie']) {
           if (x.bed && pose !== 'lie') continue;
@@ -183,8 +229,8 @@ export const make = (C, M, W, X) => {
         }
       };
     put(from, {}, 0);
-    for (const t of T) {
-      if (t.s.in || t.hid || t.s.hand !== undefined) continue;
+    for (const t of new Set([...I.heat, ...I.bed])) {
+      if (t.s.in || t.hid) continue;
       if (t.from > 0) {
         /* 곧 될 것 곁에서 기다린다 */ if (t.grown && t.from < 60) for (const g of A.gaps(t.kin)) put(aside(t.p, from, g), { extra: t, wait: t.from }, walk(from, t.p));
         continue;
@@ -198,7 +244,7 @@ export const make = (C, M, W, X) => {
       if (!w) continue;
       const x = { extra: { kin: j, p: w.b.p }, make: w, wait: w.wait };
       for (const g of A.gaps(j)) put(aside(w.b.p, from, g), x, w.min);
-      /* 잠자리에 누워서도 그 곁이면 */ for (const t of T) if (laidOn(m, t.kin, 'under') && !t.s.in && t.s.hand === undefined && t.from === 0 && !t.hid && !topped(T, t) && beside(m, j, gap(t.p, w.b.p))) put(t.p, { ...x, bed: t }, w.min + walk(w.b.p, t.p));
+      /* 잠자리에 누워서도 그 곁이면 */ for (const t of I.bed) if (t.from === 0 && !t.hid && !topped(T, t) && beside(m, j, gap(t.p, w.b.p))) put(t.p, { ...x, bed: t }, w.min + walk(w.b.p, t.p));
     }
     if (m.sky?.rain || night) for (const p of X.T.roofs(m, 3)) put(p, {}, walk(from, p));
     return L;
@@ -216,7 +262,7 @@ export const make = (C, M, W, X) => {
         if (!(e?.[g] < 0)) return;
         L.push({ t, make: w, min: (w ? w.min : walk(from, t.p)) + HAND + (e.sec ?? 0) / 60, a: -e[g], sec: (e.sec ?? 0) / 60, bad: harm(m, e), all: -e[g] * (w ? w.a.n : t.n), from: w ? w.wait : t.from, to: w ? Math.min(w.a.to, w.b.to) : t.to });
       };
-    for (const t of T) if (t.s.hand !== undefined || (!X.sour(m, flows(t.s) ? 'gulp' : 'grip', t.p, t.s.like) && !shut(m, t.p))) put(t, t.kin, null);
+    for (const t of sorted(m, T).food) if (t.s.hand !== undefined || (!X.sour(m, flows(t.s) ? 'gulp' : 'grip', t.p, t.s.like) && !shut(m, t.p))) put(t, t.kin, null);
     for (const o of self(m)) if (o.e[g] < 0) L.push({ self: o.do, min: HAND, a: -o.e[g], sec: 0, bad: harm(m, o.e), all: Infinity, from: 0, to: Infinity });
     for (const j of A.all()) if (eats(m, j)?.[g] < 0) ((w) => w && put(null, j, w))(makes(m, T, j, from));
     return L;
@@ -300,11 +346,16 @@ export const make = (C, M, W, X) => {
       b = base(m),
       L = [],
       hand = (i) => m.self.hands.findIndex((q) => kin(q) === i),
-      /* 사는 데 쓰이는 것들 */ use = new Set([...felt(m).flatMap((g) => ways(m, T, g, b).flatMap((o) => [o.t, o.make?.a, o.make?.b])), ...T.filter((t) => A.gaps(t.kin).length || laidOn(m, t.kin, 'under') || laidOn(m, t.kin, 'over'))].filter((o) => o?.s && !o.s.in && !o.grown)),
+      /* 사는 데 쓰이는 것들 */ use = new Set([...felt(m).flatMap((g) => ways(m, T, g, b).flatMap((o) => [o.t, o.make?.a, o.make?.b])), ...sorted(m, T).heat, ...sorted(m, T).bed, ...sorted(m, T).wrap].filter((o) => o?.s && !o.s.in && !o.grown)),
       cost = (a, i, to) => {
         const h = hand(i);
         return h >= 0 ? { h, min: walk(p, to) + HAND } : { h, min: walk(p, a.p) + walk(a.p, to) + (m.self.hands.length ? 3 : 2) * HAND };
       };
+    const handy = new Map();
+    for (const f of use) {
+      const o = handy.get(f.kin);
+      if (gap(f.p, b) >= 1.5 * LAY && f.s.hand === undefined && (!o || walk(p, f.p) + walk(f.p, b) < walk(p, o.p) + walk(o.p, b))) handy.set(f.kin, f);
+    }
     for (const f of use) {
       /* 없어질 것 위에 무엇을 대면 오래가더라 */ if (f.to < ALL && !f.hid)
         for (const r of A.lines(f.kin)) {
@@ -314,7 +365,7 @@ export const make = (C, M, W, X) => {
           const { h, min } = cost(a, r.b, f.p);
           L.push({ key: { on: spot(f.p) }, at: f.p, min, by: f.to, after: (t) => (t + min > f.to ? null : moved(m, a.s, { p: f.p, on: f.s }, t + min)), plan: () => bring(m, h, a, f, 1) });
         }
-      /* 먼 것을 사는 데 가까이. 손에 안 잡히는 것은 담기더라는 것에 담아서 */ if (gap(f.p, b) < 1.5 * LAY || !eats(m, f.kin)) continue;
+      /* 먼 것을 사는 데 가까이. 손에 안 잡히는 것은 담기더라는 것에 담아서. 같은 것이 여럿이면 들르기 가장 쉬운 것 하나만 */ if (gap(f.p, b) < 1.5 * LAY || !eats(m, f.kin) || (f.s.hand === undefined && handy.get(f.kin) !== f)) continue;
       if (!f.s.shore && !flows(f.s)) {
         if (!A.grips(f.kin)) continue;
         const { h, min } = cost(f, f.kin, b);
@@ -335,8 +386,8 @@ export const make = (C, M, W, X) => {
         /* 그 그릇에 든 것은 비우고 새로 담는다. 다른 데 담긴 것은 그동안 마신 만큼 준다 */ rest = (t) => things(m).filter((q) => !(h >= 0 ? q.hand === h : q === V.s || (q.in && gap(q.p, V.p) < 0.05))).map((q) => (q.in && q.kin === f.kin ? { ...q, n: Math.max(0, q.n - R * t) } : q));
       L.push({ key: { near: f.s.like }, at: f.p, min, after: (t) => [...rest(t), { like: v.like, p: home(b), n: 1, kin: h >= 0 ? kin(v) : V.kin, since: m.t + (t + min) * 60, t: m.t, was: m.t }, { like: f.s.like, in: 1, kin: f.kin, p: home(b), n: room, since: m.t + (t + min) * 60, t: m.t, was: m.t }], plan: () => draw(m, h, V, f) });
     }
-    /* 깔고 누울 것 위에 얹힌 것을 옆으로 치운다 */ for (const t of T) {
-      if (t.grown || t.s.in || !laidOn(m, t.kin, 'under')) continue;
+    /* 깔고 누울 것 위에 얹힌 것을 옆으로 치운다 */ for (const t of sorted(m, T).bed) {
+      if (t.grown) continue;
       const q = topped(T, t);
       if (!q || q.grown || !A.grips(q.kin) || X.sour(m, 'grip', q.p, q.s.like)) continue;
       L.push({ key: { off: spot(q.p) }, at: q.p, min: walk(p, q.p) + 3 * HAND, after: (n) => moved(m, q.s, { p: home(t.p) }, n + walk(p, q.p) + 2 * HAND), plan: () => take(m, q.s, q.s.n) });
