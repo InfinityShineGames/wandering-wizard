@@ -17,6 +17,6 @@ export const kinds = {
     진흙: { mat: '흙', flows: 1, vol: 1 / 1600, use: ['흙'] },
     발: { mat: '나무', parts: [{ block: [0, 0.4, 0], h: [0.9, 1, 0.01] }], fill: 0.3 },
   },
-  mats = { 꼰풀: { dens: 500, hard: 8e6, soft: 1 }, 돌: { dens: 2500, hard: 1e9, hold: 6e6 } },
+  mats = { 꼰풀: { dens: 500, hard: 8e6, soft: 1 }, 돌: { dens: 2500, hard: 1e9, hold: 6e6, stiff: 5.2e10 } },
   truth = { 끈: { tie: 170 }, 노끈: { tie: 6 }, 띠: { tie: 120 } },
   more = { kinds, mats, truth };
