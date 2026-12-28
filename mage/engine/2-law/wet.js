@@ -67,7 +67,7 @@ export const make = (read, submit, truth, known) => {
       f = things.form(o.k),
       { A, wind, glow } = bare(o, t),
       /* 잘리거나 죽은 데로 샌다 */ leak = pool || film > 1e-9 ? 1 : 1 - (1 - (K.leak ?? 1)) * (o.shape && !bodies.of(o.k) ? 0 : 1 - (o.s.dead ?? 0)),
-      E = leak * dries({ air: sky.air(t), has: has(), wind, glow, free: pool || film > 1e-9 ? 1 : free(m, things.damp(o.k)), hot: flesh ? SKIN : o.s.heat }),
+      E = leak * dries({ air: sky.air(t), has: has(), wind, glow, free: pool || film > 1e-9 ? 1 : free(m, things.damp(o.k)), /* 겉에 머금은 물이 데워져서 더 마르는 몫은 heat 가 센다 */ hot: flesh ? SKIN : film > 1e-9 ? undefined : o.s.heat }),
       kg = (E * A * T) / 86400;
     if (pool) return void (kg > 1e-7 && O.push(['things.lose', o.k, Math.min(o.n, kg), o.at, truth.why.air]));
     /* 속에서 겉까지 나오는 데 드는 만큼 늦다 */ const h = f.half,
