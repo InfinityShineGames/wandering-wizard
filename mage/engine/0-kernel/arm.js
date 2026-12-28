@@ -5,6 +5,8 @@ const SHOULDER = { stand: 0.8, sit: 0.45, kneel: 0.6, crawl: 0.3, lie: 0.12 },
   EYE = { stand: 0.93, sit: 0.46, kneel: 0.62, crawl: 0.27, lie: 0.14 };
 export const shoulderOf = (p, pose, tall) => [p[0], p[1] + (SHOULDER[pose] ?? 0.8) * tall, p[2]];
 export const eyeOf = (p, pose, tall) => [p[0], p[1] + (EYE[pose] ?? 0.93) * tall, p[2]];
+// 허리를 굽히면 눈이 앞으로, 아래로 가는 만큼(m). 엉덩이에서 눈까지(키의 0.4배)를 45도 굽힌다. 엎드리거나 누운 몸은 굽힐 데가 없다
+export const bowOf = (pose, tall) => (pose === 'crawl' || pose === 'lie' ? null : [0.28 * tall, 0.12 * tall]);
 // 어깨에서 손끝까지(m). 팔은 키의 0.44배이고, 몸을 굽힌 만큼 더 닿는다
 export const armOf = (tall) => 0.6 * tall;
 // 물에 뜬 이가 숨을 참고 거꾸로 서서 손을 뻗는 깊이(m). 발이 물낯에 있을 때의 키와 머리 위로 뻗은 팔: 키의 1.25배. 누운 몸의 두께 0.28m 위까지 닿으면 잡는다

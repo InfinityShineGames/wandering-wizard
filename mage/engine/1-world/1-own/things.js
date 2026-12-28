@@ -2,8 +2,9 @@
 // 돌려주는 것은 얼려 있고, 바꿀 때마다 새것으로 갈아 끼운다
 import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, swing, NOTURN } from '../../0-kernel/shape.js';
 import { carried, handOf } from '../../0-kernel/carried.js';
-import { meal, mix, TEETH } from '../../0-kernel/stuff.js';
+import { meal, mix, TEETH, warmsUp } from '../../0-kernel/stuff.js';
 import { fineness, holds, stands } from '../../0-kernel/mash.js';
+import { stir } from '../../0-kernel/stir.js';
 import { hollow, TIGHT } from '../../0-kernel/hollow.js';
 const CELL = 2,
   OUT = 2.5 /* 그릇의 가장 긴 쪽의 이 배까지 꽂아 둘 수 있다 */,
@@ -50,8 +51,8 @@ const along = (w, t) => {
 };
 // 적은 차례와 상관없이 같은 것은 같은 글로
 const canon = (v) => (v && typeof v === 'object' ? (Array.isArray(v) ? '[' + v.map(canon).join() + ']' : '{' + Object.keys(v).sort().map((k) => k + ':' + canon(v[k])).join() + '}') : v === undefined ? '' : JSON.stringify(v));
-// bonds 이어짐의 읽기 { of, rev }. 이어 붙인 것은 함께 한 모양이다
-export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) => {
+// bonds 이어짐의 읽기 { of, rev }. 이어 붙인 것은 함께 한 모양이다. air 지금 둘레의 기온: 온도가 안 적힌 것의 온도다
+export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, air = () => 17) => {
   const M = new Map(),
     KEPT = new Map(),
     GRID = new Map(),
@@ -247,25 +248,15 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
       f = formOf(o);
     return lean(o, f) + wetKg(o, f);
   };
-  /* 온도가 안 적힌 것은 둘레만큼이다. 섞일 때는 그 땅의 하루 가운데 기온으로 친다 */ const MILD = truth.sky?.air ? (truth.sky.air.day + truth.sky.air.night) / 2 : 17;
-  // 무게로 평균한 상태. 받은 일은 갈래마다 따로다
-  const blend = (a, na, b, nb) => {
-    const s = {},
-      n = na + nb,
-      /* 탄 만큼 가벼워진 것은 그만큼 덜 친다. 그래야 품은 물과 머금은 물이 앞뒤로 맞는다 */ wa = na * (1 - (a.burnt ?? 0)),
-      wb = nb * (1 - (b.burnt ?? 0));
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-      if (k === 'work') {
-        const w = {};
-        for (const j of new Set([...Object.keys(a.work ?? {}), ...Object.keys(b.work ?? {})])) w[j] = (a.work?.[j] ?? 0) + (b.work?.[j] ?? 0);
-        s.work = w;
-      } else if (k === 'heat' || k === 'core') s[k] = ((a[k] ?? MILD) * na + (b[k] ?? MILD) * nb) / n;
-      else if (k === 'born') s.born = na >= nb ? a.born : b.born;
-      else if (k === 'burnt') s.burnt = ((a.burnt ?? 0) * na + (b.burnt ?? 0) * nb) / n;
-      else s[k] = ((a[k] ?? 0) * wa + (b[k] ?? 0) * wb) / (wa + wb || 1);
-    }
-    return s;
+  /* 1도 데우는 열(J). 든 물과 마른 속을 따로 센다 */ const warmth = (o) => {
+    const f = formOf(o),
+      m = mixOf(o),
+      u = o.n * f.kg * (1 - (o.s.burnt ?? 0));
+    return m.warms ? (u * m.sap * (1 - (o.s.sere ?? 0)) + wetKg(o, f)) * m.warms.water + u * warmsUp(m, o.s.rot) : lean(o, f) * (truth.mats[known.kinds[o.kind].mat].c ?? 1000) + wetKg(o, f) * 4190;
   };
+  /* 섞는 셈이 읽는 꼴 */ const portion = (o) => ({ kg: o.n * formOf(o).kg, of: made(o), s: o.s, sip: sipOf(o), C: warmth(o), grain: grainOf(o.kind), bond: truth.mats[known.kinds[o.kind].mat].bond });
+  // 섞는다. 성분도 물도 열도 kg과 J로 더한다(0-kernel/stir). L 물건들(번호 없이 { kind, n, s, of }여도 된다). wring 이면 묻은 물까지 다 속의 물로 친다
+  const mixed = (L, wring) => stir(L.map((o) => portion(o.s ? o : { ...o, s: {} })), truth.stuff, air(), wring);
   const part = (s, m) => (s.work ? { ...s, work: Object.fromEntries(Object.entries(s.work).map(([j, v]) => [j, v * m])) } : s);
   // 그것이 세계에서 없어진다. 딸린 것은 제출이 먼저 내려놓는다
   const gone = (o) => {
@@ -275,12 +266,6 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
   // 같은 데 있는 같은 것과 합친다. 흐르는 것은 같은 속에 있으면 섞인다. 온전한 것은 모습과 자국까지 같아야 한 무더기다
   // 무엇이 얹히거나 담기거나 이어져 있으면 합치지 않는다: 그것들이 이 번호를 가리키고 있다
   const alike = (a, b) => a === b || canon(a) === canon(b);
-  // 속이 다른 둘을 무게대로 섞는다
-  const pour = (a, na, b, nb) => {
-    const A = made(a),
-      B = made(b);
-    return alike(A, B) ? null : Object.fromEntries([...new Set([...Object.keys(A), ...Object.keys(B)])].sort().map((x) => [x, ((A[x] ?? 0) * na + (B[x] ?? 0) * nb) / (na + nb)]));
-  };
   const join = (th, tied) => {
     const h = th.at.in ?? th.at.gut ?? th.at.twig ?? (th.at.hand?.length === 1 ? th.at.hand[0] : undefined);
     if (h === undefined || tied?.(th.k) || KEPT.has(th.k)) return put(th), th.k;
@@ -289,10 +274,10 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
       const o = M.get(k);
       if (o.kind !== th.kind || !same({ ...o.at, i: 0 }, { ...th.at, i: 0 }) || !alike(o.shape, th.shape) || !alike(o.marks, th.marks) || (!f.flows && (!alike(o.s, th.s) || !alike(o.of, th.of))) || KEPT.has(k) || tied?.(k)) continue;
       const big = o.n >= th.n ? o : th,
-        n = o.n + th.n,
-        of = o.of || th.of ? pour(o, o.n, th, th.n) : null;
+        /* 속도 상태도 같으면 더할 것은 양뿐이다. 받은 일은 저마다의 것이다 */ one = alike(made(o), made(th)),
+        q = one && alike(o.s, th.s) && !o.s.work ? null : mixed([o, th]);
       drop(o);
-      put({ ...big, ...(of ? { of } : {}), n, at: o.at, s: blend(o.s, o.n, th.s, th.n) });
+      put({ ...big, ...(q && !one ? { of: q.of } : {}), n: q ? q.kg / f.kg : o.n + th.n, at: o.at, s: q ? q.s : o.s });
       return big.k;
     }
     put(th);
@@ -400,6 +385,9 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
         dry = o.n * f.kg * (1 - (o.s.burnt ?? 0)) * (1 - m.sap);
       return m.drinks > 0 ? (read.own(k) + wetKg(o, f) + more) / (m.drinks * dry) : 0;
     },
+    // 1도 데우는 열(J) · 이것들을 섞으면 { kg, of, s }
+    warmth: (k) => warmth(need(k)),
+    mixed,
     // 엉긴 힘(Pa). 치대지 않았으면 0
     stands: (k, more, knit) => {
       const o = need(k);
@@ -409,11 +397,16 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
     firm: (k) => {
       const o = need(k),
         K = known.kinds[o.kind];
-      return K.flows && o.shape ? Math.max(300, 3 * read.stands(k)) : truth.mats[K.mat].hard;
+      /* 붙은 몫은 반죽처럼, 안 붙은 몫은 알갱이처럼 눌린다 */ const glued = K.flows ? (o.shape ? 1 : (o.s.knit ?? 0)) : 0;
+      return glued ? 1 / (glued / Math.max(300, 3 * read.stands(k)) + (1 - glued) / truth.mats[K.mat].hard) : truth.mats[K.mat].hard;
     },
     own: (k) => {
       const o = need(k);
       return o.n * formOf(o).kg * (1 - (o.s.burnt ?? 0)) * mixOf(o).sap * (1 - (o.s.sere ?? 0));
+    },
+    /* 속에서 빠져나가 비어 있는 자리(kg) */ lost: (k) => {
+      const o = need(k);
+      return o.n * formOf(o).kg * (1 - (o.s.burnt ?? 0)) * mixOf(o).sap * (o.s.sere ?? 0);
     },
     damp: (k) => {
       const o = need(k),
@@ -511,6 +504,8 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
     form: (k) => formOf(need(k)),
     formOf: (kind) => formOf({ kind }),
     kg,
+    // 아직 세계에 없는 것 { kind, n, s, of, shape } 의 무게
+    weighs: (th) => ((o) => ((f) => lean(o, f) + wetKg(o, f))(formOf(o)))({ n: 1, s: {}, ...th }),
     // 속에 든 것과 지닌 것까지
     load: (k) => {
       /* 작은 것부터 더한다. 번호의 차례로 더하면 끝자리가 번호를 따라 달라지고, 걸음의 빠르기까지 간다 */ return kept(k)
@@ -584,10 +579,11 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
       drop(o);
       put({ ...o, at: low ? { ...at, low } : at });
     },
-    shape: (k, shape, marks) => {
+    // more 모양과 함께 달라지는 것 { n, of, s }. 이겨진 것은 같은 것이고 속과 모양이 달라졌을 뿐이다
+    shape: (k, shape, marks, more) => {
       const o = need(k);
       drop(o);
-      put({ ...o, ...(shape ? { shape } : {}), ...(marks ? { marks: { ...o.marks, ...marks } } : {}) });
+      put({ ...o, ...more, ...(shape ? { shape } : {}), ...(marks ? { marks: { ...o.marks, ...marks } } : {}) });
     },
   };
   return {

@@ -7,6 +7,7 @@ import { make as clockOf } from './clock.js';
 import { make as mindOf } from '../2-mind/mind.js';
 import { make as firstOf } from './first.js';
 import { make as grownOf } from './grown.js';
+import { make as blood } from './blood.js';
 import { DUNG, ROOT } from '../0-kernel/soil.js';
 /* 온 땅은 이만큼(초)까지만 그냥 살린다. 그보다 오래는 한 시간마다 저장하고 탈이 나면 서는 tools/village.mjs 로만 돌린다(사용자 지시 2026-12-27) */ const LONG = 26 * 3600;
 export const build = (land, { seed = 1, strict = false, people, minds: brains, saved, salt = 0, slots = 0 } = {}) => {
@@ -49,7 +50,9 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
       T.do.move(k, T.read.of(k).n, null, T.read.seat(b, w.p, w.q, start), 0);
     }
     /* 처음부터 살아 있던 불씨 */ for (const e of truth.embers ?? []) if (e.of !== undefined) own.fire.do.light({ k: no[e.of], t: start, ember: 1, W: 0 });
-    const L = people ?? truth.people ?? [];
+    const Q = people ?? truth.people ?? [],
+      B = blood(Q, known.faces),
+      /* 타고난 것은 몸에 있고, 그 몸에서 드러난 것이 태어날 때 마음에 한 번 건네진다 */ L = Q.map((q, i) => ({ ...q, ...B[i] }));
     L.forEach((q, i) => {
       const k = number(salt, '몸', q.key),
         bed = q.at.bed === undefined ? null : no[q.at.bed],
@@ -66,6 +69,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
         g: { hunger: q.body.hunger, thirst: q.body.thirst, tired: q.body.tired, sleepy: q.body.sleepy, cold: q.body.cold ?? 0, full: q.body.gut ?? 0, dirt: q.body.dirt ?? 0, sore: q.body.sore ?? 0 },
         sick: q.body.sick ?? 0,
         skill: q.skill ?? {},
+        genes: q.genes,
         asleep: q.at.asleep ? start - (q.at.slept ?? 0) || 1 : 0,
         wokeAt: q.at.asleep ? 0 : start,
         sawAt: start - 240,

@@ -135,7 +135,7 @@ test('배가 부른 것은 찬 만큼 바로, 기운은 내려가며 온다. 흙
   const [none, soil, water, yam] = [run('흙', 0), run('흙', 1.5), run('개울물', 0.8), run('마', 2, { set: 1, dead: 1 })],
     say = JSON.stringify({ none, soil, water, yam });
   /* 삼킨 바로 뒤: 참값은 그대로인데 느낌은 무엇으로 찼든 줄었다 */ for (const x of [soil, water, yam]) ok.ok(x.lack === none.lack && x.now < 0.75 * none.now, say);
-  /* 세 시간 뒤: 흙과 물은 도로 고프고, 기운은 하나도 안 왔다 */ for (const x of [soil, water]) ok.ok(x.later > 0.9 * none.later && Math.abs(x.real - none.real) < 0.5, say);
+  /* 세 시간 뒤: 흙과 물은 도로 고프고, 기운은 하나도 안 왔다. 찬 것을 삼켰으면 데우느라 떤 만큼은 더 태웠다(물 0.8kg을 22도 데우면 18kcal, 0.7점) */ for (const x of [soil, water]) ok.ok(x.later > 0.9 * none.later && x.real > none.real - 0.01 && x.real < none.real + 1, say);
   ok.ok(yam.now < 0.8 * water.now && yam.later < 0.7 * none.later && yam.real < none.real - 10, say);
 });
 // 자료에 없던 것 셋: 도토리(낟알), 칡(뿌리), 모시풀(풀). 재질은 있는 것이고 속만 새로 지었다
@@ -209,7 +209,7 @@ test('겪은 만큼이 조금 바뀌면 결과도 조금 바뀐다: 튀는 데�
   }
 });
 // 물건의 이름마다 적은 칸의 수. 줄이는 것은 되지만 늘릴 수 없다. 줄였으면 이 수도 함께 내린다
-const MOST = { turns: 22, use: 82, see: 73, worth: 113, rots: 0, chars: 0, eat: 0, alive: 33, tear: 30, stiff: 30, dull: 3, mill: 0, tie: 5, air: 18, cracks: 8, hearth: 9, pit: 9, takes: 0 };
+const MOST = { turns: 11, use: 82, see: 73, worth: 113, rots: 0, chars: 0, eat: 0, alive: 33, tear: 30, stiff: 30, dull: 3, mill: 0, tie: 0, air: 18, cracks: 8, hearth: 9, pit: 9, takes: 0 };
 test('이름마다 적은 법칙과 표시의 수가 늘지 않는다', () => {
   const N = Object.fromEntries(Object.keys(MOST).map((n) => [n, 0]));
   for (const l of LAND_NAMES) {

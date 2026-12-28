@@ -112,6 +112,12 @@ export const clear = (G, a, p, L, skip) => {
     }
   return !between(G, a, p, skip, till, 1);
 };
+// 이 상자들이 눈에서 그 점까지를 막나. 그릇의 벽은 크든 작든 제 속을 가린다
+export const walled = (L, a, p) =>
+  L.some((b) => {
+    const t = hit(b.f, a[0], a[1], a[2], p[0] - a[0], p[1] - a[1], p[2] - a[2]);
+    return t > 1e-6 && t < 0.999;
+  });
 // 앞에 있는 몸들이 그 점을 가리나. L [{ p, pose }]. 보는 법칙과 마음이 함께 쓴다
 export const hides = (L, eye, p) => {
   const x = p[0] - eye[0],
