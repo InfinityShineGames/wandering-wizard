@@ -1,0 +1,118 @@
+// @kind 까닭을 뒤집은 짝: 섞으면 성분도 물도 열도 탄 것도 썩은 것도 kg과 J로 더해진다. 붓든 이기든, 얼마를 섞든, 빻은 만큼이 다르든 같다. 이긴 것은 붙은 힘이 버티는 높이로 선다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { yard, live } from './yard.js';
+import { manure } from '../0-kernel/stuff.js';
+const near = (a, b, e, say = '') => ok.ok(Math.abs(a - b) <= e, `${say} ${a} ${b}`);
+const AIR = { day: 20, night: 20, rain: 0 },
+  made = (first, land = 'hill', o = {}) => live(yard(land, { air: AIR, ...o, first }), { plans: {} });
+// 세계에 든 것을 모두 더한다 { kg, 물 L, 열 J, 먹을 힘 kcal, 썩은 데서 난 독, 질소, 그 가운데 풀려난 것 }. 그릇은 뺀다
+const all = (w) => {
+  const T = w.T,
+    Z = { kg: 0, L: 0, J: 0, kcal: 0, foul: 0, N: 0, freed: 0 };
+  for (const o of T.all()) {
+    if (o.kind === '대야') continue;
+    const m = T.mix(o),
+      u = o.n * T.form(o.k).kg * (1 - (o.s.burnt ?? 0)),
+      b = u * (1 - (o.s.rot ?? 0));
+    Z.kg += T.kg(o.k);
+    Z.L += T.own(o.k) + (o.s.wet ?? 0) * T.sips(o.k);
+    Z.J += T.warmth(o.k) * ((o.s.heat ?? 20) - 20);
+    for (const [x, q] of m.rows) Z.kcal += b * x * (q.kcal ?? 0) * (1 - (o.s.spent ?? 0));
+    const free = manure(m, { ...o.s, burnt: 0 });
+    Z.freed += u * free;
+    Z.N += u * free + b * m.rich;
+    Z.foul += u * ((o.s.rot ?? 0) * (o.s.rot ?? 0) + (o.s.foul ?? 0));
+  }
+  return Z;
+};
+const same = (a, b, say) => {
+  for (const [k, e] of Object.entries({ kg: 1e-9, L: 1e-9, J: 1e-3, kcal: 1e-6, foul: 1e-9, N: 1e-9, freed: 1e-9 })) near(b[k], a[k], e, say + ' ' + k);
+};
+const OF = { 물: 0.45, 전분: 0.4, 단백질: 0.1, 섬유: 0.05 },
+  HEAPS = [
+    {},
+    { fine: 126700 },
+    { fine: 60000, wet: 0.3 },
+    { wet: 1, heat: 80 },
+    { fine: 126700, sere: 0.8, heat: 60 },
+    { rot: 0.6, heat: 5 },
+    { burnt: 0.4, rot: 0.2, wet: 0.7 },
+    { rot: 1, sere: 0.5 },
+    { spent: 0.5, set: 1 },
+  ];
+test('부으면 저마다 지닌 것이 그대로 더해진다', () => {
+  let n = 0;
+  for (const a of HEAPS)
+    for (const b of HEAPS)
+      for (const [x, y, of] of [[1, 0.5, 0], [0.01, 5, OF], [6, 1, OF]]) {
+        const w = made([{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '메밀', n: x, at: { in: 0 }, s: a, ...(of ? { of } : {}) }, { kind: '메밀', n: y, at: { p: [3, 0, 0] }, s: b }]),
+          was = all(w),
+          [o] = w.all('메밀').filter((q) => q.at.p),
+          to = w.all('메밀').find((q) => q.at.in !== undefined).at;
+        w.bench.sub.submit([['things.move', o.k, o.n, o.at, to]], 0);
+        ok.equal(w.all('메밀').length, 1);
+        same(was, all(w), JSON.stringify([a, b, x, y]));
+        ok.ok(!(w.all('메밀')[0].s.wet > 1));
+        n++;
+      }
+  ok.ok(n > 200, String(n));
+});
+test('붓는 차례를 바꿔도 같다', () => {
+  const run = (L) => {
+    const w = made([{ kind: '대야', at: { p: [0, 0, 0] } }, ...L.map(([n, s], i) => ({ kind: '메밀', n, at: { p: [3 + i, 0, 0] }, s }))]),
+      pot = w.all('대야')[0].k;
+    for (const [n] of L) for (const o of w.all('메밀')) if (o.at.p && Math.abs(o.n - n) < 1e-9) w.bench.sub.submit([['things.move', o.k, o.n, o.at, { in: pot }]], 0);
+    return w.all('메밀')[0];
+  };
+  const L = [[1, { wet: 0.5, heat: 50 }], [2, { fine: 90000, rot: 0.3 }]],
+    a = run(L),
+    b = run(L.slice().reverse());
+  ok.deepEqual([a.n, a.s], [b.n, b.s]);
+});
+test('치대어 물을 먹인 것은 가루와 물을 더한 것이다. 물이 뜨거우면 덩이도 그만큼 뜨겁고, 가루가 많으면 먹을 힘도 많다', () => {
+  const run = (n, water, heat, s = { fine: 126700 }) => {
+    const w = made([{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '메밀', n, at: { in: 0 }, s }, { kind: '샘물', n: water, at: { in: 0 }, s: { heat } }]),
+      was = all(w);
+    w.bench.sub.submit([['things.turn', w.all('메밀')[0].k, { work: { knead: 3e4 * n } }]], 0);
+    w.run(1);
+    const o = w.all('메밀')[0];
+    ok.ok(o.shape, '덩이로 섰다');
+    same(was, all(w), JSON.stringify([n, water, heat]));
+    return [w.T.mix(o).rows.reduce((v, [x, q]) => v + x * (q.kcal ?? 0), 0) * w.T.kg(o.k), o.s.heat];
+  };
+  const [cold, hot] = [run(1.2, 0.5, 20), run(1.2, 0.5, 95)];
+  ok.ok(hot[1] > cold[1] + 25, `${cold} ${hot}`);
+  ok.ok(run(3.95, 1.05, 20)[0] > 1.25 * run(3.1, 1.9, 20)[0]);
+  for (const s of [{ fine: 126700, rot: 0.5 }, { fine: 126700, burnt: 0.3 }, { fine: 126700, sere: 0.9 }, { fine: 126700, wet: 0.4 }]) run(1.2, 0.5, 60, s);
+});
+test('이긴 것은 양이 많다고 도로 흩어지지 않는다. 제 무게를 못 이긴 만큼 낮게 퍼진다', () => {
+  const run = (kg, J = 2e4) => {
+    const w = made([{ kind: '흙', n: kg, at: { p: [0, 0, 0] }, s: { wet: 0.6 } }], 'sky');
+    w.bench.sub.submit([['things.turn', w.all('흙')[0].k, { work: { knead: J * kg } }]], 0);
+    w.run(1);
+    const o = w.all('흙')[0];
+    return { lump: !!o.shape, high: w.T.form(o.k).hi[1], wide: w.T.form(o.k).wide, hard: w.T.firm(o.k) };
+  };
+  const L = [1, 5, 9, 11, 30, 90].map((kg) => run(kg)),
+    say = JSON.stringify(L);
+  ok.ok(L.every((o) => o.lump), say);
+  for (const o of L) near(o.hard, L[0].hard, 1, say);
+  /* 작은 것은 제 키로 서고, 큰 것은 높이가 멎고 옆으로 퍼진다 */ ok.ok(L[1].high > 1.5 * L[0].high && L[5].high < 1.05 * L[3].high && L[5].wide > 2 * L[3].wide, say);
+  /* 거의 안 치댄 것은 흩어진 그대로이고, 알갱이만큼 단단하다가 붙은 만큼 물러진다 */ const few = [0, 100, 300, 1000].map((J) => run(2, J));
+  ok.ok(!few[1].lump && few.every((o, i) => !i || o.hard < few[i - 1].hard), JSON.stringify(few));
+});
+test('다 썩으면 얼마가 남나는 성분에서 나오고, 얼마나 빨리 썩나는 따로다. 나무도 끝에는 삭는다', () => {
+  const run = (kind, k = 1) => {
+    const L = yard('hill', { air: AIR, first: [{ kind, at: { p: [0, 0, 0] }, s: { rot: 1 } }, { kind, at: { p: [3, 0, 0] } }] });
+    L.truth = { ...L.truth, stuff: Object.fromEntries(Object.entries(L.truth.stuff).map(([n, q]) => [n, q.feeds ? { ...q, feeds: q.feeds * k } : q])) };
+    const w = live(L, { plans: {} }),
+      [a, b] = w.all(kind),
+      dry = (o) => w.T.kg(o.k) - w.T.own(o.k);
+    return dry(a) / dry(b);
+  };
+  for (const kind of ['장작', '짚', '빵', '메밀'].filter((k) => yard('hill').known.kinds[k])) {
+    const v = [0.1, 1, 10].map((k) => run(kind, k));
+    ok.ok(v[0] > 0.25 && v[0] < 0.4 && v.every((x) => Math.abs(x - v[0]) < 1e-9), kind + ' ' + v);
+  }
+});
