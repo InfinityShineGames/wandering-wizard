@@ -108,6 +108,13 @@ export const merge = (B, K, O, { key = 'id', name = (o) => o.what, next } = {}) 
         const v = b && eq(z[f], b[f]) && !eq(a[f], b[f]) ? a[f] : z[f] ?? (b && b[f] !== undefined ? undefined : a[f]);
         if (v !== undefined) r[f] = v;
       }
+      /* 상태와 그 근거(다시 돌린 것 · 고친 커밋)는 한 덩이다. 이쪽의 상태에 저쪽의 근거가 붙으면 거짓이 된다. 둘 다 고쳤으면 정말 돌려 본 쪽, 그다음은 나중 쪽 */ const JUDGED = ['state', 'ran', 'fix'],
+        /* 못 돌렸다는 것은 판정이 아니다. 저쪽이 무엇이든 정했으면 그것을 둔다 */ told = [k, o].filter((x) => !b || JUDGED.some((f) => !eq(x[f], b[f]))),
+        firm = told.filter((x) => x.ran?.say !== '못 돌림' || x.state !== b?.state),
+        moved = firm.length ? firm : told,
+        real = moved.filter((x) => x.ran && x.ran.say !== '못 돌림' && !eq(x.ran, b?.ran)),
+        J = (real.length ? real : moved).sort((x, y) => (touched(x) < touched(y) ? 1 : -1))[0];
+      if (J) for (const f of JUDGED) J[f] === undefined ? delete r[f] : (r[f] = J[f]);
       return whole(r);
     }),
     moved = [];
@@ -192,6 +199,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     /* 못 돌린 것은 고쳤는지도 모른다. 상태를 그대로 둔다 */ Object.assign(o, { state: A[1] === '풀림' ? '확인됨' : A[1] === '그대로' ? '열림' : o.state, ran: { at: commit('HEAD'), when: stamp(), by, say: A[1] === '못돌림' ? '못 돌림' : A[1], val: A[2] } });
     save();
     console.log(line(o), '→', o.state);
+    if (o.state === '열림' && o.kind === '막는 것' && !o.owner) console.log(`맡은 이가 없다. 다음 검토가 안 뜬다. issues.mjs give ${o.id} <이름>`);
   } else if (cmd === 'scene') {
     const o = find(A[0]);
     if (!(A[1]?.length > 4)) stop('scene <번호> "<명령>"');

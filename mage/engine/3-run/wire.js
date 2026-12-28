@@ -15,6 +15,7 @@ import { make as solid } from '../1-world/2-from/solid.js';
 import { make as restsOf } from '../1-world/2-from/rests.js';
 import { make as coversOf } from '../1-world/2-from/covers.js';
 import { make as betweenOf } from '../1-world/2-from/between.js';
+import { make as scentsOf } from '../1-world/2-from/scents.js';
 import { make as underOf } from '../1-world/2-from/under.js';
 import { make as reach } from '../1-world/2-from/reach.js';
 import { between } from '../0-kernel/sight.js';
@@ -152,6 +153,7 @@ export const wire = (land, { seed, strict }) => {
       first,
       see,
       /* 두 점 사이에 무엇이 있나 */ between: amid,
+      scents: scentsOf({ things: T, kinds: known.kinds, truth, time: own.time.read, breeze, between: amid, mouth: see.mouth }),
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
       muffles,
@@ -168,6 +170,7 @@ export const wire = (land, { seed, strict }) => {
       seat: hold.seat,
       root: hold.root,
       now: hold.now,
+      rides: hold.rides,
       soil: hold.earth,
       nicks,
       lift: hold.lift,

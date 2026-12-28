@@ -43,7 +43,7 @@ test('앎을 바꾸면 추운 저녁에 하는 일이 바뀐다', () => {
   if (id(night((l) => l.body.forEach((r) => r.gap !== undefined && r.l.push({ what: 'hurt', rate: 80, for: 3600 })))) === was) dull.push('불 곁은 다친다');
   if (id(night((l) => (no(l), l.body.find((r) => r.b === like(l, '옷') && r.over).l.push({ what: 'cold', rate: -60, for: 14400 })), cloth)) === id(night(no, cloth))) dull.push('옷을 덮으면 따뜻하다');
   if (id(night((l) => (no(l), gulp(l, cooked(l)).push({ what: 'cold', rate: -60, for: 14400 })))) === bare) dull.push('먹으면 추위가 풀린다');
-  if (id(night((l) => (no(l), l.body.forEach((r) => r.pose === 'sit' && (r.l.find((x) => x.what === 'cold').rate = -60))))) === bare) dull.push('앉으면 추위가 풀린다');
+  if (id(night((l) => (no(l), l.body.forEach((r) => r.pose === 'sit' && !r.heal && (r.l.find((x) => x.what === 'cold').rate = -60))))) === bare) dull.push('앉으면 추위가 풀린다');
   ok.deepEqual(dull, []);
 });
 // 검토 43
@@ -74,7 +74,7 @@ test('몸이 느끼는 것은 모두 처음 기억에도 있다', () => {
 // 세계의 참: 서 있으면 배긴 것이 분마다 1씩 풀리고 앉으면 0.3씩 는다. 먹는 것은 아무 상관이 없다
 // K { know, seen } 는 앎과, 저마다 얼마나 겪어 봤나
 const turn = (K, L, was, now, h = 1 / 12) => {
-  const { know, seen } = credit(L.map(([key, x]) => ({ key, x, b: K.know[key], ...K.seen[key] })), { sore: was }, { sore: now }, { h, idle: { sore: 15 }, doubt: 0.6 });
+  const { know, seen } = credit(L.map(([key, x]) => ({ key, x, b: K.know[key], ...K.seen[key] })), { sore: was }, { sore: now }, { h, idle: { sore: [15, 15] }, doubt: 0.6 });
   for (const [k, g, v] of know) K.know[k] = { ...K.know[k], [g]: v };
   Object.assign(K.seen, seen);
   return K;
