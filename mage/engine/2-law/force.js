@@ -195,7 +195,8 @@ export const make = (read, submit, truth, known) => {
       /* 맞은 것이 물러나는 만큼은 둘 다 덜 상한다. 휘두른 것도 저가 준 만큼 받는다 */ M = from.yields(k, act.dir),
       E = M === Infinity ? J : (J * M) / (M + behind(c)),
       P = Math.sqrt(2 * J * behind(c));
-    ops.push(['blows.put', { on: k, p: t.p, dir: act.dir, J, P, E, round: Math.max(0.005, Math.sqrt(c.th * c.wd) / 2), hard: c.hard, foot: press(c), by: who }, ...(c.k ? [{ on: c.k, p: t.p, dir: act.dir.map((v) => -v), J: E, P: 0, E, round: from.round(k), hard: from.hard(k), back: 1 }] : [])]);
+    ops.push(['blows.put', { on: k, p: t.p, dir: act.dir, J, P, E, round: Math.max(0.005, Math.sqrt(c.th * c.wd) / 2), hard: c.hard, foot: press(c), by: who, pair: who }]);
+    if (c.k) ops.push(['blows.put', { on: c.k, p: t.p, dir: act.dir.map((v) => -v), J: E, P: 0, E, round: from.round(k), hard: from.hard(k), back: 1, pair: who }]);
     /* 때리는 것은 곁의 눈에도 보인다 */ if (flesh) ops.push(['news.put', { t: time.now(), kind: 'deed', hit: Math.round(10 * act.size) / 10, by: who, p: things.at(who, time.now()).p, b: { hand: [k], who: [k] }, loud: 0.1 + 0.2 * act.size, far: 15 }]);
     submit(ops, who);
   };
