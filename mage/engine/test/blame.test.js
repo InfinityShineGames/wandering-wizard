@@ -111,7 +111,7 @@ test('여럿 곁에 있었으면 있는 만큼 센다. 내다볼 때 있는 것�
 test('쥔 것에 데면 쥔 것을 탓하고 놓는다. 안 타는 것이면 탓하지 않는다', () => {
   const hold = (lit) => sits({ lit, h: 12, H: 0.2, first: [{ kind: '디딤나무', at: { p: [0.3, 0, 0.7] } }], does: [{ act: { do: 'join', how: 'grip', what: { p: [0.3, 0, 0.7], like: '디딤나무' }, n: 1 } }, { act: { do: 'rest' }, for: 420 }] }),
     [hot, cool] = [hold('디딤나무'), hold()],
-    held = (o) => Object.entries(o.m.know).filter(([k, e]) => /^n \d+ 0$/.test(k) && e.hurt >= 1);
+    held = (o) => Object.entries(o.m.know).filter(([k, e]) => /^n \d+ 0$/.test(k) && (e.hurt ?? 0) + (e.pain ?? 0) >= 1);
   ok.ok(hot.did.some((d) => d.how === 'grip' && !d.no) && cool.did.some((d) => d.how === 'grip' && !d.no), '장면이 틀렸다: 못 쥐었다');
   ok.ok(held(hot).length && !hot.holds, JSON.stringify([hot.holds, hot.m.self.wounds, hot.m.know]));
   ok.ok(!held(cool).length, JSON.stringify(cool.m.know));

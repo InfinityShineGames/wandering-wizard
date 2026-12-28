@@ -339,6 +339,7 @@ export const make = (W, minds, { strict } = {}) => {
             .map((b) => b.hands.on),
         ),
       );
+      /* 그 초에 옮겨진 것이 부르는 법칙이 먼저다. 삼킨 국은 배에서 식기 앞에 뜨거운 채로 목을 지난다 */ react();
       const slept = new Map(B.all().map((b) => [b.k, !!b.asleep]));
       for (const L of slow) L.run(SLOW);
       for (const b of B.all()) if (slept.get(b.k) !== !!b.asleep) wake.add(b.k);
