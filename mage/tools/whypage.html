@@ -171,7 +171,7 @@ const ro = (n) => n + ('036'.includes(String(n).at(-1)) ? '으로' : '로');
   if (c.what === 'rest' || c.what === '쉼') return '';
   if (guess(c)) return '어떨지 몰라서 해 보려고';
   const o = chief(c, p);
-  if (!o) return c.still ? '그대로 있는 것과 거의 같음' : c.what === 'odd' ? '몰라서 해 보려고' : NAME[c.what] ? NAME[c.what] + ' 때문에' : c.what;
+  if (!o) return c.still ? '그대로 있는 것과 거의 같음' : c.what === 'odd' ? '몰라서 해 보려고' : NAME[c.what] ? NAME[c.what] + ' 때문에' : `「${c.what}」 때문에`;
   return o.z <= o.a - 1 ? `${NAME[o.g]} ${R0(o.a)}에서 ${ro(R0(o.z))}` : o.s - o.z >= 1 ? `${isare(o.g)} 덜 늘게(${R0(o.s)} 대신 ${R0(o.z)})` : `앞으로 ${j(NAME[o.g], '을/를')} 덜 견디려고`;
 };
 /* 왜 골랐나를 한두 문장으로 */ const because = (c, p) => {
@@ -181,6 +181,7 @@ const ro = (n) => n + ('036'.includes(String(n).at(-1)) ? '으로' : '로');
   if (c.what === '쉼') return '할 만한 것이 다 막혀서 쉰다.';
   const tail = bad ? ` 대신 ${isare(bad.g)} ${R0(bad.s) === R0(bad.z) ? '좀 더 가는' : `${R0(bad.s)} 아닌 ${R0(bad.z)}까지 가는`} 것은 참는다.` : '';
   if (guess(c)) return `어떨지 모르는 것이라 해 본다. 훨씬 나을 수도, 나쁠 수도 있다고 본다.${o && o.z <= o.a - 3 ? ` 닮은 것에 비춰 ${isare(o.g)} ${R0(o.a)}에서 ${R0(o.z)}쯤 될 줄 안다.` : ''} 해 보는 값을 ${worth(c.luck)}로 쳤다.`;
+  if (c.part) return `겪은 앎으로 내다본 것이 아니라, 따로 지은 갈래(「${c.what}」)가 매긴 값으로 골랐다.`;
   if (!c.still) return '';
   if (!o) return `이것을 해도 그대로 있는 것과 거의 같을 줄 안다.${tail}`;
   if (o.z <= o.a - 1) return `${isare(o.g)} ${R0(o.a)}에서 ${R0(o.z)}까지 풀릴 줄 알아서.${tail}`;
@@ -212,7 +213,8 @@ const act = (c, p) => {
   if (e !== undefined) return `${K.length > 2 ? `${j(K[0], '을/를')} ${K[1]}에 대었다가 ` : ''}${k.hand !== undefined ? '든 ' : ''}${j(thing(e), '을/를')} ${c.n ? (flows(e) ? `${c.n}kg ` : `${c.n}개 `) : ''}${flows(e) ? (drink(e) === '마' ? '마신다' : '삼킨다') : '먹는다'}`;
   if (c.what === 'rest') return '쉬며 기다린다';
   if (c.what === '쉼') return '할 수 있는 것이 없어 쉰다';
-  return c.what + ' ' + Object.values(k).join(' ');
+  /* 사는 일이 아닌 딴 갈래에서 온 것은 고른 몸짓으로 적는다 */ const V = { go: '걸어가', stand: '선다', sit: '앉는다', lie: '눕는다', rest: '쉰다', grip: '쥔다', lay: '놓는다', gulp: '삼킨다', drop: '내려놓는다', force: '힘을 쓴다' }, L = c.mine || c.what === p?.what ? (p?.acts ?? []).map((a) => V[a.do === 'pose' ? a.pose : a.do]).filter(Boolean).slice(0, 3) : [];
+  return L.length ? L.join(', ').replace('걸어가, ', '걸어가 ') : `「${c.what}」 때문에 하는 일`;
 };
 const mine = (p) => p.L?.find((c) => c.mine) ?? { what: p.what, key: p.key }, title = (p) => (p.title ??= act(mine(p), p));
 const WHY = { done: '하던 것이 끝나서', life: '느낌이 내다본 것과 달라 놀랐거나 돌아볼 때가 되어', when: '내다본 때가 되어', again: '접어 둔 일이 떠올라서', stuck: '막혀서', soon: '누가 다가와서', lips: '들은 말이 있어서', learn: '갑자기 앓게 되어', talk: '들은 말이 있어서', swim: '물 때문에', care: '돌볼 일이 있어' };
@@ -377,7 +379,7 @@ const V = {
     return `<h2>${esc(title(p))}</h2><p class="sub">${hms(p.t)}에 골라 ${span(r.t1 - p.t)} 동안 했다${p.many > 5 ? ` <span class="tag warn">한 시간에 ${p.many}번째</span>` : ''}</p>
 ${p.strange.length ? `<div class="odd"><b>이상한 고름</b>${p.strange.map((x) => `<p>${esc(x)}.</p>`).join('')}</div>` : ''}
 <h3>왜 골랐나</h3><p class="because">${esc(because(c, p))}</p>${foresee(c, p)}
-<h3>왜 그렇게 내다봤나</h3>${R || `<p class="sub">${c.what === 'for' || c.key?.place !== undefined || c.key?.edge ? (c.what === 'for' ? (c.key?.near ? '사는 데 가까이 두면 다음에 쓰러 가는 걸음이 줄 만큼을 쳤다' : c.key?.off ? '그 자리에 다시 누울 수 있게 되는 만큼을 쳤다' : '그렇게 대어 두면 앞으로 쓸 것이 느는 만큼을 쳤다') : `${NAME[c.what] ?? ''} 푸는 길로 아는 것이 없거나, 있어도 찾아 나서는 것보다 비싸다고 보았다`) : '크게 가른 앎이 없다'}</p>`}
+<h3>왜 그렇게 내다봤나</h3>${R || `<p class="sub">${c.what === 'for' || c.key?.place !== undefined || c.key?.edge ? (c.what === 'for' ? (c.key?.near ? '사는 데 가까이 두면 다음에 쓰러 가는 걸음이 줄 만큼을 쳤다' : c.key?.off ? '그 자리에 다시 누울 수 있게 되는 만큼을 쳤다' : '그렇게 대어 두면 앞으로 쓸 것이 느는 만큼을 쳤다') : `${NAME[c.what] ?? ''} 푸는 길로 아는 것이 없거나, 있어도 찾아 나서는 것보다 비싸다고 보았다`) : c.part ? '이 갈래는 앎을 읽지 않는다' : '크게 가른 앎이 없다'}</p>`}
 <h3>정말 어떻게 됐나</h3>${r.L.length ? `<p class="leg"><span><s></s>고를 때</span><span><u></u>내다본 대로면 지금쯤</span><span><i class="k"></i>정말</span></p>` + r.L.slice(0, 4).map((o) => `<div class="res"><b>${NAME[o.g]}</b><div class="track"><s style="left:${o.a}%"></s>${o.y === null ? '' : `<u style="left:${o.y}%"></u>`}<i style="left:${o.z}%"></i></div><div class="txt">${R0(o.a)}에서 ${o.y === null ? '' : `내다보기 ${R0(o.y)}, `}정말 ${R0(o.z)} ${o.off >= WIDE ? '<span class="tag bad">어긋남</span>' : ''}</div></div>`).join('') : '<p class="sub">느낌이 거의 그대로였다</p>'}
 <p class="sub" style="margin-top:6px">${r.acts.length ? r.acts.slice(0, 12).map((a) => (failed(a) ? `<span class="tag bad">${esc(did(a))}</span>` : esc(did(a)))).join(' → ') + (r.acts.length > 12 ? ` … 모두 ${r.acts.length}가지` : '') : '끝낸 몸짓이 없다'}</p>
 <div id="learn">${lesson(learn, p.t, r.t1)}</div>
