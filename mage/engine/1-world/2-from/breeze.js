@@ -23,7 +23,6 @@ export const make = ({ blocks, rev, sky }) => {
   };
   /* 거기 선 이의 가슴께에서 */ const open = (p) => round([p[0], p[1] + UP, p[2]]);
   return {
-    round,
     open,
     at: (p) => sky.wind() * open(p),
     // 바람이 불어오는 쪽을 무엇이 막았나. 저는 뺀다

@@ -327,5 +327,19 @@
 {"id":"58-6","what":"공기가 찬지 더운지가 하늘에 없다","kind":"고칠 것","where":"2-law/sense/land.js:17","why":"검토 58이 돌려서 봄","state":"열림","how":"F"},
 {"id":"58-7","what":"먹으러 갈 때와 그냥 있을 때를 다른 앞날로 견준다","kind":"고칠 것","where":"2-mind/parts/life.js:982","why":"검토 58이 돌려서 봄","state":"고침","how":"lasting 하나로"},
 {"id":"58-8","what":"일어서는 몸이 널을 1.67m 옆으로 옮긴다. 몸에 얹힌 널은 몸을 지나간다","kind":"대원칙","where":"2-law/pose.js:55","why":"검토 58이 돌려서 봄","state":"열림","how":"B"},
-{"id":"58-9","what":"딛고 선 양동이를 651번 쥐려 한다","kind":"고칠 것","where":"2-mind/parts/life.js · 2-law/grip.js","why":"검토 58이 돌려서 봄","state":"고침","how":"덮을 것도 hard()로. scenes/58/pairs.mjs 양동이. 제가 딛고 선 것을 못 드는 것은 B의 힘에서"}
+{"id":"58-9","what":"딛고 선 양동이를 651번 쥐려 한다","kind":"고칠 것","where":"2-mind/parts/life.js · 2-law/grip.js","why":"검토 58이 돌려서 봄","state":"고침","how":"덮을 것도 hard()로. scenes/58/pairs.mjs 양동이. 제가 딛고 선 것을 못 드는 것은 B의 힘에서"},
+{"id":"59-1","what":"빻은 만큼이 다른 젖은 가루를 섞으면 물이 사라지거나 생기고 세계가 멈춘다","kind":"막는 것","where":"1-world/1-own/things.js:blend","why":"검토 59가 돌려서 봄","state":"열림","how":"맡김: P"},
+{"id":"59-2","what":"넓은 통의 뜨거운 물을 옷이 다 먹는 때에 세계가 멈춘다(김과 천이 같은 물을 따로 가져감)","kind":"막는 것","where":"2-law/wet.js","why":"검토 59가 돌려서 봄","state":"열림","how":"맡김: C"},
+{"id":"59-3","what":"안긴 아이와 기어가는 몸은 잠겨도 숨이 안 막히거나 분의 어디인지로 갈린다","kind":"고칠 것","where":"2-law/breath.js","why":"검토 59가 돌려서 봄","state":"열림","how":"맡김: P"},
+{"id":"59-4","what":"숨이 막혀 상한 것이 쌓이지 않는다(앓던 몸은 더 안 앓고 네 번 막혀도 한 번과 같다)","kind":"고칠 것","where":"2-law/breath.js","why":"검토 59가 돌려서 봄","state":"열림","how":"맡김: P"},
+{"id":"59-5","what":"뜨거운 물이 김으로 줄어도 그만큼 안 식는다","kind":"고칠 것","where":"2-law/wet.js · 2-law/heat.js","why":"검토 59가 돌려서 봄","state":"열림","how":"맡김: C"},
+{"id":"59-6","what":"뜨거운 물로 이긴 반죽이 차갑다. 섞이면 열도 섞여야 한다","kind":"고칠 것","where":"2-law/mash.js","why":"검토 59가 돌려서 봄","state":"열림","how":"맡김: P"},
+{"id":"59-7","what":"흐르는 물이 미는 힘이 쌓인 수를 안 곱해 하나는 떠나고 셋은 그대로다","kind":"고칠 것","where":"2-law/drift.js · 2-law/blow.js","why":"검토 59가 돌려서 봄","state":"열림","how":"맡김: B"},
+{"id":"59-8","what":"대야의 물은 바람을 안 읽고 땅의 물은 지붕을 안 읽는다","kind":"고칠 것","where":"2-law/wet.js · 2-law/flow.js","why":"검토 59가 돌려서 봄","state":"열림","how":"맡김: C"},
+{"id":"59-9","what":"풀은 1kg에 깔리나 600kg에 깔리나 같다. 가는 줄기는 휘어 꺾여야 한다","kind":"고칠 것","where":"2-law/grow.js","why":"검토 59가 돌려서 봄","state":"열림","how":"맡김: P"},
+{"id":"59-10","what":"깔리고 덮인 포기를 정각에만 본다","kind":"고칠 것","where":"2-law/grow.js","why":"검토 59가 돌려서 봄","state":"열림","how":"맡김: P"},
+{"id":"59-11","what":"굶주리고 지친 몸이 성한 몸과 똑같이 40.8kg을 든다","kind":"고칠 것","where":"1-world/2-from/pushes.js","why":"검토 59가 돌려서 봄","state":"열림","how":"맡김: B"},
+{"id":"58b-1","what":"찬 양동이에 90도 물 2kg을 부으면 다음 분에 10도가 된다(670kJ이 사라짐)","kind":"막는 것","where":"2-law/heat.js:72","why":"둘째 감사 58이 돌려서 봄","state":"열림","how":"맡김: C"},
+{"id":"58b-2","what":"비우면 세계에 아무것도 안 나온다. 마신 물 1.5L가 사라진다","kind":"고칠 것","where":"2-law/body.js","why":"둘째 감사 58이 돌려서 봄","state":"열림","how":"맡김: E"},
+{"id":"58b-3","what":"90kg 어른이 누운 아이를 밟고 가도, 달걀 21개를 밟아도 아무 일이 없다","kind":"고칠 것","where":"2-law/load.js","why":"둘째 감사 58이 돌려서 봄","state":"열림","how":"맡김: B"}
 ]
