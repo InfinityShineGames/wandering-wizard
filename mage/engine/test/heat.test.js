@@ -50,6 +50,15 @@ test('달군 돌에 맞댄 마른 짚은 붙고, 찬 돌에 맞댄 짚은 그대
   /* 여든 킬로가 넘는 판이라 통째로는 조금만 오른다 */ ok.ok(hot[0] && !cold[0] && hot[1] > cold[1] + 0.1 && hot[2] < 800, JSON.stringify([hot, cold]));
   /* 얼마나 뜨거운지를 훑는다: 붙는 온도를 넘어야 붙는다 */ ok.deepEqual([150, 300, 600].map((T) => run(T)[0]), [false, false, true]);
 });
+test('틈을 두고 마주 보는 것은 닿은 것이 아니다: 맞댄 짚은 붙고, 한 뼘 떨어진 짚은 비치는 열만큼 데워질 뿐이다', () => {
+  const run = (gap) => {
+    const w = scene([{ kind: '덩이돌', at: { p: [0, 0, 0] } }, { kind: '짚단', at: { p: [0.42 + gap, 0, 0] } }], { more: { kinds, top: { start: 23 * 3600, first: [{ s: { heat: 700 } }] } } });
+    w.run(1200);
+    return [w.fires().length > 0 || !w.find('짚단'), w.find('짚단')?.s.heat];
+  };
+  const L = [0, 0.2, 0.6].map(run);
+  ok.ok(L[0][0] && !L[1][0] && !L[2][0] && L[1][1] > L[2][1] + 1, JSON.stringify(L));
+});
 // 맑은 밤 한데에 누운 사람
 const night = (first, S, { wears = 1, cold = 10, sec = 3600, sleepy = 5 } = {}) => {
   const w = scene(first, { people: [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' }, body: { hunger: 5, thirst: 5, tired: 5, sleepy, gut: 0, cold }, ...(wears ? { clad: [{ kind: '옷' }] } : {}) })], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { kinds, top: { start: 23 * 3600, first: S.map((s) => ({ s })) } } });
