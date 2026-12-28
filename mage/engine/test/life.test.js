@@ -5,19 +5,9 @@ import fs from 'node:fs';
 import { world, man, rest } from './kit.js';
 import { wild, ground } from './kit4.js';
 import { credit } from '../2-mind/credit.js';
+import { yet } from './yet.js';
 import { day, eve, tale, gulp, spots, scat, kindsOf } from './lives.js';
 const LIVED = JSON.parse(fs.readFileSync(new URL('./lived.json', import.meta.url)));
-/* 아직 안 되는 짝. 되기 시작하면 떨어져서 표시를 떼게 한다 */ const yet = (name, f) =>
-  test('아직: ' + name, () => {
-    let done = 0;
-    try {
-      f();
-      done = 1;
-    } catch (e) {
-      if (e.code !== 'ERR_ASSERTION') throw e;
-    }
-    ok.ok(!done, '이제 된다. yet 을 test 로 바꾼다');
-  });
 const id = (w) => tale(w).id,
   same = [2, 3, 4],
   /* 밤이 추워지더라고 아는 저녁 */ chill = (l) => l.body.forEach((r) => r.pose && r.sky === '밤' && (r.l.find((x) => x.what === 'cold').rate = 6)),
