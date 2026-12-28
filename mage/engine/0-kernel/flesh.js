@@ -6,7 +6,8 @@ import { KCAL, LUNG } from './toil.js';
 import { latent } from './steam.js';
 const /* 콩팥은 찌꺼기 1kg 을 적어도 물 이만큼(kg)에 녹여 내보낸다: 가장 진한 오줌 1L 에 요소 36g(1200mOsm 의 반). 남는 물은 그대로 나간다. 교과서의 값을 기억으로 적음. 잠정 */ BRINE = 28,
   /* 넘치는 물을 한 분에 이만큼까지 거른다(kg, 60kg 어른). 콩팥이 가장 많이 거르는 것이 한 시간에 1L 남짓이다. 몸이 쓰는 빠르기를 따른다. 교과서의 값을 기억으로 적음. 잠정 */ POURS = 0.016,
-  /* 숨과 살로 스며 나가는 물의 온도(도) */ SKIN = 34;
+  /* 숨과 살로 스며 나가는 물의 온도(도) */ SKIN = 34,
+  /* 몸이 하루에 새로 짓는 살이 성한 때 살의 몇 몫인가. 가만히 있는 어른의 힘살이 한 시간에 0.05 ~ 0.07%씩 새로 지어진다(PMC4725426, H가 찾음). 모자란 것 없는 몸의 값이다. 잠정 */ BUILDS = 0.015;
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 // 여느 살(of)에서 기름의 몫만 그 몸집의 것으로 바꾼다. 몸무게와 키와 나이와 성별에서 기름을 짐작하는 식(Deurenberg 1991)을 기억으로 적음. 잠정
 export const fatOf = ({ kg, tall, age, sex }) => {
@@ -32,12 +33,15 @@ export const lacks = (A, kg, L) => {
     dry = L.wet * A.meat - A.water;
   return { hunger: cl(100 - A.fuel * L.kcal * P.kcal, 0, 100), thirst: cl(dry * P.L, 0, 100), over: Math.max(0, -dry), lost: Math.max(0, dry) / kg };
 };
+// sec 초 동안 새로 지을 수 있는 살(kg). full 성한 때의 살. 가장 모자란 것이 끝을 정한다: 굶주리거나 바싹 마른 몸은 못 짓는다
+// 여윈 살이 도로 붙는 것도 상한 데가 아무는 것(73-6)도 같은 식이다. 상한 데는 full 자리에 그 부위의 성한 때 살을 넣는다
+export const builds = (full, { hunger, thirst }, sec) => ((full * BUILDS * sec) / 86400) * Math.min(1 - hunger / 100, 1 - thirst / 100);
 // sec 초 동안 먹고 태운 뒤의 몸. A 지닌 것, J 태운 것, got { kcal 삭은 기운, meat 삭은 살감(kg), dross 거기서 나오는 찌꺼기(kg), water 든 물(kg) }, full 다 자란 살(kg), kg 몸무게
 // → { D 성분마다 달라진 kg, waste 똥오줌으로 갈 { dross, water }, air 숨과 살로 스며 나간 물(kg) }
-// 태우는 것은 당 하나이고, 당이 빈 만큼 기름과 살이 지닌 기운의 몫대로 헐려 당을 채운다. 넘치는 기운은 기름이 된다. 든 살감은 준 살부터 채운다
+// 태우는 것은 당 하나이고, 당이 빈 만큼 기름과 살이 지닌 기운의 몫대로 헐려 당을 채운다. 넘치는 기운은 기름이 된다. 든 살감은 준 살부터, 지을 수 있는 만큼(builds)만 채우고 나머지는 태운다
 export const lives = (A, J, got, full, kg, sec, L) => {
   const cap = 100 / points(kg).kcal / L.kcal,
-    grown = Math.min(got.meat, Math.max(0, full - A.meat)),
+    grown = Math.min(got.meat, Math.max(0, full - A.meat), builds(full, lacks(A, kg, L), sec)),
     part = got.meat > 0 ? grown / got.meat : 0,
     burn = J / KCAL,
     E = [A.store * L.rich, A.meat * L.lean],

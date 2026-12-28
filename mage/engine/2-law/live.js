@@ -2,7 +2,7 @@
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
   read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'things.mix', 'bodies.all', 'bodies.meat', 'time.now', 'from.see', 'from.under', 'from.flesh', 'from.blood', 'from.feels'],
-  submit: ['things.move', 'things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.heats', 'bodies.ail', 'bodies.sleep', 'bodies.sun'],
+  submit: ['things.move', 'things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.heats', 'bodies.ail', 'bodies.sleep', 'bodies.sun', 'bodies.note'],
 };
 import { eyeOf } from '../0-kernel/arm.js';
 import { drift, clock, dozes, shine } from '../0-kernel/sleep.js';
@@ -17,6 +17,7 @@ const /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만
   EASE = { act: 0.025, soft: 0.00625 },
   /* 누운 몸은 뒤척인다: 등 · 왼쪽 · 오른쪽 · 배 가운데 하나만 눌리고 나머지는 그동안 풀린다. 자는 어른은 한 시간에 두 번쯤 돌아눕는다(1.86 ~ 2.40번) */ SIDES = 4,
   SHALLOW = 0.4,
+  /* 볼일이 몸을 떠난 것 하나. 손의 일이 끝났을 때 적히는 것(3-run/clock.js)과 같은 꼴이다 */ LETS = { act: { do: 'part', how: 'drop', what: { gut: 1 } }, do: 'part', how: 'drop', sec: 0, moved: 0, got: [], left: [] },
   /* 배에 이만큼도 안 남으면 마저 내려간다(kg) */ CRUMB = 0.001;
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 export const make = (read, submit, truth) => {
@@ -101,7 +102,7 @@ export const make = (read, submit, truth) => {
         const ill = g.sleepy > 98 ? 0.08 : 0,
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - (0.6 * press(g.thirst) + 0.45 * press(g.hunger) + 0.3 * press(g.cold)) / 100) : 0;
         if (ill || mend || harm) ops.push(['bodies.ail', b.k, (ill - mend) * m + harm]);
-        /* 참을 수 있는 만큼을 넘으면 저절로 나온다 */ if (g.full >= 100) ops.push(...from.flesh.voids(b.k));
+        /* 참을 수 있는 만큼을 넘으면 저절로 나온다. 제가 놓았을 때와 똑같이 겪는다. 안 건네면 가벼워진 것을 딴 것의 덕으로 여긴다 */ if (g.full >= 100) ops.push(...from.flesh.voids(b.k), ['bodies.note', b.k, { ...LETS, at: foot.map((v) => Math.round(v * 1000) / 1000) }]);
         /* 잠은 고르는 것이 아니라 드는 것이다. 어떤 자세로 무엇을 하고 있었든 졸음이 이기면 든다. 깨어 있게 하는 것은 모자라고 상하고 닿은 만큼과, 가만히 있을 때보다 더 태운 만큼(곱절이면 끝까지 찬 느낌 하나) */ const stir = from.feels.stir(b.k) + (100 * (up.burn + b.burn.J)) / (base * T);
         if (!sl && dozes(g.sleepy, beat, stir, light, (eye[1] - foot[1]) / b.tall)) ops.push(['bodies.sleep', b.k, t]);
         submit(ops, b.k);

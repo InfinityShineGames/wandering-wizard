@@ -30,13 +30,13 @@ test('마신 물은 몸에 남거나 오줌과 숨으로 나간다. 몸과 배�
   ok.ok(dung > 0.05 && w.gut() < 0.05 && w.b().g.full < 10, JSON.stringify([dung, w.gut(), w.b().g.full]));
   ok.ok(w.even() < 1e-6);
 });
-test('참을 수 있는 끝을 넘은 볼일은 저절로 나온다. 짝: 덜 찼으면 배에 있다', () => {
-  const run = (gut) => {
-    const w = lab({}, { gut });
-    w.run(5400);
-    return w.T.all().some((o) => o.kind === '뒷거름' && o.at.gut === undefined);
-  };
-  ok.deepEqual([run(100), run(40)], [true, false]);
+test('참을 수 있는 끝을 넘은 볼일은 저절로 나오고, 그 사람은 제가 놓았을 때와 똑같이 겪는다. 짝: 덜 찼으면 배에 있고 겪은 것도 없다', () => {
+  const run = (gut, acts = []) => {
+      const w = lab({}, { gut }, { acts });
+      w.run(5400);
+      return [w.T.all().some((o) => o.kind === '뒷거름' && o.at.gut === undefined), w.did(1).filter((d) => d.do === 'part' && d.act.what.gut).length];
+    };
+  ok.deepEqual([run(100), run(40), run(40, [VOID])], [[true, 1], [false, 0], [true, 1]]);
 });
 test('굶으면 가벼워지고 힘이 준다. 넘치게 먹은 기운은 기름이 되고, 먹은 것과 태운 것과 는 것이 맞는다', () => {
   const rice = { of: { 물: 0.5, 당: 0.5 }, leak: 0, guard: 1 },
@@ -64,6 +64,19 @@ test('살이 반으로 준 몸과 물이 많이 빠진 몸은 가만히 있어�
   const thin = (x) => ({ A }) => ({ meat: -x * A.meat, water: -x * A.meat * (0.64 / 0.17) }),
     dry = (x) => ({ kg }) => ({ water: -x * kg });
   ok.deepEqual([run(thin(0.3)), run(thin(0.49)), run(dry(0.05)), run(dry(0.145))], [1, 0, 1, 0]);
+});
+test('여윈 살은 한 끼에 도로 붙지 않는다. 하루에 짓는 끝이 있고, 목마르면 덜 붙고, 성한 몸에는 안 붙는다', () => {
+  const beans = { of: { 물: 0.05, 당: 0.55, 단백질: 0.4 }, leak: 0, guard: 1 },
+    run = (thin, water) => {
+      const w = lab({}, { hunger: 0, thirst: water ? 0 : 50 }, { more: { kinds: { 콩떡: { mat: '날것', flows: 1 } }, truth: { 콩떡: beans } } }),
+        full = w.f().A.meat;
+      /* 살이 여위면 그 살에 딸린 물도 함께 준다 */ if (thin) ((L) => w.own.things.do.turn(w.k(1), { of: { [L.meat]: -thin * full, [L.sap]: -thin * full * L.wet } }))(w.bench.from.flesh.lives());
+      const was = w.f().A.meat;
+      /* 살감 0.4kg. 끝이 없으면 하루에 0.02가 넘게 붙는다 */ for (let i = 0; i < 4; i++) w.swallow({ kind: '콩떡', n: 0.25 }), water && w.swallow({ kind: '물', n: 1.2 }), w.run(6 * 3600);
+      return (w.f().A.meat - was) / full;
+    },
+    [thin, dry, whole] = [run(0.2, 1), run(0.2, 0), run(0, 1)];
+  ok.ok(thin > 0.008 && thin <= 0.0151 && dry < thin * 0.8 && whole < 1e-4, JSON.stringify([thin, dry, whole]));
 });
 test('같은 독이면 몸의 물이 적은 몸이 그만큼 더 앓는다. 이름만 바꾼 독떡도 같다', () => {
   const run = (x, kind) => {

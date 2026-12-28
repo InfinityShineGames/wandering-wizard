@@ -24,8 +24,8 @@ export const mix = (of, stuff) => {
     }),
     sum = (f) => R.reduce((s, [x, r]) => s + x * (f(r) ?? 0), 0),
     sap = sum((r) => (r.boils === undefined ? 0 : 1)),
-    /* 몫을 다 더한 것. 산 몸은 먹고 태우며 1에서 벗어난다 */ sums = sum(() => 1),
-    all = !R.length || Math.abs(sums - 1) < 1e-6 ? 1 : sums,
+    /* 몫을 다 더한 것. 산 몸은 먹고 태우며 1에서 벗어난다. 끝자리만 다른 1은 1이다. 이 폭이 넓으면 1을 지나는 몸의 무게가 뛴다 */ sums = sum(() => 1),
+    all = !R.length || Math.abs(sums - 1) < 1e-9 ? 1 : sums,
     dry = Math.max(1e-9, all - sap);
   return {
     sap,
