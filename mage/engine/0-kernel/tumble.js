@@ -147,13 +147,19 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
     hits.set(key, { i, ...what, p: [b.p[0] + r[0], b.p[1] + r[1], b.p[2] + r[2]], n: [...n], J, v: -vn });
   };
   // 멈춰 있는 것에 닿았다. go 그것이 가는 빠르기
-  const fixed = (b, r, n, d, mu, go) => {
+  const fixed = (b, r, n, d, mu, go, ground) => {
     const w = gain(b, r, n),
       /* 이 짧은 동안 이미 되밀린 만큼은 다시 밀지 않는다. 처음 빠르기로 거듭 밀면 들어온 것보다 세게 튕겨 없던 힘이 생긴다 */ g0 = Math.max(0, -dot(slid(b, r), n) + (go ? dot(go, n) * H : 0)),
       l = Math.min(d, g0 * 1.02) / w,
       sunk = Math.min(d, 0.0015 + g0 * 1.5) / w - l;
     push(b, r, n, l);
-    if (sunk > 0) ease(b, r, n, sunk);
+    if (sunk > 0) {
+      /* 처음부터 겹쳐 있던 것을 뗀다고 땅이나 딴것이 받치는 쪽으로 밀어 넣지는 않는다. 땅은 비키지 않는다 */ if (ground || !b.held.length) ease(b, r, n, sunk);
+      else {
+        const A = aim(b, r, n, 1);
+        if (A.g > 0.05 * w) lay(b, A, sunk);
+      }
+    }
     const s = slid(b, r);
     if (go) for (let k = 0; k < 3; k++) s[k] -= go[k] * H;
     const k = dot(s, n),
@@ -190,7 +196,8 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
   };
   // b 의 r 을 n 쪽으로 밀 때 정말 움직이는 쪽. 벌써 무엇이 받치고 있는 데는 그리로 밀리지 않고, 미는 힘이 받치는 데로 곧장 간다
   // 받치는 데로 가던 것은 먼저 거기서 멎는다. 받치는 힘은 일을 하지 않으므로 이것은 지닌 힘을 줄이기만 한다
-  const aim = (b, r, n) => {
+  // calm 이면 자리만 옮기는 것이라 가던 것을 묻지 않는다
+  const aim = (b, r, n, calm) => {
     let x = lever(b, r, n);
     const L = b.held.map((h) => ({ h, c: along(b, x, h) })).filter((o) => o.c < -1e-9);
     if (!L.length) return { ...x, g: along(b, x, x) };
@@ -201,14 +208,14 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
     let stop = null;
     const off = (y) => dot(go, y.n) + dot(spin, y.w) + (stop ? along(b, stop, y) : 0);
     for (const { h } of L) {
-      /* 앞의 것이 받쳐서 이제 안 눌리는 데와 벌써 떨어지고 있는 데는 받치지 않는다 */ if (along(b, x, h) > -1e-9 || off(h) > 1e-6) continue;
+      /* 앞의 것이 받쳐서 이제 안 눌리는 데와 벌써 떨어지고 있는 데는 받치지 않는다 */ if (along(b, x, h) > -1e-9 || (!calm && off(h) > 1e-6)) continue;
       let y = h;
       for (const e of E) y = mix(y, e, -along(b, y, e));
       const s = along(b, y, y);
       if (s < 1e-6 * along(b, h, h)) continue;
       const e = mix({ n: [0, 0, 0], w: [0, 0, 0], t: [0, 0, 0] }, y, 1 / sqrt(s));
       E.push(e);
-      stop = mix(stop ?? { n: [0, 0, 0], w: [0, 0, 0], t: [0, 0, 0] }, e, -off(e));
+      if (!calm) stop = mix(stop ?? { n: [0, 0, 0], w: [0, 0, 0], t: [0, 0, 0] }, e, -off(e));
       x = mix(x, e, -along(b, x, e));
     }
     if (stop) shift(b, stop, 1);
@@ -380,18 +387,19 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
       }
       if (!L.length) return;
       if (!n) strikes(b, i, L);
+      for (const [r, N] of L) hold(b, r, N);
       if (L.length === 1) {
-        const [r, N, d, mu, , , go] = L[0];
-        fixed(b, r, N, d, mu, go);
+        const [r, N, d, mu, , what, go] = L[0];
+        fixed(b, r, N, d, mu, go, what.g);
         return;
       }
       /* 같은 쪽으로 미는 것끼리 몫을 나눈다 */ const was = { p: [...b.p], q: [...b.q] },
         sum = { p: [0, 0, 0], q: [0, 0, 0, 0], o: [0, 0, 0], oq: [0, 0, 0, 0] },
         o0 = [...b.o],
         q0 = [...b.oq];
-      for (const [r, N, d, mu, , , go] of L) {
+      for (const [r, N, d, mu, , what, go] of L) {
         const k = L.reduce((c, x) => c + Math.max(0, dot(x[1], N)), 0);
-        fixed(b, r, N, d, mu, go);
+        fixed(b, r, N, d, mu, go, what.g);
         for (let j = 0; j < 3; j++) {
           sum.p[j] += (b.p[j] - was.p[j]) / k;
           sum.o[j] += (b.o[j] - o0[j]) / k;
