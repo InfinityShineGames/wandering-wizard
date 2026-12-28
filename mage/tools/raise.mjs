@@ -212,15 +212,16 @@ export const make = (land, only) => {
   // nights: 모두 저녁의 몸으로 누워서 열네 시간을 자 보는 판. 시작하는 때가 돌아가며 달라진다
   const heavens = (days, seed, nights) => {
     const walk = new Proxy([], { get: () => Array.from({ length: 100 }, (_, j) => ({ act: { do: 'go', path: [[j % 2 ? -6 : 6, 0, 6]] } })) }),
-      who = POSES.map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { dir: [1, 0], ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...(nights ? EVE : BODY), gut: 0 } })),
+      /* 자 보는 판은 덜 졸린 몸과 더 졸린 몸 둘 */ own0 = (i) => (nights ? { ...EVE, sleepy: EVE.sleepy + (i ? 8 : -4) } : BODY),
+      who = POSES.slice(0, nights ? 2 : 4).map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { dir: [1, 0], ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...own0(i), gut: 0 } })),
       w = world(who, [], { 1: [rest(1e9)], 2: [rest(1e9)], 3: [rest(1e9)], 4: nights ? [rest(1e9)] : walk }, { look: 1, seed, ground: ground(), think: () => 0, more: wilds({ t: 0, S: 1 }, []) }),
       { own } = w.bench,
-      ks = POSES.map((_, i) => w.k(i + 1)),
+      ks = who.map((_, i) => w.k(i + 1)),
       /* 같은 몸으로 */ anew = (k, i) => {
         const b = own.bodies.read.of(k),
           wet = own.things.read.of(k).s.wet;
         const naps = !nights && POSES[i] === 'lie';
-        own.bodies.do.need(k, Object.fromEntries(Object.entries(b.g).map(([g, v]) => [g, naps && g === 'sleepy' ? 0 : ({ ...(nights ? EVE : BODY), full: 0 }[g] ?? 0) - v])));
+        own.bodies.do.need(k, Object.fromEntries(Object.entries(b.g).map(([g, v]) => [g, naps && g === 'sleepy' ? 0 : ({ ...own0(i), full: 0 }[g] ?? 0) - v])));
         if (b.sick) own.bodies.do.ail(k, -b.sick);
         if (b.asleep && !naps) own.bodies.do.wake(k, own.time.read.now());
         if (wet) own.things.do.turn(k, { wet: -wet });
@@ -386,6 +387,7 @@ const row = (R, x) => {
   if (!ok.length) return { ...x, no: 1, runs: R.length, l: [] };
   return { ...x, runs: R.length, ...(ok.length < R.length ? { ok: ok.length } : {}), ...(ok[0].stay ? { stay: ok[0].stay } : {}), ...(ok[0].sec ? { n: avg(R, 'n'), sec: avg(R, 'sec') } : {}), l: level(R, 'l'), ...(late.length ? { late } : {}), ...(turn.length ? { turn } : {}), ...(dead ? { dead: r3(dead / R.length) } : {}), ...(2 * naps.length > ok.length ? { sleep: [0, 1].map((q) => Math.round(naps.reduce((s, r) => s + r.sleep[q], 0) / naps.length)) } : {}) };
 };
+/* 대는 쪽을 묶음마다, 불붙은 것과 아닌 것으로 나눈 몫 */ const chunks = (S) => [...new Map(S.filter((o) => o.pair).map((o) => [o.g + !!o.fire, { g: o.g, fire: !!o.fire }])).values()];
 // 겪는 일을 모습마다의 몫으로 나눈다. 판(n)마다 하늘과 우연과 몸이 다르다. was 는 앞 판들이 남긴 것: 고르게 난 것은 더 안 겪는다
 // 판 하나가 남기는 것 [{ x 무엇을 어떻게, … }]. 줄로 엮는 것은 tie 가 한다
 const same = (x) => JSON.stringify(x);
@@ -450,7 +452,7 @@ export const work = (Q, S, A, near) => {
     });
   };
   // 서로 대어 보기. 한 칸이 통째로 다른 모습끼리만(pair). c 대는 쪽의 묶음: 몫을 잘게 나눠 끊겨도 덜 잃는다
-  const G = [...new Set(S.map((o) => o.g))];
+  const G = chunks(S);
   const things = (i, c, n, was) => {
     const a = S[i],
       air = A.day(n),
@@ -471,7 +473,7 @@ export const work = (Q, S, A, near) => {
     }
     const seen = new Set();
     S.forEach((b, j) => {
-      if (!b.pair || b.g !== G[c]) return;
+      if (!b.pair || b.g !== G[c].g || !!b.fire !== G[c].fire) return;
       /* 많고 적음만 다른 것은 하나에서 무슨 일이 있어야 마저 댄다 */ const kin = S.findIndex((q) => q.like === b.like && same(q.look && { ...q.look, n: 0 }) === same({ ...b.look, n: 0 }));
       if (kin < j && !seen.has(kin)) return;
       const before = out.length;
@@ -611,20 +613,24 @@ const main = async ([land, how, ...rest]) => {
     STAGE = [
       { name: '하늘', jobs: () => [...span(LIVES, (i) => `h${i}`), ...span(2, (i) => `n${i}`)], run: (n) => R.heavens(DAYS + (n[0] === 'n' ? 1 : 0), 1 + +n.slice(1), n[0] === 'n') },
       { name: '모습', jobs: () => G.map((_, i) => `s${i}`), run: (n) => states(R, G[+n.slice(1)], airs(lives())) },
-      ...span(TIMES, (n) => ({
-        name: `${n + 1}판`,
-        /* 오래 걸리는 것부터 */ jobs: () => {
-          const L = all(),
-            S = L.map((o, i) => [o.fire ? 0 : 1, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i]) => i);
-          return [`bare.${n}`, ...S.flatMap((i) => [`b${i}.${n}`, ...(L[i].pair ? G.map((_, c) => `t${i}_${c}.${n}`) : [])]), ...(n ? [] : S.flatMap((i) => [`a${i}.0`, `p${i}.0`]))];
-        },
-        run: (name) => {
-          W ??= work(R, all(), airs(lives()), sky().near);
-          const c = name.split('.')[0],
-            [i, j] = c.slice(1).split('_').map(Number);
-          return c === 'bare' ? W.bare(n) : c[0] === 'a' ? W.still(i) : c[0] === 'p' ? W.hands(i) : c[0] === 't' ? W.things(i, j, n, past(c, n)) : W.body(i, n, past(c, n));
-        },
-      })),
+      ...span(TIMES, (n) => {
+        const run = (name) => {
+            W ??= work(R, all(), airs(lives()), sky().near);
+            const c = name.split('.')[0],
+              [i, j] = c.slice(1).split('_').map(Number);
+            return c === 'bare' ? W.bare(n) : c[0] === 'a' ? W.still(i) : c[0] === 'p' ? W.hands(i) : c[0] === 't' ? W.things(i, j, n, past(c, n)) : W.body(i, n, past(c, n));
+          },
+          pairs = (f) => () => {
+            const S = all(),
+              C = chunks(S);
+            return S.flatMap((o, i) => (o.pair && !R.soaks(o.like) ? C.flatMap((q, c) => (f(!!o.fire, q.fire) ? [`t${i}_${c}.${n}`] : [])) : []));
+          };
+        /* 쓸모가 큰 것부터: 몸에 닿는 것, 무엇에 불이나 물을 대면 되는 것과 불을 덮는 것, 불끼리 */ return [
+          { name: `${n + 1}판 몸`, n, jobs: () => [`bare.${n}`, ...all().flatMap((_, i) => [`b${i}.${n}`, ...(n ? [] : [`a${i}.0`, `p${i}.0`])])], run },
+          { name: `${n + 1}판 대어 보기`, n, jobs: pairs((a, b) => !(a && b)), run },
+          { name: `${n + 1}판 불끼리`, n, jobs: pairs((a, b) => a && b), run },
+        ];
+      }).flat(),
     ];
   const mine = async (st) => {
     for (const n of st.jobs()) {
@@ -659,7 +665,7 @@ const main = async ([land, how, ...rest]) => {
         /* via 서로 대어 본 것 가운데 가장 가까운 것 */ look: look.map((l, i) => ({ ...l, ...(S[i].pair ? {} : { via: via(i) }) })),
         skies,
         days,
-        things: [...P('a'), ...S.flatMap((q, i) => (q.pair ? G.flatMap((_, c) => past(`t${i}_${c}`, n).flatMap(met)) : []))],
+        things: [...P('a'), ...S.flatMap((q, i) => (q.pair ? chunks(S).flatMap((_, c) => past(`t${i}_${c}`, n).flatMap(met)) : []))],
         body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.l.length || r.late || r.turn || r.sleep),
         hands: P('p'),
         law: { ...(how === 'all' ? { all: 1 } : {}), things: law, body: law },
@@ -693,8 +699,9 @@ const main = async ([land, how, ...rest]) => {
     const left = todo();
     console.log(`${land} ${st.name}: 몫 ${st.jobs().length} · 이번에 ${before - left.length} · 남음 ${left.length} · ${Math.round((Date.now() - t1) / 1000)}초`);
     for (const f of fs.readdirSync(D)) if (f.endsWith('.' + process.pid)) fs.unlinkSync(new URL(f, D));
+    /* 몸의 줄이 다 있으면 나머지는 겪은 데까지로 엮는다. 바로 쓸 수 있다 */ const n0 = st.n;
+    if (n0 !== undefined && (before || k === STAGE.length - 1) && !(left.length && st === STAGE[2])) tie(n0 + 1);
     if (left.length) return (process.exitCode = 3);
-    if (k > 1 && (before || k === STAGE.length - 1)) tie(k - 1);
   }
   console.log(`모두 ${Math.round((Date.now() - t0) / 1000)}초`);
 };
