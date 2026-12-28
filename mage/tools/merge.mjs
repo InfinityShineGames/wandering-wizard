@@ -10,11 +10,11 @@
 // 끝난 값: 0 합침 · 1 떨어짐 · 2 부딪힘 · 3 커밋이 막힘 · 4 막힘 · 8 때가 다 됨 · 9 검토가 밀림
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync, execFileSync } from 'node:child_process';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { gate } from './pulse.mjs';
 import { git } from './big.mjs';
-import { HOME, put, all, one, had, seat, names, engine, line } from './run.mjs';
+import { HOME, put, hold, held, all, one, had, seat, names, engine, line } from './run.mjs';
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
   TOP = path.dirname(ROOT),
   GREEN = path.join(ROOT, 'run/green.json'),
@@ -54,7 +54,15 @@ const must = (root) => [...names(root).filter((n) => !LONG.includes(n)), ...ALWA
   const free = await seat('네 땅의 CPU', console.error, true);
   try {
     const src = `import { load, LAND_NAMES } from ${JSON.stringify('file://' + root + '/engine/0-land/load.js')}; import { build } from ${JSON.stringify('file://' + root + '/engine/3-run/build.js')}; const O = {}; for (const n of LAND_NAMES) { const c = process.cpuUsage().user; build(load(n)).run(900); O[n] = Math.round((process.cpuUsage().user - c) / 1e4) / 100; } console.log(JSON.stringify(O));`,
-      r = spawnSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: Math.max(5000, Math.min(left(), 1e6) * 1000) });
+      r = await new Promise((done) => {
+        const p = spawn(process.execPath, ['--input-type=module', '-e', src], { stdio: ['ignore', 'pipe', 'pipe'] }),
+          t = setTimeout(() => p.kill('SIGKILL'), Math.max(5000, Math.min(left(), 1e6) * 1000));
+        let stdout = '',
+          stderr = '';
+        p.stdout.on('data', (d) => (stdout += d));
+        p.stderr.on('data', (d) => (stderr += d));
+        p.on('close', (status, signal) => (clearTimeout(t), done({ status, signal, stdout, stderr })));
+      });
     if (r.signal) return null;
     const last = r.stdout.trim().split('\n').at(-1),
       O = r.status === 0 && last?.startsWith('{') ? JSON.parse(last) : { bad: (r.stderr.match(/^.*Error.*$/m) ?? [r.stderr.slice(-300)])[0] };
@@ -187,10 +195,9 @@ if (cmd === 'push') {
   if (S.length) no('막힘:\n' + S.map((s) => '  ' + s).join('\n'));
   if (!green(tree('HEAD'))) no('막힘: 지금 줄기의 엔진이 녹색이 아니다. 무엇이 떨어뜨렸는지 가릴 수 없다. node tools/merge.mjs here');
   const LOCK = path.join(HOME, 'merging'),
-    who = read(LOCK, null);
-  if (who && who.pid !== process.pid && spawnSync('kill', ['-0', String(who.pid)]).status === 0) no(`${who.name} 을(를) 합치는 중이다(${who.pid})`);
-  put(LOCK, { pid: process.pid, name: cmd });
-  process.on('exit', () => fs.rmSync(LOCK, { force: true }));
+    who = held(LOCK);
+  if (who) no(`${who.what} 을(를) 합치는 중이다`);
+  process.on('exit', hold(LOCK, { what: cmd }));
   const W = desk(head);
   at(W, 'merge', '--no-ff', '--no-commit', c.out);
   const U = () => at(W, 'diff', '--name-only', '--diff-filter=U').out.split('\n').filter(Boolean);

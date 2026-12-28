@@ -19,14 +19,9 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
   EVENTS = fileURLToPath(new URL('./events.mjs', import.meta.url)),
   /* 한꺼번에 도는 수 */ LINES = Math.max(2, os.availableParallelism()),
   nap = (ms) => new Promise((go) => setTimeout(go, ms)),
-  alive = (pid) => {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (e) {
-      return e.code === 'EPERM';
-    }
-  },
+  /* 살아 있나는 그 파일을 얼마 앞에 만졌나로 본다. PC 는 명령마다 프로세스 번호가 따로 매겨져 번호로는 못 가린다 */ BEAT = 3000,
+  DEAD = 30000,
+  fresh = (f) => Date.now() - (fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0) < DEAD,
   read = (f) => {
     try {
       return JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -34,6 +29,26 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
       return null;
     }
   };
+/* 쥐고 있는 동안 줄곧 만진다. 돌려주는 것을 부르면 놓는다 */ export const hold = (f, o) => {
+  const me = `${process.pid}-${process.hrtime.bigint()}`;
+  fs.writeFileSync(f, JSON.stringify({ ...o, me, at: Date.now() }), { flag: 'wx' });
+  const t = setInterval(() => {
+    try {
+      read(f)?.me === me ? fs.utimesSync(f, new Date(), new Date()) : clearInterval(t);
+    } catch {}
+  }, BEAT);
+  t.unref();
+  return () => {
+    clearInterval(t);
+    if (read(f)?.me === me) fs.rmSync(f, { force: true });
+  };
+};
+/* 딴 이가 쥐고 있으면 그것을, 죽은 것이면 치우고 null */ export const held = (f) => {
+  if (!fs.existsSync(f)) return null;
+  if (fresh(f)) return read(f) ?? { what: '?', at: Date.now() };
+  fs.rmSync(f, { force: true });
+  return null;
+};
 /* 쓰다 끊겨도 반만 적힌 것이 남지 않게 한다 */ export const put = (f, o) => {
   const part = `${f}.${process.pid}-${process.hrtime.bigint()}`;
   fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -41,40 +56,26 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
   fs.renameSync(part, f);
 };
 // ── 줄
-const tickets = () =>
-  fs
-    .readdirSync(HOME)
-    .filter((f) => f.startsWith('wait-'))
-    .sort()
-    .filter((f) => {
-      if (alive(read(`${HOME}/${f}`)?.pid ?? 0)) return true;
-      /* 막 쓰는 중일 수 있어 조금 묵은 것만 치운다 */ if (Date.now() - (fs.statSync(`${HOME}/${f}`, { throwIfNoEntry: false })?.mtimeMs ?? 0) > 2000) fs.rmSync(`${HOME}/${f}`, { force: true });
-      return false;
-    });
+const tickets = () => fs.readdirSync(HOME).filter((f) => f.startsWith('wait-') && held(`${HOME}/${f}`)).sort();
 /* 자리 하나를 얻는다. 먼저 온 것부터. 돌려주는 것을 부르면 자리를 내놓는다 */ export const seat = async (what, tell = () => {}, first = false) => {
   fs.mkdirSync(HOME, { recursive: true });
-  /* 합치는 문은 앞에 선다 */ const mine = `wait-${first ? 0 : 1}${String(Date.now()).padStart(15, '0')}-${process.pid}-${Math.floor(performance.now() * 1000)}`;
-  put(`${HOME}/${mine}`, { pid: process.pid, what, at: Date.now() });
+  /* 합치는 문은 앞에 선다 */ const mine = `wait-${first ? 0 : 1}${String(Date.now()).padStart(15, '0')}-${process.pid}-${process.hrtime.bigint()}`,
+    leave = hold(`${HOME}/${mine}`, { what });
   try {
     for (let n = 0; ; n++) {
       if (tickets()[0] === mine)
         for (let i = 0; i < LINES; i++) {
-          const f = `${HOME}/seat-${i}`,
-            had = read(f);
-          if (had && alive(had.pid)) continue;
-          fs.rmSync(f, { force: true });
+          const f = `${HOME}/seat-${i}`;
+          if (held(f)) continue;
           try {
-            fs.writeFileSync(f, JSON.stringify({ pid: process.pid, what, at: Date.now() }), { flag: 'wx' });
-          } catch {
-            continue;
-          }
-          return () => read(f)?.pid === process.pid && fs.rmSync(f, { force: true });
+            return hold(f, { what });
+          } catch {}
         }
       if (n === 3) tell(`줄을 선다: ${what} (앞에 ${tickets().indexOf(mine)})`);
       await nap(500);
     }
   } finally {
-    fs.rmSync(`${HOME}/${mine}`, { force: true });
+    leave();
   }
 };
 // ── 지문
@@ -117,14 +118,14 @@ const sum = (r) => {
   try {
     /* 줄을 선 사이에 딴 이가 돌렸을 수 있다 */ let r = again ? null : read(F);
     if (r?.end) return { ...sum(r), was: true };
-    /* 딴 이가 지금 돌리고 있으면 그것을 기다린다 */ while (!again && r?.pid && r.pid !== process.pid && alive(r.pid) && Date.now() - r.beat < 120000) {
+    /* 딴 이가 지금 돌리고 있으면 그것을 기다린다 */ while (!again && r?.beat && Date.now() - r.beat < DEAD) {
       if (left() < 0) return sum({ ...r, end: false });
       await nap(1000);
       r = read(F);
       if (r?.end) return { ...sum(r), was: true };
     }
     const [f, like] = name.split('#'),
-      R = { name, T: Object.fromEntries(Object.entries(r?.T ?? {}).filter(([, t]) => t.ok)), cpu: r?.cpu ?? 0, from: root, at: Date.now(), pid: process.pid, beat: Date.now() },
+      R = { name, T: Object.fromEntries(Object.entries(r?.T ?? {}).filter(([, t]) => t.ok)), cpu: r?.cpu ?? 0, from: root, at: Date.now(), beat: Date.now() },
       base = R.cpu,
       skip = Object.values(R.T).filter((t) => t.deep === 0).map((t) => '--test-skip-pattern=' + exact(t.name)),
       { NODE_TEST_CONTEXT, NODE_OPTIONS, ...env0 } = process.env,
@@ -133,7 +134,7 @@ const sum = (r) => {
       err = '',
       cut = false;
     const late = left() < Infinity ? setTimeout(() => ((cut = true), p.kill('SIGKILL')), Math.max(1000, left())) : null,
-      beat = setInterval(() => put(F, { ...R, beat: Date.now() }), 20000);
+      beat = setInterval(() => put(F, { ...R, beat: Date.now() }), 8000);
     p.stdout.on('data', (d) => {
       buf += d;
       const L = buf.split('\n');
@@ -156,7 +157,7 @@ const sum = (r) => {
     const [code, sig] = await new Promise((go) => p.on('close', (...a) => go(a)));
     clearTimeout(late);
     clearInterval(beat);
-    delete R.pid;
+    delete R.beat;
     /* 신호로 죽은 것은 떨어진 것도 된 것도 아니다. 시험이 하나도 안 나온 채 넘어진 것은 떨어진 것이다 */ R.end = !cut && !sig;
     if (R.end && code !== 0 && !Object.values(R.T).some((t) => !t.ok && !t.todo)) R.crash = err.split('\n').filter((l) => /Error|error/.test(l)).slice(0, 3).join(' ') || `끝난 값 ${code}`;
     R.sec = Math.round((Date.now() - born) / 1000);
@@ -209,12 +210,12 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     };
   if (A[0] === 'who') {
     fs.mkdirSync(HOME, { recursive: true });
-    const say = (o) => `${o.what} (${o.pid}, ${Math.round((Date.now() - o.at) / 1000)}초)`;
+    const say = (o) => `${o.what} (${Math.round((Date.now() - o.at) / 1000)}초)`;
     for (const f of fs.readdirSync(HOME).filter((f) => f.startsWith('seat-'))) {
-      const o = read(`${HOME}/${f}`);
-      if (o && alive(o.pid)) console.log('돈다  ' + say(o));
+      const o = held(`${HOME}/${f}`);
+      if (o) console.log('돈다  ' + say(o));
     }
-    for (const f of tickets()) console.log('줄   ' + say(read(`${HOME}/${f}`)));
+    for (const f of tickets()) console.log('줄   ' + say(read(`${HOME}/${f}`) ?? { what: '?', at: Date.now() }));
     process.exit(0);
   }
   if (A[0] === '--') {
@@ -247,7 +248,8 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     console.error('그런 시험이 없다: ' + odd.join(' '));
     process.exit(4);
   }
-  const R = await all(A.length ? A : N, { root, sec, again, tell: console.error, each: (r) => console.log(send && r.end ? carry(r, root) : line(r)) });
-  for (const r of R) if (!r.end && !r.cpu) console.log(line(r));
+  const R = await all(A.length ? A : N, { root, sec, again, tell: console.error, each: (r) => (r.end || !send) && console.log(send ? carry(r, root) : line(r)) });
+  const rest = R.filter((r) => !r.end).map((r) => r.name);
+  if (rest.length) console.log(`아직 ${rest.length}: ${rest.join(' ')}\n같은 줄을 한 번 더 부른다`);
   process.exit(R.some((r) => r.end && !r.ok) ? 1 : R.some((r) => !r.end) ? 8 : 0);
 }
