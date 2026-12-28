@@ -5,7 +5,7 @@ export const make = () => {
   let R = 0;
   return {
     read: {
-      // { k 타는 물건의 번호, W 세기, t 붙은 때, from 옮아 온 불의 번호나 0, ember 0 불꽃 · 1 불꽃 없이 타 들어간다 · 2 숯만 탄다 }. 얼마나 뜨거운지는 그 물건의 상태(heat)에 있다
+      // { k 타는 물건의 번호, W 세기, t 붙은 때, from 옮아 온 불의 번호나 0, on 겉 가운데 붙은 몫(안 적혔으면 다), cold 아직 안 붙은 데의 온도, ember 0 불꽃 · 1 불꽃 없이 타 들어간다 · 2 숯만 탄다 }. 얼마나 뜨거운지는 그 물건의 상태(heat)에 있다
       of: (k) => M.get(k) ?? null,
       all: () => [...M.values()].sort((a, b) => a.k - b.k),
     },
