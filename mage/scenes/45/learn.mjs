@@ -1,6 +1,6 @@
 // 겪어도 배울 수 없는 것이 있나: 불 곁의 줄을 모르는 사람을 불 곁에 두고, 데고 앓는 것도 겪게 한다. node r35/learn.mjs
 import { yard, line, g, know, RAW, L } from './kit.mjs';
-import { eve, tale } from '../engine/test/lives.js';
+import { eve, tale } from '../../engine/test/lives.js';
 import { name } from './kit.mjs';
 const no = (l) => (l.body = l.body.filter((r) => r.gap === undefined));
 const see = (w) => Object.fromEntries(Object.entries(w.mind(1).know).map(([q, e]) => [name(q), e]));
