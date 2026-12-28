@@ -154,7 +154,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
         pass *= p;
         d += far;
         R += Math.min(thick, depth(m.lead, m.dens, m.c)) / m.lead;
-        if (H[0].k === k) hot = Math.max(0, Math.min(0.9, (o.s.heat - air) / 600));
+        /* 맞닿은 것이 저만큼 뜨거우면 그리로는 안 잃는다. 온도 차이만큼만 간다 */ if (H[0].k === k) hot = Math.max(0, Math.min(1, (o.s.heat - air) / Math.max(1, things.of(f.k).s.heat - air)));
       }
       /* 땅은 어디에나 있는 두꺼운 것이다 */ const deep = a[1] <= g + 0.005 ? 0 : n[1] < -0.3 ? (a[1] - g) / -n[1] : Infinity;
       if (deep < far && deep < v.reach) {
