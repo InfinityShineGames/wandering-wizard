@@ -17,8 +17,8 @@ const sqrt = Math.sqrt,
   RED = 4.5e-4,
   /* 불꽃은 트인 때의 이만큼은 공기가 들어야 난다. 겉에서 뿜는 김이 4g/㎡·s 밑이면 꺼진다(Emberley 등). 트인 데서 타는 나무는 11 ~ 13g 이다 · 속으로 타는 불도 공기가 0.08g/㎡·s 는 들어야 탄다(Qin 등). 트인 겉에는 2.7g 이 든다 */ FLAME = 0.33,
   STARVE = 0.03,
-  /* 성분의 열 가운데 불에서 정말 나는 몫. 나머지는 타다 만 연기로 간다. 트인 장작불의 값 · 겉 1㎡ 로 드는 공기가 낼 수 있는 열(W): 공기 1kg에 3MJ, 1㎡ 에 1초에 30g. 짚단처럼 속까지 가늘어도 공기가 이만큼까지만 든다. 잠정 */ DONE = 0.85,
-  DRAWN = 1e5,
+  /* 성분의 열 가운데 불에서 정말 나는 몫. 나머지는 타다 만 연기로 간다. 트인 장작불의 값 · 불꽃의 열은 드러난 겉에만 닿는다. 속까지 가는 짚단도 트인 겉 1㎡ 에서 1초에 12g 까지만 김이 난다(Emberley 등) */ DONE = 0.85,
+  GIVES = 0.012,
   /* 불을 세는 동안(초) */ MINUTE = 60;
 // 불꽃과 숯불의 온도(도) · 이보다 식으면 꺼진다. 숯이 저 혼자 타기 시작하는 온도(Qin · Huang) · 뜨거운 겉이 1㎡ 1도에 내주는 열(W) · 둘레의 돌이 데워 줘도 이만큼까지만 더 뜨겁다. 잠정
 const TOP = [800, 600],
@@ -102,12 +102,12 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       }
     seen = things.last();
   };
-  // 트인 땅 위에서 불꽃으로 타는 세기(W). 겉에서 김이 나오는 만큼과 공기가 드는 만큼 가운데 모자란 쪽이다. 타 들어갈수록 남은 겉이 준다. q 땔감으로 본 것
+  // 트인 땅 위에서 불꽃으로 타는 세기(W): 1초에 나는 김 × 그 열. 두께로 드는 만큼과 드러난 겉이 내는 만큼 가운데 모자란 쪽이다. 타 들어갈수록 남은 겉이 준다. q 땔감으로 본 것
   const open = (o, q = fuel({ ...o, s: {} })) => {
     if (!mat(o).crit || !(q.heat > 0)) return 0;
     const left = Math.max(0, 1 - q.was / (1 - q.char)),
-      gas = q.kg * q.heat * (1 - q.coal) * fronts(things.form(o.k).half, mat(o).dens) * (1 - things.mix(o).melts) * sqrt(left);
-    return Math.min(gas, DRAWN * rind(o.k).A);
+      gas = Math.min(q.kg * fronts(things.form(o.k).half, mat(o).dens) * sqrt(left), GIVES * rind(o.k).A);
+    return gas * q.heat * (1 - q.coal) * (1 - things.mix(o).melts);
   };
   /* 열 가운데 숯에 남는 몫 */ const cinder = (m, heat) => (heat ? Math.min(0.9, Math.max(0, ((m.char ?? 0) - ASH) * COAL) / heat) : 0);
   // 땔감으로 본 것: { kg 처음의 무게, was 탄 몫, char 숯으로 남는 몫, coal 열 가운데 숯에 남는 몫, sap 1kg 이 품은 물, heat 1kg 의 열 }
