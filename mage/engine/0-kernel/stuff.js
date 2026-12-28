@@ -54,6 +54,9 @@ const LOCK = 0.001;
 export const opens = (d) => 1 / (1 + d / LOCK);
 const /* 눈 것의 넷에 셋은 물이다(Rose 2015: 물 75%) */ STOOL = 4,
   /* 다 썩은 것 1kg이 앓게 하는 만큼. 잠정 */ FOUL = 100;
+// 안 타고 안 빼 먹힌 1kg이 앓게 하는 만큼. harm 성분에 든 독. 썩은 데서 난 독은 썩은 몫의 제곱을 따르고, foul 은 고르지 않게 썩은 것들이 섞여 그보다 더(덜) 든 만큼이다
+export const bane = (harm, s) => Math.max(0, harm + FOUL * ((s.rot ?? 0) * (s.rot ?? 0) + (s.foul ?? 0)));
+export const foulOf = (all, harm, rot) => (all - harm) / FOUL - rot * rot;
 // 삼킨 것 1kg(싱싱할 때의)에서 몸이 얻는 것 { kcal, harm, left 남아 나오는 kg }. s 지금의 상태(spent 는 몸이 벌써 빼 먹은 만큼), coarse 알갱이가 굵고 단단한 만큼(0이면 이로 부순다)
 export const meal = (m, s, coarse = 0) => {
   const b = (1 - (s.burnt ?? 0)) * (1 - (s.spent ?? 0)),
@@ -68,7 +71,7 @@ export const meal = (m, s, coarse = 0) => {
     kcal += near0(x * b * (1 - r) * d, q.kcal);
     left += x * b * (1 - Math.min(1, (q.kcal ?? 0) / 4000) * d);
   }
-  /* 속이 안 적힌 것(돌, 쇠)은 통째로 남는다 */ return { kcal, harm: m.harm * b + FOUL * Math.max(0, r * r + (s.foul ?? 0)), left: m.rows.length ? STOOL * left : 1 };
+  /* 속이 안 적힌 것(돌, 쇠)은 통째로 남는다 */ return { kcal, harm: b * bane(m.harm, s), left: m.rows.length ? STOOL * left : 1 };
 };
 // 굳을 수 있는 몫 0 ~ 1. 물이 모자라면 그만큼은 굳지 못한다
 export const able = (m, water) => {

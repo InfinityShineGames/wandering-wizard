@@ -1,8 +1,10 @@
 // 들린 것이 놓이는 데. 쥔 손들의 자리와, 그것의 어디를 쥐었나에서 나온다. 걸음을 풀 때와 자리를 읽을 때 함께 쓴다
 import { spin, mul, swing } from './shape.js';
-// 선 몸의 손 앞. w { p, q } 몸의 자리, tall 몸의 높이
-export const handOf = (w, tall) => {
-  const s = spin(w.q, [0, tall * 0.55, 0.3]);
+// 쥔 손의 점: 가슴의 앞, 몸 밖. 누우면 앞이 위라 배 위고, 기면 가슴 밑이 바닥이라 머리 앞이다. w { p, q } 몸의 자리, f 몸의 모양(막대는 발에서 머리로)
+export const handOf = (w, f) => {
+  const { pose, rod } = f.parts[0],
+    [a, b] = rod.map((p) => p[2]),
+    s = spin(w.q, pose === 'lie' ? [0, f.hi[1], a + (b - a) * 0.55] : [0, f.hi[1] * 0.55, b + 0.3]);
   return { p: [w.p[0] + s[0], w.p[1] + s[1], w.p[2] + s[2]], q: w.q, y: w.p[1] };
 };
 // H [{ p 손의 점, q 손의 쪽, g 그것의 제 자리에서 잰 쥔 점, y 발밑의 높이 }], aq 첫 손에서 잰 그것의 쪽. 두 끝을 쥐면 두 손을 이은 쪽으로 눕는다

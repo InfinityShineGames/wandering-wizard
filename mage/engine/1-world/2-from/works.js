@@ -1,6 +1,6 @@
 // 힘과 변하는 법이 만나는 데. 쥔 것이 어떤 꼴로 닿고, 그 힘이 닿은 것을 딴것으로 바꾸는 데 얼마나 먹히나
 // 힘은 무엇이 되는지 모르고 갈래와 먹힌 몫만 안다. 변하는 법(turns)은 무엇으로 쳤는지 모르고 바라는 꼴과 남은 일만 안다
-import { effort, gives, tipOf, wayOf } from '../../0-kernel/force.js';
+import { effort, gives, tipOf, wayOf, press, GIVE } from '../../0-kernel/force.js';
 import { longOf, spotOn } from '../../0-kernel/cleave.js';
 import { brittle, coarse, KNEAD, pasty, STIR } from '../../0-kernel/mash.js';
 import { bounds, boxOf, spin, volumeOf } from '../../0-kernel/shape.js';
@@ -9,7 +9,6 @@ import { rubs, twine } from '../../0-kernel/yarn.js';
 const WIDE = 2.5,
   CRACK = 1 / 6,
   /* 무른 것은 넓은 것으로 눌러 밀어야 섞이고 이겨진다. 옛 자료의 반죽. 잠정 */ PUSH = { deep: 0.03, th: [0.015], pan: 0.01, lean: [0.2, 0.9] },
-  /* 쌓인 가루가 버티는 단단함(Pa). 잠정 */ HEAP = 3000,
   /* 두 겉 사이에 낀 알갱이의 켜 */ LAYER = 3,
   /* 다발을 굴려 비트는 것: 무르고 손바닥만 한 겉이 옆으로 간다. 단단한 것은 올을 굴리지 못하고 긁는다. 옛 자료의 끈 꼬기 */ ROLL = { wd: [0.04, 0.3], lean: [0, 0.5], firm: [0, 1e6] };
 export const make = ({ things, time, turns, bath, soak, hard, truth, known }) => {
@@ -23,6 +22,28 @@ export const make = ({ things, time, turns, bath, soak, hard, truth, known }) =>
       f = things.form(o.k),
       e = (o.marks?.chip && truth.kinds[o.kind]?.dull?.blade) || (o.shape ? null : K.edge);
     return { k: o.k, ...tipOf(e && { ...e, tip: K.edge.tip }, f, things.kg(o.k) / (f.flows ? 1 : o.n), hard(o.k)) };
+  };
+  // k 가 세계의 점 p 에서 dir 쪽으로 부딪힐 때 살에 닿는 넓이(m²). 떨어졌든 던졌든 휘둘렀든 같다. 날은 날 선 쪽으로 닿았을 때만 날이다
+  const foot = (k, p, dir) => {
+    const o = things.of(k),
+      f = things.form(k),
+      w = things.at(k, time.now()),
+      u = [-w.q[0], -w.q[1], -w.q[2], w.q[3]],
+      d = spin(u, dir),
+      { i } = spotOn(f.parts, spin(u, p.map((v, n) => v - w.p[n]))),
+      b = f.boxes[i],
+      X = [b.u, b.v, b.w].map((v, n) => ({ h: b.h[n], c: Math.abs(v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) })),
+      e = !o.shape && !o.marks?.chip && known.kinds[o.kind].edge;
+    if (e?.th) {
+      /* 날은 가장 단단한 조각의, 자루에서 먼 쪽에 섰다. 넓적한 면으로 맞으면 날이 아니다 */ const Y = f.parts.map((x) => truth.mats[x.mat ?? known.kinds[o.kind].mat].hard),
+        thin = X.reduce((a, x) => (x.h < a.h ? x : a)),
+        rest = f.boxes.filter((_, n) => Y[n] < Y[i]),
+        away = rest.length ? [0, 1, 2].reduce((s, n) => s + d[n] * (b.c[n] - rest.reduce((a, x) => a + x.c[n], 0) / rest.length), 0) : 0;
+      if (Y[i] === Math.max(...Y) && thin.c < 0.5 && away > -0.01) return press(tipOf(e, f, 1, 1));
+    }
+    /* 살은 눌려서 비스듬히 닿은 것도 이만한 깊이(GIVE)까지 감싼다 */ const L = X.map((x) => Math.min(2 * x.h, GIVE / Math.max(1e-6, x.c))),
+      n = X.reduce((a, x, j) => (x.c > X[a].c ? j : a), 0);
+    return L.reduce((a, l, j) => (j === n ? a : a * l), f.parts[i].rod ? 0.785 : 1);
   };
   // 이 힘이 이것을 딴것으로 바꾸나 { way 갈래, v 먹히는 몫, J 남은 일, all, as, ks }. grain 결과 나란한 만큼, by 받치는 것. 아무것도 안 되면 null
   const turned = (c, act, k, grain, by, on = {}) => {
@@ -54,7 +75,7 @@ export const make = ({ things, time, turns, bath, soak, hard, truth, known }) =>
       sea: room > 1e-4 ? sea : null,
       room,
       paste,
-      hard: o.shape ? things.firm(k) : HEAP,
+      hard: hard(k),
       crush: f.flows && m.bond && size && dry > 0 ? coarse(size, 0, m.bond) * kg : 0,
       knead: M.glue > 0 ? (room > 1e-4 ? STIR * room : 0) + (paste > 0 ? (1 - (o.s.knit ?? 0)) * KNEAD * kg : 0) : 0,
     };
@@ -127,5 +148,5 @@ export const make = ({ things, time, turns, bath, soak, hard, truth, known }) =>
       d = spin(u, act.dir);
     return { c, k, grain: Math.abs(d[0] * x[0] + d[1] * x[1] + d[2] * x[2]) / l };
   };
-  return { contact, turned, meets, mashes, loose, twists, braid, spends };
+  return { contact, foot, turned, meets, mashes, loose, twists, braid, spends };
 };

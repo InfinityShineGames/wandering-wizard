@@ -1,6 +1,8 @@
 // 땅의 물이 한 분을 산다. 비가 내려 스미고 고이고 흐르고 마른다. 하늘 밑이나 새는 데 밑에 놓인 그릇은 빗물을 받는다
 import { spin } from '../0-kernel/shape.js';
-export const needs = { read: ['things.all', 'things.still', 'things.at', 'things.cave', 'things.room', 'time.now', 'sky.rain', 'ground.cellOf', 'from.rain', 'from.banks', 'from.face'], submit: ['ground.flow', 'things.gain'] };
+export const needs = { read: ['things.all', 'things.still', 'things.at', 'things.cave', 'things.room', 'time.now', 'sky.rain', 'ground.cellOf', 'ground.y', 'ground.level', 'from.rain', 'from.banks', 'from.face'], submit: ['ground.flow', 'things.gain'] };
+// 마르는 만큼을 이만한 칸씩 묶어 센다(2m)
+const WIDE = 4;
 export const make = (read, submit, truth, known) => {
   const { things, time, sky, ground, from } = read,
     water = known.ground.rain;
@@ -32,6 +34,19 @@ export const make = (read, submit, truth, known) => {
     }
     return L;
   };
+  // 한 분에 마르는 두께(m). WIDE 칸씩 묶은 데마다 그 자리의 바람과 볕으로(1-world/2-from/face.js)
+  const drying = () => {
+    const { N, C } = known.ground,
+      L = [];
+    for (let j = 0; j < N; j += WIDE)
+      for (let i = 0; i < N; i += WIDE) {
+        const x = (i + WIDE / 2) * C - (N * C) / 2,
+          z = (j + WIDE / 2) * C - (N * C) / 2,
+          y = ground.level(x, z) ?? ground.y(x, z);
+        L.push(y === null || y === undefined ? 0 : Math.max(0, from.face.dries([x, y, z])) * 0.06);
+      }
+    return { n: WIDE, L };
+  };
   const CELL = known.ground.C * known.ground.C;
   return {
     run: () => {
@@ -39,7 +54,7 @@ export const make = (read, submit, truth, known) => {
         M = mm && water ? from.rain.map() : null,
         { E, S } = from.banks(),
         L = M ? catches(mm, M) : [],
-        o = { mm: water ? mm : 0, /* 한 분에 마르는 두께(m). 칸마다의 바람과 가림은 아직 안 읽는다(from.face.dries 에 점을 주면 된다) */ dry: Math.max(0, from.face.dries()) * 0.06, E, S };
+        o = { mm: water ? mm : 0, dry: drying(), E, S };
       if (M) Object.assign(o, { to: M.to, drip: M.drip, part: M.part, caught: L.map(([, c, kg]) => [c, kg]) });
       submit([['ground.flow', o], ...L.map(([k, , kg]) => ['things.gain', { kind: water, n: kg }, { in: k }, truth.why.rain])], 0);
     },

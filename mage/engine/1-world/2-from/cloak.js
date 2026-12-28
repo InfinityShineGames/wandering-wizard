@@ -17,9 +17,9 @@ export const make = ({ things, joins, bodies, known, truth }) => {
   // 열에 대한 물성. 머금은 물의 부피만큼 열이 잘 지난다
   const of = (o) => {
     const m = mat(o),
-      p = plain(m),
+      /* 1도 데우는 열은 섞을 때와 데울 때가 하나다: 든 물까지 마른 무게로 나눈 것 */ p = { ...plain(m), c: things.warmth(o.k) / Math.max(1e-9, things.dry(o.k)) },
       /* 섞여 들어간 물도 머금은 물과 같이 열을 나른다 */ w = (o.s.wet ?? 0) * (m.sip ?? 0) + (o.of ? Math.max(0, things.mix(o).sap - things.mix(o.kind).sap) : 0);
-    return w ? { ...p, lead: p.lead + (WET * w * p.dens) / 1000, ...(o.of ? { c: p.c + w * (4190 - p.c) } : {}) } : p;
+    return w ? { ...p, lead: p.lead + (WET * w * p.dens) / 1000 } : p;
   };
   // 공기가 그 사이로 지나는 올이나 알갱이의 굵기(m). 짠 것은 실이 아니라 실 속의 올이다. 알갱이로 안 된 것(발, 장작단)은 조각의 굵기
   const mesh = (k) => mat(things.of(k)).mesh ?? things.grain(k) ?? COARSE;
