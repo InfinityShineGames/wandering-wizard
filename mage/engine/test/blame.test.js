@@ -67,8 +67,8 @@ test('늘 괜찮던 것도 거듭 다치게 하면 넷째에는 그런 줄 안�
 test('처음 쥔 불에 데면 그 불을 탓한다. 지나온 나뭇가지와 마는 거의 안 탓한다. 아는 불이면 새로 탓할 것이 없다', () => {
   const near = (l, x) => x.gap === 0 && l.look[x.b].lit,
     first = [...[0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [1.5 + 0.2 * i, 0, 0.5] } })), ...[0, 1, 2].map((i) => ({ kind: '마', at: { p: [1.5 + 0.2 * i, 0, -0.5] } })), { kind: '디딤나무', at: { p: [4, 0, 0] } }],
-    does = [{ act: { do: 'rest' }, for: 120 }, { act: { do: 'go', path: [[3.4, 0, 0]] } }, { act: { do: 'join', how: 'grip', what: { p: [4, 0.1, 0], like: '디딤나무' }, n: 1 } }, { act: { do: 'rest' }, for: 90 }, { act: { do: 'rest' }, for: 1e5 }],
-    [fresh, wise] = [(l) => (l.body = l.body.filter((x) => !near(l, x))), () => {}].map((mut) => sits({ h: 12, H: 0.055, lit: '디딤나무', first, does, mut })),
+    does = [{ act: { do: 'rest' }, for: 400 }, { act: { do: 'go', path: [[3.4, 0, 0]] } }, { act: { do: 'join', how: 'grip', what: { p: [4, 0.1, 0], like: '디딤나무' }, n: 1 } }, { act: { do: 'rest' }, for: 90 }, { act: { do: 'rest' }, for: 1e5 }],
+    [fresh, wise] = [(l) => (l.body = l.body.filter((x) => !near(l, x))), () => {}].map((mut) => sits({ h: 12, H: 0.14, lit: '디딤나무', first, does, mut })),
     /* 그 앎이 그동안 얼마나 달라졌나. 처음 기억과 견준다 */ hurt = (o, f) => Math.max(0, ...Object.entries(o.m.know).filter(([k]) => f.test(k)).map(([, e]) => e.hurt ?? 0));
   ok.ok(fresh.did.some((d) => d.how === 'grip' && !d.no), '장면이 틀렸다: 못 쥐었다');
   ok.ok(hurt(fresh, /^n \d{6,} 0$|^n 5[5-9] 0$/) > 100, JSON.stringify(fresh.m.know));

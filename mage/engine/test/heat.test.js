@@ -120,7 +120,7 @@ test('숨진 몸도 덴다. 산 몸처럼 피하지는 못하고, 제 열은 내
     const w = scene([{ kind: '짚단', at: { p: [0.75, 0, 0] } }], { light: lit ? [['짚단', 0]] : [], people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { top: { start: 23 * 3600 } } });
     if (dead) w.bench.sub.submit([['bodies.die', w.k(1), w.own.time.read.now(), 'test']], 0);
     w.run(lit ? 500 : 3600);
-    return [body(w).wounds.arm ?? 0, w.T.of(w.k(1)).s.heat ?? null];
+    /* 낮은 불에 선 이는 다리가, 누운 이는 온몸이 덴다 */ return [Object.values(body(w).wounds).reduce((s, v) => s + v, 0), w.T.of(w.k(1)).s.heat ?? null];
   };
   ok.ok(run(1, 1)[0] > 1 && run(0, 1)[0] > 1);
   ok.equal(run(1, 0)[0], 0);
