@@ -674,7 +674,7 @@ export const make = (C, M, W, X) => {
           /* 거기 있어서 덜 견디는 만큼과, 여기 있으면 더 다치고 앓을 만큼 */ less = (t) => felt(m).reduce((u, g) => u + pile(G[g], R0[g] ?? 0, t) - pile(G[g], e[g] ?? 0, t), 0) + safe(t) - hurt(t),
           gain = less(long) - v * o.min - (o.make ? spoil(o.make) : 0) - drag(o),
           rate = gain / (D + long);
-        if (gain > 0 && (!best || rate > best.rate)) best = { o, e, rate, D: D + long, less, long, lead: L.sort((a, c) => press(G[c]) - press(G[a]))[0] ?? 'wet' };
+        if (gain > 0 && (!best || rate > best.rate) && (o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) best = { o, e, rate, D: D + long, less, long, lead: L.sort((a, c) => press(G[c]) - press(G[a]))[0] ?? 'wet' };
       }
       if (!best) continue;
       const { o } = best;
