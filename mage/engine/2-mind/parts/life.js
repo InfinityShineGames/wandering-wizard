@@ -94,7 +94,7 @@ export const make = (C, M, W, X) => {
     return L;
   };
   const cand = (m, x0) => {
-    /* 겪은 것에 값을 매겨 성격을 옮길 거리로 삼는다 */ if (m.marks.length) ((t) => weigh(m, t.G, t.owe, (g, x, r, n) => bear(m, g, x, r, n) - pile(x, r, n, will(m))))(tally(m));
+    /* 겪은 것에 값을 매겨 성격을 옮길 거리로 삼는다 */ if (m.marks.length || Object.keys(m.trials).length) weigh(m, tally(m).owe, (g, x, r, n) => bear(m, g, x, r, n) - pile(x, r, n, will(m)));
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
       { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
       wait = [],
