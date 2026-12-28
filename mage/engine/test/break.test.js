@@ -4,6 +4,7 @@ import ok from 'node:assert/strict';
 import { world, man, grip, rest, force } from './kit.js';
 import { more } from './tools.js';
 import { load } from '../0-land/load.js';
+import { cracks } from '../0-kernel/harm.js';
 const L = load('river'),
   slab = { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.8, 0.15, 0.8] }] };
 // 강가의 물건들을 시험 땅에 들인다
@@ -68,4 +69,14 @@ test('밑이 둥근 판인 그릇은 떨어지면 땅에 앉는다. 앞에서는
       low = Math.min(...w.T.boxes(o.k, w.own.time.read.now()).map((b) => b.c[1] - b.e[1]));
     ok.ok(o.at.p && Math.abs(low) < 0.01, kind + ' ' + low);
   }
+});
+test('흙벽은 망치 한 번에 안 뚫리고 통나무로 들이받으면 뚫린다. 벽이라서가 아니라 재질과 두께와 때린 것의 무게에서', () => {
+  const at = (kind, E, kg, round, x = {}) => {
+    const p = L.known.kinds[kind].parts[0],
+      m = { ...L.truth.mats[p.mat], ...x };
+    return cracks({ E, kg, round, hard: Math.min(m.hard, 3e7), hold: m.hold, stiff: m.stiff, dens: m.dens, th: 2 * p.th, span: Math.min(p.a, p.b) });
+  };
+  ok.ok(at('앞벽', 55, 2.7, 0.012) < 1);
+  ok.ok(at('앞벽', 200, 100, 0.12) > 1);
+  /* 짝: 같은 벽이 돌이면 그 통나무에도 안 뚫린다 */ ok.ok(at('앞벽', 200, 100, 0.12, L.truth.mats.돌) < 1, at('앞벽', 200, 100, 0.12, L.truth.mats.돌) + '');
 });
