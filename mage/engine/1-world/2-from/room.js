@@ -140,10 +140,17 @@ export const make = ({ things, bodies, sky, blocks, rev, burn, cloak, soil, know
     const v = about(f);
     return v && { V: v.floor * v.H, Q: vents(v)(HOT), has: (p) => inside(v, p) };
   };
+  // 같은 초 같은 둘레의 기온은 하나다
+  const AT = { t: -1, last: -1, M: new Map() };
   const at = (p, t) => {
-    const out = sky.air(t),
-      v = round(p);
-    if (!v) return out;
+    const v = round(p);
+    if (!v) return sky.air(t);
+    if (AT.t !== t || AT.last !== things.last()) Object.assign(AT, { t, last: things.last(), M: new Map() });
+    if (!AT.M.has(v)) AT.M.set(v, reckon(v, t));
+    return AT.M.get(v);
+  };
+  const reckon = (v, t) => {
+    const out = sky.air(t);
     const mean = (sky.air(43200) + sky.air(0)) / 2,
       earth = depth(soil.lead, soil.dens, soil.c) * DAY,
       S = [] /* [1도에 새는 열(W), 그 밖의 온도] */;
@@ -162,5 +169,5 @@ export const make = ({ things, bodies, sky, blocks, rev, burn, cloak, soil, know
     for (let i = 0; i < 20; i++) d = (d + num / (all + AIR * blow(d))) / 2;
     return out + d;
   };
-  return { at, air };
+  return { at, air, /* 그 점이 든 막힌 데. 한데면 null */ cell: round };
 };

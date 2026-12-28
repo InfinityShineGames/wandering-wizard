@@ -74,6 +74,7 @@ export const make = (known) => {
     y,
     deep,
     see: index(first.filter((o) => o.p && !o.loose && !o.flows && o.wide > HIDES).flatMap((o) => o.boxes)),
+    /* 눈길에 걸리는 것은 큰 것도 작은 것도 달린 것도 */ veil: index(first.filter((o) => o.p).flatMap((o) => o.boxes)),
     // 물가: 곁에 마른 칸이 있는 물 칸 [{ p, like }]
     shore: ground.wet.flatMap((like, c) => {
       const N = ground.N,
@@ -89,6 +90,7 @@ export const make = (known) => {
       return M;
     })(),
     HIDES,
+    /* 그 세계 사람들이 처음부터 그렇다고 여기는 것(lore.js 의 told) */ tales: known.tales,
     can: (kind, use) => !!kinds[kind]?.use?.includes(known.uses[use]),
   };
   return { ...C, /* 겪어서 아는 것 */ lore: known.lived ? loreOf(C, known.lived) : null };

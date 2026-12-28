@@ -45,7 +45,7 @@ export const land = (first = [], ground = {}, more = {}) => {
 };
 export const man = (key, p, { at, ...x } = {}) => ({ key, face: key, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, body: { hunger: 40, thirst: 40, tired: 20, sleepy: 8, gut: 0 }, at: { p, dir: x.dir ?? [0, 1], ...at }, ...x });
 // plans { 열쇠: [차례, …] }. 앞 차례가 끝나면 다음 차례를 낸다. log 에 받은 것이 쌓인다
-export const world = (people, first, plans, { ground, more, think, saved, look = 0, salt } = {}) => {
+export const world = (people, first, plans, { ground, more, think, saved, look = 0, salt, seed } = {}) => {
   const log = {},
     minds = {
       born: (q) => ({ key: q.key, plans: plans[q.key] ?? [], n: 0 }),
@@ -59,7 +59,7 @@ export const world = (people, first, plans, { ground, more, think, saved, look =
         return !a ? { acts: [{ act: { do: 'rest' }, for: 100000 }], why: '끝' } : Array.isArray(a) ? { acts: a, why: '대본' } : a;
       },
     },
-    w = build(land(first, ground, more), { strict: true, people, minds, ...(saved ? { saved } : {}), ...(salt ? { salt } : {}) }),
+    w = build(land(first, ground, more), { strict: true, people, minds, ...(saved ? { saved } : {}), ...(salt ? { salt } : {}), ...(seed ? { seed } : {}) }),
     { own } = w.bench,
     T = own.things.read;
   const k = (key) => own.bodies.read.all().find((b) => b.key === key).k;

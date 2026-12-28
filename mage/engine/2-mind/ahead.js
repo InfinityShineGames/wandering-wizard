@@ -2,9 +2,9 @@
 // 분과 느낌까지만 센다. 그것이 얼마나 못 견딜 것인지는 price.js 다
 import { gap } from './memory.js';
 import { darkAt } from '../0-kernel/day.js';
-import { LATE, GULP, BITES } from './recall.js';
+import { AWAY, LATE, GULP, BITES } from './recall.js';
 import { once } from './once.js';
-import { REACH, FADE } from './trust.js';
+import { REACH } from './trust.js';
 import { overlap } from '../0-kernel/shape.js';
 import { wafts } from '../0-kernel/nose.js';
 const /* 걷는 빠르기(m/분) */ PACE = 81;
@@ -155,7 +155,7 @@ export const make = (C, X, R, B) => {
     }
     return best;
   };
-  const rates = (m, T, p, pose, sk, { bed, wrap, extra, laid } = {}) => {
+  const rates = (m, T, p, pose, sk, { bed, wrap, extra, free } = {}) => {
     const e = { ...bare(m, pose, sk) },
       add = (q) => {
         for (const n in q ?? {}) e[n] = (e[n] ?? 0) + q[n];
@@ -167,7 +167,7 @@ export const make = (C, X, R, B) => {
       const d = gap(t.p, p);
       if (d < far) by(t.kin, d);
     }
-    /* 지닌 것은 함께 간다. 두고두고 그렇게 지낼 데를 그려 볼 때(laid)는 손에 든 것은 놓은 뒤다 */ for (const s of borne(m)) if (!laid || s.hand === undefined) by(s.kin, gaps(m, s.kin)[0] ?? 0);
+    /* 지닌 것은 함께 간다. 놓고 있거나, 두고두고 그렇게 지낼 데를 그려 볼 때(free)는 손에 든 것은 놓은 뒤다 */ for (const s of borne(m)) if (!free || s.hand === undefined) by(s.kin, 0);
     if (extra) by(extra.kin, gap(extra.p, p));
     if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
     if (pose === 'lie') {
@@ -232,11 +232,12 @@ export const make = (C, X, R, B) => {
           k = A.same(i);
         if (!t) continue;
         const go = walk(m, from, t.p);
-        if (!gaps(m, i).length) L.push({ p: aside(t.p, from, band(i, 0)), pose: 'sit', min: go, odd: 'n ' + k + ' ' + band(i, 0) });
+        if (!gaps(m, i).length) L.push({ p: aside(t.p, from, AWAY[0]), pose: 'sit', min: go, odd: 'n ' + k + ' ' + AWAY[0] });
         if (flows(t.s) || t.s.shore) continue;
         if (!laidOn(m, i, 'under') && !topped(T, t)) L.push({ p: t.p, pose: 'lie', bed: t, min: (go + HAND) * X.odds(m, 'pose', t.p) - HAND, odd: 'u ' + k });
         if (!laidOn(m, i, 'over') && A.grips(i)) L.push({ p: from, pose: 'lie', wrap: t, min: hard(m, 'grip', t, go) + HAND, odd: 'o ' + k });
       }
+    /* 쥔 것이 몸을 달라지게 하면, 놓고 그렇게 있는 것도 견준다 */ if (from === m.self.p && borne(m).some((s) => s.hand !== undefined && gaps(m, s.kin).length)) L.push(...[{ p: from, pose: m.self.pose, min: 0 }, ...L].filter((o) => !o.wrap && !o.make).map((o) => ({ ...o, free: 1, min: o.min + HAND })));
     return L;
   };
   const aside = (p, from, d) => {
@@ -301,10 +302,8 @@ export const make = (C, X, R, B) => {
       F = felt(m),
       ALL_G = [...F, 'sick', 'hurt'],
       cap = (v) => Math.max(0, Math.min(100, v)),
-      R = m.odd,
-      /* 까닭 모르게 달라지던 데의 기억: 거기서는 그만큼 또 달라지고, 떨어진 데일수록 덜하다고 여긴다 */ drift = (e, q) => Object.fromEntries([...new Set([...Object.keys(e), ...Object.keys(R)])].map((g) => [g, (e[g] ?? 0) + (R[g] ? ((d) => R[g].v / (1 + (d / R[g].r) * (d / R[g].r)) / (1 + (m.t - R[g].t) / FADE))(gap(R[g].p, q)) : 0)])),
-      /* 있을 데와 그렇게 있는 법. 저마다 느낌이 분마다 얼마나 달라지나 */ S = spots(m, T, p, 0, 1).map((o) => ((s) => ({ o, s, e: drift(rates(m, T, o.p, o.pose, s, o), o.p) }))(sky(m, o.p))),
-      R0 = drift(rates(m, T, p, 'stand', sk), p),
+      /* 있을 데와 그렇게 있는 법. 저마다 느낌이 분마다 얼마나 달라지나 */ S = spots(m, T, p, 0, 1).map((o) => ((s) => ({ o, s, e: rates(m, T, o.p, o.pose, s, o) }))(sky(m, o.p))),
+      R0 = rates(m, T, p, 'stand', sk),
       /* 거기 그렇게 n 분을 at 분 뒤부터 있으면 [[느낌마다 분마다, 몇 분], …]. 하늘은 한동안은 지금 같고, 뒤로 갈수록 그 시각의 여느 하늘이다. e 지금 하늘에서의 빠르기 */ lasting = (q, pose, e, at, n) => {
         const lid = lidded(m, q),
           h = (m.t % 86400) / 3600,
@@ -324,7 +323,7 @@ export const make = (C, X, R, B) => {
         }
         return L;
       };
-    return { G, p, T, sk, r0, F, ALL_G, cap, R, drift, S, R0, lasting };
+    return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, lasting };
   });
   return { walk, left, state, world, sorted, moved, hard, makes, rates, topped, spots, aside, mouths, ways, tried, home, spot, flush, view, scent, taste };
 };

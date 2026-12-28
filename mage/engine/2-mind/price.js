@@ -65,7 +65,7 @@ export const make = (C, X, R, B, F) => {
       R = [];
     for (const o of spots(m, T, from, 1)) {
       if (o.pose !== 'lie') continue;
-      const e = rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, { ...o, laid: 1 });
+      const e = rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, { ...o, free: 1 });
       R.push([usual(m) * o.min, Object.fromEntries(G.map((g) => [g, daily(m, g, (day[g] ?? 0) / 60, e[g] ?? 0, len)])), harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => !G.includes(g)).map(([g, k]) => [g, k * len])))]);
     }
     return R;
@@ -166,7 +166,7 @@ export const make = (C, X, R, B, F) => {
   const savor = (m, w) => (w < 0 ? 1 : -1) * press(100 * Math.abs(w), will(m));
   // 몸 m 하나가 드는 것을 세는 자. 한 번 고르는 동안 한 번만 만든다. 나에게도, 떠올린 남의 몸에도 같다
   const tally = (m) => once(m, 'tally', () => {
-    const { G, p, T, sk, r0, F, ALL_G, cap, R, drift, S, R0, lasting } = view(m),
+    const { G, p, T, sk, r0, F, ALL_G, cap, S, R0, lasting } = view(m),
       v = now(m),
       /* 어디를 사는 데로 삼을까: 다니는 데와 자던 데와 여기 가운데 */ Z = (() => {
         if (m.den && m.t - m.den.t < SPAN) return living(m, T);
@@ -243,7 +243,7 @@ export const make = (C, X, R, B, F) => {
         }, 0);
       },
       /* 무엇이 가장 많이 풀리나 */ lead = (add) => F.reduce((a, g) => ((k) => (k > a.k ? { g, k } : a))(owe(g, G[g]) - owe(g, cap(G[g] + (add[g] ?? 0)))), { g: null, k: 0 });
-    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead };
+    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead };
   });
   return { will, savor, usual, bear, living, tally };
 };

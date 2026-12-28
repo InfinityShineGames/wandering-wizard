@@ -1,10 +1,10 @@
 // 다침과 부서짐. 방금 부딪힌 것마다 받은 세기가 몸에는 상처로, 그릇과 돌에는 금으로 남는다. 떨어진 것도 던진 것도 휘두른 것도 넘어진 몸도 같은 식이다. 누가 왜 그랬는지는 모른다
 // 셋보다 많은 함수를 제출하는 까닭: 한 번 맞은 것이 상처 · 앓음 · 쓰러짐 · 손에 든 것 놓침으로 한꺼번에 나타난다
-import { FATAL, DOWN, dent, pile, vital, illOf, share, partAt, cracks, dents, bears } from '../0-kernel/harm.js';
+import { FATAL, DOWN, dent, pile, vital, illOf, soaks, keen, partAt, cracks, dents, shards, bears } from '../0-kernel/harm.js';
 import { longOf, spotOn } from '../0-kernel/cleave.js';
-import { spin } from '../0-kernel/shape.js';
+import { spin, volumeOf } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
+  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.now', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
   submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place'],
 };
@@ -35,7 +35,7 @@ export const make = (read, submit, truth, known) => {
       hit = null;
     for (const o of L) {
       const part = o.part ?? where(k, o.p),
-        E = o.J * (o.hard === Infinity ? 1 : share(skin, o.hard)) * (o.edge ?? 1);
+        /* 눌리는 압력과 닿은 넓이가 정한다. 누가 움직였는지, 떨어졌는지 휘둘렀는지는 묻지 않는다 */ E = o.J * (o.hard === Infinity ? 1 : soaks(skin, o.hard)) * (o.foot ? keen(o.foot) : 1);
       S[part] = pile(S[part], dent(part, E));
       if (E > top) {
         top = E;
@@ -82,24 +82,25 @@ export const make = (read, submit, truth, known) => {
       own = from.hard(k, x.i),
       flex = (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity;
     if (!m.hold) return false;
+    /* 결을 따라, 결을 가로질러 지금 버티는 세기 */ const [N, C] = [1, 0].map((grain) => from.now(k, x.i, { grain }));
     const E = b.E ?? b.J,
       hit = {
         hard: Math.min(own, b.hard),
         /* 두 겉이 둥글수록 좁게 닿는다. 무른 쪽이 눌리며 삼킨다 */ round: 1 / (1 / from.round(k, x.i) + 1 / (b.round ?? Infinity)),
-        /* 결이 있는 것은 얇게 두른 데와 판이 결을 따라 갈라진다. 휘는 뻣뻣함은 두 쪽의 가운데다 */ hold: m.across?.hold ?? m.hold,
-        stiff: m.across ? Math.sqrt(m.stiff * m.across.stiff) : m.stiff,
+        /* 결이 있는 것은 얇게 두른 데와 판이 결을 따라 갈라진다. 휘는 뻣뻣함은 두 쪽의 가운데다 */ hold: C.hold,
+        stiff: Math.sqrt(N.stiff * C.stiff),
         th: rind?.th ?? 2 * thin.h,
         span: mid.h,
         shell: rind?.shell ?? 0,
         part: rind?.part,
-        stand: rind && m.across && { hold: m.across.hold + (m.hold - m.across.hold) * rind.stand, stiff: m.stiff },
+        stand: rind && m.across && { hold: C.hold + (N.hold - C.hold) * rind.stand, stiff: N.stiff },
         /* 맞은 데의 바로 밑이 받쳐진 판은 휠 데가 없다 */ bedded: things.still(k) && !joins.of(k).length && from.flex(k, b.p, b.dir) === Infinity,
         kg: b.P > 0 ? (b.P * b.P) / (2 * b.J) : Infinity,
         dens: m.dens,
         flex,
       },
       /* 판은 제 면에 곧게 맞은 몫만 휜다. 제 면을 따라 맞은 몫은 그쪽 길이를 다 쪼개야 깨지고, 결을 따라 맞으면 결 사이가 벌어진다 */ up = rind ? 0 : 1 - along(thin.v),
-      split = up && { ...hit, bedded: true, flex: Infinity, span: Math.sqrt([B.u, B.v, B.w].reduce((n, v, i) => n + (v === thin.v ? 0 : along(v) * B.h[i] * B.h[i]), 0) / up), hold: m.across ? m.across.hold + (m.hold - m.across.hold) * (1 - along(g.x)) : m.hold },
+      split = up && { ...hit, bedded: true, flex: Infinity, span: Math.sqrt([B.u, B.v, B.w].reduce((n, v, i) => n + (v === thin.v ? 0 : along(v) * B.h[i] * B.h[i]), 0) / up), hold: C.hold + (N.hold - C.hold) * (1 - along(g.x)) },
       /* 질긴 것은 끊기기 앞에 우그러지며 삼킨다. 벌써 우그러진 만큼은 덜 삼킨다 */ gives = dents({ ...hit, draw: m.draw }) * (1 - (o.marks?.dent ?? 0)),
       over = (e) => Math.max(cracks({ ...hit, E: e * (1 - up) }), split ? cracks({ ...split, E: e * up }) : 0);
     if (over(E) <= 1) return false;
@@ -107,7 +108,10 @@ export const make = (read, submit, truth, known) => {
       submit([['things.shape', k, undefined, { dent: Math.min(1, Math.round(1e3 * (1 - (1 - (o.marks?.dent ?? 0)) * Math.max(0, 1 - E / gives))) / 1e3) }]], k);
       return false;
     }
-    const cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 });
+    /* 깨지는 데 든 만큼을 뺀 것이 더 잘게 부순다 */ let [lo, hi] = [0, E - gives];
+    for (let i = 0; i < 20; i++) over((lo + hi) / 2) > 1 ? (hi = (lo + hi) / 2) : (lo = (lo + hi) / 2);
+    /* 껍데기 속의 것은 껍데기와 함께 갈리지 않는다 */ const many = K.rind ? 2 : shards({ E: E - gives - hi, splits: m.across?.splits ?? m.splits, th: hit.th, vol: f.parts.reduce((n, p) => n + volumeOf(p), 0) }),
+      cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 }, { many });
     if (!cut && o.marks?.broken) return false;
     const t = time.now(),
       ops = [];

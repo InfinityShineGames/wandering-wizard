@@ -1,6 +1,7 @@
 // 모양을 가른다. 어디를 갈랐는지만 알고, 톱으로 썰었는지 휘어 부러졌는지는 모른다
 import { boxOf, overlap, volumeOf, spin } from './shape.js';
 const sqrt = Math.sqrt,
+  /* 둥근 것과 넓이가 같은 네모의 반 너비 ÷ 반지름 */ SQUARE = sqrt(3.14159265) / 2,
   dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
   add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 // 조각의 긴 쪽 { c 가운데, x 긴 쪽, l 반 길이, area 가른 자리의 넓이(m²), deep 가르려면 지나야 하는 굵기(m) }
@@ -30,12 +31,26 @@ export const spotOn = (parts, p) => {
   });
   return best;
 };
-// 조각 하나를 긴 쪽의 s 에서 둘로
-const halve = (o, s) => {
+// 긴 쪽을 따라 쪼갤 자리 { x 벌어지는 쪽, w 그쪽 반 너비, area 새로 드러나는 넓이(m²), n 몇째 축 }. 가로 두 쪽 가운데 넓은 쪽이 벌어진다. 둥근 막대는 넓이가 같은 네모 막대로 친다. s 가운데에서 벗어난 만큼
+export const ripOf = (o) => {
+  const g = longOf(o),
+    b = boxOf(o),
+    H = o.rod ? b.h.map((h, i) => (i === g.k ? h : SQUARE * h)) : b.h,
+    [n, m] = [0, 1, 2].filter((i) => i !== g.k).sort((i, j) => H[j] - H[i] || i - j);
+  /* 원판에는 긴 쪽이 없다 */ return g.flat ? null : { c: b.c, x: [b.u, b.v, b.w][n], w: H[n], area: 4 * g.l * H[m] * (o.fill ?? 1), n, H, long: [b.u, b.v, b.w][g.k], l: g.l, m };
+};
+// 조각 하나를 긴 쪽의 s 에서 둘로. along 이면 긴 쪽을 따라 쪼갠다
+const halve = (o, s, along) => {
   const g = longOf(o);
+  if (along) {
+    const r = ripOf(o),
+      { rod, r: _, plate, u, v, a, b, th, block, h, q, ...rest } = o,
+      /* 넓은 쪽부터 적은 판으로 둘 다 적는다 */ half = (at, w) => ({ ...rest, plate: add(r.c, r.x, at), u: r.long, v: r.x, a: r.l, b: w, th: r.H[r.m] });
+    return [half((s - r.w) / 2, (r.w + s) / 2), half((s + r.w) / 2, (r.w - s) / 2)];
+  }
   if (g.flat) {
     /* 원판의 두 도막은 넓이가 같은 네모판으로 적는다 */ const { rod, r, ...rest } = o,
-      e = 0.886227 * r,
+      e = SQUARE * r,
       A = (e * (r + s)) / (2 * r),
       half = (at, a) => ({ ...rest, plate: add(g.c, g.x, at), u: g.x, v: g.flat.w, a, b: e, th: g.flat.h[1] });
     return [half(A - e, A), half(A, e - A)];
@@ -65,9 +80,9 @@ const halve = (o, s) => {
   ];
 };
 // i 째 조각을 s 에서 가른 뒤 서로 떨어지는 무리들. 하나면 아직 한 덩이다. 첫 무리가 [긴 쪽의 앞(s 보다 작은 쪽)]을 가진 것이다
-// out 이면 가른 두 도막 가운데 작은 쪽이 빠져나온다: 둘러 이어진 그릇의 한 조각이 깨지면 나머지는 서로 붙어 있고 거기만 뚫린다
-export const cleave = (parts, i, s, out) => {
-  const [a, b] = halve(parts[i], s),
+// along 이면 긴 쪽을 따라 쪼갠 것이다. out 이면 가른 두 도막 가운데 작은 쪽이 빠져나온다: 둘러 이어진 그릇의 한 조각이 깨지면 나머지는 서로 붙어 있고 거기만 뚫린다
+export const cleave = (parts, i, s, out, along) => {
+  const [a, b] = halve(parts[i], s, along),
     P = parts.map((o, n) => (n === i ? a : o)).concat([b]),
     X = P.map(boxOf),
     G = P.map((_, n) => n),
@@ -87,6 +102,38 @@ export const cleave = (parts, i, s, out) => {
   P.forEach((o, n) => (R.get(top(n)) ?? R.set(top(n), []).get(top(n))).push(o));
   const first = R.get(top(i));
   return [first, ...[...R.values()].filter((g) => g !== first)];
+};
+// out 째 조각들이 저마다 떨어져 나오고, 남은 것은 서로 닿은 것끼리 한 덩이다. 첫 무리가 남은 것이다
+export const apiece = (parts, out) => {
+  const X = parts.map(boxOf),
+    left = parts.map((_, n) => n).filter((n) => !out.includes(n)),
+    L = [];
+  while (left.length) {
+    const g = [left.shift()];
+    for (let i = 0; i < g.length; i++)
+      for (let j = left.length - 1; j >= 0; j--) if (overlap(X[g[i]], X[left[j]]) >= -0.01) g.push(...left.splice(j, 1));
+    L.push(g.sort((a, b) => a - b).map((n) => parts[n]));
+  }
+  return [...L, ...out.map((n) => [parts[n]])];
+};
+// 조각 하나를 거의 네모난 n 도막으로 { n 정말 나온 수, part 그 하나 }. 부피의 합은 그대로다
+export const crumbs = (o, n) => {
+  const b = boxOf(o),
+    [t, m, l] = [0, 1, 2].sort((i, j) => b.h[i] - b.h[j] || i - j),
+    /* 원판은 넓이가 같은 네모판이다 */ flat = o.rod && b.h[1] < o.r,
+    k = o.rod ? (flat ? 0.886227 : 0) : 1,
+    long = b.h[l] * (flat ? k : 1),
+    mid = b.h[m] * (flat ? k : 1),
+    x = Math.max(1, Math.round(sqrt((n * long) / mid))),
+    y = o.rod && !flat ? 1 : Math.max(1, Math.round(n / x));
+  if (x * y < 2) return { n: 1, part: o };
+  if (o.rod && !flat) {
+    const v = [0, 1, 2].map((i) => (o.rod[1][i] - o.rod[0][i]) / (2 * x));
+    return { n: x, part: { ...o, rod: [b.c.map((c, i) => c - v[i]), b.c.map((c, i) => c + v[i])] } };
+  }
+  const { rod, r, plate, block, h, q, u, v, a, b: b0, th, ...rest } = o,
+    A = [b.u, b.v, b.w];
+  return { n: x * y, part: { ...rest, plate: b.c, u: A[l], v: A[m], a: long / x, b: mid / y, th: b.h[t] } };
 };
 // 무리를 제 밑의 가운데로 옮겨 적는다 { parts, off 옮긴 만큼 }
 export const settle = (parts) => {

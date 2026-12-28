@@ -1,23 +1,8 @@
 // 속의 셈. 물건은 성분 몇이 얼마씩 섞인 것이고(몫, 합이 1), 성분은 수만 가진 줄이다. 여기서는 그 수만 읽는다: 성분의 이름도 물건의 이름도 모른다
 // 성분의 수 { boils 이 온도에 김이 된다, sets 이 온도를 넘으면 굳는다, needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 만큼, nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg), c 1kg을 1도 데우는 열(J) }
+import { twice } from './num.js';
+import { steamy } from './steam.js';
 const near0 = (v, x) => (x === undefined ? 0 : v * x);
-// 2의 x 제곱. 기기마다 답이 같도록 더하기와 곱하기로만 센다
-export const twice = (x) => {
-  if (x < -60) return 0;
-  const n = Math.floor(Math.min(60, x)),
-    f = Math.min(60, x) - n;
-  let v = 1 + f * (0.6931472 + f * (0.2402265 + f * (0.0555041 + f * (0.0096181 + f * 0.0013334))));
-  for (let i = n; i > 0; i--) v *= 2;
-  for (let i = n; i < 0; i++) v /= 2;
-  return v;
-};
-// 물이 가득 찬 공기의 김의 압력(kPa). 여덟 제곱으로 어림한 식(Bosen 1960, 0 ~ 100도에서 몇 % 안)
-export const steamy = (T) => {
-  const x = 1.098 + Math.max(-20, Math.min(110, T)) / 100,
-    y = x * x,
-    z = y * y;
-  return 0.28868 * z * z;
-};
 // 김이 보이나. 겉에서 나온 물기(e, kPa)가 둘레의 공기(ta 도, ea kPa)와 섞이며, 섞인 공기가 머금지 못하는 만큼이 물방울이 된다. 그 짙기를 앞뒤로 size(m)만큼 겹쳐 본 것(광학 두께)
 // 물기 1kPa 는 공기 1㎥에 7.4g. 5㎛ 물방울 1g/㎥는 1m에 0.3 을 가린다
 export const mists = (e, T, ta, ea, size) => {
@@ -64,15 +49,19 @@ export const warmsUp = (m, rot = 0) => m.warms.food * (1 - rot) + rot * m.wanes 
 export const free = (m, water) => (water <= 1e-9 ? 0 : m.bind ? water / (water + m.bind) : 1);
 // 앞니가 부수는 단단함(Pa). 앞니의 힘 150N을 이 끝 30㎟에. 잠정
 export const TEETH = 5e6;
-// 이보다 굵은 알갱이는 속이 겉껍질에 갇혀 삭지 않고 나온다(m). 잠정
-const LOCK = 0.001,
-  /* 눈 것의 넷에 셋은 물이다(Rose 2015: 물 75%) */ STOOL = 4,
+// 알갱이의 속이 드러난 몫. 이보다 굵으면 속이 겉껍질에 갇힌다(m): 삼켜도 삭지 않고 나오고, 이겨도 붙지 않는다. 잠정
+const LOCK = 0.001;
+export const opens = (d) => 1 / (1 + d / LOCK);
+const /* 눈 것의 넷에 셋은 물이다(Rose 2015: 물 75%) */ STOOL = 4,
   /* 다 썩은 것 1kg이 앓게 하는 만큼. 잠정 */ FOUL = 100;
+// 안 타고 안 빼 먹힌 1kg이 앓게 하는 만큼. harm 성분에 든 독. 썩은 데서 난 독은 썩은 몫의 제곱을 따르고, foul 은 고르지 않게 썩은 것들이 섞여 그보다 더(덜) 든 만큼이다
+export const bane = (harm, s) => Math.max(0, harm + FOUL * ((s.rot ?? 0) * (s.rot ?? 0) + (s.foul ?? 0)));
+export const foulOf = (all, harm, rot) => (all - harm) / FOUL - rot * rot;
 // 삼킨 것 1kg(싱싱할 때의)에서 몸이 얻는 것 { kcal, harm, left 남아 나오는 kg }. s 지금의 상태(spent 는 몸이 벌써 빼 먹은 만큼), coarse 알갱이가 굵고 단단한 만큼(0이면 이로 부순다)
 export const meal = (m, s, coarse = 0) => {
   const b = (1 - (s.burnt ?? 0)) * (1 - (s.spent ?? 0)),
     r = s.rot ?? 0,
-    open = 1 / (1 + coarse / LOCK);
+    open = opens(coarse);
   let kcal = 0,
     left = 0;
   for (const [x, q] of m.rows) {
@@ -82,7 +71,7 @@ export const meal = (m, s, coarse = 0) => {
     kcal += near0(x * b * (1 - r) * d, q.kcal);
     left += x * b * (1 - Math.min(1, (q.kcal ?? 0) / 4000) * d);
   }
-  /* 속이 안 적힌 것(돌, 쇠)은 통째로 남는다 */ return { kcal, harm: m.harm * b + FOUL * Math.max(0, r * r + (s.foul ?? 0)), left: m.rows.length ? STOOL * left : 1 };
+  /* 속이 안 적힌 것(돌, 쇠)은 통째로 남는다 */ return { kcal, harm: b * bane(m.harm, s), left: m.rows.length ? STOOL * left : 1 };
 };
 // 굳을 수 있는 몫 0 ~ 1. 물이 모자라면 그만큼은 굳지 못한다
 export const able = (m, water) => {

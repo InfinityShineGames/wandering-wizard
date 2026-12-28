@@ -4,9 +4,10 @@
 import { boxOf, overlap, moved, spin, NOTURN } from '../0-kernel/shape.js';
 import { armOf, dives, haul, smooths, pours } from '../0-kernel/arm.js';
 import { toils } from '../0-kernel/toil.js';
+import { might } from '../1-world/2-from/pushes.js';
 import { skinOf, sheet, wraps, shoulder } from '../0-kernel/drape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.load', 'things.form', 'things.pose', 'things.room', 'things.cave', 'things.thin', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'things.still', 'things.in', 'things.back', 'things.worn', 'things.held', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.gap', 'from.base', 'from.seat', 'from.pool', 'from.up', 'from.float', 'from.lift', 'from.tied', 'from.full', 'ground.level', 'ground.y'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.load', 'things.form', 'things.pose', 'things.room', 'things.cave', 'things.thin', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'things.still', 'things.in', 'things.back', 'things.worn', 'things.held', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.gap', 'from.base', 'from.seat', 'from.pool', 'from.up', 'from.float', 'from.lift', 'from.tied', 'from.full', 'ground.level', 'ground.y', 'from.sea'],
   submit: ['things.let', 'things.grip', 'things.move', 'things.gain', 'things.shape', 'ground.pour', 'bodies.feel', 'bodies.need', 'news.put'],
 };
 // 찬 데면 빈 데를 짚어 보는 눈금과 가장 먼 만큼(m). 잠정
@@ -51,7 +52,7 @@ export const make = (read, submit, truth, known) => {
   const down = (x, p, q) => {
     /* 돌려 놓는 것은 점의 밑으로도 내려간다. 가장 낮은 데가 가리킨 데보다 조금 위에 오게 든다 */ const low = Math.min(0, ...shape(x, [0, 0, 0], q).map((b) => b.c[1] - b.e[1])),
       y = p[1] + ABOVE - low,
-      h = from.gap(x.k, shape(x, [p[0], y, p[2]], q), 0, flesh(p, things.form(x.k).reach, x.k).flatMap((o) => things.boxes(o.k, now())));
+      h = from.gap(x.k, shape(x, [p[0], y, p[2]], q), 0);
     return h === null ? null : [p[0], y - h, p[2]];
   };
   const full = (x, L, at) => !x.flows && from.full(x.k, L, at, now());
@@ -112,7 +113,7 @@ export const make = (read, submit, truth, known) => {
     const p = things.at(who, now()).p,
       y = ground.level(p[0], p[2]),
       deep = y !== null && y - ground.y(p[0], p[2]) > WAIST * bodies.of(who).tall;
-    return part * Math.max(0, things.load(k) - (deep ? 1000 * from.float.hull(k) : 0));
+    return part * Math.max(0, things.load(k) - (deep ? from.sea(p[0], p[2]).dens * from.float.hull(k) : 0));
   };
   // 펴면 얼마나 넓은가(m²). 속에 무엇이 든 것과 몸은 펴지지 않는다
   const spread = (x) => (bodies.of(x.k) || x.flows || things.in(x.k).length ? 0 : sheet((things.form(x.k).bulk / 1000) * (known.kinds[x.o.kind].fill ?? x.o.shape?.[0].fill ?? things.form(x.k).parts[0].fill ?? 1), matOf(x.k)));
@@ -133,7 +134,7 @@ export const make = (read, submit, truth, known) => {
     if (x.mine && wraps(A, matOf(x.k), r, skinOf(b.tall, things.dry(q)))) return { worn: q, p, area: A };
     const all = things.back(q).reduce((s, o) => s + felt(q, o.k), 0) + felt(q, x.k, x.n / x.o.n),
       wide = bodies.of(x.k) ? bodies.of(x.k).tall : things.form(x.k).wide;
-    return wide < shoulder(r) || all > BACK * b.strong ? null : { back: q, p, load: all / (BACK * b.strong) };
+    return wide < shoulder(r) || all > BACK * might(b) ? null : { back: q, p, load: all / (BACK * might(b)) };
   };
   // 거기 무엇이 있나. { hand } { touch } { into } { worn } { back } { at } 가운데 하나. 댈 수 없으면 null
   const where = (g, who, x) => {

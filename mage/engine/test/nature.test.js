@@ -69,6 +69,21 @@ test('물려받기: 자료의 아이는 두 부모 사이에서 나오고, 조�
     });
   }
 });
+test('물려받기: 사람의 차례를 뒤집거나 몇만 골라 세워도 얼굴도 부모도 그대로다', () => {
+  for (const l of ['hill', 'river']) {
+    const L = load(l),
+      of = (people) => Object.fromEntries(build(L, { strict: true, ...(people ? { people } : {}) }).bench.own.bodies.read.all().map((b) => [b.key, JSON.stringify([b.face, b.age, b.genes])])),
+      all = of();
+    ok.deepEqual(of([...L.truth.people].reverse()), all);
+    /* 아이만 세워도 */ const kids = L.truth.people.filter((q) => !q.nature),
+      few = of(kids);
+    ok.ok(kids.length > 0);
+    for (const k in few) ok.equal(few[k], all[k]);
+    /* 까닭을 뒤집으면: 부모의 타고난 것이 다르면 아이도 다르다 */ const P = L.truth.people.map((q) => (q.nature ? { ...q, nature: Object.fromEntries(Object.keys(q.nature).map((n) => [n, 0.9])) } : q)),
+      odd = of(P);
+    for (const q of kids) ok.notEqual(odd[q.key], all[q.key]);
+  }
+});
 test('물려받기: 부모의 성격이 살며 변해도 그 몸에서 난 아이는 타고난 것만 받는다', () => {
   const w = build(load('hill'), { strict: true }),
     { own, minds } = w.bench,

@@ -11,9 +11,9 @@ import { scat, spots, tale } from './lives.js';
 const { known: K, truth: B } = load('brook'),
   RAW = fs.readFileSync(new URL('./lived.json', import.meta.url));
 // 마 셋을 둔 배고픈 사람. 둘은 시켜서 먹이고 그 뒤로는 제가 고른다. rot 마가 썩은 만큼
-const farm = (rot, sec) => {
+const farm = (rot, sec, nature = {}) => {
   const names = ['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름'],
-    w = home([man(1, [0, 0, 1], { nature: {}, body: { hunger: 60, thirst: 5, tired: 5, sleepy: 5, gut: 0 }, force: 1 })], [{ kind: '마', n: 3, at: { p: [0.6, 0, 1] } }], {
+    w = home([man(1, [0, 0, 1], { nature, body: { hunger: 60, thirst: 5, tired: 5, sleepy: 5, gut: 0 }, force: 1 })], [{ kind: '마', n: 3, at: { p: [0.6, 0, 1] } }], {
       ground: ground(),
       start: 9 * 3600,
       force: { 1: [[grip([0.6, 0, 1], '마', 2), gulp({ hand: 0, like: '마' }, 2)]] },
@@ -23,7 +23,6 @@ const farm = (rot, sec) => {
   w.run(sec);
   return w;
 };
-const swallowed = (w) => w.did(1).filter((d) => d.do === 'gulp').reduce((n, d) => ((n[d.act.what.like] = (n[d.act.what.like] ?? 0) + (d.n ?? 0)), n), {});
 test('겪은 것은 그때 지각한 모습으로 남는다: 썩은 마를 먹고 앓으면 썩은 마를 탓하고, 성한 마의 앎은 그대로다', () => {
   const A = common({ ...K, lived: JSON.parse(RAW) }).lore,
     fine = 'e ' + A.same(A.kin({ like: '마', n: 1, look: {} }).i),
@@ -33,8 +32,11 @@ test('겪은 것은 그때 지각한 모습으로 남는다: 썩은 마를 먹�
   assert.ok(Object.entries(bad.know).some(([k, v]) => /^(l )?e /.test(k) && v.sick > 3), '먹은 것이 앓게 했다고 안다');
   assert.ok(good.know[fine] && !(good.know[fine].sick > 0), '성한 마를 먹은 짝은 성한 마의 앎이 는다');
 });
-test('역한 것은 겪어 본 것이든 아니든 그만큼 못 견딜 것이다: 성한 마가 곁에 있으면 제 똥을 안 먹는다', () => {
-  assert.equal(swallowed(farm(0, 5 * 3600)).뒷거름 ?? 0, 0);
+test('역한 것은 겪어 본 것이든 아니든 그만큼 못 견딜 것이다: 냄새를 꺼리지 않는 사람이 여느 사람보다 제 똥을 갑절 넘게 삼킨다', () => {
+  const dung = (nature) => farm(0, 5 * 3600, nature).did(1).filter((d) => d.do === 'gulp' && d.act.what.like === '뒷거름').reduce((s, d) => s + d.n, 0),
+    plain = dung({}),
+    blunt = dung({ 끌림: 0 });
+  assert.ok(blunt > 2 * plain && blunt > 0.2, `여느 ${plain}kg, 안 꺼리는 이 ${blunt}kg`);
 });
 test('그려 본 데와 정말 놓는 데가 같다: 놓았다 집었다를 되풀이하지 않는다', () => {
   for (const s of [1, 2]) {

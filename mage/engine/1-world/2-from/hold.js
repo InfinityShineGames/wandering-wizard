@@ -1,10 +1,11 @@
 // 무엇이 무엇에 닿고 이어져 서로 버티나. 닿은 데 · 이은 데 · 박힌 데를 모아 하중 계산(0-kernel/strain.js)에 넣을 모양으로 만든다. 무리는 적어 두지 않고 셀 때마다 따라간다
-import { touch, grounded, SUNK, TOUCH } from '../../0-kernel/touch.js';
+import { touch, grounded, ROUND, SUNK, TOUCH } from '../../0-kernel/touch.js';
 import { rooted } from '../../0-kernel/strain.js';
-import { firmness } from '../../0-kernel/force.js';
+import { nowOf } from '../../0-kernel/force.js';
 import { spin, moved, hull, apart } from '../../0-kernel/shape.js';
 import { spanOf, springOf, plateOf } from '../../0-kernel/harm.js';
 import { longOf } from '../../0-kernel/cleave.js';
+import { strand as strandOf, stretch, twine } from '../../0-kernel/yarn.js';
 import { able, FULL, might } from './pushes.js';
 // 홈에 끼우고 쐐기를 박은 이음 하나가 버티는 힘(N). 옛 집의 이음은 끈 일흔다섯 번 감은 만큼이었다(stood.js 의 ties 75 × 끈 한 번 170N)
 const FIT = 75 * 170,
@@ -15,9 +16,11 @@ const FIT = 75 * 170,
   /* 한 무리로 세는 가장 많은 수. 넘으면 먼 것은 움직이지 않는 것으로 친다. 잠정 */ MANY = 60,
   /* 두 손을 벌려 쥔 사이의 반. 키의 이만큼(어른 25cm). 잠정 */ APART = 0.15,
   /* 덩이를 칠 때 밑의 것까지 함께 물러나는 뻣뻣함(N/m). 잠정 */ FIRM = 2e5,
+  /* 한 번 뒤집힌 흙은 이만큼 무르다. 옛 doing.js LOOSE */ TURNED = 4,
   /* 나무의 결을 가로질러 손바닥 반만 한 데를 누를 때의 뻣뻣함(N/m): 4e8Pa × 5cm */ PRESS = 2e7;
 export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
-  const FORM = new WeakMap() /* 모양 → { c 무게중심, ms 상자마다의 무게 몫, thin 가장 얇은 데 } */;
+  const FORM = new WeakMap() /* 모양 → { c 무게중심, ms 상자마다의 무게 몫, thin 가장 얇은 데 } */,
+    CORDS = new WeakMap() /* 모양 → 끈으로 쓸 때의 가닥 */;
   const mat = (o, i) => truth.mats[things.form(o.k).parts[i]?.mat ?? kinds[o.kind].mat] ?? {};
   const inner = (k) => {
     const f = things.form(k);
@@ -64,13 +67,32 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     }
     return L;
   };
+  // 물건 k 의 i 째 조각의 재질이 지금 버티는 세기
+  const now = (k, i = 0, how) => nowOf(truth.mats[truth.kinds[things.of(k).kind]?.rind?.mat] ?? mat(things.of(k), i), things.of(k).s, how);
+  // 거기서 부딪히거나 박힌 것을 받는 땅이나 물 { hard, dens, stiff, deep, kind }. sea 면 고인 물. 다진 길과 갈아엎은 밭과 모래는 저마다 단단하고, 젖으면 무르고, 한 번 뒤집힌 흙은 훨씬 무르다
+  const bed = (p, sea) => {
+    const c = p ? ground.cellOf(p[0], p[2]) : -1,
+      w = sea && c >= 0 ? ground.pool(c) : null;
+    if (w) {
+      const m = truth.mats[kinds[w.kind].mat];
+      return { hard: nowOf(m).hard, dens: m.dens, deep: Math.max(0.001, ground.level(p[0], p[2]) - ground.y(p[0], p[2])), kind: w.kind };
+    }
+    const s = c < 0 ? null : truth.ground.soils?.[ground.soil(p[0], p[2])],
+      m = truth.mats[truth.ground.mat] ?? { hard: 1e6 },
+      /* 물 밑은 흠뻑 젖어 있다 */ wet = !s ? (truth.ground.damp ?? 0.4) : ground.runny(c) ? 1 : ground.damp(c);
+    return { hard: nowOf(s?.hard ? { ...m, hard: s.hard } : m, { wet }).hard / (c >= 0 && ground.dug(c) > 0 ? TURNED : 1), dens: ground.dens, stiff: m.stiff, deep: Infinity };
+  };
+  // 흙이 박힌 것을 붙드는 세기도 그 흙이 단단한 만큼이다. 적힌 grip 은 여느 풀밭(물기 0.4)의 값이다
+  const earth = (p) => {
+    const { hard } = bed(p);
+    return { hard, grip: (truth.ground.grip * hard) / nowOf(truth.mats[truth.ground.mat] ?? {}, { wet: 0.4 }).hard };
+  };
   // 땅에 박힌 것을 뽑거나 뿌리째 데려가는 데 드는 힘(N). 박히지 않았으면 0
   const root = (k) => {
-    const E = truth.mats[truth.ground.mat] ?? { hard: 1e6 };
     return soil(boxes(k)).reduce((n, { b, d }) => {
       if (d <= SUNK) return n;
       const round = b.round ? 1.57 : 2;
-      return n + rooted({ deep: d, around: round * 2 * (Math.abs(b.v[1]) > 0.7 ? b.h[0] + b.h[2] : b.e[0] + b.e[2]), foot: 0, grip: truth.ground.grip, hard: E.hard }).up;
+      return n + rooted({ deep: d, around: round * 2 * (Math.abs(b.v[1]) > 0.7 ? b.h[0] + b.h[2] : b.e[0] + b.e[2]), foot: 0, ...earth(b.c) }).up;
     }, 0);
   };
   // k 에 닿은 것들 [{ k 또는 0, n 저쪽이 k 를 미는 쪽, P 점들, d, b k 의 상자, r 둥근 데로 닿았나 }]. B 를 주면 거기 놓았다고 치고
@@ -106,23 +128,49 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     }
     return L;
   };
-  // 타고 남은 성한 몫
-  const sound = (o) => Math.max(0, 1 - (o.s.burnt ?? 0) / (1 - (truth.mats[kinds[o.kind].mat].char ?? 0)));
   // 이음 하나가 버티는 힘(N)
   const cap = (j) => {
-    /* 홈에 끼운 것은 둘 가운데 더 탄 쪽만큼 */ if (j.by.fit) return FIT * (j.firm ?? 1) * Math.min(...[j.a, j.b].map((k) => (k && things.of(k) ? sound(things.of(k)) : 1)));
+    /* 홈에 끼운 것은 둘 가운데 더 탄 쪽만큼 */ if (j.by.fit) return FIT * (j.firm ?? 1) * Math.min(...[j.a, j.b].map((k) => (k && things.of(k) ? now(k).left : 1)));
     if (j.by.k !== undefined) {
       const o = things.of(j.by.k);
-      return o ? tieOf(o.kind) * (j.by.turns ?? 1) * (j.firm ?? 1) * sound(o) : 0;
+      return o ? (strand(o.k)?.N ?? 0) * (j.by.turns ?? 1) * (j.firm ?? 1) * now(o.k).left : 0;
     }
-    /* 붙인 것: 붙은 넓이만큼. 젖어 있는 동안은 무른 만큼 덜 버틴다. 버티는 세기를 모르는 재질은 단단함의 열에 셋. 잠정 */ const o = things.of(j.a),
-      m = truth.mats[kinds[o.kind].mat];
-    return ((m.hold ?? 0.3 * (m.hard ?? 0)) * (j.by.area ?? 0) * (j.firm ?? 1) * firmness(m, o.s.wet ?? 0, o.s.heat ?? 20)) / (m.hard || 1);
+    /* 붙인 것: 붙은 넓이만큼. 버티는 세기를 모르는 재질은 단단함의 열에 셋. 잠정 */ const N = now(j.a);
+    return (N.hold ?? 0.3 * N.hard) * (j.by.area ?? 0) * (j.firm ?? 1);
   };
   // 이은 데의 반 너비(m). 이만한 지레로 비트는 힘을 버틴다
   const wide = (j) => Math.max(0.02, Math.min(0.3, inner(j.a).thin, j.b ? inner(j.b).thin : 0.3));
-  // 한 번 감은 것이 버티는 힘. 꼬아 만든 것은 자료에 있고, 그냥 부드러운 것은 훨씬 여리다. 뻣뻣한 것은 감기지 않는다. 잠정
-  const tieOf = (kind) => truth.kinds[kind]?.tie ?? (truth.mats[kinds[kind].mat].soft ? 20 : 0);
+  // 이 다발을 비비면 어떤 가닥이 되나(0-kernel/yarn 의 twine). how { F 비비는 힘 } 또는 { r 꼬던 굵기 }. 벌써 꼬였거나 짜였거나 올이 아니면 null
+  const braid = (k, how) => {
+    const o = things.of(k),
+      f = things.form(k),
+      m = truth.mats[kinds[o.kind].mat];
+    if (!m.yarn || m.ply || f.flows || o.at.twig !== undefined || f.parts.some((p) => p.cord)) return null;
+    const V = f.kg / (m.pile?.solid ?? m.dens),
+      t = twine({ V, L: stretch(f.parts), d: things.grain(k), shear: m.yarn.shear, rub: rub(k) }, how);
+    return t && { ...t, V, key: `twist:${Math.round(t.r * 1e4)}` };
+  };
+  // 꼬던 것 { key, t 그 가닥, W 여태 비튼 일 }. 없으면 null
+  const spun = (k) => {
+    const w = things.of(k).s.work,
+      key = w && Object.keys(w).find((n) => n.startsWith('twist:')),
+      t = key && braid(k, { r: +key.slice(6) / 1e4 });
+    return t ? { key, t, W: w[key] } : null;
+  };
+  // 이것을 끈으로 쓰면 어떤 가닥인가(0-kernel/yarn.js). 뻣뻣한 것은 감기지 않는다(null). 모양과 재질과 꼬인 만큼에서 센다
+  const strand = (k) => {
+    const f = things.form(k),
+      o = things.of(k),
+      K = kinds[o.kind],
+      s = spun(k),
+      how = { per: K.per, d: things.grain(k), rub: rub(k) };
+    /* 포갠 것은 하나씩 꼬인다. 여기서 주는 것은 하나의 몫이다 */ if (s) return strandOf(f, truth.mats[K.mat], { ...how, spun: { t: s.t, part: Math.min(1, s.W / s.t.J) / Math.max(1, o.n) } });
+    const at = o.kind;
+    let L = CORDS.get(f);
+    if (!L) CORDS.set(f, (L = new Map()));
+    if (!L.has(at)) L.set(at, strandOf(f, truth.mats[K.mat], how));
+    return L.get(at);
+  };
   const spot = (k, p) => {
     const w = things.at(k, time.now()),
       d = spin(w.q, p);
@@ -147,7 +195,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     return { ks: [...S], T };
   };
   // 하중 계산에 넣을 조각과 붙든 데. ks 는 번호들. 번호의 차례가 답에 남지 않게 놓인 데로 늘어놓는다
-  const frame = (ks, { T = new Map(), push = [], gone = new Set(), less = new Set(), damp = 1 } = {}) => {
+  const frame = (ks, { T = new Map(), push = [], gone = new Set(), less = new Set() } = {}) => {
     const K = ks.map((k) => [k, named(k)]).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] - b[0])).map((x) => x[0]),
       I = new Map(K.map((k, i) => [k, i])),
       P = K.map((k) => {
@@ -157,9 +205,6 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       }),
       L = [];
     for (const [k, p, F] of push) if (I.has(k)) P[I.get(k)].push.push([p, F]);
-    const grip = truth.ground.grip * damp,
-      earth = truth.mats[truth.ground.mat] ?? { hard: 1e6 },
-      hard = firmness(earth, truth.ground.damp ?? 0.4);
     K.forEach((k, a) => {
       const B = T.get(k) ?? touches(k);
       T.set(k, B);
@@ -174,7 +219,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
           const x = t.b,
             /* 땅의 겉을 지나는 데에서 밑으로 깊이의 열에 넷. 흙이 붙드는 가운데다. 옛 strain.js */ y = ground.y(x.c[0], x.c[2]) - 0.4 * t.d,
             side = Math.abs(x.v[1]) > 0.7 || x.round ? 2 * (x.h[0] + x.h[2]) : 2 * (x.e[0] + x.e[2]);
-          L.push({ a, b: -1, p: [x.c[0], y, x.c[2]], kind: 'root', r: t.d, cap: rooted({ deep: t.d, around: x.round ? 1.57 * side : 2 * side, foot: x.round ? 3.14 * x.h[0] * x.h[0] : 4 * x.e[0] * x.e[2], grip, hard }), deep: t.d });
+          L.push({ a, b: -1, p: [x.c[0], y, x.c[2]], kind: 'root', r: t.d, cap: rooted({ deep: t.d, around: x.round ? 1.57 * side : 2 * side, foot: x.round ? 3.14 * x.h[0] * x.h[0] : 4 * x.e[0] * x.e[2], ...earth(x.c) }), deep: t.d });
         }
       }
     });
@@ -266,7 +311,11 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const f = things.form(k),
       w = things.at(k, time.now()),
       b = things.boxes(k, time.now())[0],
-      S = L.filter((t) => t.n[0] * dir[0] + t.n[1] * dir[1] + t.n[2] * dir[2] < -0.3).flatMap((t) => t.P);
+      S = L.filter((t) => t.n[0] * dir[0] + t.n[1] * dir[1] + t.n[2] * dir[2] < -0.3).flatMap((t) => {
+        /* 땅에 선 둥근 것은 네 점(ROUND)만 짚었지만 가장자리까지 닿아 있다 */ if (t.k || t.r || !t.b.round) return t.P;
+        const c = t.b.v[1] > 0 ? -t.b.h[1] : t.b.h[1];
+        return t.P.map((p) => p.map((v, i) => ((m) => m + (v - m) / ROUND)(t.b.c[i] + c * t.b.v[i])));
+      });
     if (!S.length) return 0;
     const X = [b.u, b.v, b.w].map((v, i) => ({ v, h: b.h[i], n: Math.abs(v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]) })).sort((x, y) => y.n - x.n),
       side = X.slice(1).map((x) => {
@@ -305,5 +354,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
-  return { flex, jolt, behind, named, sound, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
+  return { flex, jolt, behind, named, now, bed, earth, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, strand, braid, spun, inner, spot, boxes, rub, mat };
 };

@@ -42,6 +42,7 @@ import * as slip from '../2-law/slip.js';
 // 만들기와 자람:
 import * as mash from '../2-law/mash.js';
 import * as turn from '../2-law/turn.js';
+import * as twist from '../2-law/twist.js';
 import * as bake from '../2-law/bake.js';
 import * as rot from '../2-law/rot.js';
 import * as grow from '../2-law/grow.js';
@@ -120,6 +121,8 @@ export const REACT = [
   ['skin', skin],
   // 만들기와 자람:
   ['turn', turn],
+  ['twist', twist],
   ['mash', mash],
+  ['grow', grow],
   // 병과 짐승:
 ];

@@ -1,5 +1,6 @@
 // 있는 것 모두의 자리와 모양과 상태. 물건도 물도 벽도 사람의 몸도 여기 한 곳에만 있다
 // 돌려주는 것은 얼려 있고, 바꿀 때마다 새것으로 갈아 끼운다
+import { nowOf } from '../../0-kernel/force.js';
 import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, swing, NOTURN } from '../../0-kernel/shape.js';
 import { carried, handOf } from '../../0-kernel/carried.js';
 import { meal, mix, TEETH, warmsUp } from '../../0-kernel/stuff.js';
@@ -358,7 +359,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     return formOf(o).flows || n >= o.n - 1e-9 || f(n) || f(o.n - n);
   };
   // 한 사람의 손 앞
-  const held1 = (h, t) => handOf(read.at(h, t), formOf(need(h)).hi[1]);
+  const held1 = (h, t) => handOf(read.at(h, t), formOf(need(h)));
   const read = {
     // 그 속에 더 들어갈 L · 그만큼이 차지하는 L · 담는 속 · 가장 얇은 쪽
     room,
@@ -398,7 +399,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       const o = need(k),
         K = known.kinds[o.kind];
       /* 붙은 몫은 반죽처럼, 안 붙은 몫은 알갱이처럼 눌린다 */ const glued = K.flows ? (o.shape ? 1 : (o.s.knit ?? 0)) : 0;
-      return glued ? 1 / (glued / Math.max(300, 3 * read.stands(k)) + (1 - glued) / truth.mats[K.mat].hard) : truth.mats[K.mat].hard;
+      return glued ? 1 / (glued / Math.max(300, 3 * read.stands(k)) + (1 - glued) / nowOf(truth.mats[K.mat], o.s).hard) : nowOf(truth.mats[K.mat], o.s).hard;
     },
     own: (k) => {
       const o = need(k);
@@ -458,10 +459,11 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
           p = [0, 1, 2].map((i) => L.reduce((s, x) => s + x.p[i], 0) / L.length);
         return { p, q: L[0].q };
       }
+      if (a.hand) return (({ p, q }) => ({ p, q }))(held1(a.hand[0], t));
       const h = holderOf(a)[0],
         w = read.at(h, t),
         f = formOf(need(h)),
-        arm = a.hand ? [0, f.hi[1] * 0.55, 0.3] : a.back !== undefined ? [0, f.hi[1] * 0.6, -0.2] : [0, (f.lo[1] + f.hi[1]) / 2, 0],
+        arm = a.back !== undefined ? [0, f.hi[1] * 0.6, -0.2] : [0, (f.lo[1] + f.hi[1]) / 2, 0],
         s = spin(w.q, arm);
       return { p: [w.p[0] + s[0], w.p[1] + s[1], w.p[2] + s[2]], q: w.q };
     },

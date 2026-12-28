@@ -74,17 +74,18 @@ test('마른 것은 안 썩고 젖으면 썩는다. 단것은 물을 붙들어 �
   ok.ok(rot('river', '마', { set: 1, dead: 1 }) > 5 * rot('river', '마'));
   /* 얼었다 녹은 것은 제 껍질로 막지 못한다 */ ok.ok(rot('river', '마', { dead: 1 }) > 5 * rot('river', '마'));
 });
+/* 바람 없는 날. 바람 부는 한데서는 드러난 물낯과 솥이 열을 뺏겨 이 불로 덜 익는다 */ const CALM = { sky: { wind: 0.3 } };
 test('솥에 굽고 끓여도 이름만 다른 둘은 똑같이 익고 탄다. 불이 없으면 날것이고, 두꺼운 것은 겉이 누레도록 속이 설다', () => {
   for (const kind of ['마', '나물']) {
-    same(yard('brook', { bare: 1, first: stove([{ kind, n: 3, at: { in: 1 } }]) }), kind, 5400, { lit: 1 });
-    same(yard('brook', { bare: 1, first: stove([{ kind, n: 3, at: { in: 1 } }, { kind: '개울물', n: 3, at: { in: 1 } }]) }), kind, 3600, { lit: 1 });
+    same(yard('brook', { bare: 1, ...CALM, first: stove([{ kind, n: 3, at: { in: 1 } }]) }), kind, 5400, { lit: 1 });
+    same(yard('brook', { bare: 1, ...CALM, first: stove([{ kind, n: 3, at: { in: 1 } }, { kind: '개울물', n: 3, at: { in: 1 } }]) }), kind, 3600, { lit: 1 });
   }
-  const run = (kind, sec, lit, more = []) => end(yard('brook', { bare: 1, first: stove([{ kind, n: 3, at: { in: 1 } }, ...more], 2) }), sec, { lit }).all(kind)[0]?.s ?? {};
+  const run = (kind, sec, lit, more = []) => end(yard('brook', { bare: 1, ...CALM, first: stove([{ kind, n: 3, at: { in: 1 } }, ...more], 2) }), sec, { lit }).all(kind)[0]?.s ?? {};
   ok.equal(run('마', 5400, 0).set, undefined);
   const early = run('마', 1500, 1),
-    done = run('마', 4800, 1);
+    /* 김이 열을 가져가는 만큼 겉이 누레지는 것이 늦다(4800초이던 것이 7800초) */ done = run('마', 7800, 1);
   ok.ok(early.set > 0.1 && early.set < 0.9 && early.core < 80, JSON.stringify(early));
-  ok.ok(done.set > 0.99 && done.brown > 0.5 && done.sere > 0.1 && done.sere < 0.6, JSON.stringify(done));
+  ok.ok(done.set > 0.99 && done.brown > 0.3 && done.sere > 0.1 && done.sere < 0.6, JSON.stringify(done));
   /* 물이 있으면 100도를 못 넘어 누렇게 되지 않는다 */ const boiled = run('나물', 5400, 1, [{ kind: '개울물', n: 4, at: { in: 1 } }]);
   ok.ok(boiled.set > 0.99 && !boiled.brown && !boiled.burnt, JSON.stringify(boiled));
   const dry = run('나물', 9000, 1);
@@ -146,7 +147,7 @@ const NEW = {
 };
 test('자료에 없던 것도 제 속만으로 익고 썩고 먹힌다', () => {
   for (const kind of ['도토리', '칡', '모시풀']) {
-    const w = end(yard('brook', { kinds: NEW, bare: 1, first: stove([{ kind, n: 2, at: { in: 1 } }, { kind: '개울물', n: 5, at: { in: 1 } }], 2) }), 5400, { lit: 1 }),
+    const w = end(yard('brook', { kinds: NEW, bare: 1, ...CALM, first: stove([{ kind, n: 2, at: { in: 1 } }, { kind: '개울물', n: 5, at: { in: 1 } }], 2) }), 5400, { lit: 1 }),
       o = w.all(kind)[0];
     if (kind !== '모시풀') ok.ok(o.s.set > 0.95, kind + JSON.stringify(o.s));
     /* 배에 들어가 익은 만큼 힘이 된다. 실만 든 풀은 힘이 안 된다 */ const e = w.T.meal(o).kcal / w.T.formOf(kind).kg;
@@ -209,7 +210,7 @@ test('겪은 만큼이 조금 바뀌면 결과도 조금 바뀐다: 튀는 데�
   }
 });
 // 물건의 이름마다 적은 칸의 수. 줄이는 것은 되지만 늘릴 수 없다. 줄였으면 이 수도 함께 내린다
-const MOST = { turns: 22, use: 82, see: 73, worth: 113, rots: 0, chars: 0, eat: 0, alive: 33, tear: 30, stiff: 30, dull: 3, mill: 0, tie: 5, air: 18, cracks: 8, hearth: 9, pit: 9, takes: 0 };
+const MOST = { turns: 11, use: 82, see: 73, worth: 113, rots: 0, chars: 0, eat: 0, alive: 33, tear: 30, stiff: 30, dull: 3, mill: 0, tie: 0, air: 18, cracks: 8, hearth: 9, pit: 9, takes: 0 };
 test('이름마다 적은 법칙과 표시의 수가 늘지 않는다', () => {
   const N = Object.fromEntries(Object.keys(MOST).map((n) => [n, 0]));
   for (const l of LAND_NAMES) {

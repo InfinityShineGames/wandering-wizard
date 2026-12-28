@@ -1,6 +1,7 @@
 // 지금 뜨거운 것들이 어디서 얼마나 열을 내고, 이 자리가 얼마나 뜨거운가. 타는 것도 달궈진 돌도 여기서는 「어디에 있는, 이만큼 센 열」일 뿐이다
 import { between } from '../../0-kernel/sight.js';
-import { behind, breezy, chord, depth, loses, nearest, plume, seeps, STEAM, sum, tall, strays, touching } from '../../0-kernel/heat.js';
+import { behind, breezy, chord, depth, loses, nearest, plume, seeps, sum, tall, strays, touching } from '../../0-kernel/heat.js';
+import { boil } from '../../0-kernel/steam.js';
 const sqrt = Math.sqrt,
   PI4 = 12.566,
   /* 숯불이 내는 빛은 불꽃의 이만큼 · 이보다 약한 열은 세지 않는다(W/㎡) · 탄 열 가운데 빛으로 사방에 가는 몫. 옛 엔진의 값 */ GLOW = 0.1,
@@ -55,7 +56,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     const rho = dry / Math.max(1e-9, V * n),
       R = depth(m.lead, Math.max(1, rho), m.c),
       /* 속까지 가는 길이 그보다 짧으면 통째로다 */ kg = cloak.halves(k)[0] <= R ? dry : Math.min(dry, A * R * rho);
-    return { A, under, kg, C: kg * m.c + (things.kg(k) - dry) * 4190, part: Math.min(1, HEATED / A), deep: (dry - kg) * m.c };
+    return { A, under, kg, C: kg * m.c, part: Math.min(1, HEATED / A), deep: (dry - kg) * m.c };
   };
   // 타는 것의 둘레. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다. { p 가운데, reach 불길의 높이, bare 밑을 뺀 겉넓이, side 옆이 트인 몫, shows 겉에서 보이나, 그리고 cloak 이 센 것 }
   const SITES = new Map();
@@ -167,7 +168,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       d = draws(f),
       q = fuel(o),
       p = d.p,
-      /* 바닥 가까이는 바람이 느리다 */ blow = breezy(breeze.at(p) * Math.max(0.25, Math.min(1, 0.25 + 0.85 * (p[1] - (ground.y(p[0], p[2]) ?? p[1]))))),
+      blow = breezy(breeze.on(f.k).v),
       /* 막힌 데서 쓴 만큼 묽어진 공기. 덮은 것 사이로 바로 번져 드는 몫은 벌써 그만큼 적다 */ stale = f.stale ?? 0,
       ember = q.was >= 1 - q.char - 1e-9 ? 2 : d.s - d.void * Math.min(1, stale / THIN) < FLAME ? 1 : 0,
       W0 = ember ? COAL * RED * SITES.get(f.k).bare : open(mat(o), q.kg, q.heat, q.coal),
@@ -297,12 +298,10 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       dy = y * part;
     const far = sqrt(x * x + z * z);
     let h = far * part;
-    const high = f.site.reach,
-      w = sky.wind();
-    if (w > 6 && h > 1e-6 && breeze.open(f.p) > 0.5) {
-      const d = sky.blows(),
-        c = (x * d[0] + z * d[1]) / far;
-      if (c > 0) h = Math.max(0, h - c * w * high * 0.12);
+    /* 불길은 스치는 바람만큼 그 쪽으로 눕는다 */ if (h > 1e-6) {
+      const high = f.site.reach,
+        { v, dir } = breeze.wind([f.p[0], f.p[1] + high / 2, f.p[2]], { k: f.k });
+      h = Math.max(0, h - (Math.max(0, x * dir[0] + z * dir[2]) / far) * v * high * 0.12);
     }
     h = Math.max(0, h - r);
     /* 아무리 가까워도 타는 겉이 내는 빛보다 더 받지는 않는다 */ const near = (RAYS * f.W) / Math.max(f.site.bare + f.site.under, PI4 * (h * h + dy * dy * (dy > 0 ? 1 : 1.5)));
@@ -355,8 +354,9 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       const T = things.of(k).s.heat ?? 0;
       if (T <= 100) return [0, 0];
       const { C } = rind(k),
-        n = Math.min(kg, (C * (T - 100)) / STEAM);
-      return [n, (n * STEAM) / C];
+        one = boil(sky.air(time.now())),
+        n = Math.min(kg, (C * (T - 100)) / one);
+      return [n, (n * one) / C];
     },
     /* 겉에서 불빛이 보이나 */ shows: (k) => now().some((f) => f.k === k && f.shows),
     // 밝기가 읽는 것 [{ p, W, of }]. 켜지고 꺼지고 눈에 띄게 달라질 때만 새 목록이다

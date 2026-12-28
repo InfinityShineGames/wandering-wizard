@@ -96,6 +96,7 @@ export const make = (C, W, X, R, B, F) => {
   };
   // 거기 가서 그렇게 있는다. 덮을 것이 있으면 먼저 쥐고, 누운 뒤에 덮는다
   const stay = (m, o, sec) => {
+    if (o.free) return ((L) => L && [...X.free(m), ...L])(stay(m, { ...o, free: 0 }, sec));
     const rest = { act: { do: 'rest' }, for: sec },
       h = o.wrap ? m.self.hands.findIndex((q) => kin(q) === o.wrap.kin) : -1,
       on = o.wrap && m.self.pose === 'lie' && gap(o.wrap.p, m.self.p) < 0.8;
@@ -110,7 +111,7 @@ export const make = (C, W, X, R, B, F) => {
     const P = o.p === m.self.p ? [] : W.near(m, o.p, 0.35);
     if (!P) return null;
     const e = P.at(-1) ?? m.self.p;
-    return [...X.go(m, P), { act: { do: 'pose', pose: o.pose } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [e[0], e[1] + 0.3, e[2]] } } }] : []), rest];
+    /* 어디에 그렇게 있으려는지를 적는다. 안 되면 그 자리가 안 됐던 데로 남는다 */ return [...X.go(m, P), { act: { do: 'pose', pose: o.pose, ...(o.p === m.self.p ? {} : { at: [o.p[0], e[1], o.p[2]] }) } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [e[0], e[1] + 0.3, e[2]] } } }] : []), rest];
   };
   return { take, leg, bring, draw, join, eat, stay };
 };

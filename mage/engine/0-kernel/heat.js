@@ -5,8 +5,6 @@ const sqrt = Math.sqrt,
   RAD = 5.1e-8,
   /* 가린 것을 지나는 열을 셀 때 겉 하나가 막는 만큼. 수백 도의 겉에서 드나드는 열이 1도에 이쯤이다(W/㎡·도) */ HOT = 35,
   /* 재거나 데운 뒤 이만큼 사이에 열이 스민 깊이까지를 한 덩이로 본다(초). 잠정 */ SOAK = 1800;
-// 물 1kg 을 데워 김으로 만드는 데 드는 열(J): 여느 물을 80도 올리는 0.33 과 김으로 바꾸는 2.26MJ
-export const STEAM = 2.6e6;
 const four = (T) => (T + 273) * (T + 273) * (T + 273) * (T + 273);
 // T 도의 겉이 air 도의 둘레에 내주는 열
 export const loses = (T, air) => AIRY * (T - air) + RAD * (four(T) - four(air));
@@ -94,24 +92,35 @@ export const nearest = (b, p) => {
   }
   return r;
 };
-// 물낯에서 나가는 김이 가져가는 열(W/㎡). 물의 증기압을 여덟 제곱으로 어림한 식(Bosen 1960, 0 ~ 100도에서 몇 % 안)과 루이스의 비(16.5 × 스치는 열)
-const press = (T) => {
-  const x = 1.098 + T / 100,
-    y = x * x,
-    z = y * y;
-  return 288.68 * z * z;
-};
-export const steams = (T, air) => 0.0165 * AIRY * Math.max(0, press(Math.min(110, T)) - 0.7 * press(air));
 // 작은 것부터 더한다: 번호의 차례가 끝자리에 새지 않게
 export const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
 // 잔잔한 데서도 더운 겉은 제 둘레의 공기를 끌어올린다(W/㎡·도): 온도 차의 넷째 제곱근을 따른다. 1.6 은 30cm 쯤인 겉의 값(공학 표의 1.42 × (차 ÷ 높이)의 넷째 제곱근)
-const lifts = (d) => 1.6 * sqrt(sqrt(Math.abs(d)));
-// 여럿이 sec 초 동안 열을 주고받는다. 준 만큼 받는다: 하나가 잃은 열은 다른 것이 얻었거나 바깥으로 나갔다
-// N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 불에서 껍질까지 든 열(W), sky 겉에 닿은 볕과 하늘의 열(W), wet 젖은 넓이, fix 온도가 안 변하는 것(타는 것, 산 몸),
+export const lifts = (d) => 1.6 * sqrt(sqrt(Math.abs(d)));
+// 지닌 열 H(J, 0도의 안 바뀐 것에서 잰다)에서 온도와 바뀐 몫이 함께 나온다. C 1도 데우는 열. stay [{ at 바뀌는 온도, J 다 바뀌는 데 드는 열 }]를 낮은 것부터: 얼음이 녹고 밀랍이 녹고 물이 끓는 동안 온도는 거기 머문다
+// → { T, in [저마다 바뀌는 데 든 열] }
+export const holds = (C, H, stay = []) => {
+  let left = H,
+    T = null;
+  const got = stay.map(({ at, J }) => {
+    if (T !== null) return 0;
+    const q = left - C * at;
+    if (q >= J) {
+      left -= J;
+      return J;
+    }
+    T = q >= 0 ? at : left / C;
+    return Math.max(0, q);
+  });
+  return { T: T ?? left / C, in: got };
+};
+// 여럿이 sec 초 동안 열을 주고받는다. 준 만큼 받는다: 하나가 잃은 열은 다른 것이 얻었거나 바깥으로 나갔다. 온도를 정하는 데는 여기뿐이다
+// N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 불에서 껍질까지 든 열(W), sky 겉에 닿은 볕과 하늘의 열(W), fix 온도가 안 변하는 것(타는 것, 산 몸),
 //   air 둘레의 공기(도), hc 스치는 바람이 데려가는 열(W/㎡·도), Ri 속의 가운데에서 겉까지가 막는 만큼(㎡·도/W), E 땅처럼 온도가 정해진 바깥 [[1도에 건너는 열, 도]],
-//   top 물이 끓어 더 못 넘는 온도. 넘치는 열은 나중의 온도에 얹혀 나오고, 김으로 바꾸는 것은 부른 쪽이다 }]
+//   self 저를 마주 보아 빛으로는 잃지 않는 넓이,
+//   by 온도에 따라 열을 내거나 먹는 것 [(T) => [얻는 열(W), 1도 오르면 달라지는 W, 옮겨지는 kg/s …]]: 마르고 끓고 익고 태우는 것이 저마다 이 꼴의 함수를 준다. 온도는 스스로 고치지 않는다,
+//   stay 그 온도에 머물며 바뀌는 것 [{ at 도, J 다 바뀌는 데 드는 열, in 벌써 든 열 }] 을 낮은 것부터 }]
 // L [{ i, j, G 맞닿아 1도에 건너는 열(W/도), K 마주 보는 넓이(㎡) }]
-// → [{ T 나중의 온도, got 얻은 열(J), air 공기로 나간 열, wet 김이 가져간 열, out 땅으로 나간 열(J) }]. 차례를 바꿔도 같다
+// → [{ T 나중의 온도, got 얻은 열(J), air 공기로 나간 열, out 땅으로 나간 열(J), by [함수마다 나중의 온도에서 준 답], in [머물며 든 열(J)] }]. 차례를 바꿔도 같다
 export const settle = (N, L, air, sec) => {
   const of = N.map(() => []),
     face = N.map(() => 0);
@@ -122,33 +131,57 @@ export const settle = (N, L, air, sec) => {
   /* 빛으로 마주 보는 넓이는 제 넓이를 넘지 못한다 */ N.forEach((n, i) => (face[i] = Math.min(1, n.A / Math.max(1e-9, sum(of[i].map(([, l]) => l.K ?? 0))))));
   const K = (l) => (l.K ?? 0) * Math.min(face[l.i], face[l.j]),
     seen = N.map((_, i) => sum(of[i].map(([, l]) => K(l)))),
-    at = (n) => n.air ?? air;
+    at = (n) => n.air ?? air,
+    /* 처음에 지닌 열 */ H0 = N.map((n) => n.C * n.T + sum((n.stay ?? []).map((q) => q.in)));
   let T = N.map((n) => n.T);
   const flow = (i, t) => {
     const n = N[i],
       a = at(n),
       F = of[i].map(([j, l]) => (l.G ?? 0) * (T[j] - t) + K(l) * RAD * (four(T[j]) - four(t))),
       hc = Math.max(n.hc ?? AIRY, lifts(t - a)),
-      open = Math.max(0, n.A - seen[i]),
+      open = Math.max(0, n.A - seen[i] - (n.self ?? 0)),
       /* 겉이 막는 만큼 겉은 속보다 덜 뜨겁다 */ h = n.A * hc + (Math.abs(t - a) > 1e-9 ? (open * RAD * (four(t) - four(a))) / (t - a) : 0),
-      b = n.A > 0 ? 1 / (1 + ((n.Ri ?? 0) * h) / n.A) : 1;
-    return { in: sum(F), W: (n.W ?? 0) + (n.sky ?? 0) * b, air: h * b * (t - a), wet: ((n.wet ?? 0) * hc * steams(t, a)) / AIRY, out: sum((n.E ?? []).map(([g, T0]) => g * (t - T0))) };
+      b = n.A > 0 ? 1 / (1 + ((n.Ri ?? 0) * h) / n.A) : 1,
+      by = (n.by ?? []).map((f) => f(t)),
+      air = h * b * (t - a),
+      out = sum((n.E ?? []).map(([g, T0]) => g * (t - T0))),
+      W = (n.W ?? 0) + (n.sky ?? 0) * b;
+    return { air, out, by, W, net: W + sum(F) + sum(by.map((q) => q[0])) - air - out };
+  };
+  // 그 온도에서 지니게 될 열과 그동안 들 열의 차이. 바뀌는 온도에서는 다 바뀐 만큼까지가 답이다
+  const solve = (i) => {
+    const n = N[i],
+      S = n.stay ?? [],
+      g = sum(of[i].map(([, l]) => l.G ?? 0)) + sum((n.E ?? []).map((x) => x[0]));
+    let had = 0,
+      lo = -Infinity,
+      hi = Infinity;
+    for (const { at: m, J } of S) {
+      const d = n.C * m + had - H0[i] - flow(i, m).net * sec;
+      if (d >= 0) {
+        hi = m;
+        break;
+      }
+      if (d + J >= 0) return m;
+      had += J;
+      lo = m;
+    }
+    let t = Math.max(lo, Math.min(hi, T[i]));
+    for (let s = 0; s < 8; s++) {
+      const f = flow(i, t),
+        x = t + 273,
+        d = (n.C * t + had - H0[i]) / sec - f.net,
+        m = n.C / sec + g + n.A * Math.max(n.hc ?? AIRY, lifts(t - at(n))) + 4 * RAD * n.A * x * x * x + Math.max(0, -sum(f.by.map((q) => q[1])));
+      t = Math.max(lo, Math.min(hi, t - d / m));
+      if (Math.abs(d / m) < 1e-4) break;
+    }
+    return t;
   };
   for (let r = 0; r < 80; r++) {
     let most = 0;
     const next = N.map((n, i) => {
       if (n.fix) return n.T;
-      let t = T[i];
-      const g = sum(of[i].map(([, l]) => l.G ?? 0)) + sum((n.E ?? []).map((x) => x[0]));
-      for (let s = 0; s < 6; s++) {
-        const f = flow(i, t),
-          x = t + 273,
-          d = (n.C * (t - n.T)) / sec - f.W - f.in + f.air + f.wet + f.out,
-          m = n.C / sec + g + n.A * Math.max(n.hc ?? AIRY, lifts(t - at(n))) + 4 * RAD * n.A * x * x * x + (n.wet ?? 0) * ((steams(t + 0.5, at(n)) - steams(t - 0.5, at(n))) || 0);
-        t -= d / m;
-        if (Math.abs(d / m) < 1e-4) break;
-      }
-      t = Math.min(t, n.top ?? Infinity);
+      const t = solve(i);
       most = Math.max(most, Math.abs(t - T[i]));
       return t;
     });
@@ -157,8 +190,9 @@ export const settle = (N, L, air, sec) => {
   }
   /* 마지막에 오간 열로 온도를 정한다. 그래서 합이 맞는다 */ return N.map((n, i) => {
     const f = flow(i, T[i]),
-      got = (f.W + f.in - f.air - f.wet - f.out) * sec;
-    return { T: n.fix ? n.T : n.T + got / n.C, got, air: f.air * sec, wet: f.wet * sec, out: f.out * sec, W: f.W * sec };
+      got = f.net * sec,
+      h = n.fix ? { T: n.T, in: [] } : holds(n.C, H0[i] + got, n.stay);
+    return { T: h.T, in: h.in, got, air: f.air * sec, out: f.out * sec, W: f.W * sec, by: f.by };
   });
 };
 // 두 것이 맞닿은 데의 온도: 열을 머금고 내주는 힘(√ 빠르기 × 무게 × 데우는 열)대로 만난다. 쇠는 제 온도 그대로 닿고, 천은 뜨거워도 미지근하다
