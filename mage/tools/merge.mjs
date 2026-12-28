@@ -55,7 +55,8 @@ const clean = (() => {
   left = () => sec - (Date.now() - born) / 1000,
   [cmd, what] = A;
 /* 그 커밋과 엔진도 장부도 같은 녹색 */ const green = (c) => Object.entries(book().green).find(([s, g]) => g.tree === tree(c) && (g.falls ?? falls(s)) === falls(c))?.[1];
-const must = (root) => [...names(root).filter((n) => !LONG.includes(n)), ...ALWAYS];
+const must = (root) => [...names(root).filter((n) => !LONG.includes(n)), ...ALWAYS],
+  far = (root) => LONG.filter((n) => names(root).includes(n));
 /* 네 땅을 세우고 15분 사는 CPU(초)와. 같은 엔진은 한 번만 잰다 */ const cost = async (root, again) => {
   const F = path.join(HOME, `cost-${engine(root).engine}.json`),
     was = read(F, null);
@@ -281,7 +282,7 @@ if (cmd === 'push') {
 } else if (cmd === 'long') {
   const sha = at(TOP, 'rev-parse', 'HEAD').out,
     b = trunk(),
-    R = await all(LONG, { root: ROOT, sec: left(), tell: console.error, each: (r) => console.log(line(r)) }),
+    R = await all(far(ROOT), { root: ROOT, sec: left(), tell: console.error, each: (r) => console.log(line(r)) }),
     M = match(R.filter((r) => r.end), fallen(path.join(ROOT, 'docs/fails.json')), read(path.join(ROOT, 'docs/issues.json'), [])),
     bad = [...M.odd.map(([k]) => k), ...M.gone.map((o) => o.test)];
   if (R.some((r) => !r.end)) no('때가 다 됐다. 같은 줄을 한 번 더', 8);

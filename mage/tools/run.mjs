@@ -57,18 +57,21 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
 };
 // ── 줄
 const tickets = () => fs.readdirSync(HOME).filter((f) => f.startsWith('wait-') && held(`${HOME}/${f}`)).sort();
-/* 자리 하나를 얻는다. 먼저 온 것부터. 돌려주는 것을 부르면 자리를 내놓는다 */ export const seat = async (what, tell = () => {}, first = false) => {
+/* 시험이 아닌 명령(-- 뒤에 적은 것)은 십 분 넘게도 돈다. 12-29에 그런 것 둘이 자리를 다 차지해 시험 열이 8분을 기다렸다. 자리 하나는 늘 시험에 비워 두고, 줄에서도 십 분 늦게 온 것으로 친다 */ const LATE = 600000,
+  slow = (f) => /^wait-\d+-c-/.test(f),
+  full = () => Array.from({ length: LINES }, (_, i) => held(`${HOME}/seat-${i}`)).filter((o) => o?.slow).length >= LINES - 1;
+/* 자리 하나를 얻는다. 먼저 온 것부터. 돌려주는 것을 부르면 자리를 내놓는다 */ export const seat = async (what, tell = () => {}, first = false, long = /^바로 띄움 (?!.*\.test\.)/.test(what)) => {
   fs.mkdirSync(HOME, { recursive: true });
-  /* 합치는 문은 앞에 선다 */ const mine = `wait-${first ? 0 : 1}${String(Date.now()).padStart(15, '0')}-${process.pid}-${process.hrtime.bigint()}`,
+  /* 합치는 문은 앞에 선다 */ const mine = `wait-${first ? 0 : 1}${String(Date.now() + (long ? LATE : 0)).padStart(15, '0')}-${long ? 'c' : 't'}-${process.pid}-${process.hrtime.bigint()}`,
     leave = hold(`${HOME}/${mine}`, { what });
   try {
     for (let n = 0; ; n++) {
-      if (tickets()[0] === mine)
+      /* 못 앉는 명령은 건너뛰고 맨 앞인가 */ if (tickets().find((f) => !slow(f) || !full()) === mine)
         for (let i = 0; i < LINES; i++) {
           const f = `${HOME}/seat-${i}`;
           if (held(f)) continue;
           try {
-            return hold(f, { what });
+            return hold(f, { what, slow: long });
           } catch {}
         }
       if (n === 3) tell(`줄을 선다: ${what} (앞에 ${tickets().indexOf(mine)})`);
@@ -227,7 +230,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     process.exit(0);
   }
   if (A[0] === '--') {
-    const free = await seat(A.slice(1).join(' ').slice(0, 80), console.error),
+    const free = await seat(A.slice(1).join(' ').slice(0, 80), console.error, false, true),
       p = spawn(A[1], A.slice(2), { stdio: 'inherit', env: { ...process.env, MAGE_SEAT: '1' } });
     for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => p.kill(s));
     const code = await new Promise((go) => p.on('close', (c, s) => go(c ?? (s ? 130 : 1))));
