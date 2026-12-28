@@ -229,8 +229,8 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
     }
     return sqrt(d);
   };
-  // 열 하나가 저 점의 겉에 건네는 열(W/㎡). 옆으로는 퍼져 나가고 위로는 불길이 데운다. r 받는 것의 반 굵기, top 받는 것이 거기서 솟은 높이. 불어 가는 쪽으로는 가까워진다
-  const gives = (f, to, r, k, top = to[1]) => {
+  // 열 하나가 저 점의 겉에 건네는 열(W/㎡). 옆으로는 퍼져 나가고 위로는 불길이 데운다. r 받는 것의 반 굵기. 불어 가는 쪽으로는 가까워진다
+  const gives = (f, to, r, k) => {
     const y = to[1] - f.p[1],
       x = to[0] - f.p[0],
       z = to[2] - f.p[2],
@@ -253,9 +253,8 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
       if (c > 0) h = Math.max(0, h - c * w * high * 0.12);
     }
     h = Math.max(0, h - r);
-    /* 곁에 선 것은 솟은 만큼 불길에 닿는다. 불길은 제 키의 셋에 하나까지 끊기지 않고 고르게 뜨겁다(McCaffrey) */ const up = Math.max(dy, Math.min((top - f.p[1]) * part, high / 3));
     /* 아무리 가까워도 타는 겉이 내는 빛보다 더 받지는 않는다 */ const near = (RAYS * f.W) / Math.max(f.site.bare + f.site.under, PI4 * (h * h + dy * dy * (dy > 0 ? 1 : 1.5)));
-    /* 옆이 막힌 불은 찬 공기가 덜 섞여 불길이 그만큼 센 불처럼 뜨겁고 높다(벽과 구석의 불, Zukoski). 그래도 제 밑넓이로 올라오는 열보다 셀 수는 없다 */ return Math.min(60000, near + (up > -0.01 ? Math.min(f.W / f.site.under, plume(f.W / f.site.side, up)) * strays(aside(f, to) - r, up) : 0)) * pass;
+    /* 옆이 막힌 불은 찬 공기가 덜 섞여 불길이 그만큼 센 불처럼 뜨겁고 높다(벽과 구석의 불, Zukoski). 그래도 제 밑넓이로 올라오는 열보다 셀 수는 없다 */ return Math.min(60000, near + (dy > -0.01 ? Math.min(f.W / f.site.under, plume(f.W / f.site.side, dy)) * strays(aside(f, to) - r, dy) : 0)) * pass;
   };
   // 이 자리가 받는 열 { q W/㎡, fire 그 가운데 불에서 온 것, all 그 불들이 내는 열(W), by 가장 많이 준 것, dir 그것이 있는 쪽 }. 사람이 불가를 찾을 때도, 말릴 때도, 델 때도 같은 값이다. k 는 받는 것, B 를 주면 그 상자들에서 저마다 가장 가까운 겉이 받는다
   const warmth = (p, r = 0.15, k = 0, B = null) => {
@@ -288,7 +287,7 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
               top = b.c[1] + b.e[1];
             }
           }
-          v = gives(f, to, 0, k, top);
+          /* 겉에서 가장 많이 받는 데가 받는 열이다. 빛은 가장 가까운 데가, 넓어지며 오르는 김은 그보다 위가 더 받는다. 불길은 제 키의 셋에 하나까지 고르게 뜨겁다(McCaffrey) */ v = Math.max(gives(f, to, 0, k), f.W && top > to[1] && d < 1 ? gives(f, [to[0], Math.max(to[1], Math.min(top, f.p[1] + f.site.reach / 3)), to[2]], 0, k) : 0);
         } else v = gives(f, p, r, k);
         Q.push(v);
         if (f.W) {
