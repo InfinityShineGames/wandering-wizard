@@ -140,7 +140,7 @@ const newer = async (root, base) => {
       if (N.D?.[o.test] || (A && down(A)[o.test]) || (LONG.includes(f) && !A)) continue;
       bad.push(`앞 줄기에서는 되던 것을 장부에 적었다: ${o.test}  고친다`);
     }
-    const fell = (L) => L.filter((o) => (o.how ?? '떨어짐') === '떨어짐').length;
+    const fell = (L) => L.filter((o) => (o.how ?? (o.test.includes(' › 아직: ') ? '아직' : '떨어짐')) === '떨어짐').length;
     if (fell(L) > fell(was0)) bad.push(`장부의 떨어지는 시험이 ${fell(was0)} → ${fell(L)}로 늘었다. 늘릴 수 없다. 고친다`);
     if (L.length > was0.length) console.log(`  장부가 ${was0.length} → ${L.length}. 새로 미룬 시험의 수를 보고에 적는다`);
   }

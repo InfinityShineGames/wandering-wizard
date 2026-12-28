@@ -194,13 +194,15 @@ const sum = (r) => {
   );
   return out;
 };
-/* 딴 기계로 옮기는 줄. 됐는지와 떨어진 것의 이름만 */ export const carry = (r, root = ROOT) => '@@' + JSON.stringify({ n: r.name, s: stamp(r.name, root), p: r.pass.length, c: Math.round(r.cpu * 10) / 10, ...(r.fail.length ? { f: r.fail.map((t) => [t.name, t.why?.slice(0, 160)]) } : {}), ...(r.todo.length ? { t: r.todo.map((t) => [t.name, t.ok ? 1 : 0]) } : {}), ...(r.skip.length ? { k: r.skip.map((t) => t.name) } : {}), ...(r.crash ? { x: r.crash } : {}) });
+/* 딴 기계로 옮기는 줄. 됐는지와 떨어진 것의 이름만 */ export const carry = (r, root = ROOT) => '@@' + JSON.stringify({ n: r.name, s: stamp(r.name, root), p: r.pass.length, c: Math.round(r.cpu * 10) / 10, y: r.pass.filter((t) => t.name.startsWith('아직: ')).map((t) => t.name), ...(r.fail.length ? { f: r.fail.map((t) => [t.name, t.why?.slice(0, 160)]) } : {}), ...(r.todo.length ? { t: r.todo.map((t) => [t.name, t.ok ? 1 : 0]) } : {}), ...(r.skip.length ? { k: r.skip.map((t) => t.name) } : {}), ...(r.crash ? { x: r.crash } : {}) });
 export const receive = (l, root = ROOT) => {
   const o = JSON.parse(l.slice(2));
   if (stamp(o.n, root) !== o.s) return `${o.n}: 지금 이 엔진의 것이 아니다`;
+  if (!o.y && /\byet\(/.test(fs.readFileSync(`${root}/engine/test/${o.n.split('#')[0]}.test.js`, 'utf8'))) return `${o.n}: 「아직」인 시험의 이름이 없는 옛 줄이다`;
   const T = {},
     add = (t) => (T[t.name] = { deep: 0, ok: true, ms: 0, ...t });
-  for (let i = 1; i <= o.p; i++) add({ name: `딴 기계에서 된 것 ${i}` });
+  for (let i = 1; i <= o.p - (o.y?.length ?? 0); i++) add({ name: `딴 기계에서 된 것 ${i}` });
+  for (const name of o.y ?? []) add({ name });
   for (const [name, why] of o.f ?? []) add({ name, why: why ?? '', ok: false });
   for (const [name, ok] of o.t ?? []) add({ name, todo: 1, ok: !!ok });
   for (const name of o.k ?? []) add({ name, skip: 1 });
