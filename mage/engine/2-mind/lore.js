@@ -12,18 +12,17 @@ const twice = (x) => {
   for (; x < 0.708 && n > -9; x *= 2) n--;
   return n;
 };
-// 눈과 코가 준 모습을 칸마다 수로 편다. 칸의 이름을 모른다: 수면 한 눈금(넷에 하나)으로 어림하고, 수의 줄(빛깔)이면 칸 여럿이고, 그 밖의 것(속에 든 것, 감긴 끈)은 있나 없나다
+// 눈과 코가 준 모습을 칸마다 수로 편다. 칸의 이름을 모른다: 수면 한 눈금(넷에 하나)으로 어림하고, 수의 줄(빛깔)이나 이름 붙은 수들(냄새)이면 칸 여럿이고, 그 밖의 것(속에 든 것, 감긴 끈)은 있나 없나다
 // 안 적힌 칸은 그것이 본디 지닌 값(kind 의 같은 칸)이거나 없는 것이다. 무엇인가(g · like)와 얼마나 많은가(n)와 무엇에 비춰 아나(via)는 모습이 아니다
 const STEP = 4,
   /* 겪어서 무게를 알기 앞에는 어느 칸이든 하나만큼 다르면 이만큼 다른 것이다. 잠정 */ WEIGH = 0.3,
   BESIDE = new Set(['g', 'like', 'n', 'via']),
-  row = (x) => Array.isArray(x) && x.length > 0 && x.every((v) => typeof v === 'number');
+  row = (x) => Array.isArray(x) && x.length > 0 && x.every((v) => typeof v === 'number'),
+  /* 칸 하나를 수의 칸들로 [[이름, 수], …] */ spread = (n, v) => (typeof v === 'number' ? [[n, v]] : row(v) ? v.map((x, i) => [n + '.' + i, x]) : v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v).flatMap(([k, x]) => spread(n + '.' + k, x)) : [[n, null]]);
 export const rough = (l, kind) => {
   const o = {},
     set = (n, v) => {
-      if (typeof v === 'number') o[n] = Math.round(v * STEP) / STEP;
-      else if (row(v)) v.forEach((x, i) => (o[n + '.' + i] = Math.round(x * STEP) / STEP));
-      else o[n] = 1;
+      for (const [k, x] of spread(n, v)) o[k] = x === null ? 1 : Math.round(x * STEP) / STEP;
     };
   for (const n in kind) if (row(kind[n])) set(n, kind[n]);
   for (const n in l) if (!BESIDE.has(n)) set(n, l[n]);
@@ -131,8 +130,7 @@ const told = (C, lived) => {
 };
 export const make = (C, raw) => {
   const lived = told(C, raw);
-  const L = lived.look.map((l) => ({ ...l, w: words(l.g), r: rough(l, C.kinds[l.like]) })),
-    /* 칸마다의 무게: 물건의 모습과 하늘 */ { look: WL, sky: WS } = lived.weigh ?? {},
+  const /* 칸마다의 무게: 물건의 모습과 하늘 */ { look: WL, sky: WS } = lived.weigh ?? {},
     KIN = new Map(),
     SIZE = new Map();
   const mine = (like) => {
@@ -144,6 +142,7 @@ export const make = (C, raw) => {
     SIZE.set(like, w);
     return w;
   };
+  /* 겪은 것도 지금 눈이 가르는 낱말로 다시 본다. 이 땅에 없는 것이면 겪은 때의 낱말로 */ const L = lived.look.map((l) => ({ ...l, w: C.kinds[l.like] ? mine(l.like) : words(l.g), r: rough(l, C.kinds[l.like]) }));
   // 무엇인가가 닮은 만큼 0 ~ 1
   const alike = (a, b) => {
     const both = a.see.filter((x) => b.see.includes(x)).length,
@@ -155,7 +154,7 @@ export const make = (C, raw) => {
   const NAMES = Object.keys(C.kinds).sort(),
     AT = new Map(NAMES.map((n, i) => [n, i])),
     NEW = new Map(),
-    LIST = new Set(lived.look.flatMap((l) => Object.keys(l).filter((n) => typeof l[n] !== 'number' && !row(l[n])))),
+    LIST = new Set(lived.look.flatMap((l) => Object.entries(l).flatMap(([n, v]) => spread(n, v)).filter(([, x]) => x === null).map(([n]) => n))),
     /* 번호의 칸 [무엇, 한 눈금, 몇 가지]: 겪은 것들에 나온 칸 모두. 둘 셋으로 세는 칸은 하나씩, 아니면 한 눈금씩, 겪은 가장 큰 값까지. 있나 없나뿐인 칸(LIST)은 둘이다. 겪어 보지 않은 칸은 무엇을 뜻하는지 모르고, 겪어 보니 아무것도 안 가르던 칸(무게 0)은 안 본다 */ PLACE = ((S) =>
       Object.keys(S).filter((n) => WL?.[n] !== 0).sort().map((n) => ((V) => ((step) => [n, step, Math.round(Math.max(1, ...V) / step) + 1])(LIST.has(n) || (Math.max(...V) > 1 && V.every((v) => v % 1 === 0)) ? 1 : 1 / STEP))(L.map((q) => q.r[n] ?? 0))))(Object.assign({}, ...L.map((q) => q.r))),
     /* 서로 대어 본 것 가운데 가장 가까운 것. 대어 보지 않은 모습은 그것에 비춰 안다 */ via = (i) => L[i].via ?? i,

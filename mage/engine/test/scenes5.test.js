@@ -101,7 +101,8 @@ test('늘 보고 살면서 안 먹는 것은 배고파도 안 깨문다. 처음 
     yona = M.find((m) => !m.eats.강물),
     mara = M[0];
   for (const like of ['들꽃', '갈대', '나뭇가지']) ok.equal(F.eff(mara, like), null, like);
-  ok.ok(F.eff({ ...mara, names: [] }, '들꽃'));
+  /* 단내는 맡아 보아야 끌린다 */ ok.equal(F.eff({ ...mara, names: [] }, '들꽃'), null);
+  ok.ok(F.eff({ ...mara, names: [], smelt: { ...mara.smelt, 들꽃: { 단내: 0.4 } } }, '들꽃'));
   ok.ok(F.eff(yona, '강물').d > 5 && F.eff(yona, '강물').sure < 1);
   ok.equal(F.eff(yona, '돌'), null);
 });

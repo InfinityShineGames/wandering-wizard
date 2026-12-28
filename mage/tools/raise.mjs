@@ -3,6 +3,7 @@
 //   node tools/raise.mjs <땅> all [갈래] [N번] [N초]     그 땅의 모두를 겪어 engine/0-land/<땅>/lived.json 에 넣는다. 오래 걸린다
 //   모두를 한 번씩 겪으면 곧바로 써 넣고(바로 쓸 수 있다), 하늘과 몸과 우연을 바꿔 N번까지 겪으며 고쳐 넣는다. 안 대면 세 번. 고르게 난 것은 더 안 겪는다
 //   끊겨도 겪은 몫은 run/raise 에 남고, 다시 부르면 이어서 한다. N초만 하고 멈출 수도 있다. 법칙이나 재는 길이 바뀌면 남은 것을 안 쓰고 처음부터 한다
+//   node tools/raise.mjs <땅> again 것=마,돌   그 몇 가지만 겪어 run/raise/<땅>-few.json 에 쓴다. 도구가 도는지 볼 때
 //   겪은 때의 법칙 지문도 함께 적는다(engine/test/stamp.js)
 // 무엇을 무엇에 댈지, 어떤 모습이 있는지, 어떤 하늘이 있는지를 사람이 고르지 않는다. 땅의 하늘을 여러 날 살고, 그 하늘 아래 젖고 타고 썩어 본 것을 묶음마다 서로 댄다
 // 한 번에 한 가지로 나지 않는 일은 하늘과 몸과 우연을 바꿔 여러 번 겪어, 고르게 난 만큼과 몇 번 겪었는지(runs)를 적는다. 겪은 대로 적으므로 틀리게 알 수도 있다
@@ -153,7 +154,7 @@ export const make = (land, only) => {
   };
   const tell = (alone, near, sec, from = 0) => {
     const L = [],
-      names = new Set([...(alone ?? []), ...near].flatMap(([, l]) => Object.keys(l).filter((n) => typeof l[n] === 'number' && n !== 'dead')));
+      names = new Set([...(alone ?? []), ...near].flatMap(([, l]) => Object.keys(l).filter((n) => typeof l[n] === 'number' && n !== 'dead' && n !== 'deep')));
     for (const n of [...names].sort()) {
       const A = alone && series(alone, n),
         N = series(near, n);
@@ -229,7 +230,7 @@ export const make = (land, only) => {
       },
       eye = () => {
         const n = w.bench.sense.near(ks[0]);
-        return { ...n.weather, light: n.light };
+        return { light: n.light, ...n.weather };
       },
       out = [];
     /* 첫 한 시간은 하늘이 자리 잡게 둔다 */ w.run(HOUR);
@@ -584,12 +585,13 @@ const main = async ([land, how, ...rest]) => {
     { spawn } = await import('node:child_process'),
     { createHash } = await import('node:crypto'),
     hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12),
-    F = new URL(how === 'all' ? `../engine/0-land/${land}/lived.json` : '../engine/test/lived.json', import.meta.url),
-    D = new URL(`../run/raise/${land}-${how}/`, import.meta.url),
+    /* 도구가 도는지만 볼 때: 것=마,나뭇가지 몇 가지만 겪어 run/raise 에 써 둔다 */ FEW_LIKES = rest.find((x) => x.startsWith('것='))?.slice(2).split(','),
+    F = new URL(FEW_LIKES ? `../run/raise/${land}-few.json` : how === 'all' ? `../engine/0-land/${land}/lived.json` : '../engine/test/lived.json', import.meta.url),
+    D = new URL(`../run/raise/${land}-${FEW_LIKES ? 'few' : how}/`, import.meta.url),
     read = (u) => (fs.existsSync(u) ? JSON.parse(fs.readFileSync(u, 'utf8')) : null),
     old = read(F),
     { known: K, truth: B } = load(land),
-    /* 겪던 것들 가운데 지금도 있는 것과, 겪게 하는 데 쓰는 것(불씨가 되는 것과 타고 남는 것) */ only = how === 'all' ? undefined : [...new Set([...likesOf(old, land), ...B.embers.map((e) => K.first[e.of].kind), K.cinder])].filter((n) => K.kinds[n]),
+    /* 겪던 것들 가운데 지금도 있는 것과, 겪게 하는 데 쓰는 것(불씨가 되는 것과 타고 남는 것) */ only = how === 'all' && !FEW_LIKES ? undefined : [...new Set([...(FEW_LIKES ?? likesOf(old, land)), ...B.embers.map((e) => K.first[e.of].kind), K.cinder])].filter((n) => K.kinds[n]),
     law = stamp(land, only ?? likesOf({ law: { all: 1 } }, land)),
     /* 재는 길과 모습의 자가 바뀌어도 다시 한다 */ id = hash(JSON.stringify([law, only]) + fs.readFileSync(new URL(import.meta.url), 'utf8') + [apart, many, rough, skiesOf, weigh].join('')),
     [part, ways] = (rest.find((x) => /^\d+\/\d+$/.test(x)) ?? '/').split('/').map(Number),
@@ -696,7 +698,7 @@ const main = async ([land, how, ...rest]) => {
     const todo = () => st.jobs().filter((x) => !got(x)),
       before = todo().length,
       t1 = Date.now();
-    if (before) await Promise.all(span(n, () => new Promise((go) => spawn(process.execPath, [new URL(import.meta.url).pathname, land, how, `${k}/${n}`, `${TIMES}번`, `${Math.max(1, Math.round((LIMIT - (Date.now() - t0)) / 1000))}초`], { stdio: 'inherit' }).on('close', go))));
+    if (before) await Promise.all(span(n, () => new Promise((go) => spawn(process.execPath, [new URL(import.meta.url).pathname, land, how, `${k}/${n}`, `${TIMES}번`, ...(FEW_LIKES ? ['것=' + FEW_LIKES] : []), `${Math.max(1, Math.round((LIMIT - (Date.now() - t0)) / 1000))}초`], { stdio: 'inherit' }).on('close', go))));
     const left = todo();
     console.log(`${land} ${st.name}: 몫 ${st.jobs().length} · 이번에 ${before - left.length} · 남음 ${left.length} · ${Math.round((Date.now() - t1) / 1000)}초`);
     for (const f of fs.readdirSync(D)) if (f.endsWith('.' + process.pid)) fs.unlinkSync(new URL(f, D));

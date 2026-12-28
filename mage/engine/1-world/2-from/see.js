@@ -1,10 +1,9 @@
 // 어느 눈에서 무엇까지 막히지 않고 보이나, 그 자리는 얼마나 밝은가. 누가 보는지는 모른다
 // 같은 데서 여러 번 둘러보므로, 눈의 자리마다 땅의 칸과 처음 표의 것들은 한 번만 센다. 눈길을 막는 것이 바뀌면 버린다
-import { between, clear, bright, catches, points, floorCells, FAR, NEED } from '../../0-kernel/sight.js';
+import { between, clear, bright, catches, points, floorCells, walled, FAR, NEED } from '../../0-kernel/sight.js';
+import { spin } from '../../0-kernel/shape.js';
 import { cellOf, floorsOf } from '../../0-kernel/path.js';
-// 이만큼 큰 것은 둘레의 바닥이 안 보여도 담 너머로 보인다(m). 잠정
-const SMALL = 1,
-  /* 자리를 붙들어 두는 눈의 수. 넘으면 버리고 다시 센다. 답은 그대로다 */ KEEP = 400;
+const /* 자리를 붙들어 두는 눈의 수. 넘으면 버리고 다시 센다. 답은 그대로다 */ KEEP = 400;
 export const make = ({ things, ground, blocks, walls, rev, covers, first, light, fires }) => {
   let EYES = new Map(),
     LIT = new Map(),
@@ -90,10 +89,9 @@ export const make = ({ things, ground, blocks, walls, rev, covers, first, light,
         for (const [s, h] of decks(c)) if (open(eye, [x, h + 0.05, z])) cells.push(c + NN * s);
       }
     const L = [],
-      /* 둘레의 바닥이 하나도 안 보이는 작은 것은 딴 방의 것이다. 마음도 그런 것은 보였어야 한다고 여기지 않는다 */ lit = new Set();
+      lit = new Set();
     for (const c of cells) for (const q of beside(c)) lit.add(q);
     for (const o of first.table) {
-      if (o.wide < SMALL && !lit.has(spot(points(o.boxes)[0]))) continue;
       if ((o.p[0] - eye[0]) * (o.p[0] - eye[0]) + (o.p[2] - eye[2]) * (o.p[2] - eye[2]) > (o.wide / NEED + 3) * (o.wide / NEED + 3)) continue;
       const v = seen(eye, o.boxes, o.wide);
       if (v) L.push([o.i, v.p, v.r]);
@@ -125,9 +123,37 @@ export const make = ({ things, ground, blocks, walls, rev, covers, first, light,
     },
     // 그 밖의 것 하나. hid(점) 남의 몸이 그 점을 가리나
     sees: (eye, k, t, hid) => {
-      if (things.form(k).wide < SMALL && !fixed(eye).lit.has(spot(points(things.boxes(k, t))[0]))) return false;
       const v = visible(eye, k, t, hid);
       return !!v && ok(v.r, lit(v.p, t));
+    },
+    // 그릇의 입이 어디인가. 냄새는 여기로 나온다
+    mouth: (k, t) => {
+      const c = things.cave(k),
+        w = things.at(k, t);
+      return c?.at ? spin(w.q, c.rim).map((v, i) => v + w.p[i]) : w.p;
+    },
+    // 그릇 속이 보이나. 속의 것은 바닥부터 차오르고, 그 낯의 가운데와 눈에서 먼 쪽과 옆이 입을 지나 보여야 한다. 안 보이면 null, 보이면 { d 낯까지, size 낯의 너비, b 밝기 }
+    // bow 허리를 굽히면 눈이 [앞으로, 아래로] 가는 만큼(m). 손이 허리를 굽혀 닿듯이 눈도 굽혀 들여다본다
+    into: (at, k, t, bow) => {
+      const c = things.cave(k);
+      if (!c?.at) return null;
+      const w = things.at(k, t),
+        L = things.boxes(k, t),
+        m = spin(w.q, c.rim),
+        full = things.in(k).reduce((s, o) => s + things.bulk(o.k, o.n), 0),
+        p = [w.p[0] + m[0], w.p[1] + c.low + (c.top - c.low) * Math.min(1, full / c.L) + 0.002, w.p[2] + m[2]],
+        r = Math.min(c.half[0], c.half[1]),
+        x = p[0] - at[0],
+        z = p[2] - at[2],
+        n = Math.sqrt(x * x + z * z) || 1,
+        f = (0.8 * r) / n,
+        go = bow ? Math.min(1, bow[0] / n) : 0;
+      for (const eye of bow ? [at, [at[0] + x * go, at[1] - bow[1], at[2] + z * go]] : [at])
+        for (const [a, b] of [[0, 0], [x, z], [z, -x], [-z, x]]) {
+          const q = [p[0] + a * f, p[1], p[2] + b * f];
+          if (!walled(L, eye, q) && clear(blocks(), eye, q, L)) return { d: Math.sqrt((p[0] - eye[0]) * (p[0] - eye[0]) + (p[1] - eye[1]) * (p[1] - eye[1]) + (p[2] - eye[2]) * (p[2] - eye[2])), size: 2 * r, b: lit(p, t) };
+        }
+      return null;
     },
   };
 };

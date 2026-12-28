@@ -38,7 +38,7 @@ export const yard = (name, o = {}) => {
     wet[c] = kind;
   }
   return {
-    known: { ...known, first: first.map(({ coal, of, ...q }) => q), joins: [], plants: o.plants ?? [], places: o.places ?? [], faces: o.faces ?? (o.people ?? []).map(() => ({ home: 0 })), ground: { ...known.ground, waters: [], N, C, y, water, wet, soil: flat('풀'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) } } },
+    /* 이름은 온 땅의 것이다. 이것은 빈 마당이라 오래 살려도 마을을 돌리는 것이 아니다(3-run/build 의 LONG) */ known: { ...known, name: undefined, first: first.map(({ coal, of, ...q }) => q), joins: [], plants: o.plants ?? [], places: o.places ?? [], faces: o.faces ?? (o.people ?? []).map(() => ({ home: 0 })), ground: { ...known.ground, waters: [], N, C, y, water, wet, soil: flat('풀'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) } } },
     truth: { ...truth, sky: steady({ ...(o.sky === '비' ? { rain: o.mm ?? 5 } : o.sky === '바람' ? { wind: 9 * (o.gale ?? 1) } : {}), air: o.air ?? truth.sky.air, ...(o.damp === undefined ? {} : { damp: o.damp }) }), /* 물길과 두레박은 그 땅의 것이라 두고, 흙의 성질은 그대로 쓴다 */ ground: { ...Object.fromEntries(['mat', 'soils', 'damp', 'digs', 'grip', 'hand'].map((n) => [n, truth.ground[n]])), draws: [] }, common: { ...truth.common, ...o.common }, start: o.start ?? 32400, first: first.map((q) => ({ ...(q.s ? { s: q.s } : {}), ...(q.of ? { of: q.of } : {}) })), embers: first.flatMap((q, i) => (q.coal ? [{ of: i }] : [])), joins: [], people: o.people ?? [], plants: (o.plants ?? []).map((q) => q.t ?? {}), grow: o.grow ?? [], fields: o.fields ?? [], beasts: [], rots: { ...truth.rots } },
   };
 };

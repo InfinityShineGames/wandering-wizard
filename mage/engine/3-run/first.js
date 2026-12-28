@@ -106,6 +106,7 @@ export const make = ({ known, truth, mind, from }) => {
       start: truth.start ?? 0,
       eats,
       lure: LURE,
+      /* 먹어 본 것은 냄새도 안다 */ smelt: Object.fromEntries(Object.keys(eats).flatMap((like) => ((s) => (s ? [[like, s]] : []))(truth.kinds[like]?.smell))),
       /* 이름을 아는 것. 늘 보고 살면서 먹지 않았으면 먹는 것이 아닌 줄 안다 */ names: q.knows?.names ?? truth.common?.kinds ?? [],
       places,
       on,
