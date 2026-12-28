@@ -289,11 +289,13 @@ export const make = (C, X, R, B, F) => {
             r = m.self.g[g] === undefined ? 0 : r0(g),
             here = owe(g, x),
             q = r > 0 ? rule(g) : null,
-            /* 벌써 아는 만큼과, 이만큼 해 봐서 더 풀린다고 알게 될 만큼. 조금 맛보거나 많이 겪은 것이면 새로 알 것이 거의 없다 */ a = Math.max(0, -(known?.[g] ?? 0)),
+            /* 벌써 아는 만큼과, 이만큼 해 봐서 더 풀린다고 알게 될 만큼. 조금 맛보거나 많이 겪은 것이면 새로 알 것이 거의 없다. 나쁘게 하더라고 아는 것이면 그만큼을 넘어야 푸는 것이 된다 */ a = -(known?.[g] ?? 0),
             now = q ? Math.min(q.c, way(a, r)) : 0,
             more = a + wide * bares(m, key, g, dose, h),
             then = q ? way(more, r) : 0;
-          return u + (good * (here - owe(g, cap(x - d)))) / 6 - (bad * (owe(g, cap(x + d)) - here)) / 6 + (then < now ? (good * (now - then) * Math.min(ahead(m), (stock * more) / r)) / 6 : 0);
+          /* 끝에 가 있어도 더 잃을 것이 없는 것은 아니다. 더 나빠지는 것을 못 느낄 뿐이라, 나아질 때 얻는 만큼은 잃는다 */ const up = here - owe(g, cap(x - d)),
+            down = Math.max(owe(g, cap(x + d)) - here, x + d > 100 ? up : 0);
+          return u + (good * up - bad * down) / 6 + (then < now ? (good * (now - then) * Math.min(ahead(m), (stock * more) / r)) / 6 : 0);
         }, 0);
       };
     return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S, R0, AS, here, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, most, roads, gain, late, pace, hold, luck, ahead: ahead(m) };
