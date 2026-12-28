@@ -1,6 +1,7 @@
 // 졸음과 하루의 리듬. 잠은 둘로 정해진다: 깨어 있던 만큼 쌓인 졸음과 몸의 시계
 // 수면의 두 과정 모형(Borbély 1982 · Daan · Beersma · Borbély 1984). 수도 그 연구의 것이다: 졸음은 깨어 있으면 18.2시간의 빠르기로 위쪽 끝에 다가가고 자면 4.2시간의 빠르기로 0에 다가간다.
 // 문턱은 위가 0.67, 아래가 0.17이고 둘 다 몸의 시계를 따라 0.1씩 오르내린다. 여기서는 100을 곱해 쓴다
+import { luxOf } from './light.js';
 import { chance } from './rand.js';
 const RISE = 18.2 * 60,
   FALL = 4.2 * 60,
@@ -19,9 +20,13 @@ export const turn = (h) => [wave(h), wave(h - 6)];
 // 사흘쯤에 걸쳐 옮아 간다. 잠정
 const SLOW = 3 * 1440;
 export const NOON = [-1, 0];
+// 눈에 든 빛(light 눈이 느끼는 만큼 0 ~ 1)이 몸을 얼마나 깨우나 0 ~ 1. 보는 것과 다른 길이라 훨씬 밝아야 한다: 초 하나의 빛으로 볼 수는 있어도 몸은 거의 밤인 줄 안다
+// 100lx 에서 반이다(시계를 미는 것: Zeitzer 외 2000). 졸음을 버티게 하는 것도 같은 만큼으로 둔다: Cajochen 외 2000이 그렇다고 기억하나 원문을 확인하지 못했다. 잠정
+const HALF = 100,
+  glare = (light) => ((lux) => (lux < Infinity ? lux / (lux + HALF) : 1))(luxOf(light));
 export const shine = (sun, h, light, min) => {
   const [a, b] = turn(h),
-    k = (light * min) / SLOW;
+    k = (min * glare(light)) / SLOW;
   return [(a - sun[0]) * k, (b - sun[1]) * k];
 };
 // 몸의 시계 -1(가장 가라앉은 때) ~ 1. 바닥은 빛의 한가운데에서 열다섯 시간 뒤이고(해가 뜨기 두어 시간 앞), 이르고 늦음은 타고난다
@@ -38,7 +43,7 @@ export const wakes = (s, c, stir = 0) => s < DOWN + SWING * c + heard(s, stir);
 // 깨어 있는 몸이 잠들지 않고 버티는 만큼은 눈에 든 빛(light 0 ~ 1)과 머리를 세운 높이(up 0 ~ 1, 키의 몫)에서 온다. 둘 다 없이 어두운 데 누우면 이만큼만 남는다
 // 줄곧 누워 있게 하면 위의 문턱이 내려가 여러 번 나눠 자고(Daan · Beersma · Borbély 1984), 서 있으면 뇌파가 덜 졸리다. 낮에 어두운 데 눕힌 어른은 12분이면 잠든다(110무리의 평균 11.7분). 그때의 졸음이 40 언저리다. 잠정
 const LEFT = 0.3;
-const high = (c, light = 1, up = 1) => DOWN + SWING * c + (UP - DOWN) * (1 - (1 - LEFT) * (1 - light) * (1 - up));
+const high = (c, light = 1, up = 1) => DOWN + SWING * c + (UP - DOWN) * (1 - (1 - LEFT) * (1 - glare(light)) * (1 - up));
 export const dozes = (s, c, stir = 0, light = 1, up = 1) => s > high(c, light, up) + heard(s, stir);
 // 느끼는 졸림 0 ~ 100. 45면 누우면 잠든다
 export const SLEEPY = 45;

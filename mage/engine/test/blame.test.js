@@ -83,7 +83,7 @@ test('입은 옷에 불이 붙으면 먹던 중이라도 벗는다. 안 붙었�
 });
 // 처음 기억을 겪던 몸은 늘 옷을 입고 있었다. 맨몸은 그만큼이 없는 것이다
 test('맨몸으로 추우면 곁의 옷을 입는다. 입고 있던 사람은 춥다고 벗지 않는다', () => {
-  const cold = { sky: { air: { day: 6, night: 2 } }, free: 1, h: 21, H: 0.15, body: { cold: 20 } },
+  /* 옷이 보이는 아침이다. 별빛뿐인 밤에는 2m 앞의 40cm 것이 안 보인다 */ const cold = { sky: { air: { day: 6, night: 2 } }, free: 1, h: 8, H: 0.15, body: { cold: 20 } },
     [bare, clad] = [{ clad: [], first: [{ kind: '옷', at: { p: [1.2, 0, 0.5] } }] }, {}].map((x) => sits({ ...cold, ...x }));
   ok.deepEqual([bare.wears, clad.wears], [1, 1], JSON.stringify([bare.did.map((d) => [d.do, d.how, d.no]), bare.m.know]));
 });
@@ -98,9 +98,9 @@ test('추운 사람은 불에 데지 않을 만큼 떨어져 쬔다. 큰 불이�
 });
 // 사용자가 하루 보기에서 찾은 아침(12-28 22:43 「거기 있으면 목마름이 줄었으니 줄었음을 배워야지」)
 test('목을 축이고 덜 축여졌으면 물이 덜 듣는 줄로 안다. 곁의 것 탓은 그 반도 안 된다', () => {
-  const w = day(() => {}, { h: 6, H: 0, body: { thirst: 15 } }),
-    /* 마를 먹기 앞까지 */ R = watch(w, 0.015).of('thirst');
-  ok.ok(w.mind(1).self.g.thirst < 15 && R.off > 3, '장면이 틀렸다 ' + JSON.stringify(R.off));
+  /* 두 칸 넘게 어긋나는 데서 본다. 한 칸 안쪽으로 어긋난 것은 느낄 수 없어 못 배운다 */ const w = day(() => {}, { h: 6, H: 0, body: { thirst: 70 } }),
+    /* 마를 먹기 앞까지 */ R = watch(w, 0.03).of('thirst');
+  ok.ok(w.mind(1).self.g.thirst < 70 && R.off > 3, '장면이 틀렸다 ' + JSON.stringify(R.off));
   ok.ok(R.at((k) => k[0] === 'e') > R.off / 3, JSON.stringify([R.off, R.at((k) => k[0] === 'e')]));
   ok.ok(R.at((k) => k[0] !== 'e') < R.at((k) => k[0] === 'e') / 2, JSON.stringify([R.off, R.at((k) => k[0] !== 'e')]));
 });

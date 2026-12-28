@@ -1,6 +1,7 @@
 // 지각. 무엇이 누구의 눈과 귀와 살에 닿나. 여기서 만드는 것은 값뿐이고, 세계의 번호는 하나도 넣지 않는다
 // 갈래마다 파일 하나다. 저마다 near(닿은 것)와 round(둘러본 것)의 칸 몇을 채우고, 여기서 한데 모은다
 import { bowOf, eyeOf } from '../0-kernel/arm.js';
+import { bellyOf } from '../0-kernel/body.js';
 import * as marks from './sense/marks.js';
 import * as self from './sense/self.js';
 import * as ears from './sense/ears.js';
@@ -32,7 +33,7 @@ const PARTS = [
   ],
   EMPTY = { floor: [], things: [], people: [], beasts: [], plants: [], land: [], gate: null };
 // 갈래마다 제 파일의 needs 에 읽는 함수를 적는다. 여기서 모은다
-export const needs = { read: [...new Set(['things.of', 'things.at', 'things.pose', 'bodies.of', 'time.now', ...[marks, ...PARTS].flatMap((p) => p.needs.read)])], submit: [] };
+export const needs = { read: [...new Set(['things.of', 'things.at', 'things.pose', 'things.dry', 'bodies.of', 'time.now', ...[marks, ...PARTS].flatMap((p) => p.needs.read)])], submit: [] };
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time } = read,
     X = marks.make(read, truth, known),
@@ -41,7 +42,7 @@ export const make = (read, submit, truth, known) => {
     const t = time.now(),
       b = bodies.of(k),
       w = things.at(k, t);
-    return { k, t, b, w, e: eyeOf(w.p, things.pose(k), b.tall), bow: bowOf(things.pose(k), b.tall), sl: !!b.asleep };
+    return { k, t, b, w, e: eyeOf(w.p, things.pose(k), b.tall), bow: bowOf(things.pose(k), b.tall), sl: !!b.asleep, /* 배에 드는 만큼(L). 양은 저마다 이것에 대어 안다 */ L: bellyOf(things.dry(k)) };
   };
   const all = (f, k) => {
     const x = of(k);

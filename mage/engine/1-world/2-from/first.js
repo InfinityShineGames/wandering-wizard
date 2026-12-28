@@ -1,8 +1,10 @@
 // 처음 표의 몇째와 똑같이 놓여 있나. 번호가 아니라 생김새와 자리로 비교한다. 똑같은 것을 바꿔 놓으면 같다고 나온다. 달린 것과 떨어진 것은 겉으로 다르다
 const name = (o, w) => JSON.stringify([o.kind, o.at.twig !== undefined ? 1 : 0, o.shape ?? 0, o.marks ?? 0, w.p.map((v) => Math.round(v * 1000)), (w.q ?? [0, 0, 0, 1]).map((v) => Math.round(v * 1000))]);
 import { bounds, boxOf, moved, heap, NOTURN } from '../../0-kernel/shape.js';
+import { same as same_ } from '../../0-kernel/gist.js';
 // 흐르는 것이 처음보다 이 몫보다 더 달라지면 달라진 것이 눈에 띈다. 잠정
-const SEEM = 0.1;
+const SEEM = 0.1,
+  /* 이보다 덜 돌아간 것은 그대로인 줄 안다: 도는 몫의 반의 코사인. 15도쯤 */ ALIGN = 0.99;
 export const make = ({ things, table, kinds }) => {
   const pile = (o) => heap(things.vol(o.kind, o.n ?? 1));
   // table: 처음 물건의 겉모습 [{ kind, at, shape, marks }]. known 의 것
@@ -11,6 +13,11 @@ export const make = ({ things, table, kinds }) => {
     if (!o.at.p) return;
     const k = name(o, o.at);
     if (!I.has(k)) I.set(k, i);
+  });
+  /* 생김새가 같은 처음 것들 */ const kin = (o) => JSON.stringify([o.kind, o.at.twig !== undefined ? 1 : 0, o.shape ?? 0, o.marks ?? 0]),
+    KIN = new Map();
+  table.forEach((o, i) => {
+    if (o.at.p) (KIN.get(kin(o)) ?? KIN.set(kin(o), []).get(kin(o))).push(i);
   });
   const M = new Map() /* 번호 → [자리, 몇째] */;
   const of = (k) => {
@@ -83,6 +90,14 @@ export const make = ({ things, table, kinds }) => {
     table: T,
     // 지금 처음 그대로인 것: 처음 표의 몇째 → 번호
     now: () => (sort(), now),
+    // 처음 것과 똑같이 생긴 것이 그 곁(눈이 못 가를 만큼, d m 떨어진 눈에서)에 놓였으면 처음 표의 몇째인가. 조금 밀린 것은 그것인 줄 안다. 아니면 -1. taken 벌써 본 처음 것들
+    near: (k, d, taken) => {
+      const o = things.of(k),
+        w = things.at(k, 0);
+      if (!things.still(k)) return -1;
+      const off = (i) => (table[i].at.p[0] - w.p[0]) * (table[i].at.p[0] - w.p[0]) + (table[i].at.p[2] - w.p[2]) * (table[i].at.p[2] - w.p[2]);
+      /* 가장 가까운 것 */ return (KIN.get(kin(o)) ?? []).filter((i) => !now.has(i) && !taken.has(i) && same_(table[i].at.p, w.p, d) && Math.abs((table[i].at.q ?? NOTURN).reduce((s, v, j) => s + v * w.q[j], 0)) > ALIGN && !(kinds[o.kind].flows && !o.shape && of(k) !== i)).sort((a, b) => off(a) - off(b) || a - b)[0] ?? -1;
+    },
     // 처음 그대로가 아닌 것들의 번호
     rest: () => (sort(), rest),
   };

@@ -4,12 +4,13 @@
 // 저절로 그랬으려니 하기도 한다. 가만히 있어도 달라지던 느낌일수록, 오래 지났을수록 그렇다. 다친 데는 저절로 생기지 않으니 꼭 탓할 것을 찾는다
 // 많이 맞은 믿음은 굳는다(민간요법). 그러나 도무지 말이 안 되게 어긋나면, 겪어 본 것이 많았어도 그만큼 흔들린다
 // 바른 답을 넣어 주는 데는 없다. 무엇이 눈에 띄는지를 갈래마다 적어 둔 데도 없다
-/* 이만큼도 안 다르면 다른 줄 모른다(0 ~ 100). 잠정 */ export const FEEL = 1;
+import { DULL } from '../0-kernel/gist.js';
+/* 하고 난 앞날이 이만큼도 안 다르면 하나 마나다(0 ~ 100). 지금 느낀 것을 가르는 칸(DULL)이 아니다: 조금씩 덥히는 옷은 처음 몇 분에는 한 칸도 못 옮긴다. 잠정 */ export const FEEL = 1;
 const /* 모르는 것 하나가 이만큼은 달라지게 할 수 있다고 여긴다. 잠정 */ WILD = 20,
   /* 저절로 달라졌을 만큼의 두 곱절을 넘으면(넓이로 넷) 아는 것이 틀린 것이다 */ SHOCK = 4;
 // 저절로 그쪽(way 1 느는 쪽 · -1 주는 쪽)으로 달라졌을 만큼: 한 시간 동안. 저절로 트이기만 하는 숨이 막혀 온 것은 저절로 그런 것이 아니다
 const own = (idle, doubt, way) => ((v) => (v / WILD) * (v / WILD) * doubt)(idle?.[way > 0 ? 0 : 1] ?? 0),
-  least = (FEEL * FEEL) / (WILD * WILD),
+  /* 느낌이 어림이라 어긋나는 만큼 */ least = (DULL * DULL) / (WILD * WILD),
   /* 얼마나 겪어 봤나. 겪어 본 것과 닮기만 한 것이면 안 닮은 만큼은 모른다 */ told = (c, g, idle, doubt, way) => c.n?.[g] ?? ((N) => (c.like === undefined || c.like >= 1 ? N : 1 / (1 - c.like + 1 / (1 + N)) - 1))((c.held ?? 0) / (least + own(idle[g], doubt, way)));
 // 그것이 느낌 g 를 한 번에 얼마나 나빠지게 할지 모르는 만큼. 많이 겪은 것일수록 작다. 아는 길이 없을 때 무엇부터 해 볼지를 이것이 가른다
 export const unsure = (c, g, { idle, doubt }) => WILD / Math.sqrt(1 + told(c, g, idle, doubt, 1));
@@ -41,7 +42,7 @@ export const credit = (cues, was, now, { h, idle, doubt }) => {
       N = L.map((c) => told(c, g, idle, doubt, off) * c.less);
     const U = L.map((c, i) => c.r / (1 + N[i])),
       wide = (off * off) / (WILD * WILD * SHOCK),
-      heard = Math.abs(off) >= FEEL && L.length > 0,
+      /* 안 넘어간 칸도 센다. 넘어간 것만 세면, 바르게 알던 이가 넘어갈 때마다 더 센 줄 알아 간다 */ heard = off !== 0 && L.length > 0,
       /* 저절로 그랬거나 아는 것이 조금 틀린 것으로는 말이 안 되게 크게 어긋났나 */ k = heard ? Math.max(1, wide / (sum(U) + stray)) : 1,
       /* 그러면 먼저, 달라지게 할 줄 알았던 것이 그만큼을 안 했거나 더 한 것이다. 한 줄 알던 만큼까지만 */ P = U.map((u, i) => ((v) => u + (Math.min(1, k - 1) * v * v) / (WILD * WILD * SHOCK))((L[i].b?.[g] ?? 0) * L[i].x)),
       /* 그러고도 남는 것은 안 겪어 봐서 어떨지 모르는 것들이, 겪은 양과 모르는 만큼의 곱대로 나눠 진다. 겪어 볼수록 그럴 리 없는 것이 된다 */ W = U.map((u, i) => u / (1 + N[i])),
