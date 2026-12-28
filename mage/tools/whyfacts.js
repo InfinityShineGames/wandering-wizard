@@ -11,6 +11,7 @@ export const WORDS = {
   'things.form/wide': [S, '가장 긴 쪽', 'm', '멀리서 눈에 띄는 크기'],
   'things.form/flows': [S, '흐르는 것인가', 'b', '흐르면 양에서 모양이 나온다'],
   'things.form/bulk': [S, '하나가 차지하는 부피', 'L', ''],
+  'things.form/solid': [S, '하나 가운데 꽉 찬 부피', 'm3', '나머지는 물과 바람이 드는 틈이다'],
   'things.form/half': [S, '속까지 가는 길', 'v', '얇은 쪽부터. 열과 물이 스미는 데 걸리는 길이다'],
   'things.form/skin': [S, '겉넓이', 'm2', ''],
   'things.form/kg': [S, '싱싱하고 마른 하나의 무게', 'kg', ''],
@@ -207,6 +208,7 @@ export const WORDS = {
   'truth/sheet/soak': [W, '덮은 것이 물을 먹는 만큼', 'x', ''],
   /* ── 성분 ── */
   'stuff/c': [H, '1kg을 1도 데우는 열', 'J', ''],
+  'stuff/dens': [M, '성분 1㎥의 무게', 'kg/㎥', ''],
   'stuff/boils': [W, '이 온도에 김이 된다', 'C', ''],
   'stuff/char': [H, '숯으로 남는 몫', 'r', '김이 다 빠진 뒤에도 숯으로 탄다'],
   'stuff/lights': [H, '불이 붙는 온도', 'C', '뿜는 김에 불이 붙는다'],
@@ -495,6 +497,7 @@ export const WORDS = {
   'from.air/T': [P, '둘레의 온도', 'C', ''],
   'from.air/has': [P, '공기에 든 물', 'kPa', '많으면 덜 마른다'],
   'from.air/o2': [P, '공기에 든 산소', 'r', '줄면 불이 꺼지고 숨이 막힌다'],
+  'from.room.holds/*': [P, '둘레의 공기에 고인 냄새', 'x', '1이면 겨우 맡는다'],
   'from.see.broad': [P, '눈에 띄는 너비', 'm', '여럿이면 한 더미의 너비다'],
   'from.see.lit': [P, '눈이 가르는 만큼', 'r', '밝기에서 나온다. 한낮이 1'],
   'from.light.lux': [P, '밝기', 'lx', '맑은 한낮 11만, 초 하나 1m 앞이 1, 별만 있는 밤 0.002'],
@@ -668,7 +671,7 @@ export const WORDS = {
 };
 /* 조각 · 성분 · 갈래의 이름이 낀 이름들. [고칠 데, 고친 꼴]. 첫 묶음이 그 이름이다 */ const FOLDS = [
   [/^(from\.(?:now|hard|rind|round|need|rips))\/([^/]+)/, '$1/*', 2],
-  [/^(things\.made|things\.of\/of|mat\/of|truth\/of|truth\/smell|from\.scents\.of|turns\/of|turns\/work|mind\/nature|mind\/inborn|mind\/lure|mind\/been|mind\/sky|mind\/ate|bodies\.of\/genes|bodies\.of\/skill|bodies\.of\/wounds|things\.of\/s\/work|things\.of\/marks|from\.burden)\/([^/[]+)$/, '$1/*', 2],
+  [/^(things\.made|things\.of\/of|mat\/of|truth\/of|truth\/smell|turns\/of|turns\/work|mind\/nature|mind\/inborn|mind\/lure|mind\/been|mind\/sky|mind\/ate|bodies\.of\/genes|bodies\.of\/skill|bodies\.of\/wounds|things\.of\/s\/work|things\.of\/marks|from\.burden|from\.room\.holds|from\.scents\.of)\/([^/[]+)$/, '$1/*', 2],
   [/^(from\.turns\.(?:match|left))\/([^/]+)/, '$1/*', 2],
   [/^(mind\/eats|mind\/hunt|mind\/deeds\/took)\/([^/]+)/, '$1/*', 2],
   [/^(from\.spun\/t)\/(.+)$/, '$1/*', 2],

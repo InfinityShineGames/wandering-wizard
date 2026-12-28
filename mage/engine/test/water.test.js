@@ -190,10 +190,12 @@ test('기둥에 매인 채 뜬 통나무도 물에 밀려 돈다. 물이 빠를�
   ok.ok(L[1] > L[0] + 50 && L[2] > L[1] + 50, L.join());
 });
 test('떠 있는 것은 고인 물에서도 바람에 밀려간다. 물 위로 솟은 만큼 더 간다', () => {
-  const kinds = { 상자배: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.3, 0.2, 0.3] }], fill: 0.2 }, 젖은토막: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.3, 0.2, 0.3] }], fill: 1.6 } },
+  const block = (mat) => ({ mat, parts: [{ block: [0, 0.2, 0], h: [0.3, 0.2, 0.3] }] }),
+    kinds = { 상자배: block('성긴나무'), 젖은토막: block('밴나무') },
+    mats = { 성긴나무: { dens: 112, hard: 1e6 }, 밴나무: { dens: 896, hard: 1e6 } },
     POND = ground((x, z) => (Math.abs(x) < 7 && Math.abs(z) < 7 ? -150 : 0), (x, z) => (Math.abs(x) < 7 && Math.abs(z) < 7 ? 130 : 0)),
     far = (kind, wind) => {
-      const w = scene([{ kind, at: { p: [-6, -0.4, 0] } }], { ground: POND, sky: { wind, to: [1, 0] }, more: { kinds } });
+      const w = scene([{ kind, at: { p: [-6, -0.4, 0] } }], { ground: POND, sky: { wind, to: [1, 0] }, more: { kinds, mats } });
       w.run(80);
       return w.T.at(w.find(kind).k, w.own.time.read.now()).p[0] + 6;
     },
