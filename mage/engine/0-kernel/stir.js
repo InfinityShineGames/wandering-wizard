@@ -1,0 +1,73 @@
+// 섞는 셈. 섞이면 저마다 지닌 것이 kg과 J로 더해진다: 성분, 물, 탄 것, 썩은 것, 열. 몫으로 적힌 것은 모두 그 몫이 잰 양으로 되돌려 더하고, 섞인 뒤의 그릇으로 도로 나눈다
+// 무엇끼리 섞는지는 모른다. 붓든 이기든 이 셈 하나다
+import { fineness, holds, pores, spentOn } from './mash.js';
+// 몫마다 그 몫이 잰 성분의 수: 익은 몫은 굳을 것의, 누런 몫은 누렇게 될 것의, 붙은 몫은 붙일 것의, 몸이 빼 먹은 몫은 먹을 힘의 몫이다. 안 적힌 것은 안 탄 무게의 몫이다
+const BASE = { set: (q) => (q.sets === undefined ? 0 : 1), brown: (q) => q.browns ?? 0, knit: (q) => q.glue ?? 0, spent: (q) => q.kcal ?? 0 },
+  /* 온도인 것. 안 적힌 것은 둘레의 온도이거나 벗어나지 않은 것이다 */ TEMP = ['heat', 'core'],
+  OFF = ['skin', 'spot'],
+  sum = (L) => L.reduce((s, v) => s + v, 0);
+// P [{ kg 싱싱할 때의 무게, of 성분의 몫, s 상태, sip 1kg이 머금는 물(kg), C 1도 데우는 열(J), grain 부서지기 앞의 알갱이(m), bond 부수는 일 }], air 온도가 안 적힌 것의 온도
+// wring 이면 겉에 묻은 물과 품은 물을 가르지 않고 다 속의 물로 친다: 이겨진 것
+// → { kg, of, s }. 둘의 차례를 바꿔도 같다
+export const stir = (P, stuff, air, wring) => {
+  const N = [...new Set(P.flatMap((p) => Object.keys(p.of ?? {})))].sort(),
+    U = P.map((p) => p.kg * (1 - (p.s.burnt ?? 0))),
+    has = (i, n) => U[i] * (P[i].of?.[n] ?? 0),
+    rot = (i) => P[i].s.rot ?? 0,
+    each = (f) => sum(P.map((_, i) => f(i))),
+    /* 물이거나, 썩히는 것이 먹는 것이거나, 그대로 남는 것이다 */ wet = N.filter((n) => stuff[n].boils !== undefined),
+    food = N.filter((n) => stuff[n].boils === undefined && stuff[n].feeds > 0),
+    water = each((i) => sum(wet.map((n) => has(i, n)))),
+    gone = each((i) => sum(wet.map((n) => has(i, n))) * (P[i].s.sere ?? 0)),
+    film = each((i) => U[i] * P[i].sip * (P[i].s.wet ?? 0)),
+    left = food.map((n) => each((i) => has(i, n) * (1 - rot(i)))),
+    ate = each((i) => sum(food.map((n) => has(i, n))) * rot(i)),
+    rest = sum(left),
+    all = sum(U),
+    u = wring ? all - gone + film : all,
+    ash = each((i) => P[i].kg - U[i]),
+    kg = u + ash,
+    r = ate > 0 ? ate / (ate + rest) : 0,
+    /* 먹힌 것도 남은 것과 같은 몫으로 섞여 있던 것으로 친다. 남은 성분은 저마다 그대로다 */ of = Object.fromEntries(
+      N.map((n) => {
+        const j = food.indexOf(n),
+          m = j < 0 ? (wring && water > 0 && stuff[n].boils !== undefined ? each((i) => has(i, n)) * ((water - gone + film) / water) : each((i) => has(i, n))) : rest > 1e-12 ? (left[j] * (ate + rest)) / rest : each((i) => has(i, n));
+        return [n, m / (u || 1)];
+      }),
+    ),
+    s = {},
+    put = (k, v) => (Math.abs(v) > 1e-12 ? (s[k] = v) : 0),
+    mean = (W, f) => {
+      const w = sum(W);
+      return w > 0 ? sum(W.map((v, i) => v * f(i))) / w : null;
+    };
+  if (wring && !(water > 0) && film > 0) {
+    const n = Object.keys(stuff).find((x) => stuff[x].boils !== undefined);
+    of[n] = film / u;
+  }
+  put('burnt', ash / (kg || 1));
+  put('rot', r);
+  if (!wring && water > 0) put('sere', gone / water);
+  /* 잘아진 것은 틈이 붙드는 물이 더해지는 크기로 친다 */ const same = (k) => P.every((p) => (p.s[k] ?? 0) === (P[0].s[k] ?? 0));
+  if (same('fine')) put('fine', P[0].s.fine ?? 0);
+  else put('fine', spentOn(P[0].grain, pores(mean(U, (i) => holds(fineness(P[i].grain, P[i].s.fine ?? 0, P[i].bond))) ?? holds(P[0].grain)), P[0].bond));
+  if (!wring && film > 0) put('wet', Math.min(1, film / each((i) => U[i] * P[i].sip)));
+  /* 썩은 데서 난 독은 섞어도 묽게 해도 그만큼이다. 썩은 몫의 제곱(stuff 의 meal)보다 많거나 적은 만큼을 적는다 */ put('foul', each((i) => U[i] * (rot(i) * rot(i) + (P[i].s.foul ?? 0))) / (u || 1) - r * r);
+  /* 썩으며 풀려난 질소도 같다 */ const rich = (f) => sum(food.map((n) => f(n) * (stuff[n].nitrogen ?? 0)));
+  put('freed', each((i) => rich((n) => has(i, n)) * rot(i) + U[i] * (P[i].s.freed ?? 0)) / (u || 1) - rich((n) => of[n]) * r);
+  const done = new Set(['burnt', 'rot', 'sere', 'fine', 'wet', 'foul', 'freed']);
+  for (const k of new Set(P.flatMap((p) => Object.keys(p.s)))) {
+    if (done.has(k)) continue;
+    if (k === 'work') {
+      s.work = {};
+      for (const j of [...new Set(P.flatMap((p) => Object.keys(p.s.work ?? {})))].sort()) s.work[j] = each((i) => P[i].s.work?.[j] ?? 0);
+    } else if (TEMP.includes(k)) s[k] = mean(P.map((p) => p.C), (i) => P[i].s[k] ?? P[i].s.heat ?? air) ?? air;
+    else if (OFF.includes(k)) put(k, mean(P.map((p) => p.C), (i) => P[i].s[k] ?? 0) ?? 0);
+    else {
+      /* 몫이 잰 것이 하나도 없으면 무게로 */ const f = BASE[k],
+        W = f && P.map((_, i) => sum(N.map((n) => has(i, n) * f(stuff[n]) * (k === 'spent' && stuff[n].feeds ? 1 - rot(i) : 1))));
+      put(k, mean(f && sum(W) > 0 ? W : U, (i) => P[i].s[k] ?? 0) ?? 0);
+    }
+  }
+  return { kg, of, s };
+};

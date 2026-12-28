@@ -16,7 +16,7 @@ export const unsure = (c, g, { idle, doubt }) => WILD / Math.sqrt(1 + told(c, g,
 // cues [{ key 무엇, x 얼마나(먹은 만큼 · 있은 시간), b 지금 믿는 것 { 느낌: 하나마다 달라지는 만큼 }, one 한 번으로 치는 만큼, n { 느낌: 얼마나 겪어 봤나 }, held 적힌 것이 없을 때, 몇 번 겪은 셈인가 }]
 // was 그 앞의 느낌, now 지금의 느낌, h 그 사이 지난 시간, idle { 느낌: 가만히 있어도 한 시간에 달라지던 만큼 }
 // doubt 0 ~ 1 저절로 그랬으려니 하고, 한 번으로는 다 믿지 않는 만큼. 성미가 급하면 작다
-// 돌려주는 것 { know: [[key, 느낌, 새 믿음], …], seen: { key: { one, n } }, shock 놀랐나, way { 느낌: 내다본 데 } }
+// 돌려주는 것 { know: [[key, 느낌, 새 믿음], …], seen: { key: { one, n } }, shock 놀랐나 }
 // 놀랐나: 어느 느낌이든 저절로 달라졌을 만큼을 훌쩍 넘게 어긋났나. 믿음을 흔드는 것과 같은 자다
 export const shocked = (cues, was, now, o) => credit(cues, was, now, o).shock;
 export const credit = (cues, was, now, { h, idle, doubt }) => {
@@ -28,8 +28,7 @@ export const credit = (cues, was, now, { h, idle, doubt }) => {
         return { ...c, one, r: (c.x / one) * (c.x / one), less: k * k };
       }),
     know = [],
-    seen = Object.fromEntries(L.map((c) => [c.key, { one: c.one, n: { ...c.n } }])),
-    way = {};
+    seen = Object.fromEntries(L.map((c) => [c.key, { one: c.one, n: { ...c.n } }]));
   let shock = false;
   for (const g in now) {
     if (was[g] === undefined) continue;
@@ -37,7 +36,6 @@ export const credit = (cues, was, now, { h, idle, doubt }) => {
       off = now[g] - Math.max(0, Math.min(100, raw)),
       stray = least + own(idle[g], doubt) * Math.min(1, h),
       N = L.map((c) => told(c, g, idle, doubt) * c.less);
-    way[g] = now[g] - off;
     let k = 1,
       U = L.map((c, i) => c.r / (1 + N[i]));
     const sum = () => U.reduce((s, u) => s + u, stray / k);
@@ -51,5 +49,5 @@ export const credit = (cues, was, now, { h, idle, doubt }) => {
     /* 다 풀린 뒤나 끝까지 간 뒤로는 얼마나 더인지 느낄 수 없으니, 겪은 것으로 안 친다 */ const blind = (now[g] <= 0 && raw <= 0) || (now[g] >= 100 && raw >= 100);
     L.forEach((c, i) => (seen[c.key].n[g] = Math.round((N[i] / k + (blind ? 0 : c.r / stray)) * 100) / 100));
   }
-  return { know, seen, shock, way };
+  return { know, seen, shock };
 };

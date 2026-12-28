@@ -1,0 +1,154 @@
+// 떠올림(docs/BIG.md 의 ㄱ). 지금 지각한 것이 겪은 것 가운데 무엇과 얼마나 닮았고, 그것은 몸에 무엇을 하더라. 겪어 고친 것(m.know)이 물려받은 것(lore)을 덮는다
+// 무엇이 어디 있는지, 앞으로 어떻게 될지, 얼마나 드는지는 여기에 없다
+import { once } from './once.js';
+import { darkAt } from '../0-kernel/day.js';
+import { gap } from './memory.js';
+export const DAY = 1440;
+export const /* 겪어 본 데가 없는 것의 거리의 칸(m) */ AWAY = [0.4, 0.8, 1.6];
+export const /* 한 일과 곁에 있던 것은 마음에 남아 이만큼(시간)에 걸쳐 흐려진다. 남은 만큼 나중에 달라진 것의 덕을 나눠 받는다. 잠정 */ LATE = 3;
+export const /* 한 번에 삼키는 가장 많은 만큼(흐르는 것 kg, 온전한 것 개). 잠정 */ GULP = 1.2;
+export const BITES = 3;
+export const make = (C, M, X) => {
+  const A = C.lore;
+  const lidded = (m, p) => X.T.lid(m, p, once(m, 'blocks', () => M.blocks(m)));
+  const MINE = new WeakMap();
+  const UNDER = new WeakMap();
+  const MIX = new WeakMap();
+  // 셈은 몸 하나를 읽는다. 나도 몸이고, 남의 몸은 내가 믿는 대로다(as). m.whose 는 그 몸을 떠올린 사람이다
+  const root = (m) => m.whose ?? m;
+  const flows = (s) => !!C.kinds[s.like].flows;
+  const kin = (q) => A.kin({ like: q.like, n: q.n, look: q }).i;
+  /* 닮은 것을 겪어 본 그것으로 칠 만큼 */
+  const akin = (m, i) => A.trust(i, m.nature.응용력);
+  /* 이 앎으로 센 것들. 앎이 바뀌면 다 버린다 */
+  const shelf = (m) => {
+    const r = root(m),
+      c = MINE.get(r);
+    if (c && c.v === m.kv) return c;
+    const o = { v: m.kv, L: new Map(), K: new Map(), near: null, brink: new Map(), heal: new Map(), rise: new Map(), by: new Map(), at: new Map(), gap: new Map(), reach: new Map() };
+    MINE.set(r, o);
+    return o;
+  };
+  const dark = (m) => darkAt((m.t % 86400) / 3600) > 0.7;
+  /* 하늘은 이름이 아니라 지각한 양이다. 겪은 하늘들과 닮은 몫 [[몇째, 0 ~ 1], …]. p 가 덮인 데면 떨어지는 것이 안 닿는 하늘로 */
+  const sky = (m, p) => ((L) => (p && lidded(m, p) ? under(m, L) : L))(once(m, 'sky', () => A.skyOf({ ...m.sky, light: m.light })));
+  const under = (m, L) => {
+    if (!UNDER.has(L)) UNDER.set(L, blend(L.map(([i, w]) => [A.skies[i].rain ? A.skyOf({ ...A.skies[i], rain: 0, wets: 0 }) : [[i, 1]], w])));
+    return UNDER.get(L);
+  };
+  /* 몫들을 몫대로 섞은 것 */
+  const blend = (Q) => {
+    const o = new Map();
+    for (const [L, x] of Q) for (const [i, w] of L) o.set(i, (o.get(i) ?? 0) + w * x);
+    return [...o].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  };
+  /* 그 시각의 여느 하늘. lid 덮인 데 */
+  const hour = (m, h, lid) => ((L) => (lid ? under(m, L) : L))(A.hour(h));
+  const HOURS = Array.from({ length: 24 }, (_, h) => h);
+  /* 어두운 동안과 밝은 동안의 여느 하늘 */
+  const DARK = blend(((L) => L.map((h) => [A.hour(h), 1 / L.length]))(HOURS.filter((h) => darkAt(h) > 0.7)));
+  const LIGHT = blend(((L) => L.map((h) => [A.hour(h), 1 / L.length]))(HOURS.filter((h) => !(darkAt(h) > 0.7))));
+  /* 그 하늘에 누우면 잠들어 깰 때까지의 분 */
+  const sleeps = (L) => L.reduce((s, [i, w]) => s + w * A.sleeps(i), 0);
+  /* 그 자세로 있으면 하루 가운데 가장 나은 때에 분마다 풀리는 만큼 */
+  const best = (m, pose, g) => kept(m, pose + g, () => Math.max(...HOURS.map((h) => -(bare(m, pose, A.hour(h))[g] ?? 0) / 60)), 'heal');
+  /* 겪어 고친 것이 물려받은 것을 덮는다. m.know { 무엇: { 느낌: 하나마다 달라지는 만큼 } }. 고칠 때마다 m.kv 가 오른다 */
+  const mine = (m, key, from, f = (e) => e) => {
+    const L = shelf(m).L;
+    if (!L.has(key)) L.set(key, m.know[key] ? f({ ...(from() ?? {}), ...m.know[key] }) : from());
+    return L.get(key);
+  };
+  /* 앎이 그대로인 동안은 한 번만 센다. 칸마다 따로 둔다 */
+  const kept = (m, key, f, on = 'K') => {
+    const K = shelf(m)[on];
+    let r = K.get(key);
+    if (r === undefined) K.set(key, (r = f() ?? null));
+    return r;
+  };
+  /* 겪어 본 것이 아니면, 가장 닮은 것에 대해 아는 것을 닮은 만큼만 */
+  const like = (m, i, f) => {
+    const b = A.base(i);
+    if (b === i) return null;
+    const e = f(b),
+      k = akin(m, i);
+    return { e: e && Object.fromEntries(Object.entries(e).map(([g, v]) => [g, g === 'sec' ? v : v * k])) };
+  };
+  /* 아무것도 없이 그 자세로 있으면 한 시간에. L 하늘의 몫 */
+  const bare = (m, pose, L) => {
+    if (!MIX.has(L)) MIX.set(L, L.map(([i, w]) => i + ':' + Math.round(w * 1000)).join());
+    return kept(m, pose + MIX.get(L), () => {
+      const o = {};
+      for (const [i, w] of L) for (const [g, v] of Object.entries(later(m, 'p ' + pose + ' ' + i, naked(m, pose, i)))) o[g] = (o[g] ?? 0) + v * w;
+      return o;
+    }, 'at');
+  };
+  /* 그 하늘 하나에서 */
+  const naked = (m, pose, i) => mine(m, 'p ' + pose + ' ' + i, () => A.bare(pose, i)) ?? {};
+  /* 깔고 · 덮고 누우면 한 시간에 */
+  const laidOn = (m, i, how) => mine(m, how[0] + ' ' + A.same(i), () => { const l = like(m, i, (b) => laidOn(m, b, how)); return l ? l.e : A.laid(i, how); });
+  /* 그것에서 d 만큼 떨어져 있으면 한 시간에. 겪어 고친 것은 거리의 칸마다 */
+  const beside = (m, i, d) => (d >= 2 * (A.gaps(i).at(-1) ?? AWAY.at(-1)) ? null : kept(m, i * 1e6 + Math.round(d * 1e4), () => {
+    const l = like(m, i, (b) => beside(m, b, d)),
+      e = l ? l.e : A.beside(i, d),
+      k = m.know['n ' + A.same(i) + ' ' + band(i, d)];
+    return k ? { ...e, ...plain(k) } : e;
+  }));
+  /* 거리의 칸: 겪어 본 거리들, 겪어 본 데가 없으면 손 닿는 데부터 두 배씩 */
+  const band = (i, d) => (A.gaps(i).length ? A.gaps(i) : AWAY).reduce((a, g) => (Math.abs(g - d) < Math.abs(a - d) ? g : a));
+  /* 곁에 있을 만한 거리들: 겪은 줄에 있거나, 살면서 그렇더라고 안 것 */
+  const gaps = (m, i) => {
+    const c = shelf(m);
+    if (!c.near) {
+      c.near = new Map();
+      for (const k in m.know) {
+        /* 나중에 오는 것(l n …)도 그것에 대한 앎이다 */ const [t, a, g] = (k.startsWith('l ') ? k.slice(2) : k).split(' '),
+          L = c.near.get(+a) ?? [];
+        if (t !== 'n' || A.gaps(+a).includes(+g) || L.includes(+g) || !Object.keys(plain(m.know[k])).length) continue;
+        c.near.set(+a, [...L, +g]);
+      }
+    }
+    const more = c.near.get(A.same(i));
+    return more ? kept(m, i, () => [...A.gaps(i), ...more].sort((a, b) => a - b), 'gap') : A.gaps(i);
+  };
+  /* 한 번에 이만큼도 안 달라지면 아무 보람도 탈도 없는 것이다 */
+  const plain = (e) => e && Object.fromEntries(Object.entries(e).filter(([n, v]) => n === 'sec' || v >= 1 || v <= -1));
+  /* 삼키면 그 자리에서 하나마다 */
+  const bite = (m, i) => mine(m, 'e ' + A.same(i), () => { const l = like(m, i, (b) => bite(m, b)); return l ? l.e && plain(l.e) : A.eats(i); }, plain);
+  /* 그것이 나중에 한 시간마다 하는 것(막 하고 난 때). 삼킨 것은 처음 기억에 있고, 나머지는 겪어야 안다. key 는 덕을 돌리는 열쇠다 */
+  const after = (m, key) => mine(m, 'l ' + key, () => {
+    const [k, a] = key.split(' ');
+    if (k !== 'e') return null;
+    const l = like(m, +a, (b) => after(m, 'e ' + b));
+    return l ? l.e : (A.late?.(+a) ? Object.fromEntries(Object.entries(A.late(+a)).map(([g, v]) => [g, v / LATE])) : null);
+  });
+  /* 그때 달라지는 것에 나중에 올 것까지 더하면 */
+  const later = (m, key, e) => {
+    const l = after(m, key);
+    if (!l) return e;
+    const o = { ...e };
+    for (const g in l) o[g] = (o[g] ?? 0) + l[g] * LATE;
+    return o;
+  };
+  /* 삼킨 것이 두고두고 하는 것까지 더하면. 남아 있는 만큼은 고르게 줄어든다 */
+  const eats = (m, i) => kept(m, 'eats ' + i, () => {
+    const e = plain(later(m, 'e ' + A.same(i), bite(m, i) ?? {}));
+    return Object.keys(e).some((g) => g !== 'sec') ? e : null;
+  });
+  /* 제 몸으로 하는 것 */
+  const self = (m) => A.self().map((o) => ({ do: o.do, e: later(m, 's ' + o.do, mine(m, 's ' + o.do, () => o.e, plain)) }));
+  /* 아무것도 안 하면 분마다 달라지는 만큼. 하루를 고르게 */
+  const mean = (m, g) => kept(m, g, () => HOURS.reduce((s, h) => s + (bare(m, 'stand', A.hour(h))[g] ?? 0), 0) / 1440, 'rise');
+  const rise = (m, g) => Math.max(0, mean(m, g));
+  // 거기 그렇게 있으면 느낌마다 분마다 얼마나 달라지나: 맨몸의 것에, 깐 것 · 덮은 것 · 곁의 것이 저마다 보태거나 던다
+  // 그 바닥을 덮은 물. 없으면 null. 거기 앉거나 누우면 물에 몸을 대는 것이다
+  const pool = (m, p) => (C.shore.length && C.land.deep(m, p[0], p[2]) > 0.02 ? A.kin({ like: C.shore.reduce((a, o) => (gap(o.p, p) < gap(a.p, p) ? o : a)).like, n: 1 }).i : null);
+  // 삼켜야 풀리는 느낌인가: 그런 줄을 하나라도 아나
+  const byMouth = (m, g) => self(m).some((o) => o.e[g] < 0) || [...A.all()].some((j) => eats(m, j)?.[g] < 0);
+  const roomOf = (like, k, i) => ((o) => (o ? Math.min(o.kept, C.kinds[like].holds ?? Infinity) * Math.min(1, o.later) : 0))(A.keeps(k, i));
+  // 그것에 대해 지금 믿는 것
+  const belief = (m, key) => {
+    const [k, a, b] = key.split(' ');
+    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
+  };
+  return { lidded, flows, kin, akin, sky, under, hour, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, band, gaps, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief };
+};

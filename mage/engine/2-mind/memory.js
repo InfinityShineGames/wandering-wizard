@@ -4,6 +4,7 @@ import { clear as open, catches, points, index, hides } from '../0-kernel/sight.
 import { eyeOf } from '../0-kernel/arm.js';
 import { bulk, STUFFED } from '../0-kernel/body.js';
 import { line, midOf, ahead } from '../0-kernel/path.js';
+import { wafts } from '../0-kernel/nose.js';
 import { make as foods } from './food.js';
 // 같은 것으로 보는 거리(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
@@ -22,6 +23,17 @@ export const odds = (f, t) => {
     k = Math.max(0, f.k);
   for (; k >= 1 && r < 1e9; k--) r *= b;
   return r * (1 + (b - 1) * Math.min(1, k));
+};
+// 본 것을 알던 것 위에 적는다. 이번에 못 본 속은 알던 대로 두고, 이 거리(d)까지 안 올 냄새도 알던 대로 둔다. 가까이서 맡았는데 안 나면 없어진 것이다
+const over = (old, now, d) => {
+  const o = { ...now };
+  if (now.deep && old?.in) {
+    delete o.deep;
+    o.in = old.in;
+  }
+  const far = Object.entries(old?.smell ?? {}).filter(([n, v]) => now.smell?.[n] === undefined && d >= wafts(v));
+  if (far.length) o.smell = { ...Object.fromEntries(far), ...now.smell };
+  return o;
 };
 export const make = (C) => {
   const F = foods(C);
@@ -89,7 +101,10 @@ export const make = (C) => {
       const eye = eyeOf(m.self.p, m.self.pose, m.tall),
         seen = new Set(),
         lit = new Map(v.floor.map(([c, b]) => [c, b])),
-        t = v.t;
+        t = v.t,
+        /* 무엇에서 무슨 냄새가 나더라 */ sniff = (like, l) => {
+          for (const q of [{ like, smell: l?.smell }, ...(l?.in ?? [])]) if (q.smell && Object.keys(q.smell).some((n) => !m.smelt[q.like]?.[n])) m.smelt = { ...m.smelt, [q.like]: { ...m.smelt[q.like], ...q.smell } };
+        };
       /* 나란히 놓인 같은 것들을 섞지 않는다: 그 자리에 그대로 있는 것부터 짝을 짓고, 남은 것을 가장 가까운 것에 잇는다 */ const like = (x, o) => x.like === o.like && !x.hung === !o.hung && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id),
         stay = new Map();
       for (const o of v.things) {
@@ -106,7 +121,8 @@ export const make = (C) => {
             m.on[o.i] = 1;
             delete m.gone[o.i];
           }
-          if (o.look || m.look[o.i] || C.holds.has(o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...(o.look ?? {}), t };
+          if (o.look || m.look[o.i] || C.holds.has(o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...over(m.look[o.i] ?? { in: C.holds.get(o.i) }, o.look ?? {}, gap(eye, C.first[o.i].p)), t };
+          sniff(C.first[o.i].kind, o.look);
           continue;
         }
         /* 달린 것과 떨어진 것은 다른 것이다 */ let k = stay.get(o) ?? m.more.filter((x) => gap(x.p, o.p) < SAME && like(x, o)).reduce((a, x) => (!a || gap(x.p, o.p) < gap(a.p, o.p) ? x : a), null);
@@ -118,17 +134,21 @@ export const make = (C) => {
         /* 언제부터 거기 있나 */ if (!k.p || gap(k.p, o.p) >= SAME || k.n === 0) k.from = t;
         /* 모양과 자국도 볼 때마다 지금 것으로 */ delete k.shape;
         delete k.marks;
-        Object.assign(k, { like: o.like, p: o.p, q: o.q, look: o.look, n: o.look.n ?? 1, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});
+        Object.assign(k, { like: o.like, p: o.p, q: o.q, look: over(k.look, o.look, gap(eye, o.p)), n: o.look.n ?? 1, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});
         seen.add('m' + k.id);
+        sniff(o.like, o.look);
       }
       m.folk = m.folk ?? {};
       for (const q of v.people) if (q.face !== undefined) m.folk[q.face] = { ...q, t };
-      /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m);
+      /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m),
+        gleam = (c) => {
+          for (; c >= 0; c -= C.NN) if (lit.has(c)) return lit.get(c);
+        };
       const should = (o, self) => {
           const f = self.i !== undefined ? C.first[self.i] : o,
             L = self.i !== undefined ? f.boxes : C.placed(o, o.p, o.q),
             p = points(L)[0],
-            /* 그 칸이나 그 곁의 바닥이 보일 때만 밝기를 안다. 그 밖은 믿던 대로 둔다 */ b = lit.get(C.spot(p));
+            /* 그 칸이나 그 곁의 바닥이 보일 때만 밝기를 안다. 바닥이 없는 높은 데는 그 밑만큼 밝은 줄로 안다. 그 밖은 믿던 대로 둔다 */ b = gleam(C.spot(p));
           return b !== undefined && catches(gap(eye, p) * 1.1, C.form(f).wide, b) && !hides(v.people, eye, p) && clear(m, B, eye, p, L);
         },
         round = [];
@@ -136,7 +156,7 @@ export const make = (C) => {
         /* 바닥을 본 칸만 본 데다 */ if (hid !== 0 && c < C.NN) m.when[c] = t;
         round.push(c);
       }
-      /* 다 따져 본 뒤에 한꺼번에 고쳐 적는다. 하나를 지우고 그 뒤의 것을 따지면, 가려서 안 보인 것까지 없다고 여긴다 */ const lost = round.flatMap((c) => (C.cells.get(c) ?? []).filter((i) => m.on[i] === 1 && !seen.has(i) && should(null, { i }))),
+      /* 다 따져 본 뒤에 한꺼번에 고쳐 적는다. 하나를 지우고 그 뒤의 것을 따지면, 가려서 안 보인 것까지 없다고 여긴다 */ const lost = [...round, ...C.high.filter((c) => !lit.has(c) && gleam(c) !== undefined)].flatMap((c) => (C.cells.get(c) ?? []).filter((i) => m.on[i] === 1 && !seen.has(i) && should(null, { i }))),
         lone = m.more.filter((o) => o.n > 0 && !seen.has('m' + o.id) && should(o, { id: o.id }));
       /* 사람도 같다: 거기 있었으면 보였어야 하는데 안 보이면 거기 없더라. 누군지 모를 몸이 거기 보이면 그 사람일 수도 있으므로 고쳐 적지 않는다 */ const dim = v.people.filter((q) => q.face === undefined),
         empty = (q) => {

@@ -5,7 +5,8 @@ import { feeding, hungry, size, thirsty } from '../../0-kernel/gut.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
 export const needs = { read: ['things.pose', 'things.gut', 'things.meal', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
-  near: ({ k, t, w, b, sl }) => {
+  near: ({ k, t, w, b, e, bow, sl }) => {
+    const me = { e, t, bow };
     /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
     /* 배가 찬 것은 바로 느끼고, 기운과 물은 내려가며 온다(live). 무엇이 들었는지, 앞으로 얼마나 낼지는 모른다 */ const kg = things.dry(k),
       room = bellyOf(kg),
@@ -14,7 +15,7 @@ export const make = ({ things, bodies }, truth, known, X) => ({
     g.hunger = hungry(g.hunger, belly, feeding(In, size(kg)));
     g.thirst = thirsty(g.thirst, In.map((x) => x.L).sort((a, b) => a - b).reduce((s, v) => s + v, 0) / room);
     /* 숨이 모자란 만큼. 무엇이 막았는지는 느낌에 없다 */ const pose = things.pose(k);
-    g.breath = breath(b.gasp, t);
+    g.breath = breath(b.gasp, t).v;
     for (const n in g) g[n] = Math.max(0, Math.round(g[n] * 10) / 10);
     return {
       self: {
@@ -28,9 +29,9 @@ export const make = ({ things, bodies }, truth, known, X) => ({
         sick: Math.round(b.sick),
         wounds: b.wounds,
         wet: r2(things.of(k).s.wet ?? 0),
-        hands: things.held(k).map((o) => ({ ...X.whole(o), ...(o.at.hand.length > 1 ? { with: o.at.hand.length - 1 } : {}) })),
-        worn: things.worn(k).map((o) => X.whole(o)),
-        back: things.back(k).map((o) => X.whole(o)),
+        hands: things.held(k).map((o) => ({ ...X.whole(o, me), ...(o.at.hand.length > 1 ? { with: o.at.hand.length - 1 } : {}) })),
+        worn: things.worn(k).map((o) => X.whole(o, me)),
+        back: things.back(k).map((o) => X.whole(o, me)),
         load: r2(things.load(k) - things.kg(k)),
         act: b.hands ? { i: b.hands.i, do: b.hands.act.do } : null,
         ...(b.mouth ? { says: 1 } : {}),

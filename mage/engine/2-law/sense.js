@@ -1,6 +1,6 @@
 // 지각. 무엇이 누구의 눈과 귀와 살에 닿나. 여기서 만드는 것은 값뿐이고, 세계의 번호는 하나도 넣지 않는다
 // 갈래마다 파일 하나다. 저마다 near(닿은 것)와 round(둘러본 것)의 칸 몇을 채우고, 여기서 한데 모은다
-import { eyeOf } from '../0-kernel/arm.js';
+import { bowOf, eyeOf } from '../0-kernel/arm.js';
 import * as marks from './sense/marks.js';
 import * as self from './sense/self.js';
 import * as ears from './sense/ears.js';
@@ -39,7 +39,7 @@ export const make = (read, submit, truth, known) => {
     const t = time.now(),
       b = bodies.of(k),
       w = things.at(k, t);
-    return { k, t, b, w, e: eyeOf(w.p, things.pose(k), b.tall), sl: !!b.asleep };
+    return { k, t, b, w, e: eyeOf(w.p, things.pose(k), b.tall), bow: bowOf(things.pose(k), b.tall), sl: !!b.asleep };
   };
   const all = (f, k) => {
     const x = of(k);

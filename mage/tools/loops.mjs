@@ -1,12 +1,13 @@
 // 헛돎 찾기: 사람마다 10분 안에 새로 고른 횟수를 세어, 같은 일을 거듭 고른 때를 보인다. node tools/loops.mjs <땅> <시간> [많다고 볼 횟수] [비|맑음] [시작 시각]
-import { load } from '../engine/0-land/load.js';
+// <땅>은 하루까지만 처음부터 산다. 그보다 뒤는 마을의 저장을 연다: 'sky-1-30' 은 마지막 저장, 'sky-1-30@7200' 은 그때(분)부터
+import { pick } from './village.mjs';
 import { build } from '../engine/3-run/build.js';
 const [land = 'brook', hours = 24, many = 12, sky, from] = process.argv.slice(2);
-const L0 = load(land),
+const { land: L0, ...save } = await pick(land),
   L = sky || from ? structuredClone({ known: L0.known, truth: L0.truth }) : L0;
 if (sky) L.truth.sky = { ...L.truth.sky, start: sky, rain: { ...L.truth.sky.rain, start: 0, stop: 0, mm: [{ of: 1, from: 12, to: 12 }] } };
 if (from) L.truth.start = +from * 3600;
-const w = build(L, {}),
+const w = build(L, save),
   { minds, own } = w.bench,
   T = own.time.read,
   hm = (t) => `${Math.floor(t / 86400) + 1}일 ${String(Math.floor(t / 3600) % 24).padStart(2, 0)}:${String(Math.floor(t / 60) % 60).padStart(2, 0)}`,
