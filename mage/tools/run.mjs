@@ -1,0 +1,253 @@
+// 시험을 돌리는 길. 엔진과 시험의 지문이 같으면 앞의 결과를 그대로 주고, 이 기계에서 한꺼번에 도는 것은 코어의 수까지다(사용자 지시 2026-12-28 23:52: 다 같이 같은 시험을 돌려 기계가 막혀 「모름」이 다섯 번 넘게 나왔다)
+//   node tools/run.mjs <시험 …>              engine/test 의 이름. 「guard#S7」이면 이름에 S7 이 든 것만. 안 적으면 모두
+//     --sec 165   이만큼(초) 안에 스스로 선다(8). 같은 줄을 다시 부르면 남은 시험부터 잇는다
+//     --again     앞의 결과가 있어도 다시    --root <폴더의 mage>  그 폴더의 엔진으로
+//   node tools/run.mjs -- <명령 …>            시험이 아닌 것(장면, 하루 뽑기)도 같은 줄에 선다
+//   node tools/run.mjs who                    지금 도는 것과 줄 선 것
+// PC 에서: git pull 한 뒤 같은 줄을 거듭 부른다. 명령 하나가 179초까지이고, 명령이 끝나면 뒤에 둔 것도 죽는다
+//   node tools/run.mjs --sec 165 --carry <시험 …>      8로 끝나면 같은 줄을 한 번 더. 끝난 시험마다 「@@」로 시작하는 짧은 줄이 나온다
+//   node tools/run.mjs take '<@@ 줄들>'                그 줄을 이곳에 넣는다. 엔진과 시험의 지문이 이곳과 같을 때만 받는다(--root 도 된다)
+// 끝난 값: 0 모두 됨 · 1 떨어진 것이 있다 · 8 때가 다 되어 섬(모름이지 떨어진 것이 아니다)
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+export const HOME = process.env.MAGE_RUNS ?? path.join(process.platform === 'linux' && fs.existsSync('/home/claude') ? '/home/claude' : os.homedir(), '.cache', 'mage-runs');
+const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
+  EVENTS = fileURLToPath(new URL('./events.mjs', import.meta.url)),
+  /* 한꺼번에 도는 수 */ LINES = Math.max(2, os.availableParallelism()),
+  nap = (ms) => new Promise((go) => setTimeout(go, ms)),
+  alive = (pid) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return e.code === 'EPERM';
+    }
+  },
+  read = (f) => {
+    try {
+      return JSON.parse(fs.readFileSync(f, 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+/* 쓰다 끊겨도 반만 적힌 것이 남지 않게 한다 */ export const put = (f, o) => {
+  const part = `${f}.${process.pid}-${process.hrtime.bigint()}`;
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(part, JSON.stringify(o));
+  fs.renameSync(part, f);
+};
+// ── 줄
+const tickets = () =>
+  fs
+    .readdirSync(HOME)
+    .filter((f) => f.startsWith('wait-'))
+    .sort()
+    .filter((f) => {
+      if (alive(read(`${HOME}/${f}`)?.pid ?? 0)) return true;
+      /* 막 쓰는 중일 수 있어 조금 묵은 것만 치운다 */ if (Date.now() - (fs.statSync(`${HOME}/${f}`, { throwIfNoEntry: false })?.mtimeMs ?? 0) > 2000) fs.rmSync(`${HOME}/${f}`, { force: true });
+      return false;
+    });
+/* 자리 하나를 얻는다. 먼저 온 것부터. 돌려주는 것을 부르면 자리를 내놓는다 */ export const seat = async (what, tell = () => {}, first = false) => {
+  fs.mkdirSync(HOME, { recursive: true });
+  /* 합치는 문은 앞에 선다 */ const mine = `wait-${first ? 0 : 1}${String(Date.now()).padStart(15, '0')}-${process.pid}-${Math.floor(performance.now() * 1000)}`;
+  put(`${HOME}/${mine}`, { pid: process.pid, what, at: Date.now() });
+  try {
+    for (let n = 0; ; n++) {
+      if (tickets()[0] === mine)
+        for (let i = 0; i < LINES; i++) {
+          const f = `${HOME}/seat-${i}`,
+            had = read(f);
+          if (had && alive(had.pid)) continue;
+          fs.rmSync(f, { force: true });
+          try {
+            fs.writeFileSync(f, JSON.stringify({ pid: process.pid, what, at: Date.now() }), { flag: 'wx' });
+          } catch {
+            continue;
+          }
+          return () => read(f)?.pid === process.pid && fs.rmSync(f, { force: true });
+        }
+      if (n === 3) tell(`줄을 선다: ${what} (앞에 ${tickets().indexOf(mine)})`);
+      await nap(500);
+    }
+  } finally {
+    fs.rmSync(`${HOME}/${mine}`, { force: true });
+  }
+};
+// ── 지문
+const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(path.join(d, f.name)) : [path.join(d, f.name)])) : []),
+  md5 = (L) => L.reduce((h, x) => h.update(x), createHash('md5')).digest('hex').slice(0, 16),
+  ENGINES = new Map();
+/* 도는 데 드는 것의 지문. 시험과 글은 뺀다 */ export const engine = (root = ROOT) => {
+  if (!ENGINES.has(root)) {
+    const at = path.join(root, 'engine'),
+      F = walk(at).sort(),
+      mark = (L) => md5(L.flatMap((f) => [path.relative(at, f), fs.readFileSync(f)]));
+    ENGINES.set(root, { engine: mark(F.filter((f) => !/^test\//.test(path.relative(at, f)) && !f.endsWith('.md'))), kit: mark(F.filter((f) => /^test\//.test(path.relative(at, f)) && !f.endsWith('.test.js'))) });
+  }
+  return ENGINES.get(root);
+};
+export const names = (root = ROOT) => fs.readdirSync(path.join(root, 'engine/test')).filter((f) => f.endsWith('.test.js')).map((f) => f.slice(0, -8));
+/* 시험 하나의 지문: 엔진 · 함께 쓰는 것 · 그 시험. 도구를 부르는 시험은 도구도 */ export const stamp = (name, root = ROOT) => {
+  const [f, like = ''] = name.split('#'),
+    src = fs.readFileSync(path.join(root, 'engine/test', f + '.test.js'), 'utf8'),
+    E = engine(root),
+    T = /\/tools\//.test(src) ? walk(path.join(root, 'tools')).sort().map((x) => fs.readFileSync(x)) : [];
+  return md5([process.version, E.engine, E.kit, src, like, ...T]);
+};
+const file = (name, root) => `${HOME}/${name.replace(/[^\w#가-힣-]/g, '_')}-${stamp(name, root)}.json`,
+  exact = (s) => '/^' + s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$/';
+/* 앞서 끝까지 돈 결과. 없으면 null */ export const had = (name, root = ROOT) => ((r) => (r?.end ? r : null))(read(file(name, root)));
+const sum = (r) => {
+  const T = Object.values(r.T);
+  return { ...r, ok: r.end && !T.some((t) => !t.ok && !t.todo) && T.length > 0 && !r.crash, fail: T.filter((t) => !t.ok && !t.todo), todo: T.filter((t) => t.todo), skip: T.filter((t) => t.skip), pass: T.filter((t) => t.ok && !t.todo && !t.skip) };
+};
+/* 시험 하나를 돌린다. { name, end 끝까지 갔나, ok, pass, fail, todo, skip, cpu 초, was 앞의 것인가 } */ export const one = async (name, { root = ROOT, sec = Infinity, again = false, first = false, tell = () => {}, env = {} } = {}) => {
+  const born = Date.now(),
+    F = file(name, root),
+    left = () => sec * 1000 - (Date.now() - born);
+  if (!again) {
+    const r = had(name, root);
+    if (r) return { ...sum(r), was: true };
+  }
+  const free = await seat(name, tell, first);
+  try {
+    /* 줄을 선 사이에 딴 이가 돌렸을 수 있다 */ let r = again ? null : read(F);
+    if (r?.end) return { ...sum(r), was: true };
+    /* 딴 이가 지금 돌리고 있으면 그것을 기다린다 */ while (!again && r?.pid && r.pid !== process.pid && alive(r.pid) && Date.now() - r.beat < 120000) {
+      if (left() < 0) return sum({ ...r, end: false });
+      await nap(1000);
+      r = read(F);
+      if (r?.end) return { ...sum(r), was: true };
+    }
+    const [f, like] = name.split('#'),
+      R = { name, T: Object.fromEntries(Object.entries(r?.T ?? {}).filter(([, t]) => t.ok)), cpu: r?.cpu ?? 0, from: root, at: Date.now(), pid: process.pid, beat: Date.now() },
+      base = R.cpu,
+      skip = Object.values(R.T).filter((t) => t.deep === 0).map((t) => '--test-skip-pattern=' + exact(t.name)),
+      { NODE_TEST_CONTEXT, NODE_OPTIONS, ...env0 } = process.env,
+      p = spawn(process.execPath, [...skip, ...(like ? ['--test-name-pattern=' + like] : []), '--test-reporter=' + EVENTS, path.join(root, 'engine/test', f + '.test.js')], { cwd: root, env: { ...env0, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let buf = '',
+      err = '',
+      cut = false;
+    const late = left() < Infinity ? setTimeout(() => ((cut = true), p.kill('SIGKILL')), Math.max(1000, left())) : null,
+      beat = setInterval(() => put(F, { ...R, beat: Date.now() }), 20000);
+    p.stdout.on('data', (d) => {
+      buf += d;
+      const L = buf.split('\n');
+      buf = L.pop();
+      for (const l of L) {
+        let e;
+        try {
+          e = JSON.parse(l);
+        } catch {
+          continue;
+        }
+        const { cpu, ...t } = e;
+        R.cpu = base + cpu / 1000;
+        /* 고른 무늬에 안 맞아 건너뛴 것과 앞서 된 것은 적지 않는다 */ if (t.skip && (R.T[t.name] || (like && !new RegExp(like).test(t.name)))) continue;
+        R.T[t.name] = t;
+      }
+      put(F, { ...R, beat: Date.now() });
+    });
+    p.stderr.on('data', (d) => (err = (err + d).slice(-4000)));
+    const [code, sig] = await new Promise((go) => p.on('close', (...a) => go(a)));
+    clearTimeout(late);
+    clearInterval(beat);
+    delete R.pid;
+    /* 신호로 죽은 것은 떨어진 것도 된 것도 아니다. 시험이 하나도 안 나온 채 넘어진 것은 떨어진 것이다 */ R.end = !cut && !sig;
+    if (R.end && code !== 0 && !Object.values(R.T).some((t) => !t.ok && !t.todo)) R.crash = err.split('\n').filter((l) => /Error|error/.test(l)).slice(0, 3).join(' ') || `끝난 값 ${code}`;
+    R.sec = Math.round((Date.now() - born) / 1000);
+    put(F, R);
+    return sum(R);
+  } finally {
+    free();
+  }
+};
+/* 여럿을 줄이 비는 대로 */ export const all = async (L, o = {}) => {
+  const born = Date.now(),
+    Q = [...L],
+    out = [],
+    sec = o.sec ?? Infinity;
+  await Promise.all(
+    Array.from({ length: Math.min(LINES, L.length) }, async () => {
+      for (let n; (n = Q.shift()); ) {
+        const room = sec - (Date.now() - born) / 1000;
+        if (room < 3) {
+          out.push({ name: n, end: false, ok: false, pass: [], fail: [], todo: [], skip: [], cpu: 0 });
+          continue;
+        }
+        const r = await one(n, { ...o, sec: room });
+        out.push(r);
+        o.each?.(r);
+      }
+    }),
+  );
+  return out;
+};
+/* 딴 기계로 옮기는 줄. 됐는지와 떨어진 것의 이름만 */ export const carry = (r, root = ROOT) => '@@' + JSON.stringify({ n: r.name, s: stamp(r.name, root), p: r.pass.length, c: Math.round(r.cpu * 10) / 10, ...(r.fail.length ? { f: r.fail.map((t) => [t.name, t.why?.slice(0, 160)]) } : {}), ...(r.todo.length ? { t: r.todo.map((t) => [t.name, t.ok ? 1 : 0]) } : {}), ...(r.skip.length ? { k: r.skip.map((t) => t.name) } : {}), ...(r.crash ? { x: r.crash } : {}) });
+export const receive = (l, root = ROOT) => {
+  const o = JSON.parse(l.slice(2));
+  if (stamp(o.n, root) !== o.s) return `${o.n}: 지금 이 엔진의 것이 아니다`;
+  const T = {},
+    add = (t) => (T[t.name] = { deep: 0, ok: true, ms: 0, ...t });
+  for (let i = 1; i <= o.p; i++) add({ name: `딴 기계에서 된 것 ${i}` });
+  for (const [name, why] of o.f ?? []) add({ name, why: why ?? '', ok: false });
+  for (const [name, ok] of o.t ?? []) add({ name, todo: 1, ok: !!ok });
+  for (const name of o.k ?? []) add({ name, skip: 1 });
+  put(file(o.n, root), { name: o.n, T, cpu: o.c, from: '딴 기계', at: Date.now(), end: true, ...(o.x ? { crash: o.x } : {}) });
+  return null;
+};
+export const line = (r) => `${r.ok ? '됨' : !r.end ? '모름(때가 다 됨)' : '떨어짐'} ${r.name} ${r.pass.length}${r.todo.length ? ` · 아직 ${r.todo.length}` : ''}${r.skip.length ? ` · 건너뜀 ${r.skip.length}` : ''}${r.cpu ? ` · CPU ${r.cpu.toFixed(0)}초` : ''}${r.was ? ' (앞서 돌린 것)' : ''}${r.fail.map((t) => `\n  ✖ ${t.name}: ${t.why.split('\n')[0].slice(0, 200)}`).join('')}${r.crash ? `\n  넘어짐: ${r.crash}` : ''}`;
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  const A = process.argv.slice(2),
+    take = (k) => {
+      const i = A.indexOf(k);
+      return i < 0 ? undefined : A.splice(i, 2)[1];
+    };
+  if (A[0] === 'who') {
+    fs.mkdirSync(HOME, { recursive: true });
+    const say = (o) => `${o.what} (${o.pid}, ${Math.round((Date.now() - o.at) / 1000)}초)`;
+    for (const f of fs.readdirSync(HOME).filter((f) => f.startsWith('seat-'))) {
+      const o = read(`${HOME}/${f}`);
+      if (o && alive(o.pid)) console.log('돈다  ' + say(o));
+    }
+    for (const f of tickets()) console.log('줄   ' + say(read(`${HOME}/${f}`)));
+    process.exit(0);
+  }
+  if (A[0] === '--') {
+    const free = await seat(A.slice(1).join(' ').slice(0, 80), console.error),
+      p = spawn(A[1], A.slice(2), { stdio: 'inherit' });
+    for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => p.kill(s));
+    const code = await new Promise((go) => p.on('close', (c, s) => go(c ?? (s ? 130 : 1))));
+    free();
+    process.exit(code);
+  }
+  if (A[0] === 'take') {
+    const root = path.resolve(take('--root') ?? ROOT);
+    let n = 0;
+    for (const l of (A[1] ?? fs.readFileSync(0, 'utf8')).split('\n').map((x) => x.trim()).filter((x) => x.startsWith('@@'))) {
+      const bad = receive(l, root);
+      bad ? console.error(bad) : n++;
+    }
+    console.log(`받음 ${n}`);
+    process.exit(n ? 0 : 1);
+  }
+  const ci = A.indexOf('--carry'),
+    send = ci >= 0 && !!A.splice(ci, 1),
+    i = A.indexOf('--again'),
+    again = i >= 0 && !!A.splice(i, 1),
+    sec = +(take('--sec') ?? Infinity),
+    root = path.resolve(take('--root') ?? ROOT),
+    N = names(root),
+    odd = A.filter((n) => !N.includes(n.split('#')[0]));
+  if (odd.length || Number.isNaN(sec)) {
+    console.error('그런 시험이 없다: ' + odd.join(' '));
+    process.exit(4);
+  }
+  const R = await all(A.length ? A : N, { root, sec, again, tell: console.error, each: (r) => console.log(send && r.end ? carry(r, root) : line(r)) });
+  for (const r of R) if (!r.end && !r.cpu) console.log(line(r));
+  process.exit(R.some((r) => r.end && !r.ok) ? 1 : R.some((r) => !r.end) ? 8 : 0);
+}
