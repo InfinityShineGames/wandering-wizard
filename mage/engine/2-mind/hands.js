@@ -2,6 +2,7 @@
 import { LAY, ROUND, ASIDE } from './ahead.js';
 import { BITES } from './recall.js';
 import { gap } from './memory.js';
+import { once } from './once.js';
 import { boxOf, facing, moved, overlap } from '../0-kernel/shape.js';
 import { bodyShape } from '../0-kernel/body.js';
 export const make = (C, W, X, R, B, F) => {
@@ -14,12 +15,20 @@ export const make = (C, W, X, R, B, F) => {
     const P = W.reach(m, s.p, s);
     return P && [...X.free(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what: { p: s.p, like: s.like }, n } }];
   };
-  // 한 일의 첫 걸음까지만이다. 끝까지 한 것과 견주지 않는다
-  const leg = (acts) => acts && { acts, leg: 1 };
+  // 그것을 쥔 뒤에 이어서 할 것까지가 한 일이다. 쥐기만 하고 다시 고르면, 쥐려고 놓은 것과 쥔 것을 번갈아 고른다. next 그것을 쥐고 거기 선 몸으로 이어 갈 차례
+  const taken = (m, s, n, next) => {
+    const P = W.reach(m, s.p, s);
+    if (!P) return null;
+    const p = P.at(-1) ?? m.self.p,
+      q = { ...m, self: { ...m.self, pose: 'stand', p, hands: [{ ...s.look, like: s.like, n }] } };
+    once(q, 'things', () => [{ ...s, hand: 0, p, n }, ...things(m).filter((o) => o !== s && o.hand === undefined)]);
+    const rest = next(q);
+    return rest && [...take(m, s, n), ...rest];
+  };
   // 무엇을 거기로. f 위나 곁, 없으면 사는 데. 끝까지 갈 길이 있을 때만 나선다
   const bring = (m, h, a, f, over) => {
     const to = f ? f.p : base(m);
-    if (h < 0) return (f ? W.reach(m, to, f.s) : W.near(m, to, LAY)) && leg(take(m, a.s, flows(a.s) ? a.n : Math.min(a.n, BITES)));
+    if (h < 0) return taken(m, a.s, flows(a.s) ? a.n : Math.min(a.n, BITES), (q) => bring(q, 0, a, f, over));
     const o = m.self.hands[h];
     if (f) {
       const q = over ? [to[0], to[1] + C.form({ like: f.s.like }).top, to[2]] : to,
@@ -52,21 +61,25 @@ export const make = (C, W, X, R, B, F) => {
       to = P && spare(m, s.like, e, s.p);
     return to && { to, acts: [...take(m, s, s.n), { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: to }, ...(s.n > 1 ? { n: s.n } : {}) } }] };
   };
+  // 그릇에 떠서 사는 데로. h 쥔 그릇, 없으면 V 를 쥐러 간다
   const draw = (m, h, V, f) => {
-    const P = W.reach(m, f.p, f.s);
-    if (!P || !W.near(m, base(m), LAY)) return null;
-    return h < 0 ? leg(take(m, V.s)) : [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { p: f.p, like: f.s.like }, to: { in: { hand: h } } } }];
+    if (h < 0) return taken(m, V.s, V.s.n, (q) => draw(q, 0, V, f));
+    const P = W.reach(m, f.p, f.s),
+      home = P && bring({ ...m, self: { ...m.self, pose: 'stand', p: P.at(-1) ?? m.self.p } }, h, null, null, 0);
+    return home && [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { p: f.p, like: f.s.like }, to: { in: { hand: h } } } }, ...home];
   };
   // 무엇을 무엇 곁이나 위에. 덮여 있으면 먼저 걷는다
   const join = (m, w) => {
     const h = m.self.hands.findIndex((q) => A.base(kin(q)) === w.r.a);
     if (w.lid) {
       const i = m.self.hands.findIndex((q) => q.like === w.lid.like);
-      return i >= 0 ? leg([{ act: { do: 'join', how: 'lay', what: { hand: i }, to: { p: toward(m, w.b.p, ASIDE) } } }]) : leg(take(m, w.lid, w.lid.n));
+      if (i < 0) return taken(m, w.lid, w.lid.n, (q) => join(q, w));
+      const rest = join({ ...m, self: { ...m.self, hands: m.self.hands.filter((_, k) => k !== i) } }, { ...w, lid: undefined });
+      return rest && [{ act: { do: 'join', how: 'lay', what: { hand: i }, to: { p: toward(m, w.b.p, ASIDE) } } }, ...rest];
     }
-    /* 쥐러 가기 앞에 놓을 데까지 되는지 본다 */ const at = around(m, h < 0 ? w.a.s.like : m.self.hands[h].like, w.b.s, w.r.put.gap);
+    if (h < 0) return taken(m, w.a.s, 1, (q) => join(q, w));
+    const at = around(m, m.self.hands[h].like, w.b.s, w.r.put.gap);
     if (!at) return null;
-    if (h < 0) return leg(take(m, w.a.s));
     return [...X.go(m, at.P), { act: { do: 'join', how: 'lay', what: { hand: h }, n: 1, to: { p: at.p } } }];
   };
   // 저것 b 에서 겉끼리 그 틈만큼 떨어진 데 { p, P 거기까지의 길 }. 나 있는 쪽부터 둘레를 돌며, 딴것과 안 겹치고 손이 닿는 데를 찾는다
@@ -114,7 +127,7 @@ export const make = (C, W, X, R, B, F) => {
     const rest = { act: { do: 'rest' }, for: sec },
       h = o.wrap ? m.self.hands.findIndex((q) => kin(q) === o.wrap.kin) : -1,
       on = o.wrap && m.self.pose === 'lie' && gap(o.wrap.p, m.self.p) < 0.8;
-    if (o.wrap && h < 0 && !on) return leg(take(m, o.wrap.s));
+    if (o.wrap && h < 0 && !on) return taken(m, o.wrap.s, 1, (q) => stay(q, o, sec));
     const cover = h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [m.self.p[0], m.self.p[1] + 0.3, m.self.p[2]] } } }] : [];
     if (m.self.pose === o.pose && (gap(m.self.p, o.p) < 0.6 || o.p === m.self.p)) return [...cover, rest];
     if (o.bed) {
@@ -128,5 +141,5 @@ export const make = (C, W, X, R, B, F) => {
       dir = o.pose === 'stand' ? undefined : clear(m, o.pose, [o.p[0], e[1], o.p[2]]);
     /* 어디에 그렇게 있으려는지를 적는다. 안 되면 그 자리가 안 됐던 데로 남는다 */ return [...X.go(m, P), { act: { do: 'pose', pose: o.pose, ...(o.p === m.self.p ? {} : { at: [o.p[0], e[1], o.p[2]] }), ...(dir ? { dir } : {}) } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [e[0], e[1] + 0.3, e[2]] } } }] : []), rest];
   };
-  return { take, leg, bring, shift, draw, join, eat, stay };
+  return { bring, shift, draw, join, eat, stay };
 };
