@@ -184,7 +184,7 @@ test('소리는 멀수록 벽이 겹칠수록 여리다. 여리면 말뜻은 모
       Array.from({ length: wall }, (_, i) => ({ kind: '벽', at: { p: [0, 0, 0.5 + 0.4 * i] } })),
       { 1: [{ acts: [rest(50)], say: { to: { p: [0, 0, z], face: 2 }, loud, c: { s: 'hunger', w: 'i' } } }] },
     );
-    if (asleep) w.own.bodies.do.sleep(w.k(2), 36000);
+    /* 안 졸린 이는 재워도 곧 깬다 */ if (asleep) w.own.bodies.do.need(w.k(2), { sleepy: 50 }), w.own.bodies.do.sleep(w.k(2), 36000);
     w.run(8);
     return (w.log[2] ?? []).flatMap((v) => v.heard ?? []).filter((h) => h.voice === 1)[0];
   };

@@ -208,3 +208,5 @@ export const overlap = (a, b) => {
   }
   return m;
 };
+// n 개가 모여 있으면 눈에 띄는 너비(m). wide 하나의 너비, bulk 하나의 부피(㎥). 여럿은 한 더미로 보인다
+export const heaped = (wide, bulk, n) => (n > 1 ? Math.max(wide, 2 * heap(n * bulk).h[0]) : wide);
