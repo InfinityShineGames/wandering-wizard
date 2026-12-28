@@ -156,7 +156,18 @@ export const make = (C, M, X, R) => {
       if (n > 0.01) m.trace[k] = n;
       else delete m.trace[k];
     }
-    for (const [k, w] of m.ep.now) if (h > 0) did(k, h * w);
+    /* 그사이 끝낸 몸짓마다 그 걸린 만큼은 그것을 한 데와 그때의 자세에 있은 것이다. 남는 동안은 지금 하는 데이고, 끝낸 것이 없으면 아까 있던 그대로다 */ const spend = (L, n) => {
+      if (n > 0) for (const [k, w] of L) did(k, n * w);
+    };
+    let left = h,
+      pose = m.ep.pose;
+    for (const d of v.did) {
+      if (d.do === 'pose' && !d.no) pose = d.act.pose;
+      const n = Math.min(left, d.sec / 3600);
+      spend(about(m, { ...v.self, p: d.at, pose, act: { do: d.do } }), n);
+      left -= n;
+    }
+    spend(v.did.length ? about(m, v.self) : m.ep.now, left);
     for (const d of v.did) {
       const g = d.act;
       if (g.do === 'gulp' && d.n > 0.05) {
@@ -198,6 +209,7 @@ export const make = (C, M, X, R) => {
       }
     }
     m.ep.last = m.t;
+    m.ep.pose = v.self.pose;
     m.ep.now = about(m, v.self);
     return jolted || (was && m.sky && A.skyOf({ ...was, light: m.light })[0][0] !== A.skyOf({ ...m.sky, light: m.light })[0][0]) ? 1 : 0;
   };

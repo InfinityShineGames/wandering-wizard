@@ -99,3 +99,11 @@ test('쥔 것에 데면 쥔 것을 탓하고 놓는다. 안 타는 것이면 탓
   ok.ok(held(hot).length && !hot.holds, JSON.stringify([hot.holds, hot.m.self.wounds, hot.m.know]));
   ok.ok(!held(cool).length, JSON.stringify(cool.m.know));
 });
+// 검토 65-1: 옮겨 가 누운 232초를 떠나온 자리의 탓으로 적었다
+test('옮겨 가 있은 동안은 옮겨 간 데와 그 자세의 것으로 센다. 지난번에 돌아본 데가 아니라', () => {
+  const { m, did } = sits({ H: 0.07, first: [{ kind: '디딤나무', at: { p: [0.5, 0, 0] } }], does: [{ act: { do: 'go', path: [[-4, 0, 0]] } }, { act: { do: 'pose', pose: 'sit' } }, { act: { do: 'rest' }, for: 1200 }] }),
+    by = (f) => Object.entries(m.trace).filter(([k]) => f.test(k)).reduce((s, [, n]) => s + n * 3600, 0);
+  ok.ok(m.self.pose === 'sit', '장면이 틀렸다 ' + JSON.stringify([m.self.pose, m.self.p, did]));
+  ok.ok(by(/^p sit/) > 150 && by(/^p stand/) < 20, JSON.stringify(m.trace));
+  ok.ok(by(/^n (55|5[78]) /) < 20, '떠나온 토막 곁에 있은 것으로 셌다 ' + JSON.stringify(m.trace));
+});
