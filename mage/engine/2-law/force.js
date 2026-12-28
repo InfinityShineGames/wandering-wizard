@@ -2,20 +2,19 @@
 // 이어서 미는 힘은 받침의 법칙(strain)이 하는 동안 내내 읽는다(from.pushes). 여기서는 휘두른 일이 어디로 갔는지를 센다
 // 셋보다 많은 함수를 제출하는 까닭: 같은 힘이 물건에는 받은 일로, 땅에는 옮겨진 흙으로, 몸에는 부딪힘으로 남는다
 import { toils } from '../0-kernel/toil.js';
-import { gives, labor, effort, impact, severs, firmness, thrown, shove, press, wayOf, behind, BEAT } from '../0-kernel/force.js';
+import { gives, labor, effort, impact, severs, thrown, shove, press, wayOf, behind, BEAT } from '../0-kernel/force.js';
 import { longOf, spotOn, notchOf } from '../0-kernel/cleave.js';
 import { chance } from '../0-kernel/rand.js';
 import { spin } from '../0-kernel/shape.js';
 import { strength } from '../1-world/2-from/pushes.js';
 import * as wrest from './tug.js';
 export const needs = {
-  read: ['from.can', 'things.of', 'things.dry', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed'],
+  read: ['from.can', 'things.of', 'things.dry', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed', 'from.now', 'from.nicks'],
   submit: ['things.turn', 'things.move', 'things.let', 'things.gain', 'things.shape', 'ground.dig', 'blows.put', 'bodies.need', 'bodies.feel', 'bodies.learn', 'bodies.swing', 'news.put'],
 };
 // 이보다 덜 먹히면 튕긴다. 잠정
 const NIL = 0.01,
   /* 두 손으로 꺾을 때 손과 손 사이의 반(m) */ APART = 0.3,
-  /* 한 번 뒤집힌 흙은 이만큼 쉽게 떠진다. 옛 doing.js LOOSE */ LOOSE = 4,
   /* 파낸 흙이 떨어지는 거리(m). 옛 엔진은 한 걸음 옆 칸 */ TOSS = 1;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, joins, ground, from } = read,
@@ -99,7 +98,7 @@ export const make = (read, submit, truth, known) => {
     const e = longOf(F.f.parts[F.x.i]),
       s = Math.max(-e.l * 0.97, Math.min(e.l * 0.97, F.x.s)),
       need = severs(c, act, F.on, e.deep, e.area),
-      base = notchOf(e, firmness(F.m, F.on.wet, F.on.hot)),
+      base = notchOf(e, from.now(k, F.x.i).hard),
       key = `cut:${F.x.i}:${Math.round(s * 20) / 20}`;
     /* 결을 가로지르는 날은 한 자리를 벤다. 받은 일은 가른 자리마다 따로 쌓인다. 날이 두꺼우면 더 파내야 한다. 자리마다 쌓는 것은 어느 날로든 같은 잣대(V로 파낸 만큼)로 적는다 */ return { k, key, J: (labor(c, act) * v * deft(who, truth.skills.cut) * base) / need, left: Math.max(0, base - (F.o.s.work?.[key] ?? 0)), v, c, act, F };
   };
@@ -118,7 +117,7 @@ export const make = (read, submit, truth, known) => {
       S = truth.ground.soils?.[ground.soil(e.p[0], e.p[2])],
       m = truth.mats[earthy];
     if (!c) return null;
-    const v = gives(m.takes, c, act, { mat: { ...m, hard: from.bed(e.p).hard, limp: undefined } }) * (ground.dug(e.c) > 0 ? LOOSE : 1);
+    const v = gives(m.takes, c, act, { mat: { ...m, hard: from.bed(e.p).hard, limp: undefined } });
     return { v: (labor(c, act) * v) / truth.ground.digs / (1.4 - 0.5 * skillOf(who, 'dig')), k: v, S, c, act };
   };
   // 팔이 낸 일만큼 지치고 배고프다. 튕기든 먹히든 같다
@@ -154,19 +153,20 @@ export const make = (read, submit, truth, known) => {
     const f = from.find(who, g.on);
     return !!f && things.of(f.k).at.hand?.length > 1;
   };
-  // 혼자 쥔 가늘고 긴 것을 꺾는다
+  // 혼자 쥔 가늘고 긴 것을 꺾는다. 벤 자국이 있으면 거기가 먼저 간다
   const snap = (g, who, k, sec) => {
     const o = things.of(k),
       act = actOf(g, who),
       f = things.form(k),
       e = f.parts.length === 1 && o.n === 1 ? longOf(f.parts[0]) : null,
-      hold = truth.mats[known.kinds[o.kind].mat].hold;
-    if (!e || !hold) return false;
+      N = from.now(k);
+    if (!e || !N.hold) return false;
     const r = e.deep / 2,
       M = shove(act) * Math.min(APART, e.l),
-      Z = (e.area * r) / 4;
-    if (M < hold * Z) return void submit(firm(who, 0), who);
-    /* 꺾는 것은 가운데를 다 벤 것과 같다. 갈라지는 것은 갈라짐의 법칙이 한다 */ submit([['things.turn', k, { work: { 'cut:0:0': notchOf(e, firmness(truth.mats[known.kinds[o.kind].mat], o.s.wet ?? 0)) } }], tire(who, act, sec)], who);
+      Z = (e.area * r) / 4,
+      [s, left] = from.nicks(k).reduce((a, x) => (x[1] < a[1] ? x : a), [0, 1]);
+    if (M < N.hold * Z * left * Math.sqrt(left * N.left)) return void submit(firm(who, 0), who);
+    /* 꺾는 것은 거기를 다 벤 것과 같다. 갈라지는 것은 갈라짐의 법칙이 한다 */ submit([['things.turn', k, { work: { ['cut:0:' + s]: notchOf(e, N.hard) } }], tire(who, act, sec)], who);
   };
   // 한 번 휘둘러 닿는다. 받는 것이 몸이든 물건이든 같다: 쥔 것과 팔의 무게가 그 빠르기로 부딪힌다. 다치는지 깨지는지 넘어지는지는 받는 쪽의 법칙이 정한다
   // 재질이 삼켜 저를 바꾸는 데 쓴 몫(베이고 눌린 만큼)은 빼고 남은 것이 부딪힌다. 땅에 박히는 것은 박히는 데 쓴다

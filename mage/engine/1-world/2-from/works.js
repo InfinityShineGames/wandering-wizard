@@ -8,7 +8,6 @@ import { bounds, boxOf, spin, volumeOf } from '../../0-kernel/shape.js';
 const WIDE = 2.5,
   CRACK = 1 / 6,
   /* 무른 것은 넓은 것으로 눌러 밀어야 섞이고 이겨진다. 옛 자료의 반죽. 잠정 */ PUSH = { deep: 0.03, th: [0.015], pan: 0.01, lean: [0.2, 0.9] },
-  /* 쌓인 가루가 버티는 단단함(Pa). 잠정 */ HEAP = 3000,
   /* 두 겉 사이에 낀 알갱이의 켜 */ LAYER = 3;
 export const make = ({ things, time, turns, bath, soak, hard, truth, known }) => {
   const mat = (k) => truth.mats[known.kinds[things.of(k).kind].mat];
@@ -74,7 +73,7 @@ export const make = ({ things, time, turns, bath, soak, hard, truth, known }) =>
       sea: room > 1e-4 ? sea : null,
       room,
       paste,
-      hard: o.shape ? things.firm(k) : HEAP,
+      hard: hard(k),
       crush: f.flows && m.bond && size && dry > 0 ? coarse(size, 0, m.bond) * kg : 0,
       knead: M.glue > 0 ? (room > 1e-4 ? STIR * room : 0) + (paste > 0 ? (1 - (o.s.knit ?? 0)) * KNEAD * kg : 0) : 0,
     };

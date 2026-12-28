@@ -5,7 +5,7 @@ import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.bed', 'from.hard'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.hard'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -219,17 +219,17 @@ export const make = (read, submit, truth, known) => {
       G = L.filter((x) => !x.k && x.n[1] > 0.5);
     if (!G.length || L.some((x) => x.k && x.n[1] > 0.5)) return 0;
     const at = things.at(k, time.now()),
-      hard = from.bed(at.p).hard,
+      E = from.soil(at.p),
       R = G.map(({ b: x, d }) => {
         const around = (x.round ? 1.57 : 2) * 2 * (x.e[0] + x.e[2]);
-        return { around, down: rooted({ deep: Math.max(0, d), around, foot: x.round && Math.abs(x.v[1]) > 0.7 ? 3.1416 * x.h[0] * x.h[0] : 4 * x.e[0] * x.e[2], grip: truth.ground.grip, hard }).down };
+        return { around, down: rooted({ deep: Math.max(0, d), around, foot: x.round && Math.abs(x.v[1]) > 0.7 ? 3.1416 * x.h[0] * x.h[0] : 4 * x.e[0] * x.e[2], ...E }).down };
       }),
       down = R.reduce((s, x) => s + x.down, 0),
       m = (b.P * b.P) / (2 * b.J),
       M = things.kg(k);
     if (down > (b.foot ?? 0) * Math.min(b.hard, from.hard(k))) return 0;
     /* 말뚝박기의 식: 무거운 것으로 칠수록 많이 넘어간다. 들어가며 옆이 닿는 만큼 더 뻑뻑해진다: a·x + B·x²/2 = 일 */ const J = (b.J * b.dir[1] * b.dir[1] * m) / (m + M),
-      B = truth.ground.grip * 1.6 * R.reduce((s, x) => s + x.around, 0),
+      B = E.grip * 1.6 * R.reduce((s, x) => s + x.around, 0),
       /* 다 들어가 땅과 나란해지면 친 것이 땅에 닿는다 */ top = Math.max(...things.boxes(k, time.now()).map((x) => x.c[1] + x.e[1])) - (ground.y(at.p[0], at.p[2]) ?? -Infinity),
       x = Math.min(top, (Math.sqrt(down * down + 2 * B * J) - down) / B),
       o = things.of(k);

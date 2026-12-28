@@ -1,5 +1,6 @@
 // 있는 것 모두의 자리와 모양과 상태. 물건도 물도 벽도 사람의 몸도 여기 한 곳에만 있다
 // 돌려주는 것은 얼려 있고, 바꿀 때마다 새것으로 갈아 끼운다
+import { nowOf } from '../../0-kernel/force.js';
 import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, swing, NOTURN } from '../../0-kernel/shape.js';
 import { carried, handOf } from '../../0-kernel/carried.js';
 import { meal, mix, TEETH, warmsUp } from '../../0-kernel/stuff.js';
@@ -398,7 +399,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       const o = need(k),
         K = known.kinds[o.kind];
       /* 붙은 몫은 반죽처럼, 안 붙은 몫은 알갱이처럼 눌린다 */ const glued = K.flows ? (o.shape ? 1 : (o.s.knit ?? 0)) : 0;
-      return glued ? 1 / (glued / Math.max(300, 3 * read.stands(k)) + (1 - glued) / truth.mats[K.mat].hard) : truth.mats[K.mat].hard;
+      return glued ? 1 / (glued / Math.max(300, 3 * read.stands(k)) + (1 - glued) / nowOf(truth.mats[K.mat], o.s).hard) : nowOf(truth.mats[K.mat], o.s).hard;
     },
     own: (k) => {
       const o = need(k);

@@ -1,13 +1,11 @@
 // 갈라지면 무엇이 어느 쪽에 남나. 베였든 부러졌든 깨졌든 같다. 붙들린 쪽이 번호를 잇고, 떨어져 나간 쪽이 새것이 된다. 제출할 줄들을 만들어 줄 뿐 바꾸지는 않는다
 import { cleave, longOf, settle, shifted, notchOf, crumbs, apiece } from '../../0-kernel/cleave.js';
-import { firmness } from '../../0-kernel/force.js';
 import { boxOf, volumeOf } from '../../0-kernel/shape.js';
-export const make = ({ things, joins, truth, kinds, time, touches }) => {
+export const make = ({ things, joins, truth, kinds, time, touches, now }) => {
   // 이 자리를 다 베는 데 드는 일(J)
   const need = (k, i) => {
-    const o = things.of(k),
-      p = things.form(k).parts[i];
-    return p ? notchOf(longOf(p), firmness(truth.mats[p.mat ?? kinds[o.kind].mat], o.s.wet ?? 0)) : Infinity;
+    const p = things.form(k).parts[i];
+    return p ? notchOf(longOf(p), now(k, i).hard) : Infinity;
   };
   // 이 점이 이 무리의 겉에서 얼마나 먼가
   const far = (parts, p) =>

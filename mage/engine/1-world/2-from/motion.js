@@ -1,6 +1,6 @@
 // 움직이기 시작한 것들과 그 둘레를 굳은 몸의 계산(0-kernel/tumble.js)에 넣을 모양으로 만든다
 import { solid } from '../../0-kernel/tumble.js';
-import { firmness, effort } from '../../0-kernel/force.js';
+import { nowOf, effort } from '../../0-kernel/force.js';
 import { spin } from '../../0-kernel/shape.js';
 import { wallsOf, reachOf } from '../../0-kernel/walls.js';
 import { spotOn } from '../../0-kernel/cleave.js';
@@ -9,18 +9,7 @@ const /* 무엇을 밀며 따라갈 수 있는 빠르기(m/s). 짧게 내는 힘
   /* 이 둘레 안의 움직이는 것은 함께 푼다(m) */ NEAR = 2.5;
 export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, currents, pushes, float }) => {
   const mu = (k) => truth.kinds[things.of(k).kind]?.rub ?? 0.6;
-  // 거기서 부딪힌 것을 받는 땅이나 물 { hard, dens, stiff, deep, kind }. sea 면 고인 물. 다진 길과 갈아엎은 밭과 모래는 저마다 단단하고, 젖으면 무르다
-  const bed = (p, sea) => {
-    const c = p ? ground.cellOf(p[0], p[2]) : -1,
-      w = sea && c >= 0 ? ground.pool(c) : null;
-    if (w) {
-      const m = truth.mats[kinds[w.kind].mat];
-      return { hard: firmness(m), dens: m.dens, deep: Math.max(0.001, ground.level(p[0], p[2]) - ground.y(p[0], p[2])), kind: w.kind };
-    }
-    const s = c < 0 ? null : truth.ground.soils?.[ground.soil(p[0], p[2])],
-      m = truth.mats[truth.ground.mat];
-    return { hard: firmness(s?.hard ? { ...m, hard: s.hard } : m, /* 물 밑은 흠뻑 젖어 있다 */ !s ? (truth.ground.damp ?? 0.4) : ground.runny(c) ? 1 : ground.damp(c)), dens: ground.dens, stiff: m.stiff, deep: Infinity };
-  };
+  const { bed } = hold;
   const matOf = (k, i = 0) => truth.mats[truth.kinds[things.of(k).kind]?.rind?.mat ?? things.form(k).parts[i]?.mat ?? kinds[things.of(k).kind].mat];
   // 겉의 단단함(Pa). 0은 땅이고 p 는 그 점. 낱낱이 뭉친 것은 낱낱의 단단함이 아니라 뭉친 것이 눌리는 압력(pile)으로 버틴다
   const hard = (k, i = 0, p) => {
@@ -28,7 +17,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     const { s, kind, shape } = things.of(k),
       m = matOf(k, i);
     /* 엉긴 덩이는 엉긴 만큼 단단하다 */ if (kinds[kind].flows && shape) return things.firm(k);
-    return firmness(m.pile ? { ...m, hard: m.pile.hard } : m, s.wet ?? 0, s.heat ?? 20);
+    return nowOf(m.pile ? { ...m, hard: m.pile.hard } : m, s).hard;
   };
   // 물건 하나가 이쪽으로 눌릴 때 { hard, dens, deep 다 눌릴 때까지의 깊이 }. 뭉친 것은 사이의 빈 데가 닫히면 더 안 눌린다
   const layer = (k, p, dir) => {

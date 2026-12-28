@@ -9,6 +9,7 @@ const sqrt = Math.sqrt,
   /* 내려치는 높이(m) */ FALL = 1.2,
   /* 날은 들어갈수록 두꺼워진다. 1cm 들어갔을 때 늘어난 두께(m) */ WEDGE = 0.003,
   /* 어른이 두 손으로 힘껏 미는 힘(N). 옛 hands.js, 잠정 */ PULL = 450 / 12;
+/* 다 타거나 썩어도 남는 몫. 숯이 버티는 힘 1MPa쯤에서 잠정 */ const COAL = 0.1;
 const band = (v, [lo, hi]) => (v < lo ? v / lo : hi && v > hi ? hi / v : 1);
 // 날로 보는 두께(m). 이보다 두꺼우면 날이 아니다. 옛 stuff.js edge, 잠정 · 이보다 나란하면 결을 따라가는 힘이다
 const BLADE = 0.004,
@@ -31,13 +32,18 @@ export const press = (c) => {
 };
 // 어떤 갈래의 일인가. 날은 결을 따르면 쪼개고(split) 가로지르면 가른다(cut). 날이 아니면 아래로 실린 것은 누르고 치는 것(press), 옆으로 간 것은 비비고 미는 것(rub)이다. grain 힘의 쪽이 결과 나란한 만큼 0 ~ 1
 export const wayOf = (c, [x, y, z], grain = 0) => (c.th < BLADE ? (grain > GRAIN ? 'split' : 'cut') : y * y > 0.5 * (x * x + y * y + z * z) ? 'press' : 'rub');
-// 이 재질이 지금 얼마나 단단한가(Pa). 젖으면 무르고, 달구면 무르다
-export const firmness = (m, wet = 0, hot = 20) => {
-  let v = m.hard ?? 1e6;
-  if (m.limp !== undefined) v *= 1 - (1 - m.limp) * Math.min(1, wet);
-  if (m.melt && hot > m.melt[0]) v *= 1 - (1 - m.melt[2]) * Math.min(1, (hot - m.melt[0]) / (m.melt[1] - m.melt[0]));
-  return v;
+// 재질의 지금 세기 { hard 단단함, hold 끊기는 세기, stiff 뻣뻣함(Pa), left 성하게 남은 몫 }. 적힌 값에 젖은 만큼 · 뜨거운 만큼 · 타고 썩어 줄어든 만큼 · 벤 만큼 · 결의 쪽을 곱한다. 무엇이 묻든 이 하나다
+// s 그 물건의 처지(wet heat burnt rot), grain 힘이 결을 따르는 몫(1 나란, 0 가로지름), cut 벤 데에 남은 몫
+export const nowOf = (m, s = {}, { grain = 1, cut = 1 } = {}) => {
+  const wet = m.limp === undefined ? 1 : 1 - (1 - m.limp) * Math.min(1, s.wet ?? 0),
+    hot = m.melt && s.heat > m.melt[0] ? 1 - (1 - m.melt[2]) * Math.min(1, (s.heat - m.melt[0]) / (m.melt[1] - m.melt[0])) : 1,
+    left = Math.max(COAL, (1 - (s.burnt ?? 0) / (1 - (m.char ?? 0))) * (1 - (s.rot ?? 0))),
+    k = wet * hot * left,
+    along = (v, across) => (across === undefined ? v : across + (v - across) * grain);
+  return { hard: (m.hard ?? 1e6) * k, hold: m.hold && along(m.hold, m.across?.hold) * k * cut, stiff: m.stiff && along(m.stiff, m.across?.stiff) * k, left };
 };
+// 단단함만(Pa)
+export const firmness = (m, wet, heat) => nowOf(m, { wet, heat }).hard;
 // 팔의 힘 가운데 닿는 것에 실리는 몫. 가벼우면 팔에 남고, 들기 버거우면 덜 휘두른다
 export const carries = (c, S) => (c.w / (c.w + ARM)) * (c.run ? 1 : Math.min(1, S / (4 * c.w)));
 // 1초 동안 닿는 것이 하는 일(J) · 무엇을 쥐었든 몸이 낼 수 있는 일(J)

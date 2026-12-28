@@ -4,7 +4,7 @@ import { FATAL, DOWN, dent, pile, vital, illOf, soaks, keen, partAt, cracks, den
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin, volumeOf } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
+  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.now', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
   submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place'],
 };
@@ -82,24 +82,25 @@ export const make = (read, submit, truth, known) => {
       own = from.hard(k, x.i),
       flex = (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity;
     if (!m.hold) return false;
+    /* 결을 따라, 결을 가로질러 지금 버티는 세기 */ const [N, C] = [1, 0].map((grain) => from.now(k, x.i, { grain }));
     const E = b.E ?? b.J,
       hit = {
         hard: Math.min(own, b.hard),
         /* 두 겉이 둥글수록 좁게 닿는다. 무른 쪽이 눌리며 삼킨다 */ round: 1 / (1 / from.round(k, x.i) + 1 / (b.round ?? Infinity)),
-        /* 결이 있는 것은 얇게 두른 데와 판이 결을 따라 갈라진다. 휘는 뻣뻣함은 두 쪽의 가운데다 */ hold: m.across?.hold ?? m.hold,
-        stiff: m.across ? Math.sqrt(m.stiff * m.across.stiff) : m.stiff,
+        /* 결이 있는 것은 얇게 두른 데와 판이 결을 따라 갈라진다. 휘는 뻣뻣함은 두 쪽의 가운데다 */ hold: C.hold,
+        stiff: Math.sqrt(N.stiff * C.stiff),
         th: rind?.th ?? 2 * thin.h,
         span: mid.h,
         shell: rind?.shell ?? 0,
         part: rind?.part,
-        stand: rind && m.across && { hold: m.across.hold + (m.hold - m.across.hold) * rind.stand, stiff: m.stiff },
+        stand: rind && m.across && { hold: C.hold + (N.hold - C.hold) * rind.stand, stiff: N.stiff },
         /* 맞은 데의 바로 밑이 받쳐진 판은 휠 데가 없다 */ bedded: things.still(k) && !joins.of(k).length && from.flex(k, b.p, b.dir) === Infinity,
         kg: b.P > 0 ? (b.P * b.P) / (2 * b.J) : Infinity,
         dens: m.dens,
         flex,
       },
       /* 판은 제 면에 곧게 맞은 몫만 휜다. 제 면을 따라 맞은 몫은 그쪽 길이를 다 쪼개야 깨지고, 결을 따라 맞으면 결 사이가 벌어진다 */ up = rind ? 0 : 1 - along(thin.v),
-      split = up && { ...hit, bedded: true, flex: Infinity, span: Math.sqrt([B.u, B.v, B.w].reduce((n, v, i) => n + (v === thin.v ? 0 : along(v) * B.h[i] * B.h[i]), 0) / up), hold: m.across ? m.across.hold + (m.hold - m.across.hold) * (1 - along(g.x)) : m.hold },
+      split = up && { ...hit, bedded: true, flex: Infinity, span: Math.sqrt([B.u, B.v, B.w].reduce((n, v, i) => n + (v === thin.v ? 0 : along(v) * B.h[i] * B.h[i]), 0) / up), hold: C.hold + (N.hold - C.hold) * (1 - along(g.x)) },
       /* 질긴 것은 끊기기 앞에 우그러지며 삼킨다. 벌써 우그러진 만큼은 덜 삼킨다 */ gives = dents({ ...hit, draw: m.draw }) * (1 - (o.marks?.dent ?? 0)),
       over = (e) => Math.max(cracks({ ...hit, E: e * (1 - up) }), split ? cracks({ ...split, E: e * up }) : 0);
     if (over(E) <= 1) return false;
