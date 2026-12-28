@@ -43,7 +43,7 @@ import { make as bondsOf } from '../1-world/2-from/bonds.js';
 import { make as roomOf } from '../1-world/2-from/room.js';
 import { make as mantleOf } from '../1-world/2-from/mantle.js';
 import { make as burnOf } from '../1-world/2-from/burn.js';
-import { buoys, make as floatOf } from '../1-world/2-from/float.js';
+import { make as floatOf } from '../1-world/2-from/float.js';
 // 만들기와 자람:
 import { make as growth } from '../1-world/1-own/growth.js';
 import { make as turnsOf } from '../1-world/2-from/turns.js';
@@ -103,7 +103,7 @@ export const wire = (land, { seed, strict }) => {
     clear = (a, b) => !between(S.blocks(), a, b),
     room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, burn, cloak, soil: cloak.earth, known }),
     mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds }),
-    sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth, buoys: (k) => buoys(own.bodies.read.of(k)) }),
+    sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, sunk }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, between: amid, walls: S.walls, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
