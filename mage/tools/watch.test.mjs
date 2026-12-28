@@ -298,3 +298,27 @@ test('장부: 두 가지가 함께 고쳐 부딪혀도 join이 다 살린다', (
   const Q = get('docs/asks.json');
   assert.deepEqual([Q.find((o) => o.id === id).what, Q.find((o) => o.id === id + 1).what], ['줄기의 물음', '가지의 물음']);
 });
+
+test('올린 것: 하루가 달라졌는데 두 시간 넘게 안 올렸으면 보고가 막히고, 올린 판을 적으면 풀린다', () => {
+  ready();
+  const was = git('rev-parse', '--short', 'HEAD');
+  day({});
+  must(tool('life', 'run'));
+  const now = next();
+  day({ cold: 1 });
+  must(tool('life', 'run'));
+  book([]);
+  const told = (h, at = was) => {
+    put('docs/shown.json', [{ name: '하루 보기', version: 'v1', at, when: kst(h) }]);
+    log([done(69, now, { life: { key: 'x', ref: {} } }), { n: 70, at: now, start: Date.now(), life: { key: 'x' } }]);
+    note(70, '\n\n' + must(tool('life', 'table', '70')) + FABLE);
+    return tool('pulse', 'told', '70');
+  };
+  passed(told(1));
+  passed(told(3, now));
+  blocked(told(3), /「하루 보기」는 .*에 올린 것/);
+  must(tool('life', 'page', 'out/하루.html', 'HEAD', was));
+  blocked(tool('shown', 'up', '하루 보기', 'v1', 'out/하루.html'), /이미 적은 것/);
+  passed(tool('shown', 'up', '하루 보기', 'v2', 'out/하루.html'), new RegExp(`구운 커밋 ${now}`));
+  passed(tool('pulse', 'told', '70'));
+});

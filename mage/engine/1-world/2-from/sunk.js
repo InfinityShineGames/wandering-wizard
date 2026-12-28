@@ -1,15 +1,20 @@
 // 무엇이 얼마나 잠겼나. 땅에 고인 물이든 그릇에 담긴 물이든 같은 셈이다. 띄우고 미는 힘도, 젖는 것도, 식는 것도, 꺼지는 불도, 막히는 숨도 여기 하나를 읽는다
-import { spin } from '../../0-kernel/shape.js';
+import { breath, CHEST } from '../../0-kernel/body.js';
+import { cbrt, spin } from '../../0-kernel/shape.js';
+// 낱낱을 쏟아 쌓으면 자리의 이만큼만 찬다. 나머지는 틈이다(둥근 알갱이를 부어 잰 값 0.56 ~ 0.64, Scott 1960) · 물낯을 이만큼마다 본다(m): 땅의 한 칸
+const PACK = 0.6,
+  STEP = 0.5;
 const cl = (x) => Math.max(0, Math.min(1, x));
 export const make = ({ things, bodies, ground, time, known, truth }) => {
   const mat = (kind) => truth.mats[known.kinds[kind].mat],
     /* 흘러 고이는 것 */ liquid = (o) => known.kinds[o.kind].flows && mat(o.kind).boils !== undefined;
   // 물이 못 드는 속의 부피(L). 성긴 천으로 된 것에는 샌다
   const dry = (k) => (mat(things.of(k).kind).soft ? 0 : (things.cave(k)?.L ?? 0));
-  // 물을 밀어내는 부피(㎥): 벽과, 물이 안 든 속. 산 몸의 빽빽함은 허파의 숨까지 넣은 온몸의 것이다. 진 짐은 짐이 저마다 밀어낸다
+  // 물을 밀어내는 부피(㎥): 벽과, 물이 안 든 속. 몸은 물속에서 숨이 다한 만큼 허파에 물이 차 덜 밀어낸다. 진 짐은 짐이 저마다 밀어낸다
   const bulk = (k) => {
-    const o = things.of(k);
-    return bodies.of(k) ? things.kg(k) / mat(o.kind).dens : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
+    const o = things.of(k),
+      b = bodies.of(k);
+    return b ? (things.kg(k) / mat(o.kind).dens) * (1 - (CHEST * breath(b.gasp, time.now()).v) / 100) : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
   };
   // 물을 밀어내는 덩이들. 제 자리에서 잰 상자마다 다 잠기면 밀어내는 부피 m3. 속이 빈 그릇은 바닥과 벽이 따로가 아니라 겉이 한 덩이로 민다
   const hulls = (k) => {
@@ -32,7 +37,7 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
     /* 속이 안 파인 데 담긴 것은 다 잠긴 것으로 본다 */ if (!q) return { in: h, of: W.map((o) => o.k), dens, deep: Infinity };
     const tall = q.top - q.low,
       A = q.L / 1000 / tall,
-      R = L.filter((o) => !liquid(o)).map((o) => ({ v: bulk(o.k), ...lies(o.k, dens) }));
+      R = L.filter((o) => !liquid(o)).map((o) => ({ v: bulk(o.k), ...lies(o.k, dens, A) }));
     let lo = 0,
       hi = tall;
     for (let i = 0; i < 30; i++) {
@@ -40,14 +45,15 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
       if (V + R.reduce((s, r) => s + r.v * cl(Math.min(d, r.dip) / r.tall), 0) > A * d) lo = d;
       else hi = d;
     }
-    return { in: h, of: W.map((o) => o.k), dens, deep: hi };
+    return { in: h, of: W.map((o) => o.k), dens, deep: hi, A };
   };
-  // 담긴 것이 물에서 { tall 제 높이, dip 뜨면 제 바닥이 잠기는 깊이 }
-  const lies = (k, dens) => {
+  // 담긴 것이 물에서 { tall 제 높이, dip 뜨면 제 바닥이 잠기는 깊이, high 하나의 높이의 몇 곱절로 쌓였나 }. A 그릇의 바닥(㎡). 여럿은 바닥에 한 겹으로 다 못 깔리면 틈을 두고 쌓인다
+  const lies = (k, dens, A = Infinity) => {
     const f = things.form(k),
-      tall = Math.max(1e-4, f.hi[1] - f.lo[1]),
+      one = Math.max(1e-4, f.hi[1] - f.lo[1]),
+      tall = f.flows ? one : Math.max(one, bulk(k) / (PACK * A)),
       d = things.load(k) / Math.max(1e-9, bulk(k));
-    return { tall, dip: f.flows || d >= dens ? Infinity : (tall * d) / dens };
+    return { tall, high: tall / one, dip: f.flows || d >= dens ? Infinity : (tall * d) / dens };
   };
   // 그 데에 고인 물 { c 칸, dens, top 물낯의 높이 }. 없으면 null
   const pool = (x, z) => {
@@ -60,6 +66,15 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
   const sunk = (k, at) => {
     const o = things.of(k);
     if (o.at.gut !== undefined || o.at.twig !== undefined) return [];
+    /* 둘레에 고인 물이 없으면 셀 것이 없다 */ if (at || (o.at.in === undefined && o.at.worn === undefined)) {
+      const { p } = at ?? things.at(k, time.now()),
+        f = things.form(k),
+        /* 어떻게 누였든 이 안이다 */ tall = Math.max(Math.abs(f.lo[1]), Math.abs(f.hi[1])),
+        R = Math.sqrt(f.reach * f.reach + tall * tall) * (o.n > 1 ? cbrt(o.n) : 1) + STEP;
+      let any = false;
+      for (let x = p[0] - R; x <= p[0] + R && !any; x += STEP) for (let z = p[2] - R; z <= p[2] + R && !any; z += STEP) any = ground.level(x, z) !== null;
+      if (!any) return [];
+    }
     const f = things.form(k),
       H = hulls(k),
       all = H.reduce((s, g) => s + g.h[0] * g.h[1] + g.h[1] * g.h[2] + g.h[0] * g.h[2], 0),
@@ -68,8 +83,8 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
     if (o.at.in !== undefined && !at) {
       const W = liquid(o) ? null : inside(o.at.in);
       if (!W) return [];
-      const { dip } = lies(k, W.dens),
-        d = Math.min(W.deep, dip);
+      const { dip, high } = lies(k, W.dens, W.A),
+        d = Math.min(W.deep, dip) / high;
       return H.flatMap((g, i) => {
         const e = Math.abs(g.u[1]) * g.h[0] + Math.abs(g.v[1]) * g.h[1] + Math.abs(g.w[1]) * g.h[2],
           part = cl((d - (g.c[1] - e - f.lo[1])) / (2 * e));
@@ -81,15 +96,29 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
         W = hulls(o.at.worn).reduce((s, g) => s + g.m3, 0);
       return B.map((x) => ({ ...x, m3: (H.reduce((s, g) => s + g.m3, 0) * x.m3) / W, A: (skin * x.m3) / W }));
     }
-    const w = at ?? things.at(k, time.now());
+    const w = at ?? things.at(k, time.now()),
+      /* 쌓인 여럿은 하나를 닮은 더미다 */ big = f.flows || o.n <= 1 ? 1 : cbrt(o.n);
     return H.flatMap((g, i) => {
-      const [u, v, n] = [g.u, g.v, g.w].map((x) => spin(w.q, x)),
-        c = spin(w.q, g.c).map((x, j) => x + w.p[j]),
-        P = pool(c[0], c[2]);
-      if (!P) return [];
-      const e = Math.abs(u[1]) * g.h[0] + Math.abs(v[1]) * g.h[1] + Math.abs(n[1]) * g.h[2],
-        part = cl((P.top - c[1] + e) / (2 * e));
-      return part ? [piece(g, i, part, { dens: P.dens, c0: P.c }, { c, h: g.h, u, v, w: n })] : [];
+      const X = [g.u, g.v, g.w].map((x) => spin(w.q, x)),
+        m = spin(w.q, [g.c[0] * big, f.lo[1] + (g.c[1] - f.lo[1]) * big, g.c[2] * big]).map((x, j) => x + w.p[j]),
+        /* 옆으로 긴 것은 물낯을 보는 걸음으로 나눠 본다 */ [a, b, d] = g.h.map((v, j) => Math.ceil((2 * v * big * Math.sqrt(Math.max(0, 1 - X[j][1] * X[j][1]))) / STEP - 1e-9) || 1),
+        n = a * b * d,
+        h = [(g.h[0] * big) / a, (g.h[1] * big) / b, (g.h[2] * big) / d],
+        e = Math.abs(X[0][1]) * h[0] + Math.abs(X[1][1]) * h[1] + Math.abs(X[2][1]) * h[2],
+        S = [];
+      for (let j = 0; j < n; j++) {
+        const r = ((j % a) * 2 + 1 - a) * h[0],
+          s = ((Math.floor(j / a) % b) * 2 + 1 - b) * h[1],
+          q = (Math.floor(j / a / b) * 2 + 1 - d) * h[2],
+          x = m[0] + X[0][0] * r + X[1][0] * s + X[2][0] * q,
+          z = m[2] + X[0][2] * r + X[1][2] * s + X[2][2] * q,
+          P = pool(x, z);
+        if (!P) continue;
+        const y = m[1] + X[0][1] * r + X[1][1] * s + X[2][1] * q,
+          part = cl((P.top - y + e) / (2 * e));
+        if (part) S.push({ ...piece(g, i, part / n, { dens: P.dens, c0: P.c }, { c: [x, y, z], h, u: X[0], v: X[1], w: X[2] }), part });
+      }
+      return S;
     });
   };
   // 이것과 이것에 딸린 것이 다 잠기면 밀어내는 부피(㎥). 물이 안 드는 속에 든 것은 그 속이 벌써 밀어냈다
