@@ -3,6 +3,7 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, tub, grip, lay, rest, wear, pose, carry } from './kit.js';
 import { scene, ground } from './kit4.js';
+import { more as tools } from './tools.js';
 import { hollow } from '../0-kernel/hollow.js';
 import { boxOf, moved, overlap } from '../0-kernel/shape.js';
 const L = (parts, q, grain) => hollow(parts.map((p) => moved(boxOf(p), [0, 0, 0], q)), grain)?.L ?? 0,
@@ -104,6 +105,31 @@ test('들고 누우면 배 위에 있다. 팔이 지치면 배에 내려앉고 �
   ok.deepEqual(run(15), ['서서 땅 · 서서 쥠 · 누워 쥠 · 누워 몸 위 · 누워 땅', true, 'lie']);
   ok.deepEqual(run(15, { tall: 1.2 })[1], true);
   /* 짝: 가벼우면 내려놓지 않는다 */ ok.deepEqual(run(0.4), ['서서 땅 · 서서 쥠 · 누워 쥠', true, 'lie']);
+});
+test('밑의 것이 가면 위의 것은 받치는 동안만 함께 간다. 사람이든 들린 널이든 쓰러지는 기둥이든 같다', () => {
+  const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
+    kinds = { 짐: box('나무', [0.12, 0.1, 0.12]), 긴널: box('나무', [1.4, 0.02, 0.15]), 조약돌: box('돌', [0.04, 0.03, 0.04]), 기둥: { mat: '나무', parts: [{ rod: [[0, 0, 0], [0, 1.2, 0]], r: 0.12 }] } },
+    more = { ...tools, kinds: { ...tools.kinds, ...kinds } },
+    go = (p) => ({ act: { do: 'go', path: [p], pace: 0.5 } }),
+    of = (w, kind) => w.T.all().find((o) => o.kind === kind),
+    at = (w, kind) => w.T.at(of(w, kind).k, w.own.time.read.now()).p;
+  /* 일어선 그 초에 걷기 시작해도 짐은 누웠던 데에 떨어진다 */ const a = world([man(1, [0, 0, 0], { at: { pose: 'lie' } })], [{ kind: '짐', at: { p: [5, 0, 5] } }], { 1: [[rest(3), pose('stand'), go([4, 0, 0]), rest(99)]] }, { more }),
+    k = of(a, '짐');
+  a.bench.sub.submit([['things.move', k.k, 1, k.at, { on: a.k(1), p: [0, 0.28, 0.1], q: [0, 0, 0, 1] }]]);
+  a.run(20);
+  ok.ok(Math.abs(at(a, '짐')[0]) < 0.6 && at(a, '짐')[1] < 0.15 && a.T.at(a.k(1), 0).p[0] > 3 && of(a, '짐').at.on !== a.k(1), JSON.stringify(of(a, '짐').at));
+  /* 한 끝을 들어 기운 널: 껄끄러우면 돌이 얹혀 가고, 미끄러우면 흘러내린다 */ const drag = (rub, x = -1.3) => {
+    const w = world([man(1, [-1.7, 0, 0], { dir: [1, 0] })], [{ kind: '긴널', at: { p: [0, 0, 0] } }, { kind: '조약돌', at: { p: [0.6, 0.04, 0] } }], { 1: [[{ act: { do: 'join', how: 'grip', what: { p: [0, 0, 0], like: '긴널', at: [x, 0.03, 0] }, n: 1 } }, go([-5, 0, 0]), rest(99)]] }, { more: { ...more, truth: { ...more.truth, 긴널: { rub }, 조약돌: { rub } } } });
+    w.run(20);
+    return [!!of(w, '긴널').at.hand, of(w, '조약돌').at.on === of(w, '긴널').k];
+  };
+  ok.deepEqual([drag(0.6), drag(0.2)], [[true, true], [true, false]]);
+  /* 쓰러지는 기둥 위의 돌도 떨어진다 */ const w = world([man(1, [5, 0, 0])], [{ kind: '기둥', at: { p: [0, 0, 0] } }, { kind: '조약돌', at: { p: [0, 1.2, 0] } }], { 1: [[rest(99)]] }, { more });
+  w.run(2);
+  ok.ok(at(w, '조약돌')[1] > 1.1);
+  w.bench.sub.submit([['blows.put', { on: of(w, '기둥').k, p: [0.12, 1.1, 0], dir: [-1, 0, 0], J: 60, P: 30, E: 60, round: 0.05, hard: 1e7 }]]);
+  w.run(6);
+  ok.ok(at(w, '조약돌')[1] < 0.35, String(at(w, '조약돌')));
 });
 test('무거운 것을 얹으면 누운 사람이 못 일어난다. 가벼우면 일어난다', () => {
   const run = (kg) => {

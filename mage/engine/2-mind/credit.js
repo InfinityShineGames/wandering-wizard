@@ -7,16 +7,16 @@
 const /* 이만큼도 안 다르면 다른 줄 모른다(0 ~ 100). 잠정 */ FEEL = 1,
   /* 모르는 것 하나가 이만큼은 달라지게 할 수 있다고 여긴다. 잠정 */ WILD = 20,
   /* 저절로 달라졌을 만큼의 두 곱절을 넘으면(넓이로 넷) 아는 것이 틀린 것이다 */ SHOCK = 4;
-// 저절로 달라졌을 만큼: 한 시간 동안
-const own = (idle, doubt) => ((idle ?? 0) / WILD) * ((idle ?? 0) / WILD) * doubt,
+// 저절로 그쪽(way 1 느는 쪽 · -1 주는 쪽)으로 달라졌을 만큼: 한 시간 동안. 저절로 트이기만 하는 숨이 막혀 온 것은 저절로 그런 것이 아니다
+const own = (idle, doubt, way) => ((v) => (v / WILD) * (v / WILD) * doubt)(idle?.[way > 0 ? 0 : 1] ?? 0),
   least = (FEEL * FEEL) / (WILD * WILD),
-  /* 얼마나 겪어 봤나. 겪어 본 것과 닮기만 한 것이면 안 닮은 만큼은 모른다 */ told = (c, g, idle, doubt) => c.n?.[g] ?? ((N) => (c.like === undefined || c.like >= 1 ? N : 1 / (1 - c.like + 1 / (1 + N)) - 1))((c.held ?? 0) / (least + own(idle[g], doubt)));
-// 그것이 느낌 g 를 한 번에 얼마나 바꿀지 모르는 만큼. 많이 겪은 것일수록 작다. 아는 길이 없을 때 무엇부터 해 볼지를 이것이 가른다
-export const unsure = (c, g, { idle, doubt }) => WILD / Math.sqrt(1 + told(c, g, idle, doubt));
+  /* 얼마나 겪어 봤나. 겪어 본 것과 닮기만 한 것이면 안 닮은 만큼은 모른다 */ told = (c, g, idle, doubt, way) => c.n?.[g] ?? ((N) => (c.like === undefined || c.like >= 1 ? N : 1 / (1 - c.like + 1 / (1 + N)) - 1))((c.held ?? 0) / (least + own(idle[g], doubt, way)));
+// 그것이 느낌 g 를 한 번에 얼마나 나빠지게 할지 모르는 만큼. 많이 겪은 것일수록 작다. 아는 길이 없을 때 무엇부터 해 볼지를 이것이 가른다
+export const unsure = (c, g, { idle, doubt }) => WILD / Math.sqrt(1 + told(c, g, idle, doubt, 1));
 // 그것을 x 만큼 h 시간에 걸쳐 해 보면 모르던 폭 가운데 얼마가 드러나나 0 ~ 1. 조금 맛보고는 조금만 안다. 겪은 것을 세는 credit 과 같은 식이다
-export const shows = (c, g, x, h, { idle, doubt }) => ((q) => Math.sqrt(q / (1 + told(c, g, idle, doubt) + q)))((x * x) / Math.max(c.one ?? 0, x) / Math.max(c.one ?? 0, x) / (least + own(idle[g], doubt) * Math.min(1, h)));
+export const shows = (c, g, x, h, { idle, doubt }) => ((q) => Math.sqrt(q / (1 + told(c, g, idle, doubt, 1) + q)))((x * x) / Math.max(c.one ?? 0, x) / Math.max(c.one ?? 0, x) / (least + own(idle[g], doubt, 1) * Math.min(1, h)));
 // cues [{ key 무엇, x 얼마나(먹은 만큼 · 있은 시간), b 지금 믿는 것 { 느낌: 하나마다 달라지는 만큼 }, one 한 번으로 치는 만큼, n { 느낌: 얼마나 겪어 봤나 }, held 적힌 것이 없을 때, 몇 번 겪은 셈인가 }]
-// was 그 앞의 느낌, now 지금의 느낌, h 그 사이 지난 시간, idle { 느낌: 가만히 있어도 한 시간에 달라지던 만큼 }
+// was 그 앞의 느낌, now 지금의 느낌, h 그 사이 지난 시간, idle { 느낌: [가만히 있어도 한 시간에 늘던 만큼, 줄던 만큼] }
 // doubt 0 ~ 1 저절로 그랬으려니 하고, 한 번으로는 다 믿지 않는 만큼. 성미가 급하면 작다
 // 돌려주는 것 { know: [[key, 느낌, 새 믿음], …], seen: { key: { one, n } }, shock 놀랐나 }
 // 놀랐나: 어느 느낌이든 저절로 달라졌을 만큼을 훌쩍 넘게 어긋났나. 믿음을 흔드는 것과 같은 자다
@@ -36,8 +36,8 @@ export const credit = (cues, was, now, { h, idle, doubt }) => {
     if (was[g] === undefined) continue;
     const raw = was[g] + L.reduce((s, c) => s + (c.b?.[g] ?? 0) * c.x, 0),
       off = now[g] - Math.max(0, Math.min(100, raw)),
-      stray = least + own(idle[g], doubt) * Math.min(1, h),
-      N = L.map((c) => told(c, g, idle, doubt) * c.less);
+      stray = least + own(idle[g], doubt, off) * Math.min(1, h),
+      N = L.map((c) => told(c, g, idle, doubt, off) * c.less);
     let k = 1,
       U = L.map((c, i) => c.r / (1 + N[i]));
     const sum = () => U.reduce((s, u) => s + u, stray / k);
