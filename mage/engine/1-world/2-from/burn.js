@@ -15,7 +15,7 @@ const sqrt = Math.sqrt,
   RED = 4.5e-4,
   /* 불꽃은 트인 때의 이만큼은 공기가 들어야 난다. 겉에서 뿜는 김이 4g/㎡·s 밑이면 꺼진다(Emberley 등). 트인 데서 타는 나무는 11 ~ 13g 이다 · 속으로 타는 불도 공기가 0.08g/㎡·s 는 들어야 탄다(Qin 등). 트인 겉에는 2.7g 이 든다 */ FLAME = 0.33,
   STARVE = 0.03;
-export { ASH, COAL };
+export { ASH, COAL, RAYS };
 export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, ground, known, truth, inner, cloak }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat];

@@ -151,5 +151,5 @@ export const kindles = (m, crit, T, q, sec) => {
   const at = level(crit, 20);
   return T >= at || (q + loses(T, 20) >= crit && q * sqrt(sec) >= sqrt(0.785) * pull(m) * Math.max(0, at - T));
 };
-// 추위 1 은 살 겉 1㎡ 에서 3.6kJ 를 잃은 것이다. 40 이 추운 데서 일하는 사람의 한도(40Wh/㎡, ISO 11079)이고 100 이면 몸 전체가 3도쯤 식었다
-export const DEBT = 3600;
+// 추위 1 은 몸 전체가 0.03도 식은 것이다. 100 이면 3도다. 그만큼 식는 데 잃는 열(J)은 몸무게를 따른다: 63kg 어른이면 6.6kJ, 겉 1㎡ 에 3.6kJ 쯤이라 40 이 추운 데서 일하는 사람의 한도(40Wh/㎡, ISO 11079)다
+export const chills = (kg, c) => 0.03 * kg * c;

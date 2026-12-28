@@ -17,21 +17,22 @@ const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...
     그늘막: { mat: '마른풀', parts: [wall([0, 2.2, 0], [2, 0.05, 2])] },
   };
 // 한 사람이 가만히 있는다. 덮은 것은 몸 위에, 깐 것은 몸 밑에 놓인다
-const still = ({ first = [], S = [], sky = '맑음', at = 23, hours = 4, pose = 'lie', wears = 1, wet, two, cover, bed, cold = 0, sleepy = 5, air, light = [] } = {}) => {
+const still = ({ first = [], S = [], sky = '맑음', at = 23, hours = 4, pose = 'lie', wears = 1, wet, two, cover, bed, cold = 0, sleepy = 5, air, light = [], who, more = {}, wind } = {}) => {
   const lie = (x, y) => ({ p: [x, y, 0], dir: [0, 1], pose }),
     b = { hunger: 5, thirst: 5, tired: 5, sleepy, gut: 0, cold },
-    x = { clad: Array.from({ length: +wears }, () => ({ kind: '옷' })) },
+    x = { clad: Array.from({ length: +wears }, () => ({ kind: '옷' })), ...who },
     y = bed ? 2 * kinds[bed].parts[0].h[1] : 0,
     w = scene([...first, ...(bed ? [{ kind: bed, at: { p: [0, 0, 0] } }] : [])], {
       people: [man(1, [0, y, 0], { at: lie(0, y), body: b, ...x }), ...(two ? [man(2, [two, y, 0], { at: lie(two, y), body: b, ...x })] : [])],
       plans: { 1: [[rest(1e6)]], 2: [[rest(1e6)]] },
       sky,
       light,
-      more: { kinds, top: { start: at * 3600, first: S.map((s) => ({ s })), sky: { ...wild(sky).top.sky, ...(air ? { air: { day: air[0], night: air[1], rain: -3 } } : {}) } } },
+      more: { kinds: { ...kinds, ...more }, top: { start: at * 3600, first: S.map((s) => ({ s })), sky: { ...wild(sky).top.sky, ...(air ? { air: { day: air[0], night: air[1], rain: -3 } } : {}) } } },
     }),
     T = w.own.things;
   if (wet) for (const o of T.read.all()) if (wet.includes(o.kind)) T.do.turn(o.k, { wet: 1 });
   if (cover) T.do.gain({ kind: cover, n: 1, s: wet?.includes(cover) ? { wet: 1 } : {} }, { on: w.k(1), p: [0, w.own.things.read.form(w.k(1)).hi[1], 0] }, 999);
+  if (wind !== undefined) w.own.sky.do.turn({ wind });
   const was = w.own.bodies.read.all().find((q) => q.key === 1).g.thirst;
   w.run(hours * 3600);
   const m = w.own.bodies.read.all().find((q) => q.key === 1);
@@ -116,4 +117,47 @@ test('추우면 떨고, 떤 만큼 더 배고프다', () => {
   const a = still({ wears: 0, cold: 50 }),
     b = still({ first: room, cover: '이불' });
   ok.ok(a.hunger > b.hunger + 2, [a.hunger, b.hunger].join());
+});
+// 둘러막힌 데. 방이라는 이름은 없다: 둘러싼 것의 두께와 재질과 트인 데와, 그 안에서 난 열이 기온을 정한다
+const house = (mat, th, r = 2.6, open = 0) => ({ mat, parts: [wall([0, 2.2 + th, 0], [r + 0.1, th, r + 0.1]), wall([0, 1.1, r], [r, 1.1, th]), wall([0, 1.1, -r], [r, 1.1, th]), wall([r, 1.1, 0], [th, 1.1, r]), wall([-r, 1.1, 0], [th, 1.1, r])].filter((_, i) => i === 0 || i > open) }),
+  within = (방, x = {}) => cold({ first: [{ kind: '방', at: { p: [0, 0, 0] } }, ...(x.first ?? [])], more: { 방 }, S: x.S ? [{}, ...x.S] : [], hours: 2, ...(({ first, S, ...y }) => y)(x) });
+test('벽이 두꺼울수록 밤이 덜 춥다. 두께가 같으면 열이 느리게 지나는 재질이 덜 춥다', () => {
+  falls(
+    [0.001, 0.01, 0.05, 0.2].map((th) => within(house('흙', th))),
+    1,
+    '흙벽의 두께',
+  );
+  const [wood, stone] = ['나무', '돌'].map((m) => within(house(m, 0.03), { air: [5, 0] }));
+  ok.ok(wood < stone - 0.2, [wood, stone].join());
+});
+test('벽을 하나씩 뺄수록 더 춥다. 다 빼면 한데나 지붕 밑이다', () => {
+  falls([4, 3, 2, 1, 0].map((n) => within(house('흙', 0.1, 2.6, n), { wind: 3 })), 5, '뺀 벽');
+});
+test('방을 데우는 것은 그 안에서 난 열이다. 불이든 달군 돌이든 곁의 사람이든, 어디에 있든 같다. 밖에 있는 것은 못 데운다', () => {
+  const H = house('흙', 0.1, 4),
+    air = [5, 0],
+    stones = (T, x = 3) => within(H, { air, first: [-0.7, 0, 0.7].map((z) => ({ kind: '큰돌', at: { p: [x, 0, z] } })), S: [T, T, T].map((v) => (v ? { heat: v } : {})) }),
+    fire = (x) => within(H, { air, first: [{ kind: '가지', at: { p: [x, 0, 0] } }], light: [['가지', 0]] });
+  falls([stones(0), stones(200), stones(400), stones(700)], 1.5, '돌의 온도');
+  const [a, b, c, out, none] = [fire(2.2), fire(2.9), fire(3.6), fire(6), within(H, { air })];
+  ok.ok(Math.max(a, b, c) - Math.min(a, b, c) < 6 && Math.max(a, b, c) < none - 3 && Math.abs(out - none) < 1.5, [a, b, c, out, none].join());
+  const small = house('나무', 0.05, 1.8);
+  ok.ok(within(small, { air, two: 1.4 }) < within(small, { air }) - 0.1);
+});
+test('가벼운 몸이 먼저 식는다. 어른이든 아이든 무게와 겉넓이가 정한다', () => {
+  falls(
+    [40, 50, 63, 80, 110].map((kg) => cold({ wears: 0, hours: 1, who: { kg } })),
+    5,
+    '몸무게',
+  );
+  ok.ok(cold({ wears: 0, hours: 1, who: { tall: 0.9, kg: 13 } }) > cold({ wears: 0, hours: 1 }) + 3);
+});
+test('덮은 것이 성길수록 바람에 더 춥다', () => {
+  const lid = (fill) => cold({ cover: '덮개', more: { 덮개: box('나무', [0.7, 0.08, 0.95], { fill }) }, wind: 3 });
+  falls([0.1, 0.4, 0.7, 1].map(lid), 3, '찬 몫');
+});
+test('곁에 누운 사람이 벌어질수록 이어서 더 춥다. 어디서도 뛰지 않는다', () => {
+  const L = [0.36, 0.45, 0.55, 0.57, 0.58, 0.7, 0.9, 1.2, 1.6].map((two) => cold({ two, hours: 2 }));
+  falls([...L].reverse(), 5, '틈');
+  for (const [i, v] of L.entries()) if (i) ok.ok(v - L[i - 1] < 5, L.join());
 });

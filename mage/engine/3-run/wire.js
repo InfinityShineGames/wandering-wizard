@@ -37,6 +37,7 @@ import { make as banksOf } from '../1-world/2-from/banks.js';
 import { make as breezeOf } from '../1-world/2-from/breeze.js';
 import { make as cloakOf } from '../1-world/2-from/cloak.js';
 import { make as bondsOf } from '../1-world/2-from/bonds.js';
+import { make as roomOf } from '../1-world/2-from/room.js';
 import { make as mantleOf } from '../1-world/2-from/mantle.js';
 import { make as burnOf } from '../1-world/2-from/burn.js';
 import { make as floatOf } from '../1-world/2-from/float.js';
@@ -93,7 +94,8 @@ export const wire = (land, { seed, strict }) => {
     bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, cloak, kinds: known.kinds }),
     burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, rev: S.rev, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
     clear = (a, b) => !between(S.blocks(), a, b),
-    mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, clear, burn, cloak }),
+    room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, burn, cloak, soil: cloak.earth, known }),
+    mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, woven: (k) => !!truth.mats[known.kinds[T.of(k).kind].mat].soft }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
@@ -181,6 +183,7 @@ export const wire = (land, { seed, strict }) => {
       cloak,
       bonds,
       mantle,
+      room,
       burn,
       float,
       // 만들기와 자람:

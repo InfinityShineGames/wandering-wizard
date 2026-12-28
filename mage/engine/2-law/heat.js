@@ -6,7 +6,7 @@ export const needs = {
   read: ['things.of', 'things.hot', 'things.near', 'things.dry', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle'],
   submit: ['things.turn', 'things.lose', 'fire.light', 'ground.bake', 'bodies.need'],
 };
-import { DEBT, kindles, level, meet, settle, STEAM, steams, sum } from '../0-kernel/heat.js';
+import { chills as unit, kindles, level, meet, settle, STEAM, steams, sum } from '../0-kernel/heat.js';
 // 둘레와 이만큼 안이면 식은 것이고, 줄곧 받아도 이만큼을 못 넘을 열은 세지 않는다(도, 겉 1㎡ 가 1도에 12W 를 내준다) · 이보다 젖으면 불이 안 붙는다 · 이만큼 젖어야 겉이 다 젖은 것이다. 잠정
 const SAME = 2,
   SHEDS = 12,
@@ -137,7 +137,7 @@ export const make = (read, submit, truth, known) => {
     end({ T: rest + left, wet: n.wet * steams(rest + left, air) * T });
   };
   // 몸이 얻은 열(J)만큼 덜 춥다
-  const chills = (need) => [...need].sort((a, b) => a[0] - b[0]).map(([k, J]) => ['bodies.need', k, { cold: -J / (from.burn.rind(k).A * DEBT) }]);
+  const chills = (need) => [...need].sort((a, b) => a[0] - b[0]).map(([k, J]) => ['bodies.need', k, { cold: -J / unit(things.dry(k), from.cloak.of(things.of(k)).c) }]);
   // 삼킨 것은 몸속에서 몸의 온도가 된다. 뜨거우면 몸이 얻고, 차가우면 몸이 데운다
   const swallowed = (O, need, air) => {
     for (const b of bodies.all()) {
