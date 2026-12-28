@@ -17,6 +17,9 @@ export const coarse = (was, work, bond) => Math.max(0, bond * (1 / sqrt(LEAST) -
 export const brittle = (w) => cl((0.3 - w) / 0.15);
 // 알갱이 사이의 틈이 제 무게를 이기고 붙드는 물(kg/kg). 잘수록 많다. 물이 오르는 높이가 틈에 거꾸로 비례하는 것에서. 0.6 은 틈이 다 찼을 때. 잠정
 export const holds = (d) => 0.6 / (1 + d / 3e-4);
+// 이만큼 붙드는 알갱이의 크기(m). holds 를 거꾸로 푼 것 · 그 크기가 되기까지 1kg이 받은 일(J). 섞인 것의 알갱이를 도로 적을 때 쓴다
+export const pores = (h) => 3e-4 * (0.6 / h - 1);
+export const spentOn = (was, d, bond) => Math.max(0, bond * (1 / sqrt(d) - 1 / sqrt(was)));
 // 얼마나 잘 이겨지나 0 ~ 1. s 는 든 물 ÷ 그 속이 다 불리는 데 드는 물이다. 모자라면 부스러지고 넘치면 묽다
 export const pasty = (s) => cl((s - 0.25) / 0.25) * cl((1.5 - s) / 0.4);
 // 덩이가 버티는 힘(Pa). glue 붙는 성분이 든 만큼, knit 치대진 만큼, set 굳은 만큼, d 알갱이. 젖은 반죽은 이천쯤, 익거나 마르면 단단해진다. 잠정
