@@ -48,12 +48,13 @@ await play({
       say(g === 'cold' ? '추위' : '지침', d === 0 ? '그대로' : (d < 0) === (g === 'cold') ? '나빠짐' : '나아짐', '|', r(c0, 0), '→', r(w.mind(1).self.g[g], 0), '| 앉아 있으면 한 시간에 달라질 줄 아는 만큼: 돌 곁', r(a[0], 1), '→', r(b[0], 1), '· 5m 떨어진 데', r(a[1], 1), '→', r(b[1], 1), '| 돌에게 돌린 것', know[stone]?.[g] ?? 0, '| 앉아 있기에', JSON.stringify(Object.fromEntries(Object.entries(know).filter(([k, e]) => /^p sit/.test(k) && e[g] !== undefined).map(([k, e]) => [k, e[g]]))));
     }
   }],
-  '60-9나': ['배김 60인 이가 처음 보는 화로 곁에서 세 번, 까닭 없이 배긴 것이 풀렸다 · 아무 일 없었다. 그 뒤 4m 밖에서 제가 고르게 둔다. 바른 답: 풀렸던 이만 그 화로 곁이 낫는 데인 줄 안다', () => {
-    for (const d of [-0.8, 0]) {
-      const w = place({ h: 9, sky: { wind: 0, air: { day: 22, night: 22 } }, pick: ['화로'], who: { body: { sore: 60, tired: 5 } }, first: [{ kind: '화로', at: { p: [0.9, 0, 0] } }], force: [[pose('sit'), rest(10800)]] });
-      for (let i = 0; i < 181; i++) { w.run(60); if (d && i % 60 < 40) w.own.bodies.do.need(w.k(1), { sore: Math.max(-(body(w).g.sore ?? 0), d) }); if (i % 60 === 50) w.own.bodies.do.need(w.k(1), { sore: 60 - (body(w).g.sore ?? 0) }); }
+  '60-9나': ['배김 60인 이가 처음 보는 화로 곁에 두 시간 앉아 있는다. 까닭 없이 배긴 것이 분마다 0.6씩 풀린다 · 여느 때대로다. 바른 답: 풀렸던 이는 화로 곁이 딴 데보다 덜 배기는 데인 줄 안다', () => {
+    for (const d of [-0.6, 0]) {
+      const w = place({ h: 9, sky: { wind: 0, air: { day: 22, night: 22 } }, pick: ['화로'], who: { body: { tired: 5 } }, first: [{ kind: '화로', at: { p: [0.9, 0, 0] } }], force: [[pose('sit'), rest(7200)]] }), g = () => r(body(w).g.sore ?? 0, 0);
+      w.own.bodies.do.need(w.k(1), { sore: 60 });
+      for (let i = 0; i < 119; i++) { w.run(60); if (d) w.own.bodies.do.need(w.k(1), { sore: Math.max(-(body(w).g.sore ?? 0), d) }); }
       const q = mind(w), T = q.F.world(q.m, q.B.things(q.m)), S = (x) => (q.F.rates(q.m, T, x, 'sit', q.R.sky(q.m, x)).sore ?? 0) * 60;
-      say(d ? '풀렸다' : '아무 일 없었다', '| 배김이 한 시간에 달라질 줄 아는 만큼: 화로 곁', r(S([0, 0, 0]), 1), '· 5m 떨어진 데', r(S([0, 0, 5]), 1), '| 곁의 것에 돌린 것', JSON.stringify(Object.fromEntries(Object.entries(q.m.know).filter(([k, e]) => /^(l )?n /.test(k) && e.sore).map(([k, e]) => [k, e.sore]))));
+      say(d ? '풀렸다' : '여느 때', '| 배김 60 →', g(), '| 한 시간에 배길 줄 아는 만큼: 화로 곁', r(S([0, 0, 0]), 1), '· 5m 떨어진 데', r(S([0, 0, 5]), 1), '| 곁의 것에 돌린 것', JSON.stringify(Object.fromEntries(Object.entries(q.m.know).filter(([k, e]) => /^(l )?n /.test(k) && e.sore).map(([k, e]) => [k, e.sore]))));
     }
   }],
   '59-9': ['나물 포기를 한 분 누른다. 고장: 1kg에 깔리나 600kg에 깔리나 같다. 바른 답: 무거울수록, 좁게 디딜수록 더 꺾인다', () => {
@@ -82,14 +83,16 @@ await play({
     const m = w.mind(1);
     say('물에 눕힘 | 5초마다 숨 막힘', L.slice(0, 16).join(' '), '… 가장 큰 것', r(top, 0), '| 숨에 대해 배운 것', JSON.stringify(Object.fromEntries(Object.entries(m.know).filter(([, e]) => e.breath).map(([k, e]) => [k, e.breath]))), '| 산 채인가', body(w).alive, '|', w.did(1).slice(0, 26).map((d) => `${now(w) - 180 <= d.t ? r(d.t - now(w) + 180, 0) + '초 ' : ''}${d.do}${d.act.pose ? ':' + d.act.pose : ''}${d.no ? '!' + d.no : ''}`).join(' '));
   }],
-  '낯선마': ['배고픔 70인 이 앞 2.5m에 익은 마만 여섯(지금 본 모습은 거칠다: look.r). 두 시간. 바른 답: 익은 마는 먹던 것이라 곧 먹는다', () => {
-    const w = place({ h: 10, sky: { wind: 0, air: { day: 22, night: 22 } }, who: { body: { hunger: 70 } }, first: Array.from({ length: 6 }, (_, i) => ({ kind: '익은 마', at: { p: [2.5, 0, i * 0.3 - 0.75] } })) });
+  '낯선마': ['배고픔 70인 이가 익은 마만 여섯을 2.5m · 7m 앞에서 본다. 멀면 거칠게 보인다(look.r). 두 시간. 바른 답: 익은 마는 먹던 것이라 곧 먹는다', () => {
+    for (const far of [2.5, 7]) {
+      const w = place({ h: 10, sky: { wind: 0, air: { day: 22, night: 22 } }, who: { body: { hunger: 70 } }, first: Array.from({ length: 6 }, (_, i) => ({ kind: '익은 마', at: { p: [far, 0, i * 0.3 - 0.75] } })) });
     w.run(120);
     const { m, B: T, R } = mind(w), s = T.things(m).filter((q) => q.like === '마')[0];
-    say('2분 뒤 아는 모습', JSON.stringify(s?.look), '| 닮은 만큼', r(R.akin(m, s.kin)), '| 하나 먹으면', JSON.stringify(r(R.eats(m, s.kin) ?? {}, 1)));
+    say(far + 'm | 2분 뒤 아는 모습', JSON.stringify(s?.look), '| 닮은 만큼', r(R.akin(m, s.kin)), '| 하나 먹으면', JSON.stringify(r(R.eats(m, s.kin) ?? {}, 1)));
     const T0 = now(w) - 120; let ate = null;
     for (let i = 0; i < 118 && ate === null; i++) { w.run(60); if (w.did(1).some((d) => d.do === 'gulp' && d.act.what.like === '마' && d.n > 0)) ate = Math.round((now(w) - T0) / 60); }
     say('처음 먹은 때(분)', ate ?? '두 시간 동안 안 먹음', '| 배고픔', r(body(w).g.hunger, 0), '|', acts(w, 10));
+    }
   }],
   '하루-5': ['시험 마당에 익은 마 다섯과 날마 다섯을 놓는다. 고장: 익은 마에 익은 속이 안 들어가 모두 날마다. 바른 답: 다섯은 익은 속(set 1), 다섯은 날것. 배고픈 이의 눈에도 두 가지로 보인다', () => {
     const w = farm({ H: 0.05, h: 9, n: 5 }), Y = w.T.all().filter((o) => o.kind === '마'), { m, B: T, A, R } = mind(w);
