@@ -153,7 +153,7 @@ export const make = (read, submit, truth, known) => {
       for (const x of n.L) {
         const c = deep(x),
           m = from.cloak.of(x),
-          r = (T * WAVE * m.lead * sum(things.form(x.k).half.map((h) => 1 / (h * h)))) / (m.dens * m.c);
+          r = (T * WAVE * m.lead * sum(from.cloak.halves(x.k).map((h) => 1 / (h * h)))) / (m.dens * m.c);
         if (c < 1) {
           if (r < 10) C.push([x, i, r]);
           continue;
@@ -186,7 +186,9 @@ export const make = (read, submit, truth, known) => {
       after(O, n, r, T, t, air, beside[i].map((j) => N[j]).sort((a, b) => b.T - a.T || a.A - b.A));
     });
     /* 속은 겉이 적혀 있는 동안 적는다 */ const face = new Map(O.flatMap((q) => (q[0] === 'things.turn' && q[2].heat !== undefined ? [[q[1], q[2].heat]] : [])));
+    /* 다 말라 없어진 것에는 온도가 없다 */ const gone = new Set(O.flatMap((q) => (q[0] === 'things.lose' && q[2] >= things.of(q[1]).n - 1e-9 ? [q[1]] : [])));
     for (const [x, i, r] of C) {
+      if (gone.has(x.k)) continue;
       const was = x.s.core ?? 0,
         T = (x.s.heat ?? 0) + (face.get(x.k) ?? 0);
       let now = Math.abs(T) < 1e-9 ? 0 : r === undefined ? R[i].T : ((x.s.core ?? x.s.heat ?? air) + r * T) / (1 + r);

@@ -79,7 +79,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
         at = { p: [x, h ?? from.floors(x, z)[0].y, z], q: facing(...(q.at.dir ?? [0, 1])) };
       }
       T.do.gain({ kind: known.body, n: 1, shape: bodyShape(pose, q.tall, q.kg, rho) }, at, k);
-      /* 입고 온 것 */ (q.clad ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { worn: k }, number(k, '입고 온 것', j)));
+      /* 입고 온 것 */ (q.clad ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { worn: k, i: j }, number(k, '입고 온 것', j)));
       /* 들고 온 것 */ (q.hand ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { hand: [k], i: j }, number(k, '들고 온 것', j)));
     });
     sub.moves();

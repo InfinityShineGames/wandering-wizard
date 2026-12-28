@@ -20,11 +20,10 @@ export const make = (read, submit, truth) => {
   // 붙든 데 없이 떠 있는 것은 물과 바람이 미는 힘이 맞는 빠르기로 간다: 물의 빠르기에, 물 밖에 나온 넓이와 잠긴 넓이의 비의 제곱근만큼 바람을 얹는다
   const goes = (k, p) => {
     const v = ground.run(p[0], p[2]),
-      d = from.float.draft(k),
       f = things.form(k),
-      out = d === null ? 0 : Math.max(0, f.hi[1] - f.lo[1] - d);
-    if (!(out > 0) || !(d > 0)) return v;
-    const w = from.breeze.at(p) * Math.min(1, LOW + 0.85 * (out / 2)) * Math.sqrt((THIN * out) / d),
+      /* 저만큼의 물을 밀어내야 뜬다. 그만큼이 잠기고 나머지가 나와 있다. 산 몸은 거의 다 잠긴다 */ sunk = things.load(k) / (1000 * from.float.hull(k));
+    if (from.float.draft(k) === null || !(sunk < 1)) return v;
+    const w = from.breeze.at(p) * Math.min(1, LOW + 0.85 * (((f.hi[1] - f.lo[1]) * (1 - sunk)) / 2)) * Math.sqrt((THIN * (1 - sunk)) / sunk),
       b = sky.blows();
     return [v[0] + w * b[0], v[1] + w * b[1]];
   };
