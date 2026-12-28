@@ -27,6 +27,7 @@ import { make as seeOf } from '../1-world/2-from/see.js';
 import { make as mufflesOf } from '../1-world/2-from/muffles.js';
 import { make as rushesOf } from '../1-world/2-from/rushes.js';
 // 힘과 이어짐:
+import { make as glideOf } from '../1-world/2-from/glide.js';
 import { make as holdOf } from '../1-world/2-from/hold.js';
 import { make as motionOf } from '../1-world/2-from/motion.js';
 import { make as currentsOf } from '../1-world/2-from/currents.js';
@@ -51,6 +52,7 @@ import { make as turnsOf } from '../1-world/2-from/turns.js';
 import { make as worksOf } from '../1-world/2-from/works.js';
 import { make as bloodOf } from '../1-world/2-from/blood.js';
 import { make as fleshOf } from '../1-world/2-from/flesh.js';
+import { make as feelsOf } from '../1-world/2-from/feels.js';
 import { make as sunkOf } from '../1-world/2-from/sunk.js';
 import { make as faceOf } from '../1-world/2-from/face.js';
 import { make as soakOf } from '../1-world/2-from/soak.js';
@@ -100,16 +102,17 @@ export const wire = (land, { seed, strict }) => {
     { find, can, pool, earth, palm, skin, mark, above } = reach({ knots, things: T, bodies: own.bodies.read, blocks: S.blocks, time: own.time.read, ground: own.ground.read }),
     rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
-    breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read, things: T, time: own.time.read, ground: own.ground.read }),
+    filled = (b) => T.form(b.k).parts[b.i]?.fill ?? known.kinds[T.of(b.k).kind].fill ?? 1,
+    breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read, things: T, time: own.time.read, ground: own.ground.read, pass: (b, th, v) => bonds.through(b.k, filled(b), th, v), fill: filled, alike: (a, b) => filled(a) === filled(b) && cloak.mesh(a.k) === cloak.mesh(b.k) }),
     cloak = cloakOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, known, truth }),
     bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, ground: own.ground.read, dug: () => own.ground.rev('floor') + ' ' + own.joins.rev(), cloak, wind: (k) => breeze.on(k).v }),
     burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, rev: S.rev, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
     clear = (a, b) => !between(S.blocks(), a, b),
     room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, breeze, burn, cloak, soil: cloak.earth, known }),
-    mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds }),
     flesh = fleshOf({ things: T, bodies: own.bodies.read, time: own.time.read, truth, known }),
-    blood = bloodOf({ things: T, time: own.time.read, sky: own.sky.read, burn }),
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
+    mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds, sunk: sunk.sunk }),
+    blood = bloodOf({ things: T, burn }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, sunk }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, between: amid, walls: S.walls, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
@@ -123,11 +126,11 @@ export const wire = (land, { seed, strict }) => {
     halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches, skin: hold.skin }),
     currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream: own.ground.read.run, sunk, breeze, kinds: known.kinds }), {}),
     { bent, loads, built, nicks } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
-    soak = soakOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, burn, truth, known }),
-    face = faceOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, breeze, bonds, mantle, soak, truth, known }),
+    soak = soakOf({ things: T, bodies: own.bodies.read, burn, truth, known }),
+    face = faceOf({ things: T, bodies: own.bodies.read, growth: own.growth.read, time: own.time.read, sky: own.sky.read, breeze, bonds, mantle, soak, sunk, truth, known }),
     falls = fallsOf({ things: T, bodies: own.bodies.read, soak, time: own.time.read, truth, known }),
     turns = turnsOf({ things: T, soak, truth, known }),
-    works = worksOf({ things: T, time: own.time.read, turns, bath: sunk.bath, soak, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), hold, truth, known }),
+    works = worksOf({ things: T, time: own.time.read, turns, bath: sunk.bath, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), hold, truth, known }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm, works }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes, sunk }),
     muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, ground: own.ground.read }),
@@ -168,6 +171,8 @@ export const wire = (land, { seed, strict }) => {
       spot: hold.spot,
       cap: hold.cap,
       strand: hold.strand,
+      grips: hold.grips,
+      glide: glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, afloat: (k, p) => p[1] <= (float.at(k, p) ?? -Infinity) + 0.2, time: own.time.read }),
       spun: hold.spun,
       seat: hold.seat,
       root: hold.root,
@@ -245,6 +250,7 @@ export const wire = (land, { seed, strict }) => {
       face,
       blood,
       flesh,
+      /* 그 몸이 지금 느끼는 것 */ feels: feelsOf({ things: T, bodies: own.bodies.read, time: own.time.read }),
       falls,
       // 병과 짐승:
     },

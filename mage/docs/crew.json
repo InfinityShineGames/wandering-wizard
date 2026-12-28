@@ -1,21 +1,19 @@
 {
  "trunk": "wip-mind",
  "reviews": "/home/claude/wtR",
- "skip": ["wip-try"],
+ "skip": ["wip-try", "wip-many", "wip-many2", "wip-many3", "wip-many4", "wip-many5", "wip-H-days"],
  "crew": [
-  { "name": "B", "work": "2 힘 · 3 세기 · 11 몸의 힘", "dir": "/home/claude/wtB", "branch": "wip-B" },
-  { "name": "C", "work": "7 열", "dir": "/home/claude/wtC", "branch": "wip-C" },
-  { "name": "D", "work": "5 흐름 · 6 잠김 · 12 떨림 · 하늘", "dir": "/home/claude/wtD", "branch": "wip-D" },
-  { "name": "E", "work": "8 스밈 · 10 살림", "dir": "/home/claude/wtE", "branch": "wip-E" },
-  { "name": "F", "work": "13 빛 · 14 느낌(지각)", "dir": "/home/claude/wtF", "branch": "wip-F" },
-  { "name": "G", "work": "4 붙듦(끈 · 물레 · 반죽)", "dir": "/home/claude/wtG", "branch": "wip-G" },
-  { "name": "H", "work": "사람의 물성(성미 · 유전 · 정과 앙심)", "dir": "/home/claude/wtH", "branch": "wip-H" },
-  { "name": "L", "work": "ㄱ 떠올림 · ㄴ 믿음 · 처음 기억", "dir": "/home/claude/wtL", "branch": "wip-L" },
-  { "name": "N", "work": "ㄷ 앞날 · ㄹ 값", "dir": "/home/claude/wtN", "branch": "wip-N" },
-  { "name": "P", "work": "1 지닌 것 · 9 바뀜", "dir": "/home/claude/wtP", "branch": "wip-P" },
-  { "name": "V", "work": "하루 보기(화면과 뽑는 도구)", "dir": "/home/claude/wtV", "branch": "wip-V" },
-  { "name": "R", "work": "살이 데고 어는 것(sear · skin)", "dir": "/home/claude/wtR", "branch": "wip-R" },
-  { "name": "S", "work": "합치는 문 · 시험 · 카드 · 훅", "dir": "/home/claude/wtS", "branch": "wip-S" },
-  { "name": "T", "work": "검토 · 장부 · 만드는 이 살피기", "dir": "/home/claude/wtT", "branch": "wip-T" }
+  {"name": "B", "work": "2 힘 · 3 세기 · 11 몸의 힘", "dir": "/home/claude/wtB", "branch": "wip-B"},
+  {"name": "C", "work": "7 열", "dir": "/home/claude/wtC", "branch": "wip-C"},
+  {"name": "D", "work": "5 흐름 · 6 잠김 · 12 떨림 · 하늘", "dir": "/home/claude/wtD", "branch": "wip-D"},
+  {"name": "E", "work": "8 스밈 · 10 살림", "dir": "/home/claude/wtE", "branch": "wip-E"},
+  {"name": "F", "work": "13 빛 · 14 느낌(지각)", "dir": "/home/claude/wtF", "branch": "wip-F"},
+  {"name": "G", "work": "4 붙듦(끈 · 물레 · 반죽)", "dir": "/home/claude/wtG", "branch": "wip-G"},
+  {"name": "H", "work": "사람의 물성(성미 · 유전 · 정과 앙심)", "dir": "/home/claude/wtH", "branch": "wip-H"},
+  {"name": "L", "work": "ㄱ 떠올림 · ㄴ 믿음 · 처음 기억", "dir": "/home/claude/wtL", "branch": "wip-L"},
+  {"name": "N", "work": "ㄷ 앞날 · ㄹ 값", "dir": "/home/claude/wtN", "branch": "wip-N"},
+  {"name": "P", "work": "1 지닌 것 · 9 바뀜", "dir": "/home/claude/wtP", "branch": "wip-P"},
+  {"name": "R", "work": "살이 데고 어는 것(sear · skin)", "dir": "/home/claude/wtR", "branch": "wip-R"},
+  {"name": "S", "work": "합치는 문 · 시험 · 카드 · 훅", "dir": "/home/claude/wtS", "branch": "wip-S"}
  ]
 }

@@ -15,7 +15,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { git } from './big.mjs';
 import { keyOf, open } from './whyread.mjs';
-import { seat } from './run.mjs';
+import { seat, share } from './run.mjs';
 const HOME = new URL('../', import.meta.url),
   here = (f) => fileURLToPath(new URL(f, HOME));
 export const ROOM = here('run/life'),
@@ -219,14 +219,22 @@ export const telling = (n) => n.say ? `${n.say}: ${Math.round((Date.now() - n.st
   /* 하루도 시험과 한 줄에 선다. 검토가 기다리는 것이라 시험들의 앞에 선다 */ fs.writeSync(log, '줄을 선다\n');
   const free = await seat(`하루 ${yard}`, () => {}, true);
   fs.writeSync(log, '자리를 얻음\n');
-  let hung = false;
+  let hung = false,
+    rest = false,
+    leave = free;
   const [code, cut] = await new Promise((go) => {
     const p = spawn('nice', ['-n', '5', process.execPath, 'tools/why.mjs', String(hours), '6', raw, yard], { cwd: src, env: { ...process.env, MAGE_SEAT: '1' }, stdio: ['ignore', log, log] });
-    /* 세계가 서지도 나아가지도 않는다 */ const eye = setInterval(() => Date.now() - fs.statSync(paper).mtimeMs > HANG * 60000 && ((hung = true), p.kill('SIGKILL')), 10000);
+    /* 줄이 길면 몇 분마다 양보하고 멈춰 있는다. 그동안은 멎은 것이 아니다 */ leave = share(p.pid, `하루 ${yard}`, free, {
+      on: (stop) => {
+        rest = stop;
+        fs.writeSync(log, stop ? '줄에 양보함\n' : '다시 자리를 얻음\n');
+      },
+    });
+    /* 세계가 서지도 나아가지도 않는다 */ const eye = setInterval(() => !rest && Date.now() - fs.statSync(paper).mtimeMs > HANG * 60000 && ((hung = true), p.kill('SIGKILL')), 10000);
     p.on('close', (...a) => (clearInterval(eye), go(a)));
   });
+  leave();
   fs.closeSync(log);
-  free();
   return { code, cut, hung };
 };
 /* 그 커밋의 엔진을 따로 꺼내 살린다. 이 폴더에서 고치는 것과 섞이지 않는다. 한 번에 하나만 돌린다 */ const live = async (at) => {

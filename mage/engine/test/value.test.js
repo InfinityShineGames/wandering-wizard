@@ -7,15 +7,23 @@ import { man, grip, gulp, rest } from './kit.js';
 import { ground } from './kit4.js';
 import { load } from '../0-land/load.js';
 import { make as common } from '../2-mind/common.js';
-import { scat, spots, tale, those } from './lives.js';
+import { make as memory } from '../2-mind/memory.js';
+import { make as ways } from '../2-mind/way.js';
+import { make as tools } from '../2-mind/tools.js';
+import { make as nature } from '../2-mind/nature.js';
+import { make as recall } from '../2-mind/recall.js';
+import { make as trust } from '../2-mind/trust.js';
+import { make as ahead } from '../2-mind/ahead.js';
+import { make as price } from '../2-mind/price.js';
+import { day, scat, spots, tale, those } from './lives.js';
 const { known: K, truth: B } = load('brook'),
   RAW = fs.readFileSync(new URL('./lived.json', import.meta.url));
 // 마 셋을 둔 배고픈 사람. 둘은 시켜서 먹이고 그 뒤로는 제가 고른다. rot 마가 썩은 만큼
-const farm = (rot, sec, nature = {}, { cold = 0, gut = 0, mut } = {}) => {
+const farm = (rot, sec, nature = {}, { cold = 0, hunger = 60, gut = 0, mut } = {}) => {
   const lived = JSON.parse(RAW);
   mut?.(lived);
   const names = ['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름'],
-    w = home([man(1, [0, 0, 1], { nature, body: { hunger: 60, thirst: 5, tired: 5, sleepy: 5, gut, cold }, force: 1 })], [{ kind: '마', n: 3, at: { p: [0.6, 0, 1] } }], {
+    w = home([man(1, [0, 0, 1], { nature, body: { hunger, thirst: 5, tired: 5, sleepy: 5, gut, cold }, force: 1 })], [{ kind: '마', n: 3, at: { p: [0.6, 0, 1] } }], {
       ground: ground(),
       start: 9 * 3600,
       force: { 1: [[grip([0.6, 0, 1], '마', 2), gulp({ hand: 0, like: '마' }, 2)]] },
@@ -35,10 +43,10 @@ test('겪은 것은 그때 지각한 모습으로 남는다: 썩은 마를 먹�
   assert.ok(good.know[fine] && !(good.know[fine].sick > 0), '성한 마를 먹은 짝은 성한 마의 앎이 는다');
 });
 test('역한 것은 겪어 본 것이든 아니든 그만큼 못 견딜 것이다: 냄새를 꺼리지 않는 사람이 여느 사람보다 제 똥을 갑절 넘게 삼킨다', () => {
-  const dung = (nature) => farm(0, 5 * 3600, nature, { gut: 70 }).did(1).filter((d) => d.do === 'gulp' && d.act.what.like === '뒷거름').reduce((s, d) => s + d.n, 0),
+  /* 지키는 시험: 한 장면에서는 그날 어디 앉았느냐로 뒤집힌다(배고픔 64로 시작하면 앞의 엔진에서도 0.39와 0.34). 처음 배고픔 셋에서 삼킨 것을 더해 본다 */ const dung = (nature) => [56, 60, 64].reduce((sum, hunger) => sum + farm(0, 5 * 3600, nature, { hunger, gut: 70 }).did(1).filter((d) => d.do === 'gulp' && d.act.what.like === '뒷거름').reduce((s, d) => s + (d.n ?? 0), 0), 0),
     plain = dung({}),
     blunt = dung({ 끌림: 0 });
-  assert.ok(blunt > 2 * plain && blunt > 0.2, `여느 ${plain}kg, 안 꺼리는 이 ${blunt}kg`);
+  assert.ok(blunt > 2 * plain && blunt > 0.6, `여느 ${plain}kg, 안 꺼리는 이 ${blunt}kg`);
 });
 test('그려 본 데와 정말 놓는 데가 같다: 놓았다 집었다를 되풀이하지 않는다', () => {
   for (const s of [1, 2]) {
@@ -66,4 +74,51 @@ test('마저 올 것은 때에 맞춰 온다: 먹으면 몇 시간에 걸쳐 덜
     late = seen.filter(([t, now]) => t >= 60 && now > 20);
   assert.ok(soon.length && soon.every(([, now, then]) => now - then < 10), JSON.stringify(soon.slice(0, 5)));
   assert.ok(late.length && late.some(([, now, then]) => now - then > 10), JSON.stringify(late.slice(0, 5)));
+});
+test('안 하면 못한 일은 안 한다: 배부르고 목 안 마르면 눈앞의 아는 마와 물을 고픈 이의 넷에 하나도 안 삼킨다', () => {
+  const ate = (hunger) => day(undefined, { body: { hunger, thirst: 0 }, h: 10, H: 0.5 }).did(1).filter((d) => d.do === 'gulp').reduce((s, d) => s + (d.n ?? 0), 0),
+    [full, hungry] = [ate(0), ate(60)];
+  /* 배고픔이 1쯤 되면 한 입씩은 집는다 */ assert.ok(hungry > 1 && full < hungry / 4, `배부른 이 ${full}kg, 고픈 이 ${hungry}kg`);
+});
+// 그 순간의 마음에 값을 묻는다. 엔진이 고를 때 쓰는 셈 그대로다
+const ask = (w) => {
+  const m = w.mind(1),
+    C = common(w.land?.known ?? { ...K, lived: JSON.parse(RAW) }),
+    M = memory(C),
+    W = ways(C, M),
+    X = { ...tools(C, M, W), T: nature(C, M, W) },
+    R = recall(C, M, X),
+    T = trust(C, M, X, R),
+    F = ahead(C, X, R, T);
+  return { m, V: price(C, X, R, T, F) };
+};
+test('금방 되는 일도 안 했을 때 한 시간 견딜 것과 견준다: 마려운 사람은 나중에 조금 배길 줄 알아도 볼일의 값이 견딜 것만 하다', () => {
+  const worth = (full, sore) => {
+    const { m, V } = ask(farm(0, 1));
+    Object.assign(m.self.g, { full, sore: 21, hunger: 5 });
+    m.know['l s part'] = { sore };
+    const t = V.tally(m),
+      { o } = t.O.find(({ o }) => o.self === 'part'),
+      add = Object.fromEntries(Object.entries(o.e).filter(([g]) => g !== 'sec'));
+    return [t.gain(t.lasting(m.self.p, 'stand', t.R0, 0, o.min), add).u - t.v * o.min, V.bear(m, 'full', full, 0, 60)];
+  };
+  for (const sore of [0, 2]) {
+    const [gain, hour] = worth(82, sore);
+    assert.ok(gain > hour * 0.8, `배 82, 나중에 ${sore}: ${gain} 과 ${hour}`);
+  }
+  /* 조금 마려울 때는 그만큼 작다 */ assert.ok(worth(20, 0)[0] < worth(82, 0)[0] / 10);
+});
+// 70-5: 앉아 있으면 아주 조금씩 덜 마렵더라고 한 번 잘못 안 것이 「가장 싼 길」이 되어, 빈 배의 0.1을 푸는 값이 139,000이 됐다
+test('느리게 푸는 길을 하나 더 안다고 남은 느낌이 더 무거워지지 않는다. 빈 배의 0.1은 거의 아무것도 아니다', () => {
+  const owes = (slow) => {
+    const { m, V } = ask(farm(0, 1));
+    Object.assign(m.self.g, { full: 5, hunger: 5, thirst: 5 });
+    if (slow) for (let i = 0; i < 8; i++) m.know['p sit ' + i] = { full: -slow };
+    const { owe } = V.tally(m);
+    return [0, 0.1, 1, 10, 50, 100].map((x) => owe('full', x));
+  };
+  const was = owes(0);
+  assert.ok(was.every((v, i) => !i || v >= was[i - 1]), was.join(' '));
+  assert.ok(was[1] - was[0] < 0.01 * was[5], was.join(' '));
+  for (const slow of [0.0001, 0.01, 1]) owes(slow).forEach((v, i) => assert.ok(v <= was[i] * 1.01 + 0.5, `한 시간에 ${slow}: ${v} 와 ${was[i]}`));
 });

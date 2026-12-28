@@ -84,7 +84,8 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
     for (const { b, h, n: u, p, q, S: S0 } of F) {
       const [RAYS, CELLS] = S0 > 0.02 ? [NINE, CELL9] : S0 > 0.002 ? [THREE, CELL3] : [[[0, 0, 1]], [[0, 0]]],
         S = (S0 * n) / RAYS.length,
-        step = [p[1], RAYS.length === 9 ? q[1] : 0].map((x) => (2 * x) / 3);
+        step = [p[1], RAYS.length === 9 ? q[1] : 0].map((x) => (2 * x) / 3),
+        /* 그 칸이 위아래로 걸친 만큼의 반 */ e = Math.abs(p[0][1]) * p[1] / (RAYS.length === 1 ? 1 : 3) + Math.abs(q[0][1]) * q[1] / (RAYS.length === 9 ? 3 : 1);
       A += S0 * n;
       RAYS.forEach((r, i) => {
         const a = [0, 1, 2].map((m) => b.c[m] + u[m] * (h + 1e-5) + p[0][m] * step[0] * CELLS[i][0] + q[0][m] * step[1] * CELLS[i][1]),
@@ -126,7 +127,7 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
           if (g < PRESS) x.C += S;
           seen.set(hit.k, (seen.get(hit.k) ?? 0) + S * (1 - shut));
         }
-        if (shut < 1) open.push({ a, n: u, S: S * (1 - shut), up: !hit && d[1] > 0 ? S : 0 });
+        if (shut < 1) open.push({ a, e, n: u, S: S * (1 - shut), up: !hit && d[1] > 0 ? S : 0 });
       });
     }
     const v = { at: o.at, form: f, n: o.n, A, touch, seen, soil, self, open, ks: G.ks, close: new Set([...G.close, ...touch.keys()]), pairs: new Map(), mid: G.mid, R: G.R };
@@ -146,7 +147,7 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
       }
     if (!things.still(k) || !things.still(j)) return null;
     const [u, v] = [view(k), view(j)],
-      [e, g] = [wind(k), wind(j)],
+      /* 바람은 성긴 것 사이로만 지난다(through) */ [e, g] = (u.touch.get(j)?.f ?? 1) < 1 || (v.touch.get(k)?.f ?? 1) < 1 ? [wind(k), wind(j)] : [0, 0],
       /* 바람이 지나는 틈은 젖은 만큼 막히고 올의 굵기를 따른다(through) */ [w, x] = [a, b].map((o) => [o.s.wet, o.s.fine]),
       had = u.pairs.get(j);
     /* 답이 읽는 것이 모두 그대로면 앞의 답이다: 두 겉 · 바람 · 젖은 만큼 · 굵기 */ if (had && had.v === v && [e, g, ...w, ...x].every((q, i) => q === had.by[i])) return had.x;
@@ -217,5 +218,5 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
   };
   // 공기에 드러난 넓이. 몸에 딸린 것은 닿은 데를 뺀 나머지다
   const bare = (k) => (things.still(k) ? view(k).open.reduce((s, x) => s + x.S, drafts(k)) : Math.max(0, skin(k) - of(k).reduce((s, x) => s + x.S, 0)));
-  return { of, skin, sees, faces, drafts, view, bare, half, far, share, gap, SHINE };
+  return { of, skin, sees, faces, drafts, view, bare, half, far, share, gap, through, SHINE };
 };

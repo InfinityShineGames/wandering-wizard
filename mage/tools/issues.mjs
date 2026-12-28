@@ -133,6 +133,7 @@ export const merge = (B, K, O, { key = 'id', name = (o) => o.what, next } = {}) 
 };
 const nextId = (L, head) => `${head}-${Math.max(0, ...L.map((o) => +(String(o.id).startsWith(head + '-') && String(o.id).slice(head.length + 1).match(/^\d+$/)?.[0]) || 0)) + 1}`;
 /* 부르는 이. 가지의 이름에서 읽는다. 검토하는 이는 폴더의 이름에서 */ const who = () => {
+  /* 합치는 문은 가지 이름이 없는 딴 폴더에서 합쳐 본다. 어디에 들 것인지를 MERGE_TO 로 말해 준다 */ if (['wip-mind', 'main'].includes(process.env.MERGE_TO)) return '메인';
   const b = git('rev-parse', '--abbrev-ref', 'HEAD');
   return ['wip-mind', 'main'].includes(b) ? '메인' : b.startsWith('wip-') ? b.slice(4) : path.basename(git('rev-parse', '--show-toplevel')).replace(/^wt/, '');
 };

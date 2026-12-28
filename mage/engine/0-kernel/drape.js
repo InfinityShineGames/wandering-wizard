@@ -23,5 +23,36 @@ export const eases = ({ kg, r, long, share, soft }) => {
     A = share * Math.min(whole, bare * deep);
   return (PRESS * A) / (kg * 9.8);
 };
-// 이만큼(m) 울퉁불퉁한 데는 살과 무른 켜가 메운다
-export const fills = (soft) => 0.02 + SINK * soft;
+// 몸이 밑의 면에 눌려 들어가는 만큼. L [[몸 길이로 잰 자리 -1~1, 거기 면의 높이, 무른 켜의 두께], …] 고르게 짚은 점들, n 짚은 점의 수
+// 눌린 만큼 버티므로 솟은 데가 먼저 받고, 눌려 들어가면 그 곁도 닿아 나눠 받는다. 무게와 앞뒤로 기우는 힘이 함께 맞는 데에서 멎는다. { F 점마다 받는 몫(고르면 모두 1), line(자리) 눌리기 앞의 밑면 }
+export const press = (L, n) => {
+  const K = L.map((x) => 1 / (FLESH + SINK * x[2])),
+    at = (t) => {
+      const S = L.map(([v, y], i) => [y - t * v, K[i]]).sort((a, b) => b[0] - a[0]);
+      let sum = 0,
+        k = 0,
+        h = 0;
+      for (let i = 0; i < S.length; i++) {
+        sum += S[i][0] * S[i][1];
+        k += S[i][1];
+        h = (sum - n) / k;
+        if (h >= (S[i + 1]?.[0] ?? -Infinity)) break;
+      }
+      const F = L.map(([v, y], i) => Math.max(0, (y - t * v - h) * K[i]));
+      return { F, h, M: F.reduce((s, f, i) => s + f * L[i][0], 0) };
+    };
+  let t = 0,
+    r = at(0);
+  if (Math.abs(r.M) > 1e-9) {
+    const Y = L.map((x) => x[1]);
+    let hi = 4 * (Math.max(...Y) - Math.min(...Y)) + 1,
+      lo = -hi;
+    for (let i = 0; i < 50; i++) {
+      t = (lo + hi) / 2;
+      r = at(t);
+      if (r.M > 0) lo = t;
+      else hi = t;
+    }
+  }
+  return { F: r.F, line: (v) => r.h + t * v + FLESH };
+};

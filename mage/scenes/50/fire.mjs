@@ -3,7 +3,7 @@ import { home } from '../../engine/test/home.js';
 import { man } from '../../engine/test/kit.js';
 import { ground } from '../../engine/test/kit4.js';
 import { K, B, RAW } from '../45/kit.mjs';
-const kinds = Object.fromEntries(['마', '구운 마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙'].map((k) => [k, K.kinds[k]]));
+const kinds = Object.fromEntries(['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙'].map((k) => [k, K.kinds[k]]));
 export const by = ({ tired = 5, sleepy = 5, h = 10, d = 0.35, n = 3, H = 30, pose = 'lie', rest = 30, body = {}, mut } = {}) => {
   const lived = structuredClone(RAW); mut?.(lived);
   const F = Array.from({ length: n }, (_, i) => ({ kind: '나뭇가지', at: { p: [d + i * 0.05, i * 0.03, 0.1 * i] } }));

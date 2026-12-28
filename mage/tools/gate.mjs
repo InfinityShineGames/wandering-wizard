@@ -34,6 +34,7 @@ const SRC = fileURLToPath(new URL('../..', import.meta.url)),
       v === null ? T.splice(n - 1, 1) : (T[n - 1] = v);
       return T.join('\n');
     }),
+  /* 고친 이가 스스로 깨 본 장면 둘 */ broke = (id = cards().at(-1).id) => must(laws('broke', String(id), '줄의 무게를 두 배로 → 당김 10 → 20', '그대로: 이름만 바꾼 줄 → 당김 10 → 10')),
   note = (id, two = '') => (fs.mkdirSync(M + '/docs/laws', { recursive: true }), write(`docs/laws/${id}${two}.md`, '짐작과 돌린 결과. '.repeat(40)));
 const res = [];
 let from = '';
@@ -85,7 +86,23 @@ try {
   fresh();
   edit(other, (s) => s + '\n// 바꿈\n');
   must(laws('add', a.n, '경우', '2-law/tug.js:SEC', '가릴 장면'));
+  block('스스로 깨 본 장면을 안 적는다', save(), '스스로 깨 본 것이 없다');
+  {
+    const id = String(cards().at(-1).id);
+    block('깨 본 장면을 하나만 적는다', laws('broke', id, '줄의 무게를 두 배로 → 당김 10 → 20'), '둘 이상');
+    block('안 달라져야 하는 장면 없이 적는다', laws('broke', id, '줄의 무게를 두 배로 → 당김 10 → 20', '줄을 세 배로 → 당김 10 → 30'), '그대로');
+    block('돌린 값 없이 적는다', laws('broke', id, '줄의 무게를 두 배로 하면 더 당긴다', '그대로: 이름만 바꾸면 그대로다'), '돌린 값');
+  }
+  broke();
   pass('큰 법칙의 경우를 채웠다고 적는다', save());
+  for (const [f, fn] of [['engine/3-run/build.js', (s) => s + '\n// 바꿈\n'], ['engine/0-land/matter.json', (s) => s.trimEnd() + '\n\n']]) {
+    fresh();
+    edit(f, fn);
+    block(`${f.slice(7)} 을(를) 카드 없이 바꾼다`, save(), '카드가 없다');
+  }
+  fresh();
+  edit('engine/test/yard.js', (s) => s + '\n// 바꿈\n');
+  pass('시험만 바꾼 것은 카드 없이 지나간다', save());
 
   console.log('\n지울 것의 수');
   fresh();
@@ -152,6 +169,7 @@ try {
     fresh();
     edit(other, (s) => s + '\n' + l + '\n');
     must(laws('add', a.n, '경우', '2-law/tug.js:SEC', '장면'));
+    broke();
     block(what, save(), '없다');
     const id = String(cards().at(-1).id);
     for (const q of laws('ask').out.trim().split('\n')) must(laws('src', id, q.split('  ')[1], '잠정. 문을 어겨 보는 것'));
@@ -171,6 +189,7 @@ try {
     return JSON.stringify(o, null, 1);
   });
   must(laws('add', a.n, '물성', '0-land/matter.json:gateway', '장면'));
+  broke();
   block('새 물성을 온 데 없이 넣는다', save(), '새 물성');
   must(laws('src', String(cards().at(-1).id), '물성:gateway', '잠정. 문을 어겨 보는 것'));
   block('새 물성에 「묻는 둘」의 답이 없다', save(), '묻는 둘');
@@ -338,9 +357,12 @@ try {
         base = '검토. '.repeat(60) + '\n## 물어본 것\n없음\n';
       /* 물어본 것은 58번부터 묻는다. 여기서는 센 수만 본다 */ write(F, base);
       block('기록에 센 수를 안 옮기고 보고한다', pulse('told', String(n)), '센 수');
-      write(F, base + '\n## 센 수\n');
+      write(F, base + '\n## 센 수\n- 지울 것: 1 → 1\n');
+      block('기록에 나온 경우와 기준이 바뀐 시험의 줄을 안 옮기고 보고한다', pulse('told', String(n)), '「나온 경우」 「기준이 바뀐 시험」');
+      const both = '- 나온 경우: 1/92\n- 기준이 바뀐 시험: 0\n';
+      write(F, base + `\n## 센 수\n${both}`);
       block('기록에 까닭을 안 옮기고 보고한다', pulse('told', String(n)), '까닭');
-      write(F, base + `\n## 센 수\n늘어난 까닭: ${why}\n`);
+      write(F, base + `\n## 센 수\n${both}늘어난 까닭: ${why}\n`);
       pass('둘을 옮기면 보고가 받아진다', pulse('told', String(n)));
       fs.rmSync(`${M}/${F}`);
     } else must(go(n, `${g}: 문을 어겨 보느라 한 줄이 늘었다`));
