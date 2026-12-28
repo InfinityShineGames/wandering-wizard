@@ -62,18 +62,18 @@ test('붙는 성분이 없거나 껍질에 갇혀 있으면 물이 알맞아도 
   /* 통밀 낟알 */ ok.equal(mash('밀', 1, 0.5).form, '부스러진다');
   ok.ok(mash('밀', 1, 0.5).knit < 0.5 * mash('밀', 1, 0.5, FLOUR).knit);
 });
-// 땅에 1m 박힌 비탈널(deg 도)에 짐을 놓고 5초 뒤 [짐이 간 거리, 널이 간 거리](m). wet 널의 젖은 몫, own 짐의 젖은 몫, straw 사이에 짚을 깐다
-const slide = (deg, { wet = 0, own = 0, mat = '나무', fill = 1, straw = 0, land = 'sky' } = {}) => {
+// 땅에 1m 박힌 비탈널(deg 도)에 짐을 놓고 5초 뒤 [짐이 간 거리, 널이 간 거리](m). wet 널의 젖은 몫, own 짐의 젖은 몫, straw 사이에 짚을 깐다, man 짐 대신 이만한 무게의 사람이 선다(kg). 그때는 1분 뒤
+const slide = (deg, { wet = 0, own = 0, mat = '나무', fill = 1, straw = 0, land = 'sky', man = 0 } = {}) => {
   const a = (deg * 3.14159265) / 180,
     q = [0, 0, Math.sin(a / 2), Math.cos(a / 2)],
     o = [0, 1.5 * Math.sin(a) + 0.05, 0],
     up = (d) => [o[0] - d * Math.sin(a), o[1] + d * Math.cos(a), 0],
     legs = [-1.2, 1.2].flatMap((s) => [-0.5, 0.5].map((z) => ((l) => ({ rod: [[s, 0.02, z], [s - Math.sin(a) * l, 0.02 - Math.cos(a) * l, z]], r: 0.05 }))(o[1] + s * Math.sin(a) + 1))),
     kinds = { 비탈널: [{ mat: '나무', parts: [{ block: [0, 0.05, 0], h: [1.5, 0.05, 0.6] }, ...legs] }, {}], 짐: [{ mat, fill, parts: [{ block: [0, 0.1, 0], h: [0.12, 0.1, 0.12] }] }, {}], 깔개: [{ mat: '마른풀', parts: [{ block: [0, 0.01, 0], h: [0.5, 0.01, 0.4] }] }, {}] },
-    w = live(yard(land, { kinds, first: [{ kind: '비탈널', at: { p: o, q }, s: { wet } }, ...(straw ? [{ kind: '깔개', at: { p: up(0.1), q } }] : []), { kind: '짐', at: { p: up(0.1 + 0.02 * straw), q }, s: { wet: own } }] }), { plans: {} }),
-    at = (k) => w.T.at(w.all(k)[0].k, w.own.time.read.now()).p,
+    w = live(yard(land, { kinds, first: [{ kind: '비탈널', at: { p: o, q }, s: { wet } }, ...(straw ? [{ kind: '깔개', at: { p: up(0.1), q } }] : []), ...(man ? [] : [{ kind: '짐', at: { p: up(0.1 + 0.02 * straw), q }, s: { wet: own } }])], people: man ? [one(1, up(0.1 + 0.02 * straw), { kg: man })] : [] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 999 }]] } }),
+    at = (k) => w.T.at(k === '짐' && man ? w.k(1) : w.all(k)[0].k, w.own.time.read.now()).p,
     A = [at('짐'), at('비탈널')];
-  w.run(5);
+  w.run(man ? 60 : 5);
   return [at('짐'), at('비탈널')].map((p, i) => Math.hypot(...p.map((v, n) => v - A[i][n])));
 };
 test('붙든다, 미끄러진다: 거친 만큼 0.6인 나무 비탈은 31도 언저리에서 미끄러진다. 젖으면 일찍 미끄러지고, 마른 짚을 깔면 다시 선다. 무게가 열 배여도, 이름이 달라도 같다', () => {
@@ -93,4 +93,92 @@ test('붙든다, 미끄러진다: 거친 만큼 0.6인 나무 비탈은 31도 �
       [{ wet: 1, straw: 1 }, 28, 36],
     ];
   for (const [o, stays, goes] of L) ok.deepEqual([go(stays, o), go(goes, o)], [false, true], JSON.stringify([o, stays, goes]));
+});
+test('선 사람도 통과 같은 셈으로 미끄러진다: 마른 널에서는 서고, 젖으면 미끄러지고, 짚을 깔면 선다. 몸무게와는 상관없다', () => {
+  const L = [
+      [20, {}, false],
+      [28, {}, false],
+      [36, {}, true],
+      [15, { wet: 1 }, false],
+      [28, { wet: 1 }, true],
+      [28, { wet: 1, straw: 1 }, false],
+    ],
+    say = [];
+  for (const kg of [63, 20])
+    for (const [deg, o, goes] of L) {
+      const far = slide(deg, { ...o, man: kg })[0];
+      say.push([deg, JSON.stringify(o), kg, far]);
+      ok.equal(far > 0.3, goes, JSON.stringify(say.at(-1)));
+    }
+});
+test('이은 둘은 물속에서도 벌어지지 않는다: 쇠가 무거우면 나무째 가라앉고, 가벼우면 나무에 매달려 떠 있다', () => {
+  const water = Array.from({ length: 144 }, (_, i) => [-2.75 + 0.5 * (i % 12), -2.75 + 0.5 * Math.floor(i / 12), 190]),
+    run = (kg) => {
+      const w = live(yard('sky', { water, kinds: { 토막: [{ mat: '나무', parts: [{ block: [0, 0.12, 0], h: [0.12, 0.12, 0.5] }] }, {}], 추: [{ mat: '쇠', fill: kg / 62.4, parts: [{ block: [0, 0.1, 0], h: [0.1, 0.1, 0.1] }] }, {}] }, first: [{ kind: '토막', at: { p: [0.25, -0.5, 0.25] } }, { kind: '추', at: { p: [0.25, -0.26, 0.25] } }] }), { plans: {} }),
+        [a, b] = ['토막', '추'].map((k) => w.all(k)[0].k),
+        spot = (k, p) => w.bench.from.spot(k, p);
+      w.bench.sub.submit([['joins.tie', { a: b, pa: [0, 0, 0], b: a, pb: [0, 0.24, 0], by: { fit: 1 }, firm: 1 }]], 0, '대역');
+      return [5, 55, 60].map((s) => {
+        w.run(s);
+        ok.equal(w.own.joins.read.of(a).length, 1);
+        return { apart: Math.hypot(...spot(b, [0, 0, 0]).map((v, i) => v - spot(a, [0, 0.24, 0])[i])), y: w.T.at(a, w.own.time.read.now()).p[1] };
+      });
+    };
+  /* 나무는 32kg에 58L, 쇠상자는 8L라 쇠가 34kg이면 물과 똑같은 무게다. 가벼우면 뜨고(1), 같으면 있던 깊이에 머물고(0), 무거우면 가라앉는다(-1) */ for (const [kg, goes] of [[5, 1], [26, 1], [34, 0], [42, -1], [62, -1]]) {
+    const L = run(kg),
+      y = L.at(-1).y,
+      say = kg + JSON.stringify(L);
+    ok.ok(L.every((o) => o.apart < 0.1), say);
+    ok.equal(y < -1 ? -1 : y > -0.4 ? 1 : 0, goes, say);
+  }
+});
+test('깨 보기: 토막 셋을 이은 뗏목은 나란히 떠 있고, 물가의 말뚝에 맨 토막은 매인 데를 안 떠난다', () => {
+  const water = Array.from({ length: 144 }, (_, i) => [-2.75 + 0.5 * (i % 12), -2.75 + 0.5 * Math.floor(i / 12), 190]),
+    kinds = { 토막: [{ mat: '나무', parts: [{ block: [0, 0.12, 0], h: [0.12, 0.12, 0.5] }] }, {}], 말뚝: [{ mat: '나무', parts: [{ rod: [[0, -1, 0], [0, 0.6, 0]], r: 0.06 }] }, {}] },
+    run = (first, ties) => {
+      const w = live(yard('sky', { water, kinds, first }), { plans: {} }),
+        K = ['토막', '말뚝'].flatMap((k) => w.all(k).map((o) => o.k));
+      w.bench.sub.submit(ties.map(([a, pa, b, pb]) => ['joins.tie', { a: K[a], pa, b: K[b], pb, by: { fit: 1 }, firm: 1 }]), 0, '대역');
+      w.run(180);
+      return { apart: ties.map(([a, pa, b, pb]) => (([p, q]) => Math.hypot(...p.map((v, i) => v - q[i])))([w.bench.from.spot(K[a], pa), w.bench.from.spot(K[b], pb)])), y: K.map((k) => w.T.at(k, w.own.time.read.now()).p[1]), joins: w.own.joins.read.all().length };
+    },
+    raft = run([-0.25, 0, 0.25].map((x) => ({ kind: '토막', at: { p: [x, -0.4, 0.25] } })), [[0, [0.125, 0.12, 0], 1, [-0.125, 0.12, 0]], [1, [0.125, 0.12, 0], 2, [-0.125, 0.12, 0]]]),
+    moor = run([{ kind: '토막', at: { p: [2.8, -0.3, 0.25] } }, { kind: '말뚝', at: { p: [3.3, 0, 0.25] } }], [[0, [0.12, 0.2, 0], 1, [-0.38, -0.1, 0]]]),
+    say = JSON.stringify([raft, moor]);
+  ok.ok(raft.apart.every((v) => v < 0.1) && raft.joins === 2 && Math.max(...raft.y) - Math.min(...raft.y) < 0.1 && raft.y[0] > -0.6, say);
+  ok.ok(moor.apart[0] < 0.15 && moor.joins === 1, say);
+});
+test('땅에서도 같다: 완만한 비탈에는 서고 문질림보다 가파른 비탈에서는 미끄러져 내려간다. 턱의 가장자리에 선 사람은 안 미끄러진다', () => {
+  const run = (y, x = 0.25) => {
+    const dips = Array.from({ length: 1024 }, (_, i) => [-7.75 + 0.5 * (i % 32), -7.75 + 0.5 * Math.floor(i / 32), y(-7.75 + 0.5 * (i % 32))]),
+      h = -y(Math.floor(x / 0.5) * 0.5 + 0.25) / 100,
+      w = live(yard('sky', { dips, people: [one(1, [x, h, 0.25])] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 999 }]] } }),
+      at = () => w.T.at(w.k(1), w.own.time.read.now()).p,
+      p = at();
+    w.run(60);
+    return Math.hypot(at()[0] - p[0], at()[2] - p[2]);
+  };
+  /* 살과 흙은 √(0.6 × 0.7) = 0.65 */ ok.deepEqual([0.3, 0.55].map((s) => run((x) => 100 * s * (x + 8)) > 0.05), [false, false]);
+  ok.ok(run((x) => 80 * (x + 8)) > 1);
+  /* 2.5m 구덩이의 가장자리. 위에서도 바닥에서도 선다 */ for (const x of [-0.05, -0.25, 0.05, 0.25]) ok.ok(run((v) => (v > 0 ? 250 : 0), x) < 0.6, String(x));
+});
+test('떨어진다: 벽에 붙인 덩이는 붙은 넓이와 제 지금 세기만큼 버틴다. 묽게 이긴 것이 먼저 떨어지고, 마르면 버틴다', () => {
+  // kind 1kg에 water kg을 부어 이겨 돌벽 옆에 area ㎡만큼 붙인다. dry 그 뒤 속의 물이 빠진 몫. 5초 뒤 버티고 있나
+  const run = (kind, water, area, { dry = 0, land = 'sky', s = {} } = {}) => {
+    const w = live(yard(land, { kinds: { 벽: [{ mat: '돌', parts: [{ block: [0, 0.6, 0], h: [0.05, 0.6, 0.5] }] }, {}] }, first: [{ kind: '벽', at: { p: [3, 0, 0] } }, { kind: '대야', at: { p: [0, 0, 0] } }, { kind, n: 1, at: { in: 1 }, s }, { kind: land === 'sky' ? '물' : '샘물', n: water, at: { in: 1 } }] }), { plans: {} }),
+      go = (ops) => (w.bench.sub.submit(ops, 0, '대역'), w.run(1)),
+      o = () => w.all(kind)[0];
+    go([['things.turn', o().k, { work: { knead: 4e4 } }]]);
+    if (dry) w.own.things.do.turn(o().k, { sere: dry });
+    const h = o().shape[0].h,
+      wall = w.all('벽')[0].k;
+    go([['things.move', o().k, 1, o().at, { p: [2.95 - h[0], 0.6, 0] }], ['joins.tie', { a: o().k, pa: [h[0], h[1], 0], b: wall, pb: [-0.05, 0.6 + h[1], 0], by: { glue: 1, area }, firm: 1 }]]);
+    w.run(5);
+    return w.T.at(o().k, w.own.time.read.now()).p[1] > 0.55;
+  };
+  /* 1.5kg에 15N이다. 되직한 반죽(4.2kPa)은 40㎠, 묽은 반죽(0.7kPa)은 그 여섯 배가 있어야 버틴다 */ const flour = { s: { fine: 126700 } };
+  const A = [run('밀', 0.5, 0.008, flour), run('밀', 0.5, 0.001, flour), run('밀', 0.7, 0.008, flour), run('밀', 0.7, 0.05, flour)].join();
+  ok.equal(A, 'true,false,false,true', A);
+  /* 마르면 같은 넓이로 버틴다. 흙도 같다 */ const B = [run('밀', 0.7, 0.001, { ...flour, dry: 0.9 }), run('흙', 0.2, 0.001, { land: 'hill' }), run('흙', 0.2, 0.001, { land: 'hill', dry: 0.9 })].join();
+  ok.equal(B, 'true,false,true', B);
 });

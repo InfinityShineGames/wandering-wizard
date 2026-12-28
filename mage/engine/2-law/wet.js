@@ -1,7 +1,7 @@
 // 젖는다. 고인 물과 담긴 물이 적시고(떨어지는 물은 flow 와 puddle), 겉의 물이 속으로 든다. 마르는 것은 온도와 함께 푸니 heat 하나가 센다
 import { flow } from '../0-kernel/share.js';
 export const needs = {
-  read: ['things.of', 'things.all', 'things.sips', 'things.own', 'things.lost', 'things.form', 'ground.depth', 'from.burn', 'from.soak', 'from.sunk', 'from.sea'],
+  read: ['things.of', 'things.visc', 'things.all', 'things.sips', 'things.own', 'things.lost', 'things.form', 'ground.depth', 'from.burn', 'from.soak', 'from.sunk', 'from.sea'],
   submit: ['things.turn', 'things.lose', 'ground.pour', 'ground.bake'],
 };
 export const make = (read, submit, truth, known) => {
@@ -71,7 +71,7 @@ export const make = (read, submit, truth, known) => {
   return {
     run: (T) => {
       const L = things.all().filter((o) => o.at.gut === undefined && o.at.twig === undefined);
-      take(L.filter((o) => mat(o).boils === undefined).map((o) => [o, meets(o)]), T);
+      take(L.filter((o) => things.visc(o.k) === undefined).map((o) => [o, meets(o)]), T);
     },
   };
 };

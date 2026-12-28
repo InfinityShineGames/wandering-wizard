@@ -15,7 +15,7 @@
 // 이 파일이 만든 기록(run/pulse.json)이 없는 데서는 아무것도 막지 않는다
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { git } from './big.mjs';
+import { git, cardless } from './big.mjs';
 import { compare, grew, table } from './count.mjs';
 import * as life from './life.mjs';
 import * as issues from './issues.mjs';
@@ -38,8 +38,6 @@ const F = new URL('../run/pulse.json', import.meta.url),
       return null;
     }
   },
-  /* 엔진을 바꾸면서 카드도 none 도 적지 않은 커밋 */ bare = (from, at) =>
-    git('log', '--no-merges', '--format=%h', from + '..' + at, '--', 'engine').split('\n').filter((h) => h && !git('show', '--name-only', '--format=', h).split('\n').includes('mage/docs/laws.json')),
   read = () => (fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, 'utf8')) : null),
   keep = (P) => (fs.mkdirSync(new URL('.', F), { recursive: true }), fs.writeFileSync(F, JSON.stringify(P, null, 1) + '\n'));
 /* 검토 글의 한 절 */ const part = (T, name) => T.match(new RegExp(`^${name}[^\\n]*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm'))?.[1].trim() ?? null,
@@ -98,7 +96,7 @@ if (main(import.meta.url)) {
     const last = P.reviews.at(-1),
       R = last ? compare(last.at, at) : [],
       up = grew(R),
-      quiet = last ? bare(last.at, at) : [];
+      quiet = last ? cardless(last.at, at) : [];
     if (up.length) {
       const lost = up.filter((r) => !why.includes(r.g));
       for (const r of up) console.error(`${r.g} ${r.was} → ${r.now}\n${r.more.slice(0, 12).map((q) => `  ${q.at}  ${q.say}`).join('\n')}${r.more.length > 12 ? `\n  … 모두 ${r.more.length}. node tools/count.mjs ${last.at} ${at}` : ''}`);
@@ -122,7 +120,7 @@ if (main(import.meta.url)) {
       D = { key: life.keyOf(at), ...(day ? { ref: day.A.ref } : {}) };
     }
     delete P.off;
-    P.reviews.push({ n: +n, at, start: Date.now(), ...(kind ? { kind } : {}), ...(D ? { life: D } : {}), ...(last ? { sums: Object.fromEntries(R.map((r) => [r.g, [r.was, r.now]])) } : {}), ...(up.length || day?.A.up.length ? { why } : {}) });
+    P.reviews.push({ n: +n, at, start: Date.now(), ...(kind ? { kind } : {}), ...(D ? { life: D } : {}), ...(last ? { sums: Object.fromEntries(R.map((r) => [r.g, [r.was, r.now]])), lines: ['나온 경우', '기준이 바뀐 시험'] } : {}), ...(up.length || day?.A.up.length ? { why } : {}) });
     keep(P);
     if (last) console.log(`검토 기록(reports/reviews/${n}.md)에 옮겨 적는다:\n\n${table(R, up.length ? why : '')}`);
     if (day) console.log('\n' + dayTable(P, +n, day));
@@ -137,6 +135,8 @@ if (main(import.meta.url)) {
     /* 센 수와 늘어난 까닭은 기록에 남긴다 */ if (cmd === 'told' && r.sums) {
       const T = fs.readFileSync(R, 'utf8');
       if (!T.includes('## 센 수')) no(`reports/reviews/${n}.md 에 「## 센 수」가 없다. start 가 준 것을 옮겨 적는다`);
+      const miss = (r.lines ?? []).filter((l) => !new RegExp(`${l}: \\d`).test(part(T, '## 센 수') ?? ''));
+      if (miss.length) no(`reports/reviews/${n}.md 의 「## 센 수」에 「${miss.join('」 「')}」 줄이 없다. start 가 준 것을 그대로 옮긴다`);
       if (r.why && !T.includes(r.why)) no(`reports/reviews/${n}.md 에 늘어난 까닭이 없다: ${r.why}`);
     }
     if (cmd === 'told' && r.life) {

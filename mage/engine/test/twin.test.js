@@ -168,7 +168,7 @@ test('성분도 이름이 아니다: 성분과 재질의 이름을 모두 뜻 �
   ok.equal(b.replace(/"mat":"(q\d+q)"/g, (_, n) => `"mat":"${Object.keys(M).find((x) => M[x] === n)}"`), a);
 });
 // 한 성분에만 쓰이는 칸은 그 칸이 곧 이름이다. 까닭을 적은 것만 둔다
-const LONE = { boils: '이 세계의 온도에서 김이 되는 성분은 물뿐이다. 술이나 기름을 끓이는 날에 는다' };
+const LONE = { boils: '이 세계의 온도에서 김이 되는 성분은 물뿐이다. 술이나 기름을 끓이는 날에 는다', visc: '흐르는 성분도 물뿐이다. 녹은 밀랍과 기름이 흘러내리는 날에 는다' };
 test('한 성분에만 쓰이는 칸이 없다. 둘을 반씩 섞은 새 성분은 두 끝 사이에 있다', () => {
   const N = {};
   for (const s in STUFF) for (const c in STUFF[s]) if (STUFF[s][c]) N[c] = (N[c] ?? 0) + 1;
