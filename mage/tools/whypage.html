@@ -276,7 +276,7 @@ const strange = (p) => {
     if (o && (R?.odd?.[o.g] ?? 0) >= FAST && o.s - o.a >= 5) S.push(`${blameSay(o.g, blames(p.t)[o.g] ?? { p: [p.p[0], p.p[2]], v: R.odd[o.g] }, p.t)}고 여겨서 골랐다. 그럴 리 없는 빠르기다`);
     else { const q = o && basis(c, p).find((q) => !/^(e|s) /.test(key(q.n)) && q.keys.some((n) => Math.abs(know(n, p.t)?.[1][o.g] ?? 0) >= FAST)); if (q) S.push(`「${say(key(q.n))} ${isare(o.g)} 한 시간도 안 되어 끝까지 달라진다」고 여겨서 골랐다. 그럴 리 없는 빠르기다`); }
     const worse = c.still && E.reduce((s, q) => s + press(q.s) - press(q.z), 0) < -3 && E.filter((q) => q.z - q.s >= 5).sort((a, b) => press(b.z) - press(b.s) - press(a.z) + press(a.s))[0];
-    if (worse && o) S.push(`${isare(worse.g)} ${R0(worse.s)} 아닌 ${R0(worse.z)}까지 갈 줄 알면서 ${j(NAME[o.g], '을/를')} ${R0(o.s)} 아닌 ${ro(R0(o.z))} 하려고 골랐다. 값을 매기는 셈이 이상해 보인다`);
+    if (worse && o) S.push(`${isare(worse.g)} ${R0(worse.s)} 아닌 ${R0(worse.z)}까지 갈 줄 알면서 ${o.s - o.z >= 1 ? `${j(NAME[o.g], '을/를')} ${R0(o.s)} 아닌 ${ro(R0(o.z))} 하려고` : `그 뒤로 ${j(NAME[o.g], '을/를')} 덜 견디려고`} 골랐다. 값을 매기는 셈이 이상해 보인다`);
     else if (c.still && !o && E.some((q) => q.z - q.s >= 5)) S.push(`나아질 줄 아는 느낌이 없고, ${isare(E.find((q) => q.z - q.s >= 5).g)} 늘 줄 알면서 골랐다`);
   }
   if (p.less) S.push(`「${act(p.less, p)}」부터 하는 것이 ${worth(c.sum - p.less.sum)} 덜 견디는데 이것을 골랐다`);
