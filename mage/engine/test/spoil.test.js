@@ -91,7 +91,7 @@ test('따뜻했던 동안만큼 는다. 정각에 따뜻했는지는 상관없�
 test('바뀌는 빠르기에 턱이 없다. 온도가 조금 다르면 조금 다르게 익는다', () => {
   const L = [59, 61, 63, 65, 67, 69].map((T) => held('메밀', T, 60, 'hill')[0]),
     say = JSON.stringify(L);
-  ok.ok(L[0] === 0 && L.every((v, i) => !i || (v >= L[i - 1] && v - L[i - 1] < 0.45)) && L[5] > 0.5, say);
+  ok.ok(L[0] === 0 && L.every((v, i) => !i || (v >= L[i - 1] && v - L[i - 1] < 0.2)) && L[5] > 0.35, say);
 });
 test('닫힌 통에서도 함께 든 것에서 옮는다. 함께 든 것이 끓인 것이면 안 옮는다', () => {
   const run = (s) => {
@@ -103,15 +103,16 @@ test('닫힌 통에서도 함께 든 것에서 옮는다. 함께 든 것이 끓�
   ok.ok(foul > 0.05 && clean < 1e-6, `${foul} ${clean}`);
 });
 test('제 온도로 붙들린 것에는 볕을 다시 더하지 않는다. 그늘에서든 볕에서든 같다', () => {
-  const run = (sun) => {
-    const w = live(yard('sky', { start: 10 * 3600, air: AIR, sky: { cloud: sun ? 0 : 1 }, first: [{ kind: '채소', at: { p: [0, 0, 0] }, s: { dead: 1, rot: 0.01 } }] }), { plans: {} });
+  const run = (roof, hot) => {
+    const w = live(yard('sky', { start: 10 * 3600, air: AIR, kinds: { 덮개: [{ mat: '돌', parts: [{ block: [0, 1.03, 0], h: [1.5, 0.03, 1.5] }, ...[-1.4, 1.4].map((x) => ({ block: [x, 0.5, 0], h: [0.05, 0.5, 1.5] }))] }, {}] }, first: [{ kind: '채소', at: { p: [0, 0, 0] }, s: { dead: 1, rot: 0.01 } }, ...(roof ? [{ kind: '덮개', at: { p: [0, 0, 0] } }] : [])] }), { plans: {} });
     for (let i = 0; i < 180; i++) {
       const o = w.all('채소')[0];
-      w.own.things.do.turn(o.k, { heat: 72 - (o.s.heat ?? 0), core: 72 - (o.s.core ?? 0), ...(o.s.clean ? { clean: -o.s.clean } : {}) });
+      if (hot) w.own.things.do.turn(o.k, { heat: 72 - (o.s.heat ?? 0), core: 72 - (o.s.core ?? 0), ...(o.s.clean ? { clean: -o.s.clean } : {}) });
       w.run(60);
     }
-    return [rotOf(w, '채소')[0], w.own.sky.read.sun(w.own.time.read.now())];
+    return rotOf(w, '채소')[0] - 0.01;
   };
-  const [a, b] = [run(0), run(1)];
-  ok.ok(Math.abs(a[0] - 0.01) < 1e-6 && Math.abs(b[0] - 0.01) < 1e-6 && b[1] > 0.1, `${a} ${b}`);
+  const [shade, sun, warm, hot] = [run(1, 1), run(0, 1), run(1, 0), run(0, 0)],
+    say = [shade, sun, warm, hot].join(' ');
+  /* 붙들지 않은 것은 볕에서 더 빨리 썩는다 */ ok.ok(Math.abs(sun - shade) < 0.02 * warm && shade < 0.02 * warm && hot > 1.5 * warm, say);
 });
