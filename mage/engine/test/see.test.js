@@ -50,6 +50,23 @@ test('냄새는 가까이서만 난다. 속이 안 보이는 그릇에서도 나
     for (const [n, K] of Object.entries(known.kinds)) for (const w of K.see ?? []) ok.ok(!nose.has(w), `${l} ${n} ${w}`);
   }
 });
+test('냄새는 눈과 상관없이 공기가 나른다. 어두워도 벽 너머여도 나고, 많을수록 진하고, 바람이 불면 불어 가는 쪽에서만 난다', () => {
+  const fruit = { mat: '날것', parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }] },
+    wall = { mat: '나무', parts: [{ block: [0, 1.1, 0], h: [1.4, 1.1, 0.06] }] },
+    F = (x, z, o = {}) => ({ kind: '과일', at: { p: [x, 0, z] }, ...o }),
+    nose = (L, o = {}) => {
+      const r = look(L, { kinds: { 과일: fruit, 벽: wall, 독: JAR(0.8, 0.25) }, x: { at: { pose: 'sit' } }, sky: { wind: 0 }, turn: (w) => w.T.all().filter((o) => o.kind === '과일').forEach((o) => w.own.things.do.turn(o.k, { rot: 0.6 })), ...o });
+      return [r.w.bench.from.scents.at([0, 0.78, 0], r.w.k(1)).foul ?? 0, r.all.smells.foul ?? 0, r.all.things.some((o) => o.look?.smell?.foul)];
+    },
+    day = nose([F(0, 1.5)]),
+    night = nose([F(0, 1.5)], { start: 82800 });
+  /* 같은 냄새인데 눈앞의 것에는 낮에만 붙는다 */ ok.ok(day[0] > 1 && night[0] === day[0] && night[1] === day[1] && day[2] && !night[2], JSON.stringify([day, night]));
+  const [far, more, hid, pot] = [nose([F(0, 4)]), nose([F(0, 4, { n: 9 })]), nose([F(0, 1.5), { kind: '벽', at: { p: [0, 0, 0.8] } }]), nose([{ kind: '독', at: { p: [0, 0, 1.5] } }, { kind: '과일', at: { in: 0 } }])];
+  ok.ok(far[0] < day[0] && Math.abs(more[0] / far[0] - 9) < 0.01 && more[1] > far[1], JSON.stringify([far, more]));
+  ok.ok(hid[0] > 0 && hid[0] < day[0] && pot[0] > 0);
+  const wind = (x, v) => nose([F(x, 0, { n: 9 })], { sky: { wind: v }, sec: 1300 })[0];
+  ok.ok(wind(-1.2, 0.5) > 1 && wind(1.2, 0.5) === 0 && wind(1.2, 0) > 1, [wind(-1.2, 0.5), wind(1.2, 0.5), wind(1.2, 0)].join());
+});
 test('살은 공기가 찬지 더운지를 제 몸만큼 안다. 가벼운 몸은 더 빨리 식고, 입으면 덜 식고, 불의 빛은 하늘의 밝기가 아니다', () => {
   /* 갓 입은 옷은 차다. 데워질 때까지 둔다 */ const chill = (T, x = {}) => look([], { sky: { air: { day: T, night: T - 6 } }, x, sec: 1200 }).self().weather.chill,
     L = [2, 14, 30, 38].map((T) => chill(T));

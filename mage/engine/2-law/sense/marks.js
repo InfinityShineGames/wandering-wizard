@@ -2,7 +2,8 @@ import { steamy } from '../../0-kernel/steam.js';
 import { free, HAZE, mists, tint } from '../../0-kernel/stuff.js';
 import { catches } from '../../0-kernel/sight.js';
 import { cbrt } from '../../0-kernel/shape.js';
-import { wafts } from '../../0-kernel/nose.js';
+import { gist } from '../../0-kernel/gist.js';
+import { COARSE } from '../../0-kernel/nose.js';
 // 겉모습. 생김새와 지금의 모습, 얼굴. 겉에서 안 보이는 것은 담지 않는다. 눈은 눈길이 닿은 것만, 코는 가까이서 나는 것만 안다
 export const r2 = (v) => Math.round(v * 100) / 100,
   r1 = (v) => Math.round(v * 10) / 10,
@@ -12,7 +13,7 @@ export const r2 = (v) => Math.round(v * 100) / 100,
 // 얼굴을 알아보는 거리(m, 한낮). 잠정
 const FACE = 12,
   /* 이만큼 젖어야 겉이 다 젖은 것이다(heat 와 같은 값) */ SOAKED = 0.2;
-export const needs = { read: ['things.form', 'things.in', 'things.open', 'things.at', 'things.vol', 'things.formOf', 'things.damp', 'things.mix', 'fire.of', 'sky.air', 'sky.dew', 'from.rain', 'from.burn', 'from.built', 'from.see'] };
+export const needs = { read: ['things.form', 'things.in', 'things.open', 'things.at', 'things.vol', 'things.formOf', 'things.damp', 'things.mix', 'fire.of', 'sky.air', 'sky.dew', 'from.rain', 'from.burn', 'from.built', 'from.see', 'from.scents'] };
 export const make = ({ things, fire, sky, from }, truth, known) => {
   const { see } = from,
     T = (o) => truth.kinds?.[o.kind] ?? {},
@@ -44,37 +45,29 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
     if (steams(o, t, size)) l.steam = 1;
     return l;
   };
-  // 코에 닿는 냄새 { 냄새: 진한 만큼 }. 본디의 냄새는 타거나 썩으면 묻힌다. 누렇게 된 겉은 뜨거울수록, 썩은 것은 썩은 만큼 진하다. d 코까지의 거리(m)
-  const smells = (o, d, l = {}) => {
-    const add = (n, v) => {
-        if (v > 0 && d < wafts(v)) l[n] = Math.max(l[n] ?? 0, r1(Math.min(1, v)));
-      },
-      f = o.s.rot ?? 0;
-    for (const [n, v] of Object.entries(T(o).smell ?? M(o).smell ?? {})) add(n, v * (1 - (o.s.burnt ?? 0)) * (1 - f));
-    add('toast', (o.s.brown ?? 0) * (o.s.heat > 45 ? 1 : 0.3));
-    if (f > 0.15) add('foul', 2 * f);
+  // 이것에서 나서 코에 닿은 냄새 { 냄새: 그것이 내는 세기 }. 못 맡을 만큼 여리게 닿으면 없다
+  const smells = (o, v, l = {}) => {
+    for (const [n, x] of Object.entries(from.scents.to(o.k, v.e, v.k))) l[n] = Math.max(l[n] ?? 0, gist(x.v, 1, COARSE));
     return l;
   };
   const nose = (l) => (Object.keys(l).length ? { smell: l } : {});
   // 생김새: 무엇인가
   const like = (o) => ({ like: o.kind, ...(o.shape ? { shape: o.shape } : {}), ...(o.marks ? { marks: o.marks } : {}) });
-  // 지금의 모습: 어떤가. 보통인 칸은 적지 않는다. v 보는 이 { e 눈, t, bow 굽힐 수 있는 만큼 }, p 그것이 있는 데
-  const look = (o, v, p = things.at(o.k, v.t).p) => {
+  // 지금의 모습: 어떤가. 보통인 칸은 적지 않는다. v 보는 이 { e 눈, t, bow 굽힐 수 있는 만큼, k }
+  const look = (o, v) => {
     const f = things.form(o.k),
-      d = dist(p, v.e),
       l = { ...(o.n !== 1 ? { n: r2(o.n) } : {}), ...worn(o, v.t, f.wide) },
-      /* 이것과 그 속에서 나는 냄새. 어느 것이 내는지는 보고 안다 */ smell = smells(o, d);
+      /* 이것과 그 속에서 나는 냄새. 어느 것이 내는지는 보고 안다 */ smell = smells(o, v);
     /* 불꽃의 크기 1 숯불 · 2 모닥불 · 3 큰불 · 4 집 한 채. 재에 묻힌 불씨는 안 보인다. 새는 지붕에서는 물이 떨어진다 */ const b = fire.of(o.k);
     if (b && from.burn.shows(o.k)) l.lit = b.ember ? 1 : b.W < 12000 ? 2 : b.W < 200000 ? 3 : 4;
     if (from.rain.drips(o.k)) l.drips = 1;
     if (things.open(o.k)) {
       /* 속은 눈길이 입을 지나 닿아야 보인다. 못 봤으면 못 봤다고만 온다. 냄새는 안 보여도 난다 */ const s = see.into(v.e, o.k, v.t, v.bow, v.k),
-        L = [],
-        near = dist(see.mouth(o.k, v.t), v.e);
+        L = [];
       for (const i of things.in(o.k)) {
         /* 낯보다 넓게 보이지는 않는다 */ const size = s && Math.min(s.size, Math.max(things.form(i.k).wide, 2 * cbrt((i.n * bulk(i)) / 2)));
-        if (s && catches(s.d, size, s.b)) L.push({ like: i.kind, n: r2(i.n), ...(i.marks ? { marks: i.marks } : {}), ...worn(i, v.t, size), ...nose(smells(i, near)) });
-        else smells(i, near, smell);
+        if (s && catches(s.d, size, s.b)) L.push({ like: i.kind, n: r2(i.n), ...(i.marks ? { marks: i.marks } : {}), ...worn(i, v.t, size), ...nose(smells(i, v)) });
+        else smells(i, v, smell);
       }
       if (!s || !catches(s.d, s.size, s.b)) l.deep = 1;
       /* 속의 차례는 보이는 모습의 차례다. 번호가 새지 않게 */ if (L.length) l.in = L.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
@@ -88,7 +81,7 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
     look,
     // 이런 것 n 만큼이 눈에 띄는 크기(m)
     wide: (kind, n) => (!known.kinds[kind] ? 0 : known.kinds[kind].flows ? 2 * cbrt((n * things.vol(kind, 1)) / 2) : things.formOf(kind).wide),
-    whole: (o, v, p) => ({ ...like(o), ...look(o, v, p) }),
+    whole: (o, v) => ({ ...like(o), ...look(o, v) }),
     // 가깝고 밝으면 얼굴, 아니면 키와 몸집
     face: (q, d, b) => (d < FACE * Math.min(1, 0.15 + b) ? { face: q.face } : { build: [Math.round(q.tall * 10), q.sex === 'f' ? 1 : 0] }),
   };
