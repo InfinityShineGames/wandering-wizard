@@ -1,4 +1,5 @@
 // 만들기와 자람의 시험이 쓰는 작은 마당: 평평한 16m 땅에 진짜 땅 자료의 물건과 변하는 법. 마음은 대본이거나 진짜다
+import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';
 import { make as mindOf } from '../2-mind/mind.js';
@@ -19,8 +20,6 @@ const banked = ({ known, truth }, first, bare) => {
     return [{ kind: known.first[e].kind, shape: known.first[e].shape, at: { p }, s: truth.first[e].s, coal: 1 }, ...(bare ? [] : [{ kind: truth.ash, n: 0.6, at: { p } }])];
   });
 };
-// 바뀌지 않는 하늘. 맑음 · 비(시간당 mm) · 바람(여느 바람 부는 날의 몇 곱)
-const still = (is, mm = 5, gale = 1, air) => ({ start: is, rain: { start: 0, stop: 0, fogAfter: 0, mm: [{ of: 1, from: mm, to: mm }] }, fog: { from: 0, to: 0, start: 0, clears: 24, stop: 0 }, wind: { start: 0, stop: 0, strong: [{ of: 1, times: gale }] }, spell: { days: 8, times: [1] }, air });
 // 자료에 없던 물건을 지어 넣는다. { 이름: [겉, 속] }
 const more = (L, K = {}) => ({ known: { ...L.known, kinds: { ...L.known.kinds, ...Object.fromEntries(Object.entries(K).map(([n, v]) => [n, v[0]])) } }, truth: { ...L.truth, kinds: { ...L.truth.kinds, ...Object.fromEntries(Object.entries(K).map(([n, v]) => [n, v[1]])) } } });
 // 땅 자료 하나를 빌려 물건과 사람만 새로 놓는다. o { first, plants, grow, fields, places, faces, people, water(칸 → 깊이 cm), dips(물 없는 웅덩이 cm), start, common(누구나 아는 것), sky(하늘. 없으면 맑음), mm, gale, air(기온 { day, night, rain }), bare(숯이 드러나 있다), kinds(지어 넣을 물건 { 이름: [겉, 속] }) }
@@ -40,7 +39,7 @@ export const yard = (name, o = {}) => {
   }
   return {
     known: { ...known, first: first.map(({ coal, ...q }) => q), joins: [], plants: o.plants ?? [], places: o.places ?? [], faces: o.faces ?? (o.people ?? []).map(() => ({ home: 0 })), ground: { ...known.ground, waters: [], N, C, y, water, wet, soil: flat('풀'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) } } },
-    truth: { ...truth, sky: still(o.sky ?? '맑음', o.mm, o.gale, o.air ?? truth.sky.air), /* 물길과 두레박은 그 땅의 것이라 두고, 흙의 성질은 그대로 쓴다 */ ground: { ...Object.fromEntries(['mat', 'soils', 'damp', 'digs', 'grip', 'hand'].map((n) => [n, truth.ground[n]])), draws: [] }, common: { ...truth.common, ...o.common }, start: o.start ?? 32400, first: first.map((q) => (q.s ? { s: q.s } : {})), embers: first.flatMap((q, i) => (q.coal ? [{ of: i }] : [])), joins: [], people: o.people ?? [], plants: (o.plants ?? []).map((q) => q.t ?? {}), grow: o.grow ?? [], fields: o.fields ?? [], beasts: [], rots: { ...truth.rots } },
+    truth: { ...truth, sky: steady({ ...(o.sky === '비' ? { rain: o.mm ?? 5 } : o.sky === '바람' ? { wind: 9 * (o.gale ?? 1) } : {}), air: o.air ?? truth.sky.air }), /* 물길과 두레박은 그 땅의 것이라 두고, 흙의 성질은 그대로 쓴다 */ ground: { ...Object.fromEntries(['mat', 'soils', 'damp', 'digs', 'grip', 'hand'].map((n) => [n, truth.ground[n]])), draws: [] }, common: { ...truth.common, ...o.common }, start: o.start ?? 32400, first: first.map((q) => (q.s ? { s: q.s } : {})), embers: first.flatMap((q, i) => (q.coal ? [{ of: i }] : [])), joins: [], people: o.people ?? [], plants: (o.plants ?? []).map((q) => q.t ?? {}), grow: o.grow ?? [], fields: o.fields ?? [], beasts: [], rots: { ...truth.rots } },
   };
 };
 export const one = (key, p, x = {}) => ({ key, face: x.face ?? key - 1, sex: 'm', age: 30, tall: 1.7, kg: 63, strong: 12, nature: { 부지런: 0.7, 겁: 0.4, 성미: 0.4 }, skill: {}, since: 30, roams: [], ...x, body: { hunger: 20, thirst: 5, tired: 10, sleepy: 5, gut: 0, dirt: 10, ...x.body }, at: { p, dir: x.dir ?? [0, 1], ...(x.at ?? {}) } });

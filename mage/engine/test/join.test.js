@@ -1,4 +1,6 @@
 // 묶고 붙이고 풀고, 받치고 무너지고 깔리는 장면. 까닭을 뒤집은 짝을 함께 둔다
+import { calm } from '../0-kernel/air.js';
+import { steady } from './skies.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, go, grip, rest, drop, pose, wind, stick, peel, force } from './kit.js';
@@ -142,7 +144,7 @@ test('13-12 · 버그 13: 누운 몸 위의 들보는 아무도 들지 않으면
 test('세워 둔 발은 센 바람에 넘어가고, 여린 바람에는 선다. 벽 뒤에 있으면 센 바람에도 선다', () => {
   const blow = (v, lee) => {
     const w = world([man(1, [5, 0, 5])], [{ kind: '발', at: { p: [0, 0.6, 0] } }, ...(lee ? [{ kind: '돌담', at: { p: [0, 0, -1.5] } }] : [])], {}, { more: { ...more, kinds: { ...more.kinds, 발: { mat: '나무', parts: [{ block: [0, 0.4, 0], h: [0.9, 1, 0.05] }], fill: 0.1 }, 돌담: { mat: '돌', parts: [{ block: [0, 1.2, 0], h: [2, 1.2, 0.5] }] } } } });
-    w.own.sky.do.turn({ wind: v, dir: [0, 1] });
+    w.own.sky.do.turn(calm(steady({ wind: v, to: [0, 1] })));
     w.run(200);
     /* 땅 끝까지 굴러갔으면 없다 */ return one(w, '발') ? w.T.at(one(w, '발').k, 0).q : [1, 0, 0, 0];
   };
