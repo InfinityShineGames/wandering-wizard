@@ -30,12 +30,18 @@ export const make = (read, submit, truth, known) => {
       d = cl(kg / (things.own(o.k) + things.lost(o.k)), -s, 1 - s);
     if (Math.abs(d) > 1e-6) submit([['things.turn', o.k, { sere: d }, truth.why.air]], o.k);
   };
+  // 잠긴 조각의 겉 가운데 물에 닿은 넓이(㎡). 밑을 보는 낯은 얇은 물에도 다 닿고, 옆은 잠긴 만큼, 위는 다 잠겨야 닿는다
+  const touch = (x) => {
+    const S = [[x.u, x.h[1] * x.h[2]], [x.v, x.h[0] * x.h[2]], [x.w, x.h[0] * x.h[1]]],
+      up = (a) => a[1] * a[1];
+    return ((x.A / x.part) * sum(S.map(([a, s]) => s * (up(a) * (x.part < 1 ? 1 : 2) + (1 - up(a)) * 2 * x.part)))) / (2 * sum(S.map((q) => q[1])));
+  };
   // 닿은 물 [{ sea 담긴 물 · c 고인 물의 칸, part 겉 가운데 거기 닿은 몫 }]. 넓은 조각은 걸친 칸마다의 물을, 한 그릇에 든 물 여럿은 든 만큼씩 만난다. 아무 데도 안 닿았으면 제 겉의 물(own)이 속으로 든다
   const meets = (o) => {
     const f = things.form(o.k),
       skin = Math.max(1e-9, f.skin * (f.flows ? 1 : o.n)),
       L = from.sunk(o.k).flatMap((x) => {
-        const part = Math.min(1, x.A / skin);
+        const part = Math.min(1, touch(x) / skin);
         if (x.of) return ((W) => ((kg) => W.map((q) => ({ sea: q.k, part: (part * q.n) / kg })))(sum(W.map((q) => q.n))))(x.of.map(things.of));
         const e = [0, 2].map((i) => Math.abs(x.u[i]) * x.h[0] + Math.abs(x.v[i]) * x.h[1] + Math.abs(x.w[i]) * x.h[2]),
           M = new Map();
