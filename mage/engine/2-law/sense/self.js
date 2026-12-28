@@ -1,6 +1,6 @@
 // 제 몸이 느끼는 것
 import { r2, r3 } from './marks.js';
-import { bellyOf } from '../../0-kernel/body.js';
+import { bellyOf, points } from '../../0-kernel/body.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
 export const needs = { read: ['things.pose', 'things.gut', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
@@ -8,8 +8,8 @@ export const make = ({ things, bodies }, truth, known, X) => ({
     /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
     /* 몸속에 든 것이 아직 삭지 않았어도 배는 차 있다 */ for (const o of things.gut(k)) {
       const K = truth.kinds[o.kind]?.eat ?? {};
-      g.hunger -= ((K.kcal ?? 0) / truth.unit.kcal) * o.n;
-      g.thirst -= (K.L ?? 0) * truth.unit.sip * o.n;
+      g.hunger -= (K.kcal ?? 0) * points(things.dry(k)).kcal * o.n;
+      g.thirst -= (K.L ?? 0) * points(things.dry(k)).L * o.n;
     }
     for (const n in g) g[n] = Math.max(0, Math.round(g[n] * 10) / 10);
     return {

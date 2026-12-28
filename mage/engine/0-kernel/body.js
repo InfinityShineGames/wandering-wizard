@@ -16,6 +16,13 @@ export const MOUTH = { stand: 0.9, sit: 0.42, kneel: 0.58, crawl: 0.22, lie: 0.1
 export const FLAIL = 85;
 // 배에 들어가는 양(kg). 씹어 삼킨 것은 1kg이 1L쯤이다. 60kg 어른이 2L, 몸무게를 따른다. 잠정
 export const bellyOf = (kg) => kg / 30;
+// 몸이 지닌 기운과 물과, 견딜 수 있는 찌꺼기. 0 ~ 100 은 저마다 제 몸이 지닌 것의 몫이고, 지닌 것은 몸무게를 따른다
+// 기운: 간과 살에 쌓인 당(글리코겐). 여느 어른(70kg)의 온몸에 600g이고 몸무게와 먹은 것을 따라 다르다(Murray · Rosenbloom 2018). 잘 먹은 몸 1kg에 10g, 1g에 4kcal로 둔다. 물: 몸무게의 5%를 잃으면 끝이다. 삼킨 것: 몸무게의 24%를 삼키면 볼일이 끝까지 찬다(거의 다 숨과 땀으로 나가므로). 잠정
+const FUEL = 40,
+  WATER = 0.05,
+  WASTE = 0.24;
+// 이 몸에서 1kcal · 물 1L · 삼킨 것 1kg이 몇 점인가
+export const points = (kg) => ({ kcal: 100 / (FUEL * kg), L: 100 / (WATER * kg), waste: 100 / (WASTE * kg) });
 // 배가 이만큼 차면 더 먹고 마시지 않는다. 잠정
 export const STUFFED = 0.9;
 // 걷는 몸의 반 굵기(m): 어깨와 흔드는 팔까지. 63kg · 1.7m가 0.2이고, 같은 키에 두 배 무거우면 1.4배다. 잠정

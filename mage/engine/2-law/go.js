@@ -1,7 +1,7 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
 import { cellOf, midOf, floorsOf, stepOn, line } from '../0-kernel/path.js';
 import { strides, costs } from '../0-kernel/toil.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need'] };
+export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
@@ -114,7 +114,7 @@ export const make = (read, submit, truth) => {
     if (d < 1e-6) return [];
     const p = things.at(who, t).p,
       deep = Math.max(0, Math.min(b.tall, (ground.level(p[0], p[2]) ?? p[1]) - p[1]));
-    return [['bodies.need', who, costs(strides({ kg, load: things.load(who) - kg, v: a.v, d, up, deep }), b, truth.unit.kcal)]];
+    return [['bodies.need', who, costs(strides({ kg, load: things.load(who) - kg, v: a.v, d, up, deep }), b, things.dry(who))]];
   };
   // 그 초에 있는 데에 선다. 디딘 면이 무엇의 위면 거기서 잰 점이 된다
   const stand = (who, t) => {

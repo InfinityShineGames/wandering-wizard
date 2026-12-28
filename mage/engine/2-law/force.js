@@ -9,7 +9,7 @@ import { chance } from '../0-kernel/rand.js';
 import { spin } from '../0-kernel/shape.js';
 import * as wrest from './tug.js';
 export const needs = {
-  read: ['from.can', 'things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed'],
+  read: ['from.can', 'things.of', 'things.dry', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed'],
   submit: ['things.turn', 'things.move', 'things.let', 'things.gain', 'things.shape', 'ground.dig', 'blows.put', 'bodies.need', 'bodies.feel', 'bodies.learn', 'bodies.swing', 'news.put'],
 };
 // 이보다 덜 먹히면 튕긴다. 잠정
@@ -119,7 +119,7 @@ export const make = (read, submit, truth, known) => {
     return { v: (labor(c, act) * v) / truth.ground.digs / (1.4 - 0.5 * skillOf(who, 'dig')), k: v, S, c, act };
   };
   // 팔이 낸 일만큼 지치고 배고프다. 튕기든 먹히든 같다
-  const tire = (who, act, sec) => ['bodies.need', who, toils(effort(act) * sec, bodies.of(who), truth.unit.kcal)];
+  const tire = (who, act, sec) => ['bodies.need', who, toils(effort(act) * sec, bodies.of(who), things.dry(who))];
   const firm = (who, v) => {
     /* 손에 느낀 버팀. 앞에 느낀 것과 두 배 넘게 다를 때만 */ const n = Math.round(Math.min(1, v) * 100) / 100,
       was = bodies.of(who).felt.find((f) => f.what === 'gives')?.n;

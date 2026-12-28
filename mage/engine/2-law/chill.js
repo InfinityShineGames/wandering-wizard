@@ -1,6 +1,7 @@
 // 몸이 식고 데워진다. 추위는 몸이 낸 열과 나간 열의 차이가 쌓인 것이고, 더위는 땀으로 나간 물이다. 자는 몸도 같다
 // 겉의 조각마다 바깥으로 나가는 길을 센다: 살과 입은 것과 덮은 것과 깐 것의 두께, 그 밖의 바람과 하늘과 땅. 무엇을 두르고 무엇에 파묻혔는지는 묻지 않는다. 곁에 누운 산 몸 쪽으로는 나가지 않는다
 import { chance } from '../0-kernel/rand.js';
+import { points } from '../0-kernel/body.js';
 import { breezy, DEBT, heavens, loses, sum } from '../0-kernel/heat.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.worn', 'things.pose', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'sky.air', 'sky.sun', 'sky.rain', 'sky.fog', 'ground.y', 'ground.level', 'from.covers', 'from.breeze', 'from.clear', 'from.burn', 'from.cloak'],
@@ -102,8 +103,8 @@ export const make = (read, submit, truth) => {
       d = cl((-net * T) / DEBT, -b.g.cold, 100 - b.g.cold),
       /* 추위가 다 가시고도 남는 열은 땀으로 나간다 */ sweat = b.g.cold + d > 0.01 ? 0 : Math.max(0, M - out(FLUSH)),
       need = { cold: d };
-    if (b.g.cold > 1) need.hunger = (SHIVER * b.g.cold * A * T) / KCAL / truth.unit.kcal;
-    if (sweat > USUAL) need.thirst = (((Math.min(SWEAT, sweat) - USUAL) * A * T) / STEAM) * truth.unit.sip;
+    if (b.g.cold > 1) need.hunger = ((SHIVER * b.g.cold * A * T) / KCAL) * points(things.dry(b.k)).kcal;
+    if (sweat > USUAL) need.thirst = (((Math.min(SWEAT, sweat) - USUAL) * A * T) / STEAM) * points(things.dry(b.k)).L;
     if (sweat > SWEAT) need.tired = ((sweat - SWEAT) * T) / DEBT;
     O.push(['bodies.need', b.k, need]);
     if (b.asleep && b.g.cold < ROUSE && b.g.cold + d >= ROUSE) O.push(['bodies.wake', b.k, t]);

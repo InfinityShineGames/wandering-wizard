@@ -306,7 +306,7 @@ export const make = (read, submit, truth, known) => {
         const q = y.worn ?? y.back;
         if (!got.length) return false;
         /* 어깨까지 올린 만큼 힘이 든다 */ const J = things.load(x.k) * 9.8 * Math.max(0, y.p[1] - things.at(x.k, t).p[1]);
-        submit([['bodies.need', who, toils(J, bodies.of(who), truth.unit.kcal)], send(who, x, y.worn ? Math.min(1, x.n) : x.n, y.worn ? { worn: q } : { back: q }), ...(q === who ? [] : feels(q, x)), ...(bodies.of(x.k) ? feels(x.k, x, { up: 1 }) : [])], who);
+        submit([['bodies.need', who, toils(J, bodies.of(who), things.dry(who))], send(who, x, y.worn ? Math.min(1, x.n) : x.n, y.worn ? { worn: q } : { back: q }), ...(q === who ? [] : feels(q, x)), ...(bodies.of(x.k) ? feels(x.k, x, { up: 1 }) : [])], who);
         return;
       }
       if (y.into) {
