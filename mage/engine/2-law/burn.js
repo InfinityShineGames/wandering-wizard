@@ -28,7 +28,7 @@ export const make = (read, submit, truth, known) => {
     if (truth.ash && kg > 1e-3) ops.push(['things.gain', { kind: truth.ash, n: kg, ...((of) => (of ? { of } : {}))(things.leaves(o.k)) }, things.still(o.k) ? o.at : { p }, truth.why.burn]);
     submit(ops, o.k);
   };
-  // 숯만 남으면 무너져 낮은 무더기가 된다. 이어져 선 것과 손에 든 것은 그 모양 그대로다. 300 은 숯의 무게(kg/㎥)
+  // 숯만 남으면 무너져 낮은 무더기가 된다. 이어져 선 것과 손에 든 것은 그 모양 그대로다. 200 은 쌓인 숯의 무게(kg/㎥)
   // 막힌 데의 공기에는 양이 있다. 거기 든 불이 모두 함께 쓰고(1㎥ 에 3.6MJ: 공기 1kg 이 3MJ), 틈으로 새것이 든다. 쓴 몫을 돌려준다
   const stales = (f, L, T) => {
     const a = from.room.air(f);
@@ -41,7 +41,7 @@ export const make = (read, submit, truth, known) => {
     const m = mat(o),
       M = things.mix(o),
       f = things.form(o.k),
-      h = heap((f.kg * (M.char + M.ash)) / 300);
+      h = heap((f.kg * (M.char + M.ash)) / 200);
     return [['things.shape', o.k, [{ ...h, /* 한 단이 여러 개로 갈리는 것은 모양이 단의 것이다 */ fill: (f.kg * (known.kinds[o.kind].per ?? 1)) / (8 * h.h[0] * h.h[1] * h.h[2] * m.dens) }]]];
   };
   // 모두 이 분의 처음을 보고 센 뒤에 함께 낸다: 먼저 센 것이 식은 것을 다음 것이 보면 번호가 샌다
