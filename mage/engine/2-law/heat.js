@@ -39,13 +39,15 @@ export const make = (read, submit, truth, known) => {
       .sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.n - b.n || (a.s.heat ?? 0) - (b.s.heat ?? 0) || (a.s.wet ?? 0) - (b.s.wet ?? 0)))
       .flatMap(all),
   ];
-  // 물 kg 이 이것에서 마른다. 겉의 물이 먼저고, 품은 물이 그다음이다. 남은 kg 을 돌려준다. part 데워진 몫, 그 몫이 마른 만큼(bare)도 함께 센다
-  const dries = (ops, x, kg, part = 1) => {
+  const used = new Map() /* 이 분에 벌써 마른 품은 물 */;
+  // 물 kg 이 이것에서 마른다. 겉의 물이 먼저고, 품은 물이 그다음이다. 남은 kg 을 돌려준다. part 데워진 몫, 그 몫이 마른 만큼(bare)도 함께 센다. deep 이면 속의 물만
+  const dries = (ops, x, kg, part = 1, deep) => {
     const full = things.sips(x.k),
-      a = Math.min(kg, (x.s.wet ?? 0) * full),
+      a = deep ? 0 : Math.min(kg, (x.s.wet ?? 0) * full),
       sap = things.own(x.k),
-      b = Math.min(kg - a, sap);
+      b = Math.min(kg - a, Math.max(0, sap - (used.get(x.k) ?? 0)));
     if (!(a + b > 1e-9)) return kg;
+    /* 겉에서 마른 만큼은 속에서 또 마르지 않는다 */ used.set(x.k, (used.get(x.k) ?? 0) + b);
     const near = ((x.s.wet ?? 0) * full + sap) * part,
       bare = part < 1 ? Math.min(1 - (x.s.bare ?? 0), (a + b) / Math.max(1e-9, near)) : 0;
     ops.push(['things.turn', x.k, { ...(a > 1e-9 ? { wet: -a / full } : {}), ...(b > 1e-9 ? { sere: ((1 - (x.s.sere ?? 0)) * b) / sap } : {}), ...(bare > 1e-6 ? { bare } : {}) }, truth.why.air]);
@@ -95,6 +97,7 @@ export const make = (read, submit, truth, known) => {
         else if (fire.of(o.k)) for (const x of things.in(o.k)) add(x);
       };
     /* 갓 숨진 몸에는 산 동안의 열이 남아 있다 */ for (const b of bodies.all()) if (!b.alive && t - b.diedAt <= T && things.of(b.k).s.heat === undefined) O.push(['things.turn', b.k, { heat: CORE - 0.03 * b.g.cold, core: CORE - 0.03 * b.g.cold }]);
+    used.clear();
     swallowed(O, need, air);
     if (!hot.length && !F.length && !live.length) return O.length || need.size ? submit([...O, ...chills(need)], 0) : undefined;
     for (const f of F) for (const o of things.near(f.p, Math.min(FAR, Math.max(0.3, Math.sqrt((0.3 * f.W + (f.P ?? 0)) / (12.57 * REACH)))), t)) add(o);
@@ -182,8 +185,14 @@ export const make = (read, submit, truth, known) => {
     /* 속은 겉이 적혀 있는 동안 적는다 */ const face = new Map(O.flatMap((q) => (q[0] === 'things.turn' && q[2].heat !== undefined ? [[q[1], q[2].heat]] : [])));
     for (const [x, i, r] of C) {
       const was = x.s.core ?? 0,
-        T = (x.s.heat ?? 0) + (face.get(x.k) ?? 0),
-        d = (Math.abs(T) < 1e-9 ? 0 : r === undefined ? R[i].T : ((x.s.core ?? x.s.heat ?? air) + r * T) / (1 + r)) - was;
+        T = (x.s.heat ?? 0) + (face.get(x.k) ?? 0);
+      let now = Math.abs(T) < 1e-9 ? 0 : r === undefined ? R[i].T : ((x.s.core ?? x.s.heat ?? air) + r * T) / (1 + r);
+      /* 품은 물이 있는 속도 김이 되는 온도를 못 넘는다. 넘친 열은 그 물을 김으로 만든다 */ if (r === undefined && now > 100 && things.own(x.k) > 1e-6) {
+        const c = N[i].C,
+          J = c * (now - 100);
+        now = 100 + (dries(O, x, J / STEAM, 1, 1) * STEAM) / c;
+      }
+      const d = now - was;
       if (Math.abs(d) > LEAST) O.push(['things.turn', x.k, { core: d }]);
     }
     O.push(...chills(need));
