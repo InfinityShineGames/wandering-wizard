@@ -11,7 +11,7 @@ const /* 늦게 푸는 것 */ LATER = ['facts', 'names', 'known', 'lands', 'matt
 export const bake = (files, was) => {
   const { days, run } = open(files),
     said = was === undefined ? null : run(`versus(DAYS[0], DAYS[${was}])`),
-    old = days.length - 1,
+    /* 맨 뒤의 같은 마당 같은 때의 하루와 아침을 견준다 */ old = days.findLastIndex((d) => d.yard === days[0].yard && d.t0 === days[0].t0),
     dawn = run(`deaths([DAYS[0]].concat(DAYS.slice(1)).map((d, i) => (i ? { ...d, body: d.body.filter((b) => b[4] !== 2) } : d))) + ${old ? `dawns(DAYS, 0, ${old})` : "''"}`),
     news = said ? `<h2>앞 판과 견주면</h2><p>${said.join(' ')}</p>` : '',
     put = (id, o) => `<script type="application/json" id="${id}">${JSON.stringify(o).replaceAll('<', '\\u003c')}</script>`,
