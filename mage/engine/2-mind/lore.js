@@ -161,6 +161,9 @@ export const make = (C, lived) => {
       if (e.length) (BY.get(r.b) ?? BY.set(r.b, []).get(r.b)).push({ ...(r.gap !== undefined ? { gap: r.gap } : r.under ? { under: 1 } : { over: 1 }), e: Object.fromEntries(e.map((x) => [x.what, x.rate])) });
     }
   }
+  // 줄마다 몇 판을 겪은 것인가. 열쇠는 마음이 앎을 적는 그대로다
+  const RUNS = new Map();
+  for (const r of lived.body) if (!r.no) RUNS.set(r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.heal ? `h ${r.heal}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
   const SPAN = {};
   for (const r of lived.body) {
     if (r.no || !r.l.length) continue;
@@ -239,6 +242,13 @@ export const make = (C, lived) => {
     bare: (pose, sky) => BARE.get(pose + ' ' + named(sky)) ?? (pose === 'go' ? (BARE.get('stand ' + named(sky)) ?? {}) : {}),
     // 느낌 g 가 끝까지 가 있을 때 한 시간에 더 앓고 다치는 만큼
     brink: (g) => BRINK.get(g) ?? null,
+    // 그 앎은 몇 판을 겪은 것인가. 겪은 적이 없으면 0. 닮은 것에 비춰 아는 것은 그 닮은 것의 판수다. 열쇠 「e 3」 「l e 3」 「n 3 0.4」 「p lie 2」 …
+    times: (key) => {
+      const [k, a, b] = (key.startsWith('l ') ? key.slice(2) : key).split(' ');
+      if (k === 'p') return RUNS.get(`p ${a} ${named(b)}`) ?? 0;
+      const i = 'enuo'.includes(k) ? of(+a).base : a;
+      return Math.max(0, ...[RUNS.get(b === undefined ? `${k} ${i}` : `${k} ${i} ${b}`), ...(k === 'n' ? (NEAR.get(i) ?? []).map((o) => RUNS.get(`n ${i} ${o.gap}`)) : [])].filter((x) => x !== undefined));
+    },
     // 겪어 잴 때 한 번에 한 만큼: 삼킨 것은 하나(1kg), 있은 것은 시간
     span: (k) => SPAN[k] ?? 1,
     // 누우면 잠들어 깰 때까지의 분. 잠이 안 오는 때면 0

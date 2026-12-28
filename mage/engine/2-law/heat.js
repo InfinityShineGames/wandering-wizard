@@ -293,7 +293,7 @@ export const make = (read, submit, truth, known) => {
       left = kg * STEAM;
     }
     now += left / C;
-    /* 겉이 마른 뒤에는 속의 물이 껍질을 지나온 열만큼만 김이 된다 */ const raw = now > 100 && !film.length ? L.filter((x) => things.own(x.k) > 1e-6) : [];
+    /* 겉이 마른 뒤에는 속의 물이 껍질을 지나온 열만큼만 김이 된다 */ /* 방금 다 끓어 없어진 것에는 속이 없다 */ const raw = now > 100 && !film.length ? L.filter((x) => things.own(x.k) > 1e-6 && !ops.some((q) => q[1] === x.k && q[2] >= x.n - 1e-9)) : [];
     if (raw.length) {
       const self = raw[0] === o,
         part = (x) => (x === o ? R.part : 1),

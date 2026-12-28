@@ -217,7 +217,7 @@ export const make = (land, only) => {
   };
   return { K, B, IN, POSES, heavens, size, groups, trial, tell, hand, soaks };
 };
-// 여러 날을 산 것을 겪은 하늘 몇으로 줄인다. 가장 다른 것끼리 골라 놓고 저마다 가까운 데에 모은다. { skies [{ sky, n }], hours 시각마다의 몫, body 맨몸의 줄 }
+// 여러 날을 산 것을 겪은 하늘 몇으로 줄인다. 가장 다른 것끼리 골라 놓고 저마다 가까운 데에 모은다. { skies [{ sky, runs 몇 시간 }], hours 시각마다의 몫, body 맨몸의 줄 }
 const FEW = 8,
   mean = (L) => Object.fromEntries([...new Set(L.flatMap(Object.keys))].map((n) => [n, Math.round((1000 * L.reduce((s, o) => s + (o[n] ?? 0), 0)) / L.length) / 1000]));
 export const gather = (L, nights, poses) => {
@@ -242,10 +242,10 @@ export const gather = (L, nights, poses) => {
     body = S.flatMap((sky, i) =>
       poses.map((pose, j) => {
         const N = pose === 'lie' ? nights.filter((o) => at(o.sky, S) === i && o.sleep) : [];
-        return { pose, sky: i, n: G[i].length, l: Object.entries(mean(G[i].map((o) => o.l[j]))).filter(([, v]) => Math.abs(v) > 1e-9).map(([what, rate]) => ({ what, rate, for: HOUR })), ...(N.length ? { sleep: [0, 1].map((q) => Math.round(N.reduce((s, o) => s + o.sleep[q], 0) / N.length)) } : {}) };
+        return { pose, sky: i, runs: G[i].length, l: Object.entries(mean(G[i].map((o) => o.l[j]))).filter(([, v]) => Math.abs(v) > 1e-9).map(([what, rate]) => ({ what, rate, for: HOUR })), ...(N.length ? { sleep: [0, 1].map((q) => Math.round(N.reduce((s, o) => s + o.sleep[q], 0) / N.length)) } : {}) };
       }),
     );
-  return { skies: S.map((sky, i) => ({ sky, n: G[i].length })), hours, body };
+  return { skies: S.map((sky, i) => ({ sky, runs: G[i].length })), hours, body };
 };
 // 겪을 모습들. 무엇이 어떻게 되는지는 적지 않는다: 비를 맞혀 보고, 불과 숯 곁에 두어 보고, 며칠 놓아 보아, 겉모습이 정말 달라졌으면 그때의 속 그대로를 처음 모습으로 삼아 다시 겪는다
 export const states = (R) => {
@@ -417,6 +417,16 @@ export const work = (Q, S) => {
     return { things: [], body, hands: [] };
   };
   return { look, piece, bare };
+};
+// 대어 보아 남는 것만 추린다. 그냥 두어도 그때 그렇게 되던 것은 댄 것이 한 일이 아니다. 딴 모습이 되지도, 묻혀 남지도 않은 것은 견줄 것이 없다
+export const lean = (things, usual) => {
+  const alone = new Map(things.filter((r) => r.b === undefined && r.sky === usual).map((r) => [r.a, r.then ?? []]));
+  return things.flatMap((r) => {
+    if (r.b === undefined) return [r];
+    const { then = [], ...o } = r,
+      L = then.filter(([t, j]) => !(alone.get(r.a) ?? []).some(([u, k]) => k === j && Math.abs(u - t) <= 120));
+    return L.length || r.back ? [{ ...o, ...(L.length ? { then: L } : {}) }] : [];
+  });
 };
 // 한 땅을 겪어 넣는다. 모습 하나를 마칠 때마다 run/raise 에 적어 두므로 끊겨도 이어진다. 법칙이 바뀌면 적어 둔 것을 안 쓴다
 //   again 은 engine/test/lived.json 이 겪던 것들만, all 은 그 땅의 모두(engine/0-land/<땅>/lived.json)
