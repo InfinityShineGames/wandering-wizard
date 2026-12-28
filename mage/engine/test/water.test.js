@@ -299,6 +299,9 @@ test('쏟은 물은 높은 낯부터 저마다 받을 만큼 받고 남은 것�
   const L = [1, 2, 3].map(two);
   ok.ok(Math.abs(L[0][0] - L[0][1]) < 1e-9 && L[0][0] > 0, JSON.stringify(L));
   for (const l of L) ok.deepEqual(l, L[0]);
+  /* 그릇에 다 못 담을 만큼 부으면 담길 만큼 담기고 나머지는 땅으로 간다. 짝: 다 담길 만큼이면 다 담긴다 */ const fill = (n) => ((w) => w.T.in(w.find('양동이').k).reduce((s, o) => s + o.n, 0))(pour([{ kind: '양동이', at: { p: [0, 0, 0] } }], [], [[[0, 0.6, 0], n]])),
+    L9 = ((w) => w.T.cave(w.find('양동이').k).L)(scene([{ kind: '양동이', at: { p: [0, 0, 0] } }], {}));
+  ok.ok(Math.abs(fill(60) - L9) < 0.01 && fill(1) > 0.5 && fill(1) < 1.001, String([L9, fill(60), fill(1)]));
 });
 test('물이 빠진 것은 비에도, 담긴 물에도, 겉에 묻은 물에서도 도로 품는다. 껍질이 성하면 그만큼 더디다', () => {
   const back = ({ s, sky, pot, kind = '나물', hours = 0.4 }) => {
