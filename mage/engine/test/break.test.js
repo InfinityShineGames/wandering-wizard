@@ -173,3 +173,17 @@ test('판은 제 면에 곧게 맞은 몫만 휜다. 세워 떨어진 널은 멀
   };
   for (const h of [1, 5]) ok.ok(!run([0, 0, 0, 1], 0, h) && run([Math.SQRT1_2, 0, 0, Math.SQRT1_2], -0.5, h), h + 'm');
 });
+test('모서리로 떨어진 솥은 높을수록 세게 받고, 한번 깨지기 시작한 높이 위에서는 늘 깨진다', () => {
+  const edge = [0, 0, Math.sin(Math.PI / 8), Math.cos(Math.PI / 8)],
+    run = (h, q) => {
+      const w = world([man(1, [-3, 0, 0])], [{ kind: '솥', at: { p: [2, 0, 0] } }], { 1: [[rest(99)]] }, { more: bring(['솥']) }),
+        o = all(w, '솥')[0],
+        t = w.own.time.read.now();
+      w.bench.sub.submit([['things.move', o.k, 1, o.at, { way: [[0, h, 0]], from: t, v: 0, end: t + 1, q, falls: 1, go: { v: [0, 0, 0], w: [0, 0, 0] } }]]);
+      w.run(4);
+      return broke(w, '솥') ? 1 : 0;
+    },
+    H = [0.2, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 1].map((h) => run(h, edge));
+  ok.ok(!H[0] && H.at(-1) && H.every((v, i) => !i || v >= H[i - 1]), H.join(''));
+  /* 짝: 반듯이 떨어지면 여러 데가 나눠 받아 더 높은 데서야 깨진다 */ ok.ok(run(0.55, edge) && !run(0.55, [0, 0, 0, 1]));
+});
