@@ -217,5 +217,5 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
   };
   // 공기에 드러난 넓이. 몸에 딸린 것은 닿은 데를 뺀 나머지다
   const bare = (k) => (things.still(k) ? view(k).open.reduce((s, x) => s + x.S, drafts(k)) : Math.max(0, skin(k) - of(k).reduce((s, x) => s + x.S, 0)));
-  return { of, skin, sees, faces, drafts, view, bare, half, far, share, gap, SHINE };
+  return { of, skin, sees, faces, drafts, view, bare, half, far, share, gap, through, SHINE };
 };

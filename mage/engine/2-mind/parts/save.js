@@ -2,10 +2,8 @@
 // 헤엄쳐 가 닿으면 업고 나온다. 못 닿으면 물가에서 사람을 부른다. 저도 빠질 수 있다는 겁을 함께 잰다
 import { press, cl, BOTHER } from '../tools.js';
 import { dives } from '../../0-kernel/arm.js';
-const /* 헤엄치는 한 분에 지치는 만큼 · 다시 외치기까지 마음이 차는 동안(초). 잠정 */ TIRE = 3,
-  CRY = 600,
-  /* 헤엄치는 빠르기(m/s) · 물가에서 떨어져 내려놓는 데(m). 잠정 */ SWIM = 0.8,
-  DRY = 0.75,
+const /* 다시 외치기까지 마음이 차는 동안(초). 잠정 */ CRY = 600,
+  /* 물가에서 떨어져 내려놓는 데(m). 잠정 */ DRY = 0.75,
   /* 물 밖에 있는 것을 내 눈으로 본 지 이만큼은 남의 말보다 앞선다(초). 잠정 */ EYES = 300;
 export const make = (C, M, W, X) => {
   const P = X.who,
@@ -34,13 +32,8 @@ export const make = (C, M, W, X) => {
     /* 몸에 부딪지 않게 팔이 닿는 데서 멈춘다 */ const k = (n - 0.6) / n;
     return { walk, edge: e, far: n, deep, sea: [e[0] + (w.p[0] - e[0]) * k, top, e[2] + (w.p[2] - e[2]) * k] };
   };
-  // 저도 빠질 겁: 헤엄쳐 갔다가 그 사람을 지고 돌아오면 얼마나 지치나
-  const fear = (m, f, r) => {
-    if (!r.far) return 0;
-    const kg = 22 * (m.folk[f]?.tall ?? 1.6) * (m.folk[f]?.tall ?? 1.6),
-      /* 홀로 가고, 물이 받쳐 주는 몸을 그 부피만큼 더 헤치며 끌고 온다 */ T = m.self.g.tired + (r.far / SWIM / 60) * TIRE * (2 + kg / (22 * m.tall * m.tall)) * (m.age < 14 || m.age > 65 ? 1.6 : 1);
-    return press(cl(T, 0, 100)) * (0.5 + m.nature.겁) + 10 * m.nature.겁;
-  };
+  // 저도 빠질 겁: 지친 몸으로 깊은 물에 들면 못 버틴다. 몇십 미터를 헤엄쳐 오가는 것은 지침을 거의 안 늘린다
+  const fear = (m, r) => (r.far ? press(m.self.g.tired) * (0.5 + m.nature.겁) + 10 * m.nature.겁 : 0);
   const go = (m, f) => {
     const w = m.wet[f],
       r = way(m, w);
@@ -104,7 +97,7 @@ export const make = (C, M, W, X) => {
           r = way(m, w);
         if (!r) continue;
         const miss = m.t - (m.rescue.miss[f] ?? -1e9),
-          v = press(P.peril(m, f)) * P.caring(m, f) * (miss / (miss + 60)) - fear(m, f, r) - X.cost(m, x.far(w.p), x.dark) - BOTHER;
+          v = press(P.peril(m, f)) * P.caring(m, f) * (miss / (miss + 60)) - fear(m, r) - X.cost(m, x.far(w.p), x.dark) - BOTHER;
         x.add('걱정', v, () => go(m, f), { w: f, wet: 1 }, w.p, { w: f });
       }
     },

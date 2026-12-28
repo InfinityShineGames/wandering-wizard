@@ -37,7 +37,7 @@ export const make = (read, submit, truth, known) => {
   // 닿은 물 [{ sea 담긴 물 · c 고인 물의 칸, part 겉 가운데 거기 닿은 몫 }]. 넓은 조각은 걸친 칸마다의 물을, 한 그릇에 든 물 여럿은 든 만큼씩 만난다. 아무 데도 안 닿았으면 제 겉의 물(own)이 속으로 든다
   const meets = (o) => {
     const f = things.form(o.k),
-      skin = Math.max(1e-9, f.skin * (f.flows ? 1 : o.n)),
+      skin = Math.max(1e-9, f.skin * o.n),
       L = from.sunk(o.k).flatMap((x) => {
         const part = Math.min(1, touch(x) / skin);
         if (x.of) return ((W) => ((kg) => W.map((q) => ({ sea: q.k, part: (part * q.n) / kg })))(sum(W.map((q) => q.n))))(x.of.map(things.of));
