@@ -133,14 +133,14 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       l = 0,
       v0 = 0,
       bed = 0;
-    for (const { a, n, S, H, d: mine } of v.L) {
+    for (const { a, n, e, S: all, H, d: mine } of v.L) {
+      /* 물낯에 걸친 겉은 드러난 만큼만 공기를 만난다 */ const wet = y === null ? 0 : Math.max(0, Math.min(1, (y - a[1] + e) / (2 * e + 1e-6))),
+        S = all * (1 - wet);
+      l += all * wet;
       const own = Math.min(mine, skin) / me.lead;
-      if (n[1] < -0.7) bed += S * touching(cloak.soil + own);
+      if (n[1] < -0.7) bed += all * touching(cloak.soil + own);
       const g = ground.y(a[0], a[2]) ?? -1e9;
-      if (y !== null && y > a[1]) {
-        l += S;
-        continue;
-      }
+      if (wet === 1) continue;
       let far = H.length ? H[0].gap : Infinity,
         d = 0,
         R = 0,
