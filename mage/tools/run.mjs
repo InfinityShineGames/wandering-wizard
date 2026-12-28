@@ -3,7 +3,7 @@
 //     --sec 165   이만큼(초) 안에 스스로 선다(8). 같은 줄을 다시 부르면 남은 시험부터 잇는다
 //     --again     앞의 결과가 있어도 다시    --root <폴더의 mage>  그 폴더의 엔진으로
 //   node tools/run.mjs -- <명령 …>            시험이 아닌 것(장면, 하루 뽑기)도 같은 줄에 선다
-//     바로 띄운 시험과 장면도(node engine/test/x.test.js) 이 기계에서는 스스로 이 줄에 선다(engine/test/line.js). 띄우는 것에는 MAGE_SEAT 를 줘서 두 번 서지 않게 한다
+//     바로 띄운 시험과 장면도(node engine/test/x.test.js) 이 기계에서는 스스로 이 줄에 선다(engine/test/line.js)
 //   node tools/run.mjs who                    지금 도는 것과 줄 선 것
 // PC 에서: git pull 한 뒤 같은 줄을 거듭 부른다. 명령 하나가 179초까지이고, 명령이 끝나면 뒤에 둔 것도 죽는다
 //   node tools/run.mjs --sec 165 --carry <시험 …>      8로 끝나면 같은 줄을 한 번 더. 끝난 시험마다 「@@」로 시작하는 짧은 줄이 나온다
@@ -107,6 +107,11 @@ const sum = (r) => {
   return { ...r, ok: r.end && !T.some((t) => !t.ok && !t.todo) && T.length > 0 && !r.crash, fail: T.filter((t) => !t.ok && !t.todo), todo: T.filter((t) => t.todo), skip: T.filter((t) => t.skip), pass: T.filter((t) => t.ok && !t.todo && !t.skip) };
 };
 /* 앞서 끝까지 돈 결과. 없으면 null */ export const had = (name, root = ROOT) => ((r) => (r?.end ? sum(r) : null))(read(file(name, root)));
+/* 합치는 문이 돌리는 것은 붐비는 기계에서도 먼저 끝나게 한다. 못 올리는 기계면 그냥 둔다 */ export const lift = (pid) => {
+  try {
+    os.setPriority(pid, -12);
+  } catch {}
+};
 /* 시험 하나를 돌린다. { name, end 끝까지 갔나, ok, pass, fail, todo, skip, cpu 초, was 앞의 것인가 } */ export const one = async (name, { root = ROOT, sec = Infinity, again = false, first = false, tell = () => {}, env = {} } = {}) => {
   const born = Date.now(),
     F = file(name, root),
@@ -130,7 +135,8 @@ const sum = (r) => {
       base = R.cpu,
       skip = Object.values(R.T).filter((t) => t.deep === 0).map((t) => '--test-skip-pattern=' + exact(t.name)),
       { NODE_TEST_CONTEXT, NODE_OPTIONS, ...env0 } = process.env,
-      p = spawn(process.execPath, [...skip, ...(like ? ['--test-name-pattern=' + like] : []), '--test-reporter=' + EVENTS, path.join(root, 'engine/test', f + '.test.js')], { cwd: root, env: { ...env0, ...env, MAGE_SEAT: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+      p = spawn(process.execPath, [...skip, ...(like ? ['--test-name-pattern=' + like] : []), '--test-reporter=' + EVENTS, path.join(root, 'engine/test', f + '.test.js')], { cwd: root, /* 자리를 받고 띄운 것이라는 표. 시험이 스스로 줄을 서지 않게 한다(engine/test/line.js) */ env: { ...env0, ...env, MAGE_SEAT: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    if (first) lift(p.pid);
     let buf = '',
       err = '',
       cut = false;
