@@ -1,11 +1,13 @@
+// 발과 땅. 디딘 겉이 버티는 만큼만 걷고 밀고 끌고 당기며, 그보다 세면 발이 밀린다. 얼음판이든 젖은 널이든 묻지 않는다: 문질림(0-kernel/rub.js) × 누르는 무게다
 // 몸 하나가 밀렸거나 기운 데에 있으면 어디까지 미끄러져 가나. 내리막은 끌고 문질림은 막는다. 멎거나, 막히거나, 디딜 데가 없어질 때까지. 맞아서 밀린 것도 젖은 비탈에 선 것도 이 셈 하나다
 const G = 9.8,
   /* 한 걸음의 때(초) · 끝까지 볼 때 */ DT = 0.05,
   LONG = 60,
   /* 이만큼 앞뒤의 높이로 기울기를 잰다(m). 발 하나 */ FOOT = 0.1,
   /* 이보다 낮은 턱은 넘고, 이보다 깊으면 떨어진다(m) */ OVER = 0.2,
-  DROP = 0.5;
-export const make = ({ things, bodies, ground, floors, clear, grips, afloat, time }) => {
+  DROP = 0.5,
+  /* 1m/s 로 걷는 데 드는 문질림. 발은 보폭만큼 비스듬히 땅을 밀고 보폭은 빠르기의 제곱근을 따른다. 어른의 여느 걸음(1.3m/s)이 쓰는 문질림의 가운데가 0.19였다(PMC4487864). 제곱근은 잠정 */ GAIT = 0.17;
+export const make = ({ things, bodies, ground, floors, clear, grips, afloat, draft, time }) => {
   // 딛고 있는 것 { y, k }. k 0 은 땅. 없으면 null
   const under = (k, p) => floors(p[0], p[2], k).find((s) => !s.slight && s.y <= p[1] + OVER) ?? null;
   // 그 겉의 기울기 [x 로 1m 에 오르는 높이, z 로]. 턱의 가장자리에 걸치면 덜 기운 쪽을 딛는다. 땅은 칸마다 한 높이라 딛은 칸과 그 이웃으로 잰다: 턱의 옆면에는 아무도 안 선다
@@ -21,13 +23,42 @@ export const make = ({ things, bodies, ground, floors, clear, grips, afloat, tim
       };
     return [one(l, 0), one(0, l)];
   };
+  // p 에 디딘 발 { k 딛는 것, mu 문질림, up 기울기 [x, z] }. 떠 있거나 발이 안 닿으면 null
+  const foot = (k, p = things.at(k, time.now()).p) => {
+    const s = under(k, p);
+    return !s || s.y < p[1] - OVER || afloat(k, p) ? null : { k: s.k, mu: grips(k, s.k, p), up: lean(k, p, s) };
+  };
+  // 발이 땅을 누르는 힘(N). 물에 잠긴 만큼은 물이 받친다
+  const weighs = (k, kg, p) => 9.8 * kg * (1 - Math.min(1, Math.max(0, (ground.level(p[0], p[2]) ?? -1e9) - p[1]) / (draft(k) ?? Infinity)));
+  // 이 몸이 저쪽에 힘 F [x, y, z](N)를 주려 할 때 발이 버티는 몫 0 ~ 1. 되받는 힘과 비탈이 끄는 힘을 문질림이 함께 버틴다. 위로 밀면 발이 더 눌리고, 내리누르면 제 무게까지다
+  const bears = (k, F) => {
+    const p = things.at(k, time.now()).p,
+      f = foot(k, p);
+    /* 뜬 몸은 버틸 데가 없고, 남이 든 몸은 든 이가 버틴다 */ if (!f) return afloat(k, p) ? 0 : 1;
+    const N = weighs(k, things.load(k), p),
+      holds = (s) => ((n, x, z) => n >= 0 && Math.sqrt(x * x + z * z) <= f.mu * n + 1e-9)(N + s * F[1], s * F[0] + f.up[0] * N, s * F[2] + f.up[1] * N);
+    if (holds(1)) return 1;
+    let lo = 0,
+      hi = 1;
+    for (let i = 0; i < 30; i++) ((m) => (holds(m) ? (lo = m) : (hi = m)))((lo + hi) / 2);
+    return lo;
+  };
+  // 옆으로 버티는 가장 큰 힘(N). kg 발에 실린 무게
+  const braces = (k, kg = things.load(k)) => {
+    const p = things.at(k, time.now()).p,
+      f = foot(k, p);
+    return f ? Math.max(0, f.mu - Math.sqrt(f.up[0] * f.up[0] + f.up[1] * f.up[1])) * weighs(k, kg, p) : afloat(k, p) ? 0 : Infinity;
+  };
+  // p 를 디디고 낼 수 있는 빠르기(m/s). 발이 땅을 미는 만큼만 나아간다. 헤엄치는 데는 묻지 않는다
+  const walks = (k, p) => {
+    const f = foot(k, p),
+      free = f ? Math.max(0, f.mu - Math.sqrt(f.up[0] * f.up[0] + f.up[1] * f.up[1])) / GAIT : Infinity;
+    return free * free;
+  };
   // 서 있지 못하고 미끄러지나
   const slips = (k) => {
-    const p = things.at(k, time.now()).p,
-      s = under(k, p);
-    /* 떠 있거나 발이 안 닿으면 딛는 데가 없다 */ if (!s || s.y < p[1] - OVER || afloat(k, p)) return false;
-    const [a, b] = lean(k, p, s);
-    return Math.sqrt(a * a + b * b) > grips(k, s.k, p);
+    const f = foot(k);
+    return !!f && Math.sqrt(f.up[0] * f.up[0] + f.up[1] * f.up[1]) > f.mu;
   };
   // v 처음 빠르기 [x, z](m/s). 돌려주는 것 { p 멎은 데, base 거기서 딛는 것(0 땅, null 디딜 데가 없다) }
   const to = (k, v = [0, 0]) => {
@@ -61,5 +92,5 @@ export const make = ({ things, bodies, ground, floors, clear, grips, afloat, tim
     }
     return { p, base: s ? s.k : null };
   };
-  return { to, slips };
+  return { to, slips, bears, braces, walks, foot };
 };

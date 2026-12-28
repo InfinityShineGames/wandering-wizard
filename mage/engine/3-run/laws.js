@@ -112,6 +112,7 @@ export const REACT = [
   ['sever', sever],
   ['aside', aside],
   ['strain', strain],
+  ['slip', slip],
   ['harm', harm],
   ['carry', carry],
   // 물과 불:
