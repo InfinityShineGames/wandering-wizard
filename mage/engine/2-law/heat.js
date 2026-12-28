@@ -84,7 +84,7 @@ export const make = (read, submit, truth, known) => {
         if (bodies.of(o.k)) for (const x of things.kept(o.k)) x.at.on === undefined && add(x);
         else if (fire.of(o.k)) for (const x of things.in(o.k)) add(x);
       };
-    /* 갓 숨진 몸에는 산 동안의 열이 남아 있다 */ for (const b of bodies.all()) if (!b.alive && t - b.diedAt < T && things.of(b.k).s.heat === undefined) O.push(['things.turn', b.k, { heat: CORE - 0.03 * b.g.cold }]);
+    /* 갓 숨진 몸에는 산 동안의 열이 남아 있다 */ for (const b of bodies.all()) if (!b.alive && t - b.diedAt <= T && things.of(b.k).s.heat === undefined) O.push(['things.turn', b.k, { heat: CORE - 0.03 * b.g.cold }]);
     swallowed(O, need, air);
     if (!hot.length && !F.length) return O.length || need.size ? submit([...O, ...chills(need)], 0) : undefined;
     for (const f of F) for (const o of things.near(f.p, Math.min(FAR, Math.max(0.3, Math.sqrt((0.3 * f.W + (f.P ?? 0)) / (12.57 * REACH)))), t)) add(o);

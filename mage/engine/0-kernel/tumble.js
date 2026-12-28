@@ -562,24 +562,26 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
       pb = b ? [b.p[0] + qb[0], b.p[1] + qb[1], b.p[2] + qb[2]] : t.pb;
     return Math.max(one, pull([a.p[0] + qa[0] - pb[0], a.p[1] + qa[1] - pb[1], a.p[2] + qa[2] - pb[2]], 0.02, ease));
   };
+  // 이 몸이 그 상자 속에 얼마나 들어가 있나(m). 귀만이 아니라 그 상자에 가장 가까운 데도 본다: 상판 한가운데로 솟은 것은 귀에 안 걸린다
+  const inside = (b, o) => {
+    const c = back(b.q, [o.c[0] - b.p[0], o.c[1] - b.p[1], o.c[2] - b.p[2]]),
+      A = [back(b.q, o.u), back(b.q, o.v), back(b.q, o.w)];
+    return Math.max(0, ...[...b.S, ...b.B.flatMap((x) => nearest(x, o, c, A))].map((s) => {
+      const r = rot(b.q, s);
+      return meet(o, b.p[0] + r[0] - o.c[0], b.p[1] + r[1] - o.c[1], b.p[2] + r[2] - o.c[2], s[3])?.d ?? 0;
+    }));
+  };
   for (const [i, b] of B.entries()) {
     b.o = [...b.p];
     b.oq = [...b.q];
     b.knot = T.flatMap((t) => (t.a === i && t.b < 0 && t.to ? [t.to] : []));
-    /* 산 몸이나 부드러운 것과 처음부터 겹쳐 있으면 그것이 비켜 준다. 서로 떨어질 때까지 밀지 않는다 */ /* 끼워 맞춘 것도 처음부터 겹쳐 있다. 이음이 붙드는 것을 겉이 밀어내지 않는다 */ b.not = R.map((s) => (s.gives || b.gives || b.knot.includes(s.k)) && b.S.some((x) => s.box.some((o) => {
-      const r = rot(b.q, x);
-      return (meet(o, b.p[0] + r[0] - o.c[0], b.p[1] + r[1] - o.c[1], b.p[2] + r[2] - o.c[2], x[3])?.d ?? 0) > (b.knot.includes(s.k) ? 0.002 : DEEP / 2);
-    })));
+    /* 산 몸이나 부드러운 것과 처음부터 겹쳐 있으면 그것이 비켜 준다. 서로 떨어질 때까지 밀지 않는다 */ /* 끼워 맞춘 것도 처음부터 겹쳐 있다. 이음이 붙드는 것을 겉이 밀어내지 않는다 */ b.not = R.map((s) => (s.gives || b.gives || b.knot.includes(s.k)) && s.box.some((o) => inside(b, o) > (b.knot.includes(s.k) ? 0.002 : DEEP / 2)));
   }
   const mixed = new Set();
   B.forEach((a, i) =>
     B.forEach((b, j) => {
       if (i === j || !(a.gives || b.gives)) return;
-      if (a.S.some((x) => {
-        const r = rot(a.q, x),
-          v = back(b.q, [a.p[0] + r[0] - b.p[0], a.p[1] + r[1] - b.p[1], a.p[2] + r[2] - b.p[2]]);
-        return b.B.some((o) => (meet(o, v[0] - o.c[0], v[1] - o.c[1], v[2] - o.c[2], x[3])?.d ?? 0) > DEEP / 2);
-      })) mixed.add(Math.min(i, j) * 1000 + Math.max(i, j));
+      if (b.B.some((o) => inside(a, { ...o, c: rot(b.q, o.c).map((v, n) => v + b.p[n]), u: rot(b.q, o.u), v: rot(b.q, o.v), w: rot(b.q, o.w) }) > DEEP / 2)) mixed.add(Math.min(i, j) * 1000 + Math.max(i, j));
     }),
   );
   let quiet = 0;

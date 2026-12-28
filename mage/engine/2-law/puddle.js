@@ -30,12 +30,12 @@ export const make = (read, submit, truth, known) => {
       hot = L.filter((q) => (q.s.heat ?? 0) > 100);
     /* 뜨거운 것에 닿은 물은 그것을 100도까지 식히는 데 드는 만큼까지 김이 된다 */ hot.forEach((q, i) => {
       const [kg, d] = from.burn.quench(q.k, left / (hot.length - i));
-      if (kg < 1e-9) return;
+      if (kg < 1e-9 || left < 1e-9) return;
       left -= kg;
       ops.push(['things.turn', q.k, { heat: -d }], ['things.lose', o.k, kg, o.at, truth.why.air]);
       if (fire.of(q.k) && q.s.heat - d < ALIVE) ops.push(['fire.out', q.k]);
     });
-    /* 남은 물은 때를 씻고 스민다 */ for (const b of L) {
+    /* 남은 물은 때를 씻고 스민다 */ for (const b of left > 1e-9 ? L : []) {
       if (bodies.of(b.k)) ops.push(['bodies.need', b.k, { dirt: -WASH * left }]);
       const full = things.dry(b.k) * (mat(b).sip ?? 0),
         d = Math.min(1 - (b.s.wet ?? 0), (SOAK * left) / Math.max(1e-9, full * L.length));
@@ -43,7 +43,7 @@ export const make = (read, submit, truth, known) => {
       ops.push(['things.turn', b.k, { wet: d }], ['things.lose', o.k, full * d, o.at]);
       left -= full * d;
     }
-    ops.push(['things.lose', o.k, left, o.at], ['ground.pour', c, left]);
+    if (left > 1e-9) ops.push(['things.lose', o.k, left, o.at], ['ground.pour', c, left]);
     submit(ops, o.k);
   };
   return {

@@ -5,7 +5,7 @@ import { heap } from '../0-kernel/shape.js';
 import { STEAM } from '../0-kernel/heat.js';
 import { ASH, COAL } from '../1-world/2-from/burn.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.still', 'things.kept', 'fire.all', 'fire.of', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'joins.of', 'from.burn', 'from.rain'],
+  read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.form', 'things.still', 'things.kept', 'fire.all', 'fire.of', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.rain', 'from.float'],
   submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape', 'joins.untie', 'fire.turn', 'fire.out'],
   on: ['fire.light'],
 };
@@ -14,6 +14,8 @@ const FLAME = 800,
   EMBER = 600,
   ALIVE = 300,
   BACK = 0.17,
+  /* 몸에 딸린 것이 있는 높이(키에 대한 몫) · 이만큼 잠기면 물이 다 식힌다 */ MIDDLE = [0.4, 0.85],
+  UNDER = 0.8,
   /* 뜨거운 겉이 1㎡ 1도에 내주는 열(W) · 둘레의 돌이 데워 줘도 이만큼까지만 더 뜨겁다. 잠정 */ HOT = 35,
   MOST = 1.25;
 export const make = (read, submit, truth, known) => {
@@ -35,13 +37,17 @@ export const make = (read, submit, truth, known) => {
       h = heap((f.kg * o.n * m.char) / 300 / o.n);
     return [['things.shape', o.k, [{ ...h, fill: f.kg / (8 * h.h[0] * h.h[1] * h.h[2] * m.dens) }]]];
   };
-  // 물에 잠긴 몫. 입고 쥔 것은 그 몸이 잠긴 만큼이다
+  // 물에 잠긴 몫. 떠 있는 것은 제 무게만큼의 물을 밀어낸 만큼 잠기고, 바닥에 선 것은 물낯까지 잠긴다. 입고 지고 쥔 것은 그 몸의 가운데 토막에 있다
   const sunk = (o) => {
     const h = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? o.k,
       p = things.at(h, time.now()).p,
       f = things.form(h),
-      y = ground.level(p[0], p[2]);
-    return y === null ? 0 : Math.max(0, Math.min(1, (y - p[1] - f.lo[1]) / Math.max(0.01, f.hi[1] - f.lo[1])));
+      y = ground.level(p[0], p[2]),
+      tall = f.hi[1] - f.lo[1],
+      [lo, hi] = h === o.k ? [0, 1] : MIDDLE;
+    if (y === null || y <= p[1] + f.lo[1]) return 0;
+    if (from.float.at(h, p) !== null && p[1] + f.lo[1] > ground.y(p[0], p[2]) + 0.05) return Math.min(1, things.load(h) / (1000 * from.float.hull(h)));
+    return Math.max(0, Math.min(1, (y - p[1] - f.lo[1] - lo * tall) / Math.max(0.01, (hi - lo) * tall)));
   };
   const minute = (T) => {
     const t = time.now(),
@@ -59,7 +65,7 @@ export const make = (read, submit, truth, known) => {
         submit([['fire.turn', o.k, { W: Math.round(W), ember }], ...slump(o)], o.k);
         continue;
       }
-      if (u > 0.9) {
+      if (u > UNDER) {
         submit([['fire.out', o.k], ['things.turn', o.k, { heat: Math.min(0, 100 - T0) }]], o.k);
         continue;
       }
