@@ -22,10 +22,10 @@
 - **`ground.y`** cm 정수. -10000은 땅이 없는 데(섬 밖)다. `soil`은 칸마다 글자 하나다: 풀 · 밭 · 밟(밟힌 흙) · 길 · 마(다진 마루) · 모(모래) · 자(자갈) · 벼(무너진 흙) · 빈칸(없음)
 - **`ground.waters`** 물낯의 높이 `top`(cm)과 잠긴 칸 `[첫 칸, 이어진 수]`. `load`가 칸마다의 깊이 `water`(cm)로 편다
 - **`ground.path`** 0.2m 칸. `load`가 0층 길 찾기의 `way`(10 보통 · 7 길 · 16 밭과 비탈)와 `wall`(땅의 끝)로 편다. 벽과 깊은 물은 물건과 물에서 나오므로 여기 없다
-- **`rain`** 하늘에서 오는 물의 이름. **`pit`** 불을 담는 것에서 불을 놓는 데: 그 물건 안의 점 `p`, 트인 쪽 `dir`, 안쪽 끝까지의 깊이 `in`
-- **`truth.embers`** 처음부터 살아 있던 불씨 `of`(몇째). 재 한 무더기와 함께 `first`의 끝에 붙였다. 옛 자료는 불씨가 얼마 동안 산다고만 적었고, 여기서는 그만큼 남은 숯이다. **`truth.ash`** 타고 남는 것. **`truth.sky.air`** 하루의 기온(한낮 · 한밤 · 비 올 때 달라지는 만큼, 잠정)
+- **`rain`** 하늘에서 오는 물의 이름. **`pit`** 마음만 읽는다(법칙은 안 읽는다). 불을 담는 것에서 불을 놓는 데: 그 물건 안의 점 `p`, 트인 쪽 `dir`, 안쪽 끝까지의 깊이 `in`
+- **`truth.embers`** 처음부터 살아 있던 불씨 `of`(몇째). 재 한 무더기와 함께 `first`의 끝에 붙였다. 옛 자료는 불씨가 얼마 동안 산다고만 적었고, 여기서는 그만큼 남은 숯이다. `people`의 **`clad`** 입고 시작하는 것. **`truth.ash`** 타고 남는 것. **`truth.sky.air`** 하루의 기온(한낮 · 한밤 · 비 올 때 달라지는 만큼, 잠정)
 - 흙마다의 `ground.soils[].hard`(Pa): 길 · 마당 3e6, 밟힌 데 2e6, 모래 6e5, 밭 5e5, 자갈 2e6. 안 적힌 풀밭은 재질 흙의 1.4e6. 뿌리가 못 뚫을 만큼 다져진 땅이 300psi(2.1MPa, extension.psu.edu 의 흙 다짐 재기)라는 것에서 나머지를 벌려 놓았다. 잠정
-- 재질의 `c` 데우는 데 드는 열(J/kg·도, 공학 표의 값) · `char` 불꽃이 끝나고 숯으로 남는 몫(잠정) · `boils` 끓는 온도. 화덕의 `hearth.W` 땔감 하나가 `sec`초에 타는 세기
+- 재질의 `c` 데우는 데 드는 열(J/kg·도, 공학 표의 값) · `char` 불꽃이 끝나고 숯으로 남는 몫(잠정) · `boils` 끓는 온도. `lead` 열이 지나가는 빠르기(W/m·도, 공학 표의 값) · `sap` 생것이 품은 물의 몫. 화덕이라는 표시는 없다: 불을 둘러싼 돌과 흙의 모양에서 세기가 나온다(`1-world/2-from/burn.js` · `cloak.js`)
 - **`truth.first`** 처음 상태. `known.first`와 차례가 같다. **`truth.joins`** 얼마나 단단한가(0~1). `known.joins`와 차례가 같다
 - **열쇠 `key`** 사람과 짐승마다 아무렇게나 뽑아 적은 수다. 이름에서도 번호에서도 나오지 않는다. 고치면 그 사람의 우연이 모두 바뀐다
 
@@ -114,7 +114,7 @@
 - `COMMON` → `truth.common.skill`
 - `GIVES` → `truth.grow`. `at` → `plants` 또는 `at` `into` `near`, `x` → `kind`, `day` `wet` `max` `rain` `fog` → 같은 칸(kg), `steps` → `tended`, `thirst` → `dry`, `less` → `worn` `poor`, `per` → `each` `starved` `fed`, `eat` → `eats`, `first` 버림(가장 큰 물이 어디인지는 아는 사람이 안다)
 - `STATE` → `truth.fields`와 `truth.first`. `wear` `torn` → `old`, `tend` → `tended`, `thin` → `tired`, `comb` → `comb`, `fish` → `fish`. `slack` `fly`는 처음에 0이고 천과 바람에서 나온다
-- `HEARTH` → `truth.kinds`의 `hearth`. `burn` → `sec`(장작 하나가 타는 초), `hot` `guard` `low` → 같은 칸
+- `HEARTH` → 버림. 화덕의 세기와 밖으로 나가는 열은 둘러싼 돌의 모양과 재질에서 센다
 - `ROTS` → `truth.rots`(`at` `of` `to` `part` `keep` `wash`)
 - `HENS` → `truth.beasts`의 닭 여섯. 고양이 둘은 코드에 있던 것이다
 - `WEATHER` → `truth.sky`. `start` `stop` → `rain`, `wind` → `wind.start`, `wet` → `wet`. 코드에 있던 안개와 바람의 수도 함께 적었다
@@ -139,7 +139,7 @@
 ### `BODY`의 칸
 
 - `size` `form` → 조각. `per` → `per`, `nest` → `nest`, `pour` → `flows`
-- `mu` → `rub`, `bounce`, `roll`, `crush` 버림(깨지는지는 재질의 `hold` `stiff`와 두께에서 센다), `air` → 같은 뜻의 칸(`truth.kinds`)
+- `mu` → `rub`, `bounce`, `roll`, `crush` 버림(깨지는지는 재질의 `hold` `stiff`와 두께에서 센다), `air` 버림(바람을 받는 넓이는 모양에서 센다)
 - 조각의 `w` → 찬 몫
 
 ### `TURNS`의 칸
@@ -175,7 +175,7 @@
 
 - `MADE` → `truth.mats`. `soft` `grass` `heat` `last` `crit` `sip` `dry` `dens` `hard` `limp` `gritty` `takes` `ring` `melt` `mash` `earth` 모두 같은 이름이다. `HOLD` → `hold`, `WALL`의 `tear` `stiff` 버림(재질과 두께에서 센다)
 - `EDGE` → `kinds`의 `edge`(`th` `wd` `pan` `tip`). `BARE` → `truth.bare`. `DIG` → `truth.ground.digs`. `HOLDS` → `holds`. `SOGGY` → `looks`의 젖음. `madeOf` → `mat`
-- `fixedOf`의 무게 · 높이 · 깊이 → 모양. `ring` → `rings`, `run` → `mill`, `sail` → `sail`, `alive` → `alive`. `flat` `air` 버림: 모양에서 나온다. `널돌`과 `삽`의 날은 네 땅 어디에도 없는 물건이라 버렸다
+- `fixedOf`의 무게 · 높이 · 깊이 → 모양. `ring` → `rings`, `run` → `mill`, `sail` → `sail`, `alive` 버림: 산 것도 품은 물(`sap`)만큼 안 붙고, 뿌리가 박힌 만큼 버틴다. `flat` `air` 버림: 모양에서 나온다. `널돌`과 `삽`의 날은 네 땅 어디에도 없는 물건이라 버렸다
 - `basin.js`의 `RIM` `WALL` `DEEP` `FULL` → 저수조의 모양과 `holds`
 - `*_book.js` `brook_years.js` 장면을 세고 다른 해를 만드는 도구의 것이라 옮기지 않았다
 

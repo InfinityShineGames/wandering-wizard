@@ -2,22 +2,18 @@
 // 불은 그것이 뜨거운 동안만 산다: 덮은 돌과 흙이 뺏는 열, 비와 물이 김이 되며 앗아 가는 열이 타며 되돌아오는 열을 넘으면 식어 꺼진다. 끄는 법은 따로 없다
 // 셋보다 많은 함수를 제출하는 까닭: 다 탄 것이 재로 바뀌고 이어짐이 풀리고 불이 꺼지는 것은 한 일이라 하나만 되고 하나는 안 될 수 없다
 import { heap } from '../0-kernel/shape.js';
-import { STEAM } from '../0-kernel/heat.js';
-import { ASH, COAL } from '../1-world/2-from/burn.js';
+import { STEAM, sum } from '../0-kernel/heat.js';
+import { ALIVE, ASH, COAL, HOT, MOST, TOP } from '../1-world/2-from/burn.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'fire.of', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.rain', 'from.float'],
+  read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.rain', 'from.float', 'from.room'],
   submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape', 'joins.untie', 'fire.turn', 'fire.out'],
   on: ['fire.light'],
 };
-// 불꽃과 숯불의 온도(도) · 이보다 식으면 꺼진다. 숯이 저 혼자 타기 시작하는 온도(Qin · Huang) · 타는 것에 되돌아오는 몫: 나무 1kg 을 김으로 바꾸는 데 2.2MJ, 그 김이 타며 13MJ
-const FLAME = 800,
-  EMBER = 600,
-  ALIVE = 300,
-  BACK = 0.17,
+// 타는 것에 되돌아오는 몫: 나무 1kg 을 김으로 바꾸는 데 2.2MJ, 그 김이 타며 13MJ
+const BACK = 0.17,
   /* 몸에 딸린 것이 있는 높이(키에 대한 몫) · 이만큼 잠기면 물이 다 식힌다 */ MIDDLE = [0.4, 0.85],
   UNDER = 0.8,
-  /* 뜨거운 겉이 1㎡ 1도에 내주는 열(W) · 둘레의 돌이 데워 줘도 이만큼까지만 더 뜨겁다. 잠정 */ HOT = 35,
-  MOST = 1.25;
+  /* 공기 1㎥ 로 낼 수 있는 열(J): 산소 1kg 에 13.1MJ(Huggett) */ BREATH = 3.6e6;
 export const make = (read, submit, truth, known) => {
   const { things, fire, time, sky, ground, joins, from } = read,
     mat = (o) => truth.mats[known.kinds[o.kind].mat];
@@ -32,6 +28,13 @@ export const make = (read, submit, truth, known) => {
     submit(ops, o.k);
   };
   // 숯만 남으면 무너져 낮은 무더기가 된다. 이어져 선 것과 손에 든 것은 그 모양 그대로다. 300 은 숯의 무게(kg/㎥)
+  // 막힌 데의 공기에는 양이 있다. 거기 든 불이 모두 함께 쓰고(1㎥ 에 3.6MJ: 공기 1kg 이 3MJ), 틈으로 새것이 든다. 쓴 몫을 돌려준다
+  const stales = (f, L, T) => {
+    const a = from.room.air(f);
+    if (!a) return 0;
+    const W = sum(L.filter((x) => a.has(x.p)).map((x) => x.W));
+    return Math.min(1, ((f.stale ?? 0) + (T * W) / (a.V * BREATH)) / (1 + (T * a.Q) / a.V));
+  };
   const slump = (o) => {
     if (joins.of(o.k).length || !things.still(o.k) || things.kept(o.k).length) return [];
     const m = mat(o),
@@ -57,12 +60,13 @@ export const make = (read, submit, truth, known) => {
       air = sky.air(t),
       todo = [];
     for (const f of fire.all()) if (!things.of(f.k)) submit([['fire.out', f.k]], f.k);
-    for (const f of from.burn.fires()) {
+    const all = from.burn.fires();
+    for (const f of all) {
       const o = things.of(f.k),
         m = mat(o),
         { kg, was, char, sap, heat, coal } = from.burn.fuel(o),
         { A, C } = from.burn.rind(o.k),
-        { l, W, W0, ember } = from.burn.strength(f),
+        { s, l, W, W0, ember } = from.burn.strength(f),
         u = sunk(o),
         T0 = o.s.heat ?? ALIVE + 100;
       /* 숯만 남은 채로 붙은 것은 먼저 무너져 앉는다 */ if (ember === 2 && f.ember !== 2) {
@@ -79,8 +83,8 @@ export const make = (read, submit, truth, known) => {
         full = things.sips(o.k),
         own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T) / STEAM),
         Q = ((mm / 3600) * (x.hi[0] - x.lo[0]) * (x.hi[2] - x.lo[2]) + own / T + (heat ? (W / heat) * sap : 0)) * STEAM,
-        /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? EMBER : FLAME,
-        r = Math.max(0, Math.min(MOST, ((W / Math.max(1, W0)) * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
+        /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? TOP[1] : TOP[0],
+        r = Math.max(0, Math.min(MOST, (s * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
         k = (T * HOT * A * l) / Math.max(1, C),
         now = (T0 + k * (air + (top0 - air) * r)) / (1 + k),
         ops = own > 1e-9 ? [['things.turn', o.k, { wet: -own / full }, truth.why.air]] : [];
@@ -96,7 +100,9 @@ export const make = (read, submit, truth, known) => {
       const hot = now - (o.s.heat ?? 0),
         red = was + d >= 1 - char - 1e-9 ? 2 : ember;
       ops.push(['things.turn', o.k, { burnt: d, ...(Math.abs(hot) > 1 ? { heat: hot } : {}) }, truth.why.burn]);
-      if (Math.abs(W - f.W) > 1 || red !== (f.ember ?? 0)) ops.push(['fire.turn', o.k, { W: Math.round(W), ember: red }]);
+      const used = stales(f, all, T),
+        stale = used > 0.01 ? Math.round(used * 1e4) / 1e4 : 0;
+      if (Math.abs(W - f.W) > 1 || red !== (f.ember ?? 0) || stale !== (f.stale ?? 0)) ops.push(['fire.turn', o.k, { W: Math.round(W), ember: red, ...(stale || f.stale ? { stale } : {}) }]);
       if (red === 2 && f.ember !== 2) ops.push(...slump(o));
       todo.push([ops, o.k]);
     }
