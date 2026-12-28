@@ -1,7 +1,8 @@
 // 부딪힌 힘은 받는 쪽도 움직인다. 땅은 파이고 물은 튄다. 가르는 것은 받는 것의 단단함과 빽빽함과 들어온 빠르기뿐이다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { world, man, rest } from './kit.js';
+import { world, man, rest, tub } from './kit.js';
+import { scene } from './kit4.js';
 import { more } from './tools.js';
 import { stands, parted } from '../0-kernel/yields.js';
 const N = 32,
@@ -133,4 +134,23 @@ test('깔린 것은 제 두께만큼만 눌리고 나머지는 그 밑의 것이
   ok.ok(padded(1, 20) > 100, '1m 에 20m');
   /* 짝: 까닭은 부드럽다는 이름이 아니라 눌리는 압력과 빈 데다. 같은 두께의 돌은 아무것도 안 줄인다 */ ok.ok(padded(1, 5, '돌') >= A[0], [padded(1, 5, '돌'), A[0]].join());
   /* 천도 같다 */ ok.ok(padded(0.01, 5, '천') > 100 && padded(1, 5, '천') < 1);
+});
+test('그릇에 고인 물도 웅덩이의 물처럼 부딪힌 것을 받고 튄다. 입까지 깊이 남은 물은 안 나온다', () => {
+  const kinds = { 큰통: { mat: '나무', holds: 600, opens: 1, parts: tub([0.6, 0.35, 0.6], 0.03) }, 큰돌: { mat: '돌', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] }, 짚: { mat: '마른풀', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2], fill: 0.4 }] } },
+    by = (kg, high = 4) => {
+      const w = scene([{ kind: '큰통', at: { p: [0, 0, 0] } }, ...(kg ? [{ kind: '물', n: kg, at: { in: 0 } }] : []), { kind: '짚', at: { p: [1.1, 0, 0] } }, { kind: '큰돌', at: { p: [0, high, 0] } }], { more: { kinds } }),
+        T = w.own.things.read,
+        k = w.find('큰통').k,
+        J = [];
+      for (let i = 0; i < 4; i++) {
+        w.run(1);
+        J.push(...w.own.blows.read.all().filter((b) => b.on === k).map((b) => b.J));
+      }
+      return { left: T.in(k).filter((o) => o.kind === '물').reduce((s, o) => s + o.n, 0), wet: w.find('짚').s.wet ?? 0, even: w.even() };
+    },
+    [full, half, dry, soft] = [by(600), by(400), by(0), by(600, 0.9)];
+  ok.ok(full.left < 595 && full.wet > 0, JSON.stringify(full));
+  /* 까닭을 바꾼 짝: 깊이 남은 물 · 물이 없는 통 · 낮은 데서 놓은 돌 */ ok.ok(600 - full.left > 2 * (400 - half.left) && 600 - full.left > 2 * (600 - soft.left), JSON.stringify([full, half, soft]));
+  ok.equal(dry.wet, 0);
+  for (const x of [full, half, soft]) ok.ok(x.even < 1e-6);
 });

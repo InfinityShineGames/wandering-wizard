@@ -57,9 +57,9 @@ export const make = (read, submit, truth, known) => {
     for (const s of from.sinks(to, h.p, dir, { J: h.J, v: h.v, foot, by: k }, h.w)) {
       const P = Math.sqrt(2 * s.J * m),
         E = s.J / (h.many ?? 1),
-        pair = [k, s.k, ...h.p].join();
+        pair = [k, s.pot ?? s.k, ...h.p].join();
       ops.push(['blows.put', { on: k, p: h.p, at: h.at ?? h.p, dir: h.n, J: Math.max(0, s.J - give), P, E, round: s.k ? from.round(s.k) : Infinity, hard: s.hard, with: like(s.k), fell: 1, pair }]);
-      ops.push(['blows.put', s.k ? { on: s.k, p: h.p, dir, J: s.J, P, E, round: from.round(k), hard: s.mine, with: like(k), foot: from.works.foot(k, h.at ?? h.p, dir), ...(h.b !== undefined ? { fell: 1 } : {}), pair } : { on: 0, p: h.p, dir, J: s.J, P: 0, v: s.v, foot, hard: s.mine, with: like(k), ...(s.sea ? { sea: 1 } : {}) }]);
+      ops.push(['blows.put', s.k ? { on: s.k, p: h.p, dir, J: s.J, P, E, round: from.round(k), hard: s.mine, with: like(k), foot: from.works.foot(k, h.at ?? h.p, dir), ...(h.b !== undefined ? { fell: 1 } : {}), pair } : { on: 0, p: s.at ?? h.p, dir, J: s.J, P: 0, v: s.v, foot, hard: s.mine, with: like(k), ...(s.sea ? { sea: 1 } : {}), ...(s.pot ? { pot: s.pot } : {}) }]);
       /* 물에 잠기는 동안은 굳은 몸의 계산이 따로 센다 */ if (h.w) break;
     }
     submit(ops, k);
@@ -74,9 +74,9 @@ export const make = (read, submit, truth, known) => {
       top = sea ? [p[0], ground.level(p[0], p[2]), p[2]] : p,
       ops = [];
     for (const s of from.sinks(to, p, [0, -1, 0], { J, v, foot, by: k }, sea)) {
-      const q = s.sea ? top : s.k ? p : [p[0], ground.y(p[0], p[2]) ?? p[1], p[2]];
-      const pair = [k, s.k, ...q].join();
-      ops.push(['blows.put', { on: s.k, p: q, dir: [0, -1, 0], J: s.J, P: s.k ? Math.sqrt(2 * s.J * kg) : 0, v: s.v, foot, hard: s.mine, round: from.round(k), with: like(k), pair, ...(s.sea ? { sea: 1 } : {}) }]);
+      const q = s.at ? s.at : s.sea ? top : s.k ? p : [p[0], ground.y(p[0], p[2]) ?? p[1], p[2]];
+      const pair = [k, s.pot ?? s.k, ...q].join();
+      ops.push(['blows.put', { on: s.k, p: q, dir: [0, -1, 0], J: s.J, P: s.k ? Math.sqrt(2 * s.J * kg) : 0, v: s.v, foot, hard: s.mine, round: from.round(k), with: like(k), pair, ...(s.sea ? { sea: 1 } : {}), ...(s.pot ? { pot: s.pot } : {}) }]);
       if (!b) continue;
       const { up, low, bent } = stands(k, [0, 1, 0]),
         E = plunge(things.kg(k), h, { load: kg, bent: s.sea ? 0 : bent, ...(up > 0.7 ? { low } : {}) });

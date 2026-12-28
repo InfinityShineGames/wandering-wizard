@@ -240,9 +240,10 @@ export const wire = (land, { seed, strict }) => {
       // 만들기와 자람:
       turns,
       works,
-      // 잠긴 조각들(2-from/sunk) · 어느 물에 얼마나 · 그 데에 고인 물 { c, top, dens } · 그 점이 물낯에서 얼마나 깊은가
+      // 잠긴 조각들(2-from/sunk) · 어느 물에 얼마나 · 그릇에 고인 물 · 그 데에 고인 물 { c, top, dens } · 그 점이 물낯에서 얼마나 깊은가
       sunk: sunk.sunk,
       bath: sunk.bath,
+      pond: sunk.pond,
       sea: sunk.pool,
       deep: sunk.deep,
       soak,
