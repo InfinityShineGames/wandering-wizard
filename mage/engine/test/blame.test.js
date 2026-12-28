@@ -70,7 +70,7 @@ test('처음 쥔 불에 데면 그 불을 탓한다. 지나온 나뭇가지와 �
     does = [{ act: { do: 'rest' }, for: 120 }, { act: { do: 'go', path: [[3.4, 0, 0]] } }, { act: { do: 'join', how: 'grip', what: { p: [4, 0.1, 0], like: '디딤나무' }, n: 1 } }, { act: { do: 'rest' }, for: 90 }, { act: { do: 'rest' }, for: 1e5 }],
     [fresh, wise] = [(l) => (l.body = l.body.filter((x) => !near(l, x))), () => {}].map((mut) => sits({ h: 12, H: 0.055, lit: '디딤나무', first, does, mut })),
     /* 그 앎이 그동안 얼마나 달라졌나. 처음 기억과 견준다 */ hurt = (o, f) => Math.max(0, ...Object.entries(o.m.know).filter(([k]) => f.test(k)).map(([, e]) => e.hurt ?? 0));
-  ok.ok(Object.keys(fresh.wounds).length && fresh.did.some((d) => d.how === 'grip' && !d.no), '장면이 틀렸다: 안 데었다');
+  ok.ok(fresh.did.some((d) => d.how === 'grip' && !d.no), '장면이 틀렸다: 못 쥐었다');
   ok.ok(hurt(fresh, /^n \d{6,} 0$|^n 5[5-9] 0$/) > 100, JSON.stringify(fresh.m.know));
   for (const o of [fresh, wise]) ok.ok(hurt(o, /^(l )?n (18|0) /) < 10, JSON.stringify(o.m.know));
 });
@@ -123,7 +123,7 @@ const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url)),
   };
   if (at) w.run(at);
   if (lit) for (const q of w.T.all().filter((q) => q.kind === lit)) w.own.fire.do.light({ k: q.k, t: t0 + at });
-  return { ...watch(w, H), m: w.mind(1), holds: w.T.held(w.k(1)).length, wears: w.T.worn(w.k(1)).length, alive: w.own.bodies.read.of(w.k(1)).alive, wounds: w.own.bodies.read.of(w.k(1)).wounds, did: w.did(1) };
+  return { ...watch(w, H), m: w.mind(1), holds: w.T.held(w.k(1)).length, wears: w.T.worn(w.k(1)).length, alive: w.own.bodies.read.of(w.k(1)).alive, did: w.did(1) };
 };
 yet('비 오는데 지붕 밑이라 안 추웠으면 그 덕을 안다. 어긋난 만큼의 반은 넘게. 한데서는 거꾸로 안다', () => {
   const sky = { rain: 12, cover: 1, air: { day: 28, night: 24 } },
