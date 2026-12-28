@@ -43,7 +43,8 @@ export const hums = (W) => HUM * W;
 const FELT = 0.3,
   /* 고요한 들에도 깔려 있는 소리. 42dB. 밤의 들을 잰 것이 44dB */ HUSH = 0.073;
 // 느끼는 크기에서 세기로. 함께 난 것은 세기로 더한다
-export const force = (loud) => pow(loud, 1 / FELT);
+export const force = (loud) => pow(loud, 1 / FELT),
+  /* 거꾸로, 더한 세기에서 느끼는 크기로 */ swell = (E) => pow(E, FELT);
 // 둘레의 소리(세기의 합) 속에서는 고요할 때보다 몇 배 커야 하나. 알아듣는 끝(say.js 의 CLEAR)은 둘레보다 5.5dB 여린 데다(문장의 반을 알아듣는 데)
 export const drown = (rest) => pow(1 + rest / force(HUSH), FELT);
 // 한 시간에 mm 로 오는 비가 둘레를 두드리는 소리. 40mm 에 59dB이고 열 배면 10dB 크다(밤의 들에서 잰 것)
