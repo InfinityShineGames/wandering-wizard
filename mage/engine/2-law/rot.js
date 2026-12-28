@@ -27,18 +27,19 @@ export const make = (read, submit, truth) => {
         const f = things.form(k),
           p = things.at(k, t).p,
           top = p[1] + f.hi[1],
-          T = o.s.heat ?? air + (sun && o.at.in === undefined ? SUN * sun * (1 - from.covers([p[0], top + 0.02, p[2]])) : 0),
+          /* 제 온도가 따로 있는 것은 그 온도였던 동안만큼이 적혀 있다(bake) */ T = air + (sun && o.at.in === undefined ? SUN * sun * (1 - from.covers([p[0], top + 0.02, p[2]])) : 0),
           /* 잠긴 데는 겉이 다 젖었으나 숨을 못 쉰다 */ sunk = from.bath(k)?.part ?? 0,
           dead = o.s.dead ?? 0,
           d = {};
-        /* 언 것은 죽는다. 녹으면 제 껍질로 막지 못한다 */ if (K.guard && T < -2 && dead < 1) d.dead = Math.min(1 - dead, FROST);
+        /* 언 것은 죽는다. 녹으면 제 껍질로 막지 못한다 */ if (K.guard && (o.s.heat ?? T) < -2 && dead < 1) d.dead = Math.min(1 - dead, FROST);
         /* 잘리거나 베어 문 데로 든다 */ const cut = o.shape && !bodies.of(k) ? 1 : f.flows ? 0 : Math.ceil(o.n - 1e-9) - o.n,
           /* 산 몸과, 산 줄기에 달린 산 것은 스스로 다 막는다 */ fed = (bodies.of(k)?.alive ?? (o.at.twig === undefined ? 0 : (growth.of(o.at.twig)?.live ?? 0))) * (1 - dead),
           guard = Math.max(fed, (K.guard ?? 0) * (1 - dead) * (1 - cut) * (1 - SOFT * (o.s.wet ?? 0))),
           /* 젖은 겉에서는 물이 다 자유롭다 */ own = free(m, things.damp(k)),
           a = own + (1 - own) * Math.max(sunk, Math.min(1, (o.s.wet ?? 0) / FILM)),
-          fit = m.food * damp(a) * warm(T) * (1 - guard) * (1 - sunk * (1 - SUNK)),
+          fit = m.food * damp(a) * Math.max(0, warm(T) + (o.s.brood ?? 0) / HOUR) * (1 - guard) * (1 - sunk * (1 - SUNK)),
           /* 닫힌 그릇 속까지는 새로 옮지 않는다 */ q = fit > 0 && festers(o.s, o.at.in === undefined || from.face.face(k).A > 1e-9, fit, HOUR);
+        if (o.s.brood) d.brood = -o.s.brood;
         if (q && q.rot > 1e-9) d.rot = q.rot;
         if (q && Math.abs(q.clean) > 1e-9) d.clean = q.clean;
         if (Object.keys(d).length) submit([['things.turn', k, d, truth.why.rot]], k);
