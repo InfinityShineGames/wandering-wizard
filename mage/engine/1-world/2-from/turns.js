@@ -1,7 +1,9 @@
 // 무엇이 무엇이 되나. 한데 있는 것들의 섞인 몫과 받은 만큼을 자료의 변하는 법(truth.turns)에 대어 본다. 일의 이름도 누가 하는지도 모른다
 // 재기만 한다. 바꾸는 것은 법칙이 낸다: into 가 그 제출의 줄들을 만들어 준다
-const NEAR = 0.25 /* 같은 데 놓여 맞닿았다고 보는 사이(m). 잠정 */;
-export const make = ({ things, truth, known }) => {
+import { flow } from '../../0-kernel/share.js';
+const NEAR = 0.25 /* 같은 데 놓여 맞닿았다고 보는 사이(m) · 빤 물은 이만큼 못 먹고 남는다. 잠정 */,
+  LEFT = 0.95;
+export const make = ({ things, soak, truth, known }) => {
   const R = truth.turns.map((r) => ({ ...r, kinds: Object.keys(r.of) })).sort((a, b) => b.kinds.length - a.kinds.length),
     OF = new Map();
   for (const r of R) for (const k of r.kinds) (OF.get(k) ?? OF.set(k, []).get(k)).push(r);
@@ -62,27 +64,20 @@ export const make = ({ things, truth, known }) => {
       return [...undo(o), ['things.move', o.k, o.n, o.at, { p: o.at.p, ...(o.at.q ? { q: o.at.q } : {}) }]];
     }
     if (r.clean) {
-      /* 때가 물로 간다. 천은 물을 머금는다 */ const water = L.filter((o) => o.kind === r.soaks),
-        ops = [];
-      let W = kg(water);
-      for (const o of L.filter((x) => x.kind === r.clean)) {
-        const dry = things.dry(o.k),
-          sip = truth.mats[known.kinds[o.kind].mat].sip ?? 0,
-          w0 = o.s.wet ?? 0,
-          X = Math.min(W * 0.9, dry * sip * (1 - w0)),
-          { soil, ...marks } = o.marks,
+      /* 때가 물로 간다. 천은 저마다 머금을 수 있는 만큼에 비례해 물을 나눠 먹는다 */ const water = L.filter((o) => o.kind === r.soaks),
+        cloth = L.filter((o) => o.kind === r.clean),
+        W = water.reduce((s, q) => s + q.n, 0),
+        room = cloth.map((o) => soak.takes(o.k, Infinity).film),
+        F = flow(W * LEFT, room.map((n, by) => ({ by, n, rate: n }))),
+        drunk = room.reduce((s, _, i) => s + F.get(i), 0),
+        ops = water.flatMap((q) => (drunk > 1e-9 ? [['things.lose', q.k, (drunk * q.n) / W, q.at]] : []));
+      cloth.forEach((o, i) => {
+        const { soil, ...marks } = o.marks,
           { work, ...s } = o.s;
-        W -= X;
-        let need = X;
-        for (const q of water) {
-          const n = Math.min(need, q.n * 0.95);
-          if (n > 1e-9) ops.push(['things.lose', q.k, n, q.at]);
-          need -= n;
-        }
-        ops.push(['things.lose', o.k, o.n, o.at], ['things.gain', { kind: o.kind, n: o.n, s: { ...s, wet: w0 + (X - Math.max(0, need)) / (dry * sip || 1) }, ...(o.shape ? { shape: o.shape } : {}), ...(Object.keys(marks).length ? { marks } : {}) }, o.at]);
+        ops.push(['things.lose', o.k, o.n, o.at], ['things.gain', { kind: o.kind, n: o.n, s: { ...s, ...(F.get(i) > 0 ? { wet: (s.wet ?? 0) + F.get(i) / things.sips(o.k) } : {}) }, ...(o.of ? { of: o.of } : {}), ...(o.shape ? { shape: o.shape } : {}), ...(Object.keys(marks).length ? { marks } : {}) }, o.at]);
         void soil;
         void work;
-      }
+      });
       for (const q of water) ops.push(['things.shape', q.k, null, { soil: 1 }]);
       return [...ops, ...L.filter((o) => o.kind !== r.clean).flatMap(undo)];
     }
@@ -96,9 +91,9 @@ export const make = ({ things, truth, known }) => {
       sum = (N) => N.reduce((s, x) => s + x.n * unit(x.kind), 0),
       N = sum(count()) <= M + 1e-9 ? count() : count(1),
       /* 재료가 머금은 물은 나온 것이 머금을 만큼 넘어가고, 나머지는 짜여 나간다 */ W = L.reduce((s, o) => s + things.kg(o.k), 0) - M,
-      soak = N.reduce((s, x) => s + x.n * unit(x.kind) * (truth.mats[known.kinds[x.kind].mat].sip ?? 0), 0),
-      wet = soak > 0 ? Math.min(1, W / soak) : 0,
-      off = Math.max(0, 1 - (sum(N) + wet * soak) / (M + W)),
+      room = N.reduce((s, x) => s + x.n * unit(x.kind) * (truth.mats[known.kinds[x.kind].mat].sip ?? 0), 0),
+      wet = room > 0 ? Math.min(1, W / room) : 0,
+      off = Math.max(0, 1 - (sum(N) + wet * room) / (M + W)),
       ops = [];
     for (const o of L) {
       if (off > 1e-9) ops.push(['things.lose', o.k, o.n * off, o.at, truth.why[r.loss ?? 'crumb']]);

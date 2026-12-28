@@ -56,6 +56,29 @@ test('살면서 튼 도랑도 물이 흐르면 소리가 난다. 많이, 가파�
   ok.equal(ditch({ L: 3600, wait: 60 }), 0);
   ok.equal(ditch({ L: 3600, wall: 1 }), 0);
 });
+// 두 사람의 머리 사이에서 남는 몫. 가운데에 벽(재질의 무게, 너비, 높이, 두께)이나 언덕을 둔다
+const left = ({ dens, wide = 4, high = 8, thick = 0.3, half = 1.5, hill, skew = 0 } = {}) => {
+  const w = world([man(1, [-skew, 0, -half]), man(2, [skew, 0, half])], dens ? [{ kind: '벽', at: { p: [0, 0, 0] } }] : [], { 1: [[rest(1e6)]], 2: [[rest(1e6)]] }, { ...(dens ? { more: { kinds: { 벽: { mat: '막', parts: [{ block: [0, high / 2, 0], h: [wide / 2, high / 2, thick / 2] }] } }, mats: { 막: { dens } } } } : {}), ...(hill ? { ground: ground(hill) } : {}) }),
+    e = (k) => ((p) => [p[0], p[1] + 1.5, p[2]])(w.T.at(w.k(k), 0).p),
+    [a, b] = [w.bench.from.muffles(e(1), e(2)), w.bench.from.muffles(e(2), e(1))];
+  ok.equal(a, b);
+  return a;
+};
+const falls = (L, most = 1) => L.forEach((v, i) => ok.ok(v <= most && (!i || v < L[i - 1]), String(L)));
+test('벽이 넓을수록, 높을수록 멀리 돌아 여리다. 아무리 넓어도 도로 커지지 않는다', () => {
+  falls([1, 2, 4, 6, 7.8, 8.2, 10, 15].map((wide) => left({ dens: 2500, wide })));
+  falls([1.6, 2.4, 4, 5.2, 6, 8].map((high) => left({ dens: 2500, wide: 15, high })));
+  falls([2, 6, 12].map((wide) => left({ dens: 2500, wide, skew: 1.2 })));
+});
+test('땅도 벽처럼 막는다. 높은 언덕일수록 여리고, 파인 데는 안 막는다', () => {
+  falls([0, 200, 300, 400].map((h) => left({ half: 5, hill: (x, z) => (Math.abs(z) < 2 ? h : 0) })));
+  ok.equal(left({ half: 5, hill: (x, z) => (Math.abs(z) < 2 ? -200 : 0) }), 1);
+});
+test('물결보다 가는 것은 소리를 안 막는다. 굵어질수록 막는다', () => {
+  const L = [0.01, 0.08, 0.2, 0.5, 2].map((d) => left({ dens: 600, wide: d, thick: d, high: 3 }));
+  falls(L);
+  ok.ok(L[0] > 0.99 && L[1] > 0.9 && L[4] < 0.1, String(L));
+});
 // 사람의 양쪽에 도랑이 하나씩. 앞(z 3.3)과 뒤(z -3.3)에 붓는 양. wall 앞을 막는 돌벽
 const both = (front, back, wall) => {
   const w = world([man(1, [0, 0, 0])], wall ? [{ kind: '벽', at: { p: [0, 0, 1.6] } }] : [], { 1: [[rest(1e6)]] }, { ground: ground((x, z) => (Math.abs(Math.abs(z) - 3.3) < 0.3 ? -20 - 15 * (8 - x) : 0)), more: { kinds: { 벽: { mat: '막', parts: [{ block: [0, 2.5, 0], h: [8, 2.5, 0.2] }] } }, mats: { 막: { dens: 2500 } }, ground: { soils: { 흙: { in: 0, hold: 0, film: 0.6 } } } } });

@@ -415,6 +415,10 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
       const o = need(k);
       return o.n * formOf(o).kg * (1 - (o.s.burnt ?? 0)) * mixOf(o).sap * (1 - (o.s.sere ?? 0));
     },
+    /* 속에서 빠져나가 비어 있는 자리(kg) */ lost: (k) => {
+      const o = need(k);
+      return o.n * formOf(o).kg * (1 - (o.s.burnt ?? 0)) * mixOf(o).sap * (o.s.sere ?? 0);
+    },
     damp: (k) => {
       const o = need(k),
         f = formOf(o);
