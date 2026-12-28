@@ -67,8 +67,9 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     }
     return L;
   };
-  // 물건 k 의 i 째 조각의 재질이 지금 버티는 세기
-  const now = (k, i = 0, how) => nowOf(truth.mats[truth.kinds[things.of(k).kind]?.rind?.mat] ?? mat(things.of(k), i), things.of(k).s, how);
+  // 물건 k 의 i 째 조각의 겉의 재질과, 그것이 지금 버티는 세기
+  const skin = (k, i = 0) => truth.mats[truth.kinds[things.of(k).kind]?.rind?.mat] ?? mat(things.of(k), i);
+  const now = (k, i, how) => nowOf(skin(k, i), things.of(k).s, how);
   // 거기서 부딪히거나 박힌 것을 받는 땅이나 물 { hard, dens, stiff, deep, kind }. sea 면 고인 물. 다진 길과 갈아엎은 밭과 모래는 저마다 단단하고, 젖으면 무르고, 한 번 뒤집힌 흙은 훨씬 무르다
   const bed = (p, sea) => {
     const c = p ? ground.cellOf(p[0], p[2]) : -1,
@@ -354,5 +355,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
-  return { flex, jolt, behind, named, now, bed, earth, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, strand, braid, spun, inner, spot, boxes, rub, mat };
+  return { flex, jolt, behind, named, skin, now, bed, earth, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, strand, braid, spun, inner, spot, boxes, rub, mat };
 };

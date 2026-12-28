@@ -213,7 +213,7 @@ export const make = (read, submit, truth, known) => {
     if (ops.length) submit(ops, k);
   };
   // 땅에 선 것을 위에서 치면 들어간다: 땅이 버티는 힘을 넘을 때, 받은 일을 다 쓸 때까지. 무엇이 어떻게 쳤는지는 묻지 않는다. 들어간 깊이. 맞은 데가 먼저 뭉개지면 그 힘까지만 밑으로 가므로 0
-  const driven = (k, b) => {
+  const driven = (k, b, i) => {
     if (!(b.dir[1] < 0) || !(b.J > 0) || joins.of(k).length) return 0;
     const L = from.touches(k),
       G = L.filter((x) => !x.k && x.n[1] > 0.5);
@@ -234,20 +234,20 @@ export const make = (read, submit, truth, known) => {
       x = Math.min(top, (Math.sqrt(down * down + 2 * B * J) - down) / B),
       o = things.of(k);
     if (!(x > 1e-4)) return 0;
-    submit([['things.move', k, o.n, o.at, { ...o.at, p: [at.p[0], at.p[1] - x, at.p[2]], q: at.q, ...(o.at.on !== undefined ? { on: undefined } : {}) }]], k);
+    /* 흙이 먹은 일은 깨는 데 다시 쓰지 않는다 */ submit([['things.move', k, o.n, o.at, { ...o.at, p: [at.p[0], at.p[1] - x, at.p[2]], q: at.q, ...(o.at.on !== undefined ? { on: undefined } : {}) }], ['blows.spend', k, i, Math.max(0, 1 - (down * x + (B * x * x) / 2) / b.J)]], k);
     return x;
   };
   // 맞은 것. 붙들리거나 받쳐진 것은 휘며 멈추는 힘을, 그냥 놓인 것은 밀려난 빠르기를 얻는다
   const hits = () => {
     const P = [];
-    for (const b of blows.all()) {
+    for (const [i, b] of blows.all().entries()) {
       const o = things.of(b.on);
       /* 떨어지다 부딪힌 것이 얼마나 튀었는지는 떨어짐의 계산에 벌써 들어 있다 */ if (!o || b.fell || b.back || !(b.P > 0 || b.J > 0)) continue;
       if (bodies.of(b.on)) {
         shoved(b.on, b);
         continue;
       }
-      if (!solidly(b.on) || driven(b.on, b)) continue;
+      if (!solidly(b.on) || driven(b.on, b, i)) continue;
       const f = things.form(b.on),
         L = from.touches(b.on),
         k = from.flex(b.on, b.p, b.dir, L);
