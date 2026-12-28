@@ -2,6 +2,8 @@
 // 진실을 사람이 못 가를 만큼만 바꾸면 글자까지 같아야 하고, 가를 만큼 바꾸면 달라야 한다. 아직 안 고친 감각은 까닭을 적어 todo 로 둔다
 import test from 'node:test';
 import ok from 'node:assert/strict';
+import { feel } from '../0-kernel/gist.js';
+import { credit, shocked } from '../2-mind/credit.js';
 import { man, rest, tub } from './kit.js';
 import { scene } from './kit4.js';
 const kinds = { 독: { mat: '나무', holds: 30, opens: 1, parts: tub([0.2, 0.2, 0.2], 0.01) }, 궤: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] }, 콩알: { mat: '날것', parts: [{ block: [0, 0.03, 0], h: [0.03, 0.03, 0.03] }] } },
@@ -43,4 +45,36 @@ for (const [n, small, big, yet, from] of CASES)
 test('같은 것도 사람마다 제 몸에 대어 다르게 건너간다', () => {
   /* 같은 짐이 힘센 이와 여린 이에게 */ const load = (strong) => JSON.parse(all((w, k) => w.own.things.do.move(put(w, '콩알'), 40, w.T.of(put(w, '콩알')).at, { back: k }, 0), { strong })).self.load;
   ok.notEqual(load(4), load(20));
+});
+// 검토 71의 3과 5: 여덟 칸으로 느끼는 사람은 제 느낌이 칸의 반만큼 틀릴 수 있음을 안다
+test('한결같이 느는 느낌에는 칸이 넘어가도 놀라지 않고 아는 것이 그대로다. 틀리게 알았으면 칸이 넘어가는 데서 배운다. 두 칸을 뛰면 놀란다', () => {
+  const live = (rate, know, days = 10) => {
+    let [h, b, n, one, was, at, jolts, turns, last] = [0, know, 200, 1, null, 0, 0, 0, 0];
+    for (let i = 0; i < days * 1440; i++) {
+      h += rate / 60;
+      /* 76에 닿으면 풀린다 */ if (h >= 76) [h, was] = [0, null];
+      const now = feel(h),
+        x = (i - at) / 60;
+      if (was === null) [was, at] = [now, i];
+      else if (x > 0) {
+        const c = credit([{ key: 'l', x, b: { hunger: b }, one, n: { hunger: n } }], { hunger: was }, { hunger: now }, { h: x, idle: { hunger: [rate, 0] }, doubt: 0.5 });
+        if (!c.shock && x < 1) continue;
+        if (c.shock) jolts++;
+        for (const [, , v] of c.know) {
+          const d = (v - b) * x;
+          /* 한 점 넘게 고친 것이 지난번과 거꾸로인가 */ if (Math.abs(d) >= 1) (turns += d * last < 0 ? 1 : 0), (last = d);
+          b = v;
+        }
+        [one, n, was, at] = [c.seen.l.one, c.seen.l.n.hunger, now, i];
+      }
+    }
+    return { b, jolts, turns };
+  };
+  for (const rate of [0.5, 2.3, 6]) {
+    const v = live(rate, rate);
+    ok.ok(v.jolts === 0 && v.turns === 0 && Math.abs(v.b - rate) < Math.max(0.5, 0.2 * rate), JSON.stringify([rate, v]));
+  }
+  ok.ok(live(6, 0).b > 3 && live(2.3, -2, 20).b > 1);
+  const jolt = (a, b) => shocked([{ key: 'l', x: 1 / 60, b: { cold: 0 }, one: 1, n: { cold: 200 } }], { cold: feel(a) }, { cold: feel(b) }, { h: 1 / 60, idle: { cold: [1, 1] }, doubt: 0.5 });
+  ok.ok(!jolt(18.7, 18.8) && !jolt(18.8, 18.7) && jolt(20, 45) && jolt(6.3, 81));
 });
