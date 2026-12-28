@@ -40,7 +40,7 @@ export const scene = (first, { sky, people = [], plans = {}, ground: g = ground(
     { own, sub, from } = w.bench,
     find = (kind, n = 0) => own.things.read.all().filter((o) => o.kind === kind)[n];
   if (!saved) for (const [kind, n] of light) {
-    /* 타는 것은 뜨겁다 */ own.things.do.turn(find(kind, n).k, { heat: 500 });
+    /* 타는 것은 뜨겁다 */ own.things.do.turn(find(kind, n).k, { heat: Math.max(0, 500 - (find(kind, n).s.heat ?? 0)) });
     own.fire.do.light({ k: find(kind, n).k, t: own.time.read.now() });
   }
   const kg = own.things.read.total() + own.ground.read.total();

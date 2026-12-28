@@ -16,12 +16,15 @@ export const make = ({ things, bodies, known, truth }) => {
       w = (o.s.wet ?? 0) * (m.sip ?? 0);
     return w ? { ...p, lead: p.lead + (WET * w * p.dens) / 1000 } : p;
   };
-  // 빈틈의 몫. 성기게 쌓인 만큼과, 물을 머금는 만큼의 잔구멍. 젖은 구멍은 막혔다
-  const gaps = (o, fill) => {
-    const m = mat(o);
-    return Math.max(0, 1 - Math.min(1, fill) * (1 - ((m.sip ?? 0) * (1 - (o.s.wet ?? 0)) * (m.dens ?? 1000)) / 1000));
+  // 두께 thick 를 공기가 지나는 길 [바로 지나는 몫, 번져 가는 길이]. 뻣뻣한 조각을 쌓은 것(장작단, 돌담)은 틈이 넓어 바람이 지나고, 가루와 부드러운 올은 틈이 잘아 번지기만 한다. 젖은 구멍은 막혔다
+  const airs = (o, fill, thick) => {
+    const m = mat(o),
+      f = Math.min(1, fill);
+    if (!m.soft && !kinds[o.kind].flows) return [(1 - f) * (1 - f), 0];
+    const w = Math.max(0, 1 - f * (1 - ((m.sip ?? 0) * (1 - (o.s.wet ?? 0)) * (m.dens ?? 1000)) / 1000));
+    return w < 1e-3 ? [0, 0] : [1, thick / (w * Math.sqrt(w))];
   };
-  // 겉 조각들 { a 가운데, n 쪽, S 넓이 }. 긴 면은 셋으로 가른다
+  // 겉 조각들 { a 가운데, n 쪽, S 넓이, d 거기서 가운데까지의 두께 }. 긴 면은 셋으로 가른다
   const faces = (k, t) => {
     const f = things.form(k),
       L = [];
@@ -36,7 +39,7 @@ export const make = ({ things, bodies, known, truth }) => {
         const [n, h] = X[j],
           [p, q] = [X[(j + 1) % 3], X[(j + 2) % 3]].sort((x, y) => y[1] - x[1]),
           cut = p[1] > 2 * q[1] ? [-2 / 3, 0, 2 / 3] : [0];
-        for (const s of [1, -1]) for (const c of cut) L.push({ a: b.c.map((v, i) => v + n[i] * h * s + p[0][i] * p[1] * c), n: n.map((v) => v * s), S: (4 * p[1] * q[1] * r) / cut.length });
+        for (const s of [1, -1]) for (const c of cut) L.push({ a: b.c.map((v, i) => v + n[i] * h * s + p[0][i] * p[1] * c), n: n.map((v) => v * s), d: h, S: (4 * p[1] * q[1] * r) / cut.length });
       }
     });
     return L;
@@ -106,5 +109,5 @@ export const make = ({ things, bodies, known, truth }) => {
     }
     return { L: F, near, ks: new Set(near.map((x) => x.k).concat(over.map((x) => x.k))), mid, R };
   };
-  return { of, gaps, around, /* 땅에 닿은 데의 두께 ÷ 빠르기(㎡·도/W) */ soil: depth(EARTH.lead, EARTH.dens, EARTH.c) / EARTH.lead };
+  return { of, airs, around, /* 땅에 닿은 데의 두께 ÷ 빠르기(㎡·도/W) */ soil: depth(EARTH.lead, EARTH.dens, EARTH.c) / EARTH.lead };
 };

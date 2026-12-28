@@ -35,6 +35,7 @@ import { make as rainOf } from '../1-world/2-from/rain.js';
 import { make as banksOf } from '../1-world/2-from/banks.js';
 import { make as breezeOf } from '../1-world/2-from/breeze.js';
 import { make as cloakOf } from '../1-world/2-from/cloak.js';
+import { make as bondsOf } from '../1-world/2-from/bonds.js';
 import { make as burnOf } from '../1-world/2-from/burn.js';
 import { make as floatOf } from '../1-world/2-from/float.js';
 // 만들기와 자람:
@@ -86,6 +87,7 @@ export const wire = (land, { seed, strict }) => {
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read }),
     cloak = cloakOf({ things: T, bodies: own.bodies.read, known, truth }),
+    bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, cloak, kinds: known.kinds }),
     burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
@@ -166,6 +168,7 @@ export const wire = (land, { seed, strict }) => {
       banks,
       breeze,
       cloak,
+      bonds,
       burn,
       float,
       // 만들기와 자람:

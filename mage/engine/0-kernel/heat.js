@@ -29,8 +29,8 @@ export const depth = (lead, dens, c) => sqrt((lead * SOAK) / (dens * c));
 // 두께 ÷ 빠르기를 더한 R 을 맞닿아 지나는 몫 · 떨어져 가린 것을 지나 그 뒤로 나오는 몫: 얇은 가리개도 받은 빛의 반은 도로 내준다
 export const touching = (R) => 1 / (1 + HOT * R),
   behind = (R) => 1 / (2 + HOT * R);
-// 두께 d(m)에 빈틈이 gaps(0 ~ 1)인 것을 지나 드는 공기의 몫. 트인 겉에는 0.01m/s 로 들고, 빈틈으로는 뜨거운 공기 속의 6.7e-5㎡/s 에 빈틈의 1.5제곱을 곱한 빠르기로 번진다(Bruggeman)
-export const seeps = (d, gaps) => (gaps < 1e-3 ? 0 : 1 / (1 + (150 * d) / (gaps * sqrt(gaps))));
+// 잔 빈틈을 지나 드는 공기의 몫. 트인 겉에는 0.01m/s 로 들고, 빈틈으로는 뜨거운 공기 속의 6.7e-5㎡/s 로 번진다. d 는 두께(m)를 빈틈의 1.5제곱으로 나눈 것이다(Bruggeman)
+export const seeps = (d) => 1 / (1 + 150 * d);
 // 불길이 닿는 높이(m). 세기의 0.4 제곱쯤
 const fifth = (K) => {
   const c = cbrt(K);
@@ -87,3 +87,68 @@ export const nearest = (b, p) => {
   }
   return r;
 };
+// 물낯에서 나가는 김이 가져가는 열(W/㎡). 물의 증기압을 여덟 제곱으로 어림한 식(Bosen 1960, 0 ~ 100도에서 몇 % 안)과 루이스의 비(16.5 × 스치는 열)
+const press = (T) => {
+  const x = 1.098 + T / 100,
+    y = x * x,
+    z = y * y;
+  return 288.68 * z * z;
+};
+export const steams = (T, air) => 0.0165 * AIRY * Math.max(0, press(Math.min(110, T)) - 0.7 * press(air));
+const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
+// 뜨거운 것들이 sec 초 동안 열을 주고받는다. 준 만큼 받는다: 하나가 잃은 열은 다른 것이 얻었거나 공기로 나갔다
+// N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 불에서 받는 열(W), wet 젖은 넓이, fix 온도가 안 변하는 것(타는 것, 산 몸) }]
+// L [{ i, j, G 맞닿아 1도에 건너는 열(W/도), K 마주 보는 넓이(㎡) }]
+// → [{ T 나중의 온도, got 얻은 열(J), air 공기로 나간 열(J), wet 김이 가져간 열(J) }]. 차례를 바꿔도 같다
+export const settle = (N, L, air, sec) => {
+  const of = N.map(() => []),
+    face = N.map(() => 0);
+  for (const l of L) {
+    of[l.i].push([l.j, l]);
+    of[l.j].push([l.i, l]);
+  }
+  /* 빛으로 마주 보는 넓이는 제 넓이를 넘지 못한다 */ N.forEach((n, i) => (face[i] = Math.min(1, n.A / Math.max(1e-9, sum(of[i].map(([, l]) => l.K ?? 0))))));
+  const K = (l) => (l.K ?? 0) * Math.min(face[l.i], face[l.j]),
+    seen = N.map((_, i) => sum(of[i].map(([, l]) => K(l))));
+  let T = N.map((n) => n.T);
+  const flow = (i, t) => {
+    const n = N[i],
+      F = of[i].map(([j, l]) => (l.G ?? 0) * (T[j] - t) + K(l) * RAD * (four(T[j]) - four(t)));
+    return { in: sum(F), air: n.A * AIRY * (t - air) + Math.max(0, n.A - seen[i]) * RAD * (four(t) - four(air)), wet: (n.wet ?? 0) * steams(t, air) };
+  };
+  for (let r = 0; r < 60; r++) {
+    let most = 0;
+    const next = N.map((n, i) => {
+      if (n.fix) return n.T;
+      let t = T[i];
+      const G = sum(of[i].map(([, l]) => l.G ?? 0));
+      for (let s = 0; s < 6; s++) {
+        const f = flow(i, t),
+          x = t + 273,
+          d = (n.C * (t - n.T)) / sec - (n.W ?? 0) - f.in + f.air + f.wet,
+          m = n.C / sec + G + n.A * AIRY + 4 * RAD * n.A * x * x * x + (n.wet ?? 0) * ((steams(t + 0.5, air) - steams(t - 0.5, air)) || 0);
+        t -= d / m;
+        if (Math.abs(d / m) < 1e-4) break;
+      }
+      most = Math.max(most, Math.abs(t - T[i]));
+      return t;
+    });
+    T = next;
+    if (most < 1e-3) break;
+  }
+  /* 마지막에 오간 열로 온도를 정한다. 그래서 합이 맞는다 */ return N.map((n, i) => {
+    const f = flow(i, T[i]),
+      got = ((n.W ?? 0) + f.in - f.air - f.wet) * sec;
+    return { T: n.fix ? n.T : n.T + got / n.C, got, air: f.air * sec, wet: f.wet * sec };
+  });
+};
+// 두 것이 맞닿은 데의 온도: 열을 머금고 내주는 힘(√ 빠르기 × 무게 × 데우는 열)대로 만난다. 쇠는 제 온도 그대로 닿고, 천은 뜨거워도 미지근하다
+const pull = (m) => sqrt(m.lead * m.dens * m.c);
+export const meet = (a, Ta, b, Tb) => (Ta * pull(a) + Tb * pull(b)) / (pull(a) + pull(b));
+// 열 q(W/㎡)를 sec 초 쬔 겉이 붙나. crit 붙기까지 버티는 열, T 지금 온도. 버티는 열을 넘고, 두꺼운 것의 겉이 그 동안 붙는 온도에 이르러야 한다(π/4 × 빠르기 · 무게 · 데우는 열, Quintiere)
+export const kindles = (m, crit, T, q, sec) => {
+  const at = level(crit, 20);
+  return T >= at || (q + loses(T, 20) >= crit && q * sqrt(sec) >= sqrt(0.785) * pull(m) * Math.max(0, at - T));
+};
+// 추위 1 은 살 겉 1㎡ 에서 3.6kJ 를 잃은 것이다. 40 이 추운 데서 일하는 사람의 한도(40Wh/㎡, ISO 11079)이고 100 이면 몸 전체가 3도쯤 식었다
+export const DEBT = 3600;

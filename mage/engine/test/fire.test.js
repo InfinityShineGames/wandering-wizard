@@ -47,17 +47,22 @@ test('짝: 재에 묻은 숯은 드러난 숯보다 몇 곱절 오래 산다', (
   ok.ok(kept > 8 && kept < 12, String(kept));
 });
 test('불은 닿을 만큼 가까운 마른 것에 옮는다. 멀거나 타지 않는 것에는 옮지 않고, 젖은 것은 마른 뒤에 붙는다', () => {
-  const near = (d, wet, kind = '짚단', sec = 180) => {
+  // 불이 옮은 때(분). 안 옮으면 끝없음
+  const near = (d, wet, kind = '짚단') => {
     const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }, { kind, at: { p: [d, 0, 0] } }], { light: [['가지', 0]], more: { top: { first: [{}, { s: wet ? { wet: 1 } : {} }] } } }),
       k = w.find(kind).k;
-    w.run(sec);
-    return w.own.fire.read.all().some((f) => f.from) || !w.T.of(k);
+    for (let i = 1; i < 60; i++) {
+      w.run(60);
+      if (w.own.fire.read.all().some((f) => f.from) || !w.T.of(k)) return i;
+    }
+    return Infinity;
   };
-  ok.equal(near(0.42), true);
-  ok.equal(near(2), false);
-  ok.equal(near(0.42, 1), false);
-  ok.equal(near(0.42, 1, '짚단', 480), true);
-  ok.equal(near(0.42, 0, '돌'), false);
+  const dry = near(0.42),
+    wet = near(0.42, 1);
+  ok.ok(dry <= 3, String(dry));
+  ok.ok(wet > dry + 3 && wet < 45, String(wet));
+  ok.equal(near(2), Infinity);
+  ok.equal(near(0.42, 0, '돌'), Infinity);
 });
 test('솥의 물은 끓고 졸아든다. 불이 없으면 그대로다', () => {
   const run = (lit) => {

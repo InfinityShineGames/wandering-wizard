@@ -1,7 +1,7 @@
 // 몸이 식고 데워진다. 추위는 몸이 낸 열과 나간 열의 차이가 쌓인 것이고, 더위는 땀으로 나간 물이다. 자는 몸도 같다
 // 겉의 조각마다 바깥으로 나가는 길을 센다: 살과 입은 것과 덮은 것과 깐 것의 두께, 그 밖의 바람과 하늘과 땅. 무엇을 두르고 무엇에 파묻혔는지는 묻지 않는다. 곁에 누운 산 몸 쪽으로는 나가지 않는다
 import { chance } from '../0-kernel/rand.js';
-import { breezy, heavens, loses } from '../0-kernel/heat.js';
+import { breezy, DEBT, heavens, loses } from '../0-kernel/heat.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.worn', 'things.pose', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'sky.air', 'sky.sun', 'sky.rain', 'sky.fog', 'ground.y', 'ground.level', 'from.covers', 'from.breeze', 'from.clear', 'from.burn', 'from.cloak'],
   submit: ['bodies.need', 'bodies.ail', 'bodies.wake'],
@@ -23,8 +23,7 @@ const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
   /* 둘러막힌 방의 흙벽이 하루의 출렁임을 이만큼으로 줄인다 · 방을 1도 데우는 데 드는 열(W): 문과 박공이 트인 집. 잠정 */ WALL = 0.4,
   ROOM = 400,
   NEAR = 5,
-  /* 추위 1 은 1㎡ 에서 3.6kJ 를 잃은 것이다. 40 이 추운 데서 일하는 사람의 한도(40Wh/㎡, ISO 11079)이고 100 이면 몸 전체가 3도 식었다 · 추위 1 마다 떨어서 더 내는 열(W/㎡) */ DEBT = 3600,
-  SHIVER = 1.2,
+  /* 추위 1 마다 떨어서 더 내는 열(W/㎡). 끝까지 떨면 가만히 있을 때의 세 곱절이다 */ SHIVER = 1.2,
   /* 여느 하루의 땀은 목마름에 벌써 들어 있다(W/㎡) · 땀으로 식힐 수 있는 끝 · 땀 1kg 이 가져가는 열(J) · 1kcal 의 열(J) */ USUAL = 60,
   SWEAT = 300,
   STEAM = 2.43e6,
@@ -84,6 +83,10 @@ export const make = (read, submit, truth) => {
         const x = bodies.of(k);
         if (x) {
           if (x.alive && gap < 0.1) warm = 1;
+          break;
+        }
+        /* 살보다 뜨거운 것에 닿은 데는 heat 가 센다 */ if (gap < 0.03 && (things.of(k).s.heat ?? 0) > 33) {
+          warm = 1;
           break;
         }
         R += thick / from.cloak.of(things.of(k)).lead;

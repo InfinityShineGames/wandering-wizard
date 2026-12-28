@@ -211,6 +211,7 @@ export const make = ({ known, truth }) => {
       dry = lean(o, f);
     return dry + wetKg(o, dry);
   };
+  /* 온도가 안 적힌 것은 둘레만큼이다. 섞일 때는 그 땅의 하루 가운데 기온으로 친다 */ const MILD = truth.sky?.air ? (truth.sky.air.day + truth.sky.air.night) / 2 : 17;
   // 무게로 평균한 상태. 받은 일은 갈래마다 따로다
   const blend = (a, na, b, nb) => {
     const s = {},
@@ -220,7 +221,8 @@ export const make = ({ known, truth }) => {
         const w = {};
         for (const j of new Set([...Object.keys(a.work ?? {}), ...Object.keys(b.work ?? {})])) w[j] = (a.work?.[j] ?? 0) + (b.work?.[j] ?? 0);
         s.work = w;
-      } else if (k === 'born') s.born = na >= nb ? a.born : b.born;
+      } else if (k === 'heat') s.heat = ((a.heat ?? MILD) * na + (b.heat ?? MILD) * nb) / n;
+      else if (k === 'born') s.born = na >= nb ? a.born : b.born;
       else s[k] = ((a[k] ?? 0) * na + (b[k] ?? 0) * nb) / n;
     }
     return s;

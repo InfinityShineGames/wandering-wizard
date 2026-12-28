@@ -98,6 +98,7 @@ export const SLOW = [
   ['blow', blow],
   // 불:
   ['burn', burn],
+  ['sear', sear],
   ['heat', heat],
   // 익고 탐:
   ['bake', bake],
@@ -110,7 +111,6 @@ export const SLOW = [
   ['live', live],
   // 물과 불: 몸이 식고 데고 젖는다
   ['chill', chill],
-  ['sear', sear],
   ['slip', slip],
   ['swim', swim],
   ['skin', skin],

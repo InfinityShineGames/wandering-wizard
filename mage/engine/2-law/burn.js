@@ -52,7 +52,7 @@ export const make = (read, submit, truth, known) => {
         m = mat(o),
         { kg, was, char, sap, heat, coal } = from.burn.fuel(o),
         { A, C } = from.burn.rind(o.k),
-        { s, l, W, W0, ember } = from.burn.strength(f),
+        { l, W, W0, ember } = from.burn.strength(f),
         u = sunk(o),
         T0 = o.s.heat ?? ALIVE + 100;
       /* 숯만 남은 채로 붙은 것은 먼저 무너져 앉는다 */ if (ember === 2 && f.ember !== 2) {
@@ -70,7 +70,7 @@ export const make = (read, submit, truth, known) => {
         own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T) / STEAM),
         Q = ((mm / 3600) * (x.hi[0] - x.lo[0]) * (x.hi[2] - x.lo[2]) + own / T + (heat ? (W / heat) * sap : 0)) * STEAM,
         /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? EMBER : FLAME,
-        r = Math.max(0, Math.min(MOST, (s * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
+        r = Math.max(0, Math.min(MOST, ((W / Math.max(1, W0)) * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
         k = (T * HOT * A * l) / Math.max(1, C),
         now = (T0 + k * (air + (top0 - air) * r)) / (1 + k),
         ops = own > 1e-9 ? [['things.turn', o.k, { wet: -own / full }, truth.why.air]] : [];
