@@ -7,7 +7,7 @@ import { spotOn } from '../../0-kernel/cleave.js';
 import { stands, room } from '../../0-kernel/yields.js';
 const /* 무엇을 밀며 따라갈 수 있는 빠르기(m/s). 짧게 내는 힘은 온종일 내는 힘의 네 배쯤이다. 잠정 */ FAST = 0.8,
   /* 이 둘레 안의 움직이는 것은 함께 푼다(m) */ NEAR = 2.5;
-export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, currents, pushes, float }) => {
+export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, currents, pushes, sunk }) => {
   const mu = (k) => truth.kinds[things.of(k).kind]?.rub ?? 0.6;
   // 거기서 부딪힌 것을 받는 땅이나 물 { hard, dens, stiff, deep, kind }. sea 면 고인 물. 다진 길과 갈아엎은 밭과 모래는 저마다 단단하고, 젖으면 무르다
   const bed = (p, sea) => {
@@ -105,7 +105,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
       });
     if (go?.sunk) b.sunk = 1;
     if (matOf(k).pile) b.gives = 1;
-    b.hull = float.hulls(k);
+    b.hull = sunk.hulls(k);
     b.k = k;
     return b;
   };
@@ -180,7 +180,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
         else T.push({ i: j.i, a: b, b: -1, pa: at(b, j.pb), pb: far(j.a, j.pa), to: j.a, turn });
       }
     for (const b of B) if (b.sunk) T.push({ a: B.indexOf(b), b: -1, pa: back(b.q, go(b.k).root.map((v, i) => v - b.p[i])), pb: go(b.k).root });
-    return { B, S, T, y: ground.y, sea: ground.level, run: ground.run };
+    return { B, S, T, y: ground.y, sea: ground.level, rho: (x, z) => sunk.pool(x, z)?.dens, run: ground.run };
   };
   return { scene, flocks, bed, hard, sinks, rind, round, yields, body, driven };
 };

@@ -8,7 +8,7 @@ const G = 9.81,
   H = 1 / FR / SUB,
   /* 다듬은 돌과 구운 그릇의 겉이 울퉁불퉁한 만큼(m). 이보다 나란하면 여러 데가 함께 받는다. 잠정 */ ROUGH = 0.001,
   /* 이보다 깊이 겹쳐 있으면 부딪힌 것이 아니라 처음부터 겹쳐 있던 것이다(m). 잠정 */ DEEP = 0.04,
-  /* 물이 붙드는 힘 ½ρCd, Cd 1.1 (drift.js 와 같다) */ DRAG = 550,
+  /* 물이 붙드는 모양의 수. 힘은 ½ρCd × 넓이 × 빠르기² */ DRAG = 1.1,
   /* 이보다 느리면 멎은 것이다(m²/s²). 1초에 세 치 반 */ REST = 0.0012,
   sqrt = Math.sqrt,
   abs = Math.abs,
@@ -124,7 +124,7 @@ export const placeOf = (b) => {
 // sea(x, z) 물낯의 높이나 null, run(x, z) 물이 흐르는 빠르기. 몸의 hull 은 물을 밀어내는 덩이들 [제 자리에서 잰 상자, m3 다 잠기면 밀어내는 물]
 // T 이은 데 [{ a 몇째, b 몇째나 -1, pa 가운데에서 잰 점, pb 가운데에서 잰 점이나 세계의 점, to 멈춰 있는 것의 번호, turn 이만큼(N·m)까지는 비틀어도 안 돈다 }], sec 초
 // 돌려주는 것 { quiet 모두 멎었나, sec 흐른 초, hits [{ i 몇째, s 멈춰 있는 것의 몇째 | b 몸의 몇째 | g 땅 | w 물낯, p, n, J, v, many 나눠 닿은 데의 수(굳은 것은 셋이면 선다), at 그 가운데 한 점 }] }
-export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least = 0.2 }) => {
+export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, least = 0.2 }) => {
   const hits = new Map(),
     top = B.map((b) => 0.5 * b.m * dot(b.v, b.v) + b.m * G * b.p[1]) /* 지닌 힘보다 세게 때릴 수는 없다 */,
     R = S.map((s) => ({ ...s, box: s.boxes.map((b) => ({ ...b, r: sqrt(dot(b.h, b.h)) })) }));
@@ -503,18 +503,18 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
         deep = cl((b.sea - (b.p[1] + p[1] - e)) / (2 * e), 0, 1);
       if (!deep) continue;
       /* 처음 물낯에 닿은 때의 빠르기. 처음부터 물에 있던 것은 부딪힌 것이 아니다 */ if (b.wash === undefined) b.wash = time < H ? null : { v: sqrt(dot(b.v, b.v)), p: [b.p[0] + p[0], b.sea, b.p[2] + p[2]], J: 0 };
-      const J = [0, 1000 * G * m3 * deep * H, 0],
+      const J = [0, b.rho * G * m3 * deep * H, 0],
         t = cross(b.w, p),
         u = [b.v[0] + t[0] - b.run[0], b.v[1] + t[1], b.v[2] + t[2] - b.run[1]],
         s = sqrt(dot(u, u));
       if (s > 1e-4) {
         const n = [u[0] / s, u[1] / s, u[2] / s],
           a = 4 * (abs(dot(n, A[0])) * h[1] * h[2] + abs(dot(n, A[1])) * h[0] * h[2] + abs(dot(n, A[2])) * h[0] * h[1]),
-          k = Math.min(DRAG * a * s * s * deep * H, (0.5 * s) / gain(b, p, n));
+          k = Math.min(0.5 * b.rho * DRAG * a * s * s * deep * H, (0.5 * s) / gain(b, p, n));
         for (let i = 0; i < 3; i++) J[i] -= n[i] * k;
         /* 들어가는 동안 물이 앗아 간 세기 */ if (b.wash && deep < 1) b.wash.J += k * s;
       }
-      /* 물낯에서 까딱이는 것은 물결을 일으켜 곧 잦아든다. 저절로 멎는 데 드는 만큼의 넷에 하나. 잠정 */ if (deep < 1) J[1] -= u[1] * Math.min(500 * m3 * sqrt((G * deep) / (2 * e)) * H, 0.5 / gain(b, p, [0, 1, 0]));
+      /* 물낯에서 까딱이는 것은 물결을 일으켜 곧 잦아든다. 저절로 멎는 데 드는 만큼의 넷에 하나. 잠정 */ if (deep < 1) J[1] -= u[1] * Math.min(0.5 * b.rho * m3 * sqrt((G * deep) / (2 * e)) * H, 0.5 / gain(b, p, [0, 1, 0]));
       const w = rot(b.q, by(b.iI, back(b.q, cross(p, J))));
       for (let i = 0; i < 3; i++) {
         b.v[i] += J[i] * b.im;
@@ -629,6 +629,7 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
       if (b.sea === null || b.p[1] - m > b.sea) b.sea = null;
       else {
         b.wet ??= lumps(b);
+        b.rho = rho?.(b.p[0], b.p[2]) ?? 1000 /* 재는 이가 안 알려 주면 맹물 */;
         b.run = run ? run(b.p[0], b.p[2]) : [0, 0];
       }
       /* [몇째, 상자, 제 상자들 가운데 거기 닿을 만한 것] */ b.by = [];
