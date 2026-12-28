@@ -1,6 +1,6 @@
 // 쏟은 물은 땅의 물이다. 국처럼 무엇이 뜬 물을 쏟으면 물만 흘러 나가고 건더기는 그 자리에 남는다. 그릇 밖에 놓이거나 떨어져 닿은 물은 거기 있는 것을 식히고 적시고 땅으로 간다. 뜨거운 것에 닿은 물은 김이 되며 그 열을 앗아 간다: 불이 꺼지는 것도 그래서다
 // 무엇을 만나 얼마나 주는지는 비와 같은 데서 센다(1-world/2-from/falls.js). 떨어지는 동안은 제 부피만 한 줄기이고, 땅에 닿은 뒤에 퍼지는 것은 땅의 물이 한다(flow). 같은 초에 쏟은 물은 함께 센다
-export const needs = { read: ['things.of', 'things.mix', 'things.visc', 'things.spare', 'things.own', 'things.lost', 'things.at', 'things.near', 'things.form', 'things.sips', 'fire.of', 'time.now', 'ground.cellOf', 'from.burn', 'from.falls'], submit: ['things.lose', 'things.move', 'things.turn', 'ground.pour', 'fire.out', 'bodies.need'], on: ['things.place'] };
+export const needs = { read: ['things.of', 'things.mix', 'things.kg', 'things.visc', 'things.spare', 'things.own', 'things.lost', 'things.at', 'things.near', 'things.form', 'things.sips', 'fire.of', 'time.now', 'ground.cellOf', 'from.burn', 'from.falls'], submit: ['things.lose', 'things.move', 'things.turn', 'ground.pour', 'fire.out', 'bodies.need'], on: ['things.place'] };
 import { sum } from '../0-kernel/heat.js';
 import { cbrt } from '../0-kernel/shape.js';
 import { DOT, dot, mid } from '../1-world/2-from/falls.js';
@@ -12,7 +12,8 @@ const FLASH = 1,
 export const make = (read, submit, truth, known) => {
   const { things, fire, ground, time, from } = read,
     wets = (o) => things.visc(o.k) !== undefined,
-    /* 1kg에서 흘러 나갈 물(kg) */ runny = (o) => (things.mix(o).sap > 0.99 ? 1 : Math.min(things.spare(o.k), things.own(o.k)) / o.n);
+    /* 거의 물뿐인 것은 통째로 흘러 나간다 */ thin = (o) => things.mix(o).sap > 0.99,
+    /* 하나(n 1)에서 흘러 나갈 kg. 삭은 만큼 가벼운 물도 있다 */ runny = (o) => (thin(o) ? things.kg(o.k) / o.n : Math.min(things.spare(o.k), things.own(o.k)) / o.n);
   // 가운데 p, 반지름 r 안의 눈금에 kg 을 고루
   const disc = (p, r, kg) => {
     const L = [];
@@ -70,8 +71,8 @@ export const make = (read, submit, truth, known) => {
           if (c >= 0) ops.push(['ground.pour', c, (r * rest * kg) / all]);
         }
       /* 국은 물만 나간다. 품었던 물에서 뺀다 */ const sap = (things.own(o.k) + things.lost(o.k)) * (1 - into.reduce((s, q) => s + q[2], 0) / o.n);
-      /* 한 방울도 안 되는 것은 따로 안 뺀다: 앞줄에서 다 없어진 것을 다시 뺄 수 없다 */ [truth.why.air, undefined, truth.why.gone].forEach((why, j) => off[j] > DROP && ops.push([...(r === 1 ? ['things.lose', o.k, off[j], o.at] : ['things.turn', o.k, { sere: off[j] / sap }]), ...(why ? [why] : [])]));
-      /* 국은 그릇에 든 몫을 먼저 떼어 낸 뒤에 남은 것의 물을 뺀다 */ submit(r === 1 ? [...ops, ...into] : [...into, ...ops], o.k);
+      /* 한 방울도 안 되는 것은 따로 안 뺀다: 앞줄에서 다 없어진 것을 다시 뺄 수 없다 */ [truth.why.air, undefined, truth.why.gone].forEach((why, j) => off[j] > DROP && ops.push([...(thin(o) ? ['things.lose', o.k, off[j] / r, o.at] : ['things.turn', o.k, { sere: off[j] / sap }]), ...(why ? [why] : [])]));
+      /* 국은 그릇에 든 몫을 먼저 떼어 낸 뒤에 남은 것의 물을 뺀다 */ submit(thin(o) ? [...ops, ...into] : [...into, ...ops], o.k);
     });
   };
   return {
