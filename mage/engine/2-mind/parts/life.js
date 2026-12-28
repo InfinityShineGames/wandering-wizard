@@ -37,7 +37,7 @@ const PACE = 81 /* 걷는 빠르기(m/분) */,
 export const make = (C, M, W, X) => {
   const A = C.lore;
   if (!A) return {};
-  const lidded = X.T.lid,
+  const lidded = (m, p) => X.T.lid(m, p, once(m, 'blocks', () => M.blocks(m))),
     N = linesOf(A),
     MINE = new WeakMap();
   // 셈은 몸 하나를 읽는다. 나도 몸이고, 남의 몸은 내가 믿는 대로다(as). m.whose 는 그 몸을 떠올린 사람이다
@@ -84,20 +84,25 @@ export const make = (C, M, W, X) => {
     },
     now = (m) => once(m, 'now', () => move(m, m.self.g.tired, left(m))),
     usual = (m) => once(m, 'usual', () => move(m, 25, 480)),
+    /* 이 앎으로 센 것들. 앎이 바뀌면 다 버린다 */ shelf = (m) => {
+      const r = root(m),
+        c = MINE.get(r);
+      if (c && c.v === m.kv) return c;
+      const o = { v: m.kv, L: new Map(), K: new Map(), near: null, brink: new Map(), heal: new Map(), rise: new Map(), by: new Map(), at: new Map(), gap: new Map(), reach: new Map() };
+      MINE.set(r, o);
+      return o;
+    },
     dark = (m) => darkAt((m.t % 86400) / 3600) > 0.7,
     sky = (m, p) => (m.sky?.rain && !(p && lidded(m, p)) ? '비' : dark(m) ? '밤' : '낮'),
     /* 겪어 고친 것이 물려받은 것을 덮는다. m.know { 무엇: { 느낌: 하나마다 달라지는 만큼 } }. 고칠 때마다 m.kv 가 오른다 */ mine = (m, key, from, f = (e) => e) => {
-      let c = MINE.get(root(m));
-      if (!c || c.v !== m.kv) MINE.set(root(m), (c = { v: m.kv, L: new Map() }));
-      if (!c.L.has(key)) c.L.set(key, m.know[key] ? f({ ...(from() ?? {}), ...m.know[key] }) : from());
-      return c.L.get(key);
+      const L = shelf(m).L;
+      if (!L.has(key)) L.set(key, m.know[key] ? f({ ...(from() ?? {}), ...m.know[key] }) : from());
+      return L.get(key);
     },
-    /* 앎이 그대로인 동안은 한 번만 센다 */ kept = (m, key, f) => {
-      let c = MINE.get(root(m));
-      if (!c || c.v !== m.kv) MINE.set(root(m), (c = { v: m.kv, L: new Map() }));
-      c.K ??= new Map();
-      let r = c.K.get(key);
-      if (r === undefined) c.K.set(key, (r = f() ?? null));
+    /* 앎이 그대로인 동안은 한 번만 센다. 칸마다 따로 둔다 */ kept = (m, key, f, on = 'K') => {
+      const K = shelf(m)[on];
+      let r = K.get(key);
+      if (r === undefined) K.set(key, (r = f() ?? null));
       return r;
     },
     /* 겪어 본 것이 아니면, 가장 닮은 것에 대해 아는 것을 닮은 만큼만 */ like = (m, i, f) => {
@@ -117,8 +122,7 @@ export const make = (C, M, W, X) => {
     })),
     /* 거리의 칸: 겪어 본 거리들, 겪어 본 데가 없으면 손 닿는 데부터 두 배씩 */ band = (i, d) => (A.gaps(i).length ? A.gaps(i) : AWAY).reduce((a, g) => (Math.abs(g - d) < Math.abs(a - d) ? g : a)),
     /* 곁에 있을 만한 거리들: 겪은 줄에 있거나, 살면서 그렇더라고 안 것 */ gaps = (m, i) => {
-      let c = MINE.get(root(m));
-      if (!c || c.v !== m.kv) MINE.set(root(m), (c = { v: m.kv, L: new Map() }));
+      const c = shelf(m);
       if (!c.near) {
         c.near = new Map();
         for (const k in m.know) {
@@ -129,7 +133,7 @@ export const make = (C, M, W, X) => {
         }
       }
       const more = c.near.get(A.same(i));
-      return more ? [...A.gaps(i), ...more].sort((a, b) => a - b) : A.gaps(i);
+      return more ? kept(m, i, () => [...A.gaps(i), ...more].sort((a, b) => a - b), 'gap') : A.gaps(i);
     },
     /* 한 번에 이만큼도 안 달라지면 아무 보람도 탈도 없는 것이다 */ plain = (e) => e && Object.fromEntries(Object.entries(e).filter(([n, v]) => n === 'sec' || v >= 1 || v <= -1)),
     /* 삼키면 그 자리에서 하나마다 */ bite = (m, i) => mine(m, 'e ' + A.same(i), () => { const l = like(m, i, (b) => bite(m, b)); return l ? l.e && plain(l.e) : A.eats(i); }, plain),
@@ -152,12 +156,12 @@ export const make = (C, M, W, X) => {
     }),
     /* 벌써 한 일이 앞으로 마저 할 만큼: 마음에 남은 것마다 */ due = (m, g) => Object.entries(m.trace).reduce((s, [key, n]) => s + (after(m, key)?.[g] ?? 0) * n * LATE, 0),
     /* 제 몸으로 하는 것 */ self = (m) => A.self().map((o) => ({ do: o.do, e: later(m, 's ' + o.do, mine(m, 's ' + o.do, () => o.e, plain)) })),
-    /* 아무것도 안 하면 분마다 오르는 만큼. 밤에만 오르는 것은 밤의 몫만 */ rise = (m, g) => Math.max(0, ((bare(m, 'stand', '낮')[g] ?? 0) + (bare(m, 'stand', '밤')[g] ?? 0)) / 120),
+    /* 아무것도 안 하면 분마다 오르는 만큼. 밤에만 오르는 것은 밤의 몫만 */ rise = (m, g) => kept(m, g, () => Math.max(0, ((bare(m, 'stand', '낮')[g] ?? 0) + (bare(m, 'stand', '밤')[g] ?? 0)) / 120), 'rise'),
     /* 몸의 느낌 모두: 필요마다, 그리고 앓는 만큼과 다친 만큼 */ all = (b) => ({ ...b.g, sick: b.sick ?? 0, hurt: Math.min(100, Object.values(b.wounds ?? {}).reduce((s, v) => s + v, 0)) }),
     /* 지금의 몸. 이미 삼킨 것이 마저 풀 만큼은 풀린 것으로, 마저 앓게 할 만큼은 앓는 것으로 친다. 앞으로 더 아쉬워질 만큼은 그때 가서 겪는다. 삼키기 · 있기 · 앞날 셈이 모두 이것에서 시작한다 */ state = (m) =>
       once(m, 'state', () => Object.fromEntries(Object.entries(all(m.self)).map(([g, x]) => [g, Math.max(0, Math.min(100, x + (m.self.g[g] === undefined ? due(m, g) : Math.min(0, due(m, g)))))]))),
     /* 그만큼 앓거나 다치면 다 나을 때까지 견디는 것. 하루에 낫는 만큼은 누워 있어 보니 그렇더라는 것에서 */ ail = (m, g, x) => {
-      const r = Math.max(...['stand', 'sit', 'lie'].flatMap((q) => ['낮', '밤'].map((s) => -(bare(m, q, s)[g] ?? 0) / 60)), MEND / DAY);
+      const r = kept(m, g, () => Math.max(...['stand', 'sit', 'lie'].flatMap((q) => ['낮', '밤'].map((s) => -(bare(m, q, s)[g] ?? 0) / 60)), MEND / DAY), 'heal');
       return pile(x, -r, Math.min(100, Math.max(0, x)) / r);
     },
     /* 함께 오는 해 [[지금보다 더 앓고 다치는 만큼을 나을 때까지, 더 나빠질 데가 남은 만큼(분마다)], …]. 앓는 것도 다치는 것도 저마다 끝이 있다 */ toll = (m, e, n = 1) => {
@@ -167,7 +171,7 @@ export const make = (C, M, W, X) => {
         .map((g) => [ail(m, g, (G[g] ?? 0) + e[g] * n) - ail(m, g, G[g] ?? 0), Math.max(0, 100 - press(G[g] ?? 0))]);
     },
     harm = (m, e, n = 1) => toll(m, e, n).reduce((s, [q]) => s + q, 0),
-    /* 느낌 g 가 끝까지 가 있으면 분마다 더 드는 것: 그대로 두면 앓거나 다친다고 아는 만큼 */ brink = (m, g) => Object.values(later(m, 'x ' + g, mine(m, 'x ' + g, () => A.brink(g)) ?? {})).reduce((s, r) => s + Math.max(0, r), 0) * (DAY / 60),
+    /* 느낌 g 가 끝까지 가 있으면 분마다 더 드는 것: 그대로 두면 앓거나 다친다고 아는 만큼 */ brink = (m, g) => kept(m, g, () => Object.values(later(m, 'x ' + g, mine(m, 'x ' + g, () => A.brink(g)) ?? {})).reduce((s, r) => s + Math.max(0, r), 0) * (DAY / 60), 'brink'),
     /* 느낌 g 가 x 에서 분마다 r 씩 달라지는 것을 t 분 견디는 것. 끝이 가까울수록 앓을 만큼도 든다. 삼키기 · 있기 · 하루 셈이 모두 이것으로 잰다 */ bear = (m, g, x, r, t) => ((b) => pile(x, r, t) + (b ? b * brim(x, r, t) : 0))(brink(m, g)),
     felt = (m) => Object.keys(m.self.g);
   // a 가 b 위에 얹혀 있나. on 은 얹었다고 그려 본 것
@@ -259,11 +263,15 @@ export const make = (C, M, W, X) => {
     if (SORT.has(T)) return SORT.get(T);
     const kin = new Map(),
       base = new Map(),
-      I = { kin, base, heat: [], bed: [], wrap: [], food: [] };
+      I = { kin, base, heat: [], /* 곁에 있어서 나은 것이 하나라도 있는 것. 그 곁으로 갈 까닭이 되는 것은 이것뿐이다 */ good: [], bed: [], wrap: [], food: [] };
     for (const t of T) {
       (kin.get(t.kin) ?? kin.set(t.kin, []).get(t.kin)).push(t);
       ((b) => (base.get(b) ?? base.set(b, []).get(b)).push(t))(A.base(t.kin));
-      if (gaps(m, t.kin).length && !t.s.in && t.s.hand === undefined) I.heat.push(t);
+      const near = kept(m, t.kin, () => ((L) => ({ far: 2 * (L.at(-1) ?? -1), good: L.some((g) => Object.values(beside(m, t.kin, g) ?? {}).some((v) => v < 0)) }))(gaps(m, t.kin)), 'reach');
+      if (near.far >= 0 && !t.s.in && t.s.hand === undefined) {
+        I.heat.push({ t, far: near.far });
+        if (near.good) I.good.push(t);
+      }
       if (!t.s.in) {
         if (t.s.hand === undefined && laidOn(m, t.kin, 'under')) I.bed.push(t);
         if (laidOn(m, t.kin, 'over')) I.wrap.push(t);
@@ -302,13 +310,17 @@ export const make = (C, M, W, X) => {
   // 그 바닥을 덮은 물. 없으면 null. 거기 앉거나 누우면 물에 몸을 대는 것이다
   const pool = (m, p) => (C.shore.length && C.land.deep(m, p[0], p[2]) > 0.02 ? A.kin({ like: C.shore.reduce((a, o) => (gap(o.p, p) < gap(a.p, p) ? o : a)).like, n: 1 }).i : null);
   const rates = (m, T, p, pose, sk, { bed, wrap, extra } = {}) => {
-    const e = { ...later(m, 'p ' + pose + ' ' + sk, bare(m, pose, sk)) },
+    const e = { ...kept(m, pose + sk, () => later(m, 'p ' + pose + ' ' + sk, bare(m, pose, sk)), 'at') },
       add = (q) => {
         for (const n in q ?? {}) e[n] = (e[n] ?? 0) + q[n];
       };
-    const by = (i, d) => d < 2 * (gaps(m, i).at(-1) ?? -1) && add(later(m, 'n ' + A.same(i) + ' ' + band(i, d), beside(m, i, d) ?? {})),
-      on = (i, how) => add(later(m, how[0] + ' ' + A.same(i), laidOn(m, i, how) ?? {}));
-    for (const t of sorted(m, T).heat) if (!t.hid && t.from === 0) by(t.kin, gap(t.p, p));
+    const by = (i, d) => d < 2 * (gaps(m, i).at(-1) ?? -1) && add(kept(m, i * 1e6 + Math.round(d * 1e4), () => later(m, 'n ' + A.same(i) + ' ' + band(i, d), beside(m, i, d) ?? {}), 'by')),
+      on = (i, how) => add(kept(m, how + i, () => later(m, how[0] + ' ' + A.same(i), laidOn(m, i, how) ?? {}), 'at'));
+    for (const { t, far } of sorted(m, T).heat) {
+      if (t.hid || t.from !== 0) continue;
+      const d = gap(t.p, p);
+      if (d < far) by(t.kin, d);
+    }
     for (const s of borne(m)) by(s.kin, gaps(m, s.kin)[0] ?? 0);
     if (extra) by(extra.kin, gap(extra.p, p));
     if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
@@ -336,7 +348,7 @@ export const make = (C, M, W, X) => {
         }
       };
     put(from, {}, 0);
-    /* 있을 만한 데는 어디든이다. 곁의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ if (!night && I.heat.some((t) => t.from === 0 && !t.hid && beside(m, t.kin, gap(t.p, from))))
+    /* 있을 만한 데는 어디든이다. 곁의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ if (!night && I.heat.some(({ t }) => t.from === 0 && !t.hid && beside(m, t.kin, gap(t.p, from))))
       for (const r of [1.5, 3, 6])
         for (const [c, s] of ROUND) {
           const x = from[0] + r * c,
@@ -346,7 +358,7 @@ export const make = (C, M, W, X) => {
           const w = pool(m, [x, y, z]);
           for (const pose of ['stand', 'sit', 'lie']) L.push({ p: [x, y, z], pose, min: walk(m, from, [x, y, z]), ...(w !== null && !laidOn(m, w, 'under') ? { odd: 'u ' + A.same(w) } : {}) });
         }
-    for (const t of new Set([...I.heat, ...I.bed])) {
+    for (const t of new Set([...I.good, ...I.bed])) {
       if (t.s.in || t.hid) continue;
       if (t.from > 0) {
         /* 곧 될 것 곁에서 기다린다 */ if (t.grown && t.from < 60) for (const g of gaps(m, t.kin)) put(aside(t.p, from, g), { extra: t, wait: t.from }, walk(m, from, t.p));
@@ -536,7 +548,7 @@ export const make = (C, M, W, X) => {
       b = base(m),
       L = [],
       hand = (i) => m.self.hands.findIndex((q) => kin(q) === i),
-      /* 사는 데 쓰이는 것들 */ use = new Set([...felt(m).flatMap((g) => ways(m, T, g, b).flatMap((o) => [o.t, o.make?.a, o.make?.b])), ...sorted(m, T).heat, ...sorted(m, T).bed, ...sorted(m, T).wrap].filter((o) => o?.s && !o.s.in && !o.grown)),
+      /* 사는 데 쓰이는 것들 */ use = new Set([...felt(m).flatMap((g) => ways(m, T, g, b).flatMap((o) => [o.t, o.make?.a, o.make?.b])), ...sorted(m, T).good, ...sorted(m, T).bed, ...sorted(m, T).wrap].filter((o) => o?.s && !o.s.in && !o.grown)),
       cost = (a, i, to) => {
         const h = hand(i);
         return h >= 0 ? { h, min: walk(m, p, to) + HAND } : { h, min: hard(m, 'grip', a, walk(m, p, a.p)) + walk(m, a.p, to) + (m.self.hands.length ? 2 : 1) * HAND };
@@ -801,7 +813,8 @@ export const make = (C, M, W, X) => {
               return Math.max(0, living(m, world(m, things(m).flatMap((s) => (s !== t.s ? [s] : s.n > n + 0.05 ? [{ ...s, n: s.n - n }] : [])))).sum - Z.sum) / n;
             }),
       sk = sky(m, p),
-      r0 = (g) => (bare(m, 'stand', sk)[g] ?? 0) / 60,
+      up = bare(m, 'stand', sk),
+      r0 = (g) => (up[g] ?? 0) / 60,
       /* 느낌이 그만큼인 채로 하루를 견디는 것. 한 일이 나아지게 했는지를 이것으로 안다 */ whole = (g, k) => bear(m, g, k, 0, DAY),
       /* 그 길로 삼키는 것의 이름 */ keyOf = (o) => (o.odd ? { try: o.odd } : o.self ? { self: 1 } : o.t?.s.hand !== undefined ? { hand: o.t.s.hand } : { at: spot((o.t ?? o.make.b).p) });
     /* 지닌 것을 가지고 거기 가면 거기 있는 것과 지닌 것이 서로 어떻게 되나(불붙은 것을 든 채 눕는 잠자리) */ const drag = (o) => {
