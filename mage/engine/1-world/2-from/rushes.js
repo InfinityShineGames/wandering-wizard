@@ -1,9 +1,17 @@
-// 흐르는 물이 어디서 얼마나 힘을 잃고 있나 [{ p, W }]. 처음 지도의 물길인지 살면서 튼 도랑인지 넘친 물인지 묻지 않는다. 가까운 칸은 한데 묶는다
-const WIDE = 2; /* 한데 묶는 너비(m) */
-export const make = ({ ground, rev }) => {
+// 흐르는 물이 어디서 얼마나 힘을 잃고 있고, 거기서 난 소리가 이 자리에 얼마나 들리나. 처음 지도의 물길인지 살면서 튼 도랑인지 넘친 물인지 묻지 않는다
+import { fade } from '../../0-kernel/say.js';
+import { farther, hums } from '../../0-kernel/sound.js';
+const WIDE = 2 /* 가까운 칸은 이 너비로 한데 묶는다(m) */,
+  KEEP = 400 /* 붙들어 두는 귀의 수. 넘으면 버리고 다시 센다. 답은 그대로다 */,
+  FAINT = 0.0005; /* 남은 것을 막힘 없이 다 더해도 이만큼이면 그친다. 들리는 문턱의 마흔에 하나 */
+// rev 물이 바뀐 판, seen 소리를 막는 것이 바뀐 판
+export const make = ({ ground, rev, seen, muffles }) => {
   let was = -1,
-    L = [];
-  return () => {
+    L = [],
+    at = '',
+    EARS = new Map(); /* 듣는 데 → 들리는 것. 물이나 막는 것이 바뀌면 처음부터 */
+  // [{ p, W }]
+  const list = () => {
     if (was === rev()) return L;
     was = rev();
     const M = new Map();
@@ -15,4 +23,33 @@ export const make = ({ ground, rev }) => {
     }
     return (L = [...M.values()].map((o) => ({ p: [o.x / o.W, o.y / o.W, o.z / o.W], W: o.W })));
   };
+  // 귀 e 에 들리는 물소리 { loud, p 가장 크게 들리는 데 }. 난 데마다 제 길로 온다. 없으면 null
+  const hears = (e) => {
+    const now = rev() + ' ' + seen();
+    if (at !== now || EARS.size > KEEP) {
+      at = now;
+      EARS = new Map();
+    }
+    const key = e.join();
+    if (EARS.has(key)) return EARS.get(key);
+    /* 막힌 것이 없을 때 큰 것부터. 남은 것을 다 더해도 안 들릴 만하면 그친다 */ const L = list().map((o) => {
+        const d = Math.sqrt((o.p[0] - e[0]) * (o.p[0] - e[0]) + (o.p[1] - e[1]) * (o.p[1] - e[1]) + (o.p[2] - e[2]) * (o.p[2] - e[2]));
+        return { p: o.p, d, W: o.W, v: fade(hums(o.W), d) };
+      }).sort((a, b) => b.v - a.v || a.p[0] - b.p[0] || a.p[2] - b.p[2]);
+    let left = L.reduce((s, o) => s + o.v, 0),
+      loud = 0,
+      most = 0,
+      p = null;
+    for (const o of L) {
+      if (left < FAINT) break;
+      left -= o.v;
+      const v = fade(hums(o.W), farther(o.d, muffles(e, o.p)));
+      loud += v;
+      if (v > most) [most, p] = [v, o.p];
+    }
+    const v = p && { loud, p };
+    EARS.set(key, v);
+    return v;
+  };
+  return { list, hears };
 };
