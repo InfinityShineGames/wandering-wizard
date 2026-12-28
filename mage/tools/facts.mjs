@@ -186,9 +186,7 @@ export const READS = {
   'from.currents': (k, x) => list(x.F.currents(k).map(([p, f, sea]) => ({ f, sea }))),
   'from.banks': ALL,
   /* ── 바람과 공기 ── */
-  'from.breeze.wind': SAME('from.breeze.on'),
-  'from.breeze.on': (k, x) => x.F.breeze.on(k),
-  'from.air': (k, x) => x.F.air([x.p[0], x.p[1] + 0.05, x.p[2]]),
+  'from.air': (k, x) => x.F.air(k),
   'from.room.at': SAME('from.air 의 T'),
   'from.room.air': PAIR,
   'from.room.cell': (k, x) => some(x.F.room.cell(x.p)),
