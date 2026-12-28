@@ -6,21 +6,22 @@ import { NOTURN } from '../0-kernel/shape.js';
 import { grounded } from '../0-kernel/touch.js';
 import { DUNG, lean, ROOT } from '../0-kernel/soil.js';
 export const needs = {
-  read: ['growth.all', 'things.of', 'things.kept', 'things.near', 'things.form', 'things.formOf', 'things.boxes', 'things.load', 'things.at', 'things.still', 'bodies.of', 'ground.water', 'ground.y', 'ground.moist', 'ground.fed', 'time.now', 'time.seed', 'sky.wind'],
+  read: ['growth.all', 'things.of', 'things.kept', 'things.near', 'things.form', 'things.formOf', 'things.boxes', 'things.load', 'things.at', 'things.still', 'bodies.of', 'ground.water', 'ground.y', 'ground.moist', 'ground.fed', 'time.now', 'time.seed', 'from.air'],
   submit: ['growth.grow', 'growth.wilt', 'growth.shade', 'growth.reap', 'growth.seed', 'growth.bud', 'ground.feed', 'things.gain', 'things.lose', 'things.move'],
   on: ['things.place'],
 };
-// 한 번에 세는 동안(초) · 물기가 이만하면 목이 마르다, 이만하면 바싹 말랐다. 볕 좋은 날이 네댓새 이어진 만큼(옛 자료의 닷새). 잠정 · 매달린 것을 떨어뜨리는 바람(m/s). 옛 grown.js 의 값
+// 한 번에 세는 동안(초) · 물기가 이만하면 목이 마르다, 이만하면 바싹 말랐다. 볕 좋은 날이 네댓새 이어진 만큼(옛 자료의 닷새). 잠정 · 매달린 데를 스치는 바람이 이보다 셀 때부터 떨어지고, 그보다 SHAKES 만큼 셀 때마다 하나씩의 몫이 진다(m/s). 옛 grown.js 의 12와 60(10m 높이의 바람)을 2m 높이로 옮긴 것. 잠정
 const HOUR = 3600,
   THIRST = 0.15,
   PARCH = 0.02,
-  GALE = 14,
+  GALE = 8.7,
+  SHAKES = 43.5,
   /* 씨를 뿌려 포기 하나가 서는 데 드는 낟알(kg) */ SEED = 0.3,
   /* 볕을 하나도 못 받으면 이만큼(시간) 만에 죽는다. 풀밭에 널을 덮어 둔 동안. 잠정 */ DARK = 15 * 24,
   /* 땅에 닿은 것으로 치는 틈(m). 잠정 */ TOUCH = 0.05;
 const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
 export const make = (read, submit, truth, known) => {
-  const { growth, things, bodies, ground, time, sky } = read,
+  const { growth, things, bodies, ground, time, from } = read,
     why = truth.why;
   // 땅심이 덜한 만큼. 옛 엔진의 식
   const rich = (o, g) => (g.poor ? g.poor.slope - ((g.poor.slope - g.poor.least) * lean(ground.fed(o.p[0], o.p[2], ROOT))) / 1.125 : 1),
@@ -97,9 +98,11 @@ export const make = (read, submit, truth, known) => {
       ill = !base ? o.live : hurt - heal;
     if (D) ops.push(...D.ops);
     if (ill) ops.push(['growth.wilt', o.k, ill]);
-    /* 받치던 나무가 없어졌거나 센 바람이 불면 매달린 것이 떨어진다 */ const part = !base ? 1 : sky.wind() >= GALE && o.of !== undefined ? Math.min(0.6, (sky.wind() - 12) / 60) : 0;
-    if (part) for (const x of L) {
-      const n = things.form(x.k).flows ? x.n * part : Math.floor(x.n * part + chance(time.seed(), t, o.k, '바람에 떨어짐', ...x.at.p.map((v) => Math.floor(v * 50))));
+    /* 받치던 나무가 없어졌거나 매달린 데에 센 바람이 불면 떨어진다 */ let part = 0;
+    for (const x of base && o.of === undefined ? [] : L) {
+      const q = base ? Math.max(0, Math.min(0.6, (from.air(x.k).v - GALE) / SHAKES)) : 1,
+        n = !q ? 0 : things.form(x.k).flows ? x.n * q : Math.floor(x.n * q + chance(time.seed(), t, o.k, '바람에 떨어짐', ...x.at.p.map((v) => Math.floor(v * 50))));
+      part = Math.max(part, q);
       if (n > 0) ops.push(['things.move', x.k, Math.min(n, x.n), x.at, { p: x.at.p, ...(x.at.q ? { q: x.at.q } : {}) }]);
     }
     if (o.live > 0 && base && !part) {

@@ -4,6 +4,8 @@ import ok from 'node:assert/strict';
 import { world, man, rest, grip, force } from './kit.js';
 import { more } from './tools.js';
 import { load } from '../0-land/load.js';
+import { scene } from './kit4.js';
+import { steady } from './skies.js';
 import { nowOf } from '../0-kernel/force.js';
 const L = load('river'),
   kinds = {
@@ -108,4 +110,23 @@ test('벤 자국의 깊이는 벤 만큼이다. 베어 둔 막대가 젖고 썩�
   };
   ok.deepEqual([{ wet: 1 }, { rot: 0.7 }, { burnt: 0.6 }].map((s) => lies(0.7, s)), [1, 1, 1]);
   ok.equal(lies(1, {}), 2);
+});
+test('바람을 한 번 버틴 막대도 썩거나 베이거나 타면 다시 잰다. 줄곧 산 세계와 저장해 이은 세계가 같다', () => {
+  const kinds = { 막대: { mat: '나무', parts: [{ rod: [[0, 0, 0], [0, 3, 0]], r: 0.01 }] } },
+    copy = (x) => JSON.parse(JSON.stringify(x)),
+    run = (d, wind = 9) => {
+      const make = (saved) => scene([{ kind: '막대', at: { p: [0, -0.4, 0] } }], { saved, more: { kinds, top: { start: 36000, sky: steady({ wind }) } } }),
+        a = make();
+      a.run(600);
+      const k = a.find('막대').k;
+      a.own.things.do.turn(k, d.cut ? { work: { 'cut:0:-1.1': d.cut * a.bench.from.need(k, 0) } } : d);
+      a.run(600);
+      const b = make(copy(a.save()));
+      a.run(1200), b.run(1200);
+      ok.equal(JSON.stringify(a.save()), JSON.stringify(b.save()), JSON.stringify(d));
+      return a.T.all().filter((o) => o.kind === '막대').length;
+    };
+  ok.equal(run({ rot: 0.05 }), 1);
+  for (const d of [{ rot: 0.9 }, { cut: 0.9 }, { burnt: 0.65 }]) ok.ok(run(d) > 1, JSON.stringify(d));
+  /* 짝: 바람이 없으면 썩어도 서 있다 */ ok.equal(run({ rot: 0.9 }, 1), 1);
 });

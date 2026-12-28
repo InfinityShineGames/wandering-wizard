@@ -1,7 +1,7 @@
 // 살에 닿는 것과 막힌 숨. 비, 바람, 불의 뜨거움, 물, 모자란 숨이 닿기 시작하고 그치고 눈에 띄게 달라질 때 한 번씩 느낀다. 하던 일은 그래서 끊기고, 자던 사람은 그래서 깬다
 import { breath } from '../0-kernel/body.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.form', 'bodies.all', 'time.now', 'sky.rain', 'ground.run', 'from.rain', 'from.breeze', 'from.burn', 'from.deep'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.form', 'bodies.all', 'time.now', 'sky.rain', 'ground.run', 'from.rain', 'from.air', 'from.burn', 'from.deep'],
   submit: ['bodies.feel', 'bodies.told', 'bodies.wake'],
   on: ['sky.turn', 'fire.light', 'ground', 'bodies.gasp'],
 };
@@ -23,7 +23,7 @@ export const make = (read, submit) => {
       low = things.pose(b.k) === 'lie',
       head = [p[0], p[1] + things.form(b.k).hi[1], p[2]],
       { q, dir } = from.burn.warmth([p[0], p[1] + (low ? 0.2 : 0.8), p[2]], low ? 0.35 : 0.2, b.k),
-      air = from.breeze.on(b.k),
+      air = from.air(b.k),
       ops = [];
     tell(b, 'hot', q, { dir: dir?.map(r2) }, ops);
     tell(b, 'rain', sky.rain() ? sky.rain() * from.rain.at(head) : 0, {}, ops);
