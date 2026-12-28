@@ -161,7 +161,6 @@ export const READS = {
   'from.mark': SAME('things.at'),
   'from.above': SAME('things.form'),
   /* ── 물 ── */
-  'from.blood.now': (k, x) => (x.b ? x.F.blood.now(k) : undefined),
   'from.sunk': (k, x) => list(x.F.sunk(k)),
   'from.bath': (k, x) => x.F.bath(k) ?? undefined,
   'from.sea': LAND,
