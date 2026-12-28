@@ -6,7 +6,7 @@ import { first, pass, show } from '../0-kernel/gene.js';
 import { make as blood, parents } from '../3-run/blood.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';
-import { town } from './kit.js';
+import { born, even, sleep, tell } from '../2-mind/bent.js';
 const near = (a, b, e = 0.002) => ok.ok(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${a} ${b}`);
 // 잘게 쪼개 더한 것
 const sum = (f, x, r, n) => {
@@ -35,15 +35,6 @@ test('견디는 힘: 때로 쌓은 넓이와 가장 싸게 사는 법이 잘게 
     }
   }
 });
-// 배고픈 이가 9m 앞의 빵을 언제 먹나(분)
-const eats = (nature, o = {}) => {
-  const w = town([{ key: o.key ?? 1000, home: 0, at: [0, 0, -5], nature, body: { hunger: 6, thirst: 0, tired: o.tired ?? 5, sleepy: 0 } }], [{ kind: '빵', n: 1, at: { p: [0, 0, 5] } }], { homes: [[0, 0]], start: 25200 });
-  for (let t = 0; t < 600; t++) {
-    w.run(60);
-    if (w.log[0].some((v) => v.did?.some((d) => d.do === 'gulp' && d.n > 0))) return t;
-  }
-  return Infinity;
-};
 test('물려받기: 부모마다 둘 가운데 하나를 받고, 드물게만 달라진다. 형제는 서로 다를 수 있다', () => {
   const A = [0.1, 0.3],
     B = [0.6, 0.9],
@@ -97,4 +88,44 @@ test('물려받기: 부모의 성격이 살며 변해도 그 몸에서 난 아�
   ok.equal(JSON.stringify(Object.fromEntries(Object.keys(dad.genes).map((n) => [n, pass(own.bodies.read.of(dad.k).genes[n], mom.genes[n], 4242, n)]))), was);
   /* 까닭을 뒤집으면: 타고난 것이 달랐으면 아이도 다르다 */ ok.notEqual(JSON.stringify(Object.fromEntries(Object.keys(dad.genes).map((n) => [n, pass([0.99, 0.98], mom.genes[n], 4242, n)]))), was);
   /* 몸에서 드러난 것이 태어날 때 마음에 건네졌다 */ for (const n in mom.genes) ok.equal(minds.get(mom.k).save().inborn[n], show(mom.genes[n]));
+});
+const life = (nature, L) => {
+  const m = { nature: even(nature) };
+  born(m);
+  for (const day of L) {
+    for (const [what, real, priced, side] of day) tell(m, what, real, priced, side);
+    sleep(m);
+  }
+  return m;
+};
+test('겪은 일: 정말 온 것이 매긴 값보다 크면 오르고 작으면 내린다. 같으면 그대로다', () => {
+  const [up, down, same] = [[5000, 100], [100, 5000], [700, 700]].map(([r, p]) => life({}, [[['겁', r, p]]]).nature.겁);
+  ok.ok(up > 0.5 && down < 0.5 && same === 0.5, `${up} ${down} ${same}`);
+  /* 매기는 값을 줄이는 손잡이는 거꾸로다: 탈이 날 줄 알았는데 안 났으면 의지가 오른다 */ ok.ok(life({}, [[['의지', 0, 3000, -1]]]).nature.의지 > 0.5);
+  ok.ok(life({}, [[['의지', 9000, 3000, -1]]]).nature.의지 < 0.5);
+});
+test('겪은 일: 하루에 ±0.02, 타고난 데서 ±0.25를 못 벗어나고, 고집이 셀수록 덜 옮겨진다. 타고난 것은 안 바뀐다', () => {
+  const big = [['겁', 1e9, 0]];
+  for (const 고집 of [0, 0.5, 1]) {
+    const m = life({ 고집, 겁: 0.4 }, Array.from({ length: 3000 }, () => big));
+    ok.ok(life({ 고집, 겁: 0.4 }, [big]).nature.겁 - 0.4 < 0.025);
+    ok.ok(m.nature.겁 > 0.6 && m.nature.겁 <= 0.65, `${m.nature.겁}`);
+    ok.equal(m.inborn.겁, 0.4);
+  }
+  const by = [0, 0.5, 1].map((고집) => life({ 고집 }, Array(10).fill(big)).nature.겁);
+  ok.ok(by[0] > by[1] && by[1] > by[2], `${by}`);
+  /* 자료의 끝 밖으로도 안 나간다 */ ok.equal(life({ 겁: 0.95 }, Array(3000).fill(big)).nature.겁, 1);
+});
+test('겪은 일: 자고 나야 배어들고, 하루 안의 차례와 상관없고, 거꾸로 겪으면 돌아온다', () => {
+  const m = { nature: even({}) };
+  born(m);
+  tell(m, '겁', 5000, 0);
+  ok.equal(m.nature.겁, 0.5);
+  ok.equal(sleep(m), 1);
+  ok.ok(m.nature.겁 > 0.5);
+  /* 겪은 것 없이 잔 밤에는 그대로다 */ ok.equal(sleep(m), 0);
+  const A = [['겁', 3000, 0], ['겁', 0, 900], ['창의력', 50, 0]];
+  ok.deepEqual(life({}, [A]).nature, life({}, [[...A].reverse()]).nature);
+  const back = life({}, [...Array(20).fill([['겁', 5000, 0]]), ...Array(20).fill([['겁', 0, 5000]])]).nature.겁;
+  ok.ok(Math.abs(back - 0.5) < 0.01, `${back}`);
 });
