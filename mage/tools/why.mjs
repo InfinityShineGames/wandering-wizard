@@ -1,8 +1,8 @@
-// 한 사람의 하루를 까닭과 함께 뽑는다. node tools/why.mjs <시간> <시작하는 시> <하루.json>
+// 한 사람의 하루를 까닭과 함께 뽑는다. node tools/why.mjs <시간> <시작하는 시> <하루.json> [마당] [처음 기억의 파일]
 // 스무 초마다 <하루.json>.save 에 세계째 적어 둔다. 끊기면 같은 명령을 다시 부른다. 적어 둔 데서 잇는다 · 화면으로 굽는 것은 tools/whypage.mjs
 // 때마다 무엇을 느끼고, 무엇무엇을 견주어 무엇을 골랐고, 그 까닭이 된 앎은 어디서 왔고, 정말 어떻게 되었나
 // 세계도 마음도 건드리지 않는다. 엔진이 들여다보라고 내놓은 것(think 의 compared, life 의 looked)만 읽는다
-// 땅은 시험에 쓰는 마당 하나(개울 · 침대 · 양동이 · 마 · 나뭇가지 · 불붙은 토막)다. 마을은 여기서 돌리지 않는다
+// 땅은 시험에 쓰는 마당 하나(개울 · 침대 · 양동이 · 마 · 나뭇가지 · 불붙은 토막)다. 마당의 이름은 아래 YARDS. 마을은 여기서 돌리지 않는다
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -11,17 +11,28 @@ import { yard, K, B } from '../scenes/tmp/kit.mjs';
 import { compared } from '../engine/2-mind/think.js';
 import { looked } from '../engine/2-mind/parts/life.js';
 import { make as marks } from '../engine/2-law/sense/marks.js';
+import { boxOf, bounds } from '../engine/0-kernel/shape.js';
 const [H = 24, start = 6] = process.argv.slice(2, 4).map(Number),
   FILE = process.argv[4] ?? 'out/하루.json',
   SAVE = FILE + '.save',
   /* 끊겼던 데 */ old = fs.existsSync(SAVE) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(SAVE))) : null,
   SEE = { water: [5, 7, -2.5, 2.5], half: 8 },
   FIRE = [-0.8, 0, 2],
+  /* 마당마다 다른 것만. 규칙은 모두 하나다 */ YARDS = {
+    '다 있는 마당': {},
+    '날마가 없는 마당': { food: ['익은 마'] },
+    '불이 없는 마당': { cold: 1 },
+    '날마도 불도 없는 마당': { food: ['익은 마'], cold: 1 },
+  },
+  YARD = process.argv[5] ?? '다 있는 마당',
+  Y = YARDS[YARD],
+  /* 견주어 볼 처음 기억. 안 대면 엔진에 있는 것(engine/test/lived.json) */ MEM = process.argv[6],
   r = (v, d = 1) => (typeof v === 'number' ? Math.round(v * 10 ** d) / 10 ** d : v),
   /* 세 자리까지 */ three = (v) => (typeof v === 'number' && Number.isFinite(v) ? +v.toPrecision(3) : undefined),
   each = (o, f) => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, f(v)])),
   few = (o, least = 0.05) => Object.fromEntries(Object.entries(o ?? {}).filter(([k, v]) => k !== 'sec' && Math.abs(v) >= least).map(([k, v]) => [k, r(v, 2)]));
-const w = yard({ n: 12, H: 0, h: start, saved: old?.world, x: SEE.water[0], pick: ['디딤나무'], who: { nature: { 성미: 0.3 }, clad: [{ kind: '옷' }] }, more: [{ kind: '디딤나무', at: { p: FIRE } }, ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: '나뭇가지', at: { p: [-1.2 + i * 0.25, 0, -2] } }))], init: (w) => old || w.own.fire.do.light({ k: w.T.all().find((o) => o.kind === '디딤나무').k, t: w.own.time.read.now() }) }),
+if (!Y) throw new Error('그런 마당이 없다. 있는 것: ' + Object.keys(YARDS).join(' · '));
+const w = yard({ n: 12, ...(Y.food ? { food: Y.food } : {}), ...(MEM ? { mut: (l) => Object.assign(l, JSON.parse(fs.readFileSync(MEM))) } : {}), H: 0, h: start, saved: old?.world, x: SEE.water[0], pick: ['디딤나무'], who: { nature: { 성미: 0.3 }, clad: [{ kind: '옷' }] }, more: [{ kind: '디딤나무', at: { p: FIRE } }, ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: '나뭇가지', at: { p: [-1.2 + i * 0.25, 0, -2] } }))], init: (w) => old || Y.cold || w.own.fire.do.light({ k: w.T.all().find((o) => o.kind === '디딤나무').k, t: w.own.time.read.now() }) }),
   me = w.k(1),
   M = w.bench.minds.get(me),
   now = w.own.time.read.now,
@@ -35,6 +46,12 @@ const kinOf = (C, i) => {
     { like, look } = ((l) => ({ like: l.like, look: Object.fromEntries(['lit', 'burnt', 'wet', 'thin', 'toast', 'foul', 'steam', 'n'].filter((k) => l[k]).map((k) => [k, l[k]])) }))(C.lore.looks[b]);
   kin[i] = { like, look, sure: r(Math.sqrt(C.lore.trust(+i)), 2) };
 };
+// 그림에 쓸 크기와 빛깔, 흐르는 것인지. 이름은 땅의 자료에 적힌 그대로다
+const kinds = () => Object.fromEntries([...new Set(Object.values(things).map((o) => o.kind))].map((k) => {
+  const Q = K.kinds[k],
+    b = Q.parts ? bounds(Q.parts.map(boxOf)) : null;
+  return [k, { ...(b ? { w: r(b.hi[0] - b.lo[0], 2), d: r(b.hi[2] - b.lo[2], 2) } : {}), hue: Q.hue ?? B.kinds[k]?.hue ?? B.mats[Q.mat]?.hue, ...(Q.flows ? { flows: 1 } : {}) }];
+}));
 // 앎 하나를 지금 믿는 대로 적는다. 달라졌을 때만 한 줄 는다
 const note = (m, S, key) => {
   const life = S.P.find((p) => p.name === 'life'),
@@ -91,7 +108,8 @@ const wrong = (m, C) => {
     out = (A, B) => A.filter((a) => !B.some((b) => b.like === a.like && far(a, b) < 0.4)).map((a) => [a.like, r(a.p[0]), r(a.p[2]), ...(a.t ? [a.t] : [])]);
   return { ghost: out(L, T), blind: out(T, L) };
 };
-let odd = old?.odd ?? 0;
+let odd = old?.odd ?? 0,
+  skies = old?.skies ?? null;
 const judge = M.judge,
   receive = M.receive;
 M.judge = () => {
@@ -106,6 +124,7 @@ M.judge = () => {
     return a;
   }
   const o = { t: m.t, by: Object.keys(why).filter((k) => k !== 'by').concat(why.by ?? []), g: { ...each(m.self.g, r), sick: r(m.self.sick), hurt: r(Math.min(100, Object.values(m.self.wounds ?? {}).reduce((s, v) => s + v, 0))) }, pose: m.self.pose, p: m.self.p.map((v) => r(v, 2)), hands: m.self.hands.map((h) => [h.like, r(h.n ?? 1, 2), ...(h.in ?? []).map((q) => [q.like, r(q.n, 2)])]), what: m.doing?.what, key: m.doing?.key, acts: (a.acts ?? []).map((x) => ({ ...act(x.act), sec: x.for })), ...(S ? wrong(m, S.C) : {}) };
+  if (S) skies ??= S.C.lore.skies;
   if (fresh) {
     const F = firsts(S.L),
       mine = keyOf({ what: m.doing.what, key: m.doing.key });
@@ -180,9 +199,9 @@ const at = (() => {
     return '';
   }
 })();
-const put = () => fs.writeFileSync(FILE, JSON.stringify({ start, H, t0, end: now(), at, see: SEE, nature: M.save().nature, odd, picks, keeps, learned, acts, things, body, feel, kin, beliefs })),
+const put = () => fs.writeFileSync(FILE, JSON.stringify({ yard: YARD, mem: MEM ? path.basename(MEM, '.json') : '', start, H, t0, end: now(), at, see: SEE, nature: M.save().nature, kinds: { ...kinds(), 개울물: { flows: 1, hue: K.kinds.개울물.hue } }, skies, odd, picks, keeps, learned, acts, things, body, feel, kin, beliefs })),
   keep = () => {
-    fs.writeFileSync(SAVE + '~', zlib.gzipSync(JSON.stringify({ world: w.save(), log: { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel }, odd, ids: [...ids], next }), { level: 1 }));
+    fs.writeFileSync(SAVE + '~', zlib.gzipSync(JSON.stringify({ world: w.save(), log: { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel }, odd, skies, ids: [...ids], next }), { level: 1 }));
     fs.renameSync(SAVE + '~', SAVE);
   };
 let quiet = 0,
