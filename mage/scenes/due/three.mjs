@@ -13,7 +13,7 @@ await play({
       w.run(h * 3600 - 300);
       const c = structuredClone(w.mind(1).know);
       w.own.bodies.do.ail(w.k(1), 30);
-      w.run(120);
+      /* 한 시간마다는 돌아본다 */ w.run(3700);
       const k = w.mind(1).know, of = (t) => Object.entries(k).filter(([q, e]) => t(q) && e.sick !== undefined && Math.abs(e.sick - (c[q]?.sick ?? 0)) > 0.05).map(([q, e]) => `${q} +${r(e.sick - (c[q]?.sick ?? 0))}`);
       say(eat ? `마 ${ate}개를 먹고 ${h}시간 뒤 앓음` : '안 먹고 앓음', '| 먹은 것에 돌린 앓음(e 바로 · l e 나중)', of((q) => /^(l )?e /.test(q)).join(' ') || '없음', '| 딴 것에', of((q) => !/^(l )?e /.test(q)).slice(0, 4).join(' ') || '없음');
     }
@@ -23,14 +23,16 @@ await play({
       const w = place({ h: 23, sky: { wind: 0, air: { day: 18, night: 18 } }, who: { at: { pose: 'lie' }, body: { sleepy: 85, tired: 40 } }, first: [0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [d + 0.1 * i, 0.03 * i, 0.1 * i] } })), lit: [0, 1, 2].map((i) => ['나뭇가지', i]) }), k = w.k(1);
       w.own.bodies.do.sleep(k, now(w));
       const p0 = w.at(1);
+      const L = [];
       let up = null, off = null, first = null, h0 = 0;
-      for (let t = 1; t <= 900; t++) {
+      for (let t = 1; t <= 2400; t++) {
         w.run(1);
         if (first === null && hurt(w) > 0) first = t;
         if (up === null && !body(w).asleep) (up = t), (h0 = hurt(w));
         if (off === null && far(w.at(1), p0) > 0.8) off = t;
+        if (t % 240 === 0) L.push(`${t / 60}분 ${body(w).asleep ? '잠' : '깸'} ${hurt(w)}`);
       }
-      say('불까지', d + 'm', '| 처음 상한 때(초)', first ?? '없음', '깬 때', up ?? '안 깸', '그때 상처', h0, '비켜난 때', off ?? '안 비킴', '| 15분 뒤 상처', hurt(w), '불의 세기(kW)', r(w.bench.from.burn.fires().reduce((s, f) => s + f.W, 0) / 1000, 1), '산 채인가', body(w).alive, '|', acts(w, 8));
+      say('불까지', d + 'm', '| 처음 상한 때(초)', first ?? '없음', '깬 때', up ?? '안 깸', '그때 상처', h0, '비켜난 때', off ?? '안 비킴', '| 40분 뒤 상처', hurt(w), '불의 세기(kW)', r(w.bench.from.burn.fires().reduce((s, f) => s + f.W, 0) / 1000, 1), '산 채인가', body(w).alive, '|', L.join(' · '), '|', acts(w, 8));
     }
   }],
   '55-3': ['침대 둘레 2m 안에 있으면 몸이 까닭 없이 식는다 · 안 식는다. 세 시간. 고장: 떠나면 거기가 추웠다는 것을 잊고 되돌아간다. 바른 답: 거기가 추운 데인 줄 남아, 떠난 뒤에도 거기 있으면 딴 데보다 추울 줄 안다', () => {
