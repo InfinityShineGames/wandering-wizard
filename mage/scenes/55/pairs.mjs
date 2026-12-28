@@ -1,7 +1,9 @@
 // 검토 45(마음, 55번)의 뒤집은 짝. node scenes/55/pairs.mjs <이름>. 엔진은 읽기만 한다
 import { yard as yard0, calmMass, G, name, acts, know, live, meter, ms } from './kit.mjs';
 const yard = (o) => calmMass(yard0(o));
+import fs from 'node:fs';
 import { gap } from '../../engine/2-mind/memory.js';
+const LIVED = JSON.parse(fs.readFileSync(new URL('../../engine/test/lived.json', import.meta.url)));
 const food = (n, x = 1.5, z = 1) => Array.from({ length: n }, (_, i) => ({ kind: '마', at: { p: [x, 0, z + i * 0.25] } }));
 const ate = (w) => w.did(1).filter((d) => d.act.do === 'gulp' && d.act.what.like === '마').reduce((s, d) => s + (d.n ?? 0), 0);
 // 나중에 앓게 한다: q(w) 가 준 만큼이 두 시간 뒤에 온다
@@ -13,7 +15,9 @@ const P = {
     for (const [t, set] of [['모름', null], ['그 자리에서 앓는다', 'n'], ['나중에 앓는다', 'l n']]) {
       const w = yard({ h: 21, water: null, body: { tired: 70, sleepy: 90 }, p: [-1, 0, 2], more: [{ kind: '돌', at: { p: [3, 0, 1.2] } }, { kind: '침대', at: { p: [3, 0, 2] } }] });
       const m = w.mind(1);
-      if (set) { for (const g of ['0.4', '0.8', '1.6']) { m.know[`${set} 18 ${g}`] = { sick: 30 }; m.seen[`${set} 18 ${g}`] = { one: 1, n: { sick: 1e5 }, t: m.t }; } m.kv++; }
+      /* 돌의 이름표는 처음 기억을 다시 잴 때마다 바뀐다. 번호로 적어 두면 딴것에 대한 앎이 된다 */ const S = LIVED.look.flatMap((q, i) => (q.like === '돌' ? [i] : []));
+      if (!S.length) throw new Error('처음 기억에 돌이 없다. 이 짝은 아무것도 안 잰다');
+      if (set) { for (const i of S) for (const g of ['0', '0.4', '0.8', '1.6']) { m.know[`${set} ${i} ${g}`] = { sick: 30 }; m.seen[`${set} ${i} ${g}`] = { one: 1, n: { sick: 1e5 }, t: m.t }; } m.kv++; }
       w.run(1);
       let n = 0, b = 0;
       live(w, 3, () => { const p = w.mind(1).self.p; if (gap(p, [3, 0, 1.2]) < 1.7) n++; if (gap(p, [-3, 0.4, 2]) < 1) b++; });
