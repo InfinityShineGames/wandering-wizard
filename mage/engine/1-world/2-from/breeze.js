@@ -77,9 +77,19 @@ export const make = ({ blocks, rev, sky, things, time, ground, pass, alike }) =>
       N = M.get(d.join()) ?? M.set(d.join(), new Map()).get(d.join());
     }
     if (N.size > KEEP) N.clear();
-    const key = p.join() + (k ? ' ' + k : '');
-    let v = N.get(key);
-    if (v === undefined) N.set(key, (v = SWAY.map(([c, n, w]) => [w, lets(p, -(d[0] * c - d[1] * n), -(d[1] * c + d[0] * n), (b) => b.k === k)])));
+    const make = () => SWAY.map(([c, n, w]) => [w, lets(p, -(d[0] * c - d[1] * n), -(d[1] * c + d[0] * n), (b) => b.k === k)]);
+    let v;
+    if (k) {
+      /* 물건 하나의 점은 몇 안 된다. 글로 바꾸지 않고 그대로 견준다 */ const L = N.get(k) ?? N.set(k, []).get(k);
+      v = L.find((x) => x.p[0] === p[0] && x.p[1] === p[1] && x.p[2] === p[2])?.v;
+      if (!v) {
+        if (L.length >= WAYS) L.length = 0;
+        L.push({ p, v: (v = make()) });
+      }
+    } else {
+      const key = p.join();
+      v = N.get(key) ?? N.set(key, make()).get(key);
+    }
     return v.reduce((s, [w, L]) => s + w * L.reduce((m, [back, Q]) => m * (back + (1 - back) * leaks(Q, V)), 1), 0);
   };
   // 점 p 를 스치는 공기 { v 빠르기(m/s), v2 같은 가림으로 2m 높이의 바람, dir 스치는 쪽 [x, y, z], gust 몰아칠 때의 빠르기 }. k 거기 있는 것(저를 가리지 않는다), go 그것이 가는 빠르기, sky · way 하늘의 바람과 쪽을 바꿔 물을 때

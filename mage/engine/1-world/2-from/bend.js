@@ -121,7 +121,9 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
         const e = reach(b, v);
         return { s: from(b, v), e, cut: { A: (8 * b.h[0] * b.h[1] * b.h[2] * (P[j].rod ? 0.785398 : 1)) / (2 * e), p: [from(b, n), from(b, side)], h: [reach(b, n), reach(b, side)], round: !!P[j].rod && Math.abs(dot(b.v, v)) > 0.99, hold: m[j].hold * Math.sqrt(m[j].left), j } };
       }).filter((x) => m[x.cut.j].hold),
+      /* 한 조각이고 벤 데가 없으면 어디나 같은 단면이다 */ whole = X.length === 1 && !cuts.length ? [X[0].cut] : null,
       at = (s) =>
+        whole ??
         X.filter((x) => Math.abs(x.s - s) <= x.e + 1e-6).map(({ cut }) => {
           /* 벤 데는 남은 넓이의 1.5제곱만큼만 버틴다. 타서 줄어든 만큼 가늘기도 하다 */ const left = cut.j ? 1 : cuts.reduce((a, [q, z]) => (Math.abs(q - s) < 0.03 ? Math.min(a, z) : a), 1);
           return left === 1 ? cut : { ...cut, hold: cut.hold * left * Math.sqrt(left) };
