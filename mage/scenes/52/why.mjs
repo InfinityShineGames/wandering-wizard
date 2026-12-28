@@ -3,7 +3,7 @@ import { yard, g, name } from '../51/kit.mjs';
 import { side } from '../../engine/test/live.js';
 const S = {
   추위: { H: 0.01, h: 20, n: 2, who: { body: { cold: 70 } }, more: [{ kind: '나뭇가지', n: 1, at: { p: [2, 0, 0] }, s: { heat: 700, lit: 2 } }] },
-  마른땅: { H: 0.01, x: 900, n: 2, food: ['구운 마'], who: { body: { thirst: 80 } } },
+  마른땅: { H: 0.01, x: 900, n: 2, food: ['익은 마'], who: { body: { thirst: 80 } } },
   벽너머: { H: 0.01, x: 900, n: 0, food: [], who: { body: { thirst: 80 } }, more: [...side(3, -14, 14), ...side(-6, -14, 14)] },
   밤잠: { H: 0.01, h: 21, n: 6, who: { body: { sleepy: 70, tired: 40 } } },
 }[process.argv[2]], H = +(process.argv[3] ?? 1), E = +(process.argv[4] ?? 5);
