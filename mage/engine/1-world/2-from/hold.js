@@ -1,5 +1,5 @@
 // 무엇이 무엇에 닿고 이어져 서로 버티나. 닿은 데 · 이은 데 · 박힌 데를 모아 하중 계산(0-kernel/strain.js)에 넣을 모양으로 만든다. 무리는 적어 두지 않고 셀 때마다 따라간다
-import { touch, grounded, SUNK, TOUCH } from '../../0-kernel/touch.js';
+import { touch, grounded, ROUND, SUNK, TOUCH } from '../../0-kernel/touch.js';
 import { rooted } from '../../0-kernel/strain.js';
 import { nowOf } from '../../0-kernel/force.js';
 import { spin, moved, hull, apart } from '../../0-kernel/shape.js';
@@ -290,7 +290,11 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const f = things.form(k),
       w = things.at(k, time.now()),
       b = things.boxes(k, time.now())[0],
-      S = L.filter((t) => t.n[0] * dir[0] + t.n[1] * dir[1] + t.n[2] * dir[2] < -0.3).flatMap((t) => t.P);
+      S = L.filter((t) => t.n[0] * dir[0] + t.n[1] * dir[1] + t.n[2] * dir[2] < -0.3).flatMap((t) => {
+        /* 땅에 선 둥근 것은 네 점(ROUND)만 짚었지만 가장자리까지 닿아 있다 */ if (t.k || t.r || !t.b.round) return t.P;
+        const c = t.b.v[1] > 0 ? -t.b.h[1] : t.b.h[1];
+        return t.P.map((p) => p.map((v, i) => ((m) => m + (v - m) / ROUND)(t.b.c[i] + c * t.b.v[i])));
+      });
     if (!S.length) return 0;
     const X = [b.u, b.v, b.w].map((v, i) => ({ v, h: b.h[i], n: Math.abs(v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]) })).sort((x, y) => y.n - x.n),
       side = X.slice(1).map((x) => {

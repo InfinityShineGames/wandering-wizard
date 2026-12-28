@@ -8,7 +8,8 @@ const sqrt = Math.sqrt,
   sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 // 이만큼 떨어져도 닿은 것으로 본다(m). 얹힘을 세는 자와 같다 · 이보다 얕게 묻힌 것은 땅에 놓인 것이다(m). 울퉁불퉁한 땅에 놓이면 그만큼은 묻힌다. 잠정
 export const TOUCH = 0.03,
-  SUNK = 0.08;
+  SUNK = 0.08,
+  /* 땅에 선 둥근 밑면은 안에 든 네모의 네 귀로 짚는다. 반지름에 대한 몫 */ ROUND = 0.7;
 const AX = ['u', 'v', 'w'],
   half = (b, n) => abs(dot(b.u, n)) * b.h[0] + abs(dot(b.v, n)) * b.h[1] + abs(dot(b.w, n)) * b.h[2];
 // 가장 덜 겹친 쪽. n 은 b 에서 a 로, d 는 겹친 깊이(떨어져 있으면 0보다 작다)
@@ -150,7 +151,7 @@ export const grounded = (b, y, tol = TOUCH) => {
       ask(round(b, n, o), 1, n);
     }
   else {
-    const r = b.round ? 0.7 : 1,
+    const r = b.round ? ROUND : 1,
       R = [r * b.h[0], b.h[1], r * b.h[2]],
       Y = [b.u[1], b.v[1], b.w[1]],
       a = abs(Y[1]) >= abs(Y[0]) && abs(Y[1]) >= abs(Y[2]) ? 1 : abs(Y[0]) >= abs(Y[2]) ? 0 : 2,
