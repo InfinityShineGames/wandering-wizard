@@ -39,7 +39,7 @@ const BODY = freeze({ mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.
 const /* 망치면 되는 것 */ SPOIL = '못 쓸 것',
   /* 없어지고 생기는 까닭의 말 */ WHY = freeze({ body: '몸이 씀', off: '땅 끝으로 떨어짐', /* 물과 불 */ rain: '하늘이 내림', come: '물이 실어 옴', gone: '물에 떠나감', deep: '스며듦', air: '마름', burn: '탐', /* 만들기와 자람 */ grow: '자람', steam: '김', crumb: '부스러기', rot: '썩음', soil: '흙이 됨', wear: '닳음', sprout: '싹이 남' }),
   /* 엔진이 묻는 쓰임 → 자료에 적힌 말 */ USES = freeze({ lie: '눕는다', sit: '앉는다', relieve: '똥오줌', wash: '씻는다', drink: '마신다', wear: '입는다', burn: '땐다', fire: '불을 담는다', dung: '똥오줌', feed: '땅을 기름지게 한다', soil: '흙' }),
-  /* 엔진이 묻는 솜씨 → 자료에 적힌 말. 묶고 쌓는 솜씨 · 파는 솜씨 · 날을 쓰는 솜씨 */ SKILLS = freeze({ tie: '짓기', dig: '물길', cut: '장작 패기' });
+  /* 엔진이 묻는 솜씨 → 자료에 적힌 말. 묶고 쌓는 솜씨 · 파는 솜씨 · 날을 쓰는 솜씨 · 부수는 솜씨 · 이기는 솜씨 */ SKILLS = freeze({ tie: '짓기', dig: '물길', cut: '장작 패기', crush: '빻기', knead: '굽기' });
 export const load = (name) => {
   if (!LANDS[name]) throw Error(`없는 땅: ${name}`);
   const [known, truth] = LANDS[name];

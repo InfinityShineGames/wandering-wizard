@@ -3,7 +3,7 @@
 import { eyeOf } from '../0-kernel/arm.js';
 import { bellyOf } from '../0-kernel/body.js';
 import { TEETH } from '../0-kernel/stuff.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.still', 'things.form', 'things.kg', 'things.dry', 'things.fed', 'things.lump', 'bodies.of', 'time.now', 'from.find', 'from.pool', 'from.others'], submit: ['things.move', 'things.gain', 'ground.pour'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.still', 'things.form', 'things.firm', 'things.kg', 'things.dry', 'things.fed', 'things.lump', 'bodies.of', 'time.now', 'from.find', 'from.pool', 'from.others'], submit: ['things.move', 'things.gain', 'ground.pour'] };
 // 씹어 삼키는 빠르기 kg/s: 빵 0.34kg을 2분에. 마시는 빠르기: 0.25L를 4초에. 지금 엔진의 값
 // 흐르는 것도 낟알과 죽은 씹는다. 이보다 무른 것(Pa)만 그대로 넘어간다. 잠정
 const CHEW = 0.34 / 120,
@@ -15,7 +15,7 @@ export const make = (read, submit, truth, known) => {
   const { things, bodies, time, from } = read;
   const rate = (k) => {
     const f = things.form(k);
-    return f.flows ? (truth.mats[known.kinds[things.of(k).kind].mat].hard < LOOSE ? SIP : CHEW) : CHEW / (things.kg(k) / things.of(k).n);
+    return f.flows ? (things.firm(k) < LOOSE ? SIP : CHEW) : CHEW / (things.kg(k) / things.of(k).n);
   };
   // 배의 빈 데(L)
   const left = (who) => Math.max(0, bellyOf(things.dry(who)) - things.fed(who));
@@ -29,7 +29,7 @@ export const make = (read, submit, truth, known) => {
       if (things.still(i) || things.of(i).at.hand?.includes(who)) return true;
     }
     if (bodies.of(k)) return false; /* 산 몸은 통째로 한 몸이다. 깨무는 것은 힘의 일이다 */
-    if (!f.flows && f.wide > BITE && truth.mats[known.kinds[o.kind].mat].hard > TEETH) return false;
+    if (!f.flows && f.wide > BITE && things.firm(k) > TEETH) return false;
     if (o.at.hand?.includes(who)) return true;
     const e = eyeOf(things.at(who, time.now()).p, things.pose(who), bodies.of(who).tall);
     return (p[0] - e[0]) * (p[0] - e[0]) + (p[1] - e[1]) * (p[1] - e[1]) + (p[2] - e[2]) * (p[2] - e[2]) < MOUTH * MOUTH;
