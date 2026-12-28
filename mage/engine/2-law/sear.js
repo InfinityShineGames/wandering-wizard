@@ -9,7 +9,7 @@ import { spin } from '../0-kernel/shape.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.form', 'things.boxes', 'things.gut', 'bodies.all', 'bodies.of', 'fire.of', 'time.now', 'sky.air', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle', 'from.blood'],
   submit: ['bodies.hurt', 'bodies.sear'],
-  on: ['things.place'],
+  on: ['things.place', 'feel'],
 };
 const /* 온몸의 겉에서 그 부위의 몫(아홉의 법칙, Wallace 1951) */ PARTS = { head: 0.09, body: 0.37, arm: 0.18, leg: 0.36 },
   /* 옷이 가리는 데. 팔과 손과 머리는 드러나 있다 */ CLAD = ['body', 'leg'],
@@ -77,19 +77,25 @@ export const make = (read, submit) => {
   };
   const one = (O, b, t, air) => {
     const o = things.of(b.k),
-      S = { T: from.blood.now(b.k).T[0], e: pull(o), lead: from.cloak.of(o).lead },
+      /* 살의 바탕은 살갗의 온도이고, 피는 속의 온도로 온다. 살갗이 속보다 뜨거우면 여기서 셀 바로 그 열이 벌써 든 것이라 두 번 치지 않는다 */ S = { T: Math.min(...from.blood.now(b.k).T), e: pull(o), lead: from.cloak.of(o).lead },
       was = b.sear ?? {},
       [now, bare] = touches(b, S, t, air),
       dose = {},
-      next = {};
-    for (const key of new Set([...Object.keys(was), ...Object.keys(now)])) {
+      next = {},
+      /* 부위마다 무엇이 닿았거나 닿았던 몫. 둘레의 열은 그 나머지에만 든다. 같은 살을 두 번 데우지 않는다 */ held = {},
+      free = (key) => key.startsWith('0:');
+    for (const key of [...new Set([...Object.keys(was), ...Object.keys(now)])].sort((a, b) => free(a) - free(b))) {
       /* 스친 것도 1초는 닿은 것이다. 그 1초는 닿은 초에 미리 센다 */ const q = was[key] ?? { ...fresh(S), ...now[key], T: S.T, t: t - 1, u: 0 },
         v = soak(q, q.x, { ...S, T: q.T }, Math.max(0, was[key] ? t - q.t : 1)),
         u = dead(v, S),
         /* 만분의 일도 안 되는 것은 모아 둔다 */ big = q.a * (u - q.u) > 1e-4,
-        to = now[key] ?? { w: q.w, a: q.a, x: bare[q.w] };
+        /* 뗀 살은 드러난 살이 된다. 둘레가 뜨거우면 그쪽을 본 데만 더 덴다 */ to = now[key] ?? { w: q.w, a: bites(rests(bare[q.w], S)) ? Math.min(q.a, SIDE) : q.a, x: bare[q.w] },
+        a = free(key) ? Math.min(to.a, 1 - (held[q.w] ?? 0)) : to.a;
       if (big) dose[q.w] = (dose[q.w] ?? 0) + q.a * (u - q.u);
-      /* 다 식었고 죽다 만 데도 없으면 여느 살이다 */ if (now[key] || v.L.some(bites) || v.D.some((d) => d > 0 && d < 1)) next[key] = { ...to, ...v, A: now[key] ? v.A : [], T: S.T, t: Math.max(q.t, was[key] ? t : t + 1), u: big ? u : q.u, p: aches(v.F) };
+      /* 다 식었고 죽다 만 데도 없으면 여느 살이다 */ if (a > 1e-6 && (now[key] || v.L.some(bites) || v.D.some((d) => d > 0 && d < 1))) {
+        if (!free(key)) held[q.w] = Math.min(1, (held[q.w] ?? 0) + a);
+        next[key] = { ...to, a, ...v, A: now[key] ? v.A : [], T: S.T, t: Math.max(q.t, was[key] ? t : t + 1), u: big ? u : q.u, p: aches(v.F) };
+      }
     }
     if (Object.keys(was).length || Object.keys(next).length) O.push(['bodies.sear', b.k, next]);
     /* 벌써 상한 살은 또 상하지 않는다. 아픔은 닿아 있는 동안 따로 센다 */ for (const w in dose) O.push(['bodies.hurt', b.k, w, (100 - (b.wounds[w] ?? 0)) * (1 - exp(-dose[w])), 0]);
@@ -100,6 +106,7 @@ export const make = (read, submit) => {
         air = sky.air(t),
         L = new Set(names ? [] : bodies.all().map((b) => b.k)),
         O = [];
+      /* 데고 있는 몸이 느낌을 내놓을 때. 한 분을 몰아 적으면 마지막 1초에 한 일이 탓을 쓴다 */ for (const k of names?.get('feel') ?? []) if (Object.keys(bodies.of(k)?.sear ?? {}).length) L.add(k);
       /* 옮겨진 몸과, 옮겨진 뜨거운 것이 닿았거나 닿아 있던 몸. 딴 일로는 다시 세지 않는다 */ if (names)
         for (const { k } of moved) {
           const o = things.of(k);

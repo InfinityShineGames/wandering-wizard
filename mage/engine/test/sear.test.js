@@ -12,6 +12,7 @@ const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...
   set = (first, o = {}) => scene(first, { sky: '맑음', plans: { 1: [[rest(1e6)]] }, ...o, more: { kinds } }),
   B = (w) => w.own.bodies.read.of(w.k(1)),
   all = (w) => Object.values(B(w).wounds).reduce((s, v) => s + v, 0),
+  /* 있던 데에 다시 놓는다. 온도를 손으로 바꾼 때부터 닿은 것으로 센다 */ put = (w, kind) => ((o) => w.bench.sub.submit([['things.move', o.k, 1, o.at, { ...o.at }]], 0))(w.find(kind)),
   heat = (w, kind, T) => w.own.things.do.turn(w.find(kind).k, { heat: T - (w.find(kind).s.heat ?? 0), ...(w.find(kind).s.spot ? { spot: -w.find(kind).s.spot } : {}) });
 const S0 = { T: 33, e: Math.sqrt(0.4 * 1000 * 3500), lead: 0.4 },
   /* 그 깊이(mm)까지 죽는 초 */ when = (x, mm, most = 40000) => {
@@ -60,8 +61,7 @@ test('언제 세느냐가 결과를 바꾸지 않는다: 돌이 초마다 다시
     heat(w, '판돌', 68);
     /* 식어 가는 돌이라 한 분마다 온도가 다르다 */ w.run(60);
     for (let s = 0; s < 300; s++) {
-      const o = w.find('판돌');
-      if (how === 'near') w.bench.sub.submit([['things.move', o.k, 1, o.at, { ...o.at }]], 0);
+      if (how === 'near') put(w, '판돌');
       w.run(1);
     }
     return all(w);
@@ -74,6 +74,7 @@ test('안 상하는 온도에 오래 있었다고 다음 한 분에 몇 배로 �
     const w = set([{ kind: '판돌', at: { p: [0, 0, 0] } }], { people: [who([0, 0.1, 0], 'lie')] });
     for (const x of [...Array(min).fill(T), 66, T, T]) {
       heat(w, '판돌', x);
+      put(w, '판돌');
       w.run(60);
     }
     return all(w);
@@ -230,4 +231,32 @@ test('숨진 몸도 산 몸처럼 맞고 떨어지고 데어 상한다', () => {
     ok.ok(d[0] > 5 && Math.abs(d[0] / a[0] - 1) < 0.3, `${how} 산 몸 ${a[0]} 숨진 몸 ${d[0]}`);
     ok.equal(d[1], 0);
   }
+});
+test('데는 것은 느낄 때마다 그때까지를 센다: 한 분의 가운데에 돌아본 사람도 그동안 덴 만큼 아프다', () => {
+  /* 정각에서 비켜 41초에 몸짓이 끝난 사람이 보는 저. 뒤집은 짝: 안 뜨거운 돌 */ const run = (T) => {
+    const w = set([{ kind: '판돌', at: { p: [0, 0, 0] } }], { people: [who([0, 0.1, 0], 'lie')], plans: { 1: [[rest(41)], [rest(1e6)]] } });
+    heat(w, '판돌', T);
+    put(w, '판돌');
+    w.run(42);
+    const at41 = [all(w), w.log[1].filter((v) => v.self).at(-1).self.pain];
+    w.run(18);
+    return [...at41, all(w)];
+  };
+  const [hurt, pain, end] = run(66);
+  ok.ok(hurt > 0.1 * end && hurt < end && pain > 50, [hurt, pain, end].join());
+  ok.deepEqual(run(35), [0, 0, 0]);
+});
+test('밖에서 든 열을 두 번 치지 않는다: 타는 옷을 곧 벗고 멀어지면 더 안 덴다. 입고 있으면 죽도록 덴다', () => {
+  const run = (off) => {
+    const w = set([], { people: [{ ...who([0, 0, 0], 'stand'), clad: [{ kind: '옷' }] }] }),
+      o = w.find('옷');
+    w.run(50);
+    w.own.fire.do.light({ k: o.k, t: w.own.time.read.now() });
+    w.run(11);
+    if (off) w.bench.sub.submit([['things.move', o.k, 1, o.at, { p: [8, 0, 0], q: [0, 0, 0, 1] }]], 0);
+    w.run(185);
+    return all(w);
+  };
+  /* 앞에는 벗은 이의 더워진 살갗(48도)에 쬐는 열을 또 얹어 171까지 갔다 */ const [off, on] = [run(1), run(0)];
+  ok.ok(off < 5 && on > 100, [off, on].join());
 });

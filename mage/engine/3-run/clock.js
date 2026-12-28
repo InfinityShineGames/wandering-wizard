@@ -245,10 +245,12 @@ export const make = (W, minds, { strict } = {}) => {
     return !!q && (q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]) > 0.09;
   };
   // 바뀐 것이 부르는 법칙. 그 초에 이어서 부르고, 새로 바뀐 것이 없으면 멈춘다
-  const react = () => {
+  // near 이제 느낌을 내놓을 사람들. 느린 법칙이 그 앞에 그 몸의 그때까지를 센다('feel')
+  const react = (near) => {
     for (let n = 0; ; n++) {
       const moves = sub.moves(),
         names = sub.changed();
+      if (near?.size && !n) names.set('feel', near);
       if (!moves.length && !names.size) return;
       for (const L of on) if (L.needs.on.some((x) => names.has(x))) L.run(moves, names);
       if (n > 50) throw new Error('같은 초에 끝없이 바뀐다');
@@ -406,6 +408,7 @@ export const make = (W, minds, { strict } = {}) => {
       }
     }
     for (const k of wake) news.delete(k);
+    react(wake);
     feel(
       [...wake, ...news].filter((k) => B.of(k).alive).sort((a, b) => a - b),
       news,
