@@ -145,20 +145,20 @@ test('불 위의 마는 데워진 뒤 마흔 분이면 익고, 오래 두면 타
     return [w.many('마'), w.many('구운 마'), w.many('재') > 0.05];
   };
   ok.deepEqual(run(1800, 1).slice(0, 2), [4, 0]);
-  ok.deepEqual(run(4200, 1).slice(0, 2), [0, 4]);
-  ok.deepEqual(run(4200, 0), [4, 0, false]);
+  /* 솥이 뜨거워지는 데 마흔 분, 거기서 마흔 분 */ ok.deepEqual(run(5400, 1).slice(0, 2), [0, 4]);
+  ok.deepEqual(run(5400, 0), [4, 0, false]);
   const [raw, left] = run(16000, 1, 2);
   ok.ok(raw === 0 && left === 0);
 });
 test('물이 든 솥은 끓는 데서 멈춰 국이 되고, 물이 없으면 국이 아니다. 놓아둔 물은 졸아든다', () => {
-  const run = (water, sec = 3000) => {
+  const run = (water, sec = 4500) => {
     const w = live(yard('brook', { bare: 1, first: stove([{ kind: '나물', n: 3, at: { in: 1 } }, ...(water ? [{ kind: '개울물', n: water, at: { in: 1 } }] : [])]) }), { plans: {}, lit: 1 });
     w.run(sec);
     return [w.many('나물국'), w.many('개울물')];
   };
   const [soup, left] = run(3);
   ok.ok(soup > 2.4 && soup < 4.1 && left === 0, `${soup}`);
-  /* 제때 안 내리면 국도 졸아든다 */ ok.ok(run(3, 4200)[0] < soup - 0.3);
+  /* 제때 안 내리면 국도 졸아든다 */ ok.ok(run(3, 6300)[0] < soup - 0.2);
   ok.deepEqual(run(0), [0, 0]);
   /* 물이 너무 많으면 졸아들어 몫이 맞은 뒤에야 국이 된다 */ ok.equal(run(12)[0], 0);
 });
@@ -211,11 +211,11 @@ test('저장해 이어도, 번호를 새로 매겨도 같다', () => {
     a = live(L, P());
   a.run(1300);
   const b = live(L, { ...P(), saved: a.save() });
-  a.run(3000);
-  b.run(3000);
+  a.run(4400);
+  b.run(4400);
   ok.equal(JSON.stringify(b.save().own), JSON.stringify(a.save().own));
   const c = live(L, { ...P(), salt: 7 });
-  c.run(4300);
+  c.run(5700);
   for (const k of ['구운 마', '끈', '재', '못 쓸 것']) ok.equal(c.many(k), a.many(k));
   ok.ok(a.many('끈') === 10 && a.many('구운 마') === 4);
 });

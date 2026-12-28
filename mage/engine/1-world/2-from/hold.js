@@ -63,6 +63,15 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     }
     return L;
   };
+  // 땅에 박힌 것을 뽑거나 뿌리째 데려가는 데 드는 힘(N). 박히지 않았으면 0
+  const root = (k) => {
+    const E = truth.mats[truth.ground.mat] ?? { hard: 1e6 };
+    return soil(boxes(k)).reduce((n, { b, d }) => {
+      if (d <= SUNK) return n;
+      const round = b.round ? 1.57 : 2;
+      return n + rooted({ deep: d, around: round * 2 * (Math.abs(b.v[1]) > 0.7 ? b.h[0] + b.h[2] : b.e[0] + b.e[2]), foot: 0, grip: truth.ground.grip, hard: E.hard }).up;
+    }, 0);
+  };
   // k 에 닿은 것들 [{ k 또는 0, n 저쪽이 k 를 미는 쪽, P 점들, d, b k 의 상자, r 둥근 데로 닿았나 }]. B 를 주면 거기 놓았다고 치고
   const touches = (k, B = boxes(k)) => {
     const L = [],
@@ -278,5 +287,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
-  return { flex, jolt, named, sound, seat, lift, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
+  return { flex, jolt, named, sound, root, seat, lift, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
 };

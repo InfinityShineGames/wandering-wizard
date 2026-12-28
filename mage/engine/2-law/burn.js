@@ -1,42 +1,35 @@
-// 타는 것은 난 열만큼 준다. 불꽃이 다하면 숯이 남아 오래 타고, 다 타면 재가 된다. 비와 물이 열을 앗아 가면 꺼진다
+// 타는 것은 공기가 드는 만큼 타고, 난 열만큼 준다. 공기가 모자라면 불꽃이 죽고 속으로 타 들어가고, 불꽃이 다하면 숯이 남아 오래 타고, 다 타면 재가 된다
+// 불은 그것이 뜨거운 동안만 산다: 덮은 돌과 흙이 뺏는 열, 비와 물이 김이 되며 앗아 가는 열이 타며 되돌아오는 열을 넘으면 식어 꺼진다. 끄는 법은 따로 없다
 // 셋보다 많은 함수를 제출하는 까닭: 다 탄 것이 재로 바뀌고 이어짐이 풀리고 불이 꺼지는 것은 한 일이라 하나만 되고 하나는 안 될 수 없다
 import { heap } from '../0-kernel/shape.js';
+import { STEAM } from '../0-kernel/heat.js';
+import { ASH, COAL } from '../1-world/2-from/burn.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.near', 'things.still', 'things.kept', 'fire.all', 'fire.of', 'time.now', 'sky.rain', 'ground.level', 'joins.of', 'from.burn', 'from.rain'],
-  submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape', 'joins.untie', 'fire.turn', 'fire.out', 'fire.damp'],
-  on: ['fire.damp', 'fire.light'],
+  read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.form', 'things.still', 'things.kept', 'fire.all', 'fire.of', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.rain', 'from.float'],
+  submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape', 'joins.untie', 'fire.turn', 'fire.out'],
+  on: ['fire.light'],
 };
-// 다 타고 재로 남는 몫(옛 화로: 장작 하나에 재 0.15kg) · 숯의 열(J/kg, 재질표의 숯) · 드러난 숯 1벌이 타는 동안(초, 재질표의 숯 110분) · 재에 묻히면 이만큼 오래 · 화덕의 돌이 열을 가두어 늘려 주는 만큼. 묻힌 집 화로의 불씨가 열 시간쯤 가게 맞췄다(옛 엔진)
-const ASH = 0.1,
-  COAL = 29e6,
-  LAST = 6600,
-  COVER = 4,
-  KEEP = 0.55,
-  /* 물 1kg이 김이 되며 앗아 가는 열(J) · 불이 스스로 메우는 몫 · 이만큼 못 메우면 꺼진다(초). 비가 떨어지는 넓이(㎡). 옛 엔진의 값 */ STEAM = 2.3e6,
-  HOLD = 0.3,
-  OUT = 180,
-  WIDE = 0.3,
-  /* 불꽃과 숯불의 온도(도) */ FLAME = 800,
-  EMBER = 600;
+// 불꽃과 숯불의 온도(도) · 이보다 식으면 꺼진다. 숯이 저 혼자 타기 시작하는 온도(Qin · Huang) · 타는 것에 되돌아오는 몫: 나무 1kg 을 김으로 바꾸는 데 2.2MJ, 그 김이 타며 13MJ
+const FLAME = 800,
+  EMBER = 600,
+  ALIVE = 300,
+  BACK = 0.17,
+  /* 몸에 딸린 것이 있는 높이(키에 대한 몫) · 이만큼 잠기면 물이 다 식힌다 */ MIDDLE = [0.4, 0.85],
+  UNDER = 0.8,
+  /* 뜨거운 겉이 1㎡ 1도에 내주는 열(W) · 둘레의 돌이 데워 줘도 이만큼까지만 더 뜨겁다. 잠정 */ HOT = 35,
+  MOST = 1.25;
 export const make = (read, submit, truth, known) => {
   const { things, fire, time, sky, ground, joins, from } = read,
-    { kinds } = known;
-  const mat = (o) => truth.mats[kinds[o.kind].mat];
-  const drowned = (p) => {
-    const y = ground.level(p[0], p[2]);
-    return y !== null && y > p[1];
-  };
-  // 불이 꺼진다. wet 물에 꺼졌다: 식는다
-  const out = (f, wet) => submit([['fire.out', f.k], ...(wet && things.of(f.k)?.s.heat > 90 ? [['things.turn', f.k, { heat: 90 - things.of(f.k).s.heat }]] : [])], f.k);
+    mat = (o) => truth.mats[known.kinds[o.kind].mat];
   // 다 탔다: 남은 것은 재다
-  const ends = (f, o, p) => {
+  const ends = (o, p) => {
     const kg = things.dry(o.k),
       ops = joins.of(o.k).map((j) => ['joins.untie', j.i]);
     ops.push(['fire.out', o.k], ['things.lose', o.k, o.n, o.at, truth.why.burn]);
     if (truth.ash && kg > 0.01) ops.push(['things.gain', { kind: truth.ash, n: kg }, things.still(o.k) ? o.at : { p }, truth.why.burn]);
     submit(ops, o.k);
   };
-  // 숯만 남으면 무너져 낮은 무더기가 된다. 이어져 선 것과 손에 든 것은 그 모양 그대로다
+  // 숯만 남으면 무너져 낮은 무더기가 된다. 이어져 선 것과 손에 든 것은 그 모양 그대로다. 300 은 숯의 무게(kg/㎥)
   const slump = (o) => {
     if (joins.of(o.k).length || !things.still(o.k) || things.kept(o.k).length) return [];
     const m = mat(o),
@@ -44,76 +37,77 @@ export const make = (read, submit, truth, known) => {
       h = heap((f.kg * o.n * m.char) / 300 / o.n);
     return [['things.shape', o.k, [{ ...h, fill: f.kg / (8 * h.h[0] * h.h[1] * h.h[2] * m.dens) }]]];
   };
+  // 물에 잠긴 몫. 떠 있는 것은 제 무게만큼의 물을 밀어낸 만큼 잠기고, 바닥에 선 것은 물낯까지 잠긴다. 입고 지고 쥔 것은 그 몸의 가운데 토막에 있다
+  const sunk = (o) => {
+    const h = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? o.k,
+      p = things.at(h, time.now()).p,
+      f = things.form(h),
+      y = ground.level(p[0], p[2]),
+      tall = f.hi[1] - f.lo[1],
+      [lo, hi] = h === o.k ? [0, 1] : MIDDLE;
+    if (y === null || y <= p[1] + f.lo[1]) return 0;
+    if (from.float.at(h, p) !== null && p[1] + f.lo[1] > ground.y(p[0], p[2]) + 0.05) return Math.min(1, things.load(h) / (1000 * from.float.hull(h)));
+    return Math.max(0, Math.min(1, (y - p[1] - f.lo[1] - lo * tall) / Math.max(0.01, (hi - lo) * tall)));
+  };
+  // 모두 이 분의 처음을 보고 센 뒤에 함께 낸다: 먼저 센 것이 식은 것을 다음 것이 보면 번호가 샌다
   const minute = (T) => {
-    const L = from.burn.fires(),
-      /* 화덕마다 넣은 것이 모두 함께 타려면 드는 바람. 돌이 막아 그만큼은 못 탄다 */ want = new Map(),
-      free = new Map();
+    const t = time.now(),
+      air = sky.air(t),
+      todo = [];
     for (const f of fire.all()) if (!things.of(f.k)) submit([['fire.out', f.k]], f.k);
-    for (const f of L) {
+    for (const f of from.burn.fires()) {
       const o = things.of(f.k),
         m = mat(o),
-        kg0 = things.dry(f.k) / (1 - (o.s.burnt ?? 0)),
-        coal = Math.max(0, (((m.char ?? 0) - ASH) * COAL) / m.heat);
-      if ((o.s.burnt ?? 0) < 1 - (m.char ?? 0) - 1e-9) {
-        /* 큰 것일수록 오래 탄다 */ const W = (kg0 * m.heat * (1 - Math.min(0.9, coal))) / (m.last * (0.6 + 0.4 * Math.min(4, kg0)) * 60);
-        free.set(f.k, W);
-        if (f.home) want.set(f.home.k, (want.get(f.home.k) ?? 0) + W);
-      }
-    }
-    for (const f of L) {
-      const o = things.of(f.k),
-        m = mat(o),
-        was = o.s.burnt ?? 0,
-        kg0 = things.dry(f.k) / (1 - was),
-        char = m.char ?? 0,
-        p = f.p;
-      if (drowned(p)) {
-        out(f, 1);
+        { kg, was, char, sap, heat, coal } = from.burn.fuel(o),
+        { A, C } = from.burn.rind(o.k),
+        { l, W, W0, ember } = from.burn.strength(f),
+        u = sunk(o),
+        T0 = o.s.heat ?? ALIVE + 100;
+      /* 숯만 남은 채로 붙은 것은 먼저 무너져 앉는다 */ if (ember === 2 && f.ember !== 2) {
+        todo.push([[['fire.turn', o.k, { W: Math.round(W), ember }], ...slump(o)], o.k]);
         continue;
       }
-      /* 비가 앗아 가는 열 */ const rain = sky.rain() ? from.rain.at([p[0], p[1] + 0.3, p[2]]) : 0,
-        /* 메운 만큼 도로 준다 */ J = (((sky.rain() * rain * WIDE) / 3600) * STEAM - HOLD * f.W) * T;
-      if (J > 0 || f.damp > 0) submit([['fire.damp', f.k, J]], f.k);
-      if (!fire.of(f.k) || fire.of(f.k).damp > Math.max(1, f.W) * OUT) continue;
-      let W, d;
-      if (free.has(f.k)) {
-        W = free.get(f.k) * (f.home ? Math.min(1, f.home.W / want.get(f.home.k)) : 1);
-        const coal = Math.min(0.9, Math.max(0, ((char - ASH) * COAL) / m.heat));
-        d = Math.min((W * T * (1 - char)) / (kg0 * m.heat * (1 - coal)), 1 - char - was);
-      } else {
-        const sec = LAST * (f.buried ? COVER : 1) * (f.home ? 1 + KEEP * (1 - f.home.guard) : 1);
-        W = (kg0 * Math.max(0, char - ASH) * COAL) / sec;
-        d = (T / sec) * Math.max(0, char - ASH);
-      }
-      if (was + d >= 1 - ASH - 1e-6 || d <= 0) {
-        ends(f, o, p);
+      if (u > UNDER) {
+        todo.push([[['fire.out', o.k], ['things.turn', o.k, { heat: Math.min(0, 100 - T0) }]], o.k]);
         continue;
       }
-      const ember = was + d >= 1 - char - 1e-9 ? 1 : 0,
-        hot = (ember ? EMBER : FLAME) - (o.s.heat ?? 0),
-        ops = [['things.turn', f.k, { burnt: d, ...(Math.abs(hot) > 1 ? { heat: hot } : {}) }, truth.why.burn]];
-      if (Math.abs(W - f.W) > 1 || ember !== (f.ember ?? 0)) ops.push(['fire.turn', f.k, { W: Math.round(W), ember }]);
-      if (ember && !f.ember) ops.push(...slump(o));
-      submit(ops, f.k);
+      /* 물이 앗아 가는 열(W): 떨어지는 비, 겉의 물, 타면서 풀려나는 생것의 물 */ const top = things.at(o.k, t).p,
+        x = things.form(o.k),
+        mm = sky.rain() ? sky.rain() * from.rain.at([top[0], top[1] + x.hi[1], top[2]]) : 0,
+        full = things.dry(o.k) * (m.sip ?? 0),
+        own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T) / STEAM),
+        Q = ((mm / 3600) * (x.hi[0] - x.lo[0]) * (x.hi[2] - x.lo[2]) + own / T + (heat ? (W / heat) * sap : 0)) * STEAM,
+        /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? EMBER : FLAME,
+        r = Math.max(0, Math.min(MOST, ((W / Math.max(1, W0)) * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
+        k = (T * HOT * A * l) / Math.max(1, C),
+        now = (T0 + k * (air + (top0 - air) * r)) / (1 + k),
+        ops = own > 1e-9 ? [['things.turn', o.k, { wet: -own / full }, truth.why.air]] : [];
+      if (now < ALIVE) {
+        todo.push([[...ops, ['fire.out', o.k], ['things.turn', o.k, { heat: now - (o.s.heat ?? 0) }]], o.k]);
+        continue;
+      }
+      /* 불꽃은 숯이 될 것을 남기고 타고, 숯불은 숯을 태운다 */ const d = ember === 2 ? (W * T) / (kg * COAL) : Math.min((W * T * (ember ? 1 : 1 - char)) / (kg * heat * (ember ? 1 : 1 - coal)), 1 - char - was);
+      if (was + d >= 1 - ASH - 1e-6 || !(kg > 0)) {
+        todo.push([null, o, f.p]);
+        continue;
+      }
+      const hot = now - (o.s.heat ?? 0),
+        red = was + d >= 1 - char - 1e-9 ? 2 : ember;
+      ops.push(['things.turn', o.k, { burnt: d, ...(Math.abs(hot) > 1 ? { heat: hot } : {}) }, truth.why.burn]);
+      if (Math.abs(W - f.W) > 1 || red !== (f.ember ?? 0)) ops.push(['fire.turn', o.k, { W: Math.round(W), ember: red }]);
+      if (red === 2 && f.ember !== 2) ops.push(...slump(o));
+      todo.push([ops, o.k]);
     }
+    for (const [ops, o, p] of todo) ops ? submit(ops, o) : ends(o, p);
   };
   return {
-    // 분마다는 때(초)를, 불에 물이 닿은 초에는 바뀐 것을 받는다
-    run: (T, names) => {
+    // 분마다는 때(초)를 받는다. 붙은 것이 있으면 그 초부터 세기가 있다
+    run: (T) => {
       if (typeof T === 'number') return minute(T);
-      for (const k of names.get('fire.damp') ?? []) {
-        const f = fire.of(k);
-        if (f && f.damp > Math.max(1, f.W) * OUT) out(f, 1);
-      }
-      /* 갓 붙은 불의 세기는 그 초부터 있다 */ for (const k of names.get('fire.light') ?? []) {
-        const f = fire.of(k),
-          o = f && things.of(k);
-        if (!o || f.W) continue;
-        const m = mat(o),
-          b = o.s.burnt ?? 0,
-          kg0 = things.dry(k) / (1 - b),
-          ember = b >= 1 - (m.char ?? 0) - 1e-9 ? 1 : 0;
-        submit([['fire.turn', k, { ember, W: Math.round(ember ? (kg0 * Math.max(0, (m.char ?? 0) - ASH) * COAL) / LAST : (kg0 * m.heat) / (m.last * (0.6 + 0.4 * Math.min(4, kg0)) * 60)) }]], k);
+      for (const f of from.burn.fires()) {
+        if (f.W || f.t !== time.now()) continue;
+        const { W, ember } = from.burn.strength(f);
+        /* 숯이 무너져 앉는 것은 다음 분이다 */ submit([['fire.turn', f.k, { W: Math.round(W), ember: Math.min(1, ember) }]], f.k);
       }
     },
   };
