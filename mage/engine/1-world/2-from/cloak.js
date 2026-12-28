@@ -65,7 +65,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
     const h = things.of(k).at.hung;
     return h === undefined ? [] : [h, ...joins.of(h).flatMap((j) => (j.by.k === k ? [j.a === h ? j.b : j.a] : []))];
   };
-  // k 의 둘레 reach m 안. { L 겉 조각마다 닿은 것 H [{ k, gap 틈, thick 두께, fill 찬 몫 }], near 둘레 far m 안의 상자들 [{ k, b, fill }], ks 그 번호들, mid 가운데, R 살핀 둘레 }. flesh 를 주면 그 거리(m) 안의 몸도 함께
+  // k 의 둘레 reach m 안. { L 겉 조각마다 닿은 것 H [{ k, gap 틈, thick 두께, fill 찬 몫, b 그 상자 }], near 둘레 far m 안의 상자들 [{ k, b, fill }], ks 그 번호들, mid 가운데, R 살핀 둘레 }. flesh 를 주면 그 거리(m) 안의 몸도 함께
   const around = (k, t, reach, far = reach, flesh) => {
     const own = { lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], vol: 0 };
     for (const b of things.boxes(k, t)) {
@@ -119,7 +119,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
         H = (f.H = []);
       for (const { k, b, fill, far: to } of near) {
         const c = chord(b, a, n, to ?? reach);
-        if (c && c[1] - c[0] > 1e-5) H.push({ k, gap: c[0], thick: c[1] - c[0], fill });
+        if (c && c[1] - c[0] > 1e-5) H.push({ k, gap: c[0], thick: c[1] - c[0], fill, b });
       }
       if (n[1] > -0.5) H.push(...over);
       if (Math.abs(n[1]) < 0.5)

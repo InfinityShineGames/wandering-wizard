@@ -118,19 +118,26 @@ export const make = (read, submit, truth, known) => {
         const n = node(o, t, air, by.has(k)),
           damp = n.L.some((y) => y.s.wet > 1e-6) ? Math.min(1, (o.s.wet ?? 0) / SOAKED) : 0;
         if (by.has(k) && o.at.worn === undefined) {
-          /* 몸에 닿은 것은 닿은 둘레만 데워지고, 그 겉도 몸의 겉처럼 바람과 볕과 하늘을 만난다. 몸에 덮인 데로는 나가지 않는다 */ const { S, part, lat, T, w } = from.mantle.spot(k),
+          /* 몸에 닿은 것은 닿은 둘레가 따로 데워지고, 그 겉도 몸의 겉처럼 바람과 볕과 하늘을 만난다. 몸에 덮인 데로는 나가지 않는다 */ const { S, part, lat, T, rest, w } = from.mantle.spot(k),
             far = from.bonds.far(k),
             A = Math.max(0, lat * ((w?.open ?? n.A) + S) - S);
-          Object.assign(n, { part, lat, T, A, C: n.C * part, Ri: far }, w ? { sky: w.open ? (w.W * A) / w.open : 0, hc: w.hc, air: w.air, E: w.soil ? [[(lat * w.soil) / (far + from.mantle.EARTH), w.earth]] : [] } : {});
+          Object.assign(n, { part, lat, T, rest: { T: rest, C: n.C * (1 - part), A: Math.max(0, (w?.open ?? n.A) - A), air: w?.air, Ri: n.Ri }, A, C: n.C * part, Ri: far }, w ? { sky: w.open ? (w.W * A) / w.open : 0, hc: w.hc, air: w.air, E: w.soil ? [[(lat * w.soil) / (far + from.mantle.EARTH), w.earth]] : [] } : {});
         }
-        /* 큰 것은 불 쪽 겉만 데워지고 나머지는 둘레의 공기와 같다. 그 불이 데울 수 있는 것보다 뜨거우면 통째로 뜨거운 것이다. 속에 든 것이 있으면 그것이 열을 돌린다 */ else if (o.at.worn === undefined && n.W > 0 && n.L.length === 1 && n.R.part < 1 && n.T >= air) {
-          const part = Math.min(1, Math.max(n.R.part, (n.T - air) / Math.max(1, level(n.heat.fire, air) - air)));
-          Object.assign(n, { part, lat: part, T: air + (n.T - air) / part, A: n.A * part, C: n.C * part });
+        /* 큰 것은 불 쪽 겉이 따로 데워진다. 속에 든 것이 있으면 그것이 열을 돌린다 */ else if (o.at.worn === undefined && n.W > 0 && n.L.length === 1 && n.R.part < 1) {
+          const part = n.R.part,
+            [T, rest] = from.mantle.split(k, part);
+          Object.assign(n, { part, lat: part, T, rest: { T: rest, C: n.C * (1 - part), A: n.A * (1 - part), Ri: n.Ri }, A: n.A * part, C: n.C * part });
         }
         n.wet = n.A * damp;
         return n;
       }),
       L = [];
+    /* 데워진 데와 나머지는 저마다의 칸이다 */ N.slice().forEach((n) => {
+      if (n.rest === undefined) return;
+      if (n.part >= 1) return void delete n.rest;
+      N.push({ o: n.o, inner: 1, ...n.rest });
+      n.rest = N.length - 1;
+    });
     clothe(live, I, N, L);
     links(ks, I, N, L);
     /* 두꺼운 것의 속 */ const C = [];
@@ -145,7 +152,9 @@ export const make = (read, submit, truth, known) => {
           continue;
         }
         C.push([x, N.length]);
-        L.push({ i, j: N.length, G: ((n.lat ?? 1) * WAVE * from.cloak.of(x).lead * from.burn.rind(x.k).A) / things.form(x.k).half[0] });
+        const G = (WAVE * from.cloak.of(x).lead * from.burn.rind(x.k).A) / things.form(x.k).half[0];
+        L.push({ i, j: N.length, G: G * (n.lat ?? 1) });
+        if (n.rest) L.push({ i: n.rest, j: N.length, G: G * (1 - n.lat) });
         N.push({ o: x, inner: 1, T: x.s.core ?? x.s.heat ?? air, C: c, A: 0 });
       }
     });
@@ -167,7 +176,7 @@ export const make = (read, submit, truth, known) => {
     N.forEach((n, i) => {
       if ((n.fix && !n.parts) || n.inner) return;
       /* 여느 온도에서도 마르는 몫은 wet 가 센다. 여기서는 데워져서 더 마르는 몫만 */ const more = (q) => (R[q].wet > 0 ? R[q].wet * Math.max(0, 1 - steams(N[q].air ?? air, N[q].air ?? air) / Math.max(1e-9, steams(R[q].T, N[q].air ?? air))) : 0),
-        r = n.parts ? { T: sum(n.parts.map(([q, f]) => R[q].T * f)), wet: sum(n.parts.map(([q]) => more(q))) } : { T: R[i].T, wet: more(i) };
+        r = n.parts ? { T: sum(n.parts.map(([q, f]) => R[q].T * f)), wet: sum(n.parts.map(([q]) => more(q))) } : { T: R[i].T, wet: more(i), rest: n.rest ? R[n.rest].T : 0 };
       after(O, n, r, T, t, air, beside[i].map((j) => N[j]).sort((a, b) => b.T - a.T || a.A - b.A));
     });
     /* 속은 겉이 적혀 있는 동안 적는다 */ const face = new Map(O.flatMap((q) => (q[0] === 'things.turn' && q[2].heat !== undefined ? [[q[1], q[2].heat]] : [])));
@@ -219,6 +228,7 @@ export const make = (read, submit, truth, known) => {
         /* 입은 것과 몸 사이는 벌써 이었다 */ if (o.at.worn === x.k || things.of(x.k).at.worn === k) continue;
         if (j === undefined) {
           /* 여느 온도인 것에 닿은 데는 공기에 드러난 것과 같다 */ if (!N[i].fix) N[i].A += x.S * (N[i].lat ?? 1);
+          if (N[i].rest) N[N[i].rest].A += x.S * (1 - N[i].lat);
           continue;
         }
         if (N[i].parts || N[j].parts) continue;
@@ -230,12 +240,15 @@ export const make = (read, submit, truth, known) => {
           b = bare ? j : (N[j].out?.get(k) ?? j),
           side = (q) => (N[q].body ? from.mantle.FLESH : from.bonds.half(N[q].o.k));
         if (N[a].fix && N[b].fix) continue;
-        /* 닿은 둘레만 데워진 것끼리는 그 둘레만 주고받는다 */ const S = x.S * (N[i].body || N[j].body ? 1 : Math.min(N[i].lat ?? 1, N[j].lat ?? 1));
-        L.push({ i: a, j: b, G: S / (x.R + side(a) + side(b)), S });
+        /* 데워진 데는 데워진 데와, 나머지는 나머지와 맞닿는다. 한 불을 함께 쬐는 둘이 맞닿은 데는 둘 다 불 쪽이다 */ const hot = (n) => n.R.A * (n.lat ?? 1),
+          part = N[i].body || N[j].body ? 1 : N[i].W > 0 && N[j].W > 0 ? Math.min(1, hot(N[i]) / x.S, hot(N[j]) / x.S) : Math.min(N[i].lat ?? 1, N[j].lat ?? 1),
+          G = x.S / (x.R + side(a) + side(b));
+        L.push({ i: a, j: b, G: G * part, S: x.S * part });
+        if (part < 1) L.push({ i: N[a].rest || a, j: N[b].rest || b, G: G * (1 - part), S: x.S * (1 - part) });
       }
     });
     /* 달궈진 것이 보이는 것에 비춘다: 저쪽이 이쪽을 가리는 만큼 */ N.forEach((n, i) => {
-      if (n.fix || n.T < GLOWS) return;
+      if (n.fix || n.inner || n.T < GLOWS) return;
       N.forEach((m, j) => {
         if (i === j || m.fix || m.inner || (m.T >= GLOWS && j < i)) return;
         const d = Math.max(0.05, Math.sqrt((n.p[0] - m.p[0]) * (n.p[0] - m.p[0]) + (n.p[1] - m.p[1]) * (n.p[1] - m.p[1]) + (n.p[2] - m.p[2]) * (n.p[2] - m.p[2])));
@@ -265,7 +278,7 @@ export const make = (read, submit, truth, known) => {
   // 셈이 끝난 뒤의 한 칸: 넘치는 열은 김이 되고, 붙을 만하면 붙는다
   const after = (O, n, r, T, t, air, beside) => {
     const { o, L, R, heat, part = 1 } = n,
-      /* 닿은 데나 불 쪽만 데워진 것은 그만큼의 셈이고, 적는 것은 통째의 가운데 온도다 */ mean = (T) => air + (T - air) * part,
+      /* 닿은 데나 불 쪽만 데워진 것은 그만큼의 셈이고, 적는 것은 통째의 가운데 온도다 */ mean = (T) => (part < 1 ? T * part + r.rest * (1 - part) : T),
       C = n.parts ? n.C0 : n.C,
       ops = [],
       soup = L.filter((x) => boils(x)),
@@ -318,6 +331,8 @@ export const make = (read, submit, truth, known) => {
         hot = (cool ? 0 : (face.get(x.k) ?? 0)) - (x.s.skin ?? 0),
         m = mat(x);
       if (Math.abs(d) > LEAST) ops.push(['things.turn', x.k, { heat: d }]);
+      /* 데워진 데가 통째의 온도에서 벗어난 만큼 */ const off = (cool || x !== o || part >= 1 ? 0 : now - at) - (x.s.spot ?? 0);
+      if (Math.abs(off) > LEAST) ops.push(['things.turn', x.k, { spot: off }]);
       if (Math.abs(hot) > 0.5 || (hot && !face.has(x.k))) ops.push(['things.turn', x.k, { skin: hot }]);
       if (x.s.bare && (cool || !n.warms)) ops.push(['things.turn', x.k, { bare: -Math.min(x.s.bare, cool ? 1 : T / 3600) }]);
       /* 붙을 만큼 뜨거워졌나: 제 온도로든, 쬐는 열로든, 닿은 데의 온도로든 */ if (!m.crit || !sere(x)) continue;
