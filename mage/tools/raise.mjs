@@ -400,7 +400,7 @@ export const work = (Q, S, A, near) => {
       try {
         return Q.trial(o);
       } catch (e) {
-        throw new Error(`${JSON.stringify([o.a.like === 'me' ? '몸' : o.a, o.b, o.put, o.air?.t, o.air?.seed, o.pose].filter(Boolean))} 를 겪다가 세계가 멈춤: ${e.message.slice(0, 120)} ${/(\w+\.js:\d+)/.exec(e.stack)?.[1] ?? ''}`);
+        throw new Error(`${JSON.stringify([o.a.like === 'me' ? '몸' : o.a, o.b, o.put, o.air?.t, o.air?.seed, o.pose].filter(Boolean))} 를 겪다가 세계가 멈춤: ${e.message.slice(0, 300)} ${/(\w+\.js:\d+)/.exec(e.stack)?.[1] ?? ''}`);
       }
     },
   };
@@ -598,8 +598,8 @@ const main = async ([land, how, ...rest]) => {
     /* 이만큼(초)만 하고 멈춘다. 다시 부르면 이어서 한다 */ LIMIT = 1000 * parseInt(rest.find((x) => /^\d+초$/.test(x)) ?? '1000000초'),
     t0 = Date.now(),
     got = (n) => ((o) => (o?.id === id ? o.v : null))(read(new URL(n + '.json', D))),
-    put = (n, v) => {
-      fs.writeFileSync(new URL(n + '.tmp', D), JSON.stringify({ id, v }));
+    put = (n, v, err) => {
+      fs.writeFileSync(new URL(n + '.tmp', D), JSON.stringify({ id, v, ...(err ? { err } : {}) }));
       fs.renameSync(new URL(n + '.tmp', D), new URL(n + '.json', D));
     };
   fs.mkdirSync(D, { recursive: true });
@@ -647,7 +647,7 @@ const main = async ([land, how, ...rest]) => {
       try {
         put(n, st.run(n));
       } catch (e) {
-        console.log('안 됨', n, e.message);
+        /* 세계의 고장이다. 그 몫은 못 겪은 것으로 두고 나머지를 이어 간다. 법칙이 바뀌면 다시 겪는다 */ put(n, [], e.message);
       }
     }
   };
@@ -706,6 +706,8 @@ const main = async ([land, how, ...rest]) => {
     if (n0 !== undefined && (before || k === STAGE.length - 1) && !(left.length && st === STAGE[2])) tie(n0 + 1);
     if (left.length) return (process.exitCode = 3);
   }
-  console.log(`모두 ${Math.round((Date.now() - t0) / 1000)}초`);
+  const bad = fs.readdirSync(D).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), read(new URL(f, D))]).filter(([, o]) => o?.id === id && o.err);
+  for (const [f, o] of bad) console.log('못 겪음', f, o.err);
+  console.log(`모두 ${Math.round((Date.now() - t0) / 1000)}초 · 세계가 멈춰 못 겪은 몫 ${bad.length}`);
 };
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) await main(process.argv.slice(2));
