@@ -151,6 +151,7 @@ export const wire = (land, { seed, strict }) => {
       scene: motion.scene,
       flocks: motion.flocks,
       hard: motion.hard,
+      bed: motion.bed,
       rind: motion.rind,
       round: motion.round,
       yields: motion.yields,

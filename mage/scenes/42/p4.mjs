@@ -1,0 +1,11 @@
+import { day, eve, show, gulp, tale } from './p.mjs';
+const no = (l) => (l.body = l.body.filter((r) => r.gap === undefined));
+const c = show('23 불 곁이 안 따뜻하더라', eve(no));
+const T = (n, f, o) => show(n + ' (23과 견줌)', eve(f, o), c);
+const cloth = { more: [{ kind: '옷', at: { p: [0, 0, 1] } }] };
+T('25 옷 덮기 -60', (l) => { no(l); l.body.push({ b: 27, over: 1, l: [{ what: 'cold', rate: -60, for: 14400 }] }); }, cloth);
+T('26 구운 마 -60', (l) => { no(l); gulp(l, 1).push({ what: 'cold', rate: -60, for: 14400 }); });
+T('27 눕기 -60', (l) => { no(l); l.body.forEach((r) => r.pose === 'lie' && (r.l.find((x) => x.what === 'cold').rate = -60)); });
+T('28 불이 몸에 좋은 줄을 다 지우고 다친다는 줄만 남김', (l) => { l.body.forEach((r) => { if (r.b !== undefined && !r.do) r.l = r.l.filter((x) => x.what === 'hurt'); }); l.body = l.body.filter((r) => r.l.length); });
+T('29 불에 대한 몸 줄을 다 지움', (l) => (l.body = l.body.filter((r) => r.pose || r.do)));
+const D = eve().did(1); console.log('원본 저녁의 재:', D.map((d) => `${Math.floor(((d.t ?? 0) % 86400) / 60)}분 ${d.how ?? d.do} ${d.act.what ? JSON.stringify(d.act.what) : ''}${d.act.to?.p ? ' → ' + d.act.to.p.map((v) => v.toFixed(2)) : ''}${d.no ? ' 안됨' : ''}`).filter((s) => !/ go| rest| pose/.test(s)).join('\n  '));

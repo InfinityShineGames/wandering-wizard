@@ -39,7 +39,7 @@ export const land = (first = [], ground = {}, more = {}) => {
     n = N * N,
     P = 80;
   return {
-    known: { kinds: { ...kinds, ...more.kinds }, body: '사람', uses: { lie: '눕는다', sit: '앉는다', wear: '입는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground }, ...more.known },
+    known: { kinds: { ...kinds, ...more.kinds }, body: '사람', uses: { lie: '눕는다', sit: '앉는다', wear: '입는다' }, first, joins: more.joins ?? [], places: [], plants: [], faces: [], ways: [], ground: { N, C, y: Array(n).fill(0), water: Array(n).fill(0), wet: Array(n).fill(null), soil: Array(n).fill('흙'), /* 하늘에서 오고 쏟아져 고인 물 */ rain: '물', path: { N: P, C: 0.2, way: Array(P * P).fill(10), wall: Array(P * P).fill(0) }, ...ground }, ...more.known },
     truth: { start: 36000, unit: { kcal: 25, sip: 34 }, why: { body: '몸이 씀', off: '땅 끝으로 떨어짐', rain: '하늘이 내림', come: '물이 실어 옴', gone: '물에 떠나감', deep: '스며듦', air: '마름', burn: '탐' }, skills: { tie: '묶기', dig: '파기', cut: '썰기' }, bare: { w: 0.5, th: 0.02, wd: 0.08, pan: 0.012, mat: '살' }, mats: { ...mats, ...more.mats }, turns: [], dung: more.dung, stuff, kinds: { 빵: inner(1.2288, 800, 0.1), 콩: inner(0.0048, 5), ...more.truth }, first: [], joins: [], people: [], common: { eaten: ['빵', '콩', '물'] }, ...more.top, ground: { mat: '흙', grip: 6200, digs: 300000, damp: 0.4, soils: {}, ...more.top?.ground } },
   };
 };
