@@ -26,7 +26,7 @@ export const make = ({ things, bodies, kinds, truth, time, up, glide }) => {
       top = head(A),
       /* 지금까지 일어선 만큼의 높이 */ now = top + (head(B) - top) * (1 - Math.max(0, Math.min(1, ((bodies.of(who).hands?.end ?? t) - t) / TAKES(g.pose)))),
       far = ([, x, z]) => (x - m.p[0]) * (x - m.p[0]) + (z - m.p[2]) * (z - m.p[2]),
-      over = (a, b) => [0, 2].every((i) => Math.abs(a.c[i] - b.c[i]) < a.e[i] + b.e[i]);
+      /* 비집고 들 만큼만 스친 것은 얹힌 것이 아니다 */ over = (a, b) => [0, 2].every((i) => a.e[i] + b.e[i] - Math.abs(a.c[i] - b.c[i]) > Math.min(SQUEEZE, b.e[i]));
     return things.near(m.p, 1.2, t).flatMap((o) => {
       if (o.k === who || bodies.of(o.k) || !(o.at.p || o.at.way) || o.at.hung !== undefined || o.at.twig !== undefined || things.form(o.k).flows) return [];
       const still = things.still(o.k);
