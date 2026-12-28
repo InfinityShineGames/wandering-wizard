@@ -7,7 +7,7 @@ import { darkAt } from '../../0-kernel/day.js';
 import { STUFFED } from '../../0-kernel/body.js';
 import { overlap } from '../../0-kernel/shape.js';
 import { gap } from '../memory.js';
-import { credit } from '../credit.js';
+import { credit, unsure } from '../credit.js';
 const PACE = 81 /* 걷는 빠르기(m/분) */,
   BEND = 1.25 /* 길은 곧은 거리보다 이만큼 길다고 어림한다 */,
   DAY = 1440,
@@ -29,6 +29,7 @@ const PACE = 81 /* 걷는 빠르기(m/분) */,
   /* 겪은 것이 이만큼 지나면 반으로 흐려진다(초). 서른 날. 잠정 */ FADE = 2592000,
   /* 물려받은 앎은 날마다 한 번씩 겪어 온 것으로 친다: 날마다 하나씩 더해지고 서른 날에 반이 될 때 모이는 번 수 */ HELD = 30,
   /* 느낌이 이만큼 차면 끝까지 간 것이다. 겪어 재기의 끝 줄이 이때의 일이다 */ BRINK = 90,
+  /* 한 시간에 이만큼은 더 못 견뎌야 비켜날 까닭이 된다(못 견디는 만큼 × 분). 1에서 한 시간. 잠정 */ FELT = 60,
   /* 한 번에 삼키는 가장 많은 만큼(흐르는 것 kg, 온전한 것 개). 잠정 */ GULP = 1.2,
   BITES = 3;
 /* 둘레 여덟 쪽 [cos, sin]. 바로 앞부터 좌우로 */ const D = 0.70710678,
@@ -197,10 +198,10 @@ export const make = (C, M, W, X) => {
   const sorted = (m, T) => {
     if (SORT.has(T)) return SORT.get(T);
     const kin = new Map(),
-      I = { kin, heat: [], bed: [], wrap: [], food: [] };
+      I = { kin, heat: [], held: [], bed: [], wrap: [], food: [] };
     for (const t of T) {
       (kin.get(t.kin) ?? kin.set(t.kin, []).get(t.kin)).push(t);
-      if (gaps(m, t.kin).length && t.s.hand === undefined) I.heat.push(t);
+      if (gaps(m, t.kin).length && !t.s.in) (t.s.hand === undefined ? I.heat : I.held).push(t);
       if (!t.s.in) {
         if (t.s.hand === undefined && laidOn(m, t.kin, 'under')) I.bed.push(t);
         if (laidOn(m, t.kin, 'over')) I.wrap.push(t);
@@ -239,6 +240,7 @@ export const make = (C, M, W, X) => {
         for (const n in q ?? {}) e[n] = (e[n] ?? 0) + q[n];
       };
     for (const t of sorted(m, T).heat) if (!t.hid && t.from === 0) add(beside(m, t.kin, gap(t.p, p)));
+    /* 손에 든 것은 어디로 가도 곁에 있다 */ for (const t of sorted(m, T).held) add(beside(m, t.kin, gaps(m, t.kin)[0]));
     if (extra) add(beside(m, extra.kin, gap(extra.p, p)));
     if (pose === 'lie') {
       if (bed) add(laidOn(m, bed.kin, 'under'));
@@ -262,10 +264,14 @@ export const make = (C, M, W, X) => {
         }
       };
     put(from, {}, 0);
-    /* 곁의 무엇 때문에 다치거나 앓는다고 여기면, 그것이 안 미치는 가장 가까운 데 */ const ill = (t, p) => ((e) => e?.hurt > 0 || e?.sick > 0)(beside(m, t.kin, gap(t.p, p))),
-      foes = night ? [] : I.heat.filter((t) => t.from === 0 && !t.hid && ill(t, from));
+    /* 곁의 무엇 때문에 더 못 견디게 된다고 여기면, 그것이 안 미치는 가장 가까운 데. 어느 느낌인지는 가리지 않는다 */ const G = m.self.g,
+      worse = (t, p) => {
+        const e = beside(m, t.kin, gap(t.p, p));
+        return !!e && felt(m).reduce((u, g) => u + (e[g] ? pile(G[g], e[g] / 60, 60) - pile(G[g], 0, 60) : 0), 0) + harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => G[g] === undefined))) > FELT;
+      },
+      foes = night ? [] : I.heat.filter((t) => t.from === 0 && !t.hid && worse(t, from));
     if (foes.length) {
-      const P = W.off(m, 14, (a, y, z) => !foes.some((t) => ill(t, [a, y, z])));
+      const P = W.off(m, 14, (a, y, z) => !foes.some((t) => worse(t, [a, y, z])));
       if (P?.length) L.push(...['stand', 'sit', 'lie'].map((pose) => ({ p: P.at(-1), pose, min: walk(from, P.at(-1)) })));
     }
     for (const t of new Set([...I.heat, ...I.bed])) {
@@ -449,9 +455,14 @@ export const make = (C, M, W, X) => {
   const home = (b) => [b[0] + LAY, b[1], b[2]],
     spot = (p) => p.map((v) => Math.round(v * 2)),
     toward = (m, p, d) => aside(p, m.self.p, d);
+  // 손을 비운다. 손이 닿는 빈 바닥에 내려놓고, 그럴 데가 없으면 놓는다
+  const empty = (m) =>
+    m.self.hands.length && m.self.pose === 'stand'
+      ? [((P) => (P ? { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: P } } } : X.free(m)[0]))(spare(m, m.self.hands[0].like, m.self.p, base(m))), ...X.free(m).slice(1)]
+      : X.free(m);
   const take = (m, s, n = 1) => {
     const P = W.reach(m, s.p, s);
-    return P && [...X.free(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what: { p: s.p, like: s.like }, n } }];
+    return P && [...empty(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what: { p: s.p, like: s.like }, n } }];
   };
   // 무엇을 거기로. f 위나 곁, 없으면 사는 데. 끝까지 갈 길이 있을 때만 나선다
   const bring = (m, h, a, f, over) => {
@@ -527,7 +538,7 @@ export const make = (C, M, W, X) => {
       what = { p: s.p, like: s.like };
     if (!P) return null;
     if (flows(s)) return [...X.go(m, P), { act: { do: 'gulp', what, n } }];
-    return [...X.free(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what, n } }, { act: { do: 'gulp', what: { hand: 0, like: s.like }, n } }];
+    return [...empty(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what, n } }, { act: { do: 'gulp', what: { hand: 0, like: s.like }, n } }];
   };
   // 그것의 긴 쪽 [x, z]. 누울 때 이쪽으로 눕는다
   const along = (s) => {
@@ -565,11 +576,11 @@ export const make = (C, M, W, X) => {
       L = ['p ' + me.pose + ' ' + sky(m, p)];
     if (me.act?.do === 'go' || me.act?.do === 'force') L.push('w');
     for (const s of things(m)) {
-      if (s.kin < 0 || s.in || s.shore || s.hand !== undefined) continue;
-      const d = gap(s.p, p),
-        g = A.gaps(s.kin);
+      if (s.kin < 0 || s.in) continue;
+      const g = A.gaps(s.kin),
+        d = s.hand === undefined ? gap(s.p, p) : (g[0] ?? AWAY[0]);
       /* 곁에 있는 것은 무엇이든 탓할 수 있다 */ if (d < 2 * (g.at(-1) ?? AWAY.at(-1))) L.push('n ' + A.same(s.kin) + ' ' + band(s.kin, d));
-      if (me.pose !== 'lie' || d > wide(s) + 0.2) continue;
+      if (me.pose !== 'lie' || s.shore || s.hand !== undefined || d > wide(s) + 0.2) continue;
       const lift = p[1] - s.p[1] - C.form({ like: s.like }).top;
       /* 깔고 누운 것 · 몸 위에 얹힌 것 */ if (lift > -0.05 && lift < 0.05) L.push('u ' + A.same(s.kin));
       else if (s.p[1] > p[1] + 0.1) L.push('o ' + A.same(s.kin));
@@ -635,6 +646,10 @@ export const make = (C, M, W, X) => {
       if (best > 0) wait.push(best);
       x.need('for', { D: o.min, loss: (t) => o.top - when(Math.max(0, t - o.min)) }, o.plan, o.key, o.to);
     }
+    /* 손에 든 것을 거기 가지고 가면 거기 있는 것이 어떻게 되나(불붙은 것을 든 채 눕는 잠자리) */ const drag = (b) => {
+      const L = things(m).filter((s) => s.hand !== undefined && !s.in && A.pair(b.kin, s.kin).some((r) => r.then));
+      return !L.length ? 0 : once(m, 'drag ' + JSON.stringify(b.p), () => Math.max(0, living(m, world(m, things(m).map((s) => (L.includes(s) ? { ...s, hand: undefined, p: [b.p[0], b.p[1] + size(b.s).top, b.p[2]], on: b.s } : s)))).sum - Z.sum));
+    };
     /* 풀기 하나: 어디에 어떻게 있는다. 모든 느낌이 함께 달라지는 것을 더해, 선 채로 있는 것과 견준다. 곧 할 일이 있으면 그때까지만 있는 것도 따로 견준다 */ const soon = Math.min(...wait.filter((n) => n > 0));
     let eased = {};
     /* 견줄 것은 여기 이대로 서 있는 것이다 */ const R0 = rates(m, T, p, 'stand', sk);
@@ -651,7 +666,7 @@ export const make = (C, M, W, X) => {
         if (!(long > 0) || (most < Infinity && full <= long)) continue;
         const hurt = harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => G[g] === undefined).map(([g, k]) => [g, k * long]))),
           less = (t) => felt(m).reduce((u, g) => u + pile(G[g], R0[g] ?? 0, t) - pile(G[g], e[g] ?? 0, t), 0),
-          gain = less(long) - v * o.min - hurt + safe(long) - (o.make ? spoil(o.make) : 0),
+          gain = less(long) - v * o.min - hurt + safe(long) - (o.make ? spoil(o.make) : 0) - (o.bed ? drag(o.bed) : 0),
           rate = gain / (D + long);
         if (gain > 0 && (!best || rate > best.rate)) best = { o, e, rate, D: D + long, less, long, lead: L.sort((a, c) => press(G[c]) - press(G[a]))[0] ?? 'wet' };
       }
@@ -661,7 +676,7 @@ export const make = (C, M, W, X) => {
       x.need(best.lead, { D: best.D, loss: best.less, stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, o, Math.round(60 * Math.max(1, Math.min(o.pose === 'lie' && most === Infinity ? 480 : 30, best.long, n))))), { pose: o.pose, ...(most < Infinity ? { until: 1 } : {}), ...(o.make ? { on: spot(o.make.b.p), with: o.make.a.s.hand === undefined ? spot(o.make.a.p) : 'hand' } : o.p === p || gap(o.p, p) < 0.6 ? {} : { at: spot(o.p) }) }, o.p === p ? undefined : o.p);
     }
     /* 풀기 둘: 삼킨다. 삼키는 것이 푸는 느낌마다 가장 나은 길 */ for (const g of felt(m)) {
-      if (!byMouth(m, g)) continue;
+      if (!byMouth(m, g) && !(r0(g) > 0)) continue;
       const c = Z.each[g]?.c ?? 0,
         /* 이미 먹은 것이 마저 풀 만큼은 풀린 것으로 친다 */ here = Math.max(0, Math.min(100, G[g] + due(m, g)));
       let best = null;
@@ -678,10 +693,10 @@ export const make = (C, M, W, X) => {
       }
       const { o, n } = best ?? {},
         q = tour(best?.K ?? usual(m) * SEEK, best?.B ?? 0, Math.max(1e-6, r0(g)), room(m));
-      if (r0(g) > 0) wait.push(o?.from > 0 && !o.make ? o.from : (q.at - here) / r0(g));
-      /* 저절로 풀리는 느낌이면 그 사이 덜 견디는 만큼과 드는 것을 견준다 */ if (r0(g) > 0 ? press(here) + brink(m, g) <= q.c : !best || v * o.min + best.use + o.bad >= pile(here, r0(g), DAY) - pile(here - o.a * n, r0(g), DAY)) continue;
+      if (r0(g) > 0) wait.push(o?.from > 0 && !o.make ? o.from : (Math.min(q.at, BRINK) - here) / r0(g));
+      /* 저절로 풀리는 느낌이면 그 사이 덜 견디는 만큼과 드는 것을 견준다. 끝까지 간 것을 견디며 아껴서 남는 것은 없다 */ if (r0(g) > 0 ? press(here) + brink(m, g) <= Math.min(q.c, press(BRINK)) : !best || v * o.min + best.use + o.bad >= pile(here, r0(g), DAY) - pile(here - o.a * n, r0(g), DAY)) continue;
       if (!best) {
-        /* 줄일 길을 하나도 못 찾으면 찾아 나선다: 오래 안 가 본 데와 안 본 데 */ if (m.self.belly < STUFFED && !(eased[g] < 0)) seek(m, x, g, r0(g));
+        /* 줄일 길을 하나도 못 찾으면 찾아 나선다: 오래 안 가 본 데와 안 본 데. 갈 데도 없으면 있는 것으로 이것저것 해 본다 */ if (!(eased[g] < 0) && !(m.self.belly < STUFFED && seek(m, x, g, r0(g)))) attempt(m, x, T, g, r0(g));
         continue;
       }
       /* 곧 될 것을 기다린다 */ if (!o.make && o.from > 0) continue;
@@ -699,6 +714,26 @@ export const make = (C, M, W, X) => {
       o = { loss: (t) => pile(m.self.g[g], r, t) };
     if (Q) x.need(g, { ...o, D: walk(p, Q.p) + 1 }, () => ((P) => P && [...X.go(m, P), { act: { do: 'rest' }, for: 5 }])(W.near(m, Q.p, 1.2)), { place: Q.k }, Q.p);
     else if (E.length) x.need(g, { ...o, D: walk(p, E[0].p) + 1 }, () => X.roam(m, E, 5), { edge: 1 });
+    return !!(Q || E.length);
+  };
+  // 아는 길이 없다. 덜 겪어 본 것일수록 뜻밖에 풀어 줄지도 모른다. 삼켜 보거나, 제 몸으로 하는 것을 해 본다
+  // 뜻밖에 얻을 만큼은 모르는 만큼의 0.4 배다(가운데가 0인 어림에서 나은 쪽만 더한 평균)
+  const attempt = (m, x, T, g, r) => {
+    const p = m.self.p,
+      how = { idle: IDLE, doubt: 1 - 0.8 * m.nature.성미 },
+      hope = (key, g) => 0.4 * unsure(cue(m, key, 1), g, how),
+      L = self(m).map((o) => ({ key: { self: 1, do: o.do }, min: HAND, a: hope('s ' + o.do, g), plan: () => [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] }));
+    if (m.self.belly < STUFFED)
+      for (const [i, Q] of sorted(m, T).kin) {
+        const wet = Q[0] && flows(Q[0].s),
+          t = Q.filter((t) => t.from === 0 && !t.hid && !X.sour(m, wet ? 'gulp' : 'grip', t.p, t.s.like) && !X.sour(m, 'gulp', p, t.s.like) && !shut(m, t.p)).sort((a, b) => walk(p, a.p) - walk(p, b.p))[0],
+          key = 'e ' + A.same(i);
+        if (!t || (!wet && !A.grips(i))) continue;
+        /* 탈이 날지도 모른다 */ const bad = harm(m, { ...eats(m, i), sick: Math.max(0, eats(m, i)?.sick ?? 0) + hope(key, 'sick') });
+        L.push({ key: { try: i }, min: walk(p, t.p) + 2 * HAND + bad / Math.max(1, now(m)), D: walk(p, t.p) + 1, a: hope(key, g), at: t.p, plan: () => eat(m, { t }, Math.min(1, t.n)) });
+      }
+    const o = L.sort((a, b) => b.a / b.min - a.a / a.min)[0];
+    if (o) x.need(g, { D: o.D ?? o.min, loss: (t) => pile(m.self.g[g], r, t) }, o.plan, o.key, o.at);
   };
   return {
     cand,
