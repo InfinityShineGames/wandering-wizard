@@ -168,7 +168,7 @@ test('버그 4: 둘이 한 데를 파고 쌓아도, 쌓던 데를 도로 파도 
       kg = g.total() + w.T.total();
     w.run(230);
     const H = Array.from({ length: g.N * g.N }, (_, c) => g.dug(c));
-    ok.ok(Math.abs(g.total() + w.T.total() - kg) < 1e-6);
+    /* 땀과 숨처럼 몸에서 드나든 것은 장부에 있다 */ ok.ok(Math.abs(g.total() + w.T.total() - kg - Object.values(w.bench.sub.outside()).reduce((a, b) => a + b, 0)) < 1e-6);
     ok.ok(Math.abs(H.reduce((s, v) => s + v, 0)) < 1e-9);
     return H.filter((v) => v < 0).reduce((s, v) => s - v, 0);
   };
