@@ -148,5 +148,7 @@
 {"id":147,"kind":"몸","law":"숨은 느낌 하나다. 입이 물에 잠겨 있는 동안 막힌 만큼 차고, 나오면 그때 트인다","where":["2-law/sense/self.js","0-kernel/body.js:DEAD"],"scene":"일어선 뒤에도 다음 분까지 숨이 막힌 줄 알아 1분에 스무 번 다시 일어서던 것","at":"12-28 18:03"},
 {"id":148,"kind":"몸","law":"코와 혀는 타고나기를 어떤 냄새와 빛깔에 끌리고 어떤 것을 꺼린다. 겪어 본 적 없는 것이 나을지 나쁠지의 짐작이 그만큼 기운다","where":["0-kernel/body.js:LURE","2-mind/parts/life.js:takes luck"],"scene":"마가 앞에 있는데 뒷거름을 열 시간에 4.75kg 해 보려고 먹던 것","at":"12-28 18:03"},
 {"id":149,"kind":"마음","law":"까닭 모르게 달라진 것은 달라진 데에 기억으로 남고, 거기 다시 있어 보니 안 그러면 잊는다","where":["2-mind/parts/life.js:roved drift"],"scene":"침대 둘레만 춥게 했더니 떠났다가 잊고 되돌아가기를 되풀이하던 것","at":"12-28 18:03"},
-{"id":150,"kind":"마음","law":"처음 기억에서 재 본 적 없는 것은 모르는 것이다. 겪어서 괜찮더라로 치지 않는다","where":["2-mind/parts/life.js:cue"],"scene":"곁에 있던 돌 때문에 앓게 해도 먹은 것만 탓하던 것","at":"12-28 18:03"}
+{"id":150,"kind":"마음","law":"처음 기억에서 재 본 적 없는 것은 모르는 것이다. 겪어서 괜찮더라로 치지 않는다","where":["2-mind/parts/life.js:cue"],"scene":"곁에 있던 돌 때문에 앓게 해도 먹은 것만 탓하던 것","at":"12-28 18:03"},
+{"id":151,"kind":"세계","law":"소리는 가로막은 것 1㎡의 무게만큼, 돌아가야 하는 길만큼, 거리의 제곱만큼 여려진다","where":["0-kernel/sound.js:layers","0-kernel/sound.js:around","0-kernel/sound.js:farther","1-world/2-from/muffles.js","2-law/sense/ears.js"],"scene":"천 2cm와 돌 1m가 말소리를 똑같이 막던 것(카드 64)","at":"12-28 17:17"},
+{"id":152,"kind":"세계","law":"흐르는 물은 떨어지고 쓸리며 잃는 힘만큼 소리를 낸다","where":["0-kernel/sound.js:drags","0-kernel/sound.js:hums","0-kernel/water.js:spread","1-world/1-own/ground.js:rushes","1-world/2-from/rushes.js"],"scene":"물소리가 처음 지도의 물길에서만 나고 벽을 안 거치던 것(카드 65)","at":"12-28 17:17"}
 ]

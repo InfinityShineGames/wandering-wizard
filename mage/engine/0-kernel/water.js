@@ -17,9 +17,10 @@ export const order = (z) => {
   return O;
 };
 // 얕은 물을 한 번 퍼뜨린다. 높은 칸부터 낮은 이웃으로 넘겨, 한 번에 비탈 끝까지 내려간다. 옮긴 깊이의 합을 돌려준다
+// LOSS 칸마다 떨어지며 잃은 만큼(옮긴 깊이 × 물낯의 차이, m²)을 더해 둔다
 // N 한 줄의 칸 · Z 바닥의 높이 · W 물의 깊이(여기서 바뀐다) · F 흙에 붙어 흐르지 않는 얇은 막 · STAY 넘겨주지 않는 칸(물길, 땅의 끝) · E S 벽이 가른 데(오른쪽, 아래쪽). 벽 밑으로는 더디게 샌다
 const LEAST = 1e-5;
-export const spread = ({ N, O, Z, W, F, STAY, E, S }) => {
+export const spread = ({ N, O, Z, W, F, STAY, E, S, LOSS }) => {
   let all = 0;
   for (let i = 0; i < O.length; i++) {
     const c = O[i],
@@ -43,6 +44,7 @@ export const spread = ({ N, O, Z, W, F, STAY, E, S }) => {
     W[c - N] += g * q;
     W[c] -= s * q;
     all += s * q;
+    if (LOSS) LOSS[c] += (a * a + b * b + d * d + g * g) * q;
   }
   return all;
 };
