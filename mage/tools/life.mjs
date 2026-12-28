@@ -15,6 +15,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { git } from './big.mjs';
 import { keyOf, open } from './whyread.mjs';
+import { seat } from './run.mjs';
 const HOME = new URL('../', import.meta.url),
   here = (f) => fileURLToPath(new URL(f, HOME));
 export const ROOM = here('run/life'),
@@ -194,7 +195,7 @@ const alive = (pid) => {
   if (n.say) return n;
   const y = YARDS.findIndex((_, i) => !fs.existsSync(`${ROOM}/${n.key}/${i}.ok`)),
     log = y < 0 ? '' : fs.existsSync(`${ROOM}/${n.key}/${y}.log`) ? fs.readFileSync(`${ROOM}/${n.key}/${y}.log`, 'utf8') : '';
-  return { ...n, yard: y < 0 ? '셈하는 중' : YARDS[y], hour: +(log.match(/[\d.]+(?=시간 · 고른)/g)?.at(-1) ?? 0), step: `${Math.max(0, y) + 1}/${YARDS.length}` };
+  return { ...n, yard: y < 0 ? '셈하는 중' : YARDS[y], ...(log && !log.includes('자리를 얻음') ? { line: 1 } : {}), hour: +(log.match(/[\d.]+(?=시간 · 고른)/g)?.at(-1) ?? 0), step: `${Math.max(0, y) + 1}/${YARDS.length}` };
 };
 /* 재다가 제풀에 죽었으면 그 끝말 */ export const fell = () => {
   const n = json(NOW, null),
@@ -206,7 +207,7 @@ const alive = (pid) => {
     q = json(NEXT, []);
   return !!n && (n.key === key || q.some((at) => keyOf(at) === key));
 };
-export const telling = (n) => n.say ? `${n.say}: ${Math.round((Date.now() - n.start) / 60000)}분 지남` : `${n.at}의 하루를 재는 중: ${n.step} ${n.yard} ${n.hour}시간째, ${Math.round((Date.now() - n.start) / 60000)}분 지남`;
+export const telling = (n) => n.say ? `${n.say}: ${Math.round((Date.now() - n.start) / 60000)}분 지남` : `${n.at}의 하루를 재는 중: ${n.step} ${n.yard} ${n.line ? '자리가 나기를 기다린다' : `${n.hour}시간째`}, ${Math.round((Date.now() - n.start) / 60000)}분 지남`;
 /* 그 커밋의 엔진과 도구를 따로 꺼낸다 */ export const unpack = (at, src) => {
   fs.mkdirSync(src, { recursive: true });
   const tar = spawnSync('sh', ['-c', `git archive ${at} engine scenes/tmp tools | tar -x -C "$0"`, src], { cwd: here('.'), encoding: 'utf8' });
@@ -215,13 +216,17 @@ export const telling = (n) => n.say ? `${n.say}: ${Math.round((Date.now() - n.st
 };
 /* 그 폴더의 엔진으로 마당 하나를 살린다. raw.save 가 있으면 거기서 잇는다. { code, cut 밖에서 끊겼나, hung 멎었나 } */ export const spin = async (src, raw, yard, hours, paper) => {
   const log = fs.openSync(paper, 'w');
+  /* 하루도 시험과 한 줄에 선다. 검토가 기다리는 것이라 시험들의 앞에 선다 */ fs.writeSync(log, '줄을 선다\n');
+  const free = await seat(`하루 ${yard}`, () => {}, true);
+  fs.writeSync(log, '자리를 얻음\n');
   let hung = false;
   const [code, cut] = await new Promise((go) => {
-    const p = spawn('nice', ['-n', '5', process.execPath, 'tools/why.mjs', String(hours), '6', raw, yard], { cwd: src, stdio: ['ignore', log, log] });
+    const p = spawn('nice', ['-n', '5', process.execPath, 'tools/why.mjs', String(hours), '6', raw, yard], { cwd: src, env: { ...process.env, MAGE_SEAT: '1' }, stdio: ['ignore', log, log] });
     /* 세계가 서지도 나아가지도 않는다 */ const eye = setInterval(() => Date.now() - fs.statSync(paper).mtimeMs > HANG * 60000 && ((hung = true), p.kill('SIGKILL')), 10000);
     p.on('close', (...a) => (clearInterval(eye), go(a)));
   });
   fs.closeSync(log);
+  free();
   return { code, cut, hung };
 };
 /* 그 커밋의 엔진을 따로 꺼내 살린다. 이 폴더에서 고치는 것과 섞이지 않는다. 한 번에 하나만 돌린다 */ const live = async (at) => {
@@ -269,7 +274,7 @@ export const telling = (n) => n.say ? `${n.say}: ${Math.round((Date.now() - n.st
   put(NOW, JSON.stringify({ key, at, pid: p.pid, start: Date.now() }));
   return `${at}의 하루를 뒤에서 재기 시작했다. 마당 둘에 10분쯤 걸린다. 다 되면 검토를 띄우거나 table 할 때 docs/life.json 에 든다`;
 };
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+if (fs.existsSync(process.argv[1] ?? '') && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const [cmd, x, y] = process.argv.slice(2),
     stop = (s) => (console.error(s), process.exit(1)),
     commit = (q) => git('rev-parse', '--short', (q ?? 'HEAD') + '^{commit}'),

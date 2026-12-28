@@ -1,4 +1,5 @@
 // 만들기와 자람의 시험이 쓰는 작은 마당: 평평한 16m 땅에 진짜 땅 자료의 물건과 변하는 법. 마음은 대본이거나 진짜다
+import './line.js';
 import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';

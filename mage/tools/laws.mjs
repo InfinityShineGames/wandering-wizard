@@ -207,7 +207,7 @@ if (!cmd) {
 } else if (cmd === 'cases') {
   const D = book(),
     T = fs.readFileSync(A[0], 'utf8'),
-    ran = T.match(/`([0-9a-f]{7,40})`(?:에서|의|\)| )/)?.[1] ?? stop('글에 돌린 커밋(`6e00c47`에서)이 없다'),
+    ran = T.match(/[`(]([0-9a-f]{7,40})[`)](?:에서|의|\)| )/)?.[1] ?? stop('글에 돌린 커밋(`6e00c47`에서)이 없다'),
     n0 = { ...tally(D, L) },
     odd = [];
   let n = null,
@@ -221,9 +221,10 @@ if (!cmd) {
     const name = D.laws.get(n).cases.find((c) => m[1].trim() === c) ?? D.laws.get(n).cases.find((c) => m[1].replace(/\(.*/, '').trim() === c.replace(/\(.*/, '').trim());
     if (!name) return void odd.push(`${n} ${m[1]}`);
     if (L.some((o) => o.fill === '장면' && o.big === n && o.case === name && o.ran === ran)) return;
-    const stops = [];
-    for (let j = i + 1; j < lines.length && /^ {2,}- /.test(lines[j]); j++) if (/막는 것/.test(lines[j])) stops.push(lines[j].trim().slice(2).slice(0, 400));
-    L.push({ id: next(L), big: n, fill: '장면', case: name, where: [`docs/BIG.md:${n} ${name}`], at: now(), ran, rule: m[2], why: m[3].slice(0, 400), ruled: now(), from: A[0].replace(/^.*docs\//, 'docs/'), ...(stops.length ? { stops } : {}) });
+    const stops = [],
+      rest = [];
+    for (let j = i + 1; j < lines.length && /^ {2,}- /.test(lines[j]); j++) (/^ *- *막는 (것|줄)/.test(lines[j]) || /막는 (것|줄):/.test(lines[j]) ? stops : rest).push(lines[j].trim().slice(2).slice(0, 400));
+    L.push({ id: next(L), big: n, fill: '장면', case: name, where: [`docs/BIG.md:${n} ${name}`], at: now(), ran, rule: m[2], why: (m[3] || rest.filter((r) => !r.startsWith('나와야 하는 것')).join(' ')).slice(0, 400), ruled: now(), from: A[0].replace(/^.*docs\//, 'docs/'), ...(stops.length ? { stops } : {}) });
     came++;
   });
   if (odd.length) console.error('BIG.md 에 없는 경우: ' + odd.join(' · '));

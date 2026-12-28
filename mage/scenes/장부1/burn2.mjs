@@ -1,0 +1,5 @@
+import { scene, load, r, safe } from './lib.mjs';
+const { known: K, truth: B } = load('brook');
+const kinds = Object.fromEntries(['마', '나뭇가지', '돌'].map((k) => [k, K.kinds[k]]));
+for (const [nm, F, L] of [['날 마를 타는 나뭇가지 위에', [['나뭇가지', 0], ['마', 0.1]], [['나뭇가지', 0]]], ['타는 나뭇가지 셋 사이에', [['나뭇가지', 0, 0], ['나뭇가지', 0, 0.09], ['나뭇가지', 0.09, 0.04], ['마', 0.05, 0.05]], [['나뭇가지', 0], ['나뭇가지', 1], ['나뭇가지', 2]]]])
+  console.log(nm, safe(() => { const w = scene(F.map(([kind, y, z = 0]) => ({ kind, at: { p: [0, y, z] } })), { light: L, more: { kinds, truth: B.kinds, top: { why: B.why } } }); const o = []; for (let i = 0; i < 24; i++) { w.run(300); const m = w.find('마'); const f = m && w.own.fire.read.of(m.k); if (i % 3 === 0 || !m) o.push(`${(i + 1) * 5}분 ${m ? r(w.T.kg(m.k)) + 'kg ' + JSON.stringify(Object.fromEntries(Object.entries(m.s).map(([k, v]) => [k, r(v, 2)]))) + (f ? ' 붙음' : '') : '없음'}`); if (!m) break; } return o.join(' | ') + ' || ' + w.T.all().map((o) => o.kind + ' ' + r(w.T.kg(o.k))).join() + ' 어긋남 ' + r(w.even(), 9); }));
