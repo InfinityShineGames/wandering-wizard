@@ -406,3 +406,11 @@ test('그릇의 물낯도 제 자리의 바람과 볕을 만난다. 깊이 든 �
   /* 반쯤만 내려가도 바람이 거의 안 든다. 그 밑으로는 잔잔한 물낯이다 */ order([run(100, { wind: 8 }, 0.5), run(50, { wind: 8 }, 0.5)], 0.02, '깊이');
   order([run(50, { wind: 8 }, 0.5), run(3, { wind: 8 }, 0.5)], 0.002, '깊이');
 });
+test('1도 데우는 열은 섞을 때와 데울 때가 하나다. 무엇이든 껍질과 속을 더하면 그 물건의 열이다', () => {
+  for (const [kind, s] of [['꽃', {}], ['빵', {}], ['나물', { sere: 0.5 }], ['옷', { wet: 0.8 }], ['마', { wet: 0.1 }], ['돌', {}]]) {
+    const w = scene([{ kind, at: { p: [0, 0, 0] } }], { more: { kinds: { 꽃: box('생풀', [0.05, 0.05, 0.05], { fill: 0.1 }), 빵: K.kinds.빵 ?? box('날것', [0.1, 0.05, 0.1]), 나물: K.kinds.나물, 마: K.kinds.마 }, top: { first: [{ s }] } } }),
+      k = w.find(kind).k,
+      { C, deep } = w.bench.from.burn.rind(k);
+    ok.ok(Math.abs((C + deep) / w.T.warmth(k) - 1) < 1e-9, `${kind} ${C + deep} ${w.T.warmth(k)}`);
+  }
+});
