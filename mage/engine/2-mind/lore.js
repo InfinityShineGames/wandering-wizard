@@ -14,7 +14,7 @@ const twice = (x) => {
 // 눈이 가르는 만큼으로 어림한 모습. wet 넷 · burnt 셋 · thin toast foul 둘로 가르고, 빛깔은 열로 가른다. hue 그것의 본디 빛깔
 const CUT = { wet: 4, burnt: 3, thin: 2, toast: 2, foul: 2 },
   tenth = (c) => c && c.map((v) => Math.round(v * 10) / 10);
-export const rough = (l, hue) => ({ ...Object.fromEntries(Object.entries(CUT).map(([k, n]) => [k, Math.round(Math.min(1, l?.[k] ?? 0) * n) / n])), lit: Math.min(2, l?.lit ?? 0), steam: l?.steam ? 1 : 0, hue: tenth(l?.hue ?? hue ?? null) });
+export const rough = (l, hue) => ({ ...Object.fromEntries(Object.entries(CUT).map(([k, n]) => [k, Math.round(Math.min(1, l?.smell?.[k] ?? l?.[k] ?? 0) * n) / n])), lit: Math.min(2, l?.lit ?? 0), steam: l?.steam ? 1 : 0, hue: tenth(l?.hue ?? hue ?? null) });
 // 두 모습이 다른 만큼. 겪을 때(raise)도 떠올릴 때도 이 자 하나로 잰다. 불빛이 나면 제 빛깔은 안 보인다. 무게는 잠정
 export const apart = (a, b) => 0.4 * Math.abs(a.wet - b.wet) + 0.6 * Math.abs(a.lit - b.lit) + 0.2 * (Math.abs(a.burnt - b.burnt) + Math.abs(a.thin - b.thin) + Math.abs(a.toast - b.toast)) + 0.3 * Math.abs(a.foul - b.foul) + 0.1 * Math.abs(a.steam - b.steam) + (a.hue && b.hue && !a.lit && !b.lit ? 0.5 * a.hue.reduce((s, v, i) => s + Math.abs(v - b.hue[i]), 0) : 0);
 /* 흐르는 것의 많고 적음이 다른 만큼. 무엇을 떠올릴지에만 쓴다: 많다고 딴것이 되지는 않는다 */ export const many = (a, b) => 0.05 * Math.abs(twice((a ?? 1) / (b ?? 1)));
@@ -38,8 +38,7 @@ const words = (g) => {
   return { mat, size: size === 'f' ? null : +size, open: more[0] === 'o', see: more.filter((w) => w && w !== 'o') };
 };
 export const make = (C, lived) => {
-  const L = lived.look.map((l) => ({ ...l, w: words(l.g), r: rough(l, C.kinds[l.like]?.hue) })),
-    KIN = new Map(),
+  const KIN = new Map(),
     SIZE = new Map();
   const mine = (like) => {
     if (SIZE.has(like)) return SIZE.get(like);
@@ -50,6 +49,7 @@ export const make = (C, lived) => {
     SIZE.set(like, w);
     return w;
   };
+  /* 겪은 것도 지금 눈이 가르는 낱말로 다시 본다. 이 땅에 없는 것이면 겪은 때의 낱말로 */ const L = lived.look.map((l) => ({ ...l, w: C.kinds[l.like] ? mine(l.like) : words(l.g), r: rough(l, C.kinds[l.like]?.hue) }));
   // 무엇인가가 닮은 만큼 0 ~ 1
   const alike = (a, b) => {
     const both = a.see.filter((x) => b.see.includes(x)).length,
@@ -212,7 +212,7 @@ export const make = (C, lived) => {
     kin,
     // 겪어 본 것 가운데 가장 닮은 것과, 그것에 비춰 믿는 만큼(닮은 만큼의 제곱. 잠정)
     base: (i) => of(i).base,
-    trust: (i) => of(i).sure * of(i).sure,
+    /* a 0 ~ 1 하나 아는 것을 닮은 것으로 이어 보는 만큼(docs/NATURE.md 의 응용력). 똑같은 것과 아주 딴것에서는 누구나 같다 */ trust: (i, a = 0.5) => ((s) => s * s * (1 + (2 * a - 1) * (1 - s)))(of(i).sure),
     /* 많고 적음만 다른 것은 하나로 친다 */ same: (i) => SAME[i] ?? L.length + Math.floor((i - L.length) / 12) * 12 + 3,
     // 삼키면 하나마다 { hunger, thirst, … }
     eats: (i) => EAT.get(of(i).base) ?? null,
@@ -259,6 +259,8 @@ export const make = (C, lived) => {
     alone: (i, s = USUAL) => alone(of(i).base, s)?.l ?? [],
     // 겪은 하늘들 [지각이 준 양들, …] · 지금 하늘이 그것들과 닮은 몫 · 그 시각에 하늘이 어땠던 몫 [[몇째, 몫], …]
     skies: SKY.map((o) => o.sky),
+    // 겪은 것들의 처음 모습. 번호를 사람이 읽을 말로 풀 때만 쓴다(tools/why.mjs)
+    looks: lived.look,
     skyOf,
     hour: (h) => HOURS[((Math.floor(h) % 24) + 24) % 24],
     // 아무것도 안 대도 되던 모습인가

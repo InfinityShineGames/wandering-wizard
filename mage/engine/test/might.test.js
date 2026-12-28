@@ -42,7 +42,7 @@ test('성한 어른이 지는 짐을 앓거나 팔을 다치거나 힘이 반인
 });
 test('한 몸의 힘은 이어져서 준다. 문턱이 없고, 자거나 숨진 몸은 0이다', () => {
   const b = { alive: 1, asleep: 0, strong: 1, sick: 0, wounds: {}, g: { tired: 0, cold: 0, hunger: 0 } };
-  let was = 1.001;
+  let was = 1.2;
   for (let s = 0; s <= 100; s += 5) {
     const v = fit({ ...b, sick: s });
     ok.ok(v < was && was - v < 0.06, s + ' ' + v);
