@@ -31,13 +31,11 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       Q = 0,
       sea = 0;
     for (const x of V.open) {
-      if (y !== null && y > x.a[1]) {
-        sea += x.S;
-        continue;
-      }
-      open += x.S;
-      up += x.up;
-      if (x.n[1] > -0.5) Q += x.S * SIDE * q;
+      /* 물낯에 걸친 칸은 잠긴 만큼만 물을 만난다 */ const dry = y === null ? 1 : 1 - Math.max(0, Math.min(1, (y - x.a[1] + x.e) / (2 * x.e + 1e-6)));
+      sea += x.S * (1 - dry);
+      open += x.S * dry;
+      up += x.up * dry;
+      if (x.n[1] > -0.5) Q += x.S * dry * SIDE * q;
     }
     return { A: V.A, open: open + bonds.drafts(k), air, hc, /* 볕도 밤의 식음도 하늘을 보는 만큼이다. 멀리서 덮은 것(지붕, 나무)은 그만큼 가린다 */ W: up * glow([p[0], p[1] + f.lo[1] + SEEN, p[2]], air), Q, soil: V.soil, earth: (sky.air(0) + sky.air(43200)) / 2, sea, self: V.self };
   };
