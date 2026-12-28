@@ -17,7 +17,7 @@ const pair = (name, f) => {
   if (!ok) bad++;
   console.log((ok ? '됨   ' : '떨어짐 ') + name + '\n       ' + say);
 };
-const HK = ['메밀', '반죽', '샘물'],
+const HK = ['메밀', '샘물'],
   more = (x = {}, top = {}) => {
     const m = bring(['물', '뒷거름', '빵', '나물', '채소']);
     return { ...m, kinds: { ...m.kinds, 통: { mat: '나무', parts: tub([0.3, 0.2, 0.3], 0.02) }, 널판: { mat: '생나무', parts: [{ block: [0, 0.03, 0], h: [0.4, 0.03, 0.4] }] }, 돌멩이: { mat: '돌', parts: [{ block: [0, 0.02, 0], h: [0.02, 0.02, 0.02] }] }, ...Object.fromEntries(HK.map((k) => [k, H.known.kinds[k]])), ...x }, mats: { ...H.truth.mats, ...m.mats }, truth: { ...m.truth, ...Object.fromEntries(HK.filter((k) => H.truth.kinds[k]).map((k) => [k, H.truth.kinds[k]])) }, top: { dung: '뒷거름', ...top } };
@@ -105,21 +105,23 @@ pair('같은 똥은 누가 눈 것이든 똑같이 앓게 한다', () => {
   const [a, b] = [again('뒷거름', 1, { rot: 1 }, 36000), again('뒷거름', 1, { rot: 1, spent: 1 }, 36000)];
   return [Math.abs(a[1] - b[1]) < 1, `앓음: 처음부터 놓인 것 ${a[1]}, 사람이 눈 것 ${b[1]}`];
 });
-// 5. 썩은 메밀을 치대면
+// 5. 썩은 메밀을 빻아 치대면(반죽이라는 이름은 2단계에서 없어졌다. 이제 메밀이 잘아지고 엉긴 것이 반죽이다)
 const knead = (s) => {
-  const w = set([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '메밀', n: 0.7, at: { in: 0 } }, { kind: '샘물', n: 0.3, at: { in: 0 } }], { top: { turns: H.truth.turns, why: H.truth.why } }),
-    o = all(w, '메밀')[0];
-  if (s.rot) w.own.things.do.turn(o.k, s);
-  w.bench.sub.submit([['things.turn', o.k, { work: { press: w.bench.from.turns.left(o.k, 'press').J + 1 } }]]);
-  const m0 = w.T.meal(w.T.of(o.k));
-  w.run(2);
-  const q = all(w, '반죽')[0],
+  const w = set([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '메밀', n: 0.7, at: { in: 0 } }], { top: { why: H.truth.why } }),
+    o = () => all(w, '메밀')[0],
+    give = (work) => (w.bench.sub.submit([['things.turn', o().k, { work }]], 0, '대역'), w.run(2));
+  if (s.rot) w.own.things.do.turn(o().k, s);
+  const m0 = w.T.meal(w.T.of(o().k)).harm * 0.7;
+  give({ crush: 9e4 });
+  w.own.things.do.gain({ kind: '샘물', n: 0.3 }, o().at, 777);
+  give({ knead: 3e4 });
+  const q = o(),
     m = w.T.meal(q);
-  return [r(m0.harm * 0.7), r(m.harm * q.n), r(m.kcal * q.n)];
+  return [r(m0), r(m.harm * q.n), r(m.kcal * q.n), q.shape ? 1 : 0];
 };
 pair('썩은 메밀로 만든 반죽은 성한 메밀로 만든 것과 다르다', () => {
   const [a, b] = [knead({}), knead({ rot: 0.9 })];
-  return [b[1] > a[1] + 1, `해로움 앞 → 뒤: 성한 것 ${a[0]} → ${a[1]}, 썩은 것 ${b[0]} → ${b[1]} (반죽의 기운은 둘 다 ${a[2]} · ${b[2]}kcal)`];
+  return [a[3] === 1 && b[1] > a[1] + 1, `해로움 앞 → 뒤: 성한 것 ${a[0]} → ${a[1]}, 썩은 것 ${b[0]} → ${b[1]} (반죽의 기운은 ${a[2]} · ${b[2]}kcal, 엉겼나 ${a[3]} · ${b[3]})`];
 });
 // 6. 숨진 몸의 배 속
 pair('숨진 몸의 배 속에 든 것도 썩는다', () => {
