@@ -1,7 +1,7 @@
 // 물. 비가 내려 흐르고 고이고 새고, 젖고 마르고, 띄우고 떠내려가고, 숨을 막는다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { go, grip, lay, rest, man, drop, gulp, pose } from './kit.js';
+import { go, grip, lay, rest, man, drop, gulp, pose, mats } from './kit.js';
 import { scene, ground, cell } from './kit4.js';
 import { more as tools } from './tools.js';
 import { live, yard } from './yard.js';
@@ -144,6 +144,19 @@ const wade = (kind, slope, strong) => {
 };
 test('흐르는 물도 쥔 것을 채 간다. 빠를수록, 넓을수록, 손이 여릴수록 그렇다', () => {
   ok.deepEqual([wade('널', 0.0001, 2), wade('널', 0.004, 2), wade('막대', 0.004, 2), wade('널', 0.004, 14)], [false, true, false, false]);
+});
+test('땅의 끝을 넘은 것은 묶여 있었어도 떠나고, 밀려 넘어간 몸은 끝에 남는다. 세계는 그대로 간다', () => {
+  const w = scene([2.75, 3, 3.25].map((x) => ({ kind: '토막', at: { p: [x, -0.35, -5] } })), { ground: brook(), more: { ground: { stream: { ...STREAM.ground.stream, slope: 0.004 } }, kinds: { 토막: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.12, 0.1, 0.3] }] } } } }),
+    L = w.T.all().filter((o) => o.kind === '토막').sort((a, b) => a.at.p[0] - b.at.p[0]);
+  for (let i = 1; i < 3; i++) w.bench.sub.submit([['joins.tie', { a: L[i - 1].k, pa: [0.12, 0.1, 0], b: L[i].k, pb: [-0.12, 0.1, 0], by: { fit: 1 }, firm: 1 }]], 0);
+  w.run(600);
+  ok.equal(w.T.all().filter((o) => o.kind === '토막').length, 0);
+  const m = scene([], { people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] } }),
+    k = m.k(1),
+    out = m.own.ground.read.half + 0.4;
+  m.bench.sub.submit([['things.move', k, 1, m.T.of(k).at, { p: [out, 0, 0] }]], 0);
+  m.run(130);
+  ok.ok(m.own.bodies.read.of(k).alive && m.at(1)[0] < m.own.ground.read.half, String(m.at(1)));
 });
 test('기둥에 매인 채 뜬 통나무도 물에 밀려 돈다. 물이 빠를수록 물길과 나란해지고, 떠나가지는 않는다', () => {
   const moor = (slope) => {
@@ -299,6 +312,9 @@ test('쏟은 물은 높은 낯부터 저마다 받을 만큼 받고 남은 것�
   const L = [1, 2, 3].map(two);
   ok.ok(Math.abs(L[0][0] - L[0][1]) < 1e-9 && L[0][0] > 0, JSON.stringify(L));
   for (const l of L) ok.deepEqual(l, L[0]);
+  /* 그릇에 다 못 담을 만큼 부으면 담길 만큼 담기고 나머지는 땅으로 간다. 짝: 다 담길 만큼이면 다 담긴다 */ const fill = (n) => ((w) => w.T.in(w.find('양동이').k).reduce((s, o) => s + o.n, 0))(pour([{ kind: '양동이', at: { p: [0, 0, 0] } }], [], [[[0, 0.6, 0], n]])),
+    L9 = ((w) => w.T.cave(w.find('양동이').k).L)(scene([{ kind: '양동이', at: { p: [0, 0, 0] } }], {}));
+  ok.ok(Math.abs(fill(60) - L9) < 0.01 && fill(1) > 0.5 && fill(1) < 1.001, String([L9, fill(60), fill(1)]));
 });
 test('물이 빠진 것은 비에도, 담긴 물에도, 겉에 묻은 물에서도 도로 품는다. 껍질이 성하면 그만큼 더디다', () => {
   const back = ({ s, sky, pot, kind = '나물', hours = 0.4 }) => {
@@ -337,4 +353,21 @@ test('비도 쏟은 물도 높은 것부터 만나 나뉜다. 하늘에서 온 �
   ok.ok(held(rained([{ kind: '바구니', at: { p: [0, 0, 0] } }, { kind: '마른잎', at: { in: 0 } }]), '마른잎') > 0.01);
   /* 달군 돌은 비에 식는다 */ const stone = (sky) => ((w) => (w.run(1210), w.find('돌').s.heat))(scene([{ kind: '돌', at: { p: [0, 0, 0] } }], { sky, more: { top: { first: [{ s: { heat: 500 } }] } }, ground: ground() }));
   ok.ok(stone(RAIN) < stone({}) - 10, String([stone(RAIN), stone({})]));
+});
+test('물에 잠긴 것은 겉 1㎡ 마다 같은 물을 먹는다. 굵으면 그만큼 늦게 차고, 네 곱절 기다려야 두 곱절 먹는다. 천은 곧 차고, 틈이 없는 돌은 안 먹는다', () => {
+  const deep = (v) => (x, z) => (Math.abs(x) < 3 && Math.abs(z) < 3 ? v : 0),
+    PIT = ground(deep(-120), deep(100));
+  /* 가라앉도록 무겁게 하고, 떠오르지 않게 돌로 누른다 */ const soaked = (th, mins, mat = '나무', cut = {}) => {
+    const w = scene([{ kind: '널', at: { p: [0, -1.2, 0] } }, { kind: '돌', at: { p: [0, 2 * th - 1.2, 0] } }], { ground: PIT, more: { mats: { [mat]: { ...mats[mat], dens: 1100, ...cut } }, kinds: { 널: { mat, parts: [{ block: [0, th, 0], h: [0.2, th, 0.2] }] } } } }),
+      o = w.find('널');
+    return mins.map((m, i) => (w.run(60 * (m - (mins[i - 1] ?? 0))), ((w.T.of(o.k).s.wet ?? 0) * w.T.sips(o.k)) / w.T.form(o.k).skin));
+  };
+  const [thin, mid, thick] = [0.0005, 0.01, 0.1].map((th) => soaked(th, [10, 40, 240]));
+  ok.ok(Math.abs(thin[0] / thick[0] - 1) < 0.02 && Math.abs(mid[1] / thick[1] - 1) < 0.02 && thick[0] > 0.02, JSON.stringify([thin, mid, thick]));
+  ok.ok(Math.abs(thick[1] / thick[0] - 2) < 0.02, String(thick));
+  /* 얇은 것은 먼저 차서 더 못 먹는다 */ ok.ok(thin[2] < 0.7 * thick[2], JSON.stringify([thin, thick]));
+  /* 짝: 두 곱절 빨리 빨아들이는 나무는 두 곱절 먹는다 */ ok.ok(Math.abs(soaked(0.1, [10], '나무', { wick: 2 * mats.나무.wick })[0] / thick[0] - 2) < 0.02);
+  const cloth = soaked(0.01, [2, 10], '천');
+  ok.ok(cloth[0] > 0.9 * cloth[1] && cloth[1] > thick[2], String(cloth));
+  ok.equal(soaked(0.01, [10], '돌')[0], 0);
 });

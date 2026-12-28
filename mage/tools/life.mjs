@@ -7,14 +7,13 @@
 //   node tools/life.mjs page <나올.html> [커밋] [앞 커밋]   재어 둔 하루로 하루 보기를 굽는다. 앞 커밋을 대면 고치기 앞의 하루도 나란히
 //   node tools/life.mjs bad [커밋] [마당]  화면이 이상하다고 짚은 고름과 거꾸로 배운 것을 모두
 // 검토 예순두 번이 못 찾은 잘못(물 마신 자리를 「목마른 데」로 배워 도망침)을 사용자가 하루 보기에서 한눈에 찾았다. 코드와 작은 장면만 보고 사람이 사는 하루를 아무도 안 읽어서다(12-28)
-// 하루는 tools/why.mjs 가 뽑고, 이상한 고름과 되풀이는 하루 보기(tools/whypage.html)의 셈을 그대로 돌려 센다. 여기 따로 짠 셈은 「거꾸로 배운 것」 하나다
+// 하루는 tools/why.mjs 가 뽑고, 이상한 고름과 되풀이는 하루 보기와 같은 셈(tools/whyday.js)으로 센다. 여기 따로 짠 셈은 「거꾸로 배운 것」 하나다
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
-import { createHash } from 'node:crypto';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { git } from './big.mjs';
+import { keyOf, open } from './whyread.mjs';
 const HOME = new URL('../', import.meta.url),
   here = (f) => fileURLToPath(new URL(f, HOME)),
   BOOK = here('docs/life.json'),
@@ -31,15 +30,10 @@ const json = (f, no) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8'
   put = (f, o) => (fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f + '~', o), fs.renameSync(f + '~', f)),
   r = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d,
   stamp = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
-/* 삶을 바꾸는 파일만의 지문. 글이나 시험만 바뀐 커밋은 다시 살리지 않는다 */ export const keyOf = (at) =>
-  createHash('sha1')
-    .update(git('ls-tree', '-r', at, '--', 'engine', 'scenes/tmp/kit.mjs').split('\n').filter((l) => !/\.test\.js$|\.md$/.test(l)).join('\n'))
-    .digest('hex')
-    .slice(0, 10);
-/* 하루 보기의 셈. 화면의 글에서 그림을 그리기 앞까지를 그대로 떼어 돌린다. 그래서 화면이 달라지면 이것도 함께 달라진다 */ const CUT = '/* ── 그림 ── */';
-const ASK = `;globalThis.OUT = DAYS.map((d) => {
-  D = d; T = d.end; moments();
-  const F = find(), n = {}, W = [];
+export { keyOf };
+/* 하루 보기와 같은 셈(tools/whyday.js)으로 묻는 말. 이상한 고름과 되풀이는 whyread 의 open 이 다 세어 둔다 */ const ASK = `DAYS.map((d) => {
+  D = d; T = d.end;
+  const n = {}, W = [];
   for (const p of d.picks) (n[title(p).replace(/[\\d.]+(m|kg|개)/g, '')] ??= []).push(p);
   /* 줄었는데 는다고, 늘었는데 준다고 배웠다. 또는 그대로인데 한 시간도 안 되어 끝까지 간다고 배웠다. 한 때의 한 느낌을 하나로 센다 */ let of = 0;
   for (const o of d.learned) for (const g of new Set(o.know.map((k) => k[1]))) {
@@ -51,27 +45,15 @@ const ASK = `;globalThis.OUT = DAYS.map((d) => {
   const tidy = (x) => x.replace(/ +/g, ' ').trim(), all = Object.entries(n).sort((a, b) => b[1].length - a[1].length)[0];
   return {
     picks: d.picks.length,
-    strange: d.picks.filter((p) => p.strange.length).map((p) => ({ t: p.t, say: tidy(title(p) + ': ' + p.strange[0]) })),
+    /* 셈이 터진 것은 따로 센다: 12-29에 새로 짚기 시작했다 */ burst: d.picks.filter((p) => p.burst).length,
+    strange: d.picks.filter((p) => p.strange.length > (p.burst ? 1 : 0)).map((p) => ({ t: p.t, say: tidy(title(p) + ': ' + p.strange[0]) })),
     again: d.picks.filter((p) => p.many > 5).length,
     most: all ? [tidy(all[0]), all[1].length] : null,
     wrong: W, of,
     last: d.picks.length ? tidy(title(d.picks.at(-1))) : '',
   };
 });`;
-export const read = (files) => {
-  const page = path.join(ROOM, `page-${process.pid}.html`);
-  fs.mkdirSync(ROOM, { recursive: true });
-  try {
-    execFileSync(process.execPath, [here('tools/whypage.mjs'), page, ...files], { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
-    const S = [...fs.readFileSync(page, 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes('const strange ='));
-    if (!S?.includes(CUT)) throw new Error('하루 보기에서 이상한 고름을 짚는 셈을 못 찾았다. whypage.html 의 「const strange」와 「── 그림 ──」을 본다');
-    const C = vm.createContext({ console });
-    vm.runInContext(S.slice(0, S.indexOf(CUT)) + ASK, C, { filename: 'whypage.html' });
-    return JSON.parse(JSON.stringify(C.OUT));
-  } finally {
-    fs.rmSync(page, { force: true });
-  }
-};
+export const read = (files) => JSON.parse(JSON.stringify(open(files.map((f) => [f])).run(ASK)));
 const FEEL = ['배고픔', '목마름', '졸림', '지침', '추위', '볼일', '배김', '때'];
 /* 뽑은 하루 하나를 수로 */ export const measure = (file) => {
   const d = JSON.parse(fs.readFileSync(file, 'utf8')),
@@ -98,6 +80,7 @@ const FEEL = ['배고픔', '목마름', '졸림', '지침', '추위', '볼일', 
     ...(d.broke ? { broke: `${hour(d.broke.t)}시간 ${d.broke.why}` } : {}),
     picks: q.picks,
     strange: q.strange.length,
+    burst: q.burst,
     over: Object.fromEntries(Object.entries(over).filter(([, h]) => h >= 0.05).map(([g, h]) => [g, r(h)])),
     again: q.again,
     ...(q.most ? { most: q.most } : {}),
@@ -121,13 +104,14 @@ const clock = (t) => `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${St
     '못 산 시간': [Math.max(0, r(HOURS - m.lived)), 0.5],
     '세계가 멈춤': [m.broke ? 1 : 0, 0],
     '이상한 고름 몫': [m.picks ? r((100 * m.strange) / m.picks) : 0, 4],
+    /* 이 칸이 없던 때의 기록에는 견줄 것이 없다. 0이라 치면 헛막는다 */ ...(m.burst === undefined ? {} : { '터진 값 몫': [m.picks ? r((100 * m.burst) / m.picks) : 0, 4] }),
     '90 넘은 시간': [r(Object.values(m.over).reduce((s, h) => s + h, 0) * day), 2],
     되풀이: [r(m.again * day, 0), 8],
     '거꾸로 배운 것': [r(m.wrong * day, 0), 1],
   };
 };
 /* 하루 하나를 마당 · 이름 → 수로 펼친다 */ export const flat = (rec) => Object.fromEntries(Object.entries(rec.yards).flatMap(([y, m]) => Object.entries(LINES(m)).map(([g, [v]]) => [`${y} · ${g}`, v])));
-const slack = Object.fromEntries(Object.entries(LINES({ lived: 24, picks: 1, strange: 0, over: {}, again: 0, wrong: 0 })).map(([g, [, s]]) => [g, s]));
+const slack = Object.fromEntries(Object.entries(LINES({ lived: 24, picks: 1, strange: 0, burst: 0, over: {}, again: 0, wrong: 0 })).map(([g, [, s]]) => [g, s]));
 /* 잣대 ref 와 견준다. up 은 우연으로 볼 만큼을 넘어 나빠진 것, ref 는 다음 검토의 잣대다. 조금씩 나빠지는 것이 쌓이면 걸리게, 넘을 때만 잣대를 옮긴다 */ export const against = (ref, now) => {
   const next = {},
     up = [],
