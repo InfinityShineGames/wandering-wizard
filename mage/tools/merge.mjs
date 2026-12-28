@@ -302,10 +302,8 @@ if (cmd === 'push') {
   const N = doors('HEAD'),
     todo = Object.keys(N).filter((d) => (what ? d === what : !fs.existsSync(tried(d, N[d]))));
   let bad = 0;
-  for (const d of todo) {
-    const free = await seat(`문 어겨 보기 ${d}`, console.error, false, true),
-      code = await new Promise((done) => spawn(process.execPath, [...(d.endsWith('.test.mjs') ? ['--test', '--test-reporter=dot'] : []), 'tools/' + d], { cwd: ROOT, stdio: 'inherit', env: { ...clean, MAGE_SEAT: '1' } }).on('close', done));
-    free();
+  /* 깃을 기다리는 때가 거의 다라 심을 안 쓴다(십 분에 1분). 줄을 안 선다 */ for (const d of todo) {
+    const code = await new Promise((done) => spawn(process.execPath, [...(d.endsWith('.test.mjs') ? ['--test', '--test-reporter=dot'] : []), 'tools/' + d], { cwd: ROOT, stdio: 'inherit', env: { ...clean, MAGE_SEAT: '1' } }).on('close', done));
     if (code === 0) put(tried(d, N[d]), { at: Date.now(), sha: at(TOP, 'rev-parse', '--short', 'HEAD').out });
     else bad++;
     console.log(`${d} ${code === 0 ? '모두 맞음' : '어긋남'}`);
