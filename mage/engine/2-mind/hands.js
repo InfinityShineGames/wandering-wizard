@@ -1,5 +1,5 @@
 // 손발. 고른 것을 몸짓의 차례로 바꾼다. 될 길이 없으면 null. 값도 믿음도 여기서 바꾸지 않는다
-import { LAY, ROUND, ASIDE } from './ahead.js';
+import { LAY, ROUND, ASIDE, SPARE } from './ahead.js';
 import { BITES } from './recall.js';
 import { gap } from './memory.js';
 import { boxOf, moved, overlap } from '../0-kernel/shape.js';
@@ -35,7 +35,7 @@ export const make = (C, W, X, R, B, F) => {
     const n = gap(e, to),
       u = n < 0.05 ? [1, 0] : [(to[0] - e[0]) / n, (to[2] - e[2]) / n],
       near = things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, e) < wide(s) + 2);
-    for (const r of [0.5, 0.8])
+    for (const r of SPARE)
       for (const [c, s] of ROUND) {
         const x = e[0] + (u[0] * c - u[1] * s) * r,
           z = e[2] + (u[0] * s + u[1] * c) * r,
@@ -127,8 +127,9 @@ export const make = (C, W, X, R, B, F) => {
     const e = P.at(-1) ?? m.self.p;
     /* 어디에 그렇게 있으려는지를 적는다. 안 되면 그 자리가 안 됐던 데로 남는다 */ return [...X.go(m, P), { act: { do: 'pose', pose: o.pose, ...(o.p === m.self.p ? {} : { at: [o.p[0], e[1], o.p[2]] }), ...((d) => (d ? { dir: d } : {}))(o.pose === 'lie' ? beside(m, o.p) : null) } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [e[0], e[1] + 0.3, e[2]] } } }] : []), rest];
   };
-  // 몸에 걸친 것 하나를 곁에 벗어 놓는다
-  const strip = (m, s) => ((p) => p && [{ act: { do: 'join', how: 'lay', what: s.on, to: { p } } }])(spare(m, s.like, m.self.p, [m.self.p[0] + 1, 0, m.self.p[2]]));
+  // 몸에 걸치거나 쥔 것들을 곁에 떼어 놓는다
+  const strip = (m, L) =>
+    /* 하나를 떼면 뒤의 것이 당겨지므로 뒤에서부터 */ [...L].sort((a, b) => (b.on ? Object.values(b.on)[0] : b.hand) - (a.on ? Object.values(a.on)[0] : a.hand)).reduce((A, s, i) => ((p) => A && p && [...A, { act: { do: 'join', how: 'lay', what: s.on ?? { hand: s.hand }, to: { p } } }])(spare(m, s.like, m.self.p, [m.self.p[0] + (i % 2 ? -1 : 1), 0, m.self.p[2]])), []);
   // 곁의 것을 집어 입는다
   const don = (m, s) => ((L) => L && [...L, { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { worn: 1 } } }])(take(m, s, 1));
   return { take, leg, bring, shift, draw, join, eat, stay, strip, don };

@@ -3,7 +3,7 @@
 import { once } from './once.js';
 import { darkAt } from '../0-kernel/day.js';
 import { gap } from './memory.js';
-import { AWAY, farOf } from './lore.js';
+import { AWAY, TOUCHES, farOf } from './lore.js';
 export { AWAY };
 export const DAY = 1440;
 export const /* 한 일과 곁에 있던 것은 마음에 남아 이만큼(시간)에 걸쳐 흐려진다. 남은 만큼 나중에 달라진 것의 덕을 나눠 받는다. 잠정 */ LATE = 3;
@@ -99,7 +99,7 @@ export const make = (C, M, X) => {
     return k ? { ...e, ...k } : e;
   }));
   /* 거리의 칸: 몸에 닿은 것(0)과 겪어 본 거리들. 겪어 본 데가 없으면 손 닿는 데부터 두 배씩 */
-  const band = (i, d) => [0, ...(A.gaps(i).length ? A.gaps(i) : AWAY)].reduce((a, g) => (Math.abs(g - d) < Math.abs(a - d) ? g : a));
+  const band = (i, d) => (d < TOUCHES ? 0 : (A.gaps(i).length ? A.gaps(i) : AWAY).reduce((a, g) => (Math.abs(g - d) < Math.abs(a - d) ? g : a)));
   /* 곁에 있을 만한 거리들: 겪은 줄에 있거나, 살면서 그렇더라고 안 것 */
   const gaps = (m, i) => {
     const c = shelf(m);

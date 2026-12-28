@@ -63,7 +63,7 @@ test('늘 괜찮던 것도 거듭 다치게 하면 넷째에는 그런 줄 안�
 // 하루-8. 벗으라고 적은 데는 없다. 몸에 닿은 불이 다치게 하더라는 것과, 떼어 놓으면 안 닿는다는 것에서 나온다
 test('입은 옷에 불이 붙으면 먹던 중이라도 벗는다. 안 붙었으면 입고 있는다', () => {
   const yams = [0, 1, 2].map((i) => ({ kind: '마', at: { p: [1, 0, 1 + 0.2 * i] } })),
-    [burns, eats, calm] = [{ lit: '옷' }, { lit: '옷', at: 30 }, {}].map((x) => sits({ free: 1, h: 12, H: 0.1, body: { hunger: 20 }, first: yams, ...x }));
+    [burns, eats, calm] = [{ lit: '옷' }, { lit: '옷', at: 30 }, {}].map((x) => sits({ free: 1, h: 12, H: 0.1, body: { hunger: 60 }, first: yams, ...x }));
   ok.ok(eats.did.some((d) => d.do === 'gulp'), '장면이 틀렸다: 먹던 중이 아니다');
   ok.deepEqual([burns, eats, calm].map((o) => [o.wears, !!o.alive]), [[0, true], [0, true], [1, true]]);
 });

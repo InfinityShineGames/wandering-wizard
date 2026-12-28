@@ -130,7 +130,8 @@ const told = (C, lived) => {
   return { ...lived, body };
 };
 export const /* 겪어 본 데가 없는 것의 거리의 칸(m) */ AWAY = [0.4, 0.8, 1.6];
-/* 겪어 본 가장 먼 틈의 두 배까지는 조금은 미치는 줄로 여긴다. 닿아만 본 것이면 가장 가까운 칸과의 반까지다 */ export const farOf = (gap) => (gap ? 2 * gap : AWAY[0] / 2);
+export const /* 이 안이면 몸에 닿은 것이다(m). 데는 것도 배기는 것도 닿아야 난다. 가장 가까이 떨어져 본 데의 넷에 하나. 잠정 */ TOUCHES = AWAY[0] / 4;
+/* 겪어 본 가장 먼 틈의 두 배까지는 조금은 미치는 줄로 여긴다 */ export const farOf = (gap) => (gap ? 2 * gap : TOUCHES);
 export const make = (C, raw) => {
   const lived = told(C, raw);
   const /* 칸마다의 무게: 물건의 모습과 하늘 */ { look: WL, sky: WS } = lived.weigh ?? {},
@@ -176,7 +177,7 @@ export const make = (C, raw) => {
     let b = -1,
       sure = 0,
       v = -9;
-    L.forEach((q, i) => {
+    const all = L.map((q, i) => {
       const a = alike(w, q.w),
         d = apart(s, q.r, WL),
         u = a - d - (C.kinds[like].flows ? many(n, q.n) : 0);
@@ -185,8 +186,9 @@ export const make = (C, raw) => {
         b = i;
         sure = Math.max(0, a - 1 + trusting(d));
       }
+      return Math.max(0, a - 1 + trusting(d));
     });
-    return { base: b, sure };
+    return { base: b, sure, all };
   };
   const kin = (o) => {
     const s = rough(o.look, C.kinds[o.like]),
@@ -287,6 +289,7 @@ export const make = (C, raw) => {
   // 줄마다 몇 판을 겪은 것인가. 열쇠는 마음이 앎을 적는 그대로다
   const RUNS = new Map();
   for (const r of lived.body) if (!r.no) RUNS.set(r.deep !== undefined ? `d ${r.b} ${r.pose} ${r.deep}` : r.heal ? `h ${r.heal} ${r.pose} ${r.sky}` : r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.worn ? `c ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
+  /* 해 본 것들. 안 되던 것도 해 본 것이다 */ const TRIED = new Set(lived.body.flatMap((r) => (r.do === 'gulp' ? ['e ' + r.b] : r.under || (r.deep !== undefined && r.pose === 'lie') ? ['u ' + r.b] : r.over ? ['o ' + r.b] : [])));
   for (const r of lived.body) if (r.deep !== undefined && r.pose === 'lie' && !r.no) RUNS.set(`u ${r.b}`, r.runs ?? 1);
   const SPAN = {};
   for (const r of lived.body) {
@@ -404,14 +407,27 @@ export const make = (C, raw) => {
     // 그 속에 d(m) 깊이로 그 자세로 들어가 있을 때 한 시간에 얼마씩. 재 본 적 없으면 null
     sunk: (i, pose, d) => sunk(of(i).base, pose, d),
     // 해 보니 된 몫 0 ~ 1. 해 본 적 없으면 null. i 가 null 이면 여태 해 본 여느 것이 된 몫. how e 삼키기 · u 깔고 눕기 · o 덮고 눕기
-    can: (i, how) => (i === null ? (MEAN[how] ?? 1) : (CAN.get(how + ' ' + of(i).base) ?? null)),
+    can: (i, how) => CAN.get(how + ' ' + of(i).base) ?? null,
+    /* 가장 닮은 것 말고 나머지 겪은 것들이 된 몫. 닮은 것일수록 무겁게 친다. 불붙은 것이면 불붙은 것들이 어땠는지가 먼저다. 닮은 데가 하나도 없으면 여느 것만큼이다 */ canLike: (i, how) => {
+      const { base, all = [] } = of(i);
+      let w = 0,
+        x = 0;
+      all.forEach((k, j) => {
+        const c = CAN.get(how + ' ' + j);
+        if (j === base || c === undefined) return;
+        w += k * k;
+        x += k * k * c;
+      });
+      return w > 0 ? x / w : (MEAN[how] ?? 1);
+    },
     // 아무것도 없이 제 몸으로 하는 것 { do, e 달라지는 만큼 }
     self: () => SELF,
     // 이만큼 떨어져(m) 곁에 있을 때 한 시간에 얼마씩 달라지나. 잰 거리 사이는 이어 세고, 가장 멀리 잰 데의 두 배에서 없어진다
     beside: (i, d) => {
       const t = TOUCH.get(of(i).base),
-        L = [...(t ? [{ gap: 0, e: t }] : []), ...(NEAR.get(of(i).base) ?? [])];
-      if (!L.length || d >= farOf(L.at(-1).gap)) return null;
+        L = NEAR.get(of(i).base);
+      if (t && d < TOUCHES) return t;
+      if (!L || d >= farOf(L.at(-1).gap)) return null;
       const k = L.findIndex((o) => o.gap >= d),
         b = k < 0 ? { gap: farOf(L.at(-1).gap), e: {} } : L[k],
         a = k < 0 ? L.at(-1) : k ? L[k - 1] : b,
@@ -435,6 +451,8 @@ export const make = (C, raw) => {
     bare: (pose, sky) => BARE.get(pose + ' ' + named(sky)) ?? (pose === 'go' ? (BARE.get('stand ' + named(sky)) ?? {}) : {}),
     // 느낌 g 가 끝까지 가 있을 때 한 시간에 더 앓고 다치는 만큼
     brink: (g) => BRINK.get(g) ?? null,
+    // 삼켜 보거나 깔고 덮어 본 것인가. 닮은 것에 비춰 아는 것이면 그 닮은 것을 두고
+    tried: (k, i) => TRIED.has(k + ' ' + of(i).base),
     // 그 앎은 몇 판을 겪은 것인가. 겪은 적이 없으면 0. 닮은 것에 비춰 아는 것은 그 닮은 것의 판수다. 열쇠 「e 3」 「l e 3」 「n 3 0.4」 「p lie 2」 …
     times: (key) => {
       const [k, a, b] = (key.startsWith('l ') ? key.slice(2) : key).split(' ');

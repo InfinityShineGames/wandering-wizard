@@ -2,7 +2,7 @@
 // 하는 것은 둘뿐이다. 풀기: 내 몸을 어디에 어떻게 둔다(삼키기 · 거기 앉거나 눕기). 이루기: 무엇을 무엇에 댄다(곁에 · 위에 · 속에 · 사는 데로)
 // 어느 느낌을 무엇으로 푸는지 여기에 적혀 있지 않다. 겪은 줄(lore)이 모든 느낌에 대해 말한다. 셈은 떠올림 → 믿음 → 앞날 → 값의 차례로 앞의 것만 읽는다
 import { make as recall, GULP, BITES, DAY, LATE } from '../recall.js';
-import { make as trust } from '../trust.js';
+import { make as trust, SPAN } from '../trust.js';
 import { make as ahead, HAND, LAY } from '../ahead.js';
 import { make as price, SHARE } from '../price.js';
 import { make as hands } from '../hands.js';
@@ -22,7 +22,7 @@ export const make = (C, M, W, X) => {
     H = hands(C, W, X, R, B, F),
     P = peek(A, B, F, V);
   const { base, borne, felt, shut, load, things, search, born, learn, visited } = B;
-  const { kin, eats, flows, roomOf, rise, gaps, clad, sleeps, belief } = R;
+  const { kin, eats, flows, roomOf, rise, gaps, beside, clad, sleeps, belief } = R;
   const { ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, state, scent, taste } = F;
   const { bring, shift, draw, join, eat, stay, strip, don } = H;
   const { tally, living, usual, bear, savor, will } = V;
@@ -197,14 +197,16 @@ export const make = (C, M, W, X) => {
       const { o, e, g } = best;
       x.need(g, { tell: () => P.stay(m, best), ...trip(o), D: best.D, win: best.win, mark: best.mark, loss: ((slow) => (t) => slow(t) + (best.luck * t) / ahead)(late((at) => [...lasting(p, 'stand', R0, at, best.go), ...lasting(o.p, o.pose, e, at + best.go, best.long)], null)), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
     }
-    /* 입거나 진 것을 벗어 놓는 것과, 입을 만한 것을 입는 것도 견준다. 하나씩이고, 하고 나면 다시 따진다 */ const wraps = T.filter((t) => t.from === 0 && !t.hid && !t.s.in && A.clad(t.kin) && A.grips(t.kin) && !shut(m, t.p));
-    for (const [o, w] of [...borne(m).filter((s) => s.on && !s.in && Object.keys(clad(m, s.kin) ?? {}).length).map((s) => [{ shed: s }, { off: s.on }]), ...wraps.map((t) => [{ don: t }, { wear: spot(t.p) }])]) {
+    /* 걸치거나 쥔 것을 떼어 놓는 것과, 입을 만한 것을 입는 것도 견준다. 하고 나면 다시 따진다 */ const wraps = T.filter((t) => t.from === 0 && !t.hid && !t.s.in && A.clad(t.kin) && A.grips(t.kin) && !shut(m, t.p));
+    /* 저마다 하나씩과, 나쁜 것을 다 한꺼번에. 둘이 다 타면 하나만 벗어서는 달라질 것이 없다 */ const offs = borne(m).filter((s) => !s.in && Object.keys((s.on ? clad(m, s.kin) : beside(m, s.kin, 0)) ?? {}).length),
+      bad = offs.filter((s) => Object.entries((s.on ? clad(m, s.kin) : beside(m, s.kin, 0)) ?? {}).some(([g, x]) => x > 0));
+    for (const [o, w] of [...[...offs.map((s) => [s]), ...(bad.length > 1 ? [bad] : [])].map((L) => [{ shed: L }, { off: L.map((s) => s.on ?? { hand: s.hand }) }]), ...wraps.map((t) => [{ don: t }, { wear: spot(t.p) }])]) {
       const e = rates(m, T, p, m.self.pose, sk, o),
-        D = o.don ? hard(m, 'grip', o.don, walk(m, p, o.don.p)) + HAND : 2 * HAND,
-        L = (at) => [...lasting(p, m.self.pose, R0, at, D), ...lasting(p, m.self.pose, e, at + D, 30)],
+        D = o.don ? hard(m, 'grip', o.don, walk(m, p, o.don.p)) + HAND : 2 * HAND * o.shed.length,
+        /* 떼어 놓은 것은 떼어 놓은 채로 간다. 돌아볼 때까지 센다 */ L = (at) => [...lasting(p, m.self.pose, R0, at, D), ...lasting(p, m.self.pose, e, at + D, Math.max(1, SPAN / 60 - D))],
         E = gain(L(0), null),
         g = E.g ?? 'wet';
-      if (E.u > v * D * X.spent(m, g, w)) x.need(g, { tell: () => ({ kin: [(o.don ?? o.shed).kin] }), D, win: 0, loss: late(L, null), ...(o.don && o.don.s.hand === undefined ? { go: o.don.p } : {}) }, () => (o.don ? don(m, o.don.s) : strip(m, o.shed)), w);
+      if (E.u > v * D * X.spent(m, g, w)) x.need(g, { tell: () => ({ kin: o.don ? [o.don.kin] : o.shed.map((s) => s.kin) }), D, win: 0, loss: (t) => (t > 0 ? cost([...lasting(p, 'stand', R0, 0, t), ...L(t)]) - cost([...L(0), ...lasting(p, m.self.pose, e, Math.max(D + 1, SPAN / 60), t)]) : 0), ...(o.don && o.don.s.hand === undefined ? { go: o.don.p } : {}) }, () => (o.don ? don(m, o.don.s) : strip(m, o.shed)), w);
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
     x.due(n);

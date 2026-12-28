@@ -16,6 +16,7 @@ const /* 지금 하늘이 이만큼(분) 지나면 반쯤만 남아 있을 줄�
 const CUTS = [60, 180, 360];
 export const ASIDE = 0.7;
 export const LAY = 1.2;
+export const /* 떼어 놓을 때 몸에서 이만큼 옆에(m). 앞의 것이 차 있으면 뒤의 것 */ SPARE = [0.5, 0.8];
 export const /* 한 번 앓거나 다치면 하루에 이만큼 낫는 줄로 여긴다. 겪은 것이 있으면 그것으로 바뀐다. 잠정 */ MEND = 30;
 const /* 둘레 여덟 쪽 [cos, sin]. 바로 앞부터 좌우로 */ D = 0.70710678;
 export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D], [-1, 0]];
@@ -193,8 +194,12 @@ export const make = (C, X, R, B) => {
       const d = off(t.s, p);
       if (d < far) by(t.kin, d);
     }
-    /* 지닌 것은 함께 간다. 놓고 있거나, 두고두고 그렇게 지낼 데를 그려 볼 때(free)는 손에 든 것은 놓은 뒤다 */ for (const s of borne(m)) if (!s.on) !free && by(s.kin, 0, 1);
-      else if (!(shed && Object.keys(shed.on).every((k) => s.on[k] === shed.on[k]))) add(clad(m, s.kin));
+    /* 지닌 것은 함께 간다. 놓고 있을 데를 그려 볼 때(free)는 그것이 지금 선 데에 떨어져 있고, 떼어 놓은 것(shed)은 곁에 있다 */ for (const s of borne(m)) {
+      const off1 = shed?.includes(s);
+      if (off1) by(s.kin, off({ ...s, p: [p[0] + SPARE[0], p[1], p[2]] }, p));
+      else if (s.on) add(clad(m, s.kin));
+      else by(s.kin, free ? off(s, p) : 0, !free);
+    }
     if (don) add(clad(m, don.kin));
     for (const i of usual) add(Object.fromEntries(Object.entries(clad(m, i) ?? {}).map(([g, x]) => [g, -x])));
     if (extra) by(extra.kin, off(extra.s, p));
@@ -268,7 +273,6 @@ export const make = (C, X, R, B) => {
         if (!laidOn(m, i, 'under') && !topped(T, t)) L.push({ p: t.p, pose: 'lie', bed: t, min: (go + HAND) * X.odds(m, 'pose', t.p) - HAND, odd: 'u ' + k });
         if (!laidOn(m, i, 'over') && A.grips(i)) L.push({ p: from, pose: 'lie', wrap: t, min: hard(m, 'grip', t, go) + HAND, odd: 'o ' + k });
       }
-    /* 쥔 것이 몸을 달라지게 하면, 놓고 그렇게 있는 것도 견준다 */ if (from === m.self.p && borne(m).some((s) => s.hand !== undefined && gaps(m, s.kin).length)) L.push(...[{ p: from, pose: m.self.pose, min: 0 }, ...L].filter((o) => !o.wrap && !o.make).map((o) => ({ ...o, free: 1, min: o.min + HAND })));
     return L;
   };
   const aside = (p, from, d) => {
