@@ -319,9 +319,9 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     /* 아무리 가까워도 타는 겉이 내는 빛보다 더 받지는 않는다 */ const near = (RAYS * f.W) / Math.max(f.site.bare + f.site.under, PI4 * (h * h + dy * dy * (dy > 0 ? 1 : 1.5)));
     /* 옆이 막힌 불은 찬 공기가 덜 섞여 불길이 그만큼 센 불처럼 뜨겁고 높다(벽과 구석의 불, Zukoski). 그래도 제 밑넓이로 올라오는 열보다 셀 수는 없다 */ return Math.min(60000, near + (dy > -0.01 ? Math.min(f.W / f.site.under, plume(f.W / f.site.side, dy)) * strays(off - r, dy) : 0)) * pass;
   };
-  // 이 자리가 받는 열 { q W/㎡, fire 그 가운데 불에서 온 것, all 그 불들이 내는 열(W), by 가장 많이 준 것, dir 그것이 있는 쪽 }. 사람이 불가를 찾을 때도, 말릴 때도, 델 때도 같은 값이다. k 는 받는 것, B 를 주면 그 상자들에서 저마다 가장 가까운 겉이 받는다
   // 데우는 것의 가장 뜨거운 데(도): 불꽃이나 숯불이거나 제 겉
   const hottest = (f) => Math.max(things.of(f.k).s.heat, f.W ? TOP[f.ember ? 1 : 0] : 0);
+  // 이 자리가 받는 열 { q W/㎡, fire 그 가운데 불에서 온 것, all 그 불들이 내는 열(W), by 가장 많이 준 것, dir 그것이 있는 쪽 }. 사람이 불가를 찾을 때도, 말릴 때도, 델 때도 같은 값이다. k 는 받는 것, B 를 주면 그 상자들에서 저마다 가장 가까운 겉이 받는다
   const warmth = (p, r = 0.15, k = 0, B = null) => {
     const Q = [],
       F = [],
