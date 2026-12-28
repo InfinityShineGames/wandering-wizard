@@ -10,7 +10,6 @@ import { execFileSync } from 'node:child_process';
 import { yard, K, B } from '../scenes/tmp/kit.mjs';
 import { compared } from '../engine/2-mind/think.js';
 import { looked } from '../engine/2-mind/trust.js';
-import { COOKED } from '../engine/test/lives.js';
 import { boxOf, bounds } from '../engine/0-kernel/shape.js';
 const [H = 24, start = 6] = process.argv.slice(2, 4).map(Number),
   FILE = process.argv[4] ?? 'out/하루.json',
@@ -26,15 +25,13 @@ const [H = 24, start = 6] = process.argv.slice(2, 4).map(Number),
   },
   YARD = process.argv[5] ?? '다 있는 마당',
   Y = YARDS[YARD],
-  N = 12,
-  /* 놓인 차례는 침대 · 양동이 · 익은 마 열둘 · 날마 열둘. 익은 속은 여기서 넣는다. 놓는 줄(first)에 적은 속은 세계가 읽지 않는다 */ TOP = { first: Array.from({ length: 2 + N }, (_, i) => (i < 2 ? null : { s: COOKED })) },
   /* 견주어 볼 처음 기억. 안 대면 엔진에 있는 것(engine/test/lived.json) */ MEM = process.argv[6],
   r = (v, d = 1) => (typeof v === 'number' ? Math.round(v * 10 ** d) / 10 ** d : v),
   /* 세 자리까지 */ three = (v) => (typeof v === 'number' && Number.isFinite(v) ? +v.toPrecision(3) : undefined),
   each = (o, f) => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, f(v)])),
   few = (o, least = 0.05) => Object.fromEntries(Object.entries(o ?? {}).filter(([k, v]) => k !== 'sec' && Math.abs(v) >= least).map(([k, v]) => [k, r(v, 2)]));
 if (!Y) throw new Error('그런 마당이 없다. 있는 것: ' + Object.keys(YARDS).join(' · '));
-const w = yard({ n: N, ...(Y.food?.[0] === '마' ? {} : { top: TOP }), ...(Y.food ? { food: Y.food } : {}), ...(MEM ? { mut: (l) => Object.assign(l, JSON.parse(fs.readFileSync(MEM))) } : {}), H: 0, h: start, saved: old?.world, x: SEE.water[0], pick: ['디딤나무'], who: { nature: { 성미: 0.3 }, clad: [{ kind: '옷' }] }, more: [{ kind: '디딤나무', at: { p: FIRE } }, ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: '나뭇가지', at: { p: [-1.2 + i * 0.25, 0, -2] } }))], init: (w) => old || Y.cold || w.own.fire.do.light({ k: w.T.all().find((o) => o.kind === '디딤나무').k, t: w.own.time.read.now() }) }),
+const w = yard({ n: 12, ...(Y.food ? { food: Y.food } : {}), ...(MEM ? { mut: (l) => Object.assign(l, JSON.parse(fs.readFileSync(MEM))) } : {}), H: 0, h: start, saved: old?.world, x: SEE.water[0], pick: ['디딤나무'], who: { nature: { 성미: 0.3 }, clad: [{ kind: '옷' }] }, more: [{ kind: '디딤나무', at: { p: FIRE } }, ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: '나뭇가지', at: { p: [-1.2 + i * 0.25, 0, -2] } }))], init: (w) => old || Y.cold || w.own.fire.do.light({ k: w.T.all().find((o) => o.kind === '디딤나무').k, t: w.own.time.read.now() }) }),
   me = w.k(1),
   M = w.bench.minds.get(me),
   now = w.own.time.read.now,
@@ -44,7 +41,7 @@ const w = yard({ n: N, ...(Y.food?.[0] === '마' ? {} : { top: TOP }), ...(Y.foo
     return Object.fromEntries(Object.entries(q).filter(([, v]) => v >= 0.05).map(([k, v]) => [k, r(v)]));
   };
 fs.mkdirSync(path.dirname(path.resolve(FILE)), { recursive: true });
-const { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel } = old?.log ?? { picks: [], keeps: [], learned: [], acts: [], kin: {}, beliefs: {}, things: {}, last: {}, body: [], feel: [] };
+const { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel, odds } = old?.log ?? { picks: [], keeps: [], learned: [], acts: [], kin: {}, beliefs: {}, things: {}, last: {}, body: [], feel: [], odds: [] };
 // 닮은 것의 번호를 겪은 모습으로 푼다
 const kinOf = (C, i) => {
   if (i === undefined || i === null || kin[i]) return;
@@ -115,7 +112,8 @@ const wrong = (m, C) => {
   return { ghost: out(L, T), blind: out(T, L) };
 };
 let odd = old?.odd ?? 0,
-  skies = old?.skies ?? null;
+  skies = old?.skies ?? null,
+  split = 0;
 const judge = M.judge,
   receive = M.receive;
 M.judge = () => {
@@ -134,13 +132,19 @@ M.judge = () => {
   if (fresh) {
     const F = firsts(S.L),
       mine = keyOf({ what: m.doing.what, key: m.doing.key });
-    o.L = S.L.slice(0, 9).map((c) => {
+    /* 앞의 아홉. 「그대로 있으면」의 앎은 쉬며 기다리기에 있으므로 그것은 늘 넣는다 */ o.L = S.L.filter((c, i) => i < 9 || c.what === 'rest').map((c) => {
       const q = c.tell?.() ?? {};
       for (const i of q.kin ?? []) kinOf(S.C, i);
       /* 그 자리에서 달라질 줄 아는 것과, 나중에 올 줄 아는 것 */ for (const [k] of q.by ?? []) for (const x of [k, 'l ' + k]) note(m, S, x);
-      return { what: c.what, key: c.key, D: r(c.D), sum: three(F.get(c)), wait: three(c.loss?.(60)), stay: c.stay, may: c.may, part: c.part === 'life' ? undefined : c.part, at: c.at?.map((v) => r(v)), by: q.by?.map(([k, x]) => [k, r(x, 2)]), n: r(q.n, 2), add: q.add && few(q.add), rate: q.rate && few(each(q.rate, (v) => v * 60)), min: r(q.min), kin: q.kin, best: r(q.best), win: three(q.win ?? c.win), line: q.kin?.length > 1 ? line(m, S.C, q.kin) : undefined, ...(keyOf(c) === mine ? { mine: 1 } : {}), ...(S.out.includes(c) ? { out: 1 } : {}) };
+      const ends = (e) => e && each(e, r);
+      /* 느낌마다 가른 것을 더하면 엔진이 센 값이 되나. 엔진은 「그대로 있으면」을 0.01분으로 끊어 붙들어 두므로 조금은 다르다 */ if (q.gain !== undefined && Math.abs(Object.values(q.share).reduce((s, v) => s + v, 0) + (q.luck ?? 0) - q.toil - q.gain) > 1 + 0.01 * Math.abs(q.gain)) split++;
+      return {
+        what: c.what, key: c.key, D: r(c.D), sum: three(F.get(c)), wait: three(c.loss?.(60)), stay: c.stay, may: c.may, part: c.part === 'life' ? undefined : c.part, at: c.at?.map((v) => r(v)),
+        /* 기댄 앎과 몫. n 삼키는 만큼, t 내다본 동안(분), go 가는 분, to 그렇게 하면, still 여기 그대로 있으면, gain 그대로 있기보다 덜 견디는 불편과 그것을 느낌마다 가른 share, toil 그 수고, luck 몰라서 해 보는 값, odd 자리 탓(한 시간에) */ by: q.by?.filter(([, x]) => x > 0.05).map(([k, x]) => [k, r(x, 2)]), n: r(q.n, 2), t: r(q.t, 2), go: r(q.go, 2), to: ends(q.to), still: ends(q.still), gain: three(q.gain), luck: three(q.luck), toil: three(q.toil), share: q.share && Object.fromEntries(Object.entries(q.share).filter(([, v]) => Math.abs(v) >= 0.5).map(([g, v]) => [g, three(v)])), odd: q.odd && few(each(q.odd, (v) => v * 60), 0.5), seek: r(q.seek, 0),
+        kin: q.kin, best: r(q.best), win: three(q.win ?? c.win), line: q.kin?.length > 1 ? line(m, S.C, q.kin) : undefined, ...(keyOf(c) === mine ? { mine: 1 } : {}), ...(S.out.includes(c) ? { out: 1 } : {}),
+      };
     });
-    o.more = Math.max(0, S.L.length - 9);
+    o.more = S.L.length - o.L.length;
     /* 화면에 적는 수가 엔진이 견준 것과 같은가: 가장 작은 것이 첫째여야 한다 */ const least = [...F].reduce((a, c) => (c[1] < a[1] ? c : a), [null, Infinity])[0];
     if (least && least !== S.L[0] && F.get(S.L[0]) > F.get(least) + 1e-6) odd++;
   } else o.on = 1; /* 하던 뜻의 다음 차례라 견주지 않았다 */
@@ -153,7 +157,14 @@ M.receive = (v) => {
   if (!v.floor) for (const d of v.did) acts.push({ t: v.t, ...act(d.act), sec: d.sec, no: d.no, cut: d.cut, n: r(d.n, 2), got: d.got.length ? d.got.map((q) => [q.like, r(q.n, 2)]) : undefined });
   if (!v.floor) for (const f of v.felt) if (acts.at(-1)?.felt !== f.what || v.t - acts.at(-1).t > 60) acts.push({ t: v.t, felt: f.what });
   const a = receive(v),
-    o = looked.get(m);
+    o = looked.get(m),
+    /* 자리 탓이 달라졌나. 어느 돌아봄에서 왔는지(내다본 것 · 정말)를 함께 적는다. 내다본 것은 0 아래로도 갈 수 있다. 마음이 센 그대로 둔다 */ blame = JSON.stringify(m.odd ?? {});
+  if (blame !== last.odd) {
+    const guess = (g) => o && r((o.was[g] ?? 0) + o.L.reduce((s, c) => s + (c.b?.[g] ?? 0) * c.x, 0)),
+      before = odds.at(-1)?.[1] ?? {};
+    odds.push([m.t, Object.fromEntries(Object.entries(m.odd).map(([g, q]) => [g, { p: [r(q.p[0]), r(q.p[2])], v: r(q.v * 60), r: r(q.r), ...(q.t === m.t && o ? { at: q.t, why: [r(o.was[g]), guess(g), r(o.now[g]), o.t - o.from] } : { at: q.t, why: before[g]?.why }) }]))]);
+    last.odd = blame;
+  }
   if (o && o !== was && o.know.length) {
     const pred = {};
     for (const c of o.L) for (const g in c.b ?? {}) if (o.now[g] !== undefined) pred[g] = (pred[g] ?? 0) + c.b[g] * c.x;
@@ -201,11 +212,12 @@ const at = (() => {
     return '';
   }
 })();
-const put = () => fs.writeFileSync(FILE, JSON.stringify({ yard: YARD, mem: MEM ? path.basename(MEM, '.json') : '', start, H, t0, end: now(), at, see: SEE, nature: M.save().nature, kinds: { ...kinds(), 개울물: { flows: 1, hue: K.kinds.개울물.hue } }, skies, odd, picks, keeps, learned, acts, things, body, feel, kin, beliefs })),
+const put = () => fs.writeFileSync(FILE, JSON.stringify({ yard: YARD, mem: MEM ? path.basename(MEM, '.json') : '', start, H, t0, end: now(), ...(broke ? { broke } : {}), at, see: SEE, nature: each(M.save().nature, (v) => r(v, 2)), kinds: { ...kinds(), 개울물: { flows: 1, hue: K.kinds.개울물.hue } }, skies, odd, picks, keeps, learned, acts, things, body, feel, kin, beliefs, odds })),
   keep = () => {
-    fs.writeFileSync(SAVE + '~', zlib.gzipSync(JSON.stringify({ world: w.save(), log: { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel }, odd, skies, ids: [...ids], next }), { level: 1 }));
+    fs.writeFileSync(SAVE + '~', zlib.gzipSync(JSON.stringify({ world: w.save(), log: { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel, odds }, odd, skies, ids: [...ids], next }), { level: 1 }));
     fs.renameSync(SAVE + '~', SAVE);
   };
+let broke = null;
 let quiet = 0,
   next = old?.next ?? t0;
 const began = Date.now();
@@ -223,9 +235,15 @@ while (now() < end) {
     keep();
     kept = Date.now();
   }
-  w.run(Math.min(end - now(), quiet > 3 ? 10 : 2));
+  /* 세계가 스스로 안 된다고 멈추면(고장) 거기까지를 남기고 왜 멈췄는지 적는다 */ try {
+    w.run(Math.min(end - now(), quiet > 3 ? 10 : 2));
+  } catch (e) {
+    broke = { t: now(), why: String(e.message).slice(0, 300) };
+    break;
+  }
 }
-shot();
+if (!broke) shot();
 put();
-keep();
-console.log('끝까지 살았다: ' + FILE);
+if (!broke) keep();
+if (split) console.log(`느낌마다 가른 값이 엔진의 값과 다른 것이 ${split}개다. peek.js 의 bears 를 price.js 의 cost 에 맞춘다`);
+console.log(broke ? `세계가 ${((broke.t - t0) / 3600).toFixed(2)}시간에 멈췄다: ${broke.why}` : '끝까지 살았다: ' + FILE);
