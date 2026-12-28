@@ -104,8 +104,8 @@ const file = (name, root) => `${HOME}/${name.replace(/[^\w#가-힣-]/g, '_')}-${
 const sum = (r) => {
   const T = Object.values(r.T);
   return { ...r, ok: r.end && !T.some((t) => !t.ok && !t.todo) && T.length > 0 && !r.crash, fail: T.filter((t) => !t.ok && !t.todo), todo: T.filter((t) => t.todo), skip: T.filter((t) => t.skip), pass: T.filter((t) => t.ok && !t.todo && !t.skip) };
-/* 앞서 끝까지 돈 결과. 없으면 null */ export const had = (name, root = ROOT) => ((r) => (r?.end ? sum(r) : null))(read(file(name, root)));
 };
+/* 앞서 끝까지 돈 결과. 없으면 null */ export const had = (name, root = ROOT) => ((r) => (r?.end ? sum(r) : null))(read(file(name, root)));
 /* 시험 하나를 돌린다. { name, end 끝까지 갔나, ok, pass, fail, todo, skip, cpu 초, was 앞의 것인가 } */ export const one = async (name, { root = ROOT, sec = Infinity, again = false, first = false, tell = () => {}, env = {} } = {}) => {
   const born = Date.now(),
     F = file(name, root),
