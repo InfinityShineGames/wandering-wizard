@@ -79,10 +79,11 @@ const quote = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
   return X.map((x) => {
     const key = x.n.slice(0, 6),
       line = N.find((l) => new RegExp(`^기준: *${quote(x.f)} › `).test(l) && l.includes('› ' + key) && /→.*[,，] *\S.{7,}$/.test(l));
-    return { ...x, why: line?.replace(/^기준: */, '') ?? null };
+    /* 가지끼리 서로의 커밋을 받아 두므로, 그 줄을 바꾼 커밋이 누구의 것인지 함께 말한다 */ const by = line ? null : git('log', '--no-merges', '-1', '--format=%h %s', '-S' + x.was[0].replace(/ \[\w+ = [^\]]*\]/g, ''), `${a}..${b}`, '--', 'mage/engine/test/').trim();
+    return { ...x, by, why: line?.replace(/^기준: */, '') ?? null };
   });
 };
-export const say = (x) => `${x.f} › ${x.n.slice(0, 60)}${x.gone ? ' (시험째 없어짐)' : ''}\n${x.was.slice(0, 4).map((l) => `      - ${l.slice(0, 170)}`).join('\n')}${x.was.length > 4 ? `\n      … 없어진 줄 모두 ${x.was.length}` : ''}${x.now.length ? '\n' + x.now.slice(0, 4).map((l) => `      + ${l.slice(0, 170)}`).join('\n') : ''}`;
+export const say = (x) => `${x.f} › ${x.n.slice(0, 60)}${x.gone ? ' (시험째 없어짐)' : ''}\n${x.was.slice(0, 4).map((l) => `      - ${l.slice(0, 170)}`).join('\n')}${x.was.length > 4 ? `\n      … 없어진 줄 모두 ${x.was.length}` : ''}${x.now.length ? '\n' + x.now.slice(0, 4).map((l) => `      + ${l.slice(0, 170)}`).join('\n') : ''}${x.by ? `\n      바꾼 커밋 ${x.by.slice(0, 90)}` : ''}`;
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const [a, b = 'HEAD'] = process.argv.slice(2);
   if (!a) {

@@ -104,7 +104,7 @@ test('고치기 앞에서도 되는 새 시험은 막는다. 지키는 시험이
 test('있던 시험의 기준을 낮추거나 지우면 까닭이 있어야 하고, 있으면 그 목록을 찍는다', () => {
   const test1 = (fn) => edit(X, 'engine/test/a.test.js', fn),
     low = (s) => s.replace('assert.equal(E.n, 1);', 'assert.ok(E.n > 0);');
-  still(make(() => test1(low), { card: false }), /기준이 바뀌었는데 까닭이 없다: a › 하나[^]*- assert\.equal\(E\.n, 1\)[^]*\+ assert\.ok\(E\.n > 0\)/, 1);
+  still(make(() => test1(low), { card: false }), /기준이 바뀌었는데 까닭이 없다: a › 하나[^]*- assert\.equal\(E\.n, 1\)[^]*\+ assert\.ok\(E\.n > 0\)[^]*바꾼 커밋 \w+ 고침/, 1);
   still(make(() => test1((s) => s.replace(/test\('하나'[^]*?\n\}\);\n/, '')), { card: false }), /기준이 바뀌었는데[^]*시험째 없어짐/, 1);
   /* 까닭이 짧거나 딴 시험의 것이면 아니다 */ make(() => test1(low), { card: false });
   must(git(X, 'commit', '-q', '--allow-empty', '-m', '기준: a › 안 되던 것 1 → 0, 딴 시험의 까닭을 적었다'));
