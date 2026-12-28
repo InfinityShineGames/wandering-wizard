@@ -1000,7 +1000,7 @@ export const make = (C, M, W, X) => {
       put({
         lead: g,
         v: best.u / best.D,
-        add: () => x.need(g, { tell: () => ({ by: [o.self ? 's ' + o.self : 'e ' + A.same(o.kin)], n, add, ...(o.make ? { kin: [o.make.a.kin, o.make.b.kin, o.kin] } : {}) }), D: best.D, win: g === 'odd' ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + add[g])), loss: (t) => (g === 'odd' ? 0 : bear(m, g, G[g], R0[g] ?? 0, t)) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : eat(m, o, n)), name, o.self ? undefined : (o.t ?? o.make.b).p),
+        add: () => x.need(g, { tell: () => ({ by: [[o.self ? 's ' + o.self : 'e ' + A.same(o.kin), n]], n, add, ...(o.make ? { kin: [o.make.a.kin, o.make.b.kin, o.kin] } : {}) }), D: best.D, win: g === 'odd' ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + add[g])), loss: (t) => (g === 'odd' ? 0 : bear(m, g, G[g], R0[g] ?? 0, t)) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : eat(m, o, n)), name, o.self ? undefined : (o.t ?? o.make.b).p),
       });
     }
     for (const o of top.values()) o.add();
@@ -1021,7 +1021,7 @@ export const make = (C, M, W, X) => {
       }
       if (!best) continue;
       const { o, e, g } = best;
-      x.need(g, { tell: () => ({ by: about(m, { ...m.self, act: null, pose: o.pose, p: o.bed ? [o.p[0], o.p[1] + size(o.bed.s).top, o.p[2]] : o.p }).filter(([, w]) => w > 0.05).map(([k]) => k).concat(o.wrap ? ['o ' + A.same(o.wrap.kin)] : []), rate: e, min: best.once1, go: o.min, ...(o.make ? { kin: [o.make.a.kin, o.make.b.kin, o.extra.kin] } : {}) }), D: best.D, win: best.win, loss: (t) => ALL_G.reduce((u, q) => u + (m.self.g[q] === undefined ? pile(G[q] ?? 0, R0[q] ?? 0, t) - pile(G[q] ?? 0, e[q] ?? 0, t) : bear(m, q, G[q], R0[q] ?? 0, t) - bear(m, q, G[q], e[q] ?? 0, t)), 0), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
+      x.need(g, { tell: () => ({ by: about(m, { ...m.self, act: null, pose: o.pose, p: o.bed ? [o.p[0], o.p[1] + size(o.bed.s).top, o.p[2]] : o.p }).filter(([, w]) => w > 0.05).concat(o.wrap ? [['o ' + A.same(o.wrap.kin), 1]] : []), rate: e, min: best.once1, go: o.min, ...(o.make ? { kin: [o.make.a.kin, o.make.b.kin, o.extra.kin] } : {}) }), D: best.D, win: best.win, loss: (t) => ALL_G.reduce((u, q) => u + (m.self.g[q] === undefined ? pile(G[q] ?? 0, R0[q] ?? 0, t) - pile(G[q] ?? 0, e[q] ?? 0, t) : bear(m, q, G[q], R0[q] ?? 0, t) - bear(m, q, G[q], e[q] ?? 0, t)), 0), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
     x.due(n);

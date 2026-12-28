@@ -131,11 +131,8 @@ M.judge = () => {
     o.L = S.L.slice(0, 9).map((c) => {
       const q = c.tell?.() ?? {};
       for (const i of q.kin ?? []) kinOf(S.C, i);
-      for (const k of q.by ?? []) {
-        note(m, S, k);
-        if (q.add) note(m, S, 'l ' + k);
-      }
-      return { what: c.what, key: c.key, D: r(c.D), sum: three(F.get(c)), wait: three(c.loss?.(60)), stay: c.stay, may: c.may, part: c.part === 'life' ? undefined : c.part, at: c.at?.map((v) => r(v)), by: q.by, n: r(q.n, 2), add: q.add && few(q.add), rate: q.rate && few(each(q.rate, (v) => v * 60)), min: r(q.min), kin: q.kin, best: r(q.best), win: three(q.win ?? c.win), line: q.kin?.length > 1 ? line(m, S.C, q.kin) : undefined, ...(keyOf(c) === mine ? { mine: 1 } : {}), ...(S.out.includes(c) ? { out: 1 } : {}) };
+      /* 그 자리에서 달라질 줄 아는 것과, 나중에 올 줄 아는 것 */ for (const [k] of q.by ?? []) for (const x of [k, 'l ' + k]) note(m, S, x);
+      return { what: c.what, key: c.key, D: r(c.D), sum: three(F.get(c)), wait: three(c.loss?.(60)), stay: c.stay, may: c.may, part: c.part === 'life' ? undefined : c.part, at: c.at?.map((v) => r(v)), by: q.by?.map(([k, x]) => [k, r(x, 2)]), n: r(q.n, 2), add: q.add && few(q.add), rate: q.rate && few(each(q.rate, (v) => v * 60)), min: r(q.min), kin: q.kin, best: r(q.best), win: three(q.win ?? c.win), line: q.kin?.length > 1 ? line(m, S.C, q.kin) : undefined, ...(keyOf(c) === mine ? { mine: 1 } : {}), ...(S.out.includes(c) ? { out: 1 } : {}) };
     });
     o.more = Math.max(0, S.L.length - 9);
     /* 화면에 적는 수가 엔진이 견준 것과 같은가: 가장 작은 것이 첫째여야 한다 */ const least = [...F].reduce((a, c) => (c[1] < a[1] ? c : a), [null, Infinity])[0];
