@@ -34,6 +34,7 @@ export const make = ({ warm } = {}) => {
         sick: 0,
         wounds: {},
         /* 숨이 모자란 만큼(0-kernel/body 의 breath) */ gasp: { v: 0, t: 0, r: 0 },
+        /* 살이 뜨겁거나 찬 것에 닿아 있는 데마다 { w 어디, t 언제부터, u 벌써 죽은 깊이, p 지금의 아픔, … } (2-law/sear) */ sear: {},
         skill: {},
         hands: null,
         feet: null,
@@ -62,8 +63,10 @@ export const make = ({ warm } = {}) => {
     // 모인 것을 다 셌다. 몸을 데운 것(W)만 남는다
     heats: (k, warm) => mend(k, { warm, burn: { J: 0, out: 0 } }),
     ail: (k, d) => mend(k, { sick: cl(M.get(k).sick + d) }),
-    /* 어떻게 상했든 상한 만큼 아프다. 숨진 몸은 느끼지 못한다 */ hurt: (k, where, d) =>
-      mend(k, { wounds: { ...M.get(k).wounds, [where]: cl((M.get(k).wounds[where] ?? 0) + d) }, ...(M.get(k).alive && d > 0 ? { felt: [...M.get(k).felt.filter((o) => o.what !== 'pain'), { what: 'pain', where, n: Math.round(d * 10) / 10 }] } : {}) }),
+    /* 어떻게 상했든 상한 만큼 아프다. 숨진 몸은 느끼지 못한다. pain 아픔의 크기를 따로 세는 것이면 그것 */ hurt: (k, where, d, pain = d) =>
+      mend(k, { wounds: { ...M.get(k).wounds, [where]: cl((M.get(k).wounds[where] ?? 0) + d) }, ...(M.get(k).alive && pain > 0 ? { felt: [...M.get(k).felt.filter((o) => o.what !== 'pain'), { what: 'pain', where, n: Math.round(pain * 10) / 10 }] } : {}) }),
+    // 살에 닿은 뜨겁고 찬 것들
+    sear: (k, m) => mend(k, { sear: structuredClone(m) }),
     gasp: (k, v, t, r, then) => mend(k, { gasp: { v, t, r, ...(then?.length ? { then } : {}) } }),
     sleep: (k, t) => mend(k, { asleep: t }),
     wake: (k, t) => mend(k, { asleep: 0, wokeAt: t }),

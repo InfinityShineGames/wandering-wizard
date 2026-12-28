@@ -118,6 +118,7 @@ export const REACT = [
   ['tip', tip],
   ['puddle', puddle],
   ['burn', burn],
+  ['sear', sear],
   ['skin', skin],
   // 만들기와 자람:
   ['turn', turn],

@@ -276,7 +276,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   const heave = (k) => {
     const { hand, g } = things.of(k).at,
       W = things.load(k);
-    if (hand.reduce((s, h) => s + grasp(h), 0) < W - 0.01) return null;
+    if (hand.reduce((s, h) => s + grasp(h), 0) < W - Math.min(0.01, W / 2)) return null;
     if (!g) return {};
     const f = things.form(k),
       c = inner(k).c,
