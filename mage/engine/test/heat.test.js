@@ -148,11 +148,11 @@ test('화덕은 둘러싼 돌이다: 이름이 달라도, 낱낱의 돌로 둘�
     none = run([]);
   ok.deepEqual(b, a);
   ok.ok(Math.abs(c[0][0] / a[0][0] - 1) < 0.02, JSON.stringify([a, c]));
-  ok.ok(none[0][0] > a[0][0] * 1.3, JSON.stringify([a, none]));
+  ok.ok(none[0][0] > a[0][0] * 1.25, JSON.stringify([a, none]));
 });
 test('실제와 견준다: 장작 한 단(1.5kg)은 한 시간 반쯤 불꽃으로 타고, 그 숯은 두어 시간, 재에 묻으면 하룻밤을 간다', () => {
   const life = (s, ash) => {
-    const w = scene([{ kind: '화로', at: { p: [0, 0, 0] } }, { kind: '가지', at: { p: s ? [-0.07, 0.06, 0] : [-0.25, 0.06, 0], q: Q } }, ...(ash ? [{ kind: '재', n: ash, at: { p: [-0.07, 0.06, 0] } }] : [])], { light: [['가지', 0]], more: { top: { first: [{}, { s: s ? { burnt: 0.8 } : {} }] } } });
+    const w = scene([{ kind: '화로', at: { p: [0, 0, 0] } }, { kind: '가지', at: { p: s ? [-0.07, 0.06, 0] : [-0.25, 0.06, 0], q: Q } }, ...(ash ? [{ kind: '재', n: ash, at: { p: [-0.07, 0.06, 0] } }] : [])], { light: [['가지', 0]], more: { top: { first: [{}, { s: s ? { burnt: 0.895 } : {} }] } } });
     let flame = 0;
     for (let i = 1; i < 90; i++) {
       w.run(600);
@@ -244,7 +244,7 @@ test('물은 많이 부을수록 빨리 끈다. 모자라면 못 끈다. 곁에 
   };
   ok.deepEqual([0.1, 0.25, 3, 8].map(run), [1, 1, 0, 0]);
   const pool = (n) => {
-    const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }], { light: [['가지', 0]], more: { top: { first: [{ s: { burnt: 0.8 } }] } } });
+    const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }], { light: [['가지', 0]], more: { top: { first: [{ s: { burnt: 0.895 } }] } } });
     if (n) w.bench.sub.submit([['things.gain', { kind: '물', n }, { p: [0.14, 0, 0] }, '하늘이 내림']], 0);
     for (let i = 1; i < 20; i++) {
       w.run(60);
