@@ -8,7 +8,7 @@ import { world, man, rest } from '../engine/test/kit.js';
 import { wild, ground } from '../engine/test/kit4.js';
 import { load } from '../engine/0-land/load.js';
 import { boxOf, bounds } from '../engine/0-kernel/shape.js';
-import { changed, stamp } from '../engine/test/stamp.js';
+import { changed, likesOf, stamp } from '../engine/test/stamp.js';
 const HOUR = 3600,
   FAR = 6;
 // 하루의 어느 때, 어떤 하늘
@@ -295,8 +295,8 @@ const main = async ([land, how, ...rest]) => {
       fs.renameSync(new URL(name + '.tmp', D), new URL(name, D));
     },
     old = read(F),
-    only = how === 'all' ? undefined : [...new Set(old.look.map((l) => l.like))],
-    likes = only ?? Object.keys(load(land).known.kinds),
+    only = how === 'all' ? undefined : likesOf(old, land),
+    likes = only ?? likesOf({ law: { all: 1 } }, land),
     law = stamp(land, likes),
     id = createHash('sha256').update(JSON.stringify(law)).digest('hex').slice(0, 12),
     bodyOnly = rest.includes('body'),
@@ -336,7 +336,7 @@ const main = async ([land, how, ...rest]) => {
   if (changed(law, stamp(land, likes)).length) throw new Error('겪는 동안 법칙이 바뀌었다. 다시 한다');
   if (bodyOnly && JSON.stringify(st.look) !== JSON.stringify(old?.look)) throw new Error('겪은 것들의 처음 모습이 달라졌다. body 를 빼고 모두 다시 겪어야 한다');
   const P = jobs.map(got),
-    out = { look: st.look, things: bodyOnly ? old.things : P.flatMap((o) => o.things), body: P.flatMap((o) => o.body), hands: bodyOnly ? old.hands : P.flatMap((o) => o.hands), law: { things: bodyOnly ? old.law?.things : law, body: law } };
+    out = { look: st.look, things: bodyOnly ? old.things : P.flatMap((o) => o.things), body: P.flatMap((o) => o.body), hands: bodyOnly ? old.hands : P.flatMap((o) => o.hands), law: { ...(how === 'all' ? { all: 1 } : {}), things: bodyOnly ? old.law?.things : law, body: law } };
   fs.writeFileSync(F, JSON.stringify(out));
   for (const k of ['look', 'things', 'body', 'hands']) {
     const A = new Set((old?.[k] ?? []).map((r) => JSON.stringify(r))),

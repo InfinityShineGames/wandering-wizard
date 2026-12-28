@@ -28,7 +28,8 @@ export const stamp = (land, likes, { known: K, truth: B } = load(land)) => {
 export const changed = (was, now) => [...new Set([...Object.keys(was ?? {}), ...Object.keys(now)])].filter((k) => was?.[k] !== now[k]).sort();
 // 겪은 줄의 몫마다 무엇이 달라졌나 { things: [이름 …], body: [ … ] }. 물건끼리의 줄(손으로 되나도)과 몸의 줄은 따로 잴 수 있다
 export const PARTS = { things: '물건끼리의 줄', body: '몸의 줄' };
-export const stale = (lived, land = 'brook', now = stamp(land, [...new Set(lived.look.map((l) => l.like))])) => Object.fromEntries(Object.keys(PARTS).map((p) => [p, lived.law?.[p] ? changed(lived.law[p], now) : ['지문이 없음']]).filter(([, L]) => L.length));
+/* 겪은 것들의 이름. 땅의 모두를 겪었으면(law.all) 그 땅의 모두다 */ export const likesOf = (lived, land) => (lived.law?.all ? Object.keys(load(land).known.kinds) : [...new Set(lived.look.map((l) => l.like))]);
+export const stale = (lived, land = 'brook', now = stamp(land, likesOf(lived, land))) => Object.fromEntries(Object.keys(PARTS).map((p) => [p, lived.law?.[p] ? changed(lived.law[p], now) : ['지문이 없음']]).filter(([, L]) => L.length));
 export const say = (S, how = 'brook again') =>
   Object.entries(S)
     .map(([p, L]) => `${PARTS[p]}을 다시 재야 한다: ${L.slice(0, 8).join(' · ')}${L.length > 8 ? ` 말고도 ${L.length - 8}` : ''} 이 겪은 때와 다르다`)
