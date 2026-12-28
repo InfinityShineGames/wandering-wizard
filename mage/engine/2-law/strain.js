@@ -41,7 +41,7 @@ export const make = (read, submit, truth, known) => {
   const reckon = (F) =>
     once(F.K.join(), JSON.stringify([F.P, F.L, F.K.map((k) => ((o) => [things.at(k, time.now()).q, from.now(k), o.s.work, o.shape ? things.form(k).boxes.length : 0])(things.of(k)))]), () => {
       const r = balance(F.P, F.L);
-      return { r, bend: F.K.map((k, i) => (r.moves[i] || things.form(k).parts.length > 1 || things.form(k).flows || bodies.of(k) ? null : from.bent(k, from.loads(k, F, r)))) };
+      return { r, bend: F.K.map((k, i) => (r.moves[i] || things.form(k).flows || bodies.of(k) ? null : from.bent(k, from.loads(k, F, r)))) };
     });
   // 한 무리를 센다. push [[번호, 점, 힘], …]
   const weigh = (seeds, push = [], up) => {
@@ -69,7 +69,7 @@ export const make = (read, submit, truth, known) => {
       F.K.forEach((k, i) => {
         /* 가만히 있을 수 없는 것은 버티지 않고 움직인다. 그 힘은 뜻이 없다 */ const b = bend[i];
         if (b) R.worst = Math.max(R.worst, b.r);
-        if (b && b.r > 1) bad.push({ r: b.r, snap: k, s: b.s });
+        if (b && b.r > 1) bad.push({ r: b.r, snap: k, s: b });
       });
       if (!bad.length) break;
       /* 가장 버거운 데부터. 거기가 풀리면 남은 것이 다시 나눠 받는다 */ const top = Math.max(...bad.map((b) => b.r));
@@ -144,10 +144,10 @@ export const make = (read, submit, truth, known) => {
   };
   const tell = (k, p, what, loud) => submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, ...what }, loud }]], k);
   // 부러진다
-  const snap = (k, s) => {
+  const snap = (k, { i, at: s }) => {
     const p = things.at(k, time.now()).p,
-      g = longOf(things.form(k).parts[0]),
-      ops = from.cut(k, 0, Math.max(-0.85 * g.l, Math.min(0.85 * g.l, s)), { snapped: 1 });
+      g = longOf(things.form(k).parts[i]),
+      ops = from.cut(k, i, Math.max(-0.85 * g.l, Math.min(0.85 * g.l, s)), { snapped: 1 });
     if (!ops) return;
     submit([...ops, ['blows.spend', k]], k);
     submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, how: 'snap' }, loud: Math.min(1, 0.2 + 0.02 * things.kg(k)) }]], k);
