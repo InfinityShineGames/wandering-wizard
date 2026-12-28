@@ -1,0 +1,22 @@
+// 검토 71 F: 한결같이 배고파지는 열흘. 참은 한 시간에 rate 점. 한 시간마다(또는 놀라면 그때) 돌아보고, 76에 닿으면 먹어 0이 된다(먹은 때는 새로 시작)
+// node scenes/71/feel-kernel.mjs <F 의 mage 폴더>
+const root = process.argv[2] ?? '/tmp/r71/F/mage', E = root + '/engine/';
+const { credit } = await import(E + '2-mind/credit.js');
+const { feel } = await import(E + '0-kernel/gist.js');
+const run = (see, rate, days, doubt = 0.5) => {
+  let h = 0, b = rate, n = 200, one = 1, was = null, at = 0, jolts = 0, looks = 0; const B = [], idle = { hunger: [rate, 0] };
+  for (let i = 0; i < days * 24 * 60; i++) {
+    h += rate / 60; if (h >= 76) { h = 0; was = null; }
+    const now = see(h); if (was === null) { was = now; at = i; continue; }
+    const x = (i - at) / 60, cues = [{ key: 'l', x, b: { hunger: b }, one, n: { hunger: n } }], o = { h: x, idle, doubt };
+    const c = x > 0 ? credit(cues, { hunger: was }, { hunger: now }, o) : null;
+    if (c && (c.shock || x >= 1)) { looks++; if (c.shock) jolts++; for (const [, , v] of c.know) b = Math.round(v * 100) / 100; ({ one } = c.seen.l); n = c.seen.l.n.hunger; was = now; at = i; B.push(b); }
+  }
+  const S = B.slice(B.length >> 1);
+  return `돌아봄 ${looks} 놀람 ${jolts} 믿음 가장 작을 때 ${Math.min(...S).toFixed(2)} 클 때 ${Math.max(...S).toFixed(2)} 끝의 겪은 셈 ${n}`;
+};
+for (const rate of [0.5, 2.3, 6]) { console.log(`참 한 시간에 ${rate}점 | 0.1까지:`, run((v) => Math.round(v * 10) / 10, rate, 10)); console.log(`                    | 여덟 칸:`, run(feel, rate, 10)); }
+// 문턱에 걸친 느낌: 18.7과 18.8 사이를 오르내린다
+const { shocked } = await import(E + '2-mind/credit.js');
+let j = 0; for (let i = 1; i < 60; i++) if (shocked([{ key: 'l', x: 1 / 60, b: { cold: 0 }, one: 1, n: { cold: 200 } }], { cold: feel(i % 2 ? 18.7 : 18.8) }, { cold: feel(i % 2 ? 18.8 : 18.7) }, { h: 1 / 60, idle: { cold: [1, 1] }, doubt: 0.5 })) j++;
+console.log('추위가 18.7과 18.8 사이를 한 분마다 오가는 한 시간: 놀람', j, '번. 칸', feel(18.7), feel(18.8));
