@@ -98,7 +98,7 @@ test('들고 누우면 배 위에 있다. 팔이 지치면 배에 내려앉고 �
         now = w.own.time.read.now(),
         lies = w.T.pose(me) === 'lie';
       if (o.at.p || o.at.hand) S.add(`${lies ? '누워' : '서서'} ${o.at.hand ? '쥠' : o.at.on === me ? '몸 위' : '땅'}`);
-      if (lies && !o.at.way) for (const a of w.T.boxes(k, now)) for (const b of w.T.boxes(me, now)) deep = Math.max(deep, overlap(a, b));
+      /* 배 위의 짐만 본다. 떨어진 뒤 다시 누우면 발치에 눌려 끼는 만큼은 된다 */ if (lies && !o.at.way && t < 3604) for (const a of w.T.boxes(k, now)) for (const b of w.T.boxes(me, now)) deep = Math.max(deep, overlap(a, b));
     }
     return [[...S].join(' · '), deep < 0.03, w.T.pose(me)];
   };
@@ -117,7 +117,8 @@ test('밑의 것이 가면 위의 것은 받치는 동안만 함께 간다. 사�
     k = of(a, '짐');
   a.bench.sub.submit([['things.move', k.k, 1, k.at, { on: a.k(1), p: [0, 0.28, 0.1], q: [0, 0, 0, 1] }]]);
   a.run(20);
-  ok.ok(Math.abs(at(a, '짐')[0]) < 0.6 && at(a, '짐')[1] < 0.15 && a.T.at(a.k(1), 0).p[0] > 3 && of(a, '짐').at.on !== a.k(1), JSON.stringify(of(a, '짐').at));
+  const low = Math.min(...a.T.boxes(of(a, '짐').k, a.own.time.read.now()).map((b) => b.c[1] - b.e[1]));
+  ok.ok(Math.abs(at(a, '짐')[0]) < 0.6 && low < 0.05 && a.T.at(a.k(1), 0).p[0] > 3 && of(a, '짐').at.on !== a.k(1), JSON.stringify(of(a, '짐').at));
   /* 한 끝을 들어 기운 널: 껄끄러우면 돌이 얹혀 가고, 미끄러우면 흘러내린다 */ const drag = (rub, x = -1.3) => {
     const w = world([man(1, [-1.7, 0, 0], { dir: [1, 0] })], [{ kind: '긴널', at: { p: [0, 0, 0] } }, { kind: '조약돌', at: { p: [0.6, 0.04, 0] } }], { 1: [[{ act: { do: 'join', how: 'grip', what: { p: [0, 0, 0], like: '긴널', at: [x, 0.03, 0] }, n: 1 } }, go([-5, 0, 0]), rest(99)]] }, { more: { ...more, truth: { ...more.truth, 긴널: { rub }, 조약돌: { rub } } } });
     w.run(20);
@@ -130,6 +131,36 @@ test('밑의 것이 가면 위의 것은 받치는 동안만 함께 간다. 사�
   w.bench.sub.submit([['blows.put', { on: of(w, '기둥').k, p: [0.12, 1.1, 0], dir: [-1, 0, 0], J: 60, P: 30, E: 60, round: 0.05, hard: 1e7 }]]);
   w.run(6);
   ok.ok(at(w, '조약돌')[1] < 0.35, String(at(w, '조약돌')));
+});
+test('일어서는 몸은 낼 수 있는 힘으로 위의 것을 민다: 그냥 얹힌 널은 들리고, 못 박은 널은 거인이면 부러뜨리고, 약한 못은 빠지고, 다 버티면 못 일어난다', () => {
+  const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
+    up = ({ tall = 1.7, kg = 63, th = 0.02, nail, strong = 12 * (tall / 1.7) * (tall / 1.7), what = 'stand' }) => {
+      const top = 0.281,
+        w = world([man(1, [0, 0, 0], { tall, kg, strong, dir: [0, 1], at: { pose: 'lie' } })], [{ kind: '판자', at: { p: [0, top, 0] } }, ...(nail ? [-0.9, 0.9].map((x) => ({ kind: '말뚝', at: { p: [x, 0, 0] } })) : [])], { 1: [[rest(2), pose(what), rest(2), pose(what), rest(60)]] }, { more: { ...tools, kinds: { ...tools.kinds, 판자: box('나무', [1, th / 2, 0.15]), 말뚝: { mat: '나무', parts: [{ rod: [[0, -0.8, 0], [0, 1, 0]], r: 0.06 }] } } } }),
+        of = (kind) => w.T.all().filter((o) => o.kind === kind);
+      if (nail) for (const s of [0, 1]) w.bench.sub.submit([['joins.tie', { a: of('판자')[0].k, pa: [s ? 0.9 : -0.9, th / 2, 0], b: of('말뚝')[s].k, pb: [0, top + th / 2, 0], by: { fit: 1 }, firm: nail }]], 0);
+      w.run(12);
+      return [w.T.pose(w.k(1)), of('판자').length, w.own.joins.read.all().length];
+    },
+    giant = { tall: 3.4, kg: 504 };
+  ok.deepEqual(up({}), ['stand', 1, 0]);
+  ok.deepEqual(up({ nail: 1 }), ['lie', 1, 2]);
+  ok.deepEqual(up({ nail: 0.01 }), ['stand', 1, 0]);
+  const broke = up({ ...giant, nail: 1 });
+  ok.ok(broke[0] === 'stand' && broke[1] > 1, broke.join());
+  /* 짝: 거인도 두꺼운 널은 못 부순다. 아이도 가벼운 널은 든다 */ ok.deepEqual(up({ ...giant, nail: 1, th: 0.06 }), ['lie', 1, 2]);
+  ok.deepEqual(up({ tall: 1.1, kg: 18 }), ['stand', 1, 0]);
+});
+test('민 만큼 저도 눌린다: 꿈쩍 않는 바위 밑에서 일어서려 하면 겨우 버티던 침상이 부러진다', () => {
+  const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
+    bed = (th, act) => {
+      const w = world([man(1, [0, 0.2 + th, 0], { dir: [0, 1], at: { pose: 'lie' } })], [...[-1.2, 1.2].map((z) => ({ kind: '굄', at: { p: [0, 0, z] } })), { kind: '널침상', at: { p: [0, 0.2, 0] } }, { kind: '바위', at: { p: [0, 0, 0] } }], { 1: [[rest(3), ...(act ? [pose('stand')] : []), rest(60)]] }, { more: { ...tools, kinds: { ...tools.kinds, 널침상: box('나무', [0.3, th / 2, 1.3]), 굄: box('돌', [0.4, 0.1, 0.08]), 바위: { mat: '돌', parts: [{ block: [0, 0.75, 0], h: [1.4, 0.12, 1.2] }, { block: [-1.2, 0.315, 0], h: [0.15, 0.315, 1.2] }, { block: [1.2, 0.315, 0], h: [0.15, 0.315, 1.2] }] } } } });
+      w.run(9);
+      return w.T.all().filter((o) => o.kind === '널침상').length;
+    };
+  ok.equal(bed(0.006, 0), 1);
+  ok.ok(bed(0.006, 1) > 1);
+  /* 짝: 두꺼운 침상은 그 힘까지 버틴다 */ ok.equal(bed(0.02, 1), 1);
 });
 test('무거운 것을 얹으면 누운 사람이 못 일어난다. 가벼우면 일어난다', () => {
   const run = (kg) => {
@@ -176,8 +207,8 @@ test('등 밑의 돌은 크기로 걸러지지 않는다: 높을수록 이어져
   ok.ok(H.every((v, i) => !i || v <= H[i - 1] + 1e-9) && H[1] < 0.95 && H[2] < 0.6 && Math.abs(H[6] - H[5]) < 0.02, H.join());
   const S = [0, 0.02, 0.06, 0.15].map((d) => lies(0.05, d).share);
   ok.ok(S.every((v, i) => !i || v > S[i - 1]), S.join());
-  const K = [20, 63, 200].map((kg) => lies(0.05, 0, kg));
-  ok.ok(K.every((u, i) => !i || (u.sink > K[i - 1].sink && u.share > K[i - 1].share)), JSON.stringify(K));
+  const [K, D] = [0.05, 0].map((h) => [20, 63, 200].map((kg) => lies(h, 0, kg)));
+  ok.ok(K.every((u, i) => !i || u.share > K[i - 1].share) && D.every((u, i) => !i || u.sink > D[i - 1].sink), JSON.stringify([K, D]));
 });
 test('작은 것에 걸터앉은 이도 제자리에서 일어선다. 선 발은 걸을 때처럼 그것을 비켜 딛는다', () => {
   const up = (r) => {

@@ -153,6 +153,7 @@ export const make = (read, submit, truth, known) => {
     if (!ops) return;
     submit([...ops, ['blows.spend', k]], k);
     submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, how: 'snap' }, loud: Math.min(1, 0.2 + 0.02 * things.kg(k)) }]], k);
+    /* 꺾이던 것은 멎어 있지 않다. 갈라진 데는 맞물려 버티지 못하므로 두 쪽이 움직여 본다 */ for (const i of new Set([k, ...from.touches(k).filter((x) => things.of(x.k)?.marks?.snapped).map((x) => x.k)])) if (things.of(i).at.p && things.still(i)) launch(i);
   };
   // 이음이 풀린다. 감았던 끈은 거기서 떨어지고 감긴 자국이 남는다
   const undo = (i) => {

@@ -557,7 +557,6 @@ export const WORDS = {
   'from.under.of/sink': [B, '묻힌 깊이', 'm', '깊을수록 넓게 닿아 덜 배긴다'],
   'from.under.of/holds': [B, '넘어지지 않고 얹혔나', 'b', ''],
   'from.under.of/laps': [B, '단단한 것에 겹친 깊이', 'm', ''],
-  'from.under.of/into[]': [B, '몸이 들어설 데를 차지한 것', 'ref', ''],
   'from.lift': [B, '두 손으로 들 수 있는 무게', 'kg', ''],
   'from.grasp': [B, '지금 쥐고 버틸 수 있는 무게', 'kg', '팔이 지치면 준다'],
   'from.bearing': [B, '지금 손이 버티는 무게', 'kg', ''],
