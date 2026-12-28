@@ -8,7 +8,8 @@ const pit = (x, z) => x > 0 && x < 6 && Math.abs(z) < 5;
 const pond = (d) => ground((x, z) => (pit(x, z) ? -d : 0), (x, z) => (pit(x, z) ? Math.max(0, d - 15) : 0));
 const fine = { hunger: 20, thirst: 20, tired: 10 };
 // 0이 못 가운데에 있고 1이 물가 4.5m 밖에서 그쪽을 본다. d 못의 깊이(cm, 0이면 물이 없다)
-const run = ({ d = 250, tired = 97, hold = 150, sec = 400, mate = {}, more = [], order, saved } = {}) => {
+// tired 떠서 버티는 데는 한 분에 0.14쯤 지친다. 한 분만 더 버티면 힘이 다하는 사람이다
+const run = ({ d = 250, tired = 97.9, hold = 150, sec = 400, mate = {}, more = [], order, saved } = {}) => {
   const w = town([{ home: 0, mate: 1, at: { p: [3, d > 150 ? -0.5 : -d / 100, 0], dir: [0, 1] }, body: { ...fine, tired } }, { home: 0, mate: 0, at: [-1.5, 0, 0], dir: [1, 0], ...mate, body: { ...fine, ...mate.body }, nature: { 인정: 0.9, ...mate.nature } }, ...more], [], {
     homes: [[-6, -6]],
     ground: pond(d),
@@ -31,7 +32,7 @@ test('눈앞에서 사람이 물에 잠기면 소리쳐 알리고 헤엄쳐 가 
   same(run({ order: [1, 0] }).at(0), w.at(0));
 });
 test('짝: 무릎 물에서 노는 이, 떠 있다 스스로 나오는 이, 물이 없는 땅에서는 아무도 뛰어들지도 외치지도 않는다', () => {
-  for (const x of [{ d: 55, tired: 20 }, { tired: 20 }, { d: 0, tired: 97 }]) {
+  for (const x of [{ d: 55, tired: 20 }, { tired: 20 }, { d: 0, tired: 97.9 }]) {
     const w = run(x);
     same([lives(w), why(w, 1, '걱정').filter((a) => a.acts.some((o) => o.act.swim)).length, cries(w, 1)], [true, 0, 0]);
   }
@@ -64,12 +65,12 @@ test('뭍이 멀어도 보이면 그리로 헤엄쳐 나온다. 못 업은 이�
   const alone = town([{ home: 0, at: { p: [0, -0.5, 0], dir: [0, 1] }, body: fine }], [], { homes: [[-6, -6]], ground: box(-6.8, 6.8), more: wild('맑음') });
   alone.run(300);
   ok.ok(Math.abs(alone.at(0)[0]) > 6.7, String(alone.at(0)));
-  const w = town([{ home: 0, at: { p: [1, -0.5, 0], dir: [0, 1] }, body: { ...fine, tired: 97 }, kg: 190 }, { home: 0, at: [-6, 0, 0], dir: [1, 0], body: { ...fine, tired: 40 }, nature: { 인정: 0.9, 겁: 0.1 } }], [], { homes: [[-6, -6]], ground: box(-5, 7), more: wild('맑음'), force: { 0: [[rest(900)]] } });
+  const w = town([{ home: 0, at: { p: [1, -0.5, 0], dir: [0, 1] }, body: { ...fine, tired: 97.9 }, kg: 190 }, { home: 0, at: [-6, 0, 0], dir: [1, 0], body: { ...fine, tired: 40 }, nature: { 인정: 0.9, 겁: 0.1 } }], [], { homes: [[-6, -6]], ground: box(-5, 7), more: wild('맑음'), force: { 0: [[rest(900)]] } });
   w.run(900);
   ok.ok(why(w, 1, '걱정').length && w.own.bodies.read.of(w.k(1)).alive && w.at(1)[0] < -4.9, String(w.at(1)));
 });
 test('물속의 몸은 물이 받쳐 준다. 80kg도 혼자 건진다. 같은 사람을 뭍에서는 못 업는다', () => {
-  const w = town([{ home: 0, mate: 1, at: { p: [3, -0.5, 0], dir: [0, 1] }, body: { ...fine, tired: 97 }, kg: 80 }, { home: 0, mate: 0, at: [-1.5, 0, 0], dir: [1, 0], body: fine, nature: { 인정: 0.9 } }], [], { homes: [[-6, -6]], ground: pond(250), more: wild('맑음'), force: { 0: [[rest(150)]] } });
+  const w = town([{ home: 0, mate: 1, at: { p: [3, -0.5, 0], dir: [0, 1] }, body: { ...fine, tired: 97.9 }, kg: 80 }, { home: 0, mate: 0, at: [-1.5, 0, 0], dir: [1, 0], body: fine, nature: { 인정: 0.9 } }], [], { homes: [[-6, -6]], ground: pond(250), more: wild('맑음'), force: { 0: [[rest(150)]] } });
   w.run(400);
   ok.ok(lives(w) && w.at(0)[0] < 0, String(w.at(0)));
   const dry = town([{ home: 0, at: { p: [0.6, 0, 0], pose: 'lie' }, kg: 80 }, { home: 0, at: [0, 0, 0] }], [], { homes: [[-6, -6]], force: { 0: [[rest(60)]], 1: [[{ act: { do: 'join', how: 'lay', what: { p: [0.6, 0, 0], face: 0 }, to: { back: 1 } } }, rest(30)]] } });

@@ -1,4 +1,6 @@
 // 몸이 쓴 힘. 한 일과 걸은 길과 진 무게에서 몸이 태운 것(J)이 나오고, 거기서 허기와 지침과 몸의 열이 나온다. 무슨 일을 했는지는 모른다
+import { DRAG } from './strain.js';
+import { GASP } from './body.js';
 export const KCAL = 4184;
 const 
   /* 근육은 태운 것의 넷째만 일로 바꾼다(손일과 자전거에서 재면 0.2 ~ 0.25) */ GOOD = 0.25,
@@ -30,6 +32,11 @@ export const idles = (kg, asleep, age) => {
 };
 // 태운 것 { J, out } 이 몸에 남기는 것 { burn 태운 것(J), out 그 가운데 바깥에 한 일(J), tired 지침 }. 허기 · 숨 · 더위는 저마다 따로 세지 않고 모인 burn 하나에서 나온다(2-law/live.js). b { strong, age }: 쉰부터 해마다 1%씩 덜 버틴다
 export const costs = ({ J, out = 0 }, b) => ({ burn: J, out, tired: (100 * J) / KCAL / (DAY * Math.max(0.1, b.strong) * Math.max(0.5, 1 - 0.01 * Math.max(0, b.age - 50))) });
+// 물이 못 받쳐 주는 N(N)을 손발로 물을 눌러 버티는 일(W). 넓이 A(㎡)로 물을 누르는 힘이 N 이 되는 빠르기로 줄곧 누른다. dens 물의 빽빽함(kg/㎥)
+// 견줌: 63kg이 머리를 내놓으면 5.0kg이 모자라고 가만히 있는 것까지 3.8 MET 를 태운다. 잰 값은 4.8 ~ 6.3kg(다 내쉬고 턱까지, PMC10690517)과 3.5 MET(Compendium of Physical Activities 18350)
+export const treads = (N, A, dens) => (N > 0 ? N * Math.sqrt((2 * N) / (DRAG * dens * A)) : 0);
+// 여느 어른(fit 1)이 숨이 차도록 이어 낼 수 있는 일(W): 60kg이 가장 많이 들이는 산소에서 깨어 있기만 해도 드는 것을 뺀 것의 넷째
+export const MOST = ((GASP - MET * AWAKE) * 60 * KCAL * GOOD) / 3600;
 // 같은 것을 W 로
 export const rests = (kg, asleep, age) => (idles(kg, asleep, age) * KCAL) / 3600;
 // 손에 든 채 버티는 데 드는 것(W/kg): 한 분에 1kg마다 0.06kcal (Garg · Chaffin · Herrin 1978)
