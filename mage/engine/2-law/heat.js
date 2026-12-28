@@ -126,6 +126,7 @@ export const make = (read, submit, truth, known) => {
       fast = new Set(live.map((b) => b.k)),
       add = (k) => k !== null && fast.add(k);
     for (const o of things.all()) if (Math.abs(o.s.heat - air) > FAST || Math.abs((o.s.core ?? air) - air) > FAST) add(root(o));
+    /* 섞이고 옮겨져 언 채 따뜻하거나 녹은 채 찬 것은 곧 제 온도를 찾는다 */ for (const o of things.all()) if (o.s.thaw && things.thaws(o.k).some((q) => Math.abs(o.s.heat - q.at) * (o.s.heat > q.at ? q.J - q.in : q.in) > things.warmth(o.k))) add(root(o));
     /* 불이 그만큼 데울 것(겉 1㎡ 가 1도에 12W 를 내준다) */ for (const f of from.burn.fires()) for (const o of things.near(f.p, SEES, t)) if (from.burn.warmth(things.at(o.k, t).p, things.form(o.k).reach, o.k, things.boxes(o.k, t)).q > (12 / SIDE) * FAST) add(root(o));
     for (const k of [...fast]) for (const x of from.bonds.of(k)) add(root(things.of(x.k)));
     /* 입은 것은 그 몸과 한 길로 이어져 있다 */ for (const b of bodies.all()) if (fast.has(b.k)) for (const o of from.cloak.layers(b.k)) fast.add(o.k);
