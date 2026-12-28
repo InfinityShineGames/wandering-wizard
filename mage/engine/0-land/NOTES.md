@@ -24,7 +24,7 @@
 - **`ground.waters`** 물낯의 높이 `top`(cm)과 잠긴 칸 `[첫 칸, 이어진 수]`. `load`가 칸마다의 깊이 `water`(cm)로 편다
 - **`ground.path`** 0.2m 칸. `load`가 0층 길 찾기의 `way`(10 보통 · 7 길 · 16 밭과 비탈)와 `wall`(땅의 끝)로 편다. 벽과 깊은 물은 물건과 물에서 나오므로 여기 없다
 - **`rain`** 하늘에서 오는 물의 이름. **`pit`** 불을 담는 것에서 불을 놓는 데: 그 물건 안의 점 `p`, 트인 쪽 `dir`, 안쪽 끝까지의 깊이 `in`
-- **`truth.embers`** 처음부터 살아 있던 불씨 `of`(몇째). 재 한 무더기와 함께 `first`의 끝에 붙였다. 옛 자료는 불씨가 얼마 동안 산다고만 적었고, 여기서는 그만큼 남은 숯이다. **`truth.ash`** 타고 남는 것. **`truth.sky.air`** 하루의 기온(한낮 · 한밤 · 비 올 때 달라지는 만큼, 잠정)
+- **`truth.embers`** 처음부터 살아 있던 불씨 `of`(몇째). 재 한 무더기와 함께 `first`의 끝에 붙였다. 옛 자료는 불씨가 얼마 동안 산다고만 적었고, 여기서는 그만큼 남은 숯이다. **`truth.ash`** 타고 남는 것. **`truth.sky.air`** 하루의 기온(한낮 · 한밤, 잠정)
 - 흙마다의 `ground.soils[].hard`(Pa): 길 · 마당 3e6, 밟힌 데 2e6, 모래 6e5, 밭 5e5, 자갈 2e6. 안 적힌 풀밭은 재질 흙의 1.4e6. 뿌리가 못 뚫을 만큼 다져진 땅이 300psi(2.1MPa, extension.psu.edu 의 흙 다짐 재기)라는 것에서 나머지를 벌려 놓았다. 잠정
 - 재질의 `c` 데우는 데 드는 열(J/kg·도, 공학 표의 값) · `char` 불꽃이 끝나고 숯으로 남는 몫(잠정) · `boils` 끓는 온도. 화덕의 `hearth.W` 땔감 하나가 `sec`초에 타는 세기
 - **`truth.first`** 처음 상태. `known.first`와 차례가 같다. **`truth.joins`** 얼마나 단단한가(0~1). `known.joins`와 차례가 같다
@@ -93,7 +93,7 @@
 - `HEARTH` → `truth.kinds`의 `hearth`. `burn` → `sec`(장작 하나가 타는 초), `hot` `guard` `low` → 같은 칸
 - `ROTS` → `truth.rots`(`at` `of` `to` `part` `keep` `wash`)
 - `HENS` → `truth.beasts`의 닭 여섯. 고양이 둘과 집마다의 쥐(`truth.mice`)는 코드에 있던 것이다
-- `WEATHER` → `truth.sky`. `start` `stop` → `rain`, `wind` → `wind.start`, `wet` → `wet`. 코드에 있던 안개와 바람의 수도 함께 적었다
+- `WEATHER` → `truth.sky`. 하늘은 이름이 아니라 이어지는 양이라(`0-kernel/air.js`) 땅마다 적는 것은 다섯이다: `air` 하루의 기온(한낮 · 한밤), `steep` 기압이 기운 쪽과 폭(100km에 hPa), `damp` 물기(이슬점의 가운데와 폭), `lumps` 구름이 뭉치는 만큼, `wet` 물기가 더 드는 철(며칠부터 며칠까지, 몇 도). 옛 자료의 비 오던 몫과 양에 맞췄다
 - `WATER` → `half` `cell` → `ground.N` `C`, `pour` → `truth.sky.rain.mm`, `draws` → `truth.ground.draws`. `key` `by` `as` 화면의 말
 - `JOIN` → `rod` `big` `mat` → 장대 · 들보의 모양, `kinds`의 `spread`, `truth.kinds`의 `sheet`, `truth.mats`의 `hold` `stiff`. `cord` → `truth.kinds.끈.tie`, `soil` → `truth.ground.grip`, `gust` → `truth.sky.wind.gust`, `tool`의 맨손 → `truth.ground.hand`. `step` 버림(디딤나무의 모양과 키에서 나온다). `dig`와 `tool`의 연장 이름 버림(날의 모양에서 나온다). `key` `as` 화면의 말
 - `NEWS`의 `drift` → `truth.carried`. **날짜를 버리고 하루 0.8알로 고르게 적었다**: 며칠째에 떠온다고 정해 둔 것이었다

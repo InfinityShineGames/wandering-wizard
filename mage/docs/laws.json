@@ -14,5 +14,7 @@
 {"id":13,"kind":"마음","law":"곁의 무엇 때문에 더 못 견디게 된다고 여기면, 그것이 안 미치는 데도 있을 만한 데다","where":["2-mind/parts/life.js:spots(worse · foes)"],"scene":"다친다고 알면 비켜나는데 추워진다고 알면 안 비켜났다","at":"12-28 15:43"},
 {"id":14,"kind":"마음","law":"손에 든 것은 어디로 가도 곁에 있다","where":["2-mind/parts/life.js:sorted(held)","2-mind/parts/life.js:rates","2-mind/parts/life.js:cand(drag)"],"scene":"붙은 나뭇가지를 쥔 채 잠자리에 누워 침대를 태웠다","at":"12-28 15:43"},
 {"id":15,"kind":"마음","law":"손을 비울 때는 손이 닿는 빈 바닥에 내려놓는다","where":["2-mind/parts/life.js:empty"],"scene":"허리 높이에서 손을 펴 물 든 통을 떨어뜨리고 물을 여러 번 길었다","at":"12-28 15:43"},
-{"id":16,"kind":"몸","law":"몸이 지닌 기운과 물은 제 무게를 따르고, 배고픔과 목마름과 볼일은 그 지닌 것 가운데 비거나 찬 몫이다","where":["0-kernel/body.js:points","0-kernel/toil.js:costs","0-kernel/toil.js:drains","2-law/live.js","2-law/chill.js"],"scene":"10kg 몸이 63kg 몸보다 두 배 넘게 오래 굶던 것(대원칙 검토 51의 3번)","at":"12-28 16:50"}
+{"id":16,"kind":"몸","law":"몸이 지닌 기운과 물은 제 무게를 따르고, 배고픔과 목마름과 볼일은 그 지닌 것 가운데 비거나 찬 몫이다","where":["0-kernel/body.js:points","0-kernel/toil.js:costs","0-kernel/toil.js:drains","2-law/live.js","2-law/chill.js"],"scene":"10kg 몸이 63kg 몸보다 두 배 넘게 오래 굶던 것(대원칙 검토 51의 3번)","at":"12-28 16:50"},
+{"id":17,"kind":"세계","law":"공기의 기압과 물기와 구름은 저마다 앞의 값에서 이어지고, 낮은 기압은 바람을 세게 하고 물기를 솟게 해 엉기게 하며, 넘치게 엉긴 것만 떨어진다","where":["0-kernel/air.js:pass","0-kernel/air.js:windOf","0-kernel/air.js:rainOf","2-law/weather.js"],"scene":"비 올 때 가장 센 바람이 네 땅 모두 4.5m/s로 붙박이던 것(대원칙 검토 51의 5번)","at":"12-28 17:04"},
+{"id":18,"kind":"세계","law":"하늘이 가려진 만큼 볕이 덜 들고 밤에 덜 식는다","where":["0-kernel/air.js:heatOf","1-world/1-own/sky.js","2-law/chill.js"],"scene":"비가 오면 밤낮 없이 3도 추워지고, 비나 안개가 있나 없나로 밤하늘에 뺏기는 열이 갈리던 것","at":"12-28 17:04"}
 ]

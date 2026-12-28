@@ -4,7 +4,7 @@ import { chance } from '../0-kernel/rand.js';
 import { points } from '../0-kernel/body.js';
 import { breezy, DEBT, heavens, loses, sum } from '../0-kernel/heat.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.worn', 'things.pose', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'sky.air', 'sky.sun', 'sky.rain', 'sky.fog', 'ground.y', 'ground.level', 'from.covers', 'from.breeze', 'from.clear', 'from.burn', 'from.cloak'],
+  read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.worn', 'things.pose', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'sky.air', 'sky.sun', 'sky.veil', 'ground.y', 'ground.level', 'from.covers', 'from.breeze', 'from.clear', 'from.burn', 'from.cloak'],
   submit: ['bodies.need', 'bodies.ail', 'bodies.wake'],
 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -60,7 +60,7 @@ export const make = (read, submit, truth) => {
       y = ground.level(p[0], p[2]),
       { q } = from.burn.warmth([p[0], p[1] + tall / 2, p[2]], 0.2, b.k),
       sun = SUN * sky.sun(t) * (1 - lid),
-      /* 비구름과 안개는 땅의 빛을 도로 내려보낸다 */ sky0 = sky.rain() || sky.fog() ? 0 : (loses(air, heavens(air)) - 8 * (air - heavens(air))) * (1 - lid),
+      /* 구름과 안개는 가린 만큼 땅의 빛을 도로 내려보낸다 */ sky0 = (loses(air, heavens(air)) - 8 * (air - heavens(air))) * (1 - lid) * (1 - sky.veil()),
       C = from.cloak.around(b.k, t, WRAP, WRAP, 1),
       A = C.L.reduce((s, x) => s + x.S, 0);
     /* 입은 것은 온몸에 고루 펴진다. 젖으면 덜 막는다 */ const on = things.worn(b.k),

@@ -13,7 +13,7 @@ export const make = (read, submit, truth, known) => {
     { kinds } = known;
   const mat = (o) => ((m) => (m.dry === undefined ? { ...m, dry: 0.05 } : m))(truth.mats[kinds[o.kind].mat]);
   // 공기가 물기를 가져가는 빠르기. 여느 바람(4.5m/s)이 1. 옛 엔진의 값에 맞췄다
-  const dryness = () => (sky.rain() > 0 ? 0 : sky.fog() > 0 ? 0.15 : Math.min(1.5, 0.4 + 0.133 * sky.wind()));
+  const dryness = () => (sky.rain() > 0 ? 0 : 0.15 * sky.fog() + (1 - sky.fog()) * Math.min(1.5, 0.4 + 0.133 * sky.wind()));
   // 젖은 만큼을 d 바꾼다. 물이 어디서 왔고 어디로 가는지를 함께 댄다. 한 분의 것을 모아 한 번에 낸다
   const soak = (O, o, d, c) => {
     const w = o.s.wet ?? 0,
