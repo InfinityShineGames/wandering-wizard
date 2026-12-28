@@ -4,10 +4,9 @@ import { balance } from '../0-kernel/strain.js';
 import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
-import { peak, springOf } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.braced'],
-  submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt'],
+  submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
 // 이보다 약한 바람은 서 있는 것을 흔들지 못한다(m/s) · 바람의 세기를 재는 눈금(m/s). 잠정
@@ -15,7 +14,6 @@ const BREEZE = 4,
   NOTCH = 0.5,
   /* 지고 있는 무게를 몇으로 나눈 눈금인가. 잠정 */ STEP = 10,
   /* 때린 것의 세기로 얻은 빠르기가 이보다 느리면 문질림에 멎는다(m/s) */ NUDGE = 0.12,
-  /* 맞은 데가 눌리는 뻣뻣함(N/m). 휘는 뻣뻣함을 모르는 것도 이만큼은 물러난다. 잠정 */ FIRM = 2e5,
   /* 외워 두는 답의 수. 넘치면 모두 잊고 다시 센다 */ KEEP = 400,
   /* 밟은 무게를 따라 내려가는 가장 많은 수. 잠정 */ DEEP = 12,
   /* 이만큼 단단히 감긴 끈은 미끄러지지 않고 끊어진다. 잠정 */ TIGHT = 0.8;
@@ -148,7 +146,7 @@ export const make = (read, submit, truth, known) => {
       g = longOf(things.form(k).parts[0]),
       ops = from.cut(k, 0, Math.max(-0.85 * g.l, Math.min(0.85 * g.l, s)), { snapped: 1 });
     if (!ops) return;
-    submit(ops, k);
+    submit([...ops, ['blows.spend', k]], k);
     submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, how: 'snap' }, loud: Math.min(1, 0.2 + 0.02 * things.kg(k)) }]], k);
   };
   // 이음이 풀린다. 감았던 끈은 거기서 떨어지고 감긴 자국이 남는다
@@ -189,12 +187,11 @@ export const make = (read, submit, truth, known) => {
     const P = [];
     for (const b of blows.all()) {
       const o = things.of(b.on);
-      /* 떨어지다 부딪힌 것이 얼마나 튀었는지는 떨어짐의 계산에 벌써 들어 있다 */ if (!o || b.fell || !(b.P > 0 || b.J > 0) || bodies.of(b.on) || !solidly(b.on)) continue;
+      /* 떨어지다 부딪힌 것이 얼마나 튀었는지는 떨어짐의 계산에 벌써 들어 있다 */ if (!o || b.fell || b.back || !(b.P > 0 || b.J > 0) || bodies.of(b.on) || !solidly(b.on)) continue;
       const f = things.form(b.on),
         L = from.touches(b.on),
-        held = joins.of(b.on).length || L.some((x) => !x.k && x.d > 0.08),
-        firm = held ? 0 : from.braced(b.on, b.p, b.dir, L);
-      if (!held && !firm) {
+        k = from.flex(b.on, b.p, b.dir, L);
+      if (!k) {
         const w = things.at(b.on, time.now()),
           g = from.inner(b.on),
           me = solid({ boxes: f.boxes.map((x, i) => ({ ...x, c: [...x.c], m: g.ms[i] })), kg: from.mass(b.on), p: w.p, q: w.q }),
@@ -208,20 +205,12 @@ export const make = (read, submit, truth, known) => {
         if (v > NUDGE) launch(b.on, s);
         continue;
       }
-      const K = truth.kinds[o.kind] ?? {},
-        g = longOf(f.parts[0]),
-        m = matOf(b.on),
-        k = firm || (K.stiff ?? (f.parts[0].rod && m.stiff ? springOf({ stiff: m.stiff, r: f.parts[0].r, l: g.l, post: joins.of(b.on).length < 2 }) : FIRM));
       /* 때린 것보다 맞은 것이 무거우면 세기의 대부분은 때린 쪽이 도로 가져간다 */ const m0 = b.J > 0 ? (b.P * b.P) / (2 * b.J) : 0,
         E = b.J > 0 ? (b.J * m0) / (m0 + things.kg(b.on)) : 0,
         ties = joins.of(b.on),
         /* 감아 묶은 데는 버티다 못하면 미끄러지며 세기를 먹는다. 묶인 것의 굵기만큼 미끄러지면 벗겨진다. 잠정 */ slides = ties.length && ties.every((j) => j.by.k !== undefined) && !L.some((x) => !x.k && x.d > 0.08),
-        N = slides ? Math.min(peak(E, k), E / g.deep) : peak(E, k);
-      /* 엮은 벽과 얇은 판은 맞은 데가 뚫린다 */ if (!firm && K.tear && N > K.tear) {
-        const w = things.at(b.on, time.now()),
-          p = spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], b.p.map((v, i) => v - w.p[i]));
-        snap(b.on, (p[0] - g.c[0]) * g.x[0] + (p[1] - g.c[1]) * g.x[1] + (p[2] - g.c[2]) * g.x[2]);
-      } else P.push([b.on, b.p, b.dir.map((v) => v * N)]);
+        N = slides ? Math.min(from.jolt(E, k), E / longOf(f.parts[0]).deep) : from.jolt(E, k);
+      /* 맞은 데가 뚫리는 것은 깨짐의 법칙(harm)이 본다 */ P.push([b.on, b.p, b.dir.map((v) => v * N)]);
     }
     return P;
   };

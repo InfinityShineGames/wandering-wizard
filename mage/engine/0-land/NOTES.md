@@ -37,6 +37,8 @@
 - **끼운 이어짐 `fit`** 은 옛 받침과, 3cm 넘게 겹친 데 모두다. 가장 깊은 데는 서까래와 벽 위의 9.3cm이고, 기둥과 흙벽은 8cm다. 단단함은 옛 `ties`를 75로 나눴다(도리와 마룻대 1, 서까래 0.6, 짚 0.27, 벽 0.8)
 - **먹을 것의 양** 빵 0.34kg이 850kcal라는 데에 맞춰 옛 허기 1점을 25kcal로, 하루 물 3L에 맞춰 옛 목마름 34점을 1L로 옮겼다. 옛 사람은 하루에 허기 88점(2,200kcal), 목마름 101점(3L)이 쌓인다
 - **흐르는 것은 kg** 가루 14되는 8.4kg, 재 둘은 0.6kg이다. 만드는 법의 양도 같다
+- **재질의 `stiff`(Pa, 휘거나 눌릴 때의 뻣뻣함)와 `hold`(당겨져 끊기는 세기)**. 돌 5.2e10은 화강암, 쇠 2e11은 연철(engineeringtoolbox.com/young-modulus-d_417.html). 질그릇 8e9는 낮게 구운 찰흙(PMC7663826, 800도까지의 값), 그 `hold` 4e6은 낮게 구운 질그릇의 휨 세기 2.6~4.1MPa(Tite 등 2001, Archaeometry)와 맞는다. 흙 2e8은 흙벽을 흔들어 잰 1.0e8~3.2e8의 가운데(ria.ua.pt/bitstream/10773/9475)
+- **껍데기 `truth.kinds[].rind`** `{ mat, th }`. 달걀 0.36mm, `stiff` 3e10(arXiv 2211.00190), `hold` 9.4e7은 겉에서 눌러 깨는 힘 49N(같은 글)에서 거꾸로 셈. 조개 2.4mm, `hold` 2.5e7은 한 점을 눌러 깨는 힘 580N(ICES J Mar Sci 68:32)에서 거꾸로 셈(재질의 휨 세기 31MPa와 가깝다), `stiff` 4e10은 11.8~77GPa의 사이라 잠정
 - **새 재질** 꼰풀(꼰 줄) · 생나무 · 생풀 · 질그릇 · 재 · 거름. 밀도 말고는 모두 잠정이다. 쌓은 돌벽의 찬 몫 0.9도 잠정이다
 - **가지에 달린 열매**는 잎 밑에 드리웠다. 과일나무와 열매나무는 높이 1.7m쯤이다(옛것은 1.15m에서 1.6m, 가지가 없던 허공이다)
 - **자갈밭과 흙비탈** 땅의 재질이다. 처음부터 집을 수 있는 돌은 자갈밭마다 열둘이다
@@ -133,7 +135,7 @@
 ### `BODY`의 칸
 
 - `size` `form` → 조각. `per` → `per`, `nest` → `nest`, `pour` → `flows`
-- `mu` → `rub`, `bounce`, `roll`, `crush` → `cracks`, `air` → 같은 뜻의 칸(`truth.kinds`)
+- `mu` → `rub`, `bounce`, `roll`, `crush` 버림(깨지는지는 재질의 `hold` `stiff`와 두께에서 센다), `air` → 같은 뜻의 칸(`truth.kinds`)
 - 조각의 `w` → 찬 몫
 
 ### `TURNS`의 칸
@@ -167,7 +169,7 @@
 
 ### 재질 (`lands/made_of.js`)
 
-- `MADE` → `truth.mats`. `soft` `grass` `heat` `last` `crit` `sip` `dry` `dens` `hard` `limp` `gritty` `takes` `ring` `melt` `mash` `earth` 모두 같은 이름이다. `HOLD` → `hold`, `WALL`의 `tear` `stiff` → `truth.kinds`
+- `MADE` → `truth.mats`. `soft` `grass` `heat` `last` `crit` `sip` `dry` `dens` `hard` `limp` `gritty` `takes` `ring` `melt` `mash` `earth` 모두 같은 이름이다. `HOLD` → `hold`, `WALL`의 `tear` `stiff` 버림(재질과 두께에서 센다)
 - `EDGE` → `kinds`의 `edge`(`th` `wd` `pan` `tip`). `BARE` → `truth.bare`. `DIG` → `truth.ground.digs`. `HOLDS` → `holds`. `SOGGY` → `looks`의 젖음. `madeOf` → `mat`
 - `fixedOf`의 무게 · 높이 · 깊이 → 모양. `ring` → `rings`, `run` → `mill`, `sail` → `sail`, `alive` → `alive`. `flat` `air` 버림: 모양에서 나온다. `널돌`과 `삽`의 날은 네 땅 어디에도 없는 물건이라 버렸다
 - `basin.js`의 `RIM` `WALL` `DEEP` `FULL` → 저수조의 모양과 `holds`

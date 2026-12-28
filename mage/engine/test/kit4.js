@@ -1,5 +1,5 @@
 // 물과 불의 시험이 함께 쓰는 작은 세계: 타는 것과 젖는 것의 수치, 화덕과 솥, 비 오는 하늘
-import { world, man, inner } from './kit.js';
+import { world, man, tub, inner } from './kit.js';
 import { load } from '../0-land/load.js';
 const { truth: B, known: K } = load('brook');
 export const N = 32,
@@ -22,7 +22,7 @@ const kinds = {
   옷: K.kinds.옷,
   지붕: { mat: '마른풀', parts: [{ block: [0, 0.05, 0], h: [1.5, 0.05, 1.5] }] },
   판: { mat: '나무', parts: [{ block: [0, 0.03, 0], h: [1.5, 0.03, 1.5] }] },
-  바구니: { mat: '마른풀', holds: 20, opens: 1, parts: [{ block: [0, 0.12, 0], h: [0.15, 0.12, 0.15], fill: 0.2 }] },
+  바구니: { mat: '마른풀', holds: 20, opens: 1, parts: tub([0.15, 0.12, 0.15], 0.01) },
   통나무: { mat: '굵은나무', parts: [{ rod: [[0, 0.12, -1.5], [0, 0.12, 1.5]], r: 0.12 }] },
   돌: { mat: '돌', parts: [{ block: [0, 0.1, 0], h: [0.12, 0.1, 0.12] }] },
   국: { mat: '날것', flows: 1 },

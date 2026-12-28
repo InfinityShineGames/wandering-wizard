@@ -16,7 +16,7 @@ export const make = (read, submit) => {
   const speed = (who, pace) => {
     const b = bodies.of(who),
       /* 쉰부터 해마다 1%씩 느려진다. 잠정 */ legs = Math.min(1, b.tall / 1.6) * Math.max(0.6, 1 - 0.01 * Math.max(0, b.age - 50)),
-      hurt = 1 - Math.min(0.7, (b.wounds.leg ?? 0) / 100) - Math.min(0.4, b.sick / 200),
+      /* 배긴 몸은 뻣뻣하다. 잠정 */ hurt = 1 - Math.min(0.7, (b.wounds.leg ?? 0) / 100) - Math.min(0.4, b.sick / 200) - (b.g.sore ?? 0) / 500,
       load = things.load(who) - things.kg(who);
     /* 물에 잠긴 만큼 다리가 더디다 */ const p = things.at(who, time.now()).p,
       wade = 1 - 0.6 * Math.min(1, Math.max(0, (ground.level(p[0], p[2]) ?? p[1]) - p[1]) / 0.9);

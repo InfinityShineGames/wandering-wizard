@@ -4,7 +4,7 @@ import { spin, moved as lay } from '../0-kernel/shape.js';
 import { flow, placeOf } from '../0-kernel/tumble.js';
 import { plunge, share } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'ground.y', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.hard', 'from.driven', 'from.float', 'from.braced', 'from.touches', 'from.named'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'ground.y', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.hard', 'from.round', 'from.driven', 'from.float', 'from.flex', 'from.touches', 'from.named'],
   submit: ['things.move', 'things.lose', 'news.put', 'blows.put'],
   on: ['things.place', 'joins', 'ground'],
 };
@@ -19,7 +19,8 @@ export const make = (read, submit, truth, known) => {
   const drop = (o, t) => {
     const w = things.at(o.k, t),
       p = w.p,
-      /* 모양의 어디든 먼저 닿는 데까지 */ h = from.gap(o.k, things.boxes(o.k, t)),
+      /* 흐르는 것은 밑에 있는 몸에 먼저 닿는다 */ flesh = flows(o.k) ? things.near(p, 0.05, t).filter((b) => bodies.of(b.k) && things.still(b.k)).flatMap((b) => things.boxes(b.k, t)) : [],
+      /* 모양의 어디든 먼저 닿는 데까지 */ h = from.gap(o.k, things.boxes(o.k, t), undefined, flesh),
       /* 물에 뜨는 것은 물낯까지만 내려간다 */ y = from.float.at(o.k, p),
       far = Math.min(h ?? GONE, y === null ? Infinity : p[1] - y);
     if (far < 0.03) return null;
@@ -45,7 +46,7 @@ export const make = (read, submit, truth, known) => {
       kin = N.B.map((b) => b.m);
       r = flow({ ...N, sec: 1 });
       const S = new Set();
-      for (const h of r.hits) if (h.s !== undefined && loose(N.S[h.s].k) && !from.braced(N.S[h.s].k, h.p, h.n.map((v) => -v))) S.add(N.S[h.s].k);
+      for (const h of r.hits) if (h.s !== undefined && loose(N.S[h.s].k) && !from.flex(N.S[h.s].k, h.p, h.n.map((v) => -v))) S.add(N.S[h.s].k);
       /* 위에 얹힌 것도 함께 */ for (const k of S) for (const c of things.on(k)) if (loose(c.k)) S.add(c.k);
       const more = [...S].filter((k) => !had.has(k)).map((k) => [from.named(k, t), k]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
       if (!more.length) break;
@@ -62,7 +63,7 @@ export const make = (read, submit, truth, known) => {
         P = (2 * h.J) / Math.max(0.3, h.v),
         like = (k) => (k ? things.of(k).kind : undefined);
       hit[h.i] += h.J;
-      submit([['blows.put', { on: me, p: h.p, dir: h.n, J: h.J, P, hard: from.hard(to), with: like(to), fell: 1 }], ...(to ? [['blows.put', { on: to, p: h.p, dir: h.n.map((v) => -v), J: h.J, P, hard: from.hard(me), with: like(me), ...(h.b !== undefined ? { fell: 1 } : {}) }]] : [])], me);
+      submit([['blows.put', { on: me, p: h.p, dir: h.n, J: h.J, P, E: h.J / h.many, round: from.round(to), hard: from.hard(to), with: like(to), fell: 1 }], ...(to ? [['blows.put', { on: to, p: h.p, dir: h.n.map((v) => -v), J: h.J, P, E: h.J / h.many, round: from.round(me), hard: from.hard(me), with: like(me), ...(h.b !== undefined ? { fell: 1 } : {}) }]] : [])], me);
     }
     N.B.forEach((b, i) => {
       const k = ks[i],

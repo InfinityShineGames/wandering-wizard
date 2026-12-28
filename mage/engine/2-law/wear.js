@@ -34,7 +34,7 @@ export const make = (read, submit, truth, known) => {
         }
         if (t % 3600 === 0 && !b.asleep)
           for (const o of things.worn(b.k)) {
-            if (o.marks?.soil || !known.kinds[o.kind].use?.includes(known.uses.wear)) continue;
+            if (o.marks?.soil) continue;
             const g = (o.s.grime ?? 0) + 60 / SOIL;
             submit(g < 1 ? [['things.turn', o.k, { grime: 60 / SOIL }]] : [['things.turn', o.k, { grime: -(o.s.grime ?? 0) }], ['things.shape', o.k, null, { soil: 1 }]], b.k);
           }

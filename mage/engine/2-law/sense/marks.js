@@ -8,7 +8,7 @@ export const r2 = (v) => Math.round(v * 100) / 100,
 // 얼굴을 알아보는 거리(m, 한낮). 잠정
 const FACE = 12,
   /* 갓 구운 것의 냄새가 닿는 데(m). 잠정 */ SMELL = 5;
-export const needs = { read: ['things.form', 'things.in', 'fire.of', 'from.rain', 'from.burn', 'from.built'] };
+export const needs = { read: ['things.form', 'things.in', 'things.open', 'fire.of', 'from.rain', 'from.burn', 'from.built'] };
 export const make = ({ things, fire, from }, truth, known) => {
   // 본디의 빛깔과 달라졌으면 지금의 빛깔 [빨강, 초록, 파랑]. 눈이 가르는 만큼(0.1)으로. 무엇이 어디까지 되었는지는 모른다
   const hue = (o) => {
@@ -41,7 +41,7 @@ export const make = ({ things, fire, from }, truth, known) => {
     if (b && from.burn.shows(o.k)) l.lit = b.ember ? 1 : b.W < 12000 ? 2 : b.W < 200000 ? 3 : 4;
     else if (o.s.heat > 45) l.steam = 1;
     if (from.rain.drips(o.k)) l.drips = 1;
-    if (f.holds && known.kinds[o.kind].opens) {
+    if (things.open(o.k)) {
       const L = things.in(o.k).map((i) => ({ like: i.kind, n: r2(i.n), ...(i.marks ? { marks: i.marks } : {}), ...worn(i, d) }));
       /* 속의 차례는 보이는 모습의 차례다. 번호가 새지 않게 */ if (L.length) l.in = L.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
     }

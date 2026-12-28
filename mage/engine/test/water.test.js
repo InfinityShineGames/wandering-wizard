@@ -57,10 +57,13 @@ test('13-4 물 담긴 양동이를 집다 그만두어도, 물 뜨다 그만두�
     const w = run(s, [grip([-1, 0, 0], '양동이'), rest(1), drop(0), rest(50)]);
     ok.ok(Math.abs(w.T.all().filter((o) => o.kind === '물').reduce((n, o) => n + o.n, 0) - 8) < 1e-9);
   }
-  /* 물가에서 2초 뜨다 그만둔다 */ const cup = [{ kind: '양동이', at: { p: [-0.9, 0, 0] } }],
-    w = scene(cup, { people: [man(1, [-0.5, 0, 0.2], { dir: [1, 0] })], plans: { 1: [[grip([-0.9, 0, 0], '양동이'), { act: { do: 'join', how: 'lay', what: { p: [0.25, -0.2, 0.25], like: '물' }, to: { in: { hand: 0 } } }, for: 2 }, rest(50)]] }, ground: LAKE });
+  /* 물가에서 뜨다 그만둔다. 뜬 만큼은 그릇에 있고, 두 배 오래 뜨면 두 배다 */ const cup = [{ kind: '양동이', at: { p: [-0.9, 0, 0] } }],
+    dip = (sec) => scene(cup, { people: [man(1, [-0.5, 0, 0.2], { dir: [1, 0] })], plans: { 1: [[grip([-0.9, 0, 0], '양동이'), { act: { do: 'join', how: 'lay', what: { p: [0.25, -0.2, 0.25], like: '물' }, to: { in: { hand: 0 } } }, for: sec }, rest(50)]] }, ground: LAKE }),
+    w = dip(2),
+    half = dip(1);
   w.run(6);
-  ok.ok(Math.abs(w.find('물').n - 6) < 0.01, String(w.find('물')?.n));
+  half.run(6);
+  ok.ok(Math.abs(w.find('물').n - 2 * half.find('물').n) < 0.01 && w.T.room(w.find('양동이').k) > 1, String([w.find('물')?.n, half.find('물')?.n]));
   ok.deepEqual(w.show('물')[0][1], { in: '양동이' });
   ok.ok(w.even() < 1e-6);
 });

@@ -39,11 +39,17 @@ const spun = (o, q, sec) => {
 // 상자의 귀가 둥근 만큼(m). 막대와 납작한 것은 그 반 두께이고, 덩이는 조금만 둥글다
 const skin = (b) => {
   const [x, , z] = [...b.h].sort((p, q) => p - q);
-  return b.round ? b.h[0] : x > 0.45 * z ? x * 0.3 : x;
+  return b.round ? Math.min(b.h[0], b.h[1]) : x > 0.45 * z ? x * 0.3 : x;
 };
-// 상자 하나를 채우는 공들 [x, y, z, 반지름]. 둥근 막대는 줄지어, 납작한 것은 아홉, 덩이는 여덟 귀와 가운데
+// 상자 하나를 채우는 공들 [x, y, z, 반지름]. 둥근 막대는 줄지어, 납작한 원판은 가운데와 둘레에, 납작한 것은 아홉, 덩이는 여덟 귀와 가운데
 const balls = (b) => {
   const at = (i, j, k, r) => [0, 1, 2].map((n) => b.c[n] + b.u[n] * i + b.v[n] * j + b.w[n] * k).concat(r);
+  if (b.round && b.h[1] < b.h[0]) {
+    const r = b.h[1],
+      R = b.h[0] - r,
+      D = R * 0.70711;
+    return [[0, 0], [R, 0], [D, D], [0, R], [-D, D], [-R, 0], [-D, -D], [0, -R], [D, -D]].map(([i, k]) => at(i, 0, k, r));
+  }
   if (b.round) {
     const r = b.h[0],
       l = Math.max(0, b.h[1] - r),
@@ -116,7 +122,7 @@ export const placeOf = (b) => {
 // B 움직이는 굳은 몸들(solid), S 멈춰 있는 것 [{ boxes 세계의 상자, rub, go [x, y, z] m/s(걷는 몸) }], y 땅의 높이, mud 땅의 문질림
 // sea(x, z) 물낯의 높이나 null, run(x, z) 물이 흐르는 빠르기. 몸의 hull 은 물을 밀어내는 덩이들 [제 자리에서 잰 상자, m3 다 잠기면 밀어내는 물]
 // T 이은 데 [{ a 몇째, b 몇째나 -1, pa 가운데에서 잰 점, pb 가운데에서 잰 점이나 세계의 점, to 멈춰 있는 것의 번호, turn 이만큼(N·m)까지는 비틀어도 안 돈다 }], sec 초
-// 돌려주는 것 { quiet 모두 멎었나, sec 흐른 초, hits [{ i 몇째, s 멈춰 있는 것의 몇째 | b 몸의 몇째 | g 땅, p, n, J, v }] }
+// 돌려주는 것 { quiet 모두 멎었나, sec 흐른 초, hits [{ i 몇째, s 멈춰 있는 것의 몇째 | b 몸의 몇째 | g 땅, p, n, J, v, many 나눠 닿은 데의 수(굳은 것은 셋이면 선다) }] }
 export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least = 0.2 }) => {
   const hits = new Map(),
     top = B.map((b) => 0.5 * b.m * dot(b.v, b.v) + b.m * G * b.p[1]) /* 지닌 힘보다 세게 때릴 수는 없다 */,
@@ -139,12 +145,12 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
     const o = rot(b.oq, back(b.q, r));
     return [b.p[0] + r[0] - b.o[0] - o[0], b.p[1] + r[1] - b.o[1] - o[1], b.p[2] + r[2] - b.o[2] - o[2]];
   };
-  const note = (key, i, what, b, r, n, vn, w) => {
+  const note = (key, i, what, b, r, n, vn, w, many = 1) => {
     if (vn > -0.25) return;
     const J = Math.min((0.5 * vn * vn) / w, Math.max(0, top[i] - b.m * G * b.p[1])),
       h = hits.get(key);
     if (h && J <= h.J) return;
-    hits.set(key, { i, ...what, p: [b.p[0] + r[0], b.p[1] + r[1], b.p[2] + r[2]], n: [...n], J, v: -vn });
+    hits.set(key, { i, ...what, p: [b.p[0] + r[0], b.p[1] + r[1], b.p[2] + r[2]], n: [...n], J, v: -vn, many });
   };
   // 멈춰 있는 것에 닿았다. go 그것이 가는 빠르기
   const fixed = (b, r, n, d, mu, go, ground) => {
@@ -304,11 +310,16 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
       for (let n = 0; n < 5; n++) {
         const d = [p[0] - B.c[0], p[1] - B.c[1], p[2] - B.c[2]],
           q = [...B.c];
-        for (let i = 0; i < 3; i++) {
-          const h = Math.max(0, B.h[i] - r),
-            v = cl(dot(d, X[i]), -h, h);
-          for (let j = 0; j < 3; j++) q[j] += X[i][j] * v;
+        const V = X.map((x, i) => {
+          const h = Math.max(0, B.h[i] - r);
+          return cl(dot(d, x), -h, h);
+        });
+        /* 원판의 둘레는 둥글다 */ if (B.round && B.h[1] < B.h[0]) {
+          const s = sqrt(V[0] * V[0] + V[2] * V[2]),
+            h = B.h[0] - r;
+          if (s > h) for (const i of [0, 2]) V[i] *= h / s;
         }
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) q[j] += X[i][j] * V[i];
         p = q;
         if (n === 4) break;
         const e = [q[0] - c[0], q[1] - c[1], q[2] - c[2]],
@@ -340,7 +351,7 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
       seen.add(key);
       const P = L.filter((x) => x[4] === key && dot(x[1], N) > 0.9),
         r = [0, 1, 2].map((j) => P.reduce((s, x) => s + x[0][j], 0) / P.length);
-      note(key, i, what, b, r, N, dot(b.v, N) + dot(cross(b.w, r), N) - (go ? dot(go, N) : 0), gain(b, r, N));
+      note(key, i, what, b, r, N, dot(b.v, N) + dot(cross(b.w, r), N) - (go ? dot(go, N) : 0), gain(b, r, N), Math.min(3, P.length));
     }
   };
   const floor = (b, i) => {
