@@ -21,6 +21,14 @@ export const tipOf = (edge, { lo, hi }, kg, hard) => {
     wd = z[1] * 0.6;
   return { w: kg, th, wd, pan: th * wd, tip: 0, hard };
 };
+// 살이 눌려 감싸는 깊이(m). 잠정
+export const GIVE = 0.02;
+// 살에 닿는 넓이(m²). 날은 제 두께만큼 가르고, 무딘 것은 살이 둘레까지 감싸고, 뾰족한 몫(tip)은 끝으로 닿는다. 긴 날도 몸의 너비(15cm)만큼만 닿는다
+export const press = (c) => {
+  const w = c.th + WEDGE,
+    wide = Math.min(0.15, c.wd);
+  return (1 - c.tip) * (c.th < BLADE ? wide * w : (c.th + 2 * GIVE) * (wide + 2 * GIVE)) + c.tip * 0.012 * w;
+};
 // 어떤 갈래의 일인가. 날은 결을 따르면 쪼개고(split) 가로지르면 가른다(cut). 날이 아니면 아래로 실린 것은 누르고 치는 것(press), 옆으로 간 것은 비비고 미는 것(rub)이다. grain 힘의 쪽이 결과 나란한 만큼 0 ~ 1
 export const wayOf = (c, [x, y, z], grain = 0) => (c.th < BLADE ? (grain > GRAIN ? 'split' : 'cut') : y * y > 0.5 * (x * x + y * y + z * z) ? 'press' : 'rub');
 // 이 재질이 지금 얼마나 단단한가(Pa). 젖으면 무르고, 달구면 무르다

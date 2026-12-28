@@ -1,6 +1,6 @@
 // 다침과 부서짐. 방금 부딪힌 것마다 받은 세기가 몸에는 상처로, 그릇과 돌에는 금으로 남는다. 떨어진 것도 던진 것도 휘두른 것도 넘어진 몸도 같은 식이다. 누가 왜 그랬는지는 모른다
 // 셋보다 많은 함수를 제출하는 까닭: 한 번 맞은 것이 상처 · 앓음 · 쓰러짐 · 손에 든 것 놓침으로 한꺼번에 나타난다
-import { FATAL, DOWN, dent, pile, vital, illOf, share, partAt, cracks, dents, shards, bears } from '../0-kernel/harm.js';
+import { FATAL, DOWN, dent, pile, vital, illOf, soaks, keen, partAt, cracks, dents, shards, bears } from '../0-kernel/harm.js';
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin, volumeOf } from '../0-kernel/shape.js';
 export const needs = {
@@ -35,7 +35,7 @@ export const make = (read, submit, truth, known) => {
       hit = null;
     for (const o of L) {
       const part = o.part ?? where(k, o.p),
-        E = o.J * (o.hard === Infinity ? 1 : share(skin, o.hard)) * (o.edge ?? 1);
+        /* 눌리는 압력과 닿은 넓이가 정한다. 누가 움직였는지, 떨어졌는지 휘둘렀는지는 묻지 않는다 */ E = o.J * (o.hard === Infinity ? 1 : soaks(skin, o.hard)) * (o.foot ? keen(o.foot) : 1);
       S[part] = pile(S[part], dent(part, E));
       if (E > top) {
         top = E;
