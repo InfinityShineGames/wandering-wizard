@@ -27,7 +27,23 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
     return M;
   };
   // 이 칸의 밝기를 눈이 느끼는 만큼 0 ~ 1. 둘러본 사람에게 보내는 밝기와 물건이 보이는지를 가르는 밝기가 같은 값이어야, 마음이 「보였어야 하는데 없다」를 틀리지 않는다
+  let B = new Map() /* 칸 → 밝기. 빛의 판이 바뀌면 버린다 */,
+    mark = -1,
+    mist = 0;
+  // 무엇을 묻든 먼저 부른다: 그 물음 하나를 답하는 동안 빛과 안개는 그대로다
+  const fresh = () => {
+    mist = fog();
+    const s = light.stamp() + ' ' + between.turns();
+    if (s === mark) return;
+    mark = s;
+    B = new Map();
+  };
   const cell = (c) => {
+    let b = B.get(c);
+    if (b === undefined) B.set(c, (b = glow(c)));
+    return b;
+  };
+  const glow = (c) => {
     const [x, z] = mid(c),
       s = Math.floor(c / NN),
       g = ground.y(x, z) ?? 0;
@@ -41,8 +57,9 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
   // 눈에서 d 떨어진 p 의 이만한 것(m)이 보이나. s 사이의 것을 지나고 남는 몫, shine 그것이 스스로 내는 빛
   // 여린 것은 넓어야 보인다(리코): 가리거나 흐려서 준 만큼 작은 것과 같고, 둘레보다 밝은 만큼 큰 것과 같다
   const ok = (p, d, size, s, shine = 0) => {
+    if (!(s > 0)) return false;
     const b = dim(p);
-    return s > 0 && catches(d, size * Math.sqrt(s * hazy(fog(), d) * (shine ? 1 + shine / Math.max(1e-6, luxOf(b)) : 1)), b);
+    return catches(d, size * Math.sqrt(s * hazy(mist, d) * (shine ? 1 + shine / Math.max(1e-6, luxOf(b)) : 1)), b);
   };
   // 이 상자들에서 눈이 가는 점들 [{ p, d 거리, sky 그것이 눈에 차지하는 넓이, till 그것의 겉 }]. 환해도 못 볼 만큼 먼 점은 뺀다
   const spots = (eye, L, wide) => {
@@ -124,6 +141,7 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
   };
   // 그것 하나가 이 눈에 보이나. 스스로 빛나는 것은 둘레보다 밝은 만큼 멀리서도 보인다
   const sees = (eye, k, t, who) => {
+    fresh();
     const wide = things.form(k).wide,
       z = light.shine(k),
       v = seen(eye, things.boxes(k, t), z ? wide * Math.sqrt(1 + z / Math.max(1e-6, light.lux(eye))) : wide, [k, ...own(who), ...root(things.of(k).at.twig !== undefined)]);
@@ -135,11 +153,13 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
     lit: (p, t, who) => eyes(light.here(p, own(who))),
     // 거기 있는 이만한 것(m)이나 거기서 난 이만한 일이 보이나. 물건으로 적히지 않은 것(난 일, 포기)도 물건과 같은 셈이다
     at: (eye, p, size, t, who) => {
+      fresh();
       const d = Math.max(0.2, gap(p, eye));
       return size > 0 && d * NEED < size && ok(p, d, size, between.passes(eye, p, { sky: (size * size) / (d * d), but: own(who), inside: 1 }));
     },
     // 이 눈에서 지금 보이는 바닥 칸과 밝기 [칸, 밝기]. 바닥은 안 보여도 바로 곁이 보이는 칸은 얼마나 어두운 데인지는 안다 [칸, 밝기, 0]
     floor: (eye, t, who) => {
+      fresh();
       /* 한 사람의 여러 감각이 한 초에 거듭 묻는다 */ const key = who + ' ' + eye.join() + ' ' + t + ' ' + between.turns() + ' ' + fog(),
         fire = light.lamps();
       if (last && last[0] === key && last[1] === fire) return last[2];
@@ -148,7 +168,7 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
         L = [],
         but = own(who);
       for (const o of f.cells) {
-        if ((fog() > 0 || between.stirs()) && CELL * Math.sqrt(o.s * hazy(fog(), o.d) * between.passes(eye, o.p, { ...o, but, only: 'stir' })) <= NEED * o.d) continue;
+        if ((mist > 0 || between.stirs()) && CELL * Math.sqrt(o.s * hazy(mist, o.d) * between.passes(eye, o.p, { ...o, but, only: 'stir' })) <= NEED * o.d) continue;
         S.add(o.c);
         L.push([o.c, cell(o.c)]);
       }
@@ -158,6 +178,7 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
     },
     // 처음 그대로인 것 가운데 보이는 것 [번호, 처음 표의 몇째]
     still: (eye, t, who) => {
+      fresh();
       const N = first.now(),
         L = [],
         but = own(who),
@@ -187,6 +208,7 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
     // 그릇 속이 보이나. 속의 것은 바닥부터 차오르고, 그 낯의 가운데와 눈에서 먼 쪽과 옆이 입을 지나 보여야 한다. 안 보이면 null, 보이면 { d 낯까지, size 낯의 너비, b 밝기 }
     // bow 허리를 굽히면 눈이 [앞으로, 아래로] 가는 만큼(m). 손이 허리를 굽혀 닿듯이 눈도 굽혀 들여다본다
     into: (at, k, t, bow, who) => {
+      fresh();
       const c = things.cave(k);
       if (!c?.at) return null;
       const w = things.at(k, t),
@@ -206,7 +228,7 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
             d = gap(p, eye);
           if (walled(L, eye, q)) continue;
           const s = between.passes(eye, q, { sky: (4 * r * r * Math.abs(eye[1] - p[1])) / Math.max(0.008, d * d * d), but: [k, ...things.in(k).map((o) => o.k), ...own(who)], till: upto(L, eye, q) });
-          if (s) return { d, size: 2 * r * Math.sqrt(s * hazy(fog(), d)), b: eyes(light.here(p, [k, ...own(who)])) };
+          if (s) return { d, size: 2 * r * Math.sqrt(s * hazy(mist, d)), b: eyes(light.here(p, [k, ...own(who)])) };
         }
       return null;
     },
