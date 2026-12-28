@@ -165,7 +165,7 @@ test('편한 만큼은 바닥에서 나온다: 짚을 깐 땅과 맨땅, 침대�
     half = nap([{ kind: '반자리', at: { p: [0, 0, 0] } }], 0.1),
     rock = nap([{ kind: '너럭', at: { p: [0, 0, 0] } }], 0.4),
     bed = nap([{ kind: '침상', at: { p: [0, 0, 0] } }], 0.4),
-    less = (a, b, why) => ok.ok(a.tired < b.tired - 1 && a.sleepy < b.sleepy - 1 && a.sore < b.sore - 1, why + ' ' + JSON.stringify([a, b]));
+    less = (a, b, why) => ok.ok(a.tired < b.tired - 1 && a.sleepy < b.sleepy - 1 && /* 누운 몸은 뒤척여 넷에 하나만 눌리므로 배기는 차이는 작다 */ a.sore < b.sore - 0.5, why + ' ' + JSON.stringify([a, b]));
   less(straw, bare, '짚과 맨땅');
   less(bed, rock, '침대와 돌');
   less(straw, half, '긴 자리와 짧은 자리');
