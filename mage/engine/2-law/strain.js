@@ -5,13 +5,15 @@ import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
 // 이보다 약한 바람은 서 있는 것을 흔들지 못한다(m/s) · 바람의 세기를 재는 눈금(m/s). 잠정
 const BREEZE = 4,
   NOTCH = 0.5,
+  /* 먼저 견주어 보는 바람(m/s). 답을 바꾸지 않고 다시 세는 수만 준다 */ PROBE = 10,
+  /* 바람의 쪽을 재는 눈금: 1을 이만큼으로 나눈다(4면 열네 도쯤) */ WAYS = 4,
   /* 지고 있는 무게를 몇으로 나눈 눈금인가. 잠정 */ STEP = 10,
   /* 때린 것의 세기로 얻은 빠르기가 이보다 느리면 문질림에 멎는다(m/s) */ NUDGE = 0.12,
   /* 외워 두는 답의 수. 넘치면 모두 잊고 다시 센다 */ KEEP = 400,
@@ -21,7 +23,7 @@ export const make = (read, submit, truth, known) => {
   const { things, bodies, time, joins, ground, sky, from, blows } = read;
   const solidly = (k) => {
     const o = things.of(k);
-    return !!o && things.still(k) && (!known.kinds[o.kind].flows || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
+    return !!o && things.still(k) && (!things.form(k).flows || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
   };
   const matOf = (k, i = 0) => truth.mats[things.form(k).parts[i]?.mat ?? known.kinds[things.of(k).kind].mat];
   // 같은 놓임에는 같은 답이다. 무리의 자리 · 쪽 · 무게 · 닿은 데 · 걸린 힘 · 타고 젖고 파인 만큼이 끝자리까지 같으면 앞의 답을 쓰고, 하나라도 다르면 다시 센다. 저장하지 않는다
@@ -99,7 +101,7 @@ export const make = (read, submit, truth, known) => {
       o = things.of(k);
     if (!o || o.at.way || o.at.hand) return;
     const w = things.at(k, t),
-      /* 위에 얹혀 있던 것도 저마다 움직인다 */ top = things.on(k).filter((c) => c.at.hung === undefined && !bodies.of(c.k) && !known.kinds[c.kind].flows).map((c) => c.k);
+      /* 위에 얹혀 있던 것도 저마다 움직인다 */ top = things.on(k).filter((c) => c.at.hung === undefined && !bodies.of(c.k) && !things.form(c.k).flows).map((c) => c.k);
     submit([['things.move', k, o.n, o.at, { way: [w.p], from: t, v: 0, end: t + 1, q: w.q, falls: 1, go: { v: go.v ?? [0, 0, 0], w: go.w ?? [0, 0, 0], ...(go.wind ? { wind: 1 } : {}), ...(go.root ? { root: go.root, sunk: 1 } : {}) } }]], k);
     for (const c of top) launch(c);
     /* 그 위에 있던 몸은 제 무게로 따로 떨어진다. 무엇이 저를 받치는지는 떨어짐의 법칙이 본다 */ for (const c of things.on(k)) {
@@ -114,16 +116,16 @@ export const make = (read, submit, truth, known) => {
       submit([['things.move', c.k, c.n, c.at, { hung: k, on: k, p: spin(u, d.p.map((v, i) => v - w.p[i])), q: mul(u, d.q) }]], k);
     }
   };
-  // 정말 움직이나: 가만히 있을 수 없다고 나온 것들을 함께 조금 흘려 본다. 받침의 계산은 문질림으로 아슬아슬하게 버티는 것을 움직인다고 할 수 있다. push 걸린 힘 [[번호, 점, 힘], …], dry 물이 없다면
-  const moves = (ks, wind, push = [], dry) => {
+  // 정말 움직이나: 가만히 있을 수 없다고 나온 것들을 함께 조금 흘려 본다. 받침의 계산은 문질림으로 아슬아슬하게 버티는 것을 움직인다고 할 수 있다. push 걸린 힘 [[번호, 점, 힘], …]
+  const moves = (ks, wind, push = []) => {
     /* 함께 흘려 보아 움직인 것만 움직이면, 가만히 있던 것이 막아 결국 제자리일 수 있다. 움직인 것끼리만 다시 흘려 보아 달라지지 않을 때까지 추린다 */ let L = ks;
     for (;;) {
-      const M = drift(L, wind, push, dry);
+      const M = drift(L, wind, push);
       if (M.length === L.length || !M.length) return M;
       L = M;
     }
   };
-  const drift = (ks, wind, push, dry) => {
+  const drift = (ks, wind, push) => {
     if (!ks.length) return [];
     const N = from.scene(ks, time.now()),
       was = N.B.map((b) => {
@@ -131,7 +133,7 @@ export const make = (read, submit, truth, known) => {
         for (const [k, p, F] of push) if (k === b.k) (b.push ??= []).push({ r: spin([-b.q[0], -b.q[1], -b.q[2], b.q[3]], p.map((v, i) => v - b.p[i])), F, v: 5 });
         return [...b.p, ...b.q];
       });
-    /* 떨어짐의 법칙이 보는 만큼과 같은 1초. 다르면 하나는 멎었다 하고 하나는 아니라 하여 끝없이 되풀이한다 */ const r = flow({ ...N, ...(dry ? { sea: null } : {}), sec: 1 });
+    /* 떨어짐의 법칙이 보는 만큼과 같은 1초. 다르면 하나는 멎었다 하고 하나는 아니라 하여 끝없이 되풀이한다 */ const r = flow({ ...N, sec: 1 });
     return N.B.filter((b, i) => {
       const w = was[i],
         far = Math.abs(b.p[0] - w[0]) + Math.abs(b.p[1] - w[1]) + Math.abs(b.p[2] - w[2]),
@@ -172,13 +174,11 @@ export const make = (read, submit, truth, known) => {
       tell(k, things.at(k, time.now()).p, { how: 'up' }, 0.3);
       launch(k, { w: [(0.15 * b.lean[0]) / n, 0, (0.15 * b.lean[2]) / n], root: b.root, wind });
     }
-    const L = moves(
+    const go = moves(
         /* 뜬 것은 물의 법칙이 데려간다. 매인 채 뜬 것은 끈을 물고 도는 것이라 여기서 센다 */ R.loose.filter((k) => things.of(k) && things.still(k) && (joins.of(k).length || !afloat(k))),
         wind,
         push,
-      ),
-      /* 바람도 물도 없이 움직이는 것은 그 탓이 아니다: 처음부터 겹쳐 놓인 솥과 화로를 바람이 들어 올리지 않는다 */ calm = wind && L.length ? moves(L, 0, [], 1) : [],
-      go = L.filter((k) => !calm.includes(k));
+      );
     for (const k of go) if (things.of(k) && things.still(k)) launch(k, { wind });
     return go;
   };
@@ -255,11 +255,11 @@ export const make = (read, submit, truth, known) => {
       if (!b) continue;
       const p = a.on === undefined ? a.p : spin(b.q, a.p).map((v, i) => v + b.p[i]);
       /* 아주 없어진 것은 모양을 모르므로 둘레를 다 본다 */ if (!o) {
-        if (!known.kinds[m.like]?.flows) around(p, 0.7);
+        if (!m.flows) around(p, 0.7);
         if (a.on !== undefined) stir(a.on, -kg);
         continue;
       }
-      if (known.kinds[o.kind].flows) {
+      if (things.form(o.k).flows) {
         if (a.on !== undefined) stir(a.on, -kg);
         continue;
       }
@@ -331,6 +331,14 @@ export const make = (read, submit, truth, known) => {
       v = ground.run(p[0], p[2]);
     return v[0] * v[0] + v[1] * v[1] > 0.0004;
   };
+  // 잠긴 깊이와 물의 빠르기의 눈금. 물이 불면 다시 센다
+  const wades = (k) => {
+    const p = things.at(k, time.now()).p,
+      h = ground.water(p[0], p[2]);
+    if (!(h > 0)) return [];
+    const [x, z] = ground.run(p[0], p[2]);
+    return [Math.round(h * 20), Math.round(x * 10), Math.round(z * 10)];
+  };
   // 젖어 무거워진 만큼과 타서 여려진 만큼. 조각마다 열에 하나씩의 눈금으로 세어 더한다. 무리째로 견주면 무거운 돌 옆의 젖은 짚이 묻힌다
   const worn = (g) => {
     let wet = 0,
@@ -344,9 +352,9 @@ export const make = (read, submit, truth, known) => {
     return [wet, lost];
   };
   const slow = () => {
-    const v = Math.ceil(sky.wind() / NOTCH) * NOTCH;
-    const calm = v < BREEZE;
-    const d = sky.blows();
+    const v = Math.ceil(sky.wind() / NOTCH) * NOTCH,
+      calm = v < BREEZE,
+      /* 바람의 쪽도 눈금으로 읽는다. 힘이 눈에 띄게 달라질 때만 다시 센다 */ d = sky.blows().map((x) => Math.round(x * WAYS) / WAYS);
     for (const g of flocks()) {
       const W = worn(g),
         aged = W[0] > 0 || W[1] > 0;
@@ -358,15 +366,20 @@ export const make = (read, submit, truth, known) => {
           continue;
         }
       }
-      const sig = [v, d[0], d[1], ...W].join();
-      if (g.was === sig) continue;
+      const sig = [...W, ...g.ks.flatMap(wades)].join(),
+        to = d.join();
+      if (g.was !== sig) Object.assign(g, { was: sig, stood: new Map() });
+      /* 그쪽에서 불던 이만한 바람을 벌써 버텼으면 그보다 여린 바람은 다시 세지 않는다 */ if (v <= (g.stood.get(to) ?? -1)) continue;
       /* 바람이 없으면 흐르는 물에 잠긴 것만 본다. 매이지도 박히지도 않은 것은 물에 떠내려간다: 그것은 물의 법칙이 한다 */ const free = g.ks.length === 1 && !joins.of(g.ks[0]).length && !from.touches(g.ks[0]).some((x) => !x.k && x.d > 0.08);
       if (calm && (free || !g.ks.some(streams))) continue;
-      const push = g.ks.flatMap((k) => from.currents(k, v).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]])));
-      g.was = sig;
-      if (!push.length && !g.ks.some(streams)) continue;
-      const R = weigh(g.ks, push);
-      if (R.untie.length || R.up.size || R.snap.size || R.loose.length) act(R, 1);
+      /* 넉넉히 센 바람부터 견주어 본다. 그것을 버티면 거기까지는 더 셀 것이 없다 */ for (const w of [Math.max(PROBE, 1.5 * v), v]) {
+        const push = g.ks.flatMap((k) => from.currents(k, w, { d }).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]])));
+        g.stood.set(to, w);
+        if (!push.length && !g.ks.some(streams)) break;
+        const R = weigh(g.ks, push);
+        if (!(R.untie.length || R.up.size || R.snap.size || R.loose.length)) break;
+        if (w === v) act(R, 1);
+      }
     }
   };
   // 걷는 몸이 그 위를 지난다. 밟고 지나는 점 p 에 몸무게를 실어, 그것이 휘어 부러지거나 떨어지는지 본다. 돌려주는 것: 디딘 것이 무너졌나

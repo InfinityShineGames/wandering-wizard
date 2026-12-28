@@ -82,7 +82,7 @@ test('솥의 물은 끓고 졸아든다. 불이 없으면 그대로다', () => {
   /* 다섯 되 남짓이 한 시간 남짓에 끓는다: 불의 열 가운데 1할 반쯤이 물에 든다. 돌 셋을 괸 불의 잰 값도 그쯤이다 */ ok.ok(at >= 1 && at <= 6, JSON.stringify(hot));
   ok.ok(hot.every(([h]) => h <= 100));
   ok.ok(hot.at(-1)[1] < 4.8 && hot.at(-1)[1] > 0.5);
-  ok.deepEqual(cold.at(-1), [0, 5]);
+  /* 식은 물도 솥의 입으로 조금은 마른다 */ ok.ok(cold.at(-1)[0] === 0 && cold.at(-1)[1] > 4.97, String(cold.at(-1)));
 });
 test('비가 오면 한데의 불은 꺼지고 지붕 밑의 불은 산다', () => {
   const run = (sky, roof) => {
@@ -141,8 +141,8 @@ const sealed = (r, open) => {
   return n;
 };
 test('꽉 막힌 데의 불꽃은 그 안의 공기를 다 쓰면 죽는다. 넓을수록 오래 가고, 한쪽이 트이면 안 죽는다', () => {
-  const [a, b, c, open] = [sealed(0.45), sealed(0.9), sealed(1.8), sealed(0.45, 1)];
-  ok.ok(a < b && b < c && c < 60 && open === 60, [a, b, c, open].join());
+  const [a, b, c, d, open] = [sealed(0.45), sealed(0.9), sealed(1.8), sealed(2.4), sealed(0.45, 1)];
+  ok.ok(a < b && b < c && c < d && d < 60 && open === 60, [a, b, c, d, open].join());
 });
 test('비를 많이 맞을수록, 불은 꺼지기 앞에도 그만큼 여리다', () => {
   const L = [0, 3, 6, 9].map((mm) => {
@@ -159,4 +159,18 @@ test('드러난 숯은 바람이 셀수록 세게 탄다', () => {
     return w.fires()[0]?.W ?? 0;
   });
   ok.ok(L[0] <= L[1] && L[1] < L[2] && L[2] < L[3], L.join());
+});
+test('솥의 물이 다 말라 없어져도 세계는 이어진다. 저절로 섞이는 물은 겉과 속이 함께 뜨겁다', () => {
+  for (const kg of [0.1, 0.5]) {
+    const w = scene([HOME, { kind: '솥', at: { p: [-0.065, 0.619, 0] } }, { kind: '물', n: kg, at: { in: 1 } }, { ...FUEL, n: 2 }], { light: [['가지', 0]] });
+    let far = 0;
+    for (let i = 0; i < 90 && w.find('물'); i++) {
+      const { heat, core } = w.find('물').s;
+      if (i > 5 && core !== undefined) far = Math.max(far, heat - core);
+      w.run(60);
+    }
+    ok.equal(w.find('물'), undefined);
+    ok.ok(far < 12, String(far));
+    ok.ok(w.even() < 1e-6);
+  }
 });

@@ -1,10 +1,10 @@
 // 제 몸이 느끼는 것
 import { r2, r3 } from './marks.js';
-import { bellyOf, MOUTH, DEAD } from '../../0-kernel/body.js';
+import { bellyOf, breath } from '../../0-kernel/body.js';
 import { feeding, hungry, size, thirsty } from '../../0-kernel/gut.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
-export const needs = { read: ['things.pose', 'things.gut', 'things.meal', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of', 'ground.level'] };
-export const make = ({ things, bodies, ground }, truth, known, X) => ({
+export const needs = { read: ['things.pose', 'things.gut', 'things.meal', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
+export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, t, w, b, e, bow, sl }) => {
     const me = { e, t, bow };
     /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
@@ -14,9 +14,8 @@ export const make = ({ things, bodies, ground }, truth, known, X) => ({
       In = things.gut(k).filter((o) => !(o.s.spent >= 1)).map((o) => ((e) => ({ L: e.L * o.n, water: Math.min(1, e.L / e.kg), kcal: e.kcal * o.n }))(things.meal(o)));
     g.hunger = hungry(g.hunger, belly, feeding(In, size(kg)));
     g.thirst = thirsty(g.thirst, In.map((x) => x.L).sort((a, b) => a - b).reduce((s, v) => s + v, 0) / room);
-    /* 숨: 입이 물에 잠겨 있는 동안 막힌 만큼. 나오면 그때 트인다 */ const pose = things.pose(k),
-      under = !things.of(k).at.hand && things.of(k).at.back === undefined && (ground.level(w.p[0], w.p[2]) ?? -1e9) - w.p[1] > (MOUTH[pose] ?? 0.9) * b.tall;
-    g.breath = under ? Math.min(100, (100 * (b.gasp + (t % 60) / 60)) / DEAD) : 0;
+    /* 숨이 모자란 만큼. 무엇이 막았는지는 느낌에 없다 */ const pose = things.pose(k);
+    g.breath = breath(b.gasp, t);
     for (const n in g) g[n] = Math.max(0, Math.round(g[n] * 10) / 10);
     return {
       self: {

@@ -22,7 +22,7 @@ export const make = () => {
         alive: 1,
         sick: 0,
         wounds: {},
-        gasp: 0,
+        /* 숨이 모자란 만큼(0-kernel/body 의 breath) */ gasp: { v: 0, t: 0, r: 0 },
         skill: {},
         hands: null,
         feet: null,
@@ -48,7 +48,7 @@ export const make = () => {
     ail: (k, d) => mend(k, { sick: cl(M.get(k).sick + d) }),
     /* 어떻게 상했든 상한 만큼 아프다. 숨진 몸은 느끼지 못한다 */ hurt: (k, where, d) =>
       mend(k, { wounds: { ...M.get(k).wounds, [where]: cl((M.get(k).wounds[where] ?? 0) + d) }, ...(M.get(k).alive && d > 0 ? { felt: [...M.get(k).felt.filter((o) => o.what !== 'pain'), { what: 'pain', where, n: Math.round(d * 10) / 10 }] } : {}) }),
-    gasp: (k, n) => mend(k, { gasp: n }),
+    gasp: (k, v, t, r) => mend(k, { gasp: { v, t, r } }),
     sleep: (k, t) => mend(k, { asleep: t }),
     wake: (k, t) => mend(k, { asleep: 0, wokeAt: t }),
     // 눈에 든 빛

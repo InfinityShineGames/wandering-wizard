@@ -12,6 +12,7 @@ import { chills as unit, kindles, level, meet, settle, STEAM, steams, sum } from
 const SAME = 2,
   COOL = 0.2,
   LEAST = 1e-3,
+  /* 둘레와 이만큼 안으로 다른 것에 닿은 것까지 따라가지는 않는다(도). 그 열은 둘레의 공기로 나간 것으로 친다. 잠정 */ MILD = 1,
   /* 겉과 속 사이로 번지는 가장 느린 물결: π²/4 */ WAVE = 2.47,
   SHEDS = 12,
   WET = 0.1,
@@ -106,7 +107,7 @@ export const make = (read, submit, truth, known) => {
     const warm = new Set(live.map((b) => b.k)),
       by = new Set();
     for (const k of [...S])
-      if (warm.has(k) || things.of(k).s.heat !== undefined || fire.of(k))
+      if (warm.has(k) || Math.abs((things.of(k).s.heat ?? air) + (things.of(k).s.spot ?? 0) - air) > MILD || fire.of(k))
         for (const x of from.bonds.of(k)) {
           add(things.of(x.k));
           if (warm.has(k) && !bodies.of(x.k)) by.add(x.k);
@@ -152,7 +153,7 @@ export const make = (read, submit, truth, known) => {
       for (const x of n.L) {
         const c = deep(x),
           m = from.cloak.of(x),
-          r = (T * WAVE * m.lead * sum(things.form(x.k).half.map((h) => 1 / (h * h)))) / (m.dens * m.c);
+          r = (T * WAVE * m.lead * sum(from.cloak.halves(x.k).map((h) => 1 / (h * h)))) / (m.dens * m.c);
         if (c < 1) {
           if (r < 10) C.push([x, i, r]);
           continue;
@@ -185,7 +186,9 @@ export const make = (read, submit, truth, known) => {
       after(O, n, r, T, t, air, beside[i].map((j) => N[j]).sort((a, b) => b.T - a.T || a.A - b.A));
     });
     /* 속은 겉이 적혀 있는 동안 적는다 */ const face = new Map(O.flatMap((q) => (q[0] === 'things.turn' && q[2].heat !== undefined ? [[q[1], q[2].heat]] : [])));
+    /* 다 말라 없어진 것에는 온도가 없다 */ const gone = new Set(O.flatMap((q) => (q[0] === 'things.lose' && q[2] >= things.of(q[1]).n - 1e-9 ? [q[1]] : [])));
     for (const [x, i, r] of C) {
+      if (gone.has(x.k)) continue;
       const was = x.s.core ?? 0,
         T = (x.s.heat ?? 0) + (face.get(x.k) ?? 0);
       let now = Math.abs(T) < 1e-9 ? 0 : r === undefined ? R[i].T : ((x.s.core ?? x.s.heat ?? air) + r * T) / (1 + r);

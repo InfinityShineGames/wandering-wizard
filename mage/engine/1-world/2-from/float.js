@@ -4,6 +4,7 @@ const AFLOAT = 0.4,
   SPENT = 98,
   /* 한번 가라앉은 몸이 다시 뜨려면 이만큼은 쉬어야 한다 */ AGAIN = 85,
   ILL = 66;
+import { MOUTH } from '../../0-kernel/body.js';
 // woven 물이 새어 드는 재질인가
 export const make = ({ things, bodies, ground, woven }) => {
   // 물이 못 드는 속의 부피(L)
@@ -35,6 +36,15 @@ export const make = ({ things, bodies, ground, woven }) => {
     draft,
     hull,
     hulls,
+    // 지금 이 몸의 입이 물에 잠겼나. 떠 있는 몸은 머리를 물 밖에 둔다. 남이 들거나 업은 몸은 그 높이에서 본다
+    under: (k, t) => {
+      const b = bodies.of(k),
+        p = things.at(k, t).p,
+        y = ground.level(p[0], p[2]),
+        pose = things.pose(k),
+        d = y === null ? 0 : y - p[1];
+      return d > (MOUTH[pose] ?? 0.9) * b.tall && !(pose === 'crawl' && d <= AFLOAT + 0.05 && draft(k) !== null);
+    },
     // 이 점에서 물이 k 를 띄우면 떠 있을 자리의 높이. 물이 얕아 바닥에 닿거나 못 뜨면 null
     at: (k, p) => {
       const y = ground.level(p[0], p[2]);

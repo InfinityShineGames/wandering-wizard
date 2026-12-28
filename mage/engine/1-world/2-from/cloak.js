@@ -1,7 +1,7 @@
 // 겉의 둘레를 무엇이 얼마나 감쌌나. 겉의 조각마다 곧게 나가 무엇에 얼마 만에 닿고 얼마나 두꺼운지를 본다
 // 불을 덮은 재도, 화덕의 돌벽도, 자는 사람 위의 천도, 곁에 누운 몸도 묻는 것은 틈과 두께와 재질뿐이다
 import { boxOf, heap, spanAt } from '../../0-kernel/shape.js';
-import { chord, depth } from '../../0-kernel/heat.js';
+import { chord, depth, stills } from '../../0-kernel/heat.js';
 const /* 물이 열을 나르는 빠르기(W/m·도, 공학 표) · 얹은 천이 늘어져 닿는 틈(m) */ WET = 0.6,
   HANG = 0.02,
   /* 입은 것 한 겹 밑에 갇힌 공기가 막는 만큼(㎡·도/W). 얇은 옷 한 겹이 0.2 ~ 0.25 clo 다 */ LAYER = 0.03;
@@ -10,14 +10,19 @@ export const FLESH = 0.11;
 export const make = ({ things, joins, bodies, known, truth }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat],
-    plain = (m) => ({ lead: m?.lead ?? 0.2, c: m?.c ?? 1000, dens: m?.dens ?? 1000 }),
+    plain = (m) => ({ lead: m?.lead ?? 0.2, c: m?.c ?? 1000, dens: m?.dens ?? 1000, visc: m?.visc }),
     EARTH = plain(truth.mats[truth.ground?.mat]);
   // 열에 대한 물성. 머금은 물의 부피만큼 열이 잘 지난다
   const of = (o) => {
     const m = mat(o),
       p = plain(m),
-      w = (o.s.wet ?? 0) * (m.sip ?? 0);
-    return w ? { ...p, lead: p.lead + (WET * w * p.dens) / 1000 } : p;
+      /* 섞여 들어간 물도 머금은 물과 같이 열을 나른다 */ w = (o.s.wet ?? 0) * (m.sip ?? 0) + (o.of ? Math.max(0, things.mix(o).sap - things.mix(o.kind).sap) : 0);
+    return w ? { ...p, lead: p.lead + (WET * w * p.dens) / 1000, ...(o.of ? { c: p.c + w * (4190 - p.c) } : {}) } : p;
+  };
+  // 열이 스며야 하는 세 쪽의 반 두께(m). 저절로 섞이는 것은 섞이지 않는 켜만큼만
+  const halves = (k) => {
+    const s = stills(of(things.of(k)));
+    return things.form(k).half.map((h) => Math.min(h, s));
   };
   // 두께 thick 를 공기가 지나는 길 [바로 지나는 몫, 번져 가는 길이]. 뻣뻣한 조각을 쌓은 것(장작단, 돌담)은 틈이 넓어 바람이 지나고, 가루와 부드러운 올은 틈이 잘아 번지기만 한다. 젖은 구멍은 막혔다
   const airs = (o, fill, thick) => {
@@ -131,7 +136,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
     }
     return { L: F, near, ks: new Set(near.map((x) => x.k).concat(over.map((x) => x.k))), mid, R };
   };
-  // 입은 것들. 살에 가까운 것부터: 얇은 것 위에 두꺼운 것을 겹쳐 입는다
-  const layers = (k) => things.worn(k).sort((a, b) => things.dry(a.k) - things.dry(b.k) || (a.s.wet ?? 0) - (b.s.wet ?? 0) || (a.s.heat ?? 0) - (b.s.heat ?? 0));
-  return { of, airs, around, layers, LAYER, earth: EARTH, /* 땅에 닿은 데의 두께 ÷ 빠르기(㎡·도/W) */ soil: depth(EARTH.lead, EARTH.dens, EARTH.c) / EARTH.lead };
+  // 입은 것들. 살에 가까운 것부터: 입은 차례대로 겹친다
+  const layers = (k) => things.worn(k).sort((a, b) => (a.at.i ?? 0) - (b.at.i ?? 0) || things.dry(a.k) - things.dry(b.k) || (a.s.wet ?? 0) - (b.s.wet ?? 0));
+  return { of, halves, airs, around, layers, LAYER, earth: EARTH, /* 땅에 닿은 데의 두께 ÷ 빠르기(㎡·도/W) */ soil: depth(EARTH.lead, EARTH.dens, EARTH.c) / EARTH.lead };
 };

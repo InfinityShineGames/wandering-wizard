@@ -26,6 +26,8 @@ export const mists = (e, T, ta, ea, size) => {
   return 0.3 * 7.4 * most * size;
 };
 /* 바탕과 이만큼 달라야 눈에 띈다: 맨눈의 대비 역치 5%(기상 가시거리의 정의) */ export const HAZE = 0.05;
+// 썩히는 것이 먹은 것 가운데 부식으로 남는 몫. 나머지는 숨이 되어 나간다. 잠정
+const HUMUS = 0.3;
 // 몫을 한 번 더해 둔다. of { 성분: 몫 }, stuff { 성분: 수의 줄 }. 속이 안 적힌 것(돌, 쇠)은 익지도 썩지도 않는다
 // { sap 품은 물의 몫, sets [[온도, 드는 물, 몫]], bind 붙든 물, food 마른 속(재로 남을 것은 빼고)에서 썩히는 것이 먹을 만큼, browns, rich 질소(썩어야 나온다), ripe 질소(벌써 나와 있다), old 벌써 삭은 몫, harm, ash 마른 속에서 재로 남는 몫, heat 마른 속 1kg의 열, rows }
 export const mix = (of, stuff) => {
@@ -41,6 +43,7 @@ export const mix = (of, stuff) => {
     sets: R.filter(([, r]) => r.sets !== undefined).map(([x, r]) => [r.sets, r.needs ?? 0, x]),
     bind: sum((r) => r.binds),
     /* 돌 같은 껍질은 빼고 센다 */ food: sum((r) => r.feeds) / Math.max(1e-9, dry - sum((r) => r.ash)),
+    /* 다 썩으면 없어지는 몫 */ wanes: sum((r) => Math.min(1, r.feeds ?? 0)) * (1 - HUMUS),
     browns: sum((r) => r.browns) / dry,
     /* 썩힐 것이 없는데 질소가 있으면 벌써 다 삭은 것이다 */ rich: sum((r) => (r.feeds ? r.nitrogen : 0)),
     ripe: sum((r) => (r.feeds ? 0 : r.nitrogen)),
@@ -48,6 +51,8 @@ export const mix = (of, stuff) => {
     harm: sum((r) => r.harms),
     ash: sum((r) => r.ash) / dry,
     heat: sum((r) => r.heat) / dry,
+    /* 젖으면 붙는 만큼, 다 불리는 데 드는 물(kg). 마른 것 1kg에서 */ glue: sum((r) => r.glue) / dry,
+    drinks: sum((r) => r.drinks) / dry,
     rows: R,
   };
 };

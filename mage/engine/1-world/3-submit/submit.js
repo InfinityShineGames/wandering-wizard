@@ -7,7 +7,8 @@ import { holderOf } from '../1-own/things.js';
 // 같은 것에 걸린 양은 더해서 묻는다. [번호가 몇째 인자인가, 양이 몇째 인자인가]
 const SUM = { 'things.move': [0, 1], 'things.lose': [0, 1], 'ground.pour': [0, 1] },
   /* 한 제출에 한 번만 */ ONCE = new Set(['joins.untie', 'things.shape']);
-export const make = (own, { strict = true } = {}) => {
+// air 마른 물이 나간 까닭의 이름
+export const make = (own, { strict = true, air } = {}) => {
   const T = own.time.read,
     seen = new Map(),
     /* 무게가 있는 소유자는 모두 total 을 내놓는다 */ weigh = () => Object.values(own).reduce((s, o) => s + (o.read?.total?.() ?? 0), 0);
@@ -72,7 +73,7 @@ export const make = (own, { strict = true } = {}) => {
         s = SUM[f],
         b = s ? a.map((v, i) => (i === s[1] ? sums.get(id(f, a)) : v)) : a;
       if (!own[m]?.do[g]) throw new Error('없는 함수 ' + f);
-      if (a[0]?.of !== undefined || refs(a[0])) continue;
+      if (typeof a[0]?.of === 'number' || refs(a[0])) continue;
       if (ask && !ask(...b)) return refuse(f, a);
       /* 이어진 채로 없어질 수 없다. 같은 제출에서 먼저 푼다 */ if (f === 'things.lose' && a[1] >= own.things.read.of(a[0]).n - 1e-9 && own.joins.read.of(a[0]).some((j) => !once.has('joins.untie' + j.i))) return refuse(f, a);
     }
@@ -83,10 +84,11 @@ export const make = (own, { strict = true } = {}) => {
     const count = (how, d) => {
       outside += d;
       if (how) out[how] = (out[how] ?? 0) + d;
+      /* 마른 물은 하늘이 받는다 */ if (how && how === air) own.sky?.do.rise(-d);
     };
     ops.forEach(([f, ...a], i) => {
       const [m, g] = split(f);
-      if (a[0]?.of !== undefined) a[0] = made[a[0].of];
+      if (typeof a[0]?.of === 'number') a[0] = made[a[0].of];
       /* 이어짐은 양쪽과 끈이 모두 앞줄의 것일 수 있다 */ if (refs(a[0])) a[0] = { ...a[0], a: real(a[0].a, made), b: real(a[0].b, made), by: { ...a[0].by, ...(a[0].by.k !== undefined ? { k: real(a[0].by.k, made) } : {}) } };
       if (f === 'things.move') {
         if (a[3].gut !== undefined && a[1] >= R.of(a[0]).n - 1e-9) shed(a[0]);
@@ -106,9 +108,10 @@ export const make = (own, { strict = true } = {}) => {
         if (n >= R.of(k).n - 1e-9) shed(k, 1);
         const b = strict ? R.total() : 0,
           kg = (R.kg(k) / R.of(k).n) * Math.min(n, R.of(k).n),
-          like = R.of(k).kind;
+          like = R.of(k).kind,
+          flows = R.form(k).flows;
         own.things.do.lose(k, n);
-        /* 없어진 것이 무엇이었는지는 받치던 것이 알아야 한다 */ MOVES.push({ k, from: a[2], like, kg });
+        /* 없어진 것이 무엇이었는지는 받치던 것이 알아야 한다 */ MOVES.push({ k, from: a[2], like, flows, kg });
         if (strict && Math.abs(R.total() - b + kg) > 1e-6) throw new Error(`${kg}kg을 없앴는데 ${R.total() - b}kg이 달라졌다`);
         if (how) count(how, -kg);
       } else if (own[m].fresh?.includes(g)) {
@@ -217,7 +220,7 @@ export const make = (own, { strict = true } = {}) => {
   };
   const isHand = ([f]) => f === 'things.grip' || f === 'things.let';
   // 낸 때의 세계에서 될 일인가. 모으는 동안에도 법칙의 잘못은 바로 드러나게 한다
-  const fine = (ops) => ops.every(([f, ...a]) => a[0]?.of !== undefined || refs(a[0]) || (([m, g]) => !own[m]?.can[g] || own[m].can[g](...a))(split(f)));
+  const fine = (ops) => ops.every(([f, ...a]) => typeof a[0]?.of === 'number' || refs(a[0]) || (([m, g]) => !own[m]?.can[g] || own[m].can[g](...a))(split(f)));
   const submit = (ops, by = 0, why) => {
     const h = ops.filter(isHand),
       o = ops.filter((x) => !isHand(x));

@@ -1,7 +1,7 @@
 // 눈. 둘레의 바닥과 물건과 사람. 크기와 밝기와 막힌 것이 무엇이 보이는지를 정한다
 import { soon } from '../../0-kernel/meet.js';
 import { spin } from '../../0-kernel/shape.js';
-import { girth, MOUTH, FLAIL } from '../../0-kernel/body.js';
+import { girth, FLAIL } from '../../0-kernel/body.js';
 import { catches, hides } from '../../0-kernel/sight.js';
 import { r2, r3, pt, dist } from './marks.js';
 // 이보다 멀면 움직임을 눈여겨보지 않는다(m) · 몇 초 앞까지 내다보나. 잠정
@@ -15,16 +15,16 @@ const ahead = (q) => {
   const v = spin(q, [0, 0, 1]);
   return [v[0], v[2]];
 };
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.held', 'things.worn', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first', 'from.find', 'from.mark', 'from.above', 'ground.level', 'ground.y'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.held', 'things.worn', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first', 'from.find', 'from.mark', 'from.above', 'from.float', 'ground.level', 'ground.y'] };
 export const make = ({ things, bodies, ground, from }, truth, known, X) => {
   const { see, first } = from;
   // 물에 든 모습: 바닥에서 떠 있나, 입까지 잠겼나. 버티기 힘들면 허우적거린다
-  const inWater = (q, p) => {
+  const inWater = (q, p, t) => {
     const y = ground.level(p[0], p[2]),
       pose = things.pose(q.k);
     if (y === null || y <= p[1]) return {};
     if (pose === 'crawl' && p[1] > ground.y(p[0], p[2]) + 0.3) return { swims: 1, ...(q.g.tired > FLAIL ? { flails: 1 } : {}) };
-    return y - p[1] > (MOUTH[pose] ?? 0.9) * q.tall ? { sunk: 1 } : {};
+    return from.float.under(q.k, t) ? { sunk: 1 } : {};
   };
   const body = (e, q, t) => {
     const w = things.at(q.k, t),
@@ -89,7 +89,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
             /* 아이인지 어른인지는 키로 안다 */ tall: Math.round(q.tall * 10) / 10,
             ...(q.hands ? { act: q.hands.act.do } : {}),
             /* 손에 든 것을 나에게 내밀고 있다 */ ...(offers(q, k) ? { gives: 1 } : {}),
-            ...inWater(q, v.w.p),
+            ...inWater(q, v.w.p, t),
             ...(q.asleep && fine ? { shut: 1 } : {}),
             /* 백에 하나도 안 되는 상처는 겉에 안 보인다. 잠정 */ ...(fine && Object.values(q.wounds).some((v) => v > 1) ? { hurt: 1 } : {}),
             ...(q.g.hunger > 80 && fine ? { thin: 1 } : {}),

@@ -17,7 +17,7 @@ test('썩기: 더우면 빨리 썩고 얼면 거의 안 썩는다', () => {
   const [ice, mild, hot] = [-15, 20, 35].map((t) => rot(t));
   ok.ok(hot > mild * 1.5 && ice < mild * 0.3, `얼음 ${ice} 보통 ${mild} 더위 ${hot}`);
 });
-yet('썩기: 물에 잠긴 것은 마른 데 둔 것과 다르게 썩는다', () => {
+test('썩기: 물에 잠긴 것은 마른 데 둔 것과 다르게 썩는다', () => {
   const dry = rot(20),
     sunk = rot(20, { water: [[1.25, 1.25, 30]] });
   ok.ok(Math.abs(sunk - dry) > dry * 0.2, `마른 데 ${dry} 물속 ${sunk}`);
