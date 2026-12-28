@@ -91,7 +91,7 @@ export const all = () => {
   const P = json(new URL('run/pulse.json', HOME), null),
     dir = path.dirname(C.reviews),
     /* 도는 검토의 글만. 쓰는 중일 수 있으니 반 분 묵은 것부터 */ on = (P?.reviews ?? []).filter((r) => !r.back && !r.told).map((r) => r.n);
-  for (const d of maybe(() => fs.readdirSync(dir), []).filter((x) => x.startsWith(path.basename(C.reviews)))) {
+  for (const d of maybe(() => fs.readdirSync(dir), []).filter((x) => new RegExp(`^${path.basename(C.reviews)}\\d+$`).test(x))) {
     const at = path.join(dir, d, 'mage/docs/rounds');
     for (const f of maybe(() => fs.readdirSync(at), [])) {
       const t = on.includes(parseInt(f, 10)) ? fs.statSync(path.join(at, f)).mtimeMs : 0;
