@@ -1,0 +1,13 @@
+import { go, sum } from './s.js';
+const t0 = Date.now();
+const show = (n, o) => { try { console.log(n, '::', sum(go(o)), ((Date.now() - t0) / 1000).toFixed(1)); } catch (e) { console.log(n, 'ERR', e.stack.split('\n').slice(0, 3).join(' ')); } };
+for (const x of [-1, -4, -7]) show('거리 ' + (3 - x), { mate: { at: [x, 0, 0] } });
+for (const d of [60, 120, 150, 200, 300]) show('깊이 ' + d, { d });
+show('밤', { start: 3600 });
+show('등 돌림', { mate: { dir: [-1, 0] } });
+show('등 돌림 지친97 앞에 85부터', { tired: 80, sec: 700, hold: 500, mate: { dir: [-1, 0] } });
+show('낯선 인정.5', { v: { home: null, mate: undefined, from: '먼 데' }, mate: { mate: undefined, nature: { 인정: 0.5 } } });
+show('낯선 인정.9', { v: { home: null, mate: undefined, from: '먼 데' }, mate: { mate: undefined, nature: { 인정: 0.9 } } });
+show('아이 빠짐', { v: { age: 6, tall: 1.1, kg: 20, mate: undefined }, mate: { mate: undefined } });
+for (const T of [40, 60, 75, 85]) show('건질 이 지침 ' + T, { mate: { body: { tired: T } } });
+show('둘이 함께', { more: [{ home: 0, at: [-1.5, 0, 2], dir: [1, 0], nature: { 인정: 0.9 }, body: { hunger: 20, thirst: 20, tired: 10 } }] });
