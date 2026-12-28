@@ -82,7 +82,7 @@ export const make = (land, only) => {
   const wilds = (air, first, pool) => wild(null, { kinds: K.kinds, truth: B.kinds, ...(pool ? { ground: { soils: SOILS } } : {}), top: { first, start: air.t, turns: B.turns, why: { ...B.why }, ...(air.S ? { sky: B.sky } : {}) } });
   // 한 판. A 바탕(몸이면 { like: 'me', body, hurt }), B 곁(없으면 홀로) { like, n, s 속, fire 붙은 불 }. put 어떻게 놓나 { gap | over | under | hand 쥘 데 }
   // pool 고인 것 · deep 몸이 그만큼 들어가 있다 · air 그때의 하늘 { t, S, seed } · leave 이만큼 뒤에 떨어뜨린다
-  // 돌려주는 것: 바탕의 모습이 달라진 때 [[초, { 모습 }, { s 그때의 속, fire 그때의 불 }], …], 몸이면 느낌. sec 삼키는 데 든 초, no 하려던 몸짓이 안 됨, end 끝의 속, dim 어두워 안 보임
+  // 돌려주는 것: 바탕의 모습이 달라진 때 [[초, { 모습 }, { s 그때의 속, fire 그때의 불 }], …], 몸이면 느낌. sec 삼키는 데 든 초, away 곁의 것이 옮겨지기 앞까지의 초, no 하려던 몸짓이 안 됨, end 끝의 속, dim 어두워 안 보임
   const trial = ({ a, b, put = {}, pool, deep, air = STILL, sec = 2 * HOUR, leave, step = 60, fine, pose, does }) => {
     const F = [],
       S = [],
@@ -139,7 +139,12 @@ export const make = (land, only) => {
         /* 떨어뜨린다. 깔고 있던 것에서는 몸이 옮겨 앉는다 */ const o = on ? T.worn(w.k(1))[0] : T.of(put.under ? w.k(1) : I.at(-1));
         if (o) sub.submit([['things.move', o.k, o.n, o.at, put.under ? { p: [0, 0, 3], q: T.at(o.k, own.time.read.now()).q } : { p: [FAR, 0, 0], q: [0, 0, 0, 1] }]], 0);
       }
+      const p0 = put.gap && !(leave <= t) && T.at(I[0], own.time.read.now())?.p;
       w.run(d);
+      /* 곁에 두고 재는 동안 그것이 바람이나 물에 옮겨지면 거기까지만 그만큼 떨어져 있은 것이다 */ if (p0 && ((p) => p && Math.hypot(p[0] - p0[0], p[2] - p0[2]) > 0.1)(T.at(I[0], own.time.read.now())?.p)) {
+        out.away = t;
+        break;
+      }
       const u = me && w.did(1).find((d) => d.do === 'gulp');
       /* 못 삼켰으면 삼킨 것이 아니다 */ if (u && !u.no && u.n > 0) Object.assign(out, { sec: u.sec, n: Math.round(u.n * 100) / 100 });
       if (note()) break;
@@ -562,8 +567,9 @@ export const work = (Q, S, A, near) => {
           T = R.trial({ ...q, b, put });
         if (T.no) return { no: 1 };
         const alone = base(q),
+          /* 그만큼 떨어져 있은 동안 */ on = Math.min(from, T.away ?? from),
           G = R.trial({ ...q, b, put, sec: from + LONG, leave: from });
-        return { stay: from, l: R.tell(alone, T, from), turn: R.turn(alone, T, NIGHT, from), late: R.tell(alone, G, from + LONG, from), dead: T.at(-1)[1].dead, ...(pose === 'lie' ? nap(T) : {}) };
+        return { stay: from, l: R.tell(alone, T, on), turn: T.away > from || T.away === undefined ? R.turn(alone, T, T.away ?? NIGHT, from) : [], late: G.away === undefined ? R.tell(alone, G, from + LONG, from) : [], dead: T.at(-1)[1].dead, ...(pose === 'lie' ? nap(T) : {}) };
       });
     /* 몸에 닿은 채로도 있어 본다. 아무 일이 없어도 겪은 것이다. 입고 사는 것이면 입은 것과 맨몸도 견준다 */ stay({ gap: 0 }, 'sit', { gap: 0 }, HOUR);
     if (R.WEAR.some((q) => q.kind === b.like)) stay({ worn: 1 }, 'sit', { on: 1 }, HOUR);
