@@ -1,11 +1,9 @@
 // 맨손의 힘 겨루기. 힘의 법칙(force)이 함께 쥔 것일 때 이것을 부른다. 여럿이 함께 쥔 것을 저마다 당기면, 가장 센 손보다 여린 손들이 미끄러져 떨어진다. 당기지 않고 쥐고만 있는 손도 버틴다
-import { clasp, HOLD } from '../1-world/2-from/pushes.js';
+import { clasp, HOLD, MORE } from '../1-world/2-from/pushes.js';
 export const needs = { read: ['things.of', 'things.at', 'bodies.of', 'time.now', 'from.find'], submit: ['things.let', 'bodies.feel'] };
 // 잠들거나 숨진 몸의 손은 slack 이 먼저 풀어 여기 오지 않는다
-// 이만큼 더 세야 빼낸다 · 한 번 겨루는 초. 잠정
-// 옛 엔진(hands.fromHand4)은 안 놓는 사람에게서 뺏으려면 1.5배 세야 했다. 버티는 손 0.6에 이 1.1을 곱하면 온 힘으로 당길 때 0.66배, 마주 당기면 1.1배다
-const MORE = 1.1,
-  SEC = 2;
+// 한 번 겨루는 초. 잠정
+const SEC = 2;
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   // 이 손이 이것에 거는 힘(N)

@@ -12,6 +12,7 @@ import { chills as unit, kindles, level, meet, settle, STEAM, steams, sum } from
 const SAME = 2,
   COOL = 0.2,
   LEAST = 1e-3,
+  /* 둘레와 이만큼 안으로 다른 것에 닿은 것까지 따라가지는 않는다(도). 그 열은 둘레의 공기로 나간 것으로 친다. 잠정 */ MILD = 1,
   /* 겉과 속 사이로 번지는 가장 느린 물결: π²/4 */ WAVE = 2.47,
   SHEDS = 12,
   WET = 0.1,
@@ -106,7 +107,7 @@ export const make = (read, submit, truth, known) => {
     const warm = new Set(live.map((b) => b.k)),
       by = new Set();
     for (const k of [...S])
-      if (warm.has(k) || things.of(k).s.heat !== undefined || fire.of(k))
+      if (warm.has(k) || Math.abs((things.of(k).s.heat ?? air) + (things.of(k).s.spot ?? 0) - air) > MILD || fire.of(k))
         for (const x of from.bonds.of(k)) {
           add(things.of(x.k));
           if (warm.has(k) && !bodies.of(x.k)) by.add(x.k);
