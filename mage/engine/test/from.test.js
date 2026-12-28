@@ -1,3 +1,4 @@
+import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { make as things } from '../1-world/1-own/things.js';
