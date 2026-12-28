@@ -12,7 +12,7 @@ import { wild, ground } from '../engine/test/kit4.js';
 import { load } from '../engine/0-land/load.js';
 import { boxOf, bounds } from '../engine/0-kernel/shape.js';
 import { changed, likesOf, stamp } from '../engine/test/stamp.js';
-import { apart, many, NOTCH, rough, skiesOf } from '../engine/2-mind/lore.js';
+import { apart, many, NOTCH, rough, skiesOf, weigh } from '../engine/2-mind/lore.js';
 const HOUR = 3600,
   DAY = 24 * HOUR,
   NIGHT = 14 * HOUR,
@@ -31,8 +31,8 @@ const HOUR = 3600,
   /* 잠겨 보는 깊이(m). 두 배씩, 키를 넘을 때까지 */ DEPTHS = [0.1, 0.2, 0.4, 0.8, 1.6];
 /* 두 시간 내내 오간다 */ const WALK = Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } }));
 const r3 = (v) => Math.round(v * 1000) / 1000;
-// 몸이 느끼는 것 모두. 숨은 지금 분의 어디에서 잠겼는지로 갈리는 고장을 고치는 중이라 아직 안 적는다(2026-12-28)
-const feel = ({ self: { g: { breath, ...g }, ...self } }) => ((n) => ({ ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: Object.values(n.self.wounds).reduce((u, v) => u + v, 0) }))({ self: { g, ...self } });
+// 몸이 느끼는 것 모두.
+const feel = (n) => ({ ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: Object.values(n.self.wounds).reduce((u, v) => u + v, 0) });
 // 누우면 얼마 뒤에 잠들어 얼마나 자나 [초, 초]
 const nap = (T) => {
   const a = T.find(([, l]) => l.sleeps)?.[0],
@@ -107,6 +107,7 @@ export const make = (land, only) => {
       if (o.fire) own.fire.do.light({ ...o.fire, k: I[me && !i ? 0 : i], t: t0, from: 0 });
     });
     if (a.hurt) own.bodies.do.hurt(w.k(1), 'arm', a.hurt);
+    if (a.gasp) own.bodies.do.gasp(w.k(1), a.gasp, t0, 0);
     const out = [];
     let was = '';
     const note = () => {
@@ -252,26 +253,27 @@ export const make = (land, only) => {
   };
   return { K, B, IN, heavens, size, groups, trial, tell, turn, hand, soaks };
 };
-// 여러 날을 산 것을 겪은 하늘 몇으로 줄인다. 가장 다른 것끼리 골라 놓고 저마다 가까운 데에 모은다. { skies [{ sky, runs 몇 시간 }], hours 시각마다의 몫, body 맨몸의 줄, near 하늘마다 가장 그 하늘다운 때 }
+// 여러 날을 산 것을 겪은 하늘 몇으로 줄인다. 하늘의 칸마다의 무게는 그 칸이 다를 때 몸에 얼마나 다르더라에서 센다(weigh)
+// 가장 다른 것끼리 골라 놓고 저마다 가까운 데에 모은다. { skies [{ sky, runs 몇 시간 }], weigh, days 살아 본 날들의 시간마다 몇째 하늘, body 맨몸의 줄, near 하늘마다 가장 그 하늘다운 때 }
 const mean = (L) => Object.fromEntries([...new Set(L.flatMap(Object.keys))].map((n) => [n, r3(L.reduce((s, o) => s + (o[n] ?? 0), 0) / L.length)]));
+/* 살아 본 시간들 가운데 고르게 흩은 이만큼으로 무게를 센다 */ const heavy = (L) => ((step) => weigh(L.filter((_, i) => i % step === 0).map((o) => ({ x: o.sky, y: Object.fromEntries(o.l.flatMap((l, j) => Object.entries(l).filter(([g]) => g !== 'sleeps').map(([g, v]) => [POSES[j] + ' ' + g, v]))) }))))(Math.max(1, Math.floor(L.length / 120)));
 export const gather = (L, nights) => {
-  const { far } = skiesOf(L.map((o) => o.sky)),
+  const W = heavy(L),
+    { far } = skiesOf(L.map((o) => o.sky), W),
     all = mean(L.map((o) => o.sky)),
     C = [L.reduce((a, o) => (far(o.sky, all) < far(a.sky, all) ? o : a)).sky];
   while (C.length < FEW) {
-    const [d, sky] = L.map((o) => [Math.min(...C.map((c) => far(o.sky, c))), o.sky]).reduce((a, o) => (o[0] > a[0] + 1e-12 ? o : a));
-    if (!(d > 0.05)) break;
+    const [d, sky] = L.map((o) => [Math.min(...C.map((c) => far(o.sky, c))), o.sky]).reduce((a, o) => (o[0] > a[0] + 1e-9 ? o : a));
+    if (!(d > 2 * NOTCH)) break;
     C.push(sky);
   }
   const at = (sky, S) => S.map((c, i) => [far(sky, c), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][1],
     G = C.map((_, i) => L.filter((o) => at(o.sky, C) === i)),
     S = G.map((g) => mean(g.map((o) => o.sky))),
-    { share } = skiesOf(S),
-    hours = Array.from({ length: 24 }, (_, h) => {
-      const w = S.map(() => 0),
-        H = L.filter((o) => o.h === h);
-      for (const o of H) for (const [i, x] of share(o.sky)) w[i] += x / H.length;
-      return w.map((x, i) => [i, r3(x)]).filter(([, x]) => x > 0.01).sort((a, b) => b[1] - a[1]);
+    days = Object.values(Object.groupBy(L, (o) => o.seed)).map((D) => {
+      const out = Array.from({ length: Math.max(...D.map((o) => o.t / HOUR)) + 1 }, () => null);
+      for (const o of D) out[o.t / HOUR] = at(o.sky, S);
+      return out;
     }),
     body = S.flatMap((sky, i) =>
       POSES.map((pose, j) => {
@@ -280,12 +282,12 @@ export const gather = (L, nights) => {
         return { pose, sky: i, runs: G[i].length, l: Object.entries(mean(G[i].map((o) => o.l[j]))).filter(([, v]) => Math.abs(v) > 1e-9).map(([what, rate]) => ({ what, rate, for: HOUR })), ...(2 * Z.length > N.length ? { sleep: [0, 1].map((q) => Math.round(Z.reduce((s, o) => s + o.sleep[q], 0) / Z.length)) } : {}) };
       }),
     );
-  return { skies: S.map((sky, i) => ({ sky, runs: G[i].length })), hours, body, near: S.map((sky, i) => (({ t, S, seed }) => ({ t, S, seed }))(G[i].reduce((a, o) => (far(o.sky, sky) < far(a.sky, sky) ? o : a)))) };
+  return { skies: S.map((sky, i) => ({ sky, runs: G[i].length })), weigh: W, days, body, near: S.map((sky, i) => (({ t, S, seed }) => ({ t, S, seed }))(G[i].reduce((a, o) => (far(o.sky, sky) < far(a.sky, sky) ? o : a)))) };
 };
 // 겪을 때의 하늘을 고른다. 살아 본 시간들 가운데서 i 번째 판의 것. 밝은 때 · 밤이 드는 때 · 비 오는 때
 export const airs = (L) => {
   const all = mean(L.filter((o) => o.sky.light > 0.5 && !o.sky.rain).map((o) => o.sky)),
-    { far } = skiesOf(L.map((o) => o.sky)),
+    { far } = skiesOf(L.map((o) => o.sky), heavy(L)),
     day = L.filter((o) => o.sky.light > 0.5 && !o.sky.rain).sort((a, b) => far(a.sky, all) - far(b.sky, all) || a.t - b.t || a.seed - b.seed),
     night = L.filter((o, i) => o.sky.light < 0.1 && L[i - 2]?.sky.light >= 0.1 && L[i - 2].seed === o.seed),
     wet = L.filter((o) => o.sky.light > 0.5 && o.sky.rain).sort((a, b) => b.sky.rain - a.sky.rain || a.t - b.t || a.seed - b.seed),
@@ -547,8 +549,8 @@ export const work = (Q, S, A, near) => {
     }
     /* 아쉬운 데 없이 앓는 채로, 다친 채로 있으면 저절로 낫는 만큼. 하늘마다 자세마다 */ near.forEach((air, sky) => {
       for (const pose of POSES)
-        for (const [g, x] of [['sick', { body: { sick: 50 } }], ['hurt', { hurt: 50 }]])
-          out.push({ x: { heal: g, pose, sky }, l: R.tell(null, R.trial({ a: { like: 'me', ...x }, air: { ...air, seed: air.seed + n }, ...(pose === 'go' ? { does: WALK } : { pose }), sec: 2 * HOUR, step: 600 }), 2 * HOUR).filter((r) => r.what === g) });
+        /* 숨은 트이면 몇 초에 풀린다 */ for (const [g, x, sec, step] of [['sick', { body: { sick: 50 } }, 2 * HOUR, 600], ['hurt', { hurt: 50 }, 2 * HOUR, 600], ...(pose === 'go' ? [] : [['breath', { gasp: 50 }, 60, 5]])])
+          out.push({ x: { heal: g, pose, sky }, l: R.tell(null, R.trial({ a: { like: 'me', ...x }, air: { ...air, seed: air.seed + n }, ...(pose === 'go' ? { does: WALK } : { pose }), sec, step }), sec).filter((r) => r.what === g) });
     });
     /* 끝까지 간 느낌이 무엇을 하는지는 우연이 크다. 한 번에 여덟 판씩 */ for (const g in BODY)
       for (let k = 8 * n; k < 8 * n + 8; k++) {
@@ -645,7 +647,7 @@ const main = async ([land, how, ...rest]) => {
   const tie = (n) => {
     if (changed(law, stamp(land, only ?? likesOf({ law: { all: 1 } }, land))).length) throw new Error('겪는 동안 법칙이 바뀌었다. 다시 한다');
     const S = all(),
-      { skies, hours, body } = sky(),
+      { skies, weigh: ws, days, body } = sky(),
       P = (c) => S.flatMap((_, i) => got(`${c}${i}.0`)),
       look = work(R, S, airs(lives()), []).look,
       via = (i) => {
@@ -656,19 +658,31 @@ const main = async ([land, how, ...rest]) => {
       out = {
         /* via 서로 대어 본 것 가운데 가장 가까운 것 */ look: look.map((l, i) => ({ ...l, ...(S[i].pair ? {} : { via: via(i) }) })),
         skies,
-        hours,
+        days,
         things: [...P('a'), ...S.flatMap((q, i) => (q.pair ? G.flatMap((_, c) => past(`t${i}_${c}`, n).flatMap(met)) : []))],
         body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.l.length || r.late || r.turn || r.sleep),
         hands: P('p'),
         law: { ...(how === 'all' ? { all: 1 } : {}), things: law, body: law },
       };
+    /* 모습의 칸마다의 무게: 그 칸이 다를 때 삼키고 곁에 있고 대어 본 일이 얼마나 다르더라 */ out.weigh = {
+      look: weigh(look.map((l, i) => ({
+        x: rough(l),
+        g: l.g,
+        y: Object.fromEntries([
+          ...out.body.filter((r) => r.b === i && !r.no && r.deep === undefined).flatMap((r) => [...r.l, ...(r.late ?? []).map((x) => ({ ...x, what: 'late ' + x.what }))].map((x) => [`${r.do ?? r.gap ?? (r.under ? 'u' : 'o')} ${x.what}`, Math.max(-100, Math.min(100, total(x))) / 100])),
+          ...out.body.filter((r) => r.b === i && r.no).map((r) => [`${r.do ?? (r.under ? 'u' : 'o')} 안 됨`, 1]),
+          ...(S[i].pair ? out.things.filter((r) => r.b !== undefined && r.a === i && r.then).map((r) => [`${r.b} ${JSON.stringify(r.put)}`, 0.2]) : []),
+        ]),
+      }))),
+      sky: ws,
+    };
     fs.writeFileSync(F, JSON.stringify(out));
     const say = ['look', 'things', 'body', 'hands'].map((k) => {
       const A = new Set((now?.[k] ?? []).map((r) => JSON.stringify(r))),
         B = new Set(out[k].map((r) => JSON.stringify(r)));
       return `${k} ${B.size}줄(새것 ${[...B].filter((r) => !A.has(r)).length})`;
     });
-    console.log(`써 넣음: ${say.join(' · ')} · 겪은 하늘 ${skies.length}`);
+    console.log(`써 넣음: ${say.join(' · ')} · 겪은 하늘 ${skies.length} · 무게 ${JSON.stringify(out.weigh)}`);
   };
   const n = +(rest.find((x) => /^\d+$/.test(x)) ?? os.availableParallelism());
   for (const [k, st] of STAGE.entries()) {

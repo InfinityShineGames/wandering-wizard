@@ -43,7 +43,7 @@ test('지문은 달라진 것의 이름을 댄다: 법칙 파일, 재질, 겪어
 const FEELS = ((w) => (w.run(60), [...Object.keys(w.bench.sense.near(w.k(1)).self.g), 'sick']))(world([man(1, [0, 0, 0])], [], { 1: [[rest(3600)]] }, { ground: ground(), more: wild(null) })),
   /* 그 느낌이 이만큼 이쪽으로 움직인 줄 */ moved = (n, way) => LIVED.body.filter((r) => !r.no).flatMap((r) => [...r.l, ...(r.late ?? [])]).filter((x) => x.what === n && (way * x.rate * x.for) / 3600 >= 1).length,
   lacks = (L) => L.flatMap((n) => [[1, '느는 것'], [-1, '주는 것']].filter(([way]) => !moved(n, way)).map(([, s]) => `${n} ${s}`)),
-  /* 아직 겪지 않는 것: 숨은 잠긴 때를 세는 셈을 고친 뒤에, 때는 씻기를 겪게 한 뒤에 */ LATER = ['breath', 'dirt'];
+  /* 아직 겪지 않는 것: 때는 씻기를 겪게 한 뒤에 */ LATER = ['dirt'];
 test('몸의 느낌마다 느는 것과 주는 것을 겪었다', () => {
   ok.ok(FEELS.length > 6, FEELS.join());
   ok.deepEqual(lacks(FEELS.filter((n) => !LATER.includes(n))), []);

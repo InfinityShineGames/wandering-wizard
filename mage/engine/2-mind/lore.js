@@ -3,7 +3,8 @@
 // lived { look 겪은 것들의 처음 모습, things 물건끼리, body 내 몸, hands 손으로 되나 }. 어디서 온 것인지는 tools/raise.mjs
 // 이만큼도 안 달라진 것은 느끼지 못한다(0 ~ 100). 잠정
 const FEEL = 1,
-  HOUR = 3600;
+  HOUR = 3600,
+  /* 드문 하늘의 뒤를 짐작할 때 섞는 여느 때(판). 잠정 */ SCANT = 1;
 // 몇 번 두 배로 하면 이만큼인가. 가장 가까운 온수
 const twice = (x) => {
   let n = 0;
@@ -14,7 +15,7 @@ const twice = (x) => {
 // 눈과 코가 준 모습을 칸마다 수로 편다. 칸의 이름을 모른다: 수면 한 눈금(넷에 하나)으로 어림하고, 수의 줄(빛깔)이면 칸 여럿이고, 그 밖의 것(속에 든 것, 감긴 끈)은 있나 없나다
 // 안 적힌 칸은 그것이 본디 지닌 값(kind 의 같은 칸)이거나 없는 것이다. 무엇인가(g · like)와 얼마나 많은가(n)는 모습이 아니다
 const STEP = 4,
-  /* 한 칸이 하나만큼 다르면 이만큼 다른 것이다. 잠정 */ WEIGH = 0.3,
+  /* 겪어서 무게를 알기 앞에는 어느 칸이든 하나만큼 다르면 이만큼 다른 것이다. 잠정 */ WEIGH = 0.3,
   BESIDE = new Set(['g', 'like', 'n']),
   row = (x) => Array.isArray(x) && x.length > 0 && x.every((v) => typeof v === 'number');
 export const rough = (l, kind) => {
@@ -28,49 +29,80 @@ export const rough = (l, kind) => {
   for (const n in l) if (!BESIDE.has(n)) set(n, l[n]);
   return o;
 };
-// 두 모습이 다른 만큼. 겪을 때(raise)도 떠올릴 때도 이 자 하나로 잰다. 새 칸이 생겨도 저절로 든다
-export const apart = (a, b) => {
+// 지각한 두 가지가 다른 만큼. 겪을 때(raise)도 떠올릴 때도, 물건의 모습도 하늘도 이 자 하나로 잰다. 새 칸이 생겨도 저절로 든다
+// W { 칸: 무게 } 그 칸이 하나만큼 다를 때 일이 얼마나 다르더라(weigh). 겪은 것들에서 그 칸이 달랐던 적이 없으면 모르는 칸이다
+export const apart = (a, b, W = {}) => {
   let d = 0;
-  for (const n in a) d += Math.abs(a[n] - (b[n] ?? 0));
-  for (const n in b) if (a[n] === undefined) d += Math.abs(b[n]);
-  return WEIGH * d;
+  for (const n in a) d += (W[n] ?? WEIGH) * Math.abs(a[n] - (b[n] ?? 0));
+  for (const n in b) if (a[n] === undefined) d += (W[n] ?? WEIGH) * Math.abs(b[n]);
+  return d;
+};
+// 칸마다의 무게를 겪은 것에서 센다. L [{ x 지각한 칸들, y 그때 된 일들 { 일: 얼마나 }, g 같은 것끼리만 견준다 }]
+// 두 겪음의 일이 다른 만큼(0 같다 ~ 1 딴판)이 칸들의 다른 만큼으로 가장 잘 맞게. 무게는 0 아래로 안 내려간다
+// 일마다 겪은 가장 큰 것을 1로 친다. 늘 같던 일은 아무것도 가르지 못하므로 안 센다
+export const weigh = (L) => {
+  const names = [...new Set(L.flatMap((o) => Object.keys(o.x)))].sort(),
+    TOP = new Map([...new Set(L.flatMap((o) => Object.keys(o.y)))].map((n) => ((V) => [n, Math.max(...V) - Math.min(...V) < 1e-9 ? 0 : Math.max(...V.map(Math.abs))])(L.map((o) => o.y[n] ?? 0))).filter(([, v]) => v)),
+    P = [];
+  for (let i = 0; i < L.length; i++)
+    for (let j = i + 1; j < L.length; j++) {
+      const a = L[i],
+        b = L[j];
+      if (a.g !== b.g) continue;
+      let off = 0,
+        all = 0;
+      for (const n of new Set([...Object.keys(a.y), ...Object.keys(b.y)])) {
+        if (!TOP.has(n)) continue;
+        const u = (a.y[n] ?? 0) / TOP.get(n),
+          v = (b.y[n] ?? 0) / TOP.get(n);
+        off += Math.abs(u - v);
+        all += Math.max(Math.abs(u), Math.abs(v));
+      }
+      if (all > 1e-9) P.push([names.map((n) => Math.abs((a.x[n] ?? 0) - (b.x[n] ?? 0))), Math.min(1, off / all)]);
+    }
+  const w = names.map(() => WEIGH),
+    left = P.map(([x, d]) => d - x.reduce((s, v) => s + v * WEIGH, 0)),
+    size = names.map((_, k) => P.reduce((s, [x]) => s + x[k] * x[k], 0));
+  /* 칸 하나씩 돌아가며 맞춘다 */ for (let r = 0; r < 60; r++)
+    for (let k = 0; k < w.length; k++) {
+      if (size[k] < 1e-9) continue;
+      const v = Math.max(0, w[k] + P.reduce((s, [x], i) => s + x[k] * left[i], 0) / size[k]),
+        d = v - w[k];
+      if (!d) continue;
+      P.forEach(([x], i) => (left[i] -= x[k] * d));
+      w[k] = v;
+    }
+  return Object.fromEntries(names.flatMap((n, k) => (size[k] < 1e-9 ? [] : [[n, Math.round(w[k] * 1e4) / 1e4]])));
 };
 /* 한 눈금만큼 다른 것. 이만큼까지는 같은 모습으로 친다 */ export const NOTCH = WEIGH / STEP;
 /* 흐르는 것의 많고 적음이 다른 만큼. 무엇을 떠올릴지에만 쓴다: 많다고 딴것이 되지는 않는다 */ export const many = (a, b) => 0.05 * Math.abs(twice((a ?? 1) / (b ?? 1)));
 /* 이만큼 다른 것을 얼마나 믿나 0 ~ 1. 물건도 하늘도 같다: 한 눈금까지는 다 믿고, 멀수록 덜 */ export const trusting = (d) => Math.max(0, Math.min(1, 1 - (d > NOTCH + 1e-9 ? d - NOTCH : 0)));
-// 겪은 하늘들. 하늘은 이름이 아니라 지각이 준 양들이다. 칸의 이름을 모른 채, 겪은 것들이 서로 벌어진 만큼을 한 칸으로 삼아 견준다
+// 겪은 하늘들. 하늘은 이름이 아니라 지각이 준 양들이고, 물건의 모습과 같은 자(apart)로 견준다
 // 지금 하늘은 가장 닮은 하늘이다. 겪은 두 하늘 사이에 있으면 가까운 만큼씩 둘이다. 겪은 것들 바깥의 하늘은 가장 닮은 끝의 것이고, 벗어난 만큼은 모른다(sure)
-export const skiesOf = (S) => {
-  const names = [...new Set(S.flatMap((o) => Object.keys(o)))].sort(),
-    wide = names.map((n) => Math.max(...S.map((o) => o[n] ?? 0)) - Math.min(...S.map((o) => o[n] ?? 0))),
-    even = (o) => names.map((n, i) => (wide[i] > 1e-9 ? (o[n] ?? 0) / wide[i] : 0)),
-    E = S.map(even),
-    gap = (a, b) => a.reduce((s, v, i) => s + (v - b[i]) * (v - b[i]), 0);
-  /* 두 하늘이 다른 만큼의 제곱 */ const far = (a, b) => gap(even(a), even(b));
+export const skiesOf = (S, W) => {
+  const names = [...new Set(S.flatMap((o) => Object.keys(o)))],
+    far = (a, b) => apart(a, b, W),
+    mid = (a, b, u) => Object.fromEntries(names.map((n) => [n, (a[n] ?? 0) * (1 - u) + (b[n] ?? 0) * u]));
   const seat = (sky) => {
-    const x = even(sky);
     let best = { d: Infinity, i: 0, j: 0, u: 0 };
-    for (let i = 0; i < E.length; i++) {
-      const d = gap(x, E[i]);
-      if (d < best.d - 1e-12) best = { d, i, j: i, u: 0 };
-    }
+    S.forEach((o, i) => {
+      const d = far(sky, o);
+      if (d < best.d - 1e-9) best = { d, i, j: i, u: 0 };
+    });
     const { i } = best;
-    /* 가장 닮은 것에서 딴 하늘 쪽으로 옮겨 가면 더 닮아지나 */ for (let j = 0; j < E.length; j++) {
-      const all = gap(E[i], E[j]);
-      if (j === i || all < 1e-12) continue;
-      const u = x.reduce((s, v, n) => s + (v - E[i][n]) * (E[j][n] - E[i][n]), 0) / all;
-      if (u <= 0) continue;
-      const w = Math.min(1, u),
-        d = gap(x, E[i].map((v, n) => v + (E[j][n] - v) * w));
-      if (d < best.d - 1e-12) best = { d, i, j, u: w };
-    }
+    /* 가장 닮은 것에서 딴 하늘 쪽으로 스무 걸음에 나눠 옮겨 가며, 더 닮아지는 데까지 */ S.forEach((o, j) => {
+      if (j !== i) for (let k = 1; k <= 20; k++) {
+        const d = far(sky, mid(S[i], o, k / 20));
+        if (d < best.d - 1e-9) best = { d, i, j, u: k / 20 };
+      }
+    });
     return best;
   };
   const share = (sky) => {
     const { i, j, u } = seat(sky);
-    return u > 0.01 ? [[i, 1 - u], [j, u]].filter(([, w]) => w > 0.01).sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([k, w], _, L) => [k, w / L.reduce((s, q) => s + q[1], 0)]) : [[i, 1]];
+    return u ? [[i, 1 - u], [j, u]].filter(([, w]) => w > 0).sort((a, b) => b[1] - a[1] || a[0] - b[0]) : [[i, 1]];
   };
-  return { far, share, sure: (sky) => trusting(WEIGH * Math.sqrt(seat(sky).d)) };
+  return { far, share, sure: (sky) => trusting(seat(sky).d) };
 };
 // 겉모습의 낱말: 짜임, 크기(두 배마다), 속이 비었나, 빛깔과 냄새
 const words = (g) => {
@@ -79,6 +111,7 @@ const words = (g) => {
 };
 export const make = (C, lived) => {
   const L = lived.look.map((l) => ({ ...l, w: words(l.g), r: rough(l, C.kinds[l.like]) })),
+    /* 칸마다의 무게: 물건의 모습과 하늘 */ { look: WL, sky: WS } = lived.weigh ?? {},
     KIN = new Map(),
     SIZE = new Map();
   const mine = (like) => {
@@ -114,7 +147,7 @@ export const make = (C, lived) => {
       v = -9;
     L.forEach((q, i) => {
       const a = alike(w, q.w),
-        d = apart(s, q.r),
+        d = apart(s, q.r, WL),
         u = a - d - (C.kinds[like].flows ? many(n, q.n) : 0);
       if (u > v + 1e-9) {
         v = u;
@@ -229,8 +262,14 @@ export const make = (C, lived) => {
   const NEAR = new Map([...BY].map(([i, L]) => [i, L.filter((o) => o.gap !== undefined).sort((a, b) => a.gap - b.gap)]).filter(([, L]) => L.length));
   // 하늘 줄. 땅마다 여러 날을 살아 본 하늘과, 시각마다 하늘이 어땠던 몫
   const SKY = lived.skies ?? [{ sky: { light: 1 } }],
-    HOURS = lived.hours ?? Array.from({ length: 24 }, () => [[0, 1]]),
-    { share, sure } = skiesOf(SKY.map((o) => o.sky)),
+    /* 살아 본 날들: 시간마다 몇째 하늘이었나. 0시부터 */ RUN = lived.days ?? [],
+    HOURS = Array.from({ length: 24 }, (_, h) => {
+      const w = SKY.map(() => 0);
+      let n = 0;
+      for (const D of RUN) for (let t = h; t < D.length; t += 24) if (D[t] !== null) (w[D[t]]++, n++);
+      return n ? w.map((x, i) => [i, x / n]).filter(([, x]) => x > 0).sort((a, b) => b[1] - a[1] || a[0] - b[0]) : (lived.hours?.[h] ?? [[0, 1]]);
+    }),
+    { share, sure } = skiesOf(SKY.map((o) => o.sky), WS),
     MIX = new Map(),
     skyOf = (sky) => {
       if (!sky) return HOURS.flat().reduce((L, [i, x]) => (((L.find((q) => q[0] === i) ?? L[L.push([i, 0]) - 1])[1] += x / 24), L), []).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
@@ -241,6 +280,31 @@ export const make = (C, lived) => {
       }
       return MIX.get(k);
     },
+    AFTER = new Map(),
+    /* 하늘 하나에서 이어지던 것. 그 시각 앞뒤 한 시간에 그 하늘이던 때마다, dt 뒤의 하늘을 센다. 그런 때가 드물면 그 시각의 여느 때도 조금(SCANT 판만큼) 섞인다 */ next = (i, h, dt) => {
+      const k = i + ' ' + h + ' ' + dt;
+      if (AFTER.has(k)) return AFTER.get(k);
+      const w = SKY.map(() => 0);
+      for (const D of RUN)
+        D.forEach((q, t) => {
+          const off = Math.abs(((t - h + 36) % 24) - 12),
+            to = D[t + dt];
+          if (q === i && off <= 1 && to !== undefined && to !== null) w[to]++;
+        });
+      for (const [j, x] of HOURS[(h + dt) % 24]) w[j] += SCANT * x;
+      const all = w.reduce((a, b) => a + b, 0),
+        L = w.map((x, j) => [j, x / all]).filter(([, x]) => x > 0);
+      AFTER.set(k, L);
+      return L;
+    },
+    after = (s, h, dt) => {
+      const at = ((Math.floor(h) % 24) + 24) % 24,
+        n = Math.max(0, Math.round(dt));
+      if (!n) return s;
+      const w = SKY.map(() => 0);
+      for (const [i, x] of s) for (const [j, y] of next(i, at, n)) w[j] += x * y;
+      return w.map((x, j) => [j, x]).filter(([, x]) => x > 0.005).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    },
     /* 여느 하늘: 가장 자주 있던 것 */ USUAL = skyOf(null)[0][0],
     /* 그 하늘에서 홀로 둔 줄. 그 하늘에서 겪지 않았으면 여느 때의 것 */ alone = (i, s) => {
       const L = (ALL.get(i) ?? NONE).filter((r) => r.b === undefined);
@@ -249,6 +313,7 @@ export const make = (C, lived) => {
   // 그대로 두면 몇 분 뒤에 곁에 있는 보람이 없어지나. 딴 모습이 되면 거기서부터 다시 잇는다(불꽃 → 숯 → 재)
   const END = new Map();
   const ends = (i, s) => {
+    /* 섞인 하늘이면 저마다의 하늘에서 줄어드는 빠르기를 몫대로 더한다 */ if (Array.isArray(s)) return 1 / s.reduce((v, [k, w]) => v + w / ends(i, k), 0);
     const at = i + ' ' + s;
     if (END.has(at)) return END.get(at);
     END.set(at, Infinity);
@@ -282,7 +347,7 @@ export const make = (C, lived) => {
   const GRIP = new Map(lived.hands.filter((h) => h.in === undefined).map((h) => [h.a, h.got])),
     KEEP = new Map(lived.hands.filter((h) => h.in !== undefined).map((h) => [h.a + ' ' + h.in, h]));
   // 같은 물건의 같은 모습이면 많고 적음이 달라도 하나로 친다
-  const SAME = L.map((q) => L.findIndex((o) => o.g === q.g && apart(o.r, q.r) < 1e-9));
+  const SAME = L.map((q) => L.findIndex((o) => o.g === q.g && apart(o.r, q.r, WL) < 1e-9));
   return {
     kin,
     // 겪어 본 것 가운데 가장 닮은 것과, 그것에 비춰 믿는 만큼(닮은 만큼의 제곱. 잠정)
@@ -336,13 +401,15 @@ export const make = (C, lived) => {
     sleeps: (sky) => SLEEP.get(named(sky)) ?? 0,
     // 그것을 깔고(u) · 덮고(o) 누운 밤에 잠들어 깰 때까지의 분. 겪은 적 없으면 null
     naps: (i, how) => NAPS.get(how + ' ' + of(i).base) ?? null,
-    // s 몇째 하늘에서. 안 대면 여느 하늘에서
+    // s 몇째 하늘에서, 또는 하늘의 몫 [[몇째, 몫], …]. 안 대면 여느 하늘에서
     ends: (i, s = USUAL) => ends(of(i).base, s),
     // 그대로 두면
     alone: (i, s = USUAL) => alone(of(i).base, s)?.l ?? [],
     // 겪은 하늘들 [지각이 준 양들, …] · 지금 하늘이 그것들과 닮은 몫 · 그 시각에 하늘이 어땠던 몫 [[몇째, 몫], …]
     skies: SKY.map((o) => o.sky),
     skyOf,
+    // 이런 하늘(몇째, 또는 몫)이던 h 시에서 dt 시간 뒤에는 하늘이 어떻더라 [[몇째, 몫], …]. 멀리 갈수록 저절로 그 시각의 여느 하늘이 된다
+    after: (s, h, dt) => after(Array.isArray(s) ? s : [[s, 1]], h, dt),
     // 지금 하늘을 겪은 하늘에 비춰 얼마나 믿나 0 ~ 1. 물건의 trust 와 같다
     skySure: (sky) => sure(sky) * sure(sky),
     hour: (h) => HOURS[((Math.floor(h) % 24) + 24) % 24],
