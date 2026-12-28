@@ -17,7 +17,7 @@ export const make = (read, submit, truth, known) => {
   const under = (p, t) =>
     things
       .near(p, REACH, t)
-      .filter((q) => !kinds[q.kind].flows && things.at(q.k, t).p[1] < p[1] + 0.1)
+      .filter((q) => !things.form(q.k).flows && things.at(q.k, t).p[1] < p[1] + 0.1)
       .filter((q) => things.boxes(q.k, t).some((b) => ((c) => (c[0] - p[0]) * (c[0] - p[0]) + (c[2] - p[2]) * (c[2] - p[2]) < REACH * REACH && c[1] > p[1] - 2)(nearest(b, p))))
       .flatMap((q) => [q, ...(bodies.of(q.k) ? things.kept(q.k).filter((x) => x.at.worn !== undefined || x.at.back !== undefined || x.at.hand) : [])]);
   // p 바로 밑에서 물을 받는 것들 [{ k, y 받는 낯, area }]. 가장 위의 것부터. 입이 트였으면 그 속이, 아니면 그 겉이 받는다
@@ -25,7 +25,7 @@ export const make = (read, submit, truth, known) => {
     const over = (b) => Math.abs(p[0] - b.c[0]) < b.e[0] && Math.abs(p[2] - b.c[2]) < b.e[2];
     return things
       .near(p, REACH, t)
-      /* 엮은 것과 짜 만든 것은 머금을 만큼 머금고 나머지는 올 사이로 지나간다(leak) */ .filter((q) => !kinds[q.kind].flows && !mat(q).soft && !bodies.of(q.k) && things.still(q.k))
+      /* 엮은 것과 짜 만든 것은 머금을 만큼 머금고 나머지는 올 사이로 지나간다(leak) */ .filter((q) => !things.form(q.k).flows && !mat(q).soft && !bodies.of(q.k) && things.still(q.k))
       .flatMap((q) => {
         const B = things.boxes(q.k, t),
           /* 물보다 낮은 낯 가운데 가장 높은 것 */ y = Math.max(-Infinity, ...B.filter((b) => over(b) && b.c[1] + b.e[1] < p[1] + 0.05).map((b) => b.c[1] + b.e[1]));

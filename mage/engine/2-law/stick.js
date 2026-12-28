@@ -21,7 +21,7 @@ export const make = (read, submit, truth, known) => {
     const m = matOf(o),
       n = things.form(f.k).flows ? Math.min(o.n, g.n ?? o.n) : o.n,
       soft = firmness(m, o.s.wet ?? 0, o.s.heat ?? 20) <= SOFT * (m.hard ?? 1e6);
-    /* 닿을 것들 */ const L = things.near(g.to.p, 0.8, time.now()).filter((x) => x.k !== f.k && things.still(x.k) && !bodies.of(x.k) && !known.kinds[x.kind].flows && x.at.hung === undefined && from.skin(x.k, g.to.p) < NEAR && from.can(who, g.to.p, { k: x.k }));
+    /* 닿을 것들 */ const L = things.near(g.to.p, 0.8, time.now()).filter((x) => x.k !== f.k && things.still(x.k) && !bodies.of(x.k) && !things.form(x.k).flows && x.at.hung === undefined && from.skin(x.k, g.to.p) < NEAR && from.can(who, g.to.p, { k: x.k }));
     return { k: f.k, o, m, n, soft, L };
   };
   return {

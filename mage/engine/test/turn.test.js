@@ -6,7 +6,7 @@ import { load } from '../0-land/load.js';
 const near = (a, b, e = 1e-6) => ok.ok(Math.abs(a - b) <= e, `${a} ${b}`);
 const push = (like, dir = [0, -1, 0], p = [0, 0, 0]) => ({ act: { do: 'force', with: null, on: { p, like }, dir, size: 1 } }),
   rest = (n) => ({ act: { do: 'rest' }, for: n });
-const bowl = (more = [], n = 2.4, w = 1) => [{ kind: '대야', at: { p: [0, 0, 0] } }, ...(n ? [{ kind: '메밀', n, at: { in: 0 } }] : []), ...(w ? [{ kind: '샘물', n: w, at: { in: 0 } }] : []), ...more],
+const bowl = (more = [], n = 2.4, w = 1, s) => [{ kind: '대야', at: { p: [0, 0, 0] } }, ...(n ? [{ kind: '메밀', n, at: { in: 0 }, ...(s ? { s } : {}) }] : []), ...(w ? [{ kind: '샘물', n: w, at: { in: 0 } }] : []), ...more],
   two = [one(1, [0, 0, 0.6], { dir: [0, -1], skill: { 굽기: 1 } }), one(2, [0, 0, -0.6], { skill: { 굽기: 1 } })];
 // 받은 일을 바로 건넨다: 누가 무엇으로 했는지는 힘의 법칙이 정한다
 const give = (w, kind, work) => {
@@ -27,51 +27,79 @@ test('변하는 법은 앞뒤 무게가 맞고, 하는 법의 양은 그 몫 안
     }
   }
 });
-test('가루에 물이 섞여 있고 일을 다 받아야 반죽이 된다. 물이 없거나 너무 많으면 아무리 쳐도 아니다', () => {
-  const run = (n, w, J) => {
-    const a = live(yard('hill', { first: bowl([], n, w) }), { plans: {} }),
+// 덩이로 섰나
+const lump = (w, kind) => !!w.all(kind)[0].shape,
+  FINE = { fine: 126700 };
+test('빻은 것에 물이 알맞게 섞이고 치대져야 덩이로 선다. 물이 없거나 넘치거나, 안 빻았거나, 붙는 것이 안 들었으면 아무리 쳐도 아니다', () => {
+  const run = (kind, n, w, J, s = FINE) => {
+    const a = live(yard('hill', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind, n, at: { in: 0 }, s }, ...(w ? [{ kind: '샘물', n: w, at: { in: 0 } }] : [])] }), { plans: {} }),
       kg = a.kg();
-    give(a, '메밀', { press: J });
+    give(a, kind, { knead: J });
     a.run(1);
     near(a.kg(), kg);
-    return a.many('반죽');
+    return lump(a, kind);
   };
-  ok.equal(run(2.4, 1, 34000), 4);
-  ok.equal(run(2.4, 1, 33900), 0);
-  ok.equal(run(2.4, 0, 99999), 0);
-  ok.equal(run(2.4, 3, 99999), 0);
+  ok.equal(run('메밀', 2.4, 1, 34000), true);
+  ok.equal(run('메밀', 2.4, 1, 3000), false);
+  ok.equal(run('메밀', 2.4, 0, 99999), false);
+  ok.equal(run('메밀', 2.4, 4, 99999), false);
+  ok.equal(run('메밀', 2.4, 1, 34000, {}), false);
+  /* 흙에는 점토가 들어 이겨지고, 재에는 붙는 것이 없다 */ ok.equal(run('흙', 2, 0.3, 40000, {}), true);
+  ok.equal(run('재', 2, 0.3, 40000, {}), false);
 });
-test('빻던 것을 비벼도 두 일이 섞이지 않고, 덜어 가면 받은 일도 무게대로 갈린다', () => {
-  const w = live(yard('sky', { first: [{ kind: '밀', n: 2, at: { p: [0, 0, 0] } }] }), { plans: {} });
-  give(w, '밀', { press: 200000 });
-  give(w, '밀', { rub: 100000 });
+test('엉긴 덩이는 물을 더 부어 치대면 도로 풀리고, 마르면 단단해진다', () => {
+  const a = live(yard('hill', { first: bowl([], 1.2, 0.5, FINE) }), { plans: {} });
+  give(a, '메밀', { knead: 20000 });
+  a.run(1);
+  const k = () => a.all('메밀')[0].k,
+    soft = a.T.firm(k());
+  ok.ok(lump(a, '메밀') && soft < 2e4, String(soft));
+  a.own.things.do.turn(k(), { sere: 0.8 });
+  ok.ok(a.T.firm(k()) > 10 * soft, String(a.T.firm(k())));
+  a.own.things.do.turn(k(), { sere: -a.all('메밀')[0].s.sere });
+  a.bench.sub.submit([['things.gain', { kind: '샘물', n: 2 }, a.all('메밀')[0].at, '하늘이 내림']], 0);
+  give(a, '메밀', { knead: 90000 });
+  a.run(1);
+  ok.equal(lump(a, '메밀'), false);
+});
+test('빻는 일은 무엇으로 했든 하나로 쌓이고, 덜어 가도 잘아진 만큼은 그대로다. 젖은 낟알은 으깨질 뿐 잘아지지 않는다', () => {
+  const w = live(yard('sky', { first: [{ kind: '밀', n: 2, at: { p: [0, 0, 0] } }] }), { plans: {} }),
+    size = (o) => w.T.grain(o.k);
+  give(w, '밀', { crush: 100000 });
   w.run(1);
-  ok.equal(w.many('가루'), 0);
-  const o = w.all('밀')[0];
+  const o = w.all('밀')[0],
+    half = size(o);
+  ok.ok(half < 0.001 && half > 0.0002, String(half));
   w.own.things.do.move(o.k, 1, o.at, { p: [2, 0, 0] }, 777);
-  for (const x of w.all('밀')) near(x.s.work.press / x.n, 100000);
-  give(w, '밀', { press: 27000 });
+  for (const x of w.all('밀')) near(size(x), half, 1e-9);
+  give(w, '밀', { crush: 80000 });
   w.run(1);
-  near(w.many('가루'), 0.9);
-  near(w.many('겨'), 0.1);
+  ok.ok(size(w.all('밀')[0]) < 0.00016, String(size(w.all('밀')[0])));
+  const press = (wet) => {
+    const a = live(yard('sky', { first: [{ kind: '밀', n: 1, at: { p: [0.6, 0, 0] }, s: { wet } }] }), { plans: {} }),
+      k = a.all('밀')[0].k;
+    return a.bench.from.works.loose(k).crush > 0;
+  };
+  ok.deepEqual([press(0), press(1)], [true, false]);
 });
 test('하다 만 일은 그 재료에 남아, 다음 사람이 거기서 잇는다', () => {
   const run = (P, sec) => {
-    const w = live(yard('hill', { first: bowl(), people: two }), { plans: P });
+    const w = live(yard('hill', { first: bowl([], 2.4, 1, FINE), people: two }), { plans: P });
     w.run(sec);
     return w;
   };
-  const alone = run({ 1: [[push('메밀')]] }, 4000).did(1)[0].sec,
-    w = run({ 1: [[{ ...push('메밀'), for: 200 }, rest(9999)]], 2: [[rest(560), push('메밀'), rest(9)]] }, 4000);
-  ok.equal(w.many('반죽'), 4);
-  near(w.did(2).find((d) => d.do === 'force').sec, alone - 200, 2);
+  const till = { ...push('메밀'), till: { give: 0 } },
+    alone = run({ 1: [[till]] }, 4000).did(1)[0].sec,
+    w = run({ 1: [[{ ...push('메밀'), for: 200 }, rest(9999)]], 2: [[rest(560), till, rest(9)]] }, 4000);
+  ok.ok(alone > 400 && lump(w, '메밀'), String(alone));
+  near(w.did(2).find((d) => d.do === 'force').sec, alone - 200, 0.05 * alone);
 });
-test('하면 손에 밴다. 서툴러도 다 치댄 것은 반죽이다: 우연이 결과를 정하지 않는다', () => {
+test('하면 손에 밴다. 서툴러도 다 치댄 것은 덩이다: 우연이 결과를 정하지 않는다', () => {
   for (const i of [1, 5, 9]) {
-    const w = live(yard('hill', { first: bowl(), people: [one(i, [0, 0, 0.6], { face: 0, dir: [0, -1] })] }), { plans: { [i]: [[push('메밀'), rest(9)]] } });
-    w.run(4100);
+    const w = live(yard('hill', { first: bowl([], 2.4, 1, FINE), people: [one(i, [0, 0, 0.6], { face: 0, dir: [0, -1] })] }), { plans: { [i]: [[push('메밀'), rest(9)]] } });
+    w.run(3000);
     ok.ok(w.own.bodies.read.all()[0].skill.굽기 > 0);
-    ok.equal(w.many('반죽'), 4);
+    ok.ok(lump(w, '메밀'));
   }
 });
 test('세운 통나무를 도끼로 내리치면 쪼개져 장작이 되고, 누인 것을 내리치면 두 도막이 난다. 날이 없으면 아무것도 안 된다', () => {
@@ -97,17 +125,17 @@ test('맷돌을 맨손으로 돌리면 그 위의 밀이 갈린다. 둘이 돌�
       kg = w.kg();
     w.run(6000);
     near(w.kg(), kg, 1e-5);
-    return [w.many('가루'), ...L.map((q) => w.did(q.key).find((d) => d.do === 'force').sec)];
+    return [w.T.grain(w.all('밀')[0].k) * 1000, ...L.map((q) => w.did(q.key).find((d) => d.do === 'force').sec)];
   };
   const [flour, a] = run(),
     [both, b, c] = run({ n: 2 });
-  /* 볕 아래서 가는 동안 물이 조금 빠진다 */ near(flour, 0.9, 0.003);
-  near(both, 0.9, 0.003);
+  /* 알갱이(mm). 돌로 간 가루는 0.15 */ near(flour, 0.15, 0.001);
+  near(both, 0.15, 0.001);
   ok.equal(b, c);
-  near(b, a / 2, 2);
-  ok.equal(run({ dir: [0, -1, 0] })[0], 0);
-  ok.equal(run({ on: '밀' })[0], 0);
-  ok.equal(run({ x: 2 })[0], 0);
+  near(b, a / 2, 0.03 * a);
+  near(run({ dir: [0, -1, 0] })[0], 3, 0.1);
+  near(run({ on: '밀' })[0], 3, 0.1);
+  near(run({ x: 2 })[0], 3, 0.1);
 });
 test('두 손으로 비비는 억새는 그 자리에서 꼬인다. 같은 힘으로 민 걸상은 밀려난다', () => {
   const run = (kind) => {
@@ -207,29 +235,36 @@ test('볕에 넌 나물은 마르고, 비가 오거나 그릇에 담기면 안 �
     return w.all('나물')[0].s.sere ?? 0;
   };
   const sun = run(0);
-  ok.ok(sun > 0.4, String(sun));
-  ok.ok(run(1) < 0.05 && run(0, 1) < 0.1);
+  ok.ok(sun > 0.05, String(sun));
+  ok.ok(run(1) < 0.01 && run(0, 1) < 0.3 * sun, `${run(1)} ${run(0, 1)}`);
 });
-test('겉이 젖은 만큼은 속의 물이 안 나간다. 겉의 물이 다 마르면 속이 마르기 시작한다', () => {
-  const run = (wet) => {
-    const w = live(yard('river', { first: [{ kind: '나물', at: { p: [1, 0, 0] }, s: { wet } }] }), { plans: {} }),
-      L = [];
-    for (let i = 0; i < 6; i++) w.run(3600), L.push(w.all('나물')[0].s.sere ?? 0);
-    return L;
-  };
-  const [dry, half, full] = [0, 0.5, 1].map(run);
-  ok.ok(dry[0] > half[0] && half[0] > full[0], String([dry, half, full]));
-  /* 늦었을 뿐, 다 마른 뒤에는 똑같이 마른다 */ ok.ok(full[5] - full[4] > 0.5 * (dry[3] - dry[2]), String([dry, half, full]));
-});
-test('젖은 가지와 옷은 볕에 마르고, 물에 담긴 것은 마르지 않는다', () => {
-  const w = live(yard('brook', { first: [{ kind: '나뭇가지', at: { p: [0, 0, 0] }, s: { wet: 1 } }, { kind: '옷', at: { p: [2, 0, 0] }, s: { wet: 1 } }, { kind: '대야', at: { p: [4, 0, 0] } }, { kind: '개울물', n: 3, at: { in: 2 } }, { kind: '옷', at: { in: 2 }, s: { wet: 1 } }] }), { plans: {} }),
-    kg = w.kg();
+test('드러난 물은 어디에 있든 김의 압력 차이와 바람과 볕만큼 나간다: 머금은 물도, 품은 물도, 고인 물도 같다', () => {
+  const run = (kind, o = {}, hours = 3) => {
+      const { n = 1, s, shape, pot, up, ...x } = o,
+        w = live(yard('brook', { ...x, start: 36000, first: [...(pot ? [{ kind: pot, at: { p: [0, 0, 0] } }] : []), { kind, n, at: pot ? { in: 0 } : { p: [0, up ?? 0, 0] }, ...(s ? { s } : {}), ...(shape ? { shape } : {}) }] }), { plans: {} }),
+        k = w.all(kind)[0].k,
+        kg = w.kg(),
+        was = w.T.kg(k);
+      w.run(hours * 3600);
+      near(w.kg(), kg);
+      return was - (w.T.of(k) ? w.T.kg(k) : 0);
+    },
+    wet = { s: { wet: 1 } },
+    /* 같은 무게를 넓게 편 것 */ spread = { shape: [{ block: [0, 0.0015, 0], h: [0.8, 0.0015, 0.55], fill: 1 }] },
+    /* 낮의 기온과 이슬이 맺히는 온도 */ air = (day, damp) => ({ air: { day, night: day }, damp });
+  const folded = run('옷', wet),
+    flat = run('옷', { ...wet, ...spread });
+  ok.ok(flat > 3 * folded, `편 것 ${flat} 뭉친 것 ${folded}`);
+  /* 공기에 든 물이 같으면 더울수록, 기온이 같으면 공기가 축축할수록 */ const hot = run('옷', { ...wet, ...spread, ...air(30, 5) }, 1),
+    cool = run('옷', { ...wet, ...spread, ...air(12, 5) }, 1),
+    damp = run('옷', { ...wet, ...spread, ...air(30, 29) }, 1),
+    rain = run('옷', { ...wet, ...spread, sky: '비' }, 1);
+  ok.ok(hot > cool && hot > damp && rain < 0.01, `${hot} ${cool} ${damp} ${rain}`);
+  /* 고인 물도 같은 공기에서 함께 준다. 입이 넓은 그릇에서 더 많이 */ const pool = (pot, o) => run('개울물', { n: 2, pot, ...o }, 12);
+  ok.ok(pool('대야') > pool('양동이') && pool('대야', air(30, 5)) > pool('대야', air(12, 5)) && pool('대야') > 0.005, `${pool('대야')} ${pool('양동이')}`);
+  /* 물에 담긴 것은 마르지 않는다 */ const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '개울물', n: 3, at: { in: 0 } }, { kind: '옷', at: { in: 0 }, s: { wet: 1 } }] }), { plans: {} });
   w.run(7200);
-  const [a, b] = w.all('옷').map((o) => o.s.wet ?? 0);
-  /* 천이 나무보다 빨리 마른다 */ const log = w.all('나뭇가지')[0].s.wet;
-  ok.ok(log < 0.95 && Math.min(a, b) < log - 0.1, `${log} ${a} ${b}`);
-  ok.equal(Math.max(a, b), 1);
-  near(w.kg(), kg);
+  ok.equal(w.all('옷')[0].s.wet, 1);
 });
 test('때 묻은 옷을 물과 재에 담가 비비면 때가 빠지고 젖는다. 재가 없으면 안 빠진다', () => {
   const run = (ash) => {

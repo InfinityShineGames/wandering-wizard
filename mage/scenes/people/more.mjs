@@ -1,20 +1,21 @@
 // 두 번째 깨기: 되풀이 · 사이 · 여럿 · 맞서기 · 거짓말 · 제 몸. node scenes/people/more.mjs [낱말]
 // 3판은 PEOPLE.md 2판의 식 그대로, 4판은 깨진 데를 고친 것
-import { V2, options, pick, thing, owe, living, H, step, V3, V4, man, dayCost, ail, bond, comply, unsure, lone, LONE, cl, u, walk, d, weight, ALL, press, pile, END } from './model.mjs';
+import { V2, options, pick, thing, owe, living, H, step, V3, V4, V5, man, dayCost, ail, bond, comply, unsure, lone, LONE, cl, u, walk, d, weight, ALL, press, pile, END } from './model.mjs';
 const key = process.argv[2], on = (s) => !key || s.includes(key), say = (...a) => console.log(...a), f2 = (x) => x.toFixed(2);
 const me = man(), D = dayCost(me);
 // ── 두 사람 사이. st { n, w, h, k 겪은 번, x 어긋남 }
 export const start = (V, a = 0.15, n = 0) => ({ a, n, w: 0, k: 0, x: 0, h: null, n0: n });
 /* 4판의 h: 첫 짐작에서 겪어 보니 어긋난 만큼 x 를, 겪은 번 k 의 몫만큼 더한 것. k 만 서른 날에 반으로 흐려지므로 새로 겪지 않으면 첫 짐작으로 돌아간다. P0 첫 짐작의 무게 */
-const P0 = (V) => V.P0 ?? 2, H0 = (V, s) => bond(V, 0.15, s.n, V.c === 'gap' ? 0 : s.w), hh = (V, s) => (V.c === 'gap' ? cl(H0(V, s) + (s.k * s.x) / (P0(V) + s.k), -1, 1) : (s.h ?? H0(V, s))), un = (V, s) => (V.c === 'gap' ? V.uu * Math.sqrt(P0(V) / (P0(V) + s.k)) : unsure(V, s.k));
+const P0 = (V) => V.P0 ?? 2, H0 = (V, s) => bond(V, 0.15, s.n, V.c === 'gap' ? 0 : s.w), SP = (V, s) => { if (s.lo === undefined) { s.lo = -V.wide; s.hi = V.wide; } return s; }, hh = (V, s) => (V.span ? cl(H0(V, s) + (SP(V, s).lo + s.hi) / 2, -1, 1) : V.c === 'gap' ? cl(H0(V, s) + (s.k * s.x) / (P0(V) + s.k), -1, 1) : (s.h ?? H0(V, s))), un = (V, s) => (V.span ? Math.max(0.03, (SP(V, s).hi - s.lo) / 2) : V.c === 'gap' ? V.uu * Math.sqrt(P0(V) / (P0(V) + s.k)) : unsure(V, s.k));
 export const cc = (V, s) => (V.c === 'gap' ? cl(bond(V, s.a, s.n, 0) + Math.min(0, hh(V, s) - H0(V, s)), 0, 1) : bond(V, s.a, s.n, s.w));
 // 하루: share 함께 지낸 몫, spent 서로 쓴 것, evs [G 내가 얻을 것, K 그 사람이 드는 것, 했나, 해침인가]
 export const day = (V, s, { share = 0, spent = 0, evs = [] }) => {
-  if (V.fade) { s.n *= 1 - 0.693 / V.fade; s.k *= 1 - 0.693 / 30; }
+  if (V.fade) { s.n *= 1 - 0.693 / V.fade; s.k *= 1 - 0.693 / 30; if (V.span) { SP(V, s); s.lo += (-V.wide - s.lo) * 0.0231; s.hi += (V.wide - s.hi) * 0.0231; } }
   s.n += share + spent / D;
   for (const [G, K, did, harm] of evs) {
     const uu = un(V, s), h = hh(V, s), p = comply(V, h, uu, G, K);
     if (harm && !did && V.c !== 'gap') { s.w += Math.max(0, G - K) / D; continue; } // 문서: 저 좋자고 해친 만큼
+    if (V.span) { const x = K / G - H0(V, s); if (!did && x + H0(V, s) > 1) continue; /* 나라도 안 했을 일 */ if (did) s.no = 0; else if (!harm) s.no = (s.no ?? 0) + 1; const q = did || harm ? 1 : Math.min(1, s.no / 3); /* x 는 첫 짐작에서 잰 자리 */ if (did) { if (x > s.lo) { s.lo += q * (x - s.lo); s.hi = Math.max(s.hi, x + 0.1); } } else if (x < s.hi) { s.hi -= q * (s.hi - x); s.lo = Math.min(s.lo, s.hi - 0.1); } s.lo = Math.max(s.lo, -1 - H0(V, s)); s.k++; continue; }
     if (V.c === 'gap') { /* 안 해 준 까닭은 셋(몰랐다, 몸이 힘들었다, 나를 안 위한다)이라 h 는 셋에 하나만 받는다. 해친 것은 한 일이라 다 받는다 */ const z = cl(h + step(V, uu) * (did - p) * (did || harm ? 1 : 1 / 3), -1, 1); if (p === 0 && !did) continue; /* 나라도 안 했을 일은 겪은 것으로 안 친다 */ s.x = ((z - H0(V, s)) * (P0(V) + s.k + 1)) / (s.k + 1); } else s.h = cl(h + uu * (did - p), 0, 1);
     s.k++;
   }
@@ -28,15 +29,15 @@ const KINDS = {
   '스무 해 산 부부, 열흘에 한 번 다침 20': (i) => ({ share: 1, spent: 300, evs: [feed, ...(i % 10 === 5 ? [hit(20)] : [])] }),
 };
 const run = (V, k, days) => { const s = start(V), out = []; for (let i = 0; i < Math.max(...days); i++) { day(V, s, KINDS[k](i)); if (days.includes(i + 1)) out.push(f2(cc(V, s)) + '/' + f2(hh(V, s))); } return out.join('  '); };
-if (on('사이')) { say('사이 c/h: 첫날, 열흘, 마흔 날, 한 해, 스무 해'); for (const k of Object.keys(KINDS)) say(' ', k, '\n     3판', run(V3, k, [1, 10, 40, 365, 7300]), '\n     4판', run(V4, k, [1, 10, 40, 365, 7300])); }
-if (on('흔들기')) for (const V of [V3, V4]) for (const [n, v] of [['그대로', {}], ['N 30', { N: 30 }], ['N 120', { N: 120 }], ['a 반', { A: 0.075 }], ['a 곱절', { A: 0.3 }], ['u 반', { uu: 0.5 }], ['u 곱절', { uu: 2 }]]) say(V.name, n.padEnd(6), Object.keys(KINDS).map((k) => { const W = { ...V, ...v }, s = start(W, v.A ?? 0.15); for (let i = 0; i < 40; i++) day(W, s, KINDS[k](i)); return f2(cc(W, s)); }).join(' '));
+if (on('사이')) { say('사이 c/h: 첫날, 열흘, 마흔 날, 한 해, 스무 해'); for (const k of Object.keys(KINDS)) say(' ', k, '\n     3판', run(V3, k, [1, 10, 40, 365, 7300]), '\n     4판', run(V4, k, [1, 10, 40, 365, 7300]), '\n     5판', run(V5, k, [1, 10, 40, 365, 7300])); }
+if (on('흔들기')) for (const V of [V3, V4, V5]) for (const [n, v] of [['그대로', {}], ['N 30', { N: 30 }], ['N 120', { N: 120 }], ['a 반', { A: 0.075 }], ['a 곱절', { A: 0.3 }], ['u · 폭 반', { uu: 0.5, wide: 0.2 }], ['u · 폭 곱절', { uu: 2, wide: 0.8 }]]) say(V.name, n.padEnd(6), Object.keys(KINDS).map((k) => { const W = { ...V, ...v }, s = start(W, v.A ?? 0.15); for (let i = 0; i < 40; i++) day(W, s, KINDS[k](i)); return f2(cc(W, s)); }).join(' '));
 // ── 마을 스물: 하는 일이 사이를 바꾸고 사이가 하는 일을 바꾼다
 const rnd = (...a) => { let h = 2166136261; for (const x of a) { h ^= x + 0x9e37; h = Math.imul(h, 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; } return (h >>> 0) / 4294967296; };
 export const village = (V, days, A = 1, old = 0) => {
   /* 4판: 마다하거나 해치면 그 사람이 나를 덜 위하게 되어 앞으로 덜 받을 만큼(한 달). 받을 일은 한 번에 100, 한 집이면 이틀에 한 번 */ const lose = (s, same) => (V.c === 'gap' && !V.blind ? un(V, s) * 100 * 30 * (same ? 0.5 : 0.05) : 0);
   const N = 20, S = Array.from({ length: N }, (_, i) => Array.from({ length: N }, (_, j) => start(V, A * 0.3 * (0.1 + 0.8 * rnd(i, 7)), old * (Math.floor(i / 4) === Math.floor(j / 4) ? 0.5 : 1 / 24)))), home = (i) => Math.floor(i / 4), out = []; let help = 0, harm = 0, all = 0;
   for (let t = 1; t <= Math.max(...days); t++) {
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (i !== j) { const same = home(i) === home(j), s = S[i][j]; if (V.fade) { s.n *= 1 - 0.693 / V.fade; s.k *= 1 - 0.693 / 30; } s.n += same ? 0.5 : 1 / 24; }
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (i !== j) { const same = home(i) === home(j), s = S[i][j]; if (V.fade) { s.n *= 1 - 0.693 / V.fade; s.k *= 1 - 0.693 / 30; if (V.span) { SP(V, s); s.lo += (-V.wide - s.lo) * 0.0231; s.hi += (V.wide - s.hi) * 0.0231; } } s.n += same ? 0.5 : 1 / 24; }
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (i !== j && rnd(t, i, j, 1) < (home(i) === home(j) ? 0.5 : 0.05)) {
       /* i 가 j 를 도울 수 있다 */ const G = 30 * Math.exp(5 * rnd(t, i, j, 2)), K = 20 * Math.exp(3 * rnd(t, i, j, 3)), c = cc(V, S[i][j]), did = c * G + (G > K ? lose(S[i][j], home(i) === home(j)) : 0) > K ? 1 : 0; all++; help += did;
       day({ ...V, fade: 0 }, S[j][i], { spent: did * K, evs: [[G, K, did]] }); S[i][j].n += (did * K) / D;
@@ -46,7 +47,7 @@ export const village = (V, days, A = 1, old = 0) => {
   }
   return out;
 };
-if (on('마을')) for (const [n, v] of [['그대로', {}], ...(key === '마을흔들기' ? [['N 30', { N: 30 }], ['N 120', { N: 120 }], ['a 반', { A: 0.5 }], ['a 곱절', { A: 2 }], ['u 반', { uu: 0.5 }], ['u 곱절', { uu: 2 }]] : [])]) for (const V of key === '마을' ? [V3, { ...V4, blind: 1 }, V4] : [V3, V4]) say('마을 스물', V.name + (V.blind ? '(되돌아올 것을 안 셈)' : ''), n, '\n    ', village({ ...V, ...v }, [40, 400, 4000], v.A ?? 1).join('\n     '), n === '그대로' ? '\n     (십 년을 함께 산 마을로 시작) ' + village({ ...V, ...v }, [40, 400, 4000], 1, V.fade ? 527 : 3650).join('\n     ') : '');
+if (on('마을') || key === '마을흔들기') for (const [n, v] of [['그대로', {}], ...(key === '마을흔들기' ? [['N 30', { N: 30 }], ['N 120', { N: 120 }], ['a 반', { A: 0.5 }], ['a 곱절', { A: 2 }], ['u 반', { uu: 0.5, wide: 0.2 }], ['u 곱절', { uu: 2, wide: 0.8 }]] : [])]) for (const V of key === '마을' ? [V3, { ...V4, blind: 1 }, V4, { ...V5, blind: 1 }, V5] : [V3, V4, V5]) say('마을 스물', V.name + (V.blind ? '(되돌아올 것을 안 셈)' : ''), n, '\n    ', village({ ...V, ...v }, [40, 400, 4000], v.A ?? 1).join('\n     '), n === '그대로' ? '\n     (십 년을 함께 산 마을로 시작) ' + village({ ...V, ...v }, [40, 400, 4000], 1, V.fade ? 527 : 3650).join('\n     ') : '');
 // ── 여럿이 본다. 1초마다. 앓는 이의 물(늦어서 1분에 잃는 것 90 × c)과 물에 빠진 이(210초면 죽는다)
 export const watch = (V, n, kind, unit) => {
   const c = 0.15, die = weight(ALL, 1440 * 1.36) * 200, P = Array.from({ length: n }, (_, i) => ({ sec: 8 + i * 2, go: null })), cost = (p) => u(me) * (p.sec / 60) + (kind === '빠짐' ? 0.002 * 1.8 * die : 20), need = kind === '빠짐' ? die : 3e5;
@@ -97,7 +98,7 @@ if (on('외딴')) { say('보통 하루 사는 값', Math.round(D), ', 하루 내
 
 // ── 새 반례
 const R4 = (V, m, f, e) => (m.M.set(f.id, structuredClone(e)), care3(V, m, f)); import { care as care3 } from './model.mjs';
-if (on('반례')) for (const V of [V3, V4]) {
+if (on('반례')) for (const V of [V3, V4, V5]) {
   const row = (n, v) => say(V.name, n, ':', v), S0 = (n, sp = 0) => { const s = start(V, 0.15, n); s.n += sp; return s; };
   const p10 = (evs, ask) => { const s = start(V); for (const e of evs) day(V, s, { share: 1 / 12, evs: [e] }); const h = hh(V, s), uu = V.c === 'gap' ? un(V, s) : unsure(V, s.k); return `h ${f2(h)} p ${f2(comply(V, h, uu, ...ask))}`; };
   row('1 물을 열 번 떠 준 이에게 집을 지어 달라(얻는 것 50000, 드는 것 20000)', p10(Array(10).fill([500, 80, 1]), [50000, 20000]));
@@ -119,4 +120,12 @@ if (on('반례')) for (const V of [V3, V4]) {
   const s3 = S0(300); for (let i = 0; i < 30; i++) day(V, s3, { evs: [[200, 230, 0, 1]] }); const s4 = S0(300); for (let i = 0; i < 30; i++) day(V, s4, { evs: [[60, 2000, 0, 1]] });
   row('11 날마다 조금 해롭지만 그가 얻는 것이 더 큼(문 앞에서 쇠를 두드린다: 내가 60, 그가 2000)', f2(cc(V, s4)));
   const s5 = S0(0); for (let i = 0; i < 40; i++) day(V, s5, { share: 1 / 24, evs: [[2000, 5, 1]] }); row('12 저에게 거의 안 드는 큰 도움을 마흔 날(길을 알려 준다: 2000, 5)', `c ${f2(cc(V, s5))} h ${f2(hh(V, s5))}`);
+}
+
+// ── 틀릴 수 있나: 못 들은 부탁을 마다한 줄로 앎 / 꾀병
+if (on('틀림')) for (const V of [V3, V4, V5]) {
+  const go = (evs, rest) => { const s = start(V, 0.15, 300), out = [f2(cc(V, s))]; s.k = 40; for (const e of evs) day(V, s, { share: 1 / 3, evs: [e] }); out.push(f2(cc(V, s))); for (let i = 0; i < rest; i++) day(V, s, { share: 1 / 3 }); out.push(f2(cc(V, s))); return out.join(' → '); };
+  say('틀림', V.name, '못 들은 줄 모르는 부탁 셋, 그 뒤 마흔 날', go([[300, 5, 0], [300, 5, 0], [300, 5, 0]], 40), ' / 못 들은 줄 알면', go([], 43));
+  const fake = (seen) => { const s = start(V), L = []; for (let i = 0; i < 40; i++) { day(V, s, { share: 1 / 12, spent: 500, evs: [[300, i < seen ? 1e6 : 60, 0]] }); if ([0, 9, 19, 39].includes(i)) L.push(f2(cc(V, s))); } return L.join(' '); };
+  say('틀림', V.name, '꾀병. 걷는 것을 열흘째에 봄', fake(10), ' / 끝까지 못 봄', fake(99));
 }

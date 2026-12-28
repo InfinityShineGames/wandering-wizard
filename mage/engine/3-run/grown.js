@@ -2,9 +2,10 @@
 import { heightAt } from '../0-land/height.js';
 import { chance } from '../0-kernel/rand.js';
 export const make = ({ known, truth }, no) => {
-  /* 얼마나 잠겨도 견디나는 어디에 처음 놓였나가 아니라 그 풀의 성질이다 */ const drowns = (kind) => truth.kinds[kind]?.drowns ?? truth.mats[known.kinds[kind]?.mat]?.drowns;
-  const P = known.plants ?? [],
-    L = P.map((o, i) => ({ kind: o.kind, p: o.p, ...(o.of === undefined ? {} : { of: no[o.of] }), gives: [], bud: {}, ...(drowns(o.kind) === undefined ? {} : { drowns: drowns(o.kind) }), ...truth.plants?.[i] })),
+  /* 속으로 숨을 나르는 풀은 얼마나 잠겨도 견디나 */ const breathes = (kind) => truth.kinds[kind]?.breathes;
+  const tired = [],
+    P = known.plants ?? [],
+    L = P.map((o, i) => ({ kind: o.kind, p: o.p, ...(o.of === undefined ? {} : { of: no[o.of] }), gives: [], bud: {}, ...(breathes(o.kind) === undefined ? {} : { breathes: breathes(o.kind) }), ...truth.plants?.[i] })),
     /* 그 포기의 그것이 달리는 데. 처음에 달려 있던 데이고, 없으면 같은 포기들이 다는 데만큼 떨어진 데다 */ hung = {},
     rich = (g) => (g.poor ? { poor: g.poor } : {});
   for (const o of known.first)
@@ -32,7 +33,7 @@ export const make = ({ known, truth }, no) => {
       const o = L[i],
         F = truth.fields?.find((f) => f.plants?.includes(i)),
         dry = g.dry && { times: g.dry.times, ...(g.dry.worst ? { worst: g.dry.worst } : {}) };
-      if (F?.tired) Object.assign(o, { poor: F.tired, tires: F.day });
+      if (F?.tired) Object.assign(o, { tires: F.day }), tired.push([o.p, F.tired]);
       if (dry) o.dry = dry;
       if (g.gives) o.crop = { day: g.grown, gives: Object.entries(g.gives).map(([kind, n]) => ({ kind, n, spots: spots(i, kind) })), wears: g.wears, ...rich(g) };
       else {
@@ -45,5 +46,5 @@ export const make = ({ known, truth }, no) => {
       }
     }
   }
-  return { plants: L.slice(0, P.length), spots: L.slice(P.length) };
+  return { plants: L.slice(0, P.length), spots: L.slice(P.length), tired };
 };

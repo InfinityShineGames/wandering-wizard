@@ -2,12 +2,12 @@
 import { calm, coverOf, pass, rainOf, windOf } from '../0-kernel/air.js';
 export const NAMES = { 맑음: {}, 비: { rain: 12 }, 흐림: { cover: 1 }, 안개: { cover: 1, wind: 1.5 }, 바람: { wind: 9 }, 비바람: { rain: 12, wind: 15 } };
 export const steady = (o = {}) => {
-  const { rain = 0, wind = 4.5, cover = 0, air = { day: 22, night: 12 }, to = [1, 0] } = typeof o === 'string' ? NAMES[o] : o,
-    /* 바깥 공기가 늘 새로 갈려 물기가 줄지 않는다. 물기는 그 땅의 밤 기온만큼이다 */ base = (press) => {
+  const { rain = 0, wind = 4.5, cover = 0, air = { day: 22, night: 12 }, /* 바깥 공기의 이슬점. 안 적으면 그 땅의 밤 기온만큼이다 */ damp = air.night - 0.3, to = [1, 0] } = typeof o === 'string' ? NAMES[o] : o,
+    /* 바깥 공기가 늘 새로 갈려 물기가 줄지 않는다 */ base = (press) => {
       const k = windOf({ p: press, g: [1, 0] }),
         n = wind / k.v,
         [c, s] = k.dir;
-      return { air: { day: air.day, night: air.night }, steep: { mean: [n * (c * to[0] + s * to[1]), n * (c * to[1] - s * to[0])], spread: 0 }, damp: { mean: air.night - 0.3, spread: 0 }, lumps: 0, wide: 1e-6, press };
+      return { air: { day: air.day, night: air.night }, steep: { mean: [n * (c * to[0] + s * to[1]), n * (c * to[1] - s * to[0])], spread: 0 }, damp: { mean: damp, spread: 0 }, lumps: 0, wide: 1e-6, press };
     },
     /* 그 기압에서 한참 지난 공기 */ rests = (press) => {
       const A = base(press);

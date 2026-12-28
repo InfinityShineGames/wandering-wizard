@@ -9,9 +9,8 @@ const SEEM = 0.03,
   OVER = 0.1,
   STILL = 0.6,
   RUNS = 16,
-  /* 깊은 데로 빠지는 물은 스미는 빠르기의 이만한 몫. 옛 엔진의 풀밭 값 */ DEEP = 1 / 18,
-  /* 한 분에 마르는 두께(m): 그늘 · 볕. 옛 엔진의 값 */ DRY = 1e-6,
-  SUN = 4e-6;
+  /* 깊은 데로 빠지는 물은 스미는 빠르기의 이만한 몫. 옛 엔진의 풀밭 값 */ DEEP = 1 / 18;
+
 // ground { N 한 줄의 칸, C 한 칸(m), y 칸 가운데의 높이(cm), water 칸마다의 물 깊이(cm), wet 물의 이름, waters 물마다, rain 하늘에서 오는 물, soil 흙의 이름, path 길 지도 }
 export const make = ({ known: { ground: land }, truth = {} }) => {
   const { N, C } = land,
@@ -28,6 +27,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
     IN = new Float64Array(NN) /* 한 분에 스미는 만큼(m) */,
     HOLD = new Float64Array(NN),
     F = new Float64Array(NN),
+    FED = new Float64Array(NN) /* 땅심: 질소가 본디보다 많고 적은 만큼(kg) */,
     /* 0 땅 · 1 흐르는 물길 · 2 땅의 끝과 섬 밖 */ KIND = new Uint8Array(NN),
     /* 지난 한 분에 물이 떨어지며 잃은 것(m²) · 물이 바뀐 판 */ LOSS = new Float64Array(NN),
     R = { wall: 0, floor: 0, wet: 0 },
@@ -126,6 +126,18 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       LOG.from += 4096;
     }
   };
+  // 가운데가 둘레 r 안에 드는 칸들. 적어도 그 점의 칸 하나
+  const round = (x, z, r) => {
+    const L = [],
+      c0 = cellOf(x, z);
+    for (let i = Math.floor((x - r + half) / C); i <= Math.floor((x + r + half) / C); i++)
+      for (let j = Math.floor((z - r + half) / C); j <= Math.floor((z + r + half) / C); j++) {
+        const a = (i + 0.5) * C - half - x,
+          b = (j + 0.5) * C - half - z;
+        if (i >= 0 && j >= 0 && i < N && j < N && a * a + b * b <= r * r) L.push(j * N + i);
+      }
+    return L.length || c0 < 0 ? L : [c0];
+  };
   const read = {
     N,
     C,
@@ -195,6 +207,8 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       return L;
     },
     dug: (c) => D[c],
+    // 둘레 r 안의 땅심(kg)
+    fed: (x, z, r = 0) => round(x, z, r).reduce((s, c) => s + FED[c], 0),
     dens,
     // 흐르는 물이 있는 칸마다 [칸, 잃는 힘(W)]. 물길은 바닥에 쓸리는 만큼, 그 밖은 낮은 데로 떨어진 만큼
     rushes: () => {
@@ -237,6 +251,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       // L 이 0보다 작으면 떠내는 것
       pour: (c, L) => c >= 0 && c < NN && W[c] * KG + L >= -1e-6,
       bake: (c) => c >= 0 && c < NN,
+      feed: () => true,
     },
     do: {
       dig: (c, m) => {
@@ -253,6 +268,11 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         W[c] = Math.max(0, was + L / KG);
         wade(c, was);
       },
+      // 둘레 r 안의 땅에 질소가 kg 만큼 들거나 빠진다
+      feed: (x, z, r, kg) => {
+        const L = round(x, z, r);
+        for (const c of L) FED[c] += kg / L.length;
+      },
       // 열이 고인 물과 흙을 말린다(kg)
       bake: (c, L) => {
         R.wet++;
@@ -265,7 +285,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         return { [why.air]: -(a + b) * KG };
       },
       // 물이 한 분을 산다. mm 한 시간에 내리는 비 · to 덮인 칸에 내린 비가 떨어지는 칸(-1 그대로) · drip part 그 가운데 새어 떨어지는 칸과 몫 · caught 그릇이 받아 간 비 [[칸, kg]] · E S 벽이 가른 데 · sun 볕(0 ~ 1). 바깥과 드나든 것을 까닭마다 돌려준다
-      flow: ({ mm = 0, to, drip, part, caught = [], E, S, sun = 0 } = {}) => {
+      flow: ({ mm = 0, to, drip, part, caught = [], E, S, dry = 0 } = {}) => {
         const n = { rain: 0, come: 0, gone: 0, deep: 0, air: 0 },
           was = Float64Array.from(W),
           r = mm / 60000;
@@ -360,7 +380,6 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
           for (let i = 0; i < RUNS; i++) if (spread({ N, O, Z, W, F, STAY: KIND, E, S, LOSS }) < STILL) break;
         }
         // 땅의 끝에 닿은 물은 떠난다. 깊은 데로 빠지고 마른다
-        const a = DRY + SUN * sun;
         for (let c = 0; c < NN; c++) {
           if (KIND[c] === 1) continue;
           if (KIND[c] === 2) {
@@ -373,7 +392,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
             G[c] -= m;
             n.deep += m;
           }
-          const m = Math.min(W[c] || G[c], a);
+          const m = Math.min(W[c] || G[c], dry);
           if (W[c]) W[c] -= m;
           else G[c] -= m;
           n.air += m;
@@ -395,7 +414,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         }
         return L;
       };
-      return { up: UP, q: Q, dug: run(D), water: run(W), damp: run(G), fell: run(LOSS) };
+      return { up: UP, q: Q, dug: run(D), water: run(W), damp: run(G), fed: run(FED), fell: run(LOSS) };
     },
     load: (o) => {
       const put = (A, L) => {
@@ -412,6 +431,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       put(D, o.dug);
       put(W, o.water);
       put(G, o.damp);
+      put(FED, o.fed ?? [[0, NN]]);
       LOSS.fill(0);
       put(LOSS, o.fell ?? []);
       R.wet++;

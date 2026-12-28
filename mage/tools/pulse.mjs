@@ -83,6 +83,8 @@ if (main(import.meta.url)) {
       now = JSON.parse(fs.readFileSync(new URL('../docs/laws.json', F), 'utf8')),
       wait = (last?.laws ?? []).map((l) => now.find((o) => o.law === l)).filter((o) => o && !o.rule);
     if (wait.length) no(`검토 ${last.n} 때 들어온 법칙의 판정이 안 났다: ${wait.map((o) => o.id).join(', ')}. 감사의 결과를 laws.mjs take 로 받은 뒤에 띄운다`);
+    /* 감사의 감사: 두 차례 앞에 들어온 것 가운데 「일반」이라던 것은 딴 에이전트가 다시 깨 봤어야 한다 */ const twice = (P.reviews.at(-2)?.laws ?? []).map((l) => now.find((o) => o.law === l)).filter((o) => o?.rule === '일반' && !o.again);
+    if (twice.length) no(`검토 ${P.reviews.at(-2).n} 때 들어온 「일반」을 둘째 감사가 아직 안 봤다: ${twice.map((o) => o.id).join(', ')}. 첫 감사를 안 한 에이전트에게 맡기고 laws.mjs again 으로 받는다`);
     const laws = last ? fresh(last.at, at) : [],
       quiet = last ? bare(last.at, at) : [];
     delete P.off;
@@ -94,6 +96,7 @@ if (main(import.meta.url)) {
     if (!r) no('그런 검토가 없다');
     const R = new URL(`../reports/reviews/${n}.md`, F);
     if (cmd === 'told' && !(fs.existsSync(R) && fs.statSync(R).size > 200)) no(`reports/reviews/${n}.md 에 결과를 먼저 적는다`);
+    /* 애매한 것은 보고마다 사용자에게 묻는다(사용자 지시 2026-12-28 19:47) */ if (cmd === 'told' && +n >= 58 && !fs.readFileSync(R, 'utf8').includes('## 물어본 것')) no(`reports/reviews/${n}.md 에 「## 물어본 것」이 없다. node tools/asks.mjs 의 열린 것을 보고에 넣어 묻고, 무엇을 물었는지 적는다(없으면 「없음」)`);
     r[cmd] = Date.now();
     if (cmd === 'told') r.back ??= r.told;
     keep(P);
