@@ -447,7 +447,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     // 엉긴 힘(Pa). 치대지 않았으면 0
     stands: (k, more, knit) => {
       const o = need(k);
-      return stands({ glue: mixOf(o).glue, knit: knit ?? o.s.knit ?? 0, set: o.s.set, s: read.soaked(k, more), d: sizeOf(o) ?? 0 });
+      return stands({ glue: mixOf(o).glue, knit: knit ?? o.s.knit ?? 0, set: o.s.set, s: read.soaked(k, more), d: sizeOf(o) ?? 0, hard: truth.mats[known.kinds[o.kind].mat].hard });
     },
     // 겉이 버티는 단단함(Pa)
     firm: (k) => {
