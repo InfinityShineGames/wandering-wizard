@@ -86,9 +86,9 @@ test('까닭 모르게 숨이 차오르면 거기 있던 것들을 탓한다. �
   ok.equal(clear.all, 0);
   ok.ok(thick.all > 10, JSON.stringify(thick));
 });
-test('불 곁에서 덜 풀렸어도 여기가 춥다고 두 번 알지 않는다', () => {
+test('불 곁에서 내다본 것과 달랐어도 어긋난 만큼까지만 안다. 여기가 어떻다고 한 번 더 알지 않는다', () => {
   const m = sits({ sky: { air: { day: 14, night: 10 } }, h: 21, pose: 'sit', lit: '나뭇가지', first: [0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [0.07 * i, 0, 0.8 + 0.1 * i] } })), body: { cold: 40 }, feel: { cold: line(40, 35, 3600) } }).of('cold');
-  ok.ok(m.off > 0 && m.all >= 0 && m.all <= m.off, JSON.stringify(m));
+  ok.ok(Math.abs(m.off) > 5 && m.all * m.off >= 0 && Math.abs(m.all) <= Math.abs(m.off), JSON.stringify(m));
 });
 // 검토 63-5. 안 되더라는 것도 겪은 것이다
 test('삼켜 보니 안 되던 것은 먹어 보려고 쥐지 않는다. 그런 줄 모르면 먹어 본다', () => {
