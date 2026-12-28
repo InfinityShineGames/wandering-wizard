@@ -14,7 +14,6 @@
 // }
 // 여러 번에 걸친 뜻은 m.aims 에 [{ id, part, what, key, at, aim, v, since, did, when, wait }] 로 남는다. 갈래가 따로 칸을 만들지 않는다
 // 때가 되면 떠올릴 것이 있으면 차례와 함께 { mind: 초 }를 낸다. 그 초에 near 가 불린다
-import { make as body } from './parts/body.js';
 import { make as yields } from './parts/yield.js';
 import { make as life } from './parts/life.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
@@ -27,22 +26,13 @@ import { make as learn } from './parts/learn.js';
 import { make as care } from './parts/care.js';
 import { make as save } from './parts/save.js';
 // 힘과 이어짐:
-// 물과 불:
-import { make as shelter } from './parts/shelter.js';
+// 물:
 import { make as swim } from './parts/swim.js';
-import { make as warm } from './parts/warm.js';
-import { make as hearth } from './parts/hearth.js';
-import { make as douse } from './parts/douse.js';
-import { make as fetch } from './parts/fetch.js';
-import { make as leak } from './parts/leak.js';
-import { make as bail } from './parts/bail.js';
-import { make as airing } from './parts/airing.js';
 // 만들기와 자람:
 // 병과 짐승:
 export const PARTS = {
   yields,
   life,
-  body,
   // 묶음마다 제 자리에 한 줄씩 더한다
   // 말과 사이: talk 가 앞이다. 들은 말과 눈앞의 일을 알아듣고 m.heard 와 m.saw 에 적어 두면 뒤의 다섯이 읽는다
   talk,
@@ -53,16 +43,8 @@ export const PARTS = {
   care,
   save,
   // 힘과 이어짐 · 짓기:
-  // 물과 불:
+  // 물:
   swim,
-  shelter,
-  warm,
-  hearth,
-  douse,
-  fetch,
-  leak,
-  bail,
-  airing,
   // 만들기와 자람:
   // 병과 짐승:
 };
