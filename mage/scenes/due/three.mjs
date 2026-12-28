@@ -5,9 +5,9 @@ import { pose, rest, grip, gulp } from '../../engine/test/kit.js';
 const far = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]),
   grips = (w, like) => w.did(1).filter((d) => d.how === 'grip' && d.act.what?.like === like);
 await play({
-  '45-늦음': ['마 하나를 먹고 몇 시간 뒤에 앓음이 30 는다. 짝: 안 먹고 앓는다. 고장: 삼키면 바로 장부를 닫아, 한참 뒤에 오는 것은 먹은 탓이 못 된다. 바른 답: 몇 시간 뒤라도 먹은 것을 조금 탓한다. 늦을수록 덜하고, 안 먹었으면 안 탓한다', () => {
-    for (const [eat, h] of [[1, 0.5], [1, 3], [1, 6], [1, 10], [0, 3]]) {
-      const w = place({ h: 9, sky: { wind: 0, air: { day: 22, night: 22 } }, first: [{ kind: '마', at: { p: [0.4, 0, 0] } }], who: { body: { hunger: 40 } }, force: [[...(eat ? [grip([0.4, 0, 0], '마'), gulp({ hand: 0, like: '마' }, 1)] : []), rest(80000)]] });
+  '45-늦음': ['낯선 산열매나 늘 먹던 마 하나를 먹고 몇 시간 뒤에 앓음이 30 는다. 짝: 안 먹고 앓는다. 고장: 삼키면 바로 장부를 닫아, 한참 뒤에 오는 것은 먹은 탓이 못 된다. 바른 답: 몇 시간 뒤라도 먹은 것을 조금 탓한다. 늦을수록 덜하고, 안 먹었으면 안 탓한다', () => {
+    for (const [eat, h] of [['산열매', 0.5], ['산열매', 3], ['산열매', 6], ['산열매', 10], ['마', 3], [0, 3]]) {
+      const w = place({ h: 9, sky: { wind: 0, air: { day: 22, night: 22 } }, pick: ['산열매'], first: [{ kind: eat || '마', at: { p: [0.4, 0, 0] } }], who: { body: { hunger: 40 } }, force: [[...(eat ? [grip([0.4, 0, 0], eat), gulp({ hand: 0, like: eat }, 1)] : []), rest(80000)]] });
       w.run(300);
       const ate = r(w.did(1).filter((d) => d.do === 'gulp').reduce((s, d) => s + (d.n ?? 0), 0));
       w.run(h * 3600 - 300);
@@ -15,7 +15,7 @@ await play({
       w.own.bodies.do.ail(w.k(1), 30);
       /* 한 시간마다는 돌아본다 */ w.run(3700);
       const k = w.mind(1).know, of = (t) => Object.entries(k).filter(([q, e]) => t(q) && e.sick !== undefined && Math.abs(e.sick - (c[q]?.sick ?? 0)) > 0.05).map(([q, e]) => `${q} +${r(e.sick - (c[q]?.sick ?? 0))}`);
-      say(eat ? `마 ${ate}개를 먹고 ${h}시간 뒤 앓음` : '안 먹고 앓음', '| 먹은 것에 돌린 앓음(e 바로 · l e 나중)', of((q) => /^(l )?e /.test(q)).join(' ') || '없음', '| 딴 것에', of((q) => !/^(l )?e /.test(q)).slice(0, 4).join(' ') || '없음');
+      say(eat ? `${eat} ${ate}개를 먹고 ${h}시간 뒤 앓음` : '안 먹고 앓음', '| 먹은 것에 돌린 앓음(e 바로 · l e 나중)', of((q) => /^(l )?e /.test(q)).join(' ') || '없음', '| 딴 것에', of((q) => !/^(l )?e /.test(q)).slice(0, 4).join(' ') || '없음');
     }
   }],
   '50-3': ['졸림 85로 깊이 자는 이 곁에 불붙은 나뭇가지 셋. 제가 고르게 둔다. 고장: 데면서도 6분쯤 그대로 누워 있다. 바른 답: 데기 시작하면 곧 깨서 비켜난다. 멀리 있으면 그냥 잔다', () => {
@@ -77,9 +77,9 @@ await play({
       say(h + '시', '| 60 · 180 · 360분을 선 채로 있기의 값(그냥 있기보다)', JSON.stringify([60, 180, 360].map((T) => r(t.gain(t.lasting(t.p, 'stand', t.R0, 0, T)).u, 1))), '| 둘로 나눠 이어 있어도', JSON.stringify([180, 360].map((T) => r(t.gain([...t.lasting(t.p, 'stand', t.R0, 0, T / 2), ...t.lasting(t.p, 'stand', t.R0, T / 2, T / 2)]).u, 1))));
     }
   }],
-  '58-9': ['가) 졸림 95의 밤, 침대 곁에 양동이. 두 시간. 나) 목마른 이가 양동이 위에 올라서 있고 물은 5m 밖. 한 시간. 고장: 딛고 선 양동이를 651번 쥐려 한다. 바른 답: 안 되는 것을 거듭 안 한다', () => {
+  '58-9': ['가) 졸림 95의 밤, 침대 곁에 양동이. 일곱 시간. 나) 목마른 이가 양동이 위에 올라서 있고 물은 5m 밖. 한 시간. 고장: 딛고 선 양동이를 651번 쥐려 한다. 바른 답: 안 되는 것을 거듭 안 한다', () => {
     const a = place({ h: 21.5, water: 5, sky: { wind: 1, air: { day: 20, night: 16 } }, who: { p: [-2.2, 0, 2], body: { sleepy: 95, tired: 40 } }, first: [{ kind: '침대', at: { p: [-3, 0, 2] } }, { kind: '양동이', at: { p: [-1.8, 0, 2] } }, { kind: '옷', at: { p: [-2.4, 0, 0.6] } }] });
-    a.run(2 * 3600);
+    a.run(7 * 3600);
     say('가) 양동이를 쥐려 한 수', grips(a, '양동이').length, '안 된 것', grips(a, '양동이').filter((d) => d.no).length, '|', acts(a, 10));
     const top = Math.max(...a.T.boxes(a.T.all().find((o) => o.kind === '양동이').k, now(a)).map((b) => b.c[1] + b.e[1])) || 0.3;
     for (const thirst of [30, 80]) {
