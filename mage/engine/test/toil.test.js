@@ -4,6 +4,8 @@ import ok from 'node:assert/strict';
 import { world, man, grip, rest, pose, carry, force } from './kit.js';
 import { ground, scene } from './kit4.js';
 import { strides, idles } from '../0-kernel/toil.js';
+import { points } from '../0-kernel/body.js';
+import { steady } from './skies.js';
 const more = { kinds: { 짐: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.2, 0.15, 0.1] }] } }, mats: { 돌: { dens: 2500 } } },
   sack = (kg) => ({ kinds: { 짐: { ...more.kinds.짐, parts: [{ ...more.kinds.짐.parts[0], fill: kg / 60 }] } }, mats: more.mats }),
   g = (w) => w.own.bodies.read.all()[0].g;
@@ -24,9 +26,9 @@ test('같은 길을 걸어도 무겁게 질수록, 비탈일수록, 물이 깊�
   more([5, 10, 20].map((laps) => walk({ laps })), '거리');
 });
 test('여느 걸음은 몸무게 1kg에 1km마다 0.5kcal쯤을 더 태운다. 비탈을 오르는 데는 오른 높이만큼이 넷 곱으로 든다', () => {
-  const J = strides({ kg: 63, load: 0, v: 1.35, d: 1000, up: 0, deep: 0 });
+  const J = strides({ kg: 63, load: 0, v: 1.35, d: 1000, up: 0, deep: 0 }).J;
   ok.ok(Math.abs(J / 4184 / 63 - 0.5) < 0.05, String(J / 4184 / 63));
-  const up = strides({ kg: 63, load: 0, v: 1.35, d: 1000, up: 100, deep: 0 }) - J;
+  const up = strides({ kg: 63, load: 0, v: 1.35, d: 1000, up: 100, deep: 0 }).J - J;
   ok.ok(Math.abs(up / (63 * 9.8 * 100) - 3.6) < 0.4, String(up / (63 * 9.8 * 100)));
   /* 가만히 있는 60kg은 한 시간에 60kcal쯤이다. 하루를 자고 깨어 있으면 1,800kcal 안팎 */ const day = 8 * idles(60, 1, 30) + 16 * idles(60, 0, 30);
   ok.ok(day > 1600 && day < 2000, String(day));
@@ -96,4 +98,34 @@ test('지친 팔로는 바로 다시 못 들고, 몇 분 쉬면 든다', () => {
     return !!r.s.T.of(r.k).at.hand;
   };
   ok.deepEqual([again(5), again(600)], [false, true]);
+});
+// 한 시간쯤 살며 허기로 빠진 기운(J)과 몸을 데운 것(J)을 따로 센다
+const burnt = (list, { kg = 20, more: x = sack(kg), ground: q = {}, first = [], sec = 1200 } = {}) => {
+  const w = world([man(1, [0, 0, 0], { strong: 16, body: { hunger: 20, thirst: 20, tired: 10, sleepy: 5, gut: 0 } })], [{ kind: '짐', at: { p: [0, 0, 0.6] } }, ...first], { 1: [[...list, rest(1e6)]] }, { more: x, ground: q }),
+    b = () => w.own.bodies.read.all()[0],
+    was = b().g.hunger;
+  let heat = 0;
+  for (let i = 0; i < sec / 60; i++) w.run(60), (heat += b().warm * 60);
+  return { J: ((b().g.hunger - was) / points(63).kcal) * 4184, heat, W: heat / sec, cold: b().g.cold };
+};
+const BACK = carry({ p: [0, 0, 0.6], like: '짐' }),
+  LAPS = Array.from({ length: 40 }, (_, i) => ({ act: { do: 'go', path: [i % 2 ? [-6, 0, 0] : [6, 0, 0]], pace: 0.3 } })),
+  HIT = Array.from({ length: 400 }, () => force({ p: [0, 0, 0.6], like: '짐' }, [0, -1, 0], 1, 3));
+test('태운 것은 하나다: 허기로 빠진 기운이 그대로 몸을 데우고, 바깥에 한 일만큼만 덜 데운다. 무슨 몸짓인지는 묻지 않는다', () => {
+  const still = burnt([]),
+    held = burnt([BACK]),
+    walk = burnt([BACK, ...LAPS]),
+    climb = burnt(LAPS, { ground: ground((x) => 15 * x) }),
+    hit = burnt(HIT),
+    say = JSON.stringify({ still, held, walk, climb, hit });
+  for (const o of [still, held, walk]) ok.ok(Math.abs(o.heat / o.J - 1) < 0.01, say);
+  ok.ok(held.J > still.J * 1.02 && walk.J > held.J * 1.3 && hit.J > still.J * 1.2, say);
+  /* 손으로 한 일은 태운 것의 넷에 하나가 밖으로 나간다 */ ok.ok(Math.abs((hit.J - hit.heat) / (hit.J - still.J) - 0.25) < 0.02, say);
+  /* 짝: 오른 높이만큼은 몸을 안 데운다 */ ok.ok(climb.J - climb.heat > 0.05 * climb.J, say);
+});
+test('힘껏 일하는 몸은 같은 추위에도 덜 춥다. 까닭은 태운 만큼이지 몸짓의 이름이 아니다: 살살 치면 가만있는 것과 비슷하다', () => {
+  const by = (list) => burnt(list, { more: { ...sack(20), top: { sky: steady({ air: { day: 4, night: 4 }, wind: 2 }) } }, sec: 900 }).cold,
+    soft = Array.from({ length: 400 }, () => force({ p: [0, 0, 0.6], like: '짐' }, [0, -1, 0], 0.02, 3)),
+    [still, weak, hard] = [[], soft, HIT].map(by);
+  ok.ok(hard < still - 5 && Math.abs(weak - still) < 0.35 * (still - hard), [still, weak, hard].join());
 });

@@ -9,7 +9,8 @@ import { make as firstOf } from './first.js';
 import { make as grownOf } from './grown.js';
 import { make as blood } from './blood.js';
 import { DUNG, ROOT } from '../0-kernel/soil.js';
-export const build = (land, { seed = 1, strict = false, people, minds: brains, saved, salt = 0 } = {}) => {
+/* 온 땅은 이만큼(초)까지만 그냥 살린다. 그보다 오래는 한 시간마다 저장하고 탈이 나면 서는 tools/village.mjs 로만 돌린다(사용자 지시 2026-12-27) */ const LONG = 26 * 3600;
+export const build = (land, { seed = 1, strict = false, people, minds: brains, saved, salt = 0, slots = 0 } = {}) => {
   const { known, truth } = land,
     W = wire(land, { seed, strict }),
     { own, sub, from } = W,
@@ -98,8 +99,14 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
     sub.placed(T.read.all().filter((o) => o.at.p).map((o) => o.k));
     C.react();
   }
+  let lived = 0;
   return {
     ...C,
+    run: (sec) => {
+      lived += sec;
+      if (known.name && !slots && lived > LONG) throw new Error('온 땅을 하루 넘게 살리는 길은 tools/village.mjs 하나다. 한 시간마다 저장하고 탈이 나면 선다');
+      return C.run(sec);
+    },
     // 저장. 외운 값과 기록은 넣지 않는다
     save: () => ({ own: Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.save()])), minds: [...minds].map(([k, m]) => [k, m.save()]) }),
     // 시험과 도구만 쓴다. 상태를 손으로 놓는 하나뿐인 길
