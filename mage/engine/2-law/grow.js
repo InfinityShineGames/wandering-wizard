@@ -103,7 +103,7 @@ export const make = (read, submit, truth) => {
     /* 썩은 것에서 나온 질소가 땅심을 돌려놓는다. 무엇이 썩은 것인지는 묻지 않는다 */ if (o.poor > 0.05) {
       let left = o.poor;
       for (const x of lying(o, ROOT, () => true)) {
-        const each = manure(things.mix(x.kind), x.s) * things.form(x.k).kg,
+        const each = manure(things.mix(x), x.s) * things.form(x.k).kg,
           n = each > 1e-6 ? Math.min(x.n, (left * DUNG) / each) : 0;
         if (n <= 1e-9) continue;
         ops.push(['things.lose', x.k, n, x.at, why.soil], ['growth.feed', o.k, (-n * each) / DUNG]);

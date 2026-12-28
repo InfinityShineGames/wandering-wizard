@@ -1,7 +1,7 @@
 // 젖고 마른다. 비와 고인 물이 적시고, 볕과 바람이 말린다. 놓인 것도 자라는 것도 입은 것도 몸도 같다. 날것이 품은 물은 껍질이 새는 만큼, 속에서 겉으로 나오는 만큼만 나간다. 불에 마르는 것은 heat 가 센다
 import { free, steamy, twice } from '../0-kernel/stuff.js';
 export const needs = {
-  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.sips', 'things.mix', 'things.damp', 'things.form', 'bodies.of', 'bodies.all', 'time.now', 'sky.air', 'sky.dew', 'sky.rain', 'sky.sun', 'sky.light', 'sky.wind', 'sky.fog', 'ground.water', 'ground.depth', 'ground.level', 'ground.cellOf', 'from.rain', 'from.covers', 'from.breeze', 'from.bath'],
+  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.sips', 'things.grain', 'things.mix', 'things.damp', 'things.form', 'bodies.of', 'bodies.all', 'time.now', 'sky.air', 'sky.dew', 'sky.rain', 'sky.sun', 'sky.light', 'sky.wind', 'sky.fog', 'ground.water', 'ground.depth', 'ground.level', 'ground.cellOf', 'from.rain', 'from.covers', 'from.breeze', 'from.bath'],
   submit: ['things.turn', 'things.lose', 'ground.pour'],
 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -39,7 +39,7 @@ export const make = (read, submit, truth, known) => {
   };
   // 품은 물이 이 열 분에 드나드는 몫. 공기가 더 축축하면 도로 먹는다. bath 물에 잠겼다
   const own = (O, o, t, bath) => {
-    const m = things.mix(o.kind);
+    const m = things.mix(o);
     if (!m.sap || m.sap > 0.99 || bodies.of(o.k)?.alive || truth.kinds[o.kind]?.alive || o.at.gut !== undefined || o.at.twig !== undefined || o.s.heat >= 100) return 0;
     const f = things.form(o.k),
       K = truth.kinds[o.kind] ?? {},
@@ -66,12 +66,13 @@ export const make = (read, submit, truth, known) => {
   const thing = (O, o, t, T) => {
     const m = mat(o),
       part = T / TEN;
-    if (!m.sip || kinds[o.kind].flows || o.at.gut !== undefined || o.at.twig !== undefined) return;
+    if (!m.sip || m.boils !== undefined || o.at.gut !== undefined || o.at.twig !== undefined) return;
+    /* 잘아진 것은 겉이 그만큼 넓어 빨리 먹는다 */ const quick = o.s.fine ? things.grain(o.k, 1) / things.grain(o.k) : 1;
     if (o.at.in !== undefined) {
       /* 물 담긴 그릇에 잠긴 것. 그 물을 함께 든 것끼리 나눈다 */ const sea = things.of(from.bath(o.k)?.sea ?? -1);
       if (sea) {
         const left = O.sea.get(sea.k) ?? sea.n,
-          kg = Math.min(left - 0.01, (1 - (o.s.wet ?? 0)) * things.sips(o.k));
+          kg = Math.min(left - 0.01, Math.min(1 - (o.s.wet ?? 0), SOAK * m.dry * part * quick) * things.sips(o.k));
         if (kg > 1e-6) {
           O.sea.set(sea.k, left - kg);
           O.push(['things.turn', o.k, { wet: kg / things.sips(o.k) }], ['things.lose', sea.k, kg, sea.at]);
@@ -94,7 +95,7 @@ export const make = (read, submit, truth, known) => {
     if (n) {
       if ((o.s.heat ?? 0) > HISS) return;
       /* 위에서 본 넓이에 떨어진 비와, 그동안 스밀 수 있는 만큼 가운데 적은 쪽 */ const g = things.form(o.k),
-        kg = (sky.rain() / 3600) * T * n * (g.hi[0] - g.lo[0]) * (g.hi[2] - g.lo[2]) * (by === o.k ? o.n : 1);
+        kg = (sky.rain() / 3600) * T * n * (g.hi[0] - g.lo[0]) * (g.hi[2] - g.lo[2]) * (by === o.k && !g.flows ? o.n : 1);
       return soak(O, o, Math.min(kg / things.sips(o.k), DRIP * m.dry * part * n));
     }
     if (!o.s.wet) return;
@@ -108,10 +109,10 @@ export const make = (read, submit, truth, known) => {
         O = Object.assign([], { left: new Map(), sea: new Map() });
       if (t % TEN === 0)
         for (const o of things.all()) {
-          const B = things.mix(o.kind).sap ? from.bath(o.k) : null,
+          const B = things.mix(o).sap ? from.bath(o.k) : null,
             d = own(O, o, t, !!B);
           if (Math.abs(d) < 1e-6) continue;
-          /* 물에 잠긴 것은 그 물을 먹고, 마르는 것은 공기로 간다 */ const kg = d * things.form(o.k).kg * o.n * (1 - (o.s.burnt ?? 0)) * things.mix(o.kind).sap;
+          /* 물에 잠긴 것은 그 물을 먹고, 마르는 것은 공기로 간다 */ const kg = d * things.form(o.k).kg * o.n * (1 - (o.s.burnt ?? 0)) * things.mix(o).sap;
           if (B?.sea) {
             const left = O.sea.get(B.sea) ?? things.of(B.sea).n;
             if (left + kg > 0.01) O.sea.set(B.sea, left + kg), O.push(['things.turn', o.k, { sere: d }], ['things.lose', B.sea, -kg, things.of(B.sea).at]);

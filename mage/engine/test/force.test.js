@@ -95,11 +95,11 @@ const spent = (w, k) => w.did(k).find((d) => d.do === 'force')?.sec;
 const knead = (n, late) => {
   const at = [[0, 0, 0.6], [0, 0, -0.6], [0.6, 0, 0]],
     L = at.slice(0, n).map((p, i) => body(i + 1, p, { dir: [-p[0], -p[2]], skill: { 굽기: 1 } })),
-    press = { act: { do: 'force', with: null, on: { p: [0, 0, 0], like: '메밀' }, dir: D, size: 1 } },
-    w = live(yard('hill', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '메밀', n: 2.4, at: { in: 0 } }, { kind: '샘물', n: 1, at: { in: 0 } }], people: L }), { plans: Object.fromEntries(L.map((q) => [q.key, [[...(q.key === 3 ? [rest(late)] : []), press, rest(9)]]])) }),
+    press = { act: { do: 'force', with: null, on: { p: [0, 0, 0], like: '메밀' }, dir: D, size: 1 }, till: { give: 0 } },
+    w = live(yard('hill', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '메밀', n: 2.4, at: { in: 0 }, s: { fine: 126700 } }, { kind: '샘물', n: 1, at: { in: 0 } }], people: L }), { plans: Object.fromEntries(L.map((q) => [q.key, [[...(q.key === 3 ? [rest(late)] : []), press, rest(9)]]])) }),
     kg = w.kg();
   w.run(4000);
-  ok.equal(w.many('반죽'), 4);
+  ok.ok(w.all('메밀')[0].shape, '덩이로 섰다');
   ok.ok(Math.abs(w.kg() - kg) < 1e-5, '치는 동안 무게는 같다');
   return L.map((q) => w.did(q.key).find((d) => d.do === 'force').sec);
 };
@@ -114,18 +114,18 @@ const hew = (n, late) => {
   return Array.from({ length: n }, (_, i) => spent(w, i + 1));
 };
 test('13-10 둘이 함께 두드리면 받은 일이 더해져 쌓인다. 셋째가 늦게 거들면 그만큼 일찍, 모두 같은 초에 끝나고 앞의 둘은 처음부터 센다. 베는 것도 치대는 것도 같다', () => {
-  for (const [work, late] of [
-    [hew, 60],
-    [knead, 100],
+  /* 이기는 일은 되어 가며 단단함이 달라져 꼭 반은 아니다 */ for (const [work, late, slack] of [
+    [hew, 60, 0],
+    [knead, 100, 0.05],
   ]) {
     const [a] = work(1, late),
       [b, c] = work(2, late),
       [d, e, f] = work(3, late);
     ok.equal(b, c);
-    ok.ok(Math.abs(b - a / 2) <= 1, `${a} ${b}`);
+    ok.ok(Math.abs(b - a / 2) <= 1 + slack * a, `${a} ${b}`);
     ok.equal(d, e);
-    ok.ok(Math.abs(f + late - d) <= 1, `${f} ${d}`);
-    ok.ok(Math.abs(d - (late + ((b - late) * 2) / 3)) <= 2, `${b} ${d}`);
+    ok.ok(Math.abs(f + late - d) <= 1 + slack * a, `${f} ${d}`);
+    ok.ok(Math.abs(d - (late + ((b - late) * 2) / 3)) <= 2 + slack * a, `${b} ${d}`);
   }
   /* 짝: 날이 없는 것으로는 안 갈린다 */ ok.equal(broke(chops(['뭉툭'])), Infinity);
 });

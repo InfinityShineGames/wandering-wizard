@@ -21,7 +21,7 @@ export const make = (read, submit, truth) => {
         sun = sky.sun(t);
       for (const { k } of things.all()) {
         const o = things.of(k),
-          m = o && things.mix(o.kind);
+          m = o && things.mix(o);
         if (!m?.rows.length || !(m.food > 0 || m.old > 0) || bodies.of(k)?.alive || o.at.twig !== undefined || o.at.gut !== undefined) continue;
         const K = truth.kinds[o.kind] ?? {};
         if (K.alive) continue;

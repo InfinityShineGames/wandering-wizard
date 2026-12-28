@@ -28,7 +28,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
       grown = (known.plants ?? []).map((_, i) => number(0, '포기', i)),
       spot = (a) => (a.in !== undefined ? { in: no[a.in] } : a.hung !== undefined ? { ...a, hung: no[a.hung] } : a.twig !== undefined ? { ...a, twig: grown[a.twig] } : a);
     own.time.do.step(start);
-    known.first.forEach((o, i) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: truth.first?.[i]?.s ?? {}, shape: o.shape, marks: o.marks }, spot(o.at), no[i]));
+    known.first.forEach((o, i) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: truth.first?.[i]?.s ?? {}, of: truth.first?.[i]?.of, shape: o.shape, marks: o.marks }, spot(o.at), no[i]));
     (known.joins ?? []).forEach((j, i) => own.joins.do.tie({ ...j, a: no[j.a], b: j.b === null ? 0 : no[j.b], by: j.by.k !== undefined ? { ...j.by, k: no[j.by.k] } : j.by, firm: truth.joins?.[i] ?? 1 }, number(0, '이음', i)));
     const G = grownOf(land, no);
     G.plants.forEach((o, i) => own.growth.do.sow(o, grown[i]));

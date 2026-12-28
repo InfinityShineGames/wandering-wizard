@@ -40,6 +40,8 @@ export const mix = (of, stuff) => {
     harm: sum((r) => r.harms),
     ash: sum((r) => r.ash) / dry,
     heat: sum((r) => r.heat) / dry,
+    /* 젖으면 붙는 만큼, 다 불리는 데 드는 물(kg). 마른 것 1kg에서 */ glue: sum((r) => r.glue) / dry,
+    drinks: sum((r) => r.drinks) / dry,
     rows: R,
   };
 };

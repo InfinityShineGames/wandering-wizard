@@ -16,7 +16,7 @@ export const make = (read, submit, truth, known) => {
   const under = (p, t) =>
     things
       .near(p, REACH, t)
-      .filter((q) => !kinds[q.kind].flows && things.at(q.k, t).p[1] < p[1] + 0.1)
+      .filter((q) => !things.form(q.k).flows && things.at(q.k, t).p[1] < p[1] + 0.1)
       .filter((q) => things.boxes(q.k, t).some((b) => ((c) => (c[0] - p[0]) * (c[0] - p[0]) + (c[2] - p[2]) * (c[2] - p[2]) < REACH * REACH && c[1] > p[1] - 2)(nearest(b, p))))
       .flatMap((q) => [q, ...(bodies.of(q.k) ? things.kept(q.k).filter((x) => x.at.worn !== undefined || x.at.back !== undefined || x.at.hand) : [])]);
   // top 쏟아지기 시작한 높이. 떨어지는 동안 지나온 것이 모두 맞는다

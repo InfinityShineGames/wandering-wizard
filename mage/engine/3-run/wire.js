@@ -107,7 +107,8 @@ export const wire = (land, { seed, strict }) => {
     currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream: own.ground.read.run, float, kinds: known.kinds }), {}),
     { bent, loads, built } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, sky: own.sky.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
     turns = turnsOf({ things: T, truth, known }),
-    works = worksOf({ things: T, time: own.time.read, turns, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), truth, known }),
+    bath = bathOf({ things: T, ground: own.ground.read, known, truth }),
+    works = worksOf({ things: T, time: own.time.read, turns, bath, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), truth, known }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm, works }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes, float }),
     // 여러 소유자에서 나오는 값
@@ -184,7 +185,7 @@ export const wire = (land, { seed, strict }) => {
       // 만들기와 자람:
       turns,
       works,
-      bath: bathOf({ things: T, ground: own.ground.read, known, truth }),
+      bath,
       // 병과 짐승:
     },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };

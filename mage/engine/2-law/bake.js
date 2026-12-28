@@ -18,7 +18,7 @@ const SPREAD = 1.4e-7,
 export const make = (read, submit, truth, known) => {
   const { things, bodies, fire, time, sky } = read;
   const one = (o, T, t, air) => {
-    const m = things.mix(o.kind);
+    const m = things.mix(o);
     if (!(m.sets.length || m.browns) || bodies.of(o.k)?.alive || fire.of(o.k) || o.at.gut !== undefined) return [];
     const heat = o.s.heat ?? air,
       was = o.s.core ?? air,

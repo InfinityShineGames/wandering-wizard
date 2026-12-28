@@ -25,8 +25,9 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
   const hard = (k, i = 0, p) => {
     if (!k) return bed(p).hard;
     const o = things.of(k),
+      /* 엉긴 덩이는 엉긴 만큼 단단하다 */ lump = kinds[o.kind].flows && o.shape,
       m = truth.mats[truth.kinds[o.kind]?.rind?.mat ?? things.form(k).parts[i]?.mat ?? kinds[o.kind].mat];
-    return m.soft ? LIMP : firmness(m, o.s.wet ?? 0, o.s.heat ?? 20);
+    return lump ? things.firm(k) : m.soft ? LIMP : firmness(m, o.s.wet ?? 0, o.s.heat ?? 20);
   };
   // 맞은 조각이 껍데기로 버티나 { th 두께, shell 둥근 반지름, part 껍데기로 버티는 몫, stand 벽이 제 면을 따라 눌리는 몫 }. 아니면 null. i 몇째 조각, l dir 그것의 자리에서 잰 맞은 점과 쪽
   // 둥글게 이어진 벽은 껍데기다. 판판한 바닥과 옆은 모서리 가까이에서만 두 조각이 서로를 버티고, 가운데로 갈수록 그냥 판이다
@@ -113,7 +114,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     for (const b of B) {
       const v = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
       for (const o of things.near(b.p, b.R + v + 0.6, t)) {
-        if (had.has(o.k) || (!things.still(o.k) && !bodies.of(o.k)) || kinds[o.kind].flows || o.at.hung !== undefined || o.at.twig !== undefined) continue;
+        if (had.has(o.k) || (!things.still(o.k) && !bodies.of(o.k)) || things.form(o.k).flows || o.at.hung !== undefined || o.at.twig !== undefined) continue;
         had.add(o.k);
         const s = { k: o.k, boxes: things.boxes(o.k, t), rub: mu(o.k), ...(bodies.of(o.k) || truth.mats[kinds[o.kind].mat].soft ? { gives: 1 } : {}) };
         if (walked && o.at.way) {

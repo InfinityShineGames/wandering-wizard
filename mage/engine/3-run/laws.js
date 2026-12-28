@@ -39,6 +39,7 @@ import * as drift from '../2-law/drift.js';
 import * as blow from '../2-law/blow.js';
 import * as slip from '../2-law/slip.js';
 // 만들기와 자람:
+import * as mash from '../2-law/mash.js';
 import * as turn from '../2-law/turn.js';
 import * as bake from '../2-law/bake.js';
 import * as rot from '../2-law/rot.js';
@@ -115,5 +116,6 @@ export const REACT = [
   ['skin', skin],
   // 만들기와 자람:
   ['turn', turn],
+  ['mash', mash],
   // 병과 짐승:
 ];

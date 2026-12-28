@@ -15,7 +15,7 @@ const GONE = 25,
   /* 이보다 덜 움직였고 덜 돌았으면 그 자리에 도로 앉은 것이다(m) */ SAME = 0.004;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, ground, joins, from } = read;
-  const flows = (k) => !!known.kinds[things.of(k).kind].flows;
+  const flows = (k) => things.form(k).flows;
   // 흐르는 것과 몸: 밑에 닿을 데까지 곧게
   const drop = (o, t) => {
     const w = things.at(o.k, t),

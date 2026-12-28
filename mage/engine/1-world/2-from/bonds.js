@@ -52,7 +52,7 @@ export const make = ({ things, bodies, time, cloak, kinds }) => {
       f = things.form(k),
       by = new Map();
     for (const q of things.near(p, f.reach + 0.05, t)) {
-      if (q.k === k || !things.still(q.k) || q.at.hung !== undefined || q.at.twig !== undefined || (kinds[q.kind].flows && f.flows)) continue;
+      if (q.k === k || !things.still(q.k) || q.at.hung !== undefined || q.at.twig !== undefined || (things.form(q.k).flows && f.flows)) continue;
       for (const b of boxes(k, t))
         for (const c of boxes(q.k, t)) {
           if (Math.abs(b.c[0] - c.c[0]) > b.e[0] + c.e[0] + NEAR || Math.abs(b.c[1] - c.c[1]) > b.e[1] + c.e[1] + 0.03 || Math.abs(b.c[2] - c.c[2]) > b.e[2] + c.e[2] + NEAR) continue;

@@ -19,7 +19,7 @@ export const make = (read, submit, truth, known) => {
     pace = (who) => PACE / (1.5 - 0.6 * skill(who)),
     cord = (kind) => truth.kinds[kind]?.cord ?? CORD,
     /* 한 가닥의 길이(m) */ long = (k) => ((things.form(k).bulk / 1000) * (known.kinds[things.of(k).kind].fill ?? 1)) / (3.1416 * cord(things.of(k).kind) * cord(things.of(k).kind)),
-    flows = (k) => !!known.kinds[things.of(k).kind].flows,
+    flows = (k) => things.form(k).flows,
     into = (k, p) => {
       const w = things.at(k, time.now());
       return spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], p.map((v, i) => v - w.p[i])).map((v) => Math.round(v * 1e4) / 1e4);
