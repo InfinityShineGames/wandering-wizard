@@ -240,3 +240,16 @@ test('등이 다 못 받친 짐만 땅에 끌리고, 끄는 힘은 짐의 겉과
   ok.equal(say, '1111,1110,1100', say);
   /* 바닥이 얼음 같으면 짐도 발도 함께 미끄러워 될 것은 그대로 된다 */ ok.equal(row(0.6, 0.006), '1110', row(0.6, 0.006));
 });
+test('비탈에서는 오르막이 느리고 내리막은 막히지 않는다. 문질림보다 가파르면 못 오르고 미끄러져 내려온다', () => {
+  const run = (s, up) => {
+    const dips = Array.from({ length: 1024 }, (_, i) => [-7.75 + 0.5 * (i % 32), -7.75 + 0.5 * Math.floor(i / 32), 100 * s * (8 + (-7.75 + 0.5 * (i % 32)))]),
+      from = up ? 2.25 : -2.25,
+      w = live(yard('sky', { dips, people: [one(1, [from, -s * (8 + from), 0.25], { dir: [up ? -1 : 1, 0] })] }), { plans: { 1: [[{ act: { do: 'go', path: [[-from, -s * (8 - from), 0.25]], pace: 0.3 } }, { act: { do: 'rest' }, for: 999 }]] } });
+    w.run(3);
+    return Math.abs(w.T.at(w.k(1), w.own.time.read.now()).p[0] - from);
+  };
+  /* 살과 흙은 0.65 */ const L = [0.1, 0.4, 0.55, 0.62, 0.8].map((s) => [run(s, 1), run(s, 0)]),
+    say = JSON.stringify(L);
+  ok.ok(L.every(([a, b], i) => b > 1.4 && a <= b + 0.05 && (!i || a <= L[i - 1][0] + 1e-9)), say);
+  ok.ok(L[0][0] > 1.5 && L[3][0] < 0.5 * L[0][0] && L[4][0] < 0.05, say);
+});

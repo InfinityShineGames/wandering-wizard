@@ -9,7 +9,7 @@ import { spin } from '../0-kernel/shape.js';
 import { strength } from '../1-world/2-from/pushes.js';
 import * as wrest from './tug.js';
 export const needs = {
-  read: ['from.can', 'things.of', 'things.dry', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed', 'from.now', 'from.nicks', 'from.need', 'from.rips'],
+  read: ['from.can', 'things.of', 'things.dry', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed', 'from.now', 'from.nicks', 'from.need', 'from.rips', 'from.glide'],
   submit: ['things.turn', 'things.move', 'things.let', 'things.gain', 'things.shape', 'ground.dig', 'blows.put', 'bodies.need', 'bodies.feel', 'bodies.learn', 'bodies.swing', 'news.put'],
 };
 // 이보다 덜 먹히면 튕긴다. 잠정

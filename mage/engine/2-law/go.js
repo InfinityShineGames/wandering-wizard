@@ -11,9 +11,7 @@ const RUN = 4.5,
   /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002,
   /* 물에서 짚고 오를 수 있는 높이는 키의 이만큼. 잠정 */ CLIMB = 0.4,
   /* 맨손으로 힘껏 끄는 힘(N, 힘 1). 잠정 */ PULL = 450,
-  /* 물인 줄 알고 들어서면 기슭에서 이만큼까지 뛰어내린다(m). 잠정 */ DROP = 2,
-  /* 이만큼마다 바닥을 다시 짚는다(m) · 한 분에 한 걸음도 못 가는 빠르기(m/s) */ STEP = 0.3,
-  CREEP = 0.01;
+  /* 물인 줄 알고 들어서면 기슭에서 이만큼까지 뛰어내린다(m). 잠정 */ DROP = 2;
 export const make = (read, submit, truth) => {
   const { things, bodies, time, ground, from } = read;
   const speed = (who, pace) => {
@@ -96,15 +94,15 @@ export const make = (read, submit, truth) => {
     return { W: W.filter((q, i) => !i || q.some((v, j) => v !== W[i - 1][j])) };
   };
   const len = (W) => W.reduce((s, q, i) => (i ? s + Math.sqrt((q[0] - W[i - 1][0]) * (q[0] - W[i - 1][0]) + (q[1] - W[i - 1][1]) * (q[1] - W[i - 1][1]) + (q[2] - W[i - 1][2]) * (q[2] - W[i - 1][2])) : 0), 0);
-  // 바닥이 달라지는 데(turns)까지의 점들 P 와 그 뒤의 점들 then
+  // 바닥이 달라지는 데(turns)까지의 점들 P 와 그 뒤의 점들 then. 길의 칸마다 짚는다
   const until = (W, turns) => {
     for (let i = 1; i < W.length; i++) {
       const a = W[i - 1],
         b = W[i],
-        n = Math.max(1, Math.ceil(len([a, b]) / STEP));
+        n = Math.max(1, Math.ceil(len([a, b]) / from.walls().C));
       for (let j = 1; j <= n; j++) {
         const q = a.map((v, x) => v + ((b[x] - v) * j) / n);
-        if ((i < W.length - 1 || j < n) && turns(q)) return { P: [...W.slice(0, i), q], then: W.slice(j < n ? i : i + 1) };
+        if ((i < W.length - 1 || j < n) && turns(q, j < n ? b : W[i + 1])) return { P: [...W.slice(0, i), q], then: W.slice(j < n ? i : i + 1) };
       }
     }
     return { P: W, then: [] };
@@ -176,9 +174,9 @@ export const make = (read, submit, truth) => {
       if (W.length < 2) return 0;
       if (up !== null && up !== 'stand' && up !== 'crawl') ops.push(['things.shape', who, from.up(who, 'stand')]);
       const want = speed(who, f.pace ?? 0.3),
-        v = Math.min(want, from.glide.walks(who, p));
-      /* 발이 헛돈다 */ if (v < CREEP) return 0;
-      const { P, then } = until(W, (q) => Math.min(want, from.glide.walks(who, q)) !== v);
+        v = Math.min(want, from.glide.walks(who, p, W.find((q) => len([p, [q[0], p[1], q[2]]]) > 1e-3) ?? p));
+      /* 한 분에 한 칸도 못 가면 발이 헛도는 것이다 */ if (v * 60 < from.walls().C) return 0;
+      const { P, then } = until(W, (q, to) => Math.min(want, from.glide.walks(who, q, to)) !== v);
       ops.push(['things.move', who, 1, things.of(who).at, { way: P, from: t, v, end: t + Math.max(1, Math.ceil(len(P) / v)) }]);
       submit(ops, who);
       return then.length ? { then } : 1;

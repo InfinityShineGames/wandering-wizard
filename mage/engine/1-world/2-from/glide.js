@@ -49,10 +49,16 @@ export const make = ({ things, bodies, ground, floors, clear, grips, afloat, dra
       f = foot(k, p);
     return f ? Math.max(0, f.mu - Math.sqrt(f.up[0] * f.up[0] + f.up[1] * f.up[1])) * weighs(k, kg, p) : afloat(k, p) ? 0 : Infinity;
   };
-  // p 를 디디고 낼 수 있는 빠르기(m/s). 발이 땅을 미는 만큼만 나아간다. 헤엄치는 데는 묻지 않는다
-  const walks = (k, p) => {
+  // p 를 디디고 q 쪽으로 낼 수 있는 빠르기(m/s). 발이 땅을 미는 만큼만 나아가고, 내리막은 거들고 오르막은 깎는다. 옆으로 기운 만큼은 버티는 데 쓴다. 헤엄치는 데는 묻지 않는다
+  const walks = (k, p, q) => {
     const f = foot(k, p),
-      free = f ? Math.max(0, f.mu - Math.sqrt(f.up[0] * f.up[0] + f.up[1] * f.up[1])) / GAIT : Infinity;
+      x = q[0] - p[0],
+      z = q[2] - p[2],
+      n = Math.sqrt(x * x + z * z);
+    if (!f || n < 1e-9) return Infinity;
+    const up = (f.up[0] * x + f.up[1] * z) / n,
+      side = (f.up[1] * x - f.up[0] * z) / n,
+      free = Math.max(0, Math.sqrt(Math.max(0, f.mu * f.mu - side * side)) - up) / GAIT;
     return free * free;
   };
   // 서 있지 못하고 미끄러지나
