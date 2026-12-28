@@ -3,7 +3,7 @@ import { chance } from '../0-kernel/rand.js';
 import { boxOf, bounds, heap, moved, NOTURN } from '../0-kernel/shape.js';
 import { make as things } from '../1-world/1-own/things.js';
 import { chord } from '../0-kernel/heat.js';
-import { points as worth } from '../0-kernel/body.js';
+import { LURE, points as worth } from '../0-kernel/body.js';
 import { catches, clear, points, FAR } from '../0-kernel/sight.js';
 // 선 사람의 눈높이(m)
 const EYE = 1.55;
@@ -105,7 +105,7 @@ export const make = ({ known, truth, mind, from }) => {
       bed: q.at.bed ?? null,
       start: truth.start ?? 0,
       eats,
-      lure: truth.common?.lure ?? {},
+      lure: LURE,
       /* 이름을 아는 것. 늘 보고 살면서 먹지 않았으면 먹는 것이 아닌 줄 안다 */ names: q.knows?.names ?? truth.common?.kinds ?? [],
       places,
       on,

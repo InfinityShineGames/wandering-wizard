@@ -144,5 +144,9 @@
 {"id":143,"kind":"몸","law":"몸은 겉넓이만큼 열을 잃고 무게만큼 열을 담으므로, 가벼운 몸이 같은 데서 더 빨리 식는다","where":["engine/2-law/chill.js:one","engine/0-kernel/heat.js:chills"],"scene":"아이와 어른이 똑같이 식던 것","at":"12-28 17:55"},
 {"id":144,"kind":"세계","law":"막힌 데의 공기에는 양이 있어, 타는 것이 쓴 만큼 줄고 틈으로 든 만큼 찬다","where":["engine/1-world/2-from/burn.js:draws","engine/1-world/2-from/room.js:air"],"scene":"뚜껑 닫은 상자 속의 불이 끝없이 타던 것","at":"12-28 17:55"},
 {"id":145,"kind":"세계","law":"불의 세기는 그 겉에 스치는 공기를 따라 늘고, 빼앗기는 열과 맞은 물만큼 준다","where":["engine/1-world/2-from/burn.js:strength","engine/2-law/burn.js:minute"],"scene":"센 바람과 비가 불의 세기를 안 바꾸던 것","at":"12-28 17:55"},
-{"id":146,"kind":"세계","law":"성긴 것으로 덮은 데는 그 사이로 바람이 든 만큼 드러난 것이다","where":["engine/1-world/2-from/bonds.js:view","engine/1-world/2-from/cloak.js:airs"],"scene":"발로 덮은 사람이 이불을 덮은 사람만큼 따뜻하던 것","at":"12-28 17:55"}
+{"id":146,"kind":"세계","law":"성긴 것으로 덮은 데는 그 사이로 바람이 든 만큼 드러난 것이다","where":["engine/1-world/2-from/bonds.js:view","engine/1-world/2-from/cloak.js:airs"],"scene":"발로 덮은 사람이 이불을 덮은 사람만큼 따뜻하던 것","at":"12-28 17:55"},
+{"id":147,"kind":"몸","law":"숨은 느낌 하나다. 입이 물에 잠겨 있는 동안 막힌 만큼 차고, 나오면 그때 트인다","where":["2-law/sense/self.js","0-kernel/body.js:DEAD"],"scene":"일어선 뒤에도 다음 분까지 숨이 막힌 줄 알아 1분에 스무 번 다시 일어서던 것","at":"12-28 18:03"},
+{"id":148,"kind":"몸","law":"코와 혀는 타고나기를 어떤 냄새와 빛깔에 끌리고 어떤 것을 꺼린다. 겪어 본 적 없는 것이 나을지 나쁠지의 짐작이 그만큼 기운다","where":["0-kernel/body.js:LURE","2-mind/parts/life.js:takes luck"],"scene":"마가 앞에 있는데 뒷거름을 열 시간에 4.75kg 해 보려고 먹던 것","at":"12-28 18:03"},
+{"id":149,"kind":"마음","law":"까닭 모르게 달라진 것은 달라진 데에 기억으로 남고, 거기 다시 있어 보니 안 그러면 잊는다","where":["2-mind/parts/life.js:roved drift"],"scene":"침대 둘레만 춥게 했더니 떠났다가 잊고 되돌아가기를 되풀이하던 것","at":"12-28 18:03"},
+{"id":150,"kind":"마음","law":"처음 기억에서 재 본 적 없는 것은 모르는 것이다. 겪어서 괜찮더라로 치지 않는다","where":["2-mind/parts/life.js:cue"],"scene":"곁에 있던 돌 때문에 앓게 해도 먹은 것만 탓하던 것","at":"12-28 18:03"}
 ]
