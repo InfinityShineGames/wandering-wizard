@@ -102,9 +102,15 @@ test('들고 누우면 배 위에 있다. 팔이 지치면 배에 내려앉고 �
     }
     return [[...S].join(' · '), deep < 0.03, w.T.pose(me)];
   };
-  ok.deepEqual(run(15), ['서서 땅 · 서서 쥠 · 누워 쥠 · 누워 몸 위', true, 'stand']);
+  /* 배 위에 있던 것은 발치로 내려가 있어 도로 누울 수 있다 */ ok.deepEqual(run(15), ['서서 땅 · 서서 쥠 · 누워 쥠 · 누워 몸 위 · 누워 땅', true, 'lie']);
   ok.deepEqual(run(15, { tall: 1.2 })[1], true);
   /* 짝: 가벼우면 내려놓지 않는다 */ ok.deepEqual(run(0.4), ['서서 땅 · 서서 쥠 · 누워 쥠', true, 'lie']);
+  /* 누울 데에 짐이 있으면 못 눕고, 비켜 있으면 눕는다 */ const down = (z) => {
+    const w = world([man(1, [0, 0, 0])], [{ kind: '짐', at: { p: [0, 0, z] } }], { 1: [[rest(1), pose('lie'), rest(900)]] }, { more: { kinds: { 짐: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.12, 0.1, 0.12] }] } } } });
+    w.run(9);
+    return w.T.pose(w.k(1));
+  };
+  ok.deepEqual([down(-0.5), down(-1.2)], ['stand', 'lie']);
 });
 test('밑의 것이 가면 위의 것은 받치는 동안만 함께 간다. 사람이든 들린 널이든 쓰러지는 기둥이든 같다', () => {
   const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
@@ -150,6 +156,15 @@ test('일어서는 몸은 낼 수 있는 힘으로 위의 것을 민다: 그냥 
   ok.ok(broke[0] === 'stand' && broke[1] > 1, broke.join());
   /* 짝: 거인도 두꺼운 널은 못 부순다. 아이도 가벼운 널은 든다 */ ok.deepEqual(up({ ...giant, nail: 1, th: 0.06 }), ['lie', 1, 2]);
   ok.deepEqual(up({ tall: 1.1, kg: 18 }), ['stand', 1, 0]);
+});
+test('일어서는 몸을 누르는 것은 무게다. 짚이든 천이든 널이든 들 만하면 발치로 흘러내리고 머리를 안 다친다. 못 들 만하면 못 일어난다', () => {
+  const up = (mat, dens, kg) => {
+    const w = world([man(1, [0, 0, 0], { dir: [0, 1], at: { pose: 'lie' } })], [{ kind: '덮개', at: { p: [0, 0.281, 0] } }], { 1: [[rest(2), pose('stand'), rest(60)]] }, { more: { ...tools, mats: { ...tools.mats, 짚더미: { soft: 1, dens: 150, hard: 8e6 }, 이불: { soft: 1, dens: 300, hard: 8e6 } }, kinds: { ...tools.kinds, 덮개: { mat, parts: [{ block: [0, kg / dens / 8 / 0.54, 0], h: [0.6, kg / dens / 8 / 0.54, 0.9] }] } } } });
+    w.run(14);
+    const o = w.T.all().filter((x) => x.kind === '덮개');
+    return [w.T.pose(w.k(1)), Math.max(...o.map((x) => w.T.at(x.k, w.own.time.read.now()).p[1])) > 0.2, !!w.own.bodies.read.of(w.k(1)).wounds.head];
+  };
+  for (const [mat, dens] of [['짚더미', 150], ['이불', 300], ['나무', 560]]) ok.deepEqual([3, 20, 60, 300].map((kg) => up(mat, dens, kg)), [['stand', false, false], ['stand', false, false], ['lie', true, false], ['lie', true, false]], mat);
 });
 test('비스듬히 기댄 것도 몸 위를 덮으면 밀린다: 한 끝이 땅에 닿은 가벼운 가리개는 밀고 일어나고, 돌로 된 것 밑에서는 못 일어난다', () => {
   const under = (mat, x = 0.1) => {

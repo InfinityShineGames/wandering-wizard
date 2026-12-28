@@ -1,5 +1,5 @@
 // 자세를 바꾸는 몸. 몸이 들어설 데에 있는 것은 몸이 미는 힘을 받고, 몸은 그만큼 도로 눌린다. 들리는지 · 미끄러지는지 · 끊기는지 · 부러지는지 · 끄떡없는지는 받침과 떨어짐의 법칙이 그 힘으로 정한다
-import { moved, boxOf, overlap, facing, spanAt, lowOver } from '../../0-kernel/shape.js';
+import { moved, boxOf, overlap, facing, spanAt, lowOver, spin } from '../../0-kernel/shape.js';
 import { SHIFT, TAKES } from '../../0-kernel/body.js';
 import { FULL, might } from './pushes.js';
 import { RISE, SQUEEZE } from './under.js';
@@ -35,7 +35,6 @@ export const make = ({ things, bodies, kinds, truth, time, up, glide }) => {
         .boxes(o.k, t)
         .map((b, i) => ({ ...b, i }))
         .filter((b) => {
-          if (matOf(o, b.i)?.soft) return false;
           const in2 = B.some((a) => overlap(b, a) > SQUEEZE && lowOver(b, a) > m.p[1] + RISE),
             on = A.some((a) => over(a, b) && ((low) => low > top - NEAR && low < (still ? top : now) + NEAR)(lowOver(b, a)));
           bars ||= in2 || (on && still);
@@ -61,7 +60,12 @@ export const make = ({ things, bodies, kinds, truth, time, up, glide }) => {
         v = L.length ? (head(m.shape.map((s) => moved(boxOf(s), m.p, m.q))) - head(things.boxes(b.k, time.now()))) / TAKES(g.pose) : 0,
         N = (FULL * might(b)) / Math.max(1, L.length);
       if (!(v > 0)) return [];
-      const F = [0, N * glide.bears(b.k, [0, N, 0]), 0],
+      const axis = (o, q) => ((d, n) => d.map((y) => y / n))(...((d) => [d, Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])])(spin(q, o.rod[1].map((y, i) => y - o.rod[0][i])))),
+        a = axis(things.form(b.k).parts[0], things.at(b.k, time.now()).q),
+        /* 누운 몸이 서면 위를 보던 배가 발 쪽을 본다. 얹힌 것은 그리로 밀려 내려간다. 돌아간 만큼은 지난 때의 몫이다 */ turned = (1 - Math.max(0, Math.min(1, (b.hands.end - time.now() + ago / 2) / TAKES(g.pose)))) * Math.max(0, axis(m.shape[0], m.q)[1] - a[1]),
+        way = [-a[0] * turned, Math.sqrt(Math.max(0, 1 - turned * turned)), -a[2] * turned],
+        s = glide.bears(b.k, way.map((y) => y * N)),
+        F = way.map((y) => y * N * s),
         lost = [0, 0, 0];
       return L.flatMap((x) => (x.k === k ? [{ who: b.k, p: x.p, F, v, lost }] : k === b.k ? [{ who: b.k, p: x.p, F: F.map((y) => -y), v, lost }] : []));
     });

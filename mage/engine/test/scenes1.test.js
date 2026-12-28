@@ -1,7 +1,7 @@
 // 묶음 1의 장면. 마음은 대역이고 몸과 물건의 법칙만 본다. 앞 검토에서 깨진 것을 하나씩 남긴다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { world, man, go, grip, lay, gulp, pose, drop, rest } from './kit.js';
+import { world, man, go, grip, lay, gulp, pose, drop, rest, tug } from './kit.js';
 const same = (a, b) => ok.equal(JSON.stringify(a), JSON.stringify(b));
 test('걷는 동안 저장해 이어도 끝까지 걷는다. 먹는 동안에도', () => {
   const P = { 1: [[go([5, 0, 0])]], 2: [[grip([0, 0, 4], '빵'), gulp({ hand: 0 })]] },
@@ -68,20 +68,25 @@ test('걷는 사람의 손에 든 빵을 쫓아가 붙잡는다. 서서 뻗기�
   same(run(1), { hand: [1, 2] });
   same(run(0), { hand: [1] });
 });
-test('먹던 빵을 남이 쥐면 그때까지 먹은 만큼은 몸속에 있고, 먹던 사람은 끊긴다', () => {
-  const w = world([man(1, [-0.4, 0, 0]), man(2, [0.9, 0, 0])], [{ kind: '빵', at: { p: [0, 0, 0] } }], { 1: [[grip([0, 0, 0], '빵'), gulp({ hand: 0 })]], 2: [[rest(50), { act: { do: 'join', how: 'grip', what: { p: [0, 0, 0], like: '빵' }, n: 1 } }]] });
-  w.run(45);
-  const hand = w.T.at(w.T.held(w.k(1))[0].k, 0).p;
-  w.bench.minds.get(w.k(2)).load({ key: 2, n: 0, plans: [[go([0.4, 0, 0]), grip(hand, '빵')]] });
-  w.own.bodies.do.begin(w.k(2), null);
-  w.run(20);
-  const L = w.show('빵'),
-    eaten = L.find((x) => x[1].gut)[0],
-    left = L.find((x) => x[1].hand);
-  ok.ok(eaten > 0.05 && eaten < 0.9);
-  /* 그새 조금 삭았다 */ ok.ok(eaten + left[0] > 0.97 && eaten + left[0] <= 1.0001);
-  same(left[1], { hand: [1, 2] });
-  ok.ok(w.did(1).some((d) => d.do === 'gulp' && d.cut));
+test('먹던 빵을 남이 쥐면 함께 쥔 채 이어 먹는다. 더 센 이가 당겨 가면 거기서 끊기고, 그때까지 먹은 만큼은 몸속에 있다', () => {
+  const run = (...act) => {
+    const w = world([man(1, [-0.4, 0, 0]), man(2, [0.9, 0, 0], { strong: 24 })], [{ kind: '빵', at: { p: [0, 0, 0] } }], { 1: [[grip([0, 0, 0], '빵'), gulp({ hand: 0 })]], 2: [[rest(50), { act: { do: 'join', how: 'grip', what: { p: [0, 0, 0], like: '빵' }, n: 1 } }]] });
+    w.run(45);
+    const hand = w.T.at(w.T.held(w.k(1))[0].k, 0).p;
+    w.bench.minds.get(w.k(2)).load({ key: 2, n: 0, plans: [[go([0.4, 0, 0]), grip(hand, '빵'), ...act]] });
+    w.own.bodies.do.begin(w.k(2), null);
+    w.run(100);
+    const L = w.show('빵'),
+      eaten = L.filter((x) => x[1].gut).reduce((n, x) => n + x[0], 0),
+      left = L.find((x) => x[1].hand);
+    /* 그새 조금 삭았다 */ ok.ok(eaten + left[0] > 0.97 && eaten + left[0] <= 1.0001);
+    return { eaten, hand: left[1].hand, cut: w.did(1).some((d) => d.do === 'gulp' && d.cut) };
+  };
+  const a = run(),
+    b = run(tug());
+  same([a.hand, a.cut], [[1, 2], false]);
+  same([b.hand, b.cut], [[2], true]);
+  ok.ok(b.eaten > 0.05 && a.eaten > b.eaten + 0.1, `${a.eaten} ${b.eaten}`);
 });
 test('사람이 앉은 받침은 무거워 못 든다. 아무도 없으면 든다', () => {
   const run = (sits) => {
