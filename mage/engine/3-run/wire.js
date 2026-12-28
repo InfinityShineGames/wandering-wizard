@@ -168,7 +168,7 @@ export const wire = (land, { seed, strict }) => {
       cap: hold.cap,
       strand: hold.strand,
       grips: hold.grips,
-      glide: glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, time: own.time.read }),
+      glide: glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, afloat: (k, p) => p[1] <= (float.at(k, p) ?? -Infinity) + 0.2, time: own.time.read }),
       spun: hold.spun,
       seat: hold.seat,
       root: hold.root,
