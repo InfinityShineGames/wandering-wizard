@@ -1,11 +1,13 @@
 // 겪어 재기: 이 땅에 있는 것들을 빈 땅에 놓아 보고, 곁에서 지켜본 사람의 눈과 몸으로 달라지는 것을 적는다 (docs/MIND.md 4-2)
-//   node tools/raise.mjs <땅> [몫/모두]   → run/raise/<땅>-<몫>.json. 모두 모이면 node tools/raise.mjs <땅> join → engine/0-land/<땅>/lived.json
+//   node tools/raise.mjs <땅> [몫/모두] [이름,이름 …] [body]   → run/raise/<땅>-<몫>.json. body 는 몸에 대는 줄만
+//   node tools/raise.mjs <땅> again [갈래] [body]   지금 engine/test/lived.json 이 겪은 것들을 지금 법칙으로 다시 겪어 거기에 넣는다. 잰 때의 법칙 지문도 함께 적는다(engine/test/stamp.js)
 // 무엇을 무엇에 댈지 사람이 고르지 않는다. 같은 재질과 비슷한 크기로 묶고, 묶음마다 처음 모습마다 모두 댄다
 // 재질의 숫자는 묶을 때만 쓰고, 적는 것은 모두 지각이 준 값이다
 import { world, man, rest } from '../engine/test/kit.js';
 import { wild, ground } from '../engine/test/kit4.js';
 import { load } from '../engine/0-land/load.js';
 import { boxOf, bounds } from '../engine/0-kernel/shape.js';
+import { stamp } from '../engine/test/stamp.js';
 const HOUR = 3600,
   FAR = 6;
 // 하루의 어느 때, 어떤 하늘
@@ -169,7 +171,31 @@ export const states = (R) => {
 };
 const /* 덮어 두고 걷어 보기까지(초) */ LONG = 6 * HOUR,
   /* 몸에 댈 때: 곁에 앉기 · 그 위에 눕기 · 덮고 눕기 */ BODY = { hunger: 50, thirst: 50, tired: 50, sleepy: 60, cold: 40 };
-if (process.argv[1]?.endsWith('raise.mjs')) {
+// 다시 겪어 넣기. 몸의 줄만 다시 쟀으면 물건끼리의 줄은 앞의 것과 앞의 지문을 그대로 둔다
+const again = async (land, ways, bodyOnly) => {
+  const fs = await import('node:fs'),
+    { spawn } = await import('node:child_process'),
+    F = new URL('../engine/test/lived.json', import.meta.url),
+    old = JSON.parse(fs.readFileSync(F, 'utf8')),
+    likes = [...new Set(old.look.map((l) => l.like))],
+    law = stamp(land, likes),
+    N = Array.from({ length: ways }, (_, i) => i),
+    ends = await Promise.all(N.map((i) => new Promise((go) => spawn(process.execPath, [new URL(import.meta.url).pathname, land, `${i}/${ways}`, likes.join(), ...(bodyOnly ? ['body'] : [])], { stdio: ['ignore', 'inherit', 'inherit'] }).on('close', go))));
+  if (ends.some((c) => c !== 0)) throw new Error('겪다가 멈춘 갈래가 있다. 아무것도 넣지 않았다');
+  const L = N.map((i) => JSON.parse(fs.readFileSync(new URL(`../run/raise/${land}-toy-${i}.json`, import.meta.url), 'utf8'))),
+    /* 갈래로 나눠 겪어도 하나로 겪은 것과 차례가 같게 */ all = (k, by) => L.flatMap((o) => o[k]).sort((a, b) => (a[by] ?? 1e9) - (b[by] ?? 1e9)),
+    same = JSON.stringify(L[0].look) === JSON.stringify(old.look);
+  if (bodyOnly && !same) throw new Error('겪은 것들의 처음 모습이 달라졌다. body 를 빼고 모두 다시 재야 한다');
+  const out = { look: L[0].look, things: bodyOnly ? old.things : all('things', 'a'), body: all('body', 'b'), hands: bodyOnly ? old.hands : all('hands', 'a'), law: { things: bodyOnly ? old.law?.things : law, body: law } };
+  fs.writeFileSync(F, JSON.stringify(out));
+  for (const k of ['look', 'things', 'body', 'hands']) {
+    const A = new Set(old[k].map((r) => JSON.stringify(r))),
+      B = new Set(out[k].map((r) => JSON.stringify(r)));
+    console.log(k, old[k].length, '→', out[k].length, '줄 · 달라졌거나 새로 생긴 줄', [...B].filter((r) => !A.has(r)).length, '· 없어진 줄', [...A].filter((r) => !B.has(r)).length);
+  }
+};
+if (process.argv[1]?.endsWith('raise.mjs') && process.argv[3] === 'again') await again(process.argv[2], +(process.argv.slice(4).find((x) => +x > 0) ?? 2), process.argv.includes('body'));
+else if (process.argv[1]?.endsWith('raise.mjs')) {
   const land = process.argv[2] ?? 'brook',
     [part, all] = (process.argv[3] ?? '0/1').split('/').map(Number),
     only = process.argv[4]?.split(','),
