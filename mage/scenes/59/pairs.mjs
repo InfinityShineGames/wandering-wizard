@@ -34,13 +34,13 @@ pair('숨 두 번: 두 번 막히면 한 번보다 더 앓는다', () => {
   const L = [1, 2, 4].map(run);
   return [L[2] > 2 * L[0], '2분씩 한 번, 두 번, 네 번 막힌 뒤의 앓음 ' + L];
 });
-// 완만히 깊어지는 물. 안은 이가 들어가 눕는다. 아이의 키 0.6m
+// 완만히 깊어지는 물. 안은 이가 들어가 눕는다. 아이의 키 0.6m. 누운 이의 손에 선 아이의 입은 바닥에서 0.82m라 물은 그보다 깊다. 80cm이던 때는 입이 물낯 위 2cm였다
 const slope = (d) => ground((x) => (x > 0 ? -Math.min(d, 40 * x) : 0), (x) => (x > 0 ? Math.min(d, 40 * x) : 0));
 const since = (w, key, more, most = 200) => { let t0 = -1; const wet = () => w.bench.from.float.under(w.k(key), w.own.time.read.now()); for (let i = 1; i < most; i++) { w.run(1); if (t0 < 0 && wet()) t0 = i; if (t0 >= 0 && i === t0 + more) break; } return [t0, r(w.bench.sense.near(w.k(key)).self.g.breath, 10)]; };
 pair('안긴 아이의 숨: 물에 잠긴 때부터 막힌다. 분의 어디인지와 상관없다', () => {
-  const run = (s) => since(world([man(1, [0, 0, 0], { body: B0, strong: 20 }), man(2, [0, 0, 0.5], { tall: 0.6, kg: 6, age: 1, body: { ...B0, tired: 99 } })], [], { 1: [[{ act: { do: 'join', how: 'grip', what: { p: [0, 0, 0.5], face: 2 } } }, go([3, -0.8, 0]), pose('lie'), rest(1e6)]], 2: [[rest(1e6)]] }, { ground: slope(80), more: { top: { start: 36000 + s } } }), 2, 25);
+  const run = (s) => since(world([man(1, [0, 0, 0], { body: { ...B0, tired: 99 }, strong: 20 }), man(2, [0, 0, 0.5], { tall: 0.6, kg: 6, age: 1, body: { ...B0, tired: 99 } })], [], { 1: [[{ act: { do: 'join', how: 'grip', what: { p: [0, 0, 0.5], face: 2 } } }, go([3, -0.84, 0]), pose('lie'), rest(1e6)]], 2: [[rest(1e6)]] }, { ground: slope(84), more: { top: { start: 36000 + s } } }), 2, 25);
   const L = [0, 15, 30, 45].map(run);
-  return [L.every((x) => Math.abs(x[1] - 25 / 2.4) < 1.5), '[잠긴 초, 25초 뒤 모자란 만큼(10.4라야)] ' + JSON.stringify(L)];
+  /* 가벼운 몸은 1kg마다 더 태운다: 몸무게의 -1/4제곱 */ const must = (25 / 2.4) * Math.sqrt(Math.sqrt(63 / 6)); return [L.every((x) => Math.abs(x[1] - must) < 1.5), `[잠긴 초, 25초 뒤 모자란 만큼(${r(must, 10)}이라야)] ` + JSON.stringify(L)];
 });
 pair('기는 몸의 숨: 기어서 잠긴 때부터 막힌다', () => {
   const run = (s) => since(world([man(1, [-1, 0, 0], { body: { ...B0, tired: 99 } })], [], { 1: [[pose('crawl'), go([6.5, -0.6, 0]), rest(1e6)]] }, { ground: slope(60), more: { top: { start: 36000 + s } } }), 1, 14);
