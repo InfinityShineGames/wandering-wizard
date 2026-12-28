@@ -116,7 +116,7 @@ export const wire = (land, { seed, strict }) => {
     works = worksOf({ things: T, time: own.time.read, turns, bath, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), truth, known }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm, works }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes, float }),
-    muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, open: breeze.round }),
+    muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, ground: own.ground.read }),
     // 여러 소유자에서 나오는 값
     from = {
       up,
