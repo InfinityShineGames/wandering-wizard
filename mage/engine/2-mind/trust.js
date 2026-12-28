@@ -3,8 +3,9 @@ import { make as linesOf } from './lines.js';
 import { once } from './once.js';
 import { gap } from './memory.js';
 import { overlap } from '../0-kernel/shape.js';
-import { AWAY, LATE } from './recall.js';
+import { AWAY, DAY, LATE } from './recall.js';
 import { edge } from './worth.js';
+import { exp, ln } from '../0-kernel/num.js';
 import { unsure, shows, shocked, credit } from './credit.js';
 const /* 한 번도 안 찾아본 사람이 찾는 데 들 줄로 여기는 분. 찾아볼수록 겪은 것으로 바뀐다. 잠정 */ SEEK = 90;
 const /* 겪어 본 틈(m)에서 이만큼 더 멀어도 같은 줄로 친다. 겪어 재기가 틈을 0.15씩 벌리는 것의 반 · 이보다 멀면 재 보지 않는다 */ SLACK = 0.075;
@@ -107,6 +108,8 @@ export const make = (C, M, X, R) => {
   /* 바닥에 가 있는 느낌은 더 풀리는지 느낄 수 없다. 남은 만큼만 드러난다(credit 의 blind 와 같다) */ const bares = (m, key, g, x, h) => Math.min(1, (m.self.g[g] ?? 0) / dim(m, key, g)) * shows(once(m, 'dim ' + key, () => cue(m, key, 1)), g, x, h, how(m));
   // 느낌 g 를 풀 것을 찾아 나서면 얼마 만에 찾나(분). 찾아본 만큼 겪은 것으로 바뀐다
   const search = (m, g) => ((h) => (h ? (SEEK + h.min) / (1 + h.got) : SEEK))(m.hunt[g]);
+  // 거기를 old 분 만에 다시 보면 느낌 g 를 풀 것이 새로 있을 만큼 0 ~ 1. 오래 안 본 데일수록 크고, 여태 다시 보고도 못 찾은 때(saw)가 쌓일수록 작다. 하루보다 오래된 것은 다 같다
+  const fresh = (m, g, old) => ((h, n) => 1 - exp((1 + (h?.got ?? 0)) * ln((SEEK + (h?.saw ?? 0)) / (SEEK + (h?.saw ?? 0) + n))))(m.hunt[g], Math.min(DAY, Math.max(0, old)));
   // 물건끼리 무엇이 어떻게 됐나, 될 줄 알았는데 안 됐나. 한 가지 일은 한 번만 센다
   const watch = (m) => {
     const L = things(m),
@@ -225,5 +228,5 @@ export const make = (C, M, X, R) => {
     /* 곁까지 와서 둘러보았는데도 안 보이는 데는 볼 것이 없는 데다 */ for (const q of X.edge(m)) if (gap(m.self.p, [q.p[0], m.self.p[1], q.p[2]]) < 2.2) m.when[q.cell] = v.t;
     return 0;
   };
-  return { N, things, borne, base, all, felt, over, boxes, size, wide, between, laid, shut, load, about, dim, bares, search, watch, born, learn, visited };
+  return { N, things, borne, base, all, felt, over, boxes, size, wide, between, laid, shut, load, about, dim, bares, search, fresh, watch, born, learn, visited };
 };

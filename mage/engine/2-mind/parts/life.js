@@ -21,11 +21,11 @@ export const make = (C, M, W, X) => {
     V = price(C, X, R, B, F),
     H = hands(C, W, X, R, B, F),
     P = peek(A, B, F, V);
-  const { base, felt, shut, load, things, search, born, learn, visited } = B;
+  const { base, felt, shut, load, things, fresh, born, learn, visited } = B;
   const { kin, eats, flows, roomOf, rise, gaps, sleeps, belief } = R;
-  const { ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, state, scent, taste } = F;
+  const { ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, scent, taste } = F;
   const { bring, shift, draw, join, eat, stay } = H;
-  const { tally, living, usual, bear, savor, will } = V;
+  const { tally, living, usual, savor, will } = V;
   // 앞날을 바꾸는 걸음들: 무엇을 무엇에 대면 표가 어떻게 달라지나. { key, at, min, after(t 분 뒤에 했을 때의 표), plan }
   const moves = (m, T) => {
     const p = m.self.p,
@@ -111,7 +111,7 @@ export const make = (C, M, W, X) => {
       const g = m.doing.what,
         h = m.hunt[g] ?? { min: 0, got: 0 },
         from = Math.max(m.doing.t, h.t ?? 0);
-      m.hunt = { ...m.hunt, [g]: { min: Math.round(100 * (h.min + (m.t - from) / 60)) / 100, /* 나설 때 알던 것보다 는 만큼 찾은 것이다 */ got: h.got + (h.t === null || !(h.t >= m.doing.t) ? Math.min(1, Math.max(0, ways(m, T, g, p).length + 1 - m.doing.hunt)) : 0), t: m.t } };
+      m.hunt = { ...m.hunt, [g]: { min: Math.round(100 * (h.min + (m.t - from) / 60)) / 100, /* 나설 때 알던 것보다 는 만큼 찾은 것이다 */ got: h.got + (h.t === null || !(h.t >= m.doing.t) ? Math.min(1, Math.max(0, ways(m, T, g, p).length - m.doing.hunt.had)) : 0), /* 안 본 지 이만큼 된 데를 다시 봤다 */ saw: Math.round((h.saw ?? 0) + (m.doing.hunt.k === undefined || m.been[m.doing.hunt.k] >= m.doing.t ? Math.min(DAY, m.doing.hunt.old) : 0)), t: m.t } };
     }
     /* 이루기: 무엇을 무엇에 댄다. 앞으로 드는 것이 주는 만큼. 언제 하느냐에 따라 다르므로 가장 나은 때에서 이르거나 늦는 만큼이 잃는 것이다 */ const K = new Map();
     for (const o of moves(m, T)) {
@@ -149,7 +149,10 @@ export const make = (C, M, W, X) => {
       const q = rule(g),
         soon = Math.min(...O.filter(({ o }) => !o.odd && !o.make && o.e[g] < 0 && o.from > 0).map(({ o }) => o.from));
       wait.push((q.at - G[g]) / r, ...(soon < Infinity ? [soon] : []));
-      /* 푸는 길을 모르면 찾아 나선다. 눈앞의 것을 쓰는 것과는 딴 일이다. 가 볼 데가 있을 때만 */ if (q.none && G[g] >= q.at) put({ lead: '? ' + g, v: pace(gain(lasting(p, 'stand', R0, 0, search(m, g)), { [g]: -100 }).u - v * search(m, g), search(m, g)), add: () => seek(m, x, g, r) });
+      /* 푸는 길을 모르면 찾아 나선다. 눈앞의 것을 쓰는 것과는 딴 일이다. 가 볼 만한 데가 있을 때만 */ if (q.none && G[g] >= q.at) {
+        const o = seek(m, x, g);
+        if (o) put(o);
+      }
     }
     /* 삼키기와 제 몸으로 하는 것. 얼마나 할지도 견준다 */ for (const { o, use } of O) {
       const name = keyOf(o),
@@ -201,14 +204,23 @@ E = gain([...lasting(p, 'stand', R0, 0, D), ...lasting(o.p, o.pose, e, D, long)]
     /* 어떻게 있나: 선 채로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: cost(lasting(p, pose, rates(m, T, p, pose, sk), 0, n)) + balks(pose, p) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
     x.need('rest', { tell: () => P.rest(m, best, n), D: n, loss: () => 0, stay: 1, ...(x.L.length ? { may: 1 } : {}) }, () => [...(m.self.pose === best ? [] : [{ act: { do: 'pose', pose: best } }]), { act: { do: 'rest' }, for: Math.round(60 * Math.min(60, n)) }], {});
   };
-  const seek = (m, x, g, r) => {
-    const p = m.self.p,
+  // 어디로 찾아 나설까. 아는 데는 안 본 지 오래될수록, 안 가 본 데는 하루치만큼 새것이 있을 줄 안다. 있을 만큼 곱한 덕에서 걷는 수고를 뺀 것이 값이다
+  const seek = (m, x, g) => {
+    const { p, v, R0, lasting, gain, late, pace } = tally(m),
       E = X.edge(m).filter((q) => !X.sour(m, 'way', q.p)),
-      Q = m.places.map((q, k) => ({ k, p: q.p, old: m.t - (m.been[k] ?? -1e6) })).filter((q) => q.old > 3600 && !X.sour(m, 'way', q.p)).sort((a, c) => walk(m, p, a.p) - a.old / 7200 - (walk(m, p, c.p) - c.old / 7200))[0],
-      o = { hunt: 1 + ways(m, once(m, 'world', () => world(m, things(m))), g, p).length, loss: (t) => bear(m, g, state(m)[g], r, t) };
-    if (Q) x.need(g, { tell: () => P.seek(m, g, walk(m, p, Q.p) + 1), ...o, D: walk(m, p, Q.p) + 1 }, () => ((P) => P && [...X.go(m, P), { act: { do: 'rest' }, for: 5 }])(W.near(m, Q.p, 1.2)), { place: Q.k }, Q.p);
-    else if (E.length) x.need(g, { tell: () => P.seek(m, g, walk(m, p, E[0].p) + 1), ...o, D: walk(m, p, E[0].p) + 1 }, () => X.roam(m, E, 5), { edge: 1 });
-    return !!(Q || E.length);
+      at = (D) => (t) => lasting(p, 'stand', R0, t, D),
+      had = ways(m, once(m, 'world', () => world(m, things(m))), g, p).length,
+      best = [...m.places.map((q, k) => ({ k, p: q.p, old: m.been[k] === undefined ? DAY : (m.t - m.been[k]) / 60 })).filter((q) => !X.sour(m, 'way', q.p)), ...E.slice(0, 1).map((q) => ({ p: q.p, old: DAY }))]
+        .map((q) => ({ ...q, D: walk(m, p, q.p) + 1, odds: fresh(m, g, q.old) }))
+        .map((q) => ({ ...q, win: gain(at(q.D)(0), { [g]: -100 }).u }))
+        .map((q) => ({ ...q, v: pace(q.odds * q.win - v * q.D, q.D) }))
+        .reduce((a, c) => (c.v > (a?.v ?? 0) ? c : a), null);
+    if (!best) return null;
+    const { k, D, odds, old, win } = best,
+      slow = late(at(D), { [g]: -100 }),
+      /* 늦게 가면 그만큼 더 견디지만, 그동안 새것이 있을 만큼도 는다 */ loss = (t) => ((n) => odds * slow(n) - (fresh(m, g, old + n) - odds) * win)(Math.max(0, t - D)),
+      o = { tell: () => P.seek(m, g, D), hunt: { had, old, ...(k === undefined ? {} : { k }) }, D, loss };
+    return { lead: '? ' + g, v: best.v, add: () => (k === undefined ? x.need(g, o, () => X.roam(m, E, 5), { edge: 1 }) : x.need(g, o, () => ((P) => P && [...X.go(m, P), { act: { do: 'rest' }, for: 5 }])(W.near(m, best.p, 1.2)), { place: k }, best.p)) };
   };
   return { cand, /* 들여다보는 도구(tools/why.mjs)가 묻는 것 */ belief, born, near: learn, round: visited };
 };

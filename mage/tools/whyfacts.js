@@ -577,6 +577,7 @@ export const WORDS = {
   'mind/look/*': [I, '처음부터 있던 물건을 마지막으로 본 모습', 'raw', '몇째 · 칸'],
   'mind/more[]/*': [I, '살며 새로 알게 된 물건', 'raw', ''],
   'mind/hunt/*/min': [I, '푸는 길을 찾아다닌 시간', 'min', ''],
+  'mind/hunt/*/saw': [I, '안 보다가 다시 본 동안', 'min', ''],
   'mind/hunt/*/got': [I, '그래서 찾은 횟수', 'n', ''],
   'mind/hunt/*/t': [I, '마지막으로 찾아 나선 때', 'at', ''],
   'mind/born': [I, '이 세계에 선 때', 'at', ''],
