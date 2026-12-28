@@ -7,16 +7,14 @@ const AIR = 1.2,
   OFF = 0.15;
 // float.hulls(k) 물을 밀어내는 덩이들. stream(x, z) 그 데의 물이 흐르는 빠르기 [vx, vz] m/s. 물 묶음이 땅에 달면 그것을 쓴다
 export const make = ({ things, ground, sky, hold, clear, stream, float, kinds }) => {
-  // [[점, 힘(N), 물이 미나], …]. v 는 바람의 세기를 바꿔 물을 때
-  return (k, v = sky.wind()) => {
+  // [[점, 힘(N), 물이 미나], …]. v 와 d 는 바람의 세기와 쪽을, at 은 놓인 데를 바꿔 물을 때
+  return (k, v = sky.wind(), { d = sky.blows(), at = things.at(k, 0) } = {}) => {
     const L = [],
       o = things.of(k),
       parts = things.form(k).parts,
-      d = sky.blows(),
       n = Math.sqrt(d[0] * d[0] + d[1] * d[1]) || 1,
       w = [d[0] / n, 0, d[1] / n];
-    /* 바람도 물도 없으면 셀 것이 없다 */ if (v < 0.05 && !(ground.water(things.at(k, 0).p[0], things.at(k, 0).p[2]) > 0)) return L;
-    const at = things.at(k, 0);
+    /* 바람도 물도 없으면 셀 것이 없다 */ if (v < 0.05 && !(ground.water(at.p[0], at.p[2]) > 0)) return L;
     if (ground.water(at.p[0], at.p[2]) > 0)
       for (const g of float.hulls(k)) {
         const [a, b, e3] = [g.u, g.v, g.w].map((x) => spin(at.q, x)),
@@ -25,7 +23,8 @@ export const make = ({ things, ground, sky, hold, clear, stream, float, kinds })
           top = ground.level(c[0], c[2]),
           /* 잠긴 만큼만 띄우고 민다 */ deep = top === null ? 0 : Math.max(0, Math.min(1, (top - c[1] + e) / (2 * e)));
         if (!deep) continue;
-        const s = stream(c[0], c[2]);
+        /* 바닥 가까이는 물이 느리다 */ const slow = c[1] - (ground.y(c[0], c[2]) ?? 0) < 0.2 * ground.water(c[0], c[2]) ? 0.6 : 1,
+          s = stream(c[0], c[2]).map((x) => x * slow);
         L.push([c, drag({ c, h: g.h, u: a, v: b, w: e3, round: g.round }, { rho: WATER, v: [s[0], 0, s[1]], m3: g.m3 }).map((x) => x * deep), 1]);
       }
     if (v < 0.05) return L;
