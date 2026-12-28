@@ -70,7 +70,7 @@ test('냄새는 눈과 상관없이 공기가 나른다. 어두워도 벽 너머
 test('살은 공기가 찬지 더운지를 제 몸만큼 안다. 가벼운 몸은 더 빨리 식고, 입으면 덜 식고, 불의 빛은 하늘의 밝기가 아니다', () => {
   /* 갓 입은 옷은 차다. 데워질 때까지 둔다 */ const chill = (T, x = {}) => look([], { sky: { air: { day: T, night: T - 6 } }, x, sec: 1200 }).self().weather.chill,
     L = [2, 14, 30, 38].map((T) => chill(T));
-  ok.ok(L[0] > L[1] && L[1] > 0 && L[2] <= 0 && L[3] < L[2], L.join());
+  /* 벗고 가만히 있는 몸은 30도 언저리에서 덥지도 춥지도 않다 */ ok.ok(L[0] > L[1] && L[1] > 100 && Math.abs(L[2]) < 40 && L[3] < -40, L.join());
   ok.ok(chill(14, { kg: 35 }) > chill(14, { kg: 90 }) && chill(14, { clad: [{ kind: '옷' }] }) < chill(14));
   /* 조금 다른 날은 같게 느낀다 */ ok.equal(chill(14), chill(14.3));
   const night = (light) => {
