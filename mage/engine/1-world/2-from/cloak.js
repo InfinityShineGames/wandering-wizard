@@ -7,8 +7,6 @@ const /* 물이 열을 나르는 빠르기(W/m·도, 공학 표) · 얹은 천�
   /* 닿았을 수 있는 것을 고르는 거리(m) */ CLOSE = 0.12,
   /* 발이나 장작단의 조각 굵기(m). 잠정 */ COARSE = 0.01,
   /* 입은 것 한 겹 밑에 갇힌 공기가 막는 만큼(㎡·도/W). 얇은 옷 한 겹이 0.2 ~ 0.25 clo 다 */ LAYER = 0.03;
-// 살이 막는 만큼(㎡·도/W): 추워서 피가 겉에서 물러난 때. 맨몸이 28도에서, 옷 한 벌(1 clo = 0.155)이 21도에서 편한 데 맞는다
-export const FLESH = 0.11;
 export const make = ({ things, joins, bodies, known, truth }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat],

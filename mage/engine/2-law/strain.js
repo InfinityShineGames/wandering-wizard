@@ -5,7 +5,7 @@ import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.hard'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.hard', 'from.rides'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -213,7 +213,7 @@ export const make = (read, submit, truth, known) => {
     if (ops.length) submit(ops, k);
   };
   // 땅에 선 것을 위에서 치면 들어간다: 땅이 버티는 힘을 넘을 때, 받은 일을 다 쓸 때까지. 무엇이 어떻게 쳤는지는 묻지 않는다. 들어간 깊이. 맞은 데가 먼저 뭉개지면 그 힘까지만 밑으로 가므로 0
-  const driven = (k, b) => {
+  const driven = (k, b, i) => {
     if (!(b.dir[1] < 0) || !(b.J > 0) || joins.of(k).length) return 0;
     const L = from.touches(k),
       G = L.filter((x) => !x.k && x.n[1] > 0.5);
@@ -234,20 +234,20 @@ export const make = (read, submit, truth, known) => {
       x = Math.min(top, (Math.sqrt(down * down + 2 * B * J) - down) / B),
       o = things.of(k);
     if (!(x > 1e-4)) return 0;
-    submit([['things.move', k, o.n, o.at, { ...o.at, p: [at.p[0], at.p[1] - x, at.p[2]], q: at.q, ...(o.at.on !== undefined ? { on: undefined } : {}) }]], k);
+    /* 흙이 먹은 일은 깨는 데 다시 쓰지 않는다 */ submit([['things.move', k, o.n, o.at, { ...o.at, p: [at.p[0], at.p[1] - x, at.p[2]], q: at.q, ...(o.at.on !== undefined ? { on: undefined } : {}) }], ['blows.spend', k, i, Math.max(0, 1 - (down * x + (B * x * x) / 2) / b.J)]], k);
     return x;
   };
   // 맞은 것. 붙들리거나 받쳐진 것은 휘며 멈추는 힘을, 그냥 놓인 것은 밀려난 빠르기를 얻는다
   const hits = () => {
     const P = [];
-    for (const b of blows.all()) {
+    for (const [i, b] of blows.all().entries()) {
       const o = things.of(b.on);
       /* 떨어지다 부딪힌 것이 얼마나 튀었는지는 떨어짐의 계산에 벌써 들어 있다 */ if (!o || b.fell || b.back || !(b.P > 0 || b.J > 0)) continue;
       if (bodies.of(b.on)) {
         shoved(b.on, b);
         continue;
       }
-      if (!solidly(b.on) || driven(b.on, b)) continue;
+      if (!solidly(b.on) || driven(b.on, b, i)) continue;
       const f = things.form(b.on),
         L = from.touches(b.on),
         k = from.flex(b.on, b.p, b.dir, L);
@@ -282,6 +282,12 @@ export const make = (read, submit, truth, known) => {
     while (2 * s <= Math.max(now, was)) s *= 2;
     return Math.floor((STEP * now) / s) !== Math.floor((STEP * was) / s);
   };
+  // 자리 a 에 있던 것 위의 at 이 세계의 어디였나
+  const was = (a, at) => {
+    const f = a.on !== undefined && things.of(a.on) ? things.at(a.on, time.now()) : { p: [0, 0, 0], q: [0, 0, 0, 1] },
+      up = ({ p, q }, x) => ({ p: spin(q, x.p).map((v, i) => v + p[i]), q: x.q ? mul(q, x.q) : q });
+    return up(up(f, a), at);
+  };
   const react = (moved, names) => {
     const t = time.now(),
       S = new Set() /* 온 무리를 다시 셀 것 */,
@@ -295,12 +301,26 @@ export const make = (read, submit, truth, known) => {
       around = (p, r) => {
         for (const n of things.near(p, r, t)) put(n.k);
       };
+    const left = new Map() /* 이번에 처음 떠난 자리 */;
+    for (const m of moved) if (!left.has(m.k)) left.set(m.k, m.from);
+    /* 밑의 것이 가거나 들리거나 기울거나 모양을 바꿔 더는 안 받치면, 얹혀 있던 것은 따라가지 않고 있던 데에서 떨어진다 */ for (const k of new Set(names.get('things.place') ?? [])) {
+      const body = things.of(k) && bodies.of(k);
+      if (!things.of(k) || (things.still(k) && !body)) continue;
+      for (const c of things.on(k)) {
+        if (from.rides(c.k)) {
+          if (body) A.add(c.k);
+          continue;
+        }
+        const w = left.get(k)?.p ? was(left.get(k), c.at) : things.at(c.k, t);
+        submit([['things.move', c.k, c.n, c.at, { p: w.p, q: w.q }]], c.k);
+        if (!things.form(c.k).flows && !bodies.of(c.k)) launch(c.k);
+      }
+    }
     for (const m of moved) {
       const o = things.of(m.k),
         a = m.from,
         body = o && bodies.of(m.k),
         kg = o ? things.load(m.k) : (m.kg ?? 0);
-      /* 몸이 움직이거나 자세를 바꾸면 그 위에 얹혀 있던 것이 흘러내린다 */ if (body) for (const c of things.on(m.k)) A.add(c.k);
       if (o && solidly(m.k)) {
         if (joins.of(m.k).length) S.add(m.k);
         else if (!body) A.add(m.k);

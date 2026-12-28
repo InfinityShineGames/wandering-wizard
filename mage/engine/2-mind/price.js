@@ -11,8 +11,8 @@ export const /* 한 번에 할 수 있는 만큼 가운데 얼마나 할지 견�
 export const make = (C, X, R, B, F) => {
   const A = C.lore;
   const { sky, bare, best, rise, kept, later, mine, sleeps, DARK, LIGHT, lidded, under, eats, gaps, laidOn, byMouth } = R;
-  const { left, state, spots, rates, world, sorted, ways, view, tried, spot, mouths } = F;
-  const { felt, N, base, things, wide, search, borne, size, dim } = B;
+  const { left, state, spots, rates, world, sorted, ways, view, tried, spot, mouths, due, still } = F;
+  const { felt, N, base, things, wide, search, borne, size, dim, bares } = B;
   /* 앞날을 얼마나 무겁게 보나(분). 성미가 급하면 가볍게 본다 */
   const ahead = (m) => DAY * (2 - 1.6 * m.nature.성미);
   const lazy = (m) => 6 - 4 * m.nature.부지런;
@@ -65,7 +65,7 @@ export const make = (C, X, R, B, F) => {
       R = [];
     for (const o of spots(m, T, from, 1)) {
       if (o.pose !== 'lie') continue;
-      const e = rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, o);
+      const e = rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, { ...o, free: 1 });
       R.push([usual(m) * o.min, Object.fromEntries(G.map((g) => [g, daily(m, g, (day[g] ?? 0) / 60, e[g] ?? 0, len)])), harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => !G.includes(g)).map(([g, k]) => [g, k * len])))]);
     }
     return R;
@@ -162,13 +162,8 @@ export const make = (C, X, R, B, F) => {
     if (T === T0) (OLD.get(T0) ?? OLD.set(T0, new Map()).get(T0)).set(b.join(), { set: new Set(T0), M, each, nights });
     return { sum, each };
   };
-  // 코와 눈이 타고나기를 끌리거나 꺼리는 만큼 -1 ~ 1. 겪어 본 적 없는 것에서만 쓰인다. 무엇에인지는 몸의 자료이고(m.lure), 얼마나 크게 끌리는지는 사람마다 다르다
-  const takes = (m, s) => {
-    if (!s) return 0;
-    const l = s.look ?? {};
-    return (Object.entries(l.smell ?? {}).reduce((a, [w, v]) => a + (m.lure[w] ?? 0) * v, 0) * 2 * m.nature.끌림) / 100;
-  };
-  const pull = (m, s) => Math.round(100 * Math.max(-1, Math.min(1, takes(m, s)))) / 100;
+  // 역한 것은 그만큼 못 견딜 것이고 끌리는 것은 그 반대다. 분마다. 겪어 본 것이든 처음 보는 것이든 같다. w 끌리거나 역한 만큼 -1 ~ 1
+  const savor = (m, w) => (w < 0 ? 1 : -1) * press(100 * Math.abs(w), will(m));
   // 몸 m 하나가 드는 것을 세는 자. 한 번 고르는 동안 한 번만 만든다. 나에게도, 떠올린 남의 몸에도 같다
   const tally = (m) => once(m, 'tally', () => {
     const { G, p, T, sk, r0, F, ALL_G, cap, S, R0, lasting } = view(m),
@@ -216,26 +211,33 @@ export const make = (C, X, R, B, F) => {
           /* 나서서 다 풀릴 때까지 견디는 것 */ out = (y) => ((z) => bear(m, g, y, r, q.lag) + bear(m, g, z, -q.s, z / q.s))(cap(y + r * q.lag));
         return q.k * x + (x < q.at ? Math.max(0, q.K - ((q.c - q.k * r) * (q.at - x)) / r + pile(x, r, (q.at - x) / r, will(m))) + out(q.at) : q.K + out(x));
       },
-      /* 그렇게 하면 드는 것 모두: 그 동안 견디는 것과, 그 뒤에 남은 느낌 때문에 앞으로 드는 것. L [[느낌마다 분마다, 몇 분], …], add 끝에 한꺼번에 달라지는 만큼. 무엇을 하든 이것 하나로 견준다 */ cost = (L, add) =>
-        ALL_G.reduce((u, g) => {
-          let x = G[g] ?? 0,
-            s = 0;
-          for (const [e, t] of L) {
-            const r = e[g] ?? 0;
-            s += m.self.g[g] === undefined ? pile(x, r, t, will(m)) : bear(m, g, x, r, t);
-            x = cap(x + r * t);
-          }
-          return u + s + owe(g, cap(x + (add?.[g] ?? 0)));
-        }, 0),
+      /* 그렇게 하면 느낌마다 { x 끝에 얼마인가, s 드는 것 }: 그 동안 견디는 것과, 그 뒤에 남은 느낌 때문에 앞으로 드는 것. 떠난 뒤에 마저 올 것과 앞서 한 일이 아직 덜 한 것은 끝에 더한다 */ bears = (L, add) => {
+        const left = still(L.reduce((s, [, t]) => s + t, 0)),
+          D = due(m);
+        return Object.fromEntries(
+          ALL_G.map((g) => {
+            let x = G[g] ?? 0,
+              s = 0,
+              rest = (add?.[g] ?? 0) + (D[g] ?? 0) * left;
+            for (const [e, t, more] of L) {
+              const r = e[g] ?? 0;
+              s += m.self.g[g] === undefined ? pile(x, r, t, will(m)) : bear(m, g, x, r, t);
+              x = cap(x + r * t);
+              rest += more?.[g] ?? 0;
+            }
+            return [g, { x, s: s + owe(g, cap(x + rest)) }];
+          }),
+        );
+      },
+      /* 그것을 다 더한 것. L [[느낌마다 분마다, 몇 분, 떠난 뒤에 마저 올 만큼], …], add 끝에 한꺼번에 달라지는 만큼. 무엇을 하든 이것 하나로 견준다 */ cost = (L, add) => Object.values(bears(L, add)).reduce((u, o) => u + o.s, 0),
       idle = new Map(),
       /* 선 채로 여기 이대로 있는 것과 견주어 나은 만큼. t 분 걸리고, 수고와 축나는 것이 w 드는 것 */ gain = (L, add, w) => {
-        const t = L.reduce((s, [, n]) => s + n, 0),
-          k = Math.round(t * 100);
-        if (!idle.has(k)) idle.set(k, cost(lasting(p, 'stand', R0, 0, t)));
-        return idle.get(k) - cost(L, add) - w;
+        const t = L.reduce((s, [, n]) => s + n, 0);
+        if (!idle.has(t)) idle.set(t, cost(lasting(p, 'stand', R0, 0, t)));
+        return idle.get(t) - cost(L, add) - w;
       },
-      /* 어떨지 모르는 것(key)을 dose 만큼 해 보는 값. 훨씬 낫거나 그대로거나 훨씬 나쁘거나로 어림한다(여섯에 하나, 넷, 하나). 나으면 앞으로 그 길로 산다. 나을 쪽은 창의력만큼, 나쁠 쪽은 겁만큼 무겁게 친다. K 그 길로 한 번 나서는 수고 */ luck = (key, dose, K, look) => {
-        const w = pull(m, look),
+      /* 어떨지 모르는 것(key)을 dose 만큼 해 보는 값. 훨씬 낫거나 그대로거나 훨씬 나쁘거나로 어림한다(여섯에 하나, 넷, 하나). 나으면 앞으로 그 길로 산다. 나을 쪽은 창의력만큼, 나쁠 쪽은 겁만큼 무겁게 친다. K 그 길로 한 번 나서는 수고, w 타고나기를 끌리거나 역한 만큼, h 몇 시간에 걸쳐 */ luck = (key, dose, K, w, h) => {
+        const
           good = (1 + w) * 2 * m.nature.창의력,
           bad = (1 - w) * 2 * m.nature.겁;
         return ALL_G.reduce((u, g) => {
@@ -245,11 +247,11 @@ export const make = (C, X, R, B, F) => {
             here = owe(g, x);
           if (!(d >= 1)) return u;
           const q = r > 0 ? rule(g) : null;
-          return u + (good * (here - owe(g, cap(x - d)))) / 6 - (bad * (owe(g, cap(x + d)) - here)) / 6 + (q ? (good * Math.max(0, q.c - tour(K, [], r, will(m)).c - (K * r) / d) * ahead(m)) / 6 : 0);
+          return u + (good * (here - owe(g, cap(x - d)))) / 6 - (bad * (owe(g, cap(x + d)) - here)) / 6 + (q ? (/* 해 봐서 드러난 만큼만 앞으로 그 길로 산다 */ good * bares(m, key, g, dose, h) * Math.max(0, q.c - tour(K, [], r, will(m)).c - (K * r) / d) * ahead(m)) / 6 : 0);
         }, 0);
       },
       /* 무엇이 가장 많이 풀리나 */ lead = (add) => F.reduce((a, g) => ((k) => (k > a.k ? { g, k } : a))(owe(g, G[g]) - owe(g, cap(G[g] + (add[g] ?? 0)))), { g: null, k: 0 });
-    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead };
+    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, gain, luck, lead };
   });
-  return { will, usual, bear, living, tally };
+  return { will, savor, usual, bear, living, tally };
 };

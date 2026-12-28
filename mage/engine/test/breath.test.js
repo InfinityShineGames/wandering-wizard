@@ -109,3 +109,12 @@ test('가벼운 몸은 제 무게에 견주어 많이 태워 빨리 모자란다
   const L = [[6, 0.65], [18, 1.05], [63, 1.7], [126, 1.9]].map(([kg, tall]) => run(kg, tall));
   /* 한 분 동안 모자란 만큼. 열 배 무거우면 1.8배쯤 오래 버틴다(4분의 1제곱) */ assert.ok(L.every((v, i) => !i || v < L[i - 1]) && L[0] / L[2] > 1.5 && L[0] / L[2] < 2.1, JSON.stringify(L));
 });
+test('숨이 모자라 오는 것은 아픔이나 뜨거움처럼 느낌으로 닿아 다시 고르게 한다. 트인 데서는 닿지 않는다', () => {
+  const run = (cm) => {
+    const w = world([man(1, [0, -cm / 100, 0], { body: { hunger: 10, thirst: 10, sleepy: 10, tired: 99 } })], [], { 1: [[pose('lie'), rest(1e6)], [pose('stand'), rest(1e6)]] }, { ground: ground(() => -cm, () => cm), more: { top: { start: 36000 } }, think: (m, v) => v.felt.some((f) => f.what === 'breath') });
+    w.run(600);
+    return [w.own.bodies.read.of(w.k(1)).alive, w.T.pose(w.k(1))];
+  };
+  assert.deepEqual(run(55), [1, 'stand']);
+  assert.deepEqual(run(5)[1], 'lie');
+});

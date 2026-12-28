@@ -67,7 +67,7 @@ const halve = (o, s, along) => {
     ];
   }
   if (o.plate) {
-    /* 판의 긴 쪽은 a(u) 이거나 b(v) 다 */ const n = g.k === 0 ? 'a' : 'b';
+    /* 판의 긴 쪽은 a(u) · b(v) · 두께(th) 가운데 하나다 */ const n = ['a', 'b', 'th'][g.k];
     return [
       { ...o, plate: ca, [n]: A },
       { ...o, plate: cb, [n]: B },
@@ -116,24 +116,23 @@ export const apiece = (parts, out) => {
   }
   return [...L, ...out.map((n) => [parts[n]])];
 };
-// 조각 하나를 거의 네모난 n 도막으로 { n 정말 나온 수, part 그 하나 }. 부피의 합은 그대로다
+// 조각 하나를 거의 정육면체인 도막 n 개 남짓으로 { n 정말 나온 수, part 그 하나 }. 가장 긴 쪽부터 하나씩 더 나눈다. 부피의 합은 그대로다
 export const crumbs = (o, n) => {
   const b = boxOf(o),
-    [t, m, l] = [0, 1, 2].sort((i, j) => b.h[i] - b.h[j] || i - j),
-    /* 원판은 넓이가 같은 네모판이다 */ flat = o.rod && b.h[1] < o.r,
-    k = o.rod ? (flat ? 0.886227 : 0) : 1,
-    long = b.h[l] * (flat ? k : 1),
-    mid = b.h[m] * (flat ? k : 1),
-    x = Math.max(1, Math.round(sqrt((n * long) / mid))),
-    y = o.rod && !flat ? 1 : Math.max(1, Math.round(n / x));
-  if (x * y < 2) return { n: 1, part: o };
-  if (o.rod && !flat) {
-    const v = [0, 1, 2].map((i) => (o.rod[1][i] - o.rod[0][i]) / (2 * x));
-    return { n: x, part: { ...o, rod: [b.c.map((c, i) => c - v[i]), b.c.map((c, i) => c + v[i])] } };
+    /* 둥근 것은 넓이가 같은 네모로 친다 */ H = b.h.map((h, i) => (o.rod && i !== 1 ? SQUARE * h : h)),
+    N = [1, 1, 1],
+    size = (i) => H[i] / N[i];
+  while (N[0] * N[1] * N[2] < n - 0.5) N[[0, 1, 2].reduce((a, i) => (size(i) > size(a) + 1e-9 ? i : a))] += 1;
+  const all = N[0] * N[1] * N[2];
+  if (all < 2) return { n: 1, part: o };
+  if (o.rod && all === N[1]) {
+    const v = [0, 1, 2].map((i) => (o.rod[1][i] - o.rod[0][i]) / (2 * all));
+    return { n: all, part: { ...o, rod: [b.c.map((c, i) => c - v[i]), b.c.map((c, i) => c + v[i])] } };
   }
-  const { rod, r, plate, block, h, q, u, v, a, b: b0, th, ...rest } = o,
-    A = [b.u, b.v, b.w];
-  return { n: x * y, part: { ...rest, plate: b.c, u: A[l], v: A[m], a: long / x, b: mid / y, th: b.h[t] } };
+  const { rod, r, plate, block, h, q, u, v, a, b: _, th, ...rest } = o,
+    A = [b.u, b.v, b.w],
+    [t, m, l] = [0, 1, 2].sort((i, j) => size(i) - size(j) || i - j);
+  return { n: all, part: { ...rest, plate: b.c, u: A[l], v: A[m], a: size(l), b: size(m), th: size(t) } };
 };
 // 무리를 제 밑의 가운데로 옮겨 적는다 { parts, off 옮긴 만큼 }
 export const settle = (parts) => {

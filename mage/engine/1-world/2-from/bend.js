@@ -19,7 +19,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
       const [how, i, s] = key.split(':');
       if (how !== 'cut' || s === undefined || +i) continue;
       const g = longOf(things.form(k).parts[0]),
-        Y = base.now(k).hard;
+        Y = base.skin(k).hard ?? 1e6;
       L.push([+s, Math.max(0.05, 1 - o.s.work[key] / notchOf(g, Y))]);
     }
     return L;

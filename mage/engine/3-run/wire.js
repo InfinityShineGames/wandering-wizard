@@ -15,6 +15,7 @@ import { make as solid } from '../1-world/2-from/solid.js';
 import { make as restsOf } from '../1-world/2-from/rests.js';
 import { make as coversOf } from '../1-world/2-from/covers.js';
 import { make as betweenOf } from '../1-world/2-from/between.js';
+import { make as scentsOf } from '../1-world/2-from/scents.js';
 import { make as underOf } from '../1-world/2-from/under.js';
 import { make as reach } from '../1-world/2-from/reach.js';
 import { between } from '../0-kernel/sight.js';
@@ -48,6 +49,7 @@ import { make as floatOf } from '../1-world/2-from/float.js';
 import { make as growth } from '../1-world/1-own/growth.js';
 import { make as turnsOf } from '../1-world/2-from/turns.js';
 import { make as worksOf } from '../1-world/2-from/works.js';
+import { make as bloodOf } from '../1-world/2-from/blood.js';
 import { make as sunkOf } from '../1-world/2-from/sunk.js';
 import { make as faceOf } from '../1-world/2-from/face.js';
 import { make as soakOf } from '../1-world/2-from/soak.js';
@@ -70,7 +72,7 @@ export const wire = (land, { seed, strict }) => {
       ground: ground(land),
       things: things(land, { of: J.read.of, rev: J.rev }, () => own.sky.read.air(own.time.read.now())),
       joins: J,
-      bodies: bodies(),
+      bodies: bodies({ warm: (k) => blood.now(k) }),
       news: news(),
       ledger: ledger(),
       // 묶음마다 제 자리에 한 줄씩 더한다
@@ -104,6 +106,7 @@ export const wire = (land, { seed, strict }) => {
     clear = (a, b) => !between(S.blocks(), a, b),
     room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, breeze, burn, cloak, soil: cloak.earth, known }),
     mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds }),
+    blood = bloodOf({ things: T, time: own.time.read, sky: own.sky.read, burn }),
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, sunk }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
@@ -115,7 +118,7 @@ export const wire = (land, { seed, strict }) => {
     others = (who, on) => own.bodies.read.all().filter((b) => b.k !== who && b.hands?.on === on).length,
     /* 이어져 있거나, 그것이 무엇을 묶고 있거나 */ tied = (k) => own.joins.read.of(k).length > 0 || knots(k).length > 1,
     hold = holdOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
-    halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches, now: hold.now }),
+    halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches, skin: hold.skin }),
     currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream: own.ground.read.run, sunk, breeze, kinds: known.kinds }), {}),
     { bent, loads, built, nicks } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
     soak = soakOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, burn, truth, known }),
@@ -150,6 +153,7 @@ export const wire = (land, { seed, strict }) => {
       first,
       see,
       /* 두 점 사이에 무엇이 있나 */ between: amid,
+      scents: scentsOf({ things: T, kinds: known.kinds, truth, time: own.time.read, breeze, between: amid, mouth: see.mouth }),
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
       muffles,
@@ -166,6 +170,7 @@ export const wire = (land, { seed, strict }) => {
       seat: hold.seat,
       root: hold.root,
       now: hold.now,
+      rides: hold.rides,
       soil: hold.earth,
       nicks,
       lift: hold.lift,
@@ -236,6 +241,7 @@ export const wire = (land, { seed, strict }) => {
       deep: sunk.deep,
       soak,
       face,
+      blood,
       falls,
       // 병과 짐승:
     },

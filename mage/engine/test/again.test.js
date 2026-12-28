@@ -45,6 +45,6 @@ test('볼일을 보면 등이 편해진다고 잘못 알 수는 있어도, 안 �
   calm('나뭇가지 1.3배', eve(cold(6), { ...STILL, own: sized('나뭇가지', 1.3) }), 5, /^part!/);
   calm('누우면 다치더라', day((l) => l.body.forEach((r) => r.pose === 'lie' && r.l.push({ what: 'hurt', rate: 50, for: 7200 })), STILL), 16, /^part!/);
 });
-yet('밑이 덜 막혀 물이 안 담기는 통으로 끝없이 뜨지 않는다', () => {
+test('밑이 덜 막혀 물이 안 담기는 통으로 끝없이 뜨지 않는다', () => {
   calm('밑판이 작은 통', day(() => {}, { ...STILL, own: sized('양동이', 1.4, 1.4) }), 2);
 });

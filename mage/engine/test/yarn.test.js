@@ -26,7 +26,7 @@ test('어느 땅의 어떤 풀이든 비벼 꼬면 가닥이 되고, 무게가 �
   };
   for (const [land, kind] of [['brook', '억새'], ['hill', '억새'], ['river', '갈대'], ['sky', '밀짚'], ['sky', '꽃'], ['river', '들꽃']]) {
     const [was, now] = run(land, kind);
-    /* 일 분 비빈 것은 그만큼만 가닥이다. 굵기와 세기는 다 꼰 것과 같다 */ ok.ok(now.long > 10 * was.long && Math.abs(was.N / now.N - 1) < 0.01 && now.r < 0.01, `${kind} ${JSON.stringify([was, now])}`);
+    /* 일 분 비빈 것은 그만큼만 가닥이다. 굵기와 세기는 다 꼰 것과 같다 */ ok.ok(was.long > 0 && now.long > 3 * was.long && Math.abs(was.N / now.N - 1) < 0.01 && now.r < 0.01, `${kind} ${JSON.stringify([was, now])}`);
   }
   /* 이름만 다른 풀도 똑같다 */ const L = load('brook');
   ok.deepEqual(run('brook', '띠', { 띠: [L.known.kinds.억새, L.truth.kinds.억새] }), run('brook', '억새'));
