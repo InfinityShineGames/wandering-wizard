@@ -100,6 +100,22 @@ test('고치기 앞에서도 되는 새 시험은 막는다. 지키는 시험이
   /* 고치기 앞에서 떨어지는 시험은 그냥 지나간다 */ passed(give(make(() => (put(X, 'engine/2-law/toy.js', toy({ m: 1 }) + 'export const k = 3;\n'), edit(X, 'engine/test/a.test.js', (s) => s + "test('더한 것', () => {\n  assert.equal(E.k, 3);\n});\n")))), /X 합침/);
   up();
 });
+test('있던 시험의 기준을 낮추거나 지우면 까닭이 있어야 하고, 있으면 그 목록을 찍는다', () => {
+  const test1 = (fn) => edit(X, 'engine/test/a.test.js', fn),
+    low = (s) => s.replace('assert.equal(E.n, 1);', 'assert.ok(E.n > 0);');
+  still(make(() => test1(low), { card: false }), /기준이 바뀌었는데 까닭이 없다: a › 하나[^]*- assert\.equal\(E\.n, 1\)[^]*\+ assert\.ok\(E\.n > 0\)/, 1);
+  still(make(() => test1((s) => s.replace(/test\('하나'[^]*?\n\}\);\n/, '')), { card: false }), /기준이 바뀌었는데[^]*시험째 없어짐/, 1);
+  /* 까닭이 짧거나 딴 시험의 것이면 아니다 */ make(() => test1(low), { card: false });
+  must(git(X, 'commit', '-q', '--allow-empty', '-m', '기준: a › 안 되던 것 1 → 0, 딴 시험의 까닭을 적었다'));
+  still(at(X), /기준이 바뀌었는데 까닭이 없다: a › 하나/, 1);
+  must(git(X, 'commit', '-q', '--allow-empty', '-m', '더 적음\n\n기준: a › 하나 1과 같다 → 0보다 크다, 문을 어겨 보느라 낮춘 것이다'));
+  passed(give(at(X)), /기준이 바뀐 시험 1[^]*X 「a › 하나 1과 같다/);
+  assert.equal(Object.values(green().green).at(-1).bars.length, 1);
+  up();
+  /* 이름만 바꾼 것과 단언을 더한 것은 그냥 지나간다. 이름 붙은 숫자를 낮춘 것은 걸린다 */ passed(give(make(() => (put(X, 'engine/2-law/r.js', 'export const r = 4;\n'), test1((s) => s.replace("test('하나'", "test('하나와 넷'").replace("import * as E from '../2-law/toy.js';", "import * as E from '../2-law/toy.js';\nimport { r } from '../2-law/r.js';\nconst FLOOR = 3;").replace('assert.ok(E.n > 0);', 'assert.ok(E.n > 0);\n  assert.ok(r > FLOOR);'))))), /X 합침/);
+  up();
+  still(make(() => test1((s) => s.replace('FLOOR = 3', 'FLOOR = 1')), { card: false }), /기준이 바뀌었는데 까닭이 없다: a › 하나와 넷[^]*FLOOR = 3/, 1);
+});
 test('네 땅이 1.5배 넘게 느려지면 물린다', () => {
   still(make(() => edit(X, 'engine/2-law/toy.js', (s) => s.replace('slow = 20', 'slow = 1300'))), /느려짐: sky/, 1);
   still(make(() => edit(X, 'engine/3-run/build.js', (s) => s.replace('run() {', 'run() {\n    throw new Error("못 선다");'))), /네 땅이 서지 못한다: .*못 선다/, 1);

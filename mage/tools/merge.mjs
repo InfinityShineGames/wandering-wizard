@@ -12,6 +12,7 @@
 //   node tools/merge.mjs push                  올리는 문(pre-push 가 부른다)
 // 꼭 되어야 하는 것: 짧은 시험 모두 · 저장해 이어도 같은가(guard 의 S7. 더 짧게 줄이면 12-28의 고장을 못 잡는다) · 네 땅을 세워 15분 사는 CPU 가 앞 줄기의 1.5배 안
 // 떨어진 것은 장부(docs/fails.json, tools/fails.mjs)와 맞춘다. 장부에 없는 것이 떨어지면 막히고, 되기 시작한 줄은 합칠 때 지워진다
+// 있던 시험의 단언을 바꾸거나 지웠으면 커밋이나 카드에 「기준: <파일> › <시험> <앞> → <뒤>, <까닭>」이 있어야 한다(tools/bars.mjs). 까닭이 있으면 지나가고 그 목록을 찍는다
 // 새 시험이나 바뀐 시험은 고치기 앞의 엔진에서 떨어져야 한다. 하나도 안 떨어지면 막힌다. 본디 되던 것을 지키려는 것이면 그 시험에 「지키는 시험: <까닭>」이라고 적는다
 // 장부의 떨어지는 줄은 늘 수 없다. 새로 미룬 시험(yet · skip)은 앞 줄기에 없던 이름일 때만 더할 수 있고 그 수를 말한다
 // 긴 시험(long)에서 장부에 없는 것이 떨어지면, 그 가운데 하나라도 고치는 합침만 지나간다
@@ -25,6 +26,7 @@ import { gate } from './pulse.mjs';
 import { mend } from './mend.mjs';
 import { cardless } from './big.mjs';
 import { lands } from './village.mjs';
+import { cases, judged, say as bar } from './bars.mjs';
 import { book as fallen, match, down, pack, id } from './fails.mjs';
 import { HOME, put, hold, held, all, had, seat, lift, names, engine, line } from './run.mjs';
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
@@ -37,7 +39,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
   MERGES = 10,
   SLOW = 1.5;
 /* 문마다 그것을 일부러 어겨 보는 시험과, 그 시험이 보는 도구들 */ const DOORS = {
-  'merge.test.mjs': ['merge.mjs', 'run.mjs', 'fails.mjs', 'mend.mjs', 'events.mjs', 'merge.test.mjs', 'hooks/'],
+  'merge.test.mjs': ['merge.mjs', 'run.mjs', 'fails.mjs', 'mend.mjs', 'events.mjs', 'bars.mjs', 'merge.test.mjs', 'hooks/'],
   'gate.mjs': ['laws.mjs', 'big.mjs', 'count.mjs', 'gate.mjs'],
   'watch.test.mjs': ['pulse.mjs', 'issues.mjs', 'asks.mjs', 'life.mjs', 'shown.mjs', 'crew.mjs', 'revive.mjs', 'watch.test.mjs'],
 };
@@ -77,7 +79,7 @@ const clean = (() => {
   };
 const must = (root) => [...names(root).filter((n) => !LONG.includes(n)), ...ALWAYS],
   far = (root) => LONG.filter((n) => names(root).includes(n));
-/* 네 땅을 세우고 15분 사는 CPU(초)와. 같은 엔진은 한 번만 잰다 */ const cost = async (root, again) => {
+/* 네 땅을 세우고 15분 사는 CPU(초). 같은 엔진은 한 번만 재고 가장 작았던 값을 둔다. again 이면 새로 재어 이번 값을 돌려준다 */ const cost = async (root, again) => {
   const F = path.join(HOME, `cost-${engine(root).engine}.json`),
     was = read(F, null);
   if (was && !again) return was;
@@ -96,8 +98,7 @@ const must = (root) => [...names(root).filter((n) => !LONG.includes(n)), ...ALWA
     if (r.signal) return null;
     const last = r.stdout.trim().split('\n').at(-1),
       O = r.status === 0 && last?.startsWith('{') ? JSON.parse(last) : { bad: (r.stderr.match(/^.*Error.*$/m) ?? [r.stderr.slice(-300)])[0] };
-    if (!O.bad) for (const k in was ?? {}) if (typeof O[k] === 'number') O[k] = Math.min(O[k], was[k]);
-    if (!O.bad) put(F, O);
+    if (!O.bad) put(F, Object.fromEntries(Object.entries(O).map(([k, v]) => [k, Math.min(v, was?.[k] ?? v)])));
     return O;
   } finally {
     free();
@@ -105,17 +106,6 @@ const must = (root) => [...names(root).filter((n) => !LONG.includes(n)), ...ALWA
 };
 // ── 새 시험
 const quote = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-/* 시험 파일의 글에서 시험마다의 { like 이름의 무늬, text 그 글 } */ const cases = (src) => {
-  const M = [...(src ?? '').matchAll(/^( *)(?:test|yet)\(\s*(`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")/gm)];
-  return new Map(
-    M.map((m, i) => {
-      const name = m[2].slice(1, -1).replace(/\\(['"`\\])/g, '$1'),
-        /* 바로 위의 주석 한 줄까지 그 시험의 글로 친다 */ up = src.lastIndexOf('\n', m.index - 2) + 1,
-        from = /^\s*(\/\/|\/\*)/.test(src.slice(up, m.index)) ? up : m.index;
-      return [name, { like: name.split(/\$\{[^}]*\}/).map(quote).join('.*'), text: src.slice(from, M[i + 1]?.index ?? src.length) }];
-    }),
-  );
-};
 /* 앞 엔진에 새 시험을 얹은 폴더 */ const mixed = (root, base) => {
   const d = path.join(HOME, `base-${engine(base).engine}-${engine(root).kit}-${process.pid}`, 'mage');
   fs.rmSync(d, { recursive: true, force: true });
@@ -125,11 +115,11 @@ const quote = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
   fs.cpSync(root + '/engine/test', d + '/engine/test', { recursive: true });
   return d;
 };
-const newer = async (root, base) => {
+/* told 는 기준이 바뀐 까닭이 적힌 시험들. 그 까닭은 검토가 본다 */ const newer = async (root, base, told) => {
   const src = (r, f) => (fs.existsSync(`${r}/engine/test/${f}.test.js`) ? fs.readFileSync(`${r}/engine/test/${f}.test.js`, 'utf8') : ''),
     C = names(root).flatMap((f) => {
       const A = cases(src(base, f));
-      return [...cases(src(root, f))].filter(([n, c]) => A.get(n)?.text.trim() !== c.text.trim()).map(([n, c]) => ({ f, n, ...c, keeps: /지키는 시험: *\S.{4,}/.test(c.text) }));
+      return [...cases(src(root, f))].filter(([n, c]) => A.get(n)?.text.trim() !== c.text.trim()).map(([n, c]) => ({ f, n, ...c, keeps: /지키는 시험: *\S.{4,}/.test(c.text) || told.has(`${f} › ${n}`) }));
     });
   if (!C.length) return { bad: [], C };
   const d = mixed(root, base);
@@ -146,11 +136,17 @@ const newer = async (root, base) => {
 /* 엔진 하나와 그 장부들. 커밋이면 꺼내 둔 폴더, 아니면 지금 이 폴더 */ const show = (c, f) => ((r) => (r.status === 0 ? JSON.parse(r.stdout) : []))(spawnSync('git', ['show', `${c}:mage/docs/${f}`], { cwd: TOP, encoding: 'utf8', maxBuffer: 1 << 28, env: clean })),
   side = (c) => (c ? { sha: c, root: old(c), falls: show(c, 'fails.json'), issues: show(c, 'issues.json') } : { sha: 'HEAD', root: ROOT, falls: fallen(path.join(ROOT, 'docs/fails.json')), issues: read(path.join(ROOT, 'docs/issues.json'), []) });
 const slower = (was, now) => Object.keys(now).filter((k) => typeof now[k] === 'number' && was[k] && now[k] > was[k] * SLOW && now[k] - was[k] > 1);
-/* 네 땅의 CPU. 붐비는 기계에서는 들쭉날쭉하다. 넘으면 둘 다 한 번 더 재어 작은 쪽을 쓴다 */ const pace = async (a, b) => {
+/* 네 땅의 CPU. 붐비는 기계에서는 같은 엔진도 두 배까지 흔들린다. 넘으면 둘을 같은 때에 번갈아 두 번씩 새로 재어 작은 쪽끼리 비교한다 */ const pace = async (a, b) => {
   let was = await cost(a),
     now = await cost(b);
   if (!was || !now) return { wait: true };
-  if (!now.bad && !was.bad && slower(was, now).length) (was = (await cost(a, true)) ?? was), (now = (await cost(b, true)) ?? now);
+  if (!now.bad && !was.bad && slower(was, now).length) {
+    const L = [];
+    for (const d of [a, b, a, b]) L.push(await cost(d, true));
+    if (L.some((o) => !o)) return { wait: true };
+    const least = (x, y) => Object.fromEntries(Object.keys(x).map((k) => [k, Math.min(x[k], y[k])]));
+    (was = least(L[0], L[2])), (now = least(L[1], L[3]));
+  }
   return { was, now, bad: now.bad ? [{ land: '*', say: `네 땅이 서지 못한다: ${now.bad}` }] : was.bad ? [] : slower(was, now).map((k) => ({ land: k, say: `느려짐: ${k} 15분에 CPU ${was[k]}초 → ${now[k]}초` })) };
 };
 const fell = (L) => L.filter((o) => (o.how ?? (o.test.includes(' › 아직: ') ? '아직' : '떨어짐')) === '떨어짐').length,
@@ -171,7 +167,12 @@ const fell = (L) => L.filter((o) => (o.how ?? (o.test.includes(' › 아직: ') 
     if (!a) continue;
     /* 커밋의 문을 비켜 온 것. 뒤에 쓴 카드가 그 커밋을 짚으면 된다 */ const late = cardless(a.sha, b.sha).filter((h) => !JSON.stringify(show(b.sha, 'laws.json')).includes(h));
     if (late.length) tell(`카드도 none 도 없이 엔진을 바꾼 커밋: ${late.join(' ')}. 카드나 laws.mjs none 에 그 번호를 적어 까닭을 남긴다`);
-    const N = await newer(b.root, a.root);
+    const told = new Set();
+    /* 있던 시험의 단언을 바꾸거나 지웠으면 까닭이 있어야 한다 */ for (const x of judged(a.sha, b.sha)) {
+      if (x.why) loose.push({ who, why: x.why, say: bar(x) }), told.add(`${x.f} › ${x.n}`);
+      else tell(`있던 시험의 기준이 바뀌었는데 까닭이 없다: ${bar(x)}\n      커밋 메시지에 적는다(이미 커밋했으면 git commit --allow-empty): 기준: ${x.f} › ${x.n.slice(0, 20)} <앞> → <뒤>, <까닭>`);
+    }
+    const N = await newer(b.root, a.root, told);
     fresh += N.C.length;
     if (N.wait) wait = true;
     for (const say of N.bad) tell(say);
@@ -484,9 +485,10 @@ if (cmd === 'push') {
   const n = K.filter((k, i) => tree(k.sha) !== tree(i ? K[i - 1].sha : head)).length,
     B = book(),
     names = K.map((k) => k.n).join(' ');
-  note(end, { by: names, cpu: r.cpu, tests: r.tests });
+  note(end, { by: names, cpu: r.cpu, tests: r.tests, ...(r.loose?.length ? { bars: r.loose } : {}) });
   if (B.long && n) put(GREEN, { ...book(), long: { ...B.long, merges: B.long.merges + n, bad: still } });
   console.log(`${names} 합침 ${end.slice(0, 7)}. 시험 ${r.tests || '같은 엔진'}${r.was ? `, 네 땅의 CPU ${JSON.stringify(r.was)} → ${JSON.stringify(r.cpu)}` : ''}. 올린다: git push origin ${b}`);
+  if (r.loose?.length) console.log(`기준이 바뀐 시험 ${r.loose.length}. 검토하는 이에게 넘긴다(다음 검토의 센 수에도 든다):\n${r.loose.map((x) => `  ${x.who} 「${x.why}」\n    ${x.say}`).join('\n')}`);
   if (out.length) console.log(`물린 것: ${out.map((o) => `${o.n}(${{ 1: '떨어짐', 2: '부딪힘', 3: '커밋이 막힘' }[o.code]})`).join(' · ')}. 까닭은 위에 있다`);
   process.exit(out.length ? 1 : 0);
 } else no('merge.mjs <이름> <커밋> | many <이름[:커밋] …> | here | long | sync | ready | doors | why | live | push');
