@@ -40,7 +40,7 @@ export const hot = (w) => {
     light = fire.do.light;
   fire.do.light = (o) => {
     const T = things.read.of(o.k).s.heat;
-    if (T < 300) things.do.turn(o.k, { heat: 600 - T });
+    /* 엔진이 옮겨 붙인 것(from)은 엔진이 센 그대로 둔다 */ if (o.from === undefined && T < 300) things.do.turn(o.k, { heat: 600 - T });
     light(o);
   };
   return w;
