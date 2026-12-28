@@ -7,7 +7,8 @@ import { holderOf } from '../1-own/things.js';
 // 같은 것에 걸린 양은 더해서 묻는다. [번호가 몇째 인자인가, 양이 몇째 인자인가]
 const SUM = { 'things.move': [0, 1], 'things.lose': [0, 1], 'ground.pour': [0, 1] },
   /* 한 제출에 한 번만 */ ONCE = new Set(['joins.untie', 'things.shape']);
-export const make = (own, { strict = true } = {}) => {
+// air 마른 물이 나간 까닭의 이름
+export const make = (own, { strict = true, air } = {}) => {
   const T = own.time.read,
     seen = new Map(),
     /* 무게가 있는 소유자는 모두 total 을 내놓는다 */ weigh = () => Object.values(own).reduce((s, o) => s + (o.read?.total?.() ?? 0), 0);
@@ -83,6 +84,7 @@ export const make = (own, { strict = true } = {}) => {
     const count = (how, d) => {
       outside += d;
       if (how) out[how] = (out[how] ?? 0) + d;
+      /* 마른 물은 하늘이 받는다 */ if (how && how === air) own.sky?.do.rise(-d);
     };
     ops.forEach(([f, ...a], i) => {
       const [m, g] = split(f);

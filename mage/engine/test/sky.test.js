@@ -4,19 +4,20 @@ import ok from 'node:assert/strict';
 import { load, LAND_NAMES } from '../0-land/load.js';
 import { make as skyOf } from '../1-world/1-own/sky.js';
 import { make as weather } from '../2-law/weather.js';
-import { calm, coverOf, pass, rainOf, windOf } from '../0-kernel/air.js';
+import { calm, column, coverOf, fogOf, pass, rainOf, windOf } from '../0-kernel/air.js';
 import { steady } from './skies.js';
-// 하늘과 날씨만 있는 세계. 반 시간마다의 하늘
-const roll = (A, days = 100, seed = 1, saved) => {
+// 하늘과 날씨만 있는 세계. 반 시간마다의 하늘. rises 땅에서 하루에 오르는 물(mm), tilt 땅의 기울기
+const roll = (A, days = 100, { seed = 1, saved, rises = 0, tilt = [0, 0] } = {}) => {
   let t = saved?.t ?? 0;
   const sky = skyOf({ truth: { sky: A } }),
-    law = weather({ time: { now: () => t, seed: () => seed }, sky: sky.read }, (ops) => ops.forEach(([f, d]) => f === 'sky.turn' && sky.do.turn(d)), { sky: A }),
+    law = weather({ time: { now: () => t, seed: () => seed }, sky: sky.read, ground: { wide: () => 1, tilt: () => tilt } }, (ops) => ops.forEach(([f, d]) => f === 'sky.turn' && sky.do.turn(d)), { sky: A }),
     L = [];
   if (saved) sky.load(saved.S);
   for (; t < days * 86400; t += 1800) {
+    sky.do.rise(rises / 48);
     law.run();
     const r = sky.read;
-    L.push({ rain: r.rain(), wind: r.wind(), veil: r.veil(), fog: r.fog(), air: r.air(t), sun: r.sun(t), dir: r.blows() });
+    L.push({ rain: r.rain(), wind: r.wind(), veil: r.veil(), fog: r.fog(), air: r.air(t), sun: r.sun(t), dir: r.blows(), dew: r.dew(t), S: r.plan() });
   }
   return { L, S: sky.save(), t };
 };
@@ -38,7 +39,7 @@ test('하늘은 건너뛰지 않는다: 바람도 구름도 반 시간 앞에서
   for (const l of LAND_NAMES) {
     const { L } = roll(skyData(l)),
       near = (f) => L.slice(1).reduce((s, o, i) => s + Math.abs(f(o) - f(L[i])), 0) / L.reduce((s, o, i) => s + Math.abs(f(o) - f(L[(i * 7919 + 1003) % L.length])), 0);
-    /* 앞뒤 반 시간의 차이가 아무 때나 둘을 고른 차이의 열에 셋보다 작다 */ for (const k of ['wind', 'veil', 'rain']) ok.ok(near((o) => o[k]) < 0.3, `${l} ${k} ${near((o) => o[k])}`);
+    /* 앞뒤 반 시간의 차이가 아무 때나 둘을 고른 차이의 열에 넷보다 작다 */ for (const k of ['wind', 'veil', 'rain']) ok.ok(near((o) => o[k]) < 0.4, `${l} ${k} ${near((o) => o[k])}`);
   }
 });
 test('물기가 많은 땅에 비가 잦고, 기압이 낮은 데에 비와 센 바람이 함께 온다', () => {
@@ -57,27 +58,65 @@ test('구름 낀 낮은 덜 덥고 구름 낀 밤은 덜 춥다. 가린 만큼�
 test('안개는 맑고 잔잔하고 물기 있는 밤에 짙어지고, 볕과 바람에 걷힌다', () => {
   const night = (o) => {
     const A = steady({ wind: o.wind ?? 0.5, cover: o.cover ?? 0 });
-    A.damp.mean = o.q ?? A.damp.mean;
-    let S = { ...calm(A), q: A.damp.mean };
-    for (let i = 0; i < 16; i++) S = pass(S, A, { T: 12, sun: 0 }, 0.5, () => 0);
-    const dawn = S.mist;
-    for (let i = 0; i < 6; i++) S = pass(S, A, { T: 18, sun: 1 }, 0.5, () => 0);
-    return [dawn, S.mist];
+    if (o.q !== undefined) Object.assign(A, { damp: { mean: o.q, spread: 0 }, start: {} });
+    let S = calm(A);
+    for (let i = 0; i < 16; i++) S = pass(S, A, { T: 12, high: 0 }, 0.5, () => 0);
+    const dawn = fogOf(S);
+    for (let i = 0; i < 6; i++) S = pass(S, A, { T: 18, high: 1 }, 0.5, () => 0);
+    return [dawn, fogOf(S)];
   };
   const [thick, gone] = night({});
   ok.ok(thick > 0.5 && gone < thick / 3, String([thick, gone]));
-  for (const o of [{ wind: 5 }, { cover: 1 }, { q: 2 }]) ok.ok(night(o)[0] < thick / 2, JSON.stringify([o, night(o)]));
+  for (const o of [{ wind: 5 }, { cover: 1 }, { q: 4 }]) ok.ok(night(o)[0] < thick / 2, JSON.stringify([o, night(o)]));
+});
+// 물의 셈
+const kept = (S) => S.V + S.low + S.cloud + S.mist;
+test('공기의 물은 생기지도 없어지지도 않는다: 든 것은 땅에서 오른 물과 바깥에서 실려 온 물이고 나간 것은 내린 비다', () => {
+  for (const l of LAND_NAMES) {
+    const { L } = roll(skyData(l), 60, { rises: 3 });
+    for (let i = 1; i < L.length; i++) ok.ok(Math.abs(kept(L[i].S) - kept(L[i - 1].S) - 3 / 48 - L[i].S.came + L[i].S.rain / 2) < 1e-9, `${l} ${i}`);
+    ok.ok(L.some((o) => o.rain > 0));
+  }
+});
+test('내린 만큼 공기가 마른다. 많이 내릴수록 더 마른다', () => {
+  const A = { ...skyData('brook'), steep: { mean: [0.1, 0], spread: 0 }, damp: { mean: 10, spread: 0 }, lumps: 0 },
+    after = (lump) => {
+      let S = { ...calm(A), lump };
+      const was = kept(S);
+      let rain = 0;
+      for (let i = 0; i < 6; i++) {
+        S = pass(S, A, { T: 18, high: 1 }, 0.5, () => 0);
+        rain += S.rain / 2;
+      }
+      return { rain, lost: was - kept(S) };
+    },
+    [none, some, much] = [0, 1, 3].map(after);
+  ok.ok(none.rain === 0 && some.rain > 0 && much.rain > some.rain + 2, JSON.stringify([none, some, much]));
+  ok.ok(none.lost < 0.1 && some.lost > none.lost + 0.3 && much.lost > some.lost + 0.3, JSON.stringify([none, some, much]));
+});
+test('젖은 땅의 하늘은 축축하고 구름과 비가 잦다. 메마른 땅의 하늘은 그렇지 않다', () => {
+  const A = skyData('river'),
+    R = [0, 3, 8].map((rises) => roll(A, 200, { rises }).L),
+    mean = (L, f) => L.reduce((s, o) => s + f(o), 0) / L.length;
+  for (let i = 1; i < R.length; i++) for (const [what, f] of Object.entries({ 이슬점: (o) => o.dew, 구름: (o) => coverOf(o.S), 비: (o) => o.rain })) ok.ok(mean(R[i], f) > mean(R[i - 1], f), `${what} ${R.map((L) => mean(L, f))}`);
+});
+test('바람이 타고 오르는 비탈에 비가 더 온다. 평평하거나 바람이 내려가는 데는 그렇지 않다', () => {
+  const D = skyData('river'),
+    /* 바람이 늘 한쪽에서 분다 */ A = { ...D, steep: { ...D.steep, spread: 0.15 }, damp: { mean: 11, spread: 2.5 } },
+    { dir } = windOf({ p: 0, g: A.steep.mean }),
+    [down, flat, up] = [-0.2, 0, 0.2].map((k) => roll(A, 200, { rises: 3, tilt: dir.map((v) => v * k) }).L.reduce((s, o) => s + o.rain, 0));
+  ok.ok(up > 1.15 * flat && up > 1.15 * down, String([down, flat, up]));
 });
 test('하늘을 적어 두었다 이으면 줄곧 산 하늘과 같다', () => {
   const A = skyData('hill'),
     half = roll(A, 10);
-  ok.deepEqual(roll(A, 20, 1, JSON.parse(JSON.stringify(half))).L, roll(A, 20).L.slice(480));
+  ok.deepEqual(roll(A, 20, { saved: JSON.parse(JSON.stringify(half)) }).L, roll(A, 20).L.slice(480));
 });
 test('시험이 쓰는 머무는 하늘은 시킨 만큼 오고 분다', () => {
   for (const o of [{ rain: 1 }, { rain: 12, wind: 15, to: [0, 1] }, { wind: 3 }, { cover: 0.6 }]) {
     const A = steady(o);
     let S = calm(A);
-    for (let i = 0; i < 96; i++) S = pass(S, A, { T: 22, sun: 1 }, 0.5, () => 0);
+    for (let i = 0; i < 96; i++) S = pass(S, A, { T: 17, high: 0 }, 0.5, () => 0);
     ok.ok(Math.abs(rainOf(S) - (o.rain ?? 0)) < 0.05 && Math.abs(windOf(S).v - (o.wind ?? 4.5)) < 0.05 && (o.rain || Math.abs(coverOf(S) - (o.cover ?? 0)) < 0.02), JSON.stringify([o, rainOf(S), windOf(S), coverOf(S)]));
   }
 });

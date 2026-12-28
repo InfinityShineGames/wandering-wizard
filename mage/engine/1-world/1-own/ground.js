@@ -98,6 +98,23 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
     bed++;
   };
   fill();
+  /* 처음 땅에 맞춘 판: 넓이와 기울기 */ const LAND = (() => {
+    let n = 0,
+      s = [0, 0, 0],
+      q = [0, 0, 0, 0, 0];
+    for (let c = 0; c < NN; c++) {
+      if (land.y[c] <= -9999) continue;
+      const x = ((c % N) + 0.5) * C - half,
+        z = (Math.floor(c / N) + 0.5) * C - half,
+        h = land.y[c] / 100;
+      n++;
+      s = [s[0] + x, s[1] + z, s[2] + h];
+      q = [q[0] + x * x, q[1] + z * z, q[2] + x * z, q[3] + x * h, q[4] + z * h];
+    }
+    const [xx, zz, xz, xh, zh] = [q[0] - (s[0] * s[0]) / n, q[1] - (s[1] * s[1]) / n, q[2] - (s[0] * s[1]) / n, q[3] - (s[0] * s[2]) / n, q[4] - (s[1] * s[2]) / n],
+      d = xx * zz - xz * xz;
+    return { n, tilt: d > 0 ? [(xh * zz - zh * xz) / d, (zh * xx - xh * xz) / d] : [0, 0] };
+  })();
   const lay = () => {
     Z ??= Float64Array.from({ length: NN }, (_, c) => base(c));
     O ??= order(Z);
@@ -190,6 +207,9 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       }
       return L;
     },
+    // 땅의 넓이(㎡) · 땅이 오르는 쪽과 기울기 [x, z]. 칸마다의 높이에 판을 하나 맞춘 것
+    wide: () => LAND.n * C * C,
+    tilt: () => LAND.tilt,
     // 개울에 흐르는 양(m³/s)
     flows: () => Q,
     total: () => {
