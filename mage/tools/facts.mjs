@@ -251,6 +251,7 @@ export const READS = {
   'from.burn.hots': ALL,
   'from.burn.warmth': (k, x) => (x.still ? (({ q, T, by }) => ({ q, T, by: by && ref(by.k ?? by) }))(x.F.burn.warmth(x.p, 0.15, k)) : undefined),
   'from.burn.gives': PAIR,
+  'from.burn.hottest': PAIR,
   'from.burn.quench': DEED,
   'from.burn.shows': (k, x) => x.F.burn.shows(k),
   'from.burn.lights': ALL,
