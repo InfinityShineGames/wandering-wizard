@@ -56,7 +56,7 @@ async function go(A) {
   const line = async () => {
     for (let f; (f = Q.shift()); ) {
       const room = sec - (Date.now() - born) / 1000;
-      if (room < (long[f]?.sec ?? 5) * 1.2) {
+      /* 맨 처음에 띄우는 것은 끊길 만큼 길어도 해 본다. 붐비지 않으면 될 수도 있다 */ if (room < sec - 3 && room < (long[f]?.sec ?? 5) * 1.2) {
         rest.push(f);
         continue;
       }
