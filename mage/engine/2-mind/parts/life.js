@@ -8,7 +8,6 @@ import { STUFFED } from '../../0-kernel/body.js';
 import { overlap } from '../../0-kernel/shape.js';
 import { gap } from '../memory.js';
 import { credit, shocked, unsure } from '../credit.js';
-import { sleep, tell } from '../bent.js';
 import { make as linesOf } from '../lines.js';
 const PACE = 81 /* 걷는 빠르기(m/분) */,
   BEND = 1.25 /* 길은 곧은 거리보다 이만큼 길다고 어림한다 */,
@@ -807,27 +806,6 @@ export const make = (C, M, W, X) => {
   const dim = (m, key, g) => unsure(once(m, 'dim ' + key, () => cue(m, key, 1)), g, how(m));
   // 느낌 g 를 풀 것을 찾아 나서면 얼마 만에 찾나(분). 찾아본 만큼 겪은 것으로 바뀐다
   const search = (m, g) => ((h) => (h ? (SEEK + h.min) / (1 + h.got) : SEEK))(m.hunt[g]);
-  // 돌아볼 때마다, 내다본 것과 정말 온 것을 적어 둔다. 값은 다음에 고를 때 매긴다(weigh)
-  const heed = (m, L, { know, way }, g0, g1) => {
-    const o = { min: ((m.t - m.ep.t) / 60) | 0, g: {} };
-    for (const g in g1) {
-      const raw = way[g] ?? g1[g],
-        off = g1[g] - raw,
-        end = Math.max(edge(g0[g] ?? 0), edge(g1[g])) > 1e-3;
-      if (off >= 1 || off <= -1 || end) o.g[g] = [g0[g] ?? 0, raw, g1[g]].map((v) => Math.round(v * 100) / 100);
-    }
-    /* 어떨지 몰라서 해 본 것 */ const c = L.find((q) => q.key === m.doing?.key?.try && q.x > 0);
-    if (c) o.try = { d: Object.fromEntries(Object.keys(g1).map((g) => [g, Math.round(173.2 * unsure(c, g, how(m)) * Math.min(1, c.x)) / 100])), w: m.doing.lure ?? 0 };
-    /* 고쳐 안 것마다: 얼마나, 지난번에도 같은 쪽으로 고쳤나, 닮은 것에 비춰 알던 것이면 닮은 쪽으로 고쳤나 */ o.fix = know.flatMap(([key, g, v]) => {
-      const c = L.find((q) => q.key === key),
-        was = c.b?.[g] ?? 0,
-        d = (v - was) * c.x,
-        last = m.seen[key]?.up?.[g] ?? 0,
-        kin = c.like < 1 && Math.abs(was * c.x) >= 1 ? (d > 0 === was > 0 ? 1 : -1) : 0;
-      return (d >= 1 || d <= -1) && (last || kin) ? [[g, Math.round(d * 100) / 100, last ? (d > 0 === last > 0 ? 1 : -1) : 0, kin]] : [];
-    });
-    if (Object.keys(o.g).length || o.try) m.marks.push(o);
-  };
   // 물건끼리 무엇이 어떻게 됐나, 될 줄 알았는데 안 됐나. 한 가지 일은 한 번만 센다
   const watch = (m) => {
     const L = things(m),
@@ -958,62 +936,18 @@ export const make = (C, M, W, X) => {
       /* 무엇이 가장 많이 풀리나 */ lead = (add) => F.reduce((a, g) => ((k) => (k > a.k ? { g, k } : a))(owe(g, G[g]) - owe(g, cap(G[g] + (add[g] ?? 0)))), { g: null, k: 0 });
     return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead };
   });
-  // 겪은 것에 값을 매겨 성격을 옮길 거리로 삼는다. 손잡이마다 제가 매긴 값과 정말 온 것을 견준다
-  const weigh = (m) => {
-    if (!m.marks.length) return;
-    const { owe, cap } = tally(m),
-      more = (g, a, b) => owe(g, cap(b)) - owe(g, cap(a)),
-      N = m.nature;
-    for (const o of m.marks) {
-      let bad = 0,
-        good = 0,
-        fear = 0,
-        ill = 0,
-        dread = 0,
-        hope = 0;
-      for (const [g, [was, raw, now]] of Object.entries(o.g)) {
-        const v = more(g, raw, now);
-        if (v > 0) bad += v;
-        else good -= v;
-        if (m.self.g[g] === undefined) ill += Math.max(0, more(g, was, now));
-        else if (o.min > 0) fear += brink(m, g) * brim(was, (now - was) / o.min, o.min, will(m));
-      }
-      if (o.try)
-        for (const [g, d] of Object.entries(o.try.d)) {
-          const at = o.g[g]?.[1] ?? state(m)[g] ?? 0;
-          dread += ((1 - o.try.w) * more(g, at, at + d)) / 6;
-          hope += ((1 + o.try.w) * more(g, at - d, at)) / 6;
-        }
-      if (o.try) {
-        /* 나쁠지 모른다던 것 · 좋을지 모른다던 것 · 끌리던 만큼 */ tell(m, '겁', bad, 2 * N.겁 * dread);
-        tell(m, '창의력', good, 2 * N.창의력 * hope);
-        tell(m, '끌림', good - bad, hope - dread, o.try.w);
-      } /* 뜻밖의 일은 값을 매긴 적이 없다. 나쁜 쪽이 많았나 좋은 쪽이 많았나 */ else tell(m, '겁', bad, good);
-      /* 이러다 탈이 나겠다던 것. 견디는 힘은 그 값을 줄인다. 딴 까닭으로 앓은 것까지 탓하지 않게 매긴 값의 갑절까지만 본다 */ tell(m, '의지', Math.min(ill, 2 * fear), fear, -1);
-      for (const [g, d, again, kin] of o.fix) {
-        const at = o.g[g]?.[1] ?? state(m)[g] ?? 0,
-          v = Math.abs(more(g, at, at + d));
-        /* 저절로 그랬으려니 했는데 또 그런 것 · 닮은 만큼만 그럴 줄 알았는데 더 그런 것 */ tell(m, '고집', again * v, 0, -1);
-        tell(m, '응용력', kin * v, 0);
-      }
-    }
-    m.marks = [];
-  };
   const cand = (m, x0) => {
-    weigh(m);
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
       { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
-      wait = [];
+      wait = [],
+      /* 거기서 그 자세가 안 됐던 만큼 더 드는 것 */ balks = (pose, q) => (pose === m.self.pose ? 0 : v * HAND * (X.odds(m, pose === 'stand' ? 'up' : 'pose', q) - 1));
     x.gauge('for', Z.sum);
     for (const g of felt(m)) x.gauge(g, whole(g, G[g]));
     /* 찾아 나섰던 것은 얼마나 걸렸고 찾았나 */ if (m.doing?.hunt) {
       const g = m.doing.what,
         h = m.hunt[g] ?? { min: 0, got: 0 },
-        from = Math.max(m.doing.t, h.t ?? 0),
-        must = search(m, g),
-        got = h.t === null || !(h.t >= m.doing.t) ? Math.min(1, Math.max(0, ways(m, T, g, p).length + 1 - m.doing.hunt)) : 0;
-      m.hunt = { ...m.hunt, [g]: { min: Math.round(100 * (h.min + (m.t - from) / 60)) / 100, /* 나설 때 알던 것보다 는 만큼 찾은 것이다 */ got: h.got + got, t: m.t } };
-      /* 나선 만큼 찾아지더라. 찾아진 것에 들었을 분과 정말 든 분 */ tell(m, '부지런', got * must * usual(m), ((m.t - from) / 60) * usual(m));
+        from = Math.max(m.doing.t, h.t ?? 0);
+      m.hunt = { ...m.hunt, [g]: { min: Math.round(100 * (h.min + (m.t - from) / 60)) / 100, /* 나설 때 알던 것보다 는 만큼 찾은 것이다 */ got: h.got + (h.t === null || !(h.t >= m.doing.t) ? Math.min(1, Math.max(0, ways(m, T, g, p).length + 1 - m.doing.hunt)) : 0), t: m.t } };
     }
     /* 이루기: 무엇을 무엇에 댄다. 앞으로 드는 것이 주는 만큼. 언제 하느냐에 따라 다르므로 가장 나은 때에서 이르거나 늦는 만큼이 잃는 것이다 */ const K = new Map();
     for (const o of moves(m, T)) {
@@ -1071,7 +1005,7 @@ export const make = (C, M, W, X) => {
       put({
         lead: g,
         v: best.u / best.D,
-        add: () => x.need(g, { D: best.D, ...(o.odd ? { lure: pull(m, o.t.s) } : {}), win: g === 'odd' ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + add[g])), loss: (t) => (g === 'odd' ? 0 : bear(m, g, G[g], R0[g] ?? 0, t)) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : eat(m, o, n)), name, o.self ? undefined : (o.t ?? o.make.b).p),
+        add: () => x.need(g, { D: best.D, win: g === 'odd' ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + add[g])), loss: (t) => (g === 'odd' ? 0 : bear(m, g, G[g], R0[g] ?? 0, t)) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : eat(m, o, n)), name, o.self ? undefined : (o.t ?? o.make.b).p),
       });
     }
     for (const o of top.values()) o.add();
@@ -1086,7 +1020,7 @@ export const make = (C, M, W, X) => {
         /* 한 번에 이만큼씩 하고 다시 따진다 */ const once1 = Math.min(o.pose === 'lie' && most === Infinity && sleeps(s) >= 1 ? 480 : 30, long),
           name = { pose: o.pose, ...(o.odd ? { try: o.odd } : {}), ...(o.make ? { on: spot(o.make.b.p), with: o.make.a.s.hand === undefined ? spot(o.make.a.p) : 'hand' } : o.odd || o.p === p || gap(o.p, p) < 0.6 ? {} : { at: spot(o.p) }) },
           g = lead(Object.fromEntries(F.map((g) => [g, (e[g] - (R0[g] ?? 0)) * long]))).g ?? 'wet',
-          w = v * o.min * X.spent(m, g, name) + (o.make ? spoil(o.make) : 0) + drag(o),
+          w = v * o.min * X.spent(m, g, name) + (o.make ? spoil(o.make) : 0) + drag(o) + (o.bed ? 0 : balks(o.pose, o.p)),
           u = gain([...lasting(p, 'stand', R0, 0, D), ...lasting(o.p, o.pose, e, D, long)], null, w) + (o.odd ? luck(o.odd, long / 60, v * o.min, (o.bed ?? o.wrap)?.s) : 0);
         if (u > 0 && (!best || u / (D + long) > best.v) && (o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) best = { o, e, name, g, v: u / (D + long), D: D + long, win: G[g] === undefined ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + (e[g] ?? 0) * once1)), once1 };
       }
@@ -1096,7 +1030,7 @@ export const make = (C, M, W, X) => {
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
     x.due(n);
-    /* 어떻게 있나: 선 채로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: cost(lasting(p, pose, drift(rates(m, T, p, pose, sk), p), 0, n)) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
+    /* 어떻게 있나: 선 채로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: cost(lasting(p, pose, drift(rates(m, T, p, pose, sk), p), 0, n)) + balks(pose, p) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
     x.need('rest', { D: n, loss: () => 0, stay: 1, ...(x.L.length ? { may: 1 } : {}) }, () => [...(m.self.pose === best ? [] : [{ act: { do: 'pose', pose: best } }]), { act: { do: 'rest' }, for: Math.round(60 * Math.min(60, n)) }], {});
   };
   // 아는 대로라면 그랬어야 할 것과 달리, 지금 느낌마다 분마다 달라지고 있는 만큼. 돌아본 뒤로 겪은 것에서 센다. 알아챌 만큼 어긋난 것만
@@ -1157,7 +1091,6 @@ export const make = (C, M, W, X) => {
     // 닿은 것에서 배운다: 삼키고 나서 달라진 만큼, 떠 보니 더 안 들어가는 것, 제가 방금 놓은 것
     near: (m, v) => {
       const was = m.sky;
-      if (m.rose === m.t && sleep(m)) m.kv++;
       m.sky = v.weather ?? was;
       let deed = 0,
         jolted = 0;
@@ -1209,13 +1142,9 @@ export const make = (C, M, W, X) => {
         if (jolt) jolted = 1;
         if (deed || m.t - m.ep.t > SPAN || jolt) {
           roved(m);
-          const C1 = credit(L, m.ep.g, g1, o),
-            { know, seen } = C1;
-          heed(m, L, C1, m.ep.g, g1);
+          const { know, seen } = credit(L, m.ep.g, g1, o);
           for (const [key, g, x] of know) m.know[key] = { ...m.know[key], [g]: Math.round(x * 100) / 100 };
-          const up = {};
-          for (const [key, g, x] of know) (up[key] ??= {})[g] = x > (L.find((c) => c.key === key).b?.[g] ?? 0) ? 1 : -1;
-          for (const key in seen) m.seen[key] = { ...seen[key], up: { ...m.seen[key]?.up, ...up[key] }, t: m.t };
+          for (const key in seen) m.seen[key] = { ...seen[key], t: m.t };
           if (know.length) m.kv++;
           m.ep = { t: m.t, last: m.t, g: g1, now: [], sum: {} };
         }

@@ -144,7 +144,7 @@ export const make = (C, M, W) => {
   // 고른 것을 하는 일로 적는다
   const take = (m, c, r) => {
     const a = keep(m, c, r);
-    m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, ...(c.win > 0 && !r.leg ? { win: c.win, was: c.was } : {}), ...(c.hunt ? { hunt: c.hunt } : {}), ...(c.lure ? { lure: c.lure } : {}), ...(a ? { id: a.id } : {}) };
+    m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, ...(c.win > 0 && !r.leg ? { win: c.win, was: c.was } : {}), ...(c.hunt ? { hunt: c.hunt } : {}), ...(a ? { id: a.id } : {}) };
     return { acts: r.acts, say: r.say, why: c.what };
   };
   // 그 뜻의 다음 차례를 묻는다. 끝낸 칸의 결과는 물을 때 건네고 비운다. 갈래는 다 했으면 {} 를, 할 길이 없으면 null 을 낸다
