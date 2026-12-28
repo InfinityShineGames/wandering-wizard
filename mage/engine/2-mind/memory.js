@@ -4,7 +4,7 @@ import { NEED, catches, points, index, hides, left, looks, upto, veils } from '.
 import { eyeOf } from '../0-kernel/arm.js';
 import { bulk, STUFFED } from '../0-kernel/body.js';
 import { line, midOf, ahead } from '../0-kernel/path.js';
-import { wafts } from '../0-kernel/nose.js';
+import { SNIFF, wafts } from '../0-kernel/nose.js';
 import { make as foods } from './food.js';
 // 같은 것으로 보는 거리(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
@@ -24,14 +24,14 @@ export const odds = (f, t) => {
   for (; k >= 1 && r < 1e9; k--) r *= b;
   return r * (1 + (b - 1) * Math.min(1, k));
 };
-// 본 것을 알던 것 위에 적는다. 이번에 못 본 속은 알던 대로 두고, 이 거리(d)까지 안 올 냄새도 알던 대로 둔다. 가까이서 맡았는데 안 나면 없어진 것이다
+// 본 것을 알던 것 위에 적는다. 이번에 못 본 속은 알던 대로 두고, 코앞에서 맡지 않았으면(d) 냄새도 알던 대로 둔다: 바람을 등진 데서는 안 난다. 코앞에서 맡았는데 안 나면 없어진 것이다
 const over = (old, now, d) => {
   const o = { ...now };
   /* 비었던 것도 본 것이다 */ if (now.deep && old && !old.deep) {
     delete o.deep;
     if (old.in) o.in = old.in;
   }
-  const far = Object.entries(old?.smell ?? {}).filter(([n, v]) => now.smell?.[n] === undefined && d >= wafts(v));
+  const far = Object.entries(old?.smell ?? {}).filter(([n, v]) => now.smell?.[n] === undefined && d >= Math.min(SNIFF, wafts(v)));
   if (far.length) o.smell = { ...Object.fromEntries(far), ...now.smell };
   return o;
 };
