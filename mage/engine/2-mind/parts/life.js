@@ -29,6 +29,7 @@ const PACE = 81 /* 걷는 빠르기(m/분) */,
   /* 겪은 것이 이만큼 지나면 반으로 흐려진다(초). 서른 날. 잠정 */ FADE = 2592000,
   /* 물려받은 앎은 날마다 한 번씩 겪어 온 것으로 친다: 날마다 하나씩 더해지고 서른 날에 반이 될 때 모이는 번 수 */ HELD = 30,
   /* 느낌이 이만큼 차면 끝까지 간 것이다. 겪어 재기의 끝 줄이 이때의 일이다 */ BRINK = 90,
+  /* 해 봐도 소용없던 것을 처음 다시 해 보기까지(초). 거듭되면 두 배씩. 안 된 몸짓을 기억하는 동안과 같다. 잠정 */ AGAIN = 7200,
   /* 한 시간에 이만큼은 더 못 견뎌야 비켜날 까닭이 된다(못 견디는 만큼 × 분). 1에서 한 시간. 잠정 */ FELT = 60,
   /* 한 번에 삼키는 가장 많은 만큼(흐르는 것 kg, 온전한 것 개). 잠정 */ GULP = 1.2,
   BITES = 3;
@@ -722,13 +723,14 @@ export const make = (C, M, W, X) => {
     const p = m.self.p,
       how = { idle: IDLE, doubt: 1 - 0.8 * m.nature.성미 },
       hope = (key, g) => 0.4 * unsure(cue(m, key, 1), g, how),
-      L = self(m).map((o) => ({ key: { self: 1, do: o.do }, min: HAND, a: hope('s ' + o.do, g), plan: () => [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] }));
+      /* 해 봤는데도 풀 줄 모르는 채다. 거듭 그랬을수록 오래 있다가 다시 해 본다 */ stale = (key) => m.tries[key] && m.t - m.tries[key].t < AGAIN * (1 << Math.min(5, m.tries[key].k)),
+      L = self(m).filter((o) => !stale('s ' + o.do)).map((o) => ({ key: { self: 1, do: o.do }, min: HAND, a: hope('s ' + o.do, g), plan: () => [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] }));
     if (m.self.belly < STUFFED)
       for (const [i, Q] of sorted(m, T).kin) {
         const wet = Q[0] && flows(Q[0].s),
           t = Q.filter((t) => t.from === 0 && !t.hid && !X.sour(m, wet ? 'gulp' : 'grip', t.p, t.s.like) && !X.sour(m, 'gulp', p, t.s.like) && !shut(m, t.p)).sort((a, b) => walk(p, a.p) - walk(p, b.p))[0],
           key = 'e ' + A.same(i);
-        if (!t || (!wet && !A.grips(i))) continue;
+        if (!t || (!wet && !A.grips(i)) || stale(key)) continue;
         /* 탈이 날지도 모른다 */ const bad = harm(m, { ...eats(m, i), sick: Math.max(0, eats(m, i)?.sick ?? 0) + hope(key, 'sick') });
         L.push({ key: { try: i }, min: walk(p, t.p) + 2 * HAND + bad / Math.max(1, now(m)), D: walk(p, t.p) + 1, a: hope(key, g), at: t.p, plan: () => eat(m, { t }, Math.min(1, t.n)) });
       }
@@ -741,6 +743,7 @@ export const make = (C, M, W, X) => {
       m.know = {};
       m.seen = {};
       m.meals = [];
+      m.tries = {};
       m.phase = {};
       m.sky = null;
       m.felt = null;
@@ -753,7 +756,8 @@ export const make = (C, M, W, X) => {
       const was = m.sky;
       m.sky = v.weather ?? was;
       let deed = 0,
-        again = 0;
+        jolted = 0;
+      const /* 해 본 것과 그때, 몇 번째인가 */ again = (key) => (m.tries[key] = { t: m.t, k: (m.tries[key]?.k ?? -1) + 1 });
       const g1 = all(v.self),
         h = (m.t - (m.ep?.last ?? m.t)) / 3600;
       m.ep ??= { t: m.t, last: m.t, g: g1, now: [], sum: {} };
@@ -766,12 +770,14 @@ export const make = (C, M, W, X) => {
           const like = g.what.like ?? m.felt?.hands[g.what.hand]?.like,
             i = like ? A.kin({ like, n: d.n, look: {} }).i : -1;
           if (i >= 0) {
+            again('e ' + A.same(i));
             m.ep.sum['e ' + A.same(i)] = (m.ep.sum['e ' + A.same(i)] ?? 0) + d.n;
             m.meals.push({ i: A.same(i), n: d.n, t: m.t });
           }
           deed = 1;
         }
         /* 해 봤는데 아무 일이 없던 것도 겪은 것이다 */ if (g.do === 'part' && g.what?.gut && !d.cut) {
+          again('s part');
           m.ep.sum['s part'] = (m.ep.sum['s part'] ?? 0) + 1;
           deed = 1;
         }
@@ -791,7 +797,7 @@ export const make = (C, M, W, X) => {
         const L = Object.entries(m.ep.sum).map(([key, x]) => cue(m, key, x)),
           odd = (g) => Math.abs(g1[g] - Math.max(0, Math.min(100, m.ep.g[g] + L.reduce((s, c) => s + (c.b?.[g] ?? 0) * c.x, 0)))) >= START;
         /* 놀라면 하던 것을 다시 생각한다 */ const jolt = Object.keys(g1).some(odd);
-        if (jolt) again = 1;
+        if (jolt) jolted = 1;
         if (deed || m.t - m.ep.t > SPAN || jolt) {
           const { know, seen } = credit(L, m.ep.g, g1, { h: (m.t - m.ep.t) / 3600, idle: IDLE, doubt: 1 - 0.8 * m.nature.성미 });
           for (const [key, g, x] of know) m.know[key] = { ...m.know[key], [g]: Math.round(x * 100) / 100 };
@@ -802,7 +808,7 @@ export const make = (C, M, W, X) => {
       }
       m.ep.last = m.t;
       m.ep.now = about(m, v.self);
-      return again || (was && m.sky && !was.rain !== !m.sky.rain) ? 1 : 0;
+      return jolted || (was && m.sky && !was.rain !== !m.sky.rain) ? 1 : 0;
     },
     // 눈으로 둘러본 데는 가 본 데다. 고르기만 하고 못 간 데는 아니다
     round: (m, v) => {
