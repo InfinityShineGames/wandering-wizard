@@ -1,0 +1,81 @@
+// 산 몸은 성분의 그릇이다. 들고 난 것이 맞고, 배고픔도 목마름도 힘도 거기 든 것에서 나온다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { man, rest, pose } from './kit.js';
+import { scene } from './kit4.js';
+/* 바람 없는 따뜻한 밤. 땀도 떨림도 없다 */ const CALM = { sky: { air: { day: 26, night: 26 }, wind: 0 }, more: { top: { start: 75600 } } },
+  who = (x = {}, b = {}) => man(1, [0, 0, 0], { ...x, clad: [{ kind: '옷' }], body: { hunger: 20, thirst: 20, tired: 5, sleepy: 5, gut: 0, ...b } }),
+  VOID = { act: { do: 'part', how: 'drop', what: { gut: 1 } } };
+const lab = (x, b, { first = [], acts = [], more = {}, hours } = {}) => {
+  const w = scene(first, { ...CALM, more: { ...CALM.more, ...more }, people: [who(x, b)], plans: { 1: [[pose('sit'), ...(hours ? [rest(3600 * hours), VOID] : []), ...acts, rest(1e8)]] } }),
+    k = w.k(1);
+  let n = 0;
+  return Object.assign(w, {
+    b: () => w.own.bodies.read.of(k),
+    f: () => w.bench.from.flesh.now(k),
+    swallow: (th) => w.bench.sub.submit([['things.gain', th, { gut: k }, '넣음']], 'x' + n++),
+    gut: () => w.T.gut(k).reduce((s, o) => s + w.T.kg(o.k), 0),
+  });
+};
+const near = (a, b, e = 1e-6) => ok.ok(Math.abs(a - b) <= e, `${a} ${b}`);
+test('마신 물은 몸에 남거나 오줌과 숨으로 나간다. 몸과 배와 땅과 하늘의 무게를 더하면 그대로다', () => {
+  const w = lab({}, { thirst: 20 }, { first: [{ kind: '양동이', at: { p: [0, 0, 0.35] } }], hours: 6 }),
+    was = w.f();
+  w.swallow({ kind: '물', n: 1.5 });
+  w.run(5.9 * 3600);
+  /* 숨과 살로 스며 나간 것은 가만히 있는 어른이 여섯 시간에 0.2kg 안팎이다 */ const air = was.kg + 1.5 - w.f().kg - w.gut();
+  ok.ok(w.b().g.thirst < 15 && w.gut() > 0.3 && air > 0.1 && air < 0.5, JSON.stringify([w.b().g, w.gut(), air]));
+  w.run(0.3 * 3600);
+  /* 볼일을 보면 배에 있던 만큼이 몸 밖에 있다 */ const dung = w.T.all().filter((o) => o.kind === '똥오줌' && o.at.gut === undefined).reduce((s, o) => s + w.T.kg(o.k), 0);
+  ok.ok(dung > 0.3 && w.gut() < 0.05 && w.b().g.full < 10, JSON.stringify([dung, w.gut(), w.b().g.full]));
+  ok.ok(w.even() < 1e-6);
+});
+test('굶으면 가벼워지고 힘이 준다. 넘치게 먹은 기운은 기름이 되고, 먹은 것과 태운 것과 는 것이 맞는다', () => {
+  const rice = { of: { 물: 0.5, 당: 0.5 }, leak: 0, guard: 1 },
+    run = (n) => {
+      const w = lab({}, { hunger: 10 }, { more: { kinds: { 떡: { mat: '날것', flows: 1 } }, truth: { 떡: rice } } }),
+        [e, f] = [w.fuel(1), w.f()];
+      if (n) for (let i = 0; i < 4; i++) w.swallow({ kind: '떡', n: n / 4 }), w.run(3 * 3600);
+      for (let i = n ? 720 : 0; i < 1440; i++) w.run(60);
+      return { d: w.fuel(1) - e, fat: w.f().A.store - f.A.store, meat: w.f().A.meat - f.A.meat, kg: w.f().kg - f.kg, left: w.T.gut(w.k(1)).reduce((s, o) => s + w.T.meal(o).kcal * o.n, 0), might: w.f().might };
+    },
+    [none, some] = [run(0), run(2)];
+  ok.ok(none.fat < 0 && none.meat < 0 && none.kg < -0.5 && none.might < 1, JSON.stringify(none));
+  ok.ok(some.fat > 0.1, JSON.stringify(some));
+  /* 4000kcal 이 하나도 사라지지 않는다: 두 몸이 태운 것은 같다 */ near(some.d + some.left - none.d, 4000, 60);
+});
+test('살이 반으로 준 몸과 물이 많이 빠진 몸은 가만히 있어도 숨이 모자라 숨진다. 짝: 그보다 덜 준 몸은 산다', () => {
+  const run = (of) => {
+    const w = lab(),
+      { A, kg } = w.f(),
+      L = w.bench.from.flesh.lives;
+    w.own.things.do.turn(w.k(1), { of: Object.fromEntries(Object.entries(of({ A, kg })).map(([n, v]) => [L[n], v])) });
+    w.run(2400);
+    return w.b().alive;
+  };
+  const thin = (x) => ({ A }) => ({ meat: -x * A.meat, water: -x * A.meat * (0.64 / 0.17) }),
+    dry = (x) => ({ kg }) => ({ water: -x * kg });
+  ok.deepEqual([run(thin(0.3)), run(thin(0.49)), run(dry(0.05)), run(dry(0.145))], [1, 0, 1, 0]);
+});
+test('같은 독이면 몸의 물이 적은 몸이 그만큼 더 앓는다. 이름만 바꾼 독떡도 같다', () => {
+  const run = (x, kind) => {
+    const w = lab(x, {}, { more: { kinds: { 독떡: { mat: '날것', flows: 1 }, 새떡: { mat: '날것', flows: 1 } }, truth: Object.fromEntries(['독떡', '새떡'].map((n) => [n, { of: { 물: 0.5, 당: 0.496, '떫은 것': 0.004 }, leak: 0, guard: 1 }])) } });
+    w.swallow({ kind, n: 0.1 });
+    let most = 0;
+    for (let i = 0; i < 16; i++) w.run(1800), (most = Math.max(most, w.b().sick));
+    return most;
+  };
+  const [kid, big, name] = [run({ kg: 15, tall: 1, age: 4 }, '독떡'), run({ kg: 90, tall: 1.8 }, '독떡'), run({ kg: 15, tall: 1, age: 4 }, '새떡')];
+  ok.ok(kid > 3 * big && big > 0.5, [kid, big].join());
+  ok.equal(kid, name);
+});
+test('몸을 지나온 돌은 다시 삼켜도 배를 채운다', () => {
+  const w = lab({}, {}, { first: [], more: { kinds: { 조약돌: { mat: '돌', parts: [{ block: [0, 0.01, 0], h: [0.01, 0.01, 0.01] }] } } }, hours: 20 });
+  w.swallow({ kind: '조약돌', n: 5 });
+  const full = w.T.fed(w.k(1));
+  w.run(20.2 * 3600);
+  const s = w.find('조약돌');
+  ok.ok(full > 0.01 && s.at.gut === undefined && !(s.s.spent > 0), JSON.stringify(s));
+  w.bench.sub.submit([['things.move', s.k, s.n, s.at, { gut: w.k(1) }]]);
+  near(w.T.fed(w.k(1)), full, 0.05);
+});

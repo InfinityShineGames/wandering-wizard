@@ -1,7 +1,7 @@
 // 섞는 셈. 섞이면 저마다 지닌 것이 kg과 J로 더해진다: 성분, 물, 탄 것, 썩은 것, 열. 몫으로 적힌 것은 모두 그 몫이 잰 양으로 되돌려 더하고, 섞인 뒤의 그릇으로 도로 나눈다
 // 무엇끼리 섞는지는 모른다. 붓든 이기든 이 셈 하나다
 import { fineness, holds, pores, spentOn } from './mash.js';
-import { bane, foulOf, germs } from './stuff.js';
+import { germs, taint } from './stuff.js';
 // 몫마다 그 몫이 잰 성분의 수: 익은 몫은 익어야 삭는 힘의(굳기만 하는 것은 그 무게의), 누런 몫은 누렇게 될 것의, 붙은 몫은 붙일 것의, 몸이 빼 먹은 몫은 먹을 힘의 몫이다. 안 적힌 것은 안 탄 무게의 몫이다
 const BASE = { set: (q) => (q.sets === undefined ? 0 : q.kcal ? q.kcal * (1 - (q.raw ?? 1)) : 1), brown: (q) => (q.browns ? 1 : 0), knit: (q) => q.glue ?? 0, spent: (q) => q.kcal ?? 0 },
   /* 온도인 것. 안 적힌 것은 둘레의 온도이거나 벗어나지 않은 것이다 */ TEMP = ['heat', 'core'],
@@ -71,8 +71,7 @@ export const stir = (P, stuff, air, wring) => {
       put(k, mean(f && sum(W) > 0 ? W : U, (i) => P[i].s[k] ?? 0) ?? 0);
     }
   }
-  /* 독은 섞어도 묽게 해도 그만큼이다 */ const ill = (f) => sum(N.map((n) => f(n) * (stuff[n].harms ?? 0))),
-    b = u * (1 - (s.spent ?? 0));
-  if (b > 0) put('foul', foulOf(each((i) => U[i] * (1 - (P[i].s.spent ?? 0)) * bane(ill((n) => P[i].of?.[n] ?? 0), P[i].s)) / b, ill((n) => of[n]), r));
+  /* 썩은 데서 난 독은 섞어도 묽게 해도 그만큼이다 */ const b = u * (1 - (s.spent ?? 0));
+  if (b > 0) put('foul', each((i) => U[i] * (1 - (P[i].s.spent ?? 0)) * taint(P[i].s)) / b - r * r);
   return { kg, of, s };
 };

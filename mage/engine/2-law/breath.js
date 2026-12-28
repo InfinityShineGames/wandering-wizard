@@ -1,11 +1,11 @@
 // 숨. 못 들이는 동안 몸이 지닌 산소가 태우는 만큼 줄고, 트이면 풀린다. 모자란 만큼 상하고, 다 모자라면 숨진다
 // 입이 막히는 때는 그 입이 어디로 가나에서 나온다: 걷고 기는 몸도, 안기고 업힌 몸도 그 초에 입이 있을 데를 미리 따라가 본다
 // 지금 막는 것은 물뿐이다. 이어 붙일 것: 땅과 물건에 묻힌 입, 남은 산소가 적은 방, 힘껏 쓴 몸이 태우는 만큼(사용자 2026-12-28 19:59 「물로 마치고 나머지는 확장해」)
-import { breath as lack, breathes } from '../0-kernel/body.js';
+import { breath as lack, breathes, GASP } from '../0-kernel/body.js';
 import { idles } from '../0-kernel/toil.js';
 import { holderOf } from '../1-world/1-own/things.js';
 export const needs = {
-  read: ['bodies.all', 'things.of', 'things.dry', 'time.now', 'from.float'],
+  read: ['bodies.all', 'things.of', 'things.dry', 'time.now', 'from.float', 'from.flesh'],
   submit: ['bodies.gasp', 'bodies.ail', 'bodies.die'],
   on: ['things.place', 'things.shape', 'ground', 'bodies.told', 'bodies.sleep', 'bodies.wake'],
 };
@@ -29,13 +29,12 @@ export const make = (read, submit, truth) => {
       if (who && !L.some((k) => who.has(k))) continue;
       const { v, r: was, hurt } = lack(b.gasp, t),
         kg = things.dry(b.k),
-        { lack: down, fill } = breathes(kg, idles(kg, b.asleep, b.age)),
-        rate = (at) => (from.float.under(b.k, at) ? down : fill),
+        /* 가장 힘껏 들이쉬어도 태우는 만큼을 못 들이면 트여 있어도 모자란다 */ rate = ((v) => (at) => (from.float.under(b.k, at) ? v : (1 - GASP * from.flesh.now(b.k).draws) * v))(breathes(kg, idles(kg, b.asleep, b.age))),
         r = rate(t),
         /* 가는 길에 잠기고 나오는 초 */ way = things.of(L.at(-1)).at,
         then = [];
       if (v >= 100) {
-        submit([['bodies.die', b.k, t, truth.why.gone]], b.k);
+        submit([['bodies.die', b.k, t, 'breath']], b.k);
         continue;
       }
       if (way.way) for (let at = t + 1, q = r; at <= way.end; at++) if (rate(at) !== q) then.push([at, (q = rate(at))]);

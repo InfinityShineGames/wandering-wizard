@@ -3,17 +3,20 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, rest, pose } from './kit.js';
 import { scene } from './kit4.js';
+import { steady } from './skies.js';
 import { points } from '../0-kernel/body.js';
 /* 키는 몸무게의 세제곱근을 따른다: 모양이 같은 몸 */ const tall = { 10: 0.92, 30: 1.33, 63: 1.7, 110: 2.05 };
 const who = (kg, x = {}) => man(1, [0, 0, 0], { kg, tall: tall[kg], body: { hunger: 20, thirst: 20, tired: 0, sleepy: 0, gut: 0 }, ...x });
-// 그 느낌이 93에 이르는 시간
+// 그 느낌이 60에 이르는 시간. 배고픔은 갈수록 더디게 올라 100에 이르지 않으므로(당이 비면 기름이 채운다) 오르는 중간에서 잰다. 볕에 땀이 나지 않게 밤에
+/* 옷 없이 춥지도 덥지도 않은 데. 큰 몸일수록 시원한 데다 */ const MILD = { 10: 30.5, 30: 28.7, 63: 26.5, 110: 25 };
 const lasts = (kg, what) => {
-  const w = world([who(kg)], [], { 1: [[pose('sit'), rest(1e7)]] }, {}),
+  const w = world([who(kg)], [], { 1: [[pose('sit'), rest(1e7)]] }, { more: { top: { sky: steady({ air: { day: MILD[kg], night: MILD[kg] }, cover: 1, wind: 0 }) } } }),
     g = () => w.own.bodies.read.all()[0].g[what];
   let h = 0;
-  while (g() < 93 && h < 90) {
+  while (g() < 60 && h < 90) {
     w.run(1800);
     h += 0.5;
+    ok.ok(w.own.bodies.read.all()[0].g.cold < 5 && w.own.bodies.read.all()[0].g.heat < 5, `장면이 틀렸다: ${kg}kg 추위 ${w.own.bodies.read.all()[0].g.cold} 더위 ${w.own.bodies.read.all()[0].g.heat}`);
   }
   return h;
 };
@@ -25,8 +28,9 @@ test('작은 몸은 지닌 것이 쓰는 것에 견주어 적어 먼저 굶고 �
   }
 });
 test('같은 것을 먹고 마셔도 작은 몸이 더 많이 풀린다. 제 몸무게만큼씩 먹으면 똑같이 풀린다', () => {
-  const eased = (kg, n) => {
-    const w = scene([{ kind: '국', n, at: { p: [0.4, 0, 0.3] } }], { people: [who(kg, { body: { hunger: 50, thirst: 50, tired: 0, sleepy: 0, gut: 0 } })], plans: { 1: [[{ act: { do: 'gulp', what: { p: [0.4, 0.02, 0.3], like: '국' }, n } }, rest(1e7)]] } }),
+  const SOUP = { more: { truth: { 국: { of: { 물: 0.85, 당: 0.15 }, leak: 0, guard: 1 } } } },
+    eased = (kg, n) => {
+    const w = scene([{ kind: '국', n, at: { p: [0.4, 0, 0.3] } }], { people: [who(kg, { body: { hunger: 50, thirst: 50, tired: 0, sleepy: 0, gut: 0 } })], plans: { 1: [[{ act: { do: 'gulp', what: { p: [0.4, 0.02, 0.3], like: '국' }, n } }, rest(1e7)]] }, ...SOUP }),
       bare = scene([], { people: [who(kg, { body: { hunger: 50, thirst: 50, tired: 0, sleepy: 0, gut: 0 } })], plans: { 1: [[rest(1e7)]] } }),
       g = (w) => w.own.bodies.read.all()[0].g;
     for (const x of [w, bare]) x.run(3 * 3600);

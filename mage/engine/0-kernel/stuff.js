@@ -1,5 +1,5 @@
 // 속의 셈. 물건은 성분 몇이 얼마씩 섞인 것이고(몫, 합이 1), 성분은 수만 가진 줄이다. 여기서는 그 수만 읽는다: 성분의 이름도 물건의 이름도 모른다
-// 성분의 수 { boils 이 온도에 김이 된다, sets 굳는 [온도, 그 온도에서 다 굳는 데 드는 초](pace), needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 [온도, 초], nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg), melts 녹는 [온도, 1kg을 녹이는 열(J)], c 1kg을 1도 데우는 열(J) }
+// 성분의 수 { boils 이 온도에 김이 된다, sets 굳는 [온도, 그 온도에서 다 굳는 데 드는 초](pace), needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 [온도, 초], nitrogen 질소, ash 타고 남는 몫, heat 타면 내는 열(J/kg), melts 녹는 [온도, 1kg을 녹이는 열(J)], c 1kg을 1도 데우는 열(J) }
 import { twice } from './num.js';
 import { steamy } from './steam.js';
 const near0 = (v, x) => (x === undefined ? 0 : v * x);
@@ -19,13 +19,16 @@ const HUMUS = 0.3,
 export const mix = (of, stuff) => {
   const R = Object.entries(of ?? {}).map(([n, x]) => {
       if (!stuff?.[n]) throw new Error('모르는 성분 ' + n);
-      return [x, stuff[n]];
+      return [x, stuff[n], n];
     }),
     sum = (f) => R.reduce((s, [x, r]) => s + x * (f(r) ?? 0), 0),
     sap = sum((r) => (r.boils === undefined ? 0 : 1)),
-    dry = Math.max(1e-9, 1 - sap);
+    /* 몫을 다 더한 것. 산 몸은 먹고 태우며 1에서 벗어난다 */ sums = sum(() => 1),
+    all = !R.length || Math.abs(sums - 1) < 1e-6 ? 1 : sums,
+    dry = Math.max(1e-9, all - sap);
   return {
     sap,
+    all,
     sets: R.filter(([, r]) => r.sets !== undefined).map(([x, r]) => [...r.sets, r.needs ?? 0, x]),
     bind: sum((r) => r.binds),
     /* 돌 같은 껍질은 빼고 센다 */ food: sum((r) => r.feeds) / Math.max(1e-9, dry - sum((r) => r.ash)),
@@ -34,7 +37,6 @@ export const mix = (of, stuff) => {
     /* 썩힐 것이 없는데 질소가 있으면 벌써 다 삭은 것이다 */ rich: sum((r) => (r.feeds ? r.nitrogen : 0)),
     ripe: sum((r) => (r.feeds ? 0 : r.nitrogen)),
     old: sum((r) => (!r.feeds && r.nitrogen ? 1 : 0)) / dry,
-    harm: sum((r) => r.harms),
     /* 1도 데우는 열(J/kg): 물, 썩히는 것이 먹을 것, 그대로 남을 것이 저마다. 성분이 안 적힌 것은 재질의 값을 쓴다 */ warms: R.length ? { water: sap > 0 ? sum((r) => (r.boils === undefined ? 0 : r.c)) / sap : 4190, food: sum((r) => (r.boils === undefined && r.feeds > 0 ? r.c : 0)), rest: sum((r) => (r.boils === undefined && !(r.feeds > 0) ? r.c : 0)) } : null,
     ash: sum((r) => r.ash) / dry,
     heat: sum((r) => r.heat) / dry,
@@ -53,26 +55,32 @@ export const TEETH = 5e6;
 // 알갱이의 속이 드러난 몫. 이보다 굵으면 속이 겉껍질에 갇힌다(m): 삼켜도 삭지 않고 나오고, 이겨도 붙지 않는다. 잠정
 const LOCK = 0.001;
 export const opens = (d) => 1 / (1 + d / LOCK);
-const /* 눈 것의 넷에 셋은 물이다(Rose 2015: 물 75%) */ STOOL = 4,
-  /* 다 썩은 것 1kg이 앓게 하는 만큼. 잠정 */ FOUL = 100;
-// 안 타고 안 빼 먹힌 1kg이 앓게 하는 만큼. harm 성분에 든 독. 썩은 데서 난 독은 썩은 몫의 제곱을 따르고, foul 은 고르지 않게 썩은 것들이 섞여 그보다 더(덜) 든 만큼이다
-export const bane = (harm, s) => Math.max(0, harm + FOUL * ((s.rot ?? 0) * (s.rot ?? 0) + (s.foul ?? 0)));
-export const foulOf = (all, harm, rot) => (all - harm) / FOUL - rot * rot;
-// 삼킨 것 1kg(싱싱할 때의)에서 몸이 얻는 것 { kcal, harm, left 남아 나오는 kg }. s 지금의 상태(spent 는 몸이 벌써 빼 먹은 만큼), coarse 알갱이가 굵고 단단한 만큼(0이면 이로 부순다)
+/* 눈 것의 넷에 셋은 물이다(Rose 2015: 물 75%) */ export const STOOL = 4;
+// 안 타고 안 빼 먹힌 1kg에 썩은 데서 난 독. 다 썩은 것이 1이고 썩은 몫의 제곱을 따른다. foul 은 고르지 않게 썩은 것들이 섞여 그보다 더(덜) 든 만큼이다. 얼마나 앓는지는 삼킨 몸이 정한다
+export const taint = (s) => Math.max(0, (s.rot ?? 0) * (s.rot ?? 0) + (s.foul ?? 0));
+// 삼킨 것 1kg(싱싱할 때의)에서 몸이 얻는 것 { kcal, dose 든 { 성분: kg }, taint 썩은 데서 난 독, meat 삭은 살감(kg), nitrogen 거기 든 질소(kg), rest 안 삭고 남는 { 성분: kg }, left 물까지 남아 나오는 kg }. s 지금의 상태(spent 는 몸이 벌써 빼 먹은 만큼), coarse 알갱이가 굵고 단단한 만큼(0이면 이로 부순다)
 export const meal = (m, s, coarse = 0) => {
   const b = (1 - (s.burnt ?? 0)) * (1 - (s.spent ?? 0)),
     r = s.rot ?? 0,
     open = opens(coarse);
+  const rest = {},
+    dose = {};
   let kcal = 0,
+    meat = 0,
+    nitrogen = 0,
     left = 0;
-  for (const [x, q] of m.rows) {
+  for (const [x, q, n] of m.rows) {
     if (q.boils !== undefined) continue;
     /* 날것은 일부만 삭고, 익으면 거의 다 삭는다 */ const raw = (q.raw ?? 1) * open,
       d = raw + (1 - raw) * (s.set ?? 0);
     kcal += near0(x * b * (1 - r) * d, q.kcal);
-    left += x * b * (1 - Math.min(1, (q.kcal ?? 0) / 4000) * d);
+    const u = Math.min(1, (q.kcal ?? 0) / 4000) * d;
+    dose[n] = x * b;
+    left += x * b * (1 - u);
+    if (x * b * (1 - u) > 0) rest[n] = x * b * (1 - u);
+    if (q.nitrogen && q.kcal) (meat += x * b * (1 - r) * u), (nitrogen += x * b * (1 - r) * u * q.nitrogen);
   }
-  /* 속이 안 적힌 것(돌, 쇠)은 통째로 남는다 */ return { kcal, harm: b * bane(m.harm, s), left: m.rows.length ? STOOL * left : 1 };
+  /* 속이 안 적힌 것(돌, 쇠)은 통째로 남는다 */ return { kcal, dose, taint: b * taint(s), meat, nitrogen, rest, left: m.rows.length ? STOOL * left : 1 };
 };
 // 바뀌는 빠르기(1초에 바뀌는 몫). 적힌 온도 at 에서 sec 초에 다 바뀌고, 10도 오를 때마다 두 배 빠르다. at 밑에서는 안 바뀐다. 익는 것도 누레지는 것도 숯이 되는 것도 이 하나다
 export const pace = (at, sec, T) => (T > at ? twice((T - at) / 10) / sec : 0);

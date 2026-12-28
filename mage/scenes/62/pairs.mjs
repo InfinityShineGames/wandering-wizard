@@ -25,7 +25,7 @@ pair('섞기의 합: 상태가 다른 둘을 한 그릇에 섞어도 무게 · �
     air = w.own.sky.read.air(w.own.time.read.now()), flows = Object.keys(w.known?.kinds ?? load('hill').known.kinds).filter((k) => load('hill').known.kinds[k].flows);
   const worst = {}, seen = [];
   let no = 9e6;
-  const sum = (k) => { const o = T.of(k), e = T.meal({ ...o, s: { ...o.s, spent: 0 } }); return { 무게: T.kg(k), 열: T.warmth(k) * ((o.s.heat ?? air) - air), '먹을 힘': e.kcal * o.n, 해로움: (e.harm ?? 0) * o.n }; };
+  const sum = (k) => { const o = T.of(k), e = T.meal({ ...o, s: { ...o.s, spent: 0 } }); return { 무게: T.kg(k), 열: T.warmth(k) * ((o.s.heat ?? air) - air), '먹을 힘': e.kcal * o.n, 해로움: (e.taint ?? 0) * o.n }; };
   for (const kind of flows) for (let i = 0; i < 40; i++) {
     const c = (n) => chance(kind, i, n), S = (n) => { const s = {}; for (const [k, top] of [['heat', 90], ['wet', 1], ['sere', 0.9], ['rot', 0.9], ['burnt', 0.8], ['set', 1], ['brown', 1], ['knit', 1]]) if (c(n + k) < 0.4) s[k] = top * c(n + k + '값'); return s; };
     const a = { kind, n: 0.1 + 2 * c('a'), s: S('a') }, b = { kind, n: 0.1 + 2 * c('b'), s: S('b') };
@@ -40,7 +40,7 @@ pair('섞기의 합: 상태가 다른 둘을 한 그릇에 섞어도 무게 · �
 pair('섞인 죽: 있을 만한 두 죽을 섞어도 먹을 힘과 해로움이 앞뒤로 같다', '반쯤 썩은 익은 것과 날것을 섞으면 먹을 힘이 생기고, 탄 것과 썩은 것을 섞으면 해로움이 는다', () => {
   const D0 = [['날것 1kg + 익고 반 썩은 것 1kg', {}, { set: 1, rot: 0.5 }], ['날것 1kg + 익은 것 1kg', {}, { set: 1 }], ['익은 것 1kg + 날것인데 반 썩은 것 1kg', { set: 1 }, { rot: 0.5 }], ['셋에 하나 탄 것 1kg + 반 썩은 것 1kg', { set: 1, burnt: 0.33 }, { set: 1, rot: 0.5 }], ['몸속: 반 빼 먹은 익은 것 1kg + 막 삼킨 날것 1kg', { set: 1, spent: 0.5 }, {}]], w = empty([{ kind: '대야', at: { p: [0, 0, 0] } }]), pot = w.T.all().find((o) => o.kind === '대야').k, D = w.own.things.do, L = {};
   let no = 9e6, ok = true;
-  for (const [name, a, b] of D0) { const m = (k) => { const o = w.T.of(k), e = w.T.meal(o); return [e.kcal * o.n, e.harm * o.n]; }, one = (s) => { const k = D.gain({ kind: '메밀', n: 1, s }, { in: pot }, no++), v = m(k); D.lose(k, w.T.of(k).n); return v; }, x = one(a), y = one(b); D.gain({ kind: '메밀', n: 1, s: a }, { in: pot }, no++); const k = D.gain({ kind: '메밀', n: 1, s: b }, { in: pot }, no++), z = m(k); D.lose(k, w.T.of(k).n); L[name] = { 'kcal 앞': r(x[0] + y[0], 1), 뒤: r(z[0], 1), '해로움 앞': r(x[1] + y[1], 10), '해로움 뒤': r(z[1], 10) }; if (Math.abs(z[0] - x[0] - y[0]) > 0.02 * (x[0] + y[0]) || Math.abs(z[1] - x[1] - y[1]) > 0.02 * Math.max(1, x[1] + y[1])) ok = false; }
+  for (const [name, a, b] of D0) { const m = (k) => { const o = w.T.of(k), e = w.T.meal(o); return [e.kcal * o.n, e.taint * o.n]; }, one = (s) => { const k = D.gain({ kind: '메밀', n: 1, s }, { in: pot }, no++), v = m(k); D.lose(k, w.T.of(k).n); return v; }, x = one(a), y = one(b); D.gain({ kind: '메밀', n: 1, s: a }, { in: pot }, no++); const k = D.gain({ kind: '메밀', n: 1, s: b }, { in: pot }, no++), z = m(k); D.lose(k, w.T.of(k).n); L[name] = { 'kcal 앞': r(x[0] + y[0], 1), 뒤: r(z[0], 1), '해로움 앞': r(x[1] + y[1], 10), '해로움 뒤': r(z[1], 10) }; if (Math.abs(z[0] - x[0] - y[0]) > 0.02 * (x[0] + y[0]) || Math.abs(z[1] - x[1] - y[1]) > 0.02 * Math.max(1, x[1] + y[1])) ok = false; }
   return [ok, J(L)];
 });
 pair('적은 물로 이기기: 덩이 곁에 물을 조금씩 부으며 이겨도 무게가 맞다', '61-1의 줄이 그대로라 선다', () => {

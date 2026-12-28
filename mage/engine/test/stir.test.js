@@ -24,7 +24,7 @@ const all = (w) => {
     Z.N += u * free + b * m.rich;
     const e = meal(m, o.s);
     Z.eats += e.kcal * o.n * T.form(o.k).kg;
-    Z.harm += e.harm * o.n * T.form(o.k).kg;
+    Z.harm += e.taint * o.n * T.form(o.k).kg;
   }
   return Z;
 };

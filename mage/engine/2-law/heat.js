@@ -3,13 +3,12 @@
 // 놓였든 입었든 쥐었든 졌든 담겼든 삼켰든 같다. 젖은 것은 마르고, 생것은 품은 물이 빠지고, 끓는 것은 졸고, 붙을 만큼 뜨거워지면 불이 옮는다. 숨진 몸도 여느 물건처럼 식는다
 // 셋보다 많은 함수를 제출하는 까닭: 한 덩이의 열이 온도와 김과 붙는 것과 몸의 추위로 한꺼번에 나타난다
 export const needs = {
-  read: ['things.of', 'things.hot', 'things.near', 'things.dry', 'things.warmth', 'things.own', 'things.lost', 'things.sips', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle', 'from.face', 'from.blood'],
-  submit: ['things.turn', 'things.lose', 'fire.light', 'ground.bake', 'bodies.need'],
+  read: ['things.of', 'things.hot', 'things.near', 'things.dry', 'things.warmth', 'things.own', 'things.lost', 'things.sips', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle', 'from.face', 'from.blood', 'from.flesh'],
+  submit: ['things.turn', 'things.lose', 'fire.light', 'ground.bake'],
 };
 import { kindles, level, meet, settle, sum } from '../0-kernel/heat.js';
 import { boil, latent } from '../0-kernel/steam.js';
 import { carries, sweats } from '../0-kernel/blood.js';
-import { points } from '../0-kernel/body.js';
 import { LUNG } from '../0-kernel/toil.js';
 // 둘레와 이만큼 안이면 식은 것이고, 줄곧 받아도 이만큼을 못 넘을 열은 세지 않는다(도, 겉 1㎡ 가 1도에 12W 를 내준다) · 이보다 젖으면 불이 안 붙는다. 잠정
 const SAME = 2,
@@ -119,7 +118,7 @@ export const make = (read, submit, truth, known) => {
       const o = things.of(b.k),
         kg = sweats(from.blood.now(b.k).heat) * from.burn.rind(b.k).A * T,
         full = things.sips(b.k);
-      if (kg > 1e-6) submit([['things.turn', b.k, { wet: Math.min(1 - (o.s.wet ?? 0), kg / full) }, truth.why.body], ['bodies.need', b.k, { thirst: kg * points(things.dry(b.k)).L }]], b.k);
+      if (kg > 1e-6) ((w) => submit([['things.turn', b.k, { wet: w / full, of: { [from.flesh.lives.water]: -w } }], /* 다 못 묻는 땀은 흘러내린다 */ ...(kg - w > 1e-9 ? [['things.turn', b.k, { of: { [from.flesh.lives.water]: w - kg } }, truth.why.body]] : [])], b.k))(Math.min((1 - (o.s.wet ?? 0)) * full, kg));
     }
     used.clear();
     shed.clear();
