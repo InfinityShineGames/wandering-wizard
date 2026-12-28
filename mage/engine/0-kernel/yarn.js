@@ -6,7 +6,7 @@ const sqrt = Math.sqrt,
 // 꼰 가닥의 부피에서 올의 살이 차지하는 몫. 풀을 꼰 끈의 빽빽함(500 ÷ 1500). 옛 자료의 끈
 export const PACK = 1 / 3;
 const /* 감은 끈 한 번은 가닥 하나가 끊기는 힘의 이만큼까지 버틴다: 매듭에서 꺾이고 미끄러진다. 옛 판의 끈(굵기 12mm)이 한 번에 170N이던 것에 맞췄다. 잠정 */ GRIPS = 0.1735,
-  /* 비비는 손이 움직이는 빠르기(m/s). 잠정 */ RUB = 0.4,
+  /* 비비는 손이 움직이는 빠르기(m/s). 잠정 */ PACE = 0.4,
   /* 올이 가닥의 축과 이루는 기울기(탄젠트 30도). 손으로 꼰 끈 */ LEAN = 0.577,
   /* 비튼 일 가운데 꼬임으로 남는 몫. 놓을 때마다 도로 풀린다. 억새 1kg에 24kJ이던 옛 자료에 맞췄다. 잠정 */ STAYS = 0.032;
 // 온 모양의 가장 긴 쪽(m). 몇 조각으로 적었든 어디로 돌려 적었든 같다
@@ -51,7 +51,7 @@ export const strand = (f, m, { per = 1, d, rub, spun } = {}) => {
   return spun ? of(spun.t.r, spun.t.long * spun.part, V * spun.part, spun.t.held) : of(sqrt(all / stretch(f.parts) / PI), 0, 0, 0);
 };
 // 이어서 비비는 힘(N). W 손이 이어 내는 일
-export const rubs = (W) => W / RUB;
+export const rubs = (W) => W / PACE;
 // 다 꼰 가닥을 사린 모양. 옛 자료의 끈과 같은 생김새의 덩이. V 올의 살(m³), L 올의 길이
 export const coil = (V, r, m, L) => {
   const a = cbrt(V / PACK / 2.856);

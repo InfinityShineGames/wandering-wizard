@@ -5,6 +5,7 @@
 // 많이 맞은 믿음은 굳는다(민간요법). 그러나 도무지 말이 안 되게 어긋나면, 겪어 본 것이 많았어도 그만큼 흔들린다
 // 바른 답을 넣어 주는 데는 없다. 무엇이 눈에 띄는지를 갈래마다 적어 둔 데도 없다
 import { DULL } from '../0-kernel/gist.js';
+/* 하고 난 앞날이 이만큼도 안 다르면 하나 마나다(0 ~ 100). 지금 느낀 것을 가르는 칸(DULL)이 아니다: 조금씩 덥히는 옷은 처음 몇 분에는 한 칸도 못 옮긴다. 잠정 */ export const FEEL = 1;
 const /* 모르는 것 하나가 이만큼은 달라지게 할 수 있다고 여긴다. 잠정 */ WILD = 20,
   /* 저절로 달라졌을 만큼의 두 곱절을 넘으면(넓이로 넷) 아는 것이 틀린 것이다 */ SHOCK = 4;
 // 저절로 그쪽(way 1 느는 쪽 · -1 주는 쪽)으로 달라졌을 만큼: 한 시간 동안. 저절로 트이기만 하는 숨이 막혀 온 것은 저절로 그런 것이 아니다
@@ -15,17 +16,18 @@ const own = (idle, doubt, way) => ((v) => (v / WILD) * (v / WILD) * doubt)(idle?
 export const unsure = (c, g, { idle, doubt }) => WILD / Math.sqrt(1 + told(c, g, idle, doubt, 1));
 // 그것을 x 만큼 h 시간에 걸쳐 해 보면 모르던 폭 가운데 얼마가 드러나나 0 ~ 1. 조금 맛보고는 조금만 안다. 겪은 것을 세는 credit 과 같은 식이다
 export const shows = (c, g, x, h, { idle, doubt }) => ((q) => Math.sqrt(q / (1 + told(c, g, idle, doubt, 1) + q)))((x * x) / Math.max(c.one ?? 0, x) / Math.max(c.one ?? 0, x) / (least + own(idle[g], doubt, 1) * Math.min(1, h)));
-// cues [{ key 무엇, x 얼마나(먹은 만큼 · 있은 시간), b 지금 믿는 것 { 느낌: 하나마다 달라지는 만큼 }, one 한 번으로 치는 만큼, n { 느낌: 얼마나 겪어 봤나 }, held 적힌 것이 없을 때, 몇 번 겪은 셈인가 }]
+// cues [{ key 무엇, x 얼마나(먹은 만큼 · 있은 시간. 늘 있던 것이 없었으면 그만큼 0 아래), b 지금 믿는 것 { 느낌: 하나마다 달라지는 만큼 }, one 한 번으로 치는 만큼, n { 느낌: 얼마나 겪어 봤나 }, held 적힌 것이 없을 때, 몇 번 겪은 셈인가 }]
 // was 그 앞의 느낌, now 지금의 느낌, h 그 사이 지난 시간, idle { 느낌: [가만히 있어도 한 시간에 늘던 만큼, 줄던 만큼] }
 // doubt 0 ~ 1 저절로 그랬으려니 하고, 한 번으로는 다 믿지 않는 만큼. 성미가 급하면 작다
 // 돌려주는 것 { know: [[key, 느낌, 새 믿음], …], seen: { key: { one, n } }, shock 놀랐나 }
 // 놀랐나: 어느 느낌이든 저절로 달라졌을 만큼을 훌쩍 넘게 어긋났나. 믿음을 흔드는 것과 같은 자다
+const sum = (L) => L.reduce((s, v) => s + v, 0);
 export const shocked = (cues, was, now, o) => credit(cues, was, now, o).shock;
 export const credit = (cues, was, now, { h, idle, doubt }) => {
   const L = cues
-      .filter((c) => c.x > 0)
+      .filter((c) => c.x)
       .map((c) => {
-        /* 여태 가장 많이 한 만큼을 한 번으로 친다. 그래서 개로 세든 kg으로 세든 같다 */ const one = Math.max(c.one ?? 0, c.x),
+        /* 여태 가장 많이 한 만큼을 한 번으로 친다. 그래서 개로 세든 kg으로 세든 같다 */ const one = Math.max(c.one ?? 0, Math.abs(c.x)),
           k = (c.one ?? c.x) / one;
         return { ...c, one, r: (c.x / one) * (c.x / one), less: k * k };
       }),
@@ -38,18 +40,18 @@ export const credit = (cues, was, now, { h, idle, doubt }) => {
       off = now[g] - Math.max(0, Math.min(100, raw)),
       stray = least + own(idle[g], doubt, off) * Math.min(1, h),
       N = L.map((c) => told(c, g, idle, doubt, off) * c.less);
-    let k = 1,
-      U = L.map((c, i) => c.r / (1 + N[i]));
-    const sum = () => U.reduce((s, u) => s + u, stray);
-    if (off && L.length) {
-      k = Math.max(1, (off * off) / (WILD * WILD * SHOCK * sum()));
-      if (k > 1) shock = true;
-      U = L.map((c, i) => c.r / (1 + N[i] / k));
-      const all = sum();
-      L.forEach((c, i) => know.push([c.key, g, (c.b?.[g] ?? 0) + ((1 - doubt / 2) * off * U[i]) / (all * c.x)]));
-    }
-    /* 다 풀린 뒤나 끝까지 간 뒤로는 얼마나 더인지 느낄 수 없으니, 겪은 것으로 안 친다 */ const blind = (now[g] <= 0 && raw <= 0) || (now[g] >= 100 && raw >= 100);
-    L.forEach((c, i) => (seen[c.key].n[g] = Math.round((N[i] / k + (blind ? 0 : c.r / stray)) * 100) / 100));
+    const U = L.map((c, i) => c.r / (1 + N[i])),
+      wide = (off * off) / (WILD * WILD * SHOCK),
+      /* 안 넘어간 칸도 센다. 넘어간 것만 세면, 바르게 알던 이가 넘어갈 때마다 더 센 줄 알아 간다 */ heard = off !== 0 && L.length > 0,
+      /* 저절로 그랬거나 아는 것이 조금 틀린 것으로는 말이 안 되게 크게 어긋났나 */ k = heard ? Math.max(1, wide / (sum(U) + stray)) : 1,
+      /* 그러면 먼저, 달라지게 할 줄 알았던 것이 그만큼을 안 했거나 더 한 것이다. 한 줄 알던 만큼까지만 */ P = U.map((u, i) => ((v) => u + (Math.min(1, k - 1) * v * v) / (WILD * WILD * SHOCK))((L[i].b?.[g] ?? 0) * L[i].x)),
+      /* 그러고도 남는 것은 안 겪어 봐서 어떨지 모르는 것들이 나눠 진다. 겪어 볼수록 그럴 리 없는 것이 된다. 내가 못 본 까닭도 그동안 곁에 있던 모르는 것 하나로 친다 */ W = U.map((u, i) => u / (1 + N[i])),
+      rest = heard ? Math.max(0, wide - sum(P) - stray) : 0,
+      more = rest / (sum(W) + h * h);
+    if (k > 1) shock = true;
+    if (heard) L.forEach((c, i) => know.push([c.key, g, (c.b?.[g] ?? 0) + ((1 - doubt / 2) * off * (P[i] + more * W[i])) / ((sum(P) + stray + rest) * c.x)]));
+    /* 다 풀린 뒤나 끝까지 간 뒤로는 얼마나 더인지 느낄 수 없으니, 겪은 것으로 안 친다. 못 본 까닭이 섞였을 만큼은 겪은 것도 흐리다 */ const blind = (now[g] <= 0 && raw <= 0) || (now[g] >= 100 && raw >= 100);
+    L.forEach((c, i) => (seen[c.key].n[g] = Math.round((N[i] / /* 잠깐 겪은 것으로는 오래 겪은 것이 조금만 흔들린다 */ (1 + ((k - 1) * Math.abs(c.x)) / c.one) + (blind ? 0 : c.r / (stray + more * h * h))) * 100) / 100));
   }
   return { know, seen, shock };
 };

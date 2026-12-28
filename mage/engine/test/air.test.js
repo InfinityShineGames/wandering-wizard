@@ -38,6 +38,20 @@ test('가림은 가린 것의 크기를 따라 멀리 간다. 높이의 5 · 10 
   /* 짝: 같은 데의 더 높은 담은 더 가리고, 좁은 기둥은 덜 가린다 */ ok.ok(by(1, 4) > by(2, 4) && by(2, 4) < by(2, 4, 0.2) && by(2, 4, 0.2) < by(2, 4, 0.05));
   /* 담보다 높은 데는 안 가린다 */ ok.equal(by(0.6, 3, 7, 1), 1);
 });
+test('성긴 발은 찬 만큼만 막는다. 빽빽할수록, 두꺼울수록, 젖을수록 뒤가 잔잔하다', () => {
+  const behind = (fill, th = 0.02, wet) => {
+      const w = scene([{ kind: '발', at: { p: [6, 0, 0] } }], { more: { kinds: { 발: { mat: '나무', parts: [{ block: [0, 1, 0], h: [th, 1, 5], fill }] } } } });
+      if (wet) w.own.things.do.turn(w.find('발').k, { wet });
+      return w.bench.from.air([7, 1, 0], { sky: 6, way: [1, 0] }).v;
+    },
+    open = scene([]).bench.from.air([7, 1, 0], { sky: 6, way: [1, 0] }).v,
+    L = [0.1, 0.3, 0.5, 0.8, 1].map((f) => behind(f) / open);
+  ok.ok(L.every((v, i) => v < 1 && (!i || v < L[i - 1])) && L[4] < 0.01 && L[1] > 0.3, L.join());
+  ok.ok(behind(0.3, 0.02, 0.8) < 0.5 * behind(0.3), String([behind(0.3, 0.02, 0.8), behind(0.3)]));
+  /* 둘을 띄워 치면 두 번 앗기고, 맞붙이면 두꺼운 것 하나와 같다 */ const many = (X, th = 0.02) => scene(X.map((x) => ({ kind: '발', at: { p: [x, 0, 0] } })), { more: { kinds: { 발: { mat: '나무', parts: [{ block: [0, 1, 0], h: [th, 1, 5], fill: 0.4 }] } } } }).bench.from.air([7, 1, 0], { sky: 6, way: [1, 0] }).v,
+    [one, two, close, thick] = [many([6]), many([5, 6]), many([5.96, 6]), many([5.98], 0.04)];
+  ok.ok(Math.abs(two / open - (one / open) * (one / open)) < 0.02 && Math.abs(close - thick) < 0.02 * open, [one, two, close, thick].join());
+});
 test('스스로 가는 만큼 더하거나 덜 스친다: 맞바람을 안고 걸으면 세고, 바람과 함께 가면 여리다', () => {
   const walk = (x) => {
       const w = yard({ people: [man(1, [0, 0, 0])], plans: { 1: [[...(x ? [rest(60), go([x, 0, 0])] : []), rest(1e6)]] }, wind: 3 });

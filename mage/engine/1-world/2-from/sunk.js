@@ -14,7 +14,7 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
   const bulk = (k) => {
     const o = things.of(k),
       b = bodies.of(k);
-    return b ? (things.kg(k) / mat(o.kind).dens) * (1 - (CHEST * breath(b.gasp, time.now()).v) / 100) : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
+    return b ? (things.kg(k) / mat(o.kind).dens) * (1 - (CHEST * breath(b.gasp, time.now()).v) / 100) : things.form(k).flows ? o.n / mat(o.kind).dens : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
   };
   // 물을 밀어내는 덩이들. 제 자리에서 잰 상자마다 다 잠기면 밀어내는 부피 m3. 속이 빈 그릇은 바닥과 벽이 따로가 아니라 겉이 한 덩이로 민다
   const hulls = (k) => {
@@ -57,7 +57,7 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
   };
   // 그 데에 고인 물 { c 칸, dens, top 물낯의 높이 }. 없으면 null
   const pool = (x, z) => {
-    const c = ground.cellOf(x, z),
+    const c = ground.under(x, z),
       top = ground.level(x, z);
     return c < 0 || top === null ? null : { c, top, dens: mat(ground.pool(c)?.kind ?? known.ground.rain).dens };
   };
@@ -78,7 +78,7 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
     const f = things.form(k),
       H = hulls(k),
       all = H.reduce((s, g) => s + g.h[0] * g.h[1] + g.h[1] * g.h[2] + g.h[0] * g.h[2], 0),
-      skin = f.skin * (f.flows ? 1 : o.n),
+      skin = f.skin * o.n,
       piece = (g, i, part, where, w) => ({ i, ...w, round: g.round, part, m3: g.m3 * part, A: ((skin * (g.h[0] * g.h[1] + g.h[1] * g.h[2] + g.h[0] * g.h[2])) / all) * part, ...where });
     if (o.at.in !== undefined && !at) {
       const W = liquid(o) ? null : inside(o.at.in);

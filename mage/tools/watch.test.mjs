@@ -392,7 +392,7 @@ test('되살리기: 세계가 새로 서면 문이 명령을 찍어 주고, 이�
 
 /* ── 줄 ── */
 test('줄: 바로 띄운 시험도 자리를 받아야 돌고, 엔진이 쉼 없이 세는 동안에도 자리를 쥐고 있고, 끝나면 내놓는다', { skip: !fs.existsSync('/home/claude') }, async () => {
-  const f = TMP + '/one.mjs',
+  /* 시험이 아닌 것은 자리 하나까지만 앉으므로(run.mjs) 시험의 이름으로 띄운다 */ const f = TMP + '/one.test.mjs',
     LINE = JSON.stringify('file://' + HERE + 'engine/test/line.js'),
     runs = TMP + '/runs2',
     seats = () => (fs.existsSync(runs) ? fs.readdirSync(runs).filter((x) => x.startsWith('seat-')) : []),
