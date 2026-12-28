@@ -1,0 +1,4 @@
+import { day, gulp } from './p.mjs';
+const lie = (l) => { for (const i of [15, 16, 17]) gulp(l, i).push({ what: 'hunger', rate: -10, for: 14400 }); }, more = [{ kind: '흙', n: 20, at: { p: [0, 0, 1] } }];
+for (const [n, f] of [['앎 그대로, 흙만 있음', () => {}], ['흙이 배부르다고 앎', lie]]) { const w = day(f, { H: 1 / 3600, more }); let t0 = Date.now(); for (let i = 0; i < 150 && Date.now() - t0 < 15000; i++) { const t = Date.now(); w.run(10); const ms = Date.now() - t, d = w.did(1); if (ms > 300 || i % 30 === 0) console.log(n, (i + 1) * 10 + '초', ms + 'ms', d.length, d.slice(-3).map((q) => (q.how ?? q.do) + (q.act.what?.like ? ':' + q.act.what.like : '') + (q.no ? '!' : '')).join(' '), '하는 일', JSON.stringify(w.mind(1).doing?.key)); } }
+{ const w = day(lie, { H: 0.33, more }), m = w.mind(1); console.log('20분 뒤 흙을 삼킨 수', w.did(1).filter((d) => d.do === 'gulp' && d.act.what.like === '흙').length, '고쳐 안 것', JSON.stringify(m.know).slice(0, 200), '배고픔', m.self.g.hunger); }

@@ -1,6 +1,7 @@
 // 지적 장부. 검토마다 흩어진 지적을 하나로 센다. 장부는 docs/issues.json(지적 하나에 한 줄)
 //   node tools/issues.mjs                          몇 개 남았나, 열린 것을 종류마다 한 줄씩
 //   node tools/issues.mjs check [번호]             적어 둔 명령을 다시 돌려 본다. 하나에 60초까지. 번호가 없으면 열림과 고침을 차례로
+//                                                  명령이 부르는 장면은 scenes/<검토 번호>/에 있다. 여기 없는 장면을 적으면 새로 받은 곳에서 안 돈다
 //   node tools/issues.mjs set <번호> <상태> "<까닭>"  상태는 열림 · 고침 · 확인됨(다시 돌려 안 나는 것을 봄) · 버림
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
