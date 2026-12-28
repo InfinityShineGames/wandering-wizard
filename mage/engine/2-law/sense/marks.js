@@ -98,6 +98,7 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
     look,
     /* 손에 드나들거나 삼킨 만큼. 손과 입이 대 보고 안다. d 떨어져 b 만큼 밝은 데서 남의 손에 오간 것은 놓인 것처럼 본 만큼만 안다 */ hand: (kind, n, v, d, b) => (!known.kinds[kind] ? n : d === undefined ? much({ kind, n, k: null }, v, PLAIN, true) : much({ kind, n, k: null }, v, fine(wide(kind, n), d, b), catches(d, things.formOf(kind).wide, b))),
     wide,
+    fine,
     whole: (o, v) => ({ ...like(o), ...look(o, v) }),
     // 가깝고 밝으면 얼굴, 아니면 키와 몸집
     face: (q, d, b) => (d < FACE * b ? { face: q.face } : { build: [Math.round(q.tall * 10), q.sex === 'f' ? 1 : 0] }),
