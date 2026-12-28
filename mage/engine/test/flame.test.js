@@ -1,6 +1,7 @@
 // @kind 까닭을 뒤집은 짝: 타는 세기는 겉에서 나는 김과 드는 공기 가운데 모자란 쪽이다. 땔감의 이름도 다 타는 동안도 적어 둔 데가 없다
 import test from 'node:test';
 import ok from 'node:assert/strict';
+import fs from 'node:fs';
 import { yard, live } from './yard.js';
 // 하나를 붙여 다 탈 때까지 본다 { kg, W 분마다의 세기, flame 불꽃이 난 분, end 다 탄 분, J }
 const burns = (o, { kinds, most = 900, land = 'sky', more = [] } = {}) => {
@@ -92,4 +93,17 @@ test('재는 못 타는 성분 그대로다. 흙을 섞은 토막은 그 흙이 
     say = JSON.stringify([wood, clay]);
   ok.ok(Math.abs(wood[0] - 0.005) < 0.0005 && wood[1] === null, say);
   ok.ok(Math.abs(clay[0] - 0.4) < 0.01 && Math.abs(clay[1].점토 - 0.75) < 0.01, say);
+});
+test('재는 타던 것의 온도로 생긴다. 새것을 만들며 온도를 안 적는 데는 까닭이 있는 데뿐이다', () => {
+  const v = burns({ kind: '짚', at: { p: [0, 0, 0] } }, { kinds: { 짚: [{ mat: '마른풀', parts: [{ block: [0, 0.05, 0], h: [0.2, 0.05, 0.2] }], fill: 0.4 }, { rub: 0.5 }] } }),
+    A = v.w.all('재');
+  ok.ok(A.length === 1 && A[0].s.heat > 300, JSON.stringify(A.map((o) => o.s)));
+  /* 온도를 안 적으면 공기의 온도로 생긴다. 그래도 맞는 데만 */ const FINE = { 'flow.js': '빗물은 공기의 온도다', 'grow.js': '열매와 밀려온 것은 공기의 온도다', 'gulp.js': '땅의 물에는 아직 온도가 없다', 'aside.js': '땅의 물에는 아직 온도가 없다', 'lay.js': '땅의 물에는 아직 온도가 없다', 'force.js': '땅에는 아직 온도가 없다' },
+    bare = [];
+  for (const d of ['../2-law/', '../1-world/2-from/'])
+    for (const f of fs.readdirSync(new URL(d, import.meta.url)))
+      if (f.endsWith('.js'))
+        for (const l of fs.readFileSync(new URL(d + f, import.meta.url), 'utf8').split('\n'))
+          for (const m of l.matchAll(/'things\.gain', (\{.*?\}), (?:o\.at|\{|at|to|spot|things\.still)/g)) if (!/heat|\bs\b(?!:)|\.\.\.s\b/.test(m[1]) && !FINE[f]) bare.push(f + ': ' + m[1]);
+  ok.deepEqual(bare, []);
 });

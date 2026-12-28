@@ -25,7 +25,7 @@ export const make = (read, submit, truth, known) => {
     const kg = things.dry(o.k),
       ops = joins.of(o.k).map((j) => ['joins.untie', j.i]);
     ops.push(['fire.out', o.k], ['things.lose', o.k, o.n, o.at, truth.why.burn]);
-    if (truth.ash && kg > 1e-3) ops.push(['things.gain', { kind: truth.ash, n: kg, ...((of) => (of ? { of } : {}))(things.leaves(o.k)) }, things.still(o.k) ? o.at : { p }, truth.why.burn]);
+    if (truth.ash && kg > 1e-3) ops.push(['things.gain', { kind: truth.ash, n: kg, s: { heat: o.s.heat }, ...((of) => (of ? { of } : {}))(things.leaves(o.k)) }, things.still(o.k) ? o.at : { p }, truth.why.burn]);
     submit(ops, o.k);
   };
   // 숯만 남으면 무너져 낮은 무더기가 된다. 이어져 선 것과 손에 든 것은 그 모양 그대로다. 200 은 쌓인 숯의 무게(kg/㎥)
