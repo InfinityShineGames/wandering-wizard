@@ -80,7 +80,7 @@ export const make = (read, submit, truth, known) => {
       for (const x of self ? [o] : own) {
         const r = crust(x),
           left = things.own(x.k),
-          n = Math.min(left, (T * H * (self ? A : things.form(x.k).skin * x.n) * Math.max(0, out - 100)) / (1 + r) / STEAM);
+          /* 곁의 불은 한쪽만 데운다 */ n = Math.min(left, (T * H * (self ? A * (seat ? 1 : 0.5) : things.form(x.k).skin * x.n) * Math.max(0, out - 100)) / (1 + r) / STEAM);
         if (n > 1e-9) ops.push(['things.turn', x.k, { sere: (1 - (x.s.sere ?? 0)) * (n / left) }, truth.why.air]);
         boil.set(x.k, (Math.max(0, out - 100) * r) / (1 + r));
       }
