@@ -1,4 +1,5 @@
 // 시험이 함께 쓰는 작은 세계: 평평한 16m 땅과 물건 몇 가지, 정해 둔 차례만 내는 대역 마음
+import './line.js';
 import { build } from '../3-run/build.js';
 import { make as mindOf } from '../2-mind/mind.js';
 import { make as firstOf } from '../3-run/first.js';
