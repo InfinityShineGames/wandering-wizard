@@ -1,0 +1,21 @@
+// 잘 데를 묻는 손님
+import { town } from '../../engine/test/kit.js';
+const TWO = { homes: [[-4, -4], [5, 5]] }, BED = (p, home) => ({ kind: '침대', home, at: { p } });
+const t0 = Date.now();
+const clk = (w, t) => { const h = (t % 86400) / 3600; return Math.floor(h) + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); };
+const show = (n, L, beds, o = {}, hours = 1) => { try { const w = town(L, beds, { ...TWO, start: 68400, ...o }); w.run(hours * 3600);
+  const S = w.said.filter((s) => ['pose', 'go'].includes((s.c.want ?? s.c.will)?.do)).map((s) => clk(w, s.t) + ' ' + s.by + '→' + s.to + ' ' + (s.c.not ? '싫다' : s.c.will ? '그러마' : s.c.want.w === 'i' ? '재워줘' : s.c.want.do === 'go' ? '거기가봐' : '자고가'));
+  console.log('##', n, '|', S.slice(0, 30).join(' / '), '|', L.map((_, k) => k + ':' + w.T.pose(w.k(k)) + '@' + w.at(k).map((v) => v.toFixed(1)).join(',') + (w.T.of(w.k(k)).at.on !== undefined ? '침대' : '바닥') + ' 믿는침대' + w.mind(k).bed).join(' '), ((Date.now() - t0) / 1000).toFixed(1)); return w; } catch (e) { console.log(n, 'ERR', e.stack.split('\n').slice(0, 4).join(' ')); } };
+const host = (x = {}) => ({ name: '한이', home: 0, age: 40, at: [-1, 0, -1], nature: { 말수: 0, 인정: 0.7, 겁: 0.6 }, ...x });
+const guest = (x = {}) => ({ name: '두리', from: '먼 데', at: { p: [4, 0, 1], dir: [-1, 0, -0.4] }, nature: { 말수: 0, 겁: 0.2 }, body: { tired: 50, sleepy: 60 }, ...x });
+const beds = (n) => Array.from({ length: n }, (_, i) => BED([-5 + i * 1.1, 0, -5], 0));
+show('빈 침대 없음 하룻밤 30시간', [host(), guest()], beds(1), {}, 30);
+show('빈 침대 없음, 집 둘', [host(), guest(), { name: '세찬', home: 1, age: 50, at: [5, 0, 6], nature: { 말수: 0, 인정: 0.7 } }], [...beds(1), BED([6, 0, 4.6], 1)], {}, 30);
+show('마다한 집(인정0) 30시간', [host({ nature: { 말수: 0, 인정: 0, 성미: 0.9 } }), guest()], beds(3), {}, 30);
+show('밤 2시 자는 집', [host({ at: { p: [-5, 0.4, -5], pose: 'lie' }, body: { sleepy: 90, tired: 50 } }), guest()], beds(3), { start: 7200 }, 4);
+show('허락한 침대에 딴 이가 누움', [host(), guest(), guest({ name: '세찬', at: { p: [-2.8, 0.4, -5], pose: 'lie' }, body: { tired: 80, sleepy: 95 } })], beds(3), {}, 3);
+show('두 손님 한 침대', [host(), guest(), guest({ name: '세찬', at: { p: [4, 0, -1], dir: [-1, 0, 0] } })], beds(2), {}, 3);
+show('두 손님 한 침대 뒤집음', [host(), guest({ name: '세찬', at: { p: [4, 0, -1], dir: [-1, 0, 0] } }), guest()], beds(2), {}, 3);
+show('두 손님 침대셋', [host(), guest(), guest({ name: '세찬', at: { p: [4, 0, -1], dir: [-1, 0, 0] } })], beds(3), {}, 3);
+show('재워 준 뒤 이튿날도', [host(), guest()], beds(2), {}, 48);
+show('주인 둘이 동시에 권함', [host({ nature: { 말수: 0.9, 인정: 0.9, 겁: 0 } }), guest(), { name: '세찬', home: 1, age: 50, at: [3, 0, 2], nature: { 말수: 0.9, 인정: 0.9, 겁: 0 } }], [...beds(2), BED([6, 0, 4.6], 1), BED([4.6, 0, 4.6], 1)], {}, 6);

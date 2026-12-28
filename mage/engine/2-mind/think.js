@@ -66,24 +66,34 @@ export const make = (C, M, W) => {
   };
   const order = (a, b) => b.v - a.v || (JSON.stringify([a.what, a.key]) < JSON.stringify([b.what, b.key]) ? -1 : 1);
   // 무엇부터 하나. 하나를 먼저 하면 나머지는 그만큼 늦는다. 차례마다 잃는 것을 다 더해 가장 적은 차례의 첫째를 앞에 놓는다
+  // 해내는 일은 끝나는 때까지 잃고, 어떻게 있는 일(stay)은 그렇게 있지 않은 동안만 잃는다. may 는 안 해도 되는 것: 다음 일의 때까지만 있기, 쉬며 기다리기
   const first = (L) => {
-    const A = L.map((c) => ({ c, l: c.loss(60) + c.loss(c.D) }))
+    const A = L.map((c) => ({ c, l: c.loss(60) + (c.stay ? 0 : c.loss(c.D)) }))
         .sort((a, b) => b.l - a.l || order(a.c, b.c))
         .map((a) => a.c),
-      Q = A.slice(0, MANY);
+      must = A.filter((c) => !c.may),
+      Q = [...must.slice(0, MANY), ...A.filter((c) => c.may)];
     let best = Infinity,
       top = [];
-    const go = (done, left, t, s) => {
+    const go = (done, left, t, out, s) => {
       if (s >= best) return;
-      if (!left.length) {
+      if (left.every((c) => c.may)) {
         best = s;
         top = done;
         return;
       }
-      for (const c of left) go([...done, c], left.filter((o) => o !== c), t + c.D, s + c.loss(t + c.D));
+      for (const c of left)
+        go(
+          [...done, c],
+          left.filter((o) => o !== c),
+          t + c.D,
+          c.stay ? out : out + c.D,
+          s + (c.stay ? c.loss(out) : c.loss(t + c.D)),
+        );
     };
-    go([], Q, 0, 0);
-    [...top, ...A.slice(MANY)].forEach((c, i) => (c.v = A.length - i));
+    go([], Q, 0, 0, 0);
+    /* 차례에 안 든 것은 맨 뒤다 */ const R = [...top, ...A.filter((c) => !top.includes(c))];
+    R.forEach((c, i) => (c.v = R.length - i));
   };
   // 몸짓의 차례만 낼 수도, 말을 함께 낼 수도 있다
   const plan = (r) => (Array.isArray(r) ? { acts: r } : (r ?? {}));

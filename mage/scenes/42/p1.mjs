@@ -1,0 +1,16 @@
+import { day, eve, show, gulp } from './p.mjs';
+const b = show('낮 원본', day());
+const T = (n, f, o) => { try { show(n, day(f, o), b); } catch (e) { console.log(n, '터짐', e.message.slice(0, 200)); } };
+T('1 구운 마가 배를 안 채우더라(줄 지움)', (l) => (l.body = l.body.filter((r) => !(r.b === 1 && r.do === 'gulp'))));
+T('2 물이 목을 안 축이더라(줄 지움)', (l) => (l.body = l.body.filter((r) => !([2, 3, 4].includes(r.b) && r.do === 'gulp'))));
+T('3 구운 마를 먹으면 앓고 다치더라(+90)', (l) => gulp(l, 1).push({ what: 'sick', rate: 22.5, for: 14400 }, { what: 'hurt', rate: 22.5, for: 14400 }));
+T('4 물을 마시면 앓더라(+90)', (l) => [2, 3, 4].forEach((i) => gulp(l, i).push({ what: 'sick', rate: 22.5, for: 14400 })));
+T('5 양동이에 물이 안 담기더라', (l) => (l.hands = l.hands.filter((h) => h.in === undefined)));
+T('6 양동이 물이 반 시간에 0.91', (l) => l.hands.forEach((h) => h.in !== undefined && (h.later = 0.91)));
+T('7 양동이 물이 반 시간에 0.89', (l) => l.hands.forEach((h) => h.in !== undefined && (h.later = 0.89)));
+T('8 침대 위에 누우면 고단함이 확 풀리더라(-40)', (l) => l.body.push({ b: 23, under: 1, l: [{ what: 'tired', rate: -40, for: 14400 }, { what: 'sleepy', rate: -40, for: 14400 }] }));
+T('9 돌 곁에 있으면 목이 안 마르더라(-60)', (l) => l.body.push({ b: 18, gap: 0.6, l: [{ what: 'thirst', rate: -60, for: 3600 }] }), { more: [{ kind: '돌', at: { p: [0, 0, 1] } }] });
+T('9짝 돌만 둠', () => {}, { more: [{ kind: '돌', at: { p: [0, 0, 1] } }] });
+T('10 비 줄을 다 지움', (l) => { l.body = l.body.filter((r) => r.sky !== '비'); l.things = l.things.filter((r) => r.sky !== '비'); });
+T('11 누우면 안 풀리고 앉으면 풀리더라(바꿈)', (l) => l.body.forEach((r) => r.pose && (r.pose = { lie: 'sit', sit: 'lie', stand: 'stand' }[r.pose])));
+T('12 앎이 통째로 없음(몸 줄 0)', (l) => (l.body = []));

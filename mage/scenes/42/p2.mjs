@@ -1,0 +1,12 @@
+import { day, eve, show, gulp, tale } from './p.mjs';
+const e = show('저녁 원본', eve());
+const T = (n, f, o) => { try { show(n, eve(f, o), e); } catch (x) { console.log(n, '터짐', x.message.slice(0, 160)); } };
+T('21 덮으면 오래가더라(back)를 지움', (l) => l.things.forEach((r) => delete r.back));
+T('22 도구가 6시간이 아니라 1시간 뒤에 걷어 봤다', (l) => l.things.forEach((r) => r.back && (r.back.at = 3600)));
+T('23 불 곁이 안 따뜻하더라(gap 줄 지움)', (l) => (l.body = l.body.filter((r) => r.gap === undefined)));
+T('24 불 곁에 있으면 크게 다치더라(+80)', (l) => l.body.forEach((r) => r.gap !== undefined && r.l.push({ what: 'hurt', rate: 80, for: 3600 })));
+const cloth = { more: [{ kind: '옷', at: { p: [0, 0, 1] } }] };
+T('25짝 옷만 둠', () => {}, cloth);
+T('25 옷을 덮고 누우면 추위가 확 풀리더라(-60)', (l) => { l.body = l.body.filter((r) => r.gap === undefined); l.body.push({ b: 27, over: 1, l: [{ what: 'cold', rate: -60, for: 14400 }] }); }, cloth);
+T('26 불은 모르고, 구운 마를 먹으면 추위가 풀리더라(-60)', (l) => { l.body = l.body.filter((r) => r.gap === undefined); gulp(l, 1).push({ what: 'cold', rate: -60, for: 14400 }); });
+T('27 불은 모르고, 누우면 추위가 풀리더라(-60)', (l) => { l.body = l.body.filter((r) => r.gap === undefined); l.body.forEach((r) => r.pose === 'lie' && (r.l.find((x) => x.what === 'cold').rate = -60)); });

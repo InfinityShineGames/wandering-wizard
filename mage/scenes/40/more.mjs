@@ -1,0 +1,14 @@
+// 넷이 함께 볼 때, 썩기의 식, 찾기의 비용
+console.log('가 넷이 같은 때 같은 물독을 본다. 남이 가고 있으면 그 몫(0.8)만큼 덜 친다. 5초마다 다시 고른다');
+for(const [L,K] of[[60,17],[200,17],[5000,17]]){let go=[0,0,0,0];const H=[];for(let i=0;i<8;i++){go=go.map((_,j)=>{const o=go.reduce((s,g,m)=>s+(m!==j?g:0),0);return L*.2**o>K?1:0});H.push(go.reduce((a,b)=>a+b))}console.log(`  잃는 것 ${L} 드는 것 ${K}: 가는 사람 수 ${H.join(' ')}`)}
+console.log('나 썩기 = 먹을 것 × 물 × (겉은 같게). 자료의 하루 몫과 차례가 맞나. 성분은 어림');
+const M={'마(날)':[.24,.70,.02],'구운 마':[.27,.66,.09],나물:[.05,.90,.12],'마른 나물':[.45,.10,.01],산열매:[.12,.85,.08],나물국:[.01,.97,.25],메밀:[.80,.12,.01],반죽:[.52,.40,.70],메밀빵:[.58,.35,.06],꿀:[.80,.17,0],달걀:[.13,.75,.08],물고기:[.19,.77,.22],억새:[.10,.10,.01]};
+const b=M.나물[0]*M.나물[1]/.12;const R=Object.entries(M).map(([n,[f,w,d]])=>[n,f*w/b,d]);for(const[n,a,d]of R)console.log(`  ${n}: 식 ${a.toFixed(3)} 자료 ${d}`);
+{const rk=v=>v.map(x=>v.filter(y=>y<x).length+(v.filter(y=>y===x).length-1)/2),a=rk(R.map(r=>r[1])),c=rk(R.map(r=>r[2])),n=a.length,m=(n-1)/2;const s=(x,y)=>x.reduce((t,_,i)=>t+(x[i]-m)*(y[i]-m),0);console.log('  차례가 맞는 만큼(스피어만)',(s(a,c)/Math.sqrt(s(a,a)*s(c,c))).toFixed(2))}
+console.log('다 찾기의 비용(지어낸 앎과 물건 353개. 겉모습 칸 8)');
+let s=11;const rnd=()=>(s=s*16807%2147483647)/2147483647;const vec=()=>Float64Array.from({length:8},rnd);
+const things=Array.from({length:353},()=>({v:vec(),x:rnd()*48,y:rnd()*48}));const near=(a,b,e)=>{for(let i=0;i<8;i++)if(Math.abs(a[i]-b[i])>e)return 0;return 1};
+for(const lines of[500,7000]){const L=Array.from({length:lines},()=>({v:vec(),what:Math.floor(rnd()*20)}));let hit=0;const t=performance.now();for(let r=0;r<20;r++)for(const l of L)if(l.what===r%20)for(const o of things)hit+=near(l.v,o.v,.35);const one=(performance.now()-t)/20;console.log(`  앎 ${lines}줄: 바라는 것 하나를 물건과 맞춰 보기 ${one.toFixed(2)}ms`)}
+{const N=600,st=()=>{let area=0;for(const r of[.088,.082,.09,.071]){let x=20*rnd(),t=0;while(t<2160){const T=(20-x)/r;area+=((x+r*T)**4-x**4)/(4e4*r);t+=T;x=0}}return area};let q=0;const t=performance.now();for(let i=0;i<N;i++)q+=st();console.log(`  앞날 하나(필요 넷, 곧은 선으로 풀어서, 하루 반) ${((performance.now()-t)/N*1000).toFixed(1)}µs`)}
+{const adj=things.map(a=>things.filter(b=>b!==a&&Math.hypot(a.x-b.x,a.y-b.y)<1.5));const L=Array.from({length:7000},()=>({v:vec(),w:vec()}));const idx=things.map(o=>L.filter(l=>near(l.v,o.v,.5)));const t=performance.now();let n=0;for(let i=0;i<20;i++){const Q=[things[i*7]],S=new Set(Q);while(Q.length&&S.size<60){const o=Q.shift();for(const b of adj[things.indexOf(o)]){for(const l of idx[things.indexOf(b)])n+=near(l.w,o.v,.5);if(!S.has(b)){S.add(b);Q.push(b)}}}}console.log(`  불 하나에서 번지는 앞날(이웃 1.5m, 맞는 앎을 미리 골라 둠) ${((performance.now()-t)/20).toFixed(3)}ms, 곁 평균 ${(adj.reduce((a,b)=>a+b.length,0)/353).toFixed(1)}`)}
+console.log('라 갈래 수: 바라는 것 셋 × 맞는 물건 b, 깊이 k');for(const b of[5,10,30])console.log(`  b=${b}:`,[1,2,3,4,5].map(k=>3*b**k).join(' '));
