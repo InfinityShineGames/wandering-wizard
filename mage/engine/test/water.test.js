@@ -3,6 +3,7 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { go, grip, lay, rest, man, drop, gulp } from './kit.js';
 import { scene, ground, cell } from './kit4.js';
+import { live, yard } from './yard.js';
 const post = { 말뚝: { mat: '나무', parts: [{ block: [0, 1.1, 0], h: [0.05, 1.1, 0.05] }] } },
   hut = (kind, y = 2.2) => [{ kind, at: { p: [0, y, 0] } }, ...[-1.4, 1.4].flatMap((x) => [-1.4, 1.4].map((z) => ({ kind: '말뚝', at: { p: [x, 0, z] } })))],
   depth = (w, x, z) => w.own.ground.read.water(x, z);
@@ -180,3 +181,61 @@ test('든 그릇을 기울이면 온전한 것도 하나씩 굴러 나와 거기
   ok.deepEqual(run({ n: 1, pile: 1 }), [2, 1, true]);
 });
 void go, lay, gulp;
+// 물에 닿은 것은 남은 자리와 그동안 스미는 만큼 받고, 모자란 물은 바라는 만큼에 비례해 나눈다. 어디의 물이든 같다
+const HERB = { 마른잎: { mat: '마른풀', parts: [{ block: [0, 0.01, 0], h: [0.05, 0.01, 0.05] }] } },
+  POOL = (cm) => ground((x, z) => (cell(x, z) === cell(0.25, 0.25) ? -10 : 0), (x, z) => (cell(x, z) === cell(0.25, 0.25) ? cm : 0)),
+  wets = (w, kind) => w.own.things.read.all().filter((o) => o.kind === kind).map((o) => o.s.wet ?? 0),
+  held = (w, kind) => w.own.things.read.all().filter((o) => o.kind === kind).reduce((s, o) => s + (o.s.wet ?? 0) * w.own.things.read.sips(o.k), 0);
+test('모자란 물은 닿은 것들이 저마다 받을 수 있는 만큼에 비례해 나눠 받는다. 담긴 물이든 고인 물이든 같고, 셈한 차례도 멀리 있는 것도 답을 가르지 않는다', () => {
+  const pot = (kg, salt) => {
+      const w = scene([{ kind: '양동이', at: { p: [0, 0, 0] } }, { kind: '물', n: kg, at: { in: 0 } }, { kind: '마른잎', n: 2, at: { in: 0 } }, { kind: '마른잎', n: 6, at: { in: 0 }, marks: { cut: 1 } }], { more: { kinds: HERB }, salt });
+      w.run(1210);
+      ok.ok(w.even() < 1e-9, '무게');
+      return [wets(w, '마른잎'), held(w, '마른잎'), w.find('물')?.n ?? 0];
+    },
+    many = pot(3),
+    few = pot(0.1);
+  ok.ok(many[0].every((v) => v > 0.9), JSON.stringify(many));
+  /* 짝: 물이 모자라면 둘 다 그만큼씩 덜 젖고, 있는 물은 다 먹는다 */ ok.ok(few[0].length === 2 && few[0][0] > 0 && Math.abs(few[0][0] - few[0][1]) < 0.01 && few[2] < 1e-3 && few[1] > 0.09, JSON.stringify(few));
+  for (const salt of [7, 21]) ok.deepEqual(pot(0.1, salt)[0], few[0]);
+  const pool = (cm, n) => {
+      const w = scene([{ kind: '마른잎', n, at: { p: [0.25, -0.1, 0.25] } }, { kind: '옷', at: { p: [5, 0, 5] } }], { ground: POOL(cm), more: { kinds: HERB, top: { first: [{}, { s: { wet: 0.8 } }] } } });
+      w.run(1210);
+      ok.ok(w.even() < 1e-6, '무게');
+      return [wets(w, '마른잎')[0], held(w, '마른잎'), w.find('옷').s.wet];
+    },
+    deep = pool(1, 1),
+    thin = pool(1, 200);
+  ok.ok(deep[0] > thin[0] + 0.2 && thin[1] > 1.5, JSON.stringify([deep, thin]));
+  ok.equal(deep[2], thin[2], '멀리 있는 젖은 옷은 웅덩이의 물이 모자라든 남든 똑같이 마른다');
+});
+test('쏟은 물은 높은 낯부터 저마다 받을 만큼 받고 남은 것이 밑으로 간다. 마른 것 위에 쏟아도 물이 늘지 않고, 같은 초의 두 물은 번호를 바꿔도 같다', () => {
+  const SHELF = { 시렁: { mat: '나무', parts: [{ block: [0, 1, 0], h: [0.3, 0.02, 0.3] }, { block: [0.28, 0.49, 0], h: [0.02, 0.49, 0.3] }, { block: [-0.28, 0.49, 0], h: [0.02, 0.49, 0.3] }] } },
+    pour = (first, S, at, salt) => {
+      const w = scene(first, { more: { kinds: { ...SHELF, ...HERB }, top: { first: S } }, ground: ground(() => 0), salt }),
+        T = w.own.things,
+        a = T.read.total() + w.own.ground.read.total();
+      at.forEach(([p, n], i) => T.do.gain({ kind: '물', n }, { p }, 777 + ((salt ?? 0) * (i + 1)) % 5 + i * 10));
+      w.bench.sub.placed(T.read.all().filter((o) => o.kind === '물').map((o) => o.k));
+      w.run(2);
+      ok.ok(Math.abs(T.read.total() + w.own.ground.read.total() - a - at.reduce((s, x) => s + x[1], 0)) < 1e-9, '무게');
+      return w;
+    },
+    cloth = (n, first = [{ kind: '옷', at: { p: [0, 0, 0] } }], S) => held(pour(first, S ?? [], [[[0, 1.6, 0], n]]), '옷');
+  /* 위의 시렁이 먼저 받는다. 짝: 시렁이 벌써 젖어 있으면 그만큼 밑으로 온다 */ const shelf = [{ kind: '시렁', at: { p: [0, 0, 0] } }, { kind: '옷', at: { p: [0, 0, 0] } }],
+    [bare, under, full] = [cloth(0.3), cloth(0.3, shelf), cloth(0.3, shelf, [{ s: { wet: 1 } }])];
+  ok.ok(bare > 0.29 && under < 0.05 && full > 0.29, [bare, under, full].join());
+  const two = (salt) => wets(pour([{ kind: '옷', at: { p: [0.6, 0, 0] } }, { kind: '옷', at: { p: [-0.6, 0, 0] } }, { kind: '마른잎', n: 3, at: { p: [0, 0, 0] } }], [], [[[0.3, 0.5, 0], 0.2], [[-0.3, 0.5, 0], 0.2]], salt), '옷').sort();
+  const L = [1, 2, 3].map(two);
+  ok.ok(Math.abs(L[0][0] - L[0][1]) < 1e-9 && L[0][0] > 0, JSON.stringify(L));
+  for (const l of L) ok.deepEqual(l, L[0]);
+});
+test('물이 빠진 것은 비에도, 담긴 물에도, 겉에 묻은 물에서도 도로 품는다. 껍질이 성하면 그만큼 더디다', () => {
+  const back = ({ s, sky, pot, kind = '나물', hours = 0.4 }) => {
+    const w = live(yard('brook', { bare: 1, sky, damp: 20, air: { day: 20, night: 20 }, first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind, at: pot ? { in: 0 } : { p: [2, 0, 0] }, s: { sere: 0.8, dead: 1, ...s } }, ...(pot ? [{ kind: '개울물', n: 4, at: { in: 0 } }] : [])] }), { plans: {} });
+    w.run(hours * 3600);
+    return w.all(kind)[0].s.sere ?? 0;
+  };
+  const [dry, rain, bath, film, skin, cut] = [{}, { sky: '비' }, { pot: 1 }, { s: { wet: 1 } }, { pot: 1, kind: '마', hours: 24, s: { dead: 0 } }, { pot: 1, kind: '마', hours: 24 }].map(back);
+  ok.ok(dry > 0.75 && rain < dry - 0.05 && bath < dry - 0.3 && film < dry && skin > cut + 0.02, [dry, rain, bath, film, skin, cut].join());
+});
