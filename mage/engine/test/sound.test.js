@@ -108,10 +108,10 @@ test('떨어지며 잃는 힘은 높이의 차이만큼이다', () => {
     };
   ok.ok(run(1) > run(0.2) && run(0.2) > run(0) && run(0) > 0);
 });
-// 1번이 듣는다. 2번이 z 에서 loud 로 말하고, 더 있는 이들도 같은 초에 소리친다. rain 한 시간에 mm
-const amid = ({ loud = 0.15, z = 2.5, others = [], rain = 0, asleep = 0 } = {}) => {
+// 1번이 듣는다. 2번이 z 에서 loud 로(안 적으면 작게 0.15) 말하고, 더 있는 이들도 같은 초에 소리친다. rain 한 시간에 mm
+const amid = ({ loud: said, z = 2.5, others = [], rain = 0, asleep = 0 } = {}) => {
   /* 비가 내리기 시작한 뒤에 말한다 */ const say = (loud) => [[rest(90)], { acts: [rest(50)], say: { to: 'all', loud, c: { s: 'well', w: 'i' } } }],
-    w = scene([], { sky: { rain, wind: 1 }, people: [man(1, [0, 0, -7]), man(2, [0, 0, z - 7]), ...others.map(([x, z], i) => man(3 + i, [x, 0, z - 7]))], plans: { 1: [[rest(1e6)]], 2: say(loud), ...Object.fromEntries(others.map(([, , v], i) => [3 + i, say(v)])) } });
+    w = scene([], { sky: { rain, wind: 1 }, people: [man(1, [0, 0, -7]), man(2, [0, 0, z - 7]), ...others.map(([x, z], i) => man(3 + i, [x, 0, z - 7]))], plans: { 1: [[rest(1e6)]], 2: say(said ?? 0.15), ...Object.fromEntries(others.map(([, , v], i) => [3 + i, say(v)])) } });
   w.run(85);
   if (asleep) w.own.bodies.do.sleep(w.k(1), w.own.time.read.now());
   w.run(13);
