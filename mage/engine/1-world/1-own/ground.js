@@ -138,6 +138,27 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       }
     return L.length || c0 < 0 ? L : [c0];
   };
+  // 그 점을 덮은 물 [든 칸, 물낯의 높이]. 땅은 이웃 칸까지 비스듬히 이어지므로, 옆 칸의 물은 제 바닥에서 올라오는 기슭을 물낯까지 덮는다
+  const over = (x, z) => {
+    const c = cellOf(x, z);
+    if (c < 0) return null;
+    const i = c % N,
+      j = (c - i) / N,
+      p = x + half > (i + 0.5) * C ? 1 : -1,
+      q = z + half > (j + 0.5) * C ? N : -N;
+    let best = null;
+    if (W[c] > 0) {
+      /* 비탈에 내린 얇은 물은 고이지 않고 땅을 따라 덮는다. 칸의 높이로 재면 낮은 쪽이 깊은 물이 되어 빗속의 자루가 뜬다 */ const y = read.y(x, z);
+      best = [c, base(c) - y > W[c] ? y + W[c] : base(c) + W[c]];
+    }
+    for (const n of [c + p, c + q, c + p + q]) {
+      if (n < 0 || n >= NN || Math.abs((n % N) - i) > 1 || !(W[n] > F[n])) continue;
+      const y = read.y(x, z),
+        top = base(n) + W[n];
+      if (base(n) < y && top > y && (!best || top > best[1])) best = [n, top];
+    }
+    return best;
+  };
   const read = {
     N,
     C,
@@ -157,9 +178,10 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         c = j * N + i;
       return (base(c) * (1 - f) + base(c + 1) * f) * (1 - g) + (base(c + N) * (1 - f) + base(c + N + 1) * f) * g;
     },
+    // 그 점의 물의 깊이(m)
     water: (x, z) => {
-      const c = cellOf(x, z);
-      return c < 0 ? 0 : W[c];
+      const y = read.level(x, z);
+      return y === null ? 0 : Math.max(0, y - read.y(x, z));
     },
     // 칸 하나: 바닥의 높이 · 물의 깊이 · 흙이 젖은 만큼(0 ~ 1)
     low: base,
@@ -173,12 +195,9 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
     // 흙에 붙어 흐르지 않는 막보다 두꺼운 물이 있나
     runny: (c) => c >= 0 && W[c] > F[c],
     // 물낯의 높이(m). 물이 없으면 null
-    level: (x, z) => {
-      const c = cellOf(x, z);
-      if (c < 0 || W[c] <= 0) return null;
-      /* 비탈에 내린 얇은 물은 고이지 않고 땅을 따라 덮는다. 칸의 높이로 재면 낮은 쪽이 깊은 물이 되어 빗속의 자루가 뜬다 */ const y = read.y(x, z);
-      return base(c) - y > W[c] ? y + W[c] : base(c) + W[c];
-    },
+    level: (x, z) => over(x, z)?.[1] ?? null,
+    // 그 점을 덮은 물이 든 칸. 없으면 -1
+    under: (x, z) => over(x, z)?.[0] ?? -1,
     // 여기 물이 흘러가는 쪽과 빠르기(m/s) [x, z]. 고인 물은 0
     run: (x, z) => {
       const c = cellOf(x, z);

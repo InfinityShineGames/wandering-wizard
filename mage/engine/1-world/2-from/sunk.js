@@ -57,7 +57,7 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
   };
   // 그 데에 고인 물 { c 칸, dens, top 물낯의 높이 }. 없으면 null
   const pool = (x, z) => {
-    const c = ground.cellOf(x, z),
+    const c = ground.under(x, z),
       top = ground.level(x, z);
     return c < 0 || top === null ? null : { c, top, dens: mat(ground.pool(c)?.kind ?? known.ground.rain).dens };
   };
