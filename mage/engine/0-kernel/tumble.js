@@ -1,6 +1,7 @@
 // 떨어지고 넘어지고 구르고 미끄러지고 부딪히는 계산. 따로 정한 일이 아니라 이 계산 하나에서 함께 나온다. 이름도 사람도 모른다
 // 아주 짧은 사이마다 몸을 옮겨 보고, 서로 파고든 만큼 되밀고, 그만큼 빠르기를 고친다(위치로 푸는 방법). 물건은 굳은 몸에 작은 공 여럿을 붙인 것이다. 같은 입력이면 늘 같은 결과가 나온다
 // 식과 수는 옛 phys.js. 모양은 조각의 상자에서 나온다
+import { grips, PLAIN } from './rub.js';
 import { spin as rot } from './shape.js';
 import { DRAG } from './strain.js';
 const G = 9.81,
@@ -80,7 +81,7 @@ const inverse = (I) => {
 };
 const by = (I, v) => [I[0] * v[0] + I[3] * v[1] + I[4] * v[2], I[3] * v[0] + I[1] * v[1] + I[5] * v[2], I[4] * v[0] + I[5] * v[1] + I[2] * v[2]];
 // 굳은 몸. boxes 는 제 자리에서 잰 상자들(m 은 그 상자의 무게 몫), p q 놓인 데
-export const solid = ({ boxes, kg, p, q, v = [0, 0, 0], w = [0, 0, 0], rub = 0.6, bounce = 0.1, roll = 0.6 }) => {
+export const solid = ({ boxes, kg, p, q, v = [0, 0, 0], w = [0, 0, 0], rub = PLAIN, bounce = 0.1, roll = 0.6 }) => {
   const W = boxes.map((b) => b.m ?? 8 * b.h[0] * b.h[1] * b.h[2]),
     all = W.reduce((a, b) => a + b, 0) || 1,
     m = Math.max(0.005, kg),
@@ -120,11 +121,11 @@ export const placeOf = (b) => {
   const o = rot(b.q, b.c);
   return { p: [b.p[0] - o[0], b.p[1] - o[1], b.p[2] - o[2]], q: [...b.q] };
 };
-// B 움직이는 굳은 몸들(solid), S 멈춰 있는 것 [{ boxes 세계의 상자, rub, go [x, y, z] m/s(걷는 몸) }], y 땅의 높이, mud 땅의 문질림
+// B 움직이는 굳은 몸들(solid), S 멈춰 있는 것 [{ boxes 세계의 상자, rub, go [x, y, z] m/s(걷는 몸) }], y 땅의 높이, mud 땅의 겉(0-kernel/rub.js) 또는 그 자리의 것을 주는 (x, z)
 // sea(x, z) 물낯의 높이나 null, run(x, z) 물이 흐르는 빠르기. 몸의 hull 은 물을 밀어내는 덩이들 [제 자리에서 잰 상자, m3 다 잠기면 밀어내는 물]
 // T 이은 데 [{ a 몇째, b 몇째나 -1, pa 가운데에서 잰 점, pb 가운데에서 잰 점이나 세계의 점, to 멈춰 있는 것의 번호, turn 이만큼(N·m)까지는 비틀어도 안 돈다 }], sec 초
 // 돌려주는 것 { quiet 모두 멎었나, rests 몸마다 멎었나, sec 흐른 초, hits [{ i 몇째, s 멈춰 있는 것의 몇째 | b 몸의 몇째 | g 땅 | w 물낯, p, n, J, v, many 나눠 닿은 데의 수(굳은 것은 셋이면 선다), at 그 가운데 한 점 }] }
-export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, least = 0.2 }) => {
+export const flow = ({ B, S = [], y, sea, rho, run, mud = PLAIN, T = [], sec = 1, least = 0.2 }) => {
   const hits = new Map(),
     top = B.map((b) => 0.5 * b.m * dot(b.v, b.v) + b.m * G * b.p[1]) /* 지닌 힘보다 세게 때릴 수는 없다 */,
     R = S.map((s) => ({ ...s, box: s.boxes.map((b) => ({ ...b, r: sqrt(dot(b.h, b.h)) })) }));
@@ -268,7 +269,7 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, 
     const tl = sqrt(dot(t, t));
     if (tl > 1e-9) {
       for (let j = 0; j < 3; j++) t[j] /= tl;
-      const m = Math.min(tl / (gain(a, ra, t) + gain(b, rb, t)), sqrt(a.mu * b.mu) * l);
+      const m = Math.min(tl / (gain(a, ra, t) + gain(b, rb, t)), grips(a.mu, b.mu) * l);
       push(a, ra, t, -m);
       push(b, rb, t, m);
     }
@@ -393,7 +394,7 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, 
         const r = rot(b.q, s),
           go = R[j].go,
           h = meet(o, b.p[0] + r[0] - o.c[0] - (go ? go[0] * time : 0), b.p[1] + r[1] - o.c[1] - (go ? go[1] * time : 0), b.p[2] + r[2] - o.c[2] - (go ? go[2] * time : 0), s[3] + grow);
-        if (h) L.push([[r[0] - h.n[0] * s[3], r[1] - h.n[1] * s[3], r[2] - h.n[2] * s[3]], h.n, Math.min(h.d - grow, 0.02), sqrt((R[j].rub ?? 0.6) * b.mu), 's' + i + ' ' + j, { s: j }, go]);
+        if (h) L.push([[r[0] - h.n[0] * s[3], r[1] - h.n[1] * s[3], r[2] - h.n[2] * s[3]], h.n, Math.min(h.d - grow, 0.02), grips(R[j].rub ?? PLAIN, b.mu), 's' + i + ' ' + j, { s: j }, go]);
       }
       for (const s of b.S) {
         const r = rot(b.q, s),
@@ -408,7 +409,7 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, 
             l = 1 / sqrt(dot(N, N));
           for (let j = 0; j < 3; j++) N[j] *= l;
           const d = (g - (py - s[3])) * N[1];
-          /* 땅속에 박혀 있던 데는 흙을 가르며 나온다 */ if (d > -grow && !(b.sunk && d > s[3] * 2)) put(N, Math.min(d, 0.05), sqrt(mud * b.mu), 'g' + i, { g: 1 });
+          /* 땅속에 박혀 있던 데는 흙을 가르며 나온다 */ if (d > -grow && !(b.sunk && d > s[3] * 2)) put(N, Math.min(d, 0.05), grips(typeof mud === 'function' ? mud(x, z) : mud, b.mu), 'g' + i, { g: 1 });
         }
         for (const [j, o] of by) {
             const go = R[j].go,
@@ -417,7 +418,7 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, 
               cz = z - o.c[2] - (go ? go[2] * time : 0);
             if (cx * cx + cy * cy + cz * cz > (o.r + s[3] + grow) * (o.r + s[3] + grow)) continue;
             const h = meet(o, cx, cy, cz, s[3] + grow);
-            if (h) put(h.n, Math.min(h.d - grow, 0.02), sqrt((R[j].rub ?? 0.6) * b.mu), 's' + i + ' ' + j, { s: j }, go);
+            if (h) put(h.n, Math.min(h.d - grow, 0.02), grips(R[j].rub ?? PLAIN, b.mu), 's' + i + ' ' + j, { s: j }, go);
           }
       }
       return L;

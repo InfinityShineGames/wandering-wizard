@@ -60,7 +60,6 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     POS = new Map() /* 멈춰 있는 것의 세계의 자리 */,
     BOXES = new Map() /* 멈춰 있는 것의 상자들. 저장하지 않는다 */,
     ways = new Set(),
-    HOT = new Set() /* 둘레보다 뜨거운 것. 상태의 heat 에서 나오므로 저장하지 않는다 */,
     R = { block: 0, floor: 0, place: 0 },
     /* 길이나 눈길이나 딛는 면을 바꾼 것의 번호를 난 차례로. 나온 값을 세는 쪽이 어디까지 셌는지를 쥔다. 저장하지 않는다 */ LOG = { from: 0, L: [] },
     /* 자리가 바뀐 것 모두 */ MOVED = { from: 0, L: [] },
@@ -221,14 +220,12 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     if (M.has(th.k)) throw new Error('이미 있는 번호 ' + th.k);
     /* 건네받은 자리를 밖에서 고칠 수 없게 베껴 둔다 */ const o = freeze({ ...th, at: Object.isFrozen(th.at) ? th.at : structuredClone(th.at) });
     M.set(o.k, o);
-    if (o.s.heat !== undefined) HOT.add(o.k);
     seat(o);
     bump(o);
   };
   const drop = (o) => {
     lift(o);
     bump(o);
-    HOT.delete(o.k);
     M.delete(o.k);
   };
   const need = (k) => {
@@ -267,6 +264,9 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
   // 같은 데 있는 같은 것과 합친다. 흐르는 것은 같은 속에 있으면 섞인다. 온전한 것은 모습과 자국까지 같아야 한 무더기다
   // 무엇이 얹히거나 담기거나 이어져 있으면 합치지 않는다: 그것들이 이 번호를 가리키고 있다
   const alike = (a, b) => a === b || canon(a) === canon(b);
+  /* 온도가 이만큼도 안 다르면 한 무더기로 친다(도). 맞닿아 곧 같아진다. 섞일 때 온도와 거기서 나온 것은 더한다. 잠정 */ const WARM = 1,
+    cool = ({ heat, core, skin, spot, brood, ...s }) => s,
+    kin = (a, b) => alike(cool(a), cool(b)) && Math.abs(a.heat - b.heat) < WARM;
   // 흐르는 것 th 를 쏟은 데에 벌써 있던 더미. 하나의 가운데가 다른 하나 위에 있으면 한 더미다. 가까운 것부터
   const under = (th, f) =>
     read
@@ -282,7 +282,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     if ((h === undefined && !heaped) || tied?.(th.k) || KEPT.has(th.k)) return put(th), th.k;
     for (const k of heaped ? under(th, f) : (KEPT.get(h) ?? [])) {
       const o = M.get(k);
-      if (o.kind !== th.kind || (!heaped && !same({ ...o.at, i: 0 }, { ...th.at, i: 0 })) || !alike(o.shape, th.shape) || !alike(o.marks, th.marks) || (!f.flows && (!alike(o.s, th.s) || !alike(o.of, th.of))) || KEPT.has(k) || tied?.(k)) continue;
+      if (o.kind !== th.kind || (!heaped && !same({ ...o.at, i: 0 }, { ...th.at, i: 0 })) || !alike(o.shape, th.shape) || !alike(o.marks, th.marks) || (!f.flows && (!kin(o.s, th.s) || !alike(o.of, th.of))) || KEPT.has(k) || tied?.(k)) continue;
       const big = o.n >= th.n ? o : th,
         /* 속도 상태도 같으면 더할 것은 양뿐이다. 받은 일은 저마다의 것이다 */ one = alike(made(o), made(th)),
         q = one && alike(o.s, th.s) && !o.s.work ? null : mixed([o, th]),
@@ -402,7 +402,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     // 엉긴 힘(Pa). 치대지 않았으면 0
     stands: (k, more, knit) => {
       const o = need(k);
-      return stands({ glue: mixOf(o).glue, knit: knit ?? o.s.knit ?? 0, set: o.s.set, s: read.soaked(k, more), d: sizeOf(o) ?? 0 });
+      return stands({ glue: mixOf(o).glue, knit: knit ?? o.s.knit ?? 0, set: o.s.set, s: read.soaked(k, more), d: sizeOf(o) ?? 0, hard: truth.mats[known.kinds[o.kind].mat].hard });
     },
     // 겉이 버티는 단단함(Pa)
     firm: (k) => {
@@ -439,7 +439,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     of: (k) => M.get(k) ?? null,
     all: () => [...M.values()],
     // 둘레보다 뜨거운 것들의 번호
-    hot: () => [...HOT].sort((a, b) => a - b),
+    /* 살이 뜨겁다고 할 만한 것(도) */ hot: (T = 45) => [...M.values()].filter((o) => o.s.heat > T).map((o) => o.k).sort((a, b) => a - b),
     in: (k) => kept(k).filter((o) => o.at.in === k),
     gut: (k) => kept(k).filter((o) => o.at.gut === k),
     // 씹어 삼키면 차지하는 L. n 개(kg)만큼
@@ -567,17 +567,15 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
           continue;
         }
         const v = (s[j] ?? 0) + d[j];
-        if (Math.abs(v) < 1e-9) delete s[j];
+        /* 온도 0도는 없는 것이 아니다 */ if (Math.abs(v) < 1e-9 && j !== 'heat' && j !== 'core') delete s[j];
         else s[j] = v;
       }
       const f = freeze({ ...o, s });
       M.set(k, f);
-      if (s.heat === undefined) HOT.delete(k);
-      else HOT.add(k);
       R.place++;
       return kg(k) - was;
     },
-    gain: (th, to, nk, tied) => join({ k: nk, kind: th.kind, n: th.n, at: to, s: th.s ?? {}, ...(th.of ? { of: th.of } : {}), ...(th.shape ? { shape: th.shape } : {}), ...(th.marks ? { marks: th.marks } : {}) }, tied),
+    gain: (th, to, nk, tied) => join({ k: nk, kind: th.kind, n: th.n, at: to, s: { ...th.s, heat: th.s?.heat ?? air() }, ...(th.of ? { of: th.of } : {}), ...(th.shape ? { shape: th.shape } : {}), ...(th.marks ? { marks: th.marks } : {}) }, tied),
     lose: (k, n) => {
       const o = need(k);
       if (n >= o.n - 1e-9) return gone(o);
@@ -614,11 +612,10 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     rev: (w) => R[w],
     save: () => [...M.values()],
     load: (L) => {
-        for (const m of [M, KEPT, GRID, POS, BOXES, ways, HOT, FORMS, PILES, SETS]) m.clear();
+        for (const m of [M, KEPT, GRID, POS, BOXES, ways, FORMS, PILES, SETS]) m.clear();
       for (const o of L) {
         const f = freeze(structuredClone(o));
         M.set(f.k, f);
-        if (f.s.heat !== undefined) HOT.add(f.k);
       }
       for (const o of M.values()) for (const h of holderOf(o.at)) (KEPT.get(h) ?? KEPT.set(h, new Set()).get(h)).add(o.k);
       for (const o of M.values()) if (!POS.has(o.k)) seat(o);

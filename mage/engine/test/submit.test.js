@@ -83,8 +83,9 @@ test('뜨거운 물을 부으면 섞인 물이 데워진다. 옮긴 것은 몇�
   const { own, S, k } = set();
   own.things.do.gain({ kind: '물', n: 5 }, { in: k('통') }, 60);
   own.things.do.gain({ kind: '물', n: 2 }, { hand: [7], i: 0 }, 61);
+  const was = own.things.read.of(60).s.heat;
   S.submit([['things.move', 61, 2, { hand: [7], i: 0 }, { in: k('통') }], ['things.turn', { of: 0 }, { heat: 14 }]]);
-  ok.deepEqual(own.things.read.in(k('통')).map((o) => [o.n, o.s.heat]), [[7, 14]]);
+  ok.deepEqual(own.things.read.in(k('통')).map((o) => [o.n, o.s.heat]), [[7, was + 14]]);
 });
 test('한 제출에서 많은 쪽을 옮기고 나머지를 써도, 나머지는 떠난 자리의 것이다', () => {
   const { own, S, k } = set(),

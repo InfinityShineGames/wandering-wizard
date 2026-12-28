@@ -109,11 +109,23 @@ test('한 초에 여럿이 같은 데를 쳐도 저마다 제 일만 쓴다. 흙
         spend(...a);
         left = B.read.all().map((b) => b.J);
       };
-      w.bench.sub.submit(X.map((x) => ['blows.put', { on: k, p: [x, 0.8, 0], dir: [0, -1, 0], J: 200, P: Math.sqrt(800), E: 200, round: 0.05, hard: 3e8, foot: 0.004 }, { on: all(w, '작은돌')[0].k, p: [x, 0.8, 0], dir: [0, 1, 0], J: 200, P: 0, E: 200, round: 0.05, hard: 3e8, back: 1 }]));
+      w.bench.sub.submit(X.flatMap((x, pair) => [['blows.put', { on: k, p: [x, 0.8, 0], dir: [0, -1, 0], J: 200, P: Math.sqrt(800), E: 200, round: 0.05, hard: 3e8, foot: 0.004, pair }], ['blows.put', { on: all(w, '작은돌')[0].k, p: [x, 0.8, 0], dir: [0, 1, 0], J: 200, P: 0, E: 200, round: 0.05, hard: 3e8, back: 1, pair }]]));
       w.run(1);
       return left.map((v) => Math.round(v));
     },
     [one] = run([0]);
   ok.ok(one > 50 && one < 190, String(one));
   ok.deepEqual([run([0]), run([0, 0]), run([0, 0.001])], [[one, one], [one, one, one, one], [one, one, one, one]]);
+});
+test('자다 떨어진 몸은 높이만큼 이어져 다친다. 어느 높이에서 뚝 생기지 않고, 깨어 선 몸은 다리가 삼킨다', () => {
+  const falls = (h, pose, asleep) => {
+      const w = world([man(1, [0, h, 0], { at: { p: [0, h, 0], pose, asleep } })], [], { 1: [[rest(99)]] });
+      w.run(4);
+      return hurt(w, 1);
+    },
+    H = [0.05, 0.1, 0.2, 0.29, 0.31, 0.5],
+    L = H.map((h) => falls(h, 'lie', 1));
+  /* 1m 에 느는 만큼 */ const by = L.slice(1).map((v, i) => (v - L[i]) / (H[i + 1] - H[i]));
+  ok.ok(L[0] < 5 && by.every((v) => v > 0) && by[3] < 1.5 * by[2], L.map((v) => v.toFixed(1)).join());
+  ok.equal(falls(0.5, 'stand', 0), 0);
 });
