@@ -413,7 +413,7 @@
 {"id":"L-1","what":"불붙은 토막(800도)을 맨손에 쥐어도 1분에 0.8만 다치고, 아파서가 아니라 10분째 무거워서 놓는다","kind":"고칠 것","where":"2-law","why":"L이 잼(12-28 23:50). /tmp/iss/x/hold.mjs","state":"열림","how":"맡김: R"},
 {"id":"S7-1","what":"저장해 이으면 하늘의 물기가 소수 아홉째 자리부터 달라진다. b567784부터","kind":"막는 것","where":"2-law · guard.test.js S7","why":"P가 PC에서 봄(12-28 23:39), 메인이 c292298에서 다시 봄","state":"열림","how":"맡김: C"},
 {"id":"E-1","what":"물을 많이 부어도 불이 안 꺼진다(99 · 99 · 99 · 99 · 1)","kind":"고칠 것","where":"test/fire.test.js 또는 heat.test.js","why":"fcbb5d1에서 떨어짐(12-28 23:58)","state":"열림","how":"맡김: E"},
-{"id":"66-1","what":"썩는 것이 정각의 온도만 본다: 한 시간에 58분을 36도에 둔 고기가 줄곧 5도인 것과 같다","kind":"막는 것","where":"2-law/rot.js:20 · 32","why":"검토 66이 돌려서 봄. scenes/66/pairs.mjs","state":"열림","how":"맡김: P"},
+{"id":"66-1","what":"썩는 것이 정각의 온도만 본다: 한 시간에 58분을 36도에 둔 고기가 줄곧 5도인 것과 같다","kind":"막는 것","where":"2-law/rot.js:20 · 32","why":"검토 66이 돌려서 봄. scenes/66/pairs.mjs","state":"고침","how":"f7f5505. node --test engine/test/spoil.test.js 7번"},
 {"id":"66-2","what":"눈에 안 보이면 냄새가 안 난다: 밤에 발치의 썩은 고기가 너비 20cm면 냄새가 없고 60cm면 난다","kind":"막는 것","where":"2-law/sense/eyes.js:108","why":"검토 66이 돌려서 봄. scenes/66/pairs.mjs","state":"열림","how":"맡김: F"},
 {"id":"66-3","what":"깨어 있으면 넷에 하나만 덴다. 앓음이 65에서 67이 되면 1.12가 4.49로 뛴다","kind":"고칠 것","where":"2-law/sear.js:30 FREE","why":"검토 66이 돌려서 봄. scenes/66/pairs.mjs","state":"열림","how":"맡김: R"},
 {"id":"66-4","what":"58도 돌판에 여섯 시간 누워 자도 상처가 0이다","kind":"고칠 것","where":"2-law/sear.js:37","why":"검토 66이 돌려서 봄. scenes/66/pairs.mjs","state":"열림","how":"맡김: R"},
