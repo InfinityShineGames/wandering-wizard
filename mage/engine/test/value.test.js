@@ -181,3 +181,12 @@ test('덮은 것은 몸에 닿아 있다: 손대면 데는 것을 덮으면 덴�
   assert.ok(!(at(log).hurt > 0));
   assert.ok(at(log, water).cold > at(log).cold, `${at(log, water).cold} ${at(log).cold}`);
 });
+// 눈은 어림한 것에 얼마나 거칠게 본 것인지(r 1 ~ 5)를 함께 적는다. 그것을 모습으로 세어, 네 걸음 밖의 먹다 남은 마가 「겪어 본 적 없는 것」이 됐다(닮은 만큼 0.03). 배고픔 0에 마를 하루 7개씩 맛보고, 불붙은 토막을 먹어 보려고 쥐었다
+test('거칠게 본 것도 그것이다: 얼마나 멀리서 봤든 같은 모습이면 똑같이 믿고, 모습이 다르면 덜 믿는다', () => {
+  const A = common({ ...K, lived: JSON.parse(RAW) }).lore,
+    at = (like, look) => A.kin({ like, n: look.n ?? 1, look });
+  for (const [like, look] of [['마', { n: 0.35 }], ['마', { n: 0.35, wet: 0.35 }], ['디딤나무', { lit: 1, burnt: 0.71, hue: [0.1, 0.1, 0.1] }]])
+    for (const r of [1, 3, 4, 5]) assert.equal(at(like, { ...look, r }).i, at(like, look).i, `${like} ${r}`);
+  assert.equal(A.trust(at('마', { n: 0.35, r: 4 }).i), 1);
+  assert.ok(A.trust(at('마', { n: 0.35, r: 4, smell: { foul: 1 } }).i) < 0.9, '냄새가 다르면 덜 믿는다');
+});
