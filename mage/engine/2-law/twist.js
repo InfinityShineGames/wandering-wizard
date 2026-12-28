@@ -1,8 +1,8 @@
 // 꼬임. 비튼 일이 다 차면 올들이 서로 물려 한 가닥이 된다. 굵기는 비비던 힘이 정했고(works.twists), 여기서는 다 찬 하나를 가닥으로 바꾼다. 끈을 만들려 했는지는 모른다
 import { coil } from '../0-kernel/yarn.js';
-export const needs = { read: ['things.of', 'things.at', 'time.now', 'from.works'], submit: ['things.lose', 'things.gain', 'things.turn', 'news.put'], on: ['things.state'] };
+export const needs = { read: ['things.of', 'from.works'], submit: ['things.lose', 'things.gain', 'things.turn'], on: ['things.state'] };
 export const make = (read, submit, truth, known) => {
-  const { things, time, from } = read;
+  const { things, from } = read;
   // k 의 하나가 다 꼬였으면 바꾼다
   const one = (k) => {
     const o = things.of(k),
@@ -20,7 +20,6 @@ export const make = (read, submit, truth, known) => {
       ['things.lose', k, n, o.at],
       ['things.gain', { kind: o.kind, n, s: { ...s, ...(o.n <= 1 && Object.keys(rest).length ? { work: rest } : {}) }, ...(o.of ? { of: o.of } : {}), shape: coil(t.V * (K.per ?? 1), t.r, truth.mats[K.mat]), ...(o.marks ? { marks: o.marks } : {}) }, o.at],
       ...(o.n > 1 ? [['things.turn', k, { work: { [key]: W / o.n - t.J } }]] : []),
-      ['news.put', { t: time.now(), kind: 'event', p: things.at(k, time.now()).p, what: { like: o.kind, n: 1, how: 'force' }, loud: 0.05 }],
     ], k);
     return o.n > 1;
   };

@@ -12,7 +12,7 @@ const WIDE = 2.5,
   /* 쌓인 가루가 버티는 단단함(Pa). 잠정 */ HEAP = 3000,
   /* 두 겉 사이에 낀 알갱이의 켜 */ LAYER = 3,
   /* 다발을 굴려 비트는 것: 무르고 손바닥만 한 겉이 옆으로 간다. 단단한 것은 올을 굴리지 못하고 긁는다. 옛 자료의 끈 꼬기 */ ROLL = { wd: [0.04, 0.3], lean: [0, 0.5], firm: [0, 1e6] };
-export const make = ({ things, time, turns, bath, hard, truth, known }) => {
+export const make = ({ things, time, turns, bath, soak, hard, truth, known }) => {
   const mat = (k) => truth.mats[known.kinds[things.of(k).kind].mat];
   // 닿는 것의 모양 { k 연장, w th wd pan tip hard }. w 가 없으면 맨손이다
   const contact = (who, w) => {
@@ -46,7 +46,7 @@ export const make = ({ things, time, turns, bath, hard, truth, known }) => {
       dry = brittle(w / (1 - M.sap + w)),
       size = things.grain(k),
       sea = things.of(bath(k)?.sea ?? -1),
-      /* 더 먹을 수 있는 물 */ room = sea ? Math.min(sea.n, o.shape ? Infinity : (1 - (o.s.wet ?? 0)) * things.sips(k)) : 0,
+      /* 더 먹을 수 있는 물 */ room = sea ? Math.min(sea.n, o.shape ? Infinity : soak.takes(k, Infinity).film) : 0,
       paste = M.glue > 0 ? pasty(things.soaked(k, sea?.n ?? 0)) : 0;
     return {
       size,
