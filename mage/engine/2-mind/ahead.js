@@ -7,6 +7,7 @@ import { once } from './once.js';
 import { REACH } from './trust.js';
 import { overlap } from '../0-kernel/shape.js';
 import { wafts } from '../0-kernel/nose.js';
+import { exp } from '../0-kernel/num.js';
 const /* 걷는 빠르기(m/분) */ PACE = 81;
 const /* 길은 곧은 거리보다 이만큼 길다고 어림한다 */ BEND = 1.25;
 export const /* 집거나 놓는 데 드는 분. 잠정 */ HAND = 0.2;
@@ -19,7 +20,7 @@ const /* 둘레 여덟 쪽 [cos, sin]. 바로 앞부터 좌우로 */ D = 0.70710
 export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D], [-1, 0]];
 export const make = (C, X, R, B) => {
   const A = C.lore;
-  const { after, sky, akin, kept, beside, gaps, laidOn, eats, bare, later, band, pool, flows, self, mean, lidded, hour } = R;
+  const { bareLate, after, sky, akin, kept, beside, gaps, laidOn, eats, bare, later, band, pool, flows, self, mean, lidded, hour } = R;
   const { all, things, wide, over, N, laid, shut, borne, size, boxes, dim, watch, felt, between } = B;
   const walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE);
   /* 다시 자기까지 남은 분: 어두워질 때까지 */
@@ -29,11 +30,20 @@ export const make = (C, X, R, B) => {
     while (n < 15 && darkAt((h + n) % 24) < 0.7) n++;
     return Math.max(45, n * 60);
   };
-  /* 벌써 한 일이 앞으로 마저 할 만큼: 마음에 남은 것마다 */
-  const due = (m, g) => Object.entries(m.trace).reduce((s, [key, n]) => s + (after(m, key)?.[g] ?? 0) * n * LATE, 0);
-  /* 지금의 몸. 이미 삼킨 것이 마저 풀 만큼은 풀린 것으로, 마저 앓게 할 만큼은 앓는 것으로 친다. 앞으로 더 아쉬워질 만큼은 그때 가서 겪는다. 삼키기 · 있기 · 앞날 셈이 모두 이것에서 시작한다 */
+  /* 벌써 한 일이 앞으로 마저 할 만큼 { 느낌: 다 합쳐 }: 마음에 남은 것마다. 지금 다 온 것이 아니다. 남은 만큼 옅어지며 온다(still). 몸에 지닌 것은 늘 그만큼이라 여기서 빼고 rates 에 다 들어 있다 */
+  const due = (m) =>
+    once(m, 'due', () => {
+      const on = new Set(borne(m).map((s) => 'n ' + A.same(s.kin) + ' 0')),
+        o = {};
+      for (const key in m.trace) if (!on.has(key)) for (const [g, v] of Object.entries(after(m, key) ?? {})) o[g] = (o[g] ?? 0) + v * m.trace[key] * LATE;
+      return o;
+    });
+  /* 마음에 남은 것이 t 분 뒤에 옅어지고 남은 몫. 배울 때 옅어지는 것과 같다 */
+  const still = (t) => exp(-t / (LATE * 60)),
+    /* a 부터 b 분까지 고르면 */ faint = (a, b) => (LATE * 60 * (still(a) - still(b))) / (b - a);
+  /* 지금의 몸. 느끼는 그대로다. 삼키기 · 있기 · 앞날 셈이 모두 이것에서 시작한다 */
   const state = (m) =>
-    once(m, 'state', () => Object.fromEntries(Object.entries(all(m.self)).map(([g, x]) => [g, Math.max(0, Math.min(100, x + (m.self.g[g] === undefined ? due(m, g) : Math.min(0, due(m, g)))))])));
+    once(m, 'state', () => all(m.self));
   // 있는 것들의 목록 S 에 앞날을 붙인 표 [{ s, kin, p, n, from 몇 분 뒤부터, to 몇 분 뒤까지, hid 덮였나, grown 딴것이 된 것인가 }]
   // S 는 믿는 것들이거나, 무엇을 옮겼다고 그려 본 것이다. since 는 그 자리에 있게 된 때라 앞날일 수도 있다. 대어 있는 것들이 서로를 어떻게 바꾸는지는 겪은 줄에서 읽는다
   // 믿는 그대로의 표는 한 번만 센다. 옮겨 본 목록이면, 바뀐 것에서 먼 것은 그 표의 줄을 그대로 쓴다
@@ -155,19 +165,33 @@ export const make = (C, X, R, B) => {
     }
     return best;
   };
+  const LAG = new WeakMap();
   const rates = (m, T, p, pose, sk, { bed, wrap, extra, free } = {}) => {
     const e = { ...bare(m, pose, sk) },
       add = (q) => {
         for (const n in q ?? {}) e[n] = (e[n] ?? 0) + q[n];
       };
-    const by = (i, d) => d < 2 * (gaps(m, i).at(-1) ?? -1) && add(kept(m, i * 1e6 + Math.round(d * 1e4), () => later(m, 'n ' + A.same(i) + ' ' + band(i, d), beside(m, i, d) ?? {}), 'by')),
-      on = (i, how) => add(kept(m, how + i, () => later(m, how[0] + ' ' + A.same(i), laidOn(m, i, how) ?? {}), 'at'));
+    /* 그 가운데 나중에 오는 몫. 있기 시작한 뒤로 차차 온다(lasting) */ const q = bareLate(m, pose, sk),
+      lag = (key) => {
+        const l = after(m, key);
+        for (const n in l ?? {}) q[n] = (q[n] ?? 0) + l[n] * LATE;
+      };
+    const by = (i, d, mine) => {
+        if (!(d < 2 * (gaps(m, i).at(-1) ?? -1))) return;
+        const key = 'n ' + A.same(i) + ' ' + band(i, d);
+        add(kept(m, i * 1e6 + Math.round(d * 1e4), () => later(m, key, beside(m, i, d) ?? {}), 'by'));
+        if (!mine) lag(key);
+      },
+      on = (i, how) => {
+        add(kept(m, how + i, () => later(m, how[0] + ' ' + A.same(i), laidOn(m, i, how) ?? {}), 'at'));
+        lag(how[0] + ' ' + A.same(i));
+      };
     for (const { t, far } of sorted(m, T).heat) {
       if (t.hid || t.from !== 0) continue;
       const d = gap(t.p, p);
       if (d < far) by(t.kin, d);
     }
-    /* 지닌 것은 함께 간다. 놓고 있거나, 두고두고 그렇게 지낼 데를 그려 볼 때(free)는 손에 든 것은 놓은 뒤다 */ for (const s of borne(m)) if (!free || s.hand === undefined) by(s.kin, 0);
+    /* 지닌 것은 함께 간다. 놓고 있거나, 두고두고 그렇게 지낼 데를 그려 볼 때(free)는 손에 든 것은 놓은 뒤다 */ for (const s of borne(m)) if (!free || s.hand === undefined) by(s.kin, 0, 1);
     if (extra) by(extra.kin, gap(extra.p, p));
     if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
     if (pose === 'lie') {
@@ -175,6 +199,8 @@ export const make = (C, X, R, B) => {
       if (wrap) on(wrap.kin, 'over');
     }
     for (const n in e) e[n] /= 60;
+    for (const n in q) q[n] /= 60;
+    LAG.set(e, q);
     return e;
   };
   // 그 데에 있으면 코에 오는 것이 타고나기를 얼마나 끌리거나 역한가(-1 ~ 1). 진한 것일수록 멀리 온다. 눈앞에서 난 것도, 전에 맡아 둔 것도 같다
@@ -304,9 +330,11 @@ export const make = (C, X, R, B) => {
       cap = (v) => Math.max(0, Math.min(100, v)),
       /* 있을 데와 그렇게 있는 법. 저마다 느낌이 분마다 얼마나 달라지나 */ S = spots(m, T, p, 0, 1).map((o) => ((s) => ({ o, s, e: rates(m, T, o.p, o.pose, s, o) }))(sky(m, o.p))),
       R0 = rates(m, T, p, 'stand', sk),
-      /* 거기 그렇게 n 분을 at 분 뒤부터 있으면 [[느낌마다 분마다, 몇 분], …]. 하늘은 한동안은 지금 같고, 뒤로 갈수록 그 시각의 여느 하늘이다. e 지금 하늘에서의 빠르기 */ lasting = (q, pose, e, at, n) => {
+      /* 거기 그렇게 n 분을 at 분 뒤부터 있으면 [[느낌마다 분마다, 몇 분, 떠난 뒤에 마저 올 만큼(맨 끝에만)], …]. 하늘은 한동안은 지금 같고, 뒤로 갈수록 그 시각의 여느 하늘이다. e 지금 하늘에서의 빠르기 */ lasting = (q, pose, e, at, n) => {
         const lid = lidded(m, q),
           h = (m.t % 86400) / 3600,
+          lag = LAG.get(e) ?? {},
+          D = due(m),
           L = [];
         for (let a = at, k = 0; a < at + n - 1e-9; k++) {
           const b = Math.min(at + n, Math.max(a + 1e-9, CUTS[k] ?? Infinity));
@@ -317,13 +345,16 @@ export const make = (C, X, R, B) => {
               y = bare(m, pose, hour(m, h + mid / 60, lid)),
               r = { ...e };
             for (const g of new Set([...Object.keys(x), ...Object.keys(y)])) r[g] = (r[g] ?? 0) + ((1 - w) * ((y[g] ?? 0) - (x[g] ?? 0))) / 60;
+            /* 여기 있어서 나중에 올 것은 있기 시작한 뒤로 차차 오고, 앞서 한 일이 마저 할 것은 옅어지며 온다 */ for (const g in lag) r[g] -= lag[g] * faint(a - at, b - at);
+            for (const g in D) r[g] = (r[g] ?? 0) + (D[g] * faint(a, b)) / (LATE * 60);
             L.push([r, b - a]);
           }
           a = b;
         }
+        /* 떠난 뒤에도 마저 올 만큼 */ if (L.length) L.at(-1).push(Object.fromEntries(Object.entries(lag).map(([g, v]) => [g, v * LATE * 60 * (1 - still(n))])));
         return L;
       };
     return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, lasting };
   });
-  return { walk, left, state, world, sorted, moved, hard, makes, rates, topped, spots, aside, mouths, ways, tried, home, spot, flush, view, scent, taste };
+  return { walk, left, state, due, still, world, sorted, moved, hard, makes, rates, topped, spots, aside, mouths, ways, tried, home, spot, flush, view, scent, taste };
 };

@@ -173,6 +173,7 @@ export const wire = (land, { seed, strict }) => {
       seat: hold.seat,
       root: hold.root,
       now: hold.now,
+      rides: hold.rides,
       soil: hold.earth,
       nicks,
       lift: hold.lift,

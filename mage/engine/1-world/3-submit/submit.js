@@ -71,7 +71,8 @@ export const make = (own, { strict = true, air } = {}) => {
       const [m, g] = split(f),
         ask = own[m]?.can[g],
         s = SUM[f],
-        b = s ? a.map((v, i) => (i === s[1] ? sums.get(id(f, a)) : v)) : a;
+        all = s && sums.get(id(f, a)),
+        /* 옮기는 것은 그 데로 가는 만큼이 들어갈 자리를 묻고, 있는 양은 거기서 빠지는 모두로 묻는다 */ b = f === 'things.move' ? [a[0], a[3]?.in === undefined ? a[1] : ops.reduce((n, q) => (q[0] === f && q[1] === a[0] && q[4]?.in === a[3].in ? n + q[2] : n), 0), a[2], a[3], all] : s ? a.map((v, i) => (i === s[1] ? all : v)) : a;
       if (!own[m]?.do[g]) throw new Error('없는 함수 ' + f);
       if (typeof a[0]?.of === 'number' || refs(a[0])) continue;
       if (ask && !ask(...b)) return refuse(f, a);

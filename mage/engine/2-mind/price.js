@@ -11,7 +11,7 @@ export const /* 한 번에 할 수 있는 만큼 가운데 얼마나 할지 견�
 export const make = (C, X, R, B, F) => {
   const A = C.lore;
   const { sky, bare, best, rise, kept, later, mine, sleeps, DARK, LIGHT, lidded, under, eats, gaps, laidOn, byMouth } = R;
-  const { left, state, spots, rates, world, sorted, ways, view, tried, spot, mouths } = F;
+  const { left, state, spots, rates, world, sorted, ways, view, tried, spot, mouths, due, still } = F;
   const { felt, N, base, things, wide, search, borne, size, dim, bares } = B;
   /* 앞날을 얼마나 무겁게 보나(분). 성미가 급하면 가볍게 본다 */
   const ahead = (m) => DAY * (2 - 1.6 * m.nature.성미);
@@ -211,17 +211,25 @@ export const make = (C, X, R, B, F) => {
           /* 나서서 다 풀릴 때까지 견디는 것 */ out = (y) => ((z) => bear(m, g, y, r, q.lag) + bear(m, g, z, -q.s, z / q.s))(cap(y + r * q.lag));
         return q.k * x + (x < q.at ? Math.max(0, q.K - ((q.c - q.k * r) * (q.at - x)) / r + pile(x, r, (q.at - x) / r, will(m))) + out(q.at) : q.K + out(x));
       },
-      /* 그렇게 하면 드는 것 모두: 그 동안 견디는 것과, 그 뒤에 남은 느낌 때문에 앞으로 드는 것. L [[느낌마다 분마다, 몇 분], …], add 끝에 한꺼번에 달라지는 만큼. 무엇을 하든 이것 하나로 견준다 */ cost = (L, add) =>
-        ALL_G.reduce((u, g) => {
-          let x = G[g] ?? 0,
-            s = 0;
-          for (const [e, t] of L) {
-            const r = e[g] ?? 0;
-            s += m.self.g[g] === undefined ? pile(x, r, t, will(m)) : bear(m, g, x, r, t);
-            x = cap(x + r * t);
-          }
-          return u + s + owe(g, cap(x + (add?.[g] ?? 0)));
-        }, 0),
+      /* 그렇게 하면 느낌마다 { x 끝에 얼마인가, s 드는 것 }: 그 동안 견디는 것과, 그 뒤에 남은 느낌 때문에 앞으로 드는 것. 떠난 뒤에 마저 올 것과 앞서 한 일이 아직 덜 한 것은 끝에 더한다 */ bears = (L, add) => {
+        const left = still(L.reduce((s, [, t]) => s + t, 0)),
+          D = due(m);
+        return Object.fromEntries(
+          ALL_G.map((g) => {
+            let x = G[g] ?? 0,
+              s = 0,
+              rest = (add?.[g] ?? 0) + (D[g] ?? 0) * left;
+            for (const [e, t, more] of L) {
+              const r = e[g] ?? 0;
+              s += m.self.g[g] === undefined ? pile(x, r, t, will(m)) : bear(m, g, x, r, t);
+              x = cap(x + r * t);
+              rest += more?.[g] ?? 0;
+            }
+            return [g, { x, s: s + owe(g, cap(x + rest)) }];
+          }),
+        );
+      },
+      /* 그것을 다 더한 것. L [[느낌마다 분마다, 몇 분, 떠난 뒤에 마저 올 만큼], …], add 끝에 한꺼번에 달라지는 만큼. 무엇을 하든 이것 하나로 견준다 */ cost = (L, add) => Object.values(bears(L, add)).reduce((u, o) => u + o.s, 0),
       idle = new Map(),
       /* 선 채로 여기 이대로 있는 것과 견주어 나은 만큼. t 분 걸리고, 수고와 축나는 것이 w 드는 것 */ gain = (L, add, w) => {
         const t = L.reduce((s, [, n]) => s + n, 0);
@@ -243,7 +251,7 @@ export const make = (C, X, R, B, F) => {
         }, 0);
       },
       /* 무엇이 가장 많이 풀리나 */ lead = (add) => F.reduce((a, g) => ((k) => (k > a.k ? { g, k } : a))(owe(g, G[g]) - owe(g, cap(G[g] + (add[g] ?? 0)))), { g: null, k: 0 });
-    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead };
+    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, gain, luck, lead };
   });
   return { will, savor, usual, bear, living, tally };
 };

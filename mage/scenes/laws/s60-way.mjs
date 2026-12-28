@@ -9,7 +9,7 @@ const r = (x, n = 3) => (typeof x === 'number' ? +x.toPrecision(n) : x),
   show = (...x) => console.log(...x.map((v) => (typeof v === 'string' ? v : JSON.stringify(v, (k, q) => (typeof q === 'number' ? r(q) : q)))));
 const dB = (v) => (v > 0 ? Math.round(-100 * Math.log10(v)) / 10 + 'dB' : '안 들림');
 // 재질 이름마다 1㎥의 무게만 다르다
-const MATS = { 막: { dens: 2500 }, 짚막: { dens: 100, sip: 2 }, 가벼운막: { dens: 25 } },
+const MATS = { 막: { dens: 2500 }, 짚막: { dens: 100, sip: 2, wick: 0.3 }, 가벼운막: { dens: 25 } },
   box = (c, h, x = {}) => ({ block: c, h, ...x });
 // parts 로 한 물건, first 로 여럿을 놓는다
 const make = (kinds, first, { people = [], g, mats = {}, init, joins, truth } = {}) => {
