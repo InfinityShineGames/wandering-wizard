@@ -1,11 +1,11 @@
 // 물에 뜨고 떠내려간다. 물이 띄우는 것은 물낯까지 오르고, 흐르는 물은 뜬 것과 버티지 못하는 것을 데려간다. 땅에 박힌 것은 흙이 붙드는 힘보다 세게 당겨야 간다. 땅의 끝을 지나면 떠난 것이다
 export const needs = {
-  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.boxes', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'joins.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.air', 'from.currents', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root', 'from.sea', 'from.touches', 'from.gap'],
+  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.boxes', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'joins.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.air', 'from.currents', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root', 'from.sea', 'from.touches', 'from.gap', 'from.grips'],
   submit: ['things.move', 'things.lose', 'joins.untie'],
 };
 import { AIR } from '../0-kernel/air.js';
 const G = 9.8,
-  /* 바닥에 문지르는 만큼 · 몇 초마다 물길을 다시 보나 · 이보다 느리면 떠 있을 뿐이다(m/s). 옛 엔진의 값 */ RUB = 0.7,
+  /* 몇 초마다 물길을 다시 보나 · 이보다 느리면 떠 있을 뿐이다(m/s). 옛 엔진의 값 */
   STEP = 5,
   SLOW = 0.02,
   /* 한 번에 보는 거리(m): 땅의 한 칸 */ CELL = 0.5;
@@ -28,7 +28,7 @@ export const make = (read, submit, truth) => {
     return [v[0] + q * w.v * w.dir[0], v[1] + q * w.v * w.dir[2]];
   };
   // 흐르는 물이 바닥에 앉은 이것을 끌고 가나
-  const dragged = (k, p) => (({ push, up }) => push > RUB * Math.max(0, -up))(pulls(k, p));
+  const dragged = (k, p) => (({ push, up }) => push > from.grips(k, 0, p) * Math.max(0, -up))(pulls(k, p));
   // 땅에 박힌 것을 물이 뽑지 못하나
   const holds = (k, p) => {
     const n = from.root(k);

@@ -73,7 +73,7 @@ test('땅과 하늘도 빠지지 않는다', () => {
     for (const n of ['ground.y', 'ground.damp', 'ground.soil', 'from.soil', 'from.bed', 'soil', 'ground', 'mat']) assert.ok(L.has(n), `${id}에 ${n}`);
   }
   const wet = land.find((id) => rowsOf(Q.D, id, Q.t).some((r) => r.k === 'ground.pool/kind'));
-  assert.ok(rowsOf(Q.D, wet, Q.t).some((r) => r.n === 'mat/boils' && r.on === '물'), '개울을 누르면 물의 성질도 나온다');
+  assert.ok(rowsOf(Q.D, wet, Q.t).some((r) => r.n === 'mat/dens' && r.on === '물'), '개울을 누르면 물의 성질도 나온다');
   for (const n of Object.keys(SKIES)) if (n !== 'sky.plan') assert.ok(rowsOf(Q.D, 'sky', Q.t).some((r) => r.k === n), n);
 });
 test('없던 칸을 자료에 넣으면 고치지 않아도 나온다', () => {

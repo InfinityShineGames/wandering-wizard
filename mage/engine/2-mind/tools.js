@@ -48,7 +48,7 @@ export const make = (C, M, W) => {
       const l = m.look[o.i],
         /* 마지막으로 본 때. 보지 못했으면 처음부터 알던 것이다 */ t = Math.max(l?.t ?? 0, m.when[o.cell] ?? 0, m.born);
       L.push({ like: o.kind, p: o.p, n: l ? (l.n ?? 1) : o.n, i: o.i, t, dry: 1, ...(o.marks ? { marks: o.marks } : {}) });
-      for (const c of l ? (l.in ?? []) : (C.holds.get(o.i) ?? [])) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, i: o.i, t, in: 1 });
+      for (const c of C.within(m, o.i) ?? []) if (c.n > 0.05) L.push({ like: c.like, p: o.p, n: c.n, i: o.i, t, in: 1 });
     }
     for (const o of m.more) {
       if (o.n <= 0) continue;

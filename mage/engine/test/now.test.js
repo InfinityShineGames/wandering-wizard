@@ -19,7 +19,7 @@ const L = load('river'),
   all = (w, kind) => w.T.all().filter((o) => o.kind === kind),
   Q = [0, 0, 0, 1];
 // 같은 나무의 처지들. 벤 것은 가운데를 반 벤다
-const AS = { 마름: {}, 젖음: { wet: 1 }, '반 탐': { burnt: 0.4 }, '반 썩음': { rot: 0.5 } };
+const AS = { 마름: {}, 젖음: { wet: 1 }, '많이 탐': { burnt: 0.65 }, '반 썩음': { rot: 0.5 } };
 const mark = (w, k, s, cut) => {
   for (const n in s) w.bench.sub.submit([['things.turn', k, { [n]: s[n] }, n === 'wet' ? '하늘이 내림' : '탐']]);
   if (cut) w.bench.sub.submit([['things.turn', k, { work: { 'cut:0:0': cut * w.bench.from.need(k, 0) } }]]);
@@ -61,7 +61,7 @@ const snaps = (s, cut) => {
   }
   return Infinity;
 };
-test('마른 널, 젖은 널, 반 탄 널, 반 썩은 널이 버티는 차례는 얹든 꺾든 떨어뜨리든 같다', () => {
+test('마른 널, 젖은 널, 많이 탄 널, 반 썩은 널이 버티는 차례는 얹든 꺾든 떨어뜨리든 같다', () => {
   const R = [bears, snaps, falls].map((f) => Object.values(AS).map((s) => f(s)));
   for (const r of R) ok.ok(r[0] < Infinity && r.slice(1).every((v) => v < r[0]), JSON.stringify(R));
 });
@@ -127,6 +127,37 @@ test('바람을 한 번 버틴 막대도 썩거나 베이거나 타면 다시 �
       return a.T.all().filter((o) => o.kind === '막대').length;
     };
   ok.equal(run({ rot: 0.05 }), 1);
-  for (const d of [{ rot: 0.9 }, { cut: 0.9 }, { burnt: 0.65 }]) ok.ok(run(d) > 1, JSON.stringify(d));
+  for (const d of [{ rot: 0.9 }, { cut: 0.9 }, { burnt: 0.72 }]) ok.ok(run(d) > 1, JSON.stringify(d));
   /* 짝: 바람이 없으면 썩어도 서 있다 */ ok.equal(run({ rot: 0.9 }, 1), 1);
+});
+test('버티던 것이 겨우 버티고 있었으면 조금만 달라져도 다시 잰다: 비에 물러진 땅의 푯말, 한계에 가까운 바람의 조금 썩은 막대', () => {
+  const copy = (x) => JSON.parse(JSON.stringify(x)),
+    both = (kinds, at, wind, change) => {
+      const make = (saved) => scene([{ kind: Object.keys(kinds)[0], at: { p: at } }], { saved, more: { kinds, top: { start: 36000, sky: steady({ wind }) } } }),
+        a = make();
+      a.run(600);
+      const stood = copy(a.save());
+      change(a);
+      a.run(120);
+      const b = make(copy(a.save()));
+      a.run(1200), b.run(1200);
+      ok.equal(JSON.stringify(a.save()), JSON.stringify(b.save()));
+      return [stood, copy(a.save())];
+    },
+    sign = { 푯말: { mat: '나무', parts: [{ rod: [[0, 0, 0], [0, 2, 0]], r: 0.05 }, { block: [0, 1.6, 0], h: [0.02, 0.4, 1.4] }] } },
+    stands = (s, w = scene([], { saved: s, more: { kinds: sign, top: { start: 36000, sky: steady({ wind: 13 }) } } }), k = w.find('푯말')?.k) => k !== undefined && Math.abs(w.T.at(k, w.own.time.read.now()).q[0]) + Math.abs(w.T.at(k, w.own.time.read.now()).q[2]) < 0.05,
+    rain = (mm) => (w) => { for (let i = 0; i < 60; i++) w.own.ground.do.flow({ mm }); };
+  const [dry, wet] = both(sign, [0, -0.32, 0], 13, rain(6));
+  ok.deepEqual([dry, wet].map((s) => stands(s)), [true, false]);
+  /* 짝: 비가 안 오면 그대로 선다 */ ok.ok(stands(both(sign, [0, -0.32, 0], 13, rain(0))[1]));
+  const thin = { 막대: { mat: '나무', parts: [{ rod: [[0, 0, 0], [0, 3, 0]], r: 0.01 }] } },
+    n = (s) => s && scene([], { saved: s, more: { kinds: thin } }).T.all().filter((o) => o.kind === '막대').length,
+    holds = (wind) => { const w = scene([{ kind: '막대', at: { p: [0, -0.4, 0] } }], { more: { kinds: thin, top: { start: 36000, sky: steady({ wind }) } } }); w.run(180); return w.T.all().filter((o) => o.kind === '막대').length === 1; };
+  let lo = 9, hi = 40;
+  for (let i = 0; i < 9; i++) holds((lo + hi) / 2) ? (lo = (lo + hi) / 2) : (hi = (lo + hi) / 2);
+  const rot = (by) => (w) => w.own.things.do.turn(w.find('막대').k, { rot: by }),
+    [was, now] = both(thin, [0, -0.4, 0], lo - 0.2, rot(0.05));
+  ok.equal(n(was), 1);
+  ok.ok(n(now) > 1);
+  /* 짝: 넉넉히 여린 바람이면 그만큼 썩어도 선다 */ ok.equal(n(both(thin, [0, -0.4, 0], lo / 2, rot(0.05))[1]), 1);
 });

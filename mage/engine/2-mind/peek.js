@@ -6,14 +6,9 @@ export const make = (A, B, F, V) => {
     const { bears, cap } = V.tally(m);
     return Object.fromEntries(Object.entries(bears(L, add)).map(([g, o]) => [g, cap(o.x + (add?.[g] ?? 0))]));
   };
-  // 느낌마다 견디는 불편: 그 동안과, 그 뒤로 드는 것(price 의 cost 를 느낌마다 가른 것)
-  const bears = (m, L, add) => Object.fromEntries(Object.entries(V.tally(m).bears(L, add)).map(([g, o]) => [g, o.s]));
   // 「그대로 있으면」과 「이것을 하면」. to 그렇게 하면, still 그대로 있으면, share 느낌마다 덜 견디는 불편
   const both = (m, t, L, add) => {
-    const I = here(m, t),
-      a = bears(m, I),
-      b = bears(m, L, add);
-    return { t, to: end(m, L, add), still: end(m, I), share: Object.fromEntries(Object.keys(a).map((g) => [g, a[g] - b[g]])) };
+    return { t, to: end(m, L, add), still: end(m, here(m, t)), share: V.tally(m).gain(L, add).share };
   };
   // 여기 선 채로 t 분
   const here = (m, t) => (({ p, R0, lasting }) => lasting(p, 'stand', R0, 0, t))(V.tally(m));
