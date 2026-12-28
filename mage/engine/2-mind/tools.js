@@ -1,5 +1,6 @@
 // 할 일을 고를 때 어느 갈래나 함께 쓰는 자: 가는 데 드는 것, 있다고 믿는 것들, 안 됐던 데, 걸음과 손의 차례
 import { gap, odds as again } from './memory.js';
+import { clear, FAR as SIGHT } from '../0-kernel/sight.js';
 import { make as people } from './people.js';
 import { jams } from './jam.js';
 import { make as foods } from './food.js';
@@ -14,23 +15,24 @@ export const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82) * 1
 export const drowse = (m, dark) => press(m.self.g.sleepy) * (0.3 + 0.7 * dark) + press(m.self.g.tired) * 0.3;
 // 무엇이든 일어나 손을 대는 수고. 필요와 같은 자로 잰 값이고 어느 갈래나 이것으로 견준다. 잠정
 export const BOTHER = 3;
-// 다니며 둘레의 땅을 눈에 익힌 거리(m). 잠정
-const ROUND = 12,
-  /* 길을 물어보는 안 본 데의 수. 걸어서 못 갈 데는 금방 알 수 있어 많아도 된다 */ FAR = 60;
+/* 선 사람의 눈 높이(m). 길을 물어보는 안 본 데의 수. 걸어서 못 갈 데는 금방 알 수 있어 많아도 된다 */ const EYE = 1.55,
+  FAR = 60;
 export const make = (C, M, W) => {
-  // 처음부터 아는 칸: 다니는 데와 잠자리에서 둘러보이는 바닥. 마음에는 다니는 데만 적혀 있고 칸은 여기서 센다. 외운 것이라 저장하지 않는다
-  const KNEW = new WeakMap();
+  // 처음부터 아는 칸: 여태 다니던 데와 잠자리에 서서 둘러보면 보이는 바닥. 벽 너머는 못 봤다. 마음에는 다니던 데만 적혀 있고 칸은 여기서 센다. 외운 것이라 저장하지 않는다
+  // 살면서 새로 다니게 된 데(fresh)의 둘레는 그때 제 눈으로 본 만큼만 안다(m.when)
+  const KNEW = new Map();
   const knew = (m) => {
-    const c = KNEW.get(m.places);
-    if (c && c.n === m.places.length) return c.A;
+    const L = [...m.places.filter((o) => !o.fresh).map((o) => o.p), ...(m.bed === null ? [] : [C.first[m.bed].p])],
+      key = JSON.stringify(L),
+      c = KNEW.get(key);
+    if (c) return c;
     const n = C.rows * C.rows,
-      A = new Uint8Array(n),
-      L = [...m.places.map((o) => [o.p, (o.r ?? 1.5) + ROUND]), ...(m.bed === null ? [] : [[C.first[m.bed].p, ROUND]])];
+      A = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const p = C.midAt(i);
-      if (L.some(([q, r]) => (p[0] - q[0]) * (p[0] - q[0]) + (p[2] - q[2]) * (p[2] - q[2]) < r * r)) A[i] = 1;
+      if (L.some((q) => gap(p, q) < SIGHT && clear(C.see, [q[0], q[1] + EYE, q[2]], [p[0], (p[1] ?? 0) + 0.05, p[2]], null))) A[i] = 1;
     }
-    KNEW.set(m.places, { n: m.places.length, A });
+    KNEW.set(key, A);
     return A;
   };
   const aware = (m, c) => m.when[c] !== undefined || knew(m)[c] === 1;

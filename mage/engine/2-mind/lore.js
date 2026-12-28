@@ -102,10 +102,12 @@ export const make = (C, lived) => {
     PAIR = new Map(),
     NONE = [],
     ALONE = new Map(),
+    ALL = new Map(),
     MADE = new Map();
   for (const r of lived.things) {
     if (r.b === undefined) {
       if (r.sky === '낮') ALONE.set(r.a, r);
+      (ALL.get(r.a) ?? ALL.set(r.a, []).get(r.a)).push(r);
       continue;
     }
     (OF.get(r.a) ?? OF.set(r.a, []).get(r.a)).push(r);
@@ -176,7 +178,7 @@ export const make = (C, lived) => {
     // 겪어 본 것 가운데 가장 닮은 것과, 그것에 비춰 믿는 만큼(닮은 만큼의 제곱. 잠정)
     base: (i) => of(i).base,
     trust: (i) => of(i).sure * of(i).sure,
-    same: (i) => SAME[i] ?? i,
+    /* 많고 적음만 다른 것은 하나로 친다 */ same: (i) => SAME[i] ?? L.length + Math.floor((i - L.length) / 24) * 24 + 9,
     // 삼키면 하나마다 { hunger, thirst, … }
     eats: (i) => EAT.get(of(i).base) ?? null,
     // 삼키고 한 시간이 지난 뒤부터 여섯 시간까지 하나마다 마저 달라지는 만큼 { hunger, … }
@@ -212,6 +214,8 @@ export const make = (C, lived) => {
     ends: (i) => ends(of(i).base),
     // 그대로 두면
     alone: (i) => ALONE.get(of(i).base)?.l ?? [],
+    // 아무것도 안 대도 되던 모습인가
+    ages: (i, j) => (ALL.get(of(i).base) ?? NONE).some((r) => (r.then ?? []).some(([, q]) => q === of(j).base)),
     // i 에 j 를 댔을 때의 줄들
     pair: (i, j) => PAIR.get(of(i).base * L.length + of(j).base) ?? NONE,
     // 이것에 무엇을 댔을 때의 줄들

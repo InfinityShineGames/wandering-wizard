@@ -22,8 +22,6 @@ export const level = (q, air) => {
   }
   return T;
 };
-// 두 온도 사이에서 겉 1㎡ 가 1도에 주고받는 열
-export const rate = (a, b) => (Math.abs(a - b) < 0.01 ? AIRY + 4 * RAD * (a + 273) * (a + 273) * (a + 273) : loses(a, b) / (a - b));
 // 겉에서 이만큼 깊이까지가 함께 뜨거워진다(m). lead 열이 지나가는 빠르기(W/m·도), dens 무게(kg/㎥), c 1kg 을 1도 데우는 열
 export const depth = (lead, dens, c) => sqrt((lead * SOAK) / (dens * c));
 // 두께 ÷ 빠르기를 더한 R 을 맞닿아 지나는 몫 · 떨어져 가린 것을 지나 그 뒤로 나오는 몫: 얇은 가리개도 받은 빛의 반은 도로 내준다
@@ -104,10 +102,13 @@ const press = (T) => {
 export const steams = (T, air) => 0.0165 * AIRY * Math.max(0, press(Math.min(110, T)) - 0.7 * press(air));
 // 작은 것부터 더한다: 번호의 차례가 끝자리에 새지 않게
 export const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
-// 뜨거운 것들이 sec 초 동안 열을 주고받는다. 준 만큼 받는다: 하나가 잃은 열은 다른 것이 얻었거나 공기로 나갔다
-// N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 불에서 받는 열(W), wet 젖은 넓이, fix 온도가 안 변하는 것(타는 것, 산 몸) }]
+// 잔잔한 데서도 더운 겉은 제 둘레의 공기를 끌어올린다(W/㎡·도): 온도 차의 넷째 제곱근을 따른다. 1.6 은 30cm 쯤인 겉의 값(공학 표의 1.42 × (차 ÷ 높이)의 넷째 제곱근)
+const lifts = (d) => 1.6 * sqrt(sqrt(Math.abs(d)));
+// 여럿이 sec 초 동안 열을 주고받는다. 준 만큼 받는다: 하나가 잃은 열은 다른 것이 얻었거나 바깥으로 나갔다
+// N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 불에서 껍질까지 든 열(W), sky 겉에 닿은 볕과 하늘의 열(W), wet 젖은 넓이, fix 온도가 안 변하는 것(타는 것, 산 몸),
+//   air 둘레의 공기(도), hc 스치는 바람이 데려가는 열(W/㎡·도), Ri 속의 가운데에서 겉까지가 막는 만큼(㎡·도/W), E 땅처럼 온도가 정해진 바깥 [[1도에 건너는 열, 도]] }]
 // L [{ i, j, G 맞닿아 1도에 건너는 열(W/도), K 마주 보는 넓이(㎡) }]
-// → [{ T 나중의 온도, got 얻은 열(J), air 공기로 나간 열(J), wet 김이 가져간 열(J) }]. 차례를 바꿔도 같다
+// → [{ T 나중의 온도, got 얻은 열(J), air 공기로 나간 열, wet 김이 가져간 열, out 땅으로 나간 열(J) }]. 차례를 바꿔도 같다
 export const settle = (N, L, air, sec) => {
   const of = N.map(() => []),
     face = N.map(() => 0);
@@ -117,24 +118,30 @@ export const settle = (N, L, air, sec) => {
   }
   /* 빛으로 마주 보는 넓이는 제 넓이를 넘지 못한다 */ N.forEach((n, i) => (face[i] = Math.min(1, n.A / Math.max(1e-9, sum(of[i].map(([, l]) => l.K ?? 0))))));
   const K = (l) => (l.K ?? 0) * Math.min(face[l.i], face[l.j]),
-    seen = N.map((_, i) => sum(of[i].map(([, l]) => K(l))));
+    seen = N.map((_, i) => sum(of[i].map(([, l]) => K(l)))),
+    at = (n) => n.air ?? air;
   let T = N.map((n) => n.T);
   const flow = (i, t) => {
     const n = N[i],
-      F = of[i].map(([j, l]) => (l.G ?? 0) * (T[j] - t) + K(l) * RAD * (four(T[j]) - four(t)));
-    return { in: sum(F), air: n.A * AIRY * (t - air) + Math.max(0, n.A - seen[i]) * RAD * (four(t) - four(air)), wet: (n.wet ?? 0) * steams(t, air) };
+      a = at(n),
+      F = of[i].map(([j, l]) => (l.G ?? 0) * (T[j] - t) + K(l) * RAD * (four(T[j]) - four(t))),
+      hc = Math.max(n.hc ?? AIRY, lifts(t - a)),
+      open = Math.max(0, n.A - seen[i]),
+      /* 겉이 막는 만큼 겉은 속보다 덜 뜨겁다 */ h = n.A * hc + (Math.abs(t - a) > 1e-9 ? (open * RAD * (four(t) - four(a))) / (t - a) : 0),
+      b = n.A > 0 ? 1 / (1 + ((n.Ri ?? 0) * h) / n.A) : 1;
+    return { in: sum(F), W: (n.W ?? 0) + (n.sky ?? 0) * b, air: h * b * (t - a), wet: ((n.wet ?? 0) * hc * steams(t, a)) / AIRY, out: sum((n.E ?? []).map(([g, T0]) => g * (t - T0))) };
   };
-  for (let r = 0; r < 60; r++) {
+  for (let r = 0; r < 80; r++) {
     let most = 0;
     const next = N.map((n, i) => {
       if (n.fix) return n.T;
       let t = T[i];
-      const G = sum(of[i].map(([, l]) => l.G ?? 0));
+      const g = sum(of[i].map(([, l]) => l.G ?? 0)) + sum((n.E ?? []).map((x) => x[0]));
       for (let s = 0; s < 6; s++) {
         const f = flow(i, t),
           x = t + 273,
-          d = (n.C * (t - n.T)) / sec - (n.W ?? 0) - f.in + f.air + f.wet,
-          m = n.C / sec + G + n.A * AIRY + 4 * RAD * n.A * x * x * x + (n.wet ?? 0) * ((steams(t + 0.5, air) - steams(t - 0.5, air)) || 0);
+          d = (n.C * (t - n.T)) / sec - f.W - f.in + f.air + f.wet + f.out,
+          m = n.C / sec + g + n.A * Math.max(n.hc ?? AIRY, lifts(t - at(n))) + 4 * RAD * n.A * x * x * x + (n.wet ?? 0) * ((steams(t + 0.5, at(n)) - steams(t - 0.5, at(n))) || 0);
         t -= d / m;
         if (Math.abs(d / m) < 1e-4) break;
       }
@@ -146,8 +153,8 @@ export const settle = (N, L, air, sec) => {
   }
   /* 마지막에 오간 열로 온도를 정한다. 그래서 합이 맞는다 */ return N.map((n, i) => {
     const f = flow(i, T[i]),
-      got = ((n.W ?? 0) + f.in - f.air - f.wet) * sec;
-    return { T: n.fix ? n.T : n.T + got / n.C, got, air: f.air * sec, wet: f.wet * sec };
+      got = (f.W + f.in - f.air - f.wet - f.out) * sec;
+    return { T: n.fix ? n.T : n.T + got / n.C, got, air: f.air * sec, wet: f.wet * sec, out: f.out * sec, W: f.W * sec };
   });
 };
 // 두 것이 맞닿은 데의 온도: 열을 머금고 내주는 힘(√ 빠르기 × 무게 × 데우는 열)대로 만난다. 쇠는 제 온도 그대로 닿고, 천은 뜨거워도 미지근하다
@@ -158,5 +165,5 @@ export const kindles = (m, crit, T, q, sec) => {
   const at = level(crit, 20);
   return T >= at || (q + loses(T, 20) >= crit && q * sqrt(sec) >= sqrt(0.785) * pull(m) * Math.max(0, at - T));
 };
-// 추위 1 은 살 겉 1㎡ 에서 3.6kJ 를 잃은 것이다. 40 이 추운 데서 일하는 사람의 한도(40Wh/㎡, ISO 11079)이고 100 이면 몸 전체가 3도쯤 식었다
-export const DEBT = 3600;
+// 추위 1 은 몸 전체가 0.03도 식은 것이다. 100 이면 3도다. 그만큼 식는 데 잃는 열(J)은 몸무게를 따른다: 63kg 어른이면 6.6kJ, 겉 1㎡ 에 3.6kJ 쯤이라 40 이 추운 데서 일하는 사람의 한도(40Wh/㎡, ISO 11079)다
+export const chills = (kg, c) => 0.03 * kg * c;

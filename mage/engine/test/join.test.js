@@ -1,4 +1,6 @@
 // 묶고 붙이고 풀고, 받치고 무너지고 깔리는 장면. 까닭을 뒤집은 짝을 함께 둔다
+import { calm } from '../0-kernel/air.js';
+import { steady } from './skies.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, go, grip, rest, drop, pose, wind, stick, peel, force } from './kit.js';
@@ -142,7 +144,7 @@ test('13-12 · 버그 13: 누운 몸 위의 들보는 아무도 들지 않으면
 test('세워 둔 발은 센 바람에 넘어가고, 여린 바람에는 선다. 벽 뒤에 있으면 센 바람에도 선다', () => {
   const blow = (v, lee) => {
     const w = world([man(1, [5, 0, 5])], [{ kind: '발', at: { p: [0, 0.6, 0] } }, ...(lee ? [{ kind: '돌담', at: { p: [0, 0, -1.5] } }] : [])], {}, { more: { ...more, kinds: { ...more.kinds, 발: { mat: '나무', parts: [{ block: [0, 0.4, 0], h: [0.9, 1, 0.05] }], fill: 0.1 }, 돌담: { mat: '돌', parts: [{ block: [0, 1.2, 0], h: [2, 1.2, 0.5] }] } } } });
-    w.own.sky.do.turn({ wind: v, dir: [0, 1] });
+    w.own.sky.do.turn(calm(steady({ wind: v, to: [0, 1] })));
     w.run(200);
     /* 땅 끝까지 굴러갔으면 없다 */ return one(w, '발') ? w.T.at(one(w, '발').k, 0).q : [1, 0, 0, 0];
   };
@@ -280,6 +282,17 @@ test('놓여 있던 가벼운 것이 떨어진 것에 옆으로 맞으면 함께
     heavy = run(60);
   ok.ok(light.fast < 12 && light.x > 0.3, JSON.stringify(light));
   ok.ok(heavy.x < 0.1 && heavy.me < 0, JSON.stringify(heavy));
+});
+test('센 바람은 손에 쥔 넓은 것을 채 간다. 작은 것, 여린 바람, 벽 뒤, 센 손은 그대로다. 옷인지 발인지는 묻지 않는다', () => {
+  const held = (kind, v, { lee, strong = 12 } = {}) => {
+    const w = world([man(1, [0, 0, 0], { strong })], [{ kind, at: { p: [0, 0, 0.4] } }, ...(lee ? [{ kind: '돌담', at: { p: [0, 0, -1.5] } }] : [])], { 1: [[grip([0, 0, 0.4], kind), rest(9000)]] }, { more: { ...more, kinds: { ...more.kinds, 덮개: { mat: '나무', parts: [{ block: [0, 0.7, 0], h: [1.2, 0.7, 0.01] }], fill: 0.05 }, 쪽널: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.1, 0.2, 0.01] }] }, 돌담: { mat: '돌', parts: [{ block: [0, 1.5, 0], h: [2, 1.5, 0.2] }] } } } });
+    w.own.sky.do.turn({ wind: v, dir: [0, 1] });
+    w.run(60);
+    ok.ok(one(w, kind).at.hand, '쥐었다');
+    w.run(3000);
+    return !!one(w, kind)?.at.hand;
+  };
+  ok.deepEqual([held('덮개', 22), held('덮개', 7), held('쪽널', 22), held('덮개', 22, { lee: 1 }), held('덮개', 22, { strong: 40 })], [false, true, true, true, true]);
 });
 test('처음부터 허공에 놓인 것도 떨어진다. 밑에 받치는 것이 있거나 매달려 있으면 그대로다. 사람도 같다', () => {
   const K = { ...more.kinds, 덩이: { mat: '돌', parts: [{ block: [0, 0.1, 0], h: [0.1, 0.1, 0.1] }] }, 단: { mat: '돌', parts: [{ block: [0, 0.5, 0], h: [0.3, 0.5, 0.3] }] } },

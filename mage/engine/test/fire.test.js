@@ -1,7 +1,7 @@
 // 불과 열. 타는 것은 난 열만큼 줄고, 숯이 되고, 재가 되고, 옮고, 물에 꺼진다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { scene } from './kit4.js';
+import { scene, wild } from './kit4.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';
 import { make as commonOf } from '../2-mind/common.js';
@@ -68,7 +68,7 @@ test('솥의 물은 끓고 졸아든다. 불이 없으면 그대로다', () => {
   const run = (lit) => {
     const w = scene([HOME, { kind: '솥', at: { p: [-0.065, 0.619, 0] } }, { kind: '물', n: 5, at: { in: 1 } }, FUEL], { light: lit ? [['가지', 0]] : [] }),
       L = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 11; i++) {
       w.run(600);
       L.push([Math.round(w.find('물').s.heat ?? 0), +w.find('물').n.toFixed(2)]);
     }
@@ -78,7 +78,7 @@ test('솥의 물은 끓고 졸아든다. 불이 없으면 그대로다', () => {
   const hot = run(1),
     cold = run(0);
   const at = hot.findIndex(([h]) => h >= 99);
-  ok.ok(at >= 1 && at <= 6, JSON.stringify(hot));
+  /* 다섯 되 남짓이 한 시간 남짓에 끓는다: 불의 열 가운데 1할 반쯤이 물에 든다. 돌 셋을 괸 불의 잰 값도 그쯤이다 */ ok.ok(at >= 1 && at <= 6, JSON.stringify(hot));
   ok.ok(hot.every(([h]) => h <= 100));
   ok.ok(hot.at(-1)[1] < 4.8 && hot.at(-1)[1] > 0.5);
   ok.deepEqual(cold.at(-1), [0, 5]);
@@ -124,4 +124,39 @@ test('네 땅의 불 놓는 데마다 거기 있는 땔감이 들어간다', () 
         ok.ok(!from.full(o.k, at(y), [p[0], y, p[2]], L.truth.start, (b) => own.bodies.read.of(b.k)), `${land} ${h.kind} ${like} ${p}`);
       }
   }
+});
+// 막힌 데의 공기에는 양이 있다. 상자의 반너비 r, open 이면 벽 하나를 뺀다. 불꽃이 살아 있던 분
+const sealed = (r, open) => {
+  const h = 0.3,
+    W = (p, q) => ({ block: p, h: q }),
+    상자 = { mat: '돌', parts: [W([0, 2 * h + 0.05, 0], [r + 0.05, 0.05, r + 0.05]), W([0, h, r], [r, h, 0.05]), W([0, h, -r], [r, h, 0.05]), W([r, h, 0], [0.05, h, r]), W([-r, h, 0], [0.05, h, r])].slice(0, open ? 4 : 5) },
+    w = scene([{ kind: '상자', at: { p: [0, 0, 0] } }, { kind: '가지', at: { p: [0, 0, 0] } }], { light: [['가지', 0]], more: { kinds: { 상자 } } });
+  let n = 0;
+  for (let i = 0; i < 60; i++) {
+    w.run(60);
+    const f = w.fires()[0];
+    if (f && !f.ember) n = i + 1;
+  }
+  return n;
+};
+test('꽉 막힌 데의 불꽃은 그 안의 공기를 다 쓰면 죽는다. 넓을수록 오래 가고, 한쪽이 트이면 안 죽는다', () => {
+  const [a, b, c, open] = [sealed(0.45), sealed(0.9), sealed(1.8), sealed(0.45, 1)];
+  ok.ok(a < b && b < c && c < 60 && open === 60, [a, b, c, open].join());
+});
+test('비를 많이 맞을수록, 불은 꺼지기 앞에도 그만큼 여리다', () => {
+  const L = [0, 3, 6, 9].map((mm) => {
+    const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }], { light: [['가지', 0]], sky: '비', more: { top: { sky: { ...wild('비').top.sky, rain: { start: 0, stop: 0, fogAfter: 0, mm: [{ of: 1, from: mm, to: mm }] } } } } });
+    w.run(480);
+    return w.fires()[0]?.W ?? 0;
+  });
+  L.forEach((v, i) => i && ok.ok(v < L[i - 1] - 100, L.join()));
+});
+test('드러난 숯은 바람이 셀수록 세게 탄다', () => {
+  const L = [0, 4, 9, 15].map((v) => {
+    const w = scene([{ kind: '통나무', at: { p: [0, 0, 0] } }], { light: [['통나무', 0]], more: { top: { first: [{ s: { burnt: 0.8 } }] } } });
+    w.own.sky.do.turn({ wind: v });
+    w.run(1200);
+    return w.fires()[0]?.W ?? 0;
+  });
+  ok.ok(L[0] <= L[1] && L[1] < L[2] && L[2] < L[3], L.join());
 });

@@ -457,7 +457,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
         c = BOXES.get(k);
       /* 멈춰 있는 것은 자리와 모양이 그대로인 동안 한 번만 센다 */ if (c && c.w === w && c.f === f) return c.L;
       const L = freeze(f.boxes.map((b) => moved(b, w.p, w.q)));
-      if (POS.has(k) && !f.flows) BOXES.set(k, { w, f, L });
+      if (POS.has(k)) BOXES.set(k, { w, f, L });
       return L;
     },
     form: (k) => formOf(need(k)),
