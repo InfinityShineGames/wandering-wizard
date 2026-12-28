@@ -4,14 +4,14 @@ import { FATAL, DOWN, dent, pile, vital, illOf, share, partAt, cracks, bears } f
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'ground.cellOf', 'ground.y', 'blows.all', 'from.hard', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
-  submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'ground.pour', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
+  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
+  submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place'],
 };
 // 이만큼 세게 맞으면 든 것을 놓친다(J). 옛 hurt.js
 const SHAKEN = 60;
 export const make = (read, submit, truth, known) => {
-  const { things, bodies, time, ground, joins, from, blows } = read;
+  const { things, bodies, time, joins, from, blows } = read;
   // 몸의 어디를 맞았나: 몸의 막대에서 발부터 잰 높이와, 옆으로 벗어난 만큼
   const where = (k, p) => {
     const w = things.at(k, time.now()),
@@ -86,17 +86,7 @@ export const make = (read, submit, truth, known) => {
     if (!cut && o.marks?.broken) return false;
     const t = time.now(),
       ops = [];
-    /* 담겼던 것이 쏟아진다 */ for (const c of cut ? things.in(k) : []) {
-      const n = c.n;
-      /* 묽은 것은 땅에 고인다 */ if (known.kinds[c.kind].flows && truth.mats[known.kinds[c.kind].mat].hard < 1000) {
-        const cell = ground.cellOf(w.p[0], w.p[2]);
-        if (cell >= 0) {
-          ops.push(['ground.pour', cell, n], ['things.lose', c.k, n, c.at]);
-          continue;
-        }
-      }
-      ops.push(['things.move', c.k, n, c.at, { p: [w.p[0], w.p[1] + 0.02, w.p[2]], q: w.q }]);
-    }
+    /* 담겼던 것은 있던 데에서 떨어진다. 어디에 고이고 무엇이 받는지는 떨어짐과 물의 법칙이 한다 */ for (const c of cut ? things.in(k) : []) ops.push(['things.move', c.k, c.n, c.at, { p: [w.p[0], w.p[1] + 0.02, w.p[2]], q: w.q }]);
     submit(ops, k);
     submit(cut ?? [['things.shape', k, undefined, { broken: 1 }]], k);
     submit([['news.put', { t, kind: 'event', p: w.p, what: { like: o.kind, n: 1, how: 'broke' }, loud: Math.min(1, 0.15 + 0.3 * (m.ring ?? 0) + 0.002 * b.J) }]], k);

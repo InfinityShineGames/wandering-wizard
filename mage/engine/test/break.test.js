@@ -124,3 +124,23 @@ test('깔개 위에 떨어진 솥은 깔개가 두꺼울수록 높은 데서야 
   const top = [0.002, 0.02, 0.1].map((th) => [0.5, 2, 4, 10, 20].map((h) => (run(th, h) ? 1 : 0)).join(''));
   ok.deepEqual(top, ['11111', '00111', '00001']);
 });
+test('깨진 그릇의 물도 떨어지는 물이다. 밑의 통에 고이고, 넓은 마루에는 퍼져 머물고, 좁은 데서는 넘쳐 땅으로 간다', () => {
+  const run = (kind, parts, h) => {
+    const w = world([man(1, [-6, 0, -6])], [{ kind, at: { p: [0, 0, 0] } }, { kind: '솥', at: { p: [6, 0, 6] } }, { kind: '물', n: 5, at: { in: 1 } }], { 1: [[rest(99)]] }, { more: bring(['솥', '물'], { [kind]: { mat: '나무', parts } }), ground: { rain: '물' } });
+    fall(w, '솥', [0, h, 0]);
+    w.run(3);
+    ok.ok(broke(w, '솥'), kind);
+    const g = w.own.ground.read,
+      o = all(w, kind)[0];
+    let low = 0;
+    for (let c = 0; c < 1024; c++) low += g.pool(c)?.kg ?? 0;
+    return { low, in: w.T.in(o.k).reduce((s, x) => s + x.n, 0), wet: (o.s.wet ?? 0) * w.T.dry(o.k) * 0.35 };
+  };
+  const deck = (a) => [{ block: [0, 2, 0], h: [a, 0.05, a] }, ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => ({ block: [x * (a - 0.1), 0.975, z * (a - 0.1)], h: [0.05, 0.975, 0.05] }))],
+    vat = run('큰통', tub([0.45, 0.3, 0.45], 0.02), 2),
+    wide = run('다락', deck(1.5), 4.5),
+    small = run('시렁', deck(0.35), 4.5);
+  ok.ok(vat.in > 4.4 && vat.low < 0.1, JSON.stringify(vat));
+  ok.ok(wide.wet > 4.4 && wide.low < 0.1, JSON.stringify(wide));
+  /* 짝: 좁은 마루에서는 넘친다 */ ok.ok(small.low > 3 && small.wet > 0.5, JSON.stringify(small));
+});
