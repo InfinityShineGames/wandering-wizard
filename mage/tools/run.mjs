@@ -3,6 +3,7 @@
 //     --sec 165   이만큼(초) 안에 스스로 선다(8). 같은 줄을 다시 부르면 남은 시험부터 잇는다
 //     --again     앞의 결과가 있어도 다시    --root <폴더의 mage>  그 폴더의 엔진으로
 //   node tools/run.mjs -- <명령 …>            시험이 아닌 것(장면, 하루 뽑기)도 같은 줄에 선다
+//     바로 띄운 시험과 장면도(node engine/test/x.test.js) 이 기계에서는 스스로 이 줄에 선다(engine/test/line.js)
 //   node tools/run.mjs who                    지금 도는 것과 줄 선 것
 // PC 에서: git pull 한 뒤 같은 줄을 거듭 부른다. 명령 하나가 179초까지이고, 명령이 끝나면 뒤에 둔 것도 죽는다
 //   node tools/run.mjs --sec 165 --carry <시험 …>      8로 끝나면 같은 줄을 한 번 더. 끝난 시험마다 「@@」로 시작하는 짧은 줄이 나온다
@@ -57,18 +58,21 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
 };
 // ── 줄
 const tickets = () => fs.readdirSync(HOME).filter((f) => f.startsWith('wait-') && held(`${HOME}/${f}`)).sort();
-/* 자리 하나를 얻는다. 먼저 온 것부터. 돌려주는 것을 부르면 자리를 내놓는다 */ export const seat = async (what, tell = () => {}, first = false) => {
+/* 시험이 아닌 명령(-- 뒤에 적은 것)은 십 분 넘게도 돈다. 12-29에 그런 것 둘이 자리를 다 차지해 시험 열이 8분을 기다렸다. 자리 하나는 늘 시험에 비워 두고, 줄에서도 십 분 늦게 온 것으로 친다 */ const LATE = 600000,
+  slow = (f) => /^wait-\d+-c-/.test(f),
+  full = () => Array.from({ length: LINES }, (_, i) => held(`${HOME}/seat-${i}`)).filter((o) => o?.slow).length >= LINES - 1;
+/* 자리 하나를 얻는다. 먼저 온 것부터. 돌려주는 것을 부르면 자리를 내놓는다 */ export const seat = async (what, tell = () => {}, first = false, long = /^바로 띄움 (?!.*\.test\.)/.test(what)) => {
   fs.mkdirSync(HOME, { recursive: true });
-  /* 합치는 문은 앞에 선다 */ const mine = `wait-${first ? 0 : 1}${String(Date.now()).padStart(15, '0')}-${process.pid}-${process.hrtime.bigint()}`,
+  /* 합치는 문은 앞에 선다 */ const mine = `wait-${first ? 0 : 1}${String(Date.now() + (long ? LATE : 0)).padStart(15, '0')}-${long ? 'c' : 't'}-${process.pid}-${process.hrtime.bigint()}`,
     leave = hold(`${HOME}/${mine}`, { what });
   try {
     for (let n = 0; ; n++) {
-      if (tickets()[0] === mine)
+      /* 못 앉는 명령은 건너뛰고 맨 앞인가 */ if (tickets().find((f) => !slow(f) || !full()) === mine)
         for (let i = 0; i < LINES; i++) {
           const f = `${HOME}/seat-${i}`;
           if (held(f)) continue;
           try {
-            return hold(f, { what });
+            return hold(f, { what, slow: long });
           } catch {}
         }
       if (n === 3) tell(`줄을 선다: ${what} (앞에 ${tickets().indexOf(mine)})`);
@@ -106,6 +110,11 @@ const sum = (r) => {
   return { ...r, ok: r.end && !T.some((t) => !t.ok && !t.todo) && T.length > 0 && !r.crash, fail: T.filter((t) => !t.ok && !t.todo), todo: T.filter((t) => t.todo), skip: T.filter((t) => t.skip), pass: T.filter((t) => t.ok && !t.todo && !t.skip) };
 };
 /* 앞서 끝까지 돈 결과. 없으면 null */ export const had = (name, root = ROOT) => ((r) => (r?.end ? sum(r) : null))(read(file(name, root)));
+/* 합치는 문이 돌리는 것은 붐비는 기계에서도 먼저 끝나게 한다. 못 올리는 기계면 그냥 둔다 */ export const lift = (pid) => {
+  try {
+    os.setPriority(pid, -12);
+  } catch {}
+};
 /* 시험 하나를 돌린다. { name, end 끝까지 갔나, ok, pass, fail, todo, skip, cpu 초, was 앞의 것인가 } */ export const one = async (name, { root = ROOT, sec = Infinity, again = false, first = false, tell = () => {}, env = {} } = {}) => {
   const born = Date.now(),
     F = file(name, root),
@@ -129,7 +138,8 @@ const sum = (r) => {
       base = R.cpu,
       skip = Object.values(R.T).filter((t) => t.deep === 0).map((t) => '--test-skip-pattern=' + exact(t.name)),
       { NODE_TEST_CONTEXT, NODE_OPTIONS, ...env0 } = process.env,
-      p = spawn(process.execPath, [...skip, ...(like ? ['--test-name-pattern=' + like] : []), '--test-reporter=' + EVENTS, path.join(root, 'engine/test', f + '.test.js')], { cwd: root, env: { ...env0, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+      p = spawn(process.execPath, [...skip, ...(like ? ['--test-name-pattern=' + like] : []), '--test-reporter=' + EVENTS, path.join(root, 'engine/test', f + '.test.js')], { cwd: root, /* 자리를 받고 띄운 것이라는 표. 시험이 스스로 줄을 서지 않게 한다(engine/test/line.js) */ env: { ...env0, ...env, MAGE_SEAT: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    if (first) lift(p.pid);
     let buf = '',
       err = '',
       cut = false;
@@ -188,13 +198,15 @@ const sum = (r) => {
   );
   return out;
 };
-/* 딴 기계로 옮기는 줄. 됐는지와 떨어진 것의 이름만 */ export const carry = (r, root = ROOT) => '@@' + JSON.stringify({ n: r.name, s: stamp(r.name, root), p: r.pass.length, c: Math.round(r.cpu * 10) / 10, ...(r.fail.length ? { f: r.fail.map((t) => [t.name, t.why?.slice(0, 160)]) } : {}), ...(r.todo.length ? { t: r.todo.map((t) => [t.name, t.ok ? 1 : 0]) } : {}), ...(r.skip.length ? { k: r.skip.map((t) => t.name) } : {}), ...(r.crash ? { x: r.crash } : {}) });
+/* 딴 기계로 옮기는 줄. 됐는지와 떨어진 것의 이름만 */ export const carry = (r, root = ROOT) => '@@' + JSON.stringify({ n: r.name, s: stamp(r.name, root), p: r.pass.length, c: Math.round(r.cpu * 10) / 10, y: r.pass.filter((t) => t.name.startsWith('아직: ')).map((t) => t.name), ...(r.fail.length ? { f: r.fail.map((t) => [t.name, t.why?.slice(0, 160)]) } : {}), ...(r.todo.length ? { t: r.todo.map((t) => [t.name, t.ok ? 1 : 0]) } : {}), ...(r.skip.length ? { k: r.skip.map((t) => t.name) } : {}), ...(r.crash ? { x: r.crash } : {}) });
 export const receive = (l, root = ROOT) => {
   const o = JSON.parse(l.slice(2));
   if (stamp(o.n, root) !== o.s) return `${o.n}: 지금 이 엔진의 것이 아니다`;
+  if (!o.y && /\byet\(/.test(fs.readFileSync(`${root}/engine/test/${o.n.split('#')[0]}.test.js`, 'utf8'))) return `${o.n}: 「아직」인 시험의 이름이 없는 옛 줄이다`;
   const T = {},
     add = (t) => (T[t.name] = { deep: 0, ok: true, ms: 0, ...t });
-  for (let i = 1; i <= o.p; i++) add({ name: `딴 기계에서 된 것 ${i}` });
+  for (let i = 1; i <= o.p - (o.y?.length ?? 0); i++) add({ name: `딴 기계에서 된 것 ${i}` });
+  for (const name of o.y ?? []) add({ name });
   for (const [name, why] of o.f ?? []) add({ name, why: why ?? '', ok: false });
   for (const [name, ok] of o.t ?? []) add({ name, todo: 1, ok: !!ok });
   for (const name of o.k ?? []) add({ name, skip: 1 });
@@ -219,8 +231,8 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     process.exit(0);
   }
   if (A[0] === '--') {
-    const free = await seat(A.slice(1).join(' ').slice(0, 80), console.error),
-      p = spawn(A[1], A.slice(2), { stdio: 'inherit' });
+    const free = await seat(A.slice(1).join(' ').slice(0, 80), console.error, false, true),
+      p = spawn(A[1], A.slice(2), { stdio: 'inherit', env: { ...process.env, MAGE_SEAT: '1' } });
     for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => p.kill(s));
     const code = await new Promise((go) => p.on('close', (c, s) => go(c ?? (s ? 130 : 1))));
     free();

@@ -65,6 +65,8 @@ const slot = (t) => `t${String(t).padStart(7, '0')}.gz`,
   slotsOf = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^t\d+\.gz$/.test(f)).map((f) => +f.slice(1, -3)).sort((a, b) => a - b) : []),
   unzip = (dir, t) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, slot(t)))).toString()),
   landOf = async (land) => (land.endsWith('.json') ? JSON.parse(fs.readFileSync(land, 'utf8')) : (await import('../engine/0-land/load.js')).load(land));
+// 땅의 이름들
+export const lands = async () => (await import('../engine/0-land/load.js')).LAND_NAMES;
 // 다른 도구가 볼 세계를 고른다. 'sky' 는 처음부터, 'sky-1-30' 은 그 마을의 마지막 저장, 'sky-1-30@1440' 은 그때(분)나 그 앞의 저장. { land, saved?, seed }
 export const pick = async (name) => {
   const [id, t] = name.split('@'),
