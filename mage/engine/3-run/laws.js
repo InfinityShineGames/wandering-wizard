@@ -16,6 +16,7 @@ import * as deed from '../2-law/deed.js';
 import * as strain from '../2-law/strain.js';
 import * as harm from '../2-law/harm.js';
 import * as aside from '../2-law/aside.js';
+import * as din from '../2-law/din.js';
 import * as force from '../2-law/force.js';
 import * as sever from '../2-law/sever.js';
 import * as carry from '../2-law/carry.js';
@@ -109,6 +110,7 @@ export const REACT = [
   ['deed', deed],
   // 힘과 이어짐:
   ['sever', sever],
+  ['din', din],
   ['aside', aside],
   ['strain', strain],
   ['harm', harm],

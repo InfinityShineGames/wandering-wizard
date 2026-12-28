@@ -4,8 +4,7 @@ const
   /* 가로막은 것은 1㎡의 무게만큼 버틴다. 500Hz에서 πf/ρc (질량 법칙, 곧게 들 때) */ HEFT = 3.79,
   /* 돌아가느라 1m 길어질 때마다 여려지는 만큼: 2·20/파장 0.69m (Maekawa 1968, 10·log(3+20N)) */ BEND = 58,
   /* 500Hz 소리의 물결 길이(m) */ WAVE = 0.69,
-  /* 흐르는 물이 바닥에 쓸려 잃는 힘: 1000kg/㎥ × 문질림 0.025 · 잃는 힘 1W가 내는 소리. 작은 개울이 4m 옆에서 0.13으로 들리던 옛 값에 맞춘 것. 잠정 */ DRAG = 25,
-  HUM = 1.35e-4;
+  /* 흐르는 물이 바닥에 쓸려 잃는 힘: 1000kg/㎥ × 문질림 0.025 */ DRAG = 25;
 // 1㎡에 m kg인 것을 지나 나오는 몫
 export const through = (m) => 1 / (1 + HEFT * m * HEFT * m);
 // 막힌 데를 돌아 more m 더 가서 닿는 몫
@@ -36,5 +35,3 @@ export const farther = (d, pass) => Math.max(1, d) / Math.sqrt(Math.max(1e-9, pa
 export const least = (loud, d, floor) => (loud <= floor ? 1 : ((n) => (n * n) / (FADE * (loud / floor - 1)))(Math.max(1, d)));
 // 깊이와 상관없이 v m/s 로 흐르는 1㎡의 물이 잃는 힘(W)
 export const drags = (v) => DRAG * v * v * v;
-// 물이 W 만큼 잃으며 내는 소리의 세기
-export const hums = (W) => HUM * W;

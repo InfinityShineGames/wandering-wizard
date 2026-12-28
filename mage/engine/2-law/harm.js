@@ -3,6 +3,7 @@
 import { FATAL, DOWN, dent, pile, vital, illOf, share, partAt, cracks, dents, bears } from '../0-kernel/harm.js';
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin } from '../0-kernel/shape.js';
+import { bursts } from '../0-kernel/tremble.js';
 export const needs = {
   read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
   submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
@@ -114,7 +115,7 @@ export const make = (read, submit, truth, known) => {
     /* 담겼던 것은 있던 데에서 떨어진다. 어디에 고이고 무엇이 받는지는 떨어짐과 물의 법칙이 한다 */ for (const c of cut ? things.in(k) : []) ops.push(['things.move', c.k, c.n, c.at, { p: [w.p[0], w.p[1] + 0.02, w.p[2]], q: w.q }]);
     submit(ops, k);
     submit(cut ?? [['things.shape', k, undefined, { broken: 1 }]], k);
-    submit([['news.put', { t, kind: 'event', p: w.p, what: { like: o.kind, n: 1, how: 'broke' }, loud: Math.min(1, 0.15 + 0.3 * (m.ring ?? 0) + 0.002 * b.J) }]], k);
+    submit([['news.put', { t, kind: 'event', p: w.p, what: { like: o.kind, n: 1, how: 'broke' }, loud: bursts(b.J, m.dens) }]], k);
     return true;
   };
   // 몸이 받치고 있는 무게. 버티는 만큼을 넘으면 눌려 다친다. 무게가 달라진 때에 한 번 센다

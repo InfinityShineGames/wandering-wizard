@@ -9,6 +9,7 @@ import { chance } from '../0-kernel/rand.js';
 import { spin } from '../0-kernel/shape.js';
 import { strength } from '../1-world/2-from/pushes.js';
 import * as wrest from './tug.js';
+import { knocks } from '../0-kernel/tremble.js';
 export const needs = {
   read: ['from.can', 'things.of', 'things.dry', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed'],
   submit: ['things.turn', 'things.move', 'things.let', 'things.gain', 'things.shape', 'ground.dig', 'blows.put', 'bodies.need', 'bodies.feel', 'bodies.learn', 'bodies.swing', 'news.put'],
@@ -177,8 +178,9 @@ export const make = (read, submit, truth, known) => {
       act = actOf(g, who),
       c = contact(who, g.with),
       flesh = bodies.of(k),
-      ops = [['bodies.swing', who, time.now()]];
-    if (!c || c.k === k) return;
+      blunt = c && Math.max(0.005, Math.sqrt(c.th * c.wd) / 2);
+    if (!c || c.k === k) return void submit([['bodies.swing', who, time.now()]], who);
+    const ops = beats(who, k, t.p, c, act, from.hard(k), blunt);
     let rest = 1;
     if (!flesh) {
       const w = does(g, who, k, t.p);
@@ -190,15 +192,22 @@ export const make = (read, submit, truth, known) => {
     /* 맞은 것이 물러나는 만큼은 둘 다 덜 상한다. 휘두른 것도 저가 준 만큼 받는다 */ const M = from.yields(k, act.dir),
       E = M === Infinity ? J : (J * M) / (M + behind(c)),
       P = Math.sqrt(2 * J * behind(c));
-    ops.push(['blows.put', { on: k, p: t.p, dir: act.dir, J, P, E, round: Math.max(0.005, Math.sqrt(c.th * c.wd) / 2), hard: c.hard, ...(flesh ? { edge } : {}), by: who }]);
+    ops.push(['blows.put', { on: k, p: t.p, dir: act.dir, J, P, E, round: blunt, hard: c.hard, ...(flesh ? { edge } : {}), by: who }]);
     if (c.k) ops.push(['blows.put', { on: c.k, p: t.p, dir: act.dir.map((v) => -v), J: E, P: 0, E, round: from.round(k), hard: from.hard(k), back: 1 }]);
     if (flesh) ops.push(...reel(who, k, act));
     submit(ops, who);
   };
+  // 한 번 휘두를 때마다 닿은 데가 떤다. 되풀이하는 동안은 이어서 나는 소리다. 처음 한 번만 그 초에 난 일로 알린다. on 맞은 것(0은 땅)
+  const beats = (who, on, p, c, act, hard, round) => {
+    const J = impact(c, act),
+      f = c.k ? things.form(c.k) : null,
+      knock = { on, p, J, ...knocks({ J, m: behind(c), dens: f ? (1000 * f.kg) / Math.max(1e-6, f.bulk) : 1000, hard: Math.min(c.hard, hard), round }), every: BEAT };
+    return [['bodies.swing', who, time.now(), knock], ...(struck(who) ? [] : [['news.put', { t: time.now(), kind: 'noise', by: who, p, on, J, loud: knock.loud, hz: knock.hz, noise: 1 }]])];
+  };
   // 맞은 몸은 밀려 발을 떼고 물러선다. 디딜 데가 없으면 그 자리다. 곁의 눈에도 보인다
   const reel = (who, k, act) => {
     const t = time.now(),
-      ops = [['news.put', { t, kind: 'deed', hit: Math.round(10 * act.size) / 10, by: who, p: things.at(who, t).p, b: { hand: [k], who: [k] }, loud: 0.1 + 0.2 * act.size, far: 15 }]],
+      ops = [['news.put', { t, kind: 'deed', hit: Math.round(10 * act.size) / 10, by: who, p: things.at(who, t).p, b: { hand: [k], who: [k] }, loud: 0, far: 15 }]],
       kg = things.kg(k),
       N = shove(act),
       far = (0.5 * N) / (kg * 9.8),
@@ -328,6 +337,13 @@ export const make = (read, submit, truth, known) => {
       const next = bodies.of(who).swung + BEAT;
       if (time.now() < next) return next;
       const t = reach(g, who);
+      if (t?.earth) {
+        const act = actOf(g, who),
+          c = contact(who, g.with);
+        if (!c) return null;
+        submit(beats(who, 0, t.earth.p, c, act, from.bed(t.earth.p).hard, Math.max(0.005, Math.sqrt(c.th * c.wd) / 2)), who);
+        return time.now() + BEAT;
+      }
       if (!t?.k || t.k === who || things.of(t.k).at.hand?.includes(who)) return null;
       swing(g, who, t);
       return time.now() + BEAT;

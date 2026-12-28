@@ -85,7 +85,7 @@ export const make = (read, submit) => {
         else {
           fling(b, M, r);
           roll(b, M, r);
-          submit([['news.put', { t: time.now(), kind: 'event', p: b.p, what: { like: M.kind, n: Math.round(r.flung * 10) / 10, how: 'splash', wide: Math.round(r.far * 10) / 10 }, loud: Math.min(1, 0.02 * Math.sqrt(r.J)) }]], 0);
+          submit([['news.put', { t: time.now(), kind: 'event', p: b.p, what: { like: M.kind, n: Math.round(r.flung * 10) / 10, how: 'splash', wide: Math.round(r.far * 10) / 10 }, loud: 0 }]], 0);
         }
       }
     },

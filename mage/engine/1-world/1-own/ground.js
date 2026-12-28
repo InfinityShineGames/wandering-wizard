@@ -210,14 +210,14 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
     // 둘레 r 안의 땅심(kg)
     fed: (x, z, r = 0) => round(x, z, r).reduce((s, c) => s + FED[c], 0),
     dens,
-    // 흐르는 물이 있는 칸마다 [칸, 잃는 힘(W)]. 물길은 바닥에 쓸리는 만큼, 그 밖은 낮은 데로 떨어진 만큼
+    // 흐르는 물이 있는 칸마다 [칸, 쏟아지며 잃는 힘(W), 쓸리며 잃는 힘(W)]. 물길은 바닥에 쓸리고, 그 밖은 낮은 데로 쏟아진다
     rushes: () => {
       const L = [];
       for (let c = 0; c < NN; c++) {
         if (KIND[c] === 1) {
           const [x, z] = read.run(((c % N) + 0.5) * C - half, (Math.floor(c / N) + 0.5) * C - half);
-          if (x || z) L.push([c, drags(Math.sqrt(x * x + z * z)) * C * C]);
-        } else if (LOSS[c] > 1e-7) L.push([c, (LOSS[c] * KG * 9.8) / 60]);
+          if (x || z) L.push([c, 0, drags(Math.sqrt(x * x + z * z)) * C * C]);
+        } else if (LOSS[c] > 1e-7) L.push([c, (LOSS[c] * KG * 9.8) / 60, 0]);
       }
       return L;
     },

@@ -182,5 +182,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     for (const b of B) if (b.sunk) T.push({ a: B.indexOf(b), b: -1, pa: back(b.q, go(b.k).root.map((v, i) => v - b.p[i])), pb: go(b.k).root });
     return { B, S, T, y: ground.y, sea: ground.level, run: ground.run };
   };
-  return { scene, flocks, bed, hard, sinks, rind, round, yields, body, driven };
+  return { scene, flocks, bed, hard, matOf, sinks, rind, round, yields, body, driven };
 };

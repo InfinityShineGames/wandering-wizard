@@ -29,7 +29,7 @@ export const make = (read, submit, truth) => {
           submit(
             [
               ...turns.into(m, { way }),
-              ['news.put', { t, kind: 'event', p, ...(sk.length ? { by: sk[0][1].k } : {}), what: { like: to, was: m.r.kinds, how: 'force' }, loud: 0.05 }],
+              ['news.put', { t, kind: 'event', p, ...(sk.length ? { by: sk[0][1].k } : {}), what: { like: to, was: m.r.kinds, how: 'force' }, loud: 0 }],
               ...sk.map(([s, b]) => ['bodies.learn', b.k, m.r.as, (1 - Math.min(1, s)) * DONE]),
             ],
             k,

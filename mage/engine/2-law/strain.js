@@ -3,6 +3,7 @@
 import { balance } from '../0-kernel/strain.js';
 import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
+import { bent, bursts } from '../0-kernel/tremble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt'],
@@ -141,15 +142,17 @@ export const make = (read, submit, truth, known) => {
       return far > 0.03 || turned > 0.03 || (!r.quiet && b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2] > 0.0025);
     }).map((b) => b.k);
   };
-  const tell = (k, p, what, loud) => submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, ...what }, loud }]], k);
+  const tell = (k, p, what) => submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, ...what }, loud: 0 }]], k);
   // 부러진다
   const snap = (k, s) => {
     const p = things.at(k, time.now()).p,
+      m = matOf(k),
+      /* 휘어 지녔던 힘이 한꺼번에 놓인다 */ loud = bursts(bent(m, things.kg(k) / m.dens), m.dens),
       g = longOf(things.form(k).parts[0]),
       ops = from.cut(k, 0, Math.max(-0.85 * g.l, Math.min(0.85 * g.l, s)), { snapped: 1 });
     if (!ops) return;
     submit([...ops, ['blows.spend', k]], k);
-    submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, how: 'snap' }, loud: Math.min(1, 0.2 + 0.02 * things.kg(k)) }]], k);
+    submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, how: 'snap' }, loud }]], k);
   };
   // 이음이 풀린다. 감았던 끈은 거기서 떨어지고 감긴 자국이 남는다
   const undo = (i) => {
@@ -163,7 +166,7 @@ export const make = (read, submit, truth, known) => {
       ops.push(['things.shape', R.k, undefined, (j.firm ?? 1) >= TIGHT ? { frayed: 1 } : { bent: Math.round(j.by.turns ?? 1) }], ['things.move', R.k, R.n, R.at, { p: w.p, q: w.q }]);
     }
     submit(ops, j.a);
-    tell(j.a, from.spot(j.a, j.pa), { how: 'slip' }, 0.2);
+    tell(j.a, from.spot(j.a, j.pa), { how: 'slip' });
   };
   // 센 대로 한다. push 는 셀 때 건 힘. 돌려주는 것: 움직이기 시작한 것들
   const act = (R, wind, push) => {
@@ -171,7 +174,7 @@ export const make = (read, submit, truth, known) => {
     for (const [k, s] of R.snap) snap(k, s);
     for (const [k, b] of R.up) {
       const n = Math.sqrt(b.lean[0] * b.lean[0] + b.lean[2] * b.lean[2]) || 1;
-      tell(k, things.at(k, time.now()).p, { how: 'up' }, 0.3);
+      tell(k, things.at(k, time.now()).p, { how: 'up' });
       launch(k, { w: [(0.15 * b.lean[0]) / n, 0, (0.15 * b.lean[2]) / n], root: b.root, wind });
     }
     const go = moves(

@@ -27,7 +27,7 @@ export const make = (read, submit, truth, known) => {
     const sec = Math.sqrt((2 * far) / 9.8);
     return [['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - far, p[2]]], from: t, v: far / sec, end: t + Math.max(1, Math.ceil(sec)), q: w.q, falls: 1 }]];
   };
-  const noise = (k, p, kg, h) => ['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: things.of(k).n, fell: Math.max(0, h) }, loud: Math.min(1, 0.05 * kg * Math.max(0, h)) }];
+  const tells = (k, p, h) => ['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: things.of(k).n, fell: Math.max(0, h) }, loud: 0 }];
   // 바닥에 닿는 넓이(m²). 가장 낮은 조각들이 땅을 덮는 만큼
   const footOf = (k) => {
     const B = things.boxes(k, time.now()),
@@ -114,7 +114,7 @@ export const make = (read, submit, truth, known) => {
       const q = w.q.map((v) => Math.round(v * 1e6) / 1e6),
         ops = [],
         /* 뜨는 것은 물낯에서 멎는다. 거기서 떠내려가는 것은 물의 법칙이 한다. 매인 것은 멎을 때까지 이음을 두고 돈다 */ y = from.float.at(k, w.p);
-      if (y !== null && w.p[1] <= y + 0.02 && (r.quiet || !from.tied(k))) return void submit([['things.move', k, o.n, o.at, { p: [w.p[0], y, w.p[2]], q }], ...(fell > 0.02 ? [noise(k, w.p, kin[i], fell)] : [])], k);
+      if (y !== null && w.p[1] <= y + 0.02 && (r.quiet || !from.tied(k))) return void submit([['things.move', k, o.n, o.at, { p: [w.p[0], y, w.p[2]], q }], ...(fell > 0.02 ? [tells(k, w.p, fell)] : [])], k);
       if (r.quiet) {
         /* 처음부터 거의 안 움직였으면 있던 데다 */ const d = Math.abs(w.p[0] - p0[0]) + Math.abs(w.p[2] - p0[2]);
         let p = d < SAME * 2 && Math.abs(q[1] - things.at(k, t).q[1]) + Math.abs(q[0] - things.at(k, t).q[0]) + Math.abs(q[2] - things.at(k, t).q[2]) < 0.004 ? [p0[0], w.p[1], p0[2]] : w.p.map((v) => Math.round(v * 1e5) / 1e5);
@@ -123,7 +123,7 @@ export const make = (read, submit, truth, known) => {
         /* 올리는 것은 공으로 굴린 어긋남만큼만. 더 올리면 스치며 내려앉은 것을 그 옆의 것 위로 도로 올려놓아 끝없이 떨어진다 */ if (h !== null && h < 0.06 && h > -LIFT) p = [p[0], p[1] - h, p[2]];
         ops.push(['things.move', k, o.n, o.at, from.seat(k, p, Q)]);
       } else ops.push(['things.move', k, o.n, o.at, { way: [p0, w.p], from: t - 1, v: dist(p0, w.p), end: t + 1, q, falls: 1, go: { v: b.v.map(tidy), w: b.w.map(tidy), ...(at(k)?.wind ? { wind: 1 } : {}), ...(at(k)?.root && !b.done ? { sunk: 1, root: at(k).root } : {}) } }]);
-      if (hit[i] > 0.02 || (r.quiet && fell > 0.02)) ops.push(noise(k, w.p, kin[i], Math.max(fell, hit[i] / (kin[i] * 9.8))));
+      if (hit[i] > 0.02 || (r.quiet && fell > 0.02)) ops.push(tells(k, w.p, Math.max(fell, hit[i] / (kin[i] * 9.8))));
       submit(ops, k);
       /* 멎으면 걸려 있던 것은 못에서 벗겨진다. 묶고 있는 끈은 남는다 */ if (r.quiet)
         for (const c of things.kept(k)) {
@@ -169,8 +169,7 @@ export const make = (read, submit, truth, known) => {
       const o = things.of(k),
         t = time.now(),
         w = o.at.way,
-        p = w.at(-1),
-        kg = things.kg(k);
+        p = w.at(-1);
       if (o.at.go) {
         /* 함께 움직이는 것은 함께 푼다. 처음 불릴 때 모두 */ const L = things.ways().filter((i) => things.of(i).at.go && things.of(i).at.end <= t);
         for (const ks of from.flocks(L, t)) step(ks, t);
@@ -181,7 +180,7 @@ export const make = (read, submit, truth, known) => {
         base = from.base(k, p, o.at.q),
         ops = [
           ['things.move', k, o.n, o.at, things.seat(base, p, o.at.q, t)],
-          ['news.put', { t, kind: 'event', p, what: { like: o.kind, n: o.n, fell: h }, loud: Math.min(1, 0.05 * kg * h) }],
+          ['news.put', { t, kind: 'event', p, what: { like: o.kind, n: o.n, fell: h }, loud: 0 }],
         ];
       submit(ops, k);
       if (base) return plop(k, base, p, h);

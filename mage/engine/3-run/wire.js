@@ -22,6 +22,7 @@ import { make as seeOf } from '../1-world/2-from/see.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
 import { make as mufflesOf } from '../1-world/2-from/muffles.js';
+import { make as tremorsOf } from '../1-world/2-from/tremors.js';
 import { make as rushesOf } from '../1-world/2-from/rushes.js';
 // 힘과 이어짐:
 import { make as holdOf } from '../1-world/2-from/hold.js';
@@ -116,7 +117,7 @@ export const wire = (land, { seed, strict }) => {
     works = worksOf({ things: T, time: own.time.read, turns, bath, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), truth, known }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm, works }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes, float }),
-    muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, ground: own.ground.read }),
+    muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, ground: own.ground.read, rev: () => S.rev() + ' ' + own.ground.rev('floor') }),
     // 여러 소유자에서 나오는 값
     from = {
       up,
@@ -143,6 +144,7 @@ export const wire = (land, { seed, strict }) => {
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
       muffles,
+      tremors: tremorsOf({ things: T, joins: { ...own.joins.read }, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, truth, hold, motion, floors: S.floors, rev: () => own.joins.rev() + ' ' + own.ground.rev('floor') }),
       rushes: rushesOf({ ground: own.ground.read, rev: () => own.ground.rev('wet') + own.ground.rev('floor'), seen: S.rev, muffles }),
       // 힘과 이어짐:
       touches: hold.touches,

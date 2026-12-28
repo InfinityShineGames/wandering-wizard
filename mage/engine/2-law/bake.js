@@ -41,7 +41,7 @@ export const make = (read, submit, truth, known) => {
         const kg = things.kg(o.k),
           keep = kg * Math.max(0.01, m.ash);
         return truth.ash
-          ? [['things.lose', o.k, o.n, o.at, truth.why.burn], ['things.gain', { kind: truth.ash, n: keep, s: { heat } }, o.at, truth.why.burn], ['news.put', { t, kind: 'event', p: things.at(o.k, t).p, what: { like: truth.ash, was: [o.kind], how: 'fire' }, loud: 0.02 }]]
+          ? [['things.lose', o.k, o.n, o.at, truth.why.burn], ['things.gain', { kind: truth.ash, n: keep, s: { heat } }, o.at, truth.why.burn], ['news.put', { t, kind: 'event', p: things.at(o.k, t).p, what: { like: truth.ash, was: [o.kind], how: 'fire' }, loud: 0 }]]
           : [];
       }
       if (q > 1e-6) d.burnt = q;

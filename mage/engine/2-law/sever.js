@@ -15,7 +15,7 @@ export const make = (read, submit) => {
             many = o.n > 1,
             p = things.at(k, time.now()).p;
           /* 갈랐는데도 한 덩이면 벤 자국만 남는다. 포갠 것은 하나 몫만 줄어든다 */ submit([...(ops ?? []), ...(!ops || many ? [['things.turn', k, { work: { [key]: ops ? -J : -o.s.work[key] } }]] : [])], k);
-          submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: o.kind, n: 1, how: 'cut' }, loud: 0.15 }]], k);
+          submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: o.kind, n: 1, how: 'cut' }, loud: 0 }]], k);
         }
     },
   };

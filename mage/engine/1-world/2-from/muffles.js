@@ -6,11 +6,13 @@ import { around, layers } from '../../0-kernel/sound.js';
 // 가장자리에서 이만큼 비켜 돈다. 그 곱절보다 좁은 틈으로는 돌아가지 못한다(m) · 땅은 이만큼마다 본다(m) · 길을 이만큼 뒤져 보고 그친다. 잠정
 const PAD = 0.05,
   STEP = 0.5,
-  TRIES = 60;
+  TRIES = 120,
+  /* 붙들어 두는 수. 넘으면 버리고 다시 센다. 답은 그대로다 */ KEEP = 4000;
 const len = (a, b) => Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) + (b[2] - a[2]) * (b[2] - a[2])),
   add = (a, d, s) => [a[0] + d[0] * s, a[1] + d[1] * s, a[2] + d[2] * s],
   dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const make = ({ things, blocks, kinds, truth, ground }) => {
+// rev 막는 것이 바뀐 판
+export const make = ({ things, blocks, kinds, truth, ground, rev }) => {
   // 이 점을 품은 상자
   const holds = (G, p) => {
     for (const b of G.get(Math.floor(p[0] / 2) * 4096 + Math.floor(p[2] / 2)) ?? []) {
@@ -86,42 +88,59 @@ export const make = ({ things, blocks, kinds, truth, ground }) => {
     return first && { pass: layers(L), turns: first[1] };
   };
   // least 이보다 덜 남으면 어차피 안 들린다. 거기서 그친다. 어느 쪽에서 재도 같다
-  return (p, q, least = 1e-4) => {
-    const far = len(p, q),
-      [a, b] = (p[0] - q[0] || p[2] - q[2] || p[1] - q[1]) < 0 ? [p, q] : [q, p];
-    if (far < 0.05) return 1;
-    const G = blocks(),
+  const find = (a, b, least) => {
+    const far = len(a, b),
+      G = blocks(),
+      straight = way(G, a, b);
+    if (!straight) return 1;
+    /* 알아낸 가장자리들 { p, g a 에서 거기까지 트인 길의 길이 } · 아직 안 가 본 토막 [어디서, 어디로, 그리로 가면 모두 얼마]. 가장 짧을 것부터 가 본다 */ const N = [{ p: b }],
+      from = [{ p: a, g: 0 }],
+      Q = [],
       SEEN = new Set(),
-      /* [{ P 지나는 점들, n 길이, done 앞에서부터 트인 토막의 수 }] 짧은 것부터 */ Q = [{ P: [a, b], n: far, done: 0 }];
-    let best = 0;
-    for (let i = 0; Q.length; i++) {
-      const o = Q.shift(),
-        most = o.P.length > 2 ? around(o.n - far) : 1;
-      if (most <= Math.max(best, least)) break;
-      /* 다 못 뒤졌다. 남은 길은 적어도 이만큼은 돈다 */ if (i >= TRIES) return Math.max(best, most);
-      let pass = 1,
-        turns = null;
-      for (let j = o.done; j + 1 < o.P.length; j++) {
-        const w = way(G, o.P[j], o.P[j + 1]);
-        if (!w) {
-          if (!turns) o.done = j + 1;
-          continue;
+      add = (r, x) => Q.push([r, x, r.g + len(r.p, x.p) + len(x.p, b)]),
+      know = (L) => {
+        for (const p of L) {
+          const key = p.map((v) => Math.round(v * 10)).join();
+          if (SEEN.has(key)) continue;
+          SEEN.add(key);
+          const x = { p };
+          N.push(x);
+          for (const r of from) add(r, x);
         }
-        turns ??= w.turns;
-        pass *= w.pass;
-        if (turns !== w.turns) break;
+      };
+    know(straight.turns);
+    for (let i = 0; Q.length; i++) {
+      let j = 0;
+      for (let q = 1; q < Q.length; q++) if (Q[q][2] < Q[j][2]) j = q;
+      const [r, x, n] = Q.splice(j, 1)[0],
+        left = around(n - far);
+      /* 남은 길은 다 이만큼 넘게 돈다. 다 못 가 봤어도 그렇다 */ if (left <= Math.max(straight.pass, least) || i >= TRIES) return Math.max(straight.pass, left);
+      if (x.g !== undefined) continue;
+      const w = way(G, r.p, x.p);
+      if (w) know(w.turns);
+      else if (x === N[0]) return Math.max(straight.pass, left);
+      else {
+        x.g = r.g + len(r.p, x.p);
+        from.push(x);
+        for (const y of N) if (y.g === undefined) add(x, y);
       }
-      best = Math.max(best, most * pass);
-      if (!turns) break;
-      for (const p of turns) {
-        const P = [...o.P.slice(0, o.done + 1), p, ...o.P.slice(o.done + 1)],
-          key = P.map((q) => q.map((v) => Math.round(v * 10)).join()).join(' ');
-        if (SEEN.has(key)) continue;
-        SEEN.add(key);
-        Q.push({ P, n: P.slice(1).reduce((s, q, j) => s + len(P[j], q), 0), done: o.done });
-      }
-      Q.sort((x, y) => x.n - y.n || (JSON.stringify(x.P) < JSON.stringify(y.P) ? -1 : 1));
     }
-    return best;
+    /* 갈 데를 다 가 봤다. 빈틈없이 막혔다 */ return straight.pass;
+  };
+  let at = '',
+    M = new Map(); /* 두 데 → [남는 몫, 어디까지 따졌나]. 막는 것이 바뀌면 처음부터 */
+  return (p, q, least = 1e-4) => {
+    const [a, b] = (p[0] - q[0] || p[2] - q[2] || p[1] - q[1]) < 0 ? [p, q] : [q, p];
+    if (len(a, b) < 0.05) return 1;
+    if (at !== rev() || M.size > KEEP) {
+      at = rev();
+      M = new Map();
+    }
+    const key = a.join() + ' ' + b.join(),
+      was = M.get(key);
+    /* 덜 따진 것은 다시 센다. 따진 데까지에서는 답이 같다 */ if (was && (was[1] <= least || was[0] > was[1])) return was[0];
+    const v = find(a, b, least);
+    M.set(key, [v, least]);
+    return v;
   };
 };

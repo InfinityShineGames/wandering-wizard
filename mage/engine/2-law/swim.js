@@ -1,5 +1,6 @@
 // 깊은 물의 몸. 힘이 남은 몸은 엎드려 떠서 버티고, 버티는 만큼 지친다. 못 뜨는 몸은 가라앉아 숨이 막히고, 오래 막히면 숨진다
 import { FLAIL } from '../0-kernel/body.js';
+import { pours } from '../0-kernel/tremble.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.pose', 'things.load', 'things.kg', 'things.boxes', 'things.back', 'things.held', 'bodies.all', 'time.now', 'ground.level', 'ground.run', 'ground.y', 'from.float', 'from.gap', 'from.up'],
   submit: ['things.move', 'things.shape', 'bodies.need', 'bodies.feel', 'bodies.told', 'news.put'],
@@ -12,6 +13,8 @@ const NECK = 0.8,
   LOAD = 15,
   /* 가라앉는 빠르기(m/s). 잠정 */ SINK = 0.5,
   /* 물에 빠진 것이 보이고 첨벙거리는 소리가 들리는 데(m). 잠정 */ FAR = 25;
+// 물을 헤치는 어른이 내는 힘(W). 잠정
+const STROKE = 100;
 export const make = (read, submit, truth) => {
   const { things, bodies, time, ground, from } = read,
     both = truth.ground?.stream?.bears?.both ?? BOTH;
@@ -48,7 +51,7 @@ export const make = (read, submit, truth) => {
         const now = up ? (b.g.tired > FLAIL ? 'spent' : 'afloat') : under ? 'under' : undefined;
         if (b.told.deep !== now) {
           ops.push(['bodies.told', b.k, 'deep', now], ['bodies.feel', b.k, { what: 'deep', is: now ?? 'out' }]);
-          /* 뜨고 허우적거리고 잠기고 나오는 것은 곁에서도 보이고 들린다. 살아 있는지 얼마나 버틸지는 안 보인다 */ ops.push(['news.put', { t, kind: 'event', by: b.k, p, what: up ? { swims: 1, ...(now === 'spent' ? { flails: 1 } : {}) } : under ? { sunk: 1 } : { ashore: 1 }, loud: now === 'spent' ? 0.3 : up ? 0.15 : 0.05, noise: 'splash', far: FAR }]);
+          /* 뜨고 허우적거리고 잠기고 나오는 것은 곁에서도 보이고 들린다. 살아 있는지 얼마나 버틸지는 안 보인다 */ ops.push(['news.put', { t, kind: 'event', by: b.k, p, what: up ? { swims: 1, ...(now === 'spent' ? { flails: 1 } : {}) } : under ? { sunk: 1 } : { ashore: 1 }, loud: up ? pours(STROKE) : 0, noise: 'splash', far: FAR }]);
         }
         if (ops.length) submit(ops, b.k);
       }

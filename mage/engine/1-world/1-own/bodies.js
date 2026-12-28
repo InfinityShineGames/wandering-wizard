@@ -54,7 +54,8 @@ export const make = () => {
     // 눈에 든 빛
     sun: (k, d) => mend(k, { sun: M.get(k).sun.map((v, i) => v + d[i]) }),
     bear: (k, kg, t, weak) => mend(k, { arm: { kg, t, weak: cl(weak) } }),
-    swing: (k, t) => mend(k, { swung: t }),
+    // knock 그때 부딪힌 힘 { on, p, J, hz, loud, every }. 되풀이해 휘두르는 동안의 소리와 떨림이 여기서 난다
+    swing: (k, t, knock) => mend(k, { swung: t, knock: knock ?? null }),
     learn: (k, what, d) => mend(k, { skill: { ...M.get(k).skill, [what]: (M.get(k).skill[what] ?? 0) + d } }),
     // 손의 진행: { list 차례, i 지금 몇째, act, from 앞에 센 초, end, … }. 없으면 쉬고 있다
     begin: (k, hands) => mend(k, { hands: hands && structuredClone(hands) }),
