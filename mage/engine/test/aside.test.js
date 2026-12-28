@@ -65,12 +65,12 @@ test('튄 물은 무엇이든 적신다. 사람도 살덩이도 나무도 보이
   throwIn(w, '큰돌', [0, 5.9, 1.2]);
   w.run(6);
   const got = (k) => (w.T.of(k).s.wet ?? 0) * w.T.sips(k),
-    [near, far] = all(w, '짚둥치').sort((a, b) => a.at.p[2] - b.at.p[2]);
+    [near, far] = all(w, '짚둥치').sort((a, b) => ((z) => z(a) - z(b))((o) => w.T.at(o.k, w.own.time.read.now()).p[2]));
   ok.ok(got(w.k(1)) > 0.03 && got(all(w, '선살')[0].k) > 0.03 && got(near.k) > 0.01 && got(far.k) === 0, [w.k(1), all(w, '선살')[0].k, near.k, far.k].map(got).join());
 });
 test('물결은 떠 있는 것이면 산 몸도 숨진 몸도 민다', () => {
   for (const die of [0, 1]) {
-    const w = world([man(1, [1.6, -0.45, 0])], [{ kind: '큰돌', at: { p: [7, 0, 7] } }], { 1: [[rest(99)]] }, { /* 물보다 가벼운 살 */ more: { ...M, mats: { ...mats, 살: { ...mats.살, dens: 940 } } }, ground: pond(2) }),
+    const w = world([man(1, [1.6, -0.45, 0], { at: { pose: 'lie' } })], [{ kind: '큰돌', at: { p: [7, 0, 7] } }], { 1: [[rest(99)]] }, { /* 물보다 가벼운 살 */ more: { ...M, mats: { ...mats, 살: { ...mats.살, dens: 940 } } }, ground: pond(2) }),
       k = w.k(1);
     if (die) w.own.bodies.do.die(k, 36000, 'x');
     throwIn(w, '큰돌', [0, 5.9, 0]);
