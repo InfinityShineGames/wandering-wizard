@@ -28,7 +28,7 @@ export const kinds = {
   자루: { mat: '천', parts: block([0, 0.2, 0], [0.2, 0.2, 0.2], { fill: 0.3 }) },
   사람: { mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] },
 };
-export const mats = { 나무: { dens: 560, c: 1700, lead: 0.12, sip: 0.35, hard: 3e7, limp: 0.6, hold: 34e6, stiff: 9e9, takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: [0.85, 1] } }, 날것: { dens: 600, hard: 2e5 }, 물: { dens: 1000, hard: 200 }, 살: { dens: 1000, sip: 0.004, dry: 3, hard: 3e5, lead: 0.4, c: 3500 }, 흙: { dens: 1600, hard: 1.4e6, limp: 0.2, earth: 1, hold: 6e5, stiff: 2e8, sip: 0.25, takes: { deep: 0.05, th: [0, 0.01], pan: 0.02, lean: [0.4, 1] } }, 천: { dens: 300, sip: 1, hard: 2e7, soft: 1, ply: 0.0015, bends: 0.03, lead: 0.04, c: 1300 } };
+export const mats = { 나무: { dens: 560, c: 1700, lead: 0.12, sip: 0.35, hard: 3e7, limp: 0.6, hold: 34e6, stiff: 9e9, across: { hold: 4e6, stiff: 6e8 }, takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: [0.85, 1] } }, 날것: { dens: 600, hard: 2e5 }, 물: { dens: 1000, hard: 200 }, 살: { dens: 1000, sip: 0.004, dry: 3, hard: 3e5, lead: 0.4, c: 3500 }, 흙: { dens: 1600, hard: 1.4e6, limp: 0.2, earth: 1, hold: 6e5, stiff: 2e8, sip: 0.25, takes: { deep: 0.05, th: [0, 0.01], pan: 0.02, lean: [0.4, 1] } }, 천: { dens: 300, sip: 1, hard: 2e7, soft: 1, ply: 0.0015, bends: 0.03, lead: 0.04, c: 1300 } };
 export const land = (first = [], ground = {}, more = {}) => {
   const N = 32,
     C = 0.5,

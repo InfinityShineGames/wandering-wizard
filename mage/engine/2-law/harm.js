@@ -4,14 +4,14 @@ import { FATAL, DOWN, dent, pile, vital, illOf, share, partAt, cracks, bears } f
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'time.now', 'ground.cellOf', 'ground.y', 'blows.all', 'from.hard', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
+  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'ground.cellOf', 'ground.y', 'blows.all', 'from.hard', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
   submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'ground.pour', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place'],
 };
 // 이만큼 세게 맞으면 든 것을 놓친다(J). 옛 hurt.js
 const SHAKEN = 60;
 export const make = (read, submit, truth, known) => {
-  const { things, bodies, time, ground, from, blows } = read;
+  const { things, bodies, time, ground, joins, from, blows } = read;
   // 몸의 어디를 맞았나: 몸의 막대에서 발부터 잰 높이와, 옆으로 벗어난 만큼
   const where = (k, p) => {
     const w = things.at(k, time.now()),
@@ -74,11 +74,13 @@ export const make = (read, submit, truth, known) => {
       x = spotOn(f.parts, p),
       m = truth.mats[K.rind?.mat ?? f.parts[x.i].mat ?? known.kinds[o.kind].mat],
       [th, mid] = [...f.boxes[x.i].h].sort((a, c) => a - c),
-      rind = from.rind(k, x.i, p),
+      rind = from.rind(k, x.i, p, spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], b.dir)),
       R = [from.round(k, x.i), b.round ?? Infinity],
-      own = from.hard(k, x.i);
+      own = from.hard(k, x.i),
+      flex = (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity,
+      /* 맞은 데의 바로 밑이 받쳐진 판은 휠 데가 없다 */ bedded = things.still(k) && !joins.of(k).length && from.flex(k, b.p, b.dir) === Infinity;
     if (m.soft || !m.hold) return;
-    /* 두 겉이 둥글수록 좁게 닿는다. 무른 쪽이 눌리며 삼킨다 */ if (cracks({ E: b.E ?? b.J, hard: Math.min(own, b.hard), round: 1 / (1 / R[0] + 1 / R[1]), hold: m.hold, stiff: m.stiff, th: rind?.th ?? 2 * th, span: mid, shell: rind?.shell ?? 0, part: rind?.part, kg: b.P > 0 ? (b.P * b.P) / (2 * b.J) : Infinity, dens: m.dens, flex: (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity }) <= 1) return;
+    /* 두 겉이 둥글수록 좁게 닿는다. 무른 쪽이 눌리며 삼킨다 */ if (cracks({ E: b.E ?? b.J, hard: Math.min(own, b.hard), round: 1 / (1 / R[0] + 1 / R[1]), /* 결이 있는 것은 얇게 두른 데와 판이 결을 따라 갈라진다. 휘는 뻣뻣함은 두 쪽의 가운데다 */ hold: m.across?.hold ?? m.hold, stiff: m.across ? Math.sqrt(m.stiff * m.across.stiff) : m.stiff, th: rind?.th ?? 2 * th, span: mid, bedded, shell: rind?.shell ?? 0, part: rind?.part, stand: rind && m.across && { hold: m.across.hold + (m.hold - m.across.hold) * rind.stand, stiff: m.stiff }, kg: b.P > 0 ? (b.P * b.P) / (2 * b.J) : Infinity, dens: m.dens, flex }) <= 1) return;
     const g = longOf(f.parts[x.i]),
       cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 });
     if (!cut && o.marks?.broken) return;

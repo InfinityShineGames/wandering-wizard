@@ -277,6 +277,10 @@ const work = (Q, S) => {
       wait = { act: { do: 'rest' }, for: 12 * HOUR },
       l = R.tell(R.trial({ ...o, sec: 13 * HOUR, does: [wait] }), R.trial({ ...o, sec: 13 * HOUR, does: [wait, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }] }), 13 * HOUR, 12 * HOUR - 300);
     body.push({ do: 'part', l });
+    /* 느낌마다 끝까지 간 채로 있으면 */ for (const g in BODY) {
+      const l = R.tell(R.trial({ a: { like: 'me', body: BODY }, pose: 'sit', sec: 2 * HOUR }), R.trial({ a: { like: 'me', body: { ...BODY, [g]: 100 } }, pose: 'sit', sec: 2 * HOUR }), 2 * HOUR);
+      if (l.length) body.push({ brink: g, l });
+    }
     return { things: [], body, hands: [] };
   };
   return { look, piece, bare };

@@ -27,17 +27,18 @@ export const plateOf = ({ stiff, th, span }) => (2 * stiff * th * th * th) / (sp
 const QUICK = 1.5;
 // 부딪힌 데가 깨지는 힘의 몇 배를 받나. 1을 넘으면 깨진다. 무엇이 무엇에 맞았든, 그릇이든 벽이든 돌이든 이 식 하나다
 // kg 때린 것의 무게, dens 맞은 것의 빽빽함(kg/m³). flex 통째로 휘는 뻣뻣함(걸친 널과 박힌 기둥). 많이 휘는 것은 맞은 데가 덜 상한다
-// E 둘이 부딪혀 삼켜야 하는 세기(J), hard 둘 가운데 무른 쪽의 단단함(Pa), round 닿는 데의 둥근 반지름(m), hold 재질이 당겨져 끊기는 세기(Pa), stiff 재질의 뻣뻣함(Pa), th 두께, span 휘는 데의 반 너비, shell 둥글게 감싼 껍데기의 반지름(아니면 0), part 껍데기로 버티는 몫(나머지는 판)
-export const cracks = ({ E, hard, round, hold, stiff, th, span: whole, shell, part = 1, flex = Infinity, kg = Infinity, dens = 1 }) => {
+// E 둘이 부딪혀 삼켜야 하는 세기(J), hard 둘 가운데 무른 쪽의 단단함(Pa), round 닿는 데의 둥근 반지름(m), hold 재질이 당겨져 끊기는 세기(Pa), stiff 재질의 뻣뻣함(Pa), th 두께, span 휘는 데의 반 너비, shell 둥글게 감싼 껍데기의 반지름(아니면 0), part 껍데기로 버티는 몫(나머지는 판), stand 모서리에 선 벽의 { hold, stiff }, bedded 맞은 데의 바로 밑이 받쳐졌나
+export const cracks = ({ E, hard, round, hold, stiff, th, span: whole, shell, part = 1, stand, bedded, flex = Infinity, kg = Infinity, dens = 1 }) => {
   if (!(hold > 0) || !(E > 0)) return 0;
   const a = shell ? part : 0,
+    /* 모서리에서는 힘이 거기 선 벽으로 곧장 간다. 그 벽은 제 면을 따라 눌리므로 결 방향의 세기로 버틴다 */ up = stand || { hold, stiff },
     mix = (x, y) => (a >= 1 ? x() : a <= 0 ? y() : a * x() + (1 - a) * y()),
     /* 넓고 무거운 판은 눈 깜짝할 새에 다 휘지 못한다. 때린 것(kg)의 네 배쯤 되는 둘레까지만 함께 간다. 잠정 */ span = Math.min(whole, sqrt(kg / (dens * th))),
-    /* 껍데기는 2.3Et²/R 로 버틴다(Reissner 의 얕은 공껍데기) */ k = !stiff ? flex : mix(() => 1 / (shell / (2.3 * stiff * th * th) + 1 / flex), () => Math.min(plateOf({ stiff, th, span }), flex)),
+    /* 껍데기는 2.3Et²/R 로 버틴다(Reissner 의 얕은 공껍데기) */ k = !stiff ? flex : mix(() => 1 / (shell / (2.3 * up.stiff * th * th) + 1 / flex), () => Math.min(plateOf({ stiff, th, span }), flex)),
     /* 무른 쪽은 눌려 자국이 나며 삼킨다: 힘은 자국의 넓이 × 단단함이고, 둥근 것의 자국은 2πR × 깊이다 */ F = sqrt(E / (1 / (2 * k) + 1 / (4 * 3.1416 * round * hard))),
-    /* 한 점을 눌러 깨는 힘. 껍데기는 달걀 · 조개를 눌러 깬 값에 맞춘 4, 판은 넓을수록 여리다(Timoshenko 의 가운데를 눌린 판) */ flat = 1.25 / (1 + 0.6 * Math.max(0, sqrt(span / th) - 0.7)),
-    most = QUICK * hold * th * th * mix(() => 4, () => flat),
-    /* 무른 것은 넓게 눌러 힘이 한 점에 안 모인다. 눌린 데가 넓을수록 더 버티는 만큼(껍데기는 Roark 의 표, 판은 귀에 걸리는 비트는 힘에서). 눌리는 쪽도 순간에는 그만큼 더 단단하므로 QUICK 은 지워진다 */ eases = mix(() => (0.57 * hold * th) / (shell * hard), () => (hold * th * th * flat) / (0.44 * span * span * hard));
+    /* 한 점을 눌러 깨는 힘. 껍데기는 달걀 · 조개를 눌러 깬 값에 맞춘 4, 판은 넓을수록 여리다(Timoshenko 의 가운데를 눌린 판) */ flat = /* 밑이 받쳐진 것은 휠 데가 없어 쪼개져야 깨진다. 쪼개지는 면이 다 버틴다(원통을 눌러 쪼개는 시험의 F = π/2 × 세기 × 두께 × 길이) */ bedded ? (3.1416 * whole) / th : 1.25 / (1 + 0.6 * Math.max(0, sqrt(span / th) - 0.7)),
+    most = QUICK * th * th * mix(() => 4 * up.hold, () => flat * hold),
+    /* 무른 것은 넓게 눌러 힘이 한 점에 안 모인다. 눌린 데가 넓을수록 더 버티는 만큼(껍데기는 Roark 의 표, 판은 귀에 걸리는 비트는 힘에서). 눌리는 쪽도 순간에는 그만큼 더 단단하므로 QUICK 은 지워진다 */ eases = mix(() => (0.57 * up.hold * th) / (shell * hard), () => (hold * th * th * flat) / (0.44 * span * span * hard));
   return (F * Math.max(0, 1 - eases)) / most;
 };
 // 두 발로 내려설 때 다리가 받아 삼키는 높이(m). 깨어 있을 때만. 사람이 다치지 않고 뛰어내리는 높이가 이쯤이다. 잠정
