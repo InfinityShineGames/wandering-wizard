@@ -2,7 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { tub } from './kit.js';
-import { scene } from './kit4.js';
+import { scene, ground } from './kit4.js';
 import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';
@@ -88,6 +88,13 @@ test('솥의 물은 끓고 졸아든다. 불이 없으면 그대로다', () => {
   ok.ok(hot.every(([h]) => h <= 100));
   ok.ok(hot.at(-1)[1] < 4.8 && hot.at(-1)[1] > 0.5);
   /* 식은 물도 솥의 입으로 조금은 마른다 */ ok.ok(cold.at(-1)[0] < 30 && cold.at(-1)[1] > 4.97, String(cold.at(-1)));
+});
+test('잠긴 만큼만 공기가 안 든다: 물이 오르는 대로 드는 공기가 이어져 줄고, 잠긴 몫을 한 번만 뺀다', () => {
+  const L = [0, 4, 8, 12, 16, 20].map((cm) => {
+    const w = scene([{ kind: '통나무', at: { p: [0, 0, 0] } }], { ground: ground(() => 0, () => cm), light: [['통나무', 0]] });
+    return [w.bench.from.burn.strength(w.fires()[0]).s, w.bench.from.bath(w.fires()[0].k)?.part ?? 0];
+  });
+  L.forEach(([s, u], i) => ok.ok((!i || s < L[i - 1][0] - 0.05) && s > 1 - 2 * u - 0.05 && s <= 1, JSON.stringify(L)));
 });
 test('비가 오면 한데의 불은 꺼지고 지붕 밑의 불은 산다', () => {
   const run = (sky, roof) => {

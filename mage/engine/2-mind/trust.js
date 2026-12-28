@@ -37,13 +37,13 @@ export const make = (C, M, X, R) => {
       return { ...s, q: e?.q ?? (s.i !== undefined ? C.first[s.i].q : undefined), look: l, kin: i, was: m.phase[id]?.t ?? s.t, since: s.id === undefined ? m.born : (e?.from ?? m.t) };
     })]);
   /* 손에 든 것과 거기 담긴 것 */
-  const inHand = (m) => m.self.hands.flatMap((q, hand) => {
+  const inHand = (m, self = m.self) => self.hands.flatMap((q, hand) => {
     const at = { p: m.self.p, hand, was: m.t, since: m.t, t: m.t };
     return [{ like: q.like, n: q.n ?? 1, look: q, kin: kin(q), ...at }, ...(q.in ?? []).map((c) => ({ like: c.like, n: c.n, in: 1, look: c, kin: kin(c), ...at }))];
   });
   /* 몸에 지닌 것 모두: 쥔 것, 입은 것, 업은 것과 거기 담긴 것. 어디로 가도 함께 간다 */
-  const borne = (m) =>
-    once(m, 'borne', () => [...inHand(m), ...['worn', 'back'].flatMap((on) => (m.self[on] ?? []).flatMap((o, i) => [o, ...(o.in ?? [])].map((q) => ({ like: q.like, n: q.n ?? 1, look: q, kin: kin(q), p: m.self.p, was: m.t, since: m.t, t: m.t, /* 몸의 어디에 몇째로 걸친 것인가 */ on: { [on]: i }, ...(q === o ? {} : { in: 1 }) }))))]);
+  const carried = (m, self) => [...inHand(m, self), ...['worn', 'back'].flatMap((on) => (self[on] ?? []).flatMap((o, i) => [o, ...(o.in ?? [])].map((q) => ({ like: q.like, n: q.n ?? 1, look: q, kin: kin(q), p: m.self.p, was: m.t, since: m.t, t: m.t, /* 몸의 어디에 몇째로 걸친 것인가 */ on: { [on]: i }, ...(q === o ? {} : { in: 1 }) }))))];
+  const borne = (m) => once(m, 'borne', () => carried(m, m.self));
   /* 사는 데: 거기서 사는 것이 가장 싸게 먹히는 데(cand 가 한 시간마다 견준다) */
   const base = (m) => m.den?.p ?? (m.bed !== null && m.bed !== undefined ? C.first[m.bed].p : (m.places[0]?.p ?? m.self.p));
   /* 몸의 느낌 모두: 필요마다, 그리고 앓는 만큼과 다친 만큼 */
@@ -92,7 +92,7 @@ export const make = (C, M, X, R) => {
       else if (s.p[1] > p[1] + 0.1) L.set('o ' + A.same(s.kin), 1);
     }
     /* 몸에 걸친 것은 늘 입던 것에서 얼마나 더하고 덜한지로 센다 */ const c = (k, n) => ((x) => (x ? L.set(k, x) : L.delete(k)))((L.get(k) ?? 0) + n);
-    for (const s of borne(m)) s.on ? c('c ' + A.same(s.kin), 1) : by(s, 0);
+    for (const s of me.hands === m.self.hands ? borne(m) : carried(m, me)) s.on ? c('c ' + A.same(s.kin), 1) : by(s, 0);
     for (const i of usual) c('c ' + i, -1);
     if (pool(m, p) !== null) L.set('u ' + A.same(pool(m, p)), 1);
     return [...sky(m, p).map(([i, w]) => ['p ' + pose + ' ' + i, w]), ...L, ...Object.keys(me.g).filter((g) => edge(me.g[g]) > 0.01).map((g) => ['x ' + g, edge(me.g[g])])];
@@ -105,7 +105,7 @@ export const make = (C, M, X, R) => {
     const late = key.startsWith('l '),
       [k, a, d] = (late ? key.slice(2) : key).split(' '),
       s = m.seen[key],
-      /* 처음 기억에 잰 것인가. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 삼키거나 깔고 덮어 본 적 없는 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것, 그리고 나중에 오는 것 가운데 처음 기억에 없는 것 */ old = k !== 'w' && !(k === 'c' && !A.clad(+a)) && !('euo'.includes(k) && !A.tried(k, +a)) && (!late || (k === 'e' && !!A.late?.(+a))) && !(k === 'n' && (d === '0' ? !A.touch(+a) : A.gaps(+a).length && !A.gaps(+a).includes(+d))),
+      /* 처음 기억에 잰 것인가. 잴 때는 떠난 뒤와 삼킨 뒤 여섯 시간까지 지켜봤으므로, 나중에 오는 것도 그것을 재 봤으면 재 본 것이다. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 입거나 삼키거나 깔고 덮어 본 적 없는 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것 */ old = k !== 'w' && !(k === 'c' && !A.clad(+a)) && !('euo'.includes(k) && !A.tried(k, +a)) && !(k === 'n' && (d === '0' ? !A.touch(+a) : A.gaps(+a).length && !A.gaps(+a).includes(+d))),
       /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'c' || k === 'u' || k === 'o' || k === 'e' ? akin(m, +a) : 1,
       got = old ? { held: HELD, like } : {};
     if (!s) return { key, x, b: belief(m, key), n: {}, one: (late ? LATE : 1) * (k === 'w' ? 1 : A.span(k)), ...got };
@@ -117,8 +117,8 @@ export const make = (C, M, X, R) => {
   const able = (m, key) => ((n, w) => ((c, all) => (c === null ? all : akin(m, n) * c + (1 - akin(m, n)) * all))(A.can(n, w), A.canLike(n, w)))(+key.split(' ')[1], key[0]);
   // 그것이 느낌 g 에 어떨지 모르는 만큼. 많이 겪은 것일수록, 안 될 줄 아는 것일수록 작다
   const dim = (m, key, g) => able(m, key) * unsure(once(m, 'dim ' + key, () => cue(m, key, 1)), g, how(m));
-  /* x 만큼 h 시간에 걸쳐 해 보면 그 모르는 폭 가운데 드러나는 몫 */
-  /* 바닥에 가 있는 느낌은 더 풀리는지 느낄 수 없다. 남은 만큼만 드러난다(credit 의 blind 와 같다) */ const bares = (m, key, g, x, h) => Math.min(1, (m.self.g[g] ?? 0) / dim(m, key, g)) * shows(once(m, 'dim ' + key, () => cue(m, key, 1)), g, x, h, how(m));
+  /* x 만큼 h 시간에 걸쳐 더 해 보면 그 모르는 폭 가운데 드러나는 몫. 해 보고 아직 돌아보지 않은 만큼은 곧 드러날 것이라, 그 위에 더 드러날 만큼만이다. 바닥에 가 있는 느낌은 더 풀리는지 느낄 수 없다. 남은 만큼만 드러난다(credit 의 blind 와 같다) */
+  const bares = (m, key, g, x, h) => ((c, was) => Math.min(1, (m.self.g[g] ?? 0) / dim(m, key, g)) * (shows(c, g, was + x, h, how(m)) - (was > 0 ? shows(c, g, was, h, how(m)) : 0)))(once(m, 'dim ' + key, () => cue(m, key, 1)), m.ep?.sum[key] ?? 0);
   // 느낌 g 를 풀 것을 찾아 나서면 얼마 만에 찾나(분). 찾아본 만큼 겪은 것으로 바뀐다
   const search = (m, g) => ((h) => (h ? (SEEK + h.min) / (1 + h.got) : SEEK))(m.hunt[g]);
   // 거기를 old 분 만에 다시 보면 느낌 g 를 풀 것이 새로 있을 만큼 0 ~ 1. 오래 안 본 데일수록 크고, 여태 다시 보고도 못 찾은 때(saw)가 쌓일수록 작다. 하루보다 오래된 것은 다 같다
@@ -180,11 +180,18 @@ export const make = (C, M, X, R) => {
       if (n > 0) for (const [k, w] of L) did(k, n * w);
     };
     let left = h,
-      pose = m.ep.pose;
-    for (const d of v.did) {
+      pose = m.ep.pose,
+      hands = v.self.hands;
+    /* 몸짓마다 그때 손에 있던 것: 지금 손에 있는 것에서 거꾸로, 그 뒤에 쥔 것은 빼고 놓은 것은 도로 든다 */ const had = v.did.map(() => hands);
+    for (const [i, d] of [...v.did.entries()].reverse()) {
+      const lost = (d.left ?? []).map((x) => m.felt?.hands.find((q) => q.like === x.like) ?? ((s) => s && { ...s.look, like: x.like, n: x.n })(things(m).find((s) => s.like === x.like && !s.in && s.hand === undefined))).filter(Boolean);
+      if (d.got?.length || lost.length) hands = [...hands.filter((q) => !(d.got ?? []).some((x) => x.like === q.like)), ...lost];
+      had[i] = hands;
+    }
+    for (const [i, d] of v.did.entries()) {
       if (d.do === 'pose' && !d.no) pose = d.act.pose;
       const n = Math.min(left, d.sec / 3600);
-      spend(about(m, { ...v.self, p: d.at, pose, act: { do: d.do } }), n);
+      spend(about(m, { ...v.self, hands: had[i], p: d.at, pose, act: { do: d.do } }), n);
       left -= n;
     }
     spend(v.did.length ? about(m, v.self) : m.ep.now, left);

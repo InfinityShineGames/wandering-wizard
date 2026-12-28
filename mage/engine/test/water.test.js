@@ -158,6 +158,21 @@ test('땅의 끝을 넘은 것은 묶여 있었어도 떠나고, 밀려 넘어�
   m.run(130);
   ok.ok(m.own.bodies.read.of(k).alive && m.at(1)[0] < m.own.ground.read.half, String(m.at(1)));
 });
+test('땅의 끝 너머로 던져진 몸도 떨어진 높이만큼 다친다. 끝에 그냥 서 있으면 안 다친다', () => {
+  const flung = (x, h, v = 6) => {
+    const w = scene([], { people: [man(1, [x, 0, 0])], plans: { 1: [[rest(1e6)]] } }),
+      k = w.k(1),
+      t = w.own.time.read.now(),
+      p = [x, h, 0];
+    w.bench.sub.submit([['things.move', k, 1, w.T.of(k).at, { way: [p, p], from: t, v: 0, end: t + 1, q: [0, 0, 0, 1], falls: 1, go: { v: [v, 0, 0], w: [0, 0, 0] } }]], 0);
+    w.run(30);
+    const b = w.own.bodies.read.of(k);
+    return { hurt: Object.values(b.wounds).reduce((a, v) => a + v, 0), out: w.at(1)[0] > w.own.ground.read.half, y: w.at(1)[1] };
+  };
+  const [far, edge, still] = [flung(0, 8), flung(7, 8), flung(7.9, 0, 0)];
+  ok.ok(far.hurt > 50 && Math.abs(edge.hurt - far.hurt) < 0.3 * far.hurt && still.hurt < 1, JSON.stringify([far, edge, still]));
+  ok.ok(![far, edge, still].some((o) => o.out || Math.abs(o.y) > 0.3));
+});
 test('기둥에 매인 채 뜬 통나무도 물에 밀려 돈다. 물이 빠를수록 물길과 나란해지고, 떠나가지는 않는다', () => {
   const moor = (slope) => {
     const S2 = Math.SQRT1_2,

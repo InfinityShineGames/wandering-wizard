@@ -49,7 +49,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
         const [n, h] = X[j],
           [p, q] = [X[(j + 1) % 3], X[(j + 2) % 3]].sort((x, y) => y[1] - x[1]),
           cut = p[1] > 2 * q[1] ? [-2 / 3, 0, 2 / 3] : [0];
-        for (const s of [1, -1]) for (const c of cut) L.push({ a: b.c.map((v, i) => v + n[i] * h * s + p[0][i] * p[1] * c), n: n.map((v) => v * s), d: h, S: (4 * p[1] * q[1] * r) / cut.length });
+        for (const s of [1, -1]) for (const c of cut) L.push({ a: b.c.map((v, i) => v + n[i] * h * s + p[0][i] * p[1] * c), n: n.map((v) => v * s), d: h, /* 위아래로 걸친 만큼의 반 */ e: (Math.abs(p[0][1]) * p[1]) / cut.length + Math.abs(q[0][1]) * q[1], S: (4 * p[1] * q[1] * r) / cut.length });
       }
     });
     return L;

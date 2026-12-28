@@ -133,14 +133,14 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       l = 0,
       v0 = 0,
       bed = 0;
-    for (const { a, n, S, H, d: mine } of v.L) {
+    for (const { a, n, e, S: all, H, d: mine } of v.L) {
+      /* 물낯에 걸친 겉은 드러난 만큼만 공기를 만난다 */ const wet = y === null ? 0 : Math.max(0, Math.min(1, (y - a[1] + e) / (2 * e + 1e-6))),
+        S = all * (1 - wet);
+      l += all * wet;
       const own = Math.min(mine, skin) / me.lead;
-      if (n[1] < -0.7) bed += S * touching(cloak.soil + own);
+      if (n[1] < -0.7) bed += all * touching(cloak.soil + own);
       const g = ground.y(a[0], a[2]) ?? -1e9;
-      if (y !== null && y > a[1]) {
-        l += S;
-        continue;
-      }
+      if (wet === 1) continue;
       let far = H.length ? H[0].gap : Infinity,
         d = 0,
         R = 0,
@@ -320,6 +320,8 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     /* 옆이 막힌 불은 찬 공기가 덜 섞여 불길이 그만큼 센 불처럼 뜨겁고 높다(벽과 구석의 불, Zukoski). 그래도 제 밑넓이로 올라오는 열보다 셀 수는 없다 */ return Math.min(60000, near + (dy > -0.01 ? Math.min(f.W / f.site.under, plume(f.W / f.site.side, dy)) * strays(off - r, dy) : 0)) * pass;
   };
   // 이 자리가 받는 열 { q W/㎡, fire 그 가운데 불에서 온 것, all 그 불들이 내는 열(W), by 가장 많이 준 것, dir 그것이 있는 쪽 }. 사람이 불가를 찾을 때도, 말릴 때도, 델 때도 같은 값이다. k 는 받는 것, B 를 주면 그 상자들에서 저마다 가장 가까운 겉이 받는다
+  // 데우는 것의 가장 뜨거운 데(도): 불꽃이나 숯불이거나 제 겉
+  const hottest = (f) => Math.max(things.of(f.k).s.heat, f.W ? TOP[f.ember ? 1 : 0] : 0);
   const warmth = (p, r = 0.15, k = 0, B = null) => {
     const Q = [],
       F = [],
@@ -343,7 +345,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
           /* 겉에서 가장 많이 받는 데가 받는 열이다. 빛은 가장 가까운 데가, 넓어지며 오르는 김은 그보다 위가 더 받는다. 불길은 제 키의 셋에 하나까지 고르게 뜨겁다(McCaffrey) */ v = Math.max(...cast(f, B, k).at.map((c) => gives(f, c.to, 0, k, c)));
         } else v = gives(f, p, r, k);
         Q.push(v);
-        if (v > 0) peak = Math.max(peak, o.s.heat ?? 0, f.W ? TOP[f.ember ? 1 : 0] : 0);
+        if (v > 0) peak = Math.max(peak, hottest(f));
         if (f.W) {
           F.push(v);
           all += f.W;
@@ -365,6 +367,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     fires: now,
     hots,
     warmth,
+    hottest,
     gives,
     // 물 kg 이 이 겉에 닿으면 [김이 되는 kg, 식는 만큼(도)]. 100도까지 식히는 데 드는 만큼만 김이 된다
     quench: (k, kg) => {

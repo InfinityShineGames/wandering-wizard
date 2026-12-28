@@ -3,14 +3,16 @@
 import { PACK } from '../0-kernel/mash.js';
 import { able, dies, fronts, pace, turned, warm } from '../0-kernel/stuff.js';
 export const needs = {
-  read: ['things.all', 'things.of', 'things.thaws', 'things.still', 'things.kept', 'things.cave', 'joins.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now'],
+  read: ['things.all', 'things.of', 'things.thaws', 'things.still', 'things.kept', 'things.cave', 'joins.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now', 'sky.air'],
   submit: ['things.turn', 'things.shape'],
 };
 const /* 고인 것이 퍼지다 멎는 두께(m): 겉이 당기는 힘과 제 무게가 맞서는 데. 녹은 밀랍 3.3mm */ POOL = 0.0033,
   /* 다 누레진 것을 1로, 이만큼까지 검어진다 */ BLACK = 3,
+  /* 둘레와 이만큼(도) 안으로 다른 것은 이만큼마다 한 번, 그동안의 것을 한꺼번에 센다(초). 빠르기만을 위한 것이고 heat 와 같다. 잠정 */ FAST = 20,
+  TEN = 600,
   /* 숯이 되는 [온도, 초]: 300도의 얇은 것이 열 분이다(나무를 볶는 온도 200 ~ 300도의 값). 잠정 */ COALS = [200, 614400];
 export const make = (read, submit, truth, known) => {
-  const { things, fire, time, joins } = read;
+  const { things, fire, sky, time, joins } = read;
   // 굳어 있던 것이 녹아 남은 것끼리 안 닿게 되면 제 모양으로 못 서고, 그릇이 받치는 데까지 퍼진다. 식으면 퍼진 그대로 굳는다
   const melts = (o) => {
     const f = things.form(o.k);
@@ -53,11 +55,13 @@ export const make = (read, submit, truth, known) => {
   };
   return {
     run: (T) => {
-      const t = time.now();
+      const t = time.now(),
+        air = sky.air(t);
       /* 물건마다 저 하나만 보므로 차례를 타지 않는다. 재가 된 것은 한 무더기로 합쳐질 수 있어 그때그때 다시 본다 */ for (const { k } of things.all()) {
-        const o = things.of(k);
-        if (!o) continue;
-        const ops = [...one(o, T, t), ...(fire.of(k) ? [] : melts(o))];
+        const o = things.of(k),
+          sec = !o ? 0 : Math.max(Math.abs(o.s.heat - air), Math.abs((o.s.core ?? air) - air)) > FAST ? T : t % TEN ? 0 : TEN;
+        if (!sec) continue;
+        const ops = [...one(o, sec, t), ...(fire.of(k) ? [] : melts(o))];
         if (ops.length) submit(ops, k);
       }
     },

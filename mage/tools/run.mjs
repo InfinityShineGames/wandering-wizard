@@ -61,9 +61,10 @@ const tickets = () => fs.readdirSync(HOME).filter((f) => f.startsWith('wait-') &
 /* 시험이 아닌 명령(-- 뒤에 적은 것)은 십 분 넘게도 돈다. 12-29에 그런 것 둘이 자리를 다 차지해 시험 열이 8분을 기다렸다. 자리 하나는 늘 시험에 비워 두고, 줄에서도 십 분 늦게 온 것으로 친다 */ const LATE = 600000,
   slow = (f) => /^wait-\d+-c-/.test(f),
   full = () => Array.from({ length: LINES }, (_, i) => held(`${HOME}/seat-${i}`)).filter((o) => o?.slow).length >= LINES - 1;
-/* 자리 하나를 얻는다. 먼저 온 것부터. 돌려주는 것을 부르면 자리를 내놓는다 */ export const seat = async (what, tell = () => {}, first = false, long = /^바로 띄움 (?!.*\.test\.)/.test(what)) => {
+/* 자리 하나를 얻는다. 먼저 온 것부터. 돌려주는 것을 부르면 자리를 내놓는다 */ /* behind 를 주면 그 표 바로 뒤에 선다 */ export const seat = async (what, tell = () => {}, first = false, long = /^(하루 |바로 띄움 (?!.*\.test\.))/.test(what), behind = null) => {
   fs.mkdirSync(HOME, { recursive: true });
-  /* 합치는 문은 앞에 선다 */ const mine = `wait-${first ? 0 : 1}${String(Date.now() + (long ? LATE : 0)).padStart(15, '0')}-${long ? 'c' : 't'}-${process.pid}-${process.hrtime.bigint()}`,
+  /* 합치는 문은 앞에 선다 */ const turn = behind ? String(+behind.match(/^wait-(\d+)/)[1] + 1).padStart(16, '0') : `${first ? 0 : 1}${String(Date.now() + (long ? LATE : 0)).padStart(15, '0')}`,
+    mine = `wait-${turn}-${long ? 'c' : 't'}-${process.pid}-${process.hrtime.bigint()}`,
     leave = hold(`${HOME}/${mine}`, { what });
   try {
     for (let n = 0; ; n++) {
@@ -81,6 +82,36 @@ const tickets = () => fs.readdirSync(HOME).filter((f) => f.startsWith('wait-') &
   } finally {
     leave();
   }
+};
+/* 십 분 넘게 도는 하나(하루 재기)가 자리를 나눠 쓴다. every 마다 줄에 선 명령 after 개를 먼저 보내고 잇는다. 그동안 그 프로세스는 그 자리에 멈춰 있다. 돌려주는 것을 부르면 자리를 놓는다
+   12-29에 하루 재기가 명령의 자리 하나를 10분 넘게 쥐어, 검토하는 이의 짧은 장면 열둘이 그 뒤에 섰다 */ export const share = (pid, what, free, { every = 180000, after = 3, on = () => {} } = {}) => {
+  let mine = free,
+    done = false;
+  const t = setInterval(async () => {
+    const L = mine ? tickets().filter(slow) : [];
+    if (!L.length || done) return;
+    const give = mine;
+    mine = null;
+    try {
+      process.kill(pid, 'SIGSTOP');
+    } catch {
+      return void (mine = give);
+    }
+    on(true);
+    give();
+    const got = await seat(what, () => {}, false, true, L[Math.min(after, L.length) - 1]);
+    if (done) return got();
+    mine = got;
+    on(false);
+    try {
+      process.kill(pid, 'SIGCONT');
+    } catch {}
+  }, every);
+  return () => {
+    done = true;
+    clearInterval(t);
+    mine?.();
+  };
 };
 // ── 지문
 const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(path.join(d, f.name)) : [path.join(d, f.name)])) : []),
