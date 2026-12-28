@@ -1,3 +1,4 @@
 #!/bin/sh
-# 검토가 밀렸으면 커밋하지 않는다
-exec node "$(git rev-parse --show-toplevel)/mage/tools/pulse.mjs" check
+# 검토가 밀렸으면 커밋하지 않는다. main 에 엔진을 바꾸려면 법칙 카드가 모두 판정을 받아야 한다(mage/docs/LAWS.md)
+R="$(git rev-parse --show-toplevel)/mage/tools"
+node "$R/pulse.mjs" check && node "$R/laws.mjs" check
