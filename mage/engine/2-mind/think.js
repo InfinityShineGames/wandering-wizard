@@ -16,6 +16,7 @@ const TRIES = 3,
   STROLL = 1.35,
   /* 해 보고 안 된 것을 처음 다시 해 보기까지(초). 거듭되면 두 배씩. 잠정 */ FIRST = 60,
   /* 차례를 다 바꿔 가며 견주는 일의 수. 나머지는 그 뒤에 선다 */ MANY = 5;
+/* 마지막으로 견준 것들 { L 견준 차례대로, out 앞섰는데 할 길이 없어 넘긴 것들 }과 그 뜻을 푸는 데 드는 자 { C, P }. 들여다보는 도구(tools/why.mjs)만 읽는다. 마음도 법칙도 안 읽고 저장하지 않는다 */ export const compared = new WeakMap();
 const same = (a, b) => a.what === b.what && JSON.stringify(a.key ?? {}) === JSON.stringify(b.key ?? {});
 export const make = (C, M, W) => {
   const X = { ...tools(C, M, W), /* 어디가 덮였다고 믿나 */ T: nature(C, M, W) },
@@ -119,7 +120,7 @@ export const make = (C, M, W) => {
   // 참을 만큼 막힌 쪽으로 다시 나서는 차례인가. 무슨 일을 하러 가든 거기는 막혀 있다. 사람에게 막혀 줄 서는 것이면 갑절을 참는다
   const jammed = (m, acts) => {
     const g = acts.find((o) => o.act.do === 'go' && o.act.path);
-    return !!g && jams(m, g.act.path) > PATIENT * (1.5 - m.nature.성미) * (acts.some((o) => o.queue) ? 2 : 1);
+    return !!g && jams(m, g.act.path) > PATIENT * (0.5 + m.nature.고집) * (acts.some((o) => o.queue) ? 2 : 1);
   };
   const drop = (m, id) => (m.aims = m.aims.filter((a) => a.id !== id));
   // 이어 갈 뜻을 남는 뜻에 적는다. 때가 되면 떠올릴 것이면 그때도 뜻에 적는다
@@ -239,6 +240,8 @@ export const make = (C, M, W) => {
     }
     if (C.lore) first(x.L);
     const L = x.L.sort(order);
+    const seen = { t: m.t, L, out: [], C, P };
+    compared.set(m, seen);
     speak();
     /* 하던 일의 지금 값. 뜻이 지워졌으면 할 까닭도 없다. 쉬는 것은 벌여 놓은 일이 아니므로, 쉴 까닭이 없어졌으면 그만둔다. 까닭이 있어 기다리는 쉼은 뜻(id)이나 줄(queue)로 적혀 있다 */ const now = m.doing?.acts[m.self.act?.i],
       idle = now?.act.do === 'rest' && !now.queue,
@@ -248,7 +251,7 @@ export const make = (C, M, W) => {
       Q = [...L];
     while (Q.length) {
       const c = Q.shift(),
-        /* 앞의 것이 안 되면, 그것을 뺀 남은 것으로 차례를 다시 견준다. 첫째 뒤에 하려던 일이 지금 하기에 좋은 일은 아니다 */ next = () => C.lore && Q.length && (first(Q), Q.sort(order));
+        /* 앞의 것이 안 되면, 그것을 뺀 남은 것으로 차례를 다시 견준다. 첫째 뒤에 하려던 일이 지금 하기에 좋은 일은 아니다 */ next = () => (seen.out.push(c), C.lore && Q.length && (first(Q), Q.sort(order)));
       if ((tried[c.what] = (tried[c.what] ?? 0) + 1) > TRIES) continue;
       W.lost(m);
       const raw = c.plan(),

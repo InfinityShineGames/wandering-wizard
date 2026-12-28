@@ -102,19 +102,19 @@ test('하면 손에 밴다. 서툴러도 다 치댄 것은 덩이다: 우연이 
     ok.ok(lump(w, '메밀'));
   }
 });
-test('세운 통나무를 도끼로 내리치면 쪼개져 장작이 되고, 누인 것을 내리치면 두 도막이 난다. 날이 없으면 아무것도 안 된다', () => {
+test('세운 통나무를 도끼로 내리치면 결을 따라 거듭 쪼개지고, 누인 것을 내리치면 짧은 도막이 난다. 날이 없으면 아무것도 안 된다', () => {
   const run = (up, tool = '도끼') => {
     const q = up ? [-0.7071067811865476, 0, 0, 0.7071067811865476] : undefined,
       p = [0, up ? 0.578 : 0, 0],
-      w = live(yard('sky', { first: [{ kind: '통나무', at: { p, ...(q ? { q } : {}) } }, { kind: tool, at: { p: [0.6, 0, 0.6] } }], people: [one(1, [0, 0, 0.7], { dir: [0, -1], skill: { '장작 패기': 1 } })] }), { plans: { 1: [[{ act: { do: 'join', how: 'grip', what: { p: [0.6, 0, 0.6], like: tool }, n: 1 } }, { act: { do: 'force', with: { hand: 0 }, on: { p, like: '통나무' }, dir: [0, -1, 0], size: 1 }, till: { give: 0 }, for: 9000 }, rest(9)]] } }),
+      w = live(yard('sky', { first: [{ kind: '통나무', at: { p, ...(q ? { q } : {}) } }, { kind: tool, at: { p: [0.6, 0, 0.6] } }], people: [one(1, [0, 0, 0.7], { dir: [0, -1], skill: { '장작 패기': 1 } })] }), { plans: { 1: [[{ act: { do: 'join', how: 'grip', what: { p: [0.6, 0, 0.6], like: tool }, n: 1 } }, ...Array(3).fill({ act: { do: 'force', with: { hand: 0 }, on: { p, like: '통나무' }, dir: [0, -1, 0], size: 1 }, till: { give: 0 }, for: 3000 }), rest(9)]] } }),
       kg = w.kg();
     w.run(9100);
     near(w.kg(), kg, 1e-5);
-    return [w.many('장작') > 4, w.many('통나무')];
+    return [w.many('통나무') > 3, w.many('장작') === 0, w.all('통나무').every((o) => o.shape && Math.max(...o.shape[0].plate ? [o.shape[0].a] : [0]) > 0.5), w.many('통나무')];
   };
-  ok.deepEqual(run(1), [true, 0]);
-  ok.deepEqual(run(0), [false, 2]);
-  ok.deepEqual(run(1, '그릇'), [false, 1]);
+  /* 긴 채로 여럿이 된다 */ ok.deepEqual(run(1).slice(0, 3), [true, true, true]);
+  ok.ok(run(0)[3] > 1 && !run(0)[2]);
+  ok.equal(run(1, '그릇')[3], 1);
 });
 test('맷돌을 맨손으로 돌리면 그 위의 밀이 갈린다. 둘이 돌리면 절반이다. 내리누르거나, 밀만 비비거나, 위에 없으면 안 갈린다', () => {
   const run = ({ n = 1, dir = [1, 0, 0], on = '맷돌', x = 0 } = {}) => {
@@ -142,7 +142,7 @@ test('두 손으로 비비는 억새는 그 자리에서 꼬인다. 같은 힘�
     const w = live(yard(kind === '걸상' ? 'sky' : 'brook', { first: [{ kind, at: { p: [0, 0, 0] } }], people: [one(1, [0, 0, 0.7], { dir: [0, -1], skill: { '끈 꼬기': 1 } })] }), { plans: { 1: [[{ ...push(kind, [0, 0, -1]), for: 60 }, rest(9)]] } });
     w.run(70);
     const o = w.all(kind)[0];
-    return [w.T.at(o.k, 0).p[2] < -0.1, (o.s.work?.rub ?? 0) > 500];
+    return [w.T.at(o.k, 0).p[2] < -0.1, Object.entries(o.s.work ?? {}).some(([n, v]) => n.startsWith('twist:') && v > 500)];
   };
   ok.deepEqual(run('억새'), [false, true]);
   ok.deepEqual(run('걸상'), [true, false]);
@@ -304,7 +304,9 @@ test('저장해 이어도, 번호를 새로 매겨도 같다', () => {
   ok.equal(JSON.stringify(b.save().own), JSON.stringify(a.save().own));
   const c = live(L, { ...P(), salt: 7 });
   c.run(5700);
-  for (const k of ['마', '끈', '재']) ok.equal(c.many(k), a.many(k));
+  for (const k of ['마', '억새', '재']) ok.equal(c.many(k), a.many(k));
+  const cord = (w) => w.all('억새').map((o) => o.shape);
+  ok.equal(JSON.stringify(cord(c)), JSON.stringify(cord(a)));
   ok.equal(JSON.stringify(c.all('마').map((o) => o.s)), JSON.stringify(a.all('마').map((o) => o.s)));
-  ok.ok(a.many('끈') === 10 && a.all('마')[0].s.set > 0.99);
+  ok.ok(a.bench.from.strand(a.all('억새')[0].k).long > 10 && a.all('마')[0].s.set > 0.99, JSON.stringify(a.all('억새')[0].s));
 });

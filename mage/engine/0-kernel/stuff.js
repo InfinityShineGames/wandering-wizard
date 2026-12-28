@@ -1,9 +1,19 @@
 // 속의 셈. 물건은 성분 몇이 얼마씩 섞인 것이고(몫, 합이 1), 성분은 수만 가진 줄이다. 여기서는 그 수만 읽는다: 성분의 이름도 물건의 이름도 모른다
-// 성분의 수 { boils 이 온도에 김이 된다, sets 이 온도를 넘으면 굳는다, needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 만큼, nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg) }
+// 성분의 수 { boils 이 온도에 김이 된다, sets 이 온도를 넘으면 굳는다, needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 만큼, nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg), c 1kg을 1도 데우는 열(J) }
 import { twice } from './num.js';
+import { steamy } from './steam.js';
 const near0 = (v, x) => (x === undefined ? 0 : v * x);
+// 김이 보이나. 겉에서 나온 물기(e, kPa)가 둘레의 공기(ta 도, ea kPa)와 섞이며, 섞인 공기가 머금지 못하는 만큼이 물방울이 된다. 그 짙기를 앞뒤로 size(m)만큼 겹쳐 본 것(광학 두께)
+// 물기 1kPa 는 공기 1㎥에 7.4g. 5㎛ 물방울 1g/㎥는 1m에 0.3 을 가린다
+export const mists = (e, T, ta, ea, size) => {
+  let most = 0;
+  for (const f of [0.15, 0.3, 0.5, 0.75]) most = Math.max(most, ea + (e - ea) * f - steamy(ta + (T - ta) * f));
+  return 0.3 * 7.4 * most * size;
+};
+/* 바탕과 이만큼 달라야 눈에 띈다: 맨눈의 대비 역치 5%(기상 가시거리의 정의) */ export const HAZE = 0.05;
 // 썩히는 것이 먹은 것 가운데 부식으로 남는 몫. 나머지는 숨이 되어 나간다. 잠정
-const HUMUS = 0.3;
+const HUMUS = 0.3,
+  /* 부식 1kg을 1도 데우는 열(J). 흙의 성분 표 */ MOLD = 1800;
 // 몫을 한 번 더해 둔다. of { 성분: 몫 }, stuff { 성분: 수의 줄 }. 속이 안 적힌 것(돌, 쇠)은 익지도 썩지도 않는다
 // { sap 품은 물의 몫, sets [[온도, 드는 물, 몫]], bind 붙든 물, food 마른 속(재로 남을 것은 빼고)에서 썩히는 것이 먹을 만큼, browns, rich 질소(썩어야 나온다), ripe 질소(벌써 나와 있다), old 벌써 삭은 몫, harm, ash 마른 속에서 재로 남는 몫, heat 마른 속 1kg의 열, rows }
 export const mix = (of, stuff) => {
@@ -19,12 +29,13 @@ export const mix = (of, stuff) => {
     sets: R.filter(([, r]) => r.sets !== undefined).map(([x, r]) => [r.sets, r.needs ?? 0, x]),
     bind: sum((r) => r.binds),
     /* 돌 같은 껍질은 빼고 센다 */ food: sum((r) => r.feeds) / Math.max(1e-9, dry - sum((r) => r.ash)),
-    /* 다 썩으면 없어지는 몫 */ wanes: sum((r) => Math.min(1, r.feeds ?? 0)) * (1 - HUMUS),
+    /* 다 썩으면 없어지는 몫. 얼마나 빨리 먹히나(feeds)와 다 먹히면 얼마가 남나는 다른 일이다: 나무는 더딜 뿐 끝에는 거의 삭는다 */ wanes: sum((r) => (r.feeds > 0 ? 1 : 0)) * (1 - HUMUS),
     browns: sum((r) => r.browns) / dry,
     /* 썩힐 것이 없는데 질소가 있으면 벌써 다 삭은 것이다 */ rich: sum((r) => (r.feeds ? r.nitrogen : 0)),
     ripe: sum((r) => (r.feeds ? 0 : r.nitrogen)),
     old: sum((r) => (!r.feeds && r.nitrogen ? 1 : 0)) / dry,
     harm: sum((r) => r.harms),
+    /* 1도 데우는 열(J/kg): 물, 썩히는 것이 먹을 것, 그대로 남을 것이 저마다. 성분이 안 적힌 것은 재질의 값을 쓴다 */ warms: R.length ? { water: sap > 0 ? sum((r) => (r.boils === undefined ? 0 : r.c)) / sap : 4190, food: sum((r) => (r.boils === undefined && r.feeds > 0 ? r.c : 0)), rest: sum((r) => (r.boils === undefined && !(r.feeds > 0) ? r.c : 0)) } : null,
     ash: sum((r) => r.ash) / dry,
     heat: sum((r) => r.heat) / dry,
     /* 젖으면 붙는 만큼, 다 불리는 데 드는 물(kg). 마른 것 1kg에서 */ glue: sum((r) => r.glue) / dry,
@@ -32,6 +43,8 @@ export const mix = (of, stuff) => {
     rows: R,
   };
 };
+// 물을 뺀 속 1kg(싱싱할 때의)을 1도 데우는 열. 썩어 남은 것은 부식의 값이다
+export const warmsUp = (m, rot = 0) => m.warms.food * (1 - rot) + rot * m.wanes * (HUMUS / (1 - HUMUS)) * MOLD + m.warms.rest;
 // 지금 든 물이 얼마나 자유로운가 0 ~ 1(물활성). water 싱싱한 것 1kg에 지금 든 물(kg). 단것과 마른 가루는 물을 붙들고 안 내놓는다
 export const free = (m, water) => (water <= 1e-9 ? 0 : m.bind ? water / (water + m.bind) : 1);
 // 앞니가 부수는 단단함(Pa). 앞니의 힘 150N을 이 끝 30㎟에. 잠정
@@ -54,15 +67,15 @@ export const meal = (m, s, coarse = 0) => {
     kcal += near0(x * b * (1 - r) * d, q.kcal);
     left += x * b * (1 - Math.min(1, (q.kcal ?? 0) / 4000) * d);
   }
-  /* 속이 안 적힌 것(돌, 쇠)은 통째로 남는다 */ return { kcal, harm: m.harm * b + FOUL * r * r, left: m.rows.length ? STOOL * left : 1 };
+  /* 속이 안 적힌 것(돌, 쇠)은 통째로 남는다 */ return { kcal, harm: m.harm * b + FOUL * Math.max(0, r * r + (s.foul ?? 0)), left: m.rows.length ? STOOL * left : 1 };
 };
 // 굳을 수 있는 몫 0 ~ 1. 물이 모자라면 그만큼은 굳지 못한다
 export const able = (m, water) => {
   const all = m.sets.reduce((s, q) => s + q[2], 0);
   return all ? m.sets.reduce((s, [, n, x]) => s + x * (n ? Math.min(1, water / (n * x)) : 1), 0) / all : 0;
 };
-// 흙을 기름지게 하는 질소(kg). 싱싱한 것 1kg에서. 썩은 만큼만 나온다
-export const manure = (m, s) => (m.rich * (s.rot ?? 0) + m.ripe) * (1 - (s.burnt ?? 0));
+// 흙을 기름지게 하는 질소(kg). 싱싱한 것 1kg에서. 썩은 만큼만 나온다. freed 섞이며 고르지 않게 풀려나 있던 만큼
+export const manure = (m, s) => Math.max(0, m.rich * (s.rot ?? 0) + (s.freed ?? 0) + m.ripe) * (1 - (s.burnt ?? 0));
 // 썩는 빠르기가 온도를 따라 달라지는 만큼. 20도가 1, 10도에 두 배 반(물고기는 세 배 남짓, FAO). 얼면 멈추고 60도 가까이에서 죽는다
 export const warm = (T) => (T <= -2 ? 0 : twice((1.322 * (Math.min(T, 38) - 20)) / 10) * (T < 0 ? (T + 2) / 2 : T > 38 ? Math.max(0, (58 - T) / 20) : 1));
 // 물이 이만큼 자유로울 때 썩히는 것이 얼마나 사나. 0.62 밑에서는 아무것도 못 살고 0.8까지는 마른 데 사는 곰팡이뿐이다(Manitoba · FAO). 세제곱은 옛 자료의 마른 나물과 빵에 맞췄다. 잠정

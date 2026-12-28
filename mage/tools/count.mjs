@@ -1,0 +1,68 @@
+// 정의(적힌 것만 읽고, 적힌 것은 다 읽는다)를 깨기 쉬운 줄을 무리마다 센다. 30분마다 pulse.mjs start 가 앞 검토의 커밋과 비교해, 늘었으면 막는다(사용자 지시 2026-12-28 21:29)
+//   node tools/count.mjs [커밋]              그 판의 수. 안 적으면 지금 폴더
+//   node tools/count.mjs <앞> <뒤>           무리마다 앞 → 뒤와, 는 줄
+//   node tools/count.mjs [커밋] "<무리>"      그 무리의 줄을 모두 보인다
+// 글자로 세는 것이라 정당한 줄도 섞인다. 늘었나 줄었나를 비교하는 자이지 판정이 아니다. 주석은 뺀다(「잠정」만 주석에서 센다)
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { sources, tree, asks, doc, text, left } from './big.mjs';
+const bare = (l) => l.replace(/\/\*.*?\*\//g, '').replace(/^\s*\/\/.*$/, '').replace(/^\s*\*.*$/, '').replace(/\s\/\/ .*$/, ''),
+  /* 비교하는 수 가운데 계산의 찌꺼기(1e-3 밑)와 0 · 1 은 뺀다 */ sharp = (l) => [...l.matchAll(/(?:<=?|>=?)\s*-?(\d+(?:\.\d+)?(?:e-?\d+)?)\b/g)].some((m) => +m[1] > 1e-3 && +m[1] !== 1),
+  G = {
+    '산 것인지': (l) => /bodies\.of\([^)]*\)\)?\s*(&&|\|\||\?|\)|;|=>)|!bodies\.of\(|\.alive\b|\bflesh\s*\?/.test(l),
+    표시: (l) => /\.flows\b|\bflows\(|\.soft\b|\.drapes\b|\.opens\b|\.mill\b|\.dull\b|\.ply\b|\.twig\b/.test(l),
+    물인지: (l) => /\.boils\b|boils\(/.test(l),
+    '물건 이름': (l) => /truth\.kinds|\.kind\s*===|kind\s*===|\.like\s*===/.test(l),
+    자세: (l) => /===?\s*'(lie|sit|stand|crawl|kneel)'|'(lie|sit|stand|crawl|kneel)'\s*:|\['stand'/.test(l),
+    '조각 수': (l) => /parts\[0\]|boxes\[0\]|parts\.length|boxes\.length|boxes\([^)]*\)\[0\]|shape\?\.\[0\]|shape\[0\]/.test(l),
+    나이: (l) => /\.age\b|\.sex\b/.test(l),
+    '맨 숫자': sharp,
+    '이름 붙은 숫자': (l) => /(?:<=?|>=?)\s*-?[A-Z][A-Z]{2,}\b/.test(l),
+  };
+export const GROUPS = [...Object.keys(G), '상수', '잠정', '지울 것'];
+const HAD = new Map();
+/* 그 판의 무리마다의 줄 [{ at 파일:줄, say }]. 「지울 것」은 기준이 적힌 문서가 있을 때만 */ export const count = (at) => {
+  if (HAD.has(at)) return HAD.get(at);
+  const T = Object.fromEntries(GROUPS.map((g) => [g, []]));
+  for (const [f, s] of sources(at))
+    if (/^engine\/[0-2]-/.test(f))
+      s.split('\n').forEach((raw, i) => {
+        const l = bare(raw),
+          q = { at: `${f.slice(7)}:${i + 1}`, say: l.trim().slice(0, 170) };
+        for (const g in G) if (G[g](l)) T[g].push(q);
+        if (raw.includes('잠정')) T['잠정'].push({ ...q, say: raw.trim().slice(0, 170) });
+      });
+  for (const Q of asks(tree(at)).values()) for (const q of Q) if (q.kind === '숫자') T['상수'].push({ at: `${q.file.slice(7)}:${q.line}`, say: q.say });
+  const D = doc(text(at, 'docs/BIG.md'));
+  T['지울 것'] = D.base ? left(D, JSON.parse(text(at, 'docs/laws.json') ?? '[]')).map((e) => ({ at: e.ref, say: '' })) : null;
+  HAD.set(at, T);
+  return T;
+};
+/* 앞 판에서 뒤 판으로 무리마다 { g, was, now, more 새로 생긴 줄 } */ export const compare = (a, b) => {
+  const A = count(a),
+    B = count(b);
+  return GROUPS.map((g) => {
+    if (!A[g] || !B[g]) return { g, was: A[g]?.length ?? null, now: B[g]?.length ?? null, more: [] };
+    const had = new Map();
+    for (const q of A[g]) had.set(q.say || q.at, (had.get(q.say || q.at) ?? 0) + 1);
+    const more = B[g].filter((q) => {
+      const n = had.get(q.say || q.at) ?? 0;
+      had.set(q.say || q.at, n - 1);
+      return n <= 0;
+    });
+    return { g, was: A[g].length, now: B[g].length, more };
+  });
+};
+export const grew = (R) => R.filter((r) => r.was !== null && r.now !== null && r.now > r.was);
+/* 검토 기록에 옮겨 적을 글 */ export const table = (R, why) => ['## 센 수', '', ...R.map((r) => `- ${r.g}: ${r.was ?? '못 셈'} → ${r.now ?? '못 셈'}${r.was !== null && r.now !== null && r.now !== r.was ? ` (${r.now > r.was ? '+' : ''}${r.now - r.was})` : ''}`), ...(why ? ['', `늘어난 까닭: ${why}`] : [])].join('\n');
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  const A = process.argv.slice(2),
+    show = GROUPS.find((g) => A.includes(g)),
+    [a, b] = A.filter((x) => x !== show);
+  if (show) for (const q of count(a ?? null)[show] ?? []) console.log(`${q.at}  ${q.say}`);
+  else if (b) {
+    const R = compare(a, b);
+    console.log(table(R));
+    for (const r of grew(R)) console.log(`\n${r.g} 이(가) 는 줄:\n` + r.more.map((q) => `  ${q.at}  ${q.say}`).join('\n'));
+  } else for (const [g, L] of Object.entries(count(a ?? null))) console.log(`${g} ${L?.length ?? '못 셈'}`);
+}

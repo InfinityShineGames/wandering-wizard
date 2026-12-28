@@ -17,6 +17,8 @@ const HOUR = 3600,
   /* 이만큼은 달라야 따로 겪어 본다. 좁힐수록 잘 알고 오래 걸린다. 잠정 */ APART = 0.2;
 // 하루의 어느 때, 어떤 하늘
 const SKIES = { 낮: [null, 11], 비: ['비', 11], 밤: [null, 22] };
+// 본 것과 맡은 것을 한 줄로
+const flat = ({ smell, ...l } = {}) => ({ ...l, ...smell });
 // 몸이 느끼는 것 모두
 const feel = (n) => ({ ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: Object.values(n.self.wounds).reduce((u, v) => u + v, 0) });
 export const make = (land, only) => {
@@ -90,7 +92,7 @@ export const make = (land, only) => {
         n = w.bench.sense.near(w.k(1)),
         /* 달라져 딴것이 되었으면 그 자리에 있는 것이 그것이다 */ o = me ? null : (s.things.find((x) => (x.i !== undefined ? x.i === 0 && x.like === undefined : x.like === a.like && Math.abs(x.p[0]) < 0.5)) ?? s.things.find((x) => x.i === undefined && !(b && x.like === b.like && Math.abs(x.p[0] - side) <= Math.abs(x.p[0])) && Math.abs(x.p[0]) < 0.3 && Math.abs(x.p[2]) < 0.3)),
         /* 가려서 안 보이는 것은 없어진 것이 아니다. 앞에 본 대로 둔다 */ hid = !me && !o && T.of(I[0]),
-        l = me ? { ...feel(n), ...(own.bodies.read.of(w.k(1)).alive ? {} : { dead: 1 }) } : o ? { ...(o.look ?? {}), ...(o.like !== undefined && o.like !== a.like ? { as: o.like } : {}) } : hid ? (out.at(-1)?.[1] ?? {}) : { gone: 1 },
+        l = me ? { ...feel(n), ...(own.bodies.read.of(w.k(1)).alive ? {} : { dead: 1 }) } : o ? { ...flat(o.look), ...(o.like !== undefined && o.like !== a.like ? { as: o.like } : {}) } : hid ? (out.at(-1)?.[1] ?? {}) : { gone: 1 },
         k = JSON.stringify(l),
         f = !me && own.fire.read.of(I[0]);
       if (k !== was) out.push([own.time.read.now() - t0, l, me ? {} : { s: T.of(I[0])?.s, ...(f ? { fire: { W: f.W, ember: f.ember } } : {}) }]);
@@ -132,7 +134,7 @@ export const make = (land, only) => {
   };
   const tell = (alone, near, sec, from = 0) => {
     const L = [],
-      names = new Set([...(alone ?? []), ...near].flatMap(([, l]) => Object.keys(l)).filter((n) => n !== 'as' && n !== 'in' && n !== 'dead'));
+      names = new Set([...(alone ?? []), ...near].flatMap(([, l]) => Object.keys(l)).filter((n) => n !== 'as' && n !== 'in' && n !== 'deep' && n !== 'dead'));
     for (const n of [...names].sort()) {
       const A = alone && series(alone, n),
         N = series(near, n);
@@ -189,7 +191,7 @@ export const make = (land, only) => {
       },
       eye = () => {
         const n = w.bench.sense.near(ks[0]);
-        return { ...n.weather, light: n.light };
+        return n.weather;
       },
       out = [];
     /* 얼마나 잠들어 있나: 열네 시간을 누워 있는다. 시작하는 때가 돌아가며 달라진다 */ if (nights) {

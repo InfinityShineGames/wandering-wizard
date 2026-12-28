@@ -57,6 +57,7 @@ export const make = (known) => {
     leaky: known.leaky,
     first,
     cells,
+    /* 땅에서 한 층 넘게 높은 데의 것이 있는 칸들 */ high: [...cells.keys()].filter((c) => c >= NN),
     grid,
     bars,
     spot,
