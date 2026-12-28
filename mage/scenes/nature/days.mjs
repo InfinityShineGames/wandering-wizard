@@ -7,7 +7,7 @@ const [file, seed = 1, days = 3, nat = '{}', food = 30, sec = 160] = process.arg
   S = spots(+seed),
   t0 = Date.now(),
   old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null,
-  w = scat(S, { nature: JSON.parse(nat), more: +food ? [{ kind: '익은 마', n: +food, at: { p: [S.cooked[0] + 0.5, 0, S.cooked[1] + 0.5] } }] : [], ...(old ? { saved: old.w } : {}) }),
+  /* 세계가 서는 고장이 있어도 며칠을 본다 */ w = scat(S, { loose: 1, nature: JSON.parse(nat), more: +food ? [{ kind: '익은 마', n: +food, at: { p: [S.cooked[0] + 0.5, 0, S.cooked[1] + 0.5] } }] : [], ...(old ? { saved: old.w } : {}) }),
   f = (x) => +x.toFixed(3);
 let { half, top, sum } = old ?? { half: 0, top: {}, sum: { m: 0, c: {} } };
 if (old) for (const l of old.log) console.log(l);

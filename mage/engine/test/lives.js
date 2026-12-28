@@ -71,6 +71,6 @@ export const scat = (S, o = {}) => {
   g.rain = '개울물';
   const F = [{ kind: '침대', at: at(S.bed) }, ...[0, 1, 2].map((i) => ({ kind: '익은 마', at: at(S.cooked, i) })), ...[0, 1, 2, 3, 4].map((i) => ({ kind: '마', at: at(S.raw, i) })), { kind: '양동이', at: at(S.pot) }, ...(o.more ?? [])],
     kinds = { ...pick(['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙']), ...(o.own ?? {}) };
-  /* 사람은 옷을 입고 산다. 맨몸으로 한데서 자면 떠느라 더 배고프다(cold.test.js) */ return home([man(1, [0, 0, 0], { at: { bed: 0 }, clad: [{ kind: '옷' }], nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5, ...o.nature }, body: { hunger: 20, thirst: 15, tired: 5, sleepy: 5, gut: 0, ...o.body } })], laid(F).F, { ground: g, start: (o.h ?? 6) * 3600, ...(o.saved ? { saved: o.saved } : {}), more: { kinds, top: laid(F).top, truth: B.kinds, ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 }, 뻘: { in: 0, hold: 5, film: 0.6 } } }, known: { lived } } });
+  /* 사람은 옷을 입고 산다. 맨몸으로 한데서 자면 떠느라 더 배고프다(cold.test.js) */ return home([man(1, [0, 0, 0], { at: { bed: 0 }, clad: [{ kind: '옷' }], nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5, ...o.nature }, body: { hunger: 20, thirst: 15, tired: 5, sleepy: 5, gut: 0, ...o.body } })], laid(F).F, { ground: g, start: (o.h ?? 6) * 3600, ...(o.saved ? { saved: o.saved } : {}), ...(o.loose ? { strict: false } : {}), more: { kinds, top: laid(F).top, truth: B.kinds, ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 }, 뻘: { in: 0, hold: 5, film: 0.6 } } }, known: { lived } } });
 };
 export const kindsOf = (k) => K.kinds[k];
