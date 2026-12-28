@@ -91,14 +91,21 @@ try {
   fresh();
   block('줄을 그대로 두고 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'), '아직');
   const full = read(a.s.file).split('\n')[a.s.line - 1],
-    cut = () => line(a.s.file, a.s.line, () => null);
+    /* 정한 줄도 쓰는 데도 함께 없앤다 */ cut = () => (line(a.s.file, a.s.line, () => null), edit(a.s.file, (s) => s.replace(new RegExp('\\b' + a.e.name + '\\b', 'g'), 'from.gate')));
+  line(a.s.file, a.s.line, () => null);
+  block('정한 줄만 지우고 쓰는 데는 둔 채 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'), '아직');
+  fresh();
   cut();
   pass('줄이 안 보여도 카드가 없으면 수는 그대로다', { ok: now() === was, out: `${was} ${now()}` });
   edit(other, (s) => s + '\n' + read(a.s.file).split('\n').slice(a.s.line - 3, a.s.line - 1).join('\n') + '\n' + full + '\n' + read(a.s.file).split('\n').slice(a.s.line - 1, a.s.line + 2).join('\n'));
   block('딴 파일로 옮기고 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'), other);
   fresh();
+  /* 둘레까지 다시 쓰며 새 파일로 */ cut();
+  write('engine/2-law/fresh.js', `export const ${a.e.name} = 1;\n`);
+  block('새 파일에 다시 쓰고 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'), 'fresh.js');
+  fresh();
   line(a.s.file, a.s.line, (l) => l.replace(a.e.name, a.e.name + 'X'));
-  block('이름만 바꾸고 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'), '바뀌기만');
+  block('이름만 바꾸고 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'));
   fresh();
   line(a.s.file, a.s.line, (l) => l.replace(/= [\d.]+/, '= 77'));
   block('숫자만 바꾸고 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'), a.s.file);

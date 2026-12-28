@@ -30,7 +30,7 @@
 //   node tools/laws.mjs check                    커밋의 문. 무엇을 막는지는 docs/LAWS.md 의 「막는 것」
 //   node tools/laws.mjs push                     올리는 문. main 으로 엔진을 올릴 때
 import fs from 'node:fs';
-import { git, text, tree, doc, print, stays, copies, twins, renamed, grown, newProps, lacks, key, say, struck, left, passed, shut, stood, owed, answered, weighed, SMALL, WHOLE } from './big.mjs';
+import { git, text, tree, doc, print, stays, copies, twins, renamed, lingers, grown, newProps, lacks, key, say, struck, left, passed, shut, stood, owed, answered, weighed, SMALL, WHOLE } from './big.mjs';
 const F = new URL('../docs/laws.json', import.meta.url),
   RULES = ['일반', '맞춤', '조각'],
   CAME = ['나왔다', '안 나왔다'],
@@ -59,10 +59,13 @@ const F = new URL('../docs/laws.json', import.meta.url),
   /* 지웠다는 줄이 아직 있거나 이름만 바뀌었으면 그 까닭 */ still = (T, old, D, e, why) => {
     const s = stays(T, D.base, e);
     if (s && s.like >= 0.9) return `「${e.ref}」가 아직 ${s.file}:${s.line} 에 있다`;
+    const G = old ? lingers(T, D.base, e) : [],
+      at = G.slice(0, 4).map((x) => `${x.file.slice(7)}:${x.line}`).join(' · ');
+    /* 이름 붙은 숫자는 이름이 남았으면 남은 것이다 */ if (G.length && /^[A-Z][A-Z0-9_]*$/.test(e.name)) return `「${e.ref}」의 ${e.name} 가 아직 있다: ${at}. 옮긴 것은 지운 것이 아니다`;
     if (why) return null;
     if (s) return `「${e.ref}」와 닮은 줄이 ${s.file}:${s.line} 에 있다(둘레의 ${Math.round(s.like * 100)}%가 같다). 지운 것이면 그 까닭을 적는다`;
     const r = old && renamed(T, old, print(e, D.base));
-    return r ? `「${e.ref}」가 ${r.file}:${r.line} 에서 ${r.now} 으로 바뀌기만 한 것 같다. 아니면 그 까닭을 적는다` : null;
+    return r ? `「${e.ref}」가 ${r.file}:${r.line} 에서 ${r.now} 으로 바뀌기만 한 것 같다. 아니면 그 까닭을 적는다` : G.length ? `「${e.ref}」의 이름 ${e.name} 가 아직 있다: ${at}. 같은 일을 하는 줄이 아니면 그 까닭을 적는다` : null;
   },
   /* 지운 줄을 카드에 적는다 */ strike = (D, o, E, why) => {
     const T = tree(null),

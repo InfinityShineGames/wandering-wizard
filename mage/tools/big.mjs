@@ -135,6 +135,11 @@ export const twins = (p, q) => p.name.join(' ') === q.name.join(' ') && close(p.
   }
   return null;
 };
+/* 둘레를 통째로 다시 쓰면 위의 셋으로는 못 찾는다. 그 이름이 아직 그 파일에 있거나, 기준에는 없던 파일에 새로 생긴 데 */ export const lingers = (T, base, e) => {
+  const p = print(e, base),
+    had = new Set(spots(tree(e.at ?? base), p.name).map((s) => s.file));
+  return spots(T, p.name).filter((s) => s.file === 'engine/' + e.file || !had.has(s.file));
+};
 const hash = (s) => createHash('sha1').update(s).digest('hex').slice(0, 6);
 /* 까닭을 물을 것: 숫자를 적은 대문자 상수, 산 것인지 · 붙박이인지 · 조각이 몇인지 · 사람인지로 거르는 줄. 같은 것은 몇 번 나오는지까지 센다 */ export const asks = (T) => {
   const O = new Map(),
