@@ -81,7 +81,7 @@ export const world = (people, first, plans, { ground, more, think, saved, look =
         }),
     did: (key) => (log[key] ?? []).flatMap((v) => v.did ?? []),
     at: (key) => T.at(k(key), own.time.read.now()).p,
-    /* 몸이 지닌 기운(kcal): 당과 기름과 살 */ fuel: (key) => (({ now, lives: L }) => (({ A }) => A.fuel * L.kcal + A.store * L.rich + A.meat * L.lean)(now(k(key))))(w.bench.from.flesh),
+    /* 몸이 지닌 기운(kcal): 당과 기름과 살 */ fuel: (key) => (({ now, lives }) => (({ A }, L) => A.fuel * L.kcal + A.store * L.rich + A.meat * L.lean)(now(k(key)), lives()))(w.bench.from.flesh),
     save: () => JSON.parse(JSON.stringify(w.save())),
   };
 };

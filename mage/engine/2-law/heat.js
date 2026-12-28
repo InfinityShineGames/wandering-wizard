@@ -118,7 +118,7 @@ export const make = (read, submit, truth, known) => {
       const o = things.of(b.k),
         kg = sweats(from.blood.now(b.k).heat) * from.burn.rind(b.k).A * T,
         full = things.sips(b.k);
-      if (kg > 1e-6) ((w) => submit([['things.turn', b.k, { wet: w / full, of: { [from.flesh.lives.water]: -w } }], /* 다 못 묻는 땀은 흘러내린다 */ ...(kg - w > 1e-9 ? [['things.turn', b.k, { of: { [from.flesh.lives.water]: w - kg } }, truth.why.body]] : [])], b.k))(Math.min((1 - (o.s.wet ?? 0)) * full, kg));
+      if (kg > 1e-6) ((w) => submit([['things.turn', b.k, { wet: w / full, of: { [from.flesh.lives().water]: -w } }], /* 다 못 묻는 땀은 흘러내린다 */ ...(kg - w > 1e-9 ? [['things.turn', b.k, { of: { [from.flesh.lives().water]: w - kg } }, truth.why.body]] : [])], b.k))(Math.min((1 - (o.s.wet ?? 0)) * full, kg));
     }
     used.clear();
     shed.clear();

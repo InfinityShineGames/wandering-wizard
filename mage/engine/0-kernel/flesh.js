@@ -3,7 +3,7 @@
 import { points } from './body.js';
 import { KCAL, LUNG } from './toil.js';
 import { latent } from './steam.js';
-const /* 콩팥은 찌꺼기 1kg 을 물 이만큼(kg)에 녹여 내보낸다. 어른이 하루에 요소 25g 과 오줌 1L 를 내는 것에서. 잠정 */ BRINE = 40,
+const /* 콩팥은 찌꺼기 1kg 을 적어도 물 이만큼(kg)에 녹여 내보낸다: 가장 진한 오줌 1L 에 요소 36g(1200mOsm 의 반). 남는 물은 그대로 나간다. 교과서의 값을 기억으로 적음. 잠정 */ BRINE = 28,
   /* 숨과 살로 스며 나가는 물의 온도(도) */ SKIN = 34;
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 // 여느 살(of)에서 기름의 몫만 그 몸집의 것으로 바꾼다. 몸무게와 키와 나이와 성별에서 기름을 짐작하는 식(Deurenberg 1991)을 기억으로 적음. 잠정

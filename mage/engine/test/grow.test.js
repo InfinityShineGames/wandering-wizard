@@ -178,11 +178,13 @@ test('먹은 것의 얼마가 몸속에서 남고, 뒷간에 앉아 놓으면 �
   const run = (out, what = { gut: 1 }) => {
     const w = live(yard('brook', { first: [{ kind: '뒷간', at: { p: [0, 0, 0] } }, { kind: '뒷간 통', at: { p: [0, 0, 0.25] } }, { kind: '마', n: 2, at: { p: [0.4, 0, -1.6] }, s: { set: 1 } }], people: [one(1, [0, 0, -1.2], { body: { hunger: 80, gut: 60 } })] }), { plans: { 1: [[grip([0.4, 0, -1.6], '마', 2), { act: { do: 'gulp', what: { hand: 0, like: '마' }, n: 2 } }, { act: { do: 'rest' }, for: 18000 }, ...(out ? [] : [{ act: { do: 'go', path: [[0, 0, -0.6], [0, 0, -0.3]], pace: 0.3 } }, { act: { do: 'pose', pose: 'sit', at: [0, 0.43, 0.25] } }]), { act: { do: 'part', how: 'drop', what } }]] } }),
       kg = w.kg();
-    w.run(21000);
+    /* 놓고 난 바로 뒤에 본다. 마에 든 물은 그 뒤로도 오줌이 된다 */ w.run(18480);
+    const full = w.own.bodies.read.all()[0].g.full;
+    w.run(2520);
     near(w.kg(), kg, 1e-5);
     const d = w.all('뒷거름').filter((o) => o.at.gut === undefined);
     if (what.self) return d.length;
-    ok.ok(w.own.bodies.read.all()[0].g.full < 10, JSON.stringify(w.did(1)));
+    ok.ok(full < 10, full + JSON.stringify(w.did(1)));
     ok.ok(d.length === 1 && d[0].n > 0.05, JSON.stringify(d));
     return w.T.of(d[0].at.in)?.kind ?? '땅';
   };

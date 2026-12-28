@@ -13,7 +13,7 @@ export const make = ({ things, meat, truth, known }) => {
   const body = (k) => {
       const o = things.of(k);
       if (SEEN.has(o)) return SEEN.get(o);
-      const m = things.made(k),
+      const m = things.holds(k),
         A = Object.fromEntries(['water', 'fuel', 'store', 'meat'].map((n) => [n, m[lives[n]] ?? 0])),
         kg = things.dry(k),
         { hunger, thirst, over, lost } = lacks(A, kg, lives),
@@ -23,8 +23,8 @@ export const make = ({ things, meat, truth, known }) => {
       return v;
     },
     full = (k) => {
-      const L = things.gut(k).filter((o) => o.s.spent >= 1);
+      const L = things.gut(k).filter((o) => o.at.low);
       return L.length ? Math.min(100, (100 * L.map((o) => things.kg(o.k)).sort((a, b) => a - b).reduce((s, v) => s + v, 0)) / (HOLDS * body(k).kg)) : 0;
     };
-  return { lives, now: (k) => ({ ...body(k), full: full(k) }) };
+  return { lives: () => lives, now: (k) => ({ ...body(k), full: full(k) }) };
 };

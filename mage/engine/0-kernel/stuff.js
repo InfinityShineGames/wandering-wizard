@@ -12,8 +12,8 @@ export const mists = (e, T, ta, ea, size) => {
 };
 /* 바탕과 이만큼 달라야 눈에 띈다: 맨눈의 대비 역치 5%(기상 가시거리의 정의) */ export const HAZE = 0.05;
 // 썩히는 것이 먹은 것 가운데 부식으로 남는 몫. 나머지는 숨이 되어 나간다. 잠정
-const HUMUS = 0.3,
-  /* 부식 1kg을 1도 데우는 열(J). 흙의 성분 표 */ MOLD = 1800;
+export const HUMUS = 0.3;
+const /* 부식 1kg을 1도 데우는 열(J). 흙의 성분 표 */ MOLD = 1800;
 // 몫을 한 번 더해 둔다. of { 성분: 몫 }, stuff { 성분: 수의 줄 }. 속이 안 적힌 것(돌, 쇠)은 익지도 썩지도 않는다
 // { sap 품은 물의 몫, sets [[온도, 초, 드는 물, 몫]], bind 붙든 물, food 마른 속(재로 남을 것은 빼고)에서 곰팡이와 세균이 먹을 만큼, browns [[온도, 초, 0, 마른 속에서의 몫]], rich 질소(썩어야 나온다), ripe 질소(벌써 나와 있다), old 벌써 삭은 몫, harm, ash 마른 속에서 재로 남는 몫, heat 마른 속 1kg의 열, rows }
 export const mix = (of, stuff) => {

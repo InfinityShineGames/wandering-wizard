@@ -2,7 +2,7 @@
 import { overlap, boxOf, moved } from '../0-kernel/shape.js';
 import { haul } from '../0-kernel/arm.js';
 import { clasp, MORE } from '../1-world/2-from/pushes.js';
-export const needs = { read: ['things.of', 'things.at', 'things.form', 'things.near', 'things.boxes', 'things.still', 'things.gut', 'things.open', 'things.bulk', 'things.room', 'things.seat', 'bodies.of', 'time.now', 'from.find', 'from.clear', 'from.floors', 'from.up', 'from.full', 'from.gap', 'from.tied'], submit: ['things.move', 'things.let', 'things.shape', 'bodies.feel', 'things.turn'] };
+export const needs = { read: ['things.of', 'things.at', 'things.form', 'things.near', 'things.boxes', 'things.still', 'things.gut', 'things.open', 'things.bulk', 'things.room', 'things.seat', 'bodies.of', 'time.now', 'from.find', 'from.clear', 'from.floors', 'from.up', 'from.full', 'from.gap', 'from.tied'], submit: ['things.move', 'things.let', 'things.shape', 'bodies.feel'] };
 // 내려서는 데까지(m). 잠정
 const STEP = 0.55,
   /* 빈 데를 찾아 손을 옮기는 눈금: 뻗은 손에서 제 몸까지를 이만큼으로 나누고, 그래도 없으면 몸 둘레를 손의 쪽에서 양옆으로 돌아간다 [앞, 오른쪽] */ BACK = 4,
@@ -40,14 +40,14 @@ export const make = (read, submit, truth) => {
     const b = bodies.of(who),
       t = time.now(),
       p = things.at(who, t).p,
-      /* 다 내려간 것이면 무엇이든 */ L = things.gut(who).filter((o) => o.s.spent >= 1);
+      /* 다 내려간 것이면 무엇이든 */ L = things.gut(who).filter((o) => o.at.low);
     /* 든 만큼 비운다. 조금 들었으면 조금 나온다 */ if (!L.length) return false;
     /* 바로 밑에 입을 벌린 것이 있으면 거기로 */ const d = (o) => ((q) => (q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]))(things.at(o.k, t).p),
       pot = things
         .near(p, UNDER, t)
         .filter((o) => things.still(o.k) && !bodies.of(o.k) && things.open(o.k) && d(o) < UNDER * UNDER && things.at(o.k, t).p[1] < p[1] + 0.1 && L.every((x) => things.bulk(x.k, x.n) <= things.room(o.k)))
         .sort((a, c) => d(a) - d(c) || a.k - c.k)[0];
-    /* 몸을 나오면 지나온 자국은 없다. 누가 다시 삼키면 배를 채운다 */ submit(L.flatMap((x) => [['things.turn', x.k, { spent: -x.s.spent }], ['things.move', x.k, x.n, x.at, pot ? { in: pot.k } : { p: [...p] }]]), who);
+    submit(L.map((x) => ['things.move', x.k, x.n, x.at, pot ? { in: pot.k } : { p: [...p] }]), who);
   };
   return {
     begin: () => {},

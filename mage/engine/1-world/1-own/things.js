@@ -420,7 +420,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       return o.n * formOf(o).kg * (1 - (o.s.burnt ?? 0)) * mixOf(o).sap * (o.s.sere ?? 0);
     },
     // 지금 든 성분 { 성분: kg }. 겉에 묻은 물은 뺀다
-    made: (k) => {
+    holds: (k) => {
       const o = need(k),
         u = o.n * formOf(o).kg * (1 - (o.s.burnt ?? 0));
       return Object.fromEntries(mixOf(o).rows.map(([x, q, n]) => [n, u * x * (q.boils === undefined ? 1 : 1 - (o.s.sere ?? 0))]));
@@ -454,7 +454,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     // 배에 찬 L. 다 내려간 것은 배에 없다. 작은 것부터 더한다(번호가 끝자리에 새지 않게)
     fed: (k) =>
       kept(k)
-        .filter((o) => o.at.gut === k)
+        .filter((o) => o.at.gut === k && !o.at.low)
         .map((o) => read.lump(o.k, o.n) * (1 - (o.s.spent ?? 0)))
         .sort((a, b) => a - b)
         .reduce((s, v) => s + v, 0),

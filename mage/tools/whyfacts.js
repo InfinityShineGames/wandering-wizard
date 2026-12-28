@@ -222,7 +222,6 @@ export const WORDS = {
   'stuff/heat': [H, '타면 내는 열', 'J/kg', ''],
   'stuff/nitrogen': [E, '거름기(질소)', 'r', ''],
   'stuff/ash': [H, '타고 남는 몫', 'r', ''],
-  'stuff/harms': [E, '1kg이 앓게 하는 만큼', 'x', ''],
   /* ── 무게와 상태 ── */
   'things.kg': [N, '지금 무게', 'kg', '마르고 탄 만큼 빼고 묻은 물을 더한 것'],
   'things.dry': [N, '물기를 턴 무게', 'kg', ''],
@@ -304,7 +303,7 @@ export const WORDS = {
   /* ── 먹을 것 ── */
   'things.meal/kg': [E, '하나의 무게', 'kg', ''],
   'things.meal/kcal': [E, '지금 하나를 먹으면 나는 힘', 'kcal', '하루에 2200kcal쯤 쓴다. 익히면 더 는다'],
-  'things.meal/harm': [E, '하나를 먹으면 앓는 만큼', 'x', '썩을수록 는다'],
+  'things.meal/taint': [E, '하나에 썩은 데서 난 독', 'x', '썩을수록 는다. 얼마나 앓는지는 먹은 몸의 물에 달렸다'],
   'things.meal/left': [E, '하나를 먹으면 남아 나오는 것', 'kg', '볼일이 되는 만큼'],
   'things.meal/L': [E, '하나에 든 물', 'L', '목마름을 푼다'],
   /* ── 열 ── */
