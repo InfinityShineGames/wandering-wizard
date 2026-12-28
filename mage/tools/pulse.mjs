@@ -96,6 +96,7 @@ if (main(import.meta.url)) {
     if (!r) no('그런 검토가 없다');
     const R = new URL(`../reports/reviews/${n}.md`, F);
     if (cmd === 'told' && !(fs.existsSync(R) && fs.statSync(R).size > 200)) no(`reports/reviews/${n}.md 에 결과를 먼저 적는다`);
+    /* 애매한 것은 보고마다 사용자에게 묻는다(사용자 지시 2026-12-28 19:47) */ if (cmd === 'told' && +n >= 58 && !fs.readFileSync(R, 'utf8').includes('## 물어본 것')) no(`reports/reviews/${n}.md 에 「## 물어본 것」이 없다. node tools/asks.mjs 의 열린 것을 보고에 넣어 묻고, 무엇을 물었는지 적는다(없으면 「없음」)`);
     r[cmd] = Date.now();
     if (cmd === 'told') r.back ??= r.told;
     keep(P);

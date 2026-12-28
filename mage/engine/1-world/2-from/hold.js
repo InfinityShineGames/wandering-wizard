@@ -54,7 +54,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 제 무게로 놓여 있나. 걸리거나 가지에 달린 것은 건 데가 받친다
   const rests = (k) => things.still(k) && (!flows(k) || joins.of(k).length > 0) && things.of(k).at.hung === undefined && things.of(k).at.twig === undefined;
-  const flows = (k) => !!kinds[things.of(k).kind].flows;
+  const flows = (k) => things.form(k).flows;
   // 땅에 닿은 데. 흙에 얼마나 깊이 박혔나는 모양과 지금 땅에서 센다
   const soil = (B) => {
     const L = [];

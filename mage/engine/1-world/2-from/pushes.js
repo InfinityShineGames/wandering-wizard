@@ -28,7 +28,7 @@ export const make = ({ bodies, find, palm, works }) => {
         n = Math.sqrt(x * x + y * y + z * z) || 1,
         p = g.on.at ? f.p : palm(b.k, k),
         M = works.meets(b.k, a, g.with, k, p),
-        N = (shove(a) / n) * (1 - (M?.k === k ? (works.turned(M.c, a, k, M.grain)?.v ?? 0) : 0));
+        N = (shove(a) / n) * (1 - (M?.k === k ? (works.turned(M.c, a, k, M.grain)?.v ?? ((q) => (q ? Math.max(q.vc, q.vk) : 0))(works.mashes(M.c, a, k))) : 0));
       if (N > 0) L.push({ who: b.k, p, F: [x * N, y * N, z * N], act: a });
     }
     return L;

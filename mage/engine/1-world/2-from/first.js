@@ -20,7 +20,7 @@ export const make = ({ things, table, kinds }) => {
       m = M.get(k);
     if (m && m[0] === w && m[2] === o.shape && m[3] === o.marks && m[4] === o.n && m[5] === o.at.twig) return m[1];
     const i = I.get(name(o, w)) ?? -1,
-      /* 흐르는 것은 양이 모양이다. 눈에 띄게 줄거나 늘었으면 처음 그것이 아니다 */ j = i >= 0 && kinds[o.kind].flows && Math.abs(o.n - (table[i].n ?? 1)) > SEEM * (table[i].n ?? 1) ? -1 : i;
+      /* 흐르는 것은 양이 모양이다. 눈에 띄게 줄거나 늘었으면 처음 그것이 아니다 */ j = i >= 0 && kinds[o.kind].flows && !o.shape && Math.abs(o.n - (table[i].n ?? 1)) > SEEM * (table[i].n ?? 1) ? -1 : i;
     M.set(k, [w, j, o.shape, o.marks, o.n, o.at.twig]);
     return j;
   };

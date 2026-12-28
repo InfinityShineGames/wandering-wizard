@@ -16,8 +16,8 @@ export const make = ({ things, joins, bodies, known, truth }) => {
   const of = (o) => {
     const m = mat(o),
       p = plain(m),
-      w = (o.s.wet ?? 0) * (m.sip ?? 0);
-    return w ? { ...p, lead: p.lead + (WET * w * p.dens) / 1000 } : p;
+      /* 섞여 들어간 물도 머금은 물과 같이 열을 나른다 */ w = (o.s.wet ?? 0) * (m.sip ?? 0) + (o.of ? Math.max(0, things.mix(o).sap - things.mix(o.kind).sap) : 0);
+    return w ? { ...p, lead: p.lead + (WET * w * p.dens) / 1000, ...(o.of ? { c: p.c + w * (4190 - p.c) } : {}) } : p;
   };
   // 열이 스며야 하는 세 쪽의 반 두께(m). 저절로 섞이는 것은 섞이지 않는 켜만큼만
   const halves = (k) => {
