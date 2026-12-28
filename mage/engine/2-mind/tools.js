@@ -1,12 +1,10 @@
 // 할 일을 고를 때 어느 갈래나 함께 쓰는 자: 가는 데 드는 것, 있다고 믿는 것들, 안 됐던 데, 걸음과 손의 차례
-import { gap, fade } from './memory.js';
+import { gap, odds as again } from './memory.js';
 import { make as people } from './people.js';
 import { jams } from './jam.js';
 import { make as foods } from './food.js';
 import { once } from './once.js';
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
-// k 번 안 됐으면 몇 번쯤 해야 될 것 같나
-export const tries = (k) => (1 + k) * (1 + k) * (1 + k) * (1 + k);
 // 아직 꺼려지는 일인가. 적힌 때가 지난 것은 몇 번째인지를 셀 때만 쓴다
 export const live = (m, f) => (f.k !== undefined ? m.t - f.t < 7200 : f.sour === undefined || m.t - f.t < f.sour);
 const x15 = (v) => v * Math.sqrt(v);
@@ -65,12 +63,10 @@ export const make = (C, M, W) => {
     for (const f of m.fails) if (f.do === what && live(m, f) && (like === undefined || f.like === like) && Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3) return true;
     return false;
   };
-  // 거기서 안 됐던 것을 다시 하려면 몇 번쯤 해야 될 것 같나. 한 번 안 되면 열여섯, 두 번이면 여든. 잊으면 다시 하나로 돌아온다. 네 제곱은 잠정
-  const odds = (m, what, p, like) => {
-    let k = 0;
-    for (const f of m.fails) if (f.do === what && f.k !== undefined && (like === undefined || f.like === like) && Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3) k = Math.max(k, fade(f, m.t));
-    return tries(k);
-  };
+  // 거기서 안 됐던 몸짓을 다시 하려면 몇 번쯤 해야 될 것 같나
+  const odds = (m, what, p, like) => Math.max(1, ...m.fails.filter((f) => f.do === what && f.k !== undefined && (like === undefined || f.like === like) && Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3).map((f) => again(f, m.t)));
+  // 해 봤는데 내다본 만큼 나아지지 않았던 일을 다시 하려면 몇 번쯤 해야 될 것 같나
+  const spent = (m, what, key) => ((f) => (f ? again(f, m.t) : 1))(m.tried?.[what + JSON.stringify(key)]);
   // 본 데와 맞닿은 안 본 데. 가까운 것부터. 낯선 땅에 온 사람은 여기로 나아간다
   const edge = (m) => {
     const N = C.rows,
@@ -144,5 +140,5 @@ export const make = (C, M, W) => {
   };
   // 우리 것이거나 써도 되는 것. 낯선 데 놓인 것도
   const mine = (m, L) => L.filter((o) => who.shy(m, o) === 0);
-  return { ...foods(C), crave, lose, mine, cost, stock, edge, roam, sour, odds, free, go, gap, who, plant, uproot, reply, visit, larder };
+  return { ...foods(C), crave, lose, mine, cost, stock, edge, roam, sour, odds, spent, free, go, gap, who, plant, uproot, reply, visit, larder };
 };

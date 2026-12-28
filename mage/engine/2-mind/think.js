@@ -4,6 +4,7 @@
 import { darkAt } from '../0-kernel/day.js';
 import { SLEEPY } from '../0-kernel/sleep.js';
 import { make as tools, live } from './tools.js';
+import { odds } from './memory.js';
 import { make as nature } from './nature.js';
 import { PARTS } from './parts.js';
 import { jams } from './jam.js';
@@ -30,7 +31,8 @@ export const make = (C, M, W) => {
       dark = darkAt(h);
     let S = null,
       now = null;
-    const L = [],
+    const now0 = {},
+      L = [],
       Q = [];
     return {
       L,
@@ -56,6 +58,9 @@ export const make = (C, M, W) => {
         if (v > 0) Q.push({ what, v, words, key, part: now });
       },
       by: (n) => (now = n),
+      // 이 까닭이 지금 얼마나 큰가. 한 일이 내다본 만큼 나아지게 했는지를 이것으로 안다
+      gauge: (what, v) => (now0[what] = v),
+      now0,
     };
   };
   // 하려다 못 한 것을 적는다. 길이 안 나온 것이면 어디로 가려다 막혔는지를 적고, 그 길이 트인 것을 볼 때까지 둔다(mend). 해 봤는데 안 된 것이면 잠깐 뒤에 다시 해 보고, 거듭 안 될수록 오래 둔다
@@ -138,7 +143,7 @@ export const make = (C, M, W) => {
   // 고른 것을 하는 일로 적는다
   const take = (m, c, r) => {
     const a = keep(m, c, r);
-    m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, ...(a ? { id: a.id } : {}) };
+    m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, ...(c.win > 0 ? { win: c.win, was: c.was } : {}), ...(a ? { id: a.id } : {}) };
     return { acts: r.acts, say: r.say, why: c.what };
   };
   // 그 뜻의 다음 차례를 묻는다. 끝낸 칸의 결과는 물을 때 건네고 비운다. 갈래는 다 했으면 {} 를, 할 길이 없으면 null 을 낸다
@@ -209,6 +214,21 @@ export const make = (C, M, W) => {
       x.by(p.name);
       p.cand?.(m, x);
     }
+    /* 마친 일이 내다본 만큼 나아지게 했나. 못 미친 몫만큼은 안 된 것이다. 적고 나서 다시 따진다 */ if (w.done && m.doing?.win && x.now0[m.doing.what] !== undefined) {
+      const k = m.doing.what + JSON.stringify(m.doing.key),
+        part = Math.round(100 * Math.max(0, Math.min(1, 1 - (m.doing.was - x.now0[m.doing.what]) / m.doing.win))) / 100,
+        was = m.tried[k]?.k ?? 0;
+      m.tried = Object.fromEntries(Object.entries(m.tried).filter(([q, f]) => q !== k && odds(f, m.t) > 1.1));
+      if (part > 0.05) m.tried[k] = { k: Math.round((was + 1) * part * 100) / 100, t: m.t };
+      m.doing.win = 0;
+      if (part > 0.05) {
+        x.L.length = 0;
+        for (const p of P) {
+          x.by(p.name);
+          p.cand?.(m, x);
+        }
+      }
+    }
     /* 남아 있는 뜻도 저마다 지금의 값으로 견준다. 값이 다한 뜻은 잊는다 */ for (const a of [...m.aims]) {
       const v = worth(a);
       for (let i = x.L.length - 1; i >= 0; i--) if (x.L[i].part === a.part && same(x.L[i], a)) x.L.splice(i, 1);
@@ -254,7 +274,7 @@ export const make = (C, M, W) => {
         next();
         continue;
       }
-      const o = take(m, c, r);
+      const o = take(m, { ...c, was: x.now0[c.what] }, r);
       return { ...o, say: say ?? o.say };
     }
     m.doing = { what: '쉼', key: {}, v: 0, acts: [{ act: { do: 'rest' }, for: 300 }], t: m.t };

@@ -2,8 +2,7 @@
 import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead, nearest } from '../0-kernel/path.js';
 import { slide } from '../0-kernel/grid.js';
 import { heading } from './jam.js';
-import { fade } from './memory.js';
-import { tries } from './tools.js';
+import { odds } from './memory.js';
 import { foot, apart } from '../0-kernel/shape.js';
 import { armOf, shoulderOf, eyeOf, under, hollow, rim } from '../0-kernel/arm.js';
 import { between, points } from '../0-kernel/sight.js';
@@ -151,7 +150,7 @@ export const make = (C, M) => {
     /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ const full = [...M.bodies(m).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p)],
       /* 거기 서려다 안 됐던 데는 그만큼 먼 셈이다 */ balked = m.fails.filter((f) => f.do === 'up'),
       /* 잊는 만큼은 십오 분마다 센다. 이어 살아도 같은 셈이 나오게 */ at = Math.floor(m.t / 900) * 900,
-      far = (x, z) => tries(Math.max(0, ...balked.filter((f) => (x - f.p[0]) * (x - f.p[0]) + (z - f.p[2]) * (z - f.p[2]) < 0.09).map((f) => fade(f, Math.max(f.t, at))))),
+      far = (x, z) => Math.max(1, ...balked.filter((f) => (x - f.p[0]) * (x - f.p[0]) + (z - f.p[2]) * (z - f.p[2]) < 0.09).map((f) => odds(f, Math.max(f.t, at)))),
       memo = O.get(m),
       key = JSON.stringify([p, full, balked, balked.length ? at : 0]);
     if (memo[5] === key) return memo[6];
