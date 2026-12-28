@@ -2,7 +2,7 @@
 import { toils } from '../0-kernel/toil.js';
 import { effort, impact, labor, shove } from '../0-kernel/force.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.held', 'things.kg', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'from.find', 'from.can', 'from.cap', 'from.spot', 'from.lift'],
+  read: ['things.of', 'things.dry', 'things.at', 'things.held', 'things.kg', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'from.find', 'from.can', 'from.cap', 'from.spot', 'from.lift'],
   submit: ['joins.untie', 'joins.turn', 'things.grip', 'things.shape', 'things.move', 'bodies.feel', 'bodies.need', 'news.put'],
 };
 // 1초에 푸는 길이의 번(감는 것의 두 배쯤: 한 번에 30초). 잠정
@@ -46,7 +46,7 @@ export const make = (read, submit, truth) => {
     if (!j) return false;
     const w = how(g, who, j),
       done = w.rate * sec,
-      /* 끈을 푸는 것은 당기며 돌리는 만큼, 뜯는 것은 팔이 낸 일만큼 */ tire = ['bodies.need', who, toils((w.work ?? 0) * sec, bodies.of(who), truth.unit.kcal)];
+      /* 끈을 푸는 것은 당기며 돌리는 만큼, 뜯는 것은 팔이 낸 일만큼 */ tire = ['bodies.need', who, toils((w.work ?? 0) * sec, bodies.of(who), things.dry(who))];
     if (w.stuck) {
       submit([tire, ['bodies.feel', who, { what: 'stuck' }]], who);
       return false;

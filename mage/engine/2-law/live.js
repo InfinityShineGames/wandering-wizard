@@ -7,7 +7,8 @@ export const needs = {
 import { eyeOf } from '../0-kernel/arm.js';
 import { drift, clock, wakes, dozes, shine } from '../0-kernel/sleep.js';
 import { eases } from '../0-kernel/drape.js';
-import { idles, bears, costs, HELD } from '../0-kernel/toil.js';
+import { points } from '../0-kernel/body.js';
+import { idles, bears, costs, drains, HELD } from '../0-kernel/toil.js';
 import { passes, size } from '../0-kernel/gut.js';
 // 자다가도 깨는 만큼. 목이 타고, 볼일이 급하고, 허기지고, 배겨서. 추워서 깨는 것은 chill 이 센다. 잠정
 const ROUSE = { thirst: 85, full: 85, hunger: 92, sore: 60 },
@@ -32,12 +33,12 @@ export const make = (read, submit, truth) => {
         t = time.now();
       for (const b of bodies.all()) {
         if (!b.alive) continue;
-        const eaten = { hunger: 0, thirst: 0, full: 0, harm: 0 },
+        const P = points(things.dry(b.k)),
+          eaten = { hunger: 0, thirst: 0, full: 0, harm: 0 },
           gut = [];
-        const kg = things.kg(b.k),
+        const kg = things.dry(b.k),
           sl = !!b.asleep,
           /* 가만히 있어도 태우는 것(한 시간의 kcal). 60kg 어른이 자면 62.7 */ still = idles(kg, sl, b.age),
-          burn = still / idles(60, sl, 30),
           h = (t % 86400) / 3600,
           beat = clock(b.key, h, b.sun),
           act = b.feet || (b.hands && b.hands.act.do !== 'rest') ? 1 : 0,
@@ -54,25 +55,25 @@ export const make = (read, submit, truth) => {
             n = o.n * each * (1 - f) < CRUMB ? o.n : o.n * f,
             /* 안 삭고 남는 몫 */ left = Math.min(1, e.left / each);
           eaten.harm += e.harm * n;
-          eaten.full += each * 7 * n;
+          eaten.full += each * P.waste * n;
           if (!(e.kcal > 0) && left >= 1) return void gut.push(['things.turn', o.k, { spent: Math.min(1 - (o.s.spent ?? 0), n / o.n) }]);
-          eaten.hunger += (e.kcal / truth.unit.kcal) * n;
-          eaten.thirst += e.L * truth.unit.sip * n;
+          eaten.hunger += e.kcal * P.kcal * n;
+          eaten.thirst += e.L * P.L * n;
           if (truth.dung && left > 0) gut.push(['things.lose', o.k, n * left, o.at], ['things.gain', { kind: truth.dung, n: n * left * each, s: { spent: 1, rot: 0.5 } }, { gut: b.k }]);
           const rest = truth.dung ? n * (1 - left) : n;
           if (rest > 1e-12) gut.push(['things.lose', o.k, rest, o.at, truth.why.body]);
         });
         /* 서서 버티는 것과 진 짐, 손에 든 채 버티는 것. 걷고 치고 드는 데 드는 것은 그것을 하는 법칙이 저마다 센다 */ const stands = !sl && things.pose(b.k) === 'stand' && !things.of(b.k).at.back && !things.of(b.k).at.hand,
-          up = costs(((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * 60, b, truth.unit.kcal),
+          up = costs(((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * 60, b, kg),
           rest = sl || things.pose(b.k) === 'stand' || act ? 0 : 1;
         const d = {
-          hunger: still / 60 / truth.unit.kcal + up.hunger - eaten.hunger / m,
-          thirst: (sl ? 0.036 : 0.088) * (0.45 + 0.55 * burn) - eaten.thirst / m,
+          hunger: (still / 60) * P.kcal + up.hunger - eaten.hunger / m,
+          thirst: (still / 60) * drains(sl) * P.L - eaten.thirst / m,
           /* 고단함은 태운 만큼 쌓이고, 앉거나 누워 쉬면 풀리고, 자면 더 빨리 풀린다. 널 의자에서 0.05, 무른 자리에서 0.09. 잠정 */ tired: sl ? -0.172 * deep : up.tired - 0.09 * ease * rest,
           sleepy: drift(b.g.sleepy, sl, b.age) * (sl ? deep : 1),
           sore: e < 1 && !b.feet ? (ACHE / 60) * (1 / e - 1) : act ? -EASE.act : -EASE.soft,
           dirt: sl ? 0 : act ? 0.09 : 0.03,
-          full: (sl ? 0.03 : 0.085) + eaten.full / m,
+          full: (still / 60) * (sl ? 0.0041 : 0.0093) * P.waste + eaten.full / m,
         };
         for (const n in d) d[n] = cl(d[n] * m, -g[n], 100 - g[n]);
         ops.push(['bodies.need', b.k, d]);
