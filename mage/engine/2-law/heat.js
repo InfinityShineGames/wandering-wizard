@@ -132,6 +132,9 @@ export const make = (read, submit, truth, known) => {
           Object.assign(n, { part, lat: part, T, rest: { T: rest, C: n.C * (1 - part), A: n.A * (1 - part), Ri: n.Ri }, A: n.A * part, C: n.C * part });
         }
         n.wet = n.A * damp;
+        /* 물이 있는 동안은 끓는 온도에서 머문다 */ const soup = n.L.filter(boils);
+        if (soup.length) n.top = Math.min(...soup.map(boils));
+        else if (n.L.some((y) => y.s.wet > 1e-6) || (n.L.length === 1 && things.own(k) > 1e-6)) n.top = 100;
         return n;
       }),
       L = [];
@@ -143,21 +146,20 @@ export const make = (read, submit, truth, known) => {
     });
     clothe(live, I, N, L);
     links(ks, I, N, L);
-    /* 두꺼운 것의 속 */ const C = [];
+    /* 속은 두께의 제곱만큼 늦게 따라온다. 겉의 껍질 안쪽에 남는 것이 있으면 그만큼 열을 주고받는 칸이고, 한 덩이로 센 것은 가운데가 따라오는 온도만 적는다. 한 분 안에 다 따라오는 얇은 것은 적지 않는다 */ const C = [];
     N.slice().forEach((n, i) => {
       if (n.fix || n.inner) return;
       for (const x of n.L) {
-        const c = deep(x);
+        const c = deep(x),
+          m = from.cloak.of(x),
+          r = (T * WAVE * m.lead * sum(things.form(x.k).half.map((h) => 1 / (h * h)))) / (m.dens * m.c);
         if (c < 1) {
-          /* 한 덩이로 세는 것도 가운데는 두께의 제곱만큼 늦게 따라온다. 한 분 안에 다 따라오는 얇은 것은 적지 않는다 */ const m = from.cloak.of(x),
-            r = (T * WAVE * m.lead * sum(things.form(x.k).half.map((h) => 1 / (h * h)))) / (m.dens * m.c);
           if (r < 10) C.push([x, i, r]);
           continue;
         }
         C.push([x, N.length]);
-        const G = (WAVE * from.cloak.of(x).lead * from.burn.rind(x.k).A) / things.form(x.k).half[0];
-        L.push({ i, j: N.length, G: G * (n.lat ?? 1) });
-        if (n.rest) L.push({ i: n.rest, j: N.length, G: G * (1 - n.lat) });
+        L.push({ i, j: N.length, G: ((c * r) / T) * (n.lat ?? 1) });
+        if (n.rest) L.push({ i: n.rest, j: N.length, G: ((c * r) / T) * (1 - n.lat) });
         N.push({ o: x, inner: 1, T: x.s.core ?? x.s.heat ?? air, C: c, A: 0 });
       }
     });
@@ -322,7 +324,7 @@ export const make = (read, submit, truth, known) => {
         r = raw.map((x) => crust(x, part(x))),
         S = raw.map((x) => (x === o ? n.A : things.form(x.k).skin * x.n)),
         /* 저 하나면 둘레가 밀어 넣는 만큼 · 그릇에 들었으면 그릇과 속이 맞는 데까지 */ k = self ? (T * FACE * S[0]) / C : (T * FACE * sum(S.map((v, i) => v / (1 + r[i])))) / C,
-        over = self ? ((now - 100) * (1 + k)) / Math.max(1e-9, k) : (now - 100) / (1 + k);
+        over = self ? (now - 100) / Math.max(1e-9, k) : (now - 100) / (1 + k);
       let more = 0;
       raw.forEach((x, i) => {
         const J = (T * FACE * S[i] * over) / (1 + r[i]);
