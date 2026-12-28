@@ -1,0 +1,17 @@
+[
+{"id":1,"kind":"마음","law":"많이 겪은 믿음은 덜 흔들린다. 저절로 달라졌을 만큼보다 훨씬 크게 어긋나면, 겪은 것이 많아도 그만큼 흔들린다","where":["2-mind/credit.js:credit"],"scene":"고착: 세 번 맞은 믿음과 삼백 번 맞은 믿음이 똑같이 흔들렸다","at":"12-28 15:43"},
+{"id":2,"kind":"마음","law":"몸이 달라진 탓은 그때 곁에 있던 것, 하던 것, 여섯 시간 안에 삼킨 것 모두에 돌아갈 수 있다","where":["2-mind/parts/life.js:about","2-mind/parts/life.js:near"],"scene":"불 곁이 따뜻한 줄 모르는 사람이 누운 덕으로만 배웠다","at":"12-28 15:43"},
+{"id":3,"kind":"마음","law":"어느 느낌이든 끝까지 가 있으면 앓는다는 것을 겪어서 안다","where":["2-mind/lore.js:brink","2-mind/parts/life.js:brink","tools/raise.mjs"],"scene":"물을 마시면 앓는다고 믿는 사람이 목이 다 타도 안 마셨다","at":"12-28 15:43"},
+{"id":4,"kind":"마음","law":"앓고 다치는 데에는 끝이 있어서, 지금보다 더 나빠질 만큼만 잃는다","where":["2-mind/parts/life.js:harm","2-mind/worth.js:tour"],"scene":"물을 마시면 앓는다고 믿는 사람이 목이 다 타도 안 마셨다","at":"12-28 15:43"},
+{"id":5,"kind":"마음","law":"이미 삼킨 것이 아직 듣고 있으면, 그것이 마저 할 만큼은 벌써 된 것으로 친다","where":["2-mind/parts/life.js:due"],"scene":"구운 마가 등에 좋다고 믿는 사람이 열여덟 개를 거푸 먹었다","at":"12-28 15:43"},
+{"id":6,"kind":"마음","law":"아쉬운 만큼만 삼키고 남긴다","where":["2-mind/parts/life.js:cand(삼킨다의 n)"],"scene":"먹을 것을 필요한 것의 두 배 넘게 먹어 치웠다","at":"12-28 15:43"},
+{"id":7,"kind":"몸","law":"살이 상하면 그때마다 아픔으로 느낀다","where":["2-law/sear.js:one"],"scene":"불에 데면서도 몇 분 동안 아무것도 못 느꼈다","at":"12-28 15:43"},
+{"id":8,"kind":"마음","law":"내다본 것과 크게 어긋나면 하던 것을 다시 고른다","where":["2-mind/parts/life.js:near(again)"],"scene":"불에 데면서도 그대로 누워 있었다","at":"12-28 15:43"},
+{"id":9,"kind":"마음","law":"거기서 거듭 안 될수록 안 된다는 것을 오래 기억한다","where":["2-mind/memory.js:balk"],"scene":"못 디디는 데를 일어날 때마다 디디려 했다","at":"12-28 15:43"},
+{"id":10,"kind":"몸","law":"비우는 것은 든 만큼 비운다","where":["2-law/drop.js:void0"],"scene":"급함이 5보다 작으면 아무것도 안 나와, 볼일이 소용없다고 헛배웠다","at":"12-28 15:43"},
+{"id":11,"kind":"마음","law":"끝까지 간 것을 견디며 아껴서 남는 것은 없다","where":["2-mind/parts/life.js:cand(BRINK 로 자른 문턱)"],"scene":"앞을 멀리 보는 사람이 먹을 것 예순 개를 두고 굶었다","at":"12-28 15:43"},
+{"id":12,"kind":"마음","law":"아는 길이 없으면, 덜 겪어 본 것일수록 뜻밖에 풀어 줄 수 있다고 여긴다","where":["2-mind/parts/life.js:attempt","2-mind/credit.js:unsure"],"scene":"먹으면 배가 찬다는 앎을 지운 사람이 굶으면서 한 번도 안 먹어 봤다","at":"12-28 15:43"},
+{"id":13,"kind":"마음","law":"곁의 무엇 때문에 더 못 견디게 된다고 여기면, 그것이 안 미치는 데도 있을 만한 데다","where":["2-mind/parts/life.js:spots(worse · foes)"],"scene":"다친다고 알면 비켜나는데 추워진다고 알면 안 비켜났다","at":"12-28 15:43"},
+{"id":14,"kind":"마음","law":"손에 든 것은 어디로 가도 곁에 있다","where":["2-mind/parts/life.js:sorted(held)","2-mind/parts/life.js:rates","2-mind/parts/life.js:cand(drag)"],"scene":"붙은 나뭇가지를 쥔 채 잠자리에 누워 침대를 태웠다","at":"12-28 15:43"},
+{"id":15,"kind":"마음","law":"손을 비울 때는 손이 닿는 빈 바닥에 내려놓는다","where":["2-mind/parts/life.js:empty"],"scene":"허리 높이에서 손을 펴 물 든 통을 떨어뜨리고 물을 여러 번 길었다","at":"12-28 15:43"}
+]

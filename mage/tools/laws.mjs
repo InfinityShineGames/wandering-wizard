@@ -1,0 +1,62 @@
+// 법칙 카드. 「빠져 있던 법칙」을 넣을 때마다 한 장을 쓰고, 합치기 앞에 처음 보는 감사가 판정한다(사용자 지시 2026-12-28 15:41: 그 법칙이 일반론적인 것인지, 정답을 박거나 행동을 이끄는 것인지)
+// 판정하는 법은 docs/LAWS.md, 카드는 docs/laws.json, 감사의 글은 docs/laws/<번호>.md
+//   node tools/laws.mjs                                   남은 것
+//   node tools/laws.mjs add 세계|몸|마음 "<법칙 한 문장>" "<파일:이름, …>" "<고치려던 장면>"   카드를 쓴다
+//   node tools/laws.mjs none "<까닭>"                      법칙이 달라지지 않는 고침(빠르기 · 정리 · 멈춤). 이것도 감사가 골라 본다
+//   node tools/laws.mjs card <번호>                        감사에게 줄 카드. 고치려던 장면은 가린다
+//   node tools/laws.mjs rule <번호> 일반|맞춤|조각 "<까닭>"   판정. docs/laws/<번호>.md 가 있어야 받는다
+//   node tools/laws.mjs undo <번호> "<어떻게>"              맞춤을 되돌렸거나 조각을 묶었다
+//   node tools/laws.mjs check                              main 에 엔진을 바꾸는 커밋을 하려 할 때. 카드가 없거나 판정이 안 끝났으면 1로 끝난다
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+const F = new URL('../docs/laws.json', import.meta.url),
+  L = fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, 'utf8')) : [],
+  KINDS = ['세계', '몸', '마음'],
+  RULES = ['일반', '맞춤', '조각'],
+  [cmd, ...A] = process.argv.slice(2),
+  stop = (s) => (console.error(s), process.exit(1)),
+  keep = () => fs.writeFileSync(F, '[\n' + L.map((o) => JSON.stringify(o)).join(',\n') + '\n]\n'),
+  git = (...a) => execFileSync('git', a, { cwd: new URL('..', F), encoding: 'utf8' }).trim(),
+  now = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' '),
+  find = (n) => L.find((o) => o.id === +n) ?? stop('그런 카드가 없다: ' + n),
+  /* 아직 합치면 안 되는 것 */ open = () => L.filter((o) => (!o.none && !o.rule) || ((o.rule === '맞춤' || o.rule === '조각') && !o.undo)),
+  next = () => Math.max(0, ...L.map((o) => o.id)) + 1;
+if (!cmd) {
+  const n = (f) => L.filter(f).length;
+  console.log(`모두 ${L.length} · 일반 ${n((o) => o.rule === '일반')} · 맞춤 ${n((o) => o.rule === '맞춤')} · 조각 ${n((o) => o.rule === '조각')} · 판정 앞 ${n((o) => !o.none && !o.rule)} · 법칙 없는 고침 ${n((o) => o.none)}`);
+  for (const o of open()) console.log(`  ${o.id}  [${o.rule ?? '판정 앞'}] ${o.law}${o.why ? ' — ' + o.why : ''}`);
+} else if (cmd === 'add') {
+  const [kind, law, where, scene] = A;
+  if (!KINDS.includes(kind) || !law || !where || !scene) stop('add 세계|몸|마음 "<법칙>" "<파일:이름>" "<고치려던 장면>"');
+  L.push({ id: next(), kind, law, where: where.split(/,\s*/), scene, at: now() });
+  keep();
+  console.log(L.at(-1).id);
+} else if (cmd === 'none') {
+  if (!(A[0]?.length > 5)) stop('무엇을 왜 고쳤는지 적는다');
+  L.push({ id: next(), none: 1, law: A[0], at: now() });
+  keep();
+} else if (cmd === 'card') {
+  const { scene, why, ...o } = find(A[0]);
+  console.log(JSON.stringify(o, null, 1));
+} else if (cmd === 'rule') {
+  const o = find(A[0]),
+    f = new URL(`../docs/laws/${o.id}.md`, import.meta.url);
+  if (!RULES.includes(A[1]) || !A[2]) stop('rule <번호> 일반|맞춤|조각 "<까닭>"');
+  if (!(fs.existsSync(f) && fs.statSync(f).size > 300)) stop(`docs/laws/${o.id}.md 에 감사의 글(먼저 적은 짐작과 돌린 결과)을 남긴다`);
+  Object.assign(o, { rule: A[1], why: A[2], ruled: now() });
+  delete o.undo;
+  keep();
+} else if (cmd === 'undo') {
+  const o = find(A[0]);
+  if (!A[1]) stop('어떻게 했는지 적는다');
+  o.undo = A[1];
+  keep();
+} else if (cmd === 'check') {
+  if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') process.exit(0);
+  const D = git('diff', '--cached', '--name-only').split('\n'),
+    law = D.filter((f) => /^mage\/engine\/(0-kernel|1-world|2-law|2-mind)\/.*\.js$/.test(f));
+  if (!law.length) process.exit(0);
+  if (!D.includes('mage/docs/laws.json')) stop(`막힘: 엔진을 바꾸는데 법칙 카드가 없다(${law.slice(0, 3).join(', ')} …). tools/laws.mjs add 나 none 으로 적는다`);
+  const O = open();
+  if (O.length) stop('막힘: 판정이 안 끝났거나 되돌리지 않은 법칙이 있다\n' + O.map((o) => `  ${o.id}  [${o.rule ?? '판정 앞'}] ${o.law}`).join('\n'));
+} else stop('모르는 말: ' + cmd);
