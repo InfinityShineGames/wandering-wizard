@@ -1,6 +1,7 @@
 // 땅. 처음 높이에서 달라진 만큼과 칸마다의 물과 흙에 밴 물. 처음 높이는 자료에 있고 여기에는 달라진 것만 있다
 // 물은 하늘에서 온 것도 동이에서 쏟은 것도 같은 물이다. 도랑도 웅덩이도 모른다
 import { WADE } from '../../0-kernel/grid.js';
+import { drags } from '../../0-kernel/sound.js';
 import { order, spread, levels, speed } from '../../0-kernel/water.js';
 // 깊이가 이만큼 달라졌으면 물이 불거나 준 것이다(m) · 벽에 막힌 데와 트인 데가 넘친 물로 한 분에 차오르는 만큼(m) · 더 흐를 것이 없다고 보는 양(칸마다의 깊이의 합, m) · 한 분에 가장 많이 퍼뜨리는 수. 옛 엔진의 값
 const SEEM = 0.03,
@@ -28,7 +29,8 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
     HOLD = new Float64Array(NN),
     F = new Float64Array(NN),
     /* 0 땅 · 1 흐르는 물길 · 2 땅의 끝과 섬 밖 */ KIND = new Uint8Array(NN),
-    R = { wall: 0, floor: 0 },
+    /* 지난 한 분에 물이 떨어지며 잃은 것(m²) · 물이 바뀐 판 */ LOSS = new Float64Array(NN),
+    R = { wall: 0, floor: 0, wet: 0 },
     /* 디딜 면이나 물이 막는 데가 바뀐 칸을 난 차례로. 저장하지 않는다 */ LOG = { from: 0, L: [] };
   for (let c = 0; c < NN; c++) {
     const s = T.soils?.[land.soil[c]];
@@ -177,6 +179,17 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
     },
     dug: (c) => D[c],
     dens,
+    // 흐르는 물이 있는 칸마다 [칸, 잃는 힘(W)]. 물길은 바닥에 쓸리는 만큼, 그 밖은 낮은 데로 떨어진 만큼
+    rushes: () => {
+      const L = [];
+      for (let c = 0; c < NN; c++) {
+        if (KIND[c] === 1) {
+          const [x, z] = read.run(((c % N) + 0.5) * C - half, (Math.floor(c / N) + 0.5) * C - half);
+          if (x || z) L.push([c, drags(Math.sqrt(x * x + z * z)) * C * C]);
+        } else if (LOSS[c] > 1e-7) L.push([c, (LOSS[c] * KG * 9.8) / 60]);
+      }
+      return L;
+    },
     // 개울에 흐르는 양(m³/s)
     flows: () => Q,
     total: () => {
@@ -207,6 +220,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
     },
     do: {
       dig: (c, m) => {
+        R.wet++;
         D[c] += m;
         R.floor++;
         bed++;
@@ -214,12 +228,14 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         log(c);
       },
       pour: (c, L) => {
+        R.wet++;
         const was = W[c];
         W[c] = Math.max(0, was + L / KG);
         wade(c, was);
       },
       // 열이 고인 물과 흙을 말린다(kg)
       bake: (c, L) => {
+        R.wet++;
         const a = Math.min(W[c], L / KG),
           b = Math.min(G[c], L / KG - a),
           was = W[c];
@@ -233,6 +249,8 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         const n = { rain: 0, come: 0, gone: 0, deep: 0, air: 0 },
           was = Float64Array.from(W),
           r = mm / 60000;
+        LOSS.fill(0);
+        R.wet++;
         if (r)
           for (let c = 0; c < NN; c++) {
             const t = to ? to[c] : -1;
@@ -319,7 +337,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         // 흐른다
         if (any) {
           lay();
-          for (let i = 0; i < RUNS; i++) if (spread({ N, O, Z, W, F, STAY: KIND, E, S }) < STILL) break;
+          for (let i = 0; i < RUNS; i++) if (spread({ N, O, Z, W, F, STAY: KIND, E, S, LOSS }) < STILL) break;
         }
         // 땅의 끝에 닿은 물은 떠난다. 깊은 데로 빠지고 마른다
         const a = DRY + SUN * sun;
@@ -357,7 +375,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         }
         return L;
       };
-      return { up: UP, q: Q, dug: run(D), water: run(W), damp: run(G) };
+      return { up: UP, q: Q, dug: run(D), water: run(W), damp: run(G), fell: run(LOSS) };
     },
     load: (o) => {
       const put = (A, L) => {
@@ -374,6 +392,9 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       put(D, o.dug);
       put(W, o.water);
       put(G, o.damp);
+      LOSS.fill(0);
+      put(LOSS, o.fell ?? []);
+      R.wet++;
       R.wall++;
       R.floor++;
       LOG.from += LOG.L.length + 1;

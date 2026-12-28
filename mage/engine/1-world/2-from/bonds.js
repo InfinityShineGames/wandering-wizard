@@ -33,6 +33,11 @@ export const make = ({ things, bodies, time, ground, cloak }) => {
       y = Math.max(0, g) / to;
     return (Math.sqrt(1 + x * x) - x) * Math.max(0, 1 - y * y);
   };
+  // 쪽 u 에서 본 상자의 넓이. 큰 겉에 작은 것이 닿으면 그만큼만 닿은 것이다
+  const shade = (b, u) => {
+    const x = (v) => Math.abs(v[0] * u[0] + v[1] * u[1] + v[2] * u[2]);
+    return 4 * (b.h[1] * b.h[2] * x(b.u) + b.h[0] * b.h[2] * x(b.v) + b.h[0] * b.h[1] * x(b.w));
+  };
   const thin = (k) => {
     const f = things.form(k);
     return Math.max(0.05, Math.min(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1], f.hi[2] - f.lo[2]));
@@ -70,7 +75,7 @@ export const make = ({ things, bodies, time, ground, cloak }) => {
       let s = 0;
       if (x) {
         const [pass, path] = cloak.airs(things.of(x.k), x.fill ?? 1, x.thick);
-        /* 성긴 것은 그 사이로 바람이 든다. 불을 덮을 때와 같은 틈이다 */ s = S * facing(x.gap, body && bodies.of(x.k) ? thin(x.k) : Math.max(thin(x.k), Math.sqrt(S0)), body && bodies.of(x.k) ? BESIDE : WRAP) * (path || bodies.of(x.k) ? 1 : 1 - pass);
+        /* 성긴 것은 그 사이로 바람이 든다. 불을 덮을 때와 같은 틈이다 */ s = Math.min(S, x.b ? shade(x.b, u) : S) * facing(x.gap, body && bodies.of(x.k) ? thin(x.k) : Math.max(thin(x.k), Math.sqrt(S0)), body && bodies.of(x.k) ? BESIDE : WRAP) * (path || bodies.of(x.k) ? 1 : 1 - pass);
         if (s > 1e-6) {
           const y = touch.get(x.k) ?? touch.set(x.k, { S: 0, R: 0 }).get(x.k);
           y.R = (y.R * y.S + gap(x.gap) * s) / (y.S + s);

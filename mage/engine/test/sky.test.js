@@ -57,7 +57,7 @@ test('구름 낀 낮은 덜 덥고 구름 낀 밤은 덜 춥다. 가린 만큼�
 test('안개는 맑고 잔잔하고 물기 있는 밤에 짙어지고, 볕과 바람에 걷힌다', () => {
   const night = (o) => {
     const A = steady({ wind: o.wind ?? 0.5, cover: o.cover ?? 0 });
-    A.damp.mean = o.q ?? 11;
+    A.damp.mean = o.q ?? A.damp.mean;
     let S = { ...calm(A), q: A.damp.mean };
     for (let i = 0; i < 16; i++) S = pass(S, A, { T: 12, sun: 0 }, 0.5, () => 0);
     const dawn = S.mist;
@@ -66,7 +66,7 @@ test('안개는 맑고 잔잔하고 물기 있는 밤에 짙어지고, 볕과 �
   };
   const [thick, gone] = night({});
   ok.ok(thick > 0.5 && gone < thick / 3, String([thick, gone]));
-  for (const o of [{ wind: 5 }, { cover: 1 }, { q: 4 }]) ok.ok(night(o)[0] < thick / 2, JSON.stringify([o, night(o)]));
+  for (const o of [{ wind: 5 }, { cover: 1 }, { q: 2 }]) ok.ok(night(o)[0] < thick / 2, JSON.stringify([o, night(o)]));
 });
 test('하늘을 적어 두었다 이으면 줄곧 산 하늘과 같다', () => {
   const A = skyData('hill'),

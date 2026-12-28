@@ -131,8 +131,8 @@ test('불 위의 마는 이름을 그대로 두고 익는다. 오래 두면 검�
     return { ...o.s, n: o.n, kg: w.T.kg(o.k) };
   };
   const raw = run(3600, 0),
-    /* 솥은 통째로 데워진다 */ done = run(6600, 1),
-    black = run(16000, 1, 2);
+    /* 솥이 통째로 데워지므로(1도에 2.2kJ이던 것이 6.2kJ) 그만큼 늦고 땔감이 더 든다 */ done = run(6600, 1),
+    black = run(16000, 1, 3);
   ok.ok(raw.n === 4 && !raw.set && raw.kg > 1.99, JSON.stringify(raw));
   ok.ok(done.n === 4 && done.set > 0.99 && done.kg < 1.75 && done.kg > 1.3, JSON.stringify(done));
   ok.ok(black.brown > 2.9 && black.kg < done.kg, JSON.stringify(black));
@@ -160,6 +160,22 @@ test('숯 곁의 마: 붙여 두면 속이 익는 사이에 겉이 타고, 조�
   ok.ok(far[0] > near[0] && far[0] <= 60 && far[1] === 0, say);
   ok.equal(out[0], Infinity);
   /* 숯이 적으면 같은 데서도 늦거나 안 익는다 */ ok.ok(run(0.08, 1)[0] > far[0]);
+});
+test('같은 불 곁에서 두꺼운 것일수록 늦게 속까지 익는다. 물이 남은 동안은 속도 100도를 못 넘는다', () => {
+  const dough = (h) => [{ mat: '날것', parts: [{ block: [0, h, 0], h: [h, h, 0.12] }], fill: 1 }, { of: { 물: 0.45, 전분: 0.45, 단백질: 0.05, 섬유: 0.04, 광물: 0.01 }, guard: 0.1, leak: 0.1 }],
+    done = (h) => {
+      const w = live(yard('brook', { bare: 1, kinds: { 덩이: dough(h) }, first: [{ kind: '덩이', at: { p: [0, 0, 0] } }, { kind: '나뭇가지', n: 4, s: { burnt: 0.8 }, at: { p: [h + 0.1, 0, 0] } }] }), { plans: {}, lit: 1 });
+      w.own.fire.do.light({ k: w.all('나뭇가지')[0].k, t: w.own.time.read.now(), ember: 1, W: 0 });
+      for (let i = 1; i < 24; i++) {
+        w.run(300);
+        const { s } = w.all('덩이')[0] ?? { s: {} };
+        ok.ok(!((s.sere ?? 0) < 0.9) || !(s.core > 100.01), JSON.stringify(s));
+        if (s.set > 0.9) return i;
+      }
+      return Infinity;
+    },
+    L = [0.012, 0.024, 0.04].map(done);
+  ok.ok(L[0] <= L[1] && L[1] < L[2] && L[0] < Infinity, L.join());
 });
 test('불에서 멀어질수록 받는 열이 이어져 줄고, 포갠 땔감은 많을수록 세다', () => {
   const q = (d, n) => {

@@ -1,0 +1,7 @@
+// 왜 자꾸 걷나(침대 둘레 2m만 추울 때), 왜 자꾸 양동이를 쥐나
+import { yard, name, calmMass } from './kit.mjs';
+import { gap } from '../../engine/2-mind/memory.js';
+const mode = process.argv[2], w = calmMass(yard({ h: 11, body: { cold: 20 } })), M = w.bench.minds.get(w.k(1)), j = M.judge; let c = 0;
+M.judge = () => { const m = M.save(), ep = Math.round(m.t - m.ep.t), y = Object.keys(m.why).join() + ':' + (m.why.by ?? ''), r = j(); if (!r.keep && c++ < +(process.argv[3] ?? 40)) console.log((m.t / 3600).toFixed(3), y, '→', m.doing.what, JSON.stringify(m.doing.key).slice(0, 60), m.doing.acts.map(name).join(','), '| 돌아본 지', ep + '초', mode === '추위' ? `자리 ${m.self.p.map((v) => v.toFixed(1))} 침대까지 ${gap(m.self.p, [-3, 0, 2]).toFixed(1)} 추위 ${Math.round(m.self.g.cold)} 미침 ${m.odd.cold?.r?.toFixed(2)} 닻 ${m.odd.cold?.p?.map((v) => v.toFixed(1))}` : '손 ' + m.self.hands.map((h) => h.like + ' 속 ' + JSON.stringify(h.in?.map((q) => [q.like, +q.n.toFixed(2)]))).join() + ' | 바닥의 양동이 속 ' + JSON.stringify(m.look.map?.((o) => o?.in).filter(Boolean) ?? Object.values(m.look).map((o) => o?.in).filter(Boolean)) + JSON.stringify(m.more.filter((o) => o.like === '양동이' && o.n > 0).map((o) => [o.p.map((v) => +v.toFixed(1)), o.look?.in?.map((q) => +q.n.toFixed(2))]))); return r; };
+w.run(1);
+for (let i = 0; i < 150; i++) { if (mode === '추위' && gap(w.mind(1).self.p, [-3, 0, 2]) < 2) w.own.bodies.do.need(w.k(1), { cold: 6 }); w.run(60); }

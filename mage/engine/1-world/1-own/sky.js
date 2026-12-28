@@ -19,7 +19,7 @@ export const make = ({ truth = {} } = {}) => {
       sun: (t) => high(t) * (1 - coverOf(now())) * (1 - now().mist),
       air,
       // 이슬이 맺히는 온도
-      dew: (t) => dewOf(now(), air(t)),
+      dew: (t) => dewOf(now(), air(t), A.night),
       // 한 시간에 mm · m/s · 불어 가는 쪽 · 안개 0 ~ 1 · 하늘이 가려진 몫 0 ~ 1
       rain: () => rainOf(now()),
       wind: () => windOf(now()).v,
