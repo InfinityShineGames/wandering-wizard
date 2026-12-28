@@ -16,7 +16,7 @@ const CUT = { wet: 4, burnt: 3, thin: 2, toast: 2, foul: 2 },
   tenth = (c) => c && c.map((v) => Math.round(v * 10) / 10);
 export const rough = (l, hue) => ({ ...Object.fromEntries(Object.entries(CUT).map(([k, n]) => [k, Math.round(Math.min(1, l?.[k] ?? 0) * n) / n])), lit: Math.min(2, l?.lit ?? 0), steam: l?.steam ? 1 : 0, hue: tenth(l?.hue ?? hue ?? null) });
 // 두 모습이 다른 만큼. 겪을 때(raise)도 떠올릴 때도 이 자 하나로 잰다. 불빛이 나면 제 빛깔은 안 보인다. 무게는 잠정
-export const apart = (a, b) => 0.3 * Math.abs(a.wet - b.wet) + 0.6 * Math.abs(a.lit - b.lit) + 0.2 * (Math.abs(a.burnt - b.burnt) + Math.abs(a.thin - b.thin) + Math.abs(a.toast - b.toast)) + 0.3 * Math.abs(a.foul - b.foul) + 0.1 * Math.abs(a.steam - b.steam) + (a.hue && b.hue && !a.lit && !b.lit ? 0.5 * a.hue.reduce((s, v, i) => s + Math.abs(v - b.hue[i]), 0) : 0);
+export const apart = (a, b) => 0.4 * Math.abs(a.wet - b.wet) + 0.6 * Math.abs(a.lit - b.lit) + 0.2 * (Math.abs(a.burnt - b.burnt) + Math.abs(a.thin - b.thin) + Math.abs(a.toast - b.toast)) + 0.3 * Math.abs(a.foul - b.foul) + 0.1 * Math.abs(a.steam - b.steam) + (a.hue && b.hue && !a.lit && !b.lit ? 0.5 * a.hue.reduce((s, v, i) => s + Math.abs(v - b.hue[i]), 0) : 0);
 /* 흐르는 것의 많고 적음이 다른 만큼. 무엇을 떠올릴지에만 쓴다: 많다고 딴것이 되지는 않는다 */ export const many = (a, b) => 0.05 * Math.abs(twice((a ?? 1) / (b ?? 1)));
 /* 이만큼까지는 같은 모습으로 친다. 잠정 */ export const CLOSE = 0.08;
 // 겉모습의 낱말: 짜임, 크기(두 배마다), 속이 비었나, 빛깔과 냄새
@@ -178,7 +178,7 @@ export const make = (C, lived) => {
     // 겪어 본 것 가운데 가장 닮은 것과, 그것에 비춰 믿는 만큼(닮은 만큼의 제곱. 잠정)
     base: (i) => of(i).base,
     trust: (i) => of(i).sure * of(i).sure,
-    /* 많고 적음만 다른 것은 하나로 친다 */ same: (i) => SAME[i] ?? L.length + Math.floor((i - L.length) / 24) * 24 + 9,
+    /* 많고 적음만 다른 것은 하나로 친다 */ same: (i) => SAME[i] ?? L.length + Math.floor((i - L.length) / 12) * 12 + 3,
     // 삼키면 하나마다 { hunger, thirst, … }
     eats: (i) => EAT.get(of(i).base) ?? null,
     // 삼키고 한 시간이 지난 뒤부터 여섯 시간까지 하나마다 마저 달라지는 만큼 { hunger, … }

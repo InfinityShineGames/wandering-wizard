@@ -9,11 +9,12 @@ import { wild, ground } from '../engine/test/kit4.js';
 import { load } from '../engine/0-land/load.js';
 import { boxOf, bounds } from '../engine/0-kernel/shape.js';
 import { changed, likesOf, stamp } from '../engine/test/stamp.js';
-import { CLOSE, apart, many, rough } from '../engine/2-mind/lore.js';
+import { apart, many, rough } from '../engine/2-mind/lore.js';
 const HOUR = 3600,
   DAY = 24 * HOUR,
   FAR = 6,
-  /* 불 곁에 두어 볼 때 겉에서 겉까지(m). 이만큼이면 숯 하나로 속까지 익고, 이 다섯 배면 날것 그대로다 */ BY = 0.04;
+  /* 불 곁에 두어 볼 때 겉에서 겉까지(m). 이만큼이면 숯 하나로 속까지 익고, 이 다섯 배면 날것 그대로다 */ BY = 0.04,
+  /* 이만큼은 달라야 따로 겪어 본다. 좁힐수록 잘 알고 오래 걸린다. 잠정 */ APART = 0.2;
 // 하루의 어느 때, 어떤 하늘
 const SKIES = { 낮: [null, 11], 비: ['비', 11], 밤: [null, 22] };
 export const make = (land, only) => {
@@ -174,7 +175,7 @@ export const make = (land, only) => {
 export const states = (R) => {
   const G = R.groups(),
     out = [],
-    /* 바로 곁의 모습은 같은 모습이다 */ seen = (like, l) => out.some((o) => o.like === like && apart(rough(o.look, R.K.kinds[like].hue), rough(l, R.K.kinds[like].hue)) <= CLOSE),
+    /* 벌써 겪을 것과 얼마 다르지 않으면 또 겪지 않는다. 그 사이의 모습은 닮은 만큼만 믿는다 */ seen = (like, l) => out.some((o) => o.like === like && apart(rough(o.look, R.K.kinds[like].hue), rough(l, R.K.kinds[like].hue)) < APART - 1e-9),
     /* 거쳐 간 모습 가운데 처음 보는 것들 */ meet = (o, T, as) => {
       const L = [];
       for (const [, l, q] of T) {
