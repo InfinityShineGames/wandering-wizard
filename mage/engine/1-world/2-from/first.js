@@ -29,7 +29,7 @@ export const make = ({ things, table, kinds }) => {
     if (!o.at.p) return [];
     /* 흐르는 것의 더미는 양에서 모양이 나온다 */ const L = (o.shape ?? kinds[o.kind].parts ?? [pile(o)]).map(boxOf),
       b = bounds(L);
-    return [{ i, p: o.at.p, boxes: L.map((x) => moved(x, o.at.p, o.at.q ?? NOTURN)), wide: Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]) }];
+    return [{ i, hung: o.at.twig !== undefined, p: o.at.p, boxes: L.map((x) => moved(x, o.at.p, o.at.q ?? NOTURN)), wide: Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]) }];
   });
   const now = new Map() /* 처음 표의 몇째 → 번호 */,
     same = new Map() /* 처음 표의 몇째 → 거기 똑같이 놓인 것들. 하나만 now 이고 나머지는 rest 다 */,

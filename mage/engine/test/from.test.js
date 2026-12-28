@@ -7,6 +7,7 @@ import { make as ground } from '../1-world/1-own/ground.js';
 import { make as solid } from '../1-world/2-from/solid.js';
 import { make as rests } from '../1-world/2-from/rests.js';
 import { make as covers } from '../1-world/2-from/covers.js';
+import { make as between } from '../1-world/2-from/between.js';
 import { route, cellOf } from '../0-kernel/path.js';
 import { chance } from '../0-kernel/rand.js';
 const P = 80,
@@ -88,8 +89,8 @@ test('상 위의 그릇은 상에 얹혀 있고, 상을 치우면 아무것에�
   ok.deepEqual(R.rests(2), []);
 });
 test('지붕 밑은 다 덮였고, 끝은 조금 덮였고, 밖은 트였다', () => {
-  const { S } = set([['지붕', [0, 0, 0]]]),
-    c = covers(S);
+  const { T, G, B } = set([['지붕', [0, 0, 0]]]),
+    c = covers(between({ things: T.read, bodies: B.read, ground: G.read, kinds: D.known.kinds, truth: D.truth, mesh: () => 0.01, now: () => 0, rev: () => T.rev('place'), floor: () => G.rev('floor') }));
   ok.equal(c([0, 1, 0]), 1);
   ok.ok(c([5.8, 1, 0]) < 1 && c([5.8, 1, 0]) > 0.4);
   ok.equal(c([7.9, 1, 7.9]) < 0.5, true);

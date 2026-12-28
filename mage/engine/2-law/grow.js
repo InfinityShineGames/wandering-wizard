@@ -1,8 +1,8 @@
 // 자람. 한 시간마다 포기가 자라고, 여문 만큼 달리고, 흙이 마르고, 잡풀이 난다. 물에 잠기거나 깔리면 시든다
 // 셋보다 많은 함수를 제출하는 까닭: 포기 하나의 한 시간이라 떼면 같은 포기를 여러 번 훑는다
+import { nowOf } from '../0-kernel/force.js';
 import { chance } from '../0-kernel/rand.js';
 import { NOTURN } from '../0-kernel/shape.js';
-import { firmness } from '../0-kernel/force.js';
 import { grounded } from '../0-kernel/touch.js';
 import { DUNG, lean, ROOT } from '../0-kernel/soil.js';
 export const needs = {
@@ -45,7 +45,7 @@ export const make = (read, submit, truth, known) => {
   // 두 네모 [처음, 끝]이 겹치는 길이
   const lap = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c)),
     /* 이 포기 위에 멈춰 있는 것들. 산 몸도 같다 */ above = (o, F, t) => things.near(o.p, F.reach, t).filter((x) => x.at.p && x.at.twig === undefined && x.at.hung === undefined && things.still(x.k)),
-    /* 낱낱이 뭉친 것은 뭉친 것이 눌리는 압력으로 버틴다 */ stem = (kind) => ((m) => firmness(m.pile ? { ...m, hard: m.pile.hard } : m))(truth.mats[known.kinds[kind].mat]);
+    /* 낱낱이 뭉친 것은 뭉친 것이 눌리는 압력으로 버틴다 */ stem = (kind) => ((m) => nowOf(m.pile ? { ...m, hard: m.pile.hard } : m).hard)(truth.mats[known.kinds[kind].mat]);
   // 지금 이 포기가 { dark 볕을 못 받는 몫, snap 꺾인 몫 }
   const pressed = (o, F, t) => {
     const S = above(o, F, t),

@@ -22,7 +22,7 @@ export const make = ({ things, bodies, time, sky, breeze, bonds, mantle, soak, t
         by = root(h.k),
         { air } = mantle.around(by),
         p = things.at(h.k, time.now()).p;
-      return { A: wide(o) * (things.form(k).flows ? gap / Math.max(1e-9, all) : Math.min(1, gap / Math.max(1e-9, all))), hc: breezy(breeze.over(h.k) * view * view), W: mantle.glow([p[0], p[1] + (q?.top ?? 0), p[2]]) * view, air };
+      return { A: wide(o) * (things.form(k).flows ? gap / Math.max(1e-9, all) : Math.min(1, gap / Math.max(1e-9, all))), hc: breezy(breeze.on(h.k).v * view * view), W: mantle.glow([p[0], p[1] + (q?.top ?? 0), p[2]]) * view, air };
     }
     const by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? k,
       own = things.still(k),
@@ -39,18 +39,17 @@ export const make = ({ things, bodies, time, sky, breeze, bonds, mantle, soak, t
     }
   };
   // 드러난 땅의 한 점 { hc, W }. 점을 안 주면 가린 것 없는 한데다. 물낯과 젖은 흙이 만나는 것이다. 바람은 사람 키 높이의 것이다(Penman)
-  const land = (p) => ({ hc: breezy(sky.wind() * (p ? breeze.open(p) : 1)), W: p ? mantle.glow([p[0], p[1] + 0.05, p[2]]) : mantle.glow(null, sky.air(time.now())) });
+  const land = (p) => ({ hc: breezy(p ? breeze.wind([p[0], p[1] + 0.05, p[2]]).v2 : sky.wind()), W: p ? mantle.glow([p[0], p[1] + 0.05, p[2]]) : mantle.glow(null, sky.air(time.now())) });
   // 그 물건의 물이 지금 나갈 데 { what 고인 물 pool · 겉에 머금은 물 film · 속에 품은 물 sap, kg 거기 있는 물, free, bind 붙드는 힘(kg), leak, slow 속에서 겉까지 나오는 끝(kg/s) }. 나갈 물이 없으면 null
   const water = (k) => {
     const o = things.of(k),
       m = things.mix(o);
-    if (truth.kinds[o.kind]?.alive) return null;
     if (things.form(k).flows && mat(o).boils !== undefined) return { what: 'pool', kg: o.n, free: 1, leak: 1, slow: Infinity };
     const film = things.sips(k) * (o.s.wet ?? 0),
       T = o.s.heat ?? sky.air(time.now()),
       out = (pore) => seeps(1, things.form(k).half, T, pore);
     if (film > 1e-9) return { what: 'film', kg: film, free: 1, leak: 1, slow: film * out(1) };
-    if (bodies.of(k)?.alive) return null;
+    /* 산 것은 제 속의 물을 붙든다 */ if (bodies.of(k)?.alive || truth.kinds[o.kind]?.alive) return null;
     /* 마른 겉에도 공기가 물에 차면 이슬이 맺힌다 */ if (!(m.sap > 0) || m.sap > 0.99) return things.sips(k) > 0 ? { what: 'film', kg: 0, free: 1, leak: 1, slow: 0 } : null;
     /* 품은 물은 껍질이 새는 만큼만 */ return { what: 'sap', kg: things.own(k), free: free(m, things.damp(k)), bind: m.bind * things.form(k).kg * o.n, leak: soak.leaks(k), slow: (things.own(k) + things.lost(k)) * out(0) };
   };

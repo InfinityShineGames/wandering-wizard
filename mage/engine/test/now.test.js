@@ -1,0 +1,87 @@
+// 재질의 지금 세기는 하나다. 젖고 타고 썩고 벤 만큼 준 그 값을, 얹는 것도 꺾는 것도 부딪히는 것도 박힌 것도 함께 읽는다(큰 법칙 3의 「같은 것이 여러 처지다」)
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { world, man, rest, grip, force } from './kit.js';
+import { more } from './tools.js';
+import { load } from '../0-land/load.js';
+import { nowOf } from '../0-kernel/force.js';
+const L = load('river'),
+  kinds = {
+    ...more.kinds,
+    막대기: { mat: '나무', parts: [{ rod: [[-0.45, 0.012, 0], [0.45, 0.012, 0]], r: 0.012 }] },
+    널: { mat: '나무', parts: [{ block: [0, 0.01, 0], h: [0.8, 0.01, 0.1] }] },
+    받침돌: { mat: '돌', parts: [{ block: [0, 0.2, 0], h: [0.05, 0.2, 0.3] }] },
+    턱: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.02, 0.15, 0.3] }] },
+  },
+  M = (x = {}) => ({ ...more, kinds: { ...kinds, ...x }, mats: { ...more.mats, 나무: L.truth.mats.나무, 쇠: L.truth.mats.쇠 } }),
+  all = (w, kind) => w.T.all().filter((o) => o.kind === kind),
+  Q = [0, 0, 0, 1];
+// 같은 나무의 처지들. 벤 것은 가운데를 반 벤다
+const AS = { 마름: {}, 젖음: { wet: 1 }, '반 탐': { burnt: 0.4 }, '반 썩음': { rot: 0.5 } };
+const mark = (w, k, s, cut) => {
+  for (const n in s) w.bench.sub.submit([['things.turn', k, { [n]: s[n] }, n === 'wet' ? '하늘이 내림' : '탐']]);
+  if (cut) w.bench.sub.submit([['things.turn', k, { work: { 'cut:0:0': cut * w.bench.from.need(k, 0) } }]]);
+};
+// 두 받침에 걸친 널이 버티는 무게(kg)
+const bears = (s, cut) => {
+  for (let kg = 8; kg < 900; kg *= 1.25) {
+    const a = Math.cbrt(kg / 7800) / 2,
+      w = world([man(1, [0, 0, -4])], [...[-0.7, 0.7].map((x) => ({ kind: '받침돌', at: { p: [x, 0, 0] } })), { kind: '널', at: { p: [0, 0.4, 0] } }, { kind: '짐', at: { p: [5, 0, 5] } }], { 1: [[rest(99)]] }, { more: M({ 짐: { mat: '쇠', parts: [{ block: [0, a, 0], h: [a, a, a] }] } }) });
+    mark(w, all(w, '널')[0].k, s, cut);
+    const o = all(w, '짐')[0];
+    w.bench.sub.submit([['things.move', o.k, 1, o.at, { p: [0, 0.4205, 0], q: Q }]]);
+    w.run(2);
+    if (all(w, '널').length > 1) return kg;
+  }
+  return Infinity;
+};
+// 턱 위로 떨어져 깨지는 높이(m)
+const falls = (s) => {
+  for (let h = 0.05; h < 20; h *= 1.25) {
+    const w = world([man(1, [0, 0, -4])], [{ kind: '턱', at: { p: [0, 0, 0] } }, { kind: '널', at: { p: [5, 0, 5] } }], { 1: [[rest(99)]] }, { more: M() }),
+      o = all(w, '널')[0],
+      t = w.own.time.read.now();
+    mark(w, o.k, s);
+    const p = w.T.of(o.k).at;
+    w.bench.sub.submit([['things.move', o.k, 1, p, { way: [[0, 0.3 + h, 0]], from: t, v: 0, end: t + 1, q: Q, falls: 1, go: { v: [0, 0, 0], w: [0, 0, 0] } }]]);
+    w.run(4);
+    if (all(w, '널').length > 1) return h;
+  }
+  return Infinity;
+};
+// 두 손으로 꺾는 데 드는 힘의 몫
+const snaps = (s, cut) => {
+  for (let size = 0.03; size <= 1; size *= 1.2) {
+    const w = world([man(1, [0, 0, 0])], [{ kind: '막대기', at: { p: [0, 0, 0.4] } }], { 1: [[rest(1), grip([0, 0, 0.4], '막대기'), force({ hand: 0 }, [0, 0, 1], size, 3), rest(9)]] }, { more: M() });
+    mark(w, all(w, '막대기')[0].k, s, cut);
+    w.run(8);
+    if (all(w, '막대기').length > 1) return size;
+  }
+  return Infinity;
+};
+test('마른 널, 젖은 널, 반 탄 널, 반 썩은 널이 버티는 차례는 얹든 꺾든 떨어뜨리든 같다', () => {
+  const R = [bears, snaps, falls].map((f) => Object.values(AS).map((s) => f(s)));
+  for (const r of R) ok.ok(r[0] < Infinity && r.slice(1).every((v) => v < r[0]), JSON.stringify(R));
+});
+test('반 벤 막대는 훨씬 쉽게 꺾이고, 반 벤 널은 덜 버틴다', () => {
+  ok.ok(snaps({}, 0.5) < 0.7 * snaps({}), [snaps({}, 0.5), snaps({})].join());
+  ok.ok(bears({}, 0.5) < 0.7 * bears({}), [bears({}, 0.5), bears({})].join());
+});
+test('박힌 기둥을 붙드는 흙은 그 자리의 지금 흙이다: 젖으면 쉽게 뽑히고, 뒤집힌 흙은 돌에도 삽에도 무르다', () => {
+  const at = (damp) => world([man(1, [0, 0, -4])], [{ kind: '기둥', at: { p: [0, 0, 0] } }], { 1: [[rest(9)]] }, { more: { ...more, top: { ground: { damp, soils: { 흙: { in: 7, hold: 24, film: 0.6 } } } } } }),
+    up = (damp) => ((w) => w.bench.from.root(all(w, '기둥')[0].k))(at(damp));
+  ok.ok(up(0) > 2 * up(1) && up(1) > 0 && up(0.5) < up(0) && up(0.5) > up(1), [up(0), up(0.5), up(1)].join());
+  const w = at(0.4),
+    g = w.own.ground.read,
+    was = w.bench.from.bed([2, 0, 2]).hard;
+  w.bench.sub.submit([['ground.dig', g.cellOf(2, 2), 0.1], ['ground.dig', g.cellOf(4, 4), -0.1]]);
+  ok.ok(w.bench.from.bed([2, 0, 2]).hard < 0.5 * was);
+});
+test('무엇이 묻든 이 하나다: 결을 가로지르면 여리고, 뜨거운 쇠는 무르고, 다 타도 숯만큼은 남는다', () => {
+  const m = L.truth.mats;
+  ok.ok(nowOf(m.나무, {}, { grain: 0 }).hold < 0.2 * nowOf(m.나무).hold);
+  ok.ok(nowOf(m.쇠, { heat: 800 }).hold < 0.5 * nowOf(m.쇠, { heat: 20 }).hold);
+  const burnt = nowOf(m.나무, { burnt: 0.8 }).hold;
+  ok.ok(burnt > 0 && burnt < 0.15 * nowOf(m.나무).hold);
+  ok.equal(nowOf(m.돌, { wet: 1 }).hold, nowOf(m.돌).hold);
+});

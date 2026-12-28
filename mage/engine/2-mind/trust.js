@@ -9,11 +9,10 @@ import { unsure, shocked, credit } from './credit.js';
 const /* 한 번도 안 찾아본 사람이 찾는 데 들 줄로 여기는 분. 찾아볼수록 겪은 것으로 바뀐다. 잠정 */ SEEK = 90;
 const /* 겪어 본 틈(m)에서 이만큼 더 멀어도 같은 줄로 친다. 겪어 재기가 틈을 0.15씩 벌리는 것의 반 · 이보다 멀면 재 보지 않는다 */ SLACK = 0.075;
 const FARTHEST = 5;
-const /* 이 안이면 같은 데다(m) */ HERE = 0.5;
 export const /* 겪어 재 본 가장 먼 틈 둘레. 이보다 멀면 서로 달라지게 하지 않는다 */ REACH = 1;
 const /* 얹힌 것으로 보는 옆 거리. 걷은 것을 이만큼 옆에, 가져온 것을 사는 데에서 이만큼 옆에 놓는다(m). 잠정 */ COVER = 0.2;
 export const /* 놀랄 일이 없어도 한 시간마다는 몸이 어떻게 달라졌는지 돌아본다(초) */ SPAN = 3600;
-export const /* 겪은 것이 이만큼 지나면 반으로 흐려진다(초). 서른 날. 잠정 */ FADE = 2592000;
+const /* 겪은 것이 이만큼 지나면 반으로 흐려진다(초). 서른 날. 잠정 */ FADE = 2592000;
 const /* 물려받은 앎은 날마다 한 번씩 겪어 온 것으로 친다: 날마다 하나씩 더해지고 서른 날에 반이 될 때 모이는 번 수 */ HELD = 30;
 export const /* 마지막으로 돌아본 것 { t, from, was 그 앞의 느낌, now 지금의 느낌, L 그동안 한 것과 그때 믿던 것, know 고친 앎, jolt 놀랐나 }. 들여다보는 도구(tools/why.mjs)만 읽는다. 마음도 법칙도 안 읽고 저장하지 않는다 */ looked = new WeakMap();
 export const make = (C, M, X, R) => {
@@ -88,9 +87,9 @@ export const make = (C, M, X, R) => {
   // 덕을 돌릴 거리 하나: 무엇을 얼마나, 지금 믿는 것, 얼마나 겪어 봤나. 처음 기억에 있는 것은 날마다 겪어 온 것이다
   const cue = (m, key, x) => {
     const late = key.startsWith('l '),
-      [k, a] = (late ? key.slice(2) : key).split(' '),
+      [k, a, d] = (late ? key.slice(2) : key).split(' '),
       s = m.seen[key],
-      /* 처음 기억에 잰 것인가. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 그리고 나중에 오는 것 가운데 처음 기억에 없는 것 */ old = k !== 'w' && (!late || (k === 'e' && !!A.late?.(+a))),
+      /* 처음 기억에 잰 것인가. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것, 그리고 나중에 오는 것 가운데 처음 기억에 없는 것 */ old = k !== 'w' && (!late || (k === 'e' && !!A.late?.(+a))) && !(k === 'n' && A.gaps(+a).length && !A.gaps(+a).includes(+d)),
       /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'u' || k === 'o' || k === 'e' ? akin(m, +a) : 1,
       got = old ? { held: HELD, like } : {};
     if (!s) return { key, x, b: belief(m, key), n: {}, one: (late ? LATE : 1) * (k === 'w' ? 1 : A.span(k)), ...got };
@@ -98,8 +97,10 @@ export const make = (C, M, X, R) => {
     return { key, x, b: belief(m, key), one: s.one, n: Object.fromEntries(Object.entries(s.n).map(([g, n]) => [g, n * f])), ...got };
   };
   const how = (m) => ({ idle: IDLE, doubt: 1 - 0.8 * (1 - m.nature.고집) });
-  // 그것이 느낌 g 에 어떨지 모르는 만큼. 많이 겪은 것일수록 작다
-  const dim = (m, key, g) => unsure(once(m, 'dim ' + key, () => cue(m, key, 1)), g, how(m));
+  // 해 보면 될 줄로 여기는 몫 0 ~ 1. 안 되더라는 것도 겪은 것이다: 삼키려 해도 안 넘어가고 올라 누우려 해도 안 되던 것과 닮은 만큼은 이것도 안 될 줄 안다
+  const able = (m, key) => ((n) => ((c) => (c === null ? 1 : 1 - akin(m, n) * (1 - c)))(A.can(n, key[0])))(+key.split(' ')[1]);
+  // 그것이 느낌 g 에 어떨지 모르는 만큼. 많이 겪은 것일수록, 안 될 줄 아는 것일수록 작다
+  const dim = (m, key, g) => able(m, key) * unsure(once(m, 'dim ' + key, () => cue(m, key, 1)), g, how(m));
   // 느낌 g 를 풀 것을 찾아 나서면 얼마 만에 찾나(분). 찾아본 만큼 겪은 것으로 바뀐다
   const search = (m, g) => ((h) => (h ? (SEEK + h.min) / (1 + h.got) : SEEK))(m.hunt[g]);
   // 물건끼리 무엇이 어떻게 됐나, 될 줄 알았는데 안 됐나. 한 가지 일은 한 번만 센다
@@ -120,34 +121,6 @@ export const make = (C, M, X, R) => {
       N.miss(m, r);
     }
   };
-  // 아는 대로라면 그랬어야 할 것과 달리, 지금 느낌마다 분마다 달라지고 있는 만큼. 돌아본 뒤로 겪은 것에서 센다. 알아챌 만큼 어긋난 것만
-  const stray = (m) => {
-    const h = (m.t - m.ep.t) / 3600,
-      now = all(m.self),
-      o = {};
-    if (!(h > 0)) return o;
-    const L = Object.entries(m.ep.sum).map(([key, x]) => ({ b: belief(m, key), x }));
-    for (const g in now) {
-      const off = now[g] - (m.ep.g[g] ?? 0) - L.reduce((s, c) => s + (c.b?.[g] ?? 0) * c.x, 0);
-      if (off >= 1) o[g] = off / h / 60;
-    }
-    return o;
-  };
-  // 까닭 모르게 달라진 것은 달라진 데에 남는다: m.odd { 느낌: { p 어디서, v 분마다 얼마나, r 어디까지 미치는 줄로 여기나(m), t 언제 } }
-  // 옮겨도 그대로였으면 적어도 그 갑절쯤까지 미치고, 옮기니 없어졌으면 거기까지는 안 미친다. 그 자리에 다시 있어 보니 안 그러면 잊는다. 겪기 앞에는 손 닿는 언저리다
-  const roved = (m) => {
-    const R = stray(m),
-      p = m.self.p,
-      o = { ...m.odd };
-    for (const g of new Set([...Object.keys(R), ...Object.keys(o)])) {
-      const q = o[g],
-        d = q ? gap(q.p, p) : 0;
-      if (R[g]) o[g] = q ? { p: q.p, v: R[g], r: Math.max(q.r, 2 * d), t: m.t } : { p: [...p], v: R[g], r: REACH, t: m.t };
-      else if (d < HERE) delete o[g];
-      else o[g] = { ...q, r: Math.min(q.r, d) };
-    }
-    m.odd = o;
-  };
   const born = (m) => {
     m.know = {};
     m.seen = {};
@@ -161,7 +134,6 @@ export const make = (C, M, X, R) => {
     m.felt = null;
     m.kv = 0;
     m.ep = null;
-    m.odd = {};
     m.full = 0;
   };
   // 닿은 것에서 배운다: 삼키고 나서 달라진 만큼, 떠 보니 더 안 들어가는 것, 제가 방금 놓은 것
@@ -217,7 +189,6 @@ export const make = (C, M, X, R) => {
         /* 놀라면 하던 것을 다시 생각한다. 믿음이 흔들리는 것과 같은 놀람이다 */ jolt = shocked(L, m.ep.g, g1, o);
       if (jolt) jolted = 1;
       if (deed || m.t - m.ep.t > SPAN || jolt) {
-        roved(m);
         const { know, seen } = credit(L, m.ep.g, g1, o);
         looked.set(m, { t: m.t, from: m.ep.t, was: m.ep.g, now: g1, L, know, jolt });
         for (const [key, g, x] of know) m.know[key] = { ...m.know[key], [g]: Math.round(x * 100) / 100 };

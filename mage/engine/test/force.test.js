@@ -286,7 +286,7 @@ test('팔이 되돌아오는 때마다 한 번 친다. 10초를 하나로 내든
     const hit = () => [/* 물러서지 않을 만큼만 */ force({ face: 2, p: [0, 0, 0.6] }, [0, 0, 1], 0.2, sec, tool ? { with: 0 } : {}), ...(gap ? [rest(gap)] : [])],
       w = world([man(1, [0, 0, 0]), man(2, [0, 0, 0.6], { dir: [0, -1] })], tool ? [{ kind: tool, at: { p: [0.3, 0, 0.1] } }] : [], { 1: [[...(tool ? [grip([0.3, 0, 0.1], tool)] : []), ...Array.from({ length: n }, hit).flat(), rest(99)]] }, { more });
     w.run(sec * n + gap * n + 5);
-    return [blows(w, 1).length, JSON.stringify(w.own.bodies.read.of(w.k(2)).wounds)];
+    /* 고단함을 언제 적느냐로 뒷매가 만분의 일쯤 다르다 */ return [blows(w, 1).length, JSON.stringify(Object.entries(w.own.bodies.read.of(w.k(2)).wounds).map(([n, v]) => [n, v.toPrecision(3)]))];
   };
   for (const tool of [undefined, '망치']) {
     const a = run(10, 1, { tool });

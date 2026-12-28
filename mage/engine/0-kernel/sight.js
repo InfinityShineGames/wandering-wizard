@@ -2,6 +2,7 @@
 // 보는 쪽(지각의 법칙)과 「보였어야 하는데 안 보였나」를 세는 쪽(마음)이 이 식 하나를 함께 쓴다
 // 막는 것 하나는 shape.js 의 상자다. 누구의 무엇인지 모른다
 import { bulk } from './body.js';
+import { pow } from './num.js';
 const sq = (x) => x * x;
 const CELL = 2;
 const each = (b, f) => {
@@ -102,23 +103,182 @@ export function between(G, a, to, skip, till = 0.999, any = 0) {
   }
   return best;
 }
-// 눈에서 그 점까지 트였나. L 은 보려는 그것의 상자들: 그것의 겉에 닿기 앞의 것만 가린다
-export const clear = (G, a, p, L, skip) => {
-  let till = 0.999;
-  if (L)
-    for (const b of L) {
-      const t = hit(b.f, a[0], a[1], a[2], p[0] - a[0], p[1] - a[1], p[2] - a[2]);
-      /* 그것의 겉에 닿기 조금 앞까지. 끝자리가 달라도 저를 저로 가리지 않는다 */ if (t > 1e-6 && t - 1e-5 < till) till = t - 1e-5;
+// 선분이 이 상자를 지나는 몫 [들어간 데, 나온 데]. 안 지나면 null. 겉에 스치기만 한 것은 지난 것이 아니다
+const cross = (f, ox, oy, oz, dx, dy, dz) => {
+  const x = ox - f[0],
+    y = oy - f[1],
+    z = oz - f[2];
+  if (x > f[3] ? x + dx > f[3] : x < -f[3] && x + dx < -f[3]) return null;
+  if (z > f[5] ? z + dz > f[5] : z < -f[5] && z + dz < -f[5]) return null;
+  if (y > f[4] ? y + dy > f[4] : y < -f[4] && y + dy < -f[4]) return null;
+  let t0 = 0,
+    t1 = 1;
+  for (let i = 0; i < 3; i++) {
+    const k = 6 + i * 3,
+      h = f[15 + i],
+      p = x * f[k] + y * f[k + 1] + z * f[k + 2],
+      r = dx * f[k] + dy * f[k + 1] + dz * f[k + 2];
+    if (r < 1e-9 && r > -1e-9) {
+      if (p > h || p < -h) return null;
+      continue;
     }
-  return !between(G, a, p, skip, till, 1);
+    const m = (-h - p) / r,
+      n = (h - p) / r;
+    t0 = Math.max(t0, Math.min(m, n));
+    t1 = Math.min(t1, Math.max(m, n));
+    if (t0 >= t1) return null;
+  }
+  return [t0, t1];
 };
+// a 에서 to 로 가는 길이 지나는 2m 칸을 차례로. f(칸의 이름, i, j, 앞 칸의 i, j, 드는 몫, 나는 몫). 참을 돌려주면 그친다
+export const cells = (a, to, f) => {
+  const dx = to[0] - a[0],
+    dz = to[2] - a[2],
+    i1 = Math.floor(to[0] / CELL),
+    j1 = Math.floor(to[2] / CELL),
+    si = dx > 0 ? 1 : -1,
+    sj = dz > 0 ? 1 : -1,
+    di = dx ? Math.abs(CELL / dx) : 1e9,
+    dj = dz ? Math.abs(CELL / dz) : 1e9;
+  let i = Math.floor(a[0] / CELL),
+    j = Math.floor(a[2] / CELL),
+    pi = null,
+    pj = null,
+    t = 0,
+    ti = dx ? ((i + (si > 0 ? 1 : 0)) * CELL - a[0]) / dx : 1e9,
+    tj = dz ? ((j + (sj > 0 ? 1 : 0)) * CELL - a[2]) / dz : 1e9;
+  for (let n = 0; n < 1000; n++) {
+    const end = Math.min(1, ti, tj);
+    if (f(i * 4096 + j, i, j, pi, pj, t, end)) return;
+    if ((i === i1 && j === j1) || end >= 1) return;
+    pi = i;
+    pj = j;
+    t = end;
+    if (ti < tj) {
+      i += si;
+      ti += di;
+    } else {
+      j += sj;
+      tj += dj;
+    }
+  }
+};
+const over = (b, i, j) => i >= Math.floor((b.c[0] - b.e[0]) / CELL) && i <= Math.floor((b.c[0] + b.e[0]) / CELL) && j >= Math.floor((b.c[2] - b.e[2]) / CELL) && j <= Math.floor((b.c[2] + b.e[2]) / CELL);
+// a 에서 to 로 가는 길에 걸린 상자 모두. f(상자, 들어간 몫, 나온 몫). 여러 칸에 걸친 것도 한 번만 부른다. 참을 돌려주면 그친다
+export const along = (G, a, to, f) => {
+  const dx = to[0] - a[0],
+    dy = to[1] - a[1],
+    dz = to[2] - a[2];
+  cells(a, to, (c, i, j, pi, pj) => {
+    const L = G.get(c);
+    if (L)
+      for (const b of L) {
+        /* 앞 칸에서 벌써 봤다 */ if (pi !== null && over(b, pi, pj)) continue;
+        const s = cross(b.f, a[0], a[1], a[2], dx, dy, dz);
+        if (s && f(b, s[0], s[1])) return true;
+      }
+    return false;
+  });
+};
+// 올이나 조각의 굵기가 mesh(m)이고 fill 만큼 찬 것을 thick(m) 지나고 남는 빛의 몫. 조각 하나만큼 갈 때마다 찬 만큼 막힌다(비어 · 람베르트)
+export const sheer = (fill, thick, mesh) => (fill >= 1 ? 0 : pow(1 - fill, thick / mesh));
+// u 쪽에서 본 상자의 넓이(㎡)
+export const looks = (b, u) => 4 * (Math.abs(u[0] * b.u[0] + u[1] * b.u[1] + u[2] * b.u[2]) * b.h[1] * b.h[2] + Math.abs(u[0] * b.v[0] + u[1] * b.v[1] + u[2] * b.v[2]) * b.h[0] * b.h[2] + Math.abs(u[0] * b.w[0] + u[1] * b.w[1] + u[2] * b.w[2]) * b.h[0] * b.h[1]);
+// 눈앞에 바싹 댄 것도 이만큼 떨어진 것으로 친다(m). 잠정
+const NOSE = 0.2;
+// 이 상자에서 나오는 몫. hit 가 지난다고 한 것에만 묻는다
+const leaves = (f, ox, oy, oz, dx, dy, dz) => {
+  const x = ox - f[0],
+    y = oy - f[1],
+    z = oz - f[2];
+  let t1 = 1;
+  for (let i = 0; i < 3; i++) {
+    const k = 6 + i * 3,
+      r = dx * f[k] + dy * f[k + 1] + dz * f[k + 2];
+    if (r < 1e-9 && r > -1e-9) continue;
+    const p = x * f[k] + y * f[k + 1] + z * f[k + 2],
+      n = ((r > 0 ? f[15 + i] : -f[15 + i]) - p) / r;
+    if (n < t1) t1 = n;
+  }
+  return t1;
+};
+// a 에서 p 를 볼 때 이 칸들의 것이 남기는 몫들(하나마다 하나). 다 가리면 null. 많이 불리므로 풀어 쓴다
+// 눈에 작게 보이는 것은 뒤의 것을 그만큼만 가린다: 가리는 넓이 ÷ 보려는 것의 넓이. 넓이는 둘 다 1m 앞에 옮겨 놓은 것(sky)으로 친다
+// till 여기까지의 것만(몫) · thru(상자, 지나는 길이) 그것이 보내는 몫 · skip(상자) 없는 것으로 치나 · inside 참이면 p 를 담고 있는 것도 가리지 않는다. 눈을 담고 있는 것은 가리지 않는다
+const NONE = Object.freeze([]);
+export const veils = (G, a, p, { sky, till = 1, thru, skip, inside }) => {
+  const x = a[0],
+    y = a[1],
+    z = a[2],
+    dx = p[0] - x,
+    dy = p[1] - y,
+    dz = p[2] - z,
+    n = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (!(n > 1e-9)) return NONE;
+  let L = NONE,
+    u = null,
+    i = Math.floor(x / CELL),
+    j = Math.floor(z / CELL),
+    pi = i,
+    pj = j;
+  const i1 = Math.floor(p[0] / CELL),
+    j1 = Math.floor(p[2] / CELL),
+    si = dx > 0 ? 1 : -1,
+    sj = dz > 0 ? 1 : -1,
+    di = dx ? Math.abs(CELL / dx) : 1e9,
+    dj = dz ? Math.abs(CELL / dz) : 1e9;
+  let ti = dx ? ((i + (si > 0 ? 1 : 0)) * CELL - x) / dx : 1e9,
+    tj = dz ? ((j + (sj > 0 ? 1 : 0)) * CELL - z) / dz : 1e9;
+  for (let c = 0; c < 1000; c++) {
+    const B = G.get(i * 4096 + j);
+    if (B)
+      for (let q = 0; q < B.length; q++) {
+        const b = B[q],
+          s = hit(b.f, x, y, z, dx, dy, dz);
+        if (s < 1e-6 || s >= till || /* 앞 칸에서 벌써 봤다 */ (c > 0 && over(b, pi, pj)) || (skip && skip(b))) continue;
+        const e = leaves(b.f, x, y, z, dx, dy, dz);
+        if (e <= s || (inside && e === 1)) continue;
+        u ??= [dx / n, dy / n, dz / n];
+        const r = Math.max(NOSE, s * n),
+          v = 1 - Math.min(1, looks(b, u) / (r * r * sky)) * (1 - thru(b, (e - s) * n));
+        if (v <= 1e-9) return null;
+        if (v < 1) L === NONE ? (L = [v]) : L.push(v);
+      }
+    if ((i === i1 && j === j1) || Math.min(ti, tj) >= till) break;
+    pi = i;
+    pj = j;
+    if (ti < tj) {
+      i += si;
+      ti += di;
+    } else {
+      j += sj;
+      tj += dj;
+    }
+  }
+  return L;
+};
+// 남기는 몫들을 곱한다. 만난 차례가 끝자리에 새지 않게 작은 것부터
+export const left = (L) => (!L ? 0 : L.length < 2 ? (L[0] ?? 1) : [...L].sort((x, y) => x - y).reduce((s, v) => s * v, 1));
+// a 에서 p 로 갈 때 이 상자들의 겉에 처음 닿는 몫. 그 앞의 것만 이것을 가린다
+export const upto = (L, a, p) => {
+  let till = 0.999;
+  for (const b of L) {
+    const t = hit(b.f, a[0], a[1], a[2], p[0] - a[0], p[1] - a[1], p[2] - a[2]);
+    /* 겉에 닿기 조금 앞까지. 끝자리가 달라도 저를 저로 가리지 않는다 */ if (t > 1e-6 && t - 1e-5 < till) till = t - 1e-5;
+  }
+  return till;
+};
+// 선분이 이 상자를 스치나
+export const crosses = (b, a, p) => hit(b.f, a[0], a[1], a[2], p[0] - a[0], p[1] - a[1], p[2] - a[2]) <= 1;
+// 눈에서 그 점까지 트였나. L 은 보려는 그것의 상자들: 그것의 겉에 닿기 앞의 것만 가린다
+export const clear = (G, a, p, L, skip) => !between(G, a, p, skip, L ? upto(L, a, p) : 0.999, 1);
 // 이 상자들이 눈에서 그 점까지를 막나. 그릇의 벽은 크든 작든 제 속을 가린다
 export const walled = (L, a, p) =>
   L.some((b) => {
     const t = hit(b.f, a[0], a[1], a[2], p[0] - a[0], p[1] - a[1], p[2] - a[2]);
     return t > 1e-6 && t < 0.999;
   });
-// 앞에 있는 몸들이 그 점을 가리나. L [{ p, pose }]. 보는 법칙과 마음이 함께 쓴다
+// 앞에 있는 몸들이 그 점을 가린다고 여기나. L [{ p, pose, tall 본 키, r 쥔 것까지의 반 너비 }]. 마음이 쓴다
 export const hides = (L, eye, p) => {
   const x = p[0] - eye[0],
     y = p[1] - eye[1],
@@ -130,7 +290,8 @@ export const hides = (L, eye, p) => {
       b = q.p[2] - eye[2],
       s = (a * x + b * z) / n;
     if (s <= 0.05 || s >= 0.97) continue;
-    const [r, top] = bulk(q.pose),
+    const [w, top] = bulk(q.pose, q.tall),
+      r = Math.max(w, q.r ?? 0),
       u = a - x * s,
       v = b - z * s,
       h = eye[1] + y * s - q.p[1];

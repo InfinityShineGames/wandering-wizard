@@ -1,15 +1,14 @@
-// 깊은 물의 몸. 힘이 남은 몸은 엎드려 떠서 버티고, 버티는 만큼 지친다. 못 뜨는 몸은 가라앉아 숨이 막히고, 오래 막히면 숨진다
+// 깊은 물의 몸. 힘이 남은 몸은 엎드려 떠서 버티고, 버티는 데 쓴 일만큼 태우고 지친다. 못 뜨는 몸은 가라앉아 숨이 막히고, 오래 막히면 숨진다
 import { FLAIL } from '../0-kernel/body.js';
+import { toils } from '../0-kernel/toil.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.load', 'things.kg', 'things.boxes', 'things.back', 'things.held', 'bodies.all', 'time.now', 'ground.level', 'ground.run', 'ground.y', 'from.float', 'from.gap', 'from.up'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.boxes', 'bodies.all', 'time.now', 'ground.level', 'ground.run', 'ground.y', 'from.float', 'from.gap', 'from.up', 'from.sea'],
   submit: ['things.move', 'things.shape', 'bodies.need', 'bodies.feel', 'bodies.told', 'news.put'],
 };
 // 선 키의 이만큼 넘게 잠기면 발이 뜬다 · 흐르는 물에서 버티는 한계: 깊이 × 빠르기(㎡/s), 무릎 위로 잠겼을 때. 땅 자료의 stream.bears. 없으면 이 값
 const NECK = 0.8,
   BOTH = 0.8,
   KNEE = 0.4,
-  /* 떠 있는 한 분에 지치는 만큼 · 짐 15kg이면 두 배. 옛 엔진의 값 */ TIRE = 3,
-  LOAD = 15,
   /* 가라앉는 빠르기(m/s). 잠정 */ SINK = 0.5,
   /* 물에 빠진 것이 보이고 첨벙거리는 소리가 들리는 데(m). 잠정 */ FAR = 25;
 export const make = (read, submit, truth) => {
@@ -17,8 +16,7 @@ export const make = (read, submit, truth) => {
     both = truth.ground?.stream?.bears?.both ?? BOTH;
   return {
     run: (T) => {
-      const t = time.now(),
-        m = T / 60;
+      const t = time.now();
       for (const b of bodies.all()) {
         if (!b.alive) continue;
         const o = things.of(b.k);
@@ -36,11 +34,7 @@ export const make = (read, submit, truth) => {
         if (up) {
           if (pose !== 'crawl') ops.push(['things.shape', b.k, from.up(b.k, 'crawl')]);
           if (!b.feet && !o.at.way && Math.abs(p[1] - h) > 0.02) ops.push(['things.move', b.k, 1, o.at, { p: [p[0], h, p[2]], q: w.q }]);
-          /* 물속의 짐은 밀어내는 물만큼 가볍다. 대신 끌고 가는 부피만큼 물을 더 헤쳐야 한다 */ const L = [...things.back(b.k), ...things.held(b.k)],
-            hull = (k) => from.float.hull(k),
-            kg = things.load(b.k) - things.kg(b.k) - L.reduce((s, x) => s + Math.min(things.load(x.k), 1000 * hull(x.k)), 0),
-            drag = L.reduce((s, x) => s + hull(x.k), 0) / hull(b.k);
-          ops.push(['bodies.need', b.k, { tired: TIRE * m * (1 + Math.max(0, kg) / LOAD + drag) * (b.age < 14 || b.age > 65 ? 1.6 : 1) }]);
+          /* 버티는 데 쓴 일만큼 태우고 지친다 */ ops.push(['bodies.need', b.k, toils(from.float.works(b.k, from.sea(p[0], p[2]).dens) * T, b)]);
         }
         /* 못 뜨는 몸은 바닥까지 가라앉는다 */ const low = !borne && h === null && deep > 0.1 && !b.feet && !o.at.way ? from.gap(b.k, things.boxes(b.k, t)) : null;
         if (low > 0.1) ops.push(['things.move', b.k, 1, o.at, { way: [p, [p[0], p[1] - low, p[2]]], from: t, v: SINK, end: t + Math.max(1, Math.ceil(low / SINK)), q: w.q, falls: 1 }]);

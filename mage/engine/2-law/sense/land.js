@@ -27,14 +27,14 @@ export const make = ({ ground, sky, things, bodies, from }, truth, known) => {
       const mm = sky.rain(),
         { q } = from.burn.warmth([w.p[0], w.p[1] + 0.8, w.p[2]], 0.2, k);
       return {
-        /* 자면 모른다. 비는 지붕 밑에서도 들린다. light 하늘의 밝기(불빛은 안 든다. 내 자리의 밝기는 밖의 light) · chill 공기에 살이 식는 빠르기 · warm 불에서 오는 열(W/㎡) */ weather: sl ? null : { rain: mm === 0 ? 0 : mm < 7 ? 1 : mm < 18 ? 2 : 3, wind: gist(from.breeze.at(w.p), 1, SKIN), fog: gist(sky.fog(), 1, SKIN), sun: sky.sun(t) > 0.5 ? 1 : 0, light: gist(sky.light(t), 1, SKIN), wets: mm && from.rain.at([w.p[0], w.p[1] + 1.6, w.p[2]]) > 0 ? 1 : 0, warm: q < 5 ? 0 : gist(q, 100, SKIN), chill: cools(k) },
+        /* 자면 모른다. 비는 지붕 밑에서도 들린다. light 하늘의 밝기(불빛은 안 든다. 내 자리의 밝기는 밖의 light) · chill 공기에 살이 식는 빠르기 · warm 불에서 오는 열(W/㎡) */ weather: sl ? null : { rain: mm === 0 ? 0 : mm < 7 ? 1 : mm < 18 ? 2 : 3, wind: gist(from.breeze.on(k).v, 1, SKIN), fog: gist(sky.fog(), 1, SKIN), sun: sky.sun(t) > 0.5 ? 1 : 0, light: gist(sky.light(t), 1, SKIN), wets: mm && from.rain.at([w.p[0], w.p[1] + 1.6, w.p[2]]) > 0 ? 1 : 0, warm: q < 5 ? 0 : gist(q, 100, SKIN), chill: cools(k) },
       };
     },
     // [첫 칸, 이어진 수, 물(cm), 높이(cm, 달라졌을 때만)]
-    round: ({ t, e }) => {
+    round: ({ k, t, e }) => {
       const L = [],
         lit = new Map();
-      for (const [c, b, z] of from.see.floor(e, t)) if (z !== 0 && b > 0.05) lit.set(c, 1);
+      for (const [c, b, z] of from.see.floor(e, t, k)) if (z !== 0 && b > 0.05) lit.set(c, 1);
       for (const c of ground.differs()) {
         const [x, z] = ground.midOf(c);
         if (!lit.has(at(x, z)) || dist([x, e[1], z], e) > 40) continue;

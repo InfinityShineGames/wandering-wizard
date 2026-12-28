@@ -6,6 +6,7 @@ import { make as trust } from '../trust.js';
 import { make as ahead, HAND, LAY } from '../ahead.js';
 import { make as price, SHARE } from '../price.js';
 import { make as hands } from '../hands.js';
+import { make as peek } from '../peek.js';
 import { gap } from '../memory.js';
 import { ALL, pile } from '../worth.js';
 import { once } from '../once.js';
@@ -18,8 +19,9 @@ export const make = (C, M, W, X) => {
     B = trust(C, M, X, R),
     F = ahead(C, X, R, B),
     V = price(C, X, R, B, F),
-    H = hands(C, W, X, R, B, F);
-  const { base, felt, shut, load, things, search, about, size, born, learn, visited } = B;
+    H = hands(C, W, X, R, B, F),
+    P = peek(A, B, F, V);
+  const { base, felt, shut, load, things, search, born, learn, visited } = B;
   const { kin, eats, flows, roomOf, rise, gaps, sleeps, belief } = R;
   const { ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, state } = F;
   const { bring, draw, leg, take, join, eat, stay } = H;
@@ -92,7 +94,7 @@ export const make = (C, M, W, X) => {
   };
   const cand = (m, x0) => {
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
-      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
+      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
       wait = [],
       /* 거기서 그 자세가 안 됐던 만큼 더 드는 것 */ balks = (pose, q) => (pose === m.self.pose ? 0 : v * HAND * (X.odds(m, pose === 'stand' ? 'up' : 'pose', q) - 1));
     x.gauge('for', Z.sum);
@@ -151,15 +153,16 @@ export const make = (C, M, W, X) => {
         const add = Object.fromEntries(Object.entries(o.e).filter(([g]) => g !== 'sec').map(([g, k]) => [g, k * n])),
           L = lead(add),
           w = use * n + v * ((o.min - o.sec) * X.spent(m, L.g ?? 'odd', name) + o.sec * n) + (o.make ? spoil(o.make) : 0),
-          u = gain(lasting(p, 'stand', R0, 0, D + o.sec * n), add, w) + (o.odd ? luck(o.odd, n, v * o.min, o.t.s) : 0);
-        if (!best || u > best.u) best = { u, n, add, g: L.g ?? 'odd', D: D + o.sec * n };
+          l = o.odd ? luck(o.odd, n, v * o.min, o.t.s) : 0,
+          u = gain(lasting(p, 'stand', R0, 0, D + o.sec * n), add, w) + l;
+        if (!best || u > best.u) best = { u, w, luck: l, n, add, g: L.g ?? 'odd', D: D + o.sec * n };
       }
       if (!best) continue;
       const { n, g, add } = best;
       put({
         lead: g,
         v: best.u / best.D,
-        add: () => x.need(g, { tell: () => ({ by: [[o.self ? 's ' + o.self : 'e ' + A.same(o.kin), n]], n, add, ...(o.make ? { kin: [o.make.a.kin, o.make.b.kin, o.kin] } : {}) }), D: best.D, win: g === 'odd' ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + add[g])), loss: (t) => (g === 'odd' ? 0 : bear(m, g, G[g], R0[g] ?? 0, t)) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : eat(m, o, n)), name, o.self ? undefined : (o.t ?? o.make.b).p),
+        add: () => x.need(g, { tell: () => P.eat(m, o, best), D: best.D, win: g === 'odd' ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + add[g])), loss: (t) => (g === 'odd' ? 0 : bear(m, g, G[g], R0[g] ?? 0, t)) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : eat(m, o, n)), name, o.self ? undefined : (o.t ?? o.make.b).p),
       });
     }
     for (const o of top.values()) o.add();
@@ -172,28 +175,29 @@ export const make = (C, M, W, X) => {
           long = Math.min(full, most - D);
         if (!(long > 0) || (most < Infinity && full <= long)) continue;
         /* 한 번에 이만큼씩 하고 다시 따진다 */ const once1 = Math.min(o.pose === 'lie' && most === Infinity && sleeps(s) >= 1 ? 480 : 30, long),
-          name = { pose: o.pose, ...(o.odd ? { try: o.odd } : {}), ...(o.make ? { on: spot(o.make.b.p), with: o.make.a.s.hand === undefined ? spot(o.make.a.p) : 'hand' } : o.odd || o.p === p || gap(o.p, p) < 0.6 ? {} : { at: spot(o.p) }) },
+          name = { pose: o.pose, ...(o.free ? { free: 1 } : {}), ...(o.odd ? { try: o.odd } : {}), ...(o.make ? { on: spot(o.make.b.p), with: o.make.a.s.hand === undefined ? spot(o.make.a.p) : 'hand' } : o.odd || o.p === p || gap(o.p, p) < 0.6 ? {} : { at: spot(o.p) }) },
           g = lead(Object.fromEntries(F.map((g) => [g, (e[g] - (R0[g] ?? 0)) * long]))).g ?? 'wet',
           w = v * o.min * X.spent(m, g, name) + (o.make ? spoil(o.make) : 0) + drag(o) + (o.bed ? 0 : balks(o.pose, o.p)),
-          u = gain([...lasting(p, 'stand', R0, 0, D), ...lasting(o.p, o.pose, e, D, long)], null, w) + (o.odd ? luck(o.odd, long / 60, v * o.min, (o.bed ?? o.wrap)?.s) : 0);
-        if (u > 0 && (!best || u / (D + long) > best.v) && (o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) best = { o, e, name, g, v: u / (D + long), D: D + long, win: G[g] === undefined ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + (e[g] ?? 0) * once1)), once1 };
+          l = o.odd ? luck(o.odd, long / 60, v * o.min, (o.bed ?? o.wrap)?.s) : 0,
+          u = gain([...lasting(p, 'stand', R0, 0, D), ...lasting(o.p, o.pose, e, D, long)], null, w) + l;
+        if (u > 0 && (!best || u / (D + long) > best.v) && (o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) best = { o, e, name, g, u, w, luck: l, go: D, long, v: u / (D + long), D: D + long, win: G[g] === undefined ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + (e[g] ?? 0) * once1)), once1 };
       }
       if (!best) continue;
       const { o, e, g } = best;
-      x.need(g, { tell: () => ({ by: about(m, { ...m.self, act: null, pose: o.pose, p: o.bed ? [o.p[0], o.p[1] + size(o.bed.s).top, o.p[2]] : o.p }).filter(([, w]) => w > 0.05).concat(o.wrap ? [['o ' + A.same(o.wrap.kin), 1]] : []), rate: e, min: best.once1, go: o.min, ...(o.make ? { kin: [o.make.a.kin, o.make.b.kin, o.extra.kin] } : {}) }), D: best.D, win: best.win, loss: (t) => ALL_G.reduce((u, q) => u + (m.self.g[q] === undefined ? pile(G[q] ?? 0, R0[q] ?? 0, t, will(m)) - pile(G[q] ?? 0, e[q] ?? 0, t, will(m)) : bear(m, q, G[q], R0[q] ?? 0, t) - bear(m, q, G[q], e[q] ?? 0, t)), 0), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
+      x.need(g, { tell: () => P.stay(m, best), D: best.D, win: best.win, loss: (t) => ALL_G.reduce((u, q) => u + (m.self.g[q] === undefined ? pile(G[q] ?? 0, R0[q] ?? 0, t, will(m)) - pile(G[q] ?? 0, e[q] ?? 0, t, will(m)) : bear(m, q, G[q], R0[q] ?? 0, t) - bear(m, q, G[q], e[q] ?? 0, t)), 0), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
     x.due(n);
-    /* 어떻게 있나: 선 채로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: cost(lasting(p, pose, drift(rates(m, T, p, pose, sk), p), 0, n)) + balks(pose, p) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
-    x.need('rest', { D: n, loss: () => 0, stay: 1, ...(x.L.length ? { may: 1 } : {}) }, () => [...(m.self.pose === best ? [] : [{ act: { do: 'pose', pose: best } }]), { act: { do: 'rest' }, for: Math.round(60 * Math.min(60, n)) }], {});
+    /* 어떻게 있나: 선 채로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: cost(lasting(p, pose, rates(m, T, p, pose, sk), 0, n)) + balks(pose, p) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
+    x.need('rest', { tell: () => P.rest(m, best, n), D: n, loss: () => 0, stay: 1, ...(x.L.length ? { may: 1 } : {}) }, () => [...(m.self.pose === best ? [] : [{ act: { do: 'pose', pose: best } }]), { act: { do: 'rest' }, for: Math.round(60 * Math.min(60, n)) }], {});
   };
   const seek = (m, x, g, r) => {
     const p = m.self.p,
       E = X.edge(m).filter((q) => !X.sour(m, 'way', q.p)),
       Q = m.places.map((q, k) => ({ k, p: q.p, old: m.t - (m.been[k] ?? -1e6) })).filter((q) => q.old > 3600 && !X.sour(m, 'way', q.p)).sort((a, c) => walk(m, p, a.p) - a.old / 7200 - (walk(m, p, c.p) - c.old / 7200))[0],
       o = { hunt: 1 + ways(m, once(m, 'world', () => world(m, things(m))), g, p).length, loss: (t) => bear(m, g, state(m)[g], r, t) };
-    if (Q) x.need(g, { ...o, D: walk(m, p, Q.p) + 1 }, () => ((P) => P && [...X.go(m, P), { act: { do: 'rest' }, for: 5 }])(W.near(m, Q.p, 1.2)), { place: Q.k }, Q.p);
-    else if (E.length) x.need(g, { ...o, D: walk(m, p, E[0].p) + 1 }, () => X.roam(m, E, 5), { edge: 1 });
+    if (Q) x.need(g, { tell: () => P.seek(m, g, walk(m, p, Q.p) + 1), ...o, D: walk(m, p, Q.p) + 1 }, () => ((P) => P && [...X.go(m, P), { act: { do: 'rest' }, for: 5 }])(W.near(m, Q.p, 1.2)), { place: Q.k }, Q.p);
+    else if (E.length) x.need(g, { tell: () => P.seek(m, g, walk(m, p, E[0].p) + 1), ...o, D: walk(m, p, E[0].p) + 1 }, () => X.roam(m, E, 5), { edge: 1 });
     return !!(Q || E.length);
   };
   return { cand, /* 들여다보는 도구(tools/why.mjs)가 묻는 것 */ belief, born, near: learn, round: visited };

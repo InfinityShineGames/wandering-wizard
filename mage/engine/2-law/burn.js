@@ -6,14 +6,13 @@ import { sum } from '../0-kernel/heat.js';
 import { boil } from '../0-kernel/steam.js';
 import { ALIVE, ASH, COAL, HOT, MOST, TOP } from '../1-world/2-from/burn.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.rain', 'from.float', 'from.room'],
+  read: ['things.of', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.air', 'joins.of', 'from.burn', 'from.room', 'from.bath'],
   submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape', 'joins.untie', 'fire.turn', 'fire.out'],
   on: ['fire.light'],
 };
 // 타는 것에 되돌아오는 몫: 나무 1kg 을 김으로 바꾸는 데 2.2MJ, 그 김이 타며 13MJ
 const BACK = 0.17,
-  /* 몸에 딸린 것이 있는 높이(키에 대한 몫) · 이만큼 잠기면 물이 다 식힌다 */ MIDDLE = [0.4, 0.85],
-  UNDER = 0.8,
+  /* 이만큼 잠기면 물이 다 식힌다 */ UNDER = 0.8,
   /* 공기 1㎥ 로 낼 수 있는 열(J): 산소 1kg 에 13.1MJ(Huggett) */ BREATH = 3.6e6;
 export const make = (read, submit, truth, known) => {
   const { things, fire, time, sky, ground, joins, from } = read,
@@ -43,18 +42,6 @@ export const make = (read, submit, truth, known) => {
       h = heap((f.kg * o.n * m.char) / 300 / o.n);
     return [['things.shape', o.k, [{ ...h, fill: f.kg / (8 * h.h[0] * h.h[1] * h.h[2] * m.dens) }]]];
   };
-  // 물에 잠긴 몫. 떠 있는 것은 제 무게만큼의 물을 밀어낸 만큼 잠기고, 바닥에 선 것은 물낯까지 잠긴다. 입고 지고 쥔 것은 그 몸의 가운데 토막에 있다
-  const sunk = (o) => {
-    const h = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? o.k,
-      p = things.at(h, time.now()).p,
-      f = things.form(h),
-      y = ground.level(p[0], p[2]),
-      tall = f.hi[1] - f.lo[1],
-      [lo, hi] = h === o.k ? [0, 1] : MIDDLE;
-    if (y === null || y <= p[1] + f.lo[1]) return 0;
-    if (from.float.at(h, p) !== null && p[1] + f.lo[1] > ground.y(p[0], p[2]) + 0.05) return Math.min(1, things.load(h) / (1000 * from.float.hull(h)));
-    return Math.max(0, Math.min(1, (y - p[1] - f.lo[1] - lo * tall) / Math.max(0.01, (hi - lo) * tall)));
-  };
   // 모두 이 분의 처음을 보고 센 뒤에 함께 낸다: 먼저 센 것이 식은 것을 다음 것이 보면 번호가 샌다
   const minute = (T) => {
     const t = time.now(),
@@ -68,7 +55,7 @@ export const make = (read, submit, truth, known) => {
         { kg, was, char, sap, heat, coal } = from.burn.fuel(o),
         { A, C } = from.burn.rind(o.k),
         { s, l, W, W0, ember } = from.burn.strength(f),
-        u = sunk(o),
+        u = from.bath(o.k)?.part ?? 0,
         T0 = o.s.heat ?? ALIVE + 100;
       /* 숯만 남은 채로 붙은 것은 먼저 무너져 앉는다 */ if (ember === 2 && f.ember !== 2) {
         todo.push([[['fire.turn', o.k, { W: Math.round(W), ember }], ...slump(o)], o.k]);
@@ -78,12 +65,9 @@ export const make = (read, submit, truth, known) => {
         todo.push([[['fire.out', o.k], ['things.turn', o.k, { heat: Math.min(0, 100 - T0) }]], o.k]);
         continue;
       }
-      /* 물이 앗아 가는 열(W): 떨어지는 비, 겉의 물, 타면서 풀려나는 생것의 물 */ const top = things.at(o.k, t).p,
-        x = things.form(o.k),
-        mm = sky.rain() ? sky.rain() * from.rain.at([top[0], top[1] + x.hi[1], top[2]]) : 0,
-        full = things.sips(o.k),
-        own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T) / boil(air)),
-        Q = ((mm / 3600) * (x.hi[0] - x.lo[0]) * (x.hi[2] - x.lo[2]) + own / T + (heat ? (W / heat) * sap : 0)) * boil(air),
+      /* 물이 앗아 가는 열(W): 겉의 물, 타면서 풀려나는 생것의 물. 떨어지는 비도 겉의 물이 된 것이다(flow) */ const full = things.sips(o.k),
+        /* 뜨거운 겉에는 물이 못 머문다: 되돌아오는 열과 겉에 담긴 열이 닿는 만큼 다 김이 된다 */ own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T + C * Math.max(0, T0 - 100)) / boil(air)),
+        Q = (own / T + (heat ? (W / heat) * sap : 0)) * boil(air),
         /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? TOP[1] : TOP[0],
         r = Math.max(0, Math.min(MOST, (s * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
         k = (T * HOT * A * l) / Math.max(1, C),
