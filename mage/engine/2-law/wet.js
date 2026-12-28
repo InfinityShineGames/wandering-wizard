@@ -5,22 +5,20 @@ export const needs = {
   submit: ['things.turn', 'things.lose', 'ground.pour', 'ground.bake'],
 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
-  /* 물건은 이만큼마다 한 번 센다(초) */ TEN = 600,
-  /* 살 겉의 온도(도) */ SKIN = 33;
+  /* 물건은 이만큼마다 한 번 센다(초) */ TEN = 600;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, ground, from } = read,
     { kinds } = known,
       C = known.ground.C,
       sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
-  const mat = (o) => ((m) => (m.dry === undefined ? { ...m, dry: 0.05 } : m))(truth.mats[kinds[o.kind].mat]);
+  const mat = (o) => truth.mats[kinds[o.kind].mat];
   // 드러난 물이 T 초 동안 나간다(0보다 작으면 든다). 겉이 만나는 바람과 볕은 1-world/2-from/face.js 가 잰다. 제 온도가 있는 것은 온도와 함께 풀어야 하므로 heat 가 한다
   const dry = (o, t, T) => {
-    const flesh = bodies.of(o.k)?.alive;
-    if (o.s.heat !== undefined && !flesh) return;
+    if (o.s.heat !== undefined) return;
     const w = from.face.water(o.k);
     if (!w) return;
     /* 그릇의 물에 잠긴 데는 공기에 안 드러난다 */ const out = o.at.in === undefined ? 1 : 1 - (from.bath(o.k)?.part ?? 0),
-      kg = out * (flesh ? T * from.face.leaves(o.k, T)(SKIN)[2] : from.face.still(o.k, T));
+      kg = out * from.face.still(o.k, T);
     if (w.what === 'pool') return void (kg > 1e-7 && submit([['things.lose', o.k, Math.min(o.n, kg), o.at, truth.why.air]], o.k));
     if (w.what === 'film') {
       const d = Math.max(-(o.s.wet ?? 0), Math.min(1 - o.s.wet, -kg / things.sips(o.k)));
