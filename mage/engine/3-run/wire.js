@@ -51,6 +51,7 @@ import { make as worksOf } from '../1-world/2-from/works.js';
 import { make as sunkOf } from '../1-world/2-from/sunk.js';
 import { make as faceOf } from '../1-world/2-from/face.js';
 import { make as soakOf } from '../1-world/2-from/soak.js';
+import { make as fallsOf } from '../1-world/2-from/falls.js';
 // 병과 짐승:
 const pick = (from, names, who) => {
   const o = {};
@@ -117,10 +118,11 @@ export const wire = (land, { seed, strict }) => {
     halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches, now: hold.now }),
     currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream: own.ground.read.run, sunk, breeze, kinds: known.kinds }), {}),
     { bent, loads, built, nicks } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, sky: own.sky.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
-    soak = soakOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, truth, known }),
+    soak = soakOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, burn, truth, known }),
     face = faceOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, breeze, bonds, mantle, soak, truth, known }),
+    falls = fallsOf({ things: T, bodies: own.bodies.read, soak, time: own.time.read, truth, known }),
     turns = turnsOf({ things: T, soak, truth, known }),
-    works = worksOf({ things: T, time: own.time.read, turns, bath: sunk.bath, soak, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), truth, known }),
+    works = worksOf({ things: T, time: own.time.read, turns, bath: sunk.bath, soak, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), hold, truth, known }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm, works }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes, sunk }),
     muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, ground: own.ground.read }),
@@ -160,6 +162,7 @@ export const wire = (land, { seed, strict }) => {
       spot: hold.spot,
       cap: hold.cap,
       strand: hold.strand,
+      spun: hold.spun,
       seat: hold.seat,
       root: hold.root,
       now: hold.now,
@@ -218,6 +221,7 @@ export const wire = (land, { seed, strict }) => {
       deep: sunk.deep,
       soak,
       face,
+      falls,
       // 병과 짐승:
     },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };

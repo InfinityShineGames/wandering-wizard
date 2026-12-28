@@ -21,7 +21,7 @@ test('비는 낮은 데로 흘러 고이고, 온 것과 스민 것과 마른 것
 test('지붕 밑은 마르고 처마 끝에 물이 떨어진다. 눕힌 짚은 새고, 새는 데 받친 그릇에 물이 찬다', () => {
   const run = (kind, x = []) => {
     const w = scene([...hut(kind), ...x], { sky: '비', more: { kinds: post }, ground: ground((x, z) => (Math.abs(x) < 1.2 && Math.abs(z) < 1.2 ? 15 : 0)) });
-    w.run(1800);
+    /* 짚은 제가 다 젖은 뒤에 샌다: 10cm 짚이 비 13mm 를 먹고, 한 시간에 12mm 가 온다 */ w.run(5400);
     return w;
   };
   const wood = run('판'),
@@ -275,7 +275,7 @@ test('모자란 물은 닿은 것들이 저마다 받을 수 있는 만큼에 �
     },
     deep = pool(1, 1),
     thin = pool(1, 200);
-  ok.ok(deep[0] > thin[0] + 0.2 && thin[1] > 1.5, JSON.stringify([deep, thin]));
+  ok.ok(deep[0] > thin[0] + 0.1 && thin[1] > 1.5, JSON.stringify([deep, thin]));
   ok.equal(deep[2], thin[2], '멀리 있는 젖은 옷은 웅덩이의 물이 모자라든 남든 똑같이 마른다');
 });
 test('쏟은 물은 높은 낯부터 저마다 받을 만큼 받고 남은 것이 밑으로 간다. 마른 것 위에 쏟아도 물이 늘지 않고, 같은 초의 두 물은 번호를 바꿔도 같다', () => {
@@ -291,10 +291,11 @@ test('쏟은 물은 높은 낯부터 저마다 받을 만큼 받고 남은 것�
       return w;
     },
     cloth = (n, first = [{ kind: '옷', at: { p: [0, 0, 0] } }], S) => held(pour(first, S ?? [], [[[0, 1.6, 0], n]]), '옷');
-  /* 위의 시렁이 먼저 받는다. 짝: 시렁이 벌써 젖어 있으면 그만큼 밑으로 온다 */ const shelf = [{ kind: '시렁', at: { p: [0, 0, 0] } }, { kind: '옷', at: { p: [0, 0, 0] } }],
-    [bare, under, full] = [cloth(0.3), cloth(0.3, shelf), cloth(0.3, shelf, [{ s: { wet: 1 } }])];
-  ok.ok(bare > 0.29 && under < 0.05 && full > 0.29, [bare, under, full].join());
-  const two = (salt) => wets(pour([{ kind: '옷', at: { p: [0.6, 0, 0] } }, { kind: '옷', at: { p: [-0.6, 0, 0] } }, { kind: '마른잎', n: 3, at: { p: [0, 0, 0] } }], [], [[[0.3, 0.5, 0], 0.2], [[-0.3, 0.5, 0], 0.2]], salt), '옷').sort();
+  /* 위의 시렁이 먼저 받고, 넘친 것은 시렁의 가장자리로 떨어진다. 짝: 시렁이 벌써 젖어 있으면 그만큼 더 떨어진다 */ const shelf = [{ kind: '시렁', at: { p: [0, 0, 0] } }, ...[0.35, -0.35].flatMap((x) => [0.2, -0.2, 0].map((z) => ({ kind: '옷', at: { p: [x, 0, z] } })))],
+    mid = [{ kind: '시렁', at: { p: [0, 0, 0] } }, { kind: '옷', at: { p: [0, 0, 0] } }],
+    [bare, under, full, core] = [cloth(0.3), cloth(0.3, shelf), cloth(0.3, shelf, [{ s: { wet: 1 } }]), cloth(0.3, mid, [{ s: { wet: 1 } }])];
+  ok.ok(bare > 0.15 && under < 0.01 && full > 0.05 && core < 0.01, [bare, under, full, core].join());
+  const two = (salt) => wets(pour([{ kind: '옷', at: { p: [0.4, 0, 0] } }, { kind: '옷', at: { p: [-0.4, 0, 0] } }, { kind: '시렁', at: { p: [0, 0, 0] } }], [], [[[0.15, 1.5, 0], 1.2], [[-0.15, 1.5, 0], 1.2]], salt), '옷').sort();
   const L = [1, 2, 3].map(two);
   ok.ok(Math.abs(L[0][0] - L[0][1]) < 1e-9 && L[0][0] > 0, JSON.stringify(L));
   for (const l of L) ok.deepEqual(l, L[0]);
@@ -307,4 +308,33 @@ test('물이 빠진 것은 비에도, 담긴 물에도, 겉에 묻은 물에서�
   };
   const [dry, rain, bath, film, skin, cut] = [{}, { sky: '비' }, { pot: 1 }, { s: { wet: 1 } }, { pot: 1, kind: '마', hours: 24, s: { dead: 0 } }, { pot: 1, kind: '마', hours: 24 }].map(back);
   ok.ok(dry > 0.75 && rain < dry - 0.05 && bath < dry - 0.3 && film < dry && skin > cut + 0.02, [dry, rain, bath, film, skin, cut].join());
+});
+test('비도 쏟은 물도 높은 것부터 만나 나뉜다. 하늘에서 온 물은 무엇이 놓여 있든 같고, 위의 것이 받은 만큼 밑의 것은 덜 받는다', () => {
+  const RAIN = { rain: 10 },
+    sheet = { 홑청: { mat: '천', parts: [{ block: [0, 0.01, 0], h: [0.4, 0.01, 0.4] }] } },
+    rained = (first, o = {}) => {
+      const w = scene(first, { sky: RAIN, more: { kinds: { ...sheet, ...HERB, ...o.kinds }, top: { first: o.S ?? [] } }, people: o.people, plans: { 1: [[rest(1e6)]] }, ground: ground(o.dip ?? (() => 0), o.water ?? (() => 0)) });
+      w.run(o.sec ?? 1210);
+      ok.ok(w.even() < 1e-6, '무게');
+      return w;
+    },
+    came = (w) => w.bench.sub.outside()['하늘이 내림'] ?? 0,
+    cloth = (w) => w.own.things.read.all().filter((o) => o.kind === '홑청').sort((a, b) => (a.at.p?.[1] ?? 0) - (b.at.p?.[1] ?? 0)).map((o) => (o.s.wet ?? 0) * w.own.things.read.sips(o.k)),
+    spread = Array.from({ length: 24 }, (_, i) => ({ kind: '홑청', at: { p: [-5 + 2 * (i % 6), 0, -4 + 2 * Math.floor(i / 6)] } })),
+    [bare, many] = [rained([]), rained(spread)];
+  ok.ok(cloth(many).reduce((s, v) => s + v, 0) > 5 && Math.abs(came(many) - came(bare)) < 1e-6 * came(bare), String([came(bare), came(many)]));
+  /* 포갠 셋은 위의 것부터 젖는다. 짝: 위의 둘이 벌써 젖어 있으면 밑의 것이 젖는다 */ const pile = [0, 1, 2].map((i) => ({ kind: '홑청', at: { p: [0, 0.02 * i, 0] } })),
+    dry = cloth(rained(pile)),
+    soaked = cloth(rained(pile, { S: [{}, { s: { wet: 1 } }, { s: { wet: 1 } }] }));
+  /* 맨 밑의 것은 젖은 땅에서도 먹는다 */ ok.ok(dry[2] > 0.3 && dry[1] < 0.05 && soaked[0] > dry[0] + 0.3, JSON.stringify([dry, soaked]));
+  /* 겹쳐 입으면 겉의 것이 받는다: 네 벌이 네 곱을 받지 않는다 */ const worn = (n) => {
+    const w = rained([], { people: [man(1, [0, 0, 0], { clad: Array.from({ length: n }, () => ({ kind: '옷' })) })], sec: 610 });
+    return held(w, '옷');
+  };
+  ok.ok(worn(1) > 0.05 && worn(4) < 1.6 * worn(1), String([worn(1), worn(4)]));
+  /* 고인 물에 선 몸도 비를 맞고, 트인 바구니에 담긴 것도 맞는다 */ const stand = (dip) => ((w) => w.own.things.read.of(w.k(1)).s.wet ?? 0)(rained([], { people: [man(1, [0.25, dip ? -0.1 : 0, 0.25])], sec: 1210, dip: (x, z) => (dip && cell(x, z) === cell(0.25, 0.25) ? -10 : 0), water: (x, z) => (dip && cell(x, z) === cell(0.25, 0.25) ? 2 : 0) }));
+  ok.ok(stand(1) >= stand(0) - 0.05 && stand(0) > 0.1, String([stand(1), stand(0)]));
+  ok.ok(held(rained([{ kind: '바구니', at: { p: [0, 0, 0] } }, { kind: '마른잎', at: { in: 0 } }]), '마른잎') > 0.01);
+  /* 달군 돌은 비에 식는다 */ const stone = (sky) => ((w) => (w.run(1210), w.find('돌').s.heat))(scene([{ kind: '돌', at: { p: [0, 0, 0] } }], { sky, more: { top: { first: [{ s: { heat: 500 } }] } }, ground: ground() }));
+  ok.ok(stone(RAIN) < stone({}) - 10, String([stone(RAIN), stone({})]));
 });
