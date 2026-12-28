@@ -314,7 +314,7 @@ test('식는 것은 무엇에 둘러싸였느냐를 따른다: 바람이 셀수�
 });
 test('밤의 겉은 하늘이 보이는 만큼 식는다. 위를 가리면 덜 식는다. 가린 것이 무엇이든 같다', () => {
   /* 공기가 말라 안개가 안 끼는 밤이다 */ const T = ({ sky, ...o }) => heat(lone({ T: 14, sky: { wind: 0.5, air: { day: 12, night: 12 }, damp: 2, ...sky }, start: 23, sec: 7200, ...o }), '덩이돌'),
-    roof = (mat) => ({ first: [{ kind: '덮개', at: { p: [0, 0, 0] } }], more: { 덮개: { mat, parts: [{ block: [0, 2, 0], h: [2, 0.05, 2] }] } } }),
+    /* 네 다리로 선 지붕. 다리가 없으면 떨어져 밑의 돌을 부순다 */ roof = (mat) => ({ first: [{ kind: '덮개', at: { p: [0, 0, 0] } }], more: { 덮개: { mat, parts: [{ block: [0, 2, 0], h: [2, 0.05, 2] }, ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => ({ block: [1.9 * x, 0.975, 1.9 * z], h: [0.05, 0.975, 0.05] }))] } } }),
     [bare, wood, stone, cloud] = [T({}), T(roof('나무')), T(roof('돌')), T({ sky: { cover: 1 } })];
   ok.ok(wood > bare + 0.3 && Math.abs(wood - stone) < 0.05 && cloud > bare + 0.3, [bare, wood, stone, cloud].join());
 });
