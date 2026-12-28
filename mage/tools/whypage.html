@@ -44,6 +44,27 @@ canvas{display:block;width:100%;height:100%}
 .jumps span{padding:5px 6px;border-radius:6px;background:var(--sunk);white-space:nowrap}
 .jumps button[aria-pressed=true] span{background:var(--warn-soft);color:var(--warn);font-weight:700}
 .jumps button:disabled{opacity:.45}
+.crumb{display:none;grid-template-columns:auto minmax(0,1fr) 44px;align-items:center;height:48px;border-bottom:1px solid var(--line)}
+.crumb b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumb .back{min-width:44px;height:44px;padding:0 10px;color:var(--main);font-weight:600}
+@media (orientation:portrait){.app:has(.panel.thing){grid-template-rows:auto minmax(130px,.7fr) auto minmax(0,1.6fr)}}
+.panel.thing{grid-template-rows:auto minmax(0,1fr)}.panel.thing .tabs,.panel.thing .jumps{display:none}.panel.thing .crumb{display:grid}
+.all{position:absolute;left:6px;top:6px;height:44px;display:flex;align-items:center;font-size:13px;font-weight:600}.all span{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
+.pic{height:150px;margin:2px -12px 0;background:var(--page);touch-action:pan-y;cursor:grab}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:10px 0}
+.stats>div{background:var(--card);padding:7px 9px;min-height:64px}.stats span,.stats small{display:block;font-size:13px;color:var(--soft)}.stats b{font-size:17px;line-height:1.25;font-variant-numeric:tabular-nums}.stats .bar{margin:4px 0 2px}
+.kin{display:grid;gap:0 14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.kin div{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:44px}.kin span{color:var(--soft);font-size:13px}
+.lk{min-height:44px;min-width:44px;color:var(--new);font-weight:600;text-align:left}
+.fold{display:grid;grid-template-columns:auto minmax(0,1fr) 20px;gap:10px;align-items:center;width:100%;min-height:50px;text-align:left;border-top:1px solid var(--line)}.fold span{font-size:13px;color:var(--soft);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fold i{font-style:normal;font-size:20px;color:var(--main);text-align:center}
+.fold[aria-expanded=true]>b{color:var(--main)}.fold.sub2{min-height:44px}.fold.sub2 b{font-weight:600;font-size:14px}
+.folded{padding:0 0 10px}.folded .folded{padding-left:10px;border-left:2px solid var(--line)}
+.fact{padding:7px 0;border-top:1px solid var(--sunk)}.fact:first-child{border:0}.fr{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.fr b{text-align:right;font-variant-numeric:tabular-nums;flex:none;max-width:58%}.fr em{font-style:normal;color:var(--soft);font-size:13px}.fr .lk{min-height:32px}
+.fact .bar{margin:4px 0 2px}.fact .bar i{background:var(--main)}.fact .note{margin:1px 0 0}.fact.many b{font-weight:600}.fact code{font-size:14px}
+.strip{position:relative;height:14px;margin:3px 5px 0}.strip::before{content:"";position:absolute;left:0;right:0;top:6px;height:2px;background:var(--line)}.strip s{position:absolute;top:3px;width:2px;height:8px;background:var(--soft);opacity:.55}.strip i{position:absolute;top:1px;width:12px;height:12px;border-radius:50%;background:var(--main);transform:translateX(-50%)}
+.hue{display:inline-block;width:34px;height:18px;border-radius:4px;border:1px solid var(--line);vertical-align:middle}.hue.big{width:52px;height:52px}
+.spark{height:34px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two h3{margin-top:4px}
+.pickone{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;width:100%;min-height:62px;text-align:left;border-top:1px solid var(--line)}.pickone canvas{width:52px;height:52px}
 .list{overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 20px;min-height:0}
 h2{font-size:18px;line-height:1.35;margin:6px 0 2px;text-wrap:balance}
 h3{font-size:14px;color:var(--soft);font-weight:600;margin:16px 0 4px}
@@ -114,13 +135,14 @@ h3{font-size:14px;color:var(--soft);font-weight:600;margin:16px 0 4px}
 <body>
 <div class="app">
   <div class="top"><div class="clock" id="clock"></div><button class="pick-day" id="day"></button><button class="icon" id="help" aria-label="읽는 법">?</button><button class="icon" id="full" aria-label="전체 화면">⛶</button></div>
-  <div class="map" id="mapbox"><canvas id="map"></canvas><div class="tip" id="tip"></div></div>
+  <div class="map" id="mapbox"><canvas id="map"></canvas><button class="all" id="all"><span>물건 모두</span></button><div class="tip" id="tip"></div></div>
   <div class="time">
     <div class="feels" id="feels"></div>
     <div class="line" id="linebox" tabindex="0" role="slider" aria-label="하루의 때"><canvas id="line"></canvas></div>
     <div class="drive"><button id="prev">◀ 앞 고름</button><button class="go" id="play">▶ 살려 보기</button><button id="next">다음 고름 ▶</button><button id="speed"></button></div>
   </div>
   <div class="panel">
+    <div class="crumb" id="crumb"></div>
     <div class="tabs" role="tablist" id="tabs"></div>
     <div class="jumps" id="jumps"></div>
     <div class="list" id="list"></div>
@@ -129,6 +151,10 @@ h3{font-size:14px;color:var(--soft);font-weight:600;margin:16px 0 4px}
 <div class="sheet" id="sheet"><header><span id="sheet-title"></span><button class="icon" id="close" aria-label="닫기">✕</button></header><div class="list" id="sheet-body"></div></div>
 <script>
 const DAYS = /*자료*/null;
+const FACTS = (() => {
+/*말*/
+return { GROUPS, WORDS, fold, write, feel, rowsOf, at };
+})();
 const $ = (id) => document.getElementById(id), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /* ── 말 ── */
 const NAME = { hunger: '배고픔', thirst: '목마름', sleepy: '졸림', tired: '지침', cold: '추위', full: '볼일', sore: '배김', dirt: '때', breath: '숨참', sick: '앓음', hurt: '다침', wet: '젖음' },
@@ -311,7 +337,7 @@ const find = () => {
 /* ── 그림 ── */
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), fit = (c) => { const r = c.parentElement.getBoundingClientRect(), w = c.dataset.w ? c.clientWidth : r.width, h = c.dataset.w ? c.clientHeight : r.height, d = devicePixelRatio || 1; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return [x, w, h]; };
 const rgb = (h, k = 1) => `rgb(${(h ?? [0.5, 0.5, 0.5]).map((v) => Math.round(v * 255 * k)).join()})`, font = (n, w = 500) => `${w} ${n}px Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`;
-let box, SPOTS = [];
+let box, SPOTS = [], MAP = {};
 const range = () => { let a = [1e9, 1e9, -1e9, -1e9]; const put = (x, z) => (a = [Math.min(a[0], x), Math.min(a[1], z), Math.max(a[2], x), Math.max(a[3], z)]); for (const b of D.body) put(b[1], b[2]); for (const o of Object.values(D.things)) for (const [, s] of o.L) if (s?.p) put(s.p[0], s.p[2]); const [x0, x1, z0, z1] = D.see.water; put(x0, z0); put(x1, z1); return [a[0] - 1.1, a[1] - 1.5, a[2] + 1.1, a[3] + 0.9]; };
 const where = (t) => { const i = Math.max(0, at(D.body, t, (b) => b[0])), a = D.body[i], b = D.body[i + 1]; if (!b || b[0] - a[0] > 12) return a; const k = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))); return [t, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3], a[4], a[5]]; };
 const sampled = (t) => { const i = Math.max(0, at(D.feel, t, (f) => f[0])), a = D.feel[i], b = D.feel[i + 1]; if (!b) return a; const k = (t - a[0]) / (b[0] - a[0]); return a.map((v, n) => v + (b[n] - v) * k); };
@@ -325,7 +351,7 @@ const drawMap = () => {
   const [a0, a1, b0, b1] = D.see.water; x.fillStyle = css('--water'); x.beginPath(); x.roundRect(X(a0), Z(b0), (a1 - a0) * m, (b1 - b0) * m, m * 0.3); x.fill();
   /* 밤 */ x.fillStyle = `rgba(${css('--night')},${(1 - Math.min(1, f[9] * 1.6)) * 0.42})`; x.fillRect(0, 0, w, h);
   const inside = {}; for (const o of O) if (o.s.in !== undefined) (inside[o.s.in] ??= []).push(o);
-  SPOTS = [];
+  SPOTS = []; MAP = { m, ox, oz, x0, z0, me: [X(me[1]), Z(me[2])] };
   const groups = [], plain = (o) => [...looks(o.s), o.kind].join(' ');
   for (const o of O) {
     if (!o.s.p) continue;
@@ -334,7 +360,7 @@ const drawMap = () => {
     x.fillStyle = K.flows ? rgb(K.hue) : rgb(K.hue, o.s.burnt ? 0.35 : 1); x.strokeStyle = o.s.wet ? '#1f6f9c' : 'rgba(0,0,0,.45)'; x.lineWidth = o.s.wet ? 2 : 1; x.beginPath();
     K.flows ? x.arc(a, b, Math.max(4, m * 0.2 * Math.cbrt(o.s.n || 1)), 0, 7) : x.roundRect(a - ww / 2, b - dd / 2, ww, dd, Math.min(ww, dd) * 0.35); x.fill(); x.stroke();
     if (o.s.lit > 1) { x.fillStyle = '#ffd25e'; x.beginPath(); x.moveTo(a, b - 11); x.quadraticCurveTo(a + 8, b + 1, a, b + 5); x.quadraticCurveTo(a - 8, b + 1, a, b - 11); x.fill(); }
-    SPOTS.push({ a, b, w: ww / 2, d: dd / 2, say: plain(o) + (inside[o.id]?.length ? ` · 안에 ${inside[o.id].map((q) => `${q.kind} ${num(q.s.n)}`).join(', ')}` : '') + (o.s.n !== 1 ? ` · ${num(o.s.n)}` : ''), like: o.kind, p: o.s.p });
+    SPOTS.push({ id: o.id, a, b, w: ww / 2, d: dd / 2, say: plain(o) + (inside[o.id]?.length ? ` · 안에 ${inside[o.id].map((q) => `${q.kind} ${num(q.s.n)}`).join(', ')}` : '') + (o.s.n !== 1 ? ` · ${num(o.s.n)}` : ''), like: o.kind, p: o.s.p });
     const q = groups.find((g) => g.say === plain(o) && Math.hypot(g.a / g.n - a, g.b / g.n - b) < m * 1.9 && !!g.lit === !!o.s.lit); q ? ((q.a += a), (q.b += b), q.n++, (q.low = Math.max(q.low, b + dd / 2)), (q.top = Math.min(q.top, b - dd / 2)), (q.left = Math.min(q.left, a - ww / 2)), (q.right = Math.max(q.right, a + ww / 2))) : groups.push({ kind: o.kind, a, b, n: 1, low: b + dd / 2, top: b - dd / 2, left: a - ww / 2, right: a + ww / 2, lit: o.s.lit, say: plain(o), in: inside[o.id] });
   }
   tag(x, '개울', X((a0 + a1) / 2), Z((b0 + b1) / 2), { back: css('--water') });
@@ -343,6 +369,7 @@ const drawMap = () => {
   for (const o of BL.slice(0, 3)) { const big = o.r * m > 30, ly = Z(o.p[1]) + (big ? -o.r * m : Math.max(14, o.r * m) + 10); x.strokeStyle = css('--warn'); x.lineWidth = 2; x.setLineDash([3, 5]); x.beginPath(); x.arc(X(o.p[0]), Z(o.p[1]), Math.max(12, o.r * m), 0, 7); x.stroke(); x.setLineDash([]); tag(x, `${o.g.map((g) => NAME[g]).slice(0, 2).join('·')} 탓을 하는 자리`, Math.max(66, Math.min(w - 66, X(o.p[0]))), Math.max(10, Math.min(h - 10, ly)), { ink: css('--warn') }); }
   /* 견준 데 */ const c = mine(p), S = []; (p.L ?? []).slice(0, 6).forEach((q, i) => { if (!q.at || q === c) return; const a = X(q.at[0]), b = Z(q.at[2]); if (S.some((s) => Math.hypot(s[0] - a, s[1] - b) < 16)) return; S.push([a, b]); x.fillStyle = C.card; x.strokeStyle = C.soft; x.lineWidth = 1.5; x.beginPath(); x.arc(a, b, 10, 0, 7); x.fill(); x.stroke(); x.font = font(13, 700); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = C.ink; x.fillText(i + 1, a, b + 1); });
   const a = X(me[1]), b = Z(me[2]);
+  /* 지금 보고 있는 물건 */ if (OBJ !== null) { const q = SPOTS.find((s) => s.id === String(OBJ)), s = isMe(OBJ) ? null : wasAt(OBJ, T), h = s?.in !== undefined ? SPOTS.find((q) => q.id === String(s.in)) : null, e = q ?? h ?? (isMe(OBJ) || s?.hand || s?.worn || s?.gut ? { a, b, w: 8, d: 8 } : null); if (e) { x.strokeStyle = css('--new'); x.lineWidth = 3; x.beginPath(); x.arc(e.a, e.b, Math.max(14, Math.hypot(e.w, e.d) + 5), 0, 7); x.stroke(); } }
   const H = O.filter((o) => o.s.hand), held = H.length ? '손에 ' + H.map((o) => [...looks(o.s), o.kind].join(' ') + (inside[o.id] ? `(${inside[o.id].map((q) => `${q.kind} ${num(q.s.n)}kg`).join()})` : '')).join(', ') : '',
     went = D.body[at(D.body, T, (q) => q[0])], doing = me[4] === 2 ? '숨졌다' : me[4] ? '잔다' : me[3] === 'stand' && T - went[0] < 4 && T > D.t0 + 4 ? '걷는다' : (POSE[me[3]] ?? me[3]); x.font = font(14, 700); const HW = x.measureText(doing).width / 2 + 4; x.font = font(13, 600); const HH = held ? x.measureText(held).width / 2 + 4 : 0;
   /* 물건의 이름. 아래 · 위 · 옆 가운데 다른 것을 덜 가리는 데에 적는다 */ const FULL = [...S.map(([a, b]) => [a - 11, b - 11, a + 11, b + 11]), ...(c.at ? [[X(c.at[0]) - 11, Z(c.at[2]) - 11, X(c.at[0]) + 11, Z(c.at[2]) + 11]] : []), [a - HW, b - m - 16, a + HW, b + 12], ...(held ? [[a - HH, b, a + HH, b + m + 16]] : []), ...SPOTS.map((q) => [q.a - q.w, q.b - q.d, q.a + q.w, q.b + q.d]), [X(a0), Z(b0), X(a1), Z(b1)]];
@@ -368,6 +395,7 @@ const drawLine = () => {
   if (cat) for (const o of FOUND[cat]) { x.fillStyle = css('--warn'); x.beginPath(); const a = X(o.t); x.moveTo(a, h - 12); x.lineTo(a + 5, h); x.lineTo(a - 5, h); x.fill(); }
   const a = X(T); x.fillStyle = css('--ink'); x.fillRect(a - 1, 0, 2, h); x.beginPath(); x.arc(a, h - 8, 6, 0, 7); x.fill(); x.strokeStyle = css('--card'); x.lineWidth = 2; x.stroke();
 };
+/*물건*/
 /* ── 칸 ── */
 let FOUND = {}, NOW = 0, SUM = '';
 /* 하루를 한 줄로 */ const total = () => { const ate = {}, did = { lie: 0, sit: 0, stand: 0 }; let slept = 0, far = 0, dead = null; for (const a of D.acts) if (a.do === 'gulp' && a.n > 0) { const w = a.like === 'hand' ? '든 것' : a.like; ate[w] = (ate[w] ?? 0) + a.n; } D.body.forEach((b, i) => { const e = D.body[i + 1]?.[0] ?? D.end, n = e - b[0]; if (b[4] === 2) dead ??= b[0]; if (dead) return; if (b[4] === 1) slept += n; did[b[3]] = (did[b[3]] ?? 0) + n; if (i) far += Math.hypot(b[1] - D.body[i - 1][1], b[2] - D.body[i - 1][2]); }); return `${D.broke ? `${hm(D.broke.t)}에 엔진이 고장으로 멈춰 거기까지만 있다 · ` : ''}${dead ? `${hm(dead)}에 숨졌다 · ` : ''}잔 때 ${slept ? span(slept) : '없음'} · 누움 ${span(did.lie)} · 앉음 ${span(did.sit)} · 삼킨 것 ${Object.entries(ate).map(([k, n]) => `${k} ${num(n)}${D.kinds[k]?.flows ? 'kg' : '개'}`).join(', ') || '없음'} · 걸은 길 ${num(far)}m`; };
@@ -415,7 +443,9 @@ const rows = () => { const P = D.picks, S = P.map((p) => title(p).replace(/[\d.]
 /* ── 보이기 ── */
 let shown = '';
 const panel = (keep) => {
-  const L = $('list'), y = L.scrollTop; L.innerHTML = V[tab](); L.scrollTop = keep ? y : 0;
+  const L = $('list'), y = L.scrollTop; $('list').parentElement.classList.toggle('thing', OBJ !== null);
+  if (OBJ !== null) { L.innerHTML = thingView(OBJ); L.scrollTop = keep ? y : 0; if ($('pic')) paint($('pic'), OBJ, 1); sparks(L); return; }
+  L.innerHTML = V[tab](); L.scrollTop = keep ? y : 0;
   for (const c of L.querySelectorAll('canvas[data-g]')) { const [x, w, h] = fit(c), k = +c.dataset.g, X = (t) => ((t - D.t0) / (D.end - D.t0)) * w, Y = (v) => h - 2 - (v / 100) * (h - 4); x.strokeStyle = css('--line'); x.beginPath(); x.moveTo(0, h - 1); x.lineTo(w, h - 1); x.stroke(); x.strokeStyle = css('--curve'); x.lineWidth = 2; x.lineJoin = 'round'; x.beginPath(); D.feel.forEach((f, i) => (i ? x.lineTo(X(f[0]), Y(f[k])) : x.moveTo(X(f[0]), Y(f[k])))); x.stroke(); x.fillStyle = css('--ink'); x.fillRect(X(T) - 1, 0, 2, h); }
   if (tab === '일지' && !keep) L.querySelector('.now')?.scrollIntoView({ block: 'center' });
 };
@@ -425,12 +455,13 @@ const show = (force) => {
   $('clock').innerHTML = `<small>${['첫날', '이튿날', '사흗날'][day] ?? day + 1 + '째 날'}</small>${D.end - D.t0 < 7300 ? hms(T) : hm(T)}`;
   const F = FEELS.map((g, k) => [g, f[k + 1]]).concat([['sick', f[10] ?? 0], ['hurt', f[11] ?? 0]]).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]); $('feels').innerHTML = where(T)[4] === 2 ? '<span class="feel hard">숨졌다</span>' : F.slice(0, $('feels').clientWidth < 360 ? 4 : 5).map(([g, v]) => `<span class="feel ${v >= HARD ? 'hard' : ''}">${NAME[g]}<b>${Math.round(v)}</b></span>`).join('') || '<span class="feel">아무렇지 않다</span>';
   $('linebox').setAttribute('aria-valuetext', hm(T)); drawMap(); drawLine();
-  const s = [DAY, tab, tab === '판단' || tab === '일지' ? NOW : Math.floor(T / (playing ? 900 : 60)), open, feel].join();
-  if (force || s !== shown) { const same = shown.split(',').slice(0, 2).join() === [DAY, tab].join(); if (tab === '판단' && NOW !== +shown.split(',')[2]) panel(false); else panel(same && tab !== '일지'); shown = s; }
+  const s = OBJ !== null ? [DAY, 'OBJ' + OBJ, Math.floor(T / (playing ? 120 : 1))].join() : [DAY, tab, tab === '판단' || tab === '일지' ? NOW : Math.floor(T / (playing ? 900 : 60)), open, feel].join();
+  if (OBJ !== null && (force || s !== shown)) { panel(shown.split(',')[1] === 'OBJ' + OBJ); shown = s; } else if (force || s !== shown) { const same = shown.split(',').slice(0, 2).join() === [DAY, tab].join(); if (tab === '판단' && NOW !== +shown.split(',')[2]) panel(false); else panel(same && tab !== '일지'); shown = s; }
 };
 const go = (t) => { T = Math.max(D.t0, Math.min(D.end - 1, t)); show(); };
 const tip = (s) => { const e = $('tip'); e.textContent = s; e.style.display = 'block'; clearTimeout(tip.k); tip.k = setTimeout(() => (e.style.display = 'none'), 4200); };
 const bars = () => {
+  if (OBJ !== null) $('crumb').innerHTML = `<button class="back" data-back="1">‹ ${BACK.length ? esc(nameOf(BACK.at(-1))) : '판단'}</button><b>${esc(nameOf(OBJ))}</b><button class="icon" data-shut="1" aria-label="닫기">✕</button>`;
   $('tabs').innerHTML = Object.keys(V).map((k) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${k}</button>`).join('');
   $('jumps').innerHTML = CATS.map(([k, s]) => `<button data-cat="${k}" aria-pressed="${cat === k}" title="${s}" ${FOUND[k].length ? '' : 'disabled'}><span>${k} ${FOUND[k].length}</span></button>`).join('');
   $('speed').textContent = SPEEDS[speed][0]; $('play').textContent = playing ? '❚❚ 멈춤' : '▶ 살려 보기'; $('day').textContent = D.name + (DAYS.length > 1 ? ' ▾' : '');
@@ -461,14 +492,14 @@ const dawns = () => {
   if (k >= now.P.length || k >= was.P.length) return '';
   return `<h2>아침 30분이 이렇게 달라졌다</h2><p class="note">같은 마당, 같은 사람, 같은 때에 시작했다. ${k ? `둘 다 ${hms(now.P[0].t)}에 「${esc(now.P[0].say)}」${k > 1 ? `까지 ${k}번을 똑같이 고르고` : '부터 하고'}, 그다음에 갈린다.` : '첫 고름부터 갈린다.'}</p>${one(was, k, 1)}${one(now, k, 0)}`;
 };
-const load = (n) => { DAY = n; D = DAYS[n]; fill(); box = range(); moments(); FOUND = find(); ROWS = rows(); SUM = total(); T = D.t0; cat = null; open = null; speed = D.end - D.t0 < 7300 ? 0 : 1; const hard = FEELS.map((g, k) => [g, D.feel.reduce((s, f) => s + f[k + 1] ** 2, 0)]).sort((a, b) => b[1] - a[1])[0][0]; feel = hard; bars(); go(D.t0); };
+const load = (n) => { OBJ = null; BACK.length = 0; DAY = n; D = DAYS[n]; fill(); box = range(); moments(); FOUND = find(); ROWS = rows(); SUM = total(); T = D.t0; cat = null; open = null; speed = D.end - D.t0 < 7300 ? 0 : 1; const hard = FEELS.map((g, k) => [g, D.feel.reduce((s, f) => s + f[k + 1] ** 2, 0)]).sort((a, b) => b[1] - a[1])[0][0]; feel = hard; bars(); go(D.t0); };
 const sheet = (title, html) => { $('sheet-title').textContent = title; $('sheet-body').innerHTML = html; $('sheet-body').scrollTop = 0; $('sheet').classList.add('on'); };
 $('close').onclick = () => $('sheet').classList.remove('on');
 const brief = (d) => { const was = D; D = d; const s = total(); D = was; return s; };
 const about = (d) => `${span(d.end - d.t0)} · 고른 것 ${d.picks.length}번 · ${d.mem ? `처음 기억: ${esc(d.mem)}` : '처음 기억: 엔진에 있는 것'} · 엔진 ${esc(d.at)}`;
 $('day').onclick = () => sheet('어느 하루를 볼까', (DAWNS ? `<div class="dawn">${DAWNS}</div>` : '') + DAYS.map((d, i) => `<button class="day" data-day="${i}" aria-pressed="${i === DAY}"><b>${esc(d.name)}</b><br><span>${esc(brief(d))}</span><br><span class="sub">${about(d)}</span></button>`).join(''));
 $('help').onclick = () => sheet('읽는 법', `<p>한 사람이 작은 마당에서 산 하루다. 때마다 무엇을 느끼고, 무엇무엇을 견주어, 왜 그것을 골랐고, 정말 어떻게 되었는지를 본다. 엔진이 견준 그대로이고, 이상한 것도 가리지 않았다.</p>
-<h3>위의 그림</h3><ul><li>초록 점과 점선: 고른 것을 하러 가는 데. 흰 점의 번호는 견준 것의 번호다.</li><li>흐린 줄: 지난 일 분 반 동안 걸어온 길.</li><li>빨간 점선 동그라미: 거기 있는 줄 알지만 없는 것.</li><li>「익은」 「조각난」은 참으로 그런 것이다. 이 사람은 겉모습만 안다.</li><li>물건을 누르면 무엇인지, 이 사람이 아는지가 나온다.</li>
+<h3>위의 그림</h3><ul><li>초록 점과 점선: 고른 것을 하러 가는 데. 흰 점의 번호는 견준 것의 번호다.</li><li>흐린 줄: 지난 일 분 반 동안 걸어온 길.</li><li>빨간 점선 동그라미: 거기 있는 줄 알지만 없는 것.</li><li>「익은」 「조각난」은 참으로 그런 것이다. 이 사람은 겉모습만 안다.</li><li><b>무엇이든 누르면</b> 그때 그것의 성질이 다 나온다. 물건, 개울, 땅, 이 사람까지. 여럿이 겹친 데를 누르면 고르게 한다. 손에 든 것과 그릇에 든 것은 그 안에서 따라가 누른다. 작아서 누르기 어려우면 「물건 모두」에서 고른다.</li>
 ${OLD ? '<li>주황 점선 동그라미: 까닭 모르게 달라진 것을 그 자리 탓으로 여기는 데. 지금은 지운 셈이라 고치기 전의 하루에만 있다.</li>' : ''}</ul>
 <h3>고르는 법</h3><p>할 만한 것마다 「여기 그대로 있으면」과 「이것을 하면」 느낌이 어디로 갈지를 내다본다. 그 내다봄은 앎에서 나온다.</p>
 <ul><li><b>태어날 때부터 앎</b>: 이 세계의 법칙을 몇 번 겪게 해서 얻어 물려준 것. 손으로 적은 것이 아니다.</li><li><b>겪고 고침</b>: 살면서 내다본 것과 달라 고친 것. 누르면 그때로 간다.</li>${OLD ? '<li><b>자리 탓</b>: 까닭을 모르게 달라진 것을 그 자리 탓으로 여기는 것. 고치기 전의 하루에만 있다.</li>' : ''}</ul>
@@ -480,7 +511,12 @@ ${OLD ? '<li>주황 점선 동그라미: 까닭 모르게 달라진 것을 그 �
 <h3>이 자료</h3><p>${about(D)}</p>`);
 $('full').onclick = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { tip('여기서는 전체 화면을 열 수 없다'); } };
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-tab],[data-cat],[data-open],[data-feel],[data-t],[data-day]'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('[data-obj],[data-fold],[data-back],[data-shut],[data-tab],[data-cat],[data-open],[data-feel],[data-t],[data-day]'); if (!b) return; const d = b.dataset;
+  if (d.obj) { $('sheet').classList.remove('on'); return openThing(d.obj); }
+  if (d.fold) { OPEN.has(d.fold) ? OPEN.delete(d.fold) : OPEN.add(d.fold); return show(1); }
+  if (d.back) { return BACK.length ? openThing(BACK.pop(), 1) : shutThing(); }
+  if (d.shut) return shutThing();
+  if (OBJ !== null && d.t && !d.day) { playing = false; return go(+d.t); }
   if (d.day && d.t) { playing = false; $('sheet').classList.remove('on'); load(+d.day); T = +d.t; tab = '판단'; open = null; bars(); show(1); $('list').scrollTop = 0; } else if (d.tab) { tab = d.tab; bars(); show(1); } else if (d.open) { open = open === +d.open ? null : +d.open; show(1); } else if (d.feel) { feel = d.feel; show(1); } else if (d.t) { playing = false; T = +d.t; tab = '판단'; open = null; bars(); show(1); const e = d.see && $(d.see); if (e?.firstChild) { $('list').scrollTop = e.offsetTop - $('list').offsetTop; e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1600); } else $('list').scrollTop = 0; } else if (d.day) { playing = false; load(+d.day); $('sheet').classList.remove('on'); }
   else if (d.cat) { const L = FOUND[d.cat], same = cat === d.cat, n = L.findIndex((o) => o.t > T + 0.5), k = same || n >= 0 ? (n < 0 ? 0 : n) : 0; cat = d.cat; playing = false; open = null; if (d.cat === '심함') feel = FEELS.find((g) => L[k].say.startsWith(NAME[g])) ?? feel; if (d.cat !== '심함') tab = '판단'; else if (tab !== '판단') tab = '느낌'; bars(); go(L[k].t); tip(`${d.cat} ${k + 1}/${L.length}${L[k].say.length < 26 ? ' · ' + L[k].say : ''}`); }
 });
@@ -492,7 +528,8 @@ let before = 0; const tick = (n) => { if (!playing) return; if (before) { T += (
 const drag = (e) => { const r = $('linebox').getBoundingClientRect(); playing && ((playing = false), bars()); go(D.t0 + ((e.clientX - r.left) / r.width) * (D.end - D.t0)); };
 $('linebox').addEventListener('pointerdown', (e) => { $('linebox').setPointerCapture(e.pointerId); drag(e); }); $('linebox').addEventListener('pointermove', (e) => e.buttons && drag(e));
 $('linebox').addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') $('next').click(); else if (e.key === 'ArrowLeft') $('prev').click(); else return; e.preventDefault(); });
-$('mapbox').addEventListener('click', (e) => { const r = $('map').getBoundingClientRect(), a = e.clientX - r.left, b = e.clientY - r.top, s = SPOTS.map((q) => ({ ...q, d: Math.hypot(q.a - a, q.b - b) })).sort((p, q) => p.d - q.d)[0]; if (!s || s.d > 30) return; const no = (D.picks[NOW].blind ?? []).some(([l, x, z]) => l === s.like && Math.hypot(x - s.p[0], z - s.p[2]) < 0.4); tip(s.say + (no ? ' · 이 사람은 여기 있는 줄 모른다' : ' · 이 사람도 안다')); });
+$('mapbox').addEventListener('click', (e) => { if (e.target.closest('#all')) return everything(); if (!D.facts) return tip('이 하루에는 물건의 성질을 적어 두지 않았다'); const r = $('map').getBoundingClientRect(); poke(e.clientX - r.left, e.clientY - r.top); });
+/* 그림을 끌면 돌아간다 */ $('list').addEventListener('pointermove', (e) => { if (e.target.id !== 'pic' || !e.buttons) return; TURN = [TURN[0] + e.movementX * 0.012, Math.max(-0.2, Math.min(1.4, TURN[1] + e.movementY * 0.008))]; paint(e.target, OBJ, 1); });
 document.addEventListener('keydown', (e) => e.key === 'Escape' && $('sheet').classList.remove('on'));
 new ResizeObserver(() => D && show(1)).observe($('mapbox')); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => show(1));
 DAWNS = deaths() + dawns();

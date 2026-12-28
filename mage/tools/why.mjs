@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { yard, K, B } from '../scenes/tmp/kit.mjs';
 import { compared } from '../engine/2-mind/think.js';
 import { looked } from '../engine/2-mind/trust.js';
+import { recorder } from './facts.mjs';
 import { boxOf, bounds } from '../engine/0-kernel/shape.js';
 const [H = 24, start = 6] = process.argv.slice(2, 4).map(Number),
   FILE = process.argv[4] ?? 'out/하루.json',
@@ -173,16 +174,20 @@ M.receive = (v) => {
 // 참으로 어떤가. 달라진 때만 적는다
 const ids = new Map(old?.ids);
 const id = (k) => ids.get(k) ?? ids.set(k, ids.size).get(k);
+/* 엔진과 자료가 말할 수 있는 성질 모두 */ const REC = recorder(w, { id, me, kinOf, mind: () => M.save(), kinds: () => Object.values(things).map((o) => o.kind), old: old?.facts });
+const forms = new Map();
 const shot = () => {
   const t = now(),
     here = new Set();
   for (const o of w.T.all()) {
-    if (o.k === me || o.at.gut !== undefined) continue;
+    if (o.k === me) continue;
     const i = id(o.k),
-      s = { ...(o.at.hand ? { hand: 1 } : o.at.in !== undefined ? { in: id(o.at.in) } : o.at.worn !== undefined ? { worn: 1 } : { p: w.T.at(o.k, t).p.map((v) => r(v, 2)) }), n: r(o.n, 1), ...truly(o) },
+      s = { ...(o.at.gut !== undefined ? { gut: 1 } : o.at.hand ? { hand: 1 } : o.at.in !== undefined ? { in: id(o.at.in) } : o.at.worn !== undefined ? { worn: 1 } : { p: w.T.at(o.k, t).p.map((v) => r(v, 2)) }), n: r(o.n, 1), ...truly(o) },
       j = JSON.stringify(s);
     here.add(i);
     things[i] ??= { kind: o.kind, L: [] };
+    /* 제 모양이 따로 있으면 그 조각들을 그대로 */ if (o.shape && forms.get(i) !== o.shape) (things[i].shapes ??= []).push([t, o.shape]);
+    forms.set(i, o.shape);
     if (last[i] !== j) things[i].L.push([t, s]);
     last[i] = j;
   }
@@ -209,20 +214,29 @@ const at = (() => {
     return '';
   }
 })();
-const put = () => fs.writeFileSync(FILE, JSON.stringify({ yard: YARD, mem: MEM ? path.basename(MEM, '.json') : '', start, H, t0, end: now(), ...(gone ? { gone: 1 } : {}), ...(broke ? { broke } : {}), at, see: SEE, nature: each(M.save().nature, (v) => r(v, 2)), kinds: { ...kinds(), 개울물: { flows: 1, hue: K.kinds.개울물.hue } }, skies, odd, picks, keeps, learned, acts, things, body, feel, kin, beliefs })),
+const put = () => fs.writeFileSync(FILE, JSON.stringify({ yard: YARD, mem: MEM ? path.basename(MEM, '.json') : '', start, H, t0, end: now(), ...(gone ? { gone: 1 } : {}), ...(broke ? { broke } : {}), at, see: SEE, nature: each(M.save().nature, (v) => r(v, 2)), kinds: { ...kinds(), 개울물: { flows: 1, hue: K.kinds.개울물.hue } }, skies, odd, picks, keeps, learned, acts, things, body, feel, kin, beliefs, ...REC.data() })),
   keep = () => {
-    fs.writeFileSync(SAVE + '~', zlib.gzipSync(JSON.stringify({ world: w.save(), log: { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel }, odd, skies, ids: [...ids], next }), { level: 1 }));
+    fs.writeFileSync(SAVE + '~', zlib.gzipSync(JSON.stringify({ world: w.save(), log: { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel }, facts: REC.save(), odd, skies, ids: [...ids], next }), { level: 1 }));
     fs.renameSync(SAVE + '~', SAVE);
   };
 let broke = null,
   gone = false;
 let quiet = 0,
-  next = old?.next ?? t0;
+  /* 성질을 모두 다시 살피는 때 · 마지막으로 본 견줌 */ swept = 0,
+  saw = null;
+let next = old?.next ?? t0;
 const began = Date.now();
 let kept = began;
 while (now() < end) {
   quiet = shot() ? 0 : quiet + 1;
   if (gone) break;
+  /* 성질은 물건이 달라졌을 때와 다섯 분마다 */ const whole = now() >= swept;
+  if (whole) swept = now() + 300;
+  REC.survey(whole);
+  const mind = M.save(),
+    seen = compared.get(mind);
+  if (seen && (whole || seen !== saw)) REC.match(mind, seen.C);
+  saw = seen;
   /* 숨지고 십 분까지만 본다. 그 뒤로는 고르는 이가 없다 */ if (body.at(-1)?.[4] === 2 && now() - body.find((b) => b[4] === 2)[0] >= 600) break;
   if (now() >= next) {
     const s = w.bench.sense.near(me);
