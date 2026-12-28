@@ -70,15 +70,15 @@ export const make = (read, submit, truth, known) => {
       f = things.form(k);
     if (f.flows) return;
     const w = things.at(k, time.now()),
-      p = spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], b.p.map((v, i) => v - w.p[i])),
+      p = spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], (b.at ?? b.p).map((v, i) => v - w.p[i])),
       x = spotOn(f.parts, p),
       m = truth.mats[K.rind?.mat ?? f.parts[x.i].mat ?? known.kinds[o.kind].mat],
       [th, mid] = [...f.boxes[x.i].h].sort((a, c) => a - c),
-      rind = from.rind(k, x.i),
+      rind = from.rind(k, x.i, p),
       R = [from.round(k, x.i), b.round ?? Infinity],
       own = from.hard(k, x.i);
     if (m.soft || !m.hold) return;
-    /* 두 겉이 둥글수록 좁게 닿는다. 무른 쪽이 눌리며 삼킨다 */ if (cracks({ E: b.E ?? b.J, hard: Math.min(own, b.hard), round: 1 / (1 / R[0] + 1 / R[1]), hold: m.hold, stiff: m.stiff, th: rind?.th ?? 2 * th, span: mid, shell: rind?.shell ?? 0, kg: b.P > 0 ? (b.P * b.P) / (2 * b.J) : Infinity, dens: m.dens, flex: (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity }) <= 1) return;
+    /* 두 겉이 둥글수록 좁게 닿는다. 무른 쪽이 눌리며 삼킨다 */ if (cracks({ E: b.E ?? b.J, hard: Math.min(own, b.hard), round: 1 / (1 / R[0] + 1 / R[1]), hold: m.hold, stiff: m.stiff, th: rind?.th ?? 2 * th, span: mid, shell: rind?.shell ?? 0, part: rind?.part, kg: b.P > 0 ? (b.P * b.P) / (2 * b.J) : Infinity, dens: m.dens, flex: (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity }) <= 1) return;
     const g = longOf(f.parts[x.i]),
       cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 });
     if (!cut && o.marks?.broken) return;

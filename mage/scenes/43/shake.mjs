@@ -1,0 +1,3 @@
+import { spots, scat } from './lib.mjs';
+const w = scat(spots(+process.argv[2]), {}); let last = '';
+for (let i = 0; i < 24 * 720; i++) { w.run(5); const m = w.mind(1), d = m.doing, k = d ? d.what + ' ' + JSON.stringify(d.key) + ' ' + d.acts.map((a) => (a.act.how ?? a.act.do) + (a.act.pose ?? '') + (a.act.what?.like ?? '')).join('+') : '-'; if (k !== last) { last = k; if (/for|양동/.test(k)) console.log(((m.t / 3600) % 24).toFixed(3), k, 'v', Math.round(d.v), 'hands', m.self.hands.map((h) => h.like + (h.in ? JSON.stringify(h.in.map((c) => +c.n.toFixed(2))) : '')).join(), 'full', m.full, m.self.p.map((v) => v.toFixed(1)).join()); } }

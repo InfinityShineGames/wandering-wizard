@@ -16,7 +16,7 @@ export const make = (land, only) => {
       const k = K.kinds[n];
       if (k.flows || !k.parts) return { r: 0.05, h: 0.05 };
       const b = bounds(k.parts.map(boxOf));
-      return { r: Math.max(b.hi[0] - b.lo[0], b.hi[2] - b.lo[2]) / 2, x: (b.hi[0] - b.lo[0]) / 2, h: b.hi[1], lo: b.lo[1] };
+      return { r: Math.max(b.hi[0] - b.lo[0], b.hi[2] - b.lo[2]) / 2, x: (b.hi[0] - b.lo[0]) / 2, z: (b.hi[2] - b.lo[2]) / 2, h: b.hi[1], lo: b.lo[1] };
     };
   // 같은 재질과 비슷한 크기(두 배마다)와 속이 비었나로 묶고, 묶음마다 하나로 겪는다
   const groups = () => {
@@ -40,6 +40,8 @@ export const make = (land, only) => {
       },
       me = a.like === 'me',
       ra = me ? { r: 0.2, h: 1.7 } : size(a.like);
+    /* 그 위에 누울 때는 긴 쪽으로 눕는다. 사람은 제가 보는 쪽으로 눕는다 */ const L = me && put.under ? size(b.like) : null,
+      dir = me ? (L && L.z > L.x ? [0, 1] : [1, 0]) : [0, -1];
     if (!me) at(a, [0, 0, 0]);
     const spot = () => {
       const rb = size(b.like);
@@ -49,7 +51,7 @@ export const make = (land, only) => {
     };
     if (b) at(b, spot());
     const eye = me ? [0, 0, 0] : [0, 0, 2.4],
-      w = world([man(1, eye, { dir: me ? [1, 0] : [0, -1], body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), rest(1e7)]] }, { look: 1, ground: ground(), think: () => 0, more: wild(air, { kinds: K.kinds, truth: B.kinds, top: { first: S, start: hour * HOUR, turns: B.turns, why: { ...B.why } } }) }),
+      w = world([man(1, eye, { dir, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), rest(1e7)]] }, { look: 1, ground: ground(), think: () => 0, more: wild(air, { kinds: K.kinds, truth: B.kinds, top: { first: S, start: hour * HOUR, turns: B.turns, why: { ...B.why } } }) }),
       { own, sub } = w.bench,
       T = own.things.read,
       I = T.all().filter((o) => o.kind !== '사람').map((o) => o.k),
@@ -79,7 +81,7 @@ export const make = (land, only) => {
       }
       w.run(step);
       const u = me && w.did(1).find((d) => d.do === 'gulp');
-      if (u) busy = u.sec;
+      /* 못 삼켰으면 삼킨 것이 아니다 */ if (u && !u.no && u.n > 0) busy = u.sec;
       if (note()) break;
     }
     if (busy) out.sec = busy;
@@ -171,6 +173,7 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
   const land = process.argv[2] ?? 'brook',
     [part, all] = (process.argv[3] ?? '0/1').split('/').map(Number),
     only = process.argv[4]?.split(','),
+    /* 몸에 대는 줄만 다시 잰다 */ bodyOnly = process.argv[5] === 'body',
     R = make(land, only),
     S = states(R),
     things = [],
@@ -204,11 +207,11 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
     };
   S.forEach((a, i) => {
     if (!mine(i)) return;
-    for (const sky of ['낮', '비']) {
+    if (!bodyOnly) for (const sky of ['낮', '비']) {
       const l = R.tell(sky === '낮' ? null : base({ a, sky: '낮' }, 2 * HOUR), base({ a, sky }, 2 * HOUR), 2 * HOUR);
       if (l.length) things.push({ a: i, sky, l, ...then(base({ a, sky }, 2 * HOUR), a, i) });
     }
-    S.forEach((b, j) => {
+    if (!bodyOnly) S.forEach((b, j) => {
       const one = (put) => {
         const T = R.trial({ a, b, put, sec: HOUR }),
           l = R.tell(base({ a, sky: '낮' }, HOUR), T, HOUR);
@@ -224,11 +227,13 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
         if (h.kept > 0) hands.push({ a: i, in: j, ...h });
       }
     });
-    hands.push({ a: i, ...R.hand(a) });
+    if (!bodyOnly) hands.push({ a: i, ...R.hand(a) });
     // 내 몸에 대 본다. 삼키기 · 곁에 앉기 · 그 위에 눕기 · 덮고 눕기
     const me = { like: 'me', body: BODY },
       put = (o, x, sec) => {
-        const T = R.trial({ a: me, b: a, ...o, sec }),
+        const T = R.trial({ a: me, b: a, ...o, sec });
+        if (o.does && !T.sec) return 0;
+        const
           l = R.tell(base({ a: me, pose: o.pose, sky: o.sky }, sec), T, sec);
         if (l.length) body.push({ b: i, ...x, ...(T.sec ? { sec: T.sec } : {}), l });
         return l.length;

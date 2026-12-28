@@ -78,6 +78,15 @@ export const make = (C) => {
         seen = new Set(),
         lit = new Map(v.floor.map(([c, b]) => [c, b])),
         t = v.t;
+      /* 나란히 놓인 같은 것들을 섞지 않는다: 그 자리에 그대로 있는 것부터 짝을 짓고, 남은 것을 가장 가까운 것에 잇는다 */ const like = (x, o) => x.like === o.like && !x.hung === !o.hung && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id),
+        stay = new Map();
+      for (const o of v.things) {
+        if (o.i !== undefined) continue;
+        const k = m.more.find((x) => x.n > 0 && gap(x.p, o.p) < 0.03 && like(x, o));
+        if (!k) continue;
+        stay.set(o, k);
+        seen.add('m' + k.id);
+      }
       for (const o of v.things) {
         if (o.i !== undefined) {
           seen.add(o.i);
@@ -88,7 +97,7 @@ export const make = (C) => {
           if (o.look || m.look[o.i] || C.holds.has(o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...(o.look ?? {}), t };
           continue;
         }
-        /* 달린 것과 떨어진 것은 다른 것이다 */ let k = m.more.find((x) => x.like === o.like && !x.hung === !o.hung && gap(x.p, o.p) < SAME && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id));
+        /* 달린 것과 떨어진 것은 다른 것이다 */ let k = stay.get(o) ?? m.more.filter((x) => gap(x.p, o.p) < SAME && like(x, o)).reduce((a, x) => (!a || gap(x.p, o.p) < gap(a.p, o.p) ? x : a), null);
         /* 없어졌던 것 가운데 똑같은 것이 있으면 그것이 옮겨진 것으로 안다 */ k ??= m.more.find((x) => x.n === 0 && x.like === o.like && !x.hung === !o.hung && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id));
         if (!k) {
           k = { id: m.nid++ };

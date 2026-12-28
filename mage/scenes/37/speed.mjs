@@ -1,0 +1,13 @@
+import { build } from '../../engine/3-run/build.js';
+import { load } from '../../engine/0-land/load.js';
+import { make as mindOf } from '../../engine/2-mind/mind.js';
+const name = process.argv[2], sec = +process.argv[3], L = load(name), M = mindOf(L.known);
+let n = 0, ms = 0, rn = 0, rms = 0, big = 0; const why = {};
+const minds = { ...M, receive: (m, v) => { const a = performance.now(), r = M.receive(m, v); rms += performance.now() - a; rn++; return r; }, judge: (m) => { const a = performance.now(), r = M.judge(m), d = performance.now() - a; ms += d; n++; big = Math.max(big, d); if (!r.keep) why[r.why] = (why[r.why] ?? 0) + 1; return r; } };
+const { make: firstOf } = await import('../../engine/3-run/first.js'); minds.born = firstOf({ ...L, mind: M });
+const w = build(L, { minds }), t = performance.now(); w.run(sec); const all = performance.now() - t;
+const P = w.bench.own.bodies.read.all();
+console.log(name, '사람', P.length, `세계 ${sec}초에 ${Math.round(all)}ms | 고르기 ${n}번 ${Math.round(ms)}ms 평균 ${(ms / n).toFixed(2)}ms 가장 긴 것 ${big.toFixed(0)}ms | 받기 ${rn}번 ${Math.round(rms)}ms`); console.log(JSON.stringify(why));
+const m = w.bench.minds.get(P[0].k).save(); const s = JSON.stringify(m); console.log('한 사람의 기억', s.length, '글자. 믿는 물건', Object.values(m.on ?? {}).filter((x) => x === 1).length, '+', m.more?.length, '칸', Object.keys(m).join(','));
+const W = (L.known.ground.waters ?? []).flatMap((q) => (q.runs ?? []).map(([a, k]) => a + (k >> 1))), G = L.known.ground, mid = (c) => [((c % G.N) + .5) * G.C - G.N * G.C / 2, (Math.floor(c / G.N) + .5) * G.C - G.N * G.C / 2];
+for (const o of L.known.first.filter((o) => o.kind === '침대').slice(0, 3)) console.log('침대에서 물까지', Math.min(...W.map((c) => { const [x, z] = mid(c); return Math.hypot(x - o.at.p[0], z - o.at.p[2]); })).toFixed(1));

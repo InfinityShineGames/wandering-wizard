@@ -1,0 +1,11 @@
+// 7절의 나머지 장면과 지어낸 장면. 판 4의 식 그대로
+const pr=x=>Math.min(100,Math.max(0,x))**3/1e4,V=81,H=q=>1440*(.5+1.5*q),L0=q=>6-4*q,f=(x,n=0)=>x.toFixed(n),cyc=(K,r)=>{const u=(4e4*K*r/3)**.25,T=u/r;return{u,T,c:4*K/(3*T)}};
+const q=.5,h=H(q),l=L0(q);
+console.log('짚불: 집이 없으면 느는 살림값 dc 를 raise 가 잰 줄로');{const dc=0;console.log('  침대에 눕기 · 옷 덮기 · 억새에 눕기: 몸의 줄이 하나도 없다 → dc 0 → 벽 곁의 불을 끌 값 0 (드는 것',f(l*3),')');for(const x of[30,50])console.log(`  법칙이 생겨 밤마다 추위 ${x} 여덟 시간이면: 잃음 ${f(pr(x)*480/1440*h)} 남은 3분, 1분 걸림 → 급함 ${f(pr(x)*480/1440*h/3)}`)}
+console.log('떠는 아이: 추위 50, 이불 5m, 가까움 .9 / 남의 아이 .1');for(const n of[.9,.1])console.log(`  ${n}: 줄어드는 것/분 ${f(n*pr(50),1)} ÷ 1분 vs 드는 것 ${f(l)} → 급함 ${f(n*pr(50),1)}, 내 목마름 25: ${f(pr(25)/1.2,1)}`);
+console.log('물에 빠진 사람: 남은 4분');for(const[n,name]of[[.9,'제 아이'],[.3,'이웃'],[.05,'낯선 이']])for(const[p,D,w]of[[.1,1,'뛰어든다'],[0,2.5,'장대']]){const g=n*100*h*(D<4?1:0),k=p*100*h;console.log(`  ${name} ${w}: 얻음 ${f(g)} 내 위험 ${f(k)} 급함 ${f((g-k)/4/D)}`)}
+console.log('부지런이 목숨값을 정한다: 죽는 것의 값');for(const a of[.1,.5,.9])console.log(`  부지런 ${a}: ${f(100*H(a))} = 걷기 ${f(100*H(a)/L0(a)/60)}시간`);
+console.log('잠이 하루 한 번이 되려면 K 가 얼마여야 하나(졸림 0.094/분)');for(const u of[30,50,85])console.log(`  졸림 ${u}에 눕기: K ${f(3*u**4/(4e4*.094))} = 걷기 ${f(3*u**4/(4e4*.094)/l/60)}시간`);
+console.log('한 자루 남은 쌀(30일치)과 산열매 밭(왕복 40분, 열흘 뒤 다 떨어짐)');{const near=cyc(l*2,.082),far=cyc(l*42,.082),nb=cyc(l*200,.082);console.log(`  쌀만 먹기 분마다 ${f(near.c,3)}, 열매 따기 ${f(far.c,3)}. 쌀이 하루 빨리 떨어져 느는 값 ${(1440*(nb.c-near.c)*Math.exp(-30*1440/h)).toExponential(1)} → 쌀부터 다 먹는다. 겨울 준비를 안 한다`)}
+console.log('굽기: 날것 22 채움 8분 / 구운 것 55 채움 22분. 채우는 양이 K 의 식에 없다');{const a=cyc(l*2,.082),b=cyc(l*4,.082);console.log(`  글대로(0까지 채운다고 침): 날 c ${f(a.c,3)} < 구움 c ${f(b.c,3)} → 날것을 고른다`);const part=(K,A,r)=>{let b=[1e9];for(let u=A;u<100;u++){const T=A/r;const area=(u**4-(u-A)**4)/(4e4*r);const c=(K+area)/T;if(c<b[0])b=[c,u]}return b};const x=part(l*2,22,.082),y=part(l*4,55,.082);console.log(`  채우는 양을 넣으면: 날 22씩 ${f(x[0],3)}(허기 ${x[1]}에) · 구운 55씩 ${f(y[0],3)}(허기 ${y[1]}에)`)}
+console.log('목숨이 걸린 허기: 먹을 것까지 이틀 길. 허기 60, 분마다 .082');{let t=0,x=60,a=0;while(t<2880){a+=pr(x)*Math.exp(-t/h);x=Math.min(100,x+.082);t++}let s=0;for(t=0;t<30000;t++){s+=pr(Math.min(100,60+.082*t))*Math.exp(-t/h)}console.log(`  앉아 있음 ${f(s)} · 걷는다 ${f(a+l*2880*.45)} (걷는 값 할인 .45 어림)`)}
