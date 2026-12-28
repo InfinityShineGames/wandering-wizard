@@ -5,10 +5,10 @@ import { world, man, rest, pose } from './kit.js';
 import { scene } from './kit4.js';
 import { steady } from './skies.js';
 import { points } from '../0-kernel/body.js';
-/* 키는 몸무게의 세제곱근을 따른다: 모양이 같은 몸 */ const tall = { 10: 0.92, 30: 1.33, 63: 1.7, 110: 2.05 };
+/* 몸집(kg ÷ 키²)이 같은 몸. 그래야 기름의 몫이 같다 */ const tall = { 10: 0.68, 30: 1.17, 63: 1.7, 110: 2.25 };
 const who = (kg, x = {}) => man(1, [0, 0, 0], { kg, tall: tall[kg], body: { hunger: 20, thirst: 20, tired: 0, sleepy: 0, gut: 0 }, ...x });
 // 그 느낌이 60에 이르는 시간. 배고픔은 갈수록 더디게 올라 100에 이르지 않으므로(당이 비면 기름이 채운다) 오르는 중간에서 잰다. 볕에 땀이 나지 않게 밤에
-/* 옷 없이 춥지도 덥지도 않은 데. 큰 몸일수록 시원한 데다 */ const MILD = { 10: 30.5, 30: 28.7, 63: 26.5, 110: 25 };
+/* 옷 없이 춥지도 덥지도 않은 데. 큰 몸일수록 시원한 데다 */ const MILD = { 10: 30.5, 30: 28, 63: 26, 110: 24.5 };
 const lasts = (kg, what) => {
   const w = world([who(kg)], [], { 1: [[pose('sit'), rest(1e7)]] }, { more: { top: { sky: steady({ air: { day: MILD[kg], night: MILD[kg] }, cover: 1, wind: 0 }) } } }),
     g = () => w.own.bodies.read.all()[0].g[what];

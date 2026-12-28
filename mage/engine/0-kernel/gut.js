@@ -8,6 +8,7 @@ const SIPS = 0.046,
   /* 기운이 내려가고 있으면 그만큼 더 눌린다. 창자가 지금 지나는 기운을 느낀다. 잠정 */ FEEDS = 0.5,
   /* 입과 목과 배를 적신 물은 스미기 앞에도 목마름을 이만큼까지 누른다 · 배의 이 몫일 때 반. 잠정 */ WETS = 0.6,
   DAMP = 0.1;
+/* 똥은 뱃속의 균이 반쯤 삭인 것이다. 잠정 */ export const TURNED = 0.5;
 // 배에 든 것마다 한 분에 내려가는 몫. L [{ water 든 물의 몫 0 ~ 1, kcal 낼 기운 }], size 그 몸이 쓰는 빠르기(60kg 이 1)
 export const passes = (L, size) => {
   const all = L.map((x) => x.kcal).sort((a, b) => a - b).reduce((s, v) => s + v, 0);

@@ -1,5 +1,5 @@
 // 산 몸은 성분의 그릇이다. 먹고 마신 것은 몸에 남거나 똥오줌과 숨과 땀으로 나가고, 몸무게는 남은 것을 더한 값이다. 배고픔은 당이 빈 만큼, 목마름은 물이 모자란 만큼이고 따로 적지 않는다
-// 어느 성분이 무엇을 하는지는 몸의 재질이 말한다(L { water · fuel 태우는 것 · store 쌓아 두는 것 · meat 힘을 내는 것 · dross 살을 태우고 남는 것, … }). 여기서는 양만 센다
+// 어느 성분이 무엇을 하는지는 몸의 재질이 말한다(L { sap 물 · fuel 태우는 것 · store 쌓아 두는 것 · meat 힘을 내는 것 · dross 살을 태우고 남는 것, … }). 여기서는 양만 센다
 import { points } from './body.js';
 import { KCAL, LUNG } from './toil.js';
 import { latent } from './steam.js';
@@ -21,7 +21,7 @@ export const born = (of, L, q) => {
     out = Object.fromEntries(Object.entries(of).map(([n, x]) => [n, x * rest]));
   out[L.store] = fat;
   out[L.fuel] = sugar * (1 - (q.hunger ?? 0) / 100);
-  out[L.water] -= (q.thirst ?? 0) / P.L / q.kg;
+  out[L.sap] -= (q.thirst ?? 0) / P.L / q.kg;
   return out;
 };
 // 지닌 것 A { water, fuel, store, meat }(kg)와 몸무게에서 { hunger, thirst 0 ~ 100, over 넘치는 물(kg), lost 모자란 물이 몸무게에서 차지하는 몫 }. wet 살 1kg 에 딸린 물(kg)

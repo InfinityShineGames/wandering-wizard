@@ -6,7 +6,7 @@ export const make = ({ things, meat, truth, known }) => {
       const m = truth.mats[known.kinds[known.body].mat],
         L = m.lives,
         q = (n) => truth.stuff[L[n]];
-      return { ...L, kcal: q('fuel').kcal, rich: q('store').kcal, lean: q('meat').kcal, wet: m.of[L.water] / m.of[L.meat], dregs: q('meat').nitrogen / q('dross').nitrogen, urea: 1 / q('dross').nitrogen };
+      return { ...L, kcal: q('fuel').kcal, rich: q('store').kcal, lean: q('meat').kcal, wet: m.of[L.sap] / m.of[L.meat], dregs: q('meat').nitrogen / q('dross').nitrogen, urea: 1 / q('dross').nitrogen };
     })(),
     SEEN = new WeakMap();
   // { A 지닌 것(kg), kg 몸무게, hunger · thirst · full 0 ~ 100, might 성한 때에 견준 살의 몫, draws 들이쉴 수 있는 숨의 몫 }
@@ -14,7 +14,7 @@ export const make = ({ things, meat, truth, known }) => {
       const o = things.of(k);
       if (SEEN.has(o)) return SEEN.get(o);
       const m = things.holds(k),
-        A = Object.fromEntries(['water', 'fuel', 'store', 'meat'].map((n) => [n, m[lives[n]] ?? 0])),
+        A = { water: m[lives.sap] ?? 0, ...Object.fromEntries(['fuel', 'store', 'meat'].map((n) => [n, m[lives[n]] ?? 0])) },
         kg = things.dry(k),
         { hunger, thirst, over, lost } = lacks(A, kg, lives),
         might = A.meat / (meat(k) ?? A.meat),

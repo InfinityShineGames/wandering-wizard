@@ -49,7 +49,7 @@ test('살이 반으로 준 몸과 물이 많이 빠진 몸은 가만히 있어�
     const w = lab(),
       { A, kg } = w.f(),
       L = w.bench.from.flesh.lives();
-    w.own.things.do.turn(w.k(1), { of: Object.fromEntries(Object.entries(of({ A, kg })).map(([n, v]) => [L[n], v])) });
+    w.own.things.do.turn(w.k(1), { of: Object.fromEntries(Object.entries(of({ A, kg })).map(([n, v]) => [n === 'water' ? L.sap : L[n], v])) });
     w.run(2400);
     return w.b().alive;
   };
