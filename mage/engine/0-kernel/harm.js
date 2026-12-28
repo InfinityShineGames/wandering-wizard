@@ -1,13 +1,7 @@
 // 부딪히면 무엇이 얼마나 상하나. 떨어진 들보도 던진 돌도 휘두른 막대도 넘어진 몸도 여기를 지난다. 아는 것은 받은 세기(J)와 두 겉의 단단함뿐이다
 import { fit, limb } from './might.js';
+import { ln } from './num.js';
 const sqrt = Math.sqrt;
-// 자연로그. 더하고 곱하고 나누기만 한다(기기마다 같게)
-const ln = (v) => {
-  let n = 0;
-  for (; v > 1.5; v /= 2) n += 0.6931471805599453;
-  const x = (v - 1) / (v + 1);
-  return n + 2 * x * (1 + (x * x) / 3 + (x * x * x * x) / 5 + (x * x * x * x * x * x) / 7);
-};
 // 그 부위가 반쯤 상하는 세기(J). 머리는 이마 쪽 머리뼈에 금이 가는 22 ~ 24J(Verschueren 등, PubMed 17970621). 나머지는 옛 harm.js, 잠정
 export const TOUGH = { head: 23, body: 90, arm: 40, leg: 70 },
   /* 몸무게 가운데 그 부위의 몫(Dempster 1955) */ SHARE = { head: 0.08, body: 0.5, arm: 0.1, leg: 0.32 };

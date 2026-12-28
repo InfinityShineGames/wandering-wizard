@@ -2,7 +2,7 @@
 // 물은 생기지도 없어지지도 않는다. 땅에서 오른 물과 바깥에서 실려 온 물이 들고, 내린 물이 나간다. 비와 안개와 맑음은 그것을 보고 붙이는 말이다
 // 책의 비: 서울의 5월(한낮 23.6도, 한밤 13.5도, 습도 60%)은 한 달에 104mm, 7월(습도 76%)은 414mm(1991 ~ 2020 평년값), 뭍에서 비가 오는 때는 열둘에 하나(8%, Trenberth · Zhang 2018).
 // 여기서는 같은 기온의 판판한 땅에 습도 60%면 92mm에 7.9%, 78%면 367mm이고, 습도 43%면 16mm다. 땅에서 오르는 물을 하루 3mm쯤으로 두고 2000일을 센 값
-import { steamy } from './stuff.js';
+import { dewy, steamy } from './steam.js';
 const sqrt = Math.sqrt,
   cl = (x, a, b) => Math.max(a, Math.min(b, x)),
   /* 날씨 덩이가 지나는 빠르기(100km/시간): 10m/s · 덩이 하나가 지나는 동안과, 기압이 여느 값으로 돌아오는 동안(시간) */ PASS = 0.36,
@@ -38,7 +38,7 @@ const sqrt = Math.sqrt,
   THICK = 0.03;
 // 물이 가득 찬 T 도 공기 1㎥에 든 물(g) · 그만큼 든 T 도 공기의 이슬점
 const holds = (T) => (2167 * steamy(T)) / (T + 273),
-  dews = (g, T) => 100 * (sqrt(sqrt(sqrt(Math.max(1e-9, (g * (T + 273)) / 2167) / 0.28868))) - 1.098);
+  dews = (g, T) => dewy((g * (T + 273)) / 2167);
 // 이슬점이 q 인 공기 기둥에 든 물(mm)
 export const column = (q) => holds(q) * TALL;
 // 땅 가까운 공기의 이슬점. T 기온보다 높을 수 없다

@@ -111,7 +111,7 @@ export const make = (read, submit, truth, known) => {
     /* 깨지는 데 든 만큼을 뺀 것이 더 잘게 부순다 */ let [lo, hi] = [0, E - gives];
     for (let i = 0; i < 20; i++) over((lo + hi) / 2) > 1 ? (hi = (lo + hi) / 2) : (lo = (lo + hi) / 2);
     /* 껍데기 속의 것은 껍데기와 함께 갈리지 않는다 */ const many = K.rind ? 2 : shards({ E: E - gives - hi, splits: m.across?.splits ?? m.splits, th: hit.th, vol: f.parts.reduce((n, p) => n + volumeOf(p), 0) }),
-      cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 }, many);
+      cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 }, { many });
     if (!cut && o.marks?.broken) return false;
     const t = time.now(),
       ops = [];

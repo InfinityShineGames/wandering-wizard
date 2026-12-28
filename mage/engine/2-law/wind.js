@@ -5,12 +5,11 @@ import { chance } from '../0-kernel/rand.js';
 import { spin } from '../0-kernel/shape.js';
 import { toils } from '../0-kernel/toil.js';
 export const needs = {
-  read: ['things.of', 'things.dry', 'things.at', 'things.form', 'things.held', 'things.near', 'things.still', 'bodies.of', 'time.now', 'time.seed', 'joins.of', 'from.find', 'from.can', 'from.skin', 'from.tieOf'],
+  read: ['things.of', 'things.dry', 'things.at', 'things.form', 'things.held', 'things.near', 'things.still', 'bodies.of', 'time.now', 'time.seed', 'joins.of', 'from.find', 'from.can', 'from.skin', 'from.strand'],
   submit: ['things.move', 'joins.tie', 'joins.turn', 'bodies.learn', 'bodies.need'],
 };
-// 끈의 반지름(m) · 1초에 감는 길이(m). 옛 엔진은 한 번 두르는 데 1분쯤이었다. 잠정
-const CORD = 0.006,
-  PACE = 0.8 / 60,
+// 1초에 감는 길이(m). 옛 엔진은 한 번 두르는 데 1분쯤이었다. 잠정
+const PACE = 0.8 / 60,
   /* 끈을 팽팽히 당기는 힘(N). 잠정 */ PULL = 60,
   /* 두른 데서 이 안에 있어야 함께 묶인다(m) */ LOOP = 0.12,
   /* 이만큼은 감아야 걸린다(번) */ LEAST = 0.5,
@@ -19,8 +18,7 @@ export const make = (read, submit, truth, known) => {
   const { things, bodies, time, joins, from } = read;
   const skill = (who) => Math.min(1, bodies.of(who).skill[truth.skills.tie] ?? 0),
     pace = (who) => PACE / (1.5 - 0.6 * skill(who)),
-    cord = (kind) => truth.kinds[kind]?.cord ?? CORD,
-    /* 한 가닥의 길이(m) */ long = (k) => ((things.form(k).bulk / 1000) * (known.kinds[things.of(k).kind].fill ?? 1)) / (3.1416 * cord(things.of(k).kind) * cord(things.of(k).kind)),
+    /* 한 가닥의 길이(m) */ long = (k) => from.strand(k).long,
     flows = (k) => things.form(k).flows,
     into = (k, p) => {
       const w = things.at(k, time.now());
@@ -38,13 +36,13 @@ export const make = (read, submit, truth, known) => {
       b = L.find((o) => o !== a && (to.and === undefined || o.kind === to.and));
     return a && b ? [a.k, b.k] : null;
   };
-  // 둘을 함께 두르는 길이(m)
-  const round = (a, b, p) =>
+  // 둘을 함께 두르는 길이(m). 굵은 끈은 제 굵기만큼 더 돌아간다
+  const round = (a, b, p, rope) =>
     [a, b].reduce((s, k) => {
       const f = things.form(k),
         g = longOf(f.parts[spotOn(f.parts, into(k, p)).i]);
       return s + 6.283 * Math.sqrt(g.area / 3.1416);
-    }, 0);
+    }, 6.283 * from.strand(rope).r);
   // 이 사람이 감고 있는 것 { a, b, k 끈, j 벌써 생긴 이음, one 한 번 두르는 길이, turns 감은 만큼, most 끝까지 감으면 }
   const look = (g, who) => {
     if (!g.to?.p) return null;
@@ -53,15 +51,15 @@ export const make = (read, submit, truth, known) => {
       const j = joins.of(g.tied[0]).find((x) => x.by.k !== undefined && [x.a, x.b].includes(g.tied[1]) && things.of(x.by.k)?.kind === g.tied[2]),
         k = j?.by.k;
       if (!j || !near(j.a, j.b)) return null;
-      const one = round(j.a, j.b, g.to.p);
+      const one = round(j.a, j.b, g.to.p, k);
       return { a: j.a, b: j.b, k, j, one, turns: j.by.turns, most: Math.min(g.turns ?? 1e9, (things.of(k).n * long(k)) / one) };
     }
     const f = from.find(who, g.what),
       o = f && things.of(f.k);
-    if (!o || o.at.hand?.length !== 1 || o.at.hand[0] !== who || !from.tieOf(o.kind)) return null;
+    if (!o || o.at.hand?.length !== 1 || o.at.hand[0] !== who || !from.strand(f.k)) return null;
     const P = pair(g.to, f.k);
     if (!P || !near(...P)) return null;
-    const one = round(P[0], P[1], g.to.p),
+    const one = round(P[0], P[1], g.to.p, f.k),
       n = Math.min(o.n, g.n ?? 1);
     return { a: P[0], b: P[1], k: f.k, one, n, turns: 0, most: Math.min(g.turns ?? 1e9, (n * long(f.k)) / one) };
   };

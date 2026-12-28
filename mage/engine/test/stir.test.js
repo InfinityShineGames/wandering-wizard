@@ -116,3 +116,15 @@ test('다 썩으면 얼마가 남나는 성분에서 나오고, 얼마나 빨리
     ok.ok(v[0] > 0.25 && v[0] < 0.4 && v.every((x) => Math.abs(x - v[0]) < 1e-9), kind + ' ' + v);
   }
 });
+test('덩이 곁의 물은 조금이든 많든 이기면 다 덩이의 물이 된다', () => {
+  for (const water of [0.02, 0.06, 0.15, 0.4]) {
+    const w = made([{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '메밀', n: 2.4, at: { in: 0 }, s: { fine: 126700 } }, { kind: '샘물', n: 1, at: { in: 0 } }]),
+      give = (J) => (w.bench.sub.submit([['things.turn', w.all('메밀')[0].k, { work: { knead: J } }]], 0), w.run(1));
+    give(4e4);
+    ok.ok(w.all('메밀')[0].shape);
+    w.bench.sub.submit([['things.gain', { kind: '샘물', n: water, s: { heat: 70 } }, w.all('메밀')[0].at, '하늘이 내림']], 0);
+    const was = all(w);
+    give(2e4);
+    same(was, all(w), '곁의 물 ' + water);
+  }
+});
