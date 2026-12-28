@@ -9,9 +9,10 @@ export const grain = (w) => 1 + Math.min(RATIO.length - 1, RATIO.filter((q) => (
 /* 코앞에서 보거나 쥐어 본 것을 가르는 결(본디 어긋나는 만큼의 결). 이보다 거칠게 본 것에만 결을 적는다 */ export const PLAIN = grain(BLUR);
 // 두 까닭으로 어긋나는 몫을 함께: 눈에 맺힌 크기가 겨우 보일 크기의 clear 배면 그만큼 더 어긋난다. keen 은 눈이 밝은 만큼
 export const blur = (clear = Infinity, keen = 1) => Math.sqrt((BLUR / keen) * (BLUR / keen) + 1 / (clear * clear));
-// x 가 드는 구간의 가운데(비율로). 끝은 자의 비율 곱절들이고, 위 끝은 구간에 든다. 없는 것은 없는 것이다
-export const gist = (x, unit, g) => {
-  if (!(x > 0)) return x < 0 ? -gist(-x, unit, g) : 0;
+// x 가 드는 구간의 가운데(비율로). 견줄 제 힘이 없으면(잠들어 못 드는 이의 짐) 자는 1이다. 끝은 자의 비율 곱절들이고, 위 끝은 구간에 든다. 없는 것은 없는 것이다
+export const gist = (x, by, g) => {
+  if (!(x > 0)) return x < 0 ? -gist(-x, by, g) : 0;
+  const unit = by > 0 ? by : 1;
   const q = RATIO[g - 1],
     v = x / unit;
   let hi = 1;

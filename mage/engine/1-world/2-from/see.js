@@ -33,15 +33,15 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
       g = ground.y(x, z) ?? 0;
     return eyes(light.lux([x, (s ? (decks(c % NN).get(s) ?? /* 칸의 가운데에 바닥이 없으면 그 층의 가운데 높이에서 */ g + 2 * s + 0.7) : g) + 0.3, z]));
   };
-  // 이 점의 밝기
-  const lit = (p) => {
+  // 이 점의 밝기. 보이나를 가르는 데는 그 칸의 것을 쓴다
+  const dim = (p) => {
     const c = spot(p);
     return c < 0 ? eyes(light.lux(p)) : cell(c);
   };
   // 눈에서 d 떨어진 p 의 이만한 것(m)이 보이나. s 사이의 것을 지나고 남는 몫, shine 그것이 스스로 내는 빛
   // 여린 것은 넓어야 보인다(리코): 가리거나 흐려서 준 만큼 작은 것과 같고, 둘레보다 밝은 만큼 큰 것과 같다
   const ok = (p, d, size, s, shine = 0) => {
-    const b = lit(p);
+    const b = dim(p);
     return s > 0 && catches(d, size * Math.sqrt(s * hazy(fog(), d) * (shine ? 1 + shine / Math.max(1e-6, luxOf(b)) : 1)), b);
   };
   // 이 상자들에서 눈이 가는 점들 [{ p, d 거리, sky 그것이 눈에 차지하는 넓이, till 그것의 겉 }]. 환해도 못 볼 만큼 먼 점은 뺀다
@@ -131,7 +131,8 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
   };
   return {
     N,
-    lit,
+    // 이 점이 눈에 얼마나 밝은가 0 ~ 1. 불과 이 점 사이에 선 몸의 그늘까지. who 그 점에 있는 것이나 사람: 저와 제가 쥔 것의 그늘은 안 센다
+    lit: (p, t, who) => eyes(light.here(p, own(who))),
     // 거기 있는 이만한 것(m)이나 거기서 난 이만한 일이 보이나. 물건으로 적히지 않은 것(난 일, 포기)도 물건과 같은 셈이다
     at: (eye, p, size, t, who) => {
       const d = Math.max(0.2, gap(p, eye));
@@ -205,7 +206,7 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
             d = gap(p, eye);
           if (walled(L, eye, q)) continue;
           const s = between.passes(eye, q, { sky: (4 * r * r * Math.abs(eye[1] - p[1])) / Math.max(0.008, d * d * d), but: [k, ...things.in(k).map((o) => o.k), ...own(who)], till: upto(L, eye, q) });
-          if (s) return { d, size: 2 * r * Math.sqrt(s * hazy(fog(), d)), b: lit(p) };
+          if (s) return { d, size: 2 * r * Math.sqrt(s * hazy(fog(), d)), b: eyes(light.here(p, [k, ...own(who)])) };
         }
       return null;
     },

@@ -30,7 +30,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
   const body = (e, q, t, k) => {
     const w = things.at(q.k, t),
       p = [w.p[0], w.p[1] + 0.5 * q.tall * (things.pose(q.k) === 'stand' ? 1.4 : 0.5), w.p[2]];
-    return see.sees(e, q.k, t, k) ? { d: dist(e, p), b: see.lit(p, t), w } : null;
+    return see.sees(e, q.k, t, k) ? { d: dist(e, p), b: see.lit(p, t, q.k), w } : null;
   };
   // 이 사람이 k 에게 손을 내밀고 있나
   const offers = (q, k) => !!q.hands?.act.to?.hand && from.find(q.k, q.hands.act.to.hand)?.k === k;
@@ -65,7 +65,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
           const o = body(e, q, t, k);
           if (o) movers.push({ ...X.face(q, o.d, o.b), p: pt(at), v: v.map(r2), ...(face ? { dir: f.map(r2) } : {}), ...(s === null ? {} : { soon: Math.ceil(s) }), d });
         }
-      return { movers: movers.sort((a, b) => a.d - b.d).map(({ d, ...o }) => o), light: r2(see.lit(e, t)) };
+      return { movers: movers.sort((a, b) => a.d - b.d).map(({ d, ...o }) => o), light: r2(see.lit(e, t, k)) };
     },
     round: ({ k, t, w, e, bow, L: v0 }) => {
       const L = [],

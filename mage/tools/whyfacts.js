@@ -472,6 +472,7 @@ export const WORDS = {
   'from.air/o2': [P, '공기에 든 산소', 'r', '줄면 불이 꺼지고 숨이 막힌다'],
   'from.see.lit': [P, '눈이 가르는 만큼', 'r', '밝기에서 나온다. 한낮이 1'],
   'from.light.lux': [P, '밝기', 'lx', '맑은 한낮 11만, 초 하나 1m 앞이 1, 별만 있는 밤 0.002'],
+  'from.light.here': [P, '밝기(사이에 선 사람의 그늘까지)', 'lx', '걷는 이가 불 앞을 지나면 그동안만 준다'],
   'from.light.shade': [P, '해가 보이는 몫', 'r', '0이면 그늘이다'],
   'from.light.shine': [P, '스스로 내는 빛', 'lm/㎡', '525도쯤부터 보인다'],
   'from.light.now/to': [P, '해가 있는 쪽', 'dir', ''],

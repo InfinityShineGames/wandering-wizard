@@ -11,7 +11,7 @@ export const make = ({ things, bodies, news, from }, truth, known, X) => ({
       if (i === k) return 'me';
       const q = bodies.of(i),
         p = things.at(i, t).p;
-      return see.sees(e, i, t, k) ? X.face(q, dist(e, p), see.lit(p, t)) : {};
+      return see.sees(e, i, t, k) ? X.face(q, dist(e, p), see.lit(p, t, i)) : {};
     };
     const side = (s) => {
       if (!s.who) return { ...(s.p ? { p: pt(s.p) } : {}), ...(s.in ? { in: s.in } : {}) };

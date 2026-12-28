@@ -67,7 +67,7 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
     const f = things.form(o.k),
       p = things.at(o.k, v.t).p,
       d = o.at.hand?.includes(v.k) || o.at.worn === v.k || o.at.back === v.k ? 0 : dist(p, v.e),
-      b0 = see.lit(p, v.t),
+      b0 = see.lit(p, v.t, o.k),
       /* 여럿이면 다 모인 만큼 크게 보인다 */ g = fine(Math.max(f.wide, heap(o)), d, b0),
       n = much(o, v, g, catches(d, f.wide, b0)),
       l = { ...(n !== 1 ? { n } : {}), ...worn(o, v.t, f.wide, g) },

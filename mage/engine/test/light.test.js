@@ -65,3 +65,18 @@ test('불을 더한 만큼 밝고, 앞에 앉은 사람이 뒤를 가린다', ()
   ok.ok(lx(1, [man(2, [0, 0, 4.5], { at: { pose: 'sit' } })]) < one);
   ok.ok(eyes(luxOf(0.4)) - 0.4 < 1e-9);
 });
+test('불과 나 사이에 사람이 서면 그 그늘에 든다. 비켜서거나 내 뒤에 서면 그대로이고, 낮에는 티가 안 난다', () => {
+  const by = (p, h = 0) => {
+    const { w } = at(h, [{ kind: '쇠', at: { p: [0, 0.5, 5] } }], { people: [man(2, [2, 0, 5]), ...(p ? [man(3, p)] : [])], turn: (w) => w.own.things.do.turn(w.find('쇠').k, { heat: 1000 }) });
+    return w.bench.sense.near(w.k(2)).light;
+  };
+  const open = by(null);
+  ok.ok(open > 0.3 && by([1, 0, 5]) < 0.5 * open, [open, by([1, 0, 5])].join());
+  for (const p of [[1, 0, 6.5], [3, 0, 5]]) ok.equal(by(p), open);
+  ok.equal(by([1, 0, 5], 12), by(null, 12));
+  /* 걸어서 불 앞을 지나는 동안만 어둡다 */ const { w } = at(0, [{ kind: '쇠', at: { p: [0, 0.5, 5] } }], { people: [man(2, [2, 0, 5]), man(3, [1, 0, 2.7])], sec: 0, plans: { 1: [[rest(1e6)]], 2: [[rest(1e6)]], 3: [[{ act: { do: 'go', path: [[1, 0, 9]], pace: 0.25 } }, rest(1e6)]] }, turn: (w) => w.own.things.do.turn(w.find('쇠').k, { heat: 1000 }) }),
+    pass = Array.from({ length: 8 }, () => (w.run(1), [Math.abs(w.T.at(w.k(3), w.own.time.read.now()).p[2] - 5) < 0.17, w.bench.sense.near(w.k(2)).light]));
+  ok.ok(pass.some(([before]) => before) && pass.every(([before, v]) => (before ? v < 0.5 * open : v === open)), JSON.stringify(pass));
+  /* 불에 다가갈수록 이어져 밝다: 한 칸 안에서도 */ const L = [2, 1.8, 1.6, 1.4].map((x) => at(0, [{ kind: '쇠', at: { p: [0, 0.5, 5] } }], { turn: (w) => w.own.things.do.turn(w.find('쇠').k, { heat: 1000 }) }).w.bench.from.see.lit([x, 0.6, 5], 1));
+  ok.ok(L.every((v, i) => !i || v > L[i - 1]), L.join());
+});

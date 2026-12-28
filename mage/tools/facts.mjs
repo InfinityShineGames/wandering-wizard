@@ -260,6 +260,7 @@ export const READS = {
   'from.see.lit': (k, x) => x.F.see.lit(x.p, x.t),
   'from.see.at': PAIR,
   'from.light.lux': (k, x) => x.F.light.lux(x.p),
+  'from.light.here': (k, x) => x.F.light.here(x.p, [k]),
   'from.light.shade': (k, x) => x.F.light.shade(x.p, k),
   'from.light.shine': (k, x) => x.F.light.shine(k) || undefined,
   'from.light.lamps': ALL,

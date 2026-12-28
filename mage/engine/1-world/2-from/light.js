@@ -22,8 +22,10 @@ export const make = ({ things, time, sky, covers, between, fires, hots }) => {
       d = daylight(s.up, v);
     return (S = { t, v, to: s.to, ...d, lux: LUMENS * d.sky + dusk(s.deg, v) });
   };
+  // 이 점에서 해 쪽으로 간 데
+  const ray = (p) => p.map((v, i) => v + now().to[i] * FAR);
   // 이 점에서 해가 얼마나 보이나 0 ~ 1
-  const shade = (p, but) => (now().sun ? between.passes(p, [0, 1, 2].map((i) => p[i] + now().to[i] * FAR), { sky: DISC, till: 1, only: 'still', but }) : 0);
+  const shade = (p, but) => (now().sun ? between.passes(p, ray(p), { sky: DISC, till: 1, only: 'still', but }) : 0);
   // 스스로 빛나는 것들 [{ k, p, lm 내는 보이는 빛, A 그 겉(㎡) }]. 타든 달궈졌든 온도가 같으면 같은 빛이다. 눈에 띄게 달라질 때만 새 목록을 준다
   const lamps = () => {
     const M = [];
@@ -39,30 +41,34 @@ export const make = ({ things, time, sky, covers, between, fires, hots }) => {
   };
   // 불빛이 나는 점
   const wick = (o) => [o.p[0], o.p[1] + 0.1, o.p[2]];
+  // 이 점에 오는 빛 { v 사방에서 오는 것, rays 한 점에서 곧게 오는 것 [{ w 멈춰 있는 것들을 지나온 만큼, q 거기, sky 그것이 차지하는 넓이, till, but }] }
   const bright = (p) => {
-    const { sun, lux } = now();
-    let v = LUMENS * sun * shade(p) + lux * (1 - covers(p)) + LEAK * (LUMENS * sun + lux);
-    const more = [];
+    const { sun, lux } = now(),
+      base = lux * (1 - covers(p)) + LEAK * (LUMENS * sun + lux),
+      s = LUMENS * sun * shade(p),
+      rays = s ? [{ w: s, q: ray(p), sky: DISC, till: 1, but: [] }] : [];
     for (const o of lamps()) {
       const q = wick(o),
         d = Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]) + (q[2] - p[2]) * (q[2] - p[2])),
-        w = o.lm * falls(o.A, d);
-      /* 벌써 있는 빛의 백에 하나도 안 되는 것은 표가 안 난다. 저를 담은 화덕에는 안 막힌다. 움직이는 몸의 그늘은 아직 안 센다 */ if (w > 0.01 * v) more.push(w * between.passes(p, q, { sky: o.A / Math.max(0.04, d * d), but: o.k, till: 0.98, only: 'still' }));
+        w = o.lm * falls(o.A, d),
+        r = { q, sky: o.A / Math.max(0.04, d * d), till: 0.98, but: [o.k] };
+      /* 벌써 있는 빛의 백에 하나도 안 되는 것은 표가 안 난다. 저를 담은 화덕에는 안 막힌다 */ if (w > 0.01 * (base + s)) rays.push({ ...r, w: w * between.passes(p, q, { ...r, only: 'still' }) });
     }
-    return more.sort((a, b) => a - b).reduce((s, x) => s + x, v);
+    return { base, rays };
   };
-  // 이 점의 밝기(lx). 같은 점을 거듭 물으므로 붙들어 두고, 하늘이나 불이 달라지면 버리고, 그 점에서 해와 하늘과 불로 가는 길을 스친 것이 있으면 그 점만 다시 센다
+  const sum = (o, f) => o.rays.map(f).sort((a, b) => a - b).reduce((s, x) => s + x, o.base);
+  // 이 점에 오는 빛. 같은 점을 거듭 물으므로 붙들어 두고, 하늘이나 불이 달라지면 버리고, 그 점에서 해와 하늘과 불로 가는 길을 스친 것이 있으면 그 점만 다시 센다
   let M = new Map(),
     C = [];
-  const lux = (p) => {
+  const get = (p) => {
     const N = [now(), lamps(), between.changed()];
     if (C[0] !== N[0] || C[1] !== N[1]) M = new Map();
     else if (C[2] !== N[2]) {
       const L = between.since(C[2]);
       if (!L) M = new Map();
       else {
-        const { sun, to } = N[0];
-        for (const [key, o] of M) if (L.some((b) => ways(o.p).some((q) => crosses(b, o.p, q)) || (sun && crosses(b, o.p, [0, 1, 2].map((i) => o.p[i] + to[i] * FAR))) || N[1].some((l) => crosses(b, o.p, wick(l))))) M.delete(key);
+        const { sun } = N[0];
+        for (const [key, o] of M) if (L.some((b) => ways(o.p).some((q) => crosses(b, o.p, q)) || (sun && crosses(b, o.p, ray(o.p))) || N[1].some((l) => crosses(b, o.p, wick(l))))) M.delete(key);
       }
     }
     C = N;
@@ -70,10 +76,11 @@ export const make = ({ things, time, sky, covers, between, fires, hots }) => {
     let o = M.get(key);
     if (!o) {
       if (M.size > KEEP) M = new Map();
-      M.set(key, (o = { p: [...p], v: bright(p) }));
+      M.set(key, (o = { p: [...p], ...bright(p) }));
     }
-    return o.v;
+    return o;
   };
+  const lux = (p) => sum(get(p), (r) => r.w);
   return {
     now,
     shade,
@@ -86,7 +93,10 @@ export const make = ({ things, time, sky, covers, between, fires, hots }) => {
     },
     // 트인 데의 밝기를 눈이 느끼는 만큼 0 ~ 1
     outside: () => eyes(LUMENS * now().sun + now().lux),
+    // 이 점의 밝기(lx). 멈춰 있는 것의 그늘까지
     lux,
+    // 지금 이 점의 밝기(lx). 사이에 선 몸의 그늘까지. but 그 점에 있는 것(제 몸과 쥔 것)
+    here: (p, but = []) => (between.stirs() ? sum(get(p), (r) => r.w && r.w * between.passes(p, r.q, { ...r, but: [...r.but, ...but], only: 'stir' })) : lux(p)),
     // 스스로 내는 빛(겉 1㎡ 의 lm). 빛나지 않으면 0
     shine: (k) => {
       const o = lamps().find((o) => o.k === k);

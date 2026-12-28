@@ -2,7 +2,7 @@
 // 진실을 사람이 못 가를 만큼만 바꾸면 글자까지 같아야 하고, 가를 만큼 바꾸면 달라야 한다. 아직 안 고친 감각은 까닭을 적어 todo 로 둔다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { feel } from '../0-kernel/gist.js';
+import { feel, gist, PLAIN } from '../0-kernel/gist.js';
 import { credit, shocked } from '../2-mind/credit.js';
 import { man, rest, tub } from './kit.js';
 import { scene } from './kit4.js';
@@ -77,4 +77,7 @@ test('한결같이 느는 느낌에는 칸이 넘어가도 놀라지 않고 아�
   ok.ok(live(6, 0).b > 3 && live(2.3, -2, 20).b > 1);
   const jolt = (a, b) => shocked([{ key: 'l', x: 1 / 60, b: { cold: 0 }, one: 1, n: { cold: 200 } }], { cold: feel(a) }, { cold: feel(b) }, { h: 1 / 60, idle: { cold: [1, 1] }, doubt: 0.5 });
   ok.ok(!jolt(18.7, 18.8) && !jolt(18.8, 18.7) && jolt(20, 45) && jolt(6.3, 81));
+});
+test('견줄 제 힘이 없어도 어림은 끝난다. 무엇을 쥔 채 잠든 이는 들 힘이 0이다(hands 의 「잠든 사람의 손」이 온 길을 돌린다)', () => {
+  ok.ok(gist(3, 0, PLAIN) > 2 && gist(3, 0, PLAIN) < 4 && gist(0, 0, PLAIN) === 0);
 });
