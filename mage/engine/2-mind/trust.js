@@ -46,8 +46,8 @@ export const make = (C, M, X, R) => {
   const borne = (m) => once(m, 'borne', () => carried(m, m.self));
   /* 사는 데: 거기서 사는 것이 가장 싸게 먹히는 데(cand 가 한 시간마다 견준다) */
   const base = (m) => m.den?.p ?? (m.bed !== null && m.bed !== undefined ? C.first[m.bed].p : (m.places[0]?.p ?? m.self.p));
-  /* 몸의 느낌 모두: 필요마다, 그리고 앓는 만큼과 다친 만큼 */
-  const all = (b) => ({ ...b.g, sick: b.sick ?? 0, hurt: Math.min(100, Object.values(b.wounds ?? {}).reduce((s, v) => s + v, 0)) });
+  /* 몸의 느낌 모두: 필요마다, 그리고 앓는 만큼과 아픈 만큼. 상처의 수치는 마음이 모른다. 아픈 것이 다친 것이다 */
+  const all = (b) => ({ ...b.g, sick: b.sick ?? 0, hurt: b.pain ?? 0 });
   const felt = (m) => Object.keys(m.self.g);
   // a 가 b 위에 얹혀 있나. on 은 얹었다고 그려 본 것
   const over = (a, b) => a.on === b || (a !== b && (a.p[0] - b.p[0]) * (a.p[0] - b.p[0]) + (a.p[2] - b.p[2]) * (a.p[2] - b.p[2]) < COVER * COVER && a.p[1] > b.p[1] + size(b).top * 0.5);

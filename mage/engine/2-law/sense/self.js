@@ -18,7 +18,7 @@ export const make = ({ things, bodies, from }, truth, known, X) => ({
         g,
         /* 배가 찬 만큼 0 ~ 1 */ belly: r2(from.feels.belly(k)),
         sick: Math.round(b.sick),
-        wounds: b.wounds,
+        pain: Math.round(b.pain * 10) / 10,
         wet: r2(things.of(k).s.wet ?? 0),
         hands: things.held(k).map((o) => ({ ...X.whole(o, me), ...(o.at.hand.length > 1 ? { with: o.at.hand.length - 1 } : {}) })),
         worn: things.worn(k).map((o) => X.whole(o, me)),
