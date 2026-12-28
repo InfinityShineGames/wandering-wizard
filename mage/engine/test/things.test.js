@@ -40,7 +40,7 @@ test('그릇을 들면 담긴 물이 함께 가고, 흐르는 것은 섞인다',
   T.do.gain({ kind: '물', n: 2, s: { heat: 60 } }, { in: 3 }, 7);
   ok.equal(T.read.in(3).length, 1);
   ok.equal(T.read.in(3)[0].n, 8);
-  ok.equal(T.read.in(3)[0].s.heat, 15);
+  /* 온도가 안 적힌 물 6kg은 둘레만큼(17도)이다: (2 × 60 + 6 × 17) ÷ 8 */ ok.equal(T.read.in(3)[0].s.heat, 27.75);
 });
 test('떠나는 자리가 다르면 못 옮긴다. 돌려준 것은 고칠 수 없다', () => {
   const T = set();
