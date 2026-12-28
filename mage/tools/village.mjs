@@ -258,7 +258,7 @@ async function go(A) {
   let slow = 0;
   while (t < till) {
     const c = Date.now();
-    /* 다음 토막을 다 못 살 것 같으면 여기까지를 저장하고 선다 */ if ((c - born + slow * 1.5) / 1000 > sec) {
+    /* 다음 토막을 다 못 살 것 같으면 여기까지를 저장하고 선다. 세우는 데 때를 다 썼어도 한 토막은 산다: 안 그러면 다시 불러도 늘 제자리다 */ if (t > from && (c - born + slow * 1.5) / 1000 > sec) {
       if (t % HOUR) write(JSON.stringify(w.save()));
       say(`${when(t)} 때가 다 됐다. 저장하고 선다. 같은 줄을 다시 부르면 잇는다`);
       process.exit(8);
