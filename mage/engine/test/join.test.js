@@ -199,14 +199,8 @@ test('낮은 턱에 모서리만 걸친 것은 한 번 미끄러져 내려앉고
 test('걷는 이의 무게는 다리를 지나 받치는 데까지 간다. 묶은 끈이 약하면 어른이 가운데를 밟을 때 풀려 떨어지고, 아이는 지나간다', () => {
   /* 가운데 기둥 옆에 가로대를 묶고, 두 널이 그 위에서 만난다 */ const more2 = { ...more, truth: { ...more.truth, 끈: { tie: 60 } }, kinds: { ...more.kinds, 반널: { mat: '나무', parts: [{ block: [0, 0.03, 0], h: [1, 0.03, 0.3] }] }, 깊은기둥: { mat: '나무', parts: [{ rod: [[0, -0.8, 0], [0, 1.55, 0]], r: 0.08 }] }, 가로대: { mat: '나무', parts: [{ block: [0, 0.05, 0], h: [0.1, 0.05, 0.5] }] } } };
   const run = (x, turns) => {
-    const w = world([man(1, [-3, 0, 0], x)], [{ kind: '깊은기둥', at: { p: [0, -1.6, -0.42] } }, { kind: '깊은기둥', at: { p: [0, -1.6, 0.42] } }, { kind: '가로대', at: { p: [0.18, -0.1, 0] } }, { kind: '반널', at: { p: [-0.83, 0, 0] } }, { kind: '반널', at: { p: [1.19, 0, 0] } }, { kind: '끈', at: { p: [5, 0, 5] } }, { kind: '끈', at: { p: [5, 0, 5.3] } }], { 1: [[rest(3), go([3, 0, 0])], [rest(9000)]] }, { more: more2, ground: gap }),
-      [a, b] = all(w, '깊은기둥'),
-      c = one(w, '가로대');
-    [a, b].forEach((o, i) => {
-      const r = all(w, '끈').find((x) => x.at.p),
-        z = i ? 0.42 : -0.42;
-      w.bench.sub.submit([['things.move', r.k, 1, r.at, { hung: o.k, on: o.k, p: [0.08, 1.55, 0] }], ['joins.tie', { a: o.k, pa: [0.08, 1.55, 0], b: c.k, pb: [-0.1, 0.05, z], by: { k: { of: 0 }, turns }, firm: 1 }]]);
-    });
+    /* 처음부터 매여 있다 */ const joins = [-0.42, 0.42].map((z, i) => ({ a: i, pa: [0.08, 1.55, 0], b: 2, pb: [-0.1, 0.05, z], by: { k: 5 + i, turns } })),
+      w = world([man(1, [-3, 0, 0], x)], [{ kind: '깊은기둥', at: { p: [0, -1.6, -0.42] } }, { kind: '깊은기둥', at: { p: [0, -1.6, 0.42] } }, { kind: '가로대', at: { p: [0.18, -0.1, 0] } }, { kind: '반널', at: { p: [-0.83, 0, 0] } }, { kind: '반널', at: { p: [1.19, 0, 0] } }, { kind: '끈', at: { hung: 0, p: [0.08, -0.05, -0.42] } }, { kind: '끈', at: { hung: 1, p: [0.08, -0.05, 0.42] } }], { 1: [[rest(3), go([3, 0, 0])], [rest(9000)]] }, { more: { ...more2, joins }, ground: gap });
     w.run(14);
     return w;
   };
@@ -285,4 +279,31 @@ test('놓여 있던 가벼운 것이 떨어진 것에 옆으로 맞으면 함께
     heavy = run(60);
   ok.ok(light.fast < 12 && light.x > 0.3, JSON.stringify(light));
   ok.ok(heavy.x < 0.1 && heavy.me < 0, JSON.stringify(heavy));
+});
+test('처음부터 허공에 놓인 것도 떨어진다. 밑에 받치는 것이 있거나 매달려 있으면 그대로다. 사람도 같다', () => {
+  const K = { ...more.kinds, 덩이: { mat: '돌', parts: [{ block: [0, 0.1, 0], h: [0.1, 0.1, 0.1] }] }, 단: { mat: '돌', parts: [{ block: [0, 0.5, 0], h: [0.3, 0.5, 0.3] }] } },
+    put = (first, people = [man(1, [0, 0, 6])]) => {
+      const w = world(people, first, Object.fromEntries(people.map((_, i) => [i + 1, [[rest(900)]]])), { more: { ...more, kinds: K } });
+      return w;
+    };
+  for (const h of [0.1, 1, 6]) {
+    const w = put([{ kind: '덩이', at: { p: [0, h, 0] } }]);
+    ok.ok(one(w, '덩이').at.way, '세운 초에 벌써 떨어지기 시작한다');
+    const b = put([{ kind: '덩이', at: { p: [0, h, 0] } }]).save();
+    w.run(5);
+    ok.ok(Math.abs(at(w, '덩이')[1]) < 0.02, h + ' ' + at(w, '덩이'));
+    ok.ok(JSON.stringify(b).includes('"falls":1'), '저장해도 떨어지는 중이다');
+  }
+  /* 짝: 같은 높이라도 단 위면 그대로다. 단을 허공에 두면 둘이 함께 내려온다 */ const a = put([{ kind: '단', at: { p: [0, 0, 0] } }, { kind: '덩이', at: { p: [0, 1, 0] } }]);
+  a.run(5);
+  ok.equal(at(a, '덩이')[1], 1);
+  const c = put([{ kind: '단', at: { p: [0, 2, 0] } }, { kind: '덩이', at: { p: [0, 3, 0] } }]);
+  c.run(6);
+  ok.ok(at(c, '단')[1] < 0.35 && at(c, '덩이')[1] < 1.1, [at(c, '단'), at(c, '덩이')].join(' '));
+  const d = put([], [man(1, [0, 3, 0]), man(2, [2, 0, 0])]),
+    y = (k) => d.at(k)[1];
+  d.run(4);
+  ok.ok(Math.abs(y(1)) < 0.02 && y(2) === 0, [y(1), y(2)].join());
+  const hurt = (k) => Object.values(d.own.bodies.read.of(d.k(k)).wounds).reduce((s, v) => s + v, 0);
+  ok.ok(hurt(1) > 1 && hurt(2) === 0, [hurt(1), hurt(2)].join());
 });
