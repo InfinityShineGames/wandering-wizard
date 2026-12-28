@@ -21,7 +21,7 @@ const F = new URL('../docs/shown.json', import.meta.url),
   if (was && JSON.stringify([flat(was), Object.values(was.yards).map((m) => m.picks)]) === JSON.stringify([flat(day), Object.values(day.yards).map((m) => m.picks)])) return null;
   return `사용자가 보는 「${DAY}」는 ${s.when}에 올린 것(${s.at})이고 그 뒤로 하루가 달라졌다. node tools/life.mjs page <나올.html> 로 구워 올리고 node tools/shown.mjs up "${DAY}" <판> <나올.html> 로 적는다`;
 };
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+if (fs.existsSync(process.argv[1] ?? '') && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const [cmd, name, version, from] = process.argv.slice(2),
     stop = (s) => (console.error(s), process.exit(1)),
     L = read();
