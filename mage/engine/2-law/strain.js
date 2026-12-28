@@ -14,6 +14,7 @@ const BREEZE = 4,
   NOTCH = 0.5,
   /* 먼저 견주어 보는 바람(m/s). 답을 바꾸지 않고 다시 세는 수만 준다 */ PROBE = 10,
   /* 바람의 쪽을 재는 눈금: 1을 이만큼으로 나눈다(4면 열네 도쯤) */ WAYS = 4,
+  /* 한쪽만 무거워지면 힘이 한데로 몰린다. 달라진 몫의 이만큼까지 버거워질 수 있다고 넉넉히 본다. 근거 없음 */ TILT = 10,
   /* 지고 있는 무게를 몇으로 나눈 눈금인가. 잠정 */ STEP = 10,
   /* 때린 것의 세기로 얻은 빠르기가 이보다 느리면 문질림에 멎는다(m/s) */ NUDGE = 0.12,
   /* 발과 땅의 문질림. 옛 hands.js, 잠정 */ SOLE = 0.5,
@@ -37,9 +38,11 @@ export const make = (read, submit, truth, known) => {
       told.set(sort, { sig, v });
       return v;
     };
+  // 하중 셈이 읽는 모든 것. 무게와 닿은 데와 버티는 힘(이음 · 박힌 흙)은 F 에, 조각의 지금 세기와 벤 데는 뒤에 있다. 끝자리까지 같으면 앞의 답을 쓴다
+  const reads = (F) => JSON.stringify([F.P, F.L, F.K.map((k) => ((o) => [things.at(k, time.now()).q, from.now(k), o.s.work, o.shape ? things.form(k).boxes.length : 0])(things.of(k)))]);
   // 하중과, 조각마다 휘는 만큼
   const reckon = (F) =>
-    once(F.K.join(), JSON.stringify([F.P, F.L, F.K.map((k) => ((o) => [things.at(k, time.now()).q, from.now(k), o.s.work, o.shape ? things.form(k).boxes.length : 0])(things.of(k)))]), () => {
+    once(F.K.join(), reads(F), () => {
       const r = balance(F.P, F.L);
       return { r, bend: F.K.map((k, i) => (r.moves[i] || things.form(k).flows || bodies.of(k) ? null : from.bent(k, from.loads(k, F, r)))) };
     });
@@ -400,7 +403,7 @@ export const make = (read, submit, truth, known) => {
       if (OF.has(k) || !solidly(k) || bodies.of(k)) continue;
       const { ks } = from.group([k]);
       for (const i of ks) if (OF.has(i)) drop(OF.get(i));
-      const g = { ks, was: null };
+      const g = { ks, stood: new Map() };
       for (const i of ks) OF.set(i, g);
     }
     return new Set(OF.values());
@@ -411,48 +414,52 @@ export const make = (read, submit, truth, known) => {
       v = ground.run(p[0], p[2]);
     return v[0] * v[0] + v[1] * v[1] > 0.0004;
   };
-  // 잠긴 깊이와 물의 빠르기의 눈금. 물이 불면 다시 센다
-  const wades = (k) => {
-    const p = things.at(k, time.now()).p,
-      h = ground.water(p[0], p[2]);
-    if (!(h > 0)) return [];
-    const [x, z] = ground.run(p[0], p[2]);
-    return [Math.round(h * 20), Math.round(x * 10), Math.round(z * 10)];
-  };
-  // 성할 때에 견주어 달라진 만큼 [젖어 무거워진 만큼, 여려진 만큼, 벤 만큼, …]. 조각마다 저마다 열에 하나씩의 눈금으로 센다. 까닭(젖음 · 탐 · 썩음 · 달굼)은 묻지 않는다: 지금 세기에 다 들어 있다
-  const worn = (g) =>
+  // 무리의 상태가 바뀌었을 수도 있나. 상태는 바뀔 때마다 새것이 되므로 그것이 그것인지만 보고, 땅과 물은 닿은 데의 값을 본다. 빠르기만을 위한 것이다: 하나라도 다르면 gauge 를 정말 견준다
+  const hint = (g) =>
     g.ks.flatMap((k) => [
-      Math.max(0, Math.floor(10 * (things.kg(k) / Math.max(1e-6, things.dry(k)) - 1) + 1e-6)),
-      ...[k, ...things.kept(k).filter((c) => c.at.hung === k).map((c) => c.k)].map((i) => Math.max(0, Math.floor(10 * (1 - from.now(i).hard / (matOf(i).hard ?? 1e6)) + 1e-6))),
-      ...from.nicks(k).map(([, left]) => Math.floor(10 * (1 - left) + 1e-6)),
+      things.of(k),
+      things.load(k),
+      ...things.kept(k).filter((c) => c.at.hung !== undefined),
+      ...things.boxes(k, time.now()).flatMap((b) => [ground.water(b.c[0], b.c[2]), ...ground.run(b.c[0], b.c[2]), from.soil(b.c).hard]),
+      joins.of(k).length && joins.of(k).reduce((n, j) => n + (j.firm ?? 1) + (j.by.turns ?? 1) + (j.by.worn ?? 0), 0),
     ]);
+  // 하중 셈이 정말 읽는 수들: 무게 · 물이 미는 힘 · 이음과 박힌 흙이 버티는 힘 · 조각의 지금 세기 · 벤 데에 남은 몫. 셈이 쓰는 것(frame · now)에서 바로 꺼내므로 따로 적은 열쇠가 없다
+  const gauge = (g) => {
+    const F = from.frame(g.ks, { push: g.ks.flatMap((k) => from.currents(k, 0).map(([p, f]) => [k, p, f])) }),
+      W = 9.8 * F.P.reduce((n, p) => n + p.kg, 0);
+    return { rel: [...F.P.map((p) => p.kg), ...F.L.flatMap((l) => (l.cap === undefined ? [] : Object.values(typeof l.cap === 'object' ? l.cap : { l: l.cap }))), ...F.K.flatMap((k) => [from.now(k).hard, ...from.nicks(k).map((x) => x[1])])], abs: F.P.flatMap((p) => p.push.flatMap(([, f]) => f.map((v) => v / W))) };
+  };
+  // 앞에 센 때 a 와 지금 b 가 가장 많이 다른 몫
+  const apart = (a, b) => (a.rel.length !== b.rel.length || a.abs.length !== b.abs.length ? Infinity : Math.max(0, ...a.rel.map((v, i) => (v === b.rel[i] ? 0 : Math.abs(v - b.rel[i]) / Math.max(1e-9, Math.min(Math.abs(v), Math.abs(b.rel[i]))))), ...a.abs.map((v, i) => Math.abs(v - b.abs[i]))));
+  // 물에 젖거나 여려지거나 베여 놓일 때와 달라진 것이 있나
+  const aged = (g) => g.ks.some((k) => things.kg(k) > 1.0001 * things.dry(k) || from.nicks(k).length || [k, ...things.kept(k).filter((c) => c.at.hung === k).map((c) => c.k)].some((i) => from.now(i).hard < 0.9999 * (matOf(i).hard ?? 1e6)));
   const slow = () => {
     const v = Math.ceil(sky.wind() / NOTCH) * NOTCH,
       calm = v < BREEZE,
-      /* 바람의 쪽도 눈금으로 읽는다. 힘이 눈에 띄게 달라질 때만 다시 센다 */ d = sky.blows().map((x) => Math.round(x * WAYS) / WAYS);
+      /* 바람의 쪽도 눈금으로 읽는다. 힘이 눈에 띄게 달라질 때만 다시 센다 */ d = sky.blows().map((x) => Math.round(x * WAYS) / WAYS),
+      to = d.join();
     for (const g of flocks()) {
-      const W = worn(g),
-        aged = W.some((v) => v > 0);
-      /* 젖거나 여려지거나 베인 무리는 달라질 때마다 다시 센다. 처음 보는 무리도 이미 그러면 센다: 저장했다 이어도 답이 같다 */ if (aged && g.worn !== W.join() && g.ks.some((k) => !bodies.of(k))) {
-        g.worn = W.join();
-        const R = weigh(g.ks);
-        if (R.untie.length || R.up.size || R.snap.size || R.loose.length) {
+      const like = hint(g);
+      if (!(g.like?.length === like.length && like.every((x, i) => x === g.like[i]))) g.now = gauge(g);
+      g.like = like;
+      const off = g.at ? apart(g.at, g.now) : Infinity,
+        /* 앞에 가장 버거운 데가 worst 였던 답이 지금도 맞나. 역치에 가까울수록 조금만 달라져도 다시 센다 */ keeps = (worst) => worst * (1 + 2 * off) + TILT * off <= 1;
+      if (!keeps(g.calm ?? 0) || (g.stood.has(to) && !keeps(g.stood.get(to).worst))) {
+        /* 처음 보는 무리는 이미 여려졌을 때만 바람 없이도 센다: 저장했다 이어도 답이 같다 */ const R = (g.at || aged(g)) && g.ks.some((k) => !bodies.of(k)) ? weigh(g.ks) : null;
+        Object.assign(g, { at: g.now, calm: R?.worst ?? 0, stood: new Map() });
+        if (R && (R.untie.length || R.up.size || R.snap.size || R.loose.length)) {
           act(R);
           continue;
         }
       }
-      const sig = [...W, ...g.ks.flatMap(wades)].join(),
-        to = d.join();
-      if (g.was !== sig) Object.assign(g, { was: sig, stood: new Map() });
-      /* 그쪽에서 불던 이만한 바람을 벌써 버텼으면 그보다 여린 바람은 다시 세지 않는다 */ if (v <= (g.stood.get(to) ?? -1)) continue;
+      /* 그쪽에서 불던 이만한 바람을 벌써 버텼으면 그보다 여린 바람은 다시 세지 않는다 */ if (v <= (g.stood.get(to)?.w ?? -1)) continue;
       /* 바람이 없으면 흐르는 물에 잠긴 것만 본다. 매이지도 박히지도 않은 것은 물에 떠내려간다: 그것은 물의 법칙이 한다 */ const free = g.ks.length === 1 && !joins.of(g.ks[0]).length && !from.touches(g.ks[0]).some((x) => !x.k && x.d > 0.08);
       if (calm && (free || !g.ks.some(streams))) continue;
       /* 넉넉히 센 바람부터 견주어 본다. 그것을 버티면 거기까지는 더 셀 것이 없다 */ for (const w of [Math.max(PROBE, 1.5 * v), v]) {
-        const push = g.ks.flatMap((k) => from.currents(k, w, { d, gust: 1 }).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]])));
-        g.stood.set(to, w);
-        if (!push.length && !g.ks.some(streams)) break;
-        const R = weigh(g.ks, push);
-        if (!(R.untie.length || R.up.size || R.snap.size || R.loose.length)) break;
+        const push = g.ks.flatMap((k) => from.currents(k, w, { d, gust: 1 }).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]]))),
+          R = push.length || g.ks.some(streams) ? weigh(g.ks, push) : null;
+        /* 센 바람은 못 버티고 이 바람만 버텼으면 얼마나 남았는지 모른다. 무엇이든 달라지면 다시 센다 */ g.stood.set(to, { w, worst: w === v ? 1 : (R?.worst ?? 0) });
+        if (!R || !(R.untie.length || R.up.size || R.snap.size || R.loose.length)) break;
         if (w === v) act(R, 1);
       }
     }
