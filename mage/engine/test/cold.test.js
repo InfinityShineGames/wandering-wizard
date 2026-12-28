@@ -12,19 +12,22 @@ const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...
     짚더미: box('마른풀', [0.7, 0.1, 0.95], { fill: 0.15 }),
     나무널: box('나무', [0.7, 0.01, 0.95]),
     방: { mat: '흙', parts: [wall([0, 1.1, 2.6], [2.6, 1.1, 0.1]), wall([0, 1.1, -2.6], [2.6, 1.1, 0.1]), wall([2.6, 1.1, 0], [0.1, 1.1, 2.6]), wall([-2.6, 1.1, 0], [0.1, 1.1, 2.6]), wall([0, 2.3, 0], [2.7, 0.1, 2.7])] },
+    큰돌: box('돌', [0.3, 0.15, 0.3]),
+    덩이돌: box('돌', [0.12, 0.1, 0.12]),
     그늘막: { mat: '마른풀', parts: [wall([0, 2.2, 0], [2, 0.05, 2])] },
   };
 // 한 사람이 가만히 있는다. 덮은 것은 몸 위에, 깐 것은 몸 밑에 놓인다
-const still = ({ first = [], S = [], sky = '맑음', at = 23, hours = 4, pose = 'lie', wears = 1, wet, two, cover, bed, cold = 0, sleepy = 5, air } = {}) => {
+const still = ({ first = [], S = [], sky = '맑음', at = 23, hours = 4, pose = 'lie', wears = 1, wet, two, cover, bed, cold = 0, sleepy = 5, air, light = [] } = {}) => {
   const lie = (x, y) => ({ p: [x, y, 0], dir: [0, 1], pose }),
     b = { hunger: 5, thirst: 5, tired: 5, sleepy, gut: 0, cold },
-    x = wears ? { clad: [{ kind: '옷' }] } : {},
+    x = { clad: Array.from({ length: +wears }, () => ({ kind: '옷' })) },
     y = bed ? 2 * kinds[bed].parts[0].h[1] : 0,
     w = scene([...first, ...(bed ? [{ kind: bed, at: { p: [0, 0, 0] } }] : [])], {
       people: [man(1, [0, y, 0], { at: lie(0, y), body: b, ...x }), ...(two ? [man(2, [two, y, 0], { at: lie(two, y), body: b, ...x })] : [])],
       plans: { 1: [[rest(1e6)]], 2: [[rest(1e6)]] },
       sky,
-      more: { kinds, top: { start: at * 3600, first: S, sky: { ...wild(sky).top.sky, ...(air ? { air: { day: air[0], night: air[1], rain: -3 } } : {}) } } },
+      light,
+      more: { kinds, top: { start: at * 3600, first: S.map((s) => ({ s })), sky: { ...wild(sky).top.sky, ...(air ? { air: { day: air[0], night: air[1], rain: -3 } } : {}) } } },
     }),
     T = w.own.things;
   if (wet) for (const o of T.read.all()) if (wet.includes(o.kind)) T.do.turn(o.k, { wet: 1 });
@@ -53,6 +56,36 @@ test('구름 없는 밤이 흐린 밤보다 춥고, 한데가 방 안보다 춥�
 test('곁에 바짝 누운 산 몸은 덜 춥게 한다. 떨어져 누우면 그렇지 않다', () => {
   const [alone, near, far] = [{}, { two: 0.36 }, { two: 1.5 }].map(cold);
   ok.ok(near < alone - 5 && Math.abs(far - alone) < 2, [alone, near, far].join());
+});
+// 뜨거운 것은 무엇을 입었든 몸을 더 춥게 하지 않는다. 몸에서 옷을 지나 나가는 열을 두 군데서 세면 거꾸로 간다(검토 47)
+const falls = (L, by, name) => {
+  L.forEach((v, i) => i && ok.ok(v <= L[i - 1] + 0.01, name + ' ' + L.map((x) => x.toFixed(2))));
+  ok.ok(L.at(-1) < L[0] - by, name + ' ' + L.map((x) => x.toFixed(2)));
+};
+test('곁의 돌이 뜨거울수록, 가까울수록 덜 춥다. 몇 벌을 입어도, 젖었어도 그렇다', () => {
+  const by = { air: [5, 0], hours: 0.5 },
+    stone = (T, x = 1.5) => ({ first: [{ kind: '큰돌', at: { p: [x, 0, 0] } }], S: [T ? { heat: T } : {}] });
+  for (const wears of [0, 1, 2, 3])
+    falls(
+      [0, 100, 200, 400, 700].map((T) => cold({ ...by, ...stone(T), wears })),
+      0.2,
+      wears + '벌, 뜨거운 만큼',
+    );
+  for (const wet of [undefined, ['옷']])
+    falls(
+      [3, 1.8, 1.5, 1.2, 0.9].map((x) => cold({ ...by, ...stone(400, x), wet })),
+      1,
+      '가까운 만큼 ' + wet,
+    );
+});
+test('젖은 옷을 입은 사람도 불에 다가앉을수록 덜 춥다', () => {
+  const fire = (x) => cold({ hours: 1 / 3, air: [5, 0], wet: ['옷'], first: [{ kind: '가지', at: { p: [x ?? 2, 0, 0] } }], light: x ? [['가지', 0]] : [] });
+  falls([fire(), fire(2.5), fire(2), fire(1.5), fire(1)], 2, '불');
+});
+test('이불 밑에 안은 돌도, 살에 닿은 돌도 뜨거울수록 덜 춥다', () => {
+  const hug = (x, cover, L) => L.map((T) => cold({ cover, hours: 1.5, air: [5, -5], first: [{ kind: '덩이돌', at: { p: [x, 0, 0] } }], S: [T ? { heat: T } : {}] }));
+  falls(hug(0.34, '이불', [0, 60, 120, 250]), 2, '이불 밑');
+  falls(hug(0.29, undefined, [0, 30, 60, 120]), 2, '닿은 돌');
 });
 test('짚을 깔면 맨땅보다 덜 춥다. 널은 짚만 못하다', () => {
   const [ground, plank, straw] = [{}, { bed: '나무널' }, { bed: '짚더미' }].map(cold);

@@ -1,11 +1,12 @@
 // 열이 옮겨 간다. 온도가 있는 것은 모두 식으면서 그만큼을 닿은 것과 보이는 것과 둘레의 공기에 준다. 불은 그 가운데 제 열을 만들어 내는 하나일 뿐이다
 // 놓였든 입었든 쥐었든 졌든 담겼든 삼켰든 같다. 젖은 것은 마르고, 생것은 품은 물이 빠지고, 끓는 것은 졸고, 붙을 만큼 뜨거워지면 불이 옮는다. 숨진 몸도 여느 물건처럼 식는다
 // 셋보다 많은 함수를 제출하는 까닭: 한 덩이의 열이 온도와 김과 붙는 것과 몸의 추위로 한꺼번에 나타난다
+import { CORE } from '../1-world/2-from/mantle.js';
 export const needs = {
-  read: ['things.of', 'things.hot', 'things.near', 'things.dry', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds'],
+  read: ['things.of', 'things.hot', 'things.near', 'things.dry', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle'],
   submit: ['things.turn', 'things.lose', 'fire.light', 'ground.bake', 'bodies.need'],
 };
-import { DEBT, kindles, level, meet, settle, STEAM, sum } from '../0-kernel/heat.js';
+import { DEBT, kindles, level, meet, settle, STEAM, steams, sum } from '../0-kernel/heat.js';
 // 둘레와 이만큼 안이면 식은 것이고, 줄곧 받아도 이만큼을 못 넘을 열은 세지 않는다(도, 겉 1㎡ 가 1도에 12W 를 내준다) · 이보다 젖으면 불이 안 붙는다 · 이만큼 젖어야 겉이 다 젖은 것이다. 잠정
 const SAME = 2,
   SHEDS = 12,
@@ -17,9 +18,7 @@ const SAME = 2,
   /* 불이 데우는 겉은 한쪽이다 · 물건 하나가 불의 열 가운데 받는 몫의 끝: 재래식 화덕의 효율 1 ~ 3할 */ SIDE = 0.5,
   TAKES = 0.3,
   /* 이보다 뜨거운 것은 보이는 것까지 데운다(도) · 거기까지의 거리(m) */ GLOWS = 60,
-  SEES = 2,
-  /* 살 겉과 몸속의 온도(도) */ SKIN = 33,
-  CORE = 36.5;
+  SEES = 2;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, fire, time, sky, ground, from } = read,
     { kinds } = known;
@@ -101,9 +100,9 @@ export const make = (read, submit, truth, known) => {
       N = ks.map((k) => {
         const o = things.of(k),
           b = bodies.of(k);
-        if (b?.alive) return { o, T: SKIN, C: 1, A: 0, fix: 1, body: b };
+        if (b?.alive) return { o, T: CORE, C: 1, A: 0, fix: 1, body: b };
         if (fire.of(k)) return { o, T: o.s.heat ?? air, C: 1, A: 0, fix: 1 };
-        return node(o, t, air);
+        /* 산 몸이 입은 것의 온도는 몸에서 바깥으로 가는 길 위에 있다. 그 길은 mantle 하나가 센다 */ return { ...node(o, t, air), ...(bodies.of(o.at.worn)?.alive ? { fix: 1, on: o.at.worn, way: from.mantle(o.at.worn) } : {}) };
       }),
       L = links(ks, I, N);
     const R = settle(N, L, air, T),
@@ -113,14 +112,29 @@ export const make = (read, submit, truth, known) => {
         by[l.i].push(l.j);
         by[l.j].push(l.i);
       }
+    /* 몸이 얻은 것 [J, …]. 나가는 열은 mantle 의 길로 벌써 셌다. 뜨거운 것에 닿은 겉에서는 그 길로 나간다고 센 것을 물리고, 정말 오간 것을 적는다. 뜨거운 것이 덜 뜨거워 더 나가게 되는 일은 없다 */ const got = new Map(),
+      gain = (k, J) => (got.get(k) ?? got.set(k, []).get(k)).push(J);
+    for (const l of L) {
+      const [b, x] = N[l.i].body ? [l.i, l.j] : [l.j, l.i];
+      if (N[b].body && l.G !== undefined && N[x].o.s.heat !== undefined) gain(N[b].o.k, Math.max(0, l.G * (R[x].T - CORE) + from.mantle(N[b].o.k).by(N[x].o.k) * l.S) * T);
+    }
     N.forEach((n, i) => {
-      if (n.body) {
-        if (R[i].got) need.set(n.o.k, (need.get(n.o.k) ?? 0) + R[i].got);
-      } else if (!n.fix) after(O, n, R[i], T, t, air, by[i].map((j) => N[j]).sort((a, b) => b.T - a.T || a.A - b.A));
+      if (n.way) worn(n, T, air, gain, (r) => after(O, n, r, T, t, air, []));
+      else if (!n.fix) after(O, n, R[i], T, t, air, by[i].map((j) => N[j]).sort((a, b) => b.T - a.T || a.A - b.A));
     });
+    for (const [k, L] of got) need.set(k, sum([need.get(k) ?? 0, ...L]));
     O.push(...chills(need));
     if (O.length) submit(O, 0);
     dryGround(T);
+  };
+  // 입은 것: 그 길에서 머물 온도 rest 로 간다. 그보다 뜨겁던 만큼은 식으며 몸과 바깥이 나눠 갖는다
+  const worn = (n, T, air, gain, end) => {
+    const { A, rest, from: a, to: b } = n.way,
+      over = n.o.s.heat === undefined ? 0 : n.T - rest,
+      left = over / (1 + ((a + b) * A * T) / n.C);
+    gain(n.on, (n.C * (over - left) * a) / (a + b));
+    n.rest = rest;
+    end({ T: rest + left, wet: n.wet * steams(rest + left, air) * T });
   };
   // 몸이 얻은 열(J)만큼 덜 춥다
   const chills = (need) => [...need].sort((a, b) => a[0] - b[0]).map(([k, J]) => ['bodies.need', k, { cold: -J / (from.burn.rind(k).A * DEBT) }]);
@@ -200,7 +214,7 @@ export const make = (read, submit, truth, known) => {
     const gone = new Set(ops.filter((x) => x[0] === 'things.lose' && x[2] >= things.of(x[1]).n - 1e-9).map((x) => x[1]));
     for (const x of L) {
       if (gone.has(x.k)) continue;
-      const cool = now - air < SAME && !n.warms,
+      const cool = now - (n.rest ?? air) < SAME && !n.warms,
         d = (cool ? 0 : now) - (x.s.heat ?? 0),
         m = mat(x);
       if (Math.abs(d) > 0.05) ops.push(['things.turn', x.k, { heat: d }]);

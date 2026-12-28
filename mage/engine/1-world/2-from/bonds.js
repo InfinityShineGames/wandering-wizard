@@ -1,6 +1,7 @@
 // 맞닿은 것끼리 열이 건너는 길. 무엇과 얼마나 넓게 닿았고 저마다 얼마나 두꺼운가. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다
 import { touch } from '../../0-kernel/touch.js';
 import { depth, sum } from '../../0-kernel/heat.js';
+import { FLESH } from './cloak.js';
 // 이만큼 떨어져도 닿은 것이다(m) · 마른 겉끼리 닿은 틈이 막는 만큼(㎡·도/W, 100W/㎡·도). 공학 표의 값
 const NEAR = 0.012,
   ROUGH = 0.01,
@@ -74,11 +75,12 @@ export const make = ({ things, bodies, time, cloak, kinds }) => {
   };
   return {
     of,
-    // 닿은 데를 지나 1도에 건너는 열(W/도)
+    // 닿은 데를 지나 1도에 건너는 열(W/도). 산 몸은 살과 입은 것까지 지난다. 손은 맨손이다
     pass: (k, x) => {
       const a = cloak.of(things.of(k)),
         b = cloak.of(things.of(x.k));
-      return x.S / (Math.min(x.mine, depth(a.lead, a.dens, a.c)) / a.lead + Math.min(x.its, depth(b.lead, b.dens, b.c)) / b.lead + ROUGH);
+      const flesh = (h, o) => (bodies.of(h)?.alive ? FLESH + (o.at.hand ? 0 : cloak.clad(h)) : 0);
+      return x.S / (flesh(k, things.of(x.k)) + flesh(x.k, things.of(k)) + Math.min(x.mine, depth(a.lead, a.dens, a.c)) / a.lead + Math.min(x.its, depth(b.lead, b.dens, b.c)) / b.lead + ROUGH);
     },
   };
 };
