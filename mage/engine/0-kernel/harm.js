@@ -1,5 +1,12 @@
 // 부딪히면 무엇이 얼마나 상하나. 떨어진 들보도 던진 돌도 휘두른 막대도 넘어진 몸도 여기를 지난다. 아는 것은 받은 세기(J)와 두 겉의 단단함뿐이다
 const sqrt = Math.sqrt;
+// 자연로그. 더하고 곱하고 나누기만 한다(기기마다 같게)
+const ln = (v) => {
+  let n = 0;
+  for (; v > 1.5; v /= 2) n += 0.6931471805599453;
+  const x = (v - 1) / (v + 1);
+  return n + 2 * x * (1 + (x * x) / 3 + (x * x * x * x) / 5 + (x * x * x * x * x * x) / 7);
+};
 // 그 부위가 반쯤 상하는 세기(J). 머리는 이마 쪽 머리뼈에 금이 가는 22 ~ 24J(Verschueren 등, PubMed 17970621). 나머지는 옛 harm.js, 잠정
 export const TOUGH = { head: 23, body: 90, arm: 40, leg: 70 },
   /* 몸무게 가운데 그 부위의 몫(Dempster 1955) */ SHARE = { head: 0.08, body: 0.5, arm: 0.1, leg: 0.32 };
@@ -25,6 +32,11 @@ export const partAt = (h, side = 0) => (h > 0.87 ? 'head' : h < 0.47 ? 'leg' : s
 export const plateOf = ({ stiff, th, span }) => (2 * stiff * th * th * th) / (span * span);
 // 부딪힘처럼 눈 깜짝할 새의 힘은 천천히 누르는 힘의 이만큼까지 버틴다. 금은 힘이 걸린 동안 조금씩 자라므로, 시험이 30초에 재는 세기보다 1ms 에는 더 세다(3만 배 빠르기의 25제곱근). 잠정
 const QUICK = 1.5;
+// 끊기기 앞에 우그러지며 삼키는 세기(J). draw 재질이 끊길 때까지 늘어나는 몫. 뾰족한 데(c)에서 가장 많이 늘고, 밖으로 갈수록 덜 늘어 휘는 데의 끝(span)까지 간다(얇은 막을 누른 원뿔). 5mm 쇠판을 지름 2cm 로 뚫는 세기가 이 식으로 550J, 뚫어 본 식(BRL 1.4e9·(DT)^1.5)으로 1400J 이다
+export const dents = ({ hold, th, draw = 0, span, round }) => {
+  const c = Math.min(round, span);
+  return draw && 2 * 3.1416 * hold * th * draw * c * c * (ln(span / c) + 0.5);
+};
 // 부딪힌 데가 깨지는 힘의 몇 배를 받나. 1을 넘으면 깨진다. 무엇이 무엇에 맞았든, 그릇이든 벽이든 돌이든 이 식 하나다
 // kg 때린 것의 무게, dens 맞은 것의 빽빽함(kg/m³). flex 통째로 휘는 뻣뻣함(걸친 널과 박힌 기둥). 많이 휘는 것은 맞은 데가 덜 상한다
 // E 둘이 부딪혀 삼켜야 하는 세기(J), hard 둘 가운데 무른 쪽의 단단함(Pa), round 닿는 데의 둥근 반지름(m), hold 재질이 당겨져 끊기는 세기(Pa), stiff 재질의 뻣뻣함(Pa), th 두께, span 휘는 데의 반 너비, shell 둥글게 감싼 껍데기의 반지름(아니면 0), part 껍데기로 버티는 몫(나머지는 판), stand 모서리에 선 벽의 { hold, stiff }, bedded 맞은 데의 바로 밑이 받쳐졌나

@@ -1,10 +1,10 @@
 // 깨짐. 떨어지든 맞든 휘두르든 식 하나다: 둘 가운데 무른 쪽이 눌리며 삼키고, 남은 힘이 재질의 세기와 두께와 모양을 넘으면 깨진다. 강가의 진짜 재질과 모양으로 본다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { world, man, grip, rest, force, lay } from './kit.js';
+import { world, man, grip, rest, force, lay, tub } from './kit.js';
 import { more } from './tools.js';
 import { load } from '../0-land/load.js';
-import { cracks } from '../0-kernel/harm.js';
+import { cracks, dents } from '../0-kernel/harm.js';
 import { wallsOf } from '../0-kernel/walls.js';
 import { boxOf } from '../0-kernel/shape.js';
 const L = load('river'),
@@ -113,4 +113,77 @@ test('물이 가득 든 나무 양동이는 내려놓아도 멀쩡하다. 어깨
   const b = down(1.45, 11);
   ok.ok(broke(b, '양동이') && held(b) < 5, '' + held(b));
   ok.ok(!broke(down(0.4, 11), '양동이') && !broke(down(1.45, 0), '양동이'));
+});
+test('깔개 위에 떨어진 솥은 깔개가 두꺼울수록 높은 데서야 깨진다. 얇은 깔개는 다 눌리고 밑의 돌이 친다', () => {
+  const run = (th, h) => {
+    const w = world([man(1, [-3, 0, 0])], [{ kind: '판돌', at: { p: [0, 0, 0] } }, { kind: '깔개', at: { p: [0, 0.3, 0] } }, { kind: '솥', at: { p: [2, 0, 0] } }], { 1: [[rest(99)]] }, { more: bring(['솥'], { 깔개: { mat: '마른풀', parts: [{ block: [0, th / 2, 0], h: [0.8, th / 2, 0.8] }] } }) });
+    fall(w, '솥', [0, 0.3 + th + h, 0]);
+    w.run(4);
+    return broke(w, '솥');
+  };
+  const top = [0.002, 0.02, 0.1].map((th) => [0.5, 2, 4, 10, 20].map((h) => (run(th, h) ? 1 : 0)).join(''));
+  ok.deepEqual(top, ['11111', '00111', '00001']);
+});
+test('깨진 그릇의 물도 떨어지는 물이다. 밑의 통에 고이고, 넓은 마루에는 퍼져 머물고, 좁은 데서는 넘쳐 땅으로 간다', () => {
+  const run = (kind, parts, h) => {
+    const w = world([man(1, [-6, 0, -6])], [{ kind, at: { p: [0, 0, 0] } }, { kind: '솥', at: { p: [6, 0, 6] } }, { kind: '물', n: 5, at: { in: 1 } }], { 1: [[rest(99)]] }, { more: bring(['솥', '물'], { [kind]: { mat: '나무', parts } }), ground: { rain: '물' } });
+    fall(w, '솥', [0, h, 0]);
+    w.run(3);
+    ok.ok(broke(w, '솥'), kind);
+    const g = w.own.ground.read,
+      o = all(w, kind)[0];
+    let low = 0;
+    for (let c = 0; c < 1024; c++) low += g.pool(c)?.kg ?? 0;
+    return { low, in: w.T.in(o.k).reduce((s, x) => s + x.n, 0), wet: (o.s.wet ?? 0) * w.T.dry(o.k) * 0.35 };
+  };
+  const deck = (a) => [{ block: [0, 2, 0], h: [a, 0.05, a] }, ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => ({ block: [x * (a - 0.1), 0.975, z * (a - 0.1)], h: [0.05, 0.975, 0.05] }))],
+    vat = run('큰통', tub([0.45, 0.3, 0.45], 0.02), 2),
+    wide = run('다락', deck(1.5), 4.5),
+    small = run('시렁', deck(0.35), 4.5);
+  ok.ok(vat.in > 4.4 && vat.low < 0.1, JSON.stringify(vat));
+  ok.ok(wide.wet > 4.4 && wide.low < 0.1, JSON.stringify(wide));
+  /* 짝: 좁은 마루에서는 넘친다 */ ok.ok(small.low > 3 && small.wet > 0.5, JSON.stringify(small));
+});
+test('질긴 것은 깨지기 앞에 우그러지며 삼킨다. 까닭은 쇠라는 이름이 아니라 끊길 때까지 늘어나는 몫이다', () => {
+  const box = (mat) => ({ 궤: { mat, parts: tub([0.2, 0.15, 0.2], 0.01, 1) } }),
+    run = (h, draw) => {
+      const more = bring([], box('쇠'));
+      const w = world([man(1, [-3, 0, 0])], [{ kind: '판돌', at: { p: [0, 0, 0] } }, { kind: '궤', at: { p: [2, 0, 0] } }], { 1: [[rest(99)]] }, { more: { ...more, mats: { ...more.mats, 쇠: { ...more.mats.쇠, draw } } } });
+      fall(w, '궤', [0, 0.3 + h, 0]);
+      w.run(4);
+      return { broke: broke(w, '궤'), dent: all(w, '궤')[0].marks?.dent ?? 0 };
+    },
+    low = run(1, 0.25),
+    high = run(6, 0.25);
+  ok.ok(!low.broke && !high.broke && low.dent > 0 && high.dent > low.dent, JSON.stringify([low, high]));
+  /* 짝: 늘어나지 않는 쇠(무쇠)라면 같은 데서 깨진다 */ ok.ok(run(1, 0).broke);
+  /* 뾰족한 데로 맞으면 덜 삼킨다. 얇아도 덜 삼킨다 */ const W = (x) => dents({ hold: 2.5e8, th: 0.005, draw: 0.25, span: 0.1, round: 0.01, ...x });
+  ok.ok(W({}) > 300 && W({}) < 1400, '' + W({}));
+  ok.ok(W({ round: 0.003 }) < 0.3 * W({}) && Math.abs(W({ th: 0.0025 }) - 0.5 * W({})) < 1 && !W({ draw: 0 }));
+});
+test('판은 제 면에 곧게 맞은 몫만 휜다. 세워 떨어진 널은 멀쩡하고, 같은 널이 누워 턱에 떨어지면 부러진다', () => {
+  const run = (q, z, h) => {
+    const x = { 널: { mat: '나무', parts: [{ plate: [0, 0.5, 0], u: [0, 1, 0], v: [1, 0, 0], a: 0.5, b: 0.25, th: 0.007 }] }, 턱: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.6, 0.15, 0.04] }] } },
+      w = world([man(1, [-3, 0, 0])], [{ kind: '턱', at: { p: [0, 0, 0] } }, { kind: '널', at: { p: [2, 0, 0] } }], { 1: [[rest(99)]] }, { more: bring([], x) }),
+      o = all(w, '널')[0],
+      t = w.own.time.read.now();
+    w.bench.sub.submit([['things.move', o.k, 1, o.at, { way: [[0, 0.3 + h, z]], from: t, v: 0, end: t + 1, q, falls: 1, go: { v: [0, 0, 0], w: [0, 0, 0] } }]]);
+    w.run(4);
+    return broke(w, '널');
+  };
+  for (const h of [1, 5]) ok.ok(!run([0, 0, 0, 1], 0, h) && run([Math.SQRT1_2, 0, 0, Math.SQRT1_2], -0.5, h), h + 'm');
+});
+test('모서리로 떨어진 솥은 높을수록 세게 받고, 한번 깨지기 시작한 높이 위에서는 늘 깨진다', () => {
+  const edge = [0, 0, Math.sin(Math.PI / 8), Math.cos(Math.PI / 8)],
+    run = (h, q) => {
+      const w = world([man(1, [-3, 0, 0])], [{ kind: '솥', at: { p: [2, 0, 0] } }], { 1: [[rest(99)]] }, { more: bring(['솥']) }),
+        o = all(w, '솥')[0],
+        t = w.own.time.read.now();
+      w.bench.sub.submit([['things.move', o.k, 1, o.at, { way: [[0, h, 0]], from: t, v: 0, end: t + 1, q, falls: 1, go: { v: [0, 0, 0], w: [0, 0, 0] } }]]);
+      w.run(4);
+      return broke(w, '솥') ? 1 : 0;
+    },
+    H = [0.2, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 1].map((h) => run(h, edge));
+  ok.ok(!H[0] && H.at(-1) && H.every((v, i) => !i || v >= H[i - 1]), H.join(''));
+  /* 짝: 반듯이 떨어지면 여러 데가 나눠 받아 더 높은 데서야 깨진다 */ ok.ok(run(0.55, edge) && !run(0.55, [0, 0, 0, 1]));
 });

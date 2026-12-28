@@ -288,6 +288,13 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       c = Math.min(...V.map((v) => (v >= -0.01 ? Math.max(0, v) : Infinity)));
     return !m.stiff || long.h < 3 * X[0].h || !(a * c > 0) ? Infinity : spanOf({ stiff: m.stiff, r: f.parts[0].r, wide, th: X[0].h, a, b: c });
   };
+  // k 의 p 를 dir 로 누르면 그 힘이 이어서 가는 데: 바로 뒤에 닿은 것의 번호, 땅이면 0, 비었으면 undefined
+  const behind = (k, p, dir) => {
+    const over = (t) => [0, 1, 2].every((n) => Math.abs(dir[n]) > LEAN || (p[n] > Math.min(...t.P.map((q) => q[n])) - 0.02 && p[n] < Math.max(...t.P.map((q) => q[n])) + 0.02)),
+      L = touches(k).filter((t) => t.n[0] * dir[0] + t.n[1] * dir[1] + t.n[2] * dir[2] < -LEAN),
+      /* 가까운 것이 먼저다. 땅은 짚어 본 점 사이도 땅이다 */ t = L.filter((x) => x.k && over(x)).sort((a, b) => b.n[0] * dir[0] + b.n[1] * dir[1] + b.n[2] * dir[2] - a.n[0] * dir[0] - a.n[1] * dir[1] - a.n[2] * dir[2] || a.d - b.d)[0];
+    return t ? t.k : L.some((x) => !x.k) ? 0 : undefined;
+  };
   // 이 몸을 위에서 누르는 무게(kg). 나 없이도 다른 받침들이 무게중심을 둘러싸고 있으면 스친 것이지 얹힌 것이 아니다. 아니면 받치는 수만큼 나눠 진다
   const burden = (who) => {
     const over = (i) => {
@@ -300,5 +307,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
-  return { flex, jolt, named, sound, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
+  return { flex, jolt, behind, named, sound, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
 };

@@ -263,6 +263,11 @@ export const make = (own, { strict = true } = {}) => {
       MOVES = [];
       return L;
     },
+    // 세계가 막 섰다: 놓인 것은 모두 이제 막 놓인 것이다. 받치는 것이 있는지 법칙이 한 번 본다
+    placed: (ks) => {
+      changed.set('things.place', [...(changed.get('things.place') ?? []), ...ks]);
+      for (const k of ks) MOVES.push({ k });
+    },
     // 까닭마다 드나든 kg
     outside: () => out,
   };

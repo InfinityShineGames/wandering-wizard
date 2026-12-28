@@ -88,6 +88,10 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
   }
   const C = clockOf(W, minds, { strict });
   C.again();
+  /* 처음에 놓은 것도 놓은 것이다. 허공에 놓였으면 떨어진다 */ if (!saved) {
+    sub.placed(T.read.all().filter((o) => o.at.p).map((o) => o.k));
+    C.react();
+  }
   return {
     ...C,
     // 저장. 외운 값과 기록은 넣지 않는다
