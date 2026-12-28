@@ -13,6 +13,8 @@ const /* 속이 1도 더우면 OPENS 만큼 늘고, 살갗이 1도 찰 때마다
 export const carries = (s, c) => Math.max(FLOW[1], Math.min(FLOW[2], (FLOW[0] + OPENS * Math.max(0, c - EASY[1])) / (1 + SHUTS * Math.max(0, EASY[0] - s))));
 // 지닌 열이 편한 몸보다 남는 만큼(모자라면 0보다 작다). 추위와 더위의 느낌도 땀도 이것 하나에서 나온다. C 살갗 쪽 껍질과 속의 1도 데우는 열
 export const owes = ([s, c], [Cs, Cc]) => (Cs * (s - EASY[0]) + Cc * (c - EASY[1])) / (Cs + Cc) / POINT;
+// 그래서 이 둘은 한 눈금의 두 끝이다. 한 몸이 함께 느끼지 않는다
+export const ENDS = ['cold', 'heat'];
 // 그때 살갗에 배는 땀(kg/㎡·s)
 export const sweats = (owe) => Math.min(MOST, SWEAT * Math.max(0, owe * POINT));
 // 그만큼 식거나 데워진 몸의 두 온도

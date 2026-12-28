@@ -96,6 +96,27 @@ test('잠긴 만큼만 공기가 안 든다: 물이 오르는 대로 드는 공�
   });
   L.forEach(([s, u], i) => ok.ok((!i || s < L[i - 1][0] - 0.05) && s > 1 - 2 * u - 0.05 && s <= 1, JSON.stringify(L)));
 });
+test('불은 붙은 데에서 번진다. 붙는 순간 없던 열이 나지 않고, 젖은 것에는 안 번진다', () => {
+  const run = (wet) => {
+    const w = scene([{ kind: '짚단', at: { p: [0, 0, 0] } }, { kind: '통널', at: { p: [0.62, 0, 0] } }], { light: [['짚단', 0]], more: { kinds: { 통널: { mat: '나무', parts: [{ block: [0, 0.25, 0], h: [0.3, 0.25, 0.9] }], fill: 0.2 } }, top: { first: [{}, { s: { wet } }] } } }),
+      k = w.find('통널').k,
+      L = [];
+    for (let i = 0; i < 12; i++) {
+      const was = w.T.of(k).s.heat;
+      w.run(60);
+      const f = w.own.fire.read.of(k);
+      L.push({ on: f ? (f.on ?? 1) : 0, W: f?.W ?? 0, J: (w.T.of(k).s.heat - was) * w.bench.from.burn.rind(k).C });
+    }
+    return L;
+  };
+  const dry = run(0),
+    lit = dry.findIndex((x) => x.on > 0),
+    say = JSON.stringify(dry.map((x) => [+x.on.toFixed(2), x.W, Math.round(x.J / 1000)]));
+  ok.ok(lit >= 0 && dry[lit].on < 0.4 && dry.at(-1).on > 2 * dry[lit].on, say);
+  dry.slice(lit).forEach((x, i, L) => i && ok.ok(x.on >= L[i - 1].on - 1e-9, say));
+  /* 붙은 그 분에도 짚불이 비추는 만큼만 데워진다: 짚단은 백 kW 를 안 넘는다 */ ok.ok(dry[lit].J < 1e5 * 60 * 0.3, say);
+  ok.ok(Math.max(...run(0.8).map((x) => x.W)) < 0.1 * dry.at(-1).W, '젖은 것');
+});
 test('비가 오면 한데의 불은 꺼지고 지붕 밑의 불은 산다', () => {
   const run = (sky, roof) => {
     const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }, ...(roof ? [{ kind: '판', at: { p: [0, 2.2, 0] } }, ...[-1.4, 1.4].flatMap((x) => [-1.4, 1.4].map((z) => ({ kind: '긴말뚝', at: { p: [x, 0, z] } })))] : [])], { sky, light: [['가지', 0]], more: { kinds: { 긴말뚝: { mat: '나무', parts: [{ block: [0, 1.1, 0], h: [0.05, 1.1, 0.05] }] } } } });

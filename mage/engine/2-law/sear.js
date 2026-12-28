@@ -14,6 +14,7 @@ export const needs = {
 const /* 온몸의 겉에서 그 부위의 몫(아홉의 법칙, Wallace 1951) */ PARTS = { head: 0.09, body: 0.37, arm: 0.18, leg: 0.36 },
   /* 옷이 가리는 데. 팔과 손과 머리는 드러나 있다 */ CLAD = ['body', 'leg'],
   /* 불이 데우는 겉은 한쪽이다 */ SIDE = 0.5,
+  /* 아픔이나 상한 만큼이 이만큼(끝까지의 몫) 달라지면 그 초에 다시 센다. 세상의 값이 아니라 셈의 눈금이다 */ STEP = 0.05,
   /* 불이 나무의 겉을 따라 옆으로 번지는 빠르기(m/s). 0.1 ~ 0.5mm 사이를 기억으로 적음. 잠정 */ SPREAD = 3e-4,
   /* 몸의 막대를 열둘로 가른 토막. 막대의 어디인가 */ CUTS = Array.from({ length: 12 }, (_, i) => (i + 0.5) / 12),
   /* 그 부위의 가운데 토막이 있는 점. 접힌 다리는 막대의 밑끝에 있다 */ mid = (P, n) => ((L) => (L[Math.floor(L.length / 2)] ?? P[0])[1])(P.filter(([w]) => w === n));
@@ -76,6 +77,19 @@ export const make = (read, submit) => {
     for (const [n, q] of Q) put(0, n, A * PARTS[n] * (q ? SIDE : 1), bare[n]);
     return [L, bare];
   };
+  // 이대로 닿아 있으면 언제 눈에 띄게 더 아프거나 더 상하나(초). 다음 정각까지 그럴 일이 없으면 없다
+  const due = (L, S, t) => {
+    let end = (Math.floor(t / 60) + 1) * 60,
+      at;
+    for (const q of L) {
+      let v = q;
+      for (let s = q.t + 1; s < end; s++) {
+        v = soak(v, q.x, S, 1);
+        if (aches(v.F) > q.p + STEP || q.a * (dead(v, S) - q.u) > STEP) end = at = s;
+      }
+    }
+    return at;
+  };
   const one = (O, b, t, air) => {
     const o = things.of(b.k),
       /* 살의 바탕은 살갗의 온도이고, 피는 속의 온도로 온다. 살갗이 속보다 뜨거우면 여기서 셀 바로 그 열이 벌써 든 것이라 두 번 치지 않는다 */ S = { T: Math.min(...from.blood.now(b.k).T), e: pull(o), lead: from.cloak.of(o).lead },
@@ -98,7 +112,7 @@ export const make = (read, submit) => {
         next[key] = { ...to, a, ...v, A: now[key] ? v.A : [], T: S.T, t: Math.max(q.t, was[key] ? t : t + 1), u: big ? u : q.u, p: aches(v.F) };
       }
     }
-    if (Object.keys(was).length || Object.keys(next).length) O.push(['bodies.sear', b.k, next]);
+    if (Object.keys(was).length || Object.keys(next).length) O.push(['bodies.sear', b.k, next, due(Object.values(next), S, t)]);
     /* 벌써 상한 살은 또 상하지 않는다. 아픔은 닿아 있는 동안 따로 센다 */ for (const w in dose) O.push(['bodies.hurt', b.k, w, (100 - (b.wounds[w] ?? 0)) * (1 - exp(-dose[w])), 0]);
   };
   return {

@@ -121,3 +121,19 @@ test('느리게 푸는 길을 하나 더 안다고 남은 느낌이 더 무거�
   assert.ok(was[1] - was[0] < 0.01 * was[5], was.join(' '));
   for (const slow of [0.0001, 0.01, 1]) owes(slow).forEach((v, i) => assert.ok(v <= was[i] * 1.01 + 0.5, `한 시간에 ${slow}: ${v} 와 ${was[i]}`));
 });
+// 법칙-2: 추위가 100인데 낮에 배운 「서 있으면 나중에 더워진다」가 밤에도 더해져, 더위를 덜려고 자리를 옮겼다
+test('한 몸이 얼면서 덥지는 않다: 언 몸은 다 녹은 뒤에야 더워지고, 안 추운 몸은 바로 더워진다. 거꾸로도 같다', () => {
+  const at = (cold, heat, e, later) => {
+    const { m, V } = ask(farm(0, 1));
+    Object.assign(m.self.g, { cold, heat, hunger: 5 });
+    const { cold: c, heat: h } = V.tally(m).bears([[e, 10]], later);
+    return [c.x, h.x, c.s, h.s].map((v) => Math.round(v * 100) / 100);
+  };
+  assert.deepEqual(at(100, 0, { heat: 1 }, { heat: 30 }).slice(1, 2), [0]);
+  assert.equal(at(100, 0, { heat: 1 }, { heat: 30 })[3], 0, '더위로 드는 것이 없다');
+  assert.deepEqual(at(0, 0, { heat: 1 }).slice(0, 2), [0, 10]);
+  /* 10이 2씩 풀리면 5분에 다 녹고 남은 5분을 더워진다 */ assert.deepEqual(at(10, 0, { cold: -2, heat: 1 }).slice(0, 2), [0, 5]);
+  assert.deepEqual(at(0, 10, { cold: 1, heat: -2 }).slice(0, 2), [5, 0]);
+  /* 둘 다 나중에 온다고 여기면 큰 쪽만 */ const [, , c, h] = at(0, 0, {}, { cold: 5, heat: 30 });
+  assert.ok(c === 0 && h > 0, `${c} ${h}`);
+});

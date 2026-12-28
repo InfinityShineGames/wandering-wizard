@@ -43,8 +43,8 @@ export const make = (C, M, X) => {
     for (const [L, x] of Q) for (const [i, w] of L) o.set(i, (o.get(i) ?? 0) + w * x);
     return [...o].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   };
-  /* 그 시각의 여느 하늘. lid 덮인 데 */
-  const hour = (m, h, lid) => ((L) => (lid ? under(m, L) : L))(A.hour(h));
+  /* 지금 하늘 뒤에 n 시간이 지나면 어떤 하늘이더라. 겪은 날들에서 그 시각의 그런 하늘 뒤에 이어지던 것이다. lid 덮인 데면 떨어지는 것이 안 닿는 하늘로 */
+  const onward = (m, n, lid) => once(m, 'sky ' + n + (lid ? ' lid' : ''), () => ((L) => (lid ? under(m, L) : L))(A.after(sky(m), (m.t % 86400) / 3600, n)));
   const HOURS = Array.from({ length: 24 }, (_, h) => h);
   /* 어두운 동안과 밝은 동안의 여느 하늘 */
   const DARK = blend(((L) => L.map((h) => [A.hour(h), 1 / L.length]))(HOURS.filter((h) => darkAt(h) > 0.7)));
@@ -164,5 +164,5 @@ export const make = (C, M, X) => {
     const [k, a, b] = key.split(' ');
     return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
-  return { lidded, flows, kin, akin, sky, under, hour, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, bareLate };
+  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, bareLate };
 };

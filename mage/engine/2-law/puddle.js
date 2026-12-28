@@ -56,7 +56,7 @@ export const make = (read, submit, truth, known) => {
         if (steam > 0) {
           ops.push(['things.turn', g.k, { heat: -d * part }]);
           lose(steam * part, 0);
-          if (fire.of(g.k) && x.s.heat - d * part < ALIVE) ops.push(['fire.out', g.k]);
+          if (fire.of(g.k) && from.burn.flare(fire.of(g.k), x.s.heat - d * part).T < ALIVE) ops.push(['fire.out', g.k]);
         }
         if (wet > DROP) ops.push(['things.turn', g.k, { wet: wet / things.sips(g.k) }]), lose(wet, 1);
       }
