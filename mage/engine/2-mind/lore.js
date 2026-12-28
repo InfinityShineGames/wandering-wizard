@@ -60,6 +60,8 @@ export const make = (C, lived) => {
   };
   // 물건 줄: 바탕마다
   const OF = new Map(),
+    PAIR = new Map(),
+    NONE = [],
     ALONE = new Map(),
     MADE = new Map();
   for (const r of lived.things) {
@@ -68,6 +70,8 @@ export const make = (C, lived) => {
       continue;
     }
     (OF.get(r.a) ?? OF.set(r.a, []).get(r.a)).push(r);
+    const k = r.a * L.length + r.b;
+    (PAIR.get(k) ?? PAIR.set(k, []).get(k)).push(r);
     for (const [at, j] of r.then ?? []) (MADE.get(j) ?? MADE.set(j, []).get(j)).push({ ...r, at });
   }
   // 몸 줄: 한 번에 얼마(삼키기), 한 시간에 얼마(곁에 있기 · 눕기 · 덮기)
@@ -138,6 +142,8 @@ export const make = (C, lived) => {
     ends,
     // 그대로 두면
     alone: (i) => ALONE.get(i)?.l ?? [],
+    // i 에 j 를 댔을 때의 줄들
+    pair: (i, j) => PAIR.get(i * L.length + j) ?? NONE,
     // 이것에 무엇을 댔을 때의 줄들
     lines: (i) => OF.get(i) ?? [],
     // 이런 것이 되던 줄들 { a, b, put, at 몇 초 뒤에 }
