@@ -109,6 +109,7 @@ export const READS = {
   'from.rests': (k, x) => (x.still ? list([...new Set(x.F.rests(k).map((q) => q.k))].map((j) => (j ? ref(j) : '땅'))) : undefined),
   'from.full': PAIR,
   'from.borne': (k, x) => (x.still ? x.F.borne(k) : undefined),
+  'from.rides': (k, x) => (x.o.at.on !== undefined ? x.F.rides(k) : undefined),
   'from.gap': PAIR,
   'from.on': SAME('things.on'),
   'from.base': PAIR,

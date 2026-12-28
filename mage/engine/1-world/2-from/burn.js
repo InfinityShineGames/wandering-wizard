@@ -380,7 +380,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       const L = now()
           .map((f) => ({ p: f.p.map((v) => Math.round(v * 5) / 5), W: Math.round((f.shows ? (f.ember ? GLOW : 1) : 0) * f.W * 0.004) * 250, of: f.k }))
           .filter((o) => o.W > 0),
-        key = JSON.stringify(L.map((o) => [o.p, o.W]));
+        key = JSON.stringify(L);
       if (key !== was) {
         was = key;
         LIGHTS = Object.freeze(L);
