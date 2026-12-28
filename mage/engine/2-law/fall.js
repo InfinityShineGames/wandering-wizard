@@ -47,8 +47,7 @@ export const make = (read, submit, truth, known) => {
     for (const s of from.sinks(to, h.p, dir, { J: h.J, v: h.v, foot, by: k }, h.w)) {
       const P = Math.sqrt(2 * s.J * m),
         E = s.J / (h.many ?? 1);
-      ops.push(['blows.put', { on: k, p: h.p, at: h.at ?? h.p, dir: h.n, J: s.J, P, E, round: s.k ? from.round(s.k) : Infinity, hard: s.hard, with: like(s.k), fell: 1 }]);
-      ops.push(['blows.put', s.k ? { on: s.k, p: h.p, dir, J: s.J, P, E, round: from.round(k), hard: s.mine, with: like(k), foot: from.works.foot(k, h.at ?? h.p, dir), ...(h.b !== undefined ? { fell: 1 } : {}) } : { on: 0, p: h.p, dir, J: s.J, P: 0, v: s.v, foot, hard: s.mine, with: like(k), ...(s.sea ? { sea: 1 } : {}) }]);
+      ops.push(['blows.put', { on: k, p: h.p, at: h.at ?? h.p, dir: h.n, J: s.J, P, E, round: s.k ? from.round(s.k) : Infinity, hard: s.hard, with: like(s.k), fell: 1 }, s.k ? { on: s.k, p: h.p, dir, J: s.J, P, E, round: from.round(k), hard: s.mine, with: like(k), foot: from.works.foot(k, h.at ?? h.p, dir), ...(h.b !== undefined ? { fell: 1 } : {}) } : { on: 0, p: h.p, dir, J: s.J, P: 0, v: s.v, foot, hard: s.mine, with: like(k), ...(s.sea ? { sea: 1 } : {}) }]);
       /* 물에 잠기는 동안은 굳은 몸의 계산이 따로 센다 */ if (h.w) break;
     }
     submit(ops, k);
@@ -64,10 +63,11 @@ export const make = (read, submit, truth, known) => {
       ops = [];
     for (const s of from.sinks(to, p, [0, -1, 0], { J, v, foot, by: k }, sea)) {
       const q = s.sea ? top : s.k ? p : [p[0], ground.y(p[0], p[2]) ?? p[1], p[2]];
-      ops.push(['blows.put', { on: s.k, p: q, dir: [0, -1, 0], J: s.J, P: s.k ? Math.sqrt(2 * s.J * kg) : 0, v: s.v, foot, hard: s.mine, round: from.round(k), with: like(k), ...(s.sea ? { sea: 1 } : {}) }]);
+      const hit = ['blows.put', { on: s.k, p: q, dir: [0, -1, 0], J: s.J, P: s.k ? Math.sqrt(2 * s.J * kg) : 0, v: s.v, foot, hard: s.mine, round: from.round(k), with: like(k), ...(s.sea ? { sea: 1 } : {}) }];
+      ops.push(hit);
       if (!b || h <= 0.3) continue;
       const E = plunge(things.kg(k), h, things.pose(k), { load: kg, bent: b.alive && !b.asleep && !s.sea ? legs(b) : 0 });
-      for (const part of Object.keys(E)) if (E[part] > 1) ops.push(['blows.put', { on: k, p: things.at(k, time.now()).p, dir: [0, 1, 0], J: (E[part] * s.J) / J, P: 0, hard: s.hard, part, fell: 1 }]);
+      for (const part of Object.keys(E)) if (E[part] > 1) hit.push({ on: k, p: things.at(k, time.now()).p, dir: [0, 1, 0], J: (E[part] * s.J) / J, P: 0, hard: s.hard, part, fell: 1 });
     }
     if (ops.length) submit(ops, k);
   };

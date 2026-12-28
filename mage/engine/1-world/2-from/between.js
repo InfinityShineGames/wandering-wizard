@@ -16,9 +16,8 @@ export const make = ({ things, bodies, ground, kinds, truth, mesh, now, rev, flo
     stir = null /* { rev, t, G } 움직이는 것과 거기 딸린 것 */;
   const boxes = (k) => {
     const K = kinds[things.of(k).kind],
-      P = things.form(k).parts,
-      m = mesh(k);
-    return things.boxes(k, now()).map((b, i) => ({ ...b, k, i, fill: P[i]?.fill ?? K.fill ?? 1, dens: truth.mats[P[i]?.mat ?? K.mat].dens, mesh: m }));
+      P = things.form(k).parts;
+    return things.boxes(k, now()).map((b, i) => ({ ...b, k, i, fill: P[i]?.fill ?? K.fill ?? 1, dens: truth.mats[P[i]?.mat ?? K.mat].dens }));
   };
   const note = (b) => {
     LOG.L.push(b);
@@ -179,7 +178,7 @@ export const make = ({ things, bodies, ground, kinds, truth, mesh, now, rev, flo
   };
   // a 에서 p 를 볼 때 사이의 것들을 지나고 남는 빛의 몫 0 ~ 1. 빛이 거꾸로 와도 같다. 눈도 불빛도 하늘빛도 이것으로 가린다
   // o { sky 보려는 것(하늘이면 그 쪽의 하늘)이 차지하는 넓이(1m 앞에 옮겨 놓은 ㎡) · but 빼고 볼 것 · till 여기까지의 것만(몫) · inside p 를 담고 있는 것도 뺀다(거기서 난 일은 그것의 일이다) · only 위와 같다 }
-  const thru = (b, thick) => sheer(b.fill, thick, b.mesh);
+  const thru = (b, thick) => sheer(b.fill, thick, mesh(b.k));
   const passes = (a, p, { sky, but, till = 0.999, only, inside }) => {
     const o = { sky, till, thru, inside, skip: but === undefined ? null : Array.isArray(but) ? (but.length ? (b) => but.includes(b.k) : null) : (b) => b.k === but };
     let L = null;

@@ -13,13 +13,14 @@ export const make = () => {
     read: { all: () => L },
     can: {},
     do: {
-      put: (o) => {
-        L = [...L, freeze(structuredClone(o))];
+      // 한 번 부딪혀 친 쪽과 맞은 쪽이 받은 것을 함께 적는다. pair 는 그 한 번
+      put: (...sides) => {
+        const pair = L.length;
+        L = [...L, ...sides.map((o) => freeze({ ...structuredClone(o), pair }))];
       },
       // k 가 부러지며 다 삼킨 것. i 를 주면 그 부딪힘에서 left 몫만 남긴다: 흙이 먼저 먹은 만큼은 친 것도 맞은 것도 다시 쓰지 않는다
       spend: (k, i, left) => {
-        const { p } = L[i] ?? {};
-        L = i === undefined ? L.filter((b) => b.on !== k) : L.map((b) => (b.p?.every((v, n) => v === p[n]) ? freeze({ ...b, J: b.J * left, P: b.P * Math.sqrt(left), E: (b.E ?? b.J) * left }) : b));
+        L = i === undefined ? L.filter((b) => b.on !== k) : L.map((b) => (b.pair === L[i].pair ? freeze({ ...b, J: b.J * left, P: b.P * Math.sqrt(left), E: (b.E ?? b.J) * left }) : b));
       },
       clear: () => {
         L = [];
