@@ -85,14 +85,15 @@ test('흐르는 물에 뜬 통나무는 떠내려가고, 말뚝에 묶은 것은
   ok.ok(run(1, 3) > 0, '끊고 간다 ' + run(1, 3));
 });
 test('마당을 덮은 얇은 빗물은 그릇을 띄우지 않고, 그릇이 밀어낼 만큼 깊은 물은 띄운다. 비탈의 얇은 물도 깊은 물이 아니다', () => {
-  const run = (cm, f = () => 0) => {
+  const run = (cm, f = () => 0, sec = 1300) => {
     const w = scene([{ kind: '바구니', at: { p: [0.1, f(0.1, 0.1) / 100, 0.1] } }], { ground: ground(f, () => cm), more: { kinds, mats, truth } }),
       p = at(w, one(w, '바구니'));
-    w.run(1300);
+    w.run(sec);
     const o = one(w, '바구니');
     return o ? at(w, o)[1] - p[1] : 9;
   };
   ok.ok(Math.abs(run(1)) < 0.01, '얇은 물 ' + run(1));
-  ok.ok(run(30) > 0.1, '깊은 물 ' + run(30));
+  /* 물은 스며 준다. 뜬 것은 물낯을 따라 내려온다 */ const [soon, late] = [130, 1300].map((s) => run(30, () => 0, s));
+  ok.ok(soon > 0.1 && late < soon - 0.05, '깊은 물 ' + [soon, late]);
   ok.ok(Math.abs(run(1, (x) => 20 * x)) < 0.03, '비탈 ' + run(1, (x) => 20 * x));
 });
