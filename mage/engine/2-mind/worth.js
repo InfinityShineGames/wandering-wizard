@@ -20,6 +20,16 @@ export const pile = (x, r, n) => {
     f = (v) => (v * v * v * v) / 4e4;
   /* 끝까지 오르거나 다 풀린 뒤로는 그대로다 */ return Math.abs(b - a) < 1e-9 ? press(a) * n : ((k) => ((f(b) - f(a)) * k) / (b - a) + press(b) * (n - k))(Math.min(n, (b - a) / r));
 };
+// 끝이 어디인지는 모른다. x 만큼 찼을 때 벌써 끝일 것 같은 만큼 0 ~ 1. 끝으로 갈수록 가파르게 는다. 여덟 제곱은 잠정(80이면 여섯에 하나, 90이면 다섯에 둘)
+export const edge = (x) => ((v) => ((q) => q * q)(v * v * v * v))(Math.max(0, Math.min(100, x)) / 100);
+// 그것을 때로 쌓은 넓이
+export const brim = (x, r, n) => {
+  if (!(n > 0)) return 0;
+  const a = Math.max(0, Math.min(100, x)),
+    b = Math.max(0, Math.min(100, x + r * n)),
+    f = (v) => (edge(v) * v) / 9;
+  return Math.abs(b - a) < 1e-9 ? edge(a) * n : ((k) => ((f(b) - f(a)) * k) / (b - a) + edge(b) * (n - k))(Math.min(n, (b - a) / r));
+};
 // 한 번 채우는 데 K 가 들고 느낌이 분마다 r 씩 오를 때 가장 싸게 사는 법 { at 그때의 느낌, every 몇 분마다, c 분마다 드는 것 }
 // 그때의 못 견디는 만큼이 곧 c 다. 지금 못 견디는 것이 c 를 넘으면 갈 때다
 const cycle = (K, r) => {
@@ -38,8 +48,8 @@ export const tour = (K, bad, r) => {
   return c < a.c ? { ...b, c } : a;
 };
 // 1분 걷는 데 드는 것: 오른 지침이 다음 잠까지, 그리고 그 잠이 풀 때까지 남아 못 견디는 만큼 + 타고난 귀찮음. left 잠까지 남은 분
-// up 걸으면 서 있을 때보다 분마다 더 지치는 만큼, down 누워 자면 분마다 풀리는 만큼. 둘 다 겪은 줄에서 온다(lore 의 bare). 뒤에 적힌 두 수는 사는 일(parts/life.js)이 넘겨줄 때까지만 있다
-export const toil = (tired, left, lazy, up = 0.071, down = 0.172) => lazy + slope(tired) * up * (left + tired / down / 2);
+// up 걸으면 서 있을 때보다 분마다 더 지치는 만큼, down 누워 자면 분마다 풀리는 만큼. 둘 다 겪은 줄에서 온다(lore 의 bare)
+export const toil = (tired, left, lazy, up, down) => lazy + slope(tired) * Math.max(0, up) * (left + (down > 0 ? tired / down / 2 : left));
 // 지금부터 t 분 뒤까지의 앞날을 다 더한 무게. 먼 앞날일수록 1 / (1 + 때/H) 로 가볍다. 사람은 이렇게 깎아 본다(쌍곡선 할인). 끝은 한 해
 export const weight = (t, H) => H * ln(1 + Math.min(t, END) / H);
 export const ALL = END;

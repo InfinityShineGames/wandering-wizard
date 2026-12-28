@@ -10,7 +10,7 @@ const /* 이만큼도 안 다르면 다른 줄 모른다(0 ~ 100). 잠정 */ FEE
 // 저절로 달라졌을 만큼: 한 시간 동안
 const own = (idle, doubt) => ((idle ?? 0) / WILD) * ((idle ?? 0) / WILD) * doubt,
   least = (FEEL * FEEL) / (WILD * WILD),
-  /* 얼마나 겪어 봤나 */ told = (c, g, idle, doubt) => c.n?.[g] ?? (c.held ?? 0) / (least + own(idle[g], doubt));
+  /* 얼마나 겪어 봤나. 겪어 본 것과 닮기만 한 것이면 안 닮은 만큼은 모른다 */ told = (c, g, idle, doubt) => c.n?.[g] ?? ((N) => (c.like === undefined || c.like >= 1 ? N : 1 / (1 - c.like + 1 / (1 + N)) - 1))((c.held ?? 0) / (least + own(idle[g], doubt)));
 // 그것이 느낌 g 를 한 번에 얼마나 바꿀지 모르는 만큼. 많이 겪은 것일수록 작다. 아는 길이 없을 때 무엇부터 해 볼지를 이것이 가른다
 export const unsure = (c, g, { idle, doubt }) => WILD / Math.sqrt(1 + told(c, g, idle, doubt));
 // cues [{ key 무엇, x 얼마나(먹은 만큼 · 있은 시간), b 지금 믿는 것 { 느낌: 하나마다 달라지는 만큼 }, one 한 번으로 치는 만큼, n { 느낌: 얼마나 겪어 봤나 }, held 적힌 것이 없을 때, 몇 번 겪은 셈인가 }]

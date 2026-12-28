@@ -63,8 +63,8 @@ export const make = (C, M, W) => {
     for (const f of m.fails) if (f.do === what && live(m, f) && (like === undefined || f.like === like) && Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3) return true;
     return false;
   };
-  // 거기서 안 됐던 몸짓을 다시 하려면 몇 번쯤 해야 될 것 같나
-  const odds = (m, what, p, like) => Math.max(1, ...m.fails.filter((f) => f.do === what && f.k !== undefined && (like === undefined || f.like === like) && Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3).map((f) => again(f, m.t)));
+  // 거기서(p. 없으면 어디서든) 안 됐던 몸짓을 다시 하려면 몇 번쯤 해야 될 것 같나
+  const odds = (m, what, p, like) => Math.max(1, ...m.fails.filter((f) => f.do === what && f.k !== undefined && (like === undefined || f.like === like) && (!p || Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3)).map((f) => again(f, m.t)));
   // 해 봤는데 내다본 만큼 나아지지 않았던 일을 다시 하려면 몇 번쯤 해야 될 것 같나
   const spent = (m, what, key) => ((f) => (f ? again(f, m.t) : 1))(m.tried?.[what + JSON.stringify(key)]);
   // 본 데와 맞닿은 안 본 데. 가까운 것부터. 낯선 땅에 온 사람은 여기로 나아간다
