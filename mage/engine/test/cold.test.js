@@ -115,9 +115,9 @@ test('더운 날 볕 아래에서는 땀이 나 목이 마르다. 그늘에서�
 });
 test('실제와 견준다: 바람 없는 방에서 맨몸은 28도쯤, 옷 한 벌(1 clo에 조금 못 미친다)은 23도쯤이 편하다. 그보다 낮으면 추워진다', () => {
   const at = (deg, wears) => cold({ first: room, pose: 'sit', at: 11, hours: 2, wears, air: [deg, deg] });
-  const bare = [28, 23].map((d) => at(d, 0)),
-    dressed = [23, 16].map((d) => at(d, 1));
-  ok.ok(bare[0] < 1 && bare[1] > 5 && dressed[0] < 1 && dressed[1] > 10, [...bare, ...dressed].join());
+  const bare = [28, 23, 18].map((d) => at(d, 0)),
+    dressed = [23, 16, 9].map((d) => at(d, 1));
+  for (const L of [bare, dressed]) ok.ok(L[0] < 1 && L[1] > 3 && L[2] > L[1] + 5, [...bare, ...dressed].join());
 });
 test('추우면 떨고, 떤 만큼 더 배고프다', () => {
   const a = still({ wears: 0, cold: 50 }),

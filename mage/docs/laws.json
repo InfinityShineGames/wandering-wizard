@@ -196,5 +196,6 @@
 {"id":195,"kind":"몸","law":"냄새는 그것이 진하게 내놓는 만큼 멀리 가서 코에 닿고, 트인 데로는 안 보이는 것의 냄새도 나온다. 눈으로는 모른다","where":["engine/0-kernel/nose.js","engine/2-law/sense/marks.js:smells","engine/0-land/matter.json:smell"],"scene":"검토 57: 단내 · 구수 · 비린내 · 묵직 같은 것이 겉모습의 낱말에 스물세 번 들어 있던 것","at":"12-28 20:11"},
 {"id":196,"kind":"몸","law":"살은 제 몸의 열이 공기로 나가는 빠르기만큼 차거나 덥다. 입은 것 · 젖음 · 바람 · 몸무게가 그 빠르기를 바꾼다","where":["engine/2-law/sense/land.js:cools"],"scene":"검토 58의 6: 공기가 2도든 30도든 마음이 똑같이 추울 줄로 알던 것","at":"12-28 20:11"},
 {"id":197,"kind":"마음","law":"감각이 닿지 않은 것은 알던 대로 남고, 닿았는데 다르면 닿은 대로 고친다","where":["engine/2-mind/memory.js:over gleam sniff","engine/2-mind/common.js:high"],"scene":"멀리서 흘끗 본 그릇을 비었다고 고쳐 적거나, 높은 선반의 것이 없어져도 영영 모르던 것","at":"12-28 20:11"},
-{"id":198,"none":1,"law":"살보다 더운 공기(33도 넘게)에서 빛으로 드나드는 열의 부호가 뒤집혀 있던 셈의 고장. mantle.js:ways","at":"12-28 20:11"}
+{"id":198,"none":1,"law":"살보다 더운 공기(33도 넘게)에서 빛으로 드나드는 열의 부호가 뒤집혀 있던 셈의 고장. mantle.js:ways","at":"12-28 20:11"},
+{"id":199,"kind":"몸","law":"몸이 태운 것은 하나로 모인다: 가만히 있어도 드는 것, 버티는 것, 떠는 것, 걷고 들고 친 것을 더한 만큼 지닌 기운이 줄고, 그 가운데 바깥에 한 일(들어 올린 높이, 밀어낸 물, 손이 한 일)을 뺀 나머지가 몸을 데운다","where":["engine/0-kernel/toil.js:costs","shakes","engine/1-world/1-own/bodies.js:need","heats","engine/2-law/live.js","engine/2-law/chill.js","engine/1-world/2-from/room.js"],"scene":"힘껏 일하는 63kg 어른이 열로는 201W(자세와 몸짓의 이름으로 정한 met), 허기로는 287W였다","at":"12-28 21:19"}
 ]
