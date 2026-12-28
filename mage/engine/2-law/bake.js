@@ -1,14 +1,27 @@
 // 익고 타는 것. 뜨거움이 겉에서 속으로 두께의 제곱만큼 늦게 들고, 굳는 성분은 제 온도를 넘은 데부터 굳는다. 마른 겉은 누렇게 되고 더 뜨거우면 검게 탄다
 // 얼마나 뜨거운지와 물이 김이 되는 것은 heat 가 센다. 불이 붙은 뒤는 burn 이 센다
+import { PACK } from '../0-kernel/mash.js';
 import { able, dies, fronts, pace, turned, warm } from '../0-kernel/stuff.js';
 export const needs = {
-  read: ['things.all', 'things.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now', 'sky.air'],
-  submit: ['things.lose', 'things.gain', 'things.turn', 'news.put'],
+  read: ['things.all', 'things.of', 'things.fluid', 'things.still', 'things.kept', 'things.cave', 'joins.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now', 'sky.air'],
+  submit: ['things.lose', 'things.gain', 'things.turn', 'things.shape', 'news.put'],
 };
-const /* 다 누레진 것을 1로, 이만큼까지 검어진다 */ BLACK = 3,
+const /* 고인 것이 퍼지다 멎는 두께(m): 겉이 당기는 힘과 제 무게가 맞서는 데. 녹은 밀랍 3.3mm */ POOL = 0.0033,
+  /* 다 누레진 것을 1로, 이만큼까지 검어진다 */ BLACK = 3,
   /* 숯이 되는 [온도, 초]: 300도의 얇은 것이 열 분이다(나무를 볶는 온도 200 ~ 300도의 값). 잠정 */ COALS = [200, 614400];
 export const make = (read, submit, truth, known) => {
-  const { things, fire, time, sky } = read;
+  const { things, fire, time, sky, joins } = read;
+  // 녹아 굳은 것끼리 안 닿게 되면 제 모양으로 못 서고, 그릇이 받치는 데까지 퍼진다. 식으면 퍼진 그대로 굳는다
+  const melts = (o) => {
+    const f = things.form(o.k);
+    if (f.flows || !o.s.thaw || things.fluid(o.k) <= 1 - PACK || joins.of(o.k).length || things.kept(o.k).length || !(things.still(o.k) || o.at.in !== undefined)) return [];
+    const K = known.kinds[o.kind],
+      dens = truth.mats[K.mat].dens,
+      V = (f.kg * (K.per ?? 1)) / dens,
+      w = Math.min(Math.sqrt(V / POOL), (o.at.in !== undefined && things.cave(o.at.in)?.wide) || Infinity),
+      h = V / (w * w);
+    return f.hi[1] - f.lo[1] > 1.1 * h ? [['things.shape', o.k, [{ block: [0, h / 2, 0], h: [w / 2, h / 2, w / 2], fill: 1 }]]] : [];
+  };
   const one = (o, T, t, air) => {
     const m = things.mix(o);
     if (!(m.sets.length || m.browns.length || m.heat) || fire.of(o.k)) return [];
@@ -54,7 +67,7 @@ export const make = (read, submit, truth, known) => {
       /* 물건마다 저 하나만 보므로 차례를 타지 않는다. 재가 된 것은 한 무더기로 합쳐질 수 있어 그때그때 다시 본다 */ for (const { k } of things.all()) {
         const o = things.of(k);
         if (!o || (o.s.heat === undefined && o.s.core === undefined)) continue;
-        const ops = one(o, T, t, air);
+        const ops = [...one(o, T, t, air), ...(fire.of(k) ? [] : melts(o))];
         if (ops.length) submit(ops, k);
       }
     },

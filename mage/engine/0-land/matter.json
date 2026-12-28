@@ -1,9 +1,9 @@
 {
   "stuff": {
-    "물": {"c": 4190, "boils":100, "visc":0.001},
-    "전분": {"c": 1550, "glue":0.3,"drinks":0.6,"sets":[60,1700],"needs":0.4,"kcal":4000,"raw":0.4,"binds":0.08,"feeds":1,"browns":[90,35000],"heat":17500000},
-    "당": {"c": 1550, "glue":0.5,"drinks":0.2,"kcal":4000,"raw":1,"binds":0.14,"feeds":1,"browns":[90,35000],"heat":16500000},
-    "단백질": {"c": 2000, "glue":1,"drinks":1.5,"sets":[62,1400],"needs":0.3,"kcal":4000,"raw":0.8,"binds":0.08,"feeds":1,"browns":[90,35000],"nitrogen":0.16,"heat":23600000},
+    "물": {"c": 4190, "melts":[0,334000], "boils":100, "visc":0.001},
+    "전분": {"c": 1550, "glue":0.3,"drinks":0.6,"sets":[60,1700],"needs":0.4,"kcal":4000,"raw":0.4,"binds":0.08,"feeds":1,"browns":[100,19200],"heat":17500000},
+    "당": {"c": 1550, "glue":0.5,"drinks":0.2,"kcal":4000,"raw":1,"binds":0.14,"feeds":1,"browns":[100,19200],"heat":16500000},
+    "단백질": {"c": 2000, "glue":1,"drinks":1.5,"sets":[62,1400],"needs":0.3,"kcal":4000,"raw":0.8,"binds":0.08,"feeds":1,"browns":[100,19200],"nitrogen":0.16,"heat":23600000},
     "기름": {"c": 2000, "kcal":9000,"raw":1,"feeds":0.1,"melts":[40,150000],"heat":39500000},
     "섬유": {"c": 1800, "glue":0.1,"drinks":3,"kcal":2000,"raw":1,"binds":0.08,"feeds":0.3,"heat":17000000},
     "셀룰로스": {"c": 1400, "drinks":2,"binds":0.08,"feeds":0.08,"heat":17300000},

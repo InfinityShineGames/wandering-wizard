@@ -43,6 +43,8 @@ export const READS = {
   'things.own': (k, x) => x.T.own(k),
   'things.spare': (k, x) => x.T.spare(k) || undefined,
   'things.visc': (k, x) => x.T.visc(k),
+  'things.fluid': (k, x) => x.T.fluid(k) || undefined,
+  'things.thaws': '한 줄로 안 되는 목록이다. 녹은 만큼은 상태(thaw)로, 녹는 온도는 성분(stuff/melts)으로 보인다',
   'things.lost': (k, x) => x.T.lost(k),
   'things.damp': (k, x) => x.T.damp(k),
   'things.meal': (k, x) => x.T.meal(x.o),

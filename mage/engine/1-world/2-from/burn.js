@@ -107,7 +107,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     if (!mat(o).crit || !(q.heat > 0)) return 0;
     const left = Math.max(0, 1 - q.was / (1 - q.char)),
       gas = Math.min(q.kg * fronts(things.form(o.k).half, mat(o).dens) * sqrt(left), GIVES * rind(o.k).A);
-    return gas * q.heat * (1 - q.coal) * (1 - things.mix(o).melts);
+    return gas * q.heat * (1 - q.coal) * (1 - things.mix(o).wicks);
   };
   /* 열 가운데 숯에 남는 몫 */ const cinder = (m, heat) => (heat ? Math.min(0.9, Math.max(0, ((m.char ?? 0) - ASH) * COAL) / heat) : 0);
   // 땔감으로 본 것: { kg 처음의 무게, was 탄 몫, char 숯으로 남는 몫, coal 열 가운데 숯에 남는 몫, sap 1kg 이 품은 물, heat 1kg 의 열 }

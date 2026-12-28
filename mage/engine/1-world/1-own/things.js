@@ -3,7 +3,7 @@
 import { nowOf } from '../../0-kernel/force.js';
 import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, swing, NOTURN } from '../../0-kernel/shape.js';
 import { carried, handOf } from '../../0-kernel/carried.js';
-import { meal, mix, TEETH, warmsUp } from '../../0-kernel/stuff.js';
+import { meal, mix, TEETH, thaws, warmsUp } from '../../0-kernel/stuff.js';
 import { fineness, holds, slurry, stands } from '../../0-kernel/mash.js';
 import { stir } from '../../0-kernel/stir.js';
 import { chord } from '../../0-kernel/heat.js';
@@ -422,7 +422,17 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       const o = need(k),
         K = known.kinds[o.kind],
         m = runs(o) && mixOf(o);
-      return m && m.visc !== undefined ? slurry(m.visc, 1 - Math.min(1, (read.spare(k) * truth.mats[K.mat].dens) / 1000 / kg(k))) : undefined;
+      return m && m.visc !== undefined ? slurry(m.visc, 1 - read.fluid(k)) : undefined;
+    },
+    /* 녹고 어는 줄들(0-kernel/stuff) */ thaws: (k) => {
+      const o = need(k),
+        f = formOf(o);
+      return thaws(mixOf(o), o.n * f.kg * (1 - (o.s.burnt ?? 0)), read.own(k) + wetKg(o, f), o.s.thaw);
+    },
+    /* 부피 가운데 흐르는 몫: 알갱이가 먹고 남은 안 언 물과, 녹은 밀랍과 기름 */ fluid: (k) => {
+      const o = need(k),
+        odd = (ice) => (o.s.thaw ? read.thaws(k).reduce((s, q) => s + (q.ice === ice ? q.odd : 0), 0) : 0);
+      return Math.min(1, ((Math.max(0, read.spare(k) - odd(true)) + odd(false)) * truth.mats[known.kinds[o.kind].mat].dens) / 1000 / kg(k));
     },
     // 1도 데우는 열(J) · 이것들을 섞으면 { kg, of, s }
     warmth: (k) => warmth(need(k)),
