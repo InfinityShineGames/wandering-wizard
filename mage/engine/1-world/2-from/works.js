@@ -10,7 +10,7 @@ const WIDE = 2.5,
   /* 무른 것은 넓은 것으로 눌러 밀어야 섞이고 이겨진다. 옛 자료의 반죽. 잠정 */ PUSH = { deep: 0.03, th: [0.015], pan: 0.01, lean: [0.2, 0.9] },
   /* 쌓인 가루가 버티는 단단함(Pa). 잠정 */ HEAP = 3000,
   /* 두 겉 사이에 낀 알갱이의 켜 */ LAYER = 3;
-export const make = ({ things, time, turns, bath, hard, truth, known }) => {
+export const make = ({ things, time, turns, bath, soak, hard, truth, known }) => {
   const mat = (k) => truth.mats[known.kinds[things.of(k).kind].mat];
   // 닿는 것의 모양 { k 연장, w th wd pan tip hard }. w 가 없으면 맨손이다
   const contact = (who, w) => {
@@ -44,7 +44,7 @@ export const make = ({ things, time, turns, bath, hard, truth, known }) => {
       dry = brittle(w / (1 - M.sap + w)),
       size = things.grain(k),
       sea = things.of(bath(k)?.sea ?? -1),
-      /* 더 먹을 수 있는 물 */ room = sea ? Math.min(sea.n, o.shape ? Infinity : (1 - (o.s.wet ?? 0)) * things.sips(k)) : 0,
+      /* 더 먹을 수 있는 물 */ room = sea ? Math.min(sea.n, o.shape ? Infinity : soak.takes(k, Infinity).film) : 0,
       paste = M.glue > 0 ? pasty(things.soaked(k, sea?.n ?? 0)) : 0;
     return {
       size,
