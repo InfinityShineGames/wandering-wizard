@@ -14,6 +14,7 @@
   { "name": "N", "work": "ㄷ 앞날 · ㄹ 값", "dir": "/home/claude/wtN", "branch": "wip-N" },
   { "name": "P", "work": "1 지닌 것 · 9 바뀜", "dir": "/home/claude/wtP", "branch": "wip-P" },
   { "name": "V", "work": "하루 보기(화면과 뽑는 도구)", "dir": "/home/claude/wtV", "branch": "wip-V" },
+  { "name": "R", "work": "살이 데고 어는 것(sear · skin)", "dir": "/home/claude/wtR", "branch": "wip-R" },
   { "name": "S", "work": "합치는 문 · 시험 · 카드 · 훅", "dir": "/home/claude/wtS", "branch": "wip-S" },
   { "name": "T", "work": "검토 · 장부 · 만드는 이 살피기", "dir": "/home/claude/wtT", "branch": "wip-T" }
  ]
