@@ -373,7 +373,7 @@ export const make = (C, raw) => {
     kin,
     // 겪어 본 것 가운데 가장 닮은 것과, 그것에 비춰 믿는 만큼(닮은 만큼의 제곱. 잠정)
     base: (i) => of(i).base,
-    trust: (i) => of(i).sure * of(i).sure,
+    /* a 0 ~ 1 하나 아는 것을 닮은 것으로 이어 보는 만큼(docs/NATURE.md 의 응용력). 똑같은 것과 아주 딴것에서는 누구나 같다 */ trust: (i, a = 0.5) => ((s) => s * s * (1 + (2 * a - 1) * (1 - s)))(of(i).sure),
     /* 많고 적음만 다른 것은 하나로 친다 */ same: (i) => SAME[i] ?? L.length + Math.floor((i - L.length) / MUCH) * MUCH + 3,
     // 삼키면 하나마다 { hunger, thirst, … }
     eats: (i) => EAT.get(of(i).base) ?? null,
@@ -428,6 +428,8 @@ export const make = (C, raw) => {
     alone: (i, s = USUAL) => alone(of(i).base, s)?.l ?? [],
     // 겪은 하늘들 [지각이 준 양들, …] · 지금 하늘이 그것들과 닮은 몫 · 그 시각에 하늘이 어땠던 몫 [[몇째, 몫], …]
     skies: SKY.map((o) => o.sky),
+    // 겪은 것들의 처음 모습. 번호를 사람이 읽을 말로 풀 때만 쓴다(tools/why.mjs)
+    looks: lived.look,
     skyOf,
     // 이런 하늘(몇째, 또는 몫)이던 h 시에서 dt 시간 뒤에는 하늘이 어떻더라 [[몇째, 몫], …]. 멀리 갈수록 저절로 그 시각의 여느 하늘이 된다
     after: (s, h, dt) => after(Array.isArray(s) ? s : [[s, 1]], h, dt),
