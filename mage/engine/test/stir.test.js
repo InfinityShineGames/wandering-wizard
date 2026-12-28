@@ -134,3 +134,24 @@ test('덩이 곁의 물은 조금이든 많든 이기면 다 덩이의 물이 �
     same(was, all(w), '곁의 물 ' + water);
   }
 });
+test('땅에 쏟은 것도 벌써 있던 더미 위면 한 더미가 된다. 멀리 쏟으면 저마다의 더미다', () => {
+  const run = (d, on) => {
+    const w = made([{ kind: '흙', n: 0.7, at: { p: [0, 0, 0] }, s: { heat: 60 } }, { kind: '흙', n: 0.3, at: { p: [4, 0, 0] }, s: { wet: 0.8 } }, { kind: '재', n: 0.5, at: { p: [0, 0, 0.02] } }], 'sky'),
+      was = all(w),
+      o = w.all('흙').find((q) => q.n < 0.5);
+    w.bench.sub.submit([['things.move', o.k, o.n, o.at, { p: [d, 0, 0] }]], 0);
+    same(was, all(w), '더미 ' + d);
+    return w.all('흙').map((q) => [Math.round(q.n * 10) / 10, Math.round(q.at.p[0] * 100) / 100]);
+  };
+  ok.deepEqual(run(0), [[1, 0]]);
+  ok.deepEqual(run(0.05), [[1, 0.02]]);
+  ok.equal(run(1).length, 2);
+});
+test('물이 두 가지여도 다 함께 먹는다', () => {
+  const w = made([{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '밀', n: 1.2, at: { in: 0 }, s: { fine: 126700 } }, { kind: '물', n: 0.3, at: { in: 0 } }, { kind: '강물', n: 0.2, at: { in: 0 }, s: { heat: 80 } }], 'river', { kinds: { 밀: [{ mat: '낟알', flows: 1 }, { of: { 물: 0.12, 전분: 0.65, 섬유: 0.1, 단백질: 0.13 }, grain: 0.003 }], 물: [{ mat: '물', flows: 1 }, {}] } }),
+    was = all(w);
+  w.bench.sub.submit([['things.turn', w.all('밀')[0].k, { work: { knead: 4e4 } }]], 0);
+  w.run(1);
+  ok.ok(w.all('밀')[0].shape && !w.all('물').length && !w.all('강물').length, JSON.stringify(w.T.all().map((o) => [o.kind, o.n])));
+  same(was, all(w), '두 물');
+});
