@@ -60,7 +60,7 @@ export const make = (read, submit, truth) => {
           eaten.thirst += e.L * P.L * n;
           if (truth.dung && left > 0) gut.push(['things.lose', o.k, n * left, o.at], ['things.gain', { kind: truth.dung, n: (n * left * each) / (1 - HALF * things.mix(truth.dung).wanes), s: { spent: 1, rot: HALF } }, { gut: b.k }]);
           const rest = truth.dung ? n * (1 - left) : n;
-          if (rest > 1e-12) gut.push(['things.lose', o.k, rest, o.at, truth.why.body]);
+          /* 위에서 다 없어졌으면 더 뺄 것이 없다 */ if (rest > 1e-9) gut.push(['things.lose', o.k, rest, o.at, truth.why.body]);
         });
         /* 서서 버티는 것과 진 짐, 손에 든 채 버티는 것. 걷고 치고 드는 데 드는 것은 그것을 하는 법칙이 저마다 센다 */ const stands = !sl && things.pose(b.k) === 'stand' && !things.of(b.k).at.back && !things.of(b.k).at.hand,
           up = costs(((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * 60, b, kg),
