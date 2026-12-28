@@ -49,6 +49,7 @@ import { make as worksOf } from '../1-world/2-from/works.js';
 import { make as bathOf } from '../1-world/2-from/bath.js';
 import { make as faceOf } from '../1-world/2-from/face.js';
 import { make as soakOf } from '../1-world/2-from/soak.js';
+import { make as fallsOf } from '../1-world/2-from/falls.js';
 // 병과 짐승:
 const pick = (from, names, who) => {
   const o = {};
@@ -116,6 +117,7 @@ export const wire = (land, { seed, strict }) => {
     bath = bathOf({ things: T, ground: own.ground.read, known, truth }),
     soak = soakOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, truth, known }),
     face = faceOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, breeze, bonds, mantle, soak, truth, known }),
+    falls = fallsOf({ things: T, bodies: own.bodies.read, burn, soak, time: own.time.read, truth, known }),
     turns = turnsOf({ things: T, soak, truth, known }),
     works = worksOf({ things: T, time: own.time.read, turns, bath, soak, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), truth, known }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm, works }),
@@ -205,6 +207,7 @@ export const wire = (land, { seed, strict }) => {
       bath,
       soak,
       face,
+      falls,
       // 병과 짐승:
     },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };

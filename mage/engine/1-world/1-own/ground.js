@@ -284,8 +284,8 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         wade(c, was);
         return { [why.air]: -(a + b) * KG };
       },
-      // 물이 한 분을 산다. mm 한 시간에 내리는 비 · to 덮인 칸에 내린 비가 떨어지는 칸(-1 그대로) · drip part 그 가운데 새어 떨어지는 칸과 몫 · caught 그릇이 받아 간 비 [[칸, kg]] · E S 벽이 가른 데 · sun 볕(0 ~ 1). 바깥과 드나든 것을 까닭마다 돌려준다
-      flow: ({ mm = 0, to, drip, part, caught = [], E, S, dry = 0 } = {}) => {
+      // 물이 한 분을 산다. mm 한 시간에 내리는 비 · lands 칸마다 땅에 닿은 비(kg. 없으면 고루) · E S 벽이 가른 데 · sun 볕(0 ~ 1). 바깥과 드나든 것을 까닭마다 돌려준다
+      flow: ({ mm = 0, lands, E, S, dry = 0 } = {}) => {
         const n = { rain: 0, come: 0, gone: 0, deep: 0, air: 0 },
           was = Float64Array.from(W),
           r = mm / 60000;
@@ -293,19 +293,10 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         R.wet++;
         if (r)
           for (let c = 0; c < NN; c++) {
-            const t = to ? to[c] : -1;
-            n.rain += r;
-            if (t < 0) W[c] += r;
-            else {
-              W[t] += r * (1 - part[c]);
-              if (part[c]) W[drip[c]] += r * part[c];
-            }
+            const m = lands ? lands[c] / KG : r;
+            W[c] += m;
+            n.rain += m;
           }
-        for (const [c, kg] of caught) {
-          const m = Math.min(W[c], kg / KG);
-          W[c] -= m;
-          n.rain -= m;
-        }
         // 산과 비탈에 내린 비가 늦게 내려온다
         const S0 = T.stream;
         if (river) {

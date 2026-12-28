@@ -6,7 +6,7 @@ import { sum } from '../0-kernel/heat.js';
 import { boil } from '../0-kernel/steam.js';
 import { ALIVE, ASH, COAL, HOT, MOST, TOP } from '../1-world/2-from/burn.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.rain', 'from.float', 'from.room'],
+  read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.float', 'from.room'],
   submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape', 'joins.untie', 'fire.turn', 'fire.out'],
   on: ['fire.light'],
 };
@@ -78,12 +78,9 @@ export const make = (read, submit, truth, known) => {
         todo.push([[['fire.out', o.k], ['things.turn', o.k, { heat: Math.min(0, 100 - T0) }]], o.k]);
         continue;
       }
-      /* 물이 앗아 가는 열(W): 떨어지는 비, 겉의 물, 타면서 풀려나는 생것의 물 */ const top = things.at(o.k, t).p,
-        x = things.form(o.k),
-        mm = sky.rain() ? sky.rain() * from.rain.at([top[0], top[1] + x.hi[1], top[2]]) : 0,
-        full = things.sips(o.k),
-        own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T) / boil(air)),
-        Q = ((mm / 3600) * (x.hi[0] - x.lo[0]) * (x.hi[2] - x.lo[2]) + own / T + (heat ? (W / heat) * sap : 0)) * boil(air),
+      /* 물이 앗아 가는 열(W): 겉의 물, 타면서 풀려나는 생것의 물. 떨어지는 비도 겉의 물이 된 것이다(flow) */ const full = things.sips(o.k),
+        /* 뜨거운 겉에는 물이 못 머문다: 되돌아오는 열과 겉에 담긴 열이 닿는 만큼 다 김이 된다 */ own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T + C * Math.max(0, T0 - 100)) / boil(air)),
+        Q = (own / T + (heat ? (W / heat) * sap : 0)) * boil(air),
         /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? TOP[1] : TOP[0],
         r = Math.max(0, Math.min(MOST, (s * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
         k = (T * HOT * A * l) / Math.max(1, C),

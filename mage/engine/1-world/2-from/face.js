@@ -44,13 +44,12 @@ export const make = ({ things, bodies, time, sky, breeze, bonds, mantle, soak, t
   const water = (k) => {
     const o = things.of(k),
       m = things.mix(o);
-    if (truth.kinds[o.kind]?.alive) return null;
     if (things.form(k).flows && mat(o).boils !== undefined) return { what: 'pool', kg: o.n, free: 1, leak: 1, slow: Infinity };
     const film = things.sips(k) * (o.s.wet ?? 0),
       T = o.s.heat ?? sky.air(time.now()),
       out = (pore) => seeps(1, things.form(k).half, T, pore);
     if (film > 1e-9) return { what: 'film', kg: film, free: 1, leak: 1, slow: film * out(1) };
-    if (bodies.of(k)?.alive) return null;
+    /* 산 것은 제 속의 물을 붙든다 */ if (bodies.of(k)?.alive || truth.kinds[o.kind]?.alive) return null;
     /* 마른 겉에도 공기가 물에 차면 이슬이 맺힌다 */ if (!(m.sap > 0) || m.sap > 0.99) return things.sips(k) > 0 ? { what: 'film', kg: 0, free: 1, leak: 1, slow: 0 } : null;
     /* 품은 물은 껍질이 새는 만큼만 */ return { what: 'sap', kg: things.own(k), free: free(m, things.damp(k)), bind: m.bind * things.form(k).kg * o.n, leak: soak.leaks(k), slow: (things.own(k) + things.lost(k)) * out(0) };
   };
