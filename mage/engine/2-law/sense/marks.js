@@ -15,7 +15,7 @@ export const make = ({ things, fire, from }, truth, known) => {
     const c = truth.kinds?.[o.kind]?.hue ?? truth.mats[known.kinds[o.kind].mat]?.hue;
     if (!c) return null;
     const v = tint(c, o.s).map((x) => Math.round(x * 10) / 10);
-    return v.some((x, i) => Math.abs(x - c[i]) >= 0.1) ? v : null;
+    /* 0.6 - 0.5 는 셈에서 0.1 에 조금 못 미친다 */ return v.some((x, i) => Math.abs(x - c[i]) > 0.0999) ? v : null;
   };
   // 겪어서 달라진 겉. 물건에도 그릇 속의 것에도 똑같이 보인다. d 코까지의 거리(m)
   const worn = (o, d) => {

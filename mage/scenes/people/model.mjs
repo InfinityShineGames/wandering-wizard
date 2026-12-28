@@ -11,6 +11,11 @@ const RATE = { hunger: 4.25 / 60, thirst: 5.4 / 60, cold: 0, lonely: 3 / 60, bre
 // 두 판의 다른 데. 1판은 문서에 적힌 대로, 문서에 없으면 가장 그대로 읽은 것
 export const V1 = { name: '1판', stuck: 'search', k: 0.3, n0: 2, top: 4, max: 1, c: 'use', body: 0, others: 0, theft: 'dislike', asked: 'free', after: 0, wake: 0, seen: 0, floor: -1, share: 0, own: 0, later: 0, rankBy: 'load', order: 'as is', danger: 0 };
 export const V2 = { name: '2판', stuck: 'end', k: 0.05, n0: 2, top: 4, max: 0.9, c: 'care', body: 1, others: 1, theft: 'loss', asked: 'price', after: 1, wake: 1, seen: 1, floor: 0, share: 1, own: 1, later: 1, rankBy: 'near', order: 'geometry', danger: 1 };
+// 3판: PEOPLE.md 2판의 식 그대로(3-3, 3-5, 3-7). ×0.2 · 0.8 · 60분 같은 어림은 뺐다. 4판: 거기서 깨진 데를 고친 것
+export const V3 = { ...V2, name: '3판', k: 0.3, top: 99, max: 1, c: 'doc', N: 60, uu: 1, theft: 'regain', after: 0, p: 'doc', q: 'doc', lone: 'doc', fade: 0, hmin: 0, lose: 'pain' };
+export const V4 = { ...V3, name: '4판', c: 'gap', fade: 365, hmin: -1, q: 'sec', lone: 'bond' };
+/* 5판(작은 것): h 를 한 수가 아니라 「여기서 저기 사이」로 둔다. 작은 부탁을 들어준 것은 아래끝만, 마다하거나 해친 것은 위끝만 옮긴다. 첫 폭은 1 이 아니라 0.4 */
+export const V5 = { ...V4, name: '5판', span: 1, wide: 0.4 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)), d = (a, b) => Math.abs(a - b);
 let ids = 0;
 // 사람. p 는 한 줄 위의 자리(m). go 걷는 빠르기의 몫(0이면 못 움직인다). kg 몸. with 나와 겪은 것은 M 에 따로
@@ -60,8 +65,25 @@ const load = (V, me, b, W, dt = 0, add = {}) => FEEL.reduce((s, g) => s + bear(g
 // 겪은 것 M.get(id) { use 있어서 하루에 덜 드는 몫(-1 ~ 1), care [그 사람이 나를 위한 만큼 -1 ~ 1, …], days 함께 산 날 }
 const mem = (m, f) => m.M.get(f.id) ?? { use: 0, care: [], days: 0, ways: {} };
 const back = (V, m, f) => { const e = mem(m, f); return (e.care ?? []).reduce((s, v) => s + v, 0) / ((e.care?.length ?? 0) + V.n0); };
+/* 보통 하루 사는 값: 샘과 밭이 300m 에 있는 사람이 하루에 드는 것 */ const DAYS = new Map();
+export const dayCost = (m) => { const k = m.n.성미 + ' ' + m.n.부지런 + ' ' + m.tired; if (!DAYS.has(k)) DAYS.set(k, (living(V2, m, { ...m, r: { ...RATE }, not: new Set(), go: 1 }, [{ key: 's', p: m.p + 300, e: { thirst: 34 }, inf: 1, n: 1, sec: 0.2 }, { key: 'f', p: m.p + 300, e: { hunger: 27 }, inf: 1, n: 1, sec: 25 }]) / weight(ALL, H(m))) * DAY); return DAYS.get(k); };
+/* 다친 만큼 x 가 다 나을 때까지 견디는 것(life.js 의 ail, 하루에 30 낫는다) */ export const ail = (x) => pile(x, -30 / DAY, x / (30 / DAY));
+/* 문서의 식 */ export const bond = (V, a, n, w) => cl(a + ((1 - a) * n) / (n + V.N) - w / (w + V.N), 0, 1);
+/* 겪은 것을 문서의 단위(날)로. hits 맞은 것마다 다친 만큼 */ export const tally = (V, m, f) => { const e = mem(m, f), D = dayCost(m); return { n: (e.days ?? 0) * (V.fade ? Math.min(1, (V.fade / 0.693) / Math.max(1, e.days ?? 1)) : 1) + (e.spent ?? 0), w: (e.hits ?? (e.care ?? []).filter((v) => v <= -1).map(() => 40)).reduce((s, x) => s + ail(x) / D, 0) + (e.w ?? 0) }; };
+/* h: 처음은 내가 그 처지면 나를 위했을 만큼, 겪을 때마다 놀란 만큼 */ /* 문서: 0.5 + 0.5 x / (|x| + u(G + K)). 4판: 그 사람의 h 는 h - u 와 h + u 사이 어디쯤이다. 거기서 K/G 를 넘을 몫이 p 다. 그러면 「h + u(했나 - p)」가 겪은 뒤의 한가운데와 딱 맞는다 */
+export const comply = (V, h, u, G, K) => ((x) => (V.c === 'gap' ? cl(0.5 + (0.5 * x) / (u * G + 1e-9), 0, 1) : 0.5 + (0.5 * x) / (Math.abs(x) + u * (G + K) + 1e-9)))(h * G - K);
+export const step = (V, u) => (V.square ? u * u : u);
+export const unsure = (V, n) => V.uu / Math.sqrt(1 + n);
+const HURT = ail(40);
+/* 어긋남 x: 겪은 일마다 u × (했나 - p) 를 쌓은 것. 때린 것도 「안 때릴 수 있었는데 안 그랬다」는 같은 줄이다 */ export const gapOf = (V, m, f) => { const e = mem(m, f), { n, w } = tally(V, m, f), h0 = bond(V, V.k * 0.5, n, V.c === 'gap' ? 0 : w), [y, x] = e.ways?.did ?? [0, 0], L = [...Array(y).fill([500, 80, 1]), ...Array(x).fill([500, 80, 0]), ...(V.c === 'gap' ? (e.care ?? []).filter((v) => v <= -1).map(() => [HURT, 100, 0]) : [])]; let h = h0, c = 0;
+  if (V.span) { let lo = -V.wide, hi = V.wide, no = 0; for (const [G, K, did] of L) { const x = K / G - h0; if (did) no = 0; else if (G !== HURT) no++; /* 처음 마다하면 셋에 하나만 h 탓, 거듭될수록 몰랐거나 힘들었을 몫이 준다 */ const q = did || G === HURT ? 1 : Math.min(1, no / 3); if (did) { if (x > lo) { lo += q * (x - lo); hi = Math.max(hi, x + 0.1); } } else if (x < hi) { hi -= q * (hi - x); lo = Math.min(lo, hi - 0.1); } c++; } h = cl(h0 + (lo + hi) / 2, -1, 1); return { h, n: c, x: h - h0, u: Math.max(0.03, (hi - lo) / 2) }; }
+  for (const [G, K, did] of L) { const u = V.c === 'gap' ? V.uu * Math.sqrt(2 / (2 + c)) : unsure(V, c), p = comply(V, h, u, G, K); if (V.c === 'gap' && p === 0 && !did) continue; h = cl(h + step(V, u) * (did - p) * (V.c === 'gap' && !did && G !== HURT ? 1 / 3 : 1), V.hmin, 1); c++; } return { h, n: c, x: h - h0 }; };
+export const regard = (V, m, f) => gapOf(V, m, f);
+const askP = (V, m, f, G, K, p0) => (V.p === 'doc' ? ((q) => comply(V, q.h, V.span ? q.u : V.c === 'gap' ? V.uu * Math.sqrt(2 / (2 + q.n)) : unsure(V, q.n), G, K))(regard(V, m, f)) : will(V, m, f, p0));
 export const care = (V, m, f) => {
   const e = mem(m, f), b = V.k * m.n.인정;
+  if (V.c === 'doc') { const { n, w } = tally(V, m, f); return bond(V, b, n, w); }
+  /* 4판: 정(함께 지낸 것)에서, 그 사람이 내 짐작보다 나를 가볍게 친 만큼을 뺀다. w 는 없다 */ if (V.c === 'gap') return cl(bond(V, b, tally(V, m, f).n, 0) + Math.min(0, gapOf(V, m, f).x), 0, 1);
   /* 1판: 없으면 더 드는 몫 + 인정. 더하는지는 문서에 없다 */ if (V.c === 'use') return cl((e.use ?? 0) + b, -1, V.max);
   /* 2판: 쓸모는 내가 드는 것에 이미 있다. 여기에는 정만: 함께 산 날과, 그 사람이 나를 위하던 만큼 */ const w = (e.days ?? 0) / ((e.days ?? 0) + 60), k = back(V, m, f);
   return cl(b + (V.max - b) * (w * 0.5 + 0.5 * Math.max(0, k)) * Math.max(0, 1 + 2 * Math.min(0, k)) + (V.floor < 0 ? 1.5 * Math.min(0, k) : 0) - (V.floor < 0 ? 0 : b * -Math.min(0, k)), V.floor, V.max);
@@ -70,6 +92,10 @@ export const care = (V, m, f) => {
 const guess = (V, m, f) => cl(V.k * 0.5 + (V.c === 'use' ? (mem(m, f).use ?? 0) : back(V, m, f)), -1, 1);
 // 해 줄 만큼: 첫 짐작 p0 을 겪은 번 수로 고친다
 const will = (V, m, f, p0) => { const [y, n] = mem(m, f).ways?.did ?? [0, 0]; return (y + V.n0 * p0) / (y + n + V.n0); };
+// 외로움(3-7): 끝 60, 반쯤 오르는 데 여섯 시간. 하루를 그대로 견디는 것
+export const LONE = { end: 60, half: 360 };
+export const lone = (x, n = 720) => { let s = 0; for (let t = 0; t < n; t += 10, x += ((LONE.end - x) * 6.93) / LONE.half) s += (10 * x * x * x) / 1e4; return s; };
+export const press = (x) => (x * x * x) / 1e4;
 const soft = (v, s) => (v > 0 ? v / (v + s) : 0);
 // ── 후보 ── S { me, P 사람들, W 물건, C 몸을 덮을 것, jobs 둘이 할 일 }
 export const options = (V, me, S) => {
@@ -87,7 +113,7 @@ export const options = (V, me, S) => {
   /* 남이 할 듯하면(p): 지금 내가 가는 값은, 기다려 볼 때 늦어서 잃는 것에서 헛걸음할 만큼을 뺀 것(2판) */ const go = (f, need, cost, late, k = 1) => ((p, all) => (p > 0 && all > cost ? -p * cost + (1 - p) * Math.min(all - cost, (all / need) * late) : all - cost))(covered(f, need), k * need + stay(f, need));
   /* 남이 할 만큼(2판): 곁에서 본 사람마다, 나라면 이 값에 갈까. 벌써 가고 있으면 거의 간다, 그대로 있는 것을 본 만큼 준다 */
   const covered = (f, need, mine) => !V.others ? 0 : 1 - F.filter((h) => h !== f && h.go > 0 && h.awake).reduce((q, h) => {
-    const cost = u(h) * walk(h, h.far ?? d(h.p, f.p)) + (h.risk ?? 0) * 200 * weight(ALL, H(me)), p0 = h.going === f ? 0.95 : soft(V.k * 0.5 * need - cost, cost + 1) * (walk(h, d(h.p, f.p)) <= walk(me, d(me.p, f.p)) ? 1 : 0.5);
+    const cost = u(h) * walk(h, h.far ?? d(h.p, f.p)) + (h.risk ?? 0) * 200 * weight(ALL, H(me)), p0 = h.going === f ? 0.95 : V.q !== undefined ? comply(V, care(V, me, f), 1, need, cost) : soft(V.k * 0.5 * need - cost, cost + 1) * (walk(h, d(h.p, f.p)) <= walk(me, d(me.p, f.p)) ? 1 : 0.5);
     return q * (1 - (V.n0 * p0) / (V.n0 + (h.going === f ? 0 : h.still ?? 0)));
   }, 1);
   /* 누가 구해도 나에게 오는 것은 같으므로 이것도 남이 할 만큼(go) 안에 든다. 그 사람이 살아서 곁에 있는 것이 나에게 드는 것(2판): 쓸모와 위험은 정이 아니라 내 살림값에 든다. need 만큼 살려 놓을 때 */ const stay = (f, need) => (V.danger ? (need / (need + 100 * weight(DAY, H(me)))) * (mem(me, f).use ?? 0) * living(V, me, me, W.concat({ key: '늘', p: me.p + 300, e: { hunger: 27, thirst: 34 }, inf: 1, sec: 5, n: 1 })) : 0);
@@ -101,9 +127,11 @@ export const options = (V, me, S) => {
         const seen = S.eyes ?? 0.5, k = c.get(mine) ?? 0;
         /* 들키면 잃는 것. 1판은 「싫어해서 내가 잃는 것」뿐이라 그 사람이 나에게 하던 만큼. 2판은 거기에 그 사람이 잃은 만큼 되갚음 + 정직(들키지 않아도 드는 것) */
         const hurt = load(V, me, mine, W2) - load(V, me, mine, W);
-        v -= V.theft === 'dislike' ? seen * Math.max(0, mem(me, mine).use ?? 0) * living(V, me, me, W) * 0.1 : (seen + (1 - seen) * 0.5 * me.n.정직) * (Math.max(0, hurt) + 60 * u(me) * (0.5 + me.n.정직));
+        /* 그 사람이 다시 얻는 데 드는 것(3판): 제 것 아닌 데서 가장 싼 길로. 못 움직이면 끝까지 */ const g1 = Object.keys(t.e)[0], regain = Math.min(...W.filter((q) => q !== t && !q.of && q.e?.[g1]).map((q) => (mine.go > 0 ? (u(mine) * (2 * walk(mine, d(mine.p, q.p)) + q.sec) * t.e[g1]) / q.e[g1] : Infinity)), mine.go > 0 ? u(mine) * SEEK : (100 + END[g1]) * weight(DAY, H(me)));
+        if (V.theft === 'regain') v = L(me, W, dt) - L(me, W2, dt, add.get(me)) - u(me) * dt - (k + me.n.정직 + (1 - me.n.정직) * seen) * (V.c === 'gap' ? /* 다시 얻을 때까지 견디는 것까지 */ Math.max(regain, hurt) : regain);
+        else v -= V.theft === 'dislike' ? seen * Math.max(0, mem(me, mine).use ?? 0) * living(V, me, me, W) * 0.1 : (seen + (1 - seen) * 0.5 * me.n.정직) * (Math.max(0, hurt) + 60 * u(me) * (0.5 + me.n.정직));
         o('가져간다:' + t.key, v, { of: mine });
-        /* 달라고 한다 */ const need = load(V, me, me, W, dt) - load(V, me, me, W2, dt, add.get(me)), p = will(V, me, mine, soft(guess(V, me, mine) * need - hurt, Math.abs(hurt) + 1));
+        /* 달라고 한다 */ const need = load(V, me, me, W, dt) - load(V, me, me, W2, dt, add.get(me)), p = askP(V, me, mine, need, V.p === 'doc' ? regain : hurt, soft(guess(V, me, mine) * need - hurt, Math.abs(hurt) + 1));
         if (mine.awake && !mine.away) o('달란다:' + t.key, p * (all(dt) - all(dt, W2, add)) - u(me) * dt - 1, { p });
       } else o('먹는다:' + t.key, v);
     }
@@ -143,14 +171,14 @@ export const options = (V, me, S) => {
   }
   /* 묻는다: 풀 길을 모르는 느낌 */ for (const g of ['thirst', 'hunger']) if (rule(V, me, me, W, g).none && W.some((t) => t.e?.[g])) for (const f of rank) if (f.awake) {
     const t = W.find((q) => q.e?.[g] && !f.not.has(q.key)), k = { ...me, not: new Set() };
-    if (t) o('묻는다:' + g + '→' + (f.tag ?? f.id), will(V, me, f, soft(guess(V, me, f) * 500 - 1, 5)) * (load(V, me, me, W) - load(V, me, k, W)) - 1 - u(me) * walk(me, Math.max(0, d(me.p, f.p) - 15)));
+    if (t) o('묻는다:' + g + '→' + (f.tag ?? f.id), askP(V, me, f, 500, 1, soft(guess(V, me, f) * 500 - 1, 5)) * (load(V, me, me, W) - load(V, me, k, W)) - 1 - u(me) * walk(me, Math.max(0, d(me.p, f.p) - 15)));
   }
   /* 둘이 할 일(들보): need 힘, win 하면 앞으로 덜 드는 것, min 걸리는 분 */ for (const j of S.jobs ?? []) {
     const who = j.of ?? me, k = who === me ? 1 : (c.get(who) ?? 0);
     if (who === me && (me.kgf ?? 40) >= j.need) o('혼자 든다', j.win - u(me) * j.min * (1 + j.need / 40));
     if (who === me) for (const f of rank) if (f.awake && f.go > 0) {
       const his = u(f) * (j.min + 2 * walk(f, d(f.p, j.p))), solo = (me.kgf ?? 40) >= j.need ? j.win - u(me) * j.min * (1 + j.need / 40) : 0;
-      /* 1판은 그 사람이 제 일을 급히 두고 있는지 안 본다 */ const his0 = S.jobs.find((q) => q.of === f), p = will(V, me, f, soft(guess(V, me, f) * (j.win - solo) - his, his));
+      /* 1판은 그 사람이 제 일을 급히 두고 있는지 안 본다 */ const his0 = S.jobs.find((q) => q.of === f), p = askP(V, me, f, j.win - solo, his + (his0 && V.p === 'doc' ? his0.late ?? 0 : 0), soft(guess(V, me, f) * (j.win - solo) - his, his));
       const wait = V.after && his0 && his0.asked ? his0.min : 0, mul = V.after && his0 ? p * 0.2 : p;
       o('청한다→' + (f.tag ?? f.id), mul * (j.win - u(me) * j.min) - (V.asked === 'price' ? p : 1) * Math.max(0, c.get(f)) * his - 1 - walk(f, d(f.p, me.p)) * 2 - wait * 2, { f, p });
     }
@@ -160,9 +188,10 @@ export const options = (V, me, S) => {
   /* 말을 건다(외로움). 자는 사람은 깬다: 깨면 못 잔 만큼 */ if (S.talk) for (const f of rank) {
     const near = 12 * (0.3 + (mem(me, f).days ?? 0) / ((mem(me, f).days ?? 0) + 60)), dt = 20 + walk(me, d(me.p, f.p)), win = load(V, me, me, W, dt) - load(V, me, me, W, dt, { lonely: near }), his = f.awake ? 0 : pile(f.sleepy ?? 60, 0, 60);
     o('말을 건다→' + (f.tag ?? f.id), win + c.get(f) * (f.awake ? load(V, me, f, W, 20) - load(V, me, f, W, 20, { lonely: near }) : -his) - u(me) * (walk(me, d(me.p, f.p))) - (V.wake && !f.awake ? his * 0.3 : 0) - (V.danger ? Math.max(0, -(mem(me, f).use ?? 0)) * 100 * dt : 0), { f });
-    /* 곁에 있기만 한다: 말이 오가는 것의 반. 1판에도 「함께 있거나 말이 오간 만큼」이라고 적혀 있으나 후보에는 없다 */ if (V.wake) o('곁에 있는다→' + (f.tag ?? f.id), (c.get(f) > 0.02 ? 1 : 0) * (load(V, me, me, W, dt) - load(V, me, me, W, dt, { lonely: near / 2 })) - u(me) * walk(me, d(me.p, f.p)) - Math.max(0, -(mem(me, f).use ?? 0)) * 100 * dt, { f });
+    if (V.lone === 'doc' || V.lone === 'bond') { const t = 20, rel = V.lone === 'bond' ? 12 * c.get(f) : near, w2 = lone(me.g.lonely) - lone(cl(me.g.lonely - rel, 0, 100)), go2 = u(me) * walk(me, d(me.p, f.p)) + Math.max(0, -(mem(me, f).use ?? 0)) * 100 * t; O.pop(); o('말을 건다→' + (f.tag ?? f.id), w2 * 0.999 + c.get(f) * (f.awake ? w2 * 0.5 : -his) - go2 - 1, { f }); o('곁에 있는다→' + (f.tag ?? f.id), w2 * (f.awake ? 0.99 : 1) - go2, { f }); }
+    else /* 곁에 있기만 한다: 말이 오가는 것의 반. 1판에도 「함께 있거나 말이 오간 만큼」이라고 적혀 있으나 후보에는 없다 */ if (V.wake) o('곁에 있는다→' + (f.tag ?? f.id), (c.get(f) > 0.02 ? 1 : 0) * (load(V, me, me, W, dt) - load(V, me, me, W, dt, { lonely: near / 2 })) - u(me) * walk(me, d(me.p, f.p)) - Math.max(0, -(mem(me, f).use ?? 0)) * 100 * dt, { f });
   }
   return O.sort((a, b) => b.v - a.v || (V.order === 'geometry' && a.f && b.f ? b.f.p - a.f.p : 0));
 };
 export const pick = (V, me, S) => ((O) => ({ ...O[0], all: O, tie: O[1] && Math.abs(O[0].v - O[1].v) < 1e-6 ? O[1].name : null }))(options(V, me, S));
-export { mem, back, load, living, owe, rule, u, H, cl, soft, walk, d };
+export { pile, END, weight, ALL, mem, back, load, living, owe, rule, u, H, cl, soft, walk, d };

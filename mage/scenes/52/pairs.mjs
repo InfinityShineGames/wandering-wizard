@@ -14,7 +14,7 @@ const P = {
   },
   // 까닭: 가진 먹을 것의 수. 한 끼를 몇 번에 나눠 먹나. 같은 배고픔이면 앞에 든 것을 한두 번에 먹어야 한다
   조금씩: () => {
-    for (const n of (process.env.N ? [+process.env.N] : [6, 60])) { const w = yard({ H: 0.4, n, food: ['구운 마'], who: { body: { hunger: 70, thirst: 5 } } }); const D = w.did(1).filter((d) => d.act.do === 'gulp' && d.act.what.like !== '개울물').map((d) => +d.n.toFixed(2)); say(D.length <= 4, n + '개일 때 먹은 몸짓', D.length, '번', D.join(' '), '배고픔', g(w).hunger); }
+    for (const n of (process.env.N ? [+process.env.N] : [6, 60])) { const w = yard({ H: 0.4, n, food: ['익은 마'], who: { body: { hunger: 70, thirst: 5 } } }); const D = w.did(1).filter((d) => d.act.do === 'gulp' && d.act.what.like !== '개울물').map((d) => +d.n.toFixed(2)); say(D.length <= 4, n + '개일 때 먹은 몸짓', D.length, '번', D.join(' '), '배고픔', g(w).hunger); }
   },
   // 까닭: 누울 데가 물속인가. 떨고 있는 밤에 개울 바닥에 누워 본다
   물속눕기: () => {
@@ -35,7 +35,7 @@ const P = {
   },
   // 까닭: 그 느낌이 저절로 금세 풀리나. 서 있으면 한 시간에 15 풀리는 배김을, 누워서 재어 하루에 7.5 풀린다고 센다
   배김: () => {
-    for (const [sore, bad] of [[0, 1], [60, 0], [60, 1]]) { const w = yard({ H: 0, n: 20, food: ['구운 마'], who: { body: { hunger: 45, thirst: 5, sore } }, mut: (l) => bad && l.body.find((r) => r.b === 1 && r.do === 'gulp').l.push({ what: 'sore', rate: 1.25, for: 14400 }) }); const t = until(w, () => w.did(1).some((d) => d.act.do === 'gulp' && d.act.what.like === '구운 마'), 4, 30); say(t < 60, '배김', sore, bad ? '먹으면 5 배긴다고 앎' : '그런 앎 없음', '· 처음 먹기까지', t.toFixed(0), '분 · 그때 배고픔', g(w).hunger, '배김', g(w).sore); }
+    for (const [sore, bad] of [[0, 1], [60, 0], [60, 1]]) { const w = yard({ H: 0, n: 20, food: ['익은 마'], who: { body: { hunger: 45, thirst: 5, sore } }, mut: (l) => bad && l.body.find((r) => r.b === 1 && r.do === 'gulp').l.push({ what: 'sore', rate: 1.25, for: 14400 }) }); const t = until(w, () => w.did(1).some((d) => d.act.do === 'gulp' && d.act.what.like === '구운 마'), 4, 30); say(t < 60, '배김', sore, bad ? '먹으면 5 배긴다고 앎' : '그런 앎 없음', '· 처음 먹기까지', t.toFixed(0), '분 · 그때 배고픔', g(w).hunger, '배김', g(w).sore); }
   },
   // 까닭: 한 번에 삼킨 만큼. 처음 보는 흐르는 것을 0.4 마시고 안 것이, 같은 것 8 앞에서도 이어지나
   새물: () => {

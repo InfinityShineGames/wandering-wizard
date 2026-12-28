@@ -19,6 +19,8 @@ const PACE = 81 /* 걷는 빠르기(m/분) */,
   FARTHEST = 5,
   /* 겪어 본 데가 없는 것의 거리의 칸(m) */ AWAY = [0.4, 0.8, 1.6],
   /* 이 안이면 같은 데다(m) */ HERE = 0.5,
+  /* 지금 하늘이 이만큼(분) 지나면 반쯤만 남아 있을 줄로 여긴다. 잠정 · 앞날을 이 때들(분)로 끊어 그린다 */ STAY = 120,
+  CUTS = [60, 180, 360],
   /* 겪어 재 본 가장 먼 틈 둘레. 이보다 멀면 서로 달라지게 하지 않는다 */ REACH = 1,
   /* 얹힌 것으로 보는 옆 거리. 걷은 것을 이만큼 옆에, 가져온 것을 사는 데에서 이만큼 옆에 놓는다(m). 잠정 */ COVER = 0.2,
   ASIDE = 0.7,
@@ -39,7 +41,9 @@ export const make = (C, M, W, X) => {
   if (!A) return {};
   const lidded = (m, p) => X.T.lid(m, p, once(m, 'blocks', () => M.blocks(m))),
     N = linesOf(A),
-    MINE = new WeakMap();
+    MINE = new WeakMap(),
+    UNDER = new WeakMap(),
+    MIX = new WeakMap();
   // 셈은 몸 하나를 읽는다. 나도 몸이고, 남의 몸은 내가 믿는 대로다(as). m.whose 는 그 몸을 떠올린 사람이다
   const root = (m) => m.whose ?? m,
     walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE),
@@ -80,7 +84,7 @@ export const make = (C, M, W, X) => {
         on = bare(m, 'go', s),
         off = bare(m, 'stand', s),
         up = (g) => ((on[g] ?? off[g] ?? 0) - (off[g] ?? 0)) / 60;
-      return toil(tired, left, lazy(m), up('tired'), -(bare(m, 'lie', '밤').tired ?? 0) / 60) + harm(m, { sick: up('sick') * 60, hurt: up('hurt') * 60 }) / 60;
+      return toil(tired, left, lazy(m), up('tired'), best(m, 'lie', 'tired')) + harm(m, { sick: up('sick') * 60, hurt: up('hurt') * 60 }) / 60;
     },
     now = (m) => once(m, 'now', () => move(m, m.self.g.tired, left(m))),
     usual = (m) => once(m, 'usual', () => move(m, 25, 480)),
@@ -93,7 +97,22 @@ export const make = (C, M, W, X) => {
       return o;
     },
     dark = (m) => darkAt((m.t % 86400) / 3600) > 0.7,
-    sky = (m, p) => (m.sky?.rain && !(p && lidded(m, p)) ? '비' : dark(m) ? '밤' : '낮'),
+    /* 하늘은 이름이 아니라 지각한 양이다. 겪은 하늘들과 닮은 몫 [[몇째, 0 ~ 1], …]. p 가 덮인 데면 떨어지는 것이 안 닿는 하늘로 */ sky = (m, p) => ((L) => (p && lidded(m, p) ? under(m, L) : L))(once(m, 'sky', () => A.skyOf({ ...m.sky, light: m.light }))),
+    under = (m, L) => {
+      if (!UNDER.has(L)) UNDER.set(L, blend(L.map(([i, w]) => [A.skies[i].rain ? A.skyOf({ ...A.skies[i], rain: 0, wets: 0 }) : [[i, 1]], w])));
+      return UNDER.get(L);
+    },
+    /* 몫들을 몫대로 섞은 것 */ blend = (Q) => {
+      const o = new Map();
+      for (const [L, x] of Q) for (const [i, w] of L) o.set(i, (o.get(i) ?? 0) + w * x);
+      return [...o].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    },
+    /* 그 시각의 여느 하늘. lid 덮인 데 */ hour = (m, h, lid) => ((L) => (lid ? under(m, L) : L))(A.hour(h)),
+    HOURS = Array.from({ length: 24 }, (_, h) => h),
+    /* 어두운 동안과 밝은 동안의 여느 하늘 */ DARK = blend(((L) => L.map((h) => [A.hour(h), 1 / L.length]))(HOURS.filter((h) => darkAt(h) > 0.7))),
+    LIGHT = blend(((L) => L.map((h) => [A.hour(h), 1 / L.length]))(HOURS.filter((h) => !(darkAt(h) > 0.7)))),
+    /* 그 하늘에 누우면 잠들어 깰 때까지의 분 */ sleeps = (L) => L.reduce((s, [i, w]) => s + w * A.sleeps(i), 0),
+    /* 그 자세로 있으면 하루 가운데 가장 나은 때에 분마다 풀리는 만큼 */ best = (m, pose, g) => kept(m, pose + g, () => Math.max(...HOURS.map((h) => -(bare(m, pose, A.hour(h))[g] ?? 0) / 60)), 'heal'),
     /* 겪어 고친 것이 물려받은 것을 덮는다. m.know { 무엇: { 느낌: 하나마다 달라지는 만큼 } }. 고칠 때마다 m.kv 가 오른다 */ mine = (m, key, from, f = (e) => e) => {
       const L = shelf(m).L;
       if (!L.has(key)) L.set(key, m.know[key] ? f({ ...(from() ?? {}), ...m.know[key] }) : from());
@@ -112,7 +131,15 @@ export const make = (C, M, W, X) => {
         k = A.trust(i);
       return { e: e && Object.fromEntries(Object.entries(e).map(([g, v]) => [g, g === 'sec' ? v : v * k])) };
     },
-    /* 아무것도 없이 그 자세로 있으면 한 시간에 */ bare = (m, pose, sk) => mine(m, 'p ' + pose + ' ' + sk, () => A.bare(pose, sk)),
+    /* 아무것도 없이 그 자세로 있으면 한 시간에. L 하늘의 몫 */ bare = (m, pose, L) => {
+      if (!MIX.has(L)) MIX.set(L, L.map(([i, w]) => i + ':' + Math.round(w * 1000)).join());
+      return kept(m, pose + MIX.get(L), () => {
+        const o = {};
+        for (const [i, w] of L) for (const [g, v] of Object.entries(later(m, 'p ' + pose + ' ' + i, naked(m, pose, i)))) o[g] = (o[g] ?? 0) + v * w;
+        return o;
+      }, 'at');
+    },
+    /* 그 하늘 하나에서 */ naked = (m, pose, i) => mine(m, 'p ' + pose + ' ' + i, () => A.bare(pose, i)) ?? {},
     /* 깔고 · 덮고 누우면 한 시간에 */ laidOn = (m, i, how) => mine(m, how[0] + ' ' + A.same(i), () => { const l = like(m, i, (b) => laidOn(m, b, how)); return l ? l.e : A.laid(i, how); }),
     /* 그것에서 d 만큼 떨어져 있으면 한 시간에. 겪어 고친 것은 거리의 칸마다 */ beside = (m, i, d) => (d >= 2 * (A.gaps(i).at(-1) ?? AWAY.at(-1)) ? null : kept(m, i * 1e6 + Math.round(d * 1e4), () => {
       const l = like(m, i, (b) => beside(m, b, d)),
@@ -156,12 +183,13 @@ export const make = (C, M, W, X) => {
     }),
     /* 벌써 한 일이 앞으로 마저 할 만큼: 마음에 남은 것마다 */ due = (m, g) => Object.entries(m.trace).reduce((s, [key, n]) => s + (after(m, key)?.[g] ?? 0) * n * LATE, 0),
     /* 제 몸으로 하는 것 */ self = (m) => A.self().map((o) => ({ do: o.do, e: later(m, 's ' + o.do, mine(m, 's ' + o.do, () => o.e, plain)) })),
-    /* 아무것도 안 하면 분마다 오르는 만큼. 밤에만 오르는 것은 밤의 몫만 */ rise = (m, g) => kept(m, g, () => Math.max(0, ((bare(m, 'stand', '낮')[g] ?? 0) + (bare(m, 'stand', '밤')[g] ?? 0)) / 120), 'rise'),
+    /* 아무것도 안 하면 분마다 달라지는 만큼. 하루를 고르게 */ mean = (m, g) => kept(m, g, () => HOURS.reduce((s, h) => s + (bare(m, 'stand', A.hour(h))[g] ?? 0), 0) / 1440, 'rise'),
+    rise = (m, g) => Math.max(0, mean(m, g)),
     /* 몸의 느낌 모두: 필요마다, 그리고 앓는 만큼과 다친 만큼 */ all = (b) => ({ ...b.g, sick: b.sick ?? 0, hurt: Math.min(100, Object.values(b.wounds ?? {}).reduce((s, v) => s + v, 0)) }),
     /* 지금의 몸. 이미 삼킨 것이 마저 풀 만큼은 풀린 것으로, 마저 앓게 할 만큼은 앓는 것으로 친다. 앞으로 더 아쉬워질 만큼은 그때 가서 겪는다. 삼키기 · 있기 · 앞날 셈이 모두 이것에서 시작한다 */ state = (m) =>
       once(m, 'state', () => Object.fromEntries(Object.entries(all(m.self)).map(([g, x]) => [g, Math.max(0, Math.min(100, x + (m.self.g[g] === undefined ? due(m, g) : Math.min(0, due(m, g)))))]))),
     /* 그만큼 앓거나 다치면 다 나을 때까지 견디는 것. 하루에 낫는 만큼은 누워 있어 보니 그렇더라는 것에서 */ ail = (m, g, x) => {
-      const r = kept(m, g, () => Math.max(...['stand', 'sit', 'lie'].flatMap((q) => ['낮', '밤'].map((s) => -(bare(m, q, s)[g] ?? 0) / 60)), MEND / DAY), 'heal');
+      const r = Math.max(best(m, 'stand', g), best(m, 'sit', g), best(m, 'lie', g), MEND / DAY);
       return pile(x, -r, Math.min(100, Math.max(0, x)) / r);
     },
     /* 함께 오는 해 [[지금보다 더 앓고 다치는 만큼을 나을 때까지, 더 나빠질 데가 남은 만큼(분마다)], …]. 앓는 것도 다치는 것도 저마다 끝이 있다 */ toll = (m, e, n = 1) => {
@@ -216,7 +244,7 @@ export const make = (C, M, W, X) => {
       /* 이대로 두면 몇 분 뒤에 그 보람이 없어지나 */ till = (s) => {
         /* 흐르는 물가는 마르지 않고, 새지 않더라는 것에 담긴 것은 그대로 있다 */ if (s.shore || s.in) return Infinity;
         const u = lid(s),
-          own = Math.max(0, A.ends(s.kin) - (m.t - s.was) / 60);
+          own = Math.max(0, A.ends(s.kin, sky(m, s.p)[0][0]) - (m.t - s.was) / 60);
         return u && own + age(u.s) >= 0 ? Math.max(0, u.keep - age(u.s)) : own;
       },
       rows = (s) => {
@@ -310,7 +338,7 @@ export const make = (C, M, W, X) => {
   // 그 바닥을 덮은 물. 없으면 null. 거기 앉거나 누우면 물에 몸을 대는 것이다
   const pool = (m, p) => (C.shore.length && C.land.deep(m, p[0], p[2]) > 0.02 ? A.kin({ like: C.shore.reduce((a, o) => (gap(o.p, p) < gap(a.p, p) ? o : a)).like, n: 1 }).i : null);
   const rates = (m, T, p, pose, sk, { bed, wrap, extra } = {}) => {
-    const e = { ...kept(m, pose + sk, () => later(m, 'p ' + pose + ' ' + sk, bare(m, pose, sk)), 'at') },
+    const e = { ...bare(m, pose, sk) },
       add = (q) => {
         for (const n in q ?? {}) e[n] = (e[n] ?? 0) + q[n];
       };
@@ -375,7 +403,7 @@ export const make = (C, M, W, X) => {
       for (const g of gaps(m, j)) put(aside(w.b.p, from, g), x, w.min);
       /* 잠자리에 누워서도 그 곁이면 */ for (const t of I.bed) if (t.from === 0 && !t.hid && !topped(T, t) && beside(m, j, gap(t.p, w.b.p))) put(t.p, { ...x, bed: t }, w.min + walk(m, w.b.p, t.p));
     }
-    if (m.sky?.rain || night) for (const p of X.T.roofs(m, 3)) put(p, {}, walk(m, from, p));
+    /* 덮인 데 */ for (const p of X.T.roofs(m, 3)) put(p, {}, walk(m, from, p));
     /* 곁에 있거나 깔거나 덮으면 어떨지 모르는 것들. 저마다 가장 가까운 것 하나 */ if (guess)
       for (const [i, Q] of I.kin) {
         const t = Q.filter((t) => t.from === 0 && !t.hid && !t.s.in && t.s.hand === undefined && !shut(m, t.p)).sort((a, b) => walk(m, from, a.p) - walk(m, from, b.p))[0],
@@ -439,13 +467,13 @@ export const make = (C, M, W, X) => {
   };
   // 하룻밤을 보낼 만한 데마다 [수고, { 느낌: 거기서 날마다 자면 하루에 드는 것 }, 거기서 다치고 앓을 만큼]
   const beds = (m, T, from) => {
-    const len = A.sleeps('밤') || 480,
+    const len = sleeps(DARK) || 480,
       G = felt(m),
-      day = bare(m, 'stand', '낮'),
+      day = bare(m, 'stand', LIGHT),
       R = [];
     for (const o of spots(m, T, from, 1)) {
       if (o.pose !== 'lie') continue;
-      const e = rates(m, T, o.p, 'lie', lidded(m, o.p) || !m.sky?.rain ? '밤' : '비', o);
+      const e = rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, o);
       R.push([usual(m) * o.min, Object.fromEntries(G.map((g) => [g, daily(m, g, (day[g] ?? 0) / 60, e[g] ?? 0, len)])), harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => !G.includes(g)).map(([g, k]) => [g, k * len])))]);
     }
     return R;
@@ -728,7 +756,8 @@ export const make = (C, M, W, X) => {
   // 지금 어떻게 있고 곁에 무엇이 있나 [[무엇, 얼마나 0 ~ 1], …]. 달라진 것의 덕은 이것들에 돌아간다
   const about = (m, me) => {
     const p = me.p,
-      L = ['p ' + (me.act?.do === 'go' ? 'go' : me.pose) + ' ' + sky(m, p)];
+      L = [],
+      pose = me.act?.do === 'go' ? 'go' : me.pose;
     if (me.act?.do === 'force') L.push('w');
     for (const s of things(m)) {
       if (s.in || s.hand !== undefined) continue;
@@ -742,15 +771,15 @@ export const make = (C, M, W, X) => {
     }
     for (const s of borne(m)) L.push('n ' + A.same(s.kin) + ' ' + band(s.kin, 0));
     if (pool(m, p) !== null) L.push('u ' + A.same(pool(m, p)));
-    return [...[...new Set(L)].map((k) => [k, 1]), ...Object.keys(me.g).filter((g) => edge(me.g[g]) > 0.01).map((g) => ['x ' + g, edge(me.g[g])])];
+    return [...sky(m, p).map(([i, w]) => ['p ' + pose + ' ' + i, w]), ...[...new Set(L)].map((k) => [k, 1]), ...Object.keys(me.g).filter((g) => edge(me.g[g]) > 0.01).map((g) => ['x ' + g, edge(me.g[g])])];
   };
   // 그것에 대해 지금 믿는 것
   const belief = (m, key) => {
     const [k, a, b] = key.split(' ');
-    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? bare(m, a, b) : k === 'n' ? beside(m, +a, +b) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
+    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
   /* 아무것도 안 해도 한 시간에 달라지던 만큼. 자세와 하늘 가운데 가장 큰 것 */ const IDLE = {};
-  for (const pose of ['stand', 'sit', 'lie']) for (const s of ['낮', '밤', '비']) for (const [g, v] of Object.entries(A.bare(pose, s))) IDLE[g] = Math.max(IDLE[g] ?? 0, v, -v);
+  for (const pose of ['stand', 'sit', 'lie']) for (const i of A.skies.keys()) for (const [g, v] of Object.entries(A.bare(pose, i))) IDLE[g] = Math.max(IDLE[g] ?? 0, v, -v);
   // 덕을 돌릴 거리 하나: 무엇을 얼마나, 지금 믿는 것, 얼마나 겪어 봤나. 처음 기억에 있는 것은 날마다 겪어 온 것이다
   const cue = (m, key, x) => {
     const late = key.startsWith('l '),
@@ -813,8 +842,7 @@ export const make = (C, M, W, X) => {
               return Math.max(0, living(m, world(m, things(m).flatMap((s) => (s !== t.s ? [s] : s.n > n + 0.05 ? [{ ...s, n: s.n - n }] : [])))).sum - Z.sum) / n;
             }),
       sk = sky(m, p),
-      up = bare(m, 'stand', sk),
-      r0 = (g) => (up[g] ?? 0) / 60,
+      r0 = (g) => mean(m, g),
       /* 느낌이 그만큼인 채로 하루를 견디는 것. 한 일이 나아지게 했는지를 이것으로 안다 */ whole = (g, k) => bear(m, g, k, 0, DAY),
       /* 그 길로 삼키는 것의 이름 */ keyOf = (o) => (o.odd ? { try: o.odd } : o.self ? { self: 1 } : o.t?.s.hand !== undefined ? { hand: o.t.s.hand } : { at: spot((o.t ?? o.make.b).p) });
     /* 지닌 것을 가지고 거기 가면 거기 있는 것과 지닌 것이 서로 어떻게 되나(불붙은 것을 든 채 눕는 잠자리) */ const drag = (o) => {
@@ -826,6 +854,25 @@ export const make = (C, M, W, X) => {
       /* 까닭 모르게 달라지던 데의 기억: 거기서는 그만큼 또 달라지고, 떨어진 데일수록 덜하다고 여긴다 */ drift = (e, q) => Object.fromEntries([...new Set([...Object.keys(e), ...Object.keys(R)])].map((g) => [g, (e[g] ?? 0) + (R[g] ? ((d) => R[g].v / (1 + (d / R[g].r) * (d / R[g].r)) / (1 + (m.t - R[g].t) / FADE))(gap(R[g].p, q)) : 0)])),
       S = spots(m, T, p, 0, 1).map((o) => ((s) => ({ o, s, e: drift(rates(m, T, o.p, o.pose, s, o), o.p) }))(sky(m, o.p))),
       R0 = drift(rates(m, T, p, 'stand', sk), p),
+      /* 거기 그렇게 n 분을 at 분 뒤부터 있으면 [[느낌마다 분마다, 몇 분], …]. 하늘은 한동안은 지금 같고, 뒤로 갈수록 그 시각의 여느 하늘이다. e 지금 하늘에서의 빠르기 */ lasting = (q, pose, e, at, n) => {
+        const lid = lidded(m, q),
+          h = (m.t % 86400) / 3600,
+          L = [];
+        for (let a = at, k = 0; a < at + n - 1e-9; k++) {
+          const b = Math.min(at + n, Math.max(a + 1e-9, CUTS[k] ?? Infinity));
+          if (b > a + 1e-8) {
+            const mid = (a + b) / 2,
+              w = 1 / (1 + (mid / STAY) * (mid / STAY)),
+              x = bare(m, pose, sky(m, q)),
+              y = bare(m, pose, hour(m, h + mid / 60, lid)),
+              r = { ...e };
+            for (const g of new Set([...Object.keys(x), ...Object.keys(y)])) r[g] = (r[g] ?? 0) + ((1 - w) * ((y[g] ?? 0) - (x[g] ?? 0))) / 60;
+            L.push([r, b - a]);
+          }
+          a = b;
+        }
+        return L;
+      },
       F = felt(m),
       ALL_G = [...F, 'sick', 'hurt'],
       cap = (v) => Math.max(0, Math.min(100, v)),
@@ -866,7 +913,7 @@ export const make = (C, M, W, X) => {
       /* 선 채로 여기 이대로 있는 것과 견주어 나은 만큼. t 분 걸리고, 수고와 축나는 것이 w 드는 것 */ gain = (L, add, w) => {
         const t = L.reduce((s, [, n]) => s + n, 0),
           k = Math.round(t * 100);
-        if (!idle.has(k)) idle.set(k, cost([[R0, t]]));
+        if (!idle.has(k)) idle.set(k, cost(lasting(p, 'stand', R0, 0, t)));
         return idle.get(k) - cost(L, add) - w;
       },
       /* 어떨지 모르는 것(key)을 dose 만큼 해 보는 값. 훨씬 낫거나 그대로거나 훨씬 나쁘거나로 어림한다(여섯에 하나, 넷, 하나). 나으면 앞으로 그 길로 산다. 나쁜 쪽은 겁이 많을수록 무겁게 친다. K 그 길로 한 번 나서는 수고 */ luck = (key, dose, K, look) => {
@@ -882,11 +929,11 @@ export const make = (C, M, W, X) => {
         }, 0);
       },
       /* 무엇이 가장 많이 풀리나 */ lead = (add) => F.reduce((a, g) => ((k) => (k > a.k ? { g, k } : a))(owe(g, G[g]) - owe(g, cap(G[g] + (add[g] ?? 0)))), { g: null, k: 0 });
-    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead };
+    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead };
   });
   const cand = (m, x0) => {
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
-      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
+      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
       wait = [];
     x.gauge('for', Z.sum);
     for (const g of felt(m)) x.gauge(g, whole(g, G[g]));
@@ -961,14 +1008,14 @@ export const make = (C, M, W, X) => {
       let best = null;
       for (const { o, s, e } of S) {
         const D = o.min + (o.wait ?? 0),
-          full = o.pose === 'lie' && A.sleeps(s) ? A.sleeps(s) : o.odd ? 30 : Math.min(DAY / 4, Math.max(0, ...F.filter((g) => e[g] < 0 && G[g] > 0).map((g) => (G[g] + (R0[g] ?? 0) * D) / -e[g]))) || 30,
+          full = o.pose === 'lie' && sleeps(s) >= 1 ? sleeps(s) : o.odd ? 30 : Math.min(DAY / 4, Math.max(0, ...F.filter((g) => e[g] < 0 && G[g] > 0).map((g) => (G[g] + (R0[g] ?? 0) * D) / -e[g]))) || 30,
           long = Math.min(full, most - D);
         if (!(long > 0) || (most < Infinity && full <= long)) continue;
-        /* 한 번에 이만큼씩 하고 다시 따진다 */ const once1 = Math.min(o.pose === 'lie' && most === Infinity && A.sleeps(s) ? 480 : 30, long),
+        /* 한 번에 이만큼씩 하고 다시 따진다 */ const once1 = Math.min(o.pose === 'lie' && most === Infinity && sleeps(s) >= 1 ? 480 : 30, long),
           name = { pose: o.pose, ...(o.odd ? { try: o.odd } : {}), ...(o.make ? { on: spot(o.make.b.p), with: o.make.a.s.hand === undefined ? spot(o.make.a.p) : 'hand' } : o.odd || o.p === p || gap(o.p, p) < 0.6 ? {} : { at: spot(o.p) }) },
           g = lead(Object.fromEntries(F.map((g) => [g, (e[g] - (R0[g] ?? 0)) * long]))).g ?? 'wet',
           w = v * o.min * X.spent(m, g, name) + (o.make ? spoil(o.make) : 0) + drag(o),
-          u = gain([[R0, D], [e, long]], null, w) + (o.odd ? luck(o.odd, long / 60, v * o.min, (o.bed ?? o.wrap)?.s) : 0);
+          u = gain([...lasting(p, 'stand', R0, 0, D), ...lasting(o.p, o.pose, e, D, long)], null, w) + (o.odd ? luck(o.odd, long / 60, v * o.min, (o.bed ?? o.wrap)?.s) : 0);
         if (u > 0 && (!best || u / (D + long) > best.v) && (o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) best = { o, e, name, g, v: u / (D + long), D: D + long, win: G[g] === undefined ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + (e[g] ?? 0) * once1)), once1 };
       }
       if (!best) continue;
@@ -977,7 +1024,7 @@ export const make = (C, M, W, X) => {
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
     x.due(n);
-    /* 어떻게 있나: 선 채로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: cost([[drift(rates(m, T, p, pose, sk), p), n]]) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
+    /* 어떻게 있나: 선 채로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: cost(lasting(p, pose, drift(rates(m, T, p, pose, sk), p), 0, n)) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
     x.need('rest', { D: n, loss: () => 0, stay: 1, ...(x.L.length ? { may: 1 } : {}) }, () => [...(m.self.pose === best ? [] : [{ act: { do: 'pose', pose: best } }]), { act: { do: 'rest' }, for: Math.round(60 * Math.min(60, n)) }], {});
   };
   // 아는 대로라면 그랬어야 할 것과 달리, 지금 느낌마다 분마다 달라지고 있는 만큼. 돌아본 뒤로 겪은 것에서 센다. 알아챌 만큼 어긋난 것만
@@ -1098,7 +1145,7 @@ export const make = (C, M, W, X) => {
       }
       m.ep.last = m.t;
       m.ep.now = about(m, v.self);
-      return jolted || (was && m.sky && !was.rain !== !m.sky.rain) ? 1 : 0;
+      return jolted || (was && m.sky && A.skyOf({ ...was, light: m.light })[0][0] !== A.skyOf({ ...m.sky, light: m.light })[0][0]) ? 1 : 0;
     },
     // 눈으로 둘러본 데는 가 본 데다. 고르기만 하고 못 간 데는 아니다
     round: (m, v) => {
