@@ -1,5 +1,5 @@
 // 쏟은 물은 땅의 물이다. 그릇 밖에 놓이거나 떨어져 닿은 물은 거기 있는 것을 식히고 적시고 땅으로 간다. 뜨거운 것에 닿은 물은 김이 되며 그 열을 앗아 간다: 불이 꺼지는 것도 그래서다.
-export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.kept', 'things.dry', 'things.form', 'things.boxes', 'bodies.of', 'fire.of', 'time.now', 'ground.cellOf', 'from.burn'], submit: ['things.lose', 'things.turn', 'ground.pour', 'fire.out', 'bodies.need'], on: ['things.place'] };
+export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.kept', 'things.sips', 'things.form', 'things.boxes', 'bodies.of', 'fire.of', 'time.now', 'ground.cellOf', 'from.burn'], submit: ['things.lose', 'things.turn', 'ground.pour', 'fire.out', 'bodies.need'], on: ['things.place'] };
 import { nearest, sum } from '../0-kernel/heat.js';
 // 끼얹은 물이 닿는 거리(m) · 이보다 식으면 불이 꺼진다(도, burn 과 같다) · 물 1kg에 씻기는 때 · 단단한 것은 맞은 물의 이만큼만 머금는다 · 떨어진 데서 이만큼은 튀어 오른다(m). 잠정
 const REACH = 0.35,
@@ -46,7 +46,7 @@ export const make = (read, submit, truth, known) => {
       };
     /* 남은 물은 때를 씻고 스민다. 부드러운 것은 다 머금고 단단한 것은 겉만 젖는다 */ for (const b of rest > 1e-9 ? L : []) {
       if (bodies.of(b.k)) ops.push(['bodies.need', b.k, { dirt: -WASH * rest * met(b) }]);
-      const full = things.dry(b.k) * (mat(b).sip ?? 0),
+      const full = things.sips(b.k),
         kg = Math.min((rest / L.length) * met(b) * (mat(b).soft ? 1 : SKIM), full * (1 - (b.s.wet ?? 0)));
       if (!(kg > 1e-6)) continue;
       ops.push(['things.turn', b.k, { wet: kg / full }], ['things.lose', o.k, kg, o.at]);

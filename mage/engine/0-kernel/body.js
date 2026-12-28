@@ -14,7 +14,7 @@ export const SHIFT = 1.25;
 export const MOUTH = { stand: 0.9, sit: 0.42, kneel: 0.58, crawl: 0.22, lie: 0.1 };
 // 떠서 버티다 이만큼 지치면 허우적거리는 것이 겉으로 보인다. 잠정
 export const FLAIL = 85;
-// 배에 들어가는 양(kg). 씹어 삼킨 것은 1kg이 1L쯤이다. 60kg 어른이 2L, 몸무게를 따른다. 잠정
+// 배에 들어가는 양(L). 60kg 어른이 2L, 몸무게를 따른다. 잠정
 export const bellyOf = (kg) => kg / 30;
 // 배가 이만큼 차면 더 먹고 마시지 않는다. 잠정
 export const STUFFED = 0.9;

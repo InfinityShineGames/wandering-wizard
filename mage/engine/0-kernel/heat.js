@@ -48,6 +48,13 @@ export const plume = (W, z) => {
     up = s < 0.08 ? 797 : s < 0.2 ? 62.9 / s : 21.6 / (s * s13 * s13);
   /* 더운 김이 스치며 25W/㎡·도, 불길의 빛이 검은 겉의 열에 셋 */ return 25 * up + (RAD / 3) * (four(20 + up) - four(20));
 };
+// 오르는 더운 김에서 옆으로 d m 벗어난 데에 남는 몫. 가운데가 가장 세고 종 모양으로 약해지며, z m 오르면 그 폭이 0.12z 만큼 넓어진다(Heskestad 1984). 불의 겉에 붙은 김의 두께 2cm 는 잠정
+export const strays = (d, z) => {
+  if (d <= 0) return 1;
+  const b = 0.02 + 0.12 * Math.max(0, z),
+    x = (d / b) * (d / b);
+  /* e 의 -x 제곱을 나눗셈으로 */ return 1 / (1 + x * (1 + (x / 2) * (1 + (x / 3) * (1 + x / 4))));
+};
 // a 에서 쪽 u(길이 1)로 n m 를 가는 동안 상자 속에 든 토막 [처음, 끝]. 안 지나면 null
 export const chord = (b, a, u, n) => {
   let t0 = 0,

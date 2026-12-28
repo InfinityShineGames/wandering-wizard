@@ -1,8 +1,9 @@
 // 열이 옮겨 간다. 온도가 있는 것은 모두 식으면서 그만큼을 닿은 것과 보이는 것과 둘레의 공기에 준다. 불은 그 가운데 제 열을 만들어 내는 하나일 뿐이다
+// 품은 물이 있는 것은 속이 100도를 못 넘고, 마른 껍질이 그 열을 막는 만큼 겉만 더 뜨거워진다(skin)
 // 놓였든 입었든 쥐었든 졌든 담겼든 삼켰든 같다. 젖은 것은 마르고, 생것은 품은 물이 빠지고, 끓는 것은 졸고, 붙을 만큼 뜨거워지면 불이 옮는다. 숨진 몸도 여느 물건처럼 식는다
 // 셋보다 많은 함수를 제출하는 까닭: 한 덩이의 열이 온도와 김과 붙는 것과 몸의 추위로 한꺼번에 나타난다
 export const needs = {
-  read: ['things.of', 'things.hot', 'things.near', 'things.dry', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds'],
+  read: ['things.of', 'things.hot', 'things.near', 'things.dry', 'things.own', 'things.sips', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds'],
   submit: ['things.turn', 'things.lose', 'fire.light', 'ground.bake', 'bodies.need'],
 };
 import { DEBT, kindles, level, meet, settle, STEAM, sum } from '../0-kernel/heat.js';
@@ -18,13 +19,15 @@ const SAME = 2,
   TAKES = 0.3,
   /* 이보다 뜨거운 것은 보이는 것까지 데운다(도) · 거기까지의 거리(m) */ GLOWS = 60,
   SEES = 2,
+  /* 겉으로 드나드는 열(W/㎡·도) · 마른 껍질이 열을 옮기는 빠르기(W/m·도). 빵 껍질과 마른 나무의 값 사이. 잠정 */ FACE = 35,
+  CRUST = 0.1,
   /* 살 겉과 몸속의 온도(도) */ SKIN = 33,
   CORE = 36.5;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, fire, time, sky, ground, from } = read,
     { kinds } = known;
   const mat = (o) => truth.mats[kinds[o.kind].mat],
-    /* 물기가 많아 끓는 것: 물, 국 */ boils = (o) => kinds[o.kind].flows && (mat(o).boils ?? ((truth.kinds[o.kind]?.eat?.L ?? 0) > 0 ? 100 : 0)),
+    /* 물기가 많아 끓는 것: 물, 국 */ boils = (o) => kinds[o.kind].flows && (mat(o).boils ?? 0),
     heatOf = (o) => things.dry(o.k) * (mat(o).c ?? 1000) + (things.kg(o.k) - things.dry(o.k)) * 4190;
   // 속에 든 것까지 [물건, …]
   const all = (o) => [
@@ -34,24 +37,20 @@ export const make = (read, submit, truth, known) => {
       .sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.n - b.n || (a.s.heat ?? 0) - (b.s.heat ?? 0) || (a.s.wet ?? 0) - (b.s.wet ?? 0)))
       .flatMap(all),
   ];
-  // 품은 물(kg)과, 1kg 이 그 물을 뺀 무게
-  const raw = (x) => {
-    const s = mat(x).sap ?? 0;
-    return s ? (things.dry(x.k) / (1 - s * (x.s.sere ?? 0))) * s : 0;
-  };
   // 물 kg 이 이것에서 마른다. 겉의 물이 먼저고, 품은 물이 그다음이다. 남은 kg 을 돌려준다. part 데워진 몫, 그 몫이 마른 만큼(bare)도 함께 센다
   const dries = (ops, x, kg, part = 1) => {
-    const full = things.dry(x.k) * (mat(x).sip ?? 0),
+    const full = things.sips(x.k),
       a = Math.min(kg, (x.s.wet ?? 0) * full),
-      sap = raw(x),
-      b = sap ? Math.min(kg - a, sap * (1 - (x.s.sere ?? 0))) : 0;
+      sap = things.own(x.k),
+      b = Math.min(kg - a, sap);
     if (!(a + b > 1e-9)) return kg;
-    const near = ((x.s.wet ?? 0) * full + sap * (1 - (x.s.sere ?? 0))) * part,
+    const near = ((x.s.wet ?? 0) * full + sap) * part,
       bare = part < 1 ? Math.min(1 - (x.s.bare ?? 0), (a + b) / Math.max(1e-9, near)) : 0;
-    ops.push(['things.turn', x.k, { ...(a > 1e-9 ? { wet: -a / full } : {}), ...(b > 1e-9 ? { sere: b / sap } : {}), ...(bare > 1e-6 ? { bare } : {}) }, truth.why.air]);
+    ops.push(['things.turn', x.k, { ...(a > 1e-9 ? { wet: -a / full } : {}), ...(b > 1e-9 ? { sere: ((1 - (x.s.sere ?? 0)) * b) / sap } : {}), ...(bare > 1e-6 ? { bare } : {}) }, truth.why.air]);
     return kg - a - b;
   };
-  /* 불이 붙을 만큼 말랐나: 통째로 말랐거나, 불 쪽 껍질이 말랐다 */ const sere = (x) => (x.s.bare ?? 0) > 0.98 || (!((x.s.wet ?? 0) > WET) && !(raw(x) * (1 - (x.s.sere ?? 0)) > WET * things.dry(x.k)));
+  /* 불이 붙을 만큼 말랐나: 통째로 말랐거나, 불 쪽 껍질이 말랐다 */ const sere = (x) => (x.s.bare ?? 0) > 0.98 || (!((x.s.wet ?? 0) > WET) && !(things.own(x.k) > WET * things.dry(x.k)));
+  /* 마른 껍질이 막는 만큼: 껍질을 지나는 어려움 ÷ 겉을 지나는 어려움. 불 쪽만 말랐으면 그 껍질이 */ const crust = (x, part) => (FACE * things.form(x.k).half[0] * Math.max(x.s.sere ?? 0, part < 1 ? part * (x.s.bare ?? 0) : 0)) / CRUST;
   // 데워지거나 식을 것들의 번호 → 셈의 한 칸
   const node = (o, t, air) => {
     const h = o.at.worn ?? o.at.back ?? o.k,
@@ -174,7 +173,8 @@ export const make = (read, submit, truth, known) => {
     const { o, L, C, R, heat } = n,
       ops = [],
       soup = L.filter((x) => boils(x)),
-      wets = L.filter((x) => x.s.wet > 1e-6 || raw(x) * (1 - (x.s.sere ?? 0)) > 1e-6);
+      film = L.filter((x) => x.s.wet > 1e-6),
+      face = new Map();
     let now = r.T,
       left = r.wet;
     if (soup.length) {
@@ -189,21 +189,40 @@ export const make = (read, submit, truth, known) => {
         now = top + (kg * STEAM) / C;
       }
     }
-    if (wets.length) {
-      /* 마른 만큼 김이 되고, 남은 물이 있는 동안 100도를 못 넘는다 */ left += Math.max(0, C * (now - 100));
+    if (film.length) {
+      /* 마른 만큼 김이 되고, 겉에 물이 있는 동안 100도를 못 넘는다 */ left += Math.max(0, C * (now - 100));
       now = Math.min(now, 100);
       let kg = left / STEAM;
-      for (const x of wets) kg = dries(ops, x, kg, x === o ? R.part : 1);
+      for (const x of film) kg = dries(ops, x, kg, x === o ? R.part : 1);
       left = kg * STEAM;
     }
     now += left / C;
+    /* 겉이 마른 뒤에는 속의 물이 껍질을 지나온 열만큼만 김이 된다 */ const raw = now > 100 && !film.length ? L.filter((x) => things.own(x.k) > 1e-6) : [];
+    if (raw.length) {
+      const self = raw[0] === o,
+        part = (x) => (x === o ? R.part : 1),
+        r = raw.map((x) => crust(x, part(x))),
+        S = raw.map((x) => (x === o ? n.A : things.form(x.k).skin * x.n)),
+        /* 저 하나면 둘레가 밀어 넣는 만큼 · 그릇에 들었으면 그릇과 속이 맞는 데까지 */ k = self ? (T * FACE * S[0]) / C : (T * FACE * sum(S.map((v, i) => v / (1 + r[i])))) / C,
+        over = self ? ((now - 100) * (1 + k)) / Math.max(1e-9, k) : (now - 100) / (1 + k);
+      let more = 0;
+      raw.forEach((x, i) => {
+        const J = (T * FACE * S[i] * over) / (1 + r[i]);
+        more += dries(ops, x, J / STEAM, part(x)) * STEAM;
+        face.set(x.k, (over * r[i]) / (1 + r[i]));
+      });
+      now = (self ? 100 : 100 + over) + more / C;
+    }
     const gone = new Set(ops.filter((x) => x[0] === 'things.lose' && x[2] >= things.of(x[1]).n - 1e-9).map((x) => x[1]));
     for (const x of L) {
       if (gone.has(x.k)) continue;
       const cool = now - air < SAME && !n.warms,
-        d = (cool ? 0 : now) - (x.s.heat ?? 0),
+        /* 속에 물이 있는 것은 물이 끓는 온도다 */ at = face.has(x.k) ? Math.min(now, 100) : now,
+        d = (cool ? 0 : at) - (x.s.heat ?? 0),
+        hot = (cool ? 0 : (face.get(x.k) ?? 0)) - (x.s.skin ?? 0),
         m = mat(x);
       if (Math.abs(d) > 0.05) ops.push(['things.turn', x.k, { heat: d }]);
+      if (Math.abs(hot) > 0.5 || (hot && !face.has(x.k))) ops.push(['things.turn', x.k, { skin: hot }]);
       if (x.s.bare && (cool || !n.warms)) ops.push(['things.turn', x.k, { bare: -Math.min(x.s.bare, cool ? 1 : T / 3600) }]);
       /* 붙을 만큼 뜨거워졌나: 제 온도로든, 쬐는 열로든, 닿은 데의 온도로든 */ if (!m.crit || !sere(x)) continue;
       const w = from.cloak.of(x);
@@ -213,7 +232,7 @@ export const make = (read, submit, truth, known) => {
           if (!by && !y.body && y.T > now && kindles(w, m.crit, meet(from.cloak.of(y.o), y.T, w, now), 0, T)) by = y.o.k;
         }
       const y = ground.level(n.p[0], n.p[2]);
-      /* 붙은 겉은 붙는 온도다 */ if (by && (y === null || y <= things.boxes(x.k, t)[0].c[1])) ops.push(['fire.light', { k: x.k, t, from: by }], ['things.turn', x.k, { heat: Math.max(0, level(m.crit, 20) - (cool ? 0 : now)) }]);
+      /* 붙은 겉은 붙는 온도다 */ if (by && (y === null || y <= things.boxes(x.k, t)[0].c[1])) ops.push(['fire.light', { k: x.k, t, from: by }], ['things.turn', x.k, { heat: Math.max(0, level(m.crit, 20) - (cool ? 0 : at)) }]);
     }
     O.push(...ops);
   };

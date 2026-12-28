@@ -43,6 +43,7 @@ import { make as floatOf } from '../1-world/2-from/float.js';
 import { make as growth } from '../1-world/1-own/growth.js';
 import { make as turnsOf } from '../1-world/2-from/turns.js';
 import { make as worksOf } from '../1-world/2-from/works.js';
+import { make as bathOf } from '../1-world/2-from/bath.js';
 // 병과 짐승:
 const pick = (from, names, who) => {
   const o = {};
@@ -185,6 +186,7 @@ export const wire = (land, { seed, strict }) => {
       // 만들기와 자람:
       turns,
       works,
+      bath: bathOf({ things: T, ground: own.ground.read, known, truth }),
       // 병과 짐승:
     },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };
