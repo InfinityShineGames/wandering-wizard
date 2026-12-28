@@ -101,7 +101,7 @@ export const wire = (land, { seed, strict }) => {
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read, things: T, time: own.time.read, ground: own.ground.read }),
     cloak = cloakOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, known, truth }),
-    bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, ground: own.ground.read, dug: () => own.ground.rev('floor'), cloak, wind: (k) => breeze.on(k).v }),
+    bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, ground: own.ground.read, dug: () => own.ground.rev('floor') + ' ' + own.joins.rev(), cloak, wind: (k) => breeze.on(k).v }),
     burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, rev: S.rev, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
     clear = (a, b) => !between(S.blocks(), a, b),
     room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, breeze, burn, cloak, soil: cloak.earth, known }),

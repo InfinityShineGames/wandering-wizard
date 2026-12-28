@@ -67,7 +67,7 @@ export const make = ({ things, soak, truth, known }) => {
       /* 때가 물로 간다. 천은 저마다 머금을 수 있는 만큼에 비례해 물을 나눠 먹는다 */ const water = L.filter((o) => o.kind === r.soaks),
         cloth = L.filter((o) => o.kind === r.clean),
         W = water.reduce((s, q) => s + q.n, 0),
-        room = cloth.map((o) => soak.takes(o.k, Infinity).film),
+        room = cloth.map((o) => soak.room(o.k)),
         F = flow(W * LEFT, room.map((n, by) => ({ by, n, rate: n }))),
         drunk = room.reduce((s, _, i) => s + F.get(i), 0),
         ops = water.flatMap((q) => (drunk > 1e-9 ? [['things.lose', q.k, (drunk * q.n) / W, q.at]] : []));

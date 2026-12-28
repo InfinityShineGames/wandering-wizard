@@ -107,6 +107,7 @@ export const READS = {
   'from.rests': (k, x) => (x.still ? list([...new Set(x.F.rests(k).map((q) => q.k))].map((j) => (j ? ref(j) : '땅'))) : undefined),
   'from.full': PAIR,
   'from.borne': (k, x) => (x.still ? x.F.borne(k) : undefined),
+  'from.rides': (k, x) => (x.o.at.on !== undefined ? x.F.rides(k) : undefined),
   'from.gap': PAIR,
   'from.on': SAME('things.on'),
   'from.base': PAIR,
@@ -166,11 +167,16 @@ export const READS = {
   'from.sea': LAND,
   'from.deep': (k, x) => x.F.deep(x.p),
   'from.soak.leaks': (k, x) => x.F.soak.leaks(k),
+  'from.soak.room': (k, x) => x.F.soak.room(k),
   'from.soak.takes': (k, x) => x.F.soak.takes(k, 60),
   'from.float.draft': (k, x) => x.F.float.draft(k) ?? undefined,
   'from.float.hull': (k, x) => (x.f.flows ? undefined : x.F.float.hull(k)),
   'from.float.under': (k, x) => (x.b ? x.F.float.under(k, x.t) : undefined),
+  'from.float.swims': (k, x) => (x.b ? x.F.float.swims(k) : undefined),
+  'from.float.sinks': PAIR,
   'from.float.works': (k, x) => (x.b ? x.F.float.works(k) : undefined),
+  'from.float.swims': (k, x) => (x.b ? x.F.float.swims(k) : undefined),
+  /* 맹물(1000kg/㎥)에서 */ 'from.float.sinks': (k, x) => (x.f.flows ? undefined : x.F.float.sinks(k, 1000) || undefined),
   'from.float.at': PAIR,
   'from.falls.faces': SAME('things.form'),
   'from.falls.meet': DEED,
@@ -219,6 +225,7 @@ export const READS = {
   'from.mantle.split': SAME('from.mantle.spot'),
   'from.mantle.spot': (k, x) => (x.b || !x.still ? undefined : (({ w, ...s }) => (s.S ? s : undefined))(x.F.mantle.spot(k))),
   'from.mantle.ways': (k, x) => (x.b?.alive && x.still ? list(x.F.mantle.ways(k).map((q) => ({ ...q, k: q.k ? ref(q.k) : '바깥' }))) : undefined),
+  'from.blood.now': (k, x) => (x.b ? x.F.blood.now(k) : undefined),
   'from.mantle.FLESH': FIXED,
   'from.mantle.EARTH': FIXED,
   'from.mantle.WATER': FIXED,
@@ -291,6 +298,7 @@ export const LANDS = {
   'ground.moist': (x, z, q) => q.g.moist(x, z),
   'ground.runny': (x, z, q) => q.g.runny(q.c),
   'ground.level': (x, z, q) => q.g.level(x, z) ?? undefined,
+  'ground.under': '덮은 물의 깊이는 ground.water, 물낯은 ground.level 이다. 어느 칸의 물인지는 셈에만 쓴다',
   'ground.run': (x, z, q) => q.g.run(x, z),
   'ground.pool': (x, z, q) => q.g.pool(q.c) ?? undefined,
   'ground.soil': (x, z, q) => q.g.soil(x, z),
@@ -414,10 +422,8 @@ export const recorder = (w, { id, me, kinOf = () => {}, mind, kinds, old }) => {
       for (const i in F) if (!has.has(i) && F[i].at(-1) !== null) F[i].push(t, null);
     },
     /* 물건마다 마지막으로 적은 때와 그때의 물건 */ jotted = new Map();
-  {
-    const L = unsorted(w);
-    if (L.length) throw new Error(`tools/facts.mjs 에 아직 안 적힌 엔진의 읽는 것: ${L.join(' · ')}`);
-  }
+  /* 어떻게 묻는지 안 적힌 것이 있어도 하루는 뽑는다(하루를 재는 도구들이 이것을 쓴다). 막는 것은 facts.test.js 와 daypage.mjs 다 */ const left = unsorted(w);
+  if (left.length) console.error(`tools/facts.mjs 에 아직 안 적힌 엔진의 읽는 것: ${left.join(' · ')}`);
   // 이 사람이 있는 줄 아는 것 모두: 처음부터 알던 것, 살며 본 것, 지닌 것
   const believed = (m, C) => {
     const one = (o, x) => ({ like: o.like, n: o.n ?? 1, look: o.look ?? o, ...x }),
@@ -500,6 +506,7 @@ export const recorder = (w, { id, me, kinOf = () => {}, mind, kinds, old }) => {
         g = w.own.ground.read;
       return {
         meId: id(me),
+        ...(left.length ? { left } : {}),
         names: [...names.keys()],
         facts,
         known,

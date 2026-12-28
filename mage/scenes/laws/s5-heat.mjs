@@ -17,7 +17,7 @@ const r1 = (v) => (v === undefined ? '없음' : Math.round(v * 10) / 10), r2 = (
     ...Object.fromEntries([0.2, 0.5, 0.9].flatMap((f) => [['발' + f, box('나무', [0.7, 0.03, 0.95], { fill: f })], ['그물' + f, box('천', [0.7, 0.03, 0.95], { fill: f })]])), 그물005: box('천', [0.7, 0.03, 0.95], { fill: 0.05 }),
     고기: box('날것', [0.05, 0.05, 0.05]), 마른돌: box('돌', [0.05, 0.05, 0.05]), 잔가지: { mat: '나무', parts: [{ rod: [[0, 0.02, -0.15], [0, 0.02, 0.15]], r: 0.02 }] },
   },
-  mats = { 기름: { dens: 900, c: 2000, lead: 0.17, sip: 0 }, 가루물: { dens: 1600, c: 1000, lead: 0.5, sip: 0.25, boils: 100 } },
+  mats = { 기름: { dens: 900, c: 2000, lead: 0.17, sip: 0 }, 가루물: { dens: 1600, c: 1000, lead: 0.5, sip: 0.25, wick: 0.04, boils: 100 } },
   mk = (first, S = [], o = {}) => scene(first, { ...o, sky: o.sky ?? '맑음', more: { kinds: { ...kinds, ...o.kinds }, mats, top: { start: (o.at ?? 23) * 3600, first: S.map((s) => ({ s })), sky: steady({ ...NAMES[o.sky ?? '맑음'], air: { day: o.air?.[0] ?? 15, night: o.air?.[1] ?? 5 }, ...(o.wind === undefined ? {} : { wind: o.wind }), ...(o.rain ? { rain: o.rain } : {}), ...(o.veil === undefined ? {} : { cover: o.veil }) }), ...o.top }, truth: o.truth } }),
   lie = (k, p, x = {}) => man(k, p, { at: { p, dir: [0, 1], pose: x.pose ?? 'lie' }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, cold: x.cold ?? 0 }, clad: Array.from({ length: x.wears ?? 1 }, () => ({ kind: '옷' })), ...(x.kg ? { kg: x.kg } : {}), ...(x.tall ? { tall: x.tall } : {}) }),
   B = (w, n = 1) => w.own.bodies.read.all().find((b) => b.key === n),
