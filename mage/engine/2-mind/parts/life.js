@@ -175,7 +175,7 @@ export const make = (C, M, W, X) => {
           long = Math.min(full, most - D);
         if (!(long > 0) || (most < Infinity && full <= long)) continue;
         /* 한 번에 이만큼씩 하고 다시 따진다 */ const once1 = Math.min(o.pose === 'lie' && most === Infinity && sleeps(s) >= 1 ? 480 : 30, long),
-          name = { pose: o.pose, ...(o.odd ? { try: o.odd } : {}), ...(o.make ? { on: spot(o.make.b.p), with: o.make.a.s.hand === undefined ? spot(o.make.a.p) : 'hand' } : o.odd || o.p === p || gap(o.p, p) < 0.6 ? {} : { at: spot(o.p) }) },
+          name = { pose: o.pose, ...(o.free ? { free: 1 } : {}), ...(o.odd ? { try: o.odd } : {}), ...(o.make ? { on: spot(o.make.b.p), with: o.make.a.s.hand === undefined ? spot(o.make.a.p) : 'hand' } : o.odd || o.p === p || gap(o.p, p) < 0.6 ? {} : { at: spot(o.p) }) },
           g = lead(Object.fromEntries(F.map((g) => [g, (e[g] - (R0[g] ?? 0)) * long]))).g ?? 'wet',
           w = v * o.min * X.spent(m, g, name) + (o.make ? spoil(o.make) : 0) + drag(o) + (o.bed ? 0 : balks(o.pose, o.p)),
           l = o.odd ? luck(o.odd, long / 60, v * o.min, (o.bed ?? o.wrap)?.s) : 0,

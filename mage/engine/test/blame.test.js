@@ -40,10 +40,10 @@ const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url)),
   wall = (p, h) => ({ block: p, h }),
   /* 네 귀에 기둥을 박은 지붕 */ 지붕 = { mat: '나무', parts: [wall([0, 2.2, 0], [2, 0.05, 2]), ...[[-1.9, -1.9], [1.9, -1.9], [-1.9, 1.9], [1.9, 1.9]].map(([x, z]) => ({ mat: '나무', rod: [[x, -0.5, z], [x, 2.16, z]], r: 0.04 }))] },
   line = (a, b, sec) => (t) => a + (b - a) * Math.min(1, t / sec);
-/* clad 입은 것, first 놓인 것, feel { 느낌: 초 → 값 }, H 몇 시간, free 제가 고른다, mut 처음 기억을 바꾼다 */ const sits = ({ sky = {}, first = [], clad = ['옷'], feel = {}, body = {}, pose = 'stand', h = 10, H = 1.1, lit, free, mut = () => {} } = {}) => {
+/* clad 입은 것, first 놓인 것, feel { 느낌: 초 → 값 }, H 몇 시간, free 처음부터 제가 고른다, does 먼저 할 것(다 하면 제가 고른다), mut 처음 기억을 바꾼다 */ const sits = ({ sky = {}, first = [], clad = ['옷'], feel = {}, body = {}, pose = 'stand', h = 10, H = 1.1, lit, free, does = [{ act: { do: 'rest' }, for: 7200 }], mut = () => {} } = {}) => {
   const lived = JSON.parse(RAW);
   mut(lived);
-  const w = home([man(1, [0, 0, 0], { at: { pose }, clad: clad.map((kind) => ({ kind })), nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5 }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...body } })], first, { ground: { ...ground(), rain: '개울물' }, start: h * 3600, force: free ? {} : { 1: [[{ act: { do: 'rest' }, for: 7200 }]] }, more: { kinds: { ...Object.fromEntries(['개울물', '나뭇가지', '재', '옷', '흙'].map((k) => [k, K.kinds[k]])), 지붕, 두꺼운옷: { ...K.kinds.옷, hue: [0.9, 0.1, 0.1] } }, truth: { ...B.kinds, 두꺼운옷: B.kinds.옷 }, known: { lived }, top: { sky: steady(sky) } } }),
+  const w = home([man(1, [0, 0, 0], { at: { pose }, clad: clad.map((kind) => ({ kind })), nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5 }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...body } })], first, { ground: { ...ground(), rain: '개울물' }, start: h * 3600, force: free ? {} : { 1: [does] }, more: { kinds: { ...Object.fromEntries(['개울물', '나뭇가지', '디딤나무', '재', '옷', '흙'].map((k) => [k, K.kinds[k]])), 지붕, 두꺼운옷: { ...K.kinds.옷, hue: [0.9, 0.1, 0.1] } }, truth: { ...B.kinds, 두꺼운옷: B.kinds.옷 }, known: { lived }, top: { sky: steady(sky) } } }),
     M = w.bench.minds.get(w.k(1)),
     hear = M.receive,
     t0 = w.own.time.read.now();
@@ -51,7 +51,7 @@ const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url)),
     for (const g in feel) if (v.self) v.self.g[g] = feel[g](v.t - t0);
     return hear(v);
   };
-  if (lit) for (const q of w.T.all().filter((q) => q.kind === '나뭇가지')) w.own.fire.do.light({ k: q.k, t: t0 });
+  if (lit) for (const q of w.T.all().filter((q) => q.kind === lit)) w.own.fire.do.light({ k: q.k, t: t0 });
   /* 돌아볼 때마다 [[무엇, 받은 점수], …]. off 내다본 것과 어긋난 만큼 */ const R = [];
   let last = null;
   for (let t = 0; t < H * 3600; t += 20) {
@@ -61,7 +61,7 @@ const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url)),
     last = q;
     R.push((g) => ({ off: q.now[g] - Math.max(0, Math.min(100, q.was[g] + q.L.reduce((s, c) => s + (c.b?.[g] ?? 0) * c.x, 0))), got: q.know.filter((r) => r[1] === g).map(([k, , v]) => ((c) => [k, (v - (c.b?.[g] ?? 0)) * c.x])(q.L.find((c) => c.key === k))) }));
   }
-  return { m: w.mind(1), did: w.did(1), of: (g) => ((L) => ({ off: L.reduce((s, r) => s + r.off, 0), all: L.reduce((s, r) => s + r.got.reduce((n, [, v]) => n + v, 0), 0), at: (f) => L.reduce((s, r) => s + r.got.reduce((n, [k, v]) => n + (f(k) ? v : 0), 0), 0) }))(R.map((r) => r(g))) };
+  return { m: w.mind(1), holds: w.T.held(w.k(1)).length, did: w.did(1), of: (g) => ((L) => ({ off: L.reduce((s, r) => s + r.off, 0), all: L.reduce((s, r) => s + r.got.reduce((n, [, v]) => n + v, 0), 0), at: (f) => L.reduce((s, r) => s + r.got.reduce((n, [k, v]) => n + (f(k) ? v : 0), 0), 0) }))(R.map((r) => r(g))) };
 };
 yet('비 오는데 지붕 밑이라 안 추웠으면 그 덕을 안다. 어긋난 만큼의 반은 넘게. 한데서는 거꾸로 안다', () => {
   const sky = { rain: 12, cover: 1, air: { day: 28, night: 24 } },
@@ -81,7 +81,7 @@ yet('까닭 모르게 숨이 차오르면 거기 있던 것들을 탓한다. 안
   ok.ok(thick.all > 10, JSON.stringify(thick));
 });
 test('불 곁에서 덜 풀렸어도 여기가 춥다고 두 번 알지 않는다', () => {
-  const m = sits({ sky: { air: { day: 14, night: 10 } }, h: 21, pose: 'sit', lit: 1, first: [0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [0.07 * i, 0, 0.8 + 0.1 * i] } })), body: { cold: 40 }, feel: { cold: line(40, 35, 3600) } }).of('cold');
+  const m = sits({ sky: { air: { day: 14, night: 10 } }, h: 21, pose: 'sit', lit: '나뭇가지', first: [0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [0.07 * i, 0, 0.8 + 0.1 * i] } })), body: { cold: 40 }, feel: { cold: line(40, 35, 3600) } }).of('cold');
   ok.ok(m.off > 0 && m.all >= 0 && m.all <= m.off, JSON.stringify(m));
 });
 // 검토 63-5. 안 되더라는 것도 겪은 것이다
@@ -89,4 +89,13 @@ test('삼켜 보니 안 되던 것은 먹어 보려고 쥐지 않는다. 그런 
   const tries = (mut) => sits({ free: 1, mut, h: 9, H: 1.5, body: { hunger: 20 }, first: [0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [1 + i * 0.3, 0, 1] } })) }).did.filter((d) => d.do === 'gulp' && d.act.what.like === '나뭇가지').length,
     [knows, not] = [tries(() => {}), tries((l) => (l.body = l.body.filter((r) => !(r.do === 'gulp' && r.no))))];
   ok.ok(knows === 0 && not > 0, [knows, not].join());
+});
+// V의 하루(12-28 06:39): 불붙은 토막을 11분 쥐고 있으면서 「볼일을 보면 다친다」를 배웠다
+test('쥔 것에 데면 쥔 것을 탓하고 놓는다. 안 타는 것이면 탓하지 않는다', () => {
+  const hold = (lit) => sits({ lit, h: 12, H: 0.2, first: [{ kind: '디딤나무', at: { p: [0.3, 0, 0.7] } }], does: [{ act: { do: 'join', how: 'grip', what: { p: [0.3, 0, 0.7], like: '디딤나무' }, n: 1 } }, { act: { do: 'rest' }, for: 420 }] }),
+    [hot, cool] = [hold('디딤나무'), hold()],
+    held = (o) => Object.entries(o.m.know).filter(([k, e]) => /^n \d+ 0$/.test(k) && e.hurt >= 1);
+  ok.ok(hot.did.some((d) => d.how === 'grip' && !d.no) && cool.did.some((d) => d.how === 'grip' && !d.no), '장면이 틀렸다: 못 쥐었다');
+  ok.ok(held(hot).length && !hot.holds, JSON.stringify([hot.holds, hot.m.self.wounds, hot.m.know]));
+  ok.ok(!held(cool).length, JSON.stringify(cool.m.know));
 });

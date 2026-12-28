@@ -37,8 +37,7 @@ export const make = ({ things, blocks, rev, ground, sky, truth, known }) => {
   const count = () => {
     const { N, C } = ground,
       to = new Int32Array(N * N).fill(-1),
-      drip = new Int32Array(N * N).fill(-1),
-      part = new Float64Array(N * N),
+      low = new Float64Array(N * N),
       by = new Map(),
       seen = new Set(),
       done = new Set();
@@ -68,24 +67,20 @@ export const make = ({ things, blocks, rev, ground, sky, truth, known }) => {
             }
             const e = ground.cellOf(p + u[0] * 0.1, q + u[1] * 0.1);
             to[c] = e < 0 ? c : e;
+            low[c] = o.c[1] - o.e[1];
             if (soft(things.of(o.k))) {
               const s = by.get(o) ?? by.set(o, { b: o, k: o.k, c: ground.cellOf(o.c[0], o.c[2]), v: 0, under: [] }).get(o);
               s.under.push(c);
-              drip[c] = s.c < 0 ? c : s.c;
             }
           }
       }
-    return { to, drip, part, drops: [...by.values()].map((d) => Object.assign(d, { p: [d.b.c[0], ground.y(d.b.c[0], d.b.c[2]) ?? 0, d.b.c[2]] })) };
+    return { to, low, drops: [...by.values()].map((d) => Object.assign(d, { p: [d.b.c[0], ground.y(d.b.c[0], d.b.c[2]) ?? 0, d.b.c[2]] })) };
   };
-  // 칸마다: to 덮인 칸의 비가 떨어지는 칸(-1 덮이지 않았다) · drip part 새어 떨어지는 칸과 그 몫 · drops 새는 데마다 { k 조각, c 칸, p 점, v 몫, under 그 조각이 덮은 칸들 }
+  // 칸마다: to 덮인 칸의 비가 떨어지는 칸(-1 덮이지 않았다) · low 덮은 것의 밑의 높이 · drops 새는 데마다 { k 조각, c 칸, p 점, v 몫, under 그 조각이 덮은 칸들 }
   const map = () => {
     fresh();
     M ??= count();
-    /* 조각이 삭는 것은 자리를 바꾸지 않는다. 물을 때마다 다시 센다 */ for (const d of M.drops) {
-      const v = leaks(d.b) * GATHER;
-      if (v !== d.v) for (const c of d.under) M.part[c] = v;
-      d.v = v;
-    }
+    /* 조각이 삭는 것은 자리를 바꾸지 않는다. 물을 때마다 다시 센다 */ for (const d of M.drops) d.v = leaks(d.b) * GATHER;
     return M;
   };
   return {
