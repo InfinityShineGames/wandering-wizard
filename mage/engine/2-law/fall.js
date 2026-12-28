@@ -4,7 +4,7 @@ import { spin, moved as lay } from '../0-kernel/shape.js';
 import { flow, placeOf } from '../0-kernel/tumble.js';
 import { plunge, legs } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.flex', 'from.touches', 'from.named'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.flex', 'from.touches', 'from.named'],
   submit: ['things.move', 'things.lose', 'joins.untie', 'news.put', 'blows.put'],
   on: ['things.place', 'joins', 'ground'],
 };
@@ -85,6 +85,8 @@ export const make = (read, submit, truth, known) => {
       [x, z] = [p[0], p[2]].map((v) => Math.max(-e, Math.min(e, v)));
     submit([['things.move', o.k, 1, o.at, { p: [x, ground.y(x, z), z] }]], o.k);
   };
+  // 거기 놓으면 밑의 것과 얼마나 떨어지나(m). 묻히면 0보다 작다. 가까이에 없으면 null
+  const deep = (k, p, q) => from.gap(k, things.form(k).boxes.map((x) => lay(x, p, q)), 0.06);
   // 움직이는 것들의 한 초. 가다가 놓여만 있는 것을 받치지 않는 쪽으로 치면 그것도 함께 푼다: 가벼운 것은 가벼운 만큼만 받고 튀고, 친 것도 그만큼만 느려진다
   const step = (ks, t) => {
     const at = (k) => things.of(k).at.go,
@@ -125,14 +127,15 @@ export const make = (read, submit, truth, known) => {
       if (w.p[1] < (ground.y(w.p[0], w.p[2]) ?? 0) - GONE || Math.max(Math.abs(w.p[0]), Math.abs(w.p[2])) > ground.half) return leaves(o, w.p);
       const q = w.q.map((v) => Math.round(v * 1e6) / 1e6),
         ops = [],
-        /* 뜨는 것은 물낯에서 멎는다. 거기서 떠내려가는 것은 물의 법칙이 한다. 매인 것은 멎을 때까지 이음을 두고 돈다 */ y = from.float.at(k, w.p);
-      if (y !== null && w.p[1] <= y + 0.02 && (calm || !from.tied(k))) return void submit([['things.move', k, o.n, o.at, { p: [w.p[0], y, w.p[2]], q }], ...(fell > 0.02 ? [noise(k, w.p, kin[i], fell)] : [])], k);
+        /* 뜨는 것은 물낯에서 멎는다. 거기서 떠내려가는 것은 물의 법칙이 한다. 매인 것은 멎을 때까지 이음을 두고 돌고, 기슭에 걸친 것은 물과 기슭이 함께 받치는 데에서 멎는다 */ y = from.float.at(k, w.p);
+      if (y !== null && w.p[1] <= y + 0.02 && (calm || !from.tied(k)) && !(deep(k, [w.p[0], y, w.p[2]], q) < -LIFT)) return void submit([['things.move', k, o.n, o.at, { p: [w.p[0], y, w.p[2]], q }], ...(fell > 0.02 ? [noise(k, w.p, kin[i], fell)] : [])], k);
       if (calm) {
         /* 처음부터 거의 안 움직였으면 있던 데다 */ const d = Math.abs(w.p[0] - p0[0]) + Math.abs(w.p[2] - p0[2]);
         let p = d < SAME * 2 && Math.abs(q[1] - things.at(k, t).q[1]) + Math.abs(q[0] - things.at(k, t).q[0]) + Math.abs(q[2] - things.at(k, t).q[2]) < 0.004 ? [p0[0], w.p[1], p0[2]] : w.p.map((v) => Math.round(v * 1e5) / 1e5);
         const Q = p[0] === p0[0] && p[2] === p0[2] ? things.at(k, t).q : q;
-        /* 공으로 굴린 것을 제 모양으로 앉힌다: 닿는 데까지 내리거나 묻힌 만큼 올린다 */ const h = from.gap(k, things.form(k).boxes.map((x) => lay(x, p, Q)), 0.06);
-        /* 올리는 것은 공으로 굴린 어긋남만큼만. 더 올리면 스치며 내려앉은 것을 그 옆의 것 위로 도로 올려놓아 끝없이 떨어진다 */ if (h !== null && h < 0.06 && h > -LIFT) p = [p[0], p[1] - h, p[2]];
+        /* 공으로 굴린 것을 제 모양으로 앉힌다: 닿는 데까지 내리거나 묻힌 만큼 올린다 */ const h = deep(k, p, Q),
+          sea = from.sunk(k, { p, q: Q })[0];
+        /* 뜨는 것이 물에 잠겨 있으면 물이 함께 받친 것이라 안 내린다. 내리면 물이 도로 띄워 끝없이 되풀이한다. 올리는 것은 공으로 굴린 어긋남만큼만. 더 올리면 스치며 내려앉은 것을 그 옆의 것 위로 도로 올려놓아 끝없이 떨어진다 */ if (h !== null && h < (sea && from.float.draft(k, sea.dens) !== null ? 0 : 0.06) && h > -LIFT) p = [p[0], p[1] - h, p[2]];
         ops.push(['things.move', k, o.n, o.at, from.seat(k, p, Q)]);
       } else ops.push(['things.move', k, o.n, o.at, { way: [p0, w.p], from: t - 1, v: dist(p0, w.p), end: t + 1, q, falls: 1, go: { v: b.v.map(tidy), w: b.w.map(tidy), ...(at(k)?.wind ? { wind: 1 } : {}), ...(at(k)?.root && !b.done ? { sunk: 1, root: at(k).root } : {}) } }]);
       if (hit[i] > 0.02 || (calm && fell > 0.02)) ops.push(noise(k, w.p, kin[i], Math.max(fell, hit[i] / (kin[i] * 9.8))));
