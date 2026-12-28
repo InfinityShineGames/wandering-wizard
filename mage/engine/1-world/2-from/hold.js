@@ -220,7 +220,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     return b.alive && !b.asleep ? 40 * b.strong * (1 - 0.7 * Math.min(1, (b.wounds.arm ?? 0) / 100)) : 0;
   };
   // 지금 손에 남은 힘(kg). 버티던 팔은 지친 만큼 못 든다
-  const grasp = (who) => lift(who) * (1 - bodies.of(who).g.weak / 100);
+  const grasp = (who) => lift(who) * (1 - bodies.of(who).arm.weak / 100);
   // 이 사람의 손이 받치고 있는 무게(kg). 여럿이 들면 힘만큼 나누고, 한쪽 끝이 땅에 끌리면 땅이 반을 받친다. 잠정
   const bearing = (who) =>
     things.held(who).reduce((s, o) => {

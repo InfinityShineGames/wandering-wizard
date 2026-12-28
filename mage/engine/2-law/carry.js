@@ -12,8 +12,8 @@ export const make = (read, submit) => {
     const t = time.now(),
       kg = from.bearing(who),
       most = from.lift(who),
-      weak = b.arm.kg || b.g.weak ? 100 * fades(b.g.weak / 100, most > 0 ? b.arm.kg / most : 0, t - b.arm.t) : 0;
-    if (kg !== b.arm.kg || weak > 0.01 || b.g.weak) submit([['bodies.bear', who, kg, t, weak > 0.01 ? weak : 0]], who);
+      weak = b.arm.kg || b.arm.weak ? 100 * fades(b.arm.weak / 100, most > 0 ? b.arm.kg / most : 0, t - b.arm.t) : 0;
+    if (kg !== b.arm.kg || weak > 0.01 || b.arm.weak) submit([['bodies.bear', who, kg, t, weak > 0.01 ? weak : 0]], who);
   };
   // slow 팔이 서서히 처졌다: 힘이 모자라도 내려가는 짐은 붙들 수 있으므로 떨어뜨리지 않고 밑에 닿을 때까지 따라 내려간다
   const holds = (k, slow) => {
@@ -36,7 +36,7 @@ export const make = (read, submit) => {
   return {
     run: (moved, names) => {
       if (!names) {
-        const L = bodies.all().filter((b) => b.arm.kg || b.g.weak);
+        const L = bodies.all().filter((b) => b.arm.kg || b.arm.weak);
         for (const b of L) bear(b.k);
         for (const b of L) for (const o of things.held(b.k)) holds(o.k, 1);
         return;
