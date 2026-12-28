@@ -22,9 +22,9 @@ const o = (h) => ({ h, idle: { thirst: [5, 0], cold: [30, 25] }, doubt: 0.5 });
   for (let t = 0; t < H * 3600; t += 4) {
     w.run(4);
     const q = looked.get(M.save());
-    if (!q || q === last) continue;
+    /* 돌아보는 것은 느낌마다 따로라, 한 번에 여럿일 수 있다 */ for (let r = q; r && r !== last; r = r.also)
+      R.push((g) => (r.now[g] === undefined ? { off: 0, got: [] } : { off: r.now[g] - Math.max(0, Math.min(100, r.was[g] + r.L.reduce((s, c) => s + (c.b?.[g] ?? 0) * c.x, 0))), got: r.know.filter((k) => k[1] === g).map(([k, , v]) => ((c) => [k, (v - (c.b?.[g] ?? 0)) * c.x])(r.L.find((c) => c.key === k))) }));
     last = q;
-    R.push((g) => ({ off: q.now[g] - Math.max(0, Math.min(100, q.was[g] + q.L.reduce((s, c) => s + (c.b?.[g] ?? 0) * c.x, 0))), got: q.know.filter((r) => r[1] === g).map(([k, , v]) => ((c) => [k, (v - (c.b?.[g] ?? 0)) * c.x])(q.L.find((c) => c.key === k))) }));
   }
   return { of: (g) => ((L) => ({ off: L.reduce((s, r) => s + r.off, 0), all: L.reduce((s, r) => s + r.got.reduce((n, [, v]) => n + v, 0), 0), at: (f) => L.reduce((s, r) => s + r.got.reduce((n, [k, v]) => n + (f(k) ? v : 0), 0), 0) }))(R.map((r) => r(g))) };
 };
@@ -110,15 +110,17 @@ const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url)),
   wall = (p, h) => ({ block: p, h }),
   /* 네 귀에 기둥을 박은 지붕 */ 지붕 = { mat: '나무', parts: [wall([0, 2.2, 0], [2, 0.05, 2]), ...[[-1.9, -1.9], [1.9, -1.9], [-1.9, 1.9], [1.9, 1.9]].map(([x, z]) => ({ mat: '나무', rod: [[x, -0.5, z], [x, 2.16, z]], r: 0.04 }))] },
   line = (a, b, sec) => (t) => a + (b - a) * Math.min(1, t / sec);
-/* clad 입은 것, first 놓인 것, lit 불붙일 것 · at 몇 초 뒤에, feel { 느낌: 초 → 값 }, H 몇 시간, free 처음부터 제가 고른다, does 먼저 할 것(다 하면 제가 고른다), mut 처음 기억을 바꾼다 */ const sits = ({ sky = {}, first = [], clad = ['옷'], feel = {}, body = {}, pose = 'stand', h = 10, H = 1.1, lit, at = 0, free, does = [{ act: { do: 'rest' }, for: 7200 }], mut = () => {} } = {}) => {
+/* clad 입은 것, first 놓인 것, lit 불붙일 것 · at 몇 초 뒤에, feel { 느낌: (초, 마지막으로 삼킨 뒤 몇 초) → 값 }, H 몇 시간, free 처음부터 제가 고른다, does 먼저 할 것(다 하면 제가 고른다. 묶음 여럿이면 하나씩), mut 처음 기억을 바꾼다 */ const sits = ({ sky = {}, first = [], clad = ['옷'], feel = {}, body = {}, pose = 'stand', h = 10, H = 1.1, lit, at = 0, free, does = [{ act: { do: 'rest' }, for: 7200 }], mut = () => {} } = {}) => {
   const lived = JSON.parse(RAW);
   mut(lived);
-  const w = home([man(1, [0, 0, 0], { at: { pose }, clad: clad.map((kind) => ({ kind })), nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5 }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...body } })], first, { ground: { ...ground(), rain: '개울물' }, start: h * 3600, force: free ? {} : { 1: [does] }, more: { kinds: { ...Object.fromEntries(['마', '돌', '개울물', '나뭇가지', '디딤나무', '재', '옷', '흙'].map((k) => [k, K.kinds[k]])), 지붕, 도롱이: { ...K.kinds.옷, mat: '마른풀' } }, truth: { ...B.kinds, 도롱이: B.kinds.옷 }, known: { lived }, top: { sky: steady(sky) } } }),
+  const w = home([man(1, [0, 0, 0], { at: { pose }, clad: clad.map((kind) => ({ kind })), nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5 }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...body } })], first, { ground: { ...ground(), rain: '개울물' }, start: h * 3600, force: free ? {} : { 1: Array.isArray(does[0]) ? does : [does] }, more: { kinds: { ...Object.fromEntries(['마', '돌', '개울물', '나뭇가지', '디딤나무', '재', '옷', '흙'].map((k) => [k, K.kinds[k]])), 지붕, 도롱이: { ...K.kinds.옷, mat: '마른풀' } }, truth: { ...B.kinds, 도롱이: B.kinds.옷 }, known: { lived }, top: { sky: steady(sky) } } }),
     M = w.bench.minds.get(w.k(1)),
     hear = M.receive,
     t0 = w.own.time.read.now();
+  let ate = -Infinity;
   M.receive = (v) => {
-    for (const g in feel) if (v.self) v.self.g[g] = feel[g](v.t - t0);
+    if (v.did?.some((d) => d.do === 'gulp' && d.n > 0)) ate = v.t;
+    for (const g in feel) if (v.self) v.self.g[g] = feel[g](v.t - t0, v.t - ate);
     return hear(v);
   };
   if (at) w.run(at);
@@ -190,4 +192,21 @@ test('놓으려던 데에 안 놓였으면 그 자리는 안 되는 데로 안�
     no = (m) => m.fails.filter((f) => f.do === 'lay').length;
   ok.ok(full.more.some((o) => o.like === '나뭇가지') && free.more.some((o) => o.like === '나뭇가지'), '장면이 틀렸다: 못 놓았다');
   ok.deepEqual([no(full), no(free)], [1, 0]);
+});
+// 검토 74-6 · 75-1. 한 번 삼킨 것이 끝에 남기는 것과 잠깐 왔다 도로 풀리는 것은 한 겪음이다
+const swallows = (r, like) => r.did.filter((d) => d.do === 'gulp' && d.n > 0 && (d.act.what.in ?? d.act.what.like) === like).length;
+/* 스무 분마다 하나씩 네 번 먹고, 그 뒤로는 제가 고른다. low 먹고 나서 고픈 만큼, then 그 뒤에 고픈 만큼 */ const meals = (low, then) => {
+  const at = (i) => [0.5 * Math.cos(i / 2), 0, 0.5 * Math.sin(i / 2)];
+  return sits({ h: 9, H: 3, first: Array.from({ length: 12 }, (_, i) => ({ kind: '마', at: { p: at(i) } })), feel: { hunger: (t, s) => (t >= 5400 ? then : s < 900 ? low : 25), thirst: () => 0, cold: () => 0 }, does: Array.from({ length: 4 }, (_, i) => [{ act: { do: 'join', how: 'grip', what: { p: at(i), like: '마' }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: '마' }, n: 1 } }, { act: { do: 'rest' }, for: 1020 }]) });
+};
+test('덜 고플 때 거듭 먹어 덜 가셨어도, 먹으면 더 배고파지는 줄로 알지 않는다. 많이 고프면 먹는다', () => {
+  const ate = [12.5, 0].map((low) => swallows(meals(low, 62.5), '마') - 4);
+  ok.ok(ate.every((n) => n > 0), ate.join());
+});
+/* 물통의 찬물을 스무 분마다 0.5kg씩 여섯 번 마시고, 그 뒤로는 추운 채로 제가 고른다. top 마시고 1분 뒤부터 십 분의 추위 */ const drinks = (top) =>
+  sits({ h: 9, H: 3, first: [{ kind: '양동이', at: { p: [0.5, 0, 0] } }, { kind: '개울물', n: 3.5, at: { in: 0 } }], feel: { cold: (t, s) => (t >= 7800 ? 62.5 : s >= 60 && s < 660 ? top : 37.5), hunger: () => 0, thirst: () => 0 }, does: [[{ act: { do: 'join', how: 'grip', what: { p: [0.5, 0, 0], like: '양동이' }, n: 1 } }], ...Array.from({ length: 6 }, () => [{ act: { do: 'gulp', what: { hand: 0, in: '개울물' }, n: 0.5 } }, { act: { do: 'rest' }, for: 1190 }])] });
+test('찬물의 추위가 안 느껴졌거나 늦게 왔어도, 찬물이 나중에 추위를 덜어 준다고 여겨 추워서 마시지 않는다', () => {
+  const L = [37.5, 62.5].map((top) => drinks(top)),
+    more = L.map((r) => swallows(r, '개울물') - 6);
+  ok.deepEqual(more, [0, 0]);
 });
