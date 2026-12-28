@@ -2,7 +2,7 @@
 // 줄마다 적은 「바른 답」은 돌리기 앞에 적었다
 import { place, body, now, play, say, r } from './kit.mjs';
 import { yard, live as grow } from '../../engine/test/yard.js';
-import { pose, rest } from '../../engine/test/kit.js';
+import { man, pose, rest } from '../../engine/test/kit.js';
 import { scene, ground } from '../../engine/test/kit4.js';
 import { steady } from '../../engine/test/skies.js';
 import { live, all, submit, box } from '../laws/경우/lib.mjs';
@@ -51,7 +51,7 @@ await play({
   '68-6': ['한 번 센 값을 붙들어 둔 세계에서 하나를 바꾼 뒤, 물건마다 읽는 셈(from)을 모두 불러 저장해 이은 새 세계와 견준다. 고장: 붙들어 둔 값의 열쇠가 빠져 옛 값을 준다. 바른 답: 다른 것 0', () => {
     const kinds = { 가: { mat: '나무', parts: [{ rod: [[0, 0.03, -0.3], [0, 0.03, 0.3]], r: 0.03 }] }, 나: { mat: '나무', parts: [{ rod: [[0, 0.03, -0.3], [0, 0.03, 0.3]], r: 0.03 }] }, 촛대: { mat: '밀랍', parts: [{ block: [0, 0.2, 0], h: [0.02, 0.2, 0.02] }] }, 짐: { mat: '돌', parts: [{ block: [0, 0.05, 0], h: [0.1, 0.05, 0.1] }] }, 가루: { mat: '재', flows: 1 }, 새끼: { mat: '마른풀', parts: [{ rod: [[0, 0.01, -1], [0, 0.01, 1]], r: 0.008 }] } },
       more = { kinds, top: { start: 36000, sky: steady({ wind: 2 }) } }, copy = (x) => JSON.parse(JSON.stringify(x)),
-      first = [{ kind: '가', at: { p: [0, 0, 0] } }, { kind: '나', at: { p: [3, 0, 3] } }, { kind: '촛대', at: { p: [-2, 0, 0] } }, { kind: '짐', at: { on: 2, p: [0, 0.4, 0] } }, { kind: '가루', n: 3, at: { p: [2, 0, -2] } }, { kind: '새끼', at: { p: [-2, 0, 2] } }],
+      first = [{ kind: '가', at: { p: [0, 0, 0] } }, { kind: '나', at: { p: [3, 0, 3] } }, { kind: '촛대', at: { p: [-2, 0, 0] } }, { kind: '짐', at: { p: [-2, 0.4, 0] } }, { kind: '가루', n: 3, at: { p: [2, 0, -2] } }, { kind: '새끼', at: { p: [-2, 0, 2] } }],
       ask = (w) => { const F = w.bench.from, o = {}, t = w.own.time.read.now(); o.불빛 = JSON.stringify((F.burn.lights?.() ?? []).map((l) => l)); o.불 = JSON.stringify(F.burn.fires().map((f) => [f.k, r(f.W, 1)]));
         for (const [n, f] of Object.entries({ ...F, ...Object.fromEntries(['burn', 'cloak', 'bonds', 'mantle', 'hold', 'between'].flatMap((g) => Object.entries(F[g] ?? {}).map(([k, v]) => [g + '.' + k, v]))) })) if (typeof f === 'function' && f.length === 1) for (const q of w.T.all().filter((q) => q.kind !== '사람')) { let v; try { v = JSON.stringify(f(q.k)); } catch { continue; } if (v !== undefined) o[n + ' ' + q.kind] = v; }
         void t; return o; };
@@ -64,13 +64,14 @@ await play({
       say(n, '| 견준 셈', Object.keys(c).length, '| 바꾼 뒤 달라진 셈', Object.keys(b).filter((k) => a[k] !== b[k]).length, '| 이은 세계와 다른 것', odd.length, odd.slice(0, 4).map((k) => `${k}: ${b[k]?.slice(0, 60)} ≠ ${c[k]?.slice(0, 60)}`).join(' · '));
     }
   }],
-  '65-6': ['물가에 가로로 누운 몸을 0.2m씩 물 쪽으로 민다(물은 x 0부터, 깊이 55cm, 물낯은 땅보다 5cm 밑). 고장: 가운데가 물에 있나로 뚝 갈려 38%가 든 몸은 0. 바른 답: 든 만큼 이어져 는다', () => {
-    const L = [];
-    for (let x = -1.1; x <= 1.31; x += 0.2) {
-      const w = place({ h: 11, sky: { wind: 0, air: { day: 24, night: 24 } }, water: 0, who: { p: [x, 0, 0], at: { p: [x, 0, 0], dir: [1, 0], pose: 'lie' } }, force: [[rest(9000)]] });
-      L.push(`${r(x, 1)}m ${r(Math.max(0, Math.min(1.7, x + 0.85)) / 1.7)}→${r(w.bench.from.bath(w.k(1))?.part ?? 0)}`);
+  '65-6': ['물가에 가로로 누운 몸을 0.2m씩 물 쪽으로 민다(물은 x 0부터 12cm, 물낯은 땅과 같다). 고장: 가운데가 물에 있나로 뚝 갈려 38%가 든 몸은 0. 바른 답: 가운데가 물가를 넘는 데서 안 뛰고 이어져 는다', () => {
+    const g = ground((x) => (x > 0 ? -12 : 0), (x) => (x > 0 ? 12 : 0)), L = [];
+    for (let x = -1; x <= 1.21; x += 0.2) {
+      const w = scene([], { sky: { wind: 0, air: { day: 20, night: 20 } }, ground: g, people: [man(1, [x, x > 0 ? -0.12 : 0, 0])], plans: { 1: [[pose('lie', undefined, [1, 0]), rest(1e6)]] } });
+      w.run(5);
+      const k = w.k(1), b = w.T.boxes(k, now(w)), lo = Math.min(...b.map((q) => q.c[0] - q.e[0])), hi = Math.max(...b.map((q) => q.c[0] + q.e[0]));
+      L.push(`${r(Math.max(0, hi - Math.max(0, lo)) / (hi - lo))}→${r(w.bench.from.bath(k)?.part ?? 0)}(높이 ${r(w.at(1)[1])})`);
     }
-    say('가운데의 자리, 물에 든 길이→잠긴 몫 |', L.join(' · '));
+    say('물에 든 길이→잠긴 몫 |', L.join(' · '));
   }],
 });
-void ground; void now; void pose;
