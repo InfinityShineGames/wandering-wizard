@@ -4,7 +4,7 @@ import { boxOf, bounds, heap, moved, NOTURN } from '../0-kernel/shape.js';
 import { make as things } from '../1-world/1-own/things.js';
 import { chord } from '../0-kernel/heat.js';
 import { LURE, points as worth } from '../0-kernel/body.js';
-import { catches, clear, points, FAR } from '../0-kernel/sight.js';
+import { catches, points, FAR } from '../0-kernel/sight.js';
 // 선 사람의 눈높이(m)
 const EYE = 1.55;
 export const make = ({ known, truth, mind, from }) => {
@@ -29,7 +29,12 @@ export const make = ({ known, truth, mind, from }) => {
       if (!f) return;
       const [L, P] = f;
       /* 어느 눈에서도 멀어서 안 보일 것은 먼저 뺀다 */ if (near(o.p, P[0]) - o.r - EYE > FAR || !catches(Math.max(0.3, near(o.p, P[0]) - o.r - EYE - WIDE[j]), WIDE[j], 1)) return;
-      if (eyes.some((e) => P.some((p) => near(e, p) < FAR && catches(near(e, p), WIDE[j], 1) && (!from || clear(from.blocks(), e, p, L))))) S.add(j);
+      const shown = (e) => {
+        if (!from) return P.some((p) => near(e, p) < FAR && catches(near(e, p), WIDE[j], 1));
+        const r = from.see.shown(e, L, WIDE[j], j);
+        return r !== null && catches(r, 1, 1);
+      };
+      if (eyes.some((e) => P.some((p) => near(e, p) < FAR) && shown(e))) S.add(j);
     });
     SEEN.set(key, S);
     return S;

@@ -49,9 +49,9 @@ export const STUFFED = 0.9;
 export const girth = (tall, kg) => 0.2 * Math.sqrt((kg / 63) / (tall / 1.7));
 // 누운 몸은 한 걸음에 넘어간다. 걷는 몸을 막지 않는다
 export const over = (pose) => pose === 'lie';
-// 어른 하나가 눈길을 가리는 기둥 [반 너비, 꼭대기]. 보는 쪽은 남의 키를 자로 재지 못하므로 하나로 친다
-export const bulk = (pose) => {
-  const o = FORM[pose](1.6);
+// 이 키의 몸이 눈길을 가리는 기둥 [반 너비, 꼭대기]
+export const bulk = (pose, tall) => {
+  const o = FORM[pose](tall);
   return [0.25, Math.max(o.rod[0][1], o.rod[1][1]) + (pose === 'stand' ? 0 : o.r)];
 };
 export const bodyShape = (pose, tall, kg, rho) => {
