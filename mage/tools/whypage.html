@@ -49,7 +49,7 @@ canvas{display:block;width:100%;height:100%}
 .crumb .back{min-width:44px;height:44px;padding:0 10px;color:var(--main);font-weight:600}
 @media (orientation:portrait){.app:has(.panel.thing){grid-template-rows:auto minmax(130px,.7fr) auto minmax(0,1.6fr)}}
 .panel.thing{grid-template-rows:auto minmax(0,1fr)}.panel.thing .tabs,.panel.thing .jumps{display:none}.panel.thing .crumb{display:grid}
-.all{position:absolute;left:6px;top:6px;height:44px;display:flex;align-items:center;font-size:13px;font-weight:600}.all span{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
+.all{height:44px;min-width:48px;padding:0 8px;font-size:14px;font-weight:600;color:var(--main)}
 .pic{height:150px;margin:2px -12px 0;background:var(--page);touch-action:pan-y;cursor:grab}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:10px 0}
 .stats>div{background:var(--card);padding:7px 9px;min-height:64px}.stats span,.stats small{display:block;font-size:13px;color:var(--soft)}.stats b{font-size:17px;line-height:1.25;font-variant-numeric:tabular-nums}.stats .bar{margin:4px 0 2px}
@@ -64,7 +64,8 @@ canvas{display:block;width:100%;height:100%}
 .hue{display:inline-block;width:34px;height:18px;border-radius:4px;border:1px solid var(--line);vertical-align:middle}.hue.big{width:52px;height:52px}
 .spark{height:34px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two h3{margin-top:4px}
-.pickone{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;width:100%;min-height:62px;text-align:left;border-top:1px solid var(--line)}.pickone canvas{width:52px;height:52px}
+.pickone{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;width:100%;min-height:62px;text-align:left;border-top:1px solid var(--line)}.pickone canvas,.bunch canvas{width:52px;height:52px}
+.bunch{border-top:1px solid var(--line)}.bunch summary{display:grid;grid-template-columns:52px minmax(0,1fr) 24px;gap:12px;align-items:center;min-height:62px;cursor:pointer;list-style:none}.bunch summary::-webkit-details-marker{display:none}.bunch i{font-style:normal;color:var(--main);font-size:18px;text-align:center}.bunch[open] i{transform:rotate(90deg)}.bunch>div{padding-left:16px}
 .list{overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 20px;min-height:0}
 h2{font-size:18px;line-height:1.35;margin:6px 0 2px;text-wrap:balance}
 h3{font-size:14px;color:var(--soft);font-weight:600;margin:16px 0 4px}
@@ -135,8 +136,8 @@ h3{font-size:14px;color:var(--soft);font-weight:600;margin:16px 0 4px}
 </head>
 <body>
 <div class="app">
-  <div class="top"><div class="clock" id="clock"></div><button class="pick-day" id="day"></button><button class="icon" id="help" aria-label="읽는 법">?</button><button class="icon" id="full" aria-label="전체 화면">⛶</button></div>
-  <div class="map" id="mapbox"><canvas id="map"></canvas><button class="all" id="all"><span>물건 모두</span></button><div class="tip" id="tip"></div></div>
+  <div class="top"><div class="clock" id="clock"></div><button class="pick-day" id="day"></button><button class="all" id="all" aria-label="여기 있는 것 모두">물건</button><button class="icon" id="help" aria-label="읽는 법">?</button><button class="icon" id="full" aria-label="전체 화면">⛶</button></div>
+  <div class="map" id="mapbox"><canvas id="map"></canvas><div class="tip" id="tip"></div></div>
   <div class="time">
     <div class="feels" id="feels"></div>
     <div class="line" id="linebox" tabindex="0" role="slider" aria-label="하루의 때"><canvas id="line"></canvas></div>
@@ -150,199 +151,26 @@ h3{font-size:14px;color:var(--soft);font-weight:600;margin:16px 0 4px}
   </div>
 </div>
 <div class="sheet" id="sheet"><header><span id="sheet-title"></span><button class="icon" id="close" aria-label="닫기">✕</button></header><div class="list" id="sheet-body"></div></div>
+<!--첫 하루-->
 <script>
-const DAYS = /*자료*/null;
+const HEADS = /*머리*/null, DAWNS = /*첫말*/null, OLD = HEADS.some((h) => h.old);
+/* 첫 하루는 그대로 있고, 딴 하루와 성질은 눌러 담아 두었다가 화면이 뜬 뒤에 푼다 */ const textOf = (id) => document.getElementById(id).textContent,
+  puff = async (id) => { const b = Uint8Array.from(atob(textOf(id)), (c) => c.charCodeAt(0)); return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); },
+  TAKEN = [], GOT = [], dayOf = (n) => (TAKEN[n] ??= n ? puff('day' + n) : Promise.resolve(JSON.parse(textOf('day0')))),
+  /* 그 하루의 성질까지 */ factsOf = (n) => (GOT[n] ??= HEADS[n].facts ? Promise.all([dayOf(n), puff('facts' + n)]).then(([d, o]) => Object.assign(d, o)) : dayOf(n));
 const FACTS = (() => {
 /*말*/
 return { GROUPS, WORDS, fold, write, feel, rowsOf, at };
 })();
-const $ = (id) => document.getElementById(id), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-/* ── 말 ── */
-const NAME = { hunger: '배고픔', thirst: '목마름', sleepy: '졸림', tired: '지침', cold: '추위', full: '볼일', sore: '배김', dirt: '때', breath: '숨참', sick: '앓음', hurt: '다침', wet: '젖음' },
-  MEAN = { hunger: '배가 고픈 만큼', thirst: '목이 마른 만큼', sleepy: '졸린 만큼', tired: '몸이 지친 만큼', cold: '추운 만큼', full: '볼일이 급한 만큼', sore: '눌리거나 한 자세로 있어 배기는 만큼', dirt: '몸에 때가 낀 만큼', sick: '앓는 만큼', hurt: '다친 만큼' },
-  FEELS = ['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'],
-  POSE = { stand: '서 있다', sit: '앉아 있다', lie: '누워 있다', kneel: '꿇고 있다', crawl: '기고 있다' },
-  DO = { stand: '선다', sit: '앉는다', lie: '눕는다', kneel: '꿇는다' },
-  HARD = 70, WIDE = 10;
-const last = (w) => { const c = w.charCodeAt(w.length - 1) - 44032; return c >= 0 && c < 11172 ? c % 28 : 0; },
-  j = (w, pair) => { const [a, b] = pair.split('/'), n = last(w.replace(/[)\s]+$/, '')); return w + (n && !(a === '으로' && n === 8) ? a : b); };
-const num = (v) => { if (v === undefined || v === null) return ''; if (v < 0) return '−' + num(-v); const a = v; return a >= 1e4 ? (v / 1e4).toFixed(a >= 1e5 ? 0 : 1).replace(/\.0$/, '') + '만' : a >= 100 ? String(Math.round(v)) : a >= 10 ? v.toFixed(0) : a >= 1 ? v.toFixed(1).replace(/\.0$/, '') : a < 0.005 ? '0' : v.toFixed(2).replace(/0$/, ''); },
-  sign = (v) => (v > 0 ? '+' : '') + num(v);
-const hm = (t) => { const m = Math.floor(t / 60); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); },
-  hms = (t) => hm(t) + ':' + String(Math.floor(t % 60)).padStart(2, '0'),
-  span = (s) => (s < 60 ? Math.round(s) + '초' : s < 5400 ? Math.round(s / 60) + '분' : (s / 3600).toFixed(1).replace('.0', '') + '시간');
-const looks = (l) => [l.broken ? '조각난' : '', l.lit >= 2 ? '불붙은' : l.lit === 1 ? '숯이 된' : l.burnt ? '그을린' : '', l.foul ? '상한' : '', l.cooked && !l.burnt ? '익은' : '', l.wet ? '젖은' : '', l.thin >= 0.5 ? '바싹 마른' : l.thin ? '쪼그라든' : '', l.toast ? '구수한' : '', l.steam ? '김 나는' : ''].filter(Boolean).slice(0, 2);
-/* 자리 탓이 있던 때의 자료가 들어 있나 */ const OLD = DAYS.some((d) => d.odds?.length);
-/* ── 고른 하루 ── */
-let D, T, DAY = 0, tab = '판단', cat = null, feel = 'sore', open = null, playing = false, speed = 1;
+const $ = (id) => document.getElementById(id);
+/*셈*/
+let DAY = 0, tab = '판단', cat = null, feel = 'sore', open = null, playing = false, speed = 1;
 const SPEEDS = [['1초에 10초', 10], ['1초에 1분', 60], ['1초에 5분', 300], ['1초에 20분', 1200]];
-const thing = (i, plain) => { const k = D.kin[i]; if (!k) return '무엇'; return [k.sure < 0.999 && !plain ? '낯선 모습의' : '', ...looks(k.look), k.like].filter(Boolean).join(' '); },
-  flows = (i) => !!D.kinds[D.kin[i]?.like]?.flows, drink = (i) => (D.kinds[D.kin[i]?.like]?.mat === '물' ? '마' : '삼'),
-  key = (n) => D.keys[n],
-  sky = (n) => { const s = D.skies?.[n]; return s ? [s.rain > 0.3 ? '비 오는' : '', s.wind > 4.5 ? '바람 센' : '', s.light < 0.15 ? '밤' : s.light < 0.65 ? '어스름' : s.sun > 0.5 ? '맑은 낮' : '흐린 낮'].filter(Boolean).join(' ') : ''; };
-// 앎의 열쇠를 말로
-const say = (k) => {
-  const late = k.startsWith('l '), [a, b, c] = (late ? k.slice(2) : k).split(' '),
-    s = a === 'e' ? `${thing(b)} ${flows(b) ? `1kg을 ${drink(b) === '마' ? '마시면' : '삼키면'}` : '하나를 먹으면'}` : a === 'n' ? `${j(thing(b), '에서/에서')} ${c}m 떨어져 있으면` : a === 'u' ? `${j(thing(b), '을/를')} 깔고 누우면` : a === 'o' ? `${j(thing(b), '을/를')} 덮고 누우면` : a === 'p' ? `${{ stand: '그냥 서 있으면', sit: '그냥 앉아 있으면', lie: '그냥 누워 있으면', go: '걸으면' }[b] ?? b} (${sky(c)})` : a === 'x' ? `${j(NAME[b] ?? b, '이/가')} 끝까지 가면` : a === 's' ? '볼일을 보면' : a === 'w' ? '힘을 쓰면' : k;
-  return late ? s.replace(/면( |$)/, '면 나중에$1') : s;
-}, per = (k) => (/^(e|s) /.test(k) ? '한 번에' : '한 시간에');
-const cap = (v) => Math.max(0, Math.min(100, v)), press = (x) => (x <= 0 ? 0 : x >= 100 ? 100 : (x * x * x) / 1e4), R0 = Math.round, isare = (g) => j(NAME[g] ?? g, '이/가');
-/* 불편의 크기. 느낌이 100까지 간 채로 그만큼 견디는 것과 같다 */ const worth = (v) => { if (v === undefined || v === null) return ''; const s = Math.abs(v) * 0.6, t = s < 0.01 ? '없음' : s < 1 ? '거의 없음' : s < 60 ? `${R0(s)}초어치` : s < 5400 ? `${R0(s / 60)}분어치` : s < 172800 ? `${num(s / 3600)}시간어치` : `${R0(s / 86400)}일어치`; return v < 0 && s >= 1 ? `외려 ${t} 덜` : t; };
-/* 한 시간에 v 씩 달라진다는 믿음. 한 시간이 안 되어 끝까지 가는 것이면 얼마 만인지로 */ const pace = (g, v) => (Math.abs(v) <= 100 ? `한 시간에 ${NAME[g] ?? g} ${sign(v)}` : `${isare(g)} ${span(360000 / Math.abs(v))} 만에 ${v > 0 ? '끝까지 찬다' : '다 풀린다'}`);
-const restOf = (p) => p.L?.find((c) => c.what === 'rest'), late = (c) => (c.t >= 1.5 ? span(c.t * 60) + ' 뒤' : '하고 나면'), guess = (c) => c.luck > 0 && c.luck > (c.gain ?? 0) * 0.5;
-/* 느낌마다 a 지금 · s 여기 그대로 있으면 · z 이것을 하면 · up 그래서 덜 견디는 불편(엔진이 센 것을 느낌마다 가른 것). 많이 가르는 것부터 */ const effect = (c, p) => { if (!c.still || !c.to) return []; const L = Object.keys(NAME).map((g) => ({ g, a: p.g[g] ?? 0, s: c.still[g] ?? 0, z: c.to[g] ?? 0, up: c.share?.[g] ?? 0 })), top = Math.max(1.7, ...L.map((o) => Math.abs(o.up) * 0.05)); return L.filter((o) => Math.abs(o.s - o.z) >= 1 || Math.abs(o.up) >= top).sort((x, y) => Math.abs(y.up) - Math.abs(x.up) || Math.abs(y.s - y.z) - Math.abs(x.s - x.z)); };
-const chief = (c, p) => effect(c, p).filter((o) => o.up > 0).sort((x, y) => y.up - x.up)[0];
-const ro = (n) => n + ('036'.includes(String(n).at(-1)) ? '으로' : '로');
-/* 무엇 때문인가를 짧게. 엔진이 붙인 이름이 아니라 내다본 수에서 나온다 */ const aim = (c, p) => {
-  const k = c.key ?? {};
-  if (k.place !== undefined || k.edge) return `${j(NAME[c.what] ?? c.what, '을/를')} 푸는 길을 찾으러`;
-  if (c.what === 'for') return '앞날에 쓰려고';
-  if (c.what === 'rest' || c.what === '쉼') return '';
-  if (guess(c)) return '어떨지 몰라서 해 보려고';
-  const o = chief(c, p);
-  if (!o) return c.still ? '그대로 있는 것과 거의 같음' : c.what === 'odd' ? '몰라서 해 보려고' : NAME[c.what] ? NAME[c.what] + ' 때문에' : `「${c.what}」 때문에`;
-  return o.z <= o.a - 1 ? `${NAME[o.g]} ${R0(o.a)}에서 ${ro(R0(o.z))}` : o.s - o.z >= 1 ? `${isare(o.g)} 덜 늘게(${R0(o.s)} 대신 ${R0(o.z)})` : `앞으로 ${j(NAME[o.g], '을/를')} 덜 견디려고`;
-};
-/* 왜 골랐나를 한두 문장으로 */ const because = (c, p) => {
-  const k = c.key ?? {}, o = chief(c, p), bad = effect(c, p).filter((q) => q.up < 0 && (q.z - q.s >= 5 || -q.up > (o?.up ?? 0) * 0.2)).sort((x, y) => x.up - y.up)[0];
-  if (k.place !== undefined || k.edge) return `${j(NAME[c.what] ?? c.what, '을/를')} 풀 마땅한 길을 몰라 찾으러 나선다.${c.seek ? ` ${span(c.seek * 60)}쯤 찾아야 나올 줄 안다.` : ''}`;
-  if (c.what === 'for') return `지금 느낌이 아니라 앞날 때문이다. 해 두면 앞으로 사는 동안 견딜 불편이 ${worth(c.win)} 줄 줄 안다.`;
-  if (c.what === '쉼') return '할 만한 것이 다 막혀서 쉰다.';
-  const tail = bad ? ` 대신 ${isare(bad.g)} ${R0(bad.s) === R0(bad.z) ? '좀 더 가는' : `${R0(bad.s)} 아닌 ${R0(bad.z)}까지 가는`} 것은 참는다.` : '';
-  if (guess(c)) return `어떨지 모르는 것이라 해 본다. 훨씬 나을 수도, 나쁠 수도 있다고 본다.${o && o.z <= o.a - 3 ? ` 닮은 것에 비춰 ${isare(o.g)} ${R0(o.a)}에서 ${R0(o.z)}쯤 될 줄 안다.` : ''} 해 보는 값을 ${worth(c.luck)}로 쳤다.`;
-  if (c.part) return `겪은 앎으로 내다본 것이 아니라, 따로 지은 갈래(「${c.what}」)가 매긴 값으로 골랐다.`;
-  if (!c.still) return '';
-  if (!o) return `이것을 해도 그대로 있는 것과 거의 같을 줄 안다.${tail}`;
-  if (o.z <= o.a - 1) return `${isare(o.g)} ${R0(o.a)}에서 ${R0(o.z)}까지 풀릴 줄 알아서.${tail}`;
-  if (o.s - o.z < 1) return `그 뒤로 ${j(NAME[o.g], '을/를')} 덜 견디게 될 줄 알아서.${tail}`;
-  const two = effect(c, p).filter((q) => q.g !== o.g && q.s - q.z >= 1 && q.z > q.a - 1 && q.up >= o.up * 0.3).slice(0, 1), L = [o, ...two];
-  return `여기 그대로 있으면 ${L.map((q) => `${isare(q.g)} ${R0(q.a)}에서 ${R0(q.s)}까지`).join(', ')} 갈 줄 알아서. 이것을 해도 ${o.z > o.a + 1 ? '늘지만' : ''} ${L.map((q) => (two.length ? NAME[q.g] + ' ' : '') + R0(q.z)).join(', ')}에 그칠 줄 안다.${tail}`.replace('이것을 해도  ', '이것을 하면 ');
-};
-// 할 일 하나를 말로. c { what, key, by, n, kin }, p 그때
-const act = (c, p) => {
-  const k = c.key ?? {}, K = (c.kin ?? []).map((i) => thing(i)), by = (c.by ?? []).map(([n]) => key(n)), first = (a) => by.find((q) => q.startsWith(a + ' '))?.split(' ')[1];
-  if (k.place !== undefined) return '아는 데로 풀 것을 찾으러 간다';
-  if (k.edge) return '안 가 본 데를 둘러보러 간다';
-  if (k.self) return '볼일을 본다';
-  if (c.what === 'for') {
-    if (k.on && K.length > 2) return `${j(K[0], '을/를')} ${K[1]}에 대어 ${j(K[2], '으로/로')} 만든다`;
-    if (k.on && K.length) return `${j(K[0], '으로/로')} ${j(K[1], '을/를')} 덮는다`;
-    if (k.on) return '무엇을 무엇에 댄다';
-    if (k.off) return K.length ? `${j(K[0], '을/를')} ${K[1]}에서 치운다` : '위에 얹힌 것을 치운다';
-    if (k.near) return `${j(K[0] ?? k.near, '을/를')} 사는 데로 가져온다`;
-  }
-  const t = typeof k.try === 'string' ? k.try.split(' ') : null;
-  if (k.pose) {
-    const under = first('u'), over = first('o'), near = by.filter((q) => q.startsWith('n ')).map((q) => q.split(' ')).filter((q) => D.kin[q[1]] && D.kin[q[1]].like !== '옷' && +q[2] <= 0.8 && q[1] !== under).sort((a, b) => a[2] - b[2])[0],
-      d = c.at && p ? Math.hypot(c.at[0] - p.p[0], c.at[2] - p.p[2]) : 0;
-    return [K.length > 2 ? `${j(K[0], '을/를')} ${K[1]}에 댄 뒤` : '', k.at && d > 0.6 ? `${Math.round(d)}m 옆` : '그 자리', over ? `${j(thing(over), '을/를')} 덮고` : '', under ? (flows(under) ? `${thing(under)}에 들어가` : `${thing(under)} 위에`) : near ? `${thing(near[1])} 곁에` : over ? '' : '에', k.until ? '다음 일까지' : '', t ? { stand: '서 본다', sit: '앉아 본다', lie: '누워 본다' }[k.pose] : DO[k.pose]].filter(Boolean).join(' ').replace('옆 에', '옆에').replace('자리 에', '자리에').replace(/^그 자리 (.+(위에|곁에|덮고|들어가))/, '$1');
-  }
-  if (t) { const n = c.n ? (flows(t[1]) ? `${c.n}kg ` : `${c.n}개 `) : ''; return `${j(thing(t[1]), '을/를')} ${n}${flows(t[1]) ? (drink(t[1]) === '마' ? '마셔 본다' : '삼켜 본다') : '먹어 본다'}`; }
-  const e = first('e');
-  if (e !== undefined) return `${K.length > 2 ? `${j(K[0], '을/를')} ${K[1]}에 대었다가 ` : ''}${k.hand !== undefined ? '든 ' : ''}${j(thing(e), '을/를')} ${c.n ? (flows(e) ? `${c.n}kg ` : `${c.n}개 `) : ''}${flows(e) ? (drink(e) === '마' ? '마신다' : '삼킨다') : '먹는다'}`;
-  if (c.what === 'rest') return '쉬며 기다린다';
-  if (c.what === '쉼') return '할 수 있는 것이 없어 쉰다';
-  /* 사는 일이 아닌 딴 갈래에서 온 것은 고른 몸짓으로 적는다 */ const V = { go: '걸어가', stand: '선다', sit: '앉는다', lie: '눕는다', rest: '쉰다', grip: '쥔다', lay: '놓는다', gulp: '삼킨다', drop: '내려놓는다', force: '힘을 쓴다' }, L = c.mine || c.what === p?.what ? (p?.acts ?? []).map((a) => V[a.do === 'pose' ? a.pose : a.do]).filter(Boolean).slice(0, 3) : [];
-  return L.length ? L.join(', ').replace('걸어가, ', '걸어가 ') : `「${c.what}」 때문에 하는 일`;
-};
-const mine = (p) => p.L?.find((c) => c.mine) ?? { what: p.what, key: p.key }, title = (p) => (p.title ??= act(mine(p), p));
-const WHY = { done: '하던 것이 끝나서', life: '느낌이 내다본 것과 달라 놀랐거나 돌아볼 때가 되어', when: '내다본 때가 되어', again: '접어 둔 일이 떠올라서', stuck: '막혀서', soon: '누가 다가와서', lips: '들은 말이 있어서', learn: '갑자기 앓게 되어', talk: '들은 말이 있어서', swim: '물 때문에', care: '돌볼 일이 있어' };
-const did = (a) => {
-  if (a.felt) return { hot: '뜨거움을 느낌', pain: '아픔을 느낌', heavy: '무거움을 느낌', water: '물에 닿음', blocked: '앞이 막힘', pull: '당겨짐', near: '무엇이 스침' }[a.felt] ?? a.felt;
-  const w = a.like === 'hand' ? '든 것' : a.like, s = { go: '걸어감', rest: '쉼', pose: { stand: '일어섬', sit: '앉음', lie: '누움' }[a.pose] ?? '자세를 바꿈', grip: `${w} 쥐기`, lay: `${w} 놓기`, gulp: `${w} ${a.n ?? ''} 삼키기`, drop: w ? '든 것을 내려놓음' : '볼일을 봄', force: '힘을 씀' }[a.do] ?? a.do;
-  return s + (a.do === 'rest' || a.do === 'go' ? ' ' + span(a.sec) : '') + (a.no || (a.do === 'grip' && !a.got && !a.cut) ? ' — 안 됨' : a.cut ? ' (하다 그만둠)' : '');
-}, failed = (a) => !!(a.no || (a.do === 'grip' && !a.got && !a.cut));
-const at = (L, t, f = (x) => x.t) => { let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; f(L[m]) <= t ? (a = m + 1) : (b = m); } return a - 1; };
-const know = (n, t) => { const L = D.beliefs[n]; return L ? L[Math.max(0, at(L, t, (x) => x[0]))] : null; };
-/* 고른 것 하나에 대해: 내다본 것과 정말 */
-const result = (i) => {
-  const p = D.picks[i], q = D.picks[i + 1], c = mine(p), t1 = q?.t ?? D.end;
-  if (p.res) return p.res;
-  const g1 = q ? q.g : (() => { const f = D.feel.at(-1), o = {}; FEELS.forEach((g, k) => (o[g] = f[k + 1])); return { ...p.g, ...o }; })(),
-    pred = {}, told = c.n !== undefined || c.key?.self || !!c.to;
-  /* 있는 것은 고를 때 내다본 끝(to)까지 고르게 간다고 보고 지난 만큼만, 삼키는 것은 그 자리에서 달라질 줄 알던 만큼만 */ if (c.n !== undefined || c.key?.self) for (const [n, x] of c.by ?? []) { const e = know(n, p.t)?.[1] ?? {}; for (const g in e) pred[g] = (pred[g] ?? 0) + e[g] * x; }
-  else if (c.to) for (const g in c.to) pred[g] = (c.to[g] - (p.g[g] ?? 0)) * Math.min(1, (t1 - p.t) / 60 / Math.max(0.1, c.t));
-  const L = Object.keys(NAME).filter((g) => p.g[g] !== undefined).map((g) => { const a = p.g[g], z = g1[g] ?? a, y = pred[g] === undefined ? (told ? a : null) : Math.max(0, Math.min(100, a + pred[g])); return { g, a, z, y, off: y === null ? 0 : Math.abs(z - y) }; })
-    .filter((o) => Math.abs(o.z - o.a) >= 2 || (o.y !== null && Math.abs(o.y - o.a) >= 2) || o.g === c.what).sort((a, b) => (b.g === c.what) - (a.g === c.what) || b.off - a.off || Math.abs(b.z - b.a) - Math.abs(a.z - a.a));
-  const acts = D.acts.slice(at(D.acts, p.t) + 1, at(D.acts, t1) + 1);
-  return (p.res = { t1, L, acts, off: Math.max(0, ...L.map((o) => o.off)), bad: acts.some(failed) });
-};
-const learned = (a, b) => D.learned.slice(at(D.learned, a) + 1, at(D.learned, b) + 1);
-/* ── 까닭 ── */
-// 앎마다 언제 고쳤나 [{ t, g, a, b }]
-let MOM = {};
-const moments = () => { MOM = {}; for (const o of D.learned) for (const [k, g, a, b] of o.know) (MOM[k] ??= []).push({ t: o.t, g: D.G[g], a, b }); };
-const moment = (n, t, seen) => { const L = (MOM[n] ?? []).filter((o) => o.t <= t); if (!L.length) return null; const M = L.filter((o) => seen?.has(o.g)); return (M.length ? M : L).reduce((a, b) => (Math.abs(b.b - b.a) >= Math.abs(a.b - a.a) ? b : a)).t; };
-const spotName = (q, t) => { const [x0, x1, z0, z1] = D.see.water, dx = Math.max(x0 - q[0], 0, q[0] - x1), dz = Math.max(z0 - q[1], 0, q[1] - z1); if (Math.hypot(dx, dz) < 1) return '개울가'; const o = world(t).filter((o) => o.s.p).map((o) => ({ k: o.kind, d: Math.hypot(o.s.p[0] - q[0], o.s.p[2] - q[1]) })).sort((a, b) => a.d - b.d)[0]; return o && o.d < 1.5 ? `${o.k} 곁` : '빈터'; };
-// 자리 탓: 까닭 모르게 달라진 것을 그 자리 탓으로 여기는 것. 엔진에서 지워졌고, 고치기 전의 자료에만 있다 { 느낌: { p 어디, v 한 시간에, r 미치는 데, at 언제부터, why [앞, 내다본 것, 정말, 초] } }
-const blames = (t) => (D.odds?.length ? (D.odds[at(D.odds, t, (x) => x[0])]?.[1] ?? {}) : {});
-const blameSay = (g, q, t) => `「${spotName(q.p, t)}에 있으면 ${isare(g)} ${Math.abs(q.v) <= 100 ? `한 시간에 ${num(q.v)} 는다` : `${span(360000 / q.v)} 만에 끝까지 찬다`}」`;
-const blameWhy = (g, q) => { if (!q.why) return ''; const [a, y, z, sec] = q.why; return `${span(sec)} 동안 ${isare(g)} ${R0(a)}에서 ${num(y)}까지 갈 줄 알았는데 정말은 ${R0(z)}${'2459'.includes(String(R0(z)).at(-1)) ? '여서' : '이어서'}, 어긋난 만큼을 자리 탓으로 돌렸다.${y < -1 ? ' 0 아래로 내다본 것이라 어긋난 만큼이 부풀었다.' : ''}`; };
-const blameLines = (c, p) => {
-  const R = restOf(p), B = blames(p.t), t = (c.t ?? 0) / 60, L = effect(c, p).slice(0, 4);
-  return L.flatMap(({ g }) => { const q = B[g], here = R?.odd?.[g] ?? 0, there = c.odd ? (c.odd[g] ?? 0) : here; if (!q || Math.max(here, there) * t < 2) return [];
-    return [`<button class="know go" data-t="${q.at - 0.4}" data-see="learn"><p><b>자리 탓</b> ${esc(blameSay(g, q, p.t))}고 여긴다.${c.odd && here > there * 1.5 ? ` 멀어지면 덜하다고 본다(여기서는 ${esc(short(here))}, 고른 데서는 ${esc(short(there))}).` : ''}</p><p class="sub">${esc(blameWhy(g, q))}</p><span class="when">${hms(q.at)}에 그렇게 여기게 됐다 ▸</span></button>`]; });
-}, short = (v) => (Math.abs(v) <= 100 ? `한 시간에 ${num(Math.abs(v))}` : `${span(360000 / Math.abs(v))} 만에 끝까지`);
-const LATE = 3;
-// 고른 것과 「그대로 있으면」을 가른 앎들. 둘에 똑같이 드는 앎은 가르지 않으므로 뺀다
-const basis = (c, p) => {
-  const seen = new Set(effect(c, p).slice(0, 4).map((o) => o.g)), h = (c.t ?? 0) / 60, once = c.n !== undefined || !!c.key?.self, own = new Map(c.by ?? []), here = new Map(once || !c.still ? [] : (restOf(p)?.by ?? [])), M = new Map();
-  const add = (n, x, side) => { const k = key(n), id = side + (k.startsWith('p ') ? 'p ' + k.split(' ')[1] : k), ln = D.keys.indexOf('l ' + k), b = know(n, p.t)?.[1] ?? {}, l = ln >= 0 ? (know(ln, p.t)?.[1] ?? {}) : {}, e = M.get(id) ?? M.set(id, { n, side, keys: [], e: {}, top: 0 }).get(id); if (x > e.top) { e.n = n; e.top = x; } e.keys.push(n, ...(ln >= 0 ? [ln] : [])); for (const g of new Set([...Object.keys(b), ...Object.keys(l)])) e.e[g] = (e.e[g] ?? 0) + ((b[g] ?? 0) + (l[g] ?? 0) * LATE) * x * (/^(e|s) /.test(k) ? 1 : h); };
-  for (const [n, x] of own) if (Math.abs((here.get(n) ?? 0) - x) > 0.05) add(n, x, 'c'); for (const [n, x] of here) if (Math.abs((own.get(n) ?? 0) - x) > 0.05) add(n, x, 'h');
-  return [...M.values()].map((q) => { const L = Object.entries(q.e).filter(([g]) => seen.has(g)).map(([g, v]) => ({ g, a: p.g[g] ?? 0, z: cap((p.g[g] ?? 0) + v), v })).filter((o) => Math.abs(o.z - o.a) >= 1).sort((a, b) => Math.abs(b.z - b.a) - Math.abs(a.z - a.a)); return { ...q, L, big: Math.max(0, ...L.map((o) => Math.abs(o.z - o.a))) }; }).filter((q) => q.big).sort((a, b) => b.big - a.big);
-};
-const basisLine = (q, c, p) => { const v = know(q.n, p.t), mine = q.keys.some((n) => know(n, p.t)?.[2].length), seen = new Set(q.L.map((o) => o.g)), t = mine ? q.keys.map((n) => moment(n, p.t, seen)).filter(Boolean).sort((a, b) => b - a)[0] : null, once = /^(e|s) /.test(key(q.n));
-  const body = `<p>${q.side === 'h' ? '여기서 ' : ''}${esc(say(key(q.n)))}: ${once ? '' : `${span(c.t * 60)} 동안 `}${q.L.slice(0, 3).map((o) => `${NAME[o.g]} ${R0(o.a)} → ${R0(o.z)}`).join(' · ')}</p>`;
-  return t ? `<button class="know go" data-t="${t - 0.4}" data-see="learn">${body}<span class="when">${hms(t)}에 겪고 고쳤다 ▸</span></button>` : `<div class="know">${body}<span class="note">${mine ? '겪으며 고쳤다' : v?.[3] ? `태어날 때부터 앎(${v[3] === 1 ? '한 번' : v[3] + '번'} 겪은 것)` : '겪은 적 없음. 가장 닮은 것에 비춰 어림'}</span></div>`; };
-const lineOf = (c) => (c.line && c.kin?.length > 1 ? `<div class="know"><p>${esc(j(thing(c.kin[0]), '을/를'))} ${esc(thing(c.kin[1]))}에 대면 ${c.kin[2] !== undefined ? `${!(c.line.at >= 1) ? '곧' : num(c.line.at) + '분 뒤'} ${esc(j(thing(c.kin[2]), '이/가'))} 된다` : '더 오래간다'}</p><span class="note">${c.line.held ? '태어날 때부터 앎' : '겪어서 앎'}${c.line.n ? `. 해 봤는데 안 된 적 ${c.line.n}번` : ''}</span></div>` : '');
-const reasons = (c, p) => { const B = blameLines(c, p), L = basis(c, p); return B.slice(0, 3).join('') + (B.length > 3 ? `<p class="note">자리 탓이 ${B.length - 3}개 더 있다. 앎 칸에 모두 있다</p>` : '') + L.slice(0, 4).map((q) => basisLine(q, c, p)).join('') + (L.length > 4 ? `<p class="note">이 밖에 작은 앎 ${L.length - 4}개가 더 들었다</p>` : '') + lineOf(c); };
-// 화면이 스스로 짚는 이상한 고름. 엔진이 매긴 것이 아니다
-const FAST = 100;
-const strange = (p) => {
-  const c = mine(p), o = chief(c, p), S = [], R = restOf(p), E = effect(c, p), k = c.key ?? {};
-  if (Object.values(D.things).some((q) => { const n = at(q.L, p.t, (x) => x[0]); return n >= 0 && q.L[n][1]?.worn && q.L[n][1].lit; })) S.push('입은 것에 불이 붙었는데 딴 일을 골랐다');
-  const hot = Object.values(D.things).find((q) => [p.t, p.t + 10].every((t) => { const s = q.L[at(q.L, t, (x) => x[0])]?.[1]; return s?.hand && s.lit >= 2; })); if (hot) S.push(`불붙은 ${j(hot.kind, '을/를')} 손에 쥔 채 놓지 않고 이것을 골랐다`);
-  if (c.what !== 'for' && !guess(c) && k.place === undefined && !k.edge) {
-    if (o && (R?.odd?.[o.g] ?? 0) >= FAST && o.s - o.a >= 5) S.push(`${blameSay(o.g, blames(p.t)[o.g] ?? { p: [p.p[0], p.p[2]], v: R.odd[o.g] }, p.t)}고 여겨서 골랐다. 그럴 리 없는 빠르기다`);
-    else { const q = o && basis(c, p).find((q) => !/^(e|s) /.test(key(q.n)) && q.keys.some((n) => Math.abs(know(n, p.t)?.[1][o.g] ?? 0) >= FAST)); if (q) S.push(`「${say(key(q.n))} ${isare(o.g)} 한 시간도 안 되어 끝까지 달라진다」고 여겨서 골랐다. 그럴 리 없는 빠르기다`); }
-    const worse = c.still && E.reduce((s, q) => s + press(q.s) - press(q.z), 0) < -3 && E.filter((q) => q.z - q.s >= 5).sort((a, b) => press(b.z) - press(b.s) - press(a.z) + press(a.s))[0];
-    if (worse && o) S.push(`${isare(worse.g)} ${R0(worse.s)} 아닌 ${R0(worse.z)}까지 갈 줄 알면서 ${o.s - o.z >= 1 ? `${j(NAME[o.g], '을/를')} ${R0(o.s)} 아닌 ${ro(R0(o.z))} 하려고` : `그 뒤로 ${j(NAME[o.g], '을/를')} 덜 견디려고`} 골랐다. 값을 매기는 셈이 이상해 보인다`);
-    else if (c.still && !o && E.some((q) => q.z - q.s >= 5)) S.push(`나아질 줄 아는 느낌이 없고, ${isare(E.find((q) => q.z - q.s >= 5).g)} 늘 줄 알면서 골랐다`);
-  }
-  if (p.less) S.push(`「${act(p.less, p)}」부터 하는 것이 ${worth(c.sum - p.less.sum)} 덜 견디는데 이것을 골랐다`);
-  return S;
-};
-/* ── 이상한 때 ── */
-const CATS = [['되풀이', '지난 한 시간에 같은 일을 다섯 번 넘게 골랐다'], ['안 됨', '하려던 몸짓이 되지 않았다'], ['심함', '어느 느낌이 70을 넘었거나, 입은 것에 불이 붙었거나, 숨졌다'], ['어긋남', '내다본 느낌과 정말 느낌이 10 넘게 다르다'], ['이상함', '고른 까닭이 말이 안 되어 보인다. 화면이 스스로 짚은 것이라 틀릴 수도 있다']];
-const find = () => {
-  const o = { 되풀이: [], '안 됨': [], 심함: [], 어긋남: [], 이상함: [] }, seen = {};
-  let run = -1e9;
-  D.picks.forEach((p, i) => {
-    const s = title(p).replace(/[\d.]+(m|kg|개)/g, ''), L = (seen[s] ??= []);
-    L.push(p.t); while (L[0] < p.t - 3600) L.shift();
-    p.many = L.length;
-    if (L.length > 5) { if (p.t - run > 1800) o.되풀이.push({ t: p.t, say: `「${title(p)}」 한 시간에 ${L.length}번째` }); run = p.t; }
-    const r = result(i);
-    if (r.bad) o['안 됨'].push({ t: p.t, say: r.acts.filter(failed).map(did)[0] });
-    if (r.off >= WIDE) o.어긋남.push({ t: p.t, say: `${NAME[r.L.reduce((a, b) => (b.off > a.off ? b : a)).g]}: ${Math.round(r.off)}만큼 어긋남` });
-    if (p.L) { const c = mine(p), best = p.L.reduce((a, b) => (b.sum !== undefined && b.sum < a.sum ? b : a), c); if (best !== c && best.sum < c.sum - 1.7) p.less = best; }
-    p.strange = strange(p); if (p.strange.length) o.이상함.push({ t: p.t, say: p.strange[0] });
-  });
-  const up = {};
-  for (const f of D.feel) FEELS.forEach((g, k) => { if (f[k + 1] >= HARD && !up[g]) { up[g] = 1; o.심함.push({ t: f[0], say: `${NAME[g]} ${f[k + 1]}` }); } if (f[k + 1] < HARD - 15) up[g] = 0; });
-  for (const q of Object.values(D.things)) { const n = q.L.find(([, s]) => s?.worn && s.lit); if (n) o.심함.push({ t: n[0], say: `${q.kind}에 불이 붙었다` }); }
-  const dead = D.body.find((b) => b[4] === 2); if (dead) o.심함.push({ t: dead[0], say: '숨졌다' });
-  o.심함.sort((a, b) => a.t - b.t);
-  return o;
-};
 /* ── 그림 ── */
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), fit = (c) => { const r = c.parentElement.getBoundingClientRect(), w = c.dataset.w ? c.clientWidth : r.width, h = c.dataset.w ? c.clientHeight : r.height, d = devicePixelRatio || 1; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return [x, w, h]; };
 const rgb = (h, k = 1) => `rgb(${(h ?? [0.5, 0.5, 0.5]).map((v) => Math.round(v * 255 * k)).join()})`, font = (n, w = 500) => `${w} ${n}px Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`;
 let box, SPOTS = [], MAP = {};
 const range = () => { let a = [1e9, 1e9, -1e9, -1e9]; const put = (x, z) => (a = [Math.min(a[0], x), Math.min(a[1], z), Math.max(a[2], x), Math.max(a[3], z)]); for (const b of D.body) put(b[1], b[2]); for (const o of Object.values(D.things)) for (const [, s] of o.L) if (s?.p) put(s.p[0], s.p[2]); const [x0, x1, z0, z1] = D.see.water; put(x0, z0); put(x1, z1); return [a[0] - 1.1, a[1] - 1.5, a[2] + 1.1, a[3] + 0.9]; };
-const where = (t) => { const i = Math.max(0, at(D.body, t, (b) => b[0])), a = D.body[i], b = D.body[i + 1]; if (!b || b[0] - a[0] > 12) return a; const k = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))); return [t, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3], a[4], a[5]]; };
-const sampled = (t) => { const i = Math.max(0, at(D.feel, t, (f) => f[0])), a = D.feel[i], b = D.feel[i + 1]; if (!b) return a; const k = (t - a[0]) / (b[0] - a[0]); return a.map((v, n) => v + (b[n] - v) * k); };
-const world = (t) => Object.entries(D.things).map(([id, o]) => { const i = at(o.L, t, (x) => x[0]); return { id, kind: o.kind, s: i < 0 ? null : o.L[i][1] }; }).filter((o) => o.s);
 const tag = (x, s, a, b, o = {}) => { x.font = font(o.size ?? 13, o.w ?? 600); x.textAlign = o.left ? 'left' : 'center'; x.textBaseline = 'middle'; x.lineWidth = 4; x.lineJoin = 'round'; x.strokeStyle = o.back ?? css('--ground'); x.strokeText(s, a, b); x.fillStyle = o.ink ?? css('--ink'); x.fillText(s, a, b); };
 const drawMap = () => {
   const [x, w, h] = fit($('map')), [x0, z0, x1, z1] = box, m = Math.min(w / (x1 - x0), h / (z1 - z0)), ox = (w - m * (x1 - x0)) / 2, oz = (h - m * (z1 - z0)) / 2, X = (v) => ox + (v - x0) * m, Z = (v) => oz + (v - z0) * m,
@@ -362,7 +190,7 @@ const drawMap = () => {
     K.flows ? x.arc(a, b, Math.max(4, m * 0.2 * Math.cbrt(o.s.n || 1)), 0, 7) : x.roundRect(a - ww / 2, b - dd / 2, ww, dd, Math.min(ww, dd) * 0.35); x.fill(); x.stroke();
     if (o.s.lit > 1) { x.fillStyle = '#ffd25e'; x.beginPath(); x.moveTo(a, b - 11); x.quadraticCurveTo(a + 8, b + 1, a, b + 5); x.quadraticCurveTo(a - 8, b + 1, a, b - 11); x.fill(); }
     SPOTS.push({ id: o.id, a, b, w: ww / 2, d: dd / 2, say: plain(o) + (inside[o.id]?.length ? ` · 안에 ${inside[o.id].map((q) => `${q.kind} ${num(q.s.n)}`).join(', ')}` : '') + (o.s.n !== 1 ? ` · ${num(o.s.n)}` : ''), like: o.kind, p: o.s.p });
-    const q = groups.find((g) => g.say === plain(o) && Math.hypot(g.a / g.n - a, g.b / g.n - b) < m * 1.9 && !!g.lit === !!o.s.lit); q ? ((q.a += a), (q.b += b), q.n++, (q.low = Math.max(q.low, b + dd / 2)), (q.top = Math.min(q.top, b - dd / 2)), (q.left = Math.min(q.left, a - ww / 2)), (q.right = Math.max(q.right, a + ww / 2))) : groups.push({ kind: o.kind, a, b, n: 1, low: b + dd / 2, top: b - dd / 2, left: a - ww / 2, right: a + ww / 2, lit: o.s.lit, say: plain(o), in: inside[o.id] });
+    const q = groups.find((g) => g.say === plain(o) && Math.hypot(g.a / g.n - a, g.b / g.n - b) < m * 1.9 && !!g.lit === !!o.s.lit); q ? (q.ids.push(o.id), (q.a += a), (q.b += b), q.n++, (q.low = Math.max(q.low, b + dd / 2)), (q.top = Math.min(q.top, b - dd / 2)), (q.left = Math.min(q.left, a - ww / 2)), (q.right = Math.max(q.right, a + ww / 2))) : groups.push({ ids: [o.id], kind: o.kind, a, b, n: 1, low: b + dd / 2, top: b - dd / 2, left: a - ww / 2, right: a + ww / 2, lit: o.s.lit, say: plain(o), in: inside[o.id] });
   }
   tag(x, '개울', X((a0 + a1) / 2), Z((b0 + b1) / 2), { back: css('--water') });
   /* 있는 줄 잘못 아는 것 · 있는데 모르는 것 */ for (const [like, a, b] of p.ghost ?? []) { x.setLineDash([4, 3]); x.strokeStyle = C.bad; x.lineWidth = 2; x.beginPath(); x.arc(X(a), Z(b), 9, 0, 7); x.stroke(); x.setLineDash([]); tag(x, `${like} 있는 줄 앎`, X(a), Z(b) - 17, { ink: C.bad }); }
@@ -373,9 +201,16 @@ const drawMap = () => {
   /* 지금 보고 있는 물건 */ if (OBJ !== null) { const q = SPOTS.find((s) => s.id === String(OBJ)), s = isMe(OBJ) ? null : wasAt(OBJ, T), h = s?.in !== undefined ? SPOTS.find((q) => q.id === String(s.in)) : null, e = q ?? h ?? (isMe(OBJ) || s?.hand || s?.worn || s?.gut ? { a, b, w: 8, d: 8 } : null); if (e) { x.strokeStyle = css('--new'); x.lineWidth = 3; x.beginPath(); x.arc(e.a, e.b, Math.max(14, Math.hypot(e.w, e.d) + 5), 0, 7); x.stroke(); } }
   const H = O.filter((o) => o.s.hand), held = H.length ? '손에 ' + H.map((o) => [...looks(o.s), o.kind].join(' ') + (inside[o.id] ? `(${inside[o.id].map((q) => `${q.kind} ${num(q.s.n)}kg`).join()})` : '')).join(', ') : '',
     went = D.body[at(D.body, T, (q) => q[0])], doing = me[4] === 2 ? '숨졌다' : me[4] ? '잔다' : me[3] === 'stand' && T - went[0] < 4 && T > D.t0 + 4 ? '걷는다' : (POSE[me[3]] ?? me[3]); x.font = font(14, 700); const HW = x.measureText(doing).width / 2 + 4; x.font = font(13, 600); const HH = held ? x.measureText(held).width / 2 + 4 : 0;
-  /* 물건의 이름. 아래 · 위 · 옆 가운데 다른 것을 덜 가리는 데에 적는다 */ const FULL = [...S.map(([a, b]) => [a - 11, b - 11, a + 11, b + 11]), ...(c.at ? [[X(c.at[0]) - 11, Z(c.at[2]) - 11, X(c.at[0]) + 11, Z(c.at[2]) + 11]] : []), [a - HW, b - m - 16, a + HW, b + 12], ...(held ? [[a - HH, b, a + HH, b + m + 16]] : []), ...SPOTS.map((q) => [q.a - q.w, q.b - q.d, q.a + q.w, q.b + q.d]), [X(a0), Z(b0), X(a1), Z(b1)]];
-  for (const g of groups.sort((p, q) => q.say.length - p.say.length || p.n - q.n)) { const s = (g.n > 1 ? `${g.say} ${g.n}` : g.say) + (g.in?.length ? `(${g.in[0].kind})` : ''); x.font = font(13, 600); const ww = x.measureText(s).width / 2 + 3, gx = g.a / g.n, best = [[gx, g.low + 11], [gx, g.top - 11], [g.right + ww + 3, g.b / g.n], [g.left - ww - 3, g.b / g.n], [gx, g.low + 27], [gx, g.top - 27], [g.right + ww, g.low + 9], [g.left - ww, g.low + 9], [g.right + ww, g.top - 9], [g.left - ww, g.top - 9], [g.right + ww + 14, g.b / g.n], [g.left - ww - 14, g.b / g.n]].map(([a, b], i) => { a = Math.max(ww + 2, Math.min(w - ww - 2, a)); const R = [a - ww, b - 9, a + ww, b + 9]; return { a, b, R, bad: i * 5 + (b < 10 || b > h - 10 ? 1e4 : 0) + FULL.reduce((s, u) => s + Math.max(0, Math.min(R[2], u[2]) - Math.max(R[0], u[0])) * Math.max(0, Math.min(R[3], u[3]) - Math.max(R[1], u[1])), 0) }; }).reduce((p, q) => (q.bad < p.bad ? q : p)); FULL.push(best.R); tag(x, s, best.a, best.b, { ink: C.ink }); }
   if (c.at) { const e = [X(c.at[0]), Z(c.at[2])]; x.strokeStyle = C.main; x.lineWidth = 2.5; x.setLineDash([6, 5]); x.beginPath(); x.moveTo(a, b); x.lineTo(...e); x.stroke(); x.setLineDash([]); x.fillStyle = C.main; x.beginPath(); x.arc(...e, 10, 0, 7); x.fill(); x.font = font(13, 700); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = C.card; x.fillText((p.L?.indexOf(c) ?? 0) + 1, e[0], e[1] + 1); }
+  /* 물건의 이름. 아래 · 위 · 옆 가운데 다른 것을 덜 가리는 데에 적는다 */ const FULL = [...S.map(([a, b]) => [a - 11, b - 11, a + 11, b + 11]), ...(c.at ? [[X(c.at[0]) - 11, Z(c.at[2]) - 11, X(c.at[0]) + 11, Z(c.at[2]) + 11]] : []), [a - HW, b - m - 16, a + HW, b + 12], ...(held ? [[a - HH, b, a + HH, b + m + 16]] : []), ...SPOTS.map((q) => [q.a - q.w, q.b - q.d, q.a + q.w, q.b + q.d]), [X(a0), Z(b0), X(a1), Z(b1)]];
+  const HIT = (R) => FULL.reduce((s, u) => s + Math.max(0, Math.min(R[2], u[2]) - Math.max(R[0], u[0])) * Math.max(0, Math.min(R[3], u[3]) - Math.max(R[1], u[1])), 0), seen = (g) => (OBJ !== null && g.ids.includes(String(OBJ)) ? 3 : 0) + (g.lit ? 2 : 0) + (g.in?.length ? 1 : 0) + (g.n > 3 ? 1 : 0);
+  /* 눈에 띄는 것부터. 가까운 데부터 둘러 빈 데에 놓고, 떨어지면 줄로 잇는다. 빈 데가 없으면 적지 않는다: 누르면 나온다 */ for (const g of groups.sort((p, q) => seen(q) - seen(p) || q.n - p.n)) {
+    const s = (g.n > 1 ? `${g.say} ${g.n}` : g.say) + (g.in?.length ? `(${g.in[0].kind})` : ''); x.font = font(13, 600); const ww = x.measureText(s).width / 2 + 3, gx = g.a / g.n, gy = g.b / g.n, L = [];
+    for (const far of [0, 12, 26, 42]) for (const [i, [a, b]] of [[gx, g.low + 11 + far], [gx, g.top - 11 - far], [g.right + ww + 3 + far, gy], [g.left - ww - 3 - far, gy], [g.right + ww * 0.6 + far, g.low + 10 + far * 0.7], [g.left - ww * 0.6 - far, g.low + 10 + far * 0.7], [g.right + ww * 0.6 + far, g.top - 10 - far * 0.7], [g.left - ww * 0.6 - far, g.top - 10 - far * 0.7]].entries()) { if (a - ww < 2 || a + ww > w - 2 || b < 10 || b > h - 10) continue; const R = [a - ww, b - 9, a + ww, b + 9]; L.push({ a, b, R, far, hit: HIT(R), bad: HIT(R) * 3 + far * 4 + i }); }
+    const best = L.reduce((p, q) => (!p || q.bad < p.bad ? q : p), null); if (!best || (best.hit > ww * 5 && !seen(g))) continue;
+    if (best.far > 12) { x.strokeStyle = C.soft; x.lineWidth = 1; x.beginPath(); x.moveTo(Math.max(best.R[0], Math.min(best.R[2], gx)), best.b < gy ? best.R[3] : best.b > g.low ? best.R[1] : best.b); x.lineTo(gx, gy); x.stroke(); }
+    FULL.push(best.R); tag(x, s, best.a, best.b, { ink: C.ink });
+  }
   /* 지나온 길 */ x.strokeStyle = C.ink; x.globalAlpha = 0.35; x.lineWidth = 2; x.beginPath(); let on = 0; for (let i = at(D.body, T, (q) => q[0]); i >= 0 && D.body[i][0] > T - 90; i--) { on++ ? x.lineTo(X(D.body[i][1]), Z(D.body[i][2])) : (x.moveTo(a, b), x.lineTo(X(D.body[i][1]), Z(D.body[i][2]))); } x.stroke(); x.globalAlpha = 1;
   /* 사람 */ const dx = Math.sin(me[5]), dz = Math.cos(me[5]), s = Math.max(m, 20); x.save(); x.translate(a, b); x.rotate(Math.atan2(-dx, dz)); x.fillStyle = C.ink; x.strokeStyle = C.card; x.lineWidth = 2; x.beginPath();
   if (me[3] === 'lie') x.roundRect(-s * 0.22, -s * 0.55, s * 0.44, s * 1.25, s * 0.2); else if (me[3] === 'sit') { x.ellipse(0, 0, s * 0.3, s * 0.2, 0, 0, 7); x.roundRect(-s * 0.2, 0, s * 0.4, s * 0.45, s * 0.1); } else x.ellipse(0, 0, s * 0.34, s * 0.19, 0, 0, 7); x.stroke(); x.fill();
@@ -399,7 +234,6 @@ const drawLine = () => {
 /*물건*/
 /* ── 칸 ── */
 let FOUND = {}, NOW = 0, SUM = '';
-/* 하루를 한 줄로 */ const total = () => { const ate = {}, did = { lie: 0, sit: 0, stand: 0 }; let slept = 0, far = 0, dead = null; for (const a of D.acts) if (a.do === 'gulp' && a.n > 0) { const w = a.like === 'hand' ? '든 것' : a.like; ate[w] = (ate[w] ?? 0) + a.n; } D.body.forEach((b, i) => { const e = D.body[i + 1]?.[0] ?? D.end, n = e - b[0]; if (b[4] === 2) dead ??= b[0]; if (dead) return; if (b[4] === 1) slept += n; did[b[3]] = (did[b[3]] ?? 0) + n; if (i) far += Math.hypot(b[1] - D.body[i - 1][1], b[2] - D.body[i - 1][2]); }); return `${D.broke ? `${hm(D.broke.t)}에 엔진이 고장으로 멈춰 거기까지만 있다 · ` : ''}${dead ? `${hm(dead)}에 숨졌다 · ` : ''}잔 때 ${slept ? span(slept) : '없음'} · 누움 ${span(did.lie)} · 앉음 ${span(did.sit)} · 삼킨 것 ${Object.entries(ate).map(([k, n]) => `${k} ${num(n)}${D.kinds[k]?.flows ? 'kg' : '개'}`).join(', ') || '없음'} · 걸은 길 ${num(far)}m`; };
 const now = () => Math.max(0, at(D.picks, T));
 /* 앎 하나를 한 줄로 */ const known = (n, t) => { const v = know(n, t), k = key(n), once = /^(l )?(e|s) /.test(k) && !k.startsWith('l '), L = Object.entries(v?.[1] ?? {}).filter(([, x]) => Math.abs(x) >= 0.5).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 5), slow = L.filter(([, x]) => once || Math.abs(x) <= 100), fast = L.filter(([, x]) => !once && Math.abs(x) > 100); return [slow.length ? `${once ? '한 번에' : '한 시간에'} ${slow.map(([g, x]) => `${NAME[g] ?? g} ${sign(x)}`).join(' · ')}` : '', ...fast.map(([g, x]) => pace(g, x))].filter(Boolean).join(' · ') || '달라지는 것이 없다'; };
 const inborn = (n, t) => { const v = know(n, t); return v?.[3] ? `태어날 때부터 앎(${v[3] === 1 ? '한 번' : v[3] + '번'} 겪은 것)` : '겪은 적 없음. 가장 닮은 것에 비춰 어림'; };
@@ -440,7 +274,6 @@ const lesson = (Q, t0, t1) => {
   return `<h3>이 동안 배운 것</h3>${E.slice(-3).map((o) => `<div class="know"><p>${hms(o.t)}${o.jolt ? ' <span class="tag warn">놀람</span>' : ''} ${o.off.map((x) => `${NAME[x.g]}: ${R0(x.a)}에서 ${R0(x.y)}${'036'.includes(String(R0(x.y)).at(-1)) ? '으로' : '로'} 갈 줄 알았는데 정말은 ${R0(x.z)}`).join('. ') || '조금 달랐다'}</p>${o.L.slice(0, 3).map((q) => `<p class="sub">고친 앎: ${esc(say(key(q.k)))} ${/^(e|s) /.test(key(q.k)) ? '' : '한 시간에 '}${q.V.map(([g, a, b]) => turn(g, a, b)).join(', ')}</p>`).join('')}${o.L.length > 3 ? `<p class="note">이 밖에 ${o.L.length - 3}가지를 조금씩 고쳤다</p>` : ''}</div>`).join('')}${E.length > 3 ? `<p class="note">앞서 ${E.length - 3}번 더 돌아보았다</p>` : ''}${[...seen.values()].map(({ g, q, t }) => `<div class="know"><p><b>자리 탓</b> ${esc(blameSay(g, q, t))}고 여기게 됐다</p><p class="sub">${esc(blameWhy(g, q))}</p></div>`).join('')}`;
 };
 /* 잇따라 되풀이된 고름을 묶는다. 하나씩, 둘씩, 셋씩 */ let ROWS = [];
-const rows = () => { const P = D.picks, S = P.map((p) => title(p).replace(/[\d.]+(m|kg|개)/g, '')), R = []; for (let i = 0; i < P.length; ) { let best = { q: 1, times: 1 }; for (const q of [1, 2, 3]) { let n = 1; while (i + (n + 1) * q <= P.length && Array.from({ length: q }, (_, k) => S[i + n * q + k] === S[i + k]).every(Boolean)) n++; if (n >= 3 && n * q > best.q * best.times) best = { q, times: n }; } R.push({ i, ...best, len: best.q * best.times }); i += best.q * best.times; } return R; };
 /* ── 보이기 ── */
 let shown = '';
 const panel = (keep) => {
@@ -465,42 +298,14 @@ const bars = () => {
   if (OBJ !== null) $('crumb').innerHTML = `<button class="back" data-back="1">‹ ${BACK.length ? esc(nameOf(BACK.at(-1))) : '판단'}</button><b>${esc(nameOf(OBJ))}</b><button class="icon" data-shut="1" aria-label="닫기">✕</button>`;
   $('tabs').innerHTML = Object.keys(V).map((k) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${k}</button>`).join('');
   $('jumps').innerHTML = CATS.map(([k, s]) => `<button data-cat="${k}" aria-pressed="${cat === k}" title="${s}" ${FOUND[k].length ? '' : 'disabled'}><span>${k} ${FOUND[k].length}</span></button>`).join('');
-  $('speed').textContent = SPEEDS[speed][0]; $('play').textContent = playing ? '❚❚ 멈춤' : '▶ 살려 보기'; $('day').textContent = D.name + (DAYS.length > 1 ? ' ▾' : '');
+  $('speed').textContent = SPEEDS[speed][0]; $('play').textContent = playing ? '❚❚ 멈춤' : '▶ 살려 보기'; $('day').textContent = D.name + (HEADS.length > 1 ? ' ▾' : '');
 };
-/* 고른 때마다의 느낌도 하루 곡선에 넣는다. 띄엄띄엄 잰 것 사이를 이으면 그때의 느낌과 어긋난다 */ const fill = () => { if (D.full) return; const L = D.picks.map((p) => { const f = sampled(p.t); return [p.t, ...FEELS.map((g) => p.g[g] ?? 0), f[9], p.g.sick ?? 0, p.g.hurt ?? 0]; }); const dead = D.body.find((b) => b[4] === 2)?.[0]; /* 숨진 몸은 느끼지 않는다. 숨진 뒤에 잰 것은 곡선에 넣지 않는다 */ D.feel = [...D.feel, ...L].sort((a, b) => a[0] - b[0]).filter((f) => !(f[0] > dead)); D.dead = dead; D.full = 1; };
-/* 같은 마당 같은 때에 시작한 두 하루의 아침 30분을 견준다. 말은 모두 그 자료의 고름에서 나온다. 첫째가 고친 뒤, 둘째가 고치기 전이다 */ const DAWN = 1800;
-const morning = () => {
-  const end = D.t0 + DAWN, P = D.picks.filter((p) => p.t < end), [x0, x1, z0, z1] = D.see.water; let by = 0, down = 0, drink = 0;
-  D.body.forEach((b, i) => { const n = Math.min(end, D.body[i + 1]?.[0] ?? D.end) - b[0]; if (b[0] >= end || n <= 0) return; if (Math.hypot(Math.max(x0 - b[1], 0, b[1] - x1), Math.max(z0 - b[2], 0, b[2] - z1)) < 2) by += n; if (b[3] === 'lie') down += n; });
-  for (const a of D.acts) if (a.t <= end && a.do === 'gulp' && a.n > 0 && D.kinds[a.like]?.mat === '물') drink += a.n;
-  return { P: P.map((p) => ({ t: p.t, say: title(p), why: because(mine(p), p), bad: p.strange[0], stay: p.key?.pose })), by, down, drink, odd: P.filter((p) => p.strange.length).length };
-};
-/* 숨졌으면 어떻게 숨졌나. 불붙은 것을 쥔 때와 그때의 고름, 입은 것에 불이 옮은 때를 자료에서 뽑는다 */ const held = (d) => Object.values(d.things).flatMap((o) => { const L = []; let a = null; o.L.forEach(([t, q]) => { const on = q?.hand && q.lit >= 2; if (on && a === null) a = t; if (!on && a !== null) { L.push({ kind: o.kind, a, b: t }); a = null; } }); if (a !== null) L.push({ kind: o.kind, a, b: d.end }); return L; }).sort((p, q) => p.a - q.a);
-const deaths = () => DAYS.map((d, n) => {
-  const dead = d.body.find((b) => b[4] === 2)?.[0]; if (!dead) return '';
-  D = d; fill(); moments(); const H = held(d).filter((h) => h.a < dead), lit = Object.values(d.things).flatMap((o) => o.L.filter(([t, q]) => q?.worn && q.lit && t <= dead).slice(0, 1).map(([t]) => ({ kind: o.kind, t }))).sort((a, b) => a.t - b.t)[0], hurt = (t) => R0(D.feel.reduce((a, f) => (f[0] <= t ? f : a), D.feel[0])[11] ?? 0), pick = (t) => D.picks.reduce((a, p) => (p.t <= t ? p : a), D.picks[0]),
-    say = H.map((h, i) => { const p = pick(h.a); return `${hms(p.t)}에 「${esc(title(p))}」를 골라 ${hms(h.a)}에 그것을 ${i ? '다시 ' : ''}쥐었다. ${h.b < dead && h.b - h.a > 10 ? `${span(h.b - h.a)} 동안 놓지 않아 다친 정도가 ${hurt(h.a)}에서 ${hurt(h.b)}이 되었다.` : ''}`; }),
-    past = DAYS.filter((o) => o !== d && o.yard === d.yard).flatMap((o) => { const L = held(o); return L.length ? [`${esc(o.name)}에도 ${hms(L[0].a)}에 불붙은 ${esc(j(L[0].kind, '을/를'))} 쥐고 ${span(L[0].b - L[0].a)} 동안 놓지 않았다. ${o.body.some((b) => b[4] === 2) ? '' : '그때는 숨지지 않았다.'}`] : []; });
-  return `<h2>${esc(d.name)}에는 ${hm(dead)}에 숨졌다</h2><p>${say.join(' ')}${lit ? ` ${hms(lit.t)}에 입은 ${esc(lit.kind)}에 불이 붙었고` : ''} ${hms(dead)}에 숨졌다.${past.length ? ' ' + past.join(' ') : ''}</p><button class="know go" data-day="${n}" data-t="${pick(H[0]?.a ?? dead).t}"><span class="when">${H.length ? '처음 쥔 고름을' : '마지막 고름을'} 본다 ▸</span></button>`;
-}).join('');
-let DAWNS = '';
-const dawns = () => {
-  if (DAYS.length < 2 || DAYS[0].yard !== DAYS[1].yard || DAYS[0].t0 !== DAYS[1].t0) return '';
-  const [now, was] = [0, 1].map((n) => { D = DAYS[n]; fill(); moments(); find(); return morning(); }), one = (m, k, n) => {
-    const B = m.P.filter((p) => p.bad && p.t >= m.P[k].t), F = B.find((p) => p.stay) ?? B[0] ?? m.P[k], R = [...new Set(m.P.slice(m.P.indexOf(F) + 1).map((p) => p.say.replace(/^\d+m 옆 /, '')))].filter((x) => x !== F.say).slice(0, 3);
-    return `<p><b>${esc(DAYS[n].name)}</b>에는 ${hms(F.t)}에 「${esc(F.say)}」. ${esc(F.why)}${F.bad ? ` 화면이 이상하다고 짚은 까닭: ${esc(F.bad)}.` : ''}${R.length ? ` 이어서 ${R.map((x) => `「${esc(x)}」`).join(', ')}.` : ''} 30분 가운데 개울가에 있던 때 ${m.by < 30 ? '거의 없음' : span(m.by)}, 누워 있던 때 ${m.down < 30 ? '거의 없음' : span(m.down)}, 마신 물 ${num(m.drink)}kg, 이상한 고름 ${m.odd ? m.odd + '번' : '없음'}.</p><button class="know go" data-day="${n}" data-t="${F.t}"><span class="when">그 고름을 본다 ▸</span></button>`; };
-  let k = 0; while (k < now.P.length && k < was.P.length && now.P[k].say === was.P[k].say) k++;
-  if (k >= now.P.length || k >= was.P.length) return '';
-  return `<h2>아침 30분이 이렇게 달라졌다</h2><p class="note">같은 마당, 같은 사람, 같은 때에 시작했다. ${k ? `둘 다 ${hms(now.P[0].t)}에 「${esc(now.P[0].say)}」${k > 1 ? `까지 ${k}번을 똑같이 고르고` : '부터 하고'}, 그다음에 갈린다.` : '첫 고름부터 갈린다.'}</p>${one(was, k, 1)}${one(now, k, 0)}`;
-};
-const load = (n) => { OBJ = null; BACK.length = 0; DAY = n; D = DAYS[n]; fill(); box = range(); moments(); FOUND = find(); ROWS = rows(); SUM = total(); T = D.t0; cat = null; open = null; speed = D.end - D.t0 < 7300 ? 0 : 1; const hard = FEELS.map((g, k) => [g, D.feel.reduce((s, f) => s + f[k + 1] ** 2, 0)]).sort((a, b) => b[1] - a[1])[0][0]; feel = hard; bars(); go(D.t0); };
+const load = async (n) => { D = await dayOf(n); OBJ = null; BACK.length = 0; DAY = n; box = range(); moments(); FOUND = D.pre.found; ROWS = D.pre.rows; SUM = D.pre.total; T = D.t0; cat = null; open = null; speed = D.end - D.t0 < 7300 ? 0 : 1; const hard = FEELS.map((g, k) => [g, D.feel.reduce((s, f) => s + f[k + 1] ** 2, 0)]).sort((a, b) => b[1] - a[1])[0][0]; feel = hard; bars(); go(D.t0); if (document.readyState !== 'loading') factsOf(n); };
 const sheet = (title, html) => { $('sheet-title').textContent = title; $('sheet-body').innerHTML = html; $('sheet-body').scrollTop = 0; $('sheet').classList.add('on'); };
 $('close').onclick = () => $('sheet').classList.remove('on');
-const brief = (d) => { const was = D; D = d; const s = total(); D = was; return s; };
-const about = (d) => `${span(d.end - d.t0)} · 고른 것 ${d.picks.length}번 · ${d.mem ? `처음 기억: ${esc(d.mem)}` : '처음 기억: 엔진에 있는 것'} · 엔진 ${esc(d.at)}`;
-$('day').onclick = () => sheet('어느 하루를 볼까', (DAWNS ? `<div class="dawn">${DAWNS}</div>` : '') + DAYS.map((d, i) => `<button class="day" data-day="${i}" aria-pressed="${i === DAY}"><b>${esc(d.name)}</b><br><span>${esc(brief(d))}</span><br><span class="sub">${about(d)}</span></button>`).join(''));
+$('day').onclick = () => sheet('어느 하루를 볼까', (DAWNS ? `<div class="dawn">${DAWNS}</div>` : '') + HEADS.map((d, i) => `<button class="day" data-day="${i}" aria-pressed="${i === DAY}"><b>${esc(d.name)}</b><br><span>${esc(d.brief)}</span><br><span class="sub">${d.about}</span></button>`).join(''));
 $('help').onclick = () => sheet('읽는 법', `<p>한 사람이 작은 마당에서 산 하루다. 때마다 무엇을 느끼고, 무엇무엇을 견주어, 왜 그것을 골랐고, 정말 어떻게 되었는지를 본다. 엔진이 견준 그대로이고, 이상한 것도 가리지 않았다.</p>
-<h3>위의 그림</h3><ul><li>초록 점과 점선: 고른 것을 하러 가는 데. 흰 점의 번호는 견준 것의 번호다.</li><li>흐린 줄: 지난 일 분 반 동안 걸어온 길.</li><li>빨간 점선 동그라미: 거기 있는 줄 알지만 없는 것.</li><li>「익은」 「조각난」은 참으로 그런 것이다. 이 사람은 겉모습만 안다.</li><li><b>무엇이든 누르면</b> 그때 그것의 성질이 다 나온다. 물건, 개울, 땅, 이 사람까지. 여럿이 겹친 데를 누르면 고르게 한다. 손에 든 것과 그릇에 든 것은 그 안에서 따라가 누른다. 작아서 누르기 어려우면 「물건 모두」에서 고른다.</li>
+<h3>위의 그림</h3><ul><li>초록 점과 점선: 고른 것을 하러 가는 데. 흰 점의 번호는 견준 것의 번호다.</li><li>흐린 줄: 지난 일 분 반 동안 걸어온 길.</li><li>빨간 점선 동그라미: 거기 있는 줄 알지만 없는 것.</li><li>「익은」 「조각난」은 참으로 그런 것이다. 이 사람은 겉모습만 안다.</li><li><b>무엇이든 누르면</b> 그때 그것의 성질이 다 나온다. 물건, 개울, 땅, 이 사람까지. 여럿이 겹친 데를 누르면 고르게 한다. 손에 든 것과 그릇에 든 것은 그 안에서 따라가 누른다. 작아서 누르기 어려우면 맨 위의 「물건」에서 고른다.</li>
 ${OLD ? '<li>주황 점선 동그라미: 까닭 모르게 달라진 것을 그 자리 탓으로 여기는 데. 지금은 지운 셈이라 고치기 전의 하루에만 있다.</li>' : ''}</ul>
 <h3>고르는 법</h3><p>할 만한 것마다 「여기 그대로 있으면」과 「이것을 하면」 느낌이 어디로 갈지를 내다본다. 그 내다봄은 앎에서 나온다.</p>
 <ul><li><b>태어날 때부터 앎</b>: 이 세계의 법칙을 몇 번 겪게 해서 얻어 물려준 것. 손으로 적은 것이 아니다.</li><li><b>겪고 고침</b>: 살면서 내다본 것과 달라 고친 것. 누르면 그때로 간다.</li>${OLD ? '<li><b>자리 탓</b>: 까닭을 모르게 달라진 것을 그 자리 탓으로 여기는 것. 고치기 전의 하루에만 있다.</li>' : ''}</ul>
@@ -509,7 +314,7 @@ ${OLD ? '<li>주황 점선 동그라미: 까닭 모르게 달라진 것을 그 �
 <h3>판단이 틀렸나, 내다봄이 틀렸나</h3><p>「왜 골랐나」의 두 끝을 보면 판단이 맞는지 알 수 있다. 하는 쪽이 낫다면 판단은 제 앎대로 한 것이다. 그런데 그 두 끝이 말이 안 되면 앎이 틀린 것이고, 「왜 그렇게 내다봤나」에서 어느 앎이 언제 그렇게 됐는지 따라갈 수 있다.</p>
 <h3>이상한 때</h3><ul>${CATS.map(([k, s]) => `<li><b>${k}</b>: ${s}. 누를 때마다 다음으로 간다.</li>`).join('')}</ul>
 <h3>「내다본 대로면 지금쯤」</h3><p>고를 때 내다본 끝까지 고르게 간다고 보고, 정말 한 동안만큼만 어림한 것이다. 삼킨 것은 그 자리에서 달라질 줄 알던 만큼이다.</p>
-<h3>이 자료</h3><p>${about(D)}</p>`);
+<h3>이 자료</h3><p>${HEADS[DAY].about}</p>`);
 $('full').onclick = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { tip('여기서는 전체 화면을 열 수 없다'); } };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-obj],[data-fold],[data-back],[data-shut],[data-tab],[data-cat],[data-open],[data-feel],[data-t],[data-day]'); if (!b) return; const d = b.dataset;
@@ -518,7 +323,7 @@ document.addEventListener('click', (e) => {
   if (d.back) { return BACK.length ? openThing(BACK.pop(), 1) : shutThing(); }
   if (d.shut) return shutThing();
   if (OBJ !== null && d.t && !d.day) { playing = false; return go(+d.t); }
-  if (d.day && d.t) { playing = false; $('sheet').classList.remove('on'); load(+d.day); T = +d.t; tab = '판단'; open = null; bars(); show(1); $('list').scrollTop = 0; } else if (d.tab) { tab = d.tab; bars(); show(1); } else if (d.open) { open = open === +d.open ? null : +d.open; show(1); } else if (d.feel) { feel = d.feel; show(1); } else if (d.t) { playing = false; T = +d.t; tab = '판단'; open = null; bars(); show(1); const e = d.see && $(d.see); if (e?.firstChild) { $('list').scrollTop = e.offsetTop - $('list').offsetTop; e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1600); } else $('list').scrollTop = 0; } else if (d.day) { playing = false; load(+d.day); $('sheet').classList.remove('on'); }
+  if (d.day && d.t) { playing = false; $('sheet').classList.remove('on'); load(+d.day).then(() => { T = +d.t; tab = '판단'; open = null; bars(); show(1); $('list').scrollTop = 0; }); } else if (d.tab) { tab = d.tab; bars(); show(1); } else if (d.open) { open = open === +d.open ? null : +d.open; show(1); } else if (d.feel) { feel = d.feel; show(1); } else if (d.t) { playing = false; T = +d.t; tab = '판단'; open = null; bars(); show(1); const e = d.see && $(d.see); if (e?.firstChild) { $('list').scrollTop = e.offsetTop - $('list').offsetTop; e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1600); } else $('list').scrollTop = 0; } else if (d.day) { playing = false; load(+d.day); $('sheet').classList.remove('on'); }
   else if (d.cat) { const L = FOUND[d.cat], same = cat === d.cat, n = L.findIndex((o) => o.t > T + 0.5), k = same || n >= 0 ? (n < 0 ? 0 : n) : 0; cat = d.cat; playing = false; open = null; if (d.cat === '심함') feel = FEELS.find((g) => L[k].say.startsWith(NAME[g])) ?? feel; if (d.cat !== '심함') tab = '판단'; else if (tab !== '판단') tab = '느낌'; bars(); go(L[k].t); tip(`${d.cat} ${k + 1}/${L.length}${L[k].say.length < 26 ? ' · ' + L[k].say : ''}`); }
 });
 $('prev').onclick = () => { playing = false; open = null; bars(); const i = now(); go(D.picks[T > D.picks[i].t + 0.5 ? i : Math.max(0, i - 1)].t); };
@@ -529,12 +334,14 @@ let before = 0; const tick = (n) => { if (!playing) return; if (before) { T += (
 const drag = (e) => { const r = $('linebox').getBoundingClientRect(); playing && ((playing = false), bars()); go(D.t0 + ((e.clientX - r.left) / r.width) * (D.end - D.t0)); };
 $('linebox').addEventListener('pointerdown', (e) => { $('linebox').setPointerCapture(e.pointerId); drag(e); }); $('linebox').addEventListener('pointermove', (e) => e.buttons && drag(e));
 $('linebox').addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') $('next').click(); else if (e.key === 'ArrowLeft') $('prev').click(); else return; e.preventDefault(); });
-$('mapbox').addEventListener('click', (e) => { if (e.target.closest('#all')) return everything(); if (!D.facts) return tip('이 하루에는 물건의 성질을 적어 두지 않았다'); const r = $('map').getBoundingClientRect(); poke(e.clientX - r.left, e.clientY - r.top); });
+$('mapbox').addEventListener('click', (e) => { if (!D.facts) return tip(HEADS[DAY].facts ? '성질을 아직 읽는 중이다. 조금 뒤에 다시 누른다' : '이 하루에는 물건의 성질을 적어 두지 않았다'); const r = $('map').getBoundingClientRect(); poke(e.clientX - r.left, e.clientY - r.top); });
+$('all').onclick = () => (D.facts ? everything() : tip(HEADS[DAY].facts ? '성질을 아직 읽는 중이다. 조금 뒤에 다시 누른다' : '이 하루에는 물건의 성질을 적어 두지 않았다'));
 /* 그림을 끌면 돌아간다 */ $('list').addEventListener('pointermove', (e) => { if (e.target.id !== 'pic' || !e.buttons) return; TURN = [TURN[0] + e.movementX * 0.012, Math.max(-0.2, Math.min(1.4, TURN[1] + e.movementY * 0.008))]; paint(e.target, OBJ, 1); });
 document.addEventListener('keydown', (e) => e.key === 'Escape' && $('sheet').classList.remove('on'));
 new ResizeObserver(() => D && show(1)).observe($('mapbox')); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => show(1));
-DAWNS = deaths() + dawns();
-load(0);
+load(0).then(() => performance.mark('뜸'));
+/* 화면이 뜬 뒤에 성질을 푼다 */ document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => setTimeout(() => factsOf(DAY), 30)));
 </script>
+<!--나머지-->
 </body>
 </html>
