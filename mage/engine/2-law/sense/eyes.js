@@ -4,7 +4,7 @@ import { spin } from '../../0-kernel/shape.js';
 import { girth, FLAIL } from '../../0-kernel/body.js';
 import { place } from '../../0-kernel/gist.js';
 import { catches } from '../../0-kernel/sight.js';
-import { r2, r3, dist } from './marks.js';
+import { r2, dist } from './marks.js';
 // 이보다 멀면 움직임을 눈여겨보지 않는다(m) · 몇 초 앞까지 내다보나. 잠정
 // · 이만큼 떨어져도 맞닿은 것(m)
 const WATCH = 14,
@@ -77,7 +77,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
         const v = body(e, q, t, k);
         if (!v) continue;
         /* 얼굴빛과 떨림은 손 하나만 한 것을 알아볼 만큼 가깝고 밝아야 보인다 */ const fine = catches(v.d, 0.16, v.b);
-        /* 손에 든 것도 저마다 크기만큼만 보인다 */ const near = (o) => catches(v.d, things.form(o.k).wide, v.b);
+        /* 손에 든 것도 저마다 크기만큼만 보인다 */ const near = (o) => catches(v.d, see.broad(o.k), v.b);
         P.push([
           far(v.w.p),
           {
@@ -119,10 +119,10 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
           L.push([far(v.p), Object.keys(l).length ? { i: n, look: l } : { i: n }]);
           continue;
         }
-        /* 묻힌 데는 안 보인다. 드러난 자리와 드러난 모양만 */ L.push([far(v.p), { ...X.like(o), ...(s ? { shape: s } : {}), p: place(from.mark(o.k, t), dist(v.p, e)), q: v.q.map(r3), look: X.look(o, me), /* 포기에 달려 있나 떨어져 있나는 눈에 보인다 */ ...(o.at.twig !== undefined ? { hung: 1 } : {}) }]);
+        /* 묻힌 데는 안 보인다. 드러난 자리와 드러난 모양만 */ L.push([far(v.p), { ...X.like(o), ...(s ? { shape: s } : {}), p: place(from.mark(o.k, t), dist(v.p, e)), /* 어느 쪽으로 얼마나 기울었나. 2도쯤까지 가른다 */ q: v.q.map((x) => Math.round(x * 64) / 64), look: X.look(o, me), /* 포기에 달려 있나 떨어져 있나는 눈에 보인다 */ ...(o.at.twig !== undefined ? { hung: 1 } : {}) }]);
       }
       const sort = (A) => A.sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1]) < JSON.stringify(b[1]) ? -1 : 1)).map((x) => x[1]);
-      return { floor: see.floor(e, t, k).map(([c, b, z]) => (z === 0 ? [c, r3(b), 0] : [c, r3(b)])), things: sort(L), people: sort(P) };
+      return { floor: see.floor(e, t, k).map(([c, b, z]) => (z === 0 ? [c, b, 0] : [c, b])), things: sort(L), people: sort(P) };
     },
   };
 };

@@ -408,7 +408,7 @@ export const make = (W, minds, { strict } = {}) => {
       }
     }
     for (const k of wake) news.delete(k);
-    react(wake);
+    /* 데고 있는 살이 눈에 띄게 달라진 몸도 이 초에 센다. 자는 이도 그래서 깬다 */ react(new Set([...wake, ...B.all().flatMap((b) => (b.due <= t ? [b.k] : []))]));
     feel(
       [...wake, ...news].filter((k) => B.of(k).alive).sort((a, b) => a - b),
       news,
@@ -427,6 +427,7 @@ export const make = (W, minds, { strict } = {}) => {
       if (b.hands?.beat) n = Math.min(n, Math.max(t + 1, b.hands.beat));
       if (b.felt.length) n = t + 1;
       if (b.mindAt && !b.asleep) n = Math.min(n, Math.max(t + 1, b.mindAt));
+      if (b.due) n = Math.min(n, Math.max(t + 1, b.due));
       n = Math.min(n, Math.max(t + 1, b.hands ? (b.hands.end ?? t + ROUND) : t + 1), Math.max(t + 1, b.sawAt + ROUND));
     }
     for (const k of T.ways()) if (T.of(k).at.falls) n = Math.min(n, Math.max(t + 1, T.of(k).at.end));

@@ -3,6 +3,7 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import fs from 'node:fs';
 import { make as common } from '../2-mind/common.js';
+import { pains } from '../0-kernel/harm.js';
 import { credit } from '../2-mind/credit.js';
 import { looked } from '../2-mind/trust.js';
 import { day } from './lives.js';
@@ -90,10 +91,10 @@ test('맨몸으로 추우면 곁의 옷을 입는다. 입고 있던 사람은 �
 // 하루-8: 0.4m 곁이 따뜻하더라는 것을 겉에서 겉으로 재 놓고 가운데에서 가운데로 읽어, 불 겉에서 13cm 앞에 서서 옷에 불이 붙었다
 test('추운 사람은 불에 데지 않을 만큼 떨어져 쬔다. 큰 불이든 작은 불이든', () => {
   for (const [kind, p] of [['디딤나무', [1.5, 0, 0]], ['침대', [2, 0, 0]]]) {
-    const { m, did } = sits({ free: 1, lit: kind, h: 6, H: 0.3, sky: { air: { day: 14, night: 8 } }, first: [{ kind, at: { p } }], body: { cold: 40 } }),
+    const { m, did, pain } = sits({ free: 1, lit: kind, h: 6, H: 0.3, sky: { air: { day: 14, night: 8 } }, first: [{ kind, at: { p } }], body: { cold: 40 } }),
       d = Math.hypot(m.self.p[0] - p[0], m.self.p[2] - p[2]);
     ok.ok(did.length, '장면이 틀렸다: 아무것도 안 했다');
-    ok.ok(!m.self.pain && !m.self.worn.some((q) => q.lit), JSON.stringify([kind, d, m.self.pain, m.self.worn, m.self.g.cold]));
+    ok.ok(!pain && !m.self.worn.some((q) => q.lit), JSON.stringify([kind, d, pain, m.self.worn, m.self.g.cold]));
   }
 });
 // 사용자가 하루 보기에서 찾은 아침(12-28 22:43 「거기 있으면 목마름이 줄었으니 줄었음을 배워야지」)
@@ -125,7 +126,7 @@ const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url)),
   };
   if (at) w.run(at);
   if (lit) for (const q of w.T.all().filter((q) => q.kind === lit)) w.own.fire.do.light({ k: q.k, t: t0 + at });
-  return { ...watch(w, H), m: w.mind(1), holds: w.T.held(w.k(1)).length, wears: w.T.worn(w.k(1)).length, alive: w.own.bodies.read.of(w.k(1)).alive, did: w.did(1) };
+  return { ...watch(w, H), m: w.mind(1), holds: w.T.held(w.k(1)).length, wears: w.T.worn(w.k(1)).length, alive: w.own.bodies.read.of(w.k(1)).alive, /* 정말 아픈 만큼. 마음에 건너간 것은 여린 아픔을 0으로 안다 */ pain: pains(w.own.bodies.read.of(w.k(1))), did: w.did(1) };
 };
 yet('비 오는데 지붕 밑이라 안 추웠으면 그 덕을 안다. 어긋난 만큼의 반은 넘게. 한데서는 거꾸로 안다', () => {
   const sky = { rain: 12, cover: 1, air: { day: 28, night: 24 } },

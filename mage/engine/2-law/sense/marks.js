@@ -1,7 +1,7 @@
 import { steamy } from '../../0-kernel/steam.js';
 import { free, HAZE, mists, tint } from '../../0-kernel/stuff.js';
 import { catches, NEED } from '../../0-kernel/sight.js';
-import { cbrt } from '../../0-kernel/shape.js';
+import { heap, heaped } from '../../0-kernel/shape.js';
 import { blur, count, gist, grain, PLAIN } from '../../0-kernel/gist.js';
 import { COARSE } from '../../0-kernel/nose.js';
 // 겉모습. 생김새와 지금의 모습, 얼굴. 겉에서 안 보이는 것은 담지 않는다. 눈은 눈길이 닿은 것만, 코는 가까이서 나는 것만 안다
@@ -52,12 +52,10 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
   const nose = (l) => (Object.keys(l).length ? { smell: l } : {});
   // 생김새: 무엇인가
   const like = (o) => ({ like: o.kind, ...(o.shape ? { shape: o.shape } : {}), ...(o.marks ? { marks: o.marks } : {}) });
-  // 모아 놓은 만큼의 너비(m)
-  const heap = (o) => 2 * cbrt((o.n * bulk(o)) / 2);
   // 얼마나 잘게 가르나 1 ~ 5(gist): 눈에 맺힌 크기가 겨우 보일 크기의 몇 배인가에서 나온다. 쥔 것은 코앞의 것이다
   const fine = (size, d, b) => grain(blur((size * b) / (NEED * Math.max(0.2, d))));
   // 이런 것 n 만큼이 눈에 띄는 크기(m)
-  const wide = (kind, n) => (!known.kinds[kind] ? 0 : known.kinds[kind].flows ? 2 * cbrt((n * things.vol(kind, 1)) / 2) : things.formOf(kind).wide);
+  const wide = (kind, n) => (!known.kinds[kind] ? 0 : known.kinds[kind].flows ? 2 * heap(n * things.vol(kind, 1)).h[0] : ((f) => heaped(f.wide, f.bulk / 1000, n))(things.formOf(kind)));
   // 이것이 얼마나 있나. 저마다 제 배에 드는 만큼을 한 배로 놓고 어림하고, 하나하나가 눈에 띄면 넷까지는 그대로 안다
   const much = (o, v, g, each) => {
     const vol = bulk(o),
@@ -70,7 +68,7 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
       p = things.at(o.k, v.t).p,
       d = o.at.hand?.includes(v.k) || o.at.worn === v.k || o.at.back === v.k ? 0 : dist(p, v.e),
       b0 = see.lit(p, v.t, o.k),
-      /* 여럿이면 다 모인 만큼 크게 보인다 */ g = fine(Math.max(f.wide, heap(o)), d, b0),
+      /* 여럿이면 다 모인 만큼 크게 보인다 */ g = fine(see.broad(o.k), d, b0),
       n = much(o, v, g, catches(d, f.wide, b0)),
       l = { ...(n !== 1 ? { n } : {}), ...worn(o, v.t, f.wide, g) },
       /* 이것과 그 속에서 나는 냄새. 어느 것이 내는지는 보고 안다 */ smell = smells(o, v);
@@ -81,7 +79,7 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
       /* 속은 눈길이 입을 지나 닿아야 보인다. 못 봤으면 못 봤다고만 온다. 냄새는 안 보여도 난다 */ const s = see.into(v.e, o.k, v.t, v.bow, v.k),
         L = [];
       for (const i of things.in(o.k)) {
-        /* 낯보다 넓게 보이지는 않는다 */ const size = s && Math.min(s.size, Math.max(things.form(i.k).wide, heap(i)));
+        /* 흐르는 것은 낯을 다 덮는다. 낟알은 낯보다 넓게 보이지는 않는다 */ const size = s && (known.kinds[i.kind].flows ? s.size : Math.min(s.size, see.broad(i.k)));
         if (s && catches(s.d, size, s.b)) L.push({ like: i.kind, n: much(i, v, fine(size, s.d, s.b), catches(s.d, things.form(i.k).wide, s.b)), ...(i.marks ? { marks: i.marks } : {}), ...worn(i, v.t, size, fine(size, s.d, s.b)), ...nose(smells(i, v)) });
         else smells(i, v, smell);
       }
@@ -98,6 +96,7 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
     look,
     /* 손에 드나들거나 삼킨 만큼. 손과 입이 대 보고 안다. d 떨어져 b 만큼 밝은 데서 남의 손에 오간 것은 놓인 것처럼 본 만큼만 안다 */ hand: (kind, n, v, d, b) => (!known.kinds[kind] ? n : d === undefined ? much({ kind, n, k: null }, v, PLAIN, true) : much({ kind, n, k: null }, v, fine(wide(kind, n), d, b), catches(d, things.formOf(kind).wide, b))),
     wide,
+    fine,
     whole: (o, v) => ({ ...like(o), ...look(o, v) }),
     // 가깝고 밝으면 얼굴, 아니면 키와 몸집
     face: (q, d, b) => (d < FACE * b ? { face: q.face } : { build: [Math.round(q.tall * 10), q.sex === 'f' ? 1 : 0] }),
