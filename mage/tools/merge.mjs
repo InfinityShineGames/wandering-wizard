@@ -23,7 +23,7 @@ import { HOME, put, hold, held, all, had, seat, lift, names, engine, line } from
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
   TOP = path.dirname(ROOT),
   GREEN = path.join(ROOT, 'run/green.json'),
-  WORK = path.join(HOME, '../mage-merge'),
+  /* 줄기 폴더마다 하나 */ WORK = path.join(HOME, '../mage-merge-' + path.basename(TOP)),
   /* CPU 20초 안팎을 넘는 시험(2026-12-29 PC에서 잼). 합칠 때마다 돌리지 않고 줄기에서 묶어 돌린다 */ LONG = ['again', 'fuzz', 'life', 'village', 'twin', 'guard', 'turn', 'grow', 'break', 'cold', 'spoil', 'scenes4', 'nature', 'flip', 'value'],
   /* 긴 파일 가운데 합칠 때마다 꼭 볼 것(「파일#이름의 무늬」) */ ALWAYS = ['guard#^S7'],
   HOURS = 2,
