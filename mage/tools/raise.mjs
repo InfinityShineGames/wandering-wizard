@@ -83,7 +83,7 @@ export const make = (land, only) => {
   // 한 판. A 바탕(몸이면 { like: 'me', body, hurt }), B 곁(없으면 홀로) { like, n, s 속, fire 붙은 불 }. put 어떻게 놓나 { gap | over | under | hand 쥘 데 }
   // pool 고인 것 · deep 몸이 그만큼 들어가 있다 · air 그때의 하늘 { t, S, seed } · leave 이만큼 뒤에 떨어뜨린다
   // 돌려주는 것: 바탕의 모습이 달라진 때 [[초, { 모습 }, { s 그때의 속, fire 그때의 불 }], …], 몸이면 느낌. sec 삼키는 데 든 초, no 하려던 몸짓이 안 됨, end 끝의 속, dim 어두워 안 보임
-  const trial = ({ a, b, put = {}, pool, deep, air = STILL, sec = 2 * HOUR, leave, step = 60, pose, does }) => {
+  const trial = ({ a, b, put = {}, pool, deep, air = STILL, sec = 2 * HOUR, leave, step = 60, fine, pose, does }) => {
     const F = [],
       S = [],
       at = (o, p) => {
@@ -133,12 +133,13 @@ export const make = (land, only) => {
       return !!(l.gone || l.dead);
     };
     note();
-    for (let t = 0; t < sec; t += step) {
+    /* fine 이면 처음에는 1초씩 보고, 지난 때의 열에 하나씩 걸음을 늘린다. 닿자마자 오는 것은 몇 초에 온다 */ for (let t = 0, d = 0; t < sec; t += d) {
+      d = Math.min(fine ? Math.max(1, Math.min(step, Math.floor(t / 10))) : step, sec - t, leave > t ? leave - t : Infinity);
       if (leave === t && b) {
         /* 떨어뜨린다. 깔고 있던 것에서는 몸이 옮겨 앉는다 */ const o = on ? T.worn(w.k(1))[0] : T.of(put.under ? w.k(1) : I.at(-1));
         if (o) sub.submit([['things.move', o.k, o.n, o.at, put.under ? { p: [0, 0, 3], q: T.at(o.k, own.time.read.now()).q } : { p: [FAR, 0, 0], q: [0, 0, 0, 1] }]], 0);
       }
-      w.run(step);
+      w.run(d);
       const u = me && w.did(1).find((d) => d.do === 'gulp');
       /* 못 삼켰으면 삼킨 것이 아니다 */ if (u && !u.no && u.n > 0) Object.assign(out, { sec: u.sec, n: Math.round(u.n * 100) / 100 });
       if (note()) break;
@@ -174,7 +175,9 @@ export const make = (land, only) => {
           t2 = T.find((t) => t > t1 && valueAt(N, t) !== to);
         L.push({ what: n, to, ...(A ? { else: valueAt(A, t1) } : {}), after: t1 - from, stays: (t2 ?? sec) - t1, ...(t2 === undefined ? { open: 1 } : {}) });
       } else {
-        /* 없어졌거나 숨졌으면 거기까지만 잰다 */ const end = Math.min(...[alone ?? [], near].map((r) => r.find(([t, l]) => t > from && (l.gone || l.dead))?.[0] ?? sec), sec),
+        /* 없어졌거나 숨졌으면 거기까지만 잰다. 느낌이 끝(0 · 100)에 닿으면 그 뒤로는 얼마나 더인지 모르므로 거기까지만 잰다 */ const v0 = valueAt(N, from),
+          full = near[0][1].hunger !== undefined && n !== 'wet' && n !== 'sleeps' ? N.find(([t, v]) => t > from && ((v >= 99.5 && v0 < 99) || (v <= 0.5 && v0 > 1)))?.[0] : undefined,
+          end = Math.min(...[alone ?? [], near].map((r) => r.find(([t, l]) => t > from && (l.gone || l.dead))?.[0] ?? sec), full ?? sec, sec),
           H = (end - from) / HOUR,
           d = (S) => (valueAt(S, end) - valueAt(S, from)) / H,
           r = H > 0 ? d(N) - (A ? d(A) : 0) : 0;
@@ -537,12 +540,12 @@ export const work = (Q, S, A, near) => {
         out.push({ x, ...r });
         return r;
       };
-    do1({ b: i, do: 'gulp' }, () => {
+    if (just !== 'stay') do1({ b: i, do: 'gulp' }, () => {
       const o = { a: me(n), air: A.day(n), pose: 'stand', sec: HOUR + LONG, step: 60, ...(soak ? { pool: b.like } : {}) },
         T = R.trial({ ...o, ...(soak ? {} : { b, put: { gap: 0.1 } }), does: flows ? [{ act: { do: 'gulp', what: { p, like: b.like }, n: 0.5 } }] : [{ act: { do: 'join', how: 'grip', what: { p, like: b.like }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: b.like }, n: 1 } }] });
       /* 삼킨 것은 한 시간이 지난 뒤에도 마저 온다 */ return T.no || !T.sec ? { no: 1 } : { n: T.n, sec: T.sec, ...R.crest(base(o), T, HOUR + LONG), dead: T.at(-1)[1].dead };
     });
-    if (just) return out;
+    if (just === 'gulp') return out;
     if (soak) {
       /* 깊이마다 자세마다 그 속에 있어 본다 */ for (const deep of DEPTHS)
         for (const pose of ['stand', 'sit', 'lie'])
@@ -555,7 +558,7 @@ export const work = (Q, S, A, near) => {
     }
     /* 처음 동안(from)의 것, 밤새 있으면 그제야 오는 것(turn), 있다가 떠난 뒤에 오는 것(late) */ const stay = (x, pose, put, from) =>
       do1({ b: i, ...x }, () => {
-        /* 누우면 저녁의 몸으로 하룻밤을 난다 */ const q = { a: { ...(pose === 'lie' ? { like: 'me', body: flesh(n, EVE) } : me(n)), ...(put.on ? { clad: [] } : {}) }, air: A.night(n), pose, sec: NIGHT, step: 300 },
+        /* 누우면 저녁의 몸으로 하룻밤을 난다 */ const q = { a: { ...(pose === 'lie' ? { like: 'me', body: flesh(n, EVE) } : me(n)), ...(put.on ? { clad: [] } : {}) }, air: A.night(n), pose, sec: NIGHT, step: 300, fine: 1 },
           T = R.trial({ ...q, b, put });
         if (T.no) return { no: 1 };
         const alone = base(q),
