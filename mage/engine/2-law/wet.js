@@ -1,7 +1,7 @@
 // 젖고 마른다. 고인 물과 담긴 물이 적시고(떨어지는 물은 flow 와 puddle), 볕과 바람이 말린다. 놓인 것도 자라는 것도 입은 것도 몸도 같다. 날것이 품은 물은 껍질이 새는 만큼, 속에서 겉으로 나오는 만큼만 나간다. 불에 마르는 것은 heat 가 센다
 import { flow } from '../0-kernel/share.js';
 export const needs = {
-  read: ['things.of', 'things.all', 'things.sips', 'things.own', 'things.lost', 'things.form', 'bodies.of', 'time.now', 'ground.depth', 'from.burn', 'from.soak', 'from.face', 'from.sunk', 'from.bath', 'from.sea'],
+  read: ['things.of', 'things.visc', 'things.all', 'things.sips', 'things.own', 'things.lost', 'things.form', 'bodies.of', 'time.now', 'ground.depth', 'from.burn', 'from.soak', 'from.face', 'from.sunk', 'from.bath', 'from.sea'],
   submit: ['things.turn', 'things.lose', 'ground.pour', 'ground.bake'],
 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -92,7 +92,7 @@ export const make = (read, submit, truth, known) => {
     run: (T) => {
       const t = time.now(),
         L = things.all().filter((o) => o.at.gut === undefined && o.at.twig === undefined);
-      take(L.filter((o) => mat(o).boils === undefined).map((o) => [o, meets(o)]), T);
+      take(L.filter((o) => things.visc(o.k) === undefined).map((o) => [o, meets(o)]), T);
       /* 마르는 것은 더디므로 열 분에 한 번 센다 */ if (t % TEN) return;
       for (const { k } of L) ((o) => o && dry(o, t, TEN))(things.of(k));
     },

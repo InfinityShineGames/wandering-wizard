@@ -1,5 +1,5 @@
 // 속의 셈. 물건은 성분 몇이 얼마씩 섞인 것이고(몫, 합이 1), 성분은 수만 가진 줄이다. 여기서는 그 수만 읽는다: 성분의 이름도 물건의 이름도 모른다
-// 성분의 수 { boils 이 온도에 김이 된다, sets 굳기 시작하는 [온도, 거기서 10도 위에서 다 굳는 데 드는 초](pace), needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 [온도, 초], nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg), melts 녹는 [온도, 1kg을 녹이는 열(J)], c 1kg을 1도 데우는 열(J) }
+// 성분의 수 { boils 이 온도에 김이 된다, visc 흐르는 끈끈함(Pa·s), sets 굳기 시작하는 [온도, 거기서 10도 위에서 다 굳는 데 드는 초](pace), needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 [온도, 초], nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg), melts 녹는 [온도, 1kg을 녹이는 열(J)], c 1kg을 1도 데우는 열(J) }
 import { twice } from './num.js';
 import { steamy } from './steam.js';
 const near0 = (v, x) => (x === undefined ? 0 : v * x);
@@ -41,6 +41,7 @@ export const mix = (of, stuff) => {
     /* 타는 온도에 이르기 앞에 녹는 몫. 녹은 것은 식은 채 흘러 제 겉으로는 못 탄다. 안 녹는 심지가 빨아올린 만큼만 탄다 */ melts: sum((r) => (r.melts ? 1 : 0)),
     /* 젖으면 붙는 만큼, 다 불리는 데 드는 물(kg). 마른 것 1kg에서 */ glue: sum((r) => r.glue) / dry,
     drinks: sum((r) => r.drinks) / dry,
+    /* 흐르는 성분의 끈끈함(Pa·s) */ visc: R.find(([, r]) => r.visc)?.[1].visc,
     rows: R,
   };
 };

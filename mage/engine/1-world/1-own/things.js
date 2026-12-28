@@ -4,7 +4,7 @@ import { nowOf } from '../../0-kernel/force.js';
 import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, swing, NOTURN } from '../../0-kernel/shape.js';
 import { carried, handOf } from '../../0-kernel/carried.js';
 import { meal, mix, TEETH, warmsUp } from '../../0-kernel/stuff.js';
-import { fineness, holds, stands } from '../../0-kernel/mash.js';
+import { fineness, holds, slurry, stands } from '../../0-kernel/mash.js';
 import { stir } from '../../0-kernel/stir.js';
 import { chord } from '../../0-kernel/heat.js';
 import { hollow, TIGHT } from '../../0-kernel/hollow.js';
@@ -410,6 +410,19 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
         f = formOf(o),
         dry = o.n * f.kg * (1 - (o.s.burnt ?? 0)) * (1 - m.sap);
       return m.drinks > 0 ? (read.own(k) + wetKg(o, f) + more) / (m.drinks * dry) : 0;
+    },
+    /* 알갱이가 다 불리고도 남은 물(kg) */ spare: (k) => {
+      const o = need(k),
+        m = mixOf(o),
+        f = formOf(o),
+        u = o.n * f.kg * (1 - (o.s.burnt ?? 0));
+      return Math.max(0, read.own(k) + wetKg(o, f) - m.drinks * u * (1 - m.sap));
+    },
+    /* 흐르는 끈끈함(Pa·s). 서거나 쌓이는 것이면 없다. 남은 물에 떠 있을 만큼 알갱이가 성겨야 흐른다 */ visc: (k) => {
+      const o = need(k),
+        K = known.kinds[o.kind],
+        m = runs(o) && mixOf(o);
+      return m && m.visc !== undefined ? slurry(m.visc, 1 - Math.min(1, (read.spare(k) * truth.mats[K.mat].dens) / 1000 / kg(k))) : undefined;
     },
     // 1도 데우는 열(J) · 이것들을 섞으면 { kg, of, s }
     warmth: (k) => warmth(need(k)),

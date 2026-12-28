@@ -1,6 +1,6 @@
-// 쏟은 물은 땅의 물이다. 그릇 밖에 놓이거나 떨어져 닿은 물은 거기 있는 것을 식히고 적시고 땅으로 간다. 뜨거운 것에 닿은 물은 김이 되며 그 열을 앗아 간다: 불이 꺼지는 것도 그래서다
+// 쏟은 물은 땅의 물이다. 국처럼 무엇이 뜬 물을 쏟으면 물만 흘러 나가고 건더기는 그 자리에 남는다. 그릇 밖에 놓이거나 떨어져 닿은 물은 거기 있는 것을 식히고 적시고 땅으로 간다. 뜨거운 것에 닿은 물은 김이 되며 그 열을 앗아 간다: 불이 꺼지는 것도 그래서다
 // 무엇을 만나 얼마나 주는지는 비와 같은 데서 센다(1-world/2-from/falls.js). 떨어지는 동안은 제 부피만 한 줄기이고, 땅에 닿은 뒤에 퍼지는 것은 땅의 물이 한다(flow). 같은 초에 쏟은 물은 함께 센다
-export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.form', 'things.sips', 'fire.of', 'time.now', 'ground.cellOf', 'from.burn', 'from.falls'], submit: ['things.lose', 'things.move', 'things.turn', 'ground.pour', 'fire.out', 'bodies.need'], on: ['things.place'] };
+export const needs = { read: ['things.of', 'things.mix', 'things.visc', 'things.spare', 'things.own', 'things.lost', 'things.at', 'things.near', 'things.form', 'things.sips', 'fire.of', 'time.now', 'ground.cellOf', 'from.burn', 'from.falls'], submit: ['things.lose', 'things.move', 'things.turn', 'ground.pour', 'fire.out', 'bodies.need'], on: ['things.place'] };
 import { sum } from '../0-kernel/heat.js';
 import { cbrt } from '../0-kernel/shape.js';
 import { DOT, dot, mid } from '../1-world/2-from/falls.js';
@@ -10,8 +10,8 @@ const FLASH = 1,
   WASH = 25;
 export const make = (read, submit, truth, known) => {
   const { things, fire, ground, time, from } = read,
-    { kinds } = known,
-    wets = (o) => kinds[o.kind].flows && truth.mats[kinds[o.kind].mat].boils;
+    wets = (o) => things.visc(o.k) !== undefined,
+    /* 1kg에서 흘러 나갈 물(kg) */ runny = (o) => (things.mix(o).sap > 0.99 ? 1 : Math.min(things.spare(o.k), things.own(o.k)) / o.n);
   // 가운데 p, 반지름 r 안의 눈금에 kg 을 고루
   const disc = (p, r, kg) => {
     const L = [];
@@ -30,22 +30,29 @@ export const make = (read, submit, truth, known) => {
       near = [...new Map(W.flatMap((w) => around(w, Math.max(w.wide, ...around(w, w.wide + DOT).map((o) => 2 * things.form(o.k).reach)) + 2 * DOT).map((o) => [o.k, o]))).values()],
       fall = W.map((w) => ({ W: disc(w.p, w.wide, w.o.n), top: w.top, at: [w.p[0], w.p[2]], kg: w.o.n })),
       { got, past } = from.falls.meet(fall, near, FLASH),
-      cool = new Map([...got.values()].filter((g) => !g.pit).map((g) => [g.k, from.burn.quench(g.k, g.kg)]));
+      R = W.map((w) => runny(w.o)),
+      flood = (g) => sum(R.map((r, i) => r * (g.by[i] ?? 0))),
+      cool = new Map([...got.values()].filter((g) => !g.pit).map((g) => [g.k, from.burn.quench(g.k, flood(g))]));
     /* 물마다 따로 낸다 */ W.forEach(({ o }, i) => {
-      const ops = past.filter((x) => x.by[i] > 0).map((x) => ['bodies.need', x.k, { dirt: -WASH * x.by[i] }]);
+      const pots = [],
+        ops = past.filter((x) => x.by[i] > 0).map((x) => ['bodies.need', x.k, { dirt: -WASH * x.by[i] }]);
+      const r = R[i],
+        into = sum([...got.values()].filter((g) => g.pit).map((g) => g.by[i] ?? 0)),
+        /* 남는 쪽이 처음에 품었던 물 */ sap = ((things.own(o.k) + things.lost(o.k)) * (o.n - into)) / o.n,
+        out = (kg, ...why) => ops.push(r === 1 ? ['things.lose', o.k, kg, o.at, ...why] : ['things.turn', o.k, { sere: kg / sap }, ...why]);
       let left = o.n;
-      const lose = (kg, ...why) => ((left -= kg), ops.push(['things.lose', o.k, kg, o.at, ...why]));
+      const lose = (kg, ...why) => ((left -= kg / r), out(kg, ...why));
       for (const g of got.values()) {
-        const n = g.by[i];
+        const n = (g.by[i] ?? 0) * (g.pit ? 1 : r);
         if (!(n > 1e-9)) continue;
         if (g.pit) {
           left -= n;
-          ops.push(['things.move', o.k, n, o.at, { in: g.k }]);
+          pots.push(['things.move', o.k, n, o.at, { in: g.k }]);
           continue;
         }
         const [steam, d] = cool.get(g.k),
           x = things.of(g.k),
-          part = n / g.kg,
+          part = n / flood(g),
           wet = n - steam * part;
         if (steam > 0) {
           ops.push(['things.turn', g.k, { heat: -d * part }]);
@@ -57,8 +64,12 @@ export const make = (read, submit, truth, known) => {
       /* 땅은 닿은 칸마다 받는다 */ const C = new Map();
       for (const [q, kg] of fall[i].W) if (kg > 0) ((c) => C.set(c, (C.get(c) ?? 0) + kg))(ground.cellOf(...mid(q)));
       const all = sum([...C.values()]);
-      if (left > 1e-9) for (const [c, kg] of C) ops.push(['things.lose', o.k, (left * kg) / all, o.at, ...(c < 0 ? [truth.why.gone] : [])], ...(c < 0 ? [] : [['ground.pour', c, (left * kg) / all]]));
-      submit(ops, o.k);
+      if (left > 1e-9)
+        for (const [c, kg] of C) {
+          out((r * left * kg) / all, ...(c < 0 ? [truth.why.gone] : []));
+          if (c >= 0) ops.push(['ground.pour', c, (r * left * kg) / all]);
+        }
+      submit([...pots, ...ops], o.k);
     });
   };
   return {

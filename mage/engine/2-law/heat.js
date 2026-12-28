@@ -3,7 +3,7 @@
 // 놓였든 입었든 쥐었든 졌든 담겼든 삼켰든 같다. 젖은 것은 마르고, 생것은 품은 물이 빠지고, 끓는 것은 졸고, 붙을 만큼 뜨거워지면 불이 옮는다. 숨진 몸도 여느 물건처럼 식는다
 // 셋보다 많은 함수를 제출하는 까닭: 한 덩이의 열이 온도와 김과 붙는 것과 몸의 추위로 한꺼번에 나타난다
 export const needs = {
-  read: ['things.of', 'things.hot', 'things.near', 'things.dry', 'things.warmth', 'things.own', 'things.lost', 'things.sips', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle', 'from.face', 'from.blood'],
+  read: ['things.of', 'things.mix', 'things.visc', 'things.hot', 'things.near', 'things.dry', 'things.warmth', 'things.own', 'things.lost', 'things.sips', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle', 'from.face', 'from.blood'],
   submit: ['things.turn', 'things.lose', 'fire.light', 'ground.bake', 'bodies.need'],
 };
 import { kindles, level, meet, settle, sum } from '../0-kernel/heat.js';
@@ -32,7 +32,8 @@ export const make = (read, submit, truth, known) => {
   const { things, bodies, fire, time, sky, ground, from } = read,
     { kinds } = known;
   const mat = (o) => truth.mats[kinds[o.kind].mat],
-    /* 물기가 많아 끓는 것: 물, 국 */ boils = (o) => kinds[o.kind].flows && (mat(o).boils ?? 0);
+    /* 물뿐인 것 · 물에 뜬 것(국, 묽은 반죽). 둘 다 물이 있는 동안 끓는 온도에 머문다. 물뿐인 것은 준 만큼 없어지고, 국은 건더기가 남는다 */ pure = (o) => things.mix(o).sap > 0.99 && kinds[o.kind].flows,
+    soupy = (o) => !pure(o) && things.visc(o.k) !== undefined;
   // 속에 든 것까지 [물건, …]
   const all = (o) => [
     o,
@@ -167,9 +168,8 @@ export const make = (read, submit, truth, known) => {
           (n.by ??= []).push(from.face.leaves(y.k, T, q, f, w));
           if (q < 1) (n.rest.src ??= []).push([y, w.what]), (n.rest.by ??= []).push(from.face.leaves(y.k, T, 1 - q, f, w));
         }
-        /* 물이 있는 동안은 끓는 온도에서 머물고, 넘치는 열은 그 물을 김으로 만든다 */ const soup = n.L.filter(boils),
-          kg = sum(n.L.map((y) => (boils(y) ? y.n : things.sips(y.k) * (y.s.wet ?? 0) + (n.L.length === 1 ? things.own(y.k) : 0))));
-        if (kg > 1e-6) n.stay = [{ at: soup.length ? Math.min(...soup.map(boils)) : 100, J: kg * (n.part ?? 1) * latent(100), in: 0 }];
+        /* 물이 있는 동안은 끓는 온도에서 머물고, 넘치는 열은 그 물을 김으로 만든다 */ const kg = sum(n.L.map((y) => (pure(y) ? y.n : things.sips(y.k) * (y.s.wet ?? 0) + (n.L.length === 1 || soupy(y) ? things.own(y.k) : 0))));
+        if (kg > 1e-6) n.stay = [{ at: 100, J: kg * (n.part ?? 1) * latent(100), in: 0 }];
         if (n.stay && n.rest) n.rest.stay = [{ ...n.stay[0], J: kg * (1 - n.part) * latent(100) }];
         return n;
       }),
@@ -348,8 +348,8 @@ export const make = (read, submit, truth, known) => {
       /* 닿은 데나 불 쪽만 데워진 것은 그만큼의 셈이고, 적는 것은 통째의 가운데 온도다 */ mean = (T) => (part < 1 ? T * part + r.rest * (1 - part) : T),
       C = n.parts ? n.C0 : n.C,
       ops = [],
-      soup = L.filter((x) => boils(x)),
-      film = L.filter((x) => x.s.wet > 1e-6),
+      soup = L.filter(pure),
+      film = L.filter((x) => x.s.wet > 1e-6 || soupy(x)),
       face = new Map();
     let now = r.T,
       left = 0;
@@ -357,7 +357,7 @@ export const make = (read, submit, truth, known) => {
     const sap = new Set();
     for (const [x, kg, what] of r.out) went.set(x, (went.get(x) ?? 0) + kg), what === 'sap' && sap.add(x);
     if (soup.length) {
-      const top = Math.min(...soup.map(boils));
+      const top = 100;
       let kg = Math.max(0, C * (now - top)) / latent(100);
       for (const x of soup) {
         const dry = Math.min(x.n, went.get(x) ?? 0),
