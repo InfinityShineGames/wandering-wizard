@@ -259,6 +259,7 @@ test('장부가 늙으면 검토가 안 뜬다: 맡은 이 없음 · 안 돌려 
   blocked(start([it('66-1', { owner: undefined })]), /맡은 이 없는 「막는 것」 1: 66-1/);
   blocked(start([it('66-1', { at: kst(9) })]), /다시 안 돌린 「막는 것」 1: 66-1/);
   passed(start([it('66-1', { at: kst(9), ran: { at, when: kst(2), by: 'R67', say: '그대로', val: '그대로다' } })]));
+  /* 장면이 낡아 서지 못한 것은 돌려 본 것이 아니다 */ blocked(start([it('66-1', { at: kst(9), ran: { at, when: kst(2), by: 'R67', say: '못 돌림', val: 'TypeError' } })]), /다시 안 돌린/);
   passed(start([it('66-1', { at: kst(9), kind: '고칠 것' })]));
   blocked(start(fixed(11, 7)), /「고침」인 채로 6시간 넘은 것 11/);
   passed(start(fixed(10, 7)));
