@@ -137,6 +137,41 @@ test('불 위의 마는 이름을 그대로 두고 익는다. 오래 두면 검�
   ok.ok(done.n === 4 && done.set > 0.99 && done.kg < 1.75 && done.kg > 1.3, JSON.stringify(done));
   ok.ok(black.brown === 3 && black.kg < done.kg, JSON.stringify(black));
 });
+// 숯(다 탄 가지 넷)에서 d m 떨어진 데에 마 하나
+const beside = (d, n = 4) => {
+  const w = live(yard('brook', { bare: 1, first: [{ kind: '마', at: { p: [0, 0, 0] } }, { kind: '나뭇가지', n, s: { burnt: 0.8 }, at: { p: [0.118 + d, 0, 0] } }] }), { plans: {}, lit: 1 });
+  w.own.fire.do.light({ k: w.all('나뭇가지')[0].k, t: w.own.time.read.now(), ember: 1, W: 0 });
+  return w;
+};
+test('숯 곁의 마: 붙여 두면 속이 익는 사이에 겉이 타고, 조금 떼어 두면 겉이 타기 전에 속까지 익고, 한 뼘 밖이면 날것이다', () => {
+  /* [속이 다 익은 때(분), 그때 겉이 탄 만큼, 누레진 만큼] */ const run = (d, n) => {
+    const w = beside(d, n);
+    for (let i = 5; i <= 60; i += 5) {
+      w.run(300);
+      const s = w.all('마')[0]?.s;
+      if (!s || s.set > 0.9) return [i, s?.burnt ?? 0, s?.brown ?? 0];
+    }
+    return [Infinity, 0, 0];
+  };
+  const [hot, near, far, out] = [0.005, 0.04, 0.08, 0.2].map((d) => run(d)),
+    say = JSON.stringify([hot, near, far, out]);
+  ok.ok(hot[1] > 0.01 && hot[2] === 3, say);
+  ok.ok(near[0] <= 30 && near[1] === 0 && near[2] < 1, say);
+  ok.ok(far[0] > near[0] && far[0] <= 60 && far[1] === 0, say);
+  ok.equal(out[0], Infinity);
+  /* 숯이 적으면 같은 데서도 늦거나 안 익는다 */ ok.ok(run(0.08, 1)[0] > far[0]);
+});
+test('불에서 멀어질수록 받는 열이 이어져 줄고, 포갠 땔감은 많을수록 세다', () => {
+  const q = (d, n) => {
+      const w = beside(d, n),
+        k = w.all('마')[0].k;
+      w.run(60);
+      return w.bench.from.burn.warmth(w.T.at(k, 0).p, w.T.form(k).reach, k, w.T.boxes(k, 0)).q;
+    },
+    L = Array.from({ length: 25 }, (_, i) => q(0.01 + i * 0.01));
+  L.forEach((v, i) => i && ok.ok(v < L[i - 1] && v > 0.6 * L[i - 1], `${i}cm ${L.map(Math.round)}`));
+  ok.ok(q(0.05, 1) < q(0.05, 2) && q(0.05, 2) < q(0.05, 4));
+});
 test('물이 든 솥은 끓는 데서 멈추고 나물이 그 안에서 익는다. 물이 없으면 누렇게 탄다. 놓아둔 물은 졸아든다', () => {
   const run = (water, sec = 3000) => {
     const w = live(yard('brook', { bare: 1, first: stove([{ kind: '나물', n: 3, at: { in: 1 } }, ...(water ? [{ kind: '개울물', n: water, at: { in: 1 } }] : [])]) }), { plans: {}, lit: 1 });

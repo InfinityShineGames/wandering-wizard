@@ -81,8 +81,8 @@ test('솥에 굽고 끓여도 이름만 다른 둘은 똑같이 익고 탄다. �
   }
   const run = (kind, sec, lit, more = []) => end(yard('brook', { bare: 1, first: stove([{ kind, n: 3, at: { in: 1 } }, ...more], 2) }), sec, { lit }).all(kind)[0]?.s ?? {};
   ok.equal(run('마', 5400, 0).set, undefined);
-  const early = run('마', 1500, 1),
-    done = run('마', 6000, 1);
+  const early = run('마', 900, 1),
+    done = run('마', 4200, 1);
   ok.ok(early.set > 0.1 && early.set < 0.9 && early.core < 80, JSON.stringify(early));
   ok.ok(done.set > 0.99 && done.brown > 0.5 && done.sere > 0.1 && done.sere < 0.6, JSON.stringify(done));
   /* 물이 있으면 100도를 못 넘어 누렇게 되지 않는다 */ const boiled = run('나물', 5400, 1, [{ kind: '개울물', n: 4, at: { in: 1 } }]);
