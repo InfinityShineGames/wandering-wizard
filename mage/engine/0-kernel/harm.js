@@ -1,4 +1,5 @@
 // 부딪히면 무엇이 얼마나 상하나. 떨어진 들보도 던진 돌도 휘두른 막대도 넘어진 몸도 여기를 지난다. 아는 것은 받은 세기(J)와 두 겉의 단단함뿐이다
+import { fit, limb } from './might.js';
 const sqrt = Math.sqrt;
 // 자연로그. 더하고 곱하고 나누기만 한다(기기마다 같게)
 const ln = (v) => {
@@ -67,7 +68,7 @@ export const shards = ({ E, splits, th, vol }) => {
   return Math.max(2, x * x);
 };
 // 두 다리가 굽히며 삼키는 일(J). 어른이 다치지 않고 뛰어내리는 높이가 1.2m쯤이라 제 무게 63kg으로 740J이다. 잠정. 다리의 힘과 길이를 따르고 다친 만큼 준다
-export const legs = ({ strong, tall, wounds = {} }) => 740 * strong * (tall / 1.7) * (1 - Math.min(1, (wounds.leg ?? 0) / 100));
+export const legs = (b) => 740 * fit(b) * (b.tall / 1.7) * limb(b, 'leg');
 // 높이 h 에서 떨어진 몸의 부위마다 받는 세기. pose 선 몸은 발부터, 누운 몸은 온몸으로 닿는다. load 진 것까지의 무게, bent 다리가 삼키는 일(깨어 서 있을 때만)
 export const plunge = (kg, h, pose, { load = kg, bent = 0 } = {}) => {
   const E = (part, m, W = kg) => W * SHARE[part] * 9.8 * Math.max(0, m),

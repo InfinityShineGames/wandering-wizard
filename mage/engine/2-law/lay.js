@@ -4,6 +4,7 @@
 import { boxOf, overlap, moved, spin, NOTURN } from '../0-kernel/shape.js';
 import { armOf, dives, haul, smooths, pours } from '../0-kernel/arm.js';
 import { toils } from '../0-kernel/toil.js';
+import { might } from '../1-world/2-from/pushes.js';
 import { skinOf, sheet, wraps, shoulder } from '../0-kernel/drape.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.load', 'things.form', 'things.pose', 'things.room', 'things.cave', 'things.thin', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'things.still', 'things.in', 'things.back', 'things.worn', 'things.held', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.gap', 'from.base', 'from.seat', 'from.pool', 'from.up', 'from.float', 'from.lift', 'from.tied', 'from.full', 'ground.level', 'ground.y'],
@@ -16,7 +17,7 @@ const PUSH = 0.1,
   /* 짚어 보는 쪽들. 몸에서 바깥으로, 그다음 양옆으로 번갈아 [앞, 오른쪽] */ WAYS = [[1, 0], [0.7071, 0.7071], [0.7071, -0.7071], [0, 1], [0, -1], [-0.7071, 0.7071], [-0.7071, -0.7071], [-1, 0]],
   /* 이만큼은 어긋나도 맞닿은 것이다(m) */ TOUCH = 0.03,
   /* 가리킨 데보다 이만큼 위에서 내리기 시작한다(m). 낮은 것 위를 가리킨 줄 모르고 놓아도 그 위에 놓인다 */ ABOVE = 0.15,
-  /* 등에 질 수 있는 무게(kg, 힘 1). 옛 엔진(limbs.HOW 얹음)의 5.7 × 12 */ BACK = 68,
+  /* 등에 질 수 있는 무게(kg, 성한 몸). 옛 엔진(limbs.HOW 얹음)의 5.7 × 12 = 68은 여느 날의 몸(고단함 20 · 허기 40, 성한 힘의 0.91)에서였다 */ BACK = 75,
   /* 키의 이만큼 넘게 잠기면 진 것을 물이 함께 받친다. 잠정 */ WAIST = 0.6,
   /* 두 손으로 떠 나르는 한 움큼(L). 잠정 */ PALM = 0.4,
   /* 이만큼은 그릇에 남기지 않고 턴다(kg) · 온전한 것이 굴러 나오는 높이(m): 허리께에 든 그릇의 가장자리. 잠정 */ DREG = 0.01,
@@ -133,7 +134,7 @@ export const make = (read, submit, truth, known) => {
     if (x.mine && wraps(A, matOf(x.k), r, skinOf(b.tall, things.dry(q)))) return { worn: q, p, area: A };
     const all = things.back(q).reduce((s, o) => s + felt(q, o.k), 0) + felt(q, x.k, x.n / x.o.n),
       wide = bodies.of(x.k) ? bodies.of(x.k).tall : things.form(x.k).wide;
-    return wide < shoulder(r) || all > BACK * b.strong ? null : { back: q, p, load: all / (BACK * b.strong) };
+    return wide < shoulder(r) || all > BACK * might(b) ? null : { back: q, p, load: all / (BACK * might(b)) };
   };
   // 거기 무엇이 있나. { hand } { touch } { into } { worn } { back } { at } 가운데 하나. 댈 수 없으면 null
   const where = (g, who, x) => {
