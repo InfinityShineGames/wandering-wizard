@@ -1,6 +1,6 @@
 // 다침과 부서짐. 방금 부딪힌 것마다 받은 세기가 몸에는 상처로, 그릇과 돌에는 금으로 남는다. 떨어진 것도 던진 것도 휘두른 것도 넘어진 몸도 같은 식이다. 누가 왜 그랬는지는 모른다
 // 셋보다 많은 함수를 제출하는 까닭: 한 번 맞은 것이 상처 · 앓음 · 쓰러짐 · 손에 든 것 놓침으로 한꺼번에 나타난다
-import { FATAL, DOWN, dent, pile, vital, illOf, share, partAt, cracks, bears } from '../0-kernel/harm.js';
+import { FATAL, DOWN, dent, pile, vital, illOf, share, partAt, cracks, dents, bears } from '../0-kernel/harm.js';
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin } from '../0-kernel/shape.js';
 export const needs = {
@@ -73,16 +73,41 @@ export const make = (read, submit, truth, known) => {
       p = spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], (b.at ?? b.p).map((v, i) => v - w.p[i])),
       x = spotOn(f.parts, p),
       m = truth.mats[K.rind?.mat ?? f.parts[x.i].mat ?? known.kinds[o.kind].mat],
-      [th, mid] = [...f.boxes[x.i].h].sort((a, c) => a - c),
-      rind = from.rind(k, x.i, p, spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], b.dir)),
-      R = [from.round(k, x.i), b.round ?? Infinity],
+      B = f.boxes[x.i],
+      l = spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], b.dir),
+      along = (v) => (v[0] * l[0] + v[1] * l[1] + v[2] * l[2]) * (v[0] * l[0] + v[1] * l[1] + v[2] * l[2]),
+      /* 얇은 쪽부터 { v 축, h 그쪽 반 길이 } */ [thin, mid] = [B.u, B.v, B.w].map((v, i) => ({ v, h: B.h[i] })).sort((a, c) => a.h - c.h),
+      rind = from.rind(k, x.i, p, l),
+      g = longOf(f.parts[x.i]),
       own = from.hard(k, x.i),
-      flex = (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity,
-      /* 맞은 데의 바로 밑이 받쳐진 판은 휠 데가 없다 */ bedded = things.still(k) && !joins.of(k).length && from.flex(k, b.p, b.dir) === Infinity;
+      flex = (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity;
     if (!m.hold) return false;
-    /* 두 겉이 둥글수록 좁게 닿는다. 무른 쪽이 눌리며 삼킨다 */ if (cracks({ E: b.E ?? b.J, hard: Math.min(own, b.hard), round: 1 / (1 / R[0] + 1 / R[1]), /* 결이 있는 것은 얇게 두른 데와 판이 결을 따라 갈라진다. 휘는 뻣뻣함은 두 쪽의 가운데다 */ hold: m.across?.hold ?? m.hold, stiff: m.across ? Math.sqrt(m.stiff * m.across.stiff) : m.stiff, th: rind?.th ?? 2 * th, span: mid, bedded, shell: rind?.shell ?? 0, part: rind?.part, stand: rind && m.across && { hold: m.across.hold + (m.hold - m.across.hold) * rind.stand, stiff: m.stiff }, kg: b.P > 0 ? (b.P * b.P) / (2 * b.J) : Infinity, dens: m.dens, flex }) <= 1) return false;
-    const g = longOf(f.parts[x.i]),
-      cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 });
+    const E = b.E ?? b.J,
+      hit = {
+        hard: Math.min(own, b.hard),
+        /* 두 겉이 둥글수록 좁게 닿는다. 무른 쪽이 눌리며 삼킨다 */ round: 1 / (1 / from.round(k, x.i) + 1 / (b.round ?? Infinity)),
+        /* 결이 있는 것은 얇게 두른 데와 판이 결을 따라 갈라진다. 휘는 뻣뻣함은 두 쪽의 가운데다 */ hold: m.across?.hold ?? m.hold,
+        stiff: m.across ? Math.sqrt(m.stiff * m.across.stiff) : m.stiff,
+        th: rind?.th ?? 2 * thin.h,
+        span: mid.h,
+        shell: rind?.shell ?? 0,
+        part: rind?.part,
+        stand: rind && m.across && { hold: m.across.hold + (m.hold - m.across.hold) * rind.stand, stiff: m.stiff },
+        /* 맞은 데의 바로 밑이 받쳐진 판은 휠 데가 없다 */ bedded: things.still(k) && !joins.of(k).length && from.flex(k, b.p, b.dir) === Infinity,
+        kg: b.P > 0 ? (b.P * b.P) / (2 * b.J) : Infinity,
+        dens: m.dens,
+        flex,
+      },
+      /* 판은 제 면에 곧게 맞은 몫만 휜다. 제 면을 따라 맞은 몫은 그쪽 길이를 다 쪼개야 깨지고, 결을 따라 맞으면 결 사이가 벌어진다 */ up = rind ? 0 : 1 - along(thin.v),
+      split = up && { ...hit, bedded: true, flex: Infinity, span: Math.sqrt([B.u, B.v, B.w].reduce((n, v, i) => n + (v === thin.v ? 0 : along(v) * B.h[i] * B.h[i]), 0) / up), hold: m.across ? m.across.hold + (m.hold - m.across.hold) * (1 - along(g.x)) : m.hold },
+      /* 질긴 것은 끊기기 앞에 우그러지며 삼킨다. 벌써 우그러진 만큼은 덜 삼킨다 */ gives = dents({ ...hit, draw: m.draw }) * (1 - (o.marks?.dent ?? 0)),
+      over = (e) => Math.max(cracks({ ...hit, E: e * (1 - up) }), split ? cracks({ ...split, E: e * up }) : 0);
+    if (over(E) <= 1) return false;
+    if (gives && over(E - gives) <= 1) {
+      submit([['things.shape', k, undefined, { dent: Math.min(1, Math.round(1e3 * (1 - (1 - (o.marks?.dent ?? 0)) * Math.max(0, 1 - E / gives))) / 1e3) }]], k);
+      return false;
+    }
+    const cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 });
     if (!cut && o.marks?.broken) return false;
     const t = time.now(),
       ops = [];

@@ -4,7 +4,7 @@ import ok from 'node:assert/strict';
 import { world, man, grip, rest, force, lay, tub } from './kit.js';
 import { more } from './tools.js';
 import { load } from '../0-land/load.js';
-import { cracks } from '../0-kernel/harm.js';
+import { cracks, dents } from '../0-kernel/harm.js';
 import { wallsOf } from '../0-kernel/walls.js';
 import { boxOf } from '../0-kernel/shape.js';
 const L = load('river'),
@@ -143,4 +143,33 @@ test('깨진 그릇의 물도 떨어지는 물이다. 밑의 통에 고이고, �
   ok.ok(vat.in > 4.4 && vat.low < 0.1, JSON.stringify(vat));
   ok.ok(wide.wet > 4.4 && wide.low < 0.1, JSON.stringify(wide));
   /* 짝: 좁은 마루에서는 넘친다 */ ok.ok(small.low > 3 && small.wet > 0.5, JSON.stringify(small));
+});
+test('질긴 것은 깨지기 앞에 우그러지며 삼킨다. 까닭은 쇠라는 이름이 아니라 끊길 때까지 늘어나는 몫이다', () => {
+  const box = (mat) => ({ 궤: { mat, parts: tub([0.2, 0.15, 0.2], 0.01, 1) } }),
+    run = (h, draw) => {
+      const more = bring([], box('쇠'));
+      const w = world([man(1, [-3, 0, 0])], [{ kind: '판돌', at: { p: [0, 0, 0] } }, { kind: '궤', at: { p: [2, 0, 0] } }], { 1: [[rest(99)]] }, { more: { ...more, mats: { ...more.mats, 쇠: { ...more.mats.쇠, draw } } } });
+      fall(w, '궤', [0, 0.3 + h, 0]);
+      w.run(4);
+      return { broke: broke(w, '궤'), dent: all(w, '궤')[0].marks?.dent ?? 0 };
+    },
+    low = run(1, 0.25),
+    high = run(6, 0.25);
+  ok.ok(!low.broke && !high.broke && low.dent > 0 && high.dent > low.dent, JSON.stringify([low, high]));
+  /* 짝: 늘어나지 않는 쇠(무쇠)라면 같은 데서 깨진다 */ ok.ok(run(1, 0).broke);
+  /* 뾰족한 데로 맞으면 덜 삼킨다. 얇아도 덜 삼킨다 */ const W = (x) => dents({ hold: 2.5e8, th: 0.005, draw: 0.25, span: 0.1, round: 0.01, ...x });
+  ok.ok(W({}) > 300 && W({}) < 1400, '' + W({}));
+  ok.ok(W({ round: 0.003 }) < 0.3 * W({}) && Math.abs(W({ th: 0.0025 }) - 0.5 * W({})) < 1 && !W({ draw: 0 }));
+});
+test('판은 제 면에 곧게 맞은 몫만 휜다. 세워 떨어진 널은 멀쩡하고, 같은 널이 누워 턱에 떨어지면 부러진다', () => {
+  const run = (q, z, h) => {
+    const x = { 널: { mat: '나무', parts: [{ plate: [0, 0.5, 0], u: [0, 1, 0], v: [1, 0, 0], a: 0.5, b: 0.25, th: 0.007 }] }, 턱: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.6, 0.15, 0.04] }] } },
+      w = world([man(1, [-3, 0, 0])], [{ kind: '턱', at: { p: [0, 0, 0] } }, { kind: '널', at: { p: [2, 0, 0] } }], { 1: [[rest(99)]] }, { more: bring([], x) }),
+      o = all(w, '널')[0],
+      t = w.own.time.read.now();
+    w.bench.sub.submit([['things.move', o.k, 1, o.at, { way: [[0, 0.3 + h, z]], from: t, v: 0, end: t + 1, q, falls: 1, go: { v: [0, 0, 0], w: [0, 0, 0] } }]]);
+    w.run(4);
+    return broke(w, '널');
+  };
+  for (const h of [1, 5]) ok.ok(!run([0, 0, 0, 1], 0, h) && run([Math.SQRT1_2, 0, 0, Math.SQRT1_2], -0.5, h), h + 'm');
 });
