@@ -5,19 +5,19 @@ import { boxOf, volumeOf } from '../../0-kernel/shape.js';
 const WEDGE = 40;
 // 받은 일이 자리마다 쌓인 이름: 가로지른 것(cut)과 결을 따른 것(split)
 const mine = (n) => n.startsWith('cut:') || n.startsWith('split:');
-export const make = ({ things, joins, truth, kinds, time, touches, now }) => {
-  // 이 자리를 다 베는 데 드는 일(J)
+export const make = ({ things, joins, truth, kinds, time, touches, skin }) => {
+  // 이 자리를 다 벤 만큼(J). 벤 자국의 깊이를 적는 자라서 성한 재질로 센다: 베어 둔 것이 젖거나 썩어도 자국이 깊어지지 않는다
   const need = (k, i) => {
     const p = things.form(k).parts[i];
-    return p ? notchOf(longOf(p), now(k, i).hard) : Infinity;
+    return p ? notchOf(longOf(p), skin(k, i).hard ?? 1e6) : Infinity;
   };
-  // 이 자리를 긴 쪽을 따라 쪼개는 데 드는 일(J). 결 사이가 벌어지며 새 겉이 열리는 만큼이다. 타고 썩은 만큼은 이미 비었다. 결이 없는 것은 따라갈 데가 없다
+  // 이 자리를 긴 쪽을 따라 쪼개는 데 드는 일(J). 결 사이가 벌어지며 새 겉이 열리는 만큼이다. 결이 없는 것은 따라갈 데가 없다
   const rips = (k, i) => {
     const o = things.of(k),
       p = things.form(k).parts[i],
       r = p && ripOf(p),
       G = p && truth.mats[p.mat ?? kinds[o.kind].mat].across?.splits;
-    return r && G ? { ...r, J: r.area * G * WEDGE * now(k, i).left } : null;
+    return r && G ? { ...r, J: r.area * G * WEDGE } : null;
   };
   // 이 점이 이 무리의 겉에서 얼마나 먼가
   const far = (parts, p) =>

@@ -1,5 +1,5 @@
 // 붙이기. 물러진 것(젖은 흙, 데운 밀랍)을 저 점에 눌러 붙인다. 닿은 것마다 붙고, 굳으면서 버틴다. 굳은 것은 붙지 않고 떨어진다
-import { firmness } from '../0-kernel/force.js';
+import { nowOf } from '../0-kernel/force.js';
 import { heap, spin } from '../0-kernel/shape.js';
 import { toils } from '../0-kernel/toil.js';
 export const needs = {
@@ -20,7 +20,7 @@ export const make = (read, submit, truth, known) => {
     if (!o || o.at.hand?.length !== 1 || o.at.hand[0] !== who || !g.to?.p) return null;
     const m = matOf(o),
       n = things.form(f.k).flows ? Math.min(o.n, g.n ?? o.n) : o.n,
-      soft = firmness(m, o.s.wet ?? 0, o.s.heat ?? 20) <= SOFT * (m.hard ?? 1e6);
+      /* 젖거나 데워져 무른 것만 붙는다. 타고 썩어 줄어든 것은 푸석하지 끈적이지 않는다 */ soft = nowOf(m, { wet: o.s.wet, heat: o.s.heat }).hard <= SOFT * (m.hard ?? 1e6);
     /* 닿을 것들 */ const L = things.near(g.to.p, 0.8, time.now()).filter((x) => x.k !== f.k && things.still(x.k) && !bodies.of(x.k) && !things.form(x.k).flows && x.at.hung === undefined && from.skin(x.k, g.to.p) < NEAR && from.can(who, g.to.p, { k: x.k }));
     return { k: f.k, o, m, n, soft, L };
   };
