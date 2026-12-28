@@ -14,6 +14,7 @@ const Q = [[1, 0], [0.9239, 0.3827], [0.7071, 0.7071], [0.3827, 0.9239]],
   UP = 1.1,
   STEP = 0.75,
   /* 이보다 가까이서 막은 것은 그 앞에 놓인 것이다(그쪽의 가장 먼 것에 대한 몫) */ FRONT = 0.7,
+  /* 불이 타는 데의 공기는 바깥보다 이만큼 덥다(도). 드나드는 빠르기를 셀 때만 쓴다. 잠정 */ HOT = 100,
   /* 안쪽 겉과 바깥 겉의 공기가 막는 만큼(㎡·도/W). ISO 6946 의 0.13 과 0.04 */ IN = 0.13,
   OUT = 0.04,
   /* 하루의 출렁임이 스미는 깊이 ÷ depth(30분): √(하루 ÷ π ÷ 30분) */ DAY = 3.91,
@@ -32,22 +33,38 @@ export const make = ({ things, bodies, sky, blocks, rev, burn, cloak, soil, know
       y = Math.floor(p[1] * 2) / 2 + 0.25,
       z = Math.floor(p[2] * 2) / 2 + 0.25,
       key = x + ' ' + y + ' ' + z;
-    if (!M.has(key)) M.set(key, measure(x, y, z));
+    if (!M.has(key)) M.set(key, measure(x, y, z, UP));
     return M.get(key);
   };
-  const measure = (x, y, z) => {
+  // 타는 것 f 의 자리에서 잰 둘레. 작은 상자 속도 방과 같다. 저는 저를 안 가린다. 바로 곁의 것은 작은 것까지 본다
+  const NEAR = new WeakMap();
+  const about = (f) => {
+    const had = NEAR.get(f.site);
+    if (had && had.rev === rev()) return had.v;
+    const p = things.at(f.k, 0).p,
+      m = things.form(f.k),
+      v = measure(p[0], p[1] + m.lo[1], p[2], m.hi[1] - m.lo[1] + 0.02, f.k, f.site.near);
+    NEAR.set(f.site, { rev: rev(), v });
+    return v;
+  };
+  const measure = (x, y, z, up, self, near = []) => {
     const G = blocks(),
       N = RAY.length,
       ray = (a, u) => {
-        const b = between(G, a, a.map((v, i) => v + u[i] * FAR)),
+        const b = between(G, a, a.map((v, i) => v + u[i] * FAR), self && ((b) => b.k === self)),
           c = b && chord(b, a, u, FAR);
-        return b ? { b, d: c ? c[0] : FAR } : null;
+        let r = b ? { k: b.k, h: b.h, i: b.i, d: c ? c[0] : FAR } : null;
+        for (const x of near) {
+          const c = chord(x.b, a, u, FAR);
+          if (c && c[1] - c[0] > 1e-4 && (!r || c[0] < r.d - 1e-9)) r = { k: x.k, h: x.b.h, fill: x.fill, d: c[0] };
+        }
+        return r;
       },
-      top = ray([x, y + UP, z], [0, 1, 0]);
+      top = ray([x, y + up, z], [0, 1, 0]);
     if (!top) return null;
-    const H = top.d + UP,
+    const H = top.d + up,
       /* 지붕이 끝나는 데까지가 안이다. 거기까지 막은 것이 없으면 트인 데다 */ roof = RAY.map(([a, b]) => {
-        const roofed = (d) => !!ray([x + a * d, y + UP, z + b * d], [0, 1, 0]);
+        const roofed = (d) => !!ray([x + a * d, y + up, z + b * d], [0, 1, 0]);
         let d = 0,
           to = STEP;
         while (to < FAR && roofed(to)) {
@@ -68,20 +85,20 @@ export const make = ({ things, bodies, sky, blocks, rev, burn, cloak, soil, know
         }),
       ),
       ends = W.map((R) => R.reduce((m, h) => (h.d > m.d ? h : m)));
-    if (!W.flat().some((h) => h.b)) return null;
+    if (!W.flat().some((h) => h.k)) return null;
     const P = ends.map((h, i) => RAY[i].map((v) => v * Math.max(0.1, h.d))),
       next = (i) => P[(i + 1) % N],
       side = P.map((q, i) => Math.sqrt((q[0] - next(i)[0]) * (q[0] - next(i)[0]) + (q[1] - next(i)[1]) * (q[1] - next(i)[1]))),
       floor = P.reduce((s, q, i) => s + Math.abs(q[0] * next(i)[1] - q[1] * next(i)[0]) / 2, 0),
-      over = [top, ...P.filter((_, i) => i % 2 === 0).map((q) => ray([x + q[0] / 2, y + UP, z + q[1] / 2], [0, 1, 0]))],
+      over = [top, ...P.filter((_, i) => i % 2 === 0).map((q) => ray([x + q[0] / 2, y + up, z + q[1] / 2], [0, 1, 0]))],
       L = [];
     let gap = 0;
     const add = (r, A) => {
-      if (!r?.b) gap += A;
+      if (!r?.k) gap += A;
       else {
-        const o = things.of(r.b.k);
-        const th = 2 * Math.min(...r.b.h),
-          fill = things.form(o.k).parts[r.b.i]?.fill ?? known.kinds[o.kind].fill ?? 1,
+        const o = things.of(r.k);
+        const th = 2 * Math.min(...r.h),
+          fill = r.fill ?? things.form(o.k).parts[r.i]?.fill ?? known.kinds[o.kind].fill ?? 1,
           same = L.find((x) => x.k === o.k && x.th === th && x.fill === fill);
         if (same) same.A += A;
         else L.push({ k: o.k, th, fill, A });
@@ -104,36 +121,48 @@ export const make = ({ things, bodies, sky, blocks, rev, burn, cloak, soil, know
       return n !== 0 && s >= -1e-9 && t >= -1e-9 && s + t <= 1;
     });
   };
-  return (p, t) => {
+  // 드나드는 공기(㎥/s). 안팎이 d 도 다를 때
+  const vents = (v) => {
+    const E = [[v.gap, 0]] /* [넓이, 번져 가는 길이] */;
+    for (const { k, th, fill, A } of v.L) {
+      const [pass, path] = cloak.airs(things.of(k), fill, th);
+      if (path) E.push([A * pass, path]);
+      else E[0][0] += A * pass;
+    }
+    /* 더울수록 빨리 나간다 */ const rise = STACK * Math.sqrt((9.8 * v.H) / 2 / 290);
+    return (d) => {
+      const u = GUST * sky.wind() + rise * Math.sqrt(Math.abs(d));
+      let s = 0;
+      if (u > 0) for (const [A, path] of E) s += A / (1 / u + path / SEEP);
+      return s;
+    };
+  };
+  // 그 불이 든 막힌 데 { V 속의 공기(㎥), Q 한 초에 바뀌는 공기(㎥), has(점) 그 안인가 }. 한데면 null
+  const air = (f) => {
+    const v = about(f);
+    return v && { V: v.floor * v.H, Q: vents(v)(HOT), has: (p) => inside(v, p) };
+  };
+  const at = (p, t) => {
     const out = sky.air(t),
       v = round(p);
     if (!v) return out;
     const mean = (sky.air(43200) + sky.air(0)) / 2,
       earth = depth(soil.lead, soil.dens, soil.c) * DAY,
-      S = [] /* [1도에 새는 열(W), 그 밖의 온도] */,
-      /* 바람이 드나드는 데 [넓이, 번져 가는 길이] */ E = [[v.gap, 0]];
+      S = [] /* [1도에 새는 열(W), 그 밖의 온도] */;
     /* 맨땅의 바닥은 하루의 가운데 기온이다 */ S.push([v.floor / (IN + earth / soil.lead), mean]);
     for (const { k, th, fill, A } of v.L) {
       const o = things.of(k),
         m = cloak.of(o),
-        [pass, path] = cloak.airs(o, fill, th),
         x = th / (depth(m.lead, m.dens, m.c) * DAY);
-      if (path) E.push([A * pass, path]);
-      else E[0][0] += A * pass;
       /* 두꺼운 벽은 하루의 출렁임을 삼키고, 안에서 난 열도 그 깊이까지만 스민다 */ S.push([A / (IN + (th / m.lead + OUT) / (1 + x)), mean + (out - mean) / (1 + x + (x * x) / 2 + (x * x * x) / 6)]);
     }
     /* 빛으로 나가는 몫은 벽과 몸이 바로 받는다. 나머지가 공기를 데운다 */ const W = [...burn.fires().map((f) => [f.p, (1 - RAYS) * f.W]), ...burn.hots().map((f) => [f.p, (1 - RAYS) * 2 * f.P]), ...bodies.all().filter((b) => b.alive).map((b) => [things.at(b.k, t).p, MET * (1 - LUNG) * burn.rind(b.k).A])].filter(([q]) => inside(v, q)).map((x) => x[1]),
       num = sum([...W, ...S.map(([g, T]) => g * (T - out))]),
       all = sum(S.map((x) => x[0])),
-      rise = STACK * Math.sqrt((9.8 * v.H) / 2 / 290),
-      /* 안팎이 d 도 다를 때 1도에 드나드는 공기의 열(W). 더울수록 빨리 나간다 */ blow = (d) => {
-        const u = GUST * sky.wind() + rise * Math.sqrt(Math.abs(d));
-        let s = 0;
-        if (u > 0) for (const [A, path] of E) s += A / (1 / u + path / SEEP);
-        return AIR * s;
-      };
+      blow = vents(v);
     let d = num / all;
-    for (let i = 0; i < 20; i++) d = (d + num / (all + blow(d))) / 2;
+    for (let i = 0; i < 20; i++) d = (d + num / (all + AIR * blow(d))) / 2;
     return out + d;
   };
+  return { at, air };
 };

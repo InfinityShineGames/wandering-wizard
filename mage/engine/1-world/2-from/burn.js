@@ -1,6 +1,6 @@
 // 지금 뜨거운 것들이 어디서 얼마나 열을 내고, 이 자리가 얼마나 뜨거운가. 타는 것도 달궈진 돌도 여기서는 「어디에 있는, 이만큼 센 열」일 뿐이다
 import { between } from '../../0-kernel/sight.js';
-import { behind, chord, depth, loses, nearest, plume, seeps, STEAM, sum, tall, touching } from '../../0-kernel/heat.js';
+import { behind, breezy, chord, depth, loses, nearest, plume, seeps, STEAM, sum, tall, touching } from '../../0-kernel/heat.js';
 const sqrt = Math.sqrt,
   PI4 = 12.566,
   /* 숯불이 내는 빛은 불꽃의 이만큼 · 이보다 약한 열은 세지 않는다(W/㎡) · 탄 열 가운데 빛으로 사방에 가는 몫. 옛 엔진의 값 */ GLOW = 0.1,
@@ -15,7 +15,15 @@ const sqrt = Math.sqrt,
   RED = 4.5e-4,
   /* 불꽃은 트인 때의 이만큼은 공기가 들어야 난다. 겉에서 뿜는 김이 4g/㎡·s 밑이면 꺼진다(Emberley 등). 트인 데서 타는 나무는 11 ~ 13g 이다 · 속으로 타는 불도 공기가 0.08g/㎡·s 는 들어야 탄다(Qin 등). 트인 겉에는 2.7g 이 든다 */ FLAME = 0.33,
   STARVE = 0.03;
-export { ASH, COAL, RAYS };
+// 불꽃과 숯불의 온도(도) · 이보다 식으면 꺼진다. 숯이 저 혼자 타기 시작하는 온도(Qin · Huang) · 뜨거운 겉이 1㎡ 1도에 내주는 열(W) · 둘레의 돌이 데워 줘도 이만큼까지만 더 뜨겁다. 잠정
+const TOP = [800, 600],
+  ALIVE = 300,
+  HOT = 35,
+  MOST = 1.25,
+  /* 땅 가까이 부는 여느 바람(1.5m/s)이 앗고 대는 만큼은 위의 값에 들어 있다. 겉에 스치는 공기(W/㎡·도)가 이보다 셀 때만 는다. 불꽃은 제가 끌어올리는 바람이 있어 더 센 바람이라야 는다 */ USUAL = 10.6,
+  STIR = 15,
+  /* 공기를 이만큼 쓰면 불꽃이 죽는다: 산소가 21%에서 15%로 */ THIN = 0.3;
+export { ALIVE, ASH, COAL, HOT, MOST, RAYS, TOP };
 export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, ground, known, truth, inner, cloak }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat];
@@ -102,7 +110,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       heat = (m.heat ?? 0) * (1 - sap);
     return { kg: things.dry(o.k) / Math.max(1e-6, 1 - was), was, char, sap, heat, coal: cinder(m, heat) };
   };
-  // 공기가 드는 몫 s 와 열을 잃는 몫 l. 트인 땅 위에 놓인 것이 저마다 1이다. 땅에 묻히거나 물에 잠긴 겉에는 공기가 안 든다. 공기가 안 드는 겉은 타지 않으므로 제 두께를 지나온 열만 잃는다
+  // 공기가 드는 몫 s(그 가운데 앞의 빈 데서 드는 몫 void)와 열을 잃는 몫 l. 트인 땅 위에 놓인 것이 저마다 1이다. 땅에 묻히거나 물에 잠긴 겉에는 공기가 안 든다. 공기가 안 드는 겉은 타지 않으므로 제 두께를 지나온 열만 잃는다
   const draws = (f) => {
     const v = site(f, time.now()),
       air = sky.air(time.now()),
@@ -111,6 +119,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       skin = depth(me.lead, me.dens, me.c);
     let s = 0,
       l = 0,
+      v0 = 0,
       bed = 0;
     for (const { a, n, S, H, d: mine } of v.L) {
       const own = Math.min(mine, skin) / me.lead;
@@ -144,18 +153,27 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
         thru = far === Infinity ? 1 : pass * seeps(d),
         airs = 1 - (1 - near) * (1 - thru);
       s += S * airs;
+      v0 += S * near;
       l += S * (1 - (1 - near) * (1 - touching((deep === far ? cloak.soil : R) + own * (1 - airs)) * (1 - hot)));
     }
-    return { s: s / v.bare, l: l / (v.bare + bed), reach: v.reach };
+    return { s: s / v.bare, void: v0 / v.bare, l: l / (v.bare + bed), reach: v.reach, p: v.p };
   };
   // 불의 세기와 갈래. ember 0 불꽃 · 1 불꽃 없이 타 들어간다 · 2 숯만 남았다
+  // { s 공기가 드는 몫, l 열을 잃는 몫, W0 트인 데서 다 뜨거울 때의 세기, W 지금 세기 }. 바람은 공기를 더 대고 열을 더 앗는다. 제 둘레에서 머물 온도보다 식은 만큼 덜 탄다: 땔감이 김을 뿜는 것도 숯이 타는 것도 뜨거워서다
   const strength = (f) => {
     const o = things.of(f.k),
       d = draws(f),
       q = fuel(o),
-      ember = q.was >= 1 - q.char - 1e-9 ? 2 : d.s < FLAME ? 1 : 0,
-      W0 = ember ? COAL * RED * SITES.get(f.k).bare : open(mat(o), q.kg, q.heat, q.coal);
-    return { ...d, ember, W0, W: d.s < STARVE ? 0 : W0 * d.s };
+      p = d.p,
+      /* 바닥 가까이는 바람이 느리다 */ blow = breezy(breeze.at(p) * Math.max(0.25, Math.min(1, 0.25 + 0.85 * (p[1] - (ground.y(p[0], p[2]) ?? p[1]))))),
+      /* 막힌 데서 쓴 만큼 묽어진 공기. 덮은 것 사이로 바로 번져 드는 몫은 벌써 그만큼 적다 */ stale = f.stale ?? 0,
+      ember = q.was >= 1 - q.char - 1e-9 ? 2 : d.s - d.void * Math.min(1, stale / THIN) < FLAME ? 1 : 0,
+      W0 = ember ? COAL * RED * SITES.get(f.k).bare : open(mat(o), q.kg, q.heat, q.coal),
+      s = (d.s - d.void * stale) * Math.max(1, blow / (ember ? USUAL : STIR)),
+      l = d.l * (1 + Math.max(0, blow - USUAL) / HOT),
+      air = sky.air(time.now()),
+      rest = air + ((ember ? TOP[1] : TOP[0]) - air) * Math.min(MOST, s / l);
+    return { ...d, s: s < STARVE ? 0 : s, l, ember, W0, W: s < STARVE ? 0 : W0 * s * Math.max(0, Math.min(1, ((o.s.heat ?? rest) - ALIVE) / Math.max(1, rest - ALIVE))) };
   };
   let was = '',
     LIGHTS = Object.freeze([]),

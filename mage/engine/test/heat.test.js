@@ -87,7 +87,7 @@ test('숨진 몸도 덴다. 산 몸처럼 피하지는 못하고, 제 열은 내
   const run = (dead, lit) => {
     const w = scene([{ kind: '짚단', at: { p: [0.75, 0, 0] } }], { light: lit ? [['짚단', 0]] : [], people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { top: { start: 23 * 3600 } } });
     if (dead) w.bench.sub.submit([['bodies.die', w.k(1), w.own.time.read.now(), 'test']], 0);
-    w.run(lit ? 240 : 3600);
+    w.run(lit ? 500 : 3600);
     return [body(w).wounds.arm ?? 0, w.T.of(w.k(1)).s.heat ?? null];
   };
   ok.ok(run(1, 1)[0] > 1 && run(0, 1)[0] > 1);
@@ -194,7 +194,7 @@ test('불 곁의 옷은 바닥에 놓였든 입었든 데워진다. 멀면 덜 �
     w.run(40);
     w.own.things.do.turn(w.find('짚단').k, { heat: 500 });
     w.own.fire.do.light({ k: w.find('짚단').k, t: w.own.time.read.now() });
-    w.run(120);
+    /* 짚이 다 뜨거워지는 데 몇 분 걸린다 */ w.run(240);
     return heat(w, '옷');
   };
   const [a, b, c] = [run(0, 0.9), run(1, 0.9), run(1, 1.8)];
