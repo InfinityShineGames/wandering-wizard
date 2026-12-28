@@ -111,5 +111,13 @@
 {"id":110,"kind":"몸","law":"배고픔의 느낌은 모자란 기운을, 배에 찬 부피와 지금 내려가고 있는 기운이 누른 만큼이다. 목마름의 느낌은 모자란 물을 배에 든 물이 누른 만큼이다. 무엇으로 찼는지, 앞으로 얼마나 낼지는 느낌에 들지 않는다","where":["engine/0-kernel/gut.js:hungry","engine/0-kernel/gut.js:feeding","engine/0-kernel/gut.js:thirsty","engine/2-law/sense/self.js:near"],"scene":"먹자마자 아직 안 삭은 열량만큼 배가 덜 고파져서 먹을 것에 틀린 믿음이 하나도 안 생겼다","at":"12-28 16:41"},
 {"id":111,"kind":"몸","law":"몸이 지닌 기운과 물은 제 무게를 따르고, 배고픔과 목마름과 볼일은 그 지닌 것 가운데 비거나 찬 몫이다","where":["0-kernel/body.js:points","0-kernel/toil.js:costs","0-kernel/toil.js:drains","2-law/live.js","2-law/chill.js"],"scene":"10kg 몸이 63kg 몸보다 두 배 넘게 오래 굶던 것(대원칙 검토 51의 3번)","at":"12-28 16:50"},
 {"id":112,"kind":"세계","law":"공기의 기압과 물기와 구름은 저마다 앞의 값에서 이어지고, 낮은 기압은 바람을 세게 하고 물기를 솟게 해 엉기게 하며, 넘치게 엉긴 것만 떨어진다","where":["0-kernel/air.js:pass","0-kernel/air.js:windOf","0-kernel/air.js:rainOf","2-law/weather.js"],"scene":"비 올 때 가장 센 바람이 네 땅 모두 4.5m/s로 붙박이던 것(대원칙 검토 51의 5번)","at":"12-28 17:04"},
-{"id":113,"kind":"세계","law":"하늘이 가려진 만큼 볕이 덜 들고 밤에 덜 식는다","where":["0-kernel/air.js:heatOf","1-world/1-own/sky.js","2-law/chill.js"],"scene":"비가 오면 밤낮 없이 3도 추워지고, 비나 안개가 있나 없나로 밤하늘에 뺏기는 열이 갈리던 것","at":"12-28 17:04"}
+{"id":113,"kind":"세계","law":"하늘이 가려진 만큼 볕이 덜 들고 밤에 덜 식는다","where":["0-kernel/air.js:heatOf","1-world/1-own/sky.js","2-law/chill.js"],"scene":"비가 오면 밤낮 없이 3도 추워지고, 비나 안개가 있나 없나로 밤하늘에 뺏기는 열이 갈리던 것","at":"12-28 17:04"},
+{"id":114,"kind":"세계","law":"겹겹이 깔린 것은 처음 닿는 것부터 제 두께만큼 눌리고, 남은 세기는 그 뒤에 닿아 있는 것이 받는다","where":["1-world/2-from/motion.js:sinks","0-kernel/yields.js:stands · room"],"scene":"돌바닥에 짚을 1cm 깔면 20m에서 떨어진 사람이 멀쩡함","at":"12-28 17:29"},
+{"id":115,"kind":"세계","law":"쏟은 물은 땅에 닿기 앞에 바로 밑의 것이 받는다. 트인 것에는 고이고, 판판한 데에는 얇게 퍼져 스미고, 엮은 것은 지나가고, 넘친 것만 땅으로 간다","where":["2-law/puddle.js:spill · below"],"scene":"통 속에서 깨진 솥의 물이 통 밑의 땅에 고임","at":"12-28 17:29"},
+{"id":116,"kind":"세계","law":"끊길 때까지 늘어나는 재질은 그 늘어나는 만큼 우그러지며 삼키고, 우그러진 만큼은 다음에 덜 삼킨다","where":["0-kernel/harm.js:dents","2-law/harm.js:crack","재질의 draw"],"scene":"쇠솥이 1m에서 돌에 떨어져 깨짐","at":"12-28 17:29"},
+{"id":117,"kind":"세계","law":"판은 제 면에 곧게 맞은 몫만 휘고, 면을 따라 맞은 몫은 그쪽 길이를 다 쪼개야 깨진다","where":["2-law/harm.js:crack(up · split)"],"scene":"세워 떨어진 방패가 5cm에서 깨짐","at":"12-28 17:29"},
+{"id":118,"kind":"세계","law":"깨지는 데 들고 남은 세기의 얼마는 새 겉을 여는 데 가고, 그만큼 잘게 부서진다","where":["0-kernel/harm.js:shards","1-world/2-from/halves.js:cut","재질의 splits"],"scene":"항아리가 1m에서도 20m에서도 두 조각","at":"12-28 17:29"},
+{"id":119,"kind":"세계","law":"여러 데가 함께 받는 것은 그 데들이 겉의 울퉁불퉁한 만큼 안에서 나란할 때다","where":["0-kernel/tumble.js:strikes"],"scene":"0.5m에서 깨지는 솥이 0.7m에서 멀쩡함","at":"12-28 17:29"},
+{"id":120,"none":1,"law":"한 무리에 떠는 것이 있어도 저와 저를 받치는 것이 멎었으면 멎은 것으로 놓는다(tumble.js 의 rests). 앞에서는 무리가 모두 멎어야 하나라도 멎어, 겹친 솥이 끝없이 다시 떨어졌다. 셈이 안 끝나던 고장이다","at":"12-28 17:29"},
+{"id":121,"none":1,"law":"갈라지는 쪽은 넓이가 작은 쪽이라, 납작한 원판은 두께로 벗겨지지 않고 지름을 따라 쪼개진다(cleave.js 의 longOf). 원판의 긴 쪽을 두께로 읽던 고장이다","at":"12-28 17:29"}
 ]
