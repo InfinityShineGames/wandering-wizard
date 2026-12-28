@@ -1,7 +1,9 @@
 // 불과 열. 타는 것은 난 열만큼 줄고, 숯이 되고, 재가 되고, 옮고, 물에 꺼진다
 import test from 'node:test';
 import ok from 'node:assert/strict';
+import { tub } from './kit.js';
 import { scene } from './kit4.js';
+import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';
 import { make as commonOf } from '../2-mind/common.js';
@@ -67,7 +69,7 @@ test('불은 닿을 만큼 가까운 마른 것에 옮는다. 멀거나 타지 �
 });
 test('솥의 물은 끓고 졸아든다. 불이 없으면 그대로다', () => {
   const run = (lit) => {
-    const w = scene([HOME, { kind: '솥', at: { p: [-0.065, 0.619, 0] } }, { kind: '물', n: 5, at: { in: 1 } }, FUEL], { light: lit ? [['가지', 0]] : [] }),
+    /* 재어 본 값과 견주려고 잰 그릇(지름 24cm, 다섯 되)을 바람 없는 데 둔다. 넓은 솥이나 바람 부는 한데서는 물낯이 열을 더 뺏겨 이 불로 안 끓는다 */ const w = scene([HOME, { kind: '냄비', at: { p: [-0.065, 0.619, 0] } }, { kind: '물', n: 5, at: { in: 1 } }, { ...FUEL, n: 2 }], { light: lit ? [['가지', 0]] : [], more: { kinds: { 냄비: { mat: '질그릇', holds: 6, opens: 1, parts: tub([0.12, 0.12, 0.12], 0.006) } }, top: { sky: steady({ wind: 0.3 }) } } }),
       L = [];
     for (let i = 0; i < 11; i++) {
       w.run(600);
@@ -79,7 +81,7 @@ test('솥의 물은 끓고 졸아든다. 불이 없으면 그대로다', () => {
   const hot = run(1),
     cold = run(0);
   const at = hot.findIndex(([h]) => h >= 99);
-  /* 다섯 되 남짓이 한 시간 남짓에 끓는다: 불의 열 가운데 1할 반쯤이 물에 든다. 돌 셋을 괸 불의 잰 값도 그쯤이다 */ ok.ok(at >= 1 && at <= 6, JSON.stringify(hot));
+  /* 다섯 되가 한 시간 반에 끓는다: 불의 열 가운데 1할 남짓이 물에 든다. 김으로 나가는 열을 세면서 반 시간 늦어졌다 */ ok.ok(at >= 1 && at <= 8, JSON.stringify(hot));
   ok.ok(hot.every(([h]) => h <= 100));
   ok.ok(hot.at(-1)[1] < 4.8 && hot.at(-1)[1] > 0.5);
   /* 식은 물도 솥의 입으로 조금은 마른다 */ ok.ok(cold.at(-1)[0] === 0 && cold.at(-1)[1] > 4.97, String(cold.at(-1)));

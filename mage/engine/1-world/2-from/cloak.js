@@ -4,6 +4,8 @@ import { boxOf, heap, spanAt } from '../../0-kernel/shape.js';
 import { chord, depth, stills } from '../../0-kernel/heat.js';
 const /* 물이 열을 나르는 빠르기(W/m·도, 공학 표) · 얹은 천이 늘어져 닿는 틈(m) */ WET = 0.6,
   HANG = 0.02,
+  /* 닿았을 수 있는 것을 고르는 거리(m) */ CLOSE = 0.12,
+  /* 발이나 장작단의 조각 굵기(m). 잠정 */ COARSE = 0.01,
   /* 입은 것 한 겹 밑에 갇힌 공기가 막는 만큼(㎡·도/W). 얇은 옷 한 겹이 0.2 ~ 0.25 clo 다 */ LAYER = 0.03;
 // 살이 막는 만큼(㎡·도/W): 추워서 피가 겉에서 물러난 때. 맨몸이 28도에서, 옷 한 벌(1 clo = 0.155)이 21도에서 편한 데 맞는다
 export const FLESH = 0.11;
@@ -19,6 +21,8 @@ export const make = ({ things, joins, bodies, known, truth }) => {
       /* 섞여 들어간 물도 머금은 물과 같이 열을 나른다 */ w = (o.s.wet ?? 0) * (m.sip ?? 0) + (o.of ? Math.max(0, things.mix(o).sap - things.mix(o.kind).sap) : 0);
     return w ? { ...p, lead: p.lead + (WET * w * p.dens) / 1000, ...(o.of ? { c: p.c + w * (4190 - p.c) } : {}) } : p;
   };
+  // 공기가 그 사이로 지나는 올이나 알갱이의 굵기(m). 짠 것은 실이 아니라 실 속의 올이다. 알갱이로 안 된 것(발, 장작단)은 조각의 굵기
+  const mesh = (k) => mat(things.of(k)).mesh ?? things.grain(k) ?? COARSE;
   // 열이 스며야 하는 세 쪽의 반 두께(m). 저절로 섞이는 것은 섞이지 않는 켜만큼만
   const halves = (k) => {
     const s = stills(of(things.of(k)));
@@ -70,8 +74,8 @@ export const make = ({ things, joins, bodies, known, truth }) => {
     const h = things.of(k).at.hung;
     return h === undefined ? [] : [h, ...joins.of(h).flatMap((j) => (j.by.k === k ? [j.a === h ? j.b : j.a] : []))];
   };
-  // k 의 둘레 reach m 안. { L 겉 조각마다 닿은 것 H [{ k, gap 틈, thick 두께, fill 찬 몫, b 그 상자 }], near 둘레 far m 안의 상자들 [{ k, b, fill }], ks 그 번호들, mid 가운데, R 살핀 둘레 }. flesh 를 주면 그 거리(m) 안의 몸도 함께
-  const around = (k, t, reach, far = reach, flesh) => {
+  // k 의 둘레 far m 안에 있는 것들. { near 상자들 [{ k, b, fill }], over 위에 부어 고루 덮은 것, drape 얹혀 옆으로 늘어진 것, ks 그 번호들, close 그 가운데 바짝 있는 것, mid 가운데, R 살핀 둘레 }. top 위와 옆의 겉넓이. flesh 면 몸도 함께
+  const gather = (k, t, far, flesh, top) => {
     const own = { lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], vol: 0 };
     for (const b of things.boxes(k, t)) {
       own.vol += 8 * b.h[0] * b.h[1] * b.h[2];
@@ -80,9 +84,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
         own.hi[i] = Math.max(own.hi[i], b.c[i] + b.e[i]);
       }
     }
-    const F = faces(k, t),
-      top = F.reduce((s, f) => s + (f.n[1] > -0.5 ? f.S : 0), 0),
-      mid = [0, 1, 2].map((i) => (own.lo[i] + own.hi[i]) / 2),
+    const mid = [0, 1, 2].map((i) => (own.lo[i] + own.hi[i]) / 2),
       half = Math.max(own.hi[0] - own.lo[0], own.hi[2] - own.lo[2]) / 2,
       R = half + far,
       near = [],
@@ -90,12 +92,6 @@ export const make = ({ things, joins, bodies, known, truth }) => {
       drape = [];
     const bound = winds(k);
     const by = things.near(mid, R, t);
-    /* 몸은 더 멀리까지 본다 */ if (flesh > far)
-      for (const b of bodies.all()) {
-        const c = things.at(b.k, t).p,
-          m = half + flesh + things.form(b.k).wide;
-        if ((c[0] - mid[0]) * (c[0] - mid[0]) + (c[2] - mid[2]) * (c[2] - mid[2]) < m * m && !by.some((q) => q.k === b.k)) by.push(things.of(b.k));
-      }
     for (const q of by) {
       const body = !!bodies.of(q.k);
       if (q.k === k || bound.includes(q.k) || !things.still(q.k) || (body && !flesh) || q.at.hung !== undefined || q.at.twig !== undefined) continue;
@@ -110,7 +106,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
       }
       const P = things.form(q.k).parts;
       things.boxes(q.k, t).forEach((b, i) => {
-        const x = { k: q.k, b, fill: P[i]?.fill ?? all, ...(body ? { far: flesh } : {}) };
+        const x = { k: q.k, b, fill: P[i]?.fill ?? all };
         near.push(x);
         /* 부드러운 것은 얹으면 옆으로 늘어진다 */ if (mat(q).soft && Math.abs(b.c[1] - b.e[1] - own.hi[1]) < 0.05) drape.push(x);
       });
@@ -119,11 +115,26 @@ export const make = ({ things, joins, bodies, known, truth }) => {
     near.sort(placed);
     drape.sort(placed);
     over.sort((x, y) => x.thick - y.thick || x.fill - y.fill);
+    /* 겉끼리 CLOSE 안에 있는 것들 */ const by0 = new Set(over.map((x) => x.k));
+    for (const { k, b } of near) if ([0, 1, 2].every((i) => b.c[i] - b.e[i] < own.hi[i] + CLOSE && b.c[i] + b.e[i] > own.lo[i] - CLOSE)) by0.add(k);
+    return { near, over, drape, close: by0, ks: new Set(near.map((x) => x.k).concat(over.map((x) => x.k))), mid, R };
+  };
+  // k 의 겉 조각마다 곧게 나가 reach m 안에서 닿는 것. { L 겉 조각마다 닿은 것 H [{ k, gap 틈, thick 두께, fill 찬 몫, b 그 상자 }], near 둘레 far m 안의 상자들 [{ k, b, fill }], ks 그 번호들, mid 가운데, R 살핀 둘레 }.
+  const around = (k, t, reach, far = reach) => {
+    const F = faces(k, t),
+      G = gather(
+        k,
+        t,
+        far,
+        0,
+        F.reduce((s, f) => s + (f.n[1] > -0.5 ? f.S : 0), 0),
+      ),
+      { near, over, drape } = G;
     for (const f of F) {
       const { a, n } = f,
         H = (f.H = []);
-      for (const { k, b, fill, far: to } of near) {
-        const c = chord(b, a, n, to ?? reach);
+      for (const { k, b, fill } of near) {
+        const c = chord(b, a, n, reach);
         if (c && c[1] - c[0] > 1e-5) H.push({ k, gap: c[0], thick: c[1] - c[0], fill, b });
       }
       if (n[1] > -0.5) H.push(...over);
@@ -134,9 +145,9 @@ export const make = ({ things, joins, bodies, known, truth }) => {
         }
       /* 같은 데 있는 것은 자리의 차례 그대로 */ H.sort((x, y) => x.gap - y.gap || x.thick - y.thick);
     }
-    return { L: F, near, ks: new Set(near.map((x) => x.k).concat(over.map((x) => x.k))), mid, R };
+    return { L: F, near, ks: G.ks, mid: G.mid, R: G.R };
   };
   // 입은 것들. 살에 가까운 것부터: 입은 차례대로 겹친다
   const layers = (k) => things.worn(k).sort((a, b) => (a.at.i ?? 0) - (b.at.i ?? 0) || things.dry(a.k) - things.dry(b.k) || (a.s.wet ?? 0) - (b.s.wet ?? 0));
-  return { of, halves, airs, around, layers, LAYER, earth: EARTH, /* 땅에 닿은 데의 두께 ÷ 빠르기(㎡·도/W) */ soil: depth(EARTH.lead, EARTH.dens, EARTH.c) / EARTH.lead };
+  return { of, mesh, halves, airs, around, gather, HANG, layers, LAYER, earth: EARTH, /* 땅에 닿은 데의 두께 ÷ 빠르기(㎡·도/W) */ soil: depth(EARTH.lead, EARTH.dens, EARTH.c) / EARTH.lead };
 };
