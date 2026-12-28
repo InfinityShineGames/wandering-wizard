@@ -32,10 +32,10 @@ export const make = ({ ground, sky, things, bodies, from }, truth, known) => {
       };
     },
     // [첫 칸, 이어진 수, 물(cm), 높이(cm, 달라졌을 때만)]
-    round: ({ t, e }) => {
+    round: ({ k, t, e }) => {
       const L = [],
         lit = new Map();
-      for (const [c, b, z] of from.see.floor(e, t)) if (z !== 0 && b > 0.05) lit.set(c, 1);
+      for (const [c, b, z] of from.see.floor(e, t, k)) if (z !== 0 && b > 0.05) lit.set(c, 1);
       for (const c of ground.differs()) {
         const [x, z] = ground.midOf(c);
         if (!lit.has(at(x, z)) || dist([x, e[1], z], e) > 40) continue;

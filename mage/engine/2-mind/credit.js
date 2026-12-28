@@ -13,6 +13,8 @@ const own = (idle, doubt) => ((idle ?? 0) / WILD) * ((idle ?? 0) / WILD) * doubt
   /* 얼마나 겪어 봤나. 겪어 본 것과 닮기만 한 것이면 안 닮은 만큼은 모른다 */ told = (c, g, idle, doubt) => c.n?.[g] ?? ((N) => (c.like === undefined || c.like >= 1 ? N : 1 / (1 - c.like + 1 / (1 + N)) - 1))((c.held ?? 0) / (least + own(idle[g], doubt)));
 // 그것이 느낌 g 를 한 번에 얼마나 바꿀지 모르는 만큼. 많이 겪은 것일수록 작다. 아는 길이 없을 때 무엇부터 해 볼지를 이것이 가른다
 export const unsure = (c, g, { idle, doubt }) => WILD / Math.sqrt(1 + told(c, g, idle, doubt));
+// 그것을 x 만큼 h 시간에 걸쳐 해 보면 모르던 폭 가운데 얼마가 드러나나 0 ~ 1. 조금 맛보고는 조금만 안다. 겪은 것을 세는 credit 과 같은 식이다
+export const shows = (c, g, x, h, { idle, doubt }) => ((q) => Math.sqrt(q / (1 + told(c, g, idle, doubt) + q)))((x * x) / Math.max(c.one ?? 0, x) / Math.max(c.one ?? 0, x) / (least + own(idle[g], doubt) * Math.min(1, h)));
 // cues [{ key 무엇, x 얼마나(먹은 만큼 · 있은 시간), b 지금 믿는 것 { 느낌: 하나마다 달라지는 만큼 }, one 한 번으로 치는 만큼, n { 느낌: 얼마나 겪어 봤나 }, held 적힌 것이 없을 때, 몇 번 겪은 셈인가 }]
 // was 그 앞의 느낌, now 지금의 느낌, h 그 사이 지난 시간, idle { 느낌: 가만히 있어도 한 시간에 달라지던 만큼 }
 // doubt 0 ~ 1 저절로 그랬으려니 하고, 한 번으로는 다 믿지 않는 만큼. 성미가 급하면 작다

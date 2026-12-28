@@ -2,10 +2,11 @@
 // 분과 느낌까지만 센다. 그것이 얼마나 못 견딜 것인지는 price.js 다
 import { gap } from './memory.js';
 import { darkAt } from '../0-kernel/day.js';
-import { LATE, GULP, BITES } from './recall.js';
+import { AWAY, LATE, GULP, BITES } from './recall.js';
 import { once } from './once.js';
 import { REACH } from './trust.js';
 import { overlap } from '../0-kernel/shape.js';
+import { wafts } from '../0-kernel/nose.js';
 const /* 걷는 빠르기(m/분) */ PACE = 81;
 const /* 길은 곧은 거리보다 이만큼 길다고 어림한다 */ BEND = 1.25;
 export const /* 집거나 놓는 데 드는 분. 잠정 */ HAND = 0.2;
@@ -19,7 +20,7 @@ export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D
 export const make = (C, X, R, B) => {
   const A = C.lore;
   const { after, sky, akin, kept, beside, gaps, laidOn, eats, bare, later, band, pool, flows, self, mean, lidded, hour } = R;
-  const { all, things, wide, over, N, laid, shut, borne, size, boxes, dim, watch, felt } = B;
+  const { all, things, wide, over, N, laid, shut, borne, size, boxes, dim, watch, felt, between } = B;
   const walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE);
   /* 다시 자기까지 남은 분: 어두워질 때까지 */
   const left = (m) => {
@@ -73,14 +74,14 @@ export const make = (C, X, R, B) => {
           rest = 0;
         if (mixes(s))
           for (const b of round(s)) {
-            /* 덮여서 안 보이는 것(back)은 딴것이 된 것이 아니다 */ const r = N.pair(m, s.kin, b.kin).find((o) => o.then && !o.back && laid(s, b, o));
+            /* 덮여서 안 보이는 것(back)은 딴것이 된 것이 아니다 */ const r = N.pair(m, s.kin, b.kin).find((o) => o.then && !o.back && laid(m, s, b, o));
             if (!r || lid(b) || !(till(b) > 0)) continue;
             /* 벌써 됐어야 하는데 본 때까지 그대로였으면 여기서는 안 되는 것이다 */ if (N.slow(r) < s.t - Math.max(s.since, b.since)) {
               if (!odd.length) once(m, 'duds', () => []).push({ r, s });
               continue;
             }
             for (const [at, j] of r.then) {
-              const from = Math.max(0, at / 60 - Math.min(age(s), age(b)));
+              /* 본 때까지 아직이었으면 벌써 됐을 리 없다. 늦는 것이므로 가장 늦은 때까지 본다 */ const from = Math.max(0, (at < s.t - Math.max(s.since, b.since) ? N.slow(r) : at) / 60 - Math.min(age(s), age(b)));
               if (from >= till(b)) break;
               if (j === A.base(s.kin)) continue;
               /* 겪어 본 것과 닮은 만큼만 그렇게 될 줄로 여긴다 */ const k = akin(m, s.kin) * akin(m, b.kin) * N.sure(m, r);
@@ -143,16 +144,18 @@ export const make = (C, X, R, B) => {
         if (b.from === 0 && b.s.hand === undefined) {
           for (const a of I.get(r.a) ?? []) {
             if (a.s === b.s || a.s.in || a.from > 0 || a.n < 0.95) continue;
-            if (a.s.hand === undefined && (shut(m, a.p) || /* 벌써 대어 있는데 안 된 것이거나, 딴것이 되어 가는 것이다 */ laid(a.s, b.s, r) || T.some((q) => q.grown && q.s === a.s))) continue;
+            if (a.s.hand === undefined && (shut(m, a.p) || /* 벌써 대어 있는데 안 된 것이거나, 딴것이 되어 가는 것이다 */ laid(m, a.s, b.s, r) || T.some((q) => q.grown && q.s === a.s))) continue;
             let min = hard(m, 'grip', a, walk(m, from, a.p)) + walk(m, a.p, b.p) + (a.s.hand === undefined && from === m.self.p && m.self.hands.length ? 2 : 1) * HAND + (b.lid ? 2 * HAND : 0);
             /* 닮은 만큼만 될 것 같으니, 그만큼 여러 번 해야 될 것 같다 */ min /= akin(m, a.kin) * akin(m, b.kin) * N.sure(m, r);
-            if (!best || min < best.min) best = { r, a, b, min, wait: r.at / 60, lid: b.lid ?? null };
+            if (best && min >= best.min) continue;
+            const w = { r, a, b, min, wait: r.at / 60, lid: b.lid ?? null };
+            /* 그렇게 놓았다고 그려 본 앞날에서도 그것이 되어야 한다. 되는 줄로 치는 데와 앞날을 그리는 데가 다르면 놓았다 집었다 한다 */ if (once(m, 'comes ' + JSON.stringify([a.s.id, a.s.i, a.s.hand, b.s.id, b.s.i, b.p, r.a, r.b, r.put, j]), () => (world(m, tried(m, w, 0)).some((q) => q.grown && A.base(q.kin) === j && gap(q.p, b.p) < wide(a.s) + wide(b.s) + REACH) ? 1 : 0))) best = w;
           }
         }
     }
     return best;
   };
-  const rates = (m, T, p, pose, sk, { bed, wrap, extra } = {}) => {
+  const rates = (m, T, p, pose, sk, { bed, wrap, extra, free } = {}) => {
     const e = { ...bare(m, pose, sk) },
       add = (q) => {
         for (const n in q ?? {}) e[n] = (e[n] ?? 0) + q[n];
@@ -164,7 +167,7 @@ export const make = (C, X, R, B) => {
       const d = gap(t.p, p);
       if (d < far) by(t.kin, d);
     }
-    for (const s of borne(m)) by(s.kin, gaps(m, s.kin)[0] ?? 0);
+    /* 지닌 것은 함께 간다. 놓고 있거나, 두고두고 그렇게 지낼 데를 그려 볼 때(free)는 손에 든 것은 놓은 뒤다 */ for (const s of borne(m)) if (!free || s.hand === undefined) by(s.kin, 0);
     if (extra) by(extra.kin, gap(extra.p, p));
     if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
     if (pose === 'lie') {
@@ -174,6 +177,10 @@ export const make = (C, X, R, B) => {
     for (const n in e) e[n] /= 60;
     return e;
   };
+  // 그 데에 있으면 코에 오는 것이 타고나기를 얼마나 끌리거나 역한가(-1 ~ 1). 진한 것일수록 멀리 온다. 눈앞에서 난 것도, 전에 맡아 둔 것도 같다
+  const scent = (m, T, q) => cut(once(m, 'smells', () => T.filter((t) => t.from === 0 && t.s.hand === undefined && t.s.look?.smell)).reduce((a, t) => a + Object.entries(t.s.look.smell).reduce((b, [w, v]) => b + ((m.lure[w] ?? 0) / 100) * v * Math.max(0, 1 - gap(t.p, q) / wafts(v)), 0), 0) * 2 * m.nature.끌림),
+    /* 입에 넣으면 */ taste = (m, s) => cut(Object.entries(s?.look?.smell ?? {}).reduce((a, [w, v]) => a + ((m.lure[w] ?? 0) / 100) * v, 0) * 2 * m.nature.끌림),
+    cut = (x) => Math.round(100 * Math.max(-1, Math.min(1, x))) / 100;
   // 그 위에 딴것이 얹혀 있나. 얹혔으면 거기 누워도 그것 위에 눕는 것이다
   const topped = (T, t) => T.find((q) => q !== t && q.p[1] > t.p[1] + size(t.s).top * 0.5 && !q.s.in && q.s.hand === undefined && q.from === 0 && gap(q.p, t.p) < wide(t.s) && !flows(q.s) && boxes(q.s).some((x) => boxes(t.s).some((y) => overlap({ ...x, c: [x.c[0], y.c[1], x.c[2]] }, y) > 0)));
   // 앉거나 누울 만한 데들 { p, pose, bed 깔 것, wrap 덮을 것, extra 먼저 만들 것, make, min 거기까지의 손과 걸음 }
@@ -225,11 +232,12 @@ export const make = (C, X, R, B) => {
           k = A.same(i);
         if (!t) continue;
         const go = walk(m, from, t.p);
-        if (!gaps(m, i).length) L.push({ p: aside(t.p, from, band(i, 0)), pose: 'sit', min: go, odd: 'n ' + k + ' ' + band(i, 0) });
+        if (!gaps(m, i).length) L.push({ p: aside(t.p, from, AWAY[0]), pose: 'sit', min: go, odd: 'n ' + k + ' ' + AWAY[0] });
         if (flows(t.s) || t.s.shore) continue;
         if (!laidOn(m, i, 'under') && !topped(T, t)) L.push({ p: t.p, pose: 'lie', bed: t, min: (go + HAND) * X.odds(m, 'pose', t.p) - HAND, odd: 'u ' + k });
         if (!laidOn(m, i, 'over') && A.grips(i)) L.push({ p: from, pose: 'lie', wrap: t, min: hard(m, 'grip', t, go) + HAND, odd: 'o ' + k });
       }
+    /* 쥔 것이 몸을 달라지게 하면, 놓고 그렇게 있는 것도 견준다 */ if (from === m.self.p && borne(m).some((s) => s.hand !== undefined && gaps(m, s.kin).length)) L.push(...[{ p: from, pose: m.self.pose, min: 0 }, ...L].filter((o) => !o.wrap && !o.make).map((o) => ({ ...o, free: 1, min: o.min + HAND })));
     return L;
   };
   const aside = (p, from, d) => {
@@ -266,8 +274,22 @@ export const make = (C, X, R, B) => {
   };
   // 그 가운데 느낌 g 를 줄이는 것들. a 하나에 주는 만큼, all 다 하면
   const ways = (m, T, g, from) => mouths(m, T, from).flatMap((o) => (o.e[g] < 0 ? [{ ...o, a: -o.e[g], all: -o.e[g] * o.n }] : []));
+  // 저것 b 에서 겉끼리 그 틈만큼 떨어진 데. 나 있는 쪽에서 [c, s] 만큼 돈 쪽이다. 그려 볼 때도, 정말 놓을 때도 이 자리다
+  const flush = (m, like, b, space, c = 1, s = 0) => {
+    const u = aside(b.p, m.self.p, 1).map((v, i) => v - b.p[i]),
+      at = (d) => [b.p[0] + (u[0] * c - u[2] * s) * d, C.y(b.p[0], b.p[2]) ?? b.p[1], b.p[2] + (u[0] * s + u[2] * c) * d];
+    let d = wide({ like }) + wide(b) + space,
+      to = at(d);
+    for (let k = 0; k < 6; k++) {
+      const more = between({ like, p: to }, b) - space;
+      if (more < 0.01) break;
+      d -= more;
+      to = at(d);
+    }
+    return to;
+  };
   // 그렇게 대어 놓은 뒤의 목록. 덮었던 것은 걷는다
-  const tried = (m, w, t) => moved(m, w.a.s, { p: w.b.p }, t + w.min, 1).filter((s) => s !== w.lid);
+  const tried = (m, w, t) => moved(m, w.a.s, { p: w.r.put.over ? w.b.p : flush(m, w.a.s.like, w.b.s, w.r.put.gap) }, t + w.min, 1).filter((s) => s !== w.lid);
   const home = (b) => [b[0] + LAY, b[1], b[2]];
   const spot = (p) => p.map((v) => Math.round(v * 2));
   // 몸 m 하나의 앞날: 지금의 몸과 곁의 것이 그대로 흘러가면. 한 번 고르는 동안 한 번만 만든다. 값은 여기에 없다
@@ -303,5 +325,5 @@ export const make = (C, X, R, B) => {
       };
     return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, lasting };
   });
-  return { walk, left, state, world, sorted, moved, hard, makes, rates, topped, spots, aside, mouths, ways, tried, home, spot, view };
+  return { walk, left, state, world, sorted, moved, hard, makes, rates, topped, spots, aside, mouths, ways, tried, home, spot, flush, view, scent, taste };
 };

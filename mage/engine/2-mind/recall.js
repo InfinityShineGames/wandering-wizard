@@ -31,7 +31,7 @@ export const make = (C, M, X) => {
   };
   const dark = (m) => darkAt((m.t % 86400) / 3600) > 0.7;
   /* 하늘은 이름이 아니라 지각한 양이다. 겪은 하늘들과 닮은 몫 [[몇째, 0 ~ 1], …]. p 가 덮인 데면 떨어지는 것이 안 닿는 하늘로 */
-  const sky = (m, p) => ((L) => (p && lidded(m, p) ? under(m, L) : L))(once(m, 'sky', () => A.skyOf({ ...m.sky, light: m.light })));
+  const sky = (m, p) => ((L) => (p && lidded(m, p) ? under(m, L) : L))(once(m, 'sky', () => A.skyOf(m.sky)));
   const under = (m, L) => {
     if (!UNDER.has(L)) UNDER.set(L, blend(L.map(([i, w]) => [A.skies[i].rain ? A.skyOf({ ...A.skies[i], rain: 0, wets: 0 }) : [[i, 1]], w])));
     return UNDER.get(L);
@@ -93,8 +93,8 @@ export const make = (C, M, X) => {
       k = m.know['n ' + A.same(i) + ' ' + band(i, d)];
     return k ? { ...e, ...plain(k) } : e;
   }));
-  /* 거리의 칸: 겪어 본 거리들, 겪어 본 데가 없으면 손 닿는 데부터 두 배씩 */
-  const band = (i, d) => (A.gaps(i).length ? A.gaps(i) : AWAY).reduce((a, g) => (Math.abs(g - d) < Math.abs(a - d) ? g : a));
+  /* 거리의 칸: 몸에 닿은 것(0)과 겪어 본 거리들. 겪어 본 데가 없으면 손 닿는 데부터 두 배씩 */
+  const band = (i, d) => [0, ...(A.gaps(i).length ? A.gaps(i) : AWAY)].reduce((a, g) => (Math.abs(g - d) < Math.abs(a - d) ? g : a));
   /* 곁에 있을 만한 거리들: 겪은 줄에 있거나, 살면서 그렇더라고 안 것 */
   const gaps = (m, i) => {
     const c = shelf(m);

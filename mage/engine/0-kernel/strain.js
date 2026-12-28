@@ -412,6 +412,8 @@ export const rooted = ({ deep, around, foot, grip, hard }) => {
   const skin = grip * 1.6 * around * deep;
   return { up: skin, down: skin + hard * foot, turn: grip * deep * deep * deep };
 };
+// 토막과 판이 흐르는 것을 붙드는 모양의 수. 힘은 ½ρCd × 넓이 × 빠르기²
+export const DRAG = 1.1;
 // 흐르는 것이 미는 힘(N). 공기든 물이든 같다: 무거울수록, 빠를수록, 넓을수록 세고, 잠긴 만큼 띄운다
 // b 상자, rho 무게(kg/m³), v 빠르기 [x, y, z], open 앞뒤 가운데 트인 몫. 판이 비스듬히 받는 힘은 Hoerner(1965)의 식, 크기의 0.6은 잠정
 export const drag = (b, { rho, v, open = 1, fill = 1, m3 = 8 * b.h[0] * b.h[1] * b.h[2] * fill }) => {
@@ -422,7 +424,7 @@ export const drag = (b, { rho, v, open = 1, fill = 1, m3 = 8 * b.h[0] * b.h[1] *
     q = 0.5 * rho * s * s;
   if (b.round) {
     const c = dot(d, b.v);
-    return add(F, d, q * 4 * b.h[0] * b.h[1] * 1.1 * sqrt(Math.max(0, 1 - c * c)) * fill);
+    return add(F, d, q * 4 * b.h[0] * b.h[1] * DRAG * sqrt(Math.max(0, 1 - c * c)) * fill);
   }
   /* 납작한 것은 넓은 면으로, 덩이는 마주 보는 넓이로 */ const H = [
     [b.u, b.h[0], 4 * b.h[1] * b.h[2]],

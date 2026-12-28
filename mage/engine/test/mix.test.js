@@ -9,9 +9,9 @@ const kinds = {
     서까래: { mat: '굵은나무', parts: [{ rod: [[0, 0.03, -1.6], [0, 0.03, 1.6]], r: 0.03 }] },
     이엉: { mat: '마른풀', parts: [{ block: [0, 0.15, 0], h: [0.6, 0.15, 1.2] }], fill: 0.5 },
     돌담: { mat: '돌', parts: [{ block: [0, 0.6, 0], h: [1, 0.6, 0.2] }] },
-    끈: { mat: '꼰풀', parts: [{ block: [0, 0.025, 0], h: [0.07, 0.025, 0.07], cord: 0.006 }], per: 4 },
+    끈: { mat: '꼰풀', parts: [{ block: [0, 0.025, 0], h: [0.07, 0.025, 0.07], cord: 0.006, lay: 0.84 }], per: 4 },
   },
-  mats = { 꼰풀: { soft: 1, dens: 500, hard: 8e6, pile: { hard: 2e5, solid: 1500 }, heat: 1.5e7, last: 4, crit: 9000, sip: 0.9, dry: 0.12, yarn: { pull: 26e6, shear: 6e6 } } },
+  mats = { 꼰풀: { soft: 1, dens: 500, hard: 8e6, pile: { hard: 2e5, solid: 1500 }, heat: 1.5e7, last: 4, crit: 9000, sip: 0.9, dry: 0.12, grain: 0.003, yarn: { pull: 26e6, shear: 6e6 } } },
   truth = {};
 const one = (w, k) => w.T.all().find((o) => o.kind === k),
   all = (w, k) => w.T.all().filter((o) => o.kind === k),
@@ -73,7 +73,7 @@ test('흐르는 물에 뜬 통나무는 떠내려가고, 말뚝에 묶은 것은
     G = () => ground((x) => (Math.abs(x) < 2 ? -120 : 0), (x) => (Math.abs(x) < 2 ? 100 : 0), RIVER),
     STREAM = { ground: { stream: { q: 6, slope: 0.002, rough: 0.04, plain: 0.07, m2: 1e6, keep: 5, lag: 0.02, bears: { deep: 1.15, fast: 0.8, both: 0.8 } } } };
   const run = (turns, tie = 170) => {
-    const w = scene([{ kind: '통나무', at: { p: [0, -0.3, -4], q: [0, 0.7071068, 0, 0.7071068] } }, { kind: '깊은말뚝', at: { p: [1.45, -1.2, -4.25] } }, { kind: '끈', at: { p: [6, 0, 6] } }], { ground: G(), more: { ...STREAM, kinds: { ...kinds, 깊은말뚝: { mat: '나무', parts: [{ rod: [[0, -1, 0], [0, 1.4, 0]], r: 0.07 }] } }, mats: { ...mats, 꼰풀: { ...mats.꼰풀, yarn: { ...mats.꼰풀.yarn, pull: (26e6 * tie) / 170 } } }, truth } });
+    const w = scene([{ kind: '통나무', at: { p: [0, -0.3, -4], q: [0, 0.7071068, 0, 0.7071068] } }, { kind: '깊은말뚝', at: { p: [1.45, -1.2, -4.25] } }, { kind: '끈', at: { p: [6, 0, 6] } }], { ground: G(), more: { ...STREAM, kinds: { ...kinds, 깊은말뚝: { mat: '나무', parts: [{ rod: [[0, -1, 0], [0, 1.4, 0]], r: 0.07 }] } }, mats: { ...mats, 꼰풀: { ...mats.꼰풀, grain: 0.003, yarn: { ...mats.꼰풀.yarn, pull: (26e6 * tie) / 170 } } }, truth } });
     if (turns) bind(w, one(w, '끈'), one(w, '깊은말뚝'), [0, 1.05, 0.07], one(w, '통나무'), [-0.1, 0.12, 1.45], turns);
     w.run(1200);
     const o = one(w, '통나무');

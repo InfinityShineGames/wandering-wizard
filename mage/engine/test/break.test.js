@@ -5,8 +5,9 @@ import { world, man, grip, rest, force, lay, tub } from './kit.js';
 import { more } from './tools.js';
 import { load } from '../0-land/load.js';
 import { cracks, dents } from '../0-kernel/harm.js';
+import { cleave, crumbs, longOf } from '../0-kernel/cleave.js';
 import { wallsOf } from '../0-kernel/walls.js';
-import { boxOf } from '../0-kernel/shape.js';
+import { boxOf, volumeOf } from '../0-kernel/shape.js';
 const L = load('river'),
   slab = { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.8, 0.15, 0.8] }] };
 // 강가의 물건들을 시험 땅에 들인다
@@ -215,4 +216,30 @@ test('세게 부딪힐수록 잘게 부서진다. 깨지고 남은 힘이 새 �
     N = [0.3, 3, 9, 20].map((h) => run(h));
   ok.ok(N[0] === 2 && N.every((v, i) => !i || v > N[i - 1]) && N[3] > 50, N.join());
   /* 짝: 새 겉을 여는 데 열 배가 드는 재질이면 훨씬 굵게 깨진다 */ ok.ok(run(20, 600) < 0.3 * N[3], '' + run(20, 600));
+});
+test('부스러기는 거의 정육면체다. 그것을 다시 가르거나 깨도 무게가 그대로다', () => {
+  for (const o of [{ block: [0, 0.1, 0], h: [0.12, 0.1, 0.12] }, { block: [0, 0.02, 0], h: [0.4, 0.02, 0.1] }, { rod: [[-0.5, 0.02, 0], [0.5, 0.02, 0]], r: 0.02 }, { rod: [[0, 0, 0], [0, 0.02, 0]], r: 0.2 }])
+    for (const n of [2, 4, 9, 100, 16000]) {
+      const e = crumbs(o, n),
+        h = boxOf(e.part).h,
+        V = volumeOf(o);
+      ok.ok(Math.abs(e.n * volumeOf(e.part) - V) < 1e-9 && e.n >= n - 0.5 && (n < 9 || e.n < 1.4 * n), JSON.stringify([o, n, e]));
+      if (n >= 100) ok.ok(Math.max(...h) < 2.1 * Math.min(...h), JSON.stringify([n, h]));
+      const two = cleave([e.part], 0, 0.2 * longOf(e.part).l);
+      ok.ok(Math.abs(two.flat().reduce((s, p) => s + volumeOf(p), 0) - volumeOf(e.part)) < 1e-9);
+    }
+  /* 부서진 무더기 위에 또 떨어져도 세계가 선다 */ const box = (h) => ({ mat: '돌', parts: [{ block: [0, h[1], 0], h }] }),
+    w = world([man(1, [0, 0, -6])], [{ kind: '바닥돌', at: { p: [0, 0, 0] } }, { kind: '덩이', at: { p: [0, 0.6, 0] } }, { kind: '판', at: { p: [0, 3.8, 0] } }], { 1: [[rest(99)]] }, { more: { ...more, kinds: { ...more.kinds, 덩이: box([0.12, 0.1, 0.12]), 바닥돌: box([1.5, 0.3, 1.5]), 판: box([0.6, 0.05, 0.6]) }, mats: { ...more.mats, ...L.truth.mats } } });
+  w.run(6);
+  ok.ok(all(w, '덩이').reduce((s, o) => s + o.n, 0) > 9);
+});
+test('한 번 떨어진 일은 한 번 쓴다. 흙에 박히며 쓴 만큼은 덜 깨진다', () => {
+  const run = (hard) => {
+    const box = (h) => ({ mat: '돌', parts: [{ block: [0, h[1], 0], h }] }),
+      w = world([man(1, [0, 0, -6])], [{ kind: '덩이', at: { p: [0, 0, 0] } }, { kind: '판', at: { p: [0, 2.2, 0] } }], { 1: [[rest(99)]] }, { more: { ...more, kinds: { ...more.kinds, 덩이: box([0.12, 0.1, 0.12]), 판: box([0.6, 0.05, 0.6]) }, mats: { ...more.mats, 돌: L.truth.mats.돌, 흙: { ...L.truth.mats.흙, hard } } } });
+    w.run(4);
+    return ['덩이', '판'].map((k) => all(w, k).reduce((s, o) => s + o.n, 0));
+  };
+  const [soft, firm] = [1.4e6, 1e12].map(run);
+  ok.ok(soft[0] < 3 && firm[0] > 9 && soft[1] < firm[1], JSON.stringify([soft, firm]));
 });

@@ -3,13 +3,13 @@
 // 셋보다 많은 함수를 제출하는 까닭: 같은 힘이 물건에는 받은 일로, 땅에는 옮겨진 흙으로, 몸에는 부딪힘으로 남는다
 import { toils } from '../0-kernel/toil.js';
 import { gives, labor, effort, impact, severs, thrown, shove, press, wayOf, behind, BEAT } from '../0-kernel/force.js';
-import { longOf, spotOn, notchOf } from '../0-kernel/cleave.js';
+import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { chance } from '../0-kernel/rand.js';
 import { spin } from '../0-kernel/shape.js';
 import { strength } from '../1-world/2-from/pushes.js';
 import * as wrest from './tug.js';
 export const needs = {
-  read: ['from.can', 'things.of', 'things.dry', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed', 'from.now', 'from.nicks', 'from.rips'],
+  read: ['from.can', 'things.of', 'things.dry', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed', 'from.now', 'from.nicks', 'from.need', 'from.rips'],
   submit: ['things.turn', 'things.move', 'things.let', 'things.gain', 'things.shape', 'ground.dig', 'blows.put', 'bodies.need', 'bodies.feel', 'bodies.learn', 'bodies.swing', 'news.put'],
 };
 // 이보다 덜 먹히면 튕긴다. 잠정
@@ -54,7 +54,7 @@ export const make = (read, submit, truth, known) => {
       near = things.still(k) ? from.touches(k) : [],
       /* 밀리는 쪽에 무엇이 받치나 */ B = near.filter((t) => -(t.n[0] * dir[0] + t.n[1] * dir[1] + t.n[2] * dir[2]) > 0.5),
       /* 이어지거나 박히거나, 그릇 · 손 · 가지 · 걸린 데가 붙들고 있으면 물러나지 않는다. 맨손은 둘이다: 들 만한 것은 한 손이 맞잡고 한 손이 비빈다 */ held = joins.of(k).length > 0 || near.some((t) => !t.k && t.d > 0.08) || !o.at.p || o.at.twig !== undefined || (c.k === undefined && things.kg(k) <= from.lift(who)),
-      on = { mat: m, wet: o.s.wet ?? 0, hot: o.s.heat ?? 20, thick, area: 9 };
+      on = { hard: from.now(k, x.i).hard, thick, area: 9 };
     let by = null,
       free = 1;
     if (B.length) by = B.map((t) => ({ hard: from.hard(t.k, 0, p), area: t.k ? Math.max(0.002, spread(t)) : 9 })).reduce((a, t) => (t.hard * t.area > a.hard * a.area ? t : a));
@@ -100,15 +100,15 @@ export const make = (read, submit, truth, known) => {
     if (R) {
       const at = Math.round(50 * Math.max(-0.5 * R.w, Math.min(0.5 * R.w, [0, 1, 2].reduce((n, j) => n + (F.l[j] - R.c[j]) * R.x[j], 0)))) / 50 || 0,
         rip = `split:${F.x.i}:${at}`;
-      return { k, key: rip, J: labor(c, act) * v * deft(who, truth.skills.cut), left: Math.max(0, R.J - (F.o.s.work?.[rip] ?? 0)), v, c, act, F };
+      return { k, key: rip, J: (labor(c, act) * v * deft(who, truth.skills.cut)) / from.now(k, F.x.i).left, left: Math.max(0, R.J - (F.o.s.work?.[rip] ?? 0)), v, c, act, F };
     }
     /* 달린 것과 흐르는 것은 자리를 나눠 벨 수 없다 */ if (wayOf(c, act.dir, grain) !== 'cut' || F.f.flows || F.o.at.twig !== undefined) return { k, J: 0, v, c, act, F };
     const e = longOf(F.f.parts[F.x.i]),
       s = Math.max(-e.l * 0.97, Math.min(e.l * 0.97, F.x.s)),
       need = severs(c, act, F.on, e.deep, e.area),
-      base = notchOf(e, from.now(k, F.x.i).hard),
+      base = from.need(k, F.x.i),
       key = `cut:${F.x.i}:${Math.round(s * 20) / 20}`;
-    /* 결을 가로지르는 날은 한 자리를 벤다. 받은 일은 가른 자리마다 따로 쌓인다. 날이 두꺼우면 더 파내야 한다. 자리마다 쌓는 것은 어느 날로든 같은 잣대(V로 파낸 만큼)로 적는다 */ return { k, key, J: (labor(c, act) * v * deft(who, truth.skills.cut) * base) / need, left: Math.max(0, base - (F.o.s.work?.[key] ?? 0)), v, c, act, F };
+    /* 결을 가로지르는 날은 한 자리를 벤다. 받은 일은 가른 자리마다 따로 쌓인다. 날이 두꺼우면 더 파내야 한다. 자리마다 쌓는 것은 어느 날로든, 젖었든 썩었든 같은 잣대(need)로 적는다: 무르면 빨리 쌓인다 */ return { k, key, J: (labor(c, act) * v * deft(who, truth.skills.cut) * base) / need, left: Math.max(0, base - (F.o.s.work?.[key] ?? 0)), v, c, act, F };
   };
   // 이 힘으로 함께 달라질 것들. 섞인 것과 돌짝 위의 것은 저마다 다른 데에 손을 대도 한 가지 일이다
   const kin = (g, who, k, p) => {
@@ -125,7 +125,7 @@ export const make = (read, submit, truth, known) => {
       S = truth.ground.soils?.[ground.soil(e.p[0], e.p[2])],
       m = truth.mats[earthy];
     if (!c) return null;
-    const v = gives(m.takes, c, act, { mat: { ...m, hard: from.bed(e.p).hard, limp: undefined } });
+    const v = gives(m.takes, c, act, { hard: from.bed(e.p).hard });
     return { v: (labor(c, act) * v) / truth.ground.digs / (1.4 - 0.5 * skillOf(who, 'dig')), k: v, S, c, act };
   };
   // 팔이 낸 일만큼 지치고 배고프다. 튕기든 먹히든 같다
@@ -174,7 +174,7 @@ export const make = (read, submit, truth, known) => {
       Z = (e.area * r) / 4,
       [s, left] = from.nicks(k).reduce((a, x) => (x[1] < a[1] ? x : a), [0, 1]);
     if (M < N.hold * Z * left * Math.sqrt(left * N.left)) return void submit(firm(who, 0), who);
-    /* 꺾는 것은 거기를 다 벤 것과 같다. 갈라지는 것은 갈라짐의 법칙이 한다 */ submit([['things.turn', k, { work: { ['cut:0:' + s]: notchOf(e, N.hard) } }], tire(who, act, sec)], who);
+    /* 꺾는 것은 거기를 다 벤 것과 같다. 갈라지는 것은 갈라짐의 법칙이 한다 */ submit([['things.turn', k, { work: { ['cut:0:' + s]: from.need(k, 0) } }], tire(who, act, sec)], who);
   };
   // 한 번 휘둘러 닿는다. 받는 것이 몸이든 물건이든 같다: 쥔 것과 팔의 무게가 그 빠르기로 부딪힌다. 다치는지 깨지는지 넘어지는지는 받는 쪽의 법칙이 정한다
   // 재질이 삼켜 저를 바꾸는 데 쓴 몫(베이고 눌린 만큼)은 빼고 남은 것이 부딪힌다. 땅에 박히는 것은 박히는 데 쓴다

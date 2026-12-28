@@ -12,12 +12,16 @@ const FORM = {
 export const SHIFT = 1.25;
 // 자세마다 입의 높이. 키에 대한 몫. 이보다 깊이 잠기면 숨을 못 쉰다. 잠정
 export const MOUTH = { stand: 0.9, sit: 0.42, kneel: 0.58, crawl: 0.22, lie: 0.1 };
+// 떠 있는 몸이 숨을 쉬려고 물 밖에 내놓는 몫: 머리와 목. 온몸의 8%(Dempster 1955의 잰 값) · 물을 누르는 손과 발의 한쪽 면이 온몸의 겉에서 차지하는 몫: 두 손 5%, 두 발 7%의 절반(Lund · Browder 1944). 둘 다 기억으로 적음. 잠정
+export const HEAD = 0.08,
+  PADDLE = 0.06;
 // 떠서 버티다 이만큼 지치면 허우적거리는 것이 겉으로 보인다. 잠정
 export const FLAIL = 85;
 // 숨. 몸이 지닌 산소는 몸무게를 따르고, 태우는 만큼 준다. 못 들이는 동안 그만큼 모자라고, 트이면 풀린다
 // 1kg이 숨을 안 쉬고 태울 수 있는 힘(kcal). 산소로 18mL쯤이다: 허파와 피와 살에 지닌 1.5L(70kg) 가운데 쓸 수 있는 만큼(생리학 교과서의 값을 기억으로 적음. 잠정). 가만히 깨어 있는 63kg이 네 분을 버틴다
-const AIR = 0.087,
-  /* 여느 어른이 있는 힘껏 들이쉬면 가만히 있을 때의 열 곱절을 들인다(최대 산소 섭취 10 MET 안팎) */ GASP = 10;
+const AIR = 0.087;
+// 여느 어른이 있는 힘껏 들이쉬면 가만히 있을 때의 열 곱절을 들인다(최대 산소 섭취 10 MET 안팎)
+export const GASP = 10;
 // 한 시간에 kcal 를 태우는 kg 의 몸이 1초에 { lack 막혔을 때 모자라 가는 만큼, fill 트였을 때 풀리는 만큼 }. 0 ~ 100 은 제 몸이 지닌 산소의 몫이다. 가벼운 몸은 제 무게에 견주어 많이 태워 빨리 모자란다
 export const breathes = (kg, kcal) => ((v) => ({ lack: v, fill: (1 - GASP) * v }))((100 * kcal) / 3600 / (AIR * kg));
 // gasp { v 모자란 만큼, t 그때, r 1초에 느는 만큼, then 앞으로 바뀔 때마다 [때, 그때부터의 r] }. 바뀌는 때를 적으므로 언제 물어도 같다
@@ -49,9 +53,9 @@ export const STUFFED = 0.9;
 export const girth = (tall, kg) => 0.2 * Math.sqrt((kg / 63) / (tall / 1.7));
 // 누운 몸은 한 걸음에 넘어간다. 걷는 몸을 막지 않는다
 export const over = (pose) => pose === 'lie';
-// 어른 하나가 눈길을 가리는 기둥 [반 너비, 꼭대기]. 보는 쪽은 남의 키를 자로 재지 못하므로 하나로 친다
-export const bulk = (pose) => {
-  const o = FORM[pose](1.6);
+// 이 키의 몸이 눈길을 가리는 기둥 [반 너비, 꼭대기]
+export const bulk = (pose, tall) => {
+  const o = FORM[pose](tall);
   return [0.25, Math.max(o.rod[0][1], o.rod[1][1]) + (pose === 'stand' ? 0 : o.r)];
 };
 export const bodyShape = (pose, tall, kg, rho) => {
