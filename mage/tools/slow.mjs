@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
   [land = 'brook', like = '.', root = HERE] = process.argv.slice(2),
   room = fs.mkdtempSync(path.join(os.tmpdir(), 'slow-')),
-  code = `const { load } = await import('file://${root}/engine/0-land/load.js'); const { build } = await import('file://${root}/engine/3-run/build.js'); const c = process.cpuUsage().user; build(load('${land}')).run(900); console.log('${land} 15분에 CPU ' + ((process.cpuUsage().user - c) / 1e6).toFixed(2) + '초');`,
+  code = `const { pick } = await import('file://${root}/tools/village.mjs'); const at = (await pick('${land}')).land; const { build } = await import('file://${root}/engine/3-run/build.js'); const c = process.cpuUsage().user; build(at).run(900); console.log('${land} 15분에 CPU ' + ((process.cpuUsage().user - c) / 1e6).toFixed(2) + '초');`,
   r = spawnSync(process.execPath, ['--cpu-prof', '--cpu-prof-dir=' + room, '--input-type=module', '-e', code], { encoding: 'utf8' });
 if (r.status) (console.error(r.stderr), process.exit(1));
 console.log(r.stdout.trim());

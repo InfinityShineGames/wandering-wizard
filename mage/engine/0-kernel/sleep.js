@@ -20,11 +20,13 @@ export const turn = (h) => [wave(h), wave(h - 6)];
 // 사흘쯤에 걸쳐 옮아 간다. 잠정
 const SLOW = 3 * 1440;
 export const NOON = [-1, 0];
-/* 몸의 시계를 반만큼 미는 밝기(lx, Zeitzer 외 2000). light 는 눈이 느끼는 만큼이다 */ const HALF = 100;
+// 눈에 든 빛(light 눈이 느끼는 만큼 0 ~ 1)이 몸을 얼마나 깨우나 0 ~ 1. 보는 것과 다른 길이라 훨씬 밝아야 한다: 초 하나의 빛으로 볼 수는 있어도 몸은 거의 밤인 줄 안다
+// 100lx 에서 반이다(시계를 미는 것: Zeitzer 외 2000). 졸음을 버티게 하는 것도 같은 만큼으로 둔다: Cajochen 외 2000이 그렇다고 기억하나 원문을 확인하지 못했다. 잠정
+const HALF = 100,
+  glare = (light) => ((lux) => (lux < Infinity ? lux / (lux + HALF) : 1))(luxOf(light));
 export const shine = (sun, h, light, min) => {
   const [a, b] = turn(h),
-    lux = luxOf(light),
-    k = (min * (lux < Infinity ? lux / (lux + HALF) : 1)) / SLOW;
+    k = (min * glare(light)) / SLOW;
   return [(a - sun[0]) * k, (b - sun[1]) * k];
 };
 // 몸의 시계 -1(가장 가라앉은 때) ~ 1. 바닥은 빛의 한가운데에서 열다섯 시간 뒤이고(해가 뜨기 두어 시간 앞), 이르고 늦음은 타고난다
@@ -34,18 +36,15 @@ export const clock = (key, h, sun = NOON) => {
     [a, b] = turn(h - LAG - 3 * (chance(key, '몸의 시계') - 0.5));
   return -(a * sun[0] + b * sun[1]) / n;
 };
-// 견디기 어려운 것이 잠을 막는 만큼. 저마다 이만큼 찼을 때 졸음 50 어치를 막고, 끝으로 갈수록 가파르다(네 제곱). 여럿이면 더한다. 잠정
-const STIR = { thirst: 85, full: 85, hunger: 92, sore: 60, cold: 70 };
-export const stir = (g) =>
-  Object.keys(STIR).reduce((s, n) => {
-    const v = (g[n] ?? 0) / STIR[n];
-    return s + 50 * v * v * v * v;
-  }, 0);
+// 깨우는 것 stir(못 견디는 만큼을 다 더한 것)은 졸음이 안 덮은 몫만큼만 들린다. 졸음은 쌓일수록 무엇이든 덮는다: 끝까지 졸리면 아무것도 못 깨운다(깊은 잠일수록 바깥에 덜 답한다, Borbély)
+const heard = (s, stir) => stir * (1 - s / 100);
 // 자다가 여기까지 풀리면 깬다. 견디기 어려운 만큼 일찍 깬다
-export const wakes = (s, c, up = 0) => s < DOWN + SWING * c + up;
-// 가만히 누우면 여기부터 잠든다. 견디기 어려운 만큼 더 졸려야 한다
-const high = (c) => UP + SWING * c;
-export const dozes = (s, c, up = 0) => s > high(c) + up;
+export const wakes = (s, c, stir = 0) => s < DOWN + SWING * c + heard(s, stir);
+// 깨어 있는 몸이 잠들지 않고 버티는 만큼은 눈에 든 빛(light 0 ~ 1)과 머리를 세운 높이(up 0 ~ 1, 키의 몫)에서 온다. 둘 다 없이 어두운 데 누우면 이만큼만 남는다
+// 줄곧 누워 있게 하면 위의 문턱이 내려가 여러 번 나눠 자고(Daan · Beersma · Borbély 1984), 서 있으면 뇌파가 덜 졸리다. 낮에 어두운 데 눕힌 어른은 12분이면 잠든다(110무리의 평균 11.7분). 그때의 졸음이 40 언저리다. 잠정
+const LEFT = 0.3;
+const high = (c, light = 1, up = 1) => DOWN + SWING * c + (UP - DOWN) * (1 - (1 - LEFT) * (1 - glare(light)) * (1 - up));
+export const dozes = (s, c, stir = 0, light = 1, up = 1) => s > high(c, light, up) + heard(s, stir);
 // 느끼는 졸림 0 ~ 100. 45면 누우면 잠든다
 export const SLEEPY = 45;
 export const felt = (s, c) => Math.min(100, (SLEEPY * s) / high(c));

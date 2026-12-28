@@ -45,13 +45,15 @@ export const credit = (cues, was, now, { h, idle, doubt }) => {
       /* 안 넘어간 칸도 센다. 넘어간 것만 세면, 바르게 알던 이가 넘어갈 때마다 더 센 줄 알아 간다 */ heard = off !== 0 && L.length > 0,
       /* 저절로 그랬거나 아는 것이 조금 틀린 것으로는 말이 안 되게 크게 어긋났나 */ k = heard ? Math.max(1, wide / (sum(U) + stray)) : 1,
       /* 그러면 먼저, 달라지게 할 줄 알았던 것이 그만큼을 안 했거나 더 한 것이다. 한 줄 알던 만큼까지만 */ P = U.map((u, i) => ((v) => u + (Math.min(1, k - 1) * v * v) / (WILD * WILD * SHOCK))((L[i].b?.[g] ?? 0) * L[i].x)),
-      /* 그러고도 남는 것은 안 겪어 봐서 어떨지 모르는 것들이 나눠 진다. 겪어 볼수록 그럴 리 없는 것이 된다. 내가 못 본 까닭도 그동안 곁에 있던 모르는 것 하나로 친다 */ W = U.map((u, i) => u / (1 + N[i])),
+      /* 그러고도 남는 것은 안 겪어 봐서 어떨지 모르는 것들이, 겪은 양과 모르는 만큼의 곱대로 나눠 진다. 겪어 볼수록 그럴 리 없는 것이 된다 */ W = U.map((u, i) => u / (1 + N[i])),
       rest = heard ? Math.max(0, wide - sum(P) - stray) : 0,
-      more = rest / (sum(W) + h * h);
+      /* 가장 모르는 것이 모르는 만큼 0 ~ 1. 내가 못 본 까닭도 그런 것 하나로 친다: 처음 겪는 것이 있으면 그것과 반씩, 다들 잘 아는 것뿐이면 못 본 까닭이 다 진다 */ open = Math.max(0, ...N.map((n) => 1 / ((1 + n) * (1 + n)))),
+      ghost = rest / (1 + open),
+      more = (rest - ghost) / Math.max(1e-300, sum(W));
     if (k > 1) shock = true;
     if (heard) L.forEach((c, i) => know.push([c.key, g, (c.b?.[g] ?? 0) + ((1 - doubt / 2) * off * (P[i] + more * W[i])) / ((sum(P) + stray + rest) * c.x)]));
     /* 다 풀린 뒤나 끝까지 간 뒤로는 얼마나 더인지 느낄 수 없으니, 겪은 것으로 안 친다. 못 본 까닭이 섞였을 만큼은 겪은 것도 흐리다 */ const blind = (now[g] <= 0 && raw <= 0) || (now[g] >= 100 && raw >= 100);
-    L.forEach((c, i) => (seen[c.key].n[g] = Math.round((N[i] / /* 잠깐 겪은 것으로는 오래 겪은 것이 조금만 흔들린다 */ (1 + ((k - 1) * Math.abs(c.x)) / c.one) + (blind ? 0 : c.r / (stray + more * h * h))) * 100) / 100));
+    L.forEach((c, i) => (seen[c.key].n[g] = Math.round((N[i] / /* 잠깐 겪은 것으로는 오래 겪은 것이 조금만 흔들린다 */ (1 + ((k - 1) * Math.abs(c.x)) / c.one) + (blind ? 0 : c.r / (stray + ghost))) * 100) / 100));
   }
   return { know, seen, shock };
 };

@@ -28,6 +28,7 @@ import { make as seeOf } from '../1-world/2-from/see.js';
 import { make as mufflesOf } from '../1-world/2-from/muffles.js';
 import { make as rushesOf } from '../1-world/2-from/rushes.js';
 // 힘과 이어짐:
+import { make as glideOf } from '../1-world/2-from/glide.js';
 import { make as holdOf } from '../1-world/2-from/hold.js';
 import { make as motionOf } from '../1-world/2-from/motion.js';
 import { make as currentsOf } from '../1-world/2-from/currents.js';
@@ -51,6 +52,7 @@ import { make as growth } from '../1-world/1-own/growth.js';
 import { make as turnsOf } from '../1-world/2-from/turns.js';
 import { make as worksOf } from '../1-world/2-from/works.js';
 import { make as bloodOf } from '../1-world/2-from/blood.js';
+import { make as feelsOf } from '../1-world/2-from/feels.js';
 import { make as sunkOf } from '../1-world/2-from/sunk.js';
 import { make as faceOf } from '../1-world/2-from/face.js';
 import { make as soakOf } from '../1-world/2-from/soak.js';
@@ -101,15 +103,15 @@ export const wire = (land, { seed, strict }) => {
     rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     filled = (b) => T.form(b.k).parts[b.i]?.fill ?? known.kinds[T.of(b.k).kind].fill ?? 1,
-    breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read, things: T, time: own.time.read, ground: own.ground.read, pass: (b, th, v) => bonds.through(b.k, filled(b), th, v), alike: (a, b) => filled(a) === filled(b) && cloak.mesh(a.k) === cloak.mesh(b.k) }),
+    breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read, things: T, time: own.time.read, ground: own.ground.read, pass: (b, th, v) => bonds.through(b.k, filled(b), th, v), fill: filled, alike: (a, b) => filled(a) === filled(b) && cloak.mesh(a.k) === cloak.mesh(b.k) }),
     cloak = cloakOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, known, truth }),
     bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, ground: own.ground.read, dug: () => own.ground.rev('floor') + ' ' + own.joins.rev(), cloak, wind: (k) => breeze.on(k).v }),
     burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, rev: S.rev, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
     clear = (a, b) => !between(S.blocks(), a, b),
     room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, breeze, burn, cloak, soil: cloak.earth, known }),
-    mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds }),
-    blood = bloodOf({ things: T, burn }),
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
+    mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds, sunk: sunk.sunk }),
+    blood = bloodOf({ things: T, burn }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, sunk }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     light = lightOf({ things: T, time: own.time.read, sky: own.sky.read, covers, between: amid, fires: burn.fires, hots: burn.hots }),
@@ -171,6 +173,7 @@ export const wire = (land, { seed, strict }) => {
       cap: hold.cap,
       strand: hold.strand,
       grips: hold.grips,
+      glide: glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, afloat: (k, p) => p[1] <= (float.at(k, p) ?? -Infinity) + 0.2, time: own.time.read }),
       spun: hold.spun,
       seat: hold.seat,
       root: hold.root,
@@ -247,6 +250,7 @@ export const wire = (land, { seed, strict }) => {
       soak,
       face,
       blood,
+      /* 그 몸이 지금 느끼는 것 */ feels: feelsOf({ things: T, bodies: own.bodies.read, time: own.time.read }),
       falls,
       // 병과 짐승:
     },

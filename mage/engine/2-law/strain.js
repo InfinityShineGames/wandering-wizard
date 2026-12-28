@@ -5,7 +5,7 @@ import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.grips', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -45,9 +45,9 @@ export const make = (read, submit, truth, known) => {
       const r = balance(F.P, F.L);
       return { r, bend: F.K.map((k, i) => (r.moves[i] || things.form(k).flows || bodies.of(k) ? null : from.bent(k, from.loads(k, F, r)))) };
     });
-  // 한 무리를 센다. push [[번호, 점, 힘], …]
-  const weigh = (seeds, push = [], up) => {
-    const { ks, T } = from.group(seeds, new Map(), up);
+  // 한 무리를 센다. push [[번호, 점, 힘], …], had 벌써 본 닿은 데
+  const weigh = (seeds, push = [], up, had = new Map()) => {
+    const { ks, T } = from.group(seeds, had, up);
     /* 지금 손으로 밀고 있는 이들의 힘도 함께 걸린다 */ push = [...push, ...ks.flatMap((k) => from.pushes(k).map((h) => [k, h.p, h.F])),
       /* 물은 바람이 없어도 띄우고 민다 */ ...ks.flatMap((k) => from.currents(k, 0).map(([p, F]) => [k, p, F]))];
     const
@@ -193,24 +193,9 @@ export const make = (read, submit, truth, known) => {
     if (!(v > NUDGE) || !o.at.p || joins.of(k).length) return;
     const t = time.now(),
       w = things.at(k, t),
-      far = (v * v) / (2 * from.grips(k, 0, w.p) * 9.8),
-      ops = [];
-    /* 반 걸음씩 가 본다. base 딛는 것(땅은 0), 없으면 null */ let q = w.p,
-      base = 0;
-    for (let d = 0; d < far - 1e-6 && base !== null; ) {
-      const l = Math.min(0.25, far - d),
-        to = [q[0] + (b.dir[0] / n) * l, q[1], q[2] + (b.dir[2] / n) * l];
-      if (!from.clear([q[0], q[1] + 0.9, q[2]], [to[0], to[1] + 0.9, to[2]]) || things.near(to, 0.1, t).some((x) => x.k !== k && bodies.of(x.k))) break;
-      const s = from.floors(to[0], to[2], k).find((x) => !x.slight && x.y <= q[1] + 0.2);
-      /* 발밑이 없으면 거기서부터 떨어진다 */ if (!s || s.y < q[1] - 0.5) base = null;
-      else {
-        base = s.k;
-        to[1] = s.y;
-      }
-      q = to;
-      d += l;
-    }
-    if (q !== w.p && Math.abs(q[0] - w.p[0]) + Math.abs(q[2] - w.p[2]) > 0.02) ops.push(['things.move', k, 1, o.at, base !== null ? things.seat(base, q, w.q, t) : { p: q, q: w.q }]);
+      ops = [],
+      { p, base } = from.glide.to(k, [(b.dir[0] / n) * v, (b.dir[2] / n) * v]);
+    if (Math.abs(p[0] - w.p[0]) + Math.abs(p[2] - w.p[2]) > 0.02) ops.push(['things.move', k, 1, o.at, base !== null ? things.seat(base, p, w.q, t) : { p, q: w.q }]);
     if (bodies.of(k).alive) ops.push(['bodies.feel', k, { what: 'push', dir: b.dir.map((x) => Math.round(x * 100) / 100), n: Math.round(b.P) }]);
     if (ops.length) submit(ops, k);
   };
@@ -359,6 +344,7 @@ export const make = (read, submit, truth, known) => {
       const j = joins.get(i) ?? joins.was(i);
       if (j) for (const k of [j.a, j.b]) if (k) put(k);
     }
+    if (names.has('ground')) dug = true;
     for (const c of new Set(names.get('ground') ?? [])) {
       const [x, z] = ground.midOf(c);
       around([x, ground.y(x, z) ?? 0, z], 0.5);
@@ -378,7 +364,8 @@ export const make = (read, submit, truth, known) => {
       }
   };
   // 바람과 물이 미는 동안: 무리마다 이 바람을 버티는지 한 번 세고, 바람이나 무리가 달라지면 다시 센다. 붙든 답은 저장하지 않고, 다시 세어도 같다
-  let seen = -1;
+  let seen = -1,
+    dug = false /* 앞에 본 뒤로 땅이 파이거나 돋았나 */;
   const OF = new Map() /* 번호 → 무리 */,
     drop = (g) => {
       for (const k of g.ks) OF.delete(k);
@@ -392,6 +379,10 @@ export const make = (read, submit, truth, known) => {
       for (const o of things.all()) Q.add(o.k);
       seen = things.moved(Infinity).to;
     } else {
+      /* 닿은 데는 거기 닿았던 것이나 새로 닿은 것이 움직였거나 땅이 파였을 때만 다시 본다 */ const M = new Set(m.ks);
+      for (const g of new Set(OF.values())) if (dug || [...g.T].some(([k, L]) => M.has(k) || L.some((x) => M.has(x.k)))) g.T = new Map();
+      for (const k of M) if (solidly(k)) for (const x of from.touches(k)) if (OF.has(x.k)) OF.get(x.k).T = new Map();
+      dug = false;
       for (const k of new Set(m.ks)) {
         if (OF.has(k)) for (const i of drop(OF.get(k))) Q.add(i);
         Q.add(k);
@@ -400,9 +391,9 @@ export const make = (read, submit, truth, known) => {
     }
     for (const k of [...Q].sort((a, b) => a - b)) {
       if (OF.has(k) || !solidly(k) || bodies.of(k)) continue;
-      const { ks } = from.group([k]);
+      const { ks, T } = from.group([k]);
       for (const i of ks) if (OF.has(i)) drop(OF.get(i));
-      const g = { ks, stood: new Map() };
+      const g = { ks, T, stood: new Map() };
       for (const i of ks) OF.set(i, g);
     }
     return new Set(OF.values());
@@ -413,18 +404,9 @@ export const make = (read, submit, truth, known) => {
       v = ground.run(p[0], p[2]);
     return v[0] * v[0] + v[1] * v[1] > 0.0004;
   };
-  // 무리의 상태가 바뀌었을 수도 있나. 상태는 바뀔 때마다 새것이 되므로 그것이 그것인지만 보고, 땅과 물은 닿은 데의 값을 본다. 빠르기만을 위한 것이다: 하나라도 다르면 gauge 를 정말 견준다
-  const hint = (g) =>
-    g.ks.flatMap((k) => [
-      things.of(k),
-      things.load(k),
-      ...things.kept(k).filter((c) => c.at.hung !== undefined),
-      ...things.boxes(k, time.now()).flatMap((b) => [ground.water(b.c[0], b.c[2]), ...ground.run(b.c[0], b.c[2]), from.soil(b.c).hard]),
-      joins.of(k).length && joins.of(k).reduce((n, j) => n + (j.firm ?? 1) + (j.by.turns ?? 1) + (j.by.worn ?? 0), 0),
-    ]);
   // 하중 셈이 정말 읽는 수들: 무게 · 물이 미는 힘 · 문질림 · 이음과 박힌 흙이 버티는 힘 · 조각의 지금 세기 · 벤 데에 남은 몫. 셈이 쓰는 것(frame · now)에서 바로 꺼내므로 따로 적은 열쇠가 없다
   const gauge = (g) => {
-    const F = from.frame(g.ks, { push: g.ks.flatMap((k) => from.currents(k, 0).map(([p, f]) => [k, p, f])) }),
+    const F = from.frame(g.ks, { T: g.T, push: g.ks.flatMap((k) => from.currents(k, 0).map(([p, f]) => [k, p, f])) }),
       W = 9.8 * F.P.reduce((n, p) => n + p.kg, 0);
     return { rel: [...F.P.map((p) => p.kg), ...F.L.flatMap((l) => [l.mu ?? 0, ...(l.cap === undefined ? [] : Object.values(typeof l.cap === 'object' ? l.cap : { l: l.cap }))]), ...F.K.flatMap((k) => [from.now(k).hard, ...from.nicks(k).map((x) => x[1])])], abs: F.P.flatMap((p) => p.push.flatMap(([, f]) => f.map((v) => v / W))) };
   };
@@ -437,17 +419,18 @@ export const make = (read, submit, truth, known) => {
       calm = v < BREEZE,
       /* 바람의 쪽도 눈금으로 읽는다. 힘이 눈에 띄게 달라질 때만 다시 센다 */ d = sky.blows().map((x) => Math.round(x * WAYS) / WAYS),
       to = d.join();
+    let broke = false;
     for (const g of flocks()) {
-      const like = hint(g);
-      if (!(g.like?.length === like.length && like.every((x, i) => x === g.like[i]))) g.now = gauge(g);
-      g.like = like;
+      /* 이번에 무엇이 무너졌으면 닿은 데가 달라졌을 수 있다 */ if (broke) g.T = new Map();
+      g.now = gauge(g);
       const off = g.at ? apart(g.at, g.now) : Infinity,
         /* 앞에 가장 버거운 데가 worst 였던 답이 지금도 맞나. 역치에 가까울수록 조금만 달라져도 다시 센다 */ keeps = (worst) => worst * (1 + 2 * off) + TILT * off <= 1;
       if (!keeps(g.calm ?? 0) || (g.stood.has(to) && !keeps(g.stood.get(to).worst))) {
-        /* 처음 보는 무리는 이미 여려졌을 때만 바람 없이도 센다: 저장했다 이어도 답이 같다 */ const R = (g.at || aged(g)) && g.ks.some((k) => !bodies.of(k)) ? weigh(g.ks) : null;
+        /* 처음 보는 무리는 이미 여려졌을 때만 바람 없이도 센다: 저장했다 이어도 답이 같다 */ const R = (g.at || aged(g)) && g.ks.some((k) => !bodies.of(k)) ? weigh(g.ks, [], 0, g.T) : null;
         Object.assign(g, { at: g.now, calm: R?.worst ?? 0, stood: new Map() });
         if (R && (R.untie.length || R.up.size || R.snap.size || R.loose.length)) {
           act(R);
+          broke = true;
           continue;
         }
       }
@@ -456,10 +439,13 @@ export const make = (read, submit, truth, known) => {
       if (calm && (free || !g.ks.some(streams))) continue;
       /* 넉넉히 센 바람부터 견주어 본다. 그것을 버티면 거기까지는 더 셀 것이 없다 */ for (const w of [Math.max(PROBE, 1.5 * v), v]) {
         const push = g.ks.flatMap((k) => from.currents(k, w, { d, gust: 1 }).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]]))),
-          R = push.length || g.ks.some(streams) ? weigh(g.ks, push) : null;
+          R = push.length || g.ks.some(streams) ? weigh(g.ks, push, 0, g.T) : null;
         /* 센 바람은 못 버티고 이 바람만 버텼으면 얼마나 남았는지 모른다. 무엇이든 달라지면 다시 센다 */ g.stood.set(to, { w, worst: w === v ? 1 : (R?.worst ?? 0) });
         if (!R || !(R.untie.length || R.up.size || R.snap.size || R.loose.length)) break;
-        if (w === v) act(R, 1);
+        if (w === v) {
+          act(R, 1);
+          broke = true;
+        }
       }
     }
   };

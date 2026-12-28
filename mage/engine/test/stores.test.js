@@ -26,7 +26,7 @@ test('작은 몸은 지닌 것이 쓰는 것에 견주어 적어 먼저 굶고 �
 });
 test('같은 것을 먹고 마셔도 작은 몸이 더 많이 풀린다. 제 몸무게만큼씩 먹으면 똑같이 풀린다', () => {
   const eased = (kg, n) => {
-    const w = scene([{ kind: '국', n, at: { p: [0.4, 0, 0.3] } }], { people: [who(kg, { body: { hunger: 50, thirst: 50, tired: 0, sleepy: 0, gut: 0 } })], plans: { 1: [[{ act: { do: 'gulp', what: { p: [0.4, 0.02, 0.3], like: '국' }, n } }, rest(1e7)]] } }),
+    const w = scene([{ kind: '그릇', at: { p: [0.4, 0, 0.3] } }, { kind: '국', n, at: { in: 0 } }], { people: [who(kg, { body: { hunger: 50, thirst: 50, tired: 0, sleepy: 0, gut: 0 } })], plans: { 1: [[{ act: { do: 'gulp', what: { p: [0.4, 0.02, 0.3], like: '국' }, n } }, rest(1e7)]] } }),
       bare = scene([], { people: [who(kg, { body: { hunger: 50, thirst: 50, tired: 0, sleepy: 0, gut: 0 } })], plans: { 1: [[rest(1e7)]] } }),
       g = (w) => w.own.bodies.read.all()[0].g;
     for (const x of [w, bare]) x.run(3 * 3600);

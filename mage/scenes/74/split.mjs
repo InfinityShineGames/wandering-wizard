@@ -1,0 +1,13 @@
+// 검토 74-1: 저장한 바로 그때, 줄곧 산 세계와 이은 세계가 「세계에서 나온 값」을 똑같이 내놓나. 붙들어 둔 값이 낡았으면 여기서 다르다. node scenes/74/split.mjs <땅> <저장하는 분> <비> <바람>
+import '../../engine/test/line.js';
+import { build } from '../../engine/3-run/build.js';
+import { load } from '../../engine/0-land/load.js';
+import { steady } from '../../engine/test/skies.js';
+import { copy, diff } from './same.mjs';
+const [land = 'hill', at = 5, rain = 6, wind = 2] = process.argv.slice(2), L0 = load(land), L = { ...L0, truth: { ...L0.truth, sky: steady({ rain: +rain, wind: +wind, air: L0.truth.sky.air }) } }, make = (saved) => build(L, { strict: true, people: [], ...(saved ? { saved } : {}) });
+const a = make(); a.run(60 * at); const s = copy(a.save()), b = make(s), F = [a, b].map((w) => w.bench.from), T = a.bench.own.things.read, now = a.bench.own.time.read.now(), ks = T.all().map((o) => o.k);
+const ask = { 'breeze(air)': (f, k) => ((x) => [x.v, x.v2, x.gust, x.dir, x.T, x.room])(f.air(k)), 'bonds.of': (f, k) => f.bonds.of(k), 'bonds.bare': (f, k) => f.bonds.bare(k), 'bonds.sees': (f, k) => f.bonds.sees(k).map((j) => [j, f.bonds.faces(k, j)]), 'mantle.skin': (f, k) => f.mantle.skin(k), 'face.face': (f, k) => f.face.face(k), 'face.water': (f, k) => f.face.water(k), 'burn.rind': (f, k) => f.burn.rind(k), rain: (f, k) => (typeof f.rain === 'function' ? f.rain(k) : null), sunk: (f, k) => f.sunk(k), touches: (f, k) => f.touches(k).map((x) => [x.k, x.n, x.P, x.d]), currents: (f, k) => f.currents(k, 10) };
+const J = (x) => JSON.stringify(x, (_, v) => (v instanceof Map ? [...v] : v instanceof Set ? [...v] : v));
+/* 묻는 차례가 붙들어 둔 값을 바꾸지 않게 둘에 똑같이 묻는다 */ const still = ks.filter((k) => T.still(k));
+for (const [n, f] of Object.entries(ask)) { let bad = []; for (const k of still) { let x, y; try { x = J(f(F[0], k)); y = J(f(F[1], k)); } catch (e) { bad = ['물을 수 없다 ' + e.message.slice(0, 80)]; break; } if (x !== y) bad.push([T.of(k).kind, k, diff(JSON.parse(x), JSON.parse(y)).slice(0, 2).join(' ; ')]); } console.log(`${n}: 다른 것 ${bad.length}/${still.length}`, bad.slice(0, 4).map((q) => J(q)).join('\n      ')); }
+for (let i = 1; i <= 60; i++) { a.run(1), b.run(1); const D = diff(copy(a.save()).own, copy(b.save()).own, '', []); if (D.length) { console.log(`${i}초 뒤 처음 갈라짐:`, D.join('\n   ')); const A = copy(a.save()).own.things, B = copy(b.save()).own.things, M = new Map(B.map((o) => [o.k, o])); const R = A.map((o) => ({ o, d: ['heat', 'wet', 'sere', 'core', 'spot'].map((g) => Math.abs((o.s[g] ?? 0) - (M.get(o.k)?.s[g] ?? 0))) })).map((x) => ({ ...x, m: Math.max(...x.d) })).sort((x, y) => y.m - x.m); console.log('가장 크게 다른 것', R.slice(0, 6).map((x) => `${x.o.kind} ${x.o.k} ${J(x.o.at).slice(0, 60)} ${x.d.map((v) => v.toExponential(1))}`).join('\n   ')); break; } }

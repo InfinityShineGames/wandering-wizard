@@ -37,7 +37,7 @@ export const wayOf = (c, [x, y, z], grain = 0) => (c.th < BLADE ? (grain > GRAIN
 export const nowOf = (m, s = {}, { grain = 1, cut = 1 } = {}) => {
   const wet = m.limp === undefined ? 1 : 1 - (1 - m.limp) * Math.min(1, s.wet ?? 0),
     hot = m.melt && s.heat > m.melt[0] ? 1 - (1 - m.melt[2]) * Math.min(1, (s.heat - m.melt[0]) / (m.melt[1] - m.melt[0])) : 1,
-    left = Math.max(COAL, (1 - (s.burnt ?? 0) / (1 - (m.char ?? 0))) * (1 - (s.rot ?? 0))),
+    left = Math.max(COAL, (1 - (s.burnt ?? 0) / (1 - COAL)) * (1 - (s.rot ?? 0))),
     k = wet * hot * left,
     along = (v, across) => (across === undefined ? v : across + (v - across) * grain);
   return { hard: (m.hard ?? 1e6) * k, hold: m.hold && along(m.hold, m.across?.hold) * k * cut, stiff: m.stiff && along(m.stiff, m.across?.stiff) * k, left };

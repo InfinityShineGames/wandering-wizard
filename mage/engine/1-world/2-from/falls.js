@@ -17,7 +17,7 @@ export const mid = (q) => ((i) => [(i - HALF + 0.5) * DOT, (q - i * 65536 - HALF
 export const spreads = (kg) => Math.sqrt(kg / (WATER * FILM * 3.1416));
 export const make = ({ things, bodies, soak, time, truth, known }) => {
   const soft = (o) => truth.mats[known.kinds[o.kind].mat].soft,
-    water = (o) => known.kinds[o.kind].flows && truth.mats[known.kinds[o.kind].mat].boils !== undefined,
+    water = (o) => things.visc(o.k) !== undefined,
     SEEN = new WeakMap();
   // 위에서 본 낯들 [{ y 높이, lo 밑, P [[눈금, 덮은 몫]], ring 가장자리의 눈금 }]
   const faces = (k) => {
