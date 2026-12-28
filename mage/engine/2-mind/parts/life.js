@@ -24,7 +24,7 @@ const PACE = 81 /* 걷는 빠르기(m/분) */,
   LAY = 1.2,
   /* 지금 하나, 조금 뒤에 하나를 견줄 때들(분). 잠정 */ WHEN = [0, 30, 120, 480],
   /* 놀랄 일이 없어도 한 시간마다는 몸이 어떻게 달라졌는지 돌아본다(초) */ SPAN = 3600,
-  /* 먹은 것을 두고두고 탓하는 만큼은 이만큼(시간) 지나면 넷에 하나로 준다. 끊기는 데는 없다. 다 더하면 이만큼이다. 잠정 */ LATE = 3,
+  /* 한 일과 곁에 있던 것은 마음에 남아 이만큼(시간)에 걸쳐 흐려진다. 남은 만큼 나중에 달라진 것의 덕을 나눠 받는다. 잠정 */ LATE = 3,
   /* 겪은 것이 이만큼 지나면 반으로 흐려진다(초). 서른 날. 잠정 */ FADE = 2592000,
   /* 물려받은 앎은 날마다 한 번씩 겪어 온 것으로 친다: 날마다 하나씩 더해지고 서른 날에 반이 될 때 모이는 번 수 */ HELD = 30,
   /* 한 번 앓거나 다치면 하루에 이만큼 낫는 줄로 여긴다. 겪은 것이 있으면 그것으로 바뀐다. 잠정 */ MEND = 30,
@@ -129,15 +129,24 @@ export const make = (C, M, W, X) => {
     },
     /* 한 번에 이만큼도 안 달라지면 아무 보람도 탈도 없는 것이다 */ plain = (e) => e && Object.fromEntries(Object.entries(e).filter(([n, v]) => n === 'sec' || v >= 1 || v <= -1)),
     /* 삼키면 그 자리에서 하나마다 */ bite = (m, i) => mine(m, 'e ' + A.same(i), () => { const l = like(m, i, (b) => bite(m, b)); return l ? l.e && plain(l.e) : A.eats(i); }, plain),
-    /* 삼킨 것이 나중에 한 시간마다 하는 것(한창일 때). 여섯 시간에 걸쳐 온다 */ after = (m, i) => mine(m, 'l ' + A.same(i), () => { const l = like(m, i, (b) => after(m, b)); return l ? l.e : (A.late?.(i) ? Object.fromEntries(Object.entries(A.late(i)).map(([g, v]) => [g, v / LATE])) : null); }),
-    /* 삼킨 것이 두고두고 하는 것까지 더하면. 남아 있는 만큼은 고르게 줄어든다 */ eats = (m, i) => kept(m, 'eats ' + i, () => {
-      const l = after(m, i),
-        o = { ...bite(m, i) };
+    /* 그것이 나중에 한 시간마다 하는 것(막 하고 난 때). 삼킨 것은 처음 기억에 있고, 나머지는 겪어야 안다. key 는 덕을 돌리는 열쇠다 */ after = (m, key) => mine(m, 'l ' + key, () => {
+      const [k, a] = key.split(' ');
+      if (k !== 'e') return null;
+      const l = like(m, +a, (b) => after(m, 'e ' + b));
+      return l ? l.e : (A.late?.(+a) ? Object.fromEntries(Object.entries(A.late(+a)).map(([g, v]) => [g, v / LATE])) : null);
+    }),
+    /* 그때 달라지는 것에 나중에 올 것까지 더하면 */ later = (m, key, e) => {
+      const l = after(m, key);
+      if (!l) return e;
+      const o = { ...e };
       for (const g in l) o[g] = (o[g] ?? 0) + l[g] * LATE;
-      const e = plain(o);
+      return o;
+    },
+    /* 삼킨 것이 두고두고 하는 것까지 더하면. 남아 있는 만큼은 고르게 줄어든다 */ eats = (m, i) => kept(m, 'eats ' + i, () => {
+      const e = plain(later(m, 'e ' + A.same(i), bite(m, i) ?? {}));
       return Object.keys(e).some((g) => g !== 'sec') ? e : null;
     }),
-    /* 이미 먹어서 아직 듣고 있는 것이 앞으로 마저 할 만큼 */ due = (m, g) => m.meals.reduce((s, o) => s + ((after(m, o.i)?.[g] ?? 0) * o.n * LATE) / (1 + (m.t - o.t) / (LATE * 3600)), 0),
+    /* 벌써 한 일이 앞으로 마저 할 만큼: 마음에 남은 것마다 */ due = (m, g) => Object.entries(m.trace).reduce((s, [key, n]) => s + (after(m, key)?.[g] ?? 0) * n * LATE, 0),
     /* 제 몸으로 하는 것 */ self = (m) => A.self().map((o) => ({ do: o.do, e: mine(m, 's ' + o.do, () => o.e, plain) })),
     /* 아무것도 안 하면 분마다 오르는 만큼. 밤에만 오르는 것은 밤의 몫만 */ rise = (m, g) => Math.max(0, ((bare(m, 'stand', '낮')[g] ?? 0) + (bare(m, 'stand', '밤')[g] ?? 0)) / 120),
     /* 몸의 느낌 모두: 필요마다, 그리고 앓는 만큼과 다친 만큼 */ all = (b) => ({ ...b.g, sick: b.sick ?? 0, hurt: Math.min(100, Object.values(b.wounds ?? {}).reduce((s, v) => s + v, 0)) }),
@@ -289,17 +298,19 @@ export const make = (C, M, W, X) => {
   // 그 바닥을 덮은 물. 없으면 null. 거기 앉거나 누우면 물에 몸을 대는 것이다
   const pool = (m, p) => (C.shore.length && C.land.deep(m, p[0], p[2]) > 0.02 ? A.kin({ like: C.shore.reduce((a, o) => (gap(o.p, p) < gap(a.p, p) ? o : a)).like, n: 1 }).i : null);
   const rates = (m, T, p, pose, sk, { bed, wrap, extra } = {}) => {
-    const e = { ...bare(m, pose, sk) },
+    const e = { ...later(m, 'p ' + pose + ' ' + sk, bare(m, pose, sk)) },
       add = (q) => {
         for (const n in q ?? {}) e[n] = (e[n] ?? 0) + q[n];
       };
-    for (const t of sorted(m, T).heat) if (!t.hid && t.from === 0) add(beside(m, t.kin, gap(t.p, p)));
-    for (const s of borne(m)) add(beside(m, s.kin, gaps(m, s.kin)[0] ?? 0));
-    if (extra) add(beside(m, extra.kin, gap(extra.p, p)));
-    if (!bed && pool(m, p) !== null) add(laidOn(m, pool(m, p), 'under'));
+    const by = (i, d) => ((q) => q && add(later(m, 'n ' + A.same(i) + ' ' + band(i, d), q)))(beside(m, i, d)),
+      on = (i, how) => ((q) => q && add(later(m, how[0] + ' ' + A.same(i), q)))(laidOn(m, i, how));
+    for (const t of sorted(m, T).heat) if (!t.hid && t.from === 0) by(t.kin, gap(t.p, p));
+    for (const s of borne(m)) by(s.kin, gaps(m, s.kin)[0] ?? 0);
+    if (extra) by(extra.kin, gap(extra.p, p));
+    if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
     if (pose === 'lie') {
-      if (bed) add(laidOn(m, bed.kin, 'under'));
-      if (wrap) add(laidOn(m, wrap.kin, 'over'));
+      if (bed) on(bed.kin, 'under');
+      if (wrap) on(wrap.kin, 'over');
     }
     for (const n in e) e[n] /= 60;
     return e;
@@ -677,18 +688,19 @@ export const make = (C, M, W, X) => {
   // 그것에 대해 지금 믿는 것
   const belief = (m, key) => {
     const [k, a, b] = key.split(' ');
-    return k === 'p' ? bare(m, a, b) : k === 'n' ? beside(m, +a, +b) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? self(m).find((o) => o.do === a)?.e : k === 'l' ? after(m, +a) : m.know[k];
+    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? bare(m, a, b) : k === 'n' ? beside(m, +a, +b) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? self(m).find((o) => o.do === a)?.e : m.know[k];
   };
   /* 아무것도 안 해도 한 시간에 달라지던 만큼. 자세와 하늘 가운데 가장 큰 것 */ const IDLE = {};
   for (const pose of ['stand', 'sit', 'lie']) for (const s of ['낮', '밤', '비']) for (const [g, v] of Object.entries(A.bare(pose, s))) IDLE[g] = Math.max(IDLE[g] ?? 0, v, -v);
   // 덕을 돌릴 거리 하나: 무엇을 얼마나, 지금 믿는 것, 얼마나 겪어 봤나. 처음 기억에 있는 것은 날마다 겪어 온 것이다
   const cue = (m, key, x) => {
-    const [k, a] = key.split(' '),
+    const late = key.startsWith('l '),
+      [k, a] = (late ? key.slice(2) : key).split(' '),
       s = m.seen[key],
-      /* 처음 기억에 있던 것인가. 힘쓴 것은 거기 없다 */ old = k !== 'w' && (k !== 'l' || !!A.late),
-      /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'u' || k === 'o' || k === 'e' || k === 'l' ? A.trust(+a) : 1,
+      /* 처음 기억에 있던 것인가. 힘쓴 것은 거기 없다 */ old = k !== 'w' && (!late || k !== 'e' || !!A.late),
+      /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'u' || k === 'o' || k === 'e' ? A.trust(+a) : 1,
       got = old ? { held: HELD, like } : {};
-    if (!s) return { key, x, b: belief(m, key), n: {}, one: k === 'w' ? 1 : k === 'l' ? LATE : A.span(k), ...got };
+    if (!s) return { key, x, b: belief(m, key), n: {}, one: (late ? LATE : 1) * (k === 'w' ? 1 : A.span(k)), ...got };
     const f = 1 / (1 + (m.t - s.t) / FADE);
     return { key, x, b: belief(m, key), one: s.one, n: Object.fromEntries(Object.entries(s.n).map(([g, n]) => [g, n * f])), ...got };
   };
@@ -779,7 +791,7 @@ export const make = (C, M, W, X) => {
       return once(m, 'drag ' + JSON.stringify(spot(o.p)), () => Math.max(0, living(m, world(m, [...things(m).filter((s) => s.hand === undefined), ...B.map((c) => ({ ...c, hand: undefined, in: undefined, p: [o.p[0], o.p[1] + (o.bed ? size(o.bed.s).top : 0), o.p[2]], ...(o.bed ? { on: o.bed.s } : {}) }))])).sum - Z.sum));
     };
     /* 있을 데와 그렇게 있는 법. 저마다 느낌이 분마다 얼마나 달라지나 */ const R = stray(m),
-      /* 까닭을 모르는 채 지금 달라지고 있는 만큼은 여기서는 이대로 이어지고, 떨어진 데일수록 덜하다고 여긴다 */ drift = (e, q) => ((k) => Object.fromEntries([...new Set([...Object.keys(e), ...Object.keys(R)])].map((g) => [g, (e[g] ?? 0) + (R[g] ?? 0) * k])))(1 / (1 + (gap(p, q) / REACH) * (gap(p, q) / REACH))),
+      /* 까닭을 모르는 채 지금 달라지고 있는 만큼은 여기서는 이대로 이어지고, 떨어진 데일수록 덜하다고 여긴다 */ drift = (e, q) => ((d) => Object.fromEntries([...new Set([...Object.keys(e), ...Object.keys(R)])].map((g) => [g, (e[g] ?? 0) + (R[g] ?? 0) / (1 + (d / far(m, g)) * (d / far(m, g)))])))(gap(p, q)),
       S = spots(m, T, p, 0, 1).map((o) => ((s) => ({ o, s, e: drift(rates(m, T, o.p, o.pose, s, o), o.p) }))(sky(m, o.p))),
       R0 = drift(rates(m, T, p, 'stand', sk), p),
       F = felt(m),
@@ -908,6 +920,18 @@ export const make = (C, M, W, X) => {
     }
     return o;
   };
+  // 까닭 모를 것이 어디까지 미치는 줄로 여기나(m). 옮겨도 그대로였으면 적어도 그 갑절쯤까지 미치고, 옮기니 없어졌으면 거기까지는 안 미친다. 겪기 앞에는 손 닿는 언저리다
+  const far = (m, g) => m.odd[g]?.r ?? REACH;
+  const roved = (m) => {
+    const R = stray(m),
+      p = m.self.p;
+    for (const g of new Set([...Object.keys(R), ...Object.keys(m.odd)])) {
+      const q = m.odd[g],
+        d = q?.p ? gap(q.p, p) : 0;
+      if (R[g]) m.odd = { ...m.odd, [g]: { p: q?.p ?? p, r: Math.max(far(m, g), 2 * d) } };
+      else if (q?.p && d > 0) m.odd = { ...m.odd, [g]: { p: null, r: Math.min(q.r, d) } };
+    }
+  };
   const seek = (m, x, g, r) => {
     const p = m.self.p,
       E = X.edge(m).filter((q) => !X.sour(m, 'way', q.p)),
@@ -925,13 +949,14 @@ export const make = (C, M, W, X) => {
       m.tried = {};
       m.hunt = {};
       m.den = null;
-      m.meals = [];
+      m.trace = {};
       m.phase = {};
       m.lines = {};
       m.sky = null;
       m.felt = null;
       m.kv = 0;
       m.ep = null;
+      m.odd = {};
       m.full = 0;
     },
     // 닿은 것에서 배운다: 삼키고 나서 달라진 만큼, 떠 보니 더 안 들어가는 것, 제가 방금 놓은 것
@@ -943,22 +968,30 @@ export const make = (C, M, W, X) => {
       const g1 = all(v.self),
         h = (m.t - (m.ep?.last ?? m.t)) / 3600;
       m.ep ??= { t: m.t, last: m.t, g: g1, now: [], sum: {} };
-      for (const [k, w] of m.ep.now) m.ep.sum[k] = (m.ep.sum[k] ?? 0) + h * w;
-      /* 먹은 것이 아직 몸에 남아 있는 만큼 */ m.meals = m.meals.filter((o) => m.t - o.t < 86400);
-      for (const o of m.meals) m.ep.sum['l ' + o.i] = (m.ep.sum['l ' + o.i] ?? 0) + (h * o.n) / ((1 + (m.t - o.t) / (LATE * 3600)) * (1 + (m.t - o.t) / (LATE * 3600)));
+      const did = (k, n) => {
+        m.ep.sum[k] = (m.ep.sum[k] ?? 0) + n;
+        m.trace[k] = (m.trace[k] ?? 0) + n;
+      };
+      /* 남아 있던 것은 흐려진 만큼 나중에 온 것의 덕을 받는다 */ for (const k in m.trace) {
+        const n = m.trace[k] / (1 + h / LATE),
+          x = (m.trace[k] - n) * LATE;
+        if (x > 0) m.ep.sum['l ' + k] = (m.ep.sum['l ' + k] ?? 0) + x;
+        if (n > 0.01) m.trace[k] = n;
+        else delete m.trace[k];
+      }
+      for (const [k, w] of m.ep.now) if (h > 0) did(k, h * w);
       for (const d of v.did) {
         const g = d.act;
         if (g.do === 'gulp' && d.n > 0.05) {
           const like = g.what.like ?? m.felt?.hands[g.what.hand]?.like,
             i = like ? A.kin({ like, n: d.n, look: {} }).i : -1;
           if (i >= 0) {
-            m.ep.sum['e ' + A.same(i)] = (m.ep.sum['e ' + A.same(i)] ?? 0) + d.n;
-            m.meals.push({ i: A.same(i), n: d.n, t: m.t });
+            did('e ' + A.same(i), d.n);
           }
           deed = 1;
         }
         /* 해 봤는데 아무 일이 없던 것도 겪은 것이다 */ if (g.do === 'part' && g.what?.gut && !d.cut) {
-          m.ep.sum['s part'] = (m.ep.sum['s part'] ?? 0) + 1;
+          did('s part', 1);
           deed = 1;
         }
         /* 손에 든 것에 떠 담으려 했다 */ if (g.how === 'lay' && g.to?.in?.hand !== undefined) m.full = d.no || (m.felt && load(v.self.hands[g.to.in.hand]) - load(m.felt.hands[g.to.in.hand]) < 0.05) ? g.to.in.hand + 1 : 0;
@@ -979,6 +1012,7 @@ export const make = (C, M, W, X) => {
           /* 놀라면 하던 것을 다시 생각한다. 믿음이 흔들리는 것과 같은 놀람이다 */ jolt = shocked(L, m.ep.g, g1, o);
         if (jolt) jolted = 1;
         if (deed || m.t - m.ep.t > SPAN || jolt) {
+          roved(m);
           const { know, seen } = credit(L, m.ep.g, g1, o);
           for (const [key, g, x] of know) m.know[key] = { ...m.know[key], [g]: Math.round(x * 100) / 100 };
           for (const key in seen) m.seen[key] = { ...seen[key], t: m.t };
