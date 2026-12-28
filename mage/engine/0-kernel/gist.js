@@ -18,6 +18,10 @@ export const gist = (x, unit, g) => {
   while (hi / q >= v) hi /= q;
   return (hi / Math.sqrt(q)) * unit;
 };
+// 제 몸의 느낌 0 ~ 100. 견딜 수 있는 끝까지를 한 줄로 놓고 짚게 하면 13쯤 달라야 달라진 줄 알고, 그 폭은 약할 때나 셀 때나 같다(아픔을 짚은 것: Todd 외 1996 · Kelly 2001). 여덟 칸으로 둔다
+// 첫 칸의 반에 못 미치면 못 느끼고, 끝 칸의 반을 넘으면 더는 못 견디는 것으로 느낀다
+const STEP = 12.5;
+export const feel = (x) => Math.round(Math.max(0, Math.min(100, x)) / STEP) * STEP;
 /* 셈의 끝자리와 둥글린 만큼 */ const EDGE = 1.02;
 // 결 g 로 now 라고 본 것이, 알던 old 를 품나. 품으면 알던 것을 그대로 둔다
 export const holds = (old, now, g) => {
