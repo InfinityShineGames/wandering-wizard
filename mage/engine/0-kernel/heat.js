@@ -24,8 +24,8 @@ export const level = (q, air) => {
 };
 // 겉에서 이만큼 깊이까지가 함께 뜨거워진다(m). lead 열이 지나가는 빠르기(W/m·도), dens 무게(kg/㎥), c 1kg 을 1도 데우는 열
 export const depth = (lead, dens, c) => sqrt((lead * SOAK) / (dens * c));
-// 흐르는 것은 찬 쪽이 내려앉아 섞인다. 끈끈한 만큼 얇은 켜는 못 돈다. 그 켜의 두께(m): 부력이 끈끈함과 번짐을 1708배 이기는 데(Rayleigh). runs 걸쭉함(Pa·s), 없으면 흐르지 않거나 알갱이라 안 섞인다. 1도 차이로, 불어나는 몫은 물의 2e-4 로 센다
-export const stills = (m) => (m.runs === undefined ? Infinity : cbrt((1708 * m.runs * m.lead) / (9.8 * 2e-4 * m.dens * m.dens * m.c)));
+// 흐르는 것은 찬 쪽이 내려앉아 섞인다. 끈끈한 만큼 얇은 켜는 못 돈다. 그 켜의 두께(m): 부력이 끈끈함과 번짐을 1708배 이기는 데(Rayleigh). visc 걸쭉함(Pa·s), 없으면 흐르지 않거나 알갱이라 안 섞인다. 1도 차이로, 불어나는 몫은 물의 2e-4 로 센다
+export const stills = (m) => (m.visc === undefined ? Infinity : cbrt((1708 * m.visc * m.lead) / (9.8 * 2e-4 * m.dens * m.dens * m.c)));
 // 두께 ÷ 빠르기를 더한 R 을 맞닿아 지나는 몫 · 떨어져 가린 것을 지나 그 뒤로 나오는 몫: 얇은 가리개도 받은 빛의 반은 도로 내준다
 export const touching = (R) => 1 / (1 + HOT * R),
   behind = (R) => 1 / (2 + HOT * R);

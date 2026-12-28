@@ -10,7 +10,7 @@ export const FLESH = 0.11;
 export const make = ({ things, joins, bodies, known, truth }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat],
-    plain = (m) => ({ lead: m?.lead ?? 0.2, c: m?.c ?? 1000, dens: m?.dens ?? 1000, runs: m?.runs }),
+    plain = (m) => ({ lead: m?.lead ?? 0.2, c: m?.c ?? 1000, dens: m?.dens ?? 1000, visc: m?.visc }),
     EARTH = plain(truth.mats[truth.ground?.mat]);
   // 열에 대한 물성. 머금은 물의 부피만큼 열이 잘 지난다
   const of = (o) => {
