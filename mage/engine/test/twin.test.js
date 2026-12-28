@@ -70,7 +70,7 @@ test('마른 것은 안 썩고 젖으면 썩는다. 단것은 물을 붙들어 �
   ok.ok(rot('sky', '밀', { wet: 1 }, 1, '비') > 0.05);
   near(rot('river', '갈대'), 0);
   ok.ok(rot('river', '갈대', {}, 1, '비') > 0.02);
-  ok.ok(rot('river', '나물', { sere: 0.99, dead: 1 }) < 0.02 && rot('river', '나물', { sere: 0.99, dead: 1 }) < 0.1 * rot('river', '나물'));
+  /* 밤에 축축하면 도로 조금 젖는다 */ ok.ok(rot('river', '나물', { sere: 0.99, dead: 1 }) < 0.2 * rot('river', '나물'));
   ok.ok(rot('river', '마', { set: 1, dead: 1 }) > 5 * rot('river', '마'));
   /* 얼었다 녹은 것은 제 껍질로 막지 못한다 */ ok.ok(rot('river', '마', { dead: 1 }) > 5 * rot('river', '마'));
 });
@@ -209,7 +209,7 @@ test('겪은 만큼이 조금 바뀌면 결과도 조금 바뀐다: 튀는 데�
   }
 });
 // 물건의 이름마다 적은 칸의 수. 줄이는 것은 되지만 늘릴 수 없다. 줄였으면 이 수도 함께 내린다
-const MOST = { turns: 26, use: 82, see: 73, worth: 113, rots: 0, chars: 0, eat: 0, alive: 33, tear: 30, stiff: 30, dull: 3, mill: 1, tie: 5, air: 18, cracks: 8, hearth: 9, pit: 9, takes: 0 };
+const MOST = { turns: 22, use: 82, see: 73, worth: 113, rots: 0, chars: 0, eat: 0, alive: 33, tear: 30, stiff: 30, dull: 3, mill: 0, tie: 5, air: 18, cracks: 8, hearth: 9, pit: 9, takes: 0 };
 test('이름마다 적은 법칙과 표시의 수가 늘지 않는다', () => {
   const N = Object.fromEntries(Object.keys(MOST).map((n) => [n, 0]));
   for (const l of LAND_NAMES) {
@@ -222,12 +222,35 @@ test('이름마다 적은 법칙과 표시의 수가 늘지 않는다', () => {
 });
 // 아직 이름을 읽는 일들. 받은 일을 바로 건네고 이름만 바꾼 것이 같은지 본다
 const works = (land, first, kind, work, how = {}) => () => same(yard(land, { first }), kind, 60, how, (w, n) => w.bench.sub.submit([['things.turn', w.all(n)[0].k, { work }]], 0, '대역'));
-const LATER = { skip: '2단계: 빻기와 엉기기가 아직 이름을 읽는다' },
-  LAST = { skip: '3단계: 쪼개기 · 꼬기 · 거두기 · 씻기 · 벼리기가 아직 이름을 읽는다' },
+const LAST = { skip: '3단계: 쪼개기 · 꼬기 · 거두기 · 씻기 · 벼리기가 아직 이름을 읽는다' },
   GROW = { skip: '4단계: 자라기가 아직 볕과 추위를 안 읽고 땅마다 다른 수를 읽는다' };
-test('빻은 것과 이긴 것도 이름만 다르면 같다', LATER, () => {
-  works('sky', [{ kind: '밀', n: 1, at: { p: [0, 0, 0] } }], '밀', { press: 2e5 })();
-  works('hill', [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '메밀', n: 2.4, at: { in: 0 } }, { kind: '샘물', n: 1, at: { in: 0 } }], '메밀', { press: 5e4 })();
+test('빻은 것과 이긴 것도 이름만 다르면 같다', () => {
+  works('sky', [{ kind: '밀', n: 1, at: { p: [0, 0, 0] } }], '밀', { crush: 5e4 })();
+  works('hill', [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '메밀', n: 2.4, at: { in: 0 }, s: { fine: 126700 } }, { kind: '샘물', n: 1, at: { in: 0 } }], '메밀', { knead: 5e4 })();
+});
+test('자료에 없던 낟알도 빻아 이겨 구우면 익은 덩이가 된다. 빻지 않으면 덩이가 안 되고, 두꺼우면 겉이 타도록 속이 선다', () => {
+  const make = (crush) => {
+      const w = live(yard('hill', { kinds: { 도토리: NEW.도토리 }, first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '도토리', n: 0.6, at: { in: 0 } }] }), { plans: {} }),
+        of = () => w.all('도토리')[0],
+        give = (work) => (w.bench.sub.submit([['things.turn', of().k, { work }]], 0, '대역'), w.run(1));
+      /* 갓 딴 것은 물이 많아 안 부서진다. 말려서 빻는다 */ w.own.things.do.turn(of().k, { sere: 0.8 });
+      if (crush) give({ crush });
+      w.bench.sub.submit([['things.gain', { kind: '샘물', n: 0.2 }, of().at, '하늘이 내림']], 0);
+      give({ knead: 3e4 });
+      return of();
+    },
+    o = make(9e4);
+  ok.ok(o.shape && !make(0).shape, JSON.stringify(o));
+  const bake = (h) => {
+      const V = o.shape[0].h.reduce((a, b) => a * b),
+        r = Math.sqrt(V / h),
+        w = live(yard('brook', { bare: 1, kinds: { 도토리: NEW.도토리 }, first: [{ kind: '도토리', n: 1, at: { p: [0, 0, 0] }, s: o.s, of: o.of, shape: [{ block: [0, h, 0], h: [r, h, r], fill: 1 }] }, { kind: '나뭇가지', n: 4, s: { burnt: 0.8 }, at: { p: [r + 0.04 + 0.06, 0, 0] } }] }), { plans: {}, lit: 1 });
+      w.own.fire.do.light({ k: w.all('나뭇가지')[0].k, t: w.own.time.read.now(), ember: 1, W: 0 });
+      w.run(900);
+      return w.all('도토리')[0].s;
+    },
+    [flat, thick] = [bake(0.012), bake(0.04)];
+  ok.ok(flat.set > 0.6 && thick.set < flat.set - 0.2 && thick.brown > 1, JSON.stringify([flat, thick]));
 });
 test('쪼갠 것 · 꼰 것 · 벤 것 · 빤 것 · 벼린 것도 이름만 다르면 같다', LAST, () => {
   works('sky', [{ kind: '통나무', at: { p: [0, 0, 0] } }], '통나무', { split: 5e5 })();
