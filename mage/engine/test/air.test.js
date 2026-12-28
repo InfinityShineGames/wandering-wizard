@@ -30,7 +30,7 @@ test('불어오는 쪽이 막히면 잔잔하고, 옆이나 불어 가는 쪽이
 test('가림은 가린 것의 크기를 따라 멀리 간다. 높이의 5 · 10 · 15 · 20배 뒤에서 한데의 25 · 70 · 90 · 95%, 좁은 것은 너비로 잰다', () => {
   const by = (h, d, wide = 7, y = h / 2) => {
       const w = scene([{ kind: '둑', at: { p: [7 - d, 0, 0] } }], { more: { kinds: { 둑: { mat: '돌', parts: [{ block: [0, h / 2, 0], h: [0.02, h / 2, wide] }] } } } }),
-        v = (w) => w.bench.from.breeze.wind([7, y, 0], { sky: 6, way: [1, 0] }).v;
+        v = (w) => w.bench.from.air([7, y, 0], { sky: 6, way: [1, 0] }).v;
       return v(w) / v(scene([]));
     },
     book = [[5, 0.25], [10, 0.7], [15, 0.9], [20, 0.95]];
@@ -42,7 +42,7 @@ test('스스로 가는 만큼 더하거나 덜 스친다: 맞바람을 안고 �
   const walk = (x) => {
       const w = yard({ people: [man(1, [0, 0, 0])], plans: { 1: [[...(x ? [rest(60), go([x, 0, 0])] : []), rest(1e6)]] }, wind: 3 });
       w.run(4);
-      return w.bench.from.breeze.on(w.k(1)).v;
+      return w.bench.from.air(w.k(1)).v;
     },
     [on, still, off] = [-20, 0, 20].map(walk);
   ok.ok(on > still + 0.5 && still > off + 0.5, String([on, still, off]));
