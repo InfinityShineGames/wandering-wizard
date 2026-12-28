@@ -9,7 +9,8 @@ export const make = ({ truth = {} } = {}) => {
   const A = truth.sky?.air ?? { day: 22, night: 12 } /* 자료가 없으면 봄날. 잠정 */;
   // null 이면 아직 아무 날씨도 없는 잔잔한 하늘
   let S = null,
-    /* 지난 셈 뒤로 땅과 물건에서 오른 물(kg) */ UP = 0;
+    /* 지난 셈 뒤로 땅과 물건에서 오른 물(kg) */ UP = 0,
+    R = 0;
   const now = () => S ?? STILL,
     high = (t) => 1 - darkAt((t % 86400) / 3600),
     air = (t) => heatOf(now(), A, high(t));
@@ -35,17 +36,20 @@ export const make = ({ truth = {} } = {}) => {
       turn: (d) => {
         S = structuredClone(d);
         UP = 0;
+        R++;
       },
       // 마른 물은 공기로 간다(kg). 0보다 작으면 공기에서 든 것이다
       rise: (kg) => {
         UP += kg;
       },
     },
-    rev: () => 0,
+    // 하늘이 바뀐 수
+    rev: () => R,
     save: () => ({ S, UP }),
     load: (o) => {
       S = structuredClone(o.S);
       UP = o.UP;
+      R++;
     },
   };
 };
