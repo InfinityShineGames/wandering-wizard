@@ -4,7 +4,7 @@
     "전분": {"c": 1550, "dens": 1590, "glue":0.3,"drinks":0.6,"sets":[60,1700],"needs":0.4,"kcal":4000,"raw":0.4,"binds":0.08,"feeds":1,"browns":[100,19200],"heat":17500000,"char":0.1,"lights":380},
     "당": {"c": 1550, "dens": 1590, "glue":0.5,"drinks":0.2,"kcal":4000,"raw":1,"binds":0.14,"feeds":1,"browns":[100,19200],"heat":16500000,"char":0.1,"lights":380},
     "단백질": {"c": 2000, "dens": 1320, "glue":1,"drinks":1.5,"sets":[62,1400],"needs":0.3,"kcal":4000,"raw":0.8,"binds":0.08,"feeds":1,"browns":[100,19200],"nitrogen":0.16,"heat":23600000,"char":0.12,"lights":450},
-    "기름": {"c": 2000, "dens": 920, "kcal":9000,"raw":1,"feeds":0.1,"melts":[40,150000],"heat":39500000,"lights":400},
+    "기름": {"c": 2000, "dens": 920, "kcal":9000,"raw":1,"feeds":0.1,"heat":39500000,"lights":400},
     "섬유": {"c": 1800, "dens": 1300, "glue":0.1,"drinks":3,"kcal":2000,"raw":1,"binds":0.08,"feeds":0.3,"heat":17000000,"char":0.06,"lights":340},
     "셀룰로스": {"c": 1400, "dens": 1550, "drinks":2,"binds":0.08,"feeds":0.08,"heat":17300000,"char":0.06,"lights":320},
     "나무질": {"c": 1700, "dens": 1500, "drinks":0.6,"binds":0.08,"feeds":0.002,"heat":19000000,"char":0.12,"lights":380},

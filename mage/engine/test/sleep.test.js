@@ -25,7 +25,7 @@ const body = ({ pose = 'lie', at = 22, hours = 3, step = 300, has, first = [], S
 };
 test('며칠을 깬 몸은 무엇도 못 막는다. 같은 괴로움이 갓 일어난 몸은 못 재운다', () => {
   const pain = { hunger: 100, thirst: 100, sore: 100, cold: 100 };
-  for (const [E, day] of [[0, 1], [stirs({ hunger: 100 }, {}), 1.6], [stirs(pain, {}), 3.5], [10 * stirs(pain, {}), 8]]) {
+  for (const [E, day] of [[0, 1], [stirs({ hunger: 100 }), 1.6], [stirs(pain), 3.5], [10 * stirs(pain), 8]]) {
     /* 줄곧 깨어 있으면 언제 드나(날). 몸의 시계가 어디에 있든 그 안에 든다 */ let s = 17,
       m = 0;
     for (; !dozes(s, 1, E) && m < 30 * 1440; m++) s += drift(s, 0, 30);
@@ -58,12 +58,12 @@ test('자다가 깬 사람은 까닭이 풀리면 다시 든다', () => {
   ok.ok(!dozes(40, -0.8, 100, 0, 0.14) && dozes(40, -0.8, 5, 0, 0.14));
 });
 test('크게 모자라면 깨고 조금이면 안 깬다. 깊이 잘 때는 덜 깨고, 작은 것도 셋이 겹치면 깬다', () => {
-  const E = (g, w = {}) => stirs(g, w);
+  const E = (g) => stirs(g);
   /* 첫잠과 새벽녘 */ ok.ok(!wakes(62, 0, E({ thirst: 80 })) && wakes(35, 0, E({ thirst: 80 })));
   ok.ok(!wakes(35, 0, E({ thirst: 10 })));
   ok.ok(!wakes(35, 0, E({ thirst: 60 })) && wakes(35, 0, E({ thirst: 60, cold: 60, sore: 60 })));
   /* 느낌의 이름은 안 읽는다. 다쳐도 같다 */ ok.equal(E({ thirst: 70 }), E({ cold: 70 }));
-  ok.equal(E({ thirst: 70 }), E({}, { arm: 70 }));
+  ok.equal(E({ thirst: 70 }), E({ hurt: 70 }));
   /* 졸림과 지침은 깨우지 않는다 */ ok.equal(E({ sleepy: 100, tired: 100 }), 0);
   const dry = body({ asleep: 1, has: { thirst: 95, sleepy: 50 }, hours: 2 }),
     well = body({ asleep: 1, has: { sleepy: 50 }, hours: 2 });
@@ -74,7 +74,7 @@ test('깨우는 것은 모자란 양이 아니라 느낌이다: 배를 채운 �
     const w = scene([], { people: [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie', asleep: 1 }, clad: [{ kind: '옷' }], body: { ...WELL, hunger: 90, sleepy: 45 } })], plans: { 1: [[rest(1e7)]] }, more: { top: { start: 82800, sky: mild } } }),
       k = w.own.bodies.read.all()[0].k;
     if (n) w.own.things.do.gain({ kind: '돌', n, s: { heat: 37 } }, { gut: k }, 999);
-    const near = w.bench.sense.near(k).self.g.hunger;
+    const near = w.bench.from.feels.of(k).hunger;
     for (let m = 1; m <= 60; m++) {
       w.run(60);
       if (!w.own.bodies.read.of(k).asleep) return { m, near };

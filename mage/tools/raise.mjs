@@ -33,7 +33,7 @@ const HOUR = 3600,
 /* 두 시간 내내 오간다 */ const WALK = Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } }));
 const r3 = (v) => Math.round(v * 1000) / 1000;
 // 몸이 느끼는 것 모두.
-const feel = (n) => ({ ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: Object.values(n.self.wounds).reduce((u, v) => u + v, 0) });
+const feel = (n) => ({ ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: n.self.pain });
 // 누우면 얼마 뒤에 잠들어 얼마나 자나 [초, 초]
 const nap = (T) => {
   const a = T.find(([, l]) => l.sleeps)?.[0],

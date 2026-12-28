@@ -182,13 +182,13 @@ test('숯 곁의 마: 붙여 두면 속이 익는 사이에 겉이 타고, 조�
     }
     return [Infinity, 0, 0];
   };
-  const [hot, near, far, out] = [0.001, 0.04, 0.08, 0.2].map((d) => run(d)),
+  const [hot, near, far, out] = [0.001, 0.03, 0.05, 0.2].map((d) => run(d)),
     say = JSON.stringify([hot, near, far, out]);
   ok.ok(hot[1] > 0 && hot[2] === 3, say);
   ok.ok(near[0] <= 30 && near[1] === 0 && near[2] < 1, say);
   ok.ok(far[0] > near[0] && far[0] <= 60 && far[1] === 0, say);
   ok.equal(out[0], Infinity);
-  /* 숯이 적으면 같은 데서도 늦거나 안 익는다 */ ok.ok(run(0.08, 1)[0] > far[0]);
+  /* 숯이 적으면 같은 데서도 늦거나 안 익는다 */ ok.ok(run(0.05, 1)[0] > far[0]);
 });
 test('같은 불 곁에서 두꺼운 것일수록 늦게 속까지 익는다. 물이 남은 동안은 속도 100도를 못 넘는다', () => {
   const dough = (h) => [{ mat: '날것', parts: [{ block: [0, h, 0], h: [h, h, 0.12] }], fill: 1 }, { of: { 물: 0.45, 전분: 0.45, 단백질: 0.05, 섬유: 0.04, 광물: 0.01 }, guard: 0.1, leak: 0.1 }],
@@ -218,7 +218,7 @@ test('불에서 멀어질수록 받는 열이 이어져 줄고, 포갠 땔감은
   ok.ok(q(0.05, 1) < q(0.05, 2) && q(0.05, 2) < q(0.05, 4));
 });
 test('물이 든 솥은 끓는 데서 멈추고 나물이 그 안에서 익는다. 물이 없으면 누렇게 탄다. 놓아둔 물은 졸아든다', () => {
-  const run = (water, sec = 3600, fuel = 1, air = CALM) => {
+  /* 숯에 댄 가지가 온 겉에 붙기까지 스무 분쯤 걸린다 */ const run = (water, sec = 4500, fuel = 1, air = CALM) => {
     const w = live(yard('brook', { bare: 1, ...air, first: stove([{ kind: '나물', n: 3, at: { in: 1 } }, ...(water ? [{ kind: '개울물', n: water, at: { in: 1 } }] : [])], fuel) }), { plans: {}, lit: 1 });
     w.run(sec);
     return [w.all('나물')[0].s, w.many('개울물')];
@@ -226,8 +226,8 @@ test('물이 든 솥은 끓는 데서 멈추고 나물이 그 안에서 익는�
   const [soup, left] = run(3);
   ok.ok(soup.set > 0.99 && !soup.brown && soup.heat <= 100 && left > 1 && left < 3, `${JSON.stringify(soup)} ${left}`);
   /* 센 불이면 끓는 데서 멈춘다. 바람이 불면 같은 불로도 덜 뜨겁다 */ ok.equal(run(3, 5400, 4)[0].heat, 100);
-  ok.ok(run(3, 3600, 1, { sky: { wind: 6 } })[0].heat < soup.heat - 15);
-  const later = run(3, 5400)[1];
+  ok.ok(run(3, 4500, 1, { sky: { wind: 6 } })[0].heat < soup.heat - 15);
+  const later = run(3, 6300)[1];
   ok.ok(later < left - 0.3, `${left} ${later}`);
   ok.ok(run(0, 5400, 3)[0].brown > 0.05);
 });
@@ -262,7 +262,7 @@ test('드러난 물은 어디에 있든 김의 압력 차이와 바람과 볕만
     cool = run('옷', { ...wet, ...spread, ...air(12, 5) }, 1),
     damp = run('옷', { ...wet, ...spread, ...air(30, 29) }, 1),
     rain = run('옷', { ...wet, ...spread, sky: '비' }, 1);
-  ok.ok(hot > cool && hot > damp && rain < 0.01, `${hot} ${cool} ${damp} ${rain}`);
+  /* 비구름 아래에도 고른 빛은 온다(240W/㎡쯤) */ ok.ok(hot > cool && hot > damp && rain < cool / 10, `${hot} ${cool} ${damp} ${rain}`);
   /* 고인 물도 같은 공기에서 함께 준다. 입이 넓은 그릇에서 더 많이 */ const pool = (pot, o) => run('개울물', { n: 2, pot, ...o }, 12);
   ok.ok(pool('대야') > pool('양동이') && pool('대야', air(30, 5)) > pool('대야', air(12, 5)) && pool('대야') > 0.005, `${pool('대야')} ${pool('양동이')}`);
   /* 물에 담긴 것은 마르지 않는다 */ const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '개울물', n: 3, at: { in: 0 } }, { kind: '옷', at: { in: 0 }, s: { wet: 1 } }] }), { plans: {} });

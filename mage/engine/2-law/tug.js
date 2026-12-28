@@ -1,6 +1,6 @@
 // 맨손의 힘 겨루기. 힘의 법칙(force)이 함께 쥔 것일 때 이것을 부른다. 여럿이 함께 쥔 것을 저마다 당기면, 가장 센 손보다 여린 손들이 미끄러져 떨어진다. 당기지 않고 쥐고만 있는 손도 버틴다
 import { clasp, HOLD, MORE } from '../1-world/2-from/pushes.js';
-export const needs = { read: ['things.of', 'things.at', 'bodies.of', 'time.now', 'from.find'], submit: ['things.let', 'bodies.feel'] };
+export const needs = { read: ['things.of', 'things.at', 'bodies.of', 'time.now', 'from.find', 'from.glide'], submit: ['things.let', 'bodies.feel'] };
 // 잠들거나 숨진 몸의 손은 slack 이 먼저 풀어 여기 오지 않는다
 // 한 번 겨루는 초. 잠정
 const SEC = 2;
@@ -11,7 +11,7 @@ export const make = (read, submit) => {
     const b = bodies.of(h),
       g = b.hands?.act,
       f = g?.do === 'force' && !g.with && g.on?.hand !== undefined && from.find(h, g.on)?.k === k;
-    return clasp(b, f ? (g.size ?? 1) : HOLD);
+    /* 손이 세도 발이 밀리면 거기까지다 */ return Math.min(clasp(b, f ? (g.size ?? 1) : HOLD), from.glide.braces(h));
   };
   const what = (g, who) => {
     const f = from.find(who, g.on);

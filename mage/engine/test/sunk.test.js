@@ -76,7 +76,7 @@ const body = (cm, { dens = 1000, die, doll, up = cm / 100 - 0.5, ...who } = {}) 
   if (die) w.own.bodies.do.die(w.k(1), 36000, 'x');
   w.run(180);
   const k = doll ? w.find('인형').k : w.k(1);
-  return { y: w.T.at(k, w.own.time.read.now()).p[1], gasp: doll ? 0 : w.bench.sense.near(k)?.self.g.breath, top: w.own.ground.read.level(0, 0) };
+  return { y: w.T.at(k, w.own.time.read.now()).p[1], /* 마음에 건너간 어림이 아니라 몸의 정밀한 값 */ gasp: doll || die ? 0 : w.bench.from.feels.of(k).breath, top: w.own.ground.read.level(0, 0) };
 };
 test('숨진 몸은 같은 무게와 부피의 살덩이처럼 뜨거나 가라앉는다', () => {
   for (const dens of [900, 1100]) {

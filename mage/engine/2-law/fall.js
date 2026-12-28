@@ -108,7 +108,7 @@ export const make = (read, submit, truth, known) => {
     let N, was, kin, r;
     for (;;) {
       N = from.scene([...ks, ...woke], t - 1, { go: at, walked: 1 });
-      N.B.forEach((b, i) => (i < ks.length ? from.driven(b, at(b.k).wind) : (b.still = 13)));
+      N.B.forEach((b, i) => (i < ks.length ? from.driven(b, at(b.k).wind, /* 지난 한 초를 푼다 */ 1) : (b.still = 13)));
       for (const b of N.B) if (bodies.of(b.k)) stays(b);
       was = N.B.map((b) => [...b.p]);
       kin = N.B.map((b) => b.m);

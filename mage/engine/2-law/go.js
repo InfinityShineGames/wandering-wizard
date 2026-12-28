@@ -3,7 +3,7 @@ import { cellOf, midOf, floorsOf, stepOn, line } from '../0-kernel/path.js';
 import { strides, costs } from '../0-kernel/toil.js';
 import { fit } from '../0-kernel/might.js';
 import { might } from '../1-world/2-from/pushes.js';
-export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'from.grips', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need'] };
+export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'from.grips', 'from.glide', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
@@ -94,6 +94,42 @@ export const make = (read, submit, truth) => {
     return { W: W.filter((q, i) => !i || q.some((v, j) => v !== W[i - 1][j])) };
   };
   const len = (W) => W.reduce((s, q, i) => (i ? s + Math.sqrt((q[0] - W[i - 1][0]) * (q[0] - W[i - 1][0]) + (q[1] - W[i - 1][1]) * (q[1] - W[i - 1][1]) + (q[2] - W[i - 1][2]) * (q[2] - W[i - 1][2])) : 0), 0);
+  // 점들 W 를 따라 칸마다 pace(그 점, 가는 쪽)의 빠르기로 간다. 빠르기가 달라지면 거기까지를 한 토막으로 뗀다 { P 점들, sec 드는 초, then 그 뒤의 점들 }
+  // 토막은 꼭 몇 초가 되는 자리에서 뗀다. 초를 올려 적으면 잘게 뗄수록 오래 걸린다. 1초가 안 되는 동안 달라진 것은 한 토막에 든다. 한 분에 한 칸도 못 갈 데면 그 앞까지다
+  const legs = (W, pace) => {
+    const C = from.walls().C;
+    let t = 0,
+      was = null;
+    for (let i = 1; i < W.length; i++) {
+      const a = W[i - 1],
+        b = W[i],
+        /* 길은 턱마다 계단으로 적혀 있다. 때는 옆으로 간 만큼으로 센다: 점을 어디에 찍었는지가 때에 들지 않게 */ l = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[2] - a[2]) * (b[2] - a[2])),
+        n = Math.max(1, Math.ceil(l / C)),
+        at = (s) => a.map((v, x) => v + (b[x] - v) * s);
+      for (let j = 0; j < n; j++) {
+        const v = pace(at(j / n), b);
+        if (v * 60 < C) return { P: [...W.slice(0, i), at(j / n)], sec: t, then: W.slice(i) };
+        /* 앞 칸 안에서 꼭 몇 초가 된 자리 */ if (was && v !== was.v && t >= 1) return was.cut(Math.floor(t));
+        const t0 = t,
+          dt = l / n / v,
+          seen = was?.mark ?? [];
+        t += dt;
+        seen.push([t0, dt, i, j / n, 1 / n]);
+        while (seen.length > 1 && seen[0][0] + seen[0][1] < Math.floor(t)) seen.shift();
+        was = {
+          v,
+          mark: seen,
+          cut: (T) => {
+            const [s0, d, k, s, m] = seen.find((x) => x[0] + x[1] >= T) ?? seen.at(-1),
+              u = s + (d > 0 ? (m * (T - s0)) / d : m),
+              p = W[k - 1].map((v, x) => v + (W[k][x] - v) * u);
+            return { P: [...W.slice(0, k), p], sec: T, then: W.slice(k) };
+          },
+        };
+      }
+    }
+    return { P: W, sec: t, then: [] };
+  };
   // 이제까지 제 발로 간 만큼 태운 것. 떠밀리거나 끌리거나 떨어지거나 떠가는 것은 제 힘이 아니다
   const spent = (who, t) => {
     const a = things.of(who).at;
@@ -150,17 +186,24 @@ export const make = (read, submit, truth) => {
         o = things.of(who).at;
       /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다 */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls) return 0;
       /* 쥔 것이 무엇에 묶여 있으면 놓기 전에는 못 간다 */ if (things.held(who).some((x) => from.tied(x.k)) || from.burden(who) > from.lift(who)) return 0;
-      /* 등에 진 것이 버거우면 발을 땅에 끌며 간다. 끌 힘도 모자라면 못 간다. 물속에서는 물이 받친다 */ const kg = things.back(who).reduce((s, x) => s + things.load(x.k), 0),
-        b = bodies.of(who);
-      if (kg * 9.8 * from.grips(who, 0, p) > PULL * might(b) && !((ground.level(p[0], p[2]) ?? -1e9) - ground.y(p[0], p[2]) > 0.6 * b.tall)) return 0;
+      /* 등에 진 것이 버거우면 발을 땅에 끌며 간다. 끌 힘도 모자라면 못 간다. 물속에서는 물이 받친다 */ const b = bodies.of(who),
+        base = from.glide.foot(who, p)?.k ?? 0,
+        all = things.back(who).reduce((s, x) => s + things.load(x.k), 0),
+        /* 등이 다 못 받친 몫만 땅에 문질리고, 받친 몫은 제 발을 누른다. 문질리는 것은 짐의 겉이다 */ over = Math.max(0, all - from.lift(who)),
+        drag = things.back(who).reduce((s, x) => s + 9.8 * things.load(x.k) * (over / all) * from.grips(x.k, base, p), 0);
+      if (drag > Math.min(PULL * might(b), from.glide.braces(who, things.kg(who) + all - over)) && !((ground.level(p[0], p[2]) ?? -1e9) - ground.y(p[0], p[2]) > 0.6 * b.tall)) return 0;
       const { W } = trace(p, f.path, who, f.swim),
         ops = [];
       if (W.length < 2) return 0;
       if (up !== null && up !== 'stand' && up !== 'crawl') ops.push(['things.shape', who, from.up(who, 'stand')]);
-      const v = speed(who, f.pace ?? 0.3);
-      ops.push(['things.move', who, 1, things.of(who).at, { way: W, from: t, v, end: t + Math.max(1, Math.ceil(len(W) / v)) }]);
+      const want = speed(who, f.pace ?? 0.3),
+        { P, sec, then } = legs(W, (q, to) => Math.min(want, from.glide.walks(who, q, to)));
+      /* 첫 칸부터 발이 헛돈다 */ if (!(sec > 0)) return 0;
+      const n = len(P),
+        /* 바닥이 한결같으면 제 빠르기 그대로다 */ v = Math.abs(n / sec - want) < 1e-9 * want ? want : n / sec;
+      ops.push(['things.move', who, 1, things.of(who).at, { way: P, from: t, v, end: t + Math.max(1, Math.ceil(sec - 1e-9)) }]);
       submit(ops, who);
-      return 1;
+      return then.length ? { then } : 1;
     },
     // 이 초만 다르게 간다: 남의 몸에 닿아 미끄러지거나 선다. p 닿은 데 [x, y, z]
     // keep 이면 보던 쪽을 그대로 본다: 제 발로 가는 것이 아니다

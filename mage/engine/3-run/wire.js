@@ -15,6 +15,7 @@ import { make as solid } from '../1-world/2-from/solid.js';
 import { make as restsOf } from '../1-world/2-from/rests.js';
 import { make as coversOf } from '../1-world/2-from/covers.js';
 import { make as betweenOf } from '../1-world/2-from/between.js';
+import { make as lightOf } from '../1-world/2-from/light.js';
 import { make as scentsOf } from '../1-world/2-from/scents.js';
 import { make as underOf } from '../1-world/2-from/under.js';
 import { make as reach } from '../1-world/2-from/reach.js';
@@ -33,6 +34,7 @@ import { make as motionOf } from '../1-world/2-from/motion.js';
 import { make as currentsOf } from '../1-world/2-from/currents.js';
 import { make as halvesOf } from '../1-world/2-from/halves.js';
 import { make as bendOf } from '../1-world/2-from/bend.js';
+import { make as riseOf } from '../1-world/2-from/rise.js';
 import { make as pushesOf } from '../1-world/2-from/pushes.js';
 import { make as blows } from '../1-world/1-own/blows.js';
 // 물과 불:
@@ -121,12 +123,13 @@ export const wire = (land, { seed, strict }) => {
         v = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
       return { v, dir: v > 1e-9 ? a.map((x) => x / v) : w.dir };
     },
+    light = lightOf({ things: T, time: own.time.read, sky: own.sky.read, covers, between: amid, fires: burn.fires, hots: burn.hots }),
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
-    mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds, sunk: sunk.sunk }),
+    mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds, sunk: sunk.sunk, light, truth, known }),
     blood = bloodOf({ things: T, burn }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, sunk }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
-    see = seeOf({ things: T, ground: own.ground.read, between: amid, walls: S.walls, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
+    see = seeOf({ things: T, ground: own.ground.read, between: amid, walls: S.walls, first, light, fog: own.sky.read.fog }),
     under = underOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
     // 이 몸이 그 자세가 되면 차지할 모양
     up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, /* 마르고 탄 만큼은 상태에 따로 있다 */ T.form(k).kg, truth.mats[known.kinds[T.of(k).kind].mat].dens),
@@ -141,8 +144,10 @@ export const wire = (land, { seed, strict }) => {
     face = faceOf({ things: T, bodies: own.bodies.read, growth: own.growth.read, time: own.time.read, sky: own.sky.read, breeze, bonds, mantle, soak, sunk, room, truth, known }),
     falls = fallsOf({ things: T, bodies: own.bodies.read, soak, time: own.time.read, truth, known }),
     turns = turnsOf({ things: T, soak, truth, known }),
+    glide = glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, afloat: (k, p) => p[1] <= (float.at(k, p) ?? -Infinity) + 0.2, draft: (k) => float.draft(k), time: own.time.read }),
     works = worksOf({ things: T, time: own.time.read, turns, bath: sunk.bath, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), hold, truth, known }),
-    pushes = pushesOf({ bodies: own.bodies.read, find, palm, works }),
+    rise = riseOf({ things: T, bodies: own.bodies.read, kinds: known.kinds, truth, time: own.time.read, up, glide }),
+    pushes = pushesOf({ bodies: own.bodies.read, find, palm, works, glide, rise }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes, sunk }),
     muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, ground: own.ground.read }),
     // 여러 소유자에서 나오는 값
@@ -169,6 +174,7 @@ export const wire = (land, { seed, strict }) => {
       first,
       see,
       /* 두 점 사이에 무엇이 있나 */ between: amid,
+      /* 어느 쪽에서 얼마나 빛이 오나 */ light,
       scents: scentsOf({ things: T, kinds: known.kinds, truth, time: own.time.read, breeze, between: amid, mouth: see.mouth, fire: own.fire.read, holds: room.holds }),
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
@@ -183,7 +189,7 @@ export const wire = (land, { seed, strict }) => {
       cap: hold.cap,
       strand: hold.strand,
       grips: hold.grips,
-      glide: glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, afloat: (k, p) => p[1] <= (float.at(k, p) ?? -Infinity) + 0.2, time: own.time.read }),
+      glide,
       spun: hold.spun,
       seat: hold.seat,
       root: hold.root,
@@ -221,6 +227,7 @@ export const wire = (land, { seed, strict }) => {
       palm,
       skin,
       pushes,
+      rise,
       driven: motion.driven,
       // 물과 불:
       rain,
@@ -275,7 +282,7 @@ export const wire = (land, { seed, strict }) => {
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };
   delete read.ledger;
   const sub = submitter(own, { strict, air: land.truth.why?.air, rises: (kg, p) => (p && cells.of(p) ? own.airs.do.steam(own.ground.read.cellOf(p[0], p[2]), kg) : own.sky.do.rise(kg)) });
-  /* 무엇이 바뀌면 부를지. 없는 이름을 적으면 조용히 안 불리므로 여기서 멈춘다 */ const changes = (n) => ['things.place', 'things.state', 'joins', 'ground'].includes(n) || ((m, f) => own[m]?.do[f] !== undefined)(...n.split('.'));
+  /* 무엇이 바뀌면 부를지. 없는 이름을 적으면 조용히 안 불리므로 여기서 멈춘다 */ const changes = (n) => ['things.place', 'things.state', 'joins', 'ground', 'feel'].includes(n) || ((m, f) => own[m]?.do[f] !== undefined)(...n.split('.'));
   const build = (L, name) => {
     for (const n of L.needs.on ?? []) if (!changes(n)) throw new Error(`${name}: 없는 바뀜 ${n}`);
     const may = new Set(L.needs.submit),

@@ -83,9 +83,9 @@ export const SLOW = [
   ['blow', blow],
   // 불:
   ['burn', burn],
-  ['sear', sear],
   ['heat', heat],
   ['vent', vent],
+  ['sear', sear],
   // 익고 탐:
   ['bake', bake],
   // 썩음:
@@ -114,12 +114,14 @@ export const REACT = [
   ['sever', sever],
   ['aside', aside],
   ['strain', strain],
+  ['slip', slip],
   ['harm', harm],
   ['carry', carry],
   // 물과 불:
   ['tip', tip],
   ['puddle', puddle],
   ['burn', burn],
+  ['sear', sear],
   ['skin', skin],
   // 만들기와 자람:
   ['turn', turn],

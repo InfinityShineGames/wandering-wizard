@@ -36,7 +36,7 @@ for (let t = 1; t <= +SEC; t++) {
   const m = M.save(),
     c = compared.get(m),
     g = m.self.g,
-    now = JSON.stringify([m.self.worn.map((q) => q.lit ?? 0), Object.fromEntries(Object.entries(m.self.wounds).map(([k, v]) => [k, Math.round(v)]))]);
+    now = JSON.stringify([m.self.worn.map((q) => q.lit ?? 0), Math.round(m.self.pain)]);
   if (now !== was) console.log(`${t}초 · 입은 것과 불 ${JSON.parse(now)[0].join() || '없음'} · 다침 ${JSON.stringify(JSON.parse(now)[1])} · 선 데 ${m.self.p.map(r)}`);
   was = now;
   if (c && c !== last) {

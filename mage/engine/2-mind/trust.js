@@ -46,8 +46,8 @@ export const make = (C, M, X, R) => {
   const borne = (m) => once(m, 'borne', () => carried(m, m.self));
   /* 사는 데: 거기서 사는 것이 가장 싸게 먹히는 데(cand 가 한 시간마다 견준다) */
   const base = (m) => m.den?.p ?? (m.bed !== null && m.bed !== undefined ? C.first[m.bed].p : (m.places[0]?.p ?? m.self.p));
-  /* 몸의 느낌 모두: 필요마다, 그리고 앓는 만큼과 다친 만큼 */
-  const all = (b) => ({ ...b.g, sick: b.sick ?? 0, hurt: Math.min(100, Object.values(b.wounds ?? {}).reduce((s, v) => s + v, 0)) });
+  /* 몸의 느낌 모두: 필요마다, 그리고 앓는 만큼과 욱신거리는 만큼. 상처의 수치는 마음이 모른다 */
+  const all = (b) => ({ ...b.g, sick: b.sick ?? 0, hurt: b.aches ?? 0 });
   const felt = (m) => Object.keys(m.self.g);
   // a 가 b 위에 얹혀 있나. on 은 얹었다고 그려 본 것
   const over = (a, b) => a.on === b || (a !== b && (a.p[0] - b.p[0]) * (a.p[0] - b.p[0]) + (a.p[2] - b.p[2]) * (a.p[2] - b.p[2]) < COVER * COVER && a.p[1] > b.p[1] + size(b).top * 0.5);
@@ -163,6 +163,7 @@ export const make = (C, M, X, R) => {
     let deed = 0,
       jolted = 0;
     const g1 = all(v.self),
+      /* 닿아 있는 동안의 아픔은 그때 있던 것의 탓이다. 떼어서 그친 것은 무엇의 덕도 아니므로 남은 것(g1)에는 안 든다 */ sting = { ...g1, hurt: Math.max(g1.hurt, v.self.pain ?? 0) },
       h = (m.t - (m.ep?.last ?? m.t)) / 3600;
     m.ep ??= { t: m.t, last: m.t, g: g1, now: [], sum: {} };
     const did = (k, n) => {
@@ -208,7 +209,7 @@ export const make = (C, M, X, R) => {
         did('s part', 1);
         deed = 1;
       }
-      /* 손에 든 것에 떠 담으려 했다 */ if (g.how === 'lay' && g.to?.in?.hand !== undefined) m.full = d.no || (m.felt && load(v.self.hands[g.to.in.hand]) - load(m.felt.hands[g.to.in.hand]) < 0.05) ? g.to.in.hand + 1 : 0;
+      /* 손에 든 것에 떠 담으려 했다 */ if (g.how === 'lay' && g.to?.in?.hand !== undefined) /* 어림한 눈으로는 조금 는 것이 안 보이므로, 손에 들어온 것이 있었나로 안다 */ m.full = d.no || !(d.got.length || d.left.length) ? g.to.in.hand + 1 : 0;
       /* 제가 놓은 것은 놓은 때부터 거기 있는 줄 안다 */ if (g.how === 'lay' && g.to?.p && !d.no && !d.cut && m.felt)
         for (const o of d.left ?? []) {
           const old = m.felt.hands.find((q) => q.like === o.like);
@@ -226,11 +227,11 @@ export const make = (C, M, X, R) => {
     /* 무엇을 마쳤거나, 내다본 것과 크게 다르거나, 한동안 지났으면 돌아본다. 삼키는 동안에는 기다린다 */ if (deed || v.self.act?.do !== 'gulp') {
       const L = Object.entries(m.ep.sum).map(([key, x]) => cue(m, key, x)),
         o = { h: (m.t - m.ep.t) / 3600, ...how(m) },
-        /* 놀라면 하던 것을 다시 생각한다. 믿음이 흔들리는 것과 같은 놀람이다 */ jolt = shocked(L, m.ep.g, g1, o);
+        /* 놀라면 하던 것을 다시 생각한다. 믿음이 흔들리는 것과 같은 놀람이다 */ jolt = shocked(L, m.ep.g, sting, o);
       if (jolt) jolted = 1;
       if (deed || m.t - m.ep.t > SPAN || jolt) {
-        const { know, seen } = credit(L, m.ep.g, g1, o);
-        looked.set(m, { t: m.t, from: m.ep.t, was: m.ep.g, now: g1, L, know, jolt });
+        const { know, seen } = credit(L, m.ep.g, sting, o);
+        looked.set(m, { t: m.t, from: m.ep.t, was: m.ep.g, now: sting, L, know, jolt });
         for (const [key, g, x] of know) m.know[key] = { ...m.know[key], [g]: Math.round(x * 100) / 100 };
         for (const key in seen) m.seen[key] = { ...seen[key], t: m.t };
         if (know.length) m.kv++;
@@ -241,7 +242,7 @@ export const make = (C, M, X, R) => {
       const w = m.doing?.acts?.[v.self.act.i]?.act.what,
         o = w && (w.hand === undefined ? m.felt?.at && { ...m.felt.at, like: w.like } : w.in ? m.felt?.hands[w.hand]?.in?.find((c) => c.like === w.in) : m.felt?.hands[w.hand]),
         e = (o && eats(m, kin(o))) ?? {},
-        worse = Object.fromEntries(Object.entries(g1).filter(([g, x]) => x > m.ep.g[g] && !(e[g] > 0)));
+        worse = Object.fromEntries(Object.entries(sting).filter(([g, x]) => x > m.ep.g[g] && !(e[g] > 0)));
       if (shocked(Object.entries(m.ep.sum).map(([key, x]) => cue(m, key, x)), m.ep.g, worse, { h: (m.t - m.ep.t) / 3600, ...how(m) })) jolted = 1;
     }
     m.ep.last = m.t;

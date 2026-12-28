@@ -43,7 +43,7 @@ test('겪은 것은 그때 지각한 모습으로 남는다: 썩은 마를 먹�
   assert.ok(good.know[fine] && !(good.know[fine].sick > 0), '성한 마를 먹은 짝은 성한 마의 앎이 는다');
 });
 test('역한 것은 겪어 본 것이든 아니든 그만큼 못 견딜 것이다: 냄새를 꺼리지 않는 사람이 여느 사람보다 제 똥을 갑절 넘게 삼킨다', () => {
-  /* 지키는 시험: 한 장면에서는 그날 어디 앉았느냐로 뒤집힌다(배고픔 64로 시작하면 앞의 엔진에서도 0.39와 0.34). 처음 배고픔 셋에서 삼킨 것을 더해 본다 */ const dung = (nature) => [56, 60, 64].reduce((sum, hunger) => sum + farm(0, 5 * 3600, nature, { hunger }).did(1).filter((d) => d.do === 'gulp' && d.act.what.like === '뒷거름').reduce((s, d) => s + (d.n ?? 0), 0), 0),
+  /* 지키는 시험: 한 장면에서는 그날 어디 앉았느냐로 뒤집힌다(배고픔 64로 시작하면 앞의 엔진에서도 0.39와 0.34). 처음 배고픔 다섯에서 삼킨 것을 더해 본다(여덟 칸으로 느끼면 하루에 덜 자주 돌아봐 한 사람이 덜 집는다) */ const dung = (nature) => [56, 64, 72, 80, 88].reduce((sum, hunger) => sum + farm(0, 5 * 3600, nature, { hunger }).did(1).filter((d) => d.do === 'gulp' && d.act.what.like === '뒷거름').reduce((s, d) => s + (d.n ?? 0), 0), 0),
     plain = dung({}),
     blunt = dung({ 끌림: 0 });
   assert.ok(blunt > 2 * plain && blunt > 0.6, `여느 ${plain}kg, 안 꺼리는 이 ${blunt}kg`);
@@ -70,10 +70,9 @@ test('마저 올 것은 때에 맞춰 온다: 먹으면 몇 시간에 걸쳐 덜
   } finally {
     compared.set = set;
   }
-  const soon = seen.filter(([t, now]) => t <= 3 && now > 20),
-    late = seen.filter(([t, now]) => t >= 60 && now > 20);
-  assert.ok(soon.length && soon.every(([, now, then]) => now - then < 10), JSON.stringify(soon.slice(0, 5)));
-  assert.ok(late.length && late.some(([, now, then]) => now - then > 10), JSON.stringify(late.slice(0, 5)));
+  /* 여덟 칸으로 느끼는 사람은 추운 동안 1분짜리를 견줄 일이 없다(26분 · 30분 · 91분). 같은 것을 짧은 앞날과 긴 앞날로 본다: 한꺼번에 오면 둘이 같다 */ const drop = (f) => seen.filter(([t, now]) => f(t) && now > 20).map(([, now, then]) => now - then),
+    [soon, late] = [drop((t) => t < 30), drop((t) => t >= 60)];
+  assert.ok(soon.length && late.length && Math.max(...soon) < 0.6 * Math.max(...late) && Math.max(...late) > 10, JSON.stringify([soon, late].map((L) => L.slice(0, 5))));
 });
 test('안 하면 못한 일은 안 한다: 배부르고 목 안 마르면 눈앞의 아는 마와 물을 고픈 이의 넷에 하나도 안 삼킨다', () => {
   const ate = (hunger) => day(undefined, { body: { hunger, thirst: 0 }, h: 10, H: 0.5 }).did(1).filter((d) => d.do === 'gulp').reduce((s, d) => s + (d.n ?? 0), 0),
@@ -121,4 +120,20 @@ test('느리게 푸는 길을 하나 더 안다고 남은 느낌이 더 무거�
   assert.ok(was.every((v, i) => !i || v >= was[i - 1]), was.join(' '));
   assert.ok(was[1] - was[0] < 0.01 * was[5], was.join(' '));
   for (const slow of [0.0001, 0.01, 1]) owes(slow).forEach((v, i) => assert.ok(v <= was[i] * 1.01 + 0.5, `한 시간에 ${slow}: ${v} 와 ${was[i]}`));
+});
+// 법칙-2: 추위가 100인데 낮에 배운 「서 있으면 나중에 더워진다」가 밤에도 더해져, 더위를 덜려고 자리를 옮겼다
+test('한 몸이 얼면서 덥지는 않다: 언 몸은 다 녹은 뒤에야 더워지고, 안 추운 몸은 바로 더워진다. 거꾸로도 같다', () => {
+  const at = (cold, heat, e, later) => {
+    const { m, V } = ask(farm(0, 1));
+    Object.assign(m.self.g, { cold, heat, hunger: 5 });
+    const { cold: c, heat: h } = V.tally(m).bears([[e, 10]], later);
+    return [c.x, h.x, c.s, h.s].map((v) => Math.round(v * 100) / 100);
+  };
+  assert.deepEqual(at(100, 0, { heat: 1 }, { heat: 30 }).slice(1, 2), [0]);
+  assert.equal(at(100, 0, { heat: 1 }, { heat: 30 })[3], 0, '더위로 드는 것이 없다');
+  assert.deepEqual(at(0, 0, { heat: 1 }).slice(0, 2), [0, 10]);
+  /* 10이 2씩 풀리면 5분에 다 녹고 남은 5분을 더워진다 */ assert.deepEqual(at(10, 0, { cold: -2, heat: 1 }).slice(0, 2), [0, 5]);
+  assert.deepEqual(at(0, 10, { cold: 1, heat: -2 }).slice(0, 2), [5, 0]);
+  /* 둘 다 나중에 온다고 여기면 큰 쪽만 */ const [, , c, h] = at(0, 0, {}, { cold: 5, heat: 30 });
+  assert.ok(c === 0 && h > 0, `${c} ${h}`);
 });

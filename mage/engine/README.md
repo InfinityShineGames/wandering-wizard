@@ -111,7 +111,7 @@
 `2-law/sense/<이름>.js`: `export const needs = { read: […] }`와 `make(read, truth, known, X) → { near(ctx), round(ctx) }`. 여러 감각이 같은 칸(목록)을 채우면 이어 붙는다. 저마다 7절의 칸 몇을 채워 돌려주고 `2-law/sense.js`의 `PARTS`에 한 줄. `ctx = { k, t, b, w 자리, e 눈, sl 자나 }`. 세계의 번호를 담지 않는다. 겉에서 안 보이는 것을 담지 않는다. 가까운 것부터. 받는 칸의 뜻은 DESIGN 7절이고, 모양은 이렇다:
 
 ```js
-near:  { t, self: { p, q, pose, asleep, g: { hunger, thirst, tired, sleepy, cold, full, dirt }, sick, wounds, wet, hands: [{ like, look, with? }], worn, back, load, act: { i, do } | null, says? },
+near:  { t, self: { p, q, pose, asleep, g: { hunger, thirst, tired, sleepy, cold, full, dirt }, sick, aches, pain, wet, hands: [{ like, look, with? }], worn, back, load, act: { i, do } | null, says? },
          movers: [{ face?, build?, p, v: [vx, vz], dir?, soon? }], light 0~1,
          heard: [{ from:[dx,dz] 온 쪽, loud, voice, to:'me|other|all|sky', c 내용 } | { from, loud, noise }],
          happened: [{ p, …무슨 일(like, n, fell, …), who?: { face … } }],
