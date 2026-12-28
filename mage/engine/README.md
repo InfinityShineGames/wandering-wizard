@@ -24,7 +24,8 @@
 // kind  생김새의 이름. 겉은 known.kinds[kind], 숨은 수치는 truth.kinds[kind]와 truth.mats[재질]
 // n     온전한 것은 수(베어 먹던 것은 0.5), 흐르는 것(known.kinds[].flows)은 kg
 // s     겪은 만큼. 0인 칸은 없다 { wet 머금은 물 0~1, sere 품은 물이 빠진 만큼 0~1, heat 지금의 온도(도), core 속의 온도, skin 겉이 그보다 더 뜨거운 만큼,
-//        set 굳은(익은) 몫 0~1, brown 누렇게 된 만큼 0~3, burnt 숯이 되어 날아간 몫, rot 썩은 몫 0~1, dead 산 것이 죽은 만큼 0~1, spent 몸이 빼 먹은 만큼, work { 갈래: J }, born }
+//        set 굳은(익은) 몫 0~1, brown 누렇게 된 만큼 0~3, burnt 숯이 되어 날아간 몫, rot 썩은 몫 0~1, dead 산 것이 죽은 만큼 0~1, spent 몸이 빼 먹은 만큼, work { 갈래: J },
+//        foul freed 고르지 않게 썩은 것들이 섞여, 썩은 몫이 말하는 것보다 더(덜) 든 독 · 풀려난 질소 }
 //        무게 = n × 생김새의 무게 × (1 - burnt) × (1 - sere × 품은 물의 몫) + 머금은 물. n 은 싱싱할 때의 양이라 말라도 그대로다
 // shape 제 모양이 있을 때만(자른 것, 부러진 것, 몸의 자세 [{ pose, rod, r, fill }]). marks 자국 { chip, frayed, soil, … }
 // at    자리. 이 가운데 하나
@@ -35,6 +36,7 @@
 ```
 
 - **속**은 이름이 아니라 몫이다(`truth.kinds[].of` 없으면 `truth.mats[].of` → `{ 성분: 몫 }`, 합이 1. 성분의 수는 `truth.stuff`). `things.mix(생김새)`가 더해 둔 것을, `things.meal(o)`가 하나를 삼키면 얻는 것을, `things.own(k)` `things.damp(k)` `things.sips(k)`가 품은 물 · 싱싱한 1kg에 든 물 · 머금을 수 있는 물을 준다. 식은 `0-kernel/stuff.js`. **법칙은 성분의 이름을 읽지 않는다.** 속이 안 적힌 것(돌, 쇠)은 익지도 썩지도 않는다.
+- **섞기**는 `0-kernel/stir.js` 하나다. 성분 · 물 · 열 · 탄 것 · 썩은 것(과 그 독, 풀려난 질소)을 kg과 J로 더하고 섞인 뒤의 그릇으로 나눈다. 부을 때는 `things`가 스스로 부르고, 이길 때는 `things.mixed([것, …], 1)`로 읽는다. 1도 데우는 열은 `things.warmth(k)`(J) 하나다.
 - 물에 잠겼나는 `from.bath(k)` 하나다(고인 물이든 그릇의 물이든).
 - 기준(`on`)을 따라 세계의 자리는 `things.at(k, t) → { p, q }`가 센다. 세계의 점을 자리로 바꿀 때는 `things.seat(밑의 것이나 0, p, q, t)`.
 - 돌려준 것은 얼려 있다. 바꾸는 길은 제출뿐이다.
