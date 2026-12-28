@@ -157,7 +157,7 @@ test('뜨기 · 담기 · 붓기는 한 법칙이다: 그릇에서 그릇으로,
 test('든 그릇을 기울이면 온전한 것도 하나씩 굴러 나와 거기 쌓인 것 위에 얹힌다. 덜 부으면 남고, 안 쥔 그릇에서는 안 나온다', () => {
   const run = ({ hold = 1, n, pile = 0 } = {}) => {
     const what = hold ? { hand: 0, in: '돌' } : { p: [-0.5, 0, 0.3], like: '돌' },
-      w = scene([{ kind: '바구니', at: { p: [-0.5, 0, 0.3] } }, { kind: '돌', n: 2, at: { in: 0 } }, ...(pile ? [{ kind: '돌', at: { p: [0.4, 0, 0.5] } }] : [])], { people: [man(1, [0, 0, 0], { strong: 40 })], plans: { 1: [[...(hold ? [grip([-0.5, 0, 0.3], '바구니')] : []), { act: { do: 'join', how: 'lay', what, to: { p: [0.4, 0, 0.5] }, ...(n ? { n } : {}) } }, rest(500)]] } });
+      w = scene([{ kind: '바구니', at: { p: [-0.5, 0, 0.3] } }, { kind: '돌', n: 2, at: { in: 0 } }, ...(pile ? [{ kind: '돌', at: { p: [0.4, 0, 0.5] } }] : [])], { people: [man(1, [0, 0, 0], { strong: 40 })], plans: { 1: [[...(hold ? [grip([-0.5, 0, 0.3], '바구니')] : []), { act: { do: 'join', how: 'lay', what, to: { p: [0.4, 0, 0.5] }, ...(n ? { n } : {}) } }, rest(500)]] }, /* 둘이 다 담기는 크기 */ more: { kinds: { 돌: { mat: '돌', parts: [{ block: [0, 0.06, 0], h: [0.07, 0.06, 0.07] }] } } } });
     w.run(60);
     ok.ok(w.even() < 1e-6);
     const L = w.T.all().filter((o) => o.kind === '돌'),

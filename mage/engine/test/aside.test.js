@@ -85,12 +85,11 @@ test('사람도 같다. 6m에서 깊은 물에 뛰어들면 거의 안 다치고
 });
 test('머리 위에서 쏟은 물은 지나온 몸과 입은 것을 적신다. 옆에 쏟으면 안 젖는다', () => {
   const run = (x) => {
-    const w = world([man(1, [0, 0, 0])], [{ kind: '저고리', at: { p: [6, 0, 7] } }, { kind: '물', n: 4, at: { p: [7, 0, 7] } }], { 1: [[rest(99)]] }, { more: M, ground: { rain: '물' } }),
-      o = all(w, '물')[0],
+    const w = world([man(1, [0, 0, 0])], [{ kind: '저고리', at: { p: [6, 0, 7] } }], { 1: [[rest(99)]] }, { more: M, ground: { rain: '물' } }),
       t = w.own.time.read.now();
     const c = all(w, '저고리')[0];
     w.bench.sub.submit([['things.move', c.k, 1, c.at, { worn: w.k(1) }]]);
-    w.bench.sub.submit([['things.move', o.k, o.n, o.at, { way: [[x, 1.9, 0], [x, 0, 0]], from: t, v: 1.9, end: t + 1, q: [0, 0, 0, 1], falls: 1 }]]);
+    w.bench.sub.submit([['things.gain', { kind: '물', n: 4 }, { way: [[x, 1.9, 0], [x, 0, 0]], from: t, v: 1.9, end: t + 1, q: [0, 0, 0, 1], falls: 1 }, '하늘이 내림']]);
     w.run(3);
     return [w.T.of(w.k(1)).s.wet ?? 0, all(w, '저고리')[0].s.wet ?? 0];
   };

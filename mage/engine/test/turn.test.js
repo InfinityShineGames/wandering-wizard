@@ -196,7 +196,7 @@ test('때 묻은 옷을 물과 재에 담가 비비면 때가 빠지고 젖는�
 });
 test('이 빠진 날은 달궈 쇠를 덧대 두드려야 도로 선다. 차가우면 아무리 쳐도 안 된다', () => {
   const run = (heat) => {
-    const w = live(yard('sky', { first: [{ kind: '도끼', at: { p: [0, 0, 0] }, marks: { chip: 1 } }, { kind: '쇠', at: { p: [0.1, 0, 0.1] } }] }), { plans: {} });
+    const w = live(yard('sky', { first: [/* 눕힌 도끼. 쇠를 자루 끝에 대는 까닭: 만드는 법이 「곁」을 날이 아니라 물건의 원점에서 잰다(고칠 것, 1-world/2-from/turns.js) */ { kind: '도끼', at: { p: [0, 0.018, 0], q: [0, 0, 0.7071067811865476, 0.7071067811865476] }, marks: { chip: 1 } }, { kind: '쇠', at: { p: [0.12, 0, 0.1] } }] }), { plans: {} });
     for (const k of ['도끼', '쇠']) w.own.things.do.turn(w.all(k)[0].k, { heat });
     give(w, '도끼', { press: 180000 });
     w.run(1);
