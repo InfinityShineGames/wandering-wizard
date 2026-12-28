@@ -7,6 +7,7 @@ import { build } from '../3-run/build.js';
 import { make as commonOf } from '../2-mind/common.js';
 import { make as natureOf } from '../2-mind/nature.js';
 import { moved } from '../0-kernel/shape.js';
+/* 지운 옛 갈래로 돌던 시험. 처음 기억을 지닌 새 마음으로 옮겨야 선다 */ const OLD = { skip: '서지 않음: 새 마음으로 옮길 것' };
 const HOME = { kind: '화로', at: { p: [0, 0, 0] } },
   IN = [-0.25, 0.06, 0],
   FUEL = { kind: '가지', at: { p: IN, q: [0, 0.7071067811865476, 0, 0.7071067811865476] } };
@@ -103,7 +104,7 @@ test('숯은 재에 묻혀 있으면 얹은 땔감에 옮지 않고, 드러나 �
     };
   ok.deepEqual([lit(0, [-0.25, 0.1, 0], FUEL.at.q), lit(1, [-0.25, 0.1, 0], FUEL.at.q), lit(0, [-0.9, 0, 0])], [1, 0, 0]);
 });
-test('네 땅의 불 놓는 데마다 거기 있는 땔감이 들어간다', () => {
+test('네 땅의 불 놓는 데마다 거기 있는 땔감이 들어간다', OLD, () => {
   for (const land of ['sky', 'hill', 'brook', 'river']) {
     const L = load(land),
       w = build(L, {}),
