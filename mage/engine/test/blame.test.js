@@ -67,10 +67,10 @@ test('늘 괜찮던 것도 거듭 다치게 하면 넷째에는 그런 줄 안�
 test('처음 쥔 불에 데면 그 불을 탓한다. 지나온 나뭇가지와 마는 거의 안 탓한다. 아는 불이면 새로 탓할 것이 없다', () => {
   const near = (l, x) => x.gap === 0 && l.look[x.b].lit,
     first = [...[0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [1.5 + 0.2 * i, 0, 0.5] } })), ...[0, 1, 2].map((i) => ({ kind: '마', at: { p: [1.5 + 0.2 * i, 0, -0.5] } })), { kind: '디딤나무', at: { p: [4, 0, 0] } }],
-    does = [{ act: { do: 'rest' }, for: 120 }, { act: { do: 'go', path: [[3.4, 0, 0]] } }, { act: { do: 'join', how: 'grip', what: { p: [4, 0.1, 0], like: '디딤나무' }, n: 1 } }, { act: { do: 'rest' }, for: 90 }, { act: { do: 'rest' }, for: 1e5 }],
-    [fresh, wise] = [(l) => (l.body = l.body.filter((x) => !near(l, x))), () => {}].map((mut) => sits({ h: 12, H: 0.055, lit: '디딤나무', first, does, mut })),
+    does = [{ act: { do: 'rest' }, for: 400 }, { act: { do: 'go', path: [[3.4, 0, 0]] } }, { act: { do: 'join', how: 'grip', what: { p: [4, 0.1, 0], like: '디딤나무' }, n: 1 } }, { act: { do: 'rest' }, for: 90 }, { act: { do: 'rest' }, for: 1e5 }],
+    [fresh, wise] = [(l) => (l.body = l.body.filter((x) => !near(l, x))), () => {}].map((mut) => sits({ h: 12, H: 0.14, lit: '디딤나무', first, does, mut })),
     /* 그 앎이 그동안 얼마나 달라졌나. 처음 기억과 견준다 */ hurt = (o, f) => Math.max(0, ...Object.entries(o.m.know).filter(([k]) => f.test(k)).map(([, e]) => e.hurt ?? 0));
-  ok.ok(Object.keys(fresh.m.self.wounds).length && fresh.did.some((d) => d.how === 'grip' && !d.no), '장면이 틀렸다: 안 데었다');
+  ok.ok(fresh.did.some((d) => d.how === 'grip' && !d.no), '장면이 틀렸다: 못 쥐었다');
   ok.ok(hurt(fresh, /^n \d{6,} 0$|^n 5[5-9] 0$/) > 100, JSON.stringify(fresh.m.know));
   for (const o of [fresh, wise]) ok.ok(hurt(o, /^(l )?n (18|0) /) < 10, JSON.stringify(o.m.know));
 });
@@ -83,7 +83,7 @@ test('입은 옷에 불이 붙으면 먹던 중이라도 벗는다. 안 붙었�
 });
 // 처음 기억을 겪던 몸은 늘 옷을 입고 있었다. 맨몸은 그만큼이 없는 것이다
 test('맨몸으로 추우면 곁의 옷을 입는다. 입고 있던 사람은 춥다고 벗지 않는다', () => {
-  const cold = { sky: { air: { day: 6, night: 2 } }, free: 1, h: 21, H: 0.15, body: { cold: 20 } },
+  /* 옷이 보이는 아침이다. 별빛뿐인 밤에는 2m 앞의 40cm 것이 안 보인다 */ const cold = { sky: { air: { day: 6, night: 2 } }, free: 1, h: 8, H: 0.15, body: { cold: 20 } },
     [bare, clad] = [{ clad: [], first: [{ kind: '옷', at: { p: [1.2, 0, 0.5] } }] }, {}].map((x) => sits({ ...cold, ...x }));
   ok.deepEqual([bare.wears, clad.wears], [1, 1], JSON.stringify([bare.did.map((d) => [d.do, d.how, d.no]), bare.m.know]));
 });
@@ -93,14 +93,14 @@ test('추운 사람은 불에 데지 않을 만큼 떨어져 쬔다. 큰 불이�
     const { m, did } = sits({ free: 1, lit: kind, h: 6, H: 0.3, sky: { air: { day: 14, night: 8 } }, first: [{ kind, at: { p } }], body: { cold: 40 } }),
       d = Math.hypot(m.self.p[0] - p[0], m.self.p[2] - p[2]);
     ok.ok(did.length, '장면이 틀렸다: 아무것도 안 했다');
-    ok.ok(!Object.keys(m.self.wounds).length && !m.self.worn.some((q) => q.lit), JSON.stringify([kind, d, m.self.wounds, m.self.worn, m.self.g.cold]));
+    ok.ok(!m.self.pain && !m.self.worn.some((q) => q.lit), JSON.stringify([kind, d, m.self.pain, m.self.worn, m.self.g.cold]));
   }
 });
 // 사용자가 하루 보기에서 찾은 아침(12-28 22:43 「거기 있으면 목마름이 줄었으니 줄었음을 배워야지」)
 test('목을 축이고 덜 축여졌으면 물이 덜 듣는 줄로 안다. 곁의 것 탓은 그 반도 안 된다', () => {
-  const w = day(() => {}, { h: 6, H: 0, body: { thirst: 15 } }),
-    /* 마를 먹기 앞까지 */ R = watch(w, 0.015).of('thirst');
-  ok.ok(w.mind(1).self.g.thirst < 15 && R.off > 3, '장면이 틀렸다 ' + JSON.stringify(R.off));
+  /* 두 칸 넘게 어긋나는 데서 본다. 한 칸 안쪽으로 어긋난 것은 느낄 수 없어 못 배운다 */ const w = day(() => {}, { h: 6, H: 0, body: { thirst: 70 } }),
+    /* 마를 먹기 앞까지 */ R = watch(w, 0.03).of('thirst');
+  ok.ok(w.mind(1).self.g.thirst < 70 && R.off > 3, '장면이 틀렸다 ' + JSON.stringify(R.off));
   ok.ok(R.at((k) => k[0] === 'e') > R.off / 3, JSON.stringify([R.off, R.at((k) => k[0] === 'e')]));
   ok.ok(R.at((k) => k[0] !== 'e') < R.at((k) => k[0] === 'e') / 2, JSON.stringify([R.off, R.at((k) => k[0] !== 'e')]));
 });
@@ -163,7 +163,7 @@ test('쥔 것에 데면 쥔 것을 탓하고 놓는다. 안 타는 것이면 탓
     [hot, cool] = [hold('디딤나무'), hold()],
     held = (o) => Object.entries(o.m.know).filter(([k, e]) => /^n \d+ 0$/.test(k) && e.hurt >= 1);
   ok.ok(hot.did.some((d) => d.how === 'grip' && !d.no) && cool.did.some((d) => d.how === 'grip' && !d.no), '장면이 틀렸다: 못 쥐었다');
-  ok.ok(held(hot).length && !hot.holds, JSON.stringify([hot.holds, hot.m.self.wounds, hot.m.know]));
+  ok.ok(held(hot).length && !hot.holds, JSON.stringify([hot.holds, hot.m.self.pain, hot.m.know]));
   ok.ok(!held(cool).length, JSON.stringify(cool.m.know));
 });
 // 검토 65-1: 옮겨 가 누운 232초를 떠나온 자리의 탓으로 적었다

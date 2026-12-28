@@ -74,10 +74,11 @@ test('추운 밤 곁에 둔 달군 돌은 몸을 덥히고, 찬 돌은 덥히지
   ok.ok(heat(hot.w, '큰돌') < 500);
 });
 test('달군 돌에 살을 대면 데고, 천으로 싼 것은 안 데고도 덥다', () => {
-  const stone = (x) => ({ kind: '덩이돌', at: { p: [0.26 + x, 0, 0] } }),
-    bare = night([stone(0)], [{ heat: 90 }]),
-    wrapped = night([stone(0.02), { kind: '천벽', at: { p: [0.15, 0, 0] } }], [{ heat: 90 }]),
-    none = night([], []);
+  /* 맨살이다. 옷을 입었으면 옷이 막는다 */ const stone = (x) => ({ kind: '덩이돌', at: { p: [0.26 + x, 0, 0] } }),
+    skin = { wears: 0 },
+    bare = night([stone(0)], [{ heat: 90 }], skin),
+    wrapped = night([stone(0.02), { kind: '천벽', at: { p: [0.15, 0, 0] } }], [{ heat: 90 }], skin),
+    none = night([], [], skin);
   ok.ok(bare.hurt > 0 && wrapped.hurt === 0, [bare.hurt, wrapped.hurt].join());
   ok.ok(bare.cold < none.cold - 3 && wrapped.cold < none.cold - 3, [bare.cold, wrapped.cold, none.cold].join());
 });
@@ -119,7 +120,7 @@ test('숨진 몸도 덴다. 산 몸처럼 피하지는 못하고, 제 열은 내
     const w = scene([{ kind: '짚단', at: { p: [0.75, 0, 0] } }], { light: lit ? [['짚단', 0]] : [], people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { top: { start: 23 * 3600 } } });
     if (dead) w.bench.sub.submit([['bodies.die', w.k(1), w.own.time.read.now(), 'test']], 0);
     w.run(lit ? 500 : 3600);
-    return [body(w).wounds.arm ?? 0, w.T.of(w.k(1)).s.heat ?? null];
+    /* 낮은 불에 선 이는 다리가, 누운 이는 온몸이 덴다 */ return [Object.values(body(w).wounds).reduce((s, v) => s + v, 0), w.T.of(w.k(1)).s.heat ?? null];
   };
   ok.ok(run(1, 1)[0] > 1 && run(0, 1)[0] > 1);
   ok.equal(run(1, 0)[0], 0);

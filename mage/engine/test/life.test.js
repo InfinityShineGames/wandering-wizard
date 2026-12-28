@@ -161,12 +161,12 @@ test('그런 사람도 목이 다 타면 마시고, 앓지 않는 것을 겪으�
 test('불이 다치게 하는 줄 모르던 사람도 데고 나면 안다', () => {
   const w = byFire((l) => l.body.forEach((r) => (r.l = r.l.filter((x) => x.what !== 'hurt'))), 4, 0.8, 0.12, 80),
     m = w.mind(1);
-  ok.ok(Object.values(m.self.wounds).reduce((s, v) => s + v, 0) > 3, '장면이 틀렸다: 데지 않았다 ' + JSON.stringify(m.self.wounds));
+  ok.ok(Object.values(w.own.bodies.read.all()[0].wounds).reduce((s, v) => s + v, 0) > 3, '장면이 틀렸다: 데지 않았다 ' + JSON.stringify(w.own.bodies.read.all()[0].wounds));
   ok.ok(Object.entries(m.know).some(([k, e]) => k[0] === 'n' && e.hurt > 1), JSON.stringify(m.know));
 });
 test('덴 사람은 거기 누워 있지 않고 비켜난다', LATER, () => {
   const w = byFire((l) => l.body.forEach((r) => (r.l = r.l.filter((x) => x.what !== 'hurt'))), 4, 0.8, 0.4, 80);
-  ok.ok((w.mind(1).self.wounds.body ?? 0) < 60, JSON.stringify(w.mind(1).self.wounds));
+  ok.ok((w.own.bodies.read.all()[0].wounds.body ?? 0) < 60, JSON.stringify(w.own.bodies.read.all()[0].wounds));
 });
 test('불 곁이 따뜻한 줄 모르던 사람도 불 곁에 있어 보면 안다', () => {
   const m = byFire((l) => (l.body = l.body.filter((r) => r.gap === undefined)), 1, 0.8, 0.5, 60).mind(1);

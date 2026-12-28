@@ -128,7 +128,7 @@ M.judge = () => {
     keeps.push(m.t);
     return a;
   }
-  const o = { t: m.t, by: Object.keys(why).filter((k) => k !== 'by').concat(why.by ?? []), g: { ...each(m.self.g, r), sick: r(m.self.sick), hurt: r(Math.min(100, Object.values(m.self.wounds ?? {}).reduce((s, v) => s + v, 0))) }, pose: m.self.pose, p: m.self.p.map((v) => r(v, 2)), hands: m.self.hands.map((h) => [h.like, r(h.n ?? 1, 2), ...(h.in ?? []).map((q) => [q.like, r(q.n, 2)])]), what: m.doing?.what, key: m.doing?.key, acts: (a.acts ?? []).map((x) => ({ ...act(x.act), sec: x.for })), ...(S ? wrong(m, S.C) : {}) };
+  const o = { t: m.t, by: Object.keys(why).filter((k) => k !== 'by').concat(why.by ?? []), g: { ...each(m.self.g, r), sick: r(m.self.sick), hurt: r(m.self.pain ?? 0) }, pose: m.self.pose, p: m.self.p.map((v) => r(v, 2)), hands: m.self.hands.map((h) => [h.like, r(h.n ?? 1, 2), ...(h.in ?? []).map((q) => [q.like, r(q.n, 2)])]), what: m.doing?.what, key: m.doing?.key, acts: (a.acts ?? []).map((x) => ({ ...act(x.act), sec: x.for })), ...(S ? wrong(m, S.C) : {}) };
   if (S) skies ??= S.C.lore.skies;
   if (fresh) {
     const F = firsts(S.L),
@@ -240,7 +240,7 @@ while (now() < end) {
   /* 숨지고 십 분까지만 본다. 그 뒤로는 고르는 이가 없다 */ if (body.at(-1)?.[4] === 2 && now() - body.find((b) => b[4] === 2)[0] >= 600) break;
   if (now() >= next) {
     const s = w.bench.sense.near(me);
-    feel.push([now(), ...['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'].map((g) => r(s.self.g[g], 0)), r(s.light ?? 0, 2), r(s.self.sick, 0), r(Math.min(100, Object.values(s.self.wounds ?? {}).reduce((a, v) => a + v, 0)), 0)]);
+    feel.push([now(), ...['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'].map((g) => r(s.self.g[g], 0)), r(s.light ?? 0, 2), r(s.self.sick, 0), r(s.self.pain ?? 0, 0)]);
     next += H > 2 ? 300 : 30;
     if ((next - t0) % 3600 < 300) put();
     process.stderr.write(`${((now() - t0) / 3600).toFixed(1)}시간 · 고른 것 ${picks.length} · ${Math.round((Date.now() - began) / 1000)}초\n`);

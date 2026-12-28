@@ -33,7 +33,8 @@ const bears = (f = () => {}, x = {}) => {
 test('무엇으로 약해졌든 드는 힘도 던지는 힘도 함께 준다', () => {
   const [a, b] = [lifts(), throws()];
   for (const [n, f] of Object.entries(AILS)) ok.ok(lifts(f) < 0.85 * a && throws(f) < b - 0.2, `${n}: 든다 ${lifts(f)} / ${a}, 던진다 ${throws(f)} / ${b}`);
-  /* 짝: 다리를 다친 것은 팔의 힘을 안 줄인다 */ ok.equal(lifts((w, k) => w.own.bodies.do.hurt(k, 'leg', 80)), a);
+  /* 짝: 다리를 다친 것은 팔의 힘을 안 줄인다. 온몸이 앓는 만큼만 줄고, 그것은 딴 까닭으로 그만큼 앓는 것과 같다 */ const leg = (heal) => lifts((w, k) => (w.own.bodies.do.hurt(k, 'leg', 80), w.own.bodies.do.ail(k, heal)));
+  ok.ok(Math.abs(leg(-32) - a) < 1e-6 && Math.abs(leg(0) - lifts((w, k) => w.own.bodies.do.ail(k, 32))) < 1e-6 && leg(0) < 0.75 * a, [a, leg(-32), leg(0)].join());
 });
 test('성한 어른이 지는 짐을 앓거나 팔을 다치거나 힘이 반인 사람은 못 진다', () => {
   ok.ok(bears());
