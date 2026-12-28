@@ -34,8 +34,7 @@ export const make = (read, submit) => {
         water: [from.deep(p), { run: ground.run(p[0], p[2]).map(r2) }],
       };
     if (b.asleep) {
-      const v = { ...Object.fromEntries(Object.entries(now).map(([n, x]) => [n, x[0]])), pain: 100 * (sore?.p ?? 0) };
-      if (!(stir(v) > 0) || !wakes(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun), stir({ ...b.g, ...v }))) return;
+      if (!wakes(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun), stir({ ...b.g, ...Object.fromEntries(Object.entries(now).map(([n, x]) => [n, x[0]])) }))) return;
       O.push(['bodies.wake', b.k, t]);
     }
     for (const n in now) tell(b, n, now[n][0], now[n][1] ?? {}, O);

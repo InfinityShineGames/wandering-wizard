@@ -134,3 +134,36 @@ test('자는 이를 깨우는 것은 지금 닿은 열이다. 앞에 얼마를 �
   ok.deepEqual([undefined, 1500, 3000].map((v) => beside(1, v)), [true, true, true]);
   /* 짝: 멀면 앞에 느낀 것이 없어도 그대로 잔다 */ ok.deepEqual([undefined, 1500].map((v) => beside(2.6, v)), [false, false]);
 });
+test('상한 채 있는 동안 줄곧 아프고, 아문 만큼 덜 아프다. 안 상했으면 안 아프다', () => {
+  const run = (hurt) => {
+    const w = set([], { people: [who([0, 0, 0], 'lie')] }),
+      pain = () => w.log[1].filter((v) => v.self).at(-1).self.g.pain;
+    w.run(5);
+    if (hurt) w.bench.sub.submit([['bodies.hurt', w.k(1), 'body', hurt]], 0);
+    w.run(600);
+    const a = pain();
+    /* 앓음이 스물 풀렸다 */ w.bench.sub.submit([['bodies.ail', w.k(1), -20]], 0);
+    w.run(600);
+    return [a, pain()];
+  };
+  const [a, b] = run(30);
+  ok.ok(a > 10 && b > 0 && b < a, [a, b].join());
+  ok.ok(run(60)[0] > a);
+  ok.deepEqual(run(0), [0, 0]);
+});
+test('숨진 몸도 산 몸처럼 맞고 떨어지고 데어 상한다', () => {
+  const run = (dead, how) => {
+    const w = set([{ kind: '판돌', at: { p: [0, 0, 0] } }], { people: [who(how === 'fall' ? [3, 6, 0] : [0, 0.1, 0], 'lie')] }),
+      k = w.k(1);
+    if (how === 'heat') heat(w, '판돌', 75);
+    if (dead) w.own.bodies.do.die(k, w.own.time.read.now(), 'x');
+    if (how === 'hit') w.bench.sub.submit([['blows.put', { on: k, p: [0, 0.4, 0], at: [0, 0.4, 0], dir: [0, -1, 0], J: 60, P: 20, E: 60, foot: 0.005, round: 0.03, hard: 1e9 }]], 0);
+    w.run(125);
+    return [all(w), B(w).felt.length];
+  };
+  for (const how of ['hit', 'fall', 'heat']) {
+    const [a, d] = [run(0, how), run(1, how)];
+    ok.ok(d[0] > 5 && Math.abs(d[0] / a[0] - 1) < 0.3, `${how} 산 몸 ${a[0]} 숨진 몸 ${d[0]}`);
+    ok.equal(d[1], 0);
+  }
+});

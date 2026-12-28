@@ -32,8 +32,8 @@ export const clock = (key, h, sun = NOON) => {
   return -(a * sun[0] + b * sun[1]) / n;
 };
 // 견디기 어려운 것이 잠을 막는 만큼. 저마다 이만큼 찼을 때 졸음 50 어치를 막고, 끝으로 갈수록 가파르다(네 제곱). 여럿이면 더한다. 잠정
-// 몸속에서 오는 것 다섯과 살에 닿는 것: 쬐는 열(W/㎡, 맨살이 아픈 열은 1.5kW 안팎) · 비(시간당 mm) · 물(m) · 모자란 숨 · 아픔(살이 51도쯤인 데)
-const STIR = { thirst: 85, full: 85, hunger: 92, sore: 60, cold: 70, hot: 1500, rain: 1, water: 0.06, breath: 10, pain: 40 };
+// 몸속에서 오는 것 다섯과 살에 닿는 것: 쬐는 열(W/㎡, 맨살이 아픈 열은 1.5kW 안팎) · 비(시간당 mm) · 물(m) · 모자란 숨 · 아픔(배김과 같은 자)
+const STIR = { thirst: 85, full: 85, hunger: 92, sore: 60, cold: 70, hot: 1500, rain: 1, water: 0.06, breath: 10, pain: 60 };
 export const stir = (g) =>
   Object.keys(STIR).reduce((s, n) => {
     const v = (g[n] ?? 0) / STIR[n];

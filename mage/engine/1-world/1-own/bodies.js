@@ -1,5 +1,6 @@
 // 사람과 짐승의 몸만의 값과 하고 있는 몸짓. 자리와 자세와 젖음은 things 에 있다. 뜻도 기억도 성미도 여기 없다
 // 바꾸는 일마다 이름이 있다. 아무 칸이나 고치는 함수는 두지 않는다
+import { pains } from '../../0-kernel/harm.js';
 import { NOON } from '../../0-kernel/sleep.js';
 const freeze = (o) => {
     if (o && typeof o === 'object' && !Object.isFrozen(o)) {
@@ -10,7 +11,7 @@ const freeze = (o) => {
   },
   cl = (x) => (x < 0 ? 0 : x > 100 ? 100 : x);
 const NEEDS = ['hunger', 'thirst', 'tired', 'sleepy', 'full', 'dirt', /* 눌려 배긴 만큼 */ 'sore'];
-// warm 그 몸이 지닌 열에서 읽은 { cold, heat }(1-world/2-from/blood.js). 추위와 더위는 여기 적지 않는다: 읽을 때마다 거기서 나온다
+// warm 그 몸이 지닌 열에서 읽은 { cold, heat }(1-world/2-from/blood.js). 추위와 더위도, 상한 데서 나오는 아픔도 여기 적지 않는다: 읽을 때마다 거기서 나온다
 export const make = ({ warm } = {}) => {
   const M = new Map(),
     SEEN = new WeakMap();
@@ -19,7 +20,7 @@ export const make = ({ warm } = {}) => {
     let v = SEEN.get(o);
     if (!v) {
       const get = (n) => ({ enumerable: true, get: () => warm(o.k)[n] });
-      SEEN.set(o, (v = Object.freeze({ ...o, g: Object.freeze(Object.defineProperties({ ...o.g }, { cold: get('cold'), heat: get('heat') })) })));
+      SEEN.set(o, (v = Object.freeze({ ...o, g: Object.freeze(Object.defineProperties({ ...o.g }, { cold: get('cold'), heat: get('heat'), pain: { enumerable: true, value: pains(o) } })) })));
     }
     return v;
   };
