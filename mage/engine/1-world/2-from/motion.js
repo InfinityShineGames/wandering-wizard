@@ -8,9 +8,21 @@ const LIMP = 2e4,
   /* 이 둘레 안의 움직이는 것은 함께 푼다(m) */ NEAR = 2.5;
 export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, currents, pushes, float }) => {
   const mu = (k) => truth.kinds[things.of(k).kind]?.rub ?? 0.6;
-  // 겉의 단단함(Pa). 0은 땅
-  const hard = (k, i = 0) => {
-    if (!k) return firmness(truth.mats[truth.ground.mat], truth.ground.damp ?? 0.4);
+  // 거기서 부딪힌 것을 받는 땅이나 물 { hard, dens, stiff, deep, kind }. sea 면 고인 물. 다진 길과 갈아엎은 밭과 모래는 저마다 단단하고, 젖으면 무르다
+  const bed = (p, sea) => {
+    const c = p ? ground.cellOf(p[0], p[2]) : -1,
+      w = sea && c >= 0 ? ground.pool(c) : null;
+    if (w) {
+      const m = truth.mats[kinds[w.kind].mat];
+      return { hard: firmness(m), dens: m.dens, deep: Math.max(0.001, ground.level(p[0], p[2]) - ground.y(p[0], p[2])), kind: w.kind };
+    }
+    const s = c < 0 ? null : truth.ground.soils?.[ground.soil(p[0], p[2])],
+      m = truth.mats[truth.ground.mat];
+    return { hard: firmness(s?.hard ? { ...m, hard: s.hard } : m, /* 물 밑은 흠뻑 젖어 있다 */ !s ? (truth.ground.damp ?? 0.4) : ground.runny(c) ? 1 : ground.damp(c)), dens: ground.dens, stiff: m.stiff, deep: Infinity };
+  };
+  // 겉의 단단함(Pa). 0은 땅이고 p 는 그 점
+  const hard = (k, i = 0, p) => {
+    if (!k) return bed(p).hard;
     const o = things.of(k),
       m = truth.mats[truth.kinds[o.kind]?.rind?.mat ?? things.form(k).parts[i]?.mat ?? kinds[o.kind].mat];
     return m.soft ? LIMP : firmness(m, o.s.wet ?? 0, o.s.heat ?? 20);
@@ -23,7 +35,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     if (!f.holds) return null;
     const p = f.parts[i],
       [x, y, z] = f.boxes[i].h;
-    /* 덩이로 적힌 그릇은 속이 비어 있다: 든 재질을 겉에 고루 편 두께다. 조각으로 적힌 그릇은 옆과 밑이 서로를 붙들어 한 껍데기로 버틴다 */ return { th: p?.plate || p?.rod ? 2 * Math.min(x, y, z) : ((p?.fill ?? kinds[things.of(k).kind].fill ?? 1) * x * y * z) / (x * y + y * z + z * x), shell: f.wide / 2 };
+    /* 덩이로 적힌 그릇은 속이 비어 있다: 든 재질을 겉에 고루 편 두께다. 조각으로 적힌 그릇은 옆과 밑이 서로를 붙들어 한 껍데기로 버틴다 */ return { th: p?.plate || p?.rod ? 2 * Math.min(x, y, z) : ((p?.fill ?? kinds[things.of(k).kind].fill ?? 1) * x * y * z) / (x * y + y * z + z * x), shell: (f.hi[0] - f.lo[0]) / 2 };
   };
   // 닿는 데의 둥근 반지름(m). 땅은 판판하다
   const round = (k, i = 0) => (k ? (rind(k, i)?.shell ?? Math.min(...things.form(k).boxes[i].h)) : Infinity);
@@ -127,5 +139,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     for (const b of B) if (b.sunk) T.push({ a: B.indexOf(b), b: -1, pa: back(b.q, go(b.k).root.map((v, i) => v - b.p[i])), pb: go(b.k).root });
     return { B, S, T, y: ground.y, sea: ground.level, run: ground.run };
   };
-  return { scene, flocks, hard, rind, round, yields, body, driven };
+  return { scene, flocks, bed, hard, rind, round, yields, body, driven };
 };

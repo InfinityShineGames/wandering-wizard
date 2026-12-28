@@ -122,7 +122,7 @@ export const placeOf = (b) => {
 // B 움직이는 굳은 몸들(solid), S 멈춰 있는 것 [{ boxes 세계의 상자, rub, go [x, y, z] m/s(걷는 몸) }], y 땅의 높이, mud 땅의 문질림
 // sea(x, z) 물낯의 높이나 null, run(x, z) 물이 흐르는 빠르기. 몸의 hull 은 물을 밀어내는 덩이들 [제 자리에서 잰 상자, m3 다 잠기면 밀어내는 물]
 // T 이은 데 [{ a 몇째, b 몇째나 -1, pa 가운데에서 잰 점, pb 가운데에서 잰 점이나 세계의 점, to 멈춰 있는 것의 번호, turn 이만큼(N·m)까지는 비틀어도 안 돈다 }], sec 초
-// 돌려주는 것 { quiet 모두 멎었나, sec 흐른 초, hits [{ i 몇째, s 멈춰 있는 것의 몇째 | b 몸의 몇째 | g 땅, p, n, J, v, many 나눠 닿은 데의 수(굳은 것은 셋이면 선다) }] }
+// 돌려주는 것 { quiet 모두 멎었나, sec 흐른 초, hits [{ i 몇째, s 멈춰 있는 것의 몇째 | b 몸의 몇째 | g 땅 | w 물낯, p, n, J, v, many 나눠 닿은 데의 수(굳은 것은 셋이면 선다) }] }
 export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least = 0.2 }) => {
   const hits = new Map(),
     top = B.map((b) => 0.5 * b.m * dot(b.v, b.v) + b.m * G * b.p[1]) /* 지닌 힘보다 세게 때릴 수는 없다 */,
@@ -488,6 +488,7 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
         e = abs(A[0][1]) * h[0] + abs(A[1][1]) * h[1] + abs(A[2][1]) * h[2],
         deep = cl((b.sea - (b.p[1] + p[1] - e)) / (2 * e), 0, 1);
       if (!deep) continue;
+      /* 처음 물낯에 닿은 때의 빠르기. 처음부터 물에 있던 것은 부딪힌 것이 아니다 */ if (b.wash === undefined) b.wash = time < H ? null : { v: sqrt(dot(b.v, b.v)), p: [b.p[0] + p[0], b.sea, b.p[2] + p[2]], J: 0 };
       const J = [0, 1000 * G * m3 * deep * H, 0],
         t = cross(b.w, p),
         u = [b.v[0] + t[0] - b.run[0], b.v[1] + t[1], b.v[2] + t[2] - b.run[1]],
@@ -497,6 +498,7 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
           a = 4 * (abs(dot(n, A[0])) * h[1] * h[2] + abs(dot(n, A[1])) * h[0] * h[2] + abs(dot(n, A[2])) * h[0] * h[1]),
           k = Math.min(DRAG * a * s * s * deep * H, (0.5 * s) / gain(b, p, n));
         for (let i = 0; i < 3; i++) J[i] -= n[i] * k;
+        /* 들어가는 동안 물이 앗아 간 세기 */ if (b.wash && deep < 1) b.wash.J += k * s;
       }
       /* 물낯에서 까딱이는 것은 물결을 일으켜 곧 잦아든다. 저절로 멎는 데 드는 만큼의 넷에 하나. 잠정 */ if (deep < 1) J[1] -= u[1] * Math.min(500 * m3 * sqrt((G * deep) / (2 * e)) * H, 0.5 / gain(b, p, [0, 1, 0]));
       const w = rot(b.q, by(b.iI, back(b.q, cross(p, J))));
@@ -704,5 +706,6 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
       break;
     }
   }
+  B.forEach((b, i) => b.wash?.v > 0.25 && hits.set('w' + i, { i, w: 1, p: b.wash.p, n: [0, 1, 0], J: b.wash.J, v: b.wash.v, many: 1 }));
   return { quiet, sec: time, hits: [...hits.values()].filter((h) => h.J > 0.01) };
 };
