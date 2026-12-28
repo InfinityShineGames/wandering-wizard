@@ -77,7 +77,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
         const v = body(e, q, t, k);
         if (!v) continue;
         /* 얼굴빛과 떨림은 손 하나만 한 것을 알아볼 만큼 가깝고 밝아야 보인다 */ const fine = catches(v.d, 0.16, v.b);
-        /* 손에 든 것도 저마다 크기만큼만 보인다 */ const near = (o) => catches(v.d, things.form(o.k).wide, v.b);
+        /* 손에 든 것도 저마다 크기만큼만 보인다 */ const near = (o) => catches(v.d, see.broad(o.k), v.b);
         P.push([
           far(v.w.p),
           {
