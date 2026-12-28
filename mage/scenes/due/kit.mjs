@@ -19,8 +19,8 @@ export { K, B, RAW, compared, forget };
 export const r = (v, n = 2) => (Array.isArray(v) ? v.map((x) => r(x, n)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, r(x, n)])) : typeof v === 'number' ? Math.round(v * 10 ** n) / 10 ** n : v);
 export const say = (...a) => console.log(' ', ...a);
 const NAMES = ['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '디딤나무'];
-/* 평평한 땅에 처음 기억을 가진 사람 하나. first 놓을 것 · who 사람 · force 먼저 시킬 차례 · mut 앎을 바꿈 · water 물가의 x · sky · h 때 · lit 불붙여 놓을 것 [무엇, 몇째] */
-export const place = ({ first = [], who = {}, force, mut, water, sky, h = 9, lit = [], pick = [], top = {}, saved, truth } = {}) => {
+/* 평평한 땅에 처음 기억을 가진 사람 하나. first 놓을 것 · who 사람 · force 먼저 시킬 차례 · mut 앎을 바꿈 · water 물가의 x · sky · h 때 · kinds 새 물건 · lit 불붙여 놓을 것 [무엇, 몇째] */
+export const place = ({ first = [], who = {}, force, mut, water, sky, h = 9, lit = [], pick = [], top = {}, saved, truth, kinds = {} } = {}) => {
   const lived = structuredClone(RAW);
   mut?.(lived);
   const IN = (x, z) => water !== undefined && x > water && x < water + 2 && z > -2.5 && z < 2.5,
@@ -29,7 +29,7 @@ export const place = ({ first = [], who = {}, force, mut, water, sky, h = 9, lit
   g.soil = g.water.map((v) => (v > 0 ? '뻘' : '흙'));
   g.rain = '개울물';
   const F = laid(first, top),
-    w = home([man(1, who.p ?? [0, 0, 0], { ...who, nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5, ...who.nature }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...who.body } })], F.F, { ground: g, sky, start: h * 3600, ...(saved ? { saved } : {}), ...(force ? { force: { 1: force } } : {}), more: { kinds: Object.fromEntries([...NAMES, ...pick].map((n) => [n, K.kinds[n]])), mats: structuredClone(B.mats), truth: { ...B.kinds, ...truth }, ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 }, 뻘: { in: 0, hold: 5, film: 0.6 } } }, known: { lived }, top: F.top } });
+    w = home([man(1, who.p ?? [0, 0, 0], { ...who, nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5, ...who.nature }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...who.body } })], F.F, { ground: g, sky, start: h * 3600, ...(saved ? { saved } : {}), ...(force ? { force: { 1: force } } : {}), more: { kinds: Object.fromEntries([...NAMES, ...pick].map((n) => [n, K.kinds[n]]).concat(Object.entries(kinds))), mats: structuredClone(B.mats), truth: { ...B.kinds, ...truth }, ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 }, 뻘: { in: 0, hold: 5, film: 0.6 } } }, known: { lived }, top: F.top } });
   const t = w.own.time.read.now();
   if (!saved) for (const [kind, n] of lit) {
     const o = w.T.all().filter((q) => q.kind === kind)[n];
