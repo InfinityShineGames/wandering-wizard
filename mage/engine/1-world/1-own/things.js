@@ -592,6 +592,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       thaw = m.melts.length ? rests(m, th.s.heat, m.sap * (1 - (th.s.sere ?? 0)) + wetKg({ ...th, n: 1 }, f) / f.kg) : 0;
     return thaw ? { ...th.s, thaw } : th.s;
   };
+  /* 더한다. 다 빠지고 남은 셈의 끝자리만 없는 것이다. 칸은 거의 다 몫이라 아주 작아도 무거운 것에서는 무게다 */ const add = (was = 0, d) => (Math.abs(was + d) <= 1e-12 * Math.max(Math.abs(was), Math.abs(d)) ? 0 : was + d);
   const doing = {
     // nk 는 나뉠 때 새로 붙는 번호. 떠난 자리에 남은 쪽이 옛 번호를 잇는다. 옮겨 간 것의 번호를 돌려준다
     move: (k, n, from, to, nk, tied) => {
@@ -611,16 +612,16 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
         if (j === 'work') {
           s.work = { ...s.work };
           for (const w in d.work) {
-            const v = (s.work[w] ?? 0) + d.work[w];
-            if (Math.abs(v) < 1e-9) delete s.work[w];
-            else s.work[w] = v;
+            const v = add(s.work[w], d.work[w]);
+            if (v) s.work[w] = v;
+            else delete s.work[w];
           }
           if (!Object.keys(s.work).length) delete s.work;
           continue;
         }
-        const v = (s[j] ?? 0) + d[j];
-        /* 온도 0도는 없는 것이 아니다 */ if (Math.abs(v) < 1e-9 && j !== 'heat' && j !== 'core') delete s[j];
-        else s[j] = v;
+        const v = add(s[j], d[j]);
+        /* 온도 0도는 없는 것이 아니다 */ if (v || j === 'heat' || j === 'core') s[j] = v;
+        else delete s[j];
       }
       const f = freeze({ ...o, s });
       M.set(k, f);
