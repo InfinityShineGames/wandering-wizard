@@ -15,7 +15,7 @@ for (const [i, a] of S.entries()) if (a.pair && !R.soaks(a.like)) for (const [j,
 const have = new Set(fs.readdirSync(OUT).filter((f) => f.endsWith('.nd')).flatMap((f) => fs.readFileSync(`${OUT}/${f}`, 'utf8').split('\n').filter((l) => l.endsWith('}') && !l.includes('"err"')).map((l) => ((o) => o.i + ' ' + o.j)(JSON.parse(l))))),
   left = J.filter(([, i, j]) => !have.has(i + ' ' + j));
 if (k === 0) console.log(`모두 ${J.length} · 남음 ${left.length}`);
-for (const [, i, j] of left.filter((_, x) => x % n === k)) {
+for (const [, i, j] of left.filter(([, i, j]) => (i * 7 + j) % n === k)) {
   if (Date.now() - T0 > SEC * 1000) break;
   const t = Date.now(),
     only = S.map((o, x) => (x === i || x === j ? o : { ...o, pair: false }));
