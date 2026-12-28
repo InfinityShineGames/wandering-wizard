@@ -4,7 +4,7 @@ import { effort, gives, tipOf, wayOf } from '../../0-kernel/force.js';
 import { longOf, spotOn } from '../../0-kernel/cleave.js';
 import { brittle, coarse, KNEAD, pasty, STIR } from '../../0-kernel/mash.js';
 import { bounds, boxOf, spin, volumeOf } from '../../0-kernel/shape.js';
-import { rubs, twine } from '../../0-kernel/yarn.js';
+import { rubs } from '../../0-kernel/yarn.js';
 // 낱알을 부수려면 날이 아니라 그보다 굵은 것으로 눌러야 한다(알갱이의 몇 배) · 한 번에 이만큼은 눌려야 금이 간다(알갱이의 몫). 옛 자료의 낟알(3mm에 8mm, 0.5mm)에서
 const WIDE = 2.5,
   CRACK = 1 / 6,
@@ -12,7 +12,7 @@ const WIDE = 2.5,
   /* 쌓인 가루가 버티는 단단함(Pa). 잠정 */ HEAP = 3000,
   /* 두 겉 사이에 낀 알갱이의 켜 */ LAYER = 3,
   /* 다발을 굴려 비트는 것: 무르고 손바닥만 한 겉이 옆으로 간다. 단단한 것은 올을 굴리지 못하고 긁는다. 옛 자료의 끈 꼬기 */ ROLL = { wd: [0.04, 0.3], lean: [0, 0.5], firm: [0, 1e6] };
-export const make = ({ things, time, turns, bath, soak, hard, truth, known }) => {
+export const make = ({ things, time, turns, bath, soak, hard, hold, truth, known }) => {
   const mat = (k) => truth.mats[known.kinds[things.of(k).kind].mat];
   // 닿는 것의 모양 { k 연장, w th wd pan tip hard }. w 가 없으면 맨손이다
   const contact = (who, w) => {
@@ -71,23 +71,12 @@ export const make = ({ things, time, turns, bath, soak, hard, truth, known }) =>
       vk: l.knead > 1e-3 && !c.run ? gives(PUSH, c, act, { ...on, mat: { hard: l.hard }, wet: 0 }, by) : 0,
     };
   };
-  // 올의 다발 하나를 다 꼬는 데 { r, long, J, V 올의 살, key 쌓이는 이름 }. how { F 비비는 힘 } 나 { r 벌써 꼬던 굵기 }. 꼰 것과 짠 것은 벌써 물려 있어 놓으면 도로 돌아간다
-  const braid = (k, how) => {
-    const o = things.of(k),
-      f = things.form(k),
-      m = mat(k);
-    if (!m.yarn || m.ply || f.flows || o.at.twig !== undefined || f.parts.some((p) => p.cord)) return null;
-    const V = f.kg / (m.pile?.solid ?? m.dens),
-      t = twine({ V, L: 2 * Math.max(...f.boxes.flatMap((b) => b.h)), d: things.grain(k), shear: m.yarn.shear }, how);
-    return t && { ...t, V, key: `twist:${Math.round(t.r * 1e4)}` };
-  };
   // 이 힘이 다발을 꼬나 { key, left 하나를 다 꼬기까지 남은 일, v 먹히는 몫 }. 꼬던 것은 그 굵기로 이어 간다
   const twists = (c, act, k, by, on = {}) => {
     if (c.run || wayOf(c, act.dir) !== 'rub') return null;
-    const o = things.of(k),
-      was = Object.keys(o.s.work ?? {}).find((n) => n.startsWith('twist:')),
-      t = braid(k, was ? { r: +was.slice(6) / 1e4 } : { F: rubs(effort(act)) });
-    return t && { key: was ?? t.key, left: Math.max(0, t.J - (o.s.work?.[was] ?? 0)), v: gives(ROLL, c, act, { ...on, mat: { hard: c.hard } }) };
+    const was = hold.spun(k),
+      t = was?.t ?? hold.braid(k, { F: rubs(effort(act)) });
+    return t && { key: was?.key ?? t.key, left: Math.max(0, t.J - (was?.W ?? 0)), v: gives(ROLL, c, act, { ...on, mat: { hard: c.hard } }) };
   };
   // 이 힘 가운데 그것을 바꾸는 데 먹히는 몫 0 ~ 1. 나머지가 그것을 민다
   const spends = (c, act, k, grain) => {
@@ -127,5 +116,5 @@ export const make = ({ things, time, turns, bath, soak, hard, truth, known }) =>
       d = spin(u, act.dir);
     return { c, k, grain: Math.abs(d[0] * x[0] + d[1] * x[1] + d[2] * x[2]) / l };
   };
-  return { contact, turned, meets, mashes, loose, twists, braid, spends };
+  return { contact, turned, meets, mashes, loose, twists, braid: hold.braid, spends };
 };

@@ -5,7 +5,7 @@ import { firmness } from '../../0-kernel/force.js';
 import { spin, moved, hull, apart } from '../../0-kernel/shape.js';
 import { spanOf, springOf, plateOf } from '../../0-kernel/harm.js';
 import { longOf } from '../../0-kernel/cleave.js';
-import { strand as strandOf } from '../../0-kernel/yarn.js';
+import { strand as strandOf, stretch, twine } from '../../0-kernel/yarn.js';
 import { able, FULL, might } from './pushes.js';
 // 홈에 끼우고 쐐기를 박은 이음 하나가 버티는 힘(N). 옛 집의 이음은 끈 일흔다섯 번 감은 만큼이었다(stood.js 의 ties 75 × 끈 한 번 170N)
 const FIT = 75 * 170,
@@ -123,14 +123,35 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 이은 데의 반 너비(m). 이만한 지레로 비트는 힘을 버틴다
   const wide = (j) => Math.max(0.02, Math.min(0.3, inner(j.a).thin, j.b ? inner(j.b).thin : 0.3));
-  // 이것을 끈으로 쓰면 어떤 가닥인가(0-kernel/yarn.js). 뻣뻣한 것은 감기지 않는다(null). 모양과 재질에서 센다
+  // 이 다발을 비비면 어떤 가닥이 되나(0-kernel/yarn 의 twine). how { F 비비는 힘 } 또는 { r 꼬던 굵기 }. 벌써 꼬였거나 짜였거나 올이 아니면 null
+  const braid = (k, how) => {
+    const o = things.of(k),
+      f = things.form(k),
+      m = truth.mats[kinds[o.kind].mat];
+    if (!m.yarn || m.ply || f.flows || o.at.twig !== undefined || f.parts.some((p) => p.cord)) return null;
+    const V = f.kg / (m.pile?.solid ?? m.dens),
+      t = twine({ V, L: stretch(f.parts), d: things.grain(k), shear: m.yarn.shear, rub: rub(k) }, how);
+    return t && { ...t, V, key: `twist:${Math.round(t.r * 1e4)}` };
+  };
+  // 꼬던 것 { key, t 그 가닥, W 여태 비튼 일 }. 없으면 null
+  const spun = (k) => {
+    const w = things.of(k).s.work,
+      key = w && Object.keys(w).find((n) => n.startsWith('twist:')),
+      t = key && braid(k, { r: +key.slice(6) / 1e4 });
+    return t ? { key, t, W: w[key] } : null;
+  };
+  // 이것을 끈으로 쓰면 어떤 가닥인가(0-kernel/yarn.js). 뻣뻣한 것은 감기지 않는다(null). 모양과 재질과 꼬인 만큼에서 센다
   const strand = (k) => {
     const f = things.form(k),
-      K = kinds[things.of(k).kind],
-      at = K.mat + ' ' + (K.per ?? 1);
+      o = things.of(k),
+      K = kinds[o.kind],
+      s = spun(k),
+      how = { per: K.per, d: things.grain(k), rub: rub(k) };
+    /* 포갠 것은 하나씩 꼬인다. 여기서 주는 것은 하나의 몫이다 */ if (s) return strandOf(f, truth.mats[K.mat], { ...how, spun: { t: s.t, part: Math.min(1, s.W / s.t.J) / Math.max(1, o.n) } });
+    const at = o.kind;
     let L = CORDS.get(f);
     if (!L) CORDS.set(f, (L = new Map()));
-    if (!L.has(at)) L.set(at, strandOf(f, truth.mats[K.mat], K.per));
+    if (!L.has(at)) L.set(at, strandOf(f, truth.mats[K.mat], how));
     return L.get(at);
   };
   const spot = (k, p) => {
@@ -315,5 +336,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
-  return { flex, jolt, behind, named, sound, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, strand, inner, spot, boxes, rub, mat };
+  return { flex, jolt, behind, named, sound, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, strand, braid, spun, inner, spot, boxes, rub, mat };
 };
