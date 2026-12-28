@@ -1,3 +1,4 @@
+import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { hash, chance, number } from '../0-kernel/rand.js';
