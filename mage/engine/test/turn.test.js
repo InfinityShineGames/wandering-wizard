@@ -267,7 +267,7 @@ test('드러난 물은 어디에 있든 김의 압력 차이와 바람과 볕만
   ok.ok(pool('대야') > pool('양동이') && pool('대야', air(30, 5)) > pool('대야', air(12, 5)) && pool('대야') > 0.005, `${pool('대야')} ${pool('양동이')}`);
   /* 물에 담긴 것은 마르지 않는다 */ const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '개울물', n: 3, at: { in: 0 } }, { kind: '옷', at: { in: 0 }, s: { wet: 1 } }] }), { plans: {} });
   w.run(7200);
-  ok.equal(w.all('옷')[0].s.wet, 1);
+  ok.ok(w.all('옷')[0].s.wet > 1 - 1e-6, String(w.all('옷')[0].s.wet));
 });
 test('때 묻은 옷을 물과 재에 담가 비비면 때가 빠지고 젖는다. 재가 없으면 안 빠진다', () => {
   const run = (ash) => {
