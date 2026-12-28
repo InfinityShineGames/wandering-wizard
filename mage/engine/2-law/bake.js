@@ -1,6 +1,6 @@
 // 익고 타는 것. 뜨거움이 겉에서 속으로 두께의 제곱만큼 늦게 들고, 굳는 성분은 제 온도를 넘은 데부터 굳는다. 마른 겉은 누렇게 되고 더 뜨거우면 검게 탄다
 // 얼마나 뜨거운지와 물이 김이 되는 것은 heat 가 센다. 불이 붙은 뒤는 burn 이 센다
-import { able, dies, pace, turned } from '../0-kernel/stuff.js';
+import { able, dies, pace, turned, warm } from '../0-kernel/stuff.js';
 export const needs = {
   read: ['things.all', 'things.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now', 'sky.air'],
   submit: ['things.lose', 'things.gain', 'things.turn', 'news.put'],
@@ -25,6 +25,7 @@ export const make = (read, submit, truth, known) => {
       const n = turned(m.sets, mid, T);
       if (n > 1e-6) d.set = Math.min(can - set, can * n);
     }
+    /* 곰팡이와 세균이 둘레보다 따뜻해서 더(차서 덜) 는 동안(초). 썩는 법칙이 정각에 거둔다 */ if (m.food > 0) ((v) => Math.abs(v) > 1e-6 && (d.brood = v))(T * (warm(heat) - warm(air)));
     /* 산 속과, 거기 살던 곰팡이와 세균이 함께 죽는다 */ const kill = dies(mid, T);
     for (const x of kill > 0 ? ['dead', 'clean'] : []) if ((o.s[x] ?? 0) < 1 - 1e-6) d[x] = (1 - (o.s[x] ?? 0)) * kill;
     const face = heat + (o.s.skin ?? 0),
