@@ -38,8 +38,8 @@ canvas{display:block;width:100%;height:100%}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--main)}
 .jumps{display:flex;gap:0;height:44px;padding:0 4px;overflow-x:auto;scrollbar-width:none}
 .jumps::-webkit-scrollbar{display:none}
-.jumps button{flex:1 0 auto;padding:0 3px;font-size:13px;height:44px;display:flex;align-items:center;justify-content:center}
-.jumps span{padding:5px 8px;border-radius:6px;background:var(--sunk);white-space:nowrap}
+.jumps button{flex:1 0 auto;padding:0 1px;font-size:13px;height:44px;display:flex;align-items:center;justify-content:center}
+.jumps span{padding:5px 6px;border-radius:6px;background:var(--sunk);white-space:nowrap}
 .jumps button[aria-pressed=true] span{background:var(--warn-soft);color:var(--warn);font-weight:700}
 .jumps button:disabled{opacity:.45}
 .list{overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 20px;min-height:0}
@@ -129,7 +129,7 @@ const num = (v) => { if (v === undefined || v === null) return ''; if (v < 0) re
 const hm = (t) => { const m = Math.floor(t / 60); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); },
   hms = (t) => hm(t) + ':' + String(Math.floor(t % 60)).padStart(2, '0'),
   span = (s) => (s < 60 ? Math.round(s) + '초' : s < 5400 ? Math.round(s / 60) + '분' : (s / 3600).toFixed(1).replace('.0', '') + '시간');
-const looks = (l) => [l.lit >= 2 ? '불붙은' : l.lit === 1 ? '숯이 된' : l.burnt ? '그을린' : '', l.foul ? '상한' : '', l.cooked && !l.burnt ? '익은' : '', l.wet ? '젖은' : '', l.thin >= 0.5 ? '바싹 마른' : l.thin ? '쪼그라든' : '', l.toast ? '구수한' : '', l.steam ? '김 나는' : ''].filter(Boolean).slice(0, 2);
+const looks = (l) => [l.broken ? '조각난' : '', l.lit >= 2 ? '불붙은' : l.lit === 1 ? '숯이 된' : l.burnt ? '그을린' : '', l.foul ? '상한' : '', l.cooked && !l.burnt ? '익은' : '', l.wet ? '젖은' : '', l.thin >= 0.5 ? '바싹 마른' : l.thin ? '쪼그라든' : '', l.toast ? '구수한' : '', l.steam ? '김 나는' : ''].filter(Boolean).slice(0, 2);
 /* ── 고른 하루 ── */
 let D, T, DAY = 0, tab = '판단', cat = null, feel = 'sore', open = null, playing = false, speed = 1;
 const SPEEDS = [['1초에 10초', 10], ['1초에 1분', 60], ['1초에 5분', 300], ['1초에 20분', 1200]];
@@ -335,7 +335,7 @@ const brief = (d) => { const was = D; D = d; const s = total(); D = was; return 
 const about = (d) => `${span(d.end - d.t0)} · 고른 것 ${d.picks.length}번 · ${d.mem ? `처음 기억: ${esc(d.mem)}` : '처음 기억: 엔진에 있는 것'} · 엔진 ${esc(d.at)}`;
 $('day').onclick = () => sheet('어느 하루를 볼까', DAYS.map((d, i) => `<button class="day" data-day="${i}" aria-pressed="${i === DAY}"><b>${esc(d.name)}</b><br><span>${esc(brief(d))}</span><br><span class="sub">${about(d)}</span></button>`).join(''));
 $('help').onclick = () => sheet('읽는 법', `<p>한 사람이 작은 마당에서 산 하루다. 때마다 무엇을 느끼고, 무엇무엇을 견주어, 왜 그것을 골랐고, 정말 어떻게 되었는지를 본다. 엔진이 견준 그대로이고, 이상한 것도 가리지 않았다.</p>
-<h3>위의 그림</h3><ul><li>초록 점과 점선: 고른 것을 하러 가는 데. 흰 점의 번호는 견준 것의 번호다.</li><li>흐린 줄: 지난 일 분 반 동안 걸어온 길.</li><li>빨간 점선 동그라미: 거기 있는 줄 알지만 없는 것.</li><li>물건을 누르면 무엇인지, 이 사람이 아는지가 나온다.</li></ul>
+<h3>위의 그림</h3><ul><li>초록 점과 점선: 고른 것을 하러 가는 데. 흰 점의 번호는 견준 것의 번호다.</li><li>흐린 줄: 지난 일 분 반 동안 걸어온 길.</li><li>빨간 점선 동그라미: 거기 있는 줄 알지만 없는 것.</li><li>「익은」 「조각난」은 참으로 그런 것이다. 이 사람은 겉모습만 안다.</li><li>물건을 누르면 무엇인지, 이 사람이 아는지가 나온다.</li></ul>
 <h3>고르는 법</h3><p>할 만한 것을 모두 내고, 어느 것부터 하면 앞으로 견딜 불편이 가장 적을지를 견준다. 불편은 느낌이 심할수록 가파르게 크다. 느낌 50은 12.5, 70은 34, 100은 100이고, 이것을 견디는 분마다 더한다.</p><p>막대는 자릿수를 따른다. 열 배 큰 수라도 한 칸쯤만 길다. 「풀려고」는 그 자리에 선 채로 있는 것보다 가장 많이 나아질 줄 아는 느낌이다. 그래서 풀려고 한 느낌이 오르기도 한다. 그 셈에 드는 「무엇을 하면 느낌이 얼마나 달라지더라」가 앎이다.</p>
 <ul><li><span class="tag">처음 기억 · n판</span> 태어날 때 물려받은 것. 이 세계의 법칙을 n판 겪게 해서 얻었다. 손으로 적은 것이 아니다.</li><li><span class="tag own">겪어서 고침</span> 살면서 달라진 것을 보고 고친 것.</li><li><span class="tag warn">겪은 적 없음</span> 모르는 것. 가장 닮은 것에 비춰 어림한다.</li></ul>
 <h3>이상한 때</h3><ul>${CATS.map(([k, s]) => `<li><b>${k}</b>: ${s}. 누를 때마다 다음으로 간다.</li>`).join('')}</ul>

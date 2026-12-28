@@ -40,7 +40,7 @@ const w = yard({ n: N, ...(Y.food?.[0] === '마' ? {} : { top: TOP }), ...(Y.foo
   now = w.own.time.read.now,
   /* 참으로 어떤가. 이 사람이 알아보는 것과는 다르다(속이 익은 것은 겉으로 다 안 보인다) */ truly = (o) => {
     const b = w.own.fire.read.of(o.k),
-      q = { lit: b && w.bench.from.burn.shows(o.k) ? (b.ember ? 1 : b.W < 12000 ? 2 : b.W < 200000 ? 3 : 4) : 0, burnt: o.s.burnt, wet: o.s.wet > 0.25 ? o.s.wet : 0, thin: o.s.sere > 0.2 ? o.s.sere : 0, foul: o.s.rot > 0.15 ? o.s.rot : 0, cooked: o.s.set > 0.5 ? 1 : 0 };
+      q = { lit: b && w.bench.from.burn.shows(o.k) ? (b.ember ? 1 : b.W < 12000 ? 2 : b.W < 200000 ? 3 : 4) : 0, burnt: o.s.burnt, wet: o.s.wet > 0.25 ? o.s.wet : 0, thin: o.s.sere > 0.2 ? o.s.sere : 0, foul: o.s.rot > 0.15 ? o.s.rot : 0, cooked: o.s.set > 0.5 ? 1 : 0, /* 깨지거나 잘려 제 모양이 아니다 */ broken: o.shape ? 1 : 0 };
     return Object.fromEntries(Object.entries(q).filter(([, v]) => v >= 0.05).map(([k, v]) => [k, r(v)]));
   };
 fs.mkdirSync(path.dirname(path.resolve(FILE)), { recursive: true });
