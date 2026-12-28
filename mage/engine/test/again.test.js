@@ -2,7 +2,6 @@
 // 검토마다 다른 물건에서 같은 잘못이 나왔다(34-1-3 · 41-2-1 · 43-1 · 43-4 · 장부-바 · 장부-사). 물건이 아니라 되풀이 자체를 잰다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { yet } from './yet.js';
 import { day, eve, gulp, kindsOf, scat, spots, tale, dim, like, those } from './lives.js';
 const MANY = 10,
   /* 세계를 만들기만 하고 돌리지 않는다 */ STILL = { H: 0 };
