@@ -1,31 +1,32 @@
-// 한 사람의 하루를 까닭과 함께 뽑는다. node tools/why.mjs <시간> <시작하는 시> <하루.json>(한 시간 살 때마다 고쳐 적는다. 안 대면 끝에 화면으로 낸다) · 화면으로 굽는 것은 tools/whypage.mjs
+// 한 사람의 하루를 까닭과 함께 뽑는다. node tools/why.mjs <시간> <시작하는 시> <하루.json>
+// 십 분 살 때마다 <하루.json>.save 에 세계째 적어 둔다. 끊기면 같은 명령을 다시 부른다. 적어 둔 데서 잇는다 · 화면으로 굽는 것은 tools/whypage.mjs
 // 때마다 무엇을 느끼고, 무엇무엇을 견주어 무엇을 골랐고, 그 까닭이 된 앎은 어디서 왔고, 정말 어떻게 되었나
 // 세계도 마음도 건드리지 않는다. 엔진이 들여다보라고 내놓은 것(think 의 compared, life 의 looked)만 읽는다
 // 땅은 시험에 쓰는 마당 하나(개울 · 침대 · 양동이 · 마 · 나뭇가지 · 불붙은 토막)다. 마을은 여기서 돌리지 않는다
 import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { yard, K, B } from '../scenes/tmp/kit.mjs';
 import { compared } from '../engine/2-mind/think.js';
 import { looked } from '../engine/2-mind/parts/life.js';
 import { make as marks } from '../engine/2-law/sense/marks.js';
 const [H = 24, start = 6] = process.argv.slice(2, 4).map(Number),
-  FILE = process.argv[4],
+  FILE = process.argv[4] ?? 'out/하루.json',
+  SAVE = FILE + '.save',
+  /* 끊겼던 데 */ old = fs.existsSync(SAVE) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(SAVE))) : null,
   SEE = { water: [5, 7, -2.5, 2.5], half: 8 },
   FIRE = [-0.8, 0, 2],
   r = (v, d = 1) => (typeof v === 'number' ? Math.round(v * 10 ** d) / 10 ** d : v),
   each = (o, f) => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, f(v)])),
   few = (o, least = 0.05) => Object.fromEntries(Object.entries(o ?? {}).filter(([k, v]) => k !== 'sec' && Math.abs(v) >= least).map(([k, v]) => [k, r(v, 2)]));
-const w = yard({ n: 12, H: 0, h: start, x: SEE.water[0], pick: ['디딤나무'], who: { nature: { 성미: 0.3 }, clad: [{ kind: '옷' }] }, more: [{ kind: '디딤나무', at: { p: FIRE } }, ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: '나뭇가지', at: { p: [-1.2 + i * 0.25, 0, -2] } }))], init: (w) => w.own.fire.do.light({ k: w.T.all().find((o) => o.kind === '디딤나무').k, t: w.own.time.read.now() }) }),
+const w = yard({ n: 12, H: 0, h: start, saved: old?.world, x: SEE.water[0], pick: ['디딤나무'], who: { nature: { 성미: 0.3 }, clad: [{ kind: '옷' }] }, more: [{ kind: '디딤나무', at: { p: FIRE } }, ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: '나뭇가지', at: { p: [-1.2 + i * 0.25, 0, -2] } }))], init: (w) => old || w.own.fire.do.light({ k: w.T.all().find((o) => o.kind === '디딤나무').k, t: w.own.time.read.now() }) }),
   me = w.k(1),
   M = w.bench.minds.get(me),
   now = w.own.time.read.now,
   X = marks({ things: w.T, fire: w.own.fire.read, from: w.bench.from }, { kinds: B.kinds, mats: B.mats }, { kinds: K.kinds });
-const picks = [],
-  keeps = [],
-  learned = [],
-  acts = [],
-  kin = {},
-  beliefs = {};
+fs.mkdirSync(path.dirname(path.resolve(FILE)), { recursive: true });
+const { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel } = old?.log ?? { picks: [], keeps: [], learned: [], acts: [], kin: {}, beliefs: {}, things: {}, last: {}, body: [], feel: [] };
 // 닮은 것의 번호를 겪은 모습으로 푼다
 const kinOf = (C, i) => {
   if (i === undefined || i === null || kin[i]) return;
@@ -66,7 +67,7 @@ const wrong = (m, C) => {
     out = (A, B) => A.filter((a) => !B.some((b) => b.like === a.like && far(a, b) < 0.4)).map((a) => [a.like, r(a.p[0]), r(a.p[2]), ...(a.t ? [a.t] : [])]);
   return { ghost: out(L, T), blind: out(T, L) };
 };
-let odd = 0;
+let odd = old?.odd ?? 0;
 const judge = M.judge,
   receive = M.receive;
 M.judge = () => {
@@ -116,11 +117,7 @@ M.receive = (v) => {
   return a;
 };
 // 참으로 어떤가. 달라진 때만 적는다
-const ids = new Map(),
-  things = {},
-  last = {},
-  body = [],
-  feel = [];
+const ids = new Map(old?.ids);
 const id = (k) => ids.get(k) ?? ids.set(k, ids.size).get(k);
 const shot = () => {
   const t = now(),
@@ -149,7 +146,7 @@ const shot = () => {
   last.me = j;
   return moves;
 };
-const t0 = now(),
+const t0 = start * 3600,
   end = t0 + H * 3600;
 const at = (() => {
   try {
@@ -158,9 +155,13 @@ const at = (() => {
     return '';
   }
 })();
-const all = () => JSON.stringify({ start, H, t0, end: now(), at, see: SEE, nature: M.save().nature, odd, picks, keeps, learned, acts, things, body, feel, kin, beliefs });
+const put = () => fs.writeFileSync(FILE, JSON.stringify({ start, H, t0, end: now(), at, see: SEE, nature: M.save().nature, odd, picks, keeps, learned, acts, things, body, feel, kin, beliefs })),
+  keep = () => {
+    fs.writeFileSync(SAVE + '~', zlib.gzipSync(JSON.stringify({ world: w.save(), log: { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel }, odd, ids: [...ids], next }), { level: 1 }));
+    fs.renameSync(SAVE + '~', SAVE);
+  };
 let quiet = 0,
-  next = t0;
+  next = old?.next ?? t0;
 const began = Date.now();
 while (now() < end) {
   quiet = shot() ? 0 : quiet + 1;
@@ -168,11 +169,12 @@ while (now() < end) {
     const s = w.bench.sense.near(me);
     feel.push([now(), ...['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'].map((g) => r(s.self.g[g], 0)), r(s.light ?? 0, 2), r(s.self.sick, 0)]);
     next += 600;
-    if (FILE && (next - t0) % 3600 === 600) fs.writeFileSync(FILE, all());
-    if (FILE) process.stderr.write(`${((now() - t0) / 3600).toFixed(1)}시간 · 고른 것 ${picks.length} · ${Math.round((Date.now() - began) / 1000)}초\n`);
+    keep();
+    if ((next - t0) % 3600 === 600) put();
+    process.stderr.write(`${((now() - t0) / 3600).toFixed(1)}시간 · 고른 것 ${picks.length} · ${Math.round((Date.now() - began) / 1000)}초\n`);
   }
   w.run(Math.min(end - now(), quiet > 3 ? 10 : 2));
 }
 shot();
-if (FILE) fs.writeFileSync(FILE, all());
-else console.log(all());
+put();
+console.log('끝까지 살았다: ' + FILE);
