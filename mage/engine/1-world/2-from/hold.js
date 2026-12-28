@@ -2,7 +2,7 @@
 import { touch, grounded, SUNK, TOUCH } from '../../0-kernel/touch.js';
 import { rooted } from '../../0-kernel/strain.js';
 import { firmness } from '../../0-kernel/force.js';
-import { spin, moved } from '../../0-kernel/shape.js';
+import { spin, moved, hull, apart } from '../../0-kernel/shape.js';
 import { spanOf, springOf, plateOf } from '../../0-kernel/harm.js';
 import { longOf } from '../../0-kernel/cleave.js';
 // 홈에 끼우고 쐐기를 박은 이음 하나가 버티는 힘(N). 옛 집의 이음은 끈 일흔다섯 번 감은 만큼이었다(stood.js 의 ties 75 × 끈 한 번 170N)
@@ -219,19 +219,27 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const b = bodies.of(who);
     return b.alive && !b.asleep ? 40 * b.strong * (1 - 0.7 * Math.min(1, (b.wounds.arm ?? 0) / 100)) : 0;
   };
+  // 지금 손에 남은 힘(kg). 버티던 팔은 지친 만큼 못 든다
+  const grasp = (who) => lift(who) * (1 - bodies.of(who).arm.weak / 100);
+  // 이 사람의 손이 받치고 있는 무게(kg). 여럿이 들면 힘만큼 나누고, 한쪽 끝이 땅에 끌리면 땅이 반을 받친다. 잠정
+  const bearing = (who) =>
+    things.held(who).reduce((s, o) => {
+      const all = o.at.hand.reduce((n, h) => n + lift(h), 0);
+      return s + (all > 0 ? (things.load(o.k) * lift(who)) / all / (o.at.low ? 2 : 1) : 0);
+    }, 0);
   // 쥔 이들이 이것을 어떻게 드나. 반듯이 들면 {}, 힘은 되지만 무게중심이 쥔 데들 사이에 없어 한쪽 끝이 처지면 { low 그 끝 }, 힘이 모자라면 null
   // 손은 드는 만큼 누를 수도 있다. 두 손을 벌려 쥔 만큼은 혼자서도 비트는 힘을 버틴다
   const heave = (k) => {
     const { hand, g } = things.of(k).at,
       W = things.load(k);
-    if (hand.reduce((s, h) => s + lift(h), 0) < W - 0.01) return null;
+    if (hand.reduce((s, h) => s + grasp(h), 0) < W - 0.01) return null;
     if (!g) return {};
     const f = things.form(k),
       c = inner(k).c,
       q = things.at(k, time.now()).q,
       up = spin([-q[0], -q[1], -q[2], q[3]], [0, 1, 0]),
       n = [0, 1, 2].filter((i) => Math.abs(up[i]) < 0.7).sort((i, j) => f.hi[j] - f.lo[j] - f.hi[i] + f.lo[i])[0],
-      /* 손마다 [잰 점, 버티는 힘] */ L = g.flatMap(([h, p]) => [-1, 1].map((s) => [p[n] + s * APART * bodies.of(h).tall, lift(h) / 2])),
+      /* 손마다 [잰 점, 버티는 힘] */ L = g.flatMap(([h, p]) => [-1, 1].map((s) => [p[n] + s * APART * bodies.of(h).tall, grasp(h) / 2])),
       /* 무게를 다 들면서 한쪽으로 가장 멀리 버틸 수 있는 데 */ most = (side) => {
         let left = W + L.reduce((s, x) => s + x[1], 0),
           m = 0;
@@ -280,12 +288,17 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       c = Math.min(...V.map((v) => (v >= -0.01 ? Math.max(0, v) : Infinity)));
     return !m.stiff || long.h < 3 * X[0].h || !(a * c > 0) ? Infinity : spanOf({ stiff: m.stiff, r: f.parts[0].r, wide, th: X[0].h, a, b: c });
   };
-  // 이 몸을 위에서 누르는 무게(kg). 여럿이 받치는 것은 받치는 수만큼 나눠 진다
+  // 이 몸을 위에서 누르는 무게(kg). 나 없이도 다른 받침들이 무게중심을 둘러싸고 있으면 스친 것이지 얹힌 것이 아니다. 아니면 받치는 수만큼 나눠 진다
   const burden = (who) => {
-    const U = new Set(touches(who).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k));
-    return [...U].reduce((s, i) => s + things.load(i) / Math.max(1, new Set(touches(i).filter((x) => x.n[1] > LEAN).map((x) => x.k)).size), 0);
+    const over = (i) => {
+      const U = touches(i).filter((x) => x.n[1] > LEAN),
+        P = U.filter((x) => x.k !== who).flatMap((x) => x.P.map((p) => [p[0], p[2]])),
+        c = spot(i, inner(i).c);
+      return P.length > 2 && apart(hull(P), c[0], c[2]) < 0 ? 0 : things.load(i) / Math.max(1, new Set(U.map((x) => x.k)).size);
+    };
+    return [...new Set(touches(who).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k))].reduce((s, i) => s + over(i), 0);
   };
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
-  return { flex, jolt, named, sound, root, seat, lift, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
+  return { flex, jolt, named, sound, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
 };

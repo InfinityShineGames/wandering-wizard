@@ -37,8 +37,9 @@ export const tour = (K, bad, r) => {
     c = b.c + bad.reduce((s, [q, room]) => s + Math.min(q / b.every, room), 0);
   return c < a.c ? { ...b, c } : a;
 };
-// 1분 움직이는 데 드는 것: 오른 지침이 다음 잠까지, 그리고 그 잠이 풀 때까지 남아 못 견디는 만큼 + 타고난 귀찮음. left 잠까지 남은 분
-export const toil = (tired, left, lazy, climb = 0.071) => lazy + slope(tired) * climb * (left + tired / 0.172 / 2);
+// 1분 걷는 데 드는 것: 오른 지침이 다음 잠까지, 그리고 그 잠이 풀 때까지 남아 못 견디는 만큼 + 타고난 귀찮음. left 잠까지 남은 분
+// up 걸으면 서 있을 때보다 분마다 더 지치는 만큼, down 누워 자면 분마다 풀리는 만큼. 둘 다 겪은 줄에서 온다(lore 의 bare). 뒤에 적힌 두 수는 사는 일(parts/life.js)이 넘겨줄 때까지만 있다
+export const toil = (tired, left, lazy, up = 0.071, down = 0.172) => lazy + slope(tired) * up * (left + tired / down / 2);
 // 지금부터 t 분 뒤까지의 앞날을 다 더한 무게. 먼 앞날일수록 1 / (1 + 때/H) 로 가볍다. 사람은 이렇게 깎아 본다(쌍곡선 할인). 끝은 한 해
 export const weight = (t, H) => H * ln(1 + Math.min(t, END) / H);
 export const ALL = END;
