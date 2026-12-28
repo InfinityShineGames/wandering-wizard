@@ -1,5 +1,5 @@
 // 자세를 바꾸는 몸. 몸이 들어설 데에 있는 것은 몸이 미는 힘을 받고, 몸은 그만큼 도로 눌린다. 들리는지 · 미끄러지는지 · 끊기는지 · 부러지는지 · 끄떡없는지는 받침과 떨어짐의 법칙이 그 힘으로 정한다
-import { moved, boxOf, overlap, facing, spanAt } from '../../0-kernel/shape.js';
+import { moved, boxOf, overlap, facing, spanAt, lowOver } from '../../0-kernel/shape.js';
 import { SHIFT, TAKES } from '../../0-kernel/body.js';
 import { FULL, might } from './pushes.js';
 import { RISE, SQUEEZE } from './under.js';
@@ -36,9 +36,8 @@ export const make = ({ things, bodies, kinds, truth, time, up, glide }) => {
         .map((b, i) => ({ ...b, i }))
         .filter((b) => {
           if (matOf(o, b.i)?.soft) return false;
-          const low = b.c[1] - b.e[1],
-            in2 = low > m.p[1] + RISE && B.some((a) => overlap(b, a) > SQUEEZE),
-            on = low > top - NEAR && low < (still ? top : now) + NEAR && A.some((a) => over(a, b));
+          const in2 = B.some((a) => overlap(b, a) > SQUEEZE && lowOver(b, a) > m.p[1] + RISE),
+            on = A.some((a) => over(a, b) && ((low) => low > top - NEAR && low < (still ? top : now) + NEAR)(lowOver(b, a)));
           bars ||= in2 || (on && still);
           return in2 || on;
         })

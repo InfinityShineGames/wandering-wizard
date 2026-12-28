@@ -1,9 +1,10 @@
 // 삼키기. 입에 넣은 것이 몸속으로 간다. 끊기면 그때까지 삼킨 만큼은 몸속에 있다. 배가 부른지는 몸속에 든 것이 정한다
 // 온전한 것은 제 손에 있거나 입이 닿아야 하고, 한입에 들어가거나 베어 물 수 있어야 한다. 배가 차면 더 안 들어간다
-import { eyeOf } from '../0-kernel/arm.js';
+import { bowOf, eyeOf, spans } from '../0-kernel/arm.js';
 import { bellyOf } from '../0-kernel/body.js';
 import { TEETH } from '../0-kernel/stuff.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.still', 'things.form', 'things.firm', 'things.kg', 'things.dry', 'things.fed', 'things.lump', 'bodies.of', 'time.now', 'from.find', 'from.pool', 'from.others'], submit: ['things.move', 'things.gain', 'ground.pour'] };
+import { clasp } from '../1-world/2-from/pushes.js';
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.still', 'things.form', 'things.firm', 'things.kg', 'things.dry', 'things.fed', 'things.lump', 'bodies.of', 'time.now', 'from.find', 'from.pool', 'from.others', 'from.pushes'], submit: ['things.move', 'things.gain', 'ground.pour'] };
 // 씹어 삼키는 빠르기 kg/s: 빵 0.34kg을 2분에. 마시는 빠르기: 0.25L를 4초에. 지금 엔진의 값
 // 흐르는 것도 낟알과 죽은 씹는다. 이보다 무른 것(Pa)만 그대로 넘어간다. 잠정
 const CHEW = 0.34 / 120,
@@ -30,8 +31,17 @@ export const make = (read, submit, truth, known) => {
     }
     if (bodies.of(k)) return false; /* 산 몸은 통째로 한 몸이다. 깨무는 것은 힘의 일이다 */
     if (!f.flows && f.wide > BITE && things.firm(k) > TEETH) return false;
-    if (o.at.hand?.includes(who)) return true;
-    const e = eyeOf(things.at(who, time.now()).p, things.pose(who), bodies.of(who).tall);
+    const t = time.now(),
+      up = things.pose(who),
+      e = eyeOf(things.at(who, t).p, up, bodies.of(who).tall);
+    if (o.at.hand?.includes(who)) {
+      /* 혼자 쥔 것은 입으로 가져온다. 함께 쥔 것에는 허리를 굽혀 입을 대고, 딴 손은 팔이 닿는 데까지만 따라온다. 내 손아귀보다 세게 당기는 손에서는 못 가져온다 */ const H = o.at.hand.filter((h) => h !== who),
+        [x, z] = [p[0] - e[0], p[2] - e[2]],
+        n = Math.sqrt(x * x + z * z) || 1,
+        s = Math.min(1, (bowOf(up, bodies.of(who).tall)?.[0] ?? 0) / n),
+        q = [e[0] + x * s, e[1], e[2] + z * s];
+      if (!H.length || (H.every((h) => spans(things.at(h, t).p, things.pose(h), bodies.of(h).tall, q)) && from.pushes(k).reduce((n, f) => n + (f.who === who ? 0 : Math.sqrt(f.F[0] * f.F[0] + f.F[1] * f.F[1] + f.F[2] * f.F[2])), 0) <= clasp(bodies.of(who)))) return true;
+    }
     return (p[0] - e[0]) * (p[0] - e[0]) + (p[1] - e[1]) * (p[1] - e[1]) + (p[2] - e[2]) * (p[2] - e[2]) < MOUTH * MOUTH;
   };
   // 삼킬 것 { k, o, r 빠르기, n 배에 들어가는 만큼 } 이나 { pool, r, n }
@@ -42,7 +52,7 @@ export const make = (read, submit, truth, known) => {
       return w ? { pool: w, r: SIP, n: Math.min(w.kg, left(who)) } : null;
     }
     const o = things.of(f.k);
-    /* 둘이 쥔 것은 혼자 못 삼킨다 */ if (o.at.hand?.length > 1 || !can(who, f.k, f.p)) return null;
+    if (!can(who, f.k, f.p)) return null;
     return { k: f.k, o, r: rate(f.k), n: Math.min(o.n, left(who) / things.lump(f.k, 1)) };
   };
   const want = (g, who, sec) => {
