@@ -99,7 +99,7 @@ export const make = (read, submit, truth) => {
         const a = h === null ? p : [p[0], h, p[2]],
           { P, off } = course(o.k, a, T);
         if (off && !b) {
-          submit(from.edge.off(o.k), o.k);
+          submit(from.edge.off(o.k, truth.why.gone), o.k);
           continue;
         }
         if (P.length > 1) submit([['things.move', o.k, o.n, o.at, { way: P, from: t, v: len(P) / T, end: t + T, q: w.q, floats: 1 }]], o.k);

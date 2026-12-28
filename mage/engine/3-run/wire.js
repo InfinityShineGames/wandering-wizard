@@ -262,7 +262,7 @@ export const wire = (land, { seed, strict }) => {
       bath: sunk.bath,
       pond: sunk.pond,
       // 땅의 끝을 넘은 것이 하는 일들
-      edge: edgeOf({ things: T, bodies: own.bodies.read, joins: own.joins.read, ground: own.ground.read, time: own.time.read, truth }),
+      edge: edgeOf({ things: T, bodies: own.bodies.read, joins: own.joins.read, ground: own.ground.read, time: own.time.read }),
       sea: sunk.pool,
       deep: sunk.deep,
       soak,
