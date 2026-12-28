@@ -23,7 +23,7 @@ await play({
         if (got !== null && off === null && !w.T.held(w.k(1)).length) off = t - got;
         if (got !== null && [10, 30, 70, 300, 600, 1200].includes(t - got)) L.push(`${t - got}초 ${hurt(w)}${w.T.held(w.k(1)).length ? '' : '(놓음)'}`);
       }
-      say('길이', 2 * half + 'm', '| 쥔 때', got ?? '못 쥠', '| 쥔 뒤의 상처', L.join(' · '), '| 놓은 때', off === null ? '안 놓음' : off + '초', '| 가장 아팠던 때', r(pain, 0), '| 쥐기', JSON.stringify(w.did(1).filter((d) => d.how === 'grip').slice(0, 2).map((d) => d.no ?? '됨')));
+      say('길이', 2 * half + 'm', '| 쥔 때', got ?? '쥐자마자 놓음', '| 쥔 뒤의 상처', L.join(' · '), '| 놓은 때', off === null ? '안 놓음' : off + '초', '| 가장 아팠던 때', r(pain, 0), '| 끝의 상처', hurt(w));
     }
   }],
   '37-1-3': ['다 젖은 옷을 불꽃 곁 0.5m · 3m에 두 시간 두고, 홀로 둔 판과 견주는 도구(tools/raise)로 잰다. 고장: 3m 밖의 불이 옷을 말린다고 배운다. 바른 답: 3m는 홀로와 같아 적히는 것이 거의 없고 0.5m만 적힌다', () => {
@@ -51,13 +51,14 @@ await play({
     say('되는대로 만든 5000쌍에서 더 잃는 차례를 고른 수', bad, '(나눗셈이면', badOld + ')', '| 잃은 것을 다 더하면 가장 좋은 차례의', r(lost / best, 3) + '배');
   }],
   '40-3-5아': ['목마름 60인 이가 물 1.2kg을 마신다. 고장: 한 번에 주는 것을 네 시간에 나눠 적어, 마셔도 목마름이 느는 줄 안다. 바른 답: 마시면 그 자리에서 한꺼번에 주는 줄 알고, 정말 그만큼 준다', () => {
-    const w = place({ h: 10, water: 1.5, sky: { wind: 1, air: { day: 20, night: 20 } }, who: { body: { thirst: 60, hunger: 5 } } });
-    let b0 = null, before = 60;
-    for (let t = 0; t < 1200 && !b0; t++) { before = body(w).g.thirst; w.run(1); b0 = w.did(1).find((q) => q.do === 'gulp' && q.n > 0); }
-    w.run(60);
-    const real = body(w).g.thirst;
-    const q = mind(w), water = q.B.things(q.m).find((s) => s.like === '개울물'), e = q.R.eats(q.m, water.kin), up = q.R.rise(q.m, 'thirst') * 60;
-    say('마신 것', r(b0?.n ?? 0), 'kg', r(b0?.sec ?? 0), '초 | 목마름', r(before, 0), '→ 한 분 뒤', r(real, 0), '| 1kg에 줄 줄 아는 만큼', r(e.thirst, 1), '· 저절로 한 시간에 느는 줄 아는 만큼', r(up, 1), '| 1.2kg 마시고 네 시간 뒤에는', r(60 + e.thirst * 1.2 + up * 4, 0), '일 줄 안다(안 마시면', r(60 + up * 4, 0) + ')');
+    const start = () => place({ h: 10, water: 1.5, sky: { wind: 1, air: { day: 20, night: 20 } }, who: { p: [0.9, 0, 0], body: { thirst: 60, hunger: 5 } }, force: [[]] }), think = (w) => { const q = mind(w), s = q.B.things(q.m).find((s) => s.like === '개울물'); return r(q.R.eats(q.m, s.kin).thirst, 1); };
+    const run = (kg) => {
+      const w = place({ h: 10, water: 1.5, sky: { wind: 1, air: { day: 20, night: 20 } }, who: { p: [0.9, 0, 0], body: { thirst: 60, hunger: 5 } }, force: [[...(kg ? [{ act: { do: 'gulp', what: { p: [1.75, -0.05, 0.25], like: '개울물' }, n: kg } }] : []), rest(90000)]] }), L = [], b = think(w);
+      for (const t of [60, 600, 1800, 3600, 7200, 14400]) { w.run(t - (L.at(-1)?.[0] ?? 0)); L.push([t, r(body(w).g.thirst, 0)]); }
+      return { b, a: think(w), ate: r(w.did(1).filter((d) => d.do === 'gulp').reduce((s, d) => s + (d.n ?? 0), 0)), L: L.map(([t, v]) => `${t / 60}분 ${v}`).join(' · ') };
+    };
+    void start;
+    for (const kg of [1.2, 0]) { const o = run(kg); say(kg ? '마심 ' + o.ate + 'kg' : '안 마심', '| 정말 목마름(60에서)', o.L, '| 1kg에 줄 줄 아는 만큼: 마시기 앞', o.b, '네 시간 뒤', o.a); }
   }],
   '40-4-1': ['사람의 특성 하나만 바꾼다. 고장: 부지런 하나가 귀찮음 · 내다보는 만큼 · 목숨값을 다 정한다. 바른 답: 부지런은 움직이는 값만 바꾼다. 내다보는 만큼은 성미가 바꾼다. 다치는 값은 부지런으로 안 바뀐다', () => {
     const w = place({ h: 10, who: { body: { tired: 40, thirst: 40 } } });
@@ -72,7 +73,7 @@ await play({
   }],
   '42-0': ['밤 여덟 시, 1.5m 앞에 불붙은 가지, 곁에 재 2kg. 「재로 덮으면 여섯 시간 간다」를 처음 기억에 넣어 준다. 짝: 추운 밤에 추운 이 · 더운 밤에 하나도 안 추운 이. 고장: 안 추운 이도 똑같이 덮는다. 바른 답: 덮는다면 추운 이만 덮는다', () => {
     for (const [n, cold, air, know] of [['추운 밤, 추위 45', 45, 4, 1], ['더운 밤, 추위 0', 0, 26, 1], ['추운 밤, 그 앎 없음', 45, 4, 0]]) {
-      const w = place({ h: 20, mut: know ? lids : undefined, sky: { wind: 1, air: { day: air + 2, night: air } }, who: { body: { cold }, at: { bed: 1 }, clad: [{ kind: '옷' }] }, first: [{ kind: '나뭇가지', at: { p: [1.5, 0, -1.5] } }, { kind: '침대', at: { p: [-2, 0, 0] } }, ...[0, 1, 2, 3].map((i) => ({ kind: '나뭇가지', at: { p: [3 + i * 0.25, 0, -1.5] } })), { kind: '재', n: 2, at: { p: [2.2, 0, -1.2] } }], lit: [['나뭇가지', 0]] });
+      const w = place({ h: 20, mut: know ? lids : undefined, sky: { wind: 1, air: { day: air + 2, night: air } }, who: { p: [0, 0, -1.5], body: { cold }, at: { p: [0, 0, -1.5], dir: [1, 0] }, clad: [{ kind: '옷' }] }, first: [{ kind: '나뭇가지', at: { p: [1.5, 0, -1.5] } }, { kind: '침대', at: { p: [-2, 0, 0] } }, ...[0, 1, 2, 3].map((i) => ({ kind: '나뭇가지', at: { p: [3 + i * 0.25, 0, -1.5] } })), { kind: '재', n: 2, at: { p: [2.2, 0, -1.2] } }], lit: [['나뭇가지', 0]] });
       let n0 = 0, at = [];
       for (let i = 0; i < 180; i++) { w.run(60); const k = ash(w); if (k > n0) at.push(`${i + 1}분 ${k - n0}번`), (n0 = k); }
       say(n, '| 세 시간에 재를 놓은 수', n0, at.slice(0, 6).join(' '), '| 한 일', acts(w, 14), '| 끝 추위', r(w.mind(1).self.g.cold, 0));
@@ -80,7 +81,7 @@ await play({
   }],
   '42-0값': ['같은 밤. 불붙은 가지를 재로 덮는 것이 앞으로 사는 데 얼마나 덜어 주는 줄 아나. 앎만 바꾼다. 고장: 값이 쓸모가 아니라 숫자 90분에서 나와, 불이 쓸모없는 이도 똑같이 덮는다. 바른 답: 불 곁이 안 따뜻한 줄 알거나 밤이 안 추운 줄 아는 이에게는 0에 가깝다', () => {
     for (const [n, mut] of [['여느 이', () => {}], ['불 곁이 안 따뜻한 줄 아는 이', (l) => l.body.forEach((b) => b.b !== undefined && l.look[b.b].lit && (b.l = b.l.filter((x) => x.what === 'hurt' || x.what === 'sick')))], ['어떤 하늘에도 안 추운 줄 아는 이', (l) => l.body.forEach((b) => b.pose && b.l.forEach((x) => x.what === 'cold' && (x.rate = 0)))]]) {
-      const w = place({ h: 20, mut: (l) => (lids(l), mut(l)), sky: { wind: 1, air: { day: 6, night: 4 } }, who: { body: { cold: 45 }, at: { bed: 1 }, clad: [{ kind: '옷' }] }, first: [{ kind: '나뭇가지', at: { p: [1.5, 0, -1.5] } }, { kind: '침대', at: { p: [-2, 0, 0] } }, { kind: '재', n: 2, at: { p: [2.2, 0, -1.2] } }], lit: [['나뭇가지', 0]] });
+      const w = place({ h: 20, mut: (l) => (lids(l), mut(l)), sky: { wind: 1, air: { day: 6, night: 4 } }, who: { body: { cold: 45 }, at: { p: [0, 0, -1.5], dir: [1, 0] }, clad: [{ kind: '옷' }] }, first: [{ kind: '나뭇가지', at: { p: [1.5, 0, -1.5] } }, { kind: '침대', at: { p: [-2, 0, 0] } }, { kind: '재', n: 2, at: { p: [2.2, 0, -1.2] } }], lit: [['나뭇가지', 0]] });
       w.run(90);
       const q = mind(w), S = q.B.things(q.m), f = S.find((s) => s.like === '나뭇가지'), a = S.find((s) => s.like === '재'), T = q.F.world(q.m, S), on = q.F.world(q.m, q.F.moved(q.m, a, { p: [f.p[0], f.p[1] + 0.2, f.p[2]], on: f }, 0)), row = (T) => T.filter((t) => t.s === f).map((t) => `${Math.round(t.to)}분까지${t.hid ? '(덮임)' : ''}`).join();
       say(n, '| 불이 가는 줄 아는 때: 그대로', row(T), '· 덮으면', row(on), '| 앞으로 하루에 드는 것: 그대로', Math.round(q.V.living(q.m, T).sum), '· 덮으면', Math.round(q.V.living(q.m, on).sum), '| 덮어서 더는 것', Math.round(q.V.living(q.m, T).sum - q.V.living(q.m, on).sum));

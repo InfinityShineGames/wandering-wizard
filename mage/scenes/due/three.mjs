@@ -1,13 +1,13 @@
 // 고쳤다고 적힌 것이 지금도 나오는지 값으로 본다(늦은 탓 · 자다 데기 · 춥던 데 · 양동이 · 해 질 녘 · 앞날의 자). node scenes/due/three.mjs <지적 번호 …>. 엔진은 읽기만 한다
 // 줄마다 적은 「바른 답」은 돌리기 앞에 적었다
 import { place, body, hurt, now, acts, mind, play, say, r } from './kit.mjs';
-import { pose, rest, gulp } from '../../engine/test/kit.js';
+import { pose, rest, grip, gulp } from '../../engine/test/kit.js';
 const far = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]),
   grips = (w, like) => w.did(1).filter((d) => d.how === 'grip' && d.act.what?.like === like);
 await play({
   '45-늦음': ['마 하나를 먹고 몇 시간 뒤에 앓음이 30 는다. 짝: 안 먹고 앓는다. 고장: 삼키면 바로 장부를 닫아, 한참 뒤에 오는 것은 먹은 탓이 못 된다. 바른 답: 몇 시간 뒤라도 먹은 것을 조금 탓한다. 늦을수록 덜하고, 안 먹었으면 안 탓한다', () => {
     for (const [eat, h] of [[1, 0.5], [1, 3], [1, 6], [1, 10], [0, 3]]) {
-      const w = place({ h: 9, sky: { wind: 0, air: { day: 22, night: 22 } }, first: [{ kind: '마', at: { p: [0.4, 0, 0] } }], who: { body: { hunger: 40 } }, force: [[...(eat ? [gulp({ p: [0.4, 0, 0], like: '마' }, 1)] : []), rest(80000)]] });
+      const w = place({ h: 9, sky: { wind: 0, air: { day: 22, night: 22 } }, first: [{ kind: '마', at: { p: [0.4, 0, 0] } }], who: { body: { hunger: 40 } }, force: [[...(eat ? [grip([0.4, 0, 0], '마'), gulp({ hand: 0, like: '마' }, 1)] : []), rest(80000)]] });
       w.run(300);
       const ate = r(w.did(1).filter((d) => d.do === 'gulp').reduce((s, d) => s + (d.n ?? 0), 0));
       w.run(h * 3600 - 300);
@@ -20,7 +20,7 @@ await play({
   }],
   '50-3': ['졸림 85로 깊이 자는 이 곁에 불붙은 나뭇가지 셋. 제가 고르게 둔다. 고장: 데면서도 6분쯤 그대로 누워 있다. 바른 답: 데기 시작하면 곧 깨서 비켜난다. 멀리 있으면 그냥 잔다', () => {
     for (const d of [0.35, 0.6, 2]) {
-      const w = place({ h: 23, sky: { wind: 0, air: { day: 18, night: 18 } }, who: { at: { pose: 'lie' }, clad: [{ kind: '옷' }], body: { sleepy: 85, tired: 40 } }, first: [0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [d + 0.1 * i, 0.03 * i, 0.1 * i] } })), lit: [0, 1, 2].map((i) => ['나뭇가지', i]) }), k = w.k(1);
+      const w = place({ h: 23, sky: { wind: 0, air: { day: 18, night: 18 } }, who: { at: { pose: 'lie' }, body: { sleepy: 85, tired: 40 } }, first: [0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [d + 0.1 * i, 0.03 * i, 0.1 * i] } })), lit: [0, 1, 2].map((i) => ['나뭇가지', i]) }), k = w.k(1);
       w.own.bodies.do.sleep(k, now(w));
       const p0 = w.at(1);
       let up = null, off = null, first = null, h0 = 0;
@@ -30,7 +30,7 @@ await play({
         if (up === null && !body(w).asleep) (up = t), (h0 = hurt(w));
         if (off === null && far(w.at(1), p0) > 0.8) off = t;
       }
-      say('불까지', d + 'm', '| 처음 상한 때(초)', first ?? '없음', '깬 때', up ?? '안 깸', '그때 상처', h0, '비켜난 때', off ?? '안 비킴', '| 15분 뒤 상처', hurt(w), '산 채인가', body(w).alive, '|', acts(w, 8));
+      say('불까지', d + 'm', '| 처음 상한 때(초)', first ?? '없음', '깬 때', up ?? '안 깸', '그때 상처', h0, '비켜난 때', off ?? '안 비킴', '| 15분 뒤 상처', hurt(w), '불의 세기(kW)', r(w.bench.from.burn.fires().reduce((s, f) => s + f.W, 0) / 1000, 1), '산 채인가', body(w).alive, '|', acts(w, 8));
     }
   }],
   '55-3': ['침대 둘레 2m 안에 있으면 몸이 까닭 없이 식는다 · 안 식는다. 세 시간. 고장: 떠나면 거기가 추웠다는 것을 잊고 되돌아간다. 바른 답: 거기가 추운 데인 줄 남아, 떠난 뒤에도 거기 있으면 딴 데보다 추울 줄 안다', () => {
@@ -82,7 +82,6 @@ await play({
     const top = Math.max(...a.T.boxes(a.T.all().find((o) => o.kind === '양동이').k, now(a)).map((b) => b.c[1] + b.e[1])) || 0.3;
     for (const thirst of [30, 80]) {
       const w = place({ h: 10, water: 5, who: { p: [0, top + 0.001, 0], body: { thirst } }, first: [{ kind: '양동이', at: { p: [0, 0, 0] } }] }), k = w.T.all().find((o) => o.kind === '양동이').k;
-      w.run(2);
       const load = r(w.T.load(k), 0);
       w.run(3600);
       say('나) 목마름', thirst, '| 처음에 양동이에 실린 무게', load + 'kg', '| 쥐려 한 수', grips(w, '양동이').length, '안 된 것', grips(w, '양동이').filter((d) => d.no).length, '|', acts(w, 10));
