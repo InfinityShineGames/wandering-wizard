@@ -112,8 +112,11 @@ export const make = (C, lived) => {
   };
   const GRIP = new Map(lived.hands.filter((h) => h.in === undefined).map((h) => [h.a, h.got])),
     KEEP = new Map(lived.hands.filter((h) => h.in !== undefined).map((h) => [h.a + ' ' + h.in, h]));
+  // 같은 물건의 같은 모습이면 많고 적음이 달라도 하나로 친다
+  const SAME = L.map((q) => L.findIndex((o) => o.g === q.g && (o.wet ?? 0) === (q.wet ?? 0) && (o.lit ?? 0) === (q.lit ?? 0) && (o.burnt ?? 0) === (q.burnt ?? 0)));
   return {
     kin,
+    same: (i) => SAME[i],
     look: (i) => L[i],
     // 삼키면 하나마다 { hunger, thirst, … }
     eats: (i) => EAT.get(i) ?? null,
