@@ -11,20 +11,23 @@ import { TESTS, engine, proofs, put, unproved } from './village.mjs';
 import { gate, main } from './pulse.mjs';
 const T = path.resolve(fileURLToPath(new URL('../engine/test', import.meta.url)));
 const exact = (s) => '/^' + s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$/';
+/* 시험 하나가 끝날 때마다 그 이름을 바로 적는다. 보고 글은 파일이 다 끝나야 나올 때가 많아서 끊기면 아무것도 안 남는다 */ const EACH = 'data:text/javascript,' + encodeURIComponent("import { afterEach } from 'node:test'; import fs from 'node:fs'; afterEach((t) => t.passed && fs.writeSync(3, JSON.stringify(t.name) + '\\n'));");
 // 시험 파일 하나. 신호로 죽은 것도, 시험이 하나도 없는 것도 통과가 아니다. skip 앞서 통과해서 건너뛸 시험의 이름. { ok, n, sec, cut 끊겼나, done 통과한 이름, out }
 export const prove = (file, ms = Infinity, skip = []) =>
   new Promise((done) => {
     const t = Date.now(),
       /* 시험 속에서 불러도 돌게 한다 */ { NODE_TEST_CONTEXT, NODE_OPTIONS, ...env } = process.env,
-      p = spawn(process.execPath, [...skip.map((s) => '--test-skip-pattern=' + exact(s)), '--test-reporter=spec', file], { env, stdio: ['ignore', 'pipe', 'pipe'] }),
+      p = spawn(process.execPath, [...skip.map((s) => '--test-skip-pattern=' + exact(s)), '--import=' + EACH, '--test-reporter=spec', file], { env, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] }),
       late = ms < Infinity ? setTimeout(() => p.kill('SIGKILL'), ms) : null;
-    let out = '';
+    let out = '',
+      each = '';
+    p.stdio[3].on('data', (d) => (each += d));
     p.stdout.on('data', (d) => (out += d));
     p.stderr.on('data', (d) => (out += d));
     p.on('close', (code, cut) => {
       clearTimeout(late);
       const n = (k) => +(new RegExp(`ℹ ${k} (\\d+)`).exec(out)?.[1] ?? 0);
-      done({ ok: code === 0 && n('tests') + skip.length > 0 && !n('fail') && !n('cancelled'), done: [...skip, ...out.split('\n').flatMap((l) => /^✔ (.*) \([\d.]+ms\)$/.exec(l)?.[1] ?? [])], n: n('pass'), skip: n('skipped') + n('todo'), sec: Math.round((Date.now() - t) / 1000), cut: !!cut, out });
+      done({ ok: code === 0 && n('tests') + skip.length > 0 && !n('fail') && !n('cancelled'), done: [...skip, ...each.split('\n').filter(Boolean).map((l) => JSON.parse(l))], n: n('pass'), skip: n('skipped') + n('todo'), sec: Math.round((Date.now() - t) / 1000), cut: !!cut, out });
     });
   });
 if (main(import.meta.url)) await go(process.argv.slice(2));
