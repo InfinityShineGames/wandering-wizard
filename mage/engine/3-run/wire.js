@@ -257,7 +257,7 @@ export const wire = (land, { seed, strict }) => {
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };
   delete read.ledger;
   const sub = submitter(own, { strict, air: land.truth.why?.air });
-  /* 무엇이 바뀌면 부를지. 없는 이름을 적으면 조용히 안 불리므로 여기서 멈춘다 */ const changes = (n) => ['things.place', 'things.state', 'joins', 'ground'].includes(n) || ((m, f) => own[m]?.do[f] !== undefined)(...n.split('.'));
+  /* 무엇이 바뀌면 부를지. 없는 이름을 적으면 조용히 안 불리므로 여기서 멈춘다 */ const changes = (n) => ['things.place', 'things.state', 'joins', 'ground', 'feel'].includes(n) || ((m, f) => own[m]?.do[f] !== undefined)(...n.split('.'));
   const build = (L, name) => {
     for (const n of L.needs.on ?? []) if (!changes(n)) throw new Error(`${name}: 없는 바뀜 ${n}`);
     const may = new Set(L.needs.submit),

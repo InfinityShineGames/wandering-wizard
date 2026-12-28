@@ -43,7 +43,7 @@ test('겪은 것은 그때 지각한 모습으로 남는다: 썩은 마를 먹�
   assert.ok(good.know[fine] && !(good.know[fine].sick > 0), '성한 마를 먹은 짝은 성한 마의 앎이 는다');
 });
 test('역한 것은 겪어 본 것이든 아니든 그만큼 못 견딜 것이다: 냄새를 꺼리지 않는 사람이 여느 사람보다 제 똥을 갑절 넘게 삼킨다', () => {
-  /* 지키는 시험: 한 장면에서는 그날 어디 앉았느냐로 뒤집힌다(배고픔 64로 시작하면 앞의 엔진에서도 0.39와 0.34). 처음 배고픔 셋에서 삼킨 것을 더해 본다 */ const dung = (nature) => [56, 60, 64].reduce((sum, hunger) => sum + farm(0, 5 * 3600, nature, { hunger }).did(1).filter((d) => d.do === 'gulp' && d.act.what.like === '뒷거름').reduce((s, d) => s + (d.n ?? 0), 0), 0),
+  /* 지키는 시험: 한 장면에서는 그날 어디 앉았느냐로 뒤집힌다(배고픔 64로 시작하면 앞의 엔진에서도 0.39와 0.34). 처음 배고픔 다섯에서 삼킨 것을 더해 본다(여덟 칸으로 느끼면 하루에 덜 자주 돌아봐 한 사람이 덜 집는다) */ const dung = (nature) => [56, 64, 72, 80, 88].reduce((sum, hunger) => sum + farm(0, 5 * 3600, nature, { hunger }).did(1).filter((d) => d.do === 'gulp' && d.act.what.like === '뒷거름').reduce((s, d) => s + (d.n ?? 0), 0), 0),
     plain = dung({}),
     blunt = dung({ 끌림: 0 });
   assert.ok(blunt > 2 * plain && blunt > 0.6, `여느 ${plain}kg, 안 꺼리는 이 ${blunt}kg`);

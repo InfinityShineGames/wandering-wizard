@@ -2,6 +2,7 @@
 import { r1, r3 } from './marks.js';
 import { STUFFED } from '../../0-kernel/body.js';
 import { feel, gist, PLAIN } from '../../0-kernel/gist.js';
+import { pains, throbs } from '../../0-kernel/harm.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
 export const needs = { read: ['things.pose', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'bodies.of', 'from.feels', 'from.lift'] };
 export const make = ({ things, bodies, from }, truth, known, X) => ({
@@ -22,7 +23,8 @@ export const make = ({ things, bodies, from }, truth, known, X) => ({
         g,
         /* 배가 찬 만큼 0 ~ 1. 더 안 들어갈 만큼 찼으면 그런 줄 안다 */ belly: belly >= STUFFED ? 1 : Math.min(1 - feel(13) / 100, feel(100 * belly) / 100),
         sick: feel(b.sick),
-        wounds: Object.fromEntries(Object.entries(b.wounds).flatMap(([n, v]) => (feel(v) ? [[n, feel(v)]] : []))),
+        /* 상한 데가 욱신거리는 만큼 · 지금 아픈 만큼 0 ~ 100. 뒤의 것에는 닿아 있는 동안만 아픈 것이 든다 */ aches: feel(throbs(b)),
+        pain: feel(pains(b)),
         wet: feel(100 * (things.of(k).s.wet ?? 0)) / 100,
         hands: things.held(k).map((o) => ({ ...X.whole(o, me), ...(o.at.hand.length > 1 ? { with: o.at.hand.length - 1 } : {}) })),
         worn: things.worn(k).map((o) => X.whole(o, me)),

@@ -41,13 +41,18 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     let W = 0,
       Q = 0;
     for (const { a, n, S } of bonds.view(k).open) {
-      let q = 0;
+      let q = 0,
+        peak = -273;
       for (const f of F) {
         const d = [0, 1, 2].map((i) => f.p[i] - a[i]),
           far = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]),
           face = far > 1e-6 ? (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / far : 1;
-        if (face > 0 && ((f.W ?? 0) + (f.P ?? 0)) / (12.57 * far * far) > 1) q += face * burn.gives(f, a, 0, k);
+        if (face > 0 && ((f.W ?? 0) + (f.P ?? 0)) / (12.57 * far * far) > 1) {
+          q += face * burn.gives(f, a, 0, k);
+          peak = Math.max(peak, burn.hottest(f));
+        }
       }
+      /* 여럿에 둘러싸여도 가장 뜨거운 것의 겉이 내는 것보다 더는 못 받는다 */ if (q > 0) q = Math.min(q, loses(peak, sky.air(time.now())));
       W += S * q;
       Q += S * q * q;
     }

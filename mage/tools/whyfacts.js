@@ -313,6 +313,8 @@ export const WORDS = {
   'from.feels.of/cold': [B, '느끼는 추위', 'p100', ''],
   'from.feels.of/heat': [B, '느끼는 더위', 'p100', ''],
   'from.feels.of/breath': [B, '숨이 모자란 만큼', 'p100', ''],
+  'from.feels.stir': [B, '깨우는 힘', 'x', '모자라고 아픈 만큼을 다 더한 것'],
+  'from.feels.up': [B, '깨어 있을 만한가', 'x', '자는 이면 이것에 깨나'],
   'from.feels.belly': [B, '배가 찬 만큼', 'r', ''],
   'from.float.works': [B, '물에 떠 있으려면 내야 하는 힘', 'W', '0이면 가만히 있어도 뜬다'],
   'from.face.water/what': [W, '지금 마를 물이 있는 데', 'text', 'pool 고인 물 · film 겉에 묻은 물 · sap 속에 품은 물'],
