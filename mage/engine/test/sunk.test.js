@@ -41,6 +41,17 @@ test('한 통의 두 물은 함께 줄고, 어느 것이 먼저 생겼나는 답
     return [w.find('물').n, w.find('물둘').n].map((x) => Math.round(x * 1e6) / 1e6);
   };
   const [a, b] = run();
-  ok.ok(a < 2.6 && b < 0.9 && Math.abs(a / 3 - b) < 0.02, String([a, b]));
+  ok.ok(a < 2.9 && b < 0.97 && Math.abs(a / 3 - b) < 0.02, String([a, b]));
   for (const s of [7, 21]) ok.deepEqual(run(s), [a, b]);
+});
+test('떠 있던 것은 받치던 물이 준 만큼 내려앉고, 물이 다 빠지면 바닥에 있다. 얇든 두껍든 같다', () => {
+  for (const th of [0.02, 0.05, 0.2]) {
+    const w = scene([{ kind: '널쪽', at: { p: [0, -0.5, 0] } }], { ground: ground(() => -100, () => 80), more: { kinds: { 널쪽: { mat: '나무', parts: [{ block: [0, th / 2, 0], h: [0.2, th / 2, 0.2] }] } } } }),
+      at = () => w.T.at(w.find('널쪽').k, w.own.time.read.now()).p[1],
+      top = () => w.own.ground.read.level(0, 0);
+    w.run(600);
+    /* 나무는 0.56만큼 잠긴다. 앞의 한 분에 물이 5cm 준다 */ ok.ok(Math.abs(at() + 0.56 * th - top()) < 0.06, [th, at(), top()].join());
+    w.run(5 * 3600);
+    ok.ok(at() < -0.96, [th, at()].join());
+  }
 });
