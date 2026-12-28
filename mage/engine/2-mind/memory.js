@@ -2,7 +2,7 @@
 // 마음 m 은 글로 적을 수 있는 값뿐이다
 import { NEED, catches, points, index, hides, left, looks, upto, veils } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
-import { holds, PLAIN } from '../0-kernel/gist.js';
+import { holds, PLAIN, same } from '../0-kernel/gist.js';
 import { hazy } from '../0-kernel/light.js';
 import { bulk, STUFFED } from '../0-kernel/body.js';
 import { line, midOf, ahead } from '../0-kernel/path.js';
@@ -167,7 +167,7 @@ export const make = (C) => {
         const look = over(k.look && { ...k.look, n: k.n }, { ...o.look, n: o.look.n ?? 1 }, gap(eye, o.p)),
           n = look.n;
         /* 하나뿐인 것에는 수를 안 적는다 */ if (n === 1) delete look.n;
-        Object.assign(k, { like: o.like, p: o.p, q: o.q, look, n, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});
+        Object.assign(k, { like: o.like, /* 알던 자리와 어긋나지 않으면 알던 자리다 */ p: k.p && same(k.p, o.p, gap(eye, o.p)) ? k.p : o.p, q: o.q, look, n, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});
         seen.add('m' + k.id);
         sniff(o.like, o.look);
       }

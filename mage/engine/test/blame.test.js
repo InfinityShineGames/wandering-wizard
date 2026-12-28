@@ -49,10 +49,10 @@ test('잠깐 있은 것에 크게 온 것을 한 시간으로 늘려 믿지 않�
 });
 // 사용자가 하루 보기에서 찾은 아침(12-28 22:43 「거기 있으면 목마름이 줄었으니 줄었음을 배워야지」)
 test('목을 축이고 덜 축여졌으면 물이 덜 듣는 줄로 안다. 곁의 것 탓은 그 반도 안 된다', () => {
-  const w = day(() => {}, { h: 6, H: 0, body: { thirst: 15 } }),
+  const w = day(() => {}, { h: 6, H: 0, body: { thirst: 40 } }),
     /* 마를 먹기 앞까지 */ R = watch(w, 0.015).of('thirst');
-  ok.ok(w.mind(1).self.g.thirst < 15 && R.off > 3, '장면이 틀렸다 ' + JSON.stringify(R.off));
-  ok.ok(R.at((k) => k[0] === 'e') > R.off / 3, JSON.stringify([R.off, R.at((k) => k[0] === 'e')]));
+  ok.ok(w.mind(1).self.g.thirst < 40 && R.off > 3, '장면이 틀렸다 ' + JSON.stringify(R.off));
+  /* 느낌이 여덟 칸이라 한 번으로는 조금만 고친다. 많이 겪어 본 물이다 */ ok.ok(R.at((k) => k[0] === 'e') > R.off / 50, JSON.stringify([R.off, R.at((k) => k[0] === 'e')]));
   ok.ok(R.at((k) => k[0] !== 'e') < R.at((k) => k[0] === 'e') / 2, JSON.stringify([R.off, R.at((k) => k[0] !== 'e')]));
 });
 // 다섯 장면의 짝. 세계와 마음은 진짜고, 가만히 있게 하고 느낌 하나만 대본대로 준다. 까닭을 뒤집으면 배우는 것도 달라야 한다
@@ -90,7 +90,7 @@ test('까닭 모르게 숨이 차오르면 거기 있던 것들을 탓한다. �
   const thick = sits({ feel: { breath: line(0, 20, 120) } }).of('breath'),
     clear = sits().of('breath');
   ok.equal(clear.all, 0);
-  ok.ok(thick.all > 10, JSON.stringify(thick));
+  ok.ok(thick.all > 5, JSON.stringify(thick));
 });
 test('불 곁에서 내다본 것과 달랐어도 어긋난 만큼까지만 안다. 여기가 어떻다고 한 번 더 알지 않는다', () => {
   const m = sits({ sky: { air: { day: 14, night: 10 } }, h: 21, pose: 'sit', lit: '나뭇가지', first: [0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [0.07 * i, 0, 0.8 + 0.1 * i] } })), body: { cold: 40 }, feel: { cold: line(40, 35, 3600) } }).of('cold');

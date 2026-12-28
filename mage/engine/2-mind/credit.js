@@ -4,12 +4,12 @@
 // 저절로 그랬으려니 하기도 한다. 가만히 있어도 달라지던 느낌일수록, 오래 지났을수록 그렇다. 다친 데는 저절로 생기지 않으니 꼭 탓할 것을 찾는다
 // 많이 맞은 믿음은 굳는다(민간요법). 그러나 도무지 말이 안 되게 어긋나면, 겪어 본 것이 많았어도 그만큼 흔들린다
 // 바른 답을 넣어 주는 데는 없다. 무엇이 눈에 띄는지를 갈래마다 적어 둔 데도 없다
-const /* 이만큼도 안 다르면 다른 줄 모른다(0 ~ 100). 잠정 */ FEEL = 1,
-  /* 모르는 것 하나가 이만큼은 달라지게 할 수 있다고 여긴다. 잠정 */ WILD = 20,
+import { DULL } from '../0-kernel/gist.js';
+const /* 모르는 것 하나가 이만큼은 달라지게 할 수 있다고 여긴다. 잠정 */ WILD = 20,
   /* 저절로 달라졌을 만큼의 두 곱절을 넘으면(넓이로 넷) 아는 것이 틀린 것이다 */ SHOCK = 4;
 // 저절로 그쪽(way 1 느는 쪽 · -1 주는 쪽)으로 달라졌을 만큼: 한 시간 동안. 저절로 트이기만 하는 숨이 막혀 온 것은 저절로 그런 것이 아니다
 const own = (idle, doubt, way) => ((v) => (v / WILD) * (v / WILD) * doubt)(idle?.[way > 0 ? 0 : 1] ?? 0),
-  least = (FEEL * FEEL) / (WILD * WILD),
+  /* 느낌이 어림이라 어긋나는 만큼 */ least = (DULL * DULL) / (WILD * WILD),
   /* 얼마나 겪어 봤나. 겪어 본 것과 닮기만 한 것이면 안 닮은 만큼은 모른다 */ told = (c, g, idle, doubt, way) => c.n?.[g] ?? ((N) => (c.like === undefined || c.like >= 1 ? N : 1 / (1 - c.like + 1 / (1 + N)) - 1))((c.held ?? 0) / (least + own(idle[g], doubt, way)));
 // 그것이 느낌 g 를 한 번에 얼마나 나빠지게 할지 모르는 만큼. 많이 겪은 것일수록 작다. 아는 길이 없을 때 무엇부터 해 볼지를 이것이 가른다
 export const unsure = (c, g, { idle, doubt }) => WILD / Math.sqrt(1 + told(c, g, idle, doubt, 1));
@@ -41,7 +41,7 @@ export const credit = (cues, was, now, { h, idle, doubt }) => {
     let k = 1,
       U = L.map((c, i) => c.r / (1 + N[i]));
     const sum = () => U.reduce((s, u) => s + u, stray);
-    if (Math.abs(off) >= FEEL && L.length) {
+    if (off && L.length) {
       k = Math.max(1, (off * off) / (WILD * WILD * SHOCK * sum()));
       if (k > 1) shock = true;
       U = L.map((c, i) => c.r / (1 + N[i] / k));

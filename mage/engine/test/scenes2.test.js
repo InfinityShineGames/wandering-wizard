@@ -51,7 +51,7 @@ test('한 줌 쥐었다 도로 놓고 다시 쥐어도 남은 더미가 보인�
   let least = 9;
   for (let i = 0; i < 14; i++) {
     w.run(1);
-    ok.ok(Math.abs(seen(w) - lying(w)) < 0.02, `${i}: ${seen(w)} ${lying(w)}`);
+    /* 눈은 두 곱까지 어림한다. 어림의 가운데는 그 안에 든다 */ ok.ok(seen(w) < lying(w) * 1.45 && seen(w) > lying(w) / 1.45, `${i}: ${seen(w)} ${lying(w)}`);
     least = Math.min(least, lying(w));
     const b = world([man(1, [0, 0, 0.6])], F, P, { more: { kinds }, saved: w.save() });
     ok.equal(seen(b), seen(w));

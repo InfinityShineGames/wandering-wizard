@@ -70,7 +70,7 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
       b0 = see.lit(p, v.t),
       /* 여럿이면 다 모인 만큼 크게 보인다 */ g = fine(Math.max(f.wide, heap(o)), d, b0),
       n = much(o, v, g, catches(d, f.wide, b0)),
-      l = { ...(n !== 1 ? { n } : {}), ...(g !== PLAIN ? { r: g } : {}), ...worn(o, v.t, f.wide, g) },
+      l = { ...(n !== 1 ? { n } : {}), ...worn(o, v.t, f.wide, g) },
       /* 이것과 그 속에서 나는 냄새. 어느 것이 내는지는 보고 안다 */ smell = smells(o, v);
     /* 불꽃의 크기 1 숯불 · 2 모닥불 · 3 큰불 · 4 집 한 채. 재에 묻힌 불씨는 안 보인다. 새는 지붕에서는 물이 떨어진다 */ const b = fire.of(o.k);
     if (b && from.burn.shows(o.k)) l.lit = b.ember ? 1 : b.W < 12000 ? 2 : b.W < 200000 ? 3 : 4;
@@ -86,6 +86,7 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
       if (!s || !catches(s.d, s.size, s.b)) l.deep = 1;
       /* 속의 차례는 보이는 모습의 차례다. 번호가 새지 않게 */ if (L.length) l.in = L.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
     }
+    /* 어림한 것이 있으면 얼마나 거칠게 본 것인지도 */ if (g !== PLAIN && ['n', 'wet', 'burnt', 'thin', 'in'].some((x) => l[x] !== undefined)) l.r = g;
     /* 감긴 끈, 벤 자국, 휜 것, 바람에 흔들리는 것 */ return Object.assign(l, nose(smell), from.built(o.k));
   };
   // 하나(흐르는 것은 1kg)가 차지하는 부피(m³)

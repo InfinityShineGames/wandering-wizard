@@ -185,7 +185,7 @@ export const make = (C, M, X, R) => {
         did('s part', 1);
         deed = 1;
       }
-      /* 손에 든 것에 떠 담으려 했다 */ if (g.how === 'lay' && g.to?.in?.hand !== undefined) m.full = d.no || (m.felt && load(v.self.hands[g.to.in.hand]) - load(m.felt.hands[g.to.in.hand]) < 0.05) ? g.to.in.hand + 1 : 0;
+      /* 손에 든 것에 떠 담으려 했다 */ if (g.how === 'lay' && g.to?.in?.hand !== undefined) /* 어림한 눈으로는 조금 는 것이 안 보이므로, 손에 들어온 것이 있었나로 안다 */ m.full = d.no || !(d.got.length || d.left.length) ? g.to.in.hand + 1 : 0;
       /* 제가 놓은 것은 놓은 때부터 거기 있는 줄 안다 */ if (g.how === 'lay' && g.to?.p && !d.no && !d.cut && m.felt)
         for (const o of d.left ?? []) {
           const old = m.felt.hands.find((q) => q.like === o.like);

@@ -19,9 +19,22 @@ export const gist = (x, unit, g) => {
   while (hi / q >= v) hi /= q;
   return (hi / Math.sqrt(q)) * unit;
 };
+// 눈에서 d(m) 떨어진 것이 어디 있나를 가르는 눈금(m). 거리의 스물에 하나에서 마흔에 하나쯤 어긋난다(걸어서 짚은 것: Loomis 외 1992의 8m까지 2 ~ 5%). 손이 닿는 데서는 5cm이고, 두 곱 멀 때마다 두 곱 거칠다
+const REACH = 1.5,
+  TIP = 0.05;
+export const notch = (d) => {
+  let g = TIP;
+  for (let r = REACH; r < d; r *= 2) g *= 2;
+  return g;
+};
+// 땅의 어디인가. 높이는 무엇 위에 놓였는지로 보아 안다. 눈금은 땅에 붙어 있어, 보는 이가 움직여도 같은 거리 안에서는 같은 데로 안다
+export const place = (p, d) => ((g) => [Math.round(Math.round(p[0] / g) * g * 100) / 100, Math.round(p[1] * 100) / 100, Math.round(Math.round(p[2] / g) * g * 100) / 100])(notch(d));
+// 그렇게 본 데가, 알던 데를 품나
+export const same = (old, now, d) => ((g) => Math.abs(old[0] - now[0]) <= g * 0.52 && Math.abs(old[2] - now[2]) <= g * 0.52 && Math.abs(old[1] - now[1]) < 0.03)(notch(d));
 // 제 몸의 느낌 0 ~ 100. 견딜 수 있는 끝까지를 한 줄로 놓고 짚게 하면 13쯤 달라야 달라진 줄 알고, 그 폭은 약할 때나 셀 때나 같다(아픔을 짚은 것: Todd 외 1996 · Kelly 2001). 여덟 칸으로 둔다
 // 첫 칸의 반에 못 미치면 못 느끼고, 끝 칸의 반을 넘으면 더는 못 견디는 것으로 느낀다
 const STEP = 12.5;
+/* 그 칸 안의 어긋남. 이만큼 안 다른 것은 다른 줄 모른다 */ export const DULL = STEP / 2;
 export const feel = (x) => Math.round(Math.max(0, Math.min(100, x)) / STEP) * STEP;
 /* 셈의 끝자리와 둥글린 만큼 */ const EDGE = 1.02;
 // 결 g 로 now 라고 본 것이, 알던 old 를 품나. 품으면 알던 것을 그대로 둔다

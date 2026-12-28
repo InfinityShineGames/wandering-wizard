@@ -32,7 +32,7 @@ const kinds = { 독: { mat: '나무', holds: 30, opens: 1, parts: tub([0.2, 0.2,
     ['독의 물', (w) => w.own.things.do.lose(put(w, '물'), 0.05), (w) => w.own.things.do.lose(put(w, '물'), 7)],
     ['마흔 알의 콩', (w) => w.own.things.do.lose(put(w, '콩알'), 1), (w) => w.own.things.do.lose(put(w, '콩알'), 30)],
     ['옷의 젖은 만큼', turn('옷', { wet: 0.42 }), turn('옷', { wet: 0.9 }), null, turn('옷', { wet: 0.4 })],
-    ['궤가 있는 자리', (w) => ((o) => w.own.things.do.move(o.k, 1, o.at, { p: [0.01, 0, 2.5] }, 0))(w.T.of(put(w, '궤'))), (w) => ((o) => w.own.things.do.move(o.k, 1, o.at, { p: [1.5, 0, 2.5] }, 0))(w.T.of(put(w, '궤'))), '자리의 구간을 아직 안 지었다'],
+    ['궤가 있는 자리', (w) => ((o) => w.own.things.do.move(o.k, 1, o.at, { p: [0.01, 0, 2.5] }, 0))(w.T.of(put(w, '궤'))), (w) => ((o) => w.own.things.do.move(o.k, 1, o.at, { p: [1.5, 0, 2.5] }, 0))(w.T.of(put(w, '궤')))],
   ];
 for (const [n, small, big, yet, from] of CASES)
   test(`${n}: 조금 달라진 것은 모르고, 많이 달라진 것은 안다`, yet ? { todo: yet } : {}, () => {
