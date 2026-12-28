@@ -1,6 +1,7 @@
 // 졸음과 하루의 리듬. 잠은 둘로 정해진다: 깨어 있던 만큼 쌓인 졸음과 몸의 시계
 // 수면의 두 과정 모형(Borbély 1982 · Daan · Beersma · Borbély 1984). 수도 그 연구의 것이다: 졸음은 깨어 있으면 18.2시간의 빠르기로 위쪽 끝에 다가가고 자면 4.2시간의 빠르기로 0에 다가간다.
 // 문턱은 위가 0.67, 아래가 0.17이고 둘 다 몸의 시계를 따라 0.1씩 오르내린다. 여기서는 100을 곱해 쓴다
+import { luxOf } from './light.js';
 import { chance } from './rand.js';
 const RISE = 18.2 * 60,
   FALL = 4.2 * 60,
@@ -19,9 +20,11 @@ export const turn = (h) => [wave(h), wave(h - 6)];
 // 사흘쯤에 걸쳐 옮아 간다. 잠정
 const SLOW = 3 * 1440;
 export const NOON = [-1, 0];
+/* 몸의 시계를 반만큼 미는 밝기(lx, Zeitzer 외 2000). light 는 눈이 느끼는 만큼이다 */ const HALF = 100;
 export const shine = (sun, h, light, min) => {
   const [a, b] = turn(h),
-    k = (light * min) / SLOW;
+    lux = luxOf(light),
+    k = (min * (lux < Infinity ? lux / (lux + HALF) : 1)) / SLOW;
   return [(a - sun[0]) * k, (b - sun[1]) * k];
 };
 // 몸의 시계 -1(가장 가라앉은 때) ~ 1. 바닥은 빛의 한가운데에서 열다섯 시간 뒤이고(해가 뜨기 두어 시간 앞), 이르고 늦음은 타고난다

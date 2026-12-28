@@ -15,6 +15,7 @@ import { make as solid } from '../1-world/2-from/solid.js';
 import { make as restsOf } from '../1-world/2-from/rests.js';
 import { make as coversOf } from '../1-world/2-from/covers.js';
 import { make as betweenOf } from '../1-world/2-from/between.js';
+import { make as lightOf } from '../1-world/2-from/light.js';
 import { make as scentsOf } from '../1-world/2-from/scents.js';
 import { make as underOf } from '../1-world/2-from/under.js';
 import { make as reach } from '../1-world/2-from/reach.js';
@@ -110,7 +111,8 @@ export const wire = (land, { seed, strict }) => {
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, sunk }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
-    see = seeOf({ things: T, ground: own.ground.read, between: amid, walls: S.walls, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
+    light = lightOf({ things: T, time: own.time.read, sky: own.sky.read, covers, between: amid, fires: burn.fires, hots: burn.hots }),
+    see = seeOf({ things: T, ground: own.ground.read, between: amid, walls: S.walls, first, light, fog: own.sky.read.fog }),
     under = underOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
     // 이 몸이 그 자세가 되면 차지할 모양
     up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, /* 마르고 탄 만큼은 상태에 따로 있다 */ T.form(k).kg, truth.mats[known.kinds[T.of(k).kind].mat].dens),
@@ -153,6 +155,7 @@ export const wire = (land, { seed, strict }) => {
       first,
       see,
       /* 두 점 사이에 무엇이 있나 */ between: amid,
+      /* 어느 쪽에서 얼마나 빛이 오나 */ light,
       scents: scentsOf({ things: T, kinds: known.kinds, truth, time: own.time.read, breeze, between: amid, mouth: see.mouth }),
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:

@@ -2,6 +2,7 @@
 // 마음 m 은 글로 적을 수 있는 값뿐이다
 import { NEED, catches, points, index, hides, left, looks, upto, veils } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
+import { hazy } from '../0-kernel/light.js';
 import { bulk, STUFFED } from '../0-kernel/body.js';
 import { line, midOf, ahead } from '../0-kernel/path.js';
 import { SNIFF, wafts } from '../0-kernel/nose.js';
@@ -52,7 +53,7 @@ export const make = (C) => {
       w = { sky, till: L ? upto(L, eye, p) : 0.999, thru: () => 0 },
       a = veils(C.veil, eye, p, { ...w, skip: (b) => B.skip(b) || !!L?.some((x) => x.i !== undefined && x.i === b.i) }),
       b = a && B.all ? veils(B.all, eye, p, { ...w, skip: (b) => !!L?.some((x) => x.of !== undefined && x.of === b.of) }) : [];
-    return a && b ? size * Math.sqrt(left([...a, ...b])) : 0;
+    return a && b ? size * Math.sqrt(left([...a, ...b]) * hazy(m.fog ?? 0, d)) : 0;
   };
   // 믿는 것들 사이로 그 점이 보이나. L 은 보려는 그것의 상자들
   const clear = (m, B, eye, p, L) => glimpse(m, B, eye, p, L, 2 * Math.max(...L.flatMap((b) => b.h)), { hung: 1 }) > NEED * gap(eye, p);
@@ -64,6 +65,7 @@ export const make = (C) => {
     near: (m, v) => {
       m.t = v.t;
       m.light = v.light;
+      /* 자면 모르고, 앞서 안 대로다 */ m.fog = v.weather?.fog ?? m.fog ?? 0;
       m.self = v.self;
       m.movers = v.movers;
       m.fails = m.fails.filter((f) => (f.k !== undefined ? odds(f, v.t) > 1.1 : v.t - f.t < Math.max(SOUR, f.sour ?? 0)));

@@ -83,6 +83,6 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
     wide: (kind, n) => (!known.kinds[kind] ? 0 : known.kinds[kind].flows ? 2 * cbrt((n * things.vol(kind, 1)) / 2) : things.formOf(kind).wide),
     whole: (o, v) => ({ ...like(o), ...look(o, v) }),
     // 가깝고 밝으면 얼굴, 아니면 키와 몸집
-    face: (q, d, b) => (d < FACE * Math.min(1, 0.15 + b) ? { face: q.face } : { build: [Math.round(q.tall * 10), q.sex === 'f' ? 1 : 0] }),
+    face: (q, d, b) => (d < FACE * b ? { face: q.face } : { build: [Math.round(q.tall * 10), q.sex === 'f' ? 1 : 0] }),
   };
 };

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { index, between, bright, catches } from '../0-kernel/sight.js';
+import { eyes, falls, FLAME } from '../0-kernel/light.js';
+import { index, between, catches } from '../0-kernel/sight.js';
 import { boxOf as shape } from '../0-kernel/shape.js';
 const boxOf = (block, h, q) => shape({ block, h, q });
 import { chance } from '../0-kernel/rand.js';
@@ -33,11 +34,10 @@ test('칸으로 나눠 찾은 답이 하나하나 다 물은 답과 같다', () 
   ok.ok(n > 500 && n < 2900, n + '');
 });
 test('큰 것은 멀리서도, 작은 것은 가까이서만 보인다. 어두우면 불빛 둘레만 보인다', () => {
-  const noon = { sky: 1, fires: [] },
-    night = { sky: 0, fires: [{ p: [0, 0.5, 0], W: 6000 }] },
-    see = (l, d, size) => catches(d, size, bright(l, [d, 0.5, 0]));
-  ok.ok(see(noon, 40, 3) && see(noon, 5, 0.15) && !see(noon, 25, 0.1));
-  const at = (x, size, eye = 1) => catches(Math.abs(x - eye), size, bright(night, [x, 0.5, 0]));
-  ok.ok(at(1.5, 0.15) && !at(12, 0.15));
-  ok.ok(!catches(1, 0.5, bright({ sky: 0, fires: [] }, [0, 0, 0])));
+  /* 모닥불(6kW)의 빛은 거리의 제곱으로 준다 */ const noon = eyes(1e5),
+    fire = (d) => eyes(0.002 + FLAME * 6000 * falls(0.3, d));
+  ok.ok(catches(40, 3, noon) && catches(5, 0.15, noon) && !catches(25, 0.1, noon));
+  const at = (x, size, eye = 1) => catches(Math.abs(x - eye), size, fire(x));
+  ok.ok(at(1.5, 0.15) && !at(12, 0.15) && at(6, 0.4) && !at(40, 0.4));
+  ok.ok(!catches(1, 0.5, eyes(0)) && !catches(5, 0.3, eyes(0.002)));
 });
