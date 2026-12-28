@@ -212,7 +212,6 @@ export const READS = {
   'from.cloak.earth.lead': FIXED,
   'from.cloak.earth.c': FIXED,
   'from.cloak.earth.dens': FIXED,
-  'from.cloak.earth.visc': FIXED,
   'from.cloak.soil': FIXED,
   'from.bonds.of': (k, x) => list(x.F.bonds.of(k).map((q) => ({ k: q.k ? ref(q.k) : '땅', S: q.S, R: q.R }))),
   'from.bonds.skin': (k, x) => x.F.bonds.skin(k),
@@ -240,7 +239,6 @@ export const READS = {
   'from.face.land': LAND,
   'from.face.water': (k, x) => x.F.face.water(k) ?? undefined,
   'from.face.leaves': (k, x) => x.F.face.leaves(k, 3600) || undefined,
-  'from.face.still': (k, x) => x.F.face.still(k, 3600) || undefined,
   'from.face.dries': LAND,
   /* ── 불 ── */
   'from.burn.rind': (k, x) => x.F.burn.rind(k),

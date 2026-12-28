@@ -2,7 +2,7 @@
 // 굳은 것은 초마다 굳은 몸의 계산을 한 번 돌린다. 그 초에 사람이 어디로 비켰는지를 알고 돌리므로, 비킨 사람은 맞지 않는다. 흐르는 것과 몸은 곧게 내려온다
 import { spin, moved as lay } from '../0-kernel/shape.js';
 import { flow, placeOf } from '../0-kernel/tumble.js';
-import { plunge, legs } from '../0-kernel/harm.js';
+import { plunge, legs, lowOf } from '../0-kernel/harm.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.flex', 'from.touches', 'from.named'],
   submit: ['things.move', 'things.lose', 'joins.untie', 'news.put', 'blows.put'],
@@ -38,17 +38,27 @@ export const make = (read, submit, truth, known) => {
     return B.filter((b) => b.c[1] - b.e[1] < low + 0.02).reduce((s, b) => s + 4 * b.e[0] * b.e[2], 0);
   };
   const like = (k) => (k ? things.of(k).kind : undefined);
+  // 몸의 막대: 어느 쪽으로 섰고(발에서 머리로), 밑끝이 선 키의 어디고, 그쪽(n)으로 밀릴 때 두 다리가 굽히며 삼키는 일(J)
+  const stands = (k, n) => {
+    const b = bodies.of(k),
+      { rod } = things.form(k).parts[0],
+      d = spin(things.at(k, time.now()).q, rod[1].map((v, i) => v - rod[0][i])),
+      up = (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]),
+      low = lowOf(rod, b.tall);
+    return { up, low, bent: b.alive && !b.asleep ? legs(b, up, low) : 0 };
+  };
   // k 가 to(0은 땅)에 부딪혔다 h { p, n, J, v, many, at, w 물낯, b 함께 움직이던 것 }. 겹겹이 깔린 것이면 처음 닿는 것부터 받고 남은 것이 그 뒤로 간다. 때린 것도 받는 것도 그 층에서 같은 세기를 받는다
   const meet = (k, to, h) => {
     const dir = h.n.map((v) => -v),
       m = (2 * h.J) / (Math.max(0.3, h.v) * Math.max(0.3, h.v)),
       foot = footOf(k),
+      /* 발부터 닿은 산 몸은 다리가 먼저 삼킨다 */ give = bodies.of(k) ? stands(k, h.n).bent : 0,
       ops = [];
     for (const s of from.sinks(to, h.p, dir, { J: h.J, v: h.v, foot, by: k }, h.w)) {
       const P = Math.sqrt(2 * s.J * m),
         E = s.J / (h.many ?? 1),
         pair = [k, s.k, ...h.p].join();
-      ops.push(['blows.put', { on: k, p: h.p, at: h.at ?? h.p, dir: h.n, J: s.J, P, E, round: s.k ? from.round(s.k) : Infinity, hard: s.hard, with: like(s.k), fell: 1, pair }]);
+      ops.push(['blows.put', { on: k, p: h.p, at: h.at ?? h.p, dir: h.n, J: Math.max(0, s.J - give), P, E, round: s.k ? from.round(s.k) : Infinity, hard: s.hard, with: like(s.k), fell: 1, pair }]);
       ops.push(['blows.put', s.k ? { on: s.k, p: h.p, dir, J: s.J, P, E, round: from.round(k), hard: s.mine, with: like(k), foot: from.works.foot(k, h.at ?? h.p, dir), ...(h.b !== undefined ? { fell: 1 } : {}), pair } : { on: 0, p: h.p, dir, J: s.J, P: 0, v: s.v, foot, hard: s.mine, with: like(k), ...(s.sea ? { sea: 1 } : {}) }]);
       /* 물에 잠기는 동안은 굳은 몸의 계산이 따로 센다 */ if (h.w) break;
     }
@@ -68,7 +78,8 @@ export const make = (read, submit, truth, known) => {
       const pair = [k, s.k, ...q].join();
       ops.push(['blows.put', { on: s.k, p: q, dir: [0, -1, 0], J: s.J, P: s.k ? Math.sqrt(2 * s.J * kg) : 0, v: s.v, foot, hard: s.mine, round: from.round(k), with: like(k), pair, ...(s.sea ? { sea: 1 } : {}) }]);
       if (!b) continue;
-      const E = plunge(things.kg(k), h, things.pose(k), { load: kg, bent: b.alive && !b.asleep && !s.sea ? legs(b) : 0 });
+      const { up, low, bent } = stands(k, [0, 1, 0]),
+        E = plunge(things.kg(k), h, { load: kg, bent: s.sea ? 0 : bent, ...(up > 0.7 ? { low } : {}) });
       for (const part of Object.keys(E)) if (E[part] > 1) ops.push(['blows.put', { on: k, p: things.at(k, time.now()).p, dir: [0, 1, 0], J: (E[part] * s.J) / J, P: 0, hard: s.hard, part, fell: 1, pair }]);
     }
     return ops;

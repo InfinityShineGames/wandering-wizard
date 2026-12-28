@@ -313,7 +313,6 @@ export const WORDS = {
   'from.face.leaves': [W, '한 시간에 마르는 물', 'kg', '지금 바람과 볕에서'],
   'from.face.leaves/kg': [W, '한 시간에 마르는 물', 'kg', '지금 바람과 볕에서'],
   'from.face.leaves/J': [H, '마르며 한 시간에 앗는 열', 'J', ''],
-  'from.face.still': [W, '볕과 바람 없이 한 시간에 마르는 물', 'kg', ''],
   /* ── 먹을 것 ── */
   'things.meal/kg': [E, '하나의 무게', 'kg', ''],
   'things.meal/kcal': [E, '지금 하나를 먹으면 나는 힘', 'kcal', '하루에 2200kcal쯤 쓴다. 익히면 더 는다'],
