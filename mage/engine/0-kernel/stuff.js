@@ -1,6 +1,7 @@
 // 속의 셈. 물건은 성분 몇이 얼마씩 섞인 것이고(몫, 합이 1), 성분은 수만 가진 줄이다. 여기서는 그 수만 읽는다: 성분의 이름도 물건의 이름도 모른다
-// 성분의 수 { boils 이 온도에 김이 된다, sets 굳는 [온도, 그 온도에서 다 굳는 데 드는 초](pace), needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 [온도, 초], nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg), melts 녹는 [온도, 1kg을 녹이는 열(J)], c 1kg을 1도 데우는 열(J) }
+// 성분의 수 { boils 이 온도에 김이 된다, visc 흐르는 끈끈함(Pa·s), sets 굳기 시작하는 [온도, 거기서 10도 위에서 다 굳는 데 드는 초](pace), needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 [온도, 초], nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg), char 뜨거워 김이 다 빠지면 숯으로 남는 몫, lights 뿜는 김에 불이 붙는 온도, melts 녹는 [온도, 1kg을 녹이는 열(J)], c 1kg을 1도 데우는 열(J) }
 import { twice } from './num.js';
+/* 이 온도의 모습을 여느 모습으로 친다 */ const MILD = 20;
 import { steamy } from './steam.js';
 const near0 = (v, x) => (x === undefined ? 0 : v * x);
 // 김이 보이나. 겉에서 나온 물기(e, kPa)가 둘레의 공기(ta 도, ea kPa)와 섞이며, 섞인 공기가 머금지 못하는 만큼이 물방울이 된다. 그 짙기를 앞뒤로 size(m)만큼 겹쳐 본 것(광학 두께)
@@ -38,11 +39,28 @@ export const mix = (of, stuff) => {
     /* 1도 데우는 열(J/kg): 물, 썩히는 것이 먹을 것, 그대로 남을 것이 저마다. 성분이 안 적힌 것은 재질의 값을 쓴다 */ warms: R.length ? { water: sap > 0 ? sum((r) => (r.boils === undefined ? 0 : r.c)) / sap : 4190, food: sum((r) => (r.boils === undefined && r.feeds > 0 ? r.c : 0)), rest: sum((r) => (r.boils === undefined && !(r.feeds > 0) ? r.c : 0)) } : null,
     ash: sum((r) => r.ash) / dry,
     heat: sum((r) => r.heat) / dry,
-    /* 타는 온도에 이르기 앞에 녹는 몫. 녹은 것은 식은 채 흘러 제 겉으로는 못 탄다. 안 녹는 심지가 빨아올린 만큼만 탄다 */ melts: sum((r) => (r.melts ? 1 : 0)),
+    char: sum((r) => r.char) / dry,
+    /* 불이 붙는 온도: 낼 열만큼씩 친 가운데. 탈 것이 없으면 없다 */ lights: ((h) => (h > 0 ? sum((r) => (r.heat ?? 0) * (r.lights ?? 0)) / h : undefined))(sum((r) => r.heat)),
+    /* 타는 온도에 이르기 앞에 녹는 몫. 녹은 것은 식은 채 흘러 제 겉으로는 못 탄다. 안 녹는 심지가 빨아올린 만큼만 탄다 */ wicks: sum((r) => (r.melts && r.boils === undefined ? 1 : 0)) / dry,
     /* 젖으면 붙는 만큼, 다 불리는 데 드는 물(kg). 마른 것 1kg에서 */ glue: sum((r) => r.glue) / dry,
     drinks: sum((r) => r.drinks) / dry,
+    /* 흐르는 성분의 끈끈함(Pa·s) */ visc: R.find(([, r]) => r.visc)?.[1].visc,
     rows: R,
   };
+};
+// 녹고 어는 줄들. 낮은 온도부터 [{ at 온도, J 다 녹이는 열, in 그 가운데 벌써 든 열, odd 언 물이나 녹은 기름(kg), ice 물인가 }]. m 속, u 싱싱할 때의 무게(kg), water 지금 든 물(kg), thaw 20도의 모습에서 1kg이 녹으며 더 머금은(얼며 내놓은) 열(J).
+// 낮은 데서 녹는 것이 다 녹은 뒤에 높은 데서 녹는 것이 녹으므로 수 하나로 어느 것이 얼마나 녹았는지가 정해진다
+export const thaws = (m, u, water, thaw = 0) => {
+  let more = Math.max(0, thaw * u);
+  return m.rows
+    .flatMap(([x, r]) => (r.melts ? [[r.melts[0], r.boils === undefined ? u * x : water, r.melts[1]]] : []))
+    .sort((a, b) => a[0] - b[0])
+    .map(([at, kg, L]) => {
+      const J = kg * L;
+      /* 20도에서 녹아 있는 것은 언 만큼 모자라고, 굳어 있는 것은 녹은 만큼 들었다 */ const got = at < MILD ? Math.max(0, J + Math.min(0, thaw * u)) : Math.min(J, more);
+      if (at >= MILD) more -= got;
+      return { at, J, in: got, /* 여느 모습과 달라진 무게: 언 물, 녹은 기름 */ odd: L ? (at < MILD ? J - got : got) / L : 0, ice: at < MILD };
+    });
 };
 // 물을 뺀 속 1kg(싱싱할 때의)을 1도 데우는 열. 썩어 남은 것은 부식의 값이다
 export const warmsUp = (m, rot = 0) => m.warms.food * (1 - rot) + rot * m.wanes * (HUMUS / (1 - HUMUS)) * MOLD + m.warms.rest;
@@ -74,8 +92,8 @@ export const meal = (m, s, coarse = 0) => {
   }
   /* 속이 안 적힌 것(돌, 쇠)은 통째로 남는다 */ return { kcal, harm: b * bane(m.harm, s), left: m.rows.length ? STOOL * left : 1 };
 };
-// 바뀌는 빠르기(1초에 바뀌는 몫). 적힌 온도 at 에서 sec 초에 다 바뀌고, 10도 오를 때마다 두 배 빠르다. at 밑에서는 안 바뀐다. 익는 것도 누레지는 것도 숯이 되는 것도 이 하나다
-export const pace = (at, sec, T) => (T > at ? twice((T - at) / 10) / sec : 0);
+// 바뀌는 빠르기(1초에 바뀌는 몫). 적힌 온도 at 에서 바뀌기 시작해 10도 위에서 sec 초에 다 바뀌고, 뜨거워질수록 10도에 두 배쯤 빨라진다. at 가까이에서는 0에서 이어져 는다. 익는 것도 누레지는 것도 숯이 되는 것도 이 하나다
+export const pace = (at, sec, T) => (T > at ? (twice((T - at) / 10) - 1) / sec : 0);
 // 줄들 [[at, sec, 물, 몫 x]]이 sec 초 동안 바뀌는 몫 0 ~ 1
 export const turned = (rows, T, sec) => {
   const all = rows.reduce((s, q) => s + q[3], 0);
@@ -88,8 +106,8 @@ export const able = (m, water) => {
 };
 // 불 속에서 마른 것이 겉에서부터 숯과 김이 되어 드는 빠르기(1초에 전체의 몫). 겉 1㎡ 에서 1초에 6g: 나무 기둥이 한 분에 0.65mm씩 숯이 되는 만큼이다(목구조 설계의 값 × 560kg/㎥). h 는 반 두께 셋(m). 가늘고 성길수록 빠르다
 export const fronts = (h, dens) => (6e-3 * (1 / h[0] + 1 / h[1] + 1 / h[2])) / dens;
-// 산 것이 T 도에서 sec 초 동안 죽는 몫. 55도에서 다섯 분에 반이 죽고 10도에 두 배 빠르다. 곰팡이와 세균도, 제 껍질로 저를 막던 산 속도 같다
-export const dies = (T, sec) => 1 - twice(-sec * pace(55, 300, T));
+// 산 것이 T 도에서 sec 초 동안 죽는 몫. 48도부터 죽기 시작해 58도에서 다섯 분에 반이 죽는다. 곰팡이와 세균도, 제 껍질로 저를 막던 산 속도 같다
+export const dies = (T, sec) => 1 - twice(-sec * pace(48, 300, T));
 // 곰팡이와 세균의 양은 먹을 것에 견준 몫이다. 먹은 만큼 늘므로 썩은 몫과 같고, 갓 드러난 것에는 공기와 손에서 옮은 GERMS 만큼이 있다. clean 데워져 죽은 몫
 // 20도의 젖은 먹을 것에서 네 시간에 두 배가 된다: 잘라 익힌 채소가 사흘이면 못 먹는다. 잠정
 const GERMS = 1e-4,

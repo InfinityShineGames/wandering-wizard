@@ -214,7 +214,7 @@ test('불에서 멀어질수록 받는 열이 이어져 줄고, 포갠 땔감은
       return w.bench.from.burn.warmth(w.T.at(k, 0).p, w.T.form(k).reach, k, w.T.boxes(k, 0)).q;
     },
     L = Array.from({ length: 25 }, (_, i) => q(0.01 + i * 0.01));
-  L.forEach((v, i) => i && ok.ok(v < L[i - 1] && v > 0.6 * L[i - 1], `${i}cm ${L.map(Math.round)}`));
+  /* 불에 다 싸인 데에서는 더 가까이 가도 같다 */ L.forEach((v, i) => i && ok.ok((v < L[i - 1] || (i < 4 && v === L[0])) && v > 0.6 * L[i - 1], `${i}cm ${L.map(Math.round)}`));
   ok.ok(q(0.05, 1) < q(0.05, 2) && q(0.05, 2) < q(0.05, 4));
 });
 test('물이 든 솥은 끓는 데서 멈추고 나물이 그 안에서 익는다. 물이 없으면 누렇게 탄다. 놓아둔 물은 졸아든다', () => {

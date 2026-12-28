@@ -64,3 +64,32 @@ test('한 분 안에 다 타는 것의 열도 사라지지 않는다. 곁의 것
   ok.ok(Math.abs(fast.J / fast.kg / (slow.J / slow.kg) - 1) < 0.1, say);
   ok.ok(fast.hot > 30, say);
 });
+test('무엇도 저를 데우는 불보다 뜨거워지지 않는다. 작은 것도 큰 것도', () => {
+  const hot = (h) => {
+    const w = live(yard('brook', { kinds: { 조각: [{ mat: '돌', parts: [{ block: [0, h, 0], h: [h, h, h] }] }, {}] }, first: [{ kind: '나뭇가지', at: { p: [0, 0, 0] } }, { kind: '조각', at: { p: [3, 0, 0] } }] }), { plans: {} }),
+      b = w.all('나뭇가지')[0],
+      o = w.all('조각')[0],
+      W = [];
+    w.bench.sub.submit([['things.move', o.k, o.n, o.at, { on: b.k, p: [0, w.T.form(b.k).hi[1], 0] }]], 0);
+    w.own.things.do.turn(b.k, { heat: 600 });
+    w.own.fire.do.light({ k: b.k, t: w.own.time.read.now(), W: 0 });
+    for (let i = 0; i < 45; i++) {
+      w.run(60);
+      W.push(w.all('조각')[0].s.heat ?? 0);
+    }
+    return Math.max(...W);
+  };
+  const L = [0.004, 0.02].map(hot);
+  ok.ok(L.every((v) => v > 90 && v < 830), L.join(' '));
+});
+test('재는 못 타는 성분 그대로다. 흙을 섞은 토막은 그 흙이 남고, 마른 나무는 200에 하나가 남는다', () => {
+  const run = (of) => {
+      const v = burns({ kind: '장작', of }, { land: 'brook', kinds: { 장작: stick(0.03, 0.4) } }),
+        A = v.w.all('재');
+      return [A.reduce((s, o) => s + v.w.T.kg(o.k), 0) / v.kg, A[0]?.of ?? null, v.end];
+    },
+    [wood, clay] = [run({ 나무질: 0.995, 광물: 0.005 }), run({ 나무질: 0.6, 점토: 0.3, 광물: 0.1 })],
+    say = JSON.stringify([wood, clay]);
+  ok.ok(Math.abs(wood[0] - 0.005) < 0.0005 && wood[1] === null, say);
+  ok.ok(Math.abs(clay[0] - 0.4) < 0.01 && Math.abs(clay[1].점토 - 0.75) < 0.01, say);
+});
