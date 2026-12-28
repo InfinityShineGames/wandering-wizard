@@ -33,7 +33,7 @@ const PARTS = [
 export const needs = { read: [...new Set(['things.of', 'things.at', 'things.pose', 'bodies.of', 'time.now', ...[marks, ...PARTS].flatMap((p) => p.needs.read)])], submit: [] };
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time } = read,
-    X = marks.make(read, known),
+    X = marks.make(read, truth, known),
     L = PARTS.map((p) => p.make(read, truth, known, X));
   const of = (k) => {
     const t = time.now(),

@@ -1,6 +1,7 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
 import { cellOf, midOf, floorsOf, stepOn, line } from '../0-kernel/path.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape'] };
+import { strides, costs } from '../0-kernel/toil.js';
+export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
@@ -11,7 +12,7 @@ const RUN = 4.5,
   /* 맨손으로 힘껏 끄는 힘(N, 힘 1) · 다 못 지고 끌면 무게의 이만큼이 땅에 문질린다. 잠정 */ PULL = 450,
   RUB = 0.3,
   /* 물인 줄 알고 들어서면 기슭에서 이만큼까지 뛰어내린다(m). 잠정 */ DROP = 2;
-export const make = (read, submit) => {
+export const make = (read, submit, truth) => {
   const { things, bodies, time, ground, from } = read;
   const speed = (who, pace) => {
     const b = bodies.of(who),
@@ -92,13 +93,36 @@ export const make = (read, submit) => {
     return { W: W.filter((q, i) => !i || q.some((v, j) => v !== W[i - 1][j])) };
   };
   const len = (W) => W.reduce((s, q, i) => (i ? s + Math.sqrt((q[0] - W[i - 1][0]) * (q[0] - W[i - 1][0]) + (q[1] - W[i - 1][1]) * (q[1] - W[i - 1][1]) + (q[2] - W[i - 1][2]) * (q[2] - W[i - 1][2])) : 0), 0);
+  // 이제까지 제 발로 간 만큼 태운 것. 떠밀리거나 끌리거나 떨어지거나 떠가는 것은 제 힘이 아니다
+  const spent = (who, t) => {
+    const a = things.of(who).at;
+    if (!a.way || a.falls || a.floats || a.keep || t <= a.from) return [];
+    const b = bodies.of(who),
+      kg = things.kg(who);
+    let left = Math.min(t, a.end) === a.end ? Infinity : (t - a.from) * a.v,
+      d = 0,
+      up = 0;
+    for (let i = 1; i < a.way.length && left > 0; i++) {
+      const p = a.way[i - 1],
+        q = a.way[i],
+        n = Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]) + (q[2] - p[2]) * (q[2] - p[2])),
+        f = n > left ? left / n : 1;
+      d += n * f;
+      up += Math.max(0, q[1] - p[1]) * f;
+      left -= n;
+    }
+    if (d < 1e-6) return [];
+    const p = things.at(who, t).p,
+      deep = Math.max(0, Math.min(b.tall, (ground.level(p[0], p[2]) ?? p[1]) - p[1]));
+    return [['bodies.need', who, costs(strides({ kg, load: things.load(who) - kg, v: a.v, d, up, deep }), b, things.dry(who))]];
+  };
   // 그 초에 있는 데에 선다. 디딘 면이 무엇의 위면 거기서 잰 점이 된다
   const stand = (who, t) => {
     const o = things.of(who);
     if (!o.at.way) return;
     const w = things.at(who, t),
       /* 발밑에 깔린 작은 것은 딛고 선 것이 아니다 */ f = from.floors(w.p[0], w.p[2], who).find((s) => !s.slight && s.y <= w.p[1] + 0.1);
-    submit([['things.move', who, 1, o.at, things.seat(f && f.y > w.p[1] - 0.1 ? f.k : 0, w.p, w.q, t)]], who);
+    submit([['things.move', who, 1, o.at, things.seat(f && f.y > w.p[1] - 0.1 ? f.k : 0, w.p, w.q, t)], ...spent(who, t)], who);
   };
   // 아직 안 지난 점들
   const left = (who, t) => {
@@ -144,7 +168,7 @@ export const make = (read, submit) => {
         w = things.at(who, t),
         d = Math.sqrt((p[0] - w.p[0]) * (p[0] - w.p[0]) + (p[1] - w.p[1]) * (p[1] - w.p[1]) + (p[2] - w.p[2]) * (p[2] - w.p[2]));
       if (d < 1e-3) return stand(who, t);
-      submit([['things.move', who, 1, things.of(who).at, { way: [w.p, p], from: t, v: d, end: t + 1, ...(keep ? { q: w.q } : {}) }]], who);
+      submit([['things.move', who, 1, things.of(who).at, { way: [w.p, p], from: t, v: d, end: t + 1, ...(keep ? { q: w.q, keep: 1 } : {}) }], ...spent(who, t)], who);
     },
     // 높이 y 에서 a 에서 b 로 가면 { f 벽과 땅 때문에 갈 수 있는 몫, y 닿은 데의 높이 }
     along: (a, b, y) => {

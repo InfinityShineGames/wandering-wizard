@@ -1,0 +1,2 @@
+import { yard, line, g } from '../45/kit.mjs';
+for (const wounds of [{}, { body: 50 }]) { const w = yard({ n: 6, H: 0, who: { wounds } }), b = w.own.bodies; const t0 = Date.now(); if (wounds.body) for (let i = 0; i < 1; i++) try { b.do.hurt(w.k(1), 'body', 50); } catch (e) { console.log('hurt', String(e).slice(0, 100), Object.keys(b.do).join(',')); } w.run(8 * 3600); console.log(JSON.stringify(wounds), JSON.stringify(line(w)), JSON.stringify(g(w)), JSON.stringify(w.mind(1).self.wounds), Math.round((Date.now() - t0) / 1000) + 's'); }

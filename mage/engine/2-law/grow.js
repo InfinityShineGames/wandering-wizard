@@ -2,24 +2,24 @@
 // 셋보다 많은 함수를 제출하는 까닭: 포기 하나의 한 시간이라 떼면 같은 포기를 여러 번 훑는다
 import { chance } from '../0-kernel/rand.js';
 import { NOTURN } from '../0-kernel/shape.js';
+import { manure } from '../0-kernel/stuff.js';
 export const needs = {
-  read: ['growth.all', 'things.of', 'things.kept', 'things.near', 'things.form', 'things.kg', 'things.at', 'things.still', 'bodies.of', 'ground.water', 'ground.y', 'ground.moist', 'time.now', 'time.seed', 'sky.wind'],
+  read: ['growth.all', 'things.of', 'things.kept', 'things.near', 'things.form', 'things.mix', 'things.load', 'things.at', 'things.still', 'bodies.of', 'ground.water', 'ground.y', 'ground.moist', 'time.now', 'time.seed', 'sky.wind'],
   submit: ['growth.grow', 'growth.feed', 'growth.wilt', 'growth.reap', 'growth.seed', 'growth.bud', 'things.gain', 'things.lose', 'things.move'],
 };
-// 한 번에 세는 동안(초) · 물기가 이만하면 목이 마르다, 이만하면 바싹 말랐다. 볕 좋은 날이 네댓새 이어진 만큼(옛 자료의 닷새). 잠정 · 이만큼 잠기면 숨을 못 쉰다(m) · 매달린 것을 떨어뜨리는 바람(m/s). 옛 grown.js 의 값
+// 한 번에 세는 동안(초) · 물기가 이만하면 목이 마르다, 이만하면 바싹 말랐다. 볕 좋은 날이 네댓새 이어진 만큼(옛 자료의 닷새). 잠정 · 매달린 것을 떨어뜨리는 바람(m/s). 옛 grown.js 의 값
 const HOUR = 3600,
   THIRST = 0.15,
   PARCH = 0.02,
-  DEEP = 0.12,
   GALE = 14,
-  /* 씨를 뿌려 포기 하나가 서는 데 드는 낟알(kg) · 땅심을 다 돌려놓는 거름(kg). 옛 자료의 한 뙈기 몫 */ SEED = 0.3,
-  DUNG = 0.4,
+  /* 씨를 뿌려 포기 하나가 서는 데 드는 낟알(kg) · 땅심을 다 돌려놓는 질소(kg). 옛 자료의 한 뙈기 몫인 거름 0.4kg에 든 만큼 */ SEED = 0.3,
+  DUNG = 0.006,
   /* 포기 하나가 손 닿게 뿌리를 뻗은 둘레(m). 잠정 */ ROOT = 0.9,
-  /* 이보다 무거운 것이 얹히면 깔린다(kg). 잠정 */ CRUSH = 20;
+  /* 이만한 무게가 얹히면 절반쯤 깔린다(kg) · 땅에 닿은 것으로 치는 틈(m). 잠정 */ CRUSH = 20,
+  TOUCH = 0.05;
 export const make = (read, submit, truth) => {
   const { growth, things, bodies, ground, time, sky } = read,
-    why = truth.why,
-    /* 흙을 기름지게 하는 것 */ dung = truth.rots?.to;
+    why = truth.why;
   // 땅심이 덜한 만큼. 옛 엔진의 식
   const rich = (o, g) => (g.poor ? g.poor.slope - ((g.poor.slope - g.poor.least) * o.poor) / 1.125 : 1),
     thirst = (o, moist) => (!o.dry || moist >= THIRST ? 1 : moist >= PARCH || !o.dry.worst ? o.dry.times : o.dry.worst);
@@ -46,9 +46,11 @@ export const make = (read, submit, truth) => {
       moist = ground.moist(o.p[0], o.p[2]),
       L = things.kept(o.k).filter((x) => x.at.twig === o.k),
       many = (kind) => L.reduce((n, x) => (x.kind === kind ? n + x.n : n), 0);
-    /* 물에 사는 것이 아니면 잠기거나 깔린 채로는 시든다. 살아남은 데서 다시 퍼진다 */ const base = o.of !== undefined ? things.of(o.of) : 1,
-      crushed = o.kind && o.of === undefined && lying(o, 0.1, (x) => things.kg(x.k) > CRUSH).length,
-      ill = !base ? o.live : o.kind && o.of === undefined && !o.wades && deep > DEEP ? 0.024 : crushed ? 0.1 : o.live > 0 && o.live < 1 ? -0.04 * day * (0.5 + o.live) : 0;
+    /* 그 풀이 견디는 것보다 깊이 잠기거나, 땅에 얹힌 것에 깔린 채로는 시든다. 떠받쳐진 것은 닿지 않으므로 누르지 않는다. 살아남은 데서 다시 퍼진다 */ const base = o.of !== undefined ? things.of(o.of) : 1,
+      load = o.kind && o.of === undefined ? lying(o, 0.1, (x) => x.at.on === undefined && ((p) => p[1] + things.form(x.k).lo[1] - (ground.y(p[0], p[2]) ?? p[1]) < TOUCH)(things.at(x.k, t).p)).map((x) => things.load(x.k)).sort((a, b) => a - b).reduce((s, v) => s + v, 0) / CRUSH : 0,
+      sunk = o.kind && o.of === undefined ? Math.max(0, Math.min(1, deep / o.drowns - 1)) : 0,
+      hurt = 0.024 * sunk + (0.1 * load * load) / (1 + load * load),
+      ill = !base ? o.live : hurt > 0.001 ? hurt : o.live > 0 && o.live < 1 ? -0.04 * day * (0.5 + o.live) : 0;
     if (ill) ops.push(['growth.wilt', o.k, ill]);
     /* 받치던 나무가 없어졌거나 센 바람이 불면 매달린 것이 떨어진다 */ const part = !base ? 1 : sky.wind() >= GALE && o.of !== undefined ? Math.min(0.6, (sky.wind() - 12) / 60) : 0;
     if (part) for (const x of L) {
@@ -98,13 +100,15 @@ export const make = (read, submit, truth) => {
       }
       if (o.tires) ops.push(['growth.feed', o.k, o.tires * day]);
     }
-    if (o.poor > 0.05 && dung) {
+    /* 썩은 것에서 나온 질소가 땅심을 돌려놓는다. 무엇이 썩은 것인지는 묻지 않는다 */ if (o.poor > 0.05) {
       let left = o.poor;
-      for (const x of lying(o, ROOT, (x) => x.kind === dung)) {
-        const n = Math.min(x.n, left * DUNG);
-        if (n <= 1e-9) break;
-        ops.push(['things.lose', x.k, n, x.at, why.soil], ['growth.feed', o.k, -n / DUNG]);
-        left -= n / DUNG;
+      for (const x of lying(o, ROOT, () => true)) {
+        const each = manure(things.mix(x.kind), x.s) * things.form(x.k).kg,
+          n = each > 1e-6 ? Math.min(x.n, (left * DUNG) / each) : 0;
+        if (n <= 1e-9) continue;
+        ops.push(['things.lose', x.k, n, x.at, why.soil], ['growth.feed', o.k, (-n * each) / DUNG]);
+        left -= (n * each) / DUNG;
+        if (left <= 1e-9) break;
       }
     }
     return ops;

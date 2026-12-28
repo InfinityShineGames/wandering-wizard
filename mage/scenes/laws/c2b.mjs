@@ -1,0 +1,3 @@
+// 카드 2의 틀릴 자유: 딴 까닭으로 앓았는데 먹고 마신 것을 탓한다. 그 뒤 하루
+import { yard, ate, body, know, show, sum } from './lib.mjs';
+for (const hit of [0, 40]) { const w = yard({ food: ['구운 마'], n: 8, H: 5, body: {} }), a = ate(w).length; if (hit) w.bench.sub.submit([['bodies.ail', w.k(1), hit]], 0); let top = {}; for (let i = 0; i < 16; i++) { w.run(3600); const b = body(w); for (const g of ['hunger', 'thirst', 'sick']) top[g] = Math.max(top[g] ?? 0, b[g]); } const e = ate(w).slice(a); show(hit ? '딴 까닭으로 앓음 40' : '안 앓음', '그 뒤 먹은 마', sum(e.filter((x) => x[2] === '구운 마')), '마신 물', sum(e.filter((x) => x[2] === '개울물')), '첫 물', e.find((x) => x[2] === '개울물')?.[0], '첫 마', e.find((x) => x[2] === '구운 마')?.[0], '가장 심했을 때', top, know(w, 1, /두고두고/)); }

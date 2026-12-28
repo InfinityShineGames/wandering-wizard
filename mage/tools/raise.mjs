@@ -54,12 +54,11 @@ export const make = (land, only) => {
     };
     if (b) at(b, spot());
     const eye = me ? [0, 0, 0] : [0, 0, 2.4],
-      w = world([man(1, eye, { dir, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body, sore: undefined } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), rest(1e7)]] }, { look: 1, ground: ground(), think: () => 0, more: wild(air, { kinds: K.kinds, truth: B.kinds, top: { first: S, start: hour * HOUR, turns: B.turns, why: { ...B.why } } }) }),
+      w = world([man(1, eye, { dir, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), rest(1e7)]] }, { look: 1, ground: ground(), think: () => 0, more: wild(air, { kinds: K.kinds, truth: B.kinds, top: { first: S, start: hour * HOUR, turns: B.turns, why: { ...B.why } } }) }),
       { own, sub } = w.bench,
       T = own.things.read,
       I = T.all().filter((o) => o.kind !== '사람').map((o) => o.k),
       t0 = own.time.read.now();
-    /* 배긴 몸에서 시작해야 무엇에서 풀리는지 겪는다 */ if (me && a.body?.sore) sub.submit([['bodies.need', w.k(1), { sore: a.body.sore }]], 0);
     [me ? null : a, b].filter(Boolean).forEach((o, i) => {
       if (o.lit) own.fire.do.light({ k: I[me && !i ? 0 : i], t: t0 });
     });
@@ -268,9 +267,9 @@ const work = (Q, S) => {
   // 아무것도 없을 때의 몸, 뱃속의 것을 내놓기
   const bare = () => {
     const body = [];
-    for (const pose of ['stand', 'sit', 'lie'])
+    for (const pose of ['stand', 'sit', 'lie', 'go'])
       for (const sky of ['낮', '밤', '비']) {
-        const o = { a: { like: 'me', body: BODY }, pose, sky };
+        /* 걷는 몸은 두 시간 내내 오간다 */ const o = { a: { like: 'me', body: BODY }, sky, ...(pose === 'go' ? { does: Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } })) } : { pose }) };
         body.push({ pose, sky, l: R.tell(null, R.trial({ ...o, sec: 2 * HOUR }), 2 * HOUR), ...(pose === 'lie' ? nap(base(o, NIGHT)) : {}) });
       }
     /* 하루를 두어 뱃속에 쌓이게 한 뒤에 */ const o = { a: { like: 'me', body: { ...BODY, thirst: 5, hunger: 5 } }, step: 300 },

@@ -3,13 +3,15 @@
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { chance } from '../0-kernel/rand.js';
 import { spin } from '../0-kernel/shape.js';
+import { toils } from '../0-kernel/toil.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.form', 'things.held', 'things.near', 'things.still', 'bodies.of', 'time.now', 'time.seed', 'joins.of', 'from.find', 'from.can', 'from.skin', 'from.tieOf'],
+  read: ['things.of', 'things.dry', 'things.at', 'things.form', 'things.held', 'things.near', 'things.still', 'bodies.of', 'time.now', 'time.seed', 'joins.of', 'from.find', 'from.can', 'from.skin', 'from.tieOf'],
   submit: ['things.move', 'joins.tie', 'joins.turn', 'bodies.learn', 'bodies.need'],
 };
 // 끈의 반지름(m) · 1초에 감는 길이(m). 옛 엔진은 한 번 두르는 데 1분쯤이었다. 잠정
 const CORD = 0.006,
   PACE = 0.8 / 60,
+  /* 끈을 팽팽히 당기는 힘(N). 잠정 */ PULL = 60,
   /* 두른 데서 이 안에 있어야 함께 묶인다(m) */ LOOP = 0.12,
   /* 이만큼은 감아야 걸린다(번) */ LEAST = 0.5,
   /* 매듭을 짓지 않은 것은 이만큼만 버틴다. 잠정 */ SLIP = 0.4;
@@ -74,7 +76,7 @@ export const make = (read, submit, truth, known) => {
       over = end && turns >= L.most - 1e-6,
       /* 얼마나 단단히: 솜씨와 그날의 손. 옛 엔진의 식 */ firm = Math.min(1, 0.5 + 0.45 * s + 0.14 * (chance(time.seed(), t, bodies.of(who).key, '매듭') - 0.5)),
       ops = [
-        ['bodies.need', who, { tired: (0.04 * sec) / 60 }],
+        ['bodies.need', who, toils(PULL * pace(who) * sec, bodies.of(who), things.dry(who))],
         ['bodies.learn', who, truth.skills.tie, (1 - s) * 0.00003 * sec],
       ];
     if (L.j) ops.push(['joins.turn', L.j.i, { by: { turns }, ...(over ? { firm } : {}) }]);

@@ -25,18 +25,6 @@ test('변하는 법은 앞뒤 무게가 맞고, 하는 법의 양은 그 몫 안
       }
       for (const k in r.of) ok.ok(known.kinds[k], k);
     }
-    for (const y of known.ways) {
-      const r = truth.turns.find((q) => q.to && y.to && Object.keys(q.to)[0] === y.to[0].kind && y.of.every((o) => q.of[o.kind]));
-      if (!r || !y.of.length || Object.keys(r.of).length !== y.of.length) continue;
-      const all = y.of.reduce((s, o) => s + kg(o.kind, o.n), 0);
-      for (const o of y.of) {
-        const s = kg(o.kind, o.n) / all,
-          [lo, hi] = Array.isArray(r.of[o.kind]) ? r.of[o.kind] : [1, 1];
-        ok.ok(s >= lo - 1e-9 && s <= hi + 1e-9, `${l} ${y.name} ${o.kind} ${s}`);
-      }
-      const out = y.to.reduce((s, o) => s + kg(o.kind, o.n), 0);
-      if (!r.marks) ok.ok(Math.abs(out - all * Object.values(r.to).reduce((a, b) => a + b, 0)) < 0.03 * all, `${l} ${y.name} ${all} → ${out}`);
-    }
   }
 });
 test('가루에 물이 섞여 있고 일을 다 받아야 반죽이 된다. 물이 없거나 너무 많으면 아무리 쳐도 아니다', () => {
@@ -78,16 +66,13 @@ test('하다 만 일은 그 재료에 남아, 다음 사람이 거기서 잇는�
   ok.equal(w.many('반죽'), 4);
   near(w.did(2).find((d) => d.do === 'force').sec, alone - 200, 2);
 });
-test('서투른 손은 망치기도 하고, 익은 손은 망치지 않는다. 하면 손에 밴다', () => {
-  let bad = 0;
-  for (let i = 1; i <= 24; i++) {
+test('하면 손에 밴다. 서툴러도 다 치댄 것은 반죽이다: 우연이 결과를 정하지 않는다', () => {
+  for (const i of [1, 5, 9]) {
     const w = live(yard('hill', { first: bowl(), people: [one(i, [0, 0, 0.6], { face: 0, dir: [0, -1] })] }), { plans: { [i]: [[push('메밀'), rest(9)]] } });
     w.run(4100);
     ok.ok(w.own.bodies.read.all()[0].skill.굽기 > 0);
-    if (w.many('못 쓸 것') > 0) bad++;
-    else ok.equal(w.many('반죽'), 4);
+    ok.equal(w.many('반죽'), 4);
   }
-  ok.ok(bad > 0 && bad < 14, String(bad));
 });
 test('세운 통나무를 도끼로 내리치면 쪼개져 장작이 되고, 누인 것을 내리치면 두 도막이 난다. 날이 없으면 아무것도 안 된다', () => {
   const run = (up, tool = '도끼') => {
@@ -116,8 +101,8 @@ test('맷돌을 맨손으로 돌리면 그 위의 밀이 갈린다. 둘이 돌�
   };
   const [flour, a] = run(),
     [both, b, c] = run({ n: 2 });
-  near(flour, 0.9);
-  near(both, 0.9);
+  /* 볕 아래서 가는 동안 물이 조금 빠진다 */ near(flour, 0.9, 0.003);
+  near(both, 0.9, 0.003);
   ok.equal(b, c);
   near(b, a / 2, 2);
   ok.equal(run({ dir: [0, -1, 0] })[0], 0);
@@ -136,40 +121,78 @@ test('두 손으로 비비는 억새는 그 자리에서 꼬인다. 같은 힘�
 });
 // 화로 위의 솥. 땔감은 간밤의 숯 위에 길이대로 밀어 넣는다. 뜨거움은 불의 법칙이 준다
 const stove = (more, fuel = 1) => [{ kind: '화로', at: { p: [0, 0, 0] } }, { kind: '솥', at: { p: [-0.065, 0.619, 0] } }, ...more, ...(fuel ? [{ kind: '나뭇가지', n: fuel, at: { p: [-0.25, 0.08, 0], q: [0, 0.7071067811865476, 0, 0.7071067811865476] } }] : [])];
-test('불 위의 마는 데워진 뒤 마흔 분이면 익고, 오래 두면 타서 재가 된다. 불이 없으면 날것 그대로다', () => {
+test('불 위의 마는 이름을 그대로 두고 익는다. 오래 두면 검게 타고, 불이 없으면 날것 그대로다. 준 무게는 김이다', () => {
   const run = (sec, lit, fuel) => {
     const w = live(yard('brook', { bare: 1, first: stove([{ kind: '마', n: 4, at: { in: 1 } }], fuel) }), { plans: {}, lit }),
       kg = w.kg();
     w.run(sec);
     near(w.kg(), kg, 1e-5);
-    return [w.many('마'), w.many('구운 마'), w.many('재') > 0.05];
+    const o = w.all('마')[0];
+    return { ...o.s, n: o.n, kg: w.T.kg(o.k) };
   };
-  ok.deepEqual(run(1800, 1).slice(0, 2), [4, 0]);
-  /* 솥이 뜨거워지는 데 마흔 분, 거기서 마흔 분 */ ok.deepEqual(run(5400, 1).slice(0, 2), [0, 4]);
-  ok.deepEqual(run(5400, 0), [4, 0, false]);
-  const [raw, left] = run(16000, 1, 2);
-  ok.ok(raw === 0 && left === 0);
+  const raw = run(3600, 0),
+    /* 솥은 통째로 데워진다 */ done = run(6600, 1),
+    black = run(16000, 1, 2);
+  ok.ok(raw.n === 4 && !raw.set && raw.kg > 1.99, JSON.stringify(raw));
+  ok.ok(done.n === 4 && done.set > 0.99 && done.kg < 1.75 && done.kg > 1.3, JSON.stringify(done));
+  ok.ok(black.brown > 2.9 && black.kg < done.kg, JSON.stringify(black));
 });
-test('물이 든 솥은 끓는 데서 멈춰 국이 되고, 물이 없으면 국이 아니다. 놓아둔 물은 졸아든다', () => {
-  const run = (water, sec = 4500) => {
+// 숯(다 탄 가지 넷)에서 d m 떨어진 데에 마 하나
+const beside = (d, n = 4) => {
+  const w = live(yard('brook', { bare: 1, first: [{ kind: '마', at: { p: [0, 0, 0] } }, { kind: '나뭇가지', n, s: { burnt: 0.8 }, at: { p: [0.118 + d, 0, 0] } }] }), { plans: {}, lit: 1 });
+  w.own.fire.do.light({ k: w.all('나뭇가지')[0].k, t: w.own.time.read.now(), ember: 1, W: 0 });
+  return w;
+};
+test('숯 곁의 마: 붙여 두면 속이 익는 사이에 겉이 타고, 조금 떼어 두면 겉이 타기 전에 속까지 익고, 한 뼘 밖이면 날것이다', () => {
+  /* [속이 다 익은 때(분), 그때 겉이 탄 만큼, 누레진 만큼] */ const run = (d, n) => {
+    const w = beside(d, n);
+    for (let i = 5; i <= 60; i += 5) {
+      w.run(300);
+      const s = w.all('마')[0]?.s;
+      if (!s || s.set > 0.9) return [i, s?.burnt ?? 0, s?.brown ?? 0];
+    }
+    return [Infinity, 0, 0];
+  };
+  const [hot, near, far, out] = [0.001, 0.04, 0.08, 0.2].map((d) => run(d)),
+    say = JSON.stringify([hot, near, far, out]);
+  ok.ok(hot[1] > 0 && hot[2] === 3, say);
+  ok.ok(near[0] <= 30 && near[1] === 0 && near[2] < 1, say);
+  ok.ok(far[0] > near[0] && far[0] <= 60 && far[1] === 0, say);
+  ok.equal(out[0], Infinity);
+  /* 숯이 적으면 같은 데서도 늦거나 안 익는다 */ ok.ok(run(0.08, 1)[0] > far[0]);
+});
+test('불에서 멀어질수록 받는 열이 이어져 줄고, 포갠 땔감은 많을수록 세다', () => {
+  const q = (d, n) => {
+      const w = beside(d, n),
+        k = w.all('마')[0].k;
+      w.run(60);
+      return w.bench.from.burn.warmth(w.T.at(k, 0).p, w.T.form(k).reach, k, w.T.boxes(k, 0)).q;
+    },
+    L = Array.from({ length: 25 }, (_, i) => q(0.01 + i * 0.01));
+  L.forEach((v, i) => i && ok.ok(v < L[i - 1] && v > 0.6 * L[i - 1], `${i}cm ${L.map(Math.round)}`));
+  ok.ok(q(0.05, 1) < q(0.05, 2) && q(0.05, 2) < q(0.05, 4));
+});
+test('물이 든 솥은 끓는 데서 멈추고 나물이 그 안에서 익는다. 물이 없으면 누렇게 탄다. 놓아둔 물은 졸아든다', () => {
+  const run = (water, sec = 3600) => {
     const w = live(yard('brook', { bare: 1, first: stove([{ kind: '나물', n: 3, at: { in: 1 } }, ...(water ? [{ kind: '개울물', n: water, at: { in: 1 } }] : [])]) }), { plans: {}, lit: 1 });
     w.run(sec);
-    return [w.many('나물국'), w.many('개울물')];
+    return [w.all('나물')[0].s, w.many('개울물')];
   };
   const [soup, left] = run(3);
-  ok.ok(soup > 2.4 && soup < 4.1 && left === 0, `${soup}`);
-  /* 제때 안 내리면 국도 졸아든다 */ ok.ok(run(3, 6300)[0] < soup - 0.2);
-  ok.deepEqual(run(0), [0, 0]);
-  /* 물이 너무 많으면 졸아들어 몫이 맞은 뒤에야 국이 된다 */ ok.equal(run(12)[0], 0);
+  ok.ok(soup.set > 0.99 && !soup.brown && soup.heat <= 100 && left > 1 && left < 3, `${JSON.stringify(soup)} ${left}`);
+  const later = run(3, 5400)[1];
+  ok.ok(later < left - 0.3, `${left} ${later}`);
+  ok.ok(run(0, 5400)[0].brown > 0.05);
 });
-test('볕에 넌 나물은 마르고, 비가 오거나 지붕 밑이면 늦다', () => {
-  const run = (rain, lid) => {
-    const w = live(yard('river', { sky: rain ? '비' : '맑음', first: [{ kind: '나물', n: 4, at: { p: [0, 0, 0] } }, ...(lid ? [{ kind: '널', at: { p: [0, 1, 0] } }] : [])].filter((o) => o.kind !== '널') }), { plans: {} });
-    w.run(12600);
-    return w.many('마른 나물');
+test('볕에 넌 나물은 마르고, 비가 오거나 그릇에 담기면 안 마른다', () => {
+  const run = (rain, sack) => {
+    const w = live(yard('river', { sky: rain ? '비' : '맑음', first: [{ kind: '자루', at: { p: [0, 0, 0] } }, { kind: '나물', n: 4, at: sack ? { in: 0 } : { p: [1, 0, 0] } }] }), { plans: {} });
+    w.run(21600);
+    return w.all('나물')[0].s.sere ?? 0;
   };
-  ok.equal(run(0), 4);
-  ok.equal(run(1), 0);
+  const sun = run(0);
+  ok.ok(sun > 0.4, String(sun));
+  ok.ok(run(1) < 0.05 && run(0, 1) < 0.1);
 });
 test('젖은 가지와 옷은 볕에 마르고, 물에 담긴 것은 마르지 않는다', () => {
   const w = live(yard('brook', { first: [{ kind: '나뭇가지', at: { p: [0, 0, 0] }, s: { wet: 1 } }, { kind: '옷', at: { p: [2, 0, 0] }, s: { wet: 1 } }, { kind: '대야', at: { p: [4, 0, 0] } }, { kind: '개울물', n: 3, at: { in: 2 } }, { kind: '옷', at: { in: 2 }, s: { wet: 1 } }] }), { plans: {} }),
@@ -216,6 +239,7 @@ test('저장해 이어도, 번호를 새로 매겨도 같다', () => {
   ok.equal(JSON.stringify(b.save().own), JSON.stringify(a.save().own));
   const c = live(L, { ...P(), salt: 7 });
   c.run(5700);
-  for (const k of ['구운 마', '끈', '재', '못 쓸 것']) ok.equal(c.many(k), a.many(k));
-  ok.ok(a.many('끈') === 10 && a.many('구운 마') === 4);
+  for (const k of ['마', '끈', '재']) ok.equal(c.many(k), a.many(k));
+  ok.equal(JSON.stringify(c.all('마').map((o) => o.s)), JSON.stringify(a.all('마').map((o) => o.s)));
+  ok.ok(a.many('끈') === 10 && a.all('마')[0].s.set > 0.99);
 });

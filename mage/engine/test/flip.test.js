@@ -13,7 +13,7 @@ const rot = (air, o = {}) => {
   w.run(48 * 3600);
   return w.all('마')[0]?.s.rot ?? 0;
 };
-yet('썩기: 더우면 빨리 썩고 얼면 거의 안 썩는다', () => {
+test('썩기: 더우면 빨리 썩고 얼면 거의 안 썩는다', () => {
   const [ice, mild, hot] = [-15, 20, 35].map((t) => rot(t));
   ok.ok(hot > mild * 1.5 && ice < mild * 0.3, `얼음 ${ice} 보통 ${mild} 더위 ${hot}`);
 });
@@ -34,7 +34,7 @@ const walk = (fill) => {
   w.run(1800);
   return { tired: g().tired - was.tired, hunger: g().hunger - was.hunger };
 };
-yet('지치기: 짐을 지고 걸으면 빈 몸보다 더 지치고 더 배고프다', () => {
+test('지치기: 짐을 지고 걸으면 빈 몸보다 더 지치고 더 배고프다', () => {
   const [bare, half, full] = [0, 0.25, 0.5].map(walk);
   ok.ok(half.tired > bare.tired * 1.05 && full.tired > half.tired * 1.05, `빈 몸 ${bare.tired} 짐 ${half.tired} 무거운 짐 ${full.tired}`);
   ok.ok(full.hunger > bare.hunger * 1.05, `허기 ${bare.hunger} ${full.hunger}`);

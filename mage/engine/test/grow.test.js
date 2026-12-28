@@ -83,6 +83,25 @@ test('다 여문 밀은 손으로 집히지 않고, 낫으로 베면 떨어진�
     ok.equal(g.grown > 0.1, !!sown);
   }
 });
+test('땅에 얹힌 무거운 것에 깔리면 시들고, 위에 떠받쳐진 것은 무거워도 누르지 않는다', () => {
+  const run = (first) => live(yard('brook', { ...yam(), first }), { plans: {} }),
+    after = (w) => (w.run(DAY / 2), w.own.growth.read.all()[0].live),
+    shed = [{ kind: '들보', at: { p: [0, 1.5, 0] } }, ...[-1.5, 1.5].map((z) => ({ kind: '기둥', at: { p: [0, -0.57, z] } }))];
+  ok.equal(after(run([])), 1);
+  ok.ok(after(run([{ kind: '바위', at: { p: [0, 0.35, 0] } }])) < 0.4);
+  const w = run(shed),
+    b = w.all('들보')[0];
+  ok.equal(after(w), 1, JSON.stringify(b.at));
+});
+test('물에 잠겨도 사는 풀은 어디에 심었느냐가 아니라 어떤 풀이냐로 정해진다', () => {
+  const run = (kind) => {
+    const w = live(yard('river', { water: [[0, 0, 40], [0.5, 0, 40], [0, 0.5, 40], [-0.5, 0, 40], [0, -0.5, 40]], plants: [{ kind, p: [0, -0.4, 0], bears: ['나물'] }] }), { plans: {} });
+    w.run(DAY / 4);
+    return w.own.growth.read.all()[0].live;
+  };
+  ok.equal(run('갈대 포기'), 1);
+  ok.ok(run('나물 포기') < 1);
+});
 test('센 바람에 나무의 열매가 떨어지고, 풀에 달린 것은 그대로다', () => {
   const run = (gale) => {
     const w = live(yard('brook', { sky: '바람', gale, first: [{ kind: '열매나무', at: { p: [0, 0, 0] } }, { kind: '산열매', n: 40, at: { twig: 0, p: [0.8, 1.6, 0] } }], plants: [{ kind: '열매나무', p: [0, 0, 0], of: 0, bears: ['산열매'] }] }), { plans: {} });
@@ -94,9 +113,9 @@ test('센 바람에 나무의 열매가 떨어지고, 풀에 달린 것은 그�
 });
 test('먹은 것의 얼마가 몸속에서 남고, 뒷간에 앉아 놓으면 밑의 통에 떨어진다. 한데면 땅에. 가리킨 것이 뱃속이 아니라 제 몸이면 나오지 않는다', () => {
   const run = (out, what = { gut: 1 }) => {
-    const w = live(yard('brook', { first: [{ kind: '뒷간', at: { p: [0, 0, 0] } }, { kind: '뒷간 통', at: { p: [0, 0, 0.25] } }, { kind: '구운 마', n: 3, at: { p: [0.4, 0, -1.6] } }], people: [one(1, [0, 0, -1.2], { body: { hunger: 80, gut: 60 } })] }), { plans: { 1: [[grip([0.4, 0, -1.6], '구운 마', 3), { act: { do: 'gulp', what: { hand: 0, like: '구운 마' }, n: 3 } }, { act: { do: 'rest' }, for: 9000 }, ...(out ? [] : [{ act: { do: 'go', path: [[0, 0, -0.6], [0, 0, -0.3]], pace: 0.3 } }, { act: { do: 'pose', pose: 'sit', at: [0, 0.43, 0.25] } }]), { act: { do: 'part', how: 'drop', what } }]] } }),
+    const w = live(yard('brook', { first: [{ kind: '뒷간', at: { p: [0, 0, 0] } }, { kind: '뒷간 통', at: { p: [0, 0, 0.25] } }, { kind: '마', n: 2, at: { p: [0.4, 0, -1.6] }, s: { set: 1 } }], people: [one(1, [0, 0, -1.2], { body: { hunger: 80, gut: 60 } })] }), { plans: { 1: [[grip([0.4, 0, -1.6], '마', 2), { act: { do: 'gulp', what: { hand: 0, like: '마' }, n: 2 } }, { act: { do: 'rest' }, for: 18000 }, ...(out ? [] : [{ act: { do: 'go', path: [[0, 0, -0.6], [0, 0, -0.3]], pace: 0.3 } }, { act: { do: 'pose', pose: 'sit', at: [0, 0.43, 0.25] } }]), { act: { do: 'part', how: 'drop', what } }]] } }),
       kg = w.kg();
-    w.run(12000);
+    w.run(21000);
     near(w.kg(), kg, 1e-5);
     const d = w.all('뒷거름').filter((o) => o.at.gut === undefined);
     if (what.self) return d.length;

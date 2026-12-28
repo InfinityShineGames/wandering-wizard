@@ -1,7 +1,7 @@
 // 말과 사람 사이의 장면. 진짜 마음과 진짜 법칙이다. 장면마다 까닭을 뒤집은 짝이 있다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { town, world, man, grip, lay, go, rest, give, carry, tub } from './kit.js';
+import { town, world, man, grip, lay, go, rest, give, carry, tub, inner } from './kit.js';
 const same = (a, b) => ok.equal(JSON.stringify(a), JSON.stringify(b));
 const T0 = 36000,
   /* 집 둘. 첫째 집 뒤편에 빵이 있다 */ TWO = {
@@ -330,7 +330,7 @@ test('설계 2: 바구니의 똑같은 빵 다섯 가운데 둘을 남이 제 �
   same(run(2), run(null));
   ok.notEqual(run(0)[0], run(null)[0]);
 });
-const WOODS = { kinds: { 버섯: { mat: '날것', worth: 1, see: ['갈색', '갓'], parts: [{ block: [0, 0.03, 0], h: [0.05, 0.03, 0.05] }] }, 빵: { mat: '날것', worth: 1.5, see: ['갈색', '구수한 냄새'], parts: [{ block: [0, 0.04, 0], h: [0.08, 0.04, 0.08] }] } }, truth: { 버섯: { eat: { kcal: 400 } } } };
+const WOODS = { kinds: { 버섯: { mat: '날것', worth: 1, see: ['갈색', '갓'], parts: [{ block: [0, 0.03, 0], h: [0.05, 0.03, 0.05] }] }, 빵: { mat: '날것', worth: 1.5, see: ['갈색', '구수한 냄새'], parts: [{ block: [0, 0.04, 0], h: [0.08, 0.04, 0.08] }] } }, truth: { 버섯: inner(0.36, 400) } };
 test('겪어 배우기: 먹고 앓으면 요 몇 시간에 먹은 가장 낯선 것을 탓한다. 남이 먹는 것을 보면 먹을 것인 줄 알고, 앓는다는 말을 들으면 안 먹는다', () => {
   const run = (ail) => {
     const w = town([{ at: [0, 0, 0], body: { hunger: 72 }, heart: { lonely: 50 }, nature: { 말수: 0.9, 겁: 0.1 } }, { at: [1.5, 0, 0] }], [{ kind: '버섯', n: 8, at: { p: [1, 0, 3] } }], { more: WOODS });

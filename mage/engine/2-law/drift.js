@@ -1,6 +1,6 @@
 // 물에 뜨고 떠내려간다. 물이 띄우는 것은 물낯까지 오르고, 흐르는 물은 뜬 것과 버티지 못하는 것을 데려간다. 땅에 박힌 것은 흙이 붙드는 힘보다 세게 당겨야 간다. 땅의 끝을 지나면 떠난 것이다
 export const needs = {
-  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.form', 'things.load', 'things.kept', 'things.seat', 'things.on', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root'],
+  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root'],
   submit: ['things.move', 'things.lose'],
 };
 const G = 9.8,
