@@ -4,7 +4,7 @@ import { spin } from '../../0-kernel/shape.js';
 import { girth, FLAIL } from '../../0-kernel/body.js';
 import { place } from '../../0-kernel/gist.js';
 import { catches } from '../../0-kernel/sight.js';
-import { r2, r3, pt, dist } from './marks.js';
+import { r2, r3, dist } from './marks.js';
 // 이보다 멀면 움직임을 눈여겨보지 않는다(m) · 몇 초 앞까지 내다보나. 잠정
 // · 이만큼 떨어져도 맞닿은 것(m)
 const WATCH = 14,
@@ -63,7 +63,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
             s = face ? 0 : soon({ p: [w.p[0], w.p[2]], v: my, r: mine }, { p: [at[0], at[2]], v, r: his }, AHEAD);
           /* 움직이는 것과 내 길에 서 있는 것 */ if (s === null && !things.of(q.k).at.way) continue;
           const o = body(e, q, t, k);
-          if (o) movers.push({ ...X.face(q, o.d, o.b), p: pt(at), v: v.map(r2), ...(face ? { dir: f.map(r2) } : {}), ...(s === null ? {} : { soon: Math.ceil(s) }), d });
+          if (o) movers.push({ ...X.face(q, o.d, o.b), p: place(at, o.d), v: v.map(r2), ...(face ? { dir: f.map(r2) } : {}), ...(s === null ? {} : { soon: Math.ceil(s) }), d });
         }
       return { movers: movers.sort((a, b) => a.d - b.d).map(({ d, ...o }) => o), light: r2(see.lit(e, t, k)) };
     },

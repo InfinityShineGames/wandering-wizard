@@ -26,6 +26,10 @@ const kinds = { 독: { mat: '나무', holds: 30, opens: 1, parts: tub([0.2, 0.2,
   },
   need = (g) => (n) => (w, k) => w.own.bodies.do.need(k, { [g]: n }),
   turn = (kind, s) => (w) => w.own.things.do.turn(put(w, kind), s),
+  tell = (n) => (w) => w.own.news.do.put({ t: w.own.time.read.now(), loud: 0, ...n(w) }),
+  fell = (z) => tell(() => ({ kind: 'event', p: [0, 0, z], what: { like: '궤', n: 1, fell: 1 } })),
+  took = (n) => tell((w) => ({ kind: 'deed', by: w.k(2), p: [1.5, 0, 2], like: '콩알', n, wide: 0.1, a: { p: [1.5, 0, 2] }, b: { hand: [w.k(2)], who: [w.k(2)] } })),
+  /* 이웃이 여기 앉아 있다 */ walk = (z) => (w) => ((o) => w.own.things.do.move(o.k, 1, o.at, { ...o.at, p: [0.4, 0, z] }, 0))(w.T.of(w.k(2))),
   /* [무엇, 못 가를 만큼, 가를 만큼, 아직이면 그 까닭, 견줄 처음] */ CASES = [
     ...['hunger', 'thirst', 'tired', 'dirt'].map((g) => ['몸의 느낌 ' + g, need(g)(0.1), need(g)(20)]),
     ['상처', (w, k) => w.own.bodies.do.hurt(k, '팔', 40.4), (w, k) => w.own.bodies.do.hurt(k, '팔', 80), null, (w, k) => w.own.bodies.do.hurt(k, '팔', 40)],
@@ -35,6 +39,9 @@ const kinds = { 독: { mat: '나무', holds: 30, opens: 1, parts: tub([0.2, 0.2,
     ['마흔 알의 콩', (w) => w.own.things.do.lose(put(w, '콩알'), 1), (w) => w.own.things.do.lose(put(w, '콩알'), 30)],
     ['옷의 젖은 만큼', turn('옷', { wet: 0.42 }), turn('옷', { wet: 0.9 }), null, turn('옷', { wet: 0.4 })],
     ['궤가 있는 자리', (w) => ((o) => w.own.things.do.move(o.k, 1, o.at, { p: [0.01, 0, 2.5] }, 0))(w.T.of(put(w, '궤'))), (w) => ((o) => w.own.things.do.move(o.k, 1, o.at, { p: [1.5, 0, 2.5] }, 0))(w.T.of(put(w, '궤')))],
+    ['난 일의 자리', fell(3.01), fell(4), null, fell(3)],
+    ['남의 손이 집은 콩의 수', took(39), took(3), null, took(40)],
+    ['이웃의 자리', walk(2.02), walk(2.5), null, walk(2)],
   ];
 for (const [n, small, big, yet, from] of CASES)
   test(`${n}: 조금 달라진 것은 모르고, 많이 달라진 것은 안다`, yet ? { todo: yet } : {}, () => {

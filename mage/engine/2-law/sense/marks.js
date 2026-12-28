@@ -56,6 +56,8 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
   const heap = (o) => 2 * cbrt((o.n * bulk(o)) / 2);
   // 얼마나 잘게 가르나 1 ~ 5(gist): 눈에 맺힌 크기가 겨우 보일 크기의 몇 배인가에서 나온다. 쥔 것은 코앞의 것이다
   const fine = (size, d, b) => grain(blur((size * b) / (NEED * Math.max(0.2, d))));
+  // 이런 것 n 만큼이 눈에 띄는 크기(m)
+  const wide = (kind, n) => (!known.kinds[kind] ? 0 : known.kinds[kind].flows ? 2 * cbrt((n * things.vol(kind, 1)) / 2) : things.formOf(kind).wide);
   // 이것이 얼마나 있나. 저마다 제 배에 드는 만큼을 한 배로 놓고 어림하고, 하나하나가 눈에 띄면 넷까지는 그대로 안다
   const much = (o, v, g, each) => {
     const vol = bulk(o),
@@ -94,9 +96,8 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
   return {
     like,
     look,
-    /* 손에 드나들거나 삼킨 만큼. 손과 입이 대 보고 안다 */ hand: (kind, n, v) => much({ kind, n, k: null }, v, PLAIN, true),
-    // 이런 것 n 만큼이 눈에 띄는 크기(m)
-    wide: (kind, n) => (!known.kinds[kind] ? 0 : known.kinds[kind].flows ? 2 * cbrt((n * things.vol(kind, 1)) / 2) : things.formOf(kind).wide),
+    /* 손에 드나들거나 삼킨 만큼. 손과 입이 대 보고 안다. d 떨어져 b 만큼 밝은 데서 남의 손에 오간 것은 놓인 것처럼 본 만큼만 안다 */ hand: (kind, n, v, d, b) => (!known.kinds[kind] ? n : d === undefined ? much({ kind, n, k: null }, v, PLAIN, true) : much({ kind, n, k: null }, v, fine(wide(kind, n), d, b), catches(d, things.formOf(kind).wide, b))),
+    wide,
     whole: (o, v) => ({ ...like(o), ...look(o, v) }),
     // 가깝고 밝으면 얼굴, 아니면 키와 몸집
     face: (q, d, b) => (d < FACE * b ? { face: q.face } : { build: [Math.round(q.tall * 10), q.sex === 'f' ? 1 : 0] }),

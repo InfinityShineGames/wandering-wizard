@@ -4,7 +4,7 @@
 import { fade, CLEAR } from '../../0-kernel/say.js';
 import { place } from '../../0-kernel/gist.js';
 import { drown, farther, force, least, patter } from '../../0-kernel/sound.js';
-import { r2, pt, dist } from './marks.js';
+import { r2, dist } from './marks.js';
 // 깨어 있을 때와 잘 때 들리는 문턱 · 이보다 멀리서 난 일은 보였는지 묻지도 않는다(m). 잠정
 const AWAKE = 0.02,
   ASLEEP = 0.12,
@@ -15,7 +15,7 @@ export const loudAt = (n, d) => fade(n.loud, d);
 export const reaches = (n, d, asleep) => loudAt(n, d) > (asleep ? ASLEEP : AWAKE) || (n.kind !== 'say' && !asleep && d < (n.far ?? SEEN));
 export const needs = { read: ['things.at', 'bodies.of', 'news.due', 'news.hums', 'from.see', 'from.muffles', 'from.rushes', 'sky.rain'] };
 export const make = ({ things, bodies, news, sky, from }, truth, known, X) => ({
-  near: ({ k, t, w, e, sl }) => {
+  near: ({ k, t, w, e, sl, L }) => {
     const heard = [],
       happened = [],
       sounds = [],
@@ -28,7 +28,7 @@ export const make = ({ things, bodies, news, sky, from }, truth, known, X) => ({
       const by = n.by !== undefined ? bodies.of(n.by) : null;
       /* 난 일도 물건이나 사람과 같이 그 크기만큼만 보인다: 떨어진 것, 튄 물, 허우적거리는 몸 */ if (n.kind === 'event' && !sl && see.at(e, [n.p[0], n.p[1] + 0.1, n.p[2]], Math.max(n.what?.wide ?? 0, n.what?.like ? X.wide(n.what.like, n.what.n ?? 1) : 0, by && !n.what?.like ? by.tall : 0), t, k)) {
         const q = by && things.at(n.by, t).p;
-        happened.push({ p: pt(n.p), ...n.what, ...(by && see.sees(e, n.by, t, k) ? { who: X.face(by, dist(e, q), see.lit(q, t, n.by)) } : {}) });
+        happened.push({ p: place(n.p, dist(e, n.p)), ...n.what, ...(n.what?.n === undefined || !n.what.like ? {} : { n: X.hand(n.what.like, n.what.n, { L }, dist(e, n.p), see.lit(n.p, t)) }), ...(by && see.sees(e, n.by, t, k) ? { who: X.face(by, dist(e, q), see.lit(q, t, n.by)) } : {}) });
       }
     }
     /* 물은 여기저기서 한꺼번에 소리를 내고, 저마다 제 길로 온다. 가장 크게 들리는 쪽에서 오는 줄로 듣는다 */ const water = from.rushes.hears(e, floor);
