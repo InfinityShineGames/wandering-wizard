@@ -4,7 +4,7 @@ import { boxOf, bounds, heap, moved, NOTURN } from '../0-kernel/shape.js';
 import { catches, clear, points, FAR } from '../0-kernel/sight.js';
 // 선 사람의 눈높이(m)
 const EYE = 1.55;
-export const make = ({ known, truth, mind, from }) => {
+export const make = ({ known, truth, mind, from, own }) => {
   // 물건의 크기(m). 여러 사람이 같은 것을 묻는다
   const parts = (o) => o.shape ?? known.kinds[o.kind].parts ?? [heap((o.n ?? 1) * (known.kinds[o.kind].vol ?? 0.001))],
     boxes = (o) => parts(o).map((b) => moved(boxOf(b), o.at.p, o.at.q ?? NOTURN)),
@@ -40,8 +40,10 @@ export const make = ({ known, truth, mind, from }) => {
     const eats = {},
       off = (what) => 0.85 + 0.3 * chance(q.key, '어림', what);
     /* 먹어 본 것. 그 땅에서 온 사람은 그 땅의 것이고, 다른 데서 온 사람은 제가 아는 것이다 */ for (const like of q.knows?.eaten ?? truth.common?.eaten ?? []) {
-      const e = truth.kinds[like]?.eat;
-      if (e) eats[like] = { h: Math.round(((e.kcal ?? 0) / truth.unit.kcal) * off(like) * 10) / 10, d: Math.round((e.L ?? 0) * truth.unit.sip * off(like + ' L') * 10) / 10, ...(e.raw ? { raw: 1 } : {}) };
+      if (!known.kinds[like]) continue;
+      /* 늘 먹던 꼴로: 익혀야 삭는 것은 익힌 것으로 안다. 이름 하나에 값 하나인 옛 마음이 읽는다 */ const e = own.things.read.meal({ kind: like, n: 1, s: { set: 1 } }),
+        r = own.things.read.meal({ kind: like, n: 1 });
+      eats[like] = { h: Math.round((e.kcal / truth.unit.kcal) * off(like) * 10) / 10, d: Math.round(e.L * truth.unit.sip * off(like + ' L') * 10) / 10, ...(r.kcal < 0.7 * e.kcal ? { raw: 1 } : {}) };
     }
     /* 다니는 데에서 본 것을 안다. 얼마나 오래 살았는지는 묻지 않는다: 가 본 데가 말한다 */ const places = (q.roams ?? []).map((k) => known.places[k]).map((o) => ({ p: o.p, r: o.r ?? 1.5 })),
       L = [...places, ...(q.at.bed === undefined ? [] : [{ p: known.first[q.at.bed].at.p, r: 1 }])].map(seen),

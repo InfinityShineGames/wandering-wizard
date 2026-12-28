@@ -5,7 +5,7 @@ export const make = ({ things, truth, known }) => {
   const R = truth.turns.map((r) => ({ ...r, kinds: Object.keys(r.of) })).sort((a, b) => b.kinds.length - a.kinds.length),
     OF = new Map();
   for (const r of R) for (const k of r.kinds) (OF.get(k) ?? OF.set(k, []).get(k)).push(r);
-  const kg = (L) => L.reduce((s, o) => s + things.kg(o.k), 0);
+  /* 몫은 머금은 물을 뺀 무게로 센다. 젖은 재료에서 더 많이 나오지 않는다 */ const kg = (L) => L.reduce((s, o) => s + things.dry(o.k), 0);
   // 한데 있는 것들: 같은 그릇의 속, 같은 손, 같은 데 맞닿아 놓인 것
   const with_ = (o) => {
     const a = o.at;
@@ -17,7 +17,7 @@ export const make = ({ things, truth, known }) => {
   };
   const avg = (L, f) => {
     const m = kg(L);
-    return m > 0 ? L.reduce((s, o) => s + f(o) * things.kg(o.k), 0) / m : 0;
+    return m > 0 ? L.reduce((s, o) => s + f(o) * things.dry(o.k), 0) / m : 0;
   };
   // 이 법에 드는 것들. 몫이 안 맞으면 null
   const fits = (r, o) => {
@@ -35,37 +35,31 @@ export const make = ({ things, truth, known }) => {
     return L;
   };
   const heatOf = (L) => avg(L, (o) => o.s.heat ?? 0);
-  // by 'work' 이면 way 는 받은 일의 갈래, 'heat' 는 지금 뜨거움, 'air' 는 볕과 바람
-  const match = (k, by, way) => {
+  // way 받은 일의 갈래
+  const match = (k, way) => {
     const o = things.of(k);
     for (const r of (o && OF.get(o.kind)) ?? []) {
-      if (by === 'work' ? r.work?.[way] === undefined : r[by] === undefined) continue;
+      if (r.work?.[way] === undefined) continue;
       const L = fits(r, o);
-      if (!L) continue;
-      const T = heatOf(L);
-      if (by === 'heat' && (T < r.heat[0] || T > r.heat[1])) continue;
-      return { r, L, kg: kg(L), heat: T };
+      if (L) return { r, L, kg: kg(L), heat: heatOf(L) };
     }
     return null;
   };
   // 이것에 이 갈래의 일을 더 하면 되나. { J 다 되기까지 남은 일, all 다 되는 데 드는 일, takes 이 일을 받아들이는 꼴, mat 섞인 것이 무엇처럼 받아들이나(없으면 제 재질), as 손에 배는 솜씨, ks 함께 달라질 것들 }. 아무것도 안 되면 null
   const left = (k, way) => {
-    const m = match(k, 'work', way);
+    const m = match(k, way);
     if (!m || (m.r.hot && m.heat < m.r.hot)) return null;
     return { J: Math.max(0, m.r.work[way] * m.kg - m.L.reduce((s, o) => s + (o.s.work?.[way] ?? 0), 0)), all: m.r.work[way] * m.kg, takes: m.r.takes ?? null, mat: m.r.mat ?? null, as: m.r.as, ks: m.L.map((o) => o.k) };
   };
   const unit = (kind) => (known.kinds[kind].flows ? 1 : things.formOf(kind).kg);
-  // 다 됐을 때의 제출. 앞뒤 무게가 맞고, 모자란 만큼에는 까닭이 있다. bad 면 망친 것이다
-  const into = ({ r, L, heat }, { way, bad } = {}) => {
+  // 다 됐을 때의 제출. 앞뒤 무게가 맞고, 모자란 만큼에는 까닭이 있다
+  const into = ({ r, L, heat }, { way } = {}) => {
     const at = L.slice().sort((a, b) => things.kg(b.k) - things.kg(a.k) || a.k - b.k)[0].at,
       M = kg(L),
       undo = (o) => (way && o.s.work?.[way] ? [['things.turn', o.k, { work: { [way]: -o.s.work[way] } }]] : []);
-    if (bad && r.again) return L.flatMap(undo);
     if (r.off) {
-      /* 달려 있던 데서 떨어져 나온다. 서투르면 절반은 놓친다 */ const o = L[0],
-        flows = known.kinds[o.kind].flows,
-        n = bad ? (flows ? o.n / 2 : Math.ceil(o.n / 2)) : o.n;
-      return [...undo(o), ['things.move', o.k, n, o.at, { p: o.at.p, ...(o.at.q ? { q: o.at.q } : {}) }]];
+      /* 달려 있던 데서 떨어져 나온다 */ const o = L[0];
+      return [...undo(o), ['things.move', o.k, o.n, o.at, { p: o.at.p, ...(o.at.q ? { q: o.at.q } : {}) }]];
     }
     if (r.clean) {
       /* 때가 물로 간다. 천은 물을 머금는다 */ const water = L.filter((o) => o.kind === r.soaks),
@@ -92,7 +86,7 @@ export const make = ({ things, truth, known }) => {
       for (const q of water) ops.push(['things.shape', q.k, null, { soil: 1 }]);
       return [...ops, ...L.filter((o) => o.kind !== r.clean).flatMap(undo)];
     }
-    const to = bad ? { [truth.spoil]: 1 } : r.to,
+    const to = r.to,
       /* 온전한 것은 천분의 몇 모자라거나 남아도 하나다. 넘치게 만들지는 못하고, 남은 것은 까닭과 함께 없어진다 */ count = (exact) =>
         Object.entries(to).map(([kind, share]) => {
           const n = (M * share) / unit(kind),
@@ -101,14 +95,17 @@ export const make = ({ things, truth, known }) => {
         }),
       sum = (N) => N.reduce((s, x) => s + x.n * unit(x.kind), 0),
       N = sum(count()) <= M + 1e-9 ? count() : count(1),
-      off = Math.max(0, 1 - sum(N) / M),
+      /* 재료가 머금은 물은 나온 것이 머금을 만큼 넘어가고, 나머지는 짜여 나간다 */ W = L.reduce((s, o) => s + things.kg(o.k), 0) - M,
+      soak = N.reduce((s, x) => s + x.n * unit(x.kind) * (truth.mats[known.kinds[x.kind].mat].sip ?? 0), 0),
+      wet = soak > 0 ? Math.min(1, W / soak) : 0,
+      off = Math.max(0, 1 - (sum(N) + wet * soak) / (M + W)),
       ops = [];
     for (const o of L) {
       if (off > 1e-9) ops.push(['things.lose', o.k, o.n * off, o.at, truth.why[r.loss ?? 'crumb']]);
       ops.push(['things.lose', o.k, off > 1e-9 ? o.n * (1 - off) : o.n, o.at]);
     }
     /* 딴것이 되면 놓인 쪽도 제 모양을 따른다: 세워 놓고 쪼갠 통나무의 토막은 서 있지 않다 */ const { q, ...loose } = at;
-    for (const { kind, n } of N) ops.push(['things.gain', { kind, n, s: heat > 0 ? { heat } : {} }, q && !r.kinds.includes(kind) ? loose : at]);
+    for (const { kind, n } of N) ops.push(['things.gain', { kind, n, s: { ...(heat > 0 ? { heat } : {}), ...(wet > 1e-9 ? { wet } : {}) } }, q && !r.kinds.includes(kind) ? loose : at]);
     return ops;
   };
   return {
@@ -120,7 +117,5 @@ export const make = ({ things, truth, known }) => {
       const o = things.of(k);
       return o.at.twig !== undefined && !!OF.get(o.kind)?.some((r) => r.twig);
     },
-    // 볕에 두거나 데우면 달라지는 생김새들
-    kinds: (by) => [...OF].filter(([, L]) => L.some((r) => r[by] !== undefined)).map(([k]) => k),
   };
 };

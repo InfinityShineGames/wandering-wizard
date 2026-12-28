@@ -1,5 +1,5 @@
 // 씻기. 물을 제 몸에 끼얹는다: 잇기 { how 얹기, what 물, to { self } }. 때가 물에 씻겨 내려가고 몸이 젖는다
-export const needs = { read: ['things.of', 'things.at', 'things.dry', 'things.form', 'bodies.of', 'ground.cellOf', 'time.now', 'from.find', 'from.pool'], submit: ['things.lose', 'things.turn', 'ground.pour', 'bodies.need'] };
+export const needs = { read: ['things.of', 'things.at', 'things.sips', 'things.form', 'bodies.of', 'ground.cellOf', 'time.now', 'from.find', 'from.pool'], submit: ['things.lose', 'things.turn', 'ground.pour', 'bodies.need'] };
 // 끼얹는 빠르기(kg/s) · 1kg에 씻기는 때(puddle 과 같은 값) · 몸에 남는 몫. 잠정
 const RATE = 0.3,
   WASH = 25,
@@ -19,7 +19,7 @@ export const make = (read, submit, truth, known) => {
       n += w.n;
       if (!(w.n > 1e-9)) continue;
       const wet = things.of(who).s.wet ?? 0,
-        full = things.dry(who) * truth.mats[known.kinds[known.body].mat].sip,
+        full = things.sips(who),
         /* 벌써 흠뻑 젖었으면 더 머금지 않는다 */ keep = Math.min(w.n * KEEPS, (1 - wet) * full),
         p = things.at(who, time.now()).p,
         c = ground.cellOf(p[0], p[2]),

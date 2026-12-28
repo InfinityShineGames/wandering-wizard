@@ -1,36 +1,46 @@
-// 상하고 삭는다. 날이 갈수록 상하고, 다 상하면 못 쓸 것이, 못 쓸 것은 거름이 되고, 거름은 흙으로 스민다. 살아 달려 있는 것은 상하지 않는다
-import { chance } from '../0-kernel/rand.js';
-export const needs = { read: ['things.of', 'things.all', 'things.at', 'things.kg', 'things.formOf', 'time.now'], submit: ['things.turn', 'things.lose', 'things.gain'] };
+// 썩는다. 먹을 것이 든 만큼, 쓸 수 있는 물만큼, 따뜻한 만큼 빠르고, 성한 껍질과 살아 있음이 막는다. 얼면 멈추고, 마르면 멈추고, 단것은 물을 붙들어 안 썩는다
+// 다 썩은 것은 서서히 흙이 된다. 살아 달려 있는 것은 상하지 않는다
+import { damp, free, warm } from '../0-kernel/stuff.js';
+export const needs = { read: ['things.of', 'things.all', 'things.at', 'things.mix', 'things.damp', 'things.form', 'things.still', 'bodies.of', 'time.now', 'sky.air', 'sky.sun', 'from.covers', 'from.bath'], submit: ['things.turn', 'things.lose'] };
 const HOUR = 3600,
-  /* 삭으면서 물과 바람으로 날아가는 몫. 옛 자료 ROTS keep 0.6 */ FADES = 0.4,
-  /* 상하는 빠르기가 놓인 데마다 다른 만큼(볕, 바람, 습기). 한 집의 것이 같은 날 한꺼번에 상하지 않는다. 잠정 */ VARY = 0.3,
-  /* 끓을 만큼 뜨거우면 상하지 않는다 */ HOT = 60;
-export const make = (read, submit, truth, known) => {
-  const { things, time } = read;
+  DAY = 24,
+  /* 20도에서 다 드러난 젖은 먹을 것이 하루에 썩는 몫. 잘라 익힌 채소가 사흘이면 못 먹는다. 옛 자료의 예순네 줄과 차례를 맞췄다. 잠정 */ RATE = 0.35,
+  /* 맑은 낮의 볕이 겉을 데우는 만큼(도): 600W/㎡ ÷ 25W/㎡·도 의 절반. 잠정 */ SUN = 12,
+  /* 물에 잠기면 숨이 모자라 이만큼으로 준다 · 젖은 겉은 막는 것을 이만큼 무르게 한다. 잠정 */ SUNK = 0.5,
+  SOFT = 0.5,
+  /* 얼면 한 시간에 이만큼 죽는다. 다 썩은 것이 하루에 흙이 되는 몫(옛 자료의 거름 0.12). 잠정 */ FROST = 0.5,
+  MELT = 0.12;
+export const make = (read, submit, truth) => {
+  const { things, bodies, time, sky, from } = read;
   return {
     run: () => {
       const t = time.now();
       if (t % HOUR) return;
+      const air = sky.air(t),
+        sun = sky.sun(t);
       for (const { k } of things.all()) {
-        const o = things.of(k);
-        if (!o) continue;
-        const R = truth.kinds[o.kind]?.rots;
-        if (!R || o.at.twig !== undefined || o.at.gut !== undefined || o.s.heat > HOT) continue;
-        const d = (R.day / 24) * (1 - VARY + 2 * VARY * chance('상하기', o.kind, ...things.at(o.k, t).p.map((v) => Math.floor(v * 4))));
-        if (R.to === null) {
-          const n = Math.min(o.n, o.n * d + 1e-4);
-          submit([['things.lose', o.k, n, o.at, truth.why.soil]], o.k);
-          continue;
-        }
-        if ((o.s.rot ?? 0) + d < 1) {
-          submit([['things.turn', o.k, { rot: d }]], o.k);
-          continue;
-        }
-        const kg = things.kg(o.k),
-          K = known.kinds[R.to],
-          keep = K.flows ? 1 - FADES : 1 - FADES / 4,
-          n = (kg * keep) / (K.flows ? 1 : things.formOf(R.to).kg);
-        submit([['things.lose', o.k, o.n * (1 - keep), o.at, truth.why.rot], ['things.lose', o.k, o.n * keep, o.at], ['things.gain', { kind: R.to, n, s: {} }, o.at]], o.k);
+        const o = things.of(k),
+          m = o && things.mix(o.kind);
+        if (!m?.rows.length || !(m.food > 0 || m.old > 0) || bodies.of(k)?.alive || o.at.twig !== undefined || o.at.gut !== undefined) continue;
+        const K = truth.kinds[o.kind] ?? {};
+        if (K.alive) continue;
+        const f = things.form(k),
+          p = things.at(k, t).p,
+          top = p[1] + f.hi[1],
+          T = o.s.heat ?? air + (sun && o.at.in === undefined ? SUN * sun * (1 - from.covers([p[0], top + 0.02, p[2]])) : 0),
+          sunk = !!from.bath(k)?.over,
+          rot = o.s.rot ?? 0,
+          dead = o.s.dead ?? 0,
+          d = {};
+        /* 언 것은 죽는다. 녹으면 제 껍질로 막지 못한다 */ if (K.guard && T < -2 && dead < 1) d.dead = Math.min(1 - dead, FROST);
+        /* 잘리거나 베어 문 데로 든다 */ const cut = o.shape && !bodies.of(k) ? 1 : f.flows ? 0 : Math.ceil(o.n - 1e-9) - o.n,
+          guard = (K.guard ?? 0) * (1 - dead) * (1 - cut) * (1 - SOFT * (o.s.wet ?? 0)),
+          /* 젖은 겉에서는 물이 다 자유롭다 */ a = Math.max(free(m, things.damp(k)), o.s.wet > 0.05 || sunk ? 1 : 0),
+          v = (RATE / DAY) * m.food * damp(a) * warm(T) * (1 - guard) * (sunk ? SUNK : 1);
+        if (v > 1e-7 && rot < 1) d.rot = Math.min(1 - rot, v);
+        if (Object.keys(d).length) submit([['things.turn', k, d]], k);
+        /* 벌써 삭은 것은 땅에서 비와 벌레가 데려간다 */ const gone = m.food > 0 ? (rot >= 1 ? 1 : 0) : m.old > 0 ? 1 : 0;
+        if (gone && things.still(k) && o.at.on === undefined && !bodies.of(k)) submit([['things.lose', k, Math.min(o.n, (o.n * MELT * warm(T)) / DAY + 1e-5), o.at, truth.why.soil]], k);
       }
     },
   };
