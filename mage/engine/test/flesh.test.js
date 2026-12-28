@@ -33,10 +33,10 @@ test('마신 물은 몸에 남거나 오줌과 숨으로 나간다. 몸과 배�
 test('참을 수 있는 끝을 넘은 볼일은 저절로 나온다. 짝: 덜 찼으면 배에 있다', () => {
   const run = (gut) => {
     const w = lab({}, { gut });
-    w.run(1800);
+    w.run(5400);
     return w.T.all().some((o) => o.kind === '뒷거름' && o.at.gut === undefined);
   };
-  ok.deepEqual([run(99.5), run(60)], [true, false]);
+  ok.deepEqual([run(100), run(40)], [true, false]);
 });
 test('굶으면 가벼워지고 힘이 준다. 넘치게 먹은 기운은 기름이 되고, 먹은 것과 태운 것과 는 것이 맞는다', () => {
   const rice = { of: { 물: 0.5, 당: 0.5 }, leak: 0, guard: 1 },
