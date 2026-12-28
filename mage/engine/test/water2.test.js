@@ -134,7 +134,7 @@ test('제 불이 죽었으면 남의 화로에 땔감을 대어 붙여 온다. �
     let home = 0;
     for (let i = 0; i < 40; i++) {
       w.run(30);
-      home = Math.max(home, w.bench.from.burn.fires().filter((f) => !f.ember && f.home?.k === first[0]).length);
+      home = Math.max(home, w.bench.from.burn.fires().filter((f) => !f.ember && Math.abs(f.p[0] - PIT[0][0]) < 0.5 && Math.abs(f.p[2] - PIT[0][2]) < 0.5).length);
     }
     ok.equal(home > 0, !!live);
   }
@@ -145,7 +145,7 @@ test('불이 살아 있는데 자러 갈 때가 되면 재로 덮고 눕는다. 
     w.mind(1).embers[1] = { t: 36000, until: 42000, coal: 36000 };
     w.run(1200);
     ok.equal(w.pose(1), 'lie');
-    ok.equal(w.bench.from.burn.fires().some((f) => f.buried), !!ash);
+    ok.equal(w.bench.from.burn.fires().some((f) => !f.shows), !!ash);
   }
 });
 test('비가 오면 한데 둔 것을 다 걷는다. 자리가 찬 데가 아니라 그 옆에 놓는다. 게으른 사람도 옷은 걷는다', () => {

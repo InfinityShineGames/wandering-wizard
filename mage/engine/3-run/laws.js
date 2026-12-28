@@ -29,6 +29,7 @@ import * as burn from '../2-law/burn.js';
 import * as heat from '../2-law/heat.js';
 import * as wet from '../2-law/wet.js';
 import * as chill from '../2-law/chill.js';
+import * as sear from '../2-law/sear.js';
 import * as skin from '../2-law/skin.js';
 import * as puddle from '../2-law/puddle.js';
 import * as tip from '../2-law/tip.js';
@@ -79,6 +80,7 @@ export const SLOW = [
   ['blow', blow],
   // 불:
   ['burn', burn],
+  ['sear', sear],
   ['heat', heat],
   // 익고 탐:
   ['bake', bake],
