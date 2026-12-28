@@ -21,9 +21,11 @@ const banked = ({ known, truth }, first, bare) => {
 };
 // 바뀌지 않는 하늘. 맑음 · 비(시간당 mm) · 바람(여느 바람 부는 날의 몇 곱)
 const still = (is, mm = 5, gale = 1, air) => ({ start: is, rain: { start: 0, stop: 0, fogAfter: 0, mm: [{ of: 1, from: mm, to: mm }] }, fog: { from: 0, to: 0, start: 0, clears: 24, stop: 0 }, wind: { start: 0, stop: 0, strong: [{ of: 1, times: gale }] }, spell: { days: 8, times: [1] }, air });
-// 땅 자료 하나를 빌려 물건과 사람만 새로 놓는다. o { first, plants, grow, fields, places, faces, people, water(칸 → 깊이 cm), dips(물 없는 웅덩이 cm), start, common(누구나 아는 것), sky(하늘. 없으면 맑음), mm, gale, air(기온 { day, night, rain }), bare(숯이 드러나 있다) }
+// 자료에 없던 물건을 지어 넣는다. { 이름: [겉, 속] }
+const more = (L, K = {}) => ({ known: { ...L.known, kinds: { ...L.known.kinds, ...Object.fromEntries(Object.entries(K).map(([n, v]) => [n, v[0]])) } }, truth: { ...L.truth, kinds: { ...L.truth.kinds, ...Object.fromEntries(Object.entries(K).map(([n, v]) => [n, v[1]])) } } });
+// 땅 자료 하나를 빌려 물건과 사람만 새로 놓는다. o { first, plants, grow, fields, places, faces, people, water(칸 → 깊이 cm), dips(물 없는 웅덩이 cm), start, common(누구나 아는 것), sky(하늘. 없으면 맑음), mm, gale, air(기온 { day, night, rain }), bare(숯이 드러나 있다), kinds(지어 넣을 물건 { 이름: [겉, 속] }) }
 export const yard = (name, o = {}) => {
-  const { known, truth } = load(name),
+  const { known, truth } = more(load(name), o.kinds),
     first = [...(o.first ?? []), ...banked({ known, truth }, o.first ?? [], o.bare)],
     water = flat(0),
     wet = flat(null),

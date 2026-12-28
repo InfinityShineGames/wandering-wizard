@@ -11,7 +11,8 @@ const SPREAD = 1.4e-7,
   /* 100도에서 굳는 데 드는 동안(초). 10도 낮으면 두 배 걸린다. 달걀흰자가 70도에서 열댓 분. 잠정 */ SET = 120,
   /* 겉이 누렇게 되는 데 150도에서 드는 동안(초). 140 ~ 165도에서 빠르다(마이야르). 10도에 두 배. 굽는 빵 껍질 열 분에 맞췄다. 잠정 */ BROWN = 600,
   BLACK = 3,
-  /* 숯이 되어 드는 빠르기: 불 속(500도)의 나무가 한 분에 0.65mm(목구조 설계의 값). 50도 낮으면 절반. 잠정 */ CHAR = 0.00065 / 60,
+  /* 숯이 되어 드는 빠르기의 끝: 불 속의 나무가 한 분에 0.65mm(목구조 설계의 값) · 300도의 얇은 것이 숯이 되는 동안(초). 12도에 두 배라 200도에서는 거의 안 준다(나무를 볶는 온도 200 ~ 300도의 값). 잠정 */ CHAR = 0.00065 / 60,
+  THIN = 600,
   /* 이만큼 뜨거우면 살아 있던 것이 죽는다(도) · 둘레와 이만큼 안이면 식은 것이다 */ KILL = 55,
   SAME = 2;
 export const make = (read, submit, truth, known) => {
@@ -41,7 +42,7 @@ export const make = (read, submit, truth, known) => {
       brown = o.s.brown ?? 0;
     if (face > 100 && m.browns > 0 && brown < BLACK) d.brown = Math.min(BLACK - brown, (T / BROWN) * twice((face - 150) / 10) * Math.min(1, 2 * m.browns));
     /* 붙을 만한 것은 불의 법칙이 태운다. 나머지는 겉부터 숯이 되어 든다 */ if (face > 180 && !truth.mats[known.kinds[o.kind].mat].crit) {
-      const q = T * CHAR * twice((Math.min(700, face) - 500) / 50) * (1 / h[0] + 1 / h[1] + 1 / h[2]),
+      const q = T / (THIN * twice((300 - face) / 12) + 1 / (CHAR * (1 / h[0] + 1 / h[1] + 1 / h[2]))),
         burnt = o.s.burnt ?? 0,
         end = 1 - Math.max(0.01, m.ash);
       if (burnt + q >= end) {

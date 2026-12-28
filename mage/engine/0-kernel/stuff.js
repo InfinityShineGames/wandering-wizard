@@ -1,5 +1,5 @@
 // 속의 셈. 물건은 성분 몇이 얼마씩 섞인 것이고(몫, 합이 1), 성분은 수만 가진 줄이다. 여기서는 그 수만 읽는다: 성분의 이름도 물건의 이름도 모른다
-// 성분의 수 { boils 이 온도에 김이 된다, sets 이 온도를 넘으면 굳는다, needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 만큼, nitrogen 질소, ripe 벌써 삭았나, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg) }
+// 성분의 수 { boils 이 온도에 김이 된다, sets 이 온도를 넘으면 굳는다, needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 만큼, nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg) }
 const near0 = (v, x) => (x === undefined ? 0 : v * x);
 // 2의 x 제곱. 기기마다 답이 같도록 더하기와 곱하기로만 센다
 export const twice = (x) => {
@@ -34,9 +34,9 @@ export const mix = (of, stuff) => {
     bind: sum((r) => r.binds),
     /* 돌 같은 껍질은 빼고 센다 */ food: sum((r) => r.feeds) / Math.max(1e-9, dry - sum((r) => r.ash)),
     browns: sum((r) => r.browns) / dry,
-    rich: sum((r) => (r.ripe ? 0 : r.nitrogen)),
-    ripe: sum((r) => (r.ripe ? r.nitrogen : 0)),
-    old: sum((r) => r.ripe) / dry,
+    /* 썩힐 것이 없는데 질소가 있으면 벌써 다 삭은 것이다 */ rich: sum((r) => (r.feeds ? r.nitrogen : 0)),
+    ripe: sum((r) => (r.feeds ? 0 : r.nitrogen)),
+    old: sum((r) => (!r.feeds && r.nitrogen ? 1 : 0)) / dry,
     harm: sum((r) => r.harms),
     ash: sum((r) => r.ash) / dry,
     heat: sum((r) => r.heat) / dry,
@@ -76,8 +76,8 @@ export const able = (m, water) => {
 export const manure = (m, s) => (m.rich * (s.rot ?? 0) + m.ripe) * (1 - (s.burnt ?? 0));
 // 썩는 빠르기가 온도를 따라 달라지는 만큼. 20도가 1, 10도에 두 배 반(물고기는 세 배 남짓, FAO). 얼면 멈추고 60도 가까이에서 죽는다
 export const warm = (T) => (T <= -2 ? 0 : twice((1.322 * (Math.min(T, 38) - 20)) / 10) * (T < 0 ? (T + 2) / 2 : T > 38 ? Math.max(0, (58 - T) / 20) : 1));
-// 물이 이만큼 자유로울 때 썩히는 것이 얼마나 사나. 0.62 밑에서는 아무것도 못 산다(Manitoba · FAO)
-export const damp = (a) => (a <= 0.62 ? 0 : ((a - 0.62) / 0.38) * ((a - 0.62) / 0.38));
+// 물이 이만큼 자유로울 때 썩히는 것이 얼마나 사나. 0.62 밑에서는 아무것도 못 살고 0.8까지는 마른 데 사는 곰팡이뿐이다(Manitoba · FAO). 세제곱은 옛 자료의 마른 나물과 빵에 맞췄다. 잠정
+export const damp = (a) => (a <= 0.62 ? 0 : ((a - 0.62) / 0.38) * ((a - 0.62) / 0.38) * ((a - 0.62) / 0.38));
 // 빛깔 [빨강, 초록, 파랑] 0 ~ 1. 바탕에서 마르면 바래고, 누렇게 되고, 검게 타고, 썩으면 거무튀튀해진다. 섞는 빛깔은 잠정
 const to = (c, d, k) => c.map((v, i) => v + (d[i] - v) * Math.max(0, Math.min(1, k)));
 export const tint = (c, s) => {
