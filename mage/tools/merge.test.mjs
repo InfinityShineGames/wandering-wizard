@@ -163,7 +163,7 @@ test('여럿을 한꺼번에: 부딪힌 것 · 카드 없는 것 · 떨어뜨린
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /C 부딪힘[^]*a1\.js/);
   assert.match(r.out, /D 떨어짐[^]*카드도 none 도 없이 엔진을 바꾼 커밋: \w+/);
-  assert.match(r.out, /B 떨어짐[^]*a › 하나/);
+  assert.match(r.out, /B 떨어짐[^]*a › 새것/);
   assert.match(r.out, /F 떨어짐[^]*빈 시험[^]*늘 되는 것/);
   assert.match(r.out, /\nA E 합침/);
   assert.match(r.out, /물린 것: C\(부딪힘\)( · [BDF]\(떨어짐\)){3}/);
@@ -185,6 +185,11 @@ test('하나씩은 되는데 모으면 떨어지는 둘은 뒤에 든 것을 물
   up();
 });
 test('긴 시험이 묵으면 다음 합침이 막히고, 장부에 없는 것이 떨어지면 그것을 고치는 합침만 지나간다', () => {
+  /* 한 번도 안 돌려 본 긴 시험의 줄은 적을 수 있다. 정말은 되는 것이면 long 이 지우라고 한다 */ passed(give(make(() => put(X, 'docs/fails.json', list([{ ...known, test: 'turn › 긴 것' }])), { card: false })), /앞 줄기에서도 안 되던 것 1을 이제 장부에 적음/);
+  up();
+  passed(tool(T, 'merge', 'long'), /이제 된다\. 장부에서 지운다: node tools\/fails\.mjs drop "turn › 긴 것"/);
+  passed(give(make(() => put(X, 'docs/fails.json', list([])), { card: false })), /X 합침/);
+  up();
   const c = make(() => edit(X, 'engine/2-law/toy.js', (s) => s + '// 다\n'));
   setLong({ t: Date.now() - 3 * 3600000 });
   still(c, /묵었다\(3\.0시간/);

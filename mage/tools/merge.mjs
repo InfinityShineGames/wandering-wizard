@@ -165,8 +165,8 @@ const fell = (L) => L.filter((o) => (o.how ?? (o.test.includes(' › 아직: ') 
     if (door) tell(door);
     for (const o of match([], b.falls, b.issues).bare) if (!same(o)) tell(`장부의 줄에 맡은 이 · 언제부터 · 있는 지적 번호가 다 있어야 한다: ${o.test}`);
     if (!a) continue;
-    /* 커밋의 문을 비켜 온 것. 뒤에 쓴 카드가 그 커밋을 짚으면 된다 */ const late = cardless(a.sha, b.sha).filter((h) => !JSON.stringify(show(b.sha, 'laws.json')).includes(h));
-    if (late.length) tell(`카드도 none 도 없이 엔진을 바꾼 커밋: ${late.join(' ')}. 카드나 laws.mjs none 에 그 번호를 적어 까닭을 남긴다`);
+    /* 커밋의 문을 비켜 온 것. 뒤에 쓴 카드가 그 커밋을 짚으면 된다 */ const bare = cardless(a.sha, b.sha).filter((h) => !JSON.stringify(show(b.sha, 'laws.json')).includes(h));
+    if (bare.length) tell(`카드도 none 도 없이 엔진을 바꾼 커밋: ${bare.join(' ')}. 카드나 laws.mjs none 에 그 번호를 적어 까닭을 남긴다`);
     const told = new Set();
     /* 있던 시험의 단언을 바꾸거나 지웠으면 까닭이 있어야 한다 */ for (const x of judged(a.sha, b.sha)) {
       if (x.why) loose.push({ who, why: x.why, say: bar(x) }), told.add(`${x.f} › ${x.n}`);
@@ -176,14 +176,20 @@ const fell = (L) => L.filter((o) => (o.how ?? (o.test.includes(' › 아직: ') 
     fresh += N.C.length;
     if (N.wait) wait = true;
     for (const say of N.bad) tell(say);
-    /* 장부의 줄은 앞 줄기에서도 안 되던 것만 새로 적을 수 있다. 되던 것을 떨어뜨리고 적어 두면 막는다 */ const had0 = new Set(a.falls.map((o) => o.test));
+    /* 장부의 줄은 앞 줄기에서도 안 되던 것만 새로 적을 수 있다. 되던 것을 떨어뜨리고 적어 두면 막는다 */ const had0 = new Set(a.falls.map((o) => o.test)),
+      /* 앞 줄기에서도 떨어지던 것인데 안 적혀 있던 줄. 긴 시험을 이제 돌려 보고 안 것이다. 늘어난 것으로 치지 않는다 */ late = [];
     for (const o of b.falls.filter((o) => !had0.has(o.test))) {
       const f = o.test.split(' › ')[0],
         A = had(f, was.root);
-      if (N.D?.[o.test] || (A && down(A)[o.test]) || (LONG.includes(f) && !A)) continue;
+      if (A ? down(A)[o.test] : LONG.includes(f)) {
+        late.push(o);
+        continue;
+      }
+      if (N.D?.[o.test]) continue;
       tell(`앞 줄기에서는 되던 것을 장부에 적었다: ${o.test}  고친다`);
     }
-    if (fell(b.falls) > fell(a.falls)) tell(`장부의 떨어지는 시험이 ${fell(a.falls)} → ${fell(b.falls)}로 늘었다. 늘릴 수 없다. 고친다`);
+    if (fell(b.falls) - fell(late) > fell(a.falls)) tell(`장부의 떨어지는 시험이 ${fell(a.falls)} → ${fell(b.falls) - fell(late)}로 늘었다. 늘릴 수 없다. 고친다`);
+    if (late.length) console.log(`  ${who}: 앞 줄기에서도 안 되던 것 ${late.length}을 이제 장부에 적음`);
     if (b.falls.length > a.falls.length) console.log(`  ${who}: 장부가 ${a.falls.length} → ${b.falls.length}. 새로 미룬 시험의 수를 보고에 적는다`);
   }
   if (wait || left() < 5) return { bad, wait: true };

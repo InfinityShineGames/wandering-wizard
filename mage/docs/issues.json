@@ -523,5 +523,9 @@
 {"id":"72-4","what":"통에 든 물은 안 튄다. 같은 돌에 웅덩이는 6.3kg이 튀고 통은 0이다","kind":"고칠 것","where":"mage/engine/2-law/aside.js:87","why":"검토 72의 4","check":"node scenes/72/laws.mjs","state":"열림","owner":"D","at":"2026-12-29 03:45"},
 {"id":"72-5","what":"부위가 버티는 세기가 몸의 크기를 안 읽는다","kind":"고칠 것","where":"mage/engine/0-kernel/harm.js:6","why":"검토 72의 7","check":"node scenes/72/laws.mjs","state":"열림","owner":"B","at":"2026-12-29 03:45"},
 {"id":"72-6","what":"앉은 몸이 선 몸처럼 다리로 떨어진다","kind":"고칠 것","where":"mage/engine/0-kernel/harm.js:70","why":"검토 72의 8","check":"node scenes/72/laws.mjs","state":"열림","owner":"B","at":"2026-12-29 03:45"},
-{"id":"72-7","what":"추위 79에도 6.6m 밖의 불에 안 간다. 2.5m면 간다. 그렇게 믿어서인지 후보에 안 서서인지는 못 갈랐다","kind":"고칠 것","where":"mage/engine/2-mind/ahead.js","why":"검토 72의 9","check":"node scenes/72/mind.mjs","state":"열림","owner":"L","at":"2026-12-29 03:45"}
+{"id":"72-7","what":"추위 79에도 6.6m 밖의 불에 안 간다. 2.5m면 간다. 그렇게 믿어서인지 후보에 안 서서인지는 못 갈랐다","kind":"고칠 것","where":"mage/engine/2-mind/ahead.js","why":"검토 72의 9","check":"node scenes/72/mind.mjs","state":"열림","owner":"L","at":"2026-12-29 03:45"},
+{"id":"시험-16","what":"앎을 바꿔도 낮과 추운 저녁에 하는 일이 안 바뀌고, 몸이 느끼는 것 가운데 처음 기억에 없는 것이 있고, 데고 나서도 불이 다치게 하는 줄 모른다","kind":"막는 것","where":"engine/test/life.test.js:31","why":"합치는 문의 긴 시험을 처음 끝까지 돌림(05bf732)","check":"node tools/run.mjs life","state":"열림","owner":"L","at":"2026-12-29 04:29"},
+{"id":"시험-17","what":"비에 젖은 밀이 열흘에 거의 안 썩고, 솥에 익힌 것의 속이 이름 다른 둘에서 어긋나고, melts 칸은 성분 하나에만 쓰인다","kind":"막는 것","where":"engine/test/twin.test.js:62","why":"합치는 문의 긴 시험을 처음 끝까지 돌림(05bf732)","check":"node tools/run.mjs twin","state":"열림","owner":"P","at":"2026-12-29 04:29"},
+{"id":"시험-18","what":"개울 땅을 한나절 살리면 세계의 무게가 까닭 없이 달라진다(들고 난 것과 1mg 넘게 어긋남)","kind":"막는 것","where":"engine/test/guard.test.js:60","why":"합치는 문의 긴 시험을 처음 끝까지 돌림(05bf732)","check":"node tools/run.mjs guard","state":"열림","owner":"P","at":"2026-12-29 04:29"},
+{"id":"시험-19","what":"쪼개기 · 꼬기 · 거두기 · 씻기 · 벼리기가 아직 이름을 읽어 짝 시험 셋을 미뤄 둠","kind":"고칠 것","where":"engine/test/twin.test.js:227","why":"합치는 문의 긴 시험을 처음 끝까지 돌림(05bf732)","check":"node tools/run.mjs twin","state":"열림","owner":"G","at":"2026-12-29 04:29"}
 ]
