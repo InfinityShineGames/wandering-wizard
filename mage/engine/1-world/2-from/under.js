@@ -19,7 +19,7 @@ export const make = ({ things, bodies, ground, kinds, truth, time }) => {
       top = p[1] + RISE,
       /* 지금 내 위에 얹힌 것은 내가 움직이면 흘러내린다 */ mine = things.still(k) ? Math.max(...things.boxes(k, t).map((b) => b.c[1] + b.e[1])) : null,
       load = (o) => o.at.on === k || (mine !== null && Math.abs(Math.min(...things.boxes(o.k, t).map((b) => b.c[1] - b.e[1])) - mine) < 0.03),
-      near = things.near(p, 1.1, t).filter((o) => o.k !== k && !bodies.of(o.k) && things.still(o.k) && !kinds[o.kind].flows && o.at.hung === undefined && o.at.twig === undefined && !load(o)),
+      near = things.near(p, 1.1, t).filter((o) => o.k !== k && !bodies.of(o.k) && things.still(o.k) && !things.form(o.k).flows && o.at.hung === undefined && o.at.twig === undefined && !load(o)),
       B = near.flatMap((o) => {
         const f = things.form(o.k),
           /* 발에 밟히는 부스러기는 몸을 들어 올리지 않는다 */ big = f.hi[1] - f.lo[1] > RISE / 2 || Math.min(f.hi[0] - f.lo[0], f.hi[2] - f.lo[2]) > RISE;

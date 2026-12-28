@@ -16,8 +16,8 @@ export const make = ({ things, joins, bodies, known, truth }) => {
   const of = (o) => {
     const m = mat(o),
       p = plain(m),
-      w = (o.s.wet ?? 0) * (m.sip ?? 0);
-    return w ? { ...p, lead: p.lead + (WET * w * p.dens) / 1000 } : p;
+      /* 섞여 들어간 물도 머금은 물과 같이 열을 나른다 */ w = (o.s.wet ?? 0) * (m.sip ?? 0) + (o.of ? Math.max(0, things.mix(o).sap - things.mix(o.kind).sap) : 0);
+    return w ? { ...p, lead: p.lead + (WET * w * p.dens) / 1000, ...(o.of ? { c: p.c + w * (4190 - p.c) } : {}) } : p;
   };
   // 두께 thick 를 공기가 지나는 길 [바로 지나는 몫, 번져 가는 길이]. 뻣뻣한 조각을 쌓은 것(장작단, 돌담)은 틈이 넓어 바람이 지나고, 가루와 부드러운 올은 틈이 잘아 번지기만 한다. 젖은 구멍은 막혔다
   const airs = (o, fill, thick) => {
