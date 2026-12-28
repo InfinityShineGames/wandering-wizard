@@ -1,5 +1,5 @@
 // 속의 셈. 물건은 성분 몇이 얼마씩 섞인 것이고(몫, 합이 1), 성분은 수만 가진 줄이다. 여기서는 그 수만 읽는다: 성분의 이름도 물건의 이름도 모른다
-// 성분의 수 { boils 이 온도에 김이 된다, visc 흐르는 끈끈함(Pa·s), sets 굳기 시작하는 [온도, 거기서 10도 위에서 다 굳는 데 드는 초](pace), needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 [온도, 초], nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg), char 뜨거워 김이 다 빠지면 숯으로 남는 몫, lights 뿜는 김에 불이 붙는 온도, melts 녹는 [온도, 1kg을 녹이는 열(J)], c 1kg을 1도 데우는 열(J) }
+// 성분의 수 { boils 이 온도에 김이 된다, visc 흐르는 끈끈함(Pa·s), sets 굳기 시작하는 [온도, 거기서 10도 위에서 다 굳는 데 드는 초](pace), needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 [온도, 초], nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg), char 불꽃이 멎을 때 숯으로 남는 몫, lights 뿜는 김에 불이 붙는 온도, melts 녹는 [온도, 1kg을 녹이는 열(J)], c 1kg을 1도 데우는 열(J) }
 import { twice } from './num.js';
 /* 이 온도의 모습을 여느 모습으로 친다 */ const MILD = 20;
 import { steamy } from './steam.js';

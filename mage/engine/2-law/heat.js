@@ -11,6 +11,7 @@ import { boil, latent } from '../0-kernel/steam.js';
 import { carries, sweats } from '../0-kernel/blood.js';
 import { points } from '../0-kernel/body.js';
 import { LUNG } from '../0-kernel/toil.js';
+import { SPARK } from '../1-world/2-from/burn.js';
 // 둘레와 이만큼 안이면 식은 것이고, 줄곧 받아도 이만큼을 못 넘을 열은 세지 않는다(도, 겉 1㎡ 가 1도에 12W 를 내준다) · 이보다 젖으면 불이 안 붙는다. 잠정
 const SAME = 2,
   COOL = 0.2,
@@ -430,7 +431,7 @@ export const make = (read, submit, truth, known) => {
       if (Math.abs(hot) > 0.5 || (hot && !face.has(x.k))) ops.push(['things.turn', x.k, { skin: hot }]);
       if (x.s.bare && (cool || !n.warms)) ops.push(['things.turn', x.k, { bare: -Math.min(x.s.bare, cool ? 1 : T / 3600) }]);
       /* 붙을 만큼 뜨거워졌나: 제 온도로든, 쬐는 열로든, 닿은 데의 온도로든 */ const lights = things.mix(x).lights;
-      if (!lights || !sere(x)) continue;
+      if (!lights || !sere(x) || !(from.burn.power(x) > SPARK)) continue;
       const w = from.cloak.of(x);
       let by = heat.by && kindles(w, lights, now, x === o ? heat.q : 0, T) ? heat.by : 0;
       if (!by && x === o)

@@ -4,6 +4,7 @@
 import { heap } from '../0-kernel/shape.js';
 import { sum } from '../0-kernel/heat.js';
 import { boil } from '../0-kernel/steam.js';
+import { PACK } from '../0-kernel/mash.js';
 import { ALIVE, COAL, HOT, MOST, TOP } from '../1-world/2-from/burn.js';
 export const needs = {
   read: ['things.of', 'things.mix', 'things.leaves', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.air', 'joins.of', 'from.burn', 'from.room', 'from.bath'],
@@ -55,10 +56,10 @@ export const make = (read, submit, truth, known) => {
         m = mat(o),
         { kg, was, char, ash, sap, heat, coal } = from.burn.fuel(o),
         { A, C } = from.burn.rind(o.k),
-        { s, l, W, W0, ember } = from.burn.strength(f),
+        { s, l, W, W0, ember, own: gives } = from.burn.strength(f),
         u = from.bath(o.k)?.part ?? 0,
         T0 = o.s.heat ?? ALIVE + 100;
-      /* 다 탄 것은 마지막 분의 열을 낸 뒤에 재가 된다 */ if (was >= 1 - ash - 1e-6 || !(kg > 0)) {
+      /* 다 탄 것은 마지막 분의 열을 낸 뒤에 재가 된다. 못 타는 것끼리 닿아 있으면 무너지지 않고 제 모양으로 남아 식는다 */ if ((ash < PACK && was >= 1 - ash - 1e-6) || !(kg > 0)) {
         todo.push([null, o, f.p]);
         continue;
       }
@@ -74,7 +75,7 @@ export const make = (read, submit, truth, known) => {
         /* 뜨거운 겉에는 물이 못 머문다: 되돌아오는 열과 겉에 담긴 열이 닿는 만큼 다 김이 된다 */ own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T + C * Math.max(0, T0 - 100)) / boil(air)),
         Q = (own / T + (heat ? (W / heat) * sap : 0)) * boil(air),
         /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? TOP[1] : TOP[0],
-        r = Math.max(0, Math.min(MOST, (s * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
+        r = Math.max(0, Math.min(MOST, (s * gives * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
         k = (T * HOT * A * l) / Math.max(1, C),
         now = (T0 + k * (air + (top0 - air) * r)) / (1 + k),
         ops = own > 1e-9 ? [['things.turn', o.k, { wet: -own / full }, truth.why.air]] : [];

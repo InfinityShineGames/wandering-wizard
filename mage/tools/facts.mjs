@@ -41,6 +41,7 @@ export const READS = {
   'things.stands': (k, x) => x.T.stands(k) || undefined,
   'things.firm': (k, x) => x.T.firm(k),
   'things.own': (k, x) => x.T.own(k),
+  'things.leaves': (k, x) => x.T.leaves(k),
   'things.spare': (k, x) => x.T.spare(k) || undefined,
   'things.visc': (k, x) => x.T.visc(k),
   'things.fluid': (k, x) => x.T.fluid(k) || undefined,
@@ -239,6 +240,7 @@ export const READS = {
   'from.face.dries': LAND,
   /* ── 불 ── */
   'from.burn.rind': (k, x) => x.F.burn.rind(k),
+  'from.burn.power': (k, x) => x.F.burn.power(x.o) || undefined,
   'from.burn.fuel': (k, x) => x.F.burn.fuel(x.o),
   'from.burn.strength': (k, x) => ((f) => f && (({ p, ...q }) => q)(x.F.burn.strength(f)))(x.own.fire.read.of(k)),
   'from.burn.fires': SAME('from.burn.strength'),

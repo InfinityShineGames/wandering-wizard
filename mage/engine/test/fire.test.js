@@ -20,14 +20,14 @@ test('화덕의 가지는 난 열만큼만 준다. 다 타면 숯이 남고, 숯
   w.run(1800);
   const [f] = w.fires(),
     b = o().s.burnt;
-  /* 1.5kg 이 한 시간 남짓 불꽃으로 탄다: 한 분에 겉이 0.65mm 드는 나무 */ ok.ok(f.W > 3200 && f.W < 4600, String(f.W));
+  /* 1.5kg 이 한 시간 남짓 불꽃으로 탄다: 한 분에 겉이 0.65mm 드는 나무 */ ok.ok(f.W > 3500 && f.W < 5600, String(f.W));
   /* 30분 동안 낸 열이 준 무게의 열과 맞다 */ const J = f.W * 1800,
     lost = m - w.T.dry(o().k);
-  /* 불꽃으로 가는 김 1kg의 열은 13MJ이다. 나머지는 숯이 가졌다 */ ok.ok(Math.abs(J / lost / 1.3e7 - 1) < 0.15, `${J / lost}`);
-  ok.ok(b > 0.3 && b < 0.5, String(b));
+  /* 불꽃으로 가는 김 1kg의 열은 14MJ이다. 나머지는 숯이 가졌다 */ ok.ok(Math.abs(J / lost / 1.4e7 - 1) < 0.15, `${J / lost}`);
+  ok.ok(b > 0.25 && b < 0.5, String(b));
   w.run(5400);
   ok.ok(w.fires()[0].ember);
-  /* 숯 0.3kg이 두 시간쯤 간다 */ ok.ok(w.fires()[0].W < 1800, String(w.fires()[0].W));
+  /* 숯 0.2kg이 두 시간쯤 간다 */ ok.ok(w.fires()[0].W < 900, String(w.fires()[0].W));
   ok.ok(w.T.form(o().k).hi[1] < 0.06, '숯은 무너져 낮은 무더기다');
   w.run(4 * 3600);
   ok.equal(w.fires().length, 0);
@@ -36,7 +36,7 @@ test('화덕의 가지는 난 열만큼만 준다. 다 타면 숯이 남고, 숯
   ok.ok(w.even() < 1e-6);
 });
 test('짝: 재에 묻은 숯은 드러난 숯보다 몇 곱절 오래 산다', () => {
-  const ember = (x) => scene([HOME, { ...FUEL, at: { p: [-0.07, 0.06, 0] } }, ...x], { light: [['가지', 0]], more: { top: { first: [{}, { s: { burnt: 0.8 } }] } } }),
+  const ember = (x) => scene([HOME, { ...FUEL, at: { p: [-0.07, 0.06, 0] } }, ...x], { light: [['가지', 0]], more: { top: { first: [{}, { s: { burnt: 0.895 } }] } } }),
     life = (w) => {
       for (let i = 1; i < 30; i++) {
         w.run(1800);
@@ -156,7 +156,7 @@ test('비를 많이 맞을수록, 불은 꺼지기 앞에도 그만큼 여리다
 });
 test('드러난 숯은 바람이 셀수록 세게 탄다', () => {
   const L = [0, 4, 9, 15].map((v) => {
-    const w = scene([{ kind: '통나무', at: { p: [0, 0, 0] } }], { light: [['통나무', 0]], sky: { wind: v }, more: { top: { first: [{ s: { burnt: 0.8 } }] } } });
+    const w = scene([{ kind: '통나무', at: { p: [0, 0, 0] } }], { light: [['통나무', 0]], sky: { wind: v }, more: { top: { first: [{ s: { burnt: 0.895 } }] } } });
     w.run(1200);
     return w.fires()[0]?.W ?? 0;
   });
