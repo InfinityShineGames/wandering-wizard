@@ -30,6 +30,8 @@ export const idles = (kg, asleep, age) => {
 };
 // 태운 것 { J, out } 이 몸에 남기는 것 { burn 태운 것(J), out 그 가운데 바깥에 한 일(J), tired 지침 }. 허기 · 숨 · 더위는 저마다 따로 세지 않고 모인 burn 하나에서 나온다(2-law/live.js). b { strong, age }: 쉰부터 해마다 1%씩 덜 버틴다
 export const costs = ({ J, out = 0 }, b) => ({ burn: J, out, tired: (100 * J) / KCAL / (DAY * Math.max(0.1, b.strong) * Math.max(0.5, 1 - 0.01 * Math.max(0, b.age - 50))) });
+// 같은 것을 W 로
+export const rests = (kg, asleep, age) => (idles(kg, asleep, age) * KCAL) / 3600;
 // 손에 든 채 버티는 데 드는 것(W/kg): 한 분에 1kg마다 0.06kcal (Garg · Chaffin · Herrin 1978)
 export const HELD = (0.06 * KCAL) / 60;
 // 버티는 근육은 힘을 잃는다. 1초에 힘껏의 몫 × FADE 만큼 지치고 지친 것의 MEND 만큼이 돌아온다(Frey-Law · Looft · Heitsman 2012의 팔꿈치). 놓고 쉬면 피가 돌아 열두 배로 돌아온다(Rakshit 2021이 무릎에서 잰 값. 팔은 잠정)

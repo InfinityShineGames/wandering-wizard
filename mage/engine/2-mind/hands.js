@@ -1,0 +1,125 @@
+// 손발. 고른 것을 몸짓의 차례로 바꾼다. 될 길이 없으면 null. 값도 믿음도 여기서 바꾸지 않는다
+import { LAY, ROUND, ASIDE } from './ahead.js';
+import { BITES } from './recall.js';
+import { gap } from './memory.js';
+import { overlap } from '../0-kernel/shape.js';
+export const make = (C, W, X, R, B, F) => {
+  const A = C.lore;
+  const { aside } = F;
+  const { base, things, wide, boxes, between } = B;
+  const { flows, kin } = R;
+  const toward = (m, p, d) => aside(p, m.self.p, d);
+  const take = (m, s, n = 1) => {
+    const P = W.reach(m, s.p, s);
+    return P && [...X.free(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what: { p: s.p, like: s.like }, n } }];
+  };
+  // 한 일의 첫 걸음까지만이다. 끝까지 한 것과 견주지 않는다
+  const leg = (acts) => acts && { acts, leg: 1 };
+  // 무엇을 거기로. f 위나 곁, 없으면 사는 데. 끝까지 갈 길이 있을 때만 나선다
+  const bring = (m, h, a, f, over) => {
+    const to = f ? f.p : base(m);
+    if (h < 0) return (f ? W.reach(m, to, f.s) : W.near(m, to, LAY)) && leg(take(m, a.s, flows(a.s) ? a.n : Math.min(a.n, BITES)));
+    const o = m.self.hands[h];
+    if (f) {
+      const q = over ? [to[0], to[1] + C.form({ like: f.s.like }).top, to[2]] : to,
+        P = W.reach(m, q, f.s);
+      return P && [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: q } } }];
+    }
+    const P = W.near(m, to, LAY),
+      e = P && spare(m, o.like, P.at(-1) ?? m.self.p, to);
+    return e && [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: e }, ...(o.n > 1 ? { n: o.n } : {}) } }];
+  };
+  // 선 데 e 에서 손이 닿는 빈 바닥. to 쪽부터 둘레를 돌며, 있는 것 위도 아니고 딴것과 겹치지도 않는 데
+  const spare = (m, like, e, to) => {
+    const n = gap(e, to),
+      u = n < 0.05 ? [1, 0] : [(to[0] - e[0]) / n, (to[2] - e[2]) / n],
+      near = things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, e) < wide(s) + 2);
+    for (const r of [0.5, 0.8])
+      for (const [c, s] of ROUND) {
+        const x = e[0] + (u[0] * c - u[1] * s) * r,
+          z = e[2] + (u[0] * s + u[1] * c) * r,
+          p = [x, C.y(x, z) ?? e[1], z],
+          L = boxes({ like, p });
+        if (!near.some((q) => boxes(q).some((y) => L.some((b) => overlap({ ...b, c: [b.c[0], y.c[1], b.c[2]] }, y) > 0)))) return p;
+      }
+    return null;
+  };
+  const draw = (m, h, V, f) => {
+    const P = W.reach(m, f.p, f.s);
+    if (!P || !W.near(m, base(m), LAY)) return null;
+    return h < 0 ? leg(take(m, V.s)) : [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { p: f.p, like: f.s.like }, to: { in: { hand: h } } } }];
+  };
+  // 무엇을 무엇 곁이나 위에. 덮여 있으면 먼저 걷는다
+  const join = (m, w) => {
+    const h = m.self.hands.findIndex((q) => A.base(kin(q)) === w.r.a);
+    if (w.lid) {
+      const i = m.self.hands.findIndex((q) => q.like === w.lid.like);
+      return i >= 0 ? leg([{ act: { do: 'join', how: 'lay', what: { hand: i }, to: { p: toward(m, w.b.p, ASIDE) } } }]) : leg(take(m, w.lid, w.lid.n));
+    }
+    /* 쥐러 가기 앞에 놓을 데까지 되는지 본다 */ const at = around(m, h < 0 ? w.a.s.like : m.self.hands[h].like, w.b.s, w.r.put.gap);
+    if (!at) return null;
+    if (h < 0) return leg(take(m, w.a.s));
+    return [...X.go(m, at.P), { act: { do: 'join', how: 'lay', what: { hand: h }, n: 1, to: { p: at.p } } }];
+  };
+  // 저것 b 에서 겉끼리 그 틈만큼 떨어진 데 { p, P 거기까지의 길 }. 나 있는 쪽부터 둘레를 돌며, 딴것과 안 겹치고 손이 닿는 데를 찾는다
+  const around = (m, like, b, space) => {
+    const u = toward(m, b.p, 1).map((v, i) => v - b.p[i]),
+      near = things(m).filter((s) => s !== b && !s.in && !s.shore && !flows(s) && gap(s.p, b.p) < wide(s) + 2 * wide({ like }) + wide(b) + space);
+    for (const [c, s] of ROUND) {
+      const at = (d) => [b.p[0] + (u[0] * c - u[2] * s) * d, C.y(b.p[0], b.p[2]) ?? b.p[1], b.p[2] + (u[0] * s + u[2] * c) * d];
+      let d = wide({ like }) + wide(b) + space,
+        to = at(d);
+      for (let k = 0; k < 6; k++) {
+        const more = between({ like, p: to }, b) - space;
+        if (more < 0.01) break;
+        d -= more;
+        to = at(d);
+      }
+      const L = boxes({ like, p: to });
+      if (near.some((q) => boxes(q).some((y) => L.some((x) => overlap(x, y) > 0.01)))) continue;
+      const P = W.reach(m, to, b);
+      if (P) return { P, p: to };
+    }
+    return null;
+  };
+  const eat = (m, o, n) => {
+    const s = o.t.s;
+    if (s.hand !== undefined) return [{ act: { do: 'gulp', what: s.in ? { hand: s.hand, in: s.like } : { hand: s.hand, like: s.like }, n } }];
+    const P = W.reach(m, s.p, s),
+      what = { p: s.p, like: s.like };
+    if (!P) return null;
+    if (flows(s)) return [...X.go(m, P), { act: { do: 'gulp', what, n } }];
+    return [...X.free(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what, n } }, { act: { do: 'gulp', what: { hand: 0, like: s.like }, n } }];
+  };
+  // 그것의 긴 쪽 [x, z]. 누울 때 이쪽으로 눕는다
+  const along = (s) => {
+    const L = boxes(s);
+    let b = [1, 0],
+      far = 0;
+    for (const x of L)
+      for (const [n, u] of [[0, x.u], [1, x.v], [2, x.w]]) if (x.h[n] > far && u[0] * u[0] + u[2] * u[2] > 0.5) {
+        far = x.h[n];
+        b = [u[0], u[2]];
+      }
+    return b;
+  };
+  // 거기 가서 그렇게 있는다. 덮을 것이 있으면 먼저 쥐고, 누운 뒤에 덮는다
+  const stay = (m, o, sec) => {
+    const rest = { act: { do: 'rest' }, for: sec },
+      h = o.wrap ? m.self.hands.findIndex((q) => kin(q) === o.wrap.kin) : -1,
+      on = o.wrap && m.self.pose === 'lie' && gap(o.wrap.p, m.self.p) < 0.8;
+    if (o.wrap && h < 0 && !on) return leg(take(m, o.wrap.s));
+    const cover = h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [m.self.p[0], m.self.p[1] + 0.3, m.self.p[2]] } } }] : [];
+    if (m.self.pose === o.pose && (gap(m.self.p, o.p) < 0.6 || o.p === m.self.p)) return [...cover, rest];
+    if (o.bed) {
+      const top = o.p[1] + C.form({ like: o.bed.s.like }).top,
+        P = W.beside(m, [o.p[0], top, o.p[2]]);
+      return P && [...X.go(m, P), { act: { do: 'pose', pose: o.pose, at: [o.p[0], top, o.p[2]], dir: along(o.bed.s) } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [o.p[0], top + 0.3, o.p[2]] } } }] : []), rest];
+    }
+    const P = o.p === m.self.p ? [] : W.near(m, o.p, 0.35);
+    if (!P) return null;
+    const e = P.at(-1) ?? m.self.p;
+    return [...X.go(m, P), { act: { do: 'pose', pose: o.pose } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [e[0], e[1] + 0.3, e[2]] } } }] : []), rest];
+  };
+  return { take, leg, bring, draw, join, eat, stay };
+};

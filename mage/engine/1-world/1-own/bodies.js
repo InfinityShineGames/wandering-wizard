@@ -53,7 +53,7 @@ export const make = () => {
     ail: (k, d) => mend(k, { sick: cl(M.get(k).sick + d) }),
     /* 어떻게 상했든 상한 만큼 아프다. 숨진 몸은 느끼지 못한다 */ hurt: (k, where, d) =>
       mend(k, { wounds: { ...M.get(k).wounds, [where]: cl((M.get(k).wounds[where] ?? 0) + d) }, ...(M.get(k).alive && d > 0 ? { felt: [...M.get(k).felt.filter((o) => o.what !== 'pain'), { what: 'pain', where, n: Math.round(d * 10) / 10 }] } : {}) }),
-    gasp: (k, v, t, r) => mend(k, { gasp: { v, t, r } }),
+    gasp: (k, v, t, r, then) => mend(k, { gasp: { v, t, r, ...(then?.length ? { then } : {}) } }),
     sleep: (k, t) => mend(k, { asleep: t }),
     wake: (k, t) => mend(k, { asleep: 0, wokeAt: t }),
     // 눈에 든 빛

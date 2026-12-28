@@ -7,7 +7,7 @@ export const needs = {
   submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape'],
   on: ['things.state'],
 };
-// 모양과 물이 이만큼은 달라져야 새로 빚어진 것이다(몫) · 이보다 적은 물은 안 옮긴다(kg)
+// 모양이 이만큼은 달라져야 새로 빚어진 것이다(몫) · 이보다 적은 물은 안 옮긴다(kg)
 const EVEN = 0.03,
   DROP = 1e-4;
 export const make = (read, submit, truth, known) => {
@@ -42,7 +42,7 @@ export const make = (read, submit, truth, known) => {
       ops = took ? [['things.lose', sea.k, took, sea.at]] : [],
       /* 먹은 물의 열 */ warm = took ? Object.fromEntries(['heat', 'core'].filter((x) => q.s[x] !== undefined).map((x) => [x, q.s[x] - (o.s[x] ?? 0)])) : {},
       b = o.shape?.[0],
-      /* 거의 그대로인 덩이는 그대로 둔다 */ still = o.shape && lump && took + film < EVEN * kg && Math.abs(2 * b.h[1] - h) < EVEN * h;
+      /* 겉에 묻은 물뿐이고 모양이 거의 그대로인 덩이는 그대로 둔다. 그보다 많이 받은 물은 속에 든 것이다 */ still = o.shape && lump && took + film <= cap && Math.abs(2 * b.h[1] - h) < EVEN * h;
     if (still || (!o.shape && !lump)) return [...ops, ['things.turn', o.k, { ...done, ...warm, ...(knit !== was ? { knit: knit - was } : {}), ...(took || film ? damp(film + took) : {}) }]];
     /* 덩이가 되거나 풀렸다. 먹은 물은 이제 제 속이다 */ const { work, ...rest } = q.s,
       s = { ...rest, ...(knit > 0 ? { knit } : {}), ...(Object.keys(other).length ? { work: other } : {}) };

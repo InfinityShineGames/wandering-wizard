@@ -51,7 +51,7 @@ export const make = (read, submit) => {
       const R = depth(c.lead, c.dens, c.c);
       scald('arm', meets(o, air + ((o.s.heat ?? air) - air) * (R / (R + Math.max(0, half - PALM)))), free);
     }
-    /* 뜨거운 것에 닿아 앉거나 누웠다. 닿은 넓이만큼만 덴다. 삼킨 것은 입과 목을 지난다 */ for (const x of from.bonds.of(b.k)) scald('body', meets(things.of(x.k), things.of(x.k).s.heat ?? air), free * Math.min(1, (4 * x.S) / A));
+    /* 뜨거운 것에 닿아 앉거나 누웠다. 맞닿은 넓이만큼만 덴다. 삼킨 것은 입과 목을 지난다 */ for (const x of from.bonds.of(b.k)) scald('body', meets(things.of(x.k), things.of(x.k).s.heat ?? air), free * Math.min(1, (4 * x.C) / A));
     if (b.alive) for (const o of things.gut(b.k)) scald('head', meets(o, o.s.heat ?? air), 1);
     const hurt = { body: sum(got.body), arm: sum(got.arm), head: sum(got.head) };
     if (!(hurt.body + hurt.arm + hurt.head > 0)) return;

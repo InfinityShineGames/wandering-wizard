@@ -1,6 +1,7 @@
 // 익고 타는 것. 뜨거움이 겉에서 속으로 두께의 제곱만큼 늦게 들고, 굳는 성분은 제 온도를 넘은 데부터 굳는다. 마른 겉은 누렇게 되고 더 뜨거우면 검게 탄다
 // 얼마나 뜨거운지와 물이 김이 되는 것은 heat 가 센다. 불이 붙은 뒤는 burn 이 센다
-import { able, twice } from '../0-kernel/stuff.js';
+import { twice } from '../0-kernel/num.js';
+import { able } from '../0-kernel/stuff.js';
 export const needs = {
   read: ['things.all', 'things.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'bodies.of', 'fire.of', 'time.now', 'sky.air'],
   submit: ['things.lose', 'things.gain', 'things.turn', 'news.put'],

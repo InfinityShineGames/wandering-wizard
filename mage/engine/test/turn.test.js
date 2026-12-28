@@ -149,9 +149,10 @@ test('두 손으로 비비는 억새는 그 자리에서 꼬인다. 같은 힘�
 });
 // 화로 위의 솥. 땔감은 간밤의 숯 위에 길이대로 밀어 넣는다. 뜨거움은 불의 법칙이 준다
 const stove = (more, fuel = 1) => [{ kind: '화로', at: { p: [0, 0, 0] } }, { kind: '솥', at: { p: [-0.065, 0.619, 0] } }, ...more, ...(fuel ? [{ kind: '나뭇가지', n: fuel, at: { p: [-0.25, 0.08, 0], q: [0, 0.7071067811865476, 0, 0.7071067811865476] } }] : [])];
+/* 바람 없는 날이다. 드러난 물낯과 솥의 겉이 바람에 열을 뺏기므로, 바람 부는 한데서는 이 불로 안 끓는다 */ const CALM = { sky: { wind: 0.3 } };
 test('불 위의 마는 이름을 그대로 두고 익는다. 오래 두면 검게 타고, 불이 없으면 날것 그대로다. 준 무게는 김이다', () => {
   const run = (sec, lit, fuel) => {
-    const w = live(yard('brook', { bare: 1, first: stove([{ kind: '마', n: 4, at: { in: 1 } }], fuel) }), { plans: {}, lit }),
+    const w = live(yard('brook', { bare: 1, ...CALM, first: stove([{ kind: '마', n: 4, at: { in: 1 } }], fuel) }), { plans: {}, lit }),
       kg = w.kg();
     w.run(sec);
     near(w.kg(), kg, 1e-5);
@@ -160,7 +161,7 @@ test('불 위의 마는 이름을 그대로 두고 익는다. 오래 두면 검�
   };
   const raw = run(3600, 0),
     /* 솥이 통째로 데워지므로(1도에 2.2kJ이던 것이 6.2kJ) 그만큼 늦고 땔감이 더 든다 */ done = run(6600, 1),
-    black = run(16000, 1, 3);
+    /* 물이 다 김으로 나간 뒤라야 100도를 넘어 탄다. 김이 열을 가져가는 만큼 땔감이 더 든다(가지 셋이던 것이 여섯) */ black = run(18000, 1, 6);
   ok.ok(raw.n === 4 && !raw.set && raw.kg > 1.99, JSON.stringify(raw));
   ok.ok(done.n === 4 && done.set > 0.99 && done.kg < 1.75 && done.kg > 1.3, JSON.stringify(done));
   ok.ok(black.brown > 2.9 && black.kg < done.kg, JSON.stringify(black));
@@ -217,18 +218,20 @@ test('불에서 멀어질수록 받는 열이 이어져 줄고, 포갠 땔감은
   ok.ok(q(0.05, 1) < q(0.05, 2) && q(0.05, 2) < q(0.05, 4));
 });
 test('물이 든 솥은 끓는 데서 멈추고 나물이 그 안에서 익는다. 물이 없으면 누렇게 탄다. 놓아둔 물은 졸아든다', () => {
-  const run = (water, sec = 3600) => {
-    const w = live(yard('brook', { bare: 1, first: stove([{ kind: '나물', n: 3, at: { in: 1 } }, ...(water ? [{ kind: '개울물', n: water, at: { in: 1 } }] : [])]) }), { plans: {}, lit: 1 });
+  const run = (water, sec = 3600, fuel = 1, air = CALM) => {
+    const w = live(yard('brook', { bare: 1, ...air, first: stove([{ kind: '나물', n: 3, at: { in: 1 } }, ...(water ? [{ kind: '개울물', n: water, at: { in: 1 } }] : [])], fuel) }), { plans: {}, lit: 1 });
     w.run(sec);
     return [w.all('나물')[0].s, w.many('개울물')];
   };
   const [soup, left] = run(3);
   ok.ok(soup.set > 0.99 && !soup.brown && soup.heat <= 100 && left > 1 && left < 3, `${JSON.stringify(soup)} ${left}`);
+  /* 센 불이면 끓는 데서 멈춘다. 바람이 불면 같은 불로도 덜 뜨겁다 */ ok.equal(run(3, 5400, 4)[0].heat, 100);
+  ok.ok(run(3, 3600, 1, { sky: { wind: 6 } })[0].heat < soup.heat - 15);
   const later = run(3, 5400)[1];
   ok.ok(later < left - 0.3, `${left} ${later}`);
-  ok.ok(run(0, 5400)[0].brown > 0.05);
+  ok.ok(run(0, 5400, 3)[0].brown > 0.05);
 });
-test('볕에 넌 나물은 마르고, 비가 오거나 그릇에 담기면 안 마른다', () => {
+test('볕에 넌 나물은 마르고, 비가 오면 안 마르고, 그릇에 담기면 입으로만 더디 마른다', () => {
   const run = (rain, sack) => {
     const w = live(yard('river', { sky: rain ? '비' : '맑음', first: [{ kind: '자루', at: { p: [0, 0, 0] } }, { kind: '나물', n: 4, at: sack ? { in: 0 } : { p: [1, 0, 0] } }] }), { plans: {} });
     w.run(21600);
@@ -236,7 +239,7 @@ test('볕에 넌 나물은 마르고, 비가 오거나 그릇에 담기면 안 �
   };
   const sun = run(0);
   ok.ok(sun > 0.05, String(sun));
-  ok.ok(run(1) < 0.01 && run(0, 1) < 0.3 * sun, `${run(1)} ${run(0, 1)}`);
+  ok.ok(run(1) < 0.01 && run(0, 1) < 0.5 * sun, `${run(1)} ${run(0, 1)}`);
 });
 test('드러난 물은 어디에 있든 김의 압력 차이와 바람과 볕만큼 나간다: 머금은 물도, 품은 물도, 고인 물도 같다', () => {
   const run = (kind, o = {}, hours = 3) => {
