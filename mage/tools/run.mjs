@@ -103,7 +103,7 @@ export const names = (root = ROOT) => fs.readdirSync(path.join(root, 'engine/tes
     T = /\/tools\//.test(src) ? walk(path.join(root, 'tools')).sort().map((x) => fs.readFileSync(x)) : [];
   return md5([process.version, E.engine, E.kit, src, like, ...T]);
 };
-const file = (name, root) => `${HOME}/${name.replace(/[^\w#가-힣-]/g, '_')}-${stamp(name, root)}.json`,
+/* 무늬는 지문에 다 들어 있다. 파일 이름에는 앞머리만 쓴다(한글 한 자가 세 칸이라 긴 무늬는 이름이 되지 못한다) */ const file = (name, root) => `${HOME}/${name.replace(/[^\w#가-힣-]/g, '_').slice(0, 40)}-${stamp(name, root)}.json`,
   exact = (s) => '/^' + s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$/';
 const sum = (r) => {
   const T = Object.values(r.T);

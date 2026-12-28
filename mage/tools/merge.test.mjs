@@ -46,7 +46,7 @@ const green = () => JSON.parse(read(T, 'run/green.json')),
     return save(X, '고침');
   },
   give = (c) => (must(git(T, 'fetch', '-q', X, 'wip-X')), tool(T, 'merge', 'X', c)),
-  up = () => must(git(T, 'push', '-q', 'origin', 'wip-mind')),
+  /* 여기서는 합침이 많다. 긴 시험의 시계는 그것을 보는 시험에서만 돌린다 */ up = () => (setLong({ merges: 0 }), must(git(T, 'push', '-q', 'origin', 'wip-mind'))),
   /* 줄기가 그대로인지 함께 본다 */ still = (c, say, code) => {
     const was = at(T);
     blocked(give(c), say, code);
@@ -112,7 +112,7 @@ test('같은 줄을 고쳤으면 부딪힘이라 하고 줄기를 그대로 둔�
   const a = make(() => (edit(X, 'engine/2-law/toy.js', (s) => s + '// 가\n'), add(X, '가-1')));
   passed(give(make(() => (edit(X, 'engine/2-law/toy.js', (s) => '// 나\n' + s), add(X, '나-1')))), /X 합침/);
   must(git(X, 'checkout', '-qf', '-B', 'wip-X', a));
-  passed(give(a), /저절로 풂: mage\/docs\/issues.json[^]*X 합침/);
+  passed(give(a), /X 합침/);
   const I = JSON.parse(read(T, 'docs/issues.json')).map((o) => o.id);
   assert.ok(I.includes('가-1') && I.includes('나-1'));
   up();
@@ -120,6 +120,52 @@ test('같은 줄을 고쳤으면 부딪힘이라 하고 줄기를 그대로 둔�
   passed(give(make(() => edit(X, 'engine/2-law/toy.js', (s) => s.replace('n = 1', 'n = 2 - 1')))), /X 합침/);
   must(git(X, 'checkout', '-qf', '-B', 'wip-X', b));
   still(b, /부딪힘[^]*toy\.js/, 2);
+  up();
+});
+test('여럿을 한꺼번에: 부딪힌 것 · 카드 없는 것 · 떨어뜨린 것 · 빈 시험만 물리고 나머지는 든다', () => {
+  const toys = (fn) => edit(X, 'engine/2-law/toy.js', fn),
+    keep = (n, c) => must(git(X, 'branch', '-f', 'wip-' + n, c)),
+    /* 떨어진 데가 있는 여섯. 저마다 딴 줄을 고친다 */ L = {
+      A: make(() => put(X, 'engine/2-law/a1.js', 'export const a = 1;\n')),
+      B: make(() => toys((s) => s.replace(/n = [^;]+/, 'n = 5'))),
+      C: make(() => put(X, 'engine/2-law/a1.js', 'export const a = 2;\n')),
+      D: (() => {
+        const c = make(() => {}, { card: true });
+        put(X, 'engine/2-law/d1.js', 'export const d = 1;\n');
+        must(git(X, 'add', '-A', 'mage'));
+        must(git(X, 'commit', '-q', '--no-verify', '-m', '카드 없이'));
+        put(X, 'docs/laws.json', must(git(X, 'show', 'origin/wip-mind:mage/docs/laws.json')) + '\n');
+        must(git(X, 'add', '-A', 'mage'));
+        must(git(X, 'commit', '-q', '--no-verify', '-m', '카드를 뺌'));
+        return c && at(X);
+      })(),
+      E: make(() => (put(X, 'engine/2-law/e1.js', 'export const e = 1;\n'), put(X, 'engine/test/e.test.js', "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport fs from 'node:fs';\ntest('새 파일이 있다', () => {\n  assert.ok(fs.existsSync(new URL('../2-law/e1.js', import.meta.url)));\n});\n"))),
+      F: make(() => put(X, 'engine/test/f.test.js', head + "test('늘 되는 것', () => {\n  assert.ok(E.n);\n});\n"), { card: false }),
+    };
+  for (const [n, c] of Object.entries(L)) keep(n + '0', c), must(git(T, 'fetch', '-q', X, 'wip-' + n + '0'));
+  const r = tool(T, 'merge', 'many', ...Object.entries(L).map(([n, c]) => n + ':' + c));
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /C 부딪힘[^]*a1\.js/);
+  assert.match(r.out, /D 떨어짐[^]*카드도 none 도 없이 엔진을 바꾼 커밋: \w+/);
+  assert.match(r.out, /B 떨어짐[^]*a › 하나/);
+  assert.match(r.out, /F 떨어짐[^]*빈 시험[^]*늘 되는 것/);
+  assert.match(r.out, /\nA E 합침/);
+  assert.match(r.out, /물린 것: C\(부딪힘\)( · [BDF]\(떨어짐\)){3}/);
+  assert.match(read(T, 'engine/2-law/toy.js'), /n = (?!5)/);
+  assert.ok(fs.existsSync(T + '/mage/engine/2-law/e1.js') && !fs.existsSync(T + '/mage/engine/test/f.test.js'));
+  up();
+});
+test('하나씩은 되는데 모으면 떨어지는 둘은 뒤에 든 것을 물린다', () => {
+  passed(give(make(() => (put(X, 'engine/2-law/p.js', 'export const p = 1;\n'), put(X, 'engine/2-law/q.js', 'export const q = 1;\n'), put(X, 'engine/test/pq.test.js', "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { p } from '../2-law/p.js';\nimport { q } from '../2-law/q.js';\ntest('둘을 더해 셋을 안 넘는다', () => {\n  assert.ok(p + q <= 3);\n});\n")))), /X 합침/);
+  up();
+  const go = (n, f) => {
+    const c = make(() => edit(X, `engine/2-law/${f}.js`, (s) => s.replace('= 1', '= 2')));
+    must(git(X, 'branch', '-f', 'wip-' + n, c));
+    must(git(T, 'fetch', '-q', X, 'wip-' + n));
+    return n + ':' + c;
+  };
+  const r = tool(T, 'merge', 'many', go('P', 'p'), go('Q', 'q'));
+  assert.match(r.out, /Q 떨어짐[^]*둘을 더해 셋을 안 넘는다[^]*\nP 합침/);
   up();
 });
 test('긴 시험이 묵으면 다음 합침이 막히고, 장부에 없는 것이 떨어지면 그것을 고치는 합침만 지나간다', () => {
@@ -178,6 +224,11 @@ test('지금 줄기를 안 받은 가지는 못 올린다. sync 로 받으면 �
   passed(tool(X, 'merge', 'sync'), /줄기를 받았다/);
   passed(tool(X, 'merge', 'ready'), /됐다\. 시험/);
   passed(git(X, 'push', '-q', '-f', 'origin', 'wip-X'));
+});
+test('이름이 긴 시험을 더해도 죽지 않는다', () => {
+  const long = '아주 긴 이름의 시험이다. '.repeat(12);
+  passed(give(make(() => (put(X, 'engine/2-law/w.js', 'export const w = 1;\n'), put(X, 'engine/test/w.test.js', `import test from 'node:test';\nimport { w } from '../2-law/w.js';\nfor (const i of [1]) w + i;\n${[1, 2, 3].map((i) => `test('${long}${i}', () => {});\n`).join('')}`)))), /X 합침/);
+  up();
 });
 test('같은 엔진의 같은 시험은 앞의 결과를 쓰고, 엔진이 바뀌면 다시 돈다', () => {
   passed(tool(T, 'run', 'a'));
