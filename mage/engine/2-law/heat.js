@@ -15,6 +15,7 @@ import { LUNG } from '../0-kernel/toil.js';
 const SAME = 2,
   COOL = 0.2,
   LEAST = 1e-3,
+  /* 0도는 이만큼으로 적는다: 0은 적힌 온도가 없다는 뜻이라 얼고 녹는 동안 둘레의 온도로 튄다 */ ZERO = 1e-6,
   /* 둘레와 이만큼 안으로 다른 것에 닿은 것까지 따라가지는 않는다(도). 그 열은 둘레의 공기로 나간 것으로 친다. 잠정 */ MILD = 1,
   /* 겉과 속 사이로 번지는 가장 느린 물결: π²/4 */ WAVE = 2.47,
   SHEDS = 12,
@@ -259,7 +260,7 @@ export const make = (read, submit, truth, known) => {
           J = c * (now - 100);
         now = 100 + (dries(O, x, J / latent(100), 1, 1) * latent(100)) / c;
       }
-      const d = now - was;
+      const d = (Math.abs(T) >= 1e-9 && Math.abs(now) < ZERO ? ZERO : now) - was;
       if (Math.abs(d) > LEAST) O.push(['things.turn', x.k, { core: d }]);
     }
     for (const [y, i] of ate) if (Math.abs(R[i].T - (y.s.heat ?? 0)) > LEAST) O.push(['things.turn', y.k, { heat: R[i].T - (y.s.heat ?? 0) }]);
@@ -419,7 +420,7 @@ export const make = (read, submit, truth, known) => {
     for (const x of L) {
       if (gone.has(x.k)) continue;
       /* 식어 가다 둘레와 거의 같아지면 더 적지 않는다. 조금씩 데워지는 것은 아무리 작아도 적어 모은다 */ const cool = x.s.heat === undefined ? Math.abs(mean(now) - air) < LEAST : Math.abs(mean(now) - air) < COOL && Math.abs(mean(now) - air) <= Math.abs(x.s.heat - air) && Math.abs((x.s.core ?? air) - air) < COOL,
-        /* 속에 물이 있는 것은 물이 끓는 온도다. 0도 그대로 적으면 안 적힌 것과 안 갈린다 */ at = ((v) => (Math.abs(v) < 1e-6 ? 1e-6 : v))(mean(face.has(x.k) ? Math.min(now, 100) : now)),
+        /* 속에 물이 있는 것은 물이 끓는 온도다 */ at = ((v) => (Math.abs(v) < ZERO ? ZERO : v))(mean(face.has(x.k) ? Math.min(now, 100) : now)),
         d = (cool ? 0 : at) - (x.s.heat ?? 0),
         hot = (cool ? 0 : (face.get(x.k) ?? 0)) - (x.s.skin ?? 0),
         m = mat(x);
