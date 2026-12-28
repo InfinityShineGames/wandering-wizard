@@ -107,11 +107,13 @@ const must = (root) => [...names(root).filter((n) => !LONG.includes(n)), ...ALWA
 };
 // ── 새 시험
 const quote = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+/* 자리를 안 쓰고 폴더째 잇는다(파일은 하나, 이름만 둘). 링크로 이으면 그 안의 ../ 가 딴 데를 가리킨다 */ const link = (from, to) => execFileSync('cp', ['-al', from, to]);
 /* 앞 엔진에 새 시험을 얹은 폴더 */ const mixed = (root, base) => {
   const d = path.join(HOME, `base-${engine(base).engine}-${engine(root).kit}-${process.pid}`, 'mage');
   fs.rmSync(d, { recursive: true, force: true });
   fs.mkdirSync(d, { recursive: true });
   for (const f of ['engine', 'tools']) fs.cpSync(path.join(base, f), path.join(d, f), { recursive: true });
+  /* 새 시험이 부르는 엔진 밖의 것 */ for (const f of ['sky', 'scenes']) if (fs.existsSync(path.join(root, f))) link(path.join(root, f), path.join(d, f));
   fs.rmSync(d + '/engine/test', { recursive: true, force: true });
   fs.cpSync(root + '/engine/test', d + '/engine/test', { recursive: true });
   return d;
@@ -279,13 +281,25 @@ const rub = (W) => at(W, 'diff', '--name-only', '--diff-filter=U').out.split('\n
     at(W, 'add', '--', 'mage/docs/fails.json');
   }
 };
-/* 앞 줄기의 엔진만 꺼내 둔 폴더 */ const old = (sha) => {
-  const d = path.join(HOME, `base-${tree(sha).slice(0, 12)}-${at(TOP, 'rev-parse', sha + ':mage/tools').out.slice(0, 8)}`),
-    m = d + '/mage';
-  if (!fs.existsSync(m + '/engine/3-run/build.js')) {
-    fs.mkdirSync(d, { recursive: true });
-    execFileSync('sh', ['-c', `git archive ${sha} mage/engine mage/tools | tar -x -C "${d}"`], { cwd: TOP, env: clean });
+/* 그 커밋의 mage 를 꺼내 둔 폴더. 시험이 엔진 밖의 것(옛 땅 자료 sky, 장면 scenes)도 부르므로 글과 보고만 뺀다. 24MB 짜리 sky 는 한 번만 꺼내 두고 이어 쓴다 */ const old = (sha) => {
+  const id = (f) => at(TOP, 'rev-parse', sha + ':' + f).out,
+    d = path.join(HOME, `base-${tree(sha).slice(0, 12)}-${createHash('md5').update(['mage/tools', 'mage/scenes', 'mage/sky'].map(id).join()).digest('hex').slice(0, 8)}`),
+    m = d + '/mage',
+    sky = path.join(HOME, 'base-sky-' + id('mage/sky').slice(0, 12));
+  const pull = (to, L) => {
+    const part = `${to}.${process.pid}`;
+    fs.rmSync(part, { recursive: true, force: true });
+    fs.mkdirSync(part, { recursive: true });
+    execFileSync('sh', ['-c', 'c=$1; d=$2; shift 2; git archive "$c" "$@" | tar -x -C "$d"', 'sh', sha, part, ...L], { cwd: TOP, env: clean });
+    return part;
+  };
+  if (!fs.existsSync(sky)) fs.renameSync(pull(sky, ['mage/sky']), sky);
+  if (!fs.existsSync(d)) {
+    const part = pull(d, at(TOP, 'ls-tree', '--name-only', '-z', sha, 'mage/').out.split('\0').filter((f) => f && !/^mage\/(sky|docs|reports|audit|tests)$/.test(f)));
+    link(sky + '/mage/sky', part + '/mage/sky');
+    fs.renameSync(part, d);
   }
+  fs.utimesSync(sky, new Date(), new Date());
   /* 이틀 묵은 것은 치운다 */ for (const f of fs.readdirSync(HOME)) if (f.startsWith('base-') && HOME + '/' + f !== d && Date.now() - fs.statSync(HOME + '/' + f).mtimeMs > 2 * 864e5) fs.rmSync(HOME + '/' + f, { recursive: true, force: true });
   return m;
 };

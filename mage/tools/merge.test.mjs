@@ -67,6 +67,7 @@ before(() => {
   put(T, 'engine/test/a.test.js', A);
   put(T, 'engine/test/guard.test.js', head + "test('S7. 저장해 이어도 같다', () => {\n  assert.ok(E.n);\n});\n");
   put(T, 'engine/test/turn.test.js', head + "test('긴 것', () => {\n  assert.equal(E.l, 1);\n});\n");
+  /* 엔진 밖의 것을 부르는 시험도 있다. 꺼내 둔 폴더에 그것이 없으면 거짓으로 떨어진다(12-29에 land 와 facts 가 그랬다) */ put(T, 'engine/test/out.test.js', head + "import { existsSync } from 'node:fs';\ntest('옛 땅 자료와 장면이 곁에 있다', () => {\n  assert.ok(['../../sky/lands/sky.js', '../../scenes/tmp/kit.mjs', '../../sim.js'].every((f) => existsSync(new URL(f, import.meta.url))) && E.n !== 77);\n});\n");
   put(T, 'docs/fails.json', list([known]));
   save(T, '장난감', '--no-verify');
   must(git(T, 'push', '-q', '--no-verify', 'origin', 'wip-mind'));
