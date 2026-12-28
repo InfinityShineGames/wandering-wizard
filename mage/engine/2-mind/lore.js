@@ -11,14 +11,32 @@ const twice = (x) => {
   for (; x < 0.708 && n > -9; x *= 2) n--;
   return n;
 };
-// 눈이 가르는 만큼으로 어림한 모습. wet 넷 · burnt 셋 · thin toast foul 둘로 가르고, 빛깔은 열로 가른다. hue 그것의 본디 빛깔
-const CUT = { wet: 4, burnt: 3, thin: 2, toast: 2, foul: 2 },
-  tenth = (c) => c && c.map((v) => Math.round(v * 10) / 10);
-export const rough = (l, hue) => ({ ...Object.fromEntries(Object.entries(CUT).map(([k, n]) => [k, Math.round(Math.min(1, l?.[k] ?? 0) * n) / n])), lit: Math.min(2, l?.lit ?? 0), steam: l?.steam ? 1 : 0, hue: tenth(l?.hue ?? hue ?? null) });
-// 두 모습이 다른 만큼. 겪을 때(raise)도 떠올릴 때도 이 자 하나로 잰다. 불빛이 나면 제 빛깔은 안 보인다. 무게는 잠정
-export const apart = (a, b) => 0.4 * Math.abs(a.wet - b.wet) + 0.6 * Math.abs(a.lit - b.lit) + 0.2 * (Math.abs(a.burnt - b.burnt) + Math.abs(a.thin - b.thin) + Math.abs(a.toast - b.toast)) + 0.3 * Math.abs(a.foul - b.foul) + 0.1 * Math.abs(a.steam - b.steam) + (a.hue && b.hue && !a.lit && !b.lit ? 0.5 * a.hue.reduce((s, v, i) => s + Math.abs(v - b.hue[i]), 0) : 0);
+// 눈과 코가 준 모습을 칸마다 수로 편다. 칸의 이름을 모른다: 수면 한 눈금(넷에 하나)으로 어림하고, 수의 줄(빛깔)이면 칸 여럿이고, 그 밖의 것(속에 든 것, 감긴 끈)은 있나 없나다
+// 안 적힌 칸은 그것이 본디 지닌 값(kind 의 같은 칸)이거나 없는 것이다. 무엇인가(g · like)와 얼마나 많은가(n)는 모습이 아니다
+const STEP = 4,
+  /* 한 칸이 하나만큼 다르면 이만큼 다른 것이다. 잠정 */ WEIGH = 0.3,
+  BESIDE = new Set(['g', 'like', 'n']),
+  row = (x) => Array.isArray(x) && x.length > 0 && x.every((v) => typeof v === 'number');
+export const rough = (l, kind) => {
+  const o = {},
+    set = (n, v) => {
+      if (typeof v === 'number') o[n] = Math.round(v * STEP) / STEP;
+      else if (row(v)) v.forEach((x, i) => (o[n + '.' + i] = Math.round(x * STEP) / STEP));
+      else o[n] = 1;
+    };
+  for (const n in kind) if (row(kind[n])) set(n, kind[n]);
+  for (const n in l) if (!BESIDE.has(n)) set(n, l[n]);
+  return o;
+};
+// 두 모습이 다른 만큼. 겪을 때(raise)도 떠올릴 때도 이 자 하나로 잰다. 새 칸이 생겨도 저절로 든다
+export const apart = (a, b) => {
+  let d = 0;
+  for (const n in a) d += Math.abs(a[n] - (b[n] ?? 0));
+  for (const n in b) if (a[n] === undefined) d += Math.abs(b[n]);
+  return WEIGH * d;
+};
+/* 한 눈금만큼 다른 것. 이만큼까지는 같은 모습으로 친다 */ export const NOTCH = WEIGH / STEP;
 /* 흐르는 것의 많고 적음이 다른 만큼. 무엇을 떠올릴지에만 쓴다: 많다고 딴것이 되지는 않는다 */ export const many = (a, b) => 0.05 * Math.abs(twice((a ?? 1) / (b ?? 1)));
-/* 이만큼까지는 같은 모습으로 친다. 잠정 */ export const CLOSE = 0.08;
 // 겪은 하늘들. 하늘은 이름이 아니라 지각이 준 양들이다. 칸의 이름을 모른 채, 겪은 것들이 서로 벌어진 만큼을 자로 삼아 견준다
 // 지금 하늘이 겪은 하늘들과 닮은 몫 [[몇째, 0 ~ 1], …](더하면 1, 많은 것부터). 가까울수록 거리의 제곱만큼 더 든다
 export const skiesOf = (S) => {
@@ -38,7 +56,7 @@ const words = (g) => {
   return { mat, size: size === 'f' ? null : +size, open: more[0] === 'o', see: more.filter((w) => w && w !== 'o') };
 };
 export const make = (C, lived) => {
-  const L = lived.look.map((l) => ({ ...l, w: words(l.g), r: rough(l, C.kinds[l.like]?.hue) })),
+  const L = lived.look.map((l) => ({ ...l, w: words(l.g), r: rough(l, C.kinds[l.like]) })),
     KIN = new Map(),
     SIZE = new Map();
   const mine = (like) => {
@@ -61,32 +79,33 @@ export const make = (C, lived) => {
   const NAMES = Object.keys(C.kinds).sort(),
     AT = new Map(NAMES.map((n, i) => [n, i])),
     NEW = new Map(),
-    /* 번호의 칸 [무엇, 몇 가지]. 빛깔은 0 본디 · 1 + 빨강 초록 파랑 열한 칸씩, n 은 두 배마다 여덟에 하나부터 이백쉰여섯까지 */ PLACE = [...Object.entries(CUT).map(([k, n]) => [k, n + 1]), ['lit', 3], ['steam', 2], ['hue', 1332], ['n', 12]];
-  /* 마음은 번호에 백만을 곱해 거리와 함께 적는다. 그 셈이 정수로 남아야 한다 */ if (NAMES.length * PLACE.reduce((s, [, n]) => s * n, 1) > 9e9) throw new Error('물건의 이름이 너무 많아 모습의 번호를 매길 수 없다: ' + NAMES.length);
-  const near = (like, l) => {
-    const w = mine(like),
-      s = rough(l, C.kinds[like].hue);
+    /* 번호의 칸 [무엇, 한 눈금, 몇 가지]: 겪은 것들에 나온 칸 모두. 온수만 나온 칸은 하나씩, 아니면 한 눈금씩, 겪은 가장 큰 값까지. 겪어 보지 않은 칸은 무엇을 뜻하는지 모른다 */ PLACE = ((S) =>
+      Object.keys(S).sort().map((n) => ((V) => ((step) => [n, step, Math.round(Math.max(1, ...V) / step) + 1])(V.every((v) => v % 1 === 0) ? 1 : 1 / STEP))(L.map((q) => q.r[n] ?? 0))))(Object.assign({}, ...L.map((q) => q.r))),
+    /* 서로 대어 본 것 가운데 가장 가까운 것. 대어 보지 않은 모습은 그것에 비춰 안다 */ via = (i) => L[i].via ?? i,
+    /* 흐르는 것이 얼마나 많은가. 두 배마다, 여덟에 하나부터 이백쉰여섯까지 */ MUCH = 12;
+  /* 마음은 번호에 백만을 곱해 거리와 함께 적는다. 그 셈이 정수로 남아야 한다 */ if (NAMES.length * PLACE.reduce((s, [, , n]) => s * n, MUCH) > 9e9) throw new Error(`모습의 칸이 너무 많아 번호를 매길 수 없다: 이름 ${NAMES.length} · 칸 ${PLACE.map(([n, , m]) => n + ' ' + m).join(', ')}`);
+  // s 편 모습, n 얼마나 많은가
+  const near = (like, s, n) => {
+    const w = mine(like);
     let b = -1,
       sure = 0,
       v = -9;
     L.forEach((q, i) => {
       const a = alike(w, q.w),
         d = apart(s, q.r),
-        u = a - d - (C.kinds[like].flows ? many(l.n, q.n) : 0);
+        u = a - d - (C.kinds[like].flows ? many(n, q.n) : 0);
       if (u > v + 1e-9) {
         v = u;
         b = i;
-        sure = Math.max(0, a - (d > CLOSE + 1e-9 ? d - CLOSE : 0));
+        sure = Math.max(0, a - (d > NOTCH + 1e-9 ? d - NOTCH : 0));
       }
     });
     return { base: b, sure };
   };
   const kin = (o) => {
-    const l = o.look ?? {},
-      s = rough(l),
+    const s = rough(o.look, C.kinds[o.like]),
       n = C.kinds[o.like].flows ? Math.min(8, twice(Math.max(0.1, o.n ?? 1))) : 0,
-      code = { ...Object.fromEntries(Object.entries(CUT).map(([k, m]) => [k, Math.round(s[k] * m)])), lit: s.lit, steam: s.steam, hue: s.hue ? 1 + s.hue.reduce((v, x) => v * 11 + Math.round(x * 10), 0) : 0, n: n + 3 },
-      k = PLACE.reduce((v, [f, m]) => v * m + code[f], AT.get(o.like));
+      k = PLACE.reduce((v, [f, step, m]) => v * m + Math.max(0, Math.min(m - 1, Math.round((s[f] ?? 0) / step))), AT.get(o.like)) * MUCH + n + 3;
     if (KIN.has(k)) return KIN.get(k);
     const b = seen(k),
       /* 겪어 본 바로 그것 */ r = b.sure > 0.999 ? { i: b.base, ...b, sure: 1 } : { i: L.length + k, ...b };
@@ -96,16 +115,14 @@ export const make = (C, lived) => {
   // 번호에서 다시 본다(저장된 앎에는 번호만 있다)
   const seen = (k) => {
     if (!NEW.has(k)) {
-      const c = {};
-      let v = k;
+      const s = {};
+      let v = Math.floor(k / MUCH);
       for (let j = PLACE.length - 1; j >= 0; j--) {
-        c[PLACE[j][0]] = v % PLACE[j][1];
-        v = Math.floor(v / PLACE[j][1]);
+        const [f, step, m] = PLACE[j];
+        s[f] = (v % m) * step;
+        v = Math.floor(v / m);
       }
-      const l = { lit: c.lit, steam: c.steam, n: (1 << c.n) / 8 };
-      for (const f in CUT) l[f] = c[f] / CUT[f];
-      if (c.hue) l.hue = [Math.floor((c.hue - 1) / 121), Math.floor((c.hue - 1) / 11) % 11, (c.hue - 1) % 11].map((x) => x / 10);
-      NEW.set(k, near(NAMES[v], l));
+      NEW.set(k, near(NAMES[v], s, (1 << (k % MUCH)) / 8));
     }
     return NEW.get(k);
   };
@@ -129,7 +146,9 @@ export const make = (C, lived) => {
   // 몸 줄: 한 번에 얼마(삼키기), 한 시간에 얼마(곁에 있기 · 눕기 · 덮기)
   const EAT = new Map(),
     /* 삼킨 뒤에 마저 오는 것 */ LATE = new Map(),
-    /* 해 보니 되더라 · 안 되더라 */ CAN = new Map(),
+    /* 해 보니 된 몫 0 ~ 1 */ CAN = new Map(),
+    /* 그 속에 들어가 있기 [{ pose, deep, e }] */ SUNK = new Map(),
+    /* 밤새 있으면 그제야 오는 것 */ TURN = new Map(),
     BY = new Map(),
     BARE = new Map(),
     SLEEP = new Map(),
@@ -141,8 +160,16 @@ export const make = (C, lived) => {
   /* 옛 이름으로 묻는 것은 그 이름에 가장 가까운 겪은 하늘로. 마음이 몇째로 묻게 되면 지운다 */ const OLD = lived.skies ? ((f) => ({ 낮: f((o) => (o.light ?? 0) - (o.rain ?? 0)), 밤: f((o) => -(o.light ?? 0) - (o.rain ?? 0)), 비: f((o) => (o.rain ?? 0) + (o.light ?? 0) / 10) }))((g) => lived.skies.map((o, i) => [g(o.sky), i]).sort((a, b) => b[0] - a[0])[0][1]) : {},
     named = (sky) => OLD[sky] ?? sky;
   for (const r of lived.body) {
-    if (r.b !== undefined && r.gap === undefined) CAN.set(r.b + ' ' + (r.do ?? (r.under ? 'under' : 'over')), !r.no);
+    const how = r.do === 'gulp' ? 'e' : r.gap !== undefined ? 'n' : r.under ? 'u' : r.over ? 'o' : null,
+      name = how && `${how} ${r.b}${how === 'n' ? ' ' + r.gap : ''}`;
+    if (how && how !== 'n') CAN.set(name, r.no ? 0 : (r.ok ?? r.runs ?? 1) / (r.runs ?? 1));
     if (r.no) continue;
+    /* 있다가 떠난 뒤에 마저 오는 것은 있은 한 시간마다로 */ if (r.stay && r.late) ((z) => Object.keys(z).length && LATE.set(name, z))(each(r.late, r.stay / HOUR));
+    if (r.turn) TURN.set(name, r.turn);
+    if (r.deep !== undefined) {
+      (SUNK.get(r.b) ?? SUNK.set(r.b, []).get(r.b)).push({ pose: r.pose, deep: r.deep, e: Object.fromEntries(strong(r.l).map((x) => [x.what, x.rate])) });
+      continue;
+    }
     if (r.pose) {
       BARE.set(r.pose + ' ' + r.sky, Object.fromEntries(felt(r.l).map((x) => [x.what, x.rate])));
       /* 한참 있다가 잠드는 때는 잠이 안 오는 때다 */ if (r.sleep && r.sleep[0] < 7200) SLEEP.set(r.sky, (r.sleep[0] + r.sleep[1]) / 60);
@@ -155,7 +182,7 @@ export const make = (C, lived) => {
       const e = each(r.l, r.n),
         z = each(r.late ?? [], r.n);
       if (Object.keys(e).length) EAT.set(r.b, { ...e, sec: r.sec });
-      if (Object.keys(z).length) LATE.set(r.b, z);
+      if (Object.keys(z).length) LATE.set(name, z);
     } else {
       const e = strong(r.l);
       if (e.length) (BY.get(r.b) ?? BY.set(r.b, []).get(r.b)).push({ ...(r.gap !== undefined ? { gap: r.gap } : r.under ? { under: 1 } : { over: 1 }), e: Object.fromEntries(e.map((x) => [x.what, x.rate])) });
@@ -163,10 +190,12 @@ export const make = (C, lived) => {
   }
   // 줄마다 몇 판을 겪은 것인가. 열쇠는 마음이 앎을 적는 그대로다
   const RUNS = new Map();
-  for (const r of lived.body) if (!r.no) RUNS.set(r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.heal ? `h ${r.heal}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
+  for (const r of lived.body) if (!r.no) RUNS.set(r.deep !== undefined ? `d ${r.b} ${r.pose} ${r.deep}` : r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.heal ? `h ${r.heal}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
+  for (const r of lived.body) if (r.deep !== undefined && r.pose === 'lie' && !r.no) RUNS.set(`u ${r.b}`, r.runs ?? 1);
   const SPAN = {};
   for (const r of lived.body) {
     if (r.no || !r.l.length) continue;
+    if (r.deep !== undefined) continue;
     const k = r.pose ? 'p' : r.brink || r.heal ? 'x' : r.gap !== undefined ? 'n' : r.under ? 'u' : r.over ? 'o' : r.do === 'gulp' ? 'e' : 's';
     SPAN[k] = Math.max(SPAN[k] ?? 0, k === 's' ? 1 : k === 'e' ? r.n : r.l[0].for / HOUR);
   }
@@ -204,6 +233,25 @@ export const make = (C, lived) => {
     END.set(at, v);
     return v;
   };
+  const bandOf = (i, d) => (NEAR.get(i) ?? []).map((o) => o.gap).reduce((a, g) => (a === null || Math.abs(g - d) < Math.abs(a - d) ? g : a), null);
+  /* 그 자세로 그만큼 들어가 있을 때. 겪은 깊이 사이는 이어 세고, 더 얕으면 물이 없는 데까지, 더 깊으면 가장 깊은 데의 것. 깊이를 안 대면 겪은 깊이 모두의 고른 값 */ const sunk = (i, pose, d) => {
+    const P = (SUNK.get(i) ?? []).filter((o) => o.pose === pose).sort((a, b) => a.deep - b.deep);
+    if (!P.length) return null;
+    const e = {},
+      add = (q, w) => {
+        for (const n in q) e[n] = (e[n] ?? 0) + q[n] * w;
+      };
+    if (d === undefined) P.forEach((o) => add(o.e, 1 / P.length));
+    else {
+      const k = P.findIndex((o) => o.deep >= d),
+        b = k < 0 ? P.at(-1) : P[k],
+        a = k > 0 ? P[k - 1] : { deep: 0, e: {} },
+        w = k < 0 ? 1 : (d - a.deep) / (b.deep - a.deep);
+      add(a.e, 1 - w);
+      add(b.e, w);
+    }
+    return e;
+  };
   const GRIP = new Map(lived.hands.filter((h) => h.in === undefined).map((h) => [h.a, h.got])),
     KEEP = new Map(lived.hands.filter((h) => h.in !== undefined).map((h) => [h.a + ' ' + h.in, h]));
   // 같은 물건의 같은 모습이면 많고 적음이 달라도 하나로 친다
@@ -213,13 +261,18 @@ export const make = (C, lived) => {
     // 겪어 본 것 가운데 가장 닮은 것과, 그것에 비춰 믿는 만큼(닮은 만큼의 제곱. 잠정)
     base: (i) => of(i).base,
     trust: (i) => of(i).sure * of(i).sure,
-    /* 많고 적음만 다른 것은 하나로 친다 */ same: (i) => SAME[i] ?? L.length + Math.floor((i - L.length) / 12) * 12 + 3,
+    /* 많고 적음만 다른 것은 하나로 친다 */ same: (i) => SAME[i] ?? L.length + Math.floor((i - L.length) / MUCH) * MUCH + 3,
     // 삼키면 하나마다 { hunger, thirst, … }
     eats: (i) => EAT.get(of(i).base) ?? null,
     // 삼키고 한 시간이 지난 뒤부터 여섯 시간까지 하나마다 마저 달라지는 만큼 { hunger, … }
-    late: (i) => LATE.get(of(i).base) ?? null,
-    // 해 보니 되더라 true · 안 되더라 false · 해 본 적 없다 null. what gulp 삼키기 · under 깔고 눕기 · over 덮고 눕기
-    can: (i, what) => CAN.get(of(i).base + ' ' + what) ?? null,
+    // how 'e' 삼키기 · 'n' 곁에 d 만큼 떨어져 있기 · 'u' 깔고 눕기 · 'o' 덮고 눕기: 있은 한 시간마다, 떠난 뒤 여섯 시간에 걸쳐 마저 달라지는 만큼
+    late: (i, how = 'e', d = 0) => ((b) => LATE.get(`${how} ${b}${how === 'n' ? ' ' + bandOf(b, d) : ''}`) ?? null)(of(i).base),
+    // 밤새 그대로 있으면 그제야 오는 것 [{ what 느낌, at 몇 초 뒤부터, rate 그때부터 한 시간에, often 온 판의 몫 }]
+    turns: (i, how, d = 0) => ((b) => TURN.get(`${how} ${b}${how === 'n' ? ' ' + bandOf(b, d) : ''}`) ?? [])(of(i).base),
+    // 그 속에 d(m) 깊이로 그 자세로 들어가 있을 때 한 시간에 얼마씩. 재 본 적 없으면 null
+    sunk: (i, pose, d) => sunk(of(i).base, pose, d),
+    // 해 보니 된 몫 0 ~ 1. 해 본 적 없으면 null. how e 삼키기 · u 깔고 눕기 · o 덮고 눕기
+    can: (i, how) => CAN.get(how + ' ' + of(i).base) ?? null,
     // 아무것도 없이 제 몸으로 하는 것 { do, e 달라지는 만큼 }
     self: () => SELF,
     // 이만큼 떨어져(m) 곁에 있을 때 한 시간에 얼마씩 달라지나. 잰 거리 사이는 이어 세고, 가장 멀리 잰 데의 두 배에서 없어진다
@@ -237,7 +290,8 @@ export const make = (C, lived) => {
     // 곁에 있어 본 거리들
     gaps: (i) => (NEAR.get(of(i).base) ?? []).map((o) => o.gap),
     // 깔고 누웠을 때(under) · 덮고 누웠을 때(over) 한 시간에 얼마씩
-    laid: (i, how) => (BY.get(of(i).base) ?? []).find((o) => o[how])?.e ?? null,
+    // 고인 것이면 그 속에 눕는 것이다. 얼마나 깊은지(d)와 자세를 대면 거기까지
+    laid: (i, how, d, pose = 'lie') => (BY.get(of(i).base) ?? []).find((o) => o[how])?.e ?? (how === 'under' ? sunk(of(i).base, pose, d) : null),
     // 아무것도 없을 때의 몸. 한 시간에 얼마씩
     bare: (pose, sky) => BARE.get(pose + ' ' + named(sky)) ?? (pose === 'go' ? (BARE.get('stand ' + named(sky)) ?? {}) : {}),
     // 느낌 g 가 끝까지 가 있을 때 한 시간에 더 앓고 다치는 만큼
@@ -264,14 +318,14 @@ export const make = (C, lived) => {
     // 아무것도 안 대도 되던 모습인가
     ages: (i, j) => (ALL.get(of(i).base) ?? NONE).some((r) => (r.then ?? []).some(([, q]) => q === of(j).base)),
     // i 에 j 를 댔을 때의 줄들
-    pair: (i, j) => PAIR.get(of(i).base * L.length + of(j).base) ?? NONE,
+    pair: (i, j) => PAIR.get(via(of(i).base) * L.length + via(of(j).base)) ?? NONE,
     // 이것에 무엇을 댔을 때의 줄들
-    lines: (i) => OF.get(of(i).base) ?? [],
+    lines: (i) => OF.get(via(of(i).base)) ?? [],
     // 이런 것이 되던 줄들 { a, b, put, at 몇 초 뒤에 }
     made: (i) => MADE.get(of(i).base) ?? [],
     // 곁에 있거나 삼키면 느낌 g 를 줄이는 것들
     all: () => L.keys(),
     grips: (i) => GRIP.get(of(i).base) === 1,
-    keeps: (i, j) => KEEP.get(of(i).base + ' ' + of(j).base) ?? null,
+    keeps: (i, j) => KEEP.get(via(of(i).base) + ' ' + via(of(j).base)) ?? null,
   };
 };

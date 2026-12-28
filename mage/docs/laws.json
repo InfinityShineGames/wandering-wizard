@@ -150,5 +150,8 @@
 {"id":149,"kind":"마음","law":"까닭 모르게 달라진 것은 달라진 데에 기억으로 남고, 거기 다시 있어 보니 안 그러면 잊는다","where":["2-mind/parts/life.js:roved drift"],"scene":"침대 둘레만 춥게 했더니 떠났다가 잊고 되돌아가기를 되풀이하던 것","at":"12-28 18:03"},
 {"id":150,"kind":"마음","law":"처음 기억에서 재 본 적 없는 것은 모르는 것이다. 겪어서 괜찮더라로 치지 않는다","where":["2-mind/parts/life.js:cue"],"scene":"곁에 있던 돌 때문에 앓게 해도 먹은 것만 탓하던 것","at":"12-28 18:03"},
 {"id":151,"kind":"세계","law":"소리는 가로막은 것 1㎡의 무게만큼, 돌아가야 하는 길만큼, 거리의 제곱만큼 여려진다","where":["0-kernel/sound.js:layers","0-kernel/sound.js:around","0-kernel/sound.js:farther","1-world/2-from/muffles.js","2-law/sense/ears.js"],"scene":"천 2cm와 돌 1m가 말소리를 똑같이 막던 것(카드 64)","at":"12-28 17:17"},
-{"id":152,"kind":"세계","law":"흐르는 물은 떨어지고 쓸리며 잃는 힘만큼 소리를 낸다","where":["0-kernel/sound.js:drags","0-kernel/sound.js:hums","0-kernel/water.js:spread","1-world/1-own/ground.js:rushes","1-world/2-from/rushes.js"],"scene":"물소리가 처음 지도의 물길에서만 나고 벽을 안 거치던 것(카드 65)","at":"12-28 17:17"}
+{"id":152,"kind":"세계","law":"흐르는 물은 떨어지고 쓸리며 잃는 힘만큼 소리를 낸다","where":["0-kernel/sound.js:drags","0-kernel/sound.js:hums","0-kernel/water.js:spread","1-world/1-own/ground.js:rushes","1-world/2-from/rushes.js"],"scene":"물소리가 처음 지도의 물길에서만 나고 벽을 안 거치던 것(카드 65)","at":"12-28 17:17"},
+{"id":153,"kind":"마음","law":"눈과 코가 준 모습은 무슨 칸이든 이름을 모른 채 모두 견준다. 한 눈금까지는 같은 것이고, 멀수록 겪은 것에 비춰 아는 바를 덜 믿는다","where":["engine/2-mind/lore.js:rough apart near kin","tools/raise.mjs:states"],"scene":"썩은 마와 성한 마를 못 가려 앓고는 성한 마까지 안 먹고 굶음(검토 54의 1)","at":"12-28 19:45"},
+{"id":154,"kind":"마음","law":"물려받는 앎은 하늘과 몸과 우연을 바꿔 여러 번 살아 고르게 난 만큼이고, 몇 번 겪은 것인지가 함께 남는다. 틀린 것도 겪은 대로 남는다","where":["tools/raise.mjs:settled level met","engine/2-mind/lore.js:times"],"scene":"추위가 끝까지 가도 안 앓는다고 모두가 똑같이 앎(검토 54의 3)","at":"12-28 19:45"},
+{"id":155,"kind":"마음","law":"고인 것 속에 있는 몸이 어떻게 되는지는 자세와 깊이마다 들어가 있어 본 만큼 안다. 겪은 깊이 사이는 이어 짐작한다","where":["engine/2-mind/lore.js:sunk laid","tools/raise.mjs:body"],"scene":"깊이 60cm 물에 누웠다가 숨이 막혀 죽음","at":"12-28 19:45"}
 ]
