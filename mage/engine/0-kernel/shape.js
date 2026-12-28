@@ -112,6 +112,12 @@ export const spanAt = (b, x, z) => {
   }
   return [b.c[1] + t0, b.c[1] + t1];
 };
+// 상자 a 의 위아래로 난 기둥 안에서 b 의 가장 낮은 밑면. 기울어 기댄 것은 한 끝이 땅에 닿아 있어도 a 의 위를 덮는다. 기둥에 안 걸리면 b 의 바닥
+export const lowOver = (b, a) => {
+  const [X, Z] = [0, 2].map((i) => [Math.max(b.c[i] - b.e[i], a.c[i] - a.e[i]), Math.min(b.c[i] + b.e[i], a.c[i] + a.e[i])]),
+    L = X[0] > X[1] || Z[0] > Z[1] ? [] : [[(X[0] + X[1]) / 2, (Z[0] + Z[1]) / 2], ...X.flatMap((x) => Z.map((z) => [x, z]))].map(([x, z]) => spanAt(b, x, z)).filter((s) => s);
+  return L.length ? Math.min(...L.map((s) => s[0])) : b.c[1] - b.e[1];
+};
 // 옆으로만 r 만큼 부푼 상자. 굵기가 r 인 몸의 가운데가 못 들어가는 데
 export const fat = (b, r) => {
   const g = (ax) => r * sqrt(Math.max(0, 1 - ax[1] * ax[1]));
