@@ -50,10 +50,10 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
       const w = T.read.at(k, start);
       T.do.move(k, T.read.of(k).n, null, T.read.seat(b, w.p, w.q, start), 0);
     }
-    /* 처음부터 살아 있던 불씨는 벌써 뜨겁다(도). 첫 분에 제 저울의 온도로 간다 */ for (const e of truth.embers ?? [])
+    /* 처음부터 살아 있던 불씨는 벌써 붉다(600도쯤). 첫 분에 제 저울의 온도로 간다 */ for (const e of truth.embers ?? [])
       if (e.of !== undefined) {
         const k = no[e.of];
-        T.do.turn(k, { heat: 400 - T.read.of(k).s.heat });
+        T.do.turn(k, { heat: 600 - T.read.of(k).s.heat });
         own.fire.do.light({ k, t: start, ember: 1, W: 0 });
       }
     const LAND = truth.people ?? [],

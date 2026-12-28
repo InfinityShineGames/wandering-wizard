@@ -11,7 +11,7 @@ export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle,
   const face = (k) => {
     const o = things.of(k);
     if (o.at.in !== undefined) {
-      /* 담긴 것은 그릇의 입을 함께 든 것끼리 나눠 드러난다. 고인 물은 퍼져 입을 채운다. 물낯이 깊을수록 하늘이 덜 보이고, 바람은 들고 나며 두 번 준다(잠정) */ const h = things.of(o.at.in),
+      /* 담긴 것은 그릇의 입을 함께 든 것끼리 나눠 드러난다. 고인 물은 퍼져 입을 채운다. 나머지는 제 겉에서 나와 입을 또 지나야 하므로 두 길이 이어진 만큼이다. 물낯이 깊을수록 하늘이 덜 보이고, 바람은 들고 나며 두 번 준다(잠정) */ const h = things.of(o.at.in),
         q = things.open(h.k) ? things.cave(h.k) : null,
         /* 함께 든 물에 잠긴 데는 공기에 안 드러난다 */ wide = (x) => bonds.skin(x.k) * (1 - (sunk.bath(x.k)?.part ?? 0)),
         all = sum(things.in(h.k).map(wide)),
@@ -22,7 +22,7 @@ export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle,
         by = root(h.k),
         { air } = mantle.around(by),
         p = things.at(h.k, time.now()).p;
-      return { A: wide(o) * (things.form(k).flows ? gap / Math.max(1e-9, all) : Math.min(1, gap / Math.max(1e-9, all))), hc: breezy(breeze.on(h.k).v * view * view), W: mantle.glow([p[0], p[1] + (q?.top ?? 0), p[2]]) * view, air };
+      return { A: wide(o) * (things.form(k).flows ? gap / Math.max(1e-9, all) : gap > 0 ? gap / (gap + all) : 0), hc: breezy(breeze.on(h.k).v * view * view), W: mantle.glow([p[0], p[1] + (q?.top ?? 0), p[2]]) * view, air };
     }
     const by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? k,
       own = things.still(k),

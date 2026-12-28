@@ -39,7 +39,7 @@ export const hot = (w) => {
     light = fire.do.light;
   fire.do.light = (o) => {
     const T = things.read.of(o.k).s.heat;
-    if (T < 400) things.do.turn(o.k, { heat: 400 - T });
+    if (T < 600) things.do.turn(o.k, { heat: 600 - T });
     light(o);
   };
   return w;
