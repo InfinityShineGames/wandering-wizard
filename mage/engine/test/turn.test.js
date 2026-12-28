@@ -218,7 +218,7 @@ test('불에서 멀어질수록 받는 열이 이어져 줄고, 포갠 땔감은
   ok.ok(q(0.05, 1) < q(0.05, 2) && q(0.05, 2) < q(0.05, 4));
 });
 test('물이 든 솥은 끓는 데서 멈추고 나물이 그 안에서 익는다. 물이 없으면 누렇게 탄다. 놓아둔 물은 졸아든다', () => {
-  const run = (water, sec = 3600, fuel = 1, air = CALM) => {
+  /* 숯에 댄 가지가 온 겉에 붙기까지 스무 분쯤 걸린다 */ const run = (water, sec = 4500, fuel = 1, air = CALM) => {
     const w = live(yard('brook', { bare: 1, ...air, first: stove([{ kind: '나물', n: 3, at: { in: 1 } }, ...(water ? [{ kind: '개울물', n: water, at: { in: 1 } }] : [])], fuel) }), { plans: {}, lit: 1 });
     w.run(sec);
     return [w.all('나물')[0].s, w.many('개울물')];
@@ -226,8 +226,8 @@ test('물이 든 솥은 끓는 데서 멈추고 나물이 그 안에서 익는�
   const [soup, left] = run(3);
   ok.ok(soup.set > 0.99 && !soup.brown && soup.heat <= 100 && left > 1 && left < 3, `${JSON.stringify(soup)} ${left}`);
   /* 센 불이면 끓는 데서 멈춘다. 바람이 불면 같은 불로도 덜 뜨겁다 */ ok.equal(run(3, 5400, 4)[0].heat, 100);
-  ok.ok(run(3, 3600, 1, { sky: { wind: 6 } })[0].heat < soup.heat - 15);
-  const later = run(3, 5400)[1];
+  ok.ok(run(3, 4500, 1, { sky: { wind: 6 } })[0].heat < soup.heat - 15);
+  const later = run(3, 6300)[1];
   ok.ok(later < left - 0.3, `${left} ${later}`);
   ok.ok(run(0, 5400, 3)[0].brown > 0.05);
 });

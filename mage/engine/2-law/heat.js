@@ -87,7 +87,7 @@ export const make = (read, submit, truth, known) => {
       sea: w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [],
       E: [...(w.soil.S > 1e-9 ? [[w.soil.S / (Ri + w.soil.R + from.mantle.EARTH), w.earth]] : []), ...(w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [])],
       W: bodies.of(o.k) ? (w.Q ?? 0) : G ? G.W : Math.min(x.fire * /* 불길은 드러난 데에만 닿는다 */ Math.min(R.A * R.part, w.open) * SIDE, TAKES * x.all),
-      /* 불 쪽인 겉의 몫 */ lit: bodies.of(o.k) ? (w.Q > 0 ? from.mantle.lit(o.k).lit / R.A : 1) : G ? Math.max(1e-3, Math.min(1, G.lit / R.A)) : R.part,
+      /* 불 쪽인 겉의 몫 */ lit: bodies.of(o.k) ? (w.Q > 0 && w.lit ? w.lit / R.A : 1) : G ? Math.max(1e-3, Math.min(1, G.lit / R.A)) : R.part,
       /* 불을 쬐는 동안은 불 쪽이 도로 안 젖는다(W/㎡). 잠정 */ warms: x.q * SIDE > 24,
     };
   };
@@ -98,8 +98,10 @@ export const make = (read, submit, truth, known) => {
     n.rest = { T: rest, C: n.C * (1 - part), A: Math.max(0, n.A - A), air: n.air, hc: n.hc, Ri: n.Ri, sky: n.sky * Math.max(0, 1 - x), self: n.self * (1 - lat), E: E(1 - lat, 1) };
     Object.assign(n, { part, lat, T, A, C: n.C * part, sky: n.sky * Math.min(1, x), self: n.self * lat, E: E(lat, k) });
   };
+  /* 이번 풀이에 있는 가장 찬 온도와 뜨거운 온도 */ let edge = [-Infinity, Infinity];
   // 이 칸이 이번에 만나는 가장 찬 것과 뜨거운 것(도)
   const spans = (n, air) => {
+    /* 이 풀이에서 가장 찬 것도 뜨거운 것도 바뀌는 데에 못 미치면 저마다 볼 것이 없다 */ if (!n.L?.some((y) => y.s.thaw || things.mix(y).melts.some((q) => (q[3] ? edge[0] <= q[0] + NEAR : edge[1] >= q[0] - NEAR || n.W > 0)))) return edge;
     const L = from.bonds.of(n.o.k).map((x) => things.of(x.k).s.heat);
     return [Math.min(n.T, n.air ?? air, ...L), n.W > 0 ? Infinity : Math.max(n.T, n.air ?? air, ...L)];
   };
@@ -142,8 +144,10 @@ export const make = (read, submit, truth, known) => {
     shed.clear();
     const O = [],
       air = sky.air(t),
+      hs = things.all().flatMap((o) => (o.s.core === undefined ? [o.s.heat] : [o.s.heat, o.s.core])),
       ks = [...only, ...still],
       /* 몸에 닿은 것은 그 둘레만 데워지고 식는다 */ by = new Set(bodies.all().flatMap((b) => (things.of(b.k) ? from.bonds.of(b.k).flatMap((x) => (bodies.of(x.k) ? [] : [x.k])) : [])));
+    edge = hs.reduce(([a, b], h) => [Math.min(a, h), Math.max(b, h)], [air, air]);
     const I = new Map(ks.map((k, i) => [k, i])),
       N = ks.map((k) => {
         const o = things.of(k),

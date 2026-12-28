@@ -515,3 +515,12 @@ test('붙들어 둔 답은 그 답이 읽는 것이 하나라도 달라지면 �
   ok.ok(w.find('발').s.wet < 0.8 && of(w) !== was);
   ok.equal(of(s), of(w));
 });
+test('볕은 해를 마주 보는 만큼, 그 빛깔이 먹는 만큼 데운다. 빛깔이 달라도 볕이 없으면 같다', () => {
+  const run = (hue, start) => {
+    const w = scene([{ kind: '판돌', at: { p: [0, 0, 0] } }], { sky: '맑음', more: { kinds: { 판돌: { mat: '돌', parts: [{ block: [0, 0.05, 0], h: [0.2, 0.05, 0.2] }] } }, truth: { 판돌: { hue: [hue, hue, hue] } }, top: { start: start * 3600 } } });
+    w.run(3 * 3600);
+    return w.T.of(w.find('판돌').k).s.heat;
+  };
+  order([run(0.05, 10), run(0.5, 10), run(0.95, 10)], 3, '검을수록 볕에 덥다');
+  ok.ok(Math.abs(run(0.95, 22) - run(0.05, 22)) < 0.01, '밤에는 빛깔을 안 읽는다');
+});
