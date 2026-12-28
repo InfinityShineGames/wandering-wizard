@@ -123,5 +123,6 @@ export const REACT = [
   ['turn', turn],
   ['twist', twist],
   ['mash', mash],
+  ['grow', grow],
   // 병과 짐승:
 ];
