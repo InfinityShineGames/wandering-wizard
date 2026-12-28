@@ -53,7 +53,7 @@ test('엉긴 덩이는 물을 더 부어 치대면 도로 풀리고, 마르면 �
   a.run(1);
   const k = () => a.all('메밀')[0].k,
     soft = a.T.firm(k());
-  ok.ok(lump(a, '메밀') && soft < 2e4, String(soft));
+  /* 물이 가루의 4할인 된 반죽이다. 엄지로 누르면(2㎠에 10N, 5만 Pa) 들어간다 */ ok.ok(lump(a, '메밀') && soft < 5e4, String(soft));
   a.own.things.do.turn(k(), { sere: 0.8 });
   ok.ok(a.T.firm(k()) > 10 * soft, String(a.T.firm(k())));
   a.own.things.do.turn(k(), { sere: -a.all('메밀')[0].s.sere });
