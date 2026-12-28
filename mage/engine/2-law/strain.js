@@ -230,7 +230,8 @@ export const make = (read, submit, truth, known) => {
     if (down > (b.foot ?? 0) * Math.min(b.hard, from.hard(k))) return 0;
     /* 말뚝박기의 식: 무거운 것으로 칠수록 많이 넘어간다. 들어가며 옆이 닿는 만큼 더 뻑뻑해진다: a·x + B·x²/2 = 일 */ const J = (b.J * b.dir[1] * b.dir[1] * m) / (m + M),
       B = truth.ground.grip * 1.6 * R.reduce((s, x) => s + x.around, 0),
-      x = (Math.sqrt(down * down + 2 * B * J) - down) / B,
+      /* 다 들어가 땅과 나란해지면 친 것이 땅에 닿는다 */ top = Math.max(...things.boxes(k, time.now()).map((x) => x.c[1] + x.e[1])) - (ground.y(at.p[0], at.p[2]) ?? -Infinity),
+      x = Math.min(top, (Math.sqrt(down * down + 2 * B * J) - down) / B),
       o = things.of(k);
     if (!(x > 1e-4)) return 0;
     submit([['things.move', k, o.n, o.at, { ...o.at, p: [at.p[0], at.p[1] - x, at.p[2]], q: at.q, ...(o.at.on !== undefined ? { on: undefined } : {}) }]], k);
