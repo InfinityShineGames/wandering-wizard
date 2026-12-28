@@ -68,6 +68,7 @@ export const make = (C, W, X, R, B, F) => {
     for (const [c, s] of ROUND) {
       const to = flush(m, like, b, space, c, s),
         L = boxes({ like, p: to });
+      /* 놓아 보니 안 되던 데다 */ if (X.sour(m, 'lay', to)) continue;
       if (near.some((q) => boxes(q).some((y) => L.some((x) => overlap(x, y) > 0.01)))) continue;
       const P = W.reach(m, to, b);
       /* 거기 선 제 몸도 자리를 차지한다. 제 발밑에 놓으려 하면 딴 데로 밀려나, 대려던 것에 안 닿는다 */ if (P && !bodyShape('stand', m.tall, 1, 1).some((o) => L.some((x) => overlap(moved(boxOf(o), P.at(-1) ?? m.self.p, [0, 0, 0, 1]), x) > 0.01))) return { P, p: to };
