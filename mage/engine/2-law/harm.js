@@ -3,13 +3,16 @@
 import { FATAL, DOWN, dent, pile, vital, illOf, soaks, keen, partAt, cracks, dents, shards, bears } from '../0-kernel/harm.js';
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin, volumeOf } from '../0-kernel/shape.js';
+import { pow } from '../0-kernel/num.js';
 export const needs = {
   read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.now', 'from.nicks', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
   submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place'],
 };
 // 이만큼 세게 맞으면 든 것을 놓친다(J). 옛 hurt.js
-const SHAKEN = 60;
+const SHAKEN = 60,
+  /* 버티는 힘의 r 배를 받으면 한 번에 r의 이만큼 제곱씩 지친다(Basquin). 0.86배로 이천 번, 0.7배면 사실상 끝없이. 재질을 안 가른다. 잠정 */ TIRES = 50,
+  /* 이보다 덜 지친 것은 적지 않는다 */ FAINT = 1e-6;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, joins, from, blows } = read;
   // 몸의 어디를 맞았나: 몸의 막대에서 발부터 잰 높이와, 옆으로 벗어난 만큼
@@ -104,7 +107,12 @@ export const make = (read, submit, truth, known) => {
       split = up && { ...hit, bedded: true, flex: Infinity, span: Math.sqrt([B.u, B.v, B.w].reduce((n, v, i) => n + (v === thin.v ? 0 : along(v) * B.h[i] * B.h[i]), 0) / up), hold: C.hold + (N.hold - C.hold) * (1 - along(g.x)) },
       /* 질긴 것은 끊기기 앞에 우그러지며 삼킨다. 벌써 우그러진 만큼은 덜 삼킨다 */ gives = dents({ ...hit, draw: m.draw }) * (1 - (o.marks?.dent ?? 0)),
       over = (e) => Math.max(cracks({ ...hit, E: e * (1 - up) }), split ? cracks({ ...split, E: e * up }) : 0);
-    if (over(E) <= 1) return false;
+    /* 한 번에 못 깨는 세기도 금을 조금씩 키운다. 받은 몫을 거듭 더해 1이면 깨진다(Miner) */ const r = over(E),
+      worn = r <= 1 ? (o.marks?.worn ?? 0) + pow(r, TIRES) : 1;
+    if (worn < 1) {
+      if (worn - (o.marks?.worn ?? 0) > FAINT) submit([['things.shape', k, undefined, { worn }]], k);
+      return false;
+    }
     if (gives && over(E - gives) <= 1) {
       submit([['things.shape', k, undefined, { dent: Math.min(1, Math.round(1e3 * (1 - (1 - (o.marks?.dent ?? 0)) * Math.max(0, 1 - E / gives))) / 1e3) }]], k);
       return false;
@@ -112,7 +120,7 @@ export const make = (read, submit, truth, known) => {
     /* 깨지는 데 든 만큼을 뺀 것이 더 잘게 부순다 */ let [lo, hi] = [0, E - gives];
     for (let i = 0; i < 20; i++) over((lo + hi) / 2) > 1 ? (hi = (lo + hi) / 2) : (lo = (lo + hi) / 2);
     /* 껍데기 속의 것은 껍데기와 함께 갈리지 않는다 */ const many = K.rind ? 2 : shards({ E: E - gives - hi, splits: m.across?.splits ?? m.splits, th: hit.th, vol: f.parts.reduce((n, p) => n + volumeOf(p), 0) }),
-      cut = from.cut(k, x.i, /* 벤 데가 있으면 거기가 먼저 간다 */ nick[1] < 1 ? nick[0] : Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 }, { many });
+      cut = from.cut(k, x.i, /* 벤 데가 있으면 거기가 먼저 간다 */ nick[1] < 1 ? nick[0] : Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1, ...(o.marks?.worn ? { worn: 0 } : {}) }, { many });
     if (!cut && o.marks?.broken) return false;
     const t = time.now(),
       ops = [];
