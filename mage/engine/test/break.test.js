@@ -5,6 +5,8 @@ import { world, man, grip, rest, force } from './kit.js';
 import { more } from './tools.js';
 import { load } from '../0-land/load.js';
 import { cracks } from '../0-kernel/harm.js';
+import { wallsOf } from '../0-kernel/walls.js';
+import { boxOf } from '../0-kernel/shape.js';
 const L = load('river'),
   slab = { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.8, 0.15, 0.8] }] };
 // 강가의 물건들을 시험 땅에 들인다
@@ -80,4 +82,19 @@ test('흙벽은 망치 한 번에 안 뚫리고 통나무로 들이받으면 뚫
   ok.ok(at('앞벽', 200, 100, 0.12) > 1);
   /* 짝: 같은 흙벽도 세 배 두꺼우면 그 통나무를 버티고, 절반이면 큰 메 한 번에 뚫린다 */ ok.ok(at('앞벽', 200, 100, 0.12, 3) < 1);
   ok.ok(at('앞벽', 150, 6, 0.03) < 1 && at('앞벽', 150, 6, 0.03, 0.5) > 1);
+});
+test('맞은 조각이 깨진다. 한쪽만 두꺼운 항아리는 두꺼운 쪽을 치면 멀쩡하고 얇은 쪽을 치면 깨진다', () => {
+  const K = L.known.kinds.요강,
+    /* 치는 사람은 -z 쪽에 있다 */ half = (side) => ({ mat: K.mat, parts: K.parts.map((p) => (p.plate && p.plate[2] * side > 0.02 ? { ...p, th: p.th * 6 } : p)) }),
+    run = (side) => broke(struck('망치', { on: '항아리', size: 0.08, x: { 항아리: half(side) } }), '항아리');
+  ok.ok(!run(-1), '앞이 두껍다');
+  ok.ok(run(1), '뒤가 두껍다');
+});
+test('껍데기인지는 이름이 아니라 조각이 이어진 모양에서 나온다. 둥글게 두른 벽은 껍데기, 네모난 상자의 옆은 판이다', () => {
+  const pot = wallsOf(L.known.kinds.요강.parts.map(boxOf)),
+    side = pot[0];
+  ok.ok(Math.abs(side.curve - 0.11) < 0.02 && pot.at(-1).curve === 0 && pot.at(-1).corners.length === 8, JSON.stringify([side, pot.at(-1)]));
+  const box = wallsOf([[0, 1], [0, -1], [1, 0], [-1, 0]].map(([x, z]) => ({ c: [x * 0.2, 0, z * 0.2], h: x ? [0.01, 0.2, 0.2] : [0.2, 0.2, 0.01], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1], e: x ? [0.01, 0.2, 0.2] : [0.2, 0.2, 0.01] })));
+  ok.ok(box.every((w) => w.curve === 0 && w.corners.length === 2), JSON.stringify(box));
+  /* 덩이는 벽이 아니다 */ ok.deepEqual(wallsOf([boxOf({ block: [0, 0, 0], h: [0.1, 0.08, 0.12] })]), [null]);
 });

@@ -1,0 +1,93 @@
+// 비킴. 부딪힌 힘은 받는 쪽도 움직인다. 땅과 물은 들어온 것만큼 밀려나고, 그 가운데 얼마는 튀어 둘레에 떨어지고, 제 무게로 무너지지 않을 만큼 단단하면 자국이 남는다
+// 땅인지 물인지 묻지 않는다: 단단함과 빽빽함과 깊이가 가른다(0-kernel/yields.js). 튄 물은 거기 쏟은 물이다. 적시고 불을 끄고 스미는 것은 그 법칙이 한다(puddle)
+import { parted, swell } from '../0-kernel/yields.js';
+export const needs = {
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.near', 'things.still', 'bodies.of', 'time.now', 'ground.C', 'ground.cellOf', 'ground.midOf', 'ground.y', 'ground.low', 'ground.pool', 'blows.all', 'from.bed', 'from.clear', 'from.float'],
+  submit: ['ground.dig', 'ground.pour', 'things.gain', 'blows.put', 'news.put'],
+  on: ['blows.put'],
+};
+const /* 튄 것을 이만한 데로 나눠 떨어뜨린다 */ WAYS = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]],
+  /* 물결을 따라가 보는 거리(m) */ ROLL = 8,
+  /* 이보다 옅은 물방울은 세지 않는다(kg). 셈의 찌꺼기다 */ DUST = 1e-3;
+export const make = (read, submit) => {
+  const { things, bodies, time, ground, blows, from } = read;
+  // 그 점 둘레 r 안의 칸들. 적어도 하나
+  const cells = (p, r) => {
+    const C = ground.C,
+      L = new Set();
+    for (let x = -r; x <= r + 1e-9; x += Math.min(C, Math.max(r, 1e-3)))
+      for (let z = -r; z <= r + 1e-9; z += Math.min(C, Math.max(r, 1e-3))) {
+        const c = ground.cellOf(p[0] + x, p[2] + z);
+        if (c >= 0) L.add(c);
+      }
+    return [...L].sort((a, b) => a - b);
+  };
+  // 자국이 남는다: 닿은 넓이만큼 파이고 밀려난 흙은 그 둘레에 쌓인다. 흙은 늘거나 사라지지 않는다
+  const dent = (b, V) => {
+    const half = Math.sqrt(b.foot) / 2,
+      A = ground.C * ground.C,
+      IN = cells(b.p, half * 0.99),
+      OUT = cells(b.p, half + ground.C).filter((c) => !IN.includes(c));
+    if (!IN.length || !OUT.length) return;
+    submit([...IN.map((c) => ['ground.dig', c, -V / A / IN.length]), ...OUT.map((c) => ['ground.dig', c, V / A / OUT.length])], 0);
+  };
+  // 튄다: 물기둥이 솟았다가 둘레에 떨어진다. 그 둘레의 몸은 가려지지 않았으면 제 넓이만큼 맞는다
+  const fling = (b, M, r) => {
+    const c = ground.cellOf(b.p[0], b.p[2]),
+      pool = ground.pool(c);
+    /* 거기 있는 것보다 많이 튀지는 못한다 */ let left = Math.min(r.flung, 0.5 * (pool?.kg ?? 0));
+    if (!pool || left < DUST) return;
+    const all = left,
+      ops = [['ground.pour', c, -all]],
+      around = 3.1416 * r.far * r.far;
+    for (const o of things.near(b.p, r.far, time.now()).filter((x) => bodies.of(x.k))) {
+      const q = things.at(o.k, time.now()).p,
+        f = things.form(o.k),
+        n = Math.min(left, (all * (f.hi[0] - f.lo[0]) * (f.hi[1] - f.lo[1])) / around);
+      if (n < DUST || !from.clear([b.p[0], b.p[1] + 0.5, b.p[2]], [q[0], q[1] + 0.8, q[2]])) continue;
+      ops.push(['things.gain', { kind: pool.kind, n, s: {} }, { p: [q[0], q[1] + f.hi[1] + 0.02, q[2]] }]);
+      left -= n;
+    }
+    if (left >= DUST) for (const [x, z] of WAYS) {
+      const q = [b.p[0] + x * r.far * 0.6, 0, b.p[2] + z * r.far * 0.6],
+        y = ground.y(q[0], q[2]);
+      /* 벽에 막히면 거기까지다 */ const go = y !== null && from.clear([b.p[0], b.p[1] + 0.5, b.p[2]], [q[0], Math.max(y, b.p[1]) + 0.5, q[2]]);
+      const to = go ? ground.cellOf(q[0], q[2]) : c;
+      /* 물에 도로 떨어진 것은 그 물이고, 땅에 떨어진 것은 거기 쏟은 물이다 */ ops.push(to >= 0 && !ground.pool(to) ? ['things.gain', { kind: pool.kind, n: left / WAYS.length, s: {} }, { p: [q[0], y, q[2]] }] : ['ground.pour', to < 0 ? c : to, left / WAYS.length]);
+    }
+    submit(ops, 0);
+  };
+  // 물결이 퍼져 떠 있는 것을 민다
+  const roll = (b, M, r) => {
+    const wide = 2 * Math.max(r.far, Math.sqrt(b.foot)),
+      ops = [];
+    for (const o of things.near(b.p, ROLL, time.now())) {
+      const q = things.at(o.k, time.now()).p,
+        y = things.still(o.k) && !bodies.of(o.k) ? from.float.at(o.k, q) : null;
+      if (y === null || q[1] > y + 0.03) continue;
+      const d = [q[0] - b.p[0], 0, q[2] - b.p[2]],
+        l = Math.sqrt(d[0] * d[0] + d[2] * d[2]);
+      if (l < 0.05) continue;
+      /* 물낯의 물이 도는 빠르기: 높이 × √(2πg/길이) */ const u = swell(M, r.J, l, wide) * Math.sqrt((2 * 3.1416 * 9.8) / wide),
+        kg = things.kg(o.k);
+      ops.push(['blows.put', { on: o.k, p: q, dir: [d[0] / l, 0, d[2] / l], J: 0.5 * kg * u * u, P: kg * u, E: 0, round: Infinity, hard: M.hard }]);
+    }
+    if (ops.length) submit(ops, 0);
+  };
+  return {
+    run: () => {
+      for (const b of blows.all()) {
+        if (b.on !== 0 || !(b.J > 0) || b.seen) continue;
+        const M = from.bed(b.p, b.sea),
+          r = parted(M, b);
+        if (!(r.V > 0)) continue;
+        if (r.stays) dent(b, r.V);
+        else {
+          fling(b, M, r);
+          roll(b, M, r);
+          submit([['news.put', { t: time.now(), kind: 'event', p: b.p, what: { like: M.kind, n: Math.round(r.flung * 10) / 10, how: 'splash', wide: Math.round(r.far * 10) / 10 }, loud: Math.min(1, 0.02 * Math.sqrt(r.J)) }]], 0);
+        }
+      }
+    },
+  };
+};

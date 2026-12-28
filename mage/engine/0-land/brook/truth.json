@@ -607,7 +607,7 @@
   ],
   "fields": [],
   "sky": {"start":"맑음","rain":{"start":0.01785,"stop":0.15,"fogAfter":0.05,"mm":[{"of":52,"from":2,"to":6},{"of":30,"from":7,"to":14},{"of":18,"from":18,"to":34}]},"fog":{"from":2.5,"to":6,"start":0.17,"clears":7.5,"stop":0.45},"wind":{"start":0.035,"stop":0.1,"strong":[{"of":900,"times":1},{"of":75,"times":1.3},{"of":22,"times":1.7},{"of":3,"times":2.4}],"gust":1.25},"spell":{"days":8,"times":[0.15,0.5,1,1,1.5,0.3]},"wet":[{"from":17,"to":21,"times":7}],"air":{"day":22,"night":12,"rain":-3}},
-  "ground": {"soils":{"풀":{"in":20,"hold":45,"film":1.6},"밭":{"in":30,"hold":60,"film":1.6},"밟":{"in":7,"hold":24,"film":0.6},"길":{"in":3,"hold":12,"film":0.4},"마":{"in":1,"hold":5,"film":0.4},"자":{"in":40,"hold":30,"film":1,"gives":{"kind":"돌","kg":15400},"mat":"돌"},"벼":{"in":7,"hold":24,"film":0.6,"gives":{"kind":"흙","kg":17600},"mat":"흙"}},"damp":0.4,"digs":300000,"grip":6200,"draws":[],"hand":0.4,"falls":0,"stream":{"q":3.7,"slope":0.0003,"rough":0.04,"plain":0.07,"m2":1250000,"keep":5,"lag":0.022,"bears":{"deep":1.15,"fast":0.8,"both":0.8}}},
+  "ground": {"soils":{"풀":{"in":20,"hold":45,"film":1.6},"밭":{"hard":500000,"in":30,"hold":60,"film":1.6},"밟":{"hard":2000000,"in":7,"hold":24,"film":0.6},"길":{"hard":3000000,"in":3,"hold":12,"film":0.4},"마":{"hard":3000000,"in":1,"hold":5,"film":0.4},"자":{"hard":2000000,"in":40,"hold":30,"film":1,"gives":{"kind":"돌","kg":15400},"mat":"돌"},"벼":{"hard":1400000,"in":7,"hold":24,"film":0.6,"gives":{"kind":"흙","kg":17600},"mat":"흙"}},"damp":0.4,"digs":300000,"grip":6200,"draws":[],"hand":0.4,"falls":0,"stream":{"q":3.7,"slope":0.0003,"rough":0.04,"plain":0.07,"m2":1250000,"keep":5,"lag":0.022,"bears":{"deep":1.15,"fast":0.8,"both":0.8}}},
   "ash": "재",
   "embers": [
     {"of":353},

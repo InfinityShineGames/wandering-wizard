@@ -1,11 +1,12 @@
 // 쏟은 물은 땅의 물이다. 그릇 밖에 놓이거나 떨어져 닿은 물은 거기 있는 것을 식히고 적시고 땅으로 간다. 뜨거운 것에 닿은 물은 김이 되며 그 열을 앗아 간다: 불이 꺼지는 것도 그래서다.
 export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.kept', 'things.dry', 'things.form', 'things.boxes', 'bodies.of', 'fire.of', 'time.now', 'ground.cellOf', 'from.burn'], submit: ['things.lose', 'things.turn', 'ground.pour', 'fire.out', 'bodies.need'], on: ['things.place'] };
 import { nearest, sum } from '../0-kernel/heat.js';
-// 끼얹은 물이 닿는 거리(m) · 이보다 식으면 불이 꺼진다(도, burn 과 같다) · 물 1kg에 씻기는 때 · 한 번 끼얹은 물이 스미는 몫. 잠정
+// 끼얹은 물이 닿는 거리(m) · 이보다 식으면 불이 꺼진다(도, burn 과 같다) · 물 1kg에 씻기는 때 · 단단한 것은 맞은 물의 이만큼만 머금는다 · 떨어진 데서 이만큼은 튀어 오른다(m). 잠정
 const REACH = 0.35,
   ALIVE = 300,
   WASH = 25,
-  SOAK = 0.5;
+  SKIM = 0.1,
+  SPLASH = 0.1;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, fire, ground, time, from } = read,
     { kinds } = known,
@@ -18,7 +19,8 @@ export const make = (read, submit, truth, known) => {
       .filter((q) => !kinds[q.kind].flows && things.at(q.k, t).p[1] < p[1] + 0.1)
       .filter((q) => things.boxes(q.k, t).some((b) => ((c) => (c[0] - p[0]) * (c[0] - p[0]) + (c[2] - p[2]) * (c[2] - p[2]) < REACH * REACH && c[1] > p[1] - 2)(nearest(b, p))))
       .flatMap((q) => [q, ...(bodies.of(q.k) ? things.kept(q.k).filter((x) => x.at.worn !== undefined || x.at.back !== undefined || x.at.hand) : [])]);
-  const spill = (o) => {
+  // top 쏟아지기 시작한 높이. 떨어지는 동안 지나온 것이 모두 맞는다
+  const spill = (o, top) => {
     const t = time.now(),
       p = things.at(o.k, t).p,
       c = ground.cellOf(p[0], p[2]);
@@ -36,14 +38,19 @@ export const make = (read, submit, truth, known) => {
       if (fire.of(q.k) && q.s.heat - d < ALIVE) ops.push(['fire.out', q.k]);
     });
     const rest = left,
-      drunk = [];
-    /* 남은 물은 때를 씻고 고루 스민다 */ for (const b of rest > 1e-9 ? L : []) {
-      if (bodies.of(b.k)) ops.push(['bodies.need', b.k, { dirt: -WASH * rest }]);
+      drunk = [],
+      /* 떨어지는 물이 지나온 만큼만 맞는다. 몸에 딸린 것은 그 몸과 함께 맞는다 */ met = (b) => {
+        const h = b.at.worn ?? b.at.back ?? b.at.hand?.[0] ?? b.k,
+          f = things.form(h);
+        return Math.max(0, Math.min(1, (top + SPLASH - things.at(h, t).p[1] - f.lo[1]) / Math.max(0.01, f.hi[1] - f.lo[1])));
+      };
+    /* 남은 물은 때를 씻고 스민다. 부드러운 것은 다 머금고 단단한 것은 겉만 젖는다 */ for (const b of rest > 1e-9 ? L : []) {
+      if (bodies.of(b.k)) ops.push(['bodies.need', b.k, { dirt: -WASH * rest * met(b) }]);
       const full = things.dry(b.k) * (mat(b).sip ?? 0),
-        d = Math.min(1 - (b.s.wet ?? 0), (SOAK * rest) / Math.max(1e-9, full * L.length));
-      if (!(full > 0) || d < 1e-6) continue;
-      ops.push(['things.turn', b.k, { wet: d }], ['things.lose', o.k, full * d, o.at]);
-      drunk.push(full * d);
+        kg = Math.min((rest / L.length) * met(b) * (mat(b).soft ? 1 : SKIM), full * (1 - (b.s.wet ?? 0)));
+      if (!(kg > 1e-6)) continue;
+      ops.push(['things.turn', b.k, { wet: kg / full }], ['things.lose', o.k, kg, o.at]);
+      drunk.push(kg);
     }
     left -= sum(drunk);
     if (left > 1e-9) ops.push(['things.lose', o.k, left, o.at], ['ground.pour', c, left]);
@@ -56,7 +63,7 @@ export const make = (read, submit, truth, known) => {
         const o = things.of(m.k);
         if (!o || S.has(o.k)) continue;
         S.add(o.k);
-        if (o.at.p && wets(o)) spill(o);
+        if (o.at.p && wets(o)) spill(o, Math.max(things.at(o.k, 0).p[1], m.from?.falls ? m.from.way[0][1] : -Infinity));
       }
     },
   };

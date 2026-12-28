@@ -1,0 +1,10 @@
+import { go, sum, fine } from './s.js';
+import { ground } from '../../engine/test/kit4.js';
+const box = (a, b, d, zz = 6.5) => { const I = (x, z) => x > a && x < b && Math.abs(z) < zz; return ground((x, z) => (I(x, z) ? -d : 0), (x, z) => (I(x, z) ? Math.max(0, d - 15) : 0)); };
+const show = (n, o) => { try { console.log(n, '::', sum(go(o))); } catch (e) { console.log(n, 'ERR', e.message.slice(0, 200)); } };
+console.log('--- 혼자 떠 있는 이가 스스로 나오나. 못 x -5 ~ 7, z ±6.5. 1은 멀리');
+for (const x0 of [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6]) show('x ' + x0, { gnd: box(-5, 7, 250), x0, tired: 10, hold: 0, sec: 300, mate: { at: [-7.5, 0, 7.5], dir: [-1, 0, 0] } });
+console.log('--- 업지 못한 이가 물에 남나: 힘 8, 빠진 이 61kg');
+for (const [x0, T] of [[1.4, 75], [1.4, 40], [1.4, 10], [-2, 75], [4, 75]]) show(`x ${x0} 지침 ${T}`, { gnd: box(-5, 7, 280), x0, tired: 94, hold: 1500, sec: 1500, v: { mate: undefined, kg: 61 }, mate: { mate: undefined, age: 70, strong: 8, at: [-6, 0, 0], body: { ...fine, tired: T }, nature: { 겁: 0.1, 인정: 0.5 } } });
+console.log('--- 힘 12 어른, 빠진 이 70kg');
+for (const [x0, T] of [[1, 60], [1, 10], [2, 60]]) show(`x ${x0} 지침 ${T}`, { gnd: box(-5, 7, 280), x0, tired: 94, hold: 1500, sec: 1500, v: { mate: undefined, kg: 70 }, mate: { mate: undefined, at: [-6, 0, 0], body: { ...fine, tired: T }, nature: { 겁: 0.1, 인정: 0.9 } } });

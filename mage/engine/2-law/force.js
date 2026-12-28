@@ -8,7 +8,7 @@ import { chance } from '../0-kernel/rand.js';
 import { spin } from '../0-kernel/shape.js';
 import * as wrest from './tug.js';
 export const needs = {
-  read: ['from.can', 'things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works'],
+  read: ['from.can', 'things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed'],
   submit: ['things.turn', 'things.move', 'things.let', 'things.gain', 'things.shape', 'ground.dig', 'blows.put', 'bodies.need', 'bodies.feel', 'bodies.learn', 'bodies.swing', 'news.put'],
 };
 // 이보다 덜 먹히면 튕긴다. 잠정
@@ -62,7 +62,7 @@ export const make = (read, submit, truth, known) => {
       on = { mat: m, wet: o.s.wet ?? 0, hot: o.s.heat ?? 20, thick, area: 9 };
     let by = null,
       free = 1;
-    if (B.length) by = B.map((t) => ({ hard: from.hard(t.k), area: t.k ? Math.max(0.002, spread(t)) : 9 })).reduce((a, t) => (t.hard * t.area > a.hard * a.area ? t : a));
+    if (B.length) by = B.map((t) => ({ hard: from.hard(t.k, 0, p), area: t.k ? Math.max(0.002, spread(t)) : 9 })).reduce((a, t) => (t.hard * t.area > a.hard * a.area ? t : a));
     else if (!held) {
       /* 뒤에 아무것도 없으면 맞은 것이 물러난다. 무거울수록 덜 */ const M = things.kg(k) / (f.flows ? 1 : o.n);
       free = M / (M + 2 * c.w);
@@ -114,7 +114,7 @@ export const make = (read, submit, truth, known) => {
       S = truth.ground.soils?.[ground.soil(e.p[0], e.p[2])],
       m = truth.mats[earthy];
     if (!c) return null;
-    const v = gives(m.takes, c, act, { mat: m, wet: truth.ground.damp ?? 0.4 }) * (ground.dug(e.c) > 0 ? LOOSE : 1);
+    const v = gives(m.takes, c, act, { mat: { ...m, hard: from.bed(e.p).hard, limp: undefined } }) * (ground.dug(e.c) > 0 ? LOOSE : 1);
     return { v: (labor(c, act) * v) / truth.ground.digs / (1.4 - 0.5 * skillOf(who, 'dig')), k: v, S, c, act };
   };
   const tire = (who, act, sec) => ['bodies.need', who, { tired: (0.1 * act.size * sec) / 60 }];
@@ -267,7 +267,7 @@ export const make = (read, submit, truth, known) => {
       around = (b.round ? 1.57 : 2) * 2 * (b.e[0] + b.e[2]),
       m = truth.mats[earthy],
       deep = Math.max(0, G.d),
-      R = rooted({ deep, around, foot, grip: truth.ground.grip, hard: firmness(m, truth.ground.damp ?? 0.4) }),
+      R = rooted({ deep, around, foot, grip: truth.ground.grip, hard: from.bed(things.at(k, time.now()).p).hard }),
       /* 선 것만 박힌다 */ tall = Math.abs(b.v[1]) > 0.8 && b.h[1] > 2 * Math.max(b.h[0], b.h[2]);
     /* 친 데가 먼저 뭉개지거나 날이 먹혀 들어가면 그 힘까지만 밑으로 간다 */ if (!tall || R.down > Math.max(bite(c), c.pan) * Math.min(firmness(F.m, F.on.wet, F.on.hot), c.hard)) return null;
     /* 들어가며 옆이 닿는 만큼 더 뻑뻑해진다: a·x + b·x²/2 = 일 */ const J = labor(c, act) * sec * (1 - Math.min(1, w.v)) * carriesInto(c, F),
