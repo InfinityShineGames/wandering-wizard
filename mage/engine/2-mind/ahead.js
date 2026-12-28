@@ -22,7 +22,7 @@ export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D
 export const make = (C, X, R, B) => {
   const A = C.lore;
   const { bareLate, after, sky, akin, kept, beside, clad, usual, gaps, reach, laidOn, eats, bare, later, band, pool, flows, self, mean, lidded, onward } = R;
-  const { all, things, wide, over, N, laid, shut, borne, size, boxes, dim, watch, felt, between, off } = B;
+  const { all, things, wide, over, N, laid, shut, borne, size, boxes, dim, watch, felt, between, off, lain } = B;
   const walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE);
   /* 다시 자기까지 남은 분: 어두워질 때까지 */
   const left = (m) => {
@@ -169,6 +169,7 @@ export const make = (C, X, R, B) => {
   const LAG = new WeakMap();
   const rates = (m, T, p, pose, sk, { bed, wrap, extra, free, shed, don } = {}) => {
     const e = { ...bare(m, pose, sk) },
+      lids = pose === 'lie' && wrap ? [wrap].flat() : [],
       add = (q) => {
         for (const n in q ?? {}) e[n] = (e[n] ?? 0) + q[n];
       };
@@ -188,7 +189,7 @@ export const make = (C, X, R, B) => {
         lag(how[0] + ' ' + A.same(i));
       };
     for (const { t, far } of sorted(m, T).heat) {
-      if (t.hid || t.from !== 0) continue;
+      if (t.hid || t.from !== 0 || lids.some((w) => w === t || w === t.s)) continue;
       if (gap(t.p, p) > far + wide(t.s) + 1) continue;
       const d = off(t.s, p);
       if (d < far) by(t.kin, d);
@@ -205,7 +206,10 @@ export const make = (C, X, R, B) => {
     if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
     if (pose === 'lie') {
       if (bed) on(bed.kin, 'under');
-      if (wrap) on(wrap.kin, 'over');
+      /* 덮은 것은 몸에 닿아 있다. 있던 데에는 없다. 담긴 채 가져다 덮으면 담긴 것도 닿는다 */ for (const w of lids) {
+        for (const q of w.s ? [w, ...T.filter((c) => c.s.in && c.from === 0 && gap(c.p, w.p) < 0.05)] : [w]) by(q.kin, 0);
+        on(w.kin, 'over');
+      }
     }
     for (const n in e) e[n] /= 60;
     for (const n in q) q[n] /= 60;
@@ -366,8 +370,10 @@ export const make = (C, X, R, B) => {
         }
         /* 떠난 뒤에도 마저 올 만큼 */ if (L.length) L.at(-1).push(Object.fromEntries(Object.entries(lag).map(([g, v]) => [g, v * LATE * 60 * (1 - still(n))])));
         return L;
-      };
-    return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, lasting };
+      },
+      /* 지금 이대로 at 분 뒤부터 n 분: 여기 이 자세로, 깔고 덮은 것도 그대로. 무엇을 하는 것이 나은지는 이것과 견준다. 선 것과 견주면 누운 사람에게는 누워 있는 덕이 하는 일의 덕이 된다 */ AS = ((pose, { under, over }) => ({ pose, e: pose === 'stand' ? R0 : rates(m, T, p, pose, sk, { bed: under[0], wrap: over }) }))(['sit', 'lie'].includes(m.self.pose) ? m.self.pose : 'stand', lain(m, m.self)),
+      here = (at, n) => lasting(p, AS.pose, AS.e, at, n);
+    return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting };
   });
   return { walk, left, state, due, still, world, sorted, moved, hard, makes, rates, topped, spots, aside, mouths, ways, tried, home, spot, flush, view, scent, taste };
 };
