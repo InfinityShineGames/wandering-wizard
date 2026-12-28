@@ -46,21 +46,23 @@ const OF = { 물: 0.45, 전분: 0.4, 단백질: 0.1, 섬유: 0.05 },
     { set: 0.6, burnt: 0.3, spent: 0.2 },
   ];
 test('부으면 저마다 지닌 것이 그대로 더해진다', () => {
-  let n = 0;
+  const w = made([{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '대야', at: { p: [3, 0, 0] } }]),
+    D = w.own.things.do,
+    [to, from] = w.all('대야').map((o) => o.k);
+  let no = 9e6;
   for (const a of HEAPS)
     for (const b of HEAPS)
       for (const [x, y, of] of [[1, 0.5, 0], [0.01, 5, OF], [6, 1, OF]]) {
-        const w = made([{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '메밀', n: x, at: { in: 0 }, s: a, ...(of ? { of } : {}) }, { kind: '메밀', n: y, at: { p: [3, 0, 0] }, s: b }]),
-          was = all(w),
-          [o] = w.all('메밀').filter((q) => q.at.p),
-          to = w.all('메밀').find((q) => q.at.in !== undefined).at;
-        w.bench.sub.submit([['things.move', o.k, o.n, o.at, to]], 0);
-        ok.equal(w.all('메밀').length, 1);
+        D.gain({ kind: '메밀', n: x, s: a, ...(of ? { of } : {}) }, { in: to }, no++);
+        const k = D.gain({ kind: '메밀', n: y, s: b }, { in: from }, no++),
+          was = all(w);
+        w.bench.sub.submit([['things.move', k, y, { in: from }, { in: to }]], 0);
+        const [o, ...rest] = w.all('메밀');
+        ok.equal(rest.length, 0);
         same(was, all(w), JSON.stringify([a, b, x, y]));
-        ok.ok(!(w.all('메밀')[0].s.wet > 1));
-        n++;
+        ok.ok(!(o.s.wet > 1));
+        D.lose(o.k, o.n);
       }
-  ok.ok(n > 200, String(n));
 });
 test('붓는 차례를 바꿔도 같다', () => {
   const run = (L) => {

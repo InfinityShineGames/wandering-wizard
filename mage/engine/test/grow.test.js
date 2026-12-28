@@ -124,6 +124,38 @@ test('덮인 풀은 볕을 못 받아 시들고, 무거워도 떠받쳐진 것�
   /* 좁은 발에 온 무게가 실리면 닿은 데의 줄기는 그 자리에서 꺾인다 */ const foot = (kg) => run([{ kind: '발', at: { p: [0, 0, 0] } }], 0.1, { kinds: { 발: [{ mat: '돌', parts: [{ block: [0, kg / 2500 / 0.09, 0], h: [0.15, kg / 2500 / 0.09, 0.15] }] }, {}] } });
   ok.ok(foot(40) > 0.99 && foot(4000) < 0.9, `${foot(40)} ${foot(4000)}`);
 });
+// 짐을 start 초에 놓았다가 sec 초 뒤에 치운 때의 살아 있는 몫. body 면 짐 대신 사람이 서 있다가 비킨다
+const pressed = (kind, land, parts, kg, start, sec, body) => {
+  const w = live(yard(land, { start, first: body ? [] : [{ kind: '짐', at: { p: [0, 0, 0] } }], ...(body ? { people: [one(1, [0, 0, 0], body)] } : {}), kinds: { 짐: [{ mat: '돌', parts, fill: 1 }, {}] }, plants: [{ kind, p: [0, 0, 0], t: {} }] }), { plans: { 1: [[{ act: { do: 'rest' }, for: sec }, { act: { do: 'go', path: [[4, 0, 4]], pace: 1 } }, { act: { do: 'rest' }, for: 9e6 }]] } });
+  if (!body) {
+    const o = w.all('짐')[0],
+      F = w.T.kg(o.k);
+    w.own.things.do.shape(o.k, parts.map((p) => ({ ...p, fill: kg / F })));
+    w.bench.sub.submit([['things.move', o.k, 1, o.at, { p: [6, 0, 6] }]], 0);
+    w.bench.sub.submit([['things.move', o.k, 1, { p: [6, 0, 6] }, { p: [0, 0, 0] }]], 0);
+    w.run(sec);
+    const q = w.all('짐')[0];
+    w.bench.sub.submit([['things.move', q.k, 1, q.at, { p: [6, 0, 6] }]], 0);
+  }
+  w.run(body ? sec + 30 : 1);
+  return w.own.growth.read.all()[0].live;
+};
+const slab = (h) => [{ block: [0, 0.1, 0], h: [h, 0.1, h] }];
+test('덮인 동안만큼 시들고 눌린 그때 꺾인다. 정각에 걸쳤는지는 상관없다', () => {
+  /* 57분을 정각 사이에 덮인 것이 정각을 낀 15초보다 많이 상한다 */ const long = pressed('나물 포기', 'river', slab(0.2), 1, 36060, 3400),
+    short = pressed('나물 포기', 'river', slab(0.2), 1, 39590, 15);
+  ok.ok(long < 0.9985 && short > 0.9998, `${long} ${short}`);
+  /* 무거운 것은 잠깐 얹혔다 가도 꺾는다 */ const [a, b] = [pressed('나물 포기', 'river', slab(0.2), 6000, 36060, 60), pressed('나물 포기', 'river', slab(0.2), 6000, 39590, 15)];
+  ok.ok(a < 0.01 && b < 0.01, `${a} ${b}`);
+});
+test('무거울수록, 좁게 디딜수록 더 꺾인다. 사람이 한 번 선 것으로는 안 꺾인다', () => {
+  const L = [1, 60, 300, 600, 1500].map((kg) => pressed('나물 포기', 'river', slab(0.2), kg, 36060, 60));
+  ok.ok(L[1] > 0.999 && L[3] < 0.6 && L.every((v, i) => !i || v <= L[i - 1]) && L[4] < L[3], JSON.stringify(L));
+  /* 위는 넓고 발은 좁은 것은 발 밑만, 그러나 더 세게 꺾는다: 싼 상자의 넓이로 나누지 않는다 */ const leg = [{ block: [0, 0.2, 0], h: [0.05, 0.2, 0.05] }, { block: [0, 0.45, 0], h: [0.4, 0.05, 0.4] }],
+    [narrow, wide] = [pressed('나물 포기', 'river', leg, 80, 36060, 60), pressed('나물 포기', 'river', slab(0.4), 80, 36060, 60)];
+  ok.ok(narrow < 0.95 && narrow > 0.85 && wide > 0.999, `${narrow} ${wide}`);
+  ok.ok(pressed('나물 포기', 'river', slab(0.2), 0, 36060, 600, {}) > 0.995);
+});
 test('물에 잠겨도 사는 풀은 어디에 심었느냐가 아니라 어떤 풀이냐로 정해진다', () => {
   const run = (kind) => {
     const w = live(yard('river', { water: [[0, 0, 40], [0.5, 0, 40], [0, 0.5, 40], [-0.5, 0, 40], [0, -0.5, 40]], plants: [{ kind, p: [0, -0.4, 0], bears: ['나물'] }] }), { plans: {} });
