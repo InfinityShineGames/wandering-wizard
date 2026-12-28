@@ -14,8 +14,13 @@ export const SHIFT = 1.25;
 export const MOUTH = { stand: 0.9, sit: 0.42, kneel: 0.58, crawl: 0.22, lie: 0.1 };
 // 떠서 버티다 이만큼 지치면 허우적거리는 것이 겉으로 보인다. 잠정
 export const FLAIL = 85;
-// 숨을 못 쉬고 숨지기까지(분)
+// 숨을 못 쉬고 숨지기까지(분). 가만히 있는 몸에 든 산소로 견디는 만큼
 export const DEAD = 4;
+// 숨이 모자란 만큼 0 ~ 100. 못 들이는 동안 차고, 트이면 풀린다: 여느 어른이 있는 힘껏 들이쉬면 가만히 있을 때의 열 곱절을 들인다(최대 산소 섭취 10 MET 안팎). 다 풀리는 데 반 분쯤이다
+// gasp { v 모자란 만큼, t 그때, r 1초에 느는 만큼 }. 바뀐 때를 적으므로 언제 물어도 같다
+export const LACK = 100 / (DEAD * 60),
+  FILL = -9 * LACK;
+export const breath = (gasp, t) => Math.max(0, Math.min(100, gasp.v + gasp.r * (t - gasp.t)));
 // 배에 들어가는 양(L). 60kg 어른이 2L, 몸무게를 따른다. 잠정
 export const bellyOf = (kg) => kg / 30;
 // 몸이 지닌 기운과 물과, 견딜 수 있는 찌꺼기. 0 ~ 100 은 저마다 제 몸이 지닌 것의 몫이고, 지닌 것은 몸무게를 따른다

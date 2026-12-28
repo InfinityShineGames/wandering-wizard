@@ -647,7 +647,7 @@
     {"kind":"억새","plants":[97,98,99,100,101,102,103,104,105],"day":6,"wet":7,"max":80}
   ],
   "fields": [],
-  "sky": {"air":{"day":22,"night":12},"steep":{"mean":[0.6,0.3],"spread":0.9},"damp":{"mean":12.4,"spread":2.5},"lumps":1.5},
+  "sky": {"air":{"day":22,"night":12},"steep":{"mean":[0.6,0.3],"spread":0.9},"damp":{"mean":9.1,"spread":2.5}},
   "ground": {"soils":{"풀":{"in":20,"hold":45,"film":1.6},"밭":{"hard":500000,"in":30,"hold":60,"film":1.6},"밟":{"hard":2000000,"in":7,"hold":24,"film":0.6},"길":{"hard":3000000,"in":3,"hold":12,"film":0.4},"마":{"hard":3000000,"in":1,"hold":5,"film":0.4}},"damp":0.4,"digs":300000,"grip":6200,"draws":[{"at":[-5.4,-22.9],"m2":700,"keep":12,"lag":0.03}],"hand":0.4,"falls":0.014},
   "ash": "재",
   "embers": [
