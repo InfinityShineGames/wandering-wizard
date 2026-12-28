@@ -43,5 +43,5 @@ export const live = (people, first, { force = {}, start, salt, saved, strict = t
     { own } = w.bench,
     T = own.things.read,
     k = (x) => own.bodies.read.all().find((b) => b.key === x).k;
-  return { ...w, own, T, stuck, did: (x) => did[x] ?? [], k, at: (x) => T.at(k(x), own.time.read.now()).p, pose: (x) => T.pose(k(x)), mind: (x) => w.bench.minds.get(k(x)).save() };
+  return { ...w, /* 이 세계를 세운 자료(들여다보는 도구가 읽는다) */ land: L, own, T, stuck, did: (x) => did[x] ?? [], k, at: (x) => T.at(k(x), own.time.read.now()).p, pose: (x) => T.pose(k(x)), mind: (x) => w.bench.minds.get(k(x)).save() };
 };

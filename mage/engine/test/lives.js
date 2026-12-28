@@ -38,7 +38,7 @@ export const tale = (w) => {
   return { n, first: L.filter((s) => !/^go/.test(s)).slice(0, 7).join(' '), m: Math.round(D.reduce((s, d) => s + (d.moved ?? 0), 0)), g: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.round(v)])), wounds: Object.keys(w.mind(1).self.wounds ?? {}).length, id: JSON.stringify(D.map((d) => [d.act, d.sec])) };
 };
 /* 겪은 것들 가운데 이 이름의 처음 모습(마른 것, 많고 적음은 여럿)의 자리들 */ export const those = (l, kind) => l.look.flatMap((q, i) => (q.like === kind && !q.lit && !q.wet && !q.steam ? [i] : []));
-/* 어두운 하늘 아래 맨몸의 줄들. 겪은 하늘은 이름이 아니라 지각이 준 양이다 */ export const dim = (l) => l.body.filter((r) => r.pose && l.skies[r.sky].sky.light < 0.4);
+/* 어두운 하늘 아래 맨몸의 줄들. 겪은 하늘은 이름이 아니라 지각이 준 양이다 */ export const dim = (l) => l.body.filter((r) => r.pose && !r.heal && r.sky !== undefined && l.skies[r.sky].sky.light < 0.4);
 export const gulp = (l, b) => l.body.find((r) => r.b === b && r.do === 'gulp').l;
 // 흩뜨린 하루. 씨로 먹을 것 · 물 · 잠자리 · 그릇의 자리를 바꾼다. 만든 쪽이 고르지 않은 장면이다
 const rng = (s) => () => {

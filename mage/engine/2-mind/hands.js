@@ -2,11 +2,12 @@
 import { LAY, ROUND, ASIDE } from './ahead.js';
 import { BITES } from './recall.js';
 import { gap } from './memory.js';
-import { overlap } from '../0-kernel/shape.js';
+import { boxOf, moved, overlap } from '../0-kernel/shape.js';
+import { bodyShape } from '../0-kernel/body.js';
 export const make = (C, W, X, R, B, F) => {
   const A = C.lore;
-  const { aside } = F;
-  const { base, things, wide, boxes, between } = B;
+  const { aside, flush } = F;
+  const { base, things, wide, boxes } = B;
   const { flows, kin } = R;
   const toward = (m, p, d) => aside(p, m.self.p, d);
   const take = (m, s, n = 1) => {
@@ -63,22 +64,13 @@ export const make = (C, W, X, R, B, F) => {
   };
   // 저것 b 에서 겉끼리 그 틈만큼 떨어진 데 { p, P 거기까지의 길 }. 나 있는 쪽부터 둘레를 돌며, 딴것과 안 겹치고 손이 닿는 데를 찾는다
   const around = (m, like, b, space) => {
-    const u = toward(m, b.p, 1).map((v, i) => v - b.p[i]),
-      near = things(m).filter((s) => s !== b && !s.in && !s.shore && !flows(s) && gap(s.p, b.p) < wide(s) + 2 * wide({ like }) + wide(b) + space);
+    const near = things(m).filter((s) => s !== b && !s.in && !s.shore && !flows(s) && gap(s.p, b.p) < wide(s) + 2 * wide({ like }) + wide(b) + space);
     for (const [c, s] of ROUND) {
-      const at = (d) => [b.p[0] + (u[0] * c - u[2] * s) * d, C.y(b.p[0], b.p[2]) ?? b.p[1], b.p[2] + (u[0] * s + u[2] * c) * d];
-      let d = wide({ like }) + wide(b) + space,
-        to = at(d);
-      for (let k = 0; k < 6; k++) {
-        const more = between({ like, p: to }, b) - space;
-        if (more < 0.01) break;
-        d -= more;
-        to = at(d);
-      }
-      const L = boxes({ like, p: to });
+      const to = flush(m, like, b, space, c, s),
+        L = boxes({ like, p: to });
       if (near.some((q) => boxes(q).some((y) => L.some((x) => overlap(x, y) > 0.01)))) continue;
       const P = W.reach(m, to, b);
-      if (P) return { P, p: to };
+      /* 거기 선 제 몸도 자리를 차지한다. 제 발밑에 놓으려 하면 딴 데로 밀려나, 대려던 것에 안 닿는다 */ if (P && !bodyShape('stand', m.tall, 1, 1).some((o) => L.some((x) => overlap(moved(boxOf(o), P.at(-1) ?? m.self.p, [0, 0, 0, 1]), x) > 0.01))) return { P, p: to };
     }
     return null;
   };
