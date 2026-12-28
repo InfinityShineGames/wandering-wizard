@@ -85,6 +85,15 @@ export const make = (read, submit, truth, known) => {
       [x, z] = [p[0], p[2]].map((v) => Math.max(-e, Math.min(e, v)));
     submit([['things.move', o.k, 1, o.at, { p: [x, ground.y(x, z), z] }]], o.k);
   };
+  // 움직이던 몸은 한 초에 끝까지만 가고, 떨어지는 것은 그대로다. b 굳은 몸
+  const stays = (b) => {
+    const e = ground.half - 0.1,
+      in2 = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    for (const i of [0, 2]) {
+      b.p[i] = in2(b.p[i], -e, e);
+      b.v[i] = in2(b.v[i], -e - b.p[i], e - b.p[i]);
+    }
+  };
   // 움직이는 것들의 한 초. 가다가 놓여만 있는 것을 받치지 않는 쪽으로 치면 그것도 함께 푼다: 가벼운 것은 가벼운 만큼만 받고 튀고, 친 것도 그만큼만 느려진다
   const step = (ks, t) => {
     const at = (k) => things.of(k).at.go,
@@ -94,6 +103,7 @@ export const make = (read, submit, truth, known) => {
     for (;;) {
       N = from.scene([...ks, ...woke], t - 1, { go: at, walked: 1 });
       N.B.forEach((b, i) => (i < ks.length ? from.driven(b, at(b.k).wind) : (b.still = 13)));
+      for (const b of N.B) if (bodies.of(b.k)) stays(b);
       was = N.B.map((b) => [...b.p]);
       kin = N.B.map((b) => b.m);
       r = flow({ ...N, sec: 1 });
@@ -114,6 +124,7 @@ export const make = (read, submit, truth, known) => {
       meet(ks[h.i], h.g || h.w ? 0 : h.s !== undefined ? N.S[h.s].k : ks[h.b], h);
     }
     N.B.forEach((b, i) => {
+      if (bodies.of(b.k)) stays(b);
       const k = ks[i],
         o = things.of(k),
         w = placeOf(b),
