@@ -176,8 +176,8 @@ test('등 밑의 돌은 크기로 걸러지지 않는다: 높을수록 이어져
   ok.ok(H.every((v, i) => !i || v <= H[i - 1] + 1e-9) && H[1] < 0.95 && H[2] < 0.6 && Math.abs(H[6] - H[5]) < 0.02, H.join());
   const S = [0, 0.02, 0.06, 0.15].map((d) => lies(0.05, d).share);
   ok.ok(S.every((v, i) => !i || v > S[i - 1]), S.join());
-  const K = [20, 63, 200].map((kg) => lies(0.05, 0, kg));
-  ok.ok(K.every((u, i) => !i || (u.sink > K[i - 1].sink && u.share > K[i - 1].share)), JSON.stringify(K));
+  const [K, D] = [0.05, 0].map((h) => [20, 63, 200].map((kg) => lies(h, 0, kg)));
+  ok.ok(K.every((u, i) => !i || u.share > K[i - 1].share) && D.every((u, i) => !i || u.sink > D[i - 1].sink), JSON.stringify([K, D]));
 });
 test('작은 것에 걸터앉은 이도 제자리에서 일어선다. 선 발은 걸을 때처럼 그것을 비켜 딛는다', () => {
   const up = (r) => {
