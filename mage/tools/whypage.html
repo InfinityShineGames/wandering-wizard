@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>하루 들여다보기</title>
+<style>
+/* 읽히는 것이 먼저다. 글자 13px 아래로 내려가지 않고, 누르는 데는 44px. 빛깔은 아래 표에서만 고른다 */
+:root{--page:#eef1ee;--card:#fbfcfa;--sunk:#e2e7e2;--line:#cbd3cc;--ink:#18211d;--soft:#4c5a53;--main:#0b6b53;--main-soft:#d3e8df;--warn:#8f4a00;--warn-soft:#fbe6c8;--bad:#b3261e;--bad-soft:#fbdedb;--new:#4b46a8;--new-soft:#e2e1f6;--ground:#d5dccb;--grid:#c6cfbb;--water:#8fbdd6;--night:12,22,40;--curve:#0b6b53;--glow:255,140,40}
+@media (prefers-color-scheme:dark){:root{--page:#101614;--card:#19211e;--sunk:#242e2a;--line:#36423d;--ink:#eaf0ec;--soft:#a9b8b0;--main:#5fcaa6;--main-soft:#1d3b32;--warn:#f0b45c;--warn-soft:#3d2d14;--bad:#ff938a;--bad-soft:#46201d;--new:#b4b0ff;--new-soft:#2b2950;--ground:#3a4538;--grid:#445042;--water:#2f6382;--night:4,8,18;--curve:#5fcaa6}}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{font:15px/1.45 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;color:var(--ink);background:var(--page);word-break:keep-all;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--main);outline-offset:-2px}
+.app{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(150px,1fr) auto minmax(0,1.3fr);grid-template-areas:"top" "map" "time" "panel";padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.top{grid-area:top;display:flex;align-items:center;gap:8px;padding:0 4px 0 12px;height:48px}
+.clock{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock small{font-size:13px;font-weight:500;color:var(--soft);margin-right:4px}
+.pick-day{margin-left:auto;height:44px;padding:0 10px;font-size:14px;color:var(--main);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.icon{width:44px;height:44px;flex:none;display:grid;place-items:center;font-size:19px;color:var(--soft)}
+.map{grid-area:map;position:relative;min-height:0;overflow:hidden;background:var(--ground)}
+canvas{display:block;width:100%;height:100%}
+.tip{position:absolute;right:8px;bottom:8px;background:var(--ink);color:var(--page);border-radius:6px;padding:6px 10px;font-size:13px;max-width:75%;display:none}
+.time{grid-area:time;min-width:0;border-bottom:1px solid var(--line)}
+.feels{display:flex;gap:6px;height:34px;align-items:center;padding:0 8px;overflow:hidden}
+.feel{display:flex;gap:4px;align-items:baseline;font-size:13px;white-space:nowrap;padding:3px 8px;border-radius:6px;background:var(--sunk)}
+.feel b{font-variant-numeric:tabular-nums}
+.feel.hard{background:var(--bad-soft);color:var(--bad)}
+.line{height:54px;position:relative;touch-action:none;cursor:ew-resize}
+.drive{display:grid;grid-template-columns:1fr 1.2fr 1fr 1fr;height:44px}
+.drive button{font-size:14px;font-weight:600;white-space:nowrap}
+.drive .go{background:var(--main);color:var(--card);border-radius:8px;margin:0 4px}
+@media (prefers-color-scheme:dark){.drive .go{color:#08110e}}
+.panel{grid-area:panel;min-height:0;min-width:0;display:grid;grid-template-rows:auto auto minmax(0,1fr);background:var(--card)}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);height:45px;border-bottom:1px solid var(--line)}
+.tabs button{font-weight:600;color:var(--soft);border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--main)}
+.jumps{display:flex;gap:0;height:44px;padding:0 4px;overflow-x:auto;scrollbar-width:none}
+.jumps::-webkit-scrollbar{display:none}
+.jumps button{flex:1 0 auto;padding:0 1px;font-size:13px;height:44px;display:flex;align-items:center;justify-content:center}
+.jumps span{padding:5px 6px;border-radius:6px;background:var(--sunk);white-space:nowrap}
+.jumps button[aria-pressed=true] span{background:var(--warn-soft);color:var(--warn);font-weight:700}
+.jumps button:disabled{opacity:.45}
+.list{overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 20px;min-height:0}
+h2{font-size:18px;line-height:1.35;margin:6px 0 2px;text-wrap:balance}
+h3{font-size:14px;color:var(--soft);font-weight:600;margin:16px 0 4px}
+.sub{color:var(--soft);font-size:14px}
+.note{color:var(--soft);font-size:13px;margin:0 0 6px}
+.tag{display:inline-block;font-size:13px;line-height:1.3;padding:1px 6px;border-radius:4px;background:var(--sunk);color:var(--soft);white-space:nowrap}
+.tag.own{background:var(--new-soft);color:var(--new)}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.main{background:var(--main-soft);color:var(--main)}
+.cand{display:block;width:100%;text-align:left;padding:8px 0;border-top:1px solid var(--line);min-height:48px}
+.cand .row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:6px;align-items:baseline}
+.no{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--soft);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.mine .no{background:var(--main);border-color:var(--main);color:var(--card)}
+.mine .name{font-weight:700}
+.val{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.bar{height:6px;margin:5px 0 0 30px;border-radius:3px;background:var(--sunk)}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--soft)}
+.mine .bar i{background:var(--main)}
+.more{margin:6px 0 2px 30px;font-size:14px}
+.know{padding:7px 0;border-top:1px solid var(--line)}
+.know p{margin:0}
+.know .n{font-variant-numeric:tabular-nums}
+.res{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 8px;align-items:center;padding:5px 0;font-size:14px}
+.track{height:18px;position:relative}
+.track::before{content:"";position:absolute;left:0;right:0;top:8px;height:2px;background:var(--line)}
+.track u,.track i,.track s{position:absolute;top:9px;transform:translate(-50%,-50%)}
+.track s{width:2px;height:12px;background:var(--soft)}
+.track u{width:14px;height:14px;border-radius:50%;border:2px solid var(--new)}
+.track i{width:9px;height:9px;border-radius:50%;background:var(--ink)}
+.res .txt{grid-column:2;color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
+.log{display:grid;grid-template-columns:50px minmax(0,1fr);gap:8px;width:100%;text-align:left;padding:9px 0;border-top:1px solid var(--line);min-height:44px}
+.log time{font-variant-numeric:tabular-nums;color:var(--soft)}
+.log.now{background:var(--main-soft);margin:0 -12px;padding-left:12px;padding-right:12px;width:calc(100% + 24px)}
+.gauge{display:grid;grid-template-columns:52px 34px minmax(0,1fr);align-items:center;gap:8px;width:100%;height:44px;text-align:left;border-top:1px solid var(--line)}
+.gauge b{font-variant-numeric:tabular-nums;text-align:right}
+.gauge[aria-pressed=true]{background:var(--main-soft);margin:0 -12px;padding:0 12px;width:calc(100% + 24px)}
+.gauge canvas{height:32px}
+.sheet{position:fixed;inset:0;background:var(--card);z-index:5;display:none;grid-template-rows:auto minmax(0,1fr);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.sheet.on{display:grid}
+.sheet header{display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 4px 0 12px;border-bottom:1px solid var(--line);font-weight:700}
+.sheet .list{max-width:640px;width:100%;margin:0 auto}
+.sheet p,.sheet li{margin:0 0 8px}
+.sheet ul{padding-left:18px}
+.day{display:block;width:100%;text-align:left;padding:12px;border:1.5px solid var(--line);border-radius:8px;margin:8px 0}
+.day[aria-pressed=true]{border-color:var(--main);background:var(--main-soft)}
+@media (orientation:landscape){
+.app{grid-template-columns:minmax(0,46fr) minmax(0,54fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top panel" "map panel" "time panel"}
+.top{height:44px}.time{border-bottom:0}.panel{border-left:1px solid var(--line)}
+.line{height:44px}.feels{height:30px}
+}
+@media (min-width:1000px) and (min-height:700px){body{font-size:16px}.list{padding:8px 24px 32px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top"><div class="clock" id="clock"></div><button class="pick-day" id="day"></button><button class="icon" id="help" aria-label="읽는 법">?</button><button class="icon" id="full" aria-label="전체 화면">⛶</button></div>
+  <div class="map" id="mapbox"><canvas id="map"></canvas><div class="tip" id="tip"></div></div>
+  <div class="time">
+    <div class="feels" id="feels"></div>
+    <div class="line" id="linebox" tabindex="0" role="slider" aria-label="하루의 때"><canvas id="line"></canvas></div>
+    <div class="drive"><button id="prev">◀ 앞 고름</button><button class="go" id="play">▶ 살려 보기</button><button id="next">다음 고름 ▶</button><button id="speed"></button></div>
+  </div>
+  <div class="panel">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="jumps" id="jumps"></div>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+<div class="sheet" id="sheet"><header><span id="sheet-title"></span><button class="icon" id="close" aria-label="닫기">✕</button></header><div class="list" id="sheet-body"></div></div>
+<script>
+const DAYS = /*자료*/null;
+const $ = (id) => document.getElementById(id), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+/* ── 말 ── */
+const NAME = { hunger: '배고픔', thirst: '목마름', sleepy: '졸림', tired: '지침', cold: '추위', full: '볼일', sore: '배김', dirt: '때', breath: '숨참', sick: '앓음', hurt: '다침', wet: '젖음' },
+  MEAN = { hunger: '배가 고픈 만큼', thirst: '목이 마른 만큼', sleepy: '졸린 만큼', tired: '몸이 지친 만큼', cold: '추운 만큼', full: '볼일이 급한 만큼', sore: '눌리거나 한 자세로 있어 배기는 만큼', dirt: '몸에 때가 낀 만큼', sick: '앓는 만큼', hurt: '다친 만큼' },
+  FEELS = ['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'],
+  POSE = { stand: '서 있다', sit: '앉아 있다', lie: '누워 있다', kneel: '꿇고 있다', crawl: '기고 있다' },
+  DO = { stand: '선다', sit: '앉는다', lie: '눕는다', kneel: '꿇는다' },
+  HARD = 70, WIDE = 10;
+const last = (w) => { const c = w.charCodeAt(w.length - 1) - 44032; return c >= 0 && c < 11172 ? c % 28 : 0; },
+  j = (w, pair) => { const [a, b] = pair.split('/'), n = last(w.replace(/[)\s]+$/, '')); return w + (n && !(a === '으로' && n === 8) ? a : b); };
+const num = (v) => { if (v === undefined || v === null) return ''; if (v < 0) return '−' + num(-v); const a = v; return a >= 1e4 ? (v / 1e4).toFixed(a >= 1e5 ? 0 : 1).replace(/\.0$/, '') + '만' : a >= 100 ? String(Math.round(v)) : a >= 10 ? v.toFixed(0) : a >= 1 ? v.toFixed(1).replace(/\.0$/, '') : a < 0.005 ? '0' : v.toFixed(2).replace(/0$/, ''); },
+  sign = (v) => (v > 0 ? '+' : '') + num(v);
+const hm = (t) => { const m = Math.floor(t / 60); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); },
+  hms = (t) => hm(t) + ':' + String(Math.floor(t % 60)).padStart(2, '0'),
+  span = (s) => (s < 60 ? Math.round(s) + '초' : s < 5400 ? Math.round(s / 60) + '분' : (s / 3600).toFixed(1).replace('.0', '') + '시간');
+const looks = (l) => [l.broken ? '조각난' : '', l.lit >= 2 ? '불붙은' : l.lit === 1 ? '숯이 된' : l.burnt ? '그을린' : '', l.foul ? '상한' : '', l.cooked && !l.burnt ? '익은' : '', l.wet ? '젖은' : '', l.thin >= 0.5 ? '바싹 마른' : l.thin ? '쪼그라든' : '', l.toast ? '구수한' : '', l.steam ? '김 나는' : ''].filter(Boolean).slice(0, 2);
+/* ── 고른 하루 ── */
+let D, T, DAY = 0, tab = '판단', cat = null, feel = 'sore', open = null, playing = false, speed = 1;
+const SPEEDS = [['1초에 10초', 10], ['1초에 1분', 60], ['1초에 5분', 300], ['1초에 20분', 1200]];
+const thing = (i, plain) => { const k = D.kin[i]; if (!k) return '무엇'; return [k.sure < 0.999 && !plain ? '낯선 모습의' : '', ...looks(k.look), k.like].filter(Boolean).join(' '); },
+  flows = (i) => !!D.kinds[D.kin[i]?.like]?.flows, drink = (i) => (D.kinds[D.kin[i]?.like]?.mat === '물' ? '마' : '삼'),
+  key = (n) => D.keys[n],
+  sky = (n) => { const s = D.skies?.[n]; return s ? [s.rain > 0.3 ? '비 오는' : '', s.wind > 4.5 ? '바람 센' : '', s.light < 0.15 ? '밤' : s.light < 0.65 ? '어스름' : s.sun > 0.5 ? '맑은 낮' : '흐린 낮'].filter(Boolean).join(' ') : ''; };
+// 앎의 열쇠를 말로
+const say = (k) => {
+  const late = k.startsWith('l '), [a, b, c] = (late ? k.slice(2) : k).split(' '),
+    s = a === 'e' ? `${thing(b)} ${flows(b) ? `1kg을 ${drink(b) === '마' ? '마시면' : '삼키면'}` : '하나를 먹으면'}` : a === 'n' ? `${j(thing(b), '에서/에서')} ${c}m 떨어져 있으면` : a === 'u' ? `${j(thing(b), '을/를')} 깔고 누우면` : a === 'o' ? `${j(thing(b), '을/를')} 덮고 누우면` : a === 'p' ? `${{ stand: '그냥 서 있으면', sit: '그냥 앉아 있으면', lie: '그냥 누워 있으면', go: '걸으면' }[b] ?? b} (${sky(c)})` : a === 'x' ? `${j(NAME[b] ?? b, '이/가')} 끝까지 가면` : a === 's' ? '볼일을 보면' : a === 'w' ? '힘을 쓰면' : k;
+  return late ? s.replace(/면( |$)/, '면 나중에$1') : s;
+}, per = (k) => (/^(e|s) /.test(k) ? '한 번에' : '한 시간에');
+const goal = (w) => (w === 'for' ? '앞날에 쓰려고' : w === 'odd' ? '몰라서 해 보려고' : w === 'rest' || w === '쉼' ? '' : w === 'wet' ? '몸 둘 데를 찾아' : NAME[w] ? j(NAME[w], '을/를') + ' 풀려고' : w);
+// 할 일 하나를 말로. c { what, key, by, n, kin }, p 그때
+const act = (c, p) => {
+  const k = c.key ?? {}, K = (c.kin ?? []).map((i) => thing(i)), by = (c.by ?? []).map(([n]) => key(n)), first = (a) => by.find((q) => q.startsWith(a + ' '))?.split(' ')[1];
+  if (k.place !== undefined) return '아는 데로 풀 것을 찾으러 간다';
+  if (k.edge) return '안 가 본 데를 둘러보러 간다';
+  if (k.self) return '볼일을 본다';
+  if (c.what === 'for') {
+    if (k.on && K.length > 2) return `${j(K[0], '을/를')} ${K[1]}에 대어 ${j(K[2], '으로/로')} 만든다`;
+    if (k.on && K.length) return `${j(K[0], '으로/로')} ${j(K[1], '을/를')} 덮는다`;
+    if (k.on) return '무엇을 무엇에 댄다';
+    if (k.off) return K.length ? `${j(K[0], '을/를')} ${K[1]}에서 치운다` : '위에 얹힌 것을 치운다';
+    if (k.near) return `${j(K[0] ?? k.near, '을/를')} 사는 데로 가져온다`;
+  }
+  const t = typeof k.try === 'string' ? k.try.split(' ') : null;
+  if (k.pose) {
+    const under = first('u'), over = first('o'), near = by.filter((q) => q.startsWith('n ')).map((q) => q.split(' ')).filter((q) => D.kin[q[1]] && D.kin[q[1]].like !== '옷' && +q[2] <= 0.8 && q[1] !== under).sort((a, b) => a[2] - b[2])[0],
+      d = c.at && p ? Math.hypot(c.at[0] - p.p[0], c.at[2] - p.p[2]) : 0;
+    return [K.length > 2 ? `${j(K[0], '을/를')} ${K[1]}에 댄 뒤` : '', k.at && d > 0.6 ? `${Math.round(d)}m 옆` : '그 자리', over ? `${j(thing(over), '을/를')} 덮고` : '', under ? (flows(under) ? `${thing(under)}에 들어가` : `${thing(under)} 위에`) : near ? `${thing(near[1])} 곁에` : over ? '' : '에', k.until ? '다음 일까지' : '', t ? { stand: '서 본다', sit: '앉아 본다', lie: '누워 본다' }[k.pose] : DO[k.pose]].filter(Boolean).join(' ').replace('옆 에', '옆에').replace('자리 에', '자리에').replace(/^그 자리 (.+(위에|곁에|덮고|들어가))/, '$1');
+  }
+  if (t) { const n = c.n ? (flows(t[1]) ? `${c.n}kg ` : `${c.n}개 `) : ''; return `${j(thing(t[1]), '을/를')} ${n}${flows(t[1]) ? (drink(t[1]) === '마' ? '마셔 본다' : '삼켜 본다') : '먹어 본다'}`; }
+  const e = first('e');
+  if (e !== undefined) return `${K.length > 2 ? `${j(K[0], '을/를')} ${K[1]}에 대었다가 ` : ''}${k.hand !== undefined ? '든 ' : ''}${j(thing(e), '을/를')} ${c.n ? (flows(e) ? `${c.n}kg ` : `${c.n}개 `) : ''}${flows(e) ? (drink(e) === '마' ? '마신다' : '삼킨다') : '먹는다'}`;
+  if (c.what === 'rest') return '쉬며 기다린다';
+  if (c.what === '쉼') return '할 수 있는 것이 없어 쉰다';
+  return c.what + ' ' + Object.values(k).join(' ');
+};
+const mine = (p) => p.L?.find((c) => c.mine) ?? { what: p.what, key: p.key }, title = (p) => (p.title ??= act(mine(p), p));
+const WHY = { done: '하던 것이 끝나서', life: '느낌이 내다본 것과 달라 놀랐거나 돌아볼 때가 되어', when: '내다본 때가 되어', again: '접어 둔 일이 떠올라서', stuck: '막혀서', soon: '누가 다가와서', lips: '들은 말이 있어서', learn: '갑자기 앓게 되어', talk: '들은 말이 있어서', swim: '물 때문에', care: '돌볼 일이 있어' };
+const did = (a) => {
+  if (a.felt) return { hot: '뜨거움을 느낌', pain: '아픔을 느낌', heavy: '무거움을 느낌', water: '물에 닿음', blocked: '앞이 막힘', pull: '당겨짐', near: '무엇이 스침' }[a.felt] ?? a.felt;
+  const w = a.like === 'hand' ? '든 것' : a.like, s = { go: '걸어감', rest: '쉼', pose: { stand: '일어섬', sit: '앉음', lie: '누움' }[a.pose] ?? '자세를 바꿈', grip: `${w} 쥐기`, lay: `${w} 놓기`, gulp: `${w} ${a.n ?? ''} 삼키기`, drop: w ? '든 것을 내려놓음' : '볼일을 봄', force: '힘을 씀' }[a.do] ?? a.do;
+  return s + (a.do === 'rest' || a.do === 'go' ? ' ' + span(a.sec) : '') + (a.no || (a.do === 'grip' && !a.got && !a.cut) ? ' — 안 됨' : a.cut ? ' (하다 그만둠)' : '');
+}, failed = (a) => !!(a.no || (a.do === 'grip' && !a.got && !a.cut));
+const at = (L, t, f = (x) => x.t) => { let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; f(L[m]) <= t ? (a = m + 1) : (b = m); } return a - 1; };
+const know = (n, t) => { const L = D.beliefs[n]; return L ? L[Math.max(0, at(L, t, (x) => x[0]))] : null; };
+/* 고른 것 하나에 대해: 내다본 것과 정말 */
+const result = (i) => {
+  const p = D.picks[i], q = D.picks[i + 1], c = mine(p), t1 = q?.t ?? D.end;
+  if (p.res) return p.res;
+  const g1 = q ? q.g : (() => { const f = D.feel.at(-1), o = {}; FEELS.forEach((g, k) => (o[g] = f[k + 1])); return { ...p.g, ...o }; })(),
+    go = Math.min((c.D ?? 0) * 60, (t1 - p.t) / 2), h = Math.max(0, (t1 - p.t - (c.rate ? Math.min(go, 120) : 0)) / 3600), pred = {};
+  /* 그때 믿던 것마다 몫을 곱해 더한다. 나중에 올 것(l)은 이 동안의 일이 아니라 넣지 않는다 */ for (const [n, x] of c.by ?? []) { const e = know(n, p.t)?.[1] ?? {}; for (const g in e) pred[g] = (pred[g] ?? 0) + e[g] * x * (c.rate ? h : 1); }
+  const L = Object.keys(NAME).filter((g) => p.g[g] !== undefined).map((g) => { const a = p.g[g], z = g1[g] ?? a, y = pred[g] === undefined ? (c.rate || c.add ? a : null) : Math.max(0, Math.min(100, a + pred[g])); return { g, a, z, y, off: y === null ? 0 : Math.abs(z - y) }; })
+    .filter((o) => Math.abs(o.z - o.a) >= 2 || (o.y !== null && Math.abs(o.y - o.a) >= 2) || o.g === c.what).sort((a, b) => (b.g === c.what) - (a.g === c.what) || b.off - a.off || Math.abs(b.z - b.a) - Math.abs(a.z - a.a));
+  const acts = D.acts.slice(at(D.acts, p.t) + 1, at(D.acts, t1) + 1);
+  return (p.res = { t1, L, acts, off: Math.max(0, ...L.map((o) => o.off)), bad: acts.some(failed) });
+};
+const learned = (a, b) => D.learned.slice(at(D.learned, a) + 1, at(D.learned, b) + 1);
+/* ── 이상한 때 ── */
+const CATS = [['되풀이', '지난 한 시간에 같은 일을 다섯 번 넘게 골랐다'], ['안 됨', '하려던 몸짓이 되지 않았다'], ['심함', '어느 느낌이 70을 넘었거나, 입은 것에 불이 붙었거나, 숨졌다'], ['어긋남', '내다본 느낌과 정말 느낌이 10 넘게 다르다'], ['셈과 다름', '값이 더 작은 것이 있는데 딴것을 골랐다']];
+const find = () => {
+  const o = { 되풀이: [], '안 됨': [], 심함: [], 어긋남: [], '셈과 다름': [] }, seen = {};
+  let run = -1e9;
+  D.picks.forEach((p, i) => {
+    const s = title(p).replace(/[\d.]+(m|kg|개)/g, ''), L = (seen[s] ??= []);
+    L.push(p.t); while (L[0] < p.t - 3600) L.shift();
+    p.many = L.length;
+    if (L.length > 5) { if (p.t - run > 1800) o.되풀이.push({ t: p.t, say: `「${title(p)}」 한 시간에 ${L.length}번째` }); run = p.t; }
+    const r = result(i);
+    if (r.bad) o['안 됨'].push({ t: p.t, say: r.acts.filter(failed).map(did)[0] });
+    if (r.off >= WIDE) o.어긋남.push({ t: p.t, say: `${NAME[r.L.reduce((a, b) => (b.off > a.off ? b : a)).g]}: ${Math.round(r.off)}만큼 어긋남` });
+    if (p.L) { const c = mine(p), best = p.L.reduce((a, b) => (b.sum !== undefined && b.sum < a.sum ? b : a), c); if (best !== c && best.sum < c.sum - 0.01) { p.less = best; o['셈과 다름'].push({ t: p.t, say: `고른 것 ${num(c.sum)}, 더 작은 것 ${num(best.sum)}` }); } }
+  });
+  const up = {};
+  for (const f of D.feel) FEELS.forEach((g, k) => { if (f[k + 1] >= HARD && !up[g]) { up[g] = 1; o.심함.push({ t: f[0], say: `${NAME[g]} ${f[k + 1]}` }); } if (f[k + 1] < HARD - 15) up[g] = 0; });
+  for (const q of Object.values(D.things)) { const n = q.L.find(([, s]) => s?.worn && s.lit); if (n) o.심함.push({ t: n[0], say: `${q.kind}에 불이 붙었다` }); }
+  const dead = D.body.find((b) => b[4] === 2); if (dead) o.심함.push({ t: dead[0], say: '숨졌다' });
+  o.심함.sort((a, b) => a.t - b.t);
+  return o;
+};
+/* ── 그림 ── */
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), fit = (c) => { const r = c.parentElement.getBoundingClientRect(), w = c.dataset.w ? c.clientWidth : r.width, h = c.dataset.w ? c.clientHeight : r.height, d = devicePixelRatio || 1; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return [x, w, h]; };
+const rgb = (h, k = 1) => `rgb(${(h ?? [0.5, 0.5, 0.5]).map((v) => Math.round(v * 255 * k)).join()})`, font = (n, w = 500) => `${w} ${n}px Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`;
+let box, SPOTS = [];
+const range = () => { let a = [1e9, 1e9, -1e9, -1e9]; const put = (x, z) => (a = [Math.min(a[0], x), Math.min(a[1], z), Math.max(a[2], x), Math.max(a[3], z)]); for (const b of D.body) put(b[1], b[2]); for (const o of Object.values(D.things)) for (const [, s] of o.L) if (s?.p) put(s.p[0], s.p[2]); const [x0, x1, z0, z1] = D.see.water; put(x0, z0); put(x1, z1); return [a[0] - 1.1, a[1] - 1.5, a[2] + 1.1, a[3] + 0.9]; };
+const where = (t) => { const i = Math.max(0, at(D.body, t, (b) => b[0])), a = D.body[i], b = D.body[i + 1]; if (!b || b[0] - a[0] > 12) return a; const k = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))); return [t, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3], a[4], a[5]]; };
+const sampled = (t) => { const i = Math.max(0, at(D.feel, t, (f) => f[0])), a = D.feel[i], b = D.feel[i + 1]; if (!b) return a; const k = (t - a[0]) / (b[0] - a[0]); return a.map((v, n) => v + (b[n] - v) * k); };
+const world = (t) => Object.entries(D.things).map(([id, o]) => { const i = at(o.L, t, (x) => x[0]); return { id, kind: o.kind, s: i < 0 ? null : o.L[i][1] }; }).filter((o) => o.s);
+const tag = (x, s, a, b, o = {}) => { x.font = font(o.size ?? 13, o.w ?? 600); x.textAlign = o.left ? 'left' : 'center'; x.textBaseline = 'middle'; x.lineWidth = 4; x.lineJoin = 'round'; x.strokeStyle = o.back ?? css('--ground'); x.strokeText(s, a, b); x.fillStyle = o.ink ?? css('--ink'); x.fillText(s, a, b); };
+const drawMap = () => {
+  const [x, w, h] = fit($('map')), [x0, z0, x1, z1] = box, m = Math.min(w / (x1 - x0), h / (z1 - z0)), ox = (w - m * (x1 - x0)) / 2, oz = (h - m * (z1 - z0)) / 2, X = (v) => ox + (v - x0) * m, Z = (v) => oz + (v - z0) * m,
+    p = D.picks[now()], f = sampled(T), O = world(T), me = where(T), C = { ink: css('--ink'), soft: css('--soft'), main: css('--main'), card: css('--card'), bad: css('--bad') };
+  x.strokeStyle = css('--grid'); x.lineWidth = 1; x.beginPath();
+  for (let v = Math.ceil(x0 - ox / m); v <= x1 + ox / m; v++) { x.moveTo(X(v), 0); x.lineTo(X(v), h); } for (let v = Math.ceil(z0 - oz / m); v <= z1 + oz / m; v++) { x.moveTo(0, Z(v)); x.lineTo(w, Z(v)); } x.stroke();
+  const [a0, a1, b0, b1] = D.see.water; x.fillStyle = css('--water'); x.beginPath(); x.roundRect(X(a0), Z(b0), (a1 - a0) * m, (b1 - b0) * m, m * 0.3); x.fill();
+  /* 밤 */ x.fillStyle = `rgba(${css('--night')},${(1 - Math.min(1, f[9] * 1.6)) * 0.42})`; x.fillRect(0, 0, w, h);
+  const inside = {}; for (const o of O) if (o.s.in !== undefined) (inside[o.s.in] ??= []).push(o);
+  SPOTS = [];
+  const groups = [], plain = (o) => [...looks(o.s), o.kind].join(' ');
+  for (const o of O) {
+    if (!o.s.p) continue;
+    const K = D.kinds[o.kind] ?? {}, a = X(o.s.p[0]), b = Z(o.s.p[2]), ww = Math.max(5, (K.w ?? 0.4) * m), dd = Math.max(5, (K.d ?? 0.4) * m);
+    if (o.s.lit) { const g = x.createRadialGradient(a, b, 0, a, b, m * (o.s.lit + 0.4)); g.addColorStop(0, `rgba(${css('--glow')},${o.s.lit > 1 ? 0.75 : 0.45})`); g.addColorStop(1, `rgba(${css('--glow')},0)`); x.fillStyle = g; x.beginPath(); x.arc(a, b, m * (o.s.lit + 0.4), 0, 7); x.fill(); }
+    x.fillStyle = K.flows ? rgb(K.hue) : rgb(K.hue, o.s.burnt ? 0.35 : 1); x.strokeStyle = o.s.wet ? '#1f6f9c' : 'rgba(0,0,0,.45)'; x.lineWidth = o.s.wet ? 2 : 1; x.beginPath();
+    K.flows ? x.arc(a, b, Math.max(4, m * 0.2 * Math.cbrt(o.s.n || 1)), 0, 7) : x.roundRect(a - ww / 2, b - dd / 2, ww, dd, Math.min(ww, dd) * 0.35); x.fill(); x.stroke();
+    if (o.s.lit > 1) { x.fillStyle = '#ffd25e'; x.beginPath(); x.moveTo(a, b - 11); x.quadraticCurveTo(a + 8, b + 1, a, b + 5); x.quadraticCurveTo(a - 8, b + 1, a, b - 11); x.fill(); }
+    SPOTS.push({ a, b, w: ww / 2, d: dd / 2, say: plain(o) + (inside[o.id]?.length ? ` · 안에 ${inside[o.id].map((q) => `${q.kind} ${num(q.s.n)}`).join(', ')}` : '') + (o.s.n !== 1 ? ` · ${num(o.s.n)}` : ''), like: o.kind, p: o.s.p });
+    const q = groups.find((g) => g.say === plain(o) && Math.hypot(g.a / g.n - a, g.b / g.n - b) < m * 1.9 && !!g.lit === !!o.s.lit); q ? ((q.a += a), (q.b += b), q.n++, (q.low = Math.max(q.low, b + dd / 2)), (q.top = Math.min(q.top, b - dd / 2)), (q.left = Math.min(q.left, a - ww / 2)), (q.right = Math.max(q.right, a + ww / 2))) : groups.push({ kind: o.kind, a, b, n: 1, low: b + dd / 2, top: b - dd / 2, left: a - ww / 2, right: a + ww / 2, lit: o.s.lit, say: plain(o), in: inside[o.id] });
+  }
+  tag(x, '개울', X((a0 + a1) / 2), Z((b0 + b1) / 2), { back: css('--water') });
+  /* 있는 줄 잘못 아는 것 · 있는데 모르는 것 */ for (const [like, a, b] of p.ghost ?? []) { x.setLineDash([4, 3]); x.strokeStyle = C.bad; x.lineWidth = 2; x.beginPath(); x.arc(X(a), Z(b), 9, 0, 7); x.stroke(); x.setLineDash([]); tag(x, `${like} 있는 줄 앎`, X(a), Z(b) - 17, { ink: C.bad }); }
+  /* 견준 데 */ const c = mine(p), S = []; (p.L ?? []).slice(0, 6).forEach((q, i) => { if (!q.at || q === c) return; const a = X(q.at[0]), b = Z(q.at[2]); if (S.some((s) => Math.hypot(s[0] - a, s[1] - b) < 16)) return; S.push([a, b]); x.fillStyle = C.card; x.strokeStyle = C.soft; x.lineWidth = 1.5; x.beginPath(); x.arc(a, b, 10, 0, 7); x.fill(); x.stroke(); x.font = font(13, 700); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = C.ink; x.fillText(i + 1, a, b + 1); });
+  const a = X(me[1]), b = Z(me[2]);
+  const H = O.filter((o) => o.s.hand), held = H.length ? '손에 ' + H.map((o) => [...looks(o.s), o.kind].join(' ') + (inside[o.id] ? `(${inside[o.id].map((q) => `${q.kind} ${num(q.s.n)}kg`).join()})` : '')).join(', ') : '',
+    went = D.body[at(D.body, T, (q) => q[0])], doing = me[4] === 2 ? '숨졌다' : me[4] ? '잔다' : me[3] === 'stand' && T - went[0] < 4 && T > D.t0 + 4 ? '걷는다' : (POSE[me[3]] ?? me[3]); x.font = font(14, 700); const HW = x.measureText(doing).width / 2 + 4; x.font = font(13, 600); const HH = held ? x.measureText(held).width / 2 + 4 : 0;
+  /* 물건의 이름. 아래 · 위 · 옆 가운데 다른 것을 덜 가리는 데에 적는다 */ const FULL = [...S.map(([a, b]) => [a - 11, b - 11, a + 11, b + 11]), ...(c.at ? [[X(c.at[0]) - 11, Z(c.at[2]) - 11, X(c.at[0]) + 11, Z(c.at[2]) + 11]] : []), [a - HW, b - m - 16, a + HW, b + 12], ...(held ? [[a - HH, b, a + HH, b + m + 16]] : []), ...SPOTS.map((q) => [q.a - q.w, q.b - q.d, q.a + q.w, q.b + q.d]), [X(a0), Z(b0), X(a1), Z(b1)]];
+  for (const g of groups.sort((p, q) => q.say.length - p.say.length || p.n - q.n)) { const s = (g.n > 1 ? `${g.say} ${g.n}` : g.say) + (g.in?.length ? `(${g.in[0].kind})` : ''); x.font = font(13, 600); const ww = x.measureText(s).width / 2 + 3, gx = g.a / g.n, best = [[gx, g.low + 11], [gx, g.top - 11], [g.right + ww + 3, g.b / g.n], [g.left - ww - 3, g.b / g.n], [gx, g.low + 27], [gx, g.top - 27], [g.right + ww, g.low + 9], [g.left - ww, g.low + 9], [g.right + ww, g.top - 9], [g.left - ww, g.top - 9], [g.right + ww + 14, g.b / g.n], [g.left - ww - 14, g.b / g.n]].map(([a, b], i) => { a = Math.max(ww + 2, Math.min(w - ww - 2, a)); const R = [a - ww, b - 9, a + ww, b + 9]; return { a, b, R, bad: i * 5 + (b < 10 || b > h - 10 ? 1e4 : 0) + FULL.reduce((s, u) => s + Math.max(0, Math.min(R[2], u[2]) - Math.max(R[0], u[0])) * Math.max(0, Math.min(R[3], u[3]) - Math.max(R[1], u[1])), 0) }; }).reduce((p, q) => (q.bad < p.bad ? q : p)); FULL.push(best.R); tag(x, s, best.a, best.b, { ink: C.ink }); }
+  if (c.at) { const e = [X(c.at[0]), Z(c.at[2])]; x.strokeStyle = C.main; x.lineWidth = 2.5; x.setLineDash([6, 5]); x.beginPath(); x.moveTo(a, b); x.lineTo(...e); x.stroke(); x.setLineDash([]); x.fillStyle = C.main; x.beginPath(); x.arc(...e, 10, 0, 7); x.fill(); x.font = font(13, 700); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = C.card; x.fillText((p.L?.indexOf(c) ?? 0) + 1, e[0], e[1] + 1); }
+  /* 지나온 길 */ x.strokeStyle = C.ink; x.globalAlpha = 0.35; x.lineWidth = 2; x.beginPath(); let on = 0; for (let i = at(D.body, T, (q) => q[0]); i >= 0 && D.body[i][0] > T - 90; i--) { on++ ? x.lineTo(X(D.body[i][1]), Z(D.body[i][2])) : (x.moveTo(a, b), x.lineTo(X(D.body[i][1]), Z(D.body[i][2]))); } x.stroke(); x.globalAlpha = 1;
+  /* 사람 */ const dx = Math.sin(me[5]), dz = Math.cos(me[5]), s = Math.max(m, 20); x.save(); x.translate(a, b); x.rotate(Math.atan2(-dx, dz)); x.fillStyle = C.ink; x.strokeStyle = C.card; x.lineWidth = 2; x.beginPath();
+  if (me[3] === 'lie') x.roundRect(-s * 0.22, -s * 0.55, s * 0.44, s * 1.25, s * 0.2); else if (me[3] === 'sit') { x.ellipse(0, 0, s * 0.3, s * 0.2, 0, 0, 7); x.roundRect(-s * 0.2, 0, s * 0.4, s * 0.45, s * 0.1); } else x.ellipse(0, 0, s * 0.34, s * 0.19, 0, 0, 7); x.stroke(); x.fill();
+  x.fillStyle = '#e8b78f'; x.beginPath(); x.arc(0, me[3] === 'lie' ? -s * 0.62 : s * 0.04, s * 0.17, 0, 7); x.stroke(); x.fill(); x.restore();
+  /* 입은 것에 붙은 불 */ const burns = O.filter((o) => o.s.worn && o.s.lit); if (burns.length) { x.fillStyle = '#ffd25e'; x.strokeStyle = C.bad; x.lineWidth = 2; for (const d of [-9, 0, 9]) { x.beginPath(); x.moveTo(a + d, b - 14); x.quadraticCurveTo(a + d + 7, b, a + d, b + 6); x.quadraticCurveTo(a + d - 7, b, a + d, b - 14); x.stroke(); x.fill(); } tag(x, `${burns[0].kind}에 불이 붙었다`, Math.max(54, Math.min(w - 54, a)), Math.min(h - 10, b + s * 0.8 + (held ? 24 : 8)), { ink: C.bad, w: 700 }); }
+  tag(x, doing, Math.max(HW, Math.min(w - HW, a)), Math.max(12, b - s * 0.75 - 6), { w: 700, size: 14 });
+  if (held) tag(x, held, Math.max(HH, Math.min(w - HH, a)), Math.min(h - 10, b + s * 0.8 + 8), { ink: C.main });
+};
+const drawLine = () => {
+  const [x, w, h] = fit($('line')), X = (t) => ((t - D.t0) / (D.end - D.t0)) * w, k = FEELS.indexOf(feel) + 1, top = 16, Y = (v) => h - 4 - (v / 100) * (h - top - 4);
+  x.fillStyle = css('--sunk'); x.fillRect(0, 0, w, h);
+  for (let i = 0; i < D.feel.length; i++) { const f = D.feel[i], e = D.feel[i + 1]?.[0] ?? D.end; x.fillStyle = `rgba(${css('--night')},${(1 - Math.min(1, f[9] * 1.6)) * 0.3})`; const l = Math.round(X(f[0])); x.fillRect(l, 0, Math.round(X(e)) - l, h); }
+  x.beginPath(); x.moveTo(X(D.feel[0][0]), h); for (const f of D.feel) x.lineTo(X(f[0]), Y(f[k])); x.lineTo(X(D.feel.at(-1)[0]), h); x.closePath(); x.globalAlpha = 0.25; x.fillStyle = css('--curve'); x.fill(); x.globalAlpha = 1;
+  x.strokeStyle = css('--curve'); x.lineWidth = 2; x.beginPath(); D.feel.forEach((f, i) => (i ? x.lineTo(X(f[0]), Y(f[k])) : x.moveTo(X(f[0]), Y(f[k])))); x.stroke();
+  const H = (D.end - D.t0) / 3600, stepH = H > 12 ? 6 : H > 3 ? 1 : 0.25; for (let t = Math.ceil(D.t0 / 3600 / stepH) * stepH * 3600; t < D.end; t += stepH * 3600) { const a = X(t); if (a < 60 || a > w - 40) continue; x.fillStyle = css('--soft'); x.fillRect(a, 0, 1, 5); x.font = font(13, 500); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = css('--ink'); x.fillText(H > 3 ? `${Math.round(t / 3600) % 24}시` : hm(t), a, 12); }
+  x.font = font(13, 700); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = css('--ink'); x.fillText(NAME[feel], 8, 12);
+  if (cat) for (const o of FOUND[cat]) { x.fillStyle = css('--warn'); x.beginPath(); const a = X(o.t); x.moveTo(a, h - 12); x.lineTo(a + 5, h); x.lineTo(a - 5, h); x.fill(); }
+  const a = X(T); x.fillStyle = css('--ink'); x.fillRect(a - 1, 0, 2, h); x.beginPath(); x.arc(a, h - 8, 6, 0, 7); x.fill(); x.strokeStyle = css('--card'); x.lineWidth = 2; x.stroke();
+};
+/* ── 칸 ── */
+let FOUND = {}, NOW = 0, SUM = '';
+/* 하루를 한 줄로 */ const total = () => { const ate = {}, did = { lie: 0, sit: 0, stand: 0 }; let slept = 0, far = 0, dead = null; for (const a of D.acts) if (a.do === 'gulp' && a.n > 0) { const w = a.like === 'hand' ? '든 것' : a.like; ate[w] = (ate[w] ?? 0) + a.n; } D.body.forEach((b, i) => { const e = D.body[i + 1]?.[0] ?? D.end, n = e - b[0]; if (b[4] === 2) dead ??= b[0]; if (b[4] === 1) slept += n; did[b[3]] = (did[b[3]] ?? 0) + n; if (i) far += Math.hypot(b[1] - D.body[i - 1][1], b[2] - D.body[i - 1][2]); }); return `${dead ? `${hm(dead)}에 숨졌다 · ` : ''}잔 때 ${slept ? span(slept) : '없음'} · 누움 ${span(did.lie)} · 앉음 ${span(did.sit)} · 삼킨 것 ${Object.entries(ate).map(([k, n]) => `${k} ${num(n)}${D.kinds[k]?.flows ? 'kg' : '개'}`).join(', ') || '없음'} · 걸은 길 ${num(far)}m`; };
+const now = () => Math.max(0, at(D.picks, T));
+const vals = (e, least = 0) => Object.entries(e ?? {}).filter(([, v]) => Math.abs(v) >= least).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([g, v]) => `${NAME[g] ?? g} ${sign(v)}`).join(' · ');
+const from = (n, t) => { const v = know(n, t); if (!v) return ''; return v[2].length ? '<span class="tag own">겪어서 고침</span>' : v[3] ? `<span class="tag">처음 기억 · ${v[3]}판</span>` : '<span class="tag warn">겪은 적 없음</span>'; };
+const believe = (n, t, about) => { const v = know(n, t); if (!v) return ''; const f = D.beliefs[n][0][1], was = v[2].length ? v[2].map((g) => D.G[g]).filter((g) => Math.abs((v[1][g] ?? 0) - (f[g] ?? 0)) >= 1).slice(0, 4).map((g) => `${NAME[g] ?? g} ${sign(f[g] ?? 0) || 0}`) : []; return `<div class="know"><p>${esc(say(key(n)))} ${from(n, t)}</p><p class="n sub">${per(key(n))} ${vals(v[1], 0.3) || '달라지는 것이 없다'}</p>${was.length ? `<p class="n note">처음에는 ${was.join(' · ')}</p>` : ''}</div>`; };
+// 그 후보를 내게 한 앎들. 풀려는 느낌을 많이 바꾸는 것부터
+const reasons = (c, t) => { const G = D.picks[at(D.picks, t)].g, L = (c.by ?? []).flatMap(([n, x]) => [[n, x], [D.keys.indexOf('l ' + key(n)), x]]).filter(([n]) => n >= 0 && know(n, t)), cap = (v) => Math.max(0, Math.min(100, v)),
+  /* 지금 느낌에서 정말 달라질 만큼만 친다. 0인 것이 더 내려가지는 않는다 */ w = ([n, x]) => Object.entries(know(n, t)[1]).reduce((s, [g, v]) => Math.max(s, Math.abs(cap((G[g] ?? 0) + v * x) - (G[g] ?? 0)) * (g === c.what ? 3 : 1)), 0);
+  return L.map((q) => [q[0], w(q)]).filter((q) => q[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 6).map((q) => q[0]); };
+const lineOf = (c) => (c.line && c.kin?.length > 1 ? `<div class="know"><p>${esc(j(thing(c.kin[0]), '을/를'))} ${esc(thing(c.kin[1]))}에 대면 ${c.kin[2] !== undefined ? `${c.line.at < 1 ? '곧' : num(c.line.at) + '분 뒤'} ${esc(j(thing(c.kin[2]), '이/가'))} 된다` : '더 오래간다'} ${c.line.held ? '<span class="tag">처음 기억</span>' : '<span class="tag own">겪어서 앎</span>'}${c.line.n ? ` <span class="tag warn">안 된 적 ${c.line.n}번</span>` : ''}</p></div>` : '');
+const hope = (c) => (c.rate ? `한 시간에 ${vals(c.rate, 1) || '거의 그대로'}` : c.add ? `나중 것까지 ${vals(c.add, 1) || '거의 그대로'}` : c.win ? `앞으로 사는 데 드는 것이 ${num(c.win)}만큼 준다` : '');
+const V = {
+  판단: () => {
+    const i = NOW, p = D.picks[i], c = mine(p), r = result(i), learn = learned(p.t, r.t1), max = Math.max(1, ...(p.L ?? []).map((q) => Math.abs(q.sum ?? 0))), wide = (v) => 3 + 97 * (Math.log10(1 + Math.abs(v)) / Math.log10(1 + max));
+    const why = [...new Set(p.by.map((b) => WHY[b] ?? '다른 까닭으로'))].join(', ');
+    return `<h2>${esc(title(p))}</h2><p class="sub">${esc(goal(c.what))}${goal(c.what) ? ' · ' : ''}${hms(p.t)}에 고름 · ${span(r.t1 - p.t)} 동안</p>${(() => { const o = r.L.find((o) => o.off >= WIDE) ?? r.L[0]; return o ? `<p class="n">${NAME[o.g]} ${Math.round(o.a)} → ${Math.round(o.z)}${o.y === null ? '' : ` <span class="sub">(내다본 것 ${Math.round(o.y)})</span>`}${r.off >= WIDE ? ' <span class="tag bad">어긋남</span>' : ''}${r.bad ? ' <span class="tag bad">안 됨</span>' : ''}</p>` : r.bad ? '<p><span class="tag bad">안 됨</span></p>' : ''; })()}<p class="note">${esc(why)} 다시 생각했다${p.many > 5 ? ` <span class="tag warn">한 시간에 ${p.many}번째</span>` : ''}</p>
+${p.less ? `<p class="note"><span class="tag bad">셈과 다름</span> 「${esc(act(p.less, p))}」의 값이 ${num(p.less.sum)}로 더 작은데 이것을 골랐다</p>` : ''}
+<h3>견준 것 ${p.L?.length ?? 0}${p.more ? `(+${p.more})` : ''}</h3><p class="note">수는 <b>이것부터 했을 때 앞으로 견딜 불편을 모두 더한 값</b>. 작을수록 낫다. 누르면 까닭이 나온다.</p>
+${(p.L ?? []).map((q, n) => `<button class="cand ${q === c ? 'mine' : ''}" data-open="${n}" aria-expanded="${open === n}"><div class="row"><span class="no">${n + 1}</span><span class="name">${esc(act(q, p))} <span class="sub">${esc(goal(q.what))}</span>${q === c ? ' <span class="tag main">고름</span>' : q.out ? ' <span class="tag bad">할 길이 없음</span>' : ''}</span><span class="val">${q.sum === undefined ? '뒤로 미룸' : num(q.sum)}</span></div><div class="bar"><i style="width:${q.sum === undefined ? 0 : wide(q.sum)}%"></i></div></button>${open === n ? `<div class="more"><p class="sub">${esc(hope(q))}</p><p class="sub">걸리는 때 ${span((q.D ?? 0) * 60)} · 한 시간 미루면 ${num(Math.abs(q.wait))}만큼 ${q.wait < 0 ? '덜' : '더'} 견딘다</p>${reasons(q, p.t).map((k) => believe(k, p.t)).join('')}${lineOf(q)}</div>` : ''}`).join('')}
+<h3>고른 까닭이 된 앎</h3>${reasons(c, p.t).map((n) => believe(n, p.t)).join('') + lineOf(c) || `<p class="sub">${c.key?.place !== undefined || c.key?.edge ? '푸는 길을 몰라서 찾아 나섰다' : c.what === 'for' ? `앞으로 사는 데 드는 것이 ${num(c.win)}만큼 줄 줄로 여겼다` : '앎에 기대지 않았다'}</p>`}
+<h3>내다본 것과 정말</h3>${r.L.length ? `<p class="note">세로줄 고를 때 · <span style="color:var(--new)">○</span> 내다본 것 · ● 정말 (0에서 100)</p>` + r.L.slice(0, 5).map((o) => `<div class="res"><b>${NAME[o.g]}</b><div class="track"><s style="left:${o.a}%"></s>${o.y === null ? '' : `<u style="left:${o.y}%"></u>`}<i style="left:${o.z}%"></i></div><div class="txt">${Math.round(o.a)} → ${o.y === null ? '' : `내다봄 ${Math.round(o.y)}, `}정말 ${Math.round(o.z)} ${o.off >= WIDE ? '<span class="tag bad">어긋남</span>' : ''}</div></div>`).join('') : '<p class="sub">느낌이 거의 그대로였다</p>'}
+<p class="sub" style="margin-top:6px">${r.acts.length ? r.acts.slice(0, 12).map((a) => (failed(a) ? `<span class="tag bad">${esc(did(a))}</span>` : esc(did(a)))).join(' → ') + (r.acts.length > 12 ? ` … 모두 ${r.acts.length}가지` : '') : '끝낸 몸짓이 없다'}</p>
+${learn.length ? `<h3>이 동안 배운 것</h3>${lesson(learn)}` : ''}`;
+  },
+  느낌: () => { const f = sampled(T); return `<p class="note">0은 아무렇지 않음, 100은 끝까지 간 것. 누르면 위의 때막대에 그 느낌이 그려진다.</p>` + FEELS.map((g, k) => `<button class="gauge" data-feel="${g}" aria-pressed="${feel === g}"><span>${NAME[g]}</span><b ${f[k + 1] >= HARD ? 'style="color:var(--bad)"' : ''}>${Math.round(f[k + 1])}</b><canvas data-w="1" data-g="${k + 1}" aria-hidden="true"></canvas></button>`).join('') + `<h3>말의 뜻</h3>${FEELS.map((g) => `<p class="sub">${NAME[g]}: ${MEAN[g]}</p>`).join('')}<h3>타고난 것</h3><p class="sub">${Object.entries(D.nature).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</p>`; },
+  앎: () => {
+    const M = new Map(); for (const o of D.learned) { if (o.t > T) break; for (const [k, g, a, b] of o.know) { const e = M.get(k) ?? M.set(k, { t: 0, g: {}, n: 0 }).get(k); e.t = o.t; e.n++; (e.g[g] ??= [a, b])[1] = b; } }
+    const L = [...M].map(([k, e]) => ({ k, ...e, big: Math.max(...Object.values(e.g).map(([a, b]) => Math.abs(b - a))) })).filter((e) => e.big >= 1).sort((a, b) => b.t - a.t || b.big - a.big), rest = Object.keys(D.beliefs).filter((n) => { const v = know(n, T); return v && D.beliefs[n][0][0] <= T && !v[2].length && Object.keys(v[1]).length; });
+    return `<p class="note">무엇을 하면 느낌이 얼마나 달라지더라는 것. 틀릴 수도 있다. 달라진 것의 덕을 그때 하던 것과 곁에 있던 것에 돌리기 때문이다.</p><h3>겪어서 고친 앎 ${L.length}</h3>${L.slice(0, 60).map((e) => `<div class="know"><p>${esc(say(key(e.k)))}</p><p class="n sub">${per(key(e.k))} ${Object.entries(e.g).filter(([, [a, b]]) => Math.abs(b - a) >= 0.5).sort((p, q) => Math.abs(q[1][1] - q[1][0]) - Math.abs(p[1][1] - p[1][0])).slice(0, 5).map(([g, [a, b]]) => `${NAME[D.G[g]] ?? D.G[g]} ${sign(a) || 0} → ${sign(b) || 0}`).join(' · ')}</p><p class="note">${hm(e.t)}까지 ${e.n}번 고침</p></div>`).join('') || '<p class="sub">아직 없다</p>'}${L.length > 60 ? `<p class="note">나머지 ${L.length - 60}개는 줄였다</p>` : ''}<h3>견줄 때 떠올린 처음 기억 ${rest.length}</h3>${rest.map((n) => believe(+n, T)).join('') || '<p class="sub">아직 없다</p>'}`;
+  },
+  일지: () => `<p>${esc(SUM)}</p><p class="note">고른 것마다 한 줄. 누르면 그때로 간다. 같은 일이 되풀이되면 한 줄로 묶는다.</p>` + ROWS.map((r) => { const p = D.picks[r.i], on = NOW >= r.i && NOW < r.i + r.len, x = result(r.i); return `<button class="log ${on ? 'now' : ''}" data-t="${p.t}"><time>${hm(p.t)}</time><span>${r.times > 1 ? `<span class="tag warn">되풀이 ${r.times}번</span> ` : ''}${Array.from({ length: r.q }, (_, k) => esc(title(D.picks[r.i + k]))).join(' → ')} ${r.times > 1 ? `<span class="sub">${hm(D.picks[r.i + r.len - 1].t)}까지</span>` : `<span class="sub">${esc(goal(p.what))}</span>${x.bad ? ' <span class="tag bad">안 됨</span>' : ''}${x.off >= WIDE ? ' <span class="tag bad">어긋남</span>' : ''}${p.less ? ' <span class="tag bad">셈과 다름</span>' : ''}`}</span></button>`; }).join(''),
+};
+const lesson = (Q) => { const M = new Map(); for (const o of Q) for (const [k, g, a, b] of o.know) { const e = M.get(k + ' ' + g); e ? (e.b = b) : M.set(k + ' ' + g, { k, g, a, b }); } const L = [...M.values()].filter((e) => Math.abs(e.b - e.a) >= 0.5).sort((p, q) => Math.abs(q.b - q.a) - Math.abs(p.b - p.a)); return (Q.some((o) => o.jolt) ? '<p class="note"><span class="tag warn">놀람</span> 아는 것과 크게 달랐다</p>' : '') + L.slice(0, 5).map((e) => `<div class="know"><p>${esc(say(key(e.k)))}</p><p class="n sub">${per(key(e.k))} ${NAME[D.G[e.g]] ?? D.G[e.g]} ${sign(e.a) || 0} → ${sign(e.b) || 0}</p></div>`).join('') + (L.length > 5 ? `<p class="note">이 밖에 ${L.length - 5}가지를 조금씩 고쳤다</p>` : '') || '<p class="sub">조금씩만 고쳤다</p>'; };
+/* 잇따라 되풀이된 고름을 묶는다. 하나씩, 둘씩, 셋씩 */ let ROWS = [];
+const rows = () => { const P = D.picks, S = P.map((p) => title(p).replace(/[\d.]+(m|kg|개)/g, '')), R = []; for (let i = 0; i < P.length; ) { let best = { q: 1, times: 1 }; for (const q of [1, 2, 3]) { let n = 1; while (i + (n + 1) * q <= P.length && Array.from({ length: q }, (_, k) => S[i + n * q + k] === S[i + k]).every(Boolean)) n++; if (n >= 3 && n * q > best.q * best.times) best = { q, times: n }; } R.push({ i, ...best, len: best.q * best.times }); i += best.q * best.times; } return R; };
+/* ── 보이기 ── */
+let shown = '';
+const panel = (keep) => {
+  const L = $('list'), y = L.scrollTop; L.innerHTML = V[tab](); L.scrollTop = keep ? y : 0;
+  for (const c of L.querySelectorAll('canvas[data-g]')) { const [x, w, h] = fit(c), k = +c.dataset.g, X = (t) => ((t - D.t0) / (D.end - D.t0)) * w, Y = (v) => h - 2 - (v / 100) * (h - 4); x.strokeStyle = css('--line'); x.beginPath(); x.moveTo(0, h - 1); x.lineTo(w, h - 1); x.stroke(); x.strokeStyle = css('--curve'); x.lineWidth = 2; x.beginPath(); D.feel.forEach((f, i) => (i ? x.lineTo(X(f[0]), Y(f[k])) : x.moveTo(X(f[0]), Y(f[k])))); x.stroke(); x.fillStyle = css('--ink'); x.fillRect(X(T) - 1, 0, 2, h); }
+  if (tab === '일지' && !keep) L.querySelector('.now')?.scrollIntoView({ block: 'center' });
+};
+const show = (force) => {
+  NOW = now();
+  const p = D.picks[NOW], day = Math.floor(T / 86400), f = sampled(T);
+  $('clock').innerHTML = `<small>${['첫날', '이튿날', '사흗날'][day] ?? day + 1 + '째 날'}</small>${D.end - D.t0 < 7300 ? hms(T) : hm(T)}`;
+  const F = FEELS.map((g, k) => [g, f[k + 1]]).concat([['sick', f[10] ?? 0], ['hurt', f[11] ?? 0]]).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]); $('feels').innerHTML = where(T)[4] === 2 ? '<span class="feel hard">숨졌다</span>' : F.slice(0, $('feels').clientWidth < 360 ? 4 : 5).map(([g, v]) => `<span class="feel ${v >= HARD ? 'hard' : ''}">${NAME[g]}<b>${Math.round(v)}</b></span>`).join('') || '<span class="feel">아무렇지 않다</span>';
+  $('linebox').setAttribute('aria-valuetext', hm(T)); drawMap(); drawLine();
+  const s = [DAY, tab, tab === '판단' || tab === '일지' ? NOW : Math.floor(T / (playing ? 900 : 60)), open, feel].join();
+  if (force || s !== shown) { const same = shown.split(',').slice(0, 2).join() === [DAY, tab].join(); if (tab === '판단' && NOW !== +shown.split(',')[2]) panel(false); else panel(same && tab !== '일지'); shown = s; }
+};
+const go = (t) => { T = Math.max(D.t0, Math.min(D.end - 1, t)); show(); };
+const tip = (s) => { const e = $('tip'); e.textContent = s; e.style.display = 'block'; clearTimeout(tip.k); tip.k = setTimeout(() => (e.style.display = 'none'), 4200); };
+const bars = () => {
+  $('tabs').innerHTML = Object.keys(V).map((k) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${k}</button>`).join('');
+  $('jumps').innerHTML = CATS.map(([k, s]) => `<button data-cat="${k}" aria-pressed="${cat === k}" title="${s}" ${FOUND[k].length ? '' : 'disabled'}><span>${k} ${FOUND[k].length}</span></button>`).join('');
+  $('speed').textContent = SPEEDS[speed][0]; $('play').textContent = playing ? '❚❚ 멈춤' : '▶ 살려 보기'; $('day').textContent = D.name + (DAYS.length > 1 ? ' ▾' : '');
+};
+const load = (n) => { DAY = n; D = DAYS[n]; box = range(); FOUND = find(); ROWS = rows(); SUM = total(); T = D.t0; cat = null; open = null; speed = D.end - D.t0 < 7300 ? 0 : 1; const hard = FEELS.map((g, k) => [g, D.feel.reduce((s, f) => s + f[k + 1] ** 2, 0)]).sort((a, b) => b[1] - a[1])[0][0]; feel = hard; bars(); go(D.t0); };
+const sheet = (title, html) => { $('sheet-title').textContent = title; $('sheet-body').innerHTML = html; $('sheet-body').scrollTop = 0; $('sheet').classList.add('on'); };
+$('close').onclick = () => $('sheet').classList.remove('on');
+const brief = (d) => { const was = D; D = d; const s = total(); D = was; return s; };
+const about = (d) => `${span(d.end - d.t0)} · 고른 것 ${d.picks.length}번 · ${d.mem ? `처음 기억: ${esc(d.mem)}` : '처음 기억: 엔진에 있는 것'} · 엔진 ${esc(d.at)}`;
+$('day').onclick = () => sheet('어느 하루를 볼까', DAYS.map((d, i) => `<button class="day" data-day="${i}" aria-pressed="${i === DAY}"><b>${esc(d.name)}</b><br><span>${esc(brief(d))}</span><br><span class="sub">${about(d)}</span></button>`).join(''));
+$('help').onclick = () => sheet('읽는 법', `<p>한 사람이 작은 마당에서 산 하루다. 때마다 무엇을 느끼고, 무엇무엇을 견주어, 왜 그것을 골랐고, 정말 어떻게 되었는지를 본다. 엔진이 견준 그대로이고, 이상한 것도 가리지 않았다.</p>
+<h3>위의 그림</h3><ul><li>초록 점과 점선: 고른 것을 하러 가는 데. 흰 점의 번호는 견준 것의 번호다.</li><li>흐린 줄: 지난 일 분 반 동안 걸어온 길.</li><li>빨간 점선 동그라미: 거기 있는 줄 알지만 없는 것.</li><li>「익은」 「조각난」은 참으로 그런 것이다. 이 사람은 겉모습만 안다.</li><li>물건을 누르면 무엇인지, 이 사람이 아는지가 나온다.</li></ul>
+<h3>고르는 법</h3><p>할 만한 것을 모두 내고, 어느 것부터 하면 앞으로 견딜 불편이 가장 적을지를 견준다. 불편은 느낌이 심할수록 가파르게 크다. 느낌 50은 12.5, 70은 34, 100은 100이고, 이것을 견디는 분마다 더한다.</p><p>막대는 자릿수를 따른다. 열 배 큰 수라도 한 칸쯤만 길다. 「풀려고」는 그 자리에 선 채로 있는 것보다 가장 많이 나아질 줄 아는 느낌이다. 그래서 풀려고 한 느낌이 오르기도 한다. 그 셈에 드는 「무엇을 하면 느낌이 얼마나 달라지더라」가 앎이다.</p>
+<ul><li><span class="tag">처음 기억 · n판</span> 태어날 때 물려받은 것. 이 세계의 법칙을 n판 겪게 해서 얻었다. 손으로 적은 것이 아니다.</li><li><span class="tag own">겪어서 고침</span> 살면서 달라진 것을 보고 고친 것.</li><li><span class="tag warn">겪은 적 없음</span> 모르는 것. 가장 닮은 것에 비춰 어림한다.</li></ul>
+<h3>이상한 때</h3><ul>${CATS.map(([k, s]) => `<li><b>${k}</b>: ${s}. 누를 때마다 다음으로 간다.</li>`).join('')}</ul>
+<h3>「내다본 것」</h3><p>고를 때 믿던 앎으로 다시 센 어림이다. 눕거나 앉은 것은 한 시간에 달라질 줄 알던 만큼에 지난 때를 곱하고, 삼킨 것은 그 자리에서 달라질 줄 알던 만큼이다. 나중에 더 달라질 것은 넣지 않았다.</p>
+<h3>이 자료</h3><p>${about(D)}</p>`);
+$('full').onclick = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { tip('여기서는 전체 화면을 열 수 없다'); } };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab],[data-cat],[data-open],[data-feel],[data-t],[data-day]'); if (!b) return; const d = b.dataset;
+  if (d.tab) { tab = d.tab; bars(); show(1); } else if (d.open) { open = open === +d.open ? null : +d.open; show(1); } else if (d.feel) { feel = d.feel; show(1); } else if (d.t) { playing = false; T = +d.t; tab = '판단'; open = null; bars(); show(1); } else if (d.day) { playing = false; load(+d.day); $('sheet').classList.remove('on'); }
+  else if (d.cat) { const L = FOUND[d.cat], same = cat === d.cat, n = L.findIndex((o) => o.t > T + 0.5), k = same || n >= 0 ? (n < 0 ? 0 : n) : 0; cat = d.cat; playing = false; open = null; if (d.cat === '심함') feel = FEELS.find((g) => L[k].say.startsWith(NAME[g])) ?? feel; if (tab === '앎' || tab === '느낌') tab = d.cat === '심함' ? '느낌' : '판단'; bars(); go(L[k].t); tip(`${d.cat} ${k + 1}/${L.length} · ${L[k].say}`); }
+});
+$('prev').onclick = () => { playing = false; open = null; bars(); const i = now(); go(D.picks[T > D.picks[i].t + 0.5 ? i : Math.max(0, i - 1)].t); };
+$('next').onclick = () => { playing = false; open = null; bars(); go(D.picks[Math.min(D.picks.length - 1, now() + (T < D.picks[0].t ? 0 : 1))].t); };
+$('speed').onclick = () => { speed = (speed + 1) % SPEEDS.length; bars(); };
+$('play').onclick = () => { playing = !playing; if (playing && T >= D.end - 2) T = D.t0; bars(); before = 0; if (playing) requestAnimationFrame(tick); };
+let before = 0; const tick = (n) => { if (!playing) return; if (before) { T += ((n - before) / 1000) * SPEEDS[speed][1]; if (T >= D.end - 1) { T = D.end - 1; playing = false; bars(); } show(); } before = n; requestAnimationFrame(tick); };
+const drag = (e) => { const r = $('linebox').getBoundingClientRect(); playing && ((playing = false), bars()); go(D.t0 + ((e.clientX - r.left) / r.width) * (D.end - D.t0)); };
+$('linebox').addEventListener('pointerdown', (e) => { $('linebox').setPointerCapture(e.pointerId); drag(e); }); $('linebox').addEventListener('pointermove', (e) => e.buttons && drag(e));
+$('linebox').addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') $('next').click(); else if (e.key === 'ArrowLeft') $('prev').click(); else return; e.preventDefault(); });
+$('mapbox').addEventListener('click', (e) => { const r = $('map').getBoundingClientRect(), a = e.clientX - r.left, b = e.clientY - r.top, s = SPOTS.map((q) => ({ ...q, d: Math.hypot(q.a - a, q.b - b) })).sort((p, q) => p.d - q.d)[0]; if (!s || s.d > 30) return; const no = (D.picks[NOW].blind ?? []).some(([l, x, z]) => l === s.like && Math.hypot(x - s.p[0], z - s.p[2]) < 0.4); tip(s.say + (no ? ' · 이 사람은 여기 있는 줄 모른다' : ' · 이 사람도 안다')); });
+document.addEventListener('keydown', (e) => e.key === 'Escape' && $('sheet').classList.remove('on'));
+new ResizeObserver(() => D && show(1)).observe($('mapbox')); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => show(1));
+load(0);
+</script>
+</body>
+</html>

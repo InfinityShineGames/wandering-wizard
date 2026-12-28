@@ -166,7 +166,7 @@ export const make = (C, X, R, B, F) => {
   const takes = (m, s) => {
     if (!s) return 0;
     const l = s.look ?? {};
-    return ([...(C.kinds[s.like].see ?? []).map((w) => m.lure[w] ?? 0), ...Object.keys(l).map((w) => (typeof l[w] === 'number' ? (m.lure[w] ?? 0) * l[w] : 0))].reduce((a, v) => a + v, 0) * 2 * m.nature.끌림) / 100;
+    return (Object.entries(l.smell ?? {}).reduce((a, [w, v]) => a + (m.lure[w] ?? 0) * v, 0) * 2 * m.nature.끌림) / 100;
   };
   const pull = (m, s) => Math.round(100 * Math.max(-1, Math.min(1, takes(m, s)))) / 100;
   // 몸 m 하나가 드는 것을 세는 자. 한 번 고르는 동안 한 번만 만든다. 나에게도, 떠올린 남의 몸에도 같다

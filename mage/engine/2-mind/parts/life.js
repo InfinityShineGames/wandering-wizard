@@ -1,7 +1,7 @@
 // 사는 일. 앞으로 사는 데 드는 것이 가장 많이 주는 다음 걸음을 찾는다(docs/MIND.md 5절)
 // 하는 것은 둘뿐이다. 풀기: 내 몸을 어디에 어떻게 둔다(삼키기 · 거기 앉거나 눕기). 이루기: 무엇을 무엇에 댄다(곁에 · 위에 · 속에 · 사는 데로)
 // 어느 느낌을 무엇으로 푸는지 여기에 적혀 있지 않다. 겪은 줄(lore)이 모든 느낌에 대해 말한다. 셈은 떠올림 → 믿음 → 앞날 → 값의 차례로 앞의 것만 읽는다
-import { make as recall, BITES, DAY, GULP } from '../recall.js';
+import { make as recall, GULP, BITES, DAY } from '../recall.js';
 import { make as trust } from '../trust.js';
 import { make as ahead, HAND, LAY } from '../ahead.js';
 import { make as price, SHARE } from '../price.js';
@@ -19,8 +19,8 @@ export const make = (C, M, W, X) => {
     F = ahead(C, X, R, B),
     V = price(C, X, R, B, F),
     H = hands(C, W, X, R, B, F);
-  const { base, felt, shut, load, things, search, born, learn, looked } = B;
-  const { kin, eats, flows, roomOf, rise, gaps, sleeps } = R;
+  const { base, felt, shut, load, things, search, about, size, born, learn, visited } = B;
+  const { kin, eats, flows, roomOf, rise, gaps, sleeps, belief } = R;
   const { ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, state } = F;
   const { bring, draw, leg, take, join, eat, stay } = H;
   const { tally, living, usual, bear, will } = V;
@@ -47,13 +47,13 @@ export const make = (C, M, W, X) => {
           const a = T.filter((q) => !q.s.in && !q.grown && q.from === 0 && A.base(q.kin) === r.b && (q.s.hand !== undefined || !shut(m, q.p))).sort((c, d) => hard(m, 'grip', c, walk(m, p, c.p)) + walk(m, c.p, f.p) - hard(m, 'grip', d, walk(m, p, d.p)) - walk(m, d.p, f.p))[0];
           if (!a) continue;
           const { h, min } = cost(a, a.kin, f.p);
-          L.push({ key: { on: spot(f.p) }, at: f.p, min, by: f.to, after: (t) => (t + min > f.to ? null : moved(m, a.s, { p: f.p, on: f.s }, t + min)), plan: () => bring(m, h, a, f, 1) });
+          L.push({ kin: [a.kin, f.kin], key: { on: spot(f.p) }, at: f.p, min, by: f.to, after: (t) => (t + min > f.to ? null : moved(m, a.s, { p: f.p, on: f.s }, t + min)), plan: () => bring(m, h, a, f, 1) });
         }
       /* 먼 것을 사는 데 가까이. 손에 안 잡히는 것은 담기더라는 것에 담아서. 같은 것이 여럿이면 들르기 가장 쉬운 것 하나만 */ if (gap(f.p, b) < 1.5 * LAY || !eats(m, f.kin) || (f.s.hand === undefined && handy.get(f.kin) !== f)) continue;
       if (!f.s.shore && !flows(f.s)) {
         if (!A.grips(f.kin)) continue;
         const { h, min } = cost(f, f.kin, b);
-        L.push({ key: { near: f.s.like }, at: f.p, min, after: (t) => moved(m, f.s, { p: home(b) }, t + min), plan: () => bring(m, h, f, null, 0) });
+        L.push({ kin: [f.kin], key: { near: f.s.like }, at: f.p, min, after: (t) => moved(m, f.s, { p: home(b) }, t + min), plan: () => bring(m, h, f, null, 0) });
         continue;
       }
       if (f.s.hand !== undefined) continue;
@@ -69,24 +69,24 @@ export const make = (C, M, W, X) => {
         min = h >= 0 ? walk(m, p, f.p) + walk(m, f.p, b) + 2 * HAND : hard(m, 'grip', V, walk(m, p, V.p)) + walk(m, V.p, f.p) + walk(m, f.p, b) + (m.self.hands.length ? 3 : 2) * HAND,
         R = felt(m).reduce((s, g) => s + (eats(m, f.kin)[g] < 0 ? (rise(m, g) * X.who.crew(m)) / -eats(m, f.kin)[g] : 0), 0),
         /* 그 그릇에 든 것은 비우고 새로 담는다. 다른 데 담긴 것은 그동안 마신 만큼 준다 */ rest = (t) => things(m).filter((q) => !(h >= 0 ? q.hand === h : q === V.s || (q.in && gap(q.p, V.p) < 0.05))).map((q) => (q.in && q.kin === f.kin ? { ...q, n: Math.max(0, q.n - R * t) } : q));
-      L.push({ key: { near: f.s.like }, at: f.p, min, after: (t) => [...rest(t), { like: v.like, p: home(b), n: 1, kin: h >= 0 ? kin(v) : V.kin, since: m.t + (t + min) * 60, t: m.t, was: m.t }, { like: f.s.like, in: 1, kin: f.kin, p: home(b), n: room, since: m.t + (t + min) * 60, t: m.t, was: m.t }], plan: () => draw(m, h, V, f) });
+      L.push({ kin: [f.kin], key: { near: f.s.like }, at: f.p, min, after: (t) => [...rest(t), { like: v.like, p: home(b), n: 1, kin: h >= 0 ? kin(v) : V.kin, since: m.t + (t + min) * 60, t: m.t, was: m.t }, { like: f.s.like, in: 1, kin: f.kin, p: home(b), n: room, since: m.t + (t + min) * 60, t: m.t, was: m.t }], plan: () => draw(m, h, V, f) });
     }
     /* 깔고 누울 것 위에 얹힌 것을 옆으로 치운다 */ for (const t of sorted(m, T).bed) {
       if (t.grown) continue;
       const q = topped(T, t);
       if (!q || q.grown || !A.grips(q.kin)) continue;
-      L.push({ key: { off: spot(q.p) }, at: q.p, min: hard(m, 'grip', q, walk(m, p, q.p)) + 2 * HAND, after: (n) => moved(m, q.s, { p: home(t.p) }, n + walk(m, p, q.p) + 2 * HAND), plan: () => leg(take(m, q.s, q.s.n)) });
+      L.push({ kin: [q.kin, t.kin], key: { off: spot(q.p) }, at: q.p, min: hard(m, 'grip', q, walk(m, p, q.p)) + 2 * HAND, after: (n) => moved(m, q.s, { p: home(t.p) }, n + walk(m, p, q.p) + 2 * HAND), plan: () => leg(take(m, q.s, q.s.n)) });
     }
     /* 담아 든 것을 사는 데에 놓는다 */ for (const q of T) {
       if (!q.s.in || q.s.hand === undefined || gap(p, b) < 1.5 * LAY || !eats(m, q.kin)) continue;
       const min = walk(m, p, b) + HAND;
-      L.push({ key: { near: q.s.like }, at: p, min, after: (t) => things(m).map((s) => (s.hand === q.s.hand ? { ...s, hand: undefined, p: home(b), since: m.t + (t + min) * 60 } : s)), plan: () => bring(m, q.s.hand, null, null, 0) });
+      L.push({ kin: [q.kin], key: { near: q.s.like }, at: p, min, after: (t) => things(m).map((s) => (s.hand === q.s.hand ? { ...s, hand: undefined, p: home(b), since: m.t + (t + min) * 60 } : s)), plan: () => bring(m, q.s.hand, null, null, 0) });
     }
     /* 무엇을 무엇에 대면 쓰이는 딴것이 되더라 */ for (const j of A.all()) {
       if (!gaps(m, j).length && !felt(m).some((g) => eats(m, j)?.[g] < 0)) continue;
       const w = makes(m, T, j, p);
       if (!w || T.some((q) => A.base(q.kin) === j && q.grown)) continue;
-      L.push({ key: { on: spot(w.b.p), with: w.a.s.hand === undefined ? spot(w.a.p) : 'hand' }, at: w.b.p, min: w.min, ...(w.b.to < ALL ? { by: w.b.to } : {}), after: (t) => (t + w.min > w.b.to ? null : tried(m, w, t)), plan: () => join(m, w) });
+      L.push({ kin: [w.a.kin, w.b.kin, j], key: { on: spot(w.b.p), with: w.a.s.hand === undefined ? spot(w.a.p) : 'hand' }, at: w.b.p, min: w.min, ...(w.b.to < ALL ? { by: w.b.to } : {}), after: (t) => (t + w.min > w.b.to ? null : tried(m, w, t)), plan: () => join(m, w) });
     }
     return L;
   };
@@ -126,7 +126,7 @@ export const make = (C, M, W, X) => {
           return Math.max(0, o.gain[i] + (o.gain[j] - o.gain[i]) * w);
         };
       if (best > 0) wait.push(best);
-      x.need('for', { D: o.min, win: o.top, loss: (t) => o.top - when(Math.max(0, t - o.min)) }, o.plan, o.key, o.to);
+      x.need('for', { tell: () => ({ kin: o.kin, best, win: o.top }), D: o.min, win: o.top, loss: (t) => o.top - when(Math.max(0, t - o.min)) }, o.plan, o.key, o.to);
     }
     /* 까닭마다 가장 나은 것 하나 */ const top = new Map(),
       put = (o) => {
@@ -159,7 +159,7 @@ export const make = (C, M, W, X) => {
       put({
         lead: g,
         v: best.u / best.D,
-        add: () => x.need(g, { D: best.D, win: g === 'odd' ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + add[g])), loss: (t) => (g === 'odd' ? 0 : bear(m, g, G[g], R0[g] ?? 0, t)) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : eat(m, o, n)), name, o.self ? undefined : (o.t ?? o.make.b).p),
+        add: () => x.need(g, { tell: () => ({ by: [[o.self ? 's ' + o.self : 'e ' + A.same(o.kin), n]], n, add, ...(o.make ? { kin: [o.make.a.kin, o.make.b.kin, o.kin] } : {}) }), D: best.D, win: g === 'odd' ? 0 : whole(g, G[g]) - whole(g, cap(G[g] + add[g])), loss: (t) => (g === 'odd' ? 0 : bear(m, g, G[g], R0[g] ?? 0, t)) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : eat(m, o, n)), name, o.self ? undefined : (o.t ?? o.make.b).p),
       });
     }
     for (const o of top.values()) o.add();
@@ -180,7 +180,7 @@ export const make = (C, M, W, X) => {
       }
       if (!best) continue;
       const { o, e, g } = best;
-      x.need(g, { D: best.D, win: best.win, loss: (t) => ALL_G.reduce((u, q) => u + (m.self.g[q] === undefined ? pile(G[q] ?? 0, R0[q] ?? 0, t, will(m)) - pile(G[q] ?? 0, e[q] ?? 0, t, will(m)) : bear(m, q, G[q], R0[q] ?? 0, t) - bear(m, q, G[q], e[q] ?? 0, t)), 0), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
+      x.need(g, { tell: () => ({ by: about(m, { ...m.self, act: null, pose: o.pose, p: o.bed ? [o.p[0], o.p[1] + size(o.bed.s).top, o.p[2]] : o.p }).filter(([, w]) => w > 0.05).concat(o.wrap ? [['o ' + A.same(o.wrap.kin), 1]] : []), rate: e, min: best.once1, go: o.min, ...(o.make ? { kin: [o.make.a.kin, o.make.b.kin, o.extra.kin] } : {}) }), D: best.D, win: best.win, loss: (t) => ALL_G.reduce((u, q) => u + (m.self.g[q] === undefined ? pile(G[q] ?? 0, R0[q] ?? 0, t, will(m)) - pile(G[q] ?? 0, e[q] ?? 0, t, will(m)) : bear(m, q, G[q], R0[q] ?? 0, t) - bear(m, q, G[q], e[q] ?? 0, t)), 0), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
     x.due(n);
@@ -196,5 +196,5 @@ export const make = (C, M, W, X) => {
     else if (E.length) x.need(g, { ...o, D: walk(m, p, E[0].p) + 1 }, () => X.roam(m, E, 5), { edge: 1 });
     return !!(Q || E.length);
   };
-  return { cand, born, near: learn, round: looked };
+  return { cand, /* 들여다보는 도구(tools/why.mjs)가 묻는 것 */ belief, born, near: learn, round: visited };
 };

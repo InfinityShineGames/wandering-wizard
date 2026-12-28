@@ -15,6 +15,7 @@ const /* 얹힌 것으로 보는 옆 거리. 걷은 것을 이만큼 옆에, 가
 export const /* 놀랄 일이 없어도 한 시간마다는 몸이 어떻게 달라졌는지 돌아본다(초) */ SPAN = 3600;
 export const /* 겪은 것이 이만큼 지나면 반으로 흐려진다(초). 서른 날. 잠정 */ FADE = 2592000;
 const /* 물려받은 앎은 날마다 한 번씩 겪어 온 것으로 친다: 날마다 하나씩 더해지고 서른 날에 반이 될 때 모이는 번 수 */ HELD = 30;
+export const /* 마지막으로 돌아본 것 { t, from, was 그 앞의 느낌, now 지금의 느낌, L 그동안 한 것과 그때 믿던 것, know 고친 앎, jolt 놀랐나 }. 들여다보는 도구(tools/why.mjs)만 읽는다. 마음도 법칙도 안 읽고 저장하지 않는다 */ looked = new WeakMap();
 export const make = (C, M, X, R) => {
   const A = C.lore;
   const { kin, band, pool, sky, akin, belief } = R;
@@ -218,6 +219,7 @@ export const make = (C, M, X, R) => {
       if (deed || m.t - m.ep.t > SPAN || jolt) {
         roved(m);
         const { know, seen } = credit(L, m.ep.g, g1, o);
+        looked.set(m, { t: m.t, from: m.ep.t, was: m.ep.g, now: g1, L, know, jolt });
         for (const [key, g, x] of know) m.know[key] = { ...m.know[key], [g]: Math.round(x * 100) / 100 };
         for (const key in seen) m.seen[key] = { ...seen[key], t: m.t };
         if (know.length) m.kv++;
@@ -229,10 +231,10 @@ export const make = (C, M, X, R) => {
     return jolted || (was && m.sky && A.skyOf({ ...was, light: m.light })[0][0] !== A.skyOf({ ...m.sky, light: m.light })[0][0]) ? 1 : 0;
   };
   // 눈으로 둘러본 데는 가 본 데다. 고르기만 하고 못 간 데는 아니다
-  const looked = (m, v) => {
+  const visited = (m, v) => {
     for (const [k, q] of m.places.entries()) if ((q.p[0] - m.self.p[0]) * (q.p[0] - m.self.p[0]) + (q.p[2] - m.self.p[2]) * (q.p[2] - m.self.p[2]) < Math.max(1.5, q.r * 0.8) * Math.max(1.5, q.r * 0.8)) m.been[k] = v.t;
     /* 곁까지 와서 둘러보았는데도 안 보이는 데는 볼 것이 없는 데다 */ for (const q of X.edge(m)) if (gap(m.self.p, [q.p[0], m.self.p[1], q.p[2]]) < 2.2) m.when[q.cell] = v.t;
     return 0;
   };
-  return { N, things, borne, base, all, felt, over, boxes, size, wide, between, laid, shut, load, dim, search, watch, born, learn, looked };
+  return { N, things, borne, base, all, felt, over, boxes, size, wide, between, laid, shut, load, about, dim, search, watch, born, learn, visited };
 };
