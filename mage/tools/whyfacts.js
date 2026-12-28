@@ -493,6 +493,7 @@ export const WORDS = {
   'from.air/T': [P, '둘레의 온도', 'C', ''],
   'from.air/has': [P, '공기에 든 물', 'kPa', '많으면 덜 마른다'],
   'from.air/o2': [P, '공기에 든 산소', 'r', '줄면 불이 꺼지고 숨이 막힌다'],
+  'from.room.holds/*': [P, '둘레의 공기에 고인 냄새', 'x', '1이면 겨우 맡는다'],
   'from.see.lit': [P, '밝은 만큼', 'r', '한낮의 트인 데가 1'],
   /* ── 몸 ── */
   'bodies.of/asleep': [B, '잠든 때', 'at0', '0이면 깨어 있다'],
@@ -658,7 +659,7 @@ export const WORDS = {
 };
 /* 조각 · 성분 · 갈래의 이름이 낀 이름들. [고칠 데, 고친 꼴]. 첫 묶음이 그 이름이다 */ const FOLDS = [
   [/^(from\.(?:now|hard|rind|round|need|rips))\/([^/]+)/, '$1/*', 2],
-  [/^(things\.made|things\.of\/of|mat\/of|truth\/of|truth\/smell|from\.scents\.of|turns\/of|turns\/work|mind\/nature|mind\/inborn|mind\/lure|mind\/been|mind\/sky|mind\/ate|bodies\.of\/genes|bodies\.of\/skill|bodies\.of\/wounds|things\.of\/s\/work|things\.of\/marks|from\.burden)\/([^/[]+)$/, '$1/*', 2],
+  [/^(things\.made|things\.of\/of|mat\/of|truth\/of|truth\/smell|turns\/of|turns\/work|mind\/nature|mind\/inborn|mind\/lure|mind\/been|mind\/sky|mind\/ate|bodies\.of\/genes|bodies\.of\/skill|bodies\.of\/wounds|things\.of\/s\/work|things\.of\/marks|from\.burden|from\.room\.holds|from\.scents\.of)\/([^/[]+)$/, '$1/*', 2],
   [/^(from\.turns\.(?:match|left))\/([^/]+)/, '$1/*', 2],
   [/^(mind\/eats|mind\/hunt|mind\/deeds\/took)\/([^/]+)/, '$1/*', 2],
   [/^(from\.spun\/t)\/(.+)$/, '$1/*', 2],

@@ -1,0 +1,84 @@
+// 막힌 데의 공기는 하나의 공기다. 산소 · 김 · 연기 · 냄새와 온기가 거기 고이고, 트인 데로만 드나든다. 문을 여닫고, 불을 빼고, 벽을 치워 본다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { scene } from './kit4.js';
+const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
+  kinds = { 벽x: box('나무', [1.6, 1.2, 0.05]), 벽z: box('나무', [0.05, 1.2, 1.5]), 문벽: box('나무', [0.6, 1.2, 0.05]), 문: box('나무', [0.4, 1.2, 0.05]), 지붕: box('나무', [1.7, 0.03, 1.7]), 장작: { mat: '나무', parts: [{ rod: [[0, 0.04, -0.25], [0, 0.04, 0.25]], r: 0.04 }] }, 빨래: box('천', [0.5, 0.005, 0.5]), 고기: box('날것', [0.05, 0.03, 0.05]) },
+  /* 안쪽 3 × 3 × 2.4m 의 방. 문은 +z 쪽에 난다 */ room = (door, z = 0) => [['벽x', 0, -1.55], ['벽z', -1.55, 0], ['벽z', 1.55, 0], ['문벽', -1, 1.55], ['문벽', 1, 1.55], ...(door ? [] : [['문', 0, 1.55]])].map(([kind, x, dz]) => ({ kind, at: { p: [x, 0, z + dz] } })).concat({ kind: '지붕', at: { p: [0, 2.4, z] } }),
+  LOGS = [[0, 0], [0.09, 0], [0.045, 0.08]].map(([x, y]) => ({ kind: '장작', at: { p: [x, y, 0] } })),
+  live = (first, { S = {}, light = [], T = 5, saved } = {}) => scene(first, { sky: { air: { day: T, night: T }, wind: 1, cover: 1, damp: 0.6 }, more: { kinds, top: { first: first.map((o) => ({ s: S[o.kind] ?? {}, ...o })) } }, light, saved }),
+  FIRE = [['장작', 0], ['장작', 1], ['장작', 2]];
+const air = (w, p) => w.bench.from.air(p),
+  smoke = (w, p) => w.bench.from.room.holds(p, w.own.time.read.now())?.smells.smoke ?? 0,
+  IN = [1, 1.2, 1],
+  UP = [0, 2.2, 1.8],
+  LOW = [0, 0.2, 1.8];
+test('불 피운 방의 문을 열면 위로 더운 공기와 연기가 나가고 밑으로 찬 공기가 든다. 문을 닫으면 나가지 않고 안에 고인다', () => {
+  const [on, off, cold] = [[1, FIRE], [0, FIRE], [1, []]].map(([door, light]) => {
+    const w = live([...room(door), ...LOGS], { light });
+    w.run(600);
+    return w;
+  });
+  ok.ok(air(on, UP).T > 12 && air(on, LOW).T < 6, String([air(on, UP).T, air(on, LOW).T]));
+  ok.ok(smoke(on, UP) > 1 && smoke(on, LOW) === 0, String([smoke(on, UP), smoke(on, LOW)]));
+  ok.ok(air(on, UP).dir[2] > 0.2 && air(on, UP).dir[2] > air(on, LOW).dir[2] + 0.4, String([air(on, UP).dir, air(on, LOW).dir]));
+  ok.ok(smoke(off, IN) > 5 * smoke(on, IN) && smoke(off, UP) === 0 && air(off, UP).T < 6, String([smoke(off, IN), smoke(on, IN)]));
+  /* 불이 없으면 문이 열려도 아무것도 안 나간다 */ ok.ok(smoke(cold, IN) === 0 && Math.abs(air(cold, UP).T - 5) < 0.1);
+});
+test('꽉 막힌 방의 불은 산소를 다 쓰고 사그라들고, 문을 열어 두면 그대로 탄다', () => {
+  const [on, off] = [1, 0].map((door) => {
+      const w = live([...room(door), ...LOGS], { light: FIRE });
+      w.run(1800);
+      return w;
+    }),
+    W = (w) => w.fires().reduce((s, f) => s + f.W, 0);
+  ok.ok(air(off, IN).o2 < 0.18 && air(on, IN).o2 > 0.2, String([air(off, IN).o2, air(on, IN).o2]));
+  ok.ok(W(off) < 0.4 * W(on) && off.fires().every((f) => f.ember), String([W(off), W(on)]));
+});
+test('마른 물은 거기 공기에 고인다: 한데의 빨래가 가장 빨리 마르고 닫은 방의 것이 가장 더디다. 물은 어디로 갔는지 다 맞는다', () => {
+  const [open, door, shut] = [[], room(1), room(0)].map((R) => {
+      const w = live([...R, ...[-1, 0, 1].map((x) => ({ kind: '빨래', at: { p: [x, 0, 0] } }))], { S: { 빨래: { wet: 1 } }, T: 20 }),
+        water = () => w.own.things.read.all().filter((o) => o.kind === '빨래').reduce((s, o) => s + (o.s.wet ?? 0) * w.own.things.read.sips(o.k), 0),
+        was = water();
+      w.run(7200);
+      return { w, dry: was - water() };
+    });
+  ok.ok(open.dry > door.dry && door.dry > 1.3 * shut.dry, String([open.dry, door.dry, shut.dry]));
+  const { w } = shut,
+    held = w.own.airs.read.all().reduce((s, o) => s + o.damp * o.C.reduce((a, c) => a + w.bench.from.cells.size(c), 0), 0);
+  ok.ok(Math.abs(held - shut.dry) < 0.05 * shut.dry, String([held, shut.dry]));
+  ok.ok(air(w, IN).has > 1.5 * air(open.w, IN).has);
+});
+test('안문으로 이어진 옆방에는 옅게 번지고, 안문을 닫으면 안 번진다', () => {
+  const by = (door) => {
+    /* 첫 방의 문 너머에 둘째 방이 붙는다 */ const w = live([...room(door), ...room(0, 3.1).slice(1), ...LOGS], { light: FIRE });
+    w.run(600);
+    return [smoke(w, IN), smoke(w, [1, 1.2, 4])];
+  };
+  const [on, off] = [by(1), by(0)];
+  ok.ok(on[1] > 1 && on[1] < on[0] && off[1] === 0 && off[0] > on[0], String([on, off]));
+});
+test('벽을 하나 치우면 고였던 연기가 흩어지고, 지붕을 치우면 방이 아니다', () => {
+  const by = (kind) => {
+      const w = live([...room(0), ...LOGS], { light: FIRE });
+      w.run(600);
+      const was = smoke(w, IN),
+        o = w.find(kind);
+      w.bench.sub.submit([['things.move', o.k, 1, o.at, { p: [6, 0, -6] }]], 0, '치운다');
+      w.run(120);
+      return [was, smoke(w, IN), w.bench.from.room.cell(IN)];
+    },
+    [wall, roof] = [by('벽x'), by('지붕')];
+  ok.ok(wall[1] < 0.3 * wall[0] && wall[1] > 0 && wall[2], String(wall.slice(0, 2)));
+  ok.ok(roof[0] > 100 && roof[1] === 0 && roof[2] === null, String(roof.slice(0, 2)));
+});
+test('저장해 이은 방의 공기는 그대로다', () => {
+  const first = [...room(0), ...LOGS],
+    a = live(first, { light: FIRE });
+  a.run(300);
+  const b = live(first, { saved: a.save() });
+  a.run(300);
+  b.run(300);
+  ok.deepEqual(b.own.airs.read.all(), a.own.airs.read.all());
+  ok.equal(air(b, IN).T, air(a, IN).T);
+});
