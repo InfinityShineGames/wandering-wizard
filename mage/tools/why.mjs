@@ -41,7 +41,7 @@ const w = yard({ n: 12, ...(Y.food ? { food: Y.food } : {}), ...(MEM ? { mut: (l
     return Object.fromEntries(Object.entries(q).filter(([, v]) => v >= 0.05).map(([k, v]) => [k, r(v)]));
   };
 fs.mkdirSync(path.dirname(path.resolve(FILE)), { recursive: true });
-const { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel, odds } = old?.log ?? { picks: [], keeps: [], learned: [], acts: [], kin: {}, beliefs: {}, things: {}, last: {}, body: [], feel: [], odds: [] };
+const { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel } = old?.log ?? { picks: [], keeps: [], learned: [], acts: [], kin: {}, beliefs: {}, things: {}, last: {}, body: [], feel: [] };
 // 닮은 것의 번호를 겪은 모습으로 푼다
 const kinOf = (C, i) => {
   if (i === undefined || i === null || kin[i]) return;
@@ -113,7 +113,7 @@ const wrong = (m, C) => {
 };
 let odd = old?.odd ?? 0,
   skies = old?.skies ?? null,
-  split = 0;
+  split = [];
 const judge = M.judge,
   receive = M.receive;
 M.judge = () => {
@@ -137,10 +137,13 @@ M.judge = () => {
       for (const i of q.kin ?? []) kinOf(S.C, i);
       /* 그 자리에서 달라질 줄 아는 것과, 나중에 올 줄 아는 것 */ for (const [k] of q.by ?? []) for (const x of [k, 'l ' + k]) note(m, S, x);
       const ends = (e) => e && each(e, r);
-      /* 느낌마다 가른 것을 더하면 엔진이 센 값이 되나. 엔진은 「그대로 있으면」을 0.01분으로 끊어 붙들어 두므로 조금은 다르다 */ if (q.gain !== undefined && Math.abs(Object.values(q.share).reduce((s, v) => s + v, 0) + (q.luck ?? 0) - q.toil - q.gain) > 1 + 0.01 * Math.abs(q.gain)) split++;
+      /* 느낌마다 가른 것을 더하면 엔진이 센 값이 되나. 엔진은 「그대로 있으면」을 0.01분으로 끊어 붙들어 두므로 조금은(1초어치 아래) 다르다 */ if (q.gain !== undefined) {
+        const mine = Object.values(q.share).reduce((s, v) => s + v, 0) + (q.luck ?? 0) - q.toil;
+        if (Math.abs(mine - q.gain) > 1.7 + 0.01 * Math.abs(q.gain)) split.push([mine, q.gain, q.t]);
+      }
       return {
         what: c.what, key: c.key, D: r(c.D), sum: three(F.get(c)), wait: three(c.loss?.(60)), stay: c.stay, may: c.may, part: c.part === 'life' ? undefined : c.part, at: c.at?.map((v) => r(v)),
-        /* 기댄 앎과 몫. n 삼키는 만큼, t 내다본 동안(분), go 가는 분, to 그렇게 하면, still 여기 그대로 있으면, gain 그대로 있기보다 덜 견디는 불편과 그것을 느낌마다 가른 share, toil 그 수고, luck 몰라서 해 보는 값, odd 자리 탓(한 시간에) */ by: q.by?.filter(([, x]) => x > 0.05).map(([k, x]) => [k, r(x, 2)]), n: r(q.n, 2), t: r(q.t, 2), go: r(q.go, 2), to: ends(q.to), still: ends(q.still), gain: three(q.gain), luck: three(q.luck), toil: three(q.toil), share: q.share && Object.fromEntries(Object.entries(q.share).filter(([, v]) => Math.abs(v) >= 0.5).map(([g, v]) => [g, three(v)])), odd: q.odd && few(each(q.odd, (v) => v * 60), 0.5), seek: r(q.seek, 0),
+        /* 기댄 앎과 몫. n 삼키는 만큼, t 내다본 동안(분), go 가는 분, to 그렇게 하면, still 여기 그대로 있으면, gain 그대로 있기보다 덜 견디는 불편과 그것을 느낌마다 가른 share, toil 그 수고, luck 몰라서 해 보는 값 */ by: q.by?.filter(([, x]) => x > 0.05).map(([k, x]) => [k, r(x, 2)]), n: r(q.n, 2), t: r(q.t, 2), go: r(q.go, 2), to: ends(q.to), still: ends(q.still), gain: three(q.gain), luck: three(q.luck), toil: three(q.toil), share: q.share && Object.fromEntries(Object.entries(q.share).filter(([, v]) => Math.abs(v) >= 0.5).map(([g, v]) => [g, three(v)])), seek: r(q.seek, 0),
         kin: q.kin, best: r(q.best), win: three(q.win ?? c.win), line: q.kin?.length > 1 ? line(m, S.C, q.kin) : undefined, ...(keyOf(c) === mine ? { mine: 1 } : {}), ...(S.out.includes(c) ? { out: 1 } : {}),
       };
     });
@@ -157,14 +160,7 @@ M.receive = (v) => {
   if (!v.floor) for (const d of v.did) acts.push({ t: v.t, ...act(d.act), sec: d.sec, no: d.no, cut: d.cut, n: r(d.n, 2), got: d.got.length ? d.got.map((q) => [q.like, r(q.n, 2)]) : undefined });
   if (!v.floor) for (const f of v.felt) if (acts.at(-1)?.felt !== f.what || v.t - acts.at(-1).t > 60) acts.push({ t: v.t, felt: f.what });
   const a = receive(v),
-    o = looked.get(m),
-    /* 자리 탓이 달라졌나. 어느 돌아봄에서 왔는지(내다본 것 · 정말)를 함께 적는다. 내다본 것은 0 아래로도 갈 수 있다. 마음이 센 그대로 둔다 */ blame = JSON.stringify(m.odd ?? {});
-  if (blame !== last.odd) {
-    const guess = (g) => o && r((o.was[g] ?? 0) + o.L.reduce((s, c) => s + (c.b?.[g] ?? 0) * c.x, 0)),
-      before = odds.at(-1)?.[1] ?? {};
-    odds.push([m.t, Object.fromEntries(Object.entries(m.odd).map(([g, q]) => [g, { p: [r(q.p[0]), r(q.p[2])], v: r(q.v * 60), r: r(q.r), ...(q.t === m.t && o ? { at: q.t, why: [r(o.was[g]), guess(g), r(o.now[g]), o.t - o.from] } : { at: q.t, why: before[g]?.why }) }]))]);
-    last.odd = blame;
-  }
+    o = looked.get(m);
   if (o && o !== was && o.know.length) {
     const pred = {};
     for (const c of o.L) for (const g in c.b ?? {}) if (o.now[g] !== undefined) pred[g] = (pred[g] ?? 0) + c.b[g] * c.x;
@@ -194,6 +190,7 @@ const shot = () => {
     things[i].L.push([t, null]);
     last[i] = 'x';
   }
+  /* 숨진 몸이 다 타거나 흙이 되어 없어졌다 */ if (!w.T.of(me)) return (gone = true);
   const at = w.T.at(me, t),
     b = w.own.bodies.read.of(me),
     s = [r(at.p[0], 2), r(at.p[2], 2), w.T.pose(me), !b.alive ? 2 : b.asleep ? 1 : 0, r(Math.atan2(2 * (at.q[0] * at.q[2] + at.q[3] * at.q[1]), 1 - 2 * (at.q[0] * at.q[0] + at.q[1] * at.q[1])), 1)];
@@ -212,18 +209,20 @@ const at = (() => {
     return '';
   }
 })();
-const put = () => fs.writeFileSync(FILE, JSON.stringify({ yard: YARD, mem: MEM ? path.basename(MEM, '.json') : '', start, H, t0, end: now(), ...(broke ? { broke } : {}), at, see: SEE, nature: each(M.save().nature, (v) => r(v, 2)), kinds: { ...kinds(), 개울물: { flows: 1, hue: K.kinds.개울물.hue } }, skies, odd, picks, keeps, learned, acts, things, body, feel, kin, beliefs, odds })),
+const put = () => fs.writeFileSync(FILE, JSON.stringify({ yard: YARD, mem: MEM ? path.basename(MEM, '.json') : '', start, H, t0, end: now(), ...(gone ? { gone: 1 } : {}), ...(broke ? { broke } : {}), at, see: SEE, nature: each(M.save().nature, (v) => r(v, 2)), kinds: { ...kinds(), 개울물: { flows: 1, hue: K.kinds.개울물.hue } }, skies, odd, picks, keeps, learned, acts, things, body, feel, kin, beliefs })),
   keep = () => {
-    fs.writeFileSync(SAVE + '~', zlib.gzipSync(JSON.stringify({ world: w.save(), log: { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel, odds }, odd, skies, ids: [...ids], next }), { level: 1 }));
+    fs.writeFileSync(SAVE + '~', zlib.gzipSync(JSON.stringify({ world: w.save(), log: { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel }, odd, skies, ids: [...ids], next }), { level: 1 }));
     fs.renameSync(SAVE + '~', SAVE);
   };
-let broke = null;
+let broke = null,
+  gone = false;
 let quiet = 0,
   next = old?.next ?? t0;
 const began = Date.now();
 let kept = began;
 while (now() < end) {
   quiet = shot() ? 0 : quiet + 1;
+  if (gone) break;
   if (now() >= next) {
     const s = w.bench.sense.near(me);
     feel.push([now(), ...['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'].map((g) => r(s.self.g[g], 0)), r(s.light ?? 0, 2), r(s.self.sick, 0), r(Math.min(100, Object.values(s.self.wounds ?? {}).reduce((a, v) => a + v, 0)), 0)]);
@@ -242,8 +241,11 @@ while (now() < end) {
     break;
   }
 }
-if (!broke) shot();
+if (!broke && !gone) shot();
 put();
 if (!broke) keep();
-if (split) console.log(`느낌마다 가른 값이 엔진의 값과 다른 것이 ${split}개다. peek.js 의 bears 를 price.js 의 cost 에 맞춘다`);
-console.log(broke ? `세계가 ${((broke.t - t0) / 3600).toFixed(2)}시간에 멈췄다: ${broke.why}` : '끝까지 살았다: ' + FILE);
+if (split.length) console.log(`느낌마다 가른 값이 엔진의 값과 다른 것이 ${split.length}개다(${split.slice(0, 5).map(([a, b, t]) => `${r(a)} 와 ${r(b)}, ${r(t, 3)}분`).join(' · ')}). 크게 다르면 peek.js 의 bears 를 price.js 의 cost 에 맞춘다`);
+if (gone) console.log(`${((now() - t0) / 3600).toFixed(2)}시간에 숨진 몸이 다 타거나 흙이 되어 없어졌다`);
+const dead = body.find((b) => b[4] === 2);
+if (dead) console.log(`${((dead[0] - t0) / 3600).toFixed(2)}시간에 숨졌다`);
+console.log(broke ? `세계가 ${((broke.t - t0) / 3600).toFixed(2)}시간에 멈췄다: ${broke.why}` : '끝까지 돌았다: ' + FILE);
