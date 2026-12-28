@@ -38,7 +38,6 @@ export const make = ({ blocks, rev, sky, things, time, ground }) => {
     return [(d[0] / n) * w - m[0], -m[1], (d[1] / n) * w - m[2]];
   };
   return {
-    round,
     open,
     at: (p) => sky.wind() * open(p),
     /* 그것의 겉을 스치는 공기의 빠르기(m/s) */ over: (k) => {

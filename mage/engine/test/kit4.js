@@ -36,8 +36,8 @@ export const wild = (sky, more = {}) => ({
   top: { ash: '재', ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 } }, damp: 0.4, draws: [], ...more.ground }, sky: sky && steady(sky), ...more.top },
 });
 export const quiet = (key, p, x) => man(key, p, x);
-export const scene = (first, { sky, people = [], plans = {}, ground: g = ground(), more, light = [], saved, think } = {}) => {
-  const w = world(people, first, plans, { ground: g, more: wild(sky, more), saved, think }),
+export const scene = (first, { sky, people = [], plans = {}, ground: g = ground(), more, light = [], saved, think, salt } = {}) => {
+  const w = world(people, first, plans, { ground: g, more: wild(sky, more), saved, think, salt }),
     { own, sub, from } = w.bench,
     find = (kind, n = 0) => own.things.read.all().filter((o) => o.kind === kind)[n];
   if (!saved) for (const [kind, n] of light) {

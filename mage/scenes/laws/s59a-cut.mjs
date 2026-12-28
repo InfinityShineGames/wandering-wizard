@@ -1,0 +1,20 @@
+import { yard, live, one, push, rest, give, show, tweak, safe, r, ENG } from './lib59a.mjs';
+const only = process.argv[2], S = (n, f) => (!only || n === only) && safe(n, f);
+const act = (dir = [1, 0, 0]) => ({ dir, size: 1, S: 12 });
+const mill = (fix, p, more = []) => { const w = live(tweak(yard('sky', { first: [{ kind: '맷돌', at: { p: [0, 0, 0] } }, { kind: '밀', n: 1, at: { p } }, ...more], people: [one(1, [0, 0, 1], { dir: [0, -1] })] }), fix ?? (() => {})), { plans: {} }); w.run(1); const m = w.bench.from.works.meets(w.k(1), act(), null, w.all('맷돌')[0].k, [0, 0.86, 0.5]); return { 갈리나: !!m?.run, 짝kg: m?.c.w, 밀자리: w.T.at(w.all('밀')[0].k, 1).p, 먹힘: m?.run ? w.bench.from.works.mashes(m.c, act(), m.k).vc : 0 }; };
+S('표시', () => { const spin = (i) => (t, k) => { const P = k.kinds.맷돌.parts; P.forEach((p) => delete p.spin); P[i].spin = 1; }; for (const [i, n] of [[5, '위짝'], [4, '아래짝'], [0, '나무 다리'], [6, '축']]) show('도는 조각이라 적은 것', n, mill(spin(i), [0, 0.9, 0.37])); show('밀이 위짝 등 위(가운데)', mill(null, [0, 0.9, 0.37])); show('밀이 아래짝 가장자리(위짝 밖)', mill(null, [0, 0.83, 0.64])); });
+S('손돌', () => { const w = live(yard('sky', { first: [{ kind: '밀', n: 1, at: { p: [0, 0, 0] } }] }), { plans: {} }), k = w.all('밀')[0].k; for (const [n, c, d] of [['손에 쥔 돌 5kg 을 옆으로 비빔', { w: 5, th: 0.05, wd: 0.05, hard: 1e9, tip: 0 }, [1, 0, 0]], ['같은 돌로 내려침', { w: 5, th: 0.05, wd: 0.05, hard: 1e9, tip: 0 }, [0, -1, 0]], ['맷돌만 한 돌 149kg 넓이 0.52 를 옆으로', { w: 148.7, th: 0.05, wd: 0.52, hard: 1e9, tip: 0 }, [1, 0, 0]], ['같은 것, 도는 것으로', { w: 148.7, th: 0.009, wd: 0.52, hard: 1e9, tip: 0, run: 1 }, [1, 0, 0]]]) show(n, w.bench.from.works.mashes(c, act(d), k)?.vc); });
+S('무더기', () => { for (const n of [9, 9.6, 9.8, 10.5]) { const W = live(yard('sky', { first: [{ kind: '흙', n, at: { p: [0, 0, 0] }, s: { wet: 0.6 } }] }), { plans: {} }); give(W, '흙', { knead: 2e4 * n }); W.run(1); const o = W.all('흙')[0]; show('다 치댄 젖은 흙 kg', n, { 섬: !!o.shape, Pa: W.T.firm(o.k) }); } });
+S('대야', () => { for (const fine of [0, 30000, 126700]) { const w = live(yard('sky', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '밀', n: 1, at: { in: 0 }, ...(fine ? { s: { fine } } : {}) }, { kind: '물', n: 2, at: { in: 0 } }] }), { plans: {} }); const Q = []; for (let i = 0; i < 3; i++) { w.run(600); const q = w.all('밀')[0]; Q.push(q.s.wet ?? 0); } show('대야 물에 담근 밀 fine', fine, '10분마다 찬 몫', Q); } });
+S('주검', () => { const w = live(yard('sky', { first: [], people: [one(1, [0, 0, 1], {})] }), { plans: {} }), k = w.k(1), a = w.T.kg(k); w.own.bodies.do.die?.(k, w.own.time.read.now(), '몸이 씀'); w.own.things.do.turn(k, { rot: 1 }); show('주검 무게', a, '→', w.T.kg(k), w.T.mix(w.T.of(k)).wanes); });
+// 빼 보기: 엔진마다 같은 열 가지
+S('빼기', () => { const o = {}; const W = (first, x = {}, f) => live(tweak(yard('sky', { first, ...x }), f ?? (() => {})), { plans: {} }); const tr = (n, f) => { try { o[n] = f(); } catch (e) { o[n] = '!' + e.message.slice(0, 40); } };
+  tr('밀에 60kJ → mm', () => { const w = W([{ kind: '밀', n: 1, at: { p: [0, 0, 0] } }]); give(w, '밀', { crush: 6e4 }); w.run(1); return w.T.grain(w.all('밀')[0].k) * 1000; });
+  const F = { fine: 126700 };
+  tr('간 밀 1kg 이 주는 kcal(날것)', () => { const w = W([{ kind: '밀', n: 1, s: F, at: { p: [0, 0, 0] } }]); return w.T.meal(w.all('밀')[0]).kcal; });
+  tr('간 밀이 머금는 물', () => { const w = W([{ kind: '밀', n: 1, s: F, at: { p: [0, 0, 0] } }]); return w.T.sips(w.all('밀')[0].k); });
+  const dough = (kind, s) => { const w = W([{ kind, n: 2, s, at: { p: [0, 0, 0] } }]); give(w, kind, { knead: 6e4 }); w.run(1); const q = w.all(kind)[0]; return [!!q.shape, w.T.firm(q.k), q.s.knit ?? 0]; };
+  tr('간 밀 반죽', () => dough('밀', { ...F, wet: 0.45 })); tr('젖은 흙', () => dough('흙', { wet: 0.6 }));
+  tr('맷돌', () => mill(null, [0, 0.9, 0.37]).갈리나);
+  tr('다 썩은 빵 · 밀 · 채소 kg', () => { const w = W(['빵', '밀', '채소'].map((kind, i) => ({ kind, n: 1, s: { rot: 1 }, at: { p: [i, 0, 0] } }))); return ['빵', '밀', '채소'].map((k) => w.T.kg(w.all(k)[0].k)); });
+  show(ENG.split('/').pop(), o); });
