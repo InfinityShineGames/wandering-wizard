@@ -45,6 +45,7 @@ export const mix = (of, stuff) => {
     /* 젖으면 붙는 만큼, 다 불리는 데 드는 물(kg). 마른 것 1kg에서 */ glue: sum((r) => r.glue) / dry,
     drinks: sum((r) => r.drinks) / dry,
     /* 흐르는 성분의 끈끈함(Pa·s) */ visc: R.find(([, r]) => r.visc)?.[1].visc,
+    /* 녹고 어는 줄 [온도, 몫, 1kg을 녹이는 열, 물인가]. 낮은 온도부터 */ melts: R.flatMap(([x, r]) => (r.melts ? [[r.melts[0], x, r.melts[1], r.boils !== undefined]] : [])).sort((a, b) => a[0] - b[0]),
     rows: R,
   };
 };
@@ -52,11 +53,10 @@ export const mix = (of, stuff) => {
 // 낮은 데서 녹는 것이 다 녹은 뒤에 높은 데서 녹는 것이 녹으므로 수 하나로 어느 것이 얼마나 녹았는지가 정해진다
 export const thaws = (m, u, water, thaw = 0) => {
   let more = Math.max(0, thaw * u);
-  return m.rows
-    .flatMap(([x, r]) => (r.melts ? [[r.melts[0], r.boils === undefined ? u * x : water, r.melts[1]]] : []))
-    .sort((a, b) => a[0] - b[0])
-    .map(([at, kg, L]) => {
-      const J = kg * L;
+  return m.melts
+    .map(([at, x, L, wet]) => {
+      const kg = wet ? water : u * x,
+        J = kg * L;
       /* 20도에서 녹아 있는 것은 언 만큼 모자라고, 굳어 있는 것은 녹은 만큼 들었다 */ const got = at < MILD ? Math.max(0, J + Math.min(0, thaw * u)) : Math.min(J, more);
       if (at >= MILD) more -= got;
       return { at, J, in: got, /* 여느 모습과 달라진 무게: 언 물, 녹은 기름 */ odd: L ? (at < MILD ? J - got : got) / L : 0, ice: at < MILD };

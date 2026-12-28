@@ -3,14 +3,14 @@
 import { PACK } from '../0-kernel/mash.js';
 import { able, dies, fronts, pace, turned, warm } from '../0-kernel/stuff.js';
 export const needs = {
-  read: ['things.all', 'things.of', 'things.thaws', 'things.still', 'things.kept', 'things.cave', 'joins.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now', 'sky.air'],
+  read: ['things.all', 'things.of', 'things.thaws', 'things.still', 'things.kept', 'things.cave', 'joins.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now'],
   submit: ['things.turn', 'things.shape'],
 };
 const /* 고인 것이 퍼지다 멎는 두께(m): 겉이 당기는 힘과 제 무게가 맞서는 데. 녹은 밀랍 3.3mm */ POOL = 0.0033,
   /* 다 누레진 것을 1로, 이만큼까지 검어진다 */ BLACK = 3,
   /* 숯이 되는 [온도, 초]: 300도의 얇은 것이 열 분이다(나무를 볶는 온도 200 ~ 300도의 값). 잠정 */ COALS = [200, 614400];
 export const make = (read, submit, truth, known) => {
-  const { things, fire, time, sky, joins } = read;
+  const { things, fire, time, joins } = read;
   // 굳어 있던 것이 녹아 남은 것끼리 안 닿게 되면 제 모양으로 못 서고, 그릇이 받치는 데까지 퍼진다. 식으면 퍼진 그대로 굳는다
   const melts = (o) => {
     const f = things.form(o.k);
@@ -22,10 +22,10 @@ export const make = (read, submit, truth, known) => {
       h = V / (w * w);
     return f.hi[1] - f.lo[1] > 1.1 * h ? [['things.shape', o.k, [{ block: [0, h / 2, 0], h: [w / 2, h / 2, w / 2], fill: 1 }]]] : [];
   };
-  const one = (o, T, t, air) => {
+  const one = (o, T, t) => {
     const m = things.mix(o);
     if (!(m.sets.length || m.browns.length || m.heat) || fire.of(o.k)) return [];
-    const heat = o.s.heat ?? air,
+    const heat = o.s.heat,
       core = o.s.core ?? heat,
       h = things.form(o.k).half,
       d = {};
@@ -37,8 +37,7 @@ export const make = (read, submit, truth, known) => {
       const n = turned(m.sets, mid, T);
       if (n > 1e-6) d.set = Math.min(can - set, can * n);
     }
-    /* 곰팡이와 세균에게 따뜻했던 만큼과 그렇게 제 온도로 잰 동안(초). 썩는 법칙이 정각에 거둔다 */ if (m.food > 0) d.kept = T;
-    if (m.food > 0) ((v) => v > 1e-6 && (d.brood = v))(T * warm(heat));
+    /* 곰팡이와 세균이 제 온도에서 는 동안(초). 썩는 법칙이 정각에 거둔다 */ if (m.food > 0 && warm(heat) > 0) d.brood = T * warm(heat);
     /* 산 속과, 거기 살던 곰팡이와 세균이 함께 죽는다 */ const kill = dies(mid, T);
     for (const x of kill > 0 ? ['dead', 'clean'] : []) if ((o.s[x] ?? 0) < 1 - 1e-6) d[x] = (1 - (o.s[x] ?? 0)) * kill;
     const face = heat + (o.s.skin ?? 0),
@@ -54,12 +53,11 @@ export const make = (read, submit, truth, known) => {
   };
   return {
     run: (T) => {
-      const t = time.now(),
-        air = sky.air(t);
+      const t = time.now();
       /* 물건마다 저 하나만 보므로 차례를 타지 않는다. 재가 된 것은 한 무더기로 합쳐질 수 있어 그때그때 다시 본다 */ for (const { k } of things.all()) {
         const o = things.of(k);
-        if (!o || (o.s.heat === undefined && o.s.core === undefined)) continue;
-        const ops = [...one(o, T, t, air), ...(fire.of(k) ? [] : melts(o))];
+        if (!o) continue;
+        const ops = [...one(o, T, t), ...(fire.of(k) ? [] : melts(o))];
         if (ops.length) submit(ops, k);
       }
     },

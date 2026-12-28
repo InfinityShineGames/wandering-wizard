@@ -59,6 +59,26 @@ test('돌이 물에 떨어지면 물이 튀어 가까운 사람을 적신다. �
   ok.ok(behind([]) > 0.05 && behind([{ kind: '울', at: { p: [0, 0, 3.5] } }]) === 0, [behind([]), behind([{ kind: '울', at: { p: [0, 0, 3.5] } }])].join());
   /* 짝: 물이 없으면 튈 것이 없다 */ ok.equal(wet(drop('큰돌', 6, { p: [0, 1.2] })), 0);
 });
+test('튄 물은 무엇이든 적신다. 사람도 살덩이도 나무도 보이는 넓이만큼 받고, 먼 것은 안 젖는다', () => {
+  const K = { ...M, kinds: { ...kinds, 선살: { mat: '살', parts: [{ block: [0, 0.75, 0], h: [0.14, 0.75, 0.14] }] }, 짚둥치: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }], fill: 0.1 } } },
+    w = world([man(1, [0, 0, 3.3], { dir: [0, -1] })], [{ kind: '큰돌', at: { p: [7, 0, 7] } }, { kind: '선살', at: { p: [0.9, 0, 3.3] } }, { kind: '짚둥치', at: { p: [-0.9, 0, 3.3] } }, { kind: '짚둥치', at: { p: [0, 0, 7] } }], { 1: [[rest(99)]] }, { more: K, ground: pond(2) });
+  throwIn(w, '큰돌', [0, 5.9, 1.2]);
+  w.run(6);
+  const got = (k) => (w.T.of(k).s.wet ?? 0) * w.T.sips(k),
+    [near, far] = all(w, '짚둥치').sort((a, b) => ((z) => z(a) - z(b))((o) => w.T.at(o.k, w.own.time.read.now()).p[2]));
+  ok.ok(got(w.k(1)) > 0.03 && got(all(w, '선살')[0].k) > 0.03 && got(near.k) > 0.01 && got(far.k) === 0, [w.k(1), all(w, '선살')[0].k, near.k, far.k].map(got).join());
+});
+test('물결은 떠 있는 것이면 산 몸도 숨진 몸도 민다', () => {
+  for (const die of [0, 1]) {
+    const w = world([man(1, [1.6, -0.45, 0], { at: { pose: 'lie' } })], [{ kind: '큰돌', at: { p: [7, 0, 7] } }], { 1: [[rest(99)]] }, { /* 물보다 가벼운 살 */ more: { ...M, mats: { ...mats, 살: { ...mats.살, dens: 940 } } }, ground: pond(2) }),
+      k = w.k(1);
+    if (die) w.own.bodies.do.die(k, 36000, 'x');
+    throwIn(w, '큰돌', [0, 5.9, 0]);
+    w.run(6);
+    const P = w.own.ledger.read.lines().flatMap((l) => (l.ops ?? []).filter((o) => o[0] === 'blows.put' && o[1].on === k).map((o) => o[1].P));
+    ok.ok(Math.max(0, ...P) > 5, die + ' ' + P.join());
+  }
+});
 test('물결은 떠 있는 것을 민다. 살며시 들어간 것은 튀지 않는다', () => {
   const log = { kind: '토막', at: { p: [1.6, -0.2, 0] } },
     far = (h, kind = '큰돌') => at(drop(kind, h, { d: 2, first: [log] }), '토막')[0] - 1.6;

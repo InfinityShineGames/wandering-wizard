@@ -49,9 +49,10 @@ export const stir = (P, stuff, air, wring) => {
   put('burnt', ash / (kg || 1));
   put('rot', r);
   if (!wring && water > 0) put('sere', gone / water);
-  /* 잘아진 것은 틈이 붙드는 물이 더해지는 크기로 친다 */ const same = (k) => P.every((p) => (p.s[k] ?? 0) === (P[0].s[k] ?? 0));
-  if (same('fine')) put('fine', P[0].s.fine ?? 0);
-  else put('fine', spentOn(P[0].grain, pores(mean(U, (i) => holds(fineness(P[i].grain, P[i].s.fine ?? 0, P[i].bond))) ?? holds(P[0].grain)), P[0].bond));
+  /* 잘아진 것은 틈이 붙드는 물이 더해지는 크기로 친다. 알갱이가 없는 것(물)은 크기를 안 바꾼다 */ const S = P.flatMap((p, i) => (p.grain ? [i] : [])),
+    g = S[0];
+  if (S.every((i) => (P[i].s.fine ?? 0) === (P[g].s.fine ?? 0) && P[i].grain === P[g].grain)) put('fine', P[g]?.s.fine ?? 0);
+  else put('fine', spentOn(P[g].grain, pores(mean(S.map((i) => U[i]), (j) => holds(fineness(P[S[j]].grain, P[S[j]].s.fine ?? 0, P[S[j]].bond))) ?? holds(P[g].grain)), P[g].bond));
   if (!wring && film > 0) put('wet', Math.min(1, film / each((i) => U[i] * P[i].sip)));
   /* 썩으며 풀려난 질소도 같다 */ const rich = (f) => sum(food.map((n) => f(n) * (stuff[n].nitrogen ?? 0)));
   put('freed', each((i) => rich((n) => has(i, n)) * rot(i) + U[i] * (P[i].s.freed ?? 0)) / (u || 1) - rich((n) => of[n]) * r);

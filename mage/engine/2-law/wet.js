@@ -1,33 +1,15 @@
-// 젖고 마른다. 고인 물과 담긴 물이 적시고(떨어지는 물은 flow 와 puddle), 볕과 바람이 말린다. 놓인 것도 자라는 것도 입은 것도 몸도 같다. 날것이 품은 물은 껍질이 새는 만큼, 속에서 겉으로 나오는 만큼만 나간다. 불에 마르는 것은 heat 가 센다
+// 젖는다. 고인 물과 담긴 물이 적시고(떨어지는 물은 flow 와 puddle), 겉의 물이 속으로 든다. 마르는 것은 온도와 함께 푸니 heat 하나가 센다
 import { flow } from '../0-kernel/share.js';
 export const needs = {
-  read: ['things.of', 'things.visc', 'things.all', 'things.sips', 'things.own', 'things.lost', 'things.form', 'bodies.of', 'time.now', 'ground.depth', 'from.burn', 'from.soak', 'from.face', 'from.sunk', 'from.bath', 'from.sea'],
+  read: ['things.of', 'things.visc', 'things.all', 'things.sips', 'things.own', 'things.lost', 'things.form', 'ground.depth', 'from.burn', 'from.soak', 'from.sunk', 'from.sea'],
   submit: ['things.turn', 'things.lose', 'ground.pour', 'ground.bake'],
 };
-const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
-  /* 물건은 이만큼마다 한 번 센다(초) */ TEN = 600;
 export const make = (read, submit, truth, known) => {
-  const { things, bodies, time, ground, from } = read,
+  const { things, ground, from } = read,
     { kinds } = known,
-      C = known.ground.C,
-      sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
+    C = known.ground.C,
+    sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
   const mat = (o) => truth.mats[kinds[o.kind].mat];
-  // 드러난 물이 T 초 동안 나간다(0보다 작으면 든다). 겉이 만나는 바람과 볕은 1-world/2-from/face.js 가 잰다. 제 온도가 있는 것은 온도와 함께 풀어야 하므로 heat 가 한다
-  const dry = (o, t, T) => {
-    if (o.s.heat !== undefined) return;
-    const w = from.face.water(o.k);
-    if (!w) return;
-    /* 그릇의 물에 잠긴 데는 공기에 안 드러난다 */ const out = o.at.in === undefined ? 1 : 1 - (from.bath(o.k)?.part ?? 0),
-      kg = out * from.face.still(o.k, T);
-    if (w.what === 'pool') return void (kg > 1e-7 && submit([['things.lose', o.k, Math.min(o.n, kg), o.at, truth.why.air]], o.k));
-    if (w.what === 'film') {
-      const d = Math.max(-(o.s.wet ?? 0), Math.min(1 - o.s.wet, -kg / things.sips(o.k)));
-      return void (Math.abs(d) > 1e-6 && submit([['things.turn', o.k, { wet: d }, truth.why.air]], o.k));
-    }
-    const s = o.s.sere ?? 0,
-      d = cl(kg / (things.own(o.k) + things.lost(o.k)), -s, 1 - s);
-    if (Math.abs(d) > 1e-6) submit([['things.turn', o.k, { sere: d }, truth.why.air]], o.k);
-  };
   // 잠긴 조각의 겉 가운데 물에 닿은 넓이(㎡). 밑을 보는 낯은 얇은 물에도 다 닿고, 옆은 잠긴 만큼, 위는 다 잠겨야 닿는다
   const touch = (x) => {
     const S = [[x.u, x.h[1] * x.h[2]], [x.v, x.h[0] * x.h[2]], [x.w, x.h[0] * x.h[1]]],
@@ -37,7 +19,7 @@ export const make = (read, submit, truth, known) => {
   // 닿은 물 [{ sea 담긴 물 · c 고인 물의 칸, part 겉 가운데 거기 닿은 몫 }]. 넓은 조각은 걸친 칸마다의 물을, 한 그릇에 든 물 여럿은 든 만큼씩 만난다. 아무 데도 안 닿았으면 제 겉의 물(own)이 속으로 든다
   const meets = (o) => {
     const f = things.form(o.k),
-      skin = Math.max(1e-9, f.skin * (f.flows ? 1 : o.n)),
+      skin = Math.max(1e-9, f.skin * o.n),
       L = from.sunk(o.k).flatMap((x) => {
         const part = Math.min(1, touch(x) / skin);
         if (x.of) return ((W) => ((kg) => W.map((q) => ({ sea: q.k, part: (part * q.n) / kg })))(sum(W.map((q) => q.n))))(x.of.map(things.of));
@@ -88,11 +70,8 @@ export const make = (read, submit, truth, known) => {
   };
   return {
     run: (T) => {
-      const t = time.now(),
-        L = things.all().filter((o) => o.at.gut === undefined && o.at.twig === undefined);
+      const L = things.all().filter((o) => o.at.gut === undefined && o.at.twig === undefined);
       take(L.filter((o) => things.visc(o.k) === undefined).map((o) => [o, meets(o)]), T);
-      /* 마르는 것은 더디므로 열 분에 한 번 센다 */ if (t % TEN) return;
-      for (const { k } of L) ((o) => o && dry(o, t, TEN))(things.of(k));
     },
   };
 };

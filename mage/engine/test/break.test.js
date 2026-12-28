@@ -243,3 +243,25 @@ test('한 번 떨어진 일은 한 번 쓴다. 흙에 박히며 쓴 만큼은 �
   const [soft, firm] = [1.4e6, 1e12].map(run);
   ok.ok(soft[0] < 3 && firm[0] > 9 && soft[1] < firm[1], JSON.stringify([soft, firm]));
 });
+test('한 번에 못 깨는 세기도 거듭 맞으면 깨진다. 버티는 힘에 가까울수록 몇 번 만에, 멀면 아무리 맞아도 멀쩡하다. 깨진 조각은 새것이다', () => {
+  const many = (kind) => {
+    const hits = (E, most) => {
+        const w = world([man(1, [-3, 0, 0])], [{ kind, at: { p: [0, 0, 0] } }], { 1: [[rest(9999)]] }, { more: bring([kind]) });
+        w.run(1);
+        for (let i = 1; i <= most; i++) {
+          const o = all(w, kind)[0],
+            f = w.T.form(o.k),
+            p = w.T.at(o.k, w.own.time.read.now()).p;
+          w.bench.sub.submit([['blows.put', { on: o.k, p: [p[0], p[1] + f.hi[1] / 2, p[2] + f.lo[2]], dir: [0, 0, 1], J: E, P: Math.sqrt(6 * E), E, round: 0.03, hard: 1e9 }]]);
+          w.run(1);
+          if (all(w, kind).length > 1 || broke(w, kind)) return [i, all(w, kind).every((x) => !x.marks?.worn)];
+        }
+        return [Infinity, true];
+      };
+    let lo = 1e-4, hi = 200;
+    for (let i = 0; i < 24; i++) hits(Math.sqrt(lo * hi), 1)[0] === 1 ? (hi = Math.sqrt(lo * hi)) : (lo = Math.sqrt(lo * hi));
+    /* 힘은 세기의 제곱근을 따른다 */ return [0.99, 0.93, 0.7].map((r) => hits(hi * r * r, 200));
+  };
+  const [near, mid, far] = many('솥');
+  ok.ok(near[0] <= 3 && mid[0] > 20 && mid[0] < 60 && far[0] === Infinity && near[1] && mid[1], JSON.stringify([near, mid, far]));
+});
