@@ -8,7 +8,7 @@
 //   node tools/issues.mjs fix <번호> <커밋> [고친 이]   그 커밋에서 고쳤다. 아직 확인된 것이 아니다
 //   node tools/issues.mjs ran <번호> 그대로|풀림 "<값>" [돌린 이]   지금 커밋에서 다시 돌려 봤다. 풀림이면 「확인됨」, 그대로면 「열림」이 된다. 고친 이와 맡은 이는 풀림을 못 적는다
 //   node tools/issues.mjs ran <번호> 못돌림 "<오류>"   장면이 낡아 서지 못했다. 그대로도 풀림도 아니므로 다시 돌린 것으로 치지 않는다. 장면을 고치거나 새로 짓고 아래로 적는다
-//   node tools/issues.mjs scene <번호> "<명령>"       다시 돌릴 명령을 바꾼다
+//   node tools/issues.mjs scene <번호> "<명령>"|없음   다시 돌릴 명령을 바꾼다. 아무것도 안 재게 된 명령은 없앤다
 //   node tools/issues.mjs set <번호> 열림|버림 "<까닭>"   도로 열거나 버린다
 //   node tools/issues.mjs check [번호]             적어 둔 명령을 다시 돌려 본다. 하나에 60초까지. 번호가 없으면 다시 돌려 볼 때가 된 것을 차례로
 //   node tools/issues.mjs where                    합치며 밀린 줄 번호를 그 줄의 글(line)로 다시 찾아 적는다. 못 찾은 것은 이름을 댄다
@@ -85,8 +85,10 @@ const same = (a, b) => !!a && !!b && a.split(' · ').some((x) => b.split(' · ')
 /* 보고에 쓸 한 줄. since 부터 적힌 것이 새것이다 */ export const brief = (L, since, now = Date.now()) => {
   const B = L.filter((o) => o.kind === '막는 것' && o.state === '열림'),
     day = stamp(now).slice(0, 10),
-    O = old(L, now);
-  return `막는 것 ${B.length}, 그 가운데 새것 ${B.filter((o) => o.at >= since).length}, 오늘 풀린 것 ${L.filter((o) => o.kind === '막는 것' && o.state === '확인됨' && o.ran?.when?.startsWith(day)).length}. 모든 열린 것 ${L.filter((o) => o.state === '열림').length}, 딴 이의 확인을 기다리는 고침 ${L.filter((o) => o.state === '고침').length}. ${AGE}시간 넘게 안 돌려 본 막는 것 ${O.cold.length}`;
+    O = old(L, now),
+    done = L.filter((o) => o.kind === '막는 것' && o.state === '확인됨' && o.ran?.when?.startsWith(day)),
+    /* 설계 글만 고쳐 글에서 확인한 것은 세계가 나아진 것이 아니다 */ paper = done.filter((o) => o.how?.startsWith('글에만')).length;
+  return `막는 것 ${B.length}, 그 가운데 새것 ${B.filter((o) => o.at >= since).length}, 오늘 풀린 것 ${done.length}${paper ? `(설계 글만 ${paper})` : ''}. 모든 열린 것 ${L.filter((o) => o.state === '열림').length}, 딴 이의 확인을 기다리는 고침 ${L.filter((o) => o.state === '고침').length}. ${AGE}시간 넘게 안 돌려 본 막는 것 ${O.cold.length}`;
 };
 /* 두 쪽이 따로 고친 장부를 하나로. 한쪽만 고친 칸은 고친 쪽, 둘 다 고친 줄은 나중에 손댄 쪽을 둔다. 번호가 같은 딴 지적은 가지의 것에 새 번호를 준다 */ const touched = (o) => [o.at, o.fix?.when, o.ran?.when, o.gave, o.when].filter(Boolean).sort().at(-1) ?? '';
 export const merge = (B, K, O, { key = 'id', name = (o) => o.what, next } = {}) => {
@@ -134,7 +136,7 @@ const nextId = (L, head) => `${head}-${Math.max(0, ...L.map((o) => +(String(o.id
   const b = git('rev-parse', '--abbrev-ref', 'HEAD');
   return ['wip-mind', 'main'].includes(b) ? '메인' : b.startsWith('wip-') ? b.slice(4) : path.basename(git('rev-parse', '--show-toplevel')).replace(/^wt/, '');
 };
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+if (fs.existsSync(process.argv[1] ?? '') && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const [cmd, ...A] = process.argv.slice(2),
     stop = (s) => (console.error(s), process.exit(1)),
     L = cmd === 'join' ? [] : ledger(),
@@ -202,9 +204,10 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     if (o.state === '열림' && o.kind === '막는 것' && !o.owner) console.log(`맡은 이가 없다. 다음 검토가 안 뜬다. issues.mjs give ${o.id} <이름>`);
   } else if (cmd === 'scene') {
     const o = find(A[0]);
-    if (!(A[1]?.length > 4)) stop('scene <번호> "<명령>"');
-    (o.check = A[1]), save();
-    console.log(line(o) + '\n      ' + o.check);
+    if (!(A[1]?.length > 1)) stop('scene <번호> "<명령>"|없음');
+    A[1] === '없음' ? delete o.check : (o.check = A[1]);
+    save();
+    console.log(line(o) + '\n      ' + (o.check ?? '돌릴 명령이 없다'));
   } else if (cmd === 'set') {
     const o = find(A[0]);
     if (!['열림', '버림'].includes(A[1])) stop(`set 으로는 열림과 버림만 적는다. 고쳤으면 fix ${o.id} <커밋>, 돌려 봤으면 ran ${o.id} 그대로|풀림 "<값>"`);

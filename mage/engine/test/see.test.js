@@ -29,7 +29,7 @@ test('눈보다 높은 데 놓인 작은 것도 가리는 것이 없으면 보�
   for (const h of [0.6, 1.2, 1.9, 2.6]) ok.ok(see(h) && !see(h, [{ kind: '가림', at: { p: [0, 0, 1.5] } }]), String(h));
 });
 test('김은 겉의 물이 찬 공기에 닿을 때 난다. 마른 것은 아무리 뜨거워도 김이 없고, 같은 물도 공기가 더우면 김이 안 보인다', () => {
-  const steam = (s, air, kind = '돌') => !!look([{ kind, at: { p: [0, 0, 2] } }], { sky: { air: { day: air, night: air - 6 } }, turn: (w) => w.own.things.do.turn(w.T.all().find((o) => o.kind === kind).k, s) }).at(0)?.look?.steam;
+  const steam = (s, air, kind = '돌') => !!look([{ kind, at: { p: [0, 0, 2] } }], { sky: { air: { day: air, night: air - 6 } }, turn: (w) => ((o) => w.own.things.do.turn(o.k, { ...s, heat: (s.heat ?? air) - o.s.heat }))(w.T.all().find((o) => o.kind === kind)) }).at(0)?.look?.steam;
   ok.ok(!steam({ heat: 300 }, 15) && !steam({ heat: 60 }, 15));
   ok.ok(steam({ heat: 60, wet: 1 }, 15) && !steam({ wet: 1 }, 15));
   ok.ok(steam({ heat: 40, wet: 1 }, 5) && !steam({ heat: 40, wet: 1 }, 34));

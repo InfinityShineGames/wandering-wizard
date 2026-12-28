@@ -1,0 +1,7 @@
+// 48-1 볼일 · 48-2 먹기 · 48-3 아끼기. 벌써 급한 몸으로 짧게
+import { yard, cnt, G, nm, safe, r } from './mlib.mjs';
+const which = process.argv[2];
+const T = Date.now();
+if (which === '1') for (const [n, rate] of [['그대로', null], ['볼일이 소용없다고 앎', -0.9]]) console.log('48-1', n, safe(() => { const w = yard({ n: 4, h: 8, H: 0.02, who: { body: { full: 92 } }, mut: (l) => rate !== null && l.body.filter((q) => q.do === 'part').forEach((q) => q.l.forEach((x) => (x.rate = rate))) }); const o = []; for (let i = 0; i < 6; i++) { w.run(1200); o.push(Math.round(w.mind(1).self.g.full)); } return '급함(20분마다) ' + o.join(' ') + ' ' + cnt(w.did(1)) + ' ' + G(w); }), (Date.now() - T) / 1000);
+if (which === '2') for (const [n, f] of [['그대로', 0], ['먹어도 배가 안 찬다고 앎', 1]]) console.log('48-2', n, safe(() => { const w = yard({ n: 4, h: 8, H: 0.02, who: { body: { hunger: 95 } }, mut: (l) => f && l.body.filter((q) => q.do === 'gulp').forEach((q) => (q.l = q.l.filter((x) => x.what !== 'hunger'))) }); const o = []; for (let i = 0; i < 6; i++) { w.run(1200); o.push(Math.round(w.mind(1).self.g.hunger)); } return '허기(20분마다) ' + o.join(' ') + ' ' + cnt(w.did(1)) + ' ' + G(w); }), (Date.now() - T) / 1000);
+if (which === '3') for (const 성미 of [0.2, 0.5]) console.log('48-3 성미', 성미, safe(() => { const w = yard({ n: 30, h: 8, H: 0.02, who: { nature: { 성미 }, body: { hunger: 85 } } }); const o = []; for (let i = 0; i < 6; i++) { w.run(1200); o.push(Math.round(w.mind(1).self.g.hunger)); } return '허기(20분마다) ' + o.join(' ') + ' ' + cnt(w.did(1)) + ' ' + G(w); }), (Date.now() - T) / 1000);
