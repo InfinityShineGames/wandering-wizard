@@ -2,7 +2,7 @@
 import { dries, GLOW, SHEDS } from '../0-kernel/dry.js';
 import { spin } from '../0-kernel/shape.js';
 export const needs = { read: ['things.all', 'things.still', 'things.at', 'things.cave', 'things.room', 'time.now', 'sky.rain', 'sky.sun', 'sky.air', 'sky.dew', 'sky.veil', 'ground.cellOf', 'ground.y', 'ground.level', 'from.air', 'from.covers', 'from.rain', 'from.banks'], submit: ['ground.flow', 'things.gain'] };
-// 마르는 만큼을 이만한 칸씩 묶어 센다(2m) · 물낯에서 이만큼 위의 바람을 읽는다(m)
+// 마르는 만큼을 이만한 칸씩 묶어 센다(2m) · 물낯에서 이만큼 위에서 가린 것을 본다(m)
 const WIDE = 4,
   SKIN = 0.05;
 export const make = (read, submit, truth, known) => {
@@ -52,8 +52,8 @@ export const make = (read, submit, truth, known) => {
           continue;
         }
         const p = [x, y + SKIN, z],
-          { T, has, wind } = from.air(p);
-        L.push(Math.max(0, dries({ air: T, has, wind, glow: glow * (1 - from.covers(p)) })) / 1.44e6);
+          { T, has, v2 } = from.air(p);
+        L.push(Math.max(0, dries({ air: T, has, wind: v2, glow: glow * (1 - from.covers(p)) })) / 1.44e6);
       }
     return { n: WIDE, L };
   };

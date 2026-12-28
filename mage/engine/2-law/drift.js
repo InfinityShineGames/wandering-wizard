@@ -22,9 +22,9 @@ export const make = (read, submit, truth) => {
       f = things.form(k),
       /* 저만큼의 물을 밀어내야 뜬다. 그만큼이 잠기고 나머지가 나와 있다. 산 몸은 거의 다 잠긴다 */ sunk = things.load(k) / (1000 * from.float.hull(k));
     if (from.float.draft(k) === null || !(sunk < 1)) return v;
-    /* 물 밖에 나온 데의 가운데를 스치는 바람 */ const w = from.breeze.wind([p[0], ground.level(p[0], p[2]) + ((f.hi[1] - f.lo[1]) * (1 - sunk)) / 2, p[2]], { k }).v,
+    /* 물 밖에 나온 데의 가운데를 스치는 바람 */ const w = from.breeze.wind([p[0], ground.level(p[0], p[2]) + ((f.hi[1] - f.lo[1]) * (1 - sunk)) / 2, p[2]], { k }),
       q = Math.sqrt((THIN * (1 - sunk)) / sunk);
-    return [v[0] + q * w[0], v[1] + q * w[2]];
+    return [v[0] + q * w.v * w.dir[0], v[1] + q * w.v * w.dir[2]];
   };
   // 흐르는 물이 바닥에 앉은 이것을 끌고 가나
   const dragged = (k, p) => (({ push, up }) => push > RUB * Math.max(0, -up))(pulls(k, p));

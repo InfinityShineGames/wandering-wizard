@@ -171,5 +171,5 @@ export const make = ({ things, bodies, sky, blocks, rev, burn, cloak, soil, know
     for (let i = 0; i < 20; i++) d = (d + num / (all + AIR * blow(d))) / 2;
     return out + d;
   };
-  return { at, air };
+  return { at, air, /* 그 점이 든 막힌 데. 한데면 null */ cell: round };
 };

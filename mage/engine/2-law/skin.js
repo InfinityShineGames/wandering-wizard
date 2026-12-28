@@ -27,7 +27,7 @@ export const make = (read, submit) => {
       ops = [];
     tell(b, 'hot', q, { dir: dir?.map(r2) }, ops);
     tell(b, 'rain', sky.rain() ? sky.rain() * from.rain.at(head) : 0, {}, ops);
-    /* 걷고 뛰면 제가 가는 만큼 더 스친다 */ tell(b, 'wind', air.wind, { dir: [air.v[0], air.v[2]].map(r2) }, ops);
+    /* 걷고 뛰면 제가 가는 만큼 더 스친다 */ tell(b, 'wind', air.v, { dir: [air.dir[0], air.dir[2]].map(r2) }, ops);
     tell(b, 'water', y === null ? 0 : Math.max(0, y - p[1]), { run: ground.run(p[0], p[2]).map(r2) }, ops);
     if (b.asleep && ops.some(([, , what, v]) => v >= ROUSE[what])) ops.push(['bodies.wake', b.k, t]);
     O.push(...ops);
