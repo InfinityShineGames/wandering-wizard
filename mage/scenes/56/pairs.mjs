@@ -56,7 +56,7 @@ const dips = (at) => { const w = mk([], { g: ground(() => -40, () => 36), ...me(
 pair('45초 잠긴 것은 언제 잠겼든 같다', () => ((a, b) => [a[1] === b[1], `분의 2초에 잠기면 막힌 분 ${a[0]} 앓음 ${a[1]}, 25초에 잠기면 ${b[0]} · ${b[1]}`])(dips(2), dips(25)));
 pair('밑의 땅이 꺼지면 닿은 넓이가 줄고, 저장해 이은 세계와 같다', () => {
   const w = mk([], me([[pose('lie')], [rest(1e6)]], [0.25, 0, 0.25])); w.run(120);
-  const k = w.k(1), soil = (x) => r(x.bench.from.bonds.view(k).soil), a = soil(w), g = w.own.ground, p = w.T.at(k, w.own.time.read.now()).p, y0 = p[1];
+  const k = w.k(1), soil = (x) => r(x.bench.from.bonds.view(k).soil.S), a = soil(w), g = w.own.ground, p = w.T.at(k, w.own.time.read.now()).p, y0 = p[1];
   const box = w.T.boxes(k, w.own.time.read.now())[0], c = g.read.cellOf(box.c[0], box.c[2]);
   g.do.dig(c, -0.3); w.run(2);
   const b = soil(w), y1 = w.T.at(k, w.own.time.read.now()).p[1], s = mk([], { ...me([[rest(1e6)]], [0.25, 0, 0.25]), saved: w.save() });

@@ -1,9 +1,8 @@
 // 젖고 마른다. 비와 고인 물이 적시고, 볕과 바람이 말린다. 놓인 것도 자라는 것도 입은 것도 몸도 같다. 날것이 품은 물은 껍질이 새는 만큼, 속에서 겉으로 나오는 만큼만 나간다. 불에 마르는 것은 heat 가 센다
-import { dries, GLOW, SHEDS, vapor } from '../0-kernel/dry.js';
-import { cbrt } from '../0-kernel/shape.js';
+import { dries, vapor } from '../0-kernel/dry.js';
 import { free, twice } from '../0-kernel/stuff.js';
 export const needs = {
-  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.sips', 'things.grain', 'things.mix', 'things.damp', 'things.form', 'things.in', 'things.open', 'things.cave', 'bodies.of', 'bodies.all', 'time.now', 'sky.air', 'sky.dew', 'sky.rain', 'sky.sun', 'sky.wind', 'sky.veil', 'ground.depth', 'ground.level', 'ground.y', 'ground.cellOf', 'from.rain', 'from.covers', 'from.breeze', 'from.bath'],
+  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.sips', 'things.grain', 'things.mix', 'things.damp', 'things.form', 'things.in', 'things.open', 'things.cave', 'bodies.of', 'bodies.all', 'time.now', 'sky.air', 'sky.dew', 'sky.rain', 'ground.depth', 'ground.level', 'ground.cellOf', 'from.rain', 'from.breeze', 'from.bath', 'from.bonds', 'from.mantle'],
   submit: ['things.turn', 'things.lose', 'ground.pour'],
 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -17,8 +16,7 @@ const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
   /* 언 물은 이만큼만 번진다 · 성긴 천의 벽은 겉의 이만큼이 트인 것과 같다. 잠정 */ ICE = 0.1,
   GAPS = 0.1,
   /* 살 겉의 온도(도) */ SKIN = 33;
-const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0),
-  /* 쌓인 것은 겉의 것만 드러난다 */ pile = (n) => (n <= 1 ? n : cbrt(n) * cbrt(n));
+const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, sky, ground, from } = read,
     { kinds } = known;
@@ -36,23 +34,21 @@ export const make = (read, submit, truth, known) => {
       O.push(['things.turn', o.k, { wet: (to - w) * f }], ['ground.pour', c, -kg * f]);
     } else O.push(['things.turn', o.k, { wet: to - w }, d > 0 ? truth.why.rain : truth.why.air]);
   };
-  // 공기에 드러난 겉(㎡)과 거기 스치는 바람, 드는 볕. 담긴 것은 그릇의 입만큼을 함께 든 것끼리 나눠 드러난다. 성긴 천의 벽은 조금 샌다
-  const bare = (o, t) => {
-    const f = things.form(o.k),
-      wide = (x) => things.form(x.k).skin * (things.form(x.k).flows ? 1 : pile(x.n)) * (things.form(x.k).flows ? x.n : 1);
+  // 공기에 드러난 겉(㎡)과 거기 스치는 바람, 드는 볕(W/㎡). 겉이 무엇을 만나는지는 열과 물이 함께 읽는다(1-world/2-from 의 bonds · mantle · breeze). 담긴 것은 그릇의 입만큼을 함께 든 것끼리 나눠 드러난다. 성긴 천의 벽은 조금 샌다
+  const bare = (o) => {
     if (o.at.in !== undefined) {
       const h = things.of(o.at.in),
+        wide = (x) => from.bonds.skin(x.k),
         all = sum(things.in(h.k).map(wide)),
         gap = (things.open(h.k) ? things.cave(h.k)?.mouth ?? 0 : 0) + (mat(h).soft ? GAPS * things.form(h.k).skin : 0);
       return { A: wide(o) * Math.min(1, gap / Math.max(1e-9, all)), wind: 0, glow: 0 };
     }
     const by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? o.k,
-      p = things.at(by, t).p,
-      top = [p[0], p[1] + things.form(by).hi[1] + 0.02, p[2]],
-      /* 바닥에 닿은 쪽은 드러나지 않는다 */ up = by !== o.k || p[1] + f.lo[1] > (ground.y(p[0], p[2]) ?? -1e9) + 0.02;
-    /* 입거나 걸친 천은 펴져 있다: 두께로 나눈 넓이의 두 겉 */ const m = mat(o),
+      own = things.still(o.k),
+      /* 볕은 가만있든 걷든 받는다 */ w = from.mantle.skin(own ? o.k : by),
+      /* 입거나 걸친 천은 펴져 있다: 두께로 나눈 넓이의 두 겉 */ m = mat(o),
       sheet = m.ply && (o.at.worn !== undefined || o.at.hung !== undefined) ? (2 * things.form(o.k).kg * o.n) / (m.dens * m.ply) : 0;
-    return { A: Math.max(sheet, wide(o) * (up ? 1 : 0.5)), wind: sky.wind() * from.breeze.open(top), glow: (GLOW * sky.sun(t) - SHEDS * (1 - sky.veil())) * (1 - from.covers(top)) };
+    return { A: Math.max(sheet, own ? w.open : from.bonds.bare(o.k)), wind: from.breeze.over(by), glow: w.open > 1e-6 ? w.W / w.open : 0 };
   };
   const has = () => vapor(sky.air(time.now()), sky.dew(time.now()));
   // 드러난 물이 T 초 동안 나간다(0보다 작으면 든다). 겉에 머금은 물이 먼저 나가고, 그것이 없으면 품은 물이 껍질과 두께를 지나 나온다. 고인 물도 같다
@@ -65,7 +61,7 @@ export const make = (read, submit, truth, known) => {
     if (!pool && !(film > 1e-9) && (flesh || !(m.sap > 0) || m.sap > 0.99)) return;
     const K = truth.kinds[o.kind] ?? {},
       f = things.form(o.k),
-      { A, wind, glow } = bare(o, t),
+      { A, wind, glow } = bare(o),
       /* 잘리거나 죽은 데로 샌다 */ leak = pool || film > 1e-9 ? 1 : 1 - (1 - (K.leak ?? 1)) * (o.shape && !bodies.of(o.k) ? 0 : 1 - (o.s.dead ?? 0)),
       E = leak * dries({ air: sky.air(t), has: has(), wind, glow, free: pool || film > 1e-9 ? 1 : free(m, things.damp(o.k)), /* 겉에 머금은 물이 데워져서 더 마르는 몫은 heat 가 센다 */ hot: flesh ? SKIN : film > 1e-9 ? undefined : o.s.heat }),
       kg = (E * A * T) / 86400;

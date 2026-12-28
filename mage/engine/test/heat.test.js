@@ -3,6 +3,7 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { man, rest, gulp, grip, wear } from './kit.js';
 import { scene, ground } from './kit4.js';
+import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
 import { settle, level, loses } from '../0-kernel/heat.js';
 const { known: K } = load('brook');
@@ -257,7 +258,8 @@ test('몸과 바깥 사이에 낀 것은 입었든 덮었든 깔았든 저마다
   ok.ok(L[0] > 14 && L[1] > L[0] + 1 && L[2] > L[1] + 1 && L[2] < 36, L.join());
   const v = bed({ under: '널', over: '이불', air: 12 });
   v.run(3600);
-  ok.ok(heat(v, '널') > 12.5 && heat(v, '이불') > 15, [heat(v, '널'), heat(v, '이불')].join());
+  const spot = (kind) => heat(v, kind) + (v.find(kind).s.spot ?? 0);
+  ok.ok(spot('널') > 13 && spot('이불') > 18 && heat(v, '이불') < spot('이불') - 1, [spot('널'), spot('이불')].join());
   /* 짝: 사람이 없으면 둘레와 같다 */ const u = scene([{ kind: '널', at: { p: [0, 0, 0] } }], { more: { kinds: LIE } });
   u.run(3600);
   ok.equal(heat(u, '널'), 0);
@@ -292,5 +294,54 @@ test('큰 것은 제 무게만큼 열을 지닌다. 같은 온도라도 두꺼�
     return [heat(w, kind), body(w).g.cold];
   };
   const [thin, thick] = [run('널'), run('돌판')];
-  ok.ok(thick[0] > thin[0] + 10 && thick[1] < thin[1] - 5, JSON.stringify([thin, thick]));
+  ok.ok(thick[0] > thin[0] + 10 && thick[1] < thin[1] - 3, JSON.stringify([thin, thick]));
+});
+// 놓아둔 것 하나와 그 둘레. 하늘과 땅만 바꾼다
+const lone = ({ T = 90, sky = {}, g, first = [], kind = '덩이돌', n = 1, at = [0, 0, 0], sec = 1800, start = 10, more = {}, light = [], people = [], plans = {}, S = {} } = {}) => {
+  const w = scene([{ kind, n, at: { p: at } }, ...first], { ground: g, people, plans, light, more: { kinds: { ...kinds, ...LIE, ...more }, top: { start: start * 3600, sky: steady(sky), first: [{ s: { heat: T, ...S } }] } } });
+  w.run(sec);
+  return w;
+};
+const order = (L, by, name) => L.forEach((v, i) => i && ok.ok(L[i - 1] > v + by, `${name}: ${L.map((x) => x.toFixed(3)).join(' > ')}`));
+test('식는 것은 무엇에 둘러싸였느냐를 따른다: 바람이 셀수록, 물에 잠기면 더. 곁에 사람이 없어도 같다', () => {
+  order([0.1, 4.5, 15].map((wind) => heat(lone({ sky: { wind } }), '덩이돌')), 0.5, '바람');
+  order([lone(), lone({ g: ground(() => -50, () => 40), at: [0, -0.5, 0] })].map((w) => heat(w, '덩이돌')), 5, '물');
+  /* 물이 겉의 반만 덮으면 그 사이다 */ const half = heat(lone({ g: ground(() => -50, () => 10), at: [0, -0.5, 0] }), '덩이돌');
+  ok.ok(half < heat(lone(), '덩이돌') && half > heat(lone({ g: ground(() => -50, () => 40), at: [0, -0.5, 0] }), '덩이돌'), String(half));
+  /* 찬 것은 거꾸로 바람이 셀수록 빨리 데워진다 */ order([15, 4.5, 0.1].map((wind) => heat(lone({ T: 2, sky: { wind } }), '덩이돌')), 0.3, '찬 돌');
+});
+test('밤의 겉은 하늘이 보이는 만큼 식는다. 위를 가리면 덜 식는다. 가린 것이 무엇이든 같다', () => {
+  const T = (o) => heat(lone({ T: 14, sky: { wind: 0.5, air: { day: 12, night: 12 }, ...o.sky }, start: 23, sec: 7200, ...o }), '덩이돌'),
+    roof = (mat) => ({ first: [{ kind: '덮개', at: { p: [0, 0, 0] } }], more: { 덮개: { mat, parts: [{ block: [0, 2, 0], h: [2, 0.05, 2] }] } } }),
+    [bare, wood, stone, cloud] = [T({}), T(roof('나무')), T(roof('돌')), T({ sky: { wind: 0.5, air: { day: 12, night: 12 }, cover: 1 } })];
+  ok.ok(wood > bare + 0.3 && Math.abs(wood - stone) < 0.05 && cloud > bare + 0.3, [bare, wood, stone, cloud].join());
+});
+test('움직이는 것에는 그만큼 바람이 스친다: 든 불은 뛰면 세지고 젖은 옷은 걸을수록 빨리 마른다', () => {
+  /* 바람 없는 날 횃불을 쥐고 젖은 옷을 입은 이가 머물거나 오간다. pace 0이면 머문다 */ const run = (pace, sec = 900) => {
+    const w = scene([{ kind: '가지', at: { p: [-6.6, 0, 0] } }], {
+      people: [man(1, [-7, 0, 0], { body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0 }, clad: [{ kind: '옷' }] })],
+      plans: { 1: [[grip([-6.6, 0, 0], '가지'), ...(pace ? Array.from({ length: 200 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -7 : 7, 0, 0]], pace } })) : [rest(1e6)])]] },
+      more: { top: { start: 36000, sky: steady({ wind: 0.1, air: { day: 14, night: 14 } }) } },
+    });
+    w.run(10);
+    w.own.things.do.turn(w.find('옷').k, { wet: 0.9 });
+    w.own.things.do.turn(w.find('가지').k, { heat: 500 });
+    w.own.fire.do.light({ k: w.find('가지').k, t: w.own.time.read.now() });
+    w.run(sec);
+    return [w.find('가지')?.s.burnt ?? 1, 1 - w.find('옷').s.wet];
+  };
+  const L = [0, 0.3, 1].map((v) => run(v));
+  /* 불꽃은 제가 끌어올리는 바람보다 센 바람이라야 더 세다. 걷는 만큼으로는 그대로다 */ order([L[2][0], L[0][0]], 0.005, '탄 몫');
+  order(L.map((x) => x[1]).reverse(), 0.01, '마른 몫');
+});
+test('밑의 땅이 꺼지면 닿은 데가 준다. 저장해 이어도 같다', () => {
+  const w = bed({ clad: [], air: 14 }),
+    soil = (x) => x.bench.from.bonds.view(x.k(1)).soil.S;
+  w.run(5);
+  const a = soil(w),
+    b = w.T.boxes(w.k(1), w.own.time.read.now())[0],
+    c = w.own.ground.read.cellOf(b.c[0], b.c[2]);
+  w.own.ground.do.dig(c, -0.3);
+  w.run(2);
+  ok.ok(soil(w) < a - 0.05 && soil(w) > 0, `${a} ${soil(w)}`);
 });

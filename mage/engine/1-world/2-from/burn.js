@@ -167,7 +167,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       d = draws(f),
       q = fuel(o),
       p = d.p,
-      /* 바닥 가까이는 바람이 느리다 */ blow = breezy(breeze.at(p) * Math.max(0.25, Math.min(1, 0.25 + 0.85 * (p[1] - (ground.y(p[0], p[2]) ?? p[1]))))),
+      blow = breezy(breeze.over(f.k)),
       /* 막힌 데서 쓴 만큼 묽어진 공기. 덮은 것 사이로 바로 번져 드는 몫은 벌써 그만큼 적다 */ stale = f.stale ?? 0,
       ember = q.was >= 1 - q.char - 1e-9 ? 2 : d.s - d.void * Math.min(1, stale / THIN) < FLAME ? 1 : 0,
       W0 = ember ? COAL * RED * SITES.get(f.k).bare : open(mat(o), q.kg, q.heat, q.coal),
