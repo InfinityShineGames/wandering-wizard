@@ -108,14 +108,15 @@ export const make = (read, submit, truth, known) => {
         w = placeOf(b),
         p0 = things.at(k, t).p,
         fell = was[i][1] - b.p[1],
+        /* 무리에 아직 떠는 것이 있어도 저와 저를 받치는 것이 멎었으면 멎은 것이다 */ calm = r.rests[i],
         q0 = things.at(k, t).q;
       /* 함께 풀었지만 제자리에 남은 것 */ if (woke.includes(k) && dist(p0, w.p) < SAME && Math.abs(w.q[0] - q0[0]) + Math.abs(w.q[1] - q0[1]) + Math.abs(w.q[2] - q0[2]) < SAME) return;
       if (w.p[1] < (ground.y(w.p[0], w.p[2]) ?? 0) - GONE || Math.max(Math.abs(w.p[0]), Math.abs(w.p[2])) > ground.half) return void submit([['things.lose', k, o.n, o.at, truth.why.off]], k);
       const q = w.q.map((v) => Math.round(v * 1e6) / 1e6),
         ops = [],
         /* 뜨는 것은 물낯에서 멎는다. 거기서 떠내려가는 것은 물의 법칙이 한다. 매인 것은 멎을 때까지 이음을 두고 돈다 */ y = from.float.at(k, w.p);
-      if (y !== null && w.p[1] <= y + 0.02 && (r.quiet || !from.tied(k))) return void submit([['things.move', k, o.n, o.at, { p: [w.p[0], y, w.p[2]], q }], ...(fell > 0.02 ? [noise(k, w.p, kin[i], fell)] : [])], k);
-      if (r.quiet) {
+      if (y !== null && w.p[1] <= y + 0.02 && (calm || !from.tied(k))) return void submit([['things.move', k, o.n, o.at, { p: [w.p[0], y, w.p[2]], q }], ...(fell > 0.02 ? [noise(k, w.p, kin[i], fell)] : [])], k);
+      if (calm) {
         /* 처음부터 거의 안 움직였으면 있던 데다 */ const d = Math.abs(w.p[0] - p0[0]) + Math.abs(w.p[2] - p0[2]);
         let p = d < SAME * 2 && Math.abs(q[1] - things.at(k, t).q[1]) + Math.abs(q[0] - things.at(k, t).q[0]) + Math.abs(q[2] - things.at(k, t).q[2]) < 0.004 ? [p0[0], w.p[1], p0[2]] : w.p.map((v) => Math.round(v * 1e5) / 1e5);
         const Q = p[0] === p0[0] && p[2] === p0[2] ? things.at(k, t).q : q;
@@ -123,9 +124,9 @@ export const make = (read, submit, truth, known) => {
         /* 올리는 것은 공으로 굴린 어긋남만큼만. 더 올리면 스치며 내려앉은 것을 그 옆의 것 위로 도로 올려놓아 끝없이 떨어진다 */ if (h !== null && h < 0.06 && h > -LIFT) p = [p[0], p[1] - h, p[2]];
         ops.push(['things.move', k, o.n, o.at, from.seat(k, p, Q)]);
       } else ops.push(['things.move', k, o.n, o.at, { way: [p0, w.p], from: t - 1, v: dist(p0, w.p), end: t + 1, q, falls: 1, go: { v: b.v.map(tidy), w: b.w.map(tidy), ...(at(k)?.wind ? { wind: 1 } : {}), ...(at(k)?.root && !b.done ? { sunk: 1, root: at(k).root } : {}) } }]);
-      if (hit[i] > 0.02 || (r.quiet && fell > 0.02)) ops.push(noise(k, w.p, kin[i], Math.max(fell, hit[i] / (kin[i] * 9.8))));
+      if (hit[i] > 0.02 || (calm && fell > 0.02)) ops.push(noise(k, w.p, kin[i], Math.max(fell, hit[i] / (kin[i] * 9.8))));
       submit(ops, k);
-      /* 멎으면 걸려 있던 것은 못에서 벗겨진다. 묶고 있는 끈은 남는다 */ if (r.quiet)
+      /* 멎으면 걸려 있던 것은 못에서 벗겨진다. 묶고 있는 끈은 남는다 */ if (calm)
         for (const c of things.kept(k)) {
           if (c.at.hung !== k || from.tied(c.k)) continue;
           const d = things.at(c.k, t);

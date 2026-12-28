@@ -187,3 +187,17 @@ test('모서리로 떨어진 솥은 높을수록 세게 받고, 한번 깨지기
   ok.ok(!H[0] && H.at(-1) && H.every((v, i) => !i || v >= H[i - 1]), H.join(''));
   /* 짝: 반듯이 떨어지면 여러 데가 나눠 받아 더 높은 데서야 깨진다 */ ok.ok(run(0.55, edge) && !run(0.55, [0, 0, 0, 1]));
 });
+test('여럿이 겹쳐 떨어져도 저마다 멎는다. 하나가 떨고 있다고 다 함께 다시 떨어지지 않는다', () => {
+  const N = 5,
+    F = [{ kind: '판돌', at: { p: [0, 0, 0] } }, ...Array.from({ length: N }, (_, i) => ({ kind: '솥', at: { p: [3, 0, i - 2] } }))],
+    w = world([man(1, [-6, 0, -6])], F, { 1: [[rest(99)]] }, { more: bring(['솥']) }),
+    t = w.own.time.read.now();
+  all(w, '솥').forEach((o, i) => w.bench.sub.submit([['things.move', o.k, 1, o.at, { way: [[0.05 * (i % 2), 1.3 + i * 0.35, 0.03 * (i % 3)]], from: t, v: 0, end: t + 1, q: [0, 0, 0, 1], falls: 1, go: { v: [0, 0, 0], w: [0, 0, 0] } }]]));
+  const moving = () => w.T.all().filter((o) => o.at.way).length,
+    M = [];
+  for (let s = 0; s < 8; s++) {
+    w.run(1);
+    M.push(moving());
+  }
+  ok.ok(M[0] > 0 && M.at(-1) === 0, M.join());
+});
