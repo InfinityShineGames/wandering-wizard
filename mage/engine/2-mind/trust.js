@@ -105,7 +105,7 @@ export const make = (C, M, X, R) => {
   // 그것이 느낌 g 에 어떨지 모르는 만큼. 많이 겪은 것일수록, 안 될 줄 아는 것일수록 작다
   const dim = (m, key, g) => able(m, key) * unsure(once(m, 'dim ' + key, () => cue(m, key, 1)), g, how(m));
   /* x 만큼 h 시간에 걸쳐 해 보면 그 모르는 폭 가운데 드러나는 몫 */
-  const bares = (m, key, g, x, h) => shows(once(m, 'dim ' + key, () => cue(m, key, 1)), g, x, h, how(m));
+  /* 바닥에 가 있는 느낌은 더 풀리는지 느낄 수 없다. 남은 만큼만 드러난다(credit 의 blind 와 같다) */ const bares = (m, key, g, x, h) => Math.min(1, (m.self.g[g] ?? 0) / dim(m, key, g)) * shows(once(m, 'dim ' + key, () => cue(m, key, 1)), g, x, h, how(m));
   // 느낌 g 를 풀 것을 찾아 나서면 얼마 만에 찾나(분). 찾아본 만큼 겪은 것으로 바뀐다
   const search = (m, g) => ((h) => (h ? (SEEK + h.min) / (1 + h.got) : SEEK))(m.hunt[g]);
   // 물건끼리 무엇이 어떻게 됐나, 될 줄 알았는데 안 됐나. 한 가지 일은 한 번만 센다

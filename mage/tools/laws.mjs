@@ -12,11 +12,14 @@
 //   node tools/laws.mjs src <카드> "<ask 가 말한 열쇠>" "<온 데나 까닭>"     숫자가 온 데(모르면 「잠정」으로 시작), 거르는 까닭
 //   node tools/laws.mjs need <카드> "<사람에게 닿는 장면: 넣은 엔진과 뺀 엔진에서 무엇이 달라졌나>" <지운 수> <더한 수>
 //     새 숫자나 새 물성이 드는 카드는 「더하기 앞에 묻는 둘」(docs/LAWS.md)에 답해야 한다
+//   node tools/laws.mjs broke <카드> "<장면 → 값>" "<그대로: 장면 → 값>" …   고친 것을 스스로 깨려고 돌린 장면 둘 이상. 그 가운데 하나는 「그대로:」(아무것도 안 달라져야 하는 장면)나 「거꾸로:」
+//     경우 · 물성 카드에는 꼭 있어야 한다. 「달라진 만큼만 배운다」를 돌려 보지 않고 말했다가 지붕(0 → 0)에서 거둔 일이 있다(2026-12-28)
 //   node tools/laws.mjs none "<까닭>"            법칙이 달라지지 않는 고침(빠르기 · 정리 · 멈춤). 이것도 감사가 골라 본다
 //   node tools/laws.mjs put <카드> <큰 법칙> [지움|물성|경우]   옛 꼴로 쓴 카드에 번호를 붙인다
 //   node tools/laws.mjs new <번호> "<있는 법칙 어디에도 안 드는 까닭>"   문서에 새 절을 쓴 뒤. 감사 둘과 사용자의 확인을 받아야 그 번호로 카드를 쓴다
 //   node tools/laws.mjs yes <카드> "<사용자의 말 그대로>"
 //   node tools/laws.mjs case <큰 법칙> "<경우의 이름>" ["<어디서 도나>"]   경우 하나가 돈다. 처음 보는 에이전트에게 그 경우만 맡길 카드를 만든다
+//   node tools/laws.mjs cases <감사 글.md>         경우를 한꺼번에 본 글(docs/laws/경우-1.md 의 모양)에서 판정을 다 들인다. 도로 들여도 같은 것은 안 겹친다
 //   node tools/laws.mjs stand <큰 법칙>           지울 것이 0이고 경우가 다 나왔다. 법칙 전체를 감사 둘에 부친다
 // 감사
 //   node tools/laws.mjs card <카드>              감사에게 줄 카드와 그 큰 법칙의 절. 고치려던 장면은 가린다
@@ -31,10 +34,12 @@
 //   node tools/laws.mjs check                    커밋의 문. 무엇을 막는지는 docs/LAWS.md 의 「막는 것」
 //   node tools/laws.mjs push                     올리는 문. main 으로 엔진을 올릴 때
 import fs from 'node:fs';
-import { git, text, tree, doc, print, stays, copies, twins, renamed, lingers, grown, newProps, lacks, key, say, struck, left, passed, shut, shown, short, parse, stood, owed, answered, weighed, SMALL, WHOLE } from './big.mjs';
+import { git, text, tree, doc, print, stays, copies, twins, renamed, lingers, grown, newProps, lacks, key, say, struck, left, passed, shut, shown, short, unseen, tally, lawful, parse, stood, owed, answered, weighed, SMALL, WHOLE } from './big.mjs';
 const F = new URL('../docs/laws.json', import.meta.url),
   RULES = ['일반', '맞춤', '조각'],
   CAME = ['나왔다', '안 나왔다'],
+  SEEN = ['나왔다', '반만', '안 나왔다'],
+  verdicts = (o) => (o.fill === '장면' ? SEEN : SMALL.includes(o.fill) ? CAME : RULES),
   [cmd, ...A] = process.argv.slice(2),
   stop = (s) => (console.error(s), process.exit(1)),
   load = () => {
@@ -46,6 +51,7 @@ const F = new URL('../docs/laws.json', import.meta.url),
   keep = () => fs.writeFileSync(F, pack(L)),
   now = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' '),
   find = (n) => L.find((o) => o.id === +n) ?? stop('그런 카드가 없다: ' + n),
+  /* 이 커밋이 그 가지에 드나. 합치는 문은 딴 폴더에서 합쳐 보므로 어디에 들 것인지를 MERGE_TO 로 말해 준다 */ to = (b) => process.env.MERGE_TO === b || git('rev-parse', '--abbrev-ref', 'HEAD') === b,
   next = (L) => Math.max(0, ...L.map((o) => o.id)) + 1,
   note = (n, two = '') => new URL(`../docs/laws/${n}${two && '-둘째'}.md`, import.meta.url),
   book = () => doc(text(null, 'docs/BIG.md')),
@@ -96,8 +102,12 @@ if (!cmd) {
         S = [...shown(D, L, l.n).values()],
         lost = E.filter((e) => !stays(T, D.base, e)).length,
         soft = L.filter((o) => o.big === l.n).flatMap((o) => Object.values(o.src ?? {})).filter((s) => s.startsWith('잠정')).length;
-      console.log(`  ${l.n} ${l.name}: 남음 ${E.length} / ${l.refs.length}${lost ? ` · 안 보이는데 카드가 없음 ${lost}` : ''} · 나온 경우 ${S.filter((o) => o?.rule === '나왔다').length}/${S.length}${C.length ? ` · 새 카드 ${C.length}(덜 끝남 ${C.filter((o) => !shut(o)).length})` : ''}${soft ? ` · 잠정 수 ${soft}` : ''}${stood(D, L, l.n) ? ' · 섰다' : ''}`);
+      console.log(`  ${l.n} ${l.name}: 남음 ${E.length} / ${l.refs.length}${lost ? ` · 안 보이는데 카드가 없음 ${lost}` : ''} · 나온 경우 ${S.filter((o) => o?.rule === '나왔다').length}/${S.length}${S.some((o) => o?.rule === '반만') ? `(반만 ${S.filter((o) => o?.rule === '반만').length})` : ''}${S.some((o) => !o) ? `, 안 본 것 ${S.filter((o) => !o).length}` : ''}${C.length ? ` · 새 카드 ${C.length}(덜 끝남 ${C.filter((o) => !shut(o)).length})` : ''}${soft ? ` · 잠정 수 ${soft}` : ''}${stood(D, L, l.n) ? ' · 섰다' : ''}`);
     }
+    const t = tally(D, L),
+      U = unseen(D, L);
+    console.log(`나온 경우 ${t.came}/${t.all} · 반만 ${t.half} · 안 나옴 ${t.no} · 안 본 것 ${t.none}`);
+    if (U.length) console.log(`지운 뒤 두 시간 넘게 경우를 다시 안 본 큰 법칙: ${U.map((u) => `${u.n} ${u.name}(${u.h.toFixed(0)}시간)`).join(' · ')}`);
     console.log(`모두 남음 ${left(D, L).length} / ${D.all.size} · 카드가 지움 ${gone.size} · 지울 것이 아니었음 ${kept.size}`);
   } else {
     const l = lawOf(D, A[0]);
@@ -148,6 +158,12 @@ if (!cmd) {
   o.need = { near: A[1], cut, add };
   keep();
   if (add >= cut) console.log(`더하는 것(${add})이 지우는 것(${cut})보다 적지 않다. 꼭 넣어야 하나 다시 본다`);
+} else if (cmd === 'broke') {
+  const o = find(A[0]),
+    B = A.slice(1).map((s) => s.trim());
+  if (B.length < 2 || B.some((s) => s.length < 12 || !/\d/.test(s)) || !B.some((s) => /^(그대로|거꾸로):/.test(s))) stop('broke <카드> "<장면 → 값>" "<그대로: 장면 → 값>" …  둘 이상, 저마다 돌린 값(숫자)이 있고, 하나는 「그대로:」나 「거꾸로:」로 시작한다');
+  o.broke = B;
+  keep();
 } else if (cmd === 'none') {
   if (!(A[0]?.length > 5)) stop('무엇을 왜 고쳤는지 적는다');
   L.push({ id: next(L), none: 1, law: A[0], at: now() });
@@ -188,6 +204,33 @@ if (!cmd) {
   L.push({ id: next(L), big: l.n, fill: '장면', case: A[1], where: [`docs/BIG.md:${l.n} ${A[1]}`], ...(A[2] ? { scene: A[2] } : {}), at: now() });
   keep();
   console.log(L.at(-1).id);
+} else if (cmd === 'cases') {
+  const D = book(),
+    T = fs.readFileSync(A[0], 'utf8'),
+    ran = T.match(/[`(]([0-9a-f]{7,40})[`)](?:에서|의|\)| )/)?.[1] ?? stop('글에 돌린 커밋(`6e00c47`에서)이 없다'),
+    n0 = { ...tally(D, L) },
+    odd = [];
+  let n = null,
+    came = 0;
+  const lines = T.split('\n');
+  lines.forEach((l, i) => {
+    const h = l.match(/^## (\d+|[ㄱ-ㅎ]) /);
+    if (l.startsWith('## ')) n = h && D.laws.has(h[1]) ? h[1] : null;
+    const m = n && l.match(/^- \*\*(.+?): (나왔다|반만|안 나왔다)(?:\([^)]*\))?\.?\*\*\s*(.*)$/);
+    if (!m) return;
+    const name = D.laws.get(n).cases.find((c) => m[1].trim() === c) ?? D.laws.get(n).cases.find((c) => m[1].replace(/\(.*/, '').trim() === c.replace(/\(.*/, '').trim());
+    if (!name) return void odd.push(`${n} ${m[1]}`);
+    if (L.some((o) => o.fill === '장면' && o.big === n && o.case === name && o.ran === ran)) return;
+    const stops = [],
+      rest = [];
+    for (let j = i + 1; j < lines.length && /^ {2,}- /.test(lines[j]); j++) (/^ *- *막는 (것|줄)/.test(lines[j]) || /막는 (것|줄):/.test(lines[j]) ? stops : rest).push(lines[j].trim().slice(2).slice(0, 400));
+    L.push({ id: next(L), big: n, fill: '장면', case: name, where: [`docs/BIG.md:${n} ${name}`], at: now(), ran, rule: m[2], why: (m[3] || rest.filter((r) => !r.startsWith('나와야 하는 것')).join(' ')).slice(0, 400), ruled: now(), from: A[0].replace(/^.*docs\//, 'docs/'), ...(stops.length ? { stops } : {}) });
+    came++;
+  });
+  if (odd.length) console.error('BIG.md 에 없는 경우: ' + odd.join(' · '));
+  keep();
+  const t = tally(D, L);
+  console.log(`들임 ${came}. 나온 경우 ${n0.came} → ${t.came}/${t.all} · 반만 ${t.half} · 안 나옴 ${t.no} · 안 본 것 ${t.none}`);
 } else if (cmd === 'stand') {
   const D = book(),
     l = lawOf(D, A[0]),
@@ -210,6 +253,7 @@ if (!cmd) {
     섬: '큰 법칙 전체를 LAWS.md 의 여섯으로 깬다. 절의 경우를 모두 돌린다. 일반 · 조각 · 맞춤',
     새로: '이 큰 법칙이 있는 법칙들의 한 경우가 아닌가. 문장의 낱말마다 더 넓은 말로 바꿔 본다. 일반 · 조각 · 맞춤',
   }[o.fill];
+  if (o.broke) console.log(`\n적은 쪽이 스스로 깨 본 것:\n${o.broke.map((b) => '  ' + b).join('\n')}`);
   if (o.need) console.log(`\n더하기 앞에 묻는 둘에 적은 답: 사람에게 닿는 데 「${o.need.near}」, 지운 수 ${o.need.cut}, 더한 수 ${o.need.add}. 그 장면을 넣은 엔진과 뺀 엔진으로 돌려 정말 달라지는지 본다. 안 달라지면 안 나왔다`);
   if (ask) console.log(`\n물음: ${ask}\n까닭에 돌린 장면과 값을 적는다. 읽기만 한 것은 판정이 아니다. 장면은 적은 쪽이 가린 것이니 묻지 않는다. 새 법칙을 제안하지 않는다. 내는 것은 돌린 결과, 남은 거르는 줄, 바꾸는 양은 맞는데 안 나온 장면(한 줄씩)뿐이다.`);
   if (l) {
@@ -239,8 +283,8 @@ if (!cmd) {
 } else if (cmd === 'rule') {
   const o = find(A[0]),
     f = note(o.id),
-    can = SMALL.includes(o.fill) ? CAME : RULES;
-  if (!can.includes(A[1]) || !A[2]) stop(`rule ${o.id} ${can.join('|')} "<까닭>"${can === CAME ? '. 작은 카드에는 「일반」을 주지 않는다' : ''}`);
+    can = verdicts(o);
+  if (!can.includes(A[1]) || !A[2]) stop(`rule ${o.id} ${can.join('|')} "<까닭>"${can !== RULES ? '. 작은 카드에는 「일반」을 주지 않는다' : ''}`);
   if (!(fs.existsSync(f) && fs.statSync(f).size > 300)) stop(`docs/laws/${o.id}.md 에 감사의 글(먼저 적은 짐작과 돌린 결과)을 남긴다`);
   let rest;
   if (o.fill === '장면') {
@@ -270,7 +314,7 @@ if (!cmd) {
   if (!fs.existsSync(git('rev-parse', '--path-format=absolute', '--git-path', 'MERGE_HEAD'))) stop('합치는 동안에만 쓴다');
   const at = (r) => JSON.parse(text(r, 'docs/laws.json') ?? '[]'),
     [B, ours, theirs] = [git('merge-base', 'HEAD', 'MERGE_HEAD'), 'HEAD', 'MERGE_HEAD'].map(at);
-  /* 본줄기의 번호는 그대로 두고 가지의 번호를 옮긴다 */ const trunk = ['wip-mind', 'main'].includes(git('rev-parse', '--abbrev-ref', 'HEAD')),
+  /* 본줄기의 번호는 그대로 두고 가지의 번호를 옮긴다 */ const trunk = ['wip-mind', 'main'].some(to),
     [K, O] = trunk ? [ours, theirs] : [theirs, ours],
     [kAt, oAt] = trunk ? ['HEAD', 'MERGE_HEAD'] : ['MERGE_HEAD', 'HEAD'],
     eq = (a, b) => JSON.stringify(a) === JSON.stringify(b),
@@ -307,10 +351,10 @@ if (!cmd) {
   console.log(`카드 ${out.length}. laws.json 의 부딪힘을 풀었다`);
 } else if (cmd === 'check') {
   const D = git('diff', '--cached', '--name-only').split('\n'),
-    law = D.filter((f) => /^mage\/engine\/(0-kernel|1-world|2-law|2-mind)\/.*\.js$/.test(f)),
+    law = D.filter(lawful),
     engine = D.some((f) => f.startsWith('mage/engine/'));
   if (!engine && !D.includes('mage/docs/BIG.md') && !D.includes('mage/docs/laws.json')) process.exit(0);
-  const main = git('rev-parse', '--abbrev-ref', 'HEAD') === 'main',
+  const main = to('main'),
     joining = fs.existsSync(git('rev-parse', '--path-format=absolute', '--git-path', 'MERGE_HEAD'));
   /* 엔진을 바꾸면 카드나 none 이 같은 커밋에 있어야 한다. 일하는 가지의 합침만 뺀다. 판정은 30분 검토가 받는다 */ if (law.length && !D.includes('mage/docs/laws.json') && (main || !joining)) stop(`막힘: 엔진을 바꾸는데 법칙 카드가 없다(${law.slice(0, 3).join(', ')} …). tools/laws.mjs add 나 none 으로 적고 docs/laws.json 을 함께 넣는다`);
   const olds = ['HEAD', ...(joining ? ['MERGE_HEAD'] : [])],
@@ -356,13 +400,14 @@ if (!cmd) {
     else if (o.fill !== '새로' && !ready(C, o.big)) bad.push(`카드 ${o.id}: 큰 법칙 ${o.big} 은 감사 둘과 사용자의 확인을 아직 안 받았다`);
     else if (o.fill === '장면' && !N.laws.get(o.big).cases.includes(o.case)) bad.push(`카드 ${o.id}: 큰 법칙 ${o.big} 에 그런 경우가 없다`);
     else if (o.fill === '섬' && short(N, C, o.big, tree('')).length) bad.push(`카드 ${o.id}: 큰 법칙 ${o.big} 은 아직 못 선다. ${short(N, C, o.big, tree('')).join(', ')}`);
+    else if (['경우', '물성'].includes(o.fill) && !o.broke) bad.push(`카드 ${o.id}: 스스로 깨 본 것이 없다. 이 고침을 깨려고 돌린 장면 둘 이상과 값을 적는다. laws.mjs broke ${o.id} "<장면 → 값>" "<그대로: 장면 → 값>"`);
     else if (o.fill === '물성' && !o.need) bad.push(`카드 ${o.id} 는 새 물성을 넣는데 「더하기 앞에 묻는 둘」에 답이 없다. laws.mjs need`);
     else if (o.fill === '지움' && !(o.gone ?? []).some((r) => N.all.has(r) && !before.has(r))) bad.push(`카드 ${o.id} 는 「지움」인데 남은 수가 안 줄었다`);
   }
   for (const o of C) {
     if (o.big && o.big !== '밖' && !N.laws.has(o.big)) bad.push(`카드 ${o.id} 의 큰 법칙 ${o.big} 이 문서에 없다`);
     if (began && o.big === '밖' && !was.some((w) => w.L.some((x) => x.big === '밖' && key(x) === key(o)))) bad.push(`카드 ${o.id}: 「큰 법칙 밖」은 새로 적을 수 없다. 문서에 절을 먼저 쓴다`);
-    if (o.fill && o.rule && !(SMALL.includes(o.fill) ? CAME : RULES).includes(o.rule)) bad.push(`카드 ${o.id} 의 판정이 틀린 꼴이다: ${o.rule}`);
+    if (o.fill && o.rule && !verdicts(o).includes(o.rule)) bad.push(`카드 ${o.id} 의 판정이 틀린 꼴이다: ${o.rule}`);
   }
   /* 코드: 지웠다는 줄이 없어야 하고, 남은 줄을 베낀 것이 늘지 않아야 한다 */ const T = tree(''),
     { gone } = struck(C),

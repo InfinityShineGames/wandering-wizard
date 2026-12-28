@@ -90,14 +90,41 @@ test('물려받기: 부모의 성격이 살며 변해도 그 몸에서 난 아�
   /* 몸에서 드러난 것이 태어날 때 마음에 건네졌다 */ for (const n in mom.genes) ok.equal(minds.get(mom.k).save().inborn[n], show(mom.genes[n]));
 });
 const life = (nature, L) => {
-  const m = { nature: even(nature) };
+  const m = { nature: even(nature), t: 0 };
   born(m);
   for (const day of L) {
     for (const [what, real, priced, side] of day) tell(m, what, real, priced, side);
     sleep(m);
+    m.t += 86400;
   }
   return m;
 };
+test('겪은 일: 같은 날에 같은 것을 겪었으면 몇 번을 자고 깼든 성격이 같다. 날이 다르면 다르다', () => {
+  /* 하루에 여섯 번 겪는다. 그 가운데 몇 번 뒤에 자나. gap 겪는 사이의 시간 */ const naps = (n, gap = 3, days = 5) => {
+    const m = { nature: even({}), t: 0 };
+    born(m);
+    for (let i = 0; i < 6 * days; i++) {
+      m.t = (Math.floor(i / 6) * 24 + (i % 6) * gap) * 3600;
+      tell(m, i % 4 === 3 ? '고집' : '겁', i % 3 === 2 ? 0 : 3750, i % 3 === 2 ? 900 : 0);
+      if (i % (6 / n) === 6 / n - 1) sleep(m);
+    }
+    return m.nature;
+  };
+  const once = naps(1);
+  for (const n of [2, 3, 6]) ok.deepEqual(naps(n), once, `하루에 ${n}번`);
+  ok.ok(once.겁 > 0.5);
+  /* 겪은 것은 같고 하루에 몰렸나 닷새에 나뉘었나만 다르다. 하루는 하루치까지다 */ const crowd = { nature: even({}), t: 0 },
+    spread = { nature: even({}), t: 0 };
+  for (const m of [crowd, spread]) born(m);
+  for (let i = 0; i < 5; i++) {
+    tell(crowd, '겁', 22500, 0);
+    sleep(crowd);
+    spread.t = i * 86400;
+    tell(spread, '겁', 22500, 0);
+    sleep(spread);
+  }
+  ok.ok(crowd.nature.겁 < 0.52 && spread.nature.겁 > crowd.nature.겁 + 0.04, `${crowd.nature.겁} ${spread.nature.겁}`);
+});
 test('겪은 일: 정말 온 것이 매긴 값보다 크면 오르고 작으면 내린다. 같으면 그대로다', () => {
   const [up, down, same] = [[5000, 100], [100, 5000], [700, 700]].map(([r, p]) => life({}, [[['겁', r, p]]]).nature.겁);
   ok.ok(up > 0.5 && down < 0.5 && same === 0.5, `${up} ${down} ${same}`);
@@ -117,7 +144,7 @@ test('겪은 일: 하루에 ±0.02, 타고난 데서 ±0.25를 못 벗어나고,
   /* 자료의 끝 밖으로도 안 나간다 */ ok.equal(life({ 겁: 0.95 }, Array(3000).fill(big)).nature.겁, 1);
 });
 test('겪은 일: 자고 나야 배어들고, 하루 안의 차례와 상관없고, 거꾸로 겪으면 돌아온다', () => {
-  const m = { nature: even({}) };
+  const m = { nature: even({}), t: 0 };
   born(m);
   tell(m, '겁', 5000, 0);
   ok.equal(m.nature.겁, 0.5);

@@ -85,7 +85,7 @@ test('누운 사람 위에 덮으면 몸 위에 있고, 일어나면 흘러내�
   ok.deepEqual(run('짐', 0), [true, true, true]);
   ok.deepEqual(run('저고리', 1), [true, true, false]);
 });
-test('들고 누우면 배 위에 있다. 팔이 지치면 배에 내려앉고 가벼우면 쥔 채고, 일어서면 흘러내리고, 그 자리에 다시 누워도 세계가 선다', () => {
+test('들고 누우면 배 위에 있다. 팔이 지치면 배에 내려앉고 가벼우면 쥔 채고, 일어서면 흘러내린다. 떨어진 짐을 등에 깔고는 못 눕는다', () => {
   const run = (kg, who = {}) => {
     const w = world([man(1, [0, 0, 0], who)], [{ kind: '짐', at: { p: [0.6, 0, 0] } }], { 1: [[grip([0.6, 0, 0], '짐'), pose('lie'), rest(3600), pose('stand'), rest(5), pose('lie'), rest(900)]] }, { more: { kinds: { 짐: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.12, 0.1, 0.12], fill: kg / (560 * 0.24 * 0.24 * 0.2) }] } } } }),
       me = w.k(1),
@@ -102,7 +102,7 @@ test('들고 누우면 배 위에 있다. 팔이 지치면 배에 내려앉고 �
     }
     return [[...S].join(' · '), deep < 0.03, w.T.pose(me)];
   };
-  ok.deepEqual(run(15), ['서서 땅 · 서서 쥠 · 누워 쥠 · 누워 몸 위 · 누워 땅', true, 'lie']);
+  ok.deepEqual(run(15), ['서서 땅 · 서서 쥠 · 누워 쥠 · 누워 몸 위', true, 'stand']);
   ok.deepEqual(run(15, { tall: 1.2 })[1], true);
   /* 짝: 가벼우면 내려놓지 않는다 */ ok.deepEqual(run(0.4), ['서서 땅 · 서서 쥠 · 누워 쥠', true, 'lie']);
 });
@@ -153,6 +153,19 @@ test('옮기는 데 드는 때는 무게와 거리에서 나온다', () => {
   };
   ok.ok(up(20) < up(65), `${up(20)} ${up(65)}`);
 });
+test('몸의 가운데와 그 양쪽이 얹혀야 눕는다. 물가의 턱에 걸쳐서는 못 눕고, 발만 나간 것과 고른 비탈은 된다', () => {
+  /* x 가 edge 를 넘으면 60cm 낮다. 몸은 +x 로 눕는다 */ const lies = (g, x = 0) => {
+    const w = world([man(1, [x, 0, 0], { dir: [1, 0] })], [], { 1: [[pose('lie'), rest(900)]] }, { ground: ground(g) });
+    w.run(6);
+    return [w.T.pose(w.k(1)), Math.round(10 * (w.bench.from.under.of(w.k(1))?.share ?? 0)) / 10];
+  };
+  ok.equal(lies((x) => (x > 0.15 ? -60 : 0))[0], 'stand');
+  ok.equal(lies((x) => (x > -0.15 ? -60 : 0))[0], 'stand');
+  const [toe, share] = lies((x) => (x > 0.6 ? -60 : 0), -0.2);
+  ok.ok(toe === 'lie' && share > 0.6 && share < 1, String([toe, share]));
+  ok.deepEqual(lies((x) => 20 * x), ['lie', 1]);
+  ok.deepEqual(lies(() => 0), ['lie', 1]);
+});
 test('편한 만큼은 바닥에서 나온다: 짚을 깐 땅과 맨땅, 침대와 돌, 몸보다 짧은 자리. 네 시간 자고 난 지침과 배김이 다르다', () => {
   const nap = (first, y = 0) => {
     const s = scene(first, { people: [man(1, [0, y, 0], { at: { pose: 'lie', asleep: 1 }, body: { hunger: 10, thirst: 10, tired: 80, sleepy: 90, gut: 0 } })], plans: { 1: [[rest(99999)]] }, more: { kinds: { 자리: { mat: '마른풀', parts: [{ block: [0, 0.05, 0], h: [0.4, 0.05, 0.9], fill: 0.4 }] }, 반자리: { mat: '마른풀', parts: [{ block: [0, 0.05, 0], h: [0.4, 0.05, 0.45], fill: 0.4 }] }, 너럭: { mat: '돌', parts: [{ block: [0, 0.2, 0], h: [0.5, 0.2, 1] }] }, 침상: { mat: '나무', parts: [{ block: [0, 0.14, 0], h: [0.4, 0.14, 0.95] }, { block: [0, 0.34, 0], h: [0.4, 0.06, 0.95], mat: '마른풀', fill: 0.4 }] } } } });
@@ -165,7 +178,7 @@ test('편한 만큼은 바닥에서 나온다: 짚을 깐 땅과 맨땅, 침대�
     half = nap([{ kind: '반자리', at: { p: [0, 0, 0] } }], 0.1),
     rock = nap([{ kind: '너럭', at: { p: [0, 0, 0] } }], 0.4),
     bed = nap([{ kind: '침상', at: { p: [0, 0, 0] } }], 0.4),
-    less = (a, b, why) => ok.ok(a.tired < b.tired - 1 && a.sleepy < b.sleepy - 1 && a.sore < b.sore - 1, why + ' ' + JSON.stringify([a, b]));
+    less = (a, b, why) => ok.ok(a.tired < b.tired - 1 && a.sleepy < b.sleepy - 1 && /* 누운 몸은 뒤척여 넷에 하나만 눌리므로 배기는 차이는 작다 */ a.sore < b.sore - 0.5, why + ' ' + JSON.stringify([a, b]));
   less(straw, bare, '짚과 맨땅');
   less(bed, rock, '침대와 돌');
   less(straw, half, '긴 자리와 짧은 자리');

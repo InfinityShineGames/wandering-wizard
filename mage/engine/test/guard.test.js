@@ -1,4 +1,5 @@
 // 지키는 장치(DESIGN 11절). 시험마다 그것을 속이는 엔진을 하나씩 지어 떨어지는지 함께 본다
+import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';

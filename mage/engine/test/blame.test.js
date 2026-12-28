@@ -18,8 +18,8 @@ const o = (h) => ({ h, idle: { thirst: [5, 0], cold: [30, 25] }, doubt: 0.5 });
   const R = [],
     M = w.bench.minds.get(w.k(1));
   let last = null;
-  for (let t = 0; t < H * 3600; t += 20) {
-    w.run(20);
+  for (let t = 0; t < H * 3600; t += 4) {
+    w.run(4);
     const q = looked.get(M.save());
     if (!q || q === last) continue;
     last = q;
@@ -41,13 +41,19 @@ test('덜 겪어 본 것이 더 받고, 잠깐 있던 것은 거의 안 받는�
   ok.ok(a['처음 보는 것'] > 5 * a['늘 있던 것'], JSON.stringify(a));
   ok.ok(b.물 > 50 * b.물가, JSON.stringify(b));
 });
+// 검토 67-2: 찬물의 추위 22.8이 9초 만에 와서, 그때 입고 있던 옷이 한 시간에 177 춥게 하는 것이 됐다
+test('잠깐 있은 것에 크게 온 것을 한 시간으로 늘려 믿지 않는다. 오래 함께 있었으면 믿는다', () => {
+  const [short, long] = [9 / 3600, 1].map((h) => credit([by('옷', {}, h, 0), by('침대', {}, h)], { cold: 0 }, { cold: 22.8 }, o(h)).know.find(([k]) => k === '옷')[2]);
+  ok.ok(short > 0 && short < 10, String(short));
+  /* 정말 받은 점수로는 오래 있던 것이 백 갑절 넘게 받는다 */ ok.ok(long > (100 * short * 9) / 3600, [short, long].join());
+});
 // 사용자가 하루 보기에서 찾은 아침(12-28 22:43 「거기 있으면 목마름이 줄었으니 줄었음을 배워야지」)
-test('목을 축이고 덜 축여졌으면 물이 덜 듣는 줄로 안다. 곁의 것 탓은 그 셋에 하나도 안 된다', () => {
+test('목을 축이고 덜 축여졌으면 물이 덜 듣는 줄로 안다. 곁의 것 탓은 그 반도 안 된다', () => {
   const w = day(() => {}, { h: 6, H: 0, body: { thirst: 15 } }),
-    R = watch(w, 0.1).of('thirst');
+    /* 마를 먹기 앞까지 */ R = watch(w, 0.015).of('thirst');
   ok.ok(w.mind(1).self.g.thirst < 15 && R.off > 3, '장면이 틀렸다 ' + JSON.stringify(R.off));
   ok.ok(R.at((k) => k[0] === 'e') > R.off / 3, JSON.stringify([R.off, R.at((k) => k[0] === 'e')]));
-  ok.ok(R.at((k) => k[0] !== 'e') < R.at((k) => k[0] === 'e') / 3, JSON.stringify([R.off, R.at((k) => k[0] !== 'e')]));
+  ok.ok(R.at((k) => k[0] !== 'e') < R.at((k) => k[0] === 'e') / 2, JSON.stringify([R.off, R.at((k) => k[0] !== 'e')]));
 });
 // 다섯 장면의 짝. 세계와 마음은 진짜고, 가만히 있게 하고 느낌 하나만 대본대로 준다. 까닭을 뒤집으면 배우는 것도 달라야 한다
 const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url)),

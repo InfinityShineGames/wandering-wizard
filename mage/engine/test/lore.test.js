@@ -1,4 +1,5 @@
 // 떠올림: 지각한 것이 겪은 것과 닮은 만큼 그때의 일을 떠올린다. 앎만 떼어 잰다
+import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { make, skiesOf, weigh } from '../2-mind/lore.js';
@@ -70,8 +71,7 @@ test('처음 맡는 냄새가 나는 것은 똑같은 것이 아니다. 짙을�
     t = [0, 0.5, 1].map((v) => a.trust(k({ smell: { 쓴내: v } }).i));
   ok.ok(t[0] === 1 && t[1] < 1 && t[2] < t[1] && t[2] > 0, t.join());
   ok.notEqual(k({ smell: { 쓴내: 1 } }).i, k({ smell: { 단내: 1 } }).i);
-  ok.equal(a.trust(k({ deep: 1 }).i) < 1, true);
-  ok.deepEqual([k({ t: 500, with: 1, marks: ['ㄱ'] }).i, A().trust(k({ smell: { 쓴내: 1 } }).i)], [0, t[2]]);
+  ok.deepEqual([k({ t: 500, with: 1, deep: 1, marks: ['ㄱ'] }).i, A().trust(k({ smell: { 쓴내: 1 } }).i)], [0, t[2]]);
 });
 test('몇 번 겪었는지와 해 보니 되던 것을 안다', () => {
   const a = A();

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { look, quiet } from './crew.mjs';
 const SRC = fileURLToPath(new URL('../..', import.meta.url)),
@@ -18,7 +18,7 @@ const SRC = fileURLToPath(new URL('../..', import.meta.url)),
   },
   must = (r) => (assert.ok(r.ok, r.out), r.out.trim()),
   MIN = 60000;
-after(() => fs.rmSync(TMP, { recursive: true, force: true }));
+after(() => process.env.KEEP || fs.rmSync(TMP, { recursive: true, force: true }));
 
 /* 작은 저장소 하나: 줄기와 만드는 이의 가지 */ const small = (name) => {
   const dir = path.join(TMP, name);
@@ -106,10 +106,21 @@ const ready = () => {
   git('checkout', '-q', '-B', 'wip-mind', run(SRC, 'git', 'rev-parse', 'HEAD').out.trim());
   for (const d of ['tools', 'docs']) fs.cpSync(HERE + d, `${M}/${d}`, { recursive: true });
   put('docs/life.json', '[]\n');
-  /* 하루를 뽑는 데 걸리는 척한다 */ put('tools/why.mjs', "import fs from 'node:fs';\nconst Q = JSON.parse(fs.readFileSync(process.env.FAKE_DAY));\nawait new Promise((go) => setTimeout(go, Q.ms ?? 0));\nif (Q.die) throw new Error('엔진이 죽음');\nfs.writeFileSync(process.argv[4], JSON.stringify(Q.day));\n");
+  /* 하루를 뽑는 데 걸리는 척한다 */ put('tools/why.mjs', `import fs from 'node:fs';\nconst Q = JSON.parse(fs.readFileSync(process.env.FAKE_DAY));\nawait new Promise((go) => setTimeout(go, Q.ms ?? 0));\nif (Q.die) throw new Error('엔진이 죽음');
+const [H, , raw] = process.argv.slice(2), had = fs.existsSync(raw + '.save');
+Q.day.end = Q.day.t0 + H * 3600;
+/* 엔진의 글에 「선다」가 있으면 아홉 시간에 선다. poison 이면 망가진 세계라 어느 엔진에서든 선다 */ if (/선다/.test(fs.readFileSync('engine/2-mind/bent.js', 'utf8')) || (had && Q.poison)) {
+  Q.day.broke = { t: Q.day.t0 + 9 * 3600, why: '거절: things.move' };
+  Q.day.end = Q.day.broke.t;
+  fs.writeFileSync(raw + '.save', '서기 앞');
+} else if (had && Q.early) Q.day.end = Q.day.t0 + 3 * 3600;
+fs.writeFileSync(raw, JSON.stringify(Q.day));
+`);
   save('도구');
 };
 env.FAKE_DAY = TMP + '/day.json';
+/* 진짜 줄에 서지 않게 줄을 따로 둔다 */ env.MAGE_RUNS = TMP + '/runs';
+delete env.MAGE_SEAT;
 const day = (o, q = {}) => fs.writeFileSync(env.FAKE_DAY, JSON.stringify({ day: raw(o), ...q })),
   log = (L) => put('run/pulse.json', { reviews: L }),
   done = (n, at, more = {}) => ({ n, at, start: Date.now(), back: Date.now(), told: Date.now(), ...more }),
@@ -182,11 +193,31 @@ test('하루: 앞 검토보다 나빠졌으면 까닭 없이는 안 뜨고, 까�
   must(tool('life', 'run'));
   passed(go(69), /나빠진 것: 없음/);
 });
-test('하루: 숨지거나 세계가 멈추면 걸리고, 뽑는 도구가 죽어도 결과로 남는다', () => {
+test('하루: 뽑는 도구가 죽으면 못 잰 것으로 적고 까닭을 묻되, 앞의 잣대를 잃지 않고 도구를 고치면 다시 잰다', () => {
+  ready();
+  const at = next(),
+    ref = { '날마만 있는 마당 · 못 산 시간': 2 };
+  day({}, { die: 1 });
+  passed(tool('life', 'run'), /하루를 못 쟀다. 뽑다 죽었다: Error: 엔진이 죽음/);
+  day({});
+  passed(tool('life', 'ahead'), /이미 쟀다/);
+  book([]);
+  log([done(69, at, { life: { key: 'x', ref } })]);
+  blocked(go(70), /막힘: 하루를 못 잼/);
+  passed(go(70, '하루를 못 잼: 시험이 일부러 죽인 것이다'));
+  assert.equal(get('run/pulse.json').reviews.at(-1).life.ref['날마만 있는 마당 · 못 산 시간'], 2);
+  /* 엔진은 같고 도구만 고쳤다 */ fs.appendFileSync(M + '/tools/why.mjs', '// 고침\n');
+  save('도구를 고침');
+  passed(tool('life', 'run'), /24시간 살았다/);
+  passed(tool('life'), /24시간 살았다/);
+});
+test('하루: 숨지거나 세계가 멈추면 걸린다', () => {
   ready();
   next();
-  day({}, { die: 1 });
-  passed(tool('life', 'run'), /세계가 멈췄다: 뽑다 죽었다/);
+  day({});
+  must(tool('life', 'run'));
+  log([done(68, git('rev-parse', '--short', 'HEAD'), { life: { key: 'x' } })]);
+  passed(go(69));
   day({ dead: 6 });
   next();
   passed(tool('life', 'run'), /6시간 살았다/);
@@ -259,6 +290,7 @@ test('장부가 늙으면 검토가 안 뜬다: 맡은 이 없음 · 안 돌려 
   blocked(start([it('66-1', { owner: undefined })]), /맡은 이 없는 「막는 것」 1: 66-1/);
   blocked(start([it('66-1', { at: kst(9) })]), /다시 안 돌린 「막는 것」 1: 66-1/);
   passed(start([it('66-1', { at: kst(9), ran: { at, when: kst(2), by: 'R67', say: '그대로', val: '그대로다' } })]));
+  /* 장면이 낡아 서지 못한 것은 돌려 본 것이 아니다 */ blocked(start([it('66-1', { at: kst(9), ran: { at, when: kst(2), by: 'R67', say: '못 돌림', val: 'TypeError' } })]), /다시 안 돌린/);
   passed(start([it('66-1', { at: kst(9), kind: '고칠 것' })]));
   blocked(start(fixed(11, 7)), /「고침」인 채로 6시간 넘은 것 11/);
   passed(start(fixed(10, 7)));
@@ -276,16 +308,18 @@ test('장부: 두 가지가 함께 고쳐 부딪혀도 join이 다 살린다', (
   ready();
   const asks = get('docs/asks.json'),
     id = Math.max(...asks.map((o) => o.id)) + 1;
-  book([it('66-1'), it('66-2'), it('66-3')]);
+  book([it('66-1'), it('66-2'), it('66-3'), it('66-4')]);
   save('장부');
   git('checkout', '-q', '-b', 'wip-L');
   must(tool('issues', 'fix', '66-1', 'HEAD'));
   must(tool('issues', 'add', '67', '고칠 것', '가지에서 찾은 것이다', 'a.js:1', 'L'));
   must(tool('asks', 'add', '가지의 물음', '어떤 장면', '내 생각은', '어디서'));
+  /* 줄기에서 확인한 것을 가지에서는 못 돌렸다 */ must(tool('issues', 'ran', '66-4', '못돌림', 'TypeError', 'R67'));
   /* 옛 도구를 쓰는 가지에서 들어온 줄 */ book([...get('docs/issues.json').map((o) => (o.id === '66-3' ? { ...o, owner: undefined, at: 'const x = 1', how: '반만 고침' } : o))]);
   save('가지');
   git('checkout', '-q', 'wip-mind');
   must(tool('issues', 'ran', '66-2', '풀림', '안 난다', 'R67'));
+  must(tool('issues', 'ran', '66-4', '풀림', '정말 돌려 봄', 'R67'));
   must(tool('issues', 'add', '67', '막는 것', '줄기에서 찾은 것이다', 'b.js:1', '검토 67', 'E'));
   must(tool('asks', 'add', '줄기의 물음', '어떤 장면', '내 생각은', '어디서'));
   save('줄기');
@@ -294,6 +328,7 @@ test('장부: 두 가지가 함께 고쳐 부딪혀도 join이 다 살린다', (
   passed(tool('issues', 'join'), /67-1 를 67-2 로 옮김/);
   must(run(R, 'git', 'commit', '-q', '--no-verify', '-m', '합침'));
   assert.deepEqual([one('66-1').state, one('66-2').state, one('67-1').what, one('67-2').what], ['고침', '확인됨', '줄기에서 찾은 것이다', '가지에서 찾은 것이다']);
+  assert.deepEqual([one('66-4').state, one('66-4').ran.say], ['확인됨', '풀림']);
   assert.deepEqual([one('66-3').owner, one('66-3').how, one('66-3').at], ['L', '반만 고침', kst(1).slice(0, 13) === one('66-3').at.slice(0, 13) ? one('66-3').at : '적은 때가 바뀌었다']);
   const Q = get('docs/asks.json');
   assert.deepEqual([Q.find((o) => o.id === id).what, Q.find((o) => o.id === id + 1).what], ['줄기의 물음', '가지의 물음']);
@@ -321,4 +356,82 @@ test('올린 것: 하루가 달라졌는데 두 시간 넘게 안 올렸으면 �
   blocked(tool('shown', 'up', '하루 보기', 'v1', 'out/하루.html'), /이미 적은 것/);
   passed(tool('shown', 'up', '하루 보기', 'v2', 'out/하루.html'), new RegExp(`구운 커밋 ${now}`));
   passed(tool('pulse', 'told', '70'));
+});
+
+test('되살리기: 세계가 새로 서면 문이 명령을 찍어 주고, 이등분이 그 걸음을 찾고, 옮긴 장면으로 고침을 확인한다', () => {
+  ready();
+  book([]);
+  const bent = fs.readFileSync(M + '/engine/2-mind/bent.js', 'utf8'),
+    step = (s, m) => (fs.appendFileSync(M + '/engine/2-mind/bent.js', s), save(m));
+  day({});
+  const good = step('\n// 하나\n', '멀쩡한 걸음');
+  must(tool('life', 'run'));
+  step('// 둘\n', '딴 걸음');
+  const at = step('// 선다\n', '세계를 세우는 걸음'),
+    bad = step('// 셋\n', '그 뒤의 걸음');
+  must(tool('life', 'run'));
+  log([done(69, good, { life: { key: 'x', ref: {} } })]);
+  const q = go(70);
+  blocked(q, /세계가 섰다\(날마만 있는 마당\)/);
+  assert.match(q.out, new RegExp(`revive.mjs bisect ${good} ${bad}`));
+  assert.doesNotMatch(q.out, /도구가 죽었다/);
+  passed(tool('revive', 'bisect', good, bad), new RegExp(`서기 바로 앞의 세계로 가른다[\\s\\S]*이 걸음부터 선다: ${at} 세계를 세우는 걸음`));
+  passed(tool('revive', 'carry', bad), /scenes\/stop\//);
+  const scene = `scenes/stop/${bad}-0.save`;
+  blocked(tool('revive', 'again', scene), /또 선다/);
+  put('engine/2-mind/bent.js', bent);
+  passed(tool('revive', 'again', scene), /넘겼다/);
+  /* 섰던 때에 닿기 앞에 숨졌으면 고쳐진 것이 아니다 */ day({}, { early: 1 });
+  blocked(tool('revive', 'again', scene), /모른다: 섰던 때/);
+  /* 서기 앞의 세계가 이미 망가져 있으면 판마다 처음부터 살린다 */ git('checkout', '-q', '--', 'mage/engine');
+  fs.rmSync(`${M}/run/life`, { recursive: true, force: true });
+  must(tool('life', 'run'));
+  day({}, { poison: 1 });
+  passed(tool('revive', 'bisect', good, bad), new RegExp(`처음부터 살린다[\\s\\S]*이 걸음부터 선다: ${at}`));
+});
+
+/* ── 줄 ── */
+test('줄: 바로 띄운 시험도 자리를 받아야 돌고, 엔진이 쉼 없이 세는 동안에도 자리를 쥐고 있고, 끝나면 내놓는다', { skip: !fs.existsSync('/home/claude') }, async () => {
+  const f = TMP + '/one.mjs',
+    LINE = JSON.stringify('file://' + HERE + 'engine/test/line.js'),
+    runs = TMP + '/runs2',
+    seats = () => (fs.existsSync(runs) ? fs.readdirSync(runs).filter((x) => x.startsWith('seat-')) : []),
+    go = (ms, more = {}) => {
+      const p = spawn(process.execPath, [f, String(ms)], { env: { ...env, MAGE_RUNS: runs, ...more } });
+      let out = '';
+      p.stdout.on('data', (d) => (out += d));
+      p.stderr.on('data', (d) => (out += d));
+      return { p, out: () => out, end: new Promise((done) => p.on('close', done)) };
+    },
+    nap = (ms) => new Promise((done) => setTimeout(done, ms)),
+    until = async (ok) => {
+      for (let i = 0; i < 200 && !ok(); i++) await nap(100);
+      assert.ok(ok());
+    };
+  /* 돌기 시작하면 말하고, 숨 돌릴 틈 없이 센다 */ fs.writeFileSync(f, `import ${LINE};\nimport { writeSync } from 'node:fs';\nwriteSync(1, '돈다 ' + process.env.MAGE_SEAT + '\\n');\nfor (const t = Date.now(); Date.now() - t < +process.argv[2]; );\n`);
+  const lines = (await import('./run.mjs')) && Math.max(2, os.availableParallelism()),
+    A = Array.from({ length: lines }, () => go(9000));
+  await until(() => A.every((a) => a.out().includes('돈다 1')));
+  assert.equal(seats().length, lines);
+  const late = go(1);
+  await nap(6000);
+  assert.ok(!late.out().includes('돈다'), '자리가 없는데 돌았다');
+  assert.match(late.out(), /줄을 선다/);
+  for (const s of seats()) assert.ok(Date.now() - fs.statSync(`${runs}/${s}`).mtimeMs < 5000, '세는 동안 자리를 놓쳤다');
+  /* 이미 자리를 받은 것은 그냥 간다 */ const free = go(1, { MAGE_SEAT: '1' });
+  await free.end;
+  assert.match(free.out(), /돈다/);
+  await Promise.all([...A.map((a) => a.end), late.end]);
+  assert.match(late.out(), /돈다/);
+  assert.equal(seats().length, 0);
+});
+test('줄: 모든 시험이 줄을 부르는 파일에 닿는다', () => {
+  const T = path.join(HERE, 'engine/test'),
+    reach = (p, seen = new Set()) => {
+      if (seen.has(p) || !fs.existsSync(p)) return seen;
+      seen.add(p);
+      for (const m of fs.readFileSync(p, 'utf8').matchAll(/^(?:import|export)[^'\n]*'(\.[^']+)'/gm)) reach(path.resolve(path.dirname(p), m[1]), seen);
+      return seen;
+    };
+  assert.deepEqual(fs.readdirSync(T).filter((x) => x.endsWith('.test.js') && !reach(path.join(T, x)).has(path.join(T, 'line.js'))), [], "맨 위에 import './line.js'; 를 넣는다");
 });

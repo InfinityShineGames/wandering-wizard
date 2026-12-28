@@ -1,0 +1,66 @@
+// @kind 까닭을 뒤집은 짝: 타는 세기는 겉에서 나는 김과 드는 공기 가운데 모자란 쪽이다. 땔감의 이름도 다 타는 동안도 적어 둔 데가 없다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { yard, live } from './yard.js';
+// 하나를 붙여 다 탈 때까지 본다 { kg, W 분마다의 세기, flame 불꽃이 난 분, end 다 탄 분, J }
+const burns = (o, { kinds, most = 900, land = 'sky', more = [] } = {}) => {
+  const w = live(yard(land, { kinds, first: [{ at: { p: [0, 0, 0] }, ...o }, ...more] }), { plans: {} }),
+    b = w.all(o.kind)[0],
+    kg = w.T.kg(b.k),
+    W = [],
+    v = { w, kg, W, flame: 0, end: 0 };
+  w.own.things.do.turn(b.k, { heat: 600 });
+  w.own.fire.do.light({ k: b.k, t: w.own.time.read.now(), W: 0 });
+  for (; v.end < most; v.end++) {
+    w.run(60);
+    const f = w.bench.from.burn.fires().find((f) => f.k === b.k);
+    if (!f) break;
+    W.push(f.W);
+    if (!f.ember) v.flame = v.end + 1;
+  }
+  v.J = 60 * W.reduce((a, b) => a + b, 0);
+  return v;
+};
+const stick = (r, long, x = {}) => [{ mat: '나무', parts: [{ rod: [[0, r, -long / 2], [0, r, long / 2]], r }], ...x }, { rub: 0.6 }],
+  top = (v) => Math.max(...v.W);
+test('같은 나무 같은 무게라도 굵은 하나보다 쪼갠 것이 세고 짧게 탄다. 낸 열은 같다', () => {
+  // 굵기를 반으로 하면 같은 무게에 넷이 되고 겉은 두 배다
+  const kinds = { 굵은: stick(0.08, 0.5), 잔: stick(0.04, 0.5) },
+    a = burns({ kind: '굵은' }, { kinds }),
+    b = burns({ kind: '잔', n: 4 }, { kinds }),
+    say = [a, b].map((v) => [v.kg, top(v), v.flame, v.end, v.J / v.kg]).join(' | ');
+  ok.ok(Math.abs(a.kg - b.kg) < 1e-6, say);
+  ok.ok(b.W[4] > 1.6 * a.W[4] && b.flame < 0.7 * a.flame, say);
+  ok.ok(Math.abs(b.J / a.J - 1) < 0.05, say);
+});
+test('초는 심지가 빨아올린 만큼만 탄다. 심지가 굵으면 그만큼 세고, 심지가 없으면 안 탄다', () => {
+  const wick = (x) => burns({ kind: '초', of: { 밀랍: 1 - x, 셀룰로스: x } }, { most: 60 }),
+    [none, thin, thick] = [0, 0.01, 0.03].map(wick),
+    say = [none, thin, thick].map((v) => v.W[9]).join(' ');
+  /* 여느 초는 80W 안팎이다 */ ok.ok(thin.W[9] > 20 && thin.W[9] < 150, say);
+  ok.ok(thin.W.length === 60 && thin.J < 0.05 * thin.kg * 42e6, say);
+  ok.ok(Math.abs(thick.W[9] / thin.W[9] - 3) < 0.3, say);
+  ok.ok(none.end === 0 || top(none) < 1, say);
+});
+test('타는 성분이 든 만큼만 뜨겁다. 돌가루가 섞인 토막은 그만큼 덜 낸다', () => {
+  const run = (stone) => burns({ kind: '장작', of: { 셀룰로스: 0.85 * (1 - stone), 물: 0.15 * (1 - stone), 광물: stone } }),
+    [pure, half] = [run(0), run(0.5)],
+    say = [pure, half].map((v) => [v.kg, v.end, v.J / v.kg]).join(' | ');
+  ok.ok(Math.abs(half.J / half.kg / (pure.J / pure.kg) - 0.5) < 0.08, say);
+});
+test('한 분 안에 다 타는 것의 열도 사라지지 않는다. 곁의 것이 그만큼 데워진다', () => {
+  // 같은 짚 한 줌을 얇게 편 것과 뭉친 것
+  const near = [{ kind: '판', at: { p: [0, 0, 0] } }],
+    lay = (h) => [{ mat: '마른풀', parts: [{ block: [0, h, 0], h: [0.2, h, 0.2] , fill: 0.0012 / h }] }, { rub: 0.5 }],
+    판 = [{ mat: '쇠', parts: [{ block: [0, 0.001, 0], h: [0.25, 0.001, 0.25] }] }, {}],
+    run = (h) => {
+      const v = burns({ kind: '짚', at: { p: [0, 0.002, 0] } }, { kinds: { 짚: lay(h), 판 }, more: near }),
+        o = v.w.all('판')[0];
+      return { ...v, hot: o.s.heat ?? 20 };
+    },
+    [fast, slow] = [run(0.002), run(0.05)],
+    say = [fast, slow].map((v) => [v.kg, v.end, v.J / v.kg, v.hot]).join(' | ');
+  ok.ok(fast.J > 0.7 * fast.kg * 15e6, say);
+  ok.ok(Math.abs(fast.J / fast.kg / (slow.J / slow.kg) - 1) < 0.1, say);
+  ok.ok(fast.hot > 30, say);
+});

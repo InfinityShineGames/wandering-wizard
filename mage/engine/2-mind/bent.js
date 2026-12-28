@@ -6,41 +6,50 @@ import { unsure } from './credit.js';
 const /* 저마다의 가운데. 자료에 안 적힌 칸은 이것이다 */ EVEN = { 부지런: 0.5, 의지: 0.5, 성미: 0.5, 겁: 0.5, 창의력: 0.5, 응용력: 0.5, 고집: 0.5, 끌림: 0.5, 인정: 0.5, 정직: 0.5, 말수: 0.5, /* 옛 갈래만 읽는다 */ 믿음: 0.5 },
   /* 하루 내내 25만큼 못 견디는 넓이. 여느 하루를 사는 값(docs/PEOPLE.md 의 2,238)과 같다. 겪은 것의 크기를 이것으로 잰다 */ DAY = 2250,
   /* 타고난 데서 벗어나는 끝(veiled-realms 의 ±25) */ FAR = 0.25,
-  /* 이만큼(날)의 값을 걸고 겪어야 끝의 반까지 간다. 하루에 옮겨지는 끝이 veiled-realms 의 ±2가 되게 골랐다 */ HALF = 12;
+  /* 이만큼(날)의 값을 걸고 겪어야 끝의 반까지 간다. 하루에 옮겨지는 끝이 veiled-realms 의 ±2가 되게 골랐다 */ HALF = 12,
+  SUN = 86400;
 const cent = (v) => Math.round(v * 100) / 100,
   fine = (v) => Math.round(v * 1e4) / 1e4;
 /* 앎의 열쇠가 어느 물건에 대한 것인가. 하늘과 제 몸이면 없다 */ const of = (key) => (([k, a]) => ('enuo'.includes(k) ? a : undefined))((key.startsWith('l ') ? key.slice(2) : key).split(' '));
 export const even = (nature) => ({ ...EVEN, ...nature });
 export const born = (m) => {
   m.inborn = { ...m.nature };
-  /* 여태 겪은 것 { 손잡이: [위로, 아래로] } · 오늘 겪은 것 · 아직 값을 안 매긴 것 · 해 보는 중인 것 · 앎마다 지난번에 고친 쪽 */ m.bent = {};
+  /* 지난 날들에 겪은 것 { 손잡이: [위로, 아래로] } · 이 하루에 겪은 것 { 손잡이: [위로, 아래로, 하루가 시작된 때] } · 아직 값을 안 매긴 것 · 해 보는 중인 것 · 앎마다 지난번에 고친 쪽 */ m.bent = {};
   m.today = {};
   m.marks = [];
   m.trials = {};
   m.leans = {};
 };
+/* 하루에 겪은 것 [위로, 아래로]. 하루는 아무리 커도 하루치다 */ const day = ([up, down]) => [up / (1 + up + down), down / (1 + up + down)];
 // real 정말 온 것, priced 그 손잡이가 매긴 값. 둘 다 못 견디는 넓이다. side 손잡이를 올리면 매기는 값이 느는 쪽이면 1, 주는 쪽이면 -1
+// 하루는 처음 겪은 때부터 스물네 시간이다. 그사이 몇 번을 자고 깼는지와 상관없다
 export const tell = (m, what, real, priced, side = 1) => {
   const v = ((real - priced) * side) / DAY,
-    [up, down] = m.today[what] ?? [0, 0];
-  if (v > 1e-4 || v < -1e-4) m.today = { ...m.today, [what]: v > 0 ? [up + v, down] : [up, down - v] };
-};
-// 하룻밤 자고 나면 그날 겪은 것이 배어든다. 하루는 아무리 커도 하루치다. 고집이 셀수록 덜 옮겨진다
-export const sleep = (m) => {
-  const L = Object.entries(m.today),
-    stiff = HALF / (1.3 - 0.6 * m.nature.고집);
-  if (!L.length) return 0;
-  m.bent = { ...m.bent };
-  m.nature = { ...m.nature };
-  for (const [what, [up, down]] of L) {
+    t = m.t ?? 0;
+  if (v <= 1e-4 && v >= -1e-4) return;
+  let [up, down, from] = m.today[what] ?? [0, 0, t];
+  if (t - from >= SUN) {
     const [a, b] = m.bent[what] ?? [0, 0],
-      s = 1 + up + down,
-      y = fine(a + up / s),
-      n = fine(b + down / s);
-    m.bent[what] = [y, n];
-    m.nature[what] = fine(Math.max(0, Math.min(1, m.inborn[what] + (FAR * (y - n)) / (y + n + stiff))));
+      [y, n] = day([up, down]);
+    m.bent = { ...m.bent, [what]: [a + y, b + n] };
+    [up, down, from] = [0, 0, t];
   }
-  m.today = {};
+  m.today = { ...m.today, [what]: v > 0 ? [up + v, down, from] : [up, down - v, from] };
+};
+// 자고 나면 여태 겪은 것이 배어든다. 타고난 고집이 셀수록 덜 옮겨진다. 달라졌으면 1
+export const sleep = (m) => {
+  const stiff = HALF / (1.3 - 0.6 * m.inborn.고집),
+    was = m.nature,
+    now = { ...was };
+  for (const what of new Set([...Object.keys(m.bent), ...Object.keys(m.today)])) {
+    const [a, b] = m.bent[what] ?? [0, 0],
+      [y, n] = day(m.today[what] ?? [0, 0]),
+      up = a + y,
+      down = b + n;
+    now[what] = fine(Math.max(0, Math.min(1, m.inborn[what] + (FAR * (up - down)) / (up + down + stiff))));
+  }
+  if (Object.keys(now).every((k) => now[k] === was[k])) return 0;
+  m.nature = now;
   return 1;
 };
 // 돌아볼 때마다 내다본 것과 정말 온 것을 적어 둔다. 값은 다음에 고를 때 매긴다(weigh)
