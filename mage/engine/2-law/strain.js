@@ -5,7 +5,7 @@ import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.grips', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -16,7 +16,6 @@ const BREEZE = 4,
   /* 바람의 쪽을 재는 눈금: 1을 이만큼으로 나눈다(4면 열네 도쯤) */ WAYS = 4,
   /* 지고 있는 무게를 몇으로 나눈 눈금인가. 잠정 */ STEP = 10,
   /* 때린 것의 세기로 얻은 빠르기가 이보다 느리면 문질림에 멎는다(m/s) */ NUDGE = 0.12,
-  /* 발과 땅의 문질림. 옛 hands.js, 잠정 */ SOLE = 0.5,
   /* 외워 두는 답의 수. 넘치면 모두 잊고 다시 센다 */ KEEP = 400,
   /* 밟은 무게를 따라 내려가는 가장 많은 수. 잠정 */ DEEP = 12,
   /* 이만큼 단단히 감긴 끈은 미끄러지지 않고 끊어진다. 잠정 */ TIGHT = 0.8;
@@ -86,7 +85,7 @@ export const make = (read, submit, truth, known) => {
         }
       }
     }
-    if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && !bodies.of(k));
+    /* 흙이 붙드는 것은 뽑히기 앞에는(up) 안 간다. 그 위의 것이 미끄러질 뿐이다 */ if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && !bodies.of(k) && !F.L.some((l) => l.kind === 'root' && l.a === i));
     R.F = F;
     R.r = r;
     return R;
@@ -191,7 +190,7 @@ export const make = (read, submit, truth, known) => {
     if (!(v > NUDGE) || !o.at.p || joins.of(k).length) return;
     const t = time.now(),
       w = things.at(k, t),
-      far = (v * v) / (2 * SOLE * 9.8),
+      far = (v * v) / (2 * from.grips(k, 0, w.p) * 9.8),
       ops = [];
     /* 반 걸음씩 가 본다. base 딛는 것(땅은 0), 없으면 null */ let q = w.p,
       base = 0;

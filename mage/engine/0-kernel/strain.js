@@ -267,21 +267,25 @@ export const balance = (P, L) => {
     out.turns = n + 1;
     if (!change) break;
   }
-  const far = LOOSE * all,
-    /* 문질림이 끝내 못 따라잡고 자꾸 밀려나는 것도 움직이는 것이다. 정말 그런지는 흘려 보고 안다 */ slid = SLID * all;
-  const skid = P.map(() => 0);
-  if (out.turns >= TURNS)
+  const far = LOOSE * all;
+  /* 문질림이 끝내 못 따라잡고 자꾸 밀려나는 것도 움직이는 것이다. 정말 그런지는 흘려 보고 안다. 두 조각이 서로 누르는 힘에 대고 잰다: 곁에 무거운 것이 있다고 늦게 미끄러지지 않는다 */ const skid = P.map(() => 0);
+  if (out.turns >= TURNS) {
+    const M = new Map();
     L.forEach((l, i) => {
       if (l.kind !== 'lean' || S[i].open) return;
       const g = gap(l),
-        t = len(add(g, l.n, -dot(g, l.n)));
-      skid[l.a] = Math.max(skid[l.a], t);
-      if (l.b >= 0) skid[l.b] = Math.max(skid[l.b], t);
+        c = dot(g, l.n),
+        m = M.get(l.a + ' ' + l.b) ?? { a: l.a, b: l.b, t: 0, N: 0 };
+      m.t = Math.max(m.t, len(add(g, l.n, -c)));
+      m.N += Math.max(0, -stiff(l) * c);
+      M.set(l.a + ' ' + l.b, m);
     });
+    for (const m of M.values()) for (const i of [m.a, m.b]) if (i >= 0 && m.t > SLID * m.N) skid[i] = 1;
+  }
   P.forEach((o, i) => {
     let m = 0;
     for (let k = 0; k < 6; k++) m = Math.max(m, abs(x[i * 6 + k]));
-    if ((!(m <= far) || skid[i] > slid) && !o.fix) {
+    if ((!(m <= far) || skid[i]) && !o.fix) {
       out.moves[i] = 1;
     }
     out.lean[i] = [x[i * 6 + 3], x[i * 6 + 4], x[i * 6 + 5]];
