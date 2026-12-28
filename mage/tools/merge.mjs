@@ -15,7 +15,7 @@
 // 있던 시험의 단언을 바꾸거나 지웠으면 커밋이나 카드에 「기준: <파일> › <시험> <앞> → <뒤>, <까닭>」이 있어야 한다(tools/bars.mjs). 까닭이 있으면 지나가고 그 목록을 찍는다
 // 새 시험이나 바뀐 시험은 고치기 앞의 엔진에서 떨어져야 한다. 하나도 안 떨어지면 막힌다. 본디 되던 것을 지키려는 것이면 그 시험에 「지키는 시험: <까닭>」이라고 적는다
 // 장부의 떨어지는 줄은 늘 수 없다. 새로 미룬 시험(yet · skip)은 앞 줄기에 없던 이름일 때만 더할 수 있고 그 수를 말한다
-// 긴 시험(long)에서 장부에 없는 것이 떨어지면, 그 가운데 하나라도 고치는 합침만 지나간다. 처음 돌려 본 때만 장부에 적어도 된다
+// 긴 시험(long)에서 장부에 없는 것이 떨어지면, 그 가운데 하나라도 고치는 합침만 지나간다. 긴 시험이 장부와 한 번 다 맞기 앞에만 장부에 적어도 된다
 // 끝난 값: 0 합침 · 1 떨어짐 · 2 부딪힘 · 3 커밋이 막힘 · 4 막힘 · 8 때가 다 됨 · 9 검토가 밀림
 import fs from 'node:fs';
 import path from 'node:path';
@@ -77,6 +77,7 @@ const clean = (() => {
       O = Object.keys(B).filter((d) => B[d] !== A[d] && !fs.existsSync(tried(d, B[d])));
     return O.length ? `문을 고쳤는데 하나씩 어겨 본 적이 없다(${O.map((d) => `${d} ${B[d]}`).join(' · ')}). 고친 폴더에서 node tools/merge.mjs doors` : null;
   };
+/* 긴 시험이 한 번도 장부와 다 맞은 적이 없나. 그때까지는 안 되던 것을 장부에 적어 풀 수 있다 */ const young = () => !book().long?.clean;
 const must = (root) => [...names(root).filter((n) => !LONG.includes(n)), ...ALWAYS],
   far = (root) => LONG.filter((n) => names(root).includes(n));
 /* 네 땅을 세우고 15분 사는 CPU(초). 같은 엔진은 한 번만 재고 가장 작았던 값을 둔다. again 이면 새로 재어 이번 값을 돌려준다 */ const cost = async (root, again) => {
@@ -177,12 +178,11 @@ const fell = (L) => L.filter((o) => (o.how ?? (o.test.includes(' › 아직: ') 
     if (N.wait) wait = true;
     for (const say of N.bad) tell(say);
     /* 장부의 줄은 앞 줄기에서도 안 되던 것만 새로 적을 수 있다. 되던 것을 떨어뜨리고 적어 두면 막는다 */ const had0 = new Set(a.falls.map((o) => o.test)),
-      /* 긴 시험을 처음 끝까지 돌려 보고서야 안 줄. 늘어난 것으로 치지 않는다. 한 번 되던 긴 시험이 떨어지기 시작한 것은 적어서 넘길 수 없다 */ late = [],
-      first = !book().long || book().long.sha === '아직' || book().long.first;
+      /* 긴 시험을 처음 끝까지 돌려 보고서야 안 줄. 늘어난 것으로 치지 않는다. 한 번 되던 긴 시험이 떨어지기 시작한 것은 적어서 넘길 수 없다 */ late = [];
     for (const o of b.falls.filter((o) => !had0.has(o.test))) {
       const f = o.test.split(' › ')[0],
         A = had(f, was.root);
-      if (LONG.includes(f) && first && (!A || down(A)[o.test])) {
+      if (LONG.includes(f) && young() && (!A || down(A)[o.test])) {
         late.push(o);
         continue;
       }
@@ -370,14 +370,13 @@ if (cmd === 'push') {
 } else if (cmd === 'long') {
   const sha = at(TOP, 'rev-parse', 'HEAD').out,
     b = trunk(),
-    first = !book().long || book().long.sha === '아직' || !!book().long.first,
     R = await all(far(ROOT), { root: ROOT, sec: left(), tell: console.error, each: (r) => console.log(line(r)) }),
     M = match(R.filter((r) => r.end), fallen(path.join(ROOT, 'docs/fails.json')), read(path.join(ROOT, 'docs/issues.json'), [])),
     bad = [...M.odd.map(([k]) => k), ...M.gone.map((o) => o.test)];
   if (R.some((r) => !r.end)) no('때가 다 됐다. 같은 줄을 한 번 더', 8);
   for (const o of M.back) console.log(`이제 된다. 장부에서 지운다: node tools/fails.mjs drop "${o.test}"`);
-  put(GREEN, { ...book(), long: { t: Date.now(), sha: sha.slice(0, 7), merges: 0, bad, ...(first && bad.length ? { first } : {}) } });
-  console.log(bad.length ? `장부에 없이 안 되거나 없어진 시험 ${bad.length}. 이 가운데 하나라도 고치는 합침만 지나간다(${b}).${first ? ' 처음 돌려 본 것이라, 맡은 이와 지적 번호를 달아 장부에 적는 합침도 된다.' : ''}\n \n  ${bad.join('\n  ')}` : '오래 걸리는 시험에 장부에 없는 떨어짐이 없다');
+  put(GREEN, { ...book(), long: { t: Date.now(), sha: sha.slice(0, 7), merges: 0, bad, clean: bad.length ? book().long?.clean : sha.slice(0, 7) } });
+  console.log(bad.length ? `장부에 없이 안 되거나 없어진 시험 ${bad.length}. 이 가운데 하나라도 고치는 합침만 지나간다(${b}).${young() ? ' 아직 장부와 다 맞은 적이 없어, 맡은 이와 지적 번호를 달아 장부에 적는 합침도 된다.' : ''}\n \n  ${bad.join('\n  ')}` : '오래 걸리는 시험에 장부에 없는 떨어짐이 없다');
   process.exit(bad.length ? 1 : 0);
 } else if (cmd && what) {
   gate();
@@ -471,7 +470,7 @@ if (cmd === 'push') {
     const D = Object.assign({}, ...Q.map(down)),
       ran = new Set(Q.flatMap((q) => [...q.pass, ...q.fail, ...q.todo, ...q.skip].map((t) => id(q.name, t.name)))),
       has = new Set(fallen(W + '/mage/docs/fails.json').map((o) => o.test));
-    /* 처음 돌려 본 때의 것은 맡은 이와 지적 번호를 달아 장부에 적으면 된다 */ still = owe.filter((k) => (D[k] && !(book().long.first && has.has(k))) || (has.has(k) && !ran.has(k)));
+    /* 처음 돌려 본 때의 것은 맡은 이와 지적 번호를 달아 장부에 적으면 된다 */ still = owe.filter((k) => (D[k] && !(young() && has.has(k))) || (has.has(k) && !ran.has(k)));
     if (still.length === owe.length) no(`막힘: 긴 시험이 떨어져 있는데 이 합침은 하나도 안 고친다. 줄기는 그대로다\n  ${owe.join('\n  ')}`);
     console.log(`긴 시험의 떨어짐 ${owe.length} → ${still.length}`);
   }
@@ -492,7 +491,7 @@ if (cmd === 'push') {
     B = book(),
     names = K.map((k) => k.n).join(' ');
   note(end, { by: names, cpu: r.cpu, tests: r.tests, ...(r.loose?.length ? { bars: r.loose } : {}) });
-  if (B.long && n) put(GREEN, { ...book(), long: { ...B.long, merges: B.long.merges + n, bad: still } });
+  if (B.long && n) put(GREEN, { ...book(), long: { ...B.long, merges: B.long.merges + n, bad: still, ...(owe.length && !still.length ? { clean: end.slice(0, 7) } : {}) } });
   console.log(`${names} 합침 ${end.slice(0, 7)}. 시험 ${r.tests || '같은 엔진'}${r.was ? `, 네 땅의 CPU ${JSON.stringify(r.was)} → ${JSON.stringify(r.cpu)}` : ''}. 올린다: git push origin ${b}`);
   if (r.loose?.length) console.log(`기준이 바뀐 시험 ${r.loose.length}. 검토하는 이에게 넘긴다(다음 검토의 센 수에도 든다):\n${r.loose.map((x) => `  ${x.who} 「${x.why}」\n    ${x.say}`).join('\n')}`);
   if (out.length) console.log(`물린 것: ${out.map((o) => `${o.n}(${{ 1: '떨어짐', 2: '부딪힘', 3: '커밋이 막힘' }[o.code]})`).join(' · ')}. 까닭은 위에 있다`);

@@ -185,7 +185,7 @@ test('하나씩은 되는데 모으면 떨어지는 둘은 뒤에 든 것을 물
   up();
 });
 test('긴 시험이 묵으면 다음 합침이 막히고, 장부에 없는 것이 떨어지면 그것을 고치는 합침만 지나간다', () => {
-  /* 한 번도 안 돌려 본 긴 시험의 줄은 적을 수 있다. 정말은 되는 것이면 long 이 지우라고 한다 */ setLong({ sha: '아직', bad: [] });
+  /* 한 번도 안 돌려 본 긴 시험의 줄은 적을 수 있다. 정말은 되는 것이면 long 이 지우라고 한다 */ setLong({ clean: undefined, bad: [] });
   passed(give(make(() => put(X, 'docs/fails.json', list([{ ...known, test: 'turn › 긴 것' }])), { card: false })), /처음 돌려 본 긴 시험에서 안 되던 것 1/);
   up();
   passed(tool(T, 'merge', 'long'), /이제 된다\. 장부에서 지운다: node tools\/fails\.mjs drop "turn › 긴 것"/);
@@ -205,7 +205,7 @@ test('긴 시험이 묵으면 다음 합침이 막히고, 장부에 없는 것�
   still(jot, /되던 것을 장부에 적었다: turn › 긴 것/);
   {
     const was = [at(T), green()];
-    setLong({ first: true });
+    setLong({ clean: undefined });
     passed(give(jot), /긴 시험의 떨어짐 1 → 0[^]*X 합침/);
     must(git(T, 'reset', '-q', '--hard', was[0]));
     put(T, 'run/green.json', JSON.stringify(was[1]));
