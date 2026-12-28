@@ -1,9 +1,8 @@
 // 살에 닿는 것과 막힌 숨과 아픔. 비, 바람, 불의 뜨거움, 물, 모자란 숨은 닿기 시작하고 그치고 눈에 띄게 달라질 때 한 번씩, 아픔은 있는 동안 줄곧 느낀다. 하던 일은 그래서 끊긴다
-// 자는 사람은 지금 닿은 것이 다 더해져 잠의 깊이를 넘을 때만 느끼고 깬다. 앞에 무엇을 느꼈는지는 묻지 않는다
+// 자는 사람은 지금 느끼고 닿은 것을 다 더한 것이 졸음을 이길 때만 깨고, 깬 때에만 느낀다. 저절로 깨는 것도 여기 하나다. 앞에 무엇을 느꼈는지는 묻지 않는다
 import { breath } from '../0-kernel/body.js';
-import { clock, stir, wakes } from '../0-kernel/sleep.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.form', 'bodies.all', 'time.now', 'sky.rain', 'ground.run', 'from.rain', 'from.air', 'from.burn', 'from.deep'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.form', 'bodies.all', 'time.now', 'sky.rain', 'ground.run', 'from.rain', 'from.air', 'from.burn', 'from.deep', 'from.feels'],
   submit: ['bodies.feel', 'bodies.told', 'bodies.wake'],
   on: ['sky.turn', 'fire.light', 'ground', 'bodies.gasp', 'bodies.sear'],
 };
@@ -33,10 +32,8 @@ export const make = (read, submit) => {
         breath: [breath(b.gasp, t).v],
         water: [from.deep(p), { run: ground.run(p[0], p[2]).map(r2) }],
       };
-    if (b.asleep) {
-      if (!wakes(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun), stir({ ...b.g, ...Object.fromEntries(Object.entries(now).map(([n, x]) => [n, x[0]])) }))) return;
-      O.push(['bodies.wake', b.k, t]);
-    }
+    if (!from.feels.up(b.k, Object.fromEntries(Object.entries(now).map(([n, x]) => [n, x[0]])))) return;
+    if (b.asleep) O.push(['bodies.wake', b.k, t]);
     for (const n in now) tell(b, n, now[n][0], now[n][1] ?? {}, O);
     if (sore && (aches || b.asleep) && !b.felt.some((f) => f.what === 'pain' && f.n >= 100 * sore.p)) O.push(['bodies.feel', b.k, { what: 'pain', where: sore.w, n: Math.round(1000 * sore.p) / 10 }]);
   };

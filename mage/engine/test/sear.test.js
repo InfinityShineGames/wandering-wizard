@@ -4,6 +4,8 @@ import ok from 'node:assert/strict';
 import { man, rest, grip, pose } from './kit.js';
 import { scene } from './kit4.js';
 import { depth, fresh, soak } from '../0-kernel/sear.js';
+import { stirs } from '../0-kernel/press.js';
+import { wakes } from '../0-kernel/sleep.js';
 const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x }),
   kinds = { 판돌: box('돌', [0.5, 0.05, 1]), 판쇠: box('쇠', [0.5, 0.05, 1]), 판나무: box('나무', [0.5, 0.05, 1]), 조약돌: box('돌', [0.01, 0.01, 0.01]), 주먹돌: box('돌', [0.05, 0.05, 0.05]), 토막: box('나무', [0.1, 0.1, 0.12]), 큰토막: box('나무', [0.12, 0.12, 0.35]), 긴막대: { mat: '나무', parts: [{ rod: [[0, 0.03, -0.6], [0, 0.03, 0.6]], r: 0.03 }] }, 쇠공: box('쇠', [0.04, 0.04, 0.04]), 쇠알: box('쇠', [0.015, 0.015, 0.015]), 부스러기: box('쇠', [0.003, 0.003, 0.003]) },
   who = (p, pose, body = {}) => man(1, p, { body: { hunger: 20, thirst: 20, tired: 20, sleepy: 8, gut: 0, ...body }, at: { p, dir: [0, 1], pose } }),
@@ -169,7 +171,7 @@ test('쥔 것이 크고 많을수록, 열을 잘 건넬수록 많이 덴다', ()
 });
 // 불 곁에서 자는 사람. told 앞에 이만큼을 느꼈다. d 불까지의 거리. 1분마다 자고 있나
 const beside = (d, told) => {
-  const w = set([{ kind: '큰토막', at: { p: [d, 0, 0] } }], { people: [who([0, 0, 0], 'lie', { sleepy: 95, tired: 60 })], light: [['큰토막', 0]] }),
+  const w = set([{ kind: '큰토막', at: { p: [d, 0, 0] } }], { people: [who([0, 0, 0], 'lie', { sleepy: 60, tired: 60 })], light: [['큰토막', 0]] }),
     k = w.k(1);
   w.run(240);
   w.own.bodies.do.sleep(k, w.own.time.read.now());
@@ -181,10 +183,25 @@ test('자는 이를 깨우는 것은 지금 닿은 열이다. 앞에 얼마를 �
   ok.deepEqual([undefined, 1500, 3000].map((v) => beside(1, v)), [true, true, true]);
   /* 짝: 멀면 앞에 느낀 것이 없어도 그대로 잔다 */ ok.deepEqual([undefined, 1500].map((v) => beside(2.6, v)), [false, false]);
 });
+test('살이 상하는 아픔은 졸음과 겨루는 것 가운데 하나다. 셀수록, 여러 데일수록 더 졸린 이도 깨우고, 못 상할 온도면 아무도 안 깨운다', () => {
+  // 돌판에 누워 자는 이가 두 분 안에 깨나, 깨기까지 얼마나 상하나
+  const run = (T, sleepy) => {
+    const w = set([{ kind: '판돌', at: { p: [0, 0, 0] } }], { people: [who([0, 0.1, 0], 'lie', { sleepy, tired: 60 })] });
+    w.run(1);
+    w.own.bodies.do.sleep(w.k(1), w.own.time.read.now());
+    heat(w, '판돌', T);
+    w.run(119);
+    return !B(w).asleep;
+  };
+  /* 이틀 깬 이도 75도 돌에서는 깬다 */ ok.deepEqual([run(75, 65), run(75, 94), run(47, 65), run(38, 40)], [true, true, false, false]);
+  const E = (...L) => stirs({}, L);
+  ok.ok(E(80) > 2 * E(50) && E(50, 50) === 2 * E(50) && E() === 0);
+  /* 첫잠은 깨우고 사흘 깬 이는 못 깨운다 */ ok.ok(wakes(66, 0, E(60)) && !wakes(97, 0, E(60)));
+});
 test('상한 채 있는 동안 줄곧 아프고, 아문 만큼 덜 아프다. 안 상했으면 안 아프다', () => {
   const run = (hurt) => {
     const w = set([], { people: [who([0, 0, 0], 'lie')] }),
-      pain = () => w.log[1].filter((v) => v.self).at(-1).self.g.pain;
+      pain = () => w.log[1].filter((v) => v.self).at(-1).self.pain;
     w.run(5);
     if (hurt) w.bench.sub.submit([['bodies.hurt', w.k(1), 'body', hurt]], 0);
     w.run(600);

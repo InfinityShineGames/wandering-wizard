@@ -146,7 +146,7 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
       }
     if (!things.still(k) || !things.still(j)) return null;
     const [u, v] = [view(k), view(j)],
-      [e, g] = [wind(k), wind(j)],
+      /* 바람은 성긴 것 사이로만 지난다(through) */ [e, g] = (u.touch.get(j)?.f ?? 1) < 1 || (v.touch.get(k)?.f ?? 1) < 1 ? [wind(k), wind(j)] : [0, 0],
       /* 바람이 지나는 틈은 젖은 만큼 막히고 올의 굵기를 따른다(through) */ [w, x] = [a, b].map((o) => [o.s.wet, o.s.fine]),
       had = u.pairs.get(j);
     /* 답이 읽는 것이 모두 그대로면 앞의 답이다: 두 겉 · 바람 · 젖은 만큼 · 굵기 */ if (had && had.v === v && [e, g, ...w, ...x].every((q, i) => q === had.by[i])) return had.x;
@@ -217,5 +217,5 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
   };
   // 공기에 드러난 넓이. 몸에 딸린 것은 닿은 데를 뺀 나머지다
   const bare = (k) => (things.still(k) ? view(k).open.reduce((s, x) => s + x.S, drafts(k)) : Math.max(0, skin(k) - of(k).reduce((s, x) => s + x.S, 0)));
-  return { of, skin, sees, faces, drafts, view, bare, half, far, share, gap, SHINE };
+  return { of, skin, sees, faces, drafts, view, bare, half, far, share, gap, through, SHINE };
 };

@@ -273,7 +273,7 @@ export const make = (W, minds, { strict } = {}) => {
           M.receive(pass(v));
           tell.looked(k, t);
           tell.heard(k);
-          if (!B.of(k).hands) R.push([k, { acts: [{ act: { do: 'rest' }, for: ROUND }], why: '잠' }]);
+          /* 하던 몸짓은 잠들면서 끊긴다 */ if (B.of(k).hands?.act.do !== 'rest') R.push([k, { acts: [{ act: { do: 'rest' }, for: ROUND }], why: '잠' }]);
           continue;
         }
       }

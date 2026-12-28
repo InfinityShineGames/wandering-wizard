@@ -1,20 +1,20 @@
 // 무엇이 얼마나 잠겼나. 땅에 고인 물이든 그릇에 담긴 물이든 같은 셈이다. 띄우고 미는 힘도, 젖는 것도, 식는 것도, 꺼지는 불도, 막히는 숨도 여기 하나를 읽는다
 import { breath, CHEST } from '../../0-kernel/body.js';
+import { PACK } from '../../0-kernel/mash.js';
 import { cbrt, spin } from '../../0-kernel/shape.js';
-// 낱낱을 쏟아 쌓으면 자리의 이만큼만 찬다. 나머지는 틈이다(둥근 알갱이를 부어 잰 값 0.56 ~ 0.64, Scott 1960) · 물낯을 이만큼마다 본다(m): 땅의 한 칸
-const PACK = 0.6,
-  STEP = 0.5;
+// 물낯을 이만큼마다 본다(m): 땅의 한 칸
+const STEP = 0.5;
 const cl = (x) => Math.max(0, Math.min(1, x));
 export const make = ({ things, bodies, ground, time, known, truth }) => {
   const mat = (kind) => truth.mats[known.kinds[kind].mat],
-    /* 흘러 고이는 것 */ liquid = (o) => known.kinds[o.kind].flows && mat(o.kind).boils !== undefined;
+    /* 흘러 고이는 것 */ liquid = (o) => things.visc(o.k) !== undefined;
   // 물이 못 드는 속의 부피(L). 성긴 천으로 된 것에는 샌다
   const dry = (k) => (mat(things.of(k).kind).soft ? 0 : (things.cave(k)?.L ?? 0));
   // 물을 밀어내는 부피(㎥): 벽과, 물이 안 든 속. 몸은 물속에서 숨이 다한 만큼 허파에 물이 차 덜 밀어낸다. 진 짐은 짐이 저마다 밀어낸다
   const bulk = (k) => {
     const o = things.of(k),
       b = bodies.of(k);
-    return b ? (things.kg(k) / mat(o.kind).dens) * (1 - (CHEST * breath(b.gasp, time.now()).v) / 100) : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
+    return b ? (things.kg(k) / mat(o.kind).dens) * (1 - (CHEST * breath(b.gasp, time.now()).v) / 100) : things.form(k).flows ? o.n / mat(o.kind).dens : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
   };
   // 물을 밀어내는 덩이들. 제 자리에서 잰 상자마다 다 잠기면 밀어내는 부피 m3. 속이 빈 그릇은 바닥과 벽이 따로가 아니라 겉이 한 덩이로 민다
   const hulls = (k) => {
@@ -57,7 +57,7 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
   };
   // 그 데에 고인 물 { c 칸, dens, top 물낯의 높이 }. 없으면 null
   const pool = (x, z) => {
-    const c = ground.cellOf(x, z),
+    const c = ground.under(x, z),
       top = ground.level(x, z);
     return c < 0 || top === null ? null : { c, top, dens: mat(ground.pool(c)?.kind ?? known.ground.rain).dens };
   };
@@ -78,7 +78,7 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
     const f = things.form(k),
       H = hulls(k),
       all = H.reduce((s, g) => s + g.h[0] * g.h[1] + g.h[1] * g.h[2] + g.h[0] * g.h[2], 0),
-      skin = f.skin * (f.flows ? 1 : o.n),
+      skin = f.skin * o.n,
       piece = (g, i, part, where, w) => ({ i, ...w, round: g.round, part, m3: g.m3 * part, A: ((skin * (g.h[0] * g.h[1] + g.h[1] * g.h[2] + g.h[0] * g.h[2])) / all) * part, ...where });
     if (o.at.in !== undefined && !at) {
       const W = liquid(o) ? null : inside(o.at.in);

@@ -12,14 +12,14 @@ const sqrt = Math.sqrt,
   SHUT = 0.02,
   /* 큰 것은 불 하나가 이만한 넓이만 데운다(㎡) · 이보다 뜨거워야 멀리까지 데운다(도). 잠정 */ HEATED = 0.25,
   WARM = 60,
-  /* 다 타고 재로 남는 몫(옛 화로: 장작 하나에 재 0.15kg) · 숯의 열(J/kg, 재질표의 숯) · 트인 숯의 겉 1㎡ 에서 1초에 타는 숯(kg). 장작 하나의 숯이 드러난 채 110분 가는 데 맞췄다 */ ASH = 0.1,
-  COAL = 29e6,
+  /* 숯의 열(J/kg) · 트인 숯의 겉 1㎡ 에서 1초에 타는 숯(kg). 장작 하나의 숯이 드러난 채 두 시간 가는 데와, 숯에서 10cm 곁이 10kW/㎡(손을 네댓 초 댈 수 있는 세기)인 데 맞췄다 */ COAL = 29e6,
   RED = 4.5e-4,
   /* 불꽃은 트인 때의 이만큼은 공기가 들어야 난다. 겉에서 뿜는 김이 4g/㎡·s 밑이면 꺼진다(Emberley 등). 트인 데서 타는 나무는 11 ~ 13g 이다 · 속으로 타는 불도 공기가 0.08g/㎡·s 는 들어야 탄다(Qin 등). 트인 겉에는 2.7g 이 든다 */ FLAME = 0.33,
   STARVE = 0.03,
   /* 성분의 열 가운데 불에서 정말 나는 몫. 나머지는 타다 만 연기로 간다. 트인 장작불의 값 · 불꽃의 열은 드러난 겉에만 닿는다. 속까지 가는 짚단도 트인 겉 1㎡ 에서 1초에 12g 까지만 김이 난다(Emberley 등) */ DONE = 0.85,
   GIVES = 0.012,
-  /* 불을 세는 동안(초) */ MINUTE = 60;
+  /* 불을 세는 동안(초) · 스스로 버티는 가장 작은 불꽃의 힘(W) */ MINUTE = 60,
+  SPARK = 1;
 // 불꽃과 숯불의 온도(도) · 이보다 식으면 꺼진다. 숯이 저 혼자 타기 시작하는 온도(Qin · Huang) · 뜨거운 겉이 1㎡ 1도에 내주는 열(W) · 둘레의 돌이 데워 줘도 이만큼까지만 더 뜨겁다. 잠정
 const TOP = [800, 600],
   ALIVE = 300,
@@ -28,7 +28,7 @@ const TOP = [800, 600],
   /* 땅 가까이 부는 여느 바람(1.5m/s)이 앗고 대는 만큼은 위의 값에 들어 있다. 겉에 스치는 공기(W/㎡·도)가 이보다 셀 때만 는다. 불꽃은 제가 끌어올리는 바람이 있어 더 센 바람이라야 는다 */ USUAL = 10.6,
   STIR = 15,
   /* 공기를 이만큼 쓰면 불꽃이 죽는다: 산소가 21%에서 15%로 */ THIN = 0.3;
-export { ALIVE, ASH, COAL, HOT, MOST, RAYS, TOP };
+export { ALIVE, COAL, HOT, MOST, RAYS, SPARK, TOP };
 export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, ground, known, truth, inner, cloak }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat];
@@ -104,23 +104,24 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
   };
   // 트인 땅 위에서 불꽃으로 타는 세기(W): 1초에 나는 김 × 그 열. 두께로 드는 만큼과 드러난 겉이 내는 만큼 가운데 모자란 쪽이다. 타 들어갈수록 남은 겉이 준다. q 땔감으로 본 것
   const open = (o, q = fuel({ ...o, s: {} })) => {
-    if (!mat(o).crit || !(q.heat > 0)) return 0;
+    if (!(q.heat > 0) || q.char >= 1) return 0;
     const left = Math.max(0, 1 - q.was / (1 - q.char)),
       gas = Math.min(q.kg * fronts(things.form(o.k).half, mat(o).dens) * sqrt(left), GIVES * rind(o.k).A);
-    return gas * q.heat * (1 - q.coal) * (1 - things.mix(o).melts);
+    return gas * q.heat * (1 - q.coal) * (1 - things.mix(o).wicks);
   };
-  /* 열 가운데 숯에 남는 몫 */ const cinder = (m, heat) => (heat ? Math.min(0.9, Math.max(0, ((m.char ?? 0) - ASH) * COAL) / heat) : 0);
-  // 땔감으로 본 것: { kg 처음의 무게, was 탄 몫, char 숯으로 남는 몫, coal 열 가운데 숯에 남는 몫, sap 1kg 이 품은 물, heat 1kg 의 열 }
+  // 땔감으로 본 것: { kg 처음의 무게, was 탄 몫, char 김이 다 빠진 뒤 남는 몫(숯과 재), ash 다 타고 남는 몫, coal 열 가운데 숯에 남는 몫, sap 1kg 이 품은 물, heat 1kg 의 열 }
   const fuel = (o) => {
-    const m = mat(o),
+    const M = things.mix(o),
       was = o.s.burnt ?? 0,
-      char = m.char ?? 0,
-      own = things.mix(o).sap,
+      char = Math.min(1, M.char + M.ash),
+      own = M.sap,
       left = own * (1 - (o.s.sere ?? 0)),
       sap = left / Math.max(1e-6, 1 - own + left),
-      heat = DONE * things.mix(o).heat * (1 - sap);
-    return { kg: things.weighs({ ...o, s: { ...o.s, wet: 0 } }) / Math.max(1e-6, 1 - was), was, char, sap, heat, coal: cinder(m, heat) };
+      heat = DONE * M.heat * (1 - sap);
+    return { kg: things.weighs({ ...o, s: { ...o.s, wet: 0 } }) / Math.max(1e-6, 1 - was), was, char, ash: M.ash, sap, heat, coal: heat > 0 ? Math.min(1, (M.char * COAL) / heat) : 0 };
   };
+  // 트인 데서 스스로 낼 수 있는 힘(W). 김이 남았으면 불꽃으로, 숯만 남았으면 숯불로. 낼 것이 없으면 0이고, 그런 것에는 불이 안 붙는다
+  const power = (o, q = fuel(o), A = rind(o.k).A) => (q.was < 1 - q.char - 1e-9 ? open(o, q) : q.was < 1 - q.ash - 1e-6 ? (COAL * RED * A * (q.char - q.ash)) / q.char : 0);
   // 공기가 드는 몫 s(그 가운데 앞의 빈 데서 드는 몫 void)와 열을 잃는 몫 l. 트인 땅 위에 놓인 것이 저마다 1이다. 땅에 묻히거나 물에 잠긴 겉에는 공기가 안 든다. 공기가 안 드는 겉은 타지 않으므로 제 두께를 지나온 열만 잃는다
   const draws = (f) => {
     const v = site(f, time.now()),
@@ -152,7 +153,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
         pass *= p;
         d += far;
         R += Math.min(thick, depth(m.lead, m.dens, m.c)) / m.lead;
-        if (H[0].k === k) hot = Math.max(0, Math.min(0.9, ((o.s.heat ?? air) - air) / 600));
+        if (H[0].k === k) hot = Math.max(0, Math.min(0.9, (o.s.heat - air) / 600));
       }
       /* 땅은 어디에나 있는 두꺼운 것이다 */ const deep = a[1] <= g + 0.005 ? 0 : n[1] < -0.3 ? (a[1] - g) / -n[1] : Infinity;
       if (deep < far && deep < v.reach) {
@@ -180,13 +181,14 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       blow = breezy(breeze.on(f.k).v),
       /* 막힌 데서 쓴 만큼 묽어진 공기. 덮은 것 사이로 바로 번져 드는 몫은 벌써 그만큼 적다 */ stale = f.stale ?? 0,
       ember = q.was >= 1 - q.char - 1e-9 ? 2 : d.s - d.void * Math.min(1, stale / THIN) < FLAME ? 1 : 0,
-      W0 = ember ? COAL * RED * SITES.get(f.k).bare : open(o, q),
+      /* 숯불은 겉에 드러난 것 가운데 숯인 만큼 */ W0 = ember ? (COAL * RED * SITES.get(f.k).bare * (q.char - q.ash)) / Math.max(1e-6, q.char) : open(o, q),
+      /* 겉이 데워지는 몫: 못 타는 것이 섞인 만큼 덜 데워지고, 낼 힘이 없으면 안 데워진다 */ own = ((1 - q.ash) * W0) / (W0 + SPARK),
       s = (d.s - d.void * stale) * Math.max(1, blow / (ember ? USUAL : STIR)),
       l = d.l * (1 + Math.max(0, blow - USUAL) / HOT),
       air = sky.air(time.now()),
-      rest = air + ((ember ? TOP[1] : TOP[0]) - air) * Math.min(MOST, s / l);
-    /* 한 분에 낼 수 있는 것은 남은 것까지다 */ const most = (q.kg * (ember === 2 ? COAL * (1 - ASH - q.was) : ((1 - q.char - q.was) * q.heat * (ember ? 1 : 1 - q.coal)) / (ember ? 1 : 1 - q.char))) / MINUTE;
-    return { ...d, s: s < STARVE ? 0 : s, l, ember, W0, W: s < STARVE ? 0 : Math.min(Math.max(0, most), W0 * s * Math.max(0, Math.min(1, ((o.s.heat ?? rest) - ALIVE) / Math.max(1, rest - ALIVE)))) };
+      rest = air + ((ember ? TOP[1] : TOP[0]) - air) * Math.min(MOST, (s * own) / l);
+    /* 한 분에 낼 수 있는 것은 남은 것까지다 */ const most = (q.kg * (ember === 2 ? COAL * (1 - q.ash - q.was) : ((1 - q.char - q.was) * q.heat * (ember ? 1 : 1 - q.coal)) / (ember ? 1 : 1 - q.char))) / MINUTE;
+    return { ...d, own, s: s < STARVE ? 0 : s, l, ember, W0, W: s < STARVE ? 0 : Math.min(Math.max(0, most), W0 * s * Math.max(0, Math.min(1, (o.s.heat - ALIVE) / Math.max(1, rest - ALIVE)))) };
   };
   let was = '',
     LIGHTS = Object.freeze([]),
@@ -212,9 +214,9 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       const air = sky.air(t);
       H.t = t;
       H.rev = things.rev();
-      H.L = things.hot().flatMap((k) => {
+      H.L = things.hot(WARM).flatMap((k) => {
         const o = things.of(k);
-        if (o.s.heat < WARM || fire.of(k) || o.at.in !== undefined || o.at.gut !== undefined || o.at.twig !== undefined || bodies.of(k)?.alive) return [];
+        if (fire.of(k) || o.at.in !== undefined || o.at.gut !== undefined || o.at.twig !== undefined || bodies.of(k)?.alive) return [];
         const A = Math.min(HEATED, rind(k).A) / 2,
           q = loses(o.s.heat, air);
         return q * A < 10 ? [] : [{ k, A, q, W: 0, P: q * A, p: inner.spot(k, inner.of(k).c) }];
@@ -320,9 +322,11 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
   // 이 자리가 받는 열 { q W/㎡, fire 그 가운데 불에서 온 것, all 그 불들이 내는 열(W), by 가장 많이 준 것, dir 그것이 있는 쪽 }. 사람이 불가를 찾을 때도, 말릴 때도, 델 때도 같은 값이다. k 는 받는 것, B 를 주면 그 상자들에서 저마다 가장 가까운 겉이 받는다
   const warmth = (p, r = 0.15, k = 0, B = null) => {
     const Q = [],
-      F = [];
+      F = [],
+      air = sky.air(time.now());
     let most = 0,
       all = 0,
+      /* 데우는 것 가운데 가장 뜨거운 것의 온도 */ peak = air,
       by = null;
     for (const L of [now(), hots()])
       for (const f of L) {
@@ -339,6 +343,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
           /* 겉에서 가장 많이 받는 데가 받는 열이다. 빛은 가장 가까운 데가, 넓어지며 오르는 김은 그보다 위가 더 받는다. 불길은 제 키의 셋에 하나까지 고르게 뜨겁다(McCaffrey) */ v = Math.max(...cast(f, B, k).at.map((c) => gives(f, c.to, 0, k, c)));
         } else v = gives(f, p, r, k);
         Q.push(v);
+        if (v > 0) peak = Math.max(peak, o.s.heat ?? 0, f.W ? TOP[f.ember ? 1 : 0] : 0);
         if (f.W) {
           F.push(v);
           all += f.W;
@@ -348,12 +353,14 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
           by = f;
         }
       }
-    const q = sum(Q);
-    return { q, fire: F.length === Q.length ? q : sum(F), all, by: by?.k ?? 0, dir: by ? [by.p[0] - p[0], by.p[1] - p[1], by.p[2] - p[2]] : null };
+    /* 불이 몇이든 겉은 그것들로 둘러싸일 뿐이다: 가장 뜨거운 것의 겉이 내는 것보다 더 받지는 못한다. 그래서 저를 데우는 것보다 뜨거워지지 않는다 */ const end = loses(peak, air),
+      q = Math.min(end, sum(Q));
+    return { q, peak, fire: F.length === Q.length ? q : Math.min(end, sum(F)), all, by: by?.k ?? 0, dir: by ? [by.p[0] - p[0], by.p[1] - p[1], by.p[2] - p[2]] : null };
   };
   return {
     rind,
     fuel,
+    power,
     strength,
     fires: now,
     hots,
@@ -361,7 +368,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     gives,
     // 물 kg 이 이 겉에 닿으면 [김이 되는 kg, 식는 만큼(도)]. 100도까지 식히는 데 드는 만큼만 김이 된다
     quench: (k, kg) => {
-      const T = things.of(k).s.heat ?? 0;
+      const T = things.of(k).s.heat;
       if (T <= 100) return [0, 0];
       const { C } = rind(k),
         one = boil(sky.air(time.now())),

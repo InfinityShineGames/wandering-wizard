@@ -1,12 +1,12 @@
 // 잠긴 몫은 하나다. 땅에 고인 물이든 그릇의 물이든, 무엇이 읽든 같다. 까닭(물의 양 · 물의 무게 · 잠긴 것의 무게와 모양)을 하나씩 바꿔 본다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { man, rest, tub } from './kit.js';
+import { man, mats, rest, tub } from './kit.js';
 import { scene, ground } from './kit4.js';
 const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x });
 const more = {
   kinds: { 통: { mat: '나무', holds: 200, opens: 1, parts: tub([0.3, 0.2, 0.3], 0.01) }, 돌: box('돌', [0.05, 0.05, 0.05]), 토막: box('나무', [0.05, 0.05, 0.05]), 무른것: box('무른', [0.05, 0.05, 0.05]), 짠물: { mat: '짠물', flows: 1 }, 물둘: { mat: '물', flows: 1 }, 옷: box('천', [0.2, 0.02, 0.15]) },
-  mats: { 돌: { dens: 2500, hard: 1e9 }, 무른: { dens: 1100, hard: 1e6 }, 짠물: { dens: 1200, hard: 200, boils: 100, visc: 0.001 } },
+  mats: { 돌: { dens: 2500, hard: 1e9 }, 무른: { dens: 1100, hard: 1e6 }, 짠물: { dens: 1200, hard: 200, of: { 물: 0.8, 광물: 0.2 } } },
 };
 // 통에 물 kg 을 붓고 하나를 담근다 · 땅의 웅덩이 cm 에 둔다
 const inPot = (kind, kg, { water = '물', of = [], salt, sec = 0 } = {}) => {
@@ -71,7 +71,7 @@ test('쌓인 여럿은 쌓인 높이로 잠긴다. 물이 같으면 많을수록
 });
 // 깊이 cm 의 물에 63kg의 몸이나 같은 무게 · 부피의 살덩이
 const body = (cm, { dens = 1000, die, doll, up = cm / 100 - 0.5, ...who } = {}) => {
-  const w = scene(doll ? [{ kind: '인형', at: { p: [0, up, 0] } }] : [], { ground: ground(() => 0, () => cm), people: doll ? [] : [man(1, [0, up, 0], { at: { pose: 'lie' }, ...who })], plans: { 1: [[rest(1e6)]] }, more: { mats: { 살: { hard: 3e5, dens, c: 3500, sip: 0.01, dry: 3, lead: 0.4 } }, kinds: { 인형: { mat: '살', parts: [{ block: [0, 0.14, 0], h: [63 / dens / 8 / 0.14 / 0.85, 0.14, 0.85] }] } } } });
+  const w = scene(doll ? [{ kind: '인형', at: { p: [0, up, 0] } }] : [], { ground: ground(() => 0, () => cm), people: doll ? [] : [man(1, [0, up, 0], { at: { pose: 'lie' }, ...who })], plans: { 1: [[rest(1e6)]] }, more: { mats: { 살: { ...mats.살, dens } }, kinds: { 인형: { mat: '살', parts: [{ block: [0, 0.14, 0], h: [63 / dens / 8 / 0.14 / 0.85, 0.14, 0.85] }] } } } });
   if (die) w.own.bodies.do.die(w.k(1), 36000, 'x');
   w.run(180);
   const k = doll ? w.find('인형').k : w.k(1);

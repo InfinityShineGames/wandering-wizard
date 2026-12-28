@@ -62,7 +62,7 @@ const note = (m, S, key) => {
     [k, a] = (key.startsWith('l ') ? key.slice(2) : key).split(' '),
     v = { b: few(life.belief(m, key)), own: Object.keys(m.know[key] ?? {}).sort(), runs: S.C.lore.times(key), n: r(Math.max(0, ...Object.values(m.seen[key]?.n ?? {})), 0) },
     L = (beliefs[key] ??= []);
-  if ('enuo'.includes(k)) kinOf(S.C, a);
+  if ('enuoc'.includes(k)) kinOf(S.C, a);
   if (!L.length || JSON.stringify([L.at(-1)[1].b, L.at(-1)[1].own]) !== JSON.stringify([v.b, v.own])) L.push([m.t, v]);
 };
 // 무엇을 무엇에 대면 저것이 되더라는 앎 { at 몇 분 뒤에, held 물려받았나, y 살면서 그렇게 된 번, n 안 된 번 }
@@ -128,7 +128,7 @@ M.judge = () => {
     keeps.push(m.t);
     return a;
   }
-  const o = { t: m.t, by: Object.keys(why).filter((k) => k !== 'by').concat(why.by ?? []), g: { ...each(m.self.g, r), sick: r(m.self.sick), hurt: r(Math.min(100, Object.values(m.self.wounds ?? {}).reduce((s, v) => s + v, 0))) }, pose: m.self.pose, p: m.self.p.map((v) => r(v, 2)), hands: m.self.hands.map((h) => [h.like, r(h.n ?? 1, 2), ...(h.in ?? []).map((q) => [q.like, r(q.n, 2)])]), what: m.doing?.what, key: m.doing?.key, acts: (a.acts ?? []).map((x) => ({ ...act(x.act), sec: x.for })), ...(S ? wrong(m, S.C) : {}) };
+  const o = { t: m.t, by: Object.keys(why).filter((k) => k !== 'by').concat(why.by ?? []), g: { ...each(m.self.g, r), sick: r(m.self.sick), hurt: r(m.self.pain ?? 0) }, pose: m.self.pose, p: m.self.p.map((v) => r(v, 2)), hands: m.self.hands.map((h) => [h.like, r(h.n ?? 1, 2), ...(h.in ?? []).map((q) => [q.like, r(q.n, 2)])]), what: m.doing?.what, key: m.doing?.key, acts: (a.acts ?? []).map((x) => ({ ...act(x.act), sec: x.for })), ...(S ? wrong(m, S.C) : {}) };
   if (S) skies ??= S.C.lore.skies;
   if (fresh) {
     const F = firsts(S.L),
@@ -166,7 +166,7 @@ M.receive = (v) => {
     const pred = {};
     for (const c of o.L) for (const g in c.b ?? {}) if (o.now[g] !== undefined) pred[g] = (pred[g] ?? 0) + c.b[g] * c.x;
     const S = compared.get(m);
-    if (S) for (const [key] of o.know) if ('enuo'.includes((key.startsWith('l ') ? key.slice(2) : key)[0])) kinOf(S.C, (key.startsWith('l ') ? key.slice(2) : key).split(' ')[1]);
+    if (S) for (const [key] of o.know) if ('enuoc'.includes((key.startsWith('l ') ? key.slice(2) : key)[0])) kinOf(S.C, (key.startsWith('l ') ? key.slice(2) : key).split(' ')[1]);
     learned.push({ t: o.t, from: o.from, jolt: o.jolt ? 1 : undefined, g: Object.fromEntries([...new Set(o.know.map((k) => k[1]))].map((g) => [g, [r(o.was[g]), r(Math.max(0, Math.min(100, o.was[g] + (pred[g] ?? 0)))), r(o.now[g])]])), know: o.know.map(([key, g, x]) => [key, g, r(o.L.find((c) => c.key === key).b?.[g] ?? 0), r(x)]).filter((k) => Math.abs(k[2] - k[3]) >= 0.1), did: o.L.filter((c) => c.x > 0).map((c) => [c.key, r(c.x, 2)]) });
   }
   return a;
@@ -240,7 +240,7 @@ while (now() < end) {
   /* 숨지고 십 분까지만 본다. 그 뒤로는 고르는 이가 없다 */ if (body.at(-1)?.[4] === 2 && now() - body.find((b) => b[4] === 2)[0] >= 600) break;
   if (now() >= next) {
     const s = w.bench.sense.near(me);
-    feel.push([now(), ...['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'].map((g) => r(s.self.g[g], 0)), r(s.light ?? 0, 2), r(s.self.sick, 0), r(Math.min(100, Object.values(s.self.wounds ?? {}).reduce((a, v) => a + v, 0)), 0)]);
+    feel.push([now(), ...['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'].map((g) => r(s.self.g[g], 0)), r(s.light ?? 0, 2), r(s.self.sick, 0), r(s.self.pain ?? 0, 0)]);
     next += H > 2 ? 300 : 30;
     if ((next - t0) % 3600 < 300) put();
     process.stderr.write(`${((now() - t0) / 3600).toFixed(1)}시간 · 고른 것 ${picks.length} · ${Math.round((Date.now() - began) / 1000)}초\n`);

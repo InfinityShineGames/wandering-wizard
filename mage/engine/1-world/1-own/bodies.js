@@ -20,7 +20,7 @@ export const make = ({ warm } = {}) => {
     let v = SEEN.get(o);
     if (!v) {
       const get = (n) => ({ enumerable: true, get: () => warm(o.k)[n] });
-      SEEN.set(o, (v = Object.freeze({ ...o, g: Object.freeze(Object.defineProperties({ ...o.g }, { cold: get('cold'), heat: get('heat'), pain: { enumerable: true, value: pains(o) } })) })));
+      SEEN.set(o, (v = Object.freeze({ ...o, pain: pains(o), g: Object.freeze(Object.defineProperties({ ...o.g }, { cold: get('cold'), heat: get('heat') })) })));
     }
     return v;
   };
