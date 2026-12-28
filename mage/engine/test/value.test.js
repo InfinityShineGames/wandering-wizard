@@ -7,7 +7,15 @@ import { man, grip, gulp, rest } from './kit.js';
 import { ground } from './kit4.js';
 import { load } from '../0-land/load.js';
 import { make as common } from '../2-mind/common.js';
-import { scat, spots, tale, those } from './lives.js';
+import { make as memory } from '../2-mind/memory.js';
+import { make as ways } from '../2-mind/way.js';
+import { make as tools } from '../2-mind/tools.js';
+import { make as nature } from '../2-mind/nature.js';
+import { make as recall } from '../2-mind/recall.js';
+import { make as trust } from '../2-mind/trust.js';
+import { make as ahead } from '../2-mind/ahead.js';
+import { make as price } from '../2-mind/price.js';
+import { day, scat, spots, tale, those } from './lives.js';
 const { known: K, truth: B } = load('brook'),
   RAW = fs.readFileSync(new URL('./lived.json', import.meta.url));
 // 마 셋을 둔 배고픈 사람. 둘은 시켜서 먹이고 그 뒤로는 제가 고른다. rot 마가 썩은 만큼
@@ -66,4 +74,38 @@ test('마저 올 것은 때에 맞춰 온다: 먹으면 몇 시간에 걸쳐 덜
     late = seen.filter(([t, now]) => t >= 60 && now > 20);
   assert.ok(soon.length && soon.every(([, now, then]) => now - then < 10), JSON.stringify(soon.slice(0, 5)));
   assert.ok(late.length && late.some(([, now, then]) => now - then > 10), JSON.stringify(late.slice(0, 5)));
+});
+test('안 하면 못한 일은 안 한다: 배부르고 목 안 마르면 눈앞의 아는 마와 물을 안 삼키고, 고프면 먹는다', () => {
+  const ate = (hunger) => tale(day(undefined, { body: { hunger, thirst: 0 }, h: 10, H: 0.5 })).n;
+  const [full, hungry] = [ate(0), ate(60)];
+  assert.ok(!Object.keys(full).some((k) => k.startsWith('gulp')), JSON.stringify(full));
+  assert.ok(hungry['gulp:마'] >= 1, JSON.stringify(hungry));
+});
+// 그 순간의 마음에 값을 묻는다. 엔진이 고를 때 쓰는 셈 그대로다
+const ask = (w) => {
+  const m = w.mind(1),
+    C = common(w.land?.known ?? { ...K, lived: JSON.parse(RAW) }),
+    M = memory(C),
+    W = ways(C, M),
+    X = { ...tools(C, M, W), T: nature(C, M, W) },
+    R = recall(C, M, X),
+    T = trust(C, M, X, R),
+    F = ahead(C, X, R, T);
+  return { m, V: price(C, X, R, T, F) };
+};
+test('금방 되는 일도 안 했을 때 한 시간 견딜 것과 견준다: 마려운 사람은 나중에 조금 배길 줄 알아도 볼일의 값이 견딜 것만 하다', () => {
+  const worth = (full, sore) => {
+    const { m, V } = ask(farm(0, 1));
+    Object.assign(m.self.g, { full, sore: 21, hunger: 5 });
+    m.know['l s part'] = { sore };
+    const t = V.tally(m),
+      { o } = t.O.find(({ o }) => o.self === 'part'),
+      add = Object.fromEntries(Object.entries(o.e).filter(([g]) => g !== 'sec'));
+    return [t.gain(t.lasting(m.self.p, 'stand', t.R0, 0, o.min), add, t.v * o.min), V.bear(m, 'full', full, 0, 60)];
+  };
+  for (const sore of [0, 2]) {
+    const [gain, hour] = worth(82, sore);
+    assert.ok(gain > hour * 0.8, `배 82, 나중에 ${sore}: ${gain} 과 ${hour}`);
+  }
+  /* 조금 마려울 때는 그만큼 작다 */ assert.ok(worth(20, 0)[0] < worth(82, 0)[0] / 10);
 });

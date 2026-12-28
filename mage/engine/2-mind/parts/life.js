@@ -99,7 +99,7 @@ export const make = (C, M, W, X) => {
   };
   const cand = (m, x0) => {
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
-      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
+      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, pace, luck, lead } = tally(m),
       wait = [],
       /* 느낌 g 가 안 하면 a, 하면 b 일 때 { win 나을 만큼, mark 하고 나면 있을 만큼 } */ hope = (g, a, b) => ((y) => ({ win: whole(g, cap(a)) - y, mark: y }))(whole(g, cap(b))),
       /* 거기서 그 자세가 안 됐던 만큼 더 드는 것 */ balks = (pose, q) => (pose === m.self.pose ? 0 : v * HAND * (X.odds(m, pose === 'stand' ? 'up' : 'pose', q) - 1));
@@ -147,7 +147,7 @@ export const make = (C, M, W, X) => {
       const q = rule(g),
         soon = Math.min(...O.filter(({ o }) => !o.odd && !o.make && o.e[g] < 0 && o.from > 0).map(({ o }) => o.from));
       wait.push((q.at - G[g]) / r, ...(soon < Infinity ? [soon] : []));
-      /* 푸는 길을 모르면 찾아 나선다. 가 볼 데가 있을 때만 */ if (q.none && G[g] >= q.at) put({ lead: g, v: gain(lasting(p, 'stand', R0, 0, search(m, g)), { [g]: -100 }, v * search(m, g)) / search(m, g), add: () => seek(m, x, g, r) });
+      /* 푸는 길을 모르면 찾아 나선다. 눈앞의 것을 쓰는 것과는 딴 일이다. 가 볼 데가 있을 때만 */ if (q.none && G[g] >= q.at) put({ lead: '? ' + g, v: pace(gain(lasting(p, 'stand', R0, 0, search(m, g)), { [g]: -100 }, v * search(m, g)), search(m, g)), add: () => seek(m, x, g, r) });
     }
     /* 삼키기와 제 몸으로 하는 것. 얼마나 할지도 견준다 */ for (const { o, use } of O) {
       const name = keyOf(o),
@@ -159,7 +159,7 @@ export const make = (C, M, W, X) => {
         const add = Object.fromEntries(Object.entries(o.e).filter(([g]) => g !== 'sec').map(([g, k]) => [g, k * n])),
           L = lead(add),
           w = use * n + v * ((o.min - o.sec) * X.spent(m, L.g ?? 'odd', name) + o.sec * n) + (o.make ? spoil(o.make) : 0) + /* 삼킨 것의 맛과 냄새는 삼킨 만큼, 마음에 남아 있는 동안 간다 */ savor(m, taste(m, o.t?.s)) * n * LATE * 60,
-          l = o.odd ? luck(o.odd, n, v * o.min, taste(m, o.t.s), 0) : 0,
+          l = o.odd ? luck(o.odd, n, v * o.min, taste(m, o.t.s), 0, use) : 0,
           u = gain(lasting(p, 'stand', R0, 0, D + o.sec * n), add, w) + l;
         if (!best || u > best.u) best = { u, w, luck: l, n, add, g: L.g ?? 'odd', D: D + o.sec * n };
       }
@@ -167,7 +167,7 @@ export const make = (C, M, W, X) => {
       const { n, g, add } = best;
       put({
         lead: g,
-        v: best.u / best.D,
+        v: pace(best.u, best.D),
         add: () => x.need(g, { tell: () => P.eat(m, o, best), ...trip(o), D: best.D, ...(g === 'odd' ? { win: 0 } : hope(g, G[g] + (R0[g] ?? 0) * best.D, G[g] + (R0[g] ?? 0) * best.D + add[g])), loss: (t) => (g === 'odd' ? 0 : bear(m, g, G[g], R0[g] ?? 0, t)) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : eat(m, o, n)), name, o.self ? undefined : (o.t ?? o.make.b).p),
       });
     }
@@ -186,7 +186,7 @@ export const make = (C, M, W, X) => {
           w = v * o.min * X.spent(m, g, name) + (o.make ? spoil(o.make) : 0) + drag(o) + (o.bed ? 0 : balks(o.pose, o.p)) + (savor(m, scent(m, T, o.p)) - savor(m, scent(m, T, p))) * long,
           l = o.odd ? luck(o.odd, long / 60, v * o.min, taste(m, (o.bed ?? o.wrap)?.s), long / 60) : 0,
           u = gain([...lasting(p, 'stand', R0, 0, D), ...lasting(o.p, o.pose, e, D, long)], null, w) + l;
-        if (u > 0 && (!best || u / (D + long) > best.v) && (o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) best = { o, e, name, g, u, w, luck: l, go: D, long, v: u / (D + long), D: D + long, ...(G[g] === undefined ? { win: 0 } : hope(g, G[g] + (R0[g] ?? 0) * once1, G[g] + (e[g] ?? 0) * once1)), once1 };
+        if (u > 0 && (!best || pace(u, D + long) > best.v) && (o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) best = { o, e, name, g, u, w, luck: l, go: D, long, v: pace(u, D + long), D: D + long, ...(G[g] === undefined ? { win: 0 } : hope(g, G[g] + (R0[g] ?? 0) * once1, G[g] + (e[g] ?? 0) * once1)), once1 };
       }
       if (!best) continue;
       const { o, e, g } = best;
