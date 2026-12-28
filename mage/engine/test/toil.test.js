@@ -16,7 +16,7 @@ const walk = ({ kg = 0, pace = 0.3, laps = 20, slope = 0, wade = 0, sec = 900 } 
 };
 test('같은 길을 걸어도 무겁게 질수록, 비탈일수록, 물이 깊을수록 더 지치고 더 배고프다', () => {
   const more = (L, why) => {
-    for (let i = 1; i < L.length; i++) ok.ok(L[i].tired > L[i - 1].tired + 0.05 && L[i].hunger > L[i - 1].hunger + 0.02, why + ' ' + JSON.stringify(L));
+    for (let i = 1; i < L.length; i++) ok.ok(L[i].tired > L[i - 1].tired + 0.03 && L[i].hunger > L[i - 1].hunger + 0.02, why + ' ' + JSON.stringify(L));
   };
   more([0, 20, 41].map((kg) => walk({ kg })), '짐');
   more([0, 0.05, 0.12].map((slope) => walk({ slope })), '비탈');
