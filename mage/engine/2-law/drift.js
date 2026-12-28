@@ -88,7 +88,7 @@ export const make = (read, submit, truth) => {
         const w = things.at(o.k, t),
           p = w.p,
           y = ground.level(p[0], p[2]);
-        /* 물낯이 바닥에 안 닿으면 물이 받치는 것이 아니다. 받치던 물이 빠져 아무 데도 안 닿은 것은 내려앉는다 */ if (!riding && !(y > p[1] + things.form(o.k).lo[1]) && !hangs(o, p)) continue;
+        /* 발만 적신 것은 물이 못 데려간다. 받치던 물이 빠져 아무 데도 안 닿은 것은 내려앉는다 */ if (!riding && !(y >= p[1] + things.form(o.k).lo[1] + 0.02) && !hangs(o, p)) continue;
         if (from.tied(o.k) || o.at.hung !== undefined || o.at.twig !== undefined || things.form(o.k).flows || holds(o.k, p)) continue;
         const h = from.float.at(o.k, p),
           down = h === null && !b && dragged(o.k, p),

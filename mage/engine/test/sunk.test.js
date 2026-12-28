@@ -55,3 +55,17 @@ test('떠 있던 것은 받치던 물이 준 만큼 내려앉고, 물이 다 빠
     ok.ok(at() < -0.96, [th, at()].join());
   }
 });
+test('물가에 걸친 것은 물에 든 만큼 잠긴다. 밀어 넣을수록 이어져 는다', () => {
+  const more = { kinds: { 긴널: { mat: '나무', parts: [{ block: [0, 0.03, 0], h: [1.5, 0.03, 0.15] }] } } },
+    part = (x) => ((w) => w.bench.from.bath(w.find('긴널').k)?.part ?? 0)(scene([{ kind: '긴널', at: { p: [x, 0, 0] } }], { ground: ground(() => 0, (a) => (a > 0 ? 30 : 0)), more }));
+  /* 물낯은 반 미터마다 본다 */ for (const x of [-1.6, -1, -0.5, -0.01, 0.01, 0.5, 1, 1.6]) ok.ok(Math.abs(part(x) - Math.max(0, Math.min(1, (x + 1.5) / 3))) < 0.09, [x, part(x)].join());
+});
+test('쌓인 여럿은 쌓인 높이로 잠긴다. 물이 같으면 많을수록 잠긴 몫이 줄고, 밀려난 물낯은 틈을 채운 만큼이다', () => {
+  const part = (n) => {
+    const w = scene([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '물', n: 1, at: { in: 0 } }, { kind: '알', n, at: { in: 0 } }], { more: { ...more, kinds: { ...more.kinds, 알: box('무른', [0.01, 0.01, 0.01]) } } });
+    return w.bench.from.bath(w.find('알').k).part;
+  };
+  const [a, b, c, d] = [500, 1000, 2000, 4000].map(part);
+  ok.ok(a > b && b > c && c > d, [a, b, c, d].join());
+  /* 천 알 8L 이 0.36㎡ 에 틈 4할로 쌓이면 3.7cm. 물 1L 는 그 틈에서 6.9mm 까지 찬다 */ ok.ok(Math.abs(b - 0.19) < 0.03, String(b));
+});
