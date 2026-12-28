@@ -25,7 +25,7 @@ export const make = (read, submit, truth, known) => {
     const over = (b) => Math.abs(p[0] - b.c[0]) < b.e[0] && Math.abs(p[2] - b.c[2]) < b.e[2];
     return things
       .near(p, REACH, t)
-      .filter((q) => !kinds[q.kind].flows && !bodies.of(q.k) && things.still(q.k))
+      /* 엮은 것과 짜 만든 것은 머금을 만큼 머금고 나머지는 올 사이로 지나간다(leak) */ .filter((q) => !kinds[q.kind].flows && !mat(q).soft && !bodies.of(q.k) && things.still(q.k))
       .flatMap((q) => {
         const B = things.boxes(q.k, t),
           /* 물보다 낮은 낯 가운데 가장 높은 것 */ y = Math.max(-Infinity, ...B.filter((b) => over(b) && b.c[1] + b.e[1] < p[1] + 0.05).map((b) => b.c[1] + b.e[1]));
