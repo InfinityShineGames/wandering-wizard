@@ -1,8 +1,8 @@
 // 물건의 성질을 사람 말로 옮긴다. 화면(tools/whypage.html)과 시험(tests/facts.test.js)이 함께 쓴다. 문서도 화면도 안 건드리는 셈만 있다
 // 성질의 이름은 자료와 엔진에서 온다(tools/facts.mjs). 여기 적힌 것은 그 이름을 부르는 말뿐이라, 표에 없는 것은 원래 이름 그대로 나온다
 // WORDS 이름: [무리, 부르는 말, 단위, 무엇에 쓰이나]. [] 는 몇째, * 는 조각이나 성분의 이름이다
-export const GROUPS = { shape: '모양과 크기', mat: '재질과 세기', heat: '열과 불', water: '물', food: '먹을 것과 썩음', turns: '무엇이 될 수 있나', now: '지금 상태', place: '놓인 데와 닿은 것', body: '몸', mind: '성격과 마음', land: '땅', sky: '하늘과 날씨' };
-const S = 'shape', M = 'mat', H = 'heat', W = 'water', E = 'food', T = 'turns', N = 'now', P = 'place', B = 'body', I = 'mind', G = 'land', K = 'sky';
+export const GROUPS = { shape: '모양과 크기', mat: '재질과 세기', heat: '열과 불', water: '물', food: '먹을 것과 썩음', turns: '무엇이 될 수 있나', now: '지금 상태', place: '놓인 데와 닿은 것', body: '몸', mind: '성격과 마음', seen: '겉모습과 부르는 말', land: '땅', sky: '하늘과 날씨' };
+const S = 'shape', M = 'mat', H = 'heat', W = 'water', E = 'food', T = 'turns', N = 'now', P = 'place', B = 'body', I = 'mind', G = 'land', K = 'sky', V = 'seen';
 export const WORDS = {
   /* ── 모양 ── */
   'things.form/lo': [S, '모양의 가장 낮은 귀퉁이', 'p3', '제 가운데 밑에서 잰 점'],
@@ -68,6 +68,9 @@ export const WORDS = {
   'from.strand/r': [S, '끈으로 쓰면 한 가닥의 굵기', 'm', ''],
   'from.strand/long': [S, '끈으로 쓰면 길이', 'm', ''],
   'from.strand/N': [M, '끈으로 쓰면 버티는 힘', 'N', '이보다 세게 당기면 끊긴다'],
+  'from.spun/key': [T, '꼬던 끈의 굵기 갈래', 'text', ''],
+  'from.spun/W': [T, '여태 비튼 일', 'J', ''],
+  'from.spun/t/*': [T, '다 꼬면 될 가닥', 'raw', ''],
   'from.round/*': [S, '부딪힐 때 닿는 둥글기', 'm', '작을수록 뾰족해서 아프고 깊이 팬다'],
   'known/mat': [M, '으뜸 재질', 'text', '가장 무거운 조각의 재질'],
   'known/fill': [S, '꽉 찬 몫', 'r', '나머지는 틈이다. 짚단이나 장작단은 틈이 많다'],
@@ -77,16 +80,16 @@ export const WORDS = {
   'known/edge/wd': [M, '날의 너비', 'm', ''],
   'known/edge/pan': [M, '날이 닿는 넓이', 'm2', ''],
   'known/edge/tip': [M, '날이 뾰족한 만큼', 'r', ''],
-  'known/worth': [I, '값어치', 'x', '사람들이 매기는 값. 1이 그릇 하나쯤'],
+  'known/worth': [V, '값어치', 'x', '사람들이 매기는 값. 1이 그릇 하나쯤'],
   'known/nest': [S, '포개면 솟는 높이', 'm', ''],
-  'known/use[]': [I, '쓰임으로 적힌 말', 'text', '겉으로 드러난 자료의 칸이다'],
-  'known/see[]': [I, '눈에 띄는 모습', 'text', '사람이 닮은 것을 가릴 때 견주는 낱말'],
-  'known/count': [I, '세는 말', 'text', ''],
+  'known/use[]': [V, '쓰임으로 적힌 말', 'text', '겉으로 드러난 자료의 칸이다'],
+  'known/see[]': [V, '눈에 띄는 모습', 'text', '사람이 닮은 것을 가릴 때 견주는 낱말'],
+  'known/count': [V, '세는 말', 'text', ''],
   'known/flows': [S, '흐르는 것으로 적혔나', 'b', ''],
   'known/vol': [S, '1kg이 차지하는 부피', 'm3', ''],
   'known/per': [S, '모양 하나가 몇 개인가', 'n', ''],
-  'known/name': [I, '부르는 말', 'text', ''],
-  'known/hue': [S, '본디 빛깔', 'hue', ''],
+  'known/name': [V, '부르는 말', 'text', ''],
+  'known/hue': [V, '본디 빛깔', 'hue', ''],
   'known/spread/a': [S, '펼친 길이의 반', 'm', ''],
   'known/spread/b': [S, '펼친 너비의 반', 'm', ''],
   'known/spread/th': [S, '펼친 두께', 'm', ''],
@@ -196,6 +199,12 @@ export const WORDS = {
   'truth/ash': [H, '타고 남는 것', 'text', ''],
   'truth/rind/mat': [M, '껍데기의 재질', 'text', ''],
   'truth/rind/th': [M, '껍데기의 두께', 'm', ''],
+  'truth/roll': [M, '굴러가기를 막는 만큼', 'x', '작을수록 잘 구른다'],
+  'truth/breathes': [E, '물에 잠겨도 숨 쉬는 깊이', 'm', '이보다 깊으면 삭는다'],
+  'truth/dull/kg': [M, '날이 닳아 이가 빠지며 잃는 무게', 'kg', ''],
+  'truth/dull/blade/th': [M, '무뎌진 날의 두께', 'm', ''],
+  'truth/dull/blade/wd': [M, '무뎌진 날의 너비', 'm', ''],
+  'truth/dull/blade/pan': [M, '무뎌진 날이 닿는 넓이', 'm2', ''],
   'truth/sheet/sheds': [W, '이보다 기울면 물이 흘러내린다', 'x', ''],
   'truth/sheet/soak': [W, '덮은 것이 물을 먹는 만큼', 'x', ''],
   /* ── 성분 ── */
@@ -239,6 +248,7 @@ export const WORDS = {
   'things.of/s/knit': [N, '치대어 엉긴 만큼', 'r', ''],
   'things.of/s/grime': [N, '때가 묻은 만큼', 'r', '다 차면 빨랫감이 된다'],
   'things.of/s/work/*': [N, '받은 일', 'J', '차면 갈라지거나 딴것이 된다'],
+  'things.of/s/worn': [N, '날이 닳은 만큼', 'r', '다 닳으면 이가 빠진다'],
   'things.of/s/air': [N, '속에 품은 공기', 'x', ''],
   'things.of/s/bare': [N, '불 쪽 껍질이 마른 만큼', 'r', '다 마르면 거기에 불이 붙는다'],
   'things.of/marks/*': [N, '자국', 'x', '패이고 금 가고 때 묻은 자국'],
@@ -274,6 +284,7 @@ export const WORDS = {
   'from.float.draft': [W, '물에 놓으면 잠기는 깊이', 'm', '이만큼 잠겨 뜬다. 없으면 가라앉는다'],
   'from.float.hull': [W, '물을 밀어내는 부피', 'm3', '속이 빈 그릇은 겉까지 한 덩이로'],
   'from.float.under': [W, '입이 물에 잠겼나', 'b', '잠기면 숨을 못 쉰다'],
+  'from.float.works': [B, '물에 떠 있으려면 내야 하는 힘', 'W', '0이면 가만히 있어도 뜬다'],
   'from.face.water/what': [W, '지금 마를 물이 있는 데', 'text', 'pool 고인 물 · film 겉에 묻은 물 · sap 속에 품은 물'],
   'from.face.water/kg': [W, '거기 있는 물', 'kg', ''],
   'from.face.water/free': [W, '그 물이 풀려 있는 만큼', 'r', '1이면 맹물처럼 마르고 썩히는 것도 쓴다'],
@@ -619,6 +630,7 @@ export const WORDS = {
   [/^(things\.made|things\.of\/of|mat\/of|truth\/of|truth\/smell|turns\/of|turns\/work|mind\/nature|mind\/inborn|mind\/lure|mind\/been|mind\/sky|mind\/ate|bodies\.of\/genes|bodies\.of\/skill|bodies\.of\/wounds|things\.of\/s\/work|things\.of\/marks|from\.burden)\/([^/[]+)$/, '$1/*', 2],
   [/^(from\.turns\.(?:match|left))\/([^/]+)/, '$1/*', 2],
   [/^(mind\/eats|mind\/hunt|mind\/deeds\/took)\/([^/]+)/, '$1/*', 2],
+  [/^(from\.spun\/t)\/(.+)$/, '$1/*', 2],
   [/^(mind\/look|mind\/more\[\d+\])\/(.+)$/, '$1/*', 2],
   [/^(turns\/marks)\/([^/]+\/[^/]+)/, '$1/*/*', 2],
   [/^(bodies\.of\/(?:hands|feet|mouth|told))\/(.+)$/, '$1/*', 2],
@@ -775,4 +787,4 @@ export const rowsOf = (D, id, t) => {
     for (const m of names) for (const [n, v] of bare(D.matter.mats[m], 'mat')) add(n, v, 'truth', { on: m });
   }
 };
-/* 표에 없는 것이 어느 무리인지 이름의 앞에서 어림한다 */ const guess = (n) => (/^(mat|from\.(now|hard|rind|need|rips))/.test(n) ? M : /^(fire|from\.(burn|cloak|bonds|mantle|face))/.test(n) ? H : /^(from\.(soak|float|sunk|bath))/.test(n) ? W : /^(from\.(turns|works)|turns)/.test(n) ? T : /^bodies/.test(n) ? B : /^(mind|known)/.test(n) ? I : /^(things\.(form|cave)|things\.of\/shape)/.test(n) ? S : /^things\.of/.test(n) ? N : /^(stuff|things\.(mix|meal))/.test(n) ? E : /^(ground|soil|from\.(floors|sea|soil|bed))/.test(n) ? G : /^sky/.test(n) ? K : P);
+/* 표에 없는 것이 어느 무리인지 이름의 앞에서 어림한다 */ const guess = (n) => (/^(mat|from\.(now|hard|rind|need|rips))/.test(n) ? M : /^(fire|from\.(burn|cloak|bonds|mantle|face))/.test(n) ? H : /^(from\.(soak|float|sunk|bath))/.test(n) ? W : /^(from\.(turns|works)|turns)/.test(n) ? T : /^bodies/.test(n) ? B : /^known/.test(n) ? V : /^mind/.test(n) ? I : /^(things\.(form|cave)|things\.of\/shape)/.test(n) ? S : /^things\.of/.test(n) ? N : /^(stuff|things\.(mix|meal))/.test(n) ? E : /^(ground|soil|from\.(floors|sea|soil|bed))/.test(n) ? G : /^sky/.test(n) ? K : P);
