@@ -259,7 +259,7 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
           x = p[0] - f.p[0],
           z = p[2] - f.p[2],
           l = Math.max(0, sqrt(x * x + z * z) - (B ? r : 0));
-        /* 멀어서 닿을 열이 없다 */ if ((RAYS * f.W + (f.P ?? 0)) / (PI4 * Math.max(0.01, l * l)) < LEAST && l > 1) continue;
+        /* 멀어서 닿을 열이 없다 */ if ((RAYS * f.W + (f.P ?? 0)) / (PI4 * Math.max(0.01, l * l)) < LEAST && l > 0.3) continue;
         /* 제가 입은 것이 타는 것은 살이 따로 센다. 쥔 것은 몸에서 떼어 든다 */ if (k && (o.at.worn === k || o.at.back === k)) continue;
         let v;
         if (o.at.hand?.includes(k)) v = (RAYS * f.W + (f.P ?? 0)) / (PI4 * ARM * ARM);

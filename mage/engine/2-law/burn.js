@@ -92,15 +92,13 @@ export const make = (read, submit, truth, known) => {
     }
   };
   return {
-    // 분마다는 때(초)를, 갓 붙은 초에는 바뀐 것을 받는다
-    run: (T, names) => {
+    // 분마다는 때(초)를 받는다. 붙은 것이 있으면 그 초부터 세기가 있다
+    run: (T) => {
       if (typeof T === 'number') return minute(T);
-      const F = from.burn.fires();
-      for (const k of names.get('fire.light') ?? []) {
-        const f = F.find((x) => x.k === k);
-        if (!f || f.W) continue;
+      for (const f of from.burn.fires()) {
+        if (f.W || f.t !== time.now()) continue;
         const { W, ember } = from.burn.strength(f);
-        submit([['fire.turn', k, { W: Math.round(W), ember }]], k);
+        /* 숯이 무너져 앉는 것은 다음 분이다 */ submit([['fire.turn', f.k, { W: Math.round(W), ember: Math.min(1, ember) }]], f.k);
       }
     },
   };

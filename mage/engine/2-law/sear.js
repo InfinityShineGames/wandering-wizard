@@ -1,8 +1,8 @@
-// 살이 덴다. 멀리서 쬐는 열은 입은 것이 두께만큼 가리고, 닿은 뜨거운 것은 살과 만나는 데의 온도만큼 데게 한다. 옷에 붙은 불은 몸을 빼서 피할 수 없다
+// 살이 덴다. 산 몸도 숨진 몸도 같다. 멀리서 쬐는 열은 입은 것이 두께만큼 가리고, 닿은 뜨거운 것은 살과 만나는 데의 온도만큼 데게 한다. 옷에 붙은 불은 몸을 빼서 피할 수 없다
 import { FATAL, illOf, vital } from '../0-kernel/harm.js';
-import { depth, touching } from '../0-kernel/heat.js';
+import { depth, meet, touching } from '../0-kernel/heat.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.held', 'things.worn', 'things.back', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'from.burn', 'from.cloak'],
+  read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.held', 'things.worn', 'things.back', 'things.gut', 'things.hot', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'from.burn', 'from.cloak', 'from.bonds'],
   submit: ['bodies.hurt', 'bodies.ail', 'bodies.wake', 'bodies.die'],
 };
 // 살이 데기 시작하는 열(W/㎡) · 데는 만큼을 세는 바탕. 맨살의 아픔 문턱이 2kW 안팎이다. 옛 엔진의 값
@@ -17,13 +17,9 @@ const BURN = 2600,
   IN = 0.5;
 export const make = (read, submit) => {
   const { things, bodies, fire, time, sky, from } = read;
-  // 닿은 것이 살 겉을 데우는 온도: 두 겉이 열을 머금고 내주는 힘(√ 빠르기 × 무게 × 데우는 열)대로 만난다. 쇠는 제 온도 그대로 덴다
-  const meets = (o, T) => {
-    const m = from.cloak.of(o),
-      e = Math.sqrt(m.lead * m.dens * m.c),
-      s = Math.sqrt(0.4 * 1000 * 3500);
-    return (T * e + SKIN * s) / (e + s);
-  };
+  // 닿은 것이 살 겉을 데우는 온도
+  const FLESH = { lead: 0.4, dens: 1000, c: 3500 },
+    meets = (o, T) => meet(from.cloak.of(o), T, FLESH, SKIN);
   const one = (O, b, T, t) => {
     const m = T / 60,
       p = things.at(b.k, t).p,
@@ -31,9 +27,9 @@ export const make = (read, submit) => {
       air = sky.air(t),
       A = from.burn.rind(b.k).A,
       { q } = from.burn.warmth([p[0], p[1] + (f.hi[1] - f.lo[1]) / 2, p[2]], 0.2, b.k),
-      free = !b.asleep && b.sick < 66 ? FREE : 1,
+      free = b.alive && !b.asleep && b.sick < 66 ? FREE : 1,
       on = [...things.worn(b.k), ...things.back(b.k)],
-      hurt = { body: 0, arm: 0 },
+      hurt = { body: 0, arm: 0, head: 0 },
       sear = (where, v, k) => {
         if (v > BURN) hurt[where] += DEEP * ((v - PAIN) / 1000) * k * m;
       },
@@ -55,23 +51,26 @@ export const make = (read, submit) => {
       const R = depth(c.lead, c.dens, c.c);
       scald('arm', meets(o, air + ((o.s.heat ?? air) - air) * (R / (R + Math.max(0, half - PALM)))), free);
     }
-    if (!(hurt.body + hurt.arm > 0)) return;
+    /* 뜨거운 것에 닿아 앉거나 누웠다. 닿은 넓이만큼만 덴다. 삼킨 것은 입과 목을 지난다 */ for (const x of from.bonds.of(b.k)) scald('body', meets(things.of(x.k), things.of(x.k).s.heat ?? air), free * Math.min(1, (4 * x.S) / A));
+    if (b.alive) for (const o of things.gut(b.k)) scald('head', meets(o, o.s.heat ?? air), 1);
+    if (!(hurt.body + hurt.arm + hurt.head > 0)) return;
     /* 덴 것도 맞은 것과 같은 상처다: 넓게 데면 앓고, 온몸이 데면 숨진다 */ const W = Object.fromEntries(Object.entries(b.wounds).map(([n, v]) => [n, v / 100]));
     for (const w in hurt)
       if (hurt[w] > 0) {
         O.push(['bodies.hurt', b.k, w, hurt[w]]);
         W[w] = Math.min(1, (W[w] ?? 0) + hurt[w] / 100);
       }
+    if (!b.alive) return;
     if (vital(W) > FATAL) return void O.push(['bodies.die', b.k, t, 'body']);
     if (illOf(W) > b.sick) O.push(['bodies.ail', b.k, illOf(W) - b.sick]);
     if (b.asleep) O.push(['bodies.wake', b.k, t]);
   };
   return {
     run: (T) => {
-      /* 뜨거운 것이 없으면 셀 것이 없다 */ if (!from.burn.fires().length && !from.burn.hots().length) return;
+      /* 뜨거운 것이 없으면 셀 것이 없다 */ if (!from.burn.fires().length && !things.hot().length) return;
       const O = [],
         t = time.now();
-      for (const b of bodies.all()) if (b.alive) one(O, b, T, t);
+      for (const b of bodies.all()) one(O, b, T, t);
       if (O.length) submit(O, 0);
     },
   };
