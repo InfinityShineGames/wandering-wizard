@@ -63,12 +63,12 @@ export const make = (read, submit, truth, known) => {
       submit([['things.move', k, 1, o.at, things.seat(f?.k ?? 0, [w.p[0], f?.y ?? w.p[1], w.p[2]], w.q, t)], ['things.shape', k, from.up(k, 'lie')]], k);
     }
   };
-  // 물건이 이 세기에 부서지나. 부서지면 맞은 데에서 갈라지고, 담겼던 것이 쏟아진다
+  // 물건이 이 세기에 부서지나(부서졌으면 true). 부서지면 맞은 데에서 갈라지고, 담겼던 것이 쏟아진다
   const crack = (k, b) => {
     const o = things.of(k),
       K = truth.kinds[o.kind] ?? {},
       f = things.form(k);
-    if (f.flows) return;
+    if (f.flows) return false;
     const w = things.at(k, time.now()),
       p = spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], (b.at ?? b.p).map((v, i) => v - w.p[i])),
       x = spotOn(f.parts, p),
@@ -79,11 +79,11 @@ export const make = (read, submit, truth, known) => {
       own = from.hard(k, x.i),
       flex = (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity,
       /* 맞은 데의 바로 밑이 받쳐진 판은 휠 데가 없다 */ bedded = things.still(k) && !joins.of(k).length && from.flex(k, b.p, b.dir) === Infinity;
-    if (m.soft || !m.hold) return;
-    /* 두 겉이 둥글수록 좁게 닿는다. 무른 쪽이 눌리며 삼킨다 */ if (cracks({ E: b.E ?? b.J, hard: Math.min(own, b.hard), round: 1 / (1 / R[0] + 1 / R[1]), /* 결이 있는 것은 얇게 두른 데와 판이 결을 따라 갈라진다. 휘는 뻣뻣함은 두 쪽의 가운데다 */ hold: m.across?.hold ?? m.hold, stiff: m.across ? Math.sqrt(m.stiff * m.across.stiff) : m.stiff, th: rind?.th ?? 2 * th, span: mid, bedded, shell: rind?.shell ?? 0, part: rind?.part, stand: rind && m.across && { hold: m.across.hold + (m.hold - m.across.hold) * rind.stand, stiff: m.stiff }, kg: b.P > 0 ? (b.P * b.P) / (2 * b.J) : Infinity, dens: m.dens, flex }) <= 1) return;
+    if (!m.hold) return false;
+    /* 두 겉이 둥글수록 좁게 닿는다. 무른 쪽이 눌리며 삼킨다 */ if (cracks({ E: b.E ?? b.J, hard: Math.min(own, b.hard), round: 1 / (1 / R[0] + 1 / R[1]), /* 결이 있는 것은 얇게 두른 데와 판이 결을 따라 갈라진다. 휘는 뻣뻣함은 두 쪽의 가운데다 */ hold: m.across?.hold ?? m.hold, stiff: m.across ? Math.sqrt(m.stiff * m.across.stiff) : m.stiff, th: rind?.th ?? 2 * th, span: mid, bedded, shell: rind?.shell ?? 0, part: rind?.part, stand: rind && m.across && { hold: m.across.hold + (m.hold - m.across.hold) * rind.stand, stiff: m.stiff }, kg: b.P > 0 ? (b.P * b.P) / (2 * b.J) : Infinity, dens: m.dens, flex }) <= 1) return false;
     const g = longOf(f.parts[x.i]),
       cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 });
-    if (!cut && o.marks?.broken) return;
+    if (!cut && o.marks?.broken) return false;
     const t = time.now(),
       ops = [];
     /* 담겼던 것이 쏟아진다 */ for (const c of cut ? things.in(k) : []) {
@@ -100,6 +100,7 @@ export const make = (read, submit, truth, known) => {
     submit(ops, k);
     submit(cut ?? [['things.shape', k, undefined, { broken: 1 }]], k);
     submit([['news.put', { t, kind: 'event', p: w.p, what: { like: o.kind, n: 1, how: 'broke' }, loud: Math.min(1, 0.15 + 0.3 * (m.ring ?? 0) + 0.002 * b.J) }]], k);
+    return true;
   };
   // 몸이 받치고 있는 무게. 버티는 만큼을 넘으면 눌려 다친다. 무게가 달라진 때에 한 번 센다
   const crushed = (k) => {
@@ -123,7 +124,7 @@ export const make = (read, submit, truth, known) => {
       }
       for (const [k, A] of [...by].sort((a, b) => a[0] - b[0])) {
         if (bodies.of(k)) hurt(k, A);
-        else for (const b of [...A].sort((x, y) => y.J - x.J).slice(0, 1)) if (things.of(k)) crack(k, b);
+        /* 한 초에 여러 번 맞았으면 그 하나하나가 깰 수 있다. 센 것부터, 깨질 때까지 */ else [...A].sort((x, y) => y.J - x.J).some((b) => crack(k, b));
       }
     },
   };

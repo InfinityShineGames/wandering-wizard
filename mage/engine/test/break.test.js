@@ -1,7 +1,7 @@
 // 깨짐. 떨어지든 맞든 휘두르든 식 하나다: 둘 가운데 무른 쪽이 눌리며 삼키고, 남은 힘이 재질의 세기와 두께와 모양을 넘으면 깨진다. 강가의 진짜 재질과 모양으로 본다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { world, man, grip, rest, force, lay } from './kit.js';
+import { world, man, grip, rest, force, lay, tub } from './kit.js';
 import { more } from './tools.js';
 import { load } from '../0-land/load.js';
 import { cracks } from '../0-kernel/harm.js';
@@ -113,4 +113,14 @@ test('물이 가득 든 나무 양동이는 내려놓아도 멀쩡하다. 어깨
   const b = down(1.45, 11);
   ok.ok(broke(b, '양동이') && held(b) < 5, '' + held(b));
   ok.ok(!broke(down(0.4, 11), '양동이') && !broke(down(1.45, 0), '양동이'));
+});
+test('깔개 위에 떨어진 솥은 깔개가 두꺼울수록 높은 데서야 깨진다. 얇은 깔개는 다 눌리고 밑의 돌이 친다', () => {
+  const run = (th, h) => {
+    const w = world([man(1, [-3, 0, 0])], [{ kind: '판돌', at: { p: [0, 0, 0] } }, { kind: '깔개', at: { p: [0, 0.3, 0] } }, { kind: '솥', at: { p: [2, 0, 0] } }], { 1: [[rest(99)]] }, { more: bring(['솥'], { 깔개: { mat: '마른풀', parts: [{ block: [0, th / 2, 0], h: [0.8, th / 2, 0.8] }] } }) });
+    fall(w, '솥', [0, 0.3 + th + h, 0]);
+    w.run(4);
+    return broke(w, '솥');
+  };
+  const top = [0.002, 0.02, 0.1].map((th) => [0.5, 2, 4, 10, 20].map((h) => (run(th, h) ? 1 : 0)).join(''));
+  ok.deepEqual(top, ['11111', '00111', '00001']);
 });
