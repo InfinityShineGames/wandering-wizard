@@ -1,0 +1,2 @@
+import fs from 'node:fs';
+for (const land of ['brook','hill','river','sky']) { const n={}; for (const f of ['known','truth']) { const J=JSON.parse(fs.readFileSync(new URL(`../engine/0-land/${land}/${f}.json`,import.meta.url))); const K=J.kinds??{}; n['이름_'+f]=Object.keys(K).length; for (const k of Object.values(K)) for (const c of Object.keys(k)) { n[c]=(n[c]??0)+1; if (Array.isArray(k[c])) n[c+'.줄']=(n[c+'.줄']??0)+k[c].length; } } console.log(land, JSON.stringify(n)); }
