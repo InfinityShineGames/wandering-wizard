@@ -235,3 +235,62 @@ test('물은 많이 부을수록 빨리 끈다. 모자라면 못 끈다. 곁에 
   const L = [0, 0.4, 2, 8].map(pool);
   ok.ok(L[0] === 99 && L[1] < 5 && L[2] <= L[1] && L[3] <= L[2], L.join());
 });
+// 산 몸이 가만히 누운 자리. 깐 것 · 덮은 것 · 입은 것과 그 온도
+const LIE = { 이불: box('천', [0.7, 0.03, 0.95], { fill: 0.2 }), 널: box('나무', [0.7, 0.01, 0.95]), 돌판: box('돌', [0.7, 0.05, 0.95]), 돌: box('돌', [0.15, 0.1, 0.15]) },
+  bed = ({ under, over, clad = ['옷'], T, at, air = 5, cold = 0, start = 23 }) => {
+    const y = under ? 2 * LIE[under].parts[0].h[1] : 0,
+      w = scene([...(under ? [{ kind: under, at: { p: [0, 0, 0] } }] : []), ...(at ? [{ kind: at, at: { p: [4, 0, 0] } }] : [])], {
+        people: [man(1, [0, y, 0], { at: { p: [0, y, 0], dir: [0, 1], pose: 'lie' }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, cold }, clad: clad.map((kind) => ({ kind })) })],
+        plans: { 1: [[rest(1e6)]] },
+        sky: { air: { day: air, night: air } },
+        more: { kinds: LIE, top: { start: start * 3600, first: under || at ? [{ s: T === undefined ? {} : { heat: T } }] : [] } },
+      });
+    if (over) w.own.things.do.gain({ kind: over, n: 1, s: T === undefined ? {} : { heat: T } }, { on: w.k(1), p: [0, w.T.form(w.k(1)).hi[1], 0] }, 999);
+    return w;
+  };
+test('몸과 바깥 사이에 낀 것은 입었든 덮었든 깔았든 저마다 제 자리의 온도를 지닌다. 곁에 뜨거운 것이 없어도 그렇다', () => {
+  const w = bed({ clad: ['옷', '옷', '옷'], air: 12 });
+  w.run(3600);
+  const L = w.T.worn(w.k(1))
+    .map((o) => o.s.heat ?? 0)
+    .sort((a, b) => a - b);
+  ok.ok(L[0] > 14 && L[1] > L[0] + 1 && L[2] > L[1] + 1 && L[2] < 36, L.join());
+  const v = bed({ under: '널', over: '이불', air: 12 });
+  v.run(3600);
+  ok.ok(heat(v, '널') > 12.5 && heat(v, '이불') > 15, [heat(v, '널'), heat(v, '이불')].join());
+  /* 짝: 사람이 없으면 둘레와 같다 */ const u = scene([{ kind: '널', at: { p: [0, 0, 0] } }], { more: { kinds: LIE } });
+  u.run(3600);
+  ok.equal(heat(u, '널'), 0);
+});
+test('닿은 것이 1도 다를 때마다 추위가 다르다. 찬 것에는 잃고 뜨거운 것에게는 얻는다. 저쪽은 그만큼 달라진다', () => {
+  for (const clad of [['옷'], []]) {
+    const L = [5, 8, 12, 16, 20, 40].map((T) => {
+      const w = bed({ under: '돌판', T, cold: 20, air: 14, clad });
+      w.run(clad.length ? 3600 : 900);
+      return [T, body(w).g.cold, heat(w, '돌판')];
+    });
+    L.forEach(([T, c], i) => i && ok.ok((L[i - 1][1] - c) / (T - L[i - 1][0]) > (clad.length ? 0.3 : 0.1), JSON.stringify(L)));
+    ok.ok(L[0][2] > 5.05, '누운 데가 데워진다');
+  }
+});
+test('바깥보다 찬 것도 제 온도를 지니고, 조금씩 식는 것도 끝까지 식는다', () => {
+  const day = bed({ under: '돌판', T: 3, air: 30, cold: 40, start: 11 }),
+    even = bed({ under: '돌판', T: 30, air: 30, cold: 40, start: 11 });
+  for (const w of [day, even]) w.run(1200);
+  ok.ok(heat(day, '돌판') < 15 && body(day).g.cold > body(even).g.cold + 3, [heat(day, '돌판'), body(day).g.cold, body(even).g.cold].join());
+  /* 곁에 아무도 없어도 같다 */ const w = bed({ at: '돌', T: 14 }),
+    v = bed({ at: '돌', T: 3, air: 30, start: 11 });
+  v.run(1200);
+  ok.ok(heat(v, '돌') > 3.5 && heat(v, '돌') < 15, String(heat(v, '돌')));
+  for (const x of [w, v]) x.run(12 * 3600);
+  ok.ok(heat(w, '돌') < 5.4 && (heat(v, '돌') || 30) > 29.5, [heat(w, '돌'), heat(v, '돌')].join());
+});
+test('큰 것은 제 무게만큼 열을 지닌다. 같은 온도라도 두꺼운 것이 오래 덥히고, 한 데만 데워진 것도 합이 맞는다', () => {
+  const run = (kind) => {
+    const w = bed({ under: kind, T: 45, cold: 30 });
+    w.run(3600);
+    return [heat(w, kind), body(w).g.cold];
+  };
+  const [thin, thick] = [run('널'), run('돌판')];
+  ok.ok(thick[0] > thin[0] + 10 && thick[1] < thin[1] - 5, JSON.stringify([thin, thick]));
+});
