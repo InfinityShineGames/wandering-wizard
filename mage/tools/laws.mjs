@@ -4,6 +4,8 @@
 //   node tools/laws.mjs add 세계|몸|마음 "<법칙 한 문장>" "<파일:이름, …>" "<고치려던 장면>"   카드를 쓴다
 //   node tools/laws.mjs none "<까닭>"                      법칙이 달라지지 않는 고침(빠르기 · 정리 · 멈춤). 이것도 감사가 골라 본다
 //   node tools/laws.mjs card <번호>                        감사에게 줄 카드. 고치려던 장면은 가린다
+//   node tools/laws.mjs blind <폴더의 mage> <번호,번호 …>   감사가 일할 폴더에 이 도구와 LAWS.md 와 장면을 지운 카드를 놓는다
+//   node tools/laws.mjs take <폴더의 mage>                그 폴더의 판정과 글을 가져온다
 //   node tools/laws.mjs rule <번호> 일반|맞춤|조각 "<까닭>"   판정. docs/laws/<번호>.md 가 있어야 받는다
 //   node tools/laws.mjs undo <번호> "<어떻게>"              맞춤을 되돌렸거나 조각을 묶었다
 //   node tools/laws.mjs check                              main 에 엔진을 바꾸는 커밋을 하려 할 때. 카드가 없거나 판정이 안 끝났으면 1로 끝난다
@@ -38,6 +40,24 @@ if (!cmd) {
 } else if (cmd === 'card') {
   const { scene, why, ...o } = find(A[0]);
   console.log(JSON.stringify(o, null, 1));
+} else if (cmd === 'blind') {
+  const [dir, ids] = A,
+    W = ids.split(',').map((n) => (({ scene, why, rule, ruled, undo, ...o }) => o)(find(n)));
+  fs.mkdirSync(dir + '/docs/laws', { recursive: true });
+  for (const f of ['tools/laws.mjs', 'docs/LAWS.md', 'docs/PRINCIPLE.md']) fs.copyFileSync(new URL('../' + f, import.meta.url), dir + '/' + f);
+  fs.writeFileSync(dir + '/docs/laws.json', '[\n' + W.map((o) => JSON.stringify(o)).join(',\n') + '\n]\n');
+} else if (cmd === 'take') {
+  const D = JSON.parse(fs.readFileSync(A[0] + '/docs/laws.json', 'utf8'));
+  for (const q of D) {
+    if (!q.rule) continue;
+    let o = L.find((x) => x.id === q.id && x.law === q.law);
+    /* 전수 조사에서 감사가 새로 쓴 카드 */ if (!o) L.push((o = { ...q, id: next() }));
+    const from = `${A[0]}/docs/laws/${q.id}.md`;
+    if (fs.existsSync(from)) fs.copyFileSync(from, new URL(`../docs/laws/${o.id}.md`, import.meta.url));
+    Object.assign(o, { rule: q.rule, why: q.why, ruled: q.ruled });
+    console.log(o.id, o.rule, o.law);
+  }
+  keep();
 } else if (cmd === 'rule') {
   const o = find(A[0]),
     f = new URL(`../docs/laws/${o.id}.md`, import.meta.url);
