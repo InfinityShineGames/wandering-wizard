@@ -139,7 +139,7 @@ test('눕는 데는 이름이 아니라 몸이 얹힐 만한 면이다: 걸상�
 test('제 바닥으로 선 돌의 처마에 머리가 스쳐도 돌을 진 것이 아니다. 몸에 정말 얹힌 돌은 무거우면 못 일어난다', () => {
   const mats = { 돌: { dens: 2500 } };
   /* 앉은 키 0.88m, 처마 밑 0.85m, 처마는 몸에 5cm 걸린다 */ const w = world([man(1, [0, 0, 0])], [{ kind: '처마돌', at: { p: [0, 0, 0.75] } }], { 1: [[pose('sit', [0, 0, 0], [0, 1]), pose('stand'), rest(900)]] }, { more: { kinds: { 처마돌: { mat: '돌', parts: [{ block: [0, 0.425, 0], h: [0.5, 0.425, 0.4] }, { block: [0, 0.95, 0], h: [0.6, 0.1, 0.6] }] } }, mats } });
-  w.run(2);
+  w.run(3);
   ok.equal(w.T.pose(w.k(1)), 'sit');
   ok.equal(w.bench.from.burden(w.k(1)), 0);
   w.run(5);
