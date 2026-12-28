@@ -23,14 +23,16 @@ const HOUR = 3600,
   /* 덮어 두고 걷어 보기까지 · 삼킨 뒤, 떠난 뒤 지켜보는 동안(초) */ LONG = 6 * HOUR,
   /* 이만큼은 달라져야 느낀다 */ FEEL = 1,
   /* 몸에 댈 때 쓰는 몸: 모두 어중간하게 아쉽다 */ BODY = { hunger: 50, thirst: 50, tired: 50, sleepy: 60, cold: 40, sore: 40 },
+  /* 하루를 깨어 있던 저녁의 몸. 열여섯 시간 깨어 있으면 졸음이 이만큼 쌓인다(0-kernel/sleep.js 의 빠르기로) */ EVE = { hunger: 25, thirst: 25, tired: 60, sleepy: 70, cold: 30, sore: 30 },
   /* 하늘을 사는 판의 수와 날 */ LIVES = 4,
   DAYS = 6,
   /* 겪은 하늘을 이만큼 안쪽으로 줄인다 */ FEW = 8,
   POSES = ['stand', 'sit', 'lie', 'go'],
   /* 잠겨 보는 깊이(m). 두 배씩, 키를 넘을 때까지 */ DEPTHS = [0.1, 0.2, 0.4, 0.8, 1.6];
+/* 두 시간 내내 오간다 */ const WALK = Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } }));
 const r3 = (v) => Math.round(v * 1000) / 1000;
-// 몸이 느끼는 것 모두
-const feel = (n) => ({ ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: Object.values(n.self.wounds).reduce((u, v) => u + v, 0) });
+// 몸이 느끼는 것 모두. 숨은 지금 분의 어디에서 잠겼는지로 갈리는 고장을 고치는 중이라 아직 안 적는다(2026-12-28)
+const feel = ({ self: { g: { breath, ...g }, ...self } }) => ((n) => ({ ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: Object.values(n.self.wounds).reduce((u, v) => u + v, 0) }))({ self: { g, ...self } });
 // 누우면 얼마 뒤에 잠들어 얼마나 자나 [초, 초]
 const nap = (T) => {
   const a = T.find(([, l]) => l.sleeps)?.[0],
@@ -205,19 +207,21 @@ export const make = (land, only) => {
   const SOAK = new Map(),
     soaks = (like) => SOAK.get(like) ?? SOAK.set(like, !!K.kinds[like].flows && !!trial({ a: { like, n: 2 }, sec: 60 }).at(-1)[1].gone).get(like);
   // 땅의 하늘을 여러 날 그대로 산다. 저마다의 자세로 있는 네 몸이 한 시간마다 같은 몸으로 다시 시작해, 그동안의 하늘과 느낌이 달라진 만큼을 남긴다 [{ t 때, S 그때의 공기, seed, h 시각, sky 지각이 준 하늘, l 자세마다 }]
-  // nights: 모두 누워서 밤낮없이 자 보는 판. 열네 시간씩이라 시작하는 때가 돌아가며 달라진다
+  // 누운 몸은 잠들면 자게 둔다: 졸림만은 되돌리지 않고 여러 날을 이어 간다
+  // nights: 모두 저녁의 몸으로 누워서 열네 시간을 자 보는 판. 시작하는 때가 돌아가며 달라진다
   const heavens = (days, seed, nights) => {
     const walk = new Proxy([], { get: () => Array.from({ length: 100 }, (_, j) => ({ act: { do: 'go', path: [[j % 2 ? -6 : 6, 0, 6]] } })) }),
-      who = POSES.map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { dir: [1, 0], ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...BODY, gut: 0 } })),
+      who = POSES.map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { dir: [1, 0], ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...(nights ? EVE : BODY), gut: 0 } })),
       w = world(who, [], { 1: [rest(1e9)], 2: [rest(1e9)], 3: [rest(1e9)], 4: nights ? [rest(1e9)] : walk }, { look: 1, seed, ground: ground(), think: () => 0, more: wilds({ t: 0, S: 1 }, []) }),
       { own } = w.bench,
       ks = POSES.map((_, i) => w.k(i + 1)),
-      /* 같은 몸으로 */ anew = (k) => {
+      /* 같은 몸으로 */ anew = (k, i) => {
         const b = own.bodies.read.of(k),
           wet = own.things.read.of(k).s.wet;
-        own.bodies.do.need(k, Object.fromEntries(Object.entries(b.g).map(([g, v]) => [g, ({ ...BODY, full: 0 }[g] ?? 0) - v])));
+        const naps = !nights && POSES[i] === 'lie';
+        own.bodies.do.need(k, Object.fromEntries(Object.entries(b.g).map(([g, v]) => [g, naps && g === 'sleepy' ? 0 : ({ ...(nights ? EVE : BODY), full: 0 }[g] ?? 0) - v])));
         if (b.sick) own.bodies.do.ail(k, -b.sick);
-        if (b.asleep) own.bodies.do.wake(k, own.time.read.now());
+        if (b.asleep && !naps) own.bodies.do.wake(k, own.time.read.now());
         if (wet) own.things.do.turn(k, { wet: -wet });
       },
       eye = () => {
@@ -485,7 +489,7 @@ export const work = (Q, S, A, near) => {
     return [...out, { a: i, ...R.hand(a) }];
   };
   // i 번째 판의 몸. 아쉬운 만큼을 조금씩 흩는다
-  const flesh = (i) => Object.fromEntries(Object.entries(BODY).map(([g, v], j) => [g, i ? v + (((i * 7 + j * 3) % 5) - 2) * 5 : v])),
+  const flesh = (i, body = BODY) => Object.fromEntries(Object.entries(body).map(([g, v], j) => [g, i ? v + (((i * 7 + j * 3) % 5) - 2) * 5 : v])),
     me = (i, x) => ({ like: 'me', body: { ...flesh(i), ...x } });
   // 내 몸에 대 본다. 삼키기 · 곁에 앉기 · 그 위에 눕기 · 덮고 눕기 · 그 속에 들어가 있기
   const body = (i, n, was) => {
@@ -518,7 +522,7 @@ export const work = (Q, S, A, near) => {
     }
     /* 처음 동안(from)의 것, 밤새 있으면 그제야 오는 것(turn), 있다가 떠난 뒤에 오는 것(late) */ const stay = (x, pose, put, from) =>
       do1({ b: i, ...x }, () => {
-        const q = { a: me(n), air: A.night(n), pose, sec: NIGHT, step: 300 },
+        /* 누우면 저녁의 몸으로 하룻밤을 난다 */ const q = { a: pose === 'lie' ? { like: 'me', body: flesh(n, EVE) } : me(n), air: A.night(n), pose, sec: NIGHT, step: 300 },
           T = R.trial({ ...q, b, put });
         if (T.no) return { no: 1 };
         const alone = base(q),
@@ -540,8 +544,11 @@ export const work = (Q, S, A, near) => {
         wait = { act: { do: 'rest' }, for: 12 * HOUR };
       out.push({ x: { do: 'part' }, l: R.tell(R.trial({ ...o, does: [wait] }), R.trial({ ...o, does: [wait, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }] }), 13 * HOUR, 12 * HOUR - 300) });
     }
-    /* 아쉬운 데 없이 앓는 채로, 다친 채로 누워 하룻밤을 나면 저절로 낫는 만큼 */ for (const [g, x] of [['sick', { body: { sick: 50 } }], ['hurt', { hurt: 50 }]])
-      out.push({ x: { heal: g }, l: R.tell(null, R.trial({ a: { like: 'me', ...x }, air: A.night(n), pose: 'lie', sec: NIGHT, step: 300 }), NIGHT).filter((r) => r.what === g) });
+    /* 아쉬운 데 없이 앓는 채로, 다친 채로 있으면 저절로 낫는 만큼. 하늘마다 자세마다 */ near.forEach((air, sky) => {
+      for (const pose of POSES)
+        for (const [g, x] of [['sick', { body: { sick: 50 } }], ['hurt', { hurt: 50 }]])
+          out.push({ x: { heal: g, pose, sky }, l: R.tell(null, R.trial({ a: { like: 'me', ...x }, air: { ...air, seed: air.seed + n }, ...(pose === 'go' ? { does: WALK } : { pose }), sec: 2 * HOUR, step: 600 }), 2 * HOUR).filter((r) => r.what === g) });
+    });
     /* 끝까지 간 느낌이 무엇을 하는지는 우연이 크다. 한 번에 여덟 판씩 */ for (const g in BODY)
       for (let k = 8 * n; k < 8 * n + 8; k++) {
         const o = { air: A.night(k), pose: 'sit', sec: 2 * HOUR },
@@ -649,7 +656,7 @@ const main = async ([land, how, ...rest]) => {
         skies,
         hours,
         things: [...P('a'), ...S.flatMap((_, i) => past('t' + i, n).flatMap(met))],
-        body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || r.pose || r.do || r.l.length || r.late || r.turn || r.sleep),
+        body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.l.length || r.late || r.turn || r.sleep),
         hands: P('p'),
         law: { ...(how === 'all' ? { all: 1 } : {}), things: law, body: law },
       };

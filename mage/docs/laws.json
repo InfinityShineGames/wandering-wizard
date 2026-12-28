@@ -172,5 +172,7 @@
 {"id":171,"none":1,"law":"하늘 · 속 온도 · 소리를 받은 세계에 빻기와 이기기 · 흙이 되기 · 드러난 물을 합침. 법칙은 카드 그대로","at":"12-28 19:38"},
 {"id":172,"kind":"마음","law":"눈과 코가 준 모습은 무슨 칸이든 이름을 모른 채 모두 견준다. 한 눈금까지는 같은 것이고, 멀수록 겪은 것에 비춰 아는 바를 덜 믿는다","where":["engine/2-mind/lore.js:rough apart near kin","tools/raise.mjs:states"],"scene":"썩은 마와 성한 마를 못 가려 앓고는 성한 마까지 안 먹고 굶음(검토 54의 1)","at":"12-28 19:45"},
 {"id":173,"kind":"마음","law":"물려받는 앎은 하늘과 몸과 우연을 바꿔 여러 번 살아 고르게 난 만큼이고, 몇 번 겪은 것인지가 함께 남는다. 틀린 것도 겪은 대로 남는다","where":["tools/raise.mjs:settled level met","engine/2-mind/lore.js:times"],"scene":"추위가 끝까지 가도 안 앓는다고 모두가 똑같이 앎(검토 54의 3)","at":"12-28 19:45"},
-{"id":174,"kind":"마음","law":"고인 것 속에 있는 몸이 어떻게 되는지는 자세와 깊이마다 들어가 있어 본 만큼 안다. 겪은 깊이 사이는 이어 짐작한다","where":["engine/2-mind/lore.js:sunk laid","tools/raise.mjs:body"],"scene":"깊이 60cm 물에 누웠다가 숨이 막혀 죽음","at":"12-28 19:45"}
+{"id":174,"kind":"마음","law":"고인 것 속에 있는 몸이 어떻게 되는지는 자세와 깊이마다 들어가 있어 본 만큼 안다. 겪은 깊이 사이는 이어 짐작한다","where":["engine/2-mind/lore.js:sunk laid","tools/raise.mjs:body"],"scene":"깊이 60cm 물에 누웠다가 숨이 막혀 죽음","at":"12-28 19:45"},
+{"id":175,"kind":"마음","law":"낯선 것은 무엇이든 가장 닮은 겪은 것에 비춰 알고, 벗어난 만큼은 모른다. 겪은 둘 사이에 있으면 가까운 만큼씩 둘이다. 하늘도 물건도 같다","where":["engine/2-mind/lore.js:trusting skiesOf near"],"scene":"바람이 셀수록 덜 추울 줄로 앎(검토 58의 2)","at":"12-28 19:57"},
+{"id":176,"kind":"마음","law":"한 몸에 함께 일어나는 것은 따로 겪었으면 더해서 안다. 저절로 낫는 것이 추위로 앓는 것을 지우지 않는다","where":["engine/2-mind/lore.js:make(heal)","tools/raise.mjs:bare"],"scene":"추운 밤 맨땅에 누우면 낫는다고 앎(검토 58의 4)","at":"12-28 19:57"}
 ]
