@@ -14,11 +14,12 @@ const TRIES = 3,
   /* 가서 머물 만한 동안(초). 갈래가 따로 말하지 않으면 이만큼으로 본다. 잠정 · 걷는 빠르기(m/s) */ STAY = 600,
   STROLL = 1.35,
   /* 해 보고 안 된 것을 처음 다시 해 보기까지(초). 거듭되면 두 배씩. 잠정 */ FIRST = 60,
+  /* 사는 일(life)이 대신하는 옛 갈래. 다 옮기면 지운다 */ DONE = ['body', 'fetch', 'warm', 'hearth', 'douse', 'shelter', 'airing', 'leak', 'bail'],
   /* 차례를 다 바꿔 가며 견주는 일의 수. 나머지는 그 뒤에 선다 */ MANY = 5;
 const same = (a, b) => a.what === b.what && JSON.stringify(a.key ?? {}) === JSON.stringify(b.key ?? {});
 export const make = (C, M, W) => {
   const X = { ...tools(C, M, W), /* 불과 물과 지붕에 대해 믿는 것 */ T: nature(C, M, W) },
-    P = Object.entries(C.lore ? { yields: PARTS.yields, life: PARTS.life } : PARTS).map(([name, f]) => ({ name, ...f(C, M, W, X) })),
+    P = Object.entries(C.lore ? Object.fromEntries(Object.entries(PARTS).filter(([n]) => !DONE.includes(n))) : Object.fromEntries(Object.entries(PARTS).filter(([n]) => n !== 'life'))).map(([name, f]) => ({ name, ...f(C, M, W, X) })),
     part = (n) => P.find((q) => q.name === n);
   const tolls = (m, at, sec) => P.reduce((s, p) => s + (p.toll?.(m, at, sec) ?? 0), 0);
   // 갈래들이 함께 받는 것. 비싼 것은 처음 물을 때 한 번 센다
@@ -44,7 +45,7 @@ export const make = (C, M, W) => {
       // what 까닭의 이름(화면과 기록) · v 값 · plan 몸짓의 차례를 내는 함수 · key 무엇에 대한 것인가 · at 가야 할 데 · aim 이어 갈 뜻(글로 적을 수 있는 값) · stay 거기 머무는 초
       add: (what, v, plan, key = {}, at, aim, stay = STAY) => {
         /* 비 오는 한데로 나서려면 젖는 값을 치른다. 오가고 머무는 만큼만 젖는다 */ const u = at ? v - tolls(m, at, stay + (2 * X.gap(m.self.p, at) * 1.25) / STROLL) : v;
-        if (u > 0 && (!at || !X.sour(m, 'way', at)) && !m.fails.some((f) => f.do === 'aim' && live(m, f) && same(f, { what, key }) && (!f.at || !at || X.gap(f.at, at) < 0.3))) L.push({ what, v: u, plan, key, at, aim, part: now });
+        if (u > 0 && (!at || !X.sour(m, 'way', at)) && !m.fails.some((f) => f.do === 'aim' && live(m, f) && same(f, { what, key }) && (!f.at || !at || X.gap(f.at, at) < 0.3))) L.push({ what, v: u, plan, key, at, aim, part: now, /* 옛 값은 지금 못 견디는 만큼이다. 미루는 분마다 그만큼 잃는 것으로 친다 */ D: at ? (X.gap(m.self.p, at) * 1.25) / STROLL / 60 + 2 : 2, loss: (n) => u * n });
       },
       // 하면 좋은 일. o { D 걸리는 분, loss(t) t 분 뒤에 끝나면 그때까지 잃는 것 }. 무엇부터 할지는 차례마다 앞날을 그려 견준다(first)
       need: (what, o, plan, key = {}, at) => {
@@ -202,7 +203,7 @@ export const make = (C, M, W) => {
       const v = worth(a);
       for (let i = x.L.length - 1; i >= 0; i--) if (x.L[i].part === a.part && same(x.L[i], a)) x.L.splice(i, 1);
       if (!(v > 0)) drop(m, a.id);
-      /* 입으로만 하는 뜻은 손발의 일과 견주지 않는다 */ else if (!a.lips && (!a.wait || a.wait <= m.t)) x.L.push({ ...a, v, old: a, plan: () => ask(m, a) });
+      /* 입으로만 하는 뜻은 손발의 일과 견주지 않는다 */ else if (!a.lips && (!a.wait || a.wait <= m.t)) x.L.push({ ...a, v, old: a, D: a.at ? (X.gap(m.self.p, a.at) * 1.25) / STROLL / 60 + 2 : 2, loss: (n) => v * n, plan: () => ask(m, a) });
     }
     if (C.lore) first(x.L);
     const L = x.L.sort(order);

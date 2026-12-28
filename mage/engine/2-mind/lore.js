@@ -68,15 +68,21 @@ export const make = (C, lived) => {
       continue;
     }
     (OF.get(r.a) ?? OF.set(r.a, []).get(r.a)).push(r);
-    if (r.then !== undefined && r.then !== r.a) (MADE.get(r.then) ?? MADE.set(r.then, []).get(r.then)).push(r);
+    for (const [at, j] of r.then ?? []) (MADE.get(j) ?? MADE.set(j, []).get(j)).push({ ...r, at });
   }
   // 몸 줄: 한 번에 얼마(삼키기), 한 시간에 얼마(곁에 있기 · 눕기 · 덮기)
   const EAT = new Map(),
     BY = new Map(),
     BARE = new Map(),
+    SLEEP = new Map(),
+    SELF = [],
     strong = (l) => l.filter((x) => Math.abs((x.rate * x.for) / HOUR) >= FEEL);
   for (const r of lived.body) {
-    if (r.pose) BARE.set(r.pose + ' ' + r.sky, Object.fromEntries(r.l.map((x) => [x.what, x.rate])));
+    if (r.pose) {
+      BARE.set(r.pose + ' ' + r.sky, Object.fromEntries(r.l.map((x) => [x.what, x.rate])));
+      /* 한참 있다가 잠드는 때는 잠이 안 오는 때다 */ if (r.sleep && r.sleep[0] < 7200) SLEEP.set(r.sky, (r.sleep[0] + r.sleep[1]) / 60);
+    }
+    else if (r.do === 'part') SELF.push({ do: 'part', e: Object.fromEntries(strong(r.l).map((x) => [x.what, (x.rate * x.for) / HOUR])) });
     else if (r.do === 'gulp') {
       const e = Object.fromEntries(strong(r.l).map((x) => [x.what, (x.rate * x.for) / HOUR / r.n]));
       if (Object.keys(e).length) EAT.set(r.b, { ...e, sec: r.sec });
@@ -85,6 +91,19 @@ export const make = (C, lived) => {
       if (e.length) (BY.get(r.b) ?? BY.set(r.b, []).get(r.b)).push({ ...(r.gap !== undefined ? { gap: r.gap } : r.under ? { under: 1 } : { over: 1 }), e: Object.fromEntries(e.map((x) => [x.what, x.rate])) });
     }
   }
+  // 그대로 두면 몇 분 뒤에 곁에 있는 보람이 없어지나. 딴 모습이 되면 거기서부터 다시 잇는다(불꽃 → 숯 → 재)
+  const END = new Map();
+  const ends = (i) => {
+    if (END.has(i)) return END.get(i);
+    END.set(i, Infinity);
+    const r = ALONE.get(i),
+      e = (r?.l ?? []).filter((x) => x.what === 'gone' || (x.what === 'lit' && x.to === 0)).map((x) => x.after),
+      n = r?.then?.at(-1),
+      off = (r?.then ?? []).find(([, j]) => BY.has(i) && !BY.has(j))?.[0],
+      v = e.length || off !== undefined ? Math.min(off ?? Infinity, ...e) / 60 : n && n[1] !== i ? n[0] / 60 + ends(n[1]) : Infinity;
+    END.set(i, v);
+    return v;
+  };
   const GRIP = new Map(lived.hands.filter((h) => h.in === undefined).map((h) => [h.a, h.got])),
     KEEP = new Map(lived.hands.filter((h) => h.in !== undefined).map((h) => [h.a + ' ' + h.in, h]));
   return {
@@ -92,16 +111,23 @@ export const make = (C, lived) => {
     look: (i) => L[i],
     // 삼키면 하나마다 { hunger, thirst, … }
     eats: (i) => EAT.get(i) ?? null,
+    // 아무것도 없이 제 몸으로 하는 것 { do, e 달라지는 만큼 }
+    self: () => SELF,
     // 곁에 있으면 한 시간에 얼마씩
     by: (i) => BY.get(i) ?? [],
     // 아무것도 없을 때의 몸. 한 시간에 얼마씩
     bare: (pose, sky) => BARE.get(pose + ' ' + sky) ?? {},
+    // 누우면 잠들어 깰 때까지의 분. 잠이 안 오는 때면 0
+    sleeps: (sky) => SLEEP.get(sky) ?? 0,
+    ends,
     // 그대로 두면
     alone: (i) => ALONE.get(i)?.l ?? [],
     // 이것에 무엇을 댔을 때의 줄들
     lines: (i) => OF.get(i) ?? [],
-    // 이런 것이 되던 줄들
+    // 이런 것이 되던 줄들 { a, b, put, at 몇 초 뒤에 }
     made: (i) => MADE.get(i) ?? [],
+    // 곁에 있거나 삼키면 느낌 g 를 줄이는 것들
+    all: () => L.keys(),
     grips: (i) => GRIP.get(i) === 1,
     keeps: (i, j) => KEEP.get(i + ' ' + j) ?? null,
   };

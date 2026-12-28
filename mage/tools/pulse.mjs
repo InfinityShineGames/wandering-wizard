@@ -1,4 +1,4 @@
-// 15분 검토가 지켜지는지 재는 것. 어기면 시험도 마을도 커밋도 돌지 않는다 (사용자 지시 2026-12-27: 반드시 지켜지게)
+// 검토가 지켜지는지 재는 것: 고침을 합칠 때마다, 늦어도 30분에 한 번(사용자 지시 2026-12-28 09:02 「합칠때와 30분 이걸로 바꾸자」. 그 앞은 15분). 어기면 시험도 마을도 커밋도 돌지 않는다 (사용자 지시 2026-12-27: 반드시 지켜지게)
 //   node tools/pulse.mjs start <번호> <커밋> [대원칙]   검토를 띄웠다. 세 번에 한 번은 대원칙 검토다(사용자 지시 2026-12-28). 그 차례에는 「대원칙」을 적어야 받는다
 //   node tools/pulse.mjs back <번호>           결과가 왔다
 //   node tools/pulse.mjs told <번호>           사용자에게 보고했다
@@ -10,10 +10,20 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const F = new URL('../run/pulse.json', import.meta.url),
-  EVERY = 15,
+  EVERY = 30,
   TELL = 3,
+  /* 합치고 이만큼 안에 띄운다(분). 이어 합치는 것을 한 번에 보게 한다 */ JOIN = 5,
   /* 이만큼마다 한 번은 바뀐 코드가 아니라 엔진 전체를 대원칙으로 본다 */ ROOT = 3,
   min = (t) => (Date.now() - t) / 60000,
+  git = (...a) => execFileSync('git', a, { cwd: new URL('..', F), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(),
+  /* 그 커밋 뒤에 엔진을 바꾼 합침 가운데 가장 오래된 것의 때 */ joined = (at) => {
+    try {
+      const L = git('log', '--merges', '--first-parent', '--format=%ct', at + '..HEAD').split('\n').filter(Boolean);
+      return L.length && git('diff', '--name-only', at, 'HEAD', '--', 'engine').length ? +L.at(-1) * 1000 : null;
+    } catch {
+      return null;
+    }
+  },
   read = () => (fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, 'utf8')) : null),
   keep = (P) => (fs.mkdirSync(new URL('.', F), { recursive: true }), fs.writeFileSync(F, JSON.stringify(P, null, 1) + '\n'));
 export const late = (P = read()) => {
@@ -23,6 +33,8 @@ export const late = (P = read()) => {
   if (!last || min(last.start) > EVERY) return `${last ? Math.floor(min(last.start)) : '?'}분 동안 검토를 띄우지 않았다. 지금까지의 코드를 고정해 검토를 먼저 띄운다`;
   /* 앞의 검토는 결과를 받아 보고까지 마쳐야 다음 것이 제 몫을 한 것이다 */ const lost = L.slice(0, -1).find((r) => !r.told);
   if (lost) return `검토 ${lost.n}의 결과를 보고하지 않은 채 다음 검토를 띄웠다. 받아서 보고하거나, 끊겼으면 그렇다고 보고하고 told 를 적는다`;
+  /* 합친 것은 곧 본다. 앞의 검토가 도는 동안이면 그것이 끝난 뒤에 */ const m = last.told ? joined(last.at) : null;
+  if (m && min(Math.max(m, last.told)) > JOIN) return `합친 지 ${Math.floor(min(m))}분인데 그것을 검토에 넣지 않았다. 검토를 먼저 띄운다`;
   const mute = L.find((r) => r.back && !r.told && min(r.back) > TELL);
   return mute ? `검토 ${mute.n}의 결과가 온 지 ${Math.floor(min(mute.back))}분인데 보고하지 않았다. 먼저 보고한다` : null;
 };
@@ -41,8 +53,7 @@ if (main(import.meta.url)) {
   const no = (why) => {
       console.error(why);
       process.exit(1);
-    },
-    git = (...a) => execFileSync('git', a, { cwd: new URL('..', F), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    };
   if (cmd === 'start') {
     if (+n !== (P.reviews.at(-1)?.n ?? 0) + 1) no(`다음 번호는 ${(P.reviews.at(-1)?.n ?? 0) + 1}이다`);
     if ((+n % ROOT === 0) !== (kind === '대원칙')) no(+n % ROOT === 0 ? `${n}번은 대원칙 검토 차례다. docs/PRINCIPLE.md의 물음을 새 에이전트에게 맡기고 끝에 「대원칙」을 적는다` : `${n}번은 보통 검토 차례다`);
@@ -69,6 +80,6 @@ if (main(import.meta.url)) {
   else if (cmd === 'check') gate();
   else if (cmd === 'wait') {
     while (!late() && !(min(read()?.reviews.at(-1)?.start ?? 0) > EVERY - 0.5)) await new Promise((go) => setTimeout(go, 5000));
-    console.log(late() ?? '15분이 됐다. 다음 검토를 띄운다');
+    console.log(late() ?? `${EVERY}분이 됐다. 다음 검토를 띄운다`);
   } else console.log(JSON.stringify(P.reviews.slice(-4)), late() ?? '지켜지고 있다');
 }
