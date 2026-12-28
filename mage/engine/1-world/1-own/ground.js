@@ -285,7 +285,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         return { [why.air]: -(a + b) * KG };
       },
       // 물이 한 분을 산다. mm 한 시간에 내리는 비 · to 덮인 칸에 내린 비가 떨어지는 칸(-1 그대로) · drip part 그 가운데 새어 떨어지는 칸과 몫 · caught 그릇이 받아 간 비 [[칸, kg]] · E S 벽이 가른 데 · sun 볕(0 ~ 1). 바깥과 드나든 것을 까닭마다 돌려준다
-      flow: ({ mm = 0, to, drip, part, caught = [], E, S, dry = 0 } = {}) => {
+      flow: ({ mm = 0, to, drip, part, caught = [], E, S, dry } = {}) => {
         const n = { rain: 0, come: 0, gone: 0, deep: 0, air: 0 },
           was = Float64Array.from(W),
           r = mm / 60000;
@@ -392,7 +392,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
             G[c] -= m;
             n.deep += m;
           }
-          const m = Math.min(W[c] || G[c], dry);
+          const m = Math.min(W[c] || G[c], dry ? dry.L[Math.floor(Math.floor(c / N) / dry.n) * Math.ceil(N / dry.n) + Math.floor((c % N) / dry.n)] : 0);
           if (W[c]) W[c] -= m;
           else G[c] -= m;
           n.air += m;

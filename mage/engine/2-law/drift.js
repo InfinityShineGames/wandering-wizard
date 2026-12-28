@@ -1,6 +1,6 @@
 // 물에 뜨고 떠내려간다. 물이 띄우는 것은 물낯까지 오르고, 흐르는 물은 뜬 것과 버티지 못하는 것을 데려간다. 땅에 박힌 것은 흙이 붙드는 힘보다 세게 당겨야 간다. 땅의 끝을 지나면 떠난 것이다
 export const needs = {
-  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'sky.blows', 'from.breeze', 'from.currents', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root'],
+  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.breeze', 'from.currents', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root'],
   submit: ['things.move', 'things.lose'],
 };
 const G = 9.8,
@@ -8,10 +8,9 @@ const G = 9.8,
   STEP = 5,
   SLOW = 0.02,
   /* 한 번에 보는 거리(m): 땅의 한 칸 */ CELL = 0.5,
-  /* 공기의 무게 ÷ 물의 무게 · 물낯 가까이는 바람이 느리다 */ THIN = 0.0012,
-  LOW = 0.25;
+  /* 공기의 무게 ÷ 물의 무게 */ THIN = 0.0012;
 export const make = (read, submit, truth) => {
-  const { things, bodies, time, ground, sky, from } = read;
+  const { things, bodies, time, ground, from } = read;
   // 물이 이것에 하는 일: push 미는 힘, up 띄우고 남는 힘(N). 음수면 바닥을 누른다
   const pulls = (k, p) => {
     const F = from.currents(k, 0, { at: { p, q: things.at(k, time.now()).q } }).reduce((s, [, f]) => [s[0] + f[0], s[1] + f[1], s[2] + f[2]], [0, 0, 0]);
@@ -23,9 +22,9 @@ export const make = (read, submit, truth) => {
       f = things.form(k),
       /* 저만큼의 물을 밀어내야 뜬다. 그만큼이 잠기고 나머지가 나와 있다. 산 몸은 거의 다 잠긴다 */ sunk = things.load(k) / (1000 * from.float.hull(k));
     if (from.float.draft(k) === null || !(sunk < 1)) return v;
-    const w = from.breeze.at(p) * Math.min(1, LOW + 0.85 * (((f.hi[1] - f.lo[1]) * (1 - sunk)) / 2)) * Math.sqrt((THIN * (1 - sunk)) / sunk),
-      b = sky.blows();
-    return [v[0] + w * b[0], v[1] + w * b[1]];
+    /* 물 밖에 나온 데의 가운데를 스치는 바람 */ const w = from.breeze.wind([p[0], ground.level(p[0], p[2]) + ((f.hi[1] - f.lo[1]) * (1 - sunk)) / 2, p[2]], { k }).v,
+      q = Math.sqrt((THIN * (1 - sunk)) / sunk);
+    return [v[0] + q * w[0], v[1] + q * w[2]];
   };
   // 흐르는 물이 바닥에 앉은 이것을 끌고 가나
   const dragged = (k, p) => (({ push, up }) => push > RUB * Math.max(0, -up))(pulls(k, p));

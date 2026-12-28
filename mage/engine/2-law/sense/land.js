@@ -14,7 +14,7 @@ export const make = ({ ground, sky, from }, truth, known) => {
       const mm = sky.rain(),
         { q } = from.burn.warmth([w.p[0], w.p[1] + 0.8, w.p[2]], 0.2, k);
       return {
-        /* 자면 모른다. 비는 지붕 밑에서도 들린다 */ weather: sl ? null : { rain: mm === 0 ? 0 : mm < 7 ? 1 : mm < 18 ? 2 : 3, wind: Math.round(from.breeze.at(w.p)), fog: r2(sky.fog()), sun: sky.sun(t) > 0.5 ? 1 : 0, wets: mm && from.rain.at([w.p[0], w.p[1] + 1.6, w.p[2]]) > 0 ? 1 : 0, warm: Math.round(q / 10) * 10 },
+        /* 자면 모른다. 비는 지붕 밑에서도 들린다 */ weather: sl ? null : { rain: mm === 0 ? 0 : mm < 7 ? 1 : mm < 18 ? 2 : 3, wind: Math.round(from.breeze.on(k).wind), fog: r2(sky.fog()), sun: sky.sun(t) > 0.5 ? 1 : 0, wets: mm && from.rain.at([w.p[0], w.p[1] + 1.6, w.p[2]]) > 0 ? 1 : 0, warm: Math.round(q / 10) * 10 },
       };
     },
     // [첫 칸, 이어진 수, 물(cm), 높이(cm, 달라졌을 때만)]

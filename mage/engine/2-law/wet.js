@@ -48,7 +48,7 @@ export const make = (read, submit, truth, known) => {
       /* 볕은 가만있든 걷든 받는다 */ w = from.mantle.skin(own ? o.k : by),
       /* 입거나 걸친 천은 펴져 있다: 두께로 나눈 넓이의 두 겉 */ m = mat(o),
       sheet = m.ply && (o.at.worn !== undefined || o.at.hung !== undefined) ? (2 * things.form(o.k).kg * o.n) / (m.dens * m.ply) : 0;
-    return { A: Math.max(sheet, own ? w.open : from.bonds.bare(o.k)), wind: from.breeze.over(by), glow: w.open > 1e-6 ? w.W / w.open : 0 };
+    return { A: Math.max(sheet, own ? w.open : from.bonds.bare(o.k)), wind: from.breeze.on(by).wind, glow: w.open > 1e-6 ? w.W / w.open : 0 };
   };
   const has = () => vapor(sky.air(time.now()), sky.dew(time.now()));
   // 드러난 물이 T 초 동안 나간다(0보다 작으면 든다). 겉에 머금은 물이 먼저 나가고, 그것이 없으면 품은 물이 껍질과 두께를 지나 나온다. 고인 물도 같다

@@ -23,11 +23,11 @@ export const make = (read, submit) => {
       head = [p[0], p[1] + things.form(b.k).hi[1], p[2]],
       { q, dir } = from.burn.warmth([p[0], p[1] + (low ? 0.2 : 0.8), p[2]], low ? 0.35 : 0.2, b.k),
       y = ground.level(p[0], p[2]),
-      air = from.breeze.flow(b.k),
+      air = from.breeze.on(b.k),
       ops = [];
     tell(b, 'hot', q, { dir: dir?.map(r2) }, ops);
     tell(b, 'rain', sky.rain() ? sky.rain() * from.rain.at(head) : 0, {}, ops);
-    /* 걷고 뛰면 제가 가는 만큼 더 스친다 */ tell(b, 'wind', from.breeze.over(b.k), { dir: [air[0], air[2]].map(r2) }, ops);
+    /* 걷고 뛰면 제가 가는 만큼 더 스친다 */ tell(b, 'wind', air.wind, { dir: [air.v[0], air.v[2]].map(r2) }, ops);
     tell(b, 'water', y === null ? 0 : Math.max(0, y - p[1]), { run: ground.run(p[0], p[2]).map(r2) }, ops);
     if (b.asleep && ops.some(([, , what, v]) => v >= ROUSE[what])) ops.push(['bodies.wake', b.k, t]);
     O.push(...ops);

@@ -1,6 +1,7 @@
 import { ACTS, SLOW, REACT } from './laws.js';
 import * as sense from '../2-law/sense.js';
 // 소유자와 나온 값과 법칙을 잇는다. 법칙마다 needs 에 적은 함수만 담아 건넨다
+import { vapor } from '../0-kernel/dry.js';
 import { make as time } from '../1-world/1-own/time.js';
 import { make as sky } from '../1-world/1-own/sky.js';
 import { make as ground } from '../1-world/1-own/ground.js';
@@ -93,7 +94,7 @@ export const wire = (land, { seed, strict }) => {
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read, things: T, time: own.time.read, ground: own.ground.read }),
     cloak = cloakOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, known, truth }),
-    bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, ground: own.ground.read, dug: () => own.ground.rev('floor'), cloak, wind: breeze.over }),
+    bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, ground: own.ground.read, dug: () => own.ground.rev('floor'), cloak, wind: (k) => breeze.on(k).wind }),
     burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, rev: S.rev, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
     clear = (a, b) => !between(S.blocks(), a, b),
     room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, burn, cloak, soil: cloak.earth, known }),
@@ -188,6 +189,8 @@ export const wire = (land, { seed, strict }) => {
       rain,
       banks,
       breeze,
+      // 그 점의 공기 { v 스치는 쪽과 빠르기 [x, y, z](m/s), wind 그 크기, gust 몰아칠 때, T 온도(도), has 든 물의 압력(kPa), o2 산소의 몫 }. k 거기 있는 것, go 그것이 가는 빠르기
+      air: (p, x) => ({ ...breeze.wind(p, x), T: room.at(p, own.time.read.now()), has: vapor(own.sky.read.air(own.time.read.now()), own.sky.read.dew(own.time.read.now())), /* 막힌 데의 공기 칸이 서기 앞까지는 어디나 바깥 공기다 */ o2: 0.21 }),
       cloak,
       bonds,
       mantle,

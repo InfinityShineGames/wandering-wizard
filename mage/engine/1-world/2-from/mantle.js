@@ -16,7 +16,7 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
   const around = (k) => {
     const o = things.of(k),
       h = o.at.worn ?? o.at.back ?? k;
-    return { air: room.at(things.at(h, time.now()).p, time.now()), hc: breezy(breeze.over(h)) };
+    return { air: room.at(things.at(h, time.now()).p, time.now()), hc: breezy(breeze.on(h).wind) };
   };
   // 놓여 있는 k 의 드러난 겉 { A 겉넓이, open 공기를 만나는 넓이, air · hc 위와 같다, W 볕이 주고 하늘이 앗는 열(W), Q 멀리서 비치는 불이 주는 열(W, 몸에만 — 물건의 것은 heat 가 센다), soil { S, R } 땅에 닿은 데, earth 땅의 온도, sea 물에 잠긴 넓이, self 저를 보는 넓이 }
   const skin = (k) => {
