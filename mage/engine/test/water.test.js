@@ -185,12 +185,35 @@ test('깊은 물에 빠진 몸은 떠서 버티고, 헤엄쳐 나온다. 힘이 
   const a = run({}, [[rest(9999)]], 600);
   ok.equal(a.own.bodies.read.of(a.k(1)).alive, 1);
   ok.ok(a.at(1)[1] > -0.7, String(a.at(1)));
-  ok.ok(a.own.bodies.read.of(a.k(1)).g.tired > 40);
+  /* 버티는 데 쓴 일만큼 태우고 지친다. 뭍에서 쉬는 몸은 그러지 않는다. 63kg이 십 분에 27kcal쯤 더 태운다 */ const need = (w) => w.own.bodies.read.of(w.k(1)).g,
+    d = scene([], { people: [man(1, [3, 0, 0], { body: { hunger: 20, thirst: 20, tired: 20, sleepy: 8, gut: 0 } })], plans: { 1: [[rest(9999)]] } });
+  d.run(600);
+  const more = ((need(a).hunger - need(d).hunger) * 40 * 63) / 100;
+  ok.ok(more > 20 && more < 35, String(more));
+  ok.ok(need(a).tired > need(d).tired + 0.3, [need(a).tired, need(d).tired].join());
   const b = run({}, out, 120);
   ok.ok(b.at(1)[0] < 0 && b.at(1)[1] === 0, String(b.at(1)));
-  const c = run({ tired: 95 }, [[rest(9999)]], 900);
+  const c = run({ tired: 99 }, [[rest(9999)]], 900);
   ok.equal(c.own.bodies.read.of(c.k(1)).alive, 0);
   ok.ok(c.at(1)[1] < -2);
+});
+test('떠서 버티는 데 드는 일은 몸과 짐의 무게와 부피에서 나온다. 돌을 지면 더 들고 많이 지면 가라앉고, 나무를 지면 덜 든다. 나이의 금에서 뚝 갈리지 않는다', () => {
+  const run = (who, mat, h) => {
+    const w = scene([], { people: [man(1, [3, -0.5, 0], { ...who, body: { hunger: 20, thirst: 20, tired: 20, sleepy: 8, gut: 0 } })], plans: { 1: [[rest(9999)]] }, ground: ground((x, z) => (x > 0 && x < 6 && Math.abs(z) < 5 ? -250 : 0), (x, z) => (x > 0 && x < 6 && Math.abs(z) < 5 ? 235 : 0)), more: { kinds: { 짐: { mat: mat ?? '돌', parts: [{ block: [0, h ?? 0.1, 0], h: [h ?? 0.1, h ?? 0.1, h ?? 0.1] }] } } } });
+    if (mat) w.bench.sub.submit([['things.gain', { kind: '짐', n: 1 }, { back: w.k(1) }, 'x']]);
+    w.run(600);
+    const b = w.own.bodies.read.of(w.k(1));
+    return { y: w.at(1)[1], tired: b.g.tired - 20, alive: b.alive };
+  };
+  const bare = run({}),
+    L = [0.03, 0.05, 0.06].map((h) => run({}, '돌', h).tired),
+    W = [0.05, 0.07, 0.09].map((h) => run({}, '나무', h).tired);
+  ok.ok(L[0] > bare.tired && L[1] > L[0] && L[2] > L[1], [bare.tired, ...L].join());
+  ok.ok(W[0] < bare.tired && W[1] < W[0] && W[2] < W[1], [bare.tired, ...W].join());
+  ok.ok(run({}, '돌', 0.12).y < -2);
+  /* 앓아 힘이 없으면 같은 몸이 못 버틴다 */ ok.ok(bare.y > -0.7 && run({ strong: 2 }).y < -2);
+  const [a, b, c, d] = [13.99, 14, 65, 65.01].map((age) => run({ age }).tired);
+  ok.ok(Math.abs(a - b) < 0.02 && Math.abs(c - d) < 0.02, [a, b, c, d].join());
 });
 test('뜨기 · 담기 · 붓기는 한 법칙이다: 그릇에서 그릇으로, 바닥에 남을 만큼 적으면 마저 턴다. 물이 아닌 것은 땅에 더미로 남는다. 맨손은 느리고, 안 쥔 그릇은 못 붓는다', () => {
   const pour = (what, to, n) => ({ act: { do: 'join', how: 'lay', what, to, ...(n ? { n } : {}) } }),

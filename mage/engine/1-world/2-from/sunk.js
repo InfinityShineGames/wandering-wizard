@@ -1,16 +1,15 @@
 // 무엇이 얼마나 잠겼나. 땅에 고인 물이든 그릇에 담긴 물이든 같은 셈이다. 띄우고 미는 힘도, 젖는 것도, 식는 것도, 꺼지는 불도, 막히는 숨도 여기 하나를 읽는다
 import { spin } from '../../0-kernel/shape.js';
 const cl = (x) => Math.max(0, Math.min(1, x));
-// buoys 그 몸이 숨을 들이쉬며 떠 있을 수 있나(2-from/float)
-export const make = ({ things, bodies, ground, time, known, truth, buoys }) => {
+export const make = ({ things, bodies, ground, time, known, truth }) => {
   const mat = (kind) => truth.mats[known.kinds[kind].mat],
     /* 흘러 고이는 것 */ liquid = (o) => known.kinds[o.kind].flows && mat(o.kind).boils !== undefined;
   // 물이 못 드는 속의 부피(L). 성긴 천으로 된 것에는 샌다
   const dry = (k) => (mat(things.of(k).kind).soft ? 0 : (things.cave(k)?.L ?? 0));
-  // 물을 밀어내는 부피(㎥): 벽과, 물이 안 든 속. 산 몸은 숨을 쉬는 동안 제 무게만큼의 물보다 조금 더 밀어낸다(몸의 부피는 아직 따로 없다)
+  // 물을 밀어내는 부피(㎥): 벽과, 물이 안 든 속. 산 몸의 빽빽함은 허파의 숨까지 넣은 온몸의 것이다. 진 짐은 짐이 저마다 밀어낸다
   const bulk = (k) => {
     const o = things.of(k);
-    return bodies.of(k) ? (things.load(k) * (buoys(k) ? 1.03 : 0.97)) / mat(o.kind).dens : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
+    return bodies.of(k) ? things.kg(k) / mat(o.kind).dens : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
   };
   // 물을 밀어내는 덩이들. 제 자리에서 잰 상자마다 다 잠기면 밀어내는 부피 m3. 속이 빈 그릇은 바닥과 벽이 따로가 아니라 겉이 한 덩이로 민다
   const hulls = (k) => {
@@ -93,11 +92,19 @@ export const make = ({ things, bodies, ground, time, known, truth, buoys }) => {
       return part ? [piece(g, i, part, { dens: P.dens, c0: P.c }, { c, h: g.h, u, v, w: n })] : [];
     });
   };
+  // 이것과 이것에 딸린 것이 다 잠기면 밀어내는 부피(㎥). 물이 안 드는 속에 든 것은 그 속이 벌써 밀어냈다
+  const whole = (k) =>
+    things
+      .kept(k)
+      .map((o) => (o.at.in === k && dry(k) ? 0 : whole(o.k) / (o.at.hand?.length || 1)))
+      .sort((a, b) => a - b)
+      .reduce((s, v) => s + v, bulk(k));
   return {
     /* 땅에 내리는 물의 빽빽함 */ WATER: mat(known.ground.rain).dens,
     sunk,
     hulls,
     bulk,
+    whole,
     pool,
     // 잠긴 몫과 어느 물인가 { part 0 ~ 1, over 다 잠겼나, c 고인 물의 칸 | seas 담긴 물들의 번호(많은 것부터)와 sea 그 첫째 }. 안 잠겼으면 null
     bath: (k) => {
