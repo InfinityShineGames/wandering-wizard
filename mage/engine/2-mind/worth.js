@@ -28,12 +28,14 @@ const cycle = (K, r) => {
     every = at / r;
   return { at, every, c: K / every + (at * at * at) / 4e4 };
 };
-// 한 번 채울 때마다 해 B 가 함께 온다고 믿을 때. 앓는 것은 끝이 있어서(room 분마다), 자주 해서 줄곧 앓는 것보다 더 잃지는 않는다. 둘 가운데 싼 쪽
-export const tour = (K, B, r, room) => {
-  const a = cycle(K + B, r);
+// 한 번 채울 때마다 해가 함께 온다고 믿을 때. bad [[한 번에 오는 해, 더 나빠질 데가 남은 만큼(분마다)], …]. 앓는 것도 다치는 것도 저마다 끝이 있어서, 자주 해서 줄곧 그런 것보다 더 잃지는 않는다. 둘 가운데 싼 쪽
+export const tour = (K, bad, r) => {
+  const B = bad.reduce((s, [b]) => s + b, 0),
+    a = cycle(K + B, r);
   if (!(B > 0)) return a;
-  const b = cycle(K, r);
-  return b.c + room < a.c ? { ...b, c: b.c + room } : a;
+  const b = cycle(K, r),
+    c = b.c + bad.reduce((s, [q, room]) => s + Math.min(q / b.every, room), 0);
+  return c < a.c ? { ...b, c } : a;
 };
 // 1분 움직이는 데 드는 것: 오른 지침이 다음 잠까지, 그리고 그 잠이 풀 때까지 남아 못 견디는 만큼 + 타고난 귀찮음. left 잠까지 남은 분
 export const toil = (tired, left, lazy, climb = 0.071) => lazy + slope(tired) * climb * (left + tired / 0.172 / 2);

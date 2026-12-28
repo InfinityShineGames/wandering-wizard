@@ -2,6 +2,8 @@
 import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead, nearest } from '../0-kernel/path.js';
 import { slide } from '../0-kernel/grid.js';
 import { heading } from './jam.js';
+import { fade } from './memory.js';
+import { tries } from './tools.js';
 import { foot, apart } from '../0-kernel/shape.js';
 import { armOf, shoulderOf, eyeOf, under, hollow, rim } from '../0-kernel/arm.js';
 import { between, points } from '../0-kernel/sight.js';
@@ -146,9 +148,12 @@ export const make = (C, M) => {
       g = C.grid.map,
       D = over(m);
     if (m.self.pose === 'stand' || m.self.pose === 'crawl') return { p };
-    /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ const full = [...M.bodies(m).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => (f.do === 'up' && m.t - f.t < f.sour) || (f.do === 'pose' && m.t - f.t < 120)).map((f) => f.p)],
+    /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ const full = [...M.bodies(m).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p)],
+      /* 거기 서려다 안 됐던 데는 그만큼 먼 셈이다 */ balked = m.fails.filter((f) => f.do === 'up'),
+      /* 잊는 만큼은 십오 분마다 센다. 이어 살아도 같은 셈이 나오게 */ at = Math.floor(m.t / 900) * 900,
+      far = (x, z) => tries(Math.max(0, ...balked.filter((f) => (x - f.p[0]) * (x - f.p[0]) + (z - f.p[2]) * (z - f.p[2]) < 0.09).map((f) => fade(f, Math.max(f.t, at))))),
       memo = O.get(m),
-      key = JSON.stringify([p, full]);
+      key = JSON.stringify([p, full, balked, balked.length ? at : 0]);
     if (memo[5] === key) return memo[6];
     // 앉은 채 a 에서 옮겨 갈 수 있는 바닥들 [거리의 제곱, 칸, x, 높이, z]. 가까운 차례로
     // low 이보다 낮은 데만(m, a 의 높이에서). 내려설 때는 앉은 데보다 낮은 바닥이고, 옮겨 앉을 때는 같은 높이도 된다
@@ -163,7 +168,7 @@ export const make = (C, M) => {
           const [x, z] = midOf(g, q),
             d = (x - a[0]) * (x - a[0]) + (z - a[2]) * (z - a[2]);
           if (d > SHIFT * SHIFT || full.some((s) => (x - s[0]) * (x - s[0]) + (z - s[2]) * (z - s[2]) < 0.18)) continue;
-          /* 몸을 옮길 틈이 있어야 한다: 앉고 누울 때와 같은 자로, 가슴 높이로 트였나 본다 */ for (const h of floorsOf(D, q)) if (h <= Math.max(a[1] + low, C.y(x, z) + 0.12) && h > a[1] - 1 && clear(m, a, [x, h, z])) L.push([d, q, x, h, z]);
+          /* 몸을 옮길 틈이 있어야 한다: 앉고 누울 때와 같은 자로, 가슴 높이로 트였나 본다 */ for (const h of floorsOf(D, q)) if (h <= Math.max(a[1] + low, C.y(x, z) + 0.12) && h > a[1] - 1 && clear(m, a, [x, h, z])) L.push([(d + 0.01) * far(x, z), q, x, h, z]);
         }
       return L.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[3] - b[3]);
     };

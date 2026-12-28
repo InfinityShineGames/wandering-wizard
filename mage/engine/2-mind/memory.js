@@ -15,6 +15,8 @@ const TRUST = { stand: 60, sit: 1800, kneel: 600, crawl: 30, lie: 28800 },
   /* 이만큼 머물렀으면(초) · 다니는 데에서 이만큼 떨어졌으면(m) 새로 다니는 데다. 잠정 */ STAY = 300,
   APART = 3;
 const stays = (q, t) => t - q.t < (TRUST[q.pose] ?? 60);
+// 거듭 안 된 수가 잊히고 남은 만큼. 이만큼(SOUR) 지나면 반이다
+export const fade = (f, t) => f.k / (1 + (t - f.t) / SOUR);
 export const make = (C) => {
   const F = foods(C);
   // 믿는 벽들로 눈길이 막히나
@@ -34,11 +36,10 @@ export const make = (C) => {
       m.light = v.light;
       m.self = v.self;
       m.movers = v.movers;
-      m.fails = m.fails.filter((f) => v.t - f.t < Math.max(SOUR, 2 * (f.sour ?? 0)));
-      /* 해 봤는데 안 됐다. 거기서 거듭 안 될수록 오래 기억한다 */ const balk = (f) => {
-        const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && gap(o.p, f.p) < SAME),
-          k = was?.k === undefined ? 0 : was.k + 1;
-        m.fails = [...m.fails.filter((o) => o !== was), { ...f, t: v.t, k, sour: SOUR * (1 << Math.min(5, k)) }];
+      m.fails = m.fails.filter((f) => (f.k !== undefined ? fade(f, v.t) > 0.1 : v.t - f.t < Math.max(SOUR, f.sour ?? 0)));
+      /* 해 봤는데 안 됐다. 몇 번이나 그랬는지를 적는다. 셈은 잊는 만큼 줄어든다. 언제 다시 할지는 정하지 않는다: 될 가망이 준 만큼 드는 것이 늘 뿐이다(tools.js odds) */ const balk = (f) => {
+        const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && gap(o.p, f.p) < SAME);
+        m.fails = [...m.fails.filter((o) => o !== was), { ...f, t: v.t, k: Math.round((1 + (was?.k === undefined ? 0 : fade(was, v.t))) * 100) / 100 }];
       };
       for (const d of v.did) {
         const g = d.act;

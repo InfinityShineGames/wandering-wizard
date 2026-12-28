@@ -3,7 +3,7 @@ import { FATAL, illOf, vital } from '../0-kernel/harm.js';
 import { depth, meet, touching, sum } from '../0-kernel/heat.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.held', 'things.worn', 'things.back', 'things.gut', 'things.hot', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'from.burn', 'from.cloak', 'from.bonds'],
-  submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die'],
+  submit: ['bodies.hurt', 'bodies.ail', 'bodies.wake', 'bodies.die'],
 };
 // 살이 데기 시작하는 열(W/㎡) · 데는 만큼을 세는 바탕. 맨살의 아픔 문턱이 2kW 안팎이다. 옛 엔진의 값
 const BURN = 2600,
@@ -64,7 +64,6 @@ export const make = (read, submit) => {
     if (!b.alive) return;
     if (vital(W) > FATAL) return void O.push(['bodies.die', b.k, t, 'body']);
     if (illOf(W) > b.sick) O.push(['bodies.ail', b.k, illOf(W) - b.sick]);
-    /* 덴 것은 아프다. 데는 동안 때마다 느낀다 */ O.push(['bodies.feel', b.k, { what: 'sear', n: Math.round((hurt.body + hurt.arm + hurt.head) * 10) / 10 }]);
     if (b.asleep) O.push(['bodies.wake', b.k, t]);
   };
   return {

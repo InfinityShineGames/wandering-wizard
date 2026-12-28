@@ -244,7 +244,7 @@ export const make = (C, M, W) => {
         continue;
       }
       /* 물어본 뒤에는 하지 못해도 달라진 뜻을 적는다. 끝낸 칸의 결과를 그 뜻이 벌써 받아 갔기 때문이다 */ const put = () => c.old && later(keep(m, c, { ...r, aim: r.aim ?? c.aim }), m.t, LATER);
-      if (vain(m, r.acts)) {
+      /* 안 됐던 것을 값으로 벌써 센 것이면 다시 막지 않는다 */ if (!c.weighed && vain(m, r.acts)) {
         put();
         next();
         continue;
