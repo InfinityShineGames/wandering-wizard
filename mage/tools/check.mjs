@@ -10,21 +10,24 @@ import { fileURLToPath } from 'node:url';
 import { TESTS, engine, proofs, put, unproved } from './village.mjs';
 import { gate, main } from './pulse.mjs';
 const T = path.resolve(fileURLToPath(new URL('../engine/test', import.meta.url)));
-// 시험 파일 하나. 신호로 죽은 것도, 시험이 하나도 없는 것도 통과가 아니다. { ok, n, sec, out }
-export const prove = (file, ms) =>
+const exact = (s) => '/^' + s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$/';
+/* 시험 하나가 끝날 때마다 그 이름을 바로 적는다. 보고 글은 파일이 다 끝나야 나올 때가 많아서 끊기면 아무것도 안 남는다 */ const EACH = 'data:text/javascript,' + encodeURIComponent("import { afterEach } from 'node:test'; import fs from 'node:fs'; afterEach((t) => t.passed && fs.writeSync(3, JSON.stringify(t.name) + '\\n'));");
+// 시험 파일 하나. 신호로 죽은 것도, 시험이 하나도 없는 것도 통과가 아니다. skip 앞서 통과해서 건너뛸 시험의 이름. { ok, n, sec, cut 끊겼나, done 통과한 이름, out }
+export const prove = (file, ms = Infinity, skip = []) =>
   new Promise((done) => {
     const t = Date.now(),
       /* 시험 속에서 불러도 돌게 한다 */ { NODE_TEST_CONTEXT, NODE_OPTIONS, ...env } = process.env,
-      p = spawn(process.execPath, ['--test', '--test-reporter=spec', file], { env, stdio: ['ignore', 'pipe', 'pipe'] }),
+      p = spawn(process.execPath, [...skip.map((s) => '--test-skip-pattern=' + exact(s)), '--import=' + EACH, '--test-reporter=spec', file], { env, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] }),
       late = ms < Infinity ? setTimeout(() => p.kill('SIGKILL'), ms) : null;
-    let out = '';
+    let out = '',
+      each = '';
+    p.stdio[3].on('data', (d) => (each += d));
     p.stdout.on('data', (d) => (out += d));
     p.stderr.on('data', (d) => (out += d));
     p.on('close', (code, cut) => {
       clearTimeout(late);
       const n = (k) => +(new RegExp(`ℹ ${k} (\\d+)`).exec(out)?.[1] ?? 0);
-      /* 시험이 하나도 없으면 파일 이름이 시험인 척 통과로 나온다 */ const none = out.split('\n').some((l) => l.startsWith('✔') && l.includes(path.basename(file)));
-      done({ ok: code === 0 && n('pass') > 0 && !n('fail') && !n('cancelled') && !none, n: n('pass'), skip: n('skipped') + n('todo'), sec: Math.round((Date.now() - t) / 1000), cut: !!cut, out });
+      done({ ok: code === 0 && n('tests') + skip.length > 0 && !n('fail') && !n('cancelled'), done: [...skip, ...each.split('\n').filter(Boolean).map((l) => JSON.parse(l))], n: n('pass'), skip: n('skipped') + n('todo'), sec: Math.round((Date.now() - t) / 1000), cut: !!cut, out });
     });
   });
 if (main(import.meta.url)) await go(process.argv.slice(2));
@@ -60,14 +63,15 @@ async function go(A) {
         rest.push(f);
         continue;
       }
-      const r = await prove(path.join(T, f + '.test.js'), room * 1000);
+      const half = !again && long[f]?.part === was[f] ? long[f].done : [],
+        r = await prove(path.join(T, f + '.test.js'), room * 1000, half);
       if (proofs()[f] !== was[f]) moved = true;
-      else if (r.ok) note(f, { is: was[f], sec: r.sec });
-      if (r.ok) console.log(`통과 ${f} ${r.n}${r.skip ? ` (미뤄 둔 것 ${r.skip})` : ''} ${r.sec}초`);
-      /* 때가 다 되어 끊은 것은 떨어진 것이 아니다. 걸린 때를 적어 다음에 맨 먼저 띄운다 */ else if (r.cut && r.sec >= room - 1) {
+      else if (r.ok) note(f, { is: was[f], sec: Math.max(r.sec, long[f]?.part === was[f] ? long[f].sec : 0), ...(r.skip ? { skip: r.skip } : {}) });
+      if (r.ok) console.log(`통과 ${f} ${r.n + half.length}${half.length ? `(앞서 ${half.length})` : ''}${r.skip ? ` 미뤄 둔 것 ${r.skip}` : ''} ${r.sec}초`);
+      /* 때가 다 되어 끊은 것은 떨어진 것이 아니다. 통과한 시험까지 적어 두고 다음에 나머지를 맨 먼저 한다 */ else if (r.cut && r.sec >= room - 2) {
         rest.push(f);
-        note(f, { sec: r.sec });
-        console.log(`끊음 ${f} ${r.sec}초를 넘긴다`);
+        if (!moved) note(f, { sec: r.sec, part: was[f], done: r.done });
+        console.log(`끊음 ${f} ${r.sec}초. 여기까지 ${r.done.length}개 통과`);
       } else {
         bad.push(f);
         console.log(`✖ ${f} ${r.sec}초\n` + (r.out.split('failing tests:')[1] ?? r.out.slice(-1500)).split('\n').filter((l) => /^✖|Error|^ +at .*engine/.test(l)).slice(0, 14).join('\n'));
@@ -81,6 +85,8 @@ async function go(A) {
   }
   const L = unproved();
   if (bad.length) console.log('안 됨: ' + bad.join(' '));
+  /* 「서지 않음」으로 미뤄 둔 것은 떨어진 것이 아니지만 통과한 것도 아니다. 늘 따로 말한다 */ const skip = Object.entries(had()).reduce((n, [f, o]) => n + (o.is === was[f] ? (o.skip ?? 0) : 0), 0);
+  if (skip) console.log(`미뤄 둔 시험 ${skip}`);
   console.log(L.length ? `아직 지금 엔진(${engine()})으로 통과 안 한 것 ${L.length}: ${L.join(' ')}` : `모두 통과 ${engine()}`);
   process.exit(bad.length ? 1 : rest.length ? 8 : 0);
 }

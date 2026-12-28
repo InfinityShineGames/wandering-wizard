@@ -214,4 +214,12 @@ test('떨어진 시험도, 죽은 시험도, 아무것도 안 잰 파일도 통�
   ok.equal(await run("test('된다', () => {}); test('안 된다', () => { throw new Error('안 됨'); });"), false);
   ok.equal(await run("test('된다', () => {}); test('죽는다', () => process.kill(process.pid, 'SIGKILL'));"), false);
   ok.equal(await run(''), false);
+  /* 짝: 까닭을 적고 미뤄 둔 것만 있는 파일은 떨어진 것이 아니다. 몇인지는 따로 센다 */ ok.equal(await run("test('아직', { skip: '서지 않음' }, () => {});"), true);
+  /* 오래 걸려 끊긴 파일은 통과한 것까지 적어 두고 나머지만 다시 한다. 떨어진 것은 다시 해도 떨어진다 */ const f = path.join(box, 'long.test.mjs');
+  fs.writeFileSync(f, "import test from 'node:test';\ntest('하나 (1.5배) [가/나]', () => {}); test('둘', () => { for (const e = Date.now() + 9000; Date.now() < e; ); }); test('셋', () => { throw new Error('안 됨'); });");
+  const cut = await prove(f, 4000);
+  ok.deepEqual([cut.ok, cut.cut, cut.done], [false, true, ['하나 (1.5배) [가/나]']]);
+  const left = await prove(f, 20000, [...cut.done, '둘']);
+  ok.deepEqual([left.ok, left.cut, left.done.length], [false, false, 2]);
+  ok.equal((await prove(f, 20000, [...left.done, '셋'])).ok, true);
 });
