@@ -2,6 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import fs from 'node:fs';
+import { make as common } from '../2-mind/common.js';
 import { credit } from '../2-mind/credit.js';
 import { looked } from '../2-mind/trust.js';
 import { day } from './lives.js';
@@ -123,4 +124,14 @@ test('옮겨 가 있은 동안은 옮겨 간 데와 그 자세의 것으로 센�
   ok.ok(m.self.pose === 'sit', '장면이 틀렸다 ' + JSON.stringify([m.self.pose, m.self.p, did]));
   ok.ok(by(/^p sit/) > 150 && by(/^p stand/) < 20, JSON.stringify(m.trace));
   ok.ok(by(/^n (55|5[78]) /) < 20, '떠나온 토막 곁에 있은 것으로 셌다 ' + JSON.stringify(m.trace));
+});
+// 검토 60-8 · 물음 25 「제가 넣었거나 열어 본 것만 안다. 닫힌 것을 봐도 기억은 그대로다」
+test('못 본 남의 속은 모른다. 제 집의 것은 알고, 들여다본 것은 본 대로 안다', () => {
+  const C = common(load('brook').known),
+    i = [...C.holds.keys()][0],
+    me = (o = {}) => ({ look: {}, home: 1, homes: { 1: { from: i, to: i }, 2: { from: i + 1e6, to: i + 1e6 } }, ...o });
+  ok.deepEqual(C.within(me(), i), C.holds.get(i));
+  ok.equal(C.within(me({ home: 2 }), i), undefined);
+  ok.equal(C.within(me({ home: null, homes: {} }), i), undefined);
+  ok.deepEqual(C.within(me({ home: 2, look: { [i]: { in: [{ like: '마', n: 2 }] } } }), i), [{ like: '마', n: 2 }]);
 });

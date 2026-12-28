@@ -135,7 +135,7 @@ export const make = (C) => {
             m.on[o.i] = 1;
             delete m.gone[o.i];
           }
-          if (o.look || m.look[o.i] || C.holds.has(o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...over(m.look[o.i] ?? (C.holds.has(o.i) ? { in: C.holds.get(o.i) } : undefined), o.look ?? {}, gap(eye, C.first[o.i].p)), t };
+          if (o.look || m.look[o.i] || C.within(m, o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...over(m.look[o.i] ?? (C.within(m, o.i) ? { in: C.within(m, o.i) } : undefined), o.look ?? {}, gap(eye, C.first[o.i].p)), t };
           sniff(C.first[o.i].kind, o.look);
           continue;
         }
@@ -231,7 +231,7 @@ export const make = (C) => {
             m.gone[o.i] = t;
           }
         }]);
-      const K = m.look[o.i]?.in ?? C.holds.get(o.i),
+      const K = C.within(m, o.i),
         c = K?.find((x) => x.like === w.like);
       if (c) L.push([d, () => (m.look[o.i] = { ...(m.look[o.i] ?? {}), in: K.map((x) => (x === c ? { ...x, n: Math.max(0, x.n - n) } : x)), t })]);
     }
