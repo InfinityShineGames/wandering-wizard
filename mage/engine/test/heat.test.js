@@ -33,8 +33,8 @@ test('주고받은 열의 합이 맞는다. 하나가 잃은 열은 다른 것�
 test('달군 돌에 맞댄 마른 짚은 붙고, 찬 돌에 맞댄 짚은 그대로다. 맞댄 찬 돌은 데워진다', () => {
   const run = (T) => {
     const w = scene([{ kind: '덩이돌', at: { p: [0, 0, 0] } }, { kind: '짚단', at: { p: [0.42, 0, 0] } }, { kind: '돌판', at: { p: [-0.72, 0, 0] } }], { more: { kinds, top: { first: [{ s: T ? { heat: T } : {} }] } } });
-    w.run(600);
-    return [heat(w, '짚단') > 300 || !w.find('짚단'), heat(w, '돌판') > 25, heat(w, '덩이돌') < T || !T];
+    /* 붙은 짚이 돌을 도로 데우기 앞에 본다 */ w.run(180);
+    return [heat(w, '짚단') > 300 || !w.find('짚단'), /* 여든 킬로가 넘는 판이라 통째로는 조금만 오른다 */ heat(w, '돌판') > w.own.sky.read.air(w.own.time.read.now()) + 0.1, heat(w, '덩이돌') < T || !T];
   };
   ok.deepEqual(run(800), [true, true, true]);
   ok.deepEqual(run(0), [false, false, true]);

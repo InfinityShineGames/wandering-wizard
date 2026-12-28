@@ -78,7 +78,7 @@ test('솥의 물은 끓고 졸아든다. 불이 없으면 그대로다', () => {
   const hot = run(1),
     cold = run(0);
   const at = hot.findIndex(([h]) => h >= 99);
-  /* 다섯 되 남짓이 한 시간 남짓에 끓는다: 불의 열 가운데 1할 반쯤이 물에 든다. 돌 셋을 괸 불의 잰 값도 그쯤이다 */ ok.ok(at >= 1 && at <= 7, JSON.stringify(hot));
+  /* 다섯 되 남짓이 한 시간 남짓에 끓는다: 불의 열 가운데 1할 반쯤이 물에 든다. 돌 셋을 괸 불의 잰 값도 그쯤이다 */ ok.ok(at >= 1 && at <= 6, JSON.stringify(hot));
   ok.ok(hot.every(([h]) => h <= 100));
   ok.ok(hot.at(-1)[1] < 4.8 && hot.at(-1)[1] > 0.5);
   ok.deepEqual(cold.at(-1), [0, 5]);
