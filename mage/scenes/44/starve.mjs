@@ -1,0 +1,6 @@
+// 먹을 것을 넉넉히 두었는데 왜 굶나: 남은 먹을 것과 안 된 것
+import { L, place } from './lib.mjs';
+const w = place(L.spots(+process.argv[2]), { cooked: 16, raw: 6 }), H = +process.argv[3]; w.run(H * 3600); const m = w.mind(1), t = w.own.time.read.now();
+const eaten = {}; for (const d of w.did(1)) if (d.do === 'gulp') eaten[d.act.what.like] = +((eaten[d.act.what.like] ?? 0) + d.n).toFixed(1);
+console.log('씨', process.argv[2], '허기', m.self.g.hunger.toFixed(0), '먹은 만큼', JSON.stringify(eaten), '세계에 남은 것', JSON.stringify(w.T.all().filter((o) => /마$|못 쓸/.test(o.kind)).map((o) => [o.kind, +o.n.toFixed(2), w.T.at(o.k, t).p.map((v) => +v.toFixed(2)), o.at.on !== undefined ? '얹힘' : '', o.at.in !== undefined ? '속' : ''])).slice(0, 700));
+console.log(' 믿는 것', JSON.stringify([...m.more.filter((o) => o.n > 0 && /마$/.test(o.like)).map((o) => [o.like, o.n, o.p.map((v) => +v.toFixed(2))]), ...Object.keys(m.on).filter((i) => m.on[i] === 1).length ? [['처음 것', Object.keys(m.on).filter((i) => m.on[i] === 1).join()]] : []]).slice(0, 500), '안 된 것', JSON.stringify(m.fails.map((f) => [f.do, f.what ?? '', f.like ?? '', f.p?.map((v) => +v.toFixed(1)), Math.round(m.t - f.t), f.sour ?? '', f.q?.[0] ?? ''])).slice(0, 600), '하는 일', m.doing?.what, JSON.stringify(m.doing?.key), 'know', JSON.stringify(m.know));

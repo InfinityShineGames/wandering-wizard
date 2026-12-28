@@ -2,6 +2,7 @@
 import { chance } from '../0-kernel/rand.js';
 import { boxOf, bounds, heap, moved, NOTURN } from '../0-kernel/shape.js';
 import { make as things } from '../1-world/1-own/things.js';
+import { chord } from '../0-kernel/heat.js';
 import { catches, clear, points, FAR } from '../0-kernel/sight.js';
 // 선 사람의 눈높이(m)
 const EYE = 1.55;
@@ -32,12 +33,23 @@ export const make = ({ known, truth, mind, from }) => {
     SEEN.set(key, S);
     return S;
   };
-  // 처음에 불씨가 묻힌 화덕들 처음 표의 몇째
-  const EMBERS = (truth.embers ?? []).flatMap((e) => {
-    const p = known.first[e.of]?.at.p,
-      h = p ? known.first.findIndex((o) => known.kinds[o.kind].pit && o.at.p && Math.abs(o.at.p[0] - p[0]) < 0.6 && Math.abs(o.at.p[2] - p[2]) < 0.6) : -1;
-    return h < 0 ? [] : [h];
-  });
+  // 처음에 살아 있던 불씨마다 그것을 가장 많이 둘러싼 것. 처음 표의 몇째
+  const AROUND = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]],
+    EMBERS = (truth.embers ?? []).flatMap((e) => {
+      const p = known.first[e.of]?.at.p;
+      let h = -1,
+        most = 0;
+      if (p)
+        known.first.forEach((o, i) => {
+          if (i === e.of || !SPOT[i] || known.kinds[o.kind].flows || Math.abs(o.at.p[0] - p[0]) > 0.6 || Math.abs(o.at.p[2] - p[2]) > 0.6) return;
+          const n = AROUND.filter(([x, z]) => SPOT[i][0].some((b) => chord(b, [p[0], p[1] + 0.02, p[2]], [x, 0, z], 0.9))).length;
+          if (n > most) {
+            most = n;
+            h = i;
+          }
+        });
+      return h < 0 ? [] : [h];
+    });
   return (q, i) => {
     const eats = {},
       off = (what) => 0.85 + 0.3 * chance(q.key, '어림', what);

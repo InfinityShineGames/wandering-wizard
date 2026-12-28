@@ -131,8 +131,8 @@ test('불 위의 마는 이름을 그대로 두고 익는다. 오래 두면 검�
     return { ...o.s, n: o.n, kg: w.T.kg(o.k) };
   };
   const raw = run(3600, 0),
-    done = run(3000, 1),
-    black = run(12000, 1, 2);
+    done = run(5400, 1),
+    black = run(16000, 1, 2);
   ok.ok(raw.n === 4 && !raw.set && raw.kg > 1.99, JSON.stringify(raw));
   ok.ok(done.n === 4 && done.set > 0.99 && done.kg < 1.75 && done.kg > 1.3, JSON.stringify(done));
   ok.ok(black.brown === 3 && black.kg < done.kg, JSON.stringify(black));
@@ -198,11 +198,11 @@ test('저장해 이어도, 번호를 새로 매겨도 같다', () => {
     a = live(L, P());
   a.run(1300);
   const b = live(L, { ...P(), saved: a.save() });
-  a.run(3000);
-  b.run(3000);
+  a.run(4400);
+  b.run(4400);
   ok.equal(JSON.stringify(b.save().own), JSON.stringify(a.save().own));
   const c = live(L, { ...P(), salt: 7 });
-  c.run(4300);
+  c.run(5700);
   for (const k of ['마', '끈', '재']) ok.equal(c.many(k), a.many(k));
   ok.equal(JSON.stringify(c.all('마').map((o) => o.s)), JSON.stringify(a.all('마').map((o) => o.s)));
   ok.ok(a.many('끈') === 10 && a.all('마')[0].s.set > 0.99);

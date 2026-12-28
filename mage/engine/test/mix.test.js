@@ -27,7 +27,7 @@ test('타는 기둥은 가늘어지다 부러진다. 묶어 건 장대가 함께
     w.run(60);
     ok.ok(at(w, one(w, '장대'))[1] > 1.15, '묶어 둔 장대가 걸려 있다');
     const L = [];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 48; i++) {
       w.run(300);
       const o = one(w, '장대');
       L.push(o ? at(w, o)[1] : -1);

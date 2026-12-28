@@ -2,7 +2,7 @@
 // 얼마나 뜨거운지와 물이 김이 되는 것은 heat 가 센다. 불이 붙은 뒤는 burn 이 센다
 import { able, twice } from '../0-kernel/stuff.js';
 export const needs = {
-  read: ['things.all', 'things.of', 'things.at', 'things.kg', 'things.own', 'things.damp', 'things.mix', 'things.form', 'bodies.of', 'fire.of', 'time.now', 'sky.air'],
+  read: ['things.all', 'things.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'bodies.of', 'fire.of', 'time.now', 'sky.air'],
   submit: ['things.lose', 'things.gain', 'things.turn', 'news.put'],
 };
 // 열이 속으로 번지는 빠르기(㎡/s): 감자 1.70e-7, 사과 1.37e-7, 소고기 1.23e-7(engineeringtoolbox) · 상자 모양의 가장 느린 물결 π²/4
