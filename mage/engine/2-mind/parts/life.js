@@ -891,6 +891,7 @@ export const make = (C, M, W, X) => {
       x.need(g, { D: best.D, win: best.win, loss: (t) => ALL_G.reduce((u, q) => u + (m.self.g[q] === undefined ? pile(G[q] ?? 0, R0[q] ?? 0, t) - pile(G[q] ?? 0, e[q] ?? 0, t) : bear(m, q, G[q], R0[q] ?? 0, t) - bear(m, q, G[q], e[q] ?? 0, t)), 0), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
+    x.due(n);
     /* 어떻게 있나: 선 채로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: cost([[drift(rates(m, T, p, pose, sk), p), n]]) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
     x.need('rest', { D: n, loss: () => 0, stay: 1, ...(x.L.length ? { may: 1 } : {}) }, () => [...(m.self.pose === best ? [] : [{ act: { do: 'pose', pose: best } }]), { act: { do: 'rest' }, for: Math.round(60 * Math.min(60, n)) }], {});
   };
