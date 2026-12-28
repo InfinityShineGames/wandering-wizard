@@ -124,15 +124,15 @@ export const make = (C, M, W, X) => {
     },
     /* 한 번에 이만큼도 안 달라지면 아무 보람도 탈도 없는 것이다 */ plain = (e) => e && Object.fromEntries(Object.entries(e).filter(([n, v]) => n === 'sec' || v >= 1 || v <= -1)),
     /* 삼키면 그 자리에서 하나마다 */ bite = (m, i) => mine(m, 'e ' + A.same(i), () => { const l = like(m, i, (b) => bite(m, b)); return l ? l.e && plain(l.e) : A.eats(i); }, plain),
+    /* 삼킨 것이 나중에 한 시간마다 하는 것(한창일 때). 여섯 시간에 걸쳐 온다 */ after = (m, i) => mine(m, 'l ' + A.same(i), () => { const l = like(m, i, (b) => after(m, b)); return l ? l.e : (A.late?.(i) ? Object.fromEntries(Object.entries(A.late(i)).map(([g, v]) => [g, v / LATE])) : null); }),
     /* 삼킨 것이 두고두고 하는 것까지 더하면. 남아 있는 만큼은 고르게 줄어든다 */ eats = (m, i) => kept(m, 'eats ' + i, () => {
-      const l = m.know['l ' + A.same(i)],
-        e = bite(m, i);
-      if (!l) return e;
-      const o = { ...e };
+      const l = after(m, i),
+        o = { ...bite(m, i) };
       for (const g in l) o[g] = (o[g] ?? 0) + l[g] * LATE;
-      return plain(o);
+      const e = plain(o);
+      return Object.keys(e).some((g) => g !== 'sec') ? e : null;
     }),
-    /* 이미 먹어서 아직 듣고 있는 것이 앞으로 마저 할 만큼 */ due = (m, g) => m.meals.reduce((s, o) => s + ((m.know['l ' + o.i]?.[g] ?? 0) * o.n * LATE) / (1 + (m.t - o.t) / (LATE * 3600)), 0),
+    /* 이미 먹어서 아직 듣고 있는 것이 앞으로 마저 할 만큼 */ due = (m, g) => m.meals.reduce((s, o) => s + ((after(m, o.i)?.[g] ?? 0) * o.n * LATE) / (1 + (m.t - o.t) / (LATE * 3600)), 0),
     /* 제 몸으로 하는 것 */ self = (m) => A.self().map((o) => ({ do: o.do, e: mine(m, 's ' + o.do, () => o.e, plain) })),
     /* 아무것도 안 하면 분마다 오르는 만큼. 밤에만 오르는 것은 밤의 몫만 */ rise = (m, g) => Math.max(0, ((bare(m, 'stand', '낮')[g] ?? 0) + (bare(m, 'stand', '밤')[g] ?? 0)) / 120),
     /* 몸의 느낌 모두: 필요마다, 그리고 앓는 만큼과 다친 만큼 */ all = (b) => ({ ...b.g, sick: b.sick ?? 0, hurt: Math.min(100, Object.values(b.wounds ?? {}).reduce((s, v) => s + v, 0)) }),
@@ -389,10 +389,9 @@ export const make = (C, M, W, X) => {
   };
   // 삼켜야 풀리는 느낌인가: 그런 줄을 하나라도 아나
   const byMouth = (m, g) => self(m).some((o) => o.e[g] < 0) || [...A.all()].some((j) => eats(m, j)?.[g] < 0);
-  // 하루 가운데 깨어 있는 분. 나머지는 잔다
-  const UP = 960;
   // 느낌 g 가 낮에는 분마다 d 씩, 밤에는 거기 누워 e 씩 달라지며 되풀이될 때 하루에 드는 것. 날마다 쌓이기만 하면 끝까지 간다
   const daily = (m, g, d, e, len) => {
+    const UP = DAY - len;
     let x = 0,
       was = 0;
     for (let k = 0; k < 3; k++) {
@@ -667,7 +666,7 @@ export const make = (C, M, W, X) => {
   // 그것에 대해 지금 믿는 것
   const belief = (m, key) => {
     const [k, a, b] = key.split(' ');
-    return k === 'p' ? bare(m, a, b) : k === 'n' ? beside(m, +a, +b) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? self(m).find((o) => o.do === a)?.e : m.know[k];
+    return k === 'p' ? bare(m, a, b) : k === 'n' ? beside(m, +a, +b) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? self(m).find((o) => o.do === a)?.e : k === 'l' ? after(m, +a) : m.know[k];
   };
   /* 아무것도 안 해도 한 시간에 달라지던 만큼. 자세와 하늘 가운데 가장 큰 것 */ const IDLE = {};
   for (const pose of ['stand', 'sit', 'lie']) for (const s of ['낮', '밤', '비']) for (const [g, v] of Object.entries(A.bare(pose, s))) IDLE[g] = Math.max(IDLE[g] ?? 0, v, -v);
@@ -675,8 +674,8 @@ export const make = (C, M, W, X) => {
   const cue = (m, key, x) => {
     const [k, a] = key.split(' '),
       s = m.seen[key],
-      /* 처음 기억에 있던 것인가. 늦게 오는 것과 힘쓴 것은 거기 없다 */ old = k !== 'l' && k !== 'w',
-      /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'u' || k === 'o' || k === 'e' ? A.trust(+a) : 1,
+      /* 처음 기억에 있던 것인가. 힘쓴 것은 거기 없다 */ old = k !== 'w' && (k !== 'l' || !!A.late),
+      /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'u' || k === 'o' || k === 'e' || k === 'l' ? A.trust(+a) : 1,
       got = old ? { held: HELD, like } : {};
     if (!s) return { key, x, b: belief(m, key), n: {}, one: k === 'w' ? 1 : k === 'l' ? LATE : A.span(k), ...got };
     const f = 1 / (1 + (m.t - s.t) / FADE);
