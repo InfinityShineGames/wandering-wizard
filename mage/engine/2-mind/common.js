@@ -89,6 +89,7 @@ export const make = (known) => {
       return M;
     })(),
     HIDES,
+    /* 그 세계 사람들이 처음부터 그렇다고 여기는 것(lore.js 의 told) */ tales: known.tales,
     can: (kind, use) => !!kinds[kind]?.use?.includes(known.uses[use]),
   };
   return { ...C, /* 겪어서 아는 것 */ lore: known.lived ? loreOf(C, known.lived) : null };

@@ -8,7 +8,7 @@ import { eyeOf } from '../0-kernel/arm.js';
 import { drift, clock, wakes, dozes, shine, stir } from '../0-kernel/sleep.js';
 import { eases } from '../0-kernel/drape.js';
 import { points } from '../0-kernel/body.js';
-import { idles, bears, costs, drains, HELD, KCAL, shakes } from '../0-kernel/toil.js';
+import { idles, bears, costs, drains, HELD, KCAL, rests as idle, shakes } from '../0-kernel/toil.js';
 import { passes, size } from '../0-kernel/gut.js';
 const /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만큼. 앉은 널에서 두 시간이면 자리를 고쳐 앉는다 · 움직이거나 무른 데 누우면 한 분에 풀리는 만큼 · 추우면 잠이 이만큼까지 얕다. 잠정 */ ACHE = 25,
   EASE = { act: 1, soft: 0.25 },
@@ -64,7 +64,7 @@ export const make = (read, submit, truth) => {
         });
         /* 서서 버티는 것과 진 짐, 손에 든 채 버티는 것. 걷고 치고 드는 데 드는 것은 그것을 하는 법칙이 저마다 센다 */ const stands = !sl && things.pose(b.k) === 'stand' && !things.of(b.k).at.back && !things.of(b.k).at.hand,
           up = costs({ J: ((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * T }, b),
-          /* 이 한 분에 태운 것은 하나다(J): 가만히 있어도 드는 것 · 버티는 것 · 떠는 것 · 걷고 치고 든 것. 허기와 몸의 열이 함께 여기서 나온다 */ base = (still * KCAL) / 3600,
+          /* 이 한 분에 태운 것은 하나다(J): 가만히 있어도 드는 것 · 버티는 것 · 떠는 것 · 걷고 치고 든 것. 허기와 몸의 열이 함께 여기서 나온다 */ base = idle(kg, sl, b.age),
           J = (base + shakes(base, g.cold)) * T + up.burn + b.burn.J,
           rest = sl || things.pose(b.k) === 'stand' || act ? 0 : 1;
         const d = {

@@ -5,6 +5,7 @@ import { firmness } from '../../0-kernel/force.js';
 import { spin, moved, hull, apart } from '../../0-kernel/shape.js';
 import { spanOf, springOf, plateOf } from '../../0-kernel/harm.js';
 import { longOf } from '../../0-kernel/cleave.js';
+import { strand as strandOf } from '../../0-kernel/yarn.js';
 import { able, FULL, might } from './pushes.js';
 // 홈에 끼우고 쐐기를 박은 이음 하나가 버티는 힘(N). 옛 집의 이음은 끈 일흔다섯 번 감은 만큼이었다(stood.js 의 ties 75 × 끈 한 번 170N)
 const FIT = 75 * 170,
@@ -17,7 +18,8 @@ const FIT = 75 * 170,
   /* 덩이를 칠 때 밑의 것까지 함께 물러나는 뻣뻣함(N/m). 잠정 */ FIRM = 2e5,
   /* 나무의 결을 가로질러 손바닥 반만 한 데를 누를 때의 뻣뻣함(N/m): 4e8Pa × 5cm */ PRESS = 2e7;
 export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
-  const FORM = new WeakMap() /* 모양 → { c 무게중심, ms 상자마다의 무게 몫, thin 가장 얇은 데 } */;
+  const FORM = new WeakMap() /* 모양 → { c 무게중심, ms 상자마다의 무게 몫, thin 가장 얇은 데 } */,
+    CORDS = new WeakMap() /* 모양 → 끈으로 쓸 때의 가닥 */;
   const mat = (o, i) => truth.mats[things.form(o.k).parts[i]?.mat ?? kinds[o.kind].mat] ?? {};
   const inner = (k) => {
     const f = things.form(k);
@@ -113,7 +115,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     /* 홈에 끼운 것은 둘 가운데 더 탄 쪽만큼 */ if (j.by.fit) return FIT * (j.firm ?? 1) * Math.min(...[j.a, j.b].map((k) => (k && things.of(k) ? sound(things.of(k)) : 1)));
     if (j.by.k !== undefined) {
       const o = things.of(j.by.k);
-      return o ? tieOf(o.kind) * (j.by.turns ?? 1) * (j.firm ?? 1) * sound(o) : 0;
+      return o ? (strand(o.k)?.N ?? 0) * (j.by.turns ?? 1) * (j.firm ?? 1) * sound(o) : 0;
     }
     /* 붙인 것: 붙은 넓이만큼. 젖어 있는 동안은 무른 만큼 덜 버틴다. 버티는 세기를 모르는 재질은 단단함의 열에 셋. 잠정 */ const o = things.of(j.a),
       m = truth.mats[kinds[o.kind].mat];
@@ -121,8 +123,16 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 이은 데의 반 너비(m). 이만한 지레로 비트는 힘을 버틴다
   const wide = (j) => Math.max(0.02, Math.min(0.3, inner(j.a).thin, j.b ? inner(j.b).thin : 0.3));
-  // 한 번 감은 것이 버티는 힘. 꼬아 만든 것은 자료에 있고, 그냥 부드러운 것은 훨씬 여리다. 뻣뻣한 것은 감기지 않는다. 잠정
-  const tieOf = (kind) => truth.kinds[kind]?.tie ?? (truth.mats[kinds[kind].mat].soft ? 20 : 0);
+  // 이것을 끈으로 쓰면 어떤 가닥인가(0-kernel/yarn.js). 뻣뻣한 것은 감기지 않는다(null). 모양과 재질에서 센다
+  const strand = (k) => {
+    const f = things.form(k),
+      K = kinds[things.of(k).kind],
+      at = K.mat + ' ' + (K.per ?? 1);
+    let L = CORDS.get(f);
+    if (!L) CORDS.set(f, (L = new Map()));
+    if (!L.has(at)) L.set(at, strandOf(f, truth.mats[K.mat], K.per));
+    return L.get(at);
+  };
   const spot = (k, p) => {
     const w = things.at(k, time.now()),
       d = spin(w.q, p);
@@ -305,5 +315,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
-  return { flex, jolt, behind, named, sound, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
+  return { flex, jolt, behind, named, sound, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, strand, inner, spot, boxes, rub, mat };
 };

@@ -1,0 +1,255 @@
+// 값(docs/BIG.md 의 ㄹ). 앞날에 견딜 것을 때로 쌓아 더한 것. 무엇을 할지는 말하지 않는다. 자는 worth.js 하나다
+// 셈은 몸 하나를 읽는다. 나도 몸이고, 떠올린 남의 몸도 몸이다
+import { DAY } from './recall.js';
+import { toil, pile, press, brim, weight, ALL, tour } from './worth.js';
+import { once } from './once.js';
+import { MEND, HAND } from './ahead.js';
+import { gap } from './memory.js';
+import { SPAN, REACH } from './trust.js';
+import { STUFFED } from '../0-kernel/body.js';
+export const /* 한 번에 할 수 있는 만큼 가운데 얼마나 할지 견주는 몫들 */ SHARE = [0.1, 0.2, 0.35, 0.5, 0.75, 1];
+export const make = (C, X, R, B, F) => {
+  const A = C.lore;
+  const { sky, bare, best, rise, kept, later, mine, sleeps, DARK, LIGHT, lidded, under, eats, gaps, laidOn, byMouth } = R;
+  const { left, state, spots, rates, world, sorted, ways, view, tried, spot, mouths } = F;
+  const { felt, N, base, things, wide, search, borne, size, dim } = B;
+  /* 앞날을 얼마나 무겁게 보나(분). 성미가 급하면 가볍게 본다 */
+  const ahead = (m) => DAY * (2 - 1.6 * m.nature.성미);
+  const lazy = (m) => 6 - 4 * m.nature.부지런;
+  /* 견디는 힘 -1 ~ 1. 같은 몸에서 느끼는 만큼이 사람마다 다르다(worth) */
+  const will = (m) => 2 * m.nature.의지 - 1;
+  /* 움직이는 1분에 드는 것. 걸으면 서 있을 때와 무엇이 다르더라는 것에서 온다: 더 지치는 만큼, 그리고 걸으면 앓거나 다친다고 여기면 그만큼 */
+  const move = (m, tired, left) => {
+    const s = sky(m),
+      on = bare(m, 'go', s),
+      off = bare(m, 'stand', s),
+      up = (g) => ((on[g] ?? off[g] ?? 0) - (off[g] ?? 0)) / 60;
+    return toil(tired, left, lazy(m), up('tired'), best(m, 'lie', 'tired'), will(m)) + harm(m, { sick: up('sick') * 60, hurt: up('hurt') * 60 }) / 60;
+  };
+  const now = (m) => once(m, 'now', () => move(m, m.self.g.tired, left(m)));
+  const usual = (m) => once(m, 'usual', () => move(m, 25, 480));
+  /* 그만큼 앓거나 다치면 다 나을 때까지 견디는 것. 하루에 낫는 만큼은 누워 있어 보니 그렇더라는 것에서 */
+  const ail = (m, g, x) => {
+    const r = Math.max(best(m, 'stand', g), best(m, 'sit', g), best(m, 'lie', g), MEND / DAY);
+    return pile(x, -r, Math.min(100, Math.max(0, x)) / r, will(m));
+  };
+  /* 함께 오는 해 [[지금보다 더 앓고 다치는 만큼을 나을 때까지, 더 나빠질 데가 남은 만큼(분마다)], …]. 앓는 것도 다치는 것도 저마다 끝이 있다 */
+  const toll = (m, e, n = 1) => {
+    const G = state(m);
+    return Object.keys(e)
+      .filter((g) => e[g] > 0 && g !== 'sec' && (m.self.g[g] === undefined || rise(m, g) === 0))
+      .map((g) => [ail(m, g, (G[g] ?? 0) + e[g] * n) - ail(m, g, G[g] ?? 0), Math.max(0, 100 - press(G[g] ?? 0, will(m)))]);
+  };
+  const harm = (m, e, n = 1) => toll(m, e, n).reduce((s, [q]) => s + q, 0);
+  /* 느낌 g 가 끝까지 가 있으면 분마다 더 드는 것: 그대로 두면 앓거나 다친다고 아는 만큼 */
+  const brink = (m, g) => kept(m, g, () => Object.values(later(m, 'x ' + g, mine(m, 'x ' + g, () => A.brink(g)) ?? {})).reduce((s, r) => s + Math.max(0, r), 0) * (DAY / 60), 'brink');
+  /* 느낌 g 가 x 에서 분마다 r 씩 달라지는 것을 t 분 견디는 것. 끝이 가까울수록 앓을 만큼도 든다. 삼키기 · 있기 · 하루 셈이 모두 이것으로 잰다 */
+  const bear = (m, g, x, r, t) => ((b, w) => pile(x, r, t, w) + (b ? b * brim(x, r, t, w) : 0))(brink(m, g), will(m));
+  // 느낌 g 가 낮에는 분마다 d 씩, 밤에는 거기 누워 e 씩 달라지며 되풀이될 때 하루에 드는 것. 날마다 쌓이기만 하면 끝까지 간다
+  const daily = (m, g, d, e, len) => {
+    const UP = DAY - len;
+    let x = 0,
+      was = 0;
+    for (let k = 0; k < 3; k++) {
+      was = x;
+      x = Math.max(0, Math.min(100, Math.max(0, Math.min(100, x + d * UP)) + e * len));
+    }
+    if (x > was + 0.5 || x >= 100) return (100 + brink(m, g)) * DAY;
+    return bear(m, g, x, d, UP) + bear(m, g, x + d * UP, e, len);
+  };
+  // 하룻밤을 보낼 만한 데마다 [수고, { 느낌: 거기서 날마다 자면 하루에 드는 것 }, 거기서 다치고 앓을 만큼]
+  const beds = (m, T, from) => {
+    const len = sleeps(DARK) || 480,
+      G = felt(m),
+      day = bare(m, 'stand', LIGHT),
+      R = [];
+    for (const o of spots(m, T, from, 1)) {
+      if (o.pose !== 'lie') continue;
+      const e = rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, o);
+      R.push([usual(m) * o.min, Object.fromEntries(G.map((g) => [g, daily(m, g, (day[g] ?? 0) / 60, e[g] ?? 0, len)])), harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => !G.includes(g)).map(([g, k]) => [g, k * len])))]);
+    }
+    return R;
+  };
+  // 어디서 어떻게 자는 것이 가장 나은가에 따라 하루에 드는 것. M 느낌마다 삼키는 길로 풀 때 하루에 드는 것: 둘 가운데 싼 쪽으로 산다
+  const night = (R, M) => {
+    let best = Infinity;
+    for (const [w, D, h] of R) {
+      let v = w + h;
+      for (const g in D) v += Math.min(M[g] ?? Infinity, D[g]);
+      if (v < best) best = v;
+    }
+    return best;
+  };
+  // 믿는 그대로의 표와 달라진 줄들. 무엇을 옮겨 보아도 대개 한두 줄이라, 그 줄이 건드리지 않는 것은 다시 세지 않는다
+  /* 무엇을 만드는 데 드나: 바탕 번호 → 만들어지는 것들 */
+  const parts = (m) => kept(m, 'parts', () => {
+      const P = new Map();
+      for (const j of A.all()) for (const r of N.made(m, j)) for (const x of [r.a, r.b]) if (x !== undefined) (P.get(x) ?? P.set(x, new Set()).get(x)).add(j);
+      return P;
+    });
+  /* 그것이 있고 없고가 느낌 g 를 푸는 길을 바꾸나 · 잠자리를 바꾸나 */
+  const role = (m, i) => kept(m, 'role ' + i, () => {
+    const J = [i, ...(parts(m).get(A.base(i)) ?? [])];
+    return { g: new Set(felt(m).filter((g) => J.some((j) => eats(m, j)?.[g] < 0))), bed: J.some((j) => gaps(m, j).length || laidOn(m, j, 'under') || laidOn(m, j, 'over')) };
+  });
+  const OLD = new WeakMap();
+  // 앞으로 사는 데 드는 것. 때마다 쓸 수 있는 가장 싼 길로 산다고 본다. 아는 길이 없는 때는 찾아야 한다
+  const living = (m, T, b = base(m)) => {
+    const H = ahead(m),
+      u = usual(m),
+      crew = X.who.crew(m),
+      all = weight(ALL, H),
+      each = {},
+      M = {},
+      T0 = once(m, 'world', () => world(m, things(m))),
+      /* 믿는 그대로에서 센 것. 같은 데에서 산다고 칠 때만 견줄 수 있다 */ was = T === T0 ? null : OLD.get(T0)?.get(b.join()),
+      odd = was
+        ? ((A0, A1) => [...T.filter((t) => !A0.has(t)), ...T0.filter((t) => !A1.has(t))])(was.set, new Set(T)).map((t) => ({ r: role(m, t.kin), t }))
+        : null,
+      /* 잠자리에 얹거나 걷는 것이면 무엇이든 잠자리가 달라진다 */ same = odd && !odd.some(({ r, t }) => r.bed || sorted(m, T0).bed.some((q) => gap(q.p, t.p) < wide(q.s) + wide(t.s)));
+    for (const g of felt(m)) {
+      const r = rise(m, g);
+      if (!(r > 0) || !byMouth(m, g)) continue;
+      if (odd && !odd.some((o) => o.r.g.has(g))) {
+        M[g] = was.M[g];
+        each[g] = was.each[g];
+        continue;
+      }
+      /* 때와 드는 것이 같은 길은 한데 모아 센다 */ const same = new Map();
+      for (const o of ways(m, T, g, b)) {
+        const c = tour(u * (2 * o.min - o.sec), toll(m, o.e), r, will(m)).c,
+          k = o.from + ' ' + o.to + ' ' + Math.round(c * 50),
+          q = same.get(k);
+        if (q) q.left += o.all;
+        else same.set(k, { from: o.from, to: o.to, c, left: o.all });
+      }
+      const L = [...same.values()].sort((x, y) => x.c - y.c),
+        none = tour(u * search(m, g), [], r, will(m)).c;
+      let t = 0,
+        sum = 0;
+      while (t < ALL) {
+        const o = L.find((q) => q.from <= t + 1e-9 && q.to > t + 1e-9 && q.left > 1e-6),
+          c = o ? o.c : none;
+        /* 이 길을 다 쓰거나, 없어지거나, 더 싼 길이 생길 때까지 */ let e = ALL;
+        if (o) e = Math.min(e, o.to, t + o.left / (r * crew));
+        for (const q of L) if (q.c < c && q.from > t && q.from < e && q.left > 0) e = q.from;
+        if (o) o.left -= (e - t) * r * crew;
+        sum += c * (1 + 0.6 * (crew - 1)) * (weight(e, H) - weight(t, H));
+        t = e;
+      }
+      M[g] = (sum / all) * DAY;
+      each[g] = { c: L.find((q) => q.from <= 0 && q.to > 0)?.c ?? none };
+    }
+    /* 밤마다: 곁에 있어 나은 것들이 있는 동안과 하나씩 없어진 뒤 [언제까지, 잠자리들] */ const nights = same
+      ? was.nights
+      : (() => {
+          const F = [...new Set(T.filter((t) => gaps(m, t.kin).length && t.to < ALL).map((t) => t.to))].sort((a, c) => a - c),
+            L = [];
+          let t = 0;
+          for (const e of [...F, ALL]) {
+            if (weight(e, H) - weight(t, H) < 1e-6) continue;
+            L.push([e, beds(m, T.filter((q) => q.to > t + 1e-9).map((q) => (q.from > 0 && q.from <= t ? { ...q, from: 0 } : q)), b)]);
+            t = e;
+          }
+          return L;
+        })();
+    let t = 0,
+      sum = 0;
+    for (const [e, R] of nights) {
+      sum += (night(R, M) / DAY) * (weight(e, H) - weight(t, H));
+      t = e;
+    }
+    if (T === T0) (OLD.get(T0) ?? OLD.set(T0, new Map()).get(T0)).set(b.join(), { set: new Set(T0), M, each, nights });
+    return { sum, each };
+  };
+  // 코와 눈이 타고나기를 끌리거나 꺼리는 만큼 -1 ~ 1. 겪어 본 적 없는 것에서만 쓰인다. 무엇에인지는 몸의 자료이고(m.lure), 얼마나 크게 끌리는지는 사람마다 다르다
+  const takes = (m, s) => {
+    if (!s) return 0;
+    const l = s.look ?? {};
+    return (Object.entries(l.smell ?? {}).reduce((a, [w, v]) => a + (m.lure[w] ?? 0) * v, 0) * 2 * m.nature.끌림) / 100;
+  };
+  const pull = (m, s) => Math.round(100 * Math.max(-1, Math.min(1, takes(m, s)))) / 100;
+  // 몸 m 하나가 드는 것을 세는 자. 한 번 고르는 동안 한 번만 만든다. 나에게도, 떠올린 남의 몸에도 같다
+  const tally = (m) => once(m, 'tally', () => {
+    const { G, p, T, sk, r0, F, ALL_G, cap, R, drift, S, R0, lasting } = view(m),
+      v = now(m),
+      /* 어디를 사는 데로 삼을까: 다니는 데와 자던 데와 여기 가운데 */ Z = (() => {
+        if (m.den && m.t - m.den.t < SPAN) return living(m, T);
+        const Q = [base(m), ...m.places.map((q) => q.p), p].map((q) => ({ q, z: living(m, T, q) })).reduce((a, c) => (c.z.sum < a.z.sum - 1e-6 ? c : a));
+        m.den = { p: Q.q.map((v) => Math.round(v * 100) / 100), t: m.t };
+        return living(m, T);
+      })(),
+      /* 그렇게 대면 딴 데서 잃는 것(잠자리에 불이 옮는다) */ spoil = (w) => once(m, 'spoil ' + JSON.stringify([w.a.p, w.b.p, w.r.a, w.r.b, w.r.put]), () => Math.max(0, living(m, world(m, tried(m, w, 0))).sum - Z.sum)),
+      /* 한 몫의 값: 그것이 하나(1kg) 줄면 앞으로 사는 데 얼마나 더 드나 */ price = (t) =>
+        t.s.shore
+          ? 0
+          : once(m, 'price ' + t.kin, () => {
+              const n = Math.min(1, t.s.n);
+              return Math.max(0, living(m, world(m, things(m).flatMap((s) => (s !== t.s ? [s] : s.n > n + 0.05 ? [{ ...s, n: s.n - n }] : [])))).sum - Z.sum) / n;
+            }),
+      /* 느낌이 그만큼인 채로 하루를 견디는 것. 한 일이 나아지게 했는지를 이것으로 안다 */ whole = (g, k) => bear(m, g, k, 0, DAY),
+      /* 그 길로 삼키는 것의 이름 */ keyOf = (o) => (o.odd ? { try: o.odd } : o.self ? { self: 1 } : o.t?.s.hand !== undefined ? { hand: o.t.s.hand } : { at: spot((o.t ?? o.make.b).p) });
+    /* 지닌 것을 가지고 거기 가면 거기 있는 것과 지닌 것이 서로 어떻게 되나(불붙은 것을 든 채 눕는 잠자리) */ const drag = (o) => {
+      const B = borne(m).filter((c) => T.some((t) => t.from === 0 && !t.s.in && t.s.hand === undefined && gap(t.p, o.p) < wide(t.s) + REACH && (N.pair(m, t.kin, c.kin).some((r) => r.then) || N.pair(m, c.kin, t.kin).some((r) => r.then))));
+      if (!B.length) return 0;
+      return once(m, 'drag ' + JSON.stringify(spot(o.p)), () => Math.max(0, living(m, world(m, [...things(m).filter((s) => s.hand === undefined), ...B.map((c) => ({ ...c, hand: undefined, in: undefined, p: [o.p[0], o.p[1] + (o.bed ? size(o.bed.s).top : 0), o.p[2]], ...(o.bed ? { on: o.bed.s } : {}) }))])).sum - Z.sum));
+    };
+    /* 삼키거나 제 몸으로 하는 것 모두 */ const O = mouths(m, T, p, 1)
+        .filter((o) => (o.self || m.self.belly < STUFFED) && o.from < o.to)
+        .map((o) => ({ o, use: o.self ? 0 : price(o.make?.a ?? o.t) })),
+      /* 느낌 g 를 달고 살 때 가장 싼 길 { K 한 번 나서는 데 드는 것, k 하나 푸는 데 축나고 드는 것, s 한 분에 풀리는 만큼, lag 풀리기 시작하기까지, c 분마다 드는 것, at 이만큼이면 갈 때, none 아는 길이 없다 } */ rule = (g) =>
+        once(m, 'rule ' + g, () => {
+          const r = r0(g),
+            u = usual(m),
+            by = (K, B, k, s, lag, x) => ((q) => ({ K: K + B.reduce((a, [b]) => a + b, 0), k, s, lag, c: q.c + k * r, at: q.at, ...x }))(tour(K, B, r, will(m)));
+          return [
+            ...O.filter(({ o }) => !o.odd && o.e[g] < 0 && o.from <= 0).map(({ o, use }) => by(u * (o.min - o.sec), toll(m, o.e), (use + u * o.sec) / -o.e[g], -o.e[g] / Math.max(HAND, o.sec), o.min - o.sec)),
+            ...S.filter(({ o, e }) => !o.odd && e[g] < 0).map(({ o, e }) => by(u * Math.max(HAND, o.min), [], 0, -e[g], o.min)),
+            by(u * search(m, g), [], 0, 100 / HAND, search(m, g), { none: 1 }),
+          ].reduce((a, c) => (c.c < a.c ? c : a));
+        }),
+      /* 느낌 g 가 x 인 채로 남으면 앞으로 더 드는 것. 저절로 느는 것은 가장 싼 길로 풀며 산다고 보고 센다: 갈 때가 되기 앞이면 갈 때가 가까워진 만큼, 지났으면 나서서 풀릴 때까지 */ owe = (g, x) => {
+        if (m.self.g[g] === undefined) return ail(m, g, x);
+        const r = r0(g);
+        if (!(r > 0)) return bear(m, g, x, r, DAY);
+        const q = rule(g),
+          /* 나서서 다 풀릴 때까지 견디는 것 */ out = (y) => ((z) => bear(m, g, y, r, q.lag) + bear(m, g, z, -q.s, z / q.s))(cap(y + r * q.lag));
+        return q.k * x + (x < q.at ? Math.max(0, q.K - ((q.c - q.k * r) * (q.at - x)) / r + pile(x, r, (q.at - x) / r, will(m))) + out(q.at) : q.K + out(x));
+      },
+      /* 그렇게 하면 드는 것 모두: 그 동안 견디는 것과, 그 뒤에 남은 느낌 때문에 앞으로 드는 것. L [[느낌마다 분마다, 몇 분], …], add 끝에 한꺼번에 달라지는 만큼. 무엇을 하든 이것 하나로 견준다 */ cost = (L, add) =>
+        ALL_G.reduce((u, g) => {
+          let x = G[g] ?? 0,
+            s = 0;
+          for (const [e, t] of L) {
+            const r = e[g] ?? 0;
+            s += m.self.g[g] === undefined ? pile(x, r, t, will(m)) : bear(m, g, x, r, t);
+            x = cap(x + r * t);
+          }
+          return u + s + owe(g, cap(x + (add?.[g] ?? 0)));
+        }, 0),
+      idle = new Map(),
+      /* 선 채로 여기 이대로 있는 것과 견주어 나은 만큼. t 분 걸리고, 수고와 축나는 것이 w 드는 것 */ gain = (L, add, w) => {
+        const t = L.reduce((s, [, n]) => s + n, 0),
+          k = Math.round(t * 100);
+        if (!idle.has(k)) idle.set(k, cost(lasting(p, 'stand', R0, 0, t)));
+        return idle.get(k) - cost(L, add) - w;
+      },
+      /* 어떨지 모르는 것(key)을 dose 만큼 해 보는 값. 훨씬 낫거나 그대로거나 훨씬 나쁘거나로 어림한다(여섯에 하나, 넷, 하나). 나으면 앞으로 그 길로 산다. 나을 쪽은 창의력만큼, 나쁠 쪽은 겁만큼 무겁게 친다. K 그 길로 한 번 나서는 수고 */ luck = (key, dose, K, look) => {
+        const w = pull(m, look),
+          good = (1 + w) * 2 * m.nature.창의력,
+          bad = (1 - w) * 2 * m.nature.겁;
+        return ALL_G.reduce((u, g) => {
+          const d = 1.732 * dim(m, key, g) * Math.min(1, dose),
+            x = G[g] ?? 0,
+            r = m.self.g[g] === undefined ? 0 : r0(g),
+            here = owe(g, x);
+          if (!(d >= 1)) return u;
+          const q = r > 0 ? rule(g) : null;
+          return u + (good * (here - owe(g, cap(x - d)))) / 6 - (bad * (owe(g, cap(x + d)) - here)) / 6 + (q ? (good * Math.max(0, q.c - tour(K, [], r, will(m)).c - (K * r) / d) * ahead(m)) / 6 : 0);
+        }, 0);
+      },
+      /* 무엇이 가장 많이 풀리나 */ lead = (add) => F.reduce((a, g) => ((k) => (k > a.k ? { g, k } : a))(owe(g, G[g]) - owe(g, cap(G[g] + (add[g] ?? 0)))), { g: null, k: 0 });
+    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead };
+  });
+  return { will, usual, bear, living, tally };
+};

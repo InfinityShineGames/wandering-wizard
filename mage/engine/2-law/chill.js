@@ -13,9 +13,9 @@ export const needs = {
 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
   /* 더워서 피가 겉으로 몰린 살이 막는 만큼 */ FLUSH = 0.03,
-  /* 여느 하루의 땀은 목마름에 벌써 들어 있다(W/㎡) · 땀으로 식힐 수 있는 끝 */ USUAL = 60,
+  /* 여느 하루의 땀은 목마름에 벌써 들어 있다(W/㎡) · 땀으로 식힐 수 있는 끝 · 땀이 마르는 살 겉의 온도(도) */ USUAL = 60,
   SWEAT = 300,
-  /* 땀이 마르는 살 겉의 온도(도) */ SKIN = 33;
+  SKIN = 33;
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   const one = (O, b, T, t) => {
