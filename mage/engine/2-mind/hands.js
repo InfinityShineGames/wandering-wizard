@@ -50,6 +50,7 @@ export const make = (C, W, X, R, B, F) => {
           z = e[2] + (u[0] * s + u[1] * c) * r,
           p = [x, C.y(x, z) ?? e[1], z],
           L = boxes({ like, p });
+        /* 놓아 보니 안 되던 데다 */ if (X.sour(m, 'lay', p)) continue;
         if (!near.some((q) => boxes(q).some((y) => L.some((b) => overlap({ ...b, c: [b.c[0], y.c[1], b.c[2]] }, y) > 0)))) return p;
       }
     return null;

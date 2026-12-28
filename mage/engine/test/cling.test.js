@@ -148,3 +148,37 @@ test('깨 보기: 토막 셋을 이은 뗏목은 나란히 떠 있고, 물가의
   ok.ok(raft.apart.every((v) => v < 0.1) && raft.joins === 2 && Math.max(...raft.y) - Math.min(...raft.y) < 0.1 && raft.y[0] > -0.6, say);
   ok.ok(moor.apart[0] < 0.15 && moor.joins === 1, say);
 });
+test('땅에서도 같다: 완만한 비탈에는 서고 문질림보다 가파른 비탈에서는 미끄러져 내려간다. 턱의 가장자리에 선 사람은 안 미끄러진다', () => {
+  const run = (y, x = 0.25) => {
+    const dips = Array.from({ length: 1024 }, (_, i) => [-7.75 + 0.5 * (i % 32), -7.75 + 0.5 * Math.floor(i / 32), y(-7.75 + 0.5 * (i % 32))]),
+      h = -y(Math.floor(x / 0.5) * 0.5 + 0.25) / 100,
+      w = live(yard('sky', { dips, people: [one(1, [x, h, 0.25])] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 999 }]] } }),
+      at = () => w.T.at(w.k(1), w.own.time.read.now()).p,
+      p = at();
+    w.run(60);
+    return Math.hypot(at()[0] - p[0], at()[2] - p[2]);
+  };
+  /* 살과 흙은 √(0.6 × 0.7) = 0.65 */ ok.deepEqual([0.3, 0.55].map((s) => run((x) => 100 * s * (x + 8)) > 0.05), [false, false]);
+  ok.ok(run((x) => 80 * (x + 8)) > 1);
+  /* 2.5m 구덩이의 가장자리. 위에서도 바닥에서도 선다 */ for (const x of [-0.05, -0.25, 0.05, 0.25]) ok.ok(run((v) => (v > 0 ? 250 : 0), x) < 0.6, String(x));
+});
+test('떨어진다: 벽에 붙인 덩이는 붙은 넓이와 제 지금 세기만큼 버틴다. 묽게 이긴 것이 먼저 떨어지고, 마르면 버틴다', () => {
+  // kind 1kg에 water kg을 부어 이겨 돌벽 옆에 area ㎡만큼 붙인다. dry 그 뒤 속의 물이 빠진 몫. 5초 뒤 버티고 있나
+  const run = (kind, water, area, { dry = 0, land = 'sky', s = {} } = {}) => {
+    const w = live(yard(land, { kinds: { 벽: [{ mat: '돌', parts: [{ block: [0, 0.6, 0], h: [0.05, 0.6, 0.5] }] }, {}] }, first: [{ kind: '벽', at: { p: [3, 0, 0] } }, { kind: '대야', at: { p: [0, 0, 0] } }, { kind, n: 1, at: { in: 1 }, s }, { kind: land === 'sky' ? '물' : '샘물', n: water, at: { in: 1 } }] }), { plans: {} }),
+      go = (ops) => (w.bench.sub.submit(ops, 0, '대역'), w.run(1)),
+      o = () => w.all(kind)[0];
+    go([['things.turn', o().k, { work: { knead: 4e4 } }]]);
+    if (dry) w.own.things.do.turn(o().k, { sere: dry });
+    const h = o().shape[0].h,
+      wall = w.all('벽')[0].k;
+    go([['things.move', o().k, 1, o().at, { p: [2.95 - h[0], 0.6, 0] }], ['joins.tie', { a: o().k, pa: [h[0], h[1], 0], b: wall, pb: [-0.05, 0.6 + h[1], 0], by: { glue: 1, area }, firm: 1 }]]);
+    w.run(5);
+    return w.T.at(o().k, w.own.time.read.now()).p[1] > 0.55;
+  };
+  /* 1.5kg에 15N이다. 되직한 반죽(4.2kPa)은 40㎠, 묽은 반죽(0.7kPa)은 그 여섯 배가 있어야 버틴다 */ const flour = { s: { fine: 126700 } };
+  const A = [run('밀', 0.5, 0.008, flour), run('밀', 0.5, 0.001, flour), run('밀', 0.7, 0.008, flour), run('밀', 0.7, 0.05, flour)].join();
+  ok.equal(A, 'true,false,false,true', A);
+  /* 마르면 같은 넓이로 버틴다. 흙도 같다 */ const B = [run('밀', 0.7, 0.001, { ...flour, dry: 0.9 }), run('흙', 0.2, 0.001, { land: 'hill' }), run('흙', 0.2, 0.001, { land: 'hill', dry: 0.9 })].join();
+  ok.equal(B, 'true,false,true', B);
+});

@@ -75,7 +75,7 @@ export const make = (read, submit, truth, known) => {
         /* 뜨거운 겉에는 물이 못 머문다: 되돌아오는 열과 겉에 담긴 열이 닿는 만큼 다 김이 된다 */ own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T + C * Math.max(0, T0 - 100)) / boil(air)),
         Q = (own / T + (heat ? (W / heat) * sap : 0)) * boil(air),
         /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? TOP[1] : TOP[0],
-        r = Math.max(0, Math.min(MOST, (s * gives * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
+        r = Math.max(0, Math.min(MOST, (s * gives - Q / Math.max(1, BACK * W0)) / l)),
         k = (T * HOT * A * l) / Math.max(1, C),
         now = (T0 + k * (air + (top0 - air) * r)) / (1 + k),
         ops = own > 1e-9 ? [['things.turn', o.k, { wet: -own / full }, truth.why.air]] : [];

@@ -1,0 +1,11 @@
+// 검토 73 P: 불길에 싸인 것이 몇 도가 되나, 그리고 풀이가 터지는 데. 셈만 본다(세계를 안 만든다). node scenes/73/peak-kernel.mjs [P 의 mage] [줄기의 mage]
+const [P = '/tmp/r73/P/mage', J = '/tmp/r73/M/mage'] = process.argv.slice(2);
+const { settle, loses, level } = await import(P + '/engine/0-kernel/heat.js'), M = await import(J + '/engine/0-kernel/heat.js');
+const end = (s, q, peak, x = {}) => { let T = 20; for (let k = 0; k < 600; k++) T = s([{ T, C: 50, A: 0.02, W: q * 0.02, peak, ...x }], [], 20, 60)[0].T; return Math.round(T); };
+for (const peak of [600, 800]) { const q = loses(peak, 20); console.log(`${peak}도 불길에 온통 싸임(${Math.round(q)}W/㎡): 줄기 ${end(M.settle, q, peak)}도, 이 판 ${end(settle, q, peak)}도, level ${Math.round(level(q, 20))}도`); }
+for (const q of [1000, 5000, 10000, 20000, 40000]) console.log(`800도 불에서 ${q}W/㎡: 줄기 ${end(M.settle, q, 800)}도, 이 판 ${end(settle, q, 800)}도, level ${Math.round(level(q, 20))}도`);
+for (const Ri of [0, 0.01, 0.05, 0.4]) console.log(`속이 막는 만큼 ${Ri}(돌 2cm 0.01 · 나무 5cm 0.4), 800도 불: ` + [2000, 10000, 40000].map((q) => `${q / 1000}kW 줄기 ${end(M.settle, q, 800, { Ri })} 이 판 ${end(settle, q, 800, { Ri })} level ${Math.round(level(q, 20))}`).join(' | '));
+let all = 0; const bad = [];
+for (const peak of [100, 200, 400, 600, 800, 1000]) for (const f of [0.1, 0.5, 1]) for (const C of [0.01, 1, 100, 1e4]) for (const A of [1e-5, 1e-3, 0.1, 2]) for (const T0 of [-20, 20, 300]) for (const Ri of [0, 0.05]) { let T = T0, N = [T0]; all++; for (let k = 0; k < 30; k++) N.push((T = settle([{ T, C, A, W: f * loses(peak, 20) * A, peak, Ri }], [], 20, 60)[0].T)); if (!(N.every((t) => t <= Math.max(peak, T0) + 1))) bad.push({ peak, f, C, A, T0, Ri, 끝: N.slice(1, 4).map((t) => +t.toPrecision(4)) }); }
+console.log(`격자 ${all}개 가운데 불보다 뜨겁거나 수가 아닌 것 ${bad.length}개`); for (const b of bad.slice(0, 24)) console.log('  ', JSON.stringify(b));
+let old = 0; for (const peak of [100, 200, 400, 600, 800, 1000]) for (const f of [0.1, 0.5, 1]) for (const C of [0.01, 1, 100, 1e4]) for (const A of [1e-5, 1e-3, 0.1, 2]) for (const T0 of [-20, 20, 300]) for (const Ri of [0, 0.05]) { let T = T0, ok = true; for (let k = 0; k < 30; k++) { T = M.settle([{ T, C, A, W: f * loses(peak, 20) * A, Ri }], [], 20, 60)[0].T; ok &&= T <= Math.max(peak, T0) + 1; } if (!ok) old++; } console.log('줄기는', old, '개');

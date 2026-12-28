@@ -1,11 +1,11 @@
 // 다침과 부서짐. 방금 부딪힌 것마다 받은 세기가 몸에는 상처로, 그릇과 돌에는 금으로 남는다. 떨어진 것도 던진 것도 휘두른 것도 넘어진 몸도 같은 식이다. 누가 왜 그랬는지는 모른다
 // 셋보다 많은 함수를 제출하는 까닭: 한 번 맞은 것이 상처 · 앓음 · 쓰러짐 · 손에 든 것 놓침으로 한꺼번에 나타난다
-import { FATAL, DOWN, dent, pile, vital, partsOf, soaks, keen, partAt, cracks, dents, shards, bears } from '../0-kernel/harm.js';
+import { FATAL, DOWN, dent, pile, vital, partsOf, soaks, keen, partAt, lowOf, cracks, dents, shards, bears } from '../0-kernel/harm.js';
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin, volumeOf } from '../0-kernel/shape.js';
 import { pow } from '../0-kernel/num.js';
 export const needs = {
-  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.now', 'from.nicks', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden', 'from.feels'],
+  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.dry', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.now', 'from.nicks', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden', 'from.feels'],
   submit: ['bodies.hurt', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place', 'bodies.hurt'],
 };
@@ -24,7 +24,7 @@ export const make = (read, submit, truth, known) => {
       d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
       n = d[0] * d[0] + d[1] * d[1] + d[2] * d[2],
       s = ((l[0] - a[0]) * d[0] + (l[1] - a[1]) * d[1] + (l[2] - a[2]) * d[2]) / n;
-    return partAt(Math.max(0, Math.min(1, s)), Math.abs(l[0]));
+    return partAt(1 - (1 - Math.max(0, Math.min(1, s))) * (1 - lowOf(f.rod, bodies.of(k).tall)), Math.abs(l[0]));
   };
   const hurt = (k, L) => {
     const b = bodies.of(k),
@@ -37,7 +37,7 @@ export const make = (read, submit, truth, known) => {
     for (const o of L) {
       const part = o.part ?? where(k, o.p),
         /* 눌리는 압력과 닿은 넓이가 정한다. 누가 움직였는지, 떨어졌는지 휘둘렀는지는 묻지 않는다 */ E = o.J * (o.hard === Infinity ? 1 : soaks(skin, o.hard)) * (o.foot ? keen(o.foot) : 1);
-      S[part] = pile(S[part], dent(part, E));
+      S[part] = pile(S[part], dent(part, E, things.dry(k)));
       if (E > top) {
         top = E;
         hit = { part, o };

@@ -166,22 +166,34 @@ test('몸의 가운데와 그 양쪽이 얹혀야 눕는다. 물가의 턱에 �
   ok.deepEqual(lies((x) => 20 * x), ['lie', 1]);
   ok.deepEqual(lies(() => 0), ['lie', 1]);
 });
-test('편한 만큼은 바닥에서 나온다: 짚을 깐 땅과 맨땅, 침대와 돌, 몸보다 짧은 자리. 네 시간 자고 난 지침과 배김이 다르다', () => {
+test('누름에는 끝이 있다: 솟은 데에 걸쳐도 눌려 들어가며 곁이 함께 받는다. 솟은 만큼 이어져 더 배긴다', () => {
+  /* 가운데 한 줄만 cm 만큼 솟은 땅에 길게 눕는다. 쪽을 거꾸로 해도 같다 */ const lies = (cm, dir = [0, 1]) => {
+    const w = world([man(1, [0, cm / 100, 0], { dir, at: { pose: 'lie' } })], [], { 1: [[rest(9999)]] }, { ground: ground((x, z) => (Math.abs(z) < 0.3 ? cm : 0)) });
+    w.run(1800);
+    return [w.bench.from.under.of(w.k(1)).share, w.own.bodies.read.of(w.k(1)).g.sore];
+  };
+  const L = [0, 1, 2, 3, 5].map((cm) => lies(cm));
+  L.slice(1).forEach((x, i) => ok.ok(x[0] < L[i][0] && x[1] > L[i][1], JSON.stringify(L)));
+  /* 2cm 문턱에서 갑자기 갈리지 않는다 */ ok.ok(L.slice(1).every((x, i) => x[0] > 0.6 * L[i][0]), JSON.stringify(L));
+  /* 5cm 솟은 한 줄에 걸쳐도 다섯에 하나보다는 넓게 받는다 */ ok.ok(L[4][0] > 0.2);
+  ok.deepEqual(lies(3, [0, -1]), L[3]);
+});
+test('편한 만큼은 바닥에서 나온다: 짚을 깐 땅과 맨땅, 침대와 돌, 몸보다 짧은 돌. 네 시간 자고 난 지침과 배김이 다르다', () => {
   const nap = (first, y = 0) => {
-    const s = scene(first, { people: [man(1, [0, y, 0], { at: { pose: 'lie', asleep: 1 }, body: { hunger: 10, thirst: 10, tired: 80, sleepy: 90, gut: 0 } })], plans: { 1: [[rest(99999)]] }, more: { kinds: { 자리: { mat: '마른풀', parts: [{ block: [0, 0.05, 0], h: [0.4, 0.05, 0.9], fill: 0.4 }] }, 반자리: { mat: '마른풀', parts: [{ block: [0, 0.05, 0], h: [0.4, 0.05, 0.45], fill: 0.4 }] }, 너럭: { mat: '돌', parts: [{ block: [0, 0.2, 0], h: [0.5, 0.2, 1] }] }, 침상: { mat: '나무', parts: [{ block: [0, 0.14, 0], h: [0.4, 0.14, 0.95] }, { block: [0, 0.34, 0], h: [0.4, 0.06, 0.95], mat: '마른풀', fill: 0.4 }] } } } });
+    const s = scene(first, { people: [man(1, [0, y, 0], { at: { pose: 'lie', asleep: 1 }, body: { hunger: 10, thirst: 10, tired: 80, sleepy: 90, gut: 0 } })], plans: { 1: [[rest(99999)]] }, more: { kinds: { 자리: { mat: '마른풀', parts: [{ block: [0, 0.05, 0], h: [0.4, 0.05, 0.9], fill: 0.4 }] }, 반너럭: { mat: '돌', parts: [{ block: [0, 0.2, 0], h: [0.5, 0.2, 0.45] }] }, 너럭: { mat: '돌', parts: [{ block: [0, 0.2, 0], h: [0.5, 0.2, 1] }] }, 침상: { mat: '나무', parts: [{ block: [0, 0.14, 0], h: [0.4, 0.14, 0.95] }, { block: [0, 0.34, 0], h: [0.4, 0.06, 0.95], mat: '마른풀', fill: 0.4 }] } } } });
     s.run(4 * 3600);
     const g = s.own.bodies.read.all()[0].g;
     return { tired: g.tired, sleepy: g.sleepy, sore: g.sore };
   };
   const bare = nap([]),
     straw = nap([{ kind: '자리', at: { p: [0, 0, 0] } }], 0.1),
-    half = nap([{ kind: '반자리', at: { p: [0, 0, 0] } }], 0.1),
+    half = nap([{ kind: '반너럭', at: { p: [0, 0, 0] } }], 0.4),
     rock = nap([{ kind: '너럭', at: { p: [0, 0, 0] } }], 0.4),
     bed = nap([{ kind: '침상', at: { p: [0, 0, 0] } }], 0.4),
     less = (a, b, why) => ok.ok(a.tired < b.tired - 1 && a.sleepy < b.sleepy - 1 && /* 누운 몸은 뒤척여 넷에 하나만 눌리므로 배기는 차이는 작다 */ a.sore < b.sore - 0.5, why + ' ' + JSON.stringify([a, b]));
   less(straw, bare, '짚과 맨땅');
   less(bed, rock, '침대와 돌');
-  less(straw, half, '긴 자리와 짧은 자리');
+  /* 머리와 다리가 나가면 남은 데가 더 눌린다 */ less(rock, half, '긴 돌과 짧은 돌');
   /* 재질이 달라도 똑같이 딱딱하고 반반하면 배기는 만큼은 같다. 차가운 것은 열이 센다 */ ok.ok(Math.abs(rock.sore - bare.sore) < 1, JSON.stringify([rock, bare]));
   ok.equal(bed.sore, 0);
 });

@@ -63,6 +63,17 @@ test('늘 괜찮던 것도 거듭 다치게 하면 넷째에는 그런 줄 안�
   }
   ok.ok(L[0] < 5 && L[3] > 20, L.join());
 });
+// 검토 73-1: 불을 쥐어 덴 뒤 지나온 나뭇가지(한 시간에 711)와 마(507)를 탓하고 불의 앎은 안 늘었다. 쥐기 앞의 2분까지 쥐고 있던 것으로 세기도 했다
+test('처음 쥔 불에 데면 그 불을 탓한다. 지나온 나뭇가지와 마는 거의 안 탓한다. 아는 불이면 새로 탓할 것이 없다', () => {
+  const near = (l, x) => x.gap === 0 && l.look[x.b].lit,
+    first = [...[0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [1.5 + 0.2 * i, 0, 0.5] } })), ...[0, 1, 2].map((i) => ({ kind: '마', at: { p: [1.5 + 0.2 * i, 0, -0.5] } })), { kind: '디딤나무', at: { p: [4, 0, 0] } }],
+    does = [{ act: { do: 'rest' }, for: 120 }, { act: { do: 'go', path: [[3.4, 0, 0]] } }, { act: { do: 'join', how: 'grip', what: { p: [4, 0.1, 0], like: '디딤나무' }, n: 1 } }, { act: { do: 'rest' }, for: 90 }, { act: { do: 'rest' }, for: 1e5 }],
+    [fresh, wise] = [(l) => (l.body = l.body.filter((x) => !near(l, x))), () => {}].map((mut) => sits({ h: 12, H: 0.055, lit: '디딤나무', first, does, mut })),
+    /* 그 앎이 그동안 얼마나 달라졌나. 처음 기억과 견준다 */ hurt = (o, f) => Math.max(0, ...Object.entries(o.m.know).filter(([k]) => f.test(k)).map(([, e]) => e.hurt ?? 0));
+  ok.ok(Object.keys(fresh.m.self.wounds).length && fresh.did.some((d) => d.how === 'grip' && !d.no), '장면이 틀렸다: 안 데었다');
+  ok.ok(hurt(fresh, /^n \d{6,} 0$|^n 5[5-9] 0$/) > 100, JSON.stringify(fresh.m.know));
+  for (const o of [fresh, wise]) ok.ok(hurt(o, /^(l )?n (18|0) /) < 10, JSON.stringify(o.m.know));
+});
 // 하루-8. 벗으라고 적은 데는 없다. 몸에 닿은 불이 다치게 하더라는 것과, 떼어 놓으면 안 닿는다는 것에서 나온다
 test('입은 옷에 불이 붙으면 먹던 중이라도 벗는다. 안 붙었으면 입고 있는다', () => {
   const yams = [0, 1, 2].map((i) => ({ kind: '마', at: { p: [1, 0, 1 + 0.2 * i] } })),

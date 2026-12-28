@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sources, tree, asks, doc, text, left, tally, unseen } from './big.mjs';
+import { judged, say } from './bars.mjs';
 const bare = (l) => l.replace(/\/\*.*?\*\//g, '').replace(/^\s*\/\/.*$/, '').replace(/^\s*\*.*$/, '').replace(/\s\/\/ .*$/, ''),
   /* 비교하는 수 가운데 계산의 찌꺼기(1e-3 밑)와 0 · 1 은 뺀다 */ sharp = (l) => [...l.matchAll(/(?:<=?|>=?)\s*-?(\d+(?:\.\d+)?(?:e-?\d+)?)\b/g)].some((m) => +m[1] > 1e-3 && +m[1] !== 1),
   G = {
@@ -41,7 +42,7 @@ const HAD = new Map();
 /* 앞 판에서 뒤 판으로 무리마다 { g, was, now, more 새로 생긴 줄 } */ export const compare = (a, b) => {
   const A = count(a),
     B = count(b);
-  return GROUPS.map((g) => {
+  const R = GROUPS.map((g) => {
     if (!A[g] || !B[g]) return { g, was: A[g]?.length ?? null, now: B[g]?.length ?? null, more: [] };
     const had = new Map();
     for (const q of A[g]) had.set(q.say || q.at, (had.get(q.say || q.at) ?? 0) + 1);
@@ -52,6 +53,12 @@ const HAD = new Map();
     });
     return { g, was: A[g].length, now: B[g].length, more };
   });
+  return Object.assign(R, { from: a, at: b });
+};
+/* 앞 판에서 뒤 판 사이에 있던 시험의 기준을 바꾼 것. 검토하는 이가 까닭이 맞는지 본다 */ const lowered = (R) => {
+  if (!R.from) return [];
+  const J = judged(R.from, R.at ?? 'HEAD');
+  return [`- 기준이 바뀐 시험: ${J.length}${J.length ? '. 까닭이 맞는지 본다' : ''}`, ...J.map((x) => `  - ${x.why ?? '**까닭 없음**'}: ${say(x).replace(/\n\s*/g, ' ')}`)];
 };
 export const grew = (R) => R.filter((r) => r.was !== null && r.now !== null && r.now > r.was);
 /* 큰 법칙의 경우가 몇이나 나왔고, 지운 뒤 오래 다시 안 본 법칙이 무엇인가. 막지는 않되 검토 보고에 꼭 든다 */ export const seen = () => {
@@ -61,7 +68,7 @@ export const grew = (R) => R.filter((r) => r.was !== null && r.now !== null && r
     U = unseen(D, L);
   return [`- 나온 경우: ${t.came}/${t.all} (반만 ${t.half} · 안 나옴 ${t.no} · 안 본 것 ${t.none})`, `- 지운 뒤 두 시간 넘게 경우를 다시 안 본 큰 법칙: ${U.map((u) => `${u.n} ${u.name}(${u.h.toFixed(0)}시간)`).join(' · ') || '없음'}`];
 };
-/* 검토 기록에 옮겨 적을 글 */ export const table = (R, why) => ['## 센 수', '', ...R.map((r) => `- ${r.g}: ${r.was ?? '못 셈'} → ${r.now ?? '못 셈'}${r.was !== null && r.now !== null && r.now !== r.was ? ` (${r.now > r.was ? '+' : ''}${r.now - r.was})` : ''}`), ...seen(), ...(why ? ['', `늘어난 까닭: ${why}`] : [])].join('\n');
+/* 검토 기록에 옮겨 적을 글 */ export const table = (R, why) => ['## 센 수', '', ...R.map((r) => `- ${r.g}: ${r.was ?? '못 셈'} → ${r.now ?? '못 셈'}${r.was !== null && r.now !== null && r.now !== r.was ? ` (${r.now > r.was ? '+' : ''}${r.now - r.was})` : ''}`), ...seen(), ...lowered(R), ...(why ? ['', `늘어난 까닭: ${why}`] : [])].join('\n');
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const A = process.argv.slice(2),
     show = GROUPS.find((g) => A.includes(g)),

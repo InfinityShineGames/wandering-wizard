@@ -1,0 +1,24 @@
+// 검토 73 H: 잠. MAGE=<mage 폴더> node scenes/73/sleep.mjs [이름]
+const root = process.env.MAGE ?? '/tmp/r73/H/mage', E = root + '/engine/';
+const { man, rest } = await import(E + 'test/kit.js');
+const { scene } = await import(E + 'test/kit4.js');
+const { yard } = await import(root + '/scenes/tmp/kit.mjs');
+const { NAMES, steady } = await import(E + 'test/skies.js');
+const only = process.argv[2] ?? '', r = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
+const say = (n, f) => { if (only && !n.startsWith(only)) return; const t0 = Date.now(); try { console.log(`[${n}]`, f(), `(${((Date.now() - t0) / 1000).toFixed(1)}초)`); } catch (e) { console.log(`[${n}] 선다:`, e.stack.slice(0, 400)); } };
+const mild = steady({ ...NAMES['맑음'], air: { day: 22, night: 20 } }), box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }), kinds = { 판돌: box('돌', [0.5, 0.05, 1]), 딱지: box('나무', [0.02, 0.02, 0.02]) };
+const one = ({ pose = 'lie', at = 23, asleep = 1, body = {}, first = [], S = [], p = [0, 0, 0], clad = 1, saved, light = [] } = {}) => scene(first, { saved, light, people: [man(1, p, { at: { p, dir: [0, 1], pose, ...(asleep ? { asleep: 1 } : {}) }, clad: clad ? [{ kind: '옷' }] : [], body: { hunger: 5, thirst: 5, tired: 20, sleepy: 60, gut: 0, ...body } })], plans: { 1: [[rest(1e7)]] }, more: { kinds, top: { start: at * 3600, sky: mild, first: S.map((s) => ({ s })) } } });
+const B = (w) => w.own.bodies.read.of(w.k(1)), track = (w, sec, step = 20) => { let was = B(w).asleep ? 1 : 0; const L = []; for (let t = step; t <= sec; t += step) { w.run(step); const a = B(w).asleep ? 1 : 0; if (a !== was) L.push(`${r(t / 60)}분 ${a ? '잠듦' : '깸'}`); was = a; } return L.join(' ') || (was ? '줄곧 잠' : '줄곧 깸'); };
+// 자는 이의 등 밑이 뜨거워진다. 졸음 40 · 65(여느 첫잠) · 78(하루를 꼬박) · 94(이틀)
+for (const s of [40, 65, 78, 94]) say(`뜨거운 돌 졸음${s}`, () => { const w = one({ clad: 0, p: [0, 0.1, 0], first: [{ kind: '판돌', at: { p: [0, 0, 0] } }], body: { sleepy: s } }); w.run(120); const o = w.find('판돌'); w.own.things.do.turn(o.k, { heat: 75 - (o.s.heat ?? 0) }); const t = track(w, 600); return `${t} | 상처 ${JSON.stringify(Object.fromEntries(Object.entries(B(w).wounds).map(([k, v]) => [k, r(v)])))} 앓음 ${r(B(w).sick)} 졸음 ${r(B(w).g.sleepy)}`; });
+// 짝: 안 뜨거우면
+say('짝 찬 돌 졸음65', () => { const w = one({ clad: 0, p: [0, 0.1, 0], first: [{ kind: '판돌', at: { p: [0, 0, 0] } }], body: { sleepy: 65 } }); return track(w, 600); });
+// 이어도 같나
+say('이음', () => { const mk = (saved) => one({ body: { sleepy: 50, thirst: 60 }, saved }), w = mk(); w.run(1000); const s = JSON.parse(JSON.stringify((w.save ?? w.bench.save)())), v = mk(s); w.run(20000); v.run(20000); return `글자까지 같나 ${JSON.stringify(B(w)) === JSON.stringify(B(v))} 졸음 ${r(B(w).g.sleepy)} ${B(w).asleep ? '잠' : '깸'}`; });
+// 밤새: 누운 데마다 배김과 깬 번. 맨땅 · 물에 뜬 듯 무른 데 없음
+for (const [n, first, p] of [['맨땅', [], [0, 0, 0]], ['돌', [{ kind: '판돌', at: { p: [0, 0, 0] } }], [0, 0.1, 0]]]) for (const pose of ['lie', 'sit']) say(`밤새 ${n} ${pose}`, () => { const w = one({ first, p, pose, asleep: 0, at: 22, body: { sleepy: 70, hunger: 20, thirst: 20 } }), L = track(w, 9 * 3600, 60); return `${L} | 배김 ${r(B(w).g.sore)} 고단 ${r(B(w).g.tired)} 졸음 ${r(B(w).g.sleepy)}`; });
+// 제 마음인 이가 자는 침대에 불이 난다. 여느 첫잠(졸음 65)과 하루를 꼬박 샌 이(78)
+for (const s of [40, 65, 78]) say(`불난 침대 졸음${s}`, () => { const w = yard({ H: 0, h: 23, who: { clad: [{ kind: '옷' }], p: [-3, 0.36, 2], at: { bed: 0, p: [-3, 0.36, 2], pose: 'lie', asleep: 1 }, body: { sleepy: s } } }), k = w.k(1), b = () => w.own.bodies.read.of(k), bed = w.T.all().find((o) => o.kind === '침대'); w.run(60); const a0 = b().asleep ? '잠' : '깸'; w.own.fire.do.light({ k: bed.k, t: w.own.time.read.now() }); w.own.things.do.turn(bed.k, { heat: 400 - bed.s.heat }); const L = []; let was = ''; for (let t = 10; t <= 600 && b().alive; t += 10) { w.run(10); const p = w.T.at(k, w.own.time.read.now()).p, z = `${b().asleep ? '잠' : '깸'} ${w.T.pose(k)} 침대에서 ${r(Math.hypot(p[0] + 3, p[2] - 2))}m 상처 ${Math.round(Object.values(b().wounds).reduce((q, v) => q + v, 0))}`; if (z !== was) L.push(`${t}초 ${z}`); was = z; } return `불 앞 ${a0} | ${L.slice(0, 14).join(' → ')}${b().alive ? '' : ' 숨짐'}`; });
+// 작은 것 여럿 = 큰 것 하나? 느낌의 수. 배고픔 80 하나와 다섯 느낌 47(세제곱의 합이 같다)
+// 제 마음으로 하루를 산다: 앉거나 서서 잠든 적이 있나, 낮잠, 밤의 깬 번
+say('마당 하루', () => { const w = yard({ H: 0, h: 18, who: { clad: [{ kind: '옷' }], body: { sleepy: 45 } } }), b = () => w.own.bodies.read.of(w.k(1)), L = []; let was = 0, pose = ''; const t0 = Date.now(); let t = 0; for (; t < 15 * 3600 && Date.now() - t0 < 70000; t += 60) { const p0 = w.own.things.read.pose(w.k(1)); w.run(60); const a = b().asleep ? 1 : 0; if (a !== was) L.push(`${r(18 + t / 3600)}시 ${a ? `잠듦(${p0}, 졸음 ${r(b().g.sleepy)})` : `깸(졸음 ${r(b().g.sleepy)} 배 ${r(b().g.hunger)} 물 ${r(b().g.thirst)} 배김 ${r(b().g.sore)} 추위 ${r(b().g.cold)} 마려 ${r(b().g.full)})`}`); was = a; } return `${r(t / 3600)}시간: ${L.join(' / ')} 살아 있나 ${b().alive}`; });

@@ -1,7 +1,7 @@
 // 살이 뜨겁거나 찬 것에 상한다. 닿은 데마다 살 겉이 몇 도가 되고 얼마나 그러고 있었나에서 죽은 깊이가 나온다. 산 몸도 숨진 몸도, 깬 이도 자는 이도 같다: 덜 데는 것은 몸을 뗀 만큼이다
 // 온도는 읽기만 한다. 데우고 있는 살의 켜마다의 온도와 죽어 간 만큼을 몸에 적어 두고, 닿고 떼는 초마다와 한 분마다 앞에 센 데서 잇는다. 뗀 뒤에도 살에 남은 열이 마저 든다. 상한 만큼 앓고 숨지는 것은 맞은 것과 같이 harm 이 한다
 import { HAND } from '../0-kernel/arm.js';
-import { partAt } from '../0-kernel/harm.js';
+import { lowOf, partAt } from '../0-kernel/harm.js';
 import { depth, nearest } from '../0-kernel/heat.js';
 import { exp } from '../0-kernel/num.js';
 import { aches, depth as dead, dies, fresh, rests, soak } from '../0-kernel/sear.js';
@@ -15,8 +15,8 @@ const /* 온몸의 겉에서 그 부위의 몫(아홉의 법칙, Wallace 1951) *
   /* 옷이 가리는 데. 팔과 손과 머리는 드러나 있다 */ CLAD = ['body', 'leg'],
   /* 불이 데우는 겉은 한쪽이다 */ SIDE = 0.5,
   /* 불이 나무의 겉을 따라 옆으로 번지는 빠르기(m/s). 0.1 ~ 0.5mm 사이를 기억으로 적음. 잠정 */ SPREAD = 3e-4,
-  /* 몸의 막대를 열둘로 가른 토막마다 { h 발에서 잰 키의 몫, w 부위 }. 팔은 몸통 곁에 있다 */ CUTS = Array.from({ length: 12 }, (_, i) => ({ h: (i + 0.5) / 12, w: partAt((i + 0.5) / 12) })),
-  /* 부위마다 그 가운데 토막 */ MID = Object.keys(PARTS).map((n) => ((L) => L[Math.floor(L.length / 2)])(CUTS.flatMap((c, i) => (c.w === (n === 'arm' ? 'body' : n) ? [i] : []))));
+  /* 몸의 막대를 열둘로 가른 토막. 막대의 어디인가 */ CUTS = Array.from({ length: 12 }, (_, i) => (i + 0.5) / 12),
+  /* 그 부위의 가운데 토막이 있는 점. 접힌 다리는 막대의 밑끝에 있다 */ mid = (P, n) => ((L) => (L[Math.floor(L.length / 2)] ?? P[0])[1])(P.filter(([w]) => w === n));
 export const make = (read, submit) => {
   const { things, bodies, fire, time, sky, from } = read;
   const pull = (o) => ((m) => Math.sqrt(m.lead * m.dens * m.c))(from.cloak.of(o)),
@@ -33,8 +33,9 @@ export const make = (read, submit) => {
   // 몸 k 의 토막마다 [부위, 그 가운데의 점]
   const spine = (k, t) => {
     const w = things.at(k, t),
-      [a, b] = things.form(k).parts[0].rod;
-    return CUTS.map(({ h, w: part }) => [part, spin(w.q, a.map((v, n) => v + (b[n] - v) * h)).map((v, n) => v + w.p[n])]);
+      [a, b] = things.form(k).parts[0].rod,
+      low = lowOf([a, b], bodies.of(k).tall);
+    return CUTS.map((s) => [partAt(1 - (1 - s) * (1 - low)), spin(w.q, a.map((v, n) => v + (b[n] - v) * s)).map((v, n) => v + w.p[n])]);
   };
   // 몸 k 의 어디가 j 에 닿았나 [[부위, 몫], …]. 가장 가까운 토막들이다
   const where = (k, j, t) => {
@@ -51,8 +52,8 @@ export const make = (read, submit) => {
       /* 멀리서 쬐는 열과 둘레의 공기. 부위마다 제 높이에서 받는다. 가는 몸은 그 길에서 고루 받는다 */ w = from.mantle.around(b.k),
       h = w.hc + from.bonds.SHINE,
       ways = (at.way ? [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => at.from + f * (at.end - at.from)) : [t]).map((t) => spine(b.k, t)),
-      sees = new Map([...new Set(MID)].map((i) => [i, ways.reduce((s, P) => s + from.burn.warmth(P[i][1], things.form(b.k).parts[0].r, b.k).q, 0) / ways.length])),
-      Q = Object.keys(PARTS).map((n, i) => [n, sees.get(MID[i])]);
+      sees = Object.fromEntries(['head', 'body', 'leg'].map((n) => [n, ways.reduce((s, P) => s + from.burn.warmth(mid(P, n), things.form(b.k).parts[0].r, b.k).q, 0) / ways.length])),
+      /* 팔은 몸통 곁에 있다 */ Q = Object.keys(PARTS).map((n) => [n, sees[n] ?? sees.body]);
     if (!on.length && !Object.keys(b.sear ?? {}).length && !Q.some(([, q]) => last({ T: w.air + q / h, R: 1 / h }))) return [{}, {}];
     const L = {},
       A = from.burn.rind(b.k).A,
