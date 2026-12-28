@@ -197,7 +197,7 @@ export const make = (C, X, R, B, F) => {
         once(m, 'roads ' + g, () => {
           const r = r0(g),
             u = usual(m),
-            by = (K, B, k, s, lag, x) => ((n) => ((q) => ({ K: K + B.reduce((a, [b]) => a + b, 0), k, s, lag, c: q.c * n + k * r, at: q.at, ...x }))(tour(K / n, B.map(([b, room]) => [b / n, room / n]), r, will(m))))(1 + r / s);
+            by = (K, B, k, s, lag, x) => ((n) => ((q) => ({ K: K + B.reduce((a, [b]) => a + b, 0), k, s, lag, c: q.c * n + k * Math.max(0, r), at: q.at, ...x }))(tour(K / n, B.map(([b, room]) => [b / n, room / n]), r, will(m))))(1 + Math.max(0, r) / s);
           return [
             ...O.filter(({ o }) => !o.odd && o.e[g] < 0 && o.from <= 0).map(({ o, use }) => by(u * (o.min - o.sec), toll(m, o.e), (use + u * o.sec) / -o.e[g], -o.e[g] / Math.max(HAND, o.sec), o.min - o.sec)),
             ...S.filter(({ o, e }) => !o.odd && e[g] < 0).map(({ o, e }) => by(u * Math.max(HAND, o.min), [], 0, -e[g], o.min)),
@@ -207,14 +207,23 @@ export const make = (C, X, R, B, F) => {
             .filter((a, i, L) => !L.slice(0, i).some((b) => b.K <= a.K && b.k <= a.k && b.s >= a.s && b.lag <= a.lag));
         }),
       rule = (g) => roads(g)[0],
-      /* 느낌 g 가 x 인 채로 남으면 앞으로 더 드는 것. 저절로 느는 것은 가장 덜 드는 길로 풀며 산다고 보고 센다: 갈 때가 되기 앞이면 갈 때가 가까워진 만큼, 지났으면 나서서 풀릴 때까지. 다 풀렸으면 0이고 남은 만큼 는다 */ owe = (g, x) => {
+      /* 느낌 g 가 x 인데 아무것도 안 하고 두면 하루 동안 견디는 것. 저절로 풀리는 때가 오는 느낌도 있다 */ leave = (g, x) => {
+        let s = 0;
+        for (const [e, t] of once(m, 'leave', () => lasting(p, 'stand', R0, SPAN / 60, DAY))) {
+          s += bear(m, g, x, e[g] ?? 0, t);
+          x = cap(x + (e[g] ?? 0) * t);
+        }
+        return s;
+      },
+      /* 느낌 g 가 x 인 채로 남으면 0일 때보다 앞으로 더 드는 것. 그대로 두거나 아는 길로 푸는 것 가운데 가장 덜 드는 쪽: 갈 때가 되기 앞이면 갈 때가 가까워진 만큼, 지났으면 나서서 풀릴 때까지 */ owe = (g, x) => {
+        if (!(x > 0)) return 0;
         if (m.self.g[g] === undefined) return ail(m, g, x);
         const r = r0(g);
-        if (!(r > 0)) return bear(m, g, x, r, DAY);
         return roads(g).reduce((least, q) => {
-          const /* 나서서 다 풀릴 때까지 견디는 것 */ out = (y) => ((z) => bear(m, g, y, r, q.lag) + bear(m, g, z, -q.s, z / q.s))(cap(y + r * q.lag));
-          return Math.min(least, q.k * x + (x < q.at ? Math.max(0, q.K + out(q.at) - ((q.c - q.k * r) * (q.at - x)) / r + pile(x, r, (q.at - x) / r, will(m))) : q.K + out(x)));
-        }, Infinity);
+          const /* 나서서 다 풀릴 때까지 견디는 것 */ out = (y) => ((z) => bear(m, g, y, r, q.lag) + bear(m, g, z, -q.s, z / q.s))(cap(y + r * q.lag)),
+            to = q.at - x;
+          return Math.min(least, q.k * x + (to > 0 ? ((q.K + out(q.at)) * x) / q.at + bear(m, g, x, r, to / r) - (bear(m, g, 0, r, q.at / r) * to) / q.at : q.K + out(x)));
+        }, leave(g, x) - once(m, 'leave ' + g, () => leave(g, 0)));
       },
       /* 그렇게 하면 느낌마다 { x 끝에 얼마인가, s 드는 것 }: 그 동안 견디는 것과, 그 뒤에 남은 느낌 때문에 앞으로 드는 것. 떠난 뒤에 마저 올 것과 앞서 한 일이 아직 덜 한 것은 끝에 더한다 */ bears = (L, add) => {
         const left = still(L.reduce((s, [, t]) => s + t, 0)),
@@ -275,7 +284,7 @@ export const make = (C, X, R, B, F) => {
           return u + (good * (here - owe(g, cap(x - d)))) / 6 - (bad * (owe(g, cap(x + d)) - here)) / 6 + (good * Math.max(0, now - then) * ahead(m)) / 6;
         }, 0);
       };
-    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, gain, late, pace, luck, ahead: ahead(m) };
+    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, roads, gain, late, pace, luck, ahead: ahead(m) };
   });
   return { will, savor, usual, bear, living, tally };
 };
