@@ -665,9 +665,9 @@ export const make = (C, M, W, X) => {
           full = o.pose === 'lie' && A.sleeps(s) ? A.sleeps(s) : Math.min(DAY / 4, Math.max(0, ...L.map((g) => (G[g] + r0(g) * D) / -e[g]))) || (m.sky?.rain ? 30 : 0),
           long = Math.min(full, most - D);
         if (!(long > 0) || (most < Infinity && full <= long)) continue;
-        const hurt = harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => G[g] === undefined).map(([g, k]) => [g, k * long]))),
-          less = (t) => felt(m).reduce((u, g) => u + pile(G[g], R0[g] ?? 0, t) - pile(G[g], e[g] ?? 0, t), 0),
-          gain = less(long) - v * o.min - hurt + safe(long) - (o.make ? spoil(o.make) : 0) - (o.bed ? drag(o.bed) : 0),
+        const hurt = (t) => harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => G[g] === undefined).map(([g, k]) => [g, k * t]))),
+          /* 거기 있어서 덜 견디는 만큼과, 여기 있으면 더 다치고 앓을 만큼 */ less = (t) => felt(m).reduce((u, g) => u + pile(G[g], R0[g] ?? 0, t) - pile(G[g], e[g] ?? 0, t), 0) + safe(t) - hurt(t),
+          gain = less(long) - v * o.min - (o.make ? spoil(o.make) : 0) - (o.bed ? drag(o.bed) : 0),
           rate = gain / (D + long);
         if (gain > 0 && (!best || rate > best.rate)) best = { o, e, rate, D: D + long, less, long, lead: L.sort((a, c) => press(G[c]) - press(G[a]))[0] ?? 'wet' };
       }

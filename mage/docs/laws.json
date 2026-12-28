@@ -13,5 +13,9 @@
 {"id":12,"kind":"마음","law":"아는 길이 없으면, 덜 겪어 본 것일수록 뜻밖에 풀어 줄 수 있다고 여긴다","where":["2-mind/parts/life.js:attempt","2-mind/credit.js:unsure"],"scene":"먹으면 배가 찬다는 앎을 지운 사람이 굶으면서 한 번도 안 먹어 봤다","at":"12-28 15:43"},
 {"id":13,"kind":"마음","law":"곁의 무엇 때문에 더 못 견디게 된다고 여기면, 그것이 안 미치는 데도 있을 만한 데다","where":["2-mind/parts/life.js:spots(worse · foes)"],"scene":"다친다고 알면 비켜나는데 추워진다고 알면 안 비켜났다","at":"12-28 15:43"},
 {"id":14,"kind":"마음","law":"손에 든 것은 어디로 가도 곁에 있다","where":["2-mind/parts/life.js:sorted(held)","2-mind/parts/life.js:rates","2-mind/parts/life.js:cand(drag)"],"scene":"붙은 나뭇가지를 쥔 채 잠자리에 누워 침대를 태웠다","at":"12-28 15:43"},
-{"id":15,"kind":"마음","law":"손을 비울 때는 손이 닿는 빈 바닥에 내려놓는다","where":["2-mind/parts/life.js:empty"],"scene":"허리 높이에서 손을 펴 물 든 통을 떨어뜨리고 물을 여러 번 길었다","at":"12-28 15:43"}
+{"id":15,"kind":"마음","law":"손을 비울 때는 손이 닿는 빈 바닥에 내려놓는다","where":["2-mind/parts/life.js:empty"],"scene":"허리 높이에서 손을 펴 물 든 통을 떨어뜨리고 물을 여러 번 길었다","at":"12-28 15:43"},
+{"id":16,"kind":"세계","law":"두 데 사이를 건너는 열은 길 하나로 한 번만 세고, 그 길 위에 있는 것의 온도는 그 길에서 정해진다","where":["1-world/2-from/mantle.js:make","2-law/chill.js:one","2-law/heat.js:worn"],"scene":"옷 입은 사람이 달군 돌 곁에서 더 추웠다","at":"12-28 15:47"},
+{"id":17,"kind":"세계","law":"제 열을 가진 것에 닿은 겉은 온도 차와 사이를 막은 것만큼 주고받고, 한쪽이 얻은 만큼 다른 쪽이 식는다","where":["2-law/heat.js:run","bonds.js:pass"],"scene":"이불 밑에 돌을 안으면 더 추웠다","at":"12-28 15:47"},
+{"id":18,"kind":"세계","law":"쥔 손이 버티는 힘은 무엇이 당기든 같다","where":["pushes.js:clasp","blow.js","tug.js"],"scene":"바람이 손에 쥔 넓은 것을 채 가는 힘을 따로 적어 두었다","at":"12-28 15:47"},
+{"id":19,"kind":"세계","law":"매인 채 떠 있는 것도 물이 미는 만큼 움직인다","where":["2-law/strain.js:act"],"scene":"묶인 통나무가 흐르는 물에서 안 돌았다","at":"12-28 15:47"}
 ]
