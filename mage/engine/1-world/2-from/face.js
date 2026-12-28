@@ -44,14 +44,14 @@ export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle,
   const water = (k) => {
     const o = things.of(k),
       m = things.mix(o);
-    if (things.form(k).flows && mat(o).boils !== undefined) return { what: 'pool', kg: o.n, free: 1, leak: 1, slow: Infinity };
+    if (m.sap > 0.99 && things.visc(k) !== undefined) return { what: 'pool', kg: o.n, free: 1, leak: 1, slow: Infinity };
     const film = things.sips(k) * (o.s.wet ?? 0),
       T = o.s.heat,
       out = (pore) => seeps(1, things.form(k).half, T, pore);
     if (film > 1e-9) return { what: 'film', kg: film, free: 1, leak: 1, /* 속으로 안 배는 것에는 겉에만 묻어 있다 */ slow: mat(o).tight ? Infinity : film * out(1) };
     /* 산 것은 제 속의 물을 붙들고, 산 줄기에 달린 것에는 줄기가 물을 댄다 */ if (bodies.of(k)?.alive || truth.kinds[o.kind]?.alive || growth.of(o.at.twig)?.live > 0) return null;
     /* 마른 겉에도 공기가 물에 차면 이슬이 맺힌다 */ if (!(m.sap > 0) || m.sap > 0.99) return things.sips(k) > 0 ? { what: 'film', kg: 0, free: 1, leak: 1, slow: 0 } : null;
-    /* 품은 물은 껍질이 새는 만큼만 */ return { what: 'sap', kg: things.own(k), free: free(m, things.damp(k)), bind: m.bind * things.form(k).kg * o.n, leak: soak.leaks(k), slow: (things.own(k) + things.lost(k)) * out(0) };
+    /* 품은 물은 껍질이 새는 만큼만 */ return { what: 'sap', kg: things.own(k), free: free(m, things.damp(k)), bind: m.bind * things.form(k).kg * o.n, ...(things.visc(k) === undefined ? { leak: soak.leaks(k), slow: (things.own(k) + things.lost(k)) * out(0) } : /* 흐르는 것은 뒤섞여 늘 젖은 겉을 낸다 */ { leak: 1, slow: Infinity }) };
   };
   return {
     face,

@@ -4,9 +4,10 @@
 import { heap } from '../0-kernel/shape.js';
 import { sum } from '../0-kernel/heat.js';
 import { boil } from '../0-kernel/steam.js';
-import { ALIVE, ASH, COAL, HOT, MOST, TOP } from '../1-world/2-from/burn.js';
+import { PACK } from '../0-kernel/mash.js';
+import { ALIVE, COAL, HOT, MOST, TOP } from '../1-world/2-from/burn.js';
 export const needs = {
-  read: ['things.of', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.air', 'joins.of', 'from.burn', 'from.room', 'from.bath'],
+  read: ['things.of', 'things.mix', 'things.leaves', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.air', 'joins.of', 'from.burn', 'from.room', 'from.bath'],
   submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape', 'joins.untie', 'fire.turn', 'fire.out'],
   on: ['fire.light'],
 };
@@ -17,17 +18,17 @@ const BACK = 0.17,
 export const make = (read, submit, truth, known) => {
   const { things, fire, time, sky, ground, joins, from } = read,
     mat = (o) => truth.mats[known.kinds[o.kind].mat];
-  // 다 탔다: 남은 것은 재다. 같은 때에 밑의 것이 먼저 없어졌으면 벌써 딴 데 있으므로 지금 있는 데를 다시 본다
+  // 다 탔다: 남은 것은 못 타는 성분 그대로의 재다. 1g도 안 되는 것은 날아간다. 같은 때에 밑의 것이 먼저 없어졌으면 벌써 딴 데 있으므로 지금 있는 데를 다시 본다
   const ends = ({ k }, p) => {
     const o = things.of(k);
     if (!o) return;
     const kg = things.dry(o.k),
       ops = joins.of(o.k).map((j) => ['joins.untie', j.i]);
     ops.push(['fire.out', o.k], ['things.lose', o.k, o.n, o.at, truth.why.burn]);
-    if (truth.ash && kg > 0.01) ops.push(['things.gain', { kind: truth.ash, n: kg }, things.still(o.k) ? o.at : { p }, truth.why.burn]);
+    if (truth.ash && kg > 1e-3) ops.push(['things.gain', { kind: truth.ash, n: kg, s: { heat: o.s.heat }, ...((of) => (of ? { of } : {}))(things.leaves(o.k)) }, things.still(o.k) ? o.at : { p }, truth.why.burn]);
     submit(ops, o.k);
   };
-  // 숯만 남으면 무너져 낮은 무더기가 된다. 이어져 선 것과 손에 든 것은 그 모양 그대로다. 300 은 숯의 무게(kg/㎥)
+  // 숯만 남으면 무너져 낮은 무더기가 된다. 이어져 선 것과 손에 든 것은 그 모양 그대로다. 200 은 쌓인 숯의 무게(kg/㎥)
   // 막힌 데의 공기에는 양이 있다. 거기 든 불이 모두 함께 쓰고(1㎥ 에 3.6MJ: 공기 1kg 이 3MJ), 틈으로 새것이 든다. 쓴 몫을 돌려준다
   const stales = (f, L, T) => {
     const a = from.room.air(f);
@@ -38,8 +39,9 @@ export const make = (read, submit, truth, known) => {
   const slump = (o) => {
     if (joins.of(o.k).length || !things.still(o.k) || things.kept(o.k).length) return [];
     const m = mat(o),
+      M = things.mix(o),
       f = things.form(o.k),
-      h = heap((f.kg * o.n * m.char) / 300 / o.n);
+      h = heap((f.kg * (M.char + M.ash)) / 200);
     return [['things.shape', o.k, [{ ...h, /* 한 단이 여러 개로 갈리는 것은 모양이 단의 것이다 */ fill: (f.kg * (known.kinds[o.kind].per ?? 1)) / (8 * h.h[0] * h.h[1] * h.h[2] * m.dens) }]]];
   };
   // 모두 이 분의 처음을 보고 센 뒤에 함께 낸다: 먼저 센 것이 식은 것을 다음 것이 보면 번호가 샌다
@@ -52,12 +54,12 @@ export const make = (read, submit, truth, known) => {
     for (const f of all) {
       const o = things.of(f.k),
         m = mat(o),
-        { kg, was, char, sap, heat, coal } = from.burn.fuel(o),
+        { kg, was, char, ash, sap, heat, coal } = from.burn.fuel(o),
         { A, C } = from.burn.rind(o.k),
-        { s, l, W, W0, ember } = from.burn.strength(f),
+        { s, l, W, W0, ember, own: gives } = from.burn.strength(f),
         u = from.bath(o.k)?.part ?? 0,
         T0 = o.s.heat;
-      /* 다 탄 것은 마지막 분의 열을 낸 뒤에 재가 된다 */ if (was >= 1 - ASH - 1e-6 || !(kg > 0)) {
+      /* 다 탄 것은 마지막 분의 열을 낸 뒤에 재가 된다. 못 타는 것끼리 닿아 있으면 무너지지 않고 제 모양으로 남아 식는다 */ if ((ash < PACK && was >= 1 - ash - 1e-6) || !(kg > 0)) {
         todo.push([null, o, f.p]);
         continue;
       }
@@ -73,7 +75,7 @@ export const make = (read, submit, truth, known) => {
         /* 뜨거운 겉에는 물이 못 머문다: 되돌아오는 열과 겉에 담긴 열이 닿는 만큼 다 김이 된다 */ own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T + C * Math.max(0, T0 - 100)) / boil(air)),
         Q = (own / T + (heat ? (W / heat) * sap : 0)) * boil(air),
         /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? TOP[1] : TOP[0],
-        r = Math.max(0, Math.min(MOST, (s * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
+        r = Math.max(0, Math.min(MOST, (s * gives * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
         k = (T * HOT * A * l) / Math.max(1, C),
         now = (T0 + k * (air + (top0 - air) * r)) / (1 + k),
         ops = own > 1e-9 ? [['things.turn', o.k, { wet: -own / full }, truth.why.air]] : [];
@@ -81,7 +83,7 @@ export const make = (read, submit, truth, known) => {
         todo.push([[...ops, ['fire.out', o.k], ['things.turn', o.k, { heat: now - o.s.heat }]], o.k]);
         continue;
       }
-      /* 불꽃은 숯이 될 것을 남기고 타고, 숯불은 숯을 태운다 */ const d = Math.min(1 - ASH - was, ember === 2 ? (W * T) / (kg * COAL) : Math.min((W * T * (ember ? 1 : 1 - char)) / (kg * heat * (ember ? 1 : 1 - coal)), 1 - char - was));
+      /* 불꽃은 숯이 될 것을 남기고 타고, 숯불은 숯을 태운다 */ const d = Math.min(1 - ash - was, ember === 2 ? (W * T) / (kg * COAL) : heat > 0 ? Math.min((W * T * (ember ? 1 : 1 - char)) / (kg * heat * (ember ? 1 : 1 - coal)), 1 - char - was) : 0);
       const hot = now - o.s.heat,
         red = was + d >= 1 - char - 1e-9 ? 2 : ember;
       ops.push(['things.turn', o.k, { burnt: d, ...(Math.abs(hot) > 1 ? { heat: hot } : {}) }, truth.why.burn]);

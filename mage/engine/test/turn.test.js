@@ -168,7 +168,7 @@ test('불 위의 마는 이름을 그대로 두고 익는다. 오래 두면 검�
 });
 // 숯(다 탄 가지 넷)에서 d m 떨어진 데에 마 하나
 const beside = (d, n = 4) => {
-  const w = live(yard('brook', { bare: 1, first: [{ kind: '마', at: { p: [0, 0, 0] } }, { kind: '나뭇가지', n, s: { burnt: 0.8 }, at: { p: [0.118 + d, 0, 0] } }] }), { plans: {}, lit: 1 });
+  const w = live(yard('brook', { bare: 1, first: [{ kind: '마', at: { p: [0, 0, 0] } }, { kind: '나뭇가지', n, s: { burnt: 0.895 }, at: { p: [0.118 + d, 0, 0] } }] }), { plans: {}, lit: 1 });
   w.own.fire.do.light({ k: w.all('나뭇가지')[0].k, t: w.own.time.read.now(), ember: 1, W: 0 });
   return w;
 };
@@ -193,7 +193,7 @@ test('숯 곁의 마: 붙여 두면 속이 익는 사이에 겉이 타고, 조�
 test('같은 불 곁에서 두꺼운 것일수록 늦게 속까지 익는다. 물이 남은 동안은 속도 100도를 못 넘는다', () => {
   const dough = (h) => [{ mat: '날것', parts: [{ block: [0, h, 0], h: [h, h, 0.12] }], fill: 1 }, { of: { 물: 0.45, 전분: 0.45, 단백질: 0.05, 섬유: 0.04, 광물: 0.01 }, guard: 0.1, leak: 0.1 }],
     done = (h) => {
-      const w = live(yard('brook', { bare: 1, kinds: { 덩이: dough(h) }, first: [{ kind: '덩이', at: { p: [0, 0, 0] } }, { kind: '나뭇가지', n: 4, s: { burnt: 0.8 }, at: { p: [h + 0.1, 0, 0] } }] }), { plans: {}, lit: 1 });
+      const w = live(yard('brook', { bare: 1, kinds: { 덩이: dough(h) }, first: [{ kind: '덩이', at: { p: [0, 0, 0] } }, { kind: '나뭇가지', n: 4, s: { burnt: 0.895 }, at: { p: [h + 0.1, 0, 0] } }] }), { plans: {}, lit: 1 });
       w.own.fire.do.light({ k: w.all('나뭇가지')[0].k, t: w.own.time.read.now(), ember: 1, W: 0 });
       for (let i = 1; i < 24; i++) {
         w.run(300);
@@ -214,7 +214,7 @@ test('불에서 멀어질수록 받는 열이 이어져 줄고, 포갠 땔감은
       return w.bench.from.burn.warmth(w.T.at(k, 0).p, w.T.form(k).reach, k, w.T.boxes(k, 0)).q;
     },
     L = Array.from({ length: 25 }, (_, i) => q(0.01 + i * 0.01));
-  L.forEach((v, i) => i && ok.ok(v < L[i - 1] && v > 0.6 * L[i - 1], `${i}cm ${L.map(Math.round)}`));
+  /* 불에 다 싸인 데에서는 더 가까이 가도 같다 */ L.forEach((v, i) => i && ok.ok((v < L[i - 1] || (i < 4 && v === L[0])) && v > 0.6 * L[i - 1], `${i}cm ${L.map(Math.round)}`));
   ok.ok(q(0.05, 1) < q(0.05, 2) && q(0.05, 2) < q(0.05, 4));
 });
 test('물이 든 솥은 끓는 데서 멈추고 나물이 그 안에서 익는다. 물이 없으면 누렇게 탄다. 놓아둔 물은 졸아든다', () => {
