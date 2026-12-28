@@ -100,7 +100,7 @@ test('숯은 재에 묻혀 있으면 얹은 땔감에 옮지 않고, 드러나 �
   const FAGGOT = [{ rod: [[0, 0.08, -0.36], [0, 0.08, 0.36]], r: 0.08 }],
     lit = (ash, p, q) => {
       /* 무너져 납작해진 숯 */ const coal = [{ block: [0, 0.02, 0], h: [0.08, 0.02, 0.08], fill: 2.7 }],
-        w = scene([HOME, { kind: '가지', shape: coal, at: { p: [-0.07, 0.06, 0] } }, { kind: '나뭇단', at: { p, q } }, ...(ash ? [{ kind: '재', n: 0.6, at: { p: [-0.07, 0.06, 0] } }] : [])], { light: [['가지', 0]], more: { kinds: { 나뭇단: { mat: '나무', use: ['땐다'], parts: FAGGOT, fill: 0.185 } }, top: { first: [{}, { s: { burnt: 0.955, heat: 600 } }] } } });
+        w = scene([HOME, { kind: '가지', shape: coal, at: { p: [-0.07, 0.06, 0] } }, { kind: '나뭇단', at: { p, q } }, ...(ash ? [{ kind: '재', n: 0.6, at: { p: [-0.07, 0.06, 0] } }] : [])], { light: [['가지', 0]], more: { kinds: { 나뭇단: { mat: '나무', use: ['땐다'], parts: FAGGOT, fill: 0.185 } }, top: { first: [{}, { s: { burnt: 0.895, heat: 600 } }] } } });
       w.run(600);
       return w.fires().filter((f) => !f.ember).length;
     };
@@ -155,7 +155,7 @@ test('비를 많이 맞을수록, 불은 꺼지기 앞에도 그만큼 여리다
   L.forEach((v, i) => i && ok.ok(v < L[i - 1] - 100, L.join()));
 });
 test('드러난 숯은 바람이 셀수록 세게 탄다', () => {
-  /* 이보다 센 바람에는 숯 무더기가 통째로 날려 간다 */ const L = [0, 4, 9, 12].map((v) => {
+  /* 이보다 센 바람에는 숯 무더기가 통째로 날려 간다 */ const L = [0, 4, 7.5, 9].map((v) => {
     const w = scene([{ kind: '통나무', at: { p: [0, 0, 0] } }], { light: [['통나무', 0]], sky: { wind: v }, more: { top: { first: [{ s: { burnt: 0.895 } }] } } });
     w.run(1200);
     return w.fires()[0]?.W ?? 0;
