@@ -4,6 +4,7 @@ import { gap } from './memory.js';
 import { darkAt } from '../0-kernel/day.js';
 import { AWAY, LATE, GULP, BITES } from './recall.js';
 import { once } from './once.js';
+import { FEEL } from './credit.js';
 import { REACH } from './trust.js';
 import { overlap } from '../0-kernel/shape.js';
 import { wafts } from '../0-kernel/nose.js';
@@ -289,7 +290,7 @@ export const make = (C, X, R, B) => {
         const e = eats(m, j) ?? {},
           n = w ? w.a.n : t.n,
           most = Math.min(n, flows(w ? w.a.s : t.s) ? GULP : BITES);
-        /* 다 삼켜도 달라진 줄 모를 만큼이면 삼킬 것이 못 된다 */ if (!odd && !Object.entries(e).some(([g, v]) => g !== 'sec' && Math.abs(v) * most >= 1)) return;
+        /* 다 삼켜도 달라진 줄 모를 만큼이면 삼킬 것이 못 된다 */ if (!odd && !Object.entries(e).some(([g, v]) => g !== 'sec' && Math.abs(v) * most >= FEEL)) return;
         const sec = (e.sec ?? 0) / 60;
         L.push({ t, kin: j, make: w, min: (w ? w.min + HAND : hard(m, flows(t.s) ? 'gulp' : 'grip', t, walk(m, from, t.p)) * X.odds(m, 'gulp', null, t.s.like)) + sec, sec, e, n, from: w ? w.wait : t.from, to: w ? Math.min(w.a.to, w.b.to) : t.to, ...(odd ? { odd } : {}) });
       };
