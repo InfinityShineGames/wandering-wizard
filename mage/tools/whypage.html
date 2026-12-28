@@ -194,7 +194,7 @@ const result = (i) => {
 };
 const learned = (a, b) => D.learned.slice(at(D.learned, a) + 1, at(D.learned, b) + 1);
 /* ── 이상한 때 ── */
-const CATS = [['되풀이', '지난 한 시간에 같은 일을 다섯 번 넘게 골랐다'], ['안 됨', '하려던 몸짓이 되지 않았다'], ['심함', '어느 느낌이 70을 넘었다'], ['어긋남', '내다본 느낌과 정말 느낌이 10 넘게 다르다'], ['셈과 다름', '값이 더 작은 것이 있는데 딴것을 골랐다']];
+const CATS = [['되풀이', '지난 한 시간에 같은 일을 다섯 번 넘게 골랐다'], ['안 됨', '하려던 몸짓이 되지 않았다'], ['심함', '어느 느낌이 70을 넘었거나, 입은 것에 불이 붙었거나, 숨졌다'], ['어긋남', '내다본 느낌과 정말 느낌이 10 넘게 다르다'], ['셈과 다름', '값이 더 작은 것이 있는데 딴것을 골랐다']];
 const find = () => {
   const o = { 되풀이: [], '안 됨': [], 심함: [], 어긋남: [], '셈과 다름': [] }, seen = {};
   let run = -1e9;
@@ -210,7 +210,9 @@ const find = () => {
   });
   const up = {};
   for (const f of D.feel) FEELS.forEach((g, k) => { if (f[k + 1] >= HARD && !up[g]) { up[g] = 1; o.심함.push({ t: f[0], say: `${NAME[g]} ${f[k + 1]}` }); } if (f[k + 1] < HARD - 15) up[g] = 0; });
+  for (const q of Object.values(D.things)) { const n = q.L.find(([, s]) => s?.worn && s.lit); if (n) o.심함.push({ t: n[0], say: `${q.kind}에 불이 붙었다` }); }
   const dead = D.body.find((b) => b[4] === 2); if (dead) o.심함.push({ t: dead[0], say: '숨졌다' });
+  o.심함.sort((a, b) => a.t - b.t);
   return o;
 };
 /* ── 그림 ── */
@@ -255,6 +257,7 @@ const drawMap = () => {
   /* 사람 */ const dx = Math.sin(me[5]), dz = Math.cos(me[5]), s = Math.max(m, 20); x.save(); x.translate(a, b); x.rotate(Math.atan2(-dx, dz)); x.fillStyle = C.ink; x.strokeStyle = C.card; x.lineWidth = 2; x.beginPath();
   if (me[3] === 'lie') x.roundRect(-s * 0.22, -s * 0.55, s * 0.44, s * 1.25, s * 0.2); else if (me[3] === 'sit') { x.ellipse(0, 0, s * 0.3, s * 0.2, 0, 0, 7); x.roundRect(-s * 0.2, 0, s * 0.4, s * 0.45, s * 0.1); } else x.ellipse(0, 0, s * 0.34, s * 0.19, 0, 0, 7); x.stroke(); x.fill();
   x.fillStyle = '#e8b78f'; x.beginPath(); x.arc(0, me[3] === 'lie' ? -s * 0.62 : s * 0.04, s * 0.17, 0, 7); x.stroke(); x.fill(); x.restore();
+  /* 입은 것에 붙은 불 */ const burns = O.filter((o) => o.s.worn && o.s.lit); if (burns.length) { x.fillStyle = '#ffd25e'; x.strokeStyle = C.bad; x.lineWidth = 2; for (const d of [-9, 0, 9]) { x.beginPath(); x.moveTo(a + d, b - 14); x.quadraticCurveTo(a + d + 7, b, a + d, b + 6); x.quadraticCurveTo(a + d - 7, b, a + d, b - 14); x.stroke(); x.fill(); } tag(x, `${burns[0].kind}에 불이 붙었다`, Math.max(54, Math.min(w - 54, a)), Math.min(h - 10, b + s * 0.8 + (held ? 24 : 8)), { ink: C.bad, w: 700 }); }
   tag(x, doing, Math.max(HW, Math.min(w - HW, a)), Math.max(12, b - s * 0.75 - 6), { w: 700, size: 14 });
   if (held) tag(x, held, Math.max(HH, Math.min(w - HH, a)), Math.min(h - 10, b + s * 0.8 + 8), { ink: C.main });
 };
