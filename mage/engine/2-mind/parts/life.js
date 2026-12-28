@@ -60,13 +60,13 @@ export const make = (C, M, W, X) => {
       }
       if (f.s.hand !== undefined) continue;
       const h = m.self.hands.map((q, i) => ({ i, room: roomOf(q.like, f.kin, kin(q)) })).filter((q) => q.room > 0.3)[0]?.i ?? -1,
-        /* 놓인 그릇이든 쥔 그릇이든 찬 만큼은 못 담는다 */ left = (q) => roomOf(q.s.like, f.kin, q.kin) - load({ in: q.s.look?.in ?? (q.s.i !== undefined ? C.holds.get(q.s.i) : null) }),
+        /* 놓인 그릇이든 쥔 그릇이든 찬 만큼은 못 담는다 */ left = (q) => roomOf(q.s.like, f.kin, q.kin) - load({ in: q.s.i !== undefined ? C.within(m, q.s.i) : q.s.look?.in }),
         V = T.filter((q) => !q.s.in && !q.grown && q.s.hand === undefined && A.grips(q.kin) && left(q) > 0.15 * roomOf(q.s.like, f.kin, q.kin) && !shut(m, q.p))
           .map((q) => ({ q, v: left(q) / (hard(m, 'grip', q, walk(m, p, q.p)) + walk(m, q.p, f.p) + walk(m, f.p, b) + 2 * HAND) }))
           .sort((c, d) => d.v - c.v)[0]?.q;
       if (h < 0 && !V) continue;
       /* 떠 보니 더 안 들어가거나 거의 찼다 */ if (h >= 0 && load(m.self.hands[h]) > 0.05 && (load(m.self.hands[h]) > 0.85 * roomOf(m.self.hands[h].like, f.kin, kin(m.self.hands[h])) || m.full === h + 1)) continue;
-      const v = h >= 0 ? m.self.hands[h] : { like: V.s.like, in: V.s.look?.in ?? (V.s.i !== undefined ? C.holds.get(V.s.i) : null) },
+      const v = h >= 0 ? m.self.hands[h] : { like: V.s.like, in: V.s.i !== undefined ? C.within(m, V.s.i) : V.s.look?.in },
         room = roomOf(v.like, f.kin, h >= 0 ? kin(v) : V.kin),
         min = h >= 0 ? walk(m, p, f.p) + walk(m, f.p, b) + 2 * HAND : hard(m, 'grip', V, walk(m, p, V.p)) + walk(m, V.p, f.p) + walk(m, f.p, b) + (m.self.hands.length ? 3 : 2) * HAND,
         R = felt(m).reduce((s, g) => s + (eats(m, f.kin)[g] < 0 ? (rise(m, g) * X.who.crew(m)) / -eats(m, f.kin)[g] : 0), 0),

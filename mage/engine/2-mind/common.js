@@ -27,7 +27,7 @@ export const make = (known) => {
     if (FORM.has(key)) return FORM.get(key);
     const boxes = (o.shape ?? K?.parts ?? [heap(n * (K?.vol ?? 0.001))]).map(boxOf),
       b = bounds(boxes),
-      f = { boxes, wide: Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]), top: b.hi[1], flows: !!K?.flows, /* 길에 걸리나 */ bars: !K?.flows && matters(b) };
+      f = { boxes, lo: b.lo, hi: b.hi, wide: Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]), top: b.hi[1], flows: !!K?.flows, /* 길에 걸리나 */ bars: !K?.flows && matters(b) };
     if (n && FORM.size > 2000) FORM.clear();
     FORM.set(key, f);
     return f;
@@ -93,5 +93,6 @@ export const make = (known) => {
     /* 그 세계 사람들이 처음부터 그렇다고 여기는 것(lore.js 의 told) */ tales: known.tales,
     can: (kind, use) => !!kinds[kind]?.use?.includes(known.uses[use]),
   };
+  /* 그 속에 무엇이 들었다고 아나. 들여다본 것이면 본 대로, 아니면 제 집에 두고 쓰던 것만 안다. 못 본 남의 속은 undefined 다: 비었다는 것이 아니라 모르는 것이다 */ C.within = (m, i) => (m.look[i] ? m.look[i].in : ((H) => H && i >= H.from && i <= H.to)(m.homes?.[m.home]) ? C.holds.get(i) : undefined);
   return { ...C, /* 겪어서 아는 것 */ lore: known.lived ? loreOf(C, known.lived) : null };
 };

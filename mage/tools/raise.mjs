@@ -536,6 +536,7 @@ export const work = (Q, S, A, near) => {
           G = R.trial({ ...q, b, put, sec: from + LONG, leave: from });
         return { stay: from, l: R.tell(alone, T, from), turn: R.turn(alone, T, NIGHT, from), late: R.tell(alone, G, from + LONG, from), dead: T.at(-1)[1].dead, ...(pose === 'lie' ? nap(T) : {}) };
       });
+    /* 몸에 닿은 채로도 있어 본다. 아무 일이 없어도 겪은 것이다 */ stay({ gap: 0 }, 'sit', { gap: 0 }, HOUR);
     for (let gap = 0.4; gap < 7; gap *= 2) {
       const r = stay({ gap }, 'sit', { gap }, HOUR);
       /* 아무것도 안 느껴지는 데까지 */ if (r && !r.turn.length && !r.l.some((x) => Math.abs(total(x)) >= FEEL)) break;
@@ -669,7 +670,7 @@ const main = async ([land, how, ...rest]) => {
         skies,
         days,
         things: [...P('a'), ...S.flatMap((q, i) => (q.pair ? chunks(S).flatMap((_, c) => past(`t${i}_${c}`, n).flatMap(met)) : []))],
-        body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.l.length || r.late || r.turn || r.sleep),
+        body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.gap === 0 || r.l.length || r.late || r.turn || r.sleep),
         hands: P('p'),
         law: { ...(how === 'all' ? { all: 1 } : {}), things: law, body: law },
       };
