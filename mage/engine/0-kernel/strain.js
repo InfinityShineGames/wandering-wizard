@@ -381,25 +381,37 @@ export const bends = (o, F) => {
         return { I, Z: I / Math.max(...L.map((x) => Math.abs(x.p[q] - mid) + x.h[q])) };
       });
   let best = { r: 0, s: 0, M: 0 };
-  const at = (s, left) => {
-    let M = [0, 0, 0];
-    for (const a of A)
-      if (a.s < s || (a.s === s && left)) {
-        M = add(M, cross([o.v[0] * (a.s - s), o.v[1] * (a.s - s), o.v[2] * (a.s - s)], a.f));
-        if (a.m) M = add(M, a.m);
+  /* 한 점의 바깥에 걸린 힘들이 거기를 비트는 만큼. 비틀림은 뺀다 */ const at = (s, left) => {
+    const [vx, vy, vz] = o.v,
+      half = (s + o.l) / 2,
+      d = s + o.l;
+    let x = 0,
+      y = 0,
+      z = 0;
+    for (const { s: q, f, m } of A)
+      if (q < s || (q === s && left)) {
+        const e = q - s;
+        x += vy * e * f[2] - vz * e * f[1];
+        y += vz * e * f[0] - vx * e * f[2];
+        z += vx * e * f[1] - vy * e * f[0];
+        if (m) ((x += m[0]), (y += m[1]), (z += m[2]));
       }
-    const d = s + o.l;
-    M = add(M, cross([(-o.v[0] * d) / 2, (-o.v[1] * d) / 2, (-o.v[2] * d) / 2], w), d);
-    /* 비틀림은 뺀다 */ return add(M, o.v, -dot(M, o.v));
+    /* 제 무게는 고르게 눌린다 */ x += vz * half * w[1] * d;
+    z -= vx * half * w[1] * d;
+    const t = x * vx + y * vy + z * vz;
+    return [x - vx * t, y - vy * t, z - vz * t];
   };
+  let seen = null,
+    K = null;
   const ask = (s, left) => {
     const L = o.at(s);
     if (!L.length) return;
+    /* 단면이 앞과 같으면 다시 세지 않는다 */ if (L !== seen) ((seen = L), (K = { G: girth(L), hold: Math.min(...L.map((x) => x.hold)) }));
     const M = at(s, left),
-      [wide, edge] = girth(L),
+      [wide, edge] = K.G,
       t = dot(M, o.n),
       e = L.length === 1 && L[0].round ? len(M) / wide.Z : len(add(M, o.n, -t)) / wide.Z + abs(t) / edge.Z,
-      r = e / Math.min(...L.map((x) => x.hold));
+      r = e / K.hold;
     if (r > best.r) best = { r, s, M: len(M), I: wide.I };
   };
   const C = [...new Set([...A.map((a) => a.s), 0, ...o.cuts])].sort((a, b) => a - b);
