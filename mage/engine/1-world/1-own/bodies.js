@@ -35,16 +35,21 @@ export const make = () => {
         wokeAt: 0,
         /* 마지막으로 휘둘러 닿은 초. 팔을 되돌리기 전에는 다시 못 휘두른다 */ swung: -1e9,
         /* 손이 버티고 있는 무게(kg), 거기까지 센 초, 버티느라 잃은 힘 0 ~ 100 */ arm: { kg: 0, t: 0, weak: 0 },
+        /* 이 한 분에 여태 태운 것과 그 가운데 바깥에 한 일(J) · 앞의 한 분에 몸을 데운 것(W) */ burn: { J: 0, out: 0 },
+        warm: 0,
         /* 눈에 든 빛의 쪽(0-kernel/sleep) */ sun: NOON,
         ...structuredClone(o),
         g: { ...Object.fromEntries(NEEDS.map((n) => [n, 0])), ...o.g },
       }),
-    // 필요를 바뀐 만큼 더한다. 0 ~ 100
-    need: (k, d) => {
-      const g = { ...M.get(k).g };
+    // 필요를 바뀐 만큼 더한다. 0 ~ 100. burn 태운 것과 out 바깥에 한 일(J)은 모아 둔다
+    need: (k, { burn = 0, out = 0, ...d }) => {
+      const b = M.get(k),
+        g = { ...b.g };
       for (const n in d) g[n] = cl((g[n] ?? 0) + d[n]);
-      mend(k, { g });
+      mend(k, { g, ...(burn || out ? { burn: { J: b.burn.J + burn, out: b.burn.out + out } } : {}) });
     },
+    // 모인 것을 다 셌다. 몸을 데운 것(W)만 남는다
+    heats: (k, warm) => mend(k, { warm, burn: { J: 0, out: 0 } }),
     ail: (k, d) => mend(k, { sick: cl(M.get(k).sick + d) }),
     /* 어떻게 상했든 상한 만큼 아프다. 숨진 몸은 느끼지 못한다 */ hurt: (k, where, d) =>
       mend(k, { wounds: { ...M.get(k).wounds, [where]: cl((M.get(k).wounds[where] ?? 0) + d) }, ...(M.get(k).alive && d > 0 ? { felt: [...M.get(k).felt.filter((o) => o.what !== 'pain'), { what: 'pain', where, n: Math.round(d * 10) / 10 }] } : {}) }),

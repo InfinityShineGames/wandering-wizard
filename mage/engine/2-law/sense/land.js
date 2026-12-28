@@ -3,7 +3,7 @@ import { floorCells } from '../../0-kernel/sight.js';
 import { blur, gist, grain } from '../../0-kernel/gist.js';
 import { chills, sum } from '../../0-kernel/heat.js';
 import { CORE } from '../../1-world/2-from/mantle.js';
-import { LUNG, MET } from '../../1-world/2-from/room.js';
+import { KCAL, LUNG, idles } from '../../0-kernel/toil.js';
 import { dist } from './marks.js';
 export const needs = { read: ['ground.differs', 'ground.midOf', 'ground.low', 'ground.depth', 'ground.dug', 'ground.y', 'sky.rain', 'sky.wind', 'sky.fog', 'sky.sun', 'sky.light', 'things.of', 'things.dry', 'from.see', 'from.breeze', 'from.burn', 'from.rain', 'from.mantle', 'from.cloak'] };
 // 이만큼 달라진 높이는 눈에 띈다(m) · 물의 깊이를 어림하는 눈금(cm). 잠정
@@ -15,7 +15,7 @@ export const make = ({ ground, sky, things, from }, truth, known) => {
   // 공기에 살이 식는 빠르기(한 시간에 추위 몇 점). 가만히 있는 몸이 내는 열과, 입은 것과 바람과 젖은 만큼을 지나 공기로 나가는 열의 차이다. 가벼운 몸은 빨리 식는다. 볕과 불은 따로 느낀다
   const cools = (k) => {
     const s = from.mantle.skin(k),
-      out = sum(from.mantle.ways(k, { ...s, W: 0, Q: 0 }).map((x) => (x.S * (CORE - x.T)) / (from.mantle.FLESH + x.R))) - MET * (1 - LUNG) * s.A,
+      out = sum(from.mantle.ways(k, { ...s, W: 0, Q: 0 }).map((x) => (x.S * (CORE - x.T)) / (from.mantle.FLESH + x.R))) - ((idles(things.dry(k), false, 0) * KCAL) / 3600) * (1 - LUNG),
       v = (out * 3600) / chills(things.dry(k), from.cloak.of(things.of(k)).c);
     return Math.abs(v) < MILD ? 0 : gist(v, 100, SKIN);
   };
