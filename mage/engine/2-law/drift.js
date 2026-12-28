@@ -1,6 +1,6 @@
 // 물에 뜨고 떠내려간다. 물이 띄우는 것은 물낯까지 오르고, 흐르는 물은 뜬 것과 버티지 못하는 것을 데려간다. 땅에 박힌 것은 흙이 붙드는 힘보다 세게 당겨야 간다. 땅의 끝을 지나면 떠난 것이다
 export const needs = {
-  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.boxes', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.breeze', 'from.currents', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root', 'from.sea', 'from.touches', 'from.gap'],
+  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.boxes', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.air', 'from.currents', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root', 'from.sea', 'from.touches', 'from.gap'],
   submit: ['things.move', 'things.lose'],
 };
 import { AIR } from '../0-kernel/air.js';
@@ -23,7 +23,7 @@ export const make = (read, submit, truth) => {
       /* 저만큼의 물을 밀어내야 뜬다. 그만큼이 잠기고 나머지가 나와 있다. 산 몸은 거의 다 잠긴다 */ dens = from.sea(p[0], p[2])?.dens,
       sunk = things.load(k) / (dens * from.float.hull(k));
     if (from.float.draft(k) === null || !(sunk < 1)) return v;
-    /* 물 밖에 나온 데의 가운데를 스치는 바람 */ const w = from.breeze.wind([p[0], ground.level(p[0], p[2]) + ((f.hi[1] - f.lo[1]) * (1 - sunk)) / 2, p[2]], { k }),
+    /* 물 밖에 나온 데의 가운데를 스치는 바람 */ const w = from.air([p[0], ground.level(p[0], p[2]) + ((f.hi[1] - f.lo[1]) * (1 - sunk)) / 2, p[2]], { k }),
       q = Math.sqrt((AIR * (1 - sunk)) / (dens * sunk));
     return [v[0] + q * w.v * w.dir[0], v[1] + q * w.v * w.dir[2]];
   };

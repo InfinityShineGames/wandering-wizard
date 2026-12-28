@@ -2,15 +2,14 @@
 // 얼마나 단단히 감겼는지, 땅에 얼마나 깊이 박혔는지는 겉에 없으므로 내놓지 않는다
 import { balance, bends, props } from '../../0-kernel/strain.js';
 import { longOf, notchOf } from '../../0-kernel/cleave.js';
-// 길이의 이만큼은 휘어야 눈에 띈다(l/100은 사람이 바로 알아보는 처짐) · 이보다 센 바람부터 흔들림을 본다(m/s) · 버티는 힘의 이만큼이 걸리면 흔들린다. 잠정
+// 길이의 이만큼은 휘어야 눈에 띈다(l/100은 사람이 바로 알아보는 처짐) · 버티는 힘의 이만큼이 걸리면 흔들린다. 잠정
 const SEEN = 0.01,
-  BREEZE = 4,
   SWAYS = 0.3,
   /* 이만큼은 파여야 벤 자국이 보인다 */ NICK = 0.05,
   /* 이보다 짧은 반 길이는 막대가 아니다(m). 잠정 */ SPAN = 0.1,
   /* 이음이 비트는 힘이 누르는 힘에 견주어 이만큼 안쪽이면 당기고 받치기만 하는 것이다. 잠정 */ TWIST = 0.02;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, hold: base, currents }) => {
+export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: base, currents }) => {
   const matOf = (k) => truth.mats[things.form(k).parts[0]?.mat ?? kinds[things.of(k).kind].mat];
   // 파인 데: 받은 일 가운데 날이 판 것 [가운데에서 잰 점, 남은 몫]
   const thin = (k) => {
@@ -157,7 +156,7 @@ export const make = ({ things, joins, bodies, ground, sky, kinds, truth, time, h
       const { sag } = alone(k);
       if (sag > SEEN) l.sags = Math.round(sag * 100) / 100;
     }
-    if (sky.wind() >= BREEZE && !joins.of(k).length && base.touches(k).some((t) => !t.k && t.d > 0.08)) {
+    if (!joins.of(k).length && base.touches(k).some((t) => !t.k && t.d > 0.08)) {
       const P = currents(k);
       if (P.length && alone(k, P.map(([p, F]) => [k, p, F])).r > SWAYS) l.sways = 1;
     }

@@ -17,8 +17,9 @@ const Q = [[1, 0], [0.9239, 0.3827], [0.7071, 0.7071], [0.3827, 0.9239]],
   OUT = 0.04,
   /* 하루의 출렁임이 스미는 깊이 ÷ depth(30분): √(하루 ÷ π ÷ 30분) */ DAY = 3.91,
   /* 한쪽만 트인 데로 바람이 갈아 넣는 공기(m/s, 바람의 몫) · 더운 공기가 위로 나가고 찬 공기가 밑으로 드는 몫(BS 5925 의 0.025, 0.61 ÷ 3) */ GUST = 0.025,
-  STACK = 0.2;
-export const make = ({ things, bodies, sky, blocks, rev, burn, cloak, soil, known }) => {
+  STACK = 0.2,
+  /* 벽의 바깥이라고 볼 만큼(m) */ OUTER = 1;
+export const make = ({ things, bodies, sky, blocks, rev, breeze, burn, cloak, soil, known }) => {
   let was = -1,
     M = new Map();
   // 그 자리의 둘레 { P 열여섯 쪽의 끝점, L [{ k, th 두께, fill, A 넓이 }], gap 트인 넓이, floor 바닥 넓이, H 높이, x · y · z }. 위가 트였거나 옆이 다 트였으면 null
@@ -127,9 +128,13 @@ export const make = ({ things, bodies, sky, blocks, rev, burn, cloak, soil, know
       if (path) E.push([A * pass, path]);
       else E[0][0] += A * pass;
     }
+    /* 바람을 안는 쪽 벽 바로 앞, 지붕 높이의 바람(BS 5925 의 U_r). 그 앞을 막은 것이 있으면 여리다 */ const w = sky.blows(),
+      j = RAY.reduce((m, q, i) => (q[0] * w[0] + q[1] * w[1] < RAY[m][0] * w[0] + RAY[m][1] * w[1] - 1e-9 ? i : m), 0),
+      far = Math.sqrt(v.P[j][0] * v.P[j][0] + v.P[j][1] * v.P[j][1]) + OUTER,
+      { v: wind } = breeze.wind([v.x + RAY[j][0] * far, v.y + v.H, v.z + RAY[j][1] * far]);
     /* 더울수록 빨리 나간다 */ const rise = STACK * Math.sqrt((9.8 * v.H) / 2 / 290);
     return (d) => {
-      const u = GUST * sky.wind() + rise * Math.sqrt(Math.abs(d));
+      const u = GUST * wind + rise * Math.sqrt(Math.abs(d));
       let s = 0;
       if (u > 0) for (const [A, path] of E) s += A / (1 / u + path / SEEP);
       return s;
