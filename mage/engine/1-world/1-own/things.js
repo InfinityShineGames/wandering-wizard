@@ -265,13 +265,11 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
   // 같은 데 있는 같은 것과 합친다. 흐르는 것은 같은 속에 있으면 섞인다. 온전한 것은 모습과 자국까지 같아야 한 무더기다
   // 무엇이 얹히거나 담기거나 이어져 있으면 합치지 않는다: 그것들이 이 번호를 가리키고 있다
   const alike = (a, b) => a === b || canon(a) === canon(b);
-  /* 한데 놓인 같은 것끼리 온도(도)와 상태의 몫이 이만큼도 안 다르면 한 무더기로 친다. 맞닿아 곧 같아진다. 섞일 때 열도 물도 더하므로 없어지는 것은 없다. 잠정 */ const WARM = 20,
+  /* 한데 놓인 같은 것끼리 온도(도)와 물기의 몫이 이만큼도 안 다르면 한 무더기로 친다. 맞닿아 곧 같아진다. 섞일 때 열도 물도 더하므로 없어지는 것은 없다. 썩은 만큼은 섞는다고 옮지 않는다. 잠정 */ const WARM = 20,
     CLOSE = 0.02,
-    cool = ({ heat, core, skin, spot, brood, ...s }) => s,
-    kin = (a, b) => {
-      const [x, y] = [cool(a), cool(b)];
-      return Math.abs(a.heat - b.heat) < WARM && [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => ((p, q) => (typeof p === 'object' || typeof q === 'object' ? alike(p, q) : Math.abs(p - q) <= CLOSE * Math.max(1, Math.abs(p), Math.abs(q))))(x[k] ?? 0, y[k] ?? 0));
-    };
+    cool = ({ heat, core, skin, spot, brood, wet, sere, ...s }) => s,
+    close = (a = 0, b = 0) => Math.abs(a - b) <= CLOSE,
+    kin = (a, b) => Math.abs(a.heat - b.heat) < WARM && close(a.wet, b.wet) && close(a.sere, b.sere) && alike(cool(a), cool(b));
   // 흐르는 것 th 를 쏟은 데에 벌써 있던 더미. 하나의 가운데가 다른 하나 위에 있으면 한 더미다. 가까운 것부터
   const under = (th, f) => {
     const at = (a) => (a.on === undefined ? a.p : POS.has(a.on) ? up(POS.get(a.on), a).p : null),

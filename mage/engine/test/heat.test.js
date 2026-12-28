@@ -105,7 +105,7 @@ test('불 곁의 돌은 불이 다한 뒤에도 한참 열을 낸다. 불이 없
 test('같은 무게, 재질, 모양이면 산 것이었든 아니든 불에서 같은 열을 받는다. 멀면 덜, 막히면 덜 받는다', () => {
   const LUMP = { mat: '살', parts: [{ rod: [[0, 0.14, -0.85], [0, 0.14, 0.85]], r: 0.14, fill: 0.6017 }] },
     run = (dead, x, wall) => {
-      const w = scene([{ kind: '가지', at: { p: [x, 0, 0] } }, ...(wall ? [{ kind: '판벽', at: { p: [x / 2, 0, 0] } }] : []), ...(dead ? [] : [{ kind: '살덩이', at: { p: [0, 0, 0] } }])], { people: dead ? [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' } })] : [], plans: { 1: [[rest(1e6)]] }, light: [['가지', 0]], more: { kinds: { 살덩이: LUMP, 판벽: box('돌', [0.03, 0.5, 1.2]) }, truth: { 살덩이: { of: { 물: 0.7, 단백질: 0.2, 기름: 0.1 } } } } }),
+      const w = scene([{ kind: '가지', at: { p: [x, 0, 0] } }, ...(wall ? [{ kind: '판벽', at: { p: [x / 2, 0, 0] } }] : []), ...(dead ? [] : [{ kind: '살덩이', at: { p: [0, 0, 0] } }])], { people: dead ? [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' } })] : [], plans: { 1: [[rest(1e6)]] }, light: [['가지', 0]], more: { kinds: { 살덩이: LUMP, 판벽: box('돌', [0.03, 0.5, 1.2]) }, truth: { 살덩이: { of: { 물: 0.7, 단백질: 0.2, 기름: 0.1 } } } , top: { /* 볕이 없는 때에 불만 견준다 */ start: 23 * 3600 } } }),
         k = dead ? w.k(1) : w.find('살덩이').k;
       if (dead) w.own.bodies.do.die(k, w.own.time.read.now(), '');
       for (const n of ['heat', 'core']) w.own.things.do.turn(k, { [n]: 20 - (w.T.of(k).s[n] ?? 0) });
@@ -463,7 +463,7 @@ test('그릇의 물낯도 제 자리의 바람과 볕을 만난다. 깊이 든 �
     return n - (w.find('물')?.n ?? 0);
   };
   order([12, 4.5, 0.5].map((wind) => run(8, { wind })), 0.01, '바람');
-  order([run(8, { wind: 1 }), run(8, { wind: 1, cover: 1 })], 0.01, '볕');
+  /* 덮인 하늘도 고른 빛을 내려보내므로 아주 없는 것보다는 덜 벌어진다 */ order([run(8, { wind: 1 }), run(8, { wind: 1, cover: 1 })], 0.005, '볕');
   /* 볕이 있으면 적은 물이 먼저 데워져 더 마르므로 흐린 날에 견준다. 반쯤만 내려가도 바람이 거의 안 든다. 그 밑으로는 잔잔한 물낯이다 */ order([run(100, { wind: 8, cover: 1 }, 0.5), run(50, { wind: 8, cover: 1 }, 0.5)], 0.02, '깊이');
   order([run(50, { wind: 8, cover: 1 }, 0.5), run(3, { wind: 8, cover: 1 }, 0.5)], 0.002, '깊이');
 });

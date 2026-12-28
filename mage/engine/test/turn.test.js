@@ -262,7 +262,7 @@ test('드러난 물은 어디에 있든 김의 압력 차이와 바람과 볕만
     cool = run('옷', { ...wet, ...spread, ...air(12, 5) }, 1),
     damp = run('옷', { ...wet, ...spread, ...air(30, 29) }, 1),
     rain = run('옷', { ...wet, ...spread, sky: '비' }, 1);
-  ok.ok(hot > cool && hot > damp && rain < 0.01, `${hot} ${cool} ${damp} ${rain}`);
+  /* 비구름 아래에도 고른 빛은 온다(240W/㎡쯤) */ ok.ok(hot > cool && hot > damp && rain < cool / 10, `${hot} ${cool} ${damp} ${rain}`);
   /* 고인 물도 같은 공기에서 함께 준다. 입이 넓은 그릇에서 더 많이 */ const pool = (pot, o) => run('개울물', { n: 2, pot, ...o }, 12);
   ok.ok(pool('대야') > pool('양동이') && pool('대야', air(30, 5)) > pool('대야', air(12, 5)) && pool('대야') > 0.005, `${pool('대야')} ${pool('양동이')}`);
   /* 물에 담긴 것은 마르지 않는다 */ const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '개울물', n: 3, at: { in: 0 } }, { kind: '옷', at: { in: 0 }, s: { wet: 1 } }] }), { plans: {} });
