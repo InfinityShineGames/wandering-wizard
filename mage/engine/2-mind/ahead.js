@@ -20,8 +20,8 @@ const /* 둘레 여덟 쪽 [cos, sin]. 바로 앞부터 좌우로 */ D = 0.70710
 export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D], [-1, 0]];
 export const make = (C, X, R, B) => {
   const A = C.lore;
-  const { bareLate, after, sky, akin, kept, beside, gaps, laidOn, eats, bare, later, band, pool, flows, self, mean, lidded, hour } = R;
-  const { all, things, wide, over, N, laid, shut, borne, size, boxes, dim, watch, felt, between } = B;
+  const { bareLate, after, sky, akin, kept, beside, gaps, reach, laidOn, eats, bare, later, band, pool, flows, self, mean, lidded, hour } = R;
+  const { all, things, wide, over, N, laid, shut, borne, size, boxes, dim, watch, felt, between, off } = B;
   const walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE);
   /* 다시 자기까지 남은 분: 어두워질 때까지 */
   const left = (m) => {
@@ -126,7 +126,7 @@ export const make = (C, X, R, B) => {
     for (const t of T) {
       (kin.get(t.kin) ?? kin.set(t.kin, []).get(t.kin)).push(t);
       ((b) => (base.get(b) ?? base.set(b, []).get(b)).push(t))(A.base(t.kin));
-      const near = kept(m, t.kin, () => ((L) => ({ far: 2 * (L.at(-1) ?? -1), good: L.some((g) => Object.values(beside(m, t.kin, g) ?? {}).some((v) => v < 0)) }))(gaps(m, t.kin)), 'reach');
+      const near = kept(m, t.kin, () => ({ far: reach(m, t.kin), good: gaps(m, t.kin).some((g) => Object.values(beside(m, t.kin, g) ?? {}).some((v) => v < 0)) }), 'reach');
       if (near.far >= 0 && !t.s.in && t.s.hand === undefined) {
         I.heat.push({ t, far: near.far });
         if (near.good) I.good.push(t);
@@ -177,7 +177,7 @@ export const make = (C, X, R, B) => {
         for (const n in l ?? {}) q[n] = (q[n] ?? 0) + l[n] * LATE;
       };
     const by = (i, d, mine) => {
-        if (!(d < 2 * (gaps(m, i).at(-1) ?? -1))) return;
+        if (!(d < reach(m, i))) return;
         const key = 'n ' + A.same(i) + ' ' + band(i, d);
         add(kept(m, i * 1e6 + Math.round(d * 1e4), () => later(m, key, beside(m, i, d) ?? {}), 'by'));
         if (!mine) lag(key);
@@ -188,11 +188,12 @@ export const make = (C, X, R, B) => {
       };
     for (const { t, far } of sorted(m, T).heat) {
       if (t.hid || t.from !== 0) continue;
-      const d = gap(t.p, p);
+      if (gap(t.p, p) > far + wide(t.s) + 1) continue;
+      const d = off(t.s, p);
       if (d < far) by(t.kin, d);
     }
     /* 지닌 것은 함께 간다. 놓고 있거나, 두고두고 그렇게 지낼 데를 그려 볼 때(free)는 손에 든 것은 놓은 뒤다 */ for (const s of borne(m)) if (!free || s.hand === undefined) by(s.kin, 0, 1);
-    if (extra) by(extra.kin, gap(extra.p, p));
+    if (extra) by(extra.kin, off(extra.s, p));
     if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
     if (pose === 'lie') {
       if (bed) on(bed.kin, 'under');
@@ -224,7 +225,7 @@ export const make = (C, X, R, B) => {
         }
       };
     put(from, {}, 0);
-    /* 있을 만한 데는 어디든이다. 곁의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ if (!night && I.heat.some(({ t }) => t.from === 0 && !t.hid && beside(m, t.kin, gap(t.p, from))))
+    /* 있을 만한 데는 어디든이다. 곁의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ if (!night && I.heat.some(({ t }) => t.from === 0 && !t.hid && beside(m, t.kin, off(t.s, from))))
       for (const r of [1.5, 3, 6])
         for (const [c, s] of ROUND) {
           const x = from[0] + r * c,
@@ -237,19 +238,19 @@ export const make = (C, X, R, B) => {
     for (const t of new Set([...I.good, ...I.bed])) {
       if (t.s.in || t.hid) continue;
       if (t.from > 0) {
-        /* 곧 될 것 곁에서 기다린다 */ if (t.grown && t.from < 60) for (const g of gaps(m, t.kin)) put(aside(t.p, from, g), { extra: t, wait: t.from }, walk(m, from, t.p));
+        /* 곧 될 것 곁에서 기다린다 */ if (t.grown && t.from < 60) for (const g of gaps(m, t.kin)) put(next(t.s, from, g), { extra: t, wait: t.from }, walk(m, from, t.p));
         continue;
       }
       if (laidOn(m, t.kin, 'under') && !topped(T, t)) put(t.p, { bed: t }, (walk(m, from, t.p) + HAND) * X.odds(m, 'pose', t.p) - HAND);
-      for (const g of gaps(m, t.kin)) put(aside(t.p, from, g), {}, walk(m, from, t.p));
+      for (const g of gaps(m, t.kin)) put(next(t.s, from, g), {}, walk(m, from, t.p));
     }
     for (const j of A.all()) {
       if (!gaps(m, j).length) continue;
       const w = makes(m, T, j, from);
       if (!w) continue;
-      const x = { extra: { kin: j, p: w.b.p }, make: w, wait: w.wait };
-      for (const g of gaps(m, j)) put(aside(w.b.p, from, g), x, w.min);
-      /* 잠자리에 누워서도 그 곁이면 */ for (const t of I.bed) if (t.from === 0 && !t.hid && !topped(T, t) && beside(m, j, gap(t.p, w.b.p))) put(t.p, { ...x, bed: t }, w.min + walk(m, w.b.p, t.p));
+      const x = { extra: { kin: j, p: w.b.p, s: w.b.s }, make: w, wait: w.wait };
+      for (const g of gaps(m, j)) put(next(w.b.s, from, g), x, w.min);
+      /* 잠자리에 누워서도 그 곁이면 */ for (const t of I.bed) if (t.from === 0 && !t.hid && !topped(T, t) && beside(m, j, off(w.b.s, t.p))) put(t.p, { ...x, bed: t }, w.min + walk(m, w.b.p, t.p));
     }
     /* 덮인 데 */ for (const p of X.T.roofs(m, 3)) put(p, {}, walk(m, from, p));
     /* 곁에 있거나 깔거나 덮으면 어떨지 모르는 것들. 저마다 가장 가까운 것 하나 */ if (guess)
@@ -258,7 +259,7 @@ export const make = (C, X, R, B) => {
           k = A.same(i);
         if (!t) continue;
         const go = walk(m, from, t.p);
-        if (!gaps(m, i).length) L.push({ p: aside(t.p, from, AWAY[0]), pose: 'sit', min: go, odd: 'n ' + k + ' ' + AWAY[0] });
+        if (!gaps(m, i).length) L.push({ p: next(t.s, from, AWAY[0]), pose: 'sit', min: go, odd: 'n ' + k + ' ' + AWAY[0] });
         if (flows(t.s) || t.s.shore) continue;
         if (!laidOn(m, i, 'under') && !topped(T, t)) L.push({ p: t.p, pose: 'lie', bed: t, min: (go + HAND) * X.odds(m, 'pose', t.p) - HAND, odd: 'u ' + k });
         if (!laidOn(m, i, 'over') && A.grips(i)) L.push({ p: from, pose: 'lie', wrap: t, min: hard(m, 'grip', t, go) + HAND, odd: 'o ' + k });
@@ -269,6 +270,12 @@ export const make = (C, X, R, B) => {
   const aside = (p, from, d) => {
     const n = gap(p, from);
     return n < 0.05 ? [p[0] + d, p[1], p[2]] : [p[0] + ((from[0] - p[0]) / n) * d, C.y(p[0], p[2]) ?? p[1], p[2] + ((from[2] - p[2]) / n) * d];
+  };
+  // 그것의 겉에서 내 겉까지 g 만큼 떨어진 데. from 있는 쪽이다
+  const next = (s, from, g) => {
+    let d = g + wide(s);
+    for (let k = 0; k < 4; k++) d = Math.max(0.05, d + g - off(s, aside(s.p, from, d)));
+    return aside(s.p, from, d);
   };
   // 삼키거나 제 몸으로 하는 것들. 있는 것과, 있는 것으로 만들 수 있는 것. from 에서 나설 때. guess 면 어떨지 모르는 것(odd)까지
   // { t 표의 줄, make 만들 길, self 제 몸으로, min 손 가는 분, sec 삼키는 분, e 하나마다 달라지는 것, n 얼마나 있나, from, to, odd }

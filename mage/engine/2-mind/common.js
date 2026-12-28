@@ -27,7 +27,7 @@ export const make = (known) => {
     if (FORM.has(key)) return FORM.get(key);
     const boxes = (o.shape ?? K?.parts ?? [heap(n * (K?.vol ?? 0.001))]).map(boxOf),
       b = bounds(boxes),
-      f = { boxes, wide: Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]), top: b.hi[1], flows: !!K?.flows, /* 길에 걸리나 */ bars: !K?.flows && matters(b) };
+      f = { boxes, lo: b.lo, hi: b.hi, wide: Math.max(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]), top: b.hi[1], flows: !!K?.flows, /* 길에 걸리나 */ bars: !K?.flows && matters(b) };
     if (n && FORM.size > 2000) FORM.clear();
     FORM.set(key, f);
     return f;
