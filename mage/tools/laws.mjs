@@ -46,6 +46,7 @@ const F = new URL('../docs/laws.json', import.meta.url),
   keep = () => fs.writeFileSync(F, pack(L)),
   now = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' '),
   find = (n) => L.find((o) => o.id === +n) ?? stop('그런 카드가 없다: ' + n),
+  /* 이 커밋이 그 가지에 드나. 합치는 문은 딴 폴더에서 합쳐 보므로 어디에 들 것인지를 MERGE_TO 로 말해 준다 */ to = (b) => process.env.MERGE_TO === b || git('rev-parse', '--abbrev-ref', 'HEAD') === b,
   next = (L) => Math.max(0, ...L.map((o) => o.id)) + 1,
   note = (n, two = '') => new URL(`../docs/laws/${n}${two && '-둘째'}.md`, import.meta.url),
   book = () => doc(text(null, 'docs/BIG.md')),
@@ -270,7 +271,7 @@ if (!cmd) {
   if (!fs.existsSync(git('rev-parse', '--path-format=absolute', '--git-path', 'MERGE_HEAD'))) stop('합치는 동안에만 쓴다');
   const at = (r) => JSON.parse(text(r, 'docs/laws.json') ?? '[]'),
     [B, ours, theirs] = [git('merge-base', 'HEAD', 'MERGE_HEAD'), 'HEAD', 'MERGE_HEAD'].map(at);
-  /* 본줄기의 번호는 그대로 두고 가지의 번호를 옮긴다 */ const trunk = ['wip-mind', 'main'].includes(git('rev-parse', '--abbrev-ref', 'HEAD')),
+  /* 본줄기의 번호는 그대로 두고 가지의 번호를 옮긴다 */ const trunk = ['wip-mind', 'main'].some(to),
     [K, O] = trunk ? [ours, theirs] : [theirs, ours],
     [kAt, oAt] = trunk ? ['HEAD', 'MERGE_HEAD'] : ['MERGE_HEAD', 'HEAD'],
     eq = (a, b) => JSON.stringify(a) === JSON.stringify(b),
@@ -310,7 +311,7 @@ if (!cmd) {
     law = D.filter((f) => /^mage\/engine\/(0-kernel|1-world|2-law|2-mind)\/.*\.js$/.test(f)),
     engine = D.some((f) => f.startsWith('mage/engine/'));
   if (!engine && !D.includes('mage/docs/BIG.md') && !D.includes('mage/docs/laws.json')) process.exit(0);
-  const main = git('rev-parse', '--abbrev-ref', 'HEAD') === 'main',
+  const main = to('main'),
     joining = fs.existsSync(git('rev-parse', '--path-format=absolute', '--git-path', 'MERGE_HEAD'));
   /* 엔진을 바꾸면 카드나 none 이 같은 커밋에 있어야 한다. 일하는 가지의 합침만 뺀다. 판정은 30분 검토가 받는다 */ if (law.length && !D.includes('mage/docs/laws.json') && (main || !joining)) stop(`막힘: 엔진을 바꾸는데 법칙 카드가 없다(${law.slice(0, 3).join(', ')} …). tools/laws.mjs add 나 none 으로 적고 docs/laws.json 을 함께 넣는다`);
   const olds = ['HEAD', ...(joining ? ['MERGE_HEAD'] : [])],

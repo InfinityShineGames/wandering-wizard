@@ -1,10 +1,9 @@
 // 몸 밑. 앉거나 누운 몸이 어디에 서고 무엇에 얼마나 받쳐지나. 몸의 길이와 너비를 짚어 그 밑의 면을 본다: 앉는 것과 눕는 것이 따로 있지 않고, 몸이 얹힐 만한 면이 있을 뿐이다
 import { spanAt, spin, boxOf, moved, overlap, NOTURN } from '../../0-kernel/shape.js';
 import { fills } from '../../0-kernel/drape.js';
-// 이 높이까지는 올라앉는다(m) · 이만큼 낮은 데는 몸이 닿은 것이다 · 팔다리는 이만큼 낮은 데로도 굽혀 닿는다 · 몸은 이만큼 눌려 비집고 든다. 잠정
+// 이 높이까지는 올라앉는다(m) · 이만큼 낮은 데는 몸이 닿은 것이다 · 몸은 이만큼 눌려 비집고 든다. 잠정
 const RISE = 0.2,
   CLOSE = 0.06,
-  DROOP = 0.25,
   SQUEEZE = 0.1;
 export const make = ({ things, bodies, ground, kinds, truth, time }) => {
   const matOf = (o, i) => truth.mats[things.form(o.k).parts[i]?.mat ?? kinds[o.kind].mat];
@@ -48,13 +47,14 @@ export const make = ({ things, bodies, ground, kinds, truth, time }) => {
     const mid = P.filter((c) => !c.u && !c.v)[0],
       /* 땅은 기울어도 몸을 따라 받친다. 단단한 것은 가장 높은 데가 받친다 */ y = feet ? p[1] : Math.max(mid?.y ?? -Infinity, ...P.filter((c) => c.solid).map((c) => c.y)),
       earth = mid && !mid.solid && mid.y === y,
-      /* 길이를 따라 기운 만큼은 고른 것이다 */ mv = P.reduce((a, c) => a + c.v, 0) / P.length,
-      my = P.reduce((a, c) => a + c.y, 0) / P.length,
-      vv = P.reduce((a, c) => a + (c.v - mv) * (c.v - mv), 0),
-      tilt = earth && vv ? P.reduce((a, c) => a + (c.v - mv) * (c.y - my), 0) / vv : 0,
-      line = (c) => (earth ? my + tilt * (c.v - mv) : y),
-      on = P.filter((c) => Math.abs(c.y - line(c)) <= Math.max(earth ? 0 : CLOSE, fills(c.soft))),
-      /* 몸의 가운데가 받쳐지고, 누웠으면 그 양쪽이 받쳐지거나 굽혀 닿아야 한다 */ hold = P.filter((c) => earth || c.y >= y - DROOP),
+      /* 땅에 누운 몸은 곧은 막대다: 가운데를 사이에 둔 가장 높은 두 데에 걸친다. rise 가운데의 높이, tilt 몸이 기운 만큼. 비탈은 고른 것이다 */ tops = [...P.reduce((M, c) => M.set(c.v, Math.max(M.get(c.v) ?? -Infinity, c.y)), new Map())],
+      rise = Math.max(...tops.flatMap(([a, h]) => tops.filter(([b]) => a <= 0 && b >= 0).map(([b, k]) => (a === b ? h : h - ((k - h) * a) / (b - a))))),
+      slope = (side) => tops.filter(([v]) => v * side > 0).map(([v, h]) => (h - rise) / v),
+      tilt = Math.max(...slope(1), Math.min(0, ...slope(-1))),
+      line = (c) => (earth ? rise + tilt * c.v : y),
+      meets = (c, least) => Math.abs(c.y - line(c)) <= Math.max(least, fills(c.soft)),
+      on = P.filter((c) => meets(c, earth ? 0 : CLOSE)),
+      /* 그 줄이 얹혔나: 가운데가 닿았거나 양옆이 닿았다. 한쪽 옆구리만 걸친 몸은 굴러 떨어진다 */ held = (v) => [[0], [-1, 1]].some((U) => U.every((u) => P.some((c) => c.u === u && c.v === v && meets(c, CLOSE)))),
       me = moved(boxOf(s), [p[0], y, p[2]], q),
       /* 디디거나 깔 것이 아니라 몸이 들어설 데를 차지한 것 */ into = near.filter((o) => things.boxes(o.k, t).every((b) => b.c[1] - b.e[1] > y + RISE) && things.boxes(o.k, t).some((b, i) => !matOf(o, i)?.soft && overlap(b, me) > SQUEEZE)).map((o) => o.k),
       /* 무른 것에는 파묻힌다 */ laps = near.filter((o) => !into.includes(o.k)).reduce((n, o) => Math.max(n, ...things.boxes(o.k, t).map((b, i) => (matOf(o, i)?.soft ? 0 : overlap(b, me)))), 0);
@@ -65,7 +65,7 @@ export const make = ({ things, bodies, ground, kinds, truth, time }) => {
       by: [...by].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0,
       share: on.length / probes(s).length,
       soft: on.length ? on.reduce((a, c) => a + c.soft, 0) / on.length : 0,
-      holds: hold.some((c) => !c.u && c.v <= 0) && hold.some((c) => !c.u && c.v >= 0) && (s.rod[0][2] === s.rod[1][2] ? hold.some((c) => !c.u && !c.v) : hold.some((c) => c.v < 0) && hold.some((c) => c.v > 0)),
+      /* 앉은 몸은 가운데가, 누운 몸은 가운데와 그 양쪽(어깨와 허벅지)이 다 얹혀야 한다. 발과 머리끝은 나가 있어도 된다 */ holds: (s.rod[0][2] === s.rod[1][2] ? [0] : [-0.5, 0, 0.5]).every(held),
       laps,
       into,
     };

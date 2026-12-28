@@ -97,3 +97,23 @@ test('다리는 그 사람의 힘만큼 삼킨다. 짐을 지거나 여리면 �
   ok.ok(run(1.1) < 1 && run(3) > 20, [run(1.1), run(3)].join());
   ok.ok(run(1.1, {}, 1) > 20 && run(1.1, { strong: 5 }) > 20, [run(1.1, {}, 1), run(1.1, { strong: 5 })].join());
 });
+test('한 초에 여럿이 같은 데를 쳐도 저마다 제 일만 쓴다. 흙이 먹은 몫은 친 쪽과 맞은 쪽이 함께 준다', () => {
+  const kinds = { ...more.kinds, 말뚝: { mat: '나무', parts: [{ rod: [[0, 0, 0], [0, 1, 0]], r: 0.04 }] } },
+    run = (X) => {
+      const w = world([man(1, [5, 0, 5])], [{ kind: '말뚝', at: { p: [0, -0.2, 0] } }, { kind: '작은돌', at: { p: [3, 0, 3] } }], { 1: [[rest(99)]] }, { more: { ...M, kinds: { ...M.kinds, ...kinds } } }),
+        k = all(w, '말뚝')[0].k,
+        B = w.own.blows,
+        spend = B.do.spend;
+      let left = [];
+      B.do.spend = (...a) => {
+        spend(...a);
+        left = B.read.all().map((b) => b.J);
+      };
+      w.bench.sub.submit(X.map((x) => ['blows.put', { on: k, p: [x, 0.8, 0], dir: [0, -1, 0], J: 200, P: Math.sqrt(800), E: 200, round: 0.05, hard: 3e8, foot: 0.004 }, { on: all(w, '작은돌')[0].k, p: [x, 0.8, 0], dir: [0, 1, 0], J: 200, P: 0, E: 200, round: 0.05, hard: 3e8, back: 1 }]));
+      w.run(1);
+      return left.map((v) => Math.round(v));
+    },
+    [one] = run([0]);
+  ok.ok(one > 50 && one < 190, String(one));
+  ok.deepEqual([run([0]), run([0, 0]), run([0, 0.001])], [[one, one], [one, one, one, one], [one, one, one, one]]);
+});

@@ -3,7 +3,7 @@
 import { breath } from '../0-kernel/body.js';
 import { clock, stir, wakes } from '../0-kernel/sleep.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.form', 'bodies.all', 'time.now', 'sky.rain', 'ground.run', 'from.rain', 'from.breeze', 'from.burn', 'from.deep'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.form', 'bodies.all', 'time.now', 'sky.rain', 'ground.run', 'from.rain', 'from.air', 'from.burn', 'from.deep'],
   submit: ['bodies.feel', 'bodies.told', 'bodies.wake'],
   on: ['sky.turn', 'fire.light', 'ground', 'bodies.gasp', 'bodies.sear'],
 };
@@ -24,7 +24,7 @@ export const make = (read, submit) => {
       low = things.pose(b.k) === 'lie',
       head = [p[0], p[1] + things.form(b.k).hi[1], p[2]],
       { q, dir } = from.burn.warmth([p[0], p[1] + (low ? 0.2 : 0.8), p[2]], low ? 0.35 : 0.2, b.k),
-      air = from.breeze.on(b.k),
+      air = from.air(b.k),
       /* 가장 아픈 데 */ sore = Object.values(b.sear ?? {}).reduce((a, x) => (x.p > (a?.p ?? 0) ? x : a), null),
       now = {
         hot: [q, { dir: dir?.map(r2) }],

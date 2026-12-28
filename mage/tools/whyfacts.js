@@ -448,6 +448,7 @@ export const WORDS = {
   'from.covers': [P, '위가 가려진 만큼', 'r', '1이면 지붕 밑처럼 볕과 비가 안 든다'],
   'from.rests[]': [P, '받치는 것', 'ref', ''],
   'from.borne': [P, '무엇이 받치고 있나', 'b', ''],
+  'from.rides': [P, '밑의 것에 얹혀 있나', 'b', '밑의 것이 기울거나 자세를 바꿔 아니게 되면 그 자리에서 떨어진다'],
   'from.touches[]/k': [P, '닿은 것', 'ref', ''],
   'from.touches[]/d': [P, '겹치거나 뜬 틈', 'm', '0이면 딱 닿았다'],
   'from.touches[]/n': [P, '저쪽이 미는 쪽', 'dir', ''],
