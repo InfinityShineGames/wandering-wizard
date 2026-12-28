@@ -15,12 +15,11 @@ const TRIES = 3,
   /* 가서 머물 만한 동안(초). 갈래가 따로 말하지 않으면 이만큼으로 본다. 잠정 · 걷는 빠르기(m/s) */ STAY = 600,
   STROLL = 1.35,
   /* 해 보고 안 된 것을 처음 다시 해 보기까지(초). 거듭되면 두 배씩. 잠정 */ FIRST = 60,
-  /* 사는 일(life)이 대신하는 옛 갈래. 다 옮기면 지운다 */ DONE = ['body', 'fetch', 'warm', 'hearth', 'douse', 'shelter', 'airing', 'leak', 'bail'],
   /* 차례를 다 바꿔 가며 견주는 일의 수. 나머지는 그 뒤에 선다 */ MANY = 5;
 const same = (a, b) => a.what === b.what && JSON.stringify(a.key ?? {}) === JSON.stringify(b.key ?? {});
 export const make = (C, M, W) => {
-  const X = { ...tools(C, M, W), /* 불과 물과 지붕에 대해 믿는 것 */ T: nature(C, M, W) },
-    P = Object.entries(C.lore ? Object.fromEntries(Object.entries(PARTS).filter(([n]) => !DONE.includes(n))) : Object.fromEntries(Object.entries(PARTS).filter(([n]) => n !== 'life'))).map(([name, f]) => ({ name, ...f(C, M, W, X) })),
+  const X = { ...tools(C, M, W), /* 어디가 덮였다고 믿나 */ T: nature(C, M, W) },
+    P = Object.entries(PARTS).map(([name, f]) => ({ name, ...f(C, M, W, X) })),
     part = (n) => P.find((q) => q.name === n);
   const tolls = (m, at, sec) => P.reduce((s, p) => s + (p.toll?.(m, at, sec) ?? 0), 0);
   // 갈래들이 함께 받는 것. 비싼 것은 처음 물을 때 한 번 센다
