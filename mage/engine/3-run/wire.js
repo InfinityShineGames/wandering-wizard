@@ -27,6 +27,7 @@ import { make as seeOf } from '../1-world/2-from/see.js';
 import { make as mufflesOf } from '../1-world/2-from/muffles.js';
 import { make as rushesOf } from '../1-world/2-from/rushes.js';
 // 힘과 이어짐:
+import { make as glideOf } from '../1-world/2-from/glide.js';
 import { make as holdOf } from '../1-world/2-from/hold.js';
 import { make as motionOf } from '../1-world/2-from/motion.js';
 import { make as currentsOf } from '../1-world/2-from/currents.js';
@@ -167,6 +168,7 @@ export const wire = (land, { seed, strict }) => {
       cap: hold.cap,
       strand: hold.strand,
       grips: hold.grips,
+      glide: glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, time: own.time.read }),
       spun: hold.spun,
       seat: hold.seat,
       root: hold.root,

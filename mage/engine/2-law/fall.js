@@ -123,8 +123,8 @@ export const make = (read, submit, truth, known) => {
       if (w.p[1] < (ground.y(w.p[0], w.p[2]) ?? 0) - GONE || Math.max(Math.abs(w.p[0]), Math.abs(w.p[2])) > ground.half) return leaves(o, w.p);
       const q = w.q.map((v) => Math.round(v * 1e6) / 1e6),
         ops = [],
-        /* 뜨는 것은 물낯에서 멎는다. 거기서 떠내려가는 것은 물의 법칙이 한다. 매인 것은 멎을 때까지 이음을 두고 돈다 */ y = from.float.at(k, w.p);
-      if (y !== null && w.p[1] <= y + 0.02 && (calm || !from.tied(k))) return void submit([['things.move', k, o.n, o.at, { p: [w.p[0], y, w.p[2]], q }], ...(fell > 0.02 ? [noise(k, w.p, kin[i], fell)] : [])], k);
+        /* 뜨는 것은 물낯에서 멎는다. 거기서 떠내려가는 것은 물의 법칙이 한다. 매인 것은 저 혼자의 물낯이 없다: 이은 것까지 함께 푼 자리가 제자리다 */ y = from.tied(k) ? null : from.float.at(k, w.p);
+      if (y !== null && w.p[1] <= y + 0.02) return void submit([['things.move', k, o.n, o.at, { p: [w.p[0], y, w.p[2]], q }], ...(fell > 0.02 ? [noise(k, w.p, kin[i], fell)] : [])], k);
       if (calm) {
         /* 처음부터 거의 안 움직였으면 있던 데다 */ const d = Math.abs(w.p[0] - p0[0]) + Math.abs(w.p[2] - p0[2]);
         let p = d < SAME * 2 && Math.abs(q[1] - things.at(k, t).q[1]) + Math.abs(q[0] - things.at(k, t).q[0]) + Math.abs(q[2] - things.at(k, t).q[2]) < 0.004 ? [p0[0], w.p[1], p0[2]] : w.p.map((v) => Math.round(v * 1e5) / 1e5);

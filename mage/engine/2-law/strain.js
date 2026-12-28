@@ -5,7 +5,7 @@ import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.grips', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -190,24 +190,9 @@ export const make = (read, submit, truth, known) => {
     if (!(v > NUDGE) || !o.at.p || joins.of(k).length) return;
     const t = time.now(),
       w = things.at(k, t),
-      far = (v * v) / (2 * from.grips(k, 0, w.p) * 9.8),
-      ops = [];
-    /* 반 걸음씩 가 본다. base 딛는 것(땅은 0), 없으면 null */ let q = w.p,
-      base = 0;
-    for (let d = 0; d < far - 1e-6 && base !== null; ) {
-      const l = Math.min(0.25, far - d),
-        to = [q[0] + (b.dir[0] / n) * l, q[1], q[2] + (b.dir[2] / n) * l];
-      if (!from.clear([q[0], q[1] + 0.9, q[2]], [to[0], to[1] + 0.9, to[2]]) || things.near(to, 0.1, t).some((x) => x.k !== k && bodies.of(x.k))) break;
-      const s = from.floors(to[0], to[2], k).find((x) => !x.slight && x.y <= q[1] + 0.2);
-      /* 발밑이 없으면 거기서부터 떨어진다 */ if (!s || s.y < q[1] - 0.5) base = null;
-      else {
-        base = s.k;
-        to[1] = s.y;
-      }
-      q = to;
-      d += l;
-    }
-    if (q !== w.p && Math.abs(q[0] - w.p[0]) + Math.abs(q[2] - w.p[2]) > 0.02) ops.push(['things.move', k, 1, o.at, base !== null ? things.seat(base, q, w.q, t) : { p: q, q: w.q }]);
+      ops = [],
+      { p, base } = from.glide.to(k, [(b.dir[0] / n) * v, (b.dir[2] / n) * v]);
+    if (Math.abs(p[0] - w.p[0]) + Math.abs(p[2] - w.p[2]) > 0.02) ops.push(['things.move', k, 1, o.at, base !== null ? things.seat(base, p, w.q, t) : { p, q: w.q }]);
     if (bodies.of(k).alive) ops.push(['bodies.feel', k, { what: 'push', dir: b.dir.map((x) => Math.round(x * 100) / 100), n: Math.round(b.P) }]);
     if (ops.length) submit(ops, k);
   };
