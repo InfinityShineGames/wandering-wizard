@@ -28,7 +28,7 @@ export const make = (known) => {
   return {
     // 처음 기억을 담은 마음. 무엇을 아는지는 부르는 쪽(3-run/first)이 정한다
     born: ({ more: extra, ...o }) => {
-      const m = { t: o.start, born: o.start, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, places: [], aims: [], movers: [], why: {}, jams: [], dim: [], met: {}, doing: null, next: null, woke: 0, curious: 0.6, ...o };
+      const m = { t: o.start, born: o.start, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, smelt: {}, places: [], aims: [], movers: [], why: {}, jams: [], dim: [], met: {}, doing: null, next: null, woke: 0, curious: 0.6, ...o };
       for (const p of T.parts) p.born?.(m, extra ?? {});
       return m;
     },

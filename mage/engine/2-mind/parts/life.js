@@ -796,7 +796,7 @@ export const make = (C, M, W, X) => {
   const takes = (m, s) => {
     if (!s) return 0;
     const l = s.look ?? {};
-    return [...(C.kinds[s.like].see ?? []).map((w) => m.lure[w] ?? 0), ...Object.keys(l).map((w) => (typeof l[w] === 'number' ? (m.lure[w] ?? 0) * l[w] : 0))].reduce((a, v) => a + v, 0) / 100;
+    return [...Object.keys(l.smell ?? {}).map((w) => (m.lure[w] ?? 0) * l.smell[w])].reduce((a, v) => a + v, 0) / 100;
   };
   const how = (m) => ({ idle: IDLE, doubt: 1 - 0.8 * m.nature.성미 });
   // 그것이 느낌 g 에 어떨지 모르는 만큼. 많이 겪은 것일수록 작다
