@@ -85,7 +85,7 @@ export const wire = (land, { seed, strict }) => {
     T = own.things.read,
     S = solid({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, known });
   S.watch(() => [own.ground.rev('floor'), own.joins.rev()]);
-  const between = betweenOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, now: own.time.read.now, rev: () => own.things.rev('place'), floor: () => own.ground.rev('floor') }),
+  const amid = betweenOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, now: own.time.read.now, rev: () => own.things.rev('place'), floor: () => own.ground.rev('floor') }),
     covers = coversOf(S),
     { rests, on, base, borne, gap, full } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
     /* 그것이 묶고 있는 것들. 걸려 있기만 하면 걸린 데 */ knots = (k) => {
@@ -146,7 +146,7 @@ export const wire = (land, { seed, strict }) => {
       pool,
       first,
       see,
-      between,
+      /* 두 점 사이에 무엇이 있나 */ between: amid,
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
       muffles,
