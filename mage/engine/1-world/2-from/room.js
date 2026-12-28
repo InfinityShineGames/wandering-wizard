@@ -2,11 +2,9 @@
 // 방이라는 것이 따로 있지 않다: 그 자리에서 열여섯 쪽과 위로 나가 무엇에 얼마 만에 닿는지로 둘레를 잰다. 위가 트였으면 한데다
 import { between } from '../../0-kernel/sight.js';
 import { chord, depth, sum } from '../../0-kernel/heat.js';
+import { LUNG } from '../../0-kernel/toil.js';
 import { RAYS } from './burn.js';
-// 가만히 앉은 몸이 겉 1㎡ 로 내는 열(W, 1 met) · 숨과 살로 스며 나가는 물이 가져가는 몫(ASHRAE 55)
-export const MET = 58.2,
-  LUNG = 0.25,
-  /* 공기 1㎥ 를 1도 데우는 열(J) · 찬 공기가 잔 빈틈으로 번지는 빠르기(㎡/s) */ AIR = 1200,
+const /* 공기 1㎥ 를 1도 데우는 열(J) · 찬 공기가 잔 빈틈으로 번지는 빠르기(㎡/s) */ AIR = 1200,
   SEEP = 2.2e-5;
 const Q = [[1, 0], [0.9239, 0.3827], [0.7071, 0.7071], [0.3827, 0.9239]],
   /* 옆으로 보는 열여섯 쪽 */ RAY = [...Q, ...Q.map(([a, b]) => [-b, a]), ...Q.map(([a, b]) => [-a, -b]), ...Q.map(([a, b]) => [b, -a])],
@@ -156,7 +154,7 @@ export const make = ({ things, bodies, sky, blocks, rev, burn, cloak, soil, know
         x = th / (depth(m.lead, m.dens, m.c) * DAY);
       /* 두꺼운 벽은 하루의 출렁임을 삼키고, 안에서 난 열도 그 깊이까지만 스민다 */ S.push([A / (IN + (th / m.lead + OUT) / (1 + x)), mean + (out - mean) / (1 + x + (x * x) / 2 + (x * x * x) / 6)]);
     }
-    /* 빛으로 나가는 몫은 벽과 몸이 바로 받는다. 나머지가 공기를 데운다 */ const W = [...burn.fires().map((f) => [f.p, (1 - RAYS) * f.W]), ...burn.hots().map((f) => [f.p, (1 - RAYS) * 2 * f.P]), ...bodies.all().filter((b) => b.alive).map((b) => [things.at(b.k, t).p, MET * (1 - LUNG) * burn.rind(b.k).A])].filter(([q]) => inside(v, q)).map((x) => x[1]),
+    /* 빛으로 나가는 몫은 벽과 몸이 바로 받는다. 나머지가 공기를 데운다 */ const W = [...burn.fires().map((f) => [f.p, (1 - RAYS) * f.W]), ...burn.hots().map((f) => [f.p, (1 - RAYS) * 2 * f.P]), ...bodies.all().filter((b) => b.alive).map((b) => [things.at(b.k, t).p, b.warm * (1 - LUNG)])].filter(([q]) => inside(v, q)).map((x) => x[1]),
       num = sum([...W, ...S.map(([g, T]) => g * (T - out))]),
       all = sum(S.map((x) => x[0])),
       blow = vents(v);
