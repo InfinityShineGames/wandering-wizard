@@ -22,8 +22,8 @@ export const make = (read, submit, truth, known) => {
     const w = things.at(o.k, t),
       p = w.p,
       B = things.boxes(o.k, t),
-      /* 밑에 있는 몸에 먼저 닿는다. 몸은 디딜 면이 아니라, 벌써 닿은 것은 그 옆으로 미끄러져 내린다 */ flesh = from.gap(o.k, B, undefined, under(o.k, p, t).flatMap((b) => things.boxes(b.k, t))),
-      /* 모양의 어디든 먼저 닿는 데까지 */ h = flesh !== null && flesh >= 0.03 ? flesh : from.gap(o.k, B),
+      /* 밑에 있는 몸에 먼저 닿는다. 몸은 디딜 면이 아니라, 벌써 닿은 것은 그 옆으로 미끄러져 내린다 */ flesh = from.gap(o.k, B),
+      /* 모양의 어디든 먼저 닿는 데까지 */ h = flesh !== null && flesh >= 0.03 ? flesh : from.gap(o.k, B, undefined, 1),
       /* 물에 뜨는 것은 물낯까지만 내려간다 */ y = from.float.at(o.k, p),
       far = Math.min(h ?? GONE, y === null ? Infinity : p[1] - y);
     if (far < 0.03) return null;

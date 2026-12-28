@@ -52,7 +52,7 @@ export const make = (read, submit, truth, known) => {
   const down = (x, p, q) => {
     /* 돌려 놓는 것은 점의 밑으로도 내려간다. 가장 낮은 데가 가리킨 데보다 조금 위에 오게 든다 */ const low = Math.min(0, ...shape(x, [0, 0, 0], q).map((b) => b.c[1] - b.e[1])),
       y = p[1] + ABOVE - low,
-      h = from.gap(x.k, shape(x, [p[0], y, p[2]], q), 0, flesh(p, things.form(x.k).reach, x.k).flatMap((o) => things.boxes(o.k, now())));
+      h = from.gap(x.k, shape(x, [p[0], y, p[2]], q), 0);
     return h === null ? null : [p[0], y - h, p[2]];
   };
   const full = (x, L, at) => !x.flows && from.full(x.k, L, at, now());

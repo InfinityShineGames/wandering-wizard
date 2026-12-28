@@ -3,10 +3,12 @@
 import { nowOf } from '../0-kernel/force.js';
 import { chance } from '../0-kernel/rand.js';
 import { NOTURN } from '../0-kernel/shape.js';
+import { grounded } from '../0-kernel/touch.js';
 import { DUNG, lean, ROOT } from '../0-kernel/soil.js';
 export const needs = {
-  read: ['growth.all', 'things.of', 'things.kept', 'things.near', 'things.form', 'things.formOf', 'things.load', 'things.at', 'things.still', 'bodies.of', 'ground.water', 'ground.y', 'ground.moist', 'ground.fed', 'time.now', 'time.seed', 'sky.wind'],
-  submit: ['growth.grow', 'growth.wilt', 'growth.reap', 'growth.seed', 'growth.bud', 'ground.feed', 'things.gain', 'things.lose', 'things.move'],
+  read: ['growth.all', 'things.of', 'things.kept', 'things.near', 'things.form', 'things.formOf', 'things.boxes', 'things.load', 'things.at', 'things.still', 'bodies.of', 'ground.water', 'ground.y', 'ground.moist', 'ground.fed', 'time.now', 'time.seed', 'sky.wind'],
+  submit: ['growth.grow', 'growth.wilt', 'growth.shade', 'growth.reap', 'growth.seed', 'growth.bud', 'ground.feed', 'things.gain', 'things.lose', 'things.move'],
+  on: ['things.place'],
 };
 // 한 번에 세는 동안(초) · 물기가 이만하면 목이 마르다, 이만하면 바싹 말랐다. 볕 좋은 날이 네댓새 이어진 만큼(옛 자료의 닷새). 잠정 · 매달린 것을 떨어뜨리는 바람(m/s). 옛 grown.js 의 값
 const HOUR = 3600,
@@ -39,14 +41,46 @@ export const make = (read, submit, truth, known) => {
     p[1] = ground.y(p[0], p[2]) ?? o.p[1];
     return ['things.gain', { kind: g.kind, n: 1, s: g.s ?? {} }, { p, q: NOTURN }, why.come];
   };
-  // 물건 x 가 포기를 덮은 넓이 a(㎡)와 누르는 힘 press(Pa)
-  const over = (F, p, x, t) => {
-      const f = things.form(x.k),
-        q = things.at(x.k, t).p,
-        w = (i) => Math.max(0, Math.min(p[i] + F.hi[i], q[i] + f.hi[i]) - Math.max(p[i] + F.lo[i], q[i] + f.lo[i]));
-      return { a: w(0) * w(2), press: (things.load(x.k) * 9.8) / Math.max(1e-4, (f.hi[0] - f.lo[0]) * (f.hi[2] - f.lo[2])) };
-    },
-    /* 줄기가 땅을 채운 몫(fill)만큼이 받는다 */ stem = (kind) => ((K) => nowOf(truth.mats[K.mat], { wet: 1 }).hard * (K.fill ?? 1))(known.kinds[kind]);
+  /* 보이지 않는 데(여울, 숲 바닥)에는 모양이 없다 */ const shapeOf = (o) => (known.kinds[o.kind] ? things.formOf(o.kind) : null);
+  // 두 네모 [처음, 끝]이 겹치는 길이
+  const lap = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c)),
+    /* 이 포기 위에 멈춰 있는 것들. 산 몸도 같다 */ above = (o, F, t) => things.near(o.p, F.reach, t).filter((x) => x.at.p && x.at.twig === undefined && x.at.hung === undefined && things.still(x.k)),
+    /* 낱낱이 뭉친 것은 뭉친 것이 눌리는 압력으로 버틴다 */ stem = (kind) => ((m) => nowOf(m.pile ? { ...m, hard: m.pile.hard } : m).hard)(truth.mats[known.kinds[kind].mat]);
+  // 지금 이 포기가 { dark 볕을 못 받는 몫, snap 꺾인 몫 }
+  const pressed = (o, F, t) => {
+    const S = above(o, F, t),
+      size = 4 * F.hi[0] * F.hi[2],
+      over = (c, e) => lap(o.p[0] + F.lo[0], o.p[0] + F.hi[0], c[0] - e[0], c[0] + e[0]) * lap(o.p[2] + F.lo[2], o.p[2] + F.hi[2], c[2] - e[2], c[2] + e[2]);
+    return {
+      /* 땅에 닿아 덮은 것만 본다. 볕과 가림을 제대로 읽는 것은 빛의 법칙이 한다 */ dark: Math.min(
+        1,
+        sum(
+          S.map((x) => {
+            const f = things.form(x.k),
+              q = things.at(x.k, t).p;
+            return q[1] + f.lo[1] - o.p[1] < TOUCH ? lap(o.p[0] + F.lo[0], o.p[0] + F.hi[0], q[0] + f.lo[0], q[0] + f.hi[0]) * lap(o.p[2] + F.lo[2], o.p[2] + F.hi[2], q[2] + f.lo[2], q[2] + f.hi[2]) : 0;
+          }),
+        ) / size,
+      ),
+      /* 땅에 닿은 조각들이 무게를 나눠 싣는다. 누른 힘 ÷ 닿은 넓이가 버티는 압력을 넘으면 그 밑의 줄기가 꺾인다. 줄기마다 버티는 힘이 반쯤씩 다르다 */ snap: Math.min(
+        1,
+        sum(
+          S.map((x) => {
+            const B = things.boxes(x.k, t).filter((b) => grounded(b, ground.y)),
+              press = (things.load(x.k) * 9.8) / Math.max(1e-6, sum(B.map((b) => 4 * b.e[0] * b.e[2])));
+            return sum(B.map((b) => over(b.c, b.e))) * Math.max(0, Math.min(1, press / stem(o.kind) - 0.5));
+          }),
+        ) / size,
+      ),
+    };
+  };
+  // 무엇이 얹히거나 치워진 그 초에: 눌린 데는 그때 꺾이고, 덮인 데는 그때부터 덮인 만큼 센다. 여태 덮여 있던 만큼은 여기서 시든다
+  const shade = (o, F, t) => {
+    const { v: was = 0, t: from = t } = o.dim ?? {},
+      now = pressed(o, F, t),
+      hurt = (was * (t - from)) / HOUR / DARK + Math.max(0, o.live + now.snap - 1);
+    return { now, hurt, ops: now.dark !== was || (was && t > from) ? [['growth.shade', o.k, now.dark, t]] : [] };
+  };
   const day = HOUR / 86400;
   const one = (o, t) => {
     const ops = [],
@@ -55,14 +89,13 @@ export const make = (read, submit, truth, known) => {
       L = things.kept(o.k).filter((x) => x.at.twig === o.k),
       many = (kind) => L.reduce((n, x) => (x.kind === kind ? n + x.n : n), 0);
     const base = o.of !== undefined ? things.of(o.of) : 1,
-      F = !base || !o.kind ? null : o.of !== undefined ? things.form(o.of) : things.formOf(o.kind),
+      F = !base ? null : o.of !== undefined ? things.form(o.of) : shapeOf(o),
       /* 숨 쉬는 데가 물 위에 있어야 산다. 키의 반이 잠기면 모자라기 시작해 다 잠기면 막힌다. 속으로 숨을 나르는 물풀은 제가 견디는 깊이(breathes)가 따로 있다 */ sunk = F ? Math.max(0, Math.min(1, deep / (o.breathes ?? F.hi[1] / 2) - 1)) : 0,
-      /* 땅에 닿아 이 풀을 덮은 것들. 산 몸도 같다. 떠받쳐진 것은 닿지 않는다 */ on = !F || o.of !== undefined ? [] : things.near(o.p, F.reach, t).filter((x) => x.at.p && x.at.twig === undefined && x.at.hung === undefined && things.still(x.k) && things.at(x.k, t).p[1] + things.form(x.k).lo[1] - o.p[1] < TOUCH).map((x) => over(F, o.p, x, t)).filter((x) => x.a > 0),
-      size = F && 4 * F.hi[0] * F.hi[2],
-      /* 덮인 잎은 볕을 못 받아 보름이면 말라 죽는다 */ dark = Math.min(1, sum(on.map((x) => x.a)) / (size || 1)),
-      /* 눌린 줄기는 누른 힘 ÷ 줄기가 받는 넓이가 제 단단함을 넘으면 꺾인다. 줄기마다 버티는 힘이 반쯤씩 다르다 */ snap = Math.min(1, sum(on.map((x) => (x.a / size) * Math.max(0, Math.min(1, x.press / (stem(o.kind) || 1) - 0.5))))),
-      hurt = Math.max(0.024 * sunk + dark / DARK, o.live + snap - 1),
-      ill = !base ? o.live : hurt > 0.001 ? hurt : o.live > 0 && o.live < 1 ? -0.04 * day * (0.5 + o.live) : 0;
+      /* 덮이고 눌린 것 */ D = F && o.of === undefined ? shade(o, F, t) : null,
+      hurt = 0.024 * sunk + (D?.hurt ?? 0),
+      /* 덮이지 않은 데는 도로 자란다 */ heal = o.live > 0 && o.live < 1 && !sunk ? 0.04 * day * (0.5 + o.live) * (1 - (D?.now.dark ?? 0)) : 0,
+      ill = !base ? o.live : hurt - heal;
+    if (D) ops.push(...D.ops);
     if (ill) ops.push(['growth.wilt', o.k, ill]);
     /* 받치던 나무가 없어졌거나 센 바람이 불면 매달린 것이 떨어진다 */ const part = !base ? 1 : sky.wind() >= GALE && o.of !== undefined ? Math.min(0.6, (sky.wind() - 12) / 60) : 0;
     if (part) for (const x of L) {
@@ -115,8 +148,20 @@ export const make = (read, submit, truth, known) => {
     return ops;
   };
   return {
-    run: () => {
+    // moves 이 초에 옮겨진 것들. 없으면 한 분마다의 부름이다
+    run: (moves) => {
       const t = time.now();
+      if (Array.isArray(moves)) {
+        /* 놓인 데와 떠난 데 둘레의 포기 */ const P = moves.flatMap((m) => [m.from?.p && m.from.on === undefined ? m.from.p : null, things.of(m.k)?.at.p ? things.at(m.k, t).p : null].filter(Boolean).map((p) => [p, things.of(m.k) ? things.form(m.k).reach : 1]));
+        if (P.length)
+          for (const o of growth.all()) {
+            const F = o.of !== undefined || !(o.live > 0) ? null : shapeOf(o);
+            if (!F || !P.some(([p, r]) => (p[0] - o.p[0]) * (p[0] - o.p[0]) + (p[2] - o.p[2]) * (p[2] - o.p[2]) < (r + F.reach) * (r + F.reach))) continue;
+            const { hurt, ops } = shade(o, F, t);
+            if (hurt || ops.length) submit([...ops, ...(hurt ? [['growth.wilt', o.k, hurt]] : [])], o.k);
+          }
+        return;
+      }
       if (t % HOUR) return;
       for (const o of growth.all()) {
         const ops = one(o, t);

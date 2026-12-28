@@ -12,7 +12,7 @@ export const r2 = (v) => Math.round(v * 100) / 100,
 // 얼굴을 알아보는 거리(m, 한낮). 잠정
 const FACE = 12,
   /* 이만큼 젖어야 겉이 다 젖은 것이다(heat 와 같은 값) */ SOAKED = 0.2;
-export const needs = { read: ['things.form', 'things.in', 'things.open', 'things.at', 'things.vol', 'things.damp', 'things.mix', 'fire.of', 'sky.air', 'sky.dew', 'from.rain', 'from.burn', 'from.built', 'from.see'] };
+export const needs = { read: ['things.form', 'things.in', 'things.open', 'things.at', 'things.vol', 'things.formOf', 'things.damp', 'things.mix', 'fire.of', 'sky.air', 'sky.dew', 'from.rain', 'from.burn', 'from.built', 'from.see'] };
 export const make = ({ things, fire, sky, from }, truth, known) => {
   const { see } = from,
     T = (o) => truth.kinds?.[o.kind] ?? {},
@@ -68,7 +68,7 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
     if (b && from.burn.shows(o.k)) l.lit = b.ember ? 1 : b.W < 12000 ? 2 : b.W < 200000 ? 3 : 4;
     if (from.rain.drips(o.k)) l.drips = 1;
     if (things.open(o.k)) {
-      /* 속은 눈길이 입을 지나 닿아야 보인다. 못 봤으면 못 봤다고만 온다. 냄새는 안 보여도 난다 */ const s = see.into(v.e, o.k, v.t, v.bow),
+      /* 속은 눈길이 입을 지나 닿아야 보인다. 못 봤으면 못 봤다고만 온다. 냄새는 안 보여도 난다 */ const s = see.into(v.e, o.k, v.t, v.bow, v.k),
         L = [],
         near = dist(see.mouth(o.k, v.t), v.e);
       for (const i of things.in(o.k)) {
@@ -86,6 +86,8 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
   return {
     like,
     look,
+    // 이런 것 n 만큼이 눈에 띄는 크기(m)
+    wide: (kind, n) => (!known.kinds[kind] ? 0 : known.kinds[kind].flows ? 2 * cbrt((n * things.vol(kind, 1)) / 2) : things.formOf(kind).wide),
     whole: (o, v, p) => ({ ...like(o), ...look(o, v, p) }),
     // 가깝고 밝으면 얼굴, 아니면 키와 몸집
     face: (q, d, b) => (d < FACE * Math.min(1, 0.15 + b) ? { face: q.face } : { build: [Math.round(q.tall * 10), q.sex === 'f' ? 1 : 0] }),

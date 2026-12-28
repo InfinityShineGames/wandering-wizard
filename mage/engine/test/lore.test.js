@@ -64,6 +64,15 @@ test('고인 것 속은 깊을수록 다르고, 겪은 깊이 사이는 이어�
   const b = (d) => A().sunk(3, 'lie', d)?.breath ?? 0;
   ok.deepEqual([0.1, 0.2, 0.3, 0.4, 2].map(b).map(Math.round), [200, 400, 800, 1200, 1200]);
 });
+test('처음 맡는 냄새가 나는 것은 똑같은 것이 아니다. 짙을수록 모르고, 딴 냄새면 딴것이다. 번호만으로 다시 안다', () => {
+  const a = A(),
+    k = (look) => a.kin({ like: '알', look }),
+    t = [0, 0.5, 1].map((v) => a.trust(k({ smell: { 쓴내: v } }).i));
+  ok.ok(t[0] === 1 && t[1] < 1 && t[2] < t[1] && t[2] > 0, t.join());
+  ok.notEqual(k({ smell: { 쓴내: 1 } }).i, k({ smell: { 단내: 1 } }).i);
+  ok.equal(a.trust(k({ deep: 1 }).i) < 1, true);
+  ok.deepEqual([k({ t: 500, with: 1, marks: ['ㄱ'] }).i, A().trust(k({ smell: { 쓴내: 1 } }).i)], [0, t[2]]);
+});
 test('몇 번 겪었는지와 해 보니 되던 것을 안다', () => {
   const a = A();
   ok.deepEqual([a.times('e 0'), a.times('e 1'), a.times('l e 1'), a.times('n 2 0.4')], [3, 7, 7, 0]);

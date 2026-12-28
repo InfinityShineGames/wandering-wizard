@@ -130,7 +130,7 @@ export const make = ({ own, go, lift, floors }) => {
                 const i = K.indexOf(h),
                   x = Z[i][0] - A[i][0],
                   z = Z[i][1] - A[i][1];
-                return { ...handOf({ p: at(i, s), q: x * x + z * z > 1e-8 ? facing(x, z) : T.at(h, t).q }, T.form(h).hi[1]), g };
+                return { ...handOf({ p: at(i, s), q: x * x + z * z > 1e-8 ? facing(x, z) : T.at(h, t).q }, T.form(h)), g };
               }),
               o.at.q,
               o.at.low,
