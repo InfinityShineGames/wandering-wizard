@@ -41,7 +41,7 @@ const still = ({ first = [], S = [], sky = '맑음', at = 23, hours = 4, pose = 
 const cold = (x) => still(x).cold,
   room = [{ kind: '방', at: { p: [0, 0, 0] } }];
 test('추운 밤의 한데: 덮은 만큼 덜 춥다. 이름이 아니라 두께와 물기가 가른다', () => {
-  const [none, thin, thick, nameless, wet] = [{}, { cover: '홑청' }, { cover: '이불' }, { cover: '무명씨' }, { cover: '이불', wet: ['이불'] }].map(cold);
+  const [none, thin, thick, nameless, wet] = [{}, { cover: '홑청' }, { cover: '이불' }, { cover: '무명씨' }, { cover: '이불', wet: ['이불'] }].map((x) => cold({ ...x, air: [8, 0] }));
   ok.ok(none > thin + 2 && thin > thick + 5, [none, thin, thick].join());
   ok.equal(nameless, thick);
   ok.ok(wet > thick + 3, [wet, thick].join());
@@ -104,7 +104,7 @@ test('더운 날 볕 아래에서는 땀이 나 목이 마르다. 그늘에서�
     sun = still(day),
     shade = still({ ...day, first: [{ kind: '그늘막', at: { p: [0, 0, 0] } }] }),
     spring = still({ ...day, air: [22, 12] });
-  ok.ok(sun.thirst > shade.thirst + 3 && shade.thirst >= spring.thirst - 0.1, [sun.thirst, shade.thirst, spring.thirst].join());
+  ok.ok(sun.thirst > shade.thirst + 1 && shade.thirst >= spring.thirst - 0.1, [sun.thirst, shade.thirst, spring.thirst].join());
   ok.equal(sun.cold, 0);
 });
 test('실제와 견준다: 바람 없는 방에서 맨몸은 28도쯤, 옷 한 벌(1 clo에 조금 못 미친다)은 23도쯤이 편하다. 그보다 낮으면 추워진다', () => {

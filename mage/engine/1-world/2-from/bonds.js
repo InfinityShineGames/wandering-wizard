@@ -1,28 +1,18 @@
-// 맞닿은 것끼리 열이 건너는 길. 무엇과 얼마나 넓게 닿았고 저마다 얼마나 두꺼운가. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다
-import { touch } from '../../0-kernel/touch.js';
-import { depth, sum } from '../../0-kernel/heat.js';
-import { FLESH } from './cloak.js';
-// 이만큼 떨어져도 닿은 것이다(m) · 마른 겉끼리 닿은 틈이 막는 만큼(㎡·도/W, 100W/㎡·도). 공학 표의 값
-const NEAR = 0.012,
-  ROUGH = 0.01,
-  /* 몸에 닿은 넓이(㎡): 쥔 손바닥, 진 등 */ PALM = 0.015,
-  BACK = 0.1;
-export const make = ({ things, bodies, time, cloak, kinds }) => {
+// 무엇이 무엇에 얼마나 넓게 닿아 있나. 닿은 넓이는 여기서만 잰다: 입은 것도 덮은 것도 깐 것도 기댄 것도 밟은 것도 쥔 것도 돌 위의 돌도 같다
+// 겉의 조각마다 곧게 나가 가장 먼저 만나는 것을 본다. 떨어진 만큼 덜 마주 보고, 그 사이는 틈의 공기가 막는다. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다
+import { depth } from '../../0-kernel/heat.js';
+const /* 이 안의 것을 본다(m) · 산 몸은 따뜻해서 더 멀리까지 본다. 그만큼 벌어지면 마주 보는 몫이 거의 없다 */ WRAP = 0.3,
+  BESIDE = 1.2,
+  /* 땅에 이만큼 붙은 것은 닿은 것이다(m) */ TOUCH = 0.03,
+  /* 틈의 두 겉이 빛으로 주고받는 열(W/㎡·도) · 가만한 공기가 열을 옮기는 빠르기(W/m·도) · 마른 겉끼리 맞닿아도 남는 틈(m): 합쳐 0.01㎡·도/W, 공학 표의 값 */ SHINE = 5,
+  STILL = 0.026,
+  ROUGH = 0.00027,
+  /* 몸의 겉 가운데 한 손바닥의 몫 · 등에 진 것이 닿는 몫(아홉의 법칙: 등은 18%, 지는 데는 그 반) */ PALM = 0.008,
+  BACK = 0.09,
+  /* 옆으로 열이 번지는 만큼을 셀 때의 겉의 열(W/㎡·도) */ AROUND = 8;
+export const make = ({ things, bodies, time, ground, cloak }) => {
   const M = new Map();
   let seen = -1;
-  const thick = (b, n) => Math.abs(b.u[0] * n[0] + b.u[1] * n[1] + b.u[2] * n[2]) * b.h[0] + Math.abs(b.v[0] * n[0] + b.v[1] * n[1] + b.v[2] * n[2]) * b.h[1] + Math.abs(b.w[0] * n[0] + b.w[1] * n[1] + b.w[2] * n[2]) * b.h[2];
-  const wide = (P, n) => {
-    const u = Math.abs(n[1]) < 0.9 ? [n[2], 0, -n[0]] : [1, 0, 0],
-      l = Math.sqrt(u[0] * u[0] + u[2] * u[2]) || 1,
-      v = [n[1] * u[2], n[2] * u[0] - n[0] * u[2], -n[1] * u[0]],
-      far = (x, k) => {
-        const D = P.map((p) => (p[0] * x[0] + p[1] * x[1] + p[2] * x[2]) / k);
-        return Math.max(0.01, Math.max(...D) - Math.min(...D));
-      };
-    return far(u, l) * far(v, l);
-  };
-  const first = (b, c) => (b.c[0] - c.c[0] || b.c[2] - c.c[2] || b.c[1] - c.c[1] || b.e[0] - c.e[0] || b.e[1] - c.e[1] || b.e[2] - c.e[2]) <= 0;
-  const boxes = (k, t) => things.boxes(k, t).map((b, i) => ({ ...b, round: !!things.form(k).parts[i]?.rod }));
   const stale = (t) => {
     if (seen === things.last()) return;
     const m = seen < 0 ? null : things.moved(seen);
@@ -31,56 +21,116 @@ export const make = ({ things, bodies, time, cloak, kinds }) => {
       for (const k of new Set(m.ks)) {
         const p = things.of(k) && things.still(k) ? things.at(k, t).p : null,
           r = p ? things.form(k).reach + things.form(k).wide : 0;
-        for (const [i, v] of M) if (i === k || v.ks.has(k) || (p && (p[0] - v.p[0]) * (p[0] - v.p[0]) + (p[2] - v.p[2]) * (p[2] - v.p[2]) < (v.r + r) * (v.r + r))) M.delete(i);
+        for (const [i, v] of M) if (i === k || v.ks.has(k) || (p && (p[0] - v.mid[0]) * (p[0] - v.mid[0]) + (p[2] - v.mid[2]) * (p[2] - v.mid[2]) < (v.R + BESIDE + r) * (v.R + BESIDE + r))) M.delete(i);
       }
     seen = things.last();
   };
-  // k 에 닿은 것들 [{ k, S 닿은 넓이, mine 제 두께의 반, its 저쪽 두께의 반 }]. 몸에 딸린 것은 그 몸에 닿았다
-  const of = (k) => {
+  // 틈 g m 가 막는 만큼(㎡·도/W)
+  const gap = (g) => 1 / (SHINE + STILL / (Math.max(0, g) + ROUGH));
+  // 너비 w 인 것이 g 만큼 떨어져 마주 보는 몫: 나란한 두 띠가 서로를 보는 만큼. 보는 끝(to)에서 0이 된다
+  const facing = (g, w, to) => {
+    const x = Math.max(0, g) / w,
+      y = Math.max(0, g) / to;
+    return (Math.sqrt(1 + x * x) - x) * Math.max(0, 1 - y * y);
+  };
+  const thin = (k) => {
+    const f = things.form(k);
+    return Math.max(0.05, Math.min(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1], f.hi[2] - f.lo[2]));
+  };
+  // 그것의 겉 { A 넓이, touch 번호 → { S 마주 보는 넓이, R 그 틈이 막는 만큼 }, soil 땅에 닿은 넓이, open 드러난 조각들 [{ a, n, S }] }
+  const view = (k) => {
     const t = time.now(),
-      o = things.of(k),
-      h = o.at.worn ?? o.at.back ?? o.at.hand?.[0];
-    if (h !== undefined) {
-      const A = things.boxes(k, t).reduce((s, b) => s + 8 * (b.h[0] * b.h[1] + b.h[1] * b.h[2] + b.h[0] * b.h[2]), 0),
-        d = Math.min(...things.boxes(k, t).map((b) => Math.min(...b.h)));
-      return bodies.of(h) ? [{ k: h, S: Math.min(A / 2, o.at.worn !== undefined ? 1 : o.at.back !== undefined ? BACK : PALM), mine: o.at.worn !== undefined ? things.dry(k) / (cloak.of(o).dens * 2 * Math.max(0.1, A)) : d, its: 0.01 }] : [];
-    }
-    if (!things.still(k)) return [];
+      o = things.of(k);
     stale(t);
     const was = M.get(k);
-    if (was) return was.L;
-    const p = things.at(k, t).p,
-      f = things.form(k),
-      by = new Map();
-    for (const q of things.near(p, f.reach + 0.05, t)) {
-      if (q.k === k || !things.still(q.k) || q.at.hung !== undefined || q.at.twig !== undefined || (kinds[q.kind].flows && f.flows)) continue;
-      for (const b of boxes(k, t))
-        for (const c of boxes(q.k, t)) {
-          if (Math.abs(b.c[0] - c.c[0]) > b.e[0] + c.e[0] + NEAR || Math.abs(b.c[1] - c.c[1]) > b.e[1] + c.e[1] + 0.03 || Math.abs(b.c[2] - c.c[2]) > b.e[2] + c.e[2] + NEAR) continue;
-          /* 어느 쪽에서 재도 같다 */ const x = first(b, c) ? touch(b, c) : touch(c, b);
-          if (!x || !(x.d > -NEAR || Math.abs(x.n[1]) > 0.95)) continue;
-          const S = wide(x.P, x.n) * (b.round || c.round ? 0.3 : 1),
-            g = by.get(q.k);
-          if (!g) by.set(q.k, { k: q.k, S: [S], mine: thick(b, x.n), its: thick(c, x.n) });
-          else {
-            g.S.push(S);
-            g.mine = Math.min(g.mine, thick(b, x.n));
-            g.its = Math.min(g.its, thick(c, x.n));
-          }
+    if (was && was.at === o.at && was.form === things.form(k) && was.n === o.n) return was;
+    const body = !!bodies.of(k),
+      C = cloak.around(k, t, WRAP, WRAP, body ? BESIDE : WRAP),
+      n = things.form(k).flows ? 1 : o.n,
+      touch = new Map(),
+      open = [];
+    let A = 0,
+      soil = 0;
+    for (const { a, n: u, S: S0, H } of C.L) {
+      const S = S0 * n,
+        g = u[1] < -0.3 ? (a[1] - (ground.y(a[0], a[2]) ?? -1e9)) / -u[1] : Infinity,
+        x = H[0];
+      A += S;
+      if (g < TOUCH && g <= (x?.gap ?? Infinity) + 1e-6) {
+        soil += S;
+        continue;
+      }
+      let s = 0;
+      if (x) {
+        const [pass, path] = cloak.airs(things.of(x.k), x.fill ?? 1, x.thick);
+        /* 성긴 것은 그 사이로 바람이 든다. 불을 덮을 때와 같은 틈이다 */ s = S * facing(x.gap, body && bodies.of(x.k) ? thin(x.k) : Math.max(thin(x.k), Math.sqrt(S0)), body && bodies.of(x.k) ? BESIDE : WRAP) * (path || bodies.of(x.k) ? 1 : 1 - pass);
+        if (s > 1e-6) {
+          const y = touch.get(x.k) ?? touch.set(x.k, { S: 0, R: 0 }).get(x.k);
+          y.R = (y.R * y.S + gap(x.gap) * s) / (y.S + s);
+          y.S += s;
         }
+      }
+      if (S - s > 1e-9) open.push({ a, n: u, S: S - s });
     }
-    const L = [...by.values()].map((x) => ({ ...x, S: sum(x.S) })).sort((a, b) => a.k - b.k);
-    M.set(k, { L, ks: new Set(L.map((x) => x.k)), p, r: f.reach + 0.05 });
-    return L;
+    const v = { at: o.at, form: things.form(k), n: o.n, A, touch, soil, open, ks: new Set([...C.ks, ...touch.keys()]), mid: C.mid, R: C.R };
+    if (things.still(k)) M.set(k, v);
+    return v;
   };
-  return {
-    of,
-    // 닿은 데를 지나 1도에 건너는 열(W/도). 산 몸은 살과 입은 것까지 지난다. 손은 맨손이다
-    pass: (k, x) => {
-      const a = cloak.of(things.of(k)),
-        b = cloak.of(things.of(x.k));
-      const flesh = (h, o) => (bodies.of(h)?.alive ? FLESH + (o.at.hand ? 0 : cloak.clad(h)) : 0);
-      return x.S / (flesh(k, things.of(x.k)) + flesh(x.k, things.of(k)) + Math.min(x.mine, depth(a.lead, a.dens, a.c)) / a.lead + Math.min(x.its, depth(b.lead, b.dens, b.c)) / b.lead + ROUGH);
-    },
+  const skin = (k) => things.form(k).skin * (things.form(k).flows ? 1 : things.of(k).n);
+  // 둘이 맞닿은 { S, R } 나 null. 작은 쪽에서 잰다. 어느 쪽에서 물어도 같다
+  const pair = (k, j) => {
+    const [a, b] = [things.of(k), things.of(j)],
+      held = (o, h) => (o.at.worn === h || o.at.back === h || o.at.hand?.includes(h) ? h : 0);
+    for (const [o, h] of [[a, j], [b, k]])
+      if (held(o, h)) {
+        const B = view(h).A;
+        return { S: o.at.worn === h ? B : Math.min(skin(o.k) / 2, (o.at.back === h ? BACK : PALM) * B), R: gap(0) };
+      }
+    if (!things.still(k) || !things.still(j)) return null;
+    const [u, v] = [view(k), view(j)],
+      x = u.touch.get(j),
+      y = v.touch.get(k);
+    if (!x && !y) return null;
+    if (Math.abs(u.A - v.A) < 1e-9) return x && (!y || x.S >= y.S) ? x : y;
+    const [me, it, A] = u.A < v.A ? [x, y, u.A] : [y, x, v.A];
+    return me ?? { S: Math.min(it.S, A / 2), R: it.R };
   };
+  // 그것에 닿은 것들 [{ k, S 넓이, R 틈이 막는 만큼 }]
+  const of = (k) => {
+    const o = things.of(k),
+      h = o.at.worn ?? o.at.back ?? o.at.hand?.[0],
+      ks = h !== undefined ? (o.at.hand ?? [h]) : [...(things.still(k) ? view(k).ks : []), ...(bodies.of(k) ? things.kept(k).filter((x) => x.at.worn !== undefined || x.at.back !== undefined || x.at.hand).map((x) => x.k) : [])];
+    return [...new Set(ks)]
+      .sort((a, b) => a - b)
+      .flatMap((j) => {
+        const x = j !== k && things.of(j) ? pair(k, j) : null;
+        return x ? [{ k: j, ...x }] : [];
+      });
+  };
+  // 가장 큰 덩이의 얇은 쪽 반(m)
+  const slim = (k) => Math.min(...things.form(k).boxes.reduce((a, b) => (b.h[0] * b.h[1] * b.h[2] > a.h[0] * a.h[1] * a.h[2] ? b : a)).h);
+  // 겉에서, 함께 뜨거워지는 껍질의 가운데까지가 막는 만큼(㎡·도/W). 성긴 것은 데울 것이 적어 깊이 든다
+  const half = (k) => {
+    const o = things.of(k),
+      m = cloak.of(o);
+    if (o.at.worn !== undefined) return things.dry(k) / (m.dens * Math.max(0.1, view(o.at.worn).A)) / m.lead / 2;
+    const f = things.form(k),
+      dens = f.flows ? m.dens : Math.min(m.dens, (1000 * f.kg) / Math.max(1e-6, f.bulk));
+    return Math.min(slim(k), depth(m.lead, dens, m.c)) / m.lead / 2;
+  };
+  // 한쪽 겉이 데워진 것의 그 껍질에서 건너편 겉까지가 막는 만큼. 이쪽 것과 더하면 두께 전부다
+  const far = (k) => (2 * slim(k)) / cloak.of(things.of(k)).lead - half(k);
+  // 넓이 S 로 닿은 데를 데우면 [넓이로 얼마, 두께로 얼마] 가 함께 데워지나. 열은 √(빠르기 × 두께 ÷ 겉의 열) 만큼 옆으로 번지고, 누운 두어 시간에 스민 깊이까지만 든다
+  const share = (k, S) => {
+    const o = things.of(k),
+      f = things.form(k),
+      m = cloak.of(o),
+      h = slim(k),
+      w = Math.sqrt(S) + 2 * Math.sqrt((m.lead * 2 * h) / AROUND),
+      d = depth(m.lead, f.flows ? m.dens : Math.min(m.dens, (1000 * f.kg) / Math.max(1e-6, f.bulk)), m.c);
+    return [Math.min(1, (w * w) / Math.max(1e-6, skin(k) / 2)), /* 알갱이나 올로 된 것은 켜를 따로 적지 않으므로 여기서 가른다 */ f.half[0] <= d ? Math.min(1, d / h) : 1];
+  };
+  // 공기에 드러난 넓이. 몸에 딸린 것은 닿은 데를 뺀 나머지다
+  const bare = (k) => (things.still(k) ? view(k).open.reduce((s, x) => s + x.S, 0) : Math.max(0, skin(k) - of(k).reduce((s, x) => s + x.S, 0)));
+  return { of, view, bare, half, far, share, gap };
 };

@@ -1,7 +1,7 @@
 // 겉의 둘레를 무엇이 얼마나 감쌌나. 겉의 조각마다 곧게 나가 무엇에 얼마 만에 닿고 얼마나 두꺼운지를 본다
 // 불을 덮은 재도, 화덕의 돌벽도, 자는 사람 위의 천도, 곁에 누운 몸도 묻는 것은 틈과 두께와 재질뿐이다
 import { boxOf, heap, spanAt } from '../../0-kernel/shape.js';
-import { chord, depth, sum } from '../../0-kernel/heat.js';
+import { chord, depth } from '../../0-kernel/heat.js';
 const /* 물이 열을 나르는 빠르기(W/m·도, 공학 표) · 얹은 천이 늘어져 닿는 틈(m) */ WET = 0.6,
   HANG = 0.02,
   /* 입은 것 한 겹 밑에 갇힌 공기가 막는 만큼(㎡·도/W). 얇은 옷 한 겹이 0.2 ~ 0.25 clo 다 */ LAYER = 0.03;
@@ -131,7 +131,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
     }
     return { L: F, near, ks: new Set(near.map((x) => x.k).concat(over.map((x) => x.k))), mid, R };
   };
-  // 입은 것이 막는 만큼(㎡·도/W). 온몸에 고루 펴진다. 젖으면 덜 막는다
-  const clad = (k, A = faces(k, 0).reduce((s, f) => s + f.S, 0)) => sum(things.worn(k).map((w) => ((m) => things.dry(w.k) / (m.dens * A) / m.lead + LAYER * (1 - (w.s.wet ?? 0)))(of(w))));
-  return { of, airs, around, clad, earth: EARTH, /* 땅에 닿은 데의 두께 ÷ 빠르기(㎡·도/W) */ soil: depth(EARTH.lead, EARTH.dens, EARTH.c) / EARTH.lead };
+  // 입은 것들. 살에 가까운 것부터: 얇은 것 위에 두꺼운 것을 겹쳐 입는다
+  const layers = (k) => things.worn(k).sort((a, b) => things.dry(a.k) - things.dry(b.k) || (a.s.wet ?? 0) - (b.s.wet ?? 0) || (a.s.heat ?? 0) - (b.s.heat ?? 0));
+  return { of, airs, around, layers, LAYER, earth: EARTH, /* 땅에 닿은 데의 두께 ÷ 빠르기(㎡·도/W) */ soil: depth(EARTH.lead, EARTH.dens, EARTH.c) / EARTH.lead };
 };
