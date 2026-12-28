@@ -92,6 +92,16 @@ test('놓치는 자는 무게와 하나다: 덜 아프면 가벼운 것은 쥐�
   /* 같은 쇠, 같은 온도라 같은 만큼 아프다. 0.2kg 과 4kg */ ok.deepEqual([hold('쇠알', { T: 59.5 }).held, hold('쇠공', { T: 59.5 }).held], [1, 0]);
   /* 끝까지 아프면 몇 그램짜리도 놓친다. 안 뜨거우면 무거워도 쥐고 있다 */ ok.deepEqual([hold('쇠알', { T: 90 }).held, hold('부스러기', { T: 300 }).held, hold('부스러기').held, hold('쇠공', { T: 30 }).held], [0, 0, 1, 1]);
 });
+test('무엇에 상했든 팔이 아프면 같은 길로 놓친다. 다리가 아픈 것으로는 안 놓친다', () => {
+  const run = (where) => {
+    const w = set([{ kind: '쇠공', at: { p: [-0.1, 0, 0.35] } }], { people: [who([0, 0, 0], 'stand')], plans: { 1: [[rest(2), grip([-0.1, 0, 0.35], '쇠공'), rest(1e6)]] } });
+    w.run(10);
+    w.bench.sub.submit([['bodies.hurt', w.k(1), where, 90]], 0);
+    w.run(5);
+    return w.T.held(w.k(1)).length;
+  };
+  ok.deepEqual([run('arm'), run('leg')], [0, 1]);
+});
 test('언 쇠도 같은 길이다: 아파서 손이 펴지고, 닿아 있으면 살이 언다. 같은 온도의 나무에는 안 언다', () => {
   const iron = hold('쇠공', { T: -45 }),
     wood = hold('토막', { T: -45 });
