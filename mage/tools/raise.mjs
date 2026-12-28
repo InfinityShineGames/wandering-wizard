@@ -18,8 +18,8 @@ const HOUR = 3600,
   NIGHT = 14 * HOUR,
   FAR = 6,
   /* 불 곁에 두어 볼 때 겉에서 겉까지(m). 이만큼이면 숯 하나로 속까지 익고, 이 다섯 배면 날것 그대로다 */ BY = 0.04,
-  /* 한 가지에서 겪어 볼 모습의 수: 가장 다른 것부터, 두 눈금 남짓은 달라야. 그 가운데 서로 대어 보는 것은 한 칸이 통째로 다른 것까지. 넓힐수록 잘 알고 오래 걸린다. 잠정 */ LOOKS = [12, 2.5 * NOTCH],
-  MEETS = [8, 4 * NOTCH],
+  /* 한 가지에서 겪어 볼 모습의 수: 가장 다른 것부터, 두 눈금 남짓은 달라야. 그 가운데 서로 대어 보는 것은 한 칸이 통째로 다른 것까지. 넓힐수록 잘 알고 오래 걸린다. 잠정 */ LOOKS = [10, 2.5 * NOTCH],
+  MEETS = [5, 4 * NOTCH],
   /* 덮어 두고 걷어 보기까지 · 삼킨 뒤, 떠난 뒤 지켜보는 동안(초) */ LONG = 6 * HOUR,
   /* 이만큼은 달라져야 느낀다 */ FEEL = 1,
   /* 몸에 댈 때 쓰는 몸: 모두 어중간하게 아쉽다 */ BODY = { hunger: 50, thirst: 50, tired: 50, sleepy: 60, cold: 40, sore: 40 },
@@ -110,7 +110,7 @@ export const make = (land, only) => {
     const out = [];
     let was = '';
     const note = () => {
-      const n = w.bench.sense.near(w.k(1)),
+      const n = me && w.bench.sense.near(w.k(1)),
         s = me ? null : w.bench.sense.round(w.k(1)),
         /* 달라져 딴것이 되었으면 그 자리에 있는 것이 그것이다 */ o = me ? null : (s.things.find((x) => (x.i !== undefined ? x.i === 0 && x.like === undefined : x.like === a.like && Math.abs(x.p[0]) < 0.5)) ?? s.things.find((x) => x.i === undefined && !(b && x.like === b.like && Math.abs(x.p[0] - side) <= Math.abs(x.p[0])) && Math.abs(x.p[0]) < 0.3 && Math.abs(x.p[2]) < 0.3)),
         /* 가려서 안 보이는 것은 없어진 것이 아니다. 앞에 본 대로 둔다 */ hid = !me && !o && !!T.of(I[0]),
@@ -447,8 +447,9 @@ export const work = (Q, S, A, near) => {
       return l.length || then.length ? [{ a: i, sky, runs: 1, l, ...(then.length ? { then } : {}) }] : [];
     });
   };
-  // 서로 대어 보기. 한 칸이 통째로 다른 모습끼리만(pair)
-  const things = (i, n, was) => {
+  // 서로 대어 보기. 한 칸이 통째로 다른 모습끼리만(pair). c 대는 쪽의 묶음: 몫을 잘게 나눠 끊겨도 덜 잃는다
+  const G = [...new Set(S.map((o) => o.g))];
+  const things = (i, c, n, was) => {
     const a = S[i],
       air = A.day(n),
       out = [];
@@ -456,7 +457,7 @@ export const work = (Q, S, A, near) => {
     const lone = path(base({ a, air, sec: HOUR }), a, i),
       one = (j, put) => {
         const T = R.trial({ a, b: S[j], put, air, sec: HOUR }),
-          /* 그냥 두어도 그때 그렇게 되던 것은 댄 것이 한 일이 아니다 */ then = path(T, a, i).filter(([t, k]) => !lone.some(([u, q]) => q === k && Math.abs(u - t) <= 120)),
+          /* 그냥 두어도 그 무렵 그렇게 되던 것은 댄 것이 한 일이 아니다 */ then = path(T, a, i).filter(([t, k]) => !lone.some(([u, q]) => q === k && Math.abs(u - t) <= Math.max(120, u / 4))),
           /* 안 보이게 됐으면 한참 뒤에 걷어 본다. 묻힌 것인지 꺼진 것인지는 걷어 봐야 안다 */ hid = a.fire && !S[j].fire && T.dim ? R.trial({ a, b: S[j], put, air, sec: LONG + 600, leave: LONG, step: 300 }).at(-1)[1].lit : null;
         if (!then.length && !hid) return 0;
         out.push({ x: { a: i, b: j, put }, then, ...(hid ? { back: { lit: hid, at: LONG } } : {}) });
@@ -468,7 +469,7 @@ export const work = (Q, S, A, near) => {
     }
     const seen = new Set();
     S.forEach((b, j) => {
-      if (!b.pair) return;
+      if (!b.pair || b.g !== G[c]) return;
       /* 많고 적음만 다른 것은 하나에서 무슨 일이 있어야 마저 댄다 */ const kin = S.findIndex((q) => q.like === b.like && same(q.look && { ...q.look, n: 0 }) === same({ ...b.look, n: 0 }));
       if (kin < j && !seen.has(kin)) return;
       const before = out.length;
@@ -611,14 +612,15 @@ const main = async ([land, how, ...rest]) => {
       ...span(TIMES, (n) => ({
         name: `${n + 1}판`,
         /* 오래 걸리는 것부터 */ jobs: () => {
-          const S = all().map((o, i) => [o.fire ? 0 : 1, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i]) => i);
-          return [`bare.${n}`, ...S.flatMap((i) => [`t${i}.${n}`, `b${i}.${n}`]), ...(n ? [] : S.flatMap((i) => [`a${i}.0`, `p${i}.0`]))];
+          const L = all(),
+            S = L.map((o, i) => [o.fire ? 0 : 1, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i]) => i);
+          return [`bare.${n}`, ...S.flatMap((i) => [`b${i}.${n}`, ...(L[i].pair ? G.map((_, c) => `t${i}_${c}.${n}`) : [])]), ...(n ? [] : S.flatMap((i) => [`a${i}.0`, `p${i}.0`]))];
         },
         run: (name) => {
           W ??= work(R, all(), airs(lives()), sky().near);
           const c = name.split('.')[0],
-            i = +c.slice(1);
-          return c === 'bare' ? W.bare(n) : c[0] === 'a' ? W.still(i) : c[0] === 'p' ? W.hands(i) : { t: W.things, b: W.body }[c[0]](i, n, past(c, n));
+            [i, j] = c.slice(1).split('_').map(Number);
+          return c === 'bare' ? W.bare(n) : c[0] === 'a' ? W.still(i) : c[0] === 'p' ? W.hands(i) : c[0] === 't' ? W.things(i, j, n, past(c, n)) : W.body(i, n, past(c, n));
         },
       })),
     ];
@@ -655,7 +657,7 @@ const main = async ([land, how, ...rest]) => {
         /* via 서로 대어 본 것 가운데 가장 가까운 것 */ look: look.map((l, i) => ({ ...l, ...(S[i].pair ? {} : { via: via(i) }) })),
         skies,
         hours,
-        things: [...P('a'), ...S.flatMap((_, i) => past('t' + i, n).flatMap(met))],
+        things: [...P('a'), ...S.flatMap((q, i) => (q.pair ? G.flatMap((_, c) => past(`t${i}_${c}`, n).flatMap(met)) : []))],
         body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.l.length || r.late || r.turn || r.sleep),
         hands: P('p'),
         law: { ...(how === 'all' ? { all: 1 } : {}), things: law, body: law },
