@@ -1,6 +1,6 @@
 // 값(docs/BIG.md 의 ㄹ). 앞날에 견딜 것을 때로 쌓아 더한 것. 무엇을 할지는 말하지 않는다. 자는 worth.js 하나다
 // 셈은 몸 하나를 읽는다. 나도 몸이고, 떠올린 남의 몸도 몸이다
-import { DAY } from './recall.js';
+import { DAY, GULP, BITES } from './recall.js';
 import { toil, pile, press, brim, weight, ALL, tour } from './worth.js';
 import { once } from './once.js';
 import { MEND, HAND } from './ahead.js';
@@ -11,7 +11,7 @@ import { STUFFED } from '../0-kernel/body.js';
 export const /* 한 번에 할 수 있는 만큼 가운데 얼마나 할지 견주는 몫들 */ SHARE = [0.1, 0.2, 0.35, 0.5, 0.75, 1];
 export const make = (C, X, R, B, F) => {
   const A = C.lore;
-  const { sky, bare, best, rise, kept, later, mine, sleeps, DARK, LIGHT, lidded, under, eats, gaps, beside, laidOn, byMouth, belief } = R;
+  const { sky, bare, best, rise, kept, later, mine, sleeps, DARK, LIGHT, lidded, under, eats, gaps, beside, laidOn, byMouth, belief, flows } = R;
   const { left, state, spots, rates, world, sorted, ways, view, tried, spot, mouths, due, still } = F;
   const { felt, N, base, things, wide, search, borne, size, dim, bares } = B;
   /* 앞날을 얼마나 무겁게 보나(분). 성미가 급하면 가볍게 본다 */
@@ -193,15 +193,17 @@ export const make = (C, X, R, B, F) => {
     /* 삼키거나 제 몸으로 하는 것 모두 */ const O = mouths(m, T, p, 1)
         .filter((o) => (o.self || m.self.belly < STUFFED) && o.from < o.to)
         .map((o) => ({ o, use: o.self ? 0 : price(o.make?.a ?? o.t) })),
+      /* 한 번에 삼킬 수 있는 가장 많은 만큼 */ most = (o) => (o.self ? 1 : Math.min(o.make ? 1 : o.t.n, flows(o.t?.s ?? o.make.a.s) ? GULP : BITES)),
       /* 느낌 g 를 푸는 길들. 싼 것부터 { K 한 번 나서는 데 드는 것, k 하나 푸는 데 축나고 드는 것, s 한 분에 풀리는 만큼, lag 풀리기 시작하기까지, c 분마다 드는 것, at 이만큼이면 갈 때, none 아는 길이 없다 }. 풀고 있는 동안은 딴 일을 못 하므로 드는 것은 매이지 않은 분마다로 센다: 느리게 푸는 길일수록 비싸다. 모든 면에서 못한 길은 뺀다 */ roads = (g) =>
         once(m, 'roads ' + g, () => {
           const r = r0(g),
             u = usual(m),
-            by = (K, B, k, s, lag, x) => ((n) => ((q) => ({ K: K + B.reduce((a, [b]) => a + b, 0), k, s, lag, c: q.c * n + k * Math.max(0, r), at: q.at, ...x }))(tour(K / n, B.map(([b, room]) => [b / n, room / n]), r, will(m))))(1 + Math.max(0, r) / s);
+            by = (K, k, s, lag, x) => ((n) => ((q) => ({ K, k, s, lag, c: q.c * n + k * Math.max(0, r), at: q.at, ...x }))(tour(K / n, [], r, will(m))))(1 + Math.max(0, r) / s),
+            /* 함께 오는 해는 한 번에 삼킬 만큼에서 하나 푸는 데 드는 몫으로. 줄곧 앓는 것보다 더 잃지는 않는다 */ harm = (o, K) => ((at) => toll(m, o.e, o.self ? 1 : Math.min(most(o), Math.max(SHARE[0] * most(o), at / -o.e[g]))).reduce((s, [b, room]) => s + Math.min(b / at, r > 0 ? room / r : Infinity), 0))(tour(K, [], Math.max(1e-6, r), will(m)).at);
           return [
-            ...O.filter(({ o }) => !o.odd && o.e[g] < 0 && o.from <= 0).map(({ o, use }) => by(u * (o.min - o.sec), toll(m, o.e), (use + u * o.sec) / -o.e[g], -o.e[g] / Math.max(HAND, o.sec), o.min - o.sec)),
-            ...S.filter(({ o, e }) => !o.odd && e[g] < 0).map(({ o, e }) => by(u * Math.max(HAND, o.min), [], 0, -e[g], o.min)),
-            by(u * search(m, g), [], 0, 100 / HAND, search(m, g), { none: 1 }),
+            ...O.filter(({ o }) => !o.odd && o.e[g] < 0 && o.from <= 0).map(({ o, use }) => ((K) => by(K, (use + u * o.sec) / -o.e[g] + harm(o, K), -o.e[g] / Math.max(HAND, o.sec), o.min - o.sec))(u * (o.min - o.sec))),
+            ...S.filter(({ o, e }) => !o.odd && e[g] < 0).map(({ o, e }) => by(u * Math.max(HAND, o.min), 0, -e[g], o.min)),
+            by(u * search(m, g), 0, 100 / HAND, search(m, g), { none: 1 }),
           ]
             .sort((a, b) => a.c - b.c)
             .filter((a, i, L) => !L.slice(0, i).some((b) => b.K <= a.K && b.k <= a.k && b.s >= a.s && b.lag <= a.lag));
@@ -285,7 +287,7 @@ export const make = (C, X, R, B, F) => {
           return u + (good * (here - owe(g, cap(x - d)))) / 6 - (bad * (owe(g, cap(x + d)) - here)) / 6 + (good * Math.max(0, now - then) * ahead(m)) / 6;
         }, 0);
       };
-    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, roads, gain, late, pace, hold, luck, ahead: ahead(m) };
+    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, most, roads, gain, late, pace, hold, luck, ahead: ahead(m) };
   });
   return { will, savor, usual, bear, living, tally };
 };

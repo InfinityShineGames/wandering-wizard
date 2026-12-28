@@ -6,7 +6,7 @@ import { more } from './tools.js';
 import { stands, parted } from '../0-kernel/yields.js';
 const N = 32,
   kinds = { ...more.kinds, 큰돌: { mat: '돌', parts: [{ block: [0, 0.35, 0], h: [0.35, 0.35, 0.35] }], fill: 0.9 }, 돌멩이: { mat: '돌', parts: [{ block: [0, 0.03, 0], h: [0.03, 0.03, 0.03] }] }, 토막: { mat: '나무', parts: [{ rod: [[-0.6, 0.1, 0], [0.6, 0.1, 0]], r: 0.1 }] }, 판돌: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.9, 0.15, 0.9] }] }, 울: { mat: '나무', parts: [{ block: [0, 1.2, 0], h: [2, 1.2, 0.05] }] } },
-  mats = { ...more.mats, 물: { dens: 1000, hard: 200, boils: 100 } },
+  mats = { ...more.mats, 물: { dens: 1000, hard: 200, of: { 물: 1 } } },
   M = { ...more, kinds, mats };
 // 가운데에 깊이 d 인 네모난 못(한 변 6m). 물낯은 땅보다 10cm 낮다
 const pond = (d) => {

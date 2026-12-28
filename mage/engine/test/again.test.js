@@ -10,7 +10,7 @@ const calm = (name, w, hours, what = /^(grip|lay:)|^(?!part).*!$/) => {
   for (let t = 0; t < hours * 6; t++) {
     w.run(600);
     const n = tale(w).n;
-    for (const k in n) if (what.test(k)) ok.ok(n[k] <= MANY, `${name}: ${Math.round(((t + 1) / 6) * 10) / 10}시간에 ${k} ${n[k]}번`);
+    /* 쥐어서 먹은 것은 헛돈 것이 아니다 */ for (const k in n) if (what.test(k)) ok.ok(n[k] - (n[k.replace('grip', 'gulp')] ?? 0) * k.startsWith('grip') <= MANY, `${name}: ${Math.round(((t + 1) / 6) * 10) / 10}시간에 ${k} ${n[k]}번`);
   }
 };
 // 물건을 옆으로 long 배, 위로 tall 배, 막대의 굵기와 밑판을 thick 배
