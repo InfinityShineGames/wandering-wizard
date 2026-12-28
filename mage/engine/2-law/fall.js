@@ -67,7 +67,7 @@ export const make = (read, submit, truth, known) => {
       const q = s.sea ? top : s.k ? p : [p[0], ground.y(p[0], p[2]) ?? p[1], p[2]];
       const pair = [k, s.k, ...q].join();
       ops.push(['blows.put', { on: s.k, p: q, dir: [0, -1, 0], J: s.J, P: s.k ? Math.sqrt(2 * s.J * kg) : 0, v: s.v, foot, hard: s.mine, round: from.round(k), with: like(k), pair, ...(s.sea ? { sea: 1 } : {}) }]);
-      if (!b || h <= 0.3) continue;
+      if (!b) continue;
       const E = plunge(things.kg(k), h, things.pose(k), { load: kg, bent: b.alive && !b.asleep && !s.sea ? legs(b) : 0 });
       for (const part of Object.keys(E)) if (E[part] > 1) ops.push(['blows.put', { on: k, p: things.at(k, time.now()).p, dir: [0, 1, 0], J: (E[part] * s.J) / J, P: 0, hard: s.hard, part, fell: 1, pair }]);
     }
