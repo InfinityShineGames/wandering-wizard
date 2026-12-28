@@ -365,14 +365,14 @@ export const make = (C, M, W, X) => {
   const spots = (m, T, from, night, guess) => {
     const L = [],
       I = sorted(m, T),
-      wraps = I.wrap.filter((t) => t.from === 0 && A.grips(t.kin) && Object.values(laidOn(m, t.kin, 'over') ?? {}).some((v) => v < 0)).sort((a, b) => walk(m, from, a.p) - walk(m, from, b.p)),
+      wraps = I.wrap.filter((t) => t.from === 0 && A.grips(t.kin) && Object.values(laidOn(m, t.kin, 'over') ?? {}).some((v) => v < 0)).map((t) => ({ t, k: hard(m, 'grip', t, walk(m, from, t.p)) })).sort((a, b) => a.k - b.k),
       put = (p, x, min) => {
         const w = x.bed ? null : pool(m, p);
         if (w !== null && !laidOn(m, w, 'under')) x = { ...x, odd: 'u ' + A.same(w) };
         for (const pose of ['sit', 'lie']) {
           if (x.bed && pose !== 'lie') continue;
           L.push({ p, pose, ...x, min });
-          if (pose === 'lie' && wraps[0]) L.push({ p, pose, ...x, wrap: wraps[0], min: min - walk(m, from, p) + walk(m, from, wraps[0].p) + walk(m, wraps[0].p, p) + 2 * HAND });
+          if (pose === 'lie' && wraps[0]) L.push({ p, pose, ...x, wrap: wraps[0].t, min: min - walk(m, from, p) + wraps[0].k + walk(m, wraps[0].t.p, p) + HAND });
         }
       };
     put(from, {}, 0);
@@ -979,7 +979,7 @@ export const make = (C, M, W, X) => {
       const q = rule(g),
         soon = Math.min(...O.filter(({ o }) => !o.odd && !o.make && o.e[g] < 0 && o.from > 0).map(({ o }) => o.from));
       wait.push((q.at - G[g]) / r, ...(soon < Infinity ? [soon] : []));
-      /* 푸는 길을 모르면 찾아 나선다. 가 볼 데가 있을 때만 */ if (q.none && G[g] >= q.at) put({ lead: g, v: gain([[R0, search(m, g)]], { [g]: -100 }, v * search(m, g)) / search(m, g), add: () => seek(m, x, g, r) });
+      /* 푸는 길을 모르면 찾아 나선다. 가 볼 데가 있을 때만 */ if (q.none && G[g] >= q.at) put({ lead: g, v: gain(lasting(p, 'stand', R0, 0, search(m, g)), { [g]: -100 }, v * search(m, g)) / search(m, g), add: () => seek(m, x, g, r) });
     }
     /* 삼키기와 제 몸으로 하는 것. 얼마나 할지도 견준다 */ for (const { o, use } of O) {
       const name = keyOf(o),
@@ -991,7 +991,7 @@ export const make = (C, M, W, X) => {
         const add = Object.fromEntries(Object.entries(o.e).filter(([g]) => g !== 'sec').map(([g, k]) => [g, k * n])),
           L = lead(add),
           w = use * n + v * ((o.min - o.sec) * X.spent(m, L.g ?? 'odd', name) + o.sec * n) + (o.make ? spoil(o.make) : 0),
-          u = gain([[R0, D + o.sec * n]], add, w) + (o.odd ? luck(o.odd, n, v * o.min, o.t.s) : 0);
+          u = gain(lasting(p, 'stand', R0, 0, D + o.sec * n), add, w) + (o.odd ? luck(o.odd, n, v * o.min, o.t.s) : 0);
         if (!best || u > best.u) best = { u, n, add, g: L.g ?? 'odd', D: D + o.sec * n };
       }
       if (!best) continue;

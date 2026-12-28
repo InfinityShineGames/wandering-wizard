@@ -1,29 +1,31 @@
 // 물에 뜨고 떠내려간다. 물이 띄우는 것은 물낯까지 오르고, 흐르는 물은 뜬 것과 버티지 못하는 것을 데려간다. 땅에 박힌 것은 흙이 붙드는 힘보다 세게 당겨야 간다. 땅의 끝을 지나면 떠난 것이다
 export const needs = {
-  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root'],
+  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'sky.blows', 'from.breeze', 'from.currents', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root'],
   submit: ['things.move', 'things.lose'],
 };
 const G = 9.8,
-  /* 물이 미는 힘 ½ρCd, Cd 1.1 · 바닥에 문지르는 만큼 · 몇 초마다 물길을 다시 보나 · 이보다 느리면 떠 있을 뿐이다(m/s). 옛 엔진의 값 */ PUSH = 550,
-  RUB = 0.7,
+  /* 바닥에 문지르는 만큼 · 몇 초마다 물길을 다시 보나 · 이보다 느리면 떠 있을 뿐이다(m/s). 옛 엔진의 값 */ RUB = 0.7,
   STEP = 5,
-  SLOW = 0.02;
+  SLOW = 0.02,
+  /* 한 번에 보는 거리(m): 땅의 한 칸 */ CELL = 0.5,
+  /* 공기의 무게 ÷ 물의 무게 · 물낯 가까이는 바람이 느리다 */ THIN = 0.0012,
+  LOW = 0.25;
 export const make = (read, submit, truth) => {
-  const { things, bodies, time, ground, from } = read;
+  const { things, bodies, time, ground, sky, from } = read;
   // 물이 이것에 하는 일: push 미는 힘, up 띄우고 남는 힘(N). 음수면 바닥을 누른다
   const pulls = (k, p) => {
-    const f = things.form(k),
-      y = ground.level(p[0], p[2]),
-      h = Math.max(0.02, f.hi[1] - f.lo[1]),
-      deep = y - p[1] - f.lo[1],
-      sub = Math.min(1, deep / h);
-    if (sub <= 0) return { push: 0, up: -things.load(k) * G };
+    const F = from.currents(k, 0, { at: { p, q: things.at(k, time.now()).q } }).reduce((s, [, f]) => [s[0] + f[0], s[1] + f[1], s[2] + f[2]], [0, 0, 0]);
+    return { push: Math.sqrt(F[0] * F[0] + F[2] * F[2]), up: F[1] - things.load(k) * G };
+  };
+  // 붙든 데 없이 떠 있는 것은 물과 바람이 미는 힘이 맞는 빠르기로 간다: 물의 빠르기에, 물 밖에 나온 넓이와 잠긴 넓이의 비의 제곱근만큼 바람을 얹는다
+  const goes = (k, p) => {
     const v = ground.run(p[0], p[2]),
-      s = Math.sqrt(v[0] * v[0] + v[1] * v[1]),
-      /* 바닥 가까이는 물이 느리다 */ u = h < deep * 0.4 ? s * 0.6 : s,
-      W = things.load(k) * G,
-      lift = (bodies.of(k) ? f.bulk / 1000 : from.float.hull(k)) * 1000 * G * sub;
-    return { push: PUSH * u * u * Math.max(f.hi[0] - f.lo[0], f.hi[2] - f.lo[2]) * h * sub, up: lift - W };
+      f = things.form(k),
+      /* 저만큼의 물을 밀어내야 뜬다. 그만큼이 잠기고 나머지가 나와 있다. 산 몸은 거의 다 잠긴다 */ sunk = things.load(k) / (1000 * from.float.hull(k));
+    if (from.float.draft(k) === null || !(sunk < 1)) return v;
+    const w = from.breeze.at(p) * Math.min(1, LOW + 0.85 * (((f.hi[1] - f.lo[1]) * (1 - sunk)) / 2)) * Math.sqrt((THIN * (1 - sunk)) / sunk),
+      b = sky.blows();
+    return [v[0] + w * b[0], v[1] + w * b[1]];
   };
   // 흐르는 물이 바닥에 앉은 이것을 끌고 가나
   const dragged = (k, p) => (({ push, up }) => push > RUB * Math.max(0, -up))(pulls(k, p));
@@ -39,11 +41,14 @@ export const make = (read, submit, truth) => {
     const P = [p];
     let a = p,
       off = 0;
-    for (let s = 0; s < T; s += STEP) {
-      const v = ground.run(a[0], a[2]);
-      if (v[0] * v[0] + v[1] * v[1] < SLOW * SLOW) break;
-      const x = a[0] + v[0] * STEP,
-        z = a[2] + v[1] * STEP;
+    for (let s = 0; s < T; ) {
+      const v = goes(k, a),
+        fast = Math.sqrt(v[0] * v[0] + v[1] * v[1]);
+      if (fast < SLOW) break;
+      /* 물가를 건너뛰지 않게 한 칸씩 */ const dt = Math.min(STEP, T - s, CELL / fast),
+        x = a[0] + v[0] * dt,
+        z = a[2] + v[1] * dt;
+      s += dt;
       if (ground.cellOf(x, z) < 0 || ground.y(x, z) === null) {
         off = 1;
         break;

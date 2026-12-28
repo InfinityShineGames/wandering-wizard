@@ -35,6 +35,7 @@ import * as puddle from '../2-law/puddle.js';
 import * as tip from '../2-law/tip.js';
 import * as leak from '../2-law/leak.js';
 import * as swim from '../2-law/swim.js';
+import * as breath from '../2-law/breath.js';
 import * as drift from '../2-law/drift.js';
 import * as blow from '../2-law/blow.js';
 import * as slip from '../2-law/slip.js';
@@ -95,6 +96,7 @@ export const SLOW = [
   ['chill', chill],
   ['slip', slip],
   ['swim', swim],
+  ['breath', breath],
   ['skin', skin],
   // 병과 짐승:
 ];
@@ -102,6 +104,7 @@ export const SLOW = [
 export const REACT = [
   ['slack', slack],
   ['fall', fall],
+  ['breath', breath],
   // 말과 사이:
   ['deed', deed],
   // 힘과 이어짐:
