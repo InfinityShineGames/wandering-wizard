@@ -91,6 +91,7 @@ export const SLOW = [
   ['dung', dung],
   ['wear', wear],
   ['live', live],
+  /* 버티는 팔 */ ['carry', carry],
   // 물과 불: 몸이 식고 데고 젖는다
   ['chill', chill],
   ['slip', slip],

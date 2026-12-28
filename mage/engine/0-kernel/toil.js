@@ -22,5 +22,17 @@ export const idles = (kg, asleep, age) => {
 };
 // 태운 것 J 에서 허기와 지침. b { strong, age }, unit 허기 1이 몇 kcal인가. 쉰부터 해마다 1%씩 덜 버틴다
 export const costs = (J, b, unit) => ({ hunger: J / KCAL / unit, tired: (100 * J) / KCAL / (DAY * Math.max(0.1, b.strong) * Math.max(0.5, 1 - 0.01 * Math.max(0, b.age - 50))) });
+// 손에 든 채 버티는 데 드는 것(W/kg): 한 분에 1kg마다 0.06kcal (Garg · Chaffin · Herrin 1978)
+export const HELD = (0.06 * KCAL) / 60;
+// 버티는 근육은 힘을 잃는다. 1초에 힘껏의 몫 × FADE 만큼 지치고 지친 것의 MEND 만큼이 돌아온다(Frey-Law · Looft · Heitsman 2012의 팔꿈치). 놓고 쉬면 피가 돌아 열두 배로 돌아온다(Rakshit 2021이 무릎에서 잰 값. 팔은 잠정)
+const FADE = 0.00912,
+  MEND = 0.00094,
+  FLOW = 12;
+// f(힘껏의 몫)로 s초를 버틴 뒤 잃은 힘. weak 앞에 잃은 만큼 0~1. 언제까지 버티나는 적지 않는다: 남은 힘이 짐보다 작아지는 때다. 1할이 안 되는 짐은 줄곧 든다
+export const fades = (weak, f, s) => {
+  const free = MEND / (FADE + MEND),
+    back = MEND * (1 + (FLOW - 1) * Math.max(0, 1 - f / free));
+  return Math.min(1, (weak + FADE * Math.min(1, f) * s) / (1 + back * s));
+};
 // 손과 팔이 바깥에 한 일 J 에서
 export const toils = (J, b, unit) => costs(J / GOOD, b, unit);

@@ -219,19 +219,27 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const b = bodies.of(who);
     return b.alive && !b.asleep ? 40 * b.strong * (1 - 0.7 * Math.min(1, (b.wounds.arm ?? 0) / 100)) : 0;
   };
+  // 지금 손에 남은 힘(kg). 버티던 팔은 지친 만큼 못 든다
+  const grasp = (who) => lift(who) * (1 - bodies.of(who).g.weak / 100);
+  // 이 사람의 손이 받치고 있는 무게(kg). 여럿이 들면 힘만큼 나누고, 한쪽 끝이 땅에 끌리면 땅이 반을 받친다. 잠정
+  const bearing = (who) =>
+    things.held(who).reduce((s, o) => {
+      const all = o.at.hand.reduce((n, h) => n + lift(h), 0);
+      return s + (all > 0 ? (things.load(o.k) * lift(who)) / all / (o.at.low ? 2 : 1) : 0);
+    }, 0);
   // 쥔 이들이 이것을 어떻게 드나. 반듯이 들면 {}, 힘은 되지만 무게중심이 쥔 데들 사이에 없어 한쪽 끝이 처지면 { low 그 끝 }, 힘이 모자라면 null
   // 손은 드는 만큼 누를 수도 있다. 두 손을 벌려 쥔 만큼은 혼자서도 비트는 힘을 버틴다
   const heave = (k) => {
     const { hand, g } = things.of(k).at,
       W = things.load(k);
-    if (hand.reduce((s, h) => s + lift(h), 0) < W - 0.01) return null;
+    if (hand.reduce((s, h) => s + grasp(h), 0) < W - 0.01) return null;
     if (!g) return {};
     const f = things.form(k),
       c = inner(k).c,
       q = things.at(k, time.now()).q,
       up = spin([-q[0], -q[1], -q[2], q[3]], [0, 1, 0]),
       n = [0, 1, 2].filter((i) => Math.abs(up[i]) < 0.7).sort((i, j) => f.hi[j] - f.lo[j] - f.hi[i] + f.lo[i])[0],
-      /* 손마다 [잰 점, 버티는 힘] */ L = g.flatMap(([h, p]) => [-1, 1].map((s) => [p[n] + s * APART * bodies.of(h).tall, lift(h) / 2])),
+      /* 손마다 [잰 점, 버티는 힘] */ L = g.flatMap(([h, p]) => [-1, 1].map((s) => [p[n] + s * APART * bodies.of(h).tall, grasp(h) / 2])),
       /* 무게를 다 들면서 한쪽으로 가장 멀리 버틸 수 있는 데 */ most = (side) => {
         let left = W + L.reduce((s, x) => s + x[1], 0),
           m = 0;
@@ -291,5 +299,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
-  return { flex, jolt, named, sound, root, seat, lift, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
+  return { flex, jolt, named, sound, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, tieOf, inner, spot, boxes, rub, mat };
 };

@@ -7,7 +7,7 @@ export const needs = {
 import { eyeOf } from '../0-kernel/arm.js';
 import { drift, clock, wakes, dozes, shine } from '../0-kernel/sleep.js';
 import { eases } from '../0-kernel/drape.js';
-import { idles, bears, costs } from '../0-kernel/toil.js';
+import { idles, bears, costs, HELD } from '../0-kernel/toil.js';
 // 자다가도 깨는 만큼. 목이 타고, 볼일이 급하고, 허기지고, 배겨서. 추워서 깨는 것은 chill 이 센다. 잠정
 const ROUSE = { thirst: 85, full: 85, hunger: 92, sore: 60 },
   /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만큼. 앉은 널에서 두 시간이면 자리를 고쳐 앉는다 · 움직이거나 무른 데 누우면 한 분에 풀리는 만큼 · 추우면 잠이 이만큼까지 얕다. 잠정 */ ACHE = 25,
@@ -52,7 +52,8 @@ export const make = (read, submit, truth) => {
           ease = Math.min(1, e),
           deep = ease * (1 - SHALLOW * cl((g.cold - 20) / 60, 0, 1)),
           ops = [];
-        /* 서서 버티는 것과 진 짐. 걷고 치고 드는 데 드는 것은 그것을 하는 법칙이 저마다 센다 */ const up = !sl && things.pose(b.k) === 'stand' && !things.of(b.k).at.back && !things.of(b.k).at.hand ? costs(bears(kg, things.load(b.k) - kg) * 60, b, truth.unit.kcal) : { hunger: 0, tired: 0 },
+        /* 서서 버티는 것과 진 짐, 손에 든 채 버티는 것. 걷고 치고 드는 데 드는 것은 그것을 하는 법칙이 저마다 센다 */ const stands = !sl && things.pose(b.k) === 'stand' && !things.of(b.k).at.back && !things.of(b.k).at.hand,
+          up = costs(((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * 60, b, truth.unit.kcal),
           rest = sl || things.pose(b.k) === 'stand' || act ? 0 : 1;
         const d = {
           hunger: still / 60 / truth.unit.kcal + up.hunger - eaten.hunger / m,

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, grip, rest, pose, carry, force } from './kit.js';
-import { ground } from './kit4.js';
+import { ground, scene } from './kit4.js';
 import { strides, idles } from '../0-kernel/toil.js';
 const more = { kinds: { 짐: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.2, 0.15, 0.1] }] } }, mats: { 돌: { dens: 2500 } } },
   sack = (kg) => ({ kinds: { 짐: { ...more.kinds.짐, parts: [{ ...more.kinds.짐.parts[0], fill: kg / 60 }] } }, mats: more.mats }),
@@ -60,4 +60,40 @@ test('둘이 나눠 지면 저마다 덜 지친다', () => {
   ok.deepEqual([one.map((x) => x[1]).sort(), two.map((x) => x[1])], [[0, 2], [1, 1]]);
   const most = (L) => Math.max(...L.map((x) => x[0])) - 20;
   ok.ok(most(two) < 0.7 * most(one), JSON.stringify([one, two]));
+});
+// 물 n L가 든 양동이를 들고 자세 p 로 있는다. 손에서 떠난 초와 그때의 것
+const held = ({ p, n = 10, strong = 12, sleepy = 8, sec = 3600, then = [] }) => {
+  const s = scene([{ kind: '양동이', at: { p: [0.5, 0, 0.3] } }, { kind: '물', n, at: { in: 0 } }], { people: [man(1, [0, 0, 0], { strong, body: { hunger: 40, thirst: 40, tired: 20, sleepy, gut: 0 } })], plans: { 1: [[grip([0.5, 0, 0.3], '양동이'), ...(p ? [pose(p)] : []), ...then, rest(9999)]] } }),
+    k = s.find('양동이').k,
+    b = () => s.own.bodies.read.all()[0];
+  let off = Infinity;
+  for (let t = 5; t <= sec && off === Infinity; t += 5) {
+    s.run(5);
+    if (t > 5 && !s.T.of(k).at.hand) off = t;
+  }
+  s.run(5);
+  ok.ok(s.even() < 1e-6);
+  return { off, s, k, b, y: s.T.at(k, s.own.time.read.now()).p[1], in: s.T.in(k).reduce((a, o) => a + o.n, 0) };
+};
+test('든 채 버티는 팔은 지친다: 무거울수록 빨리 밑에 내려앉고, 가벼운 것은 줄곧 든다. 힘센 사람은 더 오래 든다', () => {
+  const [a, b, c] = [14, 10, 6].map((n) => held({ n }).off);
+  ok.ok(a < b && b < c && a > 60 && b < 900, String([a, b, c]));
+  ok.equal(held({ n: 0.5 }).off, Infinity);
+  ok.ok(held({ strong: 16 }).off > b);
+});
+test('선 채든 앉든 눕든 무거운 것을 몇 시간씩 쥐고 있을 수 없다. 처진 팔은 짐을 바닥에 앉히고, 든 채 잠들면 손이 풀려 떨어진다', () => {
+  for (const p of [null, 'sit', 'lie']) {
+    const r = held({ p });
+    ok.ok(r.off < 900 && Math.abs(r.y) < 0.03 && r.in > 9.9, JSON.stringify([p, r.off, r.y, r.in]));
+  }
+  const z = held({ p: 'lie', sleepy: 95 });
+  ok.ok(z.off < 120 && z.off < held({ p: 'lie' }).off && Math.abs(z.y) < 0.03, String([z.off, z.y]));
+});
+test('지친 팔로는 바로 다시 못 들고, 몇 분 쉬면 든다', () => {
+  const again = (wait) => {
+    const r = held({ n: 10, then: [rest(400), rest(wait), grip([0, 0, 0.3], '양동이')] });
+    r.s.run(400 + wait + 10 - r.off);
+    return !!r.s.T.of(r.k).at.hand;
+  };
+  ok.deepEqual([again(5), again(600)], [false, true]);
 });
