@@ -9,6 +9,7 @@ import { make as hands } from '../hands.js';
 import { gap } from '../memory.js';
 import { ALL, pile } from '../worth.js';
 import { once } from '../once.js';
+import { tell, weigh } from '../bent.js';
 const /* 언제까지일 줄로 어림한 때의 이만큼까지만 믿고 미룬다. 잠정 */ SAFE = 0.8;
 const /* 지금 하나, 조금 뒤에 하나를 견줄 때들(분). 잠정 */ WHEN = [0, 30, 120, 480];
 export const make = (C, M, W, X) => {
@@ -91,6 +92,7 @@ export const make = (C, M, W, X) => {
     return L;
   };
   const cand = (m, x0) => {
+    /* 겪은 것에 값을 매겨 성격을 옮길 거리로 삼는다 */ if (m.marks.length) ((t) => weigh(m, t.G, t.owe, (g, x, r, n) => bear(m, g, x, r, n) - pile(x, r, n, will(m))))(tally(m));
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
       { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
       wait = [],
@@ -100,8 +102,10 @@ export const make = (C, M, W, X) => {
     /* 찾아 나섰던 것은 얼마나 걸렸고 찾았나 */ if (m.doing?.hunt) {
       const g = m.doing.what,
         h = m.hunt[g] ?? { min: 0, got: 0 },
-        from = Math.max(m.doing.t, h.t ?? 0);
+        from = Math.max(m.doing.t, h.t ?? 0),
+        must = search(m, g);
       m.hunt = { ...m.hunt, [g]: { min: Math.round(100 * (h.min + (m.t - from) / 60)) / 100, /* 나설 때 알던 것보다 는 만큼 찾은 것이다 */ got: h.got + (h.t === null || !(h.t >= m.doing.t) ? Math.min(1, Math.max(0, ways(m, T, g, p).length + 1 - m.doing.hunt)) : 0), t: m.t } };
+      /* 나서면 찾아지더라: 찾은 것에 들 줄 알았던 분과 정말 든 분 */ tell(m, '부지런', (m.hunt[g].got - h.got) * must * usual(m), ((m.t - from) / 60) * usual(m));
     }
     /* 이루기: 무엇을 무엇에 댄다. 앞으로 드는 것이 주는 만큼. 언제 하느냐에 따라 다르므로 가장 나은 때에서 이르거나 늦는 만큼이 잃는 것이다 */ const K = new Map();
     for (const o of moves(m, T)) {

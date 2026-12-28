@@ -6,6 +6,7 @@ import { overlap } from '../0-kernel/shape.js';
 import { AWAY, LATE } from './recall.js';
 import { edge } from './worth.js';
 import { unsure, shocked, credit } from './credit.js';
+import { heed } from './bent.js';
 const /* 한 번도 안 찾아본 사람이 찾는 데 들 줄로 여기는 분. 찾아볼수록 겪은 것으로 바뀐다. 잠정 */ SEEK = 90;
 const /* 겪어 본 틈(m)에서 이만큼 더 멀어도 같은 줄로 친다. 겪어 재기가 틈을 0.15씩 벌리는 것의 반 · 이보다 멀면 재 보지 않는다 */ SLACK = 0.075;
 const FARTHEST = 5;
@@ -218,7 +219,9 @@ export const make = (C, M, X, R) => {
       if (jolt) jolted = 1;
       if (deed || m.t - m.ep.t > SPAN || jolt) {
         roved(m);
-        const { know, seen } = credit(L, m.ep.g, g1, o);
+        const c = credit(L, m.ep.g, g1, o),
+          { know, seen } = c;
+        heed(m, L, c, m.ep.g, g1, m.t - m.ep.t, how(m));
         looked.set(m, { t: m.t, from: m.ep.t, was: m.ep.g, now: g1, L, know, jolt });
         for (const [key, g, x] of know) m.know[key] = { ...m.know[key], [g]: Math.round(x * 100) / 100 };
         for (const key in seen) m.seen[key] = { ...seen[key], t: m.t };

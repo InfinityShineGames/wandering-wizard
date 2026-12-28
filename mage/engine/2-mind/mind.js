@@ -5,7 +5,7 @@ import { make as ways } from './way.js';
 import { make as think } from './think.js';
 import { jam } from './jam.js';
 import { forget } from './once.js';
-import { born as natured, even } from './bent.js';
+import { born as natured, even, sleep as settle } from './bent.js';
 export const make = (known) => {
   const C = common(known),
     M = memory(C),
@@ -59,7 +59,10 @@ export const make = (known) => {
         m.woke = 0;
         return { look: 0, think: 0 };
       }
-      if (slept) m.rose = m.t;
+      if (slept) {
+        m.rose = m.t;
+        /* 성격이 달라지면 그것으로 센 것들을 다시 센다 */ if (settle(m)) m.kv = (m.kv ?? 0) + 1;
+      }
       let think = 0,
         lips = 0,
         turn = 0;
