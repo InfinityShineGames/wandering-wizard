@@ -14,6 +14,8 @@ export const V2 = { name: '2판', stuck: 'end', k: 0.05, n0: 2, top: 4, max: 0.9
 // 3판: PEOPLE.md 2판의 식 그대로(3-3, 3-5, 3-7). ×0.2 · 0.8 · 60분 같은 어림은 뺐다. 4판: 거기서 깨진 데를 고친 것
 export const V3 = { ...V2, name: '3판', k: 0.3, top: 99, max: 1, c: 'doc', N: 60, uu: 1, theft: 'regain', after: 0, p: 'doc', q: 'doc', lone: 'doc', fade: 0, hmin: 0, lose: 'pain' };
 export const V4 = { ...V3, name: '4판', c: 'gap', fade: 365, hmin: -1, q: 'sec', lone: 'bond' };
+/* 5판(작은 것): h 를 한 수가 아니라 「여기서 저기 사이」로 둔다. 작은 부탁을 들어준 것은 아래끝만, 마다하거나 해친 것은 위끝만 옮긴다. 첫 폭은 1 이 아니라 0.4 */
+export const V5 = { ...V4, name: '5판', span: 1, wide: 0.4 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)), d = (a, b) => Math.abs(a - b);
 let ids = 0;
 // 사람. p 는 한 줄 위의 자리(m). go 걷는 빠르기의 몫(0이면 못 움직인다). kg 몸. with 나와 겪은 것은 M 에 따로
@@ -73,9 +75,11 @@ export const comply = (V, h, u, G, K) => ((x) => (V.c === 'gap' ? cl(0.5 + (0.5 
 export const step = (V, u) => (V.square ? u * u : u);
 export const unsure = (V, n) => V.uu / Math.sqrt(1 + n);
 const HURT = ail(40);
-/* 어긋남 x: 겪은 일마다 u × (했나 - p) 를 쌓은 것. 때린 것도 「안 때릴 수 있었는데 안 그랬다」는 같은 줄이다 */ export const gapOf = (V, m, f) => { const e = mem(m, f), { n, w } = tally(V, m, f), h0 = bond(V, V.k * 0.5, n, V.c === 'gap' ? 0 : w), [y, x] = e.ways?.did ?? [0, 0], L = [...Array(y).fill([500, 80, 1]), ...Array(x).fill([500, 80, 0]), ...(V.c === 'gap' ? (e.care ?? []).filter((v) => v <= -1).map(() => [HURT, 100, 0]) : [])]; let h = h0, c = 0; for (const [G, K, did] of L) { const u = V.c === 'gap' ? V.uu * Math.sqrt(2 / (2 + c)) : unsure(V, c), p = comply(V, h, u, G, K); if (V.c === 'gap' && p === 0 && !did) continue; h = cl(h + step(V, u) * (did - p) * (V.c === 'gap' && !did && G !== HURT ? 1 / 3 : 1), V.hmin, 1); c++; } return { h, n: c, x: h - h0 }; };
+/* 어긋남 x: 겪은 일마다 u × (했나 - p) 를 쌓은 것. 때린 것도 「안 때릴 수 있었는데 안 그랬다」는 같은 줄이다 */ export const gapOf = (V, m, f) => { const e = mem(m, f), { n, w } = tally(V, m, f), h0 = bond(V, V.k * 0.5, n, V.c === 'gap' ? 0 : w), [y, x] = e.ways?.did ?? [0, 0], L = [...Array(y).fill([500, 80, 1]), ...Array(x).fill([500, 80, 0]), ...(V.c === 'gap' ? (e.care ?? []).filter((v) => v <= -1).map(() => [HURT, 100, 0]) : [])]; let h = h0, c = 0;
+  if (V.span) { let lo = -V.wide, hi = V.wide, no = 0; for (const [G, K, did] of L) { const x = K / G - h0; if (did) no = 0; else if (G !== HURT) no++; /* 처음 마다하면 셋에 하나만 h 탓, 거듭될수록 몰랐거나 힘들었을 몫이 준다 */ const q = did || G === HURT ? 1 : Math.min(1, no / 3); if (did) { if (x > lo) { lo += q * (x - lo); hi = Math.max(hi, x + 0.1); } } else if (x < hi) { hi -= q * (hi - x); lo = Math.min(lo, hi - 0.1); } c++; } h = cl(h0 + (lo + hi) / 2, -1, 1); return { h, n: c, x: h - h0, u: Math.max(0.03, (hi - lo) / 2) }; }
+  for (const [G, K, did] of L) { const u = V.c === 'gap' ? V.uu * Math.sqrt(2 / (2 + c)) : unsure(V, c), p = comply(V, h, u, G, K); if (V.c === 'gap' && p === 0 && !did) continue; h = cl(h + step(V, u) * (did - p) * (V.c === 'gap' && !did && G !== HURT ? 1 / 3 : 1), V.hmin, 1); c++; } return { h, n: c, x: h - h0 }; };
 export const regard = (V, m, f) => gapOf(V, m, f);
-const askP = (V, m, f, G, K, p0) => (V.p === 'doc' ? ((q) => comply(V, q.h, V.c === 'gap' ? V.uu * Math.sqrt(2 / (2 + q.n)) : unsure(V, q.n), G, K))(regard(V, m, f)) : will(V, m, f, p0));
+const askP = (V, m, f, G, K, p0) => (V.p === 'doc' ? ((q) => comply(V, q.h, V.span ? q.u : V.c === 'gap' ? V.uu * Math.sqrt(2 / (2 + q.n)) : unsure(V, q.n), G, K))(regard(V, m, f)) : will(V, m, f, p0));
 export const care = (V, m, f) => {
   const e = mem(m, f), b = V.k * m.n.인정;
   if (V.c === 'doc') { const { n, w } = tally(V, m, f); return bond(V, b, n, w); }
