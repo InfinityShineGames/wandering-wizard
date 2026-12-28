@@ -1,41 +1,75 @@
 // 그 점을 스치는 바람. 한 자리의 바람은 여기서 한 번만 센다: 하늘의 바람 × 바닥에서 높은 만큼 × 불어오는 쪽이 트인 만큼, 거기에 스스로 움직이는 빠르기를 뺀다
 // 몸도 불도 젖은 것도 떠 있는 것도 땅의 물도 이 하나를 읽는다. 무엇이 읽는지는 모른다
-import { between } from '../../0-kernel/sight.js';
+import { along } from '../../0-kernel/sight.js';
 import { ln } from '../../0-kernel/num.js';
-const RAY = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]],
-  /* 가린 것을 찾는 거리(m). 옛 엔진의 값 */ FAR = 9,
+const /* 바람의 쪽은 한 분 사이에도 흔들린다: 가운데와 양쪽 20도 [cos, sin, 그쪽으로 부는 몫]. 흔들림의 표준편차 14도. 잠정 */ SWAY = [[1, 0, 0.5], [0.9397, 0.342, 0.25], [0.9397, -0.342, 0.25]],
+  /* 가린 것을 찾는 거리(m). 2m 담이 스무 곱절 뒤에서 덜 가리는 것이 5%다 · 맞붙은 것으로 보는 틈(m) */ FAR = 40,
+  GAP = 0.1,
+  /* 막힌 담 뒤의 바람: 담의 높이(좁으면 너비)의 r 곱절 떨어진 데에 r³ ÷ (r³ + WAKE) 만큼 든다. 5 · 10 · 15 · 20 곱절에서 잰 25 · 70 · 90 · 95%에 맞춘 것(Brandle · Finch, How Windbreaks Work, EC1763의 Solid fence) */ WAKE = 375,
   /* 하늘의 바람은 10m 높이에서 잰 것이다. 바닥의 거친 만큼(m, 풀밭 0.03 — Davenport · Wieringa 의 갈래)부터 높이의 로그로 세어진다(Prandtl). 땅마다 다른 거칠기는 아직 안 읽는다 */ MAST = 10,
   ROUGH = 0.03,
   FULL = ln(1 + MAST / ROUGH),
   /* 마르는 식이 읽는 바람의 높이(m) */ TWO = 2,
   /* 한 분 사이에 몰아치는 바람은 가운데 바람의 이만큼 세다(잰 값 1.3 ~ 1.5의 밑). 잠정 */ GUST = 1.25,
-  /* 붙들어 두는 점의 수. 넘으면 버리고 다시 센다. 답은 그대로다 */ KEEP = 20000;
+  /* 붙들어 두는 점의 수와 쪽의 수. 넘으면 버리고 다시 센다. 답은 그대로다 */ KEEP = 20000,
+  WAYS = 40;
 const rise = (h) => ln(1 + Math.max(0.01, h) / ROUGH) / FULL;
 export const make = ({ blocks, rev, sky, things, time, ground }) => {
   let was = -1,
-    M = new Map();
-  // 여덟 쪽 가운데 트인 쪽들(비트). k 저는 저를 안 가린다
-  const free = (p, k) => {
-    if (was !== rev() || M.size > KEEP) {
-      was = rev();
-      M = new Map();
+    M = new Map(),
+    N = M,
+    to = [];
+  // q 에서 d 쪽으로 맞붙은 것들이 이어지는 만큼(m). R 까지만 본다
+  const run = (q, d, R, off) => {
+    const S = [];
+    along(blocks(), q, q.map((v, i) => v + d[i] * R), (b, s, e) => void (off(b) || S.push([s * R, e * R])));
+    let end = 0;
+    for (const [s, e] of S.sort((x, y) => x[0] - y[0])) {
+      if (s > end + GAP) break;
+      end = Math.max(end, e);
     }
-    const key = p.join() + (k ? ' ' + k : '');
-    let v = M.get(key);
-    if (v === undefined) M.set(key, (v = RAY.reduce((s, [a, b], i) => (between(blocks(), p, [p[0] + a * FAR, p[1], p[2] + b * FAR], k ? (x) => x.k === k : null, 0.999, 1) ? s : s | (1 << i)), 0)));
-    return v;
+    return Math.min(R, end);
   };
-  // 불어 가는 쪽 d 의 바람이 그 점에 드는 몫 0 ~ 1. 불어오는 쪽에서 막힌 만큼 덜 든다. 옆과 불어 가는 쪽의 벽은 안 막는다
+  // p 에서 불어오는 쪽 [x, z] 을 보아 드는 몫 0 ~ 1. 무엇이 막고 섰으면 그 크기에 견주어 가까운 만큼 덜 든다. 여럿이면 가장 많이 가리는 것이 정한다
+  const lets = (p, x, z, off) => {
+    const S = [];
+    along(blocks(), p, [p[0] + x * FAR, p[1], p[2] + z * FAR], (b, s, e) => void (off(b) || S.push([s * FAR, e * FAR, b])));
+    let least = 1,
+      end = -1;
+    for (const [s, e, b] of S.sort((u, v) => u[0] - v[0] || u[1] - v[1])) {
+      /* 앞의 것에 맞붙은 것은 한 덩이다 */ if (s <= end + GAP) {
+        end = Math.max(end, e);
+        continue;
+      }
+      end = e;
+      const c = (s + e) / 2,
+        q = [p[0] + x * c, p[1], p[2] + z * c],
+        foot = Math.max(0, q[1] - (ground.y(q[0], q[2]) ?? q[1])),
+        tall = run(q, [0, 1, 0], FAR / 4, off) + (foot > 0 ? run(q, [0, -1, 0], foot, off) : 0),
+        /* 옆으로는 막은 면을 따라 잰다. 길에서 비스듬히 보이는 만큼만 가린다 */ [a, w] = [[b.u, b.h[0]], [b.v, b.h[1]], [b.w, b.h[2]]].map(([a, h]) => [a, Math.abs(a[2] * x - a[0] * z) * h]).reduce((m, o) => (o[1] > m[1] ? o : m)),
+        seen = Math.abs(a[2] * x - a[0] * z),
+        size = w > 0 ? Math.min(tall, (run(q, a, tall / seen, off) + run(q, a.map((v) => -v), tall / seen, off)) * seen) : 0,
+        r = s / Math.max(1e-3, size);
+      least = Math.min(least, (r * r * r) / (r * r * r + WAKE));
+    }
+    return least;
+  };
+  // 불어 가는 쪽 d 의 바람이 그 점에 드는 몫. 옆과 불어 가는 쪽의 벽은 안 막는다. k 저는 저를 안 가린다
   const share = (p, k, d) => {
-    const v = free(p, k);
-    let all = 0,
-      s = 0;
-    RAY.forEach(([a, b], i) => {
-      const w = Math.max(0, -(a * d[0] + b * d[1]));
-      all += w;
-      if (v & (1 << i)) s += w;
-    });
-    return s / all;
+    if (was !== rev() || M.size > WAYS) {
+      was = rev();
+      M = new Map() /* 부는 쪽 → 점 → 드는 몫 */;
+      to = [];
+    }
+    if (d[0] !== to[0] || d[1] !== to[1]) {
+      to = d;
+      N = M.get(d.join()) ?? M.set(d.join(), new Map()).get(d.join());
+    }
+    if (N.size > KEEP) N.clear();
+    const key = p.join() + (k ? ' ' + k : '');
+    let v = N.get(key);
+    if (v === undefined) N.set(key, (v = SWAY.reduce((s, [c, n, w]) => s + w * lets(p, -(d[0] * c - d[1] * n), -(d[1] * c + d[0] * n), (b) => b.k === k), 0)));
+    return v;
   };
   // 점 p 를 스치는 공기 { v 빠르기(m/s), v2 같은 가림으로 2m 높이의 바람, dir 스치는 쪽 [x, y, z], gust 몰아칠 때의 빠르기 }. k 거기 있는 것(저를 가리지 않는다), go 그것이 가는 빠르기, sky · way 하늘의 바람과 쪽을 바꿔 물을 때
   const wind = (p, { k, go, sky: V = sky.wind(), way = sky.blows() } = {}) => {

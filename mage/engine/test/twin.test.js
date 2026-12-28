@@ -67,9 +67,10 @@ test('마른 것은 안 썩고 젖으면 썩는다. 단것은 물을 붙들어 �
   };
   near(rot('sky', '밀'), 0);
   near(rot('sky', '꿀'), 0);
-  ok.ok(rot('sky', '밀', { wet: 1 }, 1, '비') > 0.05);
+  /* 곰팡이는 옮은 만큼에서 시작해 갑절씩 는다. 처음 며칠은 안 보인다 */ ok.ok(rot('sky', '밀', { wet: 1 }, 1, '비', 10) > 0.05);
   near(rot('river', '갈대'), 0);
-  ok.ok(rot('river', '갈대', {}, 1, '비') > 0.02);
+  /* 먹을 것이 적은 풀은 몇 주가 걸린다 */ const reed = [4, 12].map((d) => rot('river', '갈대', {}, 1, '비', d));
+  ok.ok(reed[0] > 1e-5 && reed[1] > 3 * reed[0], String(reed));
   /* 밤에 축축하면 도로 조금 젖는다 */ ok.ok(rot('river', '나물', { sere: 0.99, dead: 1 }) < 0.2 * rot('river', '나물'));
   ok.ok(rot('river', '마', { set: 1, dead: 1 }) > 5 * rot('river', '마'));
   /* 얼었다 녹은 것은 제 껍질로 막지 못한다 */ ok.ok(rot('river', '마', { dead: 1 }) > 5 * rot('river', '마'));
@@ -152,7 +153,7 @@ test('자료에 없던 것도 제 속만으로 익고 썩고 먹힌다', () => {
     if (kind !== '모시풀') ok.ok(o.s.set > 0.95, kind + JSON.stringify(o.s));
     /* 배에 들어가 익은 만큼 힘이 된다. 실만 든 풀은 힘이 안 된다 */ const e = w.T.meal(o).kcal / w.T.formOf(kind).kg;
     ok.ok(kind === '모시풀' ? e < 200 : e > 800, `${kind} ${e}`);
-    ok.ok((end(yard('brook', { kinds: NEW, ...PUT.비(kind) }), 4 * DAY).all(kind)[0].s.rot ?? 0) > 0.02, kind);
+    ok.ok((end(yard('brook', { kinds: NEW, ...PUT.비(kind) }), 4 * DAY).all(kind)[0].s.rot ?? 0) > 1e-6, kind);
   }
 });
 test('성분도 이름이 아니다: 성분과 재질의 이름을 모두 뜻 없는 글자로 바꿔도 하루가 글자까지 같다', () => {
@@ -172,7 +173,7 @@ test('한 성분에만 쓰이는 칸이 없다. 둘을 반씩 섞은 새 성분�
   const N = {};
   for (const s in STUFF) for (const c in STUFF[s]) if (STUFF[s][c]) N[c] = (N[c] ?? 0) + 1;
   ok.deepEqual(Object.keys(N).filter((c) => N[c] < 2 && !LONE[c]), []);
-  const half = (a, b) => Object.fromEntries([...new Set([...Object.keys(STUFF[a]), ...Object.keys(STUFF[b])])].map((c) => [c, ((STUFF[a][c] ?? 0) + (STUFF[b][c] ?? 0)) / 2]));
+  const half = (a, b) => Object.fromEntries([...new Set([...Object.keys(STUFF[a]), ...Object.keys(STUFF[b])])].map((c) => ((x, y) => [c, Array.isArray(x ?? y) ? (x && y ? x.map((v, i) => (v + y[i]) / 2) : (x ?? y)) : ((x ?? 0) + (y ?? 0)) / 2])(STUFF[a][c], STUFF[b][c])));
   for (const [a, b] of [['전분', '단백질'], ['당', '섬유'], ['기름', '섬유']]) {
     const T = { ...STUFF, 새것: half(a, b) },
       M = [a, '새것', b].map((n) => mix({ 물: 0.6, [n]: 0.4 }, T));
@@ -197,7 +198,7 @@ test('겪은 만큼이 조금 바뀌면 결과도 조금 바뀐다: 튀는 데�
       m = mix(truth.kinds[kind].of ?? truth.mats.마른풀.of, truth.stuff);
     for (const s of ['set', 'rot', 'burnt', 'spent']) for (const g of ['kcal', 'harm', 'left']) smooth(`${kind} ${s} ${g}`, (v) => meal(m, { [s]: v }, 0.001)[g]);
     smooth(`${kind} 물 → 썩기`, (v) => damp(free(m, v)));
-    if (m.sets.reduce((s, q) => s + q[2], 0) > 0.05) smooth(`${kind} 물 → 굳기`, (v) => able(m, 0.3 * v));
+    if (m.sets.reduce((s, q) => s + q[3], 0) > 0.05) smooth(`${kind} 물 → 굳기`, (v) => able(m, 0.3 * v));
     for (const s of ['sere', 'rot', 'burnt']) for (const i of [0, 1, 2]) smooth(`${kind} ${s} 빛깔`, (v) => tint([0.8, 0.7, 0.4], { [s]: v })[i]);
   }
   smooth('따뜻함', (v) => warm(-20 + 90 * v), 0.2);

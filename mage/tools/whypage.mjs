@@ -19,8 +19,11 @@ const small = (d, name) => {
     ...d,
     name,
     kinds: Object.fromEntries(Object.entries(d.kinds).map(([k, o]) => [k, { ...o, mat: K.kinds[k]?.mat }])),
-    picks: d.picks.map((p) => ({ ...p, ghost: p.ghost?.length ? p.ghost : undefined, blind: p.blind?.length ? p.blind : undefined, more: p.more || undefined, L: p.L?.map((c) => ({ ...c, by: c.by?.map(([k, x]) => [key(k), x]), rate: few(c.rate, 0.3, 1), add: few(c.add, 0.1, 1) })) })),
-    learned: d.learned.map((o) => ({ t: o.t, jolt: o.jolt, know: o.know.filter((k) => Math.abs(k[3] - k[2]) >= 0.3).map(([k, x, a, b]) => [key(k), g(x), a, b]) })).filter((o) => o.know.length),
+    picks: d.picks.map((p) => {
+      /* 지금도 앞으로도 없는 느낌은 뺀다 */ const some = (c, e) => e && Object.fromEntries(Object.entries(e).filter(([k]) => Math.max(p.g[k] ?? 0, c.to?.[k] ?? 0, c.still?.[k] ?? 0) >= 0.5));
+      return { ...p, ghost: p.ghost?.length ? p.ghost : undefined, blind: p.blind?.length ? p.blind : undefined, more: p.more || undefined, L: p.L?.map((c) => ({ ...c, by: c.by?.map(([k, x]) => [key(k), x]), to: some(c, c.to), still: some(c, c.still), odd: c.odd && Object.keys(c.odd).length ? c.odd : undefined })) };
+    }),
+    learned: d.learned.map((o) => ({ t: o.t, jolt: o.jolt, g: o.g, know: o.know.filter((k) => Math.abs(k[3] - k[2]) >= 0.3).map(([k, x, a, b]) => [key(k), g(x), a, b]) })).filter((o) => o.know.length),
     beliefs: Object.fromEntries(Object.entries(d.beliefs).map(([k, L]) => [key(k), L.map(([t, v]) => [t, few(v.b, 0.1, 1), v.own.map(g), v.runs])])),
     keys: KEYS,
     G,
@@ -31,7 +34,8 @@ const D = files.map((f) => {
       d = JSON.parse(fs.readFileSync(file, 'utf8'));
     return small(d, name ?? d.yard);
   }),
-  page = fs.readFileSync(new URL('./whypage.html', import.meta.url), 'utf8').replace('/*자료*/null', () => JSON.stringify(D).replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028'));
+  part = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/(^|\*\/ )export (?=const )/gm, '$1'),
+  page = fs.readFileSync(new URL('./whypage.html', import.meta.url), 'utf8').replace('/*말*/', () => part('./whyfacts.js')).replace('/*물건*/', () => part('./whything.js')).replace('/*자료*/null', () => JSON.stringify(D).replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028'));
 fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
 fs.writeFileSync(out, page);
 console.log(`${out} · ${Math.round(page.length / 1024)}KB · 하루 ${D.length}개`);

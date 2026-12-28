@@ -267,18 +267,28 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
   // 같은 데 있는 같은 것과 합친다. 흐르는 것은 같은 속에 있으면 섞인다. 온전한 것은 모습과 자국까지 같아야 한 무더기다
   // 무엇이 얹히거나 담기거나 이어져 있으면 합치지 않는다: 그것들이 이 번호를 가리키고 있다
   const alike = (a, b) => a === b || canon(a) === canon(b);
+  // 흐르는 것 th 를 쏟은 데에 벌써 있던 더미. 하나의 가운데가 다른 하나 위에 있으면 한 더미다. 가까운 것부터
+  const under = (th, f) =>
+    read
+      .near(th.at.p, f.reach)
+      .map((o) => [o, Math.sqrt((o.at.p?.[0] - th.at.p[0]) * (o.at.p?.[0] - th.at.p[0]) + (o.at.p?.[2] - th.at.p[2]) * (o.at.p?.[2] - th.at.p[2]))])
+      .filter(([o, d]) => o.at.p && o.at.on === th.at.on && o.at.twig === undefined && formOf(o).flows && d < Math.max(f.reach, formOf(o).reach) / 1.4143 && Math.abs(o.at.p[1] - th.at.p[1]) < f.hi[1] + formOf(o).hi[1])
+      .sort((a, b) => a[1] - b[1] || b[0].n - a[0].n)
+      .map(([o]) => o.k);
   const join = (th, tied) => {
-    const h = th.at.in ?? th.at.gut ?? th.at.twig ?? (th.at.hand?.length === 1 ? th.at.hand[0] : undefined);
-    if (h === undefined || tied?.(th.k) || KEPT.has(th.k)) return put(th), th.k;
-    const f = formOf(th);
-    for (const k of KEPT.get(h) ?? []) {
+    const f = formOf(th),
+      heaped = f.flows && th.at.p && th.at.twig === undefined && th.at.hung === undefined,
+      h = th.at.in ?? th.at.gut ?? th.at.twig ?? (th.at.hand?.length === 1 ? th.at.hand[0] : undefined);
+    if ((h === undefined && !heaped) || tied?.(th.k) || KEPT.has(th.k)) return put(th), th.k;
+    for (const k of heaped ? under(th, f) : (KEPT.get(h) ?? [])) {
       const o = M.get(k);
-      if (o.kind !== th.kind || !same({ ...o.at, i: 0 }, { ...th.at, i: 0 }) || !alike(o.shape, th.shape) || !alike(o.marks, th.marks) || (!f.flows && (!alike(o.s, th.s) || !alike(o.of, th.of))) || KEPT.has(k) || tied?.(k)) continue;
+      if (o.kind !== th.kind || (!heaped && !same({ ...o.at, i: 0 }, { ...th.at, i: 0 })) || !alike(o.shape, th.shape) || !alike(o.marks, th.marks) || (!f.flows && (!alike(o.s, th.s) || !alike(o.of, th.of))) || KEPT.has(k) || tied?.(k)) continue;
       const big = o.n >= th.n ? o : th,
         /* 속도 상태도 같으면 더할 것은 양뿐이다. 받은 일은 저마다의 것이다 */ one = alike(made(o), made(th)),
-        q = one && alike(o.s, th.s) && !o.s.work ? null : mixed([o, th]);
+        q = one && alike(o.s, th.s) && !o.s.work ? null : mixed([o, th]),
+        w = th.n / (o.n + th.n);
       drop(o);
-      put({ ...big, ...(q && !one ? { of: q.of } : {}), n: q ? q.kg / f.kg : o.n + th.n, at: o.at, s: q ? q.s : o.s });
+      /* 쏟은 더미는 둘의 무게 가운데에 앉는다 */ put({ ...big, ...(q && !one ? { of: q.of } : {}), n: q ? q.kg / f.kg : o.n + th.n, at: heaped ? { ...o.at, p: o.at.p.map((v, i) => v + (th.at.p[i] - v) * w) } : o.at, s: q ? q.s : o.s });
       return big.k;
     }
     put(th);

@@ -1,10 +1,10 @@
 // 기억. 믿는 것은 늘 마지막으로 본 대로다. 보였어야 하는데 안 보인 것은 「없더라」로 고쳐 적고 지우지 않는다
 // 마음 m 은 글로 적을 수 있는 값뿐이다
-import { clear as open, catches, points, index, hides } from '../0-kernel/sight.js';
+import { NEED, catches, points, index, hides, left, looks, upto, veils } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
 import { bulk, STUFFED } from '../0-kernel/body.js';
 import { line, midOf, ahead } from '../0-kernel/path.js';
-import { wafts } from '../0-kernel/nose.js';
+import { SNIFF, wafts } from '../0-kernel/nose.js';
 import { make as foods } from './food.js';
 // 같은 것으로 보는 거리(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
@@ -24,14 +24,14 @@ export const odds = (f, t) => {
   for (; k >= 1 && r < 1e9; k--) r *= b;
   return r * (1 + (b - 1) * Math.min(1, k));
 };
-// 본 것을 알던 것 위에 적는다. 이번에 못 본 속은 알던 대로 두고, 이 거리(d)까지 안 올 냄새도 알던 대로 둔다. 가까이서 맡았는데 안 나면 없어진 것이다
+// 본 것을 알던 것 위에 적는다. 이번에 못 본 속은 알던 대로 두고, 코앞에서 맡지 않았으면(d) 냄새도 알던 대로 둔다: 바람을 등진 데서는 안 난다. 코앞에서 맡았는데 안 나면 없어진 것이다
 const over = (old, now, d) => {
   const o = { ...now };
   /* 비었던 것도 본 것이다 */ if (now.deep && old && !old.deep) {
     delete o.deep;
     if (old.in) o.in = old.in;
   }
-  const far = Object.entries(old?.smell ?? {}).filter(([n, v]) => now.smell?.[n] === undefined && d >= wafts(v));
+  const far = Object.entries(old?.smell ?? {}).filter(([n, v]) => now.smell?.[n] === undefined && d >= Math.min(SNIFF, wafts(v)));
   if (far.length) o.smell = { ...Object.fromEntries(far), ...now.smell };
   return o;
 };
@@ -40,10 +40,22 @@ export const make = (C) => {
   // 믿는 벽들로 눈길이 막히나
   const blocks = (m) => {
     /* 달려서 흔들리는 것은 눈도 손도 막지 않는다. 처음 표의 것도 그렇게 친다 */ const add = m.more.filter((o) => o.n > 0 && !o.hung && C.form(o).wide > C.HIDES).flatMap((o) => C.placed(o, o.p, o.q).map((b) => Object.assign(b, { of: o.id })));
-    return { skip: (b) => b.i !== undefined && m.on[b.i] !== 1, more: add.length ? index(add) : null };
+    /* 눈길에는 작은 것도 달린 것도 걸린다 */ const all = m.more.filter((o) => o.n > 0).flatMap((o) => C.placed(o, o.p, o.q).map((b) => Object.assign(b, { of: o.id })));
+    return { skip: (b) => b.i !== undefined && m.on[b.i] !== 1, more: add.length ? index(add) : null, all: all.length ? index(all) : null };
+  };
+  // 믿는 것들 사이로 그 점의 그것이 얼마만 한 크기로 보이나(m). 눈의 법칙과 같은 식이고, 막는 것이 무엇이든 다 막는 줄로 안다
+  const glimpse = (m, B, eye, p, L, size, o) => {
+    /* 땅에 다 묻힌 것은 안 보인다. 포기에 달린 것은 눈의 법칙이 아직 보여 준다 */ if (L && !o?.hung && L.every((b) => b.c[1] + b.e[1] < (C.y(b.c[0], b.c[2]) ?? -Infinity))) return 0;
+    const d = Math.max(0.2, gap(eye, p)),
+      big = L?.reduce((a, b) => (b.h[0] * b.h[1] * b.h[2] > a.h[0] * a.h[1] * a.h[2] ? b : a)),
+      sky = big ? looks(big, [(p[0] - eye[0]) / d, (p[1] - eye[1]) / d, (p[2] - eye[2]) / d]) / (d * d) : (size * size) / (d * d),
+      w = { sky, till: L ? upto(L, eye, p) : 0.999, thru: () => 0 },
+      a = veils(C.veil, eye, p, { ...w, skip: (b) => B.skip(b) || !!L?.some((x) => x.i !== undefined && x.i === b.i) }),
+      b = a && B.all ? veils(B.all, eye, p, { ...w, skip: (b) => !!L?.some((x) => x.of !== undefined && x.of === b.of) }) : [];
+    return a && b ? size * Math.sqrt(left([...a, ...b])) : 0;
   };
   // 믿는 것들 사이로 그 점이 보이나. L 은 보려는 그것의 상자들
-  const clear = (m, B, eye, p, L) => open(C.see, eye, p, L, B.skip) && (!B.more || open(B.more, eye, p, L));
+  const clear = (m, B, eye, p, L) => glimpse(m, B, eye, p, L, 2 * Math.max(...L.flatMap((b) => b.h)), { hung: 1 }) > NEED * gap(eye, p);
   return {
     blocks,
     clear,
@@ -141,15 +153,16 @@ export const make = (C) => {
       m.folk = m.folk ?? {};
       for (const q of v.people) if (q.face !== undefined) m.folk[q.face] = { ...q, t };
       /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m),
+        /* 앞에 선 사람과 그가 든 것도 가린다 */ crowd = v.people.map((q) => ({ p: q.p, pose: q.pose, tall: q.tall, r: Math.max(0, ...q.hands.map((h) => C.form(h).wide)) })),
         gleam = (c) => {
           for (; c >= 0; c -= C.NN) if (lit.has(c)) return lit.get(c);
         };
       const should = (o, self) => {
           const f = self.i !== undefined ? C.first[self.i] : o,
-            L = self.i !== undefined ? f.boxes : C.placed(o, o.p, o.q),
+            L = self.i !== undefined ? f.boxes : C.placed(o, o.p, o.q).map((b) => Object.assign(b, { of: o.id })),
             p = points(L)[0],
             /* 그 칸이나 그 곁의 바닥이 보일 때만 밝기를 안다. 바닥이 없는 높은 데는 그 밑만큼 밝은 줄로 안다. 그 밖은 믿던 대로 둔다 */ b = gleam(C.spot(p));
-          return b !== undefined && catches(gap(eye, p) * 1.1, C.form(f).wide, b) && !hides(v.people, eye, p) && clear(m, B, eye, p, L);
+          return b !== undefined && catches(gap(eye, p) * 1.1, C.form(f).wide, b) && !hides(crowd, eye, p) && catches(gap(eye, p) * 1.1, glimpse(m, B, eye, p, L, C.form(f).wide, { hung: o ? o.hung : f.loose }), b);
         },
         round = [];
       for (const [c, , hid] of v.floor) {
@@ -160,10 +173,10 @@ export const make = (C) => {
         lone = m.more.filter((o) => o.n > 0 && !seen.has('m' + o.id) && should(o, { id: o.id }));
       /* 사람도 같다: 거기 있었으면 보였어야 하는데 안 보이면 거기 없더라. 누군지 모를 몸이 거기 보이면 그 사람일 수도 있으므로 고쳐 적지 않는다 */ const dim = v.people.filter((q) => q.face === undefined),
         empty = (q) => {
-          const [, top] = bulk(q.pose),
+          const [, top] = bulk(q.pose, q.tall),
             p = [q.p[0], q.p[1] + top * 0.6, q.p[2]],
             b = lit.get(C.spot(p));
-          return b !== undefined && catches(gap(eye, p) * 1.1, top, b) && !hides(v.people, eye, p) && clear(m, B, eye, p);
+          return b !== undefined && catches(gap(eye, p) * 1.1, top, b) && !hides(crowd, eye, p) && catches(gap(eye, p) * 1.1, glimpse(m, B, eye, p, null, top), b);
         };
       for (const q of Object.values(m.folk)) if (q.t !== t && !q.gone && !dim.some((o) => gap(o.p, q.p) < SAME * 2) && empty(q)) q.gone = t;
       /* 누군지 몰라도 몸이 있으면 자리는 찼다. 다시 보일 때까지 거기 있다고 믿는다 */ const was = m.dim.filter((q) => !v.people.some((o) => gap(o.p, q.p) < SAME * 2) && !empty(q)).sort((a, b) => a.t - b.t);

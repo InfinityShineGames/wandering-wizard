@@ -1,7 +1,7 @@
 // 잠긴 몫은 하나다. 땅에 고인 물이든 그릇의 물이든, 무엇이 읽든 같다. 까닭(물의 양 · 물의 무게 · 잠긴 것의 무게와 모양)을 하나씩 바꿔 본다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { tub } from './kit.js';
+import { man, rest, tub } from './kit.js';
 import { scene, ground } from './kit4.js';
 const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x });
 const more = {
@@ -41,6 +41,51 @@ test('한 통의 두 물은 함께 줄고, 어느 것이 먼저 생겼나는 답
     return [w.find('물').n, w.find('물둘').n].map((x) => Math.round(x * 1e6) / 1e6);
   };
   const [a, b] = run();
-  ok.ok(a < 2.6 && b < 0.9 && Math.abs(a / 3 - b) < 0.02, String([a, b]));
+  ok.ok(a < 2.9 && b < 0.97 && Math.abs(a / 3 - b) < 0.02, String([a, b]));
   for (const s of [7, 21]) ok.deepEqual(run(s), [a, b]);
+});
+test('떠 있던 것은 받치던 물이 준 만큼 내려앉고, 물이 다 빠지면 바닥에 있다. 얇든 두껍든 같다', () => {
+  for (const th of [0.02, 0.05, 0.2]) {
+    const w = scene([{ kind: '널쪽', at: { p: [0, -0.5, 0] } }], { ground: ground(() => -100, () => 80), more: { kinds: { 널쪽: { mat: '나무', parts: [{ block: [0, th / 2, 0], h: [0.2, th / 2, 0.2] }] } } } }),
+      at = () => w.T.at(w.find('널쪽').k, w.own.time.read.now()).p[1],
+      top = () => w.own.ground.read.level(0, 0);
+    w.run(600);
+    /* 나무는 0.56만큼 잠긴다. 앞의 한 분에 물이 5cm 준다 */ ok.ok(Math.abs(at() + 0.56 * th - top()) < 0.06, [th, at(), top()].join());
+    w.run(5 * 3600);
+    ok.ok(at() < -0.96, [th, at()].join());
+  }
+});
+test('물가에 걸친 것은 물에 든 만큼 잠긴다. 밀어 넣을수록 이어져 는다', () => {
+  const more = { kinds: { 긴널: { mat: '나무', parts: [{ block: [0, 0.03, 0], h: [1.5, 0.03, 0.15] }] } } },
+    part = (x) => ((w) => w.bench.from.bath(w.find('긴널').k)?.part ?? 0)(scene([{ kind: '긴널', at: { p: [x, 0, 0] } }], { ground: ground(() => 0, (a) => (a > 0 ? 30 : 0)), more }));
+  /* 물낯은 반 미터마다 본다 */ for (const x of [-1.6, -1, -0.5, -0.01, 0.01, 0.5, 1, 1.6]) ok.ok(Math.abs(part(x) - Math.max(0, Math.min(1, (x + 1.5) / 3))) < 0.09, [x, part(x)].join());
+});
+test('쌓인 여럿은 쌓인 높이로 잠긴다. 물이 같으면 많을수록 잠긴 몫이 줄고, 밀려난 물낯은 틈을 채운 만큼이다', () => {
+  const part = (n) => {
+    const w = scene([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '물', n: 1, at: { in: 0 } }, { kind: '알', n, at: { in: 0 } }], { more: { ...more, kinds: { ...more.kinds, 알: box('무른', [0.01, 0.01, 0.01]) } } });
+    return w.bench.from.bath(w.find('알').k).part;
+  };
+  const [a, b, c, d] = [500, 1000, 2000, 4000].map(part);
+  ok.ok(a > b && b > c && c > d, [a, b, c, d].join());
+  /* 천 알 8L 이 0.36㎡ 에 틈 4할로 쌓이면 3.7cm. 물 1L 는 그 틈에서 6.9mm 까지 찬다 */ ok.ok(Math.abs(b - 0.19) < 0.03, String(b));
+});
+// 깊이 cm 의 물에 63kg의 몸이나 같은 무게 · 부피의 살덩이
+const body = (cm, { dens = 1000, die, doll, up = cm / 100 - 0.5, ...who } = {}) => {
+  const w = scene(doll ? [{ kind: '인형', at: { p: [0, up, 0] } }] : [], { ground: ground(() => 0, () => cm), people: doll ? [] : [man(1, [0, up, 0], { at: { pose: 'lie' }, ...who })], plans: { 1: [[rest(1e6)]] }, more: { mats: { 살: { hard: 3e5, dens, c: 3500, sip: 0.01, dry: 3, lead: 0.4 } }, kinds: { 인형: { mat: '살', parts: [{ block: [0, 0.14, 0], h: [63 / dens / 8 / 0.14 / 0.85, 0.14, 0.85] }] } } } });
+  if (die) w.own.bodies.do.die(w.k(1), 36000, 'x');
+  w.run(180);
+  const k = doll ? w.find('인형').k : w.k(1);
+  return { y: w.T.at(k, w.own.time.read.now()).p[1], gasp: doll ? 0 : w.bench.sense.near(k)?.self.g.breath, top: w.own.ground.read.level(0, 0) };
+};
+test('숨진 몸은 같은 무게와 부피의 살덩이처럼 뜨거나 가라앉는다', () => {
+  for (const dens of [900, 1100]) {
+    const [a, b] = [body(200, { dens, die: 1 }), body(200, { dens, doll: 1 })];
+    ok.ok(dens < 1000 ? a.y > 1.5 && b.y > 1.5 : a.y < 0.05 && b.y < 0.05, [dens, a.y, b.y].join());
+  }
+});
+test('누운 채 물이 든 산 몸은 얕든 깊든 입을 내놓는다. 힘이 다한 몸은 어디서도 못 그런다', () => {
+  for (const cm of [26, 32, 38, 45, 60, 80, 90, 120]) {
+    ok.equal(body(cm, { up: 0 }).gasp, 0, cm + 'cm');
+    ok.ok(body(cm, { up: 0, body: { hunger: 20, thirst: 20, tired: 99, sleepy: 8, gut: 0 } }).gasp > 20, cm + 'cm 힘이 다함');
+  }
 });

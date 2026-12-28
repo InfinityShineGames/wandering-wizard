@@ -73,7 +73,7 @@ const slope = (d) => ground((x) => (x > 0 ? -Math.min(d, 40 * x) : 0), (x) => (x
   grip = (p, face) => ({ act: { do: 'join', how: 'grip', what: { p, face } } }),
   go = (p) => ({ act: { do: 'go', path: [p], pace: 1 } });
 test('입이 어디로 가나를 따라 막힌다: 안긴 아이도, 기어서 물속을 지나는 몸도 잠긴 그때부터다', () => {
-  /* 누운 이의 배 위에 안긴 아이의 입은 0.8m쯤에 있다. 물은 그보다 깊고, 아버지가 뜰 만큼은 아니다 */ const child = (s) => since(world([man(1, [0, 0, 0], { body: B, strong: 20 }), man(2, [0, 0, 0.5], { tall: 0.6, kg: 6, age: 1, body: { ...B, tired: 99 } })], [], { 1: [[grip([0, 0, 0.5], 2), go([3, -0.84, 0]), pose('lie'), rest(1e6)]], 2: [[rest(1e6)]] }, { ground: slope(84), more: { top: { start: 36000 + s } } }), 2, 25),
+  /* 누운 이의 배 위에 안긴 아이의 입은 0.8m쯤에 있다. 물은 그보다 깊고, 아버지는 힘이 다해 못 뜬다 */ const child = (s) => since(world([man(1, [0, 0, 0], { body: { ...B, tired: 99 }, strong: 20 }), man(2, [0, 0, 0.5], { tall: 0.6, kg: 6, age: 1, body: { ...B, tired: 99 } })], [], { 1: [[grip([0, 0, 0.5], 2), go([3, -0.84, 0]), pose('lie'), rest(1e6)]], 2: [[rest(1e6)]] }, { ground: slope(84), more: { top: { start: 36000 + s } } }), 2, 25),
     crawl = (s) => since(world([man(1, [-1, 0, 0], { kg: 63, body: { ...B, tired: 99 } })], [], { 1: [[pose('crawl'), go([6.5, -0.6, 0]), rest(1e6)]] }, { ground: slope(60), more: { top: { start: 36000 + s } } }), 1, 14);
   for (const [run, least] of [[child, 10], [crawl, 5]]) {
     const L = [0, 15, 30, 45].map(run);
@@ -108,4 +108,13 @@ test('가벼운 몸은 제 무게에 견주어 많이 태워 빨리 모자란다
   };
   const L = [[6, 0.65], [18, 1.05], [63, 1.7], [126, 1.9]].map(([kg, tall]) => run(kg, tall));
   /* 한 분 동안 모자란 만큼. 열 배 무거우면 1.8배쯤 오래 버틴다(4분의 1제곱) */ assert.ok(L.every((v, i) => !i || v < L[i - 1]) && L[0] / L[2] > 1.5 && L[0] / L[2] < 2.1, JSON.stringify(L));
+});
+test('숨이 모자라 오는 것은 아픔이나 뜨거움처럼 느낌으로 닿아 다시 고르게 한다. 트인 데서는 닿지 않는다', () => {
+  const run = (cm) => {
+    const w = world([man(1, [0, -cm / 100, 0], { body: { hunger: 10, thirst: 10, sleepy: 10, tired: 99 } })], [], { 1: [[pose('lie'), rest(1e6)], [pose('stand'), rest(1e6)]] }, { ground: ground(() => -cm, () => cm), more: { top: { start: 36000 } }, think: (m, v) => v.felt.some((f) => f.what === 'breath') });
+    w.run(600);
+    return [w.own.bodies.read.of(w.k(1)).alive, w.T.pose(w.k(1))];
+  };
+  assert.deepEqual(run(55), [1, 'stand']);
+  assert.deepEqual(run(5)[1], 'lie');
 });
