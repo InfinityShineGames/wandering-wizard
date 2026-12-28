@@ -105,6 +105,7 @@ export const make = (C, W, X, R, B, F) => {
   };
   // 거기 가서 그렇게 있는다. 덮을 것이 있으면 먼저 쥐고, 누운 뒤에 덮는다
   const stay = (m, o, sec) => {
+    if (o.free) return ((L) => L && [...X.free(m), ...L])(stay(m, { ...o, free: 0 }, sec));
     const rest = { act: { do: 'rest' }, for: sec },
       h = o.wrap ? m.self.hands.findIndex((q) => kin(q) === o.wrap.kin) : -1,
       on = o.wrap && m.self.pose === 'lie' && gap(o.wrap.p, m.self.p) < 0.8;
