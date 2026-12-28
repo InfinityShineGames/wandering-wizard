@@ -4,7 +4,7 @@ import { flow } from '../0-kernel/share.js';
 import { seeps } from '../0-kernel/seep.js';
 import { free } from '../0-kernel/stuff.js';
 export const needs = {
-  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.sips', 'things.own', 'things.lost', 'things.mix', 'things.damp', 'things.form', 'things.in', 'things.open', 'things.cave', 'bodies.of', 'bodies.all', 'time.now', 'sky.air', 'sky.dew', 'sky.rain', 'ground.depth', 'ground.level', 'ground.cellOf', 'from.rain', 'from.breeze', 'from.bath', 'from.bonds', 'from.mantle', 'from.soak'],
+  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.sips', 'things.own', 'things.lost', 'things.mix', 'things.damp', 'things.form', 'things.in', 'things.open', 'things.cave', 'bodies.of', 'bodies.all', 'time.now', 'sky.air', 'sky.dew', 'sky.rain', 'ground.depth', 'ground.level', 'ground.cellOf', 'from.rain', 'from.breeze', 'from.bath', 'from.soak', 'from.bonds', 'from.mantle'],
   submit: ['things.turn', 'things.lose', 'ground.pour'],
 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
