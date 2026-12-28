@@ -56,8 +56,9 @@ export const stir = (P, stuff, air, wring) => {
   if (!wring && film > 0) put('wet', Math.min(1, film / each((i) => U[i] * P[i].sip)));
   /* 썩으며 풀려난 질소도 같다 */ const rich = (f) => sum(food.map((n) => f(n) * (stuff[n].nitrogen ?? 0)));
   put('freed', each((i) => rich((n) => has(i, n)) * rot(i) + U[i] * (P[i].s.freed ?? 0)) / (u || 1) - rich((n) => of[n]) * r);
+  /* 녹으며 머금은 열은 J로 더해진다 */ put('thaw', each((i) => U[i] * (P[i].s.thaw ?? 0)) / (u || 1));
   /* 곰팡이와 세균도 더해진다 */ if (P.some((p) => p.s.clean)) put('clean', 1 - Math.min(1, each((i) => U[i] * germs(P[i].s)) / (u || 1) / germs({ rot: r })));
-  const done = new Set(['clean', 'burnt', 'rot', 'sere', 'fine', 'wet', 'foul', 'freed']);
+  const done = new Set(['clean', 'burnt', 'rot', 'sere', 'fine', 'wet', 'foul', 'freed', 'thaw']);
   /* 몸이 빼 먹은 몫부터 센다. 익은 몫도 붙은 몫도 그러고 남은 것의 몫이다 */ const keys = new Set(P.flatMap((p) => Object.keys(p.s)));
   for (const k of [...keys].sort((x, y) => (y === 'spent') - (x === 'spent'))) {
     if (done.has(k)) continue;

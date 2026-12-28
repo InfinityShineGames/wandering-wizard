@@ -43,7 +43,7 @@ const hut = ({ live = 1, ash = 0.6, wood = 1, sky, roof = 1, out, deg = 0, more 
   /* 불씨가 곧 다할 줄로 안다 */ const w = home([man(1, [0, 0, -4], { nature: { 부지런: 1, 겁: 0.5 }, body: body(), at: { bed: 0 }, ...x })], first, {
     sky,
     ...(out ? { force: { 1: [[{ act: { do: 'pose', pose: 'stand', at: [0.9, 0, -6] } }, go(out)]] } } : {}),
-    more: { kinds: { 지붕널: { mat: '나무', parts: [{ block: [0, 0.05, 0], h: [3.6, 0.05, 2.6] }] }, 말뚝: { mat: '나무', parts: [{ block: [0, 1.2, 0], h: [0.05, 1.2, 0.05] }] } }, top: { first: first.map((o) => (o.kind === '나뭇가지' && o.shape ? { s: { burnt: 0.86 } } : {})), embers: live ? [{ of: 2 }] : [] } },
+    more: { kinds: { 지붕널: { mat: '나무', parts: [{ block: [0, 0.05, 0], h: [3.6, 0.05, 2.6] }] }, 말뚝: { mat: '나무', parts: [{ block: [0, 1.2, 0], h: [0.05, 1.2, 0.05] }] } }, top: { first: first.map((o) => (o.kind === '나뭇가지' && o.shape ? { s: { burnt: 0.955 } } : {})), embers: live ? [{ of: 2 }] : [] } },
   });
   w.mind(1).embers[1] = { t: 14400, until: 36600 };
   return w;

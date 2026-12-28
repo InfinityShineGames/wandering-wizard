@@ -31,6 +31,10 @@ export const stands = ({ glue, knit, set = 0, s, d, hard }) => {
   /* 다 불렸을 때 겨우 선 힘. 젖은 흙이 흐르기 시작할 때의 1700과 묽은 반죽의 수십 사이다. 잠정 */ const wet = (3e3 * glue) / (1 + d / 3e-4);
   return wet > 0 ? Math.max(0, (knit - WHOLE) / (1 - WHOLE)) * wet * (pow(hard / 3 / wet, 1 - s) + 20 * set) : 0;
 };
+// 낱낱을 쏟아 쌓으면 자리의 이만큼만 찬다. 나머지는 틈이다(둥근 알갱이를 부어 잰 값 0.56 ~ 0.64, Scott 1960)
+export const PACK = 0.6;
+// 알갱이가 자리의 share 를 채운 채 떠 있는 것의 끈끈함(Pa·s). 빽빽할수록 끈끈하고, 저희끼리 닿으면 흐르지 않는다(undefined). v 사이를 채운 것의 끈끈함(Maron · Pierce)
+export const slurry = (v, share) => (v !== undefined && share < PACK ? v / ((1 - share / PACK) * (1 - share / PACK)) : undefined);
 // 부피 V(m³)인 무른 덩이의 모양. 미끄러짐을 버티는 힘 tau(Pa)의 두 배가 제 무게 dens(kg/㎥)를 받칠 수 있는 높이까지만 서고, 모자라면 그만큼 퍼진다(무른 콘크리트의 슬럼프와 같은 셈). up 1 제 키대로 선다
 export const slump = (V, dens, tau) => {
   const c = cbrt(V),

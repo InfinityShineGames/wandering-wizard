@@ -82,7 +82,7 @@ test('살은 공기가 찬지 더운지를 제 몸만큼 안다. 가벼운 몸�
   ok.ok(b.light > 2 * a.light && a.weather.light === b.weather.light, JSON.stringify([a.light, b.light, a.weather, b.weather]));
 });
 // 진짜 기억으로
-const home = (H, z, n, x = {}) => town([{ at: [0, 0, 0] }], [{ kind: '독', at: { p: [0, 0, z] } }, { kind: '콩', n, at: { in: 0 } }], { more: { kinds: { 독: JAR(H) } }, start: 39600, ...x });
+/* 제 집의 독이다. 남의 것이면 들여다보기 앞에는 속을 모른다(검토 60-8) */ const home = (H, z, n, x = {}) => town([{ at: [0, 0, 0], home: 0 }], [{ kind: '독', at: { p: [0, 0, z] }, home: 0 }, { kind: '콩', n, at: { in: 0 }, home: 0 }], { homes: [[0, 0]], more: { kinds: { 독: JAR(H) } }, start: 39600, ...x });
 test('못 본 속은 알던 대로 둔다. 멀리서 흘끗 보고 비었다고 고쳐 적지 않고, 들여다보면 고친다', () => {
   for (const [z, knows] of [[5, 1], [0.7, 0]]) {
     const w = home(0.3, z, 40);

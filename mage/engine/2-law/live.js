@@ -59,7 +59,7 @@ export const make = (read, submit, truth) => {
           if (!(e.kcal > 0) && left >= 1) return void gut.push(['things.turn', o.k, { spent: Math.min(1 - (o.s.spent ?? 0), n / o.n) }]);
           eaten.hunger += e.kcal * P.kcal * n;
           eaten.thirst += e.L * P.L * n;
-          if (truth.dung && left > 0) gut.push(['things.lose', o.k, n * left, o.at], ['things.gain', { kind: truth.dung, n: (n * left * each) / (1 - HALF * things.mix(truth.dung).wanes), s: { spent: 1, rot: HALF } }, { gut: b.k }]);
+          if (truth.dung && left > 0) gut.push(['things.lose', o.k, n * left, o.at], ['things.gain', { kind: truth.dung, n: (n * left * each) / (1 - HALF * things.mix(truth.dung).wanes), s: { heat: o.s.heat, spent: 1, rot: HALF } }, { gut: b.k }]);
           const rest = truth.dung ? n * (1 - left) : n;
           /* 위에서 다 없어졌으면 더 뺄 것이 없다 */ if (rest > 1e-9) gut.push(['things.lose', o.k, rest, o.at, truth.why.body]);
         });

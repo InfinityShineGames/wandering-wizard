@@ -1,5 +1,5 @@
 // 손발. 고른 것을 몸짓의 차례로 바꾼다. 될 길이 없으면 null. 값도 믿음도 여기서 바꾸지 않는다
-import { LAY, ROUND, ASIDE } from './ahead.js';
+import { LAY, ROUND, ASIDE, SPARE } from './ahead.js';
 import { BITES } from './recall.js';
 import { gap } from './memory.js';
 import { once } from './once.js';
@@ -8,8 +8,8 @@ import { bodyShape } from '../0-kernel/body.js';
 export const make = (C, W, X, R, B, F) => {
   const A = C.lore;
   const { aside, flush } = F;
-  const { base, things, wide, boxes } = B;
-  const { flows, kin } = R;
+  const { base, things, wide, boxes, off } = B;
+  const { flows, kin, gaps } = R;
   const toward = (m, p, d) => aside(p, m.self.p, d);
   const take = (m, s, n = 1) => {
     const P = W.reach(m, s.p, s);
@@ -44,7 +44,7 @@ export const make = (C, W, X, R, B, F) => {
     const n = gap(e, to),
       u = n < 0.05 ? [1, 0] : [(to[0] - e[0]) / n, (to[2] - e[2]) / n],
       near = things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, e) < wide(s) + 2);
-    for (const r of [0.5, 0.8])
+    for (const r of SPARE)
       for (const [c, s] of ROUND) {
         const x = e[0] + (u[0] * c - u[1] * s) * r,
           z = e[2] + (u[0] * s + u[1] * c) * r,
@@ -88,6 +88,7 @@ export const make = (C, W, X, R, B, F) => {
     for (const [c, s] of ROUND) {
       const to = flush(m, like, b, space, c, s),
         L = boxes({ like, p: to });
+      /* 놓아 보니 안 되던 데다 */ if (X.sour(m, 'lay', to)) continue;
       if (near.some((q) => boxes(q).some((y) => L.some((x) => overlap(x, y) > 0.01)))) continue;
       const P = W.reach(m, to, b);
       /* 거기 선 제 몸도 자리를 차지한다. 제 발밑에 놓으려 하면 딴 데로 밀려나, 대려던 것에 안 닿는다 */ if (P && !bodyShape('stand', m.tall, 1, 1).some((o) => L.some((x) => overlap(moved(boxOf(o), P.at(-1) ?? m.self.p, [0, 0, 0, 1]), x) > 0.01))) return { P, p: to };
@@ -115,11 +116,17 @@ export const make = (C, W, X, R, B, F) => {
       }
     return b;
   };
-  // 거기 몸을 두면 놓인 것과 겹치나. 안 겹치는 쪽으로 몸을 돌린다. 아무것도 없거나 어느 쪽도 겹치면 가리지 않는다
-  const clear = (m, pose, p) => {
-    const near = things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, p) < wide(s) + 2),
+  // 거기 누우면 어느 쪽으로 뻗나. 곁에 있으면 몸이 달라지더라는 것 가운데 가장 가까운 것의 옆으로 눕는다. 그래야 앉아 있을 때와 같은 만큼 떨어진다
+  const beside = (m, p) => {
+    const t = things(m).filter((s) => !s.in && s.hand === undefined && gaps(m, s.kin).length && gap(s.p, p) > 0.05).map((s) => ({ s, d: off(s, p) })).sort((a, b) => a.d - b.d)[0];
+    return t && t.d < C.form({ like: C.body }).top ? ((x, z) => ((n) => [-z / n, x / n])(Math.sqrt(x * x + z * z)))(t.s.p[0] - p[0], t.s.p[2] - p[2]) : null;
+  };
+  // 거기 어느 쪽으로 몸을 두나. 놓인 것과 안 겹치는 쪽으로 돌린다. 누울 때는 곁의 것 옆으로 나란한 쪽부터 본다. 어느 쪽도 겹치면 가리지 않는다
+  const turned = (m, pose, p) => {
+    const best = pose === 'lie' ? beside(m, p) : null,
+      near = things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, p) < wide(s) + 2),
       free = ([c, s]) => bodyShape(pose, m.tall, 1, 1).every((o) => ((b) => !near.some((q) => boxes(q).some((y) => overlap(b, y) > 0)))(moved(boxOf(o), p, facing(c, s))));
-    return near.length ? ROUND.find(free) : undefined;
+    return (near.length ? [...(best ? [best] : []), ...ROUND].find(free) : null) ?? best;
   };
   // 거기 가서 그렇게 있는다. 덮을 것이 있으면 먼저 쥐고, 누운 뒤에 덮는다
   const stay = (m, o, sec) => {
@@ -138,8 +145,13 @@ export const make = (C, W, X, R, B, F) => {
     const P = o.p === m.self.p ? [] : W.near(m, o.p, 0.35);
     if (!P) return null;
     const e = P.at(-1) ?? m.self.p,
-      dir = o.pose === 'stand' ? undefined : clear(m, o.pose, [o.p[0], e[1], o.p[2]]);
+      dir = o.pose === 'stand' ? null : turned(m, o.pose, [o.p[0], e[1], o.p[2]]);
     /* 어디에 그렇게 있으려는지를 적는다. 안 되면 그 자리가 안 됐던 데로 남는다 */ return [...X.go(m, P), { act: { do: 'pose', pose: o.pose, ...(o.p === m.self.p ? {} : { at: [o.p[0], e[1], o.p[2]] }), ...(dir ? { dir } : {}) } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [e[0], e[1] + 0.3, e[2]] } } }] : []), rest];
   };
-  return { bring, shift, draw, join, eat, stay };
+  // 몸에 걸치거나 쥔 것들을 곁에 떼어 놓는다
+  const strip = (m, L) =>
+    /* 하나를 떼면 뒤의 것이 당겨지므로 뒤에서부터 */ [...L].sort((a, b) => (b.on ? Object.values(b.on)[0] : b.hand) - (a.on ? Object.values(a.on)[0] : a.hand)).reduce((A, s, i) => ((p) => A && p && [...A, { act: { do: 'join', how: 'lay', what: s.on ?? { hand: s.hand }, to: { p } } }])(spare(m, s.like, m.self.p, [m.self.p[0] + (i % 2 ? -1 : 1), 0, m.self.p[2]])), []);
+  // 곁의 것을 집어 입는다
+  const don = (m, s) => ((L) => L && [...L, { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { worn: 1 } } }])(take(m, s, 1));
+  return { bring, shift, draw, join, eat, stay, strip, don };
 };
