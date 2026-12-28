@@ -245,10 +245,12 @@ export const make = (W, minds, { strict } = {}) => {
     return !!q && (q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]) > 0.09;
   };
   // 바뀐 것이 부르는 법칙. 그 초에 이어서 부르고, 새로 바뀐 것이 없으면 멈춘다
-  const react = () => {
+  // near 이제 느낌을 내놓을 사람들. 느린 법칙이 그 앞에 그 몸의 그때까지를 센다('feel')
+  const react = (near) => {
     for (let n = 0; ; n++) {
       const moves = sub.moves(),
         names = sub.changed();
+      if (near?.size && !n) names.set('feel', near);
       if (!moves.length && !names.size) return;
       for (const L of on) if (L.needs.on.some((x) => names.has(x))) L.run(moves, names);
       if (n > 50) throw new Error('같은 초에 끝없이 바뀐다');
@@ -339,6 +341,7 @@ export const make = (W, minds, { strict } = {}) => {
             .map((b) => b.hands.on),
         ),
       );
+      /* 그 초에 옮겨진 것이 부르는 법칙이 먼저다. 삼킨 국은 배에서 식기 앞에 뜨거운 채로 목을 지난다 */ react();
       const slept = new Map(B.all().map((b) => [b.k, !!b.asleep]));
       for (const L of slow) L.run(SLOW);
       for (const b of B.all()) if (slept.get(b.k) !== !!b.asleep) wake.add(b.k);
@@ -405,6 +408,7 @@ export const make = (W, minds, { strict } = {}) => {
       }
     }
     for (const k of wake) news.delete(k);
+    /* 데고 있는 살이 눈에 띄게 달라진 몸도 이 초에 센다. 자는 이도 그래서 깬다 */ react(new Set([...wake, ...B.all().flatMap((b) => (b.due <= t ? [b.k] : []))]));
     feel(
       [...wake, ...news].filter((k) => B.of(k).alive).sort((a, b) => a - b),
       news,
@@ -423,6 +427,7 @@ export const make = (W, minds, { strict } = {}) => {
       if (b.hands?.beat) n = Math.min(n, Math.max(t + 1, b.hands.beat));
       if (b.felt.length) n = t + 1;
       if (b.mindAt && !b.asleep) n = Math.min(n, Math.max(t + 1, b.mindAt));
+      if (b.due) n = Math.min(n, Math.max(t + 1, b.due));
       n = Math.min(n, Math.max(t + 1, b.hands ? (b.hands.end ?? t + ROUND) : t + 1), Math.max(t + 1, b.sawAt + ROUND));
     }
     for (const k of T.ways()) if (T.of(k).at.falls) n = Math.min(n, Math.max(t + 1, T.of(k).at.end));

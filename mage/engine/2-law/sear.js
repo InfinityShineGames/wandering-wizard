@@ -1,77 +1,135 @@
-// 살이 덴다. 산 몸도 숨진 몸도 같다. 멀리서 쬐는 열은 입은 것이 두께만큼 가리고, 닿은 뜨거운 것은 살과 만나는 데의 온도만큼 데게 한다. 옷에 붙은 불은 몸을 빼서 피할 수 없다
-import { FATAL, illOf, vital } from '../0-kernel/harm.js';
-import { depth, meet, touching, sum } from '../0-kernel/heat.js';
+// 살이 뜨겁거나 찬 것에 상한다. 닿은 데마다 살 겉이 몇 도가 되고 얼마나 그러고 있었나에서 죽은 깊이가 나온다. 산 몸도 숨진 몸도, 깬 이도 자는 이도 같다: 덜 데는 것은 몸을 뗀 만큼이다
+// 온도는 읽기만 한다. 데우고 있는 살의 켜마다의 온도와 죽어 간 만큼을 몸에 적어 두고, 닿고 떼는 초마다와 한 분마다 앞에 센 데서 잇는다. 뗀 뒤에도 살에 남은 열이 마저 든다. 상한 만큼 앓고 숨지는 것은 맞은 것과 같이 harm 이 한다
+import { HAND } from '../0-kernel/arm.js';
+import { lowOf, partAt } from '../0-kernel/harm.js';
+import { depth, nearest } from '../0-kernel/heat.js';
+import { exp } from '../0-kernel/num.js';
+import { aches, depth as dead, dies, fresh, rests, soak } from '../0-kernel/sear.js';
+import { spin } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.held', 'things.worn', 'things.back', 'things.gut', 'things.hot', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'from.burn', 'from.cloak', 'from.bonds'],
-  submit: ['bodies.hurt', 'bodies.ail', 'bodies.wake', 'bodies.die'],
+  read: ['things.of', 'things.at', 'things.form', 'things.boxes', 'things.gut', 'bodies.all', 'bodies.of', 'fire.of', 'time.now', 'sky.air', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle', 'from.blood'],
+  submit: ['bodies.hurt', 'bodies.sear'],
+  on: ['things.place', 'feel'],
 };
-// 살이 데기 시작하는 열(W/㎡) · 데는 만큼을 세는 바탕. 맨살의 아픔 문턱이 2kW 안팎이다. 옛 엔진의 값
-const BURN = 2600,
-  PAIN = 2000,
-  /* 1kW 넘는 분마다 데는 몫(%) · 깨어 움직일 수 있으면 몇 초 만에 몸을 뺀다. 옛 엔진의 값 */ DEEP = 2.2,
-  FREE = 0.25,
-  /* 1분 닿아 데는 온도(Moritz · Henriques 1947) · 1도 넘을 때마다 한 분에 데는 몫(%, 잠정) · 살 겉의 온도(도) */ SCALD = 52,
-  EACH = 0.5,
-  SKIN = 33,
-  /* 손 하나의 너비(m) · 타는 것의 열 가운데 안쪽 살로 가는 몫 */ PALM = 0.1,
-  IN = 0.5;
+const /* 온몸의 겉에서 그 부위의 몫(아홉의 법칙, Wallace 1951) */ PARTS = { head: 0.09, body: 0.37, arm: 0.18, leg: 0.36 },
+  /* 옷이 가리는 데. 팔과 손과 머리는 드러나 있다 */ CLAD = ['body', 'leg'],
+  /* 불이 데우는 겉은 한쪽이다 */ SIDE = 0.5,
+  /* 아픔이나 상한 만큼이 이만큼(끝까지의 몫) 달라지면 그 초에 다시 센다. 세상의 값이 아니라 셈의 눈금이다 */ STEP = 0.05,
+  /* 불이 나무의 겉을 따라 옆으로 번지는 빠르기(m/s). 0.1 ~ 0.5mm 사이를 기억으로 적음. 잠정 */ SPREAD = 3e-4,
+  /* 몸의 막대를 열둘로 가른 토막. 막대의 어디인가 */ CUTS = Array.from({ length: 12 }, (_, i) => (i + 0.5) / 12),
+  /* 그 부위의 가운데 토막이 있는 점. 접힌 다리는 막대의 밑끝에 있다 */ mid = (P, n) => ((L) => (L[Math.floor(L.length / 2)] ?? P[0])[1])(P.filter(([w]) => w === n));
 export const make = (read, submit) => {
   const { things, bodies, fire, time, sky, from } = read;
-  // 닿은 것이 살 겉을 데우는 온도
-  const FLESH = { lead: 0.4, dens: 1000, c: 3500 },
-    meets = (o, T) => meet(from.cloak.of(o), T, FLESH, SKIN);
-  const one = (O, b, T, t) => {
-    const m = T / 60,
-      p = things.at(b.k, t).p,
-      f = things.form(b.k),
-      air = sky.air(t),
+  const pull = (o) => ((m) => Math.sqrt(m.lead * m.dens * m.c))(from.cloak.of(o)),
+    /* 살을 상하게 할 수 있는 온도인가 */ bites = (T) => dies(T) > 0;
+  // 그것의 살에 닿는 데의 온도. 한 온도로 적힌 것은 온통 그 온도다. 한쪽에서 붙은 불은 겉을 따라 번져 오므로, 쥔 손은 거기까지 스며 온 만큼만 뜨겁다
+  const hot = (o, t, air) => {
+    const T = o.s.heat ?? air,
+      f = fire.of(o.k);
+    if (!f) return bites(T) || bites(T + (o.s.spot ?? 0)) ? from.mantle.spot(o.k).T : T;
+    const m = from.cloak.of(o),
+      R = depth(m.lead, m.dens, m.c);
+    return air + ((T - air) * R) / (R + (o.at.hand ? Math.max(0, things.form(o.k).wide - HAND - SPREAD * (t - f.t)) : 0));
+  };
+  // 몸 k 의 토막마다 [부위, 그 가운데의 점]
+  const spine = (k, t) => {
+    const w = things.at(k, t),
+      [a, b] = things.form(k).parts[0].rod,
+      low = lowOf([a, b], bodies.of(k).tall);
+    return CUTS.map((s) => [partAt(1 - (1 - s) * (1 - low)), spin(w.q, a.map((v, n) => v + (b[n] - v) * s)).map((v, n) => v + w.p[n])]);
+  };
+  // 몸 k 의 어디가 j 에 닿았나 [[부위, 몫], …]. 가장 가까운 토막들이다
+  const where = (k, j, t) => {
+    const B = things.boxes(j, t),
+      L = spine(k, t).map(([w, p]) => [w, Math.min(...B.map((b) => nearest(b, p).reduce((s, v, i) => s + (v - p[i]) * (v - p[i]), 0)))]),
+      on = L.filter((x) => x[1] <= Math.min(...L.map((y) => y[1])) + 1e-6);
+    return Object.keys(PARTS).map((n) => [n, on.filter((x) => x[0] === n).length / on.length]);
+  };
+  // 이 몸의 살이 지금 받고 있는 것들. 무엇이 어디에 { w 부위, a 그 부위의 겉에서 닿은 몫, x 닿은 것(0-kernel/sear) } · 부위마다 둘레의 공기와 쬐는 열. 이대로 두면 상할 것만 있다
+  const touches = (b, S, t, air) => {
+    const at = things.of(b.k).at,
+      last = (x) => bites(rests(x, S)),
+      /* 삼킨 것은 입과 목을 지난다. 그 겉은 손 하나 너비쯤 된다 */ on = [...from.bonds.of(b.k), ...things.gut(b.k).map(({ k }) => ({ k, C: Math.min(from.bonds.skin(k) / 2, HAND * HAND) }))].map((x) => ({ ...x, o: things.of(x.k), T: hot(things.of(x.k), t, air) })).filter((x) => bites(x.T)),
+      /* 멀리서 쬐는 열과 둘레의 공기. 부위마다 제 높이에서 받는다. 가는 몸은 그 길에서 고루 받는다 */ w = from.mantle.around(b.k),
+      h = w.hc + from.bonds.SHINE,
+      ways = (at.way ? [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => at.from + f * (at.end - at.from)) : [t]).map((t) => spine(b.k, t)),
+      sees = Object.fromEntries(['head', 'body', 'leg'].map((n) => [n, ways.reduce((s, P) => s + from.burn.warmth(mid(P, n), things.form(b.k).parts[0].r, b.k).q, 0) / ways.length])),
+      /* 팔은 몸통 곁에 있다 */ Q = Object.keys(PARTS).map((n) => [n, sees[n] ?? sees.body]);
+    if (!on.length && !Object.keys(b.sear ?? {}).length && !Q.some(([, q]) => last({ T: w.air + q / h, R: 1 / h }))) return [{}, {}];
+    const L = {},
       A = from.burn.rind(b.k).A,
-      { q } = from.burn.warmth([p[0], p[1] + (f.hi[1] - f.lo[1]) / 2, p[2]], 0.2, b.k),
-      free = b.alive && !b.asleep && b.sick < 66 ? FREE : 1,
-      on = [...things.worn(b.k), ...things.back(b.k)],
-      got = { body: [], arm: [], head: [] },
-      sear = (where, v, k) => {
-        if (v > BURN) got[where].push(DEEP * ((v - PAIN) / 1000) * k * m);
+      put = (key, n, C, x) => {
+        if (C > 1e-6 && last(x)) L[`${key}:${n}`] = { w: n, a: Math.min(1, C / (A * PARTS[n])), x };
       },
-      scald = (where, C, k) => {
-        if (C > SCALD) got[where].push(Math.min(20, EACH * (C - SCALD)) * k * m);
-      };
-    /* 옷은 몸통을 가리고 팔과 손은 드러나 있다 */ sear('body', q * touching(sum(things.worn(b.k).map((o) => ((c) => things.dry(o.k) / (c.dens * A) / c.lead)(from.cloak.of(o))))), free);
-    sear('arm', q, free);
-    for (const o of on) {
-      const x = fire.of(o.k);
-      if (x) for (const w of ['body', 'arm']) sear(w, (IN * x.W) / (A / 2), 1);
-      else scald('body', meets(o, o.s.heat ?? air), 1);
+      /* 입은 것마다 그 안쪽까지가 막는 만큼 */ under = {};
+    let R = 0;
+    for (const o of from.cloak.layers(b.k)) {
+      under[o.k] = R += from.cloak.LAYER * (1 - (o.s.wet ?? 0));
+      R += 2 * from.bonds.half(o.k);
     }
-    for (const o of things.held(b.k)) {
-      const x = fire.of(o.k),
-        c = from.cloak.of(o),
-        half = things.form(o.k).wide / 2;
-      /* 긴 것은 식은 쪽을 쥔다. 열이 손까지 온 만큼 뜨겁다 */ if (x) sear('arm', (0.3 * x.W) / (12.57 * Math.max(0.0025, half * half)), free);
-      const R = depth(c.lead, c.dens, c.c);
-      scald('arm', meets(o, air + ((o.s.heat ?? air) - air) * (R / (R + Math.max(0, half - PALM)))), free);
+    for (const { k, C, o, T } of on) {
+      /* 입은 것과 삼킨 것 말고는 살을 누른다 */ const press = o.at.worn === b.k || o.at.gut !== undefined ? 0 : 1,
+        x = (n) => ({ T, e: pull(o), h: from.bonds.half(k), R: CLAD.includes(n) ? (under[k] ?? R) : 0, press });
+      if (o.at.worn === b.k) for (const n of CLAD) put(k, n, A * PARTS[n], x(n));
+      else for (const [n, s] of o.at.gut !== undefined ? [['head', 1]] : o.at.back === b.k ? [['body', 1]] : o.at.hand?.includes(b.k) ? [['arm', 1]] : where(b.k, k, t)) put(k, n, C * s, x(n));
     }
-    /* 뜨거운 것에 닿아 앉거나 누웠다. 맞닿은 넓이만큼만 덴다. 삼킨 것은 입과 목을 지난다 */ for (const x of from.bonds.of(b.k)) scald('body', meets(things.of(x.k), things.of(x.k).s.heat ?? air), free * Math.min(1, (4 * x.C) / A));
-    if (b.alive) for (const o of things.gut(b.k)) scald('head', meets(o, o.s.heat ?? air), 1);
-    const hurt = { body: sum(got.body), arm: sum(got.arm), head: sum(got.head) };
-    if (!(hurt.body + hurt.arm + hurt.head > 0)) return;
-    /* 덴 것도 맞은 것과 같은 상처다: 넓게 데면 앓고, 온몸이 데면 숨진다 */ const W = Object.fromEntries(Object.entries(b.wounds).map(([n, v]) => [n, v / 100]));
-    for (const w in hurt)
-      if (hurt[w] > 0) {
-        O.push(['bodies.hurt', b.k, w, hurt[w]]);
-        W[w] = Math.min(1, (W[w] ?? 0) + hurt[w] / 100);
+    /* 옷은 막는 만큼 덜 들인다 */ const bare = Object.fromEntries(Q.map(([n, q]) => [n, { T: w.air + q / h, R: 1 / h + (CLAD.includes(n) ? R : 0) }]));
+    for (const [n, q] of Q) put(0, n, A * PARTS[n] * (q ? SIDE : 1), bare[n]);
+    return [L, bare];
+  };
+  // 이대로 닿아 있으면 언제 눈에 띄게 더 아프거나 더 상하나(초). 다음 정각까지 그럴 일이 없으면 없다
+  const due = (L, S, t) => {
+    let end = (Math.floor(t / 60) + 1) * 60,
+      at;
+    for (const q of L) {
+      let v = q;
+      for (let s = q.t + 1; s < end; s++) {
+        v = soak(v, q.x, S, 1);
+        if (aches(v.F) > q.p + STEP || q.a * (dead(v, S) - q.u) > STEP) end = at = s;
       }
-    if (!b.alive) return;
-    if (vital(W) > FATAL) return void O.push(['bodies.die', b.k, t, 'body']);
-    if (illOf(W) > b.sick) O.push(['bodies.ail', b.k, illOf(W) - b.sick]);
-    if (b.asleep) O.push(['bodies.wake', b.k, t]);
+    }
+    return at;
+  };
+  const one = (O, b, t, air) => {
+    const o = things.of(b.k),
+      /* 살의 바탕은 살갗의 온도이고, 피는 속의 온도로 온다. 살갗이 속보다 뜨거우면 여기서 셀 바로 그 열이 벌써 든 것이라 두 번 치지 않는다 */ S = { T: Math.min(...from.blood.now(b.k).T), e: pull(o), lead: from.cloak.of(o).lead },
+      was = b.sear ?? {},
+      [now, bare] = touches(b, S, t, air),
+      dose = {},
+      next = {},
+      /* 부위마다 무엇이 닿았거나 닿았던 몫. 둘레의 열은 그 나머지에만 든다. 같은 살을 두 번 데우지 않는다 */ held = {},
+      free = (key) => key.startsWith('0:');
+    for (const key of [...new Set([...Object.keys(was), ...Object.keys(now)])].sort((a, b) => free(a) - free(b))) {
+      /* 스친 것도 1초는 닿은 것이다. 그 1초는 닿은 초에 미리 센다 */ const q = was[key] ?? { ...fresh(S), ...now[key], T: S.T, t: t - 1, u: 0 },
+        v = soak(q, q.x, { ...S, T: q.T }, Math.max(0, was[key] ? t - q.t : 1)),
+        u = dead(v, S),
+        /* 만분의 일도 안 되는 것은 모아 둔다 */ big = q.a * (u - q.u) > 1e-4,
+        /* 뗀 살은 드러난 살이 된다. 둘레가 뜨거우면 그쪽을 본 데만 더 덴다 */ to = now[key] ?? { w: q.w, a: bites(rests(bare[q.w], S)) ? Math.min(q.a, SIDE) : q.a, x: bare[q.w] },
+        a = free(key) ? Math.min(to.a, 1 - (held[q.w] ?? 0)) : to.a;
+      if (big) dose[q.w] = (dose[q.w] ?? 0) + q.a * (u - q.u);
+      /* 다 식었고 죽다 만 데도 없으면 여느 살이다 */ if (a > 1e-6 && (now[key] || v.L.some(bites) || v.D.some((d) => d > 0 && d < 1))) {
+        if (!free(key)) held[q.w] = Math.min(1, (held[q.w] ?? 0) + a);
+        next[key] = { ...to, a, ...v, A: now[key] ? v.A : [], T: S.T, t: Math.max(q.t, was[key] ? t : t + 1), u: big ? u : q.u, p: aches(v.F) };
+      }
+    }
+    if (Object.keys(was).length || Object.keys(next).length) O.push(['bodies.sear', b.k, next, due(Object.values(next), S, t)]);
+    /* 벌써 상한 살은 또 상하지 않는다. 아픔은 닿아 있는 동안 따로 센다 */ for (const w in dose) O.push(['bodies.hurt', b.k, w, (100 - (b.wounds[w] ?? 0)) * (1 - exp(-dose[w])), 0]);
   };
   return {
-    run: (T) => {
-      /* 뜨거운 것이 없으면 셀 것이 없다 */ if (!from.burn.fires().length && !things.hot().length) return;
-      const O = [],
-        t = time.now();
-      for (const b of bodies.all()) one(O, b, T, t);
+    run: (moved, names) => {
+      const t = time.now(),
+        air = sky.air(t),
+        L = new Set(names ? [] : bodies.all().map((b) => b.k)),
+        O = [];
+      /* 데고 있는 몸이 느낌을 내놓을 때. 한 분을 몰아 적으면 마지막 1초에 한 일이 탓을 쓴다 */ for (const k of names?.get('feel') ?? []) if (Object.keys(bodies.of(k)?.sear ?? {}).length) L.add(k);
+      /* 옮겨진 몸과, 옮겨진 뜨거운 것이 닿았거나 닿아 있던 몸. 딴 일로는 다시 세지 않는다 */ if (names)
+        for (const { k } of moved) {
+          const o = things.of(k);
+          for (const b of bodies.all()) if (Object.keys(b.sear ?? {}).some((key) => key.startsWith(k + ':'))) L.add(b.k);
+          if (bodies.of(k)) L.add(k);
+          else if (o && bites(hot(o, t, air))) for (const j of o.at.gut !== undefined ? [o.at.gut] : from.bonds.of(k).map((x) => x.k)) if (bodies.of(j)) L.add(j);
+        }
+      for (const k of [...L].sort((a, b) => a - b)) one(O, bodies.of(k), t, air);
       if (O.length) submit(O, 0);
     },
   };

@@ -265,9 +265,11 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
   // 같은 데 있는 같은 것과 합친다. 흐르는 것은 같은 속에 있으면 섞인다. 온전한 것은 모습과 자국까지 같아야 한 무더기다
   // 무엇이 얹히거나 담기거나 이어져 있으면 합치지 않는다: 그것들이 이 번호를 가리키고 있다
   const alike = (a, b) => a === b || canon(a) === canon(b);
-  /* 온도가 이만큼도 안 다르면 한 무더기로 친다(도). 맞닿아 곧 같아진다. 섞일 때 온도와 거기서 나온 것은 더한다. 잠정 */ const WARM = 1,
-    cool = ({ heat, core, skin, spot, brood, ...s }) => s,
-    kin = (a, b) => alike(cool(a), cool(b)) && Math.abs(a.heat - b.heat) < WARM;
+  /* 한데 놓인 같은 것끼리 온도(도)와 물기의 몫이 이만큼도 안 다르면 한 무더기로 친다. 맞닿아 곧 같아진다. 섞일 때 열도 물도 더하므로 없어지는 것은 없다. 썩은 만큼은 섞는다고 옮지 않는다. 잠정 */ const WARM = 20,
+    CLOSE = 0.02,
+    cool = ({ heat, core, skin, spot, brood, wet, sere, ...s }) => s,
+    close = (a = 0, b = 0) => Math.abs(a - b) <= CLOSE,
+    kin = (a, b) => Math.abs(a.heat - b.heat) < WARM && close(a.wet, b.wet) && close(a.sere, b.sere) && alike(cool(a), cool(b));
   // 흐르는 것 th 를 쏟은 데에 벌써 있던 더미. 하나의 가운데가 다른 하나 위에 있으면 한 더미다. 가까운 것부터
   const under = (th, f) => {
     const at = (a) => (a.on === undefined ? a.p : POS.has(a.on) ? up(POS.get(a.on), a).p : null),
@@ -333,7 +335,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     if (f.flows) return null;
     if (bonds.of(k).length) return shared(k, g);
     if (f.boxes.length < 2) return null;
-    const q = POS.get(k)?.q ?? NOTURN,
+    const /* 가는 동안에도 지금 기운 채로다. 반듯하다고 보면 엎어진 그릇이 가는 동안만 물을 막아 떴다가 멎으면 가라앉기를 되풀이한다 */ q = POS.get(k)?.q ?? (o.at.way && o.at.q) ?? NOTURN,
       /* 그것에서 본 위쪽 */ v = q[0] || q[2] ? spin([-q[0], -q[1], -q[2], q[3]], [0, 1, 0]).map((x) => Math.round(x * 50) / 50) : [0, 1, 0],
       key = g + ' ' + v;
     let H = HOLES.get(f);

@@ -2,8 +2,8 @@
 // 땅인지 물인지 묻지 않는다: 단단함과 빽빽함과 깊이가 가른다(0-kernel/yields.js). 튄 물은 거기 쏟은 물이다. 적시고 불을 끄고 스미는 것은 그 법칙이 한다(puddle)
 import { parted, swell } from '../0-kernel/yields.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.near', 'things.still', 'things.boxes', 'time.now', 'ground.C', 'ground.cellOf', 'ground.midOf', 'ground.y', 'ground.low', 'ground.pool', 'blows.all', 'from.bed', 'from.clear', 'from.between', 'from.float'],
-  submit: ['ground.dig', 'ground.pour', 'things.gain', 'blows.put', 'news.put'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.near', 'things.still', 'things.boxes', 'time.now', 'ground.C', 'ground.cellOf', 'ground.midOf', 'ground.y', 'ground.low', 'ground.pool', 'blows.all', 'from.bed', 'from.pond', 'from.clear', 'from.between', 'from.float'],
+  submit: ['ground.dig', 'ground.pour', 'things.gain', 'things.move', 'blows.put', 'news.put'],
   on: ['blows.put'],
 };
 const /* 튄 것을 이만한 데로 나눠 떨어뜨린다 */ WAYS = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]],
@@ -33,14 +33,34 @@ export const make = (read, submit) => {
     if (!IN.length || !OUT.length) return;
     submit([...IN.map((c) => ['ground.dig', c, -V / A / IN.length]), ...OUT.map((c) => ['ground.dig', c, V / A / OUT.length])], 0);
   };
-  // 튄다: 물기둥이 솟았다가 둘레에 떨어진다. 그 둘레의 것은 가려지지 않았으면 비스듬히 떨어지는 물에 보이는 넓이만큼 맞는다
+  // 튄다: 물기둥이 솟았다가 둘레에 떨어진다. 그 둘레의 것은 가려지지 않았으면 비스듬히 떨어지는 물에 보이는 넓이만큼 맞는다. 그릇의 물은 입을 넘어간 것만 나온다
   const fling = (b, M, r) => {
     const c = ground.cellOf(b.p[0], b.p[2]),
-      pool = ground.pool(c);
-    /* 거기 있는 것보다 많이 튀지는 못한다 */ let left = Math.min(r.flung, 0.5 * (pool?.kg ?? 0));
-    if (!pool || left < DUST) return;
+      pool = M.pot ? M : ground.pool(c),
+      /* 45도로 튀어 l 만큼 가는 물방울이 그쪽 가장자리에서 입보다 높은가 */ over = (x, z) => {
+        if (!M.pot) return true;
+        const l = r.far * 0.6,
+          [dx, dz] = [b.p[0] - M.c[0], b.p[2] - M.c[1]],
+          k = dx * x + dz * z,
+          rim = Math.sqrt(Math.max(0, k * k + M.R * M.R - dx * dx - dz * dz)) - k;
+        return l > rim && rim * (1 - rim / l) >= M.free;
+      },
+      GO = WAYS.filter(([x, z]) => over(x, z));
+    /* 거기 있는 것보다 많이 튀지는 못한다 */ let left = (Math.min(r.flung, 0.5 * (pool?.kg ?? 0)) * GO.length) / WAYS.length;
+    if (!pool || left < DUST) return 0;
     const all = left,
-      ops = [['ground.pour', c, -all]],
+      ops = M.pot ? [] : [['ground.pour', c, -all]],
+      /* 그릇에서 나온 것은 거기 있던 물 그대로다 */ OF = M.pot ? M.of.map((k) => [things.of(k), things.of(k).n]) : [],
+      out = (n, p) => {
+        if (!M.pot) return void ops.push(['things.gain', { kind: pool.kind, n, s: {} }, { p }]);
+        for (const o of OF) {
+          const kg = Math.min(n, o[1]);
+          if (!(kg > 0)) continue;
+          ops.push(['things.move', o[0].k, kg, o[0].at, { p }]);
+          o[1] -= kg;
+          n -= kg;
+        }
+      },
       around = 3.1416 * r.far * r.far;
     const Q = things.near(b.p, r.far, time.now()).flatMap((o) => {
         const f = things.form(o.k),
@@ -48,21 +68,25 @@ export const make = (read, submit) => {
           top = Math.max(...things.boxes(o.k, time.now()).map((x) => x.c[1] + x.e[1])),
           [w, d, h] = [f.hi[0] - f.lo[0], f.hi[2] - f.lo[2], f.hi[1] - f.lo[1]],
           n = (all * SLANT * (w * d + Math.max(w, d) * h)) / around;
-        return f.flows || n < DUST || from.between([b.p[0], b.p[1] + 0.5, b.p[2]], [p[0], top + 0.02, p[2]], { but: o.k, least: SHIELD }).length ? [] : [[o, [p[0], top + 0.02, p[2]], n]];
+        return f.flows || o.k === M.pot || n < DUST || from.between([b.p[0], b.p[1] + 0.5, b.p[2]], [p[0], top + 0.02, p[2]], { but: M.pot ? [o.k, M.pot] : o.k, least: SHIELD }).length ? [] : [[o, [p[0], top + 0.02, p[2]], n]];
       }),
       /* 맞을 것이 많아도 튄 것보다 많이 맞지는 못한다 */ part = Math.min(1, all / Math.max(1e-9, Q.reduce((s, x) => s + x[2], 0)));
     for (const [, p, n] of Q) {
-      ops.push(['things.gain', { kind: pool.kind, n: n * part, s: {} }, { p }]);
+      out(n * part, p);
       left -= n * part;
     }
-    if (left >= DUST) for (const [x, z] of WAYS) {
+    if (left >= DUST) for (const [x, z] of GO) {
       const q = [b.p[0] + x * r.far * 0.6, 0, b.p[2] + z * r.far * 0.6],
-        y = ground.y(q[0], q[2]);
+        y = ground.y(q[0], q[2]),
+        n = left / GO.length;
       /* 벽에 막히면 거기까지다 */ const go = y !== null && from.clear([b.p[0], b.p[1] + 0.5, b.p[2]], [q[0], Math.max(y, b.p[1]) + 0.5, q[2]]);
       const to = go ? ground.cellOf(q[0], q[2]) : c;
-      /* 물에 도로 떨어진 것은 그 물이고, 땅에 떨어진 것은 거기 쏟은 물이다 */ ops.push(to >= 0 && !ground.pool(to) ? ['things.gain', { kind: pool.kind, n: left / WAYS.length, s: {} }, { p: [q[0], y, q[2]] }] : ['ground.pour', to < 0 ? c : to, left / WAYS.length]);
+      if (M.pot && !go) continue;
+      /* 물에 도로 떨어진 것은 그 물이고, 땅에 떨어진 것은 거기 쏟은 물이다 */ if (M.pot || (to >= 0 && !ground.pool(to))) out(n, [q[0], y, q[2]]);
+      else ops.push(['ground.pour', to < 0 ? c : to, n]);
     }
-    submit(ops, 0);
+    if (ops.length) submit(ops, 0);
+    return all;
   };
   // 물결이 퍼져 떠 있는 것을 민다
   const roll = (b, M, r) => {
@@ -85,13 +109,13 @@ export const make = (read, submit) => {
     run: () => {
       for (const b of blows.all()) {
         if (b.on !== 0 || !(b.J > 0) || b.seen) continue;
-        const M = from.bed(b.p, b.sea),
-          r = parted(M, b);
-        if (!(r.V > 0)) continue;
+        /* 그릇의 물이면 거기 고인 것이 받는다. 그사이 쏟아졌으면 없다 */ const M = b.pot ? things.of(b.pot) && from.pond(b.pot, b.p) : from.bed(b.p, b.sea),
+          r = M && parted(M, b);
+        if (!(r?.V > 0)) continue;
         if (r.stays) dent(b, r.V);
         else {
           fling(b, M, r);
-          roll(b, M, r);
+          if (!M.pot) roll(b, M, r);
           submit([['news.put', { t: time.now(), kind: 'event', p: b.p, what: { like: M.kind, n: Math.round(r.flung * 10) / 10, how: 'splash', wide: Math.round(r.far * 10) / 10 }, loud: Math.min(1, 0.02 * Math.sqrt(r.J)) }]], 0);
         }
       }

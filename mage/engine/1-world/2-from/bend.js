@@ -149,6 +149,13 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
     const b = bent(k, loads(k, F, r));
     return { sag: b ? b.sag / (2 * b.l) : 0, r: Math.max(worst, b?.r ?? 0) };
   };
+  // 눈에 띄게 처질 수나 있나. 실린 것을 모두 가운데에 모으고 두 끝만 받쳐도(가장 많이 휘는 놓임) 보이는 만큼의 열에 하나가 안 되면 정말 셀 것도 없다
+  const droops = (k) => {
+    const { c, v, l } = beam(k),
+      W = 9.8 * things.load(k),
+      b = bent(k, [[0, -W], [-l, W / 2], [l, W / 2]].map(([s, F]) => [c.map((x, i) => x + v[i] * s), [0, F, 0]]));
+    return !!b && b.sag / (2 * b.l) > SEEN / 10;
+  };
   // 겉에 보이는 것. 보통이면 빈 것
   const built = (k) => {
     const o = things.of(k),
@@ -171,11 +178,11 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
     }
     if (f.wide < 1 || !things.still(k) || bodies.of(k)) return l;
     const top = things.on(k).filter((c) => c.at.hung === undefined);
-    if (top.length && things.load(k) > 1.2 * things.kg(k) && !lump(k)) {
+    if (top.length && things.load(k) > 1.2 * things.kg(k) && droops(k)) {
       const { sag } = alone(k);
       if (sag > SEEN) l.sags = Math.round(sag * 100) / 100;
     }
-    if (!joins.of(k).length && base.touches(k).some((t) => !t.k && t.d > 0.08)) {
+    if (!joins.of(k).length && base.root(k) > 0) {
       const P = currents(k);
       if (P.length && alone(k, P.map(([p, F]) => [k, p, F])).r > SWAYS) l.sways = 1;
     }

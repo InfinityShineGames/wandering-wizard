@@ -35,7 +35,7 @@ export const tale = (w) => {
   const D = w.did(1), L = D.map((d) => (d.do === 'join' ? d.how : d.do) + (d.act.what?.like ? ':' + d.act.what.like : d.act.pose ? ':' + d.act.pose : '') + (d.no ? '!' : '')),
     n = {}; for (const s of L) if (!/^go|^rest/.test(s)) n[s] = (n[s] ?? 0) + 1;
   const g = w.mind(1).self.g;
-  return { n, first: L.filter((s) => !/^go/.test(s)).slice(0, 7).join(' '), m: Math.round(D.reduce((s, d) => s + (d.moved ?? 0), 0)), g: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.round(v)])), wounds: Object.keys(w.mind(1).self.wounds ?? {}).length, id: JSON.stringify(D.map((d) => [d.act, d.sec])) };
+  return { n, first: L.filter((s) => !/^go/.test(s)).slice(0, 7).join(' '), m: Math.round(D.reduce((s, d) => s + (d.moved ?? 0), 0)), g: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.round(v)])), wounds: w.mind(1).self.pain ? 1 : 0, id: JSON.stringify(D.map((d) => [d.act, d.sec])) };
 };
 /* 겪은 것들 가운데 이 이름의 처음 모습(마른 것, 많고 적음은 여럿)의 자리들 */ export const those = (l, kind) => l.look.flatMap((q, i) => (q.like === kind && !q.lit && !q.wet && !q.steam ? [i] : []));
 /* 어두운 하늘 아래 맨몸의 줄들. 겪은 하늘은 이름이 아니라 지각이 준 양이다 */ export const dim = (l) => l.body.filter((r) => r.pose && !r.heal && r.sky !== undefined && l.skies[r.sky].sky.light < 0.4);

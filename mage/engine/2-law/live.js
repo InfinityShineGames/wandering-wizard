@@ -2,11 +2,11 @@
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
   read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'things.mix', 'bodies.all', 'time.now', 'from.see', 'from.under', 'from.feels'],
-  submit: ['things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.heats', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
+  submit: ['things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.heats', 'bodies.ail', 'bodies.sleep', 'bodies.sun'],
 };
 import { eyeOf } from '../0-kernel/arm.js';
-import { drift, clock, wakes, dozes, shine } from '../0-kernel/sleep.js';
-import { press, stirs } from '../0-kernel/press.js';
+import { drift, clock, dozes, shine } from '../0-kernel/sleep.js';
+import { press } from '../0-kernel/press.js';
 import { eases } from '../0-kernel/drape.js';
 import { points } from '../0-kernel/body.js';
 import { idles, bears, costs, drains, HELD, KCAL, rests as idle, shakes } from '../0-kernel/toil.js';
@@ -24,7 +24,7 @@ export const make = (read, submit, truth) => {
   const rests = (k) => {
     const s = things.of(k).shape?.[0],
       u = (s?.pose === 'lie' || s?.pose === 'sit') && from.under.of(k);
-    return u ? eases({ kg: things.load(k), r: s.r, long: Math.abs(s.rod[1][2] - s.rod[0][2]), share: u.share, soft: u.soft }) : 1;
+    return u ? eases({ kg: things.load(k), r: s.r, long: Math.abs(s.rod[1][2] - s.rod[0][2]), share: u.share, sink: u.sink }) : 1;
   };
   return {
     run: (T) => {
@@ -87,9 +87,8 @@ export const make = (read, submit, truth) => {
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - (0.6 * press(g.thirst) + 0.45 * press(g.hunger) + 0.3 * press(g.cold)) / 100) : 0;
         if (ill || mend || eaten.harm) ops.push(['bodies.ail', b.k, (ill - mend) * m + eaten.harm]);
         ops.push(...gut);
-        /* 잠은 고르는 것이 아니라 드는 것이다. 어떤 자세로 무엇을 하고 있었든 졸음이 이기면 든다. 깨우는 것은 모자라고 상한 만큼과, 가만히 있을 때보다 더 태운 만큼(곱절이면 끝까지 찬 느낌 하나) */ const stir = stirs(from.feels.of(b.k), b.wounds) + (100 * (up.burn + b.burn.J)) / (base * T);
+        /* 잠은 고르는 것이 아니라 드는 것이다. 어떤 자세로 무엇을 하고 있었든 졸음이 이기면 든다. 깨어 있게 하는 것은 모자라고 상하고 닿은 만큼과, 가만히 있을 때보다 더 태운 만큼(곱절이면 끝까지 찬 느낌 하나) */ const stir = from.feels.stir(b.k) + (100 * (up.burn + b.burn.J)) / (base * T);
         if (!sl && dozes(g.sleepy, beat, stir, light, (eye[1] - foot[1]) / b.tall)) ops.push(['bodies.sleep', b.k, t]);
-        if (sl && wakes(g.sleepy, beat, stir)) ops.push(['bodies.wake', b.k, t]);
         submit(ops, b.k);
       }
     },

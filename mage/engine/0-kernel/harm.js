@@ -19,6 +19,14 @@ export const illOf = (W) => {
   const v = vital(W);
   return Math.max(v ? Math.min(96, 12 * Math.min(1, v / SLIGHT) + 92 * v * v + 34 * v) : 0, 40 * limbs(W));
 };
+// 부위마다 상한 몫 0 ~ 1
+export const partsOf = (b) => Object.fromEntries(Object.entries(b.wounds).map(([n, v]) => [n, v / 100]));
+// 상한 데의 앓음 가운데 아직 안 가신 만큼 0 ~ 100
+export const throbs = (b) => Math.min(b.sick, illOf(partsOf(b)));
+// 지금 살이 상하고 있는 부위마다 가장 아픈 만큼 [0 ~ 100, …]
+export const sites = (b) => Object.values(Object.values(b.sear ?? {}).reduce((o, x) => ({ ...o, [x.w]: Math.max(o[x.w] ?? 0, 100 * x.p) }), {}));
+// 지금 아픈 만큼 0 ~ 100. 있는 동안 줄곧이다
+export const pains = (b) => Math.max(throbs(b), ...sites(b));
 // 부딪힌 둘 가운데 내가 삼키는 몫. 무른 쪽이 눌리며 삼킨다. 맞은 것이 천이면 천이 삼키고 돌이면 내가 삼킨다
 export const share = (mine, other) => other / (other + mine);
 // 살이 상하는 데 드는 몫. mine 살이 버티는 압력, other 저쪽이 누르는 압력. 무른 쪽이 눌리며 삼키고, 살보다 약하게 누르는 것에는 눌렸다 도로 펴진다(품는 세기는 압력의 제곱을 따른다)

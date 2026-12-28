@@ -73,11 +73,12 @@ export const make = ({ things, bodies, ground, kinds, truth, mesh, now, rev, flo
       r = rev();
     if (stir && stir.rev === r && stir.t === t) return stir.G;
     const G = new Map(),
+      B = [],
       S = new Set(),
       add = (k) => {
         if (S.has(k) || things.still(k)) return;
         S.add(k);
-        for (const b of boxes(k)) put(G, b);
+        for (const b of boxes(k)) put(G, b), B.push([...b.c, 1.001 * (b.h[0] * b.h[0] + b.h[1] * b.h[1] + b.h[2] * b.h[2]) + 1e-6]);
         with_(k);
       },
       with_ = (k) => {
@@ -85,8 +86,24 @@ export const make = ({ things, bodies, ground, kinds, truth, mesh, now, rev, flo
       };
     for (const k of things.ways()) add(k);
     for (const b of bodies.all()) with_(b.k);
-    stir = { rev: r, t, G };
+    stir = { rev: r, t, G, B };
     return G;
+  };
+  // 움직이는 것 가운데 이 길에 닿을 만한 것이 하나라도 있나. 저마다 다 담는 공으로 본다
+  const grazes = (a, p) => {
+    moving();
+    const x = p[0] - a[0],
+      y = p[1] - a[1],
+      z = p[2] - a[2],
+      n = x * x + y * y + z * z;
+    for (const [cx, cy, cz, rr] of stir.B) {
+      const u = cx - a[0],
+        v = cy - a[1],
+        w = cz - a[2],
+        s = n > 0 ? Math.max(0, Math.min(1, (u * x + v * y + w * z) / n)) : 0;
+      if ((u - s * x) * (u - s * x) + (v - s * y) * (v - s * y) + (w - s * z) * (w - s * z) <= rr) return true;
+    }
+    return false;
   };
   const high = (c, i, j) => {
     if (soil !== floor()) {
@@ -180,6 +197,7 @@ export const make = ({ things, bodies, ground, kinds, truth, mesh, now, rev, flo
   // o { sky 보려는 것(하늘이면 그 쪽의 하늘)이 차지하는 넓이(1m 앞에 옮겨 놓은 ㎡) · but 빼고 볼 것 · till 여기까지의 것만(몫) · inside p 를 담고 있는 것도 뺀다(거기서 난 일은 그것의 일이다) · only 위와 같다 }
   const thru = (b, thick) => sheer(b.fill, thick, mesh(b.k));
   const passes = (a, p, { sky, but, till = 0.999, only, inside }) => {
+    if (only === 'stir' && !grazes(a, p)) return 1;
     const o = { sky, till, thru, inside, skip: but === undefined ? null : Array.isArray(but) ? (but.length ? (b) => but.includes(b.k) : null) : (b) => b.k === but };
     let L = null;
     if (only !== 'stir') {

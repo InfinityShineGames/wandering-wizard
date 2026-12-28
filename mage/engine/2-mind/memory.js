@@ -2,6 +2,8 @@
 // 마음 m 은 글로 적을 수 있는 값뿐이다
 import { NEED, catches, points, index, hides, left, looks, upto, veils } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
+import { holds, PLAIN, same } from '../0-kernel/gist.js';
+import { hazy } from '../0-kernel/light.js';
 import { bulk, STUFFED } from '../0-kernel/body.js';
 import { line, midOf, ahead } from '../0-kernel/path.js';
 import { SNIFF, wafts } from '../0-kernel/nose.js';
@@ -26,12 +28,25 @@ export const odds = (f, t) => {
   for (; k >= 1 && r < 1e9; k--) r *= b;
   return r * (1 + (b - 1) * Math.min(1, k));
 };
-// 본 것을 알던 것 위에 적는다. 이번에 못 본 속은 알던 대로 두고, 코앞에서 맡지 않았으면(d) 냄새도 알던 대로 둔다: 바람을 등진 데서는 안 난다. 코앞에서 맡았는데 안 나면 없어진 것이다
+// 본 것을 알던 것 위에 적는다. 새로 본 어림이 알던 값을 품으면 알던 값을 둔다: 멀리서 흘끗 본 것이 가까이서 본 것이나 세어 본 것을 지우지 않는다
+// 이번에 못 본 속은 알던 대로 두고, 코앞에서 맡지 않았으면(d) 냄새도 알던 대로 둔다: 바람을 등진 데서는 안 난다. 코앞에서 맡았는데 안 나면 없어진 것이다
+const keep = (old, now, g) => {
+    const o = { ...now };
+    for (const n of ['n', 'wet', 'burnt', 'thin']) if (old?.[n] !== undefined && now[n] !== undefined && holds(old[n], now[n], g)) o[n] = old[n];
+    return o;
+  };
 const over = (old, now, d) => {
-  const o = { ...now };
-  /* 비었던 것도 본 것이다 */ if (now.deep && old && !old.deep) {
+  const g = now.r ?? PLAIN /* 결이 안 적힌 것은 가까이서 본 것이다 */,
+    o = keep(old, now, g);
+  if (now.deep && old?.in) {
     delete o.deep;
-    if (old.in) o.in = old.in;
+    o.in = old.in;
+  } else if (now.in && old?.in) {
+    const L = [...old.in];
+    o.in = now.in.map((x) => {
+      const i = L.findIndex((y) => y.like === x.like && JSON.stringify(y.marks ?? 0) === JSON.stringify(x.marks ?? 0));
+      return i < 0 ? x : keep(L.splice(i, 1)[0], x, g);
+    });
   }
   const far = Object.entries(old?.smell ?? {}).filter(([n, v]) => now.smell?.[n] === undefined && d >= Math.min(SNIFF, wafts(v)));
   if (far.length) o.smell = { ...Object.fromEntries(far), ...now.smell };
@@ -59,7 +74,7 @@ export const make = (C) => {
       w = { sky, till: L ? upto(L, eye, p) : 0.999, thru: () => 0 },
       a = veils(C.veil, eye, p, { ...w, skip: (b) => B.skip(b) || !!L?.some((x) => x.i !== undefined && x.i === b.i) }),
       b = a && B.all ? veils(B.all, eye, p, { ...w, skip: (b) => !!L?.some((x) => x.of !== undefined && x.of === b.of) }) : [];
-    return a && b ? size * Math.sqrt(left([...a, ...b])) : 0;
+    return a && b ? size * Math.sqrt(left([...a, ...b]) * hazy(m.fog ?? 0, d)) : 0;
   };
   // 믿는 것들 사이로 그 점이 보이나. L 은 보려는 그것의 상자들
   const clear = (m, B, eye, p, L) => glimpse(m, B, eye, p, L, 2 * Math.max(...L.flatMap((b) => b.h)), { hung: 1 }) > NEED * gap(eye, p);
@@ -71,6 +86,7 @@ export const make = (C) => {
     near: (m, v) => {
       m.t = v.t;
       m.light = v.light;
+      /* 자면 모르고, 앞서 안 대로다 */ m.fog = v.weather?.fog ?? m.fog ?? 0;
       m.self = v.self;
       m.movers = v.movers;
       m.fails = m.fails.filter((f) => (f.k !== undefined ? odds(f, v.t) > 1.1 : v.t - f.t < Math.max(SOUR, f.sour ?? 0)));
@@ -137,7 +153,7 @@ export const make = (C) => {
             m.on[o.i] = 1;
             delete m.gone[o.i];
           }
-          if (o.look || m.look[o.i] || C.within(m, o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...over(m.look[o.i] ?? (C.within(m, o.i) ? { in: C.within(m, o.i) } : undefined), o.look ?? {}, gap(eye, C.first[o.i].p)), t };
+            if (o.look || m.look[o.i] || C.within(m, o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...over(m.look[o.i] ?? { n: C.first[o.i].n, ...(C.within(m, o.i) ? { in: C.within(m, o.i) } : {}) }, o.look ?? {}, gap(eye, C.first[o.i].p)), t };
           sniff(C.first[o.i].kind, o.look);
           continue;
         }
@@ -150,7 +166,10 @@ export const make = (C) => {
         /* 언제부터 거기 있나 */ if (!k.p || gap(k.p, o.p) >= SAME || k.n === 0) k.from = t;
         /* 모양과 자국도 볼 때마다 지금 것으로 */ delete k.shape;
         delete k.marks;
-        Object.assign(k, { like: o.like, p: o.p, q: o.q, look: over(k.look, o.look, gap(eye, o.p)), n: o.look.n ?? 1, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});
+        const look = over(k.look && { ...k.look, n: k.n }, { ...o.look, n: o.look.n ?? 1 }, gap(eye, o.p)),
+          n = look.n;
+        /* 하나뿐인 것에는 수를 안 적는다 */ if (n === 1) delete look.n;
+        Object.assign(k, { like: o.like, /* 알던 자리와 어긋나지 않으면 알던 자리다 */ p: k.p && same(k.p, o.p, gap(eye, o.p)) ? k.p : o.p, q: o.q, look, n, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});
         seen.add('m' + k.id);
         sniff(o.like, o.look);
       }

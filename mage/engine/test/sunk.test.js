@@ -3,6 +3,7 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { man, mats, rest, tub } from './kit.js';
 import { scene, ground } from './kit4.js';
+import { load } from '../0-land/load.js';
 const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x });
 const more = {
   kinds: { 통: { mat: '나무', holds: 200, opens: 1, parts: tub([0.3, 0.2, 0.3], 0.01) }, 돌: box('돌', [0.05, 0.05, 0.05]), 토막: box('나무', [0.05, 0.05, 0.05]), 무른것: box('무른', [0.05, 0.05, 0.05]), 짠물: { mat: '짠물', flows: 1 }, 물둘: { mat: '물', flows: 1 }, 옷: box('천', [0.2, 0.02, 0.15]) },
@@ -75,7 +76,7 @@ const body = (cm, { dens = 1000, die, doll, up = cm / 100 - 0.5, ...who } = {}) 
   if (die) w.own.bodies.do.die(w.k(1), 36000, 'x');
   w.run(180);
   const k = doll ? w.find('인형').k : w.k(1);
-  return { y: w.T.at(k, w.own.time.read.now()).p[1], gasp: doll ? 0 : w.bench.sense.near(k)?.self.g.breath, top: w.own.ground.read.level(0, 0) };
+  return { y: w.T.at(k, w.own.time.read.now()).p[1], /* 마음에 건너간 어림이 아니라 몸의 정밀한 값 */ gasp: doll || die ? 0 : w.bench.from.feels.of(k).breath, top: w.own.ground.read.level(0, 0) };
 };
 test('숨진 몸은 같은 무게와 부피의 살덩이처럼 뜨거나 가라앉는다', () => {
   for (const dens of [900, 1100]) {
@@ -88,4 +89,40 @@ test('누운 채 물이 든 산 몸은 얕든 깊든 입을 내놓는다. 힘이
     ok.equal(body(cm, { up: 0 }).gasp, 0, cm + 'cm');
     ok.ok(body(cm, { up: 0, body: { hunger: 20, thirst: 20, tired: 99, sleepy: 8, gut: 0 } }).gasp > 20, cm + 'cm 힘이 다함');
   }
+});
+test('기슭에 걸쳐 반쯤 뜬 것은 물과 기슭이 함께 받치는 데에서 멎는다. 멎었다가 도로 뜨기를 되풀이하지 않는다', () => {
+  const { known: K, truth: B } = load('brook'),
+    IN = (x) => x > 5 && x < 7,
+    by = (kind, p, q, cm = 55) => {
+      const w = scene([{ kind, at: { p, q } }], { ground: ground((x) => (IN(x) ? -60 : 0), (x) => (IN(x) ? cm : 0)), more: { kinds: { 마: K.kinds.마, 양동이: K.kinds.양동이 }, truth: { 마: B.kinds.마, 양동이: B.kinds.양동이 } } }),
+        T = w.own.things.read;
+      let go = 0;
+      for (let i = 0; i < 60; i++) {
+        w.run(1);
+        for (const o of T.all()) if (o.at.go) go++;
+      }
+      const o = T.all().find((x) => x.kind === kind),
+        L = T.boxes(o.k, 60);
+      return { go, up: Math.min(...L.map((b) => b.c[1] - b.e[1] - w.own.ground.read.y(b.c[0], b.c[2]))) };
+    },
+    yam = [[4.98892, -0.04132, 0.20472], [-0.648034, -0.100483, -0.745695, -0.117875]],
+    pail = [[4.88919, -0.04535, 0.71874], [0.390516, 0.787563, 0.372821, -0.297063]];
+  /* 까닭을 지운 짝: 물이 없으면 같은 데의 마가 바닥까지 내려간다 */ const [wet, dry, lies] = [by('마', ...yam), by('마', ...yam, 0), by('양동이', ...pail)];
+  ok.ok(wet.go < 15 && lies.go < 30, JSON.stringify([wet, lies]));
+  ok.ok(wet.up > dry.up + 0.05, JSON.stringify([wet, dry]));
+});
+test('기운 그릇이 막는 속은 놓여 있을 때나 가는 동안이나 같다. 반듯하면 막고 엎어지면 안 막는다', () => {
+  const at = (q) => {
+      const w = scene([{ kind: '통', at: { p: [0, 0.5, 0], q } }], { more }),
+        k = w.find('통').k,
+        still = w.bench.from.float.hull(k),
+        o = w.own.things.read.of(k),
+        { p } = w.own.things.read.at(k, 0);
+      w.own.things.do.move(k, 1, o.at, { way: [p], from: 0, v: 0, end: 1, q, falls: 1, go: { v: [0, 0, 0], w: [0, 0, 0] } });
+      return [still, w.bench.from.float.hull(k)];
+    },
+    [up, side] = [at([0, 0, 0, 1]), at([0.7071068, 0, 0, 0.7071068])];
+  ok.equal(up[0], up[1]);
+  ok.equal(side[0], side[1]);
+  ok.ok(up[0] > 3 * side[0], String([up, side]));
 });
