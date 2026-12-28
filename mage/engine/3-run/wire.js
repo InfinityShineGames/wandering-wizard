@@ -116,6 +116,7 @@ export const wire = (land, { seed, strict }) => {
     works = worksOf({ things: T, time: own.time.read, turns, bath, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), truth, known }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm, works }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes, float }),
+    muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, open: breeze.round }),
     // 여러 소유자에서 나오는 값
     from = {
       up,
@@ -141,8 +142,8 @@ export const wire = (land, { seed, strict }) => {
       see,
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
-      muffles: mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, open: breeze.round }),
-      rushes: rushesOf({ ground: own.ground.read, rev: () => own.ground.rev('wet') + own.ground.rev('floor') }),
+      muffles,
+      rushes: rushesOf({ ground: own.ground.read, rev: () => own.ground.rev('wet') + own.ground.rev('floor'), seen: S.rev, muffles }),
       // 힘과 이어짐:
       touches: hold.touches,
       group: hold.group,
@@ -201,7 +202,7 @@ export const wire = (land, { seed, strict }) => {
     },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };
   delete read.ledger;
-  const sub = submitter(own, { strict });
+  const sub = submitter(own, { strict, air: land.truth.why?.air });
   /* 무엇이 바뀌면 부를지. 없는 이름을 적으면 조용히 안 불리므로 여기서 멈춘다 */ const changes = (n) => ['things.place', 'things.state', 'joins', 'ground'].includes(n) || ((m, f) => own[m]?.do[f] !== undefined)(...n.split('.'));
   const build = (L, name) => {
     for (const n of L.needs.on ?? []) if (!changes(n)) throw new Error(`${name}: 없는 바뀜 ${n}`);

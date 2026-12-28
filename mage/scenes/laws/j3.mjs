@@ -1,4 +1,5 @@
 // 감사(카드 16 ~ 19)의 장면. node scenes/laws/j3.mjs <이름 …>. 뺀 엔진은 j3-cut.sh 가 /tmp/j3-<번호> 에 만든다
+import { calm } from '../../engine/0-kernel/air.js'; import { steady } from '../../engine/test/skies.js';
 import { world, man, rest, grip, tug } from '../../engine/test/kit.js';
 import { scene, wild, ground, N } from '../../engine/test/kit4.js';
 import { more as tools } from '../../engine/test/tools.js';
@@ -43,7 +44,7 @@ void bed;
 const held = (kind, v, { n = 1, strong = 12, arm = 0, sick = 0, sec = 3000, act } = {}) => {
   const X = [0, 0.5],
     w = world(X.slice(0, n).map((x, i) => man(i + 1, [x, 0, 0], { strong })), [{ kind, at: { p: [0.25 * (n - 1), 0, 0.4] } }], Object.fromEntries(X.map((x, i) => [i + 1, [[grip([0.25 * (n - 1), 0, 0.4], kind), ...(act ? [act] : []), rest(9000)]]])), { more: { ...tools, kinds: { ...tools.kinds, 덮개: { mat: '나무', parts: [{ block: [0, 0.7, 0], h: [1.2, 0.7, 0.01] }], fill: 0.2 }, 돛: { mat: '나무', parts: [{ block: [0, 1.2, 0], h: [2.4, 1.2, 0.004] }], fill: 0.2 } } } });
-  w.own.sky.do.turn({ wind: v, dir: [0, 1] });
+  w.own.sky.do.turn(calm(steady({ wind: v, to: [0, 1] })));
   w.run(60);
   const h0 = all(w, kind)[0].at.hand?.length ?? 0;
   if (arm) w.bench.sub.submit([['bodies.hurt', w.k(1), 'arm', arm]], 0);
@@ -62,7 +63,7 @@ const moor = ({ kind = '통나무', q = 3, slope = 0.0004, deep = 130, rope = '�
     r = w.find(rope),
     ang = () => { const b = w.T.boxes(o.k, t())[0], ax = [b.u, b.v, b.w][[b.h[0], b.h[1], b.h[2]].indexOf(Math.max(...b.h))]; return Math.round((Math.atan2(Math.abs(ax[2]), Math.abs(ax[0])) * 180) / Math.PI); },
     L = [];
-  if (wind) w.own.sky.do.turn({ wind, dir: [0, 1] });
+  if (wind) w.own.sky.do.turn(calm(steady({ wind, to: [0, 1] })));
   if (tie) {
     const p = w.T.at(o.k, t()).p, h = p[1] + 0.12;
     /* 그것의 가까운 끝을 기둥에 */ const near = [-1, 1].map((s) => s * half * 0.95).map((z) => [0, 0.1, z]).sort((m, n) => dist(at(w, o, m), [1.2, 0, 0]) - dist(at(w, o, n), [1.2, 0, 0]))[0];

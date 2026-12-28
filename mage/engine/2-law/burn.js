@@ -101,7 +101,7 @@ export const make = (read, submit, truth, known) => {
         red = was + d >= 1 - char - 1e-9 ? 2 : ember;
       ops.push(['things.turn', o.k, { burnt: d, ...(Math.abs(hot) > 1 ? { heat: hot } : {}) }, truth.why.burn]);
       const used = stales(f, all, T),
-        stale = used > 0.01 ? Math.round(used * 1e4) / 1e4 : 0;
+        /* 조금씩 쓴 것도 쌓인다 */ stale = Math.round(used * 1e6) / 1e6;
       if (Math.abs(W - f.W) > 1 || red !== (f.ember ?? 0) || stale !== (f.stale ?? 0)) ops.push(['fire.turn', o.k, { W: Math.round(W), ember: red, ...(stale || f.stale ? { stale } : {}) }]);
       if (red === 2 && f.ember !== 2) ops.push(...slump(o));
       todo.push([ops, o.k]);

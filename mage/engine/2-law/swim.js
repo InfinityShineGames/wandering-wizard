@@ -1,17 +1,16 @@
 // 깊은 물의 몸. 힘이 남은 몸은 엎드려 떠서 버티고, 버티는 만큼 지친다. 못 뜨는 몸은 가라앉아 숨이 막히고, 오래 막히면 숨진다
-import { MOUTH, FLAIL, DEAD } from '../0-kernel/body.js';
+import { FLAIL } from '../0-kernel/body.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.pose', 'things.load', 'things.kg', 'things.boxes', 'things.back', 'things.held', 'bodies.all', 'time.now', 'ground.level', 'ground.run', 'ground.y', 'from.float', 'from.gap', 'from.up'],
-  submit: ['things.move', 'things.shape', 'bodies.need', 'bodies.gasp', 'bodies.ail', 'bodies.die', 'bodies.feel', 'bodies.told', 'news.put'],
+  submit: ['things.move', 'things.shape', 'bodies.need', 'bodies.feel', 'bodies.told', 'news.put'],
 };
 // 선 키의 이만큼 넘게 잠기면 발이 뜬다 · 흐르는 물에서 버티는 한계: 깊이 × 빠르기(㎡/s), 무릎 위로 잠겼을 때. 땅 자료의 stream.bears. 없으면 이 값
 const NECK = 0.8,
   BOTH = 0.8,
   KNEE = 0.4,
-  /* 떠 있는 한 분에 지치는 만큼 · 짐 15kg이면 두 배 · 못 쉰 분마다 앓는 만큼. 옛 엔진의 값 */ TIRE = 3,
+  /* 떠 있는 한 분에 지치는 만큼 · 짐 15kg이면 두 배. 옛 엔진의 값 */ TIRE = 3,
   LOAD = 15,
   /* 가라앉는 빠르기(m/s). 잠정 */ SINK = 0.5,
-  CHOKE = 20,
   /* 물에 빠진 것이 보이고 첨벙거리는 소리가 들리는 데(m). 잠정 */ FAR = 25;
 export const make = (read, submit, truth) => {
   const { things, bodies, time, ground, from } = read,
@@ -45,16 +44,7 @@ export const make = (read, submit, truth) => {
         }
         /* 못 뜨는 몸은 바닥까지 가라앉는다 */ const low = !borne && h === null && deep > 0.1 && !b.feet && !o.at.way ? from.gap(b.k, things.boxes(b.k, t)) : null;
         if (low > 0.1) ops.push(['things.move', b.k, 1, o.at, { way: [p, [p[0], p[1] - low, p[2]]], from: t, v: SINK, end: t + Math.max(1, Math.ceil(low / SINK)), q: w.q, falls: 1 }]);
-        /* 입이 물에 잠기면 숨을 못 쉰다. 나오면 풀린다 */ const under = !up && deep > (MOUTH[pose] ?? 0.9) * b.tall;
-        if (under) {
-          const n = b.gasp + m;
-          if (n > DEAD) {
-            submit([['bodies.die', b.k, t, truth.why.gone]], b.k);
-            continue;
-          }
-          ops.push(['bodies.gasp', b.k, n]);
-          if (n * CHOKE > b.sick) ops.push(['bodies.ail', b.k, n * CHOKE - b.sick]);
-        } else if (b.gasp) ops.push(['bodies.gasp', b.k, 0]);
+        /* 숨은 breath.js 가 센다 */ const under = !up && from.float.under(b.k, t);
         const now = up ? (b.g.tired > FLAIL ? 'spent' : 'afloat') : under ? 'under' : undefined;
         if (b.told.deep !== now) {
           ops.push(['bodies.told', b.k, 'deep', now], ['bodies.feel', b.k, { what: 'deep', is: now ?? 'out' }]);

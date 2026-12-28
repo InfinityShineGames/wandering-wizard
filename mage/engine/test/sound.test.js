@@ -56,6 +56,24 @@ test('살면서 튼 도랑도 물이 흐르면 소리가 난다. 많이, 가파�
   ok.equal(ditch({ L: 3600, wait: 60 }), 0);
   ok.equal(ditch({ L: 3600, wall: 1 }), 0);
 });
+// 사람의 양쪽에 도랑이 하나씩. 앞(z 3.3)과 뒤(z -3.3)에 붓는 양. wall 앞을 막는 돌벽
+const both = (front, back, wall) => {
+  const w = world([man(1, [0, 0, 0])], wall ? [{ kind: '벽', at: { p: [0, 0, 1.6] } }] : [], { 1: [[rest(1e6)]] }, { ground: ground((x, z) => (Math.abs(Math.abs(z) - 3.3) < 0.3 ? -20 - 15 * (8 - x) : 0)), more: { kinds: { 벽: { mat: '막', parts: [{ block: [0, 2.5, 0], h: [8, 2.5, 0.2] }] } }, mats: { 막: { dens: 2500 } }, ground: { soils: { 흙: { in: 0, hold: 0, film: 0.6 } } } } });
+  for (let i = 0; i < 10; i++) {
+    for (const [L, z] of [[front, 3.3], [back, -3.3]]) if (L) w.own.ground.do.pour(w.own.ground.read.cellOf(6, z), L);
+    w.run(60);
+  }
+  const h = w.bench.sense.near(w.k(1)).heard.find((o) => o.noise === 'water');
+  return { loud: h?.loud ?? 0, z: h ? Math.sign(h.from[1]) : 0 };
+};
+test('벽 하나는 그 너머의 물소리만 막는다. 다른 데서 나는 물소리는 제 길로 온다', () => {
+  const open = both(3600, 1800),
+    wall = both(3600, 1800, true),
+    back = both(0, 1800);
+  /* 막힌 것이 없으면 큰 물 쪽에서 들린다 */ ok.equal(open.z, 1, JSON.stringify([open, wall, back]));
+  /* 큰 물을 벽으로 막으면 뒤의 작은 물이 그대로 들리고, 소리는 그쪽에서 온다 */ ok.ok(back.loud > 0.02 && wall.loud >= back.loud && wall.loud < open.loud && wall.z === -1, JSON.stringify([open, wall, back]));
+  /* 짝: 뒤에 물이 없으면 같은 벽이 다 막는다 */ ok.ok(both(3600, 0, true).loud < back.loud);
+});
 test('떨어지며 잃는 힘은 높이의 차이만큼이다', () => {
   const N = 5,
     run = (high) => {

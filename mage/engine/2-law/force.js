@@ -6,6 +6,7 @@ import { gives, labor, effort, impact, severs, firmness, thrown, shove, press, w
 import { longOf, spotOn, notchOf } from '../0-kernel/cleave.js';
 import { chance } from '../0-kernel/rand.js';
 import { spin } from '../0-kernel/shape.js';
+import { strength } from '../1-world/2-from/pushes.js';
 import * as wrest from './tug.js';
 export const needs = {
   read: ['from.can', 'things.of', 'things.dry', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed'],
@@ -23,14 +24,10 @@ export const make = (read, submit, truth, known) => {
     /* 떠낸 흙이 무엇이 되나 */ SOIL = Object.keys(known.kinds).find((k) => known.kinds[k].flows && known.kinds[k].mat === earthy) ?? null;
   const skillOf = (who, what) => Math.min(1, bodies.of(who).skill[truth.skills[what]] ?? 0),
     /* 솜씨가 있으면 덜 헛친다. as 솜씨의 이름. 옛 world.js toils */ deft = (who, as) => 1 / (1.5 - 0.6 * Math.min(1, (as && bodies.of(who).skill[as]) ?? 0));
-  const strong = (who) => {
-    const b = bodies.of(who);
-    return 12 * b.strong * (1 - 0.7 * Math.min(1, (b.wounds.arm ?? 0) / 100));
-  };
   const actOf = (g, who) => {
     const [x, y, z] = g.dir ?? [0, -1, 0],
       n = Math.sqrt(x * x + y * y + z * z) || 1;
-    return { dir: [x / n, y / n, z / n], size: Math.max(0, Math.min(1, g.size ?? 0.5)), S: strong(who) };
+    return { dir: [x / n, y / n, z / n], size: Math.max(0, Math.min(1, g.size ?? 0.5)), S: strength(bodies.of(who)) };
   };
   const { contact } = from.works;
   // 무엇에 닿나 { k, p } 물건이나 몸 | { earth } 땅

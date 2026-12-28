@@ -50,6 +50,12 @@ test('같은 밤이라도 입은 만큼, 마른 만큼 덜 춥다', () => {
   const [bare, dressed, soaked] = [{ wears: 0 }, {}, { wet: ['옷'] }].map(cold);
   ok.ok(bare > dressed + 10 && soaked > dressed + 3, [bare, dressed, soaked].join());
 });
+test('같은 옷이라도 겹쳐 입을수록 덜 춥다. 먼저 입은 것이 살에 가깝고 더 따뜻하다', () => {
+  const L = [1, 2, 3].map((n) => still({ wears: n, hours: 1 }));
+  ok.ok(L[1].cold < L[0].cold - 5 && L[2].cold < L[1].cold - 5, L.map((x) => x.cold).join());
+  const T = L[2].w.own.things.read.worn(L[2].w.k(1)).sort((a, b) => a.at.i - b.at.i).map((o) => o.s.heat);
+  ok.ok(T[0] > T[1] + 1 && T[1] > T[2] + 1, T.join());
+});
 test('구름 없는 밤이 흐린 밤보다 춥고, 한데가 방 안보다 춥다', () => {
   const [clear, cloudy, indoors] = [{}, { sky: '안개' }, { first: room }].map(cold);
   ok.ok(clear > cloudy + 5 && clear > indoors + 10, [clear, cloudy, indoors].join());
