@@ -166,6 +166,19 @@ test('몸의 가운데와 그 양쪽이 얹혀야 눕는다. 물가의 턱에 �
   ok.deepEqual(lies((x) => 20 * x), ['lie', 1]);
   ok.deepEqual(lies(() => 0), ['lie', 1]);
 });
+test('등 밑의 돌은 크기로 걸러지지 않는다: 높을수록 이어져 더 배기고, 밑에 무른 것이 두꺼울수록 돌이 꺼져 덜 배긴다. 무거운 몸은 더 깊이 묻힌다', () => {
+  const lies = (h, straw = 0, kg = 63) => {
+    const w = world([man(1, [0, straw + h, 0], { kg, dir: [0, 1], at: { pose: 'lie' } })], [...(straw ? [{ kind: '깐짚', at: { p: [0, 0, 0] } }] : []), ...(h ? [{ kind: '돌', at: { p: [0, straw, 0] } }] : [])], { 1: [[rest(9999)]] }, { more: { kinds: { 돌: { mat: '돌', parts: [{ block: [0, h / 2, 0], h: [0.09, h / 2, 0.09] }] }, 깐짚: { mat: '마른풀', parts: [{ block: [0, straw / 2, 0], h: [0.6, straw / 2, 1], fill: 0.4 }] } }, mats: { 돌: { dens: 2500, hard: 1e9 }, 마른풀: { soft: 1, dens: 150, hard: 8e6 } } } });
+    w.run(1);
+    return w.bench.from.under.of(w.k(1));
+  };
+  const H = [0, 0.02, 0.04, 0.06, 0.08, 0.099, 0.101].map((h) => lies(h).share);
+  ok.ok(H.every((v, i) => !i || v <= H[i - 1] + 1e-9) && H[1] < 0.95 && H[2] < 0.6 && Math.abs(H[6] - H[5]) < 0.02, H.join());
+  const S = [0, 0.02, 0.06, 0.15].map((d) => lies(0.05, d).share);
+  ok.ok(S.every((v, i) => !i || v > S[i - 1]), S.join());
+  const K = [20, 63, 200].map((kg) => lies(0.05, 0, kg));
+  ok.ok(K.every((u, i) => !i || (u.sink > K[i - 1].sink && u.share > K[i - 1].share)), JSON.stringify(K));
+});
 test('작은 것에 걸터앉은 이도 제자리에서 일어선다. 선 발은 걸을 때처럼 그것을 비켜 딛는다', () => {
   const up = (r) => {
     const w = world([man(1, [0.25, 0, 0], { dir: [1, 0] })], [{ kind: '가지단', at: { p: [0, 0, 0] } }], { 1: [[pose('sit', [0.05, 0, 0.3]), rest(3), pose('stand'), rest(900)]] }, { more: { kinds: { 가지단: { mat: '나무', parts: [{ rod: [[0, r, -0.36], [0, r, 0.36]], r }] } } } });

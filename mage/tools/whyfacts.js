@@ -554,7 +554,7 @@ export const WORDS = {
   'from.under.of/y': [B, '몸 밑의 높이', 'm', ''],
   'from.under.of/by': [B, '가장 많이 받치는 것', 'ref', ''],
   'from.under.of/share': [B, '받쳐진 몫', 'r', '작으면 배긴다'],
-  'from.under.of/soft': [B, '밑의 무른 켜', 'm', '두꺼울수록 덜 배긴다'],
+  'from.under.of/sink': [B, '묻힌 깊이', 'm', '깊을수록 넓게 닿아 덜 배긴다'],
   'from.under.of/holds': [B, '넘어지지 않고 얹혔나', 'b', ''],
   'from.under.of/laps': [B, '단단한 것에 겹친 깊이', 'm', ''],
   'from.under.of/into[]': [B, '몸이 들어설 데를 차지한 것', 'ref', ''],

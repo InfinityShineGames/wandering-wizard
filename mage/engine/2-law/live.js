@@ -24,7 +24,7 @@ export const make = (read, submit, truth) => {
   const rests = (k) => {
     const s = things.of(k).shape?.[0],
       u = (s?.pose === 'lie' || s?.pose === 'sit') && from.under.of(k);
-    return u ? eases({ kg: things.load(k), r: s.r, long: Math.abs(s.rod[1][2] - s.rod[0][2]), share: u.share, soft: u.soft }) : 1;
+    return u ? eases({ kg: things.load(k), r: s.r, long: Math.abs(s.rod[1][2] - s.rod[0][2]), share: u.share, sink: u.sink }) : 1;
   };
   return {
     run: (T) => {
