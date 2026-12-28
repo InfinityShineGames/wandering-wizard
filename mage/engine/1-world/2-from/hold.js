@@ -155,8 +155,9 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       const o = things.of(j.by.k);
       return o ? (strand(o.k)?.N ?? 0) * (j.by.turns ?? 1) * (j.firm ?? 1) * now(o.k).left : 0;
     }
-    /* 붙인 것: 붙은 넓이만큼. 버티는 세기를 모르는 재질은 단단함의 열에 셋. 잠정 */ const N = now(j.a);
-    return (N.hold ?? 0.3 * N.hard) * (j.by.area ?? 0) * (j.firm ?? 1);
+    /* 붙인 것: 붙은 넓이만큼. 버티는 세기를 모르는 재질은 단단함의 열에 셋. 잠정 */ const N = now(j.a),
+      /* 이긴 덩이는 알갱이 한 톨이 아니라 서로 붙은 만큼만 단단하다 */ part = kinds[things.of(j.a).kind].flows ? Math.min(1, things.firm(j.a) / N.hard) : 1;
+    return (N.hold ?? 0.3 * N.hard) * part * (j.by.area ?? 0) * (j.firm ?? 1);
   };
   // 이은 데의 반 너비(m). 이만한 지레로 비트는 힘을 버틴다
   const wide = (j) => Math.max(0.02, Math.min(0.3, inner(j.a).thin, j.b ? inner(j.b).thin : 0.3));
