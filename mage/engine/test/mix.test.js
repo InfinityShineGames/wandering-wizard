@@ -11,7 +11,7 @@ const kinds = {
     돌담: { mat: '돌', parts: [{ block: [0, 0.6, 0], h: [1, 0.6, 0.2] }] },
     끈: { mat: '꼰풀', parts: [{ block: [0, 0.025, 0], h: [0.07, 0.025, 0.07], cord: 0.006, lay: 0.84 }], per: 4 },
   },
-  mats = { 꼰풀: { soft: 1, dens: 500, hard: 8e6, pile: { hard: 2e5, solid: 1500 }, heat: 1.5e7, last: 4, crit: 9000, sip: 0.9, dry: 0.12, grain: 0.003, yarn: { pull: 26e6, shear: 6e6 } } },
+  mats = { 꼰풀: { soft: 1, dens: 500, hard: 8e6, pile: { hard: 2e5, solid: 1500 }, heat: 1.5e7, last: 4, crit: 9000, sip: 0.9, wick: 0.1, grain: 0.003, yarn: { pull: 26e6, shear: 6e6 } } },
   truth = {};
 const one = (w, k) => w.T.all().find((o) => o.kind === k),
   all = (w, k) => w.T.all().filter((o) => o.kind === k),
@@ -88,9 +88,13 @@ test('마당을 덮은 얇은 빗물은 그릇을 띄우지 않고, 그릇이 �
   const run = (cm, f = () => 0) => {
     const w = scene([{ kind: '바구니', at: { p: [0.1, f(0.1, 0.1) / 100, 0.1] } }], { ground: ground(f, () => cm), more: { kinds, mats, truth } }),
       p = at(w, one(w, '바구니'));
-    w.run(1300);
-    const o = one(w, '바구니');
-    return o ? at(w, o)[1] - p[1] : 9;
+    /* 고인 물은 곧 옆으로 빠지므로, 물이 있는 동안 가장 높이 뜬 데를 본다 */ let top = 0;
+    for (let i = 0; i < 13; i++) {
+      w.run(100);
+      const o = one(w, '바구니');
+      top = Math.max(top, o ? at(w, o)[1] - p[1] : 9);
+    }
+    return top;
   };
   ok.ok(Math.abs(run(1)) < 0.01, '얇은 물 ' + run(1));
   ok.ok(run(30) > 0.1, '깊은 물 ' + run(30));

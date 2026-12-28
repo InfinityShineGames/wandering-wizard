@@ -12,7 +12,7 @@ export const make = (read, submit, truth, known) => {
     { kinds } = known,
       C = known.ground.C,
       sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
-  const mat = (o) => ((m) => (m.dry === undefined ? { ...m, dry: 0.05 } : m))(truth.mats[kinds[o.kind].mat]);
+  const mat = (o) => truth.mats[kinds[o.kind].mat];
   // 드러난 물이 T 초 동안 나간다(0보다 작으면 든다). 겉이 만나는 바람과 볕은 1-world/2-from/face.js 가 잰다. 제 온도가 있는 것은 온도와 함께 풀어야 하므로 heat 가 한다
   const dry = (o, t, T) => {
     const flesh = bodies.of(o.k)?.alive;

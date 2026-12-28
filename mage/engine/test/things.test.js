@@ -12,7 +12,7 @@ const D = {
       물: { mat: '물', flows: 1, parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }] },
     },
   },
-  truth: { mats: { 살: { dens: 1000 }, 나무: { dens: 560, sip: 0.5 }, 날것: { dens: 600, sip: 1 }, 물: { dens: 1000 } } },
+  truth: { mats: { 살: { dens: 1000 }, 나무: { dens: 560, sip: 0.5, wick: 0.0033 }, 날것: { dens: 600, sip: 1, wick: 0.01 }, 물: { dens: 1000 } } },
 };
 const set = () => {
   const T = make(D);
