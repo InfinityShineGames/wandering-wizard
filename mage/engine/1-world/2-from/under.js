@@ -13,7 +13,7 @@ export const make = ({ things, bodies, ground, kinds, truth, time }) => {
     const long = Math.abs(s.rod[1][2] - s.rod[0][2]) / 2;
     return (long ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1]).flatMap((v) => [-1, 0, 1].map((u) => [u, v, [u * s.r * 0.7, 0, v * (long ? long * 0.9 : s.r * 0.7)]]));
   };
-  // 이 몸 k 가 모양 s 로 세계의 (p, q)에 있으면 { y 몸의 밑면, share 정말 받쳐진 몫, soft 무른 겉 켜의 두께, holds 몸이 넘어지지 않고 얹히나, by 가장 많이 받친 것, laps 단단한 것에 파고든 깊이 }. 밑에 아무것도 없으면 null. feet 발로 선 몸은 발밑의 높이 그대로다
+  // 이 몸 k 가 모양 s 로 세계의 (p, q)에 있으면 { y 몸의 밑면, share 정말 받쳐진 몫, soft 무른 겉 켜의 두께, holds 몸이 넘어지지 않고 얹히나, by 가장 많이 받친 것, laps 단단한 것에 파고든 깊이, into 밑이 아니라 몸이 들어설 데에 있는 것들 }. 밑에 아무것도 없으면 null. feet 발로 선 몸은 발밑의 높이 그대로다
   const at = (k, s, p, q = NOTURN, feet) => {
     const t = time.now(),
       top = p[1] + RISE,
@@ -56,7 +56,8 @@ export const make = ({ things, bodies, ground, kinds, truth, time }) => {
       on = P.filter((c) => Math.abs(c.y - line(c)) <= Math.max(earth ? 0 : CLOSE, fills(c.soft))),
       /* 몸의 가운데가 받쳐지고, 누웠으면 그 양쪽이 받쳐지거나 굽혀 닿아야 한다 */ hold = P.filter((c) => earth || c.y >= y - DROOP),
       me = moved(boxOf(s), [p[0], y, p[2]], q),
-      /* 무른 것에는 파묻힌다 */ laps = near.reduce((n, o) => Math.max(n, ...things.boxes(o.k, t).map((b, i) => (matOf(o, i)?.soft ? 0 : overlap(b, me)))), 0);
+      /* 디디거나 깔 것이 아니라 몸이 들어설 데를 차지한 것 */ into = near.filter((o) => things.boxes(o.k, t).every((b) => b.c[1] - b.e[1] > y + RISE) && things.boxes(o.k, t).some((b, i) => !matOf(o, i)?.soft && overlap(b, me) > SQUEEZE)).map((o) => o.k),
+      /* 무른 것에는 파묻힌다 */ laps = near.filter((o) => !into.includes(o.k)).reduce((n, o) => Math.max(n, ...things.boxes(o.k, t).map((b, i) => (matOf(o, i)?.soft ? 0 : overlap(b, me)))), 0);
     const by = new Map();
     for (const c of on) by.set(c.k, (by.get(c.k) ?? 0) + 1);
     return {
@@ -66,6 +67,7 @@ export const make = ({ things, bodies, ground, kinds, truth, time }) => {
       soft: on.length ? on.reduce((a, c) => a + c.soft, 0) / on.length : 0,
       holds: hold.some((c) => !c.u && c.v <= 0) && hold.some((c) => !c.u && c.v >= 0) && (s.rod[0][2] === s.rod[1][2] ? hold.some((c) => !c.u && !c.v) : hold.some((c) => c.v < 0) && hold.some((c) => c.v > 0)),
       laps,
+      into,
     };
   };
   return {

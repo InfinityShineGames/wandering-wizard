@@ -1,9 +1,9 @@
 // 자세. 앉고 눕고 선다. 몸도 자리를 차지하므로 남과 겹치면 물러난 데에 하고, 물러난 데에 받칠 것이 없으면 그 자세가 되지 않는다
-import { overlap, boxOf, moved, facing } from '../0-kernel/shape.js';
+import { overlap, boxOf, moved, facing, spin } from '../0-kernel/shape.js';
 import { SHIFT } from '../0-kernel/body.js';
-export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.seat', 'bodies.of', 'time.now', 'from.floors', 'from.up', 'from.clear', 'from.burden', 'from.lift', 'from.under'], submit: ['things.move', 'things.shape', 'bodies.feel'] };
+export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.seat', 'things.load', 'bodies.of', 'joins.of', 'time.now', 'from.floors', 'from.up', 'from.clear', 'from.burden', 'from.lift', 'from.under'], submit: ['things.move', 'things.shape', 'bodies.feel'] };
 export const make = (read, submit) => {
-  const { things, bodies, time, from } = read;
+  const { things, bodies, joins, time, from } = read;
   // 어디에 어떻게 할 셈인가
   const plan = (g, who) => {
     const here = things.at(who, time.now()),
@@ -42,7 +42,24 @@ export const make = (read, submit) => {
         at = [p[0], up ? low.y : s.y, p[2]],
         L = m.shape.map((r) => moved(boxOf(r), at, m.q));
       /* 먼저 있던 몸은 물러나지 않는다 */ for (const b of things.near(at, 1, t)) if (b.k !== who && bodies.of(b.k) && !b.at.way) for (const c of things.boxes(b.k, t)) if (L.some((a) => overlap(a, c) > 0.05)) return false;
-      submit([['things.move', who, 1, o.at, things.seat(up ? low.by : s.k, at, m.q, t)], ['things.shape', who, m.shape]], who);
+      /* 몸이 들어설 데에 있던 것은 밀려난다: 매여 있지 않고, 몸이 미는 힘보다 가벼우면. 물에 뜬 통도 그렇게 비켜난다 */ const away = [];
+      for (const k of low?.into ?? []) {
+        const q = things.of(k),
+          w = things.at(k, t);
+        if (joins.of(k).length || !q.at.p || things.load(k) > from.lift(who)) return false;
+        const c = things.boxes(k, t),
+          x = w.p[0] - at[0],
+          z = w.p[2] - at[2],
+          n = Math.sqrt(x * x + z * z),
+          /* 가운데면 보고 선 쪽으로 */ d = n > 0.02 ? [x / n, z / n] : ((f) => [f[0], f[2]])(spin(m.q, [0, 0, 1])),
+          far = Math.max(...L.map((a) => Math.abs(a.c[0] - at[0]) + Math.max(a.e[0], a.e[2]))) + Math.max(...c.map((b) => Math.max(b.e[0], b.e[2]))),
+          to = [w.p[0] + d[0] * Math.max(0, far - n), w.p[1], w.p[2] + d[1] * Math.max(0, far - n)],
+          B = c.map((b) => ({ ...b, c: [b.c[0] + to[0] - w.p[0], b.c[1], b.c[2] + to[2] - w.p[2]] }));
+        /* 밀려날 데가 막혔으면 못 민다 */ if (!from.clear([at[0], w.p[1] + 0.05, at[2]], [to[0], w.p[1] + 0.05, to[2]])) return false;
+        for (const r of things.near(to, 1, t)) if (r.k !== k && r.k !== who && !things.of(r.k).at.in && B.some((b) => things.boxes(r.k, t).some((e) => overlap(b, e) > 0.05))) return false;
+        away.push(['things.move', k, q.n, q.at, { ...q.at, p: to, q: w.q, ...(q.at.on !== undefined ? { on: undefined } : {}) }]);
+      }
+      submit([...away, ['things.move', who, 1, o.at, things.seat(up ? low.by : s.k, at, m.q, t)], ['things.shape', who, m.shape]], who);
     },
   };
 };

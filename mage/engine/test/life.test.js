@@ -6,12 +6,12 @@ import { world, man, rest } from './kit.js';
 import { wild, ground } from './kit4.js';
 import { credit } from '../2-mind/credit.js';
 import { yet } from './yet.js';
-import { day, eve, tale, gulp, spots, scat, kindsOf } from './lives.js';
+import { cooked, day, dim, eve, gulp, kindsOf, like, scat, spots, tale, those } from './lives.js';
 const LIVED = JSON.parse(fs.readFileSync(new URL('./lived.json', import.meta.url)));
 /* 다시 잴 때까지 */ const LATER = { skip: '처음 기억(lived.json)이 옛 속에서 잰 것이다: 날것인 마에 물이 7할 든 것도, 불에서 멀어질수록 이어져 식는 것도 모른다. 다시 잰 뒤 뗀다' };
 const id = (w) => tale(w).id,
-  same = [2, 3, 4],
-  /* 밤이 추워지더라고 아는 저녁 */ chill = (l) => l.body.forEach((r) => r.pose && r.sky === '밤' && (r.l.find((x) => x.what === 'cold').rate = 6)),
+  same = those(LIVED, '개울물'),
+  /* 밤이 추워지더라고 아는 저녁 */ chill = (l) => dim(l).forEach((r) => (r.l.find((x) => x.what === 'cold').rate = 6)),
   no = (l) => (l.body = l.body.filter((r) => r.gap === undefined)),
   night = (f = () => {}, o) =>
     eve((l) => {
@@ -20,13 +20,13 @@ const id = (w) => tale(w).id,
     }, o);
 // 검토 42 · 까닭인 앎이 바뀌면 하는 일도 바뀐다
 const DAYS = {
-  '구운 마가 배를 안 채운다': (l) => (l.body = l.body.filter((r) => !(r.b === 1 && r.do === 'gulp'))),
+  '익은 마가 배를 안 채운다': (l) => ((i) => (l.body = l.body.filter((r) => !(r.b === i && r.do === 'gulp'))))(cooked(l)),
   '물이 목을 안 축인다': (l) => (l.body = l.body.filter((r) => !(same.includes(r.b) && r.do === 'gulp'))),
-  '구운 마를 먹으면 앓는다': (l) => gulp(l, 1).push({ what: 'sick', rate: 22.5, for: 14400 }),
+  '익은 마를 먹으면 앓는다': (l) => gulp(l, cooked(l)).push({ what: 'sick', rate: 22.5, for: 14400 }),
   '물을 마시면 앓는다': (l) => same.forEach((i) => gulp(l, i).push({ what: 'sick', rate: 22.5, for: 14400 })),
   '양동이에 물이 안 담긴다': (l) => (l.hands = l.hands.filter((h) => h.in === undefined)),
-  '돌 곁에 있으면 목이 안 마르다': (l) => l.body.push({ b: 23, gap: 0.6, l: [{ what: 'thirst', rate: -60, for: 3600 }] }),
-  '침대 위에 누우면 더 배긴다': (l) => l.body.filter((r) => r.b === 23 && r.under).forEach((r) => (r.l = [{ what: 'sore', rate: 40, for: 14400 }])),
+  '돌 곁에 있으면 목이 안 마르다': (l) => l.body.push({ b: like(l, '돌'), gap: 0.6, l: [{ what: 'thirst', rate: -60, for: 3600 }] }),
+  '침대 위에 누우면 더 배긴다': (l) => l.body.filter((r) => r.b === like(l, '침대') && r.under).forEach((r) => (r.l = [{ what: 'sore', rate: 40, for: 14400 }])),
 };
 test('앎을 바꾸면 낮에 하는 일이 바뀐다', () => {
   const was = id(day());
@@ -41,8 +41,8 @@ test('앎을 바꾸면 추운 저녁에 하는 일이 바뀐다', () => {
   if (id(night((l) => l.things.forEach((r) => delete r.back), by)) === id(night(() => {}, by))) dull.push('덮으면 오래가더라를 지움');
   if (bare === was) dull.push('불 곁이 안 따뜻하다');
   if (id(night((l) => l.body.forEach((r) => r.gap !== undefined && r.l.push({ what: 'hurt', rate: 80, for: 3600 })))) === was) dull.push('불 곁은 다친다');
-  if (id(night((l) => (no(l), l.body.find((r) => r.b === 27 && r.over).l.push({ what: 'cold', rate: -60, for: 14400 })), cloth)) === id(night(no, cloth))) dull.push('옷을 덮으면 따뜻하다');
-  if (id(night((l) => (no(l), gulp(l, 1).push({ what: 'cold', rate: -60, for: 14400 })))) === bare) dull.push('먹으면 추위가 풀린다');
+  if (id(night((l) => (no(l), l.body.find((r) => r.b === like(l, '옷') && r.over).l.push({ what: 'cold', rate: -60, for: 14400 })), cloth)) === id(night(no, cloth))) dull.push('옷을 덮으면 따뜻하다');
+  if (id(night((l) => (no(l), gulp(l, cooked(l)).push({ what: 'cold', rate: -60, for: 14400 })))) === bare) dull.push('먹으면 추위가 풀린다');
   if (id(night((l) => (no(l), l.body.forEach((r) => r.pose === 'sit' && (r.l.find((x) => x.what === 'cold').rate = -60))))) === bare) dull.push('앉으면 추위가 풀린다');
   ok.deepEqual(dull, []);
 });

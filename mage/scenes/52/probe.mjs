@@ -11,7 +11,7 @@ if (process.argv[1].endsWith('probe.mjs')) {
   const H = +(process.argv[3] ?? 3), S = {
     먹기: { H: 0.02, n: 6, who: { body: { hunger: 70, thirst: 60 } } },
     추위: { H: 0.02, h: 20, n: 2, who: { body: { cold: 70 } }, more: [{ kind: '나뭇가지', n: 1, at: { p: [2, 0, 0] }, s: { heat: 700, lit: 2 } }] },
-    나르기: { H: 0.02, n: 0, food: [], who: { body: { hunger: 5 } }, more: Array.from({ length: 6 }, (_, i) => ({ kind: '구운 마', at: { p: [-3 + i * 0.4, 0, -12] } })) },
+    나르기: { H: 0.02, n: 0, food: [], who: { body: { hunger: 5 } }, more: Array.from({ length: 6 }, (_, i) => ({ kind: '익은 마', at: { p: [-3 + i * 0.4, 0, -12] } })) },
     밤잠: { H: 0.02, h: 21, n: 6, who: { body: { sleepy: 70, tired: 40 } } },
   }[process.argv[2]];
   const t0 = Date.now(), w = yard(S), L = trace(w, H);

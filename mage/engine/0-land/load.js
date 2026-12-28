@@ -43,7 +43,12 @@ const /* 망치면 되는 것 */ SPOIL = '못 쓸 것',
 export const load = (name) => {
   if (!LANDS[name]) throw Error(`없는 땅: ${name}`);
   const [known, truth] = LANDS[name];
-  /* 흐르는 것 1kg이 얼마나 자리를 차지하나는 보면 안다(m³) */ const kinds = Object.fromEntries(Object.entries(known.kinds).map(([k, K]) => [k, K.flows ? { ...K, vol: 1 / (truth.mats[K.mat].dens * (K.fill ?? 1)) } : K]));
+  /* 본디의 빛깔과, 흐르는 것 1kg이 얼마나 자리를 차지하나는 보면 안다(m³) */ const kinds = Object.fromEntries(
+    Object.entries(known.kinds).map(([k, K]) => {
+      const hue = matter.kinds[k]?.hue ?? matter.mats[K.mat]?.hue;
+      return [k, { ...K, ...(hue ? { hue } : {}), ...(K.flows ? { vol: 1 / (truth.mats[K.mat].dens * (K.fill ?? 1)) } : {}) }];
+    }),
+  );
   /* 이 땅에 있는 재질과 물건에 속을 붙인다 */ const inner = (T, M, has) => Object.fromEntries([...new Set([...Object.keys(T), ...Object.keys(M).filter(has)])].map((n) => [n, { ...T[n], ...M[n] }])),
     grows = new Set((known.plants ?? []).map((o) => o.kind));
   return freeze({ known: { ...known, /* 타고 남는 것과 물이 새는 재질은 누구나 안다 */ cinder: truth.ash, leaky: Object.keys(truth.mats).filter((x) => truth.mats[x].soft), uses: USES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, stuff: matter.stuff, mats: inner(truth.mats, matter.mats, () => false), kinds: inner(truth.kinds, matter.kinds, (n) => known.kinds[n] || grows.has(n)), why: WHY, /* 먹은 것이 몸속에서 남는 것 */ dung: DUNG, skills: SKILLS, ground: { ...truth.ground, mat: '흙' /* 땅을 이루는 재질 */ } } });
