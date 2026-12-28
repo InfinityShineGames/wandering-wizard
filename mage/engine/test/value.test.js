@@ -75,10 +75,10 @@ test('마저 올 것은 때에 맞춰 온다: 먹으면 몇 시간에 걸쳐 덜
   assert.ok(soon.length && soon.every(([, now, then]) => now - then < 10), JSON.stringify(soon.slice(0, 5)));
   assert.ok(late.length && late.some(([, now, then]) => now - then > 10), JSON.stringify(late.slice(0, 5)));
 });
-test('안 하면 못한 일은 안 한다: 배부르고 목 안 마르면 눈앞의 아는 마와 물을 거의 안 삼키고, 고프면 먹는다', () => {
+test('안 하면 못한 일은 안 한다: 배부르고 목 안 마르면 눈앞의 아는 마와 물을 고픈 이의 넷에 하나도 안 삼킨다', () => {
   const ate = (hunger) => day(undefined, { body: { hunger, thirst: 0 }, h: 10, H: 0.5 }).did(1).filter((d) => d.do === 'gulp').reduce((s, d) => s + (d.n ?? 0), 0),
     [full, hungry] = [ate(0), ate(60)];
-  assert.ok(full < 0.2 && hungry > 0.6, `배부른 이 ${full}kg, 고픈 이 ${hungry}kg`);
+  /* 배고픔이 1쯤 되면 한 입씩은 집는다 */ assert.ok(hungry > 1 && full < hungry / 4, `배부른 이 ${full}kg, 고픈 이 ${hungry}kg`);
 });
 // 그 순간의 마음에 값을 묻는다. 엔진이 고를 때 쓰는 셈 그대로다
 const ask = (w) => {

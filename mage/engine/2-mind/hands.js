@@ -2,7 +2,7 @@
 import { LAY, ROUND, ASIDE } from './ahead.js';
 import { BITES } from './recall.js';
 import { gap } from './memory.js';
-import { boxOf, moved, overlap } from '../0-kernel/shape.js';
+import { boxOf, facing, moved, overlap } from '../0-kernel/shape.js';
 import { bodyShape } from '../0-kernel/body.js';
 export const make = (C, W, X, R, B, F) => {
   const A = C.lore;
@@ -102,6 +102,12 @@ export const make = (C, W, X, R, B, F) => {
       }
     return b;
   };
+  // 거기 몸을 두면 놓인 것과 겹치나. 안 겹치는 쪽으로 몸을 돌린다. 아무것도 없거나 어느 쪽도 겹치면 가리지 않는다
+  const clear = (m, pose, p) => {
+    const near = things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, p) < wide(s) + 2),
+      free = ([c, s]) => bodyShape(pose, m.tall, 1, 1).every((o) => ((b) => !near.some((q) => boxes(q).some((y) => overlap(b, y) > 0)))(moved(boxOf(o), p, facing(c, s))));
+    return near.length ? ROUND.find(free) : undefined;
+  };
   // 거기 가서 그렇게 있는다. 덮을 것이 있으면 먼저 쥐고, 누운 뒤에 덮는다
   const stay = (m, o, sec) => {
     if (o.free) return ((L) => L && [...X.free(m), ...L])(stay(m, { ...o, free: 0 }, sec));
@@ -118,8 +124,9 @@ export const make = (C, W, X, R, B, F) => {
     }
     const P = o.p === m.self.p ? [] : W.near(m, o.p, 0.35);
     if (!P) return null;
-    const e = P.at(-1) ?? m.self.p;
-    /* 어디에 그렇게 있으려는지를 적는다. 안 되면 그 자리가 안 됐던 데로 남는다 */ return [...X.go(m, P), { act: { do: 'pose', pose: o.pose, ...(o.p === m.self.p ? {} : { at: [o.p[0], e[1], o.p[2]] }) } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [e[0], e[1] + 0.3, e[2]] } } }] : []), rest];
+    const e = P.at(-1) ?? m.self.p,
+      dir = o.pose === 'stand' ? undefined : clear(m, o.pose, [o.p[0], e[1], o.p[2]]);
+    /* 어디에 그렇게 있으려는지를 적는다. 안 되면 그 자리가 안 됐던 데로 남는다 */ return [...X.go(m, P), { act: { do: 'pose', pose: o.pose, ...(o.p === m.self.p ? {} : { at: [o.p[0], e[1], o.p[2]] }), ...(dir ? { dir } : {}) } }, ...(h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [e[0], e[1] + 0.3, e[2]] } } }] : []), rest];
   };
   return { take, leg, bring, shift, draw, join, eat, stay };
 };
