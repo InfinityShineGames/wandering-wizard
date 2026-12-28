@@ -107,11 +107,11 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     return b;
   };
   // 바람과 손이 미는 힘을 굳은 몸에 싣는다. 물이 띄우고 미는 것은 가는 동안 잠긴 만큼 달라지므로 굴리면서 센다
-  const driven = (b, wind) => {
+  const driven = (b, wind, ago) => {
     const F = wind ? currents(b.k).filter((x) => !x[2]) : [];
     if (F.length) b.f = F.reduce((s, [, f]) => [s[0] + f[0], s[1] + f[1], s[2] + f[2]], [0, 0, 0]);
-    const P = pushes(b.k);
-    if (P.length) b.push = P.map((h) => ({ r: back(b.q, [h.p[0] - b.p[0], h.p[1] - b.p[1], h.p[2] - b.p[2]]), F: h.F, v: Math.min(FAST, (4 * effort(h.act)) / Math.max(1, Math.sqrt(h.F[0] * h.F[0] + h.F[1] * h.F[1] + h.F[2] * h.F[2]))) }));
+    const P = pushes(b.k, ago);
+    if (P.length) b.push = P.map((h) => ({ r: back(b.q, [h.p[0] - b.p[0], h.p[1] - b.p[1], h.p[2] - b.p[2]]), F: h.F, v: h.v ?? Math.min(FAST, (4 * effort(h.act)) / Math.max(1, Math.sqrt(h.F[0] * h.F[0] + h.F[1] * h.F[1] + h.F[2] * h.F[2]))) }));
     return b;
   };
   // 움직이는 것들을 서로 닿을 만한 무리로. 다른 무리의 결과는 이것에 달리지 않는다

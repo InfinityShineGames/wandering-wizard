@@ -34,6 +34,7 @@ import { make as motionOf } from '../1-world/2-from/motion.js';
 import { make as currentsOf } from '../1-world/2-from/currents.js';
 import { make as halvesOf } from '../1-world/2-from/halves.js';
 import { make as bendOf } from '../1-world/2-from/bend.js';
+import { make as riseOf } from '../1-world/2-from/rise.js';
 import { make as pushesOf } from '../1-world/2-from/pushes.js';
 import { make as blows } from '../1-world/1-own/blows.js';
 // 물과 불:
@@ -133,7 +134,8 @@ export const wire = (land, { seed, strict }) => {
     turns = turnsOf({ things: T, soak, truth, known }),
     glide = glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, afloat: (k, p) => p[1] <= (float.at(k, p) ?? -Infinity) + 0.2, draft: (k) => float.draft(k), time: own.time.read }),
     works = worksOf({ things: T, time: own.time.read, turns, bath: sunk.bath, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), hold, truth, known }),
-    pushes = pushesOf({ bodies: own.bodies.read, find, palm, works, glide }),
+    rise = riseOf({ things: T, bodies: own.bodies.read, kinds: known.kinds, truth, time: own.time.read, up, glide }),
+    pushes = pushesOf({ bodies: own.bodies.read, find, palm, works, glide, rise }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes, sunk }),
     muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, ground: own.ground.read }),
     // 여러 소유자에서 나오는 값
@@ -213,6 +215,7 @@ export const wire = (land, { seed, strict }) => {
       palm,
       skin,
       pushes,
+      rise,
       driven: motion.driven,
       // 물과 불:
       rain,
