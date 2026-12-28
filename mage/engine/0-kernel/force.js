@@ -42,8 +42,6 @@ export const nowOf = (m, s = {}, { grain = 1, cut = 1 } = {}) => {
     along = (v, across) => (across === undefined ? v : across + (v - across) * grain);
   return { hard: (m.hard ?? 1e6) * k, hold: m.hold && along(m.hold, m.across?.hold) * k * cut, stiff: m.stiff && along(m.stiff, m.across?.stiff) * k, left };
 };
-// 단단함만(Pa)
-export const firmness = (m, wet, heat) => nowOf(m, { wet, heat }).hard;
 // 팔의 힘 가운데 닿는 것에 실리는 몫. 가벼우면 팔에 남고, 들기 버거우면 덜 휘두른다
 export const carries = (c, S) => (c.w / (c.w + ARM)) * (c.run ? 1 : Math.min(1, S / (4 * c.w)));
 // 1초 동안 닿는 것이 하는 일(J) · 무엇을 쥐었든 몸이 낼 수 있는 일(J)
@@ -69,7 +67,7 @@ export const bite = (c) => c.wd * (c.th + WEDGE);
 export const gives = (r, c, act, on, by) => {
   const [dx, dy, dz] = act.dir,
     l2 = dx * dx + dy * dy + dz * dz || 1,
-    Y = firmness(on.mat, on.wet, on.hot),
+    Y = on.hard,
     A = bite(c);
   /* 한 번에 deep 만큼은 들어가거나 눌려야 남는다. 모자라면 튕긴다 */ let v = r.deep ? Math.min(1, impact(c, act) / (A * Y * r.deep)) : 1;
   v *= v;
@@ -93,7 +91,7 @@ export const gives = (r, c, act, on, by) => {
 };
 // 날로 굵기 deep(m), 넓이 area(m²)를 다 가르는 데 드는 일(J). 한 번에 다 들어가면 날의 두께만큼만 밀어내고, 아니면 튀어나갈 자리를 내느라 굵기의 절반쯤을 파낸다. 잠정
 export const severs = (c, act, on, deep, area) => {
-  const Y = firmness(on.mat, on.wet, on.hot),
+  const Y = on.hard,
     one = impact(c, act) / (bite(c) * Y);
   return area * Y * (c.th + WEDGE + 0.5 * Math.max(0, deep - one));
 };
