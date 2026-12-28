@@ -31,8 +31,6 @@ export const make = (A, B, F, V) => {
   const here = (m, t) => (({ p, R0, lasting }) => lasting(p, 'stand', R0, 0, t))(V.tally(m));
   // 거기 그렇게 있을 때 기대는 앎들 [[열쇠, 몫], …]
   const by = (m, p, pose, bed, wrap) => B.about(m, { ...m.self, act: null, pose, p: bed ? [p[0], p[1] + B.size(bed.s).top, p[2]] : p }).concat(wrap ? [['o ' + A.same(wrap.kin), 1]] : []);
-  // 자리 탓: 까닭 모르게 달라지던 데의 기억이 그 자리에 얹는 만큼(분마다)
-  const odd = (m, p) => V.tally(m).drift({}, p);
   const made = (w, j) => (w ? { kin: [w.a.kin, w.b.kin, j] } : {});
   return {
     // 삼키기와 제 몸으로 하는 것
@@ -40,12 +38,12 @@ export const make = (A, B, F, V) => {
     // 어디에 어떻게 있기. go 가는 분, long 있는 분
     stay: (m, { o, e, go, long, u, luck, w }) => {
       const { lasting } = V.tally(m);
-      return { by: by(m, o.p, o.pose, o.bed, o.wrap), go, gain: u, luck, toil: w, ...both(m, go + long, [...here(m, go), ...lasting(o.p, o.pose, e, go, long)]), odd: odd(m, o.p), ...made(o.make, o.extra?.kin) };
+      return { by: by(m, o.p, o.pose, o.bed, o.wrap), go, gain: u, luck, toil: w, ...both(m, go + long, [...here(m, go), ...lasting(o.p, o.pose, e, go, long)]), ...made(o.make, o.extra?.kin) };
     },
     // 쉬며 기다리기. 여기 이대로 있을 때 기대는 앎도 함께 건넨다
     rest: (m, pose, n) => {
-      const { p, T, sk, drift, lasting } = V.tally(m);
-      return { pose, by: by(m, p, 'stand'), odd: odd(m, p), ...both(m, n, lasting(p, pose, drift(F.rates(m, T, p, pose, sk), p), 0, n)) };
+      const { p, T, sk, lasting } = V.tally(m);
+      return { pose, by: by(m, p, 'stand'), ...both(m, n, lasting(p, pose, F.rates(m, T, p, pose, sk), 0, n)) };
     },
     // 푸는 길을 몰라 찾아 나서기. 얼마 만에 찾을 줄 아나(분)
     seek: (m, g, t) => ({ seek: B.search(m, g), t, still: end(m, here(m, t)) }),

@@ -12,7 +12,7 @@ export const make = (read, submit) => {
           if (!key) break;
           const [w, i, s] = key.split(':'),
             J = full(key),
-            ops = from.cut(k, +i, +s, { cut: 1 }, w === 'split'),
+            ops = from.cut(k, +i, +s, { cut: 1 }, { along: w === 'split' }),
             many = o.n > 1,
             p = things.at(k, time.now()).p;
           /* 갈랐는데도 한 덩이면 벤 자국만 남는다. 포갠 것은 하나 몫만 줄어든다 */ submit([...(ops ?? []), ...(!ops || many ? [['things.turn', k, { work: { [key]: ops ? -J : -o.s.work[key] } }]] : [])], k);

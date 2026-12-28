@@ -94,7 +94,7 @@ export const make = (C, M, W, X) => {
   };
   const cand = (m, x0) => {
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
-      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
+      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
       wait = [],
       /* 거기서 그 자세가 안 됐던 만큼 더 드는 것 */ balks = (pose, q) => (pose === m.self.pose ? 0 : v * HAND * (X.odds(m, pose === 'stand' ? 'up' : 'pose', q) - 1));
     x.gauge('for', Z.sum);
@@ -188,7 +188,7 @@ export const make = (C, M, W, X) => {
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
     x.due(n);
-    /* 어떻게 있나: 선 채로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: cost(lasting(p, pose, drift(rates(m, T, p, pose, sk), p), 0, n)) + balks(pose, p) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
+    /* 어떻게 있나: 선 채로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: cost(lasting(p, pose, rates(m, T, p, pose, sk), 0, n)) + balks(pose, p) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
     x.need('rest', { tell: () => P.rest(m, best, n), D: n, loss: () => 0, stay: 1, ...(x.L.length ? { may: 1 } : {}) }, () => [...(m.self.pose === best ? [] : [{ act: { do: 'pose', pose: best } }]), { act: { do: 'rest' }, for: Math.round(60 * Math.min(60, n)) }], {});
   };
   const seek = (m, x, g, r) => {

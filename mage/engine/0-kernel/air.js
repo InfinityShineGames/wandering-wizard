@@ -36,6 +36,8 @@ const sqrt = Math.sqrt,
   BURN = 3,
   MIX = 0.1,
   THICK = 0.03;
+// 땅 가까운 공기의 무게(kg/㎥)
+export const AIR = 1.2;
 // 물이 가득 찬 T 도 공기 1㎥에 든 물(g) · 그만큼 든 T 도 공기의 이슬점
 const holds = (T) => (2167 * steamy(T)) / (T + 273),
   dews = (g, T) => dewy((g * (T + 273)) / 2167);
