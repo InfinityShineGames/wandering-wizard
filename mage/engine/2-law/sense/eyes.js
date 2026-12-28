@@ -15,7 +15,7 @@ const ahead = (q) => {
   const v = spin(q, [0, 0, 1]);
   return [v[0], v[2]];
 };
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.held', 'things.worn', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first', 'from.find', 'from.mark', 'from.above', 'from.float', 'ground.level', 'ground.y'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.held', 'things.worn', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first', 'from.find', 'from.mark', 'from.above', 'from.float', 'from.blood', 'ground.level', 'ground.y'] };
 export const make = ({ things, bodies, ground, from }, truth, known, X) => {
   const { see, first } = from;
   // 물에 든 모습: 바닥에서 떠 있나, 입까지 잠겼나. 버티기 힘들면 허우적거린다
@@ -93,7 +93,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
             ...(q.asleep && fine ? { shut: 1 } : {}),
             /* 백에 하나도 안 되는 상처는 겉에 안 보인다. 잠정 */ ...(fine && Object.values(q.wounds).some((v) => v > 1) ? { hurt: 1 } : {}),
             ...(q.g.hunger > 80 && fine ? { thin: 1 } : {}),
-            ...(q.g.cold > 55 && fine ? { shivers: 1 } : {}),
+            ...(from.blood.cold(q.k) > 55 && fine ? { shivers: 1 } : {}),
             ...(q.sick > 45 && fine ? { ill: 1 } : {}),
           },
         ]);

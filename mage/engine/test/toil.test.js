@@ -106,7 +106,7 @@ const burnt = (list, { kg = 20, more: x = sack(kg), ground: q = {}, first = [], 
     was = b().g.hunger;
   let heat = 0;
   for (let i = 0; i < sec / 60; i++) w.run(60), (heat += b().warm * 60);
-  return { J: ((b().g.hunger - was) / points(63).kcal) * 4184, heat, W: heat / sec, cold: b().g.cold };
+  return { J: ((b().g.hunger - was) / points(63).kcal) * 4184, heat, W: heat / sec, cold: w.bench.from.blood.cold(b().k) };
 };
 const BACK = carry({ p: [0, 0, 0.6], like: '짐' }),
   LAPS = Array.from({ length: 40 }, (_, i) => ({ act: { do: 'go', path: [i % 2 ? [-6, 0, 0] : [6, 0, 0]], pace: 0.3 } })),

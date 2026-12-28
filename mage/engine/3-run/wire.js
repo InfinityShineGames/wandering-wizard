@@ -47,6 +47,7 @@ import { make as growth } from '../1-world/1-own/growth.js';
 import { make as turnsOf } from '../1-world/2-from/turns.js';
 import { make as worksOf } from '../1-world/2-from/works.js';
 import { make as bathOf } from '../1-world/2-from/bath.js';
+import { make as bloodOf } from '../1-world/2-from/blood.js';
 import { make as faceOf } from '../1-world/2-from/face.js';
 import { make as soakOf } from '../1-world/2-from/soak.js';
 // 병과 짐승:
@@ -100,6 +101,7 @@ export const wire = (land, { seed, strict }) => {
     clear = (a, b) => !between(S.blocks(), a, b),
     room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, burn, cloak, soil: cloak.earth, known }),
     mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds }),
+    blood = bloodOf({ things: T, time: own.time.read, sky: own.sky.read, burn }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, woven: (k) => !!truth.mats[known.kinds[T.of(k).kind].mat].soft }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
@@ -205,6 +207,7 @@ export const wire = (land, { seed, strict }) => {
       bath,
       soak,
       face,
+      blood,
       // 병과 짐승:
     },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };

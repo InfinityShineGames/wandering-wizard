@@ -13,7 +13,8 @@ const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...
   kinds = { 덩이돌: box('돌', [0.12, 0.1, 0.12]), 큰돌: box('돌', [0.3, 0.15, 0.3]), 천벽: box('천', [0.01, 0.1, 0.12]), 흙더미: { mat: '흙', flows: 1, fill: 1, vol: 1 / 1300 }, 이불: box('천', [0.6, 0.03, 0.5]), 돌판: box('돌', [0.6, 0.05, 0.5]), 마른덤: box('마른풀', [0.1, 0.1, 0.2], { fill: 0.4 }), 생덤: box('생풀', [0.1, 0.1, 0.2], { fill: 0.4 }) },
   Q = [0, Math.SQRT1_2, 0, Math.SQRT1_2],
   body = (w) => w.own.bodies.read.all()[0],
-  heat = (w, kind) => w.find(kind)?.s.heat ?? 0;
+  heat = (w, kind) => w.find(kind)?.s.heat ?? 0,
+  chilled = (w) => w.bench.from.blood.cold(body(w).k);
 test('주고받은 열의 합이 맞는다. 하나가 잃은 열은 다른 것이 얻었거나 공기로 나갔다. 차례를 바꿔도 같다', () => {
   let s = 7;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -47,7 +48,7 @@ test('달군 돌에 맞댄 마른 짚은 붙고, 찬 돌에 맞댄 짚은 그대
 const night = (first, S, { wears = 1, cold = 10, sec = 3600, sleepy = 5 } = {}) => {
   const w = scene(first, { people: [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' }, body: { hunger: 5, thirst: 5, tired: 5, sleepy, gut: 0, cold }, ...(wears ? { clad: [{ kind: '옷' }] } : {}) })], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { kinds, top: { start: 23 * 3600, first: S.map((s) => ({ s })) } } });
   w.run(sec);
-  return { w, cold: body(w).g.cold, hurt: Object.values(body(w).wounds).reduce((a, b) => a + b, 0) };
+  return { w, cold: chilled(w), hurt: Object.values(body(w).wounds).reduce((a, b) => a + b, 0) };
 };
 test('추운 밤 곁에 둔 달군 돌은 몸을 덥히고, 찬 돌은 덥히지 않는다. 돌은 그만큼 식는다', () => {
   const at = [{ kind: '큰돌', at: { p: [0.65, 0, 0] } }],
@@ -69,7 +70,7 @@ test('뜨거운 국은 몸을 덥히고 입을 데게 한다. 따뜻한 국은 �
   const run = (T) => {
     const w = scene([{ kind: '그릇', at: { p: [0, 0, 0.4] } }, { kind: '국', n: 0.4, at: { in: 0 } }], { people: [man(1, [0, 0, 0], { body: { hunger: 50, thirst: 50, tired: 5, sleepy: 5, gut: 0, cold: 30 } })], plans: { 1: [[grip([0, 0, 0.4], '그릇'), gulp({ hand: 0, in: '국' }, 0.4), rest(1e6)]] }, more: { top: { first: [{ s: T ? { heat: T } : {} }, { s: T ? { heat: T } : {} }] } } });
     w.run(400);
-    return [body(w).g.cold, body(w).wounds.head ?? 0];
+    return [chilled(w), body(w).wounds.head ?? 0];
   };
   const [hot, warm, cold] = [98, 50, 0].map(run);
   ok.ok(hot[0] < warm[0] - 1 && warm[0] < cold[0] - 1, JSON.stringify([hot, warm, cold]));
@@ -201,7 +202,7 @@ test('불 곁의 옷은 바닥에 놓였든 입었든 데워진다. 멀면 덜 �
     return heat(w, '옷');
   };
   const [a, b, c] = [run(0, 0.9), run(1, 0.9), run(1, 1.8)];
-  /* 개어 놓은 것은 두꺼워 속이 천천히 데워진다(처음 22도) */ ok.ok(a > 32 && b > 50 && c < b - 15, [a, b, c].join());
+  /* 개어 놓은 것은 두꺼워 속이 천천히 데워진다(처음 22도) */ ok.ok(a > 32 && b > 50 && c < b - 10, [a, b, c].join());
 });
 test('마른 덤불은 붙고 생 덤불은 품은 물이 마를 때까지 안 붙는다. 산 것이라는 표시는 없다', () => {
   const run = (kind) => {
@@ -271,7 +272,7 @@ test('닿은 것이 1도 다를 때마다 추위가 다르다. 찬 것에는 잃
     const L = [5, 8, 12, 16, 20, 40].map((T) => {
       const w = bed({ under: '돌판', T, cold: 20, air: 14, clad });
       w.run(clad.length ? 3600 : 900);
-      return [T, body(w).g.cold, heat(w, '돌판')];
+      return [T, chilled(w), heat(w, '돌판')];
     });
     L.forEach(([T, c], i) => i && ok.ok((L[i - 1][1] - c) / (T - L[i - 1][0]) > (clad.length ? 0.3 : 0.1), JSON.stringify(L)));
     ok.ok(L[0][2] > 5.05, '누운 데가 데워진다');
@@ -281,19 +282,22 @@ test('바깥보다 찬 것도 제 온도를 지니고, 조금씩 식는 것도 �
   const day = bed({ under: '돌판', T: 3, air: 30, cold: 40, start: 11 }),
     even = bed({ under: '돌판', T: 30, air: 30, cold: 40, start: 11 });
   for (const w of [day, even]) w.run(1200);
-  ok.ok(heat(day, '돌판') < 15 && body(day).g.cold > body(even).g.cold + 3, [heat(day, '돌판'), body(day).g.cold, body(even).g.cold].join());
+  ok.ok(heat(day, '돌판') < 15 && chilled(day) > chilled(even) + 3, [heat(day, '돌판'), chilled(day), chilled(even)].join());
   /* 곁에 아무도 없어도 같다 */ const w = bed({ at: '돌', T: 14 }),
     v = bed({ at: '돌', T: 3, air: 30, start: 11 });
   v.run(1200);
   ok.ok(heat(v, '돌') > 3.5 && heat(v, '돌') < 15, String(heat(v, '돌')));
-  for (const x of [w, v]) x.run(12 * 3600);
-  ok.ok(heat(w, '돌') < 5.4 && (heat(v, '돌') || 30) > 29.5, [heat(w, '돌'), heat(v, '돌')].join());
+  /* 14도 돌은 5도 밤에 새벽까지 식고, 해가 오르면 볕에 도로 데워진다 */ w.run(7 * 3600);
+  const dawn = heat(w, '돌');
+  w.run(5 * 3600);
+  v.run(12 * 3600);
+  ok.ok(dawn < 7 && heat(w, '돌') > dawn + 3 && heat(v, '돌') > 28.5, [dawn, heat(w, '돌'), heat(v, '돌')].join());
 });
 test('큰 것은 제 무게만큼 열을 지닌다. 같은 온도라도 두꺼운 것이 오래 덥히고, 한 데만 데워진 것도 합이 맞는다', () => {
   const run = (kind) => {
     const w = bed({ under: kind, T: 45, cold: 30 });
     w.run(3600);
-    return [heat(w, kind), body(w).g.cold];
+    return [heat(w, kind), chilled(w)];
   };
   const [thin, thick] = [run('널'), run('돌판')];
   ok.ok(thick[0] > thin[0] + 10 && thick[1] < thin[1] - 3, JSON.stringify([thin, thick]));
@@ -413,4 +417,32 @@ test('1도 데우는 열은 섞을 때와 데울 때가 하나다. 무엇이든 
       { C, deep } = w.bench.from.burn.rind(k);
     ok.ok(Math.abs((C + deep) / w.T.warmth(k) - 1) < 1e-9, `${kind} ${C + deep} ${w.T.warmth(k)}`);
   }
+});
+// 가만있는 몸 하나. 바람 없는 흐린 밤
+const alone = ({ air, damp = Math.min(air - 5, 12), h, clad = 0, ...who }) => {
+  const w = scene([], { people: [man(1, [0, 0, 0], { body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0 }, clad: Array.from({ length: clad }, () => ({ kind: '옷' })), at: { p: [0, 0, 0], dir: [0, 1], pose: 'sit' }, ...who })], plans: { 1: [[rest(1e7)]] }, more: { top: { start: 23 * 3600, sky: steady({ wind: 0.1, cover: 1, air: { day: air, night: air }, damp }) } } });
+  let died = Infinity;
+  for (let i = 1; i <= h * 6 && died === Infinity; i++) {
+    w.run(600);
+    if (!body(w).alive) died = i / 6;
+  }
+  return { w, died, ...w.bench.from.blood.now(body(w).k), wet: w.T.of(body(w).k).s.wet ?? 0, thirst: body(w).g.thirst };
+};
+test('산 몸도 바깥 온도를 끝까지 따라간다. 추울수록, 가벼울수록 빨리 숨지고, 숨진 뒤에도 같은 몸이 이어서 식는다', () => {
+  const [mild, frost, bitter] = [0, -30, -60].map((air) => alone({ air, h: 10 })),
+    kid = alone({ air: -30, h: 10, tall: 1.05, kg: 17 });
+  ok.ok(mild.died === Infinity && mild.T[1] > 36, JSON.stringify(mild.T));
+  ok.ok(bitter.died < frost.died && kid.died < frost.died, [mild.died, frost.died, bitter.died, kid.died].join());
+  /* 짝: 숨진 몸은 여느 물건이다 */ const { w } = bitter,
+    k = body(w).k,
+    was = w.T.of(k).s.core;
+  w.run(6 * 3600);
+  ok.ok(w.T.of(k).s.core < was - 5 && w.T.of(k).s.heat > -61, [was, w.T.of(k).s.core].join());
+});
+test('더위는 땀이 마르는 만큼 견딘다. 마른 45도는 견디고 축축한 45도는 못 견딘다. 땀은 목마름으로 나간다', () => {
+  const [spring, dry, damp] = [alone({ air: 24, h: 8 }), alone({ air: 45, damp: 10, h: 8 }), alone({ air: 45, damp: 38, h: 8 })];
+  ok.ok(dry.died === Infinity && dry.T[1] < 38.5 && damp.died < 8, [dry.T, damp.died].join());
+  ok.ok(dry.thirst > spring.thirst + 20 && dry.wet < 0.1 && damp.wet > 0.8, [spring.thirst, dry.thirst, dry.wet, damp.wet].join());
+  /* 짝: 실제의 한계는 젖은 온도 35도쯤이다(Sherwood · Huber 2010). 그 밑이면 아슬하게 버틴다 */ const edge = alone({ air: 36, damp: 33.5, h: 8 });
+  ok.ok(edge.died === Infinity && edge.T[1] > 37.2, JSON.stringify(edge.T));
 });

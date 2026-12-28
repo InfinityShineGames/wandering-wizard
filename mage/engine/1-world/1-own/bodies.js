@@ -9,7 +9,7 @@ const freeze = (o) => {
     return o;
   },
   cl = (x) => (x < 0 ? 0 : x > 100 ? 100 : x);
-const NEEDS = ['hunger', 'thirst', 'tired', 'sleepy', 'cold', 'full', 'dirt', /* 눌려 배긴 만큼 */ 'sore'];
+const NEEDS = ['hunger', 'thirst', 'tired', 'sleepy', 'full', 'dirt', /* 눌려 배긴 만큼 */ 'sore'];
 export const make = () => {
   const M = new Map();
   const put = (o) => M.set(o.k, freeze(o)),

@@ -1,6 +1,7 @@
 // 땅 하나로 세계를 세운다. 번호를 매기고, 놓인 것마다 무엇 위에 놓였는지를 정하고, 사람의 몸을 놓는다
 import { number } from '../0-kernel/rand.js';
 import { bodyShape } from '../0-kernel/body.js';
+import { warmed } from '../0-kernel/blood.js';
 import { facing } from '../0-kernel/shape.js';
 import { wire } from './wire.js';
 import { make as clockOf } from './clock.js';
@@ -66,7 +67,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
         age: q.age ?? known.faces?.[q.face ?? i]?.age ?? 30,
         tall: q.tall,
         strong: q.strong / 12,
-        g: { hunger: q.body.hunger, thirst: q.body.thirst, tired: q.body.tired, sleepy: q.body.sleepy, cold: q.body.cold ?? 0, full: q.body.gut ?? 0, dirt: q.body.dirt ?? 0, sore: q.body.sore ?? 0 },
+        g: { hunger: q.body.hunger, thirst: q.body.thirst, tired: q.body.tired, sleepy: q.body.sleepy, full: q.body.gut ?? 0, dirt: q.body.dirt ?? 0, sore: q.body.sore ?? 0 },
         sick: q.body.sick ?? 0,
         skill: q.skill ?? {},
         genes: q.genes,
@@ -86,6 +87,8 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
         at = { p: [x, h ?? from.floors(x, z)[0].y, z], q: facing(...(q.at.dir ?? [0, 1])) };
       }
       T.do.gain({ kind: known.body, n: 1, shape: bodyShape(pose, q.tall, q.kg, rho) }, at, k);
+      const [heat, core] = warmed(-(q.body.cold ?? 0) + (q.body.heat ?? 0));
+      T.do.turn(k, { heat, core });
       /* 입고 온 것 */ (q.clad ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { worn: k, i: j }, number(k, '입고 온 것', j)));
       /* 들고 온 것 */ (q.hand ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { hand: [k], i: j }, number(k, '들고 온 것', j)));
     });
