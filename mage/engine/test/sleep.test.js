@@ -74,7 +74,7 @@ test('깨우는 것은 모자란 양이 아니라 느낌이다: 배를 채운 �
     const w = scene([], { people: [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie', asleep: 1 }, clad: [{ kind: '옷' }], body: { ...WELL, hunger: 90, sleepy: 45 } })], plans: { 1: [[rest(1e7)]] }, more: { top: { start: 82800, sky: mild } } }),
       k = w.own.bodies.read.all()[0].k;
     if (n) w.own.things.do.gain({ kind: '돌', n, s: { heat: 37 } }, { gut: k }, 999);
-    const near = w.bench.sense.near(k).self.g.hunger;
+    const near = w.bench.from.feels.of(k).hunger;
     for (let m = 1; m <= 60; m++) {
       w.run(60);
       if (!w.own.bodies.read.of(k).asleep) return { m, near };
