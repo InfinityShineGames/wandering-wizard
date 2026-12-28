@@ -94,15 +94,19 @@ export const merge = (B, K, O, { key = 'id', name = (o) => o.what, next } = {}) 
       const o = of(O, k),
         b = of(B, k);
       if (!o || eq(o, k) || (b && eq(o, b))) return k;
-      if (b && eq(k, b)) return o;
+      /* 글을 고치다 맡은 이가 빠지거나 적은 때가 새것이 되는 일이 없게 */ const whole = (r) => {
+        const own = r.owner ?? k.owner ?? o.owner,
+          at = [k.at, o.at].filter((t) => DATE.test(t ?? '')).sort()[0];
+        return { ...r, ...(own ? { owner: own } : {}), ...(at ? { at } : {}) };
+      };
+      if (b && eq(k, b)) return whole(o);
       const [a, z] = touched(o) > touched(k) ? [k, o] : [o, k],
         r = {};
       for (const f of new Set([...Object.keys(z), ...Object.keys(a)])) {
         const v = b && eq(z[f], b[f]) && !eq(a[f], b[f]) ? a[f] : z[f] ?? (b && b[f] !== undefined ? undefined : a[f]);
         if (v !== undefined) r[f] = v;
       }
-      /* 글을 고치다 맡은 이가 빠지는 일이 없게 */ const own = r.owner ?? k.owner ?? o.owner ?? b?.owner;
-      return own ? { ...r, owner: own } : r;
+      return whole(r);
     }),
     moved = [];
   for (const o of O) {
