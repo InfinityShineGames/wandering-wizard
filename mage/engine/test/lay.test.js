@@ -136,6 +136,26 @@ test('눕는 데는 이름이 아니라 몸이 얹힐 만한 면이다: 걸상�
   ok.deepEqual(run('걸상', [0.95, 0.4, 0]), ['stand', 0]);
   ok.deepEqual(run('긴상', [0.95, 0, 0]), ['stand', 0]);
 });
+test('제 바닥으로 선 돌의 처마에 머리가 스쳐도 돌을 진 것이 아니다. 몸에 정말 얹힌 돌은 무거우면 못 일어난다', () => {
+  const mats = { 돌: { dens: 2500 } };
+  /* 앉은 키 0.88m, 처마 밑 0.85m, 처마는 몸에 5cm 걸린다 */ const w = world([man(1, [0, 0, 0])], [{ kind: '처마돌', at: { p: [0, 0, 0.75] } }], { 1: [[pose('sit', [0, 0, 0], [0, 1]), pose('stand'), rest(900)]] }, { more: { kinds: { 처마돌: { mat: '돌', parts: [{ block: [0, 0.425, 0], h: [0.5, 0.425, 0.4] }, { block: [0, 0.95, 0], h: [0.6, 0.1, 0.6] }] } }, mats } });
+  w.run(2);
+  ok.equal(w.T.pose(w.k(1)), 'sit');
+  ok.equal(w.bench.from.burden(w.k(1)), 0);
+  w.run(5);
+  ok.equal(w.T.pose(w.k(1)), 'stand');
+  const under = (fill) => {
+    const w = world([man(1, [0, 0, 0])], [{ kind: '판돌', at: { p: [0, 0, 3] } }], { 1: [[pose('lie', [0, 0, 0], [1, 0]), rest(10), pose('stand'), rest(900)]] }, { more: { kinds: { 판돌: { mat: '돌', parts: [{ block: [0, 0.05, 0], h: [0.3, 0.05, 0.3], fill }] } }, mats } });
+    w.run(5);
+    const o = w.T.all().find((x) => x.kind === '판돌'),
+      b = w.T.boxes(w.k(1), 0)[0];
+    w.bench.sub.submit([['things.move', o.k, 1, o.at, { p: [b.c[0], b.c[1] + b.e[1], b.c[2]], q: [0, 0, 0, 1] }]], 0);
+    w.run(20);
+    return w.T.pose(w.k(1));
+  };
+  ok.equal(under(1), 'lie');
+  ok.equal(under(0.1), 'stand');
+});
 test('기운 그릇의 것은 넘치는 만큼 쏟아지고, 세게 떨어질수록 더 튀어 나온다', () => {
   const left = (q, h = 0, n = 6) => {
     const s = scene([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '물', n, at: { in: 0 } }], { more: { kinds: { 통: { mat: '나무', parts: bin } } } }),

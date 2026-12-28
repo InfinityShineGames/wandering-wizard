@@ -2,7 +2,7 @@
 import { touch, grounded, SUNK, TOUCH } from '../../0-kernel/touch.js';
 import { rooted } from '../../0-kernel/strain.js';
 import { firmness } from '../../0-kernel/force.js';
-import { spin, moved } from '../../0-kernel/shape.js';
+import { spin, moved, hull, apart } from '../../0-kernel/shape.js';
 import { spanOf, springOf, plateOf } from '../../0-kernel/harm.js';
 import { longOf } from '../../0-kernel/cleave.js';
 // 홈에 끼우고 쐐기를 박은 이음 하나가 버티는 힘(N). 옛 집의 이음은 끈 일흔다섯 번 감은 만큼이었다(stood.js 의 ties 75 × 끈 한 번 170N)
@@ -270,10 +270,15 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       c = Math.min(...V.map((v) => (v >= -0.01 ? Math.max(0, v) : Infinity)));
     return !m.stiff || long.h < 3 * X[0].h || !(a * c > 0) ? Infinity : spanOf({ stiff: m.stiff, r: f.parts[0].r, wide, th: X[0].h, a, b: c });
   };
-  // 이 몸을 위에서 누르는 무게(kg). 여럿이 받치는 것은 받치는 수만큼 나눠 진다
+  // 이 몸을 위에서 누르는 무게(kg). 나 없이도 다른 받침들이 무게중심을 둘러싸고 있으면 스친 것이지 얹힌 것이 아니다. 아니면 받치는 수만큼 나눠 진다
   const burden = (who) => {
-    const U = new Set(touches(who).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k));
-    return [...U].reduce((s, i) => s + things.load(i) / Math.max(1, new Set(touches(i).filter((x) => x.n[1] > LEAN).map((x) => x.k)).size), 0);
+    const over = (i) => {
+      const U = touches(i).filter((x) => x.n[1] > LEAN),
+        P = U.filter((x) => x.k !== who).flatMap((x) => x.P.map((p) => [p[0], p[2]])),
+        c = spot(i, inner(i).c);
+      return P.length > 2 && apart(hull(P), c[0], c[2]) < 0 ? 0 : things.load(i) / Math.max(1, new Set(U.map((x) => x.k)).size);
+    };
+    return [...new Set(touches(who).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k))].reduce((s, i) => s + over(i), 0);
   };
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
