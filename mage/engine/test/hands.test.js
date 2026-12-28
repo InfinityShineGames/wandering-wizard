@@ -190,9 +190,9 @@ test('소리는 멀수록 벽이 겹칠수록 여리다. 여리면 말뜻은 모
   };
   ok.equal(heard({}).to, 'me');
   ok.equal(heard({}).c.s, 'hunger');
-  const L = [heard({}), heard({ wall: 1 }), heard({ wall: 2 })];
+  const L = [0, 1, 2].map((wall) => heard({ wall, loud: 1 }));
   ok.ok(L[0].loud > L[1].loud && L[1].loud > L[2].loud);
-  ok.ok(Math.abs(L[1].loud / L[0].loud - 0.48) < 0.03);
+  /* 바깥에 홀로 선 벽은 위와 옆으로 돌아온 소리만 들린다 */ ok.ok(L[1].loud / L[0].loud < 0.4, JSON.stringify(L));
   /* 여린 소리는 누구 목소리인지만 */ const far = heard({ z: 7, loud: 0.06 });
   ok.ok(far && far.voice === 1 && far.c === undefined);
   ok.equal(heard({ asleep: 1, loud: 0.1 }), undefined);

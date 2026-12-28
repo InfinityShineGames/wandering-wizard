@@ -1,40 +1,19 @@
-// 보인 땅 가운데 처음과 다른 데: 파이거나 돋은 높이와, 불거나 준 물. 그리고 하늘: 빗소리와 바람과 안개
+// 보인 땅 가운데 처음과 다른 데: 파이거나 돋은 높이와, 불거나 준 물. 그리고 하늘: 비와 바람과 안개
 import { floorCells } from '../../0-kernel/sight.js';
 import { r2, dist } from './marks.js';
-export const needs = { read: ['ground.differs', 'ground.midOf', 'ground.low', 'ground.depth', 'ground.dug', 'ground.y', 'ground.run', 'sky.rain', 'sky.wind', 'sky.fog', 'sky.sun', 'from.see', 'from.breeze', 'from.burn', 'from.rain'] };
-// 이만큼 달라진 높이는 눈에 띈다(m) · 물의 깊이를 어림하는 눈금(cm) · 흐르는 물의 소리가 닿는 거리(m) · 그 소리의 크기. 잠정
+export const needs = { read: ['ground.differs', 'ground.midOf', 'ground.low', 'ground.depth', 'ground.dug', 'ground.y', 'sky.rain', 'sky.wind', 'sky.fog', 'sky.sun', 'from.see', 'from.breeze', 'from.burn', 'from.rain'] };
+// 이만큼 달라진 높이는 눈에 띈다(m) · 물의 깊이를 어림하는 눈금(cm). 잠정
 const SEEM = 0.03,
-  STEP = 5,
-  EAR = 25,
-  RUSH = 0.25;
+  STEP = 5;
 export const make = ({ ground, sky, from }, truth, known) => {
   const half = (known.ground.N * known.ground.C) / 2,
     { at } = floorCells(half, ground.y),
-    N = known.ground.N,
-    /* 흐르는 물이 어디 있나: 줄마다 한 칸 */ RUN = (known.ground.waters ?? []).filter((w) => w.flows).flatMap((w) => w.runs.filter((_, i) => i % 4 === 0).map(([a, n]) => a + (n >> 1)));
+    N = known.ground.N;
   return {
     near: ({ k, t, w, sl }) => {
       const mm = sky.rain(),
-        { q } = from.burn.warmth([w.p[0], w.p[1] + 0.8, w.p[2]], 0.2, k),
-        heard = [];
-      let c = -1,
-        d = EAR;
-      for (const i of RUN) {
-        const [x, z] = ground.midOf(i),
-          n = Math.sqrt((x - w.p[0]) * (x - w.p[0]) + (z - w.p[2]) * (z - w.p[2]));
-        if (n < d) {
-          d = n;
-          c = i;
-        }
-      }
-      if (c >= 0 && !sl) {
-        const [x, z] = ground.midOf(c),
-          v = ground.run(x, z),
-          loud = (RUSH * Math.sqrt(v[0] * v[0] + v[1] * v[1])) / (1 + (d * d) / 60);
-        if (loud > 0.02) heard.push({ from: [r2(x - w.p[0]), r2(z - w.p[2])], loud: r2(loud), noise: 'water' });
-      }
+        { q } = from.burn.warmth([w.p[0], w.p[1] + 0.8, w.p[2]], 0.2, k);
       return {
-        heard,
         /* 자면 모른다. 비는 지붕 밑에서도 들린다 */ weather: sl ? null : { rain: mm === 0 ? 0 : mm < 7 ? 1 : mm < 18 ? 2 : 3, wind: Math.round(from.breeze.at(w.p)), fog: r2(sky.fog()), sun: sky.sun(t) > 0.5 ? 1 : 0, wets: mm && from.rain.at([w.p[0], w.p[1] + 1.6, w.p[2]]) > 0 ? 1 : 0, warm: Math.round(q / 10) * 10 },
       };
     },
