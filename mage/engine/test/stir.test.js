@@ -2,14 +2,14 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { yard, live } from './yard.js';
-import { manure } from '../0-kernel/stuff.js';
+import { manure, meal } from '../0-kernel/stuff.js';
 const near = (a, b, e, say = '') => ok.ok(Math.abs(a - b) <= e, `${say} ${a} ${b}`);
 const AIR = { day: 20, night: 20, rain: 0 },
   made = (first, land = 'hill', o = {}) => live(yard(land, { air: AIR, ...o, first }), { plans: {} });
-// 세계에 든 것을 모두 더한다 { kg, 물 L, 열 J, 먹을 힘 kcal, 썩은 데서 난 독, 질소, 그 가운데 풀려난 것 }. 그릇은 뺀다
+// 세계에 든 것을 모두 더한다 { kg, 물 L, 열 J, 먹을 힘 kcal(든 것과 삭는 것), 앓게 하는 만큼, 질소, 그 가운데 풀려난 것 }. 그릇은 뺀다
 const all = (w) => {
   const T = w.T,
-    Z = { kg: 0, L: 0, J: 0, kcal: 0, foul: 0, N: 0, freed: 0 };
+    Z = { kg: 0, L: 0, J: 0, kcal: 0, eats: 0, harm: 0, N: 0, freed: 0 };
   for (const o of T.all()) {
     if (o.kind === '대야') continue;
     const m = T.mix(o),
@@ -22,12 +22,14 @@ const all = (w) => {
     const free = manure(m, { ...o.s, burnt: 0 });
     Z.freed += u * free;
     Z.N += u * free + b * m.rich;
-    Z.foul += u * ((o.s.rot ?? 0) * (o.s.rot ?? 0) + (o.s.foul ?? 0));
+    const e = meal(m, o.s);
+    Z.eats += e.kcal * o.n * T.form(o.k).kg;
+    Z.harm += e.harm * o.n * T.form(o.k).kg;
   }
   return Z;
 };
 const same = (a, b, say) => {
-  for (const [k, e] of Object.entries({ kg: 1e-9, L: 1e-9, J: 1e-3, kcal: 1e-6, foul: 1e-9, N: 1e-9, freed: 1e-9 })) near(b[k], a[k], e, say + ' ' + k);
+  for (const [k, e] of Object.entries({ kg: 1e-9, L: 1e-9, J: 1e-3, kcal: 1e-6, /* 속도 다르고 빼 먹힌 만큼도 다른 둘은 날로 삭는 몫이 조금 어긋난다 */ eats: 1e-6 + 5e-3 * a.eats, harm: 1e-9, N: 1e-9, freed: 1e-9 })) near(b[k], a[k], e, say + ' ' + k);
 };
 const OF = { 물: 0.45, 전분: 0.4, 단백질: 0.1, 섬유: 0.05 },
   HEAPS = [
@@ -40,6 +42,8 @@ const OF = { 물: 0.45, 전분: 0.4, 단백질: 0.1, 섬유: 0.05 },
     { burnt: 0.4, rot: 0.2, wet: 0.7 },
     { rot: 1, sere: 0.5 },
     { spent: 0.5, set: 1 },
+    { rot: 0.5, set: 1 },
+    { set: 0.6, burnt: 0.3, spent: 0.2 },
   ];
 test('부으면 저마다 지닌 것이 그대로 더해진다', () => {
   let n = 0;
