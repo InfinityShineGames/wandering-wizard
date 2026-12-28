@@ -129,6 +129,12 @@ export const make = (C, M, X) => {
     for (const g in l) o[g] = (o[g] ?? 0) + l[g] * LATE;
     return o;
   };
+  /* 그 하늘에 그 자세로 있으면 한 시간마다 나중에 올 만큼. later 가 더한 것 가운데 나중의 몫이다 */
+  const bareLate = (m, pose, L) => L.reduce((o, [i, w]) => {
+    const l = after(m, 'p ' + pose + ' ' + i);
+    for (const g in l ?? {}) o[g] = (o[g] ?? 0) + l[g] * LATE * w;
+    return o;
+  }, {});
   /* 삼킨 것이 두고두고 하는 것까지 더하면. 남아 있는 만큼은 고르게 줄어든다 */
   const eats = (m, i) => kept(m, 'eats ' + i, () => {
     const e = plain(later(m, 'e ' + A.same(i), bite(m, i) ?? {}));
@@ -150,5 +156,5 @@ export const make = (C, M, X) => {
     const [k, a, b] = key.split(' ');
     return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
-  return { lidded, flows, kin, akin, sky, under, hour, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, band, gaps, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief };
+  return { lidded, flows, kin, akin, sky, under, hour, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, band, gaps, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, bareLate };
 };
