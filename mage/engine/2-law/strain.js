@@ -153,7 +153,7 @@ export const make = (read, submit, truth, known) => {
     if (!ops) return;
     submit([...ops, ['blows.spend', k]], k);
     submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, how: 'snap' }, loud: Math.min(1, 0.2 + 0.02 * things.kg(k)) }]], k);
-    /* 꺾이던 것은 멎어 있지 않다. 갈라진 데는 맞물려 버티지 못하므로 두 쪽이 움직여 본다 */ for (const i of new Set([k, ...from.touches(k).filter((x) => things.of(x.k)?.marks?.snapped).map((x) => x.k)])) if (things.of(i).at.p && things.still(i)) launch(i);
+    /* 꺾은 힘이 아직 걸려 있으면 두 쪽은 그 힘에 밀려 간다. 갈라진 데가 맞물려 버티지 못한다 */ for (const i of new Set([k, ...from.touches(k).map((x) => x.k)])) if (things.of(i)?.at.p && things.still(i) && from.pushes(i).length) launch(i);
   };
   // 이음이 풀린다. 감았던 끈은 거기서 떨어지고 감긴 자국이 남는다
   const undo = (i) => {
@@ -434,7 +434,7 @@ export const make = (read, submit, truth, known) => {
         }
       }
       /* 그쪽에서 불던 이만한 바람을 벌써 버텼으면 그보다 여린 바람은 다시 세지 않는다 */ if (v <= (g.stood.get(to)?.w ?? -1)) continue;
-      /* 바람이 없으면 흐르는 물에 잠긴 것만 본다. 매이지도 박히지도 않은 것은 물에 떠내려간다: 그것은 물의 법칙이 한다 */ const free = g.ks.length === 1 && !joins.of(g.ks[0]).length && !from.touches(g.ks[0]).some((x) => !x.k && x.d > 0.08);
+      /* 바람이 없으면 흐르는 물에 잠긴 것만 본다. 매이지도 박히지도 않은 것은 물에 떠내려간다: 그것은 물의 법칙이 한다 */ const free = g.ks.length === 1 && !joins.of(g.ks[0]).length && !(g.T.get(g.ks[0]) ?? from.touches(g.ks[0])).some((x) => !x.k && x.d > 0.08);
       if (calm && (free || !g.ks.some(streams))) continue;
       /* 넉넉히 센 바람부터 견주어 본다. 그것을 버티면 거기까지는 더 셀 것이 없다 */ for (const w of [Math.max(PROBE, 1.5 * v), v]) {
         const push = g.ks.flatMap((k) => from.currents(k, w, { d, gust: 1 }).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]]))),
