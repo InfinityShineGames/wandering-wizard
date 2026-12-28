@@ -2,7 +2,8 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { man, rest } from './kit.js';
-import { scene, wild } from './kit4.js';
+import { scene } from './kit4.js';
+import { NAMES, steady } from './skies.js';
 const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x }),
   wall = (p, h) => ({ block: p, h }),
   kinds = {
@@ -27,12 +28,11 @@ const still = ({ first = [], S = [], sky = '맑음', at = 23, hours = 4, pose = 
       plans: { 1: [[rest(1e6)]], 2: [[rest(1e6)]] },
       sky,
       light,
-      more: { kinds: { ...kinds, ...more }, top: { start: at * 3600, first: S.map((s) => ({ s })), sky: { ...wild(sky).top.sky, ...(air ? { air: { day: air[0], night: air[1], rain: -3 } } : {}) } } },
+      more: { kinds: { ...kinds, ...more }, top: { start: at * 3600, first: S.map((s) => ({ s })), sky: steady({ ...NAMES[sky], ...(wind === undefined ? {} : { wind }), ...(air ? { air: { day: air[0], night: air[1] } } : {}) }) } },
     }),
     T = w.own.things;
   if (wet) for (const o of T.read.all()) if (wet.includes(o.kind)) T.do.turn(o.k, { wet: 1 });
   if (cover) T.do.gain({ kind: cover, n: 1, s: wet?.includes(cover) ? { wet: 1 } : {} }, { on: w.k(1), p: [0, w.own.things.read.form(w.k(1)).hi[1], 0] }, 999);
-  if (wind !== undefined) w.own.sky.do.turn({ wind });
   const was = w.own.bodies.read.all().find((q) => q.key === 1).g.thirst;
   w.run(hours * 3600);
   const m = w.own.bodies.read.all().find((q) => q.key === 1);
