@@ -129,6 +129,8 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
         }
         const from = L[hi];
         console.log(`\n${hi - lo > 1 ? `사이의 판 ${hi - lo - 1}은 못 갈랐다. 늦어도 ` : ''}이 걸음부터 선다: ${title(from)}`);
+        /* 합침이면 그 속에 든 것들 */ const inside = git('log', '--no-merges', '--format=%h %s', `${from}^1..${from}`, '--', 'engine').split('\n').filter(Boolean);
+        if (inside.length > 1) console.log(`그 속에 든 커밋 ${inside.length}:\n${inside.map((x) => '  ' + x.slice(0, 120)).join('\n')}`);
         console.log(git('diff', '--stat', `${from}^1`, from, '--', 'engine').split('\n').map((s) => '  ' + s).join('\n'));
         if (!had.quick) console.log('하루는 작은 고침에도 딴 길로 가므로, 처음부터 살려 가른 것은 짐작이다. 이 걸음을 뺀 엔진으로 한 번 더 살려 본다');
       } finally {
