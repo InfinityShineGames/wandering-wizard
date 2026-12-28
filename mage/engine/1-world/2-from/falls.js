@@ -15,7 +15,7 @@ export const dot = (x, z) => (Math.floor(x / DOT) + HALF) * 65536 + Math.floor(z
 export const mid = (q) => ((i) => [(i - HALF + 0.5) * DOT, (q - i * 65536 - HALF + 0.5) * DOT])(Math.floor(q / 65536));
 // 물 kg 이 막힌 낯 위에서 퍼지는 반지름(m) · 떨어지는 동안의 반지름(m, 공 하나의 크기)
 export const spreads = (kg) => Math.sqrt(kg / (WATER * FILM * 3.1416));
-export const make = ({ things, bodies, burn, soak, time, truth, known }) => {
+export const make = ({ things, bodies, soak, time, truth, known }) => {
   const soft = (o) => truth.mats[known.kinds[o.kind].mat].soft,
     water = (o) => known.kinds[o.kind].flows && truth.mats[known.kinds[o.kind].mat].boils !== undefined,
     SEEN = new WeakMap();
@@ -62,7 +62,8 @@ export const make = ({ things, bodies, burn, soak, time, truth, known }) => {
     const o = things.of(k),
       full = things.sips(k),
       held = full * (o.s.wet ?? 0);
-    return burn.quench(k, Infinity)[0] + Math.min(full - held, Math.max(soak.takes(k, sec).film, WATER * (FILM * area + RUN * side) - held));
+    const { steam, film } = soak.takes(k, sec);
+    return steam + Math.min(full - held, Math.max(film, WATER * (FILM * area + RUN * side) - held));
   };
   return {
     faces,
