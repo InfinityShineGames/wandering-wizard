@@ -173,7 +173,7 @@ export const make = (read, submit, truth, known) => {
       launch(k, { w: [(0.15 * b.lean[0]) / n, 0, (0.15 * b.lean[2]) / n], root: b.root, wind });
     }
     const L = moves(
-        R.loose.filter((k) => things.of(k) && things.still(k) && !afloat(k)),
+        /* 뜬 것은 물의 법칙이 데려간다. 매인 채 뜬 것은 끈을 물고 도는 것이라 여기서 센다 */ R.loose.filter((k) => things.of(k) && things.still(k) && (joins.of(k).length || !afloat(k))),
         wind,
         push,
       ),

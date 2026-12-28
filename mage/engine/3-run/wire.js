@@ -88,7 +88,7 @@ export const wire = (land, { seed, strict }) => {
     rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read }),
-    cloak = cloakOf({ things: T, bodies: own.bodies.read, known, truth }),
+    cloak = cloakOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, known, truth }),
     bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, cloak, kinds: known.kinds }),
     burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, woven: (k) => !!truth.mats[known.kinds[T.of(k).kind].mat].soft }),

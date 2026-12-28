@@ -4,7 +4,7 @@ import { boxOf, heap, spanAt } from '../../0-kernel/shape.js';
 import { chord, depth } from '../../0-kernel/heat.js';
 const /* 물이 열을 나르는 빠르기(W/m·도, 공학 표) · 얹은 천이 늘어져 닿는 틈(m) */ WET = 0.6,
   HANG = 0.02;
-export const make = ({ things, bodies, known, truth }) => {
+export const make = ({ things, joins, bodies, known, truth }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat],
     plain = (m) => ({ lead: m?.lead ?? 0.2, c: m?.c ?? 1000, dens: m?.dens ?? 1000 }),
@@ -57,6 +57,11 @@ export const make = ({ things, bodies, known, truth }) => {
     for (let i = 0; i < 3; i++) h = heap(V + vol * Math.max(0, Math.min(1, (2 * h.h[1] + w[1] - lo[1]) / (hi[1] - lo[1]))) * Math.min(1, h.h[0] / e[0]) * Math.min(1, h.h[0] / e[1]));
     return { box: boxOf({ block: [w[0], w[1] + h.h[1], w[2]], h: h.h }) };
   };
+  // 감아 묶은 끈은 묶은 것들의 겉을 두르고 있다. 그 속에 든 것이 아니므로 그것들이 가리지 않는다
+  const winds = (k) => {
+    const h = things.of(k).at.hung;
+    return h === undefined ? [] : [h, ...joins.of(h).flatMap((j) => (j.by.k === k ? [j.a === h ? j.b : j.a] : []))];
+  };
   // k 의 둘레 reach m 안. { L 겉 조각마다 닿은 것 H [{ k, gap 틈, thick 두께, fill 찬 몫 }], near 둘레 far m 안의 상자들 [{ k, b, fill }], ks 그 번호들, mid 가운데, R 살핀 둘레 }. flesh 산 몸도 함께
   const around = (k, t, reach, far = reach, flesh) => {
     const own = { lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], vol: 0 };
@@ -74,8 +79,9 @@ export const make = ({ things, bodies, known, truth }) => {
       near = [],
       over = [],
       drape = [];
+    const bound = winds(k);
     for (const q of things.near(mid, R, t)) {
-      if (q.k === k || !things.still(q.k) || (bodies.of(q.k) && !flesh) || q.at.hung !== undefined || q.at.twig !== undefined) continue;
+      if (q.k === k || bound.includes(q.k) || !things.still(q.k) || (bodies.of(q.k) && !flesh) || q.at.hung !== undefined || q.at.twig !== undefined) continue;
       const K = kinds[q.kind],
         all = K.fill ?? 1;
       if (K.flows) {
