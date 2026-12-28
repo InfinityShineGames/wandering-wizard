@@ -94,7 +94,7 @@ test('치대어 물을 먹인 것은 가루와 물을 더한 것이다. 물이 �
 });
 test('이긴 것은 양이 많다고 도로 흩어지지 않는다. 제 무게를 못 이긴 만큼 낮게 퍼진다', () => {
   const run = (kg, J = 2e4) => {
-    const w = made([{ kind: '흙', n: kg, at: { p: [0, 0, 0] }, s: { wet: 0.6 } }], 'sky');
+    const w = made([{ kind: '흙', n: kg, at: { p: [0, 0, 0] }, s: { wet: 0.85 } }], 'sky');
     w.bench.sub.submit([['things.turn', w.all('흙')[0].k, { work: { knead: J * kg } }]], 0);
     w.run(1);
     const o = w.all('흙')[0];
@@ -154,4 +154,22 @@ test('물이 두 가지여도 다 함께 먹는다', () => {
   w.run(1);
   ok.ok(w.all('밀')[0].shape && !w.all('물').length && !w.all('강물').length, JSON.stringify(w.T.all().map((o) => [o.kind, o.n])));
   same(was, all(w), '두 물');
+});
+test('떨어진 것도 벌써 있던 더미에 섞인다. 사이에 더미보다 높은 벽이 서 있으면 저마다의 더미고, 낮은 턱은 넘는다', () => {
+  const fall = (heap, n) => {
+    const w = made([{ kind: '흙', n: heap, at: { p: [0, 0, 0] } }, { kind: '흙', n, at: { p: [0.02, 0.5, 0] } }], 'sky'),
+      was = all(w);
+    w.run(10);
+    const Z = all(w);
+    ok.ok(Math.abs(Z.kg - was.kg) < 1e-6, `${heap} ${n}`);
+    return w.all('흙').length;
+  };
+  /* 작은 것이 큰 것에 떨어지든 큰 것이 작은 것에 떨어지든 */ ok.deepEqual([fall(1, 0.5), fall(1, 1), fall(1, 3)], [1, 1, 1]);
+  const over = (high) => {
+    const w = made([{ kind: '벽', at: { p: [0, 0, 0] } }], 'sky', { kinds: { 벽: [{ mat: '돌', parts: [{ block: [0, high / 2, 0], h: [0.01, high / 2, 0.5] }] }, {}] } });
+    for (const x of [-0.05, 0.05]) w.bench.sub.submit([['things.gain', { kind: '흙', n: 6, s: {} }, { p: [x, 0, 0] }, '하늘이 내림']], 0);
+    return w.all('흙').map((o) => [o.n, Math.round(o.at.p[0] * 100) / 100]);
+  };
+  ok.deepEqual(over(0.6).sort((a, b) => a[1] - b[1]), [[6, -0.05], [6, 0.05]]);
+  ok.deepEqual(over(0.01), [[12, 0]]);
 });

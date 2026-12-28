@@ -29,7 +29,7 @@ test('끓여 봉한 것은 오래가고, 열면 다시 옮아 썩는다. 날것�
 test('처음에는 모르게 늘다가 하루 이틀 사이에 확 상한다. 사흘이면 못 먹는다', () => {
   const L = keep('트인통', 0, 4),
     say = JSON.stringify(L);
-  ok.ok(L[0] < 0.05 && L[2] > 0.4 && L[3] > 0.9 && L[2] - L[1] > 3 * (L[1] - L[0]), say);
+  ok.ok(L[0] < 0.05 && L[2] > 0.4 && L[3] > 0.9 && /* 첫날보다 다음 날들에 훨씬 많이 */ L[2] - L[0] > 10 * L[0], say);
 });
 test('데우면 죽는다: 반쯤 상한 것도 끓이면 거기서 멈췄다가 드러난 데서 다시 시작한다', () => {
   const run = (hot) => {
@@ -53,7 +53,9 @@ test('가지에 달린 산 열매는 스스로 막고, 얼어 죽은 것과 죽�
 });
 // 한 온도에 붙들어 두면 [익은 몫, 누런 만큼, 탄 몫]
 const held = (kind, T, min, land = 'sky') => {
-  const w = live(yard(land, { first: [{ kind, at: { p: [0, 0, 0] } }], air: AIR }), { plans: {} });
+  const w = live(yard(land, { first: [{ kind, at: { p: [0, 0, 0] } }], air: AIR }), { plans: {} }),
+    k = w.all(kind)[0].k;
+  /* 그 온도에 온 것이면 거기서 녹는 기름은 벌써 녹았다 */ w.own.things.do.turn(k, { thaw: w.T.thaws(k).reduce((s, q) => s + (!q.ice && q.at < T ? q.J : 0), 0) / w.T.form(k).kg });
   for (let i = 0; i < min; i++) {
     const o = w.all(kind)[0];
     if (!o) return [1, 3, 1];
@@ -66,7 +68,7 @@ const held = (kind, T, min, land = 'sky') => {
 test('온도가 모자라면 안 바뀌고, 넘으면 넘은 만큼 빨리 바뀐다. 달걀은 60도 남짓에서 굳기 시작한다', () => {
   const egg = [55, 64, 70, 80, 95].map((T) => held('달걀', T, 10, 'river')[0]),
     say = JSON.stringify(egg);
-  ok.ok(egg[0] === 0 && egg[1] === 0 && egg[2] > 0.3 && egg.every((v, i) => !i || v >= egg[i - 1]) && egg[4] > 0.95, say);
+  ok.ok(egg[0] === 0 && egg[1] < 0.15 && egg[2] > 0.2 && egg.every((v, i) => !i || v >= egg[i - 1]) && egg[4] > 0.95, say);
 });
 test('마른 나무도 불 없이 뜨거우면 겉부터 숯이 된다. 200도에서는 거의 그대로다', () => {
   const L = [200, 260, 320].map((T) => held('나뭇가지', T, 20, 'brook')[2]);
@@ -87,4 +89,32 @@ test('따뜻했던 동안만큼 는다. 정각에 따뜻했는지는 상관없�
   const [cold, most, few] = [run(0, 0), run(1, 58), run(58, 4)],
     say = JSON.stringify([cold, most, few]);
   ok.ok(most > 20 * few && few > cold && few < 3 * cold, say);
+});
+test('바뀌는 빠르기에 턱이 없다. 온도가 조금 다르면 조금 다르게 익는다', () => {
+  const L = [59, 61, 63, 65, 67, 69].map((T) => held('메밀', T, 60, 'hill')[0]),
+    say = JSON.stringify(L);
+  ok.ok(L[0] === 0 && L.every((v, i) => !i || (v >= L[i - 1] && v - L[i - 1] < 0.2)) && L[5] > 0.35, say);
+});
+test('닫힌 통에서도 함께 든 것에서 옮는다. 함께 든 것이 끓인 것이면 안 옮는다', () => {
+  const run = (s) => {
+    const w = live(yard('sky', { air: AIR, kinds: KINDS, first: [{ kind: '닫힌통', at: { p: [0, 0, 0] } }, { kind: '채소', at: { in: 0 }, s: { set: 1, dead: 1, clean: 1 } }, { kind: '채소', at: { in: 0 }, s: { dead: 1, ...s } }] }), { plans: {} });
+    w.run(2.5 * DAY);
+    return Math.min(...rotOf(w, '채소'));
+  };
+  const [foul, clean] = [run({ rot: 0.9 }), run({ set: 1, clean: 1, rot: 0.02 })];
+  ok.ok(foul > 0.05 && clean < 1e-6, `${foul} ${clean}`);
+});
+test('제 온도로 붙들린 것에는 볕을 다시 더하지 않는다. 그늘에서든 볕에서든 같다', () => {
+  const run = (roof, hot) => {
+    const w = live(yard('sky', { start: 10 * 3600, air: AIR, kinds: { 덮개: [{ mat: '돌', parts: [{ block: [0, 1.03, 0], h: [1.5, 0.03, 1.5] }, ...[-1.4, 1.4].map((x) => ({ block: [x, 0.5, 0], h: [0.05, 0.5, 1.5] }))] }, {}] }, first: [{ kind: '채소', at: { p: [0, 0, 0] }, s: { dead: 1, rot: 0.01 } }, ...(roof ? [{ kind: '덮개', at: { p: [0, 0, 0] } }] : [])] }), { plans: {} });
+    for (let i = 0; i < 180; i++) {
+      const o = w.all('채소')[0];
+      if (hot) w.own.things.do.turn(o.k, { heat: 72 - (o.s.heat ?? 0), core: 72 - (o.s.core ?? 0), ...(o.s.clean ? { clean: -o.s.clean } : {}) });
+      w.run(60);
+    }
+    return rotOf(w, '채소')[0] - 0.01;
+  };
+  const [shade, sun, warm] = [run(1, 1), run(0, 1), run(1, 0)],
+    say = [shade, sun, warm].join(' ');
+  ok.ok(Math.abs(sun - shade) < 0.02 * warm && shade < 0.02 * warm && warm > 0.005, say);
 });

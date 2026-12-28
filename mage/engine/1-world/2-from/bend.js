@@ -8,7 +8,8 @@ const SEEN = 0.01,
   /* 이만큼은 파여야 벤 자국이 보인다 */ NICK = 0.05,
   /* 이보다 짧은 반 길이는 막대가 아니다(m). 잠정 */ SPAN = 0.1,
   /* 이음이 비트는 힘이 누르는 힘에 견주어 이만큼 안쪽이면 당기고 받치기만 하는 것이다. 잠정 */ TWIST = 0.02;
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  /* 상자가 그쪽으로 뻗은 반 길이 */ reach = (b, v) => Math.abs(dot(b.u, v)) * b.h[0] + Math.abs(dot(b.v, v)) * b.h[1] + Math.abs(dot(b.w, v)) * b.h[2];
 export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: base, currents }) => {
   const matOf = (k) => truth.mats[things.form(k).parts[0]?.mat ?? kinds[things.of(k).kind].mat];
   // 파인 데: 받은 일 가운데 날이 판 것 [가운데에서 잰 점, 남은 몫]
@@ -30,9 +31,8 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
     const i = F.K.indexOf(k),
       E = [],
       G = new Map(),
-      b = things.boxes(k, time.now())[0],
-      [v, l] = [[b.u, b.h[0]], [b.v, b.h[1]], [b.w, b.h[2]]].sort((x, y) => y[1] - x[1])[0],
-      at = (p) => Math.max(-l, Math.min(l, Math.round(1e3 * dot([p[0] - b.c[0], p[1] - b.c[1], p[2] - b.c[2]], v)) / 1e3)),
+      { c: mid0, v, l } = beam(k),
+      at = (p) => Math.max(-l, Math.min(l, Math.round(1e3 * dot([p[0] - mid0[0], p[1] - mid0[1], p[2] - mid0[2]], v)) / 1e3)),
       up = [-v[0] * v[1], 1 - v[1] * v[1], -v[2] * v[1]],
       n = Math.sqrt(dot(up, up));
     if (i < 0) return [];
@@ -58,7 +58,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
           const c = dot(x.f, e);
           x.f = x.f.map((y, j) => y - e[j] * c);
         }
-        for (const [s, f] of F) E.push({ p: [0, 1, 2].map((q) => b.c[q] + v[q] * s), f: e.map((y) => y * f) });
+        for (const [s, f] of F) E.push({ p: [0, 1, 2].map((q) => mid0[q] + v[q] * s), f: e.map((y) => y * f) });
       },
       /* 처지는 것이 누르는 힘은 고르게 편다 */ sag = new Map();
     for (const x of E) if (x.o && !x.held && dot(x.f, e) < 0 && things.of(x.o) && !bodies.of(x.o) && matOf(x.o).soft) (sag.get(x.o) ?? sag.set(x.o, []).get(x.o)).push(x);
@@ -76,7 +76,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
       for (const x of X) S.add(x);
       /* 넓게 닿은 데는 그 안 어디서나 받친다. 땅은 울퉁불퉁하므로 정말 닿은 데만 */ const holds = (s) => {
         if (of) return true;
-        const p = [0, 1, 2].map((j) => b.c[j] + v[j] * s);
+        const p = [0, 1, 2].map((j) => mid0[j] + v[j] * s);
         return (ground.y(p[0], p[2]) ?? -1e9) > low - 0.05;
       };
       for (const [s] of Q) if (s > lo - 0.03 && s < hi + 0.03 && holds(s)) S.add(s);
@@ -97,24 +97,43 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
       n = Math.max(1, Math.ceil((2 * far) / 0.25));
     return Array.from({ length: n }, (_, i) => [Math.round(1e3 * (mid - far + (2 * far * (i + 0.5)) / n)) / 1e3, F / n]);
   };
-  // F [[점, 힘, 비트는 힘], …] 이 받은 힘. 덩이와 여러 조각짜리는 휘지 않는 것으로 보아 null
+  // 이것을 긴 것 하나로 볼 때 { c 가운데, v 긴 쪽, l 반 길이, B 상자들, i 가장 긴 조각, n 그 조각의 얇은 쪽 }
+  const beam = (k) => {
+    const B = things.boxes(k, time.now()),
+      X = B.map((b) => [[b.u, b.h[0]], [b.v, b.h[1]], [b.w, b.h[2]]].sort((x, y) => y[1] - x[1])),
+      i = X.reduce((a, x, j) => (x[0][1] > X[a][0][1] + 1e-9 ? j : a), 0),
+      v = X[i][0][0],
+      E = B.map((b) => ((s, e) => [s - e, s + e])(dot([b.c[0] - B[i].c[0], b.c[1] - B[i].c[1], b.c[2] - B[i].c[2]], v), reach(b, v))),
+      lo = Math.min(...E.map((e) => e[0])),
+      hi = Math.max(...E.map((e) => e[1]));
+    return { c: B[i].c.map((x, j) => x + (v[j] * (lo + hi)) / 2), v, l: (hi - lo) / 2, B, i, n: X[i][2][0], thick: X[i][2][1], long: X[i][0][1] };
+  };
+  // 덩이와 한 뼘이 안 되는 토막은 휘지 않는다
+  const lump = (k, { i, thick, long } = beam(k)) => long < SPAN || (!things.form(k).parts[i].rod && long < 3 * thick);
+  // F [[점, 힘, 비트는 힘], …] 이 받은 힘. 몇 조각이든 그 자리를 지나는 조각들이 함께 버틴다. 덩이는 휘지 않는 것으로 보아 null
   const bent = (k, F) => {
-    const o = things.of(k),
-      m = base.now(k);
-    if (!m.hold) return null;
-    const b = things.boxes(k, time.now())[0],
-      p = things.form(k).parts[0],
-      x = p.rod
-        ? { v: b.v, l: b.h[1], rod: p.r }
-        : (([l, w, th]) => ({ v: l[0], l: l[1], b: w[1], th: th[1], n: th[0] }))(
-            [
-              [b.u, b.h[0]],
-              [b.v, b.h[1]],
-              [b.w, b.h[2]],
-            ].sort((a, c) => c[1] - a[1]),
-          );
-    /* 덩이와 한 뼘이 안 되는 토막은 휘지 않는다 */ if (x.l < SPAN || (!p.rod && x.l < 3 * x.th)) return null;
-    /* 타서 줄어든 만큼 가늘기도 하다: 휨을 버티는 크기는 남은 넓이의 1.5제곱을 따른다 */ return { ...bends({ c: b.c, ...x, kg: things.kg(k), hold: m.hold * Math.sqrt(m.left), stiff: m.stiff, thin: thin(k) }, F), l: x.l };
+    const P = things.form(k).parts,
+      { c, v, l, B, i, n, thick, long } = beam(k),
+      side = [n[1] * v[2] - n[2] * v[1], n[2] * v[0] - n[0] * v[2], n[0] * v[1] - n[1] * v[0]];
+    if (lump(k, { i, thick, long })) return null;
+    const m = P.map((_, j) => base.now(k, j)),
+      from = (b, a) => dot([b.c[0] - c[0], b.c[1] - c[1], b.c[2] - c[2]], a),
+      cuts = thin(k).map(([s, z]) => [from(B[0], v) + s, z]),
+      /* 조각마다 그쪽으로 뻗은 만큼과 단면. 자리마다 다시 세지 않는다 */ X = B.map((b, j) => {
+        const e = reach(b, v);
+        return { s: from(b, v), e, cut: { A: (8 * b.h[0] * b.h[1] * b.h[2] * (P[j].rod ? 0.785398 : 1)) / (2 * e), p: [from(b, n), from(b, side)], h: [reach(b, n), reach(b, side)], round: !!P[j].rod && Math.abs(dot(b.v, v)) > 0.99, hold: m[j].hold * Math.sqrt(m[j].left), j } };
+      }).filter((x) => m[x.cut.j].hold),
+      /* 한 조각이고 벤 데가 없으면 어디나 같은 단면이다 */ whole = X.length === 1 && !cuts.length ? [X[0].cut] : null,
+      at = (s) =>
+        whole ??
+        X.filter((x) => Math.abs(x.s - s) <= x.e + 1e-6).map(({ cut }) => {
+          /* 벤 데는 남은 넓이의 1.5제곱만큼만 버틴다. 타서 줄어든 만큼 가늘기도 하다 */ const left = cut.j ? 1 : cuts.reduce((a, [q, z]) => (Math.abs(q - s) < 0.03 ? Math.min(a, z) : a), 1);
+          return left === 1 ? cut : { ...cut, hold: cut.hold * left * Math.sqrt(left) };
+        });
+    if (!m[i].hold) return null;
+    const r = bends({ c, v, l, n, kg: things.kg(k), stiff: m[i].stiff, cuts: [...cuts.map((x) => x[0]), ...B.flatMap((b) => ((s, e) => [s - e, s + e])(from(b, v), reach(b, v) + 1e-3)).filter((s) => Math.abs(s) < l)], at }, F),
+      /* 거기를 지나는 조각 가운데 가장 굵은 것이 갈라진다 */ j = at(r.s).reduce((a, x) => (!a || x.A > a.A ? x : a), null)?.j ?? i;
+    return { ...r, l, i: j, at: r.s - from(B[j], v) };
   };
   // 이것 하나만, 받치는 것은 끄떡없다고 보고 센 것 { sag 휜 만큼 ÷ 길이, r 가장 버거운 데 }
   const alone = (k, push = []) => {
@@ -150,9 +169,9 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
         .map(([s, z]) => [s, Math.round((1 - z) * 10) / 10]);
       if (C.length) l.cut = C;
     }
-    if (f.parts.length > 1 || f.wide < 1 || !things.still(k) || bodies.of(k)) return l;
+    if (f.wide < 1 || !things.still(k) || bodies.of(k)) return l;
     const top = things.on(k).filter((c) => c.at.hung === undefined);
-    if (top.length && things.load(k) > 1.2 * things.kg(k)) {
+    if (top.length && things.load(k) > 1.2 * things.kg(k) && !lump(k)) {
       const { sag } = alone(k);
       if (sag > SEEN) l.sags = Math.round(sag * 100) / 100;
     }

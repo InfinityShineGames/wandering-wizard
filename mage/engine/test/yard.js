@@ -3,6 +3,7 @@ import './line.js';
 import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';
+import { hot } from './kit.js';
 import { make as mindOf } from '../2-mind/mind.js';
 import { make as firstOf } from '../3-run/first.js';
 import { spin, NOTURN } from '../0-kernel/shape.js';
@@ -66,7 +67,7 @@ export const live = (L, { plans, saved, salt, lit = 0, seed = 1, acts = {} } = {
           return r;
         },
       };
-  const w = build(L, { strict: true, minds, seed, salt, ...(saved ? { saved } : {}) }),
+  const w = hot(build(L, { strict: true, minds, seed, salt, ...(saved ? { saved } : {}) })),
     { own } = w.bench,
     T = own.things.read;
   /* lit 가 0이면 간밤에 불씨가 죽었다. 사람은 아직 모른다 */ if (!lit && !saved)
