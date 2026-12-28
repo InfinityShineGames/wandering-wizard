@@ -6,7 +6,7 @@ import { sum } from '../../0-kernel/heat.js';
 import { LUNG, rests } from '../../0-kernel/toil.js';
 import { dist } from './marks.js';
 export const needs = { read: ['ground.differs', 'ground.midOf', 'ground.low', 'ground.depth', 'ground.dug', 'ground.y', 'sky.rain', 'sky.fog', 'sky.sun', 'sky.light', 'things.of', 'things.dry', 'bodies.of', 'from.see', 'from.air', 'from.burn', 'from.rain', 'from.mantle', 'from.bonds', 'from.blood'] };
-/ 이만큼 달라진 높이는 눈에 띈다(m) · 물의 깊이를 어림하는 눈금(cm). 잠정
+// 이만큼 달라진 높이는 눈에 띈다(m) · 물의 깊이를 어림하는 눈금(cm). 잠정
 const SEEM = 0.03,
   STEP = 5,
   /* 살은 눈과 상관없이 본디 어긋나는 만큼만 */ SKIN = grain(blur()),

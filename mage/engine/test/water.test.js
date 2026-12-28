@@ -145,6 +145,19 @@ const wade = (kind, slope, strong) => {
 test('흐르는 물도 쥔 것을 채 간다. 빠를수록, 넓을수록, 손이 여릴수록 그렇다', () => {
   ok.deepEqual([wade('널', 0.0001, 2), wade('널', 0.004, 2), wade('막대', 0.004, 2), wade('널', 0.004, 14)], [false, true, false, false]);
 });
+test('땅의 끝을 넘은 것은 묶여 있었어도 떠나고, 밀려 넘어간 몸은 끝에 남는다. 세계는 그대로 간다', () => {
+  const w = scene([2.75, 3, 3.25].map((x) => ({ kind: '토막', at: { p: [x, -0.35, -5] } })), { ground: brook(), more: { ground: { stream: { ...STREAM.ground.stream, slope: 0.004 } }, kinds: { 토막: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.12, 0.1, 0.3] }] } } } }),
+    L = w.T.all().filter((o) => o.kind === '토막').sort((a, b) => a.at.p[0] - b.at.p[0]);
+  for (let i = 1; i < 3; i++) w.bench.sub.submit([['joins.tie', { a: L[i - 1].k, pa: [0.12, 0.1, 0], b: L[i].k, pb: [-0.12, 0.1, 0], by: { fit: 1 }, firm: 1 }]], 0);
+  w.run(600);
+  ok.equal(w.T.all().filter((o) => o.kind === '토막').length, 0);
+  const m = scene([], { people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] } }),
+    k = m.k(1),
+    out = m.own.ground.read.half + 0.4;
+  m.bench.sub.submit([['things.move', k, 1, m.T.of(k).at, { p: [out, 0, 0] }]], 0);
+  m.run(130);
+  ok.ok(m.own.bodies.read.of(k).alive && m.at(1)[0] < m.own.ground.read.half, String(m.at(1)));
+});
 test('기둥에 매인 채 뜬 통나무도 물에 밀려 돈다. 물이 빠를수록 물길과 나란해지고, 떠나가지는 않는다', () => {
   const moor = (slope) => {
     const S2 = Math.SQRT1_2,
