@@ -1,3 +1,4 @@
+import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { index, between, bright, catches } from '../0-kernel/sight.js';

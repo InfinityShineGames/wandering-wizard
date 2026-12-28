@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { look, quiet } from './crew.mjs';
 const SRC = fileURLToPath(new URL('../..', import.meta.url)),
@@ -119,6 +119,8 @@ fs.writeFileSync(raw, JSON.stringify(Q.day));
   save('도구');
 };
 env.FAKE_DAY = TMP + '/day.json';
+/* 진짜 줄에 서지 않게 줄을 따로 둔다 */ env.MAGE_RUNS = TMP + '/runs';
+delete env.MAGE_SEAT;
 const day = (o, q = {}) => fs.writeFileSync(env.FAKE_DAY, JSON.stringify({ day: raw(o), ...q })),
   log = (L) => put('run/pulse.json', { reviews: L }),
   done = (n, at, more = {}) => ({ n, at, start: Date.now(), back: Date.now(), told: Date.now(), ...more }),
@@ -386,4 +388,50 @@ test('되살리기: 세계가 새로 서면 문이 명령을 찍어 주고, 이�
   must(tool('life', 'run'));
   day({}, { poison: 1 });
   passed(tool('revive', 'bisect', good, bad), new RegExp(`처음부터 살린다[\\s\\S]*이 걸음부터 선다: ${at}`));
+});
+
+/* ── 줄 ── */
+test('줄: 바로 띄운 시험도 자리를 받아야 돌고, 엔진이 쉼 없이 세는 동안에도 자리를 쥐고 있고, 끝나면 내놓는다', { skip: !fs.existsSync('/home/claude') }, async () => {
+  const f = TMP + '/one.mjs',
+    LINE = JSON.stringify('file://' + HERE + 'engine/test/line.js'),
+    runs = TMP + '/runs2',
+    seats = () => (fs.existsSync(runs) ? fs.readdirSync(runs).filter((x) => x.startsWith('seat-')) : []),
+    go = (ms, more = {}) => {
+      const p = spawn(process.execPath, [f, String(ms)], { env: { ...env, MAGE_RUNS: runs, ...more } });
+      let out = '';
+      p.stdout.on('data', (d) => (out += d));
+      p.stderr.on('data', (d) => (out += d));
+      return { p, out: () => out, end: new Promise((done) => p.on('close', done)) };
+    },
+    nap = (ms) => new Promise((done) => setTimeout(done, ms)),
+    until = async (ok) => {
+      for (let i = 0; i < 200 && !ok(); i++) await nap(100);
+      assert.ok(ok());
+    };
+  /* 돌기 시작하면 말하고, 숨 돌릴 틈 없이 센다 */ fs.writeFileSync(f, `import ${LINE};\nimport { writeSync } from 'node:fs';\nwriteSync(1, '돈다 ' + process.env.MAGE_SEAT + '\\n');\nfor (const t = Date.now(); Date.now() - t < +process.argv[2]; );\n`);
+  const lines = (await import('./run.mjs')) && Math.max(2, os.availableParallelism()),
+    A = Array.from({ length: lines }, () => go(9000));
+  await until(() => A.every((a) => a.out().includes('돈다 1')));
+  assert.equal(seats().length, lines);
+  const late = go(1);
+  await nap(6000);
+  assert.ok(!late.out().includes('돈다'), '자리가 없는데 돌았다');
+  assert.match(late.out(), /줄을 선다/);
+  for (const s of seats()) assert.ok(Date.now() - fs.statSync(`${runs}/${s}`).mtimeMs < 5000, '세는 동안 자리를 놓쳤다');
+  /* 이미 자리를 받은 것은 그냥 간다 */ const free = go(1, { MAGE_SEAT: '1' });
+  await free.end;
+  assert.match(free.out(), /돈다/);
+  await Promise.all([...A.map((a) => a.end), late.end]);
+  assert.match(late.out(), /돈다/);
+  assert.equal(seats().length, 0);
+});
+test('줄: 모든 시험이 줄을 부르는 파일에 닿는다', () => {
+  const T = path.join(HERE, 'engine/test'),
+    reach = (p, seen = new Set()) => {
+      if (seen.has(p) || !fs.existsSync(p)) return seen;
+      seen.add(p);
+      for (const m of fs.readFileSync(p, 'utf8').matchAll(/^(?:import|export)[^'\n]*'(\.[^']+)'/gm)) reach(path.resolve(path.dirname(p), m[1]), seen);
+      return seen;
+    };
+  assert.deepEqual(fs.readdirSync(T).filter((x) => x.endsWith('.test.js') && !reach(path.join(T, x)).has(path.join(T, 'line.js'))), [], "맨 위에 import './line.js'; 를 넣는다");
 });

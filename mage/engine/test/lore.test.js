@@ -1,4 +1,5 @@
 // 떠올림: 지각한 것이 겪은 것과 닮은 만큼 그때의 일을 떠올린다. 앎만 떼어 잰다
+import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { make, skiesOf, weigh } from '../2-mind/lore.js';

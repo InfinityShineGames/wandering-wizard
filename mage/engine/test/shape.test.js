@@ -1,3 +1,4 @@
+import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 const topAt = (b, x, z) => spanAt(b, x, z)?.[1] ?? null;

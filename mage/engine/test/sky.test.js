@@ -1,4 +1,5 @@
 // 하늘은 이름이 아니라 저마다 이어지는 양이다. 네 땅의 하늘만 백 날씩 굴려 보고, 까닭(물기 · 기압 · 구름)을 하나씩 바꿔 본다
+import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { load, LAND_NAMES } from '../0-land/load.js';
