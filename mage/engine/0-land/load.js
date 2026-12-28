@@ -8,6 +8,8 @@ import knownHill from './hill/known.json' with { type: 'json' };
 import truthHill from './hill/truth.json' with { type: 'json' };
 import knownBrook from './brook/known.json' with { type: 'json' };
 import truthBrook from './brook/truth.json' with { type: 'json' };
+// 성분의 수와, 재질과 물건의 속. 어느 땅에서나 같다
+import matter from './matter.json' with { type: 'json' };
 const freeze = (o) => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) {
     Object.freeze(o);
@@ -42,5 +44,7 @@ export const load = (name) => {
   if (!LANDS[name]) throw Error(`없는 땅: ${name}`);
   const [known, truth] = LANDS[name];
   /* 흐르는 것 1kg이 얼마나 자리를 차지하나는 보면 안다(m³) */ const kinds = Object.fromEntries(Object.entries(known.kinds).map(([k, K]) => [k, K.flows ? { ...K, vol: 1 / (truth.mats[K.mat].dens * (K.fill ?? 1)) } : K]));
-  return freeze({ known: { ...known, /* 타고 남는 것과 물이 새는 재질은 누구나 안다 */ cinder: truth.ash, leaky: Object.keys(truth.mats).filter((x) => truth.mats[x].soft), uses: USES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, why: WHY, spoil: SPOIL, /* 먹은 것이 몸속에서 남는 것 */ dung: DUNG, skills: SKILLS, ground: { ...truth.ground, mat: '흙' /* 땅을 이루는 재질 */ } } });
+  /* 이 땅에 있는 재질과 물건에 속을 붙인다 */ const inner = (T, M, has) => Object.fromEntries([...new Set([...Object.keys(T), ...Object.keys(M).filter(has)])].map((n) => [n, { ...T[n], ...M[n] }])),
+    grows = new Set((known.plants ?? []).map((o) => o.kind));
+  return freeze({ known: { ...known, /* 타고 남는 것과 물이 새는 재질은 누구나 안다 */ cinder: truth.ash, leaky: Object.keys(truth.mats).filter((x) => truth.mats[x].soft), uses: USES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, stuff: matter.stuff, mats: inner(truth.mats, matter.mats, () => false), kinds: inner(truth.kinds, matter.kinds, (n) => known.kinds[n] || grows.has(n)), why: WHY, /* 먹은 것이 몸속에서 남는 것 */ dung: DUNG, skills: SKILLS, ground: { ...truth.ground, mat: '흙' /* 땅을 이루는 재질 */ } } });
 };

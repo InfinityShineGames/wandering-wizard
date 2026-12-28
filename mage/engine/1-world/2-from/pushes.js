@@ -1,6 +1,9 @@
 // 지금 이것을 밀고 있는 이들의 힘. 누가 무엇을 미는지는 몸이 하고 있는 몸짓에 있다. 여럿이면 모두 더해진다
 // 그것을 딴것으로 바꾸는 데 먹힌 몫은 밀지 않는다: 두 손으로 비벼 꼬는 억새는 바닥을 미끄러져 가지 않는다
 import { shove } from '../../0-kernel/force.js';
+// 손이 당기고 버티는 힘(N). size 힘을 준 만큼(0 ~ 1). 그저 쥐고만 있으면 HOLD 만큼이다. 못 먹고 지친 몸은 덜 당긴다. 450 은 어른이 힘껏 당길 때(옛 엔진의 값)
+export const HOLD = 0.6;
+export const clasp = (b, size = HOLD) => 450 * b.strong * Math.max(HOLD, Math.min(1, size)) * (1 - Math.min(0.5, b.sick / 150));
 // 드는 힘(kg). strong 1이 어른 12kg이다. 팔을 다치면 덜 듣는다
 export const strength = (b) => 12 * b.strong * (1 - 0.7 * Math.min(1, (b.wounds.arm ?? 0) / 100));
 export const make = ({ bodies, find, palm, works }) => {

@@ -33,6 +33,6 @@ test('곁에 있으면 추워진다고 아는 사람도 다친다고 아는 사�
   ok.ok(a < 1 || b > 1, `다친다고 알면 ${a.toFixed(2)}m, 추워진다고 알면 ${b.toFixed(2)}m`);
 });
 test('잠깐 한 것이 한 시간에 백 넘게 바꾼다고 믿지 않는다', () => {
-  const { know } = credit([{ key: 'w', x: 0.01, b: {}, n: {}, held: 0 }], { tired: 5 }, { tired: 2 }, { h: 0.01, idle: { tired: 6 }, doubt: 0.6 });
+  const { know } = credit([{ key: 'w', x: 0.01, one: 1, b: {}, n: {}, held: 0 }], { tired: 5 }, { tired: 2 }, { h: 0.01, idle: { tired: 6 }, doubt: 0.6 });
   ok.ok(know.every(([, , v]) => Math.abs(v) <= 100), JSON.stringify(know));
 });

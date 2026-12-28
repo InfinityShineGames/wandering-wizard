@@ -253,7 +253,6 @@ each('모든 물건에 자리와 생김새가 있고 수가 유한하다', ({ kn
   const { first, kinds, plants, joins } = known;
   ok.equal(first.length, truth.first.length);
   ok.equal(joins.length, truth.joins.length);
-  ok.equal(known.ways.length, truth.ways.length);
   ok.equal(known.faces.length, truth.people.length);
   ok.equal(plants.length, truth.plants.length);
   ok.deepEqual(Object.keys(kinds).filter((k) => !truth.kinds[k] && !truth.beasts.some((b) => b.kind === k)), []);
@@ -285,15 +284,14 @@ each('모든 물건에 자리와 생김새가 있고 수가 유한하다', ({ kn
     }
   }
   walk(truth, (k, v, at) => typeof v === 'number' && ok.ok(Number.isFinite(v), `${at}.${k}`));
-  for (const w of known.ways) for (const o of [...w.of, ...(w.to ?? [])]) ok.ok(kinds[o.kind], w.name);
   for (const o of known.places) ok.ok(o.p.every(Number.isFinite));
   ok.equal(new Set(truth.people.concat(truth.beasts).map((p) => p.key)).size, truth.people.length + truth.beasts.length);
 });
 each('드러난 것에 숨은 수치의 칸이 없다', ({ known, truth }) => {
   const same = new Set(['th', 'wd', 'pan', 'tip', 'kind', 'p', 'to', 'of', 'at', 'n', 'r', 's', 'in', 'by', 'name', 'mat', 'gives', 'eats', 'things', 'plants', 'first', 'kinds', 'ways', 'joins', 'door', 'q', 'on', 'hand', 'alive', 'marks', 'use', 'w', 'wet' /* 젖은 것은 보인다 */]);
   const hid = new Set();
-  walk({ mats: Object.values(truth.mats), kinds: Object.values(truth.kinds), ways: truth.ways, first: truth.first, people: truth.people.map(({ likes, skill, did, ...o }) => (void likes, void skill, void did, o)) }, (k) => /^\d+$/.test(k) || same.has(k) || hid.add(k));
-  for (const k of ['dens', 'hard', 'heat', 'kcal', 'J', 'sec', 'turns', 'rots', 'ill', 'nature', 'key', 'strong']) hid.add(k);
+  walk({ mats: Object.values(truth.mats), kinds: Object.values(truth.kinds), first: truth.first, people: truth.people.map(({ likes, skill, did, ...o }) => (void likes, void skill, void did, o)) }, (k) => /^\d+$/.test(k) || same.has(k) || hid.add(k));
+  for (const k of ['dens', 'hard', 'heat', 'kcal', 'J', 'sec', 'turns', 'rots', 'ill', 'stuff', 'guard', 'leak', 'grain', 'nature', 'key', 'strong']) hid.add(k);
   hid.delete('turns'); // 땅의 이름이 아니라 감는 횟수(이어짐)는 보인다
   const found = [];
   walk(known, (k, v, at) => hid.has(k) && found.push(`${at}.${k}`));

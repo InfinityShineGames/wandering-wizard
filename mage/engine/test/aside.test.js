@@ -85,16 +85,32 @@ test('사람도 같다. 6m에서 깊은 물에 뛰어들면 거의 안 다치고
 });
 test('머리 위에서 쏟은 물은 지나온 몸과 입은 것을 적신다. 옆에 쏟으면 안 젖는다', () => {
   const run = (x) => {
-    const w = world([man(1, [0, 0, 0])], [{ kind: '저고리', at: { p: [6, 0, 7] } }, { kind: '물', n: 4, at: { p: [7, 0, 7] } }], { 1: [[rest(99)]] }, { more: M, ground: { rain: '물' } }),
-      o = all(w, '물')[0],
+    const w = world([man(1, [0, 0, 0])], [{ kind: '저고리', at: { p: [6, 0, 7] } }], { 1: [[rest(99)]] }, { more: M, ground: { rain: '물' } }),
       t = w.own.time.read.now();
     const c = all(w, '저고리')[0];
     w.bench.sub.submit([['things.move', c.k, 1, c.at, { worn: w.k(1) }]]);
-    w.bench.sub.submit([['things.move', o.k, o.n, o.at, { way: [[x, 1.9, 0], [x, 0, 0]], from: t, v: 1.9, end: t + 1, q: [0, 0, 0, 1], falls: 1 }]]);
+    w.bench.sub.submit([['things.gain', { kind: '물', n: 4 }, { way: [[x, 1.9, 0], [x, 0, 0]], from: t, v: 1.9, end: t + 1, q: [0, 0, 0, 1], falls: 1 }, '하늘이 내림']]);
     w.run(3);
     return [w.T.of(w.k(1)).s.wet ?? 0, all(w, '저고리')[0].s.wet ?? 0];
   };
   const [body, coat] = run(0);
   ok.ok(body > 0.1 && coat > 0.1, [body, coat].join());
   ok.deepEqual(run(1.5), [0, 0]);
+});
+// 돌바닥에 두께 th 인 mat 를 깔고 h 에서 떨어진다
+const padded = (th, h, mat = '마른풀') => {
+  const soft = { 마른풀: { soft: 1, dens: 150, hard: 8e6, pile: { hard: 3e4, solid: 1500 } } },
+    w = world([man(1, [0, 0, 0])], [{ kind: '판돌', at: { p: [0, 0, 0] } }, { kind: '깔개', at: { p: [0, 0.3, 0] } }], { 1: [[rest(99)]] }, { more: { ...M, mats: { ...mats, ...soft }, kinds: { ...kinds, 깔개: { mat, parts: [{ block: [0, th / 2, 0], h: [0.9, th / 2, 0.9] }] } } } }),
+    o = w.T.of(w.k(1)),
+    t = w.own.time.read.now();
+  w.bench.sub.submit([['things.move', o.k, 1, o.at, { way: [[0, 0.3 + th + h, 0], [0, 0.3 + th, 0]], from: t, v: 5, end: t + 1, q: [0, 0, 0, 1], falls: 1 }]]);
+  w.run(3);
+  return Object.values(w.own.bodies.read.of(w.k(1)).wounds).reduce((s, v) => s + v, 0);
+};
+test('깔린 것은 제 두께만큼만 눌리고 나머지는 그 밑의 것이 받는다. 두꺼울수록 덜 다치고, 높을수록 두꺼워야 한다', () => {
+  const A = [0.01, 0.1, 0.5, 1].map((th) => padded(th, 5));
+  ok.ok(A[0] > 100 && A.every((v, i) => !i || v < A[i - 1]) && A[3] < 1, A.join());
+  ok.ok(padded(1, 20) > 100, '1m 에 20m');
+  /* 짝: 까닭은 부드럽다는 이름이 아니라 눌리는 압력과 빈 데다. 같은 두께의 돌은 아무것도 안 줄인다 */ ok.ok(padded(1, 5, '돌') >= A[0], [padded(1, 5, '돌'), A[0]].join());
+  /* 천도 같다 */ ok.ok(padded(0.01, 5, '천') > 100 && padded(1, 5, '천') < 1);
 });

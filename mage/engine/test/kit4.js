@@ -1,6 +1,6 @@
 // 물과 불의 시험이 함께 쓰는 작은 세계: 타는 것과 젖는 것의 수치, 화덕과 솥, 비 오는 하늘
 import { steady } from './skies.js';
-import { world, man, tub } from './kit.js';
+import { world, man, tub, inner } from './kit.js';
 import { load } from '../0-land/load.js';
 const { truth: B, known: K } = load('brook');
 export const N = 32,
@@ -31,7 +31,7 @@ const kinds = {
 export const wild = (sky, more = {}) => ({
   kinds: { ...kinds, ...more.kinds },
   mats: { ...B.mats, ...more.mats },
-  truth: { 화로: B.kinds.화로, 가지: { rub: 0.6 }, 짚단: { rub: 0.5, air: 0.05 }, 옷: B.kinds.옷, 국: { eat: { kcal: 600, L: 0.265 } }, ...more.truth },
+  truth: { 화로: B.kinds.화로, 가지: { rub: 0.6 }, 짚단: { rub: 0.5, air: 0.05 }, 옷: B.kinds.옷, 국: inner(1, 600, 0.265), ...more.truth },
   joins: more.joins,
   top: { ash: '재', ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 } }, damp: 0.4, draws: [], ...more.ground }, sky: sky && steady(sky), ...more.top },
 });

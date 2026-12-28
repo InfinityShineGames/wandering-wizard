@@ -1,6 +1,6 @@
 // 지금 뜨거운 것들이 어디서 얼마나 열을 내고, 이 자리가 얼마나 뜨거운가. 타는 것도 달궈진 돌도 여기서는 「어디에 있는, 이만큼 센 열」일 뿐이다
 import { between } from '../../0-kernel/sight.js';
-import { behind, chord, depth, loses, nearest, plume, seeps, STEAM, sum, tall, touching } from '../../0-kernel/heat.js';
+import { behind, breezy, chord, depth, loses, nearest, plume, seeps, STEAM, sum, tall, strays, touching } from '../../0-kernel/heat.js';
 const sqrt = Math.sqrt,
   PI4 = 12.566,
   /* 숯불이 내는 빛은 불꽃의 이만큼 · 이보다 약한 열은 세지 않는다(W/㎡) · 탄 열 가운데 빛으로 사방에 가는 몫. 옛 엔진의 값 */ GLOW = 0.1,
@@ -15,8 +15,16 @@ const sqrt = Math.sqrt,
   RED = 4.5e-4,
   /* 불꽃은 트인 때의 이만큼은 공기가 들어야 난다. 겉에서 뿜는 김이 4g/㎡·s 밑이면 꺼진다(Emberley 등). 트인 데서 타는 나무는 11 ~ 13g 이다 · 속으로 타는 불도 공기가 0.08g/㎡·s 는 들어야 탄다(Qin 등). 트인 겉에는 2.7g 이 든다 */ FLAME = 0.33,
   STARVE = 0.03;
-export { ASH, COAL };
-export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, known, truth, inner, cloak }) => {
+// 불꽃과 숯불의 온도(도) · 이보다 식으면 꺼진다. 숯이 저 혼자 타기 시작하는 온도(Qin · Huang) · 뜨거운 겉이 1㎡ 1도에 내주는 열(W) · 둘레의 돌이 데워 줘도 이만큼까지만 더 뜨겁다. 잠정
+const TOP = [800, 600],
+  ALIVE = 300,
+  HOT = 35,
+  MOST = 1.25,
+  /* 땅 가까이 부는 여느 바람(1.5m/s)이 앗고 대는 만큼은 위의 값에 들어 있다. 겉에 스치는 공기(W/㎡·도)가 이보다 셀 때만 는다. 불꽃은 제가 끌어올리는 바람이 있어 더 센 바람이라야 는다 */ USUAL = 10.6,
+  STIR = 15,
+  /* 공기를 이만큼 쓰면 불꽃이 죽는다: 산소가 21%에서 15%로 */ THIN = 0.3;
+export { ALIVE, ASH, COAL, HOT, MOST, RAYS, TOP };
+export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, ground, known, truth, inner, cloak }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat];
   // 겉 껍질: { A 겉넓이(㎡), under 그 가운데 밑을 보는 넓이, kg 함께 뜨거워지는 마른 무게, C 1도 데우는 열(J), part 그 가운데 불 하나가 한꺼번에 데우는 몫 }. 얇은 것은 통째로 껍질이다
@@ -46,8 +54,8 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
     under *= n;
     const rho = dry / Math.max(1e-9, V * n),
       R = depth(m.lead, Math.max(1, rho), m.c),
-      kg = Math.min(dry, A * R * rho);
-    return { A, under, kg, C: kg * m.c + (things.kg(k) - dry) * 4190, part: Math.min(1, HEATED / A) };
+      /* 속까지 가는 길이 그보다 짧으면 통째로다 */ kg = /* 끓는 것은 저절로 돌아 고루 데워진다 */ mat(o).boils || f.half[0] <= R ? dry : Math.min(dry, A * R * rho);
+    return { A, under, kg, C: kg * m.c + (things.kg(k) - dry) * 4190, part: Math.min(1, HEATED / A), deep: (dry - kg) * m.c };
   };
   // 타는 것의 둘레. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다. { p 가운데, reach 불길의 높이, bare 밑을 뺀 겉넓이, side 옆이 트인 몫, shows 겉에서 보이나, 그리고 cloak 이 센 것 }
   const SITES = new Map();
@@ -72,7 +80,7 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
       }
       if (n[1] > -0.5 && !(H[0]?.gap < SHUT)) bright += S;
     }
-    const v = { ...C, at: o.at, ember, still: things.still(f.k), t, p: [...things.boxes(f.k, t)[0].c], reach, bare, under, side: Math.max(0.15, sides ? side / sides : 1), shows: bright > 0.1 * bare };
+    const v = { ...C, at: o.at, ember, still: things.still(f.k), t, p: [...things.boxes(f.k, t)[0].c], reach, bare, under, n: things.form(f.k).flows ? 1 : o.n, side: Math.max(0.15, sides ? side / sides : 1), shows: bright > 0.1 * bare };
     SITES.set(f.k, v);
     return v;
   };
@@ -97,12 +105,13 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
     const m = mat(o),
       was = o.s.burnt ?? 0,
       char = m.char ?? 0,
-      left = (m.sap ?? 0) * (1 - (o.s.sere ?? 0)),
-      sap = left / Math.max(1e-6, 1 - (m.sap ?? 0) + left),
+      own = things.mix(o.kind).sap,
+      left = own * (1 - (o.s.sere ?? 0)),
+      sap = left / Math.max(1e-6, 1 - own + left),
       heat = (m.heat ?? 0) * (1 - sap);
     return { kg: things.dry(o.k) / Math.max(1e-6, 1 - was), was, char, sap, heat, coal: cinder(m, heat) };
   };
-  // 공기가 드는 몫 s 와 열을 잃는 몫 l. 트인 땅 위에 놓인 것이 저마다 1이다. 땅에 묻히거나 물에 잠긴 겉에는 공기가 안 든다. 공기가 안 드는 겉은 타지 않으므로 제 두께를 지나온 열만 잃는다
+  // 공기가 드는 몫 s(그 가운데 앞의 빈 데서 드는 몫 void)와 열을 잃는 몫 l. 트인 땅 위에 놓인 것이 저마다 1이다. 땅에 묻히거나 물에 잠긴 겉에는 공기가 안 든다. 공기가 안 드는 겉은 타지 않으므로 제 두께를 지나온 열만 잃는다
   const draws = (f) => {
     const v = site(f, time.now()),
       air = sky.air(time.now()),
@@ -111,6 +120,7 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
       skin = depth(me.lead, me.dens, me.c);
     let s = 0,
       l = 0,
+      v0 = 0,
       bed = 0;
     for (const { a, n, S, H, d: mine } of v.L) {
       const own = Math.min(mine, skin) / me.lead;
@@ -144,18 +154,28 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
         thru = far === Infinity ? 1 : pass * seeps(d),
         airs = 1 - (1 - near) * (1 - thru);
       s += S * airs;
+      v0 += S * near;
       l += S * (1 - (1 - near) * (1 - touching((deep === far ? cloak.soil : R) + own * (1 - airs)) * (1 - hot)));
     }
-    return { s: s / v.bare, l: l / (v.bare + bed), reach: v.reach };
+    /* 둘레는 한 개의 겉에서 살폈다. 여럿이 포개진 것도 저마다 그만큼 트였다 */ const one = v.bare / v.n;
+    return { s: s / one, void: v0 / one, l: l / (one + bed), reach: v.reach, p: v.p };
   };
   // 불의 세기와 갈래. ember 0 불꽃 · 1 불꽃 없이 타 들어간다 · 2 숯만 남았다
+  // { s 공기가 드는 몫, l 열을 잃는 몫, W0 트인 데서 다 뜨거울 때의 세기, W 지금 세기 }. 바람은 공기를 더 대고 열을 더 앗는다. 제 둘레에서 머물 온도보다 식은 만큼 덜 탄다: 땔감이 김을 뿜는 것도 숯이 타는 것도 뜨거워서다
   const strength = (f) => {
     const o = things.of(f.k),
       d = draws(f),
       q = fuel(o),
-      ember = q.was >= 1 - q.char - 1e-9 ? 2 : d.s < FLAME ? 1 : 0,
-      W0 = ember ? COAL * RED * SITES.get(f.k).bare : open(mat(o), q.kg, q.heat, q.coal);
-    return { ...d, ember, W0, W: d.s < STARVE ? 0 : W0 * d.s };
+      p = d.p,
+      /* 바닥 가까이는 바람이 느리다 */ blow = breezy(breeze.at(p) * Math.max(0.25, Math.min(1, 0.25 + 0.85 * (p[1] - (ground.y(p[0], p[2]) ?? p[1]))))),
+      /* 막힌 데서 쓴 만큼 묽어진 공기. 덮은 것 사이로 바로 번져 드는 몫은 벌써 그만큼 적다 */ stale = f.stale ?? 0,
+      ember = q.was >= 1 - q.char - 1e-9 ? 2 : d.s - d.void * Math.min(1, stale / THIN) < FLAME ? 1 : 0,
+      W0 = ember ? COAL * RED * SITES.get(f.k).bare : open(mat(o), q.kg, q.heat, q.coal),
+      s = (d.s - d.void * stale) * Math.max(1, blow / (ember ? USUAL : STIR)),
+      l = d.l * (1 + Math.max(0, blow - USUAL) / HOT),
+      air = sky.air(time.now()),
+      rest = air + ((ember ? TOP[1] : TOP[0]) - air) * Math.min(MOST, s / l);
+    return { ...d, s: s < STARVE ? 0 : s, l, ember, W0, W: s < STARVE ? 0 : W0 * s * Math.max(0, Math.min(1, ((o.s.heat ?? rest) - ALIVE) / Math.max(1, rest - ALIVE))) };
   };
   let was = '',
     LIGHTS = Object.freeze([]),
@@ -191,46 +211,89 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
     }
     return H.L;
   };
-  // a 에서 b 로 가는 열이 막히는 만큼 { pass 지나는 몫, in 단단한 것 속으로 지나는 길이 }. 속에서는 퍼지지 않고 건너간다. 막은 것에 바로 닿아 있으면 그 겉이 되비추지 않는다. N 둘레의 상자들
+  // a 에서 b 로 가는 길을 막은 것 { len 길이, H [[무엇, 두께]], in 그 두께의 합, out 마지막 것에서 나온 데 }. 속에서는 퍼지지 않고 건너간다. N 둘레의 상자들
   const shield = (a, b, len, N, skip) => {
     const u = [0, 1, 2].map((i) => (b[i] - a[i]) / Math.max(1e-6, len));
-    let R = 0,
-      deep = 0,
-      n = 0,
+    const H = [];
+    let deep = 0,
       out = 0;
     for (const x of N) {
       if (skip.includes(x.k) || !things.of(x.k)) continue;
       const c = chord(x.b, a, u, len);
       if (!c || c[1] - c[0] < 1e-4) continue;
-      n = 1;
       out = Math.max(out, c[1]);
       deep += c[1] - c[0];
-      R += (c[1] - c[0]) / cloak.of(things.of(x.k)).lead;
+      H.push([x.k, c[1] - c[0]]);
     }
     if (len > 0.9) {
       const w = between(blocks(), a, b, (x) => skip.includes(x.k) || N.some((y) => y.k === x.k), 0.98);
       if (w) {
         const c = chord(w, a, u, len) ?? [0, 0];
-        n = 1;
         deep += c[1] - c[0];
-        R += (c[1] - c[0]) / cloak.of(things.of(w.k)).lead;
+        H.push([w.k, c[1] - c[0]]);
       }
     }
-    return { pass: n ? (len - out < SHUT ? touching(R) : behind(R)) : 1, in: Math.min(deep, len) };
+    return { len, H, in: Math.min(deep, len), out };
+  };
+  // 막은 것들을 지나는 몫. 젖으면 잘 지난다. 막은 것에 바로 닿아 있으면 그 겉이 되비추지 않는다
+  const passes = ({ len, H, out }) => {
+    if (!H.length) return 1;
+    let R = 0;
+    for (const [k, d] of H) if (things.of(k)) R += d / cloak.of(things.of(k)).lead;
+    return len - out < SHUT ? touching(R) : behind(R);
+  };
+  const path = (f, to, k) => {
+    const x = to[0] - f.p[0],
+      y = to[1] - f.p[1],
+      z = to[2] - f.p[2],
+      len = sqrt(x * x + y * y + z * z);
+    return f.W ? shield(f.p, to, len, f.site.near, [f.k, k]) : shield(f.p, to, len, things.boxes(f.k, time.now()).map((b) => ({ k: f.k, b })), [k]);
+  };
+  // 받는 것의 상자들에서 저 열에 가장 가까운 겉과 그 위로 솟은 데 at [{ to 그 점, way 거기까지의 길, off 옆으로 벗어난 만큼 }]. 둘 다 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다
+  const CAST = new WeakMap();
+  const cast = (f, B, k) => {
+    const src = f.W ? f.site : things.boxes(f.k, time.now()),
+      m = CAST.get(B) ?? CAST.set(B, new Map()).get(B),
+      was = m.get(f.k);
+    if (was && was.src === src && was.p[0] === f.p[0] && was.p[1] === f.p[1] && was.p[2] === f.p[2] && (was.at[0].way.len <= 0.9 || was.rev === rev())) return was;
+    let to = null,
+      top = 0,
+      d = 1e9;
+    for (const b of B) {
+      const c = nearest(b, f.p),
+        n = (c[0] - f.p[0]) * (c[0] - f.p[0]) + (c[1] - f.p[1]) * (c[1] - f.p[1]) + (c[2] - f.p[2]) * (c[2] - f.p[2]);
+      if (n < d) {
+        d = n;
+        to = c;
+        top = b.c[1] + b.e[1];
+      }
+    }
+    const one = (to) => ({ to, way: path(f, to, k), off: f.W ? aside(f, to) : 0 }),
+      v = { src, p: f.p, rev: rev(), at: [one(to), ...(f.W && top > to[1] && d < 1 ? [one([to[0], Math.max(to[1], Math.min(top, f.p[1] + f.site.reach / 3)), to[2]])] : [])] };
+    m.set(f.k, v);
+    return v;
+  };
+  // 위에서 볼 때 그 점이 타는 것에서 옆으로 벗어난 만큼(m)
+  const aside = (f, to) => {
+    let d = 1e9;
+    for (const b of things.boxes(f.k, time.now())) {
+      const c = nearest(b, [to[0], b.c[1], to[2]]);
+      d = Math.min(d, (c[0] - to[0]) * (c[0] - to[0]) + (c[2] - to[2]) * (c[2] - to[2]));
+    }
+    return sqrt(d);
   };
   // 열 하나가 저 점의 겉에 건네는 열(W/㎡). 옆으로는 퍼져 나가고 위로는 불길이 데운다. r 받는 것의 반 굵기. 불어 가는 쪽으로는 가까워진다
-  const gives = (f, to, r, k) => {
+  const gives = (f, to, r, k, { way, off } = { way: path(f, to, k), off: f.W ? aside(f, to) : 0 }) => {
     const y = to[1] - f.p[1],
       x = to[0] - f.p[0],
       z = to[2] - f.p[2],
-      len = sqrt(x * x + y * y + z * z);
+      { len, in: deep } = way,
+      pass = passes(way);
     if (!f.W) {
-      /* 달궈진 겉. 제 두께도 지나 나온다 */ const { pass, in: deep } = shield(f.p, to, len, things.boxes(f.k, time.now()).map((b) => ({ k: f.k, b })), [k]),
-        d = Math.max(0, len - deep - r);
+      /* 달궈진 겉. 제 두께도 지나 나온다 */ const d = Math.max(0, len - deep - r);
       return (f.q * f.A * pass) / (f.A + PI4 * d * d);
     }
-    const { pass, in: deep } = shield(f.p, to, len, f.site.near, [f.k, k]),
-      part = len > 1e-6 ? 1 - deep / len : 1,
+    const part = len > 1e-6 ? 1 - deep / len : 1,
       dy = y * part;
     const far = sqrt(x * x + z * z);
     let h = far * part;
@@ -243,7 +306,7 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
     }
     h = Math.max(0, h - r);
     /* 아무리 가까워도 타는 겉이 내는 빛보다 더 받지는 않는다 */ const near = (RAYS * f.W) / Math.max(f.site.bare + f.site.under, PI4 * (h * h + dy * dy * (dy > 0 ? 1 : 1.5)));
-    /* 옆이 막힌 불은 찬 공기가 덜 섞여 불길이 그만큼 센 불처럼 뜨겁고 높다(벽과 구석의 불, Zukoski). 그래도 제 밑넓이로 올라오는 열보다 셀 수는 없다 */ return Math.min(60000, near + (dy > -0.01 && far - r < 0.18 + 0.16 * dy ? Math.min(f.W / f.site.under, plume(f.W / f.site.side, dy)) : 0)) * pass;
+    /* 옆이 막힌 불은 찬 공기가 덜 섞여 불길이 그만큼 센 불처럼 뜨겁고 높다(벽과 구석의 불, Zukoski). 그래도 제 밑넓이로 올라오는 열보다 셀 수는 없다 */ return Math.min(60000, near + (dy > -0.01 ? Math.min(f.W / f.site.under, plume(f.W / f.site.side, dy)) * strays(off - r, dy) : 0)) * pass;
   };
   // 이 자리가 받는 열 { q W/㎡, fire 그 가운데 불에서 온 것, all 그 불들이 내는 열(W), by 가장 많이 준 것, dir 그것이 있는 쪽 }. 사람이 불가를 찾을 때도, 말릴 때도, 델 때도 같은 값이다. k 는 받는 것, B 를 주면 그 상자들에서 저마다 가장 가까운 겉이 받는다
   const warmth = (p, r = 0.15, k = 0, B = null) => {
@@ -264,17 +327,7 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
         let v;
         if (o.at.hand?.includes(k)) v = (RAYS * f.W + (f.P ?? 0)) / (PI4 * ARM * ARM);
         else if (B) {
-          let to = null,
-            d = 1e9;
-          for (const b of B) {
-            const c = nearest(b, f.p),
-              n = (c[0] - f.p[0]) * (c[0] - f.p[0]) + (c[1] - f.p[1]) * (c[1] - f.p[1]) + (c[2] - f.p[2]) * (c[2] - f.p[2]);
-            if (n < d) {
-              d = n;
-              to = c;
-            }
-          }
-          v = gives(f, to, 0, k);
+          /* 겉에서 가장 많이 받는 데가 받는 열이다. 빛은 가장 가까운 데가, 넓어지며 오르는 김은 그보다 위가 더 받는다. 불길은 제 키의 셋에 하나까지 고르게 뜨겁다(McCaffrey) */ v = Math.max(...cast(f, B, k).at.map((c) => gives(f, c.to, 0, k, c)));
         } else v = gives(f, p, r, k);
         Q.push(v);
         if (f.W) {

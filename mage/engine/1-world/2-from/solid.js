@@ -32,7 +32,7 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     if (!o || !things.still(k) || bodies.of(k) || o.at.hung !== undefined || o.at.twig !== undefined) return;
     const f = things.form(k);
     if (f.flows) return;
-    const L = things.boxes(k).map((b) => ({ ...b, k }));
+    const L = things.boxes(k).map((b, i) => ({ ...b, k, i }));
     if (!limp(o)) G.put(k, L, !matters(f), dirty);
     if (f.wide > HIDES) {
       for (const b of L) put(SEE, b);

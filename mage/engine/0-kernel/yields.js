@@ -5,6 +5,8 @@ const sqrt = Math.sqrt,
   /* 밀려난 것 가운데 날아오르는 몫. 나머지는 옆으로 밀릴 뿐이다. 잠정 */ UP = 0.2;
 // 이 빠르기로 들어오는 것을 버티는 압력(Pa). 앞의 것은 재질이 버티는 힘, 뒤의 것은 비켜 주느라 함께 움직여야 하는 무게다. 천천히 들어가는 물은 거의 안 버티고, 아주 빠르면 물도 살만큼 단단하다
 export const stands = (M, v = 0) => M.hard + 0.5 * M.dens * v * v;
+// 다 눌리거나 밀려날 때까지 삼키는 세기(J). 두께가 다하면 나머지는 그 밑의 것이 받는다
+export const room = (M, { v, foot }) => stands(M, v) * foot * (M.deep ?? Infinity);
 // { V 밀려난 부피(m³), J 여기서 삼킨 세기, flung 날아오른 무게(kg), far 날아가 떨어지는 데까지(m), stays 자국이 남나 }
 export const parted = (M, { J, v, foot }) => {
   const p = stands(M, v),

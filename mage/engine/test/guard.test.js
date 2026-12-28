@@ -60,12 +60,13 @@ test('S6 · S14 세계가 서면 아무것도 떨어지지 않고, 한나절을 
     ok.ok(own.things.read.all().every((o) => o.at.p || o.at.way || o.at.in || o.at.gut || o.at.hand || o.at.worn || o.at.back || o.at.hung || o.at.twig));
   }
 });
-test('S6 네 땅의 처음을 힘으로 재면 풀릴 이음도, 부러질 막대도, 못 견디는 조각도 없다', () => {
+test('S6 네 땅의 처음을 힘으로 재면 풀릴 이음도, 부러질 막대도, 못 견디는 조각도, 허공에 뜬 것도 없다', () => {
   for (const l of ['brook', 'hill', 'river', 'sky']) {
     const { own, from } = build(load(l), { strict: true }).bench,
       T = own.things.read,
       body = (k) => own.bodies.read.of(k),
       done = new Set();
+    /* 세우는 초에 받침 없는 것은 떨어지기 시작한다 */ ok.deepEqual(T.ways().map((k) => l + ' ' + T.of(k).kind), []);
     for (const o of T.all()) {
       if (done.has(o.k) || !T.still(o.k) || body(o.k)) continue;
       const g = from.group([o.k]);
@@ -145,7 +146,7 @@ test('S5 집 안의 사람은 다른 집 안의 것이 바뀐 것을 가 보기 
   /* 유발의 집 선반의 것을 없앤다. 라멕과 실라는 제 집에 누워 있다 */ const home = land.known.first[land.truth.people[2].at.bed].at.p,
     near = (p) => Math.abs(p[0] - home[0]) < 3.2 && Math.abs(p[2] - home[2]) < 3.2,
     empty = ({ own }) => {
-      for (const o of own.things.read.all()) if (land.truth.kinds[o.kind]?.eat && own.things.read.still(o.k) && near(own.things.read.at(o.k, 0).p)) own.things.do.lose(o.k, o.n);
+      for (const o of own.things.read.all()) if (land.truth.common.eaten.includes(o.kind) && own.things.read.still(o.k) && near(own.things.read.at(o.k, 0).p)) own.things.do.lose(o.k, o.n);
     },
     T = twin(empty);
   for (const me of [0, 1]) {

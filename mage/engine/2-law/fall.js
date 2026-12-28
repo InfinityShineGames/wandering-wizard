@@ -3,9 +3,8 @@
 import { spin, moved as lay } from '../0-kernel/shape.js';
 import { flow, placeOf } from '../0-kernel/tumble.js';
 import { plunge, share } from '../0-kernel/harm.js';
-import { stands, parted } from '../0-kernel/yields.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.hard', 'from.bed', 'from.round', 'from.driven', 'from.float', 'from.flex', 'from.touches', 'from.named'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.hard', 'from.sinks', 'from.round', 'from.driven', 'from.float', 'from.flex', 'from.touches', 'from.named'],
   submit: ['things.move', 'things.lose', 'news.put', 'blows.put'],
   on: ['things.place', 'joins', 'ground'],
 };
@@ -35,26 +34,40 @@ export const make = (read, submit, truth, known) => {
       low = Math.min(...B.map((b) => b.c[1] - b.e[1]));
     return B.filter((b) => b.c[1] - b.e[1] < low + 0.02).reduce((s, b) => s + 4 * b.e[0] * b.e[2], 0);
   };
-  // 땅이나 물에 부딪혔다 h { p, n, J, v, many, w 물낯 }. 떨어진 것도 받는 것도 같은 세기를 받는다
-  const met = (k, h) => {
-    const M = from.bed(h.p, h.w);
-    submit([['blows.put', { on: k, p: h.p, at: h.at ?? h.p, dir: h.n, J: h.J, P: (2 * h.J) / Math.max(0.3, h.v), E: h.J / (h.many ?? 1), round: Infinity, hard: stands(M, h.v), fell: 1 }], ['blows.put', { on: 0, p: h.p, dir: h.n.map((v) => -v), J: h.J, P: 0, v: h.v, foot: footOf(k), hard: from.hard(k), with: things.of(k).kind, ...(h.w ? { sea: 1 } : {}) }]], k);
-  };
-  // 몸이나 흐르는 것이 땅과 물에 준 것
-  const push = (k, h) => submit([['blows.put', { on: 0, p: h.p, dir: [0, -1, 0], J: h.J, P: 0, v: h.v, foot: footOf(k), hard: from.hard(k), with: things.of(k).kind, ...(h.w ? { sea: 1 } : {}) }]], k);
-  // 떨어진 몸은 부위마다 제 무게만큼 받는다. h 높이, hard 받는 것이 버티는 압력, 물이 받은 몫은 따로
-  const bruise = (k, h, hard, sea) => {
-    const b = bodies.of(k),
-      p = things.at(k, time.now()).p,
-      A = [[h, hard, 0], ...(sea ? [[sea.h, sea.hard, 1]] : [])];
-    for (const [far, Y, w] of A) {
-      if (far <= 0.3) continue;
-      const skin = from.hard(k),
-        /* 살보다 약하게 누르는 것에는 눌렸다 도로 펴진다. 품는 세기는 누르는 압력의 제곱을 따른다 */ gives = Math.min(1, Y / skin),
-        E = plunge(things.kg(k), far, things.pose(k), b.alive && !b.asleep && !w, share(skin, Y) * gives * gives);
-      const ops = Object.keys(E).filter((part) => E[part] > 1).map((part) => ['blows.put', { on: k, p, dir: [0, 1, 0], J: E[part], P: 0, hard: Infinity, part, fell: 1 }]);
-      if (ops.length) submit(ops, k);
+  const like = (k) => (k ? things.of(k).kind : undefined);
+  // k 가 to(0은 땅)에 부딪혔다 h { p, n, J, v, many, at, w 물낯, b 함께 움직이던 것 }. 겹겹이 깔린 것이면 위의 것부터 받고 남은 것이 그 밑으로 간다. 때린 것도 받는 것도 그 층에서 같은 세기를 받는다
+  const meet = (k, to, h) => {
+    const dir = h.n.map((v) => -v),
+      m = (2 * h.J) / (Math.max(0.3, h.v) * Math.max(0.3, h.v)),
+      foot = footOf(k),
+      ops = [];
+    for (const s of from.sinks(to, h.p, dir, { J: h.J, v: h.v, foot }, h.w)) {
+      const P = Math.sqrt(2 * s.J * m),
+        E = s.J / (h.many ?? 1);
+      ops.push(['blows.put', { on: k, p: h.p, at: h.at ?? h.p, dir: h.n, J: s.J, P, E, round: s.k ? from.round(s.k) : Infinity, hard: s.hard, with: like(s.k), fell: 1 }]);
+      ops.push(['blows.put', s.k ? { on: s.k, p: h.p, dir, J: s.J, P, E, round: from.round(k), hard: from.hard(k), with: like(k), ...(h.b !== undefined ? { fell: 1 } : {}) } : { on: 0, p: h.p, dir, J: s.J, P: 0, v: s.v, foot, hard: from.hard(k), with: like(k), ...(s.sea ? { sea: 1 } : {}) }]);
+      /* 물에 잠기는 동안은 굳은 몸의 계산이 따로 센다 */ if (h.w) break;
     }
+    submit(ops, k);
+  };
+  // 곧게 떨어진 몸이나 흐르는 것이 부딪혔다. 몸은 부위마다 제 무게만큼 받는다. h 높이
+  const plop = (k, to, p, h, sea) => {
+    const b = bodies.of(k),
+      J = things.kg(k) * 9.8 * h,
+      v = Math.sqrt(2 * 9.8 * h),
+      foot = footOf(k),
+      top = sea ? [p[0], ground.level(p[0], p[2]), p[2]] : p,
+      ops = [];
+    for (const s of from.sinks(to, p, [0, -1, 0], { J, v, foot }, sea)) {
+      const q = s.sea ? top : s.k ? p : [p[0], ground.y(p[0], p[2]) ?? p[1], p[2]];
+      ops.push(['blows.put', { on: s.k, p: q, dir: [0, -1, 0], J: s.J, P: s.k ? (2 * s.J) / Math.max(0.3, s.v) : 0, v: s.v, foot, hard: from.hard(k), round: from.round(k), with: like(k), ...(s.sea ? { sea: 1 } : {}) }]);
+      if (!b || h <= 0.3) continue;
+      const skin = from.hard(k),
+        /* 살보다 약하게 누르는 것에는 눌렸다 도로 펴진다. 품는 세기는 누르는 압력의 제곱을 따른다 */ gives = Math.min(1, s.hard / skin),
+        E = plunge(things.kg(k), h, things.pose(k), b.alive && !b.asleep && !s.sea, (share(skin, s.hard) * gives * gives * s.J) / J);
+      for (const part of Object.keys(E)) if (E[part] > 1) ops.push(['blows.put', { on: k, p: things.at(k, time.now()).p, dir: [0, 1, 0], J: E[part], P: 0, hard: Infinity, part, fell: 1 }]);
+    }
+    if (ops.length) submit(ops, k);
   };
   // 놓여만 있는 것인가: 이어지지도 박히지도 걸리지도 않아, 맞으면 밀려날 수 있는 것
   const loose = (k) => {
@@ -86,16 +99,8 @@ export const make = (read, submit, truth, known) => {
     ks = [...ks, ...woke];
     /* 부딪힌 것마다 받은 세기. 때린 것과 맞은 것이 함께 받는다 */ const hit = N.B.map(() => 0);
     for (const h of r.hits) {
-      const me = ks[h.i],
-        to = h.g || h.w ? 0 : h.s !== undefined ? N.S[h.s].k : ks[h.b],
-        P = (2 * h.J) / Math.max(0.3, h.v),
-        like = (k) => (k ? things.of(k).kind : undefined);
       hit[h.i] += h.J;
-      if (!to) {
-        met(me, h);
-        continue;
-      }
-      submit([['blows.put', { on: me, p: h.p, at: h.at, dir: h.n, J: h.J, P, E: h.J / h.many, round: from.round(to), hard: from.hard(to), with: like(to), fell: 1 }], ['blows.put', { on: to, p: h.p, dir: h.n.map((v) => -v), J: h.J, P, E: h.J / h.many, round: from.round(me), hard: from.hard(me), with: like(me), ...(h.b !== undefined ? { fell: 1 } : {}) }]], me);
+      meet(ks[h.i], h.g || h.w ? 0 : h.s !== undefined ? N.S[h.s].k : ks[h.b], h);
     }
     N.B.forEach((b, i) => {
       const k = ks[i],
@@ -173,25 +178,17 @@ export const make = (read, submit, truth, known) => {
       }
       if (from.gap(k, things.boxes(k, t), 0.05) === null && w[0][1] - p[1] >= GONE - 0.01) return void submit([['things.lose', k, o.n, o.at, truth.why.off]], k);
       const h = w[0][1] - p[1],
-        b = bodies.of(k),
         base = from.base(k, p, o.at.q),
         ops = [
           ['things.move', k, o.n, o.at, things.seat(base, p, o.at.q, t)],
           ['news.put', { t, kind: 'event', p, what: { like: o.kind, n: o.n, fell: h }, loud: Math.min(1, 0.05 * kg * h) }],
         ];
       submit(ops, k);
-      if (base) return b ? bruise(k, h, from.hard(base)) : undefined;
-      /* 몸도 땅과 물에 부딪힌다. 빠르기는 물낯이나 땅에 닿기까지의 높이에서 나오고, 물이 얕아 다 못 받은 것은 바닥이 받는다 */ const top = ground.level(p[0], p[2]) ?? -Infinity,
+      if (base) return plop(k, base, p, h);
+      /* 땅에 닿은 것의 빠르기는 물낯이나 땅에 닿기까지의 높이에서 나온다. 물이 얕아 다 못 받은 것은 바닥이 받는다 */ const top = ground.level(p[0], p[2]) ?? -Infinity,
         sea = top > p[1] + 0.03 || from.float.at(k, p) !== null,
         fell = w[0][1] - Math.max(p[1], sea ? top : -Infinity);
-      if (!(fell > 0.03)) return;
-      const v = Math.sqrt(2 * 9.8 * fell),
-        J = kg * 9.8 * fell,
-        q = [p[0], ground.y(p[0], p[2]) ?? p[1], p[2]],
-        took = sea ? parted(from.bed(p, 1), { J, v, foot: footOf(k) }).J : 0;
-      if (took) push(k, { p: [p[0], top, p[2]], J: took, v, w: 1 });
-      if (J - took > 1) push(k, { p: q, J: J - took, v: v * Math.sqrt(1 - took / J) });
-      if (b) bruise(k, fell * (1 - took / J), stands(from.bed(q), v), took && { h: (fell * took) / J, hard: stands(from.bed(p, 1), v) });
+      if (fell > 0.03) plop(k, 0, p, fell, sea);
     },
   };
 };

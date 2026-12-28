@@ -5,8 +5,9 @@ const sqrt = Math.sqrt,
   add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 // 조각의 긴 쪽 { c 가운데, x 긴 쪽, l 반 길이, area 가른 자리의 넓이(m²), deep 가르려면 지나야 하는 굵기(m) }
 export const longOf = (o) => {
-  const b = boxOf(o),
-    k = o.rod ? 1 : b.h[0] >= b.h[1] && b.h[0] >= b.h[2] ? 0 : b.h[1] >= b.h[2] ? 1 : 2,
+  const b = boxOf(o);
+  /* 갈라지는 것은 넓이가 작은 쪽으로다. 납작한 원판은 두께로 벗겨지지 않고 지름을 따라 쪼개진다 */ if (o.rod && 4 * b.h[1] < 3.14159265 * o.r) return { c: b.c, x: b.u, l: o.r, area: 4 * o.r * b.h[1] * (o.fill ?? 1), deep: 2 * b.h[1], k: 0, flat: b };
+  const k = o.rod ? 1 : b.h[0] >= b.h[1] && b.h[0] >= b.h[2] ? 0 : b.h[1] >= b.h[2] ? 1 : 2,
     [i, j] = [0, 1, 2].filter((n) => n !== k);
   return { c: b.c, x: [b.u, b.v, b.w][k], l: b.h[k], area: (o.rod ? 3.14159265 * b.h[0] * b.h[0] : 4 * b.h[i] * b.h[j]) * (o.fill ?? 1), deep: 2 * Math.min(b.h[i], b.h[j]), k };
 };
@@ -31,8 +32,15 @@ export const spotOn = (parts, p) => {
 };
 // 조각 하나를 긴 쪽의 s 에서 둘로
 const halve = (o, s) => {
-  const g = longOf(o),
-    A = (g.l + s) / 2,
+  const g = longOf(o);
+  if (g.flat) {
+    /* 원판의 두 도막은 넓이가 같은 네모판으로 적는다 */ const { rod, r, ...rest } = o,
+      e = 0.886227 * r,
+      A = (e * (r + s)) / (2 * r),
+      half = (at, a) => ({ ...rest, plate: add(g.c, g.x, at), u: g.x, v: g.flat.w, a, b: e, th: g.flat.h[1] });
+    return [half(A - e, A), half(A, e - A)];
+  }
+  const A = (g.l + s) / 2,
     B = (g.l - s) / 2,
     ca = add(g.c, g.x, s - A),
     cb = add(g.c, g.x, s + B);
