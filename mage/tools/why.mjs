@@ -223,6 +223,7 @@ let kept = began;
 while (now() < end) {
   quiet = shot() ? 0 : quiet + 1;
   if (gone) break;
+  /* 숨지고 십 분까지만 본다. 그 뒤로는 고르는 이가 없다 */ if (body.at(-1)?.[4] === 2 && now() - body.find((b) => b[4] === 2)[0] >= 600) break;
   if (now() >= next) {
     const s = w.bench.sense.near(me);
     feel.push([now(), ...['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'].map((g) => r(s.self.g[g], 0)), r(s.light ?? 0, 2), r(s.self.sick, 0), r(Math.min(100, Object.values(s.self.wounds ?? {}).reduce((a, v) => a + v, 0)), 0)]);
