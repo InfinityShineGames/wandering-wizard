@@ -3,6 +3,7 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, tub, grip, lay, rest, wear, pose, carry } from './kit.js';
 import { scene, ground } from './kit4.js';
+import { more as tools } from './tools.js';
 import { hollow } from '../0-kernel/hollow.js';
 import { boxOf, moved, overlap } from '../0-kernel/shape.js';
 const L = (parts, q, grain) => hollow(parts.map((p) => moved(boxOf(p), [0, 0, 0], q)), grain)?.L ?? 0,
@@ -84,7 +85,7 @@ test('누운 사람 위에 덮으면 몸 위에 있고, 일어나면 흘러내�
   ok.deepEqual(run('짐', 0), [true, true, true]);
   ok.deepEqual(run('저고리', 1), [true, true, false]);
 });
-test('들고 누우면 배 위에 있다. 팔이 지치면 배에 내려앉고 가벼우면 쥔 채고, 일어서면 흘러내리고, 그 자리에 다시 누워도 세계가 선다', () => {
+test('들고 누우면 배 위에 있다. 팔이 지치면 배에 내려앉고 가벼우면 쥔 채고, 일어서면 흘러내린다. 떨어진 짐을 등에 깔고는 못 눕는다', () => {
   const run = (kg, who = {}) => {
     const w = world([man(1, [0, 0, 0], who)], [{ kind: '짐', at: { p: [0.6, 0, 0] } }], { 1: [[grip([0.6, 0, 0], '짐'), pose('lie'), rest(3600), pose('stand'), rest(5), pose('lie'), rest(900)]] }, { more: { kinds: { 짐: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.12, 0.1, 0.12], fill: kg / (560 * 0.24 * 0.24 * 0.2) }] } } } }),
       me = w.k(1),
@@ -101,9 +102,34 @@ test('들고 누우면 배 위에 있다. 팔이 지치면 배에 내려앉고 �
     }
     return [[...S].join(' · '), deep < 0.03, w.T.pose(me)];
   };
-  ok.deepEqual(run(15), ['서서 땅 · 서서 쥠 · 누워 쥠 · 누워 몸 위 · 누워 땅', true, 'lie']);
+  ok.deepEqual(run(15), ['서서 땅 · 서서 쥠 · 누워 쥠 · 누워 몸 위', true, 'stand']);
   ok.deepEqual(run(15, { tall: 1.2 })[1], true);
   /* 짝: 가벼우면 내려놓지 않는다 */ ok.deepEqual(run(0.4), ['서서 땅 · 서서 쥠 · 누워 쥠', true, 'lie']);
+});
+test('밑의 것이 가면 위의 것은 받치는 동안만 함께 간다. 사람이든 들린 널이든 쓰러지는 기둥이든 같다', () => {
+  const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
+    kinds = { 짐: box('나무', [0.12, 0.1, 0.12]), 긴널: box('나무', [1.4, 0.02, 0.15]), 조약돌: box('돌', [0.04, 0.03, 0.04]), 기둥: { mat: '나무', parts: [{ rod: [[0, 0, 0], [0, 1.2, 0]], r: 0.12 }] } },
+    more = { ...tools, kinds: { ...tools.kinds, ...kinds } },
+    go = (p) => ({ act: { do: 'go', path: [p], pace: 0.5 } }),
+    of = (w, kind) => w.T.all().find((o) => o.kind === kind),
+    at = (w, kind) => w.T.at(of(w, kind).k, w.own.time.read.now()).p;
+  /* 일어선 그 초에 걷기 시작해도 짐은 누웠던 데에 떨어진다 */ const a = world([man(1, [0, 0, 0], { at: { pose: 'lie' } })], [{ kind: '짐', at: { p: [5, 0, 5] } }], { 1: [[rest(3), pose('stand'), go([4, 0, 0]), rest(99)]] }, { more }),
+    k = of(a, '짐');
+  a.bench.sub.submit([['things.move', k.k, 1, k.at, { on: a.k(1), p: [0, 0.28, 0.1], q: [0, 0, 0, 1] }]]);
+  a.run(20);
+  ok.ok(Math.abs(at(a, '짐')[0]) < 0.6 && at(a, '짐')[1] < 0.15 && a.T.at(a.k(1), 0).p[0] > 3 && of(a, '짐').at.on !== a.k(1), JSON.stringify(of(a, '짐').at));
+  /* 한 끝을 들어 기운 널: 껄끄러우면 돌이 얹혀 가고, 미끄러우면 흘러내린다 */ const drag = (rub, x = -1.3) => {
+    const w = world([man(1, [-1.7, 0, 0], { dir: [1, 0] })], [{ kind: '긴널', at: { p: [0, 0, 0] } }, { kind: '조약돌', at: { p: [0.6, 0.04, 0] } }], { 1: [[{ act: { do: 'join', how: 'grip', what: { p: [0, 0, 0], like: '긴널', at: [x, 0.03, 0] }, n: 1 } }, go([-5, 0, 0]), rest(99)]] }, { more: { ...more, truth: { ...more.truth, 긴널: { rub }, 조약돌: { rub } } } });
+    w.run(20);
+    return [!!of(w, '긴널').at.hand, of(w, '조약돌').at.on === of(w, '긴널').k];
+  };
+  ok.deepEqual([drag(0.6), drag(0.2)], [[true, true], [true, false]]);
+  /* 쓰러지는 기둥 위의 돌도 떨어진다 */ const w = world([man(1, [5, 0, 0])], [{ kind: '기둥', at: { p: [0, 0, 0] } }, { kind: '조약돌', at: { p: [0, 1.2, 0] } }], { 1: [[rest(99)]] }, { more });
+  w.run(2);
+  ok.ok(at(w, '조약돌')[1] > 1.1);
+  w.bench.sub.submit([['blows.put', { on: of(w, '기둥').k, p: [0.12, 1.1, 0], dir: [-1, 0, 0], J: 60, P: 30, E: 60, round: 0.05, hard: 1e7 }]]);
+  w.run(6);
+  ok.ok(at(w, '조약돌')[1] < 0.35, String(at(w, '조약돌')));
 });
 test('무거운 것을 얹으면 누운 사람이 못 일어난다. 가벼우면 일어난다', () => {
   const run = (kg) => {
@@ -126,6 +152,19 @@ test('옮기는 데 드는 때는 무게와 거리에서 나온다', () => {
     return w.did(1)[0].sec;
   };
   ok.ok(up(20) < up(65), `${up(20)} ${up(65)}`);
+});
+test('몸의 가운데와 그 양쪽이 얹혀야 눕는다. 물가의 턱에 걸쳐서는 못 눕고, 발만 나간 것과 고른 비탈은 된다', () => {
+  /* x 가 edge 를 넘으면 60cm 낮다. 몸은 +x 로 눕는다 */ const lies = (g, x = 0) => {
+    const w = world([man(1, [x, 0, 0], { dir: [1, 0] })], [], { 1: [[pose('lie'), rest(900)]] }, { ground: ground(g) });
+    w.run(6);
+    return [w.T.pose(w.k(1)), Math.round(10 * (w.bench.from.under.of(w.k(1))?.share ?? 0)) / 10];
+  };
+  ok.equal(lies((x) => (x > 0.15 ? -60 : 0))[0], 'stand');
+  ok.equal(lies((x) => (x > -0.15 ? -60 : 0))[0], 'stand');
+  const [toe, share] = lies((x) => (x > 0.6 ? -60 : 0), -0.2);
+  ok.ok(toe === 'lie' && share > 0.6 && share < 1, String([toe, share]));
+  ok.deepEqual(lies((x) => 20 * x), ['lie', 1]);
+  ok.deepEqual(lies(() => 0), ['lie', 1]);
 });
 test('편한 만큼은 바닥에서 나온다: 짚을 깐 땅과 맨땅, 침대와 돌, 몸보다 짧은 자리. 네 시간 자고 난 지침과 배김이 다르다', () => {
   const nap = (first, y = 0) => {

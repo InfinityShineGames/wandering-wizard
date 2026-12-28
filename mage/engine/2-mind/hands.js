@@ -2,7 +2,8 @@
 import { LAY, ROUND, ASIDE } from './ahead.js';
 import { BITES } from './recall.js';
 import { gap } from './memory.js';
-import { overlap } from '../0-kernel/shape.js';
+import { boxOf, moved, overlap } from '../0-kernel/shape.js';
+import { bodyShape } from '../0-kernel/body.js';
 export const make = (C, W, X, R, B, F) => {
   const A = C.lore;
   const { aside, flush } = F;
@@ -69,7 +70,7 @@ export const make = (C, W, X, R, B, F) => {
         L = boxes({ like, p: to });
       if (near.some((q) => boxes(q).some((y) => L.some((x) => overlap(x, y) > 0.01)))) continue;
       const P = W.reach(m, to, b);
-      if (P) return { P, p: to };
+      /* 거기 선 제 몸도 자리를 차지한다. 제 발밑에 놓으려 하면 딴 데로 밀려나, 대려던 것에 안 닿는다 */ if (P && !bodyShape('stand', m.tall, 1, 1).some((o) => L.some((x) => overlap(moved(boxOf(o), P.at(-1) ?? m.self.p, [0, 0, 0, 1]), x) > 0.01))) return { P, p: to };
     }
     return null;
   };

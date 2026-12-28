@@ -5,7 +5,7 @@ import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.hard'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -27,7 +27,7 @@ export const make = (read, submit, truth, known) => {
     return !!o && things.still(k) && (!things.form(k).flows || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
   };
   const matOf = (k, i = 0) => truth.mats[things.form(k).parts[i]?.mat ?? known.kinds[things.of(k).kind].mat];
-  // 같은 놓임에는 같은 답이다. 무리의 자리 · 쪽 · 무게 · 닿은 데 · 걸린 힘 · 타고 젖고 파인 만큼이 끝자리까지 같으면 앞의 답을 쓰고, 하나라도 다르면 다시 센다. 저장하지 않는다
+  // 같은 놓임에는 같은 답이다. 무리의 자리 · 쪽 · 무게 · 닿은 데 · 걸린 힘 · 지금 세기와 파인 만큼이 끝자리까지 같으면 앞의 답을 쓰고, 하나라도 다르면 다시 센다. 저장하지 않는다
   const told = new Map(),
     once = (sort, sig, make) => {
       const o = told.get(sort);
@@ -39,7 +39,7 @@ export const make = (read, submit, truth, known) => {
     };
   // 하중과, 조각마다 휘는 만큼
   const reckon = (F) =>
-    once(F.K.join(), JSON.stringify([F.P, F.L, F.K.map((k) => ((o) => [things.at(k, time.now()).q, o.s.burnt, o.s.wet, o.s.work, o.shape ? things.form(k).boxes.length : 0])(things.of(k)))]), () => {
+    once(F.K.join(), JSON.stringify([F.P, F.L, F.K.map((k) => ((o) => [things.at(k, time.now()).q, from.now(k), o.s.work, o.shape ? things.form(k).boxes.length : 0])(things.of(k)))]), () => {
       const r = balance(F.P, F.L);
       return { r, bend: F.K.map((k, i) => (r.moves[i] || things.form(k).parts.length > 1 || things.form(k).flows || bodies.of(k) ? null : from.bent(k, from.loads(k, F, r)))) };
     });
@@ -282,6 +282,12 @@ export const make = (read, submit, truth, known) => {
     while (2 * s <= Math.max(now, was)) s *= 2;
     return Math.floor((STEP * now) / s) !== Math.floor((STEP * was) / s);
   };
+  // 자리 a 에 있던 것 위의 at 이 세계의 어디였나
+  const was = (a, at) => {
+    const f = a.on !== undefined && things.of(a.on) ? things.at(a.on, time.now()) : { p: [0, 0, 0], q: [0, 0, 0, 1] },
+      up = ({ p, q }, x) => ({ p: spin(q, x.p).map((v, i) => v + p[i]), q: x.q ? mul(q, x.q) : q });
+    return up(up(f, a), at);
+  };
   const react = (moved, names) => {
     const t = time.now(),
       S = new Set() /* 온 무리를 다시 셀 것 */,
@@ -295,12 +301,26 @@ export const make = (read, submit, truth, known) => {
       around = (p, r) => {
         for (const n of things.near(p, r, t)) put(n.k);
       };
+    const left = new Map() /* 이번에 처음 떠난 자리 */;
+    for (const m of moved) if (!left.has(m.k)) left.set(m.k, m.from);
+    /* 밑의 것이 가거나 들리거나 기울거나 모양을 바꿔 더는 안 받치면, 얹혀 있던 것은 따라가지 않고 있던 데에서 떨어진다 */ for (const k of new Set(names.get('things.place') ?? [])) {
+      const body = things.of(k) && bodies.of(k);
+      if (!things.of(k) || (things.still(k) && !body)) continue;
+      for (const c of things.on(k)) {
+        if (from.rides(c.k)) {
+          if (body) A.add(c.k);
+          continue;
+        }
+        const w = left.get(k)?.p ? was(left.get(k), c.at) : things.at(c.k, t);
+        submit([['things.move', c.k, c.n, c.at, { p: w.p, q: w.q }]], c.k);
+        if (!things.form(c.k).flows && !bodies.of(c.k)) launch(c.k);
+      }
+    }
     for (const m of moved) {
       const o = things.of(m.k),
         a = m.from,
         body = o && bodies.of(m.k),
         kg = o ? things.load(m.k) : (m.kg ?? 0);
-      /* 몸이 움직이거나 자세를 바꾸면 그 위에 얹혀 있던 것이 흘러내린다 */ if (body) for (const c of things.on(m.k)) A.add(c.k);
       if (o && solidly(m.k)) {
         if (joins.of(m.k).length) S.add(m.k);
         else if (!body) A.add(m.k);
@@ -399,26 +419,21 @@ export const make = (read, submit, truth, known) => {
     const [x, z] = ground.run(p[0], p[2]);
     return [Math.round(h * 20), Math.round(x * 10), Math.round(z * 10)];
   };
-  // 젖어 무거워진 만큼과 타서 여려진 만큼. 조각마다 열에 하나씩의 눈금으로 세어 더한다. 무리째로 견주면 무거운 돌 옆의 젖은 짚이 묻힌다
-  const worn = (g) => {
-    let wet = 0,
-      lost = 0;
-    for (const k of g.ks) {
-      const o = things.of(k);
-      if (o.s.wet > 0) wet += Math.max(0, Math.floor(10 * (things.kg(k) / Math.max(1e-6, things.dry(k)) - 1) + 1e-6));
-      lost += Math.floor(10 * (o.s.burnt ?? 0));
-      for (const c of things.kept(k)) if (c.at.hung === k) lost += Math.floor(10 * (c.s.burnt ?? 0));
-    }
-    return [wet, lost];
-  };
+  // 성할 때에 견주어 달라진 만큼 [젖어 무거워진 만큼, 여려진 만큼, 벤 만큼, …]. 조각마다 저마다 열에 하나씩의 눈금으로 센다. 까닭(젖음 · 탐 · 썩음 · 달굼)은 묻지 않는다: 지금 세기에 다 들어 있다
+  const worn = (g) =>
+    g.ks.flatMap((k) => [
+      Math.max(0, Math.floor(10 * (things.kg(k) / Math.max(1e-6, things.dry(k)) - 1) + 1e-6)),
+      ...[k, ...things.kept(k).filter((c) => c.at.hung === k).map((c) => c.k)].map((i) => Math.max(0, Math.floor(10 * (1 - from.now(i).hard / (matOf(i).hard ?? 1e6)) + 1e-6))),
+      ...from.nicks(k).map(([, left]) => Math.floor(10 * (1 - left) + 1e-6)),
+    ]);
   const slow = () => {
     const v = Math.ceil(sky.wind() / NOTCH) * NOTCH,
       calm = v < BREEZE,
       /* 바람의 쪽도 눈금으로 읽는다. 힘이 눈에 띄게 달라질 때만 다시 센다 */ d = sky.blows().map((x) => Math.round(x * WAYS) / WAYS);
     for (const g of flocks()) {
       const W = worn(g),
-        aged = W[0] > 0 || W[1] > 0;
-      /* 젖거나 탄 무리는 달라질 때마다 다시 센다. 처음 보는 무리도 이미 그러면 센다: 저장했다 이어도 답이 같다 */ if (aged && g.worn !== W.join() && g.ks.some((k) => !bodies.of(k))) {
+        aged = W.some((v) => v > 0);
+      /* 젖거나 여려지거나 베인 무리는 달라질 때마다 다시 센다. 처음 보는 무리도 이미 그러면 센다: 저장했다 이어도 답이 같다 */ if (aged && g.worn !== W.join() && g.ks.some((k) => !bodies.of(k))) {
         g.worn = W.join();
         const R = weigh(g.ks);
         if (R.untie.length || R.up.size || R.snap.size || R.loose.length) {

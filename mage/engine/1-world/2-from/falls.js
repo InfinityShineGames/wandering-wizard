@@ -62,7 +62,7 @@ export const make = ({ things, bodies, soak, time, truth, known }) => {
     const o = things.of(k),
       full = things.sips(k),
       held = full * (o.s.wet ?? 0);
-    const { steam, film } = soak.takes(k, sec);
+    const { steam, film } = soak.takes(k, sec, Math.min(1, (area + side) / (things.form(k).skin * o.n)));
     return steam + Math.min(full - held, Math.max(film, WATER * (FILM * area + RUN * side) - held));
   };
   return {

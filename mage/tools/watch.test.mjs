@@ -259,6 +259,7 @@ test('장부가 늙으면 검토가 안 뜬다: 맡은 이 없음 · 안 돌려 
   blocked(start([it('66-1', { owner: undefined })]), /맡은 이 없는 「막는 것」 1: 66-1/);
   blocked(start([it('66-1', { at: kst(9) })]), /다시 안 돌린 「막는 것」 1: 66-1/);
   passed(start([it('66-1', { at: kst(9), ran: { at, when: kst(2), by: 'R67', say: '그대로', val: '그대로다' } })]));
+  /* 장면이 낡아 서지 못한 것은 돌려 본 것이 아니다 */ blocked(start([it('66-1', { at: kst(9), ran: { at, when: kst(2), by: 'R67', say: '못 돌림', val: 'TypeError' } })]), /다시 안 돌린/);
   passed(start([it('66-1', { at: kst(9), kind: '고칠 것' })]));
   blocked(start(fixed(11, 7)), /「고침」인 채로 6시간 넘은 것 11/);
   passed(start(fixed(10, 7)));
@@ -276,16 +277,18 @@ test('장부: 두 가지가 함께 고쳐 부딪혀도 join이 다 살린다', (
   ready();
   const asks = get('docs/asks.json'),
     id = Math.max(...asks.map((o) => o.id)) + 1;
-  book([it('66-1'), it('66-2'), it('66-3')]);
+  book([it('66-1'), it('66-2'), it('66-3'), it('66-4')]);
   save('장부');
   git('checkout', '-q', '-b', 'wip-L');
   must(tool('issues', 'fix', '66-1', 'HEAD'));
   must(tool('issues', 'add', '67', '고칠 것', '가지에서 찾은 것이다', 'a.js:1', 'L'));
   must(tool('asks', 'add', '가지의 물음', '어떤 장면', '내 생각은', '어디서'));
+  /* 줄기에서 확인한 것을 가지에서는 못 돌렸다 */ must(tool('issues', 'ran', '66-4', '못돌림', 'TypeError', 'R67'));
   /* 옛 도구를 쓰는 가지에서 들어온 줄 */ book([...get('docs/issues.json').map((o) => (o.id === '66-3' ? { ...o, owner: undefined, at: 'const x = 1', how: '반만 고침' } : o))]);
   save('가지');
   git('checkout', '-q', 'wip-mind');
   must(tool('issues', 'ran', '66-2', '풀림', '안 난다', 'R67'));
+  must(tool('issues', 'ran', '66-4', '풀림', '정말 돌려 봄', 'R67'));
   must(tool('issues', 'add', '67', '막는 것', '줄기에서 찾은 것이다', 'b.js:1', '검토 67', 'E'));
   must(tool('asks', 'add', '줄기의 물음', '어떤 장면', '내 생각은', '어디서'));
   save('줄기');
@@ -294,6 +297,7 @@ test('장부: 두 가지가 함께 고쳐 부딪혀도 join이 다 살린다', (
   passed(tool('issues', 'join'), /67-1 를 67-2 로 옮김/);
   must(run(R, 'git', 'commit', '-q', '--no-verify', '-m', '합침'));
   assert.deepEqual([one('66-1').state, one('66-2').state, one('67-1').what, one('67-2').what], ['고침', '확인됨', '줄기에서 찾은 것이다', '가지에서 찾은 것이다']);
+  assert.deepEqual([one('66-4').state, one('66-4').ran.say], ['확인됨', '풀림']);
   assert.deepEqual([one('66-3').owner, one('66-3').how, one('66-3').at], ['L', '반만 고침', kst(1).slice(0, 13) === one('66-3').at.slice(0, 13) ? one('66-3').at : '적은 때가 바뀌었다']);
   const Q = get('docs/asks.json');
   assert.deepEqual([Q.find((o) => o.id === id).what, Q.find((o) => o.id === id + 1).what], ['줄기의 물음', '가지의 물음']);

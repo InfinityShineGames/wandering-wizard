@@ -62,29 +62,30 @@ export const make = (C, M, X, R) => {
   // 아까 손이 닿는 데를 못 찾은 것. 길이 트인 것을 보면 그 기억은 지워진다
   const shut = (m, p) => m.fails.some((f) => f.q?.[0] === 'reach' && gap(f.q[1], p) < 0.05);
   const load = (q) => (q?.in ?? []).reduce((s, c) => s + c.n, 0);
-  // 지금 어떻게 있고 곁에 무엇이 있나 [[무엇, 얼마나 0 ~ 1], …]. 달라진 것의 덕은 이것들에 돌아간다
+  // 지금 어떻게 있고 곁에 무엇이 있나 [[무엇, 얼마나], …]. 곁의 것은 몇인지, 나머지는 0 ~ 1. 달라진 것의 덕은 이것들에 돌아간다
   const about = (m, me) => {
     const p = me.p,
-      L = [],
+      L = new Map(),
+      /* 곁의 것은 있는 만큼 저마다 몸을 달라지게 한다. 내다볼 때(ahead 의 rates)와 같은 자다 */ by = (s, d) => ((k) => L.set(k, (L.get(k) ?? 0) + 1))('n ' + A.same(s.kin) + ' ' + band(s.kin, d)),
       pose = me.act?.do === 'go' ? 'go' : me.pose;
-    if (me.act?.do === 'force') L.push('w');
+    if (me.act?.do === 'force') L.set('w', 1);
     for (const s of things(m)) {
       if (s.in || s.hand !== undefined) continue;
       const g = A.gaps(s.kin),
         d = gap(s.p, p);
-      /* 곁에 있는 것은 무엇이든 탓할 수 있다 */ if (d < 2 * (g.at(-1) ?? AWAY.at(-1))) L.push('n ' + A.same(s.kin) + ' ' + band(s.kin, d));
+      /* 곁에 있는 것은 무엇이든 탓할 수 있다 */ if (d < 2 * (g.at(-1) ?? AWAY.at(-1))) by(s, d);
       if (me.pose !== 'lie' || s.shore || d > wide(s) + 0.2) continue;
       const lift = p[1] - s.p[1] - C.form({ like: s.like }).top;
-      /* 깔고 누운 것 · 몸 위에 얹힌 것 */ if (lift > -0.05 && lift < 0.05) L.push('u ' + A.same(s.kin));
-      else if (s.p[1] > p[1] + 0.1) L.push('o ' + A.same(s.kin));
+      /* 깔고 누운 것 · 몸 위에 얹힌 것 */ if (lift > -0.05 && lift < 0.05) L.set('u ' + A.same(s.kin), 1);
+      else if (s.p[1] > p[1] + 0.1) L.set('o ' + A.same(s.kin), 1);
     }
-    for (const s of borne(m)) L.push('n ' + A.same(s.kin) + ' ' + band(s.kin, 0));
-    if (pool(m, p) !== null) L.push('u ' + A.same(pool(m, p)));
-    return [...sky(m, p).map(([i, w]) => ['p ' + pose + ' ' + i, w]), ...[...new Set(L)].map((k) => [k, 1]), ...Object.keys(me.g).filter((g) => edge(me.g[g]) > 0.01).map((g) => ['x ' + g, edge(me.g[g])])];
+    for (const s of borne(m)) by(s, 0);
+    if (pool(m, p) !== null) L.set('u ' + A.same(pool(m, p)), 1);
+    return [...sky(m, p).map(([i, w]) => ['p ' + pose + ' ' + i, w]), ...L, ...Object.keys(me.g).filter((g) => edge(me.g[g]) > 0.01).map((g) => ['x ' + g, edge(me.g[g])])];
   };
-  /* 아무것도 안 해도 한 시간에 달라지던 만큼. 자세와 하늘 가운데 가장 큰 것 */
+  /* 아무것도 안 해도 한 시간에 달라지던 만큼 [느는 쪽, 주는 쪽]. 자세와 하늘 가운데 가장 큰 것 */
   const IDLE = {};
-  for (const pose of ['stand', 'sit', 'lie']) for (const i of A.skies.keys()) for (const [g, v] of Object.entries(A.bare(pose, i))) IDLE[g] = Math.max(IDLE[g] ?? 0, v, -v);
+  for (const pose of ['stand', 'sit', 'lie']) for (const i of A.skies.keys()) for (const [g, v] of Object.entries(A.bare(pose, i))) IDLE[g] = [Math.max(IDLE[g]?.[0] ?? 0, v), Math.max(IDLE[g]?.[1] ?? 0, -v)];
   // 덕을 돌릴 거리 하나: 무엇을 얼마나, 지금 믿는 것, 얼마나 겪어 봤나. 처음 기억에 있는 것은 날마다 겪어 온 것이다
   const cue = (m, key, x) => {
     const late = key.startsWith('l '),
@@ -103,7 +104,7 @@ export const make = (C, M, X, R) => {
   // 그것이 느낌 g 에 어떨지 모르는 만큼. 많이 겪은 것일수록, 안 될 줄 아는 것일수록 작다
   const dim = (m, key, g) => able(m, key) * unsure(once(m, 'dim ' + key, () => cue(m, key, 1)), g, how(m));
   /* x 만큼 h 시간에 걸쳐 해 보면 그 모르는 폭 가운데 드러나는 몫 */
-  const bares = (m, key, g, x, h) => shows(once(m, 'dim ' + key, () => cue(m, key, 1)), g, x, h, how(m));
+  /* 바닥에 가 있는 느낌은 더 풀리는지 느낄 수 없다. 남은 만큼만 드러난다(credit 의 blind 와 같다) */ const bares = (m, key, g, x, h) => Math.min(1, (m.self.g[g] ?? 0) / dim(m, key, g)) * shows(once(m, 'dim ' + key, () => cue(m, key, 1)), g, x, h, how(m));
   // 느낌 g 를 풀 것을 찾아 나서면 얼마 만에 찾나(분). 찾아본 만큼 겪은 것으로 바뀐다
   const search = (m, g) => ((h) => (h ? (SEEK + h.min) / (1 + h.got) : SEEK))(m.hunt[g]);
   // 물건끼리 무엇이 어떻게 됐나, 될 줄 알았는데 안 됐나. 한 가지 일은 한 번만 센다

@@ -23,7 +23,7 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
   let seen = -1;
   let floor = -1;
   const stale = (t) => {
-    /* 밑의 땅이 달라졌으면 닿은 데도 달라졌다 */ if (floor !== dug()) {
+    /* 밑의 땅이 달라졌으면 닿은 데도, 이음이 달라졌으면 끈이 두른 것도 달라졌다 */ if (floor !== dug()) {
       M.clear();
       floor = dug();
     }

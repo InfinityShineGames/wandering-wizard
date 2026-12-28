@@ -4,11 +4,13 @@ import { NEED, catches, points, index, hides, left, looks, upto, veils } from '.
 import { eyeOf } from '../0-kernel/arm.js';
 import { bulk, STUFFED } from '../0-kernel/body.js';
 import { line, midOf, ahead } from '../0-kernel/path.js';
-import { wafts } from '../0-kernel/nose.js';
+import { SNIFF, wafts } from '../0-kernel/nose.js';
 import { make as foods } from './food.js';
 // 같은 것으로 보는 거리(m) · 어긋난 일을 기억하는 동안(초). 잠정
 const SAME = 0.3,
   SOUR = 7200;
+// 안 됐던 데가 거기인가. 적을 때도 찾을 때도 이 자 하나로 본다
+export const there = (a, b) => (a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2]) < SAME * SAME;
 const gap = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 // 다시 보지 않아도 그 자세로 거기 그대로 있다고 믿는 동안(초). 선 사람은 곧 움직이고, 앉은 사람은 한참, 누운 사람은 한잠을 거기 있다 · 사람이 걷는 빠르기(m/s). 잠정
 const TRUST = { stand: 60, sit: 1800, kneel: 600, crawl: 30, lie: 28800 },
@@ -24,14 +26,14 @@ export const odds = (f, t) => {
   for (; k >= 1 && r < 1e9; k--) r *= b;
   return r * (1 + (b - 1) * Math.min(1, k));
 };
-// 본 것을 알던 것 위에 적는다. 이번에 못 본 속은 알던 대로 두고, 이 거리(d)까지 안 올 냄새도 알던 대로 둔다. 가까이서 맡았는데 안 나면 없어진 것이다
+// 본 것을 알던 것 위에 적는다. 이번에 못 본 속은 알던 대로 두고, 코앞에서 맡지 않았으면(d) 냄새도 알던 대로 둔다: 바람을 등진 데서는 안 난다. 코앞에서 맡았는데 안 나면 없어진 것이다
 const over = (old, now, d) => {
   const o = { ...now };
   /* 비었던 것도 본 것이다 */ if (now.deep && old && !old.deep) {
     delete o.deep;
     if (old.in) o.in = old.in;
   }
-  const far = Object.entries(old?.smell ?? {}).filter(([n, v]) => now.smell?.[n] === undefined && d >= wafts(v));
+  const far = Object.entries(old?.smell ?? {}).filter(([n, v]) => now.smell?.[n] === undefined && d >= Math.min(SNIFF, wafts(v)));
   if (far.length) o.smell = { ...Object.fromEntries(far), ...now.smell };
   return o;
 };
@@ -68,7 +70,7 @@ export const make = (C) => {
       m.movers = v.movers;
       m.fails = m.fails.filter((f) => (f.k !== undefined ? odds(f, v.t) > 1.1 : v.t - f.t < Math.max(SOUR, f.sour ?? 0)));
       /* 해 봤는데 안 됐다. 몇 번이나 그랬는지와 마지막 때를 적는다. 언제 다시 할지는 정하지 않는다: 될 가망이 준 만큼 드는 것이 늘 뿐이다(odds) */ const balk = (f) => {
-        const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && gap(o.p, f.p) < SAME);
+        const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && there(o.p, f.p));
         m.fails = [...m.fails.filter((o) => o !== was), { ...f, t: v.t, k: 1 + (was?.k ?? 0) }];
       };
       for (const d of v.did) {

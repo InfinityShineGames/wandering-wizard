@@ -15,6 +15,7 @@ import { make as solid } from '../1-world/2-from/solid.js';
 import { make as restsOf } from '../1-world/2-from/rests.js';
 import { make as coversOf } from '../1-world/2-from/covers.js';
 import { make as betweenOf } from '../1-world/2-from/between.js';
+import { make as scentsOf } from '../1-world/2-from/scents.js';
 import { make as underOf } from '../1-world/2-from/under.js';
 import { make as reach } from '../1-world/2-from/reach.js';
 import { between } from '../0-kernel/sight.js';
@@ -100,10 +101,10 @@ export const wire = (land, { seed, strict }) => {
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read, things: T, time: own.time.read, ground: own.ground.read }),
     cloak = cloakOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, known, truth }),
-    bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, ground: own.ground.read, dug: () => own.ground.rev('floor'), cloak, wind: (k) => breeze.on(k).v }),
+    bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, ground: own.ground.read, dug: () => own.ground.rev('floor') + ' ' + own.joins.rev(), cloak, wind: (k) => breeze.on(k).v }),
     burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, rev: S.rev, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
     clear = (a, b) => !between(S.blocks(), a, b),
-    room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, burn, cloak, soil: cloak.earth, known }),
+    room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, breeze, burn, cloak, soil: cloak.earth, known }),
     mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds }),
     blood = bloodOf({ things: T, burn }),
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
@@ -119,8 +120,8 @@ export const wire = (land, { seed, strict }) => {
     hold = holdOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
     halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches, skin: hold.skin }),
     currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream: own.ground.read.run, sunk, breeze, kinds: known.kinds }), {}),
-    { bent, loads, built, nicks } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, sky: own.sky.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
-    soak = soakOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, burn, truth, known }),
+    { bent, loads, built, nicks } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
+    soak = soakOf({ things: T, bodies: own.bodies.read, burn, truth, known }),
     face = faceOf({ things: T, bodies: own.bodies.read, growth: own.growth.read, time: own.time.read, sky: own.sky.read, breeze, bonds, mantle, soak, sunk, truth, known }),
     falls = fallsOf({ things: T, bodies: own.bodies.read, soak, time: own.time.read, truth, known }),
     turns = turnsOf({ things: T, soak, truth, known }),
@@ -152,6 +153,7 @@ export const wire = (land, { seed, strict }) => {
       first,
       see,
       /* 두 점 사이에 무엇이 있나 */ between: amid,
+      scents: scentsOf({ things: T, kinds: known.kinds, truth, time: own.time.read, breeze, between: amid, mouth: see.mouth }),
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
       muffles,
@@ -168,6 +170,7 @@ export const wire = (land, { seed, strict }) => {
       seat: hold.seat,
       root: hold.root,
       now: hold.now,
+      rides: hold.rides,
       soil: hold.earth,
       nicks,
       lift: hold.lift,
@@ -204,9 +207,24 @@ export const wire = (land, { seed, strict }) => {
       // 물과 불:
       rain,
       banks,
-      breeze,
-      // 그 점의 공기 { v 스치는 빠르기(m/s), v2 같은 가림으로 2m 높이의 바람(마르는 식이 읽는다), dir 스치는 쪽 [x, y, z], gust 몰아칠 때의 빠르기, T 온도(도), has 든 물의 압력(kPa), o2 산소의 몫, room 든 칸(한데면 null) }. k 거기 있는 것, go 그것이 가는 빠르기
-      air: (p, x) => ({ ...breeze.wind(p, x), T: room.at(p, own.time.read.now()), has: vapor(own.sky.read.air(own.time.read.now()), own.sky.read.dew(own.time.read.now())), /* 막힌 데의 공기 칸이 서기 앞까지는 어디나 바깥 공기다 */ o2: 0.21, room: room.cell(p) }),
+      // 그 점(또는 그 물건의 가운데)의 공기 { v 스치는 빠르기(m/s), v2 같은 가림으로 2m 높이의 바람(마르는 식이 읽는다), dir 스치는 쪽 [x, y, z], gust 몰아칠 때의 빠르기, T 온도(도), has 든 물의 압력(kPa), o2 산소의 몫, room 든 칸(한데면 null) }. k 거기 있는 것, go 그것이 가는 빠르기
+      air: (p, x) => {
+        const t = own.time.read.now(),
+          q = typeof p === 'number' ? T.at(p, t).p : p;
+        return {
+          ...(q === p ? breeze.wind(p, x) : breeze.on(p)),
+          get T() {
+            return room.at(q, t);
+          },
+          get has() {
+            return vapor(own.sky.read.air(t), own.sky.read.dew(t));
+          },
+          /* 막힌 데의 공기 칸이 서기 앞까지는 어디나 바깥 공기다 */ o2: 0.21,
+          get room() {
+            return room.cell(q);
+          },
+        };
+      },
       cloak,
       bonds,
       mantle,

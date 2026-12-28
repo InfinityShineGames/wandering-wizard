@@ -1,13 +1,12 @@
 // 익고 타는 것. 뜨거움이 겉에서 속으로 두께의 제곱만큼 늦게 들고, 굳는 성분은 제 온도를 넘은 데부터 굳는다. 마른 겉은 누렇게 되고 더 뜨거우면 검게 탄다
 // 얼마나 뜨거운지와 물이 김이 되는 것은 heat 가 센다. 불이 붙은 뒤는 burn 이 센다
-import { able, dies, pace, turned, warm } from '../0-kernel/stuff.js';
+import { able, dies, fronts, pace, turned, warm } from '../0-kernel/stuff.js';
 export const needs = {
   read: ['things.all', 'things.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now'],
   submit: ['things.lose', 'things.gain', 'things.turn', 'news.put'],
 };
 const /* 다 누레진 것을 1로, 이만큼까지 검어진다 */ BLACK = 3,
-  /* 숯이 되는 [온도, 초]: 300도의 얇은 것이 열 분이다(나무를 볶는 온도 200 ~ 300도의 값). 잠정 · 숯이 되어 드는 빠르기의 끝: 불 속의 나무가 한 분에 0.65mm(목구조 설계의 값) */ COALS = [200, 614400],
-  CHAR = 0.00065 / 60;
+  /* 숯이 되는 [온도, 초]: 300도의 얇은 것이 열 분이다(나무를 볶는 온도 200 ~ 300도의 값). 잠정 */ COALS = [200, 614400];
 export const make = (read, submit, truth, known) => {
   const { things, fire, time } = read;
   const one = (o, T, t) => {
@@ -35,7 +34,7 @@ export const make = (read, submit, truth, known) => {
     if (m.heat && coal > 0) {
       const char = truth.mats[known.kinds[o.kind].mat].char ?? 0,
         burnt = o.s.burnt ?? 0,
-        q = Math.min(T / (1 / coal + 1 / (CHAR * (1 / h[0] + 1 / h[1] + 1 / h[2]))), char ? Math.max(0, 1 - char - burnt) : 1);
+        q = Math.min(T / (1 / coal + 1 / fronts(h, truth.mats[known.kinds[o.kind].mat].dens)), char ? Math.max(0, 1 - char - burnt) : 1);
       if (!char && burnt + q >= 1 - Math.max(0.01, m.ash)) {
         const kg = things.kg(o.k),
           keep = kg * Math.max(0.01, m.ash);

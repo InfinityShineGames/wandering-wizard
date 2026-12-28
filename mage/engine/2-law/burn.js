@@ -40,7 +40,7 @@ export const make = (read, submit, truth, known) => {
     const m = mat(o),
       f = things.form(o.k),
       h = heap((f.kg * o.n * m.char) / 300 / o.n);
-    return [['things.shape', o.k, [{ ...h, fill: f.kg / (8 * h.h[0] * h.h[1] * h.h[2] * m.dens) }]]];
+    return [['things.shape', o.k, [{ ...h, /* 한 단이 여러 개로 갈리는 것은 모양이 단의 것이다 */ fill: (f.kg * (known.kinds[o.kind].per ?? 1)) / (8 * h.h[0] * h.h[1] * h.h[2] * m.dens) }]]];
   };
   // 모두 이 분의 처음을 보고 센 뒤에 함께 낸다: 먼저 센 것이 식은 것을 다음 것이 보면 번호가 샌다
   const minute = (T) => {
@@ -57,6 +57,10 @@ export const make = (read, submit, truth, known) => {
         { s, l, W, W0, ember } = from.burn.strength(f),
         u = from.bath(o.k)?.part ?? 0,
         T0 = o.s.heat;
+      /* 다 탄 것은 마지막 분의 열을 낸 뒤에 재가 된다 */ if (was >= 1 - ASH - 1e-6 || !(kg > 0)) {
+        todo.push([null, o, f.p]);
+        continue;
+      }
       /* 숯만 남은 채로 붙은 것은 먼저 무너져 앉는다 */ if (ember === 2 && f.ember !== 2) {
         todo.push([[['fire.turn', o.k, { W: Math.round(W), ember }], ...slump(o)], o.k]);
         continue;
@@ -77,11 +81,7 @@ export const make = (read, submit, truth, known) => {
         todo.push([[...ops, ['fire.out', o.k], ['things.turn', o.k, { heat: now - o.s.heat }]], o.k]);
         continue;
       }
-      /* 불꽃은 숯이 될 것을 남기고 타고, 숯불은 숯을 태운다 */ const d = ember === 2 ? (W * T) / (kg * COAL) : Math.min((W * T * (ember ? 1 : 1 - char)) / (kg * heat * (ember ? 1 : 1 - coal)), 1 - char - was);
-      if (was + d >= 1 - ASH - 1e-6 || !(kg > 0)) {
-        todo.push([null, o, f.p]);
-        continue;
-      }
+      /* 불꽃은 숯이 될 것을 남기고 타고, 숯불은 숯을 태운다 */ const d = Math.min(1 - ASH - was, ember === 2 ? (W * T) / (kg * COAL) : Math.min((W * T * (ember ? 1 : 1 - char)) / (kg * heat * (ember ? 1 : 1 - coal)), 1 - char - was));
       const hot = now - o.s.heat,
         red = was + d >= 1 - char - 1e-9 ? 2 : ember;
       ops.push(['things.turn', o.k, { burnt: d, ...(Math.abs(hot) > 1 ? { heat: hot } : {}) }, truth.why.burn]);

@@ -67,6 +67,17 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     }
     return L;
   };
+  // 얹힌 것이 지금도 제 밑의 것에 얹혀 있나. 밑의 것이 놓였든 들렸든 걷든 같다: 위를 보는 데에 닿았고, 그 데가 문질림보다 덜 기울었다
+  const rides = (k) => {
+    const on = things.of(k).at.on,
+      u = Math.sqrt(rub(k) * rub(on));
+    return boxes(k).some((b) =>
+      boxes(on).some((c) => {
+        const t = touch(b, c);
+        return t && (t.d > -NEAR || t.n[1] > 0.95) && t.n[1] * Math.sqrt(1 + u * u) >= 1;
+      }),
+    );
+  };
   // 물건 k 의 i 째 조각의 겉의 재질과, 그것이 지금 버티는 세기
   const skin = (k, i = 0) => truth.mats[truth.kinds[things.of(k).kind]?.rind?.mat] ?? mat(things.of(k), i);
   const now = (k, i, how) => nowOf(skin(k, i), things.of(k).s, how);
@@ -166,7 +177,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       s = spun(k),
       how = { per: K.per, d: things.grain(k), rub: rub(k) };
     /* 포갠 것은 하나씩 꼬인다. 여기서 주는 것은 하나의 몫이다 */ if (s) return strandOf(f, truth.mats[K.mat], { ...how, spun: { t: s.t, part: Math.min(1, s.W / s.t.J) / Math.max(1, o.n) } });
-    const at = o.kind;
+    const at = `${o.kind} ${how.d}`;
     let L = CORDS.get(f);
     if (!L) CORDS.set(f, (L = new Map()));
     if (!L.has(at)) L.set(at, strandOf(f, truth.mats[K.mat], how));
@@ -355,5 +366,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
-  return { flex, jolt, behind, named, skin, now, bed, earth, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, strand, braid, spun, inner, spot, boxes, rub, mat };
+  return { flex, jolt, behind, named, rides, skin, now, bed, earth, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, strand, braid, spun, inner, spot, boxes, rub, mat };
 };

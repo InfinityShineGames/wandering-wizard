@@ -7,5 +7,5 @@ for (const kind of ['고기', '큰고기']) for (const sky of ['맑음']) for (c
   w.own.things.do.turn(w.find(kind).k, { rot: 0.6 });
   w.run(2);
   const v = w.bench.from.sense?.round?.(w.k(1)) ?? (w.log[1] ?? []).findLast((v) => v.things) ?? {};
-  console.log(kind, sky, start / 3600 + '시', d + 'm', '밝기', w.bench.from.see.lit([0, 0.1, d], w.own.time.read.now()).toFixed(4), '냄새', JSON.stringify(v).match(/"smell":\{[^}]*\}/g)?.join(' ') ?? '없음');
+  console.log(kind, sky, start / 3600 + '시', d + 'm', '밝기', w.bench.from.see.lit([0, 0.1, d], w.own.time.read.now()).toFixed(4), '냄새', JSON.stringify(v).match(/"smell":\{[^}]*\}/g)?.join(' ') ?? '없음', '공기에서', JSON.stringify(v.smells ?? '칸 없음'));
 }

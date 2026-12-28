@@ -599,10 +599,10 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
   return {
     read,
     do: doing,
-    // 할 수 있나. 같은 것에 걸린 n 은 제출이 미리 더해 온다
+    // 할 수 있나. 같은 것에 걸린 n 은 제출이 미리 더해 온다. all 은 옮기고 없애는 것을 모두 더한 만큼
     can: {
       // 가는 데가 있고, 제 속이나 제 위가 아니고, 들어갈 만큼이고, 온전한 것을 쪼개지 않나
-      move: (k, n, from, to) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && same(M.get(k).at, from) && !!to && holderOf(to).every((h) => (M.has(h) || to.twig !== undefined) && !inside(h, k) && !eaten(h)) && (to.in === undefined || fits(k, n, to.in)) && (to.gut !== undefined || piece(k, n)),
+      move: (k, n, from, to, all = n) => M.has(k) && n > 0 && M.get(k).n >= all - 1e-9 && same(M.get(k).at, from) && !!to && holderOf(to).every((h) => (M.has(h) || to.twig !== undefined) && !inside(h, k) && !eaten(h)) && (to.in === undefined || fits(k, n, to.in)) && (to.gut !== undefined || piece(k, n)),
       turn: (k) => M.has(k),
       gain: (th) => !!known.kinds[th.kind] && th.n > 0,
       lose: (k, n, from) => M.has(k) && n > 0 && M.get(k).n >= n - 1e-9 && (!from || same(M.get(k).at, from)),

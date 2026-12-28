@@ -71,7 +71,7 @@ const P = {
   }],
   잠김: ['10L 통에 물을 거의 안 먹는 고기 2kg. 짝: 함께 든 물이 0 · 0.04 · 0.06 · 0.3 · 6kg(고기가 다 잠기는 것은 6뿐이다). 짐작: 0.05kg을 넘는 순간 통째로 잠긴 것이 되어, 바닥에 깔린 물 한 홉과 가득한 물이 똑같이 썩음을 늦춘다', () => {
     for (const kg of [0, 0.04, 0.06, 0.3, 6]) {
-      const w = scene([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '고기', at: { in: 0 } }, ...(kg ? [{ kind: '물', n: kg, at: { in: 0 } }] : [])], { sky: { wind: 0, air: { day: 20, night: 20 }, damp: 19 }, more: { kinds: { 고기: { mat: '살코기', parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.1] }] } }, mats: { 살코기: { dens: 1000, hard: 3e5, lead: 0.4, c: 3500, sip: 0.002, dry: 0.05 } }, truth: { 고기: { of: L.brook.truth.kinds.마.of ?? L.brook.truth.mats[L.brook.known.kinds.마.mat].of, guard: 0, leak: 0 } } } });
+      const w = scene([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '고기', at: { in: 0 } }, ...(kg ? [{ kind: '물', n: kg, at: { in: 0 } }] : [])], { sky: { wind: 0, air: { day: 20, night: 20 }, damp: 19 }, more: { kinds: { 고기: { mat: '살코기', parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.1] }] } }, mats: { 살코기: { dens: 1000, hard: 3e5, lead: 0.4, c: 3500, sip: 0.002, wick: 0.05 } }, truth: { 고기: { of: L.brook.truth.kinds.마.of ?? L.brook.truth.mats[L.brook.known.kinds.마.mat].of, guard: 0, leak: 0 } } } });
       w.run(60);
       const k = all(w, '고기')[0].k, B = w.bench.from.bath(k);
       w.run(6 * 3600);

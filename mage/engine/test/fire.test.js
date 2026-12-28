@@ -20,7 +20,7 @@ test('화덕의 가지는 난 열만큼만 준다. 다 타면 숯이 남고, 숯
   w.run(1800);
   const [f] = w.fires(),
     b = o().s.burnt;
-  ok.ok(f.W > 3000 && f.W < 4000, String(f.W));
+  /* 1.5kg 이 한 시간 남짓 불꽃으로 탄다: 한 분에 겉이 0.65mm 드는 나무 */ ok.ok(f.W > 4000 && f.W < 5600, String(f.W));
   /* 30분 동안 낸 열이 준 무게의 열과 맞다 */ const J = f.W * 1800,
     lost = m - w.T.dry(o().k);
   ok.ok(Math.abs(J / lost / 1.6e7 - 1) < 0.1, `${J / lost}`);
