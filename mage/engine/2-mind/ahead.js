@@ -2,7 +2,7 @@
 // 분과 느낌까지만 센다. 그것이 얼마나 못 견딜 것인지는 price.js 다
 import { gap } from './memory.js';
 import { darkAt } from '../0-kernel/day.js';
-import { LATE, GULP, BITES } from './recall.js';
+import { AWAY, LATE, GULP, BITES } from './recall.js';
 import { once } from './once.js';
 import { REACH } from './trust.js';
 import { overlap } from '../0-kernel/shape.js';
@@ -152,7 +152,7 @@ export const make = (C, X, R, B) => {
     }
     return best;
   };
-  const rates = (m, T, p, pose, sk, { bed, wrap, extra } = {}) => {
+  const rates = (m, T, p, pose, sk, { bed, wrap, extra, free } = {}) => {
     const e = { ...bare(m, pose, sk) },
       add = (q) => {
         for (const n in q ?? {}) e[n] = (e[n] ?? 0) + q[n];
@@ -164,7 +164,7 @@ export const make = (C, X, R, B) => {
       const d = gap(t.p, p);
       if (d < far) by(t.kin, d);
     }
-    for (const s of borne(m)) by(s.kin, gaps(m, s.kin)[0] ?? 0);
+    for (const s of borne(m)) if (!free || s.hand === undefined) by(s.kin, 0);
     if (extra) by(extra.kin, gap(extra.p, p));
     if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
     if (pose === 'lie') {
@@ -225,11 +225,12 @@ export const make = (C, X, R, B) => {
           k = A.same(i);
         if (!t) continue;
         const go = walk(m, from, t.p);
-        if (!gaps(m, i).length) L.push({ p: aside(t.p, from, band(i, 0)), pose: 'sit', min: go, odd: 'n ' + k + ' ' + band(i, 0) });
+        if (!gaps(m, i).length) L.push({ p: aside(t.p, from, AWAY[0]), pose: 'sit', min: go, odd: 'n ' + k + ' ' + AWAY[0] });
         if (flows(t.s) || t.s.shore) continue;
         if (!laidOn(m, i, 'under') && !topped(T, t)) L.push({ p: t.p, pose: 'lie', bed: t, min: (go + HAND) * X.odds(m, 'pose', t.p) - HAND, odd: 'u ' + k });
         if (!laidOn(m, i, 'over') && A.grips(i)) L.push({ p: from, pose: 'lie', wrap: t, min: hard(m, 'grip', t, go) + HAND, odd: 'o ' + k });
       }
+    /* 쥔 것이 몸을 달라지게 하면, 놓고 그렇게 있는 것도 견준다 */ if (from === m.self.p && borne(m).some((s) => s.hand !== undefined && gaps(m, s.kin).length)) L.push(...[{ p: from, pose: m.self.pose, min: 0 }, ...L].filter((o) => !o.wrap && !o.make).map((o) => ({ ...o, free: 1, min: o.min + HAND })));
     return L;
   };
   const aside = (p, from, d) => {
