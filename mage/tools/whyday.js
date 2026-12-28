@@ -151,7 +151,7 @@ const strange = (p) => {
     if (worse && o) S.push(`${isare(worse.g)} ${R0(worse.s)} 아닌 ${R0(worse.z)}까지 갈 줄 알면서 ${o.s - o.z >= 1 ? `${j(NAME[o.g], '을/를')} ${R0(o.s)} 아닌 ${ro(R0(o.z))} 하려고` : `그 뒤로 ${j(NAME[o.g], '을/를')} 덜 견디려고`} 골랐다. 값을 매기는 셈이 이상해 보인다`);
     else if (c.still && !o && E.some((q) => q.z - q.s >= 5)) S.push(`나아질 줄 아는 느낌이 없고, ${isare(E.find((q) => q.z - q.s >= 5).g)} 늘 줄 알면서 골랐다`);
   }
-  /* 느낌 하나가 100까지 간 채로 하루를 견디는 것보다 큰 값이면 셈이 터진 것이다 */ const burst = E.filter((q) => Math.abs(q.up) > 144000).sort((a, b) => Math.abs(b.up) - Math.abs(a.up))[0]; if (burst) S.push(`${NAME[burst.g]} 하나를 ${worth(Math.abs(burst.up))} ${burst.up > 0 ? '덜' : '더'} 견딘다고 쳤다. 값을 매기는 셈이 이상해 보인다`);
+  /* 느낌 하나가 100까지 간 채로 하루를 견디는 것보다 큰 값이면 셈이 터진 것이다 */ const burst = E.filter((q) => Math.abs(q.up) > 144000).sort((a, b) => Math.abs(b.up) - Math.abs(a.up))[0]; p.burst = burst ? 1 : undefined; if (burst) S.push(`${NAME[burst.g]} 하나를 ${worth(Math.abs(burst.up))} ${burst.up > 0 ? '덜' : '더'} 견딘다고 쳤다. 값을 매기는 셈이 이상해 보인다`);
   if (p.less) S.push(`「${act(p.less, p)}」부터 하는 것이 ${worth(c.sum - p.less.sum)} 덜 견디는데 이것을 골랐다`);
   return S;
 };
