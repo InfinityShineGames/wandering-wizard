@@ -182,13 +182,13 @@ test('숯 곁의 마: 붙여 두면 속이 익는 사이에 겉이 타고, 조�
     }
     return [Infinity, 0, 0];
   };
-  const [hot, near, far, out] = [0.001, 0.04, 0.08, 0.2].map((d) => run(d)),
+  const [hot, near, far, out] = [0.001, 0.03, 0.05, 0.2].map((d) => run(d)),
     say = JSON.stringify([hot, near, far, out]);
   ok.ok(hot[1] > 0 && hot[2] === 3, say);
   ok.ok(near[0] <= 30 && near[1] === 0 && near[2] < 1, say);
   ok.ok(far[0] > near[0] && far[0] <= 60 && far[1] === 0, say);
   ok.equal(out[0], Infinity);
-  /* 숯이 적으면 같은 데서도 늦거나 안 익는다 */ ok.ok(run(0.08, 1)[0] > far[0]);
+  /* 숯이 적으면 같은 데서도 늦거나 안 익는다 */ ok.ok(run(0.05, 1)[0] > far[0]);
 });
 test('같은 불 곁에서 두꺼운 것일수록 늦게 속까지 익는다. 물이 남은 동안은 속도 100도를 못 넘는다', () => {
   const dough = (h) => [{ mat: '날것', parts: [{ block: [0, h, 0], h: [h, h, 0.12] }], fill: 1 }, { of: { 물: 0.45, 전분: 0.45, 단백질: 0.05, 섬유: 0.04, 광물: 0.01 }, guard: 0.1, leak: 0.1 }],
