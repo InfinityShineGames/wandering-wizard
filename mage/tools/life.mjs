@@ -274,7 +274,7 @@ export const telling = (n) => n.say ? `${n.say}: ${Math.round((Date.now() - n.st
   put(NOW, JSON.stringify({ key, at, pid: p.pid, start: Date.now() }));
   return `${at}의 하루를 뒤에서 재기 시작했다. 마당 둘에 10분쯤 걸린다. 다 되면 검토를 띄우거나 table 할 때 docs/life.json 에 든다`;
 };
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+if (fs.existsSync(process.argv[1] ?? '') && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const [cmd, x, y] = process.argv.slice(2),
     stop = (s) => (console.error(s), process.exit(1)),
     commit = (q) => git('rev-parse', '--short', (q ?? 'HEAD') + '^{commit}'),

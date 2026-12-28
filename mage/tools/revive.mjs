@@ -62,7 +62,7 @@ const HOME = fileURLToPath(new URL('../', import.meta.url)),
     d = json(raw, null);
   return { i, yard: y, why: rec.yards[y].broke, hour: d?.broke ? (d.broke.t - d.t0) / 3600 : rec.yards[y].lived, save: fs.existsSync(raw + '.save') ? raw + '.save' : null };
 };
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+if (fs.existsSync(process.argv[1] ?? '') && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const [cmd, a, b, c] = process.argv.slice(2),
     stop = (s) => (console.error(s), process.exit(1));
   try {
