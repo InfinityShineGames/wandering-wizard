@@ -1,5 +1,5 @@
 // 물성만 바꾼 짝(흩뜨린 마당의 작은 판, life.test 의 day). node r35/props2.mjs
-import { day, eve, tale, kindsOf } from '../engine/test/lives.js';
+import { day, eve, tale, kindsOf } from '../../engine/test/lives.js';
 const big = (k, s, x = {}) => { const K = structuredClone(kindsOf(k)); return { ...K, ...x, parts: K.parts.map((p) => ({ ...p, ...(p.block ? { block: p.block.map((v) => v * s), h: p.h.map((v) => v * s) } : {}), ...(p.rod ? { rod: p.rod.map((q) => q.map((v) => v * s)), r: p.r * s } : {}) })) }; };
 const P = {
   '원본': [day, { H: 8 }],

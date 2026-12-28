@@ -1,6 +1,6 @@
 // 잘못 안 것이 고쳐지나. 사흘. node r35/false.mjs
 import { yard, line, g, know, RAW } from './kit.mjs';
-import { gulp } from '../engine/test/lives.js';
+import { gulp } from '../../engine/test/lives.js';
 const W = [2, 3, 4];
 const M = {
   '물을 마시면 앓더라(+90)': { mut: (l) => W.forEach((i) => gulp(l, i).push({ what: 'sick', rate: 22.5, for: 14400 })) },
