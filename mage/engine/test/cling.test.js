@@ -253,3 +253,32 @@ test('비탈에서는 오르막이 느리고 내리막은 막히지 않는다. �
   ok.ok(L.every(([a, b], i) => b > 1.4 && a <= b + 0.05 && (!i || a <= L[i - 1][0] + 1e-9)), say);
   ok.ok(L[0][0] > 1.5 && L[3][0] < 0.5 * L[0][0] && L[4][0] < 0.05, say);
 });
+// 기울기 s 의 비탈 10m 를 여느 쪽으로 걸어 다 가는 데 드는 초. path 가 가운데 점들이면 길을 그렇게 나눠 준다. 다 못 가면 null
+const climb = (s, { pace = 0.3, up = 1, cuts = 0, soak = 0 } = {}) => {
+  const y = (x) => -s * (8 - x),
+    dips = Array.from({ length: 1024 }, (_, i) => ((x) => [x, -7.75 + 0.5 * Math.floor(i / 32), -100 * y(x)])(-7.75 + 0.5 * (i % 32))),
+    [a, b] = up ? [-5, 5] : [5, -5],
+    w = live(yard('sky', { dips, people: [one(1, [a, y(a), 0.25], { dir: [up ? 1 : -1, 0] })], ...(soak ? { sky: { rain: 20, wind: 1 } } : {}) }), { plans: { 1: [[{ act: { do: 'rest' }, for: soak + 1 }, { act: { do: 'go', path: Array.from({ length: cuts + 1 }, (_, i) => a + ((b - a) * (i + 1)) / (cuts + 1)).map((x) => [x, y(x), 0.25]), pace } }, { act: { do: 'rest' }, for: 9999 }]] } });
+  w.run(soak + 1);
+  for (let t = 1; t < 400; t++) {
+    w.run(1);
+    if (Math.abs(here(w, w.k(1))[0] - b) < 0.05) return t;
+  }
+  return null;
+};
+test('오르막 10m에 드는 초는 기울기를 따라 이어져 는다. 발이 조금 모자란다고 서지 않는다. 젖은 땅에서도 같다', () => {
+  /* 물기 0.4인 흙과 살의 문질림 0.62, 걸음에 드는 0.17 √(빠르기)에서: 1.35m/s 걸음은 기울기 0.42부터 느려진다 */ const L = [0, 0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 0.55].map((s) => climb(s)),
+    say = JSON.stringify(L);
+  ok.ok(L.every((v) => v !== null) && L.slice(0, 5).every((v) => v <= L[0] + 3), say);
+  ok.ok(L.every((v, i) => !i || v >= L[i - 1]) && L[5] < 2.5 * L[4] && L[6] < 4 * L[5] && L[7] > 1.5 * L[6], say);
+  /* 뛰면 더 일찍 느려지되 걷는 것보다 늦지는 않다 */ const R = [0.2, 0.3, 0.45].map((s) => climb(s, { pace: 1 }));
+  ok.ok(R[0] <= 5 && R[1] <= 8 && R[2] <= L[5] + 1, JSON.stringify(R));
+  const W = [0.05, 0.1, 0.15, 0.2].map((s) => climb(s, { soak: 1800 }));
+  ok.ok(W[1] <= W[0] + 2 && W[2] < 2.5 * W[0] && W[3] < 8 * W[0], JSON.stringify(W));
+});
+test('길을 어떻게 떼어 주든 든 초가 같다', () => {
+  for (const s of [0.2, 0.45, 0.5]) {
+    const L = [0, 1, 4, 19].map((cuts) => climb(s, { cuts }));
+    ok.ok(Math.max(...L) - Math.min(...L) <= 2, s + ' ' + JSON.stringify(L));
+  }
+});
