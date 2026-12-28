@@ -27,6 +27,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
     IN = new Float64Array(NN) /* 한 분에 스미는 만큼(m) */,
     HOLD = new Float64Array(NN),
     F = new Float64Array(NN),
+    FED = new Float64Array(NN) /* 땅심: 질소가 본디보다 많고 적은 만큼(kg) */,
     /* 0 땅 · 1 흐르는 물길 · 2 땅의 끝과 섬 밖 */ KIND = new Uint8Array(NN),
     R = { wall: 0, floor: 0 },
     /* 디딜 면이나 물이 막는 데가 바뀐 칸을 난 차례로. 저장하지 않는다 */ LOG = { from: 0, L: [] };
@@ -107,6 +108,18 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       LOG.from += 4096;
     }
   };
+  // 가운데가 둘레 r 안에 드는 칸들. 적어도 그 점의 칸 하나
+  const round = (x, z, r) => {
+    const L = [],
+      c0 = cellOf(x, z);
+    for (let i = Math.floor((x - r + half) / C); i <= Math.floor((x + r + half) / C); i++)
+      for (let j = Math.floor((z - r + half) / C); j <= Math.floor((z + r + half) / C); j++) {
+        const a = (i + 0.5) * C - half - x,
+          b = (j + 0.5) * C - half - z;
+        if (i >= 0 && j >= 0 && i < N && j < N && a * a + b * b <= r * r) L.push(j * N + i);
+      }
+    return L.length || c0 < 0 ? L : [c0];
+  };
   const read = {
     N,
     C,
@@ -176,6 +189,8 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       return L;
     },
     dug: (c) => D[c],
+    // 둘레 r 안의 땅심(kg)
+    fed: (x, z, r = 0) => round(x, z, r).reduce((s, c) => s + FED[c], 0),
     dens,
     // 개울에 흐르는 양(m³/s)
     flows: () => Q,
@@ -204,6 +219,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       // L 이 0보다 작으면 떠내는 것
       pour: (c, L) => c >= 0 && c < NN && W[c] * KG + L >= -1e-6,
       bake: (c) => c >= 0 && c < NN,
+      feed: () => true,
     },
     do: {
       dig: (c, m) => {
@@ -217,6 +233,11 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         const was = W[c];
         W[c] = Math.max(0, was + L / KG);
         wade(c, was);
+      },
+      // 둘레 r 안의 땅에 질소가 kg 만큼 들거나 빠진다
+      feed: (x, z, r, kg) => {
+        const L = round(x, z, r);
+        for (const c of L) FED[c] += kg / L.length;
       },
       // 열이 고인 물과 흙을 말린다(kg)
       bake: (c, L) => {
@@ -357,7 +378,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         }
         return L;
       };
-      return { up: UP, q: Q, dug: run(D), water: run(W), damp: run(G) };
+      return { up: UP, q: Q, dug: run(D), water: run(W), damp: run(G), fed: run(FED) };
     },
     load: (o) => {
       const put = (A, L) => {
@@ -374,6 +395,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
       put(D, o.dug);
       put(W, o.water);
       put(G, o.damp);
+      put(FED, o.fed ?? [[0, NN]]);
       R.wall++;
       R.floor++;
       LOG.from += LOG.L.length + 1;

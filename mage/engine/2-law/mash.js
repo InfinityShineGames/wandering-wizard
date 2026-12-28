@@ -34,7 +34,7 @@ export const make = (read, submit, truth, known) => {
       J = Math.max(0, knead - took * STIR) / (KNEAD * kg),
       /* 물이 안 맞으면 붙었던 것도 풀린다 */ knit = !(m.glue > 0) ? 0 : p > 0 ? Math.min(1, was + J * p) : Math.max(0, was - J),
       dens = truth.mats[K.mat].dens,
-      /* 물까지 섞인 무게와 그 속 */ water = things.own(o.k) + wet + took,
+      /* 물까지 섞인 무게와 그 속 */ water = (things.own(o.k) + wet + took) / (1 - (o.s.burnt ?? 0)),
       M = kg * (1 - m.sap) + water,
       up = slump(M / dens, dens, things.stands(o.k, took, knit));
     if (took) ops.push(['things.lose', sea.k, took, sea.at]);

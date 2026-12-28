@@ -234,7 +234,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
     if (!o) throw new Error('없는 번호 ' + k);
     return o;
   };
-  /* 탄 만큼(burnt), 품은 물이 빠진 만큼(sere) 가벼워진다. n 은 싱싱할 때의 양이다 */ const lean = (o, f) => o.n * f.kg * (1 - (o.s.burnt ?? 0)) * (1 - (o.s.sere ?? 0) * mixOf(o).sap);
+  /* 탄 만큼(burnt), 품은 물이 빠진 만큼(sere), 썩히는 것이 먹은 만큼(rot) 가벼워진다. n 은 싱싱할 때의 양이다 */ const lean = (o, f) => o.n * f.kg * (1 - (o.s.burnt ?? 0)) * (1 - (o.s.sere ?? 0) * mixOf(o).sap - (o.s.rot ?? 0) * mixOf(o).wanes);
   /* 겉과 틈에 머금을 수 있는 물. 품은 물이 빠져도 그 그릇은 그대로다 */ const sipOf = (o) => {
     const K = known.kinds[o.kind],
       v = truth.mats[K.mat].sip ?? 0;

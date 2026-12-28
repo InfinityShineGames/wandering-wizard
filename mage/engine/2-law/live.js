@@ -1,7 +1,7 @@
 // 몸이 산다. 60초마다 허기 · 목마름 · 졸림 · 때가 흐르고, 먹은 것이 삭고, 누워 쉬다 졸리면 잠든다. 추위와 젖음은 chill 과 wet 이 센다
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'bodies.all', 'time.now', 'from.see', 'from.under'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'things.mix', 'bodies.all', 'time.now', 'from.see', 'from.under'],
   submit: ['things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
 };
 import { eyeOf } from '../0-kernel/arm.js';
@@ -13,6 +13,7 @@ const ROUSE = { thirst: 85, full: 85, hunger: 92, sore: 60 },
   /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만큼. 앉은 널에서 두 시간이면 자리를 고쳐 앉는다 · 움직이거나 무른 데 누우면 한 분에 풀리는 만큼 · 추우면 잠이 이만큼까지 얕다. 잠정 */ ACHE = 25,
   EASE = { act: 1, soft: 0.25 },
   SHALLOW = 0.4,
+  /* 나올 때는 반쯤 삭아 있다 */ HALF = 0.5,
   /* 배에 이만큼도 안 남으면 마저 내려간다(kg) */ CRUMB = 0.001;
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 // 못 견디게 된 만큼. 18까지는 아무렇지 않다. 지금 엔진의 식
@@ -57,7 +58,7 @@ export const make = (read, submit, truth) => {
           if (!(e.kcal > 0) && left >= 1) return void gut.push(['things.turn', o.k, { spent: Math.min(1 - (o.s.spent ?? 0), n / o.n) }]);
           eaten.hunger += (e.kcal / truth.unit.kcal) * n;
           eaten.thirst += e.L * truth.unit.sip * n;
-          if (truth.dung && left > 0) gut.push(['things.lose', o.k, n * left, o.at], ['things.gain', { kind: truth.dung, n: n * left * each, s: { spent: 1, rot: 0.5 } }, { gut: b.k }]);
+          if (truth.dung && left > 0) gut.push(['things.lose', o.k, n * left, o.at], ['things.gain', { kind: truth.dung, n: (n * left * each) / (1 - HALF * things.mix(truth.dung).wanes), s: { spent: 1, rot: HALF } }, { gut: b.k }]);
           const rest = truth.dung ? n * (1 - left) : n;
           if (rest > 1e-12) gut.push(['things.lose', o.k, rest, o.at, truth.why.body]);
         });

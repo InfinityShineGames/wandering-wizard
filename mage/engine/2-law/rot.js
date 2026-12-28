@@ -1,7 +1,8 @@
 // 썩는다. 먹을 것이 든 만큼, 쓸 수 있는 물만큼, 따뜻한 만큼 빠르고, 성한 껍질과 살아 있음이 막는다. 얼면 멈추고, 마르면 멈추고, 단것은 물을 붙들어 안 썩는다
-// 다 썩은 것은 서서히 흙이 된다. 살아 달려 있는 것은 상하지 않는다
-import { damp, free, warm } from '../0-kernel/stuff.js';
-export const needs = { read: ['things.of', 'things.all', 'things.at', 'things.mix', 'things.damp', 'things.form', 'things.still', 'bodies.of', 'time.now', 'sky.air', 'sky.sun', 'from.covers', 'from.bath'], submit: ['things.turn', 'things.lose'] };
+// 썩히는 것이 먹은 만큼 가벼워진다. 삭은 것은 부스러져, 젖은 땅에 닿았으면 흙이 된다. 살아 달려 있는 것은 상하지 않는다
+import { BURY } from '../0-kernel/soil.js';
+import { damp, free, manure, warm } from '../0-kernel/stuff.js';
+export const needs = { read: ['things.of', 'things.all', 'things.at', 'things.mix', 'things.damp', 'things.form', 'things.still', 'things.kg', 'ground.y', 'ground.moist', 'bodies.of', 'time.now', 'sky.air', 'sky.sun', 'from.covers', 'from.bath'], submit: ['things.turn', 'things.lose', 'ground.feed'] };
 const HOUR = 3600,
   DAY = 24,
   /* 20도에서 다 드러난 젖은 먹을 것이 하루에 썩는 몫. 잘라 익힌 채소가 사흘이면 못 먹는다. 옛 자료의 예순네 줄과 차례를 맞췄다. 잠정 */ RATE = 0.35,
@@ -9,10 +10,10 @@ const HOUR = 3600,
   /* 물에 잠기면 숨이 모자라 이만큼으로 준다 · 젖은 겉은 막는 것을 이만큼 무르게 한다. 잠정 */ SUNK = 0.5,
   SOFT = 0.5,
   /* 머금은 물이 이만하면 겉이 다 젖은 것이다. 잠정 */ FILM = 0.2,
-  /* 얼면 한 시간에 이만큼 죽는다. 다 썩은 것이 하루에 흙이 되는 몫(옛 자료의 거름 0.12). 잠정 */ FROST = 0.5,
-  MELT = 0.12;
+  /* 얼면 한 시간에 이만큼 죽는다. 땅에 닿은 것으로 치는 틈(m). 잠정 */ FROST = 0.5,
+  TOUCH = 0.05;
 export const make = (read, submit, truth) => {
-  const { things, bodies, time, sky, from } = read;
+  const { things, bodies, time, sky, ground, from } = read;
   return {
     run: () => {
       const t = time.now();
@@ -40,9 +41,15 @@ export const make = (read, submit, truth) => {
           a = own + (1 - own) * (sunk ? 1 : Math.min(1, (o.s.wet ?? 0) / FILM)),
           v = (RATE / DAY) * m.food * damp(a) * warm(T) * (1 - guard) * (sunk ? SUNK : 1);
         if (v > 1e-7 && rot < 1) d.rot = Math.min(1 - rot, v);
-        if (Object.keys(d).length) submit([['things.turn', k, d]], k);
-        /* 삭은 것은 땅에서 비와 벌레가 데려간다. 덜 삭은 것은 아직 한 덩이라 거의 안 줄어든다 */ const gone = m.old + (1 - m.old) * (m.food > 0 ? rot * rot * rot * rot : 0);
-        if (gone > 0.01 && things.still(k) && o.at.on === undefined && !bodies.of(k)) submit([['things.lose', k, Math.min(o.n, (o.n * MELT * gone * warm(T)) / DAY + 1e-6), o.at, truth.why.soil]], k);
+        if (Object.keys(d).length) submit([['things.turn', k, d, truth.why.rot]], k);
+        /* 반 넘게 삭으면 부스러지고, 부스러진 것은 닿은 땅이 젖고 따뜻한 만큼 흙에 섞여 그 칸의 땅심이 된다. 껍질과 뼈처럼 재가 될 것만 남는 것은 그대로다 */ const now = things.of(k),
+          loose = m.old + (1 - m.old) * Math.max(0, 2 * (now.s.rot ?? 0) - 1);
+        if (loose > 0 && m.ash < 0.5 && !bodies.of(k) && things.still(k) && o.at.on === undefined && p[1] + f.lo[1] - (ground.y(p[0], p[2]) ?? -1e9) < TOUCH) {
+          const each = things.kg(k) / now.n,
+            area = (f.hi[0] - f.lo[0]) * (f.hi[2] - f.lo[2]) * (f.flows ? 1 : now.n),
+            n = Math.min(now.n, (BURY * area * loose * ground.moist(p[0], p[2]) * warm(air)) / DAY / each);
+          if (n > 1e-9) submit([['things.lose', k, n, now.at, truth.why.soil], ['ground.feed', p[0], p[2], 0, manure(m, now.s) * f.kg * n]], k);
+        }
       }
     },
   };

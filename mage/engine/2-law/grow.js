@@ -2,26 +2,25 @@
 // 셋보다 많은 함수를 제출하는 까닭: 포기 하나의 한 시간이라 떼면 같은 포기를 여러 번 훑는다
 import { chance } from '../0-kernel/rand.js';
 import { NOTURN } from '../0-kernel/shape.js';
-import { manure } from '../0-kernel/stuff.js';
+import { DUNG, lean, ROOT } from '../0-kernel/soil.js';
 export const needs = {
-  read: ['growth.all', 'things.of', 'things.kept', 'things.near', 'things.form', 'things.mix', 'things.load', 'things.at', 'things.still', 'bodies.of', 'ground.water', 'ground.y', 'ground.moist', 'time.now', 'time.seed', 'sky.wind'],
-  submit: ['growth.grow', 'growth.feed', 'growth.wilt', 'growth.reap', 'growth.seed', 'growth.bud', 'things.gain', 'things.lose', 'things.move'],
+  read: ['growth.all', 'things.of', 'things.kept', 'things.near', 'things.form', 'things.formOf', 'things.load', 'things.at', 'things.still', 'bodies.of', 'ground.water', 'ground.y', 'ground.moist', 'ground.fed', 'time.now', 'time.seed', 'sky.wind'],
+  submit: ['growth.grow', 'growth.wilt', 'growth.reap', 'growth.seed', 'growth.bud', 'ground.feed', 'things.gain', 'things.lose', 'things.move'],
 };
 // 한 번에 세는 동안(초) · 물기가 이만하면 목이 마르다, 이만하면 바싹 말랐다. 볕 좋은 날이 네댓새 이어진 만큼(옛 자료의 닷새). 잠정 · 매달린 것을 떨어뜨리는 바람(m/s). 옛 grown.js 의 값
 const HOUR = 3600,
   THIRST = 0.15,
   PARCH = 0.02,
   GALE = 14,
-  /* 씨를 뿌려 포기 하나가 서는 데 드는 낟알(kg) · 땅심을 다 돌려놓는 질소(kg). 옛 자료의 한 뙈기 몫인 거름 0.4kg에 든 만큼 */ SEED = 0.3,
-  DUNG = 0.006,
-  /* 포기 하나가 손 닿게 뿌리를 뻗은 둘레(m). 잠정 */ ROOT = 0.9,
-  /* 이만한 무게가 얹히면 절반쯤 깔린다(kg) · 땅에 닿은 것으로 치는 틈(m). 잠정 */ CRUSH = 20,
-  TOUCH = 0.05;
-export const make = (read, submit, truth) => {
+  /* 씨를 뿌려 포기 하나가 서는 데 드는 낟알(kg) */ SEED = 0.3,
+  /* 볕을 하나도 못 받으면 이만큼(시간) 만에 죽는다. 풀밭에 널을 덮어 둔 동안. 잠정 */ DARK = 15 * 24,
+  /* 땅에 닿은 것으로 치는 틈(m). 잠정 */ TOUCH = 0.05;
+const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
+export const make = (read, submit, truth, known) => {
   const { growth, things, bodies, ground, time, sky } = read,
     why = truth.why;
   // 땅심이 덜한 만큼. 옛 엔진의 식
-  const rich = (o, g) => (g.poor ? g.poor.slope - ((g.poor.slope - g.poor.least) * o.poor) / 1.125 : 1),
+  const rich = (o, g) => (g.poor ? g.poor.slope - ((g.poor.slope - g.poor.least) * lean(ground.fed(o.p[0], o.p[2], ROOT))) / 1.125 : 1),
     thirst = (o, moist) => (!o.dry || moist >= THIRST ? 1 : moist >= PARCH || !o.dry.worst ? o.dry.times : o.dry.worst);
   const lying = (o, r, ok) => things.near(o.p, r, time.now()).filter((x) => x.at.p && x.at.twig === undefined && things.still(x.k) && !bodies.of(x.k) && ok(x));
   // 달린다. 가장 덜 달린 데에 하나씩
@@ -39,6 +38,14 @@ export const make = (read, submit, truth) => {
     p[1] = ground.y(p[0], p[2]) ?? o.p[1];
     return ['things.gain', { kind: g.kind, n: 1, s: g.s ?? {} }, { p, q: NOTURN }, why.come];
   };
+  // 물건 x 가 포기를 덮은 넓이 a(㎡)와 누르는 힘 press(Pa)
+  const over = (F, p, x, t) => {
+      const f = things.form(x.k),
+        q = things.at(x.k, t).p,
+        w = (i) => Math.max(0, Math.min(p[i] + F.hi[i], q[i] + f.hi[i]) - Math.max(p[i] + F.lo[i], q[i] + f.lo[i]));
+      return { a: w(0) * w(2), press: (things.load(x.k) * 9.8) / Math.max(1e-4, (f.hi[0] - f.lo[0]) * (f.hi[2] - f.lo[2])) };
+    },
+    /* 줄기가 땅을 채운 몫(fill)만큼이 받는다 */ stem = (kind) => ((K) => truth.mats[K.mat].hard * (truth.mats[K.mat].limp ?? 1) * (K.fill ?? 1))(known.kinds[kind]);
   const day = HOUR / 86400;
   const one = (o, t) => {
     const ops = [],
@@ -46,10 +53,14 @@ export const make = (read, submit, truth) => {
       moist = ground.moist(o.p[0], o.p[2]),
       L = things.kept(o.k).filter((x) => x.at.twig === o.k),
       many = (kind) => L.reduce((n, x) => (x.kind === kind ? n + x.n : n), 0);
-    /* 그 풀이 견디는 것보다 깊이 잠기거나, 땅에 얹힌 것에 깔린 채로는 시든다. 떠받쳐진 것은 닿지 않으므로 누르지 않는다. 살아남은 데서 다시 퍼진다 */ const base = o.of !== undefined ? things.of(o.of) : 1,
-      load = o.kind && o.of === undefined ? lying(o, 0.1, (x) => x.at.on === undefined && ((p) => p[1] + things.form(x.k).lo[1] - (ground.y(p[0], p[2]) ?? p[1]) < TOUCH)(things.at(x.k, t).p)).map((x) => things.load(x.k)).sort((a, b) => a - b).reduce((s, v) => s + v, 0) / CRUSH : 0,
-      sunk = o.kind && o.of === undefined ? Math.max(0, Math.min(1, deep / o.drowns - 1)) : 0,
-      hurt = 0.024 * sunk + (0.1 * load * load) / (1 + load * load),
+    const base = o.of !== undefined ? things.of(o.of) : 1,
+      F = !base || !o.kind ? null : o.of !== undefined ? things.form(o.of) : things.formOf(o.kind),
+      /* 숨 쉬는 데가 물 위에 있어야 산다. 키의 반이 잠기면 모자라기 시작해 다 잠기면 막힌다. 속으로 숨을 나르는 물풀은 제가 견디는 깊이(breathes)가 따로 있다 */ sunk = F ? Math.max(0, Math.min(1, deep / (o.breathes ?? F.hi[1] / 2) - 1)) : 0,
+      /* 땅에 닿아 이 풀을 덮은 것들. 산 몸도 같다. 떠받쳐진 것은 닿지 않는다 */ on = !F || o.of !== undefined ? [] : things.near(o.p, F.reach, t).filter((x) => x.at.p && x.at.twig === undefined && x.at.hung === undefined && things.still(x.k) && things.at(x.k, t).p[1] + things.form(x.k).lo[1] - o.p[1] < TOUCH).map((x) => over(F, o.p, x, t)).filter((x) => x.a > 0),
+      size = F && 4 * F.hi[0] * F.hi[2],
+      /* 덮인 잎은 볕을 못 받아 보름이면 말라 죽는다 */ dark = Math.min(1, sum(on.map((x) => x.a)) / (size || 1)),
+      /* 눌린 줄기는 누른 힘 ÷ 줄기가 받는 넓이가 제 단단함을 넘으면 꺾인다. 줄기마다 버티는 힘이 반쯤씩 다르다 */ snap = Math.min(1, sum(on.map((x) => (x.a / size) * Math.max(0, Math.min(1, x.press / (stem(o.kind) || 1) - 0.5))))),
+      hurt = Math.max(0.024 * sunk + dark / DARK, o.live + snap - 1),
       ill = !base ? o.live : hurt > 0.001 ? hurt : o.live > 0 && o.live < 1 ? -0.04 * day * (0.5 + o.live) : 0;
     if (ill) ops.push(['growth.wilt', o.k, ill]);
     /* 받치던 나무가 없어졌거나 센 바람이 불면 매달린 것이 떨어진다 */ const part = !base ? 1 : sky.wind() >= GALE && o.of !== undefined ? Math.min(0.6, (sky.wind() - 12) / 60) : 0;
@@ -68,7 +79,7 @@ export const make = (read, submit, truth) => {
           ops.push(['growth.reap', o.k, 1]);
         }
       } else if (o.crop && o.ripe && !o.crop.gives.some((g) => many(g.kind) > 1e-6)) {
-        /* 다 베어 냈다. 땅은 그만큼 여윈다 */ ops.push(['growth.reap', o.k, 0], ['growth.feed', o.k, o.crop.wears ?? 0]);
+        /* 다 베어 냈다. 땅은 그만큼 여윈다 */ ops.push(['growth.reap', o.k, 0], ['ground.feed', o.p[0], o.p[2], ROOT, -(o.crop.wears ?? 0) * DUNG]);
       } else if (o.crop && !o.sown) {
         /* 빈 자리의 젖은 흙에 하루를 누워 있던 낟알에서 싹이 난다 */ const S = lying(o, ROOT, (x) => x.kind === o.crop.gives[0].kind),
           lain = S.reduce((n, x) => n + x.n, 0) >= SEED && moist > 0.25;
@@ -98,18 +109,7 @@ export const make = (read, submit, truth) => {
         if (n > 0 && o.kind) ops.push(hang(o, g, n, L, g.spots));
         else for (let i = 0; i < n; i++) ops.push(lies(o, g, i, t));
       }
-      if (o.tires) ops.push(['growth.feed', o.k, o.tires * day]);
-    }
-    /* 썩은 것에서 나온 질소가 땅심을 돌려놓는다. 무엇이 썩은 것인지는 묻지 않는다 */ if (o.poor > 0.05) {
-      let left = o.poor;
-      for (const x of lying(o, ROOT, () => true)) {
-        const each = manure(things.mix(x), x.s) * things.form(x.k).kg,
-          n = each > 1e-6 ? Math.min(x.n, (left * DUNG) / each) : 0;
-        if (n <= 1e-9) continue;
-        ops.push(['things.lose', x.k, n, x.at, why.soil], ['growth.feed', o.k, (-n * each) / DUNG]);
-        left -= (n * each) / DUNG;
-        if (left <= 1e-9) break;
-      }
+      if (o.tires) ops.push(['ground.feed', o.p[0], o.p[2], ROOT, -o.tires * day * DUNG]);
     }
     return ops;
   };
