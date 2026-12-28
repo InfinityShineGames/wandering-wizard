@@ -70,7 +70,7 @@ test('마른 것은 안 썩고 젖으면 썩는다. 단것은 물을 붙들어 �
   ok.ok(rot('sky', '밀', { wet: 1 }, 1, '비') > 0.05);
   near(rot('river', '갈대'), 0);
   ok.ok(rot('river', '갈대', {}, 1, '비') > 0.02);
-  ok.ok(rot('river', '나물', { sere: 0.99, dead: 1 }) < 0.02 && rot('river', '나물', { sere: 0.99, dead: 1 }) < 0.1 * rot('river', '나물'));
+  /* 밤에 축축하면 도로 조금 젖는다 */ ok.ok(rot('river', '나물', { sere: 0.99, dead: 1 }) < 0.2 * rot('river', '나물'));
   ok.ok(rot('river', '마', { set: 1, dead: 1 }) > 5 * rot('river', '마'));
   /* 얼었다 녹은 것은 제 껍질로 막지 못한다 */ ok.ok(rot('river', '마', { dead: 1 }) > 5 * rot('river', '마'));
 });

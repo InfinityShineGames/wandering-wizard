@@ -8,9 +8,8 @@ const SEEM = 0.03,
   OVER = 0.1,
   STILL = 0.6,
   RUNS = 16,
-  /* 깊은 데로 빠지는 물은 스미는 빠르기의 이만한 몫. 옛 엔진의 풀밭 값 */ DEEP = 1 / 18,
-  /* 한 분에 마르는 두께(m): 그늘 · 볕. 옛 엔진의 값 */ DRY = 1e-6,
-  SUN = 4e-6;
+  /* 깊은 데로 빠지는 물은 스미는 빠르기의 이만한 몫. 옛 엔진의 풀밭 값 */ DEEP = 1 / 18;
+
 // ground { N 한 줄의 칸, C 한 칸(m), y 칸 가운데의 높이(cm), water 칸마다의 물 깊이(cm), wet 물의 이름, waters 물마다, rain 하늘에서 오는 물, soil 흙의 이름, path 길 지도 }
 export const make = ({ known: { ground: land }, truth = {} }) => {
   const { N, C } = land,
@@ -250,7 +249,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
         return { [why.air]: -(a + b) * KG };
       },
       // 물이 한 분을 산다. mm 한 시간에 내리는 비 · to 덮인 칸에 내린 비가 떨어지는 칸(-1 그대로) · drip part 그 가운데 새어 떨어지는 칸과 몫 · caught 그릇이 받아 간 비 [[칸, kg]] · E S 벽이 가른 데 · sun 볕(0 ~ 1). 바깥과 드나든 것을 까닭마다 돌려준다
-      flow: ({ mm = 0, to, drip, part, caught = [], E, S, sun = 0 } = {}) => {
+      flow: ({ mm = 0, to, drip, part, caught = [], E, S, dry = 0 } = {}) => {
         const n = { rain: 0, come: 0, gone: 0, deep: 0, air: 0 },
           was = Float64Array.from(W),
           r = mm / 60000;
@@ -343,7 +342,6 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
           for (let i = 0; i < RUNS; i++) if (spread({ N, O, Z, W, F, STAY: KIND, E, S }) < STILL) break;
         }
         // 땅의 끝에 닿은 물은 떠난다. 깊은 데로 빠지고 마른다
-        const a = DRY + SUN * sun;
         for (let c = 0; c < NN; c++) {
           if (KIND[c] === 1) continue;
           if (KIND[c] === 2) {
@@ -356,7 +354,7 @@ export const make = ({ known: { ground: land }, truth = {} }) => {
             G[c] -= m;
             n.deep += m;
           }
-          const m = Math.min(W[c] || G[c], a);
+          const m = Math.min(W[c] || G[c], dry);
           if (W[c]) W[c] -= m;
           else G[c] -= m;
           n.air += m;

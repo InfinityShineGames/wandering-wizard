@@ -218,18 +218,36 @@ test('볕에 넌 나물은 마르고, 비가 오거나 그릇에 담기면 안 �
     return w.all('나물')[0].s.sere ?? 0;
   };
   const sun = run(0);
-  ok.ok(sun > 0.4, String(sun));
-  ok.ok(run(1) < 0.05 && run(0, 1) < 0.1);
+  ok.ok(sun > 0.1, String(sun));
+  ok.ok(run(1) < 0.01 && run(0, 1) < 0.3 * sun, `${run(1)} ${run(0, 1)}`);
 });
-test('젖은 가지와 옷은 볕에 마르고, 물에 담긴 것은 마르지 않는다', () => {
-  const w = live(yard('brook', { first: [{ kind: '나뭇가지', at: { p: [0, 0, 0] }, s: { wet: 1 } }, { kind: '옷', at: { p: [2, 0, 0] }, s: { wet: 1 } }, { kind: '대야', at: { p: [4, 0, 0] } }, { kind: '개울물', n: 3, at: { in: 2 } }, { kind: '옷', at: { in: 2 }, s: { wet: 1 } }] }), { plans: {} }),
-    kg = w.kg();
+test('드러난 물은 어디에 있든 김의 압력 차이와 바람과 볕만큼 나간다: 머금은 물도, 품은 물도, 고인 물도 같다', () => {
+  const run = (kind, o = {}, hours = 3) => {
+      const { n = 1, s, shape, pot, up, ...x } = o,
+        w = live(yard('brook', { ...x, start: 36000, first: [...(pot ? [{ kind: pot, at: { p: [0, 0, 0] } }] : []), { kind, n, at: pot ? { in: 0 } : { p: [0, up ?? 0, 0] }, ...(s ? { s } : {}), ...(shape ? { shape } : {}) }] }), { plans: {} }),
+        k = w.all(kind)[0].k,
+        kg = w.kg(),
+        was = w.T.kg(k);
+      w.run(hours * 3600);
+      near(w.kg(), kg);
+      return was - (w.T.of(k) ? w.T.kg(k) : 0);
+    },
+    wet = { s: { wet: 1 } },
+    /* 같은 무게를 넓게 편 것 */ spread = { shape: [{ block: [0, 0.0015, 0], h: [0.8, 0.0015, 0.55], fill: 1 }] },
+    air = (day, night) => ({ air: { day, night, rain: 0 } });
+  const folded = run('옷', wet),
+    flat = run('옷', { ...wet, ...spread });
+  ok.ok(flat > 3 * folded, `편 것 ${flat} 뭉친 것 ${folded}`);
+  /* 공기에 든 물이 같으면 더울수록, 기온이 같으면 공기가 축축할수록 */ const hot = run('옷', { ...wet, ...spread, ...air(30, 5) }, 1),
+    cool = run('옷', { ...wet, ...spread, ...air(12, 5) }, 1),
+    damp = run('옷', { ...wet, ...spread, ...air(30, 29) }, 1),
+    rain = run('옷', { ...wet, ...spread, sky: '비' }, 1);
+  ok.ok(hot > cool && hot > damp && rain < 0.01, `${hot} ${cool} ${damp} ${rain}`);
+  /* 고인 물도 같은 공기에서 함께 준다. 입이 넓은 그릇에서 더 많이 */ const pool = (pot, o) => run('개울물', { n: 2, pot, ...o }, 12);
+  ok.ok(pool('대야') > pool('물통') && pool('대야', air(30, 5)) > pool('대야', air(12, 5)) && pool('대야') > 0.005, `${pool('대야')} ${pool('물통')}`);
+  /* 물에 담긴 것은 마르지 않는다 */ const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '개울물', n: 3, at: { in: 0 } }, { kind: '옷', at: { in: 0 }, s: { wet: 1 } }] }), { plans: {} });
   w.run(7200);
-  const [a, b] = w.all('옷').map((o) => o.s.wet ?? 0);
-  /* 천이 나무보다 빨리 마른다 */ const log = w.all('나뭇가지')[0].s.wet;
-  ok.ok(log < 0.95 && Math.min(a, b) < log - 0.1, `${log} ${a} ${b}`);
-  ok.equal(Math.max(a, b), 1);
-  near(w.kg(), kg);
+  ok.equal(w.all('옷')[0].s.wet, 1);
 });
 test('때 묻은 옷을 물과 재에 담가 비비면 때가 빠지고 젖는다. 재가 없으면 안 빠진다', () => {
   const run = (ash) => {
