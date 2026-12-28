@@ -5,7 +5,7 @@
 // 글자로 세는 것이라 정당한 줄도 섞인다. 늘었나 줄었나를 비교하는 자이지 판정이 아니다. 주석은 뺀다(「잠정」만 주석에서 센다)
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { sources, tree, asks, doc, text, left } from './big.mjs';
+import { sources, tree, asks, doc, text, left, tally, unseen } from './big.mjs';
 const bare = (l) => l.replace(/\/\*.*?\*\//g, '').replace(/^\s*\/\/.*$/, '').replace(/^\s*\*.*$/, '').replace(/\s\/\/ .*$/, ''),
   /* 비교하는 수 가운데 계산의 찌꺼기(1e-3 밑)와 0 · 1 은 뺀다 */ sharp = (l) => [...l.matchAll(/(?:<=?|>=?)\s*-?(\d+(?:\.\d+)?(?:e-?\d+)?)\b/g)].some((m) => +m[1] > 1e-3 && +m[1] !== 1),
   G = {
@@ -54,7 +54,14 @@ const HAD = new Map();
   });
 };
 export const grew = (R) => R.filter((r) => r.was !== null && r.now !== null && r.now > r.was);
-/* 검토 기록에 옮겨 적을 글 */ export const table = (R, why) => ['## 센 수', '', ...R.map((r) => `- ${r.g}: ${r.was ?? '못 셈'} → ${r.now ?? '못 셈'}${r.was !== null && r.now !== null && r.now !== r.was ? ` (${r.now > r.was ? '+' : ''}${r.now - r.was})` : ''}`), ...(why ? ['', `늘어난 까닭: ${why}`] : [])].join('\n');
+/* 큰 법칙의 경우가 몇이나 나왔고, 지운 뒤 오래 다시 안 본 법칙이 무엇인가. 막지는 않되 검토 보고에 꼭 든다 */ export const seen = () => {
+  const D = doc(text(null, 'docs/BIG.md')),
+    L = JSON.parse(text(null, 'docs/laws.json') ?? '[]'),
+    t = tally(D, L),
+    U = unseen(D, L);
+  return [`- 나온 경우: ${t.came}/${t.all} (반만 ${t.half} · 안 나옴 ${t.no} · 안 본 것 ${t.none})`, `- 지운 뒤 두 시간 넘게 경우를 다시 안 본 큰 법칙: ${U.map((u) => `${u.n} ${u.name}(${u.h.toFixed(0)}시간)`).join(' · ') || '없음'}`];
+};
+/* 검토 기록에 옮겨 적을 글 */ export const table = (R, why) => ['## 센 수', '', ...R.map((r) => `- ${r.g}: ${r.was ?? '못 셈'} → ${r.now ?? '못 셈'}${r.was !== null && r.now !== null && r.now !== r.was ? ` (${r.now > r.was ? '+' : ''}${r.now - r.was})` : ''}`), ...seen(), ...(why ? ['', `늘어난 까닭: ${why}`] : [])].join('\n');
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const A = process.argv.slice(2),
     show = GROUPS.find((g) => A.includes(g)),

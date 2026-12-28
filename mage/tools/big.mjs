@@ -231,6 +231,14 @@ const REF = /`([0-3]-[\w-]+\/[\w\/.-]+\.js):(\d+) ([^`@]+?)(?:@([0-9a-f]{7,40}))
     .filter((P) => !P.some((p) => l.parts.has(p)))
     .map((P) => P[0])
     .concat(l.cases.length < 5 ? [`경우 다섯(지금 ${l.cases.length})`] : [], l.say ? [] : ['문장의 글']);
+/* 카드나 none 이 있어야 하는 것: 도는 것 모두. 시험과 글은 아니다 */ export const lawful = (f) => /^mage\/engine\/(?!test\/).*\.(js|json)$/.test(f);
+/* 두 판 사이에서 도는 것을 바꾸고도 카드도 none 도 안 적은 커밋 */ export const cardless = (from, at) =>
+  git('log', '--no-merges', '--format=%h', from + '..' + at, '--', 'engine')
+    .split('\n')
+    .filter((h) => {
+      const F = h ? git('show', '--name-only', '--format=', h).split('\n') : [];
+      return F.some(lawful) && !F.includes('mage/docs/laws.json');
+    });
 /* ── 카드 ── */
 export const SMALL = ['지움', '물성', '경우', '남김', '장면'],
   /* 판정을 받아야 끝나는 작은 카드. 지움 · 물성 · 경우는 고친 쪽의 기록이고, 도구가 세고 법칙이 설 때 함께 깨진다 */ JUDGED = ['남김', '장면'],
@@ -254,10 +262,30 @@ export const left = (D, L, n) => {
 /* 두 감사를 다 버텼다. 새 큰 법칙은 사용자의 확인까지 */ export const passed = (o) => o.rule === '일반' && o.again === '버팀' && (o.fill !== '새로' || !!o.yes);
 /* 이 카드에 더 할 일이 없다 */ export const shut = (o) => {
   if (o.none) return true;
+  /* 경우를 본 것은 기록이다. 나온 만큼은 shown 이 센다 */ if (o.fill === '장면') return !!o.rule;
   if (SMALL.includes(o.fill)) return o.rule === '나왔다' || (o.rule === '안 나왔다' ? !!o.undo : !JUDGED.includes(o.fill));
   return passed(o) || ((o.rule === '맞춤' || o.rule === '조각') && !!o.undo);
 };
 /* 그 큰 법칙의 경우마다 마지막으로 받은 중간 감사. 안 받았으면 null */ export const shown = (D, L, n) => new Map((D.laws.get(n)?.cases ?? []).map((c) => [c, L.findLast((o) => o.big === n && o.fill === '장면' && o.case === c && o.rule) ?? null]));
+/* 지운 뒤 두 시간이 넘도록 경우를 다시 안 본 큰 법칙 [{ n, name, h }] */ export const unseen = (D, L, now = Date.now(), H = 2) => {
+  const y = new Date(now + 9 * 3600000).getUTCFullYear(),
+    t = (s) => {
+      const x = Date.parse(`${y}-${s.replace(' ', 'T')}:00+09:00`);
+      return x > now + 864e5 ? Date.parse(`${y - 1}-${s.replace(' ', 'T')}:00+09:00`) : x;
+    };
+  return [...D.laws.values()].flatMap(({ n, name, refs }) => {
+    const mine = new Set(refs.map((e) => e.ref)),
+      saw = Math.max(0, ...L.filter((o) => o.big === n && o.fill === '장면' && o.rule).map((o) => t(o.at))),
+      cut = L.filter((o) => o.gone?.some((r) => mine.has(r)) && t(o.at) > saw).map((o) => t(o.at)),
+      h = cut.length ? (now - Math.min(...cut)) / 3600000 : 0;
+    return h > H ? [{ n, name, h }] : [];
+  });
+};
+/* 나온 경우의 수 */ export const tally = (D, L) => {
+  const S = [...D.laws.keys()].flatMap((n) => [...shown(D, L, n).values()]),
+    k = (r) => S.filter((o) => (o?.rule ?? null) === r).length;
+  return { all: S.length, came: k('나왔다'), half: k('반만'), no: k('안 나왔다'), none: k(null) };
+};
 /* 아직 못 서는 까닭. T 를 주면 중간 감사가 남았다고 한 줄이 정말 없어졌는지도 본다 */ export const short = (D, L, n, T) => {
   const O = [],
     E = left(D, L, n),
