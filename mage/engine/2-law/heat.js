@@ -424,9 +424,10 @@ export const make = (read, submit, truth, known) => {
       const next = x === o ? beside.find((y) => !y.body && y.T > now) : undefined,
         by = kindles(w, lights, now, x === o ? heat.q : 0, T) ? heat.by || (next?.o.k ?? x.k) : next && kindles(w, lights, meet(from.cloak.of(next.o), next.T, w, now), 0, T) ? next.o.k : 0;
       const y = ground.level(n.p[0], n.p[2]);
-      /* 붙은 데는 붙는 온도다. 여태 든 열이 거기 다 있으므로, 지닌 열이 그 온도로 채우는 만큼만 붙었다. 없던 열은 안 난다 */ const cold = Math.min(at - 1e-3, x === o && part < 1 ? r.rest : (n.air ?? sky.air(t))),
-        on = Math.max(1e-3, (at - cold) / Math.max(1, lights - cold));
-      if (by && (y === null || y <= things.boxes(x.k, t)[0].c[1])) ops.push(['fire.light', { k: x.k, t, from: by, ...(on < 0.99 ? { on, cold } : {}) }]);
+      /* 겉의 켜만 붙는 온도가 됐다. 여태 든 열이 그 켜를 채우는 만큼의 겉이 붙었고, 통째는 그대로다. 없던 열은 안 난다 */ const { C: all, film } = from.burn.rind(x.k),
+        cold = x === o && part < 1 ? r.rest : sky.air(t),
+        on = Math.max(1e-3, Math.min(1, (all * (at - cold)) / (film * Math.max(1, lights - cold))));
+      if (by && (y === null || y <= things.boxes(x.k, t)[0].c[1])) ops.push(['fire.light', { k: x.k, t, from: by, ...(at < lights ? { on, hot: lights, at } : {}) }]);
     }
     O.push(...ops);
   };

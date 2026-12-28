@@ -56,7 +56,9 @@ export const make = (read, submit, truth, known) => {
       const o = things.of(f.k),
         m = mat(o),
         { kg, was, char, ash, sap, heat, coal } = from.burn.fuel(o),
-        { A, C } = from.burn.rind(o.k),
+        { A, C, film } = from.burn.rind(o.k),
+        spreads = f.hot !== undefined,
+        /* 번지는 동안 데워지는 것은 겉의 켜다 */ warm = spreads ? film : C,
         { s, l, W, W0, ember, own: gives, on, T: T0 } = from.burn.strength(f),
         u = from.bath(o.k)?.part ?? 0;
       /* 다 탄 것은 마지막 분의 열을 낸 뒤에 재가 된다. 못 타는 것끼리 닿아 있으면 무너지지 않고 제 모양으로 남아 식는다 */ if ((ash < PACK && was >= 1 - ash - 1e-6) || !(kg > 0)) {
@@ -68,34 +70,35 @@ export const make = (read, submit, truth, known) => {
         continue;
       }
       if (u > UNDER) {
-        todo.push([[['fire.out', o.k], ['things.turn', o.k, { heat: Math.min(0, 100 - T0) * on }]], o.k]);
+        todo.push([[['fire.out', o.k], ['things.turn', o.k, { heat: spreads ? 0 : Math.min(0, 100 - T0) }]], o.k]);
         continue;
       }
       /* 물이 앗아 가는 열(W): 겉의 물, 타면서 풀려나는 생것의 물. 떨어지는 비도 겉의 물이 된 것이다(flow) */ const full = things.sips(o.k),
-        /* 뜨거운 겉에는 물이 못 머문다: 되돌아오는 열과 겉에 담긴 열이 닿는 만큼 다 김이 된다 */ own = Math.min((o.s.wet ?? 0) * full * on, (BACK * W * T + C * on * Math.max(0, T0 - 100)) / boil(air)),
+        /* 뜨거운 겉에는 물이 못 머문다: 되돌아오는 열과 겉에 담긴 열이 닿는 만큼 다 김이 된다 */ own = Math.min((o.s.wet ?? 0) * full * on, (BACK * W * T + warm * on * Math.max(0, T0 - 100)) / boil(air)),
         Q = (own / T + (heat ? (W / heat) * sap : 0)) * boil(air),
         /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? TOP[1] : TOP[0],
         r = Math.max(0, Math.min(MOST, (s * gives - Q / Math.max(1, BACK * W0 * on)) / l)),
-        k = (T * HOT * A * l) / Math.max(1, C),
+        k = (T * HOT * A * l) / Math.max(1, warm),
         now = (T0 + k * (air + (top0 - air) * r)) / (1 + k),
         ops = own > 1e-9 ? [['things.turn', o.k, { wet: -own / full }, truth.why.air]] : [];
       if (now < ALIVE) {
-        todo.push([[...ops, ['fire.out', o.k], ['things.turn', o.k, { heat: (now - T0) * on }]], o.k]);
+        todo.push([[...ops, ['fire.out', o.k], ...(spreads ? [] : [['things.turn', o.k, { heat: now - T0 }]])], o.k]);
         continue;
       }
-      /* 불꽃은 숯이 될 것을 남기고 타고, 숯불은 숯을 태운다. 붙은 데를 데우는 열도 그것이 탄 데서 난다 */ const J = Math.max(W, ember ? 0 : (C * on * (now - T0)) / T / BACK) * T,
-        d = Math.min(1 - ash - was, ember === 2 ? J / (kg * COAL) : heat > 0 ? Math.min((J * (ember ? 1 : 1 - char)) / (kg * heat * (ember ? 1 : 1 - coal)), 1 - char - was) : 0);
-      /* 번지는 것: 제 불길이 제 겉에 주는 것과 딴 불에서 오는 열이 안 붙은 데의 겉물을 말리고 데운다. 붙는 온도까지 데운 만큼 붙은 데가 넓어진다 */ const lights = things.mix(o).lights || ALIVE,
-        need = on < 1 ? C * Math.max(1, lights - f.cold) + (o.s.wet ?? 0) * full * boil(air) : 1,
-        E = on < 1 ? ((ember ? 0 : SELF * W) * (1 - on) + (things.still(o.k) ? from.mantle.lit(o.k).W * (1 - on) : 0)) * T : 0,
-        more = Math.min(1 - on, E / need),
-        wide = on + more,
-        /* 온 겉의 온도는 붙은 데와 새로 붙은 데와 안 붙은 데를 더한 것이다 */ hot = (now - T0) * on + (more > 0 ? more * (lights - f.cold) : 0),
+      /* 불꽃은 숯이 될 것을 남기고 타고, 숯불은 숯을 태운다 */ const d = Math.min(1 - ash - was, ember === 2 ? (W * T) / (kg * COAL) : heat > 0 ? Math.min((W * T * (ember ? 1 : 1 - char)) / (kg * heat * (ember ? 1 : 1 - coal)), 1 - char - was) : 0);
+      /* 번지는 것: 제 불길이 제 겉에 주는 것과 딴 불에서 오는 열이 안 붙은 데의 겉물을 말리고 겉의 켜를 붙는 온도까지 데운다. 그만큼 붙은 데가 넓어지고, 통째는 여태 든 열만큼만 데워진다 */ const lights = things.mix(o).lights || ALIVE,
+        X = spreads && things.still(o.k) ? from.mantle.lit(o.k).W : 0,
+        layer = film * Math.max(1, lights - o.s.heat),
+        more = spreads ? Math.min(1 - on, ((SELF * W * (ember ? 0 : 1) + X) * (1 - on) * T) / (layer + (o.s.wet ?? 0) * full * boil(air))) : 0,
+        /* 붙은 겉에서 속으로 드는 열. 되돌아온 것보다 많이 들지는 않는다 */ sinks = spreads ? Math.min(HOT * A * on * l * Math.max(0, now - o.s.heat), BACK * W + X * on) * T : 0,
+        hot = spreads ? (sinks + more * layer) / C : now - T0,
+        face = (now * on + lights * more) / (on + more),
+        /* 온 겉이 붙고 통째가 겉만큼 뜨거워졌으면 이제 여느 불이다 */ whole = on + more > 0.99 && o.s.heat + hot > face - 20,
         red = was + d >= 1 - char - 1e-9 ? 2 : ember;
-      ops.push(['things.turn', o.k, { burnt: d, ...(on < 1 || Math.abs(hot) > 1 ? { heat: hot } : {}) }, truth.why.burn]);
+      ops.push(['things.turn', o.k, { burnt: d, ...(spreads || Math.abs(hot) > 1 ? { heat: hot } : {}) }, truth.why.burn]);
       const used = stales(f, all, T),
         /* 조금씩 쓴 것도 쌓인다 */ stale = Math.round(used * 1e6) / 1e6;
-      if (Math.abs(W - f.W) > 1 || red !== (f.ember ?? 0) || stale !== (f.stale ?? 0) || more > 0) ops.push(['fire.turn', o.k, { W: Math.round(W), ember: red, ...(more > 0 ? { on: wide > 0.99 ? 1 : wide } : {}), ...(stale || f.stale ? { stale } : {}) }]);
+      if (Math.abs(W - f.W) > 1 || red !== (f.ember ?? 0) || stale !== (f.stale ?? 0) || spreads) ops.push(['fire.turn', o.k, { W: Math.round(W), ember: red, ...(whole ? { on: undefined, hot: undefined, at: undefined } : spreads ? { on: on + more, hot: face, at: o.s.heat + hot } : {}), ...(stale || f.stale ? { stale } : {}) }]);
       if (red === 2 && f.ember !== 2) ops.push(...slump(o));
       todo.push([ops, o.k]);
     }

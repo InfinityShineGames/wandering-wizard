@@ -60,7 +60,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     const rho = dry / Math.max(1e-9, V * n),
       R = depth(m.lead, Math.max(1, rho), m.c),
       /* 속까지 가는 길이 그보다 짧으면 통째로다 */ kg = cloak.halves(k)[0] <= R ? dry : Math.min(dry, A * R * rho);
-    return { A, under, kg, C: kg * m.c, part: Math.min(1, HEATED / A), deep: (dry - kg) * m.c };
+    return { A, under, kg, C: kg * m.c, /* 한 분에 데워지는 겉의 켜를 1도 데우는 열. 깊이는 때의 제곱근이고 R 은 반 시간의 것이다 */ film: Math.min(kg, (A * R * rho) / 5.48) * m.c, part: Math.min(1, HEATED / A), deep: (dry - kg) * m.c };
   };
   // 타는 것의 둘레. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다. { p 가운데, reach 불길의 높이, bare 밑을 뺀 겉넓이, side 옆이 트인 몫, shows 겉에서 보이나, 그리고 cloak 이 센 것 }
   const SITES = new Map();
@@ -171,8 +171,8 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     /* 둘레는 한 개의 겉에서 살폈다. 여럿이 포개진 것도 저마다 그만큼 트였다 */ const one = v.bare / v.n;
     return { s: s / one, void: v0 / one, l: l / (one + bed), reach: v.reach, p: v.p };
   };
-  // 붙은 데 { on 겉의 몫, T 그 온도 }. 적힌 heat 는 통째의 가운데이므로, 안 붙은 데(cold)를 뺀 열이 다 붙은 데에 있다
-  const flare = (f, heat = things.of(f.k).s.heat) => ((on) => ({ on, T: on < 1 ? f.cold + (heat - f.cold) / on : heat }))(f.on ?? 1);
+  // 붙은 데 { on 겉의 몫, T 그 겉의 온도 }. 그사이 물이 통째에서 앗은 열은 붙은 데에서 앗은 것이다
+  const flare = (f, heat = things.of(f.k).s.heat) => (f.hot === undefined ? { on: 1, T: heat } : { on: f.on, T: f.hot + Math.min(0, heat - f.at) / f.on });
   // 불의 세기와 갈래. ember 0 불꽃 · 1 불꽃 없이 타 들어간다 · 2 숯만 남았다
   // { s 공기가 드는 몫, l 열을 잃는 몫, W0 트인 데서 다 붙었을 때의 세기, W 지금 세기, on 겉 가운데 붙은 몫, T 붙은 데의 온도 }. 바람은 공기를 더 대고 열을 더 앗는다. 붙은 데만큼 나고, 거기가 제 둘레에서 머물 온도보다 식은 만큼 덜 탄다: 땔감이 김을 뿜는 것도 숯이 타는 것도 뜨거워서다
   const strength = (f) => {
@@ -378,9 +378,9 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       const f = fire.of(k),
         { on, T } = f ? flare(f) : { on: 1, T: things.of(k).s.heat };
       if (T <= 100) return [0, 0];
-      const { C } = rind(k),
+      const { C, film } = rind(k),
         one = boil(sky.air(time.now())),
-        n = Math.min(kg, (C * on * (T - 100)) / one);
+        n = Math.min(kg, ((f?.hot === undefined ? C : film) * on * (T - 100)) / one);
       return [n, (n * one) / C];
     },
     /* 겉에서 불빛이 보이나 */ shows: (k) => now().some((f) => f.k === k && f.shows),
