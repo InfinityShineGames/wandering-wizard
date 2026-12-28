@@ -106,6 +106,7 @@ const ready = () => {
   git('checkout', '-q', '-B', 'wip-mind', run(SRC, 'git', 'rev-parse', 'HEAD').out.trim());
   for (const d of ['tools', 'docs']) fs.cpSync(HERE + d, `${M}/${d}`, { recursive: true });
   put('docs/life.json', '[]\n');
+  /* 진짜 장부에 적힌 때가 두 시간을 넘기면 떨어지던 것 */ put('docs/shown.json', '[]\n');
   /* 하루를 뽑는 데 걸리는 척한다 */ put('tools/why.mjs', `import fs from 'node:fs';\nconst Q = JSON.parse(fs.readFileSync(process.env.FAKE_DAY));\nawait new Promise((go) => setTimeout(go, Q.ms ?? 0));\nif (Q.die) throw new Error('엔진이 죽음');
 const [H, , raw] = process.argv.slice(2), had = fs.existsSync(raw + '.save');
 Q.day.end = Q.day.t0 + H * 3600;
@@ -392,7 +393,7 @@ test('되살리기: 세계가 새로 서면 문이 명령을 찍어 주고, 이�
 
 /* ── 줄 ── */
 test('줄: 바로 띄운 시험도 자리를 받아야 돌고, 엔진이 쉼 없이 세는 동안에도 자리를 쥐고 있고, 끝나면 내놓는다', { skip: !fs.existsSync('/home/claude') }, async () => {
-  const f = TMP + '/one.mjs',
+  /* 시험이 아닌 것은 자리 하나까지만 앉으므로(run.mjs) 시험의 이름으로 띄운다 */ const f = TMP + '/one.test.mjs',
     LINE = JSON.stringify('file://' + HERE + 'engine/test/line.js'),
     runs = TMP + '/runs2',
     seats = () => (fs.existsSync(runs) ? fs.readdirSync(runs).filter((x) => x.startsWith('seat-')) : []),
