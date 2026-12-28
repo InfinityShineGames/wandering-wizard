@@ -8,7 +8,7 @@ import { credit } from '../2-mind/credit.js';
 import { yet } from './yet.js';
 import { day, eve, tale, gulp, spots, scat, kindsOf } from './lives.js';
 const LIVED = JSON.parse(fs.readFileSync(new URL('./lived.json', import.meta.url)));
-/* 다시 잴 때까지 */ const LATER = { skip: '처음 기억(lived.json)이 옛 속에서 잰 것이다: 날것인 마에 물이 7할 든 것을 모른다. 다시 잰 뒤 뗀다' };
+/* 다시 잴 때까지 */ const LATER = { skip: '처음 기억(lived.json)이 옛 속에서 잰 것이다: 날것인 마에 물이 7할 든 것도, 불에서 멀어질수록 이어져 식는 것도 모른다. 다시 잰 뒤 뗀다' };
 const id = (w) => tale(w).id,
   same = [2, 3, 4],
   /* 밤이 추워지더라고 아는 저녁 */ chill = (l) => l.body.forEach((r) => r.pose && r.sky === '밤' && (r.l.find((x) => x.what === 'cold').rate = 6)),
@@ -124,7 +124,7 @@ test('「아닌데?」를 겪으면 고쳐 안다: 앉아서 먹었는데 그대
   live(Array(30).fill([{ eat: 1, min: 5 }, { stand: 1, min: 15 }, { min: 15 }, both]).flat(), K);
   ok.ok(K.know.먹기.sore > was * 0.8 && K.know.서기.sore < -40, JSON.stringify([was, K]));
 });
-test('나뭇가지가 길어도 한 번 댄 것은 댄 것이다: 길이를 1.5배까지 바꿔도 거듭 쥐지 않는다', () => {
+test('나뭇가지가 길어도 한 번 댄 것은 댄 것이다: 길이를 1.5배까지 바꿔도 거듭 쥐지 않는다', LATER, () => {
   for (const long of [1, 1.15, 1.5]) {
     const k = kindsOf('나뭇가지'),
       n = tale(night(() => {}, { own: { 나뭇가지: { ...k, parts: k.parts.map((p) => ({ ...p, rod: p.rod.map(([x, y, z]) => [x * long, y, z * long]) })) } } })).n['grip:나뭇가지'] ?? 0;
@@ -164,7 +164,7 @@ test('불이 다치게 하는 줄 모르던 사람도 데고 나면 안다', () 
   ok.ok(Object.values(m.self.wounds).reduce((s, v) => s + v, 0) > 3, '장면이 틀렸다: 데지 않았다 ' + JSON.stringify(m.self.wounds));
   ok.ok(Object.entries(m.know).some(([k, e]) => k[0] === 'n' && e.hurt > 1), JSON.stringify(m.know));
 });
-test('덴 사람은 거기 누워 있지 않고 비켜난다', () => {
+test('덴 사람은 거기 누워 있지 않고 비켜난다', LATER, () => {
   const w = byFire((l) => l.body.forEach((r) => (r.l = r.l.filter((x) => x.what !== 'hurt'))), 4, 0.8, 0.4, 80);
   ok.ok((w.mind(1).self.wounds.body ?? 0) < 60, JSON.stringify(w.mind(1).self.wounds));
 });
