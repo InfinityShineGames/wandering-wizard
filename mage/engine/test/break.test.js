@@ -71,12 +71,13 @@ test('밑이 둥근 판인 그릇은 떨어지면 땅에 앉는다. 앞에서는
   }
 });
 test('흙벽은 망치 한 번에 안 뚫리고 통나무로 들이받으면 뚫린다. 벽이라서가 아니라 재질과 두께와 때린 것의 무게에서', () => {
-  const at = (kind, E, kg, round, x = {}) => {
+  const at = (kind, E, kg, round, thick = 1) => {
     const p = L.known.kinds[kind].parts[0],
-      m = { ...L.truth.mats[p.mat], ...x };
-    return cracks({ E, kg, round, hard: Math.min(m.hard, 3e7), hold: m.hold, stiff: m.stiff, dens: m.dens, th: 2 * p.th, span: Math.min(p.a, p.b) });
+      m = L.truth.mats[p.mat];
+    return cracks({ E, kg, round, hard: Math.min(m.hard, 3e7), hold: m.hold, stiff: m.stiff, dens: m.dens, th: 2 * p.th * thick, span: Math.min(p.a, p.b) });
   };
   ok.ok(at('앞벽', 55, 2.7, 0.012) < 1);
   ok.ok(at('앞벽', 200, 100, 0.12) > 1);
-  /* 짝: 같은 벽이 돌이면 그 통나무에도 안 뚫린다 */ ok.ok(at('앞벽', 200, 100, 0.12, L.truth.mats.돌) < 1, at('앞벽', 200, 100, 0.12, L.truth.mats.돌) + '');
+  /* 짝: 같은 흙벽도 세 배 두꺼우면 그 통나무를 버티고, 절반이면 큰 메 한 번에 뚫린다 */ ok.ok(at('앞벽', 200, 100, 0.12, 3) < 1);
+  ok.ok(at('앞벽', 150, 6, 0.03) < 1 && at('앞벽', 150, 6, 0.03, 0.5) > 1);
 });
