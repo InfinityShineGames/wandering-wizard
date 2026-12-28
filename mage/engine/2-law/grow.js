@@ -41,6 +41,7 @@ export const make = (read, submit, truth, known) => {
     p[1] = ground.y(p[0], p[2]) ?? o.p[1];
     return ['things.gain', { kind: g.kind, n: 1, s: g.s ?? {} }, { p, q: NOTURN }, why.come];
   };
+  /* 보이지 않는 데(여울, 숲 바닥)에는 모양이 없다 */ const shapeOf = (o) => (known.kinds[o.kind] ? things.formOf(o.kind) : null);
   // 두 네모 [처음, 끝]이 겹치는 길이
   const lap = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c)),
     /* 이 포기 위에 멈춰 있는 것들. 산 몸도 같다 */ above = (o, F, t) => things.near(o.p, F.reach, t).filter((x) => x.at.p && x.at.twig === undefined && x.at.hung === undefined && things.still(x.k)),
@@ -88,7 +89,7 @@ export const make = (read, submit, truth, known) => {
       L = things.kept(o.k).filter((x) => x.at.twig === o.k),
       many = (kind) => L.reduce((n, x) => (x.kind === kind ? n + x.n : n), 0);
     const base = o.of !== undefined ? things.of(o.of) : 1,
-      F = !base || !o.kind ? null : o.of !== undefined ? things.form(o.of) : things.formOf(o.kind),
+      F = !base ? null : o.of !== undefined ? things.form(o.of) : shapeOf(o),
       /* 숨 쉬는 데가 물 위에 있어야 산다. 키의 반이 잠기면 모자라기 시작해 다 잠기면 막힌다. 속으로 숨을 나르는 물풀은 제가 견디는 깊이(breathes)가 따로 있다 */ sunk = F ? Math.max(0, Math.min(1, deep / (o.breathes ?? F.hi[1] / 2) - 1)) : 0,
       /* 덮이고 눌린 것 */ D = F && o.of === undefined ? shade(o, F, t) : null,
       hurt = 0.024 * sunk + (D?.hurt ?? 0),
@@ -154,9 +155,8 @@ export const make = (read, submit, truth, known) => {
         /* 놓인 데와 떠난 데 둘레의 포기 */ const P = moves.flatMap((m) => [m.from?.p && m.from.on === undefined ? m.from.p : null, things.of(m.k)?.at.p ? things.at(m.k, t).p : null].filter(Boolean).map((p) => [p, things.of(m.k) ? things.form(m.k).reach : 1]));
         if (P.length)
           for (const o of growth.all()) {
-            if (!o.kind || o.of !== undefined || !(o.live > 0)) continue;
-            const F = things.formOf(o.kind);
-            if (!P.some(([p, r]) => (p[0] - o.p[0]) * (p[0] - o.p[0]) + (p[2] - o.p[2]) * (p[2] - o.p[2]) < (r + F.reach) * (r + F.reach))) continue;
+            const F = o.of !== undefined || !(o.live > 0) ? null : shapeOf(o);
+            if (!F || !P.some(([p, r]) => (p[0] - o.p[0]) * (p[0] - o.p[0]) + (p[2] - o.p[2]) * (p[2] - o.p[2]) < (r + F.reach) * (r + F.reach))) continue;
             const { hurt, ops } = shade(o, F, t);
             if (hurt || ops.length) submit([...ops, ...(hurt ? [['growth.wilt', o.k, hurt]] : [])], o.k);
           }
