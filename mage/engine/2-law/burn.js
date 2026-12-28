@@ -5,7 +5,7 @@ import { heap } from '../0-kernel/shape.js';
 import { STEAM } from '../0-kernel/heat.js';
 import { ASH, COAL } from '../1-world/2-from/burn.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.form', 'things.still', 'things.kept', 'fire.all', 'fire.of', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.rain', 'from.float'],
+  read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.rain', 'from.float'],
   submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape', 'joins.untie', 'fire.turn', 'fire.out'],
   on: ['fire.light'],
 };

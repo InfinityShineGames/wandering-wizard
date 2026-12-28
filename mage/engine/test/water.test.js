@@ -116,6 +116,16 @@ test('뜨는 것은 물을 따라 떠내려가고, 가라앉는 것은 바닥에
   ok.deepEqual(w.show('양동이')[0][1].p, [-2, 0, 0]);
   ok.ok(w.even() < 1e-5, String(w.even()));
 });
+test('물에 잠긴 떨기는 뿌리가 흙에 박힌 만큼 버틴다. 안 박힌 것은 떠내려가고, 산 것인지는 묻지 않는다', () => {
+  /* 같은 떨기를 물 바닥에 얼마나 묻었나(cm)를 훑는다. 마른 나무로 된 것도 같다 */ const left = (deep, mat) => {
+    const kinds = { 떨기: { mat, parts: [{ rod: [[0, -1, 0], [0, 0.6, 0]], r: 0.05 }] } },
+      w = scene([{ kind: '떨기', at: { p: [3, -0.5 - deep / 100, -4] } }], { ground: brook(), more: { ...STREAM, kinds } });
+    w.run(300);
+    return w.find('떨기') ? Math.abs(w.show('떨기')[0][1].p[2] + 4) < 0.3 : false;
+  };
+  ok.deepEqual([0, 5, 30, 60].map((d) => left(d, '생나무')), [false, false, true, true]);
+  ok.deepEqual([0, 60].map((d) => left(d, '나무')), [false, true]);
+});
 test('깊은 물에 빠진 몸은 떠서 버티고, 헤엄쳐 나온다. 힘이 다한 몸은 가라앉아 숨진다', () => {
   const pit = (x, z) => x > 0 && x < 6 && Math.abs(z) < 5,
     POND = ground((x, z) => (pit(x, z) ? -250 : 0), (x, z) => (pit(x, z) ? 235 : 0)),

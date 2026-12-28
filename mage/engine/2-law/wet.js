@@ -1,6 +1,6 @@
 // 젖고 마른다. 비와 고인 물이 적시고, 볕과 바람이 말린다. 놓인 것도 자라는 것도 입은 것도 몸도 같다. 불에 마르는 것은 heat 가 센다
 export const needs = {
-  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.dry', 'things.form', 'things.in', 'bodies.of', 'bodies.all', 'time.now', 'sky.rain', 'sky.sun', 'sky.light', 'sky.wind', 'sky.fog', 'ground.water', 'ground.depth', 'ground.level', 'ground.cellOf', 'from.rain', 'from.covers', 'from.breeze'],
+  read: ['things.of', 'things.all', 'things.at', 'things.still', 'things.dry', 'things.form', 'things.in', 'bodies.of', 'bodies.all', 'time.now', 'sky.rain', 'sky.light', 'sky.wind', 'sky.fog', 'ground.water', 'ground.depth', 'ground.level', 'ground.cellOf', 'from.rain', 'from.covers', 'from.breeze'],
   submit: ['things.turn', 'things.lose', 'ground.pour'],
 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
