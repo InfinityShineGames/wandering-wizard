@@ -8,6 +8,7 @@ import { STUFFED } from '../../0-kernel/body.js';
 import { overlap } from '../../0-kernel/shape.js';
 import { gap } from '../memory.js';
 import { credit, shocked, unsure } from '../credit.js';
+import { heed, sleep, tell, weigh } from '../bent.js';
 import { make as linesOf } from '../lines.js';
 const PACE = 81 /* 걷는 빠르기(m/분) */,
   BEND = 1.25 /* 길은 곧은 거리보다 이만큼 길다고 어림한다 */,
@@ -937,6 +938,7 @@ export const make = (C, M, W, X) => {
     return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead };
   });
   const cand = (m, x0) => {
+    if (m.marks.length) ((t) => weigh(m, { owe: t.owe, brink: (g) => brink(m, g), G: t.G, w: will(m) }))(tally(m));
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
       { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, R, drift, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
       wait = [],
@@ -946,8 +948,11 @@ export const make = (C, M, W, X) => {
     /* 찾아 나섰던 것은 얼마나 걸렸고 찾았나 */ if (m.doing?.hunt) {
       const g = m.doing.what,
         h = m.hunt[g] ?? { min: 0, got: 0 },
-        from = Math.max(m.doing.t, h.t ?? 0);
+        from = Math.max(m.doing.t, h.t ?? 0),
+        must = search(m, g),
+        got = h.got;
       m.hunt = { ...m.hunt, [g]: { min: Math.round(100 * (h.min + (m.t - from) / 60)) / 100, /* 나설 때 알던 것보다 는 만큼 찾은 것이다 */ got: h.got + (h.t === null || !(h.t >= m.doing.t) ? Math.min(1, Math.max(0, ways(m, T, g, p).length + 1 - m.doing.hunt)) : 0), t: m.t } };
+      /* 나서면 찾아지더라: 찾은 것에 들 줄 알았던 분과 정말 든 분 */ tell(m, '부지런', (m.hunt[g].got - got) * must * usual(m), ((m.t - from) / 60) * usual(m));
     }
     /* 이루기: 무엇을 무엇에 댄다. 앞으로 드는 것이 주는 만큼. 언제 하느냐에 따라 다르므로 가장 나은 때에서 이르거나 늦는 만큼이 잃는 것이다 */ const K = new Map();
     for (const o of moves(m, T)) {
@@ -1091,6 +1096,7 @@ export const make = (C, M, W, X) => {
     // 닿은 것에서 배운다: 삼키고 나서 달라진 만큼, 떠 보니 더 안 들어가는 것, 제가 방금 놓은 것
     near: (m, v) => {
       const was = m.sky;
+      if (m.rose === m.t && sleep(m)) m.kv++;
       m.sky = v.weather ?? was;
       let deed = 0,
         jolted = 0;
@@ -1142,7 +1148,9 @@ export const make = (C, M, W, X) => {
         if (jolt) jolted = 1;
         if (deed || m.t - m.ep.t > SPAN || jolt) {
           roved(m);
-          const { know, seen } = credit(L, m.ep.g, g1, o);
+          const c = credit(L, m.ep.g, g1, o),
+            { know, seen } = c;
+          heed(m, L, c, m.ep.g, g1, m.t - m.ep.t, how(m));
           for (const [key, g, x] of know) m.know[key] = { ...m.know[key], [g]: Math.round(x * 100) / 100 };
           for (const key in seen) m.seen[key] = { ...seen[key], t: m.t };
           if (know.length) m.kv++;
