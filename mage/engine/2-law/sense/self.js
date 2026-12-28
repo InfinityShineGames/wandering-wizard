@@ -1,17 +1,16 @@
 // 제 몸이 느끼는 것
 import { r2, r3 } from './marks.js';
 import { bellyOf } from '../../0-kernel/body.js';
+import { hungry, thirsty } from '../../0-kernel/gut.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
-export const needs = { read: ['things.pose', 'things.gut', 'things.meal', 'things.mix', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
+export const needs = { read: ['things.pose', 'things.gut', 'things.meal', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, t, w, b, sl }) => {
     /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
-    /* 몸속에 든 것이 아직 삭지 않았어도 배는 차 있다 */ for (const o of things.gut(k)) {
-      if (!things.mix(o.kind).rows.length) continue;
-      const e = things.meal(o);
-      g.hunger -= (e.kcal / truth.unit.kcal) * o.n;
-      g.thirst -= e.L * truth.unit.sip * o.n;
-    }
+    /* 배가 찬 것은 바로 느끼고, 기운과 물은 내려가며 온다(live). 무엇이 들었는지, 앞으로 얼마나 낼지는 모른다 */ const room = bellyOf(things.dry(k)),
+      belly = Math.min(1, things.fed(k) / room);
+    g.hunger = hungry(g.hunger, belly);
+    g.thirst = thirsty(g.thirst, things.gut(k).map((o) => (o.s.spent >= 1 ? 0 : things.meal(o).L * o.n)).sort((a, b) => a - b).reduce((s, v) => s + v, 0) / room);
     for (const n in g) g[n] = Math.max(0, Math.round(g[n] * 10) / 10);
     return {
       self: {
@@ -21,7 +20,7 @@ export const make = ({ things, bodies }, truth, known, X) => ({
         asleep: sl ? 1 : 0,
         /* 남의 등이나 팔에 들려 있다. 딛고 선 데가 없다 */ ...(things.of(k).at.back !== undefined || things.of(k).at.hand ? { borne: 1 } : {}),
         g,
-        /* 배가 찬 만큼 0 ~ 1 */ belly: r2(Math.min(1, things.fed(k) / bellyOf(things.dry(k)))),
+        /* 배가 찬 만큼 0 ~ 1 */ belly: r2(belly),
         sick: Math.round(b.sick),
         wounds: b.wounds,
         wet: r2(things.of(k).s.wet ?? 0),

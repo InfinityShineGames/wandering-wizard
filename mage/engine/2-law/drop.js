@@ -41,7 +41,7 @@ export const make = (read, submit, truth) => {
     const b = bodies.of(who),
       t = time.now(),
       p = things.at(who, t).p,
-      L = things.gut(who).filter((o) => o.kind === truth.dung);
+      /* 다 내려간 것이면 무엇이든 */ L = things.gut(who).filter((o) => o.s.spent >= 1);
     if (b.g.full < 5 && !L.length) return false;
     /* 바로 밑에 입을 벌린 것이 있으면 거기로 */ const d = (o) => ((q) => (q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]))(things.at(o.k, t).p),
       pot = things

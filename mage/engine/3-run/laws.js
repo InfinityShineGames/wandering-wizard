@@ -43,7 +43,6 @@ import * as turn from '../2-law/turn.js';
 import * as bake from '../2-law/bake.js';
 import * as rot from '../2-law/rot.js';
 import * as grow from '../2-law/grow.js';
-import * as dung from '../2-law/dung.js';
 import * as wear from '../2-law/wear.js';
 // 병과 짐승:
 // 몸짓의 이름 → 법칙. 잇기는 쥐기 · 대기 · 감기 · 붙이기, 끊기는 놓기 · 떼기의 방식이 있다
@@ -88,7 +87,6 @@ export const SLOW = [
   ['rot', rot],
   // 자람:
   ['grow', grow],
-  ['dung', dung],
   ['wear', wear],
   ['live', live],
   // 물과 불: 몸이 식고 데고 젖는다

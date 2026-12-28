@@ -1,17 +1,19 @@
 // 몸이 산다. 60초마다 허기 · 목마름 · 졸림 · 때가 흐르고, 먹은 것이 삭고, 누워 쉬다 졸리면 잠든다. 추위와 젖음은 chill 과 wet 이 센다
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.load', 'things.meal', 'things.mix', 'bodies.all', 'time.now', 'from.see', 'from.under'],
-  submit: ['things.lose', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.load', 'things.meal', 'bodies.all', 'time.now', 'from.see', 'from.under'],
+  submit: ['things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
 };
 import { eyeOf } from '../0-kernel/arm.js';
 import { drift, clock, wakes, dozes, shine } from '../0-kernel/sleep.js';
 import { eases } from '../0-kernel/drape.js';
+import { passes } from '../0-kernel/gut.js';
 // 자다가도 깨는 만큼. 목이 타고, 볼일이 급하고, 허기지고, 배겨서. 추워서 깨는 것은 chill 이 센다. 잠정
 const ROUSE = { thirst: 85, full: 85, hunger: 92, sore: 60 },
   /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만큼. 앉은 널에서 두 시간이면 자리를 고쳐 앉는다 · 움직이거나 무른 데 누우면 한 분에 풀리는 만큼 · 추우면 잠이 이만큼까지 얕다. 잠정 */ ACHE = 25,
   EASE = { act: 1, soft: 0.25 },
-  SHALLOW = 0.4;
+  SHALLOW = 0.4,
+  /* 배에 이만큼도 안 남으면 마저 내려간다(kg) */ CRUMB = 0.001;
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 // 못 견디게 된 만큼. 18까지는 아무렇지 않다. 지금 엔진의 식
 const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82));
@@ -29,17 +31,8 @@ export const make = (read, submit, truth) => {
         t = time.now();
       for (const b of bodies.all()) {
         if (!b.alive) continue;
-        const eaten = { hunger: 0, thirst: 0, full: 0, harm: 0 };
-        /* 몸속의 것이 삭으며 기운이 된다. 마른 것 1kg이 네 시간쯤, 물은 한 시간. 물이 많이 든 것일수록 빨리 내려간다. 돌처럼 속이 없는 것과 벌써 다 빼 먹은 것은 안 삭는다. 잠정 */ const gut = things.gut(b.k).filter((o) => things.mix(o.kind).rows.length && !(o.s.spent >= 1)).map((o) => {
-          const e = things.meal(o),
-            each = things.kg(o.k) / o.n,
-            n = Math.min(o.n, (0.0042 * (1 + (3 * e.L) / each) * m) / each);
-          eaten.hunger += (e.kcal / truth.unit.kcal) * n;
-          eaten.thirst += e.L * truth.unit.sip * n;
-          eaten.full += each * 7 * n;
-          eaten.harm += e.harm * n;
-          return ['things.lose', o.k, n, o.at, truth.why.body];
-        });
+        const eaten = { hunger: 0, thirst: 0, full: 0, harm: 0 },
+          gut = [];
         const kg = things.kg(b.k),
           /* 몸무게의 4분의 3제곱에 견준 하루의 필요. 60kg이 1 */ r = kg / 60,
           burn = Math.sqrt(r * Math.sqrt(r)) * Math.max(0.8, 1 - 0.005 * Math.max(0, b.age - 50)),
@@ -51,7 +44,23 @@ export const make = (read, submit, truth) => {
           /* 바닥이 받치는 만큼 풀린다. 배기면 얕게 자고 덜 풀린다. 떨면서도 얕게 잔다 */ e = rests(b.k),
           ease = Math.min(1, e),
           deep = ease * (1 - SHALLOW * cl((g.cold - 20) / 60, 0, 1)),
-          ops = [];
+          ops = [],
+          /* 배에 든 것이 내려간다. 삭는 것은 기운과 물이 되고, 남는 것은 나갈 데로 간다 */ In = things.gut(b.k).filter((o) => !(o.s.spent >= 1)).map((o) => ({ o, e: things.meal({ ...o, s: { ...o.s, spent: 0 } }) }));
+        passes(In.map(({ o, e }) => ({ water: Math.min(1, e.L / (things.kg(o.k) / o.n)), kcal: e.kcal * o.n })), burn).forEach((v, i) => {
+          const { o, e } = In[i],
+            f = Math.min(1, v * m),
+            each = things.kg(o.k) / o.n,
+            n = o.n * each * (1 - f) < CRUMB ? o.n : o.n * f,
+            /* 안 삭고 남는 몫 */ left = Math.min(1, e.left / each);
+          eaten.harm += e.harm * n;
+          eaten.full += each * 7 * n;
+          if (!(e.kcal > 0) && left >= 1) return void gut.push(['things.turn', o.k, { spent: Math.min(1 - (o.s.spent ?? 0), n / o.n) }]);
+          eaten.hunger += (e.kcal / truth.unit.kcal) * n;
+          eaten.thirst += e.L * truth.unit.sip * n;
+          if (truth.dung && left > 0) gut.push(['things.lose', o.k, n * left, o.at], ['things.gain', { kind: truth.dung, n: n * left * each, s: { spent: 1, rot: 0.5 } }, { gut: b.k }]);
+          const rest = truth.dung ? n * (1 - left) : n;
+          if (rest > 1e-12) gut.push(['things.lose', o.k, rest, o.at, truth.why.body]);
+        });
         const d = {
           hunger: (sl ? 0.044 : 0.068 + 0.014 * act) * burn - eaten.hunger / m,
           thirst: (sl ? 0.036 : 0.088) * (0.45 + 0.55 * burn) - eaten.thirst / m,
