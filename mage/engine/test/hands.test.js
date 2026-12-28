@@ -93,6 +93,24 @@ test('함께 쥔 것은 센 손에 남는다. 둘이 똑같이 당기면 그대�
     same(run(5, 12, order, 0), [1, 2]);
   }
 });
+test('함께 쥔 빵은 저마다 베어 문다. 팔이 안 닿게 떨어져 쥐었거나 더 센 손이 당기고 있으면 입으로 못 가져온다', () => {
+  // [1이 먹은 만큼, 2가 먹은 만큼, 남은 만큼]. x 둘째가 선 데, s2 둘째의 힘, act 쥔 뒤에 둘째가 하는 것
+  const run = ({ x = 0.5, s2 = 12, act = [rest(200)], first = [gulp({ hand: 0, like: '빵' })] } = {}) => {
+    const w = world([man(1, [-0.4, 0, 0]), man(2, [0.5, 0, 0], { strong: s2 })], [{ kind: '빵', at: { p: [0, 0, 0] } }], { 1: [[grip([0, 0, 0], '빵'), rest(12), ...first, rest(200)]], 2: [[rest(3), grip([-0.4, 0.93, 0.3], '빵'), ...(x === 0.5 ? [] : [go([x, 0, 0])]), rest(x === 0.5 ? 9 : 1), ...act, rest(200)]] });
+    w.run(130);
+    const n = (k) => Math.round(100 * w.T.all().reduce((n, o) => n + (o.kind === '빵' && o.at.gut === w.k(k) ? o.n : 0), 0)) / 100,
+      left = w.show('빵').filter((r) => r[1].hand);
+    return [n(1), n(2), left[0]?.[1].hand ?? null];
+  };
+  const [a, b, h] = run();
+  ok.ok(a > 0.1 && b === 0, `${a} ${b} ${h}`);
+  /* 둘이 함께 먹으면 똑같이 준다 */ const [c, d] = run({ act: [gulp({ hand: 0, like: '빵' })] });
+  ok.ok(c > 0.1 && Math.abs(c - d) < 0.05, `${c} ${d}`);
+  /* 짝: 두 팔 끝에서 쥐고 있으면 못 먹는다 */ same(run({ x: 1.7 }), [0, 0, [1, 2]]);
+  /* 짝: 센 손이 당기면 못 먹고 뺏긴다. 아이가 당기면 먹는다 */ const T = Array.from({ length: 60 }, () => tug());
+  same(run({ s2: 24, act: T }).slice(0, 2), [0, 0]);
+  ok.ok(run({ s2: 3, act: T })[0] > 0.1);
+});
 test('잠든 사람의 손은 풀려 여린 사람도 가져간다. 깬 사람은 버틴다', () => {
   const run = (sleepy) => {
     const w = world([man(1, [-0.4, 0, 0], { strong: 5 }), man(2, [0.5, 0, 0], { at: { pose: 'lie' }, body: { hunger: 10, thirst: 10, tired: 60, sleepy, gut: 0 } })], [{ kind: '빵', at: { p: [0.4, 0, 0.2] } }], { 1: [[rest(3000)]], 2: [[grip([0.4, 0, 0.2], '빵'), rest(9000)]] });
