@@ -1,0 +1,156 @@
+// 대기 하나에서 나오는 것들: 담기 · 걸치기 · 덮기 · 지기 · 붓기 · 받치기. 표시 없이 모양과 무게와 재질만 바꿔 가며 본다. 짝마다 까닭을 뒤집는다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { world, man, tub, grip, lay, rest, wear, pose, carry } from './kit.js';
+import { scene, ground } from './kit4.js';
+import { hollow } from '../0-kernel/hollow.js';
+import { boxOf, moved } from '../0-kernel/shape.js';
+const L = (parts, q, grain) => hollow(parts.map((p) => moved(boxOf(p), [0, 0, 0], q)), grain)?.L ?? 0,
+  /* 옆으로 a(코사인), b(사인의 반)만큼 기운 쪽 */ lean = (s) => [0, 0, s, Math.sqrt(1 - s * s)],
+  bin = tub([0.12, 0.15, 0.12], 0.01),
+  cloth = (a) => ({ mat: '천', parts: [{ block: [0, 0.02, 0], h: [0.15, 0.02, 0.15], fill: (a * 0.0015) / (0.3 * 0.3 * 0.04) }] }),
+  pour = (what, to, n) => ({ act: { do: 'join', how: 'lay', what, to, ...(n ? { n } : {}) } });
+test('담는 것은 모양이다: 바닥과 네 벽이 있으면 담기고, 하나라도 없으면 안 담긴다. 낮은 벽까지만 차고, 기운 만큼 덜 담긴다', () => {
+  const full = L(bin);
+  ok.ok(Math.abs(full - 0.22 * 0.22 * 0.29 * 1000) < 0.5, String(full));
+  for (let i = 0; i < bin.length; i++) ok.equal(L(bin.filter((_, j) => j !== i)), 0, '빠진 조각 ' + i);
+  /* 한 벽을 반으로 낮추면 거기까지만 찬다 */ const low = bin.map((p, i) => (i === 1 ? { block: [p.block[0], 0.08, 0], h: [p.h[0], 0.08, p.h[2]] } : p));
+  ok.ok(Math.abs(L(low) / full - 0.15 / 0.29) < 0.03, String(L(low) / full));
+  /* 기울수록 덜 담긴다. 누우면 없다 */ const T = [0, 0.1, 0.2, 0.35, 0.5].map((s) => L(bin, lean(s)));
+  for (let i = 1; i < T.length; i++) ok.ok(T[i] < T[i - 1] - 0.5, String(T));
+  ok.equal(L(bin, lean(Math.SQRT1_2)), 0);
+  /* 뚜껑을 덮으면 속은 있어도 위로 트인 데가 없다 */ const shut = hollow(tub([0.12, 0.15, 0.12], 0.01, 1).map(boxOf));
+  ok.ok(shut.mouth === 0 && Math.abs(shut.L - full) < 0.5, JSON.stringify(shut));
+});
+test('틈으로는 그보다 작은 것만 샌다: 바닥의 틈을 넓혀 가면 물이 먼저 새고, 큰 것은 남는다', () => {
+  const slit = (w) => [{ block: [-0.06 - w / 4, 0.005, 0], h: [0.06 - w / 4, 0.005, 0.12] }, { block: [0.06 + w / 4, 0.005, 0], h: [0.06 - w / 4, 0.005, 0.12] }, ...bin.slice(1)];
+  const holds = [0.002, 0.012, 0.03, 0.08].map((w) => [0.005, 0.02, 0.06].map((g) => (L(slit(w), undefined, g) > 1 ? 1 : 0)));
+  ok.deepEqual(holds, [[1, 1, 1], [0, 1, 1], [0, 0, 1], [0, 0, 0]]);
+});
+test('널 다섯을 이어 만든 통도 통이다. 이음이 없거나 바닥을 빼면 물이 그대로 땅으로 간다', () => {
+  const P = tub([0.2, 0.15, 0.2], 0.02),
+    name = (i) => '널' + i,
+    run = ({ skip, loose }) => {
+      const I = [0, 1, 2, 3, 4].filter((i) => i !== skip),
+        F = [...I.map((i) => ({ kind: name(i), at: { p: [0.6, 0, 0.3] } })), { kind: '양동이', at: { p: [-0.5, 0, 0.3] } }, { kind: '물', n: 5, at: { in: I.length } }],
+        joins = loose ? [] : I.slice(1).map((_, j) => ({ a: 0, b: j + 1, pa: [0, 0.01, 0], pb: [0, 0.01, 0], by: { fit: 1 } })),
+        w = scene(F, { people: [man(1, [0, 0, 0])], plans: { 1: [[grip([-0.5, 0, 0.3], '양동이'), pour({ hand: 0, in: '물' }, { p: [0.6, 0.3, 0.3] }), rest(500)]] }, more: { joins, kinds: Object.fromEntries(P.map((p, i) => [name(i), { mat: '나무', parts: [p] }])) } });
+      w.run(30);
+      ok.ok(w.even() < 1e-6);
+      return w.T.all().filter((o) => o.kind === '물' && o.at.in !== undefined && w.T.of(o.at.in).kind !== '양동이').reduce((s, o) => s + o.n, 0);
+    };
+  ok.ok(run({}) > 4.9);
+  ok.equal(run({ skip: 0 }), 0);
+  ok.equal(run({ loose: 1 }), 0);
+});
+test('그릇 위에 부으면 속으로 들고, 곁에 부으면 땅으로 간다. 넘치게 부으면 넘친 만큼만 땅으로 간다. 국도 같다', () => {
+  const run = (x, n, like = '물') => {
+    const w = scene([{ kind: '통', at: { p: [x, 0, 0.4] } }, { kind: '양동이', at: { p: [-0.5, 0, 0.3] } }, { kind: like, n, at: { in: 1 } }], { people: [man(1, [0, 0, 0])], plans: { 1: [[grip([-0.5, 0, 0.3], '양동이'), pour({ hand: 0, in: like }, { p: [0.4, 0.35, 0.4] }), rest(500)]] }, more: { kinds: { 통: { mat: '나무', parts: tub([0.1, 0.1, 0.1], 0.01) } } } });
+    w.run(40);
+    ok.ok(w.even() < 1e-6);
+    const k = w.find('통').k;
+    return [w.T.in(k).reduce((s, o) => s + o.n, 0), w.T.cave(k).L];
+  };
+  for (const like of ['물', '국']) {
+    ok.equal(run(0.4, 3, like)[0], 3);
+    ok.equal(run(0.9, 3, like)[0], 0);
+  }
+  const [in0, all] = run(0.4, 9);
+  ok.ok(Math.abs(in0 - all) < 0.05, `${in0} ${all}`);
+});
+test('무르고 넓은 것은 걸쳐진다. 손수건은 어깨에 안 걸리고, 넓을수록 오래 걸리고, 같은 크기의 널은 안 감긴다', () => {
+  const run = (a, mat) => {
+    const w = world([man(1, [0, 0, 0])], [{ kind: '감', at: { p: [0.4, 0, 0] } }], { 1: [[grip([0.4, 0, 0], '감'), wear()], [rest(900)]] }, { more: { kinds: { 감: { ...cloth(a), ...(mat ? { mat } : {}) } } } });
+    w.run(60);
+    const d = w.did(1).find((x) => x.how === 'lay');
+    return [w.show('감')[0][1].worn ? 1 : 0, d?.sec];
+  };
+  const R = [0.05, 0.3, 1.2, 3.6].map((a) => run(a));
+  ok.deepEqual(R.map((r) => r[0]), [0, 1, 1, 1]);
+  ok.ok(R[1][1] < R[2][1] && R[2][1] < R[3][1], JSON.stringify(R));
+  ok.equal(run(1.2, '나무')[0], 0);
+});
+test('누운 사람 위에 덮으면 몸 위에 있고, 일어나면 흘러내린다. 자는 사람은 가벼운 것에는 안 깨고 무거운 것에는 깬다', () => {
+  const run = (kind, up) => {
+    const w = world([man(1, [0.6, 0, 0], { dir: [-1, 0] }), man(2, [0, 0, 0], { at: { pose: 'lie', asleep: up ? 0 : 1 }, body: { hunger: 20, thirst: 20, tired: 60, sleepy: 90, gut: 0 } })], [{ kind, at: { p: [1, 0, 0] } }], { 1: [[grip([1, 0, 0], kind), lay(0, { worn: { p: [0, 0, 0], face: 2 } }), rest(900)]], 2: [[rest(up ? 20 : 9000), pose('stand'), rest(900)]] }, { more: { kinds: { 짐: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.1, 0.1, 0.1] }] } } } });
+    w.run(15);
+    const o = w.T.all().find((x) => x.kind === kind),
+      on = o.at.on === w.k(2);
+    const wakes = !w.own.bodies.read.of(w.k(2)).asleep;
+    w.run(20);
+    return [on, wakes, w.T.at(w.T.all().find((x) => x.kind === kind).k, 0).p[1] > 0.2];
+  };
+  ok.deepEqual(run('저고리', 0), [true, false, true]);
+  ok.deepEqual(run('짐', 0), [true, true, true]);
+  ok.deepEqual(run('저고리', 1), [true, true, false]);
+});
+test('무거운 것을 얹으면 누운 사람이 못 일어난다. 가벼우면 일어난다', () => {
+  const run = (kg) => {
+    const w = world([man(1, [0, 0, 0], { at: { pose: 'lie' } })], [{ kind: '짐', at: { p: [0, 0.28, 0] } }], { 1: [[rest(3), pose('stand'), rest(900)]] }, { more: { kinds: { 짐: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.12, 0.1, 0.12], fill: kg / (560 * 0.24 * 0.24 * 0.2) }] } } } });
+    w.run(10);
+    return w.T.pose(w.k(1));
+  };
+  ok.deepEqual([2, 20, 60, 200].map(run), ['stand', 'stand', 'lie', 'lie']);
+});
+test('옮기는 데 드는 때는 무게와 거리에서 나온다', () => {
+  const run = (fill, far) => {
+    const w = world([man(1, [0, 0, 0], { strong: 24 })], [{ kind: '짐', at: { p: [0, 0, 0.4] } }], { 1: [[grip([0, 0, 0.4], '짐'), lay(0, { p: [far, 0, 0] })], [rest(900)]] }, { more: { kinds: { 짐: { mat: '돌', parts: [{ block: [0, 0.1, 0], h: [0.14, 0.1, 0.14], fill }] } }, mats: { 돌: { dens: 2500 } } } });
+    w.run(20);
+    return w.did(1).find((x) => x.how === 'lay').sec;
+  };
+  ok.ok(run(0.02, 0.6) < run(1, 0.6), `${run(0.02, 0.6)} ${run(1, 0.6)}`);
+  /* 지는 것도 같다: 무거운 사람이 더 걸린다 */ const up = (kg) => {
+    const w = world([man(1, [0, 0, 0]), man(2, [0.5, 0, 0], { kg, at: { pose: 'lie' } })], [], { 1: [[carry({ p: [0.5, 0, 0], face: 2 })], [rest(900)]], 2: [[rest(900)]] });
+    w.run(20);
+    return w.did(1)[0].sec;
+  };
+  ok.ok(up(20) < up(65), `${up(20)} ${up(65)}`);
+});
+test('편한 만큼은 바닥에서 나온다: 짚을 깐 땅과 맨땅, 침대와 돌, 몸보다 짧은 자리. 네 시간 자고 난 지침과 배김이 다르다', () => {
+  const nap = (first, y = 0) => {
+    const s = scene(first, { people: [man(1, [0, y, 0], { at: { pose: 'lie', asleep: 1 }, body: { hunger: 10, thirst: 10, tired: 80, sleepy: 90, gut: 0 } })], plans: { 1: [[rest(99999)]] }, more: { kinds: { 자리: { mat: '마른풀', parts: [{ block: [0, 0.05, 0], h: [0.4, 0.05, 0.9], fill: 0.4 }] }, 반자리: { mat: '마른풀', parts: [{ block: [0, 0.05, 0], h: [0.4, 0.05, 0.45], fill: 0.4 }] }, 너럭: { mat: '돌', parts: [{ block: [0, 0.2, 0], h: [0.5, 0.2, 1] }] }, 침상: { mat: '나무', parts: [{ block: [0, 0.14, 0], h: [0.4, 0.14, 0.95] }, { block: [0, 0.34, 0], h: [0.4, 0.06, 0.95], mat: '마른풀', fill: 0.4 }] } } } });
+    s.run(4 * 3600);
+    const g = s.own.bodies.read.all()[0].g;
+    return { tired: g.tired, sleepy: g.sleepy, sore: g.sore };
+  };
+  const bare = nap([]),
+    straw = nap([{ kind: '자리', at: { p: [0, 0, 0] } }], 0.1),
+    half = nap([{ kind: '반자리', at: { p: [0, 0, 0] } }], 0.1),
+    rock = nap([{ kind: '너럭', at: { p: [0, 0, 0] } }], 0.4),
+    bed = nap([{ kind: '침상', at: { p: [0, 0, 0] } }], 0.4),
+    less = (a, b, why) => ok.ok(a.tired < b.tired - 1 && a.sleepy < b.sleepy - 1 && a.sore < b.sore - 1, why + ' ' + JSON.stringify([a, b]));
+  less(straw, bare, '짚과 맨땅');
+  less(bed, rock, '침대와 돌');
+  less(straw, half, '긴 자리와 짧은 자리');
+  /* 재질이 달라도 똑같이 딱딱하고 반반하면 배기는 만큼은 같다. 차가운 것은 열이 센다 */ ok.ok(Math.abs(rock.sore - bare.sore) < 1, JSON.stringify([rock, bare]));
+  ok.equal(bed.sore, 0);
+});
+test('눕는 데는 이름이 아니라 몸이 얹힐 만한 면이다: 걸상과 단단한 것 속에는 못 눕고, 낮은 널과 상 위에는 눕는다', () => {
+  const run = (kind, at) => {
+    const w = world([man(1, [0, 0, 0])], [{ kind, at: { p: [0.95, 0, 0] } }], { 1: [[pose('lie', at, [1, 0]), rest(900)]] }, { more: { kinds: { 걸상: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.16, 0.2, 0.16] }] }, 긴상: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.7, 0.2, 0.3] }] } } } });
+    w.run(10);
+    return [w.T.pose(w.k(1)), Math.round(w.at(1)[1] * 100) / 100];
+  };
+  ok.deepEqual(run('긴상', [0.95, 0.4, 0]), ['lie', 0.4]);
+  ok.deepEqual(run('널', [0.95, 0.06, 0]), ['lie', 0.06]);
+  ok.deepEqual(run('걸상', [0.95, 0.4, 0]), ['stand', 0]);
+  ok.deepEqual(run('긴상', [0.95, 0, 0]), ['stand', 0]);
+});
+test('기운 그릇의 것은 넘치는 만큼 쏟아지고, 세게 떨어질수록 더 튀어 나온다', () => {
+  const left = (q, h = 0, n = 6) => {
+    const s = scene([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '물', n, at: { in: 0 } }], { more: { kinds: { 통: { mat: '나무', parts: bin } } } }),
+      o = s.find('통');
+    s.run(1);
+    s.bench.sub.submit([['things.move', o.k, 1, o.at, h ? { way: [[0, h, 0], [0, 0, 0]], from: 36001, v: h, end: 36002, q, falls: 1 } : { p: [0, 0.15, 0], q }]], 0);
+    s.run(1);
+    s.run(4);
+    ok.ok(s.even() < 1e-6);
+    return s.T.in(o.k).reduce((a, x) => a + x.n, 0);
+  };
+  const up = [0, 0, 0, 1];
+  ok.equal(left(up), 6);
+  ok.equal(left(lean(0.62)), 0);
+  const F = [0.2, 0.8, 2].map((h) => left(up, h));
+  ok.ok(F[0] > F[1] && F[1] > F[2], String(F));
+});
+void ground;

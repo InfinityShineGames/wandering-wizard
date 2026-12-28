@@ -117,12 +117,15 @@ test('입은 옷 위에 또 걸치면 앞의 것도 몸에 남는다. 걸친 것
     ],
     { 1: [[grip([0.4, 0, 0], '저고리'), wear(), grip([0.4, 0, 0], '저고리'), wear(), { act: { do: 'join', how: 'grip', what: { worn: 0 }, n: 1 } }, rest(5), grip([-0.4, 0, 0], '빵'), wear(1)]] },
   );
-  w.run(33);
+  const till = (f) => {
+    for (let i = 0; i < 60 && !f(); i++) w.run(1);
+  };
+  till(() => w.T.worn(w.k(1)).length === 2);
   same(
     w.show('저고리').map((x) => x[1]),
     [{ worn: 1 }, { worn: 1 }],
   );
-  w.run(5);
+  till(() => w.T.worn(w.k(1)).length === 1);
   same(
     w
       .show('저고리')
@@ -131,12 +134,12 @@ test('입은 옷 위에 또 걸치면 앞의 것도 몸에 남는다. 걸친 것
     ['hand', 'worn'],
   );
   w.run(30);
-  /* 옷이 아닌 것은 걸쳐지지 않는다 */ same(w.show('빵')[0][1], { hand: [1] });
+  /* 뻣뻣하고 작은 것은 어깨에 걸리지 않는다 */ same(w.show('빵')[0][1], { hand: [1] });
 });
 test('짐은 등에 지면 손이 남는다. 사람도 업힌다. 힘이 모자라면 안 업힌다. 내려놓으면 바닥에 눕는다', () => {
   const run = (strong) => {
     const w = world([man(1, [0, 0, 0], { strong }), man(2, [0.5, 0, 0], { at: { pose: 'lie' } })], [], { 1: [[rest(3), carry({ p: [0.5, 0, 0], face: 2 }), go([0, 0, 3]), { act: { do: 'join', how: 'lay', what: { back: 0 }, to: { p: [0.5, 0, 3.2] } } }]], 2: [[rest(500)]] });
-    w.run(8);
+    w.run(10);
     const up = w.T.of(w.k(2)).at.back !== undefined;
     w.run(20);
     return [up, w.at(2).map((v) => Math.round(v * 10) / 10), w.T.pose(w.k(2)), w.log[2].some((v) => v.felt?.some((f) => f.what === 'touch'))];

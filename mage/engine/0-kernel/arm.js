@@ -41,3 +41,12 @@ export const rim = (p, r, x, z) => {
     k = n < 1e-9 ? 0 : Math.min(1, r / n);
   return [p[0] + dx * k, p[1], p[2] + dz * k];
 };
+// 손이 가는 빠르기(m/s). 빈손과 가장 무거운 것을 든 손. 무거울수록 곧게 느려진다: 한 번에 겨우 드는 무게도 0.3m/s로는 올라간다(González-Badillo · Sánchez-Medina 2010의 무게와 빠르기)
+const FREE = 1.2,
+  FULL = 0.3;
+// d m를 옮기는 초. load 는 무게 ÷ 그 사람이 드는 힘
+export const haul = (d, load = 0) => d / (FREE - (FREE - FULL) * Math.max(0, Math.min(1, load)));
+// 넓이 A(m²)를 손으로 펴 두르는 초: 손 너비만큼씩 훑는다
+export const smooths = (A) => haul(A / HAND);
+// 입의 너비가 w(m)인 그릇에서 쏟아지거나 거기로 드는 빠르기(L/s). 기운 입의 반을 넘는 물, 너비의 넷째쯤 깊이(둑을 넘는 물의 식 2/3·0.6·b·√(2g)·h^1.5)
+export const pours = (w) => 0.111 * w * w * Math.sqrt(w) * 1000;
