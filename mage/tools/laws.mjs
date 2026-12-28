@@ -84,10 +84,13 @@ if (!cmd) {
   o.undo = A[1];
   keep();
 } else if (cmd === 'check') {
-  if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') process.exit(0);
   const D = git('diff', '--cached', '--name-only').split('\n'),
     law = D.filter((f) => /^mage\/engine\/(0-kernel|1-world|2-law|2-mind)\/.*\.js$/.test(f));
   if (!law.length) process.exit(0);
+  /* 일하는 가지: 합침이 아니면 카드나 none 이 같은 커밋에 있어야 한다. 판정은 30분 검토가 받는다 */ if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') {
+    if (!fs.existsSync(git('rev-parse', '--path-format=absolute', '--git-path', 'MERGE_HEAD')) && !D.includes('mage/docs/laws.json')) stop(`막힘: 엔진을 바꾸는데 법칙 카드가 없다(${law.slice(0, 3).join(', ')} …). tools/laws.mjs add 나 none 으로 적고 docs/laws.json 을 함께 넣는다`);
+    process.exit(0);
+  }
   if (!D.includes('mage/docs/laws.json')) stop(`막힘: 엔진을 바꾸는데 법칙 카드가 없다(${law.slice(0, 3).join(', ')} …). tools/laws.mjs add 나 none 으로 적는다`);
   const O = open();
   if (O.length) stop('막힘: 판정이 안 끝났거나 되돌리지 않은 법칙이 있다\n' + O.map((o) => `  ${o.id}  [${o.rule ?? '판정 앞'}] ${o.law}`).join('\n'));
