@@ -178,6 +178,7 @@ export const wire = (land, { seed, strict }) => {
       above,
       cut: halves.cut,
       need: halves.need,
+      rips: halves.rips,
       earth,
       palm,
       skin,

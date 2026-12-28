@@ -91,8 +91,9 @@ export const make = ({ things, time, turns, bath, hard, truth, known }) => {
   };
   // 이 힘 가운데 그것을 바꾸는 데 먹히는 몫 0 ~ 1. 나머지가 그것을 민다
   const spends = (c, act, k, grain) => {
-    const q = turned(c, act, k, grain) ?? mashes(c, act, k) ?? twists(c, act, k);
-    return q ? (q.v ?? Math.max(q.vc, q.vk)) : 0;
+    const q = turned(c, act, k, grain) ?? mashes(c, act, k) ?? twists(c, act, k),
+      m = mat(k);
+    /* 결 사이를 벌리는 날은 쐐기라 힘이 옆으로 간다 */ return q ? (q.v ?? Math.max(q.vc, q.vk)) : m.across?.splits && wayOf(c, act.dir, grain) === 'split' ? gives(m.takes, c, act, { mat: m }) : 0;
   };
   // 제 축으로 도는 짝이 있는 것을 옆으로 밀면 짝이 돌며 그 밑에 낀 것을 간다 { c 닿는 것, k 갈릴 것 }. 무게와 넓이는 그 짝의 모양에서 센다. 갈 것이 여럿이면 많은 것부터
   const mill = (k, act) => {

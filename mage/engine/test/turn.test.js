@@ -102,19 +102,19 @@ test('하면 손에 밴다. 서툴러도 다 치댄 것은 덩이다: 우연이 
     ok.ok(lump(w, '메밀'));
   }
 });
-test('세운 통나무를 도끼로 내리치면 쪼개져 장작이 되고, 누인 것을 내리치면 두 도막이 난다. 날이 없으면 아무것도 안 된다', () => {
+test('세운 통나무를 도끼로 내리치면 결을 따라 거듭 쪼개지고, 누인 것을 내리치면 짧은 도막이 난다. 날이 없으면 아무것도 안 된다', () => {
   const run = (up, tool = '도끼') => {
     const q = up ? [-0.7071067811865476, 0, 0, 0.7071067811865476] : undefined,
       p = [0, up ? 0.578 : 0, 0],
-      w = live(yard('sky', { first: [{ kind: '통나무', at: { p, ...(q ? { q } : {}) } }, { kind: tool, at: { p: [0.6, 0, 0.6] } }], people: [one(1, [0, 0, 0.7], { dir: [0, -1], skill: { '장작 패기': 1 } })] }), { plans: { 1: [[{ act: { do: 'join', how: 'grip', what: { p: [0.6, 0, 0.6], like: tool }, n: 1 } }, { act: { do: 'force', with: { hand: 0 }, on: { p, like: '통나무' }, dir: [0, -1, 0], size: 1 }, till: { give: 0 }, for: 9000 }, rest(9)]] } }),
+      w = live(yard('sky', { first: [{ kind: '통나무', at: { p, ...(q ? { q } : {}) } }, { kind: tool, at: { p: [0.6, 0, 0.6] } }], people: [one(1, [0, 0, 0.7], { dir: [0, -1], skill: { '장작 패기': 1 } })] }), { plans: { 1: [[{ act: { do: 'join', how: 'grip', what: { p: [0.6, 0, 0.6], like: tool }, n: 1 } }, ...Array(3).fill({ act: { do: 'force', with: { hand: 0 }, on: { p, like: '통나무' }, dir: [0, -1, 0], size: 1 }, till: { give: 0 }, for: 3000 }), rest(9)]] } }),
       kg = w.kg();
     w.run(9100);
     near(w.kg(), kg, 1e-5);
-    return [w.many('장작') > 4, w.many('통나무')];
+    return [w.many('통나무') > 3, w.many('장작') === 0, w.all('통나무').every((o) => o.shape && Math.max(...o.shape[0].plate ? [o.shape[0].a] : [0]) > 0.5), w.many('통나무')];
   };
-  ok.deepEqual(run(1), [true, 0]);
-  ok.deepEqual(run(0), [false, 2]);
-  ok.deepEqual(run(1, '그릇'), [false, 1]);
+  /* 긴 채로 여럿이 된다 */ ok.deepEqual(run(1).slice(0, 3), [true, true, true]);
+  ok.ok(run(0)[3] > 1 && !run(0)[2]);
+  ok.equal(run(1, '그릇')[3], 1);
 });
 test('맷돌을 맨손으로 돌리면 그 위의 밀이 갈린다. 둘이 돌리면 절반이다. 내리누르거나, 밀만 비비거나, 위에 없으면 안 갈린다', () => {
   const run = ({ n = 1, dir = [1, 0, 0], on = '맷돌', x = 0 } = {}) => {
