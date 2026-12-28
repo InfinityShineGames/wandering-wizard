@@ -165,8 +165,7 @@ export const states = (R) => {
   }
   return out;
 };
-const PUTS = [{ gap: 0 }, { gap: 0.5 }, { gap: 1 }, { gap: 2.4 }, { over: 1 }],
-  /* 덮어 두고 걷어 보기까지(초) */ LONG = 6 * HOUR,
+const /* 덮어 두고 걷어 보기까지(초) */ LONG = 6 * HOUR,
   /* 몸에 댈 때: 곁에 앉기 · 그 위에 눕기 · 덮고 눕기 */ BODY = { hunger: 50, thirst: 50, tired: 50, sleepy: 60, cold: 40 };
 if (process.argv[1]?.endsWith('raise.mjs')) {
   const land = process.argv[2] ?? 'brook',
@@ -210,14 +209,16 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
       if (l.length) things.push({ a: i, sky, l, ...then(base({ a, sky }, 2 * HOUR), a, i) });
     }
     S.forEach((b, j) => {
-      for (const put of PUTS) {
-        if (put.over && R.K.kinds[a.like].flows) continue;
+      const one = (put) => {
         const T = R.trial({ a, b, put, sec: HOUR }),
           l = R.tell(base({ a, sky: '낮' }, HOUR), T, HOUR);
-        if (!l.length) continue;
-        /* 빛이 사라졌으면 한참 뒤에 걷어 본다. 묻힌 것인지 꺼진 것인지는 걷어 봐야 안다 */ const hid = (a.lit && !b.lit && l.some((x) => x.what === 'lit' && x.to === 0) ? R.trial({ a, b, put, sec: LONG + 600, away: LONG, step: 300 }).at(-1)[1] : null);
+        if (!l.length) return 0;
+        /* 빛이 사라졌으면 한참 뒤에 걷어 본다. 묻힌 것인지 꺼진 것인지는 걷어 봐야 안다 */ const hid = a.lit && !b.lit && l.some((x) => x.what === 'lit' && x.to === 0) ? R.trial({ a, b, put, sec: LONG + 600, away: LONG, step: 300 }).at(-1)[1] : null;
         things.push({ a: i, b: j, put, l, ...then(T, a, i), ...(hid?.lit ? { back: { lit: hid.lit, at: LONG } } : {}) });
-      }
+        return 1;
+      };
+      /* 맞닿아도 아무 일이 없으면 떨어뜨려 볼 것도 없다. 있으면 아무 일이 없는 데까지 두 배씩 떨어뜨린다 */ if (one({ gap: 0 })) for (let gap = 0.15; gap < 5 && one({ gap: Math.round(gap * 100) / 100 }); gap *= 2);
+      if (!R.K.kinds[a.like].flows) one({ over: 1 });
       if (R.K.kinds[a.like].flows && !R.K.kinds[b.like].flows) {
         const h = R.hand(a, b);
         if (h.kept > 0) hands.push({ a: i, in: j, ...h });
@@ -230,12 +231,13 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
         const T = R.trial({ a: me, b: a, ...o, sec }),
           l = R.tell(base({ a: me, pose: o.pose, sky: o.sky }, sec), T, sec);
         if (l.length) body.push({ b: i, ...x, ...(T.sec ? { sec: T.sec } : {}), l });
+        return l.length;
       },
       hot = 0.02,
       flows = R.K.kinds[a.like].flows,
       p = [R.size(a.like).r + 0.3, hot, 0];
     put({ pose: 'stand', sky: '낮', put: { gap: 0.1 }, does: flows ? [{ act: { do: 'gulp', what: { p, like: a.like }, n: 0.5 } }] : [{ act: { do: 'join', how: 'grip', what: { p, like: a.like }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: a.like }, n: 1 } }] }, { do: 'gulp', n: flows ? 0.5 : 1 }, 4 * HOUR);
-    for (const gap of [0.6, 1.2, 2.4]) put({ pose: 'sit', sky: '밤', put: { gap } }, { gap }, HOUR);
+    for (let gap = 0.4; gap < 7 && put({ pose: 'sit', sky: '밤', put: { gap } }, { gap }, HOUR); gap *= 2);
     if (!flows) {
       put({ pose: 'lie', sky: '밤', put: { under: 1 } }, { under: 1 }, 4 * HOUR);
       put({ pose: 'lie', sky: '밤', put: { over: 1 } }, { over: 1 }, 4 * HOUR);
@@ -251,6 +253,12 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
           e = Z.find(([t, s]) => t > a && !s)?.[0];
         body.push({ pose, sky, l: R.tell(null, R.trial({ ...o, sec: 2 * HOUR }), 2 * HOUR), ...(a === undefined ? {} : { sleep: [a, (e ?? 14 * HOUR) - a] }) });
       }
+  /* 뱃속의 것을 내놓는다 */ if (part === 0) {
+    /* 하루를 두어 뱃속에 쌓이게 한 뒤에 */ const o = { a: { like: 'me', body: { ...BODY, thirst: 5, hunger: 5 } }, step: 300 },
+      wait = { act: { do: 'rest' }, for: 12 * HOUR },
+      l = R.tell(R.trial({ ...o, sec: 13 * HOUR, does: [wait] }), R.trial({ ...o, sec: 13 * HOUR, does: [wait, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }] }), 13 * HOUR, 12 * HOUR - 300);
+    body.push({ do: 'part', l });
+  }
   const fs = await import('node:fs');
   fs.mkdirSync(new URL('../run/raise/', import.meta.url), { recursive: true });
   fs.writeFileSync(new URL(`../run/raise/${land}${only ? '-toy' : ''}-${part}.json`, import.meta.url), JSON.stringify({ look, things, body, hands }));
