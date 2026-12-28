@@ -1,6 +1,6 @@
 // 바뀌지 않는 하늘. 이만큼 오고 이만큼 불고 이만큼 덮은 채로 머무는 공기를 거꾸로 찾는다. 이름은 시험이 부르기 좋으라고 붙인 말이다
 import { calm, coverOf, pass, rainOf, windOf } from '../0-kernel/air.js';
-const NAMES = { 맑음: {}, 비: { rain: 12 }, 흐림: { cover: 1 }, 안개: { cover: 1, wind: 1.5 }, 바람: { wind: 9 }, 비바람: { rain: 12, wind: 15 } };
+export const NAMES = { 맑음: {}, 비: { rain: 12 }, 흐림: { cover: 1 }, 안개: { cover: 1, wind: 1.5 }, 바람: { wind: 9 }, 비바람: { rain: 12, wind: 15 } };
 /* 두 끝 사이에서 값이 나오는 데를 반씩 좁혀 찾는다. f 는 오르는 셈 */ const seek = (f, want, lo, hi) => {
   for (let i = 0; i < 50; i++) {
     const m = (lo + hi) / 2;
