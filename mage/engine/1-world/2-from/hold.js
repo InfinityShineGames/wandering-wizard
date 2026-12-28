@@ -261,6 +261,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
         return { h: x.h, a: at - Math.min(...V), b: Math.max(...V) - at };
       });
     if (side.some((x) => x.a < -0.01 || x.b < -0.01)) return 0;
+    /* 땅에 통째로 누운 것은 맞은 데의 바로 밑도 땅이다. 짚어 본 점들 사이가 비어 있는 것이 아니다 */ if (dir[1] < -0.3 && (ground.y(p[0], p[2]) ?? -Infinity) > b.c[1] - b.e[1] - 0.01) return Infinity;
     const m = mat(things.of(k), 0),
       long = side[0].h >= side[1].h ? side[0] : side[1],
       wide = side[0].h + side[1].h - long.h,

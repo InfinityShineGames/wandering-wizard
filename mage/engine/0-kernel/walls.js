@@ -10,7 +10,7 @@ const plate = (b) => {
   const [a, c] = [0, 1, 2].sort((i, j) => b.h[i] - b.h[j]);
   return b.h[a] > THICK * b.h[c] ? null : { n: [b.u, b.v, b.w][a], th: b.h[a], mid: b.h[c] };
 };
-// 상자마다 { th 두께, mid 휘는 데의 반 너비, curve 둥근 반지름(m, 판판하면 0), corners 모서리를 이룬 조각들의 몇째 }. 덩이는 null
+// 상자마다 { n 얇은 쪽, th 두께, mid 휘는 데의 반 너비, curve 둥근 반지름(m, 판판하면 0), corners 모서리를 이룬 조각들의 몇째 }. 덩이는 null
 export const wallsOf = (boxes) => {
   const P = boxes.map(plate);
   return P.map((p, i) => {
@@ -28,7 +28,7 @@ export const wallsOf = (boxes) => {
       /* 둥근 것을 판판한 조각으로 나눈 것이다: 이웃한 두 조각의 가운데 사이 = 2R·sin(꺾인 각의 반) */ const R = sqrt(dot(d, d) / (2 * (1 - c)));
       curve = curve ? Math.min(curve, R) : R;
     });
-    return { th: 2 * p.th, mid: p.mid, curve, corners };
+    return { n: p.n, th: 2 * p.th, mid: p.mid, curve, corners };
   });
 };
 // 점 p 에서 상자까지(m)
