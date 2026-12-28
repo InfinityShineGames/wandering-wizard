@@ -2,12 +2,15 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { yard, live } from './yard.js';
+import { scene } from './kit4.js';
+import { gulp, man, rest } from './kit.js';
+import { loses, settle } from '../0-kernel/heat.js';
 const wall = (c, h) => ({ block: c, h }),
   KINDS = {
     덩이: [{ mat: '밀랍', parts: [wall([0, 0.05, 0], [0.05, 0.05, 0.05])] }, {}],
     나무덩이: [{ mat: '나무', parts: [wall([0, 0.05, 0], [0.05, 0.05, 0.05])] }, {}],
     달군돌: [{ mat: '돌', parts: [wall([0, 0.1, 0], [0.15, 0.1, 0.15])] }, {}],
-    살코기: [{ mat: '날것', parts: [wall([0, 0.02, 0], [0.05, 0.02, 0.05])] }, { of: { 물: 0.64, 단백질: 0.2, 기름: 0.14, 광물: 0.02 } }],
+    살코기: [{ mat: '날것', parts: [wall([0, 0.02, 0], [0.05, 0.02, 0.05])] }, { of: { 물: 0.64, 단백질: 0.2, 밀랍: 0.14, 광물: 0.02 } }],
     독: [{ mat: '질그릇', holds: 9, opens: 1, parts: [wall([0, 0.01, 0], [0.12, 0.01, 0.12]), wall([-0.11, 0.14, 0], [0.01, 0.12, 0.12]), wall([0.11, 0.14, 0], [0.01, 0.12, 0.12]), wall([0, 0.14, -0.11], [0.12, 0.12, 0.01]), wall([0, 0.14, 0.11], [0.12, 0.12, 0.01])] }, {}],
   };
 // 때마다의 [온도, 녹으며 머금은 열(J/kg), 키(m), 흐르는 끈끈함]
@@ -31,7 +34,7 @@ test('밀랍은 62도에서 다 녹을 때까지 머물고 녹으면 퍼진다. 
   ok.ok(wood.every((v) => !v[1] && v[2] === 0.1) && wood.filter((v) => Math.abs(v[0] - 62) < 0.1).length < 2, say);
   ok.ok(cool.every((v) => v[1] === 0 && v[2] === 0.1), say);
 });
-test('기름이 조금 든 것은 그 기름이 녹아도 제 모양이다', () => {
+test('밀랍이 조금 든 것은 그것이 녹아도 제 모양이다', () => {
   const L = watch([{ kind: '달군돌', at: { p: [0, 0, 0] }, s: { heat: 200, core: 200 } }, { kind: '살코기', at: { p: [0, 0.2, 0] } }], '살코기', 20, 300, 6);
   ok.ok(L.some((v) => v[1] > 5000) && L.every((v) => v[2] === L[0][2]), JSON.stringify(L));
 });
@@ -61,4 +64,27 @@ test('언 것과 더운 물을 섞어도 열은 그대로다. 얼음이 많으�
     say = JSON.stringify([much, few]);
   ok.ok(Math.abs(much.heat) < 0.1 && much.thaw < -150000, say);
   ok.ok(few.heat > 10 && !(few.thaw < -1), say);
+});
+test('삼킨 얼음은 몸의 열로 녹는다. 같은 온도의 물보다 그만큼 더 식힌다', () => {
+  const run = (s, drink = 1) => {
+    const w = scene([{ kind: '그릇', at: { p: [0.4, 0, 0.3] } }, { kind: '물', n: 0.4, at: { in: 0 } }], { people: [man(1, [0, 0, 0], { body: { hunger: 20, thirst: 60, tired: 5, sleepy: 5, gut: 0 } })], plans: { 1: [[...(drink ? [gulp({ p: [0.4, 0.02, 0.3], like: '물' }, 0.4)] : []), rest(1e7)]] }, more: { top: { first: [{}, { s }] } } });
+    w.run(300);
+    const o = w.T.of(w.k(1));
+    return [o.s.core, w.T.gut(w.k(1)).map((x) => x.s.thaw ?? 0), w.T.warmth(w.k(1))];
+  };
+  const [none, water, ice] = [run({ heat: 0 }, 0), run({ heat: 0, thaw: 0 }), run({ heat: 0, thaw: -334000 })],
+    say = JSON.stringify([none, water, ice]);
+  ok.ok(ice[1].length === 1 && Math.abs(ice[1][0]) < 1, say);
+  /* 0.4kg을 녹이는 134kJ만큼 */ ok.ok(Math.abs(((water[0] - ice[0]) * ice[2]) / 133600 - 1) < 0.35, say);
+  ok.ok(water[0] < none[0], say);
+});
+test('불길에 싸인 것은 불의 온도에 이르고 넘지 않는다. 속이 막는 만큼은 더딜 뿐 끝은 같다', () => {
+  const end = (q, Ri, n = 3000) => {
+    let T = 20;
+    for (let i = 0; i < n; i++) T = settle([{ T, C: 50, A: 0.02, W: q * 0.02, Ri }], [], 20, 60)[0].T;
+    return T;
+  };
+  for (const Ri of [0, 0.05, 0.4]) ok.ok(Math.abs(end(loses(800, 20), Ri) - 800) < 2, String([Ri, end(loses(800, 20), Ri)]));
+  ok.ok(end(loses(800, 20), 0.4, 2) < end(loses(800, 20), 0, 2) - 50, '속이 막으면 더디다');
+  ok.ok(Math.abs(end(loses(300, 20), 0.05) - 300) < 2);
 });

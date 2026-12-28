@@ -355,7 +355,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       }
     /* 불이 몇이든 겉은 그것들로 둘러싸일 뿐이다: 가장 뜨거운 것의 겉이 내는 것보다 더 받지는 못한다. 그래서 저를 데우는 것보다 뜨거워지지 않는다 */ const end = loses(peak, air),
       q = Math.min(end, sum(Q));
-    return { q, peak, fire: F.length === Q.length ? q : Math.min(end, sum(F)), all, by: by?.k ?? 0, dir: by ? [by.p[0] - p[0], by.p[1] - p[1], by.p[2] - p[2]] : null };
+    return { q, fire: F.length === Q.length ? q : Math.min(end, sum(F)), all, by: by?.k ?? 0, dir: by ? [by.p[0] - p[0], by.p[1] - p[1], by.p[2] - p[2]] : null };
   };
   return {
     rind,
