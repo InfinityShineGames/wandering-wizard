@@ -108,7 +108,7 @@ export const solid = ({ boxes, kg, p, q, v = [0, 0, 0], w = [0, 0, 0], rub = 0.6
   /* 가는 것도 조금은 돌기 싫어한다 */ for (let i = 0; i < 3; i++) I[i] += m * 1e-5;
   const o = rot(q, c),
     S = B.flatMap(balls);
-  return { p: [p[0] + o[0], p[1] + o[1], p[2] + o[2]], q: [...q], v: [...v], w: [...w], c, B, S, im: 1 / m, m, I, iI: inverse(I), R: Math.max(...S.map((s) => sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]) + s[3])), mu: rub, e: bounce, roll, still: 0, land: 0 };
+  return { p: [p[0] + o[0], p[1] + o[1], p[2] + o[2]], q: [...q], v: [...v], w: [...w], c, B, S, im: 1 / m, m, I, iI: inverse(I), R: Math.max(...S.map((s) => sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]) + s[3])), mu: rub, e: bounce, roll, still: 0, land: 0, on: new Set() };
 };
 // 점 p(세계)에 P(N·s)만큼 맞은 몸이 얻는 빠르기 { v, w }
 export const struck = (b, p, P) => {
@@ -123,7 +123,7 @@ export const placeOf = (b) => {
 // B 움직이는 굳은 몸들(solid), S 멈춰 있는 것 [{ boxes 세계의 상자, rub, go [x, y, z] m/s(걷는 몸) }], y 땅의 높이, mud 땅의 문질림
 // sea(x, z) 물낯의 높이나 null, run(x, z) 물이 흐르는 빠르기. 몸의 hull 은 물을 밀어내는 덩이들 [제 자리에서 잰 상자, m3 다 잠기면 밀어내는 물]
 // T 이은 데 [{ a 몇째, b 몇째나 -1, pa 가운데에서 잰 점, pb 가운데에서 잰 점이나 세계의 점, to 멈춰 있는 것의 번호, turn 이만큼(N·m)까지는 비틀어도 안 돈다 }], sec 초
-// 돌려주는 것 { quiet 모두 멎었나, sec 흐른 초, hits [{ i 몇째, s 멈춰 있는 것의 몇째 | b 몸의 몇째 | g 땅 | w 물낯, p, n, J, v, many 나눠 닿은 데의 수(굳은 것은 셋이면 선다), at 그 가운데 한 점 }] }
+// 돌려주는 것 { quiet 모두 멎었나, rests 몸마다 멎었나, sec 흐른 초, hits [{ i 몇째, s 멈춰 있는 것의 몇째 | b 몸의 몇째 | g 땅 | w 물낯, p, n, J, v, many 나눠 닿은 데의 수(굳은 것은 셋이면 선다), at 그 가운데 한 점 }] }
 export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, least = 0.2 }) => {
   const hits = new Map(),
     top = B.map((b) => 0.5 * b.m * dot(b.v, b.v) + b.m * G * b.p[1]) /* 지닌 힘보다 세게 때릴 수는 없다 */,
@@ -250,6 +250,8 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, 
       sunk = Math.min(d, 0.0015 + g0 * 1.5) / all - l;
     if (vn < -0.12 && !(a.still > 9 && b.still > 9)) a.still = b.still = 0;
     note('b' + ia + ' ' + ib, ia, { b: ib }, a, ra, n, vn, wa + wb);
+    /* 무엇이 무엇을 받치나 */ if (n[1] > 0.3) a.on.add(ib);
+    if (n[1] < -0.3) b.on.add(ia);
     shift(a, A, l);
     shift(b, Z, l);
     if (sunk > 0) {
@@ -342,6 +344,18 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, 
       c = Math.max(0, abs(dot(d, o.w)) - o.h[2]);
     return a * a + b * b + c * c;
   };
+  // 두 상자가 지금 닿을 수 없을 만큼 떨어졌나. 자리는 nearest 와 같다
+  const clearOf = (B, o, c, A, more = 0) => {
+    const x = B.c[0] - c[0],
+      y = B.c[1] - c[1],
+      z = B.c[2] - c[2];
+    let n = 0;
+    for (let i = 0; i < 3; i++) {
+      const v = abs(x * A[i][0] + y * A[i][1] + z * A[i][2]) - o.h[i];
+      if (v > 0) n += v * v;
+    }
+    return n > (B.R + more) * (B.R + more);
+  };
   // 땅과 멈춰 있는 것에 닿은 데를 모두 찾아 함께 민다. 하나씩 차례로 밀면 먼저 민 귀가 몸을 돌려, 반듯이 떨어진 것도 쓰러진다
   const PASS = 3;
   // 닿은 데들이 받은 세기를 적는다. 넓게 닿은 것은 귀 하나가 아니라 닿은 데의 가운데로 받는다: 반듯이 떨어진 덩이는 온 무게로 친다
@@ -370,7 +384,7 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, 
       const go = R[j].go,
         c = back(b.q, [o.c[0] + (go ? go[0] * time : 0) - b.p[0], o.c[1] + (go ? go[1] * time : 0) - b.p[1], o.c[2] + (go ? go[2] * time : 0) - b.p[2]]),
         A = [back(b.q, o.u), back(b.q, o.v), back(b.q, o.w)];
-      for (const B of near) for (const s of nearest(B, o, c, A)) more.push([s, j, o]);
+      for (const B of near) if (!clearOf(B, o, c, A, 0.02)) for (const s of nearest(B, o, c, A)) more.push([s, j, o]);
     }
     // 지금 닿은 데들 [닿은 점, 쪽, 파고든 만큼, 문질림, 무엇의, …]. grow 만큼 떨어진 것까지
     const contacts = (grow = 0) => {
@@ -477,7 +491,7 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, 
         const f = back(p.q, rot(q.q, o.c)),
           A = [back(p.q, rot(q.q, o.u)), back(p.q, rot(q.q, o.v)), back(p.q, rot(q.q, o.w))],
           g = [c[0] + f[0], c[1] + f[1], c[2] + f[2]];
-        for (const B of M) L.push(...nearest(B, o, g, A));
+        for (const B of M) if (!clearOf(B, o, g, A, 0.02)) L.push(...nearest(B, o, g, A));
       }
       for (const s of L) {
         const r = rot(p.q, s),
@@ -656,6 +670,8 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, 
         }
       }
     pair.sort((x, z) => Math.min(B[x[0]].p[1], B[x[1]].p[1]) - Math.min(B[z[0]].p[1], B[z[1]].p[1]));
+    /* 누가 누구를 받치나는 닿을 때마다 다시 적는다. 둘 다 멎은 사이는 앞의 것이 그대로다 */ const both = new Set(pair.filter(([i, j]) => B[i].still > 12 && B[j].still > 12).flatMap(([i, j]) => [i * 1000 + j, j * 1000 + i]));
+    B.forEach((b, i) => (b.on = new Set([...b.on].filter((j) => both.has(i * 1000 + j)))));
     for (let s = 0; s < SUB; s++) {
       for (const b of B) {
         b.o = [...b.p];
@@ -724,5 +740,14 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = 0.7, T = [], sec = 1, 
     }
   }
   B.forEach((b, i) => b.wash?.v > 0.25 && hits.set('w' + i, { i, w: 1, p: b.wash.p, n: [0, 1, 0], J: b.wash.J, v: b.wash.v, many: 1 }));
-  return { quiet, sec: time, hits: [...hits.values()].filter((h) => h.J > 0.01) };
+  /* 하나가 아직 떨고 있어도, 저도 저를 받치는 것도 저와 이어진 것도 멎었으면 그것은 멎은 것이다 */ const rests = B.map((b) => quiet > 0 || (b.still > 12 && b.land > 0 && !b.push?.length));
+  for (let more = !quiet; more; ) {
+    more = false;
+    B.forEach((b, i) => {
+      if (!rests[i] || !([...b.on].some((j) => !rests[j]) || T.some((t) => (t.a === i && t.b >= 0 && !rests[t.b]) || (t.b === i && !rests[t.a])))) return;
+      rests[i] = false;
+      more = true;
+    });
+  }
+  return { quiet, rests, sec: time, hits: [...hits.values()].filter((h) => h.J > 0.01) };
 };

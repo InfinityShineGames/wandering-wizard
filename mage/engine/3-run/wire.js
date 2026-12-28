@@ -14,6 +14,7 @@ import { make as submitter } from '../1-world/3-submit/submit.js';
 import { make as solid } from '../1-world/2-from/solid.js';
 import { make as restsOf } from '../1-world/2-from/rests.js';
 import { make as coversOf } from '../1-world/2-from/covers.js';
+import { make as betweenOf } from '../1-world/2-from/between.js';
 import { make as underOf } from '../1-world/2-from/under.js';
 import { make as reach } from '../1-world/2-from/reach.js';
 import { between } from '../0-kernel/sight.js';
@@ -85,7 +86,8 @@ export const wire = (land, { seed, strict }) => {
     T = own.things.read,
     S = solid({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, known });
   S.watch(() => [own.ground.rev('floor'), own.joins.rev()]);
-  const covers = coversOf(S),
+  const amid = betweenOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, now: own.time.read.now, rev: () => own.things.rev('place'), floor: () => own.ground.rev('floor') }),
+    covers = coversOf(S),
     { rests, on, base, borne, gap, full } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
     /* 그것이 묶고 있는 것들. 걸려 있기만 하면 걸린 데 */ knots = (k) => {
       const h = T.of(k)?.at.hung;
@@ -112,9 +114,9 @@ export const wire = (land, { seed, strict }) => {
     others = (who, on) => own.bodies.read.all().filter((b) => b.k !== who && b.hands?.on === on).length,
     /* 이어져 있거나, 그것이 무엇을 묶고 있거나 */ tied = (k) => own.joins.read.of(k).length > 0 || knots(k).length > 1,
     hold = holdOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
-    halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches }),
+    halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches, now: hold.now }),
     currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream: own.ground.read.run, sunk, breeze, kinds: known.kinds }), {}),
-    { bent, loads, built } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, sky: own.sky.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
+    { bent, loads, built, nicks } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, sky: own.sky.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
     soak = soakOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, truth, known }),
     face = faceOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, breeze, bonds, mantle, soak, truth, known }),
     turns = turnsOf({ things: T, soak, truth, known }),
@@ -145,6 +147,7 @@ export const wire = (land, { seed, strict }) => {
       pool,
       first,
       see,
+      /* 두 점 사이에 무엇이 있나 */ between: amid,
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
       muffles,
@@ -159,6 +162,9 @@ export const wire = (land, { seed, strict }) => {
       strand: hold.strand,
       seat: hold.seat,
       root: hold.root,
+      now: hold.now,
+      soil: hold.earth,
+      nicks,
       lift: hold.lift,
       grasp: hold.grasp,
       bearing: hold.bearing,
