@@ -280,6 +280,7 @@ export const READS = {
   'from.burn.power': (k, x) => x.F.burn.power(x.o) || undefined,
   'from.burn.fuel': (k, x) => x.F.burn.fuel(x.o),
   'from.burn.strength': (k, x) => ((f) => f && (({ p, ...q }) => q)(x.F.burn.strength(f)))(x.own.fire.read.of(k)),
+  'from.burn.flare': (k, x) => ((f) => f && x.F.burn.flare(f))(x.own.fire.read.of(k)),
   'from.burn.fires': SAME('from.burn.strength'),
   'from.burn.hots': ALL,
   'from.burn.warmth': (k, x) => (x.still ? (({ q, T, by }) => ({ q, T, by: by && ref(by.k ?? by) }))(x.F.burn.warmth(x.p, 0.15, k)) : undefined),
