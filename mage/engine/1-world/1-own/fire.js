@@ -5,25 +5,20 @@ export const make = () => {
   let R = 0;
   return {
     read: {
-      // { k 타는 물건의 번호, W 세기, t 붙은 때, from 옮아 온 불의 번호나 0, damp 물에 앗긴 열(J), ember 불꽃 없이 숯만 탄다 }
+      // { k 타는 물건의 번호, W 세기, t 붙은 때, from 옮아 온 불의 번호나 0, ember 0 불꽃 · 1 불꽃 없이 타 들어간다 · 2 숯만 탄다 }. 얼마나 뜨거운지는 그 물건의 상태(heat)에 있다
       of: (k) => M.get(k) ?? null,
       all: () => [...M.values()].sort((a, b) => a.k - b.k),
     },
-    can: { light: (o) => o.k > 0 && !M.has(o.k), turn: (k) => M.has(k), damp: (k) => M.has(k), out: (k) => M.has(k) },
+    can: { light: (o) => o.k > 0 && !M.has(o.k), turn: (k) => M.has(k), out: (k) => M.has(k) },
     do: {
       light: (o) => {
-        M.set(o.k, freeze({ W: 0, from: 0, damp: 0, ...o }));
+        M.set(o.k, freeze({ W: 0, from: 0, ...o }));
         R++;
       },
       // 세기가 달라지거나 숯이 된다
       turn: (k, d) => {
         M.set(k, freeze({ ...M.get(k), ...d }));
         R++;
-      },
-      // 물이나 비가 열을 앗아 간다. 0 밑으로는 내려가지 않는다
-      damp: (k, J) => {
-        const o = M.get(k);
-        M.set(k, freeze({ ...o, damp: Math.max(0, o.damp + J) }));
       },
       out: (k) => {
         M.delete(k);

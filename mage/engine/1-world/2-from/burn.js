@@ -1,115 +1,317 @@
-// 지금 타는 것들이 어디서 얼마나 빛나고, 이 자리가 얼마나 뜨거운가. 화덕도 산불도 여기서는 「어디에 있는, 이만큼 센 불」일 뿐이다
+// 지금 뜨거운 것들이 어디서 얼마나 열을 내고, 이 자리가 얼마나 뜨거운가. 타는 것도 달궈진 돌도 여기서는 「어디에 있는, 이만큼 센 열」일 뿐이다
 import { between } from '../../0-kernel/sight.js';
-import { cbrt } from '../../0-kernel/shape.js';
-import { spin } from '../../0-kernel/shape.js';
+import { behind, chord, depth, loses, nearest, plume, seeps, STEAM, sum, tall, touching } from '../../0-kernel/heat.js';
 const sqrt = Math.sqrt,
   PI4 = 12.566,
-  /* 불 놓는 데에서 이만큼 안이면 화덕 안이다(m) · 숯불이 내는 빛은 불꽃의 이만큼 · 이보다 약한 열은 세지 않는다(W/㎡). 잠정 */ IN = 0.45,
-  GLOW = 0.1,
+  /* 숯불이 내는 빛은 불꽃의 이만큼 · 이보다 약한 열은 세지 않는다(W/㎡) · 탄 열 가운데 빛으로 사방에 가는 몫. 옛 엔진의 값 */ GLOW = 0.1,
   LEAST = 20,
-  /* 덮은 것으로 치는 재나 흙의 양(kg)과 거리(m). 잠정 */ BURY = 0.2,
-  NEAR = 0.22;
-// 불 하나가 저기 있는 것에 건네는 열(W/㎡). 옆으로는 퍼져 나가고 위로는 불길이 데운다. wind 불어 가는 쪽으로는 가까워진다. 옛 엔진의 식
-export const flux = (P, from, to, r, wind) => {
-  let dx = to[0] - from[0],
-    dz = to[2] - from[2];
-  const dy = to[1] - from[1],
-    K = P / 1000,
-    c = cbrt(K),
-    /* 불길의 높이는 세기의 0.4 제곱쯤 */ high = 0.23 * c * sqrt(sqrt(c));
-  if (wind) {
-    const l = sqrt(dx * dx + dz * dz) || 1,
-      k = (dx * wind[0] + dz * wind[1]) / l;
-    if (k > 0) {
-      const n = Math.max(0, l - k * high * 0.12) / l;
-      dx *= n;
-      dz *= n;
-    }
-  }
-  const h = Math.max(0, sqrt(dx * dx + dz * dz) - r),
-    d2 = h * h + dy * dy * (dy > 0 ? 1 : 1.5),
-    side = (0.3 * P) / (PI4 * Math.max(0.0025, d2));
-  let up = 0;
-  if (dy > -0.1 && h < 0.18 + 0.16 * dy) {
-    if (dy < high) up = 45000;
-    else {
-      const z = Math.max(0.2, dy),
-        z13 = cbrt(z);
-      up = (25 * 25 * cbrt(0.49 * K * K)) / (z * z13 * z13);
-    }
-  }
-  return Math.min(60000, side + up);
-};
-export const make = ({ things, bodies, fire, time, blocks, sky, breeze, known, truth }) => {
-  const HEARTH = Object.keys(known.kinds).filter((k) => known.kinds[k].pit && truth.kinds[k]?.hearth),
-    EARTH = Object.keys(known.kinds).filter((k) => known.kinds[k].flows && truth.mats[known.kinds[k].mat]?.earth);
-  // 불 놓는 데의 세계의 점
-  const pit = (k) => {
-    const w = things.at(k, 0),
-      s = spin(w.q, known.kinds[things.of(k).kind].pit.p);
-    return [w.p[0] + s[0], w.p[1] + s[1], w.p[2] + s[2]];
+  RAYS = 0.3,
+  /* 손에 든 것과 몸 사이(m) · 이보다 가까이 덮은 것 뒤는 안 보인다(m) */ ARM = 0.6,
+  SHUT = 0.02,
+  /* 큰 것은 불 하나가 이만한 넓이만 데운다(㎡) · 이보다 뜨거워야 멀리까지 데운다(도). 잠정 */ HEATED = 0.25,
+  WARM = 60,
+  /* 다 타고 재로 남는 몫(옛 화로: 장작 하나에 재 0.15kg) · 숯의 열(J/kg, 재질표의 숯) · 트인 숯의 겉 1㎡ 에서 1초에 타는 숯(kg). 장작 하나의 숯이 드러난 채 110분 가는 데 맞췄다 */ ASH = 0.1,
+  COAL = 29e6,
+  RED = 4.5e-4,
+  /* 불꽃은 트인 때의 이만큼은 공기가 들어야 난다. 겉에서 뿜는 김이 4g/㎡·s 밑이면 꺼진다(Emberley 등). 트인 데서 타는 나무는 11 ~ 13g 이다 · 속으로 타는 불도 공기가 0.08g/㎡·s 는 들어야 탄다(Qin 등). 트인 겉에는 2.7g 이 든다 */ FLAME = 0.33,
+  STARVE = 0.03;
+export { ASH, COAL };
+export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, known, truth, inner, cloak }) => {
+  const { kinds } = known,
+    mat = (o) => truth.mats[kinds[o.kind].mat];
+  // 겉 껍질: { A 겉넓이(㎡), under 그 가운데 밑을 보는 넓이, kg 함께 뜨거워지는 마른 무게, C 1도 데우는 열(J), part 그 가운데 불 하나가 한꺼번에 데우는 몫 }. 얇은 것은 통째로 껍질이다
+  const rind = (k) => {
+    const o = things.of(k),
+      f = things.form(k),
+      m = cloak.of(o),
+      dry = things.dry(k);
+    let A = 0,
+      under = 0,
+      V = 0;
+    things.boxes(k, time.now()).forEach((b, i) => {
+      const r = f.parts[i]?.rod ? 0.785 : 1,
+        S = [
+          [b.u, 4 * b.h[1] * b.h[2]],
+          [b.v, 4 * b.h[0] * b.h[2]],
+          [b.w, 4 * b.h[0] * b.h[1]],
+        ];
+      for (const [ax, s] of S) {
+        A += 2 * s * r;
+        if (Math.abs(ax[1]) > 0.7) under += s * r;
+      }
+      V += 8 * b.h[0] * b.h[1] * b.h[2] * r;
+    });
+    const n = f.flows ? 1 : o.n;
+    A *= n;
+    under *= n;
+    const rho = dry / Math.max(1e-9, V * n),
+      R = depth(m.lead, Math.max(1, rho), m.c),
+      kg = Math.min(dry, A * R * rho);
+    return { A, under, kg, C: kg * m.c + (things.kg(k) - dry) * 4190, part: Math.min(1, HEATED / A) };
   };
-  // 이 점이 들어 있는 화덕 { k, hot, guard, W, p }. 아니면 null
-  const hearth = (p) => {
-    let b = null;
-    for (const o of things.near(p, 0.9)) {
-      if (!HEARTH.includes(o.kind) || !things.still(o.k)) continue;
-      const q = pit(o.k),
-        d = (q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]);
-      if (d < IN * IN && Math.abs(q[1] - p[1]) < 0.35 && (!b || d < b.d)) b = { k: o.k, d, p: q, ...truth.kinds[o.kind].hearth };
+  // 타는 것의 둘레. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다. { p 가운데, reach 불길의 높이, bare 밑을 뺀 겉넓이, side 옆이 트인 몫, shows 겉에서 보이나, 그리고 cloak 이 센 것 }
+  const SITES = new Map();
+  let seen = -1;
+  const site = (f, t) => {
+    stale(t);
+    const m = SITES.get(f.k),
+      ember = f.ember ? 1 : 0;
+    if (m && m.at === things.of(f.k).at && m.ember === ember && m.still === things.still(f.k) && (m.still || m.t === t)) return m;
+    const o = things.of(f.k),
+      { A, under } = rind(f.k),
+      bare = A - under,
+      /* 처음의 무게로 센다: 타는 동안 달라지면 둘레를 언제 셌는지가 답에 남는다 */ reach = tall(ember ? COAL * RED * bare : open(mat(o), o.n * things.form(f.k).kg)),
+      C = cloak.around(f.k, t, reach, Math.max(reach, 0.9));
+    let side = 0,
+      sides = 0,
+      bright = 0;
+    for (const { n, S, H } of C.L) {
+      if (Math.abs(n[1]) < 0.5) {
+        sides += S;
+        side += S * (H.length ? Math.min(1, H[0].gap / reach) : 1);
+      }
+      if (n[1] > -0.5 && !(H[0]?.gap < SHUT)) bright += S;
     }
-    return b;
+    const v = { ...C, at: o.at, ember, still: things.still(f.k), t, p: [...things.boxes(f.k, t)[0].c], reach, bare, under, side: Math.max(0.15, sides ? side / sides : 1), shows: bright > 0.1 * bare };
+    SITES.set(f.k, v);
+    return v;
   };
-  // 그것이 얹힌 화덕(그 위의 솥). 아니면 null
-  const over = (k) => {
-    for (let i = things.of(k)?.at.on; i !== undefined; i = things.of(i).at.on) if (HEARTH.includes(things.of(i).kind)) return { k: i, p: pit(i), ...truth.kinds[things.of(i).kind].hearth };
-    return null;
+  // 그사이 옮겨진 것이 둘레에 들거나 나갔으면 다시 센다
+  const stale = (t) => {
+    if (seen === things.last()) return;
+    const m = seen < 0 ? null : things.moved(seen);
+    if (!m) SITES.clear();
+    else
+      for (const k of new Set(m.ks)) {
+        const p = things.of(k) && things.still(k) ? things.at(k, t).p : null,
+          r = p ? things.form(k).reach + things.form(k).wide : 0;
+        for (const [f, v] of SITES) if (f === k || v.ks.has(k) || (p && (p[0] - v.mid[0]) * (p[0] - v.mid[0]) + (p[2] - v.mid[2]) * (p[2] - v.mid[2]) < (v.R + r) * (v.R + r))) SITES.delete(f);
+      }
+    seen = things.last();
+  };
+  // 트인 땅 위에서 불꽃으로 타는 세기(W). 큰 것일수록 오래 탄다
+  const open = (m, kg, heat = (m.heat ?? 0) * (1 - (m.sap ?? 0)), coal = cinder(m, heat)) => (m.crit ? (kg * heat * (1 - coal)) / (m.last * (0.6 + 0.4 * Math.min(4, kg)) * 60) : 0);
+  /* 열 가운데 숯에 남는 몫 */ const cinder = (m, heat) => (heat ? Math.min(0.9, Math.max(0, ((m.char ?? 0) - ASH) * COAL) / heat) : 0);
+  // 땔감으로 본 것: { kg 처음의 무게, was 탄 몫, char 숯으로 남는 몫, coal 열 가운데 숯에 남는 몫, sap 1kg 이 품은 물, heat 1kg 의 열 }
+  const fuel = (o) => {
+    const m = mat(o),
+      was = o.s.burnt ?? 0,
+      char = m.char ?? 0,
+      left = (m.sap ?? 0) * (1 - (o.s.sere ?? 0)),
+      sap = left / Math.max(1e-6, 1 - (m.sap ?? 0) + left),
+      heat = (m.heat ?? 0) * (1 - sap);
+    return { kg: things.dry(o.k) / Math.max(1e-6, 1 - was), was, char, sap, heat, coal: cinder(m, heat) };
+  };
+  // 공기가 드는 몫 s 와 열을 잃는 몫 l. 트인 땅 위에 놓인 것이 저마다 1이다. 땅에 묻히거나 물에 잠긴 겉에는 공기가 안 든다. 공기가 안 드는 겉은 타지 않으므로 제 두께를 지나온 열만 잃는다
+  const draws = (f) => {
+    const v = site(f, time.now()),
+      air = sky.air(time.now()),
+      y = ground.level(v.mid[0], v.mid[2]),
+      me = cloak.of(things.of(f.k)),
+      skin = depth(me.lead, me.dens, me.c);
+    let s = 0,
+      l = 0,
+      bed = 0;
+    for (const { a, n, S, H, d: mine } of v.L) {
+      const own = Math.min(mine, skin) / me.lead;
+      if (n[1] < -0.7) bed += S * touching(cloak.soil + own);
+      const g = ground.y(a[0], a[2]) ?? -1e9;
+      if (y !== null && y > a[1]) {
+        l += S;
+        continue;
+      }
+      let far = H.length ? H[0].gap : Infinity,
+        d = 0,
+        R = 0,
+        hot = 0,
+        pass = 1;
+      for (const { k, thick, fill } of H) {
+        const o = things.of(k),
+          m = cloak.of(o),
+          [p, far] = cloak.airs(o, fill, thick);
+        pass *= p;
+        d += far;
+        R += Math.min(thick, depth(m.lead, m.dens, m.c)) / m.lead;
+        if (H[0].k === k) hot = Math.max(0, Math.min(0.9, ((o.s.heat ?? air) - air) / 600));
+      }
+      /* 땅은 어디에나 있는 두꺼운 것이다 */ const deep = a[1] <= g + 0.005 ? 0 : n[1] < -0.3 ? (a[1] - g) / -n[1] : Infinity;
+      if (deep < far && deep < v.reach) {
+        far = deep;
+        pass = 0;
+        R = 0;
+      }
+      const near = Math.min(1, far / v.reach),
+        thru = far === Infinity ? 1 : pass * seeps(d),
+        airs = 1 - (1 - near) * (1 - thru);
+      s += S * airs;
+      l += S * (1 - (1 - near) * (1 - touching((deep === far ? cloak.soil : R) + own * (1 - airs)) * (1 - hot)));
+    }
+    return { s: s / v.bare, l: l / (v.bare + bed), reach: v.reach };
+  };
+  // 불의 세기와 갈래. ember 0 불꽃 · 1 불꽃 없이 타 들어간다 · 2 숯만 남았다
+  const strength = (f) => {
+    const o = things.of(f.k),
+      d = draws(f),
+      q = fuel(o),
+      ember = q.was >= 1 - q.char - 1e-9 ? 2 : d.s < FLAME ? 1 : 0,
+      W0 = ember ? COAL * RED * SITES.get(f.k).bare : open(mat(o), q.kg, q.heat, q.coal);
+    return { ...d, ember, W0, W: d.s < STARVE ? 0 : W0 * d.s };
   };
   let was = '',
     LIGHTS = Object.freeze([]),
     lit = [-1, -1];
-  /* 가만히 놓인 불의 화덕은 놓인 데가 그대로인 동안 한 번만 찾는다. 저장하지 않는다 */ const HOME = new Map();
-  const homeOf = (k, w) => {
-    const at = things.at(k, 0),
-      m = HOME.get(k);
-    if (m && m[0] === at) return m[1];
-    const h = hearth(w);
-    HOME.set(k, [at, h]);
-    return h;
-  };
-  // 재나 흙이 그 위를 덮고 있나. 숯만 덮인다. 불꽃은 재 위로 난다
-  const covered = (f, p) => things.near(p, NEAR, time.now()).some((q) => q.k !== f.k && EARTH.includes(q.kind) && q.n >= BURY && things.still(q.k) && Math.abs(things.at(q.k, 0).p[1] - p[1]) < NEAR);
-  // 타는 것마다 { k, W, p, ember, buried, home 화덕이나 null }. 물건이 없어졌으면 불도 없다
-  const fires = () => {
-    const t = time.now();
-    return fire.all().flatMap((f) => {
-      if (!things.of(f.k)) return [];
-      const w = things.boxes(f.k, t)[0].c;
-      return [{ ...f, buried: f.ember && covered(f, w) ? 1 : 0, p: [w[0], w[1], w[2]], home: things.still(f.k) ? homeOf(f.k, w) : null }];
-    });
-  };
   const S = { rev: -1, t: -1, L: [] };
-  /* 한 초에 여러 번 묻는다. 들고 다니는 불이 있어 초마다는 다시 센다 */ const now = () => {
-    if (S.rev !== fire.rev() || S.t !== time.now()) {
-      S.L = fires();
+  // 타는 것마다 { k, W, p, ember, shows 겉에서 보이나, site 둘레 }. 물건이 없어졌으면 불도 없다. 들고 다니는 불이 있어 초마다는 다시 센다
+  const now = () => {
+    const t = time.now();
+    if (S.rev !== fire.rev() || S.t !== t || S.moved !== things.last()) {
+      S.L = fire.all().flatMap((f) => (things.of(f.k) ? [((v) => ({ ...f, p: v.p, shows: v.shows, site: v }))(site(f, t))] : []));
+      for (const k of SITES.keys()) if (!fire.of(k)) SITES.delete(k);
       S.rev = fire.rev();
-      S.t = time.now();
+      S.t = t;
+      S.moved = things.last();
     }
     return S.L;
   };
-  const clear = (f, to, but) => !between(blocks(), [f.p[0], f.p[1] + 0.05, f.p[2]], to, (b) => b.k === f.k || b.k === f.home?.k || b.k === but, 0.97, 1);
+  // 달궈졌으나 타지는 않는 것들 [{ k, p 무게의 가운데, T, P 낼 열(W) }]
+  const H = { rev: -1, t: -1, L: [] };
+  const hots = () => {
+    const t = time.now();
+    if (H.rev !== things.rev() || H.t !== t) {
+      const air = sky.air(t);
+      H.t = t;
+      H.rev = things.rev();
+      H.L = things.hot().flatMap((k) => {
+        const o = things.of(k);
+        if (o.s.heat < WARM || fire.of(k) || o.at.in !== undefined || o.at.gut !== undefined || o.at.twig !== undefined || bodies.of(k)?.alive) return [];
+        const A = Math.min(HEATED, rind(k).A) / 2,
+          q = loses(o.s.heat, air);
+        return q * A < 10 ? [] : [{ k, A, q, W: 0, P: q * A, p: inner.spot(k, inner.of(k).c) }];
+      });
+    }
+    return H.L;
+  };
+  // a 에서 b 로 가는 열이 막히는 만큼 { pass 지나는 몫, in 단단한 것 속으로 지나는 길이 }. 속에서는 퍼지지 않고 건너간다. 막은 것에 바로 닿아 있으면 그 겉이 되비추지 않는다. N 둘레의 상자들
+  const shield = (a, b, len, N, skip) => {
+    const u = [0, 1, 2].map((i) => (b[i] - a[i]) / Math.max(1e-6, len));
+    let R = 0,
+      deep = 0,
+      n = 0,
+      out = 0;
+    for (const x of N) {
+      if (skip.includes(x.k) || !things.of(x.k)) continue;
+      const c = chord(x.b, a, u, len);
+      if (!c || c[1] - c[0] < 1e-4) continue;
+      n = 1;
+      out = Math.max(out, c[1]);
+      deep += c[1] - c[0];
+      R += (c[1] - c[0]) / cloak.of(things.of(x.k)).lead;
+    }
+    if (len > 0.9) {
+      const w = between(blocks(), a, b, (x) => skip.includes(x.k) || N.some((y) => y.k === x.k), 0.98);
+      if (w) {
+        const c = chord(w, a, u, len) ?? [0, 0];
+        n = 1;
+        deep += c[1] - c[0];
+        R += (c[1] - c[0]) / cloak.of(things.of(w.k)).lead;
+      }
+    }
+    return { pass: n ? (len - out < SHUT ? touching(R) : behind(R)) : 1, in: Math.min(deep, len) };
+  };
+  // 열 하나가 저 점의 겉에 건네는 열(W/㎡). 옆으로는 퍼져 나가고 위로는 불길이 데운다. r 받는 것의 반 굵기. 불어 가는 쪽으로는 가까워진다
+  const gives = (f, to, r, k) => {
+    const y = to[1] - f.p[1],
+      x = to[0] - f.p[0],
+      z = to[2] - f.p[2],
+      len = sqrt(x * x + y * y + z * z);
+    if (!f.W) {
+      /* 달궈진 겉. 제 두께도 지나 나온다 */ const { pass, in: deep } = shield(f.p, to, len, things.boxes(f.k, time.now()).map((b) => ({ k: f.k, b })), [k]),
+        d = Math.max(0, len - deep - r);
+      return (f.q * f.A * pass) / (f.A + PI4 * d * d);
+    }
+    const { pass, in: deep } = shield(f.p, to, len, f.site.near, [f.k, k]),
+      part = len > 1e-6 ? 1 - deep / len : 1,
+      dy = y * part;
+    const far = sqrt(x * x + z * z);
+    let h = far * part;
+    const high = f.site.reach,
+      w = sky.wind();
+    if (w > 6 && h > 1e-6 && breeze.open(f.p) > 0.5) {
+      const d = sky.blows(),
+        c = (x * d[0] + z * d[1]) / far;
+      if (c > 0) h = Math.max(0, h - c * w * high * 0.12);
+    }
+    h = Math.max(0, h - r);
+    /* 아무리 가까워도 타는 겉이 내는 빛보다 더 받지는 않는다 */ const near = (RAYS * f.W) / Math.max(f.site.bare + f.site.under, PI4 * (h * h + dy * dy * (dy > 0 ? 1 : 1.5)));
+    /* 옆이 막힌 불은 찬 공기가 덜 섞여 불길이 그만큼 센 불처럼 뜨겁고 높다(벽과 구석의 불, Zukoski). 그래도 제 밑넓이로 올라오는 열보다 셀 수는 없다 */ return Math.min(60000, near + (dy > -0.01 && far - r < 0.18 + 0.16 * dy ? Math.min(f.W / f.site.under, plume(f.W / f.site.side, dy)) : 0)) * pass;
+  };
+  // 이 자리가 받는 열 { q W/㎡, fire 그 가운데 불에서 온 것, all 그 불들이 내는 열(W), by 가장 많이 준 것, dir 그것이 있는 쪽 }. 사람이 불가를 찾을 때도, 말릴 때도, 델 때도 같은 값이다. k 는 받는 것, B 를 주면 그 상자들에서 저마다 가장 가까운 겉이 받는다
+  const warmth = (p, r = 0.15, k = 0, B = null) => {
+    const Q = [],
+      F = [];
+    let most = 0,
+      all = 0,
+      by = null;
+    for (const L of [now(), hots()])
+      for (const f of L) {
+        if (f.k === k || (!f.W && !f.P)) continue;
+        const o = things.of(f.k),
+          x = p[0] - f.p[0],
+          z = p[2] - f.p[2],
+          l = Math.max(0, sqrt(x * x + z * z) - (B ? r : 0));
+        /* 멀어서 닿을 열이 없다 */ if ((RAYS * f.W + (f.P ?? 0)) / (PI4 * Math.max(0.01, l * l)) < LEAST && l > 0.3) continue;
+        /* 제가 입은 것이 타는 것은 살이 따로 센다. 쥔 것은 몸에서 떼어 든다 */ if (k && (o.at.worn === k || o.at.back === k)) continue;
+        let v;
+        if (o.at.hand?.includes(k)) v = (RAYS * f.W + (f.P ?? 0)) / (PI4 * ARM * ARM);
+        else if (B) {
+          let to = null,
+            d = 1e9;
+          for (const b of B) {
+            const c = nearest(b, f.p),
+              n = (c[0] - f.p[0]) * (c[0] - f.p[0]) + (c[1] - f.p[1]) * (c[1] - f.p[1]) + (c[2] - f.p[2]) * (c[2] - f.p[2]);
+            if (n < d) {
+              d = n;
+              to = c;
+            }
+          }
+          v = gives(f, to, 0, k);
+        } else v = gives(f, p, r, k);
+        Q.push(v);
+        if (f.W) {
+          F.push(v);
+          all += f.W;
+        }
+        /* 똑같이 주면 자리로 가른다 */ if (v > most || (v === most && by && (f.p[0] - by.p[0] || f.p[2] - by.p[2] || f.p[1] - by.p[1]) < 0)) {
+          most = v;
+          by = f;
+        }
+      }
+    const q = sum(Q);
+    return { q, fire: F.length === Q.length ? q : sum(F), all, by: by?.k ?? 0, dir: by ? [by.p[0] - p[0], by.p[1] - p[1], by.p[2] - p[2]] : null };
+  };
   return {
-    /* 겉에서 불빛이 보이나 */ shows: (k) => now().some((f) => f.k === k && !f.buried),
-    hearth,
-    over,
-    pit,
+    rind,
+    fuel,
+    strength,
     fires: now,
+    hots,
+    warmth,
+    gives,
+    // 물 kg 이 이 겉에 닿으면 [김이 되는 kg, 식는 만큼(도)]. 100도까지 식히는 데 드는 만큼만 김이 된다
+    quench: (k, kg) => {
+      const T = things.of(k).s.heat ?? 0;
+      if (T <= 100) return [0, 0];
+      const { C } = rind(k),
+        n = Math.min(kg, (C * (T - 100)) / STEAM);
+      return [n, (n * STEAM) / C];
+    },
+    /* 겉에서 불빛이 보이나 */ shows: (k) => now().some((f) => f.k === k && f.shows),
     // 밝기가 읽는 것 [{ p, W, of }]. 켜지고 꺼지고 눈에 띄게 달라질 때만 새 목록이다
     lights: () => {
       if (lit[0] === fire.rev() && lit[1] === time.now()) return LIGHTS;
       lit = [fire.rev(), time.now()];
       const L = now()
-          .map((f) => ({ p: f.p.map((v) => Math.round(v * 5) / 5), W: Math.round((f.buried ? 0 : f.ember ? GLOW : 1) * f.W * 0.004) * 250, of: f.home?.k ?? f.k }))
+          .map((f) => ({ p: f.p.map((v) => Math.round(v * 5) / 5), W: Math.round((f.shows ? (f.ember ? GLOW : 1) : 0) * f.W * 0.004) * 250, of: f.k }))
           .filter((o) => o.W > 0),
         key = JSON.stringify(L.map((o) => [o.p, o.W]));
       if (key !== was) {
@@ -118,31 +320,5 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, known, t
       }
       return LIGHTS;
     },
-    // 이 자리가 받는 열 { q W/㎡, by 가장 많이 준 불, dir 그 불이 있는 쪽 }. 사람이 불가를 찾을 때도, 말릴 때도, 델 때도 같은 값이다. k 는 받는 것
-    warmth: (p, r = 0.15, k = 0) => {
-      let q = 0,
-        by = null,
-        most = 0;
-      const w = sky.wind(),
-        d = sky.blows();
-      for (const f of now()) {
-        if (f.k === k || !f.W) continue;
-        const x = p[0] - f.p[0],
-          z = p[2] - f.p[2],
-          l = x * x + z * z;
-        /* 멀어서 닿을 열이 없다 */ if ((0.3 * f.W) / (PI4 * Math.max(0.01, l)) < LEAST && l > 1) continue;
-        /* 제가 쥔 불은 몸에서 떼어 든다 */ const mine = things.of(f.k).at.hand?.includes(k);
-        if (!clear(f, p, k)) continue;
-        const o = breeze.open(f.p),
-          v = (mine ? (0.3 * f.W) / (PI4 * 0.36) : flux(f.W, f.p, p, r, w > 6 && o > 0.5 ? [d[0] * w, d[1] * w] : null)) * (f.buried ? 0.3 : 1) * (f.home ? f.home.guard : 1);
-        q += v;
-        if (v > most) {
-          most = v;
-          by = f;
-        }
-      }
-      return { q, by: by?.k ?? 0, dir: by ? [by.p[0] - p[0], by.p[1] - p[1], by.p[2] - p[2]] : null };
-    },
   };
-  void bodies;
 };

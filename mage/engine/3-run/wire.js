@@ -35,6 +35,8 @@ import { make as fire } from '../1-world/1-own/fire.js';
 import { make as rainOf } from '../1-world/2-from/rain.js';
 import { make as banksOf } from '../1-world/2-from/banks.js';
 import { make as breezeOf } from '../1-world/2-from/breeze.js';
+import { make as cloakOf } from '../1-world/2-from/cloak.js';
+import { make as bondsOf } from '../1-world/2-from/bonds.js';
 import { make as burnOf } from '../1-world/2-from/burn.js';
 import { make as floatOf } from '../1-world/2-from/float.js';
 // 만들기와 자람:
@@ -86,7 +88,9 @@ export const wire = (land, { seed, strict }) => {
     rain = rainOf({ things: T, blocks: S.blocks, rev: S.rev, ground: own.ground.read, sky: own.sky.read, truth, known }),
     banks = banksOf({ blocks: S.blocks, rev: S.rev, ground: own.ground.read }),
     breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read }),
-    burn = burnOf({ things: T, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, sky: own.sky.read, breeze, known, truth }),
+    cloak = cloakOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, known, truth }),
+    bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, cloak, kinds: known.kinds }),
+    burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, woven: (k) => !!truth.mats[known.kinds[T.of(k).kind].mat].soft }),
     first = firstOf({ things: T, table: known.first ?? [], kinds: known.kinds }),
     see = seeOf({ things: T, ground: own.ground.read, blocks: S.blocks, walls: S.walls, rev: S.rev, covers, first, light: own.sky.read.light, /* 불의 빛 [{ p, W, of }]. 눈에 띄게 달라질 때만 새 목록을 준다 */ fires: burn.lights }),
@@ -140,6 +144,7 @@ export const wire = (land, { seed, strict }) => {
       cap: hold.cap,
       tieOf: hold.tieOf,
       seat: hold.seat,
+      root: hold.root,
       lift: hold.lift,
       heave: hold.heave,
       flex: hold.flex,
@@ -171,6 +176,8 @@ export const wire = (land, { seed, strict }) => {
       rain,
       banks,
       breeze,
+      cloak,
+      bonds,
       burn,
       float,
       // 만들기와 자람:
