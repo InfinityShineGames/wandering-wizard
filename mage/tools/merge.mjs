@@ -4,22 +4,26 @@
 //   node tools/merge.mjs here                  합치지 않고 지금 줄기를 시험해 녹색으로 적는다(줄기에서 바로 고친 것)
 //   node tools/merge.mjs long [--sec 165]      오래 걸리는 시험을 줄기에서 돌린다. 두 시간이나 합침 열 번이 지나면 다음 합침이 막힌다
 //   node tools/merge.mjs ready [--sec 165]     만드는 이가 올리기 앞에 제 가지에서. 줄기를 받은 가지면 합친 것과 엔진이 같아, 여기서 된 것은 합칠 때 다시 안 돈다
+//   node tools/merge.mjs sync                  만드는 이가 제 가지에서. 줄기를 받아 합친다. 카드(laws.json)와 땅의 자료 · 장부의 부딪힘은 저절로 푼다
 //   node tools/merge.mjs why                   지금 합침을 막는 것
 //   node tools/merge.mjs push                  올리는 문(pre-push 가 부른다)
 // 꼭 되어야 하는 것: 짧은 시험 모두 · 저장해 이어도 같은가(guard 의 S7) · 네 땅을 세워 15분 사는 CPU 가 앞 줄기의 1.5배 안
+// 떨어진 것은 장부(docs/fails.json, tools/fails.mjs)와 맞춘다. 장부에 없는 것이 떨어지면 막히고, 되기 시작한 줄은 합칠 때 지워진다
+// 새 시험이나 바뀐 시험은 고치기 앞의 엔진에서 떨어져야 한다. 하나도 안 떨어지면 막힌다. 본디 되던 것을 지키려는 것이면 그 시험에 「지키는 시험: <까닭>」이라고 적는다
 // 끝난 값: 0 합침 · 1 떨어짐 · 2 부딪힘 · 3 커밋이 막힘 · 4 막힘 · 8 때가 다 됨 · 9 검토가 밀림
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { gate } from './pulse.mjs';
-import { git } from './big.mjs';
+import { mend } from './mend.mjs';
+import { book as fallen, match, down, pack } from './fails.mjs';
 import { HOME, put, hold, held, all, one, had, seat, names, engine, line } from './run.mjs';
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
   TOP = path.dirname(ROOT),
   GREEN = path.join(ROOT, 'run/green.json'),
   WORK = path.join(HOME, '../mage-merge'),
-  /* CPU 30초를 넘는 시험. 합칠 때마다 돌리지 않고 줄기에서 묶어 돌린다(잰 것은 docs/MERGE.md) */ LONG = [],
+  /* CPU 20초 안팎을 넘는 시험(2026-12-29 PC에서 잼). 합칠 때마다 돌리지 않고 줄기에서 묶어 돌린다 */ LONG = ['again', 'fuzz', 'life', 'village', 'twin', 'guard', 'turn', 'grow', 'break', 'cold', 'spoil', 'scenes4', 'nature', 'flip', 'value'],
   /* 긴 파일 가운데 합칠 때마다 꼭 볼 것 */ ALWAYS = ['guard#^S7'],
   HOURS = 2,
   MERGES = 10,
@@ -73,13 +77,66 @@ const must = (root) => [...names(root).filter((n) => !LONG.includes(n)), ...ALWA
     free();
   }
 };
-/* 그 폴더의 엔진을 앞 줄기의 엔진과 비교해 잰다. { bad [글], wait 때가 다 됨, cpu } */ const prove = async (root, base) => {
+// ── 새 시험
+const quote = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+/* 시험 파일의 글에서 시험마다의 { like 이름의 무늬, text 그 글 } */ const cases = (src) => {
+  const M = [...(src ?? '').matchAll(/^( *)(?:test|yet)\(\s*(`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")/gm)];
+  return new Map(
+    M.map((m, i) => {
+      const name = m[2].slice(1, -1).replace(/\\(['"`\\])/g, '$1'),
+        /* 바로 위의 주석 한 줄까지 그 시험의 글로 친다 */ up = src.lastIndexOf('\n', m.index - 2) + 1,
+        from = /^\s*(\/\/|\/\*)/.test(src.slice(up, m.index)) ? up : m.index;
+      return [name, { like: name.split(/\$\{[^}]*\}/).map(quote).join('.*'), text: src.slice(from, M[i + 1]?.index ?? src.length) }];
+    }),
+  );
+};
+/* 앞 엔진에 새 시험을 얹은 폴더 */ const mixed = (root, base) => {
+  const d = path.join(HOME, 'base-' + engine(base).engine + '-' + engine(root).kit, 'mage');
+  fs.rmSync(d, { recursive: true, force: true });
+  fs.mkdirSync(d, { recursive: true });
+  for (const f of ['engine', 'tools']) fs.cpSync(path.join(base, f), path.join(d, f), { recursive: true });
+  fs.rmSync(d + '/engine/test', { recursive: true, force: true });
+  fs.cpSync(root + '/engine/test', d + '/engine/test', { recursive: true });
+  return d;
+};
+const newer = async (root, base) => {
+  const src = (r, f) => (fs.existsSync(`${r}/engine/test/${f}.test.js`) ? fs.readFileSync(`${r}/engine/test/${f}.test.js`, 'utf8') : ''),
+    C = names(root).flatMap((f) => {
+      const A = cases(src(base, f));
+      return [...cases(src(root, f))].filter(([n, c]) => A.get(n)?.text.trim() !== c.text.trim()).map(([n, c]) => ({ f, n, ...c, keeps: /지키는 시험: *\S.{4,}/.test(c.text) }));
+    });
+  if (!C.length) return { bad: [], C };
+  const d = mixed(root, base),
+    R = await all([...new Set(C.map((c) => c.f))].map((f) => `${f}#^(아직: )?(${C.filter((c) => c.f === f).map((c) => c.like).join('|')})$`), { root: d, sec: left(), first: cmd !== 'ready', tell: console.error });
+  if (R.some((r) => !r.end)) return { bad: [], C, wait: true };
+  const D = Object.assign({}, ...R.map(down)),
+    lost = R.filter((r) => r.crash).map((r) => r.name.split('#')[0]),
+    fell = Object.keys(D).length,
+    free = C.filter((c) => !c.keeps);
+  if (lost.length) console.log(`  앞 엔진에 없는 것을 불러 새 시험을 못 재는 파일: ${lost.join(' ')}`);
+  return { D, C, bad: fell || !free.length ? [] : [`빈 시험: 새로 넣거나 바꾼 시험이 고치기 앞의 엔진에서도 모두 된다. 무엇을 잡는 시험인지 다시 본다. 되던 것을 지키려는 것이면 그 시험에 「지키는 시험: <까닭>」이라 적는다\n${free.slice(0, 6).map((c) => `      ${c.f} › ${c.n}`).join('\n')}`] };
+};
+/* 그 폴더의 엔진을 앞 줄기의 엔진과 비교해 잰다. { bad [글], wait 때가 다 됨, cpu, back 이제 되는 줄 } */ const prove = async (root, base, was0) => {
   const R = await all(must(root), { root, sec: left(), first: cmd !== 'ready', tell: console.error, each: (r) => (!r.was || !r.ok) && console.log('  ' + line(r).replace(/\n/g, '\n  ')) }),
+    L = fallen(path.join(root, 'docs/fails.json')),
+    I = read(path.join(root, 'docs/issues.json'), []),
+    M = match(R.filter((r) => r.end), L, I),
     bad = [],
-    fell = R.filter((r) => r.end && !r.ok);
-  for (const r of fell) for (const t of r.fail.length ? r.fail : [{ name: r.crash }]) bad.push(`떨어짐: ${r.name} › ${t.name}`);
-  const wait = R.some((r) => !r.end) || left() < 5;
-  if (wait) return { bad, wait: true };
+    N = was0 ? await newer(root, base) : { bad: [], C: [], D: {} };
+  for (const [k, how] of M.odd) bad.push(`${how}: ${k}  장부(docs/fails.json)에 없다`);
+  for (const o of M.bare) bad.push(`장부의 줄에 맡은 이 · 언제부터 · 있는 지적 번호가 다 있어야 한다: ${o.test}`);
+  for (const o of M.gone) bad.push(`안 되던 시험이 없어졌다: ${o.test}  이름을 바꿨으면 장부도 고친다`);
+  bad.push(...N.bad);
+  if (was0) {
+    /* 장부의 줄은 앞 줄기에서도 안 되던 것만 새로 적을 수 있다. 되던 것을 떨어뜨리고 적어 두면 막는다 */ const had0 = new Set(was0.map((o) => o.test));
+    for (const o of L.filter((o) => !had0.has(o.test))) {
+      const f = o.test.split(' › ')[0],
+        A = had(f, base);
+      if (N.D?.[o.test] || (A && down(A)[o.test]) || (LONG.includes(f) && !A)) continue;
+      bad.push(`앞 줄기에서는 되던 것을 장부에 적었다: ${o.test}  고친다`);
+    }
+  }
+  if (R.some((r) => !r.end) || N.wait || left() < 5) return { bad, wait: true };
   let was = await cost(base),
     now = await cost(root);
   if (!was || !now) return { bad, wait: true };
@@ -89,7 +146,7 @@ const must = (root) => [...names(root).filter((n) => !LONG.includes(n)), ...ALWA
     /* 붐비는 기계에서는 들쭉날쭉하다. 넘으면 둘 다 한 번 더 재어 작은 쪽을 쓴다 */ if (over().length) (was = (await cost(base, true)) ?? was), (now = (await cost(root, true)) ?? now);
     for (const k of over()) bad.push(`느려짐: ${k} 15분에 CPU ${was[k]}초 → ${now[k]}초`);
   }
-  return { bad, cpu: now, was, tests: R.reduce((n, r) => n + r.pass.length, 0) };
+  return { bad, cpu: now, was, back: M.back, fresh: N.C.length, tests: R.reduce((n, r) => n + r.pass.length, 0) };
 };
 const note = (sha, o) => {
   const B = book();
@@ -126,12 +183,31 @@ const trunk = () => {
   }
   return WORK;
 };
+const rub = (W) => at(W, 'diff', '--name-only', '--diff-filter=U').out.split('\n').filter(Boolean);
+/* 저절로 풀 수 있는 부딪힘을 푼다: 카드와 지적은 제 도구의 join, 땅의 자료와 딴 장부는 이름으로 맞춰(mend.mjs) */ const soothe = (W, to) => {
+  const call = (...a) => spawnSync(process.execPath, a, { cwd: W + '/mage', encoding: 'utf8', env: { ...clean, ...(to ? { MERGE_TO: to } : {}) } });
+  for (const f of rub(W)) {
+    if (f === 'mage/docs/laws.json') {
+      const j = call('tools/laws.mjs', 'join');
+      if (j.status !== 0) no('카드를 못 합쳤다: ' + j.stderr, 2);
+      const moved = j.stdout.split('\n').filter((l) => /^카드 \d+ → /.test(l));
+      if (moved.length) console.log(moved.join('\n'));
+    } else if (/^mage\/(engine\/0-land|docs)\/.*\.json$/.test(f)) {
+      const S = [1, 2, 3].map((n) => ((r) => (r.status === 0 ? r.stdout : null))(spawnSync('git', ['show', `:${n}:${f}`], { cwd: W, encoding: 'utf8', maxBuffer: 1 << 28, env: clean }))),
+        o = S[1] !== null && S[2] !== null ? mend(...S) : null;
+      if (o !== null) fs.writeFileSync(path.join(W, f), o);
+      else if (f !== 'mage/docs/issues.json' || call('tools/issues.mjs', 'join').status !== 0) continue;
+      at(W, 'add', '--', f);
+      console.log(`저절로 풂: ${f}`);
+    }
+  }
+};
 /* 앞 줄기의 엔진만 꺼내 둔 폴더 */ const old = (sha) => {
   const d = path.join(HOME, 'base-' + tree(sha).slice(0, 12)),
     m = d + '/mage';
   if (!fs.existsSync(m + '/engine/3-run/build.js')) {
     fs.mkdirSync(d, { recursive: true });
-    execFileSync('sh', ['-c', `git archive ${sha} mage/engine mage/tools | tar -x -C "${d}"`], { cwd: TOP, env: clean });
+    execFileSync('sh', ['-c', `git archive ${sha} mage/engine mage/tools $(git ls-tree --name-only ${sha} mage/docs/fails.json) | tar -x -C "${d}"`], { cwd: TOP, env: clean });
   }
   /* 이틀 묵은 것은 치운다 */ for (const f of fs.readdirSync(HOME)) if (f.startsWith('base-') && HOME + '/' + f !== d && Date.now() - fs.statSync(HOME + '/' + f).mtimeMs > 2 * 864e5) fs.rmSync(HOME + '/' + f, { recursive: true, force: true });
   return m;
@@ -156,11 +232,25 @@ if (cmd === 'push') {
   console.log(g ? `지금 줄기는 녹색이다(${g.at} ${g.by})` : '지금 줄기의 엔진은 녹색이 아니다. node tools/merge.mjs here');
   console.log(S.length ? '합침을 막는 것:\n' + S.map((s) => '  ' + s).join('\n') : '합칠 수 있다');
   process.exit(S.length || !g ? 1 : 0);
+} else if (cmd === 'sync') {
+  if (at(TOP, 'status', '--porcelain', '--untracked-files=no').out) no('커밋 안 한 것이 있다. 먼저 커밋한다');
+  const f = at(TOP, 'fetch', '-q', 'origin');
+  if (!f.ok) no(f.out);
+  if (at(TOP, 'merge-base', '--is-ancestor', 'origin/wip-mind', 'HEAD').ok) no('벌써 지금 줄기를 받은 가지다', 0);
+  at(TOP, 'merge', '--no-commit', '--no-ff', 'origin/wip-mind');
+  soothe(TOP);
+  const U = rub(TOP);
+  if (U.length) no(`손으로 풀 것: ${U.join(' ')}\n고쳐 git add 하고 git commit --no-edit`, 2);
+  const k = at(TOP, 'commit', '-q', '--no-edit');
+  if (!k.ok) no('커밋이 막힘\n' + k.out, 3);
+  console.log(`줄기를 받았다 ${at(TOP, 'log', '--oneline', '-1').out}\n다음: node tools/merge.mjs ready`);
 } else if (cmd === 'ready') {
   const base = at(TOP, 'merge-base', 'HEAD', 'origin/wip-mind').out;
   if (at(TOP, 'rev-parse', 'origin/wip-mind').out !== base) console.log('지금 줄기를 안 받은 가지다. 합치면 엔진이 달라져 시험을 다시 돈다. git fetch && git merge origin/wip-mind');
-  const r = await prove(ROOT, old(base));
+  const B = old(base),
+    r = await prove(ROOT, B, fallen(path.join(B, 'docs/fails.json')));
   for (const s of r.bad) console.log(s);
+  for (const o of r.back ?? []) console.log(`이제 된다: ${o.test}  node tools/fails.mjs drop "${o.test}"`);
   console.log(r.bad.length ? '올리지 않는다' : r.wait ? '때가 다 됐다. 같은 줄을 한 번 더' : `됐다. 시험 ${r.tests}, 네 땅의 CPU ${JSON.stringify(r.cpu)}`);
   process.exit(r.bad.length ? 1 : r.wait ? 8 : 0);
 } else if (cmd === 'here') {
@@ -169,7 +259,7 @@ if (cmd === 'push') {
   if (at(TOP, 'status', '--porcelain', '--untracked-files=no', '--', 'mage/engine').out) no('커밋 안 한 엔진이 있다');
   const sha = at(TOP, 'rev-parse', 'HEAD').out,
     last = Object.keys(book().green).at(-1),
-    r = await prove(ROOT, last ? old(last) : ROOT);
+    r = await prove(ROOT, last ? old(last) : ROOT, null);
   for (const s of r.bad) console.log(s);
   if (r.bad.length) no('녹색이 아니다', 1);
   if (r.wait) no('때가 다 됐다. 같은 줄을 한 번 더', 8);
@@ -200,11 +290,8 @@ if (cmd === 'push') {
   process.on('exit', hold(LOCK, { what: cmd }));
   const W = desk(head);
   at(W, 'merge', '--no-ff', '--no-commit', c.out);
-  const U = () => at(W, 'diff', '--name-only', '--diff-filter=U').out.split('\n').filter(Boolean);
-  if (U().includes('mage/docs/laws.json')) {
-    const j = spawnSync(process.execPath, ['tools/laws.mjs', 'join'], { cwd: W + '/mage', encoding: 'utf8', env: { ...clean, MERGE_TO: b } });
-    if (j.status !== 0) no('카드를 못 합쳤다: ' + j.stderr, 2);
-  }
+  const U = () => rub(W);
+  soothe(W, b);
   if (U().length) {
     const m = at(W, 'merge-base', head, c.out).out;
     console.log(`${cmd} 부딪힘. 줄기는 그대로다. ${cmd} 에게 돌려준다: git fetch && git merge origin/${b}`);
@@ -216,17 +303,29 @@ if (cmd === 'push') {
   if (!k.ok) no(`${cmd} 커밋이 막힘. 줄기는 그대로다\n${k.out}`, 3);
   const sha = at(W, 'rev-parse', 'HEAD').out,
     same = tree(sha) === tree(head),
-    r = same ? { bad: [], cpu: green(tree(head)).cpu, tests: 0 } : await prove(W + '/mage', old(head));
+    was0 = fallen(path.join(ROOT, 'docs/fails.json')),
+    r = same ? { bad: [], cpu: green(tree(head)).cpu, tests: 0 } : await prove(W + '/mage', old(head), was0);
   if (r.bad.length) {
     console.log(`${cmd} 떨어짐. 줄기는 그대로다. ${cmd} 에게 돌려준다(합쳐 본 것은 ${sha.slice(0, 7)}):`);
     for (const s of r.bad) console.log('  ' + s);
     process.exit(1);
   }
   if (r.wait) no('때가 다 됐다. 같은 줄을 한 번 더', 8);
-  const go = at(TOP, 'merge', '--ff-only', sha);
+  /* 되기 시작한 것은 장부에서 지운다. 엔진은 그대로라 시험한 것이 그대로 산다 */ let end = sha;
+  if (r.back?.length) {
+    const F = W + '/mage/docs/fails.json',
+      gone = new Set(r.back.map((o) => o.test));
+    fs.writeFileSync(F, pack(fallen(F).filter((o) => !gone.has(o.test))));
+    at(W, 'add', 'mage/docs/fails.json');
+    const q = at(W, 'commit', '-q', '--amend', '--no-edit');
+    if (!q.ok) no(q.out, 3);
+    end = at(W, 'rev-parse', 'HEAD').out;
+    console.log(`이제 되는 시험을 장부에서 지움: ${[...gone].join(' · ')}`);
+  }
+  const go = at(TOP, 'merge', '--ff-only', end);
   if (!go.ok) no(`녹색이지만 줄기를 못 옮겼다. 그사이 줄기가 움직였거나 고친 것이 겹친다. 다시 부른다\n${go.out}`);
-  note(sha, { by: cmd, cpu: r.cpu, tests: r.tests });
+  note(end, { by: cmd, cpu: r.cpu, tests: r.tests });
   const B = book();
   if (B.long && !same) put(GREEN, { ...B, long: { ...B.long, merges: B.long.merges + 1 } });
-  console.log(`${cmd} 합침 ${sha.slice(0, 7)}. 시험 ${r.tests || '같은 엔진'}${r.was ? `, 네 땅의 CPU ${JSON.stringify(r.was)} → ${JSON.stringify(r.cpu)}` : ''}. 올린다: git push origin ${b}`);
+  console.log(`${cmd} 합침 ${end.slice(0, 7)}. 시험 ${r.tests || '같은 엔진'}${r.was ? `, 네 땅의 CPU ${JSON.stringify(r.was)} → ${JSON.stringify(r.cpu)}` : ''}. 올린다: git push origin ${b}`);
 } else no('merge.mjs <이름> <커밋> | here | long | ready | why | push');
