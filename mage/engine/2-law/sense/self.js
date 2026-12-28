@@ -15,7 +15,7 @@ export const make = ({ things, bodies }, truth, known, X) => ({
     g.hunger = hungry(g.hunger, belly, feeding(In, size(kg)));
     g.thirst = thirsty(g.thirst, In.map((x) => x.L).sort((a, b) => a - b).reduce((s, v) => s + v, 0) / room);
     /* 숨이 모자란 만큼. 무엇이 막았는지는 느낌에 없다 */ const pose = things.pose(k);
-    g.breath = breath(b.gasp, t);
+    g.breath = breath(b.gasp, t).v;
     for (const n in g) g[n] = Math.max(0, Math.round(g[n] * 10) / 10);
     return {
       self: {

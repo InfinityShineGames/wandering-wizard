@@ -98,8 +98,8 @@ export const make = (own, { strict = true, air } = {}) => {
       } else if (f === 'things.gain') {
         const [th, to, how] = a,
           b = strict ? R.total() : 0,
-          k = (made[i] = own.things.do.gain(th, to, fresh(by), tied)),
-          kg = (R.kg(k) / R.of(k).n) * (th.n ?? 1);
+          /* 거기 있던 것과 섞이면 섞인 뒤의 무게는 둘의 가운데다. 생긴 것은 생긴 것으로 잰다 */ kg = R.weighs(th),
+          k = (made[i] = own.things.do.gain(th, to, fresh(by), tied));
         MOVES.push({ k });
         if (strict && Math.abs(R.total() - b - kg) > 1e-6) throw new Error(`${kg}kg이 생겼는데 ${R.total() - b}kg이 달라졌다`);
         if (how) count(how, kg);

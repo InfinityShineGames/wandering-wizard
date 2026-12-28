@@ -1,28 +1,47 @@
-// 숨. 못 들이는 동안 모자란 만큼이 차고, 트이면 풀린다. 다 모자라면 숨진다. 언제 막혔고 언제 트였는지는 그 초에 적는다
+// 숨. 못 들이는 동안 몸이 지닌 산소가 태우는 만큼 줄고, 트이면 풀린다. 모자란 만큼 상하고, 다 모자라면 숨진다
+// 입이 막히는 때는 그 입이 어디로 가나에서 나온다: 걷고 기는 몸도, 안기고 업힌 몸도 그 초에 입이 있을 데를 미리 따라가 본다
 // 지금 막는 것은 물뿐이다. 이어 붙일 것: 땅과 물건에 묻힌 입, 남은 산소가 적은 방, 힘껏 쓴 몸이 태우는 만큼(사용자 2026-12-28 19:59 「물로 마치고 나머지는 확장해」)
-import { breath as lack, LACK, FILL } from '../0-kernel/body.js';
+import { breath as lack, breathes } from '../0-kernel/body.js';
+import { idles } from '../0-kernel/toil.js';
+import { holderOf } from '../1-world/1-own/things.js';
 export const needs = {
-  read: ['bodies.all', 'time.now', 'from.float'],
+  read: ['bodies.all', 'things.of', 'things.dry', 'time.now', 'from.float'],
   submit: ['bodies.gasp', 'bodies.ail', 'bodies.die'],
   on: ['things.place', 'things.shape', 'ground', 'bodies.told', 'bodies.sleep', 'bodies.wake'],
 };
-// 모자랐던 만큼 앓는다. 반쯤까지는 거의 없고 끝에서 이만큼이다. 잠정
+// 산소가 다할 때까지 막힌 몸이 앓는 만큼. 잠정
 const HARM = 80;
 export const make = (read, submit, truth) => {
-  const { bodies, time, from } = read;
+  const { bodies, things, time, from } = read;
+  // 저를 지닌 것들. 저부터 땅에 놓였거나 가는 것까지
+  const chain = (k) => {
+    const L = [k];
+    for (let h = k; (h = holderOf(things.of(h)?.at ?? {})[0]) !== undefined; ) L.push(h);
+    return L;
+  };
   // names 바뀐 것의 이름마다 그 번호들. 없으면 모두 본다
   const run = (_, names) => {
     const t = time.now(),
       who = names?.get && !names.has('ground') ? new Set([...names.values()].flatMap((L) => [...L])) : null;
     for (const b of bodies.all()) {
-      if (!b.alive || (who && !who.has(b.k))) continue;
-      const v = lack(b.gasp, t),
-        shut = from.float.under(b.k, t),
-        r = shut ? LACK : v > 0 ? FILL : 0,
-        ail = HARM * (v / 100) * (v / 100) - b.sick;
-      if (v >= 100) submit([['bodies.die', b.k, t, truth.why.gone]], b.k);
-      else if (r !== b.gasp.r) submit([['bodies.gasp', b.k, v, t, r], ...(ail > 0 ? [['bodies.ail', b.k, ail]] : [])], b.k);
-      else if (shut && ail > 0) submit([['bodies.ail', b.k, ail]], b.k);
+      if (!b.alive) continue;
+      const L = chain(b.k);
+      if (who && !L.some((k) => who.has(k))) continue;
+      const { v, r: was, hurt } = lack(b.gasp, t),
+        kg = things.dry(b.k),
+        { lack: down, fill } = breathes(kg, idles(kg, b.asleep, b.age)),
+        rate = (at) => (from.float.under(b.k, at) ? down : fill),
+        r = rate(t),
+        /* 가는 길에 잠기고 나오는 초 */ way = things.of(L.at(-1)).at,
+        then = [];
+      if (v >= 100) {
+        submit([['bodies.die', b.k, t, truth.why.gone]], b.k);
+        continue;
+      }
+      if (way.way) for (let at = t + 1, q = r; at <= way.end; at++) if (rate(at) !== q) then.push([at, (q = rate(at))]);
+      /* 다 풀린 채 트여 있는 몸에는 적을 것이 없다 */ const same = r === was || (v <= 0 && r < 0 && was <= 0);
+      if (same && !hurt && !then.length && !b.gasp.then) continue;
+      submit([['bodies.gasp', b.k, v, t, v <= 0 && r < 0 ? 0 : r, then], ...(hurt > 0 ? [['bodies.ail', b.k, HARM * hurt]] : [])], b.k);
     }
   };
   return { run };
