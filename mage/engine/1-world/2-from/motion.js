@@ -30,7 +30,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
       dens = m.dens * (f.parts[i]?.fill ?? 1);
     return { hard: hard(k, i), dens, deep: 2 * Math.min(...[b.u, b.v, b.w].map((a, n) => b.h[n] / Math.max(1e-6, Math.abs(a[0] * d[0] + a[1] * d[1] + a[2] * d[2])))) * (m.pile ? Math.max(0, 1 - dens / m.pile.solid) : 1) };
   };
-  // 부딪힌 세기를 누가 얼마씩 받나 [{ k, J, hard 저쪽이 버티는 압력, mine 때린 것이 버티는 압력, v 거기 닿은 빠르기, sea }]. 겹겹이 깔린 것은 처음 닿는 것부터 제 두께만큼 눌리고, 남은 것은 그 뒤의 것이 받는다. 짚과 천과 물과 땅이 다 같다
+  // 부딪힌 세기를 누가 얼마씩 받나 [{ k, J, hard 저쪽이 버티는 압력, mine 때린 것이 버티는 압력, v 거기 닿은 빠르기, sea 물이면 1, 그릇의 물이면 { pot 그 그릇, at 그 물낯 }도 }]. 겹겹이 깔린 것은 처음 닿는 것부터 제 두께만큼 눌리고, 남은 것은 그 뒤의 것이 받는다. 짚과 천과 물과 땅이 다 같다
   // to 처음 닿은 것(0은 땅), by 때린 것, sea 면 땅 앞에 고인 물부터. 둘 가운데 무른 쪽이 먼저 눌리므로, 짚단이 떨어지든 짚단에 떨어지든 같다
   const sinks = (to, p, dir, { J, v, foot, by }, sea) => {
     const L = [],
@@ -38,20 +38,22 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     let k = to,
       wet = sea,
       left = J,
+      /* 위에서 그릇 속으로 들어온 것은 거기 고인 물부터 만난다 */ pot = to && dir[1] < -0.3 ? sunk.pond(to, p) : null,
       own = by ? layer(by, p, dir.map((x) => -x)) : null;
     while (left > 0) {
-      const M = k ? layer(k, p, dir) : bed(p, wet),
+      const M = pot ?? (k ? layer(k, p, dir) : bed(p, wet)),
         u = v * Math.sqrt(left / J),
         Y = stands(M, u),
         mine = own ? stands(own, u) : Infinity,
         first = mine < Y,
-        next = first ? k : k ? (things.still(k) ? hold.behind(k, p, dir) : undefined) : wet ? 0 : undefined,
-        /* 뒤가 비었거나 한 바퀴 돌아왔으면 거기서 멎는다 */ last = !first && (next === undefined || (next && had.has(next))),
+        next = first || pot ? k : k ? (things.still(k) ? hold.behind(k, p, dir) : undefined) : wet ? 0 : undefined,
+        /* 뒤가 비었거나 한 바퀴 돌아왔으면 거기서 멎는다 */ last = !first && !pot && (next === undefined || (next && had.has(next))),
         took = last ? left : Math.min(left, room(first ? own : M, { v: u, foot }));
-      L.push({ k, J: took, hard: Y, mine: own ? own.hard : Infinity, v: u, ...(wet && !k ? { sea: 1 } : {}) });
+      L.push({ k: pot ? 0 : k, J: took, hard: Y, mine: own ? own.hard : Infinity, v: u, ...(pot ? { sea: 1, pot: pot.pot, at: pot.p } : wet && !k ? { sea: 1 } : {}) });
       if (took >= left) break;
       left -= took;
       /* 다 눌린 것은 이제 낱낱의 단단함으로 받는다 */ if (first) own = { hard: matOf(by).hard, dens: own.dens, deep: Infinity };
+      else if (pot) pot = null;
       else {
         had.add(k);
         if (!k) wet = 0;

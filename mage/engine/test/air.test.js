@@ -73,3 +73,21 @@ test('담 뒤의 젖은 땅은 한데의 젖은 땅보다 천천히 마르고, �
     [open, lee, gale] = [dry(0, 4), dry(1, 4), dry(0, 9)];
   ok.ok(lee < 0.95 * open && gale > 1.05 * open, String([open, lee, gale]));
 });
+test('막힌 데의 기온은 지금 있는 것에서만 나온다. 같은 초에 달군 돌을 놓으면 바로 오르고, 저장해 이은 세계가 읽는 값과 같다', () => {
+  const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
+    first = [['벽x', 0, -1.55], ['벽x', 0, 1.55], ['벽z', -1.55, 0], ['벽z', 1.55, 0]].map(([kind, x, z]) => ({ kind, at: { p: [x, 0, z] } })).concat({ kind: '지붕', at: { p: [0, 2.4, 0] } }, { kind: '큰돌', at: { p: [0, 0, 0] } }, { kind: '가지', at: { p: [1, 0, 0] } }),
+    more = { kinds: { 벽x: box('나무', [1.6, 1.2, 0.05]), 벽z: box('나무', [0.05, 1.2, 1.5]), 지붕: box('나무', [1.7, 0.03, 1.7]), 큰돌: box('돌', [0.2, 0.2, 0.2]) } },
+    sky = { air: { day: 5, night: 5 }, wind: 1 },
+    w = scene(first, { sky, more }),
+    at = (w) => w.bench.from.air([-1, 0.3, 0]).T;
+  w.run(60);
+  const was = at(w);
+  w.bench.sub.submit([['things.turn', w.find('큰돌').k, { heat: 600 }]], 0, '달군다');
+  const hot = at(w);
+  ok.ok(hot > was + 5, String([was, hot]));
+  /* 불을 붙이는 것도 그 초에 */ w.own.fire.do.light({ k: w.find('가지').k, t: 60, W: 5000 });
+  const lit = at(w);
+  ok.ok(lit > hot + 1, String([hot, lit]));
+  const b = scene(first, { sky, more, saved: w.save() });
+  ok.equal(at(b), lit);
+});

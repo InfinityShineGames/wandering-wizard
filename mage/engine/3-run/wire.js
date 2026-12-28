@@ -106,9 +106,10 @@ export const wire = (land, { seed, strict }) => {
     breeze = breezeOf({ blocks: S.blocks, rev: S.rev, sky: own.sky.read, things: T, time: own.time.read, ground: own.ground.read, pass: (b, th, v) => bonds.through(b.k, filled(b), th, v), fill: filled, alike: (a, b) => filled(a) === filled(b) && cloak.mesh(a.k) === cloak.mesh(b.k) }),
     cloak = cloakOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, known, truth }),
     bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, ground: own.ground.read, dug: () => own.ground.rev('floor') + ' ' + own.joins.rev(), cloak, wind: (k) => breeze.on(k).v }),
-    burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, rev: S.rev, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak }),
+    /* 공기를 데우고 식히고 미는 것이 바뀐 판: 물건 · 불 · 몸 · 하늘 */ stir = () => `${own.things.rev('place')} ${own.fire.rev()} ${own.bodies.rev()} ${own.sky.rev()}`,
+    burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, rev: S.rev, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak, stir }),
     clear = (a, b) => !between(S.blocks(), a, b),
-    room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, breeze, burn, cloak, soil: cloak.earth, known }),
+    room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, breeze, burn, stir, cloak, soil: cloak.earth, known }),
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
     mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds, sunk: sunk.sunk }),
     blood = bloodOf({ things: T, burn }),
@@ -242,9 +243,10 @@ export const wire = (land, { seed, strict }) => {
       // 만들기와 자람:
       turns,
       works,
-      // 잠긴 조각들(2-from/sunk) · 어느 물에 얼마나 · 그 데에 고인 물 { c, top, dens } · 그 점이 물낯에서 얼마나 깊은가
+      // 잠긴 조각들(2-from/sunk) · 어느 물에 얼마나 · 그릇에 고인 물 · 그 데에 고인 물 { c, top, dens } · 그 점이 물낯에서 얼마나 깊은가
       sunk: sunk.sunk,
       bath: sunk.bath,
+      pond: sunk.pond,
       sea: sunk.pool,
       deep: sunk.deep,
       soak,
