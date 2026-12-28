@@ -66,9 +66,10 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
         }
       return { movers: movers.sort((a, b) => a.d - b.d).map(({ d, ...o }) => o), light: r2(see.lit(e, t)) };
     },
-    round: ({ k, t, w, e }) => {
+    round: ({ k, t, w, e, bow }) => {
       const L = [],
         P = [],
+        me = { e, t, bow },
         far = (p) => dist(p, w.p);
       for (const q of bodies.all()) {
         if (q.k === k) continue;
@@ -83,7 +84,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
             p: pt(v.w.p),
             pose: things.pose(q.k),
             still: things.of(q.k).at.way ? 0 : 1,
-            hands: things.held(q.k).filter(near).map((o) => X.whole(o, v.d)),
+            hands: things.held(q.k).filter(near).map((o) => X.whole(o, me)),
             worn: things.worn(q.k).filter(near).map(X.like),
             /* 아이인지 어른인지는 키로 안다 */ tall: Math.round(q.tall * 10) / 10,
             ...(q.hands ? { act: q.hands.act.do } : {}),
@@ -100,7 +101,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
       /* 보이는 사람의 몸은 그 뒤의 것을 가린다 */ const B = P.map((x) => x[1]).filter((q) => Math.abs(q.p[0] - w.p[0]) + Math.abs(q.p[2] - w.p[2]) > 0.05),
         hid = (p) => hides(B, e, p);
       for (const [i, n] of see.still(e, t, hid)) {
-        const l = X.look(things.of(i), far(things.at(i, t).p));
+        const l = X.look(things.of(i), me);
         L.push([far(things.at(i, t).p), Object.keys(l).length ? { i: n, look: l } : { i: n }]);
       }
       for (const i of first.rest()) {
@@ -109,7 +110,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
         if (!see.sees(e, o.k, t, hid)) continue;
         const v = things.at(o.k, t),
           s = from.above(o.k);
-        /* 묻힌 데는 안 보인다. 드러난 자리와 드러난 모양만 */ L.push([far(v.p), { ...X.like(o), ...(s ? { shape: s } : {}), p: pt(from.mark(o.k, t)), q: v.q.map(r3), look: X.look(o, far(v.p)), /* 포기에 달려 있나 떨어져 있나는 눈에 보인다 */ ...(o.at.twig !== undefined ? { hung: 1 } : {}) }]);
+        /* 묻힌 데는 안 보인다. 드러난 자리와 드러난 모양만 */ L.push([far(v.p), { ...X.like(o), ...(s ? { shape: s } : {}), p: pt(from.mark(o.k, t)), q: v.q.map(r3), look: X.look(o, me), /* 포기에 달려 있나 떨어져 있나는 눈에 보인다 */ ...(o.at.twig !== undefined ? { hung: 1 } : {}) }]);
       }
       const sort = (A) => A.sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1]) < JSON.stringify(b[1]) ? -1 : 1)).map((x) => x[1]);
       return { floor: see.floor(e, t).map(([c, b, z]) => (z === 0 ? [c, r3(b), 0] : [c, r3(b)])), things: sort(L), people: sort(P) };
