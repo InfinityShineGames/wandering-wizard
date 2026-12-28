@@ -20,6 +20,7 @@ import { compare, grew, table } from './count.mjs';
 import * as life from './life.mjs';
 import * as issues from './issues.mjs';
 import { stale } from './shown.mjs';
+import { rescue } from './revive.mjs';
 const F = new URL('../run/pulse.json', import.meta.url),
   ASKS = new URL('../docs/asks.json', import.meta.url),
   EVERY = 30,
@@ -47,7 +48,7 @@ const F = new URL('../run/pulse.json', import.meta.url),
     return rec && { rec, A: life.against(P.reviews.filter((o) => o.n < n && o.life?.ref).at(-1)?.life.ref, life.flat(rec)) };
   },
   /* 나빠진 것 가운데 까닭에 이름이 안 든 것. 마당의 이름은 안 적어도 된다 */ unsaid = (up, why) => [...new Set(up.map((x) => x.g.split(' · ')[1]))].filter((g) => !why.includes(g)),
-  worse = (up) => up.map((x) => `  ${x.g} ${x.was} → ${x.now}`).join('\n'),
+  /* 세계가 선 것과 도구가 죽은 것을 갈라 말한다 */ worse = (up, rec) => [up.map((x) => `  ${x.g} ${x.was} → ${x.now}`).join('\n'), up.some((x) => x.g.endsWith('세계가 멈춤')) ? rescue(rec) : '', ...life.unread(rec).map(([y, m]) => `하루를 못 쟀다(${y}): ${m.broke}\n  세계가 선 것이 아니라 재는 도구가 죽었다. 도구(tools/why*.mjs · facts.mjs)를 고쳐 커밋하면 같은 엔진이라도 다시 잰다`)].filter(Boolean).join('\n'),
   /* 재는 것이 끝나야 닫히는 검토들. 그것을 재는 중이면 딴 판을 재려고 끊지 않는다 */ needs = (P) => P.reviews.filter((o) => o.life && !o.life.ref).map((o) => o.life.key);
 export const late = (P = read()) => {
   if (!P || P.off) return null;
@@ -114,7 +115,7 @@ if (main(import.meta.url)) {
       if (owe && min(owe.start) > OWE) no(`막힘: 검토 ${owe.n}의 하루가 ${Math.floor(min(owe.start))}분째 안 나온다. node tools/life.mjs 로 어디서 멈췄는지 본다`);
       day = lived(P, +n, at);
       if (day?.A.up.length) {
-        console.error(`사람이 사는 하루가 앞 검토보다 나빠졌다. 어디서 그런지는 node tools/life.mjs bad ${at}\n${worse(day.A.up)}`);
+        console.error(`사람이 사는 하루가 앞 검토보다 나빠졌다. 어디서 그런지는 node tools/life.mjs bad ${at}\n${worse(day.A.up, day.rec)}`);
         const lost = unsaid(day.A.up, why);
         if (lost.length || why.length < 15) no(`막힘: ${lost.join(' · ') || '까닭이 짧다'}. 고치고 다시 띄운다. 까닭을 알면 끝에 적는다(나빠진 것의 이름을 다 넣어서)`);
       }
@@ -148,17 +149,17 @@ if (main(import.meta.url)) {
       if (!F.startsWith('없음') && !(F.match(/\d+/g) ?? []).some((q) => asks.find((o) => o.id === +q)?.fable)) no(`Fable에게 물은 것이 장부에 없다. node tools/asks.mjs add 와 fable 로 적고 그 번호를 reports/reviews/${n}.md 에 적는다`);
       if (day) {
         if (!S) no(`reports/reviews/${n}.md 에 「## 하루」가 없다. node tools/life.mjs table ${n} 이 준 것을 옮겨 적는다`);
-        if (!S.includes(day.rec.at) || Object.values(day.rec.yards).some((m) => !S.includes(`${m.lived}시간 살았다`))) no(`reports/reviews/${n}.md 의 「## 하루」가 이 판(${day.rec.at})의 것이 아니다. node tools/life.mjs table ${n}`);
+        if (!S.includes(day.rec.at) || Object.values(day.rec.yards).some((m) => !S.includes(life.mark(m)))) no(`reports/reviews/${n}.md 의 「## 하루」가 이 판(${day.rec.at})의 것이 아니다. node tools/life.mjs table ${n}`);
         const why = S.match(/나빠진 까닭: *(.*)/)?.[1] ?? '',
           lost = unsaid(day.A.up, why + (r.why ?? ''));
-        if (day.A.up.length && (lost.length || (why + (r.why ?? '')).length < 15)) no(`하루가 나빠졌는데 까닭이 없다. 「## 하루」 끝에 「나빠진 까닭: 」으로 이름을 다 넣어 적는다: ${lost.join(' · ')}\n${worse(day.A.up)}`);
+        if (day.A.up.length && (lost.length || (why + (r.why ?? '')).length < 15)) no(`하루가 나빠졌는데 까닭이 없다. 「## 하루」 끝에 「나빠진 까닭: 」으로 이름을 다 넣어 적는다: ${lost.join(' · ')}\n${worse(day.A.up, day.rec)}`);
         const old = stale(r.at);
         if (old) no('막힘: ' + old);
         r.life = { key: r.life.key, ref: day.A.ref };
       } else if (life.coming(r.life.key)) {
         r.life.owed = 1;
         console.log(`하루는 아직 재는 중이다. 보고는 받는다. 다 되면 「## 하루」를 적고 told ${n} 을 다시 부른다. 그 앞에는 다음 검토가 안 뜬다`);
-      } else no(`${r.at}의 하루를 재던 것이 끊겼다. node tools/life.mjs ahead ${r.at} 로 잇고 다시 부른다`);
+      } else no(`${life.fell() ? life.fell() + '\n' : ''}${r.at}의 하루를 재던 것이 끊겼다. node tools/life.mjs ahead ${r.at} 로 잇고 다시 부른다`);
     }
     r[cmd] ??= Date.now();
     if (cmd === 'told') r.back ??= r.told;

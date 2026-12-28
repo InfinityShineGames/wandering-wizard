@@ -18,7 +18,7 @@ const SRC = fileURLToPath(new URL('../..', import.meta.url)),
   },
   must = (r) => (assert.ok(r.ok, r.out), r.out.trim()),
   MIN = 60000;
-after(() => fs.rmSync(TMP, { recursive: true, force: true }));
+after(() => process.env.KEEP || fs.rmSync(TMP, { recursive: true, force: true }));
 
 /* 작은 저장소 하나: 줄기와 만드는 이의 가지 */ const small = (name) => {
   const dir = path.join(TMP, name);
@@ -106,7 +106,16 @@ const ready = () => {
   git('checkout', '-q', '-B', 'wip-mind', run(SRC, 'git', 'rev-parse', 'HEAD').out.trim());
   for (const d of ['tools', 'docs']) fs.cpSync(HERE + d, `${M}/${d}`, { recursive: true });
   put('docs/life.json', '[]\n');
-  /* 하루를 뽑는 데 걸리는 척한다 */ put('tools/why.mjs', "import fs from 'node:fs';\nconst Q = JSON.parse(fs.readFileSync(process.env.FAKE_DAY));\nawait new Promise((go) => setTimeout(go, Q.ms ?? 0));\nif (Q.die) throw new Error('엔진이 죽음');\nfs.writeFileSync(process.argv[4], JSON.stringify(Q.day));\n");
+  /* 하루를 뽑는 데 걸리는 척한다 */ put('tools/why.mjs', `import fs from 'node:fs';\nconst Q = JSON.parse(fs.readFileSync(process.env.FAKE_DAY));\nawait new Promise((go) => setTimeout(go, Q.ms ?? 0));\nif (Q.die) throw new Error('엔진이 죽음');
+const [H, , raw] = process.argv.slice(2), had = fs.existsSync(raw + '.save');
+Q.day.end = Q.day.t0 + H * 3600;
+/* 엔진의 글에 「선다」가 있으면 아홉 시간에 선다. poison 이면 망가진 세계라 어느 엔진에서든 선다 */ if (/선다/.test(fs.readFileSync('engine/2-mind/bent.js', 'utf8')) || (had && Q.poison)) {
+  Q.day.broke = { t: Q.day.t0 + 9 * 3600, why: '거절: things.move' };
+  Q.day.end = Q.day.broke.t;
+  fs.writeFileSync(raw + '.save', '서기 앞');
+}
+fs.writeFileSync(raw, JSON.stringify(Q.day));
+`);
   save('도구');
 };
 env.FAKE_DAY = TMP + '/day.json';
@@ -182,11 +191,31 @@ test('하루: 앞 검토보다 나빠졌으면 까닭 없이는 안 뜨고, 까�
   must(tool('life', 'run'));
   passed(go(69), /나빠진 것: 없음/);
 });
-test('하루: 숨지거나 세계가 멈추면 걸리고, 뽑는 도구가 죽어도 결과로 남는다', () => {
+test('하루: 뽑는 도구가 죽으면 못 잰 것으로 적고 까닭을 묻되, 앞의 잣대를 잃지 않고 도구를 고치면 다시 잰다', () => {
+  ready();
+  const at = next(),
+    ref = { '날마만 있는 마당 · 못 산 시간': 2 };
+  day({}, { die: 1 });
+  passed(tool('life', 'run'), /하루를 못 쟀다. 뽑다 죽었다: Error: 엔진이 죽음/);
+  day({});
+  passed(tool('life', 'ahead'), /이미 쟀다/);
+  book([]);
+  log([done(69, at, { life: { key: 'x', ref } })]);
+  blocked(go(70), /막힘: 하루를 못 잼/);
+  passed(go(70, '하루를 못 잼: 시험이 일부러 죽인 것이다'));
+  assert.equal(get('run/pulse.json').reviews.at(-1).life.ref['날마만 있는 마당 · 못 산 시간'], 2);
+  /* 엔진은 같고 도구만 고쳤다 */ fs.appendFileSync(M + '/tools/why.mjs', '// 고침\n');
+  save('도구를 고침');
+  passed(tool('life', 'run'), /24시간 살았다/);
+  passed(tool('life'), /24시간 살았다/);
+});
+test('하루: 숨지거나 세계가 멈추면 걸린다', () => {
   ready();
   next();
-  day({}, { die: 1 });
-  passed(tool('life', 'run'), /세계가 멈췄다: 뽑다 죽었다/);
+  day({});
+  must(tool('life', 'run'));
+  log([done(68, git('rev-parse', '--short', 'HEAD'), { life: { key: 'x' } })]);
+  passed(go(69));
   day({ dead: 6 });
   next();
   passed(tool('life', 'run'), /6시간 살았다/);
@@ -325,4 +354,34 @@ test('올린 것: 하루가 달라졌는데 두 시간 넘게 안 올렸으면 �
   blocked(tool('shown', 'up', '하루 보기', 'v1', 'out/하루.html'), /이미 적은 것/);
   passed(tool('shown', 'up', '하루 보기', 'v2', 'out/하루.html'), new RegExp(`구운 커밋 ${now}`));
   passed(tool('pulse', 'told', '70'));
+});
+
+test('되살리기: 세계가 새로 서면 문이 명령을 찍어 주고, 이등분이 그 걸음을 찾고, 옮긴 장면으로 고침을 확인한다', () => {
+  ready();
+  book([]);
+  const bent = fs.readFileSync(M + '/engine/2-mind/bent.js', 'utf8'),
+    step = (s, m) => (fs.appendFileSync(M + '/engine/2-mind/bent.js', s), save(m));
+  day({});
+  const good = step('\n// 하나\n', '멀쩡한 걸음');
+  must(tool('life', 'run'));
+  step('// 둘\n', '딴 걸음');
+  const at = step('// 선다\n', '세계를 세우는 걸음'),
+    bad = step('// 셋\n', '그 뒤의 걸음');
+  must(tool('life', 'run'));
+  log([done(69, good, { life: { key: 'x', ref: {} } })]);
+  const q = go(70);
+  blocked(q, /세계가 섰다\(날마만 있는 마당\)/);
+  assert.match(q.out, new RegExp(`revive.mjs bisect ${good} ${bad}`));
+  assert.doesNotMatch(q.out, /도구가 죽었다/);
+  passed(tool('revive', 'bisect', good, bad), new RegExp(`서기 바로 앞의 세계로 가른다[\\s\\S]*이 걸음부터 선다: ${at} 세계를 세우는 걸음`));
+  passed(tool('revive', 'carry', bad), /scenes\/stop\//);
+  const scene = `scenes/stop/${bad}-0.save`;
+  blocked(tool('revive', 'again', scene), /또 선다/);
+  put('engine/2-mind/bent.js', bent);
+  passed(tool('revive', 'again', scene), /넘겼다/);
+  /* 서기 앞의 세계가 이미 망가져 있으면 판마다 처음부터 살린다 */ git('checkout', '-q', '--', 'mage/engine');
+  fs.rmSync(`${M}/run/life`, { recursive: true, force: true });
+  must(tool('life', 'run'));
+  day({}, { poison: 1 });
+  passed(tool('revive', 'bisect', good, bad), new RegExp(`처음부터 살린다[\\s\\S]*이 걸음부터 선다: ${at}`));
 });
