@@ -179,8 +179,8 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
     faces = (k, j) => {
       if (!things.of(j) || !things.still(j)) return 0;
       const [u, v] = [view(k), view(j)],
-        S = u.seen.get(j) ?? 0;
-      return v.A < u.A - 1e-9 ? Math.min(S, v.seen.get(k) ?? 0) : S;
+        [S, Q] = [u.seen.get(j) ?? 0, v.seen.get(k) ?? 0];
+      /* 어느 쪽에서 물어도 같다. 크기가 같으면 둘의 가운데 */ return Math.abs(u.A - v.A) < 1e-9 ? (S + Q) / 2 : u.A < v.A ? S : Q;
     };
   // 덮은 것 사이로 드는 바람을 만나는 넓이
   const drafts = (k) => {

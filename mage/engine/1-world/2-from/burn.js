@@ -1,6 +1,7 @@
 // 지금 뜨거운 것들이 어디서 얼마나 열을 내고, 이 자리가 얼마나 뜨거운가. 타는 것도 달궈진 돌도 여기서는 「어디에 있는, 이만큼 센 열」일 뿐이다
 import { between } from '../../0-kernel/sight.js';
-import { behind, breezy, chord, depth, loses, nearest, plume, seeps, STEAM, sum, tall, strays, touching } from '../../0-kernel/heat.js';
+import { behind, breezy, chord, depth, loses, nearest, plume, seeps, sum, tall, strays, touching } from '../../0-kernel/heat.js';
+import { boil } from '../../0-kernel/steam.js';
 const sqrt = Math.sqrt,
   PI4 = 12.566,
   /* 숯불이 내는 빛은 불꽃의 이만큼 · 이보다 약한 열은 세지 않는다(W/㎡) · 탄 열 가운데 빛으로 사방에 가는 몫. 옛 엔진의 값 */ GLOW = 0.1,
@@ -353,8 +354,9 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       const T = things.of(k).s.heat ?? 0;
       if (T <= 100) return [0, 0];
       const { C } = rind(k),
-        n = Math.min(kg, (C * (T - 100)) / STEAM);
-      return [n, (n * STEAM) / C];
+        one = boil(sky.air(time.now())),
+        n = Math.min(kg, (C * (T - 100)) / one);
+      return [n, (n * one) / C];
     },
     /* 겉에서 불빛이 보이나 */ shows: (k) => now().some((f) => f.k === k && f.shows),
     // 밝기가 읽는 것 [{ p, W, of }]. 켜지고 꺼지고 눈에 띄게 달라질 때만 새 목록이다

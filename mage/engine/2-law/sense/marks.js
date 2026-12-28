@@ -1,4 +1,5 @@
-import { free, HAZE, mists, steamy, tint } from '../../0-kernel/stuff.js';
+import { steamy } from '../../0-kernel/steam.js';
+import { free, HAZE, mists, tint } from '../../0-kernel/stuff.js';
 import { catches } from '../../0-kernel/sight.js';
 import { cbrt } from '../../0-kernel/shape.js';
 import { wafts } from '../../0-kernel/nose.js';
