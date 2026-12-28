@@ -27,7 +27,7 @@ const F = new URL('../docs/laws.json', import.meta.url),
 if (!cmd) {
   const n = (f) => L.filter(f).length;
   console.log(`모두 ${L.length} · 일반 ${n((o) => o.rule === '일반')} · 맞춤 ${n((o) => o.rule === '맞춤')} · 조각 ${n((o) => o.rule === '조각')} · 판정 앞 ${n((o) => !o.none && !o.rule)} · 법칙 없는 고침 ${n((o) => o.none)}`);
-  for (const o of open()) console.log(`  ${o.id}  [${o.rule ?? '판정 앞'}] ${o.law}${o.why ? ' — ' + o.why : ''}`);
+  for (const o of open()) console.log(`  ${o.id}  [${o.rule ?? '판정 앞'}] ${o.law}${o.why2 ?? o.why ? ' — ' + (o.why2 ?? o.why) : ''}`);
 } else if (cmd === 'add') {
   const [kind, law, where, scene] = A;
   if (!KINDS.includes(kind) || !law || !where || !scene) stop('add 세계|몸|마음 "<법칙>" "<파일:이름>" "<고치려던 장면>"');
