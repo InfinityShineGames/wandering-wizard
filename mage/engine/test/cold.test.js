@@ -28,7 +28,7 @@ const still = ({ first = [], S = [], sky = '맑음', at = 23, hours = 4, pose = 
       plans: { 1: [[rest(1e6)]], 2: [[rest(1e6)]] },
       sky,
       light,
-      more: { kinds: { ...kinds, ...more }, top: { start: at * 3600, first: S.map((s) => ({ s })), sky: steady({ ...NAMES[sky], ...(wind === undefined ? {} : { wind }), ...(air ? { air: { day: air[0], night: air[1] } } : {}) }) } },
+      more: { kinds: { ...kinds, ...more }, top: { start: at * 3600, first: S.map((s) => ({ s })), sky: steady({ ...NAMES[sky], ...(air ? { air: { day: air[0], night: air[1] } } : {}), ...(wind === undefined ? {} : { wind }) }) } },
     }),
     T = w.own.things;
   if (wet) for (const o of T.read.all()) if (wet.includes(o.kind)) T.do.turn(o.k, { wet: 1 });
