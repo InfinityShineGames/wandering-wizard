@@ -151,6 +151,19 @@ test('일어서는 몸은 낼 수 있는 힘으로 위의 것을 민다: 그냥 
   /* 짝: 거인도 두꺼운 널은 못 부순다. 아이도 가벼운 널은 든다 */ ok.deepEqual(up({ ...giant, nail: 1, th: 0.06 }), ['lie', 1, 2]);
   ok.deepEqual(up({ tall: 1.1, kg: 18 }), ['stand', 1, 0]);
 });
+test('비스듬히 기댄 것도 몸 위를 덮으면 밀린다: 한 끝이 땅에 닿은 가벼운 가리개는 밀고 일어나고, 돌로 된 것 밑에서는 못 일어난다', () => {
+  const under = (mat, x = 0.1) => {
+    const w = world([man(1, [x, 0, 0], { dir: [0, 1], at: { pose: 'lie' } })], [{ kind: '가리개', at: { p: [0, 0, 0] } }], { 1: [[rest(2), pose('stand'), rest(60)]] }, { more: { ...tools, kinds: { ...tools.kinds, 가리개: { mat, parts: [{ block: [0, 0.4, 0], h: [0.6, 0.01, 0.6], q: [0, 0, 0.342, 0.94] }, { block: [0.42, 0.37, 0], h: [0.02, 0.37, 0.5] }] } } } }),
+      k = w.T.all().find((o) => o.kind === '가리개').k,
+      at = () => w.T.at(k, w.own.time.read.now()).p,
+      p = at();
+    w.run(12);
+    return [w.T.pose(w.k(1)), at().some((v, i) => Math.abs(v - p[i]) > 0.05)];
+  };
+  ok.deepEqual(under('나무'), ['stand', true]);
+  ok.deepEqual(under('돌'), ['lie', false]);
+  /* 짝: 그 옆에 누웠으면 안 건드리고 일어난다 */ ok.deepEqual(under('돌', -1), ['stand', false]);
+});
 test('민 만큼 저도 눌린다: 꿈쩍 않는 바위 밑에서 일어서려 하면 겨우 버티던 침상이 부러진다', () => {
   const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
     bed = (th, act) => {
