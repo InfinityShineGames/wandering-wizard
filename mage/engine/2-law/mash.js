@@ -3,7 +3,7 @@
 import { KNEAD, pasty, slump, STIR } from '../0-kernel/mash.js';
 import { heap } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.form', 'things.mix', 'things.mixed', 'things.sips', 'things.soaked', 'things.stands', 'things.cave', 'from.bath'],
+  read: ['things.of', 'things.form', 'things.mix', 'things.mixed', 'things.sips', 'things.soaked', 'things.stands', 'things.cave', 'from.bath', 'from.soak'],
   submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape'],
   on: ['things.state'],
 };
@@ -24,7 +24,7 @@ export const make = (read, submit, truth, known) => {
       /* 잘아져 틈이 달라져도 머금은 물은 그대로다 */ damp = (kg) => ({ wet: Math.min(1, kg / Math.max(1e-9, cap)) - (o.s.wet ?? 0) });
     if (!knead || !K.flows) return [['things.turn', o.k, { ...done, ...(film ? damp(film) : {}) }]];
     const sea = things.of(from.bath(o.k)?.sea ?? -1),
-      room = o.shape ? Infinity : cap - film,
+      room = o.shape ? Infinity : from.soak.takes(o.k, Infinity).film,
       add = sea ? Math.min(sea.n, room, knead / STIR) : 0,
       took = add > DROP ? (sea.n - add < 10 * DROP ? Math.min(sea.n, room) : add) : 0,
       /* 아직 안 먹은 물이 곁에 고여 있으면 그만큼 묽다 */ p = pasty(things.soaked(o.k, sea?.n ?? 0)),

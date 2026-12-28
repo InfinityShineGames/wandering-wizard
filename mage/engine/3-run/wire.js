@@ -47,6 +47,7 @@ import { make as growth } from '../1-world/1-own/growth.js';
 import { make as turnsOf } from '../1-world/2-from/turns.js';
 import { make as worksOf } from '../1-world/2-from/works.js';
 import { make as bathOf } from '../1-world/2-from/bath.js';
+import { make as soakOf } from '../1-world/2-from/soak.js';
 // 병과 짐승:
 const pick = (from, names, who) => {
   const o = {};
@@ -111,12 +112,13 @@ export const wire = (land, { seed, strict }) => {
     halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches }),
     currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream: own.ground.read.run, float, kinds: known.kinds }), {}),
     { bent, loads, built } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, sky: own.sky.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
-    turns = turnsOf({ things: T, truth, known }),
     bath = bathOf({ things: T, ground: own.ground.read, known, truth }),
-    works = worksOf({ things: T, time: own.time.read, turns, bath, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), truth, known }),
+    soak = soakOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, truth, known }),
+    turns = turnsOf({ things: T, soak, truth, known }),
+    works = worksOf({ things: T, time: own.time.read, turns, bath, soak, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), truth, known }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm, works }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes, float }),
-    muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, open: breeze.round }),
+    muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, ground: own.ground.read }),
     // 여러 소유자에서 나오는 값
     from = {
       up,
@@ -198,6 +200,7 @@ export const wire = (land, { seed, strict }) => {
       turns,
       works,
       bath,
+      soak,
       // 병과 짐승:
     },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };

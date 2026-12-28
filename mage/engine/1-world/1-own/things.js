@@ -404,6 +404,10 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       const o = need(k);
       return o.n * formOf(o).kg * (1 - (o.s.burnt ?? 0)) * mixOf(o).sap * (1 - (o.s.sere ?? 0));
     },
+    /* 속에서 빠져나가 비어 있는 자리(kg) */ lost: (k) => {
+      const o = need(k);
+      return o.n * formOf(o).kg * (1 - (o.s.burnt ?? 0)) * mixOf(o).sap * (o.s.sere ?? 0);
+    },
     damp: (k) => {
       const o = need(k),
         f = formOf(o);
@@ -500,6 +504,8 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     form: (k) => formOf(need(k)),
     formOf: (kind) => formOf({ kind }),
     kg,
+    // 아직 세계에 없는 것 { kind, n, s, of, shape } 의 무게
+    weighs: (th) => ((o) => ((f) => lean(o, f) + wetKg(o, f))(formOf(o)))({ n: 1, s: {}, ...th }),
     // 속에 든 것과 지닌 것까지
     load: (k) => {
       /* 작은 것부터 더한다. 번호의 차례로 더하면 끝자리가 번호를 따라 달라지고, 걸음의 빠르기까지 간다 */ return kept(k)
