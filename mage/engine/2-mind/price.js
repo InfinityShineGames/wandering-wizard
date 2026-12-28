@@ -10,7 +10,7 @@ import { STUFFED } from '../0-kernel/body.js';
 export const /* 한 번에 할 수 있는 만큼 가운데 얼마나 할지 견주는 몫들 */ SHARE = [0.1, 0.2, 0.35, 0.5, 0.75, 1];
 export const make = (C, X, R, B, F) => {
   const A = C.lore;
-  const { sky, bare, best, rise, kept, later, mine, sleeps, DARK, LIGHT, lidded, under, eats, gaps, laidOn, byMouth } = R;
+  const { sky, bare, best, rise, kept, later, mine, sleeps, DARK, LIGHT, lidded, under, eats, gaps, beside, laidOn, byMouth } = R;
   const { left, state, spots, rates, world, sorted, ways, view, tried, spot, mouths, due, still } = F;
   const { felt, N, base, things, wide, search, borne, size, dim, bares } = B;
   /* 앞날을 얼마나 무겁게 보나(분). 성미가 급하면 가볍게 본다 */
@@ -236,6 +236,7 @@ export const make = (C, X, R, B, F) => {
         if (!idle.has(t)) idle.set(t, cost(lasting(p, 'stand', R0, 0, t)));
         return idle.get(t) - cost(L, add) - w;
       },
+      /* 그것을 min 분 쥐고 있으면 드는 것. 쥔 것은 몸에 닿아 있다 */ hold = (i, min) => ((e) => (Object.keys(e).length ? -gain(lasting(p, 'stand', R0, 0, min), Object.fromEntries(Object.entries(e).map(([g, x]) => [g, (x * min) / 60])), 0) : 0))(beside(m, i, 0) ?? {}),
       /* 어떨지 모르는 것(key)을 dose 만큼 해 보는 값. 훨씬 낫거나 그대로거나 훨씬 나쁘거나로 어림한다(여섯에 하나, 넷, 하나). 나으면 앞으로 그 길로 산다. 나을 쪽은 창의력만큼, 나쁠 쪽은 겁만큼 무겁게 친다. K 그 길로 한 번 나서는 수고, w 타고나기를 끌리거나 역한 만큼, h 몇 시간에 걸쳐 */ luck = (key, dose, K, w, h) => {
         const
           good = (1 + w) * 2 * m.nature.창의력,
@@ -251,7 +252,7 @@ export const make = (C, X, R, B, F) => {
         }, 0);
       },
       /* 무엇이 가장 많이 풀리나 */ lead = (add) => F.reduce((a, g) => ((k) => (k > a.k ? { g, k } : a))(owe(g, G[g]) - owe(g, cap(G[g] + (add[g] ?? 0)))), { g: null, k: 0 });
-    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, gain, luck, lead };
+    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, gain, hold, luck, lead };
   });
   return { will, savor, usual, bear, living, tally };
 };

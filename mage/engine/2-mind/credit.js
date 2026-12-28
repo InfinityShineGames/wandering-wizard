@@ -15,7 +15,7 @@ const own = (idle, doubt, way) => ((v) => (v / WILD) * (v / WILD) * doubt)(idle?
 export const unsure = (c, g, { idle, doubt }) => WILD / Math.sqrt(1 + told(c, g, idle, doubt, 1));
 // 그것을 x 만큼 h 시간에 걸쳐 해 보면 모르던 폭 가운데 얼마가 드러나나 0 ~ 1. 조금 맛보고는 조금만 안다. 겪은 것을 세는 credit 과 같은 식이다
 export const shows = (c, g, x, h, { idle, doubt }) => ((q) => Math.sqrt(q / (1 + told(c, g, idle, doubt, 1) + q)))((x * x) / Math.max(c.one ?? 0, x) / Math.max(c.one ?? 0, x) / (least + own(idle[g], doubt, 1) * Math.min(1, h)));
-// cues [{ key 무엇, x 얼마나(먹은 만큼 · 있은 시간), b 지금 믿는 것 { 느낌: 하나마다 달라지는 만큼 }, one 한 번으로 치는 만큼, n { 느낌: 얼마나 겪어 봤나 }, held 적힌 것이 없을 때, 몇 번 겪은 셈인가 }]
+// cues [{ key 무엇, x 얼마나(먹은 만큼 · 있은 시간. 늘 있던 것이 없었으면 그만큼 0 아래), b 지금 믿는 것 { 느낌: 하나마다 달라지는 만큼 }, one 한 번으로 치는 만큼, n { 느낌: 얼마나 겪어 봤나 }, held 적힌 것이 없을 때, 몇 번 겪은 셈인가 }]
 // was 그 앞의 느낌, now 지금의 느낌, h 그 사이 지난 시간, idle { 느낌: [가만히 있어도 한 시간에 늘던 만큼, 줄던 만큼] }
 // doubt 0 ~ 1 저절로 그랬으려니 하고, 한 번으로는 다 믿지 않는 만큼. 성미가 급하면 작다
 // 돌려주는 것 { know: [[key, 느낌, 새 믿음], …], seen: { key: { one, n } }, shock 놀랐나 }
@@ -24,9 +24,9 @@ const sum = (L) => L.reduce((s, v) => s + v, 0);
 export const shocked = (cues, was, now, o) => credit(cues, was, now, o).shock;
 export const credit = (cues, was, now, { h, idle, doubt }) => {
   const L = cues
-      .filter((c) => c.x > 0)
+      .filter((c) => c.x)
       .map((c) => {
-        /* 여태 가장 많이 한 만큼을 한 번으로 친다. 그래서 개로 세든 kg으로 세든 같다 */ const one = Math.max(c.one ?? 0, c.x),
+        /* 여태 가장 많이 한 만큼을 한 번으로 친다. 그래서 개로 세든 kg으로 세든 같다 */ const one = Math.max(c.one ?? 0, Math.abs(c.x)),
           k = (c.one ?? c.x) / one;
         return { ...c, one, r: (c.x / one) * (c.x / one), less: k * k };
       }),
@@ -50,7 +50,7 @@ export const credit = (cues, was, now, { h, idle, doubt }) => {
     if (k > 1) shock = true;
     if (heard) L.forEach((c, i) => know.push([c.key, g, (c.b?.[g] ?? 0) + ((1 - doubt / 2) * off * (P[i] + more * W[i])) / ((sum(P) + stray + rest) * c.x)]));
     /* 다 풀린 뒤나 끝까지 간 뒤로는 얼마나 더인지 느낄 수 없으니, 겪은 것으로 안 친다. 못 본 까닭이 섞였을 만큼은 겪은 것도 흐리다 */ const blind = (now[g] <= 0 && raw <= 0) || (now[g] >= 100 && raw >= 100);
-    L.forEach((c, i) => (seen[c.key].n[g] = Math.round((N[i] / /* 잠깐 겪은 것으로는 오래 겪은 것이 조금만 흔들린다 */ (1 + ((k - 1) * c.x) / c.one) + (blind ? 0 : c.r / (stray + more * h * h))) * 100) / 100));
+    L.forEach((c, i) => (seen[c.key].n[g] = Math.round((N[i] / /* 잠깐 겪은 것으로는 오래 겪은 것이 조금만 흔들린다 */ (1 + ((k - 1) * Math.abs(c.x)) / c.one) + (blind ? 0 : c.r / (stray + more * h * h))) * 100) / 100));
   }
   return { know, seen, shock };
 };

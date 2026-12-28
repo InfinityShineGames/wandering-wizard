@@ -60,6 +60,19 @@ test('늘 괜찮던 것도 거듭 다치게 하면 넷째에는 그런 줄 안�
   }
   ok.ok(L[0] < 5 && L[3] > 20, L.join());
 });
+// 하루-8. 벗으라고 적은 데는 없다. 몸에 닿은 불이 다치게 하더라는 것과, 떼어 놓으면 안 닿는다는 것에서 나온다
+test('입은 옷에 불이 붙으면 먹던 중이라도 벗는다. 안 붙었으면 입고 있는다', () => {
+  const yams = [0, 1, 2].map((i) => ({ kind: '마', at: { p: [1, 0, 1 + 0.2 * i] } })),
+    [burns, eats, calm] = [{ lit: '옷' }, { lit: '옷', at: 30 }, {}].map((x) => sits({ free: 1, h: 12, H: 0.1, body: { hunger: 20 }, first: yams, ...x }));
+  ok.ok(eats.did.some((d) => d.do === 'gulp'), '장면이 틀렸다: 먹던 중이 아니다');
+  ok.deepEqual([burns, eats, calm].map((o) => [o.wears, !!o.alive]), [[0, true], [0, true], [1, true]]);
+});
+// 처음 기억을 겪던 몸은 늘 옷을 입고 있었다. 맨몸은 그만큼이 없는 것이다
+test('맨몸으로 추우면 곁의 옷을 입는다. 입고 있던 사람은 춥다고 벗지 않는다', () => {
+  const cold = { sky: { air: { day: 6, night: 2 } }, free: 1, h: 21, H: 0.15, body: { cold: 20 } },
+    [bare, clad] = [{ clad: [], first: [{ kind: '옷', at: { p: [1.2, 0, 0.5] } }] }, {}].map((x) => sits({ ...cold, ...x }));
+  ok.deepEqual([bare.wears, clad.wears], [1, 1], JSON.stringify([bare.did.map((d) => [d.do, d.how, d.no]), bare.m.know]));
+});
 // 하루-8: 0.4m 곁이 따뜻하더라는 것을 겉에서 겉으로 재 놓고 가운데에서 가운데로 읽어, 불 겉에서 13cm 앞에 서서 옷에 불이 붙었다
 test('추운 사람은 불에 데지 않을 만큼 떨어져 쬔다. 큰 불이든 작은 불이든', () => {
   for (const [kind, p] of [['디딤나무', [1.5, 0, 0]], ['침대', [2, 0, 0]]]) {
@@ -83,7 +96,7 @@ const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url)),
   wall = (p, h) => ({ block: p, h }),
   /* 네 귀에 기둥을 박은 지붕 */ 지붕 = { mat: '나무', parts: [wall([0, 2.2, 0], [2, 0.05, 2]), ...[[-1.9, -1.9], [1.9, -1.9], [-1.9, 1.9], [1.9, 1.9]].map(([x, z]) => ({ mat: '나무', rod: [[x, -0.5, z], [x, 2.16, z]], r: 0.04 }))] },
   line = (a, b, sec) => (t) => a + (b - a) * Math.min(1, t / sec);
-/* clad 입은 것, first 놓인 것, feel { 느낌: 초 → 값 }, H 몇 시간, free 처음부터 제가 고른다, does 먼저 할 것(다 하면 제가 고른다), mut 처음 기억을 바꾼다 */ const sits = ({ sky = {}, first = [], clad = ['옷'], feel = {}, body = {}, pose = 'stand', h = 10, H = 1.1, lit, free, does = [{ act: { do: 'rest' }, for: 7200 }], mut = () => {} } = {}) => {
+/* clad 입은 것, first 놓인 것, lit 불붙일 것 · at 몇 초 뒤에, feel { 느낌: 초 → 값 }, H 몇 시간, free 처음부터 제가 고른다, does 먼저 할 것(다 하면 제가 고른다), mut 처음 기억을 바꾼다 */ const sits = ({ sky = {}, first = [], clad = ['옷'], feel = {}, body = {}, pose = 'stand', h = 10, H = 1.1, lit, at = 0, free, does = [{ act: { do: 'rest' }, for: 7200 }], mut = () => {} } = {}) => {
   const lived = JSON.parse(RAW);
   mut(lived);
   const w = home([man(1, [0, 0, 0], { at: { pose }, clad: clad.map((kind) => ({ kind })), nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5 }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...body } })], first, { ground: { ...ground(), rain: '개울물' }, start: h * 3600, force: free ? {} : { 1: [does] }, more: { kinds: { ...Object.fromEntries(['마', '돌', '개울물', '나뭇가지', '디딤나무', '재', '옷', '흙'].map((k) => [k, K.kinds[k]])), 지붕, 도롱이: { ...K.kinds.옷, mat: '마른풀' } }, truth: { ...B.kinds, 도롱이: B.kinds.옷 }, known: { lived }, top: { sky: steady(sky) } } }),
@@ -94,8 +107,9 @@ const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url)),
     for (const g in feel) if (v.self) v.self.g[g] = feel[g](v.t - t0);
     return hear(v);
   };
-  if (lit) for (const q of w.T.all().filter((q) => q.kind === lit)) w.own.fire.do.light({ k: q.k, t: t0 });
-  return { ...watch(w, H), m: w.mind(1), holds: w.T.held(w.k(1)).length, did: w.did(1) };
+  if (at) w.run(at);
+  if (lit) for (const q of w.T.all().filter((q) => q.kind === lit)) w.own.fire.do.light({ k: q.k, t: t0 + at });
+  return { ...watch(w, H), m: w.mind(1), holds: w.T.held(w.k(1)).length, wears: w.T.worn(w.k(1)).length, alive: w.own.bodies.read.of(w.k(1)).alive, did: w.did(1) };
 };
 yet('비 오는데 지붕 밑이라 안 추웠으면 그 덕을 안다. 어긋난 만큼의 반은 넘게. 한데서는 거꾸로 안다', () => {
   const sky = { rain: 12, cover: 1, air: { day: 28, night: 24 } },
@@ -106,7 +120,7 @@ yet('비 오는데 지붕 밑이라 안 추웠으면 그 덕을 안다. 어긋�
 });
 test('추운 날 처음 입는 옷이라 안 추웠으면 그 옷의 덕을 안다. 겪어 온 하늘이 덜 춥다고 여기는 것보다 많이', () => {
   const m = sits({ sky: { cover: 1, air: { day: 14, night: 11 } }, clad: ['도롱이'], h: 21, feel: { cold: () => 0 } }).of('cold');
-  ok.ok(m.at((k) => k[0] === 'n') < 3 * m.at((k) => k[0] === 'p') && m.at((k) => k[0] === 'n') < m.off / 4, JSON.stringify([m.off, m.all, m.at((k) => k[0] === 'n')]));
+  ok.ok(m.at((k) => k[0] === 'c') < 3 * m.at((k) => k[0] === 'p') && m.at((k) => k[0] === 'c') < m.off / 4, JSON.stringify([m.off, m.all, m.at((k) => k[0] === 'c')]));
 });
 test('까닭 모르게 숨이 차오르면 거기 있던 것들을 탓한다. 안 차오르면 아무것도 탓하지 않는다', () => {
   const thick = sits({ feel: { breath: line(0, 20, 120) } }).of('breath'),

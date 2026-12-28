@@ -20,7 +20,7 @@ const /* 둘레 여덟 쪽 [cos, sin]. 바로 앞부터 좌우로 */ D = 0.70710
 export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D], [-1, 0]];
 export const make = (C, X, R, B) => {
   const A = C.lore;
-  const { bareLate, after, sky, akin, kept, beside, gaps, reach, laidOn, eats, bare, later, band, pool, flows, self, mean, lidded, hour } = R;
+  const { bareLate, after, sky, akin, kept, beside, clad, usual, gaps, reach, laidOn, eats, bare, later, band, pool, flows, self, mean, lidded, hour } = R;
   const { all, things, wide, over, N, laid, shut, borne, size, boxes, dim, watch, felt, between, off } = B;
   const walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE);
   /* 다시 자기까지 남은 분: 어두워질 때까지 */
@@ -33,7 +33,7 @@ export const make = (C, X, R, B) => {
   /* 벌써 한 일이 앞으로 마저 할 만큼 { 느낌: 다 합쳐 }: 마음에 남은 것마다. 지금 다 온 것이 아니다. 남은 만큼 옅어지며 온다(still). 몸에 지닌 것은 늘 그만큼이라 여기서 빼고 rates 에 다 들어 있다 */
   const due = (m) =>
     once(m, 'due', () => {
-      const on = new Set(borne(m).map((s) => 'n ' + A.same(s.kin) + ' 0')),
+      const on = new Set(borne(m).map((s) => (s.on ? 'c ' + A.same(s.kin) : 'n ' + A.same(s.kin) + ' 0'))),
         o = {};
       for (const key in m.trace) if (!on.has(key)) for (const [g, v] of Object.entries(after(m, key) ?? {})) o[g] = (o[g] ?? 0) + v * m.trace[key] * LATE;
       return o;
@@ -166,7 +166,7 @@ export const make = (C, X, R, B) => {
     return best;
   };
   const LAG = new WeakMap();
-  const rates = (m, T, p, pose, sk, { bed, wrap, extra, free } = {}) => {
+  const rates = (m, T, p, pose, sk, { bed, wrap, extra, free, shed, don } = {}) => {
     const e = { ...bare(m, pose, sk) },
       add = (q) => {
         for (const n in q ?? {}) e[n] = (e[n] ?? 0) + q[n];
@@ -192,7 +192,10 @@ export const make = (C, X, R, B) => {
       const d = off(t.s, p);
       if (d < far) by(t.kin, d);
     }
-    /* 지닌 것은 함께 간다. 놓고 있거나, 두고두고 그렇게 지낼 데를 그려 볼 때(free)는 손에 든 것은 놓은 뒤다 */ for (const s of borne(m)) if (!free || s.hand === undefined) by(s.kin, 0, 1);
+    /* 지닌 것은 함께 간다. 놓고 있거나, 두고두고 그렇게 지낼 데를 그려 볼 때(free)는 손에 든 것은 놓은 뒤다 */ for (const s of borne(m)) if (!s.on) !free && by(s.kin, 0, 1);
+      else if (!(shed && Object.keys(shed.on).every((k) => s.on[k] === shed.on[k]))) add(clad(m, s.kin));
+    if (don) add(clad(m, don.kin));
+    for (const i of usual) add(Object.fromEntries(Object.entries(clad(m, i) ?? {}).map(([g, x]) => [g, -x])));
     if (extra) by(extra.kin, off(extra.s, p));
     if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
     if (pose === 'lie') {

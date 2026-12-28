@@ -96,17 +96,18 @@ export const make = (land, only) => {
         /* 몸이 그 위에 앉거나 눕는다. 몸이 먼저 거기 있으므로 물건은 밑에 놓인다 */ if (put.under) return [0, 0, 0];
         return [(ra.x ?? ra.r) + (rb.x ?? rb.r) + (put.gap ?? 0.1), 0, 0];
       },
-      side = b ? spot()[0] : 0;
-    if (b) at(b, spot());
+      /* 입을 것은 입어 본다. 견줄 것은 맨몸이다 */ on = b && put.on,
+      side = b && !on ? spot()[0] : 0;
+    if (b && !on) at(b, spot());
     /* 손이 닿을 만한 데 앉아서 지켜본다. 냄새는 가까이에서만 난다 */ const eye = me ? [0, deep ? -deep - 0.05 : 0, 0] : [0, 0, Math.max(ra.z ?? ra.r, b ? (size(b.like).z ?? size(b.like).r) : 0) + 0.5],
-      w = world([man(1, eye, { dir, ...(me ? { clad: WEAR } : { at: { pose: 'sit' } }), body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), ...(me && put.over ? [{ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: [0, 0.3, 0] } } }] : []), rest(1e7)]] }, { look: 1, seed: air.seed, ground: pond(pool, deep), think: () => 0, more: wilds(air, S, pool) }),
+      w = world([man(1, eye, { dir, ...(me ? { clad: on ? [{ kind: b.like, s: { ...b.s } }] : (a.clad ?? WEAR) } : { at: { pose: 'sit' } }), body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), ...(me && put.over ? [{ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: [0, 0.3, 0] } } }] : []), rest(1e7)]] }, { look: 1, seed: air.seed, ground: pond(pool, deep), think: () => 0, more: wilds(air, S, pool) }),
       { own, sub } = w.bench,
       T = own.things.read,
       I = T.all().filter((o) => o.kind !== '사람' && o.at.worn === undefined).map((o) => o.k),
       t0 = own.time.read.now();
     if (air.S) own.sky.do.turn(air.S);
     [me ? null : a, b].filter(Boolean).forEach((o, i) => {
-      if (o.fire) own.fire.do.light({ ...o.fire, k: I[me && !i ? 0 : i], t: t0, from: 0 });
+      if (o.fire) own.fire.do.light({ ...o.fire, k: on ? T.worn(w.k(1))[0].k : I[me && !i ? 0 : i], t: t0, from: 0 });
     });
     if (a.hurt) own.bodies.do.hurt(w.k(1), 'arm', a.hurt);
     if (a.gasp) own.bodies.do.gasp(w.k(1), a.gasp, t0, 0);
@@ -128,7 +129,7 @@ export const make = (land, only) => {
     note();
     for (let t = 0; t < sec; t += step) {
       if (leave === t && b) {
-        /* 떨어뜨린다. 깔고 있던 것에서는 몸이 옮겨 앉는다 */ const o = T.of(put.under ? w.k(1) : I.at(-1));
+        /* 떨어뜨린다. 깔고 있던 것에서는 몸이 옮겨 앉는다 */ const o = on ? T.worn(w.k(1))[0] : T.of(put.under ? w.k(1) : I.at(-1));
         if (o) sub.submit([['things.move', o.k, o.n, o.at, put.under ? { p: [0, 0, 3], q: T.at(o.k, own.time.read.now()).q } : { p: [FAR, 0, 0], q: [0, 0, 0, 1] }]], 0);
       }
       w.run(step);
@@ -254,7 +255,7 @@ export const make = (land, only) => {
     }
     return out;
   };
-  return { K, B, IN, heavens, size, groups, trial, tell, turn, hand, soaks };
+  return { K, B, IN, WEAR, heavens, size, groups, trial, tell, turn, hand, soaks };
 };
 // 여러 날을 산 것을 겪은 하늘 몇으로 줄인다. 하늘의 칸마다의 무게는 그 칸이 다를 때 몸에 얼마나 다르더라에서 센다(weigh)
 // 가장 다른 것끼리 골라 놓고 저마다 가까운 데에 모은다. { skies [{ sky, runs 몇 시간 }], weigh, days 살아 본 날들의 시간마다 몇째 하늘, body 맨몸의 줄, near 하늘마다 가장 그 하늘다운 때 }
@@ -529,14 +530,15 @@ export const work = (Q, S, A, near) => {
     }
     /* 처음 동안(from)의 것, 밤새 있으면 그제야 오는 것(turn), 있다가 떠난 뒤에 오는 것(late) */ const stay = (x, pose, put, from) =>
       do1({ b: i, ...x }, () => {
-        /* 누우면 저녁의 몸으로 하룻밤을 난다 */ const q = { a: pose === 'lie' ? { like: 'me', body: flesh(n, EVE) } : me(n), air: A.night(n), pose, sec: NIGHT, step: 300 },
+        /* 누우면 저녁의 몸으로 하룻밤을 난다 */ const q = { a: { ...(pose === 'lie' ? { like: 'me', body: flesh(n, EVE) } : me(n)), ...(put.on ? { clad: [] } : {}) }, air: A.night(n), pose, sec: NIGHT, step: 300 },
           T = R.trial({ ...q, b, put });
         if (T.no) return { no: 1 };
         const alone = base(q),
           G = R.trial({ ...q, b, put, sec: from + LONG, leave: from });
         return { stay: from, l: R.tell(alone, T, from), turn: R.turn(alone, T, NIGHT, from), late: R.tell(alone, G, from + LONG, from), dead: T.at(-1)[1].dead, ...(pose === 'lie' ? nap(T) : {}) };
       });
-    /* 몸에 닿은 채로도 있어 본다. 아무 일이 없어도 겪은 것이다 */ stay({ gap: 0 }, 'sit', { gap: 0 }, HOUR);
+    /* 몸에 닿은 채로도 있어 본다. 아무 일이 없어도 겪은 것이다. 입고 사는 것이면 입은 것과 맨몸도 견준다 */ stay({ gap: 0 }, 'sit', { gap: 0 }, HOUR);
+    if (R.WEAR.some((q) => q.kind === b.like)) stay({ worn: 1 }, 'sit', { on: 1 }, HOUR);
     for (let gap = 0.4; gap < 7; gap *= 2) {
       const r = stay({ gap }, 'sit', { gap }, HOUR);
       /* 아무것도 안 느껴지는 데까지 */ if (r && !r.turn.length && !r.l.some((x) => Math.abs(total(x)) >= FEEL)) break;
@@ -670,8 +672,9 @@ const main = async ([land, how, ...rest]) => {
         skies,
         days,
         things: [...P('a'), ...S.flatMap((q, i) => (q.pair ? chunks(S).flatMap((_, c) => past(`t${i}_${c}`, n).flatMap(met)) : []))],
-        body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.gap === 0 || r.l.length || r.late || r.turn || r.sleep),
+        body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.gap === 0 || r.worn || r.l.length || r.late || r.turn || r.sleep),
         hands: P('p'),
+        /* 겪던 몸이 늘 입고 있던 것 */ wear: [...new Set(R.WEAR.map((q) => q.kind))],
         law: { ...(how === 'all' ? { all: 1 } : {}), things: law, body: law },
       };
     /* 모습의 칸마다의 무게: 그 칸이 다를 때 삼키고 곁에 있고 대어 본 일이 얼마나 다르더라 */ out.weigh = {
@@ -679,7 +682,7 @@ const main = async ([land, how, ...rest]) => {
         x: rough(l),
         g: l.g,
         y: Object.fromEntries([
-          ...out.body.filter((r) => r.b === i && !r.no && r.deep === undefined).flatMap((r) => [...r.l, ...(r.late ?? []).map((x) => ({ ...x, what: 'late ' + x.what }))].map((x) => [`${r.do ?? r.gap ?? (r.under ? 'u' : 'o')} ${x.what}`, Math.max(-100, Math.min(100, total(x))) / 100])),
+          ...out.body.filter((r) => r.b === i && !r.no && r.deep === undefined).flatMap((r) => [...r.l, ...(r.late ?? []).map((x) => ({ ...x, what: 'late ' + x.what }))].map((x) => [`${r.do ?? r.gap ?? (r.under ? 'u' : r.worn ? 'c' : 'o')} ${x.what}`, Math.max(-100, Math.min(100, total(x))) / 100])),
           ...out.body.filter((r) => r.b === i && r.no).map((r) => [`${r.do ?? (r.under ? 'u' : 'o')} 안 됨`, 1]),
           ...(S[i].pair ? out.things.filter((r) => r.b !== undefined && r.a === i && r.then).map((r) => [`${r.b} ${JSON.stringify(r.put)}`, 0.2]) : []),
         ]),

@@ -18,7 +18,7 @@ const /* 물려받은 앎은 날마다 한 번씩 겪어 온 것으로 친다: �
 export const /* 마지막으로 돌아본 것 { t, from, was 그 앞의 느낌, now 지금의 느낌, L 그동안 한 것과 그때 믿던 것, know 고친 앎, jolt 놀랐나 }. 들여다보는 도구(tools/why.mjs)만 읽는다. 마음도 법칙도 안 읽고 저장하지 않는다 */ looked = new WeakMap();
 export const make = (C, M, X, R) => {
   const A = C.lore;
-  const { kin, band, pool, sky, akin, belief } = R;
+  const { kin, band, pool, sky, akin, belief, eats, usual } = R;
   const N = linesOf(A);
   // 있는 것들: 믿는 것들과 손에 든 것. 지금의 모습과 겪은 것 가운데 무엇을 닮았는지를 붙인다
   const things = (m) => once(m, 'things', () => [...inHand(m), ...X.stock(m).map((s) => {
@@ -42,7 +42,7 @@ export const make = (C, M, X, R) => {
   });
   /* 몸에 지닌 것 모두: 쥔 것, 입은 것, 업은 것과 거기 담긴 것. 어디로 가도 함께 간다 */
   const borne = (m) =>
-    once(m, 'borne', () => [...inHand(m), ...[...(m.self.worn ?? []), ...(m.self.back ?? [])].flatMap((q) => [q, ...(q.in ?? [])]).map((q) => ({ like: q.like, n: q.n ?? 1, look: q, kin: kin(q), p: m.self.p, was: m.t, since: m.t, t: m.t }))]);
+    once(m, 'borne', () => [...inHand(m), ...['worn', 'back'].flatMap((on) => (m.self[on] ?? []).flatMap((o, i) => [o, ...(o.in ?? [])].map((q) => ({ like: q.like, n: q.n ?? 1, look: q, kin: kin(q), p: m.self.p, was: m.t, since: m.t, t: m.t, /* 몸의 어디에 몇째로 걸친 것인가 */ on: { [on]: i }, ...(q === o ? {} : { in: 1 }) }))))]);
   /* 사는 데: 거기서 사는 것이 가장 싸게 먹히는 데(cand 가 한 시간마다 견준다) */
   const base = (m) => m.den?.p ?? (m.bed !== null && m.bed !== undefined ? C.first[m.bed].p : (m.places[0]?.p ?? m.self.p));
   /* 몸의 느낌 모두: 필요마다, 그리고 앓는 만큼과 다친 만큼 */
@@ -90,7 +90,9 @@ export const make = (C, M, X, R) => {
       /* 깔고 누운 것 · 몸 위에 얹힌 것 */ if (lift > -0.05 && lift < 0.05) L.set('u ' + A.same(s.kin), 1);
       else if (s.p[1] > p[1] + 0.1) L.set('o ' + A.same(s.kin), 1);
     }
-    for (const s of borne(m)) by(s, 0);
+    /* 몸에 걸친 것은 늘 입던 것에서 얼마나 더하고 덜한지로 센다 */ const c = (k, n) => ((x) => (x ? L.set(k, x) : L.delete(k)))((L.get(k) ?? 0) + n);
+    for (const s of borne(m)) s.on ? c('c ' + A.same(s.kin), 1) : by(s, 0);
+    for (const i of usual) c('c ' + i, -1);
     if (pool(m, p) !== null) L.set('u ' + A.same(pool(m, p)), 1);
     return [...sky(m, p).map(([i, w]) => ['p ' + pose + ' ' + i, w]), ...L, ...Object.keys(me.g).filter((g) => edge(me.g[g]) > 0.01).map((g) => ['x ' + g, edge(me.g[g])])];
   };
@@ -102,8 +104,8 @@ export const make = (C, M, X, R) => {
     const late = key.startsWith('l '),
       [k, a, d] = (late ? key.slice(2) : key).split(' '),
       s = m.seen[key],
-      /* 처음 기억에 잰 것인가. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것, 그리고 나중에 오는 것 가운데 처음 기억에 없는 것 */ old = k !== 'w' && (!late || (k === 'e' && !!A.late?.(+a))) && !(k === 'n' && (d === '0' ? !A.touch(+a) : A.gaps(+a).length && !A.gaps(+a).includes(+d))),
-      /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'u' || k === 'o' || k === 'e' ? akin(m, +a) : 1,
+      /* 처음 기억에 잰 것인가. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것, 그리고 나중에 오는 것 가운데 처음 기억에 없는 것 */ old = k !== 'w' && !(k === 'c' && !A.clad(+a)) && (!late || (k === 'e' && !!A.late?.(+a))) && !(k === 'n' && (d === '0' ? !A.touch(+a) : A.gaps(+a).length && !A.gaps(+a).includes(+d))),
+      /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'c' || k === 'u' || k === 'o' || k === 'e' ? akin(m, +a) : 1,
       got = old ? { held: HELD, like } : {};
     if (!s) return { key, x, b: belief(m, key), n: {}, one: (late ? LATE : 1) * (k === 'w' ? 1 : A.span(k)), ...got };
     const f = 1 / (1 + (m.t - s.t) / FADE);
@@ -224,6 +226,13 @@ export const make = (C, M, X, R) => {
         if (know.length) m.kv++;
         m.ep = { t: m.t, last: m.t, g: g1, now: [], sum: {} };
       }
+    }
+    /* 삼키는 동안에는 덕을 나누지 않는다. 그래도 그것이 하는 줄 알던 것 말고 딴 데가 놀랍게 나빠지면 하던 것을 다시 생각한다 */ else {
+      const w = m.doing?.acts?.[v.self.act.i]?.act.what,
+        o = w && (w.hand === undefined ? m.felt?.at && { ...m.felt.at, like: w.like } : w.in ? m.felt?.hands[w.hand]?.in?.find((c) => c.like === w.in) : m.felt?.hands[w.hand]),
+        e = (o && eats(m, kin(o))) ?? {},
+        worse = Object.fromEntries(Object.entries(g1).filter(([g, x]) => x > m.ep.g[g] && !(e[g] > 0)));
+      if (shocked(Object.entries(m.ep.sum).map(([key, x]) => cue(m, key, x)), m.ep.g, worse, { h: (m.t - m.ep.t) / 3600, ...how(m) })) jolted = 1;
     }
     m.ep.last = m.t;
     m.ep.pose = v.self.pose;

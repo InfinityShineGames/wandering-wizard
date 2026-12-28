@@ -241,6 +241,7 @@ export const make = (C, raw) => {
     /* 밤새 있으면 그제야 오는 것 */ TURN = new Map(),
     BY = new Map(),
     BARE = new Map(),
+    /* 입고 있으면 맨몸보다 한 시간에 */ WORN = new Map(),
     SLEEP = new Map(),
     BRINK = new Map(),
     SELF = [],
@@ -277,20 +278,21 @@ export const make = (C, raw) => {
         z = each(r.late ?? [], r.n);
       if (Object.keys(e).length) EAT.set(r.b, { ...e, sec: r.sec });
       if (Object.keys(z).length) LATE.set(name, z);
-    } else {
+    } else if (r.worn) WORN.set(r.b, Object.fromEntries(strong(r.l).map((x) => [x.what, x.rate])));
+    else {
       const e = strong(r.l);
       if (e.length) (BY.get(r.b) ?? BY.set(r.b, []).get(r.b)).push({ ...(r.gap !== undefined ? { gap: r.gap } : r.under ? { under: 1 } : { over: 1 }), e: Object.fromEntries(e.map((x) => [x.what, x.rate])) });
     }
   }
   // 줄마다 몇 판을 겪은 것인가. 열쇠는 마음이 앎을 적는 그대로다
   const RUNS = new Map();
-  for (const r of lived.body) if (!r.no) RUNS.set(r.deep !== undefined ? `d ${r.b} ${r.pose} ${r.deep}` : r.heal ? `h ${r.heal} ${r.pose} ${r.sky}` : r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
+  for (const r of lived.body) if (!r.no) RUNS.set(r.deep !== undefined ? `d ${r.b} ${r.pose} ${r.deep}` : r.heal ? `h ${r.heal} ${r.pose} ${r.sky}` : r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.worn ? `c ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
   for (const r of lived.body) if (r.deep !== undefined && r.pose === 'lie' && !r.no) RUNS.set(`u ${r.b}`, r.runs ?? 1);
   const SPAN = {};
   for (const r of lived.body) {
     if (r.no || !r.l.length) continue;
     if (r.deep !== undefined || r.heal) continue;
-    const k = r.pose ? 'p' : r.brink ? 'x' : r.gap !== undefined ? 'n' : r.under ? 'u' : r.over ? 'o' : r.do === 'gulp' ? 'e' : 's';
+    const k = r.pose ? 'p' : r.brink ? 'x' : r.gap !== undefined ? 'n' : r.under ? 'u' : r.over ? 'o' : r.worn ? 'c' : r.do === 'gulp' ? 'e' : 's';
     SPAN[k] = Math.max(SPAN[k] ?? 0, k === 's' ? 1 : k === 'e' ? r.n : r.l[0].for / HOUR);
   }
   const NEAR = new Map([...BY].map(([i, L]) => [i, L.filter((o) => o.gap > 0).sort((a, b) => a.gap - b.gap)]).filter(([, L]) => L.length)),
@@ -383,6 +385,7 @@ export const make = (C, raw) => {
     KEEP = new Map(lived.hands.filter((h) => h.in !== undefined).map((h) => [h.a + ' ' + h.in, h]));
   // 같은 물건의 같은 모습이면 많고 적음이 달라도 하나로 친다
   const SAME = L.map((q) => L.findIndex((o) => o.g === q.g && apart(o.r, q.r, WL) < 1e-9));
+  const CHEW = [0, 1].map((f) => [...EAT].filter(([i]) => +!!C.kinds[lived.look[i].like]?.flows === f).map(([, e]) => e.sec)).map((L) => (L.length ? L.reduce((a, v) => a + v, 0) / L.length : 0));
   /* 여태 해 본 것들이 된 몫 */ const MEAN = Object.fromEntries(['e', 'u', 'o'].map((how) => [how, [...CAN].filter(([k]) => k[0] === how).map(([, v]) => v)]).filter(([, V]) => V.length).map(([how, V]) => [how, V.reduce((s, v) => s + v, 0) / V.length]));
   return {
     kin,
@@ -392,6 +395,7 @@ export const make = (C, raw) => {
     /* 많고 적음만 다른 것은 하나로 친다 */ same: (i) => SAME[i] ?? L.length + Math.floor((i - L.length) / MUCH) * MUCH + 3,
     // 삼키면 하나마다 { hunger, thirst, … }
     eats: (i) => EAT.get(of(i).base) ?? null,
+    /* 어떨지 모르는 것을 하나 삼키는 데 들 만한 초. 여태 삼켜 본 것들의 여느 만큼 */ chew: (i) => CHEW[+!!C.kinds[lived.look[of(i).base].like]?.flows] ?? 0,
     // 삼키고 한 시간이 지난 뒤부터 여섯 시간까지 하나마다 마저 달라지는 만큼 { hunger, … }
     // how 'e' 삼키기 · 'n' 곁에 d 만큼 떨어져 있기 · 'u' 깔고 눕기 · 'o' 덮고 눕기: 있은 한 시간마다, 떠난 뒤 여섯 시간에 걸쳐 마저 달라지는 만큼
     late: (i, how = 'e', d = 0) => ((b) => LATE.get(`${how} ${b}${how === 'n' ? ' ' + bandOf(b, d) : ''}`) ?? null)(of(i).base),
@@ -416,6 +420,10 @@ export const make = (C, raw) => {
       for (const n of new Set([...Object.keys(a.e), ...Object.keys(b.e)])) e[n] = (a.e[n] ?? 0) * (1 - w) + (b.e[n] ?? 0) * w;
       return e;
     },
+    // 입어 본 것이면 맨몸보다 한 시간에 얼마씩 달라지나. 아니면 null
+    clad: (i) => WORN.get(of(i).base) ?? null,
+    // 처음 기억을 겪던 몸이 늘 입고 있던 것들
+    wear: lived.wear ?? [],
     // 몸에 닿아 있어 본 것이면 그때 달라지던 것, 아니면 undefined
     touch: (i) => TOUCH.get(of(i).base),
     // 곁에 있어 본 거리들
@@ -431,7 +439,7 @@ export const make = (C, raw) => {
     times: (key) => {
       const [k, a, b] = (key.startsWith('l ') ? key.slice(2) : key).split(' ');
       if (k === 'p') return RUNS.get(`p ${a} ${named(b)}`) ?? 0;
-      const i = 'enuo'.includes(k) ? of(+a).base : a;
+      const i = 'enuoc'.includes(k) ? of(+a).base : a;
       return Math.max(0, ...[RUNS.get(b === undefined ? `${k} ${i}` : `${k} ${i} ${b}`), ...(k === 'n' ? (NEAR.get(i) ?? []).map((o) => RUNS.get(`n ${i} ${o.gap}`)) : [])].filter((x) => x !== undefined));
     },
     // 겪어 잴 때 한 번에 한 만큼: 삼킨 것은 하나(1kg), 있은 것은 시간

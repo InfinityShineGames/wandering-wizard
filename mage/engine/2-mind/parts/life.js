@@ -21,10 +21,10 @@ export const make = (C, M, W, X) => {
     V = price(C, X, R, B, F),
     H = hands(C, W, X, R, B, F),
     P = peek(A, B, F, V);
-  const { base, felt, shut, load, things, search, born, learn, visited } = B;
-  const { kin, eats, flows, roomOf, rise, gaps, sleeps, belief } = R;
+  const { base, borne, felt, shut, load, things, search, born, learn, visited } = B;
+  const { kin, eats, flows, roomOf, rise, gaps, clad, sleeps, belief } = R;
   const { ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, state, scent, taste } = F;
-  const { bring, draw, leg, take, join, eat, stay } = H;
+  const { bring, draw, leg, take, join, eat, stay, strip, don } = H;
   const { tally, living, usual, bear, savor, will } = V;
   // 앞날을 바꾸는 걸음들: 무엇을 무엇에 대면 표가 어떻게 달라지나. { key, at, min, after(t 분 뒤에 했을 때의 표), plan }
   const moves = (m, T) => {
@@ -99,9 +99,10 @@ export const make = (C, M, W, X) => {
   };
   const cand = (m, x0) => {
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
-      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, luck, lead } = tally(m),
+      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, S, R0, lasting, F, ALL_G, cap, O, rule, owe, cost, gain, hold, luck, lead } = tally(m),
       wait = [],
       /* 느낌 g 가 안 하면 a, 하면 b 일 때 { win 나을 만큼, mark 하고 나면 있을 만큼 } */ hope = (g, a, b) => ((y) => ({ win: whole(g, cap(a)) - y, mark: y }))(whole(g, cap(b))),
+      /* 분마다 e 만큼 달라지게 바꾸는 일을 t 분 늦추면 잃는 것 */ later = (e) => (t) => ALL_G.reduce((u, q) => u + (m.self.g[q] === undefined ? pile(G[q] ?? 0, R0[q] ?? 0, t, will(m)) - pile(G[q] ?? 0, e[q] ?? 0, t, will(m)) : bear(m, q, G[q], R0[q] ?? 0, t) - bear(m, q, G[q], e[q] ?? 0, t)), 0),
       /* 거기서 그 자세가 안 됐던 만큼 더 드는 것 */ balks = (pose, q) => (pose === m.self.pose ? 0 : v * HAND * (X.odds(m, pose === 'stand' ? 'up' : 'pose', q) - 1));
     x.gauge('for', Z.sum);
     for (const g of felt(m)) x.gauge(g, whole(g, G[g]));
@@ -115,9 +116,10 @@ export const make = (C, M, W, X) => {
     for (const o of moves(m, T)) {
       /* 늦으면 못 하는 때(by)는 어림이므로 그보다 조금 앞까지 */ const end = (o.by ?? Infinity) * SAFE - o.min,
         at = [...WHEN.filter((t) => t === 0 || t < end), ...(end > 0 && end < 1e6 ? [end] : [])],
+        /* 나르는 동안은 쥐고 있다. 흐르는 것은 담아 나른다 */ carry = A.grips(o.kin[0]) ? hold(o.kin[0], HAND + walk(m, o.go ?? o.at, o.end ?? o.at)) : 0,
         gain = at.map((t) => {
           const N = o.after(t);
-          return N ? Z.sum - living(m, world(m, N)).sum - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key) : 0;
+          return N ? -carry + Z.sum - living(m, world(m, N)).sum - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key) : 0;
         }),
         top = Math.max(...gain);
       if (!(top > 0)) continue;
@@ -158,7 +160,7 @@ export const make = (C, M, W, X) => {
       for (const n of o.self ? [1] : SHARE.map((k) => k * most)) {
         const add = Object.fromEntries(Object.entries(o.e).filter(([g]) => g !== 'sec').map(([g, k]) => [g, k * n])),
           L = lead(add),
-          w = use * n + v * ((o.min - o.sec) * X.spent(m, L.g ?? 'odd', name) + o.sec * n) + (o.make ? spoil(o.make) : 0) + /* 삼킨 것의 맛과 냄새는 삼킨 만큼, 마음에 남아 있는 동안 간다 */ savor(m, taste(m, o.t?.s)) * n * LATE * 60,
+          w = use * n + v * ((o.min - o.sec) * X.spent(m, L.g ?? 'odd', name) + o.sec * n) + (o.make ? spoil(o.make) : 0) + (o.self || flows(o.t?.s ?? o.make.a.s) ? 0 : hold(o.t?.kin ?? o.make.a.kin, HAND + (o.odd ? A.chew(o.kin) / 60 : o.sec) * n + (o.make ? walk(m, o.make.a.p, o.make.b.p) : 0))) + /* 삼킨 것의 맛과 냄새는 삼킨 만큼, 마음에 남아 있는 동안 간다 */ savor(m, taste(m, o.t?.s)) * n * LATE * 60,
           l = o.odd ? luck(o.odd, n, v * o.min, taste(m, o.t.s), 0) : 0,
           u = gain(lasting(p, 'stand', R0, 0, D + o.sec * n), add, w) + l;
         if (!best || u > best.u) best = { u, w, luck: l, n, add, g: L.g ?? 'odd', D: D + o.sec * n };
@@ -190,7 +192,14 @@ export const make = (C, M, W, X) => {
       }
       if (!best) continue;
       const { o, e, g } = best;
-      x.need(g, { tell: () => P.stay(m, best), ...trip(o), D: best.D, win: best.win, mark: best.mark, loss: (t) => ALL_G.reduce((u, q) => u + (m.self.g[q] === undefined ? pile(G[q] ?? 0, R0[q] ?? 0, t, will(m)) - pile(G[q] ?? 0, e[q] ?? 0, t, will(m)) : bear(m, q, G[q], R0[q] ?? 0, t) - bear(m, q, G[q], e[q] ?? 0, t)), 0), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
+      x.need(g, { tell: () => P.stay(m, best), ...trip(o), D: best.D, win: best.win, mark: best.mark, loss: later(e), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
+    }
+    /* 입거나 진 것을 벗어 놓는 것과, 입을 만한 것을 입는 것도 견준다. 하나씩이고, 하고 나면 다시 따진다 */ const wraps = T.filter((t) => t.from === 0 && !t.hid && !t.s.in && A.clad(t.kin) && A.grips(t.kin) && !shut(m, t.p));
+    for (const [o, w] of [...borne(m).filter((s) => s.on && !s.in && Object.keys(clad(m, s.kin) ?? {}).length).map((s) => [{ shed: s }, { off: s.on }]), ...wraps.map((t) => [{ don: t }, { wear: spot(t.p) }])]) {
+      const e = rates(m, T, p, m.self.pose, sk, o),
+        D = o.don ? hard(m, 'grip', o.don, walk(m, p, o.don.p)) + HAND : 2 * HAND,
+        g = lead(Object.fromEntries(F.map((g) => [g, ((e[g] ?? 0) - (R0[g] ?? 0)) * 30]))).g ?? 'wet';
+      if (gain([...lasting(p, m.self.pose, R0, 0, D), ...lasting(p, m.self.pose, e, D, 30)], null, v * D * X.spent(m, g, w)) > 0) x.need(g, { tell: () => ({ kin: [(o.don ?? o.shed).kin] }), D, win: 0, loss: later(e), ...(o.don && o.don.s.hand === undefined ? { go: o.don.p } : {}) }, () => (o.don ? don(m, o.don.s) : strip(m, o.shed)), w);
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
     x.due(n);
