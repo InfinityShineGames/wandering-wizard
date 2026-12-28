@@ -42,7 +42,7 @@ export const make = (read, submit, truth, known) => {
       ops.push(['things.turn', x.k, { wet: kg / full }], ['things.lose', o.k, kg, o.at]);
       left -= kg;
     }
-    ops.push(['things.lose', o.k, left, o.at], ['ground.pour', c, left]);
+    /* 밑의 것이 다 머금었으면 남은 것이 없다 */ if (left > 1e-9) ops.push(['things.lose', o.k, left, o.at], ['ground.pour', c, left]);
     submit(ops, o.k);
   };
   return {

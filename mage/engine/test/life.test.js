@@ -4,6 +4,7 @@ import ok from 'node:assert/strict';
 import fs from 'node:fs';
 import { world, man, rest } from './kit.js';
 import { wild, ground } from './kit4.js';
+import { credit } from '../2-mind/credit.js';
 import { day, eve, tale, gulp, spots, scat, kindsOf } from './lives.js';
 const LIVED = JSON.parse(fs.readFileSync(new URL('./lived.json', import.meta.url)));
 /* 아직 안 되는 짝. 되기 시작하면 떨어져서 표시를 떼게 한다 */ const yet = (name, f) =>
@@ -45,7 +46,7 @@ test('앎을 바꾸면 추운 저녁에 하는 일이 바뀐다', () => {
     was = id(night()),
     bare = id(night(no)),
     dull = [];
-  /* 잠자리 곁에 불이 있어야 밤새 살려 둘 까닭이 있다 */ const by = { bed: [-0.3, 0, -1.5] };
+  /* 낮에는 불이 쓸데없으니, 저녁에 다시 쓰려면 덮어 두는 것이 낫다 */ const by = { bed: [-0.3, 0, -1.5], h: 7, cold: 0 };
   if (id(night((l) => l.things.forEach((r) => delete r.back), by)) === id(night(() => {}, by))) dull.push('덮으면 오래가더라를 지움');
   if (bare === was) dull.push('불 곁이 안 따뜻하다');
   if (id(night((l) => l.body.forEach((r) => r.gap !== undefined && r.l.push({ what: 'hurt', rate: 80, for: 3600 })))) === was) dull.push('불 곁은 다친다');
@@ -78,8 +79,34 @@ test('몸이 느끼는 것은 모두 처음 기억에도 있다', () => {
     knows = new Set(LIVED.body.filter((r) => r.pose === 'sit').flatMap((r) => r.l.map((x) => x.what)));
   ok.deepEqual(Object.keys(g).filter((n) => Math.abs(g[n] - g0[n]) > 5 && !knows.has(n)), []);
 });
-yet('먹는 동안 저절로 달라진 것을 먹은 덕으로 배우지 않는다', () => {
-  ok.deepEqual(Object.entries(day(() => {}, { H: 20 }).mind(1).know).filter(([, e]) => e.sore < 0), []);
+// 덕을 돌린다 (사용자, 12-28 09:58 「이럴수도 있지. 물론 아닌데? 로 보정판단이 이어지겠지. 고착되면 민간요법인거고」)
+// 세계의 참: 서 있으면 배긴 것이 분마다 1씩 풀리고 앉으면 0.3씩 는다. 먹는 것은 아무 상관이 없다
+const live = (days, K = {}) => {
+  let sore = 60;
+  for (const { eat = 0, stand, min } of days) {
+    const was = { sore },
+      cues = [...(eat ? [{ key: '먹기', x: eat, s: 1 }] : []), { key: stand ? '서기' : '앉기', x: min / 60, s: 0.15 }].map((c) => ({ ...c, b: K[c.key] }));
+    sore = Math.max(0, Math.min(100, sore + (stand ? -1 : 0.3) * min));
+    for (const [k, g, v] of credit(cues, was, { sore }, 0.4)) K[k] = { ...K[k], [g]: v };
+    if (sore < 30) sore = 60;
+  }
+  return K;
+};
+const both = { eat: 1, stand: 1, min: 5 };
+test('사람은 잘못 알 수 있다: 서서 먹고 나서 등이 편해지면 먹은 덕인 줄 안다', () => {
+  ok.ok(live([both]).먹기.sore < -1);
+});
+test('늘 함께 겪으면 그 믿음이 굳는다(민간요법)', () => {
+  const K = live(Array(30).fill(both));
+  ok.ok(K.먹기.sore < -4, JSON.stringify(K));
+});
+test('「아닌데?」를 겪으면 고쳐 안다: 앉아서 먹었는데 그대로이고, 안 먹고 섰는데 편해지면 선 덕으로 옮겨 간다', () => {
+  const K = live(Array(30).fill(both)),
+    was = K.먹기.sore;
+  live([{ eat: 1, min: 5 }], K);
+  ok.ok(K.먹기.sore > was * 0.8, '한 번 겪으면 약해진다');
+  live(Array(8).fill([{ eat: 1, min: 5 }, { stand: 1, min: 15 }, { min: 15 }, both]).flat(), K);
+  ok.ok(K.먹기.sore > -1.5 && K.서기.sore < -30, JSON.stringify(K));
 });
 test('나뭇가지가 길어도 한 번 댄 것은 댄 것이다: 길이를 1.5배까지 바꿔도 거듭 쥐지 않는다', () => {
   for (const long of [1, 1.15, 1.5]) {
