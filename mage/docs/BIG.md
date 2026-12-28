@@ -1,6 +1,8 @@
 # 큰 법칙
 
-상태: 판 1 (2026-12-28 밤). 큰 법칙으로 가는 것은 사용자가 정했다(2026-12-28 20:45 「큰법칙 초안이라는 개념 좋아」). 이름과 수는 **잠정**이다. 엔진은 아직 이대로가 아니다. 이 문서는 카드 188장, 감사의 글, 열린 지적 197개와 `engine`의 코드(8e642f8)를 읽고 끌어낸 것이다. 줄 번호는 그 판의 것이다. 「손계산」이라 적은 값은 엔진을 돌린 값이 아니다.
+상태: 판 1 (2026-12-28 밤). 큰 법칙으로 가는 것은 사용자가 정했다(2026-12-28 20:45 「큰법칙 초안이라는 개념 좋아」). 이름과 수는 **잠정**이다. 엔진은 아직 이대로가 아니다. 이 문서는 카드 188장, 감사의 글, 열린 지적 197개와 `engine`의 코드(8e642f8)를 읽고 끌어낸 것이다. 줄 번호는 그 판의 것이고 고치지 않는다(지금 어디에 있는지는 `node tools/laws.mjs big <번호>`가 찾아 준다). 「손계산」이라 적은 값은 엔진을 돌린 값이 아니다.
+
+지울 줄의 기준: 8e642f8
 
 ## 0. 왜, 그리고 읽는 법
 
@@ -88,7 +90,7 @@
 - `2-law/go.js:23 wade` 0.9m에 대한 몫으로 더디다. `2-law/go.js:116 deep`은 헤친 깊이를 따로 센다.
 - `2-law/swim.js:34 NECK` 키의 0.8, 0.4, 0.3m의 역치 셋으로 뜬다.
 - `2-law/grow.js:58 sunk` 풀의 키의 반부터.
-- `2-law/skin.js:30 water` 발에서 잰 깊이. 느끼는 데.
+- `2-law/skin.js:30 'water'` 발에서 잰 깊이. 느끼는 데.
 - `1-world/2-from/mantle.js:21 y` 물에 열을 뺏기는 넓이.
 
 바꿀 것: `from.sunk(번호)` 하나가 조각마다 { 잠긴 부피, 잠긴 겉넓이, 물의 빽빽함 }을 준다. 입 · 뿌리 · 불의 겉 · 겉옷은 그 조각의 높이로 묻는다. 물 1㎥의 무게를 박은 데(`0-kernel/tumble.js:506 1000`, `1-world/2-from/float.js:14 1000`, `1-world/2-from/float.js:33 1000`, `1-world/2-from/currents.js:5 WATER`, `2-law/drift.js:24 1000`, `2-law/swim.js:41 1000`, `2-law/burn.js:54 1000`)는 재질의 `dens`를 읽는다.
@@ -145,7 +147,7 @@
 - **지금 없는 물성:** 재질이 되튀는 만큼(`bounce`가 물건 이름 열 개에만 적혀 있다).
 - **바꾸는 양:** 빠르기, 자리, 도는 빠르기. 데마다 걸린 힘(3 · 4가 읽는다).
 - **식:** Σ힘 = 무게 × 빠르기의 바뀜, Σ비트는 힘 = 도는 무게 × 도는 빠르기의 바뀜, 준 힘 = 받은 힘(뉴턴). 부딪혀 삼킬 세기 = ½ × m₁m₂ ÷ (m₁ + m₂) × 빠르기². 걸린 힘의 목록은 늘 다섯이다: 제 무게, 닿은 데가 되미는 힘(4), 흐르는 것(6), 몸이 내는 힘(11), 갇힌 김의 누름(5).
-- **지울 것:** 여러 물건의 힘은 `0-kernel/strain.js:71 balance`와 `0-kernel/tumble.js`가 벌써 센다. 그 둘을 안 지나는 데가 지울 데다.
+- **지울 것:** 여러 물건의 힘은 `0-kernel/strain.js:71 balance`(남긴다)와 `0-kernel/tumble.js`가 벌써 센다. 그 둘을 안 지나는 데가 지울 데다.
   - 몸을 빼는 줄: `2-law/strain.js:43 bodies` `2-law/strain.js:65 bodies` `2-law/strain.js:88 bodies` `2-law/strain.js:190 bodies` `2-law/strain.js:397 bodies`(밟힌 몸).
   - `2-law/pose.js:45 away`부터 60줄까지. 앉는 몸이 물건을 옆으로 옮겨 놓는다. 자세는 힘만 낸다.
   - `2-law/force.js:199 reel` 맞은 몸을 제 식으로 옮긴다.
@@ -155,7 +157,7 @@
   - `2-law/harm.js:121 crushed` 얹힌 무게를 얹힌 때 한 번만 센다(32-나중1).
   - `2-law/slip.js:39 chance` 미끄러짐이 주사위다. 4가 문질림을 주면 여기서 나온다.
   - `2-law/swim.js:13 SINK` 가라앉는 빠르기가 0.5m/s로 정해져 있다.
-  - `2-law/go.js:166 slip` 걷는 몸끼리 닿으면 멈출 뿐 밀지 않는다(`0-kernel/meet.js:2 밀어내지는`).
+  - `2-law/go.js:166 slip` 걷는 몸끼리 닿으면 멈출 뿐 밀지 않는다(`0-kernel/meet.js:5 APART`).
 - **경우:**
   - 힘이 이긴다: 앉는 어른의 엉덩이 밑에 있던 빈 통과 45kg 젖은 토막. 통은 밀려나고 토막은 문질림을 이긴 만큼만 간다.
   - 힘이 진다: 아이가 같은 토막을 민다. 토막은 그대로이고 아이의 발이 밀린다.
@@ -181,8 +183,8 @@
   - 거듭 맞기: 받은 몫을 버티는 몫으로 나눠 거듭 더해 1이면 깨진다(Palmgren · Miner). 몇 제곱인지는 확인 필요.
   - 땅과 물이 버티는 압력 = 단단함 + ½ × 빽빽함 × 빠르기²(`0-kernel/yields.js`).
 - **지울 것:**
-  - 지금 세기를 따로 만드는 데: `0-kernel/force.js:27 firmness`(여기로 모은다) · `1-world/2-from/hold.js:110 sound` · `1-world/2-from/hold.js:120 hold` · `1-world/2-from/hold.js:162 hard`(박힌 흙을 늘 0.4만큼 젖은 것으로 친다) · `1-world/2-from/bend.js:121 COAL` · `2-law/harm.js:75 mats`(탄 것과 젖은 것을 안 읽는다) · `2-law/force.js:165 hold`(벤 것과 탄 것을 안 읽는다) · `1-world/2-from/motion.js:26 hard` · `1-world/2-from/motion.js:22 firmness` · `1-world/1-own/things.js:409 firm` · `2-law/grow.js:48 stem` · `1-world/2-from/works.js:55 HEAP`.
-  - 넘었는지를 따로 묻는 데: `0-kernel/strain.js:370 bends` · `0-kernel/harm.js:43 cracks` · `0-kernel/harm.js:36 dents` · `2-law/force.js:160 snap` · `0-kernel/force.js:55 gives` · `0-kernel/force.js:81 severs` · `1-world/2-from/works.js:60 부수고` · `0-kernel/harm.js:18 dent`(살) · `0-kernel/harm.js:65 bears`(살) · `2-law/fall.js:66 gives`(떨어진 살만) · `2-law/grow.js:62 snap` · `2-law/gulp.js:32 TEETH`(이) · `2-law/force.js:277 R`(박기). 식은 남기고 부르는 데를 하나로 모은다: 걸린 힘과 닿은 넓이를 주면 무엇이 얼마나 되나.
+  - 지금 세기를 따로 만드는 데: `0-kernel/force.js:27 firmness`(남긴다. 여기로 모은다) · `1-world/2-from/hold.js:110 sound` · `1-world/2-from/hold.js:120 hold` · `1-world/2-from/hold.js:162 hard`(박힌 흙을 늘 0.4만큼 젖은 것으로 친다) · `1-world/2-from/bend.js:121 COAL` · `2-law/harm.js:75 mats`(탄 것과 젖은 것을 안 읽는다) · `2-law/force.js:165 hold`(벤 것과 탄 것을 안 읽는다) · `1-world/2-from/motion.js:26 hard` · `1-world/2-from/motion.js:22 firmness` · `1-world/1-own/things.js:409 firm` · `2-law/grow.js:48 stem` · `1-world/2-from/works.js:55 HEAP`.
+  - 넘었는지를 따로 묻는 데: `0-kernel/strain.js:370 bends` · `0-kernel/harm.js:43 cracks` · `0-kernel/harm.js:36 dents` · `2-law/force.js:160 snap` · `0-kernel/force.js:55 gives` · `0-kernel/force.js:81 severs` · `1-world/2-from/works.js:61 mashes` · `0-kernel/harm.js:18 dent`(살) · `0-kernel/harm.js:65 bears`(살) · `2-law/fall.js:66 gives`(떨어진 살만) · `2-law/grow.js:62 snap` · `2-law/gulp.js:32 TEETH`(이) · `2-law/force.js:277 R`(박기). 식은 남기고 부르는 데를 하나로 모은다: 걸린 힘과 닿은 넓이를 주면 무엇이 얼마나 되나.
   - 예외: `2-law/strain.js:43 parts.length`(조각이 여럿이면 안 휜다) · `2-law/harm.js:84 hold`(세기를 모르면 안 부서진다) · `2-law/harm.js:96 bedded` · `2-law/force.js:189 edge`(날이 사람 손에 있을 때만 깊다) · `2-law/force.js:20 LOOSE` · `2-law/wear.js:19 dull`(이름 셋만 무뎌진다) · 재질의 `takes` 열넷 · `2-law/bake.js:36 crit`.
 - **경우:**
   - 버틴다: 달걀 넷 위의 책 한 권, 어른이 딛고 선 2.5cm 널. 눌린 만큼만 휘었다 돌아온다.
@@ -230,11 +232,11 @@
 - **바꾸는 양:** 흐르는 것이 어디에 얼마나 있나, 공기 칸마다 실린 것.
 - **식:** 물길 v = R^⅔ × √기울기 ÷ 거친 만큼(Manning, `0-kernel/water.js:115 speed`). 틈으로 드나드는 공기 = 넓이 × √(2 × 누름의 차이 ÷ 빽빽함), 굴뚝의 누름 = 빽빽함 × 9.8 × 높이 × 온도 차 ÷ 절대온도(BS 5925). 갇힌 김의 누름 = 양 × 8.31 × 절대온도 ÷ 부피(이상기체). 실려 가는 것 = 흐른 부피 × 1㎥에 담긴 양. 저절로 도는 켜(Rayleigh 1708)와 더운 김의 너비(Heskestad)는 `0-kernel/heat.js`에 있다.
 - **지울 것:**
-  - 2-1의 바람 열하나.
+  - 2-1의 바람 열하나(줄로는 열넷): `1-world/2-from/breeze.js:27 at` · `1-world/2-from/mantle.js:44 breezy` · `1-world/2-from/burn.js:170 blow` · `1-world/2-from/burn.js:302 w > 6` · `1-world/2-from/currents.js:37 g` · `1-world/2-from/currents.js:44 see` · `2-law/drift.js:26 LOW` · `2-law/wet.js:55 wind` · `2-law/wet.js:47 wind` · `2-law/flow.js:43 dry` · `2-law/grow.js:66 GALE` · `1-world/2-from/room.js:134 GUST` · `2-law/blow.js:27 GUST` · `2-law/strain.js:355 NOTCH`.
   - `2-law/burn.js:32 stales` 쓴 공기가 자리가 아니라 불에 적힌다. 새 불은 새 공기로 시작한다.
   - `1-world/2-from/room.js:27 round` `1-world/2-from/room.js:41 about` 방을 물을 때마다 새로 재고 양을 안 담는다.
   - `1-world/2-from/burn.js:294 PI4` 달군 돌에서는 더운 김이 안 오른다.
-  - 쏟은 물의 길: `2-law/puddle.js:17 under` · `2-law/puddle.js:24 below` · `2-law/leak.js:4 PALM` · `2-law/leak.js:5 WEAVE` · `2-law/tip.js:5 SURGE`. 비의 길(`1-world/2-from/rain.js:29 위를`)과 하나로 한다: 위에서 아래로 가며 먼저 만난 것이 머금고 남은 것이 흐른다.
+  - 쏟은 물의 길: `2-law/puddle.js:17 under` · `2-law/puddle.js:24 below` · `2-law/leak.js:4 PALM` · `2-law/leak.js:5 WEAVE` · `2-law/tip.js:5 SURGE`. 비의 길(`1-world/2-from/rain.js:30 lid`)과 하나로 한다: 위에서 아래로 가며 먼저 만난 것이 머금고 남은 것이 흐른다.
   - 냄새: `2-law/sense/marks.js:10 SMELL` 5m, `2-law/sense/marks.js:30 toast`와 `2-law/sense/marks.js:31 foul` 둘뿐이고 바람도 벽도 안 읽는다. 하드코딩이다. 겉에서 나온 성분이 공기의 칸에 섞이고 바람에 실려 코에 닿아야 한다. 옷과 짚은 그것을 머금는다(8).
   - `2-law/leak.js:14 boils` `2-law/puddle.js:15 boils` 끓는 온도가 적힌 것만 흐르는 물로 친다. 국과 녹은 밀랍은 안 흐른다.
 - **경우:**
@@ -258,9 +260,9 @@
 - **바꾸는 양:** 힘만 낸다(2가 더한다). 뜬 높이와 떠내려가는 빠르기는 2에서 나온다.
 - **식:** 들리는 힘 = 흐르는 것의 빽빽함 × 9.8 × 잠긴 부피(아르키메데스). 미는 힘 = ½ × 빽빽함 × 모양의 수 × 넓이 × 빠르기 차이²(Hoerner). 아주 작은 것은 6π × 걸쭉함 × 반지름 × 빠르기 차이(스토크스). 사람의 빽빽함은 숨을 들이쉬면 물보다 조금 가볍고 내쉬면 조금 무겁다(확인 필요).
 - **지울 것:**
-  - 2-2의 잠긴 몫 열둘과 1000 일곱.
+  - 2-2의 잠긴 몫과 1000 일곱. `1-world/2-from/currents.js:24 deep`(남긴다)로 모은다: `0-kernel/tumble.js:506 deep` · `2-law/drift.js:24 sunk` · `2-law/burn.js:46 sunk` · `2-law/burn.js:14 MIDDLE` · `2-law/wet.js:122 deep` · `2-law/wet.js:124 0.4` · `1-world/2-from/bath.js:15 over` · `1-world/2-from/float.js:46 MOUTH` · `2-law/go.js:23 wade` · `2-law/go.js:116 deep` · `2-law/swim.js:34 NECK` · `2-law/grow.js:58 sunk` · `2-law/skin.js:30 'water'` · `1-world/2-from/mantle.js:21 y` · `0-kernel/tumble.js:506 1000` · `1-world/2-from/float.js:14 1000` · `1-world/2-from/float.js:33 1000` · `1-world/2-from/currents.js:5 WATER` · `2-law/drift.js:24 1000` · `2-law/swim.js:41 1000` · `2-law/burn.js:54 1000`.
   - 산 몸의 예외: `1-world/2-from/float.js:14 1.03` · `1-world/2-from/float.js:4 SPENT` · `1-world/2-from/float.js:5 AGAIN` · `1-world/2-from/float.js:6 ILL` · `1-world/2-from/float.js:29 AFLOAT`.
-  - 미는 힘을 따로 세는 데: `0-kernel/tumble.js:11 DRAG` · `2-law/drift.js:21 goes`의 `2-law/drift.js:11 THIN` · `0-kernel/toil.js:10 WADE` · `2-law/swim.js:9 BOTH` · `2-law/swim.js:42 drag`. `0-kernel/strain.js:417 drag` 하나로 모은다.
+  - 미는 힘을 따로 세는 데: `0-kernel/tumble.js:11 DRAG` · `2-law/drift.js:21 goes`의 `2-law/drift.js:11 THIN` · `0-kernel/toil.js:10 WADE` · `2-law/swim.js:9 BOTH` · `2-law/swim.js:42 drag`. `0-kernel/strain.js:417 drag`(남긴다) 하나로 모은다.
   - `2-law/strain.js:178 afloat` 뜬 것을 빼는 줄. `2-law/aside.js:61 roll` 물결이 옆으로 미는 줄.
 - **경우:**
   - 물보다 무겁다: 30kg 돌을 진 사람, 삶은 달걀, 젖은 통나무에 묶은 쇠. 가라앉는다.
@@ -308,7 +310,7 @@
 - **바꾸는 양:** 머금은 물, 속의 물, 땅의 물, 공기의 물기. 그리고 열(7에 넘긴다).
 - **식:** 공기로 = 스치는 만큼 × (자유로운 몫 × 겉 온도의 김의 누름 - 공기의 김의 누름)(달턴, Penman 1948). 자유로운 몫 = 든 물 ÷ (든 물 + 붙든 물)(`0-kernel/stuff.js:52 free`). 속에서 겉으로는 두께의 제곱만큼 늦고, 틈으로 젖어 드는 깊이는 때의 제곱근을 따른다(Washburn). 앗는 열은 2-4의 식 하나. 물 말고 김이 되는 성분(냄새)도 같은 식으로 나간다.
 - **지울 것:**
-  - 2-3과 2-4.
+  - 2-3의 김의 누름과 2-4의 김이 되는 열. `0-kernel/stuff.js:15 steamy`(남긴다)와 `0-kernel/dry.js:14 vapor`(남긴다)로 모은다: `0-kernel/heat.js:98 press` · `0-kernel/heat.js:104 steams` · `1-world/2-from/mantle.js:8 DAMP` · `0-kernel/heat.js:9 STEAM` · `0-kernel/dry.js:6 LATENT` · `2-law/chill.js:18 STEAM`.
   - 물을 받는 길이 여덟이다: `2-law/wet.js:27 soak`(고인 물과 비) · `2-law/wet.js:106 sea`(그릇의 물) · `2-law/wet.js:84 refill`(속이 마른 것) · `2-law/puddle.js:62 rest`(쏟은 물, 위) · `2-law/puddle.js:72 below`(쏟은 물, 밑) · `2-law/mash.js:29 add`(치댈 때) · `1-world/2-from/turns.js:65 soaks`(빨 때) · `1-world/1-own/ground.js:41 HOLD`(흙). 받을 것 여럿이 있는 물을 나누는 계산 하나로 한다.
   - 물이 나가는 길이 여섯이다: `2-law/wet.js:59 dry` · `2-law/heat.js:45 dries` · `2-law/heat.js:306 STEAM`(끓어 나감) · `2-law/burn.js:84 own` · `2-law/puddle.js:48 quench` · `2-law/chill.js:32 sweat`. 둘이 같은 물을 저마다 가져가 없는 물까지 빼면 세계가 멈춘다(59-2).
   - 빼는 줄: `2-law/wet.js:60 twig` · `2-law/wet.js:103 twig` · `2-law/wet.js:130 HISS`.
@@ -444,6 +446,7 @@
   - 불빛의 데움은 `1-world/2-from/burn.js:8 RAYS`, 뜨거운 겉끼리는 `0-kernel/heat.js:5 RAD`를 읽는다. 밝기의 목록 `1-world/2-from/burn.js:363 lights`에는 타는 것만 있어 달군 쇠와 돌은 어둠에서 안 보인다(읽음).
   - 풀은 볕을 안 읽는다. 덮인 넓이만 읽는다(`2-law/grow.js:61 dark`).
 - **지울 것:** 위의 네 벌을 `from.light(점, 쪽)`(W/㎡과 그 가운데 보이는 몫) 하나로. 그리고
+  - 네 벌의 줄: `1-world/2-from/mantle.js:9 SUN` · `0-kernel/dry.js:10 GLOW` · `2-law/rot.js:9 SUN` · `0-kernel/dry.js:12 SHEDS` · `1-world/2-from/mantle.js:24 night` · `1-world/1-own/sky.js:18 light` · `0-kernel/sight.js:136 bright` · `1-world/2-from/burn.js:8 RAYS` · `1-world/2-from/burn.js:363 lights`.
   - 눈의 예외: `1-world/2-from/solid.js:8 HIDES` 0.6m보다 작으면 안 가린다 · `1-world/2-from/see.js:6 SMALL` · `1-world/2-from/see.js:96 SMALL` · `0-kernel/body.js:41 1.6` 누구나 키 1.6m로 가린다 · `0-kernel/sight.js:143 catches` 스스로 내는 빛을 안 읽는다 · `1-world/1-own/sky.js:7 MIST` 안개가 어둡게만 하고 가리지 않는다.
   - 두 점 사이에 무엇이 있나를 아홉 군데에서 따로 본다: `0-kernel/sight.js:63 between` · `1-world/2-from/covers.js:26 between` · `1-world/2-from/breeze.js:21 between` · `1-world/2-from/room.js:54 between` · `1-world/2-from/cloak.js:126 chord` · `1-world/2-from/bonds.js:47 chord` · `1-world/2-from/muffles.js:48 between` · `1-world/2-from/burn.js:215 shield` · `1-world/2-from/currents.js:46 clear`. 길 하나를 주면 { 무엇이 몇 m, 1㎡의 무게, 성긴 만큼 }을 주는 함수 하나로 모으고 빛 · 떨림 · 열 · 바람 · 비가 저마다의 물성으로 읽는다.
   - 빛깔을 손으로 적은 데: `0-kernel/stuff.js:88 tint`(바뀜 넷의 빛깔) · 땅 자료 `known`의 `see` 낱말(57-12) · `2-law/sense/marks.js:41 lit`(불의 크기 넷).
@@ -468,7 +471,7 @@
 - **바꾸는 양:** 느낌(마음이 받는 유일한 것), 잠에서 깸.
 - **식:** 느낌의 구간은 모두 같은 비율로 나뉘고, 재는 기준만 사람마다 다르다(vestaryn D29 · D42, 사용자 12-28 19:35). 깨움 = 느낌마다의 깨우는 힘의 합 > 잠의 깊이(Borbély 1982). 보이나 = 크기 ÷ 거리가 밝기에 따른 끝보다 큰가(`0-kernel/sight.js:142 NEED`). 몇 제곱으로 깨우나는 확인 필요.
 - **지울 것:**
-  - 깨우는 데가 다섯이고 저마다의 역치다: `2-law/skin.js:9 ROUSE` · `2-law/harm.js:52 wake` · `2-law/sear.js:67 wake` · `3-run/clock.js:270 wake`(소리, `2-law/sense/ears.js:8 ASLEEP`) · `2-law/live.js:86 wakes`. 마지막 것만 잠의 깊이를 읽고, 그것도 느낌이 아니라 모자란 양을 읽는다. `0-kernel/sleep.js:35 STIR`에는 이름 다섯만 있다.
+  - 깨우는 데가 다섯이고 저마다의 역치다: `2-law/skin.js:9 ROUSE` · `2-law/harm.js:52 'bodies.wake'` · `2-law/sear.js:67 'bodies.wake'` · `3-run/clock.js:270 'bodies.wake'`(소리, `2-law/sense/ears.js:8 ASLEEP`) · `2-law/live.js:86 wakes`. 마지막 것만 잠의 깊이를 읽고, 그것도 느낌이 아니라 모자란 양을 읽는다. `0-kernel/sleep.js:35 STIR`에는 이름 다섯만 있다.
   - 아픔이 한 번뿐이다: `1-world/1-own/bodies.js:49 hurt`. 상한 채 있는 동안 줄곧이어야 한다.
   - 못 견디는 곡선이 몸 쪽에 하나 더 있다: `2-law/live.js:20 press`(18까지 0). ㄹ의 곡선 하나만 남긴다.
   - 느끼기 시작하는 값: `2-law/skin.js:8 LEAST` · `2-law/sense/ears.js:7 AWAKE` · `2-law/sense/land.js:17 rain`(비를 넷으로).
@@ -587,6 +590,8 @@
 - **지적:** 38-3-3 · 40-3-2 · 39-설계3 · 42-2-7 · 41-순위 · 41-안이은 · 41-사소5 · 43-1 · 43-7 · 장부-사 · 44-2 · 45-이루기 · 48-2 · 48-3 · 48-비켜남 · 48-633 · 50-4 · 51-4 · 51-6
 
 ## 4. 카드마다 어디에 드나
+
+옛 카드만 있다. 도구가 읽는 것은 `laws.json`의 `big` 칸이고 여기에는 어느 자리에 왜 드는지를 적었다. 새 카드는 여기에 더하지 않는다.
 
 판정과 채울 자리다. 「또」는 함께 읽어야 하는 큰 법칙이다. [되돌림]은 이미 지웠거나 딴 카드로 합친 것이라 다시 넣지 않도록 적어 둔다. 아홉 장(160 · 170 · 171 · 172 · 173 · 177 · 179 · 180 · 187)은 법칙이 안 달라지는 고침이라 뺐다.
 
@@ -914,17 +919,15 @@
 - **4단계.** 14 느낌(F, 10과 12와 13 뒤). 그다음 L이 **처음 기억을 다시 잰다**. 세계의 법칙이 바뀌면 물려받은 앎이 모두 틀리므로 맨 끝이다. 마을은 그 뒤에 돌린다.
 - 법칙마다 먼저 3절의 「경우」 다섯을 시험으로 적고(서지 않는 것은 「아직」으로), 「지울 것」을 하나씩 지우며 시험을 살린다. 단계가 끝날 때마다 남은 「지울 것」의 수를 보고한다.
 
-## 7. 새 카드의 규칙 (제안. `tools/laws.mjs`는 아직 안 고쳤다)
+## 7. 새 카드의 규칙
 
-앞으로 고침은 「큰 법칙 몇 번의 어느 자리를 채웠다」로 적는다. 여기 없는 법칙이 필요하면 카드가 아니라 이 문서부터 고친다.
+앞으로 고침은 「큰 법칙 몇 번의 무엇을 채웠다」로 적는다. 차례와 막는 것은 `LAWS.md`에 있고 도구는 `tools/laws.mjs`다. 여기에는 이 문서를 고칠 때 지킬 것만 적는다.
 
-- **`add`에 두 칸을 더한다.** `laws.mjs add <큰 법칙> <채운 자리> "<파일:이름>" "<장면>"`. 채운 자리는 셋 가운데 하나다: `지움`(「지울 것」의 줄을 없앴다), `물성`(없던 물성을 적고 읽게 했다), `경우`(안 나오던 경우가 나온다). 카드의 문장은 받지 않고 이 문서의 문장을 그대로 쓴다. 새 문장을 지어내던 것이 조각의 시작이었다.
-- **번호를 확인한다.** 도구가 이 문서의 `### <번호> <이름>` 줄을 읽어 없는 번호면 거절한다. 「큰 법칙에 안 드는 것」이라고 적으면 막고, `BIG.md`에 새 `###` 절이 같은 커밋에 있어야 받는다. 새 절은 카드보다 센 문을 지난다: 문장 · 읽는 것 · 바꾸는 양 · 식 · 경우 다섯이 다 있고, 감사 둘과 사용자의 확인을 받는다.
-- **지울 것을 센다.** `laws.mjs big`이 「지울 것」의 `파일:줄 이름`에서 줄 번호는 버리고 그 파일에 그 이름이 남았는지 찾아 법칙마다 남은 수를 낸다. `지움` 카드인데 수가 안 줄었거나, 어느 커밋이든 수가 늘면 막는다. 이 수가 0이 되면 그 법칙이 선 것이다.
-- **새 숫자를 막는다.** `2-law`와 `0-kernel`에 대문자 상수가 새로 생기면 카드에 온 데를 적어야 한다. 「잠정」이면 받되 법칙마다 잠정의 수를 함께 보고한다.
-- **빼는 줄을 막는다.** 새로 넣은 줄에 `alive` `twig` `bodies.of(` `parts.length`로 거르는 `return`이나 `continue`가 있으면 까닭을 묻는다. 여태 조각의 많은 수가 이 모양이었다.
-- **감사의 물음을 바꾼다.** `card`가 큰 법칙의 절을 통째로 함께 준다. 감사는 `LAWS.md`의 여섯을 그대로 돌린다. 작은 카드에는 「일반」을 주지 않고 「그 경우가 나왔다 / 안 나왔다」만 판정한다. 일반은 큰 법칙에만 준다. 카드의 문장을 넓혀 보는 물음은 새 큰 법칙을 더할 때만 한다.
-- **옛 카드.** 4절의 줄을 `laws.json`의 `big` 칸으로 옮긴다. 큰 법칙이 서면 거기 든 카드는 `undo`에 「큰 법칙 몇 번으로」가 한꺼번에 적힌다. 하나씩 되돌리지 않는다.
+- **지울 줄을 문서에서 지우지 않는다.** 코드에서 없앴으면 카드가 그 줄을 짚는다. 문서의 줄을 지우거나 고치면 커밋이 막힌다. 어느 카드가 지웠는지는 `node tools/laws.mjs big <번호>`가 보여 준다.
+- **줄 번호도 고치지 않는다.** 줄은 위에 적은 「지울 줄의 기준」 커밋의 것이고, 지금 어디에 있는지는 같은 명령이 찾아 준다. 이름은 흔해서(`heat`, `100`) 이름만으로 세지 않고 앞뒤 여섯 낱말까지 함께 본다.
+- **빠진 지울 줄을 찾으면 더한다.** 기준에 있던 줄은 그대로 `파일:줄 이름`으로, 그 뒤에 들어온 줄은 이름 뒤에 `@커밋`을 붙인다. 이때 수가 느는 것은 막지 않고 「새로 찾은 줄」로 알린다. 코드에서 늘린 것은 막는다.
+- **`(남긴다)`는 모을 데다.** 남길 계산이라 세지 않는다. 있던 지울 줄에 나중에 붙이면 막힌다. 지울 것이 아니었으면 `add … 남김`으로 감사를 받는다.
+- **수가 0이면 끝이 아니다.** 지울 것이 0이고 카드가 다 끝나면 법칙 전체를 감사 둘이 깬다. 그것을 버텨야 선 것이다.
 
 ## 8. 사용자에게 물을 것
 

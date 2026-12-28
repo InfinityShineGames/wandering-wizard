@@ -8,15 +8,14 @@
 //   node tools/pulse.mjs off "까닭"            일을 쉰다. 다시 start 하면 이어진다
 // 이 파일이 만든 기록(run/pulse.json)이 없는 데서는 아무것도 막지 않는다
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { git, key, say, doc, text, left } from './big.mjs';
 const F = new URL('../run/pulse.json', import.meta.url),
   EVERY = 30,
   TELL = 3,
   /* 합치고 이만큼 안에 띄운다(분). 이어 합치는 것을 한 번에 보게 한다 */ JOIN = 5,
   /* 이만큼마다 한 번은 바뀐 코드가 아니라 엔진 전체를 대원칙으로 본다 */ ROOT = 3,
   min = (t) => (Date.now() - t) / 60000,
-  git = (...a) => execFileSync('git', a, { cwd: new URL('..', F), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(),
   /* 그 커밋 뒤에 엔진을 바꾼 합침 가운데 가장 오래된 것의 때 */ joined = (at) => {
     try {
       const L = git('log', '--merges', '--first-parent', '--format=%ct', at + '..HEAD').split('\n').filter(Boolean);
@@ -33,8 +32,8 @@ const F = new URL('../run/pulse.json', import.meta.url),
     }
   },
   /* 앞 검토 뒤에 들어온 법칙 가운데 판정이 없는 것 */ fresh = (from, at) => {
-    const had = new Set(cards(from).map((o) => o.law));
-    return cards(at).filter((o) => !o.none && !o.rule && !had.has(o.law)).map((o) => o.law);
+    const had = new Set(cards(from).map(key));
+    return cards(at).filter((o) => !o.none && !o.rule && !had.has(key(o))).map(key);
   },
   /* 엔진을 바꾸면서 카드도 none 도 적지 않은 커밋 */ bare = (from, at) =>
     git('log', '--no-merges', '--format=%h', from + '..' + at, '--', 'engine').split('\n').filter((h) => h && !git('show', '--name-only', '--format=', h).split('\n').includes('mage/docs/laws.json')),
@@ -81,16 +80,21 @@ if (main(import.meta.url)) {
     }
     const last = P.reviews.at(-1),
       now = JSON.parse(fs.readFileSync(new URL('../docs/laws.json', F), 'utf8')),
-      wait = (last?.laws ?? []).map((l) => now.find((o) => o.law === l)).filter((o) => o && !o.rule);
+      wait = (last?.laws ?? []).map((l) => now.find((o) => key(o) === l)).filter((o) => o && !o.rule);
     if (wait.length) no(`검토 ${last.n} 때 들어온 법칙의 판정이 안 났다: ${wait.map((o) => o.id).join(', ')}. 감사의 결과를 laws.mjs take 로 받은 뒤에 띄운다`);
-    /* 감사의 감사: 두 차례 앞에 들어온 것 가운데 「일반」이라던 것은 딴 에이전트가 다시 깨 봤어야 한다 */ const twice = (P.reviews.at(-2)?.laws ?? []).map((l) => now.find((o) => o.law === l)).filter((o) => o?.rule === '일반' && !o.again);
+    /* 감사의 감사: 두 차례 앞에 들어온 것 가운데 「일반」이라던 것은 딴 에이전트가 다시 깨 봤어야 한다 */ const twice = (P.reviews.at(-2)?.laws ?? []).map((l) => now.find((o) => key(o) === l)).filter((o) => o?.rule === '일반' && !o.again);
     if (twice.length) no(`검토 ${P.reviews.at(-2).n} 때 들어온 「일반」을 둘째 감사가 아직 안 봤다: ${twice.map((o) => o.id).join(', ')}. 첫 감사를 안 한 에이전트에게 맡기고 laws.mjs again 으로 받는다`);
     const laws = last ? fresh(last.at, at) : [],
       quiet = last ? bare(last.at, at) : [];
     delete P.off;
     P.reviews.push({ n: +n, at, start: Date.now(), ...(kind ? { kind } : {}), laws });
     keep(P);
-    if (laws.length) console.log(`함께 감사할 새 법칙: ${laws.map((l) => now.find((o) => o.law === l)?.id).join(',')}`);
+    const mine = laws.map((l) => now.find((o) => key(o) === l)).filter(Boolean),
+      D = doc(text(at, 'docs/BIG.md'));
+    if (mine.length) console.log(`함께 감사할 새 카드: ${mine.map((o) => o.id).join(',')}\n${mine.map((o) => `  ${o.id}  ${say(o, D)}`).join('\n')}`);
+    const odd = mine.filter((o) => !o.big);
+    if (odd.length) console.log(`옛 꼴로 들어온 카드: ${odd.map((o) => o.id).join(',')}. laws.mjs put 으로 큰 법칙의 번호를 붙이고 나서 감사에 준다`);
+    if (D.base) console.log(`남은 지울 것: ${last ? left(D, cards(last.at)).length + ' → ' : ''}${left(D, cards(at)).length}`);
     if (quiet.length) console.log(`카드 없이 엔진을 바꾼 커밋: ${quiet.join(' ')}. 숨은 법칙이 있는지 감사가 읽고 카드를 쓴다`);
   } else if (cmd === 'back' || cmd === 'told') {
     if (!r) no('그런 검토가 없다');
