@@ -4,6 +4,7 @@
 import { boxOf, overlap, moved, spin, NOTURN } from '../0-kernel/shape.js';
 import { armOf, dives, haul, smooths, pours } from '../0-kernel/arm.js';
 import { toils } from '../0-kernel/toil.js';
+import { might } from '../1-world/2-from/pushes.js';
 import { skinOf, sheet, wraps, shoulder } from '../0-kernel/drape.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.load', 'things.form', 'things.pose', 'things.room', 'things.cave', 'things.thin', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'things.still', 'things.in', 'things.back', 'things.worn', 'things.held', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.gap', 'from.base', 'from.seat', 'from.pool', 'from.up', 'from.float', 'from.lift', 'from.tied', 'from.full', 'ground.level', 'ground.y'],
@@ -133,7 +134,7 @@ export const make = (read, submit, truth, known) => {
     if (x.mine && wraps(A, matOf(x.k), r, skinOf(b.tall, things.dry(q)))) return { worn: q, p, area: A };
     const all = things.back(q).reduce((s, o) => s + felt(q, o.k), 0) + felt(q, x.k, x.n / x.o.n),
       wide = bodies.of(x.k) ? bodies.of(x.k).tall : things.form(x.k).wide;
-    return wide < shoulder(r) || all > BACK * b.strong ? null : { back: q, p, load: all / (BACK * b.strong) };
+    return wide < shoulder(r) || all > BACK * might(b) ? null : { back: q, p, load: all / (BACK * might(b)) };
   };
   // 거기 무엇이 있나. { hand } { touch } { into } { worn } { back } { at } 가운데 하나. 댈 수 없으면 null
   const where = (g, who, x) => {

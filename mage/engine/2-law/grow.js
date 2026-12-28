@@ -1,5 +1,6 @@
 // 자람. 한 시간마다 포기가 자라고, 여문 만큼 달리고, 흙이 마르고, 잡풀이 난다. 물에 잠기거나 깔리면 시든다
 // 셋보다 많은 함수를 제출하는 까닭: 포기 하나의 한 시간이라 떼면 같은 포기를 여러 번 훑는다
+import { nowOf } from '../0-kernel/force.js';
 import { chance } from '../0-kernel/rand.js';
 import { NOTURN } from '../0-kernel/shape.js';
 import { DUNG, lean, ROOT } from '../0-kernel/soil.js';
@@ -45,7 +46,7 @@ export const make = (read, submit, truth, known) => {
         w = (i) => Math.max(0, Math.min(p[i] + F.hi[i], q[i] + f.hi[i]) - Math.max(p[i] + F.lo[i], q[i] + f.lo[i]));
       return { a: w(0) * w(2), press: (things.load(x.k) * 9.8) / Math.max(1e-4, (f.hi[0] - f.lo[0]) * (f.hi[2] - f.lo[2])) };
     },
-    /* 줄기가 땅을 채운 몫(fill)만큼이 받는다 */ stem = (kind) => ((K) => truth.mats[K.mat].hard * (truth.mats[K.mat].limp ?? 1) * (K.fill ?? 1))(known.kinds[kind]);
+    /* 줄기가 땅을 채운 몫(fill)만큼이 받는다 */ stem = (kind) => ((K) => nowOf(truth.mats[K.mat], { wet: 1 }).hard * (K.fill ?? 1))(known.kinds[kind]);
   const day = HOUR / 86400;
   const one = (o, t) => {
     const ops = [],
