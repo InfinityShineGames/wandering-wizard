@@ -18,6 +18,8 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       h = o.at.worn ?? o.at.back ?? k;
     return { air: room.at(things.at(h, time.now()).p, time.now()), hc: breezy(breeze.over(h)) };
   };
+  // 그 점에서 하늘을 보는 겉 1㎡ 가 볕에서 받고 맑은 밤하늘로 내주는 열(W). 멀리서 덮은 것(지붕, 나무)은 그만큼 가리고, 비구름과 안개는 땅의 빛을 도로 내려보낸다
+  const glow = (p, air = room.at(p, time.now())) => (p ? 1 - covers(p) : 1) * (SUN * sky.sun(time.now()) * BEAM - (loses(air, heavens(air)) - 8 * (air - heavens(air))) * (1 - sky.veil()));
   // 놓여 있는 k 의 드러난 겉 { A 겉넓이, open 공기를 만나는 넓이, air · hc 위와 같다, W 볕이 주고 하늘이 앗는 열(W), Q 멀리서 비치는 불이 주는 열(W, 몸에만 — 물건의 것은 heat 가 센다), soil { S, R } 땅에 닿은 데, earth 땅의 온도, sea 물에 잠긴 넓이, self 저를 보는 넓이 }
   const skin = (k) => {
     const t = time.now(),
@@ -25,12 +27,9 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       f = things.form(k),
       tall = f.hi[1] - f.lo[1],
       V = bonds.view(k),
-      lid = covers([p[0], p[1] + f.lo[1] + SEEN, p[2]]),
       { air, hc } = around(k),
       y = ground.level(p[0], p[2]),
-      { q } = bodies.of(k) ? burn.warmth([p[0], p[1] + tall / 2, p[2]], 0.2, k) : { q: 0 },
-      sun = SUN * sky.sun(t),
-      /* 비구름과 안개는 땅의 빛을 도로 내려보낸다 */ night = (loses(air, heavens(air)) - 8 * (air - heavens(air))) * (1 - sky.veil());
+      { q } = bodies.of(k) ? burn.warmth([p[0], p[1] + tall / 2, p[2]], 0.2, k) : { q: 0 };
     let open = 0,
       up = 0,
       Q = 0,
@@ -44,22 +43,21 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       up += x.up;
       if (x.n[1] > -0.5) Q += x.S * SIDE * q;
     }
-    return { A: V.A, open: open + bonds.drafts(k), air, hc, /* 볕도 밤의 식음도 하늘을 보는 만큼이다. 멀리서 덮은 것(지붕, 나무)은 그만큼 가린다 */ W: up * (1 - lid) * (sun * BEAM - night), Q, soil: V.soil, earth: (sky.air(0) + sky.air(43200)) / 2, sea, self: V.self };
+    return { A: V.A, open: open + bonds.drafts(k), air, hc, /* 볕도 밤의 식음도 하늘을 보는 만큼이다. 멀리서 덮은 것(지붕, 나무)은 그만큼 가린다 */ W: up * glow([p[0], p[1] + f.lo[1] + SEEN, p[2]], air), Q, soil: V.soil, earth: (sky.air(0) + sky.air(43200)) / 2, sea, self: V.self };
   };
-  // 한 데만 데워진 것의 [그 데의 온도, 나머지의 온도]. 적힌 heat 는 통째의 가운데 온도이고 spot 은 그 데가 거기서 벗어난 만큼이다. part 그 데의 몫. 나머지가 제 온도와 둘레의 공기 사이를 벗어날 만큼 벗어나지는 못한다
-  const split = (k, part) => {
+  // 한 데만 데워진 것의 [그 데의 온도, 나머지의 온도]. T 통째의 온도(담긴 것이 있으면 합친 것). 적힌 heat 는 통째의 가운데 온도이고 spot 은 그 데가 거기서 벗어난 만큼이다. part 그 데의 몫. 나머지가 제 온도와 둘레의 공기 사이를 벗어날 만큼 벗어나지는 못한다
+  const split = (k, part, T = things.of(k).s.heat ?? sky.air(time.now())) => {
     const s = things.of(k).s,
       air = sky.air(time.now()),
-      T = s.heat ?? air,
       q = 1 - part,
       x = Math.max((T - q * Math.max(air, T)) / part, Math.min((T - q * Math.min(air, T)) / part, T + (s.spot ?? 0)));
     return part < 1 ? [x, (T - part * x) / q] : [T, T];
   };
   // 산 몸에 닿은 것. 열이 옆으로 잘 안 퍼지는 것은 닿은 둘레만 데워지고 식는다 { S 몸에 닿은 넓이, part 그 둘레의 몫, lat 넓이로 친 몫, T 그 둘레의 온도, rest 나머지의 온도, w 그것의 겉 }
-  const spot = (k) => {
+  const spot = (k, mean) => {
     const S = sum(bonds.of(k).flatMap((x) => (bodies.of(x.k)?.alive ? [x.S] : []))),
       [lat, deep] = S ? bonds.share(k, S) : [1, 1],
-      [T, rest] = split(k, lat * deep);
+      [T, rest] = split(k, lat * deep, mean);
     return { S, part: lat * deep, lat, T, rest, w: things.still(k) ? skin(k) : null };
   };
   // 산 몸의 살에서 나가는 길들 [{ k 닿은 것(0이면 바깥), S 넓이, R 살 밖이 막는 만큼, T 그 바깥의 온도 }]. 닿은 것이 따로 온도를 지녔으면 그 온도다. 입은 것이 있으면 물에 잠긴 데 말고는 모두 그 안쪽 것에 먼저 닿는다
@@ -88,5 +86,5 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     for (const x of T) if (!palm.includes(x)) L.push({ k: x.k, S: x.S, R: x.R + bonds.half(x.k), T: temp(x) });
     return L;
   };
-  return { around, skin, split, spot, ways, FLESH, EARTH, WATER };
+  return { around, glow, skin, split, spot, ways, FLESH, EARTH, WATER };
 };

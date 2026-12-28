@@ -1,23 +1,7 @@
 // 속의 셈. 물건은 성분 몇이 얼마씩 섞인 것이고(몫, 합이 1), 성분은 수만 가진 줄이다. 여기서는 그 수만 읽는다: 성분의 이름도 물건의 이름도 모른다
 // 성분의 수 { boils 이 온도에 김이 된다, sets 이 온도를 넘으면 굳는다, needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 만큼, nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg) }
+import { twice } from './num.js';
 const near0 = (v, x) => (x === undefined ? 0 : v * x);
-// 2의 x 제곱. 기기마다 답이 같도록 더하기와 곱하기로만 센다
-export const twice = (x) => {
-  if (x < -60) return 0;
-  const n = Math.floor(Math.min(60, x)),
-    f = Math.min(60, x) - n;
-  let v = 1 + f * (0.6931472 + f * (0.2402265 + f * (0.0555041 + f * (0.0096181 + f * 0.0013334))));
-  for (let i = n; i > 0; i--) v *= 2;
-  for (let i = n; i < 0; i++) v /= 2;
-  return v;
-};
-// 물이 가득 찬 공기의 김의 압력(kPa). 여덟 제곱으로 어림한 식(Bosen 1960, 0 ~ 100도에서 몇 % 안)
-export const steamy = (T) => {
-  const x = 1.098 + Math.max(-20, Math.min(110, T)) / 100,
-    y = x * x,
-    z = y * y;
-  return 0.28868 * z * z;
-};
 // 썩히는 것이 먹은 것 가운데 부식으로 남는 몫. 나머지는 숨이 되어 나간다. 잠정
 const HUMUS = 0.3;
 // 몫을 한 번 더해 둔다. of { 성분: 몫 }, stuff { 성분: 수의 줄 }. 속이 안 적힌 것(돌, 쇠)은 익지도 썩지도 않는다

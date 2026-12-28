@@ -1,11 +1,13 @@
 // 뜨거운 것. 온도가 있는 것은 모두 준 만큼 식는다. 불은 그 가운데 제 열을 만드는 하나다. 까닭마다 뒤집은 짝을 둔다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { man, rest, gulp, grip, wear } from './kit.js';
+import { man, rest, gulp, grip, tub, wear } from './kit.js';
 import { scene, ground } from './kit4.js';
 import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
-import { settle, level, loses } from '../0-kernel/heat.js';
+import { settle, holds, level, loses } from '../0-kernel/heat.js';
+import { leaves } from '../0-kernel/dry.js';
+import { dewy, latent, steamy } from '../0-kernel/steam.js';
 const { known: K } = load('brook');
 const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x }),
   kinds = { 덩이돌: box('돌', [0.12, 0.1, 0.12]), 큰돌: box('돌', [0.3, 0.15, 0.3]), 천벽: box('천', [0.01, 0.1, 0.12]), 흙더미: { mat: '흙', flows: 1, fill: 1, vol: 1 / 1300 }, 이불: box('천', [0.6, 0.03, 0.5]), 돌판: box('돌', [0.6, 0.05, 0.5]), 마른덤: box('마른풀', [0.1, 0.1, 0.2], { fill: 0.4 }), 생덤: box('생풀', [0.1, 0.1, 0.2], { fill: 0.4 }) },
@@ -17,14 +19,14 @@ test('주고받은 열의 합이 맞는다. 하나가 잃은 열은 다른 것�
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 40; i++) {
     const n = 2 + Math.floor(rnd() * 6),
-      N = Array.from({ length: n }, () => ({ T: 10 + 800 * rnd() * rnd(), C: 500 + 30000 * rnd(), A: 0.02 + 0.3 * rnd(), W: rnd() < 0.3 ? 900 * rnd() : 0, wet: rnd() < 0.3 ? 0.1 : 0, ...(rnd() < 0.15 ? { fix: 1 } : {}) })),
+      N = Array.from({ length: n }, () => ({ T: 10 + 800 * rnd() * rnd(), C: 500 + 30000 * rnd(), A: 0.02 + 0.3 * rnd(), W: rnd() < 0.3 ? 900 * rnd() : 0, ...(rnd() < 0.3 ? { by: [leaves({ A: 0.1, hc: 8, has: 1.2, most: 0.002 })] } : {}), ...(rnd() < 0.3 ? { stay: [{ at: 60, J: 90000 * rnd(), in: 0 }, { at: 100, J: 200000 * rnd(), in: 0 }] } : {}), ...(rnd() < 0.15 ? { fix: 1 } : {}) })),
       L = Array.from({ length: n }, () => ({ i: Math.floor(rnd() * n), j: Math.floor(rnd() * n), ...(rnd() < 0.5 ? { G: 6 * rnd() } : { K: 0.05 * rnd() }) })).filter((l) => l.i !== l.j),
       R = settle(N, L, 15, 60),
-      gain = N.reduce((a, o, k) => a + (o.fix ? 0 : o.C * (R[k].T - o.T)), 0),
+      gain = N.reduce((a, o, k) => a + (o.fix ? 0 : o.C * (R[k].T - o.T) + R[k].in.reduce((x, y) => x + y, 0)), 0),
       fixed = N.reduce((a, o, k) => a + (o.fix ? R[k].got : 0), 0),
-      out = R.reduce((a, r) => a + r.air + r.wet, 0),
+      out = R.reduce((a, r) => a + r.air - r.by.reduce((x, q) => x + q[0] * 60, 0), 0),
       put = N.reduce((a, o) => a + o.W * 60, 0);
-    ok.ok(Math.abs(gain + fixed + out - put) < 1e-3 * (1 + Math.abs(out) + put), `${gain} ${fixed} ${out} ${put}`);
+    ok.ok(Math.abs(gain + fixed + out - put) < 1e-6 * (1 + Math.abs(out) + put), `${gain} ${fixed} ${out} ${put}`);
     /* 거꾸로 늘어놓아도 끝자리까지 같다 */ const B = settle([...N].reverse(), L.map((l) => ({ ...l, i: n - 1 - l.j, j: n - 1 - l.i })), 15, 60);
     N.forEach((_, k) => ok.equal(B[n - 1 - k].T, R[k].T));
   }
@@ -311,9 +313,9 @@ test('식는 것은 무엇에 둘러싸였느냐를 따른다: 바람이 셀수�
   /* 찬 것은 거꾸로 바람이 셀수록 빨리 데워진다 */ order([15, 4.5, 0.1].map((wind) => heat(lone({ T: 2, sky: { wind } }), '덩이돌')), 0.3, '찬 돌');
 });
 test('밤의 겉은 하늘이 보이는 만큼 식는다. 위를 가리면 덜 식는다. 가린 것이 무엇이든 같다', () => {
-  const T = (o) => heat(lone({ T: 14, sky: { wind: 0.5, air: { day: 12, night: 12 }, ...o.sky }, start: 23, sec: 7200, ...o }), '덩이돌'),
+  /* 공기가 말라 안개가 안 끼는 밤이다 */ const T = ({ sky, ...o }) => heat(lone({ T: 14, sky: { wind: 0.5, air: { day: 12, night: 12 }, damp: 2, ...sky }, start: 23, sec: 7200, ...o }), '덩이돌'),
     roof = (mat) => ({ first: [{ kind: '덮개', at: { p: [0, 0, 0] } }], more: { 덮개: { mat, parts: [{ block: [0, 2, 0], h: [2, 0.05, 2] }] } } }),
-    [bare, wood, stone, cloud] = [T({}), T(roof('나무')), T(roof('돌')), T({ sky: { wind: 0.5, air: { day: 12, night: 12 }, cover: 1 } })];
+    [bare, wood, stone, cloud] = [T({}), T(roof('나무')), T(roof('돌')), T({ sky: { cover: 1 } })];
   ok.ok(wood > bare + 0.3 && Math.abs(wood - stone) < 0.05 && cloud > bare + 0.3, [bare, wood, stone, cloud].join());
 });
 test('움직이는 것에는 그만큼 바람이 스친다: 든 불은 뛰면 세지고 젖은 옷은 걸을수록 빨리 마른다', () => {
@@ -344,4 +346,62 @@ test('밑의 땅이 꺼지면 닿은 데가 준다. 저장해 이어도 같다',
   w.own.ground.do.dig(c, -0.3);
   w.run(2);
   ok.ok(soil(w) < a - 0.05 && soil(w) > 0, `${a} ${soil(w)}`);
+});
+test('김의 누름과 김이 되는 열은 증기표(NISTIR 5078)의 값이다. 끓는 온도는 누름이 둘레와 같아지는 데다', () => {
+  for (const [T, p, L] of [[0.01, 0.6117, 2500.9], [20, 2.3393, 2453.5], [50, 12.352, 2381.9], [100, 101.42, 2256.4], [120, 198.67, 2202.1], [150, 476.16, 2113.7], [168, 754.62, 2055.6], [200, 1554.9, 1939.7], [250, 3976.2, 1715.2]]) {
+    ok.ok(Math.abs(steamy(T) / p - 1) < 2e-4, `${T}도 ${steamy(T)}`);
+    ok.ok(Math.abs(latent(T) / (L * 1000) - 1) < 0.015, `${T}도 ${latent(T)}`);
+  }
+  ok.ok(Math.abs(dewy(101.325) - 99.97) < 0.02 && Math.abs(dewy(740) - 167) < 1 && Math.abs(dewy(steamy(13)) - 13) < 1e-6);
+});
+test('녹고 끓는 동안은 온도가 머문다. 지닌 열에서 온도와 바뀐 몫이 함께 나온다', () => {
+  /* 물 1kg: 0도에서 334kJ, 100도에서 2.25MJ */ const water = [{ at: 0, J: 334000 }, { at: 100, J: 2.25e6 }],
+    at = (H) => holds(4190, H, water);
+  ok.deepEqual([at(-41900), at(100000), at(334000 + 41900), at(334000 + 419000 + 1e6)].map((x) => [Math.round(x.T * 1e6) / 1e6, ...x.in]), [[-10, 0, 0], [0, 100000, 0], [10, 334000, 0], [100, 334000, 1e6]]);
+  /* 식을 때도 같은 길을 되짚는다: 5도 물이 영하 10도 둘레에서 0도에 머물다 다 언 뒤에야 더 식는다 */ let n = { T: 5, C: 4190, A: 0.1, stay: [{ at: 0, J: 334000, in: 334000 }] };
+  const L = [];
+  for (let i = 0; i < 80; i++) {
+    const [r] = settle([n], [], -10, 3600);
+    n = { ...n, T: r.T, stay: [{ ...n.stay[0], in: r.in[0] }] };
+    L.push([r.T, r.in[0]]);
+  }
+  const zero = L.filter(([T]) => T === 0).length,
+    cold = L.filter(([T]) => T > 0).length;
+  ok.ok(zero > 5 * cold && L.at(-1)[0] < -9.5 && L.at(-1)[1] === 0, JSON.stringify([zero, cold, L.at(-1)]));
+});
+test('담긴 것과 그릇은 지닌 열을 합쳐 한 온도가 된다. 부은 물의 열은 사라지지 않고, 찬 물이 달군 솥에서 없던 열을 얻지도 않는다', () => {
+  const mix = (pot, T, Tw) => {
+      const w = scene([{ kind: pot, at: { p: [0, 0, 0] } }, { kind: '물', n: 2, at: { in: 0 } }], { more: { top: { start: 36000, sky: steady({ wind: 0, air: { day: 10, night: 10 } }) } } }),
+        o = w.find(pot),
+        c = w.T.dry(o.k) * w.bench.from.cloak.of(o).c;
+      if (T !== null) w.own.things.do.turn(o.k, { heat: T });
+      if (Tw !== null) w.own.things.do.turn(w.find('물').k, { heat: Tw });
+      w.run(60);
+      return [w.find('물').s.heat, w.find(pot).s.heat, (c * (T ?? 10) + 8380 * (Tw ?? 10)) / (c + 8380)];
+    },
+    L = [mix('양동이', null, 90), mix('솥', 200, null)];
+  /* 한 분 사이에 공기로 조금 나간다 */ for (const [a, b, want] of L) ok.ok(a === b && a <= want + 0.01 && a > want - 6, JSON.stringify(L));
+});
+test('김으로 나간 물은 제 열을 가지고 간다. 공기가 마를수록 물이 더 줄고 더 식고, 식은 차이는 더 나간 물이 가져간 열이다', () => {
+  const run = (damp) => {
+    const w = scene([{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '물', n: 2, at: { in: 0 } }], { more: { kinds: { 대야: K.kinds.대야 }, top: { start: 36000, sky: steady({ wind: 1, cover: 1, air: { day: 22, night: 22 }, damp }) } } });
+    for (const kind of ['대야', '물']) w.own.things.do.turn(w.find(kind).k, { heat: 60 });
+    w.run(600);
+    return [2 - w.find('물').n, w.find('물').s.heat, w.T.dry(w.find('대야').k) * w.bench.from.cloak.of(w.find('대야')).c];
+  };
+  const [a, b] = [run(2), run(18)],
+    /* 더 식은 만큼의 열과 더 나간 물이 가져간 열 */ less = (b[1] - a[1]) * (a[2] + 2 * 4190),
+    more = (a[0] - b[0]) * latent(50);
+  ok.ok(a[0] > b[0] && a[1] < b[1] - 0.3, JSON.stringify([a, b]));
+  /* 더 식은 쪽은 공기로는 그만큼 덜 잃는다 */ ok.ok(less < more && less > 0.6 * more, `${less} ${more}`);
+});
+test('그릇의 물낯도 제 자리의 바람과 볕을 만난다. 깊이 든 물일수록 덜하다', () => {
+  const run = (n, sky, h = 0.08) => {
+    const w = scene([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '물', n, at: { in: 0 } }], { more: { kinds: { 통: { mat: '나무', holds: 100, opens: 1, parts: tub([0.2, h, 0.2], 0.01) } }, top: { start: 36000, sky: steady({ damp: 5, ...sky }) } } });
+    w.run(4 * 3600);
+    return n - (w.find('물')?.n ?? 0);
+  };
+  order([12, 4.5, 0.5].map((wind) => run(8, { wind })), 0.01, '바람');
+  order([run(8, { wind: 1 }), run(8, { wind: 1, cover: 1 })], 0.01, '볕');
+  order([run(20, { wind: 8 }, 0.5), run(3, { wind: 8 }, 0.5)], 0.005, '깊이');
 });

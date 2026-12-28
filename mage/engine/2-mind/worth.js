@@ -1,17 +1,10 @@
 // 값의 자. 못 견디는 만큼을 때로 쌓은 넓이 하나로 얻는 것과 드는 것을 다 잰다(docs/MIND.md 5-3). 때는 분이다
+import { ln } from '../0-kernel/num.js';
 // 못 견디는 만큼 0 ~ 100. 조금일 때는 거의 0이고 끝에서 가파르다. 문턱이 없다. 세제곱은 사람이 하루에 마시고 먹는 횟수에 맞춰 고른 것이다. 잠정
 export const press = (x) => (x <= 0 ? 0 : x >= 100 ? 100 : (x * x * x) / 1e4);
 const slope = (x) => (3 * x * x) / 1e4,
   root4 = (v) => Math.sqrt(Math.sqrt(v)),
   /* 내다보는 끝(분). 한 해 */ END = 525600;
-// 자연로그. 기기마다 답이 같도록 더하기와 곱하기로만 센다
-const ln = (x) => {
-  let n = 0;
-  for (; x > 1.5; x /= 2) n++;
-  const y = (x - 1) / (x + 1),
-    z = y * y;
-  return n * 0.6931471805599453 + 2 * y * (1 + z * (1 / 3 + z * (1 / 5 + z * (1 / 7 + z / 9))));
-};
 // x 에서 시작해 분마다 r 씩 오르는 느낌을 n 분 견디는 넓이
 export const pile = (x, r, n) => {
   if (!(n > 0)) return 0;

@@ -2,7 +2,8 @@
 // 불은 그것이 뜨거운 동안만 산다: 덮은 돌과 흙이 뺏는 열, 비와 물이 김이 되며 앗아 가는 열이 타며 되돌아오는 열을 넘으면 식어 꺼진다. 끄는 법은 따로 없다
 // 셋보다 많은 함수를 제출하는 까닭: 다 탄 것이 재로 바뀌고 이어짐이 풀리고 불이 꺼지는 것은 한 일이라 하나만 되고 하나는 안 될 수 없다
 import { heap } from '../0-kernel/shape.js';
-import { STEAM, sum } from '../0-kernel/heat.js';
+import { sum } from '../0-kernel/heat.js';
+import { boil } from '../0-kernel/steam.js';
 import { ALIVE, ASH, COAL, HOT, MOST, TOP } from '../1-world/2-from/burn.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.rain', 'from.float', 'from.room'],
@@ -81,8 +82,8 @@ export const make = (read, submit, truth, known) => {
         x = things.form(o.k),
         mm = sky.rain() ? sky.rain() * from.rain.at([top[0], top[1] + x.hi[1], top[2]]) : 0,
         full = things.sips(o.k),
-        own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T) / STEAM),
-        Q = ((mm / 3600) * (x.hi[0] - x.lo[0]) * (x.hi[2] - x.lo[2]) + own / T + (heat ? (W / heat) * sap : 0)) * STEAM,
+        own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T) / boil(air)),
+        Q = ((mm / 3600) * (x.hi[0] - x.lo[0]) * (x.hi[2] - x.lo[2]) + own / T + (heat ? (W / heat) * sap : 0)) * boil(air),
         /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? TOP[1] : TOP[0],
         r = Math.max(0, Math.min(MOST, (s * (1 - u) - Q / Math.max(1, BACK * W0)) / l)),
         k = (T * HOT * A * l) / Math.max(1, C),
