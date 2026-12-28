@@ -43,11 +43,16 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
     if (b === undefined) B.set(c, (b = glow(c)));
     return b;
   };
+  /* 밝기는 백에 하나쯤 달라야 다른 줄 안다(베버). 두 자리까지 */ const two = (b) => {
+    let m = 100;
+    while (b > 0 && b * m < 10) m *= 10;
+    return Math.round(b * m) / m;
+  };
   const glow = (c) => {
     const [x, z] = mid(c),
       s = Math.floor(c / NN),
       g = ground.y(x, z) ?? 0;
-    return eyes(light.lux([x, (s ? (decks(c % NN).get(s) ?? /* 칸의 가운데에 바닥이 없으면 그 층의 가운데 높이에서 */ g + 2 * s + 0.7) : g) + 0.3, z]));
+    return two(eyes(light.lux([x, (s ? (decks(c % NN).get(s) ?? /* 칸의 가운데에 바닥이 없으면 그 층의 가운데 높이에서 */ g + 2 * s + 0.7) : g) + 0.3, z])));
   };
   // 이 점의 밝기. 보이나를 가르는 데는 그 칸의 것을 쓴다
   const dim = (p) => {
