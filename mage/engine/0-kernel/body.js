@@ -42,4 +42,4 @@ export const bodyShape = (pose, tall, kg, rho) => {
 };
 
 // 코와 혀가 타고나기를 끌리거나(+) 꺼리는(-) 만큼. 겪어 본 적 없는 것 앞에서만 쓰인다. 단내와 익은 냄새에 끌리고 썩은 냄새를 꺼린다(Steiner 1979의 갓난아이, Stevenson 2010의 냄새). 수는 잠정
-export const LURE = { 단내: 20, 구수: 12, toast: 20, foul: -80 };
+export const LURE = { 단내: 20, toast: 20, foul: -80 };

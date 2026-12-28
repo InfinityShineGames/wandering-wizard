@@ -18,6 +18,14 @@ export const steamy = (T) => {
     z = y * y;
   return 0.28868 * z * z;
 };
+// 김이 보이나. 겉에서 나온 물기(e, kPa)가 둘레의 공기(ta 도, ea kPa)와 섞이며, 섞인 공기가 머금지 못하는 만큼이 물방울이 된다. 그 짙기를 앞뒤로 size(m)만큼 겹쳐 본 것(광학 두께)
+// 물기 1kPa 는 공기 1㎥에 7.4g. 5㎛ 물방울 1g/㎥는 1m에 0.3 을 가린다
+export const mists = (e, T, ta, ea, size) => {
+  let most = 0;
+  for (const f of [0.15, 0.3, 0.5, 0.75]) most = Math.max(most, ea + (e - ea) * f - steamy(ta + (T - ta) * f));
+  return 0.3 * 7.4 * most * size;
+};
+/* 바탕과 이만큼 달라야 눈에 띈다: 맨눈의 대비 역치 5%(기상 가시거리의 정의) */ export const HAZE = 0.05;
 // 몫을 한 번 더해 둔다. of { 성분: 몫 }, stuff { 성분: 수의 줄 }. 속이 안 적힌 것(돌, 쇠)은 익지도 썩지도 않는다
 // { sap 품은 물의 몫, sets [[온도, 드는 물, 몫]], bind 붙든 물, food 마른 속(재로 남을 것은 빼고)에서 썩히는 것이 먹을 만큼, browns, rich 질소(썩어야 나온다), ripe 질소(벌써 나와 있다), old 벌써 삭은 몫, harm, ash 마른 속에서 재로 남는 몫, heat 마른 속 1kg의 열, rows }
 export const mix = (of, stuff) => {

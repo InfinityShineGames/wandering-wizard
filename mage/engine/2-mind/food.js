@@ -2,15 +2,16 @@
 // 모르는 것은 아는 것 가운데 가장 닮은 것에 비춰 짐작한다. 단내와 구수한 냄새에는 타고나기를 끌린다(m.lure). 옛 엔진(sky/mind.js guess)의 식
 const AGAIN = 86400;
 export const make = (C) => {
-  const words = (like) => C.kinds[like]?.see ?? [];
+  // 본 것과 맡아 본 것. 맡아 본 적 없는 냄새는 모른다
+  const words = (m, like) => [...(C.kinds[like]?.see ?? []), ...Object.keys(m.smelt?.[like] ?? {})];
   // { h 배가 차는 만큼, d 목마름이 풀리는 만큼, sure 얼마나 닮은 것을 아나 0 ~ 1 }. 못 먹을 것 같으면 null
   const guess = (m, like) => {
-    const S = words(like);
+    const S = words(m, like);
     /* 이름을 알 만큼 보고 살면서 먹지 않은 것은 먹는 것이 아니다 */ if (!S.length || m.names?.includes(like)) return null;
     let near = null,
       sure = 0;
     for (const k in m.eats) {
-      const Q = words(k),
+      const Q = words(m, k),
         s = S.filter((q) => Q.includes(q)).length / Math.max(S.length, Q.length);
       if (s > sure) {
         sure = s;
@@ -51,7 +52,7 @@ export const make = (C) => {
   };
   // 남이 먹는 것을 보았거나 먹을 것이라고 들었다. 먹을 만한 것으로 안다. 옛 엔진(mind.heed)의 수. 새로 배웠으면 참
   const heed = (m, like, src) => {
-    if (m.eats[like] || !words(like).length) return false;
+    if (m.eats[like] || !words(m, like).length) return false;
     const g = guess(m, like) ?? { h: 0, d: 0 },
       wet = C.kinds[like].flows;
     m.eats = { ...m.eats, [like]: { h: wet ? g.h : Math.max(g.h, 10), d: wet ? Math.max(g.d, 20) : g.d, src } };
