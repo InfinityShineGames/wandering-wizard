@@ -1,5 +1,5 @@
 // 속의 셈. 물건은 성분 몇이 얼마씩 섞인 것이고(몫, 합이 1), 성분은 수만 가진 줄이다. 여기서는 그 수만 읽는다: 성분의 이름도 물건의 이름도 모른다
-// 성분의 수 { boils 이 온도에 김이 된다, sets 굳는 [온도, 그 온도에서 다 굳는 데 드는 초](pace), needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 [온도, 초], nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg), c 1kg을 1도 데우는 열(J) }
+// 성분의 수 { boils 이 온도에 김이 된다, sets 굳는 [온도, 그 온도에서 다 굳는 데 드는 초](pace), needs 굳는 데 드는 물(kg/kg), kcal 삼키면 되는 힘(kcal/kg), raw 날로도 소화되는 몫, binds 붙들고 안 내놓는 물(kg/kg), feeds 썩히는 것이 먹는 빠르기, browns 누렇게 되는 [온도, 초], nitrogen 질소, harms 몸에 해로운 만큼(1kg이 앓게 하는 점), ash 타고 남는 몫, heat 타면 내는 열(J/kg), melts 녹는 [온도, 1kg을 녹이는 열(J)], c 1kg을 1도 데우는 열(J) }
 import { twice } from './num.js';
 import { steamy } from './steam.js';
 const near0 = (v, x) => (x === undefined ? 0 : v * x);
@@ -38,6 +38,7 @@ export const mix = (of, stuff) => {
     /* 1도 데우는 열(J/kg): 물, 썩히는 것이 먹을 것, 그대로 남을 것이 저마다. 성분이 안 적힌 것은 재질의 값을 쓴다 */ warms: R.length ? { water: sap > 0 ? sum((r) => (r.boils === undefined ? 0 : r.c)) / sap : 4190, food: sum((r) => (r.boils === undefined && r.feeds > 0 ? r.c : 0)), rest: sum((r) => (r.boils === undefined && !(r.feeds > 0) ? r.c : 0)) } : null,
     ash: sum((r) => r.ash) / dry,
     heat: sum((r) => r.heat) / dry,
+    /* 타는 온도에 이르기 앞에 녹는 몫. 녹은 것은 식은 채 흘러 제 겉으로는 못 탄다. 안 녹는 심지가 빨아올린 만큼만 탄다 */ melts: sum((r) => (r.melts ? 1 : 0)),
     /* 젖으면 붙는 만큼, 다 불리는 데 드는 물(kg). 마른 것 1kg에서 */ glue: sum((r) => r.glue) / dry,
     drinks: sum((r) => r.drinks) / dry,
     rows: R,
@@ -85,6 +86,8 @@ export const able = (m, water) => {
   const all = m.sets.reduce((s, q) => s + q[3], 0);
   return all ? m.sets.reduce((s, [, , n, x]) => s + x * (n ? Math.min(1, water / (n * x)) : 1), 0) / all : 0;
 };
+// 불 속에서 마른 것이 겉에서부터 숯과 김이 되어 드는 빠르기(1초에 전체의 몫). 겉 1㎡ 에서 1초에 6g: 나무 기둥이 한 분에 0.65mm씩 숯이 되는 만큼이다(목구조 설계의 값 × 560kg/㎥). h 는 반 두께 셋(m). 가늘고 성길수록 빠르다
+export const fronts = (h, dens) => (6e-3 * (1 / h[0] + 1 / h[1] + 1 / h[2])) / dens;
 // 산 것이 T 도에서 sec 초 동안 죽는 몫. 55도에서 다섯 분에 반이 죽고 10도에 두 배 빠르다. 곰팡이와 세균도, 제 껍질로 저를 막던 산 속도 같다
 export const dies = (T, sec) => 1 - twice(-sec * pace(55, 300, T));
 // 곰팡이와 세균의 양은 먹을 것에 견준 몫이다. 먹은 만큼 늘므로 썩은 몫과 같고, 갓 드러난 것에는 공기와 손에서 옮은 GERMS 만큼이 있다. clean 데워져 죽은 몫

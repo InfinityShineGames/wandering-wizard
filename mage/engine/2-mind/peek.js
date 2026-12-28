@@ -1,25 +1,13 @@
 // 들여다보는 도구(tools/why.mjs)에 건네는 말. 견준 것마다 「여기 그대로 있으면」과 「이것을 하면」 느낌이 어디로 갈 줄 아는지, 그것이 어느 앎에서 왔는지
 // 견줄 때 쓴 그 셈(tally)에 다시 물을 뿐이다. 물을 때만 세고, 마음도 법칙도 이것을 읽지 않는다
-import { pile } from './worth.js';
 export const make = (A, B, F, V) => {
   // 그렇게 지낸 뒤의 느낌들. L [[느낌마다 분마다, 몇 분], …], add 끝에 한꺼번에 달라지는 만큼
   const end = (m, L, add) => {
-    const { G, ALL_G, cap } = V.tally(m);
-    return Object.fromEntries(ALL_G.map((g) => [g, cap(L.reduce((x, [e, t]) => cap(x + (e[g] ?? 0) * t), G[g] ?? 0) + (add?.[g] ?? 0))]));
+    const { bears, cap } = V.tally(m);
+    return Object.fromEntries(Object.entries(bears(L, add)).map(([g, o]) => [g, cap(o.x + (add?.[g] ?? 0))]));
   };
   // 느낌마다 견디는 불편: 그 동안과, 그 뒤로 드는 것(price 의 cost 를 느낌마다 가른 것)
-  const bears = (m, L, add) => {
-    const { G, ALL_G, cap, owe } = V.tally(m);
-    return Object.fromEntries(ALL_G.map((g) => {
-      let x = G[g] ?? 0,
-        s = 0;
-      for (const [e, t] of L) {
-        s += m.self.g[g] === undefined ? pile(x, e[g] ?? 0, t, V.will(m)) : V.bear(m, g, x, e[g] ?? 0, t);
-        x = cap(x + (e[g] ?? 0) * t);
-      }
-      return [g, s + owe(g, cap(x + (add?.[g] ?? 0)))];
-    }));
-  };
+  const bears = (m, L, add) => Object.fromEntries(Object.entries(V.tally(m).bears(L, add)).map(([g, o]) => [g, o.s]));
   // 「그대로 있으면」과 「이것을 하면」. to 그렇게 하면, still 그대로 있으면, share 느낌마다 덜 견디는 불편
   const both = (m, t, L, add) => {
     const I = here(m, t),

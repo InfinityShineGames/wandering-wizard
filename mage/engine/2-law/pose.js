@@ -32,7 +32,7 @@ export const make = (read, submit) => {
       }
       const p = got[0].p,
         here = m.from,
-        s = from.floors(p[0], p[2], who).find((y) => y.y <= p[1] + 0.2 && y.y <= here[1] + 0.8 && !y.slight && !bodies.of(y.k)),
+        s = from.floors(p[0], p[2], who).find((y) => y.y <= p[1] + 0.2 && y.y <= here[1] + 0.8 && !y.slight && !bodies.of(y.k) && /* 제 위에 얹힌 것은 저를 못 받친다 */ things.of(y.k)?.at.on !== who),
         /* 앉거나 누우면 몸의 밑이 다 얹혀야 한다. 단단한 것 속으로는 못 들어간다: 이미 끼여 있던 만큼까지는 된다 */ rests = g.pose === 'lie' || g.pose === 'sit',
         low = s && from.under.at(who, m.shape[0], [p[0], rests ? Math.min(p[1], here[1] + 0.6) : s.y, p[2]], m.q, !rests),
         was = low?.laps > from.under.SQUEEZE ? (from.under.of(who)?.laps ?? 0) : 0;
