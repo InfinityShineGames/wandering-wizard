@@ -9,7 +9,7 @@ import { wild, ground } from '../engine/test/kit4.js';
 import { load } from '../engine/0-land/load.js';
 import { boxOf, bounds } from '../engine/0-kernel/shape.js';
 import { changed, likesOf, stamp } from '../engine/test/stamp.js';
-import { apart, many, rough } from '../engine/2-mind/lore.js';
+import { apart, many, rough, skiesOf } from '../engine/2-mind/lore.js';
 const HOUR = 3600,
   DAY = 24 * HOUR,
   FAR = 6,
@@ -17,6 +17,8 @@ const HOUR = 3600,
   /* 이만큼은 달라야 따로 겪어 본다. 좁힐수록 잘 알고 오래 걸린다. 잠정 */ APART = 0.2;
 // 하루의 어느 때, 어떤 하늘
 const SKIES = { 낮: [null, 11], 비: ['비', 11], 밤: [null, 22] };
+// 몸이 느끼는 것 모두
+const feel = (n) => ({ ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: Object.values(n.self.wounds).reduce((u, v) => u + v, 0) });
 export const make = (land, only) => {
   const { known: K, truth: B } = load(land),
     size = (n) => {
@@ -88,7 +90,7 @@ export const make = (land, only) => {
         n = w.bench.sense.near(w.k(1)),
         /* 달라져 딴것이 되었으면 그 자리에 있는 것이 그것이다 */ o = me ? null : (s.things.find((x) => (x.i !== undefined ? x.i === 0 && x.like === undefined : x.like === a.like && Math.abs(x.p[0]) < 0.5)) ?? s.things.find((x) => x.i === undefined && !(b && x.like === b.like && Math.abs(x.p[0] - side) <= Math.abs(x.p[0])) && Math.abs(x.p[0]) < 0.3 && Math.abs(x.p[2]) < 0.3)),
         /* 가려서 안 보이는 것은 없어진 것이 아니다. 앞에 본 대로 둔다 */ hid = !me && !o && T.of(I[0]),
-        l = me ? { ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: Object.values(n.self.wounds).reduce((u, v) => u + v, 0), ...(own.bodies.read.of(w.k(1)).alive ? {} : { dead: 1 }) } : o ? { ...(o.look ?? {}), ...(o.like !== undefined && o.like !== a.like ? { as: o.like } : {}) } : hid ? (out.at(-1)?.[1] ?? {}) : { gone: 1 },
+        l = me ? { ...feel(n), ...(own.bodies.read.of(w.k(1)).alive ? {} : { dead: 1 }) } : o ? { ...(o.look ?? {}), ...(o.like !== undefined && o.like !== a.like ? { as: o.like } : {}) } : hid ? (out.at(-1)?.[1] ?? {}) : { gone: 1 },
         k = JSON.stringify(l),
         f = !me && own.fire.read.of(I[0]);
       if (k !== was) out.push([own.time.read.now() - t0, l, me ? {} : { s: T.of(I[0])?.s, ...(f ? { fire: { W: f.W, ember: f.ember } } : {}) }]);
@@ -169,7 +171,81 @@ export const make = (land, only) => {
   // 땅에 놓으면 스며 버리나
   const SOAK = new Map(),
     soaks = (like) => SOAK.get(like) ?? SOAK.set(like, !!K.kinds[like].flows && !!trial({ a: { like, n: 2 }, sec: 60 }).at(-1)[1].gone).get(like);
-  return { K, B, IN, size, groups, trial, tell, hand, soaks };
+  // 땅의 하늘을 여러 날 그대로 산다. 저마다의 자세로 있는 네 몸이 한 시간마다 같은 몸으로 다시 시작해, 그동안의 하늘과 느낌이 달라진 만큼을 남긴다 [{ h 시각, sky 지각이 준 하늘, pose, l }]
+  const POSES = ['stand', 'sit', 'lie', 'go'];
+  const heavens = (days, salt, body, nights) => {
+    const walk = new Proxy([], { get: (_, i) => Array.from({ length: 100 }, (_, j) => ({ act: { do: 'go', path: [[j % 2 ? -6 : 6, 0, 6]] } })) }),
+      /* nights: 모두 누워서 밤낮없이 자 보는 판 */ who = POSES.map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { dir: [1, 0], ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...body, gut: 0 } })),
+      w = world(who, [], { 1: [rest(1e9)], 2: [rest(1e9)], 3: [rest(1e9)], 4: nights ? [rest(1e9)] : walk }, { look: 1, salt, ground: ground(), think: () => 0, more: wild(null, { kinds: K.kinds, truth: B.kinds, top: { first: [], start: 0, sky: B.sky, turns: B.turns, why: { ...B.why } } }) }),
+      { own } = w.bench,
+      ks = POSES.map((_, i) => w.k(i + 1)),
+      anew = (k) => {
+        const b = own.bodies.read.of(k);
+        /* 숨이 붙어 있는 한 같은 몸으로 */ own.bodies.do.need(k, Object.fromEntries(Object.entries(b.g).map(([g, v]) => [g, ({ ...body, full: 0 }[g] ?? 0) - v])));
+        if (b.sick) own.bodies.do.ail(k, -b.sick);
+        if (b.asleep) own.bodies.do.wake(k, own.time.read.now());
+        const wet = own.things.read.of(k).s.wet;
+        if (wet) own.things.do.turn(k, { wet: -wet });
+      },
+      eye = () => {
+        const n = w.bench.sense.near(ks[0]);
+        return { ...n.weather, light: n.light };
+      },
+      out = [];
+    /* 얼마나 잠들어 있나: 열네 시간을 누워 있는다. 시작하는 때가 돌아가며 달라진다 */ if (nights) {
+      for (let t = 0; t + 14 <= days * 24; t += 14) {
+        ks.forEach(anew);
+        const sky = eye(),
+          T = ks.map(() => []);
+        for (let m = 0; m <= NIGHT; m += 300) {
+          ks.forEach((k, i) => T[i].push([m, { sleeps: own.bodies.read.of(k).asleep ? 1 : 0 }]));
+          w.run(300);
+        }
+        for (const o of T) out.push({ h: t % 24, sky, ...nap(o) });
+      }
+      return out;
+    }
+    for (let t = 0; t < days * 24; t++) {
+      ks.forEach(anew);
+      const a = eye(),
+        G = ks.map((k) => feel(w.bench.sense.near(k)));
+      w.run(HOUR);
+      const z = eye();
+      out.push({ h: t % 24, sky: Object.fromEntries(Object.keys(a).map((n) => [n, Math.round(500 * (a[n] + z[n])) / 1000])), l: ks.map((k, i) => ((n) => Object.fromEntries(Object.keys(n).map((g) => [g, Math.round((n[g] - G[i][g]) * 1000) / 1000])))(feel(w.bench.sense.near(k)))) });
+    }
+    return out;
+  };
+  return { K, B, IN, POSES, heavens, size, groups, trial, tell, hand, soaks };
+};
+// 여러 날을 산 것을 겪은 하늘 몇으로 줄인다. 가장 다른 것끼리 골라 놓고 저마다 가까운 데에 모은다. { skies [{ sky, n }], hours 시각마다의 몫, body 맨몸의 줄 }
+const FEW = 8,
+  mean = (L) => Object.fromEntries([...new Set(L.flatMap(Object.keys))].map((n) => [n, Math.round((1000 * L.reduce((s, o) => s + (o[n] ?? 0), 0)) / L.length) / 1000]));
+export const gather = (L, nights, poses) => {
+  const { far } = skiesOf(L.map((o) => o.sky)),
+    all = mean(L.map((o) => o.sky)),
+    C = [L.reduce((a, o) => (far(o.sky, all) < far(a.sky, all) ? o : a)).sky];
+  while (C.length < FEW) {
+    const [d, sky] = L.map((o) => [Math.min(...C.map((c) => far(o.sky, c))), o.sky]).reduce((a, o) => (o[0] > a[0] + 1e-12 ? o : a));
+    if (!(d > 0.05)) break;
+    C.push(sky);
+  }
+  const at = (sky, S) => S.map((c, i) => [far(sky, c), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][1],
+    G = C.map((_, i) => L.filter((o) => at(o.sky, C) === i)),
+    S = G.map((g) => mean(g.map((o) => o.sky))),
+    { share } = skiesOf(S),
+    hours = Array.from({ length: 24 }, (_, h) => {
+      const w = S.map(() => 0),
+        H = L.filter((o) => o.h === h);
+      for (const o of H) for (const [i, x] of share(o.sky)) w[i] += x / H.length;
+      return w.map((x, i) => [i, Math.round(1000 * x) / 1000]).filter(([, x]) => x > 0.01).sort((a, b) => b[1] - a[1]);
+    }),
+    body = S.flatMap((sky, i) =>
+      poses.map((pose, j) => {
+        const N = pose === 'lie' ? nights.filter((o) => at(o.sky, S) === i && o.sleep) : [];
+        return { pose, sky: i, n: G[i].length, l: Object.entries(mean(G[i].map((o) => o.l[j]))).filter(([, v]) => Math.abs(v) > 1e-9).map(([what, rate]) => ({ what, rate, for: HOUR })), ...(N.length ? { sleep: [0, 1].map((q) => Math.round(N.reduce((s, o) => s + o.sleep[q], 0) / N.length)) } : {}) };
+      }),
+    );
+  return { skies: S.map((sky, i) => ({ sky, n: G[i].length })), hours, body };
 };
 // 겪을 모습들. 무엇이 어떻게 되는지는 적지 않는다: 비를 맞혀 보고, 불과 숯 곁에 두어 보고, 며칠 놓아 보아, 겉모습이 정말 달라졌으면 그때의 속 그대로를 처음 모습으로 삼아 다시 겪는다
 export const states = (R) => {

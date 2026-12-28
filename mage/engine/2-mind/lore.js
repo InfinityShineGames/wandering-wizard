@@ -19,6 +19,19 @@ export const rough = (l, hue) => ({ ...Object.fromEntries(Object.entries(CUT).ma
 export const apart = (a, b) => 0.4 * Math.abs(a.wet - b.wet) + 0.6 * Math.abs(a.lit - b.lit) + 0.2 * (Math.abs(a.burnt - b.burnt) + Math.abs(a.thin - b.thin) + Math.abs(a.toast - b.toast)) + 0.3 * Math.abs(a.foul - b.foul) + 0.1 * Math.abs(a.steam - b.steam) + (a.hue && b.hue && !a.lit && !b.lit ? 0.5 * a.hue.reduce((s, v, i) => s + Math.abs(v - b.hue[i]), 0) : 0);
 /* 흐르는 것의 많고 적음이 다른 만큼. 무엇을 떠올릴지에만 쓴다: 많다고 딴것이 되지는 않는다 */ export const many = (a, b) => 0.05 * Math.abs(twice((a ?? 1) / (b ?? 1)));
 /* 이만큼까지는 같은 모습으로 친다. 잠정 */ export const CLOSE = 0.08;
+// 겪은 하늘들. 하늘은 이름이 아니라 지각이 준 양들이다. 칸의 이름을 모른 채, 겪은 것들이 서로 벌어진 만큼을 자로 삼아 견준다
+// 지금 하늘이 겪은 하늘들과 닮은 몫 [[몇째, 0 ~ 1], …](더하면 1, 많은 것부터). 가까울수록 거리의 제곱만큼 더 든다
+export const skiesOf = (S) => {
+  const names = [...new Set(S.flatMap((o) => Object.keys(o)))].sort(),
+    wide = names.map((n) => Math.max(...S.map((o) => o[n] ?? 0)) - Math.min(...S.map((o) => o[n] ?? 0)));
+  const far = (a, b) => names.reduce((s, n, i) => (wide[i] > 1e-9 ? s + ((((a[n] ?? 0) - (b[n] ?? 0)) / wide[i]) * ((a[n] ?? 0) - (b[n] ?? 0))) / wide[i] : s), 0);
+  const share = (sky) => {
+    const w = S.map((o) => 1 / (1e-6 + far(sky, o))),
+      all = w.reduce((a, b) => a + b, 0);
+    return w.map((x, i) => [i, x / all]).filter(([, x]) => x > 0.01).sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([i, x], _, L) => [i, x / L.reduce((s, q) => s + q[1], 0)]);
+  };
+  return { far, share };
+};
 // 겉모습의 낱말: 짜임, 크기(두 배마다), 속이 비었나, 빛깔과 냄새
 const words = (g) => {
   const [mat, size, ...more] = g.split(' ');
@@ -101,12 +114,10 @@ export const make = (C, lived) => {
   const OF = new Map(),
     PAIR = new Map(),
     NONE = [],
-    ALONE = new Map(),
     ALL = new Map(),
     MADE = new Map();
   for (const r of lived.things) {
     if (r.b === undefined) {
-      if (r.sky === '낮') ALONE.set(r.a, r);
       (ALL.get(r.a) ?? ALL.set(r.a, []).get(r.a)).push(r);
       continue;
     }
@@ -127,6 +138,8 @@ export const make = (C, lived) => {
     /* 잠든 때(sleeps)는 느낌이 아니다 */ felt = (l) => l.filter((x) => x.what !== 'sleeps'),
     strong = (l) => felt(l).filter((x) => Math.abs((x.rate * x.for) / HOUR) >= FEEL),
     /* 하나마다 달라지는 만큼 */ each = (l, n) => Object.fromEntries(strong(l).map((x) => [x.what, (x.rate * x.for) / HOUR / n]));
+  /* 옛 이름으로 묻는 것은 그 이름에 가장 가까운 겪은 하늘로. 마음이 몇째로 묻게 되면 지운다 */ const OLD = lived.skies ? ((f) => ({ 낮: f((o) => (o.light ?? 0) - (o.rain ?? 0)), 밤: f((o) => -(o.light ?? 0) - (o.rain ?? 0)), 비: f((o) => (o.rain ?? 0) + (o.light ?? 0) / 10) }))((g) => lived.skies.map((o, i) => [g(o.sky), i]).sort((a, b) => b[0] - a[0])[0][1]) : {},
+    named = (sky) => OLD[sky] ?? sky;
   for (const r of lived.body) {
     if (r.b !== undefined && r.gap === undefined) CAN.set(r.b + ' ' + (r.do ?? (r.under ? 'under' : 'over')), !r.no);
     if (r.no) continue;
@@ -135,8 +148,7 @@ export const make = (C, lived) => {
       /* 한참 있다가 잠드는 때는 잠이 안 오는 때다 */ if (r.sleep && r.sleep[0] < 7200) SLEEP.set(r.sky, (r.sleep[0] + r.sleep[1]) / 60);
     }
     /* 앓거나 다친 채로 누워 있으면 저절로 낫는 빠르기는 누운 밤의 몸에 */ else if (r.heal) {
-      const e = BARE.get('lie 밤');
-      for (const x of r.l) if (e && x.what === r.heal) e[x.what] = x.rate;
+      for (const [k, e] of BARE) if (k.startsWith('lie ')) for (const x of r.l) if (x.what === r.heal) e[x.what] = x.rate;
     } else if (r.brink) BRINK.set(r.brink, Object.fromEntries(strong(r.l).filter((x) => x.what === 'sick' || x.what === 'hurt').map((x) => [x.what, x.rate])));
     else if (r.do === 'part') SELF.push({ do: 'part', e: Object.fromEntries(strong(r.l).map((x) => [x.what, (x.rate * x.for) / HOUR])) });
     else if (r.do === 'gulp') {
@@ -156,17 +168,37 @@ export const make = (C, lived) => {
     SPAN[k] = Math.max(SPAN[k] ?? 0, k === 's' ? 1 : k === 'e' ? r.n : r.l[0].for / HOUR);
   }
   const NEAR = new Map([...BY].map(([i, L]) => [i, L.filter((o) => o.gap !== undefined).sort((a, b) => a.gap - b.gap)]).filter(([, L]) => L.length));
+  // 하늘 줄. 땅마다 여러 날을 살아 본 하늘과, 시각마다 하늘이 어땠던 몫
+  const SKY = lived.skies ?? [{ sky: { light: 1 } }],
+    HOURS = lived.hours ?? Array.from({ length: 24 }, () => [[0, 1]]),
+    { share } = skiesOf(SKY.map((o) => o.sky)),
+    MIX = new Map(),
+    skyOf = (sky) => {
+      if (!sky) return HOURS.flat().reduce((L, [i, x]) => (((L.find((q) => q[0] === i) ?? L[L.push([i, 0]) - 1])[1] += x / 24), L), []).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+      const k = JSON.stringify(sky);
+      if (!MIX.has(k)) {
+        if (MIX.size > 500) MIX.clear();
+        MIX.set(k, share(sky));
+      }
+      return MIX.get(k);
+    },
+    /* 여느 하늘: 가장 자주 있던 것 */ USUAL = skyOf(null)[0][0],
+    /* 그 하늘에서 홀로 둔 줄. 그 하늘에서 겪지 않았으면 여느 때의 것 */ alone = (i, s) => {
+      const L = (ALL.get(i) ?? NONE).filter((r) => r.b === undefined);
+      return L.find((r) => r.sky === s) ?? L.find((r) => r.sky === USUAL) ?? L[0];
+    };
   // 그대로 두면 몇 분 뒤에 곁에 있는 보람이 없어지나. 딴 모습이 되면 거기서부터 다시 잇는다(불꽃 → 숯 → 재)
   const END = new Map();
-  const ends = (i) => {
-    if (END.has(i)) return END.get(i);
-    END.set(i, Infinity);
-    const r = ALONE.get(i),
+  const ends = (i, s) => {
+    const at = i + ' ' + s;
+    if (END.has(at)) return END.get(at);
+    END.set(at, Infinity);
+    const r = alone(i, s),
       e = (r?.l ?? []).filter((x) => x.what === 'gone' || (x.what === 'lit' && x.to === 0)).map((x) => x.after),
       n = r?.then?.at(-1),
       off = (r?.then ?? []).find(([, j]) => NEAR.has(i) && !NEAR.has(j))?.[0],
-      v = e.length || off !== undefined ? Math.min(off ?? Infinity, ...e) / 60 : n && n[1] !== i ? n[0] / 60 + ends(n[1]) : Infinity;
-    END.set(i, v);
+      v = e.length || off !== undefined ? Math.min(off ?? Infinity, ...e) / 60 : n && n[1] !== i ? n[0] / 60 + ends(n[1], s) : Infinity;
+    END.set(at, v);
     return v;
   };
   const GRIP = new Map(lived.hands.filter((h) => h.in === undefined).map((h) => [h.a, h.got])),
@@ -204,16 +236,21 @@ export const make = (C, lived) => {
     // 깔고 누웠을 때(under) · 덮고 누웠을 때(over) 한 시간에 얼마씩
     laid: (i, how) => (BY.get(of(i).base) ?? []).find((o) => o[how])?.e ?? null,
     // 아무것도 없을 때의 몸. 한 시간에 얼마씩
-    bare: (pose, sky) => BARE.get(pose + ' ' + sky) ?? (pose === 'go' ? (BARE.get('stand ' + sky) ?? {}) : {}),
+    bare: (pose, sky) => BARE.get(pose + ' ' + named(sky)) ?? (pose === 'go' ? (BARE.get('stand ' + named(sky)) ?? {}) : {}),
     // 느낌 g 가 끝까지 가 있을 때 한 시간에 더 앓고 다치는 만큼
     brink: (g) => BRINK.get(g) ?? null,
     // 겪어 잴 때 한 번에 한 만큼: 삼킨 것은 하나(1kg), 있은 것은 시간
     span: (k) => SPAN[k] ?? 1,
     // 누우면 잠들어 깰 때까지의 분. 잠이 안 오는 때면 0
-    sleeps: (sky) => SLEEP.get(sky) ?? 0,
-    ends: (i) => ends(of(i).base),
+    sleeps: (sky) => SLEEP.get(named(sky)) ?? 0,
+    // s 몇째 하늘에서. 안 대면 여느 하늘에서
+    ends: (i, s = USUAL) => ends(of(i).base, s),
     // 그대로 두면
-    alone: (i) => ALONE.get(of(i).base)?.l ?? [],
+    alone: (i, s = USUAL) => alone(of(i).base, s)?.l ?? [],
+    // 겪은 하늘들 [지각이 준 양들, …] · 지금 하늘이 그것들과 닮은 몫 · 그 시각에 하늘이 어땠던 몫 [[몇째, 몫], …]
+    skies: SKY.map((o) => o.sky),
+    skyOf,
+    hour: (h) => HOURS[((Math.floor(h) % 24) + 24) % 24],
     // 아무것도 안 대도 되던 모습인가
     ages: (i, j) => (ALL.get(of(i).base) ?? NONE).some((r) => (r.then ?? []).some(([, q]) => q === of(j).base)),
     // i 에 j 를 댔을 때의 줄들
