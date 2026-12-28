@@ -1,14 +1,14 @@
 // 제 몸이 느끼는 것. 몸은 제 상태를 눈금으로 읽지 못한다: 여덟 칸으로 느끼고, 짐은 제 힘에 대고 어림한다
-import { r2, r3 } from './marks.js';
+import { r1, r3 } from './marks.js';
 import { bellyOf, breath, STUFFED } from '../../0-kernel/body.js';
-import { feel, gist } from '../../0-kernel/gist.js';
+import { feel, gist, PLAIN } from '../../0-kernel/gist.js';
 import { feeding, hungry, size, thirsty } from '../../0-kernel/gut.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
 export const needs = { read: ['things.pose', 'things.gut', 'things.meal', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of', 'from.lift'] };
-/* 들고 맞은 것의 세기는 두 곱쯤 달라야 다른 줄 안다(gist 의 셋째 결) */ const TWICE = 3;
 export const make = ({ things, bodies, from }, truth, known, X) => ({
-  near: ({ k, t, w, b, e, bow, sl }) => {
-    const me = { e, t, bow, k };
+  near: ({ k, t, w, b, e, bow, sl, L }) => {
+    const me = { e, t, bow, k, L },
+      /* 손에 들어오고 나간 것도 어림이다 */ took = (A) => A.map((o) => ({ ...o, n: X.hand(o.like, o.n, me) }));
     /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
     /* 배가 찬 것은 바로 느끼고, 기운과 물은 내려가며 온다(live). 무엇이 들었는지, 앞으로 얼마나 낼지는 모른다 */ const kg = things.dry(k),
       room = bellyOf(kg),
@@ -34,12 +34,12 @@ export const make = ({ things, bodies, from }, truth, known, X) => ({
         hands: things.held(k).map((o) => ({ ...X.whole(o, me), ...(o.at.hand.length > 1 ? { with: o.at.hand.length - 1 } : {}) })),
         worn: things.worn(k).map((o) => X.whole(o, me)),
         back: things.back(k).map((o) => X.whole(o, me)),
-        load: gist(things.load(k) - things.kg(k), from.lift(k), TWICE),
+        load: gist(things.load(k) - things.kg(k), from.lift(k), PLAIN),
         act: b.hands ? { i: b.hands.i, do: b.hands.act.do } : null,
         ...(b.mouth ? { says: 1 } : {}),
       },
-      felt: b.felt.map((f) => ({ ...f, ...(f.n === undefined ? {} : { n: gist(f.n, 1, TWICE) }) })),
-      did: b.did,
+      felt: b.felt.map((f) => ({ ...f, ...(f.n === undefined ? {} : { n: gist(f.n, 1, PLAIN) }) })),
+      did: b.did.map((d) => ({ ...d, moved: r1(d.moved), ...(d.got ? { got: took(d.got), left: took(d.left) } : {}), ...(d.n === undefined || !d.act.what?.like || !known.kinds[d.act.what.like] ? {} : { n: d.n && X.hand(d.act.what.like, d.n, me) }) })),
     };
   },
 });

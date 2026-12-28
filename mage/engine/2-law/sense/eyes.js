@@ -66,10 +66,10 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
         }
       return { movers: movers.sort((a, b) => a.d - b.d).map(({ d, ...o }) => o), light: r2(see.lit(e, t)) };
     },
-    round: ({ k, t, w, e, bow }) => {
+    round: ({ k, t, w, e, bow, L: v0 }) => {
       const L = [],
         P = [],
-        me = { e, t, bow, k },
+        me = { e, t, bow, k, L: v0 },
         far = (p) => dist(p, w.p);
       for (const q of bodies.all()) {
         if (q.k === k) continue;

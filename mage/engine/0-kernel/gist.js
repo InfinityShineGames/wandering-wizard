@@ -6,6 +6,7 @@
 const RATIO = [1.189207115002721, 1.4142135623730951, 2, 4, 16];
 // 어긋나는 몫 w 에 맞는 결 1 ~ 5. 두 끝이 가운데에서 w 만큼 떨어진 구간(1 + w) ÷ (1 - w)보다 곱지 않다
 export const grain = (w) => 1 + Math.min(RATIO.length - 1, RATIO.filter((q) => (q - 1) / (q + 1) < w).length);
+/* 코앞에서 보거나 쥐어 본 것을 가르는 결(본디 어긋나는 만큼의 결). 이보다 거칠게 본 것에만 결을 적는다 */ export const PLAIN = grain(BLUR);
 // 두 까닭으로 어긋나는 몫을 함께: 눈에 맺힌 크기가 겨우 보일 크기의 clear 배면 그만큼 더 어긋난다. keen 은 눈이 밝은 만큼
 export const blur = (clear = Infinity, keen = 1) => Math.sqrt((BLUR / keen) * (BLUR / keen) + 1 / (clear * clear));
 // x 가 드는 구간의 가운데(비율로). 끝은 자의 비율 곱절들이고, 위 끝은 구간에 든다. 없는 것은 없는 것이다
