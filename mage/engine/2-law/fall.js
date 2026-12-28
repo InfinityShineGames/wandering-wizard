@@ -20,7 +20,8 @@ export const make = (read, submit, truth, known) => {
   const drop = (o, t) => {
     const w = things.at(o.k, t),
       p = w.p,
-      /* 모양의 어디든 먼저 닿는 데까지 */ h = from.gap(o.k, things.boxes(o.k, t)),
+      /* 흐르는 것은 밑에 있는 몸에 먼저 닿는다 */ flesh = flows(o.k) ? things.near(p, 0.05, t).filter((b) => bodies.of(b.k) && things.still(b.k)).flatMap((b) => things.boxes(b.k, t)) : [],
+      /* 모양의 어디든 먼저 닿는 데까지 */ h = from.gap(o.k, things.boxes(o.k, t), undefined, flesh),
       /* 물에 뜨는 것은 물낯까지만 내려간다 */ y = from.float.at(o.k, p),
       far = Math.min(h ?? GONE, y === null ? Infinity : p[1] - y);
     if (far < 0.03) return null;
@@ -37,7 +38,7 @@ export const make = (read, submit, truth, known) => {
   // 땅이나 물에 부딪혔다 h { p, n, J, v, many, w 물낯 }. 떨어진 것도 받는 것도 같은 세기를 받는다
   const met = (k, h) => {
     const M = from.bed(h.p, h.w);
-    submit([['blows.put', { on: k, p: h.p, dir: h.n, J: h.J, P: (2 * h.J) / Math.max(0.3, h.v), E: h.J / (h.many ?? 1), round: Infinity, hard: stands(M, h.v), fell: 1 }], ['blows.put', { on: 0, p: h.p, dir: h.n.map((v) => -v), J: h.J, P: 0, v: h.v, foot: footOf(k), hard: from.hard(k), with: things.of(k).kind, ...(h.w ? { sea: 1 } : {}) }]], k);
+    submit([['blows.put', { on: k, p: h.p, at: h.at ?? h.p, dir: h.n, J: h.J, P: (2 * h.J) / Math.max(0.3, h.v), E: h.J / (h.many ?? 1), round: Infinity, hard: stands(M, h.v), fell: 1 }], ['blows.put', { on: 0, p: h.p, dir: h.n.map((v) => -v), J: h.J, P: 0, v: h.v, foot: footOf(k), hard: from.hard(k), with: things.of(k).kind, ...(h.w ? { sea: 1 } : {}) }]], k);
   };
   // 몸이나 흐르는 것이 땅과 물에 준 것
   const push = (k, h) => submit([['blows.put', { on: 0, p: h.p, dir: [0, -1, 0], J: h.J, P: 0, v: h.v, foot: footOf(k), hard: from.hard(k), with: things.of(k).kind, ...(h.w ? { sea: 1 } : {}) }]], k);
@@ -94,7 +95,7 @@ export const make = (read, submit, truth, known) => {
         met(me, h);
         continue;
       }
-      submit([['blows.put', { on: me, p: h.p, dir: h.n, J: h.J, P, E: h.J / h.many, round: from.round(to), hard: from.hard(to), with: like(to), fell: 1 }], ['blows.put', { on: to, p: h.p, dir: h.n.map((v) => -v), J: h.J, P, E: h.J / h.many, round: from.round(me), hard: from.hard(me), with: like(me), ...(h.b !== undefined ? { fell: 1 } : {}) }]], me);
+      submit([['blows.put', { on: me, p: h.p, at: h.at, dir: h.n, J: h.J, P, E: h.J / h.many, round: from.round(to), hard: from.hard(to), with: like(to), fell: 1 }], ['blows.put', { on: to, p: h.p, dir: h.n.map((v) => -v), J: h.J, P, E: h.J / h.many, round: from.round(me), hard: from.hard(me), with: like(me), ...(h.b !== undefined ? { fell: 1 } : {}) }]], me);
     }
     N.B.forEach((b, i) => {
       const k = ks[i],

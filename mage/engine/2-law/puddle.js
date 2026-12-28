@@ -1,11 +1,10 @@
-// 쏟은 물은 땅의 물이다. 그릇 밖에 놓이거나 떨어져 닿은 물은 거기 불을 끄고 몸을 적시고 땅으로 간다. 떨어지며 기운 그릇의 것은 쏟아진다
-export const needs = { read: ['things.of', 'things.at', 'things.in', 'things.still', 'things.near', 'things.kept', 'things.dry', 'things.form', 'bodies.of', 'fire.all', 'time.now', 'ground.cellOf', 'from.burn'], submit: ['things.lose', 'things.move', 'things.turn', 'ground.pour', 'fire.damp', 'bodies.need'], on: ['things.place'] };
-// 물 1kg이 김이 되며 앗아 가는 열(J) · 불에 끼얹은 물이 닿는 거리(m) · 그 가운데 김이 되는 몫 · 물 1kg에 씻기는 때 · 이보다 높은 데서 떨어진 그릇은 쏟는다(m). 잠정
+// 쏟은 물은 땅의 물이다. 그릇 밖에 놓이거나 떨어져 닿은 물은 거기 불을 끄고 몸을 적시고 땅으로 간다.
+export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.still', 'things.kept', 'things.dry', 'things.form', 'bodies.of', 'fire.all', 'time.now', 'ground.cellOf', 'from.burn'], submit: ['things.lose', 'things.turn', 'ground.pour', 'fire.damp', 'bodies.need'], on: ['things.place'] };
+// 물 1kg이 김이 되며 앗아 가는 열(J) · 불에 끼얹은 물이 닿는 거리(m) · 그 가운데 김이 되는 몫 · 물 1kg에 씻기는 때. 잠정
 const STEAM = 2.3e6,
   REACH = 0.35,
   HISS = 0.8,
-  WASH = 25,
-  TIP = 0.25;
+  WASH = 25;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, ground, time, from } = read,
     { kinds } = known;
@@ -53,10 +52,6 @@ export const make = (read, submit, truth, known) => {
         const o = things.of(m.k);
         if (!o || S.has(o.k)) continue;
         S.add(o.k);
-        /* 떨어진 높이만큼 기운다 */ if (m.from?.falls && things.still(o.k) && kinds[o.kind].holds && kinds[o.kind].opens && m.from.way[0][1] - m.from.way.at(-1)[1] > TIP) {
-          const w = things.at(o.k, 0);
-          for (const x of things.in(o.k)) if (kinds[x.kind].flows) submit([['things.move', x.k, x.n, x.at, { p: [w.p[0], w.p[1] + 0.02, w.p[2]] }]], o.k);
-        }
         if (o.at.p && wets(o)) spill(o, m.from?.falls ? Math.max(m.from.way[0][1], things.at(o.k, 0).p[1]) : things.at(o.k, 0).p[1]);
       }
     },

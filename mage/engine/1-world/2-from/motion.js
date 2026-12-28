@@ -2,6 +2,7 @@
 import { solid } from '../../0-kernel/tumble.js';
 import { firmness, effort } from '../../0-kernel/force.js';
 import { spin } from '../../0-kernel/shape.js';
+import { wallsOf, reachOf } from '../../0-kernel/walls.js';
 // 부드러운 것이 뭉쳐 있을 때의 단단함(Pa). 짚단과 갠 옷. 잠정
 const LIMP = 2e4,
   /* 무엇을 밀며 따라갈 수 있는 빠르기(m/s). 짧게 내는 힘은 온종일 내는 힘의 네 배쯤이다. 잠정 */ FAST = 0.8,
@@ -27,16 +28,21 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
       m = truth.mats[truth.kinds[o.kind]?.rind?.mat ?? things.form(k).parts[i]?.mat ?? kinds[o.kind].mat];
     return m.soft ? LIMP : firmness(m, o.s.wet ?? 0, o.s.heat ?? 20);
   };
-  // 껍데기로 감싼 것 { th 두께, shell 그 둥근 반지름 }. 속이 빈 그릇의 옆과, 껍데기가 따로 있는 것. 아니면 null. i 몇째 조각
-  const rind = (k, i = 0) => {
-    const f = things.form(k),
-      K = truth.kinds[things.of(k).kind]?.rind;
-    if (K) return { th: K.th, shell: Math.max(...f.boxes[i].h) };
-    if (!f.holds) return null;
-    const p = f.parts[i],
-      [x, y, z] = f.boxes[i].h;
-    /* 덩이로 적힌 그릇은 속이 비어 있다: 든 재질을 겉에 고루 편 두께다. 조각으로 적힌 그릇은 옆과 밑이 서로를 붙들어 한 껍데기로 버틴다 */ return { th: p?.plate || p?.rod ? 2 * Math.min(x, y, z) : ((p?.fill ?? kinds[things.of(k).kind].fill ?? 1) * x * y * z) / (x * y + y * z + z * x), shell: (f.hi[0] - f.lo[0]) / 2 };
-  };
+  // 맞은 조각이 껍데기로 버티나 { th 두께, shell 둥근 반지름, part 껍데기로 버티는 몫 }. 아니면 null. i 몇째 조각, l 그것의 자리에서 잰 맞은 점
+  // 둥글게 이어진 벽은 껍데기다. 판판한 바닥과 옆은 모서리 가까이에서만 두 조각이 서로를 버티고, 가운데로 갈수록 그냥 판이다
+  const WALLS = new WeakMap(),
+    rind = (k, i = 0, l) => {
+      const f = things.form(k),
+        K = truth.kinds[things.of(k).kind]?.rind;
+      if (K) return { th: K.th, shell: Math.max(...f.boxes[i].h), part: 1 };
+      if (f.flows) return null;
+      if (!WALLS.has(f)) WALLS.set(f, f.boxes.length < 2 ? [] : wallsOf(f.boxes));
+      const w = WALLS.get(f)[i];
+      if (!w || !(w.curve || w.corners.length)) return null;
+      if (w.curve) return { th: w.th, shell: w.curve, part: 1 };
+      const d = l ? Math.min(...w.corners.map((j) => reachOf(f.boxes[j], l))) / (2 * w.th) : Infinity;
+      return { th: w.th, shell: w.mid, part: 1 / (1 + d * d) };
+    };
   // 닿는 데의 둥근 반지름(m). 땅은 판판하다
   const round = (k, i = 0) => (k ? (rind(k, i)?.shell ?? Math.min(...things.form(k).boxes[i].h)) : Infinity);
   // 이쪽으로 맞으면 물러나는 무게(kg). 묶였거나 박혔거나 뒤에 무엇이 받치면 안 물러난다

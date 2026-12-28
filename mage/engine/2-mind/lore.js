@@ -76,10 +76,11 @@ export const make = (C, lived) => {
     BARE = new Map(),
     SLEEP = new Map(),
     SELF = [],
-    strong = (l) => l.filter((x) => Math.abs((x.rate * x.for) / HOUR) >= FEEL);
+    /* 잠든 때(sleeps)는 느낌이 아니다 */ felt = (l) => l.filter((x) => x.what !== 'sleeps'),
+    strong = (l) => felt(l).filter((x) => Math.abs((x.rate * x.for) / HOUR) >= FEEL);
   for (const r of lived.body) {
     if (r.pose) {
-      BARE.set(r.pose + ' ' + r.sky, Object.fromEntries(r.l.map((x) => [x.what, x.rate])));
+      BARE.set(r.pose + ' ' + r.sky, Object.fromEntries(felt(r.l).map((x) => [x.what, x.rate])));
       /* 한참 있다가 잠드는 때는 잠이 안 오는 때다 */ if (r.sleep && r.sleep[0] < 7200) SLEEP.set(r.sky, (r.sleep[0] + r.sleep[1]) / 60);
     }
     else if (r.do === 'part') SELF.push({ do: 'part', e: Object.fromEntries(strong(r.l).map((x) => [x.what, (x.rate * x.for) / HOUR])) });
@@ -91,6 +92,7 @@ export const make = (C, lived) => {
       if (e.length) (BY.get(r.b) ?? BY.set(r.b, []).get(r.b)).push({ ...(r.gap !== undefined ? { gap: r.gap } : r.under ? { under: 1 } : { over: 1 }), e: Object.fromEntries(e.map((x) => [x.what, x.rate])) });
     }
   }
+  const NEAR = new Map([...BY].map(([i, L]) => [i, L.filter((o) => o.gap !== undefined).sort((a, b) => a.gap - b.gap)]).filter(([, L]) => L.length));
   // 그대로 두면 몇 분 뒤에 곁에 있는 보람이 없어지나. 딴 모습이 되면 거기서부터 다시 잇는다(불꽃 → 숯 → 재)
   const END = new Map();
   const ends = (i) => {
@@ -99,7 +101,7 @@ export const make = (C, lived) => {
     const r = ALONE.get(i),
       e = (r?.l ?? []).filter((x) => x.what === 'gone' || (x.what === 'lit' && x.to === 0)).map((x) => x.after),
       n = r?.then?.at(-1),
-      off = (r?.then ?? []).find(([, j]) => BY.has(i) && !BY.has(j))?.[0],
+      off = (r?.then ?? []).find(([, j]) => NEAR.has(i) && !NEAR.has(j))?.[0],
       v = e.length || off !== undefined ? Math.min(off ?? Infinity, ...e) / 60 : n && n[1] !== i ? n[0] / 60 + ends(n[1]) : Infinity;
     END.set(i, v);
     return v;
@@ -113,8 +115,22 @@ export const make = (C, lived) => {
     eats: (i) => EAT.get(i) ?? null,
     // 아무것도 없이 제 몸으로 하는 것 { do, e 달라지는 만큼 }
     self: () => SELF,
-    // 곁에 있으면 한 시간에 얼마씩
-    by: (i) => BY.get(i) ?? [],
+    // 이만큼 떨어져(m) 곁에 있을 때 한 시간에 얼마씩 달라지나. 잰 거리 사이는 이어 세고, 가장 멀리 잰 데의 두 배에서 없어진다
+    beside: (i, d) => {
+      const L = NEAR.get(i);
+      if (!L || d >= 2 * L.at(-1).gap) return null;
+      const k = L.findIndex((o) => o.gap >= d),
+        b = k < 0 ? { gap: 2 * L.at(-1).gap, e: {} } : L[k],
+        a = k < 0 ? L.at(-1) : k ? L[k - 1] : b,
+        w = b.gap > a.gap ? (d - a.gap) / (b.gap - a.gap) : 1,
+        e = {};
+      for (const n of new Set([...Object.keys(a.e), ...Object.keys(b.e)])) e[n] = (a.e[n] ?? 0) * (1 - w) + (b.e[n] ?? 0) * w;
+      return e;
+    },
+    // 곁에 있어 본 거리들
+    gaps: (i) => (NEAR.get(i) ?? []).map((o) => o.gap),
+    // 깔고 누웠을 때(under) · 덮고 누웠을 때(over) 한 시간에 얼마씩
+    laid: (i, how) => (BY.get(i) ?? []).find((o) => o[how])?.e ?? null,
     // 아무것도 없을 때의 몸. 한 시간에 얼마씩
     bare: (pose, sky) => BARE.get(pose + ' ' + sky) ?? {},
     // 누우면 잠들어 깰 때까지의 분. 잠이 안 오는 때면 0

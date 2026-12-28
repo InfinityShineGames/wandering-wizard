@@ -11,11 +11,7 @@ import * as fall from '../2-law/fall.js';
 import * as slack from '../2-law/slack.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
-import * as give from '../2-law/give.js';
-import * as bear from '../2-law/bear.js';
-import * as touch from '../2-law/touch.js';
 import * as deed from '../2-law/deed.js';
-import * as free from '../2-law/free.js';
 // 힘과 이어짐:
 import * as strain from '../2-law/strain.js';
 import * as harm from '../2-law/harm.js';
@@ -34,8 +30,8 @@ import * as heat from '../2-law/heat.js';
 import * as wet from '../2-law/wet.js';
 import * as chill from '../2-law/chill.js';
 import * as skin from '../2-law/skin.js';
-import * as pour from '../2-law/pour.js';
 import * as puddle from '../2-law/puddle.js';
+import * as tip from '../2-law/tip.js';
 import * as leak from '../2-law/leak.js';
 import * as swim from '../2-law/swim.js';
 import * as drift from '../2-law/drift.js';
@@ -47,10 +43,9 @@ import * as bake from '../2-law/bake.js';
 import * as rot from '../2-law/rot.js';
 import * as grow from '../2-law/grow.js';
 import * as dung from '../2-law/dung.js';
-import * as bathe from '../2-law/bathe.js';
 import * as wear from '../2-law/wear.js';
 // 병과 짐승:
-// 몸짓의 이름 → 법칙. 쥐기 · 얹기 · 놓기는 방식으로 갈린다. 묶음마다 제 자리에 한 줄씩 더한다
+// 몸짓의 이름 → 법칙. 잇기는 쥐기 · 대기 · 감기 · 붙이기, 끊기는 놓기 · 떼기의 방식이 있다
 export const ACTS = {
   go,
   'join.grip': grip,
@@ -60,30 +55,16 @@ export const ACTS = {
   pose,
   rest,
   // 말과 사이:
-  'join.give': give,
-  'join.bear': bear,
-  'join.touch': touch,
-  'part.free': free,
   // 힘과 이어짐:
   force,
   'join.wind': wind,
   'join.stick': stick,
   'part.peel': peel,
-  // 물과 불:
-  'join.pour': pour,
   // 만들기와 자람:
-  'part.void': dung.act,
-  'join.wash': bathe,
   // 병과 짐승:
 };
-// 얹기는 받는 것이 사람의 손이면 give, 몸과 등이면 bear, 제 몸에 끼얹으면 wash, 얹는 것이 제 몸이면 touch, 제 손에 들지 않은 것(고인 물, 그릇 속의 것)이면 떠 담고 붓는 pour, 나머지는 lay 다
-// 떼기는 가리킨 것으로 갈린다. { gut } 제 뱃속의 것이면 몸 밖으로 내놓는 void, { self } 제 몸이면 남의 등과 손에서 내려서는 free 다
-export const lawOf = (g) => {
-  if (g.do === 'part' && g.what?.gut) return 'part.void';
-  if (g.do === 'part' && g.what?.self) return 'part.free';
-  if (g.do === 'join' && g.how === 'lay') return g.what?.self ? 'join.touch' : g.to?.hand ? 'join.give' : g.what?.back !== undefined || g.to?.worn || g.to?.back ? 'join.bear' : g.to?.self ? 'join.wash' : g.what && (g.what.hand === undefined || g.what.in !== undefined) ? 'join.pour' : 'join.lay';
-  return g.how ? `${g.do}.${g.how}` : g.do;
-};
+// 몸짓마다 법칙은 하나다. 무엇을 어디에 하느냐로 가르지 않는다
+export const lawOf = (g) => (g.how ? `${g.do}.${g.how}` : g.do);
 // 저절로 되는 느린 것. 60초마다 이 차례로
 export const SLOW = [
   // 하늘:
@@ -128,6 +109,7 @@ export const REACT = [
   ['harm', harm],
   ['carry', carry],
   // 물과 불:
+  ['tip', tip],
   ['puddle', puddle],
   ['burn', burn],
   ['skin', skin],
