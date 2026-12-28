@@ -259,6 +259,8 @@ export const make = (C, lived) => {
     alone: (i, s = USUAL) => alone(of(i).base, s)?.l ?? [],
     // 겪은 하늘들 [지각이 준 양들, …] · 지금 하늘이 그것들과 닮은 몫 · 그 시각에 하늘이 어땠던 몫 [[몇째, 몫], …]
     skies: SKY.map((o) => o.sky),
+    // 겪은 것들의 처음 모습. 번호를 사람이 읽을 말로 풀 때만 쓴다(tools/why.mjs)
+    looks: lived.look,
     skyOf,
     hour: (h) => HOURS[((Math.floor(h) % 24) + 24) % 24],
     // 아무것도 안 대도 되던 모습인가
