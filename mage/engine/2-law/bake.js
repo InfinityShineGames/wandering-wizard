@@ -24,7 +24,8 @@ export const make = (read, submit, truth, known) => {
       const n = turned(m.sets, mid, T);
       if (n > 1e-6) d.set = Math.min(can - set, can * n);
     }
-    /* 곰팡이와 세균이 둘레보다 따뜻해서 더(차서 덜) 는 동안(초). 썩는 법칙이 정각에 거둔다 */ if (m.food > 0) ((v) => Math.abs(v) > 1e-6 && (d.brood = v))(T * (warm(heat) - warm(air)));
+    /* 곰팡이와 세균에게 따뜻했던 만큼과 그렇게 제 온도로 잰 동안(초). 썩는 법칙이 정각에 거둔다 */ if (m.food > 0) d.kept = T;
+    if (m.food > 0) ((v) => v > 1e-6 && (d.brood = v))(T * warm(heat));
     /* 산 속과, 거기 살던 곰팡이와 세균이 함께 죽는다 */ const kill = dies(mid, T);
     for (const x of kill > 0 ? ['dead', 'clean'] : []) if ((o.s[x] ?? 0) < 1 - 1e-6) d[x] = (1 - (o.s[x] ?? 0)) * kill;
     const face = heat + (o.s.skin ?? 0),

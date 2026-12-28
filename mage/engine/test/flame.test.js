@@ -64,3 +64,21 @@ test('한 분 안에 다 타는 것의 열도 사라지지 않는다. 곁의 것
   ok.ok(Math.abs(fast.J / fast.kg / (slow.J / slow.kg) - 1) < 0.1, say);
   ok.ok(fast.hot > 30, say);
 });
+test('무엇도 저를 데우는 불보다 뜨거워지지 않는다. 작은 것도 큰 것도', () => {
+  const hot = (n) => {
+    const w = live(yard('brook', { first: [{ kind: '나뭇가지', at: { p: [0, 0, 0] } }, { kind: '마', n, at: { p: [3, 0, 0] } }] }), { plans: {} }),
+      b = w.all('나뭇가지')[0],
+      o = w.all('마')[0],
+      W = [];
+    w.bench.sub.submit([['things.move', o.k, o.n, o.at, { on: b.k, p: [0, w.T.form(b.k).hi[1], 0] }]], 0);
+    w.own.things.do.turn(b.k, { heat: 600 });
+    w.own.fire.do.light({ k: b.k, t: w.own.time.read.now(), W: 0 });
+    for (let i = 0; i < 45 && w.all('마')[0]; i++) {
+      w.run(60);
+      W.push(w.all('마')[0]?.s.heat ?? 0);
+    }
+    return Math.max(...W);
+  };
+  const L = [0.3, 1].map(hot);
+  ok.ok(L.every((v) => v > 90 && v < 830), L.join(' '));
+});

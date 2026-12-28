@@ -87,7 +87,8 @@ export const make = (read, submit, truth, known) => {
       self: w.self,
       sea: w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [],
       E: [...(w.soil.S > 1e-9 ? [[w.soil.S / (Ri + w.soil.R + from.mantle.EARTH), w.earth]] : []), ...(w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [])],
-      W: bodies.of(o.k) ? (w.Q ?? 0) : Math.min(x.fire * lit * SIDE, TAKES * x.all),
+      W: bodies.of(o.k) ? (w.Q ?? 0) : Math.min(x.fire * /* 불길은 드러난 데에만 닿는다 */ Math.min(lit, w.open) * SIDE, TAKES * x.all),
+      ...(bodies.of(o.k) ? {} : { peak: x.peak }),
       warms: x.q * SIDE > SAME * SHEDS,
       near,
     };

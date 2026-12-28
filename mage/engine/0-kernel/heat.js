@@ -114,7 +114,7 @@ export const holds = (C, H, stay = []) => {
   return { T: T ?? left / C, in: got };
 };
 // 여럿이 sec 초 동안 열을 주고받는다. 준 만큼 받는다: 하나가 잃은 열은 다른 것이 얻었거나 바깥으로 나갔다. 온도를 정하는 데는 여기뿐이다
-// N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 불에서 껍질까지 든 열(W), sky 겉에 닿은 볕과 하늘의 열(W), fix 온도가 안 변하는 것(타는 것, 산 몸),
+// N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 불에서 껍질까지 든 열(W), peak 그 불의 온도(열은 뜨거운 데서 덜 뜨거운 데로만 가므로 거기 가까울수록 덜 든다), sky 겉에 닿은 볕과 하늘의 열(W), fix 온도가 안 변하는 것(타는 것, 산 몸),
 //   air 둘레의 공기(도), hc 스치는 바람이 데려가는 열(W/㎡·도), Ri 속의 가운데에서 겉까지가 막는 만큼(㎡·도/W), E 땅처럼 온도가 정해진 바깥 [[1도에 건너는 열, 도]],
 //   self 저를 마주 보아 빛으로는 잃지 않는 넓이,
 //   by 온도에 따라 열을 내거나 먹는 것 [(T) => [얻는 열(W), 1도 오르면 달라지는 W, 옮겨지는 kg/s …]]: 마르고 끓고 익고 태우는 것이 저마다 이 꼴의 함수를 준다. 온도는 스스로 고치지 않는다,
@@ -145,7 +145,7 @@ export const settle = (N, L, air, sec) => {
       by = (n.by ?? []).map((f) => f(t)),
       air = h * b * (t - a),
       out = sum((n.E ?? []).map(([g, T0]) => g * (t - T0))),
-      W = (n.W ?? 0) + (n.sky ?? 0) * b;
+      W = (n.W ?? 0) * (n.peak > a ? Math.max(0, 1 - loses(t, a) / loses(n.peak, a)) : 1) + (n.sky ?? 0) * b;
     return { air, out, by, W, net: W + sum(F) + sum(by.map((q) => q[0])) - air - out };
   };
   // 그 온도에서 지니게 될 열과 그동안 들 열의 차이. 바뀌는 온도에서는 다 바뀐 만큼까지가 답이다
@@ -171,7 +171,7 @@ export const settle = (N, L, air, sec) => {
       const f = flow(i, t),
         x = t + 273,
         d = (n.C * t + had - H0[i]) / sec - f.net,
-        m = n.C / sec + g + n.A * Math.max(n.hc ?? AIRY, lifts(t - at(n))) + 4 * RAD * n.A * x * x * x + Math.max(0, -sum(f.by.map((q) => q[1])));
+        m = n.C / sec + g + n.A * Math.max(n.hc ?? AIRY, lifts(t - at(n))) + 4 * RAD * n.A * x * x * x + (n.peak > at(n) ? ((n.W ?? 0) * (AIRY + 4 * RAD * x * x * x)) / loses(n.peak, at(n)) : 0) + Math.max(0, -sum(f.by.map((q) => q[1])));
       t = Math.max(lo, Math.min(hi, t - d / m));
       if (Math.abs(d / m) < 1e-4) break;
     }

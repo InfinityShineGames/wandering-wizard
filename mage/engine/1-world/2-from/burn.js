@@ -320,9 +320,11 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
   // 이 자리가 받는 열 { q W/㎡, fire 그 가운데 불에서 온 것, all 그 불들이 내는 열(W), by 가장 많이 준 것, dir 그것이 있는 쪽 }. 사람이 불가를 찾을 때도, 말릴 때도, 델 때도 같은 값이다. k 는 받는 것, B 를 주면 그 상자들에서 저마다 가장 가까운 겉이 받는다
   const warmth = (p, r = 0.15, k = 0, B = null) => {
     const Q = [],
-      F = [];
+      F = [],
+      air = sky.air(time.now());
     let most = 0,
       all = 0,
+      /* 데우는 것 가운데 가장 뜨거운 것의 온도 */ peak = air,
       by = null;
     for (const L of [now(), hots()])
       for (const f of L) {
@@ -339,6 +341,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
           /* 겉에서 가장 많이 받는 데가 받는 열이다. 빛은 가장 가까운 데가, 넓어지며 오르는 김은 그보다 위가 더 받는다. 불길은 제 키의 셋에 하나까지 고르게 뜨겁다(McCaffrey) */ v = Math.max(...cast(f, B, k).at.map((c) => gives(f, c.to, 0, k, c)));
         } else v = gives(f, p, r, k);
         Q.push(v);
+        if (v > 0) peak = Math.max(peak, o.s.heat ?? 0, f.W ? TOP[f.ember ? 1 : 0] : 0);
         if (f.W) {
           F.push(v);
           all += f.W;
@@ -348,8 +351,9 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
           by = f;
         }
       }
-    const q = sum(Q);
-    return { q, fire: F.length === Q.length ? q : sum(F), all, by: by?.k ?? 0, dir: by ? [by.p[0] - p[0], by.p[1] - p[1], by.p[2] - p[2]] : null };
+    /* 불이 몇이든 겉은 그것들로 둘러싸일 뿐이다: 가장 뜨거운 것의 겉이 내는 것보다 더 받지는 못한다. 그래서 저를 데우는 것보다 뜨거워지지 않는다 */ const end = loses(peak, air),
+      q = Math.min(end, sum(Q));
+    return { q, peak, fire: F.length === Q.length ? q : Math.min(end, sum(F)), all, by: by?.k ?? 0, dir: by ? [by.p[0] - p[0], by.p[1] - p[1], by.p[2] - p[2]] : null };
   };
   return {
     rind,
