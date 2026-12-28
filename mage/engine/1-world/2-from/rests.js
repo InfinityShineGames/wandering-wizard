@@ -35,8 +35,8 @@ export const make = ({ things, floors, ground }) => {
     for (const u of at(ax[0][2])) for (const v of at(ax[1][2])) put(b.c[0] + ax[0][0] * u + ax[1][0] * v, b.c[2] + ax[0][1] * u + ax[1][1] * v);
     return P;
   };
-  // 둘레에 가만히 있는 것들의 상자. k 와 k 에 얹힌 것은 뺀다
-  const round = (k, L) => {
+  // 둘레에 가만히 있는 것들의 상자. k 와 k 에 얹힌 것은 뺀다. flesh 면 몸만
+  const round = (k, L, flesh) => {
     const lo = [1e9, 1e9],
       hi = [-1e9, -1e9];
     for (const b of L)
@@ -47,7 +47,7 @@ export const make = ({ things, floors, ground }) => {
     const p = [(lo[0] + hi[0]) / 2, L[0].c[1], (lo[1] + hi[1]) / 2],
       B = [];
     for (const o of things.near(p, Math.sqrt((hi[0] - lo[0]) * (hi[0] - lo[0]) + (hi[1] - lo[1]) * (hi[1] - lo[1])) / 2))
-      if (o.k !== k && things.still(o.k)) for (const b of things.boxes(o.k)) if (b.c[0] - b.e[0] < hi[0] && b.c[0] + b.e[0] > lo[0] && b.c[2] - b.e[2] < hi[1] && b.c[2] + b.e[2] > lo[1]) B.push(b);
+      if (o.k !== k && things.still(o.k) && (!flesh || things.pose(o.k))) for (const b of things.boxes(o.k)) if (b.c[0] - b.e[0] < hi[0] && b.c[0] + b.e[0] > lo[0] && b.c[2] - b.e[2] < hi[1] && b.c[2] + b.e[2] > lo[1]) B.push(b);
     return B;
   };
   // 받치는 것들 [{ k 또는 0, p }]
@@ -65,10 +65,11 @@ export const make = ({ things, floors, ground }) => {
     }
     return L;
   };
-  // 이 모양을 그대로 내리면 얼마 만에 처음 닿나(m). 밑에 아무것도 없으면 null. slack 만큼 파묻힌 것은 그 위로 친다. also 디딜 면은 아니지만 받치는 상자들: 몸
-  const gap = (k, boxes, slack = TOUCH, also = []) => {
+  // 이 모양을 그대로 내리면 얼마 만에 처음 닿나(m). 밑에 아무것도 없으면 null. slack 만큼 파묻힌 것은 그 위로 친다. 몸은 디딜 면은 아니지만 받친다. bare 면 몸은 치지 않는다
+  const gap = (k, boxes, slack = TOUCH, bare) => {
     let best = null;
-    const B = round(k, boxes);
+    const B = round(k, boxes),
+      also = bare ? [] : round(k, boxes, 1);
     for (const b of boxes)
       for (const p of feet(b, B.filter((c) => c.c[1] - c.e[1] < b.c[1] + b.e[1]))) {
         const y = [floors(p[0], p[2], k).find((s) => s.y <= p[1] + slack)?.y, ...also.map((c) => spanAt(c, p[0], p[2])?.[1])].filter((y) => y !== undefined && y <= p[1] + slack);
