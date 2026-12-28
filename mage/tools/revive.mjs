@@ -1,6 +1,6 @@
 // 세계가 스스로 섰을 때 되살리는 길. 하루를 재다 세계가 서면 pulse.mjs 가 여기 명령을 찍어 준다
 //   node tools/revive.mjs carry <멈춘 커밋> [마당]          서기 바로 앞의 세계를 scenes/stop/ 에 장면으로 옮긴다
-//   node tools/revive.mjs again <장면.save>                 그 장면을 지금 이 폴더의 엔진으로 이어 살린다. 또 서면 1, 섰던 때를 한 시간 넘기면 0. 고치는 동안 되풀이해 부른다
+//   node tools/revive.mjs again <장면.save>                 그 장면을 지금 이 폴더의 엔진으로 이어 살린다. 섰던 때를 한 시간 넘기면 0, 또 서거나 못 가르면 1. 고치는 동안 되풀이해 부른다
 //   node tools/revive.mjs bisect <산 커밋> <멈춘 커밋> [마당]   어느 합침부터 서는지 이등분한다. 끊겨도 다시 부르면 잇는다
 // 이등분은 서기 바로 앞의 세계를 앞 판의 엔진에 넣어 본다(한 번에 1분쯤). 산 커밋도 거기서 서면 그 세계는 이미 망가진 것이므로, 판마다 하루를 처음부터 살려 가른다(한 번에 몇 분)
 // 12-29에 손으로 이등분하다 20분이 갔다
@@ -34,7 +34,7 @@ const HOME = fileURLToPath(new URL('../', import.meta.url)),
       ].join('\n');
     })
     .join('\n');
-/* 장면 하나를 그 폴더의 엔진으로 섰던 때의 한 시간 뒤까지. { is: '섬' | '삶' | '못 잼', say } */ const probe = async (src, save, yard, until) => {
+/* 장면 하나를 그 폴더의 엔진으로 until 까지. hour 는 섰던 때. { is: '섬' | '삶' | '모름', say } */ const probe = async (src, save, yard, until, hour) => {
   const dir = fs.mkdtempSync(path.join(ROOM, 'probe-')),
     raw = dir + '/day.json';
   try {
@@ -43,9 +43,11 @@ const HOME = fileURLToPath(new URL('../', import.meta.url)),
       d = json(raw, null);
     if (hung) return { is: '섬', say: '더 나아가지 않는다' };
     if (cut) throw new Error('끊겼다: ' + cut);
-    if (code || !d) return { is: '못 잼', say: (fs.readFileSync(dir + '/log', 'utf8').match(/^\w*Error.*$/m)?.[0] ?? '까닭 모름').slice(0, 160) };
+    if (code || !d) return { is: '모름', say: '재는 도구가 죽었다: ' + (fs.readFileSync(dir + '/log', 'utf8').match(/^\w*Error.*$/m)?.[0] ?? '까닭 모름').slice(0, 160) };
     const h = ((d.end - d.t0) / 3600).toFixed(2);
-    return d.broke ? { is: '섬', say: `${((d.broke.t - d.t0) / 3600).toFixed(2)}시간 ${d.broke.why.slice(0, 160)}` } : { is: '삶', say: `${h}시간까지` };
+    if (d.broke) return { is: '섬', say: `${((d.broke.t - d.t0) / 3600).toFixed(2)}시간 ${d.broke.why.slice(0, 160)}` };
+    /* 섰던 때에 닿지 못했으면 안 선다고 말할 수 없다 */ if ((d.end - d.t0) / 3600 < hour) return { is: '모름', say: `섰던 때(${hour.toFixed(2)}시간)에 닿기 앞, ${h}시간에 숨졌다${save ? '. 저장한 세계의 칸을 이 엔진이 달리 읽는 것일 수 있다' : ''}` };
+    return { is: '삶', say: `${h}시간까지` };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -76,8 +78,8 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     } else if (cmd === 'again' && a) {
       const m = json(a.replace(/\.save$/, '.json'), null) ?? stop(a.replace(/\.save$/, '.json') + ' 이 없다. carry 로 옮긴 장면이어야 한다');
       fs.mkdirSync(ROOM, { recursive: true });
-      const q = await probe(HOME, path.resolve(a), m.yard, m.hour + 1);
-      console.log(q.is === '섬' ? `또 선다: ${q.say}` : q.is === '삶' ? `넘겼다: ${q.say}(섰던 때는 ${m.hour.toFixed(2)}시간)` : `도구가 죽어 모른다: ${q.say}`);
+      const q = await probe(HOME, path.resolve(a), m.yard, m.hour + 1, m.hour);
+      console.log(q.is === '섬' ? `또 선다: ${q.say}` : q.is === '삶' ? `넘겼다: ${q.say}(섰던 때는 ${m.hour.toFixed(2)}시간)` : `모른다: ${q.say}. 이 판에서 하루를 처음부터 재 본다(life.mjs run)`);
       process.exit(q.is === '삶' ? 0 : 1);
     } else if (cmd === 'bisect' && b) {
       const good = short(a),
@@ -94,12 +96,12 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
         const k = (quick ? 'q ' : '') + keyOf(at),
           /* 이미 하루를 다 잰 판이면 그것을 쓴다 */ m = quick ? null : book().find((o) => o.key === keyOf(at))?.yards?.[w.yard];
         if (!had.seen[k]) {
-          if (m) had.seen[k] = { is: m.broke ? '섬' : '삶', say: m.broke ?? `${m.lived}시간` };
+          if (m) had.seen[k] = { is: m.broke ? '섬' : m.lived >= w.hour ? '삶' : '모름', say: m.broke ?? `${m.lived}시간 살았다` };
           else {
             const src = fs.mkdtempSync(path.join(ROOM, 'src-'));
             try {
               unpack(at, src);
-              had.seen[k] = await probe(src, quick ? w.save : null, w.yard, quick ? w.hour + 1 : HOURS);
+              had.seen[k] = await probe(src, quick ? w.save : null, w.yard, quick ? w.hour + 1 : HOURS, w.hour);
             } finally {
               fs.rmSync(src, { recursive: true, force: true });
             }
@@ -113,20 +115,20 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
         console.log(`엔진을 바꾼 걸음 ${L.length}`);
         had.quick ??= !!w.save && (await one(good, true)) === '삶' && (await one(bad, true)) === '섬';
         keep();
-        console.log(had.quick ? '서기 바로 앞의 세계로 가른다' : '산 판도 그 세계에서는 서거나 앞의 세계가 없다. 판마다 하루를 처음부터 살린다');
+        console.log(had.quick ? '서기 바로 앞의 세계로 가른다' : '그 세계로는 못 가른다(산 판에서도 서거나, 닿기 앞에 숨지거나, 남은 세계가 없다). 판마다 하루를 처음부터 살린다');
         let lo = -1,
           hi = L.length - 1;
         while (hi - lo > 1) {
           /* 못 잰 판은 옆의 것으로 */ const mid = (lo + hi) >> 1,
             Q = Array.from({ length: hi - lo - 1 }, (_, i) => lo + 1 + i).sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid));
-          let is = '못 잼',
+          let is = '모름',
             at = mid;
-          for (at of Q) if ((is = await one(L[at], had.quick)) !== '못 잼') break;
-          if (is === '못 잼') break;
+          for (at of Q) if ((is = await one(L[at], had.quick)) !== '모름') break;
+          if (is === '모름') break;
           is === '섬' ? (hi = at) : (lo = at);
         }
         const from = L[hi];
-        console.log(`\n${hi - lo > 1 ? `사이의 판 ${hi - lo - 1}은 도구가 죽어 못 갈랐다. 늦어도 ` : ''}이 걸음부터 선다: ${title(from)}`);
+        console.log(`\n${hi - lo > 1 ? `사이의 판 ${hi - lo - 1}은 못 갈랐다. 늦어도 ` : ''}이 걸음부터 선다: ${title(from)}`);
         console.log(git('diff', '--stat', `${from}^1`, from, '--', 'engine').split('\n').map((s) => '  ' + s).join('\n'));
         if (!had.quick) console.log('하루는 작은 고침에도 딴 길로 가므로, 처음부터 살려 가른 것은 짐작이다. 이 걸음을 뺀 엔진으로 한 번 더 살려 본다');
       } finally {

@@ -113,7 +113,7 @@ Q.day.end = Q.day.t0 + H * 3600;
   Q.day.broke = { t: Q.day.t0 + 9 * 3600, why: '거절: things.move' };
   Q.day.end = Q.day.broke.t;
   fs.writeFileSync(raw + '.save', '서기 앞');
-}
+} else if (had && Q.early) Q.day.end = Q.day.t0 + 3 * 3600;
 fs.writeFileSync(raw, JSON.stringify(Q.day));
 `);
   save('도구');
@@ -379,6 +379,8 @@ test('되살리기: 세계가 새로 서면 문이 명령을 찍어 주고, 이�
   blocked(tool('revive', 'again', scene), /또 선다/);
   put('engine/2-mind/bent.js', bent);
   passed(tool('revive', 'again', scene), /넘겼다/);
+  /* 섰던 때에 닿기 앞에 숨졌으면 고쳐진 것이 아니다 */ day({}, { early: 1 });
+  blocked(tool('revive', 'again', scene), /모른다: 섰던 때/);
   /* 서기 앞의 세계가 이미 망가져 있으면 판마다 처음부터 살린다 */ git('checkout', '-q', '--', 'mage/engine');
   fs.rmSync(`${M}/run/life`, { recursive: true, force: true });
   must(tool('life', 'run'));
