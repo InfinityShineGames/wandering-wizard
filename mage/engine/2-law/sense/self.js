@@ -6,7 +6,7 @@ import { clock, felt } from '../../0-kernel/sleep.js';
 export const needs = { read: ['things.pose', 'things.gut', 'things.meal', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, t, w, b, e, bow, sl }) => {
-    const me = { e, t, bow };
+    const me = { e, t, bow, k };
     /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
     /* 배가 찬 것은 바로 느끼고, 기운과 물은 내려가며 온다(live). 무엇이 들었는지, 앞으로 얼마나 낼지는 모른다 */ const kg = things.dry(k),
       room = bellyOf(kg),

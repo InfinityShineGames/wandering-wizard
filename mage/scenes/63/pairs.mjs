@@ -48,7 +48,7 @@ const P = {
         yam = cues.filter((c) => c.key.startsWith('n ') && A.looks[A.base(+c.key.split(' ')[1])].like === '마'),
         was = see(),
         raw = cues.reduce((s, c) => s + (c.b?.cold ?? 0) * c.x, 0),
-        { know: K } = credit(cues, { cold: 40 }, { cold: 40 + raw + 10 }, { h: 1, idle: { cold: 1 }, doubt: 0.6 }),
+        { know: K } = credit(cues, { cold: 40 }, { cold: 40 + raw + 10 }, { h: 1, idle: { cold: [1, 1] }, doubt: 0.6 }),
         got = K.filter(([k]) => yam.some((c) => c.key === k)).reduce((s, [, , v]) => s + v, 0);
       for (const [k, g, v] of K) if (yam.some((c) => c.key === k)) know(m, k, { [g]: v });
       console.log(' ', '마', n, '| 배울 때 센 마의 열쇠', yam.length, '| 마에게 돌린 추위(한 시간에)', r(got), '| 다음 한 시간에 마 때문에 추워질 줄로 내다본 것', r(see() - was), '| 배');
@@ -57,7 +57,7 @@ const P = {
   숨: ['1분 사이에 100이 나빠졌고, 그때 새로 있던 것은 하나다. 느낌만 바꾼다. 짐작: 추위와 다침은 그것 탓이 되는데 숨은 「저절로 그랬으려니」가 되어 거의 안 남는다', () => {
     const { A } = mind({}),
       idle = {};
-    for (const pose of ['stand', 'sit', 'lie']) for (const i of A.skies.keys()) for (const [g, v] of Object.entries(A.bare(pose, i))) idle[g] = Math.max(idle[g] ?? 0, v, -v);
+    for (const pose of ['stand', 'sit', 'lie']) for (const i of A.skies.keys()) for (const [g, v] of Object.entries(A.bare(pose, i))) idle[g] = [Math.max(idle[g]?.[0] ?? 0, v), Math.max(idle[g]?.[1] ?? 0, -v)];
     for (const g of ['hurt', 'cold', 'sore', 'sick', 'breath']) {
       const { know: K, shock } = credit([{ key: '새것', x: 1 / 60, b: {}, n: {}, one: 1 }], { [g]: 0 }, { [g]: 100 }, { h: 1 / 60, idle, doubt: 0.6 });
       console.log(' ', g, '| 저절로 한 시간에 달라지던 만큼이라 여기는 값', r(idle[g] ?? 0), '| 100 가운데 그것 탓으로 배운 것', r((K[0]?.[2] ?? 0) / 60, 3), '| 놀랐나', shock);

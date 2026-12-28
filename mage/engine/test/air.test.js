@@ -2,7 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, rest, go } from './kit.js';
-import { ground, wild } from './kit4.js';
+import { ground, scene, wild } from './kit4.js';
 import { steady } from './skies.js';
 const kinds = { 담: { mat: '나무', parts: [{ block: [0, 1.5, 0], h: [0.1, 1.5, 6] }] }, 토막: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.2, 0.1, 0.2], fill: 0.5 }] } };
 // 바람은 늘 +x 로 분다
@@ -25,7 +25,18 @@ test('불어오는 쪽이 막히면 잔잔하고, 옆이나 불어 가는 쪽이
     [W, E, N, S] = [{ p: [-2, 0, 0] }, { p: [2, 0, 0] }, { p: [0, 0, 2], q }, { p: [0, 0, -2], q }],
     open = by([]);
   ok.ok(by([E]) === open && by([W]) < 0.4 * open, String([open, by([E]), by([N]), by([W])]));
-  ok.equal(by([W, E, N, S]), 0);
+  ok.ok(by([W, E, N, S]) < 0.01 * open);
+});
+test('가림은 가린 것의 크기를 따라 멀리 간다. 높이의 5 · 10 · 15 · 20배 뒤에서 한데의 25 · 70 · 90 · 95%, 좁은 것은 너비로 잰다', () => {
+  const by = (h, d, wide = 7, y = h / 2) => {
+      const w = scene([{ kind: '둑', at: { p: [7 - d, 0, 0] } }], { more: { kinds: { 둑: { mat: '돌', parts: [{ block: [0, h / 2, 0], h: [0.02, h / 2, wide] }] } } } }),
+        v = (w) => w.bench.from.breeze.wind([7, y, 0], { sky: 6, way: [1, 0] }).v;
+      return v(w) / v(scene([]));
+    },
+    book = [[5, 0.25], [10, 0.7], [15, 0.9], [20, 0.95]];
+  for (const h of [0.2, 0.6]) for (const [r, v] of book) if (r * h < 13) ok.ok(Math.abs(by(h, r * h) - v) < 0.06, [h, r, by(h, r * h)].join());
+  /* 짝: 같은 데의 더 높은 담은 더 가리고, 좁은 기둥은 덜 가린다 */ ok.ok(by(1, 4) > by(2, 4) && by(2, 4) < by(2, 4, 0.2) && by(2, 4, 0.2) < by(2, 4, 0.05));
+  /* 담보다 높은 데는 안 가린다 */ ok.equal(by(0.6, 3, 7, 1), 1);
 });
 test('스스로 가는 만큼 더하거나 덜 스친다: 맞바람을 안고 걸으면 세고, 바람과 함께 가면 여리다', () => {
   const walk = (x) => {

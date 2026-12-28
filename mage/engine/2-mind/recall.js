@@ -91,7 +91,7 @@ export const make = (C, M, X) => {
     const l = like(m, i, (b) => beside(m, b, d)),
       e = l ? l.e : A.beside(i, d),
       k = m.know['n ' + A.same(i) + ' ' + band(i, d)];
-    return k ? { ...e, ...plain(k) } : e;
+    return k ? { ...e, ...k } : e;
   }));
   /* 거리의 칸: 몸에 닿은 것(0)과 겪어 본 거리들. 겪어 본 데가 없으면 손 닿는 데부터 두 배씩 */
   const band = (i, d) => [0, ...(A.gaps(i).length ? A.gaps(i) : AWAY)].reduce((a, g) => (Math.abs(g - d) < Math.abs(a - d) ? g : a));
@@ -103,7 +103,7 @@ export const make = (C, M, X) => {
       for (const k in m.know) {
         /* 나중에 오는 것(l n …)도 그것에 대한 앎이다 */ const [t, a, g] = (k.startsWith('l ') ? k.slice(2) : k).split(' '),
           L = c.near.get(+a) ?? [];
-        if (t !== 'n' || A.gaps(+a).includes(+g) || L.includes(+g) || !Object.keys(plain(m.know[k])).length) continue;
+        if (t !== 'n' || A.gaps(+a).includes(+g) || L.includes(+g)) continue;
         c.near.set(+a, [...L, +g]);
       }
     }
@@ -129,6 +129,12 @@ export const make = (C, M, X) => {
     for (const g in l) o[g] = (o[g] ?? 0) + l[g] * LATE;
     return o;
   };
+  /* 그 하늘에 그 자세로 있으면 한 시간마다 나중에 올 만큼. later 가 더한 것 가운데 나중의 몫이다 */
+  const bareLate = (m, pose, L) => L.reduce((o, [i, w]) => {
+    const l = after(m, 'p ' + pose + ' ' + i);
+    for (const g in l ?? {}) o[g] = (o[g] ?? 0) + l[g] * LATE * w;
+    return o;
+  }, {});
   /* 삼킨 것이 두고두고 하는 것까지 더하면. 남아 있는 만큼은 고르게 줄어든다 */
   const eats = (m, i) => kept(m, 'eats ' + i, () => {
     const e = plain(later(m, 'e ' + A.same(i), bite(m, i) ?? {}));
@@ -150,5 +156,5 @@ export const make = (C, M, X) => {
     const [k, a, b] = key.split(' ');
     return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
-  return { lidded, flows, kin, akin, sky, under, hour, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, band, gaps, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief };
+  return { lidded, flows, kin, akin, sky, under, hour, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, band, gaps, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, bareLate };
 };

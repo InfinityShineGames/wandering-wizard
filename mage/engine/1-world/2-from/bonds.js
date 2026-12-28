@@ -147,10 +147,11 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
     if (!things.still(k) || !things.still(j)) return null;
     const [u, v] = [view(k), view(j)],
       [e, g] = [wind(k), wind(j)],
+      /* 바람이 지나는 틈은 젖은 만큼 막히고 올의 굵기를 따른다(through) */ [w, x] = [a, b].map((o) => [o.s.wet, o.s.fine]),
       had = u.pairs.get(j);
-    /* 두 겉과 바람이 그대로면 앞의 답이다 */ if (had && had.v === v && had.e === e && had.g === g) return had.x;
+    /* 답이 읽는 것이 모두 그대로면 앞의 답이다: 두 겉 · 바람 · 젖은 만큼 · 굵기 */ if (had && had.v === v && [e, g, ...w, ...x].every((q, i) => q === had.by[i])) return had.x;
     const x0 = match(k, j, u, v, e, g);
-    u.pairs.set(j, { v, e, g, x: x0 });
+    u.pairs.set(j, { v, by: [e, g, ...w, ...x], x: x0 });
     return x0;
   };
   const match = (k, j, u, v, e, g) => {

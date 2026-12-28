@@ -9,8 +9,7 @@ export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
 const RUN = 4.5,
   /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002,
-  /* 뜬 몸의 물낯에서 몸의 자리까지(from.float 과 같다) · 물에서 짚고 오를 수 있는 높이는 키의 이만큼. 잠정 */ AFLOAT = 0.4,
-  CLIMB = 0.4,
+  /* 물에서 짚고 오를 수 있는 높이는 키의 이만큼. 잠정 */ CLIMB = 0.4,
   /* 맨손으로 힘껏 끄는 힘(N, 힘 1) · 다 못 지고 끌면 무게의 이만큼이 땅에 문질린다. 잠정 */ PULL = 450,
   RUB = 0.3,
   /* 물인 줄 알고 들어서면 기슭에서 이만큼까지 뛰어내린다(m). 잠정 */ DROP = 2;
@@ -29,10 +28,11 @@ export const make = (read, submit, truth) => {
   const swims = (m, c, who, tall, dive) => {
     const [x, z] = midOf(m, c),
       top = ground.level(x, z),
+      /* 떠 있는 몸이 잠기는 깊이. 힘이 다했으면 제 몸이 뜨는 만큼 */ dip = from.float.draft(who) ?? 0,
       F = floorsOf(m, c),
-      y = top ?? things.at(who, time.now()).p[1] + AFLOAT,
+      y = top ?? things.at(who, time.now()).p[1] + dip,
       f = F.filter((h) => h <= y + CLIMB * tall && h >= y - (dive ? DROP : 1)).at(-1);
-    return f ?? (top !== null && !F.length && ground.water(x, z) > 0.5 ? top - AFLOAT : null);
+    return f ?? (top !== null && !F.length && ground.water(x, z) > dip + 0.01 ? top - dip : null);
   };
   // 지날 점들 [x, y, z]을 발밑으로 따라가 본다. 디딜 면이 없거나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
   // dive: 깊은 물인 줄 알고 들어선다. 그러지 않은 걸음은 물가에서 선다
