@@ -42,7 +42,7 @@ test('달군 돌에 맞댄 마른 짚은 붙고, 찬 돌에 맞댄 짚은 그대
 });
 // 맑은 밤 한데에 누운 사람
 const night = (first, S, { wears = 1, cold = 10, sec = 3600, sleepy = 5 } = {}) => {
-  const w = scene(first, { people: [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' }, body: { hunger: 5, thirst: 5, tired: 5, sleepy, gut: 0, cold }, ...(wears ? { wear: [{ kind: '옷' }] } : {}) })], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { kinds, top: { start: 23 * 3600, first: S.map((s) => ({ s })) } } });
+  const w = scene(first, { people: [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' }, body: { hunger: 5, thirst: 5, tired: 5, sleepy, gut: 0, cold }, ...(wears ? { clad: [{ kind: '옷' }] } : {}) })], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { kinds, top: { start: 23 * 3600, first: S.map((s) => ({ s })) } } });
   w.run(sec);
   return { w, cold: body(w).g.cold, hurt: Object.values(body(w).wounds).reduce((a, b) => a + b, 0) };
 };
@@ -179,7 +179,7 @@ test('입은 옷에 불이 붙으면 살이 덴다. 물을 맞거나 물에 들�
   ok.equal(b.fires().length, 0);
   ok.ok((body(b).wounds.body ?? 0) < 5, JSON.stringify(body(b).wounds));
   /* 물에 떠 있는 사람 */ const deep = (cm) => {
-    const c = scene([], { ground: ground(() => -cm, () => Math.max(0, cm - 5)), people: [man(1, [0, cm > 5 ? -0.5 : 0, 0], { wear: [{ kind: '옷' }] })], plans: { 1: [[rest(1e6)]] } }),
+    const c = scene([], { ground: ground(() => -cm, () => Math.max(0, cm - 5)), people: [man(1, [0, cm > 5 ? -0.5 : 0, 0], { clad: [{ kind: '옷' }] })], plans: { 1: [[rest(1e6)]] } }),
       o = c.find('옷');
     c.own.things.do.turn(o.k, { heat: 500 });
     c.own.fire.do.light({ k: o.k, t: c.own.time.read.now() });

@@ -18,7 +18,7 @@ const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...
 const still = ({ first = [], S = [], sky = '맑음', at = 23, hours = 4, pose = 'lie', wears = 1, wet, two, cover, bed, cold = 0, sleepy = 5, air } = {}) => {
   const lie = (x, y) => ({ p: [x, y, 0], dir: [0, 1], pose }),
     b = { hunger: 5, thirst: 5, tired: 5, sleepy, gut: 0, cold },
-    x = wears ? { wear: [{ kind: '옷' }] } : {},
+    x = wears ? { clad: [{ kind: '옷' }] } : {},
     y = bed ? 2 * kinds[bed].parts[0].h[1] : 0,
     w = scene([...first, ...(bed ? [{ kind: bed, at: { p: [0, 0, 0] } }] : [])], {
       people: [man(1, [0, y, 0], { at: lie(0, y), body: b, ...x }), ...(two ? [man(2, [two, y, 0], { at: lie(two, y), body: b, ...x })] : [])],
