@@ -4,7 +4,7 @@ import ok from 'node:assert/strict';
 import { world, man, tub, grip, lay, rest, wear, pose, carry } from './kit.js';
 import { scene, ground } from './kit4.js';
 import { hollow } from '../0-kernel/hollow.js';
-import { boxOf, moved } from '../0-kernel/shape.js';
+import { boxOf, moved, overlap } from '../0-kernel/shape.js';
 const L = (parts, q, grain) => hollow(parts.map((p) => moved(boxOf(p), [0, 0, 0], q)), grain)?.L ?? 0,
   /* 옆으로 a(코사인), b(사인의 반)만큼 기운 쪽 */ lean = (s) => [0, 0, s, Math.sqrt(1 - s * s)],
   bin = tub([0.12, 0.15, 0.12], 0.01),
@@ -83,6 +83,27 @@ test('누운 사람 위에 덮으면 몸 위에 있고, 일어나면 흘러내�
   ok.deepEqual(run('저고리', 0), [true, false, true]);
   ok.deepEqual(run('짐', 0), [true, true, true]);
   ok.deepEqual(run('저고리', 1), [true, true, false]);
+});
+test('들고 누우면 배 위에 있다. 팔이 지치면 배에 내려앉고 가벼우면 쥔 채고, 일어서면 흘러내리고, 그 자리에 다시 누워도 세계가 선다', () => {
+  const run = (kg, who = {}) => {
+    const w = world([man(1, [0, 0, 0], who)], [{ kind: '짐', at: { p: [0.6, 0, 0] } }], { 1: [[grip([0.6, 0, 0], '짐'), pose('lie'), rest(3600), pose('stand'), rest(5), pose('lie'), rest(900)]] }, { more: { kinds: { 짐: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.12, 0.1, 0.12], fill: kg / (560 * 0.24 * 0.24 * 0.2) }] } } } }),
+      me = w.k(1),
+      k = w.T.all().find((x) => x.kind === '짐').k,
+      S = new Set();
+    let deep = 0;
+    for (let t = 0; t < 3700; t++) {
+      w.run(1);
+      const o = w.T.of(k),
+        now = w.own.time.read.now(),
+        lies = w.T.pose(me) === 'lie';
+      if (o.at.p || o.at.hand) S.add(`${lies ? '누워' : '서서'} ${o.at.hand ? '쥠' : o.at.on === me ? '몸 위' : '땅'}`);
+      if (lies && !o.at.way) for (const a of w.T.boxes(k, now)) for (const b of w.T.boxes(me, now)) deep = Math.max(deep, overlap(a, b));
+    }
+    return [[...S].join(' · '), deep < 0.03, w.T.pose(me)];
+  };
+  ok.deepEqual(run(15), ['서서 땅 · 서서 쥠 · 누워 쥠 · 누워 몸 위 · 누워 땅', true, 'lie']);
+  ok.deepEqual(run(15, { tall: 1.2 })[1], true);
+  /* 짝: 가벼우면 내려놓지 않는다 */ ok.deepEqual(run(0.4), ['서서 땅 · 서서 쥠 · 누워 쥠', true, 'lie']);
 });
 test('무거운 것을 얹으면 누운 사람이 못 일어난다. 가벼우면 일어난다', () => {
   const run = (kg) => {

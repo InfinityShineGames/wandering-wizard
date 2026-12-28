@@ -1,12 +1,12 @@
 // 받침. 무엇이 놓이거나 떼이거나 맞거나 바람이 불면, 닿고 이어진 것들이 그 힘을 버티는지 센다. 버티지 못하는 데가 풀리거나 뽑히거나 부러지고, 붙들 것이 없는 것은 움직이기 시작한다
 // 셋보다 많은 함수를 제출하는 까닭: 풀림 · 부러짐 · 움직임이 한 번의 계산에서 함께 나온다
-import { balance } from '../0-kernel/strain.js';
+import { balance, rooted } from '../0-kernel/strain.js';
 import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt'],
-  submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.hard'],
+  submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
 // 이보다 약한 바람은 서 있는 것을 흔들지 못한다(m/s) · 바람의 세기를 재는 눈금(m/s). 잠정
@@ -16,6 +16,7 @@ const BREEZE = 4,
   /* 바람의 쪽을 재는 눈금: 1을 이만큼으로 나눈다(4면 열네 도쯤) */ WAYS = 4,
   /* 지고 있는 무게를 몇으로 나눈 눈금인가. 잠정 */ STEP = 10,
   /* 때린 것의 세기로 얻은 빠르기가 이보다 느리면 문질림에 멎는다(m/s) */ NUDGE = 0.12,
+  /* 발과 땅의 문질림. 옛 hands.js, 잠정 */ SOLE = 0.5,
   /* 외워 두는 답의 수. 넘치면 모두 잊고 다시 센다 */ KEEP = 400,
   /* 밟은 무게를 따라 내려가는 가장 많은 수. 잠정 */ DEEP = 12,
   /* 이만큼 단단히 감긴 끈은 미끄러지지 않고 끊어진다. 잠정 */ TIGHT = 0.8;
@@ -182,12 +183,71 @@ export const make = (read, submit, truth, known) => {
     for (const k of go) if (things.of(k) && things.still(k)) launch(k, { wind });
     return go;
   };
+  // 맞은 몸도 받은 만큼의 빠르기를 얻는다. 발이 문지르며 멎을 때까지 밀려나고, 그 사이에 디딜 데가 없으면 떨어진다. 막는 것이 있으면 거기까지다
+  const shoved = (k, b) => {
+    const o = things.of(k),
+      n = Math.sqrt(b.dir[0] * b.dir[0] + b.dir[2] * b.dir[2]),
+      v = (b.P * n) / things.load(k);
+    if (!(v > NUDGE) || !o.at.p || joins.of(k).length) return;
+    const t = time.now(),
+      w = things.at(k, t),
+      far = (v * v) / (2 * SOLE * 9.8),
+      ops = [];
+    /* 반 걸음씩 가 본다. base 딛는 것(땅은 0), 없으면 null */ let q = w.p,
+      base = 0;
+    for (let d = 0; d < far - 1e-6 && base !== null; ) {
+      const l = Math.min(0.25, far - d),
+        to = [q[0] + (b.dir[0] / n) * l, q[1], q[2] + (b.dir[2] / n) * l];
+      if (!from.clear([q[0], q[1] + 0.9, q[2]], [to[0], to[1] + 0.9, to[2]]) || things.near(to, 0.1, t).some((x) => x.k !== k && bodies.of(x.k))) break;
+      const s = from.floors(to[0], to[2], k).find((x) => !x.slight && x.y <= q[1] + 0.2);
+      /* 발밑이 없으면 거기서부터 떨어진다 */ if (!s || s.y < q[1] - 0.5) base = null;
+      else {
+        base = s.k;
+        to[1] = s.y;
+      }
+      q = to;
+      d += l;
+    }
+    if (q !== w.p && Math.abs(q[0] - w.p[0]) + Math.abs(q[2] - w.p[2]) > 0.02) ops.push(['things.move', k, 1, o.at, base !== null ? things.seat(base, q, w.q, t) : { p: q, q: w.q }]);
+    if (bodies.of(k).alive) ops.push(['bodies.feel', k, { what: 'push', dir: b.dir.map((x) => Math.round(x * 100) / 100), n: Math.round(b.P) }]);
+    if (ops.length) submit(ops, k);
+  };
+  // 땅에 선 것을 위에서 치면 들어간다: 땅이 버티는 힘을 넘을 때, 받은 일을 다 쓸 때까지. 무엇이 어떻게 쳤는지는 묻지 않는다. 들어간 깊이. 맞은 데가 먼저 뭉개지면 그 힘까지만 밑으로 가므로 0
+  const driven = (k, b) => {
+    if (!(b.dir[1] < 0) || !(b.J > 0) || joins.of(k).length) return 0;
+    const L = from.touches(k),
+      G = L.filter((x) => !x.k && x.n[1] > 0.5);
+    if (!G.length || L.some((x) => x.k && x.n[1] > 0.5)) return 0;
+    const at = things.at(k, time.now()),
+      E = from.soil(at.p),
+      R = G.map(({ b: x, d }) => {
+        const around = (x.round ? 1.57 : 2) * 2 * (x.e[0] + x.e[2]);
+        return { around, down: rooted({ deep: Math.max(0, d), around, foot: x.round && Math.abs(x.v[1]) > 0.7 ? 3.1416 * x.h[0] * x.h[0] : 4 * x.e[0] * x.e[2], ...E }).down };
+      }),
+      down = R.reduce((s, x) => s + x.down, 0),
+      m = (b.P * b.P) / (2 * b.J),
+      M = things.kg(k);
+    if (down > (b.foot ?? 0) * Math.min(b.hard, from.hard(k))) return 0;
+    /* 말뚝박기의 식: 무거운 것으로 칠수록 많이 넘어간다. 들어가며 옆이 닿는 만큼 더 뻑뻑해진다: a·x + B·x²/2 = 일 */ const J = (b.J * b.dir[1] * b.dir[1] * m) / (m + M),
+      B = E.grip * 1.6 * R.reduce((s, x) => s + x.around, 0),
+      /* 다 들어가 땅과 나란해지면 친 것이 땅에 닿는다 */ top = Math.max(...things.boxes(k, time.now()).map((x) => x.c[1] + x.e[1])) - (ground.y(at.p[0], at.p[2]) ?? -Infinity),
+      x = Math.min(top, (Math.sqrt(down * down + 2 * B * J) - down) / B),
+      o = things.of(k);
+    if (!(x > 1e-4)) return 0;
+    submit([['things.move', k, o.n, o.at, { ...o.at, p: [at.p[0], at.p[1] - x, at.p[2]], q: at.q, ...(o.at.on !== undefined ? { on: undefined } : {}) }]], k);
+    return x;
+  };
   // 맞은 것. 붙들리거나 받쳐진 것은 휘며 멈추는 힘을, 그냥 놓인 것은 밀려난 빠르기를 얻는다
   const hits = () => {
     const P = [];
     for (const b of blows.all()) {
       const o = things.of(b.on);
-      /* 떨어지다 부딪힌 것이 얼마나 튀었는지는 떨어짐의 계산에 벌써 들어 있다 */ if (!o || b.fell || b.back || !(b.P > 0 || b.J > 0) || bodies.of(b.on) || !solidly(b.on)) continue;
+      /* 떨어지다 부딪힌 것이 얼마나 튀었는지는 떨어짐의 계산에 벌써 들어 있다 */ if (!o || b.fell || b.back || !(b.P > 0 || b.J > 0)) continue;
+      if (bodies.of(b.on)) {
+        shoved(b.on, b);
+        continue;
+      }
+      if (!solidly(b.on) || driven(b.on, b)) continue;
       const f = things.form(b.on),
         L = from.touches(b.on),
         k = from.flex(b.on, b.p, b.dir, L);
@@ -373,7 +433,7 @@ export const make = (read, submit, truth, known) => {
       /* 바람이 없으면 흐르는 물에 잠긴 것만 본다. 매이지도 박히지도 않은 것은 물에 떠내려간다: 그것은 물의 법칙이 한다 */ const free = g.ks.length === 1 && !joins.of(g.ks[0]).length && !from.touches(g.ks[0]).some((x) => !x.k && x.d > 0.08);
       if (calm && (free || !g.ks.some(streams))) continue;
       /* 넉넉히 센 바람부터 견주어 본다. 그것을 버티면 거기까지는 더 셀 것이 없다 */ for (const w of [Math.max(PROBE, 1.5 * v), v]) {
-        const push = g.ks.flatMap((k) => from.currents(k, w, { d }).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]])));
+        const push = g.ks.flatMap((k) => from.currents(k, w, { d, gust: 1 }).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]])));
         g.stood.set(to, w);
         if (!push.length && !g.ks.some(streams)) break;
         const R = weigh(g.ks, push);

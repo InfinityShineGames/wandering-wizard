@@ -16,7 +16,7 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
   const around = (k) => {
     const o = things.of(k),
       h = o.at.worn ?? o.at.back ?? k;
-    return { air: room.at(things.at(h, time.now()).p, time.now()), hc: breezy(breeze.over(h)) };
+    return { air: room.at(things.at(h, time.now()).p, time.now()), hc: breezy(breeze.on(h).v) };
   };
   // 그 점에서 하늘을 보는 겉 1㎡ 가 볕에서 받고 맑은 밤하늘로 내주는 열(W). 멀리서 덮은 것(지붕, 나무)은 그만큼 가리고, 비구름과 안개는 땅의 빛을 도로 내려보낸다
   const glow = (p, air = room.at(p, time.now())) => (p ? 1 - covers(p) : 1) * (SUN * sky.sun(time.now()) * BEAM - (loses(air, heavens(air)) - 8 * (air - heavens(air))) * (1 - sky.veil()));

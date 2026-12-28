@@ -1,0 +1,46 @@
+// 잠긴 몫은 하나다. 땅에 고인 물이든 그릇의 물이든, 무엇이 읽든 같다. 까닭(물의 양 · 물의 무게 · 잠긴 것의 무게와 모양)을 하나씩 바꿔 본다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { tub } from './kit.js';
+import { scene, ground } from './kit4.js';
+const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x });
+const more = {
+  kinds: { 통: { mat: '나무', holds: 200, opens: 1, parts: tub([0.3, 0.2, 0.3], 0.01) }, 돌: box('돌', [0.05, 0.05, 0.05]), 토막: box('나무', [0.05, 0.05, 0.05]), 무른것: box('무른', [0.05, 0.05, 0.05]), 짠물: { mat: '짠물', flows: 1 }, 물둘: { mat: '물', flows: 1 }, 옷: box('천', [0.2, 0.02, 0.15]) },
+  mats: { 돌: { dens: 2500, hard: 1e9 }, 무른: { dens: 1100, hard: 1e6 }, 짠물: { dens: 1200, hard: 200, boils: 100, visc: 0.001 } },
+};
+// 통에 물 kg 을 붓고 하나를 담근다 · 땅의 웅덩이 cm 에 둔다
+const inPot = (kind, kg, { water = '물', of = [], salt, sec = 0 } = {}) => {
+  const w = scene([{ kind: '통', at: { p: [0, 0, 0] } }, ...(kg ? [{ kind: water, n: kg, at: { in: 0 } }] : []), ...of, { kind, at: { in: 0 } }], { more, salt });
+  if (sec) w.run(sec);
+  return w;
+};
+const part = (w, kind) => w.bench.from.bath(w.find(kind).k)?.part ?? 0;
+const rises = (L) => L.forEach((v, i) => ok.ok(!i || v > L[i - 1], String(L)));
+test('물이 많을수록 더 잠기고, 다 잠긴 뒤에는 그대로다. 물이 없으면 안 잠긴다', () => {
+  const L = [0, 3, 10, 20].map((kg) => part(inPot('돌', kg), '돌'));
+  rises(L);
+  ok.ok(L[0] === 0 && L[3] < 1 && part(inPot('돌', 60), '돌') === 1, String(L));
+});
+/* 웅덩이의 깊이는 1cm 눈금이라 그만큼은 다르다 */ test('그릇의 물에서나 웅덩이에서나 물낯이 같으면 같은 만큼 잠긴다', () => {
+  const pot = inPot('돌', 20),
+    [x] = pot.bench.from.sunk(pot.find('돌').k),
+    deep = x.part * 0.1,
+    pond = scene([{ kind: '돌', at: { p: [0, -1, 0] } }], { more, ground: ground(() => -100, () => Math.round(100 * deep)) }),
+    [y] = pond.bench.from.sunk(pond.find('돌').k);
+  ok.ok(Math.abs(x.part - y.part) < 0.05 && Math.abs(x.m3 / x.part - y.m3 / y.part) < 1e-9 && Math.abs(x.A / x.part - y.A / y.part) < 1e-9 && x.dens === y.dens, JSON.stringify([x, y]));
+  ok.ok(x.of.length === 1 && x.in === pot.find('통').k && y.c0 >= 0);
+});
+test('물보다 가벼운 것은 제 무게만큼의 물을 밀어낼 때까지만 잠긴다. 무거운 물에서는 더 높이 뜨고, 물보다 조금 무거운 것도 거기서는 뜬다', () => {
+  const at = (kind, water) => part(inPot(kind, 60, { water }), kind);
+  ok.ok(Math.abs(at('토막', '물') - 0.56) < 0.01 && Math.abs(at('토막', '짠물') - 560 / 1200) < 0.01);
+  ok.ok(at('무른것', '물') === 1 && Math.abs(at('무른것', '짠물') - 1100 / 1200) < 0.01 && at('돌', '짠물') === 1);
+});
+test('한 통의 두 물은 함께 줄고, 어느 것이 먼저 생겼나는 답을 가르지 않는다', () => {
+  const run = (salt) => {
+    const w = inPot('옷', 3, { of: [{ kind: '물둘', n: 1, at: { in: 0 } }], salt, sec: 610 });
+    return [w.find('물').n, w.find('물둘').n].map((x) => Math.round(x * 1e6) / 1e6);
+  };
+  const [a, b] = run();
+  ok.ok(a < 2.6 && b < 0.9 && Math.abs(a / 3 - b) < 0.02, String([a, b]));
+  for (const s of [7, 21]) ok.deepEqual(run(s), [a, b]);
+});

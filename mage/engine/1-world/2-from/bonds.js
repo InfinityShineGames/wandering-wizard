@@ -1,5 +1,6 @@
 // 겉의 데마다 바깥으로 나가 처음 만나는 것을 본다. 남이든 저 자신이든 땅이든 하늘이든 같다. 바짝 붙었으면 열을 건네고, 떨어졌으면 서로 비추고, 하늘이 보이면 볕을 받고 밤에 식는다
 // 닿은 넓이도 드러난 넓이도 여기서만 잰다: 입은 것도 덮은 것도 깐 것도 기댄 것도 밟은 것도 쥔 것도 돌 위의 돌도 같다. 옮겨지지 않고 땅이 그대로인 동안 한 번만 센다. 저장하지 않는다
+import { AIR } from '../../0-kernel/air.js';
 import { chord, depth } from '../../0-kernel/heat.js';
 import { cbrt, spanAt } from '../../0-kernel/shape.js';
 const /* 이만큼까지 본다(m). 그 너머는 트인 데로 친다 */ SIGHT = 1,
@@ -15,8 +16,7 @@ const /* 이만큼까지 본다(m). 그 너머는 트인 데로 친다 */ SIGHT 
   THREE = [[0.4082, 0, 0.9129], [-0.5214, 0.4776, 0.7071], [0.0798, -0.9094, 0.4082]],
   CELL9 = [[0, 0], [-1, 1], [0, -1], [1, 1], [-1, 0], [1, -1], [0, 1], [-1, -1], [1, 0]],
   CELL3 = [[0, 0], [-1, 0], [1, 0]],
-  /* 공기의 무게(kg/㎥)와 끈끈함(Pa·s) · 알갱이 사이로 흐르는 만큼(Kozeny · Carman) */ AIR = 1.2,
-  THICK = 1.8e-5,
+  /* 공기의 끈끈함(Pa·s) · 알갱이 사이로 흐르는 만큼(Kozeny · Carman) */ THICK = 1.8e-5,
   PORES = 180;
 export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
   const M = new Map();

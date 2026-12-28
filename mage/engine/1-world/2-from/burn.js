@@ -56,7 +56,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     const rho = dry / Math.max(1e-9, V * n),
       R = depth(m.lead, Math.max(1, rho), m.c),
       /* 속까지 가는 길이 그보다 짧으면 통째로다 */ kg = cloak.halves(k)[0] <= R ? dry : Math.min(dry, A * R * rho);
-    return { A, under, kg, C: kg * m.c + (things.kg(k) - dry) * 4190, part: Math.min(1, HEATED / A), deep: (dry - kg) * m.c };
+    return { A, under, kg, C: kg * m.c, part: Math.min(1, HEATED / A), deep: (dry - kg) * m.c };
   };
   // 타는 것의 둘레. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다. { p 가운데, reach 불길의 높이, bare 밑을 뺀 겉넓이, side 옆이 트인 몫, shows 겉에서 보이나, 그리고 cloak 이 센 것 }
   const SITES = new Map();
@@ -168,7 +168,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       d = draws(f),
       q = fuel(o),
       p = d.p,
-      blow = breezy(breeze.over(f.k)),
+      blow = breezy(breeze.on(f.k).v),
       /* 막힌 데서 쓴 만큼 묽어진 공기. 덮은 것 사이로 바로 번져 드는 몫은 벌써 그만큼 적다 */ stale = f.stale ?? 0,
       ember = q.was >= 1 - q.char - 1e-9 ? 2 : d.s - d.void * Math.min(1, stale / THIN) < FLAME ? 1 : 0,
       W0 = ember ? COAL * RED * SITES.get(f.k).bare : open(mat(o), q.kg, q.heat, q.coal),
@@ -298,12 +298,10 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       dy = y * part;
     const far = sqrt(x * x + z * z);
     let h = far * part;
-    const high = f.site.reach,
-      w = sky.wind();
-    if (w > 6 && h > 1e-6 && breeze.open(f.p) > 0.5) {
-      const d = sky.blows(),
-        c = (x * d[0] + z * d[1]) / far;
-      if (c > 0) h = Math.max(0, h - c * w * high * 0.12);
+    /* 불길은 스치는 바람만큼 그 쪽으로 눕는다 */ if (h > 1e-6) {
+      const high = f.site.reach,
+        { v, dir } = breeze.wind([f.p[0], f.p[1] + high / 2, f.p[2]], { k: f.k });
+      h = Math.max(0, h - (Math.max(0, x * dir[0] + z * dir[2]) / far) * v * high * 0.12);
     }
     h = Math.max(0, h - r);
     /* 아무리 가까워도 타는 겉이 내는 빛보다 더 받지는 않는다 */ const near = (RAYS * f.W) / Math.max(f.site.bare + f.site.under, PI4 * (h * h + dy * dy * (dy > 0 ? 1 : 1.5)));

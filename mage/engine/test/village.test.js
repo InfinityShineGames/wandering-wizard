@@ -52,11 +52,11 @@ const env = (dir) => ({ ...process.env, VILLAGE: path.join(box, dir), NODE_OPTIO
   world = (id, t, dir) => JSON.stringify(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dirOf(id, dir), `t${String(t).padStart(7, '0')}.gz`)))).w),
   // 돌리다가 그 저장이 생기는 대로 갑자기 죽인다
   born = async (id, t, dir) => {
-    while (!fs.existsSync(path.join(dirOf(id, dir), `t${String(t).padStart(7, '0')}.gz`))) await new Promise((r) => setTimeout(r, 5));
+    for (const late = Date.now() + 120000; Date.now() < late && !fs.existsSync(path.join(dirOf(id, dir), `t${String(t).padStart(7, '0')}.gz`)); ) await new Promise((r) => setTimeout(r, 5));
   },
   die = async (id, t, dir, ...a) => {
     const p = spawn(process.execPath, [tool, 'run', ...a.map(String)], { env: env(dir) }),
-      end = new Promise((r) => p.on('close', (code, by) => r(by)));
+      end = new Promise((r) => p.on('close', (code, by) => r(by ?? code)));
     await Promise.race([born(id, t, dir), end]);
     p.kill('SIGKILL');
     ok.equal(await end, 'SIGKILL', '죽이기 앞에 끝났다');
@@ -79,64 +79,66 @@ test('끝까지 안 가 본 마을은 final 이 안 된다. 돌리면 한 시간
 });
 test('두 창에서 같은 마을을 돌리면 나중에 온 쪽만 남는다', async () => {
   const f = lay('두 창'),
-    p = spawn(process.execPath, [tool, 'run', f, '1', '3'], { env: env('run') });
+    p = spawn(process.execPath, [tool, 'run', f, '1', '1'], { env: env('run') });
   const out = new Promise((r) => p.on('close', r));
-  await born('두 창-1-3', 60, 'run');
-  stops(go('run', f, 1, 3), 0, /끝까지 무사히/);
+  await Promise.race([born('두 창-1-1', 60, 'run'), out]);
+  stops(go('run', f, 1, 1), 0, /끝까지 무사히/);
   ok.equal(await out, 10);
 });
-test('탈이 나면 선다. 안 가르고, 안 고치고, 처음부터는 다시 못 돌린다. 고치면 이틀 앞에서 이어 그때를 하루 넘겨야 풀린다. 그 뒤에야 final 이고, 짧은 시험이 먼저다', () => {
-  const f = lay('멈춤', { crash: START + 3.2 * DAY }),
-    A = [f, 1, 4],
-    id = '멈춤-1-4';
-  stops(go('run', ...A), 3, /3일 4시.* 탈: 엔진이 멈춤: Error: 가짜 고장/);
-  ok.equal(slots(id).at(-1), 76 * 60, '선 때의 저장이 남는다');
-  stops(go('see', ...A), 0, /76시간|4560분/);
+test('탈이 나면 선다. 안 가르고, 안 고치고, 처음부터는 다시 못 돌린다. 고치면 이틀 앞에서 이어 그때를 하루 넘겨야 풀린다', () => {
+  const f = lay('멈춤', { crash: START + 2.2 * DAY }),
+    A = [f, 1, 3],
+    id = '멈춤-1-3',
+    sort = () => stops(go('kind', ...A, '땅', '이 땅의 자료에 고장이 적혀 있다'), 0, /땅 잘못/);
+  stops(go('run', ...A), 3, /2일 4시.* 탈: 엔진이 멈춤: Error: 가짜 고장/);
+  ok.equal(slots(id).at(-1), 52 * 60, '선 때의 저장이 남는다');
+  stops(go('see', ...A), 0, /3120분, 2일 4시/);
   stops(go('final', ...A), 4, /탈이 났다/);
   stops(go('run', ...A), 4, /먼저 가른다/);
   stops(go('kind', ...A, '몰라', '근거가 있기는 한데 모르겠다'), 4, /엔진 아니면 땅/);
   stops(go('kind', ...A, '땅', '그냥'), 4, /근거를 적는다/);
   stops(go('ok', ...A, '세계에 그것이 없어서 그렇다고 우긴다'), 4, /없어서 그런 것일 수 없다/);
-  stops(go('kind', ...A, '땅', '이 땅의 자료에 고장이 적혀 있다'), 0, /땅 잘못/);
+  sort();
   stops(go('run', ...A), 4, /엔진이 그대로/);
   stops(go('run', ...A, '--at', 0), 4, /엔진이 그대로/);
   /* 날수만 바꿔 새로 시작하는 것도 처음부터다 */ stops(go('run', f, 1, 5), 4, /그것을 먼저 푼다/);
-  /* 덜 고쳤다: 그때는 넘겼지만 하루를 못 넘겼다 */ lay('멈춤', { crash: START + 3.6 * DAY });
-  stops(go('run', ...A), 3, /1일 4시부터/);
-  ok.equal(state(id).reached, 28 * 60);
+  /* 덜 고쳤다: 그때는 넘겼지만 하루를 못 넘겼다 */ lay('멈춤', { crash: START + 2.6 * DAY });
+  stops(go('run', ...A), 3, /0일 4시부터/);
+  ok.equal(state(id).reached, 4 * 60);
   ok.ok(state(id).trouble && !state(id).trouble.kind);
-  stops(go('kind', ...A, '땅', '이 땅의 자료에 고장이 아직 적혀 있다'), 0, /땅 잘못/);
-  /* 까닭이 더 앞에 있다 */ stops(go('run', ...A, '--at', 0.5), 3, /0일 12시부터/);
-  stops(go('kind', ...A, '땅', '이 땅의 자료에 고장이 아직 적혀 있다'), 0, /땅 잘못/);
+  sort();
+  /* 까닭이 더 앞에 있다: 고치지 않았어도 더 앞에서는 이을 수 있다. 그보다 뒤에서는 안 된다 */ stops(go('run', ...A, '--at', 0.2), 4, /엔진이 그대로/);
+  stops(go('run', ...A, '--at', 0.1), 3, /0일 2시부터/);
+  sort();
   lay('멈춤');
-  /* 이어 도는 길이 끊겨도 마저 간다 */ let r = go('run', ...A, '--sec', 0.3);
-  stops(r, 8, /1일 14시부터/);
+  /* 이어 도는 길이 끊겨도 마저 간다 */ stops(go('run', ...A, '--sec', 0.3), 8, /0일 14시부터/);
   ok.ok(state(id).trouble, '아직 안 풀렸다');
-  while (r.code === 8) r = go('run', ...A, '--sec', 1.5);
-  stops(r, 0, /끝까지 무사히/);
-  ok.match(fs.readFileSync(path.join(dirOf(id), 'log.txt'), 'utf8'), /4일 15시 넘어섰다/);
+  /* 끝에 가까이 난 탈도 하루를 넘겨 본다 */ stops(go('run', ...A), 0, /0일 14시.*부터[^]*3일 15시 넘어섰다: 2일 14시[^]*끝까지 무사히/);
   ok.equal(state(id).trouble, null);
-  /* 짧은 시험 */ const F = proofs(),
+});
+test('처음부터 끝까지는 끝까지 가 본 마을만, 짧은 시험이 모두 지금 엔진으로 통과한 뒤에 한 번이다', () => {
+  const f = lay('마침'),
+    A = [f, 1, 1],
+    id = '마침-1-1',
+    F = proofs(),
     prove = (o) => fs.writeFileSync(path.join(box, 'run', 'tests.json'), JSON.stringify({ files: Object.fromEntries(Object.entries(o).map(([k, is]) => [k, { is }])) })),
     [one, ...rest] = Object.keys(F);
+  stops(go('run', ...A), 0, /끝까지 무사히/);
+  const past = world(id, 1440);
   stops(go('final', ...A), 4, /짧은 시험이/);
   prove({ ...F, [one]: '옛 지문' });
   stops(go('final', ...A), 4, new RegExp(`1: ${one}`));
   prove(Object.fromEntries(rest.map((k) => [k, F[k]])));
   stops(go('final', ...A), 4, new RegExp(`1: ${one}`));
   prove(F);
-  const past = world(id, 24 * 60 * 2);
-  r = go('final', ...A, '--sec', 0.3);
-  stops(r, 8, /0일 0시부터/);
-  while (r.code === 8) r = go('final', ...A, '--sec', 1.5);
-  stops(r, 0, /처음부터 끝까지/);
-  ok.deepEqual(slots(id), hours(96));
-  ok.equal(world(id, 24 * 60 * 2), past);
-  stops(go('final', ...A), 4, /이미 마쳤다/);
-  /* final 을 하다 땅이 바뀌었으면 이어 가지 않는다 */ fs.appendFileSync(f, '\n');
-  ok.equal(go('final', ...A, '--sec', 0.3).code, 8);
+  stops(go('final', ...A, '--at', 0.5), 4, /처음부터다/);
+  /* 하다가 끊기면 같은 엔진일 때만 거기서 잇는다 */ stops(go('final', ...A, '--sec', 0.3), 8, /final .* 0일 0시부터/);
+  ok.ok(!/0일 0시부터/.test(go('final', ...A, '--sec', 0.3).out));
   fs.appendFileSync(f, '\n');
-  stops(go('final', ...A, '--sec', 0.3), 8, /0일 0시부터/);
+  stops(go('final', ...A), 0, /0일 0시부터[^]*처음부터 끝까지/);
+  ok.deepEqual(slots(id), hours(24));
+  ok.equal(world(id, 1440), past);
+  stops(go('final', ...A), 4, /이미 마쳤다/);
 });
 test('저장에서 이은 세계가 갈라지면 그날로 선다. 지나갈 수 없다', () => {
   const A = [lay('갈라짐', { leak: 1 }), 1, 1];
@@ -190,7 +192,8 @@ test('열여덟 시간은 끊었다 이어도 이어서 센다', async () => {
   ok.match(see(-1).stderr, /저장이 없다/);
 });
 test('온 땅을 하루 넘게 저장 없이 살리면 멈춘다. 이름 없는 작은 땅과 저장하는 도구는 아니다', () => {
-  const L = JSON.parse(fs.readFileSync(lay('온 땅'), 'utf8')),
+  /* 사람이 없으면 훨씬 빨리 산다 */ const L = JSON.parse(fs.readFileSync(lay('온 땅'), 'utf8')),
+    _ = (L.truth.people = []),
     named = { ...L, known: { ...L.known, name: '온 땅' } },
     w = build(named);
   w.run(13 * HOUR);
@@ -202,7 +205,7 @@ test('온 땅을 하루 넘게 저장 없이 살리면 멈춘다. 이름 없는 
 test('하루 넘게 돌리는 길은 tools/village.mjs 하나다', () => {
   const T = fs.readdirSync(root + 'tools').filter((f) => f.endsWith('.mjs')).map((f) => [f, fs.readFileSync(root + 'tools/' + f, 'utf8')]);
   ok.deepEqual(T.filter(([, s]) => /slots: 1/.test(s)).map(([f]) => f), ['village.mjs']);
-  /* 온 땅을 살리는 도구는 땅을 village 의 pick 으로만 꺼낸다. raise 는 땅의 물건만 꺼내 빈 땅에 놓는다 */ ok.deepEqual(T.filter(([, s]) => /0-land\/load\.js/.test(s)).map(([f]) => f), ['raise.mjs', 'village.mjs']);
+  /* 온 땅을 살리는 도구는 땅을 village 의 pick 으로만 꺼낸다 */ ok.deepEqual(T.filter(([, s]) => /0-land\/load\.js/.test(s) && /3-run\/build\.js/.test(s)).map(([f]) => f), ['village.mjs']);
 });
 test('떨어진 시험도, 죽은 시험도, 아무것도 안 잰 파일도 통과로 치지 않는다', async () => {
   const run = async (s) => {

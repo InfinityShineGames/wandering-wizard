@@ -102,6 +102,83 @@ export function between(G, a, to, skip, till = 0.999, any = 0) {
   }
   return best;
 }
+// 선분이 이 상자를 지나는 몫 [들어간 데, 나온 데]. 안 지나면 null. 겉에 스치기만 한 것은 지난 것이 아니다
+const cross = (f, ox, oy, oz, dx, dy, dz) => {
+  const x = ox - f[0],
+    y = oy - f[1],
+    z = oz - f[2];
+  if (x > f[3] ? x + dx > f[3] : x < -f[3] && x + dx < -f[3]) return null;
+  if (z > f[5] ? z + dz > f[5] : z < -f[5] && z + dz < -f[5]) return null;
+  if (y > f[4] ? y + dy > f[4] : y < -f[4] && y + dy < -f[4]) return null;
+  let t0 = 0,
+    t1 = 1;
+  for (let i = 0; i < 3; i++) {
+    const k = 6 + i * 3,
+      h = f[15 + i],
+      p = x * f[k] + y * f[k + 1] + z * f[k + 2],
+      r = dx * f[k] + dy * f[k + 1] + dz * f[k + 2];
+    if (r < 1e-9 && r > -1e-9) {
+      if (p > h || p < -h) return null;
+      continue;
+    }
+    const m = (-h - p) / r,
+      n = (h - p) / r;
+    t0 = Math.max(t0, Math.min(m, n));
+    t1 = Math.min(t1, Math.max(m, n));
+    if (t0 >= t1) return null;
+  }
+  return [t0, t1];
+};
+// a 에서 to 로 가는 길이 지나는 2m 칸을 차례로. f(칸의 이름, i, j, 앞 칸의 i, j, 드는 몫, 나는 몫). 참을 돌려주면 그친다
+export const cells = (a, to, f) => {
+  const dx = to[0] - a[0],
+    dz = to[2] - a[2],
+    i1 = Math.floor(to[0] / CELL),
+    j1 = Math.floor(to[2] / CELL),
+    si = dx > 0 ? 1 : -1,
+    sj = dz > 0 ? 1 : -1,
+    di = dx ? Math.abs(CELL / dx) : 1e9,
+    dj = dz ? Math.abs(CELL / dz) : 1e9;
+  let i = Math.floor(a[0] / CELL),
+    j = Math.floor(a[2] / CELL),
+    pi = null,
+    pj = null,
+    t = 0,
+    ti = dx ? ((i + (si > 0 ? 1 : 0)) * CELL - a[0]) / dx : 1e9,
+    tj = dz ? ((j + (sj > 0 ? 1 : 0)) * CELL - a[2]) / dz : 1e9;
+  for (let n = 0; n < 1000; n++) {
+    const end = Math.min(1, ti, tj);
+    if (f(i * 4096 + j, i, j, pi, pj, t, end)) return;
+    if ((i === i1 && j === j1) || end >= 1) return;
+    pi = i;
+    pj = j;
+    t = end;
+    if (ti < tj) {
+      i += si;
+      ti += di;
+    } else {
+      j += sj;
+      tj += dj;
+    }
+  }
+};
+const over = (b, i, j) => i >= Math.floor((b.c[0] - b.e[0]) / CELL) && i <= Math.floor((b.c[0] + b.e[0]) / CELL) && j >= Math.floor((b.c[2] - b.e[2]) / CELL) && j <= Math.floor((b.c[2] + b.e[2]) / CELL);
+// a 에서 to 로 가는 길에 걸린 상자 모두. f(상자, 들어간 몫, 나온 몫). 여러 칸에 걸친 것도 한 번만 부른다. 참을 돌려주면 그친다
+export const along = (G, a, to, f) => {
+  const dx = to[0] - a[0],
+    dy = to[1] - a[1],
+    dz = to[2] - a[2];
+  cells(a, to, (c, i, j, pi, pj) => {
+    const L = G.get(c);
+    if (L)
+      for (const b of L) {
+        /* 앞 칸에서 벌써 봤다 */ if (pi !== null && over(b, pi, pj)) continue;
+        const s = cross(b.f, a[0], a[1], a[2], dx, dy, dz);
+        if (s && f(b, s[0], s[1])) return true;
+      }
+    return false;
+  });
+};
 // 눈에서 그 점까지 트였나. L 은 보려는 그것의 상자들: 그것의 겉에 닿기 앞의 것만 가린다
 export const clear = (G, a, p, L, skip) => {
   let till = 0.999;

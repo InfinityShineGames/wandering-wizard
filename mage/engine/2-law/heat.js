@@ -4,7 +4,7 @@
 // 셋보다 많은 함수를 제출하는 까닭: 한 덩이의 열이 온도와 김과 붙는 것과 몸의 추위로 한꺼번에 나타난다
 import { CORE } from '../1-world/2-from/mantle.js';
 export const needs = {
-  read: ['things.of', 'things.hot', 'things.near', 'things.dry', 'things.own', 'things.lost', 'things.sips', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle', 'from.face'],
+  read: ['things.of', 'things.hot', 'things.near', 'things.dry', 'things.warmth', 'things.own', 'things.lost', 'things.sips', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle', 'from.face'],
   submit: ['things.turn', 'things.lose', 'fire.light', 'ground.bake', 'bodies.need'],
 };
 import { chills as unit, kindles, level, meet, settle, sum } from '../0-kernel/heat.js';
@@ -30,8 +30,7 @@ export const make = (read, submit, truth, known) => {
   const { things, bodies, fire, time, sky, ground, from } = read,
     { kinds } = known;
   const mat = (o) => truth.mats[kinds[o.kind].mat],
-    /* 물기가 많아 끓는 것: 물, 국 */ boils = (o) => kinds[o.kind].flows && (mat(o).boils ?? 0),
-    heatOf = (o) => things.dry(o.k) * (mat(o).c ?? 1000) + (things.kg(o.k) - things.dry(o.k)) * 4190;
+    /* 물기가 많아 끓는 것: 물, 국 */ boils = (o) => kinds[o.kind].flows && (mat(o).boils ?? 0);
   // 속에 든 것까지 [물건, …]
   const all = (o) => [
     o,
@@ -68,7 +67,7 @@ export const make = (read, submit, truth, known) => {
       lit = R.A * R.part,
       Ri = from.bonds.half(o.k),
       /* 놓여 있으면 제 겉이 만나는 바람과 하늘과 땅과 물을, 딸려 있으면 그 몸이 있는 데의 공기를 만난다 */ w = things.still(o.k) ? from.mantle.skin(o.k) : { ...from.mantle.around(o.k), open: from.bonds.bare(o.k), W: 0, soil: { S: 0, R: 0 }, sea: 0, self: 0 };
-    /* 담긴 것과 그릇은 저마다 지닌 열을 합쳐 한 온도가 된다 */ const c = [R.C, ...L.slice(1).map((y) => heatOf(y) - deep(y))],
+    /* 담긴 것과 그릇은 저마다 지닌 열을 합쳐 한 온도가 된다 */ const c = [R.C, ...L.slice(1).map((y) => things.warmth(y.k) - deep(y))],
       C = Math.max(1, sum([...c]));
     return {
       o,
@@ -336,7 +335,7 @@ export const make = (read, submit, truth, known) => {
         const T = o.s.heat ?? air;
         if (Math.abs(T - CORE) < 0.5) continue;
         O.push(['things.turn', o.k, { heat: CORE - (o.s.heat ?? 0) }]);
-        got.push(heatOf(o) * (T - CORE));
+        got.push(things.warmth(o.k) * (T - CORE));
       }
       if (got.length) need.set(b.k, sum(got));
     }
