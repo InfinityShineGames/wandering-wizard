@@ -224,7 +224,8 @@ test('물은 많이 부을수록 빨리 끈다. 모자라면 못 끈다. 곁에 
   };
   ok.deepEqual([0.1, 0.25, 3, 8].map(run), [1, 1, 0, 0]);
   const pool = (n) => {
-    const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }, ...(n ? [{ kind: '물', n, at: { p: [0.14, 0, 0] } }] : [])], { light: [['가지', 0]], more: { top: { first: [{ s: { burnt: 0.8 } }] } } });
+    const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }], { light: [['가지', 0]], more: { top: { first: [{ s: { burnt: 0.8 } }] } } });
+    if (n) w.bench.sub.submit([['things.gain', { kind: '물', n }, { p: [0.14, 0, 0] }, '하늘이 내림']], 0);
     for (let i = 1; i < 20; i++) {
       w.run(60);
       if (!w.fires().length) return i;

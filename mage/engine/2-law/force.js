@@ -1,14 +1,15 @@
 // 힘. 무엇으로 무엇을 어느 쪽으로 얼마나 세게 했나뿐이고, 무엇을 하려는지는 모른다. 베기 · 두드리기 · 문지르기 · 파기 · 박기 · 때리기 · 던지기 · 잡아당기기는 연장의 모양과 재질, 받는 것의 재질과 받침에서 저절로 갈린다
 // 이어서 미는 힘은 받침의 법칙(strain)이 하는 동안 내내 읽는다(from.pushes). 여기서는 휘두른 일이 어디로 갔는지를 센다
 // 셋보다 많은 함수를 제출하는 까닭: 같은 힘이 물건에는 받은 일로, 땅에는 옮겨진 흙으로, 몸에는 부딪힘으로 남는다
-import { gives, labor, impact, severs, firmness, thrown, shove, bite, wayOf, behind, BEAT } from '../0-kernel/force.js';
+import { toils } from '../0-kernel/toil.js';
+import { gives, labor, effort, impact, severs, firmness, thrown, shove, bite, wayOf, behind, BEAT } from '../0-kernel/force.js';
 import { longOf, spotOn, notchOf } from '../0-kernel/cleave.js';
 import { rooted } from '../0-kernel/strain.js';
 import { chance } from '../0-kernel/rand.js';
 import { spin } from '../0-kernel/shape.js';
 import * as wrest from './tug.js';
 export const needs = {
-  read: ['from.can', 'things.of', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed'],
+  read: ['from.can', 'things.of', 'things.dry', 'things.at', 'things.kg', 'things.form', 'things.boxes', 'things.held', 'things.still', 'things.formOf', 'things.in', 'things.near', 'things.room', 'things.open', 'things.seat', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'joins.of', 'ground.y', 'ground.cellOf', 'ground.midOf', 'ground.soil', 'ground.dug', 'ground.dens', 'ground.C', 'from.find', 'from.earth', 'from.palm', 'from.touches', 'from.hard', 'from.round', 'from.yields', 'from.clear', 'from.floors', 'from.pushes', 'from.lift', 'from.works', 'from.bed'],
   submit: ['things.turn', 'things.move', 'things.let', 'things.gain', 'things.shape', 'ground.dig', 'blows.put', 'bodies.need', 'bodies.feel', 'bodies.learn', 'bodies.swing', 'news.put'],
 };
 // 이보다 덜 먹히면 튕긴다. 잠정
@@ -117,7 +118,8 @@ export const make = (read, submit, truth, known) => {
     const v = gives(m.takes, c, act, { mat: { ...m, hard: from.bed(e.p).hard, limp: undefined } }) * (ground.dug(e.c) > 0 ? LOOSE : 1);
     return { v: (labor(c, act) * v) / truth.ground.digs / (1.4 - 0.5 * skillOf(who, 'dig')), k: v, S, c, act };
   };
-  const tire = (who, act, sec) => ['bodies.need', who, { tired: (0.1 * act.size * sec) / 60 }];
+  // 팔이 낸 일만큼 지치고 배고프다. 튕기든 먹히든 같다
+  const tire = (who, act, sec) => ['bodies.need', who, toils(effort(act) * sec, bodies.of(who), things.dry(who))];
   const firm = (who, v) => {
     /* 손에 느낀 버팀. 앞에 느낀 것과 두 배 넘게 다를 때만 */ const n = Math.round(Math.min(1, v) * 100) / 100,
       was = bodies.of(who).felt.find((f) => f.what === 'gives')?.n;

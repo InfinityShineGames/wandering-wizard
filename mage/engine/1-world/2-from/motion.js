@@ -3,9 +3,9 @@ import { solid } from '../../0-kernel/tumble.js';
 import { firmness, effort } from '../../0-kernel/force.js';
 import { spin } from '../../0-kernel/shape.js';
 import { wallsOf, reachOf } from '../../0-kernel/walls.js';
-// 부드러운 것이 뭉쳐 있을 때의 단단함(Pa). 짚단과 갠 옷. 잠정
-const LIMP = 2e4,
-  /* 무엇을 밀며 따라갈 수 있는 빠르기(m/s). 짧게 내는 힘은 온종일 내는 힘의 네 배쯤이다. 잠정 */ FAST = 0.8,
+import { spotOn } from '../../0-kernel/cleave.js';
+import { stands, room } from '../../0-kernel/yields.js';
+const /* 무엇을 밀며 따라갈 수 있는 빠르기(m/s). 짧게 내는 힘은 온종일 내는 힘의 네 배쯤이다. 잠정 */ FAST = 0.8,
   /* 이 둘레 안의 움직이는 것은 함께 푼다(m) */ NEAR = 2.5;
 export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, currents, pushes, float }) => {
   const mu = (k) => truth.kinds[things.of(k).kind]?.rub ?? 0.6;
@@ -21,12 +21,48 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
       m = truth.mats[truth.ground.mat];
     return { hard: firmness(s?.hard ? { ...m, hard: s.hard } : m, /* 물 밑은 흠뻑 젖어 있다 */ !s ? (truth.ground.damp ?? 0.4) : ground.runny(c) ? 1 : ground.damp(c)), dens: ground.dens, stiff: m.stiff, deep: Infinity };
   };
-  // 겉의 단단함(Pa). 0은 땅이고 p 는 그 점
+  const matOf = (k, i = 0) => truth.mats[truth.kinds[things.of(k).kind]?.rind?.mat ?? things.form(k).parts[i]?.mat ?? kinds[things.of(k).kind].mat];
+  // 겉의 단단함(Pa). 0은 땅이고 p 는 그 점. 낱낱이 뭉친 것은 낱낱의 단단함이 아니라 뭉친 것이 눌리는 압력(pile)으로 버틴다
   const hard = (k, i = 0, p) => {
     if (!k) return bed(p).hard;
-    const o = things.of(k),
-      m = truth.mats[truth.kinds[o.kind]?.rind?.mat ?? things.form(k).parts[i]?.mat ?? kinds[o.kind].mat];
-    return m.soft ? LIMP : firmness(m, o.s.wet ?? 0, o.s.heat ?? 20);
+    const s = things.of(k).s,
+      m = matOf(k, i);
+    return firmness(m.pile ? { ...m, hard: m.pile.hard } : m, s.wet ?? 0, s.heat ?? 20);
+  };
+  // 물건 하나가 이쪽으로 눌릴 때 { hard, dens, deep 다 눌릴 때까지의 깊이 }. 뭉친 것은 사이의 빈 데가 닫히면 더 안 눌린다
+  const layer = (k, p, dir) => {
+    const f = things.form(k),
+      w = things.at(k, time.now()),
+      back = [-w.q[0], -w.q[1], -w.q[2], w.q[3]],
+      i = f.flows ? 0 : spotOn(f.parts, spin(back, p.map((v, n) => v - w.p[n]))).i,
+      b = f.boxes[i],
+      d = spin(back, dir),
+      m = matOf(k, i),
+      dens = m.dens * (f.parts[i]?.fill ?? 1);
+    return { hard: hard(k, i), dens, deep: 2 * Math.min(...[b.u, b.v, b.w].map((a, n) => b.h[n] / Math.max(1e-6, Math.abs(a[0] * d[0] + a[1] * d[1] + a[2] * d[2])))) * (m.pile ? Math.max(0, 1 - dens / m.pile.solid) : 1) };
+  };
+  // 부딪힌 세기를 누가 얼마씩 받나 [{ k, J, hard 그 빠르기에 버티는 압력, v 거기 닿은 빠르기, sea }]. 겹겹이 깔린 것은 위의 것부터 제 두께만큼 눌리고, 남은 것은 그 밑의 것이 받는다. 짚과 천과 물과 땅이 다 같다
+  // to 처음 닿은 것(0은 땅), sea 면 땅 앞에 고인 물부터
+  const sinks = (to, p, dir, { J, v, foot }, sea) => {
+    const L = [],
+      had = new Set();
+    let k = to,
+      wet = sea,
+      left = J;
+    while (left > 0) {
+      const M = k ? layer(k, p, dir) : bed(p, wet),
+        u = v * Math.sqrt(left / J),
+        next = k ? (things.still(k) ? hold.behind(k, p, dir) : undefined) : wet ? 0 : undefined,
+        /* 뒤가 비었거나 한 바퀴 돌아왔으면 거기서 멎는다 */ last = next === undefined || (next && had.has(next)),
+        took = last ? left : Math.min(left, room(M, { v: u, foot }));
+      had.add(k);
+      L.push({ k, J: took, hard: stands(M, u), v: u, ...(wet && !k ? { sea: 1 } : {}) });
+      if (took >= left) break;
+      left -= took;
+      if (!k) wet = 0;
+      k = next;
+    }
+    return L;
   };
   // 맞은 조각이 껍데기로 버티나 { th 두께, shell 둥근 반지름, part 껍데기로 버티는 몫, stand 벽이 제 면을 따라 눌리는 몫 }. 아니면 null. i 몇째 조각, l dir 그것의 자리에서 잰 맞은 점과 쪽
   // 둥글게 이어진 벽은 껍데기다. 판판한 바닥과 옆은 모서리 가까이에서만 두 조각이 서로를 버티고, 가운데로 갈수록 그냥 판이다
@@ -67,7 +103,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
         roll: K.roll ?? 0.6,
       });
     if (go?.sunk) b.sunk = 1;
-    if (truth.mats[kinds[o.kind].mat].soft) b.gives = 1;
+    if (matOf(k).pile) b.gives = 1;
     b.hull = float.hulls(k);
     b.k = k;
     return b;
@@ -115,7 +151,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
       for (const o of things.near(b.p, b.R + v + 0.6, t)) {
         if (had.has(o.k) || (!things.still(o.k) && !bodies.of(o.k)) || kinds[o.kind].flows || o.at.hung !== undefined || o.at.twig !== undefined) continue;
         had.add(o.k);
-        const s = { k: o.k, boxes: things.boxes(o.k, t), rub: mu(o.k), ...(bodies.of(o.k) || truth.mats[kinds[o.kind].mat].soft ? { gives: 1 } : {}) };
+        const s = { k: o.k, boxes: things.boxes(o.k, t), rub: mu(o.k), ...(bodies.of(o.k) || matOf(o.k).pile ? { gives: 1 } : {}) };
         if (walked && o.at.way) {
           const p = things.at(o.k, t).p,
             q = things.at(o.k, t + 1).p;
@@ -145,5 +181,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     for (const b of B) if (b.sunk) T.push({ a: B.indexOf(b), b: -1, pa: back(b.q, go(b.k).root.map((v, i) => v - b.p[i])), pb: go(b.k).root });
     return { B, S, T, y: ground.y, sea: ground.level, run: ground.run };
   };
-  return { scene, flocks, bed, hard, rind, round, yields, body, driven };
+  return { scene, flocks, bed, hard, sinks, rind, round, yields, body, driven };
 };

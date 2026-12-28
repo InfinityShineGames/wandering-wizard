@@ -377,7 +377,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
       const f = formOf(o),
         s = o.s ?? {},
         e = meal(MIX.get(o.kind), s, (grainOf(o.kind) ?? 0) * Math.min(1, truth.mats[known.kinds[o.kind].mat].hard / TEETH));
-      return { kcal: e.kcal * f.kg, harm: e.harm * f.kg, left: e.left * f.kg, L: f.kg * (1 - (s.burnt ?? 0)) * (MIX.get(o.kind).sap * (1 - (s.sere ?? 0)) + (s.wet ?? 0) * (truth.mats[known.kinds[o.kind].mat].sip ?? 0)) };
+      return { kg: f.kg, kcal: e.kcal * f.kg, harm: e.harm * f.kg, left: e.left * f.kg, L: f.kg * (1 - (s.burnt ?? 0)) * (MIX.get(o.kind).sap * (1 - (s.sere ?? 0)) + (s.wet ?? 0) * (truth.mats[known.kinds[o.kind].mat].sip ?? 0)) };
     },
     // 머금을 수 있는 물(kg)
     sips: (k) => {
@@ -390,11 +390,13 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
     hot: () => [...HOT].sort((a, b) => a - b),
     in: (k) => kept(k).filter((o) => o.at.in === k),
     gut: (k) => kept(k).filter((o) => o.at.gut === k),
-    // 배 속에 든 무게. 작은 것부터 더한다(번호가 끝자리에 새지 않게)
+    // 씹어 삼키면 차지하는 L. n 개(kg)만큼
+    lump: (k, n) => (kg(k) / need(k).n / (truth.mats[known.kinds[need(k).kind].mat].dens / 1000)) * n,
+    // 배에 찬 L. 다 내려간 것은 배에 없다. 작은 것부터 더한다(번호가 끝자리에 새지 않게)
     fed: (k) =>
       kept(k)
         .filter((o) => o.at.gut === k)
-        .map((o) => kg(o.k))
+        .map((o) => read.lump(o.k, o.n) * (1 - (o.s.spent ?? 0)))
         .sort((a, b) => a - b)
         .reduce((s, v) => s + v, 0),
     held: (k) => kept(k).filter((o) => o.at.hand?.includes(k)).sort((a, b) => (a.at.i ?? 0) - (b.at.i ?? 0) || a.k - b.k),

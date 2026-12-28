@@ -11,7 +11,7 @@ const kinds = {
     돌담: { mat: '돌', parts: [{ block: [0, 0.6, 0], h: [1, 0.6, 0.2] }] },
     끈: { mat: '꼰풀', parts: [{ block: [0, 0.025, 0], h: [0.07, 0.025, 0.07] }], per: 4 },
   },
-  mats = { 꼰풀: { soft: 1, dens: 500, hard: 8e6, heat: 1.5e7, last: 4, crit: 9000, sip: 0.9, dry: 0.12 } },
+  mats = { 꼰풀: { soft: 1, dens: 500, hard: 8e6, pile: { hard: 2e5, solid: 1500 }, heat: 1.5e7, last: 4, crit: 9000, sip: 0.9, dry: 0.12 } },
   truth = { 끈: { tie: 170 } };
 const one = (w, k) => w.T.all().find((o) => o.kind === k),
   all = (w, k) => w.T.all().filter((o) => o.kind === k),

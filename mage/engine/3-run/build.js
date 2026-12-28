@@ -60,7 +60,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
         age: q.age ?? known.faces?.[q.face ?? i]?.age ?? 30,
         tall: q.tall,
         strong: q.strong / 12,
-        g: { hunger: q.body.hunger, thirst: q.body.thirst, tired: q.body.tired, sleepy: q.body.sleepy, cold: q.body.cold ?? 0, full: q.body.gut ?? 0, dirt: q.body.dirt ?? 0 },
+        g: { hunger: q.body.hunger, thirst: q.body.thirst, tired: q.body.tired, sleepy: q.body.sleepy, cold: q.body.cold ?? 0, full: q.body.gut ?? 0, dirt: q.body.dirt ?? 0, sore: q.body.sore ?? 0 },
         sick: q.body.sick ?? 0,
         skill: q.skill ?? {},
         asleep: q.at.asleep ? start - (q.at.slept ?? 0) || 1 : 0,
@@ -88,6 +88,10 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
   }
   const C = clockOf(W, minds, { strict });
   C.again();
+  /* 처음에 놓은 것도 놓은 것이다. 허공에 놓였으면 떨어진다 */ if (!saved) {
+    sub.placed(T.read.all().filter((o) => o.at.p).map((o) => o.k));
+    C.react();
+  }
   return {
     ...C,
     // 저장. 외운 값과 기록은 넣지 않는다

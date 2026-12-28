@@ -65,7 +65,7 @@ export const meal = (m, s, coarse = 0) => {
     kcal += near0(x * b * (1 - r) * d, q.kcal);
     left += x * b * (1 - Math.min(1, (q.kcal ?? 0) / 4000) * d);
   }
-  return { kcal, harm: m.harm * b + FOUL * r * r, left: STOOL * left };
+  /* 속이 안 적힌 것(돌, 쇠)은 통째로 남는다 */ return { kcal, harm: m.harm * b + FOUL * r * r, left: m.rows.length ? STOOL * left : 1 };
 };
 // 굳을 수 있는 몫 0 ~ 1. 물이 모자라면 그만큼은 굳지 못한다
 export const able = (m, water) => {

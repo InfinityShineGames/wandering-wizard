@@ -34,7 +34,7 @@ const walk = (fill) => {
   w.run(1800);
   return { tired: g().tired - was.tired, hunger: g().hunger - was.hunger };
 };
-yet('지치기: 짐을 지고 걸으면 빈 몸보다 더 지치고 더 배고프다', () => {
+test('지치기: 짐을 지고 걸으면 빈 몸보다 더 지치고 더 배고프다', () => {
   const [bare, half, full] = [0, 0.25, 0.5].map(walk);
   ok.ok(half.tired > bare.tired * 1.05 && full.tired > half.tired * 1.05, `빈 몸 ${bare.tired} 짐 ${half.tired} 무거운 짐 ${full.tired}`);
   ok.ok(full.hunger > bare.hunger * 1.05, `허기 ${bare.hunger} ${full.hunger}`);

@@ -118,7 +118,7 @@ export const fat = (b, r) => {
   return box(b.c, [b.h[0] + g(b.u), b.h[1] + g(b.v), b.h[2] + g(b.w)], b.u, b.v, b.w);
 };
 // 점들을 싸는 가장 작은 테두리 [[x, z]], 한 방향으로 돈다
-const hull = (P) => {
+export const hull = (P) => {
   P.sort((a, c) => a[0] - c[0] || a[1] - c[1]);
   const half = (L) => {
     const H = [];

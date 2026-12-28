@@ -105,6 +105,39 @@ test('먹으면 속에 든 만큼 배가 찬다. 이름만 다른 둘은 똑같�
   ok.ok(foul.sick > 15 && foul.g.hunger > done.g.hunger + 10 && done.sick < 1.5, `${foul.sick} ${done.sick}`);
   ok.ok(bad.sick > 30, String(bad.sick));
 });
+// 뱃속에 바로 넣고 가만히 있는 사람. 몸의 참값(모자란 기운)과 느낌을 함께 본다
+const belly = (kind, n, s = {}, first = []) => {
+  const w = live(yard('brook', { first, people: [one(1, [0, 0, 0], { body: { hunger: 50, thirst: 40 } })] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 28800 }, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }, { act: { do: 'rest' }, for: 9e5 }]] } }),
+    k = w.k(1);
+  if (n) w.bench.sub.submit([['things.gain', { kind, n, s }, { gut: k }, '넣음']], 0);
+  return { w, k, g: () => w.own.bodies.read.of(k).g, feels: () => w.bench.sense.near(k).self.g, in: () => w.T.gut(k).reduce((m, o) => m + w.T.kg(o.k), 0) };
+};
+test('삼킨 것은 무엇이든 지나간다. 삭는 것은 기운이 되고, 안 삭는 것은 그대로 나온다', () => {
+  for (const [kind, n] of [['흙', 1.5], ['재', 0.3], ['나뭇가지', 0.2], ['마', 2]]) {
+    const b = belly(kind, n),
+      was = b.w.kg(),
+      kg = b.in();
+    b.w.run(28800 + 120);
+    near(b.w.kg(), was);
+    near(b.in(), 0, 1e-6);
+    const out = b.w.T.all().filter((o) => o.at.p && b.w.T.kg(o.k) < 5).reduce((m, o) => m + b.w.T.kg(o.k), 0);
+    ok.ok(kind === '마' ? out < 0.9 * kg : Math.abs(out - kg) < 1e-6, `${kind} ${kg} → ${out}`);
+  }
+});
+test('배가 부른 것은 찬 만큼 바로, 기운은 내려가며 온다. 흙과 물로도 잠깐 배가 덜 고프고, 기운 든 것은 오래 든든하다', () => {
+  const run = (kind, n, s) => {
+    const b = belly(kind, n, s),
+      now = b.feels().hunger,
+      lack = b.g().hunger;
+    b.w.run(3 * 3600);
+    return { now, lack, later: b.feels().hunger, real: b.g().hunger };
+  };
+  const [none, soil, water, yam] = [run('흙', 0), run('흙', 1.5), run('개울물', 0.8), run('마', 2, { set: 1, dead: 1 })],
+    say = JSON.stringify({ none, soil, water, yam });
+  /* 삼킨 바로 뒤: 참값은 그대로인데 느낌은 무엇으로 찼든 줄었다 */ for (const x of [soil, water, yam]) ok.ok(x.lack === none.lack && x.now < 0.75 * none.now, say);
+  /* 세 시간 뒤: 흙과 물은 도로 고프고, 기운은 하나도 안 왔다 */ for (const x of [soil, water]) ok.ok(x.later > 0.9 * none.later && Math.abs(x.real - none.real) < 0.5, say);
+  ok.ok(yam.now < 0.8 * water.now && yam.later < 0.7 * none.later && yam.real < none.real - 10, say);
+});
 // 자료에 없던 것 셋: 도토리(낟알), 칡(뿌리), 모시풀(풀). 재질은 있는 것이고 속만 새로 지었다
 const NEW = {
   도토리: [{ mat: '낟알', flows: 1, fill: 0.7, vol: 1 / (980 * 0.7) }, { of: { 물: 0.4, 전분: 0.4, 당: 0.02, 단백질: 0.04, 기름: 0.03, 섬유: 0.08, 광물: 0.03 }, grain: 0.012, guard: 0.9, leak: 0.1 }],

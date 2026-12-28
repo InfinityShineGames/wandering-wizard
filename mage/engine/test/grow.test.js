@@ -113,9 +113,9 @@ test('센 바람에 나무의 열매가 떨어지고, 풀에 달린 것은 그�
 });
 test('먹은 것의 얼마가 몸속에서 남고, 뒷간에 앉아 놓으면 밑의 통에 떨어진다. 한데면 땅에. 가리킨 것이 뱃속이 아니라 제 몸이면 나오지 않는다', () => {
   const run = (out, what = { gut: 1 }) => {
-    const w = live(yard('brook', { first: [{ kind: '뒷간', at: { p: [0, 0, 0] } }, { kind: '뒷간 통', at: { p: [0, 0, 0.25] } }, { kind: '마', n: 2, at: { p: [0.4, 0, -1.6] }, s: { set: 1 } }], people: [one(1, [0, 0, -1.2], { body: { hunger: 80, gut: 60 } })] }), { plans: { 1: [[grip([0.4, 0, -1.6], '마', 2), { act: { do: 'gulp', what: { hand: 0, like: '마' }, n: 2 } }, { act: { do: 'rest' }, for: 9000 }, ...(out ? [] : [{ act: { do: 'go', path: [[0, 0, -0.6], [0, 0, -0.3]], pace: 0.3 } }, { act: { do: 'pose', pose: 'sit', at: [0, 0.43, 0.25] } }]), { act: { do: 'part', how: 'drop', what } }]] } }),
+    const w = live(yard('brook', { first: [{ kind: '뒷간', at: { p: [0, 0, 0] } }, { kind: '뒷간 통', at: { p: [0, 0, 0.25] } }, { kind: '마', n: 2, at: { p: [0.4, 0, -1.6] }, s: { set: 1 } }], people: [one(1, [0, 0, -1.2], { body: { hunger: 80, gut: 60 } })] }), { plans: { 1: [[grip([0.4, 0, -1.6], '마', 2), { act: { do: 'gulp', what: { hand: 0, like: '마' }, n: 2 } }, { act: { do: 'rest' }, for: 18000 }, ...(out ? [] : [{ act: { do: 'go', path: [[0, 0, -0.6], [0, 0, -0.3]], pace: 0.3 } }, { act: { do: 'pose', pose: 'sit', at: [0, 0.43, 0.25] } }]), { act: { do: 'part', how: 'drop', what } }]] } }),
       kg = w.kg();
-    w.run(12000);
+    w.run(21000);
     near(w.kg(), kg, 1e-5);
     const d = w.all('뒷거름').filter((o) => o.at.gut === undefined);
     if (what.self) return d.length;

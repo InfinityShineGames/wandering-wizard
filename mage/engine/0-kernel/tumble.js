@@ -6,6 +6,7 @@ const G = 9.81,
   FR = 60,
   SUB = 8,
   H = 1 / FR / SUB,
+  /* 다듬은 돌과 구운 그릇의 겉이 울퉁불퉁한 만큼(m). 이보다 나란하면 여러 데가 함께 받는다. 잠정 */ ROUGH = 0.001,
   /* 이보다 깊이 겹쳐 있으면 부딪힌 것이 아니라 처음부터 겹쳐 있던 것이다(m). 잠정 */ DEEP = 0.04,
   /* 물이 붙드는 힘 ½ρCd, Cd 1.1 (drift.js 와 같다) */ DRAG = 550,
   /* 이보다 느리면 멎은 것이다(m²/s²). 1초에 세 치 반 */ REST = 0.0012,
@@ -344,15 +345,22 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
   // 땅과 멈춰 있는 것에 닿은 데를 모두 찾아 함께 민다. 하나씩 차례로 밀면 먼저 민 귀가 몸을 돌려, 반듯이 떨어진 것도 쓰러진다
   const PASS = 3;
   // 닿은 데들이 받은 세기를 적는다. 넓게 닿은 것은 귀 하나가 아니라 닿은 데의 가운데로 받는다: 반듯이 떨어진 덩이는 온 무게로 친다
-  const strikes = (b, i, L) => {
+  // 어디가 함께 닿았나는 걸음이 어디서 끊겼는지가 아니라 겉이 얼마나 나란한지가 정한다: 가장 먼저 닿은 데보다 겉의 울퉁불퉁한 만큼(ROUGH) 안에 있는 데가, 가까울수록 많이, 함께 받는다. wide 는 그만큼 부풀려 다시 모은 것
+  const strikes = (b, i, L, wide) => {
     const seen = new Set();
     for (const [, N, , , key, what, go] of L) {
       /* 묶인 데서 서로 눌리는 것은 이음이 받는 힘이지 부딪힌 것이 아니다 */ if (seen.has(key) || (what.s !== undefined && b.knot.includes(R[what.s].k))) continue;
       seen.add(key);
-      const P = L.filter((x) => x[4] === key && dot(x[1], N) > 0.9),
-        r = [0, 1, 2].map((j) => P.reduce((s, x) => s + x[0][j], 0) / P.length),
-        off = (q) => (q[0] - r[0]) * (q[0] - r[0]) + (q[1] - r[1]) * (q[1] - r[1]) + (q[2] - r[2]) * (q[2] - r[2]);
-      note(key, i, what, b, r, N, dot(b.v, N) + dot(cross(b.w, r), N) - (go ? dot(go, N) : 0), gain(b, r, N), Math.min(3, P.length), /* 넓게 닿은 것도 정말 닿는 데는 울퉁불퉁한 땅의 몇 점이고, 무게중심을 둘러싸려면 가장자리다 */ P.reduce((m, x) => (off(x[0]) > off(m) + 1e-9 ? x[0] : m), P[0][0]));
+      const same = (x) => x[4] === key && dot(x[1], N) > 0.9,
+        fast = (r) => dot(b.v, N) + dot(cross(b.w, r), N) - (go ? dot(go, N) : 0);
+      if (!L.some((x) => same(x) && fast(x[0]) < -0.25)) continue;
+      const P = wide().filter(same),
+        top = Math.max(...P.map((x) => x[2])),
+        W = P.map((x) => Math.max(0, 1 - (top - x[2]) / ROUGH)),
+        all = W.reduce((s, w) => s + w, 0),
+        r = [0, 1, 2].map((j) => P.reduce((s, x, m) => s + x[0][j] * W[m], 0) / all),
+        off = (m) => W[m] * P[m][0].reduce((s, v, j) => s + (v - r[j]) * (v - r[j]), 0);
+      note(key, i, what, b, r, N, fast(r), gain(b, r, N), Math.min(3, all), /* 넓게 닿은 것도 정말 닿는 데는 울퉁불퉁한 땅의 몇 점이고, 무게중심을 둘러싸려면 가장자리다 */ P[P.reduce((m, _, n) => (off(n) > off(m) + 1e-9 ? n : m), W.indexOf(1))][0]);
     }
   };
   const floor = (b, i) => {
@@ -364,13 +372,14 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
         A = [back(b.q, o.u), back(b.q, o.v), back(b.q, o.w)];
       for (const B of near) for (const s of nearest(B, o, c, A)) more.push([s, j, o]);
     }
-    for (let n = 0; n < PASS; n++) {
+    // 지금 닿은 데들 [닿은 점, 쪽, 파고든 만큼, 문질림, 무엇의, …]. grow 만큼 떨어진 것까지
+    const contacts = (grow = 0) => {
       const L = [];
       for (const [s, j, o] of more) {
         const r = rot(b.q, s),
           go = R[j].go,
-          h = meet(o, b.p[0] + r[0] - o.c[0] - (go ? go[0] * time : 0), b.p[1] + r[1] - o.c[1] - (go ? go[1] * time : 0), b.p[2] + r[2] - o.c[2] - (go ? go[2] * time : 0), s[3]);
-        if (h) L.push([[r[0] - h.n[0] * s[3], r[1] - h.n[1] * s[3], r[2] - h.n[2] * s[3]], h.n, Math.min(h.d, 0.02), sqrt((R[j].rub ?? 0.6) * b.mu), 's' + i + ' ' + j, { s: j }, go]);
+          h = meet(o, b.p[0] + r[0] - o.c[0] - (go ? go[0] * time : 0), b.p[1] + r[1] - o.c[1] - (go ? go[1] * time : 0), b.p[2] + r[2] - o.c[2] - (go ? go[2] * time : 0), s[3] + grow);
+        if (h) L.push([[r[0] - h.n[0] * s[3], r[1] - h.n[1] * s[3], r[2] - h.n[2] * s[3]], h.n, Math.min(h.d - grow, 0.02), sqrt((R[j].rub ?? 0.6) * b.mu), 's' + i + ' ' + j, { s: j }, go]);
       }
       for (const s of b.S) {
         const r = rot(b.q, s),
@@ -379,26 +388,30 @@ export const flow = ({ B, S = [], y, sea, run, mud = 0.7, T = [], sec = 1, least
           z = b.p[2] + r[2],
           g = y(x, z),
           put = (N, d, mu, key, what, go) => L.push([[r[0] - N[0] * s[3], r[1] - N[1] * s[3], r[2] - N[2] * s[3]], N, d, mu, key, what, go]);
-        if (g !== null && py - s[3] < g + 0.001) {
+        if (g !== null && py - s[3] < g + 0.001 + grow) {
           const e = 0.1,
             N = [((y(x - e, z) ?? g) - (y(x + e, z) ?? g)) / (2 * e), 1, ((y(x, z - e) ?? g) - (y(x, z + e) ?? g)) / (2 * e)],
             l = 1 / sqrt(dot(N, N));
           for (let j = 0; j < 3; j++) N[j] *= l;
           const d = (g - (py - s[3])) * N[1];
-          /* 땅속에 박혀 있던 데는 흙을 가르며 나온다 */ if (d > 0 && !(b.sunk && d > s[3] * 2)) put(N, Math.min(d, 0.05), sqrt(mud * b.mu), 'g' + i, { g: 1 });
+          /* 땅속에 박혀 있던 데는 흙을 가르며 나온다 */ if (d > -grow && !(b.sunk && d > s[3] * 2)) put(N, Math.min(d, 0.05), sqrt(mud * b.mu), 'g' + i, { g: 1 });
         }
         for (const [j, o] of by) {
             const go = R[j].go,
               cx = x - o.c[0] - (go ? go[0] * time : 0),
               cy = py - o.c[1] - (go ? go[1] * time : 0),
               cz = z - o.c[2] - (go ? go[2] * time : 0);
-            if (cx * cx + cy * cy + cz * cz > (o.r + s[3]) * (o.r + s[3])) continue;
-            const h = meet(o, cx, cy, cz, s[3]);
-            if (h) put(h.n, Math.min(h.d, 0.02), sqrt((R[j].rub ?? 0.6) * b.mu), 's' + i + ' ' + j, { s: j }, go);
+            if (cx * cx + cy * cy + cz * cz > (o.r + s[3] + grow) * (o.r + s[3] + grow)) continue;
+            const h = meet(o, cx, cy, cz, s[3] + grow);
+            if (h) put(h.n, Math.min(h.d - grow, 0.02), sqrt((R[j].rub ?? 0.6) * b.mu), 's' + i + ' ' + j, { s: j }, go);
           }
       }
+      return L;
+    };
+    for (let n = 0; n < PASS; n++) {
+      const L = contacts();
       if (!L.length) return;
-      if (!n) strikes(b, i, L);
+      if (!n) strikes(b, i, L, () => contacts(ROUGH));
       for (const [r, N] of L) hold(b, r, N);
       if (L.length === 1) {
         const [r, N, d, mu, , what, go] = L[0];

@@ -319,7 +319,7 @@ test('놓인 것을 옆으로 치는 것도 사람을 치는 것과 같은 부�
 });
 test('휘두른 것도 던진 것도 떨어진 것도 제 겉의 단단함으로 닿는다. 짚단은 살보다 무르고 돌은 단단하다', () => {
   const kinds = { ...more.kinds, 짚단: { mat: '마른풀', parts: [{ block: [0, 0.1, 0], h: [0.2, 0.1, 0.2] }], fill: 0.4 }, 돌덩이: { mat: '돌', parts: [{ block: [0, 0.03, 0], h: [0.1, 0.03, 0.05] }] } },
-    mats = { ...more.mats, 마른풀: { soft: 1, dens: 150, hard: 8e6 }, 돌: { dens: 2500, hard: 1e9, hold: 6e6, stiff: 5.2e10 } };
+    mats = { ...more.mats, 마른풀: { soft: 1, dens: 150, hard: 8e6, pile: { hard: 3e4, solid: 1500 } }, 돌: { dens: 2500, hard: 1e9, hold: 6e6, stiff: 5.2e10 } };
   const run = (tool, thrown) => {
     const w = world([man(1, [0, 0, 0]), man(2, [0, 0, thrown ? 1.2 : 0.6], { dir: [0, -1] })], [{ kind: tool, at: { p: [0.3, 0, 0.1] } }], { 1: [[grip([0.3, 0, 0.1], tool), thrown ? force({ hand: 0 }, [0, 0.05, 1], 1, 1, { let: 1 }) : force({ face: 2, p: [0, 0, 0.6] }, [0, 0, 1], 1, 1, { with: 0 }), rest(99)]] }, { more: { ...more, kinds, mats } });
     w.run(6);

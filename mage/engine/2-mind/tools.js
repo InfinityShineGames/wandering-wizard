@@ -1,12 +1,13 @@
 // 할 일을 고를 때 어느 갈래나 함께 쓰는 자: 가는 데 드는 것, 있다고 믿는 것들, 안 됐던 데, 걸음과 손의 차례
-import { gap } from './memory.js';
+import { gap, odds as again } from './memory.js';
+import { clear, FAR as SIGHT } from '../0-kernel/sight.js';
 import { make as people } from './people.js';
 import { jams } from './jam.js';
 import { make as foods } from './food.js';
 import { once } from './once.js';
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 // 아직 꺼려지는 일인가. 적힌 때가 지난 것은 몇 번째인지를 셀 때만 쓴다
-export const live = (m, f) => f.sour === undefined || m.t - f.t < f.sour;
+export const live = (m, f) => (f.k !== undefined ? m.t - f.t < 7200 : f.sour === undefined || m.t - f.t < f.sour);
 const x15 = (v) => v * Math.sqrt(v);
 // 못 견디게 된 만큼 0 ~ 100. 18까지는 아무렇지 않다. 지금 엔진의 식
 export const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82) * 100);
@@ -14,23 +15,24 @@ export const press = (v) => (v <= 18 ? 0 : ((v - 18) / 82) * ((v - 18) / 82) * 1
 export const drowse = (m, dark) => press(m.self.g.sleepy) * (0.3 + 0.7 * dark) + press(m.self.g.tired) * 0.3;
 // 무엇이든 일어나 손을 대는 수고. 필요와 같은 자로 잰 값이고 어느 갈래나 이것으로 견준다. 잠정
 export const BOTHER = 3;
-// 다니며 둘레의 땅을 눈에 익힌 거리(m). 잠정
-const ROUND = 12,
-  /* 길을 물어보는 안 본 데의 수. 걸어서 못 갈 데는 금방 알 수 있어 많아도 된다 */ FAR = 60;
+/* 선 사람의 눈 높이(m). 길을 물어보는 안 본 데의 수. 걸어서 못 갈 데는 금방 알 수 있어 많아도 된다 */ const EYE = 1.55,
+  FAR = 60;
 export const make = (C, M, W) => {
-  // 처음부터 아는 칸: 다니는 데와 잠자리에서 둘러보이는 바닥. 마음에는 다니는 데만 적혀 있고 칸은 여기서 센다. 외운 것이라 저장하지 않는다
-  const KNEW = new WeakMap();
+  // 처음부터 아는 칸: 여태 다니던 데와 잠자리에 서서 둘러보면 보이는 바닥. 벽 너머는 못 봤다. 마음에는 다니던 데만 적혀 있고 칸은 여기서 센다. 외운 것이라 저장하지 않는다
+  // 살면서 새로 다니게 된 데(fresh)의 둘레는 그때 제 눈으로 본 만큼만 안다(m.when)
+  const KNEW = new Map();
   const knew = (m) => {
-    const c = KNEW.get(m.places);
-    if (c && c.n === m.places.length) return c.A;
+    const L = [...m.places.filter((o) => !o.fresh).map((o) => o.p), ...(m.bed === null ? [] : [C.first[m.bed].p])],
+      key = JSON.stringify(L),
+      c = KNEW.get(key);
+    if (c) return c;
     const n = C.rows * C.rows,
-      A = new Uint8Array(n),
-      L = [...m.places.map((o) => [o.p, (o.r ?? 1.5) + ROUND]), ...(m.bed === null ? [] : [[C.first[m.bed].p, ROUND]])];
+      A = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const p = C.midAt(i);
-      if (L.some(([q, r]) => (p[0] - q[0]) * (p[0] - q[0]) + (p[2] - q[2]) * (p[2] - q[2]) < r * r)) A[i] = 1;
+      if (L.some((q) => gap(p, q) < SIGHT && clear(C.see, [q[0], q[1] + EYE, q[2]], [p[0], (p[1] ?? 0) + 0.05, p[2]], null))) A[i] = 1;
     }
-    KNEW.set(m.places, { n: m.places.length, A });
+    KNEW.set(key, A);
     return A;
   };
   const aware = (m, c) => m.when[c] !== undefined || knew(m)[c] === 1;
@@ -63,6 +65,10 @@ export const make = (C, M, W) => {
     for (const f of m.fails) if (f.do === what && live(m, f) && (like === undefined || f.like === like) && Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3) return true;
     return false;
   };
+  // 거기서(p. 없으면 어디서든) 안 됐던 몸짓을 다시 하려면 몇 번쯤 해야 될 것 같나
+  const odds = (m, what, p, like) => Math.max(1, ...m.fails.filter((f) => f.do === what && f.k !== undefined && (like === undefined || f.like === like) && (!p || Math.abs(f.p[0] - p[0]) + Math.abs(f.p[2] - p[2]) < 0.3)).map((f) => again(f, m.t)));
+  // 해 봤는데 내다본 만큼 나아지지 않았던 일을 다시 하려면 몇 번쯤 해야 될 것 같나
+  const spent = (m, what, key) => ((f) => (f ? again(f, m.t) : 1))(m.tried?.[what + JSON.stringify(key)]);
   // 본 데와 맞닿은 안 본 데. 가까운 것부터. 낯선 땅에 온 사람은 여기로 나아간다
   const edge = (m) => {
     const N = C.rows,
@@ -136,5 +142,5 @@ export const make = (C, M, W) => {
   };
   // 우리 것이거나 써도 되는 것. 낯선 데 놓인 것도
   const mine = (m, L) => L.filter((o) => who.shy(m, o) === 0);
-  return { ...foods(C), crave, lose, mine, cost, stock, edge, roam, sour, free, go, gap, who, plant, uproot, reply, visit, larder };
+  return { ...foods(C), crave, lose, mine, cost, stock, edge, roam, sour, odds, spent, free, go, gap, who, plant, uproot, reply, visit, larder };
 };

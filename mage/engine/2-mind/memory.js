@@ -15,6 +15,14 @@ const TRUST = { stand: 60, sit: 1800, kneel: 600, crawl: 30, lie: 28800 },
   /* 이만큼 머물렀으면(초) · 다니는 데에서 이만큼 떨어졌으면(m) 새로 다니는 데다. 잠정 */ STAY = 300,
   APART = 3;
 const stays = (q, t) => t - q.t < (TRUST[q.pose] ?? 60);
+// 안 됐던 것을 다시 하려면 몇 번쯤 해야 될 것 같나. 같은 데서 같은 것을 하면 같은 일이 난다. 그사이 무엇이 달라져 이제는 될 수도 있는 만큼은 지난 때를 따라 는다(반이 되는 데 SOUR). 안 된 수(k)만큼 곱한다
+export const odds = (f, t) => {
+  const b = 1 + SOUR / Math.max(1, t - f.t);
+  let r = 1,
+    k = Math.max(0, f.k);
+  for (; k >= 1 && r < 1e9; k--) r *= b;
+  return r * (1 + (b - 1) * Math.min(1, k));
+};
 export const make = (C) => {
   const F = foods(C);
   // 믿는 벽들로 눈길이 막히나
@@ -34,11 +42,10 @@ export const make = (C) => {
       m.light = v.light;
       m.self = v.self;
       m.movers = v.movers;
-      m.fails = m.fails.filter((f) => v.t - f.t < Math.max(SOUR, 2 * (f.sour ?? 0)));
-      /* 해 봤는데 안 됐다. 거기서 거듭 안 될수록 오래 기억한다 */ const balk = (f) => {
-        const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && gap(o.p, f.p) < SAME),
-          k = was?.k === undefined ? 0 : was.k + 1;
-        m.fails = [...m.fails.filter((o) => o !== was), { ...f, t: v.t, k, sour: SOUR * (1 << Math.min(5, k)) }];
+      m.fails = m.fails.filter((f) => (f.k !== undefined ? odds(f, v.t) > 1.1 : v.t - f.t < Math.max(SOUR, f.sour ?? 0)));
+      /* 해 봤는데 안 됐다. 몇 번이나 그랬는지와 마지막 때를 적는다. 언제 다시 할지는 정하지 않는다: 될 가망이 준 만큼 드는 것이 늘 뿐이다(odds) */ const balk = (f) => {
+        const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && gap(o.p, f.p) < SAME);
+        m.fails = [...m.fails.filter((o) => o !== was), { ...f, t: v.t, k: 1 + (was?.k ?? 0) }];
       };
       for (const d of v.did) {
         const g = d.act;
@@ -73,7 +80,7 @@ export const make = (C) => {
         /* 힘을 써도 꿈쩍 않는다. 그 연장으로는 안 되는 것이다 */ if (g.do === 'force' && g.on?.p && d.no && !d.cut) balk({ do: 'force', p: g.on.p, like: g.on.like, by: g.with?.like ?? '-' });
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) balk({ do: g.pose === 'stand' ? 'up' : 'pose', p: g.at ?? v.self.p });
       }
-      /* 먹고 마시고 쉰 데는 다니는 데가 된다. 처음 온 사람도 이렇게 제 데가 생긴다 */ for (const d of v.did) if ((d.do === 'gulp' && d.n > 0) || (d.do === 'rest' && d.sec > STAY)) if (!m.places.some((o) => gap(o.p, d.at) < APART + (o.r ?? 0))) m.places = [...m.places, { p: d.at, r: 1.5 }];
+      /* 먹고 마시고 쉰 데는 다니는 데가 된다. 처음 온 사람도 이렇게 제 데가 생긴다 */ for (const d of v.did) if ((d.do === 'gulp' && d.n > 0) || (d.do === 'rest' && d.sec > STAY)) if (!m.places.some((o) => gap(o.p, d.at) < APART + (o.r ?? 0))) m.places = [...m.places, { p: d.at, r: 1.5, fresh: 1 }];
       /* 삼키기 앞의 몸. 먹고 나서 달라진 만큼을 여기에 견준다 */ if (v.self.act?.do !== 'gulp') m.ate = { hunger: v.self.g.hunger, thirst: v.self.g.thirst };
     },
     // 둘러본 것

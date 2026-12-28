@@ -23,7 +23,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
   const airs = (o, fill, thick) => {
     const m = mat(o),
       f = Math.min(1, fill);
-    if (!m.soft && !kinds[o.kind].flows) return [(1 - f) * (1 - f), 0];
+    if (!m.soft && !things.form(o.k).flows) return [(1 - f) * (1 - f), 0];
     const w = Math.max(0, 1 - f * (1 - ((m.sip ?? 0) * (1 - (o.s.wet ?? 0)) * (m.dens ?? 1000)) / 1000));
     return w < 1e-3 ? [0, 0] : [1, thick / (w * Math.sqrt(w))];
   };
@@ -96,7 +96,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
       if (q.k === k || bound.includes(q.k) || !things.still(q.k) || (body && !flesh) || q.at.hung !== undefined || q.at.twig !== undefined) continue;
       const K = kinds[q.kind],
         all = K.fill ?? 1;
-      if (K.flows) {
+      if (things.form(q.k).flows) {
         if (mat(q).boils) continue;
         const g = mound(q, own, Math.max(1e-6, top));
         if (g?.over) over.push({ k: q.k, gap: 0, thick: g.over, fill: all });
