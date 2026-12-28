@@ -4,6 +4,7 @@ import { make as gridOf, matters } from '../0-kernel/grid.js';
 import { index, floorCells, points } from '../0-kernel/sight.js';
 import { heightAt } from '../0-land/height.js';
 import { make as landOf } from './land.js';
+import { make as loreOf } from './lore.js';
 // 이보다 작은 것 뒤는 보인다. 법칙과 같은 값
 const HIDES = 0.6;
 export const make = (known) => {
@@ -48,7 +49,7 @@ export const make = (known) => {
   }
   grid.all();
   const bars = first.filter((o) => o.bars).map((o) => o.i);
-  return {
+  const C = {
     kinds,
     land: landOf(known),
     /* 하늘에서 오는 물 · 타고 남는 것 · 물이 새는 재질 */ rain: ground.rain,
@@ -89,4 +90,5 @@ export const make = (known) => {
     HIDES,
     can: (kind, use) => !!kinds[kind]?.use?.includes(known.uses[use]),
   };
+  return { ...C, /* 겪어서 아는 것 */ lore: known.lived ? loreOf(C, known.lived) : null };
 };

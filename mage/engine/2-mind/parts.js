@@ -16,6 +16,7 @@
 // 때가 되면 떠올릴 것이 있으면 차례와 함께 { mind: 초 }를 낸다. 그 초에 near 가 불린다
 import { make as body } from './parts/body.js';
 import { make as yields } from './parts/yield.js';
+import { make as life } from './parts/life.js';
 // 묶음마다 제 자리에 불러오는 줄을 더한다
 // 말과 사이:
 import { make as talk } from './parts/talk.js';
@@ -40,6 +41,7 @@ import { make as airing } from './parts/airing.js';
 // 병과 짐승:
 export const PARTS = {
   yields,
+  life,
   body,
   // 묶음마다 제 자리에 한 줄씩 더한다
   // 말과 사이: talk 가 앞이다. 들은 말과 눈앞의 일을 알아듣고 m.heard 와 m.saw 에 적어 두면 뒤의 다섯이 읽는다
