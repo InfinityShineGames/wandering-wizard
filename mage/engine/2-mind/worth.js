@@ -22,11 +22,18 @@ export const pile = (x, r, n) => {
 };
 // 한 번 채우는 데 K 가 들고 느낌이 분마다 r 씩 오를 때 가장 싸게 사는 법 { at 그때의 느낌, every 몇 분마다, c 분마다 드는 것 }
 // 그때의 못 견디는 만큼이 곧 c 다. 지금 못 견디는 것이 c 를 넘으면 갈 때다
-export const cycle = (K, r) => {
+const cycle = (K, r) => {
   if (!(r > 0) || !(K > 0)) return { at: 0, every: Infinity, c: 0 };
   const at = Math.min(100, root4((4e4 * K * r) / 3)),
     every = at / r;
   return { at, every, c: K / every + (at * at * at) / 4e4 };
+};
+// 한 번 채울 때마다 해 B 가 함께 온다고 믿을 때. 앓는 것은 끝이 있어서(room 분마다), 자주 해서 줄곧 앓는 것보다 더 잃지는 않는다. 둘 가운데 싼 쪽
+export const tour = (K, B, r, room) => {
+  const a = cycle(K + B, r);
+  if (!(B > 0)) return a;
+  const b = cycle(K, r);
+  return b.c + room < a.c ? { ...b, c: b.c + room } : a;
 };
 // 1분 걷는 데 드는 것: 오른 지침이 다음 잠까지, 그리고 그 잠이 풀 때까지 남아 못 견디는 만큼 + 타고난 귀찮음. left 잠까지 남은 분
 // up 걸으면 서 있을 때보다 분마다 더 지치는 만큼, down 누워 자면 분마다 풀리는 만큼. 둘 다 겪은 줄에서 온다(lore 의 bare). 뒤에 적힌 두 수는 사는 일(parts/life.js)이 넘겨줄 때까지만 있다

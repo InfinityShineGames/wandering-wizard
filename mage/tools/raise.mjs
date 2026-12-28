@@ -1,11 +1,14 @@
 // 겪어 재기: 이 땅에 있는 것들을 빈 땅에 놓아 보고, 곁에서 지켜본 사람의 눈과 몸으로 달라지는 것을 적는다 (docs/MIND.md 4-2)
-//   node tools/raise.mjs <땅> [몫/모두]   → run/raise/<땅>-<몫>.json. 모두 모이면 node tools/raise.mjs <땅> join → engine/0-land/<땅>/lived.json
+//   node tools/raise.mjs <땅> again [갈래] [body] [N초]   engine/test/lived.json 이 겪던 것들을 지금 법칙으로 다시 겪어 거기에 넣는다. body 는 몸에 대는 줄만
+//   node tools/raise.mjs <땅> all [갈래] [body] [N초]     그 땅의 모두를 겪어 engine/0-land/<땅>/lived.json 에 넣는다. 오래 걸린다. N초만 하고 멈춘 뒤 다시 부르면 이어서 한다
+//   겪은 때의 법칙 지문도 함께 적는다(engine/test/stamp.js). 법칙이 바뀌면 적어 두던 것을 버리고 처음부터 한다
 // 무엇을 무엇에 댈지 사람이 고르지 않는다. 같은 재질과 비슷한 크기로 묶고, 묶음마다 처음 모습마다 모두 댄다
 // 재질의 숫자는 묶을 때만 쓰고, 적는 것은 모두 지각이 준 값이다
 import { world, man, rest } from '../engine/test/kit.js';
 import { wild, ground } from '../engine/test/kit4.js';
 import { load } from '../engine/0-land/load.js';
 import { boxOf, bounds } from '../engine/0-kernel/shape.js';
+import { changed, likesOf, stamp } from '../engine/test/stamp.js';
 const HOUR = 3600,
   FAR = 6;
 // 하루의 어느 때, 어떤 하늘
@@ -51,12 +54,11 @@ export const make = (land, only) => {
     };
     if (b) at(b, spot());
     const eye = me ? [0, 0, 0] : [0, 0, 2.4],
-      w = world([man(1, eye, { dir, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body, sore: undefined } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), rest(1e7)]] }, { look: 1, ground: ground(), think: () => 0, more: wild(air, { kinds: K.kinds, truth: B.kinds, top: { first: S, start: hour * HOUR, turns: B.turns, why: { ...B.why } } }) }),
+      w = world([man(1, eye, { dir, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), rest(1e7)]] }, { look: 1, ground: ground(), think: () => 0, more: wild(air, { kinds: K.kinds, truth: B.kinds, top: { first: S, start: hour * HOUR, turns: B.turns, why: { ...B.why } } }) }),
       { own, sub } = w.bench,
       T = own.things.read,
       I = T.all().filter((o) => o.kind !== '사람').map((o) => o.k),
       t0 = own.time.read.now();
-    /* 배긴 몸에서 시작해야 무엇에서 풀리는지 겪는다 */ if (me && a.body?.sore) sub.submit([['bodies.need', w.k(1), { sore: a.body.sore }]], 0);
     [me ? null : a, b].filter(Boolean).forEach((o, i) => {
       if (o.lit) own.fire.do.light({ k: I[me && !i ? 0 : i], t: t0 });
     });
@@ -170,19 +172,25 @@ export const states = (R) => {
 };
 const /* 덮어 두고 걷어 보기까지(초) */ LONG = 6 * HOUR,
   /* 몸에 댈 때: 곁에 앉기 · 그 위에 눕기 · 덮고 눕기 */ BODY = { hunger: 50, thirst: 50, tired: 50, sleepy: 60, cold: 40, sore: 40 };
-if (process.argv[1]?.endsWith('raise.mjs')) {
-  const land = process.argv[2] ?? 'brook',
-    [part, all] = (process.argv[3] ?? '0/1').split('/').map(Number),
-    only = process.argv[4]?.split(','),
-    /* 몸에 대는 줄만 다시 잰다 */ bodyOnly = process.argv[5] === 'body',
-    R = make(land, only),
-    S = states(R),
-    things = [],
-    body = [],
-    hands = [],
-    t0 = Date.now(),
-    mine = (i) => i % all === part;
-  console.error(S.length, '모습');
+// 누우면 얼마 뒤에 잠들어 얼마나 자나 [초, 초]
+const NIGHT = 14 * HOUR,
+  nap = (T) => {
+    const a = T.find(([, l]) => l.sleeps)?.[0],
+      e = T.find(([t, l]) => t > a && !l.sleeps)?.[0];
+    return a === undefined ? {} : { sleep: [a, (e ?? NIGHT) - a] };
+  };
+// 겪는 일을 모습 하나의 몫(piece)과 맨몸의 몫(bare)으로 나눈다. 따로 해서 합쳐도 한 번에 한 것과 같다
+const work = (Q, S) => {
+  const R = {
+    ...Q,
+    /* 겪다가 세계가 멈추면 무엇을 겪던 것인지 댄다 */ trial: (o) => {
+      try {
+        return Q.trial(o);
+      } catch (e) {
+        throw new Error(`${JSON.stringify([o.a.like === 'me' ? '몸' : o.a, o.b, o.put, o.sky, o.pose].filter(Boolean))} 를 겪다가 세계가 멈춤: ${e.message.slice(0, 120)} ${/(\w+\.js:\d+)/.exec(e.stack)?.[1] ?? ''}`);
+      }
+    },
+  };
   const alone = new Map(),
     base = (o, sec) => {
       const k = JSON.stringify([o, sec]);
@@ -206,8 +214,11 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
       }
       return L.length ? { then: L } : {};
     };
-  S.forEach((a, i) => {
-    if (!mine(i)) return;
+  const piece = (i, bodyOnly) => {
+    const a = S[i],
+      things = [],
+      body = [],
+      hands = [];
     if (!bodyOnly) for (const sky of ['낮', '비']) {
       const l = R.tell(sky === '낮' ? null : base({ a, sky: '낮' }, 2 * HOUR), base({ a, sky }, 2 * HOUR), 2 * HOUR);
       if (l.length) things.push({ a: i, sky, l, ...then(base({ a, sky }, 2 * HOUR), a, i) });
@@ -234,8 +245,7 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
       put = (o, x, sec) => {
         const T = R.trial({ a: me, b: a, ...o, sec });
         if (o.does && !T.sec) return 0;
-        const
-          l = R.tell(base({ a: me, pose: o.pose, sky: o.sky }, sec), T, sec);
+        const l = R.tell(base({ a: me, pose: o.pose, sky: o.sky }, sec), T, sec);
         if (l.length) body.push({ b: i, ...x, ...(T.sec ? { sec: T.sec } : {}), l });
         return l.length;
       },
@@ -245,28 +255,96 @@ if (process.argv[1]?.endsWith('raise.mjs')) {
     put({ pose: 'stand', sky: '낮', put: { gap: 0.1 }, does: flows ? [{ act: { do: 'gulp', what: { p, like: a.like }, n: 0.5 } }] : [{ act: { do: 'join', how: 'grip', what: { p, like: a.like }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: a.like }, n: 1 } }] }, { do: 'gulp', n: flows ? 0.5 : 1 }, 4 * HOUR);
     for (let gap = 0.4; gap < 7 && put({ pose: 'sit', sky: '밤', put: { gap } }, { gap }, HOUR); gap *= 2);
     if (!flows) {
-      put({ pose: 'lie', sky: '밤', put: { under: 1 } }, { under: 1 }, 4 * HOUR);
-      put({ pose: 'lie', sky: '밤', put: { over: 1 } }, { over: 1 }, 4 * HOUR);
+      /* 무엇을 깔고 덮느냐에 따라 얼마나 자는지도 다르다. 하룻밤을 다 재고, 느낌은 네 시간까지로 센다 */ const night = base({ a: me, pose: 'lie', sky: '밤' }, NIGHT);
+      for (const x of [{ under: 1 }, { over: 1 }]) {
+        const T = R.trial({ a: me, b: a, pose: 'lie', sky: '밤', put: x, sec: NIGHT }),
+          l = R.tell(night, T, 4 * HOUR);
+        if (l.length || JSON.stringify(nap(T)) !== JSON.stringify(nap(night))) body.push({ b: i, ...x, l, ...nap(T) });
+      }
     }
-    console.error(i, a.g, a.as, things.length, body.length, Math.round((Date.now() - t0) / 1000) + '초');
-  });
-  /* 아무것도 없을 때의 몸 */ if (part === 0)
+    return { things, body, hands };
+  };
+  // 아무것도 없을 때의 몸, 뱃속의 것을 내놓기
+  const bare = () => {
+    const body = [];
     for (const pose of ['stand', 'sit', 'lie', 'go'])
       for (const sky of ['낮', '밤', '비']) {
-        /* 걷는 몸은 두 시간 내내 오간다 */ const o = { a: { like: 'me', body: BODY }, sky, ...(pose === 'go' ? { does: Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } })) } : { pose }) },
-          /* 누우면 얼마 뒤에 잠들어 얼마나 자나 */ Z = pose === 'lie' ? R.trial({ ...o, sec: 14 * HOUR }).map(([t, l]) => [t, l.sleeps]) : [],
-          a = Z.find(([, s]) => s)?.[0],
-          e = Z.find(([t, s]) => t > a && !s)?.[0];
-        body.push({ pose, sky, l: R.tell(null, R.trial({ ...o, sec: 2 * HOUR }), 2 * HOUR), ...(a === undefined ? {} : { sleep: [a, (e ?? 14 * HOUR) - a] }) });
+        /* 걷는 몸은 두 시간 내내 오간다 */ const o = { a: { like: 'me', body: BODY }, sky, ...(pose === 'go' ? { does: Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } })) } : { pose }) };
+        body.push({ pose, sky, l: R.tell(null, R.trial({ ...o, sec: 2 * HOUR }), 2 * HOUR), ...(pose === 'lie' ? nap(base(o, NIGHT)) : {}) });
       }
-  /* 뱃속의 것을 내놓는다 */ if (part === 0) {
     /* 하루를 두어 뱃속에 쌓이게 한 뒤에 */ const o = { a: { like: 'me', body: { ...BODY, thirst: 5, hunger: 5 } }, step: 300 },
       wait = { act: { do: 'rest' }, for: 12 * HOUR },
       l = R.tell(R.trial({ ...o, sec: 13 * HOUR, does: [wait] }), R.trial({ ...o, sec: 13 * HOUR, does: [wait, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }] }), 13 * HOUR, 12 * HOUR - 300);
     body.push({ do: 'part', l });
+    /* 느낌마다 끝까지 간 채로 있으면 */ for (const g in BODY) {
+      const l = R.tell(R.trial({ a: { like: 'me', body: BODY }, pose: 'sit', sec: 2 * HOUR }), R.trial({ a: { like: 'me', body: { ...BODY, [g]: 100 } }, pose: 'sit', sec: 2 * HOUR }), 2 * HOUR);
+      if (l.length) body.push({ brink: g, l });
+    }
+    return { things: [], body, hands: [] };
+  };
+  return { look, piece, bare };
+};
+// 한 땅을 겪어 넣는다. 모습 하나를 마칠 때마다 run/raise 에 적어 두므로 끊겨도 이어진다. 법칙이 바뀌면 적어 둔 것을 안 쓴다
+//   again 은 engine/test/lived.json 이 겪던 것들만, all 은 그 땅의 모두(engine/0-land/<땅>/lived.json)
+const main = async ([land, how, ...rest]) => {
+  const fs = await import('node:fs'),
+    { spawn } = await import('node:child_process'),
+    { createHash } = await import('node:crypto'),
+    F = new URL(how === 'all' ? `../engine/0-land/${land}/lived.json` : '../engine/test/lived.json', import.meta.url),
+    D = new URL(`../run/raise/${land}-${how}/`, import.meta.url),
+    read = (u) => (fs.existsSync(u) ? JSON.parse(fs.readFileSync(u, 'utf8')) : null),
+    write = (name, o) => {
+      fs.writeFileSync(new URL(name + '.tmp', D), JSON.stringify(o));
+      fs.renameSync(new URL(name + '.tmp', D), new URL(name, D));
+    },
+    old = read(F),
+    only = how === 'all' ? undefined : likesOf(old, land),
+    likes = only ?? likesOf({ law: { all: 1 } }, land),
+    law = stamp(land, likes),
+    id = createHash('sha256').update(JSON.stringify(law)).digest('hex').slice(0, 12),
+    bodyOnly = rest.includes('body'),
+    [part, ways] = (rest.find((x) => /^\d+\/\d+$/.test(x)) ?? '/').split('/').map(Number),
+    /* 이만큼(초)만 하고 멈춘다. 다시 부르면 이어서 한다 */ LIMIT = 1000 * parseInt(rest.find((x) => /^\d+초$/.test(x)) ?? '1000000초'),
+    t0 = Date.now();
+  fs.mkdirSync(D, { recursive: true });
+  let st = read(new URL('states.json', D));
+  if (st?.id !== id) {
+    const Q = make(land, only),
+      S = states(Q);
+    st = { id, S, look: work(Q, S).look };
+    write('states.json', st);
   }
-  const fs = await import('node:fs');
-  fs.mkdirSync(new URL('../run/raise/', import.meta.url), { recursive: true });
-  fs.writeFileSync(new URL(`../run/raise/${land}${only ? '-toy' : ''}-${part}.json`, import.meta.url), JSON.stringify({ look, things, body, hands }));
-  console.log(things.length, body.length, hands.length, '줄', Math.round((Date.now() - t0) / 1000) + '초');
-}
+  const jobs = [...st.S.keys(), 'bare'],
+    name = (i) => `${i}${bodyOnly && i !== 'bare' ? '-body' : ''}.json`,
+    /* 다 겪은 것이 있으면 몸의 줄은 거기 있다 */ got = (i) => [name(i), `${i}.json`].map((n) => read(new URL(n, D))).find((o) => o?.id === id),
+    todo = () => jobs.filter((i) => !got(i));
+  if (ways) {
+    const { piece, bare } = work(make(land, only), st.S);
+    for (const i of todo().filter((_, k) => k % ways === part)) {
+      if (Date.now() - t0 > LIMIT) break;
+      try {
+        write(name(i), { id, ...(i === 'bare' ? bare() : piece(i, bodyOnly)) });
+      } catch (e) {
+        console.log('안 됨', i, e.message);
+      }
+    }
+    return;
+  }
+  const n = +(rest.find((x) => /^\d+$/.test(x)) ?? 2),
+    before = todo().length;
+  if (before) await Promise.all(Array.from({ length: n }, (_, k) => new Promise((go) => spawn(process.execPath, [new URL(import.meta.url).pathname, land, how, `${k}/${n}`, `${Math.max(1, Math.round((LIMIT - (Date.now() - t0)) / 1000))}초`, ...(bodyOnly ? ['body'] : [])], { stdio: 'inherit' }).on('close', go))));
+  const left = todo();
+  console.log(`${land} 모습 ${st.S.length}가지 · 이번에 겪은 몫 ${before - left.length} · 남은 몫 ${left.length} · ${Math.round((Date.now() - t0) / 1000)}초`);
+  if (left.length) return (process.exitCode = 3);
+  if (changed(law, stamp(land, likes)).length) throw new Error('겪는 동안 법칙이 바뀌었다. 다시 한다');
+  if (bodyOnly && JSON.stringify(st.look) !== JSON.stringify(old?.look)) throw new Error('겪은 것들의 처음 모습이 달라졌다. body 를 빼고 모두 다시 겪어야 한다');
+  const P = jobs.map(got),
+    out = { look: st.look, things: bodyOnly ? old.things : P.flatMap((o) => o.things), body: P.flatMap((o) => o.body), hands: bodyOnly ? old.hands : P.flatMap((o) => o.hands), law: { ...(how === 'all' ? { all: 1 } : {}), things: bodyOnly ? old.law?.things : law, body: law } };
+  fs.writeFileSync(F, JSON.stringify(out));
+  for (const k of ['look', 'things', 'body', 'hands']) {
+    const A = new Set((old?.[k] ?? []).map((r) => JSON.stringify(r))),
+      B = new Set(out[k].map((r) => JSON.stringify(r)));
+    console.log(k, A.size, '→', B.size, '줄 · 달라졌거나 새로 생긴 줄', [...B].filter((r) => !A.has(r)).length, '· 없어진 줄', [...A].filter((r) => !B.has(r)).length);
+  }
+};
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) await main(process.argv.slice(2));

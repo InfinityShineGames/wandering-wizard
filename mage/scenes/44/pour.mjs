@@ -1,6 +1,6 @@
 // 마른 옷 위에 물을 조금 쏟는다: 옷이 다 머금으면 쏟은 물이 없어지는데 또 없애려다 세계가 멈춘다
-import { scene } from '../engine/test/kit4.js';
-import { man, rest } from '../engine/test/kit.js';
+import { scene } from '../../engine/test/kit4.js';
+import { man, rest } from '../../engine/test/kit.js';
 const grip = (p, like) => ({ act: { do: 'join', how: 'grip', what: { p, like }, n: 1 } });
 for (const [n, cloth] of [[0.05, 1], [0.2, 1], [0.5, 1], [1, 1], [4, 1], [0.2, 0]]) {
   let w; try {

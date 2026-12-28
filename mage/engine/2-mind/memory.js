@@ -34,7 +34,12 @@ export const make = (C) => {
       m.light = v.light;
       m.self = v.self;
       m.movers = v.movers;
-      m.fails = m.fails.filter((f) => v.t - f.t < Math.max(SOUR, f.sour ?? 0));
+      m.fails = m.fails.filter((f) => v.t - f.t < Math.max(SOUR, 2 * (f.sour ?? 0)));
+      /* 해 봤는데 안 됐다. 거기서 거듭 안 될수록 오래 기억한다 */ const balk = (f) => {
+        const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && gap(o.p, f.p) < SAME),
+          k = was?.k === undefined ? 0 : was.k + 1;
+        m.fails = [...m.fails.filter((o) => o !== was), { ...f, t: v.t, k, sour: SOUR * (1 << Math.min(5, k)) }];
+      };
       for (const d of v.did) {
         const g = d.act;
         /* 길의 끝에 못 닿았다: 선 데 앞이 막힌 것이다(사람에게 막히면 끊긴 것으로 온다) */ if (g.do === 'go' && g.path && !d.cut) {
@@ -53,20 +58,20 @@ export const make = (C) => {
           }
         }
         /* 손을 뻗었는데 빈손이다: 거기 그것이 없더라 */ if (g.how === 'grip' && !d.got.length && !d.cut) {
-          m.fails.push({ do: 'grip', p: g.what.p, like: g.what.like, t: v.t });
+          balk({ do: 'grip', p: g.what.p, like: g.what.like });
           /* 닿았는데 못 든 것이면 거기 있는 것이다 */ if (!v.felt.some((f) => f.what === 'heavy')) less(m, g.what, Infinity, v.t);
         }
         if (g.how === 'grip') for (const x of d.got) less(m, { ...g.what, like: x.like }, x.n, v.t);
         /* 하나도 못 삼켰다 */ if (g.do === 'gulp' && !d.cut && !(d.n > 0)) {
-          m.fails.push({ do: 'gulp', p: g.what.p ?? v.self.p, like: g.what.like, t: v.t });
+          balk({ do: 'gulp', p: g.what.p ?? v.self.p, like: g.what.like });
           /* 혼자 쥔 손에 그대로 있고 배도 안 찼는데 안 넘어갔으면, 이대로는 못 먹는 것이다 */ if (v.self.belly < STUFFED && v.self.hands.some((h) => h.like === g.what.like && !h.with)) F.tried(m, g.what.like, v.t);
         } else if (g.do === 'gulp' && d.n > 0) {
           F.tried(m, g.what.like);
           if (m.ate) F.felt(m, g.what.like, m.ate, v.self.g, d.n);
         }
-        /* 떠 담으려는데 안 떠졌으면 거기 그것이 없는 것이고, 놓으려는데 안 놓였으면 그 자리가 안 되는 것이다 */ if (g.how === 'lay' && d.no && !d.cut) m.fails.push(g.what.p ? { do: 'grip', p: g.what.p, like: g.what.like, t: v.t } : { do: 'lay', p: g.to.p ?? g.to.in?.p ?? v.self.p, t: v.t });
-        /* 힘을 써도 꿈쩍 않는다. 그 연장으로는 안 되는 것이다 */ if (g.do === 'force' && g.on?.p && d.no && !d.cut) m.fails.push({ do: 'force', p: g.on.p, like: g.on.like, by: g.with?.like ?? '-', t: v.t });
-        if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) m.fails.push({ do: 'pose', p: g.at ?? v.self.p, t: v.t });
+        /* 떠 담으려는데 안 떠졌으면 거기 그것이 없는 것이고, 놓으려는데 안 놓였으면 그 자리가 안 되는 것이다 */ if (g.how === 'lay' && d.no && !d.cut) balk(g.what.p ? { do: 'grip', p: g.what.p, like: g.what.like } : { do: 'lay', p: g.to.p ?? g.to.in?.p ?? v.self.p });
+        /* 힘을 써도 꿈쩍 않는다. 그 연장으로는 안 되는 것이다 */ if (g.do === 'force' && g.on?.p && d.no && !d.cut) balk({ do: 'force', p: g.on.p, like: g.on.like, by: g.with?.like ?? '-' });
+        if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) balk({ do: g.pose === 'stand' ? 'up' : 'pose', p: g.at ?? v.self.p });
       }
       /* 먹고 마시고 쉰 데는 다니는 데가 된다. 처음 온 사람도 이렇게 제 데가 생긴다 */ for (const d of v.did) if ((d.do === 'gulp' && d.n > 0) || (d.do === 'rest' && d.sec > STAY)) if (!m.places.some((o) => gap(o.p, d.at) < APART + (o.r ?? 0))) m.places = [...m.places, { p: d.at, r: 1.5 }];
       /* 삼키기 앞의 몸. 먹고 나서 달라진 만큼을 여기에 견준다 */ if (v.self.act?.do !== 'gulp') m.ate = { hunger: v.self.g.hunger, thirst: v.self.g.thirst };

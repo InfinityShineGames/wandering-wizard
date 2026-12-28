@@ -28,20 +28,20 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
       m = truth.mats[truth.kinds[o.kind]?.rind?.mat ?? things.form(k).parts[i]?.mat ?? kinds[o.kind].mat];
     return m.soft ? LIMP : firmness(m, o.s.wet ?? 0, o.s.heat ?? 20);
   };
-  // 맞은 조각이 껍데기로 버티나 { th 두께, shell 둥근 반지름, part 껍데기로 버티는 몫 }. 아니면 null. i 몇째 조각, l 그것의 자리에서 잰 맞은 점
+  // 맞은 조각이 껍데기로 버티나 { th 두께, shell 둥근 반지름, part 껍데기로 버티는 몫, stand 벽이 제 면을 따라 눌리는 몫 }. 아니면 null. i 몇째 조각, l dir 그것의 자리에서 잰 맞은 점과 쪽
   // 둥글게 이어진 벽은 껍데기다. 판판한 바닥과 옆은 모서리 가까이에서만 두 조각이 서로를 버티고, 가운데로 갈수록 그냥 판이다
   const WALLS = new WeakMap(),
-    rind = (k, i = 0, l) => {
+    rind = (k, i = 0, l, dir) => {
       const f = things.form(k),
         K = truth.kinds[things.of(k).kind]?.rind;
-      if (K) return { th: K.th, shell: Math.max(...f.boxes[i].h), part: 1 };
+      if (K) return { th: K.th, shell: Math.max(...f.boxes[i].h), part: 1, stand: 0 };
       if (f.flows) return null;
       if (!WALLS.has(f)) WALLS.set(f, f.boxes.length < 2 ? [] : wallsOf(f.boxes));
       const w = WALLS.get(f)[i];
       if (!w || !(w.curve || w.corners.length)) return null;
-      if (w.curve) return { th: w.th, shell: w.curve, part: 1 };
+      /* 벽의 겉을 치면 겉이 휘고, 벽을 따라 누르면 벽이 제 면으로 선다 */ if (w.curve) return { th: w.th, shell: w.curve, part: 1, stand: dir ? 1 - (w.n[0] * dir[0] + w.n[1] * dir[1] + w.n[2] * dir[2]) * (w.n[0] * dir[0] + w.n[1] * dir[1] + w.n[2] * dir[2]) : 0 };
       const d = l ? Math.min(...w.corners.map((j) => reachOf(f.boxes[j], l))) / (2 * w.th) : Infinity;
-      return { th: w.th, shell: w.mid, part: 1 / (1 + d * d) };
+      return { th: w.th, shell: w.mid, part: 1 / (1 + d * d), stand: 1 };
     };
   // 닿는 데의 둥근 반지름(m). 땅은 판판하다
   const round = (k, i = 0) => (k ? (rind(k, i)?.shell ?? Math.min(...things.form(k).boxes[i].h)) : Infinity);

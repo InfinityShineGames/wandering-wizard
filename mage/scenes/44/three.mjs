@@ -1,5 +1,5 @@
-// 흩뜨린 장면에서 사흘: node r34/three.mjs <씨> [날]
-import { spots, scat, tale } from '../engine/test/lives.js';
+// 흩뜨린 장면에서 사흘: node scenes/44/three.mjs <씨> [날]
+import { spots, scat, tale } from '../../engine/test/lives.js';
 const s = +process.argv[2], N = +(process.argv[3] ?? 3), w = scat(spots(s)), t0 = Date.now();
 let mh = 0, mt = 0, over = [], sore = 0, tired = 0;
 for (let h = 0; h < 24 * N; h++) {
