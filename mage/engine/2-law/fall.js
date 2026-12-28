@@ -71,7 +71,7 @@ export const make = (read, submit, truth, known) => {
       const E = plunge(things.kg(k), h, things.pose(k), { load: kg, bent: b.alive && !b.asleep && !s.sea ? legs(b) : 0 });
       for (const part of Object.keys(E)) if (E[part] > 1) ops.push(['blows.put', { on: k, p: things.at(k, time.now()).p, dir: [0, 1, 0], J: (E[part] * s.J) / J, P: 0, hard: s.hard, part, fell: 1, pair }]);
     }
-    if (ops.length) submit(ops, k);
+    return ops;
   };
   // 놓여만 있는 것인가: 이어지지도 박히지도 걸리지도 않아, 맞으면 밀려날 수 있는 것
   const loose = (k) => {
@@ -191,19 +191,16 @@ export const make = (read, submit, truth, known) => {
       if (from.gap(k, things.boxes(k, t), 0.05) === null && w[0][1] - p[1] >= GONE - 0.01) return leaves(o, p);
       const h = w[0][1] - p[1],
         base = from.base(k, p, o.at.q),
-        ops = [
-          ['things.move', k, o.n, o.at, things.seat(base, p, o.at.q, t)],
-          ['news.put', { t, kind: 'event', p, what: { like: o.kind, n: o.n, fell: h }, loud: Math.min(1, 0.05 * kg * h) }],
-        ];
-      submit(ops, k);
-      if (base) return plop(k, base, p, h);
+        /* 부딪힌 뒤에 앉는다: 흐르는 것은 앉으면 거기 있던 더미의 것이 되어 저는 없다 */ sits = (L) =>
+          submit([...L, ['things.move', k, o.n, o.at, things.seat(base, p, o.at.q, t)], ['news.put', { t, kind: 'event', p, what: { like: o.kind, n: o.n, fell: h }, loud: Math.min(1, 0.05 * kg * h) }]], k);
+      if (base) return void sits(plop(k, base, p, h));
       /* 땅에 닿기 앞에 몸에 부딪혔다 */ const low = Math.min(...things.boxes(k, t).map((b) => b.c[1] - b.e[1])),
         hit = flows(k) || low < (ground.y(p[0], p[2]) ?? -Infinity) + 0.03 ? null : under(k, p, t).find((b) => things.boxes(b.k, t).some((c) => Math.abs(c.c[1] + c.e[1] - low) < 0.03));
-      if (hit) return plop(k, hit.k, p, h);
+      if (hit) return void sits(plop(k, hit.k, p, h));
       /* 땅에 닿은 것의 빠르기는 물낯이나 땅에 닿기까지의 높이에서 나온다. 물이 얕아 다 못 받은 것은 바닥이 받는다 */ const top = ground.level(p[0], p[2]) ?? -Infinity,
         sea = top > p[1] + 0.03 || from.float.at(k, p) !== null,
         fell = w[0][1] - Math.max(p[1], sea ? top : -Infinity);
-      if (fell > 0.03) plop(k, 0, p, fell, sea);
+      sits(fell > 0.03 ? plop(k, 0, p, fell, sea) : []);
     },
   };
 };
