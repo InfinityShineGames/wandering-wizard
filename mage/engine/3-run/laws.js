@@ -82,8 +82,8 @@ export const SLOW = [
   ['blow', blow],
   // 불:
   ['burn', burn],
-  ['sear', sear],
   ['heat', heat],
+  ['sear', sear],
   // 익고 탐:
   ['bake', bake],
   // 썩음:

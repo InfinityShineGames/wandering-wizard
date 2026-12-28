@@ -1,9 +1,9 @@
 // 살이 뜨겁고 찬 것에 상하고 그것을 느끼는 것. 닿은 데의 온도와 그러고 있은 동안에서만 나온다. 까닭마다 뒤집은 짝을 둔다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { man, rest, grip } from './kit.js';
+import { man, rest, grip, pose } from './kit.js';
 import { scene } from './kit4.js';
-import { deep } from '../0-kernel/sear.js';
+import { depth, fresh, soak } from '../0-kernel/sear.js';
 const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x }),
   kinds = { 판돌: box('돌', [0.5, 0.05, 1]), 판쇠: box('쇠', [0.5, 0.05, 1]), 판나무: box('나무', [0.5, 0.05, 1]), 조약돌: box('돌', [0.01, 0.01, 0.01]), 주먹돌: box('돌', [0.05, 0.05, 0.05]), 토막: box('나무', [0.1, 0.1, 0.12]), 큰토막: box('나무', [0.12, 0.12, 0.35]), 긴막대: { mat: '나무', parts: [{ rod: [[0, 0.03, -0.6], [0, 0.03, 0.6]], r: 0.03 }] }, 쇠공: box('쇠', [0.04, 0.04, 0.04]), 쇠알: box('쇠', [0.015, 0.015, 0.015]), 부스러기: box('쇠', [0.003, 0.003, 0.003]) },
   who = (p, pose, body = {}) => man(1, p, { body: { hunger: 20, thirst: 20, tired: 20, sleepy: 8, gut: 0, ...body }, at: { p, dir: [0, 1], pose } }),
@@ -11,20 +11,28 @@ const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...
   B = (w) => w.own.bodies.read.of(w.k(1)),
   all = (w) => Object.values(B(w).wounds).reduce((s, v) => s + v, 0),
   heat = (w, kind, T) => w.own.things.do.turn(w.find(kind).k, { heat: T - (w.find(kind).s.heat ?? 0), ...(w.find(kind).s.spot ? { spot: -w.find(kind).s.spot } : {}) });
+const S0 = { T: 33, e: Math.sqrt(0.4 * 1000 * 3500), lead: 0.4 },
+  /* 그 깊이(mm)까지 죽는 초 */ when = (x, mm, most = 40000) => {
+    let v = fresh(S0);
+    for (let t = 1; t <= most; t++) if (depth((v = soak(v, x, S0, 1)), S0) * 2 >= mm) return t;
+    return Infinity;
+  };
 test('살이 죽는 데 드는 동안은 책의 값과 두 배 안이다: 물에 담근 살과 불을 쬔 살', () => {
-  const S = { T: 33, e: Math.sqrt(0.4 * 1000 * 3500), lead: 0.4 },
-    /* 그 깊이(mm)까지 죽는 때 */ when = (x, mm) => {
-      let [lo, hi] = [0.01, 1e6];
-      for (let i = 0; i < 50; i++) {
-        const m = Math.sqrt(lo * hi);
-        if (deep(x, S, m) * 2 > mm) hi = m;
-        else lo = m;
-      }
-      return hi;
-    };
-  /* 깊은 화상까지의 초(Moritz · Henriques 1947) */ for (const [T, sec] of [[45, 10800], [50, 300], [55, 30], [60, 5], [65, 2], [70, 1]]) ok.ok(when({ T, e: 0 }, 0.2) / sec < 2.2 && when({ T, e: 0 }, 0.2) / sec > 0.5, `${T}도 ${when({ T, e: 0 }, 0.2)}초`);
-  /* 물집이 잡히기까지의 초(NOAA, FEMA 1988) */ for (const [q, sec] of [[3, 92], [5, 40], [8, 20], [12, 11]]) ok.ok(Math.abs(when({ T: 20, R: 1 / 13, q: q * 1000 }, 0.9) / sec - 1) < 0.3, `${q}kW ${when({ T: 20, R: 1 / 13, q: q * 1000 }, 0.9)}초`);
-  /* 짝: 몸의 온도와 해의 빛에는 하루를 있어도 안 상한다 */ ok.equal(when({ T: 38, e: 0 }, 0.01) > 9e5 && when({ T: 20, R: 1 / 13, q: 800 }, 0.01) > 9e5, true);
+  /* 깊은 화상까지의 초(Moritz · Henriques 1947) */ for (const [T, sec] of [[45, 10800], [50, 300], [55, 30], [60, 5], [65, 2], [70, 1]]) ok.ok(when({ T, R: 0 }, 0.2) / sec <= 2 && when({ T, R: 0 }, 0.2) / sec >= 0.5, `${T}도 ${when({ T, R: 0 }, 0.2)}초`);
+  /* 물집이 잡히기까지의 초(NOAA, FEMA 1988) */ for (const [q, sec] of [[4, 57], [5, 40], [8, 20], [12, 11]]) ok.ok(Math.abs(when({ T: 20 + (q * 1000) / 13, R: 1 / 13 }, 0.3) / sec - 1) < 0.35, `${q}kW ${when({ T: 20 + (q * 1000) / 13, R: 1 / 13 }, 0.3)}초`);
+  /* 짝: 몸의 온도와 해의 빛에는 하루를 있어도 안 상한다 */ ok.deepEqual([when({ T: 38, R: 0 }, 0.01, 86400), when({ T: 20 + 800 / 13, R: 1 / 13 }, 0.01, 86400)], [Infinity, Infinity]);
+});
+test('한 번에 예순 초를 세든 1초씩 예순 번을 세든 같다. 지난 일은 살에 남은 열로만 이어진다', () => {
+  const X = [{ T: 66, e: 2160, h: 0.011, R: 0, press: 1 }, { T: 300, R: 1 / 13 }, { T: -30, e: 13400, h: 0.0004, R: 0, press: 1 }];
+  for (const x of X) {
+    const one = soak(fresh(S0), x, S0, 60);
+    let v = fresh(S0);
+    for (let i = 0; i < 60; i++) v = soak(v, x, S0, 1);
+    ok.ok(['L', 'D', 'A'].every((n) => v[n].every((q, i) => Math.abs(q - one[n][i]) < 1e-9)), JSON.stringify([v, one]));
+  }
+  /* 안 상하는 온도에 오래 있었다고 다음 한 분이 몇 배로 상하지 않는다. 더 데워져 있던 만큼만 더 상한다 */ const run = (T, sec) => depth(soak(soak(fresh(S0), { ...X[0], T }, S0, sec), X[0], S0, 60), S0),
+    [cool, brief, long] = [run(33, 7200), run(46, 60), run(46, 7200)];
+  ok.ok(cool > 0.2 && brief >= cool && long >= brief && long < 2.5 * cool, [cool, brief, long].join());
 });
 // 70도 돌판에 두 분 누워 있다
 const slab = (x) => {
@@ -42,6 +50,45 @@ test('같은 데 같은 동안 닿으면 깬 이도 자는 이도 앓는 이도 
   ok.ok(awake > 10, String(awake));
   for (const x of [{ sleep: 1 }, { ail: 65 }, { ail: 67 }]) ok.ok(Math.abs(slab(x) - awake) < 1e-6 * awake, JSON.stringify(x) + slab(x) + ' ' + awake);
   /* 숨진 몸은 두 분 새 제 열이 덜 나는 만큼만 다르다 */ ok.ok(Math.abs(slab({ die: 1 }) / awake - 1) < 0.05, String(slab({ die: 1 })));
+});
+// 검토 71의 1
+test('언제 세느냐가 결과를 바꾸지 않는다: 돌이 초마다 다시 놓여도, 멀리서 딴 사람이 움직여도 같은 만큼 덴다', () => {
+  const run = (how) => {
+    const w = scene([{ kind: '판돌', at: { p: [0, 0, 0] } }], { sky: '맑음', people: [who([0, 0.1, 0], 'lie'), man(2, [6, 0, 0])], plans: { 1: [[rest(1e6)]], 2: how === 'far' ? Array.from({ length: 200 }, (_, i) => [pose(i % 2 ? 'stand' : 'sit'), rest(7)]) : [[rest(1e6)]] }, more: { kinds } });
+    heat(w, '판돌', 68);
+    /* 식어 가는 돌이라 한 분마다 온도가 다르다 */ w.run(60);
+    for (let s = 0; s < 300; s++) {
+      const o = w.find('판돌');
+      if (how === 'near') w.bench.sub.submit([['things.move', o.k, 1, o.at, { ...o.at }]], 0);
+      w.run(1);
+    }
+    return all(w);
+  };
+  const one = run();
+  ok.ok(one > 10 && Math.abs(run('near') - one) < 1e-6 && Math.abs(run('far') - one) < 1e-6, [one, run('near'), run('far')].join());
+});
+test('안 상하는 온도에 오래 있었다고 다음 한 분에 몇 배로 데지 않는다. 데워져 있던 만큼만 더 덴다', () => {
+  const run = (T, min) => {
+    const w = set([{ kind: '판돌', at: { p: [0, 0, 0] } }], { people: [who([0, 0.1, 0], 'lie')] });
+    for (const x of [...Array(min).fill(T), 66, T, T]) {
+      heat(w, '판돌', x);
+      w.run(60);
+    }
+    return all(w);
+  };
+  const [cool, brief, long] = [run(30, 60), run(44, 1), run(44, 60)];
+  ok.ok(cool > 5 && brief >= cool && long >= brief && long < 2 * cool, [cool, brief, long].join());
+});
+// 검토 71의 7
+test('새로 상한 만큼만 더 앓는다: 가라앉은 앓음이 살짝 긁혔다고 돌아오지 않는다', () => {
+  const w = set([], { people: [who([0, 0, 0], 'lie')] }),
+    put = (o) => (w.bench.sub.submit([o], 0), w.run(3), B(w).sick),
+    k = w.k(1);
+  const full = put(['bodies.hurt', k, 'body', 45]);
+  ok.ok(full > 40, String(full));
+  put(['bodies.ail', k, -full]);
+  ok.ok(put(['bodies.hurt', k, 'body', 0.01]) < 0.1);
+  ok.ok(put(['bodies.hurt', k, 'body', 20]) > 15);
 });
 test('떼면 덜 덴다. 몇 초를 닿아 있었나만 세고, 정각에 걸렸는지는 묻지 않는다', () => {
   /* 누운 몸을 from 초에 75도 돌판에 올렸다가 sec 초 뒤에 내린다 */ const run = (from, sec) => {

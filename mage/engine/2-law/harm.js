@@ -1,11 +1,11 @@
 // 다침과 부서짐. 방금 부딪힌 것마다 받은 세기가 몸에는 상처로, 그릇과 돌에는 금으로 남는다. 떨어진 것도 던진 것도 휘두른 것도 넘어진 몸도 같은 식이다. 누가 왜 그랬는지는 모른다
 // 셋보다 많은 함수를 제출하는 까닭: 한 번 맞은 것이 상처 · 앓음 · 쓰러짐 · 손에 든 것 놓침으로 한꺼번에 나타난다
-import { FATAL, DOWN, dent, pile, vital, illOf, partsOf, soaks, keen, partAt, cracks, dents, shards, bears } from '../0-kernel/harm.js';
+import { FATAL, DOWN, dent, pile, vital, partsOf, soaks, keen, partAt, cracks, dents, shards, bears } from '../0-kernel/harm.js';
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin, volumeOf } from '../0-kernel/shape.js';
 export const needs = {
   read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.now', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
-  submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
+  submit: ['bodies.hurt', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place', 'bodies.hurt'],
 };
 // 이만큼 세게 맞으면 든 것을 놓친다(J). 옛 hurt.js
@@ -50,17 +50,14 @@ export const make = (read, submit, truth, known) => {
   const drop = (k) => {
     for (const o of things.held(k)) ((w) => submit([['things.let', o.k, k, { p: w.p, q: w.q }]], k))(things.at(o.k, time.now()));
   };
-  // 상한 만큼 앓고, 많이 앓으면 쓰러지고, 머리나 몸통이 거의 다 상하면 숨진다. 맞았든 데었든 얼었든 같다
+  // 많이 앓으면 쓰러지고, 머리나 몸통이 거의 다 상하면 숨진다. 맞았든 데었든 얼었든 같다
   const ails = (k) => {
     const b = bodies.of(k),
       t = time.now(),
-      W = partsOf(b),
-      ill = illOf(W);
+      W = partsOf(b);
     if (!b.alive) return;
     if (vital(W) > FATAL) return void submit([['bodies.die', k, t, (W.head ?? 0) > (W.body ?? 0) ? 'head' : 'body']], k);
-    if (ill <= b.sick) return;
-    submit([['bodies.ail', k, ill - b.sick]], k);
-    if (ill <= DOWN || b.sick > DOWN) return;
+    if (b.sick <= DOWN) return;
     drop(k);
     if (things.pose(k) !== 'lie' && !things.of(k).at.hand && things.of(k).at.back === undefined) {
       const w = things.at(k, t),
