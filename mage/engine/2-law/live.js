@@ -2,13 +2,13 @@
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
   read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'things.mix', 'bodies.all', 'time.now', 'from.see', 'from.under'],
-  submit: ['things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
+  submit: ['things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.heats', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
 };
 import { eyeOf } from '../0-kernel/arm.js';
 import { drift, clock, wakes, dozes, shine, stir } from '../0-kernel/sleep.js';
 import { eases } from '../0-kernel/drape.js';
 import { points } from '../0-kernel/body.js';
-import { idles, bears, costs, drains, HELD } from '../0-kernel/toil.js';
+import { idles, bears, costs, drains, HELD, KCAL, shakes } from '../0-kernel/toil.js';
 import { passes, size } from '../0-kernel/gut.js';
 const /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만큼. 앉은 널에서 두 시간이면 자리를 고쳐 앉는다 · 움직이거나 무른 데 누우면 한 분에 풀리는 만큼 · 추우면 잠이 이만큼까지 얕다. 잠정 */ ACHE = 25,
   EASE = { act: 1, soft: 0.25 },
@@ -63,19 +63,21 @@ export const make = (read, submit, truth) => {
           /* 위에서 다 없어졌으면 더 뺄 것이 없다 */ if (rest > 1e-9) gut.push(['things.lose', o.k, rest, o.at, truth.why.body]);
         });
         /* 서서 버티는 것과 진 짐, 손에 든 채 버티는 것. 걷고 치고 드는 데 드는 것은 그것을 하는 법칙이 저마다 센다 */ const stands = !sl && things.pose(b.k) === 'stand' && !things.of(b.k).at.back && !things.of(b.k).at.hand,
-          up = costs(((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * 60, b, kg),
+          up = costs({ J: ((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * T }, b),
+          /* 이 한 분에 태운 것은 하나다(J): 가만히 있어도 드는 것 · 버티는 것 · 떠는 것 · 걷고 치고 든 것. 허기와 몸의 열이 함께 여기서 나온다 */ base = (still * KCAL) / 3600,
+          J = (base + shakes(base, g.cold)) * T + up.burn + b.burn.J,
           rest = sl || things.pose(b.k) === 'stand' || act ? 0 : 1;
         const d = {
-          hunger: (still / 60) * P.kcal + up.hunger - eaten.hunger / m,
+          hunger: ((J / KCAL) * P.kcal - eaten.hunger) / m,
           thirst: (still / 60) * drains(sl) * P.L - eaten.thirst / m,
-          /* 고단함은 태운 만큼 쌓이고, 앉거나 누워 쉬면 풀리고, 자면 더 빨리 풀린다. 널 의자에서 0.05, 무른 자리에서 0.09. 잠정 */ tired: sl ? -0.172 * deep : up.tired - 0.09 * ease * rest,
+          /* 고단함은 태운 만큼 쌓이고, 앉거나 누워 쉬면 풀리고, 자면 더 빨리 풀린다. 널 의자에서 0.05, 무른 자리에서 0.09. 잠정 */ tired: sl ? -0.172 * deep : up.tired / m - 0.09 * ease * rest,
           sleepy: drift(b.g.sleepy, sl, b.age) * (sl ? deep : 1),
           sore: e < 1 && !b.feet ? (ACHE / 60) * (1 / e - 1) : act ? -EASE.act : -EASE.soft,
           dirt: sl ? 0 : act ? 0.09 : 0.03,
           full: (still / 60) * (sl ? 0.0041 : 0.0093) * P.waste + eaten.full / m,
         };
         for (const n in d) d[n] = cl(d[n] * m, -g[n], 100 - g[n]);
-        ops.push(['bodies.need', b.k, d]);
+        ops.push(['bodies.need', b.k, d], ['bodies.heats', b.k, (J - b.burn.out) / T]);
         /* 감은 눈에는 빛이 안 든다 */ if (!sl) ops.push(['bodies.sun', b.k, shine(b.sun, h, from.see.lit(eyeOf(things.at(b.k, t).p, things.pose(b.k), b.tall), t), m)]);
         const ill = (g.hunger > 93 ? 0.03 : 0) + (g.thirst > 93 ? 0.05 : 0) + (g.sleepy > 98 ? 0.08 : 0),
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - 0.6 * press(g.thirst) - 0.45 * press(g.hunger) - 0.3 * press(g.cold)) : 0;
