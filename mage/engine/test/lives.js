@@ -10,7 +10,7 @@ const { known: K, truth: B } = load('brook');
 /* 숯 곁에서 익혀 식힌 마의 속. raise 가 겪게 해서 얻은 것과 같은 꼴이다 */ export const COOKED = { dead: 1, sere: 0.27, set: 1, brown: 0.82 };
 /* 장면에 놓는 것 가운데 「익은 마」는 익은 속을 가진 마다. 이름이 따로 있는 물건이 아니다. { F 놓는 것, top 처음의 속 } */ export const laid = (F, top = {}) => ({ F: F.map((o) => (o.kind === '익은 마' ? { ...o, kind: '마' } : o)), top: { ...top, first: F.map((o, i) => ({ ...top.first?.[i], ...(o.kind === '익은 마' ? { s: COOKED } : {}) })) } });
 /* 겪은 것들 가운데 이런 모습인 것의 자리 */ export const like = (l, kind, look = {}) => l.look.map((q, i) => [q.like === kind ? apart(rough(q, K.kinds[kind].hue), rough(look, K.kinds[kind].hue)) + (look.n ? many(look.n, q.n) : 0) : 9, i]).sort((x, y) => x[0] - y[0] || x[1] - y[1])[0][1];
-export const cooked = (l) => like(l, '마', { hue: [0.6, 0.4, 0.2], thin: 0.3, toast: 0.2 });
+export const cooked = (l) => like(l, '마', { hue: [0.6, 0.4, 0.2], thin: 0.3, smell: { toast: 0.2 } });
 const pick = (L) => Object.fromEntries(L.map((k) => [k, K.kinds[k]]));
 export const day = (mut = () => {}, o = {}) => {
   const lived = JSON.parse(RAW); mut(lived);

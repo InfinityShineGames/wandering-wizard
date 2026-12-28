@@ -27,9 +27,9 @@ export const odds = (f, t) => {
 // 본 것을 알던 것 위에 적는다. 이번에 못 본 속은 알던 대로 두고, 이 거리(d)까지 안 올 냄새도 알던 대로 둔다. 가까이서 맡았는데 안 나면 없어진 것이다
 const over = (old, now, d) => {
   const o = { ...now };
-  if (now.deep && old?.in) {
+  /* 비었던 것도 본 것이다 */ if (now.deep && old && !old.deep) {
     delete o.deep;
-    o.in = old.in;
+    if (old.in) o.in = old.in;
   }
   const far = Object.entries(old?.smell ?? {}).filter(([n, v]) => now.smell?.[n] === undefined && d >= wafts(v));
   if (far.length) o.smell = { ...Object.fromEntries(far), ...now.smell };
@@ -121,7 +121,7 @@ export const make = (C) => {
             m.on[o.i] = 1;
             delete m.gone[o.i];
           }
-          if (o.look || m.look[o.i] || C.holds.has(o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...over(m.look[o.i] ?? { in: C.holds.get(o.i) }, o.look ?? {}, gap(eye, C.first[o.i].p)), t };
+          if (o.look || m.look[o.i] || C.holds.has(o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...over(m.look[o.i] ?? (C.holds.has(o.i) ? { in: C.holds.get(o.i) } : undefined), o.look ?? {}, gap(eye, C.first[o.i].p)), t };
           sniff(C.first[o.i].kind, o.look);
           continue;
         }
