@@ -17,22 +17,25 @@ test('화덕의 가지는 난 열만큼만 준다. 다 타면 숯이 남고, 숯
   const w = scene([HOME, FUEL], { light: [['가지', 0]] }),
     o = () => w.find('가지'),
     m = w.T.kg(o().k);
-  w.run(1800);
+  let J = 0;
+  for (let i = 0; i < 30; i++) {
+    w.run(60);
+    J += w.fires()[0].W * 60;
+  }
   const [f] = w.fires(),
     b = o().s.burnt;
-  /* 1.5kg 이 한 시간 남짓 불꽃으로 탄다: 한 분에 겉이 0.65mm 드는 나무 */ ok.ok(f.W > 3500 && f.W < 5600, String(f.W));
-  /* 30분 동안 낸 열이 준 무게의 열과 맞다 */ const J = f.W * 1800,
-    lost = m - w.T.dry(o().k);
-  /* 불꽃으로 가는 김 1kg의 열은 14MJ이다. 나머지는 숯이 가졌다 */ ok.ok(Math.abs(J / lost / 1.4e7 - 1) < 0.15, `${J / lost}`);
-  ok.ok(b > 0.25 && b < 0.5, String(b));
+  /* 1.5kg 이 한 시간 남짓 불꽃으로 탄다: 한 분에 겉이 0.65mm 드는 나무 */ ok.ok(f.W > 4000 && f.W < 5600, String(f.W));
+  /* 30분 동안 낸 열이 준 무게의 열과 맞다 */ const lost = m - w.T.dry(o().k);
+  /* 손셈: 나무 1kg의 열 19 × 0.995 × 0.85 = 16.1MJ에서 숯 0.12kg이 가진 3.5MJ를 빼고, 김이 되어 나간 0.875kg으로 나눈 14.4MJ */ ok.ok(Math.abs(J / lost / 1.44e7 - 1) < 0.02, `${J / lost}`);
+  ok.ok(b > 0.3 && b < 0.5, String(b));
   w.run(5400);
   ok.ok(w.fires()[0].ember);
-  /* 숯 0.2kg이 두 시간쯤 간다 */ ok.ok(w.fires()[0].W < 900, String(w.fires()[0].W));
+  /* 숯 0.2kg이 두 시간쯤 간다 */ ok.ok(w.fires()[0].W < 800, String(w.fires()[0].W));
   ok.ok(w.T.form(o().k).hi[1] < 0.06, '숯은 무너져 낮은 무더기다');
   w.run(4 * 3600);
   ok.equal(w.fires().length, 0);
   ok.equal(o(), undefined);
-  /* 재는 못 타는 성분뿐이다: 마른 나무의 200에 하나쯤 */ ok.ok(Math.abs(w.find('재').n - (0.005 / 1) * m) < 0.001, String(w.find('재').n / m));
+  /* 재는 못 타는 성분뿐이다: 마른 나무의 200에 하나쯤 */ ok.ok(Math.abs(w.find('재').n - 0.005 * m) < 0.001, String(w.find('재').n / m));
   ok.ok(w.even() < 1e-6);
 });
 test('짝: 재에 묻은 숯은 드러난 숯보다 몇 곱절 오래 산다', () => {
