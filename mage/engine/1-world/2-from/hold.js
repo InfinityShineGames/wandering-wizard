@@ -202,7 +202,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       Q = [...S];
     while (Q.length && S.size < MANY) {
       const k = Q.shift(),
-        L = touches(k),
+        L = T.get(k) ?? touches(k),
         add = (i) => {
           if (S.has(i) || !things.of(i) || (!rests(i) && !things.of(i).at.hand)) return;
           S.add(i);

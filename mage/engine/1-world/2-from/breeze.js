@@ -31,7 +31,7 @@ export const make = ({ blocks, rev, sky, things, time, ground, pass, alike }) =>
     }
     return Math.min(R, end);
   };
-  // p 에서 불어오는 쪽 [x, z] 을 보아 막고 선 덩이들 [[막혔어도 도로 드는 몫 0 ~ 1, 맞붙은 [상자, 지나는 두께]들]]. 그 크기에 견주어 가까운 만큼 덜 든다
+  // p 에서 불어오는 쪽 [x, z] 을 보아 막고 선 덩이들 [[막혔어도 도로 드는 몫 0 ~ 1, 맞붙은 [상자, 그와 같은 것끼리 더한 지나는 두께]들]]. 그 크기에 견주어 가까운 만큼 덜 든다
   const lets = (p, x, z, off) => {
     const S = [];
     along(blocks(), p, [p[0] + x * FAR, p[1], p[2] + z * FAR], (b, s, e) => void (off(b) || S.push([s * FAR, e * FAR, b])));
@@ -57,10 +57,14 @@ export const make = ({ blocks, rev, sky, things, time, ground, pass, alike }) =>
       mass = [[b, e - s]];
       if (back < 0.999) L.push([back, mass]);
     }
-    return L;
+    /* 두께는 자리와 재질만 보므로 여기서 한 번 더해 둔다 */ return L.map(([back, Q]) => [back, Q.map(([b]) => [b, Q.reduce((s, [c, th]) => (alike(b, c) ? s + th : s), 0)])]);
   };
   // 맞붙은 덩이를 지나온 몫. 같은 것을 여러 조각으로 붙여 놓아도 하나로 이은 것과 같다: 가장 빽빽한 것이 정하고, 두께는 같은 것끼리 더한다
-  const leaks = (Q, V) => Q.reduce((m, [b]) => Math.min(m, pass(b, Q.reduce((s, [c, th]) => (alike(b, c) ? s + th : s), 0), V)), 1);
+  const leaks = (Q, V) => {
+    let m = 1;
+    /* 하나라도 꽉 막혔으면 더 볼 것이 없다 */ for (let i = 0; i < Q.length && m > 0; i++) m = Math.min(m, pass(Q[i][0], Q[i][1], V));
+    return m;
+  };
   // 불어 가는 쪽 d 의 바람이 그 점에 드는 몫. 덩이마다 앗기고, 성긴 것은 틈으로 지나온 만큼(V 거기 바람)이 더 든다. 옆과 불어 가는 쪽의 벽은 안 막는다. k 저는 저를 안 가린다
   const share = (p, k, d, V) => {
     if (was !== rev() || M.size > WAYS) {

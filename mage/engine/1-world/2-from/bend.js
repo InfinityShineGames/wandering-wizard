@@ -117,16 +117,17 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
     const m = P.map((_, j) => base.now(k, j)),
       from = (b, a) => dot([b.c[0] - c[0], b.c[1] - c[1], b.c[2] - c[2]], a),
       cuts = thin(k).map(([s, z]) => [from(B[0], v) + s, z]),
+      /* 조각마다 그쪽으로 뻗은 만큼과 단면. 자리마다 다시 세지 않는다 */ X = B.map((b, j) => {
+        const e = reach(b, v);
+        return { s: from(b, v), e, cut: { A: (8 * b.h[0] * b.h[1] * b.h[2] * (P[j].rod ? 0.785398 : 1)) / (2 * e), p: [from(b, n), from(b, side)], h: [reach(b, n), reach(b, side)], round: !!P[j].rod && Math.abs(dot(b.v, v)) > 0.99, hold: m[j].hold * Math.sqrt(m[j].left), j } };
+      }).filter((x) => m[x.cut.j].hold),
       at = (s) =>
-        B.flatMap((b, j) => {
-          const e = reach(b, v),
-            near = Math.abs(from(b, v) - s);
-          if (!m[j].hold || near > e + 1e-6) return [];
-          /* 벤 데는 남은 넓이의 1.5제곱만큼만 버틴다. 타서 줄어든 만큼 가늘기도 하다 */ const left = j ? 1 : cuts.reduce((a, [q, z]) => (Math.abs(q - s) < 0.03 ? Math.min(a, z) : a), 1);
-          return [{ A: (8 * b.h[0] * b.h[1] * b.h[2] * (P[j].rod ? 0.785398 : 1)) / (2 * e), p: [from(b, n), from(b, side)], h: [reach(b, n), reach(b, side)], round: !!P[j].rod && Math.abs(dot(b.v, v)) > 0.99, hold: m[j].hold * Math.sqrt(m[j].left) * left * Math.sqrt(left), j }];
+        X.filter((x) => Math.abs(x.s - s) <= x.e + 1e-6).map(({ cut }) => {
+          /* 벤 데는 남은 넓이의 1.5제곱만큼만 버틴다. 타서 줄어든 만큼 가늘기도 하다 */ const left = cut.j ? 1 : cuts.reduce((a, [q, z]) => (Math.abs(q - s) < 0.03 ? Math.min(a, z) : a), 1);
+          return left === 1 ? cut : { ...cut, hold: cut.hold * left * Math.sqrt(left) };
         });
     if (!m[i].hold) return null;
-    const r = bends({ c, v, l, n, kg: things.kg(k), stiff: m[i].stiff, cuts: [...cuts.map((x) => x[0]), ...B.flatMap((b) => [from(b, v) - reach(b, v) - 1e-3, from(b, v) + reach(b, v) + 1e-3]).filter((s) => Math.abs(s) < l)], at }, F),
+    const r = bends({ c, v, l, n, kg: things.kg(k), stiff: m[i].stiff, cuts: [...cuts.map((x) => x[0]), ...B.flatMap((b) => ((s, e) => [s - e, s + e])(from(b, v), reach(b, v) + 1e-3)).filter((s) => Math.abs(s) < l)], at }, F),
       /* 거기를 지나는 조각 가운데 가장 굵은 것이 갈라진다 */ j = at(r.s).reduce((a, x) => (!a || x.A > a.A ? x : a), null)?.j ?? i;
     return { ...r, l, i: j, at: r.s - from(B[j], v) };
   };
