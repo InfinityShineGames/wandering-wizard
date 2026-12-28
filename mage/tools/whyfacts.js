@@ -193,6 +193,7 @@ export const WORDS = {
   'truth/of/*': [M, '성분', 'r', '싱싱할 때 무게로'],
   'truth/hue': [S, '물건의 빛깔', 'hue', ''],
   'truth/smell/*': [E, '냄새', 'r', '본디 나는 냄새의 진하기'],
+  'from.scents.of/*': [E, '지금 내는 냄새의 세기', 'x', '겉이 넓을수록, 뜨겁거나 썩을수록 세다'],
   'truth/guard': [E, '성한 껍질이 썩기를 막는 만큼', 'r', '상처가 나거나 죽으면 준다'],
   'truth/leak': [W, '껍질로 물이 새는 만큼', 'r', '작을수록 천천히 마른다'],
   'truth/grain': [M, '알갱이나 잎의 두께', 'm', ''],
@@ -447,6 +448,7 @@ export const WORDS = {
   'from.tied': [P, '묶이거나 이어졌나', 'b', ''],
   'from.covers': [P, '위가 가려진 만큼', 'r', '1이면 지붕 밑처럼 볕과 비가 안 든다'],
   'from.rests[]': [P, '받치는 것', 'ref', ''],
+  'from.rides': [P, '밑의 것에 얹혀 함께 가나', 'b', '아니면 밑의 것이 움직일 때 떨어진다'],
   'from.borne': [P, '무엇이 받치고 있나', 'b', ''],
   'from.touches[]/k': [P, '닿은 것', 'ref', ''],
   'from.touches[]/d': [P, '겹치거나 뜬 틈', 'm', '0이면 딱 닿았다'],
@@ -633,7 +635,7 @@ export const WORDS = {
 };
 /* 조각 · 성분 · 갈래의 이름이 낀 이름들. [고칠 데, 고친 꼴]. 첫 묶음이 그 이름이다 */ const FOLDS = [
   [/^(from\.(?:now|hard|rind|round|need|rips))\/([^/]+)/, '$1/*', 2],
-  [/^(things\.made|things\.of\/of|mat\/of|truth\/of|truth\/smell|turns\/of|turns\/work|mind\/nature|mind\/inborn|mind\/lure|mind\/been|mind\/sky|mind\/ate|bodies\.of\/genes|bodies\.of\/skill|bodies\.of\/wounds|things\.of\/s\/work|things\.of\/marks|from\.burden)\/([^/[]+)$/, '$1/*', 2],
+  [/^(things\.made|things\.of\/of|mat\/of|truth\/of|truth\/smell|from\.scents\.of|turns\/of|turns\/work|mind\/nature|mind\/inborn|mind\/lure|mind\/been|mind\/sky|mind\/ate|bodies\.of\/genes|bodies\.of\/skill|bodies\.of\/wounds|things\.of\/s\/work|things\.of\/marks|from\.burden)\/([^/[]+)$/, '$1/*', 2],
   [/^(from\.turns\.(?:match|left))\/([^/]+)/, '$1/*', 2],
   [/^(mind\/eats|mind\/hunt|mind\/deeds\/took)\/([^/]+)/, '$1/*', 2],
   [/^(from\.spun\/t)\/(.+)$/, '$1/*', 2],

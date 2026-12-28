@@ -110,6 +110,7 @@ export const READS = {
   'from.gap': PAIR,
   'from.on': SAME('things.on'),
   'from.base': PAIR,
+  'from.rides': (k, x) => (x.o.at.on !== undefined ? x.F.rides(k) : undefined),
   'from.find': DEED,
   'from.can': PAIR,
   'from.pool': PAIR,
@@ -268,6 +269,10 @@ export const READS = {
   'from.see.into': PAIR,
   'from.between': PAIR,
   'from.muffles': PAIR,
+  /* ── 냄새 ── */
+  'from.scents.of': (k, x) => some(x.F.scents.of(k)),
+  'from.scents.to': PAIR,
+  'from.scents.at': PAIR,
   'from.rushes.list': ALL,
   'from.rushes.hears': PAIR,
   /* ── 땅 ── */
