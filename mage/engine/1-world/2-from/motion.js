@@ -20,7 +20,10 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     const f = things.form(k),
       K = truth.kinds[things.of(k).kind]?.rind;
     if (K) return { th: K.th, shell: Math.max(...f.boxes[i].h) };
-    /* 속을 둘러싼 옆과 밑은 서로를 붙들어 한 껍데기로 버틴다 */ return things.hulled(k) ? { th: 2 * Math.min(...f.boxes[i].h), shell: f.wide / 2 } : null;
+    if (!f.holds) return null;
+    const p = f.parts[i],
+      [x, y, z] = f.boxes[i].h;
+    /* 덩이로 적힌 그릇은 속이 비어 있다: 든 재질을 겉에 고루 편 두께다. 조각으로 적힌 그릇은 옆과 밑이 서로를 붙들어 한 껍데기로 버틴다 */ return { th: p?.plate || p?.rod ? 2 * Math.min(x, y, z) : ((p?.fill ?? kinds[things.of(k).kind].fill ?? 1) * x * y * z) / (x * y + y * z + z * x), shell: f.wide / 2 };
   };
   // 닿는 데의 둥근 반지름(m). 땅은 판판하다
   const round = (k, i = 0) => (k ? (rind(k, i)?.shell ?? Math.min(...things.form(k).boxes[i].h)) : Infinity);

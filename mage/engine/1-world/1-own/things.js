@@ -267,10 +267,17 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
     const f = formOf(need(k));
     return f.flows ? (n / truth.mats[known.kinds[M.get(k).kind].mat].dens) * 1000 : n * f.bulk;
   };
-  // 이 모양을 그것에서 본 v 쪽이 위가 되게 놓았을 때의 속. 못 담으면 null. 쓰임이 아니라 모양에서 센다
-  const holeOf = (f, v, g) => {
-    if (f.flows || f.boxes.length < 2) return null;
-    const key = g + ' ' + v;
+  // 그것이 지금 기운 채로 담는 속 { L, low 바닥과 top 넘치는 데의 높이(그것의 자리에서), mouth, wide, rim 입의 가운데(그것에서 잰 점) }. 못 담으면 null. 쓰임이 아니라 모양에서 센다
+  const cave = (k, size = TIGHT) => {
+    const o = need(k),
+      f = formOf(o),
+      g = GRAIN.find((x) => x <= size + 1e-9) ?? TIGHT;
+    if (f.flows) return null;
+    if (bonds.of(k).length) return shared(k, g);
+    if (f.boxes.length < 2) return null;
+    const q = POS.get(k)?.q ?? NOTURN,
+      /* 그것에서 본 위쪽 */ v = q[0] || q[2] ? spin([-q[0], -q[1], -q[2], q[3]], [0, 1, 0]).map((x) => Math.round(x * 50) / 50) : [0, 1, 0],
+      key = g + ' ' + v;
     let H = HOLES.get(f);
     if (!H) HOLES.set(f, (H = new Map()));
     if (!H.has(key)) {
@@ -280,14 +287,6 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
       H.set(key, h && freeze({ ...h, rim: h.at && spin([-T[0], -T[1], -T[2], T[3]], [h.at[0], h.top, h.at[1]]) }));
     }
     return H.get(key);
-  };
-  // 그것이 지금 기운 채로 담는 속 { L, low 바닥과 top 넘치는 데의 높이(그것의 자리에서), mouth, wide, rim 입의 가운데(그것에서 잰 점) }
-  const cave = (k, size = TIGHT) => {
-    const f = formOf(need(k)),
-      g = GRAIN.find((x) => x <= size + 1e-9) ?? TIGHT;
-    if (!f.flows && bonds.of(k).length) return shared(k, g);
-    const q = POS.get(k)?.q ?? NOTURN;
-    /* 그것에서 본 위쪽 */ return holeOf(f, q[0] || q[2] ? spin([-q[0], -q[1], -q[2], q[3]], [0, 1, 0]).map((x) => Math.round(x * 50) / 50) : [0, 1, 0], g);
   };
   // 이어진 것끼리 함께 이룬 속. 속은 그 바닥이 된 것의 것이다
   const shared = (k, g) => {
@@ -334,8 +333,6 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
     bulk,
     cave,
     thin,
-    // 조각들이 속을 둘러싼 모양인가. 엎어 놓아도 그렇다
-    hulled: (k) => !!holeOf(formOf(need(k)), [0, 1, 0], TIGHT),
     // 손과 눈이 드나들 만큼 위로 트인 속이 있나
     open: (k) => (cave(k)?.wide ?? 0) > HAND,
     // 젖은 물을 뺀 무게
