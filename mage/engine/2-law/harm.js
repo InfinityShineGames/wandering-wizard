@@ -4,7 +4,7 @@ import { FATAL, DOWN, dent, pile, vital, illOf, soaks, keen, partAt, cracks, den
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin, volumeOf } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.now', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
+  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.now', 'from.nicks', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden'],
   submit: ['bodies.hurt', 'bodies.ail', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place'],
 };
@@ -82,7 +82,8 @@ export const make = (read, submit, truth, known) => {
       own = from.hard(k, x.i),
       flex = (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity;
     if (!m.hold) return false;
-    /* 결을 따라, 결을 가로질러 지금 버티는 세기 */ const [N, C] = [1, 0].map((grain) => from.now(k, x.i, { grain }));
+    /* 가장 깊이 벤 데 [가운데에서 잰 점, 남은 몫] */ const nick = (x.i ? [] : from.nicks(k)).reduce((a, n) => (n[1] < a[1] ? n : a), [0, 1]),
+      /* 결을 따라, 결을 가로질러 지금 버티는 세기 */ [N, C] = [1, 0].map((grain) => from.now(k, x.i, { grain, cut: nick[1] }));
     const E = b.E ?? b.J,
       hit = {
         hard: Math.min(own, b.hard),
@@ -111,7 +112,7 @@ export const make = (read, submit, truth, known) => {
     /* 깨지는 데 든 만큼을 뺀 것이 더 잘게 부순다 */ let [lo, hi] = [0, E - gives];
     for (let i = 0; i < 20; i++) over((lo + hi) / 2) > 1 ? (hi = (lo + hi) / 2) : (lo = (lo + hi) / 2);
     /* 껍데기 속의 것은 껍데기와 함께 갈리지 않는다 */ const many = K.rind ? 2 : shards({ E: E - gives - hi, splits: m.across?.splits ?? m.splits, th: hit.th, vol: f.parts.reduce((n, p) => n + volumeOf(p), 0) }),
-      cut = from.cut(k, x.i, Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 }, { many });
+      cut = from.cut(k, x.i, /* 벤 데가 있으면 거기가 먼저 간다 */ nick[1] < 1 ? nick[0] : Math.max(-0.6 * g.l, Math.min(0.6 * g.l, x.s)), { broken: 1 }, { many });
     if (!cut && o.marks?.broken) return false;
     const t = time.now(),
       ops = [];

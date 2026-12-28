@@ -109,7 +109,7 @@ test('한 초에 여럿이 같은 데를 쳐도 저마다 제 일만 쓴다. 흙
         spend(...a);
         left = B.read.all().map((b) => b.J);
       };
-      w.bench.sub.submit(X.map((x) => ['blows.put', { on: k, p: [x, 0.8, 0], dir: [0, -1, 0], J: 200, P: Math.sqrt(800), E: 200, round: 0.05, hard: 3e8, foot: 0.004 }, { on: all(w, '작은돌')[0].k, p: [x, 0.8, 0], dir: [0, 1, 0], J: 200, P: 0, E: 200, round: 0.05, hard: 3e8, back: 1 }]));
+      w.bench.sub.submit(X.flatMap((x, pair) => [['blows.put', { on: k, p: [x, 0.8, 0], dir: [0, -1, 0], J: 200, P: Math.sqrt(800), E: 200, round: 0.05, hard: 3e8, foot: 0.004, pair }], ['blows.put', { on: all(w, '작은돌')[0].k, p: [x, 0.8, 0], dir: [0, 1, 0], J: 200, P: 0, E: 200, round: 0.05, hard: 3e8, back: 1, pair }]]));
       w.run(1);
       return left.map((v) => Math.round(v));
     },
