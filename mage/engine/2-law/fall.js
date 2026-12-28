@@ -14,7 +14,7 @@ const GONE = 25,
   /* 이보다 덜 움직였고 덜 돌았으면 그 자리에 도로 앉은 것이다(m) */ SAME = 0.004;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, ground, joins, from } = read;
-  const flows = (k) => !!known.kinds[things.of(k).kind].flows;
+  const flows = (k) => things.form(k).flows;
   // p 언저리의 몸들. 저는 뺀다
   const under = (k, p, t) => things.near(p, flows(k) ? 0.05 : 0.2, t).filter((b) => b.k !== k && bodies.of(b.k) && things.still(b.k));
   // 흐르는 것과 몸: 밑에 닿을 데까지 곧게

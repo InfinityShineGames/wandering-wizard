@@ -22,7 +22,7 @@ export const make = (read, submit, truth, known) => {
   const { things, bodies, time, joins, ground, sky, from, blows } = read;
   const solidly = (k) => {
     const o = things.of(k);
-    return !!o && things.still(k) && (!known.kinds[o.kind].flows || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
+    return !!o && things.still(k) && (!things.form(k).flows || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
   };
   const matOf = (k, i = 0) => truth.mats[things.form(k).parts[i]?.mat ?? known.kinds[things.of(k).kind].mat];
   // 같은 놓임에는 같은 답이다. 무리의 자리 · 쪽 · 무게 · 닿은 데 · 걸린 힘 · 타고 젖고 파인 만큼이 끝자리까지 같으면 앞의 답을 쓰고, 하나라도 다르면 다시 센다. 저장하지 않는다
@@ -100,7 +100,7 @@ export const make = (read, submit, truth, known) => {
       o = things.of(k);
     if (!o || o.at.way || o.at.hand) return;
     const w = things.at(k, t),
-      /* 위에 얹혀 있던 것도 저마다 움직인다 */ top = things.on(k).filter((c) => c.at.hung === undefined && !bodies.of(c.k) && !known.kinds[c.kind].flows).map((c) => c.k);
+      /* 위에 얹혀 있던 것도 저마다 움직인다 */ top = things.on(k).filter((c) => c.at.hung === undefined && !bodies.of(c.k) && !things.form(c.k).flows).map((c) => c.k);
     submit([['things.move', k, o.n, o.at, { way: [w.p], from: t, v: 0, end: t + 1, q: w.q, falls: 1, go: { v: go.v ?? [0, 0, 0], w: go.w ?? [0, 0, 0], ...(go.wind ? { wind: 1 } : {}), ...(go.root ? { root: go.root, sunk: 1 } : {}) } }]], k);
     for (const c of top) launch(c);
     /* 그 위에 있던 몸은 제 무게로 따로 떨어진다. 무엇이 저를 받치는지는 떨어짐의 법칙이 본다 */ for (const c of things.on(k)) {
@@ -314,11 +314,11 @@ export const make = (read, submit, truth, known) => {
       if (!b) continue;
       const p = a.on === undefined ? a.p : spin(b.q, a.p).map((v, i) => v + b.p[i]);
       /* 아주 없어진 것은 모양을 모르므로 둘레를 다 본다 */ if (!o) {
-        if (!known.kinds[m.like]?.flows) around(p, 0.7);
+        if (!m.flows) around(p, 0.7);
         if (a.on !== undefined) stir(a.on, -kg);
         continue;
       }
-      if (known.kinds[o.kind].flows) {
+      if (things.form(o.k).flows) {
         if (a.on !== undefined) stir(a.on, -kg);
         continue;
       }

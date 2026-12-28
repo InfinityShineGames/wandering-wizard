@@ -2,8 +2,15 @@
 // 힘은 무엇이 되는지 모르고 갈래와 먹힌 몫만 안다. 변하는 법(turns)은 무엇으로 쳤는지 모르고 바라는 꼴과 남은 일만 안다
 import { gives, tipOf, wayOf, press, GIVE } from '../../0-kernel/force.js';
 import { longOf, spotOn } from '../../0-kernel/cleave.js';
-import { spin } from '../../0-kernel/shape.js';
-export const make = ({ things, time, turns, hard, truth, known }) => {
+import { brittle, coarse, KNEAD, pasty, STIR } from '../../0-kernel/mash.js';
+import { bounds, boxOf, spin, volumeOf } from '../../0-kernel/shape.js';
+// 낱알을 부수려면 날이 아니라 그보다 굵은 것으로 눌러야 한다(알갱이의 몇 배) · 한 번에 이만큼은 눌려야 금이 간다(알갱이의 몫). 옛 자료의 낟알(3mm에 8mm, 0.5mm)에서
+const WIDE = 2.5,
+  CRACK = 1 / 6,
+  /* 무른 것은 넓은 것으로 눌러 밀어야 섞이고 이겨진다. 옛 자료의 반죽. 잠정 */ PUSH = { deep: 0.03, th: [0.015], pan: 0.01, lean: [0.2, 0.9] },
+  /* 쌓인 가루가 버티는 단단함(Pa). 잠정 */ HEAP = 3000,
+  /* 두 겉 사이에 낀 알갱이의 켜 */ LAYER = 3;
+export const make = ({ things, time, turns, bath, hard, truth, known }) => {
   const mat = (k) => truth.mats[known.kinds[things.of(k).kind].mat];
   // 닿는 것의 모양 { k 연장, w th wd pan tip hard }. w 가 없으면 맨손이다
   const contact = (who, w) => {
@@ -46,19 +53,59 @@ export const make = ({ things, time, turns, hard, truth, known }) => {
       m = l.mat ? truth.mats[l.mat] : mat(k);
     return { ...l, way, v: gives(l.takes ?? m.takes, c, act, { ...on, mat: m, wet: o.s.wet ?? 0, hot: o.s.heat ?? 20 }, by) };
   };
-  // 돌리면 그 위나 속의 것을 가는 것 { c 닿는 것, k 갈릴 것 }. 돌아가려면 옆으로 밀어야 한다. 갈 것이 여럿이면 많은 것부터
+  // 알갱이나 이겨지는 덩이에 남은 일 { crush 부술 일(J), knead 섞고 이길 일(J), size 알갱이(m), hard 이길 때 버티는 단단함, dry 부서지는 만큼, sea 곁의 물 }. 그런 것이 아니면 null
+  const loose = (k) => {
+    const o = things.of(k),
+      K = known.kinds[o.kind],
+      m = mat(k);
+    if (!K.flows || m.boils !== undefined || o.at.twig !== undefined) return null;
+    const M = things.mix(o),
+      f = things.form(k),
+      kg = o.n * f.kg,
+      w = things.damp(k),
+      dry = brittle(w / (1 - M.sap + w)),
+      size = things.grain(k),
+      sea = things.of(bath(k)?.sea ?? -1),
+      /* 더 먹을 수 있는 물 */ room = sea ? Math.min(sea.n, o.shape ? Infinity : (1 - (o.s.wet ?? 0)) * things.sips(k)) : 0,
+      paste = M.glue > 0 ? pasty(things.soaked(k, sea?.n ?? 0)) : 0;
+    return {
+      size,
+      dry,
+      sea: room > 1e-4 ? sea : null,
+      room,
+      paste,
+      hard: o.shape ? things.firm(k) : HEAP,
+      crush: f.flows && m.bond && size && dry > 0 ? coarse(size, 0, m.bond) * kg : 0,
+      knead: M.glue > 0 ? (room > 1e-4 ? STIR * room : 0) + (paste > 0 ? (1 - (o.s.knit ?? 0)) * KNEAD * kg : 0) : 0,
+    };
+  };
+  // 이 힘이 그것을 얼마나 부수고 이기나 { crush, knead 먹히는 몫, left 남은 일 }. 날은 알갱이 사이로 빠진다
+  const mashes = (c, act, k, by, on = {}) => {
+    const l = !c.run && /cut|split/.test(wayOf(c, act.dir)) ? null : loose(k);
+    if (!l) return null;
+    const o = things.of(k),
+      m = mat(k);
+    return {
+      ...l,
+      vc: l.crush > 1e-3 ? l.dry * gives({ deep: CRACK * l.size, th: [WIDE * l.size] }, c, act, { ...on, mat: m, wet: o.s.wet ?? 0, hot: o.s.heat ?? 20 }, by) : 0,
+      vk: l.knead > 1e-3 && !c.run ? gives(PUSH, c, act, { ...on, mat: { hard: l.hard }, wet: 0 }, by) : 0,
+    };
+  };
+  // 제 축으로 도는 짝이 있는 것을 옆으로 밀면 짝이 돌며 그 밑에 낀 것을 간다 { c 닿는 것, k 갈릴 것 }. 무게와 넓이는 그 짝의 모양에서 센다. 갈 것이 여럿이면 많은 것부터
   const mill = (k, act) => {
-    const M = truth.kinds[things.of(k).kind]?.mill;
-    if (!M) return null;
-    const c = { ...M, hard: hard(k), run: 1, tip: 0 },
-      way = wayOf(c, act.dir),
-      name = (o) => JSON.stringify([o.at.p, o.kind, o.s]);
-    if (way !== 'rub') return null;
-    const L = things
-      .kept(k)
-      .filter((o) => (o.at.on === k || o.at.in === k) && turns.left(o.k, way))
-      .sort((a, b) => things.kg(b.k) - things.kg(a.k) || (name(a) < name(b) ? -1 : 1));
-    return L.length ? { c, k: L[0].k } : null;
+    const K = known.kinds[things.of(k).kind],
+      P = K.parts?.find((p) => p.spin),
+      [x, y, z] = act.dir;
+    if (!P || y * y > 0.5 * (x * x + y * y + z * z)) return null;
+    const name = (o) => JSON.stringify([o.at.p, o.kind, o.s]),
+      L = things
+        .kept(k)
+        .filter((o) => (o.at.on === k || o.at.in === k) && loose(o.k)?.crush > 1e-3)
+        .sort((a, b) => things.kg(b.k) - things.kg(a.k) || (name(a) < name(b) ? -1 : 1));
+    if (!L.length) return null;
+    const m = truth.mats[P.mat ?? K.mat],
+      { hi, lo } = bounds([boxOf(P)]);
+    return { c: { w: volumeOf(P) * (P.fill ?? 1) * m.dens, th: LAYER * things.grain(L[0].k), wd: Math.min(hi[0] - lo[0], hi[2] - lo[2]) / 2, hard: m.hard, run: 1, tip: 0 }, k: L[0].k };
   };
   // 쥔 것(w)이 무엇에 닿나 { c 닿는 것, k 정말 닿는 것, run 돌짝인가, grain 힘이 결과 나란한 만큼 }. 맨손으로 돌짝을 돌리면 그 위의 것이 갈린다
   const meets = (who, act, w, k, p) => {
@@ -76,5 +123,5 @@ export const make = ({ things, time, turns, hard, truth, known }) => {
       d = spin(u, act.dir);
     return { c, k, grain: Math.abs(d[0] * x[0] + d[1] * x[1] + d[2] * x[2]) / l };
   };
-  return { contact, foot, turned, meets };
+  return { contact, foot, turned, meets, mashes, loose };
 };

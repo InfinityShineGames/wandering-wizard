@@ -25,8 +25,9 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
   // 겉의 단단함(Pa). 0은 땅이고 p 는 그 점. 낱낱이 뭉친 것은 낱낱의 단단함이 아니라 뭉친 것이 눌리는 압력(pile)으로 버틴다
   const hard = (k, i = 0, p) => {
     if (!k) return bed(p).hard;
-    const s = things.of(k).s,
+    const { s, kind, shape } = things.of(k),
       m = matOf(k, i);
+    /* 엉긴 덩이는 엉긴 만큼 단단하다 */ if (kinds[kind].flows && shape) return things.firm(k);
     return firmness(m.pile ? { ...m, hard: m.pile.hard } : m, s.wet ?? 0, s.heat ?? 20);
   };
   // 물건 하나가 이쪽으로 눌릴 때 { hard, dens, deep 다 눌릴 때까지의 깊이 }. 뭉친 것은 사이의 빈 데가 닫히면 더 안 눌린다
@@ -156,7 +157,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     for (const b of B) {
       const v = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
       for (const o of things.near(b.p, b.R + v + 0.6, t)) {
-        if (had.has(o.k) || (!things.still(o.k) && !bodies.of(o.k)) || kinds[o.kind].flows || o.at.hung !== undefined || o.at.twig !== undefined) continue;
+        if (had.has(o.k) || (!things.still(o.k) && !bodies.of(o.k)) || things.form(o.k).flows || o.at.hung !== undefined || o.at.twig !== undefined) continue;
         had.add(o.k);
         const s = { k: o.k, boxes: things.boxes(o.k, t), rub: mu(o.k), ...(bodies.of(o.k) || matOf(o.k).pile ? { gives: 1 } : {}) };
         if (walked && o.at.way) {
