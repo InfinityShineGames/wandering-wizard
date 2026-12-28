@@ -173,7 +173,7 @@ export const make = (read, submit, truth, known) => {
       launch(k, { w: [(0.15 * b.lean[0]) / n, 0, (0.15 * b.lean[2]) / n], root: b.root, wind });
     }
     const L = moves(
-        R.loose.filter((k) => things.of(k) && things.still(k) && !afloat(k)),
+        /* 뜬 것은 물의 법칙이 데려간다. 매인 채 뜬 것은 끈을 물고 도는 것이라 여기서 센다 */ R.loose.filter((k) => things.of(k) && things.still(k) && (joins.of(k).length || !afloat(k))),
         wind,
         push,
       ),
@@ -360,8 +360,8 @@ export const make = (read, submit, truth, known) => {
       }
       const sig = [v, d[0], d[1], ...W].join();
       if (g.was === sig) continue;
-      /* 바람이 없으면 흐르는 물에 잠긴 것만 본다. 매이지도 박히지도 않은 것은 물에 떠내려가고, 가벼운 천은 바람에 날린다: 그것은 물과 바람의 법칙이 한다 */ const free = g.ks.length === 1 && !joins.of(g.ks[0]).length && !from.touches(g.ks[0]).some((x) => !x.k && x.d > 0.08);
-      if ((calm || (free && truth.kinds[things.of(g.ks[0]).kind]?.air)) && (free || !g.ks.some(streams))) continue;
+      /* 바람이 없으면 흐르는 물에 잠긴 것만 본다. 매이지도 박히지도 않은 것은 물에 떠내려간다: 그것은 물의 법칙이 한다 */ const free = g.ks.length === 1 && !joins.of(g.ks[0]).length && !from.touches(g.ks[0]).some((x) => !x.k && x.d > 0.08);
+      if (calm && (free || !g.ks.some(streams))) continue;
       const push = g.ks.flatMap((k) => from.currents(k, v).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]])));
       g.was = sig;
       if (!push.length && !g.ks.some(streams)) continue;

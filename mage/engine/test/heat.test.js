@@ -1,0 +1,236 @@
+// 뜨거운 것. 온도가 있는 것은 모두 준 만큼 식는다. 불은 그 가운데 제 열을 만드는 하나다. 까닭마다 뒤집은 짝을 둔다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { man, rest, gulp, grip, wear } from './kit.js';
+import { scene, ground } from './kit4.js';
+import { load } from '../0-land/load.js';
+import { settle, level, loses } from '../0-kernel/heat.js';
+const { known: K } = load('brook');
+const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x }),
+  kinds = { 덩이돌: box('돌', [0.12, 0.1, 0.12]), 큰돌: box('돌', [0.3, 0.15, 0.3]), 천벽: box('천', [0.01, 0.1, 0.12]), 흙더미: { mat: '흙', flows: 1, fill: 1, vol: 1 / 1300 }, 이불: box('천', [0.6, 0.03, 0.5]), 돌판: box('돌', [0.6, 0.05, 0.5]), 마른덤: box('마른풀', [0.1, 0.1, 0.2], { fill: 0.4 }), 생덤: box('생풀', [0.1, 0.1, 0.2], { fill: 0.4 }) },
+  Q = [0, Math.SQRT1_2, 0, Math.SQRT1_2],
+  body = (w) => w.own.bodies.read.all()[0],
+  heat = (w, kind) => w.find(kind)?.s.heat ?? 0;
+test('주고받은 열의 합이 맞는다. 하나가 잃은 열은 다른 것이 얻었거나 공기로 나갔다. 차례를 바꿔도 같다', () => {
+  let s = 7;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 40; i++) {
+    const n = 2 + Math.floor(rnd() * 6),
+      N = Array.from({ length: n }, () => ({ T: 10 + 800 * rnd() * rnd(), C: 500 + 30000 * rnd(), A: 0.02 + 0.3 * rnd(), W: rnd() < 0.3 ? 900 * rnd() : 0, wet: rnd() < 0.3 ? 0.1 : 0, ...(rnd() < 0.15 ? { fix: 1 } : {}) })),
+      L = Array.from({ length: n }, () => ({ i: Math.floor(rnd() * n), j: Math.floor(rnd() * n), ...(rnd() < 0.5 ? { G: 6 * rnd() } : { K: 0.05 * rnd() }) })).filter((l) => l.i !== l.j),
+      R = settle(N, L, 15, 60),
+      gain = N.reduce((a, o, k) => a + (o.fix ? 0 : o.C * (R[k].T - o.T)), 0),
+      fixed = N.reduce((a, o, k) => a + (o.fix ? R[k].got : 0), 0),
+      out = R.reduce((a, r) => a + r.air + r.wet, 0),
+      put = N.reduce((a, o) => a + o.W * 60, 0);
+    ok.ok(Math.abs(gain + fixed + out - put) < 1e-3 * (1 + Math.abs(out) + put), `${gain} ${fixed} ${out} ${put}`);
+    /* 거꾸로 늘어놓아도 끝자리까지 같다 */ const B = settle([...N].reverse(), L.map((l) => ({ ...l, i: n - 1 - l.j, j: n - 1 - l.i })), 15, 60);
+    N.forEach((_, k) => ok.equal(B[n - 1 - k].T, R[k].T));
+  }
+  /* 식는 것은 둘레를 지나쳐 더 식지 않고, 받는 만큼에서 멎는다 */ ok.ok(settle([{ T: 700, C: 100, A: 0.3 }], [], 15, 60)[0].T >= 15 - 1e-6);
+  ok.ok(Math.abs(loses(level(9000, 20), 20) - 9000) < 5);
+});
+test('달군 돌에 맞댄 마른 짚은 붙고, 찬 돌에 맞댄 짚은 그대로다. 맞댄 찬 돌은 데워진다', () => {
+  const run = (T) => {
+    const w = scene([{ kind: '덩이돌', at: { p: [0, 0, 0] } }, { kind: '짚단', at: { p: [0.42, 0, 0] } }, { kind: '돌판', at: { p: [-0.72, 0, 0] } }], { more: { kinds, top: { first: [{ s: T ? { heat: T } : {} }] } } });
+    w.run(600);
+    return [heat(w, '짚단') > 300 || !w.find('짚단'), heat(w, '돌판') > 25, heat(w, '덩이돌') < T || !T];
+  };
+  ok.deepEqual(run(800), [true, true, true]);
+  ok.deepEqual(run(0), [false, false, true]);
+  /* 얼마나 뜨거운지를 훑는다: 붙는 온도를 넘어야 붙는다 */ ok.deepEqual([150, 300, 600].map((T) => run(T)[0]), [false, false, true]);
+});
+// 맑은 밤 한데에 누운 사람
+const night = (first, S, { wears = 1, cold = 10, sec = 3600, sleepy = 5 } = {}) => {
+  const w = scene(first, { people: [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' }, body: { hunger: 5, thirst: 5, tired: 5, sleepy, gut: 0, cold }, ...(wears ? { clad: [{ kind: '옷' }] } : {}) })], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { kinds, top: { start: 23 * 3600, first: S.map((s) => ({ s })) } } });
+  w.run(sec);
+  return { w, cold: body(w).g.cold, hurt: Object.values(body(w).wounds).reduce((a, b) => a + b, 0) };
+};
+test('추운 밤 곁에 둔 달군 돌은 몸을 덥히고, 찬 돌은 덥히지 않는다. 돌은 그만큼 식는다', () => {
+  const at = [{ kind: '큰돌', at: { p: [0.65, 0, 0] } }],
+    hot = night(at, [{ heat: 500 }]),
+    warm = night(at, [{ heat: 200 }]),
+    cold = night(at, [{}]);
+  ok.ok(hot.cold < warm.cold - 2 && warm.cold < cold.cold - 1, [hot.cold, warm.cold, cold.cold].join());
+  ok.ok(heat(hot.w, '큰돌') < 500);
+});
+test('달군 돌에 살을 대면 데고, 천으로 싼 것은 안 데고도 덥다', () => {
+  const stone = (x) => ({ kind: '덩이돌', at: { p: [0.26 + x, 0, 0] } }),
+    bare = night([stone(0)], [{ heat: 90 }]),
+    wrapped = night([stone(0.02), { kind: '천벽', at: { p: [0.15, 0, 0] } }], [{ heat: 90 }]),
+    none = night([], []);
+  ok.ok(bare.hurt > 0 && wrapped.hurt === 0, [bare.hurt, wrapped.hurt].join());
+  ok.ok(bare.cold < none.cold - 3 && wrapped.cold < none.cold - 3, [bare.cold, wrapped.cold, none.cold].join());
+});
+test('뜨거운 국은 몸을 덥히고 입을 데게 한다. 따뜻한 국은 덥히기만 하고, 찬 국은 덜 덥힌다', () => {
+  const run = (T) => {
+    const w = scene([{ kind: '그릇', at: { p: [0, 0, 0.4] } }, { kind: '국', n: 0.4, at: { in: 0 } }], { people: [man(1, [0, 0, 0], { body: { hunger: 50, thirst: 50, tired: 5, sleepy: 5, gut: 0, cold: 30 } })], plans: { 1: [[grip([0, 0, 0.4], '그릇'), gulp({ hand: 0, in: '국' }, 0.4), rest(1e6)]] }, more: { top: { first: [{ s: T ? { heat: T } : {} }, { s: T ? { heat: T } : {} }] } } });
+    w.run(400);
+    return [body(w).g.cold, body(w).wounds.head ?? 0];
+  };
+  const [hot, warm, cold] = [98, 50, 0].map(run);
+  ok.ok(hot[0] < warm[0] - 1 && warm[0] < cold[0] - 1, JSON.stringify([hot, warm, cold]));
+  ok.ok(hot[1] > 0 && warm[1] === 0 && cold[1] === 0);
+});
+test('불 곁의 돌은 불이 다한 뒤에도 한참 열을 낸다. 불이 없었으면 내지 않는다', () => {
+  const run = (lit) => {
+    const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }, { kind: '큰돌', at: { p: [0.42, 0, 0] } }], { light: lit ? [['가지', 0]] : [], more: { kinds } });
+    w.run(4 * 3600);
+    return [w.fires().length, w.bench.from.burn.warmth([0.42, 0.4, 0]).q + heat(w, '큰돌')];
+  };
+  const [n, q] = run(1);
+  ok.equal(n, 0);
+  ok.ok(q > 40, String(q));
+  ok.equal(run(0)[1], 0);
+});
+test('숨진 몸도 덴다. 산 몸처럼 피하지는 못하고, 제 열은 내지 않아 식는다', () => {
+  const run = (dead, lit) => {
+    const w = scene([{ kind: '짚단', at: { p: [0.75, 0, 0] } }], { light: lit ? [['짚단', 0]] : [], people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { top: { start: 23 * 3600 } } });
+    if (dead) w.bench.sub.submit([['bodies.die', w.k(1), w.own.time.read.now(), 'test']], 0);
+    w.run(lit ? 240 : 3600);
+    return [body(w).wounds.arm ?? 0, w.T.of(w.k(1)).s.heat ?? null];
+  };
+  ok.ok(run(1, 1)[0] > 1 && run(0, 1)[0] > 1);
+  ok.equal(run(1, 0)[0], 0);
+  const T = run(1, 0)[1];
+  ok.ok(T !== null && T < 36 && T > 12, String(T));
+});
+// 타는 짚을 무엇으로 덮는다. 몇 분 뒤의 세기
+const smother = (x) => {
+  const w = scene([{ kind: '짚단', at: { p: [0, 0, 0] } }, ...(x ? [{ kind: x.kind, ...(x.n ? { n: x.n } : {}), at: { p: [4, 0, 0] } }] : [])], { more: { kinds }, light: [['짚단', 0]] });
+  w.run(20);
+  if (x) {
+    const o = w.find(x.kind);
+    w.bench.sub.submit([['things.move', o.k, o.n, o.at, { p: [x.off ?? 0, 0.21, 0], q: [0, 0, 0, 1] }], ...(x.wet ? [['things.turn', o.k, { wet: 1 }, '하늘이 내림']] : [])], 0);
+  }
+  w.run(180);
+  const f = w.fires().find((q) => w.T.of(q.k)?.kind === '짚단');
+  return f?.W ?? 0;
+};
+test('불은 덮인 만큼 공기가 모자라 여려진다. 다 막히면 꺼진다. 덜 덮으면 덜 여려진다', () => {
+  const bare = smother(),
+    slab = smother({ kind: '돌판' }),
+    soil = [2, 8, 60].map((n) => smother({ kind: '흙더미', n })),
+    quilt = smother({ kind: '이불', wet: 1 });
+  ok.ok(slab < bare * 0.8 && slab > bare * 0.3, `위만 덮은 돌판 ${slab} ${bare}`);
+  ok.equal(quilt, 0);
+  ok.ok(soil[0] < bare && soil[1] < soil[0] && soil[2] === 0, soil.join());
+  /* 옆으로 비켜 놓으면 안 꺼진다 */ ok.ok(smother({ kind: '흙더미', n: 60, off: 1.5 }) > bare * 0.9);
+});
+test('화덕은 둘러싼 돌이다: 이름이 달라도, 낱낱의 돌로 둘러도 같은 모양이면 같게 탄다. 돌이 없으면 다르다', () => {
+  const { pit, use, ...bare } = K.kinds.화로,
+    P = K.kinds.화로.parts,
+    bits = Object.fromEntries(P.map((p, i) => ['낱돌' + i, { mat: '돌', parts: [{ ...p, block: [0, 0, 0] }] }])),
+    run = (first) => {
+      const w = scene([...first, { kind: '토막', at: { p: [-0.14, 0.06, 0], q: Q } }], { light: [['토막', 0]], more: { kinds: { 돌담: bare, ...bits, 토막: { mat: '나무', parts: [{ rod: [[0, 0.07, -0.24], [0, 0.07, 0.24]], r: 0.07 }], fill: 0.3 } } } }),
+        L = [];
+      for (let i = 0; i < 5; i++) {
+        w.run(1800);
+        const f = w.fires()[0];
+        L.push(f ? [f.W, f.ember] : 0);
+      }
+      return L;
+    };
+  void pit;
+  void use;
+  const a = run([{ kind: '화로', at: { p: [0, 0, 0] } }]),
+    b = run([{ kind: '돌담', at: { p: [0, 0, 0] } }]),
+    c = run(P.map((p, i) => ({ kind: '낱돌' + i, at: { p: p.block } }))),
+    none = run([]);
+  ok.deepEqual(b, a);
+  ok.ok(Math.abs(c[0][0] / a[0][0] - 1) < 0.02, JSON.stringify([a, c]));
+  ok.ok(none[0][0] > a[0][0] * 1.3, JSON.stringify([a, none]));
+});
+test('실제와 견준다: 장작 한 단(1.5kg)은 한 시간 반쯤 불꽃으로 타고, 그 숯은 두어 시간, 재에 묻으면 하룻밤을 간다', () => {
+  const life = (s, ash) => {
+    const w = scene([{ kind: '화로', at: { p: [0, 0, 0] } }, { kind: '가지', at: { p: s ? [-0.07, 0.06, 0] : [-0.25, 0.06, 0], q: Q } }, ...(ash ? [{ kind: '재', n: ash, at: { p: [-0.07, 0.06, 0] } }] : [])], { light: [['가지', 0]], more: { top: { first: [{}, { s: s ? { burnt: 0.8 } : {} }] } } });
+    let flame = 0;
+    for (let i = 1; i < 90; i++) {
+      w.run(600);
+      if (w.fires().some((f) => !f.ember)) flame = i / 6;
+      if (!w.fires().length) return [flame, i / 6];
+    }
+    return [flame, 15];
+  };
+  const [flame, all] = life(0, 0);
+  ok.ok(flame > 0.8 && flame < 2, String(flame));
+  ok.ok(all - flame > 1.2 && all - flame < 4, String(all));
+  const L = [0, 0.2, 0.6, 1.5].map((n) => life(1, n)[1]);
+  ok.ok(L.every((v, i) => !i || v > L[i - 1]), L.join());
+  ok.ok(L[2] > 7 && L[2] < 13, L.join());
+});
+// 옷에 불이 붙은 사람
+const ablaze = () => {
+  const w = scene([{ kind: '옷', at: { p: [-2, 0, 0.4] } }, { kind: '양동이', at: { p: [0, 0, 3] } }, { kind: '물', n: 8, at: { in: 1 } }], { people: [man(1, [-2, 0, 0])], plans: { 1: [[grip([-2, 0, 0.4], '옷'), wear(0), rest(1e6)]] } });
+  w.run(40);
+  const o = w.find('옷');
+  w.own.things.do.turn(o.k, { heat: 500 });
+  w.own.fire.do.light({ k: o.k, t: w.own.time.read.now() });
+  return w;
+};
+test('입은 옷에 불이 붙으면 살이 덴다. 물을 맞거나 물에 들면 꺼진다', () => {
+  const a = ablaze();
+  a.run(130);
+  ok.ok(body(a).wounds.body > 10, JSON.stringify(body(a).wounds));
+  const b = ablaze(),
+    p = b.at(1);
+  b.bench.sub.submit([['things.gain', { kind: '물', n: 5 }, { p: [p[0], p[1] + 1.5, p[2]] }, '하늘이 내림']], 0);
+  b.run(130);
+  ok.equal(b.fires().length, 0);
+  ok.ok((body(b).wounds.body ?? 0) < 5, JSON.stringify(body(b).wounds));
+  /* 물에 떠 있는 사람 */ const deep = (cm) => {
+    const c = scene([], { ground: ground(() => -cm, () => Math.max(0, cm - 5)), people: [man(1, [0, cm > 5 ? -0.5 : 0, 0], { clad: [{ kind: '옷' }] })], plans: { 1: [[rest(1e6)]] } }),
+      o = c.find('옷');
+    c.own.things.do.turn(o.k, { heat: 500 });
+    c.own.fire.do.light({ k: o.k, t: c.own.time.read.now() });
+    c.run(70);
+    return c.fires().length;
+  };
+  ok.deepEqual([deep(0), deep(240)], [1, 0]);
+});
+test('불 곁의 옷은 바닥에 놓였든 입었든 데워진다. 멀면 덜 데워진다', () => {
+  const run = (how, x) => {
+    const w = scene([{ kind: '짚단', at: { p: [0, 0, 0] } }, { kind: '옷', at: { p: [x, 0, 0] } }], { people: how ? [man(1, [x, 0, 0.5])] : [], plans: { 1: [[grip([x, 0, 0], '옷'), wear(0), { act: { do: 'go', path: [[x, 0, 0]], pace: 0.3 } }, rest(3000)]] } });
+    w.run(40);
+    w.own.things.do.turn(w.find('짚단').k, { heat: 500 });
+    w.own.fire.do.light({ k: w.find('짚단').k, t: w.own.time.read.now() });
+    w.run(120);
+    return heat(w, '옷');
+  };
+  const [a, b, c] = [run(0, 0.9), run(1, 0.9), run(1, 1.8)];
+  ok.ok(a > 50 && b > 50 && c < b - 15, [a, b, c].join());
+});
+test('마른 덤불은 붙고 생 덤불은 품은 물이 마를 때까지 안 붙는다. 산 것이라는 표시는 없다', () => {
+  const run = (kind) => {
+    const w = scene([{ kind: '짚단', at: { p: [0, 0, 0] } }, { kind, at: { p: [0.45, 0, 0] } }], { more: { kinds }, light: [['짚단', 0]] });
+    for (let i = 1; i < 12; i++) {
+      w.run(60);
+      const o = w.find(kind);
+      if (!o || w.own.fire.read.of(o.k)) return i;
+    }
+    return 99;
+  };
+  const dry = run('마른덤'),
+    raw = run('생덤');
+  ok.ok(dry <= 2 && raw > dry, [dry, raw].join());
+});
+test('물은 많이 부을수록 빨리 끈다. 모자라면 못 끈다. 곁에 고인 물도 퍼져 끈다', () => {
+  const run = (n) => {
+    const w = scene([{ kind: '짚단', at: { p: [0, 0, 0] } }], { light: [['짚단', 0]] });
+    w.run(120);
+    w.bench.sub.submit([['things.gain', { kind: '물', n }, { p: [0, 0.3, 0] }, '하늘이 내림']], 0);
+    w.run(2);
+    return w.fires().length;
+  };
+  ok.deepEqual([0.1, 0.25, 3, 8].map(run), [1, 1, 0, 0]);
+  const pool = (n) => {
+    const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }, ...(n ? [{ kind: '물', n, at: { p: [0.14, 0, 0] } }] : [])], { light: [['가지', 0]], more: { top: { first: [{ s: { burnt: 0.8 } }] } } });
+    for (let i = 1; i < 20; i++) {
+      w.run(60);
+      if (!w.fires().length) return i;
+    }
+    return 99;
+  };
+  const L = [0, 0.4, 2, 8].map(pool);
+  ok.ok(L[0] === 99 && L[1] < 5 && L[2] <= L[1] && L[3] <= L[2], L.join());
+});
