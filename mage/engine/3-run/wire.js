@@ -135,7 +135,7 @@ export const wire = (land, { seed, strict }) => {
       see,
       // 묶음마다 제 자리에 한 줄씩 더한다. 짓는 데 앞의 값이 필요하면 이 밑에서 from.이름 = … 으로 단다
       // 말과 사이:
-      muffles: mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, open: breeze.open }),
+      muffles: mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, open: breeze.round }),
       rushes: rushesOf({ ground: own.ground.read, rev: () => own.ground.rev('wet') + own.ground.rev('floor') }),
       // 힘과 이어짐:
       touches: hold.touches,
