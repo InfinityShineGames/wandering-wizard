@@ -73,6 +73,13 @@ export const make = (C, M, X, R) => {
   // 아까 손이 닿는 데를 못 찾은 것. 길이 트인 것을 보면 그 기억은 지워진다
   const shut = (m, p) => m.fails.some((f) => f.q?.[0] === 'reach' && gap(f.q[1], p) < 0.05);
   const load = (q) => (q?.in ?? []).reduce((s, c) => s + c.n, 0);
+  // 누운 몸 me 가 깔고 있는 것과 몸 위에 얹힌 것 { under, over }. 무르거나 작은 것은 몸이 눌러 들어가므로, 몸통 밑에 있으면 그 위로 솟아 있지 않아도 깐 것이다
+  const lain = (m, me) => {
+    const L = me.pose === 'lie' ? things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, me.p) <= wide(s) + 0.2) : [],
+      lift = (s) => me.p[1] - s.p[1] - size(s).top,
+      lies = (s) => lift(s) < 0.05 && (lift(s) > -0.05 || (gap(s.p, me.p) < ME.hi[0] && s.p[1] < me.p[1] + 0.05));
+    return { under: L.filter(lies), over: L.filter((s) => !lies(s) && s.p[1] > me.p[1] + 0.1) };
+  };
   // 지금 어떻게 있고 곁에 무엇이 있나 [[무엇, 얼마나], …]. 곁의 것은 몇인지, 나머지는 0 ~ 1. 달라진 것의 덕은 이것들에 돌아간다
   const about = (m, me) => {
     const p = me.p,
@@ -86,11 +93,8 @@ export const make = (C, M, X, R) => {
         d = gap(s.p, p),
         far = 2 * (g.at(-1) ?? AWAY.at(-1));
       /* 곁에 있는 것은 무엇이든 탓할 수 있다 */ if (d < far + wide(s) + ME.hi[0]) ((x) => x < far && by(s, x))(off(s, p));
-      if (me.pose !== 'lie' || s.shore || d > wide(s) + 0.2) continue;
-      const lift = p[1] - s.p[1] - C.form({ like: s.like }).top;
-      /* 깔고 누운 것 · 몸 위에 얹힌 것 */ if (lift > -0.05 && lift < 0.05) L.set('u ' + A.same(s.kin), 1);
-      else if (s.p[1] > p[1] + 0.1) L.set('o ' + A.same(s.kin), 1);
     }
+    for (const [how, Q] of Object.entries(lain(m, me))) for (const s of Q) L.set(how[0] + ' ' + A.same(s.kin), 1);
     /* 몸에 걸친 것은 늘 입던 것에서 얼마나 더하고 덜한지로 센다 */ const c = (k, n) => ((x) => (x ? L.set(k, x) : L.delete(k)))((L.get(k) ?? 0) + n);
     for (const s of me.hands === m.self.hands ? borne(m) : carried(m, me)) s.on ? c('c ' + A.same(s.kin), 1) : by(s, 0);
     for (const i of usual) c('c ' + i, -1);
@@ -255,5 +259,5 @@ export const make = (C, M, X, R) => {
     /* 곁까지 와서 둘러보았는데도 안 보이는 데는 볼 것이 없는 데다 */ for (const q of X.edge(m)) if (gap(m.self.p, [q.p[0], m.self.p[1], q.p[2]]) < 2.2) m.when[q.cell] = v.t;
     return 0;
   };
-  return { N, things, borne, base, all, felt, over, boxes, size, wide, off, between, laid, shut, load, about, dim, bares, search, fresh, watch, born, learn, visited };
+  return { N, things, borne, base, all, felt, over, boxes, size, wide, off, between, laid, shut, load, lain, about, dim, bares, search, fresh, watch, born, learn, visited };
 };
