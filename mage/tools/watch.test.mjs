@@ -125,7 +125,7 @@ const day = (o, q = {}) => fs.writeFileSync(env.FAKE_DAY, JSON.stringify({ day: 
   log = (L) => put('run/pulse.json', { reviews: L }),
   done = (n, at, more = {}) => ({ n, at, start: Date.now(), back: Date.now(), told: Date.now(), ...more }),
   /* 늘어난 수는 여기서 보는 것이 아니다 */ go = (n, ...why) => tool('pulse', 'start', String(n), 'HEAD', ...(n % 3 ? [] : ['대원칙']), ...why),
-  note = (n, more) => put(`reports/reviews/${n}.md`, `# 검토 ${n}\n${'무엇을 보았다. '.repeat(40)}\n\n## 물어본 것\n없음\n\n## 센 수\n\n${more}`),
+  note = (n, more) => put(`reports/reviews/${n}.md`, `# 검토 ${n}\n${'무엇을 보았다. '.repeat(40)}\n\n## 물어본 것\n없음\n\n## 센 수\n\n- 나온 경우: 1/92\n- 기준이 바뀐 시험: 0\n${more}`),
   FABLE = '\n\n## Fable에게 물은 것\n없음\n';
 
 test('하루: 화면의 셈으로 이상한 고름을, 정말과 거꾸로 배운 것을 센다', async () => {

@@ -357,9 +357,12 @@ try {
         base = '검토. '.repeat(60) + '\n## 물어본 것\n없음\n';
       /* 물어본 것은 58번부터 묻는다. 여기서는 센 수만 본다 */ write(F, base);
       block('기록에 센 수를 안 옮기고 보고한다', pulse('told', String(n)), '센 수');
-      write(F, base + '\n## 센 수\n');
+      write(F, base + '\n## 센 수\n- 지울 것: 1 → 1\n');
+      block('기록에 나온 경우와 기준이 바뀐 시험의 줄을 안 옮기고 보고한다', pulse('told', String(n)), '「나온 경우」 「기준이 바뀐 시험」');
+      const both = '- 나온 경우: 1/92\n- 기준이 바뀐 시험: 0\n';
+      write(F, base + `\n## 센 수\n${both}`);
       block('기록에 까닭을 안 옮기고 보고한다', pulse('told', String(n)), '까닭');
-      write(F, base + `\n## 센 수\n늘어난 까닭: ${why}\n`);
+      write(F, base + `\n## 센 수\n${both}늘어난 까닭: ${why}\n`);
       pass('둘을 옮기면 보고가 받아진다', pulse('told', String(n)));
       fs.rmSync(`${M}/${F}`);
     } else must(go(n, `${g}: 문을 어겨 보느라 한 줄이 늘었다`));

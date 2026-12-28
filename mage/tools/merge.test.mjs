@@ -277,3 +277,29 @@ test('한꺼번에 둘까지다. 오래 도는 명령이 자리를 다 차지하
   assert.ok(most <= Math.max(2, os.availableParallelism()), String(most));
   assert.ok(sat, '시험이 명령이 끝나기를 기다렸다');
 });
+test('하루 재기는 줄이 길면 양보하고 멈췄다가 잇는다', async () => {
+  const f = TMP + '/day.mjs',
+    RUN = JSON.stringify('file://' + T + '/mage/tools/run.mjs');
+  fs.writeFileSync(f, `import { seat, share } from ${RUN};
+import { spawn } from 'node:child_process';
+const free = await seat('하루 시험', () => {}, true),
+  p = spawn(process.execPath, ['-e', 'let n = 0; const t = setInterval(() => { console.log("센다 " + Date.now()); if (++n === 60) clearInterval(t); }, 100)'], { stdio: ['ignore', 'inherit', 'inherit'] }),
+  leave = share(p.pid, '하루 시험', free, { every: 1500, after: 2, on: (s) => console.log((s ? '멈춤 ' : '이음 ') + Date.now()) });
+p.on('close', () => (leave(), console.log('끝 ' + Date.now()), process.exit(0)));
+`);
+  const go = (a) => new Promise((done) => {
+      let out = '';
+      const p = spawn(process.execPath, a, { cwd: T + '/mage', env });
+      p.stdout.on('data', (d) => (out += d));
+      p.on('close', () => done({ out, at: Date.now() }));
+    }),
+    day = go([f]);
+  await new Promise((r) => setTimeout(r, 700));
+  const L = await Promise.all([day, ...[1, 2, 3, 4].map(() => go(['tools/run.mjs', '--', 'sleep', '1']))]),
+    [d, ...Q] = L,
+    end = +d.out.match(/끝 (\d+)/)?.[1];
+  assert.ok(Q.filter((q) => q.at < end).length >= 2, '짧은 것이 하루가 끝나기를 기다렸다\n' + d.out.replace(/센다.*\n/g, ''));
+  assert.equal(d.out.match(/센다/g).length, 60, '멈췄다 이은 하루가 덜 셌다');
+  /* 멈춘 동안에는 안 센다 */ const [a, b] = [+d.out.match(/멈춤 (\d+)/)[1], +d.out.match(/이음 (\d+)/)[1]];
+  assert.ok(b - a > 900 && ![...d.out.matchAll(/센다 (\d+)/g)].some((m) => +m[1] > a + 50 && +m[1] < b - 50), '자리를 내놓고도 셌다');
+});
