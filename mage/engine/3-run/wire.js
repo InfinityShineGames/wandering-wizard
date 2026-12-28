@@ -166,6 +166,7 @@ export const wire = (land, { seed, strict }) => {
       spot: hold.spot,
       cap: hold.cap,
       strand: hold.strand,
+      grips: hold.grips,
       spun: hold.spun,
       seat: hold.seat,
       root: hold.root,

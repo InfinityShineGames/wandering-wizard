@@ -62,3 +62,35 @@ test('붙는 성분이 없거나 껍질에 갇혀 있으면 물이 알맞아도 
   /* 통밀 낟알 */ ok.equal(mash('밀', 1, 0.5).form, '부스러진다');
   ok.ok(mash('밀', 1, 0.5).knit < 0.5 * mash('밀', 1, 0.5, FLOUR).knit);
 });
+// 땅에 1m 박힌 비탈널(deg 도)에 짐을 놓고 5초 뒤 [짐이 간 거리, 널이 간 거리](m). wet 널의 젖은 몫, own 짐의 젖은 몫, straw 사이에 짚을 깐다
+const slide = (deg, { wet = 0, own = 0, mat = '나무', fill = 1, straw = 0, land = 'sky' } = {}) => {
+  const a = (deg * 3.14159265) / 180,
+    q = [0, 0, Math.sin(a / 2), Math.cos(a / 2)],
+    o = [0, 1.5 * Math.sin(a) + 0.05, 0],
+    up = (d) => [o[0] - d * Math.sin(a), o[1] + d * Math.cos(a), 0],
+    legs = [-1.2, 1.2].flatMap((s) => [-0.5, 0.5].map((z) => ((l) => ({ rod: [[s, 0.02, z], [s - Math.sin(a) * l, 0.02 - Math.cos(a) * l, z]], r: 0.05 }))(o[1] + s * Math.sin(a) + 1))),
+    kinds = { 비탈널: [{ mat: '나무', parts: [{ block: [0, 0.05, 0], h: [1.5, 0.05, 0.6] }, ...legs] }, {}], 짐: [{ mat, fill, parts: [{ block: [0, 0.1, 0], h: [0.12, 0.1, 0.12] }] }, {}], 깔개: [{ mat: '마른풀', parts: [{ block: [0, 0.01, 0], h: [0.5, 0.01, 0.4] }] }, {}] },
+    w = live(yard(land, { kinds, first: [{ kind: '비탈널', at: { p: o, q }, s: { wet } }, ...(straw ? [{ kind: '깔개', at: { p: up(0.1), q } }] : []), { kind: '짐', at: { p: up(0.1 + 0.02 * straw), q }, s: { wet: own } }] }), { plans: {} }),
+    at = (k) => w.T.at(w.all(k)[0].k, w.own.time.read.now()).p,
+    A = [at('짐'), at('비탈널')];
+  w.run(5);
+  return [at('짐'), at('비탈널')].map((p, i) => Math.hypot(...p.map((v, n) => v - A[i][n])));
+};
+test('붙든다, 미끄러진다: 거친 만큼 0.6인 나무 비탈은 31도 언저리에서 미끄러진다. 젖으면 일찍 미끄러지고, 마른 짚을 깔면 다시 선다. 무게가 열 배여도, 이름이 달라도 같다', () => {
+  const go = (d, o) => {
+      const [x, board] = slide(d, o);
+      ok.ok(board < 0.01, `박힌 널은 그대로다 ${d} ${JSON.stringify(o)} ${board}`);
+      return x > 0.05;
+    },
+    /* [처지, 서 있을 기울기, 미끄러질 기울기] */ L = [
+      [{}, 30, 34],
+      [{ fill: 10 }, 30, 34],
+      [{ mat: '쇠', fill: 0.07 }, 30, 34],
+      [{ wet: 0.5 }, 26, 31],
+      [{ wet: 1 }, 23, 28],
+      [{ wet: 1, own: 1 }, 15, 20],
+      [{ wet: 1, own: 1, fill: 10 }, 15, 20],
+      [{ wet: 1, straw: 1 }, 28, 36],
+    ];
+  for (const [o, stays, goes] of L) ok.deepEqual([go(stays, o), go(goes, o)], [false, true], JSON.stringify([o, stays, goes]));
+});
