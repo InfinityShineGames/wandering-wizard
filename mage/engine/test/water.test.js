@@ -256,13 +256,13 @@ const HERB = { 마른잎: { mat: '마른풀', parts: [{ block: [0, 0.01, 0], h: 
   wets = (w, kind) => w.own.things.read.all().filter((o) => o.kind === kind).map((o) => o.s.wet ?? 0),
   held = (w, kind) => w.own.things.read.all().filter((o) => o.kind === kind).reduce((s, o) => s + (o.s.wet ?? 0) * w.own.things.read.sips(o.k), 0);
 test('모자란 물은 닿은 것들이 저마다 받을 수 있는 만큼에 비례해 나눠 받는다. 담긴 물이든 고인 물이든 같고, 셈한 차례도 멀리 있는 것도 답을 가르지 않는다', () => {
-  const pot = (kg, salt) => {
+  const pot = (kg, salt, sec = 1210) => {
       const w = scene([{ kind: '양동이', at: { p: [0, 0, 0] } }, { kind: '물', n: kg, at: { in: 0 } }, { kind: '마른잎', n: 2, at: { in: 0 } }, { kind: '마른잎', n: 6, at: { in: 0 }, marks: { cut: 1 } }], { more: { kinds: HERB }, salt });
-      w.run(1210);
+      w.run(sec);
       ok.ok(w.even() < 1e-9, '무게');
       return [wets(w, '마른잎'), held(w, '마른잎'), w.find('물')?.n ?? 0];
     },
-    many = pot(3),
+    /* 마른 잎은 떠서 밑으로만 먹는다 */ many = pot(3, undefined, 5410),
     few = pot(0.1);
   ok.ok(many[0].every((v) => v > 0.9), JSON.stringify(many));
   /* 짝: 물이 모자라면 둘 다 그만큼씩 덜 젖고, 있는 물은 다 먹는다 */ ok.ok(few[0].length === 2 && few[0][0] > 0 && Math.abs(few[0][0] - few[0][1]) < 0.01 && few[2] < 1e-3 && few[1] > 0.09, JSON.stringify(few));
