@@ -1,0 +1,31 @@
+// 10 살림의 경우 다섯. node scenes/laws/경우/10-살림.mjs [이름 …]
+import { go, r, K, B } from './함께.mjs';
+import { lab } from './8-스밈.mjs';
+import { man, world, rest, pose, tub } from '../../../engine/test/kit.js';
+import { ground } from '../../../engine/test/kit4.js';
+import { yard, live } from '../../../engine/test/yard.js';
+const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x }), all = (w, kind) => w.T.all().filter((o) => o.kind === kind);
+const body = (w, k) => ((b) => ({ 산것: b.alive ? 1 : 0, 몸무게: r(w.T.dry(w.k(k)), 4), 배고픔: r(b.g.hunger), 목마름: r(b.g.thirst), 앓음: r(b.sick), 상처: b.wounds }))(w.own.bodies.read.of(w.k(k)));
+const who = (key, p, kg, tall, x = {}) => ({ ...man(key, p, x), kg, tall, body: { hunger: 20, thirst: 10, tired: 5, sleepy: 5, gut: 0, ...x.body } });
+const SIT = { act: { do: 'pose', pose: 'sit' } }, REST = rest(1e6), WARM = { wind: 0.5, cover: 1, air: { day: 26, night: 26 }, damp: 15 };
+const weed = (o = {}) => ({ plants: [0, 1, 2, 3].map((i) => ({ kind: '마 덩굴', p: [i, 0, 0], bears: ['마'], t: o.t })), grow: [{ kind: '마', plants: [0, 1, 2, 3], day: 4, wet: 4, max: 400, ...o.g }], ...o.x });
+export const S = {
+  // 다 넉넉하다 · 하나가 모자라다. 스물네 시간. 잘 먹은 어른, 물만 마신 어른(60kg)과 아이(15kg). 나와야 하는 것: 굶은 쪽은 몸무게가 줄고 아이가 먼저 준다
+  '굶는몸': () => { const w = lab([], { sky: WARM, people: [who(1, [0, 0, 0], 60, 1.7, { body: { hunger: 95 } }), who(2, [3, 0, 0], 15, 1.0, { age: 4, body: { hunger: 95 } }), who(3, [-3, 0, 0], 60, 1.7, { body: { hunger: 5 } })], plans: { 1: [[SIT, REST]], 2: [[SIT, REST]], 3: [[SIT, REST]] } }), R = [[1, 2, 3].map((k) => body(w, k))]; for (let d = 0; d < 3; d++) { for (let i = 0; i < 6; i++) { w.run(2 * 3600); for (const k of [1, 2, 3]) { const b = w.own.bodies.read.of(w.k(k)); if (b.alive) w.own.bodies.do.need(w.k(k), { thirst: 10 - b.g.thirst, ...(k === 3 ? { hunger: 5 - b.g.hunger } : {}) }); } } R.push([1, 2, 3].map((k) => body(w, k))); } return { '굶은어른·굶은아이·먹은어른': R.map((q, i) => [i * 12 + '시간', ...q.map((x) => [x.산것, x.몸무게, x.배고픔, x.앓음])]) }; },
+  // 풀. 볕 · 물 · 거름이 넉넉한 마 덩굴, 거름만 없는 것, 물만 없는 것, 널에 덮인 것, 반만 덮인 것, 캄캄한 구름 밑. 하루 반
+  '풀': () => { const run = (n, o, first = [], x = {}) => { const w = live(yard('brook', { ...weed(o), first, ...x }), { plans: {} }); w.run(1.5 * 86400); return [n, '달린마', r(w.many('마')), '산몫', w.own.growth.read.all().filter((p) => p.kind).map((p) => r(p.live, 2))]; }; const D = { dry: { times: 0.3, worst: 0.1 }, poor: { least: 0.63, slope: 1.08 } }; const lid = (h, x) => [0, 1, 2, 3].map((i) => ({ kind: '상자널', at: { p: [i + x, 0, 0] } })); const kinds = { 상자널: [box('나무', [0.45, 0.03, 0.45]), {}], 반널: [box('나무', [0.12, 0.03, 0.45]), {}] };
+    return [run('넉넉', { g: D }, [], { sky: { rain: 1 } }), run('거름만없음', { g: D, x: { fields: [{ what: '밭', plants: [0, 1, 2, 3], tired: 1.2, day: 0 }] } }, [], { sky: { rain: 1 } }), run('물만없음', { g: D }, [], { sky: { wind: 4 }, air: { day: 30, night: 25 } }), run('널에덮임', { g: D }, lid(0, 0), { sky: { rain: 1 }, kinds }), run('반만덮임', { g: D }, [0, 1, 2, 3].map((i) => ({ kind: '반널', at: { p: [i, 0, 0] } })), { sky: { rain: 1 }, kinds })]; },
+  // 볕이 많고 적음. 맑은 날과 짙은 구름의 날. 나와야 하는 것: 볕이 적으면 덜 큰다
+  '풀-볕': () => [['맑음', { wind: 1 }], ['흐림', { wind: 1, cover: 1 }]].map(([n, sky]) => { const w = live(yard('brook', { ...weed(), sky }), { plans: {} }); w.run(5 * 86400); return [n, r(w.many('마'))]; }),
+  // 비슷하다. 태운 만큼만 먹는 사람. 배고픔이 제자리인가, 몸무게는
+  '비슷하다': () => { const w = lab([], { sky: WARM, people: [who(1, [0, 0, 0], 60, 1.7, { body: { hunger: 40 } }), who(2, [2, 0, 0], 60, 1.7, { body: { hunger: 40 } })], plans: { 1: [[SIT, REST]], 2: [[SIT, REST]] }, kinds: { 죽: { mat: '날것', flows: 1 } }, truth: { 죽: { of: { 당: 0.25, 물: 0.75 }, leak: 1 } } }), kcal = (60 * 1.1 * 1.2); const a = body(w, 1); for (let i = 0; i < 12; i++) { w.own.things.do.gain({ kind: '죽', n: (kcal * 1) / 1000, s: {} }, { gut: w.k(1) }, 8000 + i); w.run(3600); } return { 처음: [a.배고픔, a.몸무게], 태운만큼먹은이: ((b) => [b.배고픔, b.몸무게])(body(w, 1)), 안먹은이: ((b) => [b.배고픔, b.몸무게])(body(w, 2)) }; },
+  // 숨이 막힌다. 물에 잠긴 어른과 아이, 흙에 묻힌 이, 연기 찬 막힌 방, 가슴에 돌을 얹은 이. 나와야 하는 것: 까닭과 상관없이 못 들인 만큼 모자란다
+  '숨': () => { const N = (w, k = 1) => r(w.bench.sense.near(w.k(k)).self.g.breath), out = {}; for (const [n, kg, tall] of [['물속어른', 63, 1.7], ['물속아이', 18, 1.1]]) { const w = world([{ ...man(1, [0, -0.6, 0], { body: { hunger: 10, thirst: 10, tired: 99, sleepy: 10 } }), kg, tall }], [], { 1: [[pose('lie'), REST]] }, { ground: ground(() => -60, () => 60) }); w.run(3); const a = N(w); w.run(60); out[n + '_60초'] = [a, N(w)]; w.run(300); out[n + '_산것'] = w.own.bodies.read.of(w.k(1)).alive; }
+    { const w = lab([{ kind: '돌함', at: { p: [0, 0, 0] } }], { sky: WARM, kinds: { 돌함: { mat: '돌', parts: tub([1.2, 0.35, 0.6], 0.1, 1) } }, people: [who(1, [0, 0.1, 0], 63, 1.7, { at: { pose: 'lie', dir: [1, 0] } })], plans: { 1: [[REST]] } }); w.run(4 * 3600); out.막힌돌함_네시간 = [N(w), body(w, 1).산것]; }
+    { const w = lab([{ kind: '흙더미', at: { p: [0, 0.35, 0] } }], { sky: WARM, kinds: { 흙더미: box('흙', [0.4, 0.4, 1]) }, people: [who(1, [0, 0, 0], 63, 1.7, { at: { pose: 'lie' } })], plans: { 1: [[REST]] } }); w.run(600); out.흙더미밑_10분 = [N(w), body(w, 1)]; }
+    { const w = lab([{ kind: '큰돌', at: { p: [0, 0.3, -0.2] } }], { sky: WARM, kinds: { 큰돌: box('돌', [0.25, 0.2, 0.25]) }, people: [who(1, [0, 0, 0], 63, 1.7, { at: { pose: 'lie' } })], plans: { 1: [[REST]] } }); w.run(600); out.가슴에돌_10분 = [N(w), r(w.T.kg(all(w, '큰돌')[0].k)), body(w, 1)]; }
+    return out; },
+  // 삼킨 이만 바꾼다. 같은 독을 삼킨 15kg 아이와 90kg 어른. 나와야 하는 것: 아이가 여섯 배 앓는다
+  '독': () => ['독떡', '새독떡'].map((k) => { const v = { of: { 물: 0.5, 당: 0.498, '떫은 독': 0.002 }, leak: 1 }, w = lab([], { sky: WARM, kinds: { 독떡: box('날것', [0.04, 0.02, 0.04]), 새독떡: box('날것', [0.04, 0.02, 0.04]) }, truth: { 독떡: v, 새독떡: v }, people: [who(1, [0, 0, 0], 15, 1), who(2, [2, 0, 0], 90, 1.8)], plans: { 1: [[SIT, REST]], 2: [[SIT, REST]] } }); for (const i of [1, 2]) w.own.things.do.gain({ kind: k, n: 1, s: {} }, { gut: w.k(i) }, 7000 + i); const R = []; for (let i = 0; i < 4; i++) { w.run(3600); R.push([r(w.own.bodies.read.of(w.k(1)).sick), r(w.own.bodies.read.of(w.k(2)).sick)]); } return [k, '한시간마다_아이·어른의앓음', R]; }),
+};
+if (process.argv[1].includes('10-')) await go(S);
