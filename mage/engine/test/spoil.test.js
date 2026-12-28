@@ -72,3 +72,19 @@ test('마른 나무도 불 없이 뜨거우면 겉부터 숯이 된다. 200도�
   const L = [200, 260, 320].map((T) => held('나뭇가지', T, 20, 'brook')[2]);
   ok.ok(L[0] < 0.01 && L[1] > L[0] && L[2] > 3 * L[1] && L[2] <= 0.8 + 1e-6, JSON.stringify(L));
 });
+test('따뜻했던 동안만큼 는다. 정각에 따뜻했는지는 상관없다', () => {
+  /* 5도에 둔 고기를 한 시간에 몇 분씩 36도로 데운다. from 그 시각의 몇 분째부터 */ const run = (from, min) => {
+    const w = live(yard('river', { start: 36060, air: { day: 5, night: 5, rain: 0 }, first: [{ kind: '물고기', at: { p: [0, 0, 0] }, s: { dead: 1 } }] }), { plans: {} });
+    for (let i = 1; i <= 12 * 60; i++) {
+      const o = w.all('물고기')[0],
+        hot = min && (i - from + 60) % 60 < min,
+        T = hot ? 36 : 5;
+      w.own.things.do.turn(o.k, { heat: T - (o.s.heat ?? 0), core: T - (o.s.core ?? 0) });
+      w.run(60);
+    }
+    return rotOf(w, '물고기')[0];
+  };
+  const [cold, most, few] = [run(0, 0), run(1, 58), run(58, 4)],
+    say = JSON.stringify([cold, most, few]);
+  ok.ok(most > 20 * few && few > cold && few < 3 * cold, say);
+});
