@@ -81,7 +81,7 @@ export const make = (read, submit, truth) => {
         for (const n in d) d[n] = cl(d[n] * m, -g[n], 100 - g[n]);
         /* 삭은 것은 몸이 되고, 태운 것은 숨으로, 남는 물과 찌꺼기는 똥오줌으로 간다. 들고 난 무게가 맞는다 */ const solid = sum(Object.values(rest)),
           /* 똥의 넷에 셋은 물이다. 그 물은 함께 내려온 물에서 남는다. 마르게 먹으면 마른 똥이다 */ soak = Math.min((STOOL - 1) * solid, got.water),
-          { D, waste, air } = lives(me.A, J, { ...got, water: got.water - soak }, bodies.meat(b.k) ?? me.A.meat, kg, L),
+          { D, waste, air } = lives(me.A, J, { ...got, water: got.water - soak }, bodies.meat(b.k) ?? me.A.meat, kg, T, L),
           out = solid + soak + waste.dross + waste.water,
           of = { ...rest };
         of[L.sap] = (of[L.sap] ?? 0) + soak + waste.water;
