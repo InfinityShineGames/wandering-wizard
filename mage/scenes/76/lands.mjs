@@ -1,0 +1,5 @@
+// 검토 76. 네 땅에서 발이 못 버텨 느려지는 데가 얼마나 되나(칸과 이웃 칸의 높이로 잰 기울기, 덜 기운 쪽). 세계는 안 돌린다. node scenes/76/lands.mjs
+import { load } from '../../engine/0-land/load.js';
+for (const name of ['brook', 'hill', 'river', 'sky', 'isle', 'cliff']) { let L; try { L = load(name); } catch { continue; } const g = L.truth.ground ?? L.known.ground, y = g.y ?? L.known.ground.y, N = Math.round(Math.sqrt(y.length)), C = L.known.ground.C ?? 0.5; let n = 0, dry = 0, run = 0, wet = 0, wetrun = 0;
+  for (let i = 1; i < N - 1; i++) for (let j = 1; j < N - 1; j++) { const c = i * N + j, h = y[c]; if (h === null) continue; let s = 0; for (const d of [1, N]) { const a = (y[c + d] - h) / 100 / C, b = (h - y[c - d]) / 100 / C; const q = Math.abs(a) < Math.abs(b) ? a : b; s = Math.max(s, Math.abs(q)); } n++; if (s > 0.42 && s < 0.6) dry++; if (s > 0.255 && s < 0.6) run++; if (s > 0.11 && s < 0.3) wet++; if (s > 0.01 && s < 0.3) wetrun++; }
+  console.log(`${name}: 칸 ${n}, 마른 땅에서 여느 걸음이 느려질 기울기 ${(100 * dry / n).toFixed(1)}%, 마른 땅에서 뛰기 ${(100 * run / n).toFixed(1)}%, 다 젖은 땅에서 여느 걸음 ${(100 * wet / n).toFixed(1)}%, 다 젖은 땅에서 뛰기 ${(100 * wetrun / n).toFixed(1)}%`); }
