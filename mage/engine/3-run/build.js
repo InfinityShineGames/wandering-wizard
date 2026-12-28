@@ -95,7 +95,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
         at = { p: [x, h ?? from.floors(x, z)[0].y, z], q: facing(...(q.at.dir ?? [0, 1])) };
       }
       T.do.gain({ kind: known.body, n: 1, shape: bodyShape(pose, q.tall, q.kg, rho), of: flesh }, at, k);
-      /* 벌써 찬 볼일 */ if (q.body.gut > 0) T.do.gain({ kind: truth.dung, n: (q.body.gut / 100) * HOLDS * q.kg, s: { rot: TURNED } }, { gut: k, low: 1 }, number(k, '볼일', 0));
+      /* 벌써 찬 볼일 */ if (q.body.gut > 0) T.do.gain({ kind: truth.dung, n: ((q.body.gut / 100) * HOLDS * q.kg) / (1 - TURNED * T.read.mix(truth.dung).wanes), s: { rot: TURNED } }, { gut: k, low: 1 }, number(k, '볼일', 0));
       const [heat, core] = warmed(-(q.body.cold ?? 0) + (q.body.heat ?? 0));
       T.do.turn(k, { heat, core });
       /* 입고 온 것 */ (q.clad ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { worn: k, i: j }, number(k, '입고 온 것', j)));
