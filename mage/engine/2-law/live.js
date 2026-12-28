@@ -97,6 +97,7 @@ export const make = (read, submit, truth) => {
         const ill = g.sleepy > 98 ? 0.08 : 0,
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - 0.6 * press(g.thirst) - 0.45 * press(g.hunger) - 0.3 * press(g.cold)) : 0;
         if (ill || mend || harm) ops.push(['bodies.ail', b.k, (ill - mend) * m + harm]);
+        /* 참을 수 있는 만큼을 넘으면 저절로 나온다 */ if (g.full >= 100) ops.push(...from.flesh.voids(b.k));
         const q = b.hands?.act;
         if (!sl && (!q || q.do === 'rest') && things.pose(b.k) === 'lie' && dozes(g.sleepy, beat, stir(g))) ops.push(['bodies.sleep', b.k, t]);
         if (sl && wakes(g.sleepy, beat, stir(g))) ops.push(['bodies.wake', b.k, t]);

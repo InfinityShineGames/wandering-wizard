@@ -227,6 +227,7 @@ export const READS = {
   'from.mantle.ways': (k, x) => (x.b?.alive && x.still ? list(x.F.mantle.ways(k).map((q) => ({ ...q, k: q.k ? ref(q.k) : '바깥' }))) : undefined),
   'from.blood.now': (k, x) => (x.b ? x.F.blood.now(k) : undefined),
   'from.flesh.lives': FIXED,
+  'from.flesh.voids': DEED,
   'from.flesh.now': (k, x) => (x.b ? x.F.flesh.now(k) : undefined),
   'from.mantle.FLESH': FIXED,
   'from.mantle.EARTH': FIXED,

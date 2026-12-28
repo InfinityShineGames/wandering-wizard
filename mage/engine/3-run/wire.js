@@ -107,7 +107,7 @@ export const wire = (land, { seed, strict }) => {
     clear = (a, b) => !between(S.blocks(), a, b),
     room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, blocks: S.blocks, rev: S.rev, breeze, burn, cloak, soil: cloak.earth, known }),
     mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds }),
-    flesh = fleshOf({ things: T, meat: own.bodies.read.meat, truth, known }),
+    flesh = fleshOf({ things: T, bodies: own.bodies.read, time: own.time.read, truth, known }),
     blood = bloodOf({ things: T, time: own.time.read, sky: own.sky.read, burn }),
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
     float = floatOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, sunk }),
