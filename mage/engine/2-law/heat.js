@@ -65,7 +65,7 @@ export const make = (read, submit, truth, known) => {
       R = from.burn.rind(o.k),
       L = all(o),
       x = from.burn.warmth(p, things.form(h).reach, h, things.boxes(h, t)),
-      lit = R.A * R.part,
+      /* 큰 것은 겉의 데마다 받는 만큼을 더한다. 작은 것은 가장 가까운 겉이 받는 만큼이 통째의 것이다 */ G = R.part < 1 && x.fire > 0 && things.still(o.k) && !bodies.of(o.k) ? from.mantle.lit(o.k) : null,
       Ri = from.bonds.half(o.k),
       /* 놓여 있으면 제 겉이 만나는 바람과 하늘과 땅과 물을, 딸려 있으면 그 몸이 있는 데의 공기를 만난다 */ w = things.still(o.k) || o.at.way ? from.mantle.skin(o.k) : from.mantle.held(o.k);
     /* 담긴 것과 그릇은 저마다 지닌 열을 합쳐 한 온도가 된다 */ const c = [R.C, ...L.slice(1).map((y) => things.warmth(y.k) - deep(y))],
@@ -86,7 +86,8 @@ export const make = (read, submit, truth, known) => {
       self: w.self,
       sea: w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [],
       E: [...(w.soil.S > 1e-9 ? [[w.soil.S / (Ri + w.soil.R + from.mantle.EARTH), w.earth]] : []), ...(w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [])],
-      W: bodies.of(o.k) ? (w.Q ?? 0) : Math.min(x.fire * /* 불길은 드러난 데에만 닿는다 */ Math.min(lit, w.open) * SIDE, TAKES * x.all),
+      W: bodies.of(o.k) ? (w.Q ?? 0) : G ? G.W : Math.min(x.fire * /* 불길은 드러난 데에만 닿는다 */ Math.min(R.A * R.part, w.open) * SIDE, TAKES * x.all),
+      /* 불 쪽인 겉의 몫 */ lit: bodies.of(o.k) ? (w.Q > 0 ? from.mantle.lit(o.k).lit / R.A : 1) : G ? Math.max(1e-3, Math.min(1, G.lit / R.A)) : R.part,
       ...(bodies.of(o.k) ? {} : { peak: x.peak }),
       /* 불을 쬐는 동안은 불 쪽이 도로 안 젖는다(W/㎡). 잠정 */ warms: x.q * SIDE > 24,
     };
@@ -161,8 +162,8 @@ export const make = (read, submit, truth, known) => {
           /* 담긴 것이 있으면 그것이 열을 돌려 한 온도다 */ if (n.L.length === 1) split(n, part, lat, T, rest, A, (n.Ri + from.mantle.EARTH) / (far + from.mantle.EARTH));
           n.Ri = far;
         }
-        /* 큰 것은 불 쪽 겉이 따로 데워진다. 속에 든 것이 있으면 그것이 열을 돌린다 */ else if (!b && o.at.worn === undefined && n.W > 0 && n.L.length === 1 && n.R.part < 1) {
-          const part = n.R.part,
+        /* 큰 것은 불 쪽 겉이 따로 데워진다. 속에 든 것이 있으면 그것이 열을 돌린다 */ else if (!b?.alive && o.at.worn === undefined && n.W > 0 && n.L.length === 1 && n.lit < 1) {
+          const part = n.lit,
             [T, rest] = from.mantle.split(k, part, n.T);
           split(n, part, part, T, rest, n.A * part, 1);
         }
@@ -357,7 +358,7 @@ export const make = (read, submit, truth, known) => {
   const after = (O, n, r, T, t, beside) => {
     const { o, L, R, heat, part = 1 } = n,
       /* 닿은 데나 불 쪽만 데워진 것은 그만큼의 셈이고, 적는 것은 통째의 가운데 온도다 */ mean = (T) => (part < 1 ? T * part + r.rest * (1 - part) : T),
-      /* 불을 쬐는 동안에만 불 쪽 껍질이 속보다 먼저 마른다 */ side = n.warms ? R.part : 1,
+      /* 불을 쬐는 동안에만 불 쪽 껍질이 속보다 먼저 마른다 */ side = n.warms ? n.lit : 1,
       C = n.parts ? n.C0 : n.C,
       ops = [],
       soup = L.filter(pure),

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { tub } from './kit.js';
-import { scene } from './kit4.js';
+import { scene, ground } from './kit4.js';
 import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';

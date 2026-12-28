@@ -101,6 +101,19 @@ test('불 곁의 돌은 불이 다한 뒤에도 한참 열을 낸다. 불이 없
   ok.equal(n, 0);
   ok.ok(hot > cold + 5, [hot, cold].join());
 });
+test('같은 무게, 재질, 모양이면 산 것이었든 아니든 불에서 같은 열을 받는다. 멀면 덜, 막히면 덜 받는다', () => {
+  const LUMP = { mat: '살', parts: [{ rod: [[0, 0.14, -0.85], [0, 0.14, 0.85]], r: 0.14, fill: 0.6017 }] },
+    run = (dead, x, wall) => {
+      const w = scene([{ kind: '가지', at: { p: [x, 0, 0] } }, ...(wall ? [{ kind: '판벽', at: { p: [x / 2, 0, 0] } }] : []), ...(dead ? [] : [{ kind: '살덩이', at: { p: [0, 0, 0] } }])], { people: dead ? [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' } })] : [], plans: { 1: [[rest(1e6)]] }, light: [['가지', 0]], more: { kinds: { 살덩이: LUMP, 판벽: box('돌', [0.03, 0.5, 1.2]) }, truth: { 살덩이: { of: { 물: 0.7, 단백질: 0.2, 기름: 0.1 } } } } }),
+        k = dead ? w.k(1) : w.find('살덩이').k;
+      if (dead) w.own.bodies.do.die(k, w.own.time.read.now(), '');
+      for (const n of ['heat', 'core']) w.own.things.do.turn(k, { [n]: 20 - (w.T.of(k).s[n] ?? 0) });
+      w.run(1200);
+      return w.T.of(k).s.heat;
+    },
+    [body, lump, far, shut] = [run(1, 0.7), run(0, 0.7), run(0, 1.4), run(0, 0.7, 1)];
+  ok.ok(Math.abs(body - lump) < 0.7 && lump > far + 1 && lump > shut + 1, [body, lump, far, shut].join());
+});
 test('숨진 몸도 덴다. 산 몸처럼 피하지는 못하고, 제 열은 내지 않아 식는다', () => {
   const run = (dead, lit) => {
     const w = scene([{ kind: '짚단', at: { p: [0.75, 0, 0] } }], { light: lit ? [['짚단', 0]] : [], people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { top: { start: 23 * 3600 } } });
