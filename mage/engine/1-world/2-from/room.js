@@ -3,6 +3,7 @@
 import { between } from '../../0-kernel/sight.js';
 import { chord, depth, sum } from '../../0-kernel/heat.js';
 import { vapor } from '../../0-kernel/dry.js';
+import { O2 } from '../../0-kernel/body.js';
 import { LUNG } from '../../0-kernel/toil.js';
 import { RAYS } from './burn.js';
 const /* 공기 1㎥ 를 1도 데우는 열(J) · 찬 공기가 잔 빈틈으로 번지는 빠르기(㎡/s) */ AIR = 1200,
@@ -188,7 +189,9 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
   };
   // 거기 공기에 실린 것 { used 산소를 쓴 몫 0 ~ 1, damp 바깥보다 더 든 김(kg/㎥), smells { 냄새: 진하기 } }. 바깥과 같으면 null
   const holds = (p, t) => ((v) => v && airs.of(v.C[0]))(flows(p, t).v);
+  // 거기 공기에 든 산소의 몫
+  const o2 = (p, t) => O2 * (1 - (holds(p, t)?.used ?? 0));
   // 거기 공기에 든 물의 누름(kPa)
   const has = (p, t) => vapor(sky.air(t), sky.dew(t)) + ((d) => (d ? d * STEAM * (at(p, t) + 273) : 0))(holds(p, t)?.damp);
-  return { at, air, has, warms, drafts, flows, holds, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
+  return { at, air, o2, has, warms, drafts, flows, holds, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
 };

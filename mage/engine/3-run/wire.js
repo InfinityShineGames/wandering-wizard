@@ -240,7 +240,7 @@ export const wire = (land, { seed, strict }) => {
             return room.has(q, t);
           },
           get o2() {
-            return 0.21 * (1 - (room.holds(q, t)?.used ?? 0));
+            return room.o2(q, t);
           },
           get room() {
             return room.cell(q);

@@ -2,11 +2,13 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { scene } from './kit4.js';
+import { man, rest } from './kit.js';
+import { breath } from '../0-kernel/body.js';
 const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
   kinds = { 벽x: box('나무', [1.6, 1.2, 0.05]), 벽z: box('나무', [0.05, 1.2, 1.5]), 문벽: box('나무', [0.6, 1.2, 0.05]), 문: box('나무', [0.4, 1.2, 0.05]), 지붕: box('나무', [1.7, 0.03, 1.7]), 장작: { mat: '나무', parts: [{ rod: [[0, 0.04, -0.25], [0, 0.04, 0.25]], r: 0.04 }] }, 빨래: box('천', [0.5, 0.005, 0.5]), 고기: box('날것', [0.05, 0.03, 0.05]) },
   /* 안쪽 3 × 3 × 2.4m 의 방. 문은 +z 쪽에 난다 */ room = (door, z = 0) => [['벽x', 0, -1.55], ['벽z', -1.55, 0], ['벽z', 1.55, 0], ['문벽', -1, 1.55], ['문벽', 1, 1.55], ...(door ? [] : [['문', 0, 1.55]])].map(([kind, x, dz]) => ({ kind, at: { p: [x, 0, z + dz] } })).concat({ kind: '지붕', at: { p: [0, 2.4, z] } }),
   LOGS = [[0, 0], [0.09, 0], [0.045, 0.08]].map(([x, y]) => ({ kind: '장작', at: { p: [x, y, 0] } })),
-  live = (first, { S = {}, light = [], T = 5, saved } = {}) => scene(first, { sky: { air: { day: T, night: T }, wind: 1, cover: 1, damp: 0.6 }, more: { kinds, top: { first: first.map((o) => ({ s: S[o.kind] ?? {}, ...o })) } }, light, saved }),
+  live = (first, { S = {}, light = [], T = 5, saved, people, plans } = {}) => scene(first, { people, plans, sky: { air: { day: T, night: T }, wind: 1, cover: 1, damp: 0.6 }, more: { kinds, top: { first: first.map((o) => ({ s: S[o.kind] ?? {}, ...o })) } }, light, saved }),
   FIRE = [['장작', 0], ['장작', 1], ['장작', 2]];
 const air = (w, p) => w.bench.from.air(p),
   smoke = (w, p) => w.bench.from.room.holds(p, w.own.time.read.now())?.smells.smoke ?? 0,
@@ -81,4 +83,22 @@ test('저장해 이은 방의 공기는 그대로다', () => {
   b.run(300);
   ok.deepEqual(b.own.airs.read.all(), a.own.airs.read.all());
   ok.equal(air(b, IN).T, air(a, IN).T);
+});
+test('산소가 준 방에서는 입이 트여 있어도 숨이 모자란다. 밖으로 나오면 풀리고, 조금 준 것은 느끼지 못한다', () => {
+  const by = (used, sec, out) => {
+    const w = live(room(0), { T: 20, people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] } }),
+      b = () => w.own.bodies.read.of(w.k(1)),
+      C = w.bench.from.cells.of(IN).C;
+    w.bench.sub.submit([['airs.turn', [{ C, used, damp: 0, smells: {} }]]], 0);
+    w.run(sec);
+    if (out) {
+      w.bench.sub.submit([['things.move', w.k(1), 1, w.T.of(w.k(1)).at, { p: [0, 0, 4] }]], 0, '나온다');
+      w.run(180);
+    }
+    return { v: breath(b().gasp, w.own.time.read.now()).v, alive: b().alive };
+  };
+  const [thin, thick, saved] = [by(0.7, 60), by(0.35, 600), by(0.7, 40, 1)];
+  ok.ok(thin.v > 40 && thin.alive, JSON.stringify(thin));
+  ok.ok(!by(0.7, 240).alive);
+  ok.ok(thick.v === 0 && saved.alive && saved.v < 5, JSON.stringify([thick, saved]));
 });

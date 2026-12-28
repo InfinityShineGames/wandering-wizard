@@ -202,6 +202,7 @@ export const READS = {
   'from.room.air': PAIR,
   'from.room.cell': (k, x) => some(x.F.room.cell(x.p)),
   'from.room.has': SAME('from.air 의 has'),
+  'from.room.o2': SAME('from.air 의 o2'),
   'from.room.flows': SAME('from.air 의 v 와 T'),
   /* 산소와 김은 from.air 가 말한다 */ 'from.room.holds': (k, x) => x.F.room.holds(x.p, x.t)?.smells,
   'from.room.warms': ALL,
