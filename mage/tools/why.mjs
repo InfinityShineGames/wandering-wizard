@@ -160,9 +160,11 @@ M.receive = (v) => {
     was = looked.get(m);
   if (!v.floor) for (const d of v.did) acts.push({ t: v.t, ...act(d.act), sec: d.sec, no: d.no, cut: d.cut, n: r(d.n, 2), got: d.got.length ? d.got.map((q) => [q.like, r(q.n, 2)]) : undefined });
   if (!v.floor) for (const f of v.felt) if (acts.at(-1)?.felt !== f.what || v.t - acts.at(-1).t > 60) acts.push({ t: v.t, felt: f.what });
-  const a = receive(v),
-    o = looked.get(m);
-  if (o && o !== was && o.know.length) {
+  const a = receive(v);
+  /* 돌아보는 것은 느낌마다 따로라, 한 번에 여러 칸을 돌아볼 수 있다 */ const L = [];
+  for (let o = looked.get(m); o && o !== was; o = o.also) L.unshift(o);
+  for (const o of L) {
+    if (!o.know.length) continue;
     const pred = {};
     for (const c of o.L) for (const g in c.b ?? {}) if (o.now[g] !== undefined) pred[g] = (pred[g] ?? 0) + c.b[g] * c.x;
     const S = compared.get(m);
