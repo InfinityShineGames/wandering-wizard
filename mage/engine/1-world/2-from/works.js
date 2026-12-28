@@ -2,7 +2,7 @@
 // 힘은 무엇이 되는지 모르고 갈래와 먹힌 몫만 안다. 변하는 법(turns)은 무엇으로 쳤는지 모르고 바라는 꼴과 남은 일만 안다
 import { effort, gives, nowOf, tipOf, wayOf, press, GIVE } from '../../0-kernel/force.js';
 import { longOf, spotOn } from '../../0-kernel/cleave.js';
-import { brittle, coarse, KNEAD, pasty, STIR } from '../../0-kernel/mash.js';
+import { brittle, coarse, KNEAD, sticks, STIR } from '../../0-kernel/mash.js';
 import { bounds, boxOf, spin, volumeOf } from '../../0-kernel/shape.js';
 import { rubs } from '../../0-kernel/yarn.js';
 // 낱알을 부수려면 날이 아니라 그보다 굵은 것으로 눌러야 한다(알갱이의 몇 배) · 한 번에 이만큼은 눌려야 금이 간다(알갱이의 몫). 옛 자료의 낟알(3mm에 8mm, 0.5mm)에서
@@ -11,7 +11,7 @@ const WIDE = 2.5,
   /* 무른 것은 넓은 것으로 눌러 밀어야 섞이고 이겨진다. 옛 자료의 반죽. 잠정 */ PUSH = { deep: 0.03, th: [0.015], pan: 0.01, lean: [0.2, 0.9] },
   /* 두 겉 사이에 낀 알갱이의 켜 */ LAYER = 3,
   /* 다발을 굴려 비트는 것: 무르고 손바닥만 한 겉이 옆으로 간다. 단단한 것은 올을 굴리지 못하고 긁는다. 옛 자료의 끈 꼬기 */ ROLL = { wd: [0.04, 0.3], lean: [0, 0.5], firm: [0, 1e6] };
-export const make = ({ things, time, turns, bath, soak, hard, hold, truth, known }) => {
+export const make = ({ things, time, turns, bath, hard, hold, truth, known }) => {
   const mat = (k) => truth.mats[known.kinds[things.of(k).kind].mat];
   // 닿는 것의 모양 { k 연장, w th wd pan tip hard }. w 가 없으면 맨손이다
   const contact = (who, w) => {
@@ -58,25 +58,23 @@ export const make = ({ things, time, turns, bath, soak, hard, hold, truth, known
   const loose = (k) => {
     const o = things.of(k),
       K = known.kinds[o.kind],
-      m = mat(k);
-    if (!K.flows || m.boils !== undefined || o.at.twig !== undefined) return null;
-    const M = things.mix(o),
-      f = things.form(k),
+      m = mat(k),
+      M = things.mix(o);
+    /* 불릴 것이 없는 물은 이겨지지 않는다 */ if (!K.flows || !(M.drinks > 0) || o.at.twig !== undefined) return null;
+    const f = things.form(k),
       kg = o.n * f.kg,
       w = things.damp(k),
       dry = brittle(w / (1 - M.sap + w)),
       size = things.grain(k),
-      /* 곁의 물 모두(kg) */ sea = (bath(k)?.seas ?? []).reduce((s, q) => s + things.of(q).n, 0),
-      /* 더 먹을 수 있는 물 */ room = sea ? Math.min(sea, o.shape ? Infinity : soak.room(k)) : 0,
-      paste = M.glue > 0 ? pasty(things.soaked(k, sea)) : 0;
+      /* 곁의 물 모두(kg). 다 섞여 든다 */ room = (bath(k)?.seas ?? []).reduce((s, q) => s + things.of(q).n, 0),
+      /* 아직 붙을 몫 */ open = M.glue > 0 ? Math.max(0, sticks(things.soaked(k, room), size ?? 0) - (o.s.knit ?? 0)) : 0;
     return {
       size,
       dry,
       room,
-      paste,
       hard: hard(k),
       crush: f.flows && m.bond && size && dry > 0 ? coarse(size, 0, m.bond) * kg : 0,
-      knead: M.glue > 0 ? (room > 1e-4 ? STIR * room : 0) + (paste > 0 ? (1 - (o.s.knit ?? 0)) * KNEAD * kg : 0) : 0,
+      knead: M.glue > 0 ? (room > 1e-4 ? STIR * room : 0) + open * KNEAD * kg : 0,
     };
   };
   // 이 힘이 그것을 얼마나 부수고 이기나 { crush, knead 먹히는 몫, left 남은 일 }. 날은 알갱이 사이로 빠진다

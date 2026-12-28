@@ -10,7 +10,7 @@ const kinds = { ...more.kinds, 돌짐: { mat: '돌', parts: [{ block: [0, 0.15, 
   /* 몸의 처지 */ AILS = {
     앓음: (w, k) => w.own.bodies.do.ail(k, 60),
     지침: (w, k) => w.own.bodies.do.need(k, { tired: 79 }),
-    추위: (w, k) => w.own.bodies.do.need(k, { cold: 95 }),
+    /* 온몸이 2.85도 식었다 */ 추위: (w, k) => w.own.things.do.turn(k, { heat: -2.85, core: -2.85 }),
     '팔 상처': (w, k) => w.own.bodies.do.hurt(k, 'arm', 80),
   };
 const lifts = (f = () => {}, x = {}) => {

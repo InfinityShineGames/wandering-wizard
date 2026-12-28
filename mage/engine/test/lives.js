@@ -25,7 +25,7 @@ export const day = (mut = () => {}, o = {}) => {
 export const eve = (mut = () => {}, o = {}) => {
   const lived = JSON.parse(RAW); mut(lived);
   const F = [{ kind: '나뭇가지', at: { p: [1.5, 0, -1.5] } }, ...[0, 1, 2, 3, 4, 5].slice(0, o.twigs ?? 6).map((i) => ({ kind: '나뭇가지', at: { p: [3 + i * 0.25, 0, -1.5] } })), { kind: '침대', at: { p: o.bed ?? [-2, 0, 0] } }, { kind: '익은 마', at: { p: [2, 0, 1] } }, { kind: o.lid ?? '재', ...(o.lid ? {} : { n: 2 }), at: { p: [2.2, 0, -1.2] } }, ...(o.more ?? [])];
-  const w = home([man(1, [0, 0, 0], { at: { bed: 1 + (o.twigs ?? 6) }, nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5, ...o.nature }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, cold: o.cold ?? 45 } })], laid(F).F, { ground: ground(), start: (o.h ?? 20) * 3600, more: { kinds: { ...pick(['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙']), ...(o.own ?? {}) }, truth: B.kinds, known: { lived }, top: laid(F, { first: [{ s: { burnt: 0.8 } }] }).top } });
+  const w = home([man(1, [0, 0, 0], { at: { bed: 1 + (o.twigs ?? 6) }, nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5, ...o.nature }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, cold: o.cold ?? 45 } })], laid(F).F, { ground: ground(), start: (o.h ?? 20) * 3600, more: { kinds: { ...pick(['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙']), ...(o.own ?? {}) }, truth: B.kinds, known: { lived }, top: laid(F, { first: [{ s: { burnt: 0.895 } }] }).top } });
   const twig = w.T.all().find((q) => q.kind === '나뭇가지').k;
   w.own.fire.do.light({ k: twig, t: w.own.time.read.now() });
   w.run((o.H ?? 5) * 3600);

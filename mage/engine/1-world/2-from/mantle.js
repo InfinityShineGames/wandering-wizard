@@ -41,13 +41,11 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     }
     return { A: V.A, open: open + bonds.drafts(k), air, hc, /* 볕도 밤의 식음도 하늘을 보는 만큼이다. 멀리서 덮은 것(지붕, 나무)은 그만큼 가린다 */ W: up * glow([p[0], p[1] + f.lo[1] + SEEN, p[2]], air), Q, soil: V.soil, earth: (sky.air(0) + sky.air(43200)) / 2, sea, self: V.self };
   };
-  // 한 데만 데워진 것의 [그 데의 온도, 나머지의 온도]. T 통째의 온도(담긴 것이 있으면 합친 것). 적힌 heat 는 통째의 가운데 온도이고 spot 은 그 데가 거기서 벗어난 만큼이다. part 그 데의 몫. 나머지가 제 온도와 둘레의 공기 사이를 벗어날 만큼 벗어나지는 못한다
-  const split = (k, part, T = things.of(k).s.heat ?? sky.air(time.now())) => {
-    const s = things.of(k).s,
-      air = sky.air(time.now()),
-      q = 1 - part,
-      x = Math.max((T - q * Math.max(air, T)) / part, Math.min((T - q * Math.min(air, T)) / part, T + (s.spot ?? 0)));
-    return part < 1 ? [x, (T - part * x) / q] : [T, T];
+  // 한 데만 데워진 것의 [그 데의 온도, 나머지의 온도]. T 통째의 온도(담긴 것이 있으면 합친 것). 적힌 heat 는 통째의 가운데 온도이고 spot 은 그 데(part 만큼)가 거기서 벗어난 만큼이다. 나머지는 그보다 더 벗어나지 않는다
+  const split = (k, part, T = things.of(k).s.heat) => {
+    if (part >= 1) return [T, T];
+    const d = (things.of(k).s.spot ?? 0) * Math.min(1, (1 - part) / part);
+    return [T + d, T - (d * part) / (1 - part)];
   };
   // 산 몸에 닿은 것. 열이 옆으로 잘 안 퍼지는 것은 닿은 둘레만 데워지고 식는다 { S 몸에 닿은 넓이, part 그 둘레의 몫, lat 넓이로 친 몫, T 그 둘레의 온도, rest 나머지의 온도, w 그것의 겉 }
   const spot = (k, mean) => {
@@ -59,12 +57,12 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
   // 산 몸의 살에서 나가는 길들 [{ k 닿은 것(0이면 바깥), S 넓이, R 살 밖이 막는 만큼, T 그 바깥의 온도 }]. 닿은 것이 따로 온도를 지녔으면 그 온도다. 입은 것이 있으면 물에 잠긴 데 말고는 모두 그 안쪽 것에 먼저 닿는다
   const ways = (b, s = skin(b)) => {
     const L = [],
-      SKIN = things.of(b).s.heat ?? s.air,
+      SKIN = things.of(b).s.heat,
       on = cloak.layers(b),
-      temp = (x) => (things.of(x.k).s.heat === undefined ? s.air : spot(x.k).T),
+      temp = (x) => spot(x.k).T,
       /* 떨어져 마주 보는 것이 비추는 열(W): 둘레보다 따뜻한 만큼 */ glow = sum(
         bonds.sees(b).flatMap((k) => {
-          const T = !things.of(k) ? s.air : (things.of(k).s.heat ?? s.air);
+          const T = !things.of(k) ? s.air : things.of(k).s.heat;
           return Math.abs(T - s.air) > 0.5 ? [bonds.faces(b, k) * bonds.SHINE * (T - s.air)] : [];
         }),
       ),
@@ -73,7 +71,7 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       held = sum(palm.map((x) => x.S));
     if (s.sea) L.push({ k: 0, S: s.sea, R: 1 / WATER, T: s.earth });
     for (const x of palm) L.push({ k: x.k, S: x.S, R: x.R + bonds.half(x.k), T: temp(x) });
-    if (on.length) return [...L, { k: on[0].k, S: Math.max(0, s.A - s.sea - held), R: cloak.LAYER * (1 - (on[0].s.wet ?? 0)) + bonds.half(on[0].k), T: on[0].s.heat ?? s.air }];
+    if (on.length) return [...L, { k: on[0].k, S: Math.max(0, s.A - s.sea - held), R: cloak.LAYER * (1 - (on[0].s.wet ?? 0)) + bonds.half(on[0].k), T: on[0].s.heat }];
     if (s.soil.S) L.push({ k: 0, S: s.soil.S, R: s.soil.R + EARTH, T: s.earth });
     const open = Math.max(0, s.open - held);
     if (open) {
