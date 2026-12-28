@@ -119,7 +119,7 @@ export const make = (C, M, W) => {
   // 참을 만큼 막힌 쪽으로 다시 나서는 차례인가. 무슨 일을 하러 가든 거기는 막혀 있다. 사람에게 막혀 줄 서는 것이면 갑절을 참는다
   const jammed = (m, acts) => {
     const g = acts.find((o) => o.act.do === 'go' && o.act.path);
-    return !!g && jams(m, g.act.path) > PATIENT * (1.5 - m.nature.성미) * (acts.some((o) => o.queue) ? 2 : 1);
+    return !!g && jams(m, g.act.path) > PATIENT * (0.5 + m.nature.고집) * (acts.some((o) => o.queue) ? 2 : 1);
   };
   const drop = (m, id) => (m.aims = m.aims.filter((a) => a.id !== id));
   // 이어 갈 뜻을 남는 뜻에 적는다. 때가 되면 떠올릴 것이면 그때도 뜻에 적는다
@@ -144,7 +144,7 @@ export const make = (C, M, W) => {
   // 고른 것을 하는 일로 적는다
   const take = (m, c, r) => {
     const a = keep(m, c, r);
-    m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, ...(c.win > 0 && !r.leg ? { win: c.win, was: c.was } : {}), ...(c.hunt ? { hunt: c.hunt } : {}), ...(a ? { id: a.id } : {}) };
+    m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, ...(c.win > 0 && !r.leg ? { win: c.win, was: c.was } : {}), ...(c.hunt ? { hunt: c.hunt } : {}), ...(c.lure ? { lure: c.lure } : {}), ...(a ? { id: a.id } : {}) };
     return { acts: r.acts, say: r.say, why: c.what };
   };
   // 그 뜻의 다음 차례를 묻는다. 끝낸 칸의 결과는 물을 때 건네고 비운다. 갈래는 다 했으면 {} 를, 할 길이 없으면 null 을 낸다
