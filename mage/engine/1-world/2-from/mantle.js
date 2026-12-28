@@ -82,7 +82,9 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     if (s.soil.S) L.push({ k: 0, S: s.soil.S, R: s.soil.R + EARTH, T: s.earth });
     const open = Math.max(0, s.open - held);
     if (open) {
-      const h = s.hc * (1 + DAMP * (things.of(b).s.wet ?? 0)) + (loses(33, s.air) - 8 * (33 - s.air)) / Math.max(1, 33 - s.air);
+      /* 살보다 더운 공기에서는 빛으로도 들어온다. 살과 거의 같은 데서는 1도 벗어난 것으로 센다 */ const g = 33 - s.air,
+        d = g > -1 && g < 1 ? (g < 0 ? -1 : 1) : g,
+        h = s.hc * (1 + DAMP * (things.of(b).s.wet ?? 0)) + (loses(33, 33 - d) - 8 * d) / d;
       L.push({ k: 0, S: open, R: 1 / h, T: s.air + (s.W + s.Q + glow) / (open * h) });
     }
     for (const x of T) if (!palm.includes(x)) L.push({ k: x.k, S: x.S, R: x.R + bonds.half(x.k), T: temp(x) });
