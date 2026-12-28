@@ -679,7 +679,7 @@ export const make = (C, M, W, X) => {
     /* 풀기 둘: 삼킨다. 삼키는 것이 푸는 느낌마다 가장 나은 길 */ for (const g of felt(m)) {
       if (!byMouth(m, g) && !(r0(g) > 0)) continue;
       const c = Z.each[g]?.c ?? 0,
-        /* 이미 먹은 것이 마저 풀 만큼은 풀린 것으로 친다 */ here = Math.max(0, Math.min(100, G[g] + due(m, g)));
+        /* 이미 먹은 것이 마저 풀 만큼은 풀린 것으로 친다. 앞으로 더 아쉬워질 만큼은 그때 가서 겪는다 */ here = Math.max(0, G[g] + Math.min(0, due(m, g)));
       let best = null;
       for (const o of ways(m, T, g, p)) {
         if ((!o.self && m.self.belly >= STUFFED) || o.from >= o.to) continue;
