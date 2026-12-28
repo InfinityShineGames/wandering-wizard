@@ -1,6 +1,6 @@
 // 무엇을 할까. 갈래마다 할 만한 일을 내고, 값이 가장 큰 것을 고른다. 우연은 없다
 // 뜻과 차례를 나눈다. 뜻은 여러 번에 걸친 일이고 m.aims 에 여럿이 남아 있을 수 있다: 밥을 먹고 와도 짓던 집의 뜻은 그대로다
-// 뜻이 이어지는 동안은 그 갈래에 다음 차례만 묻고, 온 후보는 뜻이 다했거나 몸의 느낌이 달라졌을 때만 따진다
+// 뜻이 이어지는 동안은 그 갈래에 다음 차례만 묻고, 온 후보는 뜻이 다했거나, 내다본 것과 달라졌거나, 내다본 때가 되었을 때만 따진다
 import { darkAt } from '../0-kernel/day.js';
 import { SLEEPY } from '../0-kernel/sleep.js';
 import { make as tools, live } from './tools.js';
@@ -61,6 +61,8 @@ export const make = (C, M, W) => {
       // 이 까닭이 지금 얼마나 큰가. 한 일이 내다본 만큼 나아지게 했는지를 이것으로 안다
       gauge: (what, v) => (now0[what] = v),
       now0,
+      // 이쯤이면 딴 일이 나아질 줄로 내다본다(분). 하던 일이 있어도 그때 다시 따져 본다
+      due: (n) => (m.next = Math.min(m.next ?? Infinity, m.t + Math.max(60, Math.round(n * 60)))),
     };
   };
   // 하려다 못 한 것을 적는다. 길이 안 나온 것이면 어디로 가려다 막혔는지를 적고, 그 길이 트인 것을 볼 때까지 둔다(mend). 해 봤는데 안 된 것이면 잠깐 뒤에 다시 해 보고, 거듭 안 될수록 오래 둔다
@@ -191,11 +193,11 @@ export const make = (C, M, W) => {
       const a = keep(m, q, r);
       if (a) a.lips = 1;
     };
-    /* 들은 말에 대꾸할 것만 있고 하던 일을 따질 까닭은 없다 */ if (w.lips && m.doing && m.self.act && !w.done && !w.stuck && !w.band && !w.soon && !w.by?.length) {
+    /* 들은 말에 대꾸할 것만 있고 하던 일을 따질 까닭은 없다 */ if (w.lips && m.doing && m.self.act && !w.done && !w.stuck && !w.soon && !w.by?.length) {
       speak();
       return { keep: 1, say, why: m.doing.what };
     }
-    /* 뜻이 남아 있고 달라진 것이 없으면 다음 차례만 묻는다. 몸의 느낌이 달라졌거나 다른 갈래가 알린 것이 있으면 온 후보를 따진다. 대꾸를 기다리던 뜻은 말이 들린 초에 이어진다 */ if (own && !w.stuck && !w.band && (w.done || w.by) && !w.by?.some((n) => n !== own.part)) {
+    /* 뜻이 남아 있고 달라진 것이 없으면 다음 차례만 묻는다. 몸의 느낌이 달라졌거나 다른 갈래가 알린 것이 있으면 온 후보를 따진다. 대꾸를 기다리던 뜻은 말이 들린 초에 이어진다 */ if (own && !w.stuck && (w.done || w.by) && !w.by?.some((n) => n !== own.part)) {
       const v = worth(own);
       if (!(v > 0)) drop(m, own.id);
       else {
@@ -210,6 +212,7 @@ export const make = (C, M, W) => {
         }
       }
     }
+    m.next = null;
     for (const p of P) {
       x.by(p.name);
       p.cand?.(m, x);
@@ -286,7 +289,7 @@ export const make = (C, M, W) => {
     judge: (m) => {
       const r = choose(m);
       /* 말하지 못한 채 남은 입의 뜻은 곧 다시 떠올린다 */ for (const a of m.aims) if (a.lips && !a.when && !a.wait) a.when = m.t + 2;
-      const T = [r.mind, ...m.aims.flatMap((a) => [a.when, a.wait]), /* 접어 둔 일을 다시 해 볼 때 */ ...m.fails.map((f) => f.do === 'aim' && f.sour && f.t + f.sour)].filter((t) => t && t > m.t);
+      const T = [r.mind, ...m.aims.flatMap((a) => [a.when, a.wait]), /* 접어 둔 일을 다시 해 볼 때 */ ...m.fails.map((f) => f.do === 'aim' && f.sour && f.t + f.sour), m.next].filter((t) => t && t > m.t);
       return { ...r, ...(m.doing?.id ? { tag: m.doing.id } : {}), mind: T.length ? Math.min(...T) : null };
     },
   };

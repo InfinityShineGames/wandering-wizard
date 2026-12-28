@@ -285,8 +285,7 @@ test('놓여 있던 가벼운 것이 떨어진 것에 옆으로 맞으면 함께
 });
 test('센 바람은 손에 쥔 넓은 것을 채 간다. 작은 것, 여린 바람, 벽 뒤, 센 손은 그대로다. 옷인지 발인지는 묻지 않는다', () => {
   const held = (kind, v, { lee, strong = 12 } = {}) => {
-    const w = world([man(1, [0, 0, 0], { strong })], [{ kind, at: { p: [0, 0, 0.4] } }, ...(lee ? [{ kind: '돌담', at: { p: [0, 0, -1.5] } }] : [])], { 1: [[grip([0, 0, 0.4], kind), rest(9000)]] }, { more: { ...more, kinds: { ...more.kinds, 덮개: { mat: '나무', parts: [{ block: [0, 0.7, 0], h: [1.2, 0.7, 0.01] }], fill: 0.05 }, 쪽널: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.1, 0.2, 0.01] }] }, 돌담: { mat: '돌', parts: [{ block: [0, 1.5, 0], h: [2, 1.5, 0.2] }] } } } });
-    w.own.sky.do.turn({ wind: v, dir: [0, 1] });
+    const w = world([man(1, [0, 0, 0], { strong })], [{ kind, at: { p: [0, 0, 0.4] } }, ...(lee ? [{ kind: '돌담', at: { p: [0, 0, -1.5] } }] : [])], { 1: [[grip([0, 0, 0.4], kind), rest(9000)]] }, { more: { ...more, top: { ...more.top, sky: steady({ wind: v, to: [0, 1] }) }, kinds: { ...more.kinds, 덮개: { mat: '나무', parts: [{ block: [0, 0.7, 0], h: [1.2, 0.7, 0.01] }], fill: 0.05 }, 쪽널: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.1, 0.2, 0.01] }] }, 돌담: { mat: '돌', parts: [{ block: [0, 1.5, 0], h: [2, 1.5, 0.2] }] } } } });
     w.run(60);
     ok.ok(one(w, kind).at.hand, '쥐었다');
     w.run(3000);

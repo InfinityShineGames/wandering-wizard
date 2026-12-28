@@ -5,8 +5,6 @@ import { make as ways } from './way.js';
 import { make as think } from './think.js';
 import { jam } from './jam.js';
 import { forget } from './once.js';
-// 몸의 느낌을 가르는 구간의 너비. 구간이 오르면 하던 일을 다시 따져 본다
-const BAND = 15;
 export const make = (known) => {
   const C = common(known),
     M = memory(C),
@@ -27,11 +25,10 @@ export const make = (known) => {
     });
     return r;
   };
-  const band = (g) => ['hunger', 'thirst', 'tired', 'sleepy', 'cold'].map((n) => Math.floor(g[n] / BAND));
   return {
     // 처음 기억을 담은 마음. 무엇을 아는지는 부르는 쪽(3-run/first)이 정한다
     born: ({ more: extra, ...o }) => {
-      const m = { t: o.start, born: o.start, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, places: [], aims: [], movers: [], why: {}, jams: [], dim: [], met: {}, doing: null, woke: 0, curious: 0.6, ...o };
+      const m = { t: o.start, born: o.start, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, places: [], aims: [], movers: [], why: {}, jams: [], dim: [], met: {}, doing: null, next: null, woke: 0, curious: 0.6, ...o };
       for (const p of T.parts) p.born?.(m, extra ?? {});
       return m;
     },
@@ -52,9 +49,7 @@ export const make = (known) => {
         return { look: 0, think };
       }
       const was = m.self,
-        slept = was?.asleep,
-        b = band(v.self.g),
-        up = was && band(was.g).some((x, i) => b[i] > x);
+        slept = was?.asleep;
       M.near(m, v);
       forget(m);
       /* 끝낸 칸의 결과는 그 뜻에 모은다. 그 뜻의 다음 차례를 물을 때까지 남는다 */ for (const d of v.did) m.aims.find((a) => a.id === d.tag)?.did.push(d);
@@ -67,6 +62,11 @@ export const make = (known) => {
         lips = 0,
         turn = 0;
       const by = [];
+      /* 내다본 때가 되었다: 이쯤이면 딴것이 나아질 줄 알았던 때 */ if (m.next !== null && m.next <= m.t) {
+        m.next = null;
+        think = 1;
+        by.push('when');
+      }
       /* 떠올리기로 한 때가 된 뜻 */ for (const a of m.aims)
         if ((a.when && a.when <= m.t) || (a.wait && a.wait <= m.t)) {
           a.when = a.wait = null;
@@ -96,8 +96,8 @@ export const make = (known) => {
         soon = v.movers.some((q) => q.soon !== undefined),
         stuck = v.felt.some((f) => f.what === 'blocked');
       if (stuck) jam(m, m.doing?.acts[m.self.act?.i ?? 0]?.act.path ?? m.doing?.acts.find((o) => o.act.path)?.act.path);
-      m.why = { ...m.why, ...(done || slept ? { done: 1 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(up ? { band: 1 } : {}), ...(by.length ? { by: [...(m.why.by ?? []), ...by] } : {}) };
-      return { look: done || stuck || slept || turn ? 1 : 0, think: think || lips || m.why.by || done || soon || stuck || slept || up ? 1 : 0 };
+      m.why = { ...m.why, ...(done || slept ? { done: 1 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(by.length ? { by: [...(m.why.by ?? []), ...by] } : {}) };
+      return { look: done || stuck || slept || turn ? 1 : 0, think: think || lips || m.why.by || done || soon || stuck || slept ? 1 : 0 };
     },
     judge: (m) => {
       forget(m);
