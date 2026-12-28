@@ -129,7 +129,7 @@ const num = (v) => { if (v === undefined || v === null) return ''; if (v < 0) re
 const hm = (t) => { const m = Math.floor(t / 60); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); },
   hms = (t) => hm(t) + ':' + String(Math.floor(t % 60)).padStart(2, '0'),
   span = (s) => (s < 60 ? Math.round(s) + '초' : s < 5400 ? Math.round(s / 60) + '분' : (s / 3600).toFixed(1).replace('.0', '') + '시간');
-const looks = (l) => [l.lit >= 2 ? '불붙은' : l.lit === 1 ? '숯이 된' : l.burnt ? '그을린' : '', l.foul ? '상한' : '', l.wet ? '젖은' : '', l.thin >= 0.5 ? '바싹 마른' : l.thin ? '쪼그라든' : '', l.toast ? '구수한' : '', l.steam ? '김 나는' : ''].filter(Boolean).slice(0, 2);
+const looks = (l) => [l.lit >= 2 ? '불붙은' : l.lit === 1 ? '숯이 된' : l.burnt ? '그을린' : '', l.foul ? '상한' : '', l.cooked && !l.burnt ? '익은' : '', l.wet ? '젖은' : '', l.thin >= 0.5 ? '바싹 마른' : l.thin ? '쪼그라든' : '', l.toast ? '구수한' : '', l.steam ? '김 나는' : ''].filter(Boolean).slice(0, 2);
 /* ── 고른 하루 ── */
 let D, T, DAY = 0, tab = '판단', cat = null, feel = 'sore', open = null, playing = false, speed = 1;
 const SPEEDS = [['1초에 10초', 10], ['1초에 1분', 60], ['1초에 5분', 300], ['1초에 20분', 1200]];
@@ -171,7 +171,7 @@ const act = (c, p) => {
   return c.what + ' ' + Object.values(k).join(' ');
 };
 const mine = (p) => p.L?.find((c) => c.mine) ?? { what: p.what, key: p.key }, title = (p) => (p.title ??= act(mine(p), p));
-const WHY = { done: '하던 것이 끝나서', life: '느낌이 내다본 것과 달라 놀랐거나 돌아볼 때가 되어', when: '내다본 때가 되어', again: '접어 둔 일이 떠올라서', stuck: '막혀서', soon: '누가 다가와서', lips: '들은 말이 있어서' };
+const WHY = { done: '하던 것이 끝나서', life: '느낌이 내다본 것과 달라 놀랐거나 돌아볼 때가 되어', when: '내다본 때가 되어', again: '접어 둔 일이 떠올라서', stuck: '막혀서', soon: '누가 다가와서', lips: '들은 말이 있어서', learn: '갑자기 앓게 되어', talk: '들은 말이 있어서', swim: '물 때문에', care: '돌볼 일이 있어' };
 const did = (a) => {
   if (a.felt) return { hot: '뜨거움을 느낌', pain: '아픔을 느낌', heavy: '무거움을 느낌', water: '물에 닿음', blocked: '앞이 막힘', pull: '당겨짐', near: '무엇이 스침' }[a.felt] ?? a.felt;
   const w = a.like === 'hand' ? '든 것' : a.like, s = { go: '걸어감', rest: '쉼', pose: { stand: '일어섬', sit: '앉음', lie: '누움' }[a.pose] ?? '자세를 바꿈', grip: `${w} 쥐기`, lay: `${w} 놓기`, gulp: `${w} ${a.n ?? ''} 삼키기`, drop: w ? '든 것을 내려놓음' : '볼일을 봄', force: '힘을 씀' }[a.do] ?? a.do;
@@ -209,6 +209,7 @@ const find = () => {
   });
   const up = {};
   for (const f of D.feel) FEELS.forEach((g, k) => { if (f[k + 1] >= HARD && !up[g]) { up[g] = 1; o.심함.push({ t: f[0], say: `${NAME[g]} ${f[k + 1]}` }); } if (f[k + 1] < HARD - 15) up[g] = 0; });
+  const dead = D.body.find((b) => b[4] === 2); if (dead) o.심함.push({ t: dead[0], say: '숨졌다' });
   return o;
 };
 /* ── 그림 ── */
@@ -238,16 +239,16 @@ const drawMap = () => {
     K.flows ? x.arc(a, b, Math.max(4, m * 0.2 * Math.cbrt(o.s.n || 1)), 0, 7) : x.roundRect(a - ww / 2, b - dd / 2, ww, dd, Math.min(ww, dd) * 0.35); x.fill(); x.stroke();
     if (o.s.lit > 1) { x.fillStyle = '#ffd25e'; x.beginPath(); x.moveTo(a, b - 11); x.quadraticCurveTo(a + 8, b + 1, a, b + 5); x.quadraticCurveTo(a - 8, b + 1, a, b - 11); x.fill(); }
     SPOTS.push({ a, b, w: ww / 2, d: dd / 2, say: plain(o) + (inside[o.id]?.length ? ` · 안에 ${inside[o.id].map((q) => `${q.kind} ${num(q.s.n)}`).join(', ')}` : '') + (o.s.n !== 1 ? ` · ${num(o.s.n)}` : ''), like: o.kind, p: o.s.p });
-    const q = groups.find((g) => g.kind === o.kind && Math.hypot(g.a / g.n - a, g.b / g.n - b) < m * 1.9 && !!g.lit === !!o.s.lit); q ? ((q.a += a), (q.b += b), q.n++, (q.low = Math.max(q.low, b + dd / 2)), (q.top = Math.min(q.top, b - dd / 2)), (q.left = Math.min(q.left, a - ww / 2)), (q.right = Math.max(q.right, a + ww / 2))) : groups.push({ kind: o.kind, a, b, n: 1, low: b + dd / 2, top: b - dd / 2, left: a - ww / 2, right: a + ww / 2, lit: o.s.lit, say: plain(o), in: inside[o.id] });
+    const q = groups.find((g) => g.say === plain(o) && Math.hypot(g.a / g.n - a, g.b / g.n - b) < m * 1.9 && !!g.lit === !!o.s.lit); q ? ((q.a += a), (q.b += b), q.n++, (q.low = Math.max(q.low, b + dd / 2)), (q.top = Math.min(q.top, b - dd / 2)), (q.left = Math.min(q.left, a - ww / 2)), (q.right = Math.max(q.right, a + ww / 2))) : groups.push({ kind: o.kind, a, b, n: 1, low: b + dd / 2, top: b - dd / 2, left: a - ww / 2, right: a + ww / 2, lit: o.s.lit, say: plain(o), in: inside[o.id] });
   }
   tag(x, '개울', X((a0 + a1) / 2), Z((b0 + b1) / 2), { back: css('--water') });
   /* 있는 줄 잘못 아는 것 · 있는데 모르는 것 */ for (const [like, a, b] of p.ghost ?? []) { x.setLineDash([4, 3]); x.strokeStyle = C.bad; x.lineWidth = 2; x.beginPath(); x.arc(X(a), Z(b), 9, 0, 7); x.stroke(); x.setLineDash([]); tag(x, `${like} 있는 줄 앎`, X(a), Z(b) - 17, { ink: C.bad }); }
   /* 견준 데 */ const c = mine(p), S = []; (p.L ?? []).slice(0, 6).forEach((q, i) => { if (!q.at || q === c) return; const a = X(q.at[0]), b = Z(q.at[2]); if (S.some((s) => Math.hypot(s[0] - a, s[1] - b) < 16)) return; S.push([a, b]); x.fillStyle = C.card; x.strokeStyle = C.soft; x.lineWidth = 1.5; x.beginPath(); x.arc(a, b, 10, 0, 7); x.fill(); x.stroke(); x.font = font(13, 700); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = C.ink; x.fillText(i + 1, a, b + 1); });
   const a = X(me[1]), b = Z(me[2]);
   const H = O.filter((o) => o.s.hand), held = H.length ? '손에 ' + H.map((o) => [...looks(o.s), o.kind].join(' ') + (inside[o.id] ? `(${inside[o.id].map((q) => `${q.kind} ${num(q.s.n)}kg`).join()})` : '')).join(', ') : '',
-    went = D.body[at(D.body, T, (q) => q[0])], doing = me[4] ? '잔다' : me[3] === 'stand' && T - went[0] < 4 && T > D.t0 + 4 ? '걷는다' : (POSE[me[3]] ?? me[3]); x.font = font(14, 700); const HW = x.measureText(doing).width / 2 + 4; x.font = font(13, 600); const HH = held ? x.measureText(held).width / 2 + 4 : 0;
+    went = D.body[at(D.body, T, (q) => q[0])], doing = me[4] === 2 ? '숨졌다' : me[4] ? '잔다' : me[3] === 'stand' && T - went[0] < 4 && T > D.t0 + 4 ? '걷는다' : (POSE[me[3]] ?? me[3]); x.font = font(14, 700); const HW = x.measureText(doing).width / 2 + 4; x.font = font(13, 600); const HH = held ? x.measureText(held).width / 2 + 4 : 0;
   /* 물건의 이름. 아래 · 위 · 옆 가운데 다른 것을 덜 가리는 데에 적는다 */ const FULL = [...S.map(([a, b]) => [a - 11, b - 11, a + 11, b + 11]), ...(c.at ? [[X(c.at[0]) - 11, Z(c.at[2]) - 11, X(c.at[0]) + 11, Z(c.at[2]) + 11]] : []), [a - HW, b - m - 16, a + HW, b + 12], ...(held ? [[a - HH, b, a + HH, b + m + 16]] : []), ...SPOTS.map((q) => [q.a - q.w, q.b - q.d, q.a + q.w, q.b + q.d]), [X(a0), Z(b0), X(a1), Z(b1)]];
-  for (const g of groups.sort((p, q) => p.n - q.n)) { const s = (g.n > 1 ? `${g.kind} ${g.n}` : g.say) + (g.in?.length ? `(${g.in[0].kind})` : ''); x.font = font(13, 600); const ww = x.measureText(s).width / 2 + 3, gx = g.a / g.n, best = [[gx, g.low + 11], [gx, g.top - 11], [g.right + ww + 3, g.b / g.n], [g.left - ww - 3, g.b / g.n], [gx, g.low + 26], [gx, g.top - 26]].map(([a, b], i) => { a = Math.max(ww + 2, Math.min(w - ww - 2, a)); const R = [a - ww, b - 9, a + ww, b + 9]; return { a, b, R, bad: i * 8 + (b < 10 || b > h - 10 ? 1e4 : 0) + FULL.reduce((s, u) => s + Math.max(0, Math.min(R[2], u[2]) - Math.max(R[0], u[0])) * Math.max(0, Math.min(R[3], u[3]) - Math.max(R[1], u[1])), 0) }; }).reduce((p, q) => (q.bad < p.bad ? q : p)); FULL.push(best.R); tag(x, s, best.a, best.b, { ink: C.ink }); }
+  for (const g of groups.sort((p, q) => q.say.length - p.say.length || p.n - q.n)) { const s = (g.n > 1 ? `${g.say} ${g.n}` : g.say) + (g.in?.length ? `(${g.in[0].kind})` : ''); x.font = font(13, 600); const ww = x.measureText(s).width / 2 + 3, gx = g.a / g.n, best = [[gx, g.low + 11], [gx, g.top - 11], [g.right + ww + 3, g.b / g.n], [g.left - ww - 3, g.b / g.n], [gx, g.low + 27], [gx, g.top - 27], [g.right + ww, g.low + 9], [g.left - ww, g.low + 9], [g.right + ww, g.top - 9], [g.left - ww, g.top - 9], [g.right + ww + 14, g.b / g.n], [g.left - ww - 14, g.b / g.n]].map(([a, b], i) => { a = Math.max(ww + 2, Math.min(w - ww - 2, a)); const R = [a - ww, b - 9, a + ww, b + 9]; return { a, b, R, bad: i * 5 + (b < 10 || b > h - 10 ? 1e4 : 0) + FULL.reduce((s, u) => s + Math.max(0, Math.min(R[2], u[2]) - Math.max(R[0], u[0])) * Math.max(0, Math.min(R[3], u[3]) - Math.max(R[1], u[1])), 0) }; }).reduce((p, q) => (q.bad < p.bad ? q : p)); FULL.push(best.R); tag(x, s, best.a, best.b, { ink: C.ink }); }
   if (c.at) { const e = [X(c.at[0]), Z(c.at[2])]; x.strokeStyle = C.main; x.lineWidth = 2.5; x.setLineDash([6, 5]); x.beginPath(); x.moveTo(a, b); x.lineTo(...e); x.stroke(); x.setLineDash([]); x.fillStyle = C.main; x.beginPath(); x.arc(...e, 10, 0, 7); x.fill(); x.font = font(13, 700); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = C.card; x.fillText((p.L?.indexOf(c) ?? 0) + 1, e[0], e[1] + 1); }
   /* 지나온 길 */ x.strokeStyle = C.ink; x.globalAlpha = 0.35; x.lineWidth = 2; x.beginPath(); let on = 0; for (let i = at(D.body, T, (q) => q[0]); i >= 0 && D.body[i][0] > T - 90; i--) { on++ ? x.lineTo(X(D.body[i][1]), Z(D.body[i][2])) : (x.moveTo(a, b), x.lineTo(X(D.body[i][1]), Z(D.body[i][2]))); } x.stroke(); x.globalAlpha = 1;
   /* 사람 */ const dx = Math.sin(me[5]), dz = Math.cos(me[5]), s = Math.max(m, 20); x.save(); x.translate(a, b); x.rotate(Math.atan2(-dx, dz)); x.fillStyle = C.ink; x.strokeStyle = C.card; x.lineWidth = 2; x.beginPath();
@@ -269,7 +270,7 @@ const drawLine = () => {
 };
 /* ── 칸 ── */
 let FOUND = {}, NOW = 0, SUM = '';
-/* 하루를 한 줄로 */ const total = () => { const ate = {}, did = { lie: 0, sit: 0, stand: 0 }; let slept = 0, far = 0; for (const a of D.acts) if (a.do === 'gulp' && a.n > 0) { const w = a.like === 'hand' ? '든 것' : a.like; ate[w] = (ate[w] ?? 0) + a.n; } D.body.forEach((b, i) => { const e = D.body[i + 1]?.[0] ?? D.end, n = e - b[0]; if (b[4]) slept += n; did[b[3]] = (did[b[3]] ?? 0) + n; if (i) far += Math.hypot(b[1] - D.body[i - 1][1], b[2] - D.body[i - 1][2]); }); return `잔 때 ${slept ? span(slept) : '없음'} · 누움 ${span(did.lie)} · 앉음 ${span(did.sit)} · 삼킨 것 ${Object.entries(ate).map(([k, n]) => `${k} ${num(n)}${D.kinds[k]?.flows ? 'kg' : '개'}`).join(', ') || '없음'} · 걸은 길 ${num(far)}m`; };
+/* 하루를 한 줄로 */ const total = () => { const ate = {}, did = { lie: 0, sit: 0, stand: 0 }; let slept = 0, far = 0, dead = null; for (const a of D.acts) if (a.do === 'gulp' && a.n > 0) { const w = a.like === 'hand' ? '든 것' : a.like; ate[w] = (ate[w] ?? 0) + a.n; } D.body.forEach((b, i) => { const e = D.body[i + 1]?.[0] ?? D.end, n = e - b[0]; if (b[4] === 2) dead ??= b[0]; if (b[4] === 1) slept += n; did[b[3]] = (did[b[3]] ?? 0) + n; if (i) far += Math.hypot(b[1] - D.body[i - 1][1], b[2] - D.body[i - 1][2]); }); return `${dead ? `${hm(dead)}에 숨졌다 · ` : ''}잔 때 ${slept ? span(slept) : '없음'} · 누움 ${span(did.lie)} · 앉음 ${span(did.sit)} · 삼킨 것 ${Object.entries(ate).map(([k, n]) => `${k} ${num(n)}${D.kinds[k]?.flows ? 'kg' : '개'}`).join(', ') || '없음'} · 걸은 길 ${num(far)}m`; };
 const now = () => Math.max(0, at(D.picks, T));
 const vals = (e, least = 0) => Object.entries(e ?? {}).filter(([, v]) => Math.abs(v) >= least).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([g, v]) => `${NAME[g] ?? g} ${sign(v)}`).join(' · ');
 const from = (n, t) => { const v = know(n, t); if (!v) return ''; return v[2].length ? '<span class="tag own">겪어서 고침</span>' : v[3] ? `<span class="tag">처음 기억 · ${v[3]}판</span>` : '<span class="tag warn">겪은 적 없음</span>'; };
@@ -283,7 +284,7 @@ const hope = (c) => (c.rate ? `한 시간에 ${vals(c.rate, 1) || '거의 그대
 const V = {
   판단: () => {
     const i = NOW, p = D.picks[i], c = mine(p), r = result(i), learn = learned(p.t, r.t1), max = Math.max(1, ...(p.L ?? []).map((q) => Math.abs(q.sum ?? 0))), wide = (v) => 3 + 97 * (Math.log10(1 + Math.abs(v)) / Math.log10(1 + max));
-    const why = [...new Set(p.by.map((b) => WHY[b] ?? b))].join(', ');
+    const why = [...new Set(p.by.map((b) => WHY[b] ?? '다른 까닭으로'))].join(', ');
     return `<h2>${esc(title(p))}</h2><p class="sub">${esc(goal(c.what))}${goal(c.what) ? ' · ' : ''}${hms(p.t)}에 고름 · ${span(r.t1 - p.t)} 동안</p>${(() => { const o = r.L.find((o) => o.off >= WIDE) ?? r.L[0]; return o ? `<p class="n">${NAME[o.g]} ${Math.round(o.a)} → ${Math.round(o.z)}${o.y === null ? '' : ` <span class="sub">(내다본 것 ${Math.round(o.y)})</span>`}${r.off >= WIDE ? ' <span class="tag bad">어긋남</span>' : ''}${r.bad ? ' <span class="tag bad">안 됨</span>' : ''}</p>` : r.bad ? '<p><span class="tag bad">안 됨</span></p>' : ''; })()}<p class="note">${esc(why)} 다시 생각했다${p.many > 5 ? ` <span class="tag warn">한 시간에 ${p.many}번째</span>` : ''}</p>
 ${p.less ? `<p class="note"><span class="tag bad">셈과 다름</span> 「${esc(act(p.less, p))}」의 값이 ${num(p.less.sum)}로 더 작은데 이것을 골랐다</p>` : ''}
 <h3>견준 것 ${p.L?.length ?? 0}${p.more ? `(+${p.more})` : ''}</h3><p class="note">수는 <b>이것부터 했을 때 앞으로 견딜 불편을 모두 더한 값</b>. 작을수록 낫다. 누르면 까닭이 나온다.</p>
@@ -315,7 +316,7 @@ const show = (force) => {
   NOW = now();
   const p = D.picks[NOW], day = Math.floor(T / 86400), f = sampled(T);
   $('clock').innerHTML = `<small>${['첫날', '이튿날', '사흗날'][day] ?? day + 1 + '째 날'}</small>${D.end - D.t0 < 7300 ? hms(T) : hm(T)}`;
-  const F = FEELS.map((g, k) => [g, f[k + 1]]).concat([['sick', p.g.sick ?? 0], ['hurt', p.g.hurt ?? 0]]).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]); $('feels').innerHTML = F.slice(0, innerWidth > 700 && innerWidth < 900 ? 5 : 5).map(([g, v]) => `<span class="feel ${v >= HARD ? 'hard' : ''}">${NAME[g]}<b>${Math.round(v)}</b></span>`).join('') || '<span class="feel">아무렇지 않다</span>';
+  const F = FEELS.map((g, k) => [g, f[k + 1]]).concat([['sick', f[10] ?? 0], ['hurt', f[11] ?? 0]]).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]); $('feels').innerHTML = where(T)[4] === 2 ? '<span class="feel hard">숨졌다</span>' : F.slice(0, $('feels').clientWidth < 360 ? 4 : 5).map(([g, v]) => `<span class="feel ${v >= HARD ? 'hard' : ''}">${NAME[g]}<b>${Math.round(v)}</b></span>`).join('') || '<span class="feel">아무렇지 않다</span>';
   $('linebox').setAttribute('aria-valuetext', hm(T)); drawMap(); drawLine();
   const s = [DAY, tab, tab === '판단' || tab === '일지' ? NOW : Math.floor(T / (playing ? 900 : 60)), open, feel].join();
   if (force || s !== shown) { const same = shown.split(',').slice(0, 2).join() === [DAY, tab].join(); if (tab === '판단' && NOW !== +shown.split(',')[2]) panel(false); else panel(same && tab !== '일지'); shown = s; }
@@ -328,10 +329,11 @@ const bars = () => {
   $('speed').textContent = SPEEDS[speed][0]; $('play').textContent = playing ? '❚❚ 멈춤' : '▶ 살려 보기'; $('day').textContent = D.name + (DAYS.length > 1 ? ' ▾' : '');
 };
 const load = (n) => { DAY = n; D = DAYS[n]; box = range(); FOUND = find(); ROWS = rows(); SUM = total(); T = D.t0; cat = null; open = null; speed = D.end - D.t0 < 7300 ? 0 : 1; const hard = FEELS.map((g, k) => [g, D.feel.reduce((s, f) => s + f[k + 1] ** 2, 0)]).sort((a, b) => b[1] - a[1])[0][0]; feel = hard; bars(); go(D.t0); };
-const sheet = (title, html) => { $('sheet-title').textContent = title; $('sheet-body').innerHTML = html; $('sheet-body').scrollTop = 0; $('sheet').classList.add('on'); $('close').focus(); };
+const sheet = (title, html) => { $('sheet-title').textContent = title; $('sheet-body').innerHTML = html; $('sheet-body').scrollTop = 0; $('sheet').classList.add('on'); };
 $('close').onclick = () => $('sheet').classList.remove('on');
+const brief = (d) => { const was = D; D = d; const s = total(); D = was; return s; };
 const about = (d) => `${span(d.end - d.t0)} · 고른 것 ${d.picks.length}번 · ${d.mem ? `처음 기억: ${esc(d.mem)}` : '처음 기억: 엔진에 있는 것'} · 엔진 ${esc(d.at)}`;
-$('day').onclick = () => sheet('어느 하루를 볼까', DAYS.map((d, i) => `<button class="day" data-day="${i}" aria-pressed="${i === DAY}"><b>${esc(d.name)}</b><br><span class="sub">${about(d)}</span></button>`).join(''));
+$('day').onclick = () => sheet('어느 하루를 볼까', DAYS.map((d, i) => `<button class="day" data-day="${i}" aria-pressed="${i === DAY}"><b>${esc(d.name)}</b><br><span>${esc(brief(d))}</span><br><span class="sub">${about(d)}</span></button>`).join(''));
 $('help').onclick = () => sheet('읽는 법', `<p>한 사람이 작은 마당에서 산 하루다. 때마다 무엇을 느끼고, 무엇무엇을 견주어, 왜 그것을 골랐고, 정말 어떻게 되었는지를 본다. 엔진이 견준 그대로이고, 이상한 것도 가리지 않았다.</p>
 <h3>위의 그림</h3><ul><li>초록 점과 점선: 고른 것을 하러 가는 데. 흰 점의 번호는 견준 것의 번호다.</li><li>흐린 줄: 지난 일 분 반 동안 걸어온 길.</li><li>빨간 점선 동그라미: 거기 있는 줄 알지만 없는 것.</li><li>물건을 누르면 무엇인지, 이 사람이 아는지가 나온다.</li></ul>
 <h3>고르는 법</h3><p>할 만한 것을 모두 내고, 어느 것부터 하면 앞으로 견딜 불편이 가장 적을지를 견준다. 불편은 느낌이 심할수록 가파르게 크다. 느낌 50은 12.5, 70은 34, 100은 100이고, 이것을 견디는 분마다 더한다.</p><p>막대는 자릿수를 따른다. 열 배 큰 수라도 한 칸쯤만 길다. 「풀려고」는 그 자리에 선 채로 있는 것보다 가장 많이 나아질 줄 아는 느낌이다. 그래서 풀려고 한 느낌이 오르기도 한다. 그 셈에 드는 「무엇을 하면 느낌이 얼마나 달라지더라」가 앎이다.</p>
@@ -343,7 +345,7 @@ $('full').onclick = async () => { try { document.fullscreenElement ? await docum
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab],[data-cat],[data-open],[data-feel],[data-t],[data-day]'); if (!b) return; const d = b.dataset;
   if (d.tab) { tab = d.tab; bars(); show(1); } else if (d.open) { open = open === +d.open ? null : +d.open; show(1); } else if (d.feel) { feel = d.feel; show(1); } else if (d.t) { playing = false; T = +d.t; tab = '판단'; open = null; bars(); show(1); } else if (d.day) { playing = false; load(+d.day); $('sheet').classList.remove('on'); }
-  else if (d.cat) { const L = FOUND[d.cat], same = cat === d.cat, n = L.findIndex((o) => o.t > T + 0.5), k = same || n >= 0 ? (n < 0 ? 0 : n) : 0; cat = d.cat; playing = false; open = null; if (d.cat === '심함') feel = Object.keys(NAME).find((g) => L[k].say.startsWith(NAME[g])) ?? feel; if (tab === '앎' || tab === '느낌') tab = d.cat === '심함' ? '느낌' : '판단'; bars(); go(L[k].t); tip(`${d.cat} ${k + 1}/${L.length} · ${L[k].say}`); }
+  else if (d.cat) { const L = FOUND[d.cat], same = cat === d.cat, n = L.findIndex((o) => o.t > T + 0.5), k = same || n >= 0 ? (n < 0 ? 0 : n) : 0; cat = d.cat; playing = false; open = null; if (d.cat === '심함') feel = FEELS.find((g) => L[k].say.startsWith(NAME[g])) ?? feel; if (tab === '앎' || tab === '느낌') tab = d.cat === '심함' ? '느낌' : '판단'; bars(); go(L[k].t); tip(`${d.cat} ${k + 1}/${L.length} · ${L[k].say}`); }
 });
 $('prev').onclick = () => { playing = false; open = null; bars(); const i = now(); go(D.picks[T > D.picks[i].t + 0.5 ? i : Math.max(0, i - 1)].t); };
 $('next').onclick = () => { playing = false; open = null; bars(); go(D.picks[Math.min(D.picks.length - 1, now() + (T < D.picks[0].t ? 0 : 1))].t); };

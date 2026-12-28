@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { yard, K, B } from '../scenes/tmp/kit.mjs';
 import { compared } from '../engine/2-mind/think.js';
 import { looked } from '../engine/2-mind/parts/life.js';
-import { make as marks } from '../engine/2-law/sense/marks.js';
+import { COOKED } from '../engine/test/lives.js';
 import { boxOf, bounds } from '../engine/0-kernel/shape.js';
 const [H = 24, start = 6] = process.argv.slice(2, 4).map(Number),
   FILE = process.argv[4] ?? 'out/하루.json',
@@ -20,30 +20,36 @@ const [H = 24, start = 6] = process.argv.slice(2, 4).map(Number),
   FIRE = [-0.8, 0, 2],
   /* 마당마다 다른 것만. 규칙은 모두 하나다 */ YARDS = {
     '다 있는 마당': {},
-    '날마가 없는 마당': { food: ['익은 마'] },
+    '날마만 있는 마당': { food: ['마', '마'] },
+    '익은 마만 있는 마당': { food: ['익은 마'] },
     '불이 없는 마당': { cold: 1 },
-    '날마도 불도 없는 마당': { food: ['익은 마'], cold: 1 },
   },
   YARD = process.argv[5] ?? '다 있는 마당',
   Y = YARDS[YARD],
+  N = 12,
+  /* 놓인 차례는 침대 · 양동이 · 익은 마 열둘 · 날마 열둘. 익은 속은 여기서 넣는다. 놓는 줄(first)에 적은 속은 세계가 읽지 않는다 */ TOP = { first: Array.from({ length: 2 + N }, (_, i) => (i < 2 ? null : { s: COOKED })) },
   /* 견주어 볼 처음 기억. 안 대면 엔진에 있는 것(engine/test/lived.json) */ MEM = process.argv[6],
   r = (v, d = 1) => (typeof v === 'number' ? Math.round(v * 10 ** d) / 10 ** d : v),
   /* 세 자리까지 */ three = (v) => (typeof v === 'number' && Number.isFinite(v) ? +v.toPrecision(3) : undefined),
   each = (o, f) => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, f(v)])),
   few = (o, least = 0.05) => Object.fromEntries(Object.entries(o ?? {}).filter(([k, v]) => k !== 'sec' && Math.abs(v) >= least).map(([k, v]) => [k, r(v, 2)]));
 if (!Y) throw new Error('그런 마당이 없다. 있는 것: ' + Object.keys(YARDS).join(' · '));
-const w = yard({ n: 12, ...(Y.food ? { food: Y.food } : {}), ...(MEM ? { mut: (l) => Object.assign(l, JSON.parse(fs.readFileSync(MEM))) } : {}), H: 0, h: start, saved: old?.world, x: SEE.water[0], pick: ['디딤나무'], who: { nature: { 성미: 0.3 }, clad: [{ kind: '옷' }] }, more: [{ kind: '디딤나무', at: { p: FIRE } }, ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: '나뭇가지', at: { p: [-1.2 + i * 0.25, 0, -2] } }))], init: (w) => old || Y.cold || w.own.fire.do.light({ k: w.T.all().find((o) => o.kind === '디딤나무').k, t: w.own.time.read.now() }) }),
+const w = yard({ n: N, ...(Y.food?.[0] === '마' ? {} : { top: TOP }), ...(Y.food ? { food: Y.food } : {}), ...(MEM ? { mut: (l) => Object.assign(l, JSON.parse(fs.readFileSync(MEM))) } : {}), H: 0, h: start, saved: old?.world, x: SEE.water[0], pick: ['디딤나무'], who: { nature: { 성미: 0.3 }, clad: [{ kind: '옷' }] }, more: [{ kind: '디딤나무', at: { p: FIRE } }, ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: '나뭇가지', at: { p: [-1.2 + i * 0.25, 0, -2] } }))], init: (w) => old || Y.cold || w.own.fire.do.light({ k: w.T.all().find((o) => o.kind === '디딤나무').k, t: w.own.time.read.now() }) }),
   me = w.k(1),
   M = w.bench.minds.get(me),
   now = w.own.time.read.now,
-  X = marks({ things: w.T, fire: w.own.fire.read, from: w.bench.from }, { kinds: B.kinds, mats: B.mats }, { kinds: K.kinds });
+  /* 참으로 어떤가. 이 사람이 알아보는 것과는 다르다(속이 익은 것은 겉으로 다 안 보인다) */ truly = (o) => {
+    const b = w.own.fire.read.of(o.k),
+      q = { lit: b && w.bench.from.burn.shows(o.k) ? (b.ember ? 1 : b.W < 12000 ? 2 : b.W < 200000 ? 3 : 4) : 0, burnt: o.s.burnt, wet: o.s.wet > 0.25 ? o.s.wet : 0, thin: o.s.sere > 0.2 ? o.s.sere : 0, foul: o.s.rot > 0.15 ? o.s.rot : 0, cooked: o.s.set > 0.5 ? 1 : 0 };
+    return Object.fromEntries(Object.entries(q).filter(([, v]) => v >= 0.05).map(([k, v]) => [k, r(v)]));
+  };
 fs.mkdirSync(path.dirname(path.resolve(FILE)), { recursive: true });
 const { picks, keeps, learned, acts, kin, beliefs, things, last, body, feel } = old?.log ?? { picks: [], keeps: [], learned: [], acts: [], kin: {}, beliefs: {}, things: {}, last: {}, body: [], feel: [] };
 // 닮은 것의 번호를 겪은 모습으로 푼다
 const kinOf = (C, i) => {
   if (i === undefined || i === null || kin[i]) return;
   const b = C.lore.base(+i),
-    { like, look } = ((l) => ({ like: l.like, look: Object.fromEntries(['lit', 'burnt', 'wet', 'thin', 'toast', 'foul', 'steam', 'n'].filter((k) => l[k]).map((k) => [k, l[k]])) }))(C.lore.looks[b]);
+    { like, look } = ((l) => ({ like: l.like, look: Object.fromEntries(['lit', 'burnt', 'wet', 'thin', 'toast', 'foul', 'steam', 'n'].filter((k) => l[k]).map((k) => [k, l[k]])) }))({ ...C.lore.looks[b], ...C.lore.looks[b].smell });
   kin[i] = { like, look, sure: r(Math.sqrt(C.lore.trust(+i)), 2) };
 };
 // 그림에 쓸 크기와 빛깔, 흐르는 것인지. 이름은 땅의 자료에 적힌 그대로다
@@ -166,8 +172,7 @@ const shot = () => {
   for (const o of w.T.all()) {
     if (o.k === me || o.at.gut !== undefined) continue;
     const i = id(o.k),
-      l = X.look(o),
-      s = { ...(o.at.hand ? { hand: 1 } : o.at.in !== undefined ? { in: id(o.at.in) } : o.at.worn !== undefined ? { worn: 1 } : { p: w.T.at(o.k, t).p.map((v) => r(v, 2)) }), n: r(o.n, 1), ...(l.lit ? { lit: l.lit } : {}), ...(l.burnt ? { burnt: r(l.burnt) } : {}), ...(l.wet > 0.25 ? { wet: r(l.wet) } : {}), ...(l.toast ? { toast: r(l.toast) } : {}), ...(l.thin ? { thin: l.thin } : {}), ...(l.foul ? { foul: l.foul } : {}), ...(l.steam ? { steam: 1 } : {}) },
+      s = { ...(o.at.hand ? { hand: 1 } : o.at.in !== undefined ? { in: id(o.at.in) } : o.at.worn !== undefined ? { worn: 1 } : { p: w.T.at(o.k, t).p.map((v) => r(v, 2)) }), n: r(o.n, 1), ...truly(o) },
       j = JSON.stringify(s);
     here.add(i);
     things[i] ??= { kind: o.kind, L: [] };
@@ -180,7 +185,7 @@ const shot = () => {
   }
   const at = w.T.at(me, t),
     b = w.own.bodies.read.of(me),
-    s = [r(at.p[0], 2), r(at.p[2], 2), w.T.pose(me), b.asleep ? 1 : 0, r(Math.atan2(2 * (at.q[0] * at.q[2] + at.q[3] * at.q[1]), 1 - 2 * (at.q[0] * at.q[0] + at.q[1] * at.q[1])), 1)];
+    s = [r(at.p[0], 2), r(at.p[2], 2), w.T.pose(me), !b.alive ? 2 : b.asleep ? 1 : 0, r(Math.atan2(2 * (at.q[0] * at.q[2] + at.q[3] * at.q[1]), 1 - 2 * (at.q[0] * at.q[0] + at.q[1] * at.q[1])), 1)];
   const j = JSON.stringify(s),
     moves = last.me !== j;
   if (moves) body.push([t, ...s]);
@@ -209,9 +214,9 @@ while (now() < end) {
   quiet = shot() ? 0 : quiet + 1;
   if (now() >= next) {
     const s = w.bench.sense.near(me);
-    feel.push([now(), ...['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'].map((g) => r(s.self.g[g], 0)), r(s.light ?? 0, 2), r(s.self.sick, 0)]);
-    next += 600;
-    if ((next - t0) % 3600 === 600) put();
+    feel.push([now(), ...['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'].map((g) => r(s.self.g[g], 0)), r(s.light ?? 0, 2), r(s.self.sick, 0), r(Math.min(100, Object.values(s.self.wounds ?? {}).reduce((a, v) => a + v, 0)), 0)]);
+    next += H > 2 ? 300 : 30;
+    if ((next - t0) % 3600 < 300) put();
     process.stderr.write(`${((now() - t0) / 3600).toFixed(1)}시간 · 고른 것 ${picks.length} · ${Math.round((Date.now() - began) / 1000)}초\n`);
   }
   if (Date.now() - kept > 20000) {
