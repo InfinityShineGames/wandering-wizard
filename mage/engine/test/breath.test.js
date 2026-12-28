@@ -73,7 +73,7 @@ const slope = (d) => ground((x) => (x > 0 ? -Math.min(d, 40 * x) : 0), (x) => (x
   grip = (p, face) => ({ act: { do: 'join', how: 'grip', what: { p, face } } }),
   go = (p) => ({ act: { do: 'go', path: [p], pace: 1 } });
 test('입이 어디로 가나를 따라 막힌다: 안긴 아이도, 기어서 물속을 지나는 몸도 잠긴 그때부터다', () => {
-  /* 누운 이의 배 위에 안긴 아이의 입은 0.8m쯤에 있다. 물은 그보다 깊고, 아버지가 뜰 만큼은 아니다 */ const child = (s) => since(world([man(1, [0, 0, 0], { body: B, strong: 20 }), man(2, [0, 0, 0.5], { tall: 0.6, kg: 6, age: 1, body: { ...B, tired: 99 } })], [], { 1: [[grip([0, 0, 0.5], 2), go([3, -0.84, 0]), pose('lie'), rest(1e6)]], 2: [[rest(1e6)]] }, { ground: slope(84), more: { top: { start: 36000 + s } } }), 2, 25),
+  /* 누운 이의 배 위에 안긴 아이의 입은 0.8m쯤에 있다. 물은 그보다 깊고, 아버지는 힘이 다해 못 뜬다 */ const child = (s) => since(world([man(1, [0, 0, 0], { body: { ...B, tired: 99 }, strong: 20 }), man(2, [0, 0, 0.5], { tall: 0.6, kg: 6, age: 1, body: { ...B, tired: 99 } })], [], { 1: [[grip([0, 0, 0.5], 2), go([3, -0.84, 0]), pose('lie'), rest(1e6)]], 2: [[rest(1e6)]] }, { ground: slope(84), more: { top: { start: 36000 + s } } }), 2, 25),
     crawl = (s) => since(world([man(1, [-1, 0, 0], { kg: 63, body: { ...B, tired: 99 } })], [], { 1: [[pose('crawl'), go([6.5, -0.6, 0]), rest(1e6)]] }, { ground: slope(60), more: { top: { start: 36000 + s } } }), 1, 14);
   for (const [run, least] of [[child, 10], [crawl, 5]]) {
     const L = [0, 15, 30, 45].map(run);

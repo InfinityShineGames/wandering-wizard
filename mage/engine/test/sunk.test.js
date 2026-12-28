@@ -1,7 +1,7 @@
 // 잠긴 몫은 하나다. 땅에 고인 물이든 그릇의 물이든, 무엇이 읽든 같다. 까닭(물의 양 · 물의 무게 · 잠긴 것의 무게와 모양)을 하나씩 바꿔 본다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { tub } from './kit.js';
+import { man, rest, tub } from './kit.js';
 import { scene, ground } from './kit4.js';
 const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x });
 const more = {
@@ -68,4 +68,24 @@ test('쌓인 여럿은 쌓인 높이로 잠긴다. 물이 같으면 많을수록
   const [a, b, c, d] = [500, 1000, 2000, 4000].map(part);
   ok.ok(a > b && b > c && c > d, [a, b, c, d].join());
   /* 천 알 8L 이 0.36㎡ 에 틈 4할로 쌓이면 3.7cm. 물 1L 는 그 틈에서 6.9mm 까지 찬다 */ ok.ok(Math.abs(b - 0.19) < 0.03, String(b));
+});
+// 깊이 cm 의 물에 63kg의 몸이나 같은 무게 · 부피의 살덩이
+const body = (cm, { dens = 1000, die, doll, up = cm / 100 - 0.5, ...who } = {}) => {
+  const w = scene(doll ? [{ kind: '인형', at: { p: [0, up, 0] } }] : [], { ground: ground(() => 0, () => cm), people: doll ? [] : [man(1, [0, up, 0], { at: { pose: 'lie' }, ...who })], plans: { 1: [[rest(1e6)]] }, more: { mats: { 살: { hard: 3e5, dens, c: 3500, sip: 0.01, dry: 3, lead: 0.4 } }, kinds: { 인형: { mat: '살', parts: [{ block: [0, 0.14, 0], h: [63 / dens / 8 / 0.14 / 0.85, 0.14, 0.85] }] } } } });
+  if (die) w.own.bodies.do.die(w.k(1), 36000, 'x');
+  w.run(180);
+  const k = doll ? w.find('인형').k : w.k(1);
+  return { y: w.T.at(k, w.own.time.read.now()).p[1], gasp: doll ? 0 : w.bench.sense.near(k)?.self.g.breath, top: w.own.ground.read.level(0, 0) };
+};
+test('숨진 몸은 같은 무게와 부피의 살덩이처럼 뜨거나 가라앉는다', () => {
+  for (const dens of [900, 1100]) {
+    const [a, b] = [body(200, { dens, die: 1 }), body(200, { dens, doll: 1 })];
+    ok.ok(dens < 1000 ? a.y > 1.5 && b.y > 1.5 : a.y < 0.05 && b.y < 0.05, [dens, a.y, b.y].join());
+  }
+});
+test('누운 채 물이 든 산 몸은 얕든 깊든 입을 내놓는다. 힘이 다한 몸은 어디서도 못 그런다', () => {
+  for (const cm of [26, 32, 38, 45, 60, 80, 90, 120]) {
+    ok.equal(body(cm, { up: 0 }).gasp, 0, cm + 'cm');
+    ok.ok(body(cm, { up: 0, body: { hunger: 20, thirst: 20, tired: 99, sleepy: 8, gut: 0 } }).gasp > 20, cm + 'cm 힘이 다함');
+  }
 });

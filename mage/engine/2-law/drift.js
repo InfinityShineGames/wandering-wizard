@@ -87,16 +87,17 @@ export const make = (read, submit, truth) => {
         /* 걷거나 헤엄치는 몸은 제 발이 옮긴다 */ if (b?.feet) continue;
         const w = things.at(o.k, t),
           p = w.p,
-          y = ground.level(p[0], p[2]);
+          y = ground.level(p[0], p[2]) ?? -Infinity;
         /* 발만 적신 것은 물이 못 데려간다. 받치던 물이 빠져 아무 데도 안 닿은 것은 내려앉는다 */ if (!riding && !(y >= p[1] + things.form(o.k).lo[1] + 0.02) && !hangs(o, p)) continue;
         if (from.tied(o.k) || o.at.hung !== undefined || o.at.twig !== undefined || things.form(o.k).flows || holds(o.k, p)) continue;
         const h = from.float.at(o.k, p),
-          down = h === null && !b && dragged(o.k, p),
-          /* 선 몸은 swim 이 띄운 뒤에 떠내려간다 */ goes = b ? h !== null && p[1] > ground.y(p[0], p[2]) + 0.3 : h !== null || down;
+          /* 제 힘으로 헤엄칠 수 있는 몸은 swim 이 띄운 뒤에 떠내려간다. 힘이 다했거나 자거나 숨진 몸은 물건과 같다 */ self = !!b && from.float.swims(o.k),
+          down = h === null && !self && dragged(o.k, p),
+          goes = self ? h !== null && p[1] > ground.y(p[0], p[2]) + 0.3 : h !== null || down;
         if (!goes) {
-          /* 받치던 물이 다 빠졌으면 닿을 데까지 떨어진다 */ const far = riding || y > p[1] + things.form(o.k).lo[1] ? 0 : from.gap(o.k, things.boxes(o.k, t)),
-            sec = Math.sqrt((2 * far) / G);
-          if (far > TOUCH) submit([['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - far, p[2]]], from: t, v: far / sec, end: t + Math.max(1, Math.ceil(sec)), q: w.q, falls: 1 }]], o.k);
+          /* 아무 데도 안 닿은 것은 닿을 데까지 내려간다. 물속이면 물이 붙드는 만큼 천천히 */ const far = riding || (y > p[1] + things.form(o.k).lo[1] && !hangs(o, p)) ? 0 : from.gap(o.k, things.boxes(o.k, t)),
+            v = y > p[1] + things.form(o.k).lo[1] ? from.float.sinks(o.k, from.sea(p[0], p[2]).dens) : Math.sqrt((far * G) / 2);
+          if (far > TOUCH && v > SLOW) submit([['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - far, p[2]]], from: t, v, end: t + Math.max(1, Math.ceil(far / v)), q: w.q, falls: 1 }]], o.k);
           if (riding) submit([['things.move', o.k, o.n, o.at, things.seat(from.base(o.k, p, w.q), p, w.q, t)]], o.k);
           continue;
         }
