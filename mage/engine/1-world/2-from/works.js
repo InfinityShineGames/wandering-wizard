@@ -54,7 +54,7 @@ export const make = ({ things, time, turns, bath, soak, hard, hold, truth, known
       m = l.mat ? truth.mats[l.mat] : mat(k);
     return { ...l, way, v: gives(l.takes ?? m.takes, c, act, { ...on, hard: nowOf(m, o.s).hard }, by) };
   };
-  // 알갱이나 이겨지는 덩이에 남은 일 { crush 부술 일(J), knead 섞고 이길 일(J), size 알갱이(m), hard 이길 때 버티는 단단함, dry 부서지는 만큼, sea 곁의 물 }. 그런 것이 아니면 null
+  // 알갱이나 이겨지는 덩이에 남은 일 { crush 부술 일(J), knead 섞고 이길 일(J), size 알갱이(m), hard 이길 때 버티는 단단함, dry 부서지는 만큼 }. 그런 것이 아니면 null
   const loose = (k) => {
     const o = things.of(k),
       K = known.kinds[o.kind],
@@ -66,13 +66,12 @@ export const make = ({ things, time, turns, bath, soak, hard, hold, truth, known
       w = things.damp(k),
       dry = brittle(w / (1 - M.sap + w)),
       size = things.grain(k),
-      sea = things.of(bath(k)?.sea ?? -1),
-      /* 더 먹을 수 있는 물 */ room = sea ? Math.min(sea.n, o.shape ? Infinity : soak.takes(k, Infinity).film) : 0,
-      paste = M.glue > 0 ? pasty(things.soaked(k, sea?.n ?? 0)) : 0;
+      /* 곁의 물 모두(kg) */ sea = (bath(k)?.seas ?? []).reduce((s, q) => s + things.of(q).n, 0),
+      /* 더 먹을 수 있는 물 */ room = sea ? Math.min(sea, o.shape ? Infinity : soak.takes(k, Infinity).film) : 0,
+      paste = M.glue > 0 ? pasty(things.soaked(k, sea)) : 0;
     return {
       size,
       dry,
-      sea: room > 1e-4 ? sea : null,
       room,
       paste,
       hard: hard(k),
