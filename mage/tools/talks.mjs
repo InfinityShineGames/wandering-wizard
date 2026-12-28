@@ -1,12 +1,13 @@
 // 사람들이 하루 동안 나눈 말과 주고받은 것을 읽는다: node tools/talks.mjs <땅> <시간> [raw]
 // 말의 이름(부탁 · 거절 · 고마움)은 여기서 내용을 보고 붙인다. 엔진에는 없다
-import { load } from '../engine/0-land/load.js';
+// <땅>은 하루까지만 처음부터 산다. 그보다 뒤는 마을의 저장을 연다: 'sky-1-30' 은 마지막 저장, 'sky-1-30@7200' 은 그때(분)부터
+import { pick } from './village.mjs';
 import { build } from '../engine/3-run/build.js';
 import { make as mindOf } from '../engine/2-mind/mind.js';
 import { make as firstOf } from '../engine/3-run/first.js';
 import { core, hole } from '../engine/0-kernel/say.js';
 const [, , n = 'brook', hours = '24', raw] = process.argv,
-  land = load(n),
+  { land, ...from } = await pick(n),
   M = mindOf(land.known),
   F = firstOf({ ...land, mind: M }),
   hm = (t) => `${Math.floor(t / 86400) ? Math.floor(t / 86400) + '일 ' : ''}${Math.floor((t % 86400) / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`,
@@ -52,7 +53,7 @@ const C = {},
       return r;
     },
   },
-  w = build(land, { strict: true, minds });
+  w = build(land, { ...from, strict: true, minds });
 const c0 = process.cpuUsage().user;
 w.run(+hours * 3600);
 console.log(`말 ${N} · 고른 수 ${J} · CPU ${((process.cpuUsage().user - c0) / 1e6).toFixed(1)}초`, JSON.stringify(C));
