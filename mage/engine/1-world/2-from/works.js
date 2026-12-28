@@ -1,6 +1,6 @@
 // 힘과 변하는 법이 만나는 데. 쥔 것이 어떤 꼴로 닿고, 그 힘이 닿은 것을 딴것으로 바꾸는 데 얼마나 먹히나
 // 힘은 무엇이 되는지 모르고 갈래와 먹힌 몫만 안다. 변하는 법(turns)은 무엇으로 쳤는지 모르고 바라는 꼴과 남은 일만 안다
-import { effort, gives, tipOf, wayOf, press, GIVE } from '../../0-kernel/force.js';
+import { effort, gives, nowOf, tipOf, wayOf, press, GIVE } from '../../0-kernel/force.js';
 import { longOf, spotOn } from '../../0-kernel/cleave.js';
 import { brittle, coarse, KNEAD, pasty, STIR } from '../../0-kernel/mash.js';
 import { bounds, boxOf, spin, volumeOf } from '../../0-kernel/shape.js';
@@ -52,7 +52,7 @@ export const make = ({ things, time, turns, bath, soak, hard, truth, known }) =>
     if (!l) return null;
     const o = things.of(k),
       m = l.mat ? truth.mats[l.mat] : mat(k);
-    return { ...l, way, v: gives(l.takes ?? m.takes, c, act, { ...on, mat: m, wet: o.s.wet ?? 0, hot: o.s.heat ?? 20 }, by) };
+    return { ...l, way, v: gives(l.takes ?? m.takes, c, act, { ...on, hard: nowOf(m, o.s).hard }, by) };
   };
   // 알갱이나 이겨지는 덩이에 남은 일 { crush 부술 일(J), knead 섞고 이길 일(J), size 알갱이(m), hard 이길 때 버티는 단단함, dry 부서지는 만큼, sea 곁의 물 }. 그런 것이 아니면 null
   const loose = (k) => {
@@ -88,8 +88,8 @@ export const make = ({ things, time, turns, bath, soak, hard, truth, known }) =>
       m = mat(k);
     return {
       ...l,
-      vc: l.crush > 1e-3 ? l.dry * gives({ deep: CRACK * l.size, th: [WIDE * l.size] }, c, act, { ...on, mat: m, wet: o.s.wet ?? 0, hot: o.s.heat ?? 20 }, by) : 0,
-      vk: l.knead > 1e-3 && !c.run ? gives(PUSH, c, act, { ...on, mat: { hard: l.hard }, wet: 0 }, by) : 0,
+      vc: l.crush > 1e-3 ? l.dry * gives({ deep: CRACK * l.size, th: [WIDE * l.size] }, c, act, { ...on, hard: nowOf(m, o.s).hard }, by) : 0,
+      vk: l.knead > 1e-3 && !c.run ? gives(PUSH, c, act, { ...on, hard: l.hard }, by) : 0,
     };
   };
   // 올의 다발 하나를 다 꼬는 데 { r, long, J, V 올의 살, key 쌓이는 이름 }. how { F 비비는 힘 } 나 { r 벌써 꼬던 굵기 }. 꼰 것과 짠 것은 벌써 물려 있어 놓으면 도로 돌아간다
@@ -108,13 +108,13 @@ export const make = ({ things, time, turns, bath, soak, hard, truth, known }) =>
     const o = things.of(k),
       was = Object.keys(o.s.work ?? {}).find((n) => n.startsWith('twist:')),
       t = braid(k, was ? { r: +was.slice(6) / 1e4 } : { F: rubs(effort(act)) });
-    return t && { key: was ?? t.key, left: Math.max(0, t.J - (o.s.work?.[was] ?? 0)), v: gives(ROLL, c, act, { ...on, mat: { hard: c.hard } }) };
+    return t && { key: was ?? t.key, left: Math.max(0, t.J - (o.s.work?.[was] ?? 0)), v: gives(ROLL, c, act, { ...on, hard: c.hard }) };
   };
   // 이 힘 가운데 그것을 바꾸는 데 먹히는 몫 0 ~ 1. 나머지가 그것을 민다
   const spends = (c, act, k, grain) => {
     const q = turned(c, act, k, grain) ?? mashes(c, act, k) ?? twists(c, act, k),
       m = mat(k);
-    /* 결 사이를 벌리는 날은 쐐기라 힘이 옆으로 간다 */ return q ? (q.v ?? Math.max(q.vc, q.vk)) : m.across?.splits && wayOf(c, act.dir, grain) === 'split' ? gives(m.takes, c, act, { mat: m }) : 0;
+    /* 결 사이를 벌리는 날은 쐐기라 힘이 옆으로 간다 */ return q ? (q.v ?? Math.max(q.vc, q.vk)) : m.across?.splits && wayOf(c, act.dir, grain) === 'split' ? gives(m.takes, c, act, { hard: nowOf(m, things.of(k).s).hard }) : 0;
   };
   // 제 축으로 도는 짝이 있는 것을 옆으로 밀면 짝이 돌며 그 밑에 낀 것을 간다 { c 닿는 것, k 갈릴 것 }. 무게와 넓이는 그 짝의 모양에서 센다. 갈 것이 여럿이면 많은 것부터
   const mill = (k, act) => {
