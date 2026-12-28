@@ -96,7 +96,7 @@ test('이불 밑에 안은 돌도, 살에 닿은 돌도 뜨거울수록 덜 춥�
 });
 test('짚을 깔면 맨땅보다 덜 춥다. 널은 짚만 못하다', () => {
   const [ground, plank, straw] = [{}, { bed: '나무널' }, { bed: '짚더미' }].map(cold);
-  /* 땅은 밤공기보다 따뜻해서 짚의 덕이 크지 않다. 높이 누운 만큼 바람도 더 맞는다 */ ok.ok(straw < ground - 1.5 && straw < plank - 5, [ground, plank, straw].join());
+  /* 땅은 밤공기보다 따뜻해서 짚의 덕이 크지 않다. 높이 누운 만큼 바람도 더 맞는다. 널과의 차이가 5를 넘던 것은 널에서 몸에 데워진 데를 0.3도로 자르던 탓이다(지금 10.9도) */ ok.ok(straw < ground - 1.5 && straw < plank - 0.5 && plank < ground - 1, [ground, plank, straw].join());
 });
 test('자는 몸도 같은 법칙으로 식는다. 잔다고 따뜻해지지 않는다', () => {
   const a = still({ sleepy: 95, hours: 2 }),

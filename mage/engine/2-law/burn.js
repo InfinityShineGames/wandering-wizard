@@ -56,7 +56,7 @@ export const make = (read, submit, truth, known) => {
         { A, C } = from.burn.rind(o.k),
         { s, l, W, W0, ember } = from.burn.strength(f),
         u = from.bath(o.k)?.part ?? 0,
-        T0 = o.s.heat ?? ALIVE + 100;
+        T0 = o.s.heat;
       /* 숯만 남은 채로 붙은 것은 먼저 무너져 앉는다 */ if (ember === 2 && f.ember !== 2) {
         todo.push([[['fire.turn', o.k, { W: Math.round(W), ember }], ...slump(o)], o.k]);
         continue;
@@ -74,7 +74,7 @@ export const make = (read, submit, truth, known) => {
         now = (T0 + k * (air + (top0 - air) * r)) / (1 + k),
         ops = own > 1e-9 ? [['things.turn', o.k, { wet: -own / full }, truth.why.air]] : [];
       if (now < ALIVE) {
-        todo.push([[...ops, ['fire.out', o.k], ['things.turn', o.k, { heat: now - (o.s.heat ?? 0) }]], o.k]);
+        todo.push([[...ops, ['fire.out', o.k], ['things.turn', o.k, { heat: now - o.s.heat }]], o.k]);
         continue;
       }
       /* 불꽃은 숯이 될 것을 남기고 타고, 숯불은 숯을 태운다 */ const d = ember === 2 ? (W * T) / (kg * COAL) : Math.min((W * T * (ember ? 1 : 1 - char)) / (kg * heat * (ember ? 1 : 1 - coal)), 1 - char - was);
@@ -82,7 +82,7 @@ export const make = (read, submit, truth, known) => {
         todo.push([null, o, f.p]);
         continue;
       }
-      const hot = now - (o.s.heat ?? 0),
+      const hot = now - o.s.heat,
         red = was + d >= 1 - char - 1e-9 ? 2 : ember;
       ops.push(['things.turn', o.k, { burnt: d, ...(Math.abs(hot) > 1 ? { heat: hot } : {}) }, truth.why.burn]);
       const used = stales(f, all, T),

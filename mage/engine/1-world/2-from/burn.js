@@ -143,7 +143,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
         pass *= p;
         d += far;
         R += Math.min(thick, depth(m.lead, m.dens, m.c)) / m.lead;
-        if (H[0].k === k) hot = Math.max(0, Math.min(0.9, ((o.s.heat ?? air) - air) / 600));
+        if (H[0].k === k) hot = Math.max(0, Math.min(0.9, (o.s.heat - air) / 600));
       }
       /* 땅은 어디에나 있는 두꺼운 것이다 */ const deep = a[1] <= g + 0.005 ? 0 : n[1] < -0.3 ? (a[1] - g) / -n[1] : Infinity;
       if (deep < far && deep < v.reach) {
@@ -176,7 +176,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       l = d.l * (1 + Math.max(0, blow - USUAL) / HOT),
       air = sky.air(time.now()),
       rest = air + ((ember ? TOP[1] : TOP[0]) - air) * Math.min(MOST, s / l);
-    return { ...d, s: s < STARVE ? 0 : s, l, ember, W0, W: s < STARVE ? 0 : W0 * s * Math.max(0, Math.min(1, ((o.s.heat ?? rest) - ALIVE) / Math.max(1, rest - ALIVE))) };
+    return { ...d, s: s < STARVE ? 0 : s, l, ember, W0, W: s < STARVE ? 0 : W0 * s * Math.max(0, Math.min(1, (o.s.heat - ALIVE) / Math.max(1, rest - ALIVE))) };
   };
   let was = '',
     LIGHTS = Object.freeze([]),
@@ -202,9 +202,9 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       const air = sky.air(t);
       H.t = t;
       H.rev = things.rev();
-      H.L = things.hot().flatMap((k) => {
+      H.L = things.hot(WARM).flatMap((k) => {
         const o = things.of(k);
-        if (o.s.heat < WARM || fire.of(k) || o.at.in !== undefined || o.at.gut !== undefined || o.at.twig !== undefined || bodies.of(k)?.alive) return [];
+        if (fire.of(k) || o.at.in !== undefined || o.at.gut !== undefined || o.at.twig !== undefined || bodies.of(k)?.alive) return [];
         const A = Math.min(HEATED, rind(k).A) / 2,
           q = loses(o.s.heat, air);
         return q * A < 10 ? [] : [{ k, A, q, W: 0, P: q * A, p: inner.spot(k, inner.of(k).c) }];
@@ -351,7 +351,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     gives,
     // 물 kg 이 이 겉에 닿으면 [김이 되는 kg, 식는 만큼(도)]. 100도까지 식히는 데 드는 만큼만 김이 된다
     quench: (k, kg) => {
-      const T = things.of(k).s.heat ?? 0;
+      const T = things.of(k).s.heat;
       if (T <= 100) return [0, 0];
       const { C } = rind(k),
         one = boil(sky.air(time.now())),

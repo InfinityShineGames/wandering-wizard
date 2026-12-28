@@ -36,7 +36,7 @@ export const make = ({ things, soak, truth, known }) => {
     }
     return L;
   };
-  const heatOf = (L) => avg(L, (o) => o.s.heat ?? 0);
+  const heatOf = (L) => avg(L, (o) => o.s.heat);
   // way 받은 일의 갈래
   const match = (k, way) => {
     const o = things.of(k);
@@ -100,7 +100,7 @@ export const make = ({ things, soak, truth, known }) => {
       ops.push(['things.lose', o.k, off > 1e-9 ? o.n * (1 - off) : o.n, o.at]);
     }
     /* 딴것이 되면 놓인 쪽도 제 모양을 따른다: 세워 놓고 쪼갠 통나무의 토막은 서 있지 않다 */ const { q, ...loose } = at;
-    for (const { kind, n } of N) ops.push(['things.gain', { kind, n, s: { ...(heat > 0 ? { heat } : {}), ...(wet > 1e-9 ? { wet } : {}) } }, q && !r.kinds.includes(kind) ? loose : at]);
+    for (const { kind, n } of N) ops.push(['things.gain', { kind, n, s: { heat, ...(wet > 1e-9 ? { wet } : {}) } }, q && !r.kinds.includes(kind) ? loose : at]);
     return ops;
   };
   return {

@@ -17,7 +17,7 @@ export const make = ({ things, bodies, time, sky, burn, truth, known }) => {
       return {
         steam: part * burn.quench(k, Infinity)[0],
         film: Math.max(0, Math.min(1 - (o.s.wet ?? 0), part * soaks(sec, m.dry ?? 0.05, wide))) * things.sips(k),
-        flesh: lost > 0 && !bodies.of(k)?.alive ? Math.min(1, (part * leaks(k) * seeps(sec, things.form(k).half, o.s.heat ?? sky.air(time.now()))) / o.s.sere) * lost : 0,
+        flesh: lost > 0 && !bodies.of(k)?.alive ? Math.min(1, (part * leaks(k) * seeps(sec, things.form(k).half, o.s.heat)) / o.s.sere) * lost : 0,
       };
     },
   };

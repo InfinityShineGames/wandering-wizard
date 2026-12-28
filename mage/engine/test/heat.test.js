@@ -14,7 +14,12 @@ const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...
   kinds = { 덩이돌: box('돌', [0.12, 0.1, 0.12]), 큰돌: box('돌', [0.3, 0.15, 0.3]), 천벽: box('천', [0.01, 0.1, 0.12]), 흙더미: { mat: '흙', flows: 1, fill: 1, vol: 1 / 1300 }, 이불: box('천', [0.6, 0.03, 0.5]), 돌판: box('돌', [0.6, 0.05, 0.5]), 마른덤: box('마른풀', [0.1, 0.1, 0.2], { fill: 0.4 }), 생덤: box('생풀', [0.1, 0.1, 0.2], { fill: 0.4 }) },
   Q = [0, Math.SQRT1_2, 0, Math.SQRT1_2],
   body = (w) => w.own.bodies.read.all()[0],
-  heat = (w, kind) => w.find(kind)?.s.heat ?? 0,
+  /* 없는 것의 온도를 물으면 시험이 떨어진다. 0으로 받으면 부서지거나 타 없어진 것이 가장 찬 것으로 보인다 */ heat = (w, kind) => {
+    const T = w.find(kind)?.s.heat;
+    ok.ok(Number.isFinite(T), kind + ' 이 없거나 온도가 없다');
+    return T;
+  },
+  /* 그 온도로 */ set = (w, k, T) => w.own.things.do.turn(k, { heat: T - w.T.of(k).s.heat }),
   chilled = (w) => body(w).g.cold;
 test('주고받은 열의 합이 맞는다. 하나가 잃은 열은 다른 것이 얻었거나 공기로 나갔다. 차례를 바꿔도 같다', () => {
   let s = 7;
@@ -39,10 +44,10 @@ test('달군 돌에 맞댄 마른 짚은 붙고, 찬 돌에 맞댄 짚은 그대
   const run = (T) => {
     const w = scene([{ kind: '덩이돌', at: { p: [0, 0, 0] } }, { kind: '짚단', at: { p: [0.42, 0, 0] } }, { kind: '돌판', at: { p: [-0.72, 0, 0] } }], { more: { kinds, top: { first: [{ s: T ? { heat: T } : {} }] } } });
     /* 붙은 짚이 돌을 도로 데우기 앞에 본다 */ w.run(180);
-    return [heat(w, '짚단') > 300 || !w.find('짚단'), /* 여든 킬로가 넘는 판이라 통째로는 조금만 오른다 */ heat(w, '돌판') > w.own.sky.read.air(w.own.time.read.now()) + 0.1, heat(w, '덩이돌') < T || !T];
+    return [heat(w, '짚단') > 300 || !w.find('짚단'), heat(w, '돌판'), heat(w, '덩이돌')];
   };
-  ok.deepEqual(run(800), [true, true, true]);
-  ok.deepEqual(run(0), [false, false, true]);
+  const [hot, cold] = [run(800), run(0)];
+  /* 여든 킬로가 넘는 판이라 통째로는 조금만 오른다 */ ok.ok(hot[0] && !cold[0] && hot[1] > cold[1] + 0.1 && hot[2] < 800, JSON.stringify([hot, cold]));
   /* 얼마나 뜨거운지를 훑는다: 붙는 온도를 넘어야 붙는다 */ ok.deepEqual([150, 300, 600].map((T) => run(T)[0]), [false, false, true]);
 });
 // 맑은 밤 한데에 누운 사람
@@ -81,12 +86,11 @@ test('불 곁의 돌은 불이 다한 뒤에도 한참 열을 낸다. 불이 없
   const run = (lit) => {
     const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }, { kind: '큰돌', at: { p: [0.42, 0, 0] } }], { light: lit ? [['가지', 0]] : [], more: { kinds } });
     w.run(4 * 3600);
-    return [w.fires().length, w.bench.from.burn.warmth([0.42, 0.4, 0]).q + heat(w, '큰돌')];
+    return [w.fires().length, heat(w, '큰돌')];
   };
-  const [n, q] = run(1);
+  const [[n, hot], [, cold]] = [run(1), run(0)];
   ok.equal(n, 0);
-  ok.ok(q > 30, String(q));
-  ok.equal(run(0)[1], 0);
+  ok.ok(hot > cold + 5, [hot, cold].join());
 });
 test('숨진 몸도 덴다. 산 몸처럼 피하지는 못하고, 제 열은 내지 않아 식는다', () => {
   const run = (dead, lit) => {
@@ -169,7 +173,7 @@ const ablaze = () => {
   const w = scene([{ kind: '옷', at: { p: [-2, 0, 0.4] } }, { kind: '양동이', at: { p: [0, 0, 3] } }, { kind: '물', n: 8, at: { in: 1 } }], { people: [man(1, [-2, 0, 0])], plans: { 1: [[grip([-2, 0, 0.4], '옷'), wear(0), rest(1e6)]] } });
   w.run(40);
   const o = w.find('옷');
-  w.own.things.do.turn(o.k, { heat: 500 });
+  set(w, o.k, 500);
   w.own.fire.do.light({ k: o.k, t: w.own.time.read.now() });
   return w;
 };
@@ -186,7 +190,7 @@ test('입은 옷에 불이 붙으면 살이 덴다. 물을 맞거나 물에 들�
   /* 물에 떠 있는 사람 */ const deep = (cm) => {
     const c = scene([], { ground: ground(() => -cm, () => Math.max(0, cm - 5)), people: [man(1, [0, cm > 5 ? -0.5 : 0, 0], { clad: [{ kind: '옷' }] })], plans: { 1: [[rest(1e6)]] } }),
       o = c.find('옷');
-    c.own.things.do.turn(o.k, { heat: 500 });
+    set(c, o.k, 500);
     c.own.fire.do.light({ k: o.k, t: c.own.time.read.now() });
     /* 처음에는 물속에 서 있다. 첫 분에 떠올라 눕고 그다음 분에 꺼진다 */ c.run(130);
     return c.fires().length;
@@ -197,7 +201,7 @@ test('불 곁의 옷은 바닥에 놓였든 입었든 데워진다. 멀면 덜 �
   const run = (how, x) => {
     const w = scene([{ kind: '짚단', at: { p: [0, 0, 0] } }, { kind: '옷', at: { p: [x, 0, 0] } }], { people: how ? [man(1, [x, 0, 0.5])] : [], plans: { 1: [[grip([x, 0, 0], '옷'), wear(0), { act: { do: 'go', path: [[x, 0, 0]], pace: 0.3 } }, rest(3000)]] } });
     w.run(40);
-    w.own.things.do.turn(w.find('짚단').k, { heat: 500 });
+    set(w, w.find('짚단').k, 500);
     w.own.fire.do.light({ k: w.find('짚단').k, t: w.own.time.read.now() });
     /* 짚이 다 뜨거워지는 데 몇 분 걸린다 */ w.run(240);
     return heat(w, '옷');
@@ -257,16 +261,16 @@ test('몸과 바깥 사이에 낀 것은 입었든 덮었든 깔았든 저마다
   const w = bed({ clad: ['옷', '옷', '옷'], air: 12 });
   w.run(3600);
   const L = w.T.worn(w.k(1))
-    .map((o) => o.s.heat ?? 0)
+    .map((o) => o.s.heat)
     .sort((a, b) => a - b);
   ok.ok(L[0] > 14 && L[1] > L[0] + 1 && L[2] > L[1] + 1 && L[2] < 36, L.join());
   const v = bed({ under: '널', over: '이불', air: 12 });
   v.run(3600);
   const spot = (kind) => heat(v, kind) + (v.find(kind).s.spot ?? 0);
   ok.ok(spot('이불') > 18 && heat(v, '이불') < spot('이불') - 1, String(spot('이불')));
-  /* 짝: 사람이 없으면 둘레와 같다 */ const u = scene([{ kind: '널', at: { p: [0, 0, 0] } }], { more: { kinds: LIE } });
+  /* 짝: 사람이 없으면 밤새 식기만 한다 */ const u = scene([{ kind: '널', at: { p: [0, 0, 0] } }], { sky: { air: { day: 12, night: 12 } }, more: { kinds: LIE, top: { start: 23 * 3600 } } });
   u.run(3600);
-  ok.equal(heat(u, '널'), 0);
+  ok.ok(heat(u, '널') < heat(v, '널') - 2, [heat(u, '널'), heat(v, '널')].join());
 });
 /* 널의 가운데 온도가 공기와 같아지면(몸이 데운 데와 밤하늘에 식은 데가 비긴다) 데워진 데를 0으로 자른다(mantle 의 split). 바닥의 바람이 1.16에서 0.22m/s로 준 뒤에 드러났다 */ test('누운 몸 밑의 널은 몸이 닿은 데가 따뜻하다', () => {
   const v = bed({ under: '널', over: '이불', air: 12 });
@@ -310,7 +314,7 @@ test('큰 것은 제 무게만큼 열을 지닌다. 같은 온도라도 두꺼�
 });
 // 놓아둔 것 하나와 그 둘레. 하늘과 땅만 바꾼다
 const lone = ({ T = 90, sky = {}, g, first = [], kind = '덩이돌', n = 1, at = [0, 0, 0], sec = 1800, start = 10, more = {}, light = [], people = [], plans = {}, S = {} } = {}) => {
-  const w = scene([{ kind, n, at: { p: at } }, ...first], { ground: g, people, plans, light, more: { kinds: { ...kinds, ...LIE, ...more }, top: { start: start * 3600, sky: steady(sky), first: [{ s: { heat: T, ...S } }] } } });
+  const w = scene([{ kind, n, at: { p: at } }, ...first], { ground: g, people, plans, light, more: { kinds: { ...kinds, ...LIE, ...more }, top: { start: start * 3600, sky: steady(sky), first: [{ s: { ...(T === null ? {} : { heat: T }), ...S } }] } } });
   w.run(sec);
   return w;
 };
@@ -327,6 +331,8 @@ test('밤의 겉은 하늘이 보이는 만큼 식는다. 위를 가리면 덜 �
     /* 네 다리로 선 지붕. 다리가 없으면 떨어져 밑의 돌을 부순다 */ roof = (mat) => ({ first: [{ kind: '덮개', at: { p: [0, 0, 0] } }], more: { 덮개: { mat, parts: [{ block: [0, 2, 0], h: [2, 0.05, 2] }, ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => ({ block: [1.9 * x, 0.975, 1.9 * z], h: [0.05, 0.975, 0.05] }))] } } }),
     [bare, wood, stone, cloud] = [T({}), T(roof('나무')), T(roof('돌')), T({ sky: { cover: 1 } })];
   ok.ok(wood > bare + 0.3 && Math.abs(wood - stone) < 0.05 && cloud > bare + 0.3, [bare, wood, stone, cloud].join());
+  /* 처음 온도를 안 적은 돌도 똑같이 식고, 공기와 비슷한 데서 시작했다고 멈추지 않는다 */ const L = [null, 11.7, 12.3].map((T0) => T({ T: T0, sec: 6 * 3600 }));
+  ok.ok(Math.max(...L) < 10 && Math.max(...L) - Math.min(...L) < 0.3, L.join());
 });
 test('움직이는 것에는 그만큼 바람이 스친다: 든 불은 뛰면 세지고 젖은 옷은 걸을수록 빨리 마른다', () => {
   /* 바람 없는 날 횃불을 쥐고 젖은 옷을 입은 이가 머물거나 오간다. pace 0이면 머문다 */ const run = (pace, sec = 900) => {
@@ -337,7 +343,7 @@ test('움직이는 것에는 그만큼 바람이 스친다: 든 불은 뛰면 �
     });
     w.run(10);
     w.own.things.do.turn(w.find('옷').k, { wet: 0.9 });
-    w.own.things.do.turn(w.find('가지').k, { heat: 500 });
+    set(w, w.find('가지').k, 500);
     w.own.fire.do.light({ k: w.find('가지').k, t: w.own.time.read.now() });
     w.run(sec);
     return [w.find('가지')?.s.burnt ?? 1, 1 - w.find('옷').s.wet];
@@ -384,8 +390,8 @@ test('담긴 것과 그릇은 지닌 열을 합쳐 한 온도가 된다. 부은 
       const w = scene([{ kind: pot, at: { p: [0, 0, 0] } }, { kind: '물', n: 2, at: { in: 0 } }], { more: { top: { start: 36000, sky: steady({ wind: 0, air: { day: 10, night: 10 } }) } } }),
         o = w.find(pot),
         c = w.T.dry(o.k) * w.bench.from.cloak.of(o).c;
-      if (T !== null) w.own.things.do.turn(o.k, { heat: T });
-      if (Tw !== null) w.own.things.do.turn(w.find('물').k, { heat: Tw });
+      if (T !== null) set(w, o.k, T);
+      if (Tw !== null) set(w, w.find('물').k, Tw);
       w.run(60);
       return [w.find('물').s.heat, w.find(pot).s.heat, (c * (T ?? 10) + 8380 * (Tw ?? 10)) / (c + 8380)];
     },
@@ -395,7 +401,7 @@ test('담긴 것과 그릇은 지닌 열을 합쳐 한 온도가 된다. 부은 
 test('김으로 나간 물은 제 열을 가지고 간다. 공기가 마를수록 물이 더 줄고 더 식고, 식은 차이는 더 나간 물이 가져간 열이다', () => {
   const run = (damp) => {
     const w = scene([{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '물', n: 2, at: { in: 0 } }], { more: { kinds: { 대야: K.kinds.대야 }, top: { start: 36000, sky: steady({ wind: 1, cover: 1, air: { day: 22, night: 22 }, damp }) } } });
-    for (const kind of ['대야', '물']) w.own.things.do.turn(w.find(kind).k, { heat: 60 });
+    for (const kind of ['대야', '물']) set(w, w.find(kind).k, 60);
     w.run(600);
     return [2 - w.find('물').n, w.find('물').s.heat, w.T.dry(w.find('대야').k) * w.bench.from.cloak.of(w.find('대야')).c];
   };
@@ -413,8 +419,8 @@ test('그릇의 물낯도 제 자리의 바람과 볕을 만난다. 깊이 든 �
   };
   order([12, 4.5, 0.5].map((wind) => run(8, { wind })), 0.01, '바람');
   order([run(8, { wind: 1 }), run(8, { wind: 1, cover: 1 })], 0.01, '볕');
-  /* 반쯤만 내려가도 바람이 거의 안 든다. 그 밑으로는 잔잔한 물낯이다 */ order([run(100, { wind: 8 }, 0.5), run(50, { wind: 8 }, 0.5)], 0.02, '깊이');
-  order([run(50, { wind: 8 }, 0.5), run(3, { wind: 8 }, 0.5)], 0.002, '깊이');
+  /* 볕이 있으면 적은 물이 먼저 데워져 더 마르므로 흐린 날에 견준다. 반쯤만 내려가도 바람이 거의 안 든다. 그 밑으로는 잔잔한 물낯이다 */ order([run(100, { wind: 8, cover: 1 }, 0.5), run(50, { wind: 8, cover: 1 }, 0.5)], 0.02, '깊이');
+  order([run(50, { wind: 8, cover: 1 }, 0.5), run(3, { wind: 8, cover: 1 }, 0.5)], 0.002, '깊이');
 });
 test('1도 데우는 열은 섞을 때와 데울 때가 하나다. 무엇이든 껍질과 속을 더하면 그 물건의 열이다', () => {
   for (const [kind, s] of [['꽃', {}], ['빵', {}], ['나물', { sere: 0.5 }], ['옷', { wet: 0.8 }], ['마', { wet: 0.1 }], ['돌', {}]]) {
