@@ -75,12 +75,14 @@ export const make = (C, lived) => {
     BY = new Map(),
     BARE = new Map(),
     SLEEP = new Map(),
+    SELF = [],
     strong = (l) => l.filter((x) => Math.abs((x.rate * x.for) / HOUR) >= FEEL);
   for (const r of lived.body) {
     if (r.pose) {
       BARE.set(r.pose + ' ' + r.sky, Object.fromEntries(r.l.map((x) => [x.what, x.rate])));
       /* 한참 있다가 잠드는 때는 잠이 안 오는 때다 */ if (r.sleep && r.sleep[0] < 7200) SLEEP.set(r.sky, (r.sleep[0] + r.sleep[1]) / 60);
     }
+    else if (r.do === 'part') SELF.push({ do: 'part', e: Object.fromEntries(strong(r.l).map((x) => [x.what, (x.rate * x.for) / HOUR])) });
     else if (r.do === 'gulp') {
       const e = Object.fromEntries(strong(r.l).map((x) => [x.what, (x.rate * x.for) / HOUR / r.n]));
       if (Object.keys(e).length) EAT.set(r.b, { ...e, sec: r.sec });
@@ -109,6 +111,8 @@ export const make = (C, lived) => {
     look: (i) => L[i],
     // 삼키면 하나마다 { hunger, thirst, … }
     eats: (i) => EAT.get(i) ?? null,
+    // 아무것도 없이 제 몸으로 하는 것 { do, e 달라지는 만큼 }
+    self: () => SELF,
     // 곁에 있으면 한 시간에 얼마씩
     by: (i) => BY.get(i) ?? [],
     // 아무것도 없을 때의 몸. 한 시간에 얼마씩

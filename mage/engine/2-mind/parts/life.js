@@ -119,6 +119,7 @@ export const make = (C, M, W, X) => {
           }
       };
     for (const t of T) if (!X.sour(m, flows(t.s) ? 'gulp' : 'grip', t.p, t.s.like)) put(t, t.kin, null);
+    /* 제 몸으로 하는 것 */ for (const o of A.self()) if (o.e[g] < 0) L.push({ self: o.do, min: HAND, eat: 1, a: -o.e[g], sec: 0, bad: harm(o.e, g), all: Infinity, from: 0, to: Infinity });
     for (const j of A.all()) {
       if (!(A.eats(j)?.[g] < 0) && !A.by(j).some((o) => o.gap !== undefined && o.e[g] < 0)) continue;
       const w = makes(m, T, j, from);
@@ -166,7 +167,7 @@ export const make = (C, M, W, X) => {
     const p = m.self.p,
       b = base(m),
       L = [],
-      /* 살림에 쓰이는 것들: 어느 느낌의 길에든 드는 것 */ use = new Set(needs(m).flatMap((g) => ways(m, T, g, b).flatMap((o) => [o.t, o.make?.a, o.make?.b])).filter(Boolean)),
+      /* 살림에 쓰이는 것들: 어느 느낌의 길에든 드는 것 */ use = new Set(needs(m).flatMap((g) => ways(m, T, g, b).flatMap((o) => [o.t, o.make?.a, o.make?.b])).filter((o) => o?.s)),
       hand = (i) => m.self.hands.findIndex((q) => kin(q) === i);
     const cost = (a, i, to) => {
       const h = hand(i);
@@ -266,18 +267,18 @@ export const make = (C, M, W, X) => {
         c = Z.each[g]?.c ?? 0;
       let best = null;
       for (const o of [...m.self.hands.map((q, i) => ({ q, i, e: A.eats(kin(q)) })).filter((q) => q.e?.[g] < 0).map(({ q, i, e }) => ({ hand: i, t: { s: { like: q.like, n: q.n ?? 1 }, n: q.n ?? 1, p }, min: HAND + (e.sec ?? 0) / 60, sec: (e.sec ?? 0) / 60, eat: 1, a: -e[g], bad: harm(e, g), from: 0, to: Infinity })), ...ways(m, T, g, p)]) {
-        if (o.eat && m.self.belly >= STUFFED) continue;
+        if (o.eat && !o.self && m.self.belly >= STUFFED) continue;
         if (o.from >= o.to) continue;
         const D = o.min + (o.make ? o.make.wait + walk(o.make.b.p, p) : o.from),
           at = Math.max(0, G[g] + r0 * D),
-          /* 삼키는 만큼 */ n = o.eat ? (flows(o.t?.s ?? o.make.a.s) ? Math.min(o.t.n, Math.max(0.1, Math.min(GULP, at / o.a))) : Math.max(1, Math.min(BITES, Math.floor(o.make ? 1 : o.t.n), Math.round(at / o.a)))) : 0,
+          /* 삼키는 만큼 */ n = o.self ? 1 : o.eat ? (flows(o.t?.s ?? o.make.a.s) ? Math.min(o.t.n, Math.max(0.1, Math.min(GULP, at / o.a))) : Math.max(1, Math.min(BITES, Math.floor(o.make ? 1 : o.t.n), Math.round(at / o.a)))) : 0,
           y = o.eat ? Math.max(0, at - o.a * n) : 0,
           cool = o.eat ? o.sec * (n - 1) : at / o.rate,
           all = v * (o.min + (o.eat ? o.sec * (n - 1) : 0)) + pile(G[g], r0, D) + (o.eat ? 0 : pile(at, -o.rate, cool)) + (r0 > 0 ? c * (y / r0) : 0) + o.bad;
         if (!best || all < best.all) best = { all, o, n, D: D + cool, K: usual(m) * o.min + o.bad / 50 };
       }
       if (!best) {
-        /* 줄일 길을 하나도 모르면 찾아 나선다: 오래 안 가 본 데와 안 본 데 */ if (Z.each[g] && press(G[g]) > c) seek(m, x, g, r0);
+        /* 줄일 길을 하나도 모르면 찾아 나선다: 오래 안 가 본 데와 안 본 데 */ if (Z.each[g] && press(G[g]) > c && [...A.all()].some((j) => A.eats(j)?.[g] < 0 || A.by(j).some((o) => o.e[g] < 0))) seek(m, x, g, r0);
         continue;
       }
       const { o, n } = best,
@@ -285,7 +286,7 @@ export const make = (C, M, W, X) => {
       if (due) wait.push(o.from > 0 && !o.make ? o.from : (due.at - G[g]) / r0);
       if (due ? press(G[g]) <= due.c : pile(G[g], r0, DAY / 4) <= best.all) continue;
       /* 곧 될 것을 기다린다 */ if (!o.make && o.from > 0) continue;
-      x.need(g, { D: best.D, loss: (t) => pile(G[g], r0, t) }, () => (o.make ? join(m, o.make) : o.eat ? eat(m, o, n) : stay(m, o)), o.hand !== undefined ? { hand: o.hand } : { at: spot((o.t ?? o.make.b).p) }, (o.t ?? o.make.b).p);
+      x.need(g, { D: best.D, loss: (t) => pile(G[g], r0, t) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : o.eat ? eat(m, o, n) : stay(m, o)), o.self ? { self: 1 } : o.hand !== undefined ? { hand: o.hand } : { at: spot((o.t ?? o.make.b).p) }, o.self ? undefined : (o.t ?? o.make.b).p);
     }
     /* 무엇을 무엇에 댄다: 앞으로 드는 것이 주는 만큼. 조금 뒤가 더 나으면 그때까지 둔다 */ const best = new Map();
     for (const o of moves(m, T)) {
