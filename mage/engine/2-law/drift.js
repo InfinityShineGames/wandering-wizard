@@ -1,6 +1,6 @@
 // 물에 뜨고 떠내려간다. 물이 띄우는 것은 물낯까지 오르고, 흐르는 물은 뜬 것과 버티지 못하는 것을 데려간다. 땅에 박힌 것은 흙이 붙드는 힘보다 세게 당겨야 간다. 땅의 끝을 지나면 떠난 것이다
 export const needs = {
-  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.boxes', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'joins.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.air', 'from.currents', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root', 'from.sea', 'from.touches', 'from.gap', 'from.grips'],
+  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.boxes', 'things.load', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.air', 'from.currents', 'from.float', 'from.edge', 'from.tied', 'from.clear', 'from.base', 'from.root', 'from.sea', 'from.touches', 'from.gap', 'from.grips'],
   submit: ['things.move', 'things.lose', 'joins.untie'],
 };
 import { AIR } from '../0-kernel/air.js';
@@ -10,7 +10,7 @@ const G = 9.8,
   SLOW = 0.02,
   /* 한 번에 보는 거리(m): 땅의 한 칸 */ CELL = 0.5;
 export const make = (read, submit, truth) => {
-  const { things, bodies, joins, time, ground, from } = read;
+  const { things, bodies, time, ground, from } = read;
   // 물이 이것에 하는 일: push 미는 힘, up 띄우고 남는 힘(N). 음수면 바닥을 누른다
   const pulls = (k, p) => {
     const F = from.currents(k, 0, { at: { p, q: things.at(k, time.now()).q } }).reduce((s, [, f]) => [s[0] + f[0], s[1] + f[1], s[2] + f[2]], [0, 0, 0]);
@@ -63,11 +63,6 @@ export const make = (read, submit, truth) => {
     return { P, off };
   };
   const len = (P) => P.reduce((s, q, i) => (i ? s + Math.sqrt((q[0] - P[i - 1][0]) * (q[0] - P[i - 1][0]) + (q[1] - P[i - 1][1]) * (q[1] - P[i - 1][1]) + (q[2] - P[i - 1][2]) * (q[2] - P[i - 1][2])) : 0), 0);
-  // 딸린 것까지 모두 떠나간다. 속의 것부터
-  const leaves = (o) => {
-    for (const c of things.kept(o.k)) leaves(c);
-    submit([...joins.of(o.k).map((j) => ['joins.untie', j.i]), ['things.lose', o.k, o.n, o.at, truth.why.gone]], o.k);
-  };
   // 땅에도 다른 것에도 안 닿은 채 있나. 닿아 있던 것은 제가 옮겨지기 앞에는 다시 안 묻는다: 받치던 것이 옮겨지면 떨어짐의 법칙이 그때 본다
   const TOUCH = 0.03,
     held = new Map() /* 번호 → 닿아 있던 자리. 저장하지 않는다 */,
@@ -104,7 +99,7 @@ export const make = (read, submit, truth) => {
         const a = h === null ? p : [p[0], h, p[2]],
           { P, off } = course(o.k, a, T);
         if (off && !b) {
-          leaves(o);
+          submit(from.edge.off(o.k), o.k);
           continue;
         }
         if (P.length > 1) submit([['things.move', o.k, o.n, o.at, { way: P, from: t, v: len(P) / T, end: t + T, q: w.q, floats: 1 }]], o.k);

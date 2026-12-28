@@ -4,7 +4,7 @@ import { spin, moved as lay } from '../0-kernel/shape.js';
 import { flow, placeOf } from '../0-kernel/tumble.js';
 import { plunge, legs, lowOf } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.flex', 'from.touches', 'from.named'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.flex', 'from.touches', 'from.named', 'from.edge'],
   submit: ['things.move', 'things.lose', 'joins.untie', 'news.put', 'blows.put'],
   on: ['things.place', 'joins', 'ground'],
 };
@@ -89,18 +89,11 @@ export const make = (read, submit, truth, known) => {
     const o = things.of(k);
     return !!o && things.still(k) && !bodies.of(k) && !flows(k) && !from.tied(k) && o.at.hung === undefined && o.at.twig === undefined && !from.touches(k).some((x) => !x.k && x.d > 0.08);
   };
-  // 땅의 끝을 지난 것은 떠난 것이다. 이어져 있던 것은 거기서 풀린다. 사람이 사는 데는 여기까지라 몸은 끝에 남는다(떠내려가는 몸도 그렇다)
-  const leaves = (o, p) => {
-    if (!bodies.of(o.k)) return submit([...joins.of(o.k).map((j) => ['joins.untie', j.i]), ['things.lose', o.k, o.n, o.at, truth.why.off]], o.k);
-    const e = ground.half - 0.1,
-      [x, z] = [p[0], p[2]].map((v) => Math.max(-e, Math.min(e, v)));
-    submit([['things.move', o.k, 1, o.at, { p: [x, ground.y(x, z), z] }]], o.k);
-  };
   // 거기 놓으면 밑의 것과 얼마나 떨어지나(m). 묻히면 0보다 작다. 가까이에 없으면 null
   const deep = (k, p, q) => from.gap(k, things.form(k).boxes.map((x) => lay(x, p, q)), 0.06);
   // 움직이던 몸은 한 초에 끝까지만 가고, 떨어지는 것은 그대로다. b 굳은 몸
   const stays = (b) => {
-    const e = ground.half - 0.1,
+    const e = from.edge.end,
       in2 = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
     for (const i of [0, 2]) {
       b.p[i] = in2(b.p[i], -e, e);
@@ -146,7 +139,7 @@ export const make = (read, submit, truth, known) => {
         /* 무리에 아직 떠는 것이 있어도 저와 저를 받치는 것이 멎었으면 멎은 것이다 */ calm = r.rests[i],
         q0 = things.at(k, t).q;
       /* 함께 풀었지만 제자리에 남은 것 */ if (woke.includes(k) && dist(p0, w.p) < SAME && Math.abs(w.q[0] - q0[0]) + Math.abs(w.q[1] - q0[1]) + Math.abs(w.q[2] - q0[2]) < SAME) return;
-      if (w.p[1] < (ground.y(w.p[0], w.p[2]) ?? 0) - GONE || Math.max(Math.abs(w.p[0]), Math.abs(w.p[2])) > ground.half) return leaves(o, w.p);
+      if (w.p[1] < (ground.y(w.p[0], w.p[2]) ?? 0) - GONE || Math.max(Math.abs(w.p[0]), Math.abs(w.p[2])) > ground.half) return submit(from.edge.off(k, w.p), k);
       const q = w.q.map((v) => Math.round(v * 1e6) / 1e6),
         ops = [],
         /* 뜨는 것은 물낯에서 멎는다. 거기서 떠내려가는 것은 물의 법칙이 한다. 매인 것은 저 혼자의 물낯이 없고(이은 것까지 함께 푼 자리가 제자리다), 기슭에 걸친 것은 물과 기슭이 함께 받치는 데에서 멎는다 */ y = from.tied(k) ? null : from.float.at(k, w.p);
@@ -213,7 +206,7 @@ export const make = (read, submit, truth, known) => {
         for (const ks of from.flocks(L, t)) step(ks, t);
         return;
       }
-      if (from.gap(k, things.boxes(k, t), 0.05) === null && w[0][1] - p[1] >= GONE - 0.01) return leaves(o, p);
+      if (from.gap(k, things.boxes(k, t), 0.05) === null && w[0][1] - p[1] >= GONE - 0.01) return submit(from.edge.off(k, p), k);
       const h = w[0][1] - p[1],
         base = from.base(k, p, o.at.q),
         /* 부딪힌 뒤에 앉는다: 흐르는 것은 앉으면 거기 있던 더미의 것이 되어 저는 없다 */ sits = (L) =>

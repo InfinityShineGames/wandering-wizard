@@ -54,6 +54,7 @@ import { make as worksOf } from '../1-world/2-from/works.js';
 import { make as bloodOf } from '../1-world/2-from/blood.js';
 import { make as feelsOf } from '../1-world/2-from/feels.js';
 import { make as sunkOf } from '../1-world/2-from/sunk.js';
+import { make as edgeOf } from '../1-world/2-from/edge.js';
 import { make as faceOf } from '../1-world/2-from/face.js';
 import { make as soakOf } from '../1-world/2-from/soak.js';
 import { make as fallsOf } from '../1-world/2-from/falls.js';
@@ -260,6 +261,8 @@ export const wire = (land, { seed, strict }) => {
       sunk: sunk.sunk,
       bath: sunk.bath,
       pond: sunk.pond,
+      // 땅의 끝을 넘은 것이 하는 일들
+      edge: edgeOf({ things: T, bodies: own.bodies.read, joins: own.joins.read, ground: own.ground.read, time: own.time.read, truth }),
       sea: sunk.pool,
       deep: sunk.deep,
       soak,
