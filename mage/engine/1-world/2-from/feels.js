@@ -18,7 +18,7 @@ export const make = ({ things, bodies, time }) => {
     };
   };
   // 그 몸을 깨우고 깨어 있게 하는 힘. now 이 초에 살에 닿은 것 { 닿은 것: 그 자의 값 }. 깬 몸이면 마지막에 알린 것에 더한다
-  const stir = (k, now) => ((b) => stirs({ ...(b.asleep ? {} : b.told), ...of(k), hurt: throbs(b), ...now }, sites(b)))(bodies.of(k)),
+  const stir = (k, now) => ((b) => stirs({ ...(b.asleep ? {} : b.told), ...of(k), hurt: throbs(b), ...now, /* 데마다 따로 센다 */ pain: 0 }, sites(b)))(bodies.of(k)),
     /* 깨어 있거나, 자다가도 이것에 깨나 */ up = (k, now) => ((b, t) => !b.asleep || wakes(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun), stir(k, now)))(bodies.of(k), time.now());
   return { of, belly, stir, up };
 };

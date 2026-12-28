@@ -94,18 +94,41 @@ export const make = (read, submit, truth) => {
     return { W: W.filter((q, i) => !i || q.some((v, j) => v !== W[i - 1][j])) };
   };
   const len = (W) => W.reduce((s, q, i) => (i ? s + Math.sqrt((q[0] - W[i - 1][0]) * (q[0] - W[i - 1][0]) + (q[1] - W[i - 1][1]) * (q[1] - W[i - 1][1]) + (q[2] - W[i - 1][2]) * (q[2] - W[i - 1][2])) : 0), 0);
-  // 바닥이 달라지는 데(turns)까지의 점들 P 와 그 뒤의 점들 then. 길의 칸마다 짚는다
-  const until = (W, turns) => {
+  // 점들 W 를 따라 칸마다 pace(그 점, 가는 쪽)의 빠르기로 간다. 빠르기가 달라지면 거기까지를 한 토막으로 뗀다 { P 점들, sec 드는 초, then 그 뒤의 점들 }
+  // 토막은 꼭 몇 초가 되는 자리에서 뗀다. 초를 올려 적으면 잘게 뗄수록 오래 걸린다. 1초가 안 되는 동안 달라진 것은 한 토막에 든다. 한 분에 한 칸도 못 갈 데면 그 앞까지다
+  const legs = (W, pace) => {
+    const C = from.walls().C;
+    let t = 0,
+      was = null;
     for (let i = 1; i < W.length; i++) {
       const a = W[i - 1],
         b = W[i],
-        n = Math.max(1, Math.ceil(len([a, b]) / from.walls().C));
-      for (let j = 1; j <= n; j++) {
-        const q = a.map((v, x) => v + ((b[x] - v) * j) / n);
-        if ((i < W.length - 1 || j < n) && turns(q, j < n ? b : W[i + 1])) return { P: [...W.slice(0, i), q], then: W.slice(j < n ? i : i + 1) };
+        /* 길은 턱마다 계단으로 적혀 있다. 때는 옆으로 간 만큼으로 센다: 점을 어디에 찍었는지가 때에 들지 않게 */ l = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[2] - a[2]) * (b[2] - a[2])),
+        n = Math.max(1, Math.ceil(l / C)),
+        at = (s) => a.map((v, x) => v + (b[x] - v) * s);
+      for (let j = 0; j < n; j++) {
+        const v = pace(at(j / n), b);
+        if (v * 60 < C) return { P: [...W.slice(0, i), at(j / n)], sec: t, then: W.slice(i) };
+        /* 앞 칸 안에서 꼭 몇 초가 된 자리 */ if (was && v !== was.v && t >= 1) return was.cut(Math.floor(t));
+        const t0 = t,
+          dt = l / n / v,
+          seen = was?.mark ?? [];
+        t += dt;
+        seen.push([t0, dt, i, j / n, 1 / n]);
+        while (seen.length > 1 && seen[0][0] + seen[0][1] < Math.floor(t)) seen.shift();
+        was = {
+          v,
+          mark: seen,
+          cut: (T) => {
+            const [s0, d, k, s, m] = seen.find((x) => x[0] + x[1] >= T) ?? seen.at(-1),
+              u = s + (d > 0 ? (m * (T - s0)) / d : m),
+              p = W[k - 1].map((v, x) => v + (W[k][x] - v) * u);
+            return { P: [...W.slice(0, k), p], sec: T, then: W.slice(k) };
+          },
+        };
       }
     }
-    return { P: W, then: [] };
+    return { P: W, sec: t, then: [] };
   };
   // 이제까지 제 발로 간 만큼 태운 것. 떠밀리거나 끌리거나 떨어지거나 떠가는 것은 제 힘이 아니다
   const spent = (who, t) => {
@@ -174,10 +197,11 @@ export const make = (read, submit, truth) => {
       if (W.length < 2) return 0;
       if (up !== null && up !== 'stand' && up !== 'crawl') ops.push(['things.shape', who, from.up(who, 'stand')]);
       const want = speed(who, f.pace ?? 0.3),
-        v = Math.min(want, from.glide.walks(who, p, W.find((q) => len([p, [q[0], p[1], q[2]]]) > 1e-3) ?? p));
-      /* 한 분에 한 칸도 못 가면 발이 헛도는 것이다 */ if (v * 60 < from.walls().C) return 0;
-      const { P, then } = until(W, (q, to) => Math.min(want, from.glide.walks(who, q, to)) !== v);
-      ops.push(['things.move', who, 1, things.of(who).at, { way: P, from: t, v, end: t + Math.max(1, Math.ceil(len(P) / v)) }]);
+        { P, sec, then } = legs(W, (q, to) => Math.min(want, from.glide.walks(who, q, to)));
+      /* 첫 칸부터 발이 헛돈다 */ if (!(sec > 0)) return 0;
+      const n = len(P),
+        /* 바닥이 한결같으면 제 빠르기 그대로다 */ v = Math.abs(n / sec - want) < 1e-9 * want ? want : n / sec;
+      ops.push(['things.move', who, 1, things.of(who).at, { way: P, from: t, v, end: t + Math.max(1, Math.ceil(sec - 1e-9)) }]);
       submit(ops, who);
       return then.length ? { then } : 1;
     },

@@ -53,7 +53,7 @@ test('흩뜨린 장면 열에서 굶거나 목말라 헤매지 않고 하루를 
     const w = scat(spots(s));
     for (let h = 0; h < 24; h++) {
       w.run(3600);
-      const { hunger, thirst } = w.mind(1).self.g;
+      const { hunger, thirst } = w.bench.from.feels.of(w.k(1));
       if (hunger > 60 || thirst > 60) {
         bad.push([s, h, hunger, thirst]);
         break;

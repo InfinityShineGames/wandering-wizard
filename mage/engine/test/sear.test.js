@@ -260,3 +260,21 @@ test('밖에서 든 열을 두 번 치지 않는다: 타는 옷을 곧 벗고 �
   /* 앞에는 벗은 이의 더워진 살갗(48도)에 쬐는 열을 또 얹어 171까지 갔다 */ const [off, on] = [run(1), run(0)];
   ok.ok(off < 5 && on > 100, [off, on].join());
 });
+// 검토 76의 2: 첫 1초의 아픔 19가 못 깨우자 정각까지 아무도 안 물어 상처 150에 깼다
+test('자는 이의 옷에 불이 붙으면 아픔이 자라는 대로 깬다. 정각을 안 기다린다. 불이 없으면 그대로 잔다', () => {
+  const run = (lit) => {
+    const w = set([], { people: [{ ...who([0, 0, 0], 'lie', { sleepy: 75, tired: 60 }), clad: [{ kind: '옷' }] }] }),
+      o = w.find('옷');
+    w.own.bodies.do.sleep(w.k(1), w.own.time.read.now());
+    w.run(59);
+    if (lit) w.bench.sub.submit([['things.turn', o.k, { heat: 400 - o.s.heat }], ['fire.light', { k: o.k, t: w.own.time.read.now() }]], 0);
+    for (let s = 1; s <= 60; s++) {
+      w.run(1);
+      if (!B(w).asleep) return [s, all(w)];
+    }
+    return [99, all(w)];
+  };
+  const [[sec, hurt], calm] = [run(1), run(0)];
+  ok.ok(sec < 10 && hurt < 5, [sec, hurt].join());
+  ok.deepEqual(calm, [99, 0]);
+});

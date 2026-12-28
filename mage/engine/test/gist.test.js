@@ -6,6 +6,7 @@ import { feel, gist, PLAIN } from '../0-kernel/gist.js';
 import { credit, shocked } from '../2-mind/credit.js';
 import { man, rest, tub } from './kit.js';
 import { scene } from './kit4.js';
+import { live, yard } from './yard.js';
 const kinds = { 독: { mat: '나무', holds: 30, opens: 1, parts: tub([0.2, 0.2, 0.2], 0.01) }, 궤: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] }, 콩알: { mat: '날것', parts: [{ block: [0, 0.03, 0], h: [0.03, 0.03, 0.03] }] } },
   put = (w, kind) => w.T.all().find((o) => o.kind === kind).k,
   /* 한 자리에 물독, 콩, 궤, 앉은 이웃. set 이 진실을 바꾸고, 건너간 것 모두를 글로 */ all = (set, x = {}) => {
@@ -87,4 +88,14 @@ test('한결같이 느는 느낌에는 칸이 넘어가도 놀라지 않고 아�
 });
 test('견줄 제 힘이 없어도 어림은 끝난다. 무엇을 쥔 채 잠든 이는 들 힘이 0이다(hands 의 「잠든 사람의 손」이 온 길을 돌린다)', () => {
   ok.ok(gist(3, 0, PLAIN) > 2 && gist(3, 0, PLAIN) < 4 && gist(0, 0, PLAIN) === 0);
+});
+test('포기도 물건처럼 본 만큼만 안다(검토 76의 5): 12m 앞에서 7cm 옮긴 것은 모르고, 2m 옮긴 것은 안다. 가까이서는 7cm도 안다', () => {
+  const at = (x, far = 12) => {
+    const w = live(yard('sky', { plants: [{ kind: '마 덩굴', p: [x, 0, 0], bears: ['마'] }], first: [], people: [man(1, [x < 0 ? -far : 6 - far, 0, 0], { dir: [1, 0] })] }), { plans: { 1: [[rest(1e6)]] } });
+    w.run(1);
+    const [o] = w.bench.sense.round(w.own.bodies.read.all()[0].k).plants;
+    return JSON.stringify(o?.p);
+  };
+  ok.ok(at(6) !== undefined && at(6) === at(6.07) && at(6) !== at(8));
+  ok.notEqual(at(6, 1), at(6.07, 1));
 });

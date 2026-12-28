@@ -75,7 +75,7 @@ export const make = ({ warm } = {}) => {
       mend(k, { wounds, ...(b.alive ? { sick: cl(b.sick + Math.max(0, ill(wounds) - ill(b.wounds))) } : {}), ...(b.alive && pain > 0 ? { felt: [...b.felt.filter((o) => o.what !== 'pain'), { what: 'pain', where, n: Math.round(pain * 10) / 10 }] } : {}) });
     },
     // 살에 닿은 뜨겁고 찬 것들
-    sear: (k, m) => mend(k, { sear: structuredClone(m) }),
+    /* due 이대로면 눈에 띄게 달라질 초. 그때 다시 센다 */ sear: (k, m, due) => mend(k, { sear: structuredClone(m), due }),
     gasp: (k, v, t, r, then) => mend(k, { gasp: { v, t, r, ...(then?.length ? { then } : {}) } }),
     sleep: (k, t) => mend(k, { asleep: t }),
     wake: (k, t) => mend(k, { asleep: 0, wokeAt: t }),

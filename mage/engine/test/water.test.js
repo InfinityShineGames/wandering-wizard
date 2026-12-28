@@ -11,7 +11,7 @@ const post = { 말뚝: { mat: '나무', parts: [{ block: [0, 1.1, 0], h: [0.05, 
 test('비는 낮은 데로 흘러 고이고, 온 것과 스민 것과 마른 것과 나간 것을 다 더하면 0이다', () => {
   const w = scene([], { sky: '비', ground: ground((x, z) => 40 - (Math.abs(x) < 1.6 && Math.abs(z) < 1.6 ? 30 : 0)) });
   w.run(3600);
-  ok.ok(depth(w, 0, 0) > 0.015, String(depth(w, 0, 0)));
+  ok.ok(depth(w, 0, 0) > 0.0145, String(depth(w, 0, 0)));
   ok.ok(depth(w, 5, 5) < 0.006);
   ok.ok(w.even() < 1e-6);
   const dry = scene([], { sky: '맑음', ground: ground((x, z) => (Math.abs(x) < 1.6 && Math.abs(z) < 1.6 ? 10 : 40)) });

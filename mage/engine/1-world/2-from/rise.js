@@ -3,6 +3,8 @@ import { moved, boxOf, overlap, facing, spanAt } from '../../0-kernel/shape.js';
 import { SHIFT, TAKES } from '../../0-kernel/body.js';
 import { FULL, might } from './pushes.js';
 import { RISE, SQUEEZE } from './under.js';
+// 이만큼 가까우면 몸에 닿은 것이다(m). 잠정
+const NEAR = 0.05;
 export const make = ({ things, bodies, kinds, truth, time, up, glide }) => {
   const matOf = (o, i) => truth.mats[things.form(o.k).parts[i]?.mat ?? kinds[o.kind].mat],
     head = (B) => Math.max(...B.map((b) => b.c[1] + b.e[1]));
@@ -14,23 +16,40 @@ export const make = ({ things, bodies, kinds, truth, time, up, glide }) => {
       z = p[2] - here.p[2];
     return x * x + z * z > SHIFT * SHIFT ? null : { p, q: g.dir ? facing(g.dir[0], g.dir[1]) : here.q, from: here.p, shape: up(who, g.pose) };
   };
-  // 그 자세가 되려면 밀어야 할 것들 [{ k, p 몸이 미는 점 }]. 무른 것은 몸에 걸쳐진다
+  // 그 자세가 되려면 밀어야 할 것들 [{ k, p 몸이 미는 점, bars 이것이 비키지 않으면 못 한다 }]: 몸이 들어설 데에 있는 것과, 지금 몸에 얹혀 있거나 밀려 올라가는 중인 것. 무른 것은 몸에 걸쳐진다
   const pressed = (who, g) => {
     const m = plan(g, who);
     if (!m) return [];
     const t = time.now(),
+      A = things.boxes(who, t),
       B = m.shape.map((s) => moved(boxOf(s), m.p, m.q)),
-      far = ([, x, z]) => (x - m.p[0]) * (x - m.p[0]) + (z - m.p[2]) * (z - m.p[2]);
+      top = head(A),
+      /* 지금까지 일어선 만큼의 높이 */ now = top + (head(B) - top) * (1 - Math.max(0, Math.min(1, ((bodies.of(who).hands?.end ?? t) - t) / TAKES(g.pose)))),
+      far = ([, x, z]) => (x - m.p[0]) * (x - m.p[0]) + (z - m.p[2]) * (z - m.p[2]),
+      /* 비집고 들 만큼만 스친 것은 얹힌 것이 아니다 */ over = (a, b) => [0, 2].every((i) => a.e[i] + b.e[i] - Math.abs(a.c[i] - b.c[i]) > Math.min(SQUEEZE, b.e[i]));
     return things.near(m.p, 1.2, t).flatMap((o) => {
       if (o.k === who || bodies.of(o.k) || !(o.at.p || o.at.way) || o.at.hung !== undefined || o.at.twig !== undefined || things.form(o.k).flows) return [];
-      /* 몸이 들어설 데에 걸린 조각 가운데 몸의 축에 가장 가까운 밑면 */ const L = things
+      const still = things.still(o.k);
+      let bars = false;
+      /* 몸에 걸린 조각 가운데 몸의 축에 가장 가까운 밑면 */ const L = things
         .boxes(o.k, t)
-        .filter((b, i) => b.c[1] - b.e[1] > m.p[1] + RISE && !matOf(o, i)?.soft && B.some((a) => overlap(b, a) > SQUEEZE))
-        .map((b) => [b, ...[0, 2].map((i) => Math.max(b.c[i] - b.e[i], Math.min(b.c[i] + b.e[i], m.p[i])))])
+        .map((b, i) => ({ ...b, i }))
+        .filter((b) => {
+          if (matOf(o, b.i)?.soft) return false;
+          const low = b.c[1] - b.e[1],
+            in2 = low > m.p[1] + RISE && B.some((a) => overlap(b, a) > SQUEEZE),
+            on = low > top - NEAR && low < (still ? top : now) + NEAR && A.some((a) => over(a, b));
+          bars ||= in2 || (on && still);
+          return in2 || on;
+        })
+        .map((b) => {
+          /* 둥근 것은 제 축 밑을, 네모난 것은 가장 가까운 밑면을 민다 */ const s = Math.max(-b.h[1], Math.min(b.h[1], [0, 1, 2].reduce((n, i) => n + b.v[i] * (m.p[i] - b.c[i]), 0)));
+          return things.form(o.k).parts[b.i]?.rod && Math.abs(b.v[1]) < 0.7 ? [b, b.c[0] + b.v[0] * s, b.c[2] + b.v[2] * s] : [b, ...[0, 2].map((i) => Math.max(b.c[i] - b.e[i], Math.min(b.c[i] + b.e[i], m.p[i])))];
+        })
         .sort((a, c) => far(a) - far(c));
       if (!L.length) return [];
       const [b, x, z] = L[0];
-      return [{ k: o.k, p: [x, spanAt(b, x, z)?.[0] ?? b.c[1] - b.e[1], z] }];
+      return [{ k: o.k, p: [x, spanAt(b, x, z)?.[0] ?? b.c[1] - b.e[1], z], bars }];
     });
   };
   // k 가 지금(ago 초 앞에) 받는 힘 [{ who, p, F 힘(N), v 이보다 빨리 가면 몸이 못 따라간다 }]. 낼 수 있는 힘은 하나라 닿은 것들이 나눠 받는다. 다리의 힘은 아직 따로 안 센다. 잠정

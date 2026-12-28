@@ -12,7 +12,8 @@ const /* 해는 이만큼마다 한 칸 옮겨 간다(초). 그사이의 그늘�
 export const make = ({ things, time, sky, covers, between, fires, hots }) => {
   let S = null,
     L = Object.freeze([]),
-    was = '';
+    was = '',
+    /* 그것을 셀 때의 불들과 달궈진 것들, 그 온도들 */ from = [null, null, []];
   // 지금의 볕 { to 해로 가는 쪽, sun 마주 본 겉에 오는 곧은 볕(W/㎡), sky 트인 데 누운 겉에 하늘에서 오는 것(W/㎡), lux 하늘이 내는 밝기 }
   const now = () => {
     const t = Math.floor(time.now() / STEP),
@@ -28,9 +29,13 @@ export const make = ({ things, time, sky, covers, between, fires, hots }) => {
   const shade = (p, but) => (now().sun ? between.passes(p, ray(p), { sky: DISC, till: 1, only: 'still', but }) : 0);
   // 스스로 빛나는 것들 [{ k, p, lm 내는 보이는 빛, A 그 겉(㎡) }]. 타든 달궈졌든 온도가 같으면 같은 빛이다. 눈에 띄게 달라질 때만 새 목록을 준다
   const lamps = () => {
+    const F = fires(),
+      H = hots();
+    /* 불도 온도도 그대로면 답도 그대로다 */ if (F === from[0] && H === from[1] && from[2].every(([k, T]) => things.of(k)?.s.heat === T)) return L;
+    from = [F, H, [...F, ...H].map(({ k }) => [k, things.of(k)?.s.heat])];
     const M = [];
-    for (const f of fires()) if (f.shows) ((A) => M.push({ k: f.k, p: f.p, A, lm: f.ember ? glows(things.of(f.k).s.heat ?? 0) * A : FLAME * f.W }))(Math.max(0.05, f.site.bare));
-    for (const h of hots()) M.push({ k: h.k, p: h.p, A: h.A, lm: glows(things.of(h.k).s.heat) * h.A });
+    for (const f of F) if (f.shows) ((A) => M.push({ k: f.k, p: f.p, A, lm: f.ember ? glows(things.of(f.k).s.heat ?? 0) * A : FLAME * f.W }))(Math.max(0.05, f.site.bare));
+    for (const h of H) M.push({ k: h.k, p: h.p, A: h.A, lm: glows(things.of(h.k).s.heat) * h.A });
     const N = M.filter((o) => o.lm > 1e-3).map((o) => ({ ...o, p: o.p.map((v) => Math.round(v * 5) / 5), lm: gist(o.lm, 1, 1) })),
       key = JSON.stringify(N);
     if (key !== was) {
@@ -59,9 +64,12 @@ export const make = ({ things, time, sky, covers, between, fires, hots }) => {
   const sum = (o, f) => o.rays.map(f).sort((a, b) => a - b).reduce((s, x) => s + x, o.base);
   // 이 점에 오는 빛. 같은 점을 거듭 물으므로 붙들어 두고, 하늘이나 불이 달라지면 버리고, 그 점에서 해와 하늘과 불로 가는 길을 스친 것이 있으면 그 점만 다시 센다
   let M = new Map(),
-    C = [];
-  const get = (p) => {
+    C = [],
+    mark = 0;
+  // 빛의 판. 그대로인 동안 lux 의 답도 그대로다
+  const stamp = () => {
     const N = [now(), lamps(), between.changed()];
+    if (C[0] === N[0] && C[1] === N[1] && C[2] === N[2]) return mark;
     if (C[0] !== N[0] || C[1] !== N[1]) M = new Map();
     else if (C[2] !== N[2]) {
       const L = between.since(C[2]);
@@ -72,6 +80,10 @@ export const make = ({ things, time, sky, covers, between, fires, hots }) => {
       }
     }
     C = N;
+    return ++mark;
+  };
+  const get = (p) => {
+    stamp();
     const key = p.join();
     let o = M.get(key);
     if (!o) {
@@ -95,6 +107,7 @@ export const make = ({ things, time, sky, covers, between, fires, hots }) => {
     outside: () => eyes(LUMENS * now().sun + now().lux),
     // 이 점의 밝기(lx). 멈춰 있는 것의 그늘까지
     lux,
+    stamp,
     // 지금 이 점의 밝기(lx). 사이에 선 몸의 그늘까지. but 그 점에 있는 것(제 몸과 쥔 것)
     here: (p, but = []) => (between.stirs() ? sum(get(p), (r) => r.w && r.w * between.passes(p, r.q, { ...r, but: [...r.but, ...but], only: 'stir' })) : lux(p)),
     // 스스로 내는 빛(겉 1㎡ 의 lm). 빛나지 않으면 0
