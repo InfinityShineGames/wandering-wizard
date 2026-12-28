@@ -1,4 +1,5 @@
 // 네 땅의 자료가 앞뒤가 맞나: 떠 있거나 파고든 것이 없고, 이어진 데는 닿아 있고, 옛 자료에서 빠진 것이 없다
+import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
