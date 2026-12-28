@@ -85,3 +85,27 @@ test('무엇이 묻든 이 하나다: 결을 가로지르면 여리고, 뜨거�
   ok.ok(burnt > 0 && burnt < 0.15 * nowOf(m.나무).hold);
   ok.equal(nowOf(m.돌, { wet: 1 }).hold, nowOf(m.돌).hold);
 });
+test('썩거나 탄 장대는 그만큼 빨리 베인다. 베는 데 드는 일도 이 하나를 읽는다', () => {
+  const cuts = (s) => {
+    const on = { p: [0, 0.06, 0.5], like: '장대', at: [0, 0.14, 0.5] },
+      w = world([man(1, [-0.4, 0, 0])], [{ kind: '널', at: { p: [0, 0, 0.5] } }, { kind: '장대', at: { p: [0, 0.06, 0.5] } }, { kind: '도끼', at: { p: [-0.6, 0, 0] } }], { 1: [[grip([-0.6, 0, 0], '도끼'), force(on, [0, -1, 0], 1, 0, { with: 0, till: { give: 0 } }), rest(3000)]] }, { more: M({ 널: { mat: '나무', parts: [{ block: [0, 0.03, 0], h: [0.6, 0.03, 0.3] }] } }) });
+    mark(w, all(w, '장대')[0].k, s);
+    for (let t = 0; t < 900; t++) if ((w.run(1), all(w, '장대').length > 1)) return t;
+    return Infinity;
+  };
+  const [dry, char, rot] = [{}, { burnt: 0.4 }, { rot: 0.85 }].map(cuts);
+  ok.ok(dry < 900 && char < 0.7 * dry && rot < 0.3 * dry, JSON.stringify([dry, char, rot]));
+});
+test('벤 자국의 깊이는 벤 만큼이다. 베어 둔 막대가 젖고 썩고 타도 힘을 안 주면 한 덩이고, 다 베면 둘이다', () => {
+  const lies = (cut, s) => {
+    const w = world([man(1, [0, 0, -4])], [{ kind: '막대기', at: { p: [0, 0, 0] } }], { 1: [[rest(99)]] }, { more: M() }),
+      k = all(w, '막대기')[0].k;
+    mark(w, k, {}, cut);
+    w.run(1);
+    mark(w, k, s);
+    w.run(2);
+    return all(w, '막대기').length;
+  };
+  ok.deepEqual([{ wet: 1 }, { rot: 0.7 }, { burnt: 0.6 }].map((s) => lies(0.7, s)), [1, 1, 1]);
+  ok.equal(lies(1, {}), 2);
+});
