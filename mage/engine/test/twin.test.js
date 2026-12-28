@@ -209,7 +209,7 @@ test('겪은 만큼이 조금 바뀌면 결과도 조금 바뀐다: 튀는 데�
   }
 });
 // 물건의 이름마다 적은 칸의 수. 줄이는 것은 되지만 늘릴 수 없다. 줄였으면 이 수도 함께 내린다
-const MOST = { turns: 22, use: 82, see: 73, worth: 113, rots: 0, chars: 0, eat: 0, alive: 33, tear: 30, stiff: 30, dull: 3, mill: 0, tie: 5, air: 18, cracks: 8, hearth: 9, pit: 9, takes: 0 };
+const MOST = { turns: 12, use: 82, see: 73, worth: 113, rots: 0, chars: 0, eat: 0, alive: 33, tear: 30, stiff: 30, dull: 3, mill: 0, tie: 0, air: 18, cracks: 8, hearth: 9, pit: 9, takes: 0 };
 test('이름마다 적은 법칙과 표시의 수가 늘지 않는다', () => {
   const N = Object.fromEntries(Object.keys(MOST).map((n) => [n, 0]));
   for (const l of LAND_NAMES) {

@@ -150,7 +150,7 @@ export const wire = (land, { seed, strict }) => {
       inner: hold.inner,
       spot: hold.spot,
       cap: hold.cap,
-      tieOf: hold.tieOf,
+      strand: hold.strand,
       seat: hold.seat,
       root: hold.root,
       lift: hold.lift,

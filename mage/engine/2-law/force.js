@@ -99,6 +99,8 @@ export const make = (read, submit, truth, known) => {
         v = Math.max(G.vc, G.vk) * (F?.free ?? 1);
       return a + b > 0 ? { k, key: a > b ? 'crush' : 'knead', J: a > b ? a : b, more: a > b ? { knead: b } : { crush: a }, left: a > b ? G.crush : G.knead, v, c, act, F, ks: G.sea ? [k, G.sea.k] : [k], hand: a > b ? 'crush' : 'knead' } : { k, J: 0, v: 0, c, act, F };
     }
+    /* 올의 다발은 꼬인다 */ const Y = from.works.twists(c, act, k, F.by, F.on);
+    if (Y) return { k, key: Y.key, J: labor(c, act) * Y.v * F.free * deft(who, truth.skills.twist), left: Y.left, v: Y.v * F.free, c, act, F, hand: 'twist' };
     const v = gives(F.m.takes ?? { deep: 0.01 }, c, act, F.on, F.by) * F.free;
     /* 달린 것과 흐르는 것은 자리를 나눠 벨 수 없다 */ if (wayOf(c, act.dir, grain) !== 'cut' || F.f.flows || F.o.at.twig !== undefined) return { k, J: 0, v, c, act, F };
     const e = longOf(F.f.parts[F.x.i]),

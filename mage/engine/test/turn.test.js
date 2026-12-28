@@ -142,7 +142,7 @@ test('두 손으로 비비는 억새는 그 자리에서 꼬인다. 같은 힘�
     const w = live(yard(kind === '걸상' ? 'sky' : 'brook', { first: [{ kind, at: { p: [0, 0, 0] } }], people: [one(1, [0, 0, 0.7], { dir: [0, -1], skill: { '끈 꼬기': 1 } })] }), { plans: { 1: [[{ ...push(kind, [0, 0, -1]), for: 60 }, rest(9)]] } });
     w.run(70);
     const o = w.all(kind)[0];
-    return [w.T.at(o.k, 0).p[2] < -0.1, (o.s.work?.rub ?? 0) > 500];
+    return [w.T.at(o.k, 0).p[2] < -0.1, Object.entries(o.s.work ?? {}).some(([n, v]) => n.startsWith('twist:') && v > 500)];
   };
   ok.deepEqual(run('억새'), [false, true]);
   ok.deepEqual(run('걸상'), [true, false]);
@@ -301,7 +301,9 @@ test('저장해 이어도, 번호를 새로 매겨도 같다', () => {
   ok.equal(JSON.stringify(b.save().own), JSON.stringify(a.save().own));
   const c = live(L, { ...P(), salt: 7 });
   c.run(5700);
-  for (const k of ['마', '끈', '재']) ok.equal(c.many(k), a.many(k));
+  for (const k of ['마', '억새', '재']) ok.equal(c.many(k), a.many(k));
+  const cord = (w) => w.all('억새').map((o) => o.shape);
+  ok.equal(JSON.stringify(cord(c)), JSON.stringify(cord(a)));
   ok.equal(JSON.stringify(c.all('마').map((o) => o.s)), JSON.stringify(a.all('마').map((o) => o.s)));
-  ok.ok(a.many('끈') === 10 && a.all('마')[0].s.set > 0.99);
+  ok.ok(a.bench.from.strand(a.all('억새')[0].k).long > 10 && a.all('마')[0].s.set > 0.99, JSON.stringify(a.all('억새')[0].s));
 });
