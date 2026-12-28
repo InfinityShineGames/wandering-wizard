@@ -67,7 +67,7 @@ export const make = ({ things, time, turns, bath, soak, hard, hold, truth, known
       dry = brittle(w / (1 - M.sap + w)),
       size = things.grain(k),
       sea = things.of(bath(k)?.sea ?? -1),
-      /* 더 먹을 수 있는 물 */ room = sea ? Math.min(sea.n, o.shape ? Infinity : soak.takes(k, Infinity).film) : 0,
+      /* 더 먹을 수 있는 물 */ room = sea ? Math.min(sea.n, o.shape ? Infinity : soak.room(k)) : 0,
       paste = M.glue > 0 ? pasty(things.soaked(k, sea?.n ?? 0)) : 0;
     return {
       size,

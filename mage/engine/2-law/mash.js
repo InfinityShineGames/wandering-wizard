@@ -24,7 +24,7 @@ export const make = (read, submit, truth, known) => {
       /* 잘아져 틈이 달라져도 머금은 물은 그대로다 */ damp = (kg) => ({ wet: Math.min(1, kg / Math.max(1e-9, cap)) - (o.s.wet ?? 0) });
     if (!knead || !K.flows) return [['things.turn', o.k, { ...done, ...(film ? damp(film) : {}) }]];
     const sea = things.of(from.bath(o.k)?.sea ?? -1),
-      room = o.shape ? Infinity : from.soak.takes(o.k, Infinity).film,
+      room = o.shape ? Infinity : from.soak.room(o.k),
       add = sea ? Math.min(sea.n, room, knead / STIR) : 0,
       took = add > DROP ? (sea.n - add < 10 * DROP ? Math.min(sea.n, room) : add) : 0,
       /* 아직 안 먹은 물이 곁에 고여 있으면 그만큼 묽다 */ p = pasty(things.soaked(o.k, sea?.n ?? 0)),
