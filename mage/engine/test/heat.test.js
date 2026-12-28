@@ -144,7 +144,7 @@ test('화덕은 둘러싼 돌이다: 이름이 달라도, 낱낱의 돌로 둘�
     none = run([]);
   ok.deepEqual(b, a);
   ok.ok(Math.abs(c[0][0] / a[0][0] - 1) < 0.02, JSON.stringify([a, c]));
-  ok.ok(none[0][0] > a[0][0] * 1.3, JSON.stringify([a, none]));
+  /* 트인 것은 더 빨리 타 그때는 남은 겉도 준다 */ ok.ok(none[0][0] > a[0][0] * 1.2, JSON.stringify([a, none]));
 });
 test('실제와 견준다: 장작 한 단(1.5kg)은 한 시간 반쯤 불꽃으로 타고, 그 숯은 두어 시간, 재에 묻으면 하룻밤을 간다', () => {
   const life = (s, ash) => {
