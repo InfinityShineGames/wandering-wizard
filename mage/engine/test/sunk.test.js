@@ -94,22 +94,20 @@ test('기슭에 걸쳐 반쯤 뜬 것은 물과 기슭이 함께 받치는 데�
   const { known: K, truth: B } = load('brook'),
     IN = (x) => x > 5 && x < 7,
     by = (kind, p, q, cm = 55) => {
-      const w = scene([{ kind, at: { p, q } }], { ground: ground((x) => (IN(x) ? -60 : 0), (x) => (IN(x) ? cm : 0)), more: { kinds: { 마: K.kinds.마, 양동이: K.kinds.양동이 }, truth: { 마: B.kinds.마, 양동이: B.kinds.양동이 } } }),
+      const w = scene([{ kind, at: { p, q } }], { ground: ground((x) => (IN(x) ? -60 : 0), (x) => (IN(x) ? cm : 0)), more: { kinds: { 양동이: K.kinds.양동이 }, truth: { 양동이: B.kinds.양동이 } } }),
         T = w.own.things.read;
       let go = 0;
       for (let i = 0; i < 60; i++) {
         w.run(1);
         for (const o of T.all()) if (o.at.go) go++;
       }
-      const o = T.all().find((x) => x.kind === kind),
-        L = T.boxes(o.k, 60);
-      return { go, up: Math.min(...L.map((b) => b.c[1] - b.e[1] - w.own.ground.read.y(b.c[0], b.c[2]))) };
+      return { go, y: T.at(T.all().find((x) => x.kind === kind).k, 60).p[1] };
     },
-    yam = [[4.98892, -0.04132, 0.20472], [-0.648034, -0.100483, -0.745695, -0.117875]],
+    twig = [[4.8603, 0.0347, -4.35], [0.532, 0.466, 0.466, 0.532]],
     pail = [[4.88919, -0.04535, 0.71874], [0.390516, 0.787563, 0.372821, -0.297063]];
-  /* 까닭을 지운 짝: 물이 없으면 같은 데의 마가 바닥까지 내려간다 */ const [wet, dry, lies] = [by('마', ...yam), by('마', ...yam, 0), by('양동이', ...pail)];
+  /* 까닭을 지운 짝: 물이 없으면 같은 데의 가지가 바닥까지 내려간다 */ const [wet, dry, lies] = [by('가지', ...twig), by('가지', ...twig, 0), by('양동이', ...pail)];
   ok.ok(wet.go < 15 && lies.go < 30, JSON.stringify([wet, lies]));
-  ok.ok(wet.up > dry.up + 0.05, JSON.stringify([wet, dry]));
+  ok.ok(wet.y > dry.y + 0.05, JSON.stringify([wet, dry]));
 });
 test('기운 그릇이 막는 속은 놓여 있을 때나 가는 동안이나 같다. 반듯하면 막고 엎어지면 안 막는다', () => {
   const at = (q) => {
@@ -148,4 +146,18 @@ test('땅의 끝을 넘은 것은 딸린 것까지 떠난다. 떠내려가든 �
     };
   ok.deepEqual([raft(0), raft(1), toss(4)], [[true, true, true, true], [true, true, true, true], [true, true, true]]);
   /* 까닭을 뒤집은 짝: 안쪽으로 던지면 둘 다 남는다 */ ok.deepEqual(toss(-4), [false, false, true]);
+});
+test('뜨나 가라앉나는 틈을 뺀 부피와 성분이 정한다. 날것은 성분의 빽빽함을, 나무는 숨은 구멍까지 든 재질의 것을 따른다', () => {
+  const { known: K, truth: B } = load('brook'),
+    G = ground(() => -100, () => 90),
+    kinds = { 마: K.kinds.마, 성긴단: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.2, 0.1, 0.2], fill: 0.3 }] }, 통째: { mat: '나무', parts: [{ block: [0, 0.1, 0], h: [0.2, 0.1, 0.2] }] }, 돌무더기: { mat: '돌', parts: [{ block: [0, 0.1, 0], h: [0.2, 0.1, 0.2], fill: 0.3 }] } },
+    by = (kind, of) => {
+      const w = scene([{ kind, at: { p: [0, -0.5, 0] } }], { ground: G, more: { kinds, truth: { 마: of ? { ...B.kinds.마, of } : B.kinds.마 } } }),
+        k = w.find(kind).k;
+      return [w.bench.from.float.draft(k) !== null, w.own.things.read.dry(k) / w.bench.from.float.hull(k)];
+    };
+  const [yam, fat, loose, whole, stones] = [by('마'), by('마', { 물: 0.3, 기름: 0.7 }), by('성긴단'), by('통째'), by('돌무더기')];
+  ok.ok(!yam[0] && yam[1] > 1050 && yam[1] < 1130, String(yam));
+  /* 성분을 기름으로 바꾸면 뜬다 */ ok.ok(fat[0] && fat[1] < 960, String(fat));
+  /* 성기게 쌓은 것도 살의 빽빽함은 같다: 물이 틈에 든다 */ ok.ok(loose[0] && Math.abs(loose[1] - whole[1]) < 1e-6 && !stones[0], String([loose, whole, stones]));
 });

@@ -108,8 +108,13 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     const parts = th.shape ?? K.parts,
       boxes = parts.map(boxOf),
       b = bounds(boxes);
-    let kg = 0;
-    for (const o of parts) kg += volumeOf(o) * (o.fill === undefined ? (K.fill ?? 1) : 1) * truth.mats[o.mat ?? K.mat].dens;
+    let kg = 0,
+      solid = 0;
+    for (const o of parts) {
+      const V = volumeOf(o) * (o.fill === undefined ? (K.fill ?? 1) : 1);
+      solid += V;
+      kg += V * truth.mats[o.mat ?? K.mat].dens;
+    }
     f = {
       boxes,
       kg: kg / (K.per ?? 1),
@@ -119,6 +124,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       wide: Math.max(b.hi[0] - b.lo[0], b.hi[2] - b.lo[2], b.hi[1] - b.lo[1]),
       flows: false,
       bulk: boxes.reduce((s, b) => s + 8000 * b.h[0] * b.h[1] * b.h[2], 0) / (K.per ?? 1),
+      /* 그 가운데 꽉 찬 것(㎥). 나머지는 물도 바람도 드는 틈이다 */ solid: solid / (K.per ?? 1),
       parts,
       half: halfOf(boxes, parts[0].fill ?? K.fill ?? 1, K.flows ? undefined : grainOf(th.kind)),
       skin: skinOf(boxes) / (K.per ?? 1),
