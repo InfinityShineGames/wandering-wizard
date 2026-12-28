@@ -32,7 +32,7 @@ export const wild = (sky, more = {}) => ({
   mats: { ...B.mats, 살: { dens: 1000, sip: 0.05, c: 3500 }, ...more.mats },
   truth: { 화로: B.kinds.화로, 가지: { rub: 0.6 }, 짚단: { rub: 0.5, air: 0.05 }, 옷: B.kinds.옷, 국: inner(1, 600, 0.265), ...more.truth },
   joins: more.joins,
-  top: { stuff: B.stuff, ash: '재', ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 } }, damp: 0.4, draws: [], ...more.ground }, sky: sky && { start: sky, rain: { start: 0, stop: 0, fogAfter: 0, mm: [{ of: 1, from: 12, to: 12 }] }, fog: { from: 0, to: 0, start: 0, clears: 24, stop: 0 }, wind: { start: 0, stop: 0, strong: [{ of: 1, times: 1 }] }, spell: { days: 8, times: [1] }, air: { day: 22, night: 12, rain: -3 } }, ...more.top },
+  top: { ash: '재', ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 } }, damp: 0.4, draws: [], ...more.ground }, sky: sky && { start: sky, rain: { start: 0, stop: 0, fogAfter: 0, mm: [{ of: 1, from: 12, to: 12 }] }, fog: { from: 0, to: 0, start: 0, clears: 24, stop: 0 }, wind: { start: 0, stop: 0, strong: [{ of: 1, times: 1 }] }, spell: { days: 8, times: [1] }, air: { day: 22, night: 12, rain: -3 } }, ...more.top },
 });
 export const quiet = (key, p, x) => man(key, p, x);
 export const scene = (first, { sky, people = [], plans = {}, ground: g = ground(), more, light = [], saved, think } = {}) => {
