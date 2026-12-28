@@ -42,7 +42,7 @@ export const credit = (cues, was, now, { h, idle, doubt }) => {
     way[g] = now[g] - off;
     let k = 1,
       U = L.map((c, i) => c.r / (1 + N[i]));
-    const sum = () => U.reduce((s, u) => s + u, stray / k);
+    const sum = () => U.reduce((s, u) => s + u, stray);
     if (Math.abs(off) >= FEEL && L.length) {
       k = Math.max(1, (off * off) / (WILD * WILD * SHOCK * sum()));
       if (k > 1) shock = true;
