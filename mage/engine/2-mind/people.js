@@ -366,7 +366,7 @@ export const make = (C) => {
     lays: (m, f, like, p) => {
       const c = m.carry[f]?.[like],
         has = (L) => !!L?.some((q) => q.like === like && q.n > 0),
-        there = m.more.some((o) => gap(o.p, p) < 0.4 && ((o.like === like && o.n > 0) || has(o.look?.in))) || C.first.some((o) => o.p && m.on[o.i] === 1 && gap(o.p, p) < 0.4 && (o.kind === like || has(m.look[o.i] ? m.look[o.i].in : C.holds.get(o.i))));
+        there = m.more.some((o) => gap(o.p, p) < 0.4 && ((o.like === like && o.n > 0) || has(o.look?.in))) || C.first.some((o) => o.p && m.on[o.i] === 1 && gap(o.p, p) < 0.4 && (o.kind === like || has(C.within(m, o.i))));
       if (there && !c?.marks) return;
       const o = { like, p, w: f, own: c?.own ?? O.of(m, f), ...(c?.marks ? { marks: c.marks } : {}), t: m.t },
         was = O.laid(m, o);

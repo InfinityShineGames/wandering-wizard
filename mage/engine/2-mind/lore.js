@@ -380,6 +380,7 @@ export const make = (C, raw) => {
     KEEP = new Map(lived.hands.filter((h) => h.in !== undefined).map((h) => [h.a + ' ' + h.in, h]));
   // 같은 물건의 같은 모습이면 많고 적음이 달라도 하나로 친다
   const SAME = L.map((q) => L.findIndex((o) => o.g === q.g && apart(o.r, q.r, WL) < 1e-9));
+  /* 여태 해 본 것들이 된 몫 */ const MEAN = Object.fromEntries(['e', 'u', 'o'].map((how) => [how, [...CAN].filter(([k]) => k[0] === how).map(([, v]) => v)]).filter(([, V]) => V.length).map(([how, V]) => [how, V.reduce((s, v) => s + v, 0) / V.length]));
   return {
     kin,
     // 겪어 본 것 가운데 가장 닮은 것과, 그것에 비춰 믿는 만큼(닮은 만큼의 제곱. 잠정)
@@ -395,8 +396,8 @@ export const make = (C, raw) => {
     turns: (i, how, d = 0) => ((b) => TURN.get(`${how} ${b}${how === 'n' ? ' ' + bandOf(b, d) : ''}`) ?? [])(of(i).base),
     // 그 속에 d(m) 깊이로 그 자세로 들어가 있을 때 한 시간에 얼마씩. 재 본 적 없으면 null
     sunk: (i, pose, d) => sunk(of(i).base, pose, d),
-    // 해 보니 된 몫 0 ~ 1. 해 본 적 없으면 null. how e 삼키기 · u 깔고 눕기 · o 덮고 눕기
-    can: (i, how) => CAN.get(how + ' ' + of(i).base) ?? null,
+    // 해 보니 된 몫 0 ~ 1. 해 본 적 없으면 null. i 가 null 이면 여태 해 본 여느 것이 된 몫. how e 삼키기 · u 깔고 눕기 · o 덮고 눕기
+    can: (i, how) => (i === null ? (MEAN[how] ?? 1) : (CAN.get(how + ' ' + of(i).base) ?? null)),
     // 아무것도 없이 제 몸으로 하는 것 { do, e 달라지는 만큼 }
     self: () => SELF,
     // 이만큼 떨어져(m) 곁에 있을 때 한 시간에 얼마씩 달라지나. 잰 거리 사이는 이어 세고, 가장 멀리 잰 데의 두 배에서 없어진다

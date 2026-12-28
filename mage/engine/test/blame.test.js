@@ -2,6 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import fs from 'node:fs';
+import { make as common } from '../2-mind/common.js';
 import { credit } from '../2-mind/credit.js';
 import { looked } from '../2-mind/trust.js';
 import { day } from './lives.js';
@@ -64,7 +65,7 @@ const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url)),
 /* clad 입은 것, first 놓인 것, feel { 느낌: 초 → 값 }, H 몇 시간, free 처음부터 제가 고른다, does 먼저 할 것(다 하면 제가 고른다), mut 처음 기억을 바꾼다 */ const sits = ({ sky = {}, first = [], clad = ['옷'], feel = {}, body = {}, pose = 'stand', h = 10, H = 1.1, lit, free, does = [{ act: { do: 'rest' }, for: 7200 }], mut = () => {} } = {}) => {
   const lived = JSON.parse(RAW);
   mut(lived);
-  const w = home([man(1, [0, 0, 0], { at: { pose }, clad: clad.map((kind) => ({ kind })), nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5 }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...body } })], first, { ground: { ...ground(), rain: '개울물' }, start: h * 3600, force: free ? {} : { 1: [does] }, more: { kinds: { ...Object.fromEntries(['마', '개울물', '나뭇가지', '디딤나무', '재', '옷', '흙'].map((k) => [k, K.kinds[k]])), 지붕, 도롱이: { ...K.kinds.옷, mat: '마른풀' } }, truth: { ...B.kinds, 도롱이: B.kinds.옷 }, known: { lived }, top: { sky: steady(sky) } } }),
+  const w = home([man(1, [0, 0, 0], { at: { pose }, clad: clad.map((kind) => ({ kind })), nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5 }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...body } })], first, { ground: { ...ground(), rain: '개울물' }, start: h * 3600, force: free ? {} : { 1: [does] }, more: { kinds: { ...Object.fromEntries(['마', '돌', '개울물', '나뭇가지', '디딤나무', '재', '옷', '흙'].map((k) => [k, K.kinds[k]])), 지붕, 도롱이: { ...K.kinds.옷, mat: '마른풀' } }, truth: { ...B.kinds, 도롱이: B.kinds.옷 }, known: { lived }, top: { sky: steady(sky) } } }),
     M = w.bench.minds.get(w.k(1)),
     hear = M.receive,
     t0 = w.own.time.read.now();
@@ -123,4 +124,21 @@ test('옮겨 가 있은 동안은 옮겨 간 데와 그 자세의 것으로 센�
   ok.ok(m.self.pose === 'sit', '장면이 틀렸다 ' + JSON.stringify([m.self.pose, m.self.p, did]));
   ok.ok(by(/^p sit/) > 150 && by(/^p stand/) < 20, JSON.stringify(m.trace));
   ok.ok(by(/^n (55|5[78]) /) < 20, '떠나온 토막 곁에 있은 것으로 셌다 ' + JSON.stringify(m.trace));
+});
+// 검토 60-8 · 물음 25 「제가 넣었거나 열어 본 것만 안다. 닫힌 것을 봐도 기억은 그대로다」
+test('못 본 남의 속은 모른다. 제 집의 것은 알고, 들여다본 것은 본 대로 안다', () => {
+  const C = common(load('brook').known),
+    i = [...C.holds.keys()][0],
+    me = (o = {}) => ({ look: {}, home: 1, homes: { 1: { from: i, to: i }, 2: { from: i + 1e6, to: i + 1e6 } }, ...o });
+  ok.deepEqual(C.within(me(), i), C.holds.get(i));
+  ok.equal(C.within(me({ home: 2 }), i), undefined);
+  ok.equal(C.within(me({ home: null, homes: {} }), i), undefined);
+  ok.deepEqual(C.within(me({ home: 2, look: { [i]: { in: [{ like: '마', n: 2 }] } } }), i), [{ like: '마', n: 2 }]);
+});
+test('놓으려던 데에 안 놓였으면 그 자리는 안 되는 데로 안다. 놓였으면 아니다', () => {
+  const lay = (x) => sits({ h: 12, H: 0.02, first: [{ kind: '돌', at: { p: [0.6, 0, 0.6] } }, { kind: '나뭇가지', at: { p: [-0.5, 0, 0.5] } }], does: [{ act: { do: 'join', how: 'grip', what: { p: [-0.5, 0, 0.5], like: '나뭇가지' }, n: 1 } }, { act: { do: 'join', how: 'lay', what: { hand: 0 }, n: 1, to: { p: [x, 0, 0.6] } } }, { act: { do: 'rest' }, for: 60 }] }).m,
+    [full, free] = [lay(0.6), lay(-0.7)],
+    no = (m) => m.fails.filter((f) => f.do === 'lay').length;
+  ok.ok(full.more.some((o) => o.like === '나뭇가지') && free.more.some((o) => o.like === '나뭇가지'), '장면이 틀렸다: 못 놓았다');
+  ok.deepEqual([no(full), no(free)], [1, 0]);
 });
