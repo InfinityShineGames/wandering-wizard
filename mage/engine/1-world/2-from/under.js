@@ -1,6 +1,7 @@
 // 몸 밑. 앉거나 누운 몸이 어디에 서고 무엇에 얼마나 받쳐지나. 몸의 길이와 너비를 짚어 그 밑의 면을 본다: 앉는 것과 눕는 것이 따로 있지 않고, 몸이 얹힐 만한 면이 있을 뿐이다
 import { spanAt, spin, boxOf, moved, overlap, NOTURN } from '../../0-kernel/shape.js';
 import { press } from '../../0-kernel/drape.js';
+import { matters } from '../../0-kernel/grid.js';
 // 이 높이까지는 올라앉는다(m) · 이만큼 낮은 데는 몸이 닿은 것이다 · 몸은 이만큼 눌려 비집고 든다. 잠정
 const RISE = 0.2,
   CLOSE = 0.06,
@@ -51,7 +52,7 @@ export const make = ({ things, bodies, ground, kinds, truth, time }) => {
       /* 그 줄이 얹혔나: 가운데가 닿았거나 양옆이 닿았다. 한쪽 옆구리만 걸친 몸은 굴러 떨어진다 */ held = (v) => [[0], [-1, 1]].some((U) => U.every((u) => P.some((c) => c.u === u && c.v === v && c.y > line(v) - CLOSE))),
       me = moved(boxOf(s), [p[0], y, p[2]], q),
       /* 디디거나 깔 것이 아니라 몸이 들어설 데를 차지한 것 */ into = near.filter((o) => things.boxes(o.k, t).every((b) => b.c[1] - b.e[1] > y + RISE) && things.boxes(o.k, t).some((b, i) => !matOf(o, i)?.soft && overlap(b, me) > SQUEEZE)).map((o) => o.k),
-      /* 무른 것에는 파묻힌다 */ laps = near.filter((o) => !into.includes(o.k)).reduce((n, o) => Math.max(n, ...things.boxes(o.k, t).map((b, i) => (matOf(o, i)?.soft ? 0 : overlap(b, me)))), 0);
+      /* 무른 것에는 파묻힌다. 선 발은 걸을 때처럼 작은 것을 비켜 딛는다 */ laps = near.filter((o) => !into.includes(o.k) && (!feet || matters(things.form(o.k)))).reduce((n, o) => Math.max(n, ...things.boxes(o.k, t).map((b, i) => (matOf(o, i)?.soft ? 0 : overlap(b, me)))), 0);
     const by = new Map();
     P.forEach((c, i) => by.set(c.k, (by.get(c.k) ?? 0) + F[i]));
     return {

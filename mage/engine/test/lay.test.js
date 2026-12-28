@@ -166,6 +166,16 @@ test('몸의 가운데와 그 양쪽이 얹혀야 눕는다. 물가의 턱에 �
   ok.deepEqual(lies((x) => 20 * x), ['lie', 1]);
   ok.deepEqual(lies(() => 0), ['lie', 1]);
 });
+test('작은 것에 걸터앉은 이도 제자리에서 일어선다. 선 발은 걸을 때처럼 그것을 비켜 딛는다', () => {
+  const up = (r) => {
+    const w = world([man(1, [0.25, 0, 0], { dir: [1, 0] })], [{ kind: '가지단', at: { p: [0, 0, 0] } }], { 1: [[pose('sit', [0.05, 0, 0.3]), rest(3), pose('stand'), rest(900)]] }, { more: { kinds: { 가지단: { mat: '나무', parts: [{ rod: [[0, r, -0.36], [0, r, 0.36]], r }] } } } });
+    w.run(4);
+    const sat = w.T.pose(w.k(1));
+    w.run(6);
+    return [sat, w.T.pose(w.k(1))];
+  };
+  ok.deepEqual([0.08, 0.1].map(up), [['sit', 'stand'], ['sit', 'stand']]);
+});
 test('누름에는 끝이 있다: 솟은 데에 걸쳐도 눌려 들어가며 곁이 함께 받는다. 솟은 만큼 이어져 더 배긴다', () => {
   /* 가운데 한 줄만 cm 만큼 솟은 땅에 길게 눕는다. 쪽을 거꾸로 해도 같다 */ const lies = (cm, dir = [0, 1]) => {
     const w = world([man(1, [0, cm / 100, 0], { dir, at: { pose: 'lie' } })], [], { 1: [[rest(9999)]] }, { ground: ground((x, z) => (Math.abs(z) < 0.3 ? cm : 0)) });
