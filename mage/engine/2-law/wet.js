@@ -23,7 +23,7 @@ export const make = (read, submit, truth, known) => {
     { kinds } = known;
   const mat = (o) => ((m) => (m.dry === undefined ? { ...m, dry: 0.05 } : m))(truth.mats[kinds[o.kind].mat]);
   // 공기가 물기를 가져가는 빠르기. 여느 바람(4.5m/s)이 1. 옛 엔진의 값에 맞췄다
-  const dryness = () => (sky.rain() > 0 ? 0 : sky.fog() > 0 ? 0.15 : Math.min(1.5, 0.4 + 0.133 * sky.wind()));
+  const dryness = () => (sky.rain() > 0 ? 0 : 0.15 * sky.fog() + (1 - sky.fog()) * Math.min(1.5, 0.4 + 0.133 * sky.wind()));
   // 젖은 만큼을 d 바꾼다. 물이 어디서 왔고 어디로 가는지를 함께 댄다. 한 분의 것을 모아 한 번에 낸다
   const soak = (O, o, d, c) => {
     const w = o.s.wet ?? 0,
@@ -55,7 +55,7 @@ export const make = (read, submit, truth, known) => {
       T = o.s.heat ?? air + (sun ? SUN * sun * (1 - from.covers(top)) : 0),
       deep = TEN * WAVE * SEEP * twice((T - 20) / 20) * (T < -2 ? ICE : 1) * (1 / (h[0] * h[0]) + 1 / (h[1] * h[1]) + 1 / (h[2] * h[2]));
     if (bath) return -Math.min(s, leak * deep);
-    const has = sky.rain() > 0 ? 0.95 * steamy(air) : sky.fog() > 0 ? steamy(air) : Math.min(steamy(air), steamy(sky.dew())),
+    /* 공기에 든 물은 이슬이 맺히는 온도가 말한다 */ const has = steamy(Math.min(air, sky.dew(time.now()))),
       v = shut ? 0 : sky.wind() * from.breeze.open(top),
       /* 데워진 것은 드는 열이 김으로 바꿀 만큼까지만 */ most = PAN * (1 + GUST * v) * (steamy(air) - has) + (HOT * Math.max(0, T - air) * 86400) / STEAM,
       E = Math.min(most, leak * PAN * (1 + GUST * v) * (free(m, things.damp(o.k)) * steamy(T) - has)) * (shut ? SHUT : 1),

@@ -1,7 +1,7 @@
 // 불과 열. 타는 것은 난 열만큼 줄고, 숯이 되고, 재가 되고, 옮고, 물에 꺼진다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { scene, wild } from './kit4.js';
+import { scene } from './kit4.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';
 import { make as commonOf } from '../2-mind/common.js';
@@ -145,7 +145,7 @@ test('꽉 막힌 데의 불꽃은 그 안의 공기를 다 쓰면 죽는다. 넓
 });
 test('비를 많이 맞을수록, 불은 꺼지기 앞에도 그만큼 여리다', () => {
   const L = [0, 3, 6, 9].map((mm) => {
-    const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }], { light: [['가지', 0]], sky: '비', more: { top: { sky: { ...wild('비').top.sky, rain: { start: 0, stop: 0, fogAfter: 0, mm: [{ of: 1, from: mm, to: mm }] } } } } });
+    const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }], { light: [['가지', 0]], sky: { rain: mm } });
     w.run(480);
     return w.fires()[0]?.W ?? 0;
   });
@@ -153,8 +153,7 @@ test('비를 많이 맞을수록, 불은 꺼지기 앞에도 그만큼 여리다
 });
 test('드러난 숯은 바람이 셀수록 세게 탄다', () => {
   const L = [0, 4, 9, 15].map((v) => {
-    const w = scene([{ kind: '통나무', at: { p: [0, 0, 0] } }], { light: [['통나무', 0]], more: { top: { first: [{ s: { burnt: 0.8 } }] } } });
-    w.own.sky.do.turn({ wind: v });
+    const w = scene([{ kind: '통나무', at: { p: [0, 0, 0] } }], { light: [['통나무', 0]], sky: { wind: v }, more: { top: { first: [{ s: { burnt: 0.8 } }] } } });
     w.run(1200);
     return w.fires()[0]?.W ?? 0;
   });

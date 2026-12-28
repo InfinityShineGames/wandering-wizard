@@ -8,7 +8,7 @@ import { FLESH } from '../1-world/2-from/cloak.js';
 import { LUNG, MET } from '../1-world/2-from/room.js';
 export const needs = {
   read: ['things.of', 'things.dry', 'things.pose', 'bodies.all', 'time.now', 'time.seed', 'from.cloak', 'from.mantle'],
-  submit: ['bodies.need', 'bodies.ail', 'bodies.wake'],
+  submit: ['bodies.need', 'bodies.ail'],
 };
 const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
   /* 더워서 피가 겉으로 몰린 살이 막는 만큼 */ FLUSH = 0.03,
@@ -16,8 +16,7 @@ const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
   /* 여느 하루의 땀은 목마름에 벌써 들어 있다(W/㎡) · 땀으로 식힐 수 있는 끝 · 땀 1kg 이 가져가는 열(J) · 1kcal 의 열(J) */ USUAL = 60,
   SWEAT = 300,
   STEAM = 2.43e6,
-  KCAL = 4184,
-  /* 자다가도 추워서 깨는 만큼. 잠정 */ ROUSE = 60;
+  KCAL = 4184;
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read;
   const one = (O, b, T, t) => {
@@ -36,7 +35,6 @@ export const make = (read, submit) => {
     if (sweat > USUAL) need.thirst = (((Math.min(SWEAT, sweat) - USUAL) * A * T) / STEAM) * points(things.dry(b.k)).L;
     if (sweat > SWEAT) need.tired = ((sweat - SWEAT) * T) / debt;
     O.push(['bodies.need', b.k, need]);
-    if (b.asleep && b.g.cold < ROUSE && b.g.cold + d >= ROUSE) O.push(['bodies.wake', b.k, t]);
     /* 떤 만큼 앓는다 */ if (b.g.cold > 45 && chance(time.seed(), t, b.key, '앓음') < ((1 + (b.g.cold - 45) * 0.06 + b.g.tired * 0.02) / 1000) * (T / 60)) {
       const ill = 18 + (b.g.cold - 45) * 0.8 + 16 * chance(time.seed(), t, b.key, '앓음', 1);
       if (ill > b.sick) O.push(['bodies.ail', b.k, ill - b.sick]);

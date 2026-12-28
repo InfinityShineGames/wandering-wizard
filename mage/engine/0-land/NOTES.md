@@ -117,7 +117,7 @@
 - `HEARTH` → 버림. 화덕의 세기와 밖으로 나가는 열은 둘러싼 돌의 모양과 재질에서 센다
 - `ROTS` → `truth.rots`(`at` `of` `to` `part` `keep` `wash`)
 - `HENS` → `truth.beasts`의 닭 여섯. 고양이 둘은 코드에 있던 것이다
-- `WEATHER` → `truth.sky`. `start` `stop` → `rain`, `wind` → `wind.start`, `wet` → `wet`. 코드에 있던 안개와 바람의 수도 함께 적었다
+- `WEATHER` → `truth.sky`. 하늘은 이름이 아니라 이어지는 양이라(`0-kernel/air.js`) 땅마다 적는 것은 다섯이다: `air` 하루의 기온(한낮 · 한밤), `steep` 기압이 기운 쪽과 폭(100km에 hPa), `damp` 물기(이슬점의 가운데와 폭), `lumps` 구름이 뭉치는 만큼, `wet` 물기가 더 드는 철(며칠부터 며칠까지, 몇 도). 옛 자료의 비 오던 몫과 양에 맞췄다
 - `WATER` → `half` `cell` → `ground.N` `C`, `pour` → `truth.sky.rain.mm`, `draws` → `truth.ground.draws`. `key` `by` `as` 화면의 말
 - `JOIN` → `rod` `big` `mat` → 장대 · 들보의 모양, `kinds`의 `spread`, `truth.kinds`의 `sheet`, `truth.mats`의 `hold` `stiff`. `cord` → `truth.kinds.끈.tie`, `soil` → `truth.ground.grip`, `gust` → `truth.sky.wind.gust`, `tool`의 맨손 → `truth.ground.hand`. `step` 버림(디딤나무의 모양과 키에서 나온다). `dig`와 `tool`의 연장 이름 버림(날의 모양에서 나온다). `key` `as` 화면의 말
 - `NEWS`의 `drift` → `truth.carried`. **날짜를 버리고 하루 0.8알로 고르게 적었다**: 며칠째에 떠온다고 정해 둔 것이었다

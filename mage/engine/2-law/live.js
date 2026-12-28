@@ -5,14 +5,12 @@ export const needs = {
   submit: ['things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
 };
 import { eyeOf } from '../0-kernel/arm.js';
-import { drift, clock, wakes, dozes, shine } from '../0-kernel/sleep.js';
+import { drift, clock, wakes, dozes, shine, stir } from '../0-kernel/sleep.js';
 import { eases } from '../0-kernel/drape.js';
 import { points } from '../0-kernel/body.js';
 import { idles, bears, costs, drains, HELD } from '../0-kernel/toil.js';
 import { passes, size } from '../0-kernel/gut.js';
-// 자다가도 깨는 만큼. 목이 타고, 볼일이 급하고, 허기지고, 배겨서. 추워서 깨는 것은 chill 이 센다. 잠정
-const ROUSE = { thirst: 85, full: 85, hunger: 92, sore: 60 },
-  /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만큼. 앉은 널에서 두 시간이면 자리를 고쳐 앉는다 · 움직이거나 무른 데 누우면 한 분에 풀리는 만큼 · 추우면 잠이 이만큼까지 얕다. 잠정 */ ACHE = 25,
+const /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만큼. 앉은 널에서 두 시간이면 자리를 고쳐 앉는다 · 움직이거나 무른 데 누우면 한 분에 풀리는 만큼 · 추우면 잠이 이만큼까지 얕다. 잠정 */ ACHE = 25,
   EASE = { act: 1, soft: 0.25 },
   SHALLOW = 0.4,
   /* 배에 이만큼도 안 남으면 마저 내려간다(kg) */ CRUMB = 0.001;
@@ -83,9 +81,8 @@ export const make = (read, submit, truth) => {
         if (ill || mend || eaten.harm) ops.push(['bodies.ail', b.k, (ill - mend) * m + eaten.harm]);
         ops.push(...gut);
         const q = b.hands?.act;
-        if (!sl && (!q || q.do === 'rest') && things.pose(b.k) === 'lie' && dozes(g.sleepy, beat)) ops.push(['bodies.sleep', b.k, t]);
-        /* 견디기 어려워지는 때에도 깬다. 넘는 그 분에 한 번이다 */ const hard = Object.entries(ROUSE).some(([n, v]) => g[n] < v && g[n] + d[n] >= v);
-        if (sl && (hard || wakes(g.sleepy, beat))) ops.push(['bodies.wake', b.k, t]);
+        if (!sl && (!q || q.do === 'rest') && things.pose(b.k) === 'lie' && dozes(g.sleepy, beat, stir(g))) ops.push(['bodies.sleep', b.k, t]);
+        if (sl && wakes(g.sleepy, beat, stir(g))) ops.push(['bodies.wake', b.k, t]);
         submit(ops, b.k);
       }
     },
