@@ -2,17 +2,17 @@
 // 얼마나 뜨거운지와 물이 김이 되는 것은 heat 가 센다. 불이 붙은 뒤는 burn 이 센다
 import { able, dies, fronts, pace, turned, warm } from '../0-kernel/stuff.js';
 export const needs = {
-  read: ['things.all', 'things.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now', 'sky.air'],
+  read: ['things.all', 'things.of', 'things.at', 'things.kg', 'things.damp', 'things.mix', 'things.form', 'fire.of', 'time.now'],
   submit: ['things.lose', 'things.gain', 'things.turn', 'news.put'],
 };
 const /* 다 누레진 것을 1로, 이만큼까지 검어진다 */ BLACK = 3,
   /* 숯이 되는 [온도, 초]: 300도의 얇은 것이 열 분이다(나무를 볶는 온도 200 ~ 300도의 값). 잠정 */ COALS = [200, 614400];
 export const make = (read, submit, truth, known) => {
-  const { things, fire, time, sky } = read;
-  const one = (o, T, t, air) => {
+  const { things, fire, time } = read;
+  const one = (o, T, t) => {
     const m = things.mix(o);
     if (!(m.sets.length || m.browns.length || m.heat) || fire.of(o.k)) return [];
-    const heat = o.s.heat ?? air,
+    const heat = o.s.heat,
       core = o.s.core ?? heat,
       h = things.form(o.k).half,
       d = {};
@@ -24,7 +24,7 @@ export const make = (read, submit, truth, known) => {
       const n = turned(m.sets, mid, T);
       if (n > 1e-6) d.set = Math.min(can - set, can * n);
     }
-    /* 곰팡이와 세균이 둘레보다 따뜻해서 더(차서 덜) 는 동안(초). 썩는 법칙이 정각에 거둔다 */ if (m.food > 0) ((v) => Math.abs(v) > 1e-6 && (d.brood = v))(T * (warm(heat) - warm(air)));
+    /* 곰팡이와 세균이 제 온도에서 는 동안(초). 썩는 법칙이 정각에 거둔다 */ if (m.food > 0 && warm(heat) > 0) d.brood = T * warm(heat);
     /* 산 속과, 거기 살던 곰팡이와 세균이 함께 죽는다 */ const kill = dies(mid, T);
     for (const x of kill > 0 ? ['dead', 'clean'] : []) if ((o.s[x] ?? 0) < 1 - 1e-6) d[x] = (1 - (o.s[x] ?? 0)) * kill;
     const face = heat + (o.s.skin ?? 0),
@@ -48,12 +48,11 @@ export const make = (read, submit, truth, known) => {
   };
   return {
     run: (T) => {
-      const t = time.now(),
-        air = sky.air(t);
+      const t = time.now();
       /* 물건마다 저 하나만 보므로 차례를 타지 않는다. 재가 된 것은 한 무더기로 합쳐질 수 있어 그때그때 다시 본다 */ for (const { k } of things.all()) {
         const o = things.of(k);
-        if (!o || (o.s.heat === undefined && o.s.core === undefined)) continue;
-        const ops = one(o, T, t, air);
+        if (!o) continue;
+        const ops = one(o, T, t);
         if (ops.length) submit(ops, k);
       }
     },
