@@ -108,8 +108,13 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     const parts = th.shape ?? K.parts,
       boxes = parts.map(boxOf),
       b = bounds(boxes);
-    let kg = 0;
-    for (const o of parts) kg += volumeOf(o) * (o.fill === undefined ? (K.fill ?? 1) : 1) * truth.mats[o.mat ?? K.mat].dens;
+    let kg = 0,
+      solid = 0;
+    for (const o of parts) {
+      const V = volumeOf(o) * (o.fill === undefined ? (K.fill ?? 1) : 1);
+      solid += V;
+      kg += V * truth.mats[o.mat ?? K.mat].dens;
+    }
     f = {
       boxes,
       kg: kg / (K.per ?? 1),
@@ -119,6 +124,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       wide: Math.max(b.hi[0] - b.lo[0], b.hi[2] - b.lo[2], b.hi[1] - b.lo[1]),
       flows: false,
       bulk: boxes.reduce((s, b) => s + 8000 * b.h[0] * b.h[1] * b.h[2], 0) / (K.per ?? 1),
+      /* 그 가운데 꽉 찬 것(㎥). 나머지는 물도 바람도 드는 틈이다 */ solid: solid / (K.per ?? 1),
       parts,
       half: halfOf(boxes, parts[0].fill ?? K.fill ?? 1, K.flows ? undefined : grainOf(th.kind)),
       skin: skinOf(boxes) / (K.per ?? 1),
@@ -265,9 +271,11 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
   // 같은 데 있는 같은 것과 합친다. 흐르는 것은 같은 속에 있으면 섞인다. 온전한 것은 모습과 자국까지 같아야 한 무더기다
   // 무엇이 얹히거나 담기거나 이어져 있으면 합치지 않는다: 그것들이 이 번호를 가리키고 있다
   const alike = (a, b) => a === b || canon(a) === canon(b);
-  /* 온도가 이만큼도 안 다르면 한 무더기로 친다(도). 맞닿아 곧 같아진다. 섞일 때 온도와 거기서 나온 것은 더한다. 잠정 */ const WARM = 1,
-    cool = ({ heat, core, skin, spot, brood, ...s }) => s,
-    kin = (a, b) => alike(cool(a), cool(b)) && Math.abs(a.heat - b.heat) < WARM;
+  /* 한데 놓인 같은 것끼리 온도(도)와 물기의 몫이 이만큼도 안 다르면 한 무더기로 친다. 맞닿아 곧 같아진다. 섞일 때 열도 물도 더하므로 없어지는 것은 없다. 썩은 만큼은 섞는다고 옮지 않는다. 잠정 */ const WARM = 20,
+    CLOSE = 0.02,
+    cool = ({ heat, core, skin, spot, brood, wet, sere, ...s }) => s,
+    close = (a = 0, b = 0) => Math.abs(a - b) <= CLOSE,
+    kin = (a, b) => Math.abs(a.heat - b.heat) < WARM && close(a.wet, b.wet) && close(a.sere, b.sere) && alike(cool(a), cool(b));
   // 흐르는 것 th 를 쏟은 데에 벌써 있던 더미. 하나의 가운데가 다른 하나 위에 있으면 한 더미다. 가까운 것부터
   const under = (th, f) => {
     const at = (a) => (a.on === undefined ? a.p : POS.has(a.on) ? up(POS.get(a.on), a).p : null),
@@ -599,6 +607,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       thaw = m.melts.length ? rests(m, th.s.heat, m.sap * (1 - (th.s.sere ?? 0)) + wetKg({ ...th, n: 1 }, f) / f.kg) : 0;
     return thaw ? { ...th.s, thaw } : th.s;
   };
+  /* 더한다. 다 빠지고 남은 셈의 끝자리만 없는 것이다. 칸은 거의 다 몫이라 아주 작아도 무거운 것에서는 무게다 */ const add = (was = 0, d) => (Math.abs(was + d) <= 1e-12 * Math.max(Math.abs(was), Math.abs(d)) ? 0 : was + d);
   const doing = {
     // nk 는 나뉠 때 새로 붙는 번호. 떠난 자리에 남은 쪽이 옛 번호를 잇는다. 옮겨 간 것의 번호를 돌려준다
     move: (k, n, from, to, nk, tied) => {
@@ -625,16 +634,16 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
         if (j === 'work') {
           s.work = { ...s.work };
           for (const w in d.work) {
-            const v = (s.work[w] ?? 0) + d.work[w];
-            if (Math.abs(v) < 1e-9) delete s.work[w];
-            else s.work[w] = v;
+            const v = add(s.work[w], d.work[w]);
+            if (v) s.work[w] = v;
+            else delete s.work[w];
           }
           if (!Object.keys(s.work).length) delete s.work;
           continue;
         }
-        const v = (s[j] ?? 0) + d[j];
-        /* 온도 0도는 없는 것이 아니다 */ if (Math.abs(v) < 1e-9 && j !== 'heat' && j !== 'core') delete s[j];
-        else s[j] = v;
+        const v = add(s[j], d[j]);
+        /* 온도 0도는 없는 것이 아니다 */ if (v || j === 'heat' || j === 'core') s[j] = v;
+        else delete s[j];
       }
       const f = freeze({ ...o, s, ...(of ? { of } : {}) });
       M.set(k, f);

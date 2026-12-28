@@ -112,7 +112,7 @@ const belly = (kind, n, s = {}, first = []) => {
   const w = live(yard('brook', { first, people: [one(1, [0, 0, 0], { body: { hunger: 50, thirst: 40 } })] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 28800 }, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }, { act: { do: 'rest' }, for: 9e5 }]] } }),
     k = w.k(1);
   if (n) w.bench.sub.submit([['things.gain', { kind, n, s }, { gut: k }, '넣음']], 0);
-  return { w, k, g: () => w.own.bodies.read.of(k).g, feels: () => w.bench.sense.near(k).self.g, in: () => w.T.gut(k).reduce((m, o) => m + w.T.kg(o.k), 0) };
+  return { w, k, g: () => w.own.bodies.read.of(k).g, /* 어림하기 앞의 느낌 */ feels: () => w.bench.from.feels.of(k), in: () => w.T.gut(k).reduce((m, o) => m + w.T.kg(o.k), 0) };
 };
 test('삼킨 것은 무엇이든 지나간다. 삭는 것은 기운이 되고, 안 삭는 것은 그대로 나온다', () => {
   for (const [kind, n] of [['흙', 1.5], ['재', 0.3], ['나뭇가지', 0.2], ['마', 2]]) {

@@ -44,7 +44,7 @@ test('달군 돌에 맞댄 마른 짚은 붙고, 찬 돌에 맞댄 짚은 그대
   const run = (T) => {
     const w = scene([{ kind: '덩이돌', at: { p: [0, 0, 0] } }, { kind: '짚단', at: { p: [0.42, 0, 0] } }, { kind: '돌판', at: { p: [-0.72, 0, 0] } }], { more: { kinds, top: { first: [{ s: T ? { heat: T } : {} }] } } });
     /* 붙은 짚이 돌을 도로 데우기 앞에 본다 */ w.run(180);
-    return [heat(w, '짚단') > 300 || !w.find('짚단'), heat(w, '돌판'), heat(w, '덩이돌')];
+    return [w.fires().length > 0 || !w.find('짚단'), heat(w, '돌판'), heat(w, '덩이돌')];
   };
   const [hot, cold] = [run(800), run(0)];
   /* 여든 킬로가 넘는 판이라 통째로는 조금만 오른다 */ ok.ok(hot[0] && !cold[0] && hot[1] > cold[1] + 0.1 && hot[2] < 800, JSON.stringify([hot, cold]));
@@ -104,14 +104,15 @@ test('불 곁의 돌은 불이 다한 뒤에도 한참 열을 낸다. 불이 없
 });
 test('같은 무게, 재질, 모양이면 산 것이었든 아니든 불에서 같은 열을 받는다. 멀면 덜, 막히면 덜 받는다', () => {
   const LUMP = { mat: '살', parts: [{ rod: [[0, 0.14, -0.85], [0, 0.14, 0.85]], r: 0.14, fill: 0.6017 }] },
-    run = (dead, x, wall) => {
-      const w = scene([{ kind: '가지', at: { p: [x, 0, 0] } }, ...(wall ? [{ kind: '판벽', at: { p: [x / 2, 0, 0] } }] : []), ...(dead ? [] : [{ kind: '살덩이', at: { p: [0, 0, 0] } }])], { people: dead ? [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' } })] : [], plans: { 1: [[rest(1e6)]] }, light: [['가지', 0]], more: { kinds: { 살덩이: LUMP, 판벽: box('돌', [0.03, 0.5, 1.2]) }, truth: { 살덩이: { of: { 물: 0.7, 단백질: 0.2, 기름: 0.1 } } } } }),
+    T = (dead, x, wall, lit) => {
+      const w = scene([{ kind: '가지', at: { p: [x, 0, 0] } }, ...(wall ? [{ kind: '판벽', at: { p: [x / 2, 0, 0] } }] : []), ...(dead ? [] : [{ kind: '살덩이', at: { p: [0, 0, 0] } }])], { people: dead ? [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' } })] : [], plans: { 1: [[rest(1e6)]] }, light: lit ? [['가지', 0]] : [], more: { kinds: { 살덩이: LUMP, 판벽: box('돌', [0.03, 0.5, 1.2]) }, truth: { 살덩이: { of: { 물: 0.7, 단백질: 0.2, 기름: 0.1 } } } } }),
         k = dead ? w.k(1) : w.find('살덩이').k;
       if (dead) w.own.bodies.do.die(k, w.own.time.read.now(), '');
       for (const n of ['heat', 'core']) w.own.things.do.turn(k, { [n]: 20 - (w.T.of(k).s[n] ?? 0) });
       w.run(1200);
       return w.T.of(k).s.heat;
     },
+    /* 불에서 받은 것만: 같은 데에 불만 없는 것과의 차이. 벽은 바람과 하늘도 가린다 */ run = (dead, x, wall) => T(dead, x, wall, 1) - T(dead, x, wall, 0),
     [body, lump, far, shut] = [run(1, 0.7), run(0, 0.7), run(0, 1.4), run(0, 0.7, 1)];
   ok.ok(Math.abs(body - lump) < 0.7 && lump > far + 1 && lump > shut + 1, [body, lump, far, shut].join());
 });
@@ -120,7 +121,7 @@ test('숨진 몸도 덴다. 산 몸처럼 피하지는 못하고, 제 열은 내
     const w = scene([{ kind: '짚단', at: { p: [0.75, 0, 0] } }], { light: lit ? [['짚단', 0]] : [], people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { top: { start: 23 * 3600 } } });
     if (dead) w.bench.sub.submit([['bodies.die', w.k(1), w.own.time.read.now(), 'test']], 0);
     w.run(lit ? 500 : 3600);
-    return [body(w).wounds.arm ?? 0, w.T.of(w.k(1)).s.heat ?? null];
+    /* 낮은 불에 선 이는 다리가, 누운 이는 온몸이 덴다 */ return [Object.values(body(w).wounds).reduce((s, v) => s + v, 0), w.T.of(w.k(1)).s.heat ?? null];
   };
   ok.ok(run(1, 1)[0] > 1 && run(0, 1)[0] > 1);
   ok.equal(run(1, 0)[0], 0);
@@ -457,15 +458,15 @@ test('김으로 나간 물은 제 열을 가지고 간다. 공기가 마를수�
   /* 더 식은 쪽은 공기로는 그만큼 덜 잃는다 */ ok.ok(less < more && less > 0.6 * more, `${less} ${more}`);
 });
 test('그릇의 물낯도 제 자리의 바람과 볕을 만난다. 깊이 든 물일수록 덜하다', () => {
-  const run = (n, sky, h = 0.08) => {
-    const w = scene([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '물', n, at: { in: 0 } }], { more: { kinds: { 통: { mat: '나무', holds: 100, opens: 1, parts: tub([0.2, h, 0.2], 0.01) } }, top: { start: 36000, sky: steady({ damp: 5, ...sky }) } } });
+  const run = (n, sky, h = 0.08, start = 10) => {
+    const w = scene([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '물', n, at: { in: 0 } }], { more: { kinds: { 통: { mat: '나무', holds: 100, opens: 1, parts: tub([0.2, h, 0.2], 0.01) } }, top: { start: start * 3600, sky: steady({ damp: 5, ...sky }) } } });
     w.run(4 * 3600);
     return n - (w.find('물')?.n ?? 0);
   };
   order([12, 4.5, 0.5].map((wind) => run(8, { wind })), 0.01, '바람');
-  order([run(8, { wind: 1 }), run(8, { wind: 1, cover: 1 })], 0.01, '볕');
-  /* 볕이 있으면 적은 물이 먼저 데워져 더 마르므로 흐린 날에 견준다. 반쯤만 내려가도 바람이 거의 안 든다. 그 밑으로는 잔잔한 물낯이다 */ order([run(100, { wind: 8, cover: 1 }, 0.5), run(50, { wind: 8, cover: 1 }, 0.5)], 0.02, '깊이');
-  order([run(50, { wind: 8, cover: 1 }, 0.5), run(3, { wind: 8, cover: 1 }, 0.5)], 0.002, '깊이');
+  /* 덮인 하늘도 고른 빛을 내려보내므로 아주 없는 것보다는 덜 벌어진다 */ order([run(8, { wind: 1 }), run(8, { wind: 1, cover: 1 })], 0.005, '볕');
+  /* 볕이 있으면 적은 물이 먼저 데워져 더 마르므로 흐린 밤에 견준다(흐린 낮에도 고른 빛은 든다). 반쯤만 내려가도 바람이 거의 안 든다. 그 밑으로는 잔잔한 물낯이다 */ order([run(100, { wind: 8, cover: 1 }, 0.5, 21), run(50, { wind: 8, cover: 1 }, 0.5, 21)], 0.02, '깊이');
+  order([run(50, { wind: 8, cover: 1 }, 0.5, 21), run(3, { wind: 8, cover: 1 }, 0.5, 21)], 0.002, '깊이');
 });
 test('1도 데우는 열은 섞을 때와 데울 때가 하나다. 무엇이든 껍질과 속을 더하면 그 물건의 열이다', () => {
   for (const [kind, s] of [['꽃', {}], ['빵', {}], ['나물', { sere: 0.5 }], ['옷', { wet: 0.8 }], ['마', { wet: 0.1 }], ['돌', {}]]) {
@@ -514,4 +515,13 @@ test('붙들어 둔 답은 그 답이 읽는 것이 하나라도 달라지면 �
   const s = scene(first, { more, saved: w.save() });
   ok.ok(w.find('발').s.wet < 0.8 && of(w) !== was);
   ok.equal(of(s), of(w));
+});
+test('볕은 해를 마주 보는 만큼, 그 빛깔이 먹는 만큼 데운다. 빛깔이 달라도 볕이 없으면 같다', () => {
+  const run = (hue, start) => {
+    const w = scene([{ kind: '판돌', at: { p: [0, 0, 0] } }], { sky: '맑음', more: { kinds: { 판돌: { mat: '돌', parts: [{ block: [0, 0.05, 0], h: [0.2, 0.05, 0.2] }] } }, truth: { 판돌: { hue: [hue, hue, hue] } }, top: { start: start * 3600 } } });
+    w.run(3 * 3600);
+    return w.T.of(w.find('판돌').k).s.heat;
+  };
+  order([run(0.05, 10), run(0.5, 10), run(0.95, 10)], 3, '검을수록 볕에 덥다');
+  ok.ok(Math.abs(run(0.95, 22) - run(0.05, 22)) < 0.01, '밤에는 빛깔을 안 읽는다');
 });

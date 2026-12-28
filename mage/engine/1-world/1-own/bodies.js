@@ -13,6 +13,7 @@ const freeze = (o) => {
 const NEEDS = ['tired', 'sleepy', 'dirt', /* 눌려 배긴 만큼 */ 'sore'];
 // warm 그 몸이 지닌 열에서 읽은 { cold, heat }(1-world/2-from/blood.js), flesh 지닌 성분에서 읽은 { hunger, thirst, full, might }(flesh.js). 추위와 더위, 배고픔과 목마름과 볼일은 여기 적지 않는다: 읽을 때마다 거기서 나온다
 export const make = ({ warm, flesh } = {}) => {
+  let R = 0;
   const M = new Map(),
     SEEN = new WeakMap();
   const view = (o) => {
@@ -63,7 +64,10 @@ export const make = ({ warm, flesh } = {}) => {
       mend(k, { g, ...(burn || out ? { burn: { J: b.burn.J + burn, out: b.burn.out + out } } : {}) });
     },
     // 모인 것을 다 셌다. 몸을 데운 것(W)만 남는다
-    heats: (k, warm) => mend(k, { warm, burn: { J: 0, out: 0 } }),
+    heats: (k, warm) => {
+      if (warm !== M.get(k).warm) R++;
+      mend(k, { warm, burn: { J: 0, out: 0 } });
+    },
     ail: (k, d) => mend(k, { sick: cl(M.get(k).sick + d) }),
     /* 어떻게 상했든 새로 상한 만큼 아프고, 산 몸은 그만큼 더 앓는다. 숨진 몸은 느끼지 못한다. pain 아픔의 크기를 따로 세는 것이면 그것 */ hurt: (k, where, d, pain = d) => {
       const b = M.get(k),
@@ -72,7 +76,7 @@ export const make = ({ warm, flesh } = {}) => {
       mend(k, { wounds, ...(b.alive ? { sick: cl(b.sick + Math.max(0, ill(wounds) - ill(b.wounds))) } : {}), ...(b.alive && pain > 0 ? { felt: [...b.felt.filter((o) => o.what !== 'pain'), { what: 'pain', where, n: Math.round(pain * 10) / 10 }] } : {}) });
     },
     // 살에 닿은 뜨겁고 찬 것들
-    sear: (k, m) => mend(k, { sear: structuredClone(m) }),
+    /* due 이대로면 눈에 띄게 달라질 초. 그때 다시 센다 */ sear: (k, m, due) => mend(k, { sear: structuredClone(m), due }),
     gasp: (k, v, t, r, then) => mend(k, { gasp: { v, t, r, ...(then?.length ? { then } : {}) } }),
     sleep: (k, t) => mend(k, { asleep: t }),
     wake: (k, t) => mend(k, { asleep: 0, wokeAt: t }),
@@ -99,18 +103,20 @@ export const make = ({ warm, flesh } = {}) => {
     looked: (k, t) => mend(k, { sawAt: t }),
     // 스스로 떠올리기로 한 때
     mind: (k, t) => mend(k, { mindAt: t }),
-    die: (k, t, how) => mend(k, { alive: 0, diedAt: t, how, hands: null, feet: null, mouth: null, asleep: 0, did: [], felt: [] }),
+    die: (k, t, how) => (R++, mend(k, { alive: 0, diedAt: t, how, hands: null, feet: null, mouth: null, asleep: 0, did: [], felt: [] })),
   };
   const can = { ...Object.fromEntries(Object.keys(doing).map((f) => [f, (k) => f === 'add' || M.has(k)])), need: (k, d) => M.has(k) && Object.keys(d).every((n) => NEEDS.includes(n) || n === 'burn' || n === 'out') };
   return {
     read: { /* 성한 때의 살(kg) */ meat: (k) => M.get(k)?.meat, of: (k) => view(M.get(k)), all: () => [...M.values()].map(view) },
     can,
     do: doing,
-    rev: () => 0,
+    // 공기를 데우는 몸이 달라진 수
+    rev: () => R,
     save: () => [...M.values()],
     load: (L) => {
       M.clear();
       for (const o of L) M.set(o.k, freeze(structuredClone(o)));
+      R++;
     },
   };
 };

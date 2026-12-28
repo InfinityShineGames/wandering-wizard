@@ -260,3 +260,41 @@ test('밖에서 든 열을 두 번 치지 않는다: 타는 옷을 곧 벗고 �
   /* 앞에는 벗은 이의 더워진 살갗(48도)에 쬐는 열을 또 얹어 171까지 갔다 */ const [off, on] = [run(1), run(0)];
   ok.ok(off < 5 && on > 100, [off, on].join());
 });
+// 검토 76의 2: 첫 1초의 아픔 19가 못 깨우자 정각까지 아무도 안 물어 상처 150에 깼다
+test('자는 이의 옷에 불이 붙으면 아픔이 자라는 대로 깬다. 정각을 안 기다린다. 불이 없으면 그대로 잔다', () => {
+  const run = (lit) => {
+    const w = set([], { people: [{ ...who([0, 0, 0], 'lie', { sleepy: 75, tired: 60 }), clad: [{ kind: '옷' }] }] }),
+      o = w.find('옷');
+    w.own.bodies.do.sleep(w.k(1), w.own.time.read.now());
+    w.run(59);
+    if (lit) w.bench.sub.submit([['things.turn', o.k, { heat: 400 - o.s.heat }], ['fire.light', { k: o.k, t: w.own.time.read.now() }]], 0);
+    for (let s = 1; s <= 60; s++) {
+      w.run(1);
+      if (!B(w).asleep) return [s, all(w)];
+    }
+    return [99, all(w)];
+  };
+  const [[sec, hurt], calm] = [run(1), run(0)];
+  ok.ok(sec < 10 && hurt < 5, [sec, hurt].join());
+  ok.deepEqual(calm, [99, 0]);
+});
+// 검토 76의 3: 길의 다섯 점을 고루 나눠, 같은 길이 한 토막이면 0이고 열이면 8.67이었다
+test('불 사이를 지나며 데는 만큼은 길을 몇 토막으로 떼었나와 상관없다. 불이 길의 어디에 있어도 같고, 빨리 지나면 덜 덴다', () => {
+  // 10m 를 sec 초에 간다. cuts 토막으로 떼어, off 불이 길의 가운데에서 벗어난 만큼
+  const run = (cuts, sec = 30, off = 0) => {
+    const w = scene(Array.from({ length: 24 }, (_, i) => ({ kind: '작은토막', at: { p: [off - 0.45 + 0.3 * (i % 4), 0.2 * Math.floor(i / 8), i % 8 < 4 ? 0.45 : -0.45] } })), { sky: '맑음', light: Array.from({ length: 24 }, (_, i) => ['작은토막', i]), more: { kinds: { 작은토막: box('나무', [0.1, 0.1, 0.12]) } }, people: [man(1, [-5, 0, 0], { dir: [1, 0] })], plans: { 1: [[rest(1e6)]] } }),
+      k = w.k(1);
+    w.run(122);
+    for (let i = 0; i < cuts; i++) {
+      const t = w.own.time.read.now(),
+        x = (n) => [-5 + (10 * n) / cuts, 0, 0];
+      w.bench.sub.submit([['things.move', k, 1, w.T.of(k).at, { way: [x(i), x(i + 1)], from: t, v: 10 / sec, end: t + sec / cuts }]], 0);
+      w.run(sec / cuts);
+    }
+    ok.ok(w.at(1)[0] > 4.9, '장면이 틀렸다: 못 지나갔다 ' + w.at(1));
+    w.run(30);
+    return all(w);
+  };
+  const [one, ...L] = [run(1), run(3), run(10), run(1, 30, -2), run(1, 30, 1.3)];
+  ok.ok(one > 1 && L.every((v) => Math.abs(v / one - 1) < 0.1) && run(1, 10) < one / 10, [one, ...L, run(1, 10)].join());
+});

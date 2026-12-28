@@ -43,8 +43,8 @@ export const make = (C, M, X) => {
     for (const [L, x] of Q) for (const [i, w] of L) o.set(i, (o.get(i) ?? 0) + w * x);
     return [...o].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   };
-  /* 그 시각의 여느 하늘. lid 덮인 데 */
-  const hour = (m, h, lid) => ((L) => (lid ? under(m, L) : L))(A.hour(h));
+  /* 지금 하늘 뒤에 n 시간이 지나면 어떤 하늘이더라. 겪은 날들에서 그 시각의 그런 하늘 뒤에 이어지던 것이다. lid 덮인 데면 떨어지는 것이 안 닿는 하늘로 */
+  const onward = (m, n, lid) => once(m, 'sky ' + n + (lid ? ' lid' : ''), () => ((L) => (lid ? under(m, L) : L))(A.after(sky(m), (m.t % 86400) / 3600, n)));
   const HOURS = Array.from({ length: 24 }, (_, h) => h);
   /* 어두운 동안과 밝은 동안의 여느 하늘 */
   const DARK = blend(((L) => L.map((h) => [A.hour(h), 1 / L.length]))(HOURS.filter((h) => darkAt(h) > 0.7)));
@@ -120,9 +120,10 @@ export const make = (C, M, X) => {
   const reach = (m, i) => ((L) => (L.length ? farOf(L.at(-1)) : -1))(gaps(m, i));
   /* 한 번에 이만큼도 안 달라지면 아무 보람도 탈도 없는 것이다 */
   const plain = (e) => e && Object.fromEntries(Object.entries(e).filter(([n, v]) => n === 'sec' || v >= 1 || v <= -1));
-  /* 삼키면 그 자리에서 하나마다 */
-  const bite = (m, i) => mine(m, 'e ' + A.same(i), () => { const l = like(m, i, (b) => bite(m, b)); return l ? l.e && plain(l.e) : A.eats(i); }, plain);
-  /* 그것이 나중에 한 시간마다 하는 것(막 하고 난 때). 삼킨 것은 처음 기억에 있고, 나머지는 겪어야 안다. key 는 덕을 돌리는 열쇠다 */
+  /* 삼키고 나서 끝에 남는 것, 하나마다. 처음 기억에서는 바로 온 것에 그 뒤에 마저 온 것까지 더한 것이다 */
+  const bite = (m, i) => mine(m, 'e ' + A.same(i), () => { const l = like(m, i, (b) => bite(m, b)); return l ? l.e && plain(l.e) : both(A.eats(i), A.late?.(i)); }, plain);
+  const both = (e, z) => (e || z ? plain(Object.fromEntries([...new Set([...Object.keys(e ?? {}), ...Object.keys(z ?? {})])].map((g) => [g, (e?.[g] ?? 0) + (z?.[g] ?? 0)]))) : null);
+  /* 그것이 나중에 한 시간마다 하는 것(막 하고 난 때). 한 번에 하는 일(삼키기 · 제 몸으로 하는 것)에서는 잠깐 왔다가 도로 풀리는 것이다. 삼킨 것은 처음 기억에 있고, 나머지는 겪어야 안다. key 는 덕을 돌리는 열쇠다 */
   const after = (m, key) => mine(m, 'l ' + key, () => {
     const [k, a] = key.split(' ');
     if (k !== 'e') return null;
@@ -143,13 +144,12 @@ export const make = (C, M, X) => {
     for (const g in l ?? {}) o[g] = (o[g] ?? 0) + l[g] * LATE * w;
     return o;
   }, {});
-  /* 삼킨 것이 두고두고 하는 것까지 더하면. 남아 있는 만큼은 고르게 줄어든다 */
-  const eats = (m, i) => kept(m, 'eats ' + i, () => {
-    const e = plain(later(m, 'e ' + A.same(i), bite(m, i) ?? {}));
-    return Object.keys(e).some((g) => g !== 'sec') ? e : null;
-  });
+  /* 삼켜 볼 까닭이 되는 것: 끝에 남는 것 */
+  const eats = (m, i) => kept(m, 'eats ' + i, () => ((e) => (Object.keys(e).some((g) => g !== 'sec') ? e : null))(plain(bite(m, i) ?? {})));
+  /* 막 삼켰을 때는 거기에 잠깐 왔다 가는 것이 더 있다 */
+  const fresh = (m, i) => ((e, l) => Object.fromEntries([...new Set([...Object.keys(e), ...Object.keys(l)])].map((g) => [g, (e[g] ?? 0) - (g === 'sec' ? 0 : (l[g] ?? 0) * LATE)])))(bite(m, i) ?? {}, after(m, 'e ' + A.same(i)) ?? {});
   /* 제 몸으로 하는 것 */
-  const self = (m) => A.self().map((o) => ({ do: o.do, e: later(m, 's ' + o.do, mine(m, 's ' + o.do, () => o.e, plain)) }));
+  const self = (m) => A.self().map((o) => ({ do: o.do, e: mine(m, 's ' + o.do, () => o.e, plain) }));
   /* 아무것도 안 하면 분마다 달라지는 만큼. 하루를 고르게 */
   const mean = (m, g) => kept(m, g, () => HOURS.reduce((s, h) => s + (bare(m, 'stand', A.hour(h))[g] ?? 0), 0) / 1440, 'rise');
   const rise = (m, g) => Math.max(0, mean(m, g));
@@ -164,5 +164,5 @@ export const make = (C, M, X) => {
     const [k, a, b] = key.split(' ');
     return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
-  return { lidded, flows, kin, akin, sky, under, hour, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, bareLate };
+  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, bareLate, fresh };
 };

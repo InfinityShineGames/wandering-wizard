@@ -217,7 +217,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 하중 계산에 넣을 조각과 붙든 데. ks 는 번호들. 번호의 차례가 답에 남지 않게 놓인 데로 늘어놓는다
   const frame = (ks, { T = new Map(), push = [], gone = new Set(), less = new Set() } = {}) => {
-    const K = ks.length < 2 ? [...ks] : ks.map((k) => [k, named(k)]).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] - b[0])).map((x) => x[0]),
+    /* 자리가 같을 때만 모양과 상태까지 본다. 차례는 named 의 차례 그대로다 */ const K = ks.length < 2 ? [...ks] : ks.map((k) => [k, JSON.stringify(things.at(k, time.now()).p)]).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : ((x, y) => (x < y ? -1 : x > y ? 1 : a[0] - b[0]))(named(a[0]), named(b[0])))).map((x) => x[0]),
       I = new Map(K.map((k, i) => [k, i])),
       P = K.map((k) => {
         const g = inner(k),

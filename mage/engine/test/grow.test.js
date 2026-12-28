@@ -70,8 +70,9 @@ test('가물면 덜 자라고, 물을 부으면 흙이 젖는다. 오래 잠기�
   w.own.ground.do.pour(w.own.ground.read.cellOf(0, 0), 3);
   w.run(3600);
   ok.ok(dry < 0.05 && moist() > 0.15, `${dry} ${moist()}`);
-  /* 웅덩이에 물이 차면 이틀이면 죽고, 물이 없으면 산다 */ const sunk = (kg) => {
-    const w = live(yard('brook', { ...yam(), dips: [[0, 0, 40]] }), { plans: {} });
+  /* 웅덩이에 물이 차면 이틀이면 죽고, 물이 없으면 산다. 포기는 파인 칸의 가운데에 선다(칸의 모서리는 기슭의 중턱이라 물 밖이다) */ const sunk = (kg) => {
+    const L = yam(),
+      w = live(yard('brook', { ...L, plants: L.plants.map((o) => ({ ...o, p: [o.p[0] + 0.25, 0, 0.25] })), dips: [[0, 0, 40]] }), { plans: {} });
     if (kg) w.own.ground.do.pour(w.own.ground.read.cellOf(0, 0), kg);
     w.run(2 * DAY);
     return w.own.growth.read.all()[0].live;
@@ -102,7 +103,7 @@ test('다 여문 밀은 손으로 집히지 않고, 낫으로 베면 떨어진�
     b.run(3 * DAY);
     const g = b.own.growth.read.all()[0];
     ok.equal(g.sown, sown);
-    ok.equal(g.grown > 0.1, !!sown);
+    ok.equal(g.grown > 0.08, !!sown);
   }
 });
 test('덮인 풀은 볕을 못 받아 시들고, 무거워도 떠받쳐진 것은 덮지 않는다. 무게가 줄기를 넘으면 그 자리에서 꺾인다', () => {

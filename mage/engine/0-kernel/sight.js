@@ -3,7 +3,6 @@
 // 막는 것 하나는 shape.js 의 상자다. 누구의 무엇인지 모른다
 import { bulk } from './body.js';
 import { pow } from './num.js';
-const sq = (x) => x * x;
 const CELL = 2;
 const each = (b, f) => {
   for (let i = Math.floor((b.c[0] - b.e[0]) / CELL); i <= Math.floor((b.c[0] + b.e[0]) / CELL); i++) for (let j = Math.floor((b.c[2] - b.e[2]) / CELL); j <= Math.floor((b.c[2] + b.e[2]) / CELL); j++) f(i * 4096 + j);
@@ -299,15 +298,9 @@ export const hides = (L, eye, p) => {
   }
   return false;
 };
-// 그 점의 밝기. 0 캄캄 ~ 1 한낮. light { sky 하늘의 밝기, fires [{ p, W 세기 }] }, open 하늘이 드는 몫
-export const bright = (light, p, open = 1) => {
-  let v = light.sky * (0.25 + 0.75 * open);
-  for (const f of light.fires) v += f.W / (4000 * (0.3 + sq(f.p[0] - p[0]) + sq(f.p[1] - p[1]) + sq(f.p[2] - p[2])));
-  return v > 1 ? 1 : v;
-};
-// 이만한 것이 이 거리에서 이 밝기에 보이나. 어두울수록 커 보여야 한다
+// 이만한 것이 이 거리에서 이 밝기에 보이나. b 눈이 한낮의 얼마만큼 가르나 0 ~ 1(light 의 eyes). 덜 가를수록 커 보여야 한다
 export const NEED = 0.02;
-export const catches = (d, size, b) => b > 0.004 && size / Math.max(0.2, d) > NEED / Math.min(1, 0.12 + b * 1.6);
+export const catches = (d, size, b) => size * b > NEED * Math.max(0.2, d);
 // 바닥을 세는 칸(m)과 바닥이 보이는 가장 먼 데(m) · 땅에서 이만큼 오를 때마다 딴 층이다(m). 다락의 것은 그 밑의 방만큼 어둡지 않다
 const FLOOR = 2,
   STOREY = 2;

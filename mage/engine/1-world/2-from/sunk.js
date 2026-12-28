@@ -1,6 +1,7 @@
 // 무엇이 얼마나 잠겼나. 땅에 고인 물이든 그릇에 담긴 물이든 같은 셈이다. 띄우고 미는 힘도, 젖는 것도, 식는 것도, 꺼지는 불도, 막히는 숨도 여기 하나를 읽는다
 import { breath, CHEST } from '../../0-kernel/body.js';
 import { PACK } from '../../0-kernel/mash.js';
+import { nowOf } from '../../0-kernel/force.js';
 import { cbrt, spin } from '../../0-kernel/shape.js';
 // 물낯을 이만큼마다 본다(m): 땅의 한 칸
 const STEP = 0.5;
@@ -10,11 +11,16 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
     /* 흘러 고이는 것 */ liquid = (o) => things.visc(o.k) !== undefined;
   // 물이 못 드는 속의 부피(L). 성긴 천으로 된 것에는 샌다
   const dry = (k) => (mat(things.of(k).kind).soft ? 0 : (things.cave(k)?.L ?? 0));
+  // 그것의 살이 차지하는 부피(㎥). 재질의 빽빽함에는 그 재질의 숨은 구멍까지 들어 있다. 무엇으로 된 재질인지 안 적힌 것(날것)은 저마다의 성분이 정한다
+  const flesh = (o) => {
+    const of = mat(o.kind).of ? null : things.made(o);
+    return of ? things.dry(o.k) * Object.entries(of).reduce((s, [n, v]) => s + v / truth.stuff[n].dens, 0) : things.form(o.k).solid * o.n;
+  };
   // 물을 밀어내는 부피(㎥): 벽과, 물이 안 든 속. 몸은 물속에서 숨이 다한 만큼 허파에 물이 차 덜 밀어낸다. 진 짐은 짐이 저마다 밀어낸다
   const bulk = (k) => {
     const o = things.of(k),
       b = bodies.of(k);
-    return b ? (things.kg(k) / mat(o.kind).dens) * (1 - (CHEST * breath(b.gasp, time.now()).v) / 100) : things.form(k).flows ? o.n / mat(o.kind).dens : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
+    return b ? (things.kg(k) / mat(o.kind).dens) * (1 - (CHEST * breath(b.gasp, time.now()).v) / 100) : things.form(k).flows ? o.n / mat(o.kind).dens : flesh(o) + (dry(k) * o.n) / 1000;
   };
   // 물을 밀어내는 덩이들. 제 자리에서 잰 상자마다 다 잠기면 밀어내는 부피 m3. 속이 빈 그릇은 바닥과 벽이 따로가 아니라 겉이 한 덩이로 민다
   const hulls = (k) => {
@@ -128,7 +134,21 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
       .map((o) => (o.at.in === k && dry(k) ? 0 : whole(o.k) / (o.at.hand?.length || 1)))
       .sort((a, b) => a - b)
       .reduce((s, v) => s + v, bulk(k));
+  // 그릇 h 에 고인 물에 점 p 의 위로 닿나 { pot 그릇, of 물의 번호들, kind, hard, dens, deep, kg, p 그 위의 물낯, R 입의 반지름, c 입의 가운데 [x, z], free 물낯에서 입까지(m) }. 물이 없거나 p 가 그 속이 아니면 null
+  const pond = (h, p) => {
+    const W = things.cave(h) && inside(h),
+      q = W && things.cave(h);
+    if (!W?.A) return null;
+    const w = things.at(h, time.now()),
+      c = spin(w.q, q.rim).map((v, i) => v + w.p[i]),
+      R = Math.sqrt(q.mouth / 3.1416),
+      y = c[1] - (q.top - q.low) + W.deep;
+    return (p[0] - c[0]) * (p[0] - c[0]) + (p[2] - c[2]) * (p[2] - c[2]) > R * R || p[1] > y + 0.01
+      ? null
+      : { pot: h, of: W.of, kind: things.of(W.of[0]).kind, hard: nowOf(mat(things.of(W.of[0]).kind)).hard, dens: W.dens, deep: W.deep, kg: W.of.reduce((s, k) => s + things.of(k).n, 0), p: [p[0], y, p[2]], R, c: [c[0], c[2]], free: Math.max(0, c[1] - y) };
+  };
   return {
+    pond,
     /* 땅에 내리는 물의 빽빽함 */ WATER: mat(known.ground.rain).dens,
     sunk,
     hulls,
