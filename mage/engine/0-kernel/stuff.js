@@ -64,15 +64,16 @@ export const warmsUp = (m, rot = 0) => m.warms.food * (1 - rot) + rot * m.wanes 
 export const free = (m, water) => (water <= 1e-9 ? 0 : m.bind ? water / (water + m.bind) : 1);
 // 앞니가 부수는 단단함(Pa). 앞니의 힘 150N을 이 끝 30㎟에. 잠정
 export const TEETH = 5e6;
-// 이보다 굵은 알갱이는 속이 겉껍질에 갇혀 삭지 않고 나온다(m). 잠정
-const LOCK = 0.001,
-  /* 눈 것의 넷에 셋은 물이다(Rose 2015: 물 75%) */ STOOL = 4,
+// 알갱이의 속이 드러난 몫. 이보다 굵으면 속이 겉껍질에 갇힌다(m): 삼켜도 삭지 않고 나오고, 이겨도 붙지 않는다. 잠정
+const LOCK = 0.001;
+export const opens = (d) => 1 / (1 + d / LOCK);
+const /* 눈 것의 넷에 셋은 물이다(Rose 2015: 물 75%) */ STOOL = 4,
   /* 다 썩은 것 1kg이 앓게 하는 만큼. 잠정 */ FOUL = 100;
 // 삼킨 것 1kg(싱싱할 때의)에서 몸이 얻는 것 { kcal, harm, left 남아 나오는 kg }. s 지금의 상태(spent 는 몸이 벌써 빼 먹은 만큼), coarse 알갱이가 굵고 단단한 만큼(0이면 이로 부순다)
 export const meal = (m, s, coarse = 0) => {
   const b = (1 - (s.burnt ?? 0)) * (1 - (s.spent ?? 0)),
     r = s.rot ?? 0,
-    open = 1 / (1 + coarse / LOCK);
+    open = opens(coarse);
   let kcal = 0,
     left = 0;
   for (const [x, q] of m.rows) {

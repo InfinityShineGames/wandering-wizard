@@ -14,13 +14,26 @@ export const SHIFT = 1.25;
 export const MOUTH = { stand: 0.9, sit: 0.42, kneel: 0.58, crawl: 0.22, lie: 0.1 };
 // 떠서 버티다 이만큼 지치면 허우적거리는 것이 겉으로 보인다. 잠정
 export const FLAIL = 85;
-// 숨을 못 쉬고 숨지기까지(분). 가만히 있는 몸에 든 산소로 견디는 만큼
-export const DEAD = 4;
-// 숨이 모자란 만큼 0 ~ 100. 못 들이는 동안 차고, 트이면 풀린다: 여느 어른이 있는 힘껏 들이쉬면 가만히 있을 때의 열 곱절을 들인다(최대 산소 섭취 10 MET 안팎). 다 풀리는 데 반 분쯤이다
-// gasp { v 모자란 만큼, t 그때, r 1초에 느는 만큼 }. 바뀐 때를 적으므로 언제 물어도 같다
-export const LACK = 100 / (DEAD * 60),
-  FILL = -9 * LACK;
-export const breath = (gasp, t) => Math.max(0, Math.min(100, gasp.v + gasp.r * (t - gasp.t)));
+// 숨. 몸이 지닌 산소는 몸무게를 따르고, 태우는 만큼 준다. 못 들이는 동안 그만큼 모자라고, 트이면 풀린다
+// 1kg이 숨을 안 쉬고 태울 수 있는 힘(kcal). 산소로 18mL쯤이다: 허파와 피와 살에 지닌 1.5L(70kg) 가운데 쓸 수 있는 만큼(생리학 교과서의 값을 기억으로 적음. 잠정). 가만히 깨어 있는 63kg이 네 분을 버틴다
+const AIR = 0.087,
+  /* 여느 어른이 있는 힘껏 들이쉬면 가만히 있을 때의 열 곱절을 들인다(최대 산소 섭취 10 MET 안팎) */ GASP = 10;
+// 한 시간에 kcal 를 태우는 kg 의 몸이 1초에 { lack 막혔을 때 모자라 가는 만큼, fill 트였을 때 풀리는 만큼 }. 0 ~ 100 은 제 몸이 지닌 산소의 몫이다. 가벼운 몸은 제 무게에 견주어 많이 태워 빨리 모자란다
+export const breathes = (kg, kcal) => ((v) => ({ lack: v, fill: (1 - GASP) * v }))((100 * kcal) / 3600 / (AIR * kg));
+// gasp { v 모자란 만큼, t 그때, r 1초에 느는 만큼, then 앞으로 바뀔 때마다 [때, 그때부터의 r] }. 바뀌는 때를 적으므로 언제 물어도 같다
+// → { v 그때 모자란 만큼, r 그때의 빠르기, hurt 그사이 막혀서 상한 만큼 0 ~ 1 }. 상하는 것은 모자란 만큼의 제곱으로 끝에서 빨라지고, 트인다고 되돌아오지 않는다
+export const breath = (gasp, t) => {
+  let { v, r, t: a } = gasp,
+    hurt = 0;
+  for (const [b, q] of [...(gasp.then ?? []).filter((x) => x[0] < t), [t, null]]) {
+    const w = Math.max(0, Math.min(100, v + r * (b - a)));
+    if (w > v) hurt += (w * w - v * v) / 1e4;
+    v = w;
+    a = b;
+    if (q !== null) r = q;
+  }
+  return { v, r, hurt };
+};
 // 배에 들어가는 양(L). 60kg 어른이 2L, 몸무게를 따른다. 잠정
 export const bellyOf = (kg) => kg / 30;
 // 몸이 지닌 기운과 물과, 견딜 수 있는 찌꺼기. 0 ~ 100 은 저마다 제 몸이 지닌 것의 몫이고, 지닌 것은 몸무게를 따른다

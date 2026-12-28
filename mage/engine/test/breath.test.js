@@ -57,3 +57,55 @@ test('다 모자라면 숨진다. 줄곧 막힌 몸은 네 분 남짓이다', ()
   while (o.b().alive && t < 600) o.w.run(5), (t += 5);
   assert.ok(t >= 240 && t <= 305, '숨진 때 ' + t);
 });
+// 완만히 깊어지는 물. x 가 클수록 깊고 d cm 에서 멎는다
+const slope = (d) => ground((x) => (x > 0 ? -Math.min(d, 40 * x) : 0), (x) => (x > 0 ? Math.min(d, 40 * x) : 0)),
+  under = (w, key) => w.bench.from.float.under(w.k(key), w.own.time.read.now()),
+  /* 잠긴 초부터 more 초 뒤에 모자란 만큼 */ since = (w, key, more) => {
+    let t0 = -1;
+    for (let i = 1; i < 200; i++) {
+      w.run(1);
+      if (t0 < 0 && under(w, key)) t0 = i;
+      if (t0 >= 0 && i === t0 + more) return Math.round(w.bench.sense.near(w.k(key)).self.g.breath * 10) / 10;
+    }
+    return null;
+  },
+  B = { hunger: 10, thirst: 10, tired: 10, sleepy: 10 },
+  grip = (p, face) => ({ act: { do: 'join', how: 'grip', what: { p, face } } }),
+  go = (p) => ({ act: { do: 'go', path: [p], pace: 1 } });
+test('입이 어디로 가나를 따라 막힌다: 안긴 아이도, 기어서 물속을 지나는 몸도 잠긴 그때부터다', () => {
+  const child = (s) => since(world([man(1, [0, 0, 0], { body: B, strong: 20 }), man(2, [0, 0, 0.5], { tall: 0.6, kg: 6, age: 1, body: { ...B, tired: 99 } })], [], { 1: [[grip([0, 0, 0.5], 2), go([3, -0.8, 0]), pose('lie'), rest(1e6)]], 2: [[rest(1e6)]] }, { ground: slope(80), more: { top: { start: 36000 + s } } }), 2, 25),
+    crawl = (s) => since(world([man(1, [-1, 0, 0], { kg: 63, body: { ...B, tired: 99 } })], [], { 1: [[pose('crawl'), go([6.5, -0.6, 0]), rest(1e6)]] }, { ground: slope(60), more: { top: { start: 36000 + s } } }), 1, 14);
+  for (const [run, least] of [[child, 10], [crawl, 5]]) {
+    const L = [0, 15, 30, 45].map(run);
+    assert.ok(Math.min(...L) > least && Math.max(...L) - Math.min(...L) < 1, JSON.stringify(L));
+  }
+});
+test('지나가는 동안만 막힌다: 물속을 기어 건너면 나온 뒤에 풀린다', () => {
+  const pit = ground((x) => (x > 0 && x < 3 ? -60 : 0), (x) => (x > 0 && x < 3 ? 60 : 0)),
+    w = world([man(1, [-1, 0, 0], { body: { ...B, tired: 99 } })], [], { 1: [[pose('crawl'), go([5, 0, 0]), rest(1e6)]] }, { ground: pit });
+  let top = 0;
+  for (let i = 0; i < 59; i++) w.run(1), (top = Math.max(top, w.bench.sense.near(w.k(1)).self.g.breath));
+  assert.ok(top > 1 && top < 20, '가장 모자랐던 때 ' + top);
+  w.run(30);
+  assert.equal(w.bench.sense.near(w.k(1)).self.g.breath, 0);
+});
+test('막혀서 상한 것은 앓던 몸이든 아니든, 두 번이면 두 번만큼 쌓인다', () => {
+  const run = (n, sick) => {
+    const o = pool(60, [...Array.from({ length: n }, () => [pose('lie'), rest(120), pose('stand'), rest(120)]).flat(), rest(1e6)], { body: { ...SUNK, sick } });
+    const a = o.b().sick;
+    o.w.run(n * 246);
+    return o.b().sick - a;
+  };
+  const one = run(1, 0);
+  assert.ok(one > 10, String(one));
+  for (const [n, sick] of [[1, 40], [2, 0], [3, 0]]) assert.ok(Math.abs(run(n, sick) - n * one) < 0.15 * n * one, `${n}번 ${sick}: ${run(n, sick)} 한 번 ${one}`);
+});
+test('가벼운 몸은 제 무게에 견주어 많이 태워 빨리 모자란다', () => {
+  const run = (kg, tall) => {
+    const w = world([man(1, [0, -0.6, 0], { tall, kg, body: { ...B, tired: 99 } })], [], { 1: [[pose('lie'), rest(1e6)]] }, { ground: ground(() => -60, () => 60) });
+    w.run(63);
+    return Math.round(w.bench.sense.near(w.k(1)).self.g.breath);
+  };
+  const L = [[6, 0.65], [18, 1.05], [63, 1.7], [126, 1.9]].map(([kg, tall]) => run(kg, tall));
+  /* 한 분 동안 모자란 만큼. 열 배 무거우면 1.8배쯤 오래 버틴다(4분의 1제곱) */ assert.ok(L.every((v, i) => !i || v < L[i - 1]) && L[0] / L[2] > 1.5 && L[0] / L[2] < 2.1, JSON.stringify(L));
+});
