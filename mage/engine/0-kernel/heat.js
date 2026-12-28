@@ -177,16 +177,12 @@ export const settle = (N, L, air, sec) => {
     }
     return t;
   };
-  for (let r = 0; r < 80; r++) {
-    let most = 0;
-    const next = N.map((n, i) => {
-      if (n.fix) return n.T;
-      const t = solve(i);
-      most = Math.max(most, Math.abs(t - T[i]));
-      return t;
-    });
+  /* 저와 닿은 것이 앞 차례에 안 움직였으면 다시 풀 것이 없다 */ let moved = N.map((n) => !n.fix);
+  for (let r = 0; r < 80 && moved.includes(true); r++) {
+    const go = moved.map((m, i) => !N[i].fix && (m || of[i].some(([j]) => moved[j]))),
+      next = N.map((_, i) => (go[i] ? solve(i) : T[i]));
+    moved = next.map((t, i) => Math.abs(t - T[i]) >= 1e-3);
     T = next;
-    if (most < 1e-3) break;
   }
   /* 마지막에 오간 열로 온도를 정한다. 그래서 합이 맞는다 */ return N.map((n, i) => {
     const f = flow(i, T[i]),

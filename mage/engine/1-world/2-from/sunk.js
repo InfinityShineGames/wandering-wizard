@@ -14,7 +14,7 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
   const bulk = (k) => {
     const o = things.of(k),
       b = bodies.of(k);
-    return b ? (things.kg(k) / mat(o.kind).dens) * (1 - (CHEST * breath(b.gasp, time.now()).v) / 100) : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
+    return b ? (things.kg(k) / mat(o.kind).dens) * (1 - (CHEST * breath(b.gasp, time.now()).v) / 100) : things.form(k).flows ? o.n / mat(o.kind).dens : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
   };
   // 물을 밀어내는 덩이들. 제 자리에서 잰 상자마다 다 잠기면 밀어내는 부피 m3. 속이 빈 그릇은 바닥과 벽이 따로가 아니라 겉이 한 덩이로 민다
   const hulls = (k) => {
