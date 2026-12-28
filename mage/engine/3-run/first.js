@@ -42,7 +42,7 @@ export const make = ({ known, truth, mind, from }) => {
         most = 0;
       if (p)
         known.first.forEach((o, i) => {
-          if (i === e.of || !SPOT[i] || known.kinds[o.kind].flows || Math.abs(o.at.p[0] - p[0]) > 0.6 || Math.abs(o.at.p[2] - p[2]) > 0.6) return;
+          if (i === e.of || !SPOT[i] || (known.kinds[o.kind].flows && !o.shape) || Math.abs(o.at.p[0] - p[0]) > 0.6 || Math.abs(o.at.p[2] - p[2]) > 0.6) return;
           const n = AROUND.filter(([x, z]) => SPOT[i][0].some((b) => chord(b, [p[0], p[1] + 0.02, p[2]], [x, 0, z], 0.9))).length;
           if (n > most) {
             most = n;
