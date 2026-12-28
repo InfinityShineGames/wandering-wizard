@@ -117,8 +117,8 @@ export const make = (C, M, X, R) => {
   const able = (m, key) => ((n, w) => ((c, all) => (c === null ? all : akin(m, n) * c + (1 - akin(m, n)) * all))(A.can(n, w), A.canLike(n, w)))(+key.split(' ')[1], key[0]);
   // 그것이 느낌 g 에 어떨지 모르는 만큼. 많이 겪은 것일수록, 안 될 줄 아는 것일수록 작다
   const dim = (m, key, g) => able(m, key) * unsure(once(m, 'dim ' + key, () => cue(m, key, 1)), g, how(m));
-  /* x 만큼 h 시간에 걸쳐 해 보면 그 모르는 폭 가운데 드러나는 몫 */
-  /* 바닥에 가 있는 느낌은 더 풀리는지 느낄 수 없다. 남은 만큼만 드러난다(credit 의 blind 와 같다) */ const bares = (m, key, g, x, h) => Math.min(1, (m.self.g[g] ?? 0) / dim(m, key, g)) * shows(once(m, 'dim ' + key, () => cue(m, key, 1)), g, x, h, how(m));
+  /* x 만큼 h 시간에 걸쳐 더 해 보면 그 모르는 폭 가운데 드러나는 몫. 해 보고 아직 돌아보지 않은 만큼은 곧 드러날 것이라, 그 위에 더 드러날 만큼만이다. 바닥에 가 있는 느낌은 더 풀리는지 느낄 수 없다. 남은 만큼만 드러난다(credit 의 blind 와 같다) */
+  const bares = (m, key, g, x, h) => ((c, was) => Math.min(1, (m.self.g[g] ?? 0) / dim(m, key, g)) * (shows(c, g, was + x, h, how(m)) - (was > 0 ? shows(c, g, was, h, how(m)) : 0)))(once(m, 'dim ' + key, () => cue(m, key, 1)), m.ep?.sum[key] ?? 0);
   // 느낌 g 를 풀 것을 찾아 나서면 얼마 만에 찾나(분). 찾아본 만큼 겪은 것으로 바뀐다
   const search = (m, g) => ((h) => (h ? (SEEK + h.min) / (1 + h.got) : SEEK))(m.hunt[g]);
   // 거기를 old 분 만에 다시 보면 느낌 g 를 풀 것이 새로 있을 만큼 0 ~ 1. 오래 안 본 데일수록 크고, 여태 다시 보고도 못 찾은 때(saw)가 쌓일수록 작다. 하루보다 오래된 것은 다 같다
