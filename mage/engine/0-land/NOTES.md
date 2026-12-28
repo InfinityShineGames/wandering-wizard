@@ -117,7 +117,7 @@
 - `HEARTH` → 버림. 화덕의 세기와 밖으로 나가는 열은 둘러싼 돌의 모양과 재질에서 센다
 - `ROTS` → `truth.rots`(`at` `of` `to` `part` `keep` `wash`)
 - `HENS` → `truth.beasts`의 닭 여섯. 고양이 둘은 코드에 있던 것이다
-- `WEATHER` → `truth.sky`. 하늘은 이름이 아니라 이어지는 양이라(`0-kernel/air.js`) 땅마다 적는 것은 넷이다: `air` 하루의 기온(한낮 · 한밤), `steep` 기압이 기운 쪽과 폭(100km에 hPa), `damp` 바깥에서 실려 오는 공기의 물기(이슬점의 가운데와 폭), `wet` 바깥 공기가 더 축축한 철(며칠부터 며칠까지, 몇 도). 얼마나 자주 얼마나 세게 오나는 적지 않는다. 땅과 물낯에서 오른 물, 실려 온 물, 비탈(`ground`의 높이에서)로 솟는 만큼이 정한다. 옛 자료의 비 오던 몫과 세기에 맞춘 수는 없다
+- `WEATHER` → `truth.sky`. 하늘은 이름이 아니라 이어지는 양이라(`0-kernel/air.js`) 땅마다 적는 것은 넷이다: `air` 하루의 기온(한낮 · 한밤), `steep` 기압이 기운 쪽과 폭(100km에 hPa), `damp` 바깥에서 실려 오는 공기의 물기(이슬점의 가운데와 폭. 네 땅이 같다: 서울 5월의 습도 60%를 이 기온으로 옮긴 9.1도), `wet` 바깥 공기가 더 축축한 철(며칠부터 며칠까지, 몇 도). 얼마나 자주 얼마나 세게 오나는 적지 않는다. 땅과 물낯에서 오른 물, 실려 온 물, 비탈(`ground`의 높이에서)로 솟는 만큼이 정한다. 옛 자료의 비 오던 몫과 세기에 맞춘 수는 없다
 - `WATER` → `half` `cell` → `ground.N` `C`, `pour` → 버림(하늘의 물에서 나온다), `draws` → `truth.ground.draws`. `key` `by` `as` 화면의 말
 - `JOIN` → `rod` `big` `mat` → 장대 · 들보의 모양, `kinds`의 `spread`, `truth.kinds`의 `sheet`, `truth.mats`의 `hold` `stiff`. `cord` → `truth.kinds.끈.tie`, `soil` → `truth.ground.grip`, `gust` → 버림(기압의 기울기와 소나기의 찬 바람에서 나온다), `tool`의 맨손 → `truth.ground.hand`. `step` 버림(디딤나무의 모양과 키에서 나온다). `dig`와 `tool`의 연장 이름 버림(날의 모양에서 나온다). `key` `as` 화면의 말
 - `NEWS`의 `drift` → `truth.carried`. **날짜를 버리고 하루 0.8알로 고르게 적었다**: 며칠째에 떠온다고 정해 둔 것이었다

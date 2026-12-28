@@ -39,7 +39,7 @@ test('하늘은 건너뛰지 않는다: 바람도 구름도 반 시간 앞에서
   for (const l of LAND_NAMES) {
     const { L } = roll(skyData(l)),
       near = (f) => L.slice(1).reduce((s, o, i) => s + Math.abs(f(o) - f(L[i])), 0) / L.reduce((s, o, i) => s + Math.abs(f(o) - f(L[(i * 7919 + 1003) % L.length])), 0);
-    /* 앞뒤 반 시간의 차이가 아무 때나 둘을 고른 차이의 열에 넷보다 작다 */ for (const k of ['wind', 'veil', 'rain']) ok.ok(near((o) => o[k]) < 0.4, `${l} ${k} ${near((o) => o[k])}`);
+    /* 앞뒤 반 시간의 차이가 아무 때나 둘을 고른 차이의 열에 넷보다 작다. 소나기는 한 덩이가 반 시간이면 지나므로 비는 절반까지 본다 */ for (const [k, most] of [['wind', 0.4], ['veil', 0.4], ['rain', 0.5]]) ok.ok(near((o) => o[k]) < most, `${l} ${k} ${near((o) => o[k])}`);
   }
 });
 test('물기가 많은 땅에 비가 잦고, 기압이 낮은 데에 비와 센 바람이 함께 온다', () => {
@@ -102,7 +102,7 @@ test('젖은 땅의 하늘은 축축하고 구름과 비가 잦다. 메마른 �
 });
 test('바람이 타고 오르는 비탈에 비가 더 온다. 평평하거나 바람이 내려가는 데는 그렇지 않다', () => {
   const D = skyData('river'),
-    /* 바람이 늘 한쪽에서 분다 */ A = { ...D, steep: { ...D.steep, spread: 0.15 }, damp: { mean: 11, spread: 2.5 } },
+    /* 여느 바람이 늘 한쪽에서 분다 */ A = { ...D, steep: { mean: D.steep.mean.map((v) => v * 2), spread: 0.15 }, damp: { mean: 11, spread: 2.5 } },
     { dir } = windOf({ p: 0, g: A.steep.mean }),
     [down, flat, up] = [-0.2, 0, 0.2].map((k) => roll(A, 200, { rises: 3, tilt: dir.map((v) => v * k) }).L.reduce((s, o) => s + o.rain, 0));
   ok.ok(up > 1.15 * flat && up > 1.15 * down, String([down, flat, up]));
@@ -119,4 +119,10 @@ test('시험이 쓰는 머무는 하늘은 시킨 만큼 오고 분다', () => {
     for (let i = 0; i < 96; i++) S = pass(S, A, { T: 17, high: 0 }, 0.5, () => 0);
     ok.ok(Math.abs(rainOf(S) - (o.rain ?? 0)) < 0.05 && Math.abs(windOf(S).v - (o.wind ?? 4.5)) < 0.05 && (o.rain || Math.abs(coverOf(S) - (o.cover ?? 0)) < 0.02), JSON.stringify([o, rainOf(S), windOf(S), coverOf(S)]));
   }
+});
+test('책의 비: 습도 60%인 봄날의 판판한 땅에 한 달 70 ~ 140mm가 오고, 비 오는 때는 스물에 하나에서 여덟에 하나다', () => {
+  const { L } = roll(skyData('sky'), 600, { rises: 3 }),
+    month = (L.reduce((s, o) => s + o.rain / 2, 0) / 600) * 30.4,
+    often = share(L, (o) => o.rain > 0);
+  ok.ok(month > 70 && month < 140 && often > 0.05 && often < 0.125, `${month} ${often}`);
 });

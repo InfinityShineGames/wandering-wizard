@@ -58,7 +58,8 @@ export const make = (read, submit, truth, known) => {
     /* 공기에 든 물은 이슬이 맺히는 온도가 말한다 */ const has = steamy(Math.min(air, sky.dew(time.now()))),
       v = shut ? 0 : sky.wind() * from.breeze.open(top),
       /* 데워진 것은 드는 열이 김으로 바꿀 만큼까지만 */ most = PAN * (1 + GUST * v) * (steamy(air) - has) + (HOT * Math.max(0, T - air) * 86400) / STEAM,
-      E = Math.min(most, leak * PAN * (1 + GUST * v) * (free(m, things.damp(o.k)) * steamy(T) - has)) * (shut ? SHUT : 1),
+      E0 = Math.min(most, leak * PAN * (1 + GUST * v) * (free(m, things.damp(o.k)) * steamy(T) - has)) * (shut ? SHUT : 1),
+      /* 공기에 닿은 물이 마른다. 겉이 젖은 만큼은 속의 물이 공기에 안 닿는다 */ E = E0 > 0 ? E0 * (1 - (o.s.wet ?? 0)) : E0,
       a = (E * f.skin * TEN) / 86400 / (f.kg * (1 - (o.s.burnt ?? 0)) * m.sap);
     return a <= 0 ? Math.max(a, -s) : Math.min(1 - s, 1 / (1 / a + 1 / deep));
   };

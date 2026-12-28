@@ -210,6 +210,17 @@ test('볕에 넌 나물은 마르고, 비가 오거나 그릇에 담기면 안 �
   ok.ok(sun > 0.4, String(sun));
   ok.ok(run(1) < 0.05 && run(0, 1) < 0.1);
 });
+test('겉이 젖은 만큼은 속의 물이 안 나간다. 겉의 물이 다 마르면 속이 마르기 시작한다', () => {
+  const run = (wet) => {
+    const w = live(yard('river', { first: [{ kind: '나물', at: { p: [1, 0, 0] }, s: { wet } }] }), { plans: {} }),
+      L = [];
+    for (let i = 0; i < 6; i++) w.run(3600), L.push(w.all('나물')[0].s.sere ?? 0);
+    return L;
+  };
+  const [dry, half, full] = [0, 0.5, 1].map(run);
+  ok.ok(dry[0] > half[0] && half[0] > full[0], String([dry, half, full]));
+  /* 늦었을 뿐, 다 마른 뒤에는 똑같이 마른다 */ ok.ok(full[5] - full[4] > 0.5 * (dry[3] - dry[2]), String([dry, half, full]));
+});
 test('젖은 가지와 옷은 볕에 마르고, 물에 담긴 것은 마르지 않는다', () => {
   const w = live(yard('brook', { first: [{ kind: '나뭇가지', at: { p: [0, 0, 0] }, s: { wet: 1 } }, { kind: '옷', at: { p: [2, 0, 0] }, s: { wet: 1 } }, { kind: '대야', at: { p: [4, 0, 0] } }, { kind: '개울물', n: 3, at: { in: 2 } }, { kind: '옷', at: { in: 2 }, s: { wet: 1 } }] }), { plans: {} }),
     kg = w.kg();
