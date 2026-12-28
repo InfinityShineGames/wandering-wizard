@@ -26,7 +26,7 @@ test('마신 물은 몸에 남거나 오줌과 숨으로 나간다. 몸과 배�
   /* 숨과 살로 스며 나간 것은 가만히 있는 어른이 여섯 시간에 0.2kg 안팎이다 */ const air = was.kg + 1.5 - w.f().kg - w.gut();
   ok.ok(w.b().g.thirst < 15 && w.gut() > 0.3 && air > 0.1 && air < 0.5, JSON.stringify([w.b().g, w.gut(), air]));
   w.run(0.3 * 3600);
-  /* 볼일을 보면 배에 있던 만큼이 몸 밖에 있다 */ const dung = w.T.all().filter((o) => o.kind === '똥오줌' && o.at.gut === undefined).reduce((s, o) => s + w.T.kg(o.k), 0);
+  /* 볼일을 보면 배에 있던 만큼이 몸 밖에 있다 */ const dung = w.T.all().filter((o) => o.kind === '뒷거름' && o.at.gut === undefined).reduce((s, o) => s + w.T.kg(o.k), 0);
   ok.ok(dung > 0.3 && w.gut() < 0.05 && w.b().g.full < 10, JSON.stringify([dung, w.gut(), w.b().g.full]));
   ok.ok(w.even() < 1e-6);
 });
