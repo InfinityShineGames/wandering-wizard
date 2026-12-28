@@ -87,7 +87,6 @@ export const make = (read, submit, truth, known) => {
       E: [...(w.soil.S > 1e-9 ? [[w.soil.S / (Ri + w.soil.R + from.mantle.EARTH), w.earth]] : []), ...(w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [])],
       W: bodies.of(o.k) ? (w.Q ?? 0) : G ? G.W : Math.min(x.fire * /* 불길은 드러난 데에만 닿는다 */ Math.min(R.A * R.part, w.open) * SIDE, TAKES * x.all),
       /* 불 쪽인 겉의 몫 */ lit: bodies.of(o.k) ? (w.Q > 0 ? from.mantle.lit(o.k).lit / R.A : 1) : G ? Math.max(1e-3, Math.min(1, G.lit / R.A)) : R.part,
-      ...(bodies.of(o.k) ? {} : { peak: x.peak }),
       /* 불을 쬐는 동안은 불 쪽이 도로 안 젖는다(W/㎡). 잠정 */ warms: x.q * SIDE > 24,
     };
   };
@@ -177,7 +176,7 @@ export const make = (read, submit, truth, known) => {
           if (q < 1) (n.rest.src ??= []).push([y, w.what]), (n.rest.by ??= []).push(from.face.leaves(y.k, T, 1 - q, f, w));
         }
         /* 물이 있는 동안은 끓는 온도에서 머물고, 넘치는 열은 그 물을 김으로 만든다 */ const kg = sum(n.L.map((y) => (pure(y) ? y.n : things.sips(y.k) * (y.s.wet ?? 0) + (n.L.length === 1 || soupy(y) ? things.own(y.k) : 0))));
-        /* 녹고 어는 동안에도 그 온도에 머문다. 껍질이 지닌 만큼만 여기서 바뀌고, 나머지는 속의 칸에서 */ const melts = b?.alive ? [] : n.L.flatMap((y) => melting(y, 1 - deep(y) / Math.max(1, things.warmth(y.k)), (n.span = spans(n, air)))),
+        /* 녹고 어는 동안에도 그 온도에 머문다. 껍질이 지닌 만큼만 여기서 바뀌고, 나머지는 속의 칸에서 */ const melts = n.L.flatMap((y) => melting(y, 1 - deep(y) / Math.max(1, things.warmth(y.k)), (n.span = spans(n, air)))),
           stay = (f) => [...melts.map((q) => ({ ...q, J: q.J * f, in: q.in * f })), ...(kg > 1e-6 ? [{ at: 100, J: kg * f * latent(100), in: 0, boils: 1 }] : [])].sort((a, b) => a.at - b.at);
         if (kg > 1e-6 || melts.length) n.stay = stay(n.part ?? 1);
         if (n.stay && n.rest) n.rest.stay = stay(1 - n.part);
@@ -213,7 +212,7 @@ export const make = (read, submit, truth, known) => {
         L.push({ i, j: N.length, G: G * (n.lat ?? 1) });
         if (n.rest) L.push({ i: n.rest, j: N.length, G: G * (1 - n.lat) });
         for (const [y] of In) ate.push([y, N.length]);
-        N.push({ o: x, inner: 1, ...(b?.alive ? {} : { stay: melting(x, c / things.warmth(x.k), n.span ?? spans(n, air)) }), T: (c * T0 + sum(In.map(([, w, T]) => w * T))) / all, C: all, A: 0, W: b?.alive ? b.warm * (1 - LUNG) : 0 });
+        N.push({ o: x, inner: 1, stay: [...melting(x, c / things.warmth(x.k), n.span ?? spans(n, air)), ...In.flatMap(([y, , T1]) => melting(y, 1, [Math.min(T1, T0), Math.max(T1, T0)]))].sort((p, q) => p.at - q.at), T: (c * T0 + sum(In.map(([, w, T]) => w * T))) / all, C: all, A: 0, W: b?.alive ? b.warm * (1 - LUNG) : 0 });
       }
     });
     /* 적어 둔 것은 옷마다 가운데 온도 하나다. 데마다 다른 온도의 모양은 지금 놓인 데에서 오래 머물 때의 것이고, 가운데는 적어 둔 그대로다 */ if (N.some((n) => n.parts)) {

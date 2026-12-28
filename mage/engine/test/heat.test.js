@@ -74,10 +74,11 @@ test('추운 밤 곁에 둔 달군 돌은 몸을 덥히고, 찬 돌은 덥히지
   ok.ok(heat(hot.w, '큰돌') < 500);
 });
 test('달군 돌에 살을 대면 데고, 천으로 싼 것은 안 데고도 덥다', () => {
-  const stone = (x) => ({ kind: '덩이돌', at: { p: [0.26 + x, 0, 0] } }),
-    bare = night([stone(0)], [{ heat: 90 }]),
-    wrapped = night([stone(0.02), { kind: '천벽', at: { p: [0.15, 0, 0] } }], [{ heat: 90 }]),
-    none = night([], []);
+  /* 맨살이다. 옷을 입었으면 옷이 막는다 */ const stone = (x) => ({ kind: '덩이돌', at: { p: [0.26 + x, 0, 0] } }),
+    skin = { wears: 0 },
+    bare = night([stone(0)], [{ heat: 90 }], skin),
+    wrapped = night([stone(0.02), { kind: '천벽', at: { p: [0.15, 0, 0] } }], [{ heat: 90 }], skin),
+    none = night([], [], skin);
   ok.ok(bare.hurt > 0 && wrapped.hurt === 0, [bare.hurt, wrapped.hurt].join());
   ok.ok(bare.cold < none.cold - 3 && wrapped.cold < none.cold - 3, [bare.cold, wrapped.cold, none.cold].join());
 });

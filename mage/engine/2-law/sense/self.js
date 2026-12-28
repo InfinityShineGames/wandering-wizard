@@ -1,5 +1,6 @@
 // 제 몸이 느끼는 것
 import { r2, r3 } from './marks.js';
+import { pains, throbs } from '../../0-kernel/harm.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
 export const needs = { read: ['things.pose', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'bodies.of', 'from.feels'] };
 export const make = ({ things, bodies, from }, truth, known, X) => ({
@@ -18,7 +19,8 @@ export const make = ({ things, bodies, from }, truth, known, X) => ({
         g,
         /* 배가 찬 만큼 0 ~ 1 */ belly: r2(from.feels.belly(k)),
         sick: Math.round(b.sick),
-        wounds: b.wounds,
+        /* 상한 데가 욱신거리는 만큼 · 지금 아픈 만큼 0 ~ 100. 뒤의 것에는 닿아 있는 동안만 아픈 것이 든다 */ aches: Math.round(10 * throbs(b)) / 10,
+        pain: Math.round(10 * pains(b)) / 10,
         wet: r2(things.of(k).s.wet ?? 0),
         hands: things.held(k).map((o) => ({ ...X.whole(o, me), ...(o.at.hand.length > 1 ? { with: o.at.hand.length - 1 } : {}) })),
         worn: things.worn(k).map((o) => X.whole(o, me)),

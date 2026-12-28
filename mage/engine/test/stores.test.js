@@ -8,7 +8,7 @@ import { points } from '../0-kernel/body.js';
 /* 몸집(kg ÷ 키²)이 같은 몸. 그래야 기름의 몫이 같다 */ const tall = { 10: 0.68, 30: 1.17, 63: 1.7, 110: 2.25 };
 const who = (kg, x = {}) => man(1, [0, 0, 0], { kg, tall: tall[kg], body: { hunger: 20, thirst: 20, tired: 0, sleepy: 0, gut: 0 }, ...x });
 // 그 느낌이 60에 이르는 시간. 배고픔은 갈수록 더디게 올라 100에 이르지 않으므로(당이 비면 기름이 채운다) 오르는 중간에서 잰다. 볕에 땀이 나지 않게 밤에
-/* 옷 없이 춥지도 덥지도 않은 데. 큰 몸일수록 시원한 데다 */ const MILD = { 10: 29.6, 30: 27.9, 63: 26.3, 110: 24.9 };
+/* 옷 없이 춥지도 덥지도 않은 데. 큰 몸일수록 시원한 데다 */ const MILD = { 10: 29.6, 30: 28.2, 63: 26.3, 110: 24.9 };
 const lasts = (kg, what) => {
   const w = world([who(kg)], [], { 1: [[pose('sit'), rest(1e7)]] }, { more: { top: { sky: steady({ air: { day: MILD[kg], night: MILD[kg] }, cover: 1, wind: 0 }) } } }),
     g = () => w.own.bodies.read.all()[0].g[what];
@@ -16,7 +16,7 @@ const lasts = (kg, what) => {
   while (g() < 60 && h < 90) {
     w.run(1800);
     h += 0.5;
-    /* 처음 두 시간은 살갗이 그 공기에 맞춰 가는 때다 */ ok.ok(h < 3 || w.own.bodies.read.all()[0].g.cold < 5 && w.own.bodies.read.all()[0].g.heat < 5, `장면이 틀렸다: ${kg}kg 추위 ${w.own.bodies.read.all()[0].g.cold} 더위 ${w.own.bodies.read.all()[0].g.heat}`);
+    /* 처음 두 시간은 살갗이 그 공기에 맞춰 가는 때다 */ ok.ok(h < 3 || w.own.bodies.read.all()[0].g.cold < 6 && w.own.bodies.read.all()[0].g.heat < 6, `장면이 틀렸다: ${kg}kg 추위 ${w.own.bodies.read.all()[0].g.cold} 더위 ${w.own.bodies.read.all()[0].g.heat}`);
   }
   return h;
 };

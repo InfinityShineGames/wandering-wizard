@@ -1,5 +1,6 @@
 // 사람과 짐승의 몸만의 값과 하고 있는 몸짓. 자리와 자세와 젖음은 things 에 있다. 뜻도 기억도 성미도 여기 없다
 // 바꾸는 일마다 이름이 있다. 아무 칸이나 고치는 함수는 두지 않는다
+import { illOf, partsOf } from '../../0-kernel/harm.js';
 import { NOON } from '../../0-kernel/sleep.js';
 const freeze = (o) => {
     if (o && typeof o === 'object' && !Object.isFrozen(o)) {
@@ -35,6 +36,7 @@ export const make = ({ warm, flesh } = {}) => {
         sick: 0,
         wounds: {},
         /* 숨이 모자란 만큼(0-kernel/body 의 breath) */ gasp: { v: 0, t: 0, r: 0 },
+        /* 살이 뜨겁거나 찬 것에 닿아 있는 데마다 { w 어디, L 살의 켜마다 온도, D 죽어 간 만큼, t 거기까지 센 초, p 지금의 아픔, … } (2-law/sear) */ sear: {},
         skill: {},
         hands: null,
         feet: null,
@@ -63,8 +65,14 @@ export const make = ({ warm, flesh } = {}) => {
     // 모인 것을 다 셌다. 몸을 데운 것(W)만 남는다
     heats: (k, warm) => mend(k, { warm, burn: { J: 0, out: 0 } }),
     ail: (k, d) => mend(k, { sick: cl(M.get(k).sick + d) }),
-    /* 어떻게 상했든 상한 만큼 아프다. 숨진 몸은 느끼지 못한다 */ hurt: (k, where, d) =>
-      mend(k, { wounds: { ...M.get(k).wounds, [where]: cl((M.get(k).wounds[where] ?? 0) + d) }, ...(M.get(k).alive && d > 0 ? { felt: [...M.get(k).felt.filter((o) => o.what !== 'pain'), { what: 'pain', where, n: Math.round(d * 10) / 10 }] } : {}) }),
+    /* 어떻게 상했든 새로 상한 만큼 아프고, 산 몸은 그만큼 더 앓는다. 숨진 몸은 느끼지 못한다. pain 아픔의 크기를 따로 세는 것이면 그것 */ hurt: (k, where, d, pain = d) => {
+      const b = M.get(k),
+        wounds = { ...b.wounds, [where]: cl((b.wounds[where] ?? 0) + d) },
+        ill = (w) => illOf(partsOf({ wounds: w }));
+      mend(k, { wounds, ...(b.alive ? { sick: cl(b.sick + Math.max(0, ill(wounds) - ill(b.wounds))) } : {}), ...(b.alive && pain > 0 ? { felt: [...b.felt.filter((o) => o.what !== 'pain'), { what: 'pain', where, n: Math.round(pain * 10) / 10 }] } : {}) });
+    },
+    // 살에 닿은 뜨겁고 찬 것들
+    sear: (k, m) => mend(k, { sear: structuredClone(m) }),
     gasp: (k, v, t, r, then) => mend(k, { gasp: { v, t, r, ...(then?.length ? { then } : {}) } }),
     sleep: (k, t) => mend(k, { asleep: t }),
     wake: (k, t) => mend(k, { asleep: 0, wokeAt: t }),

@@ -3,7 +3,7 @@
 import { nowOf } from '../../0-kernel/force.js';
 import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, swing, NOTURN } from '../../0-kernel/shape.js';
 import { carried, handOf } from '../../0-kernel/carried.js';
-import { meal, mix, TEETH, thaws, warmsUp } from '../../0-kernel/stuff.js';
+import { meal, mix, rests, TEETH, thaws, warmsUp } from '../../0-kernel/stuff.js';
 import { fineness, holds, slurry, stands } from '../../0-kernel/mash.js';
 import { stir } from '../../0-kernel/stir.js';
 import { chord } from '../../0-kernel/heat.js';
@@ -333,7 +333,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     if (f.flows) return null;
     if (bonds.of(k).length) return shared(k, g);
     if (f.boxes.length < 2) return null;
-    const q = POS.get(k)?.q ?? NOTURN,
+    const /* 가는 동안에도 지금 기운 채로다. 반듯하다고 보면 엎어진 그릇이 가는 동안만 물을 막아 떴다가 멎으면 가라앉기를 되풀이한다 */ q = POS.get(k)?.q ?? (o.at.way && o.at.q) ?? NOTURN,
       /* 그것에서 본 위쪽 */ v = q[0] || q[2] ? spin([-q[0], -q[1], -q[2], q[3]], [0, 1, 0]).map((x) => Math.round(x * 50) / 50) : [0, 1, 0],
       key = g + ' ' + v;
     let H = HOLES.get(f);
@@ -592,6 +592,13 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     last: () => MOVED.from + MOVED.L.length,
     moved: (i) => (i < MOVED.from ? null : { ks: MOVED.L.slice(i - MOVED.from), to: MOVED.from + MOVED.L.length }),
   };
+  /* 새로 놓이는 것은 제 온도의 모습이다: 영하의 물은 얼음이고 뜨거운 밀랍은 녹아 있다. 어떤 모습인지 적혀 있으면 그대로다 */ const fresh = (th) => {
+    if (th.s.thaw !== undefined) return th.s;
+    const f = formOf(th),
+      m = mixOf(th),
+      thaw = m.melts.length ? rests(m, th.s.heat, m.sap * (1 - (th.s.sere ?? 0)) + wetKg({ ...th, n: 1 }, f) / f.kg) : 0;
+    return thaw ? { ...th.s, thaw } : th.s;
+  };
   const doing = {
     // nk 는 나뉠 때 새로 붙는 번호. 떠난 자리에 남은 쪽이 옛 번호를 잇는다. 옮겨 간 것의 번호를 돌려준다
     move: (k, n, from, to, nk, tied) => {
@@ -634,7 +641,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       R.place++;
       return kg(k) - was;
     },
-    gain: (th, to, nk, tied) => join({ k: nk, kind: th.kind, n: th.n, at: to, s: { ...th.s, heat: th.s?.heat ?? air() }, ...(th.of ? { of: th.of } : {}), ...(th.shape ? { shape: th.shape } : {}), ...(th.marks ? { marks: th.marks } : {}) }, tied, 1),
+    gain: (th, to, nk, tied) => join({ k: nk, kind: th.kind, n: th.n, at: to, s: fresh({ ...th, s: { ...th.s, heat: th.s?.heat ?? air() } }), ...(th.of ? { of: th.of } : {}), ...(th.shape ? { shape: th.shape } : {}), ...(th.marks ? { marks: th.marks } : {}) }, tied, 1),
     lose: (k, n) => {
       const o = need(k);
       if (n >= o.n - 1e-9) return gone(o);

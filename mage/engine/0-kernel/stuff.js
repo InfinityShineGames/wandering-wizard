@@ -64,6 +64,8 @@ export const thaws = (m, u, water, thaw = 0) => {
       return { at, J, in: got, /* 여느 모습과 달라진 무게: 언 물, 녹은 기름 */ odd: L ? (at < MILD ? J - got : got) / L : 0, ice: at < MILD };
     });
 };
+// T 도에 오래 있던 것의 모습: 거기서 녹는 것은 다 녹았고 거기서 어는 것은 다 얼었다. 1kg이 머금은 열(J)로. water 싱싱한 것 1kg에 든 물(kg)
+export const rests = (m, T, water) => m.melts.reduce((s, [at, x, L]) => s + (at < MILD ? (T < at ? -water * L : 0) : T > at ? x * L : 0), 0);
 // 물을 뺀 속 1kg(싱싱할 때의)을 1도 데우는 열. 썩어 남은 것은 부식의 값이다
 export const warmsUp = (m, rot = 0) => m.warms.food * (1 - rot) + rot * m.wanes * (HUMUS / (1 - HUMUS)) * MOLD + m.warms.rest;
 // 지금 든 물이 얼마나 자유로운가 0 ~ 1(물활성). water 싱싱한 것 1kg에 지금 든 물(kg). 단것과 마른 가루는 물을 붙들고 안 내놓는다
