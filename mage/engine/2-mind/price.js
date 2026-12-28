@@ -8,6 +8,7 @@ import { gap } from './memory.js';
 import { FEEL } from './credit.js';
 import { SPAN, REACH } from './trust.js';
 import { STUFFED } from '../0-kernel/body.js';
+import { ENDS } from '../0-kernel/blood.js';
 export const /* 한 번에 할 수 있는 만큼 가운데 얼마나 할지 견주는 몫들 */ SHARE = [0.1, 0.2, 0.35, 0.5, 0.75, 1];
 export const make = (C, X, R, B, F) => {
   const A = C.lore;
@@ -228,23 +229,29 @@ export const make = (C, X, R, B, F) => {
           return Math.min(least, q.k * x + (to > 0 ? ((q.K + out(q.at)) * x) / q.at + bear(m, g, x, r, to / r) - (bear(m, g, 0, r, q.at / r) * to) / q.at : q.K + out(x)));
         }, leave(g, x) - once(m, 'leave ' + g, () => leave(g, 0)));
       },
-      /* 그렇게 하면 느낌마다 { x 끝에 얼마인가, s 드는 것 }: 그 동안 견디는 것과, 그 뒤에 남은 느낌 때문에 앞으로 드는 것. 떠난 뒤에 마저 올 것과 앞서 한 일이 아직 덜 한 것은 끝에 더한다 */ bears = (L, add) => {
+      /* 그렇게 하면 느낌마다 { x 끝에 얼마인가, s 드는 것 }: 그 동안 견디는 것과, 그 뒤에 남은 느낌 때문에 앞으로 드는 것. 떠난 뒤에 마저 올 것과 앞서 한 일이 아직 덜 한 것은 끝에 더한다. 한 눈금의 두 끝인 느낌은 한 몸에 함께 오지 않는다: 언 몸은 다 녹은 뒤에야 더워지고, 둘 다 온다고 여기면 큰 쪽만 온다 */ bears = (L, add) => {
         const left = still(L.reduce((s, [, t]) => s + t, 0)),
-          D = due(m);
-        return Object.fromEntries(
-          ALL_G.map((g) => {
-            let x = G[g] ?? 0,
-              s = 0,
-              rest = (add?.[g] ?? 0) + (D[g] ?? 0) * left;
-            for (const [e, t, more, now] of L) {
-              const r = e[g] ?? 0;
-              s += m.self.g[g] === undefined ? pile(x, r, t, will(m)) : bear(m, g, x, r, t);
-              x = cap(cap(x + r * t) + (now?.[g] ?? 0));
-              rest += more?.[g] ?? 0;
-            }
-            return [g, { x, s: s + owe(g, cap(x + rest)) }];
-          }),
-        );
+          D = due(m),
+          x = Object.fromEntries(ALL_G.map((g) => [g, G[g] ?? 0])),
+          s = Object.fromEntries(ALL_G.map((g) => [g, 0])),
+          rest = Object.fromEntries(ALL_G.map((g) => [g, (add?.[g] ?? 0) + (D[g] ?? 0) * left])),
+          one = (y, e) => ENDS.reduce((a, g) => (y[g] - y[a] || (e?.[g] ?? 0) - (e?.[a] ?? 0)) > 0 ? g : a),
+          only = (y) => ((a) => ENDS.forEach((g) => g !== a && (y[g] = 0)))(one(y));
+        for (const [e, t, more, now] of L) {
+          const on = one(x, e),
+            wait = e[on] < 0 ? Math.min(t, x[on] / -e[on]) : t;
+          for (const g of ALL_G) {
+            const r = e[g] ?? 0,
+              n = g !== on && ENDS.includes(g) ? t - wait : t;
+            s[g] += m.self.g[g] === undefined ? pile(x[g], r, n, will(m)) : bear(m, g, x[g], r, n);
+            x[g] = cap(cap(x[g] + r * n) + (now?.[g] ?? 0));
+            rest[g] += more?.[g] ?? 0;
+          }
+          only(x);
+        }
+        for (const g of ALL_G) rest[g] = cap(x[g] + rest[g]);
+        only(rest);
+        return Object.fromEntries(ALL_G.map((g) => [g, { x: x[g], s: s[g] + owe(g, rest[g]) }]));
       },
       /* 그것을 다 더한 것. L [[느낌마다 분마다, 몇 분, 떠난 뒤에 마저 올 만큼, 그 끝에 한꺼번에 달라지는 만큼], …], add 맨 끝에 한꺼번에 달라지는 만큼. 무엇을 하든 이것 하나로 견준다 */ cost = (L, add) => Object.values(bears(L, add)).reduce((u, o) => u + o.s, 0),
       /* 다 하면 한꺼번에 달라지는 만큼은 그 일의 끝에 온다 */ ends = (L, add) => L.map((q, i) => (i === L.length - 1 ? [q[0], q[1], q[2], add] : q)),
