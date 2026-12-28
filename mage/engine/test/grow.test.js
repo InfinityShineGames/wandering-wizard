@@ -166,13 +166,14 @@ test('물에 잠겨도 사는 풀은 어디에 심었느냐가 아니라 어떤 
   ok.ok(run('나물 포기') < 1);
 });
 test('센 바람에 나무의 열매가 떨어지고, 풀에 달린 것은 그대로다', () => {
-  const run = (gale) => {
-    const w = live(yard('brook', { sky: '바람', gale, first: [{ kind: '열매나무', at: { p: [0, 0, 0] } }, { kind: '산열매', n: 40, at: { twig: 0, p: [0.8, 1.6, 0] } }], plants: [{ kind: '열매나무', p: [0, 0, 0], of: 0, bears: ['산열매'] }] }), { plans: {} });
+  const run = (gale, x = -0.8) => {
+    const w = live(yard('brook', { sky: '바람', gale, first: [{ kind: '열매나무', at: { p: [0, 0, 0] } }, { kind: '산열매', n: 40, at: { twig: 0, p: [x, 1.6, 0] } }], plants: [{ kind: '열매나무', p: [0, 0, 0], of: 0, bears: ['산열매'] }] }), { plans: {} });
     w.run(7200);
     return w.all('산열매').reduce((n, o) => (o.at.twig === undefined ? n + o.n : n), 0);
   };
   ok.equal(run(0.5), 0);
-  ok.ok(run(2.5) > 5);
+  /* 바람은 +x 로 분다. 줄기 뒤에 달린 것은 줄기가 가려 덜 진다 */ const [front, back] = [run(2.5), run(2.5, 0.8)];
+  ok.ok(front > 5 && back < front, [front, back].join());
 });
 test('먹은 것의 얼마가 몸속에서 남고, 뒷간에 앉아 놓으면 밑의 통에 떨어진다. 한데면 땅에. 가리킨 것이 뱃속이 아니라 제 몸이면 나오지 않는다', () => {
   const run = (out, what = { gut: 1 }) => {

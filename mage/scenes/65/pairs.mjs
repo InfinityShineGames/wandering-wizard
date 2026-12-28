@@ -19,7 +19,7 @@ const kinds = {
   쇳돌: box('돌', [0.05, 0.05, 0.05]),
 };
 const S = (first, x = {}) => scene(first, { ...x, more: { kinds, ...x.more } });
-const v = (w, p, k) => w.bench.from.breeze.wind(p, k ? { k } : {}).v;
+const v = (w, p, k) => w.bench.from.air(p, k ? { k } : {}).v;
 const cast = {
   말뚝: {
     guess: '굵기 5cm 말뚝은 몇 m 뒤의 바람을 거의 안 줄인다. 옆으로 10cm 비껴도 비슷하다',
