@@ -297,7 +297,7 @@
 {"id": "55-5", "what": "뒷거름을 열 시간에 열세 번 먹는다", "kind": "고칠 것", "where": "2-mind/parts/life.js", "why": "검토 55가 돌려서 봄", "state": "고침", "how": "나중 앓음을 센다. 4.75kg에서 1kg쯤"},
 {"id": "55-6", "what": "가득 찬 양동이를 채우러 쥐었다가 도로 눕는다", "kind": "고칠 것", "where": "2-mind/parts/life.js:left", "why": "검토 55가 돌려서 봄", "state": "고침", "how": "찬 만큼은 못 담는다"},
 {"id": "55-7", "what": "해가 질 때를 안 내다본다", "kind": "대원칙", "where": "2-mind/parts/life.js:sky", "why": "검토 55가 돌려서 봄", "state": "고침", "how": "하루의 때와 지금 하늘을 섞는다(9758a74). 다시 돌려 볼 것"},
-{"id": "56-1", "what": "솥의 물이 다 마르는 분에 세계가 멈춘다", "kind": "막는 것", "where": "2-law/heat.js:188", "why": "검토 56이 돌려서 봄", "state": "고침", "how": "4c4006c"},
+{"id": "56-1", "what": "솥의 물이 다 마르는 분에 세계가 멈춘다", "kind": "막는 것", "where": "2-law/heat.js:188", "why": "검토 56이 돌려서 봄", "state": "열림", "how": "4c4006c는 딴 줄이었다. 검토 58이 scenes/56/dry.mjs로 다시 돌려 여덟 번 다 섬. heat.js:201. C"},
 {"id": "56-2", "what": "밑의 땅이 꺼져도 닿은 넓이를 다시 안 세고 저장해 이으면 갈라진다", "kind": "고칠 것", "where": "1-world/2-from/bonds.js:16", "why": "검토 56이 돌려서 봄", "state": "열림", "how": "C"},
 {"id": "56-3", "what": "옷 입은 이가 맨손에 쥔 것의 열이 사라진다", "kind": "고칠 것", "where": "2-law/heat.js:249", "why": "검토 56이 돌려서 봄", "state": "열림", "how": "C"},
 {"id": "56-4", "what": "몸에 안 닿은 물건은 바람도 물도 방의 공기도 안 만난다", "kind": "고칠 것", "where": "2-law/heat.js:127", "why": "검토 56이 돌려서 봄", "state": "열림", "how": "C"},
@@ -319,5 +319,13 @@
 {"id": "57-11", "what": "끈의 세기가 이름에서 나온다", "kind": "대원칙", "where": "카드 46", "why": "검토 57(대원칙)이 돌려서 봄", "state": "열림", "how": "G"},
 {"id": "57-12", "what": "눈으로 모를 것이 see 낱말에 23번 있다", "kind": "대원칙", "where": "땅 자료 see · 2-mind/lore.js:28", "why": "검토 57(대원칙)이 돌려서 봄", "state": "열림", "how": "F"},
 {"id": "감5-1", "what": "옷을 더 입을수록 더 춥다", "kind": "고칠 것", "where": "2-law/cloak.js:layers", "why": "법칙 감사 5가 돌려서 봄", "state": "열림", "how": "C"},
-{"id": "감5-2", "what": "큰 방의 공기가 영영 안 준다", "kind": "고칠 것", "where": "2-law/burn.js", "why": "법칙 감사 5가 돌려서 봄", "state": "열림", "how": "C"}
+{"id": "감5-2", "what": "큰 방의 공기가 영영 안 준다", "kind": "고칠 것", "where": "2-law/burn.js", "why": "법칙 감사 5가 돌려서 봄", "state": "열림", "how": "C"},
+{"id": "58-1", "what": "처음 기억에 잠이 없어 사람이 밤에 안 잔다", "kind": "막는 것", "where": "test/lived.json · tools/raise.mjs", "why": "검토 58이 돌려서 봄", "state": "열림", "how": "L"},
+{"id": "58-2", "what": "낯선 하늘은 모든 하늘의 평균이 되어 바람이 셀수록 덜 추울 줄로 안다", "kind": "막는 것", "where": "2-mind/lore.js:skiesOf", "why": "검토 58이 돌려서 봄", "state": "열림", "how": "L"},
+{"id": "58-4", "what": "낫는 빠르기가 겪은 앓음을 덮어쓴다", "kind": "고칠 것", "where": "2-mind/lore.js:heal", "why": "검토 58이 돌려서 봄", "state": "열림", "how": "L"},
+{"id": "58-5", "what": "불빛이 하늘을 바꾼다", "kind": "고칠 것", "where": "2-mind/parts/life.js:sky", "why": "검토 58이 돌려서 봄", "state": "열림", "how": "메인"},
+{"id": "58-6", "what": "공기가 찬지 더운지가 하늘에 없다", "kind": "고칠 것", "where": "2-law/sense/land.js:17", "why": "검토 58이 돌려서 봄", "state": "열림", "how": "F"},
+{"id": "58-7", "what": "먹으러 갈 때와 그냥 있을 때를 다른 앞날로 견준다", "kind": "고칠 것", "where": "2-mind/parts/life.js:982", "why": "검토 58이 돌려서 봄", "state": "열림", "how": "메인"},
+{"id": "58-8", "what": "일어서는 몸이 널을 1.67m 옆으로 옮긴다. 몸에 얹힌 널은 몸을 지나간다", "kind": "대원칙", "where": "2-law/pose.js:55", "why": "검토 58이 돌려서 봄", "state": "열림", "how": "B"},
+{"id": "58-9", "what": "딛고 선 양동이를 651번 쥐려 한다", "kind": "고칠 것", "where": "2-mind/parts/life.js · 2-law/grip.js", "why": "검토 58이 돌려서 봄", "state": "열림", "how": "메인"}
 ]
