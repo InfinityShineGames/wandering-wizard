@@ -3,6 +3,7 @@
 //     --sec 165   이만큼(초) 안에 스스로 선다(8). 같은 줄을 다시 부르면 남은 시험부터 잇는다
 //     --again     앞의 결과가 있어도 다시    --root <폴더의 mage>  그 폴더의 엔진으로
 //   node tools/run.mjs -- <명령 …>            시험이 아닌 것(장면, 하루 뽑기)도 같은 줄에 선다
+//     바로 띄운 시험과 장면도(node engine/test/x.test.js) 이 기계에서는 스스로 이 줄에 선다(engine/test/line.js)
 //   node tools/run.mjs who                    지금 도는 것과 줄 선 것
 // PC 에서: git pull 한 뒤 같은 줄을 거듭 부른다. 명령 하나가 179초까지이고, 명령이 끝나면 뒤에 둔 것도 죽는다
 //   node tools/run.mjs --sec 165 --carry <시험 …>      8로 끝나면 같은 줄을 한 번 더. 끝난 시험마다 「@@」로 시작하는 짧은 줄이 나온다

@@ -1,4 +1,5 @@
 // 무엇부터 하나. 다 늘어놓아 본 것과 같은 답인가. 잃는 것이 0 아래로 가는 일이 섞여도, 일이 여섯이 넘어도
+import './line.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rank } from '../2-mind/rank.js';
