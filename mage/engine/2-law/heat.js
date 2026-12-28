@@ -5,7 +5,7 @@ export const needs = {
   read: ['things.of', 'things.hot', 'things.near', 'things.dry', 'things.kg', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.kept', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds'],
   submit: ['things.turn', 'things.lose', 'fire.light', 'ground.bake', 'bodies.need'],
 };
-import { DEBT, kindles, level, meet, settle, STEAM } from '../0-kernel/heat.js';
+import { DEBT, kindles, level, meet, settle, STEAM, sum } from '../0-kernel/heat.js';
 // 둘레와 이만큼 안이면 식은 것이고, 줄곧 받아도 이만큼을 못 넘을 열은 세지 않는다(도, 겉 1㎡ 가 1도에 12W 를 내준다) · 이보다 젖으면 불이 안 붙는다 · 이만큼 젖어야 겉이 다 젖은 것이다. 잠정
 const SAME = 2,
   SHEDS = 12,
@@ -27,7 +27,13 @@ export const make = (read, submit, truth, known) => {
     /* 물기가 많아 끓는 것: 물, 국 */ boils = (o) => kinds[o.kind].flows && (mat(o).boils ?? ((truth.kinds[o.kind]?.eat?.L ?? 0) > 0 ? 100 : 0)),
     heatOf = (o) => things.dry(o.k) * (mat(o).c ?? 1000) + (things.kg(o.k) - things.dry(o.k)) * 4190;
   // 속에 든 것까지 [물건, …]
-  const all = (o) => [o, ...things.in(o.k).flatMap(all)];
+  const all = (o) => [
+    o,
+    ...things
+      .in(o.k)
+      .sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.n - b.n || (a.s.heat ?? 0) - (b.s.heat ?? 0) || (a.s.wet ?? 0) - (b.s.wet ?? 0)))
+      .flatMap(all),
+  ];
   // 품은 물(kg)과, 1kg 이 그 물을 뺀 무게
   const raw = (x) => {
     const s = mat(x).sap ?? 0;
@@ -62,7 +68,7 @@ export const make = (read, submit, truth, known) => {
       R,
       heat: x,
       T: o.s.heat ?? air,
-      C: Math.max(1, L.slice(1).reduce((s, y) => s + heatOf(y), R.C * R.part)),
+      C: Math.max(1, R.C * R.part + sum(L.slice(1).map(heatOf))),
       A,
       W: x ? Math.min(x.fire * A * SIDE, TAKES * x.all) : 0,
       warms: x && x.q * SIDE > SAME * SHEDS,
@@ -110,7 +116,7 @@ export const make = (read, submit, truth, known) => {
     N.forEach((n, i) => {
       if (n.body) {
         if (R[i].got) need.set(n.o.k, (need.get(n.o.k) ?? 0) + R[i].got);
-      } else if (!n.fix) after(O, n, R[i], T, t, air, by[i].map((j) => N[j]));
+      } else if (!n.fix) after(O, n, R[i], T, t, air, by[i].map((j) => N[j]).sort((a, b) => b.T - a.T || a.A - b.A));
     });
     O.push(...chills(need));
     if (O.length) submit(O, 0);
@@ -122,12 +128,14 @@ export const make = (read, submit, truth, known) => {
   const swallowed = (O, need, air) => {
     for (const b of bodies.all()) {
       if (!b.alive) continue;
+      const got = [];
       for (const o of things.gut(b.k)) {
         const T = o.s.heat ?? air;
         if (Math.abs(T - CORE) < 0.5) continue;
         O.push(['things.turn', o.k, { heat: CORE - (o.s.heat ?? 0) }]);
-        need.set(b.k, (need.get(b.k) ?? 0) + heatOf(o) * (T - CORE));
+        got.push(heatOf(o) * (T - CORE));
       }
+      if (got.length) need.set(b.k, sum(got));
     }
   };
   // 맞닿은 길과 마주 보는 길. 맞닿은 넓이만큼은 공기에 드러나지 않는다
@@ -147,15 +155,15 @@ export const make = (read, submit, truth, known) => {
         L.push({ i, j, G: from.bonds.pass(k, x), S: x.S });
       }
     });
-    N.forEach((n, i) => (n.A = Math.max(0.1 * n.A, n.A - cover[i].sort((a, b) => a - b).reduce((s, v) => s + v, 0))));
+    N.forEach((n, i) => (n.A = Math.max(0.1 * n.A, n.A - sum(cover[i]))));
     /* 달궈진 것이 보이는 것에 비춘다: 저쪽이 이쪽을 가리는 만큼 */ N.forEach((n, i) => {
       if (n.fix || n.T < GLOWS) return;
       N.forEach((m, j) => {
         if (i === j || m.fix || (m.T >= GLOWS && j < i)) return;
         const d = Math.max(0.05, Math.sqrt((n.p[0] - m.p[0]) * (n.p[0] - m.p[0]) + (n.p[1] - m.p[1]) * (n.p[1] - m.p[1]) + (n.p[2] - m.p[2]) * (n.p[2] - m.p[2])));
         if (d > SEES) return;
-        const s = m.A / 4,
-          K = (n.A * s) / (s + 12.57 * d * d) / 2;
+        /* 작은 쪽에서 큰 쪽이 차지하는 하늘. 어느 쪽에서 재도 같다 */ const s = Math.max(n.A, m.A) / 4,
+          K = (Math.min(n.A, m.A) * s) / (s + 12.57 * d * d) / 2;
         if (K > 1e-4) L.push({ i, j, K });
       });
     });
@@ -202,7 +210,7 @@ export const make = (read, submit, truth, known) => {
       let by = heat.by && kindles(w, m.crit, now, x === o ? heat.q : 0, T) ? heat.by : 0;
       if (!by && x === o)
         for (const y of beside) {
-          if (!y.body && y.T > now && kindles(w, m.crit, meet(from.cloak.of(y.o), y.T, w, now), 0, T)) by = y.o.k;
+          if (!by && !y.body && y.T > now && kindles(w, m.crit, meet(from.cloak.of(y.o), y.T, w, now), 0, T)) by = y.o.k;
         }
       const y = ground.level(n.p[0], n.p[2]);
       /* 붙은 겉은 붙는 온도다 */ if (by && (y === null || y <= things.boxes(x.k, t)[0].c[1])) ops.push(['fire.light', { k: x.k, t, from: by }], ['things.turn', x.k, { heat: Math.max(0, level(m.crit, 20) - (cool ? 0 : now)) }]);

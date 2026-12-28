@@ -1,7 +1,7 @@
 // 몸이 식고 데워진다. 추위는 몸이 낸 열과 나간 열의 차이가 쌓인 것이고, 더위는 땀으로 나간 물이다. 자는 몸도 같다
 // 겉의 조각마다 바깥으로 나가는 길을 센다: 살과 입은 것과 덮은 것과 깐 것의 두께, 그 밖의 바람과 하늘과 땅. 무엇을 두르고 무엇에 파묻혔는지는 묻지 않는다. 곁에 누운 산 몸 쪽으로는 나가지 않는다
 import { chance } from '../0-kernel/rand.js';
-import { breezy, DEBT, heavens, loses } from '../0-kernel/heat.js';
+import { breezy, DEBT, heavens, loses, sum } from '../0-kernel/heat.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.worn', 'things.pose', 'bodies.of', 'bodies.all', 'time.now', 'time.seed', 'sky.air', 'sky.sun', 'sky.rain', 'sky.fog', 'ground.y', 'ground.level', 'from.covers', 'from.breeze', 'from.clear', 'from.burn', 'from.cloak'],
   submit: ['bodies.need', 'bodies.ail', 'bodies.wake'],
@@ -62,14 +62,9 @@ export const make = (read, submit, truth) => {
       /* 비구름과 안개는 땅의 빛을 도로 내려보낸다 */ sky0 = sky.rain() || sky.fog() ? 0 : (loses(air, heavens(air)) - 8 * (air - heavens(air))) * (1 - lid),
       C = from.cloak.around(b.k, t, WRAP, WRAP, 1),
       A = C.L.reduce((s, x) => s + x.S, 0);
-    let cloth = 0,
-      wet = o.s.wet ?? 0;
-    /* 입은 것은 온몸에 고루 펴진다. 젖으면 덜 막는다 */ for (const w of things.worn(b.k)) {
-      const m = from.cloak.of(w),
-        s = w.s.wet ?? 0;
-      cloth += things.dry(w.k) / (m.dens * A) / m.lead + LAYER * (1 - s);
-      wet = Math.max(wet * 0.5, s);
-    }
+    /* 입은 것은 온몸에 고루 펴진다. 젖으면 덜 막는다 */ const on = things.worn(b.k),
+      cloth = sum(on.map((w) => ((m) => things.dry(w.k) / (m.dens * A) / m.lead + LAYER * (1 - (w.s.wet ?? 0)))(from.cloak.of(w)))),
+      wet = Math.max((o.s.wet ?? 0) * (on.length ? 0.5 : 1), ...on.map((w) => w.s.wet ?? 0));
     // 겉 조각마다 [몫, 바깥의 온도, 살 밖이 막는 만큼]
     const L = C.L.map(({ a, n, S, H }) => {
       if (y !== null && y > a[1]) return [S / A, sky.air(0) * 0.5 + sky.air(43200) * 0.5, 1 / WATER];

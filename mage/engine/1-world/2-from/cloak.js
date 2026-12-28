@@ -98,6 +98,10 @@ export const make = ({ things, joins, bodies, known, truth }) => {
         /* 부드러운 것은 얹으면 옆으로 늘어진다 */ if (mat(q).soft && Math.abs(b.c[1] - b.e[1] - own.hi[1]) < 0.05) drape.push(x);
       });
     }
+    /* 번호가 아니라 자리의 차례로 센다 */ const placed = (x, y) => x.b.c[0] - y.b.c[0] || x.b.c[2] - y.b.c[2] || x.b.c[1] - y.b.c[1] || x.b.h[0] - y.b.h[0] || x.b.h[1] - y.b.h[1] || x.fill - y.fill;
+    near.sort(placed);
+    drape.sort(placed);
+    over.sort((x, y) => x.thick - y.thick || x.fill - y.fill);
     for (const f of F) {
       const { a, n } = f,
         H = (f.H = []);
@@ -111,7 +115,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
           const d = Math.max(0, b.c[1] - b.e[1] - a[1]) + HANG;
           if (spanAt(b, a[0] + n[0] * d, a[2] + n[2] * d)) H.push({ k, gap: 0, thick: 2 * Math.min(...b.h), fill });
         }
-      H.sort((x, y) => x.gap - y.gap || x.thick - y.thick || x.k - y.k);
+      /* 같은 데 있는 것은 자리의 차례 그대로 */ H.sort((x, y) => x.gap - y.gap || x.thick - y.thick);
     }
     return { L: F, near, ks: new Set(near.map((x) => x.k).concat(over.map((x) => x.k))), mid, R };
   };

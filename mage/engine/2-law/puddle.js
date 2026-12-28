@@ -1,6 +1,6 @@
 // 쏟은 물은 땅의 물이다. 그릇 밖에 놓이거나 떨어져 닿은 물은 거기 있는 것을 식히고 적시고 땅으로 간다. 뜨거운 것에 닿은 물은 김이 되며 그 열을 앗아 간다: 불이 꺼지는 것도 그래서다.
 export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.kept', 'things.dry', 'things.form', 'things.boxes', 'bodies.of', 'fire.of', 'time.now', 'ground.cellOf', 'from.burn'], submit: ['things.lose', 'things.turn', 'ground.pour', 'fire.out', 'bodies.need'], on: ['things.place'] };
-import { nearest } from '../0-kernel/heat.js';
+import { nearest, sum } from '../0-kernel/heat.js';
 // 끼얹은 물이 닿는 거리(m) · 이보다 식으면 불이 꺼진다(도, burn 과 같다) · 물 1kg에 씻기는 때 · 한 번 끼얹은 물이 스미는 몫. 잠정
 const REACH = 0.35,
   ALIVE = 300,
@@ -27,21 +27,25 @@ export const make = (read, submit, truth, known) => {
     const ops = [],
       L = under(p, t),
       hot = L.filter((q) => (q.s.heat ?? 0) > 100);
-    /* 뜨거운 것에 닿은 물은 그것을 100도까지 식히는 데 드는 만큼까지 김이 된다 */ hot.forEach((q, i) => {
-      const [kg, d] = from.burn.quench(q.k, left / (hot.length - i));
+    /* 뜨거운 것에 닿은 물은 그것을 100도까지 식히는 데 드는 만큼까지 김이 된다. 덜 드는 것부터 세어, 모자라면 남은 것이 고루 나눈다 */ const wants = hot.map((q) => [from.burn.quench(q.k, Infinity)[0], q]).sort((a, b) => a[0] - b[0]);
+    wants.forEach(([, q], i) => {
+      const [kg, d] = from.burn.quench(q.k, left / (wants.length - i));
       if (kg < 1e-9 || left < 1e-9) return;
       left -= kg;
       ops.push(['things.turn', q.k, { heat: -d }], ['things.lose', o.k, kg, o.at, truth.why.air]);
       if (fire.of(q.k) && q.s.heat - d < ALIVE) ops.push(['fire.out', q.k]);
     });
-    /* 남은 물은 때를 씻고 스민다 */ for (const b of left > 1e-9 ? L : []) {
-      if (bodies.of(b.k)) ops.push(['bodies.need', b.k, { dirt: -WASH * left }]);
+    const rest = left,
+      drunk = [];
+    /* 남은 물은 때를 씻고 고루 스민다 */ for (const b of rest > 1e-9 ? L : []) {
+      if (bodies.of(b.k)) ops.push(['bodies.need', b.k, { dirt: -WASH * rest }]);
       const full = things.dry(b.k) * (mat(b).sip ?? 0),
-        d = Math.min(1 - (b.s.wet ?? 0), (SOAK * left) / Math.max(1e-9, full * L.length));
-      if (!(full > 0) || d < 1e-6 || full * d >= left) continue;
+        d = Math.min(1 - (b.s.wet ?? 0), (SOAK * rest) / Math.max(1e-9, full * L.length));
+      if (!(full > 0) || d < 1e-6) continue;
       ops.push(['things.turn', b.k, { wet: d }], ['things.lose', o.k, full * d, o.at]);
-      left -= full * d;
+      drunk.push(full * d);
     }
+    left -= sum(drunk);
     if (left > 1e-9) ops.push(['things.lose', o.k, left, o.at], ['ground.pour', c, left]);
     submit(ops, o.k);
   };

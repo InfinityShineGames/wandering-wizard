@@ -1,6 +1,6 @@
 // 살이 덴다. 산 몸도 숨진 몸도 같다. 멀리서 쬐는 열은 입은 것이 두께만큼 가리고, 닿은 뜨거운 것은 살과 만나는 데의 온도만큼 데게 한다. 옷에 붙은 불은 몸을 빼서 피할 수 없다
 import { FATAL, illOf, vital } from '../0-kernel/harm.js';
-import { depth, meet, touching } from '../0-kernel/heat.js';
+import { depth, meet, touching, sum } from '../0-kernel/heat.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.dry', 'things.form', 'things.held', 'things.worn', 'things.back', 'things.gut', 'things.hot', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'from.burn', 'from.cloak', 'from.bonds'],
   submit: ['bodies.hurt', 'bodies.ail', 'bodies.wake', 'bodies.die'],
@@ -29,14 +29,14 @@ export const make = (read, submit) => {
       { q } = from.burn.warmth([p[0], p[1] + (f.hi[1] - f.lo[1]) / 2, p[2]], 0.2, b.k),
       free = b.alive && !b.asleep && b.sick < 66 ? FREE : 1,
       on = [...things.worn(b.k), ...things.back(b.k)],
-      hurt = { body: 0, arm: 0, head: 0 },
+      got = { body: [], arm: [], head: [] },
       sear = (where, v, k) => {
-        if (v > BURN) hurt[where] += DEEP * ((v - PAIN) / 1000) * k * m;
+        if (v > BURN) got[where].push(DEEP * ((v - PAIN) / 1000) * k * m);
       },
       scald = (where, C, k) => {
-        if (C > SCALD) hurt[where] += Math.min(20, EACH * (C - SCALD)) * k * m;
+        if (C > SCALD) got[where].push(Math.min(20, EACH * (C - SCALD)) * k * m);
       };
-    /* 옷은 몸통을 가리고 팔과 손은 드러나 있다 */ sear('body', q * touching(things.worn(b.k).reduce((s, o) => ((c) => s + things.dry(o.k) / (c.dens * A) / c.lead)(from.cloak.of(o)), 0)), free);
+    /* 옷은 몸통을 가리고 팔과 손은 드러나 있다 */ sear('body', q * touching(sum(things.worn(b.k).map((o) => ((c) => things.dry(o.k) / (c.dens * A) / c.lead)(from.cloak.of(o))))), free);
     sear('arm', q, free);
     for (const o of on) {
       const x = fire.of(o.k);
@@ -53,6 +53,7 @@ export const make = (read, submit) => {
     }
     /* 뜨거운 것에 닿아 앉거나 누웠다. 닿은 넓이만큼만 덴다. 삼킨 것은 입과 목을 지난다 */ for (const x of from.bonds.of(b.k)) scald('body', meets(things.of(x.k), things.of(x.k).s.heat ?? air), free * Math.min(1, (4 * x.S) / A));
     if (b.alive) for (const o of things.gut(b.k)) scald('head', meets(o, o.s.heat ?? air), 1);
+    const hurt = { body: sum(got.body), arm: sum(got.arm), head: sum(got.head) };
     if (!(hurt.body + hurt.arm + hurt.head > 0)) return;
     /* 덴 것도 맞은 것과 같은 상처다: 넓게 데면 앓고, 온몸이 데면 숨진다 */ const W = Object.fromEntries(Object.entries(b.wounds).map(([n, v]) => [n, v / 100]));
     for (const w in hurt)

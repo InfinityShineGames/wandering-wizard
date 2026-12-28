@@ -49,9 +49,11 @@ export const make = (read, submit, truth, known) => {
     if (from.float.at(h, p) !== null && p[1] + f.lo[1] > ground.y(p[0], p[2]) + 0.05) return Math.min(1, things.load(h) / (1000 * from.float.hull(h)));
     return Math.max(0, Math.min(1, (y - p[1] - f.lo[1] - lo * tall) / Math.max(0.01, (hi - lo) * tall)));
   };
+  // 모두 이 분의 처음을 보고 센 뒤에 함께 낸다: 먼저 센 것이 식은 것을 다음 것이 보면 번호가 샌다
   const minute = (T) => {
     const t = time.now(),
-      air = sky.air(t);
+      air = sky.air(t),
+      todo = [];
     for (const f of fire.all()) if (!things.of(f.k)) submit([['fire.out', f.k]], f.k);
     for (const f of from.burn.fires()) {
       const o = things.of(f.k),
@@ -62,11 +64,11 @@ export const make = (read, submit, truth, known) => {
         u = sunk(o),
         T0 = o.s.heat ?? ALIVE + 100;
       /* 숯만 남은 채로 붙은 것은 먼저 무너져 앉는다 */ if (ember === 2 && f.ember !== 2) {
-        submit([['fire.turn', o.k, { W: Math.round(W), ember }], ...slump(o)], o.k);
+        todo.push([[['fire.turn', o.k, { W: Math.round(W), ember }], ...slump(o)], o.k]);
         continue;
       }
       if (u > UNDER) {
-        submit([['fire.out', o.k], ['things.turn', o.k, { heat: Math.min(0, 100 - T0) }]], o.k);
+        todo.push([[['fire.out', o.k], ['things.turn', o.k, { heat: Math.min(0, 100 - T0) }]], o.k]);
         continue;
       }
       /* 물이 앗아 가는 열(W): 떨어지는 비, 겉의 물, 타면서 풀려나는 생것의 물 */ const top = things.at(o.k, t).p,
@@ -81,12 +83,12 @@ export const make = (read, submit, truth, known) => {
         now = (T0 + k * (air + (top0 - air) * r)) / (1 + k),
         ops = own > 1e-9 ? [['things.turn', o.k, { wet: -own / full }, truth.why.air]] : [];
       if (now < ALIVE) {
-        submit([...ops, ['fire.out', o.k], ['things.turn', o.k, { heat: now - (o.s.heat ?? 0) }]], o.k);
+        todo.push([[...ops, ['fire.out', o.k], ['things.turn', o.k, { heat: now - (o.s.heat ?? 0) }]], o.k]);
         continue;
       }
       /* 불꽃은 숯이 될 것을 남기고 타고, 숯불은 숯을 태운다 */ const d = ember === 2 ? (W * T) / (kg * COAL) : Math.min((W * T * (ember ? 1 : 1 - char)) / (kg * heat * (ember ? 1 : 1 - coal)), 1 - char - was);
       if (was + d >= 1 - ASH - 1e-6 || !(kg > 0)) {
-        ends(o, f.p);
+        todo.push([null, o, f.p]);
         continue;
       }
       const hot = now - (o.s.heat ?? 0),
@@ -94,8 +96,9 @@ export const make = (read, submit, truth, known) => {
       ops.push(['things.turn', o.k, { burnt: d, ...(Math.abs(hot) > 1 ? { heat: hot } : {}) }, truth.why.burn]);
       if (Math.abs(W - f.W) > 1 || red !== (f.ember ?? 0)) ops.push(['fire.turn', o.k, { W: Math.round(W), ember: red }]);
       if (red === 2 && f.ember !== 2) ops.push(...slump(o));
-      submit(ops, o.k);
+      todo.push([ops, o.k]);
     }
+    for (const [ops, o, p] of todo) ops ? submit(ops, o) : ends(o, p);
   };
   return {
     // 분마다는 때(초)를 받는다. 붙은 것이 있으면 그 초부터 세기가 있다

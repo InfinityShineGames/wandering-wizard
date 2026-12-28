@@ -1,6 +1,6 @@
 // 맞닿은 것끼리 열이 건너는 길. 무엇과 얼마나 넓게 닿았고 저마다 얼마나 두꺼운가. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다
 import { touch } from '../../0-kernel/touch.js';
-import { depth } from '../../0-kernel/heat.js';
+import { depth, sum } from '../../0-kernel/heat.js';
 // 이만큼 떨어져도 닿은 것이다(m) · 마른 겉끼리 닿은 틈이 막는 만큼(㎡·도/W, 100W/㎡·도). 공학 표의 값
 const NEAR = 0.012,
   ROUGH = 0.01,
@@ -20,6 +20,7 @@ export const make = ({ things, bodies, time, cloak, kinds }) => {
       };
     return far(u, l) * far(v, l);
   };
+  const first = (b, c) => (b.c[0] - c.c[0] || b.c[2] - c.c[2] || b.c[1] - c.c[1] || b.e[0] - c.e[0] || b.e[1] - c.e[1] || b.e[2] - c.e[2]) <= 0;
   const boxes = (k, t) => things.boxes(k, t).map((b, i) => ({ ...b, round: !!things.form(k).parts[i]?.rod }));
   const stale = (t) => {
     if (seen === things.last()) return;
@@ -55,19 +56,19 @@ export const make = ({ things, bodies, time, cloak, kinds }) => {
       for (const b of boxes(k, t))
         for (const c of boxes(q.k, t)) {
           if (Math.abs(b.c[0] - c.c[0]) > b.e[0] + c.e[0] + NEAR || Math.abs(b.c[1] - c.c[1]) > b.e[1] + c.e[1] + 0.03 || Math.abs(b.c[2] - c.c[2]) > b.e[2] + c.e[2] + NEAR) continue;
-          const x = touch(b, c);
+          /* 어느 쪽에서 재도 같다 */ const x = first(b, c) ? touch(b, c) : touch(c, b);
           if (!x || !(x.d > -NEAR || Math.abs(x.n[1]) > 0.95)) continue;
           const S = wide(x.P, x.n) * (b.round || c.round ? 0.3 : 1),
             g = by.get(q.k);
-          if (!g) by.set(q.k, { k: q.k, S, mine: thick(b, x.n), its: thick(c, x.n) });
+          if (!g) by.set(q.k, { k: q.k, S: [S], mine: thick(b, x.n), its: thick(c, x.n) });
           else {
-            g.S += S;
+            g.S.push(S);
             g.mine = Math.min(g.mine, thick(b, x.n));
             g.its = Math.min(g.its, thick(c, x.n));
           }
         }
     }
-    const L = [...by.values()].sort((a, b) => a.k - b.k);
+    const L = [...by.values()].map((x) => ({ ...x, S: sum(x.S) })).sort((a, b) => a.k - b.k);
     M.set(k, { L, ks: new Set(L.map((x) => x.k)), p, r: f.reach + 0.05 });
     return L;
   };

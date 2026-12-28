@@ -1,6 +1,6 @@
 // 지금 뜨거운 것들이 어디서 얼마나 열을 내고, 이 자리가 얼마나 뜨거운가. 타는 것도 달궈진 돌도 여기서는 「어디에 있는, 이만큼 센 열」일 뿐이다
 import { between } from '../../0-kernel/sight.js';
-import { behind, chord, depth, loses, nearest, plume, seeps, STEAM, tall, touching } from '../../0-kernel/heat.js';
+import { behind, chord, depth, loses, nearest, plume, seeps, STEAM, sum, tall, touching } from '../../0-kernel/heat.js';
 const sqrt = Math.sqrt,
   PI4 = 12.566,
   /* 숯불이 내는 빛은 불꽃의 이만큼 · 이보다 약한 열은 세지 않는다(W/㎡) · 탄 열 가운데 빛으로 사방에 가는 몫. 옛 엔진의 값 */ GLOW = 0.1,
@@ -281,13 +281,12 @@ export const make = ({ things, bodies, fire, time, blocks, sky, breeze, ground, 
           F.push(v);
           all += f.W;
         }
-        if (v > most) {
+        /* 똑같이 주면 자리로 가른다 */ if (v > most || (v === most && by && (f.p[0] - by.p[0] || f.p[2] - by.p[2] || f.p[1] - by.p[1]) < 0)) {
           most = v;
           by = f;
         }
       }
-    /* 작은 것부터 더한다: 번호의 차례가 끝자리에 새지 않게 */ const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0),
-      q = sum(Q);
+    const q = sum(Q);
     return { q, fire: F.length === Q.length ? q : sum(F), all, by: by?.k ?? 0, dir: by ? [by.p[0] - p[0], by.p[1] - p[1], by.p[2] - p[2]] : null };
   };
   return {

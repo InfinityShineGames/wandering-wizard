@@ -95,7 +95,8 @@ const press = (T) => {
   return 288.68 * z * z;
 };
 export const steams = (T, air) => 0.0165 * AIRY * Math.max(0, press(Math.min(110, T)) - 0.7 * press(air));
-const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
+// 작은 것부터 더한다: 번호의 차례가 끝자리에 새지 않게
+export const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0);
 // 뜨거운 것들이 sec 초 동안 열을 주고받는다. 준 만큼 받는다: 하나가 잃은 열은 다른 것이 얻었거나 공기로 나갔다
 // N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 불에서 받는 열(W), wet 젖은 넓이, fix 온도가 안 변하는 것(타는 것, 산 몸) }]
 // L [{ i, j, G 맞닿아 1도에 건너는 열(W/도), K 마주 보는 넓이(㎡) }]
