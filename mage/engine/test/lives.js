@@ -6,8 +6,8 @@ import { ground } from './kit4.js';
 import { load } from '../0-land/load.js';
 const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url));
 const G = load('brook');
-/* 겪은 줄(lived.json)은 구운 마가 따로 있던 판에서 잰 것이다. 다시 재기까지는 이 장면에만 그 물건을 둔다: 마와 같은 모양에 전분이 다 풀린 것 */ const K = { ...G.known, kinds: { ...G.known.kinds, '구운 마': { ...G.known.kinds.마, see: ['뿌리', '노릇', '구수'], fill: 0.3374 } } },
-  B = { ...G.truth, kinds: { ...G.truth.kinds, '구운 마': { ...G.truth.kinds.마, of: { 물: 0.66, 당: 0.28, 단백질: 0.017, 기름: 0.002, 섬유: 0.033, 광물: 0.008 } } } };
+/* 겪은 줄(lived.json)은 구운 마가 따로 있던 판에서 잰 것이다. 다시 재기까지는 이 장면에만 그 물건을 둔다: 마와 같은 모양에 전분이 다 풀려, 하나가 그때 잰 그대로 675kcal인 것 */ const K = { ...G.known, kinds: { ...G.known.kinds, '구운 마': { ...G.known.kinds.마, see: ['뿌리', '노릇', '구수'], fill: 0.3374 } } },
+  B = { ...G.truth, kinds: { ...G.truth.kinds, '구운 마': { ...G.truth.kinds.마, of: { 물: 0.605, 당: 0.335, 단백질: 0.017, 기름: 0.002, 섬유: 0.033, 광물: 0.008 } } } };
 const pick = (L) => Object.fromEntries(L.map((k) => [k, K.kinds[k]]));
 export const day = (mut = () => {}, o = {}) => {
   const lived = JSON.parse(RAW); mut(lived);
