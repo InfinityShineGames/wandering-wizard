@@ -21,8 +21,10 @@ const FLAME = 800,
 export const make = (read, submit, truth, known) => {
   const { things, fire, time, sky, ground, joins, from } = read,
     mat = (o) => truth.mats[known.kinds[o.kind].mat];
-  // 다 탔다: 남은 것은 재다
-  const ends = (o, p) => {
+  // 다 탔다: 남은 것은 재다. 같은 때에 밑의 것이 먼저 없어졌으면 벌써 딴 데 있으므로 지금 있는 데를 다시 본다
+  const ends = ({ k }, p) => {
+    const o = things.of(k);
+    if (!o) return;
     const kg = things.dry(o.k),
       ops = joins.of(o.k).map((j) => ['joins.untie', j.i]);
     ops.push(['fire.out', o.k], ['things.lose', o.k, o.n, o.at, truth.why.burn]);

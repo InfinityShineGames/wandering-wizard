@@ -1,4 +1,4 @@
-// 물성만 바꾼 짝. 앎은 그대로다. node r35/props.mjs
+// 물성만 바꾼 짝. 앎은 그대로다. node scenes/45/props.mjs
 import { yard, line, g, tale, B } from './kit.mjs';
 const big = (K, k, s) => (K[k].parts = K[k].parts.map((p) => ({ ...p, ...(p.block ? { block: p.block.map((v) => v * s), h: p.h.map((v) => v * s) } : {}), ...(p.rod ? { rod: p.rod.map((q) => q.map((v) => v * s)), r: p.r * s } : {}) })));
 const DRY = '맑음';

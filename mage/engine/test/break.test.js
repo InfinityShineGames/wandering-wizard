@@ -1,7 +1,7 @@
 // 깨짐. 떨어지든 맞든 휘두르든 식 하나다: 둘 가운데 무른 쪽이 눌리며 삼키고, 남은 힘이 재질의 세기와 두께와 모양을 넘으면 깨진다. 강가의 진짜 재질과 모양으로 본다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { world, man, grip, rest, force } from './kit.js';
+import { world, man, grip, rest, force, lay } from './kit.js';
 import { more } from './tools.js';
 import { load } from '../0-land/load.js';
 import { cracks } from '../0-kernel/harm.js';
@@ -97,4 +97,20 @@ test('껍데기인지는 이름이 아니라 조각이 이어진 모양에서 �
   const box = wallsOf([[0, 1], [0, -1], [1, 0], [-1, 0]].map(([x, z]) => ({ c: [x * 0.2, 0, z * 0.2], h: x ? [0.01, 0.2, 0.2] : [0.2, 0.2, 0.01], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1], e: x ? [0.01, 0.2, 0.2] : [0.2, 0.2, 0.01] })));
   ok.ok(box.every((w) => w.curve === 0 && w.corners.length === 2), JSON.stringify(box));
   /* 덩이는 벽이 아니다 */ ok.deepEqual(wallsOf([boxOf({ block: [0, 0, 0], h: [0.1, 0.08, 0.12] })]), [null]);
+});
+test('물이 가득 든 나무 양동이는 내려놓아도 멀쩡하다. 어깨 높이에서 돌바닥에 떨어뜨리면 깨져 물이 쏟아지고, 무릎 높이나 빈 것이면 멀쩡하다', () => {
+  const held = (w) => all(w, '물').reduce((n, o) => n + (o.at.in !== undefined ? o.n : 0), 0),
+    B = (first, plans, people = [man(1, [0, 0, 0])]) => world(people, first, plans, { more: bring(['양동이']) }),
+    a = B([{ kind: '양동이', at: { p: [0, 0, 0.5] } }, { kind: '물', n: 11, at: { in: 0 } }], { 1: [[grip([0, 0, 0.5], '양동이'), rest(3), lay(0, { p: [0, 0, 0.6] }), rest(99)]] });
+  a.run(12);
+  ok.ok(all(a, '양동이')[0].at.p && !broke(a, '양동이') && held(a) === 11, JSON.stringify(all(a, '양동이')[0].at));
+  const down = (h, water) => {
+    const w = B([{ kind: '판돌', at: { p: [0, 0, 0] } }, { kind: '양동이', at: { p: [2, 0, 0] } }, ...(water ? [{ kind: '물', n: water, at: { in: 1 } }] : [])], { 1: [[rest(99)]] }, [man(1, [-3, 0, 0])]);
+    fall(w, '양동이', [0, 0.3 + h, 0]);
+    w.run(5);
+    return w;
+  };
+  const b = down(1.45, 11);
+  ok.ok(broke(b, '양동이') && held(b) < 5, '' + held(b));
+  ok.ok(!broke(down(0.4, 11), '양동이') && !broke(down(1.45, 0), '양동이'));
 });

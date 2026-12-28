@@ -79,6 +79,7 @@ export const make = (C, lived) => {
     BY = new Map(),
     BARE = new Map(),
     SLEEP = new Map(),
+    BRINK = new Map(),
     SELF = [],
     /* 잠든 때(sleeps)는 느낌이 아니다 */ felt = (l) => l.filter((x) => x.what !== 'sleeps'),
     strong = (l) => felt(l).filter((x) => Math.abs((x.rate * x.for) / HOUR) >= FEEL);
@@ -87,6 +88,7 @@ export const make = (C, lived) => {
       BARE.set(r.pose + ' ' + r.sky, Object.fromEntries(felt(r.l).map((x) => [x.what, x.rate])));
       /* 한참 있다가 잠드는 때는 잠이 안 오는 때다 */ if (r.sleep && r.sleep[0] < 7200) SLEEP.set(r.sky, (r.sleep[0] + r.sleep[1]) / 60);
     }
+    else if (r.brink) BRINK.set(r.brink, Object.fromEntries(strong(r.l).filter((x) => x.what === 'sick' || x.what === 'hurt').map((x) => [x.what, x.rate])));
     else if (r.do === 'part') SELF.push({ do: 'part', e: Object.fromEntries(strong(r.l).map((x) => [x.what, (x.rate * x.for) / HOUR])) });
     else if (r.do === 'gulp') {
       const e = Object.fromEntries(strong(r.l).map((x) => [x.what, (x.rate * x.for) / HOUR / r.n]));
@@ -95,6 +97,11 @@ export const make = (C, lived) => {
       const e = strong(r.l);
       if (e.length) (BY.get(r.b) ?? BY.set(r.b, []).get(r.b)).push({ ...(r.gap !== undefined ? { gap: r.gap } : r.under ? { under: 1 } : { over: 1 }), e: Object.fromEntries(e.map((x) => [x.what, x.rate])) });
     }
+  }
+  const SPAN = {};
+  for (const r of lived.body) {
+    const k = r.pose ? 'p' : r.brink ? 'x' : r.gap !== undefined ? 'n' : r.under ? 'u' : r.over ? 'o' : r.do === 'gulp' ? 'e' : 's';
+    SPAN[k] = Math.max(SPAN[k] ?? 0, k === 's' ? 1 : k === 'e' ? r.n : r.l[0].for / HOUR);
   }
   const NEAR = new Map([...BY].map(([i, L]) => [i, L.filter((o) => o.gap !== undefined).sort((a, b) => a.gap - b.gap)]).filter(([, L]) => L.length));
   // 그대로 두면 몇 분 뒤에 곁에 있는 보람이 없어지나. 딴 모습이 되면 거기서부터 다시 잇는다(불꽃 → 숯 → 재)
@@ -140,6 +147,10 @@ export const make = (C, lived) => {
     laid: (i, how) => (BY.get(i) ?? []).find((o) => o[how])?.e ?? null,
     // 아무것도 없을 때의 몸. 한 시간에 얼마씩
     bare: (pose, sky) => BARE.get(pose + ' ' + sky) ?? {},
+    // 느낌 g 가 끝까지 가 있을 때 한 시간에 더 앓고 다치는 만큼
+    brink: (g) => BRINK.get(g) ?? null,
+    // 겪어 잴 때 한 번에 한 만큼: 삼킨 것은 하나(1kg), 있은 것은 시간
+    span: (k) => SPAN[k] ?? 1,
     // 누우면 잠들어 깰 때까지의 분. 잠이 안 오는 때면 0
     sleeps: (sky) => SLEEP.get(sky) ?? 0,
     ends,

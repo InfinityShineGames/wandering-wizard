@@ -1,11 +1,11 @@
-// 같은 마당의 두 사람을 닷새 살려 앎이 어떻게 갈리는지. node r35/two.mjs <날> <성미1> <성미2>
+// 같은 마당의 두 사람을 닷새 살려 앎이 어떻게 갈리는지. node scenes/45/two.mjs <날> <성미1> <성미2>
 import fs from 'node:fs';
-import { home } from '../engine/test/home.js';
-import { man } from '../engine/test/kit.js';
-import { ground } from '../engine/test/kit4.js';
-import { load } from '../engine/0-land/load.js';
+import { home } from '../../engine/test/home.js';
+import { man } from '../../engine/test/kit.js';
+import { ground } from '../../engine/test/kit4.js';
+import { load } from '../../engine/0-land/load.js';
 const { known: K, truth: B } = load('brook');
-const lived = JSON.parse(fs.readFileSync(new URL('../engine/test/lived.json', import.meta.url)));
+const lived = JSON.parse(fs.readFileSync(new URL('../../engine/test/lived.json', import.meta.url)));
 const pick = (L) => Object.fromEntries(L.map((k) => [k, K.kinds[k]]));
 const [days, a, b, solo] = process.argv.slice(2).map(Number);
 const IN = (x, z) => x > 5 && x < 7 && z > -2.5 && z < 2.5, g = ground((x, z) => (IN(x, z) ? -60 : 0), (x, z) => (IN(x, z) ? 55 : 0));

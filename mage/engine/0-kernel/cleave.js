@@ -57,20 +57,22 @@ const halve = (o, s) => {
   ];
 };
 // i 째 조각을 s 에서 가른 뒤 서로 떨어지는 무리들. 하나면 아직 한 덩이다. 첫 무리가 [긴 쪽의 앞(s 보다 작은 쪽)]을 가진 것이다
-export const cleave = (parts, i, s) => {
+// out 이면 가른 두 도막 가운데 작은 쪽이 빠져나온다: 둘러 이어진 그릇의 한 조각이 깨지면 나머지는 서로 붙어 있고 거기만 뚫린다
+export const cleave = (parts, i, s, out) => {
   const [a, b] = halve(parts[i], s),
     P = parts.map((o, n) => (n === i ? a : o)).concat([b]),
     X = P.map(boxOf),
     G = P.map((_, n) => n),
+    off = out ? (s > 0 ? P.length - 1 : i) : -1,
     top = (n) => {
       while (G[n] !== n) n = G[n];
       return n;
     };
   for (let m = 0; m < P.length; m++)
     for (let n = m + 1; n < P.length; n++) {
-      if ((m === i && n === P.length - 1) || overlap(X[m], X[n]) < -0.01) continue;
-      /* 가른 두 도막 가운데 더 깊이 닿은 쪽에 붙어 간다 */ if (m === i && overlap(X[n], X[P.length - 1]) > overlap(X[m], X[n])) continue;
-      if (n === P.length - 1 && overlap(X[m], X[i]) >= overlap(X[m], X[n])) continue;
+      if (m === off || n === off || (m === i && n === P.length - 1) || overlap(X[m], X[n]) < -0.01) continue;
+      /* 가른 두 도막 가운데 더 깊이 닿은 쪽에 붙어 간다 */ if (!out && m === i && overlap(X[n], X[P.length - 1]) > overlap(X[m], X[n])) continue;
+      if (!out && n === P.length - 1 && overlap(X[m], X[i]) >= overlap(X[m], X[n])) continue;
       G[top(m)] = top(n);
     }
   const R = new Map();

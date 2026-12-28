@@ -1,13 +1,13 @@
 // 검토 35의 장면 도구. 물성과 사람의 특성을 바꿀 수 있는 마당 하나
 import fs from 'node:fs';
-import { home } from '../engine/test/home.js';
-import { man } from '../engine/test/kit.js';
-import { ground } from '../engine/test/kit4.js';
-import { load } from '../engine/0-land/load.js';
-import { tale } from '../engine/test/lives.js';
+import { home } from '../../engine/test/home.js';
+import { man } from '../../engine/test/kit.js';
+import { ground } from '../../engine/test/kit4.js';
+import { load } from '../../engine/0-land/load.js';
+import { tale } from '../../engine/test/lives.js';
 export { tale };
 export const { known: K, truth: B } = load('brook');
-export const RAW = JSON.parse(fs.readFileSync(new URL('../engine/test/lived.json', import.meta.url)));
+export const RAW = JSON.parse(fs.readFileSync(new URL('../../engine/test/lived.json', import.meta.url)));
 const pick = (L) => Object.fromEntries(L.map((k) => [k, structuredClone(K.kinds[k])]));
 export const L = RAW.look;
 export const name = (k) => { const [t, x, y] = k.split(' '), nm = L[+x] ? L[+x].like + (L[+x].lit ? '(불)' : '') : x; return { p: `${x} ${y} 있기`, w: '움직이기', n: `${nm} 곁 ${y}m`, e: `${nm} 먹기`, u: `${nm} 깔고 눕기`, o: `${nm} 덮고 눕기`, s: '볼일' }[t]; };
