@@ -107,7 +107,8 @@ test('늘 보고 살면서 안 먹는 것은 배고파도 안 깨문다. 처음 
 test('먹어 보면 짐작이 몸으로 안 것으로 바뀐다', () => {
   const w = live([man(1, [0, 0, 0], { knows: { eaten: ['콩'], names: [] }, body: body({ hunger: 70 }) })], [{ kind: '떡', at: { p: [0, 0, 0.5] } }], { force: { 1: [[grip([0, 0, 0.5], '떡'), gulp({ hand: 0, like: '떡' })]] } });
   w.run(900);
-  ok.ok(Math.abs(w.mind(1).eats.떡.h - 32) < 3, JSON.stringify(w.mind(1).eats));
+  /* 아는 것은 열량의 참값(32)이 아니라 배가 찬 만큼 느낀 것이다 */ const { h, n } = w.mind(1).eats.떡;
+  ok.ok(n === 1 && h > 40, JSON.stringify(w.mind(1).eats));
 });
 test('벽 너머와 남의 집 안의 작은 것은 처음부터 알지 못한다. 사람마다 아는 것이 다르다', () => {
   const L = load('river'),
