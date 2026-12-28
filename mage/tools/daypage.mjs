@@ -10,7 +10,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { bake } from './whypage.mjs';
 import { check } from './whycheck.mjs';
+import { unsorted } from './facts.mjs';
 import { keyOf } from './whyread.mjs';
+import { yard } from '../scenes/tmp/kit.mjs';
 const HOME = fileURLToPath(new URL('../', import.meta.url)),
   ROOM = path.join(HOME, 'out/자료'),
   BOOK = path.join(ROOM, '판.json'),
@@ -29,6 +31,11 @@ if (how === 'list') {
 }
 /* 커밋 안 된 엔진으로 구우면 어느 판인지 모른다 */ const dirty = git('status', '--porcelain', '--', 'engine', 'scenes/tmp/kit.mjs').split('\n').filter((l) => l && !/\.test\.js$|\.md$/.test(l));
 if (dirty.length) throw new Error('커밋 안 된 엔진 파일이 있다. 먼저 커밋한다:\n' + dirty.join('\n'));
+/* 새로 생긴 읽는 것이 화면에서 빠지지 않게, 살리기 앞에 먼저 본다 */ const left = unsorted(yard({ n: 1, H: 0, h: 6 }));
+if (left.length) {
+  console.error(`엔진에 새로 생긴 읽는 것이 화면에 없다: ${left.join(' · ')}\ntools/facts.mjs 의 READS 에 어떻게 묻는지, 아니면 왜 물건 하나의 성질이 아닌지를 한 줄씩 적는다`);
+  process.exit(1);
+}
 const commit = git('rev-parse', '--short', 'HEAD'),
   key = keyOf(),
   same = how === 'again' ? null : book.find((b) => b.key === key && fs.existsSync(path.join(ROOM, b.file))),
