@@ -81,7 +81,7 @@ export const make = (read, submit, truth, known) => {
         todo.push([[...ops, ['fire.out', o.k], ['things.turn', o.k, { heat: now - (o.s.heat ?? 0) }]], o.k]);
         continue;
       }
-      /* 불꽃은 숯이 될 것을 남기고 타고, 숯불은 숯을 태운다 */ const d = Math.min(1 - ASH - was, ember === 2 ? (W * T) / (kg * COAL) : Math.min((W * T * (ember ? 1 : 1 - char)) / (kg * heat * (ember ? 1 : 1 - coal)), 1 - char - was));
+      /* 불꽃은 숯이 될 것을 남기고 타고, 숯불은 숯을 태운다 */ const d = Math.min(1 - ASH - was, ember === 2 ? (W * T) / (kg * COAL) : heat > 0 ? Math.min((W * T * (ember ? 1 : 1 - char)) / (kg * heat * (ember ? 1 : 1 - coal)), 1 - char - was) : 0);
       const hot = now - (o.s.heat ?? 0),
         red = was + d >= 1 - char - 1e-9 ? 2 : ember;
       ops.push(['things.turn', o.k, { burnt: d, ...(Math.abs(hot) > 1 ? { heat: hot } : {}) }, truth.why.burn]);
