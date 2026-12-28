@@ -197,7 +197,7 @@ test('겪은 만큼이 조금 바뀌면 결과도 조금 바뀐다: 튀는 데�
       m = mix(truth.kinds[kind].of ?? truth.mats.마른풀.of, truth.stuff);
     for (const s of ['set', 'rot', 'burnt', 'spent']) for (const g of ['kcal', 'harm', 'left']) smooth(`${kind} ${s} ${g}`, (v) => meal(m, { [s]: v }, 0.001)[g]);
     smooth(`${kind} 물 → 썩기`, (v) => damp(free(m, v)));
-    if (m.sets.reduce((s, q) => s + q[2], 0) > 0.05) smooth(`${kind} 물 → 굳기`, (v) => able(m, 0.3 * v));
+    if (m.sets.reduce((s, q) => s + q[3], 0) > 0.05) smooth(`${kind} 물 → 굳기`, (v) => able(m, 0.3 * v));
     for (const s of ['sere', 'rot', 'burnt']) for (const i of [0, 1, 2]) smooth(`${kind} ${s} 빛깔`, (v) => tint([0.8, 0.7, 0.4], { [s]: v })[i]);
   }
   smooth('따뜻함', (v) => warm(-20 + 90 * v), 0.2);
