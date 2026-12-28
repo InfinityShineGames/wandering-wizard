@@ -1,6 +1,6 @@
 // 물에 뜨고 떠내려간다. 물이 띄우는 것은 물낯까지 오르고, 흐르는 물은 뜬 것과 버티지 못하는 것을 데려간다. 땅에 박힌 것은 흙이 붙드는 힘보다 세게 당겨야 간다. 땅의 끝을 지나면 떠난 것이다
 export const needs = {
-  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.breeze', 'from.currents', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root', 'from.sea'],
+  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.boxes', 'things.load', 'things.kept', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.breeze', 'from.currents', 'from.float', 'from.tied', 'from.clear', 'from.base', 'from.root', 'from.sea', 'from.touches', 'from.gap'],
   submit: ['things.move', 'things.lose'],
 };
 import { AIR } from '../0-kernel/air.js';
@@ -68,6 +68,15 @@ export const make = (read, submit, truth) => {
     for (const c of things.kept(o.k)) leaves(c);
     submit([['things.lose', o.k, o.n, o.at, truth.why.gone]], o.k);
   };
+  // 땅에도 다른 것에도 안 닿은 채 있나. 닿아 있던 것은 제가 옮겨지기 앞에는 다시 안 묻는다: 받치던 것이 옮겨지면 떨어짐의 법칙이 그때 본다
+  const TOUCH = 0.03,
+    held = new Map() /* 번호 → 닿아 있던 자리. 저장하지 않는다 */,
+    hangs = (o, p) => {
+      if (o.at.on !== undefined || p[1] + things.form(o.k).lo[1] < (ground.y(p[0], p[2]) ?? Infinity) + TOUCH || held.get(o.k) === o.at) return false;
+      if (!from.touches(o.k).length) return true;
+      held.set(o.k, o.at);
+      return false;
+    };
   return {
     run: (T) => {
       const t = time.now();
@@ -78,13 +87,17 @@ export const make = (read, submit, truth) => {
         /* 걷거나 헤엄치는 몸은 제 발이 옮긴다 */ if (b?.feet) continue;
         const w = things.at(o.k, t),
           p = w.p,
-          y = ground.level(p[0], p[2]);
-        if (!riding && (y === null || y < p[1] + things.form(o.k).lo[1] + 0.02)) continue;
+          y = ground.level(p[0], p[2]) ?? -Infinity;
+        /* 발만 적신 것은 물이 못 데려간다. 받치던 물이 빠져 아무 데도 안 닿은 것은 내려앉는다 */ if (!riding && !(y >= p[1] + things.form(o.k).lo[1] + 0.02) && !hangs(o, p)) continue;
         if (from.tied(o.k) || o.at.hung !== undefined || o.at.twig !== undefined || things.form(o.k).flows || holds(o.k, p)) continue;
         const h = from.float.at(o.k, p),
-          down = h === null && !b && dragged(o.k, p),
-          /* 선 몸은 swim 이 띄운 뒤에 떠내려간다 */ goes = b ? h !== null && p[1] > ground.y(p[0], p[2]) + 0.3 : h !== null || down;
+          /* 제 힘으로 헤엄칠 수 있는 몸은 swim 이 띄운 뒤에 떠내려간다. 힘이 다했거나 자거나 숨진 몸은 물건과 같다 */ self = !!b && from.float.swims(o.k),
+          down = h === null && !self && dragged(o.k, p),
+          goes = self ? h !== null && p[1] > ground.y(p[0], p[2]) + 0.3 : h !== null || down;
         if (!goes) {
+          /* 아무 데도 안 닿은 것은 닿을 데까지 내려간다. 물속이면 물이 붙드는 만큼 천천히 */ const far = riding || (y > p[1] + things.form(o.k).lo[1] && !hangs(o, p)) ? 0 : from.gap(o.k, things.boxes(o.k, t)),
+            v = y > p[1] + things.form(o.k).lo[1] ? from.float.sinks(o.k, from.sea(p[0], p[2]).dens) : Math.sqrt((far * G) / 2);
+          if (far > TOUCH && v > SLOW) submit([['things.move', o.k, o.n, o.at, { way: [p, [p[0], p[1] - far, p[2]]], from: t, v, end: t + Math.max(1, Math.ceil(far / v)), q: w.q, falls: 1 }]], o.k);
           if (riding) submit([['things.move', o.k, o.n, o.at, things.seat(from.base(o.k, p, w.q), p, w.q, t)]], o.k);
           continue;
         }

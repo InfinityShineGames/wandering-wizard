@@ -7,6 +7,7 @@
 //     법칙의 감사는 여기 묶지 않는다. 경우가 돌 때(laws.mjs case)와 큰 법칙이 설 때(laws.mjs stand) 한다(사용자 지시 2026-12-28 21:29)
 //   node tools/pulse.mjs back <번호>           결과가 왔다
 //   node tools/pulse.mjs told <번호>           사용자에게 보고했다. 검토 기록에 「## 물어본 것」 「## 센 수」, 67번부터는 「## 하루」 「## Fable에게 물은 것」이 있어야 한다
+//     하루가 달라졌는데 사용자가 보는 하루 보기를 두 시간 넘게 새로 안 올렸으면 막는다(tools/shown.mjs)
 //     하루를 아직 재는 중이면 보고는 받아 주되 빚으로 남는다. 다 되면 「## 하루」를 적고 told 를 다시 부른다. 갚기 앞에는 다음 검토가 안 뜬다
 //   node tools/pulse.mjs check                 어겼으면 까닭을 말하고 1로 끝난다
 //   node tools/pulse.mjs wait                  다음 검토를 띄울 때가 되면 끝난다
@@ -18,6 +19,7 @@ import { git } from './big.mjs';
 import { compare, grew, table } from './count.mjs';
 import * as life from './life.mjs';
 import * as issues from './issues.mjs';
+import { stale } from './shown.mjs';
 const F = new URL('../run/pulse.json', import.meta.url),
   ASKS = new URL('../docs/asks.json', import.meta.url),
   EVERY = 30,
@@ -150,6 +152,8 @@ if (main(import.meta.url)) {
         const why = S.match(/나빠진 까닭: *(.*)/)?.[1] ?? '',
           lost = unsaid(day.A.up, why + (r.why ?? ''));
         if (day.A.up.length && (lost.length || (why + (r.why ?? '')).length < 15)) no(`하루가 나빠졌는데 까닭이 없다. 「## 하루」 끝에 「나빠진 까닭: 」으로 이름을 다 넣어 적는다: ${lost.join(' · ')}\n${worse(day.A.up)}`);
+        const old = stale(r.at);
+        if (old) no('막힘: ' + old);
         r.life = { key: r.life.key, ref: day.A.ref };
       } else if (life.coming(r.life.key)) {
         r.life.owed = 1;
