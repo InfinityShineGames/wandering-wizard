@@ -1,6 +1,8 @@
 // 검토가 지켜지는지 재는 것: 고침을 합칠 때마다, 늦어도 30분에 한 번(사용자 지시 2026-12-28 09:02 「합칠때와 30분 이걸로 바꾸자」. 그 앞은 15분). 어기면 시험도 마을도 커밋도 돌지 않는다 (사용자 지시 2026-12-27: 반드시 지켜지게)
-//   node tools/pulse.mjs start <번호> <커밋> [대원칙]   검토를 띄웠다. 세 번에 한 번은 대원칙 검토다(사용자 지시 2026-12-28). 그 차례에는 「대원칙」을 적어야 받는다
-//     새로 들어온 법칙 카드도 뽑아 준다. 검토자와 다른 에이전트에게 감사를 맡기고, 그 판정이 다 나야 다음 검토를 띄울 수 있다(사용자 물음 2026-12-28 19:27)
+//   node tools/pulse.mjs start <번호> <커밋> [대원칙] ["<늘어난 까닭>"]   검토를 띄웠다. 세 번에 한 번은 대원칙 검토다(사용자 지시 2026-12-28). 그 차례에는 「대원칙」을 적어야 받는다
+//     예외 줄 · 코드 속 숫자 · 「잠정」 · 「지울 것」의 수를 앞 검토의 커밋과 비교한다(tools/count.mjs). 늘었으면 어디가 늘었는지 보이고 막는다
+//     정당하게 늘었으면 끝에 까닭을 적는다. 는 무리의 이름이 까닭에 다 들어 있어야 하고, 그 까닭은 검토 기록에도 있어야 told 가 된다
+//     법칙의 감사는 여기 묶지 않는다. 경우가 돌 때(laws.mjs case)와 큰 법칙이 설 때(laws.mjs stand) 한다(사용자 지시 2026-12-28 21:29)
 //   node tools/pulse.mjs back <번호>           결과가 왔다
 //   node tools/pulse.mjs told <번호>           사용자에게 보고했다
 //   node tools/pulse.mjs check                 어겼으면 까닭을 말하고 1로 끝난다
@@ -9,7 +11,8 @@
 // 이 파일이 만든 기록(run/pulse.json)이 없는 데서는 아무것도 막지 않는다
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { git, key, say, doc, text, left } from './big.mjs';
+import { git } from './big.mjs';
+import { compare, grew, table } from './count.mjs';
 const F = new URL('../run/pulse.json', import.meta.url),
   EVERY = 30,
   TELL = 3,
@@ -23,17 +26,6 @@ const F = new URL('../run/pulse.json', import.meta.url),
     } catch {
       return null;
     }
-  },
-  /* 그 커밋의 법칙 카드 */ cards = (at) => {
-    try {
-      return JSON.parse(git('show', at + ':./docs/laws.json'));
-    } catch {
-      return [];
-    }
-  },
-  /* 앞 검토 뒤에 들어온 법칙 가운데 판정이 없는 것 */ fresh = (from, at) => {
-    const had = new Set(cards(from).map(key));
-    return cards(at).filter((o) => !o.none && !o.rule && !had.has(key(o))).map(key);
   },
   /* 엔진을 바꾸면서 카드도 none 도 적지 않은 커밋 */ bare = (from, at) =>
     git('log', '--no-merges', '--format=%h', from + '..' + at, '--', 'engine').split('\n').filter((h) => h && !git('show', '--name-only', '--format=', h).split('\n').includes('mage/docs/laws.json')),
@@ -60,7 +52,9 @@ export const gate = () => {
 };
 export const main = (u) => !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(u));
 if (main(import.meta.url)) {
-  const [cmd, n, x, kind] = process.argv.slice(2),
+  const [cmd, n, x, ...more] = process.argv.slice(2),
+    kind = more.find((s) => s === '대원칙'),
+    why = more.find((s) => s !== '대원칙') ?? '',
     P = read() ?? { reviews: [] },
     r = P.reviews.find((o) => o.n === +n);
   const no = (why) => {
@@ -79,28 +73,29 @@ if (main(import.meta.url)) {
       no('엔진이 지금과 같은 커밋을 적는다. 옛 커밋은 검토한 것이 아니다');
     }
     const last = P.reviews.at(-1),
-      now = JSON.parse(fs.readFileSync(new URL('../docs/laws.json', F), 'utf8')),
-      wait = (last?.laws ?? []).map((l) => now.find((o) => key(o) === l)).filter((o) => o && !o.rule);
-    if (wait.length) no(`검토 ${last.n} 때 들어온 법칙의 판정이 안 났다: ${wait.map((o) => o.id).join(', ')}. 감사의 결과를 laws.mjs take 로 받은 뒤에 띄운다`);
-    /* 감사의 감사: 두 차례 앞에 들어온 것 가운데 「일반」이라던 것은 딴 에이전트가 다시 깨 봤어야 한다 */ const twice = (P.reviews.at(-2)?.laws ?? []).map((l) => now.find((o) => key(o) === l)).filter((o) => o?.rule === '일반' && !o.again);
-    if (twice.length) no(`검토 ${P.reviews.at(-2).n} 때 들어온 「일반」을 둘째 감사가 아직 안 봤다: ${twice.map((o) => o.id).join(', ')}. 첫 감사를 안 한 에이전트에게 맡기고 laws.mjs again 으로 받는다`);
-    const laws = last ? fresh(last.at, at) : [],
+      R = last ? compare(last.at, at) : [],
+      up = grew(R),
       quiet = last ? bare(last.at, at) : [];
+    if (up.length) {
+      const lost = up.filter((r) => !why.includes(r.g));
+      for (const r of up) console.error(`${r.g} ${r.was} → ${r.now}\n${r.more.slice(0, 12).map((q) => `  ${q.at}  ${q.say}`).join('\n')}${r.more.length > 12 ? `\n  … 모두 ${r.more.length}. node tools/count.mjs ${last.at} ${at}` : ''}`);
+      if (lost.length || why.length < 15) no(`막힘: 앞 검토(${last.at})보다 늘었다: ${up.map((r) => r.g).join(' · ')}. 줄이고 다시 띄운다. 정당하게 늘었으면 끝에 까닭을 적는다(는 무리의 이름을 다 넣어서)`);
+    }
     delete P.off;
-    P.reviews.push({ n: +n, at, start: Date.now(), ...(kind ? { kind } : {}), laws });
+    P.reviews.push({ n: +n, at, start: Date.now(), ...(kind ? { kind } : {}), ...(last ? { sums: Object.fromEntries(R.map((r) => [r.g, [r.was, r.now]])) } : {}), ...(up.length ? { why } : {}) });
     keep(P);
-    const mine = laws.map((l) => now.find((o) => key(o) === l)).filter(Boolean),
-      D = doc(text(at, 'docs/BIG.md'));
-    if (mine.length) console.log(`함께 감사할 새 카드: ${mine.map((o) => o.id).join(',')}\n${mine.map((o) => `  ${o.id}  ${say(o, D)}`).join('\n')}`);
-    const odd = mine.filter((o) => !o.big);
-    if (odd.length) console.log(`옛 꼴로 들어온 카드: ${odd.map((o) => o.id).join(',')}. laws.mjs put 으로 큰 법칙의 번호를 붙이고 나서 감사에 준다`);
-    if (D.base) console.log(`남은 지울 것: ${last ? left(D, cards(last.at)).length + ' → ' : ''}${left(D, cards(at)).length}`);
-    if (quiet.length) console.log(`카드 없이 엔진을 바꾼 커밋: ${quiet.join(' ')}. 숨은 법칙이 있는지 감사가 읽고 카드를 쓴다`);
+    if (last) console.log(`검토 기록(reports/reviews/${n}.md)에 옮겨 적는다:\n\n${table(R, up.length ? why : '')}`);
+    if (quiet.length) console.log(`카드 없이 엔진을 바꾼 커밋: ${quiet.join(' ')}. 무엇을 바꿨는지 읽고 카드를 쓴다`);
   } else if (cmd === 'back' || cmd === 'told') {
     if (!r) no('그런 검토가 없다');
     const R = new URL(`../reports/reviews/${n}.md`, F);
     if (cmd === 'told' && !(fs.existsSync(R) && fs.statSync(R).size > 200)) no(`reports/reviews/${n}.md 에 결과를 먼저 적는다`);
     /* 애매한 것은 보고마다 사용자에게 묻는다(사용자 지시 2026-12-28 19:47) */ if (cmd === 'told' && +n >= 58 && !fs.readFileSync(R, 'utf8').includes('## 물어본 것')) no(`reports/reviews/${n}.md 에 「## 물어본 것」이 없다. node tools/asks.mjs 의 열린 것을 보고에 넣어 묻고, 무엇을 물었는지 적는다(없으면 「없음」)`);
+    /* 센 수와 늘어난 까닭은 기록에 남긴다 */ if (cmd === 'told' && r.sums) {
+      const T = fs.readFileSync(R, 'utf8');
+      if (!T.includes('## 센 수')) no(`reports/reviews/${n}.md 에 「## 센 수」가 없다. start 가 준 것을 옮겨 적는다`);
+      if (r.why && !T.includes(r.why)) no(`reports/reviews/${n}.md 에 늘어난 까닭이 없다: ${r.why}`);
+    }
     r[cmd] = Date.now();
     if (cmd === 'told') r.back ??= r.told;
     keep(P);

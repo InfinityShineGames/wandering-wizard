@@ -190,11 +190,23 @@ try {
   pass('나왔다면 준 채로 남는다', { ok: now() === was - 1, out: String(now()) });
   must(laws('add', b.n, '남김', b.e.ref, '지울 것이 아니었다'));
   pass('「남김」은 판정 앞에는 수를 안 줄인다', { ok: now() === was - 1, out: String(now()) });
-  block('지울 것이 남은 큰 법칙을 세운다', laws('stand', a.n), '못 선다');
+  console.log('\n경우 하나와 큰 법칙');
   {
-    const card = laws('card', mine).out;
-    pass('감사에게 주는 카드에 큰 법칙의 절이 있고 장면이 없다', { ok: card.includes('**문장.**') && card.includes('- **경우:**') && !card.includes('"scene"'), out: card.slice(0, 300) });
+    const cs = D.laws.get(a.n).cases;
+    block('없는 경우의 감사를 부친다', laws('case', a.n, '없는 경우'), '경우는 이것이다');
+    const one = laws('case', a.n, cs[0], '가릴 장면').out.trim();
+    block('같은 경우를 두 번 부친다', laws('case', a.n, cs[0]), '벌써');
+    const card = laws('card', one).out;
+    pass('감사에게 주는 카드에 그 경우와 큰 법칙의 절이 있고 장면이 없다', { ok: card.includes(cs[0]) && card.includes('**문장.**') && !card.includes('"scene"'), out: card.slice(0, 300) });
+    note(one);
+    block('남은 거르는 줄을 안 적고 판정한다', laws('rule', one, '나왔다', '돌려서 나왔다'), '남은 거르는 줄');
+    block('없는 줄을 남은 줄이라 적는다', laws('rule', one, '나왔다', '돌려서 나왔다', '2-law/tug.js:1 NOTHERE'), '이름이 없다');
+    must(laws('rule', one, '나왔다', '돌려서 나왔다', `${b.e.file}:${b.s.line} ${b.e.name}`));
+    pass('경우 하나가 나왔다고 적힌다', { ok: laws('big', a.n).out.includes(`「${cs[0]}」 — 나왔다`), out: laws('big', a.n).out.slice(0, 300) });
   }
+  block('지울 것과 안 나온 경우가 남은 큰 법칙을 세운다', laws('stand', a.n), '못 선다');
+  put([...cards(), { id: 9300, big: a.n, fill: '섬', where: ['docs/BIG.md:' + a.n], at: '12-28 23:59' }]);
+  block('손으로 「섬」이라 적고 커밋한다', save(), '못 선다');
 
   console.log('\n새 큰 법칙');
   fresh();
@@ -272,55 +284,79 @@ try {
       L = cards().filter((o) => !o.fill),
       all = { id: 1, big: n, fill: '지움', where: [], at: '', rule: '나왔다', gone: D.laws.get(n).refs.map((e) => e.ref) },
       whole = { id: 2, big: n, fill: '섬', where: [], at: '', rule: '일반', again: '버팀' },
-      up = (X) => B.stood(D, [...L, ...X], n);
-    pass('다 지우고 감사 둘을 버티면 선다', { ok: up([all, whole]) && !B.owed(D, [...L, all, whole]).some((s) => s.startsWith(`큰 법칙 ${n} `)), out: '' });
+      S = D.laws.get(n).cases.map((c, i) => ({ id: 10 + i, big: n, fill: '장면', case: c, where: [], at: '', rule: '나왔다', rest: [] })),
+      up = (X, C = S) => B.stood(D, [...L, ...C, ...X], n);
+    pass('다 지우고 감사 둘을 버티면 선다', { ok: up([all, whole]) && !B.owed(D, [...L, ...S, all, whole]).some((s) => s.startsWith(`큰 법칙 ${n} `)), out: '' });
     pass('한 줄이라도 남으면 안 선다', { ok: !up([{ ...all, gone: all.gone.slice(1) }, whole]), out: '' });
     pass('둘째 감사가 없으면 안 선다', { ok: !up([all, { ...whole, again: undefined }]), out: '' });
-    pass('덜 끝난 새 카드가 있으면 안 선다', { ok: !up([all, whole, { id: 3, big: n, fill: '경우', where: [], at: '' }]), out: '' });
+    pass('경우 하나를 안 봤거나 안 나왔으면 안 선다', { ok: !up([all, whole], S.slice(1)) && !up([all, whole], [{ ...S[0], rule: '안 나왔다', undo: 'x' }, ...S.slice(1)]), out: '' });
+    pass('판정을 기다리는 남김이 있으면 안 선다', { ok: !up([all, whole, { id: 3, big: n, fill: '남김', keep: [], where: [], at: '' }]), out: '' });
+    pass('중간 감사가 남았다고 한 줄이 그대로면 못 세운다', { ok: B.short(D, [...L, all, { ...S[0], rest: [`${b.e.file}:${b.e.line} ${b.e.name}@${D.base}`] }, ...S.slice(1)], n, T).some((x) => x.includes(b.e.name)), out: '' });
     pass('큰 법칙 밖의 카드는 따로 막는다', { ok: B.owed(D, L).some((s) => s.startsWith('카드 34')), out: '' });
   }
 
-  console.log('\n30분 검토');
+  console.log('\n감사 폴더');
   fresh(from);
-  must(pulse('start', '1', 'HEAD'));
-  edit(other, (s) => s + '\n// 바꿈\n');
-  const one = laws('add', a.n, '경우', '2-law/tug.js:SEC', '장면').out.trim();
-  must(save());
-  const two = pulse('start', '2', 'HEAD');
-  pass('새 카드를 뽑아 준다', two, `새 카드: ${one}`);
-  must(git('commit', '-q', '--allow-empty', '--no-verify', '-m', '빈'));
-  block('판정이 안 났는데 다음 검토를 띄운다', pulse('start', '3', 'HEAD', '대원칙'), '판정이 안 났다');
-  /* 감사 폴더로 주고 받는 길 */ {
-    const dir = TMP + '/a/mage';
+  {
+    const one = laws('case', a.n, D.laws.get(a.n).cases[0], '가릴 장면').out.trim(),
+      dir = TMP + '/a/mage';
     fs.mkdirSync(dir + '/tools', { recursive: true });
     must(laws('blind', dir, one));
     const q = JSON.parse(fs.readFileSync(dir + '/docs/laws.json', 'utf8'));
     fs.writeFileSync(`${dir}/docs/laws/${one}.md`, '돌린 결과. '.repeat(60));
-    Object.assign(q[0], { rule: '나왔다', why: '돌려서 나왔다', ruled: '12-28 23:59' });
-    fs.writeFileSync(dir + '/docs/laws.json', JSON.stringify(q));
+    fs.writeFileSync(dir + '/docs/laws.json', JSON.stringify([{ ...q[0], rule: '나왔다', why: '돌려서 나왔다', ruled: '12-28 23:59', rest: [] }]));
     /* 맡긴 사이에 번호가 바뀌었다 */ put(cards().map((o) => (o.id === +one ? { ...o, id: 9100 } : o)));
     must(laws('take', dir));
     const o = cards().find((x) => x.id === 9100);
     pass('장면을 가려 주고, 번호가 바뀌어도 제 카드에 판정을 받는다', { ok: !q[0].scene && o.rule === '나왔다' && !cards().some((x) => x.id === +one) && fs.existsSync(M + '/docs/laws/9100.md'), out: JSON.stringify(o) });
   }
-  must(git('add', '-A'));
-  must(git('commit', '-q', '--no-verify', '-m', '판정'));
-  pass('판정이 나면 다음 검토를 띄운다', pulse('start', '3', 'HEAD', '대원칙'));
-  /* 큰 법칙의 「일반」은 두 차례 안에 둘째 감사를 받아야 한다 */ put([...cards(), { id: 9200, big: a.n, fill: '섬', where: ['docs/BIG.md:' + a.n], at: '12-28 23:59' }]);
-  must(git('commit', '-qa', '--no-verify', '-m', '섬'));
-  must(pulse('start', '4', 'HEAD'));
-  put(cards().map((o) => (o.id === 9200 ? { ...o, rule: '일반', why: 'x' } : o)));
-  pass('첫 감사가 일반이면 한 차례는 간다', pulse('start', '5', 'HEAD'));
-  block('둘째 감사 없이 그다음을 띄운다', pulse('start', '6', 'HEAD', '대원칙'), '둘째 감사');
-  /* 옛 꼴의 기록(문장으로 적힌 검토)도 그대로 읽힌다 */ {
+
+  console.log('\n30분마다 세기');
+  fresh(from);
+  const go = (n, ...x) => pulse('start', String(n), 'HEAD', ...(n % 3 ? [] : ['대원칙']), ...x),
+    /* 세는 것만 보려고 커밋의 문은 비켜 둔다 */ by = (fn) => (fn(), must(git('add', '-A')), must(git('commit', '-q', '--no-verify', '-m', 'x')));
+  must(go(1));
+  by(() => must(laws('add', a.n, '경우', '2-law/tug.js:SEC', '장면')));
+  pass('판정 안 난 카드가 있어도 다음 검토는 뜨고, 센 수를 준다', go(2), '## 센 수');
+  let n = 3;
+  for (const [g, l] of [
+    ['산 것인지', 'export const h1 = (b) => (b.alive ? 1 : 0);'],
+    ['물건 이름', "export const h2 = (o) => (o.kind === '통' ? 1 : 0);"],
+    ['조각 수', 'export const h3 = (o) => o.parts.length;'],
+    ['표시', 'export const h4 = (o) => o.soft;'],
+    ['맨 숫자', 'export const h5 = (x) => x > 0.37;'],
+    ['상수', 'const GATEWAY = 0.37;'],
+    ['잠정', '/* 잠정 */'],
+  ]) {
+    by(() => edit(other, (s) => s + '\n' + l + '\n'));
+    block(`${g} 이(가) 늘었는데 검토를 띄운다`, go(n), other.slice(7));
+    if (g === '산 것인지') {
+      block('무리의 이름을 안 적은 까닭을 댄다', go(n, '새 물성을 읽느라 줄이 늘었다. 어쩔 수 없다'), '늘었다');
+      const why = '산 것인지: 새 물성을 읽느라 한 줄이 늘었다';
+      pass('까닭을 적으면 뜬다', go(n, why), why);
+      const F = `reports/reviews/${n}.md`,
+        base = '검토. '.repeat(60) + '\n## 물어본 것\n없음\n';
+      /* 물어본 것은 58번부터 묻는다. 여기서는 센 수만 본다 */ write(F, base);
+      block('기록에 센 수를 안 옮기고 보고한다', pulse('told', String(n)), '센 수');
+      write(F, base + '\n## 센 수\n');
+      block('기록에 까닭을 안 옮기고 보고한다', pulse('told', String(n)), '까닭');
+      write(F, base + `\n## 센 수\n늘어난 까닭: ${why}\n`);
+      pass('둘을 옮기면 보고가 받아진다', pulse('told', String(n)));
+      fs.rmSync(`${M}/${F}`);
+    } else must(go(n, `${g}: 문을 어겨 보느라 한 줄이 늘었다`));
+    n++;
+  }
+  by(() => edit('docs/BIG.md', (s) => s.replace('`' + a.e.ref + '`', '`' + a.e.ref + '` · `2-law/tug.js:6 const`')));
+  block('지울 것이 늘었는데 검토를 띄운다', go(n), '지울 것');
+  must(go(n++, '지울 것: 문을 어겨 보느라 새로 찾은 줄'));
+  by(() => edit(other, (s) => s.split('\nexport const h1')[0] + '\n'));
+  pass('줄었으면 그냥 뜬다', go(n), '(-');
+  /* 옛 꼴의 기록(문장이 적힌 검토)도 그대로 이어진다 */ {
     const P = JSON.parse(read('run/pulse.json')),
-      old = cards().find((o) => o.law && !o.none && !o.rule);
-    P.reviews = [{ n: 60, at: from.slice(0, 7), start: Date.now(), back: Date.now(), told: Date.now(), laws: [old.law] }];
+      t = Date.now();
+    P.reviews = [{ n: 61, at: from.slice(0, 7), start: t, back: t, told: t, laws: ['옛 꼴의 문장'] }];
     write('run/pulse.json', JSON.stringify(P));
-    block('옛 꼴 카드의 판정을 안 받고 띄운다', pulse('start', '61', 'HEAD'), String(old.id));
-    note(old.id);
-    pass('옛 꼴 카드는 옛 꼴로 판정한다', laws('rule', String(old.id), '조각', '까닭'));
-    pass('그러면 다음 검토를 띄운다', pulse('start', '61', 'HEAD'));
+    pass('옛 꼴의 기록 뒤에도 뜬다', pulse('start', '62', 'HEAD', '표시 · 맨 숫자 · 상수 · 잠정 · 지울 것 · 산 것인지 · 물건 이름 · 조각 수: 시험'));
   }
 } catch (e) {
   console.error('끊김', e);

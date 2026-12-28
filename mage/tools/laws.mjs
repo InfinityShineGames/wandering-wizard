@@ -16,12 +16,13 @@
 //   node tools/laws.mjs put <카드> <큰 법칙> [지움|물성|경우]   옛 꼴로 쓴 카드에 번호를 붙인다
 //   node tools/laws.mjs new <번호> "<있는 법칙 어디에도 안 드는 까닭>"   문서에 새 절을 쓴 뒤. 감사 둘과 사용자의 확인을 받아야 그 번호로 카드를 쓴다
 //   node tools/laws.mjs yes <카드> "<사용자의 말 그대로>"
-//   node tools/laws.mjs stand <큰 법칙>           지울 것이 0이 되고 카드가 다 끝났다. 법칙 전체를 감사에 부친다
+//   node tools/laws.mjs case <큰 법칙> "<경우의 이름>" ["<어디서 도나>"]   경우 하나가 돈다. 처음 보는 에이전트에게 그 경우만 맡길 카드를 만든다
+//   node tools/laws.mjs stand <큰 법칙>           지울 것이 0이고 경우가 다 나왔다. 법칙 전체를 감사 둘에 부친다
 // 감사
 //   node tools/laws.mjs card <카드>              감사에게 줄 카드와 그 큰 법칙의 절. 고치려던 장면은 가린다
 //   node tools/laws.mjs blind <폴더의 mage> <카드,카드 …>   감사가 일할 폴더에 이 도구와 문서와 장면을 지운 카드를 놓는다
 //   node tools/laws.mjs take <폴더의 mage>        그 폴더의 판정과 글을 가져온다
-//   node tools/laws.mjs rule <카드> "나왔다"|"안 나왔다" "<까닭>"   작은 카드. docs/laws/<카드>.md 가 있어야 받는다
+//   node tools/laws.mjs rule <카드> "나왔다"|"안 나왔다" "<까닭>" ["<남은 거르는 줄: 파일:줄 이름, …>"|없음]   경우 하나의 감사와 남김. docs/laws/<카드>.md 가 있어야 받는다
 //   node tools/laws.mjs rule <카드> 일반|맞춤|조각 "<까닭>"        큰 법칙(섬 · 새로)과 옛 꼴 카드
 //   node tools/laws.mjs again <카드> 버팀|맞춤|조각 "<까닭>"        감사의 감사. 일반이라던 것을 딴 에이전트가 다시 깬다
 //   node tools/laws.mjs undo <카드> "<어떻게>"    안 나왔거나 맞춤인 것을 되돌렸다
@@ -30,7 +31,7 @@
 //   node tools/laws.mjs check                    커밋의 문. 무엇을 막는지는 docs/LAWS.md 의 「막는 것」
 //   node tools/laws.mjs push                     올리는 문. main 으로 엔진을 올릴 때
 import fs from 'node:fs';
-import { git, text, tree, doc, print, stays, copies, twins, renamed, lingers, grown, newProps, lacks, key, say, struck, left, passed, shut, stood, owed, answered, weighed, SMALL, WHOLE } from './big.mjs';
+import { git, text, tree, doc, print, stays, copies, twins, renamed, lingers, grown, newProps, lacks, key, say, struck, left, passed, shut, shown, short, parse, stood, owed, answered, weighed, SMALL, WHOLE } from './big.mjs';
 const F = new URL('../docs/laws.json', import.meta.url),
   RULES = ['일반', '맞춤', '조각'],
   CAME = ['나왔다', '안 나왔다'],
@@ -92,14 +93,16 @@ if (!cmd) {
     for (const l of D.laws.values()) {
       const E = left(D, L, l.n),
         C = L.filter((o) => o.big === l.n && o.fill),
+        S = [...shown(D, L, l.n).values()],
         lost = E.filter((e) => !stays(T, D.base, e)).length,
         soft = L.filter((o) => o.big === l.n).flatMap((o) => Object.values(o.src ?? {})).filter((s) => s.startsWith('잠정')).length;
-      console.log(`  ${l.n} ${l.name}: 남음 ${E.length} / ${l.refs.length}${lost ? ` · 안 보이는데 카드가 없음 ${lost}` : ''}${C.length ? ` · 새 카드 ${C.length}(판정 앞 ${C.filter((o) => !o.rule).length})` : ''}${soft ? ` · 잠정 수 ${soft}` : ''}${stood(D, L, l.n) ? ' · 섰다' : ''}`);
+      console.log(`  ${l.n} ${l.name}: 남음 ${E.length} / ${l.refs.length}${lost ? ` · 안 보이는데 카드가 없음 ${lost}` : ''} · 나온 경우 ${S.filter((o) => o?.rule === '나왔다').length}/${S.length}${C.length ? ` · 새 카드 ${C.length}(덜 끝남 ${C.filter((o) => !shut(o)).length})` : ''}${soft ? ` · 잠정 수 ${soft}` : ''}${stood(D, L, l.n) ? ' · 섰다' : ''}`);
     }
     console.log(`모두 남음 ${left(D, L).length} / ${D.all.size} · 카드가 지움 ${gone.size} · 지울 것이 아니었음 ${kept.size}`);
   } else {
     const l = lawOf(D, A[0]);
     console.log(`${l.n} ${l.name}: 남음 ${left(D, L, l.n).length} / ${l.refs.length}`);
+    for (const [c, o] of shown(D, L, l.n)) console.log(`  경우 「${c}」 — ${o ? `${o.rule}(카드 ${o.id})${o.rest?.length ? `, 남은 거르는 줄 ${o.rest.join(' · ')}` : ''}` : '아직 안 봤다'}`);
     for (const e of l.refs) {
       const o = gone.get(e.ref) ?? kept.get(e.ref),
         s = o ? null : stays(T, D.base, e);
@@ -116,7 +119,7 @@ if (!cmd) {
 } else if (cmd === 'add') {
   const [n, fill, where, scene, why] = A,
     D = book();
-  if (!SMALL.includes(fill) || !where || !scene) stop('add <큰 법칙> 지움|물성|경우|남김 "<파일:이름, …>" "<장면>". 법칙의 문장은 적지 않는다. 문서의 문장을 그대로 쓴다');
+  if (!SMALL.includes(fill) || fill === '장면' || !where || !scene) stop('add <큰 법칙> 지움|물성|경우|남김 "<파일:이름, …>" "<장면>". 법칙의 문장은 적지 않는다. 문서의 문장을 그대로 쓴다');
   lawOf(D, n);
   if (!ready(L, n)) stop(`큰 법칙 ${n} 은 새로 세운 것이다. 감사 둘과 사용자의 확인을 받은 뒤에 쓴다`);
   const o = { id: next(L), big: n, fill, where: where.split(/,\s*/), scene, at: now() };
@@ -175,12 +178,21 @@ if (!cmd) {
   if (o.fill !== '새로' || o.again !== '버팀' || !(A[1]?.length > 3)) stop('감사 둘을 버틴 새 큰 법칙에 사용자의 말을 그대로 적는다');
   o.yes = A[1];
   keep();
+} else if (cmd === 'case') {
+  const D = book(),
+    l = lawOf(D, A[0]);
+  if (!l.cases.includes(A[1])) stop(`큰 법칙 ${l.n} 의 경우는 이것이다: ${l.cases.join(' · ')}`);
+  if (!ready(L, l.n)) stop(`큰 법칙 ${l.n} 은 아직 문을 다 안 지났다`);
+  const had = L.find((o) => o.big === l.n && o.fill === '장면' && o.case === A[1] && !o.rule);
+  if (had) stop(`카드 ${had.id} 가 벌써 그 경우의 감사를 기다린다`);
+  L.push({ id: next(L), big: l.n, fill: '장면', case: A[1], where: [`docs/BIG.md:${l.n} ${A[1]}`], ...(A[2] ? { scene: A[2] } : {}), at: now() });
+  keep();
+  console.log(L.at(-1).id);
 } else if (cmd === 'stand') {
   const D = book(),
     l = lawOf(D, A[0]),
-    E = left(D, L, l.n),
-    C = L.filter((o) => o.big === l.n && o.fill && !shut(o));
-  if (E.length || C.length) stop(`큰 법칙 ${l.n} 은 아직 못 선다. 남은 지울 것 ${E.length}${C.length ? `, 덜 끝난 카드 ${C.map((o) => o.id).join(' ')}` : ''}`);
+    O = short(D, L, l.n, tree(null));
+  if (O.length) stop(`큰 법칙 ${l.n} 은 아직 못 선다. ${O.join(', ')}`);
   L.push({ id: next(L), big: l.n, fill: '섬', where: ['docs/BIG.md:' + l.n], at: now() });
   keep();
   console.log(L.at(-1).id);
@@ -190,6 +202,7 @@ if (!cmd) {
     l = D.laws.get(o.big);
   console.log(JSON.stringify(o, null, 1));
   const ask = {
+    장면: `큰 법칙의 이 경우 하나만 본다: 「${o.case}」. 절에 적힌 그 경우를 서로 다른 것 둘 이상으로 작은 세계에서 돌린다. 나왔다 · 안 나왔다, 그리고 그 길에서 아직 이름이나 산 것인지나 조각 수나 표시로 거르는 줄(파일:줄 이름)`,
     지움: '그 줄이 하던 일을 큰 법칙의 계산이 하나. 그 줄이 걸리던 데를 다 찾아 작은 세계에서 돌린다. 나왔다: 큰 법칙의 식으로 맞는 답이 난다. 안 나왔다: 딴 데로 옮겼거나, 이름만 바꿨거나, 답을 딴 데에 다시 적었거나, 되던 것이 안 된다',
     물성: '그 물성을 열 배와 십분의 일로 바꾸면 결과가 이어져 달라지나. 그것을 가진 딴것도 같은 계산을 받나. 나왔다 · 안 나왔다',
     경우: '아래 절의 「경우」 가운데 이 카드가 채웠다는 것을 서로 다른 것 둘 이상으로 돌린다. 나왔다 · 안 나왔다',
@@ -198,14 +211,14 @@ if (!cmd) {
     새로: '이 큰 법칙이 있는 법칙들의 한 경우가 아닌가. 문장의 낱말마다 더 넓은 말로 바꿔 본다. 일반 · 조각 · 맞춤',
   }[o.fill];
   if (o.need) console.log(`\n더하기 앞에 묻는 둘에 적은 답: 사람에게 닿는 데 「${o.need.near}」, 지운 수 ${o.need.cut}, 더한 수 ${o.need.add}. 그 장면을 넣은 엔진과 뺀 엔진으로 돌려 정말 달라지는지 본다. 안 달라지면 안 나왔다`);
-  if (ask) console.log(`\n물음: ${ask}\n까닭에 돌린 장면과 값을 적는다. 읽기만 한 것은 판정이 아니다. 장면은 적은 쪽이 가린 것이니 묻지 않는다.`);
+  if (ask) console.log(`\n물음: ${ask}\n까닭에 돌린 장면과 값을 적는다. 읽기만 한 것은 판정이 아니다. 장면은 적은 쪽이 가린 것이니 묻지 않는다. 새 법칙을 제안하지 않는다. 내는 것은 돌린 결과, 남은 거르는 줄, 바꾸는 양은 맞는데 안 나온 장면(한 줄씩)뿐이다.`);
   if (l) {
     const { gone } = struck(L);
     console.log(`\n${l.body.replace(/`([^`]+)`/g, (m, r) => (gone.has(r) ? `${m}[카드 ${gone.get(r).id}가 지웠다고 함]` : m))}`);
   }
 } else if (cmd === 'blind') {
   const [dir, ids] = A,
-    W = ids.split(',').map((n) => (({ scene, why, rule, ruled, undo, again, why2, twice, first, yes, ...o }) => o)(find(n)));
+    W = ids.split(',').map((n) => (({ scene, why, rule, ruled, undo, again, why2, twice, first, yes, rest, ...o }) => o)(find(n)));
   fs.mkdirSync(dir + '/docs/laws', { recursive: true });
   for (const f of ['tools/laws.mjs', 'tools/big.mjs', 'docs/LAWS.md', 'docs/PRINCIPLE.md', 'docs/BIG.md']) fs.copyFileSync(new URL('../' + f, import.meta.url), dir + '/' + f);
   fs.writeFileSync(dir + '/docs/laws.json', pack(W));
@@ -219,7 +232,7 @@ if (!cmd) {
       const from = `${A[0]}/docs/laws/${q.id}${two && '-둘째'}.md`;
       if (fs.existsSync(from)) fs.copyFileSync(from, note(o.id, two));
     }
-    Object.assign(o, { rule: q.rule, why: q.why, ruled: q.ruled, ...(q.again ? { again: q.again, why2: q.why2, twice: q.twice, ...(q.first ? { first: q.first } : {}) } : {}) });
+    Object.assign(o, { rule: q.rule, why: q.why, ruled: q.ruled, ...(q.rest ? { rest: q.rest } : {}), ...(q.again ? { again: q.again, why2: q.why2, twice: q.twice, ...(q.first ? { first: q.first } : {}) } : {}) });
     console.log(o.id, o.rule, say(o, book()));
   }
   keep();
@@ -229,7 +242,14 @@ if (!cmd) {
     can = SMALL.includes(o.fill) ? CAME : RULES;
   if (!can.includes(A[1]) || !A[2]) stop(`rule ${o.id} ${can.join('|')} "<까닭>"${can === CAME ? '. 작은 카드에는 「일반」을 주지 않는다' : ''}`);
   if (!(fs.existsSync(f) && fs.statSync(f).size > 300)) stop(`docs/laws/${o.id}.md 에 감사의 글(먼저 적은 짐작과 돌린 결과)을 남긴다`);
-  Object.assign(o, { rule: A[1], why: A[2], ruled: now() });
+  let rest;
+  if (o.fill === '장면') {
+    if (!A[3]) stop(`rule ${o.id} ${A[1]} "<까닭>" "<남은 거르는 줄: 파일:줄 이름, …>"|없음`);
+    const at = git('rev-parse', '--short', 'HEAD');
+    rest = A[3] === '없음' ? [] : A[3].split(/,\s*/).map((r) => (r.includes('@') ? r : `${r.trim()}@${at}`));
+    for (const r of rest) if (!parse(r) || !print(parse(r), at)) stop(`「${r}」: 그 커밋의 그 줄에 그 이름이 없다. 「파일:줄 이름」으로 적는다`);
+  }
+  Object.assign(o, { rule: A[1], why: A[2], ruled: now(), ...(rest ? { rest } : {}) });
   delete o.undo;
   keep();
 } else if (cmd === 'again') {
@@ -334,6 +354,8 @@ if (!cmd) {
     if (!began) continue;
     if (!o.fill || !(SMALL.includes(o.fill) || WHOLE.includes(o.fill)) || !N.laws.has(o.big)) bad.push(`카드 ${o.id} 에 큰 법칙의 번호나 무엇을 채웠는지가 없다. laws.mjs add <큰 법칙> 지움|물성|경우 …`);
     else if (o.fill !== '새로' && !ready(C, o.big)) bad.push(`카드 ${o.id}: 큰 법칙 ${o.big} 은 감사 둘과 사용자의 확인을 아직 안 받았다`);
+    else if (o.fill === '장면' && !N.laws.get(o.big).cases.includes(o.case)) bad.push(`카드 ${o.id}: 큰 법칙 ${o.big} 에 그런 경우가 없다`);
+    else if (o.fill === '섬' && short(N, C, o.big, tree('')).length) bad.push(`카드 ${o.id}: 큰 법칙 ${o.big} 은 아직 못 선다. ${short(N, C, o.big, tree('')).join(', ')}`);
     else if (o.fill === '물성' && !o.need) bad.push(`카드 ${o.id} 는 새 물성을 넣는데 「더하기 앞에 묻는 둘」에 답이 없다. laws.mjs need`);
     else if (o.fill === '지움' && !(o.gone ?? []).some((r) => N.all.has(r) && !before.has(r))) bad.push(`카드 ${o.id} 는 「지움」인데 남은 수가 안 줄었다`);
   }

@@ -42,11 +42,18 @@ export const text = (at, path) => texts(at, [path]).get(path) ?? null;
   }
   return { W, N };
 };
-const TREES = new Map();
+const TREES = new Map(),
+  SOURCES = new Map();
+/* 그 판의 엔진의 글: 파일 → 글 */ export const sources = (at) => {
+  if (SOURCES.has(at)) return SOURCES.get(at);
+  const list = (at === null ? git('ls-files', '-co', '--exclude-standard', '--', 'engine') : at === '' ? git('ls-files', '--', 'engine') : git('ls-tree', '-r', '--name-only', at, '--', 'engine')).split('\n').filter((p) => LAYERS.test(p) && p.endsWith('.js')),
+    S = texts(at, list);
+  SOURCES.set(at, S);
+  return S;
+};
 /* 그 판의 엔진 전체: 파일마다의 낱말, 낱말마다 나오는 데 */ export const tree = (at) => {
   if (TREES.has(at)) return TREES.get(at);
-  const list = (at === null ? git('ls-files', '-co', '--exclude-standard', '--', 'engine') : at === '' ? git('ls-files', '--', 'engine') : git('ls-tree', '-r', '--name-only', at, '--', 'engine')).split('\n').filter((p) => LAYERS.test(p) && p.endsWith('.js')),
-    files = new Map([...texts(at, list)].map(([p, s]) => [p, cut(s)])),
+  const files = new Map([...sources(at)].map(([p, s]) => [p, cut(s)])),
     where = new Map();
   for (const [p, { W }] of files) W.forEach((w, i) => (where.get(w) ?? where.set(w, []).get(w)).push([p, i]));
   const T = { files, where };
@@ -188,6 +195,10 @@ export const newProps = (now, ...olds) => [...props(now)].filter(([k]) => !olds.
   return O;
 };
 const REF = /`([0-3]-[\w-]+\/[\w\/.-]+\.js):(\d+) ([^`@]+?)(?:@([0-9a-f]{7,40}))?`(\(남긴다)?/g;
+/* 「파일:줄 이름@커밋」 하나를 읽는다 */ export const parse = (r) => {
+  const m = r.replace(/^engine\//, '').match(/^([0-3]-[\w-]+\/[\w\/.-]+\.js):(\d+) ([^`@]+?)(?:@([0-9a-f]{7,40}))?$/);
+  return m && { ref: r.replace(/^engine\//, ''), file: m[1], line: +m[2], name: m[3], at: m[4] };
+};
 /* 문서를 읽는다: 큰 법칙마다 이름 · 문장 · 절의 글 · 지울 줄 · 빠진 칸 */ export const doc = (s) => {
   const laws = new Map(),
     base = s?.match(/^지울 줄의 기준: ([0-9a-f]{7,40})/m)?.[1] ?? null;
@@ -198,7 +209,7 @@ const REF = /`([0-3]-[\w-]+\/[\w\/.-]+\.js):(\d+) ([^`@]+?)(?:@([0-9a-f]{7,40}))
     if (l.startsWith('## ')) (on = /^## \d+\. 법칙마다/.test(l)), (law = null);
     else if (on && l.startsWith('### ')) {
       const m = l.match(/^### (\d+|[ㄱ-ㅎ]) (.+)$/);
-      law = m ? { n: m[1], name: m[2].replace(/ \(.*/, ''), body: l, refs: [], keep: [], cases: 0, parts: new Set() } : null;
+      law = m ? { n: m[1], name: m[2].replace(/ \(.*/, ''), body: l, refs: [], keep: [], cases: [], parts: new Set() } : null;
       if (law) {
         if (laws.has(law.n)) throw new Error(`BIG.md 에 큰 법칙 ${law.n} 이 두 번 있다`);
         laws.set(law.n, law);
@@ -208,7 +219,7 @@ const REF = /`([0-3]-[\w-]+\/[\w\/.-]+\.js):(\d+) ([^`@]+?)(?:@([0-9a-f]{7,40}))
       law.body += '\n' + l;
       const m = l.match(/^(?:- )?\*\*([^*]+?)[:.]\*\*\s*(.*)$/);
       if (m) (part = m[1]), law.parts.add(part), part === '문장' && (law.say = m[2].trim());
-      if (part === '경우' && l.startsWith('  - ')) law.cases++;
+      if (part === '경우' && l.startsWith('  - ')) law.cases.push(l.slice(4).split(':')[0].trim());
       if (part === '지울 것') for (const [, file, line, name, at, keep] of l.matchAll(REF)) (keep ? law.keep : law.refs).push({ ref: `${file}:${line} ${name}${at ? '@' + at : ''}`, file, line: +line, name, at });
     }
   }
@@ -219,9 +230,10 @@ const REF = /`([0-3]-[\w-]+\/[\w\/.-]+\.js):(\d+) ([^`@]+?)(?:@([0-9a-f]{7,40}))
   [['문장'], ['읽는 물성', '읽는 것'], ['바꾸는 양'], ['식'], ['지울 것'], ['작은 세계'], ['세상의 값']]
     .filter((P) => !P.some((p) => l.parts.has(p)))
     .map((P) => P[0])
-    .concat(l.cases < 5 ? [`경우 다섯(지금 ${l.cases})`] : [], l.say ? [] : ['문장의 글']);
+    .concat(l.cases.length < 5 ? [`경우 다섯(지금 ${l.cases.length})`] : [], l.say ? [] : ['문장의 글']);
 /* ── 카드 ── */
-export const SMALL = ['지움', '물성', '경우', '남김'],
+export const SMALL = ['지움', '물성', '경우', '남김', '장면'],
+  /* 판정을 받아야 끝나는 작은 카드. 지움 · 물성 · 경우는 고친 쪽의 기록이고, 도구가 세고 법칙이 설 때 함께 깨진다 */ JUDGED = ['남김', '장면'],
   WHOLE = ['섬', '새로'];
 /* 카드의 열쇠. 번호는 합칠 때 바뀌므로 번호로 짝짓지 않는다 */ export const key = (o) => o.law ?? [o.big, o.fill, o.at, o.where.join(', ')].join(' ');
 export const say = (o, D) => (o.law ? (o.big ? `[${o.big}${o.fill ? ' ' + o.fill : ''}] ` : '') + o.law : `[${o.big} ${D?.laws.get(o.big)?.name ?? '?'} · ${o.fill}] ${o.where.join(', ')}`);
@@ -242,18 +254,33 @@ export const left = (D, L, n) => {
 /* 두 감사를 다 버텼다. 새 큰 법칙은 사용자의 확인까지 */ export const passed = (o) => o.rule === '일반' && o.again === '버팀' && (o.fill !== '새로' || !!o.yes);
 /* 이 카드에 더 할 일이 없다 */ export const shut = (o) => {
   if (o.none) return true;
-  if (SMALL.includes(o.fill)) return o.rule === '나왔다' || (o.rule === '안 나왔다' && !!o.undo);
+  if (SMALL.includes(o.fill)) return o.rule === '나왔다' || (o.rule === '안 나왔다' ? !!o.undo : !JUDGED.includes(o.fill));
   return passed(o) || ((o.rule === '맞춤' || o.rule === '조각') && !!o.undo);
 };
-/* 큰 법칙이 섰다: 지울 것이 없고, 새 카드가 다 끝났고, 법칙 전체가 감사 둘을 버텼다 */ export const stood = (D, L, n) => !left(D, L, n).length && L.every((o) => o.big !== n || !o.fill || shut(o)) && L.some((o) => o.big === n && o.fill === '섬' && passed(o));
+/* 그 큰 법칙의 경우마다 마지막으로 받은 중간 감사. 안 받았으면 null */ export const shown = (D, L, n) => new Map((D.laws.get(n)?.cases ?? []).map((c) => [c, L.findLast((o) => o.big === n && o.fill === '장면' && o.case === c && o.rule) ?? null]));
+/* 아직 못 서는 까닭. T 를 주면 중간 감사가 남았다고 한 줄이 정말 없어졌는지도 본다 */ export const short = (D, L, n, T) => {
+  const O = [],
+    E = left(D, L, n),
+    C = L.filter((o) => o.big === n && o.fill && o.fill !== '섬' && !shut(o)),
+    S = [...shown(D, L, n)],
+    no = S.filter(([, o]) => o?.rule !== '나왔다').map(([c]) => c),
+    rest = T ? S.flatMap(([, o]) => (o?.rest ?? []).filter((e) => stays(T, D.base, parse(e))).map((e) => e)) : [];
+  if (E.length) O.push(`남은 지울 것 ${E.length}`);
+  if (no.length) O.push(`안 나온 경우 ${no.join(' · ')}`);
+  if (C.length) O.push(`덜 끝난 카드 ${C.map((o) => o.id).join(' ')}`);
+  if (rest.length) O.push(`중간 감사가 남았다고 한 거르는 줄 ${rest.join(' · ')}`);
+  return O;
+};
+/* 큰 법칙이 섰다: 지울 것이 없고, 경우가 다 나왔고, 카드가 다 끝났고, 법칙 전체가 감사 둘을 버텼다 */ export const stood = (D, L, n) => !short(D, L, n).length && L.some((o) => o.big === n && o.fill === '섬' && passed(o)) && L.every((o) => o.big !== n || o.fill !== '섬' || shut(o));
 /* main 을 막는 것 */ export const owed = (D, L) => {
   const O = [];
   for (const { n, name } of D.laws.values())
     if (!stood(D, L, n)) {
       const mine = L.filter((o) => o.big === n),
         fresh = mine.filter((o) => o.fill && !shut(o)),
+        S = [...shown(D, L, n).values()],
         whole = mine.findLast((o) => o.fill === '섬');
-      O.push(`큰 법칙 ${n} ${name}: 지울 것 ${left(D, L, n).length} · 덜 끝난 새 카드 ${fresh.map((o) => o.id).join(' ') || 0} · 함께 묶일 옛 카드 ${mine.filter((o) => !o.fill && !shut(o)).length} · ${whole ? `섬 카드 ${whole.id} ${whole.rule ?? '판정 앞'}${whole.rule === '일반' && !whole.again ? '(둘째 감사 앞)' : ''}` : '섬 카드 없음'}`);
+      O.push(`큰 법칙 ${n} ${name}: 지울 것 ${left(D, L, n).length} · 나온 경우 ${S.filter((o) => o?.rule === '나왔다').length}/${S.length} · 덜 끝난 새 카드 ${fresh.map((o) => o.id).join(' ') || 0} · 함께 묶일 옛 카드 ${mine.filter((o) => !o.fill && !shut(o)).length} · ${whole ? `섬 카드 ${whole.id} ${whole.rule ?? '판정 앞'}${whole.rule === '일반' && !whole.again ? '(둘째 감사 앞)' : ''}` : '섬 카드 없음'}`);
     }
   for (const o of L) if (!o.none && !D.laws.has(o.big) && !(o.big === '밖' && shut(o))) O.push(`카드 ${o.id}: ${o.big === '밖' ? `큰 법칙 밖의 것이고 ${o.rule ?? '판정 앞'}인데 되돌리지 않았다` : '큰 법칙 번호가 없다(laws.mjs put)'} ${o.law ?? ''}`);
   return O;
