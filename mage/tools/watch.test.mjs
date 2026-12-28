@@ -282,7 +282,7 @@ test('장부: 두 가지가 함께 고쳐 부딪혀도 join이 다 살린다', (
   must(tool('issues', 'fix', '66-1', 'HEAD'));
   must(tool('issues', 'add', '67', '고칠 것', '가지에서 찾은 것이다', 'a.js:1', 'L'));
   must(tool('asks', 'add', '가지의 물음', '어떤 장면', '내 생각은', '어디서'));
-  /* 옛 도구를 쓰는 가지에서 들어온 줄 */ book([...get('docs/issues.json').map((o) => (o.id === '66-3' ? { ...o, at: 'const x = 1', how: '맡김: D' } : o))]);
+  /* 옛 도구를 쓰는 가지에서 들어온 줄 */ book([...get('docs/issues.json').map((o) => (o.id === '66-3' ? { ...o, owner: undefined, at: 'const x = 1', how: '반만 고침' } : o))]);
   save('가지');
   git('checkout', '-q', 'wip-mind');
   must(tool('issues', 'ran', '66-2', '풀림', '안 난다', 'R67'));
@@ -294,7 +294,7 @@ test('장부: 두 가지가 함께 고쳐 부딪혀도 join이 다 살린다', (
   passed(tool('issues', 'join'), /67-1 를 67-2 로 옮김/);
   must(run(R, 'git', 'commit', '-q', '--no-verify', '-m', '합침'));
   assert.deepEqual([one('66-1').state, one('66-2').state, one('67-1').what, one('67-2').what], ['고침', '확인됨', '줄기에서 찾은 것이다', '가지에서 찾은 것이다']);
-  assert.match(must(tool('issues')), /66-3/);
+  assert.deepEqual([one('66-3').owner, one('66-3').how, one('66-3').at], ['L', '반만 고침', kst(1).slice(0, 13) === one('66-3').at.slice(0, 13) ? one('66-3').at : '적은 때가 바뀌었다']);
   const Q = get('docs/asks.json');
   assert.deepEqual([Q.find((o) => o.id === id).what, Q.find((o) => o.id === id + 1).what], ['줄기의 물음', '가지의 물음']);
 });

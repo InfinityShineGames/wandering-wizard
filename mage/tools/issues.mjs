@@ -27,13 +27,15 @@ const HOME = new URL('../', import.meta.url),
   DATE = /^\d{4}-\d\d-\d\d \d\d:\d\d$/;
 const hours = (when, now) => (now - Date.parse(when.replace(' ', 'T') + ':00+09:00')) / 3600000,
   stamp = (now = Date.now()) => new Date(now + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+const BORN = stamp();
 /* 옛 도구로 적은 줄을 새 칸으로 옮긴다. 아직 옛 도구를 쓰는 가지에서 들어온다 */ const shape = (o) => {
   if (DATE.test(o.at ?? '')) return o;
-  const { at, ...q } = o,
-    who = o.owner ?? o.how?.match(/맡김: ([A-Z](?: · [A-Z])*)/)?.[1],
+  const { at, how, ...q } = o,
+    who = o.owner ?? how?.match(/맡김: ([A-Z](?: · [A-Z])*)/)?.[1],
+    /* 맡은 이는 이제 제 칸에 있다 */ say = how?.replace(/^맡김: [A-Z](?: · [A-Z])*\.? ?/, ''),
     hash = o.how?.match(/\b[0-9a-f]{7}\b/)?.[0] ?? '',
-    when = stamp();
-  return { ...q, ...(at ? { line: at } : {}), ...(who ? { owner: who } : {}), at: when, ...(o.state === '고침' && !o.fix ? { fix: { at: hash, when, by: '모름' } } : {}), ...(o.state === '확인됨' && !o.ran ? { ran: { at: hash, when, by: '옛 글', say: '풀림', val: o.how ?? '' } } : {}) };
+    /* 한 번 부르는 동안에는 한 때로. 부딪힌 세 판을 비교할 때 때만 다른 것으로 보이지 않게 */ when = BORN;
+  return { ...q, ...(say ? { how: say } : {}), ...(at ? { line: at } : {}), ...(who ? { owner: who } : {}), at: when, ...(o.state === '고침' && !o.fix ? { fix: { at: hash, when, by: '모름' } } : {}), ...(o.state === '확인됨' && !o.ran ? { ran: { at: hash, when, by: how?.match(/검토 (\d+)[이가]/) ? 'R' + how.match(/검토 (\d+)[이가]/)[1] : '옛 글', say: '풀림', val: o.how ?? '' } } : {}) };
 };
 const parse = (s) => JSON.parse(s ?? '[]').map(shape),
   pack = (L) => '[\n' + L.map((o) => JSON.stringify(o)).join(',\n') + '\n]\n';
@@ -99,7 +101,8 @@ export const merge = (B, K, O, { key = 'id', name = (o) => o.what, next } = {}) 
         const v = b && eq(z[f], b[f]) && !eq(a[f], b[f]) ? a[f] : z[f] ?? (b && b[f] !== undefined ? undefined : a[f]);
         if (v !== undefined) r[f] = v;
       }
-      return r;
+      /* 글을 고치다 맡은 이가 빠지는 일이 없게 */ const own = r.owner ?? k.owner ?? o.owner ?? b?.owner;
+      return own ? { ...r, owner: own } : r;
     }),
     moved = [];
   for (const o of O) {

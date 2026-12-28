@@ -31,7 +31,7 @@ export const make = (C, M, X) => {
   };
   const dark = (m) => darkAt((m.t % 86400) / 3600) > 0.7;
   /* 하늘은 이름이 아니라 지각한 양이다. 겪은 하늘들과 닮은 몫 [[몇째, 0 ~ 1], …]. p 가 덮인 데면 떨어지는 것이 안 닿는 하늘로 */
-  const sky = (m, p) => ((L) => (p && lidded(m, p) ? under(m, L) : L))(once(m, 'sky', () => A.skyOf({ ...m.sky, light: m.light })));
+  const sky = (m, p) => ((L) => (p && lidded(m, p) ? under(m, L) : L))(once(m, 'sky', () => A.skyOf(m.sky)));
   const under = (m, L) => {
     if (!UNDER.has(L)) UNDER.set(L, blend(L.map(([i, w]) => [A.skies[i].rain ? A.skyOf({ ...A.skies[i], rain: 0, wets: 0 }) : [[i, 1]], w])));
     return UNDER.get(L);
