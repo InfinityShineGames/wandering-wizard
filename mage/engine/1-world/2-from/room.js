@@ -19,7 +19,7 @@ const Q = [[1, 0], [0.9239, 0.3827], [0.7071, 0.7071], [0.3827, 0.9239]],
   /* 한쪽만 트인 데로 바람이 갈아 넣는 공기(m/s, 바람의 몫) · 더운 공기가 위로 나가고 찬 공기가 밑으로 드는 몫(BS 5925 의 0.025, 0.61 ÷ 3) */ GUST = 0.025,
   STACK = 0.2,
   /* 벽의 바깥이라고 볼 만큼(m) */ OUTER = 1;
-export const make = ({ things, bodies, sky, blocks, rev, breeze, burn, cloak, soil, known }) => {
+export const make = ({ things, bodies, sky, blocks, rev, breeze, burn, stir, cloak, soil, known }) => {
   let was = -1,
     M = new Map();
   // 그 자리의 둘레 { P 열여섯 쪽의 끝점, L [{ k, th 두께, fill, A 넓이 }], gap 트인 넓이, floor 바닥 넓이, H 높이, x · y · z }. 위가 트였거나 옆이 다 트였으면 null
@@ -146,11 +146,12 @@ export const make = ({ things, bodies, sky, blocks, rev, breeze, burn, cloak, so
     return v && { V: v.floor * v.H, Q: vents(v)(HOT), has: (p) => inside(v, p) };
   };
   // 같은 초 같은 둘레의 기온은 하나다
-  const AT = { t: -1, last: -1, M: new Map() };
+  const AT = { t: -1, was: '', M: new Map() };
   const at = (p, t) => {
     const v = round(p);
     if (!v) return sky.air(t);
-    if (AT.t !== t || AT.last !== things.last()) Object.assign(AT, { t, last: things.last(), M: new Map() });
+    /* 데우는 것과 막는 것이 하나라도 달라졌으면 다시 센다 */ const was = `${stir()} ${rev()}`;
+    if (AT.t !== t || AT.was !== was) Object.assign(AT, { t, was, M: new Map() });
     if (!AT.M.has(v)) AT.M.set(v, reckon(v, t));
     return AT.M.get(v);
   };

@@ -1,4 +1,5 @@
 // 검토 20에서 깨진 장면. 하나씩 남긴다
+import { luxOf } from '../0-kernel/light.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, land, go, grip, lay, drop, rest } from './kit.js';
@@ -50,7 +51,7 @@ test('한 줌 쥐었다 도로 놓고 다시 쥐어도 남은 더미가 보인�
   let least = 9;
   for (let i = 0; i < 14; i++) {
     w.run(1);
-    ok.ok(Math.abs(seen(w) - lying(w)) < 0.02, `${i}: ${seen(w)} ${lying(w)}`);
+    /* 눈은 두 곱까지 어림한다. 어림의 가운데는 그 안에 든다 */ ok.ok(seen(w) < lying(w) * 1.45 && seen(w) > lying(w) / 1.45, `${i}: ${seen(w)} ${lying(w)}`);
     least = Math.min(least, lying(w));
     const b = world([man(1, [0, 0, 0.6])], F, P, { more: { kinds }, saved: w.save() });
     ok.equal(seen(b), seen(w));
@@ -72,8 +73,9 @@ test('높은 마루 위는 그 밑의 땅만큼 어둡지 않다', () => {
     w = world([man(1, [0, 2.5, 0])], [{ kind: '마루', at: { p: [0, 2.4, 0] } }, { kind: '빵', at: { p: [2, 2.5, 0] } }, ...[[-2.8, -2.8], [2.8, -2.8], [-2.8, 2.8], [2.8, 2.8]].map(([x, z]) => ({ kind: '받침기둥', at: { p: [x, 0, z] } }))], {}, { more: { kinds } }),
     { see } = w.bench.from,
     t = w.own.time.read.now();
+  /* 눈은 그늘에서도 잘 보지만 드는 빛은 몇 곱 준다 */ const lx = (p) => luxOf(see.lit(p, t));
   ok.ok(see.lit([2, 2.54, 0], t) > 0.9);
-  ok.ok(see.lit([1, 0.1, 1], t) < 0.5);
+  ok.ok(lx([1, 0.1, 1]) < lx([2, 2.54, 0]) / 5, [lx([1, 0.1, 1]), lx([2, 2.54, 0])].join());
   ok.ok(w.bench.sense.round(w.k(1)).things.some((o) => o.i === 1));
 });
 test('좁은 받침 둘에 걸친 널은 그 위에 놓이고 떨어지지 않는다. 받침이 끝에 있어도 가운데에 있어도', () => {

@@ -153,6 +153,7 @@ export const make = (read, submit, truth, known) => {
     if (!ops) return;
     submit([...ops, ['blows.spend', k]], k);
     submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, how: 'snap' }, loud: Math.min(1, 0.2 + 0.02 * things.kg(k)) }]], k);
+    /* 꺾이던 것은 멎어 있지 않다. 갈라진 데는 맞물려 버티지 못하므로 두 쪽이 움직여 본다 */ for (const i of new Set([k, ...from.touches(k).filter((x) => things.of(x.k)?.marks?.snapped).map((x) => x.k)])) if (things.of(i).at.p && things.still(i)) launch(i);
   };
   // 이음이 풀린다. 감았던 끈은 거기서 떨어지고 감긴 자국이 남는다
   const undo = (i) => {
@@ -412,8 +413,6 @@ export const make = (read, submit, truth, known) => {
   };
   // 앞에 센 때 a 와 지금 b 가 가장 많이 다른 몫
   const apart = (a, b) => (a.rel.length !== b.rel.length || a.abs.length !== b.abs.length ? Infinity : Math.max(0, ...a.rel.map((v, i) => (v === b.rel[i] ? 0 : Math.abs(v - b.rel[i]) / Math.max(1e-9, Math.min(Math.abs(v), Math.abs(b.rel[i]))))), ...a.abs.map((v, i) => Math.abs(v - b.abs[i]))));
-  // 물에 젖거나 여려지거나 베여 놓일 때와 달라진 것이 있나
-  const aged = (g) => g.ks.some((k) => things.kg(k) > 1.0001 * things.dry(k) || from.nicks(k).length || [k, ...things.kept(k).filter((c) => c.at.hung === k).map((c) => c.k)].some((i) => from.now(i).hard < 0.9999 * (matOf(i).hard ?? 1e6)));
   const slow = () => {
     const v = Math.ceil(sky.wind() / NOTCH) * NOTCH,
       calm = v < BREEZE,
@@ -426,7 +425,7 @@ export const make = (read, submit, truth, known) => {
       const off = g.at ? apart(g.at, g.now) : Infinity,
         /* 앞에 가장 버거운 데가 worst 였던 답이 지금도 맞나. 역치에 가까울수록 조금만 달라져도 다시 센다 */ keeps = (worst) => worst * (1 + 2 * off) + TILT * off <= 1;
       if (!keeps(g.calm ?? 0) || (g.stood.has(to) && !keeps(g.stood.get(to).worst))) {
-        /* 처음 보는 무리는 이미 여려졌을 때만 바람 없이도 센다: 저장했다 이어도 답이 같다 */ const R = (g.at || aged(g)) && g.ks.some((k) => !bodies.of(k)) ? weigh(g.ks, [], 0, g.T) : null;
+        /* 처음 보는 무리도 센다. 얼마나 버거운지는 저장에 없으므로, 안 세면 이은 세계가 겨우 버티는 것을 멀쩡한 줄 안다 */ const R = g.ks.some((k) => !bodies.of(k)) ? weigh(g.ks, [], 0, g.T) : null;
         Object.assign(g, { at: g.now, calm: R?.worst ?? 0, stood: new Map() });
         if (R && (R.untie.length || R.up.size || R.snap.size || R.loose.length)) {
           act(R);

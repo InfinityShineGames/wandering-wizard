@@ -251,6 +251,7 @@ export const make = ({ own, go, lift, floors }) => {
     const f = B.of(k).feet;
     if (T.of(k).at.way) go.stand(k, now());
     const ok = f.path.length ? go.begin(f, k) : 0;
+    /* 바닥이 달라지는 데까지만 간다. 거기서 다시 센다 */ if (ok.then) tell.walk(k, { ...f, then: ok.then });
     refresh(k);
     return ok;
   };
@@ -305,9 +306,11 @@ export const make = ({ own, go, lift, floors }) => {
         }
         if (!b.feet) continue;
         if (a.way && a.end > t && !b.feet.slip && !b.feet.after) continue;
-        const rest = b.feet.after ? chase(b.k, b.feet) : b.feet.slip ? b.feet.path : [];
+        const rest = b.feet.after ? chase(b.k, b.feet) : [...(b.feet.slip ? b.feet.path : []), ...(b.feet.then ?? [])];
         if (a.way && a.end <= t) go.stand(b.k, t);
-        if (rest.length) tell.walk(b.k, { ...b.feet, path: rest, slip: 0 });
+        const { then, ...feet } = b.feet;
+        void then;
+        if (rest.length) tell.walk(b.k, { ...feet, path: rest, slip: 0 });
         if (rest.length && launch(b.k)) continue;
         tell.walk(b.k, null);
         refresh(b.k);

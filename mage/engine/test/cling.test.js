@@ -182,3 +182,74 @@ test('떨어진다: 벽에 붙인 덩이는 붙은 넓이와 제 지금 세기�
   /* 마르면 같은 넓이로 버틴다. 흙도 같다 */ const B = [run('밀', 0.7, 0.001, { ...flour, dry: 0.9 }), run('흙', 0.2, 0.001, { land: 'hill' }), run('흙', 0.2, 0.001, { land: 'hill', dry: 0.9 })].join();
   ok.equal(B, 'true,false,true', B);
 });
+// 겉이 rub 인 널 바닥(4m × 3m, 높이 6cm)에서 하는 일. wet 바닥의 젖은 몫
+const onFloor = (rub, { people, first = [], plans, wet = 0, kinds = {} }) => live(yard('sky', { kinds: { 바닥: [{ mat: '나무', parts: [{ block: [0, 0.03, 0], h: [2, 0.03, 1.5] }] }, { rub }], ...kinds }, first: [{ kind: '바닥', at: { p: [0, 0, 0] }, s: { wet } }, ...first], people }), { plans }),
+  here = (w, k) => w.T.at(k, w.own.time.read.now()).p;
+test('발이 땅을 미는 만큼만 걷는다: 여느 바닥에서는 제 빠르기로 가고, 미끄러울수록 이어져 느려지고, 얼음 같은 데서는 거의 못 나아간다. 무거워도 같다', () => {
+  const far = (rub, { kg = 63, wet = 0 } = {}) => {
+      const w = onFloor(rub, { wet, people: [one(1, [-1.8, 0.06, 0], { kg, dir: [1, 0] })], plans: { 1: [[{ act: { do: 'go', path: [[1.8, 0.06, 0]], pace: 0.3 } }, { act: { do: 'rest' }, for: 999 }]] } });
+      w.run(3);
+      return here(w, w.k(1))[0] + 1.8;
+    },
+    L = [6, 0.6, 0.1, 0.05, 0.02, 0.005, 0.0005].map((r) => far(r)),
+    say = JSON.stringify(L);
+  ok.ok(L[0] > 2.5 && Math.abs(L[0] - L[1]) < 1e-9, say);
+  ok.ok(L.every((v, i) => !i || v <= L[i - 1] + 1e-9) && L.at(-3) < 0.7 * L[0] && L.at(-1) < 0.1, say);
+  ok.ok(Math.abs(far(0.02, { kg: 100 }) - far(0.02)) < 1e-6);
+});
+test('바닥이 달라지는 데에서 걸음이 달라진다: 마른 땅을 걷다가 미끄러운 널에 들면 느려지고, 지나면 도로 빨라진다', () => {
+  const run = (rub) => {
+    const w = onFloor(rub, { people: [one(1, [-4, 0, 0], { dir: [1, 0] })], plans: { 1: [[{ act: { do: 'go', path: [[4, 0, 0]], pace: 0.3 } }, { act: { do: 'rest' }, for: 999 }]] } }),
+      X = [];
+    for (let i = 0; i < 60; i++) {
+      w.run(1);
+      X.push(here(w, w.k(1))[0]);
+    }
+    const v = X.map((x, i) => (i ? x - X[i - 1] : x + 4)),
+      on = (a, b) => ((L) => L.reduce((s, q) => s + q, 0) / Math.max(1, L.length))(v.filter((_, i) => X[i] > a && X[i] < b));
+    return { before: on(-4, -2.4), mid: on(-1.4, 1.4), end: X.at(-1), late: Math.max(...v.filter((_, i) => X[i] > 2.6 && X[i] < 3.9)) };
+  };
+  const a = run(0.6),
+    b = run(0.02),
+    say = JSON.stringify([a, b]);
+  ok.ok(Math.abs(a.mid - a.before) < 0.2 * a.before && b.mid < 0.6 * b.before && b.late > 1.5 * b.mid && b.end > 3.9, say);
+});
+test('제가 민 힘을 발이 못 버티면 제가 밀린다: 미끄러운 바닥에서 무거운 돌을 밀면 돌은 그대로이고 사람이 물러난다. 껄끄러운 바닥에서는 안 물러난다', () => {
+  const run = (rub, kg = 63, size = 0.6) => {
+    const w = onFloor(rub, { kinds: { 큰돌: [{ mat: '돌', parts: [{ block: [0, 0.35, 0], h: [0.3, 0.35, 0.3] }] }, { rub: 6 }] }, first: [{ kind: '큰돌', at: { p: [0.9, 0.06, 0] } }], people: [one(1, [0.1, 0.06, 0], { kg, dir: [1, 0] })], plans: { 1: [[{ act: { do: 'force', with: null, on: { p: [0.9, 0.06, 0], like: '큰돌', at: [0.6, 0.6, 0] }, dir: [1, 0, 0], size }, for: 5 }, { act: { do: 'rest' }, for: 99 }]] } }),
+      p = here(w, w.k(1)),
+      q = here(w, w.all('큰돌')[0].k);
+    w.run(6);
+    return [p[0] - here(w, w.k(1))[0], here(w, w.all('큰돌')[0].k)[0] - q[0]];
+  };
+  const L = [6, 0.6, 0.06, 0.006].map((r) => run(r)),
+    say = JSON.stringify([L, run(0.06, 30), run(0.06, 63, 0.1)]);
+  ok.ok(L[0][0] < 0.02 && L[1][0] < 0.02 && L[3][0] > 0.3 && L[3][0] >= L[2][0] && L.every((x) => Math.abs(x[1]) < 0.02), say);
+  /* 가벼운 이가 더 밀리고, 살살 밀면 안 밀린다 */ ok.ok(run(0.06, 30)[0] > L[2][0] && run(0.06, 63, 0.1)[0] < 0.02, say);
+});
+test('등이 다 못 받친 짐만 땅에 끌리고, 끄는 힘은 짐의 겉과 제 발이 정한다: 매끈하면 무거워도 끌고, 거칠면 버거운 만큼 못 끈다', () => {
+  const run = (kg, load, floor = 0.6) => {
+    const w = onFloor(floor, { kinds: { 짐: [{ mat: '돌', fill: kg / 160, parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] }, { rub: load }] }, first: [{ kind: '짐', at: { p: [1.5, 0.06, 1] } }], people: [one(1, [-1, 0.06, 0], { dir: [1, 0] })], plans: { 1: [[{ act: { do: 'rest' }, for: 2 }, { act: { do: 'go', path: [[1, 0.06, 0]], pace: 0.3 } }, { act: { do: 'rest' }, for: 999 }]] } }),
+      k = w.all('짐')[0];
+    w.bench.sub.submit([['things.move', k.k, 1, k.at, { back: w.k(1) }]], 0, '대역');
+    w.run(60);
+    return here(w, w.k(1))[0] > -0.9;
+  };
+  const row = (load, floor) => [30, 65, 100, 160].map((kg) => (run(kg, load, floor) ? 1 : 0)).join('');
+  /* 매끈한 짐 · 여느 짐 · 줄칼 같은 짐. 40kg까지는 등이 받쳐 겉이 어떻든 간다 */ const say = [row(0.006), row(0.6), row(6)].join();
+  ok.equal(say, '1111,1110,1100', say);
+  /* 바닥이 얼음 같으면 짐도 발도 함께 미끄러워 될 것은 그대로 된다 */ ok.equal(row(0.6, 0.006), '1110', row(0.6, 0.006));
+});
+test('비탈에서는 오르막이 느리고 내리막은 막히지 않는다. 문질림보다 가파르면 못 오르고 미끄러져 내려온다', () => {
+  const run = (s, up) => {
+    const dips = Array.from({ length: 1024 }, (_, i) => [-7.75 + 0.5 * (i % 32), -7.75 + 0.5 * Math.floor(i / 32), 100 * s * (8 + (-7.75 + 0.5 * (i % 32)))]),
+      from = up ? 2.25 : -2.25,
+      w = live(yard('sky', { dips, people: [one(1, [from, -s * (8 + from), 0.25], { dir: [up ? -1 : 1, 0] })] }), { plans: { 1: [[{ act: { do: 'go', path: [[-from, -s * (8 - from), 0.25]], pace: 0.3 } }, { act: { do: 'rest' }, for: 999 }]] } });
+    w.run(3);
+    return Math.abs(w.T.at(w.k(1), w.own.time.read.now()).p[0] - from);
+  };
+  /* 살과 흙은 0.65 */ const L = [0.1, 0.4, 0.55, 0.62, 0.8].map((s) => [run(s, 1), run(s, 0)]),
+    say = JSON.stringify(L);
+  ok.ok(L.every(([a, b], i) => b > 1.4 && a <= b + 0.05 && (!i || a <= L[i - 1][0] + 1e-9)), say);
+  ok.ok(L[0][0] > 1.5 && L[3][0] < 0.5 * L[0][0] && L[4][0] < 0.05, say);
+});

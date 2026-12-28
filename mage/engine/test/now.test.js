@@ -161,3 +161,20 @@ test('버티던 것이 겨우 버티고 있었으면 조금만 달라져도 다�
   ok.ok(n(now) > 1);
   /* 짝: 넉넉히 여린 바람이면 그만큼 썩어도 선다 */ ok.equal(n(both(thin, [0, -0.4, 0], lo / 2, rot(0.05))[1]), 1);
 });
+test('물이 안 배는 것도 겨우 버티고 있으면 이은 세계가 그것을 안다: 비에 물러지는 땅의 돌 푯대가 언제 저장했든 같은 분에 쓰러진다', () => {
+  const kinds = { 푯대: { mat: '돌', parts: [{ rod: [[0, 0, 0], [0, 2, 0]], r: 0.06 }, { block: [0.35, 1.9, 0], h: [0.35, 0.06, 0.06] }] } },
+    make = (saved) => scene([{ kind: '푯대', at: { p: [0, -0.2, 0] } }], { saved, more: { kinds, top: { start: 36000, sky: steady({ rain: 8, wind: 1 }) } } }),
+    falls = (w, S = []) => {
+      for (let i = 1; i < 240; i++) {
+        w.run(60);
+        const q = w.T.at(w.find('푯대').k, w.own.time.read.now()).q;
+        if (Math.abs(q[0]) + Math.abs(q[2]) > 0.05) return i;
+        S.push(JSON.stringify(w.save()));
+      }
+      return Infinity;
+    },
+    S = [],
+    fell = falls(make(), S);
+  ok.ok(fell > 12 && fell < 240, '' + fell);
+  ok.deepEqual([1, 5, 10].map((d) => falls(make(JSON.parse(S[fell - d - 1])))), [1, 5, 10]);
+});

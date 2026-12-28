@@ -29,7 +29,7 @@ const TOP = [800, 600],
   STIR = 15,
   /* 공기를 이만큼 쓰면 불꽃이 죽는다: 산소가 21%에서 15%로 */ THIN = 0.3;
 export { ALIVE, COAL, HOT, MOST, RAYS, SPARK, TOP };
-export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, ground, known, truth, inner, cloak }) => {
+export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, ground, known, truth, inner, cloak, stir }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat];
   // 겉 껍질: { A 겉넓이(㎡), under 그 가운데 밑을 보는 넓이, kg 함께 뜨거워지는 마른 무게, C 1도 데우는 열(J), part 그 가운데 불 하나가 한꺼번에 데우는 몫 }. 얇은 것은 통째로 껍질이다
@@ -210,13 +210,14 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     return S.L;
   };
   // 달궈졌으나 타지는 않는 것들 [{ k, p 무게의 가운데, T, P 낼 열(W) }]
-  const H = { rev: -1, t: -1, L: [] };
+  const H = { was: '', t: -1, L: [] };
   const hots = () => {
-    const t = time.now();
-    if (H.rev !== things.rev() || H.t !== t) {
+    const t = time.now(),
+      was = stir();
+    if (H.was !== was || H.t !== t) {
       const air = sky.air(t);
       H.t = t;
-      H.rev = things.rev();
+      H.was = was;
       H.L = things.hot(WARM).flatMap((k) => {
         const o = things.of(k);
         if (fire.of(k) || o.at.in !== undefined || o.at.gut !== undefined || o.at.twig !== undefined || bodies.of(k)?.alive) return [];

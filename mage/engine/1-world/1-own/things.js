@@ -333,7 +333,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     if (f.flows) return null;
     if (bonds.of(k).length) return shared(k, g);
     if (f.boxes.length < 2) return null;
-    const q = POS.get(k)?.q ?? NOTURN,
+    const /* 가는 동안에도 지금 기운 채로다. 반듯하다고 보면 엎어진 그릇이 가는 동안만 물을 막아 떴다가 멎으면 가라앉기를 되풀이한다 */ q = POS.get(k)?.q ?? (o.at.way && o.at.q) ?? NOTURN,
       /* 그것에서 본 위쪽 */ v = q[0] || q[2] ? spin([-q[0], -q[1], -q[2], q[3]], [0, 1, 0]).map((x) => Math.round(x * 50) / 50) : [0, 1, 0],
       key = g + ' ' + v;
     let H = HOLES.get(f);

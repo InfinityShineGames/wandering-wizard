@@ -2,7 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, rest } from './kit.js';
-import { ground } from './kit4.js';
+import { ground, scene } from './kit4.js';
 import { around, layers, through } from '../0-kernel/sound.js';
 import { spread } from '../0-kernel/water.js';
 /* 둘레를 다 막은 방 한 칸의 네 벽과 지붕. gap 문간의 너비 */ const room = (dens, thick, gap = 0) => {
@@ -107,4 +107,40 @@ test('떨어지며 잃는 힘은 높이의 차이만큼이다', () => {
       return LOSS[12];
     };
   ok.ok(run(1) > run(0.2) && run(0.2) > run(0) && run(0) > 0);
+});
+// 1번이 듣는다. 2번이 z 에서 loud 로(안 적으면 작게 0.15) 말하고, 더 있는 이들도 같은 초에 소리친다. rain 한 시간에 mm
+const amid = ({ loud: said, z = 2.5, others = [], rain = 0, asleep = 0 } = {}) => {
+  /* 비가 내리기 시작한 뒤에 말한다 */ const say = (loud) => [[rest(90)], { acts: [rest(50)], say: { to: 'all', loud, c: { s: 'well', w: 'i' } } }],
+    w = scene([], { sky: { rain, wind: 1 }, people: [man(1, [0, 0, -7]), man(2, [0, 0, z - 7]), ...others.map(([x, z], i) => man(3 + i, [x, 0, z - 7]))], plans: { 1: [[rest(1e6)]], 2: say(said ?? 0.15), ...Object.fromEntries(others.map(([, , v], i) => [3 + i, say(v)])) } });
+  w.run(85);
+  if (asleep) w.own.bodies.do.sleep(w.k(1), w.own.time.read.now());
+  w.run(13);
+  const h = (w.log[1] ?? []).flatMap((v) => v.heard ?? []).find((o) => o.voice === 2);
+  return { loud: h?.loud ?? 0, clear: !!h?.c };
+};
+test('함께 난 소리는 세기를 더한 만큼 말을 묻는다. 여럿이 외치는 속의 작은 말은 못 알아듣고, 크게 하거나 외치던 이들이 소곤거리면 알아듣는다', () => {
+  const near = [[1.5, 2], [-1.5, 2], [2, 0.5]].map((p) => [...p, 1]),
+    soft = near.map(([x, z]) => [x, z, 0.1]);
+  ok.ok(amid().clear && !amid({ others: near }).clear && amid({ others: soft }).clear);
+  ok.ok(amid({ loud: 1, others: near.slice(0, 1) }).clear);
+  /* 하나씩 더할수록 묻힌다 */ const L = [0, 1, 2, 3].map((n) => amid({ loud: 0.6, others: near.slice(0, n) }).clear);
+  ok.ok(L[0] && !L[3] && L.every((v, i) => !i || v <= L[i - 1]), L.join());
+});
+test('비가 쏟아질수록 가까이서 크게 말해야 알아듣는다. 여느 말은 곁에서 알아듣는다', () => {
+  const heard = (rain) => [0.15, 0.2, 0.3, 0.45, 0.6, 1].map((loud) => amid({ loud, rain, z: 12 }).clear),
+    [dry, some, storm] = [0, 5, 25].map(heard),
+    n = (L) => L.filter(Boolean).length;
+  ok.ok(n(dry) > n(storm) && n(dry) >= n(some) && n(some) >= n(storm) && dry[2] && !storm[2] && storm[5], JSON.stringify([dry, some, storm]));
+  ok.ok(amid({ loud: 0.3, rain: 25 }).clear && amid({ z: 4 }).clear && !amid({ z: 4, rain: 25 }).clear);
+  /* 자는 이도 빗소리 속에서는 웬만한 소리에 안 깬다 */ ok.ok(amid({ loud: 0.3, asleep: 1 }).loud > 0 && amid({ loud: 0.3, asleep: 1, rain: 25 }).loud === 0);
+});
+test('안 보이는 데서 난 소리는 어느 쪽 얼마쯤인지만 안다. 보이면 눈으로 안다', () => {
+  const at = (first) => {
+    const w = world([man(1, [0, 0, 0]), man(2, [1.3, 0, 7.1])], first, { 1: [[rest(1e6)]], 2: [{ acts: [rest(50)], say: { to: 'all', loud: 1, c: { s: 'well', w: 'i' } } }] }, { more: { kinds: { 담: { mat: '나무', parts: [{ block: [0, 1, 0], h: [3, 1, 0.02] }] } } } });
+    w.run(8);
+    const h = w.log[1].flatMap((v) => v.heard ?? []).find((o) => o.voice === 2);
+    return Math.sqrt((h.from[0] - 1.3) * (h.from[0] - 1.3) + (h.from[1] - 7.1) * (h.from[1] - 7.1));
+  };
+  const [open, hid] = [at([]), at([{ kind: '담', at: { p: [0, 0, 5] } }])];
+  ok.ok(open < 0.2 && hid > open && hid < 2, [open, hid].join());
 });
