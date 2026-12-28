@@ -2,10 +2,9 @@
 import { heightAt } from '../0-land/height.js';
 import { chance } from '../0-kernel/rand.js';
 export const make = ({ known, truth }, no) => {
-  const { N, C, water } = known.ground,
-    /* 물에 사는 것은 잠겨도 시들지 않는다 */ deep = (p) => water[Math.floor((p[2] + (N * C) / 2) / C) * N + Math.floor((p[0] + (N * C) / 2) / C)] > 0;
+  /* 얼마나 잠겨도 견디나는 어디에 처음 놓였나가 아니라 그 풀의 성질이다 */ const drowns = (kind) => truth.kinds[kind]?.drowns ?? truth.mats[known.kinds[kind]?.mat]?.drowns;
   const P = known.plants ?? [],
-    L = P.map((o, i) => ({ kind: o.kind, p: o.p, ...(o.of === undefined ? {} : { of: no[o.of] }), gives: [], bud: {}, ...(deep(o.p) ? { wades: 1 } : {}), ...truth.plants?.[i] })),
+    L = P.map((o, i) => ({ kind: o.kind, p: o.p, ...(o.of === undefined ? {} : { of: no[o.of] }), gives: [], bud: {}, ...(drowns(o.kind) === undefined ? {} : { drowns: drowns(o.kind) }), ...truth.plants?.[i] })),
     /* 그 포기의 그것이 달리는 데. 처음에 달려 있던 데이고, 없으면 같은 포기들이 다는 데만큼 떨어진 데다 */ hung = {},
     rich = (g) => (g.poor ? { poor: g.poor } : {});
   for (const o of known.first)

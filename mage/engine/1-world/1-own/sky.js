@@ -15,6 +15,7 @@ export const make = ({ truth = {} } = {}) => {
       // 볕이 곧게 드는 만큼
       sun: (t) => (S.rain > 0 || S.fog > 0 ? 0 : high(t)),
       air: (t) => A.night + (A.day - A.night) * high(t) + (S.rain > 0 ? A.rain : 0),
+      /* 이슬이 맺히는 온도: 그 땅의 밤의 가장 낮은 기온(FAO 56의 어림). 공기에 든 물이 여기서 나온다 */ dew: () => A.night,
       rain: () => S.rain,
       wind: () => S.wind,
       fog: () => S.fog,

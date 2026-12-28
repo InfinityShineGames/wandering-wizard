@@ -2,6 +2,7 @@
 // 돌려주는 것은 얼려 있고, 바꿀 때마다 새것으로 갈아 끼운다
 import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, swing, NOTURN } from '../../0-kernel/shape.js';
 import { carried, handOf } from '../../0-kernel/carried.js';
+import { meal, mix, TEETH } from '../../0-kernel/stuff.js';
 import { hollow, TIGHT } from '../../0-kernel/hollow.js';
 const CELL = 2,
   OUT = 2.5 /* 그릇의 가장 긴 쪽의 이 배까지 꽂아 둘 수 있다 */,
@@ -61,7 +62,17 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
     FORMS = new Map(),
     PILES = new Map() /* 흐르는 것은 양마다 */,
     HOLES = new WeakMap() /* 모양 → 기운 쪽마다의 속 */,
-    SETS = new Map() /* 번호 → 이어진 것이 함께 이룬 속. 이음과 자리와 모양이 그대로인 동안만 쓴다 */;
+    SETS = new Map() /* 번호 → 이어진 것이 함께 이룬 속. 이음과 자리와 모양이 그대로인 동안만 쓴다 */,
+    /* 생김새마다의 속. 자료에서 한 번 센다 */ MIX = new Map(Object.keys(known.kinds).map((k) => [k, freeze(mix(truth.kinds?.[k]?.of ?? truth.mats[known.kinds[k].mat]?.of, truth.stuff))])),
+    grainOf = (kind) => truth.kinds?.[kind]?.grain ?? truth.mats[known.kinds[kind].mat].grain;
+  // 속까지 가는 길의 반 [가장 얇은 쪽, 가운데, 긴 쪽] m. 낱낱인 것은 그 알갱이 하나이고, 성긴 것은 그만큼 가늘다
+  const halfOf = (boxes, fill, grain) => {
+    if (grain) return [grain / 2, grain / 2, grain / 2];
+    const h = boxes.reduce((a, b) => (b.h[0] * b.h[1] * b.h[2] > a.h[0] * a.h[1] * a.h[2] ? b : a)).h.slice().sort((a, b) => a - b),
+      f = Math.sqrt(Math.min(1, fill));
+    return [h[0] * f, h[1] * f, h[2]];
+  };
+  const skinOf = (boxes) => boxes.reduce((s, b) => s + 8 * (b.h[0] * b.h[1] + b.h[1] * b.h[2] + b.h[0] * b.h[2]), 0);
   // 생김새 하나의 상자들과 마른 무게와 크기
   const formOf = (th) => {
     if (known.kinds[th.kind]?.flows) {
@@ -93,6 +104,8 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
       flows: !!K.flows,
       bulk: boxes.reduce((s, b) => s + 8000 * b.h[0] * b.h[1] * b.h[2], 0) / (K.per ?? 1),
       parts,
+      half: halfOf(boxes, parts[0].fill ?? K.fill ?? 1, grainOf(th.kind)),
+      skin: skinOf(boxes) / (K.per ?? 1),
     };
     freeze(f);
     FORMS.set(key, f);
@@ -104,7 +117,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
     const K = known.kinds[th.kind],
       n = th.n ?? 1,
       o = heap(volOf(th.kind, n));
-    return { boxes: [boxOf(o)], kg: 1, lo: [-o.h[0], 0, -o.h[2]], hi: [o.h[0], 2 * o.h[1], o.h[2]], reach: o.h[0] * 1.4143, wide: 2 * o.h[0], flows: true, parts: [o] };
+    return { half: halfOf([boxOf(o)], 1, grainOf(th.kind)), skin: skinOf([boxOf(o)]) / n, boxes: [boxOf(o)], kg: 1, lo: [-o.h[0], 0, -o.h[2]], hi: [o.h[0], 2 * o.h[1], o.h[2]], reach: o.h[0] * 1.4143, wide: 2 * o.h[0], flows: true, parts: [o] };
   };
   // 돌려 놓은 뒤의 옆으로 가장 먼 데
   const spanOf = (th, q) => {
@@ -207,27 +220,30 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
     if (!o) throw new Error('없는 번호 ' + k);
     return o;
   };
-  /* 탄 만큼(burnt) 가벼워지고, 생것이 품은 물(sap)이 빠진 만큼(sere) 가벼워진다. 흐르는 것은 양이 줄므로 따로 세지 않는다 */ const lean = (o, f) => (f.flows ? o.n : o.n * f.kg * (1 - (o.s.burnt ?? 0)) * (o.s.sere ? 1 - o.s.sere * (truth.mats[known.kinds[o.kind].mat].sap ?? 0) : 1));
-  const wetKg = (o, dry) => (o.s.wet ? dry * o.s.wet * (truth.mats[known.kinds[o.kind].mat].sip ?? 0) : 0);
+  /* 탄 만큼(burnt), 품은 물이 빠진 만큼(sere) 가벼워진다. n 은 싱싱할 때의 양이다 */ const lean = (o, f) => o.n * f.kg * (1 - (o.s.burnt ?? 0)) * (1 - (o.s.sere ?? 0) * MIX.get(o.kind).sap);
+  /* 겉과 틈에 머금을 수 있는 물. 품은 물이 빠져도 그 그릇은 그대로다 */ const sips = (o, f) => o.n * f.kg * (1 - (o.s.burnt ?? 0)) * (truth.mats[known.kinds[o.kind].mat].sip ?? 0);
+  const wetKg = (o, f) => (o.s.wet ? o.s.wet * sips(o, f) : 0);
   const kg = (k) => {
     const o = need(k),
-      f = formOf(o),
-      dry = lean(o, f);
-    return dry + wetKg(o, dry);
+      f = formOf(o);
+    return lean(o, f) + wetKg(o, f);
   };
   /* 온도가 안 적힌 것은 둘레만큼이다. 섞일 때는 그 땅의 하루 가운데 기온으로 친다 */ const MILD = truth.sky?.air ? (truth.sky.air.day + truth.sky.air.night) / 2 : 17;
   // 무게로 평균한 상태. 받은 일은 갈래마다 따로다
   const blend = (a, na, b, nb) => {
     const s = {},
-      n = na + nb;
+      n = na + nb,
+      /* 탄 만큼 가벼워진 것은 그만큼 덜 친다. 그래야 품은 물과 머금은 물이 앞뒤로 맞는다 */ wa = na * (1 - (a.burnt ?? 0)),
+      wb = nb * (1 - (b.burnt ?? 0));
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
       if (k === 'work') {
         const w = {};
         for (const j of new Set([...Object.keys(a.work ?? {}), ...Object.keys(b.work ?? {})])) w[j] = (a.work?.[j] ?? 0) + (b.work?.[j] ?? 0);
         s.work = w;
-      } else if (k === 'heat') s.heat = ((a.heat ?? MILD) * na + (b.heat ?? MILD) * nb) / n;
+      } else if (k === 'heat' || k === 'core') s[k] = ((a[k] ?? MILD) * na + (b[k] ?? MILD) * nb) / n;
       else if (k === 'born') s.born = na >= nb ? a.born : b.born;
-      else s[k] = ((a[k] ?? 0) * na + (b[k] ?? 0) * nb) / n;
+      else if (k === 'burnt') s.burnt = ((a.burnt ?? 0) * na + (b.burnt ?? 0) * nb) / n;
+      else s[k] = ((a[k] ?? 0) * wa + (b[k] ?? 0) * wb) / (wa + wb || 1);
     }
     return s;
   };
@@ -344,6 +360,29 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }) =
     dry: (k) => {
       const o = need(k);
       return lean(o, formOf(o));
+    },
+    // 그 생김새의 속(0-kernel/stuff.js 의 mix) · 그것이 품은 물 가운데 남은 것(kg) · 싱싱한 것 1kg에 지금 든 물(kg). 머금은 물까지
+    mix: (kind) => MIX.get(kind),
+    own: (k) => {
+      const o = need(k);
+      return o.n * formOf(o).kg * (1 - (o.s.burnt ?? 0)) * MIX.get(o.kind).sap * (1 - (o.s.sere ?? 0));
+    },
+    damp: (k) => {
+      const o = need(k),
+        f = formOf(o);
+      return (read.own(k) + wetKg(o, f)) / (o.n * f.kg);
+    },
+    // 하나(흐르는 것은 1kg)를 삼키면 { kcal, L 든 물, harm 앓는 만큼, left 남아 나오는 kg, kg }
+    meal: (o) => {
+      const f = formOf(o),
+        s = o.s ?? {},
+        e = meal(MIX.get(o.kind), s, (grainOf(o.kind) ?? 0) * Math.min(1, truth.mats[known.kinds[o.kind].mat].hard / TEETH));
+      return { kcal: e.kcal * f.kg, harm: e.harm * f.kg, left: e.left * f.kg, L: f.kg * (1 - (s.burnt ?? 0)) * (MIX.get(o.kind).sap * (1 - (s.sere ?? 0)) + (s.wet ?? 0) * (truth.mats[known.kinds[o.kind].mat].sip ?? 0)) };
+    },
+    // 머금을 수 있는 물(kg)
+    sips: (k) => {
+      const o = need(k);
+      return sips(o, formOf(o));
     },
     of: (k) => M.get(k) ?? null,
     all: () => [...M.values()],

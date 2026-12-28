@@ -2,14 +2,15 @@
 import { r2, r3 } from './marks.js';
 import { bellyOf } from '../../0-kernel/body.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
-export const needs = { read: ['things.pose', 'things.gut', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
+export const needs = { read: ['things.pose', 'things.gut', 'things.meal', 'things.mix', 'things.fed', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'things.dry', 'bodies.of'] };
 export const make = ({ things, bodies }, truth, known, X) => ({
   near: ({ k, t, w, b, sl }) => {
     /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...b.g, sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
     /* 몸속에 든 것이 아직 삭지 않았어도 배는 차 있다 */ for (const o of things.gut(k)) {
-      const K = truth.kinds[o.kind]?.eat ?? {};
-      g.hunger -= ((K.kcal ?? 0) / truth.unit.kcal) * o.n;
-      g.thirst -= (K.L ?? 0) * truth.unit.sip * o.n;
+      if (!things.mix(o.kind).rows.length) continue;
+      const e = things.meal(o);
+      g.hunger -= (e.kcal / truth.unit.kcal) * o.n;
+      g.thirst -= e.L * truth.unit.sip * o.n;
     }
     for (const n in g) g[n] = Math.max(0, Math.round(g[n] * 10) / 10);
     return {
@@ -25,8 +26,8 @@ export const make = ({ things, bodies }, truth, known, X) => ({
         wounds: b.wounds,
         wet: r2(things.of(k).s.wet ?? 0),
         hands: things.held(k).map((o) => ({ ...X.whole(o), ...(o.at.hand.length > 1 ? { with: o.at.hand.length - 1 } : {}) })),
-        worn: things.worn(k).map(X.whole),
-        back: things.back(k).map(X.whole),
+        worn: things.worn(k).map((o) => X.whole(o)),
+        back: things.back(k).map((o) => X.whole(o)),
         load: r2(things.load(k) - things.kg(k)),
         act: b.hands ? { i: b.hands.i, do: b.hands.act.do } : null,
         ...(b.mouth ? { says: 1 } : {}),

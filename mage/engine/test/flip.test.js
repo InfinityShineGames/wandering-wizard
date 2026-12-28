@@ -13,7 +13,7 @@ const rot = (air, o = {}) => {
   w.run(48 * 3600);
   return w.all('마')[0]?.s.rot ?? 0;
 };
-yet('썩기: 더우면 빨리 썩고 얼면 거의 안 썩는다', () => {
+test('썩기: 더우면 빨리 썩고 얼면 거의 안 썩는다', () => {
   const [ice, mild, hot] = [-15, 20, 35].map((t) => rot(t));
   ok.ok(hot > mild * 1.5 && ice < mild * 0.3, `얼음 ${ice} 보통 ${mild} 더위 ${hot}`);
 });

@@ -1,7 +1,7 @@
 // 몸이 산다. 60초마다 허기 · 목마름 · 졸림 · 때가 흐르고, 먹은 것이 삭고, 누워 쉬다 졸리면 잠든다. 추위와 젖음은 chill 과 wet 이 센다
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.load', 'bodies.all', 'time.now', 'from.see', 'from.under'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.load', 'things.meal', 'things.mix', 'bodies.all', 'time.now', 'from.see', 'from.under'],
   submit: ['things.lose', 'bodies.need', 'bodies.ail', 'bodies.sleep', 'bodies.wake', 'bodies.sun'],
 };
 import { eyeOf } from '../0-kernel/arm.js';
@@ -29,14 +29,15 @@ export const make = (read, submit, truth) => {
         t = time.now();
       for (const b of bodies.all()) {
         if (!b.alive) continue;
-        const eaten = { hunger: 0, thirst: 0, full: 0 };
-        /* 몸속의 것이 삭으며 기운이 된다. 1kg이 네 시간쯤, 물은 한 시간. 잠정 */ const gut = things.gut(b.k).filter((o) => truth.kinds[o.kind]?.eat).map((o) => {
-          const K = truth.kinds[o.kind]?.eat ?? {},
+        const eaten = { hunger: 0, thirst: 0, full: 0, harm: 0 };
+        /* 몸속의 것이 삭으며 기운이 된다. 마른 것 1kg이 네 시간쯤, 물은 한 시간. 물이 많이 든 것일수록 빨리 내려간다. 돌처럼 속이 없는 것과 벌써 다 빼 먹은 것은 안 삭는다. 잠정 */ const gut = things.gut(b.k).filter((o) => things.mix(o.kind).rows.length && !(o.s.spent >= 1)).map((o) => {
+          const e = things.meal(o),
             each = things.kg(o.k) / o.n,
-            n = Math.min(o.n, ((K.L && !K.kcal ? 0.0167 : 0.0042) * m) / each);
-          eaten.hunger += ((K.kcal ?? 0) / truth.unit.kcal) * n;
-          eaten.thirst += (K.L ?? 0) * truth.unit.sip * n;
+            n = Math.min(o.n, (0.0042 * (1 + (3 * e.L) / each) * m) / each);
+          eaten.hunger += (e.kcal / truth.unit.kcal) * n;
+          eaten.thirst += e.L * truth.unit.sip * n;
           eaten.full += each * 7 * n;
+          eaten.harm += e.harm * n;
           return ['things.lose', o.k, n, o.at, truth.why.body];
         });
         const kg = things.kg(b.k),
@@ -65,7 +66,7 @@ export const make = (read, submit, truth) => {
         /* 감은 눈에는 빛이 안 든다 */ if (!sl) ops.push(['bodies.sun', b.k, shine(b.sun, h, from.see.lit(eyeOf(things.at(b.k, t).p, things.pose(b.k), b.tall), t), m)]);
         const ill = (g.hunger > 93 ? 0.03 : 0) + (g.thirst > 93 ? 0.05 : 0) + (g.sleepy > 98 ? 0.08 : 0),
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - 0.6 * press(g.thirst) - 0.45 * press(g.hunger) - 0.3 * press(g.cold)) : 0;
-        if (ill || mend) ops.push(['bodies.ail', b.k, (ill - mend) * m]);
+        if (ill || mend || eaten.harm) ops.push(['bodies.ail', b.k, (ill - mend) * m + eaten.harm]);
         ops.push(...gut);
         const q = b.hands?.act,
           still = !q || q.do === 'rest';

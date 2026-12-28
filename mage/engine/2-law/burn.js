@@ -5,7 +5,7 @@ import { heap } from '../0-kernel/shape.js';
 import { STEAM, sum } from '../0-kernel/heat.js';
 import { ALIVE, ASH, COAL, HOT, MOST, TOP } from '../1-world/2-from/burn.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.rain', 'from.float', 'from.room'],
+  read: ['things.of', 'things.at', 'things.load', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.rain', 'sky.air', 'ground.level', 'ground.y', 'joins.of', 'from.burn', 'from.rain', 'from.float', 'from.room'],
   submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape', 'joins.untie', 'fire.turn', 'fire.out'],
   on: ['fire.light'],
 };
@@ -80,7 +80,7 @@ export const make = (read, submit, truth, known) => {
       /* 물이 앗아 가는 열(W): 떨어지는 비, 겉의 물, 타면서 풀려나는 생것의 물 */ const top = things.at(o.k, t).p,
         x = things.form(o.k),
         mm = sky.rain() ? sky.rain() * from.rain.at([top[0], top[1] + x.hi[1], top[2]]) : 0,
-        full = things.dry(o.k) * (m.sip ?? 0),
+        full = things.sips(o.k),
         own = Math.min((o.s.wet ?? 0) * full, (BACK * W * T) / STEAM),
         Q = ((mm / 3600) * (x.hi[0] - x.lo[0]) * (x.hi[2] - x.lo[2]) + own / T + (heat ? (W / heat) * sap : 0)) * STEAM,
         /* 되돌아오는 열과 잃는 열의 저울이 이 온도에서 멎는다 */ top0 = ember ? TOP[1] : TOP[0],

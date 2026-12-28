@@ -2,15 +2,15 @@
 // 온전한 것은 제 손에 있거나 입이 닿아야 하고, 한입에 들어가거나 베어 물 수 있어야 한다. 배가 차면 더 안 들어간다
 import { eyeOf } from '../0-kernel/arm.js';
 import { bellyOf } from '../0-kernel/body.js';
+import { TEETH } from '../0-kernel/stuff.js';
 export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.still', 'things.form', 'things.kg', 'things.dry', 'things.fed', 'bodies.of', 'time.now', 'from.find', 'from.pool', 'from.others'], submit: ['things.move', 'things.gain', 'ground.pour'] };
 // 씹어 삼키는 빠르기 kg/s: 빵 0.34kg을 2분에. 마시는 빠르기: 0.25L를 4초에. 지금 엔진의 값
 // 흐르는 것도 낟알과 죽은 씹는다. 이보다 무른 것(Pa)만 그대로 넘어간다. 잠정
 const CHEW = 0.34 / 120,
   SIP = 0.0625,
   LOOSE = 1e4,
-  /* 입이 닿는 거리 · 한입에 들어가는 크기(m) · 이로 베어 물 수 있는 단단함(Pa). 앞니의 힘 150N을 이 끝 30㎟에. 잠정 */ MOUTH = 0.35,
-  BITE = 0.05,
-  TEETH = 5e6;
+  /* 입이 닿는 거리 · 한입에 들어가는 크기(m). 잠정 */ MOUTH = 0.35,
+  BITE = 0.05;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, from } = read;
   const rate = (k) => {
@@ -29,7 +29,7 @@ export const make = (read, submit, truth, known) => {
       if (things.still(i) || things.of(i).at.hand?.includes(who)) return true;
     }
     if (bodies.of(k)) return false; /* 산 몸은 통째로 한 몸이다. 깨무는 것은 힘의 일이다 */
-    /* 한 줌의 잎처럼 낱낱인 것은 하나씩 들어간다 */ if (!f.flows && Math.min(f.wide, known.kinds[o.kind].bits ?? Infinity) > BITE && truth.mats[known.kinds[o.kind].mat].hard > TEETH) return false;
+    if (!f.flows && f.wide > BITE && truth.mats[known.kinds[o.kind].mat].hard > TEETH) return false;
     if (o.at.hand?.includes(who)) return true;
     const e = eyeOf(things.at(who, time.now()).p, things.pose(who), bodies.of(who).tall);
     return (p[0] - e[0]) * (p[0] - e[0]) + (p[1] - e[1]) * (p[1] - e[1]) + (p[2] - e[2]) * (p[2] - e[2]) < MOUTH * MOUTH;
