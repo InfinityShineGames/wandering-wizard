@@ -506,5 +506,6 @@
 {"id":"70-5","what":"비어 있을수록 푸는 값이 크다. 목마름 0.1을 푸는 값이 87에서 13,800, 볼일은 배 속 0.1에서 139,000이고 100에서 37.6","kind":"고칠 것","where":"mage/engine/2-mind/price.js","why":"검토 70의 6","check":"node scenes/70/owe.mjs","state":"열림","owner":"N","at":"2026-12-29 02:15"},
 {"id":"70-6","what":"던져져 끝을 넘은 바구니는 속의 돌을 남기고 떠내려간 것은 속까지 떠난다. leaves 가 두 군데다","kind":"고칠 것","where":"mage/engine/2-law/drift.js","why":"검토 70의 7","check":"node scenes/70/edge.mjs","state":"열림","owner":"D","at":"2026-12-29 02:15"},
 {"id":"70-7","what":"8m에서 끝 너머로 던져진 몸은 하나도 안 다친다. 안쪽이면 다리 98이다","kind":"고칠 것","where":"mage/engine/2-law/fall.js","why":"검토 70의 8","check":"node scenes/70/edge.mjs","state":"열림","owner":"B","at":"2026-12-29 02:15"},
-{"id":"70-8","what":"한 제출에서 딴 덩이 둘을 부으면 11.9짜리 양동이에 16이 담긴다","kind":"고칠 것","where":"mage/engine/3-run/submit.js","why":"검토 70의 작은 것","check":"node scenes/70/pour.mjs","state":"열림","owner":"E","at":"2026-12-29 02:15"}
+{"id":"70-8","what":"한 제출에서 딴 덩이 둘을 부으면 11.9짜리 양동이에 16이 담긴다","kind":"고칠 것","where":"mage/engine/3-run/submit.js","why":"검토 70의 작은 것","check":"node scenes/70/pour.mjs","state":"열림","owner":"E","at":"2026-12-29 02:15"},
+{"id":"시험-13","what":"비 오는데 지붕 밑이라 안 추웠으면 그 덕을 안다: 아직 안 된다","kind":"고칠 것","where":"mage/engine/2-mind/credit.js","why":"blame 시험의 「아직」","check":"node tools/run.mjs blame","state":"열림","owner":"L","at":"2026-12-29 02:24"}
 ]
