@@ -799,7 +799,7 @@ export const make = (C, M, W, X) => {
   const takes = (m, s) => {
     if (!s) return 0;
     const l = s.look ?? {};
-    return ([...(C.kinds[s.like].see ?? []).map((w) => m.lure[w] ?? 0), ...Object.keys(l).map((w) => (typeof l[w] === 'number' ? (m.lure[w] ?? 0) * l[w] : 0))].reduce((a, v) => a + v, 0) * 2 * m.nature.끌림) / 100;
+    return (Object.entries(l.smell ?? {}).reduce((a, [w, v]) => a + (m.lure[w] ?? 0) * v, 0) * 2 * m.nature.끌림) / 100;
   };
   const pull = (m, s) => Math.round(100 * Math.max(-1, Math.min(1, takes(m, s)))) / 100;
   const how = (m) => ({ idle: IDLE, doubt: 1 - 0.8 * (1 - m.nature.고집) });

@@ -14,7 +14,7 @@ const twice = (x) => {
 // 눈이 가르는 만큼으로 어림한 모습. wet 넷 · burnt 셋 · thin toast foul 둘로 가르고, 빛깔은 열로 가른다. hue 그것의 본디 빛깔
 const CUT = { wet: 4, burnt: 3, thin: 2, toast: 2, foul: 2 },
   tenth = (c) => c && c.map((v) => Math.round(v * 10) / 10);
-export const rough = (l, hue) => ({ ...Object.fromEntries(Object.entries(CUT).map(([k, n]) => [k, Math.round(Math.min(1, l?.[k] ?? 0) * n) / n])), lit: Math.min(2, l?.lit ?? 0), steam: l?.steam ? 1 : 0, hue: tenth(l?.hue ?? hue ?? null) });
+export const rough = (l, hue) => ({ ...Object.fromEntries(Object.entries(CUT).map(([k, n]) => [k, Math.round(Math.min(1, l?.smell?.[k] ?? l?.[k] ?? 0) * n) / n])), lit: Math.min(2, l?.lit ?? 0), steam: l?.steam ? 1 : 0, hue: tenth(l?.hue ?? hue ?? null) });
 // 두 모습이 다른 만큼. 겪을 때(raise)도 떠올릴 때도 이 자 하나로 잰다. 불빛이 나면 제 빛깔은 안 보인다. 무게는 잠정
 export const apart = (a, b) => 0.4 * Math.abs(a.wet - b.wet) + 0.6 * Math.abs(a.lit - b.lit) + 0.2 * (Math.abs(a.burnt - b.burnt) + Math.abs(a.thin - b.thin) + Math.abs(a.toast - b.toast)) + 0.3 * Math.abs(a.foul - b.foul) + 0.1 * Math.abs(a.steam - b.steam) + (a.hue && b.hue && !a.lit && !b.lit ? 0.5 * a.hue.reduce((s, v, i) => s + Math.abs(v - b.hue[i]), 0) : 0);
 /* 흐르는 것의 많고 적음이 다른 만큼. 무엇을 떠올릴지에만 쓴다: 많다고 딴것이 되지는 않는다 */ export const many = (a, b) => 0.05 * Math.abs(twice((a ?? 1) / (b ?? 1)));
@@ -38,8 +38,7 @@ const words = (g) => {
   return { mat, size: size === 'f' ? null : +size, open: more[0] === 'o', see: more.filter((w) => w && w !== 'o') };
 };
 export const make = (C, lived) => {
-  const L = lived.look.map((l) => ({ ...l, w: words(l.g), r: rough(l, C.kinds[l.like]?.hue) })),
-    KIN = new Map(),
+  const KIN = new Map(),
     SIZE = new Map();
   const mine = (like) => {
     if (SIZE.has(like)) return SIZE.get(like);
@@ -50,6 +49,7 @@ export const make = (C, lived) => {
     SIZE.set(like, w);
     return w;
   };
+  /* 겪은 것도 지금 눈이 가르는 낱말로 다시 본다. 이 땅에 없는 것이면 겪은 때의 낱말로 */ const L = lived.look.map((l) => ({ ...l, w: C.kinds[l.like] ? mine(l.like) : words(l.g), r: rough(l, C.kinds[l.like]?.hue) }));
   // 무엇인가가 닮은 만큼 0 ~ 1
   const alike = (a, b) => {
     const both = a.see.filter((x) => b.see.includes(x)).length,
