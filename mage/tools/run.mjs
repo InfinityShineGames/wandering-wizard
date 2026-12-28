@@ -58,18 +58,21 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
 };
 // ── 줄
 const tickets = () => fs.readdirSync(HOME).filter((f) => f.startsWith('wait-') && held(`${HOME}/${f}`)).sort();
-/* 자리 하나를 얻는다. 먼저 온 것부터. 돌려주는 것을 부르면 자리를 내놓는다 */ export const seat = async (what, tell = () => {}, first = false) => {
+/* 시험이 아닌 명령(-- 뒤에 적은 것)은 십 분 넘게도 돈다. 12-29에 그런 것 둘이 자리를 다 차지해 시험 열이 8분을 기다렸다. 자리 하나는 늘 시험에 비워 두고, 줄에서도 십 분 늦게 온 것으로 친다 */ const LATE = 600000,
+  slow = (f) => /^wait-\d+-c-/.test(f),
+  full = () => Array.from({ length: LINES }, (_, i) => held(`${HOME}/seat-${i}`)).filter((o) => o?.slow).length >= LINES - 1;
+/* 자리 하나를 얻는다. 먼저 온 것부터. 돌려주는 것을 부르면 자리를 내놓는다 */ export const seat = async (what, tell = () => {}, first = false, long = /^바로 띄움 (?!.*\.test\.)/.test(what)) => {
   fs.mkdirSync(HOME, { recursive: true });
-  /* 합치는 문은 앞에 선다 */ const mine = `wait-${first ? 0 : 1}${String(Date.now()).padStart(15, '0')}-${process.pid}-${process.hrtime.bigint()}`,
+  /* 합치는 문은 앞에 선다 */ const mine = `wait-${first ? 0 : 1}${String(Date.now() + (long ? LATE : 0)).padStart(15, '0')}-${long ? 'c' : 't'}-${process.pid}-${process.hrtime.bigint()}`,
     leave = hold(`${HOME}/${mine}`, { what });
   try {
     for (let n = 0; ; n++) {
-      if (tickets()[0] === mine)
+      /* 못 앉는 명령은 건너뛰고 맨 앞인가 */ if (tickets().find((f) => !slow(f) || !full()) === mine)
         for (let i = 0; i < LINES; i++) {
           const f = `${HOME}/seat-${i}`;
           if (held(f)) continue;
           try {
-            return hold(f, { what });
+            return hold(f, { what, slow: long });
           } catch {}
         }
       if (n === 3) tell(`줄을 선다: ${what} (앞에 ${tickets().indexOf(mine)})`);
@@ -195,13 +198,15 @@ const sum = (r) => {
   );
   return out;
 };
-/* 딴 기계로 옮기는 줄. 됐는지와 떨어진 것의 이름만 */ export const carry = (r, root = ROOT) => '@@' + JSON.stringify({ n: r.name, s: stamp(r.name, root), p: r.pass.length, c: Math.round(r.cpu * 10) / 10, ...(r.fail.length ? { f: r.fail.map((t) => [t.name, t.why?.slice(0, 160)]) } : {}), ...(r.todo.length ? { t: r.todo.map((t) => [t.name, t.ok ? 1 : 0]) } : {}), ...(r.skip.length ? { k: r.skip.map((t) => t.name) } : {}), ...(r.crash ? { x: r.crash } : {}) });
+/* 딴 기계로 옮기는 줄. 됐는지와 떨어진 것의 이름만 */ export const carry = (r, root = ROOT) => '@@' + JSON.stringify({ n: r.name, s: stamp(r.name, root), p: r.pass.length, c: Math.round(r.cpu * 10) / 10, y: r.pass.filter((t) => t.name.startsWith('아직: ')).map((t) => t.name), ...(r.fail.length ? { f: r.fail.map((t) => [t.name, t.why?.slice(0, 160)]) } : {}), ...(r.todo.length ? { t: r.todo.map((t) => [t.name, t.ok ? 1 : 0]) } : {}), ...(r.skip.length ? { k: r.skip.map((t) => t.name) } : {}), ...(r.crash ? { x: r.crash } : {}) });
 export const receive = (l, root = ROOT) => {
   const o = JSON.parse(l.slice(2));
   if (stamp(o.n, root) !== o.s) return `${o.n}: 지금 이 엔진의 것이 아니다`;
+  if (!o.y && /\byet\(/.test(fs.readFileSync(`${root}/engine/test/${o.n.split('#')[0]}.test.js`, 'utf8'))) return `${o.n}: 「아직」인 시험의 이름이 없는 옛 줄이다`;
   const T = {},
     add = (t) => (T[t.name] = { deep: 0, ok: true, ms: 0, ...t });
-  for (let i = 1; i <= o.p; i++) add({ name: `딴 기계에서 된 것 ${i}` });
+  for (let i = 1; i <= o.p - (o.y?.length ?? 0); i++) add({ name: `딴 기계에서 된 것 ${i}` });
+  for (const name of o.y ?? []) add({ name });
   for (const [name, why] of o.f ?? []) add({ name, why: why ?? '', ok: false });
   for (const [name, ok] of o.t ?? []) add({ name, todo: 1, ok: !!ok });
   for (const name of o.k ?? []) add({ name, skip: 1 });
@@ -226,7 +231,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     process.exit(0);
   }
   if (A[0] === '--') {
-    const free = await seat(A.slice(1).join(' ').slice(0, 80), console.error),
+    const free = await seat(A.slice(1).join(' ').slice(0, 80), console.error, false, true),
       p = spawn(A[1], A.slice(2), { stdio: 'inherit', env: { ...process.env, MAGE_SEAT: '1' } });
     for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => p.kill(s));
     const code = await new Promise((go) => p.on('close', (c, s) => go(c ?? (s ? 130 : 1))));
