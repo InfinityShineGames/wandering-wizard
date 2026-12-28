@@ -1,0 +1,63 @@
+// 쓴 힘만큼 지치고 배고프다. 진 무게, 간 거리, 오른 높이, 세게 친 만큼을 하나씩 바꿔 본다. 까닭이 같으면 결과도 같다
+import test from 'node:test';
+import ok from 'node:assert/strict';
+import { world, man, grip, rest, pose, carry, force } from './kit.js';
+import { ground } from './kit4.js';
+import { strides, idles } from '../0-kernel/toil.js';
+const more = { kinds: { 짐: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.2, 0.15, 0.1] }] } }, mats: { 돌: { dens: 2500 } } },
+  sack = (kg) => ({ kinds: { 짐: { ...more.kinds.짐, parts: [{ ...more.kinds.짐.parts[0], fill: kg / 60 }] } }, mats: more.mats }),
+  g = (w) => w.own.bodies.read.all()[0].g;
+// 14m를 스무 번 오간다. 걸은 것만 세도록 서 있던 만큼은 뺀다
+const walk = ({ kg = 0, pace = 0.3, laps = 20, slope = 0, wade = 0, sec = 900 } = {}) => {
+  const P = Array.from({ length: laps }, (_, i) => (i % 2 ? [-6, 0, 0] : [6, 0, 0])),
+    w = world([man(1, [-6, slope ? -6 * slope : wade ? -wade : 0, 0], { strong: 16 })], [{ kind: '짐', at: { p: [-6, slope ? -6 * slope : wade ? -wade : 0, 0.5] } }], { 1: [[...(kg ? [carry({ p: [-6, slope ? -6 * slope : wade ? -wade : 0, 0.5], like: '짐' })] : []), ...P.map((p) => ({ act: { do: 'go', path: [p], pace } }))], [rest(9999)]] }, { more: sack(kg || 1), ground: slope ? ground((x) => 100 * slope * x) : wade ? ground(() => -100 * wade, () => 100 * wade) : {} });
+  w.run(sec);
+  return { tired: g(w).tired - 20, hunger: g(w).hunger - 40, went: w.did(1).filter((d) => d.do === 'go').reduce((s, d) => s + d.moved, 0) };
+};
+test('같은 길을 걸어도 무겁게 질수록, 비탈일수록, 물이 깊을수록 더 지치고 더 배고프다', () => {
+  const more = (L, why) => {
+    for (let i = 1; i < L.length; i++) ok.ok(L[i].tired > L[i - 1].tired + 0.05 && L[i].hunger > L[i - 1].hunger + 0.02, why + ' ' + JSON.stringify(L));
+  };
+  more([0, 20, 41].map((kg) => walk({ kg })), '짐');
+  more([0, 0.05, 0.12].map((slope) => walk({ slope })), '비탈');
+  more([0, 0.3, 0.6].map((wade) => walk({ wade, sec: 1500 })), '물');
+  more([5, 10, 20].map((laps) => walk({ laps })), '거리');
+});
+test('여느 걸음은 몸무게 1kg에 1km마다 0.5kcal쯤을 더 태운다. 비탈을 오르는 데는 오른 높이만큼이 넷 곱으로 든다', () => {
+  const J = strides({ kg: 63, load: 0, v: 1.35, d: 1000, up: 0, deep: 0 });
+  ok.ok(Math.abs(J / 4184 / 63 - 0.5) < 0.05, String(J / 4184 / 63));
+  const up = strides({ kg: 63, load: 0, v: 1.35, d: 1000, up: 100, deep: 0 }) - J;
+  ok.ok(Math.abs(up / (63 * 9.8 * 100) - 3.6) < 0.4, String(up / (63 * 9.8 * 100)));
+  /* 가만히 있는 60kg은 한 시간에 60kcal쯤이다. 하루를 자고 깨어 있으면 1,800kcal 안팎 */ const day = 8 * idles(60, 1, 30) + 16 * idles(60, 0, 30);
+  ok.ok(day > 1600 && day < 2000, String(day));
+});
+test('세게 칠수록 더 지친다. 헛쳐도 친 만큼은 지친다. 앉아 쉬면 풀린다', () => {
+  const run = (size, sit) => {
+    const w = world([man(1, [0, 0, 0])], [{ kind: '상', at: { p: [0, 0, 0.7] } }], { 1: [[...(sit ? [pose('sit')] : []), ...(size ? [force({ p: [0, 0, 0.7], like: '상' }, [0, -1, 0], size, 600)] : [rest(600)])]] }, {});
+    w.run(620);
+    return g(w).tired;
+  };
+  const [none, soft, hard] = [0, 0.3, 1].map((s) => run(s));
+  ok.ok(hard > soft + 0.3 && soft > none + 0.1, String([none, soft, hard]));
+  ok.ok(run(0, 1) < none, String([run(0, 1), none]));
+});
+test('드는 것도 힘이다: 무거운 것을 드는 사람이 가벼운 것을 드는 사람보다 더 쓴다', () => {
+  const run = (kg) => {
+    const w = world([man(1, [0, 0, 0])], [{ kind: '짐', at: { p: [0, 0, 0.5] } }], { 1: [Array.from({ length: 30 }, () => [grip([0, 0, 0.5], '짐'), { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: [0, 0, 0.5] } } }]).flat(), [rest(999)]] }, { more: sack(kg) });
+    w.run(150);
+    return g(w).hunger;
+  };
+  ok.ok(run(20) > run(2) + 0.03, String([run(20), run(2)]));
+});
+test('둘이 나눠 지면 저마다 덜 지친다', () => {
+  const run = (two) => {
+    const w = world([man(1, [-6, 0, 0]), man(2, [-6, 0, 0.9])], [{ kind: '짐', n: 2, at: { p: [-6, 0, 0.45] } }], { 1: [[{ act: { do: 'join', how: 'lay', what: { p: [-6, 0, 0.45], like: '짐' }, to: { back: 1 }, n: two ? 1 : 2 } }, ...Array.from({ length: 10 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, -0.5]], pace: 0.3 } }))], [rest(9999)]], 2: [[rest(3), ...(two ? [carry({ p: [-6, 0, 0.45], like: '짐' })] : []), ...Array.from({ length: 10 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 1.5]], pace: 0.3 } }))], [rest(9999)]] }, { more: sack(20) });
+    w.run(600);
+    return w.own.bodies.read.all().map((b) => [b.g.tired, w.T.back(b.k).reduce((s, o) => s + o.n, 0)]);
+  };
+  const one = run(0),
+    two = run(1);
+  ok.deepEqual([one.map((x) => x[1]).sort(), two.map((x) => x[1])], [[0, 2], [1, 1]]);
+  const most = (L) => Math.max(...L.map((x) => x[0])) - 20;
+  ok.ok(most(two) < 0.7 * most(one), JSON.stringify([one, two]));
+});

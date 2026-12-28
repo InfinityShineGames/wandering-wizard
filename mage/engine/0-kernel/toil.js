@@ -1,0 +1,26 @@
+// 몸이 쓴 힘. 한 일과 걸은 길과 진 무게에서 몸이 태운 것(J)이 나오고, 거기서 허기와 지침이 나온다. 무슨 일을 했는지는 모른다
+const KCAL = 4184,
+  /* 근육은 태운 것의 넷째만 일로 바꾼다(손일과 자전거에서 재면 0.2 ~ 0.25) */ GOOD = 0.25,
+  /* 짐 지고 걷기의 식(Pandolf · Givoni · Goldman 1977): 1.5W + 2(W+L)(L/W)² + (W+L)(1.5V² + 0.35·V·기울기%). 빠르기의 몫은 여느 걸음 1.35m/s에서 1kg · 1km에 0.48kcal다 */ STAND = 1.5,
+  HOLD = 2,
+  STEP = 1.5,
+  CLIMB = 35,
+  /* 뛰면 빠르기와 상관없이 1kg · 1km에 1kcal다(Margaria 1963). 둘 가운데 덜 드는 걸음을 고른다 */ RUN = 4.19,
+  /* 물을 헤치는 몸의 너비(m) × 저항 계수 × 물의 무게 ÷ 2. 잠정 */ WADE = 0.35 * 500,
+  /* 가만히 누운 몸이 태우는 것: 1kg · 1시간에 1kcal(1 MET). 먹은 것을 삭이는 데 1할이 더 든다. 자면 0.95, 깨어 앉으면 1.2 (Compendium of Physical Activities 2011) */ MET = 1.1,
+  SLEEP = 0.95,
+  AWAKE = 1.2,
+  /* 여느 어른(힘 1)이 하루에 더 태울 수 있는 끝: 한 분에 4.2kcal로 여덟 시간(Lehmann 1953, Müller 1953의 이어 일하는 한도) */ DAY = 4.2 * 480;
+// 걸은 동안 더 태운 것(J). kg 몸, load 짐, v 빠르기(m/s), d 간 거리, up 오른 높이, deep 헤친 물의 깊이(m)
+export const strides = ({ kg, load, v, d, up, deep }) => (kg + load) * (Math.min(STEP * v, RUN) * d + CLIMB * up) + (WADE * deep * v * v * d) / GOOD;
+// 서서 버티는 데 앉은 것보다 더 드는 것(W). 짐이 몸에 견주어 무거울수록 빠르게 는다
+export const bears = (kg, load) => Math.max(0, STAND - (AWAKE * KCAL) / 3600) * kg + HOLD * (kg + load) * (load / kg) * (load / kg);
+// 가만히 있는 몸이 한 시간에 태우는 kcal. 몸무게의 4분의 3제곱을 따른다(Kleiber). 60kg에서 1kg에 1kcal
+export const idles = (kg, asleep, age) => {
+  const r = kg / 60;
+  return 60 * Math.sqrt(r * Math.sqrt(r)) * MET * (asleep ? SLEEP : AWAKE) * Math.max(0.8, 1 - 0.005 * Math.max(0, age - 50));
+};
+// 태운 것 J 에서 허기와 지침. b { strong, age }, unit 허기 1이 몇 kcal인가. 쉰부터 해마다 1%씩 덜 버틴다
+export const costs = (J, b, unit) => ({ hunger: J / KCAL / unit, tired: (100 * J) / KCAL / (DAY * Math.max(0.1, b.strong) * Math.max(0.5, 1 - 0.01 * Math.max(0, b.age - 50))) });
+// 손과 팔이 바깥에 한 일 J 에서
+export const toils = (J, b, unit) => costs(J / GOOD, b, unit);

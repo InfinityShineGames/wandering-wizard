@@ -1,12 +1,13 @@
 // 쥐기. 손이 저 점의 저렇게 생긴 것에 닿으면 그것이 손에 있다. 없으면 빈손으로 닫힌다
 // 혼자 못 드는 것은 손을 댄 이들의 드는 힘이 더해져 무게를 넘는 초에 들린다. 차례에 till 이 있으면 들릴 때까지 붙들고 기다린다
 import { spin } from '../0-kernel/shape.js';
-export const needs = { read: ['things.of', 'things.at', 'things.held', 'things.load', 'things.form', 'bodies.of', 'bodies.all', 'time.now', 'from.find', 'from.lift', 'from.tied', 'from.palm', 'from.turns'], submit: ['things.grip', 'bodies.feel'] };
+import { toils } from '../0-kernel/toil.js';
+export const needs = { read: ['things.of', 'things.at', 'things.held', 'things.load', 'things.form', 'bodies.of', 'bodies.all', 'time.now', 'from.find', 'from.lift', 'from.tied', 'from.palm', 'from.turns'], submit: ['things.grip', 'bodies.feel', 'bodies.need'] };
 // 손 하나가 감싸는 부피(m³) · 한 손으로 드는 무게(kg) · 두 손이 필요한 크기(m). 잠정
 const FIST = 0.009,
   ONE = 9,
   BIG = 0.55;
-export const make = (read, submit) => {
+export const make = (read, submit, truth) => {
   const { things, bodies, time, from } = read;
   const hands = (k, n) => {
     const f = things.form(k),
@@ -89,7 +90,11 @@ export const make = (read, submit) => {
         return false;
       }
       for (const w of got) {
-        if (w.n > 0) submit([['things.grip', w.on, w.n, [who], ...points([who], w.on, () => g)]], who);
+        /* 든 만큼 힘이 든다: 무게 × 손까지 올린 높이 */ if (w.n > 0) {
+          const o = things.of(w.on),
+            up = o.at.hand ? 0 : Math.max(0, things.at(who, time.now()).p[1] + 0.55 * things.form(who).hi[1] - things.at(w.on, time.now()).p[1]);
+          submit([['things.grip', w.on, w.n, [who], ...points([who], w.on, () => g)], ['bodies.need', who, toils(((things.load(w.on) * w.n) / o.n) * 9.8 * up, bodies.of(who), truth.unit.kcal)]], who);
+        }
         /* 남은 하나를 여럿이 함께 쥐었다. 그 가운데 하나가 모두의 손을 적는다 */ if (w.both && w.both[0] === who) submit([['things.grip', w.on, w.bothN, w.both, ...points(w.both, w.on, (h) => bodies.of(h).hands?.act ?? g, 1)]], who);
       }
     },
