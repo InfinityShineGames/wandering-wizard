@@ -230,7 +230,7 @@ export const make = (read, submit, truth, known) => {
     for (const b of all) {
       const i = I.get(b.k);
       if (i === undefined || N[i].fix) continue;
-      const on = from.cloak.layers(b.k).map((o) => N[I.get(o.k)]).filter((n) => !n.fix);
+      /* 타는 옷도 제 온도로 살에 닿아 있다. 그 온도만 태우는 법칙이 정한다 */ const on = from.cloak.layers(b.k).map((o) => N[I.get(o.k)]);
       if (!on.length) continue;
       const s = from.mantle.skin(b.k),
         T = from.bonds.of(b.k).filter((x) => things.of(x.k).at.worn !== b.k),
@@ -243,7 +243,7 @@ export const make = (read, submit, truth, known) => {
           return w ? { src: [[things.of(k), w.what]], by: [from.face.leaves(k, sec, 1, { A: S, hc: 1 / (1 / s.hc + out), air: s.air, lifts: out > 0 ? false : undefined }, w)], ...(w.kg > 1e-6 ? { stay: [{ at: 100, J: w.kg * latent(100), in: 0 }] } : {}) } : {};
         };
       N[i].out = new Map();
-      for (const n of on) Object.assign(n, { fix: 1, C0: n.C, parts: [] });
+      for (const n of on) if (!n.fix) Object.assign(n, { fix: 1, C0: n.C, parts: [] });
       for (const [to, S] of ways) {
         let at = i,
           R = N[i].Ri;
@@ -253,8 +253,8 @@ export const make = (read, submit, truth, known) => {
           L.push({ i: at, j: N.length, G: S / (R + from.cloak.LAYER * (1 - (n.o.s.wet ?? 0)) + h), S });
           at = N.length;
           R = h;
-          n.parts.push([at, S / all]);
-          N.push({ o: n.o, inner: 1, piece: 1, T: n.T, C: Math.max(1, (n.C * S) / all), A: 0, Ri: h, air: s.air, hc: s.hc });
+          n.parts?.push([at, S / all]);
+          N.push({ o: n.o, inner: 1, piece: 1, ...(n.parts ? {} : { fix: 1 }), T: n.T, C: Math.max(1, (n.C * S) / all), A: 0, Ri: h, air: s.air, hc: s.hc });
           if (to === 'open') Object.assign(N[at], dries(n.o.k, S, still(m + 1)));
         });
         N[i].out.set(to, at);

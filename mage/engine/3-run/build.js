@@ -50,7 +50,12 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
       const w = T.read.at(k, start);
       T.do.move(k, T.read.of(k).n, null, T.read.seat(b, w.p, w.q, start), 0);
     }
-    /* 처음부터 살아 있던 불씨 */ for (const e of truth.embers ?? []) if (e.of !== undefined) own.fire.do.light({ k: no[e.of], t: start, ember: 1, W: 0 });
+    /* 처음부터 살아 있던 불씨는 벌써 뜨겁다(도). 첫 분에 제 저울의 온도로 간다 */ for (const e of truth.embers ?? [])
+      if (e.of !== undefined) {
+        const k = no[e.of];
+        T.do.turn(k, { heat: 400 - T.read.of(k).s.heat });
+        own.fire.do.light({ k, t: start, ember: 1, W: 0 });
+      }
     const LAND = truth.people ?? [],
       /* 누구인지는 열쇠로 안다. 차례를 바꾸거나 몇만 골라 세워도 제 얼굴과 제 부모다 */ FACE = new Map(LAND.map((q, i) => [q.key, q.face ?? i])),
       Q = (people ?? LAND).map((q, i) => ({ ...q, face: q.face ?? FACE.get(q.key) ?? i })),

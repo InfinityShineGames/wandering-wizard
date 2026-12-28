@@ -197,6 +197,17 @@ test('입은 옷에 불이 붙으면 살이 덴다. 물을 맞거나 물에 들�
   };
   ok.deepEqual([deep(0), deep(240)], [1, 0]);
 });
+test('타는 옷은 그 온도로 살에 닿아 있다. 속에 한 벌 더 입었으면 덜 데우고, 안 타면 안 데운다', () => {
+  const run = (n, lit) => {
+    const w = scene([], { people: [man(1, [0, 0, 0], { clad: Array.from({ length: n }, () => ({ kind: '옷' })) })], plans: { 1: [[rest(1e6)]] } }),
+      o = w.T.worn(w.k(1)).reduce((a, b) => (b.at.i > a.at.i ? b : a));
+    if (lit) w.own.fire.do.light({ k: o.k, t: w.own.time.read.now() });
+    w.run(120);
+    return w.T.of(w.k(1)).s.heat;
+  };
+  const [one, two, none] = [run(1, 1), run(2, 1), run(1, 0)];
+  ok.ok(one > two + 3 && two > none + 3 && none < 35, [one, two, none].join());
+});
 test('불 곁의 옷은 바닥에 놓였든 입었든 데워진다. 멀면 덜 데워진다', () => {
   const run = (how, x) => {
     const w = scene([{ kind: '짚단', at: { p: [0, 0, 0] } }, { kind: '옷', at: { p: [x, 0, 0] } }], { people: how ? [man(1, [x, 0, 0.5])] : [], plans: { 1: [[grip([x, 0, 0], '옷'), wear(0), { act: { do: 'go', path: [[x, 0, 0]], pace: 0.3 } }, rest(3000)]] } });

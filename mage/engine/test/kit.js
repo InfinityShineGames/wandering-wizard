@@ -33,6 +33,17 @@ export const mats = { 나무: { dens: 560, c: 1700, lead: 0.12, sip: 0.35, wick:
 // 속: 시험의 빵 하나는 800kcal에 물 0.1L, 콩 한 알은 5kcal. 껍질이 다 막아 마르지도 썩지도 않는다
 const { stuff } = matter;
 export const inner = (kg, kcal, L = 0) => ({ of: { 물: L / kg, 당: kcal / 4000 / kg, 셀룰로스: 1 - L / kg - kcal / 4000 / kg }, guard: 1, leak: 0 });
+// 시험이 밖에서 불을 놓으면 그것은 붙을 만큼 뜨겁다. 찬 채로 타는 것은 없다
+export const hot = (w) => {
+  const { fire, things } = w.bench.own,
+    light = fire.do.light;
+  fire.do.light = (o) => {
+    const T = things.read.of(o.k).s.heat;
+    if (T < 400) things.do.turn(o.k, { heat: 400 - T });
+    light(o);
+  };
+  return w;
+};
 export const land = (first = [], ground = {}, more = {}) => {
   const N = 32,
     C = 0.5,
@@ -59,7 +70,7 @@ export const world = (people, first, plans, { ground, more, think, saved, look =
         return !a ? { acts: [{ act: { do: 'rest' }, for: 100000 }], why: '끝' } : Array.isArray(a) ? { acts: a, why: '대본' } : a;
       },
     },
-    w = build(land(first, ground, more), { strict: true, people, minds, ...(saved ? { saved } : {}), ...(salt ? { salt } : {}), ...(seed ? { seed } : {}) }),
+    w = hot(build(land(first, ground, more), { strict: true, people, minds, ...(saved ? { saved } : {}), ...(salt ? { salt } : {}), ...(seed ? { seed } : {}) })),
     { own } = w.bench,
     T = own.things.read;
   const k = (key) => own.bodies.read.all().find((b) => b.key === key).k;
@@ -139,7 +150,7 @@ export const town = (L, first = [], { homes = [], ground, more, saved, order, st
       },
     },
     P = order ? order.map((i) => l.truth.people[i]) : l.truth.people,
-    w = build(l, { strict: true, people: P, minds, ...(salt ? { salt } : {}), ...(saved ? { saved } : {}) }),
+    w = hot(build(l, { strict: true, people: P, minds, ...(salt ? { salt } : {}), ...(saved ? { saved } : {}) })),
     T = w.bench.own.things.read,
     k = (f) => w.bench.own.bodies.read.all().find((b) => b.face === f).k;
   return {
