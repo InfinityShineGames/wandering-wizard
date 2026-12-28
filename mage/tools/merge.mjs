@@ -15,7 +15,7 @@
 // 있던 시험의 단언을 바꾸거나 지웠으면 커밋이나 카드에 「기준: <파일> › <시험> <앞> → <뒤>, <까닭>」이 있어야 한다(tools/bars.mjs). 까닭이 있으면 지나가고 그 목록을 찍는다
 // 새 시험이나 바뀐 시험은 고치기 앞의 엔진에서 떨어져야 한다. 하나도 안 떨어지면 막힌다. 본디 되던 것을 지키려는 것이면 그 시험에 「지키는 시험: <까닭>」이라고 적는다
 // 장부의 떨어지는 줄은 늘 수 없다. 새로 미룬 시험(yet · skip)은 앞 줄기에 없던 이름일 때만 더할 수 있고 그 수를 말한다
-// 긴 시험(long)에서 장부에 없는 것이 떨어지면, 그 가운데 하나라도 고치는 합침만 지나간다
+// 긴 시험(long)에서 장부에 없는 것이 떨어지면, 그 가운데 하나라도 고치는 합침만 지나간다. 처음 돌려 본 때만 장부에 적어도 된다
 // 끝난 값: 0 합침 · 1 떨어짐 · 2 부딪힘 · 3 커밋이 막힘 · 4 막힘 · 8 때가 다 됨 · 9 검토가 밀림
 import fs from 'node:fs';
 import path from 'node:path';
@@ -177,19 +177,20 @@ const fell = (L) => L.filter((o) => (o.how ?? (o.test.includes(' › 아직: ') 
     if (N.wait) wait = true;
     for (const say of N.bad) tell(say);
     /* 장부의 줄은 앞 줄기에서도 안 되던 것만 새로 적을 수 있다. 되던 것을 떨어뜨리고 적어 두면 막는다 */ const had0 = new Set(a.falls.map((o) => o.test)),
-      /* 앞 줄기에서도 떨어지던 것인데 안 적혀 있던 줄. 긴 시험을 이제 돌려 보고 안 것이다. 늘어난 것으로 치지 않는다 */ late = [];
+      /* 긴 시험을 처음 끝까지 돌려 보고서야 안 줄. 늘어난 것으로 치지 않는다. 한 번 되던 긴 시험이 떨어지기 시작한 것은 적어서 넘길 수 없다 */ late = [],
+      first = !book().long || book().long.sha === '아직' || book().long.first;
     for (const o of b.falls.filter((o) => !had0.has(o.test))) {
       const f = o.test.split(' › ')[0],
         A = had(f, was.root);
-      if (A ? down(A)[o.test] : LONG.includes(f)) {
+      if (LONG.includes(f) && first && (!A || down(A)[o.test])) {
         late.push(o);
         continue;
       }
       if (N.D?.[o.test]) continue;
-      tell(`앞 줄기에서는 되던 것을 장부에 적었다: ${o.test}  고친다`);
+      tell(`앞 줄기에서는 되던 것을 장부에 적었다: ${o.test}  고친다${LONG.includes(f) ? '(긴 시험이 떨어지기 시작했으면 적어서 넘기지 않는다)' : ''}`);
     }
     if (fell(b.falls) - fell(late) > fell(a.falls)) tell(`장부의 떨어지는 시험이 ${fell(a.falls)} → ${fell(b.falls) - fell(late)}로 늘었다. 늘릴 수 없다. 고친다`);
-    if (late.length) console.log(`  ${who}: 앞 줄기에서도 안 되던 것 ${late.length}을 이제 장부에 적음`);
+    if (late.length) console.log(`  ${who}: 처음 돌려 본 긴 시험에서 안 되던 것 ${late.length}을 장부에 적음`);
     if (b.falls.length > a.falls.length) console.log(`  ${who}: 장부가 ${a.falls.length} → ${b.falls.length}. 새로 미룬 시험의 수를 보고에 적는다`);
   }
   if (wait || left() < 5) return { bad, wait: true };
@@ -369,13 +370,14 @@ if (cmd === 'push') {
 } else if (cmd === 'long') {
   const sha = at(TOP, 'rev-parse', 'HEAD').out,
     b = trunk(),
+    first = !book().long || book().long.sha === '아직' || !!book().long.first,
     R = await all(far(ROOT), { root: ROOT, sec: left(), tell: console.error, each: (r) => console.log(line(r)) }),
     M = match(R.filter((r) => r.end), fallen(path.join(ROOT, 'docs/fails.json')), read(path.join(ROOT, 'docs/issues.json'), [])),
     bad = [...M.odd.map(([k]) => k), ...M.gone.map((o) => o.test)];
   if (R.some((r) => !r.end)) no('때가 다 됐다. 같은 줄을 한 번 더', 8);
   for (const o of M.back) console.log(`이제 된다. 장부에서 지운다: node tools/fails.mjs drop "${o.test}"`);
-  put(GREEN, { ...book(), long: { t: Date.now(), sha: sha.slice(0, 7), merges: 0, bad } });
-  console.log(bad.length ? `장부에 없이 안 되거나 없어진 시험 ${bad.length}. 이 가운데 하나라도 고치는 합침만 지나간다(${b}):\n  ${bad.join('\n  ')}` : '오래 걸리는 시험에 장부에 없는 떨어짐이 없다');
+  put(GREEN, { ...book(), long: { t: Date.now(), sha: sha.slice(0, 7), merges: 0, bad, ...(first && bad.length ? { first } : {}) } });
+  console.log(bad.length ? `장부에 없이 안 되거나 없어진 시험 ${bad.length}. 이 가운데 하나라도 고치는 합침만 지나간다(${b}).${first ? ' 처음 돌려 본 것이라, 맡은 이와 지적 번호를 달아 장부에 적는 합침도 된다.' : ''}\n \n  ${bad.join('\n  ')}` : '오래 걸리는 시험에 장부에 없는 떨어짐이 없다');
   process.exit(bad.length ? 1 : 0);
 } else if (cmd && what) {
   gate();
@@ -469,7 +471,7 @@ if (cmd === 'push') {
     const D = Object.assign({}, ...Q.map(down)),
       ran = new Set(Q.flatMap((q) => [...q.pass, ...q.fail, ...q.todo, ...q.skip].map((t) => id(q.name, t.name)))),
       has = new Set(fallen(W + '/mage/docs/fails.json').map((o) => o.test));
-    still = owe.filter((k) => D[k] || (has.has(k) && !ran.has(k)));
+    /* 처음 돌려 본 때의 것은 맡은 이와 지적 번호를 달아 장부에 적으면 된다 */ still = owe.filter((k) => (D[k] && !(book().long.first && has.has(k))) || (has.has(k) && !ran.has(k)));
     if (still.length === owe.length) no(`막힘: 긴 시험이 떨어져 있는데 이 합침은 하나도 안 고친다. 줄기는 그대로다\n  ${owe.join('\n  ')}`);
     console.log(`긴 시험의 떨어짐 ${owe.length} → ${still.length}`);
   }
