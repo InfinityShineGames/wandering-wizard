@@ -345,6 +345,16 @@ test('식는 것은 무엇에 둘러싸였느냐를 따른다: 바람이 셀수�
   /* 물이 겉의 반만 덮으면 그 사이다 */ const half = heat(lone({ g: ground(() => -50, () => 10), at: [0, -0.5, 0] }), '덩이돌');
   ok.ok(half < heat(lone(), '덩이돌') && half > heat(lone({ g: ground(() => -50, () => 40), at: [0, -0.5, 0] }), '덩이돌'), String(half));
   /* 물이 조금씩 오를 때마다 조금씩 더 식는다 */ order([0, 3, 6, 9, 12, 15, 18].map((cm) => heat(lone({ g: ground(() => -50, () => cm), at: [0, -0.5, 0], sec: 600 }), '덩이돌')), 0.2, '물의 깊이');
+  /* 물속에서 손에 쥔 돌도 물에 식는다. 쥔 채 물 밖이면 천천히 식는다 */ const held = (deep) => {
+    const w = scene([{ kind: '조약돌', at: { p: [0, -deep, 0.4] } }], { ground: deep ? ground(() => -90, () => 90) : ground(), people: [man(1, [0, -deep, 0])], plans: { 1: [[grip([0, -deep, 0.4], '조약돌'), { act: { do: 'pose', pose: 'sit' } }, rest(1e6)]] }, more: { kinds: { 조약돌: box('돌', [0.05, 0.05, 0.05]) } } }),
+      o = () => w.find('조약돌');
+    w.run(8);
+    ok.ok(o().at.hand, '쥐었다');
+    set(w, o().k, 60);
+    w.run(600);
+    return heat(w, '조약돌');
+  };
+  order([held(0), held(0.9)], 8, '쥔 돌');
   /* 찬 것은 거꾸로 바람이 셀수록 빨리 데워진다 */ order([15, 4.5, 0.1].map((wind) => heat(lone({ T: 2, sky: { wind } }), '덩이돌')), 0.3, '찬 돌');
 });
 test('밤의 겉은 하늘이 보이는 만큼 식는다. 위를 가리면 덜 식는다. 가린 것이 무엇이든 같다', () => {

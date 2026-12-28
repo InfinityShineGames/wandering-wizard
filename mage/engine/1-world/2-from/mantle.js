@@ -7,7 +7,7 @@ const /* 몇 시간 누워 데운 땅이 막는 만큼(㎡·도/W) · 물속에�
   BEAM = 0.55,
   SIDE = 0.3,
   /* 가까이서 가린 것은 겉이 벌써 보았다. 이보다 위의 것을 덮은 것으로 센다(m) */ SEEN = 1;
-export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, cloak, room, bonds }) => {
+export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, cloak, room, bonds, sunk }) => {
   // k 가 있는 데의 공기 { air 그 온도(도), hc 겉을 스치며 데려가는 열(W/㎡·도) }. 입고 지고 쥔 것은 그 몸이 있는 데의 것이다
   const around = (k) => {
     const o = things.of(k),
@@ -37,8 +37,16 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       up += x.up * dry;
       if (x.n[1] > -0.5) Q += x.S * dry * SIDE * q;
     }
-    return { A: V.A, open: open + bonds.drafts(k), air, hc, /* 볕도 밤의 식음도 하늘을 보는 만큼이다. 멀리서 덮은 것(지붕, 나무)은 그만큼 가린다 */ W: up * glow([p[0], p[1] + f.lo[1] + SEEN, p[2]], air), Q, soil: V.soil, earth: (sky.air(0) + sky.air(43200)) / 2, sea, self: V.self };
+    return { A: V.A, open: open + bonds.drafts(k), air, hc, /* 볕도 밤의 식음도 하늘을 보는 만큼이다. 멀리서 덮은 것(지붕, 나무)은 그만큼 가린다 */ W: up * glow([p[0], p[1] + f.lo[1] + SEEN, p[2]], air), Q, soil: V.soil, earth: earth(), sea, self: V.self };
   };
+  // 몸에 딸린 것(쥐고 지고 입은 것)의 드러난 겉. 그 몸이 있는 데의 공기를 만나고, 물에 잠긴 만큼은 물을 만난다. skin 과 같은 꼴이다
+  const held = (k) => {
+    const f = things.form(k),
+      wet = Math.min(1, sum(sunk(k).map((x) => x.A)) / Math.max(1e-9, f.skin * (f.flows ? 1 : things.of(k).n))),
+      open = bonds.bare(k);
+    return { ...around(k), open: open * (1 - wet), W: 0, soil: { S: 0, R: 0 }, sea: open * wet, self: 0, earth: earth() };
+  };
+  const earth = () => (sky.air(0) + sky.air(43200)) / 2;
   // 한 데만 데워진 것의 [그 데의 온도, 나머지의 온도]. T 통째의 온도(담긴 것이 있으면 합친 것). 적힌 heat 는 통째의 가운데 온도이고 spot 은 그 데(part 만큼)가 거기서 벗어난 만큼이다. 나머지는 그보다 더 벗어나지 않는다
   const split = (k, part, T = things.of(k).s.heat) => {
     if (part >= 1) return [T, T];
@@ -81,5 +89,5 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     for (const x of T) if (!palm.includes(x)) L.push({ k: x.k, S: x.S, R: x.R + bonds.half(x.k), T: temp(x) });
     return L;
   };
-  return { around, glow, skin, split, spot, ways, EARTH, WATER };
+  return { around, glow, skin, held, split, spot, ways, EARTH, WATER };
 };

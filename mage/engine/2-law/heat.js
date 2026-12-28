@@ -67,7 +67,7 @@ export const make = (read, submit, truth, known) => {
       x = from.burn.warmth(p, things.form(h).reach, h, things.boxes(h, t)),
       lit = R.A * R.part,
       Ri = from.bonds.half(o.k),
-      /* 놓여 있으면 제 겉이 만나는 바람과 하늘과 땅과 물을, 딸려 있으면 그 몸이 있는 데의 공기를 만난다 */ w = things.still(o.k) || o.at.way ? from.mantle.skin(o.k) : { ...from.mantle.around(o.k), open: from.bonds.bare(o.k), W: 0, soil: { S: 0, R: 0 }, sea: 0, self: 0 };
+      /* 놓여 있으면 제 겉이 만나는 바람과 하늘과 땅과 물을, 딸려 있으면 그 몸이 있는 데의 공기를 만난다 */ w = things.still(o.k) || o.at.way ? from.mantle.skin(o.k) : from.mantle.held(o.k);
     /* 담긴 것과 그릇은 저마다 지닌 열을 합쳐 한 온도가 된다 */ const c = [R.C, ...L.slice(1).map((y) => things.warmth(y.k) - deep(y))],
       C = Math.max(1, sum([...c]));
     return {
