@@ -78,7 +78,7 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
     const f = things.form(k),
       H = hulls(k),
       all = H.reduce((s, g) => s + g.h[0] * g.h[1] + g.h[1] * g.h[2] + g.h[0] * g.h[2], 0),
-      skin = f.skin * (f.flows ? 1 : o.n),
+      skin = f.skin * o.n,
       piece = (g, i, part, where, w) => ({ i, ...w, round: g.round, part, m3: g.m3 * part, A: ((skin * (g.h[0] * g.h[1] + g.h[1] * g.h[2] + g.h[0] * g.h[2])) / all) * part, ...where });
     if (o.at.in !== undefined && !at) {
       const W = liquid(o) ? null : inside(o.at.in);
