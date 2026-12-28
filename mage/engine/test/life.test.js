@@ -5,19 +5,9 @@ import fs from 'node:fs';
 import { world, man, rest } from './kit.js';
 import { wild, ground } from './kit4.js';
 import { credit } from '../2-mind/credit.js';
+import { yet } from './yet.js';
 import { day, eve, tale, gulp, spots, scat, kindsOf } from './lives.js';
 const LIVED = JSON.parse(fs.readFileSync(new URL('./lived.json', import.meta.url)));
-/* 아직 안 되는 짝. 되기 시작하면 떨어져서 표시를 떼게 한다 */ const yet = (name, f) =>
-  test('아직: ' + name, () => {
-    let done = 0;
-    try {
-      f();
-      done = 1;
-    } catch (e) {
-      if (e.code !== 'ERR_ASSERTION') throw e;
-    }
-    ok.ok(!done, '이제 된다. yet 을 test 로 바꾼다');
-  });
 const id = (w) => tale(w).id,
   same = [2, 3, 4],
   /* 밤이 추워지더라고 아는 저녁 */ chill = (l) => l.body.forEach((r) => r.pose && r.sky === '밤' && (r.l.find((x) => x.what === 'cold').rate = 6)),
@@ -81,32 +71,57 @@ test('몸이 느끼는 것은 모두 처음 기억에도 있다', () => {
 });
 // 덕을 돌린다 (사용자, 12-28 09:58 「이럴수도 있지. 물론 아닌데? 로 보정판단이 이어지겠지. 고착되면 민간요법인거고」)
 // 세계의 참: 서 있으면 배긴 것이 분마다 1씩 풀리고 앉으면 0.3씩 는다. 먹는 것은 아무 상관이 없다
-const live = (days, K = {}) => {
+// K { know, seen } 는 앎과, 저마다 얼마나 겪어 봤나
+const turn = (K, L, was, now, h = 1 / 12) => {
+  const { know, seen } = credit(L.map(([key, x]) => ({ key, x, b: K.know[key], ...K.seen[key] })), { sore: was }, { sore: now }, { h, idle: { sore: 15 }, doubt: 0.6 });
+  for (const [k, g, v] of know) K.know[k] = { ...K.know[k], [g]: v };
+  Object.assign(K.seen, seen);
+  return K;
+};
+const live = (days, K = { know: {}, seen: {} }) => {
   let sore = 60;
   for (const { eat = 0, stand, min } of days) {
-    const was = { sore },
-      cues = [...(eat ? [{ key: '먹기', x: eat, s: 1 }] : []), { key: stand ? '서기' : '앉기', x: min / 60, s: 0.15 }].map((c) => ({ ...c, b: K[c.key] }));
+    const was = sore;
     sore = Math.max(0, Math.min(100, sore + (stand ? -1 : 0.3) * min));
-    for (const [k, g, v] of credit(cues, was, { sore }, 0.4)) K[k] = { ...K[k], [g]: v };
+    turn(K, [...(eat ? [['먹기', eat]] : []), [stand ? '서기' : '앉기', min / 60]], was, sore, min / 60);
     if (sore < 30) sore = 60;
   }
   return K;
 };
 const both = { eat: 1, stand: 1, min: 5 };
 test('사람은 잘못 알 수 있다: 서서 먹고 나서 등이 편해지면 먹은 덕인 줄 안다', () => {
-  ok.ok(live([both]).먹기.sore < -1);
+  ok.ok(live([both]).know.먹기.sore < -1);
 });
 test('늘 함께 겪으면 그 믿음이 굳는다(민간요법)', () => {
   const K = live(Array(30).fill(both));
-  ok.ok(K.먹기.sore < -4, JSON.stringify(K));
+  ok.ok(K.know.먹기.sore < -2, JSON.stringify(K));
+});
+test('많이 맞아 본 믿음일수록 한 번 어긋난 것에 덜 흔들린다(고착)', () => {
+  const kept = (n) => {
+    const K = live(Array(n).fill(both)),
+      was = K.know.먹기.sore;
+    return turn(K, [['먹기', 1]], 60, 60).know.먹기.sore / was;
+  };
+  ok.ok(kept(300) > kept(3) + 0.1, `3번 ${kept(3).toFixed(2)} · 300번 ${kept(300).toFixed(2)}`);
+});
+test('굳은 믿음도 도무지 말이 안 되게 거듭 어긋나면 무너진다', () => {
+  /* 먹으면 90이 는다고 삼백 번을 겪은 것으로 알았는데 아무 일도 없다 */ const K = { know: { 먹기: { sore: 90 } }, seen: { 먹기: { one: 1, n: { sore: 300 } } } };
+  turn(K, [['먹기', 1]], 5, 5);
+  const once = K.know.먹기.sore;
+  for (let i = 0; i < 5; i++) turn(K, [['먹기', 1]], 5, 5);
+  ok.ok(once > 20 && K.know.먹기.sore < 10, `한 번 ${once} · 여섯 번 ${K.know.먹기.sore}`);
+});
+test('같은 것을 먹었으면 개로 세든 kg으로 세든 덕의 몫이 같다', () => {
+  const part = (x) => turn({ know: {}, seen: {} }, [['먹기', x], ['서기', 0.5]], 60, 50).know.먹기.sore * x;
+  ok.ok(Math.abs(part(1) - part(0.45)) < 0.05 && Math.abs(part(1) - part(10)) < 0.05, [0.45, 1, 10].map((x) => part(x).toFixed(2)).join(' · '));
 });
 test('「아닌데?」를 겪으면 고쳐 안다: 앉아서 먹었는데 그대로이고, 안 먹고 섰는데 편해지면 선 덕으로 옮겨 간다', () => {
   const K = live(Array(30).fill(both)),
-    was = K.먹기.sore;
+    was = K.know.먹기.sore;
   live([{ eat: 1, min: 5 }], K);
-  ok.ok(K.먹기.sore > was * 0.8, '한 번 겪으면 약해진다');
-  live(Array(8).fill([{ eat: 1, min: 5 }, { stand: 1, min: 15 }, { min: 15 }, both]).flat(), K);
-  ok.ok(K.먹기.sore > -1.5 && K.서기.sore < -30, JSON.stringify(K));
+  ok.ok(K.know.먹기.sore > was, '한 번 겪으면 약해진다');
+  live(Array(30).fill([{ eat: 1, min: 5 }, { stand: 1, min: 15 }, { min: 15 }, both]).flat(), K);
+  ok.ok(K.know.먹기.sore > was * 0.8 && K.know.서기.sore < -40, JSON.stringify([was, K]));
 });
 test('나뭇가지가 길어도 한 번 댄 것은 댄 것이다: 길이를 1.5배까지 바꿔도 거듭 쥐지 않는다', () => {
   for (const long of [1, 1.15, 1.5]) {
@@ -121,8 +136,38 @@ test('물을 나르다 말고 물통을 내려놓지 않는다: 하루에 네 �
   const n = tale(w).n['grip:양동이'];
   ok.ok(n <= 4, `물통을 ${n}번 쥐었다`);
 });
-test('물을 마시면 크게 앓는다고 아는 사람은 물을 긷지도 않는다', () => {
-  const t = tale(day((l) => l.body.filter((r) => r.do === 'gulp' && same.includes(r.b)).forEach((r) => r.l.push({ what: 'sick', rate: (90 * 3600) / r.l[0].for, for: r.l[0].for }))));
+// 검토 45
+const taboo = (l) => l.body.filter((r) => r.do === 'gulp' && same.includes(r.b)).forEach((r) => r.l.push({ what: 'sick', rate: (90 * 3600) / r.l[0].for, for: r.l[0].for }));
+test('물을 마시면 크게 앓는다고 아는 사람은 목이 끝까지 타기 전에는 물을 긷지도 마시지도 않는다', () => {
+  const w = day(taboo, { H: 12 }),
+    t = tale(w);
+  ok.ok(w.mind(1).self.g.thirst < 90, '장면이 틀렸다: 벌써 다 탔다');
   ok.equal(t.n['gulp:개울물'] ?? 0, 0);
   ok.equal(t.n['lay:개울물'] ?? 0, 0);
+});
+test('그런 사람도 목이 다 타면 마시고, 앓지 않는 것을 겪으며 고쳐 안다', () => {
+  const w = day(taboo, { H: 40 }),
+    n = tale(w).n['gulp:개울물'] ?? 0;
+  ok.ok(n > 0, `목마름 ${w.mind(1).self.g.thirst}, 앓음 ${w.mind(1).self.sick}`);
+  ok.ok(Object.entries(w.mind(1).know).some(([k, e]) => k[0] === 'e' && same.includes(+k.slice(2)) && e.sick < 90), JSON.stringify(w.mind(1).know));
+});
+/* 잠자리에서 d(m) 떨어진 데에 나뭇가지 n 개가 붙어 있다 */ const byFire = (mut, n, d, H, cold) => {
+  const w = day(mut, { h: 21, H: 0, body: { cold, hunger: 0, thirst: 0, sleepy: 60 }, more: Array.from({ length: n }, (_, i) => ({ kind: '나뭇가지', at: { p: [-2.1 + 0.07 * i, 0, d + 0.1 * i] } })) });
+  for (const q of w.T.all().filter((q) => q.kind === '나뭇가지')) w.own.fire.do.light({ k: q.k, t: w.own.time.read.now() });
+  w.run(H * 3600);
+  return w;
+};
+test('불이 다치게 하는 줄 모르던 사람도 데고 나면 안다', () => {
+  const w = byFire((l) => l.body.forEach((r) => (r.l = r.l.filter((x) => x.what !== 'hurt'))), 4, 0.8, 0.12, 80),
+    m = w.mind(1);
+  ok.ok(Object.values(m.self.wounds).reduce((s, v) => s + v, 0) > 3, '장면이 틀렸다: 데지 않았다 ' + JSON.stringify(m.self.wounds));
+  ok.ok(Object.entries(m.know).some(([k, e]) => k[0] === 'n' && e.hurt > 1), JSON.stringify(m.know));
+});
+test('덴 사람은 거기 누워 있지 않고 비켜난다', () => {
+  const w = byFire((l) => l.body.forEach((r) => (r.l = r.l.filter((x) => x.what !== 'hurt'))), 4, 0.8, 0.4, 80);
+  ok.ok((w.mind(1).self.wounds.body ?? 0) < 60, JSON.stringify(w.mind(1).self.wounds));
+});
+test('불 곁이 따뜻한 줄 모르던 사람도 불 곁에 있어 보면 안다', () => {
+  const m = byFire((l) => (l.body = l.body.filter((r) => r.gap === undefined)), 1, 0.8, 0.5, 60).mind(1);
+  ok.ok(Object.entries(m.know).some(([k, e]) => k[0] === 'n' && e.cold < -1), JSON.stringify([m.self.g.cold, m.know]));
 });

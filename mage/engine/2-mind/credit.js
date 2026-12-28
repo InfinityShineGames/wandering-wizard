@@ -1,20 +1,45 @@
 // 덕을 돌린다. 몸이 달라지면 그때 하던 것과 곁에 있던 것의 덕(탓)으로 여긴다. 무엇의 덕인지는 틀릴 수 있다
-// 먼저 제가 아는 대로 내다본다. 내다본 것과 다른 만큼만 놀랍고, 놀라운 만큼 그때 있던 것들을 두드러진 차례로 고쳐 안다
-// 그래서 함께만 겪은 것은 갈라 알 수 없다. 따로 겪으면 옮겨 가고, 늘 함께면 굳는다(민간요법). 바른 답을 넣어 주는 데는 없다
-// cues [{ key 무엇, x 얼마나(먹은 만큼 · 있은 시간), s 두드러진 만큼, b 지금 믿는 것 { 느낌: 하나마다 달라지는 만큼 } }]
-// was 그 앞의 느낌, now 지금의 느낌. 돌려주는 것: [[key, 느낌, 새 믿음], …]
-const /* 이만큼도 안 다르면 다른 줄 모른다(0 ~ 100). 잠정 */ FEEL = 1;
-export const credit = (cues, was, now, quick) => {
-  const L = cues.filter((c) => c.x > 0),
-    all = L.reduce((s, c) => s + c.s * c.x * c.x, 0),
-    out = [];
-  if (!(all > 0)) return out;
+// 먼저 제가 아는 대로 내다본다. 내다본 것과 다르면 놀랍고, 놀라운 만큼 그때 있던 것들의 믿음을 고친다
+// 누구 탓인지는 두 가지가 가른다: 그것을 얼마나 겪어 봤나(많이 겪은 것은 덜 의심한다), 이번에 평소의 얼마만큼이나 했나
+// 저절로 그랬으려니 하기도 한다. 가만히 있어도 달라지던 느낌일수록, 오래 지났을수록 그렇다. 다친 데는 저절로 생기지 않으니 꼭 탓할 것을 찾는다
+// 많이 맞은 믿음은 굳는다(민간요법). 그러나 도무지 말이 안 되게 어긋나면, 겪어 본 것이 많았어도 그만큼 흔들린다
+// 바른 답을 넣어 주는 데는 없다. 무엇이 눈에 띄는지를 갈래마다 적어 둔 데도 없다
+const /* 이만큼도 안 다르면 다른 줄 모른다(0 ~ 100). 잠정 */ FEEL = 1,
+  /* 모르는 것 하나가 이만큼은 달라지게 할 수 있다고 여긴다. 잠정 */ WILD = 20,
+  /* 저절로 달라졌을 만큼의 두 곱절을 넘으면(넓이로 넷) 아는 것이 틀린 것이다 */ SHOCK = 4;
+// cues [{ key 무엇, x 얼마나(먹은 만큼 · 있은 시간), b 지금 믿는 것 { 느낌: 하나마다 달라지는 만큼 }, one 한 번으로 치는 만큼, n { 느낌: 얼마나 겪어 봤나 }, held 적힌 것이 없을 때, 몇 번 겪은 셈인가 }]
+// was 그 앞의 느낌, now 지금의 느낌, h 그 사이 지난 시간, idle { 느낌: 가만히 있어도 한 시간에 달라지던 만큼 }
+// doubt 0 ~ 1 저절로 그랬으려니 하고, 한 번으로는 다 믿지 않는 만큼. 성미가 급하면 작다
+// 돌려주는 것 { know: [[key, 느낌, 새 믿음], …], seen: { key: { one, n } } }
+export const credit = (cues, was, now, { h, idle, doubt }) => {
+  const L = cues
+      .filter((c) => c.x > 0)
+      .map((c) => {
+        /* 여태 가장 많이 한 만큼을 한 번으로 친다. 그래서 개로 세든 kg으로 세든 같다 */ const one = Math.max(c.one ?? 0, c.x),
+          k = (c.one ?? c.x) / one;
+        return { ...c, one, r: (c.x / one) * (c.x / one), less: k * k };
+      }),
+    know = [],
+    seen = Object.fromEntries(L.map((c) => [c.key, { one: c.one, n: { ...c.n } }]));
   for (const g in now) {
     if (was[g] === undefined) continue;
-    /* 다 풀린 뒤나 끝까지 간 뒤로는 얼마나 더인지 느낄 수 없다 */ const think = Math.max(0, Math.min(100, was[g] + L.reduce((s, c) => s + (c.b?.[g] ?? 0) * c.x, 0))),
-      off = now[g] - think;
-    if (Math.abs(off) < FEEL) continue;
-    for (const c of L) out.push([c.key, g, (c.b?.[g] ?? 0) + (quick * off * c.s * c.x) / all]);
+    const raw = was[g] + L.reduce((s, c) => s + (c.b?.[g] ?? 0) * c.x, 0),
+      off = now[g] - Math.max(0, Math.min(100, raw)),
+      /* 저절로 달라졌을 만큼: 한 시간 동안과, 이번 동안 */ own = ((idle[g] ?? 0) / WILD) * ((idle[g] ?? 0) / WILD) * doubt,
+      least = (FEEL * FEEL) / (WILD * WILD),
+      stray = least + own * Math.min(1, h),
+      N = L.map((c) => (c.n?.[g] ?? (c.held ?? 0) / (least + own)) * c.less);
+    let k = 1,
+      U = L.map((c, i) => c.r / (1 + N[i]));
+    const sum = () => U.reduce((s, u) => s + u, stray / k);
+    if (Math.abs(off) >= FEEL && L.length) {
+      k = Math.max(1, (off * off) / (WILD * WILD * SHOCK * sum()));
+      U = L.map((c, i) => c.r / (1 + N[i] / k));
+      const all = sum();
+      L.forEach((c, i) => know.push([c.key, g, (c.b?.[g] ?? 0) + ((1 - doubt / 2) * off * U[i]) / (all * c.x)]));
+    }
+    /* 다 풀린 뒤나 끝까지 간 뒤로는 얼마나 더인지 느낄 수 없으니, 겪은 것으로 안 친다 */ const blind = (now[g] <= 0 && raw <= 0) || (now[g] >= 100 && raw >= 100);
+    L.forEach((c, i) => (seen[c.key].n[g] = Math.round((N[i] / k + (blind ? 0 : c.r / stray)) * 100) / 100));
   }
-  return out;
+  return { know, seen };
 };
