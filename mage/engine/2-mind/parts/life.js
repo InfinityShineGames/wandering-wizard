@@ -589,7 +589,7 @@ export const make = (C, M, W, X) => {
     const [k, a] = key.split(' '),
       s = m.seen[key],
       old = k !== 'l' && k !== 'w';
-    if (!s) return { key, x, b: belief(m, key), n: {}, ...(old ? { held: HELD, one: A.span(k) } : {}) };
+    if (!s) return { key, x, b: belief(m, key), n: {}, one: k === 'w' ? 1 : k === 'l' ? LATE / 2 : A.span(k), ...(old ? { held: HELD } : {}) };
     const f = 1 / (1 + (m.t - s.t) / FADE);
     return { key, x, b: belief(m, key), one: s.one, n: Object.fromEntries(Object.entries(s.n).map(([g, n]) => [g, n * f])), held: old ? HELD : 0 };
   };

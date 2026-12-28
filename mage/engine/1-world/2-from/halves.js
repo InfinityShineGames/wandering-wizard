@@ -26,7 +26,9 @@ export const make = ({ things, joins, truth, kinds, time, touches }) => {
       f = things.form(k),
       w = things.at(k, time.now()),
       g = longOf(f.parts[i]),
-      R = cleave(f.parts, i, Math.max(-0.97 * g.l, Math.min(0.97 * g.l, s)));
+      where = Math.max(-0.97 * g.l, Math.min(0.97 * g.l, s)),
+      whole = cleave(f.parts, i, where),
+      /* 깨진 조각은 이웃이 붙들어도 빠져나온다. 벤 것은 이웃이 붙들고 있으면 그대로다 */ R = whole.length < 2 && mark?.broken && f.parts.length > 1 ? cleave(f.parts, i, where, 1) : whole;
     if (R.length < 2) return null;
     const { work, ...st } = o.s,
       rest = Object.fromEntries(Object.entries(work ?? {}).filter(([n]) => !n.startsWith('cut:'))),

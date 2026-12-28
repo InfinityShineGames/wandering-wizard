@@ -146,7 +146,7 @@ export const make = (C, M) => {
       g = C.grid.map,
       D = over(m);
     if (m.self.pose === 'stand' || m.self.pose === 'crawl') return { p };
-    /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ const full = [...M.bodies(m).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p)],
+    /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ const full = [...M.bodies(m).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => (f.do === 'up' && m.t - f.t < f.sour) || (f.do === 'pose' && m.t - f.t < 120)).map((f) => f.p)],
       memo = O.get(m),
       key = JSON.stringify([p, full]);
     if (memo[5] === key) return memo[6];
