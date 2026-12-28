@@ -1,4 +1,4 @@
-// 잘못 안 것이 고쳐지나. 사흘. node r35/false.mjs
+// 잘못 안 것이 고쳐지나. 사흘. node scenes/45/false.mjs
 import { yard, line, g, know, RAW } from './kit.mjs';
 import { gulp } from '../../engine/test/lives.js';
 const W = [2, 3, 4];

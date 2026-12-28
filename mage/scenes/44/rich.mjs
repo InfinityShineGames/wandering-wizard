@@ -1,4 +1,4 @@
-// 먹을 것이 넉넉한 사흘. 날마다 한 줄. node r34/rich.mjs <날> <씨…>
+// 먹을 것이 넉넉한 사흘. 날마다 한 줄. node scenes/44/rich.mjs <날> <씨…>
 import { L, place } from './lib.mjs';
 const [, , D, ...S] = process.argv;
 for (const s of S) { const w = place(L.spots(+s), { cooked: 16, raw: 6 }), mx = {}; let bad = null; for (let h = 0; h < 24 * D; h++) { w.run(3600); const g = w.mind(1).self.g; for (const n in g) mx[n] = Math.round(Math.max(mx[n] ?? 0, g[n])); if (!bad && (g.hunger > 60 || g.thirst > 60)) bad = h; }

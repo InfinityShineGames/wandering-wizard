@@ -1,4 +1,4 @@
-// 굳기가 있나, 단위에 따라 덕이 갈리나. node r35/hard.mjs
+// 굳기가 있나, 단위에 따라 덕이 갈리나. node scenes/45/hard.mjs
 import { credit } from '../../engine/2-mind/credit.js';
 const q = 0.4, both = [['먹기', 1, 1], ['서기', 5 / 60, 0.15]];
 const go = (K, L, was, now) => { for (const [k, g, v] of credit(L.map(([key, x, s]) => ({ key, x, s, b: K[key] })), { sore: was }, { sore: now }, q)) K[k] = { ...K[k], [g]: v }; };

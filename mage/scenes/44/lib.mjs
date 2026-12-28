@@ -1,6 +1,6 @@
 // 장면을 만드는 데 함께 쓰는 것. ENG 로 엔진을 바꿔 끼운다
 import fs from 'node:fs';
-const B0 = process.env.ENG ?? new URL('../engine', import.meta.url).pathname;
+const B0 = process.env.ENG ?? new URL('../../engine', import.meta.url).pathname;
 const { home } = await import(B0 + '/test/home.js'), { man } = await import(B0 + '/test/kit.js'), { ground } = await import(B0 + '/test/kit4.js'), { load } = await import(B0 + '/0-land/load.js');
 export const L = await import(B0 + '/test/lives.js');
 const RAW = fs.readFileSync(B0 + '/test/lived.json'), { known: K, truth: B } = load('brook');

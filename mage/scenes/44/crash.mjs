@@ -1,4 +1,4 @@
-// 흩어 놓은 물건이 세계를 멈추는 가장 작은 장면. node r34/crash.mjs <종류들> <수> <초>
+// 흩어 놓은 물건이 세계를 멈추는 가장 작은 장면. node scenes/44/crash.mjs <종류들> <수> <초>
 import { L, place } from './lib.mjs';
 const [, , what, N, sec] = process.argv, S = L.spots(0), k = what.split(','), r = (() => { let s = 7; return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; })();
 const more = Array.from({ length: +N }, (_, i) => ({ kind: k[i % k.length], at: { p: [r() * 14 - 7, 0, r() * 14 - 7] } }));

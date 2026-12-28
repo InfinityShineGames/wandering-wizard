@@ -1,4 +1,4 @@
-// 같은 마당의 두 사람을 닷새 살려 앎이 어떻게 갈리는지. node r35/two.mjs <날> <성미1> <성미2>
+// 같은 마당의 두 사람을 닷새 살려 앎이 어떻게 갈리는지. node scenes/45/two.mjs <날> <성미1> <성미2>
 import fs from 'node:fs';
 import { home } from '../../engine/test/home.js';
 import { man } from '../../engine/test/kit.js';

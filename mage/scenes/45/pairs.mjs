@@ -1,4 +1,4 @@
-// 검토 45(대원칙)가 남기는 짝. 07a7fea 에서 모두 떨어진다. 되면 life.test.js 로 옮긴다. node --test r35/pairs.test.mjs
+// 검토 45(대원칙)가 남기는 짝. 07a7fea 에서 모두 떨어진다. 되면 life.test.js 로 옮긴다. node --test scenes/45/pairs.mjs
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { eve, day, gulp, tale } from '../../engine/test/lives.js';

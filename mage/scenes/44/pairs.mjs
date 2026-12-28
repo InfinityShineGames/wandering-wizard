@@ -1,4 +1,4 @@
-// 검토 34(44번)가 남기는 짝. engine/test/ 로 옮길 때 '../../engine/test/' 를 './' 로 바꾼다. 넷 다 지금 떨어진다
+// 검토 34(44번)가 남기는 짝. engine/test/ 로 옮길 때 '../engine/test/' 를 './' 로 바꾼다. 넷 다 지금 떨어진다
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { man, rest } from '../../engine/test/kit.js';
