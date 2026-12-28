@@ -7,7 +7,7 @@ import { steady } from '../../engine/test/skies.js';
 import { load } from '../../engine/0-land/load.js';
 import { looked } from '../../engine/2-mind/trust.js';
 const { known: K, truth: B } = load('brook'),
-  [KNOWS = '1', HOLD = '10'] = process.argv.slice(2),
+  [KNOWS = '1', HOLD = '10', SECS = '900'] = process.argv.slice(2),
   lived = JSON.parse(fs.readFileSync(new URL('../../engine/test/lived.json', import.meta.url))),
   r = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 /* 앎 0: 불붙은 것에 닿아 본 적 없는 사람 */ if (KNOWS === '0') lived.body = lived.body.filter((x) => !(x.gap === 0 && lived.look[x.b].lit));
@@ -16,7 +16,7 @@ const w = home([man(1, [-3, 0, 0], { at: { pose: 'stand' }, clad: [{ kind: '옷'
   M = w.bench.minds.get(me);
 w.own.fire.do.light({ k: w.T.all().find((q) => q.kind === '디딤나무').k, t: w.own.time.read.now() });
 let last;
-for (let t = 1; t <= 900; t++) {
+for (let t = 1; t <= +SECS; t++) {
   w.run(1);
   const q = looked.get(M.save());
   if (!q || q === last) continue;
