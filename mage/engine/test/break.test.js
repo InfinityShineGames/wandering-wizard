@@ -201,3 +201,18 @@ test('여럿이 겹쳐 떨어져도 저마다 멎는다. 하나가 떨고 있다
   }
   ok.ok(M[0] > 0 && M.at(-1) === 0, M.join());
 });
+test('세게 부딪힐수록 잘게 부서진다. 깨지고 남은 힘이 새 겉을 여는 만큼이고, 무게는 그대로다', () => {
+  const run = (h, splits) => {
+      const more = bring(['솥']),
+        m = splits ? { ...more, mats: { ...more.mats, 질그릇: { ...more.mats.질그릇, splits } } } : more,
+        w = world([man(1, [-3, 0, 0])], [{ kind: '판돌', at: { p: [0, 0, 0] } }, { kind: '솥', at: { p: [2, 0, 0] } }], { 1: [[rest(99)]] }, { more: m }),
+        was = w.T.kg(all(w, '솥')[0].k);
+      fall(w, '솥', [0, 0.3 + h, 0]);
+      w.run(5);
+      ok.ok(Math.abs(all(w, '솥').reduce((s, o) => s + w.T.kg(o.k), 0) - was) < 1e-6 && !all(w, '솥').some((o) => o.at.way), h + 'm');
+      return all(w, '솥').reduce((s, o) => s + o.n, 0);
+    },
+    N = [0.3, 3, 9, 20].map((h) => run(h));
+  ok.ok(N[0] === 2 && N.every((v, i) => !i || v > N[i - 1]) && N[3] > 50, N.join());
+  /* 짝: 새 겉을 여는 데 열 배가 드는 재질이면 훨씬 굵게 깨진다 */ ok.ok(run(20, 600) < 0.3 * N[3], '' + run(20, 600));
+});

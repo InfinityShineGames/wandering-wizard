@@ -53,6 +53,12 @@ export const cracks = ({ E, hard, round, hold, stiff, th, span: whole, shell, pa
     /* 무른 것은 넓게 눌러 힘이 한 점에 안 모인다. 눌린 데가 넓을수록 더 버티는 만큼(껍데기는 Roark 의 표, 판은 귀에 걸리는 비트는 힘에서). 눌리는 쪽도 순간에는 그만큼 더 단단하므로 QUICK 은 지워진다 */ eases = mix(() => (0.57 * up.hold * th) / (shell * hard), () => (hold * th * th * flat) / (0.44 * span * span * hard));
   return (F * Math.max(0, 1 - eases)) / most;
 };
+// 몇 조각으로 부서지나. 깨지고도 남은 세기(J) 가운데 새 겉을 여는 데 가는 몫만큼 금이 더 간다. 넓이 S 인 판을 네모 n 개로 나누는 금의 길이는 2√S(√n − 1)이다. 나머지는 조각을 날리고 데운다. 한 번 부딪힐 때의 몫 2%는 잠정
+const RENDS = 0.02;
+export const shards = ({ E, splits, th, vol }) => {
+  const x = 1 + (splits ? (RENDS * Math.max(0, E)) / (2 * sqrt(vol / th) * th * splits) : 0);
+  return Math.max(2, x * x);
+};
 // 두 발로 내려설 때 다리가 받아 삼키는 높이(m). 깨어 있을 때만. 사람이 다치지 않고 뛰어내리는 높이가 이쯤이다. 잠정
 export const LAND = 1.2;
 // 높이 h 에서 떨어진 몸의 부위마다 받는 세기. pose 선 몸은 발부터, 누운 몸은 온몸으로 닿는다. soft 땅이 삼키고 남은 몫

@@ -88,6 +88,38 @@ export const cleave = (parts, i, s, out) => {
   const first = R.get(top(i));
   return [first, ...[...R.values()].filter((g) => g !== first)];
 };
+// out 째 조각들이 저마다 떨어져 나오고, 남은 것은 서로 닿은 것끼리 한 덩이다. 첫 무리가 남은 것이다
+export const apiece = (parts, out) => {
+  const X = parts.map(boxOf),
+    left = parts.map((_, n) => n).filter((n) => !out.includes(n)),
+    L = [];
+  while (left.length) {
+    const g = [left.shift()];
+    for (let i = 0; i < g.length; i++)
+      for (let j = left.length - 1; j >= 0; j--) if (overlap(X[g[i]], X[left[j]]) >= -0.01) g.push(...left.splice(j, 1));
+    L.push(g.sort((a, b) => a - b).map((n) => parts[n]));
+  }
+  return [...L, ...out.map((n) => [parts[n]])];
+};
+// 조각 하나를 거의 네모난 n 도막으로 { n 정말 나온 수, part 그 하나 }. 부피의 합은 그대로다
+export const crumbs = (o, n) => {
+  const b = boxOf(o),
+    [t, m, l] = [0, 1, 2].sort((i, j) => b.h[i] - b.h[j] || i - j),
+    /* 원판은 넓이가 같은 네모판이다 */ flat = o.rod && b.h[1] < o.r,
+    k = o.rod ? (flat ? 0.886227 : 0) : 1,
+    long = b.h[l] * (flat ? k : 1),
+    mid = b.h[m] * (flat ? k : 1),
+    x = Math.max(1, Math.round(sqrt((n * long) / mid))),
+    y = o.rod && !flat ? 1 : Math.max(1, Math.round(n / x));
+  if (x * y < 2) return { n: 1, part: o };
+  if (o.rod && !flat) {
+    const v = [0, 1, 2].map((i) => (o.rod[1][i] - o.rod[0][i]) / (2 * x));
+    return { n: x, part: { ...o, rod: [b.c.map((c, i) => c - v[i]), b.c.map((c, i) => c + v[i])] } };
+  }
+  const { rod, r, plate, block, h, q, u, v, a, b: b0, th, ...rest } = o,
+    A = [b.u, b.v, b.w];
+  return { n: x * y, part: { ...rest, plate: b.c, u: A[l], v: A[m], a: long / x, b: mid / y, th: b.h[t] } };
+};
 // 무리를 제 밑의 가운데로 옮겨 적는다 { parts, off 옮긴 만큼 }
 export const settle = (parts) => {
   const lo = [1e9, 1e9, 1e9],
