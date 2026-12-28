@@ -2,7 +2,7 @@
 // 검토마다 다른 물건에서 같은 잘못이 나왔다(34-1-3 · 41-2-1 · 43-1 · 43-4 · 장부-바 · 장부-사). 물건이 아니라 되풀이 자체를 잰다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { day, eve, gulp, kindsOf, scat, spots, tale, cold, like, those } from './lives.js';
+import { day, eve, gulp, kindsOf, scat, spots, tale, dim, like, those } from './lives.js';
 const MANY = 10,
   /* 세계를 만들기만 하고 돌리지 않는다 */ STILL = { H: 0 };
 // 십 분씩 살리며 센다. 넘으면 바로 떨어져서, 헛도는 장면이 시험을 붙들지 않는다. 끝에 !가 붙은 것은 안 된 몸짓이다
@@ -19,7 +19,8 @@ const sized = (like, long, tall = 1, thick = 1) => {
     at = ([x, y, z]) => [x * long, y * tall, z * long];
   return { [like]: { ...K, ...(K.holds ? { holds: K.holds * long * long * tall } : {}), parts: K.parts.map((p) => ({ ...p, ...(p.rod ? { rod: p.rod.map(at), r: p.r * thick } : {}), ...(p.plate ? { plate: at(p.plate), a: p.a * (p.u?.[1] > 0.5 ? tall : long), b: p.b * long } : {}) })) } };
 };
-const cloth = { more: [{ kind: '옷', at: { p: [0, 0, 1] } }] },
+const cold = (rate) => (l) => dim(l).forEach((r) => (r.l.find((x) => x.what === 'cold').rate = rate)),
+  cloth = { more: [{ kind: '옷', at: { p: [0, 0, 1] } }] },
   /* 옷을 덮으면 따뜻하더라 */ wrap = (l) => (cold(12)(l), l.body.find((r) => r.b === like(l, '옷') && r.over).l.push({ what: 'cold', rate: -80, for: 14400 }));
 test('추운 저녁: 나뭇가지 길이, 불 곁의 잠자리, 덮을 옷을 바꿔도 같은 것을 거듭 쥐지 않는다', () => {
   for (const long of [1.3, 1.8]) calm(`나뭇가지 ${long}배`, eve(cold(6), { ...STILL, own: sized('나뭇가지', long) }), 5);

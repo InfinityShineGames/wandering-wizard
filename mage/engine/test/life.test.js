@@ -6,12 +6,12 @@ import { world, man, rest } from './kit.js';
 import { wild, ground } from './kit4.js';
 import { credit } from '../2-mind/credit.js';
 import { yet } from './yet.js';
-import { cold, cooked, day, eve, gulp, kindsOf, like, scat, spots, tale, those } from './lives.js';
+import { cooked, day, dim, eve, gulp, kindsOf, like, scat, spots, tale, those } from './lives.js';
 const LIVED = JSON.parse(fs.readFileSync(new URL('./lived.json', import.meta.url)));
 /* 다시 잴 때까지 */ const LATER = { skip: '처음 기억(lived.json)이 옛 속에서 잰 것이다: 날것인 마에 물이 7할 든 것도, 불에서 멀어질수록 이어져 식는 것도 모른다. 다시 잰 뒤 뗀다' };
 const id = (w) => tale(w).id,
   same = those(LIVED, '개울물'),
-  /* 밤이 추워지더라고 아는 저녁 */ chill = cold(6),
+  /* 밤이 추워지더라고 아는 저녁 */ chill = (l) => dim(l).forEach((r) => (r.l.find((x) => x.what === 'cold').rate = 6)),
   no = (l) => (l.body = l.body.filter((r) => r.gap === undefined)),
   night = (f = () => {}, o) =>
     eve((l) => {
@@ -43,7 +43,7 @@ test('앎을 바꾸면 추운 저녁에 하는 일이 바뀐다', () => {
   if (id(night((l) => l.body.forEach((r) => r.gap !== undefined && r.l.push({ what: 'hurt', rate: 80, for: 3600 })))) === was) dull.push('불 곁은 다친다');
   if (id(night((l) => (no(l), l.body.find((r) => r.b === like(l, '옷') && r.over).l.push({ what: 'cold', rate: -60, for: 14400 })), cloth)) === id(night(no, cloth))) dull.push('옷을 덮으면 따뜻하다');
   if (id(night((l) => (no(l), gulp(l, cooked(l)).push({ what: 'cold', rate: -60, for: 14400 })))) === bare) dull.push('먹으면 추위가 풀린다');
-  if (id(night((l) => (no(l), l.body.forEach((r) => r.pose === 'sit' && (r.l.find((x) => x.what === 'cold').rate = -60))))) === bare) dull.push('앉으면 추위가 풀린다');
+  if (id(night((l) => (no(l), l.body.forEach((r) => r.pose === 'sit' && !r.heal && (r.l.find((x) => x.what === 'cold').rate = -60))))) === bare) dull.push('앉으면 추위가 풀린다');
   ok.deepEqual(dull, []);
 });
 // 검토 43
@@ -74,7 +74,7 @@ test('몸이 느끼는 것은 모두 처음 기억에도 있다', () => {
 // 세계의 참: 서 있으면 배긴 것이 분마다 1씩 풀리고 앉으면 0.3씩 는다. 먹는 것은 아무 상관이 없다
 // K { know, seen } 는 앎과, 저마다 얼마나 겪어 봤나
 const turn = (K, L, was, now, h = 1 / 12) => {
-  const { know, seen } = credit(L.map(([key, x]) => ({ key, x, b: K.know[key], ...K.seen[key] })), { sore: was }, { sore: now }, { h, idle: { sore: 15 }, doubt: 0.6 });
+  const { know, seen } = credit(L.map(([key, x]) => ({ key, x, b: K.know[key], ...K.seen[key] })), { sore: was }, { sore: now }, { h, idle: { sore: [15, 15] }, doubt: 0.6 });
   for (const [k, g, v] of know) K.know[k] = { ...K.know[k], [g]: v };
   Object.assign(K.seen, seen);
   return K;
