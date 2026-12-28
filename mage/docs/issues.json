@@ -378,7 +378,7 @@
 {"id":"62-1","what":"썩은 몫이 다른 둘을 섞으면 먹을 힘이 생기거나 사라진다(2104 → 2826kcal)","kind":"고칠 것","where":"0-kernel/stir.js BASE","why":"검토 62가 돌려서 봄. scenes/62/pairs.mjs","state":"열림","how":"맡김: P"},
 {"id":"62-2","what":"탄 것과 썩은 것을 섞으면 해로움이 두 배까지 는다","kind":"고칠 것","where":"0-kernel/stuff.js:85","why":"검토 62가 돌려서 봄. scenes/62/pairs.mjs","state":"열림","how":"맡김: P"},
 {"id":"62-3","what":"떠서 버티는 몸은 지치기만 하고 더 태우지 않는다. 미끄러짐의 지침도 같다","kind":"고칠 것","where":"2-law/swim.js:43 · 2-law/slip.js:46","why":"검토 62가 돌려서 봄. scenes/62/pairs.mjs","state":"열림","how":"맡김: D · E"},
-{"id":"62-4","what":"사람의 차례를 바꾸거나 몇만 고르면 부모가 딴사람이 된다","kind":"고칠 것","where":"3-run/blood.js","why":"검토 62가 돌려서 봄. scenes/62/pairs.mjs","state":"열림","how":"맡김: H"},
+{"id":"62-4","what":"사람의 차례를 바꾸거나 몇만 고르면 부모가 딴사람이 된다","kind":"고칠 것","where":"3-run/blood.js","why":"검토 62가 돌려서 봄. scenes/62/pairs.mjs","state":"고침","how":"누구인지를 열쇠와 얼굴로 안다. 차례를 뒤집거나 아이만 골라 세워도 얼굴 · 나이 · 타고난 값이 같다(nature.test.js 5번)"},
 {"id":"62-5","what":"데우는 열을 섞는 셈은 성분으로, 열이 오가는 법칙은 재질로 센다","kind":"고칠 것","where":"1-own/things.js:255 · 2-law/heat.js:34","why":"검토 62가 돌려서 봄. scenes/62/pairs.mjs","state":"열림","how":"맡김: C"},
 {"id":"H-1","what":"물가에서 배긴 사람이 물 밑에 누워 622초를 쉬다 숨진다. 숨이 차올라도 다시 고르지 않는다","kind":"막는 것","where":"2-mind · 2-law/breath.js","why":"H가 며칠을 돌려서 봄(12-28 22:33). node scenes/nature/days.mjs <저장할 데> 1 1 '{}' 0 (wip-H c1e812a)","state":"열림","how":"맡김: N · E"},
 {"id":"F-1","what":"물통이 제 몸 위에 놓인 것으로 적혀, 그 자리에 누우려 하면 세계가 멈춘다","kind":"막는 것","where":"2-law/lay.js · 2-law/pose.js","why":"F가 life 11번에서 봄. scenes/sight/bucket.mjs (wip-F)","state":"열림","how":"맡김: B"},
