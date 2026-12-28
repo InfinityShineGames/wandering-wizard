@@ -394,6 +394,7 @@ export const WORDS = {
   'fire.of/ember': [H, '불의 갈래', 'ember', ''],
   'fire.of/stale': [H, '막힌 데서 묽어진 공기', 'r', ''],
   'from.burn.strength/s': [H, '공기가 드는 몫', 'x', '1이면 트인 땅 위, 덮으면 준다'],
+  'from.burn.strength/dense': [H, '공기가 드는 겉이 트인 만큼', 'x', '3분의 1 밑이면 불꽃이 못 난다'],
   'from.burn.strength/void': [H, '빈 데로 바로 드는 공기의 몫', 'x', ''],
   'from.burn.strength/l': [H, '열을 잃는 몫', 'x', ''],
   'from.burn.strength/reach': [H, '불길의 높이', 'm', ''],

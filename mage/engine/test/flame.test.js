@@ -107,3 +107,22 @@ test('재는 타던 것의 온도로 생긴다. 새것을 만들며 온도를 �
           for (const m of l.matchAll(/'things\.gain', (\{.*?\}), (?:o\.at|\{|at|to|spot|things\.still)/g)) if (!/heat|\bs\b(?!:)|\.\.\.s\b/.test(m[1]) && !FINE[f]) bare.push(f + ': ' + m[1]);
   ok.deepEqual(bare, []);
 });
+test('쪼갠 토막을 도로 빽빽이 쌓으면 통째와 비슷하게 탄다. 떼어 놓으면 훨씬 세다', () => {
+  const cube = (h) => [{ mat: '나무', parts: [{ block: [0, h, 0], h: [h, h, h] }] }, { rub: 0.6 }],
+    kinds = { 통째: cube(0.12), 조각: cube(0.04) },
+    run = (kind, P) => {
+      const w = live(yard('brook', { kinds, first: P.map((p) => ({ kind, at: { p } })) }), { plans: {} });
+      for (const o of w.all(kind)) {
+        w.own.things.do.turn(o.k, { heat: 600 - o.s.heat });
+        w.own.fire.do.light({ k: o.k, t: w.own.time.read.now(), W: 0 });
+      }
+      w.run(600);
+      return w.bench.from.burn.fires().reduce((s, f) => s + f.W, 0);
+    },
+    grid = (gap, up = 0.0802) => Array.from({ length: 27 }, (_, i) => [((i % 3) - 1) * gap, Math.floor(i / 9) * up, ((Math.floor(i / 3) % 3) - 1) * gap]),
+    whole = run('통째', [[0, 0, 0]]),
+    tight = run('조각', grid(0.0801)),
+    apart = run('조각', Array.from({ length: 27 }, (_, i) => [((i % 9) - 4) * 0.7, 0, (Math.floor(i / 9) - 1) * 0.7])),
+    say = [whole, tight, apart].join(' ');
+  ok.ok(tight > 0.8 * whole && tight < 1.6 * whole && apart > 1.8 * tight, say);
+});
