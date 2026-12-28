@@ -31,11 +31,10 @@ export const make = (read, submit, truth, known) => {
   // 숯만 남으면 무너져 낮은 무더기가 된다. 이어져 선 것과 손에 든 것은 그 모양 그대로다. 200 은 쌓인 숯의 무게(kg/㎥)
   // 막힌 데의 공기에는 양이 있다. 거기 든 불이 모두 함께 쓰고(1㎥ 에 3.6MJ: 공기 1kg 이 3MJ), 틈으로 새것이 든다. 쓴 몫을 돌려준다
   const stales = (f, L, T) => {
-    const a = from.room.air(f),
-      /* 땔감이 차지하고 남은 자리(㎥). 저 혼자 꽉 찬 틈은 방이 아니다: 트인 겉이 만나는 것은 바깥 공기다 */ V = a ? a.V - (things.form(f.k).bulk * things.of(f.k).n) / 1000 : 0;
-    if (!(V > 0)) return 0;
+    const a = from.room.air(f);
+    if (!a) return 0;
     const W = sum(L.filter((x) => a.has(x.p)).map((x) => x.W));
-    return Math.min(1, ((f.stale ?? 0) + (T * W) / (V * BREATH)) / (1 + (T * a.Q) / V));
+    return Math.min(1, ((f.stale ?? 0) + (T * W) / (a.V * BREATH)) / (1 + (T * a.Q) / a.V));
   };
   const slump = (o) => {
     if (joins.of(o.k).length || !things.still(o.k) || things.kept(o.k).length) return [];
