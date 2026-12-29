@@ -622,5 +622,6 @@
 {"id":"81-3","what":"구르는 돌은 비키고 달려오는 사람은 안 비켜 40.5 다친다","kind":"대원칙","where":"engine/2-mind/trust.js:115 · parts/yield.js:14","why":"검토 81-4","check":"node scenes/81/runner.mjs","state":"열림","at":"2026-12-30 00:35"},
 {"id":"81-4","what":"똥오줌 위에 네 시간 누워도 때가 마른 침대와 같다. 젖은 침대의 물도 몸과 옷에 안 스민다","kind":"대원칙","where":"engine/2-law/live.js:102","why":"검토 81-6 · 81-7","check":"node scenes/81/wetlie.mjs","state":"열림","at":"2026-12-30 00:35"},
 {"id":"82-1","what":"접은 길이 풀려도 다시 따지는 때가 없다. 180초에 풀리는데 1944초에 일어난다","kind":"고칠 것","where":"mage/engine/2-mind/think.js:364","why":"검토 82","check":"node scenes/G13/fold.mjs","state":"고침","owner":"N","at":"2026-12-30 02:57","fix":{"at":"72be96f6","when":"2026-12-30 02:57","by":"G"}},
-{"id":"82-2","what":"한 발도 못 뗀 까닭을 안 가리고 길 탓으로 적는다. 앉은 채 11번, 130kg 2번","kind":"고칠 것","where":"mage/engine/2-mind/memory.js:126","why":"검토 82","check":"node scenes/G13/jams.mjs","state":"고침","owner":"N","at":"2026-12-30 02:57","fix":{"at":"72be96f6","when":"2026-12-30 02:57","by":"G"}}
+{"id":"82-2","what":"한 발도 못 뗀 까닭을 안 가리고 길 탓으로 적는다. 앉은 채 11번, 130kg 2번","kind":"고칠 것","where":"mage/engine/2-mind/memory.js:126","why":"검토 82","check":"node scenes/G13/jams.mjs","state":"고침","owner":"N","at":"2026-12-30 02:57","fix":{"at":"72be96f6","when":"2026-12-30 02:57","by":"G"}},
+{"id":"83-1","what":"들 힘이 짐의 느낌을 안 바꾼다. 지침 0 · 50 · 100이 모두 8.0, 힘 3 ~ 24가 같다. 살(단백질) 0.1g이 새어 나온다","kind":"고칠 것","where":"engine/2-law/sense/self.js load","why":"검토 83-2 ~ 4","state":"열림","at":"2026-12-30 03:25"}
 ]
