@@ -6,7 +6,7 @@ import { once } from './once.js';
 import { muse, THINK } from './muse.js';
 import { MEND, HAND } from './ahead.js';
 import { gap } from './memory.js';
-import { FEEL } from './credit.js';
+import { FEEL, WORST } from './credit.js';
 import { SPAN, REACH } from './trust.js';
 import { STUFFED } from '../0-kernel/body.js';
 import { ENDS } from '../0-kernel/blood.js';
@@ -460,7 +460,7 @@ export const make = (C, X, R, B, F) => {
           good = (1 + w) * 2 * m.nature.창의력,
           bad = (1 - w) * 2 * m.nature.겁;
         return ALL_G.reduce((u, g) => {
-          const wide = 1.732 * dim(m, key, g),
+          const wide = WORST * dim(m, key, g),
             d = wide * Math.min(1, dose),
             x = G[g] ?? 0,
             r = m.self.g[g] === undefined ? 0 : r0(g),

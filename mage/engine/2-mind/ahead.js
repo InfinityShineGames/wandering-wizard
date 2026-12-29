@@ -1,10 +1,11 @@
 // 앞날(docs/BIG.md 의 ㄷ). 지금 믿는 것들이 겪은 대로 흘러가면 몇 분 뒤에 무엇이 어디에 어떻게 있고, 내가 거기 그렇게 있으면 느낌이 얼마나 달라지나
 // 분과 느낌까지만 센다. 그것이 얼마나 못 견딜 것인지는 price.js 다
+import { DULL } from '../0-kernel/gist.js';
 import { gap } from './memory.js';
 import { darkAt } from '../0-kernel/day.js';
 import { AWAY, LATE, GULP, BITES } from './recall.js';
 import { once } from './once.js';
-import { FEEL } from './credit.js';
+import { FEEL, WORST } from './credit.js';
 import { REACH, SLACK } from './trust.js';
 import { meets } from '../0-kernel/shape.js';
 import { wafts } from '../0-kernel/nose.js';
@@ -433,7 +434,7 @@ export const make = (C, X, R, B) => {
     for (const o of self(m)) L.push({ self: o.do, min: HAND, sec: 0, e: o.e, n: Infinity, from: 0, to: Infinity });
     if (guess)
       for (const [i, Q] of I.kin) {
-        /* 겪어 볼 만큼 겪은 것은 모르는 것이 아니다 */ if (!(flows(Q[0].s) || A.grips(i)) || dim(m, 'e ' + A.same(i), 'sick') < 1) continue;
+        /* 가장 나빠 봐야(price 의 luck 과 같은 폭) 느껴지지 않을 만큼 겪은 것은 모르는 것이 아니다 */ if (!(flows(Q[0].s) || A.grips(i)) || WORST * dim(m, 'e ' + A.same(i), 'sick') < DULL) continue;
         const t = Q.filter((t) => t.from === 0 && !t.hid && (t.s.hand !== undefined || !shut(m, t.p))).sort((a, b) => walk(m, from, a.p) - walk(m, from, b.p))[0];
         if (t) put(t, i, null, 'e ' + A.same(i));
       }
