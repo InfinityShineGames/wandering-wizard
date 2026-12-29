@@ -3,6 +3,7 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import fs from 'node:fs';
 import { yard, live } from './yard.js';
+import { yet } from './yet.js';
 // 하나를 붙여 다 탈 때까지 본다 { kg, W 분마다의 세기, flame 불꽃이 난 분, end 다 탄 분, J }
 const burns = (o, { kinds, most = 900, land = 'sky', more = [] } = {}) => {
   const w = live(yard(land, { kinds, first: [{ at: { p: [0, 0, 0] }, ...o }, ...more] }), { plans: {} }),
@@ -124,4 +125,35 @@ test('그릇 속에서 타는 것도 제 온도로 탄다. 그릇은 그 불을 
   ok.ok(on.coal > on.pot + 100 && on.burnt > 0.9, say);
   ok.ok(Math.abs(off.coal - off.pot) < 1 && off.burnt === 0.9, say);
   ok.ok(on.pot > 25, say);
+});
+// 통째(24cm 덩이)와 그것을 쪼갠 27토막. 빽빽이 쌓은 것, 70cm씩 떼어 놓은 것. 열 분 동안 2분마다의 세기(W)와 불꽃이 난 토막
+const split = () => {
+  const cube = (h) => [{ mat: '나무', parts: [{ block: [0, h, 0], h: [h, h, h] }] }, { rub: 0.6 }],
+    kinds = { 통째: cube(0.12), 조각: cube(0.04) },
+    run = (kind, P) => {
+      const w = live(yard('brook', { kinds, first: P.map((p) => ({ kind, at: { p } })) }), { plans: {} }),
+        W = [];
+      for (const o of w.all(kind)) {
+        w.own.things.do.turn(o.k, { heat: 600 - o.s.heat });
+        w.own.fire.do.light({ k: o.k, t: w.own.time.read.now(), W: 0 });
+      }
+      for (let i = 0; i < 5; i++) {
+        w.run(120);
+        W.push(w.bench.from.burn.fires().reduce((s, f) => s + f.W, 0));
+      }
+      /* 맨 위 한가운데 토막: 윗면 하나만 트였다 */ const top = w.bench.from.burn.fires().find((f) => ((p) => Math.abs(p[0]) < 0.01 && Math.abs(p[2]) < 0.01 && p[1] > 0.15)(w.T.at(f.k, 0).p));
+      return { W, top };
+    },
+    grid = (gap, up = 0.0802) => Array.from({ length: 27 }, (_, i) => [((i % 3) - 1) * gap, Math.floor(i / 9) * up, ((Math.floor(i / 3) % 3) - 1) * gap]);
+  return { whole: run('통째', [[0, 0, 0]]), tight: run('조각', grid(0.0801)), apart: run('조각', Array.from({ length: 27 }, (_, i) => [((i % 9) - 4) * 0.7, 0, (Math.floor(i / 9) - 1) * 0.7])) };
+};
+test('겉만 바꾼다: 한 면만 트인 토막도 그 면에서 불꽃이 난다. 떼어 놓은 토막은 통째보다 훨씬 세고, 빽빽이 쌓으면 통째보다 세지 않다', () => {
+  const { whole, tight, apart } = split(),
+    say = JSON.stringify([whole.W, tight.W, apart.W]);
+  ok.equal(tight.top.ember, 0, say);
+  for (let i = 0; i < 5; i++) ok.ok(apart.W[i] > 2 * whole.W[i] && tight.W[i] < 1.1 * whole.W[i] && tight.W[i] > 0.7 * whole.W[i], say);
+});
+yet('빽빽이 쌓은 토막은 열 분 내내 통째의 9할은 낸다(위에 딴 토막이 얹힌 토막의 제 자리를 막힌 방으로 쳐서 공기가 묽어진다)', () => {
+  const { whole, tight } = split();
+  for (let i = 0; i < 5; i++) ok.ok(tight.W[i] > 0.9 * whole.W[i], JSON.stringify([whole.W, tight.W]));
 });
