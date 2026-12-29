@@ -6,6 +6,7 @@ import { overlap, spin } from '../0-kernel/shape.js';
 import { AWAY, DAY, LATE } from './recall.js';
 import { edge } from './worth.js';
 import { exp, ln } from '../0-kernel/num.js';
+import { DULL } from '../0-kernel/gist.js';
 import { unsure, shows, jolts, credit } from './credit.js';
 const /* 한 번도 안 찾아본 사람이 찾는 데 들 줄로 여기는 분. 찾아볼수록 겪은 것으로 바뀐다. 잠정 */ SEEK = 90;
 const /* 겪어 본 틈(m)에서 이만큼 더 멀어도 같은 줄로 친다. 겪어 재기가 틈을 0.15씩 벌리는 것의 반 · 이보다 멀면 재 보지 않는다 */ SLACK = 0.075;
@@ -13,6 +14,7 @@ const FARTHEST = 5;
 export const /* 겪어 재 본 가장 먼 틈 둘레. 이보다 멀면 서로 달라지게 하지 않는다 */ REACH = 1;
 const /* 얹힌 것으로 보는 옆 거리. 걷은 것을 이만큼 옆에, 가져온 것을 사는 데에서 이만큼 옆에 놓는다(m). 잠정 */ COVER = 0.2;
 export const /* 놀랄 일이 없어도 한 시간마다는 몸이 어떻게 달라졌는지 돌아본다(초) */ SPAN = 3600;
+/* 느낌이 d 만큼 달라지는 데 걸린 때의 몇 곱을 더 안 달라져야 멎은 것인가. 느낌은 칸으로만 오므로 한 칸 넘어간 것은 반 칸만 온 것일 수도 있다: 그 빠르기로 줄곧 오고 있어도 다음 칸까지는 두 곱이 걸린다. 여러 칸을 넘었으면 걸린 만큼이면 된다 */ const still = (d) => Math.max(1, (2 * DULL) / Math.max(DULL, Math.abs(d) - DULL));
 const /* 이 안이면 같은 데다(m) */ HERE = 0.5;
 const /* 겪은 것이 이만큼 지나면 반으로 흐려진다(초). 서른 날. 잠정 */ FADE = 2592000;
 const /* 물려받은 앎은 날마다 한 번씩 겪어 온 것으로 친다: 날마다 하나씩 더해지고 서른 날에 반이 될 때 모이는 번 수 */ HELD = 30;
@@ -192,13 +194,12 @@ export const make = (C, M, X, R) => {
         count(k, n);
         m.trace[k] = (m.trace[k] ?? 0) + n;
       };
-    /* 한 번에 하는 일은 끝에 남는 것과 잠깐 왔다 도로 풀리는 것을 함께 한다. 그래서 바로 온 것은 둘이 함께 받고, 풀리는 동안에 온 것은 풀리는 쪽이 받는다 */ const once1 = (k, n) => {
+    /* 한 번에 하는 일은 끝에 남는 것과 잠깐 왔다 도로 풀리는 것을 함께 한다. 그래서 바로 온 것은 둘이 함께 받고, 풀리는 동안에 온 것은 풀리는 쪽이 받는다 */ const once1 = (k, n, ago = 0) => {
       did(k, n);
       count('l ' + k, -n * LATE);
       for (const e of m.ep.L) {
         e.new = { ...e.new, [k]: (e.new?.[k] ?? 0) + n };
-        e.deed ??= m.t;
-        e.on ??= {};
+        /* 하는 동안에도 벌써 온다. 걸린 때는 하기 시작한 때부터 센다. 한참 앞에 한 것을 아직 기다리고 있었으면 이제 이것부터 센다 */ if (e.deed === undefined || m.t - ago - e.deed > SPAN) Object.assign(e, { deed: m.t - ago, on: {} });
       }
       deed = 1;
     };
@@ -234,16 +235,17 @@ export const make = (C, M, X, R) => {
       left -= n;
     }
     spend(v.did.length ? about(m, slipped.length ? { ...v.self, hands: [...v.self.hands, ...slipped] } : v.self) : m.ep.now, left);
-    for (const d of v.did) {
-      const g = d.act;
+    for (const [i, d] of v.did.entries()) {
+      const g = d.act,
+        ago = v.did.slice(i).reduce((s, o) => s + o.sec, 0);
       /* 조금 맛본 것도 맛본 것이다 */ if (g.do === 'gulp' && d.n > 0) {
         /* 겪은 것은 그때 지각한 모습으로 남는다: 삼키기 앞에 손에 있던 것, 거기 담겼던 것, 아니면 거기 있던 것 */ const h = m.felt?.hands[g.what.hand],
           like = g.what.in ?? g.what.like ?? h?.like,
           look = g.what.hand === undefined ? m.felt?.at : g.what.in ? h?.in?.find((c) => c.like === like) : h;
-        if (like) once1('e ' + A.same(A.kin({ like, n: d.n, look: look ?? {} }).i), d.n);
+        if (like) once1('e ' + A.same(A.kin({ like, n: d.n, look: look ?? {} }).i), d.n, ago);
       }
       /* 해 봤는데 아무 일이 없던 것도 겪은 것이다 */ if (g.do === 'part' && g.what?.gut && !d.cut) {
-        once1('s part', 1);
+        once1('s part', 1, ago);
       }
       /* 손에 든 것에 떠 담으려 했다 */ if (g.how === 'lay' && g.to?.in?.hand !== undefined) /* 어림한 눈으로는 조금 는 것이 안 보이므로, 손에 들어온 것이 있었나로 안다 */ m.full = d.no || !(d.got.length || d.left.length) ? g.to.in.hand + 1 : 0;
       /* 제가 놓은 것은 놓은 때부터 거기 있는 줄 안다 */ if (g.how === 'lay' && g.to?.p && !d.no && !d.cut && m.felt)
@@ -280,9 +282,9 @@ export const make = (C, M, X, R) => {
           odd = all.filter((g) => !was || jolts(was, g0, only(now, [g]), than(e)).length),
           G = Object.keys(e.g).filter((g) => {
             if (e.on && sting[g] !== m.ep.felt[g]) e.on[g] = m.t;
-            /* 한동안 지났어도, 어긋난 만큼이 저절로 그랬으려니 넘길 만큼은 넘는데 놀랄 만큼은 아니면 닫지 않고 더 쌓는다: 한 번씩 끊어 견주면 번번이 어림 탓으로 넘긴다 */ return odd.includes(g) || (e.on?.[g] !== undefined && m.t - e.on[g] >= e.on[g] - e.deed) || (m.t - (e.deed ?? e.t) > SPAN && fits.includes(g));
+            /* 한동안 지났어도, 어긋난 만큼이 저절로 그랬으려니 넘길 만큼은 넘는데 놀랄 만큼은 아니면 닫지 않고 더 쌓는다: 한 번씩 끊어 견주면 번번이 어림 탓으로 넘긴다 */ return odd.includes(g) || (e.on?.[g] !== undefined && m.t - e.on[g] >= (e.on[g] - e.deed) * still(sting[g] - e.g[g])) || (m.t - (e.deed ?? e.t) > SPAN && fits.includes(g));
           });
-        /* 한동안 지나도록 안 온 것은 더 기다리지 않는다. 그 뒤로는 방금 한 것이 아니다 */ if (m.t - e.deed > SPAN) for (const k of ['new', 'deed', 'on']) delete e[k];
+        /* 한동안 지나도록 안 온 것은 더 기다리지 않는다. 그 뒤로는 방금 한 것이 아니다. 오고 있던 것은 멎을 때까지 기다린다: 여기서 놓으면 놀랍지도 넘길 만하지도 않은 것은 끝내 안 돌아본다 */ if (m.t - e.deed > SPAN) for (const k of ['new', ...(Object.keys(e.on ?? {}).some((g) => g in e.g && !G.includes(g)) ? [] : ['deed', 'on'])]) delete e[k];
         if (odd.length) jolted = 1;
         if (!G.length) continue;
         const { know, seen } = credit(L, g0, only(now, G), than(e));
