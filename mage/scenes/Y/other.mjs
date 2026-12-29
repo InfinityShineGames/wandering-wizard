@@ -17,5 +17,6 @@ for (const near of [1, 0]) {
     saw ??= q ? { s, v: q.v, soon: q.soon ?? null } : null;
     for (const c of m.doing?.acts ?? []) did.add(m.doing.what + ' ' + c.act.do + (c.act.how ? ':' + c.act.how : ''));
   }
-  console.log(near ? '곁' : '먼 데', JSON.stringify({ 본것: saw, 한것: [...did], 앉은이상처: w.own.bodies.read.of(w.k(2)).wounds }));
+  const m1 = w.mind(1);
+  console.log(near ? '곁' : '먼 데', JSON.stringify({ 본것: saw, 한것: [...did], 사이: m1.rel?.[2] ?? null, 아는이: Object.keys(m1.folk), 앉은이상처: w.own.bodies.read.of(w.k(2)).wounds }));
 }

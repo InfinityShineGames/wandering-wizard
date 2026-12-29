@@ -14,17 +14,19 @@ export const come = ({ what = '돌63', off = 0, v = 8, asleep = 0, from = 1, fal
   const P = [p[0] + off, p[1] + fall + 0.05, z];
   w.bench.sub.submit([['things.move', o.k, 1, o.at, { way: [P, [P[0], P[1], P[2]]], from: now(), v: 0, end: now() + 1, q: [0, 0, 0, 1], falls: 1, go: { v: [0, 0, fall ? 0 : -from * v], w: [fall ? 0 : (-from * v) / R, 0, 0] } }]]);
   const wound = () => Object.values(w.own.bodies.read.of(me).wounds).reduce((s, x) => s + x, 0), a0 = wound();
+  const did = new Set();
   let hit = 0, seen = null, moved = 0;
   for (let s = 1; s <= sec; s++) {
     w.run(1);
     const m = w.mind(1), q = m.movers.find((q) => q.like === what), at = w.T.at(me, now()).p, went = Math.hypot(at[0] - p[0], at[2] - p[2]);
     if (q?.soon !== undefined && seen === null) seen = s;
+    if (m.doing) did.add(m.doing.what);
     if (wound() > a0 + 0.01 && !hit) hit = s;
     moved = Math.max(moved, went);
     if (show) console.log(s, '돌', w.T.at(o.k, now()).p.map((x) => +x.toFixed(2)).join(), '본 것', JSON.stringify(q ?? null), '몸', at.map((x) => +x.toFixed(2)).join(), m.doing?.what, (m.doing?.acts ?? []).map((x) => x.act.do + (x.mend ? '*' : '')).join('/'), '잠', w.own.bodies.read.of(me).asleep ? 1 : 0, '상처', wound().toFixed(1));
   }
   const m1 = w.mind(1);
-  return { ...(Object.keys(m1.know).some((q) => q[0] === 'b') ? { 배운것: Object.fromEntries(Object.entries(m1.know).filter(([q]) => q[0] === 'b')) } : {}), 안때: seen, 간만큼: +moved.toFixed(2), 다친때: hit, 상처: +(wound() - a0).toFixed(1) };
+  return { ...(Object.keys(m1.know).some((q) => q[0] === 'b') ? { 배운것: Object.fromEntries(Object.entries(m1.know).filter(([q]) => q[0] === 'b')) } : {}), 비킴: did.has('hurt') ? 1 : 0, 한것: [...did].join(), 안때: seen, 간만큼: +moved.toFixed(2), 다친때: hit, 상처: +(wound() - a0).toFixed(1) };
 };
 if (process.argv[1].endsWith('coming.mjs')) {
   const P = (n, o) => console.log(n, JSON.stringify(come(o)));
