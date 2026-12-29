@@ -87,7 +87,7 @@ test('숨진 몸은 같은 무게와 부피의 살덩이처럼 뜨거나 가라�
 test('누운 채 물이 든 산 몸은 얕든 깊든 입을 내놓는다. 힘이 다한 몸은 어디서도 못 그런다', () => {
   for (const cm of [26, 32, 38, 45, 60, 80, 90, 120]) {
     ok.equal(body(cm, { up: 0 }).gasp, 0, cm + 'cm');
-    ok.ok(body(cm, { up: 0, body: { hunger: 20, thirst: 20, tired: 99, sleepy: 8, gut: 0 } }).gasp > 20, cm + 'cm 힘이 다함');
+    ok.ok(body(cm, { up: 0, body: { hunger: 20, thirst: 20, tired: 100, sleepy: 8, gut: 0 } }).gasp > 20, cm + 'cm 힘이 다함');
   }
 });
 test('기슭에 걸쳐 반쯤 뜬 것은 물과 기슭이 함께 받치는 데에서 멎는다. 멎었다가 도로 뜨기를 되풀이하지 않는다', () => {

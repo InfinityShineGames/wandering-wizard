@@ -35,7 +35,7 @@ export const make = (read, submit) => {
           if (pose !== 'crawl') ops.push(['things.shape', b.k, from.up(b.k, 'crawl')]);
           if (!b.feet && !o.at.way && Math.abs(p[1] - h) > 0.02) ops.push(['things.move', b.k, 1, o.at, { p: [p[0], h, p[2]], q: w.q }]);
         }
-        /* 뜨기에는 얕은 물이면 바닥을 짚고 입을 내놓는다 */ else if (can && mouth && pose !== 'crawl') ops.push(['things.shape', b.k, from.up(b.k, 'crawl')]);
+        /* 뜨기에는 얕은 물이면 바닥을 짚고 입을 내놓는다 */ else if (can && mouth && pose !== 'crawl' && from.float.swims(b.k, from.sea(p[0], p[2]).dens, 1)) ops.push(['things.shape', b.k, from.up(b.k, 'crawl')]);
         /* 숨은 breath.js 가 센다 */ const under = !up && mouth;
         const now = up ? (b.g.tired > FLAIL ? 'spent' : 'afloat') : under ? 'under' : undefined;
         if (b.told.deep !== now) {
