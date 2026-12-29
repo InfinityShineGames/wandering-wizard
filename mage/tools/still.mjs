@@ -1,5 +1,5 @@
 // 안 바뀐 것을 얼마나 다시 세나. 겉모습(marks look) · 버티는 계산의 견줌(strain gauge) · 열(heat solve 의 조각마다)을 한 땅에서 살리며 잰다. 재기만 한다
-//   node tools/still.mjs [땅] [분] [폴더의 mage]      예: node tools/still.mjs sky 60
+//   node tools/still.mjs [땅] [분] [폴더의 mage]      예: node tools/still.mjs sky 60 · 「240+60」이면 240분을 그냥 살고 그 뒤 60분을 잰다
 // 엔진 파일은 안 고친다. 불러오는 때에 세 파일의 글에 재는 줄을 끼운다. 끼울 데가 달라졌으면 멈춘다. 세계는 똑같이 돈다(끝에 지문이 나온다)
 // 두 번 산다. 한 번은 부를 때마다 든 초만 재고, 또 한 번은 읽은 것과 답을 앞과 견준다. 같은 세계라 몇째 부름인지로 둘을 잇는다
 // 나오는 것: 부른 수 · 답이 앞과 글자까지 같은 몫 · 읽은 것이 하나도 안 바뀐 몫과 거기 든 초 · 읽은 것 가운데 무엇이 바뀌었나
@@ -107,7 +107,7 @@ globalThis.STILL = {
     const r = f(o, v),
       { ids, L } = log;
     log = null;
-    weigh('겉모습', `${v.k} ${o.k}`, { ...group(L), '보는 이의 눈': J([v.e, v.bow, v.L]), '물건의 상태': J([o.n, o.s, o.of, o.shape, o.at]) + (group(L)['물건의 상태'] ?? '') }, [...ids], J(r), undefined, (was) => ((o) => [...new Set([...Object.keys(o), ...Object.keys(r)])].filter((n) => J(o[n]) !== J(r[n])).map((n) => FIELD[n] ?? n).sort().join(' + ') || '칸의 차례')(JSON.parse(was)));
+    weigh('겉모습', `${v.k} ${o.k}`, { ...group(L), '보는 이의 눈': J([v.e, v.bow]), '보는 이의 배': J(v.L), '물건의 상태': J([o.n, o.s, o.of, o.shape, o.at]) + (group(L)['물건의 상태'] ?? '') }, [...ids], J(r), undefined, (was) => ((o) => [...new Set([...Object.keys(o), ...Object.keys(r)])].filter((n) => J(o[n]) !== J(r[n])).map((n) => FIELD[n] ?? n).sort().join(' + ') || '칸의 차례')(JSON.parse(was)));
     return r;
   },
   gauge: (f, g) => {
@@ -181,10 +181,12 @@ const { pick } = await import(`file://${root}/tools/village.mjs`),
   { build } = await import(`file://${root}/engine/3-run/build.js`),
   W = build((await pick(land)).land);
 if (done.size !== Object.keys(PUT).length) throw new Error('재는 줄을 못 끼웠다');
+const [pre, now] = min.includes('+') ? min.split('+').map(Number) : [0, +min];
+if (pre) W.run(60 * pre);
 own = W.bench.own;
 to = own.things.read.last();
 const c = process.cpuUsage().user;
-W.run(60 * +min);
+W.run(60 * now);
 const cpu = (process.cpuUsage().user - c) / 1e6,
   mark = createHash('md5').update(J(W.save())).digest('hex').slice(0, 10),
   sum = (L) => L.reduce((a, b) => a + b, 0);
