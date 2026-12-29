@@ -36,8 +36,8 @@ const farm = (rot, sec, nature = {}, { cold = 0, hunger = 60, gut = 0, mut } = {
 test('겪은 것은 그때 지각한 모습으로 남는다: 썩은 마를 먹고 앓으면 썩은 마를 탓하고, 성한 마의 앎은 그대로다', () => {
   const A = common({ ...K, lived: JSON.parse(RAW) }).lore,
     fine = 'e ' + A.same(A.kin({ like: '마', n: 1, look: {} }).i),
-    bad = farm(0.9, 7200).mind(1),
-    good = farm(0, 7200).mind(1);
+    /* 앓음은 배가 비는 두 시간쯤까지 는다. 마지막으로 는 것을 느낀 때가 먹은 지 1.1시간이고, 그만큼을 더 안 달라져야 멎은 줄 아니 2.2시간에 돌아본다 */ bad = farm(0.9, 3 * 3600).mind(1),
+    good = farm(0, 3 * 3600).mind(1);
   assert.equal(bad.know[fine], undefined, '성한 마를 탓하지 않는다');
   assert.ok(Object.entries(bad.know).some(([k, v]) => /^(l )?e /.test(k) && v.sick > 3), '먹은 것이 앓게 했다고 안다');
   assert.ok(good.know[fine] && !(good.know[fine].sick > 0), '성한 마를 먹은 짝은 성한 마의 앎이 는다');

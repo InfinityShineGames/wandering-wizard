@@ -178,19 +178,20 @@ export const make = (read, submit) => {
       /* 부위마다 무엇이 닿았거나 닿았던 몫. 둘레의 열은 그 나머지에만 든다. 같은 살을 두 번 데우지 않는다 */ held = {},
       free = (key) => key.startsWith('0:');
     for (const key of [...new Set([...Object.keys(was), ...Object.keys(now)])].sort((a, b) => free(a) - free(b))) {
-      /* 스친 것도 1초는 닿은 것이다. 그 1초는 닿은 초에 미리 센다 */ const q = was[key] ?? { ...fresh(S), ...now[key], T: S.T, t, u: 0 },
+      /* 스친 것도 1초는 닿은 것이다. 그 1초는 닿은 초에 미리 센다 */ const q = was[key] ?? { ...fresh(S), ...now[key], ...S, t, u: 0 },
+        /* 거기까지 센 동안의 살. 먹고 태워 살이 달라져도 지난 일은 그때의 살로 센다 */ Q = { T: q.T, e: q.e, lead: q.lead },
         end = was[key] ? t : t + 1,
         /* 그 끝의 1초 앞. 닿기 앞의 살은 닿기 앞 그대로다 */ ago = Math.min(end, Math.max(q.t, end - 1)),
-        v0 = was[key] && ago > q.t ? pass(q, q.x, { ...S, T: q.T }, q.t, ago) : q,
-        v = pass(v0, q.x, { ...S, T: q.T }, ago, end),
-        u = dead(v, S),
+        v0 = was[key] && ago > q.t ? pass(q, q.x, Q, q.t, ago) : q,
+        v = pass(v0, q.x, Q, ago, end),
+        u = dead(v, Q),
         /* 만분의 일도 안 되는 것은 모아 둔다 */ big = q.a * (u - q.u) > 1e-4,
         /* 뗀 살은 드러난 살이 된다. 둘레가 뜨거우면 그쪽을 본 데만 더 덴다 */ to = now[key] ?? { w: q.w, a: bites(rests(bare[q.w], S)) ? Math.min(q.a, SIDE) : q.a, x: bare[q.w] },
         a = free(key) ? Math.min(to.a, 1 - (held[q.w] ?? 0)) : to.a;
       if (big) dose[q.w] = (dose[q.w] ?? 0) + q.a * (u - q.u);
       /* 다 식었고 죽다 만 데도 없으면 여느 살이다 */ if (a > 1e-6 && (now[key] || v.L.some(bites) || v.D.some((d) => d > 0 && d < 1))) {
         if (!free(key)) held[q.w] = Math.min(1, (held[q.w] ?? 0) + a);
-        next[key] = { ...to, a, ...v, A: now[key] ? v.A : [], T: S.T, t: Math.max(q.t, end), u: big ? u : q.u, p: aches(v.F), /* 닿아 있는 살의 아픔이 그 1초에 오른 만큼. 때가 안 흘렀으면 0이다 */ j: now[key] ? Math.max(0, aches(v.F) - aches(v0.F)) : 0 };
+        next[key] = { ...to, a, ...v, A: now[key] ? v.A : [], ...S, t: Math.max(q.t, end), /* 죽은 깊이는 이제의 살로 다시 잰다. 살이 달라진 것은 더 덴 것이 아니다 */ u: ((big ? u : q.u) * S.lead * Q.e) / (S.e * Q.lead), p: aches(v.F), /* 닿아 있는 살의 아픔이 그 1초에 오른 만큼. 때가 안 흘렀으면 0이다 */ j: now[key] ? Math.max(0, aches(v.F) - aches(v0.F)) : 0 };
       }
     }
     const heat = Object.values(next);
