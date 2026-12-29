@@ -36,6 +36,8 @@ export const soaks = (mine, other) => {
 };
 // 같은 세기라도 좁게 닿으면 깊이 상한다. A 닿은 넓이(m²). 상처는 세기 ÷ 닿은 데의 너비를 따른다(둔탁한 총알과 몽둥이로 잰 Sturdivan 의 Blunt Criterion). 1이 되는 데는 주먹이 닿는 넓이(6 × 12cm), 부위의 너비보다 넓게 닿지는 못한다
 export const keen = (A) => sqrt(0.0072 / Math.max(1e-6, Math.min(0.05, A)));
+// 이어서 누르는 힘 N(N)이 넓이 A 에 실렸을 때 1초에 살을 누르는 일(J). 살(mine)과 그 사이에 낀 것(under)이 버티는 만큼을 넘은 힘만 일한다. 버티면 눌렸다 도로 펴진다. 1초에 step 만큼씩, 불거진 만큼(deep) 다 들 때까지 든다. done 벌써 한 일. 1초에 그만큼은 잠정
+export const sinks = ({ N, A, mine, under = 0, deep, step, done = 0 }) => ((F) => Math.max(0, Math.min(F * step, F * deep - done)))(Math.max(0, N - A * (mine + under)));
 // 몸의 어디인가. h 발에서 잰 높이 ÷ 키, side 가운데에서 옆으로 벗어난 만큼(m) · 몸의 막대는 머리에서 접히지 않은 데까지다. 그 밑끝이 선 키의 어디인가(선 몸 0, 앉은 몸은 엉덩이)
 export const HIP = 0.47;
 export const lowOf = ([a, b], tall) => Math.max(0, 1 - sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) + (b[2] - a[2]) * (b[2] - a[2])) / tall);
