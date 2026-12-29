@@ -148,13 +148,15 @@ test('일어서는 몸은 낼 수 있는 힘으로 위의 것을 민다: 그냥 
       w.run(12);
       return [w.T.pose(w.k(1)), of('판자').length, w.own.joins.read.all().length];
     },
-    giant = { tall: 3.4, kg: 504 };
+    giant = { tall: 3.4, kg: 504 },
+    /* 끼운 이음은 여린 쪽의 허리 넓이만큼 버틴다: 2cm 널이면 24000N. 못 하나가 12750N과 127N을 버티게 적는다 */ NAIL = 0.53,
+    WEAK = 0.0053;
   ok.deepEqual(up({}), ['stand', 1, 0]);
-  ok.deepEqual(up({ nail: 1 }), ['lie', 1, 2]);
-  ok.deepEqual(up({ nail: 0.01 }), ['stand', 1, 0]);
-  const broke = up({ ...giant, nail: 1 });
+  ok.deepEqual(up({ nail: NAIL }), ['lie', 1, 2]);
+  ok.deepEqual(up({ nail: WEAK }), ['stand', 1, 0]);
+  const broke = up({ ...giant, nail: NAIL });
   ok.ok(broke[0] === 'stand' && broke[1] > 1, broke.join());
-  /* 짝: 거인도 두꺼운 널은 못 부순다. 아이도 가벼운 널은 든다 */ ok.deepEqual(up({ ...giant, nail: 1, th: 0.06 }), ['lie', 1, 2]);
+  /* 짝: 거인도 두꺼운 널은 못 부순다. 아이도 가벼운 널은 든다 */ ok.deepEqual(up({ ...giant, nail: NAIL, th: 0.06 }), ['lie', 1, 2]);
   ok.deepEqual(up({ tall: 1.1, kg: 18 }), ['stand', 1, 0]);
 });
 test('일어서는 몸을 누르는 것은 무게다. 짚이든 천이든 널이든 들 만하면 발치로 흘러내리고 머리를 안 다친다. 못 들 만하면 못 일어난다', () => {

@@ -29,8 +29,8 @@ export const make = ({ things, bodies, ground, sunk }) => {
     works,
     swims,
     hull: sunk.bulk,
-    // 아무 데도 안 닿은 채 물속에서 가라앉는 빠르기(m/s): 물이 못 받쳐 주는 무게와 물이 붙드는 힘이 맞는 데. 보이는 넓이는 겉의 넷째다(Cauchy)
-    sinks: (k, dens) => Math.sqrt((2 * G * Math.max(0, things.load(k) - dens * sunk.whole(k))) / ((DRAG * dens * things.form(k).skin) / 4)),
+    // 아무 데도 안 닿은 채 물속에서 가라앉는 빠르기(m/s): 물이 못 받쳐 주는 무게와 물이 붙드는 힘이 맞는 데. 물은 지금 잠긴 부피만큼만 받친다: 머리를 내놓고 있던 몸은 그 머리의 무게로 잠긴다. 보이는 넓이는 겉의 넷째다(Cauchy)
+    sinks: (k, dens) => Math.sqrt((2 * G * Math.max(0, things.load(k) - dens * sunk.whole(k) * (sunk.bath(k)?.part ?? 0))) / ((DRAG * dens * things.form(k).skin) / 4)),
     // 지금 이 몸의 입이 물에 잠겼나. 남이 들거나 업은 몸은 그 높이에서 본다
     under: (k, t) => {
       const p = things.at(k, t).p;

@@ -1,7 +1,7 @@
 // 물에 빠진 사람과 곁의 사람. 진짜 마음과 진짜 법칙이다. 깊은 못은 x 0 ~ 6, z -5 ~ 5
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { town, rest } from './kit.js';
+import { town, rest, pose } from './kit.js';
 import { wild, ground } from './kit4.js';
 const same = (a, b) => ok.equal(JSON.stringify(a), JSON.stringify(b));
 const pit = (x, z) => x > 0 && x < 6 && Math.abs(z) < 5;
@@ -88,4 +88,16 @@ test('살려 달라는 말을 들으면 곧 나선다. 아무 말 없이 떠서 
   const w = run({ tired: 50, hold: 0, sec: 0, more: [] });
   void at;
   w.run(5);
+});
+test('얕은 물에 누웠다 놓인 사람은 한 번 일어서면 물에서 나온 줄 안다. 물이 없으면 숨이 안 막히고, 힘이 남은 몸은 누워도 떠서 입을 내놓는다', () => {
+  const run = (d, tired) => {
+    const w = town([{ home: 0, at: { p: [3, -d / 100, 0] }, body: { ...fine, tired } }], [], { homes: [[-6, -6]], ground: pond(d), more: wild('맑음'), force: { 0: [[pose('lie'), rest(20)]] } });
+    w.run(10);
+    const early = w.own.bodies.read.of(w.k(0)).told.deep;
+    w.run(170);
+    return [early, w.own.things.read.pose(w.k(0)), why(w, 0, '숨').length];
+  };
+  same(run(55, 99), ['under', 'stand', 1]);
+  same(run(0, 99), [undefined, 'lie', 0]);
+  same(run(55, 10), [undefined, 'crawl', 0]);
 });

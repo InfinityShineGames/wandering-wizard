@@ -247,17 +247,19 @@ export const make = (C, M, X, R) => {
     const only = (o, G) => Object.fromEntries(G.map((g) => [g, o[g]])),
       cues = (sum) => Object.entries(sum).map(([key, x]) => cue(m, key, x)),
       than = (e) => ({ h: (m.t - e.t) / 3600, ...how(m) });
-    /* 내다본 것과 크게 다르거나, 한 일로 달라지던 것이 멎었거나, 한동안 지났으면 돌아본다. 달라지는 데 걸린 만큼을 더 안 달라졌으면 멎은 것이다. 삼키는 동안에는 기다린다 */ if (deed || v.self.act?.do !== 'gulp') {
+    /* 내다본 것과 크게 다르거나, 한 일로 달라지던 것이 멎었거나, 한동안 지났고 어긋난 것이 넘길 만큼이면 돌아본다. 달라지는 데 걸린 만큼을 더 안 달라졌으면 멎은 것이다. 삼키는 동안에는 기다린다 */ if (deed || v.self.act?.do !== 'gulp') {
       const done = [];
       for (const e of m.ep.L) {
         const L = cues(e.sum),
           now = only(sting, Object.keys(e.g)),
           /* 놀라면 하던 것을 다시 생각한다. 믿음이 흔들리는 것과 같은 놀람이다. 방금 한 것이 덜 온 것은 아직 안 온 것이다: 했다고 쳐도 안 했다고 쳐도 놀라워야 놀란 것이다 */ was = e.new && cues(Object.fromEntries(Object.entries(e.sum).map(([k, x]) => [k, x - (e.new[k] ?? 0) + (k.startsWith('l ') ? (e.new[k.slice(2)] ?? 0) * LATE : 0)]))),
-          odd = jolts(L, e.g, now, than(e)).filter((g) => !was || jolts(was, e.g, only(now, [g]), than(e)).length),
+          { jolts: all, fits } = credit(L, e.g, now, than(e)),
+          odd = all.filter((g) => !was || jolts(was, e.g, only(now, [g]), than(e)).length),
           G = Object.keys(e.g).filter((g) => {
             if (e.on && sting[g] !== m.ep.felt[g]) e.on[g] = m.t;
-            return odd.includes(g) || (e.on?.[g] !== undefined && m.t - e.on[g] >= e.on[g] - e.deed) || m.t - (e.deed ?? e.t) > SPAN;
+            /* 한동안 지났어도, 어긋난 만큼이 저절로 그랬으려니 넘길 만큼은 넘는데 놀랄 만큼은 아니면 닫지 않고 더 쌓는다: 한 번씩 끊어 견주면 번번이 어림 탓으로 넘긴다 */ return odd.includes(g) || (e.on?.[g] !== undefined && m.t - e.on[g] >= e.on[g] - e.deed) || (m.t - (e.deed ?? e.t) > SPAN && fits.includes(g));
           });
+        /* 한동안 지나도록 안 온 것은 더 기다리지 않는다. 그 뒤로는 방금 한 것이 아니다 */ if (m.t - e.deed > SPAN) for (const k of ['new', 'deed', 'on']) delete e[k];
         if (odd.length) jolted = 1;
         if (!G.length) continue;
         const { know, seen } = credit(L, e.g, only(now, G), than(e));
