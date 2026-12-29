@@ -95,6 +95,8 @@ export const make = (C, X, R, B, F) => {
     return { g: new Set(felt(m).filter((g) => J.some((j) => eats(m, j)?.[g] < 0))), bed: J.some((j) => gaps(m, j).length || laidOn(m, j, 'under') || laidOn(m, j, 'over')) };
   });
   const OLD = new WeakMap();
+  /* 표의 줄 하나를 글로: 무엇이 어디에 얼마나, 언제부터 언제까지 */ const MARK = new WeakMap(),
+    mark = (q) => (MARK.get(q.s) ?? MARK.set(q.s, JSON.stringify({ ...q.s, since: 0, t: 0, was: 0 })).get(q.s)) + JSON.stringify({ ...q, s: 0 }) + q.from + '|' + q.to;
   // 앞으로 사는 데 드는 것. 때마다 쓸 수 있는 가장 싼 길로 산다고 본다. 아는 길이 없는 때는 찾아야 한다
   const living = (m, T, b = base(m)) => {
     const H = ahead(m),
@@ -150,7 +152,8 @@ export const make = (C, X, R, B, F) => {
           let t = 0;
           for (const e of [...F, ALL]) {
             if (weight(e, H) - weight(t, H) < 1e-6) continue;
-            L.push([e, beds(m, T.filter((q) => q.to > t + 1e-9).map((q) => (q.from > 0 && q.from <= t ? { ...q, from: 0 } : q)), b)]);
+            /* 가정한 세계가 달라도 그때 남아 있는 것들이 같으면 잠자리도 같다. 한 번 고르는 동안 한 번만 센다. 놓인 때(since)는 언제부터 언제까지 있나(from · to)에 벌써 들어 있다 */ const N = T.filter((q) => q.to > t + 1e-9).map((q) => (q.from > 0 && q.from <= t ? { ...q, from: 0 } : q));
+            L.push([e, once(m, 'beds ' + b.join() + N.map(mark).join(), () => beds(m, N, b))]);
             t = e;
           }
           return L;
