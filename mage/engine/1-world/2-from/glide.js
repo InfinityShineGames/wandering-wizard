@@ -61,11 +61,12 @@ export const make = ({ things, bodies, ground, floors, clear, grips, afloat, cur
       over = (x, z) => Math.sqrt(x * x + z * z) > f.mu;
     return f && over(...f.up) ? { blown: !over(f.up[0] + f.F[0] / f.N, f.up[1] + f.F[2] / f.N) } : null;
   };
-  // v 처음 빠르기 [x, z](m/s). 돌려주는 것 { p 멎은 데, base 거기서 딛는 것(0 땅, null 디딜 데가 없다) }
-  const to = (k, v = [0, 0]) => {
+  // 멈춘 데서 d(m)를 달려 발이 낼 수 있는 가장 큰 빠르기(m/s)
+  const gains = (k, d) => Math.sqrt((2 * braces(k) * Math.max(0, d)) / things.load(k));
+  // v 처음 빠르기 [x, z](m/s), p 떠나는 데. 돌려주는 것 { p 멎은 데, base 거기서 딛는 것(0 땅, null 디딜 데가 없다) }
+  const to = (k, v = [0, 0], p = things.at(k, time.now()).p) => {
     const t = time.now();
-    let p = things.at(k, t).p,
-      [x, z] = v,
+    let [x, z] = v,
       s = under(k, p),
       seen = p;
     for (let n = 0; s && n < LONG / DT; n++) {
@@ -93,5 +94,5 @@ export const make = ({ things, bodies, ground, floors, clear, grips, afloat, cur
     }
     return { p, base: s ? s.k : null };
   };
-  return { to, slips, bears, braces, walks, foot };
+  return { to, slips, bears, braces, gains, walks, foot };
 };

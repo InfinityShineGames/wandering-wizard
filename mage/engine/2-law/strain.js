@@ -87,7 +87,7 @@ export const make = (read, submit, truth, known) => {
         }
       }
     }
-    /* 흙이 붙드는 것은 뽑히기 앞에는(up) 안 간다. 그 위의 것이 미끄러질 뿐이다 */ if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && /* 몸은 제 발로 버틴다. 밑에서 들어 올리는 힘은 못 버틴다 */ (!bodies.of(k) || from.pushes(k).some((h) => h.F[1] > 0)) && !F.L.some((l) => l.kind === 'root' && l.a === i));
+    /* 흙이 붙드는 것은 뽑히기 앞에는(up) 안 간다. 그 위의 것이 미끄러질 뿐이다 */ if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && /* 몸은 넘어지지 않게 가누고, 받은 힘을 발이 버티는 데까지 버틴다 */ (!bodies.of(k) || from.pushes(k).some((h) => from.glide.bears(k, h.F.map((v) => -v)) < 1)) && !F.L.some((l) => l.kind === 'root' && l.a === i));
     R.F = F;
     R.r = r;
     return R;
