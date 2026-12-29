@@ -2,7 +2,7 @@
 import { make as linesOf } from './lines.js';
 import { once } from './once.js';
 import { gap } from './memory.js';
-import { overlap, spin } from '../0-kernel/shape.js';
+import { overlap, spanAt, spin } from '../0-kernel/shape.js';
 import { AWAY, DAY, LATE } from './recall.js';
 import { edge } from './worth.js';
 import { exp, ln } from '../0-kernel/num.js';
@@ -83,7 +83,8 @@ export const make = (C, M, X, R) => {
   // 누운 몸 me 가 깔고 있는 것과 몸 위에 얹힌 것 { under, over }. 무르거나 작은 것은 몸이 눌러 들어가므로, 몸통 밑에 있으면 그 위로 솟아 있지 않아도 깐 것이다
   const lain = (m, me) => {
     const L = me.pose === 'lie' ? things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, me.p) <= wide(s) + 0.2) : [],
-      lift = (s) => me.p[1] - s.p[1] - size(s).top,
+      /* 몸이 얹힌 면은 그것의 가장 높은 데(침대의 베개)가 아니라 몸통 밑에 있는 데다. 몸통이 비켜 있으면 가장 높은 데로 본다 */ under = (s) => boxes(s).flatMap((b) => spanAt(b, me.p[0], me.p[2])?.[1] ?? []),
+      lift = (s) => me.p[1] - Math.max(...((L) => (L.length ? L : [s.p[1] + size(s).top]))(under(s))),
       lies = (s) => lift(s) < 0.05 && (lift(s) > -0.05 || (gap(s.p, me.p) < ME.hi[0] && s.p[1] < me.p[1] + 0.05));
     return { under: L.filter(lies), over: L.filter((s) => !lies(s) && s.p[1] > me.p[1] + 0.1) };
   };
@@ -186,7 +187,7 @@ export const make = (C, M, X, R) => {
     const g1 = all(v.self),
       /* 닿아 있는 동안의 아픔은 그때 있던 것의 탓이다. 떼어서 그친 것은 무엇의 덕도 아니므로 남은 것(g1)에는 안 든다 */ sting = { ...g1, hurt: Math.max(g1.hurt, v.self.pain ?? 0) },
       h = (m.t - (m.ep?.last ?? m.t)) / 3600;
-    /* 돌아보는 것은 느낌마다 따로다. 배고픔이 놀라워 돌아보았다고, 아직 안 온 추위까지 안 온 것으로 치지 않는다. 같은 때부터 세는 느낌들은 한 칸에 둔다 { t 언제부터, g 그때의 느낌, sum 그 뒤로 한 것, new 막 한 것, deed 그것을 한 때, on { 느낌: 그 뒤로 칸이 마지막으로 바뀐 때 } } */ m.ep ??= { last: m.t, now: [], felt: sting, L: [{ t: m.t, g: g1, pain: sting.hurt, sum: {} }] };
+    /* 돌아보는 것은 느낌마다 따로다. 배고픔이 놀라워 돌아보았다고, 아직 안 온 추위까지 안 온 것으로 치지 않는다. 같은 때부터 세는 느낌들은 한 칸에 둔다 { t 언제부터, g 그때의 느낌, sum 그 뒤로 한 것, new 막 한 것, deed 그것을 한 때, on { 느낌: { at 그 뒤로 칸이 마지막으로 바뀐 때, from 그것을 바꾸던 일을 한 때 } } } */ m.ep ??= { last: m.t, now: [], felt: sting, L: [{ t: m.t, g: g1, pain: sting.hurt, sum: {} }] };
     const count = (k, n) => {
         for (const e of m.ep.L) e.sum[k] = (e.sum[k] ?? 0) + n;
       },
@@ -199,7 +200,7 @@ export const make = (C, M, X, R) => {
       count('l ' + k, -n * LATE);
       for (const e of m.ep.L) {
         e.new = { ...e.new, [k]: (e.new?.[k] ?? 0) + n };
-        /* 하는 동안에도 벌써 온다. 걸린 때는 하기 시작한 때부터 센다. 한참 앞에 한 것을 아직 기다리고 있었으면 이제 이것부터 센다 */ if (e.deed === undefined || m.t - ago - e.deed > SPAN) Object.assign(e, { deed: m.t - ago, on: {} });
+        /* 하는 동안에도 벌써 온다. 걸린 때는 하기 시작한 때부터 센다. 한참 앞에 한 것을 아직 기다리고 있었으면 이제 이것부터 센다 */ if (e.deed === undefined || m.t - ago - e.deed > SPAN) Object.assign(e, { deed: m.t - ago, /* 앞의 일로 달라지던 것이 언제 멎었는지는 새 일을 해도 그대로다 */ on: e.on ?? {} });
       }
       deed = 1;
     };
@@ -281,8 +282,8 @@ export const make = (C, M, X, R) => {
           { jolts: all, fits } = credit(L, g0, now, than(e)),
           odd = all.filter((g) => !was || jolts(was, g0, only(now, [g]), than(e)).length),
           G = Object.keys(e.g).filter((g) => {
-            if (e.on && sting[g] !== m.ep.felt[g]) e.on[g] = m.t;
-            /* 한동안 지났어도, 어긋난 만큼이 저절로 그랬으려니 넘길 만큼은 넘는데 놀랄 만큼은 아니면 닫지 않고 더 쌓는다: 한 번씩 끊어 견주면 번번이 어림 탓으로 넘긴다 */ return odd.includes(g) || (e.on?.[g] !== undefined && m.t - e.on[g] >= (e.on[g] - e.deed) * still(sting[g] - e.g[g])) || (m.t - (e.deed ?? e.t) > SPAN && fits.includes(g));
+            if (e.on && sting[g] !== m.ep.felt[g]) e.on[g] = { at: m.t, from: e.deed };
+            /* 한동안 지났어도, 어긋난 만큼이 저절로 그랬으려니 넘길 만큼은 넘는데 놀랄 만큼은 아니면 닫지 않고 더 쌓는다: 한 번씩 끊어 견주면 번번이 어림 탓으로 넘긴다 */ return odd.includes(g) || (e.on?.[g] !== undefined && m.t - e.on[g].at >= (e.on[g].at - e.on[g].from) * still(sting[g] - e.g[g])) || (m.t - (e.deed ?? e.t) > SPAN && fits.includes(g));
           });
         /* 한동안 지나도록 안 온 것은 더 기다리지 않는다. 그 뒤로는 방금 한 것이 아니다. 오고 있던 것은 멎을 때까지 기다린다: 여기서 놓으면 놀랍지도 넘길 만하지도 않은 것은 끝내 안 돌아본다 */ if (m.t - e.deed > SPAN) for (const k of ['new', ...(Object.keys(e.on ?? {}).some((g) => g in e.g && !G.includes(g)) ? [] : ['deed', 'on'])]) delete e[k];
         if (odd.length) jolted = 1;
