@@ -201,9 +201,9 @@ test('놓으려던 데에 안 놓였으면 그 자리는 안 되는 데로 안�
 });
 // 검토 74-6 · 75-1. 한 번 삼킨 것이 끝에 남기는 것과 잠깐 왔다 도로 풀리는 것은 한 겪음이다
 const swallows = (r, like) => r.did.filter((d) => d.do === 'gulp' && d.n > 0 && (d.act.what.in ?? d.act.what.like) === like).length;
-/* 스무 분마다 하나씩 네 번 먹고, 그 뒤로는 제가 고른다. low 먹고 나서 고픈 만큼, then 그 뒤에 고픈 만큼 */ const meals = (low, then) => {
+/* 볼일은 안 마렵다: 둘레 0.5m의 마에 오줌이 묻으면 낯선 것이 되어 먹은 덕이 아니라 냄새를 잰다. 스무 분마다 하나씩 네 번 먹고, 그 뒤로는 제가 고른다. low 먹고 나서 고픈 만큼, then 그 뒤에 고픈 만큼 */ const meals = (low, then) => {
   const at = (i) => [0.5 * Math.cos(i / 2), 0, 0.5 * Math.sin(i / 2)];
-  return sits({ h: 9, H: 3, first: Array.from({ length: 12 }, (_, i) => ({ kind: '마', at: { p: at(i) } })), feel: { hunger: (t, s) => (t >= 5400 ? then : s < 900 ? low : 25), thirst: () => 0, cold: () => 0 }, does: Array.from({ length: 4 }, (_, i) => [{ act: { do: 'join', how: 'grip', what: { p: at(i), like: '마' }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: '마' }, n: 1 } }, { act: { do: 'rest' }, for: 1020 }]) });
+  return sits({ h: 9, H: 3, first: Array.from({ length: 12 }, (_, i) => ({ kind: '마', at: { p: at(i) } })), feel: { hunger: (t, s) => (t >= 5400 ? then : s < 900 ? low : 25), thirst: () => 0, cold: () => 0, full: () => 0 }, does: Array.from({ length: 4 }, (_, i) => [{ act: { do: 'join', how: 'grip', what: { p: at(i), like: '마' }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: '마' }, n: 1 } }, { act: { do: 'rest' }, for: 1020 }]) });
 };
 test('덜 고플 때 거듭 먹어 덜 가셨어도, 먹으면 더 배고파지는 줄로 알지 않는다. 많이 고프면 먹는다', () => {
   const ate = [12.5, 0].map((low) => swallows(meals(low, 62.5), '마') - 4);
