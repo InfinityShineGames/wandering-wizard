@@ -214,5 +214,22 @@ export const overlap = (a, b) => {
   }
   return m;
 };
+// 높이를 맞춰 놓고 보면 두 상자가 겹치나(overlap 이 0보다 큰가). 떨어진 축이 하나라도 있으면 거기서 그친다
+export const meets = (a, b) => {
+  const x = b.c[0] - a.c[0],
+    z = b.c[2] - a.c[2];
+  /* 세계 축으로 벌써 떨어져 있으면 재 볼 것도 없다 */ if (abs(x) > a.e[0] + b.e[0] + 1e-9 || abs(z) > a.e[2] + b.e[2] + 1e-9) return false;
+  const A = [a.u, a.v, a.w],
+    B = [b.u, b.v, b.w],
+    on = (o, X, n) => abs(X[0][0] * n[0] + X[0][1] * n[1] + X[0][2] * n[2]) * o.h[0] + abs(X[1][0] * n[0] + X[1][1] * n[1] + X[1][2] * n[2]) * o.h[1] + abs(X[2][0] * n[0] + X[2][1] * n[1] + X[2][2] * n[2]) * o.h[2],
+    clear = (n) => !(on(a, A, n) + on(b, B, n) - abs(x * n[0] + 0 * n[1] + z * n[2]) > 0);
+  for (let i = 0; i < 3; i++) if (clear(A[i]) || clear(B[i])) return false;
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++) {
+      const c = cross(A[i], B[j]);
+      if (c[0] * c[0] + c[1] * c[1] + c[2] * c[2] > 1e-6 && clear(unit(c))) return false;
+    }
+  return true;
+};
 // n 개가 모여 있으면 눈에 띄는 너비(m). wide 하나의 너비, bulk 하나의 부피(㎥). 여럿은 한 더미로 보인다
 export const heaped = (wide, bulk, n) => (n > 1 ? Math.max(wide, 2 * heap(n * bulk).h[0]) : wide);

@@ -42,14 +42,14 @@ export const setFloors = (m, c, F) => {
   m.h[c] = F.length ? F[0] : -1e3;
   if (F.length > 1) m.more.set(c, F);
   else m.more.delete(c);
-  m.group = null;
+  m.group = m.out = null;
 };
 // 몇 칸만 다른 지도. L [[칸, 높이들], …]. 앞 지도는 그대로다
 export const mapWith = (m, L) => {
   const o = { ...m, wall: new Uint8Array(m.wall), h: new Float64Array(m.h), more: new Map() };
   for (const [c, F] of L) setFloors(o, c, F);
   /* 어느 지도의 어느 칸을 고친 것인가. 무리를 처음부터 다시 세지 않으려고 */ o.base = { m, L: [...L].map(([c]) => c) };
-  o.group = null;
+  o.group = o.out = null;
   return o;
 };
 // 높이 y 에서 한 걸음에 디딜 수 있는 면. 여럿이면 가장 가까운 것. 없으면 null
@@ -291,6 +291,18 @@ export const roomOf = (m, c, y, enough) => {
   }
   return Math.min(Q.length, most) * C * C;
 };
+// 그렇게 기운 데에서 못 나아가는 쪽들(NB 의 몇째인지를 한 자리씩). 기운 데마다 한 번만 센다
+const STEEP = new WeakMap();
+const steep = (m, up) => {
+  let o = STEEP.get(up);
+  if (!o || o.grip !== m.grip || o.C !== m.C) {
+    o = { grip: m.grip, C: m.C, no: 0 };
+    NB.forEach(([dx, dz], k) => stalls(m, walks(m.grip, up, dx, dz)) && (o.no |= 1 << k));
+    STEEP.set(up, o);
+  }
+  return o.no;
+};
+const [NX, NZ, NW] = [0, 1, 2].map((i) => NB.map((q) => q[i]));
 // 지날 점들 [x, y, z]. 막혀서 못 가면 null. 닿을 데가 막힌 칸이면 그 곁까지
 // close 손이 닿는 거리(m): 그 안의 칸이면 어디서든 멈춘다. may(x, y, z): 거기 서면 되나(벽 너머가 아닌가)
 // most 이보다 먼 길은 찾지 않는다(m)
@@ -326,6 +338,7 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
         });
       }
     if (!ends.size) return null;
+    /* 거기서 갈 수 있는 데를 벌써 다 가 봤으면 그 안에 있나만 본다. 내려갈 수는 있어도 올라갈 수 없는 데가 있어 무리만으로는 모른다 */ if (m.out?.s === s && ![...ends].some((n) => m.out.at.has(n))) return null;
   }
   const
     /* 거의 모든 칸은 면이 하나라 배열로 두고, 둘째 면부터만 따로 적는다. 배열은 찾을 때마다 새로 만들지 않고 몇 번째 찾기에서 적었는지로 가린다 */ tmp = (origin(m).tmp ??= { G: new Int32Array(NN), F: new Int32Array(NN), S: new Uint32Array(NN), n: 0 }),
@@ -348,8 +361,8 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
     { wall, h: tall, way } = m,
     /* 면이 하나인 칸의 높이. 막혔으면 NaN, 여럿이면 undefined */ one = (c) => (wall[c] === 0 ? tall[c] : wall[c] === 1 ? NaN : undefined),
     can = (c, y) => {
-      const h = one(c);
-      return h === undefined ? stepOn(m, c, y) !== null : Math.abs(h - y) <= STEP;
+      const k = wall[c];
+      return k === 0 ? Math.abs(tall[c] - y) <= STEP : k === 1 ? false : stepOn(m, c, y) !== null;
     },
     /* 가장 걷기 쉬운 칸의 값. 이보다 싸게 갈 수는 없다 */ least = (origin(m).least ??= way.reduce((a, b) => Math.min(a, b), 10) / 10),
     bx = B0[0] % N,
@@ -383,18 +396,28 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
         x = c % N,
         z = Math.floor(c / N),
         up = m.tilt?.(c, y);
-      for (const [dx, dz, w] of NB) {
+      const no = up ? steep(m, up) : 0;
+      for (let k = 0; k < NB.length; k++) {
+        const dx = NX[k],
+          dz = NZ[k];
         if (x + dx < 0 || z + dz < 0 || x + dx >= N || z + dz >= N) continue;
         const q = c + dz * N + dx,
-          h = one(q);
-        if (h !== undefined && !(Math.abs(h - y) <= STEP)) continue;
-        if (up && stalls(m, walks(m.grip, up, dx, dz))) continue;
+          kind = wall[q];
+        if (kind === 1) continue;
+        const h = tall[q];
+        if (kind === 0 && !(Math.abs(h - y) <= STEP)) continue;
+        if (no & (1 << k)) continue;
         if (dx && dz && (!can(c + dx, y) || !can(c + dz * N, y))) continue;
-        const t = g + Math.floor((w * way[q]) / 10);
-        if (h !== undefined) {
+        const t = g + Math.floor((NW[k] * way[q]) / 10);
+        if (kind === 0) {
           if (S0[q] === turn && G0[q] <= t) continue;
-          note(q, t, n);
-          (Q[Math.max(d, t + est(q) - e0)] ??= []).push(q, t);
+          S0[q] = turn;
+          G0[q] = t;
+          F0[q] = n;
+          const at = Math.max(d, t + est(q) - e0),
+            L = Q[at];
+          if (L) L.push(q, t);
+          else Q[at] = [q, t];
           continue;
         }
         const F = floorsOf(m, q);
@@ -408,7 +431,14 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
     }
     Q[d] = undefined;
   }
-  if (goal < 0) return null;
+  if (goal < 0) {
+    /* 멀어서 그친 것이 아니면 갈 수 있는 데를 다 가 본 것이다 */ if (most >= 1e6) {
+      const at = new Set(G1.keys());
+      for (let n = 0; n < NN; n++) if (S0[n] === turn) at.add(n);
+      m.out = { s, at };
+    }
+    return null;
+  }
   const P = [];
   for (let n = goal; n >= 0; n = from(n)) {
     const [x, z] = midOf(m, n % NN);

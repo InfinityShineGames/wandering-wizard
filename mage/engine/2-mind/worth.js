@@ -12,18 +12,27 @@ export const pile = (x, r, n, w = 0) => {
   /* 해(다침 · 앓음)는 100을 넘어 쌓인다. 느껴지는 것은 100까지라, 넘은 만큼은 끝에 머무는 때가 된다 */ if (x > 100) return ((k) => 100 * k + pile(100, r, n - k, w))(r < 0 ? Math.min(n, (100 - x) / r) : n);
   const a = Math.max(0, x),
     b = Math.max(0, Math.min(100, x + r * n));
-  /* 끝까지 오르거나 다 풀린 뒤로는 그대로다 */ return Math.abs(b - a) < 1e-9 ? press(a, w) * n : ((k) => ((under(b, w) - under(a, w)) * k) / (b - a) + press(b, w) * (n - k))(Math.min(n, (b - a) / r));
+  /* 끝까지 오르거나 다 풀린 뒤로는 그대로다 */ if (Math.abs(b - a) < 1e-9) return a > 0 ? press(a, w) * n : 0;
+  const k = Math.min(n, (b - a) / r);
+  return ((under(b, w) - under(a, w)) * k) / (b - a) + (n > k ? press(b, w) * (n - k) : 0);
 };
 // 끝이 어디인지는 모른다. x 만큼 찼을 때 벌써 끝일 것 같은 만큼 0 ~ 1. 끝으로 갈수록 가파르게 는다. 여덟 제곱은 잠정(80이면 여섯에 하나, 90이면 다섯에 둘)
-export const edge = (x) => ((v) => ((q) => q * q)(v * v * v * v))(Math.max(0, Math.min(100, x)) / 100);
+export const edge = (x) => {
+  const v = Math.max(0, Math.min(100, x)) / 100,
+    q = v * v * v * v;
+  return q * q;
+};
 // 그것을 때로 쌓은 넓이. 견디는 힘은 여기에도 같은 꼴로 걸린다
 export const brim = (x, r, n, w = 0) => {
   if (!(n > 0)) return 0;
   const a = Math.max(0, Math.min(100, x)),
     b = Math.max(0, Math.min(100, x + r * n)),
-    g = (v) => ((e) => e * (1 - w + w * e))(edge(v)),
-    f = (v) => ((e) => e * v * ((1 - w) / 9 + (w * e) / 17))(edge(v));
-  return Math.abs(b - a) < 1e-9 ? g(a) * n : ((k) => ((f(b) - f(a)) * k) / (b - a) + g(b) * (n - k))(Math.min(n, (b - a) / r));
+    p = edge(a),
+    q = edge(b);
+  if (Math.abs(b - a) < 1e-9) return p * (1 - w + w * p) * n;
+  const k = Math.min(n, (b - a) / r),
+    f = q * b * ((1 - w) / 9 + (w * q) / 17) - p * a * ((1 - w) / 9 + (w * p) / 17);
+  return (f * k) / (b - a) + q * (1 - w + w * q) * (n - k);
 };
 // 한 번 채우는 데 K 가 들고 느낌이 분마다 r 씩 오를 때 가장 싸게 사는 법 { at 그때의 느낌, every 몇 분마다, c 분마다 드는 것 }
 // 그때의 못 견디는 만큼이 곧 c 다. 지금 못 견디는 것이 c 를 넘으면 갈 때다

@@ -26,7 +26,7 @@ export const make = (C, M, X) => {
     const r = root(m),
       c = MINE.get(r);
     if (c && c.v === m.kv) return c;
-    const o = { v: m.kv, L: new Map(), K: new Map(), near: null, brink: new Map(), heal: new Map(), rise: new Map(), by: new Map(), at: new Map(), gap: new Map(), reach: new Map() };
+    const o = { v: m.kv, L: new Map(), K: new Map(), near: null, brink: new Map(), heal: new Map(), rise: new Map(), by: new Map(), at: new Map(), gap: new Map(), reach: new Map(), daily: new Map(), near2: new Map(), lies: new Map(), slow: new Map(), rungs: new Map(), rows: new WeakMap(), keys: null };
     MINE.set(r, o);
     return o;
   };
@@ -66,6 +66,17 @@ export const make = (C, M, X) => {
     if (r === undefined) K.set(key, (r = f() ?? null));
     return r;
   };
+  /* 두 가지로 찾는 것. 글로 잇지 않는다 */
+  const kept2 = (m, a, b, f, on) => {
+    const K = shelf(m)[on];
+    let L = K.get(a);
+    if (!L) K.set(a, (L = new Map()));
+    let r = L.get(b);
+    if (r === undefined) L.set(b, (r = f() ?? null));
+    return r;
+  };
+  /* 앎 하나를 수열로. 같은 것은 한 번만 */
+  const rowOf = (m, o) => ((W) => W.get(o) ?? W.set(o, row(m, o)).get(o))(shelf(m).rows);
   /* 겪어 본 것이 아니면: 닮은 만큼은 가장 닮은 겪은 것이고(그것에 대해 지금 믿는 것), 거기에 그 모습이라 다르더라고 겪은 만큼(m.know[key], 없으면 0)을 더한다. 덕을 나눌 때(shares)와 같은 몫이다 */
   const like = (m, i, f, key) => {
     const b = A.base(i);
@@ -92,31 +103,76 @@ export const make = (C, M, X) => {
     return [[late + [k, A.same(A.base(+a)), ...(d === undefined ? [] : [d])].join(' '), w], [key, 1]];
   };
   /* 아무것도 없이 그 자세로 있으면 한 시간에. L 하늘의 몫 */
+  const mix = (L) => MIX.get(L) ?? MIX.set(L, L.map(([i, w]) => i + ':' + Math.round(w * 1000)).join()).get(L);
   const bare = (m, pose, L) => {
-    if (!MIX.has(L)) MIX.set(L, L.map(([i, w]) => i + ':' + Math.round(w * 1000)).join());
-    return kept(m, pose + MIX.get(L), () => {
+    return kept2(m, pose, mix(L), () => {
       const o = {};
       for (const [i, w] of L) for (const [g, v] of Object.entries(later(m, 'p ' + pose + ' ' + i, naked(m, pose, i)))) o[g] = (o[g] ?? 0) + v * w;
       return o;
-    }, 'at');
+    }, 'lies');
   };
   /* 그 하늘 하나에서 */
   const naked = (m, pose, i) => mine(m, 'p ' + pose + ' ' + i, () => A.bare(pose, i)) ?? {};
   /* 깔고 · 덮고 누우면 한 시간에 */
-  const laidOn = (m, i, how) => held(m, i, how[0] + ' ' + A.same(i), (b) => laidOn(m, b, how), () => A.laid(i, how));
+  const laidOn = (m, i, how) => kept2(m, how, i, () => held(m, i, how[0] + ' ' + A.same(i), (b) => laidOn(m, b, how), () => A.laid(i, how)), 'lies');
   /* 입거나 지고 있으면 맨몸보다 한 시간에. 입어 본 적 없으면 몸에 닿았을 때의 것이다 */
   const clad = (m, i) => held(m, i, 'c ' + A.same(i), (b) => clad(m, b), () => A.clad(i) ?? beside(m, i, 0));
   /* 처음 기억을 겪던 몸은 이것들을 입고 있었다. 하늘 아래 그 자세의 줄에는 입은 것이 벌써 들어 있다. 그래서 안 입고 있으면 그만큼을 던다 */
   const usual = A.wear.map((like) => A.same(A.kin({ like }).i));
   /* 그것에서 d 만큼 떨어져 있으면 한 시간에. 겪어 고친 것은 거리의 칸마다 */
-  const beside = (m, i, d) => (d >= 2 * (A.gaps(i).at(-1) ?? AWAY.at(-1)) ? null : kept(m, i + ' ' + Math.round(d * 1e4), () => {
+  const beside = (m, i, d) => (d >= 2 * (A.gaps(i).at(-1) ?? AWAY.at(-1)) ? null : kept2(m, i, Math.round(d * 1e4), () => {
     const key = 'n ' + A.same(i) + ' ' + band(i, d),
       l = like(m, i, (b) => beside(m, b, d), key);
     if (l) return l.e;
     const e = A.beside(i, d),
       k = m.know[key];
     return k ? { ...e, ...k } : e;
-  }));
+  }, 'near2'));
+  /* 느낌과 몸의 것마다의 자리. 앞은 이 몸이 느끼는 것, 그다음이 앓음 · 다침 */
+  const keys = (m) => shelf(m).keys ?? (shelf(m).keys = ((K) => ({ K, at: new Map(K.map((g, j) => [g, j])) }))([...new Set([...Object.keys(m.self.g), 'sick', 'hurt', ...A.whats, ...Object.values(m.know).flatMap(Object.keys)])]));
+  const row = (m, o) => {
+    const { K } = keys(m),
+      r = new Float64Array(K.length);
+    for (let j = 0; j < K.length; j++) r[j] = o?.[K[j]] ?? 0;
+    return r;
+  };
+  /* 그것에서 d 만큼 떨어져 있으면 한 시간에 달라지는 것(beside)에 나중에 올 것까지 더한 것(later)을 셀 채비. 거리의 사이와 칸이 같으면 같다 */
+  const nearby = (m, i, r, d, k, g) => {
+    const b = A.base(i),
+      { L, touch, far } = r,
+      lo = k > 0 ? L[k - 1] : L[k],
+      hi = k < L.length ? L[k] : { gap: far, e: {} },
+      own = m.know['n ' + A.same(i) + ' ' + g],
+      old = k === -3 ? undefined : b === i ? own : m.know['n ' + A.same(b) + ' ' + g],
+      late = after(m, 'n ' + A.same(i) + ' ' + g),
+      two = k >= 0;
+    return { a: row(m, two ? lo.e : k === -1 ? touch : null), b: row(m, two ? hi.e : null), from: two ? lo.gap : 0, wide: two ? hi.gap - lo.gap : 0, lone: !two, old: old ? keys(m).K.map((n) => old[n]) : null, like: b === i || k === -3 ? null : { k: akin(m, i), o: row(m, own) }, late: late ? row(m, late).map((v) => v * LATE) : null };
+  };
+  /* 그만큼을 n 곱해 E 에 보탠다 */
+  const pull = (m, i, d, E, n) => {
+    const r = kept(m, i, () => ({ ...A.rungs(i), end: 2 * (A.gaps(i).at(-1) ?? AWAY.at(-1)), G: A.gaps(i).length ? A.gaps(i) : AWAY, at: [] }), 'rungs'),
+      L = r.L;
+    /* 몇째 사이인가. -3 너무 멀다 · -2 잰 적이 없다 · -1 닿았다 */ let k = 0,
+      g = -1;
+    if (d >= r.end) k = -3;
+    else if (r.touch && d < TOUCHES) k = -1;
+    else if (!L.length || d >= r.far) k = -2;
+    else while (k < L.length && !(L[k].gap >= d)) k++;
+    /* 거리의 칸(band) */ if (d >= TOUCHES) {
+      g = 0;
+      for (let j = 1; j < r.G.length; j++) if (Math.abs(r.G[j] - d) < Math.abs(r.G[g] - d)) g = j;
+    }
+    const at = (k + 3) * 64 + g + 1,
+      { a, b, from, wide, lone, old, like, late } = (r.at[at] ??= nearby(m, i, r, d, k, g < 0 ? 0 : r.G[g])),
+      w = lone ? 0 : wide > 0 ? (d - from) / wide : 1;
+    for (let j = 0; j < E.length; j++) {
+      let v = old !== null && old[j] !== undefined ? old[j] : a[j] * (1 - w) + b[j] * w;
+      if (like !== null) v = v * like.k + like.o[j];
+      if (late !== null) v += late[j];
+      E[j] += n * v;
+    }
+    return late;
+  };
   /* 빠르기의 칸: 맞아 본 빠르기들 가운데 가까운 것. 맞아 본 적 없는 것이면 딴것에 맞아 본 빠르기들 */
   const fast = (i, v) => A.paces(i).reduce((a, g) => (a === null || Math.abs(g - v) < Math.abs(a - v) ? g : a), null) ?? Math.round(v);
   /* 그것이 v 로 와서 부딪히면 한 번에. 겪어 고친 것은 빠르기의 칸마다 */
@@ -167,13 +223,13 @@ export const make = (C, M, X) => {
     return o;
   };
   /* 그 하늘에 그 자세로 있으면 한 시간마다 나중에 올 만큼. later 가 더한 것 가운데 나중의 몫이다 */
-  const bareLate = (m, pose, L) => L.reduce((o, [i, w]) => {
+  const bareLate = (m, pose, L) => kept2(m, 'late ' + pose, mix(L), () => L.reduce((o, [i, w]) => {
     const l = after(m, 'p ' + pose + ' ' + i);
     for (const g in l ?? {}) o[g] = (o[g] ?? 0) + l[g] * LATE * w;
     return o;
-  }, {});
+  }, {}), 'lies');
   /* 삼켜 볼 까닭이 되는 것: 끝에 남는 것 */
-  const eats = (m, i) => kept(m, 'eats ' + i, () => ((e) => (Object.keys(e).some((g) => g !== 'sec') ? e : null))(plain(bite(m, i) ?? {})));
+  const eats = (m, i) => kept2(m, 'eats', i, () => ((e) => (Object.keys(e).some((g) => g !== 'sec') ? e : null))(plain(bite(m, i) ?? {})), 'lies');
   /* 막 삼켰을 때는 거기에 잠깐 왔다 가는 것이 더 있다 */
   const fresh = (m, i) => ((e, l) => Object.fromEntries([...new Set([...Object.keys(e), ...Object.keys(l)])].map((g) => [g, (e[g] ?? 0) - (g === 'sec' ? 0 : (l[g] ?? 0) * LATE)])))(bite(m, i) ?? {}, after(m, 'e ' + A.same(i)) ?? {});
   /* 제 몸으로 하는 것 */
@@ -226,5 +282,5 @@ export const make = (C, M, X) => {
     /* 겪어 본 것이 아닌 모습의 열쇠에는 그 모습이라 다른 만큼만 있다. 닮은 몫은 겪은 것의 열쇠가 진다(shares) */ if (shares(m, key).length > 1) return m.know[key] ?? null;
     return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'b' ? struck(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
-  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, breadth, bareLate, fresh, shares, struck, fast };
+  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, kept2, keys, row, rowOf, pull, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, breadth, bareLate, fresh, shares, struck, fast };
 };

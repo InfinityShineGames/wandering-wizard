@@ -29,7 +29,7 @@ export const make = (A) => {
         (P.get(a + ' ' + b) ?? P.set(a + ' ' + b, []).get(a + ' ' + b)).push(r);
         for (const [at, j] of c.then) (J.get(j) ?? J.set(j, []).get(j)).push({ ...r, at });
       }
-      const o = { L: m.lines, P, J };
+      const o = { L: m.lines, P, J, K: new Map() };
       OWN.set(m, o);
       return o;
     };
@@ -37,8 +37,11 @@ export const make = (A) => {
     sure,
     // i 에 j 를 댔을 때의 줄들
     pair: (m, i, j) => {
-      const L = own(m).P.get(A.base(i) + ' ' + A.base(j));
-      return L ? [...A.pair(i, j), ...L] : A.pair(i, j);
+      const o = own(m);
+      if (!o.P.size) return A.pair(i, j);
+      const K = o.K.get(i) ?? o.K.set(i, new Map()).get(i);
+      if (!K.has(j)) K.set(j, ((L) => (L ? [...A.pair(i, j), ...L] : A.pair(i, j)))(o.P.get(A.base(i) + ' ' + A.base(j))));
+      return K.get(j);
     },
     // 이런 것이 되던 줄들
     made: (m, j) => {
