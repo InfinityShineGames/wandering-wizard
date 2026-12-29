@@ -55,12 +55,26 @@ export const make = (C, W, X, R, B, F) => {
       }
     return null;
   };
-  // 그것을 집어 그 곁의 빈 바닥에 내려놓는다. from 이 있으면 거기서 먼 쪽에 { to 놓을 데, acts }. 그려 본 것과 하는 것이 한 군데다
-  const shift = (m, s, from) => {
+  // 그것을 집어 빈 바닥에 내려놓는다. from 이 있으면 그 남에게서 치우는 것이라, 쥐고 더 가서 놓는 것까지 견준다 { at 거기 서서, to 놓을 데, acts }. 그려 본 것과 하는 것이 한 군데다
+  // cost(e, at, to) e 에서 집어 at 에 서서 to 에 놓으면 드는 것. 가장 덜 드는 데부터, 갈 수 있는 데를 고른다
+  const shift = (m, s, from, cost) => {
     const P = W.reach(m, s.p, s),
-      e = P?.at(-1) ?? m.self.p,
-      to = P && spare(m, s.like, e, from ? e.map((v, i) => 2 * v - from[i]) : s.p);
-    return to && { to, acts: [...take(m, s, s.n), { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: to }, ...(s.n > 1 ? { n: s.n } : {}) } }] };
+      e = P?.at(-1) ?? m.self.p;
+    if (!P) return null;
+    const lay = (to) => ({ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: to }, ...(s.n > 1 ? { n: s.n } : {}) } });
+    if (!from) return ((to) => to && { at: e, to, acts: [...take(m, s, s.n), lay(to)] })(spare(m, s.like, e, s.p));
+    /* 얼마나 더 가나: 그것이 곁에 있으면 어떻더라고 아는 거리들만큼. 어디에 설지는 거기서 바깥쪽 바로 앞에 놓는다고 치고 견준다 */ const out = (at) => at.map((v, i) => 2 * v - from[i]),
+      L = [e, ...gaps(m, s.kin).filter((r) => r > 0).flatMap((r) => ROUND.map(([c, d]) => [e[0] + r * c, C.y(e[0] + r * c, e[2] + r * d), e[2] + r * d]).filter((q) => q[1] !== null && q[1] !== undefined))]
+        .map((at) => ({ at, v: cost(e, at, aside(at, out(at), SPARE[0])) }))
+        .sort((a, b) => a.v - b.v);
+    for (const { at } of L) {
+      const to = spare(m, s.like, at, out(at));
+      if (!to) continue;
+      if (at === e) return { at, to, acts: [...take(m, s, s.n), lay(to)] };
+      const acts = taken(m, s, s.n, (q) => ((R) => R && [...X.go(q, R), lay(to)])(W.near(q, at, 0.35)));
+      if (acts) return { at, to, acts };
+    }
+    return null;
   };
   // 그릇에 떠서 사는 데로. h 쥔 그릇, 없으면 V 를 쥐러 간다
   const draw = (m, h, V, f) => {

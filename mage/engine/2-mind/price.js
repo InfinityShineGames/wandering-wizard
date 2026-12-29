@@ -13,7 +13,7 @@ export const /* 한 번에 할 수 있는 만큼 가운데 얼마나 할지 견�
 export const make = (C, X, R, B, F) => {
   const A = C.lore;
   const { sky, bare, best, rise, kept, later, mine, sleeps, DARK, LIGHT, lidded, under, eats, gaps, beside, laidOn, byMouth, belief, flows } = R;
-  const { left, state, spots, rates, world, sorted, ways, view, tried, moved, spot, mouths, due, still } = F;
+  const { left, state, spots, rates, touch, world, sorted, ways, view, tried, moved, spot, mouths, due, still } = F;
   const { felt, N, base, things, wide, search, borne, size, dim, bares } = B;
   /* 앞날을 얼마나 무겁게 보나(분). 성미가 급하면 가볍게 본다 */
   const ahead = (m) => DAY * (2 - 1.6 * m.nature.성미);
@@ -59,18 +59,35 @@ export const make = (C, X, R, B, F) => {
     if (x > was + 0.5 || x >= 100) return (100 + brink(m, g)) * DAY;
     return bear(m, g, x, d, UP) + bear(m, g, x + d * UP, e, len);
   };
+  /* 표의 줄과 물건마다 하나씩인 번호. 같은 것인지만 가린다 */ const NUM = new WeakMap();
+  let last = 0;
+  const num = (q) => (q ? (NUM.get(q) ?? NUM.set(q, ++last).get(q)) : 0);
   // 하룻밤을 보낼 만한 데마다 [수고, { 느낌: 거기서 날마다 자면 하루에 드는 것 }, 거기서 다치고 앓을 만큼]
-  const beds = (m, T, from) => {
+  // was 믿는 그대로의 표에서 센 것 { heat 곁의 것들, S 데마다 }. 거기서 달라진 줄의 몫만 빼고 더한다. 안 미치는 데는 센 것 그대로다
+  const beds = (m, T, from, was) => {
     const len = sleeps(DARK) || 480,
       G = felt(m),
       day = bare(m, 'stand', LIGHT),
-      R = [];
+      R = [],
+      heat = sorted(m, T).heat,
+      S = new Map(),
+      odd = was && ((A0, A1) => [...heat.filter((h) => !A0.has(h.t)).map((h) => [h, 1]), ...was.heat.filter((h) => !A1.has(h.t)).map((h) => [h, -1])])(new Set(was.heat.map((h) => h.t)), new Set(heat.map((h) => h.t))),
+      held = T.filter((t) => t.s.in && t.from === 0);
     for (const o of spots(m, T, from, 1)) {
       if (o.pose !== 'lie') continue;
-      const e = rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, { ...o, free: 1 });
-      R.push([usual(m) * o.min, Object.fromEntries(G.map((g) => [g, daily(m, g, (day[g] ?? 0) / 60, e[g] ?? 0, len)])), harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => !G.includes(g)).map(([g, k]) => [g, k * len])))]);
+      const key = [...o.p, num(o.bed), num(o.wrap), ...(o.wrap ? held.filter((t) => gap(t.p, o.wrap.p) < 0.05).map(num) : []), 'x', num(o.extra?.s), o.extra?.kin].join(),
+        b = S.get(key) ?? was?.S.get(key),
+        L = b && !S.has(key) ? odd.flatMap(([h, n]) => (h.t === o.wrap ? [] : ((q) => (q ? [[q, n]] : []))(touch(m, h, o.p)))) : [];
+      let x = b;
+      if (!b || L.length) {
+        const e = b ? { ...b.e } : rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, { ...o, free: 1 });
+        for (const [q, n] of L) for (const g in q) e[g] = (e[g] ?? 0) + (n * q[g]) / 60;
+        x = { e, D: Object.fromEntries(G.map((g) => [g, daily(m, g, (day[g] ?? 0) / 60, e[g] ?? 0, len)])), h: harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => !G.includes(g)).map(([g, k]) => [g, k * len]))) };
+      }
+      S.set(key, x);
+      R.push([usual(m) * o.min, x.D, x.h]);
     }
-    return R;
+    return Object.assign(R, { heat, S });
   };
   // 어디서 어떻게 자는 것이 가장 나은가에 따라 하루에 드는 것. M 느낌마다 삼키는 길로 풀 때 하루에 드는 것: 둘 가운데 싼 쪽으로 산다
   const night = (R, M) => {
@@ -153,7 +170,7 @@ export const make = (C, X, R, B, F) => {
           for (const e of [...F, ALL]) {
             if (weight(e, H) - weight(t, H) < 1e-6) continue;
             /* 가정한 세계가 달라도 그때 남아 있는 것들이 같으면 잠자리도 같다. 한 번 고르는 동안 한 번만 센다. 놓인 때(since)는 언제부터 언제까지 있나(from · to)에 벌써 들어 있다 */ const N = T.filter((q) => q.to > t + 1e-9).map((q) => (q.from > 0 && q.from <= t ? { ...q, from: 0 } : q));
-            L.push([e, once(m, 'beds ' + b.join() + N.map(mark).join(), () => beds(m, N, b))]);
+            L.push([e, once(m, 'beds ' + b.join() + N.map(mark).join(), () => beds(m, N, b, was?.nights[0]?.[1]))]);
             t = e;
           }
           return L;
