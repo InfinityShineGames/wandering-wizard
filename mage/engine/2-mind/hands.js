@@ -157,7 +157,7 @@ export const make = (C, W, X, R, B, F) => {
       on = o.wrap && m.self.pose === 'lie' && gap(o.wrap.p, m.self.p) < 0.8;
     if (o.wrap && h < 0 && !on) return taken(m, o.wrap.s, 1, (q) => stay(q, o, sec));
     const cover = h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [m.self.p[0], m.self.p[1] + 0.3, m.self.p[2]] } } }] : [];
-    if (m.self.pose === o.pose && (gap(m.self.p, o.p) < 0.6 || o.p === m.self.p)) return [...cover, rest];
+    /* 한 걸음 안이라도 거기가 여기와 다르면(shift) 비켜야 그리 된다 */ if (m.self.pose === o.pose && ((!o.shift && gap(m.self.p, o.p) < 0.6) || o.p === m.self.p)) return [...cover, rest];
     if (o.bed) {
       const top = o.p[1] + C.form({ like: o.bed.s.like }).top,
         P = W.beside(m, [o.p[0], top, o.p[2]]);

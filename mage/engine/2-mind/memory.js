@@ -1,6 +1,6 @@
 // 기억. 믿는 것은 늘 마지막으로 본 대로다. 보였어야 하는데 안 보인 것은 「없더라」로 고쳐 적고 지우지 않는다
 // 마음 m 은 글로 적을 수 있는 값뿐이다
-import { jam } from './jam.js';
+import { JAM, jam } from './jam.js';
 import { NEED, catches, gaze, points, index, hides, left, looks, upto, veils } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
 import { holds, PLAIN, same } from '../0-kernel/gist.js';
@@ -114,9 +114,11 @@ export const make = (C) => {
         }
       m.fails = m.fails.filter((f) => (f.k !== undefined ? odds(f, v.t) > 1.1 : v.t - f.t < Math.max(SOUR, f.sour ?? 0)));
       const balk = (f) => fail(m, f);
+      /* 나서려는데 쥐거나 진 것이 무거워 발이 안 떨어졌다. 그만큼 들고는 한동안 안 나선다 */ if (v.felt.some((f) => f.what === 'heavy') && (v.self.act?.do === 'go' || v.did.some((d) => d.do === 'go' && !d.moved))) m.fails = [...m.fails.filter((f) => f.do !== 'haul'), { do: 'haul', load: v.self.load, p: v.self.p, t: v.t, sour: JAM }];
+      /* 한 발도 못 뗀 것이 제 몸 탓인가: 앉거나 누운 채였거나, 든 것에 눌렸다. 길 탓이 아니다 */ const own = (d) => !d.moved && ((v.self.pose !== 'stand' && v.self.pose !== 'crawl') || m.fails.some((f) => f.do === 'haul' && f.t >= v.t - d.sec - 1));
       for (const d of v.did) {
         const g = d.act;
-        /* 길의 끝에 못 닿았다: 선 데 앞이 막힌 것이다(사람에게 막히면 끊긴 것으로 온다) */ if (g.do === 'go' && g.path && !d.cut) {
+        /* 길의 끝에 못 닿았다: 선 데 앞이 막힌 것이다(사람에게 막히면 끊긴 것으로 온다) */ if (g.do === 'go' && g.path && !d.cut && !own(d)) {
           const e = g.path.at(-1),
             /* 방금 멎은 데는 제 몸이 아는 그대로다. 적어 둔 자리는 어림이라 칸의 금 위에 서면 딴 칸이 된다 */ at = d === v.did.at(-1) ? v.self.p : d.at,
             x = e[0] - at[0],

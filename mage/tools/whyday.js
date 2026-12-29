@@ -2,7 +2,7 @@
 // 문서도 그림도 안 건드린다. 고른 하루는 D, 때는 T 에 놓고 부른다
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /* ── 말 ── */
-const NAME = { hunger: '배고픔', thirst: '목마름', sleepy: '졸림', tired: '지침', cold: '추위', full: '볼일', sore: '배김', dirt: '때', breath: '숨참', sick: '앓음', hurt: '다침', wet: '젖음' },
+const NAME = { hunger: '배고픔', thirst: '목마름', sleepy: '졸림', tired: '지침', cold: '추위', full: '볼일', sore: '배김', dirt: '때', breath: '숨참', sick: '앓음', hurt: '다침', wet: '젖음', dread: '불안' },
   MEAN = { hunger: '배가 고픈 만큼', thirst: '목이 마른 만큼', sleepy: '졸린 만큼', tired: '몸이 지친 만큼', cold: '추운 만큼', full: '볼일이 급한 만큼', sore: '눌리거나 한 자세로 있어 배기는 만큼', dirt: '몸에 때가 낀 만큼', sick: '앓는 만큼', hurt: '다친 만큼' },
   FEELS = ['hunger', 'thirst', 'sleepy', 'tired', 'cold', 'full', 'sore', 'dirt'],
   POSE = { stand: '서 있다', sit: '앉아 있다', lie: '누워 있다', kneel: '꿇고 있다', crawl: '기고 있다' },

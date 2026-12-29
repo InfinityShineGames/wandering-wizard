@@ -7,13 +7,12 @@ import { make as tools, live } from './tools.js';
 import { odds } from './memory.js';
 import { make as nature } from './nature.js';
 import { PARTS } from './parts.js';
-import { jams } from './jam.js';
+import { fed, jams, opens } from './jam.js';
 import { rank } from './rank.js';
 import { muse } from './muse.js';
 import { LATE } from './recall.js';
-// 까닭 하나마다 길을 찾아 보는 후보의 수. 길 찾기는 비싸다 · 막힌 길을 몇 번쯤 다시 가 보나 · 접었다가 얼마 뒤에 다시 생각하나(초). 잠정
+// 까닭 하나마다 길을 찾아 보는 후보의 수. 길 찾기는 비싸다 · 접었다가 얼마 뒤에 다시 생각하나(초). 잠정
 const TRIES = 3,
-  PATIENT = 3,
   LATER = 600,
   /* 가서 머물 만한 동안(초). 갈래가 따로 말하지 않으면 이만큼으로 본다. 잠정 · 걷는 빠르기(m/s) */ STAY = 600,
   STROLL = 1.35,
@@ -119,6 +118,7 @@ export const make = (C, M, W) => {
   // 이 차례 가운데 벌써 거기서 안 됐던 것이 있나. 갈래마다 묻게 두면 빠뜨린다
   const vain = (m, acts) => {
     /* 남에게 들려 있으면 걷지도 앉지도 못한다 */ if (m.self.borne && acts.some(({ act: g }) => g.do === 'go' || g.do === 'pose')) return true;
+    /* 이만큼 쥐거나 지고는 발이 안 떨어지더라. 먼저 내려놓는 차례면 된다 */ if (m.fails.some((f) => f.do === 'haul' && live(m, f) && m.self.load >= f.load) && acts.findIndex(({ act: g }) => g.do === 'go') >= 0 && !acts.slice(0, acts.findIndex(({ act: g }) => g.do === 'go')).some(({ act: g }) => g.how === 'lay' || g.how === 'drop')) return true;
     let p = m.self.p;
     for (const { act: g } of acts) {
       if (g.do === 'go' && g.path) p = g.path.at(-1);
@@ -132,7 +132,7 @@ export const make = (C, M, W) => {
   // 참을 만큼 막힌 쪽으로 다시 나서는 차례인가. 무슨 일을 하러 가든 거기는 막혀 있다. 사람에게 막혀 줄 서는 것이면 갑절을 참는다
   const jammed = (m, acts) => {
     const g = acts.find((o) => o.act.do === 'go' && o.act.path);
-    return !!g && jams(m, g.act.path) > PATIENT * (0.5 + m.nature.고집) * (acts.some((o) => o.queue) ? 2 : 1);
+    return !!g && fed(m, jams(m, g.act.path) / (acts.some((o) => o.queue) ? 2 : 1));
   };
   // 하던 일에 남은 몸짓이 다루는 것들
   const rest = (m) => m.doing.acts.slice(m.self.act.i).flatMap(({ act: g }) => [g.what, g.on, g.to, g.to?.in, g.with, g.do === 'pose' ? { p: g.at } : null]);
@@ -361,7 +361,7 @@ export const make = (C, M, W) => {
     judge: (m) => {
       const r = choose(m);
       /* 말하지 못한 채 남은 입의 뜻은 곧 다시 떠올린다 */ for (const a of m.aims) if (a.lips && !a.when && !a.wait) a.when = m.t + 2;
-      const T = [r.mind, ...m.aims.flatMap((a) => [a.when, a.wait]), /* 접어 둔 일을 다시 해 볼 때 */ ...m.fails.map((f) => f.do === 'aim' && f.sour && f.t + f.sour), m.next, m.mull].filter((t) => t && t > m.t);
+      const T = [r.mind, ...m.aims.flatMap((a) => [a.when, a.wait]), /* 접어 둔 일을 다시 해 볼 때 */ ...m.fails.map((f) => (f.do === 'aim' || f.do === 'haul') && f.sour && f.t + f.sour), /* 접은 길이 풀릴 때 */ ...opens(m), m.next, m.mull].filter((t) => t && t > m.t);
       return { ...r, ...(m.doing?.id ? { tag: m.doing.id } : {}), mind: T.length ? Math.min(...T) : null };
     },
   };

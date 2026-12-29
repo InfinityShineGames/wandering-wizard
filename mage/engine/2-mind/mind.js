@@ -3,7 +3,7 @@ import { make as common } from './common.js';
 import { make as memory } from './memory.js';
 import { make as ways } from './way.js';
 import { make as think } from './think.js';
-import { jam } from './jam.js';
+import { jam, opens } from './jam.js';
 import { forget } from './once.js';
 import { born as natured, even } from './bent.js';
 export const make = (known) => {
@@ -13,7 +13,7 @@ export const make = (known) => {
     T = think(C, M, W);
   // 접어 둔 일 가운데 다시 떠오르는 것이 있나: 막혔던 길이 트인 것을 보았거나, 다시 해 볼 때가 되었다
   const again = (m) => {
-    let r = m.fails.some((f) => f.sour && f.do === 'aim' && f.t + f.sour === m.t);
+    let r = m.fails.some((f) => f.sour && (f.do === 'aim' || f.do === 'haul') && f.t + f.sour === m.t) || opens(m).includes(m.t);
     if (!m.fails.some((f) => f.q)) return r;
     const now = W.print(m),
       open = new Map(),
@@ -101,6 +101,11 @@ export const make = (known) => {
         by.push('again');
       }
       /* 눈앞에서 붙거나 꺼지거나 커진 불은 하던 일과 상관없이 돌아보게 한다 */ if (v.happened.some((h) => h.lit !== undefined && h.lit !== h.was)) turn = 1;
+      /* 살에 닿는 느낌이 앞서 느끼던 것보다 세지면 무엇인지 돌아본다. 보기 앞에는 무엇이 뜨거운지 모른다 */ for (const f of v.felt)
+        if (f.n !== undefined) {
+          if (f.n > (m.skin?.[f.what] ?? 0)) turn = 1;
+          m.skin = { ...m.skin, [f.what]: f.n };
+        }
       if (lips) m.why = { ...m.why, lips: 1 };
       if (slept) m.woke = 1;
       const done = !m.doing || !v.self.act,

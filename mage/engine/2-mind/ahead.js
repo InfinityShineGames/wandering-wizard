@@ -364,7 +364,7 @@ export const make = (C, X, R, B) => {
         }
       };
     put(from, {}, 0);
-    /* 있을 만한 데는 어디든이다. 곁의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ if (I.heat.some(({ t }) => t.from === 0 && !t.hid && beside(m, t.kin, off(t.s, from))))
+    /* 있을 만한 데는 어디든이다. 곁의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ if ((from === m.self.p && X.dread?.at(m, from)[1] > 0.25) || I.heat.some(({ t }) => t.from === 0 && !t.hid && beside(m, t.kin, off(t.s, from))))
       for (const r of [1.5, 3, 6])
         for (const [c, s] of ROUND) {
           const x = from[0] + r * c,

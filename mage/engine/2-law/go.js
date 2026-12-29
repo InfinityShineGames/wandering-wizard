@@ -3,7 +3,7 @@ import { cellOf, midOf, floorsOf, stepOn, line, stalls } from '../0-kernel/path.
 import { strides, costs } from '../0-kernel/toil.js';
 import { fit } from '../0-kernel/might.js';
 import { might } from '../1-world/2-from/pushes.js';
-export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.form', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'from.grips', 'from.glide', 'from.hard', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need', 'blows.put'] };
+export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.form', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'from.grips', 'from.glide', 'from.hard', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need', 'bodies.feel', 'blows.put'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
@@ -164,6 +164,8 @@ export const make = (read, submit, truth) => {
       /* 발밑에 깔린 작은 것은 딛고 선 것이 아니다 */ f = from.floors(w.p[0], w.p[2], who).find((s) => !s.slight && s.y <= w.p[1] + 0.1);
     submit([['things.move', who, 1, o.at, things.seat(f && f.y > w.p[1] - 0.1 ? f.k : 0, w.p, w.q, t)], ...spent(who, t)], who);
   };
+  // 쥐거나 진 것 때문에 발이 안 떨어진다. 길이 막힌 것과 다르게 느낀다
+  const rooted = (who) => (submit([['bodies.feel', who, { what: 'heavy' }]], who), 0);
   // 아직 안 지난 점들
   const left = (who, t) => {
     const w = things.of(who).at;
@@ -188,13 +190,13 @@ export const make = (read, submit, truth) => {
         up = things.pose(who),
         o = things.of(who).at;
       /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다. 앉거나 누운 몸도 먼저 일어서야 한다: 일어서는 데는 때가 들고, 위에 있는 것과 진 것을 이겨야 한다(자세의 법칙) */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls || (up !== null && up !== 'stand' && up !== 'crawl')) return 0;
-      /* 쥔 것이 무엇에 묶여 있으면 놓기 전에는 못 간다 */ if (things.held(who).some((x) => from.tied(x.k)) || from.burden(who) > from.lift(who)) return 0;
+      /* 쥔 것이 무엇에 묶여 있으면 놓기 전에는 못 간다 */ if (things.held(who).some((x) => from.tied(x.k)) || from.burden(who) > from.lift(who)) return rooted(who);
       /* 등에 진 것이 버거우면 발을 땅에 끌며 간다. 끌 힘도 모자라면 못 간다. 물속에서는 물이 받친다 */ const b = bodies.of(who),
         base = from.glide.foot(who, p)?.k ?? 0,
         all = things.back(who).reduce((s, x) => s + things.load(x.k), 0),
         /* 등이 다 못 받친 몫만 땅에 문질리고, 받친 몫은 제 발을 누른다. 문질리는 것은 짐의 겉이다 */ over = Math.max(0, all - from.lift(who)),
         drag = things.back(who).reduce((s, x) => s + 9.8 * things.load(x.k) * (over / all) * from.grips(x.k, base, p), 0);
-      if (drag > Math.min(PULL * might(b), from.glide.braces(who, things.kg(who) + all - over)) && !((ground.level(p[0], p[2]) ?? -1e9) - ground.y(p[0], p[2]) > 0.6 * b.tall)) return 0;
+      if (drag > Math.min(PULL * might(b), from.glide.braces(who, things.kg(who) + all - over)) && !((ground.level(p[0], p[2]) ?? -1e9) - ground.y(p[0], p[2]) > 0.6 * b.tall)) return rooted(who);
       const { W } = trace(p, f.path, who, f.swim),
         ops = [];
       if (W.length < 2) return 0;
