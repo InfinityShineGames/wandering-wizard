@@ -19,7 +19,7 @@ const /* 물려받은 앎은 날마다 한 번씩 겪어 온 것으로 친다: �
 export const /* 마지막으로 돌아본 것 { t, from, was 그 앞의 느낌, now 지금의 느낌, L 그동안 한 것과 그때 믿던 것, know 고친 앎, jolt 놀랐나 }. 들여다보는 도구(tools/why.mjs)만 읽는다. 마음도 법칙도 안 읽고 저장하지 않는다 */ looked = new WeakMap();
 export const make = (C, M, X, R) => {
   const A = C.lore;
-  const { kin, band, pool, sky, akin, belief, usual, fresh: just } = R;
+  const { kin, band, pool, sky, akin, belief, breadth, usual, fresh: just } = R;
   const N = linesOf(A);
   // 있는 것들: 믿는 것들과 손에 든 것. 지금의 모습과 겪은 것 가운데 무엇을 닮았는지를 붙인다
   const things = (m) => once(m, 'things', () => [...inHand(m), ...X.stock(m).map((s) => {
@@ -116,7 +116,7 @@ export const make = (C, M, X, R) => {
       s = m.seen[key],
       /* 처음 기억에 잰 것인가. 잴 때는 떠난 뒤와 삼킨 뒤 여섯 시간까지 지켜봤으므로, 나중에 오는 것도 그것을 재 봤으면 재 본 것이다. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 입거나 삼키거나 깔고 덮어 본 적 없는 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것 */ old = k !== 'w' && !(k === 'c' && !A.clad(+a)) && !('euo'.includes(k) && !A.tried(k, +a)) && !(k === 'n' && (d === '0' ? !A.touch(+a) : A.gaps(+a).length && !A.gaps(+a).includes(+d))),
       /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'c' || k === 'u' || k === 'o' || k === 'e' ? akin(m, +a) : 1,
-      got = old ? { held: HELD, like } : {};
+      got = { wide: (g) => breadth(m, key, g), ...(old ? { held: HELD, like } : {}) };
     /* 겪어 본 적 없는 것은 얼마가 한 번인지도 모른다. 이번에 겪은 만큼이 한 번이다: 처음 닿은 1초가 한 시간 가운데 1초로 묻히지 않는다 */ if (!s) return { key, x, b: belief(m, key), n: {}, ...(old ? { one: (late ? LATE : 1) * (k === 'w' ? 1 : A.span(k)) } : {}), ...got };
     const f = 1 / (1 + (m.t - s.t) / FADE);
     return { key, x, b: belief(m, key), one: s.one, n: Object.fromEntries(Object.entries(s.n).map(([g, n]) => [g, n * f])), ...got };
