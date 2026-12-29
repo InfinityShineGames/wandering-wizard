@@ -1,0 +1,5 @@
+// 덮은 불씨와 데는 잠을 저장해 이어도 같은가
+import { scene } from '../../engine/test/kit4.js'; import { load } from '../../engine/0-land/load.js'; import { same } from '../74/same.mjs'; import { man, rest } from '../../engine/test/kit.js';
+const { known: K } = load('brook'), kinds = { 나뭇가지: K.kinds.나뭇가지, 판돌: { mat: '돌', parts: [{ block: [0, 0.05, 0], h: [0.5, 0.05, 1] }] } };
+same('재에 묻은 가지', (saved) => scene([{ kind: '나뭇가지', at: { p: [0, 0, 0] } }, { kind: '재', n: 1, at: { p: [0, 0.17, 0] } }], { light: [['나뭇가지', 0]], saved, more: { kinds, top: { first: [{ s: { burnt: 0.8 } }, {}] } } }), { at: [600, 2400, 7200], len: 3600 });
+same('60도 돌에서 자는 이', (saved) => scene([{ kind: '판돌', at: { p: [0, 0, 0] } }], { saved, people: [man(1, [0, 0.1, 0], { at: { p: [0, 0.1, 0], dir: [0, 1], pose: 'lie', asleep: 1 }, clad: [], body: { hunger: 5, thirst: 5, tired: 20, sleepy: 97, gut: 0 } })], plans: { 1: [[rest(1e7)]] }, more: { kinds, top: { start: 23 * 3600, first: [{ s: { heat: 60 } }] } } }), { at: [30, 60, 90], len: 300, step: 30 });

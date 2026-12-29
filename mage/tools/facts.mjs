@@ -105,6 +105,7 @@ export const READS = {
   'from.rise.plan': DEED,
   'from.rise.lifts': DEED,
   'from.rise.pressed': DEED,
+  'from.rise.slides': DEED,
   'from.rise.pushes': DEED,
   'from.tied': (k, x) => x.F.tied(k),
   'from.others': PAIR,

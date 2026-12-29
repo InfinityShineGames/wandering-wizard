@@ -150,7 +150,7 @@ export const wire = (land, { seed, strict }) => {
     turns = turnsOf({ things: T, truth, known }),
     glide = glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, /* 선 몸은 발로 섰다 */ afloat: (k, p) => T.pose(k) !== 'stand' && p[1] <= (float.at(k, p) ?? -Infinity) + 0.2, currents, time: own.time.read }),
     works = worksOf({ things: T, time: own.time.read, turns, bath: sunk.bath, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), hold, truth, known }),
-    rise = riseOf({ things: T, bodies: own.bodies.read, kinds: known.kinds, truth, time: own.time.read, up, glide }),
+    rise = riseOf({ things: T, bodies: own.bodies.read, kinds: known.kinds, truth, time: own.time.read, up, glide, grips: hold.grips }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm, works, glide, rise }),
     motion = motionOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hold, currents, pushes, sunk }),
     muffles = mufflesOf({ things: T, blocks: S.blocks, kinds: known.kinds, truth, ground: own.ground.read }),

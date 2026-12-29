@@ -90,7 +90,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
         if (!(H[0]?.gap < SHUT)) bright += S;
       }
     }
-    const v = { ...C, at: o.at, ember, still: things.still(f.k), t, p: [...things.boxes(f.k, t)[0].c], reach, bare, under, n: things.form(f.k).flows ? 1 : o.n, side: Math.max(0.15, sides ? side / sides : 1), /* 둘레는 한 개에서 살폈고 겉은 다 더한 것이다 */ open: all ? (bare * bright) / all : 0 };
+    const v = { ...C, at: o.at, ember, still: things.still(f.k), t, p: [...things.boxes(f.k, t)[0].c], reach, bare, /* 그 겉을 가진 반쪽 공의 반지름(m) */ round: sqrt((2 * bare) / PI4), under, n: things.form(f.k).flows ? 1 : o.n, side: Math.max(0.15, sides ? side / sides : 1), /* 둘레는 한 개에서 살폈고 겉은 다 더한 것이다 */ open: all ? (bare * bright) / all : 0 };
     SITES.set(f.k, v);
     return v;
   };
@@ -155,10 +155,11 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       for (const { k, thick, fill } of H) {
         const o = things.of(k),
           m = cloak.of(o),
-          [p, far] = cloak.airs(o, fill, thick);
+          /* 덮은 켜를 지나는 공기도 열도 밖으로 갈수록 넓게 퍼진다(공 껍질을 지나는 흐름). 아무리 두꺼워도 싸인 것의 반지름만큼까지만 막는다. 숨과 열이 같은 두께를 지난다 */ th = (thick * v.round) / (v.round + thick),
+          [p, far] = cloak.airs(o, fill, th);
         pass *= p;
         d += far;
-        R += Math.min(thick, depth(m.lead, m.dens, m.c)) / m.lead;
+        R += th / m.lead;
         if (H[0].k === k) hot = Math.max(0, Math.min(0.9, (o.s.heat - air) / 600));
       }
       /* 땅은 어디에나 있는 두꺼운 것이다 */ const deep = a[1] <= g + 0.005 ? 0 : n[1] < -0.3 ? (a[1] - g) / -n[1] : Infinity;

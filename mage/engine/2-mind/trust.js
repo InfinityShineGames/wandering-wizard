@@ -6,8 +6,8 @@ import { rift, spanAt, spin } from '../0-kernel/shape.js';
 import { AWAY, DAY, LATE } from './recall.js';
 import { edge } from './worth.js';
 import { exp, ln } from '../0-kernel/num.js';
-import { DULL, STEP } from '../0-kernel/gist.js';
-import { catches } from '../0-kernel/sight.js';
+import { blur, count, DULL, grain, STEP } from '../0-kernel/gist.js';
+import { catches, NEED } from '../0-kernel/sight.js';
 import { unsure, shows, jolts, credit } from './credit.js';
 const /* 한 번도 안 찾아본 사람이 찾는 데 들 줄로 여기는 분. 찾아볼수록 겪은 것으로 바뀐다. 잠정 */ SEEK = 90;
 export const /* 겪어 본 틈(m)에서 이만큼 더 멀어도 같은 줄로 친다. 겪어 재기가 틈을 0.15씩 벌리는 것의 반 · 이보다 멀면 재 보지 않는다 */ SLACK = 0.075;
@@ -22,7 +22,7 @@ const /* 물려받은 앎은 날마다 한 번씩 겪어 온 것으로 친다: �
 export const /* 마지막으로 돌아본 것 { t, from, was 그 앞의 느낌, now 지금의 느낌, L 그동안 한 것과 그때 믿던 것, know 고친 앎, jolt 놀랐나 }. 들여다보는 도구(tools/why.mjs)만 읽는다. 마음도 법칙도 안 읽고 저장하지 않는다 */ looked = new WeakMap();
 export const make = (C, M, X, R) => {
   const A = C.lore;
-  const { kin, band, pool, sky, akin, belief, breadth, usual, fresh: just } = R;
+  const { eats, kin, band, pool, sky, akin, belief, breadth, usual, fresh: just } = R;
   const N = linesOf(A);
   // 있는 것들: 믿는 것들과 손에 든 것. 지금의 모습과 겪은 것 가운데 무엇을 닮았는지를 붙인다
   const every = (m) => once(m, 'every', () => [...inHand(m), ...X.stock(m).map((s) => {
@@ -40,12 +40,17 @@ export const make = (C, M, X, R) => {
       return { ...s, q: e?.q ?? (s.i !== undefined ? C.first[s.i].q : undefined), look: l, kin: i, was: m.phase[id]?.t ?? s.t, since: s.id === undefined ? m.born : (e?.from ?? m.t), ...(e?.laid === undefined ? {} : { laid: e.laid }) };
     })]);
   // 여기서 떠올릴 때의 있는 것들. 여기서 봐서 못 가릴 만큼 작은 것(catches)은 하나씩 떠오르지 않고, 그것에서 가장 가까운 가리는 것의 곁 · 안 · 위에 있는 살림(by)으로 뭉쳐 떠오른다. 그것보다 내가 더 가까우면 내 곁의 것이라 따로다
-  // 뭉친 것에서는 가지마다 가장 두드러진 것 하나만 안다. 나머지는 거기 가까이 가서 풀릴 때까지 모른다. 제 손으로 놓은 것은 놓은 지 LATE 시간에 걸쳐 멀리 있는 만큼 흐려진다
+  // 뭉친 것에서는 가지마다 가장 두드러진 것 하나와, 같은 것이 모두 얼마나 있는지(all)를 제 한 끼에 댄 어림으로 안다. 저마다 어디 있는지는 거기 가까이 가서 풀릴 때까지 모른다. 제 손으로 놓은 것은 놓은 지 LATE 시간에 걸쳐 멀리 있는 만큼 흐려진다
+  /* 그것이 몇이면 한 끼인가(가장 많이 덜어 주는 느낌을 끝에서 끝까지). 삼켜 덜어지는 것이 없는 것은 하나가 한 몫이다 */ const meal = (m, i) => ((most) => (most > 0 ? 100 / most : 1))(Math.max(0, ...Object.entries(eats(m, i) ?? {}).map(([g, v]) => (g === 'sec' ? 0 : -v))));
+  /* 뭉친 것 모두의 양. 많이 모인 것일수록 크게 보여(하나의 겉 × 수) 덜 어긋난다 */ const heap = (m, { s, d, w }, n) => count(n, 1, meal(m, s.kin), grain(blur((w * Math.sqrt(n)) / (NEED * d))), false);
+  // n 만큼 덜어 낸 것. 뭉친 것이면 모두에서 던다
+  const minus = (s, n) => ((a) => (a > 0.05 ? [s.all === undefined ? { ...s, n: a } : { ...s, all: a, n: Math.min(s.n, a) }] : []))((s.all ?? s.n) - n);
   const things = (m) => once(m, 'things', () => {
     const me = m.self.p,
       flat = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2])),
       Q = every(m).map((s, i) => ({ s, i, d: gap(s.p, me), w: s.hand !== undefined || s.shore ? Infinity : wide(s) })),
-      clear = ({ s, d, w }) => catches(d * (s.laid === undefined ? 1 : Math.min(1, (m.t - s.laid) / 3600 / LATE)), w, 1),
+      dim = ({ s, d }) => d * (s.laid === undefined ? 1 : Math.min(1, (m.t - s.laid) / 3600 / LATE)),
+      clear = (q) => catches(dim(q), q.w, 1),
       /* 눈에 띄는 것부터. 곁에 가리는 것이 없으면 작은 것도 제 둘레의 표가 된다 */ L = Q.filter((q) => !clear(q)).sort((a, b) => b.w - a.w || a.d - b.d || a.i - b.i);
     if (!L.length) return Q.map((q) => q.s);
     const marks = Q.filter((q) => q.w < Infinity && !q.s.in && clear(q)),
@@ -65,9 +70,10 @@ export const make = (C, M, X, R) => {
       const name = k.i + ' ' + q.s.kin,
         was = best.get(name);
       out.set(q.i, null);
-      if (!was || q.s.n > was.q.s.n || (q.s.n === was.q.s.n && e < was.e)) best.set(name, { q, e, by: k.s });
+      const all = (was?.all ?? 0) + q.s.n;
+      best.set(name, !was || q.s.n > was.q.s.n || (q.s.n === was.q.s.n && e < was.e) ? { q, e, by: k.s, all } : { ...was, all });
     }
-    for (const { q, by } of best.values()) out.set(q.i, { ...q.s, by });
+    for (const { q, by, all } of best.values()) out.set(q.i, { ...q.s, by, all: heap(m, { ...q, d: dim(q) }, all) });
     return Q.flatMap((q) => (out.has(q.i) ? (out.get(q.i) ? [out.get(q.i)] : []) : [q.s]));
   });
   /* 손에 든 것과 거기 담긴 것 */
@@ -249,8 +255,9 @@ export const make = (C, M, X, R) => {
           { know, seen } = credit(L, g0, now, o);
         looked.set(m, { t: m.t, from: e.t, was: g0, now, L, know, jolt, ...(also ? { also: looked.get(m) } : {}) });
         for (const [key, g, x] of know) m.know[key] = { ...m.know[key], [g]: Math.round(x * 100) / 100 };
+        /* 얼마가 한 번인지(one)도 앎에서 센 것들이 읽는다. 그것만 달라져도 다시 센다 */ const anew = Object.keys(seen).some((key) => m.seen[key]?.one !== seen[key].one);
         for (const key in seen) m.seen[key] = { ...seen[key], t: m.t };
-        if (know.length) m.kv++;
+        if (know.length || anew) m.kv++;
       };
     let settled = 0;
     /* 달라진 때에 있던 것만 까닭이 된다. 앞서 느낀 뒤로 한 칸을 넘게 달라졌으면 어림이 아니라 그사이에 온 것이므로, 거기까지는 거기까지 한 것으로 먼저 돌아보고, 온 것은 그사이에 한 것으로 따로 센다. 한 번에 한 것(삼킨 것)은 한참 뒤에도 오므로 함께 남는다. 한 칸씩 넘어간 것은 언제 왔는지 모르므로 그대로 이어 센다 */ for (const e of [...m.ep.L]) {
@@ -414,5 +421,5 @@ export const make = (C, M, X, R) => {
       g = all(m.self);
     return D.length && jolts(D, g, g, { h: seen.left.reduce((s, q) => s + q[3], 0), ...how(m) }).some((n) => D.reduce((s, c) => s + (c.b?.[n] ?? 0) * c.x, 0) > 0) ? 1 : 0;
   };
-  return { N, things, every, borne, base, all, felt, over, boxes, size, wide, off, between, laid, shut, load, lain, about, coming, dim, bares, search, fresh, watch, born, learn, visited };
+  return { N, things, minus, every, borne, base, all, felt, over, boxes, size, wide, off, between, laid, shut, load, lain, about, coming, dim, bares, search, fresh, watch, born, learn, visited };
 };

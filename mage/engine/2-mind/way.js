@@ -229,12 +229,14 @@ export const make = (C, M) => {
     // p 에 손이 닿는 데까지. self 는 집으려는 그것(처음 표의 몇째나 따로 적은 것)
     // L 은 거기 놓으려는 것의 상자들. 제 몸이 선 데에는 못 놓으므로 비켜 선다
     reach: (m, c, self = {}, L = []) => lost(m, api.touch(m, c, self, L), 'reach', c, 0, self),
-    touch: (m, c, self, L) => {
+    // ok(x, h, z) 를 주면 그런 데에만 선다
+    touch: (m, c, self = {}, L = [], ok) => {
       const PUT = L.map((b) => [foot(b), b.c[1] - b.e[1], b.c[1] + b.e[1]]),
         B = M.blocks(m),
         /* 속이 트인 그릇이면 가운데가 아니라 가장자리에서 손을 넣는다 */ pot = self.i !== undefined ? C.first[self.i] : self.id !== undefined ? m.more.find((o) => o.id === self.id) : null,
         r = pot && C.kinds[pot.kind ?? pot.like]?.opens ? hollow(pot.boxes ?? C.placed(pot, pot.p, pot.q), c) : 0,
         may = (x, h, z) => {
+          if (ok && !ok(x, h, z)) return false;
           const s = shoulderOf([x, h, z], 'stand', m.tall),
             p = rim(c, r, x, z);
           const no = (b) => b && !under(b, p) && (self.i === undefined || b.i !== self.i) && (self.id === undefined || b.of !== self.id);

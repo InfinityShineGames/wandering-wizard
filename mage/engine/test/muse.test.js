@@ -9,6 +9,7 @@ import { home } from './home.js';
 import { man } from './kit.js';
 import { ground } from './kit4.js';
 import { load } from '../0-land/load.js';
+import { living } from '../../scenes/84/ask.mjs';
 const { known: K, truth: B } = load('brook'),
   RAW = fs.readFileSync(new URL('./lived.json', import.meta.url));
 const go = (E, V, o) => {
@@ -116,4 +117,15 @@ test('제가 요새 거기 둔 것은 먼 살림에서 따로 떠오른다. 오�
       return w.mind(1).doing.key.at;
     };
   ok.deepEqual([to(600), to(4 * 3600)], [spot(mine), spot(bread)]);
+});
+test('먼 살림에 같은 것이 몇이나 있는지는 어림으로 안다: 하나 · 여섯 · 스물넷이면 앞날에 드는 것이 그만큼씩 준다. 셋이 넷이 된 것은 모를 수도 있다', () => {
+  const yams = (n) => Array.from({ length: n }, (_, i) => ['마', 0.6 - (i % 6) * 0.25, 0.6 + Math.floor(i / 6) * 0.2]),
+    cost = (n, me) => {
+      const { w } = yard({ hunger: 40, body: { cold: 0 }, me, knows: knows([]), first: den(yams(n)) });
+      return living(w);
+    };
+  const [none, one, six, many] = [0, 1, 6, 24].map((n) => cost(n, FAR)),
+    [none3, , six3, many3] = [0, 1, 6, 24].map((n) => cost(n, [3, 0, 4]));
+  ok.ok(none > one && one > six && six > many, [none, one, six, many].join(' '));
+  /* 곁에서 하나하나 본 것과 두 곱 안에서 맞는다 */ for (const [a, b] of [[none - six, none3 - six3], [none - many, none3 - many3]]) ok.ok(a > b / 2 && a < b * 2, `${a} ${b}`);
 });

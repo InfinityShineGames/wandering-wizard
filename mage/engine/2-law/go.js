@@ -72,7 +72,7 @@ export const make = (read, submit, truth) => {
           } else if (up > h) h = up;
         }
         if (inside && s > far) return stop(far);
-        if (h === null) return (inside && c >= 0 && !floorsOf(m, c).length) || stop(c < 0 ? s : Math.min(s, from.leave(a, b, y, c)));
+        if (h === null) return (inside && c >= 0 && (/* 제가 선 칸은 거기 있는 가구의 윗면이 보여도 제가 붙어 있는 데다 */ c === c0 || !floorsOf(m, c).length)) || stop(c < 0 ? s : Math.min(s, from.leave(a, b, y, c)));
         inside = false;
         /* 높이는 늘 그 칸의 것이다. 점은 눈에 띄게 달라질 때만 찍고, 턱에서는 넘기 앞과 뒤에 찍는다 */ if (Math.abs(h - last) > 0.04) {
           flush(s);

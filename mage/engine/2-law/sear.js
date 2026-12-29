@@ -5,6 +5,7 @@ import { HAND } from '../0-kernel/arm.js';
 import { dent, keen, lowOf, partAt, sinks, soaks } from '../0-kernel/harm.js';
 import { depth, nearest } from '../0-kernel/heat.js';
 import { GIVE, press } from '../0-kernel/force.js';
+import { STEP as PULL } from '../0-kernel/gist.js';
 import { exp, ln, pow } from '../0-kernel/num.js';
 import { aches, depth as dead, dies, fresh, rests, soak } from '../0-kernel/sear.js';
 import { spin } from '../0-kernel/shape.js';
@@ -191,7 +192,7 @@ export const make = (read, submit) => {
       if (big) dose[q.w] = (dose[q.w] ?? 0) + q.a * (u - q.u);
       /* 다 식었고 죽다 만 데도 없으면 여느 살이다 */ if (a > 1e-6 && (now[key] || v.L.some(bites) || v.D.some((d) => d > 0 && d < 1))) {
         if (!free(key)) held[q.w] = Math.min(1, (held[q.w] ?? 0) + a);
-        next[key] = { ...to, a, ...v, A: now[key] ? v.A : [], ...S, t: Math.max(q.t, end), /* 죽은 깊이는 이제의 살로 다시 잰다. 살이 달라진 것은 더 덴 것이 아니다 */ u: ((big ? u : q.u) * S.lead * Q.e) / (S.e * Q.lead), p: aches(v.F), /* 닿아 있는 살의 아픔이 그 1초에 오른 만큼. 때가 안 흘렀으면 0이다 */ j: now[key] ? Math.max(0, aches(v.F) - aches(v0.F)) : 0 };
+        next[key] = { ...to, a, ...v, A: now[key] ? v.A : [], ...S, t: Math.max(q.t, end), /* 죽은 깊이는 이제의 살로 다시 잰다. 살이 달라진 것은 더 덴 것이 아니다 */ u: ((big ? u : q.u) * S.lead * Q.e) / (S.e * Q.lead), p: aches(v.F), /* 닿아 있는 살의 아픔이 그 1초에 오른 만큼. 확 오른 것은 떼거나 덜 아파질 때까지 남는다: 못 물러난 살은 다음 초에도 물러나려 한다. 한 초에 한 번만 낸다(s 낸 초) */ ...((J) => ({ J, j: was[key]?.s === t ? 0 : J, s: t }))(now[key] ? Math.max(0, aches(v.F) - aches(v0.F), Math.min(was[key]?.J ?? 0, aches(v.F))) : 0) };
       }
     }
     const heat = Object.values(next);
@@ -204,7 +205,7 @@ export const make = (read, submit) => {
     }
     /* 이 초에 베인 데는 손을 떼었어도 그 초에는 아프다. 데인 데와 같다. 뗀 뒤라 더 밀어내지는 않는다 */ const just = Object.keys(push).filter((key) => !next[key] && push[key].t === t && push[key].p > 0);
     for (const key of just) next[key] = { ...push[key], j: 0 };
-    if (Object.keys(b.sear ?? {}).length || Object.keys(next).length || near || b.due) O.push(['bodies.sear', b.k, next, near || just.length || Object.keys(cuts).length ? t + 1 : due(heat, S, t)]);
+    if (Object.keys(b.sear ?? {}).length || Object.keys(next).length || near || b.due) O.push(['bodies.sear', b.k, next, near || just.length || Object.keys(cuts).length || heat.some((x) => 100 * x.J > PULL) ? t + 1 : due(heat, S, t)]);
     /* 벌써 상한 살은 또 상하지 않는다. 아픔은 닿아 있는 동안 따로 센다 */ for (const w in dose) O.push(['bodies.hurt', b.k, w, (100 - (b.wounds[w] ?? 0)) * (1 - exp(-dose[w])), 0]);
   };
   return {
