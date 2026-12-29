@@ -41,6 +41,7 @@ const HOUR = 3600,
   /* 맞아 보는 빠르기(m/s). 걷는 것부터 두 배씩 · 이만큼 앞에서 온다(m) */ SPEEDS = [1, 2, 4, 8, 16],
   RUNUP = 0.5;
 /* 두 시간 내내 오간다 */ const WALK = Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } }));
+export { BODY, EVE, POSES };
 const r3 = (v) => Math.round(v * 1000) / 1000;
 // 몸이 느끼는 것 모두. 한 번의 느낌은 여덟 칸으로 어림하지만, 물려받는 것은 수없이 겪어 고르게 난 값이라 칸보다 곱다. 그 고른 값을 칸에 넣기 앞의 느낌에서 바로 읽는다
 const feel = (w, k) => {
@@ -255,10 +256,10 @@ export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸
   // 땅의 하늘을 여러 날 그대로 산다. 저마다의 자세로 있는 네 몸이 한 시간마다 같은 몸으로 다시 시작해, 그동안의 하늘과 느낌이 달라진 만큼을 남긴다 [{ t 때, S 그때의 공기, seed, h 시각, sky 지각이 준 하늘, l 자세마다 }]
   // 누운 몸은 잠들면 자게 둔다: 졸림만은 되돌리지 않고 여러 날을 이어 간다
   // nights: 모두 저녁의 몸으로 누워서 열네 시간을 자 보는 판. 시작하는 때가 돌아가며 달라진다
-  const heavens = (days, seed, nights, /* 몇 시부터 */ from = 0) => {
+  const heavens = (days, seed, nights, /* 몇 시부터 */ from = 0, /* 하늘만 볼 때는 적게 세운다 */ poses = POSES) => {
     const walk = new Proxy([], { get: () => Array.from({ length: 100 }, (_, j) => ({ act: { do: 'go', path: [[j % 2 ? -6 : 6, 0, 6]] } })) }),
       /* 자 보는 판은 덜 졸린 몸과 더 졸린 몸 둘 */ own0 = (i) => (nights ? { ...EVE, sleepy: EVE.sleepy + (i ? 8 : -4) } : BODY),
-      who = POSES.slice(0, nights ? 2 : 4).map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { ...folk, dir: [1, 0], clad: WEAR, ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...own0(i), gut: 0 } })),
+      who = poses.slice(0, nights ? 2 : 4).map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { ...folk, dir: [1, 0], clad: WEAR, ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...own0(i), gut: 0 } })),
       w = world(who, [], { 1: [rest(1e9)], 2: [rest(1e9)], 3: [rest(1e9)], 4: nights ? [rest(1e9)] : walk }, { look: 1, seed, ground: ground(), think: () => 0, more: wilds({ t: from * HOUR, S: 1 }, []) }),
       { own } = w.bench,
       ks = who.map((_, i) => w.k(i + 1)),
