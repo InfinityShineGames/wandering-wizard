@@ -259,3 +259,15 @@ test('설계 6: 1m와 1.5m에서 와 함께 업으면 둘이 맞들고, 늦게 �
   };
   same([chase([0, 1], 0.9), chase([1, 0], 0.9), chase([0, 1], 0.3)], [true, true, false]);
 });
+test('쉬었다가 뻗은 손도 빈손이면 빈손인 줄 안다. 첫 몸짓일 때와 같고, 정말 있으면 쥐고 그다음까지 간다', () => {
+  const go = (lead, p) => {
+    const w = world([man(1, [-0.4, 0, 0])], BREAD, { 1: [[...lead, grip(p, '빵'), rest(3)]] });
+    w.run(8);
+    return w.did(1).map((d) => [d.do, !!d.no, d.got.reduce((s, g) => s + g.n, 0)]);
+  };
+  const none = [-1, 0, 0.4],
+    first = go([], none);
+  same(first[0], ['join', true, 0]);
+  /* 쉰 뒤에도, 거듭 쉰 뒤에도 같다 */ for (const lead of [[rest(1)], [rest(1), rest(2)]]) same(go(lead, none)[lead.length], first[0]);
+  same(go([rest(1)], [0, 0, 0]).slice(0, 3), [['rest', false, 0], ['join', false, 1], ['rest', false, 0]]);
+});

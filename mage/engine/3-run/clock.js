@@ -228,16 +228,11 @@ export const make = (W, minds, { strict } = {}) => {
       e.short = e.broke || e.no || short(h.act, p);
       /* 함께 세던 이는 여기서 끝난다. 이뤄졌으면 다음 칸으로, 끊겼으면 다시 고른다 */ if (e.mid) {
         const next = [e.k, h.list, h.i + 1, h.tag];
-        if (!e.short && h.list[h.i + 1] && ready(...next)) NEXT.push(next);
+        if (!e.short && h.list[h.i + 1]) NEXT.push(next);
         else tell.begin(e.k, null);
       }
     }
     return E;
-  };
-  // 차례의 다음 칸을 할 수 있나: 가리킨 것이 손이나 닿는 데에 있다. 제 뱃속은 늘 제게 있다
-  const ready = (k, list, i) => {
-    const c = list[i];
-    return isFeet(c) || !!c.feet || !c.act.what || !!c.act.what.gut || !!from.find(k, c.act.what) || !!from.pool(k, c.act.what);
   };
   const round = (v) => Math.round(v * 1000) / 1000;
   // 양이 있는 이어지는 몸짓이 그동안 한 만큼
@@ -428,7 +423,7 @@ export const make = (W, minds, { strict } = {}) => {
         continue;
       }
       const n = e.h.i + 1;
-      if (!e.short && e.h.list[n] && ready(e.k, e.h.list, n)) S.push([e.k, e.h.list, n, e.h.tag]);
+      /* 다룰 것이 거기 없어도 해 본다. 첫 몸짓처럼, 해 봐야 안 되는 줄 안다 */ if (!e.short && e.h.list[n]) S.push([e.k, e.h.list, n, e.h.tag]);
       else {
         tell.begin(e.k, null);
         wake.add(e.k);
