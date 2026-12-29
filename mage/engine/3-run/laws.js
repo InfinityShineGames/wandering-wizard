@@ -107,6 +107,7 @@ export const SLOW = [
 export const REACT = [
   ['slack', slack],
   ['fall', fall],
+  ['swim', swim],
   ['breath', breath],
   // 말과 사이:
   ['deed', deed],
