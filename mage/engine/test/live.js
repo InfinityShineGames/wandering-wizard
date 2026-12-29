@@ -32,8 +32,8 @@ export const live = (people, first, { force = {}, start, salt, saved, ground = {
     },
     judge: (m) => {
       const Q = left[key.get(m.me)];
+      /* 시킨 것의 마지막 묶음도 하는 동안에는 시킨 대로다. 다 하면 제가 고른다 */ if (m.doing?.what === '대본' && m.self.act && !m.why.done) return { keep: 1, why: '대본' };
       if (!Q?.length) return M.judge(m);
-      if (m.doing && m.self.act && !m.why.done) return { keep: 1, why: '대본' };
       m.why = {};
       m.doing = { what: '대본', key: {}, v: 0, acts: Q.shift(), t: m.t };
       return { acts: m.doing.acts, why: '대본' };
