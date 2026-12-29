@@ -1,6 +1,7 @@
 // 어디가 덮였다고 믿나. 제 기억에서 나온다
 import { between } from '../0-kernel/sight.js';
 import { gap } from './memory.js';
+import { once } from './once.js';
 // 머리 높이 · 지붕을 찾아보는 높이 · 지붕 밑을 짚어 보는 눈금(m). 잠정
 const HEAD = 1.7,
   SKY = 8,
@@ -30,12 +31,18 @@ export const make = (C, M, W) => {
     };
   })();
   // 가까운 지붕 밑 몇 곳
-  const roofs = (m, n = 3, far = 1.5) => {
+  const roofs = (m, n = 3, far = 1.5) => once(m, 'roofs ' + n + ' ' + far, () => {
     const L = ROOFS()
       .filter(([, i]) => m.on[i] === 1)
       .map(([p]) => [gap(m.self.p, p), p])
       .sort((a, b) => a[0] - b[0] || a[1][0] - b[1][0] || a[1][2] - b[1][2]);
-    return L.filter(([, p], i) => L.slice(0, i).every(([, q]) => gap(p, q) > far)).slice(0, n).map(([, p]) => p);
-  };
+    const R = [];
+    for (let i = 0; i < L.length && R.length < n; i++) {
+      let lone = 1;
+      for (let j = 0; j < i && lone; j++) if (!(gap(L[i][1], L[j][1]) > far)) lone = 0;
+      if (lone) R.push(L[i][1]);
+    }
+    return R;
+  });
   return { lid, roofs };
 };

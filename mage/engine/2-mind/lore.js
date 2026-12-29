@@ -208,7 +208,8 @@ export const make = (C, raw) => {
   };
   // 번호에서 다시 본다(저장된 앎에는 번호만 있다)
   const seen = (k) => {
-    if (!NEW.has(k)) {
+    let o = NEW.get(k);
+    if (!o) {
       const s = {};
       let v = Math.floor(k / MUCH / SPOT);
       if (v % STRANGE) s['?'] = (v % STRANGE) / STEP;
@@ -218,11 +219,12 @@ export const make = (C, raw) => {
         s[f] = (v % m) * step;
         v = Math.floor(v / m);
       }
-      NEW.set(k, near(NAMES[v], s, (1 << (k % MUCH)) / 8));
+      NEW.set(k, (o = near(NAMES[v], s, (1 << (k % MUCH)) / 8)));
     }
-    return NEW.get(k);
+    return o;
   };
-  const of = (i) => (i < L.length ? { base: i, sure: 1 } : seen(i - L.length));
+  const SELF1 = L.map((_, i) => ({ base: i, sure: 1 }));
+  const of = (i) => (i < L.length ? SELF1[i] : seen(i - L.length));
   // 물건 줄: 바탕마다
   const OF = new Map(),
     PAIR = new Map(),
@@ -310,6 +312,7 @@ export const make = (C, raw) => {
   }
   const NEAR = new Map([...BY].map(([i, L]) => [i, L.filter((o) => o.gap > 0).sort((a, b) => a.gap - b.gap)]).filter(([, L]) => L.length)),
     /* 몸에 닿아 있어 본 것. 아무 일 없었으면 비어 있다 */ TOUCH = new Map(lived.body.filter((r) => r.gap === 0 && !r.no).map((r) => [r.b, BY.get(r.b)?.find((o) => o.gap === 0)?.e ?? {}]));
+  const GAPS = new Map([...NEAR].map(([i, L]) => [i, Object.freeze(L.map((o) => o.gap))]));
   // 하늘 줄. 땅마다 여러 날을 살아 본 하늘과, 시각마다 하늘이 어땠던 몫
   const SKY = lived.skies ?? [{ sky: { light: 1 } }],
     /* 살아 본 날들: 시간마다 몇째 하늘이었나. 0시부터 */ RUN = lived.days ?? [],
@@ -446,6 +449,9 @@ export const make = (C, raw) => {
       for (const n of new Set([...Object.keys(a.e), ...Object.keys(b.e)])) e[n] = (a.e[n] ?? 0) * (1 - w) + (b.e[n] ?? 0) * w;
       return e;
     },
+    /* 겪은 줄에 나오는 느낌과 몸의 것 모두 */ whats: [...new Set(lived.body.flatMap((r) => [...(r.l ?? []), ...(r.late ?? [])].map((x) => x.what)))],
+    // beside 가 잇는 줄들 { touch 닿았을 때, L 거리마다 [{ gap, e }], far 여기부터는 안 미친다 }
+    rungs: (i) => ((j) => ({ touch: TOUCH.get(j), L: NEAR.get(j) ?? NONE, far: NEAR.has(j) ? farOf(NEAR.get(j).at(-1).gap) : 0 }))(of(i).base),
     // v(m/s)로 와서 부딪히면 한 번에 얼마나. 잰 빠르기 사이는 이어 세고, 더 빠르면 가장 빨리 맞아 본 것만큼. 맞아 본 적 없으면 null
     struck: (i, v) => {
       const L = HIT.get(of(i).base);
@@ -465,7 +471,7 @@ export const make = (C, raw) => {
     // 몸에 닿아 있어 본 것이면 그때 달라지던 것, 아니면 undefined
     touch: (i) => TOUCH.get(of(i).base),
     // 곁에 있어 본 거리들
-    gaps: (i) => (NEAR.get(of(i).base) ?? []).map((o) => o.gap),
+    gaps: (i) => GAPS.get(of(i).base) ?? NONE,
     // 깔고 누웠을 때(under) · 덮고 누웠을 때(over) 한 시간에 얼마씩
     // 고인 것이면 그 속에 눕는 것이다. 얼마나 깊은지(d)와 자세를 대면 거기까지
     laid: (i, how, d, pose = 'lie') => (BY.get(of(i).base) ?? []).find((o) => o[how])?.e ?? (how === 'under' ? sunk(of(i).base, pose, d) : null),

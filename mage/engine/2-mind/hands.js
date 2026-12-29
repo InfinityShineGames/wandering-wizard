@@ -3,7 +3,7 @@ import { LAY, ROUND, ASIDE, SPARE } from './ahead.js';
 import { BITES } from './recall.js';
 import { gap } from './memory.js';
 import { once } from './once.js';
-import { boxOf, facing, moved, overlap } from '../0-kernel/shape.js';
+import { boxOf, facing, meets, moved, overlap } from '../0-kernel/shape.js';
 import { bodyShape } from '../0-kernel/body.js';
 export const make = (C, W, X, R, B, F) => {
   const A = C.lore;
@@ -11,19 +11,25 @@ export const make = (C, W, X, R, B, F) => {
   const { base, things, wide, boxes, off } = B;
   const { flows, kin, gaps } = R;
   const toward = (m, p, d) => aside(p, m.self.p, d);
-  const take = (m, s, n = 1) => {
-    const P = W.reach(m, s.p, s);
+  // 그것에 손이 닿는 데까지의 길. 한 번 고르는 동안 같은 데서 같은 것까지는 하나다. 길이 없으면 왜 없는지를 다시 적게 또 묻는다
+  const reach = (m, s) => {
+    const G = once(m, 'ways', () => new Map()),
+      P = G.get(s) ?? W.reach(m, s.p, s);
+    if (P) G.set(s, P);
+    return P;
+  };
+  const take = (m, s, n = 1, P = reach(m, s)) => {
     return P && [...X.free(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what: { p: s.p, like: s.like }, n } }];
   };
   // 그것을 쥔 뒤에 이어서 할 것까지가 한 일이다. 쥐기만 하고 다시 고르면, 쥐려고 놓은 것과 쥔 것을 번갈아 고른다. next 그것을 쥐고 거기 선 몸으로 이어 갈 차례
   const taken = (m, s, n, next) => {
-    const P = W.reach(m, s.p, s);
+    const P = reach(m, s);
     if (!P) return null;
     const p = P.at(-1) ?? m.self.p,
       q = { ...m, self: { ...m.self, pose: 'stand', p, hands: [{ ...s.look, like: s.like, n }] } };
     once(q, 'things', () => [{ ...s, hand: 0, p, n }, ...things(m).filter((o) => o !== s && o.hand === undefined)]);
     const rest = next(q);
-    return rest && [...take(m, s, n), ...rest];
+    return rest && [...take(m, s, n, P), ...rest];
   };
   // 무엇을 거기로. f 위나 곁, 없으면 사는 데. 끝까지 갈 길이 있을 때만 나선다
   const bring = (m, h, a, f, over) => {
@@ -51,18 +57,18 @@ export const make = (C, W, X, R, B, F) => {
           p = [x, C.y(x, z) ?? e[1], z],
           L = boxes({ like, p });
         /* 놓아 보니 안 되던 데다 */ if (X.sour(m, 'lay', p)) continue;
-        if (!near.some((q) => boxes(q).some((y) => L.some((b) => overlap({ ...b, c: [b.c[0], y.c[1], b.c[2]] }, y) > 0)))) return p;
+        if (!near.some((q) => boxes(q).some((y) => L.some((b) => meets(b, y))))) return p;
       }
     return null;
   };
   // 그것을 집어 빈 바닥에 내려놓는다. from 이 있으면 그 남에게서 치우는 것이라, 쥐고 더 가서 놓는 것까지 견준다 { at 거기 서서, to 놓을 데, acts }. 그려 본 것과 하는 것이 한 군데다
   // cost(e, at, to) e 에서 집어 at 에 서서 to 에 놓으면 드는 것. 가장 덜 드는 데부터, 갈 수 있는 데를 고른다
   const shift = (m, s, from, cost) => {
-    const P = W.reach(m, s.p, s),
+    const P = reach(m, s),
       e = P?.at(-1) ?? m.self.p;
     if (!P) return null;
     const lay = (to) => ({ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: to }, ...(s.n > 1 ? { n: s.n } : {}) } });
-    if (!from) return ((to) => to && { at: e, to, acts: [...take(m, s, s.n), lay(to)] })(spare(m, s.like, e, s.p));
+    if (!from) return ((to) => to && { at: e, to, acts: [...take(m, s, s.n, P), lay(to)] })(spare(m, s.like, e, s.p));
     /* 얼마나 더 가나: 그것이 곁에 있으면 어떻더라고 아는 거리들만큼. 어디에 설지는 거기서 바깥쪽 바로 앞에 놓는다고 치고 견준다 */ const out = (at) => at.map((v, i) => 2 * v - from[i]),
       L = [e, ...gaps(m, s.kin).filter((r) => r > 0).flatMap((r) => ROUND.map(([c, d]) => [e[0] + r * c, C.y(e[0] + r * c, e[2] + r * d), e[2] + r * d]).filter((q) => q[1] !== null && q[1] !== undefined))]
         .map((at) => ({ at, v: cost(e, at, aside(at, out(at), SPARE[0])) }))
@@ -70,7 +76,7 @@ export const make = (C, W, X, R, B, F) => {
     for (const { at } of L) {
       const to = spare(m, s.like, at, out(at));
       if (!to) continue;
-      if (at === e) return { at, to, acts: [...take(m, s, s.n), lay(to)] };
+      if (at === e) return { at, to, acts: [...take(m, s, s.n, P), lay(to)] };
       const acts = taken(m, s, s.n, (q) => ((R) => R && [...X.go(q, R), lay(to)])(W.near(q, at, 0.35)));
       if (acts) return { at, to, acts };
     }

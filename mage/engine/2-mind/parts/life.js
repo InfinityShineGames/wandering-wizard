@@ -37,14 +37,14 @@ export const make = (C, M, W, X) => {
   // 남이 거기 그대로 있으면 드는 것. 남의 몸도 내 몸으로 재고, 위하는 만큼 내 것이다. T 인 채로 n 분, 그 뒤로 U
   const theirs = (m, T, U = T, n = 0) =>
     near(m).reduce((s, { q, w }) => {
-      const { cost, lasting, sk } = tally(m),
-        e = (S) => rates(m, S, q.p, q.pose, sk, { free: 1 }),
+      const { cost, rows: { lasting }, sk } = tally(m),
+        e = (S) => once(m, 'near ' + q.p.join() + q.pose + ' ' + V.num(S), () => rates(m, S, q.p, q.pose, sk, { free: 1 })),
         k = Math.min(n, SPAN / 60);
       return s + w * cost([...lasting(q.p, q.pose, e(T), 0, k), ...lasting(q.p, q.pose, e(U), k, SPAN / 60 - k)]);
     }, 0);
   // 저것 q 를 e 에서 집어 at 에 서서 to 에 놓으면, 돌아볼 때까지 거기 있는 나와 곁의 남에게 드는 것. 저에게 올 것과 남에게 올 것을 한 저울에 세고, 거기까지 쥐고 걷는 것을 더한다. 놓을 데를 고를 때만 쓴다
   const beset = (m, T, q, e, at, to) => {
-    const { cost, lasting, sk, hold } = tally(m),
+    const { cost, rows: { lasting }, sk, hold } = tally(m),
       U = once(m, 'less ' + T.indexOf(q), () => T.filter((t) => t.s !== q.s)),
       be = (p, pose) => cost(lasting(p, pose, rates(m, U, p, pose, sk, { free: 1, extra: { kin: q.kin, s: { ...q.s, p: to } } }), 0, SPAN / 60)),
       far = walk(m, e, at);
@@ -52,7 +52,7 @@ export const make = (C, M, W, X) => {
   };
   // 거기 가 서 있으면 여기 이대로보다 더 드는 것. 남에게 가는 일도 거기서 데고 얼 것을 안다
   X.worse = (m, p) => {
-    const { cost, lasting, sk, T } = tally(m),
+    const { cost, rows: { lasting }, sk, T } = tally(m),
       be = (q, pose) => cost(lasting(q, pose, rates(m, T, q, pose, sk, { free: 1 }), 0, SPAN / 60));
     return Math.max(0, be(p, 'stand') - be(m.self.p, m.self.pose));
   };
@@ -134,7 +134,7 @@ export const make = (C, M, W, X) => {
   };
   const cand = (m, x0) => {
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
-      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S, R0, AS, here, lasting, at, F, ALL_G, cap, O, rule, owe, cost, most, gain, late, pace, hold, luck, ahead } = tally(m),
+      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S, R0, AS, rows: { here, lasting }, at, F, ALL_G, cap, O, rule, owe, cost, most, gain, late, pace, hold, luck, ahead } = tally(m),
       wait = [],
       /* 느낌 g 가 안 하면 a, 하면 b 일 때 { win 나을 만큼, mark 하고 나면 있을 만큼 } */ hope = (g, a, b) => ((y) => ({ win: whole(g, cap(a)) - y, mark: y }))(whole(g, cap(b))),
       /* 거기서 그 자세가 안 됐던 만큼 더 드는 것 */ balks = (pose, q) => (pose === m.self.pose ? 0 : v * HAND * (X.odds(m, pose === 'stand' ? 'up' : 'pose', q) - 1)),
@@ -152,16 +152,15 @@ export const make = (C, M, W, X) => {
       m.hunt = { ...m.hunt, [g]: { min: Math.round(100 * (h.min + (m.t - from) / 60)) / 100, /* 나설 때 알던 것보다 는 만큼 찾은 것이다 */ got: h.got + (h.t === null || !(h.t >= m.doing.t) ? Math.min(1, Math.max(0, ways(m, T, g, p).length - m.doing.hunt.had)) : 0), /* 안 본 지 이만큼 된 데를 다시 봤다 */ saw: Math.round((h.saw ?? 0) + (m.doing.hunt.k === undefined || m.been[m.doing.hunt.k] >= m.doing.t ? Math.min(DAY, m.doing.hunt.old) : 0)), t: m.t } };
     }
     /* 이루기: 무엇을 무엇에 댄다. 앞으로 드는 것이 주는 만큼. 언제 하느냐에 따라 다르므로 가장 나은 때에서 이르거나 늦는 만큼이 잃는 것이다 */ const K = new Map();
-    for (const o of moves(m, T)) {
+    for (const o of once(m, 'moves', () => moves(m, T))) {
       const nu = kind(o.key, ...(o.sets ?? []), ...(only ? T.filter((t) => t.p === o.at).map((t) => t.s) : []));
       if (!nu) continue;
       /* 늦으면 못 하는 때(by)는 어림이므로 그보다 조금 앞까지 */ const end = (o.by ?? Infinity) * SAFE - o.min,
         at = [...WHEN.filter((t) => t === 0 || t < end), ...(end > 0 && end < 1e6 ? [end] : [])],
         /* 나르는 동안은 쥐고 있다. 흐르는 것은 담아 나른다 */ carry = A.grips(o.kin[0]) ? hold(o.kin[0], HAND + walk(m, o.go ?? o.at, o.end ?? o.at)) : 0,
         gain = at.map((t) => {
-          const N = o.after(t);
-          const U = N && world(m, N);
-          return N ? -carry + Z.sum - living(m, U).sum + theirs(m, T) - theirs(m, T, U, t + o.min) - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key) : 0;
+          /* 그렇게 한 앞날은 한 번 고르는 동안 한 번만 센다 */ const w = (o.life ??= new Map()).get(t) ?? ((N) => ((r) => (o.life.set(t, r), r))(N ? ((U) => ({ s: living(m, U).sum, a: theirs(m, T), b: theirs(m, T, U, t + o.min) }))(world(m, N)) : {}))(o.after(t));
+          return w.s === undefined ? 0 : -carry + Z.sum - w.s + w.a - w.b - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key);
         }),
         top = Math.max(...gain);
       if (!(top > 0)) continue;
@@ -304,7 +303,7 @@ export const make = (C, M, W, X) => {
   };
   // 어디로 찾아 나설까. 아는 데는 안 본 지 오래될수록, 안 가 본 데는 하루치만큼 새것이 있을 줄 안다. 있을 만큼 곱한 덕에서 걷는 수고를 뺀 것이 값이다
   const seek = (m, x, g) => {
-    const { p, v, R0, lasting, gain, late, pace } = tally(m),
+    const { p, v, R0, rows: { lasting }, gain, late, pace } = tally(m),
       E = X.edge(m).filter((q) => !X.sour(m, 'way', q.p)),
       at = (D) => (t) => lasting(p, 'stand', R0, t, D),
       had = ways(m, once(m, 'world', () => world(m, things(m))), g, p).length,

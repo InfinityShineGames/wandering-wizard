@@ -57,7 +57,11 @@ export const make = (C, M, X, R) => {
   const BOX = new WeakMap();
   const boxes = (s) => BOX.get(s) ?? BOX.set(s, C.placed(s.i !== undefined ? C.first[s.i] : s, s.p, s.q)).get(s);
   const SIZE = new Map();
-  const size = (s) => SIZE.get(s.like) ?? SIZE.set(s.like, C.form({ like: s.like })).get(s.like);
+  const size = (s) => {
+    let o = SIZE.get(s.like);
+    if (o === undefined) SIZE.set(s.like, (o = C.form({ like: s.like })));
+    return o;
+  };
   const wide = (s) => size(s).wide;
   /* 같은 두 것의 틈은 한 번만 잰다. 그려 본 앞날마다 거의 다 그대로 있는 것들이다 */ const GAPS = new WeakMap();
   const between = (a, b) => {
@@ -69,11 +73,15 @@ export const make = (C, M, X, R) => {
   const ME = C.form({ like: C.body });
   const off = (s, p) => {
     const F = size(s),
-      q = s.q,
-      d = [p[0] - s.p[0], Math.max(p[1], Math.min(p[1] + ME.hi[1], s.p[1])) - s.p[1], p[2] - s.p[2]],
-      l = q ? spin([-q[0], -q[1], -q[2], q[3]], d) : d,
-      o = l.map((v, i) => Math.max(0, F.lo[i] - v, v - F.hi[i]));
-    return Math.max(0, Math.sqrt(o[0] * o[0] + o[1] * o[1] + o[2] * o[2]) - ME.hi[0]);
+      q = s.q;
+    let x = p[0] - s.p[0],
+      y = Math.max(p[1], Math.min(p[1] + ME.hi[1], s.p[1])) - s.p[1],
+      z = p[2] - s.p[2];
+    if (q && (q[0] || q[1] || q[2])) [x, y, z] = spin([-q[0], -q[1], -q[2], q[3]], [x, y, z]);
+    x = Math.max(0, F.lo[0] - x, x - F.hi[0]);
+    y = Math.max(0, F.lo[1] - y, y - F.hi[1]);
+    z = Math.max(0, F.lo[2] - z, z - F.hi[2]);
+    return Math.max(0, Math.sqrt(x * x + y * y + z * z) - ME.hi[0]);
   };
   // 겪은 줄 r 처럼 대어 있나. 줄의 over 는 b 를 a 위에 얹은 것이다. 겪어 본 틈보다 조금 더 먼 데까지는 같은 일이 나는 줄로 여긴다
   const laid = (m, a, b, r) => (r.put.over ? over(b, a) : !over(b, a) && !over(a, b) && (between(a, b) <= r.put.gap + SLACK || /* 물가의 물은 한 점이 아니다. 그 물에 들어 있으면 닿은 것이다 */ (!!b.shore && a.p[1] < (C.y(a.p[0], a.p[2]) ?? 0) + C.land.deep(m, a.p[0], a.p[2]) - 0.02)));

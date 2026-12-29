@@ -35,7 +35,7 @@ export const make = (C, M, W) => {
     KNEW.set(key, A);
     return A;
   };
-  const aware = (m, c) => m.when[c] !== undefined || knew(m)[c] === 1;
+  const aware = (m, c) => m.when[c] !== undefined || once(m, 'knew', () => knew(m))[c] === 1;
   // 가는 데 드는 것: 멀수록, 지칠수록, 게으를수록, 어두울수록. 지금 엔진의 식
   const cost = (m, d, dark) => d * (0.052 - 0.028 * m.nature.부지런 + 0.13 * x15(m.self.g.tired / 100)) + dark * d * (0.03 + 0.15 * m.nature.겁);
   // 물가마다 2m 안의 다른 물가들
