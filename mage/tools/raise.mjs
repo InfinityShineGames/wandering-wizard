@@ -4,18 +4,22 @@
 //   모두를 한 번씩 겪으면 곧바로 써 넣고(바로 쓸 수 있다), 하늘과 몸과 우연을 바꿔 N번까지 겪으며 고쳐 넣는다. 안 대면 세 번. 고르게 난 것은 더 안 겪는다
 //   끊겨도 겪은 몫은 run/raise 에 남고, 다시 부르면 이어서 한다. N초만 하고 멈출 수도 있다. 법칙이나 재는 길이 바뀌면 남은 것을 안 쓰고 처음부터 한다
 //   node tools/raise.mjs <땅> again 것=마,돌   그 몇 가지만 겪어 run/raise/<땅>-few.json 에 쓴다. 도구가 도는지 볼 때
+//   node tools/raise.mjs rooms again 것=판돌,물 [몸=아이]   장면 방(rooms/things.js)의 것을 겪는다. 몸을 대면 그 몸(rooms/people.js)으로 겪는다. 엮어 넣는 것은 rooms/gather.mjs
 //   겪은 때의 법칙 지문도 함께 적는다(engine/test/stamp.js)
 // 무엇을 무엇에 댈지, 어떤 모습이 있는지, 어떤 하늘이 있는지를 사람이 고르지 않는다. 땅의 하늘을 여러 날 살고, 그 하늘 아래 젖고 타고 썩어 본 것을 묶음마다 서로 댄다
 // 한 번에 한 가지로 나지 않는 일은 하늘과 몸과 우연을 바꿔 여러 번 겪어, 고르게 난 만큼과 몇 번 겪었는지(runs)를 적는다. 겪은 대로 적으므로 틀리게 알 수도 있다
 // 재질의 숫자는 묶을 때만 쓰고, 적는 것은 모두 지각이 준 값이다
 import { world, man, rest } from '../engine/test/kit.js';
 import { wild, ground } from '../engine/test/kit4.js';
-import { load } from '../engine/0-land/load.js';
+import { load as open } from '../engine/0-land/load.js';
+import { roomland } from '../rooms/things.js';
+import { BODY as FOLK } from '../rooms/people.js';
 import { boxOf, bounds } from '../engine/0-kernel/shape.js';
 import { changed, likesOf, stamp } from '../engine/test/stamp.js';
 import { pains } from '../engine/0-kernel/harm.js';
 import { clock, felt as drowse } from '../engine/0-kernel/sleep.js';
 import { apart, many, NOTCH, rough, skiesOf, weigh } from '../engine/2-mind/lore.js';
+/* 땅의 이름이 rooms 이면 장면 방의 물건까지 있는 땅이다 */ const load = (land) => (land === 'rooms' ? roomland() : open(land));
 const HOUR = 3600,
   DAY = 24 * HOUR,
   NIGHT = 14 * HOUR,
@@ -49,7 +53,7 @@ const nap = (T) => {
     e = T.find(([t, l]) => t > a && !l.sleeps)?.[0];
   return a === undefined ? {} : { sleep: [a, (e ?? NIGHT) - a] };
 };
-export const make = (land, only) => {
+export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸 */ folk = {}) => {
   const { known: K, truth: B } = load(land),
     size = (n) => {
       const k = K.kinds[n];
@@ -109,7 +113,7 @@ export const make = (land, only) => {
       side = b && !on ? spot()[0] : 0;
     if (b && !on) at(b, spot());
     /* 손이 닿을 만한 데 앉아서 지켜본다. 냄새는 가까이에서만 난다 */ const eye = me ? [0, deep ? -deep - 0.05 : 0, 0] : [0, 0, Math.max(ra.z ?? ra.r, b ? (size(b.like).z ?? size(b.like).r) : 0) + 0.5],
-      w = world([man(1, eye, { dir, ...(me ? { clad: on ? [{ kind: b.like, s: { ...b.s } }] : (a.clad ?? WEAR) } : { at: { pose: 'sit' } }), body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), ...(me && put.over ? [{ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: [0, 0.3, 0] } } }] : []), rest(1e7)]] }, { look: 1, seed: air.seed, ground: pond(pool, deep), think: () => 0, more: wilds(air, S, pool) }),
+      w = world([man(1, eye, { ...folk, dir, ...(me ? { clad: on ? [{ kind: b.like, s: { ...b.s } }] : (a.clad ?? WEAR) } : { at: { pose: 'sit' } }), body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), ...(me && put.over ? [{ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: [0, 0.3, 0] } } }] : []), rest(1e7)]] }, { look: 1, seed: air.seed, ground: pond(pool, deep), think: () => 0, more: wilds(air, S, pool) }),
       { own, sub } = w.bench,
       T = own.things.read,
       I = T.all().filter((o) => o.kind !== '사람' && o.at.worn === undefined).map((o) => o.k),
@@ -235,7 +239,7 @@ export const make = (land, only) => {
   const palm = (a, b, at = 0.5) => {
     const like = a.like,
       F = b ? [{ kind: b.like, at: { p: [-0.5, 0, 0] } }] : [{ kind: like, ...(a.n ? { n: a.n } : {}), at: { p: [0.5, 0, 0] } }],
-      w = world([man(1, [0, 0, 0], { dir: [1, 0], body: { gut: 0 } })], F, { 1: [b ? [{ act: { do: 'join', how: 'lay', what: { p: IN, like }, to: { in: { p: [-0.5, 0, 0], like: b.like } } }, for: 60 }, rest(1e7)] : [{ act: { do: 'join', how: 'grip', what: { p: [0.5, size(like).h * at, 0], like }, n: 1 }, for: 30 }, rest(1e7)]] }, { ground: pond(b && like), more: wilds(STILL, [{ s: { ...(b ?? a).s } }], 1) }),
+      w = world([man(1, [0, 0, 0], { ...folk, dir: [1, 0], body: { gut: 0 } })], F, { 1: [b ? [{ act: { do: 'join', how: 'lay', what: { p: IN, like }, to: { in: { p: [-0.5, 0, 0], like: b.like } } }, for: 60 }, rest(1e7)] : [{ act: { do: 'join', how: 'grip', what: { p: [0.5, size(like).h * at, 0], like }, n: 1 }, for: 30 }, rest(1e7)]] }, { ground: pond(b && like), more: wilds(STILL, [{ s: { ...(b ?? a).s } }], 1) }),
       T = w.bench.own.things.read,
       inn = () => (b ? T.in(T.all().find((o) => o.kind === b.like).k).reduce((s, o) => s + (o.kind === like ? o.n : 0), 0) : 0);
     w.run(60);
@@ -253,7 +257,7 @@ export const make = (land, only) => {
   const heavens = (days, seed, nights) => {
     const walk = new Proxy([], { get: () => Array.from({ length: 100 }, (_, j) => ({ act: { do: 'go', path: [[j % 2 ? -6 : 6, 0, 6]] } })) }),
       /* 자 보는 판은 덜 졸린 몸과 더 졸린 몸 둘 */ own0 = (i) => (nights ? { ...EVE, sleepy: EVE.sleepy + (i ? 8 : -4) } : BODY),
-      who = POSES.slice(0, nights ? 2 : 4).map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { dir: [1, 0], clad: WEAR, ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...own0(i), gut: 0 } })),
+      who = POSES.slice(0, nights ? 2 : 4).map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { ...folk, dir: [1, 0], clad: WEAR, ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...own0(i), gut: 0 } })),
       w = world(who, [], { 1: [rest(1e9)], 2: [rest(1e9)], 3: [rest(1e9)], 4: nights ? [rest(1e9)] : walk }, { look: 1, seed, ground: ground(), think: () => 0, more: wilds({ t: 0, S: 1 }, []) }),
       { own } = w.bench,
       ks = who.map((_, i) => w.k(i + 1)),
@@ -660,25 +664,32 @@ const main = async ([land, how, ...rest]) => {
     { createHash } = await import('node:crypto'),
     hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12),
     /* 도구가 도는지만 볼 때: 것=마,나뭇가지 몇 가지만 겪어 run/raise 에 써 둔다 */ FEW_LIKES = rest.find((x) => x.startsWith('것='))?.slice(2).split(','),
-    F = new URL(FEW_LIKES ? `../run/raise/${land}-few.json` : how === 'all' ? `../engine/0-land/${land}/lived.json` : '../engine/test/lived.json', import.meta.url),
-    D = new URL(`../run/raise/${land}-${FEW_LIKES ? 'few' : how}/`, import.meta.url),
+    /* 제 몸으로 겪는다. 물건끼리의 일은 누가 보든 같으므로 다른 몸은 몸에 대는 것만 한다 */ WHO = rest.find((x) => x.startsWith('몸='))?.slice(2),
+    /* 이것들은 벌써 겪었다: 몸에 대는 것과 저희끼리 대는 것을 다시 하지 않는다 */ HAD = rest.find((x) => x.startsWith('겪은것='))?.slice(4).split(','),
+    TAG = FEW_LIKES ? `${land}-few${WHO ? '-' + WHO : ''}` : null,
+    F = new URL(FEW_LIKES ? `../run/raise/${TAG}.json` : how === 'all' ? `../engine/0-land/${land}/lived.json` : '../engine/test/lived.json', import.meta.url),
+    D = new URL(`../run/raise/${TAG ?? `${land}-${how}`}/`, import.meta.url),
     read = (u) => (fs.existsSync(u) ? JSON.parse(fs.readFileSync(u, 'utf8')) : null),
     old = read(F),
     { known: K, truth: B } = load(land),
     /* 겪던 것들 가운데 지금도 있는 것과, 겪게 하는 데 쓰는 것(불씨가 되는 것과 타고 남는 것) */ only = how === 'all' && !FEW_LIKES ? undefined : [...new Set([...(FEW_LIKES ?? likesOf(old, land)), ...B.embers.map((e) => K.first[e.of].kind), K.cinder])].filter((n) => K.kinds[n]),
-    law = stamp(land, only ?? likesOf({ law: { all: 1 } }, land)),
+    print = () => stamp(land, only ?? likesOf({ law: { all: 1 } }, land), load(land)),
+    law = print(),
     /* 재는 길과 모습의 자가 바뀌어도 다시 한다 */ id = hash(JSON.stringify([law, only]) + fs.readFileSync(new URL(import.meta.url), 'utf8') + [apart, many, rough, skiesOf, weigh].join('')),
     [part, ways] = (rest.find((x) => /^\d+\/\d+$/.test(x)) ?? '/').split('/').map(Number),
     /* 이만큼(초)만 하고 멈춘다. 다시 부르면 이어서 한다 */ LIMIT = 1000 * parseInt(rest.find((x) => /^\d+초$/.test(x)) ?? '1000000초'),
     t0 = Date.now(),
-    got = (n) => ((o) => (o?.id === id ? o.v : null))(read(new URL(n + '.json', D))),
+    /* 물건의 모습은 누가 겪든 같다. 다 자란 몸이 얻어 둔 것을 쓴다 */ got = (n) => ((o) => (o?.id === id ? o.v : null))(read(new URL(n + '.json', WHO && n[0] === 's' ? new URL(`../run/raise/${land}-few/`, import.meta.url) : D))),
     put = (n, v, err) => {
       fs.writeFileSync(new URL(n + '.tmp', D), JSON.stringify({ id, v, ...(err ? { err } : {}) }));
       fs.renameSync(new URL(n + '.tmp', D), new URL(n + '.json', D));
     };
   fs.mkdirSync(D, { recursive: true });
-  const R = make(land, only),
+  if (WHO && !FOLK[WHO]) throw new Error('없는 몸: ' + WHO);
+  const R = make(land, only, FOLK[WHO]),
     G = R.groups(),
+    OLD1 = new Set(HAD ? G.filter((g) => g.all.some((n) => HAD.includes(n))).map((g) => g.key) : []),
+    old1 = (g) => OLD1.has(g),
     span = (n, f) => Array.from({ length: n }, (_, i) => f(i)),
     lives = () => span(LIVES, (i) => got(`h${i}`)).flat(),
     sky = () => gather(lives(), span(2, (i) => got(`n${i}`)).flat()),
@@ -700,10 +711,11 @@ const main = async ([land, how, ...rest]) => {
           pairs = (f) => () => {
             const S = all(),
               C = chunks(S);
-            return S.flatMap((o, i) => (o.pair && !R.soaks(o.like) ? C.flatMap((q, c) => (f(!!o.fire, q.fire) ? [`t${i}_${c}.${n}`] : [])) : []));
+            if (WHO) return [];
+            return S.flatMap((o, i) => (o.pair && !R.soaks(o.like) ? C.flatMap((q, c) => (f(!!o.fire, q.fire) && !(old1(o.g) && old1(q.g)) ? [[q.fire ? 0 : 1, `t${i}_${c}.${n}`]] : [])) : [])).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
           };
         /* 쓸모가 큰 것부터: 몸에 닿는 것, 무엇에 불이나 물을 대면 되는 것과 불을 덮는 것, 불끼리 */ return [
-          { name: `${n + 1}판 몸`, n, jobs: () => [`bare.${n}`, ...all().flatMap((_, i) => [`b${i}.${n}`, ...(n ? [] : [`a${i}.0`, `p${i}.0`])])], run },
+          { name: `${n + 1}판 몸`, n, jobs: () => [`bare.${n}`, ...all().flatMap((o, i) => (old1(o.g) ? [] : [`b${i}.${n}`, ...(n ? [] : [`a${i}.0`, `p${i}.0`])]))], run },
           { name: `${n + 1}판 대어 보기`, n, jobs: pairs((a, b) => !(a && b)), run },
           { name: `${n + 1}판 불끼리`, n, jobs: pairs((a, b) => a && b), run },
         ];
@@ -728,10 +740,10 @@ const main = async ([land, how, ...rest]) => {
   if (ways) return mine(STAGE[part]);
   // 여태 겪은 것으로 엮어 넣는다
   const tie = (n) => {
-    if (changed(law, stamp(land, only ?? likesOf({ law: { all: 1 } }, land))).length) throw new Error('겪는 동안 법칙이 바뀌었다. 다시 한다');
+    if (changed(law, print()).length) throw new Error('겪는 동안 법칙이 바뀌었다. 다시 한다');
     const S = all(),
       { skies, weigh: ws, days, body } = sky(),
-      P = (c) => S.flatMap((_, i) => got(`${c}${i}.0`)),
+      P = (c) => S.flatMap((_, i) => got(`${c}${i}.0`) ?? []),
       A = airs(lives()),
       smells = S.map((a) => sniffs(R, a, span(3, (i) => [A.day(i), A.night(i)]).flat())),
       look = work(R, S, A, []).look.map((l, i) => ((smell) => ({ ...l, ...(Object.keys(smell).length ? { smell } : {}) }))(reek(smells[i]))),
@@ -767,7 +779,7 @@ const main = async ([land, how, ...rest]) => {
     const todo = () => st.jobs().filter((x) => !got(x)),
       before = todo().length,
       t1 = Date.now();
-    if (before) await Promise.all(span(n, () => new Promise((go) => spawn(process.execPath, [new URL(import.meta.url).pathname, land, how, `${k}/${n}`, `${TIMES}번`, ...(FEW_LIKES ? ['것=' + FEW_LIKES] : []), `${Math.max(1, Math.round((LIMIT - (Date.now() - t0)) / 1000))}초`], { stdio: 'inherit' }).on('close', go))));
+    if (before) await Promise.all(span(n, () => new Promise((go) => spawn(process.execPath, [new URL(import.meta.url).pathname, land, how, `${k}/${n}`, `${TIMES}번`, ...rest.filter((x) => /^(것|몸|겪은것)=/.test(x)), `${Math.max(1, Math.round((LIMIT - (Date.now() - t0)) / 1000))}초`], { stdio: 'inherit' }).on('close', go))));
     const left = todo();
     console.log(`${land} ${st.name}: 몫 ${st.jobs().length} · 이번에 ${before - left.length} · 남음 ${left.length} · ${Math.round((Date.now() - t1) / 1000)}초`);
     for (const f of fs.readdirSync(D)) if (f.endsWith('.' + process.pid)) fs.unlinkSync(new URL(f, D));
