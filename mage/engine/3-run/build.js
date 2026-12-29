@@ -1,6 +1,8 @@
 // 땅 하나로 세계를 세운다. 번호를 매기고, 놓인 것마다 무엇 위에 놓였는지를 정하고, 사람의 몸을 놓는다
 import { number } from '../0-kernel/rand.js';
-import { bodyShape } from '../0-kernel/body.js';
+import { bodyShape, HOLDS } from '../0-kernel/body.js';
+import { born as bodied } from '../0-kernel/flesh.js';
+import { TURNED } from '../0-kernel/gut.js';
 import { warmed } from '../0-kernel/blood.js';
 import { facing } from '../0-kernel/shape.js';
 import { wire } from './wire.js';
@@ -64,17 +66,21 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
     L.forEach((q, i) => {
       const k = number(salt, '몸', q.key),
         bed = q.at.bed === undefined ? null : no[q.at.bed],
-        pose = q.at.pose ?? (bed ? 'lie' : 'stand');
+        pose = q.at.pose ?? (bed ? 'lie' : 'stand'),
+        sex = q.sex ?? known.faces?.[q.face ?? i]?.sex,
+        age = q.age ?? known.faces?.[q.face ?? i]?.age ?? 30,
+        flesh = bodied(truth.mats[known.kinds[known.body].mat].of, from.flesh.lives(), { kg: q.kg, tall: q.tall, age, sex, hunger: q.body.hunger, thirst: q.body.thirst });
       own.bodies.do.add({
         k,
         key: q.key,
         face: q.face ?? i,
         voice: q.face ?? i,
-        sex: q.sex ?? known.faces?.[q.face ?? i]?.sex,
-        age: q.age ?? known.faces?.[q.face ?? i]?.age ?? 30,
+        sex,
+        age,
         tall: q.tall,
         strong: q.strong / 12,
-        g: { hunger: q.body.hunger, thirst: q.body.thirst, tired: q.body.tired, sleepy: q.body.sleepy, full: q.body.gut ?? 0, dirt: q.body.dirt ?? 0, sore: q.body.sore ?? 0 },
+        /* 성한 때의 살(kg). 힘은 여기에 견준다 */ meat: q.kg * flesh[from.flesh.lives().meat],
+        g: { tired: q.body.tired, sleepy: q.body.sleepy, dirt: q.body.dirt ?? 0, sore: q.body.sore ?? 0 },
         sick: q.body.sick ?? 0,
         skill: q.skill ?? {},
         genes: q.genes,
@@ -94,7 +100,8 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
         at = { p: [x, h ?? from.floors(x, z)[0].y, z], q: facing(...(q.at.dir ?? [0, 1])) };
       }
       const [heat, core] = warmed(-(q.body.cold ?? 0) + (q.body.heat ?? 0));
-      T.do.gain({ kind: known.body, n: 1, shape: bodyShape(pose, q.tall, q.kg, rho), s: { heat, core } }, at, k);
+      T.do.gain({ kind: known.body, n: 1, shape: bodyShape(pose, q.tall, q.kg, rho), of: flesh, s: { heat, core } }, at, k);
+      /* 벌써 찬 볼일 */ if (q.body.gut > 0) T.do.gain({ kind: truth.dung, n: ((q.body.gut / 100) * HOLDS * q.kg) / (1 - TURNED * T.read.mix(truth.dung).wanes), s: { rot: TURNED, heat: core } }, { gut: k, low: 1 }, number(k, '볼일', 0));
       /* 입고 온 것 */ (q.clad ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { worn: k, i: j }, number(k, '입고 온 것', j)));
       /* 들고 온 것 */ (q.hand ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { hand: [k], i: j }, number(k, '들고 온 것', j)));
     });

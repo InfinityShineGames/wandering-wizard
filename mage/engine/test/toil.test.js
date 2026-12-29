@@ -4,7 +4,6 @@ import ok from 'node:assert/strict';
 import { world, man, grip, rest, pose, carry, force } from './kit.js';
 import { ground, scene } from './kit4.js';
 import { strides, idles } from '../0-kernel/toil.js';
-import { points } from '../0-kernel/body.js';
 import { steady } from './skies.js';
 const more = { kinds: { 짐: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.2, 0.15, 0.1] }] } }, mats: { 돌: { dens: 2500 } } },
   sack = (kg) => ({ kinds: { 짐: { ...more.kinds.짐, parts: [{ ...more.kinds.짐.parts[0], fill: kg / 60 }] } }, mats: more.mats }),
@@ -103,10 +102,10 @@ test('지친 팔로는 바로 다시 못 들고, 몇 분 쉬면 든다', () => {
 const burnt = (list, { kg = 20, more: x = sack(kg), ground: q = {}, first = [], sec = 1200 } = {}) => {
   const w = world([man(1, [0, 0, 0], { strong: 16, body: { hunger: 20, thirst: 20, tired: 10, sleepy: 5, gut: 0 } })], [{ kind: '짐', at: { p: [0, 0, 0.6] } }, ...first], { 1: [[...list, rest(1e6)]] }, { more: x, ground: q }),
     b = () => w.own.bodies.read.all()[0],
-    was = b().g.hunger;
+    was = w.fuel(1);
   let heat = 0;
   for (let i = 0; i < sec / 60; i++) w.run(60), (heat += b().warm * 60);
-  return { J: ((b().g.hunger - was) / points(63).kcal) * 4184, heat, W: heat / sec, cold: b().g.cold };
+  return { J: (was - w.fuel(1)) * 4184, heat, W: heat / sec, cold: b().g.cold };
 };
 const BACK = carry({ p: [0, 0, 0.6], like: '짐' }),
   LAPS = Array.from({ length: 40 }, (_, i) => ({ act: { do: 'go', path: [i % 2 ? [-6, 0, 0] : [6, 0, 0]], pace: 0.3 } })),

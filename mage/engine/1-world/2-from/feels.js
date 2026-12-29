@@ -9,7 +9,7 @@ export const make = ({ things, bodies, time }) => {
   const of = (k) => {
     /* 배가 찬 것은 바로 느끼고, 기운과 물은 내려가며 온다(live). 무엇이 들었는지, 앞으로 얼마나 낼지는 모른다 */ const b = bodies.of(k),
       kg = things.dry(k),
-      In = things.gut(k).filter((o) => !(o.s.spent >= 1)).map((o) => ((e) => ({ L: e.L * o.n, water: Math.min(1, e.L / e.kg), kcal: e.kcal * o.n }))(things.meal(o)));
+      In = things.gut(k).filter((o) => !o.at.low).map((o) => ((e) => ({ L: e.L * o.n, water: Math.min(1, e.L / e.kg), kcal: e.kcal * o.n }))(things.meal(o)));
     return {
       ...b.g,
       hunger: hungry(b.g.hunger, belly(k), feeding(In, size(kg))),

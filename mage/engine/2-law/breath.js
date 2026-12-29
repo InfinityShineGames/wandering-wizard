@@ -5,7 +5,7 @@ import { breath as lack, breathes } from '../0-kernel/body.js';
 import { idles } from '../0-kernel/toil.js';
 import { holderOf } from '../1-world/1-own/things.js';
 export const needs = {
-  read: ['bodies.all', 'things.of', 'things.at', 'things.dry', 'time.now', 'from.float', 'from.room'],
+  read: ['bodies.all', 'things.of', 'things.at', 'things.dry', 'time.now', 'from.float', 'from.flesh', 'from.room'],
   submit: ['bodies.gasp', 'bodies.ail', 'bodies.die'],
   on: ['things.place', 'things.shape', 'ground', 'bodies.told', 'bodies.sleep', 'bodies.wake', 'airs.turn'],
 };
@@ -30,12 +30,12 @@ export const make = (read, submit, truth) => {
       const { v, r: was, hurt } = lack(b.gasp, t),
         kg = things.dry(b.k),
         burns = idles(kg, b.asleep, b.age),
-        rate = (at) => ((x) => (from.float.under(b.k, at) ? x.lack : x.fill))(breathes(kg, burns, from.room.o2(things.at(b.k, at).p, at))),
+        rate = (at) => ((x) => (from.float.under(b.k, at) ? x.lack : x.fill))(breathes(kg, burns, from.room.o2(things.at(b.k, at).p, at), from.flesh.now(b.k).draws)),
         r = rate(t),
         /* 가는 길에 잠기고 나오는 초 */ way = things.of(L.at(-1)).at,
         then = [];
       if (v >= 100) {
-        submit([['bodies.die', b.k, t, truth.why.gone]], b.k);
+        submit([['bodies.die', b.k, t, 'breath']], b.k);
         continue;
       }
       if (way.way) for (let at = t + 1, q = r; at <= way.end; at++) if (rate(at) !== q) then.push([at, (q = rate(at))]);

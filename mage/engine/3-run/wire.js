@@ -54,6 +54,7 @@ import { make as growth } from '../1-world/1-own/growth.js';
 import { make as turnsOf } from '../1-world/2-from/turns.js';
 import { make as worksOf } from '../1-world/2-from/works.js';
 import { make as bloodOf } from '../1-world/2-from/blood.js';
+import { make as fleshOf } from '../1-world/2-from/flesh.js';
 import { make as feelsOf } from '../1-world/2-from/feels.js';
 import { make as sunkOf } from '../1-world/2-from/sunk.js';
 import { make as edgeOf } from '../1-world/2-from/edge.js';
@@ -79,7 +80,7 @@ export const wire = (land, { seed, strict }) => {
       ground: ground(land),
       things: things(land, { of: J.read.of, rev: J.rev }, () => own.sky.read.air(own.time.read.now())),
       joins: J,
-      bodies: bodies({ warm: (k) => blood.now(k) }),
+      bodies: bodies({ warm: (k) => blood.now(k), flesh: (k) => flesh.now(k) }),
       news: news(),
       ledger: ledger(),
       // 묶음마다 제 자리에 한 줄씩 더한다
@@ -124,6 +125,7 @@ export const wire = (land, { seed, strict }) => {
       return { v, dir: v > 1e-9 ? a.map((x) => x / v) : w.dir };
     },
     light = lightOf({ things: T, time: own.time.read, sky: own.sky.read, covers, between: amid, fires: burn.fires, hots: burn.hots }),
+    flesh = fleshOf({ things: T, bodies: own.bodies.read, time: own.time.read, truth, known }),
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
     mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds, sunk: sunk.sunk, light, truth, known }),
     blood = bloodOf({ things: T, burn }),
@@ -277,6 +279,7 @@ export const wire = (land, { seed, strict }) => {
       soak,
       face,
       blood,
+      flesh,
       /* 그 몸이 지금 느끼는 것 */ feels: feelsOf({ things: T, bodies: own.bodies.read, time: own.time.read }),
       falls,
       // 병과 짐승:

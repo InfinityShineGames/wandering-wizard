@@ -22,7 +22,7 @@ export const make = ({ things, bodies, ground, sunk }) => {
   const draft = (k, dens = sunk.WATER) => {
     const f = things.form(k),
       d = things.load(k) / Math.max(1e-6, bodies.of(k) ? sunk.whole(k) : sunk.bulk(k));
-    return swims(k, dens) ? MOUTH.crawl * bodies.of(k).tall - LIP : f.flows || d >= dens ? null : ((f.hi[1] - f.lo[1]) * d) / dens;
+    return swims(k, dens) ? MOUTH.crawl * bodies.of(k).tall - LIP : /* 물과 똑같이 무거운 것이 끝자리 때문에 뜨지 않게 */ f.flows || d >= dens * (1 - 1e-9) ? null : ((f.hi[1] - f.lo[1]) * d) / dens;
   };
   return {
     draft,

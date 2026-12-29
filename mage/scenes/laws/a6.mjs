@@ -37,11 +37,11 @@ const fed = (foods, { kg = 63, body = {}, plan = [rest(1e6)], ground: G, at = {}
 };
 if (N === '108') {
   const S = matter.stuff,
-    e = (of, s) => ((o) => ({ kcal: r(o.kcal, 0), 앓음: r(o.harm, 1), 나옴: r(o.left, 2) }))(meal(mix(of, S), s));
+    e = (of, s) => ((o) => ({ kcal: r(o.kcal, 0), 앓음: r(o.taint, 1), 나옴: r(o.left, 2) }))(meal(mix(of, S), s));
   if (on('가')) for (const [n, of] of Object.entries({ 전분: { 전분: 1 }, 당: { 당: 1 }, 기름: { 기름: 1 }, 톱밥: { 셀룰로스: 0.6, 나무질: 0.4 }, 단백질: { 단백질: 1 }, '진짜 마': load('brook').truth.kinds.마.of })) out(n, '날로', e(of, {}), '반', e(of, { set: 0.5 }), '익혀', e(of, { set: 1 }));
-  if (on('나')) for (const s of [{}, { set: 1 }, { rot: 0.5 }, { set: 1, rot: 0.5 }]) out('독 1% 전분', s, e({ 전분: 0.99, '떫은 독': 0.01 }, s));
+  if (on('나')) for (const s of [{}, { set: 1 }, { rot: 0.5 }, { set: 1, rot: 0.5 }]) out('독 1% 전분', s, e({ 전분: 0.99, '떫은 것': 0.01 }, s));
   if (on('다')) for (const rot of [0, 0.25, 0.5, 0.9, 1]) out('썩은 만큼', rot, '당', e({ 당: 1 }, { rot }), '톱밥', e({ 셀룰로스: 1 }, { rot }));
-  if (on('라')) for (const [n, o] of Object.entries({ '날 전분 300g': { of: { 물: 0.7, 전분: 0.3 } }, '익힌': { of: { 물: 0.7, 전분: 0.3 }, s: { set: 1 } }, '당': { of: { 물: 0.7, 당: 0.3 } }, '톱밥': { of: { 물: 0.7, 셀룰로스: 0.3 } }, '독': { of: { 물: 0.7, 전분: 0.299, '떫은 독': 0.001 }, s: { set: 1 } } })) {
+  if (on('라')) for (const [n, o] of Object.entries({ '날 전분 300g': { of: { 물: 0.7, 전분: 0.3 } }, '익힌': { of: { 물: 0.7, 전분: 0.3 }, s: { set: 1 } }, '당': { of: { 물: 0.7, 당: 0.3 } }, '톱밥': { of: { 물: 0.7, 셀룰로스: 0.3 } }, '독': { of: { 물: 0.7, 전분: 0.299, '떫은 것': 0.001 }, s: { set: 1 } } })) {
     const { w, L, b } = fed({ x: o }, { min: 720, every: 720 });
     out(n, '열두 시간 뒤 배고픔', r(L.at(-1)[2].hunger), '앓음', r(b().sick), '볼일', r(L.at(-1)[2].full), '배에 남은 것', w.T.gut(w.k(1)).map((q) => [q.kind, r(q.n, 2)]));
   }

@@ -19,8 +19,6 @@ const
 export const strides = ({ kg, load, v, d, up, deep }) => ({ J: (kg + load) * (Math.min(STEP * v, RUN) * d + CLIMB * up) + (WADE * deep * v * v * d) / GOOD, out: (kg + load) * 9.8 * up + WADE * deep * v * v * d });
 // 서서 버티는 데 앉은 것보다 더 드는 것(W). 짐이 몸에 견주어 무거울수록 빠르게 는다
 export const bears = (kg, load) => Math.max(0, STAND - (AWAKE * KCAL) / 3600) * kg + HOLD * (kg + load) * (load / kg) * (load / kg);
-// 태운 1kcal마다 드는 물(L): 자면 숨과 살로 스며 나가는 만큼, 깨어 있으면 오줌과 땀까지. 하루에 1kcal마다 1.7mL (여느 어른 1 ~ 1.5, 더운 데서 더)
-export const drains = (asleep) => (asleep ? 0.00101 : 0.00196);
 // 떠는 몸이 더 태우는 것(W). still 가만히 있을 때 태우는 것(W), cold 추위 0 ~ 100
 export const shakes = (still, cold) => (SHAKE * still * cold) / 100;
 // 태운 것 가운데 숨과 살로 스며 나가는 물이 가져가는 몫(ASHRAE 55)

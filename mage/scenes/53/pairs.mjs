@@ -111,13 +111,13 @@ const knead = (s) => {
     o = () => all(w, '메밀')[0],
     give = (work) => (w.bench.sub.submit([['things.turn', o().k, { work }]], 0, '대역'), w.run(2));
   if (s.rot) w.own.things.do.turn(o().k, s);
-  const m0 = w.T.meal(w.T.of(o().k)).harm * 0.7;
+  const m0 = w.T.meal(w.T.of(o().k)).taint * 0.7;
   give({ crush: 9e4 });
   w.own.things.do.gain({ kind: '샘물', n: 0.3 }, o().at, 777);
   give({ knead: 3e4 });
   const q = o(),
     m = w.T.meal(q);
-  return [r(m0), r(m.harm * q.n), r(m.kcal * q.n), q.shape ? 1 : 0];
+  return [r(m0), r(m.taint * q.n), r(m.kcal * q.n), q.shape ? 1 : 0];
 };
 pair('썩은 메밀로 만든 반죽은 성한 메밀로 만든 것과 다르다', () => {
   const [a, b] = [knead({}), knead({ rot: 0.9 })];

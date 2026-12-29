@@ -1,21 +1,23 @@
 // 몸이 산다. 60초마다 허기 · 목마름 · 졸림 · 때가 흐르고, 먹은 것이 삭고, 누워 쉬다 졸리면 잠든다. 추위와 젖음은 chill 과 wet 이 센다
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'things.mix', 'bodies.all', 'time.now', 'from.see', 'from.under', 'from.feels'],
-  submit: ['things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.heats', 'bodies.ail', 'bodies.sleep', 'bodies.sun'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'things.mix', 'bodies.all', 'bodies.meat', 'time.now', 'from.see', 'from.under', 'from.flesh', 'from.blood', 'from.feels'],
+  submit: ['things.move', 'things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.heats', 'bodies.ail', 'bodies.sleep', 'bodies.sun', 'bodies.note'],
 };
 import { eyeOf } from '../0-kernel/arm.js';
 import { drift, clock, dozes, shine } from '../0-kernel/sleep.js';
 import { press } from '../0-kernel/press.js';
 import { eases } from '../0-kernel/drape.js';
-import { points } from '../0-kernel/body.js';
-import { idles, bears, costs, drains, HELD, KCAL, rests as idle, shakes } from '../0-kernel/toil.js';
-import { passes, size } from '../0-kernel/gut.js';
+import { lives } from '../0-kernel/flesh.js';
+import { sum } from '../0-kernel/heat.js';
+import { HUMUS, STOOL } from '../0-kernel/stuff.js';
+import { bears, costs, HELD, rests as idle, shakes } from '../0-kernel/toil.js';
+import { passes, size, TURNED } from '../0-kernel/gut.js';
 const /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만큼. 앉은 널에서 두 시간이면 자리를 고쳐 앉는다 · 움직이거나 안 눌리면 배긴 것의 이 몫이 한 분에 풀린다 · 추우면 잠이 이만큼까지 얕다. 잠정 */ ACHE = 25,
   EASE = { act: 0.025, soft: 0.00625 },
   /* 누운 몸은 뒤척인다: 등 · 왼쪽 · 오른쪽 · 배 가운데 하나만 눌리고 나머지는 그동안 풀린다. 자는 어른은 한 시간에 두 번쯤 돌아눕는다(1.86 ~ 2.40번) */ SIDES = 4,
   SHALLOW = 0.4,
-  /* 나올 때는 반쯤 삭아 있다 */ HALF = 0.5,
+  /* 볼일이 몸을 떠난 것 하나. 손의 일이 끝났을 때 적히는 것(3-run/clock.js)과 같은 꼴이다 */ LETS = { act: { do: 'part', how: 'drop', what: { gut: 1 } }, do: 'part', how: 'drop', sec: 0, moved: 0, got: [], left: [] },
   /* 배에 이만큼도 안 남으면 마저 내려간다(kg) */ CRUMB = 0.001;
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 export const make = (read, submit, truth) => {
@@ -32,12 +34,10 @@ export const make = (read, submit, truth) => {
         t = time.now();
       for (const b of bodies.all()) {
         if (!b.alive) continue;
-        const P = points(things.dry(b.k)),
-          eaten = { hunger: 0, thirst: 0, full: 0, harm: 0 },
-          gut = [];
-        const kg = things.dry(b.k),
+        const me = from.flesh.now(b.k),
+          { kg } = me,
+          L = from.flesh.lives(),
           sl = !!b.asleep,
-          /* 가만히 있어도 태우는 것(한 시간의 kcal). 60kg 어른이 자면 62.7 */ still = idles(kg, sl, b.age),
           h = (t % 86400) / 3600,
           beat = clock(b.key, h, b.sun),
           act = b.feet || (b.hands && b.hands.act.do !== 'rest') ? 1 : 0,
@@ -46,48 +46,64 @@ export const make = (read, submit, truth) => {
           ease = Math.min(1, e),
           /* 한 데가 눌려 있는 때의 몫 */ part = things.pose(b.k) === 'lie' ? 1 / SIDES : 1,
           deep = ease * (1 - SHALLOW * cl((g.cold - 20) / 60, 0, 1)),
-          ops = [],
-          /* 배에 든 것이 내려간다. 삭는 것은 기운과 물이 되고, 남는 것은 나갈 데로 간다 */ In = things.gut(b.k).filter((o) => !(o.s.spent >= 1)).map((o) => ({ o, e: things.meal({ ...o, s: { ...o.s, spent: 0 } }) }));
-        passes(In.map(({ o, e }) => ({ water: Math.min(1, e.L / (things.kg(o.k) / o.n)), kcal: e.kcal * o.n })), size(things.dry(b.k))).forEach((v, i) => {
+          gut = [],
+          /* 이 한 분에 삭은 것 */ got = { kcal: 0, meat: 0, dross: 0, water: 0 },
+          rest = {},
+          /* 배에서 몸으로 넘어온 무게(kg) */ came = [],
+          /* 배에 든 것이 내려간다. 삭는 것은 몸이 되고, 안 삭는 것은 나갈 데로 간다 */ In = things.gut(b.k).filter((o) => !o.at.low).map((o) => ({ o, e: things.meal({ ...o, s: { ...o.s, spent: 0 } }) }));
+        let harm = 0;
+        passes(In.map(({ o, e }) => ({ water: Math.min(1, e.L / (things.kg(o.k) / o.n)), kcal: e.kcal * o.n })), size(kg)).forEach((v, i) => {
           const { o, e } = In[i],
             f = Math.min(1, v * m),
             each = things.kg(o.k) / o.n,
             n = o.n * each * (1 - f) < CRUMB ? o.n : o.n * f,
-            /* 안 삭고 남는 몫 */ left = Math.min(1, e.left / each);
-          eaten.harm += e.harm * n;
-          eaten.full += each * P.waste * n;
-          if (!(e.kcal > 0) && left >= 1) return void gut.push(['things.turn', o.k, { spent: Math.min(1 - (o.s.spent ?? 0), n / o.n) }]);
-          eaten.hunger += e.kcal * P.kcal * n;
-          eaten.thirst += e.L * P.L * n;
-          if (truth.dung && left > 0) gut.push(['things.lose', o.k, n * left, o.at], ['things.gain', { kind: truth.dung, n: (n * left * each) / (1 - HALF * things.mix(truth.dung).wanes), s: { heat: o.s.heat, spent: 1, rot: HALF } }, { gut: b.k }]);
-          const rest = truth.dung ? n * (1 - left) : n;
-          /* 위에서 다 없어졌으면 더 뺄 것이 없다 */ if (rest > 1e-9) gut.push(['things.lose', o.k, rest, o.at, truth.why.body]);
+            left = Object.values(e.rest).sort((a, b) => a - b).reduce((s, v) => s + v, 0);
+          /* 독은 몸의 물에 퍼진다. 같은 만큼이면 물이 적은 몸이 더 앓고, 무엇에 얼마나 약한지는 그 살이 말한다 */ for (const j in L.harms) harm += (L.harms[j] * n * (e.dose[j] ?? 0)) / me.A.water;
+          harm += (L.sours * n * e.taint) / me.A.water;
+          /* 기운도 물도 못 내는 것은 그대로 지나간다. 다 내려간 것은 볼일로 모인다 */ if (!(e.kcal > 0) && (left > 0 || !things.mix(o).rows.length)) return void gut.push(...((o.s.spent ?? 0) + n / o.n < 1 ? [['things.turn', o.k, { spent: n / o.n }]] : [['things.turn', o.k, { spent: -(o.s.spent ?? 0) }], ['things.move', o.k, o.n, o.at, { gut: b.k, low: 1 }]]));
+          got.kcal += e.kcal * n;
+          got.meat += e.meat * n;
+          got.dross += e.nitrogen * n * L.urea;
+          got.water += e.L * n;
+          came.push(each * n);
+          for (const j in e.rest) rest[j] = (rest[j] ?? 0) + e.rest[j] * n;
+          gut.push(['things.lose', o.k, n, o.at]);
         });
         /* 서서 버티는 것과 진 짐, 손에 든 채 버티는 것. 걷고 치고 드는 데 드는 것은 그것을 하는 법칙이 저마다 센다 */ const stands = !sl && things.pose(b.k) === 'stand' && !things.of(b.k).at.back && !things.of(b.k).at.hand,
           up = costs({ J: ((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * T }, b),
-          /* 이 한 분에 태운 것은 하나다(J): 가만히 있어도 드는 것 · 버티는 것 · 떠는 것 · 걷고 치고 든 것. 허기와 몸의 열이 함께 여기서 나온다 */ base = idle(kg, sl, b.age),
+          /* 이 한 분에 태운 것은 하나다(J): 가만히 있어도 드는 것 · 버티는 것 · 떠는 것 · 걷고 치고 든 것. 배고픔과 몸의 열이 함께 여기서 나온다 */ base = idle(kg, sl, b.age),
           J = (base + shakes(base, g.cold)) * T + up.burn + b.burn.J,
           /* 가만히 있을 때보다 더 태운 몫. 곱절이면 1 */ more = (up.burn + b.burn.J) / (base * T),
-          /* 쉬는 몫: 더 태운 만큼 덜 쉰다. 떠서 버티는 몸은 엎드려 있어도 쉬는 것이 아니다 */ rest = sl || things.pose(b.k) === 'stand' || act ? 0 : Math.max(0, 1 - more);
+          /* 쉬는 몫: 더 태운 만큼 덜 쉰다. 떠서 버티는 몸은 엎드려 있어도 쉬는 것이 아니다 */ rested = sl || things.pose(b.k) === 'stand' || act ? 0 : Math.max(0, 1 - more);
         const d = {
-          hunger: ((J / KCAL) * P.kcal - eaten.hunger) / m,
-          thirst: (still / 60) * drains(sl) * P.L - eaten.thirst / m,
-          /* 고단함은 태운 만큼 쌓이고, 앉거나 누워 쉬면 풀리고, 자면 더 빨리 풀린다. 널 의자에서 0.05, 무른 자리에서 0.09. 잠정 */ tired: sl ? -0.172 * deep : up.tired / m - 0.09 * ease * rest,
+          /* 고단함은 태운 만큼 쌓이고, 앉거나 누워 쉬면 풀리고, 자면 더 빨리 풀린다. 널 의자에서 0.05, 무른 자리에서 0.09. 잠정 */ tired: sl ? -0.172 * deep : up.tired / m - 0.09 * ease * rested,
           sleepy: drift(b.g.sleepy, sl, b.age) * (sl ? deep : 1),
           sore: e < 1 && !b.feet ? part * (ACHE / 60) * (1 / e - 1) - (1 - part) * EASE.soft * g.sore : -g.sore * (act ? EASE.act : EASE.soft),
           dirt: sl ? 0 : act ? 0.09 : 0.03,
-          full: (still / 60) * (sl ? 0.0041 : 0.0093) * P.waste + eaten.full / m,
         };
         for (const n in d) d[n] = cl(d[n] * m, -g[n], 100 - g[n]);
-        ops.push(['bodies.need', b.k, d], ['bodies.heats', b.k, (J - b.burn.out) / T]);
+        /* 삭은 것은 몸이 되고, 태운 것은 숨으로, 남는 물과 찌꺼기는 똥오줌으로 간다. 들고 난 무게가 맞는다 */ const solid = sum(Object.values(rest)),
+          /* 똥의 넷에 셋은 물이다. 그 물은 함께 내려온 물에서 남는다. 마르게 먹으면 마른 똥이다 */ soak = Math.min((STOOL - 1) * solid, got.water),
+          { D, waste, air } = lives(me.A, J, { ...got, water: got.water - soak }, bodies.meat(b.k) ?? me.A.meat, kg, T, L),
+          out = solid + soak + waste.dross + waste.water,
+          of = { ...rest };
+        of[L.sap] = (of[L.sap] ?? 0) + soak + waste.water;
+        of[L.dross] = (of[L.dross] ?? 0) + waste.dross;
+        const now = { [L.sap]: D.water + air, [L.fuel]: D.fuel, [L.store]: D.store, [L.meat]: D.meat },
+          /* 숨이 되어 나간 것 */ breath = sum([...came]) - out - sum(Object.values(now)),
+          /* 숨으로 나갈 것도 한 번은 몸에 든다 */ ops = [['bodies.need', b.k, d], ['bodies.heats', b.k, (J - b.burn.out) / T], ...gut];
+        /* 뱃속에서 반쯤 삭은 것은 삭은 만큼 가볍다. 무게가 맞게 되돌려 적는다 */ for (const n in of) if (truth.stuff[n].feeds > 0) of[n] /= 1 - TURNED * (1 - HUMUS);
+        const all = sum(Object.values(of));
+        if (out > 1e-9) ops.push(['things.gain', { kind: truth.dung, n: all, s: { ...(all > out + 1e-12 ? { rot: TURNED } : {}), heat: from.blood.now(b.k).T[1] }, of: Object.fromEntries(Object.entries(of).map(([n, v]) => [n, v / all])) }, { gut: b.k, low: 1 }]);
+        ops.push(['things.turn', b.k, { of: { ...now, [L.sap]: now[L.sap] + breath } }], ['things.turn', b.k, { of: { [L.sap]: -breath } }, truth.why.body], ['things.turn', b.k, { of: { [L.sap]: -air } }, truth.why.air]);
         const foot = things.at(b.k, t).p,
           eye = eyeOf(foot, things.pose(b.k), b.tall),
           light = sl ? 0 : from.see.lit(eye, t);
         /* 감은 눈에는 빛이 안 든다 */ if (!sl) ops.push(['bodies.sun', b.k, shine(b.sun, h, light, m)]);
-        const ill = (g.hunger > 93 ? 0.03 : 0) + (g.thirst > 93 ? 0.05 : 0) + (g.sleepy > 98 ? 0.08 : 0),
+        const ill = g.sleepy > 98 ? 0.08 : 0,
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - (0.6 * press(g.thirst) + 0.45 * press(g.hunger) + 0.3 * press(g.cold)) / 100) : 0;
-        if (ill || mend || eaten.harm) ops.push(['bodies.ail', b.k, (ill - mend) * m + eaten.harm]);
-        ops.push(...gut);
+        if (ill || mend || harm) ops.push(['bodies.ail', b.k, (ill - mend) * m + harm]);
+        /* 참을 수 있는 만큼을 넘으면 저절로 나온다. 제가 놓았을 때와 똑같이 겪는다. 안 건네면 가벼워진 것을 딴 것의 덕으로 여긴다 */ if (g.full >= 100) ops.push(...from.flesh.voids(b.k), ['bodies.note', b.k, { ...LETS, at: foot.map((v) => Math.round(v * 1000) / 1000) }]);
         /* 잠은 고르는 것이 아니라 드는 것이다. 어떤 자세로 무엇을 하고 있었든 졸음이 이기면 든다. 깨어 있게 하는 것은 모자라고 상하고 닿은 만큼과, 가만히 있을 때보다 더 태운 만큼(곱절이면 끝까지 찬 느낌 하나) */ const stir = from.feels.stir(b.k) + 100 * more;
         if (!sl && dozes(g.sleepy, beat, stir, light, (eye[1] - foot[1]) / b.tall)) ops.push(['bodies.sleep', b.k, t]);
         submit(ops, b.k);
