@@ -4,13 +4,11 @@ import { rooted } from '../../0-kernel/strain.js';
 import { nowOf } from '../../0-kernel/force.js';
 import { spin, moved, hull, apart } from '../../0-kernel/shape.js';
 import { spanOf, springOf, plateOf } from '../../0-kernel/harm.js';
-import { longOf } from '../../0-kernel/cleave.js';
-import { grips as gripsOf, PLAIN } from '../../0-kernel/rub.js';
+import { longOf, spotOn } from '../../0-kernel/cleave.js';
+import { grips as gripsOf, PLAIN, winds } from '../../0-kernel/rub.js';
 import { strand as strandOf, stretch, twine } from '../../0-kernel/yarn.js';
 import { able, FULL, might } from './pushes.js';
-// 홈에 끼우고 쐐기를 박은 이음 하나가 버티는 힘(N). 옛 집의 이음은 끈 일흔다섯 번 감은 만큼이었다(stood.js 의 ties 75 × 끈 한 번 170N)
-const FIT = 75 * 170,
-  NEAR = 0.006,
+const NEAR = 0.006,
   /* 이보다 옆으로 닿은 것은 얹힌 것이 아니라 기댄 것이다 */ LEAN = 0.5,
   /* 한 무리로 세는 가장 많은 수. 넘으면 먼 것은 움직이지 않는 것으로 친다. 잠정 */ MANY = 60,
   /* 두 손을 벌려 쥔 사이의 반. 키의 이만큼(어른 25cm). 잠정 */ APART = 0.15,
@@ -148,13 +146,24 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     }
     return L;
   };
+  // 물건 k 의 안쪽 자리 p 에서 가장 가까운 조각의 허리
+  const waist = (k, p) => ((P) => longOf(P[spotOn(P, p).i]))(things.form(k).parts);
+  // a 의 pa 와 b 의 pb 를 함께 한 번 두르는 길이(m). 굵은 끈은 제 굵기만큼 더 돌아간다
+  const lap = ({ a, pa, b, pb }, rope) => [[a, pa], [b, pb]].reduce((s, [k, p]) => (k ? s + 6.283 * Math.sqrt(waist(k, p).area / 3.1416) : s), 6.283 * strand(rope).r);
+  // 감은 끈이 버티는 힘과, 넘으면 끊기나 { F, snaps }(0-kernel/rub.js). 매듭을 안 지은 끝은 늘어진 나머지의 무게가 당길 뿐이다. 물 먹은 끈이 더 버티는지 덜 버티는지는 올마다 달라 모르는 값이라, 마른 겉으로 센다
+  const bound = (j) => {
+    const c = things.of(j.by.k) && strand(j.by.k);
+    if (!c) return { F: 0, snaps: false };
+    const T = j.by.pull ?? 9.8 * things.kg(j.by.k) * Math.max(0, 1 - (j.by.turns * lap(j, j.by.k)) / c.long),
+      dry = (k) => face(k).r,
+      L = [j.a, j.b].filter((k) => k);
+    return winds({ turns: j.by.turns, T, u: L.reduce((s, k) => s + gripsOf(dry(j.by.k), dry(k)), 0) / L.length, N: c.N * now(j.by.k).left });
+  };
   // 이음 하나가 버티는 힘(N)
   const cap = (j) => {
-    /* 홈에 끼운 것은 둘 가운데 더 탄 쪽만큼 */ if (j.by.fit) return FIT * (j.firm ?? 1) * Math.min(...[j.a, j.b].map((k) => (k && things.of(k) ? now(k).left : 1)));
-    if (j.by.k !== undefined) {
-      const o = things.of(j.by.k);
-      return o ? (strand(o.k)?.N ?? 0) * (j.by.turns ?? 1) * (j.firm ?? 1) * now(o.k).left : 0;
-    }
+    /* 홈에 끼운 것은 둘 가운데 여린 쪽이 결을 가로질러 벌어질 때까지 버틴다 */ if (j.by.fit)
+      return (j.firm ?? 1) * Math.min(...[[j.a, j.pa], [j.b, j.pb]].filter(([k]) => k && things.of(k)).map(([k, p]) => ((g, N) => (N.hold ?? 0.3 * N.hard) * g.area)(waist(k, p), now(k, 0, { grain: 0 }))));
+    if (j.by.k !== undefined) return bound(j).F;
     /* 붙인 것: 붙은 넓이만큼. 버티는 세기를 모르는 재질은 단단함의 열에 셋. 잠정 */ const N = now(j.a),
       /* 이긴 덩이는 알갱이 한 톨이 아니라 서로 붙은 만큼만 단단하다 */ part = kinds[things.of(j.a).kind].flows ? Math.min(1, things.firm(j.a) / N.hard) : 1;
     return (N.hold ?? 0.3 * N.hard) * part * (j.by.area ?? 0) * (j.firm ?? 1);
@@ -375,5 +384,5 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   };
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
-  return { flex, jolt, behind, named, rides, skin, now, bed, earth, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, wide, strand, braid, spun, inner, spot, boxes, face, grips, mat };
+  return { flex, jolt, behind, named, rides, skin, now, bed, earth, root, seat, lift, grasp, bearing, heave, burden, mass: load, touches, group, frame, cap, bound, lap, wide, strand, braid, spun, inner, spot, boxes, face, grips, mat };
 };

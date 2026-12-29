@@ -90,7 +90,7 @@ export const make = (C, M, W, X) => {
       return think ? 1 : 0;
     },
     cand: (m, x) => {
-      if (m.deep || (m.self.back ?? []).length) return;
+      if ((m.self.back ?? []).length) return;
       for (const k in m.wet) {
         const f = +k,
           w = m.wet[f],

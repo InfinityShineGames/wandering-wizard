@@ -35,8 +35,8 @@ export const make = ({ things, floors, ground }) => {
     for (const u of at(ax[0][2])) for (const v of at(ax[1][2])) put(b.c[0] + ax[0][0] * u + ax[1][0] * v, b.c[2] + ax[0][1] * u + ax[1][1] * v);
     return P;
   };
-  // 둘레에 가만히 있는 것들의 상자. k 와 k 에 얹힌 것은 뺀다. flesh 면 몸만
-  const round = (k, L, flesh) => {
+  // 둘레에 가만히 있는 것들의 상자. k 는 뺀다. flesh 는 그것이 몸이라는 뜻이다
+  const round = (k, L) => {
     const lo = [1e9, 1e9],
       hi = [-1e9, -1e9];
     for (const b of L)
@@ -47,18 +47,19 @@ export const make = ({ things, floors, ground }) => {
     const p = [(lo[0] + hi[0]) / 2, L[0].c[1], (lo[1] + hi[1]) / 2],
       B = [];
     for (const o of things.near(p, Math.sqrt((hi[0] - lo[0]) * (hi[0] - lo[0]) + (hi[1] - lo[1]) * (hi[1] - lo[1])) / 2))
-      if (o.k !== k && things.still(o.k) && (!flesh || things.pose(o.k))) for (const b of things.boxes(o.k)) if (b.c[0] - b.e[0] < hi[0] && b.c[0] + b.e[0] > lo[0] && b.c[2] - b.e[2] < hi[1] && b.c[2] + b.e[2] > lo[1]) B.push(b);
+      if (o.k !== k && things.still(o.k)) for (const b of things.boxes(o.k)) if (b.c[0] - b.e[0] < hi[0] && b.c[0] + b.e[0] > lo[0] && b.c[2] - b.e[2] < hi[1] && b.c[2] + b.e[2] > lo[1]) B.push({ ...b, k: o.k, flesh: !!things.pose(o.k) });
     return B;
   };
   // 받치는 것들 [{ k 또는 0, p }]
   // any 하나라도 있으면 그만 센다
   const rests = (k, boxes = things.boxes(k), any) => {
     const L = [],
-      B = round(k, boxes);
+      B = round(k, boxes),
+      /* 누운 몸 위에는 얹힌다. 흐르는 것은 둥근 몸을 타고 내린다 */ laid = things.form(k).flows ? [] : B.filter((c) => c.flesh && Math.abs(c.v[1]) < 0.7);
     for (const b of boxes) {
       const lo = b.c[1] - b.e[1];
       for (const p of feet(b, B.filter((c) => c.c[1] + c.e[1] > lo - TOUCH && c.c[1] - c.e[1] < b.c[1] + b.e[1]))) {
-        const f = floors(p[0], p[2], k).find((s) => s.y <= p[1] + TOUCH && s.y >= p[1] - TOUCH) ?? (ground.y(p[0], p[2]) > p[1] ? { k: 0 } : null);
+        const f = [...floors(p[0], p[2], k), ...laid.flatMap((c) => ((s) => (s ? [{ y: s[1], lo: s[0], k: c.k }] : []))(spanAt(c, p[0], p[2])))].find((s) => s.y <= p[1] + TOUCH && s.y >= p[1] - TOUCH && /* 제 위에 놓인 얇은 것은 저를 못 받친다 */ !(s.lo >= p[1])) ?? (ground.y(p[0], p[2]) > p[1] ? { k: 0 } : null);
         if (f) L.push({ k: f.k, p });
         if (any && L.length) return L;
       }
@@ -69,7 +70,7 @@ export const make = ({ things, floors, ground }) => {
   const gap = (k, boxes, slack = TOUCH, bare) => {
     let best = null;
     const B = round(k, boxes),
-      also = bare ? [] : round(k, boxes, 1);
+      also = bare ? [] : B.filter((c) => c.flesh);
     for (const b of boxes)
       for (const p of feet(b, B.filter((c) => c.c[1] - c.e[1] < b.c[1] + b.e[1]))) {
         const y = [floors(p[0], p[2], k).find((s) => s.y <= p[1] + slack)?.y, ...also.map((c) => spanAt(c, p[0], p[2])?.[1])].filter((y) => y !== undefined && y <= p[1] + slack);

@@ -73,7 +73,8 @@ export const make = (read, submit, truth) => {
           up = costs({ J: ((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * T }, b),
           /* 이 한 분에 태운 것은 하나다(J): 가만히 있어도 드는 것 · 버티는 것 · 떠는 것 · 걷고 치고 든 것. 배고픔과 몸의 열이 함께 여기서 나온다 */ base = idle(kg, sl, b.age),
           J = (base + shakes(base, g.cold)) * T + up.burn + b.burn.J,
-          /* 떠서 버티는 몸은 쉬는 것이 아니다 */ rested = sl || things.pose(b.k) === 'stand' || act || b.burn.J > 0 ? 0 : 1;
+          /* 가만히 있을 때보다 더 태운 몫. 곱절이면 1 */ more = (up.burn + b.burn.J) / (base * T),
+          /* 쉬는 몫: 더 태운 만큼 덜 쉰다. 떠서 버티는 몸은 엎드려 있어도 쉬는 것이 아니다 */ rested = sl || things.pose(b.k) === 'stand' || act ? 0 : Math.max(0, 1 - more);
         const d = {
           /* 고단함은 태운 만큼 쌓이고, 앉거나 누워 쉬면 풀리고, 자면 더 빨리 풀린다. 널 의자에서 0.05, 무른 자리에서 0.09. 잠정 */ tired: sl ? -0.172 * deep : up.tired / m - 0.09 * ease * rested,
           sleepy: drift(b.g.sleepy, sl, b.age) * (sl ? deep : 1),
@@ -103,7 +104,7 @@ export const make = (read, submit, truth) => {
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - (0.6 * press(g.thirst) + 0.45 * press(g.hunger) + 0.3 * press(g.cold)) / 100) : 0;
         if (ill || mend || harm) ops.push(['bodies.ail', b.k, (ill - mend) * m + harm]);
         /* 참을 수 있는 만큼을 넘으면 저절로 나온다. 제가 놓았을 때와 똑같이 겪는다. 안 건네면 가벼워진 것을 딴 것의 덕으로 여긴다 */ if (g.full >= 100) ops.push(...from.flesh.voids(b.k), ['bodies.note', b.k, { ...LETS, at: foot.map((v) => Math.round(v * 1000) / 1000) }]);
-        /* 잠은 고르는 것이 아니라 드는 것이다. 어떤 자세로 무엇을 하고 있었든 졸음이 이기면 든다. 깨어 있게 하는 것은 모자라고 상하고 닿은 만큼과, 가만히 있을 때보다 더 태운 만큼(곱절이면 끝까지 찬 느낌 하나) */ const stir = from.feels.stir(b.k) + (100 * (up.burn + b.burn.J)) / (base * T);
+        /* 잠은 고르는 것이 아니라 드는 것이다. 어떤 자세로 무엇을 하고 있었든 졸음이 이기면 든다. 깨어 있게 하는 것은 모자라고 상하고 닿은 만큼과, 가만히 있을 때보다 더 태운 만큼(곱절이면 끝까지 찬 느낌 하나) */ const stir = from.feels.stir(b.k) + 100 * more;
         if (!sl && dozes(g.sleepy, beat, stir, light, (eye[1] - foot[1]) / b.tall)) ops.push(['bodies.sleep', b.k, t]);
         submit(ops, b.k);
       }
