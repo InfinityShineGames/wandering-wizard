@@ -290,7 +290,7 @@ export const make = (C, M, W) => {
     /* 하던 일의 지금 값. 뜻이 지워졌으면 할 까닭도 없다. 쉬는 것은 벌여 놓은 일이 아니므로, 쉴 까닭이 없어졌으면 그만둔다. 까닭이 있어 기다리는 쉼은 뜻(id)이나 줄(queue)로 적혀 있다 */ const now = m.doing?.acts[m.self.act?.i],
       idle = now?.act.do === 'rest' && !now.queue,
       /* 땅에 있던 것을 집었으면 그 일은 이제 손에 든 것으로 하는 일이다. 못 알아보면 앞서 견줄 때의 차례 수를 지금 것과 견주게 된다 */ held = now ? grasp(m, rest(m)) : [],
-      mine = m.doing && (L.find((c) => same(c, m.doing)) ?? L.find((c) => c.what === m.doing.what && held.includes(c.key?.hand))),
+      mine = m.doing && (L.find((c) => same(c, m.doing)) ?? L.find((c) => c.what === m.doing.what && held.includes(c.key?.hand)) ?? /* 같은 까닭의 일이 이제 딴 것으로 하는 편이 나으면, 하던 일의 차례는 그 까닭의 차례다 */ L.find((c) => c.what === m.doing.what)),
       cur = w.done || !m.doing ? null : m.doing.id && !m.aims.some((a) => a.id === m.doing.id) ? 0 : (mine?.v ?? (idle ? 0 : m.doing.v));
     /* 하던 일이 남아 있으면 훨씬 나은 일일 때만 바꾼다 */ if (cur !== null && ((!L.length && (idle || cur > 0)) || (cur > 0 && same(L[0], m.doing)) || (L.length && (C.lore ? L[0].v <= cur : L[0].v < cur * 1.2 + (cur > 0 ? 4 : 0))))) return { keep: 1, say, why: m.doing.what };
     const o = pick(m, L, seen, say);

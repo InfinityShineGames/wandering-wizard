@@ -27,6 +27,7 @@ const HOUR = 3600,
   /* 이만큼은 달라져야 느낀다 */ FEEL = 1,
   /* 몸에 댈 때 쓰는 몸: 모두 어중간하게 아쉽다 */ BODY = { hunger: 50, thirst: 50, tired: 50, sleepy: 60, cold: 40, sore: 40 },
   /* 하루를 깨어 있던 저녁의 몸. 열여섯 시간 깨어 있으면 졸음이 이만큼 쌓인다(0-kernel/sleep.js 의 빠르기로) */ EVE = { hunger: 25, thirst: 25, tired: 60, sleepy: 70, cold: 30, sore: 30 },
+  /* 입어 보는 시간의 수: 적어도, 한 판에 많아야 */ WORN = [24, 120],
   /* 하늘을 사는 판의 수와 날 */ LIVES = 4,
   DAYS = 6,
   /* 겪은 하늘을 이만큼 안쪽으로 줄인다 */ FEW = 8,
@@ -332,7 +333,7 @@ export const airs = (L) => {
     night = L.filter((o, i) => o.sky.light < 0.1 && L[i - 2]?.sky.light >= 0.1 && L[i - 2].seed === o.seed),
     wet = L.filter((o) => o.sky.light > 0.5 && o.sky.rain).sort((a, b) => b.sky.rain - a.sky.rain || a.t - b.t || a.seed - b.seed),
     /* 첫 판은 가장 여느 것, 다음부터는 흩어서 */ pick = (P) => (i) => (({ t, S, seed }) => ({ t, S, seed: seed + 100 * i }))(P[i === 0 ? 0 : Math.floor(((i * 0.618034) % 1) * P.length)]);
-  return { day: pick(day), night: pick(night), wet: pick(wet.length ? wet : day) };
+  return { day: pick(day), night: pick(night), wet: pick(wet.length ? wet : day), /* 밤낮과 날씨를 안 가리고 산 시간 모두에서 */ hour: pick(L) };
 };
 // 겪을 모습들. 무엇이 어떻게 되는지는 적지 않는다: 비를 맞혀 보고, 불과 숯 곁에 두어 보고, 며칠 놓아 보아, 겉모습이 정말 달라졌으면 그때의 속 그대로를 처음 모습으로 삼아 다시 겪는다
 // g 한 묶음의 모습들. 묶음끼리 상관없으므로 나눠 할 수 있다
@@ -561,6 +562,19 @@ export const work = (Q, S, A, near) => {
         out.push({ x, ...r });
         return r;
       };
+    /* 입고 사는 것은 밤에도 낮에도 입는다. 산 시간들에서 고르게 겪는다. 앓는 것은 어쩌다 오므로 한 번 겪은 것으로는 모른다: 하루의 시간만큼은 겪고, 고르게 난 값이 안 흔들릴 때까지 겪는다 */ const wears = () => {
+      const x = { b: i, worn: 1 },
+        old = was.find((o) => same(o.x) === same(x))?.R ?? [],
+        L = [...old];
+      for (let k = old.length; k < old.length + WORN[1] && !settled(L, WORN[0]); k++) {
+        const o = { a: { ...me(k), clad: [] }, air: A.hour(k), pose: 'sit', step: 300, fine: 1, sec: HOUR + LONG },
+          T = R.trial({ ...o, b, put: { on: 1 }, leave: HOUR }),
+          alone = base(o);
+        L.push(T.no ? { no: 1 } : { stay: HOUR, l: R.tell(alone, T, HOUR), late: R.tell(alone, T, HOUR + LONG, HOUR), dead: T.at(-1)[1].dead });
+        out.push({ x, ...L.at(-1) });
+      }
+    };
+    if (just === 'worn') return (wears(), out);
     if (!just || just === 'gulp') do1({ b: i, do: 'gulp' }, () => {
       const o = { a: me(n), air: A.day(n), pose: 'stand', sec: HOUR + LONG, step: 60, ...(soak ? { pool: b.like } : {}) },
         T = R.trial({ ...o, ...(soak ? {} : { b, put: { gap: 0.1 } }), does: flows ? [{ act: { do: 'gulp', what: { p, like: b.like }, n: 0.5 } }] : [{ act: { do: 'join', how: 'grip', what: { p, like: b.like }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: b.like }, n: 1 } }] });
@@ -586,7 +600,7 @@ export const work = (Q, S, A, near) => {
     }
     /* 처음 동안(from)의 것, 밤새 있으면 그제야 오는 것(turn), 있다가 떠난 뒤에 오는 것(late) */ const stay = (x, pose, put, from) =>
       do1({ b: i, ...x }, () => {
-        /* 누우면 저녁의 몸으로 하룻밤을 난다 */ const q = { a: { ...(pose === 'lie' ? { like: 'me', body: flesh(n, EVE) } : me(n)), ...(put.on ? { clad: [] } : {}) }, air: A.night(n), pose, sec: NIGHT, step: 300, fine: 1 },
+        /* 누우면 저녁의 몸으로 하룻밤을 난다 */ const q = { a: { ...(pose === 'lie' ? { like: 'me', body: flesh(n, EVE) } : me(n)) }, air: A.night(n), pose, sec: NIGHT, step: 300, fine: 1 },
           T = R.trial({ ...q, b, put });
         if (T.no) return { no: 1 };
         const alone = base(q),
@@ -595,7 +609,7 @@ export const work = (Q, S, A, near) => {
         return { stay: from, l: R.tell(alone, T, on), turn: T.away > from || T.away === undefined ? R.turn(alone, T, T.away ?? NIGHT, from) : [], late: G.away === undefined ? R.tell(alone, G, from + LONG, from) : [], dead: T.at(-1)[1].dead, ...(pose === 'lie' ? nap(T) : {}) };
       });
     /* 몸에 닿은 채로도 있어 본다. 아무 일이 없어도 겪은 것이다. 입고 사는 것이면 입은 것과 맨몸도 견준다 */ stay({ gap: 0 }, 'sit', { gap: 0 }, HOUR);
-    if (R.WEAR.some((q) => q.kind === b.like)) stay({ worn: 1 }, 'sit', { on: 1 }, HOUR);
+    if (R.WEAR.some((q) => q.kind === b.like)) wears();
     for (let gap = 0.4; gap < 7; gap *= 2) {
       const r = stay({ gap }, 'sit', { gap }, HOUR);
       /* 아무것도 안 느껴지는 데까지 */ if (r && !r.turn.length && !r.l.some((x) => Math.abs(total(x)) >= FEEL)) break;

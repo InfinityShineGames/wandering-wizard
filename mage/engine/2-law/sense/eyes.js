@@ -28,7 +28,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
     if (pose === 'crawl' && p[1] > ground.y(p[0], p[2]) + 0.3) return { swims: 1, ...(q.g.tired > FLAIL ? { flails: 1 } : {}) };
     return from.float.under(q.k, t) ? { sunk: 1 } : {};
   };
-  const body = (e, q, t, k, to) => {
+  const body = ({ e, to, t }, q, k) => {
     const w = things.at(q.k, t),
       p = [w.p[0], w.p[1] + 0.5 * q.tall * (things.pose(q.k) === 'stand' ? 1.4 : 0.5), w.p[2]];
     return see.falls(to, q.k, t) && see.sees(e, q.k, t, k) ? { d: dist(e, p), b: see.lit(p, t, q.k), w } : null;
@@ -73,14 +73,14 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
             /* 코앞에서 나를 보고 발을 떼려는데 못 나아가거나 비키기를 기다린다. 또는 몸이 맞닿은 채 그런다. 지나가려는 사람이다 */ face = !!q && Math.abs(w.p[1] - at[1]) < 1 && ((n < CLOSE && toward && step < 0.1 && (!!q.feet || !!q.hands?.list[q.hands.i].queue)) || (n < my.r + his.r + TOUCH && (!!q.feet || toward))),
             s = face ? 0 : strikes(my, his, AHEAD);
           /* 움직이는 것과 내 길에 서 있는 것 */ if (s === null && !things.of(i).at.way) continue;
-          const o = q ? body(e, q, t, k, to) : see.falls(to, i, t) && see.sees(e, i, t, k);
+          const o = q ? body({ e, to, t }, q, k) : see.falls(to, i, t) && see.sees(e, i, t, k);
           if (o) movers.push({ ...(q ? X.face(q, o.d, o.b) : X.whole(things.of(i), me)), p: place(at, d), v: v.map(r2), ...(face ? { dir: f.map(r2) } : {}), ...(s === null ? {} : { soon: Math.ceil(s) }), d });
         }
       return { movers: movers.sort((a, b) => a.d - b.d).map(({ d, ...o }) => o), light: r2(see.lit(e, t, k)) };
     },
     // 한 초를 걷는 동안 새로 보이게 됐거나 더 곱게 보이게 된 것이 있는 바닥 칸들. 다가간 쪽이 나든 그것이든 같다. 멈춰 있고 다가오는 것도 없으면 없다. 감은 눈에는 없다
     // 몸을 돌려 새로 눈에 든 것도 그렇다. 막 걷기 시작한 이는 앞 초에 어느 쪽을 보았는지가 안 남아 있어, 가는 쪽에서 눈에 드는 것을 모두 새로 본 것으로 친다
-    nearer: ({ k, t, e, to, sl }) => {
+    nearer: ({ k, t, e, sl, best }) => {
       if (sl) return [];
       const S = new Set(),
         w0 = things.at(k, t - 1),
@@ -90,26 +90,31 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
         starts = !!way && way.from >= t - 1 && !way.keep,
         to0 = starts ? () => false : gaze(was, w0.q, things.pose(k)),
         turned = starts || things.at(k, t).q.some((v, i) => Math.abs(v - w0.q[i]) > 1e-6),
-        /* 얼마나 곱게 보이나. 사람은 얼굴을 알아보게 되는 것도 */ sharp = (i, at, eye, to) => !see.falls(to, i, t, at.map((v, j) => v - things.at(i, t).p[j])) ? [false] : ((d, b, q) => [see.sees(eye, i, t, k), X.fine(see.broad(i), d, b), q && X.face(q, d, b).face])(dist(at, eye), see.lit(at, t, i), bodies.of(i));
+        /* 얼마나 곱게 보이나. 사람은 얼굴을 알아보게 되는 것도 */ sharp = (i, at, eye, to, u = t) => !see.falls(to, i, u, at.map((v, j) => v - things.at(i, u).p[j])) ? [false] : ((d, b, q) => [see.sees(eye, i, u, k), X.fine(see.broad(i), d, b), q && X.face(q, d, b).face])(dist(at, eye), see.lit(at, t, i), bodies.of(i));
       for (const i of still ? things.ways() : [...first.now().values(), ...first.rest()]) {
         const a = things.of(i).at,
           p = things.at(i, t).p,
           p0 = a.way ? things.at(i, t - 1).p : p;
-        if (i === k || !(a.p || a.way) || (!turned && dist(p, e) >= dist(p0, was))) continue;
-        const now = sharp(i, p, e, to);
+        if (i === k || !(a.p || a.way)) continue;
+        /* 지나치는 것은 끝에서는 멀어졌어도 사이에 더 가까웠다 */ const v = best(i),
+          pv = v.t === t ? p : things.at(i, v.t).p;
+        if (!turned && dist(pv, v.e) >= dist(p0, was)) continue;
+        const now = sharp(i, pv, v.e, v.to, v.t);
         if (now[0] && ((o) => !o[0] || o[1] > now[1] || o[2] !== now[2])(sharp(i, p0, was, to0))) S.add(see.cell(i, t));
       }
       return S;
     },
     // only 를 주면 눈길이 간 그 칸들의 바닥과 물건만. 사람은 향한 쪽이면 어디 있든 눈에 든다
-    round: ({ k, t, w, e, to, bow, L: v0, only, tiles }) => {
+    round: ({ k, t, w, e, bow, L: v0, only, tiles, best }) => {
       const L = [],
         P = [],
-        me = { e, t, bow, k, L: v0 },
+        /* 가장 잘 들었던 때의 눈으로 본다 */ me = (u) => ({ e: u.e, t: u.t, bow, k, L: v0 }),
+        seen = (i) => ((u) => (see.falls(u.to, i, u.t) && see.sees(u.e, i, u.t, k) ? u : null))(best(i)),
         far = (p) => dist(p, w.p);
       for (const q of bodies.all()) {
         if (q.k === k) continue;
-        const v = body(e, q, t, k, to);
+        const u = best(q.k),
+          v = body(u, q, k);
         if (!v) continue;
         /* 얼굴빛과 떨림은 손 하나만 한 것을 알아볼 만큼 가깝고 밝아야 보인다 */ const fine = catches(v.d, 0.16, v.b);
         /* 손에 든 것도 저마다 크기만큼만 보인다 */ const near = (o) => catches(v.d, see.broad(o.k), v.b);
@@ -120,7 +125,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
             p: place(v.w.p, v.d),
             pose: things.pose(q.k),
             still: things.of(q.k).at.way ? 0 : 1,
-            hands: things.held(q.k).filter(near).map((o) => X.whole(o, me)),
+            hands: things.held(q.k).filter(near).map((o) => X.whole(o, me(u))),
             worn: things.worn(q.k).filter(near).map(X.like),
             /* 아이인지 어른인지는 키로 안다 */ tall: Math.round(q.tall * 10) / 10,
             ...(q.hands ? { act: q.hands.act.do } : {}),
@@ -135,26 +140,27 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
         ]);
       }
       const taken = new Set();
-      for (const [i, n] of only ? [...first.now()].filter(([, i]) => only.has(see.cell(i, t)) && see.falls(to, i, t) && see.sees(e, i, t, k)).map(([n, i]) => [i, n]) : see.still(e, t, k)) {
+      for (const [i, n, u] of only ? [...first.now()].flatMap(([n, i]) => ((u) => (u ? [[i, n, u]] : []))(only.has(see.cell(i, t)) && seen(i))) : see.still(e, t, k)) {
         taken.add(n);
-        const l = X.look(things.of(i), me);
+        const l = X.look(things.of(i), me(u ?? best(i)));
         L.push([far(things.at(i, t).p), Object.keys(l).length ? { i: n, look: l } : { i: n }]);
       }
       /* 가까운 것부터. 번호의 차례로 보면 어느 것이 그 자리의 것인지가 번호를 따라 갈린다 */ const loose = [...first.rest()].filter((i) => things.of(i).at.p || things.of(i).at.way).map((i) => [i, things.at(i, t).p]).sort(([, a], [, b]) => far(a) - far(b) || a[0] - b[0] || a[2] - b[2] || a[1] - b[1]);
       for (const [i] of loose) {
         const o = things.of(i);
-        if (bodies.of(i) || (only && !(only.has(see.cell(i, t)) && see.falls(to, i, t)))) continue;
-        if (!see.sees(e, o.k, t, k)) continue;
-        const v = things.at(o.k, t),
+        if (bodies.of(i) || (only && !only.has(see.cell(i, t)))) continue;
+        const u = seen(i);
+        if (!u) continue;
+        const v = things.at(o.k, u.t),
           s = from.above(o.k),
-          n = first.near(i, dist(v.p, e), taken);
+          n = first.near(i, dist(v.p, u.e), taken);
         /* 조금 밀린 것은 그 자리의 그것이다 */ if (n >= 0) {
-          const l = X.look(o, me);
+          const l = X.look(o, me(u));
           taken.add(n);
           L.push([far(v.p), Object.keys(l).length ? { i: n, look: l } : { i: n }]);
           continue;
         }
-        /* 묻힌 데는 안 보인다. 드러난 자리와 드러난 모양만 */ L.push([far(v.p), { ...X.like(o), ...(s ? { shape: s } : {}), p: place(from.mark(o.k, t), dist(v.p, e)), /* 어느 쪽으로 얼마나 기울었나. 2도쯤까지 가른다 */ q: v.q.map((x) => Math.round(x * 64) / 64), look: X.look(o, me), /* 포기에 달려 있나 떨어져 있나는 눈에 보인다 */ ...(o.at.twig !== undefined ? { hung: 1 } : {}) }]);
+        /* 묻힌 데는 안 보인다. 드러난 자리와 드러난 모양만 */ L.push([far(v.p), { ...X.like(o), ...(s ? { shape: s } : {}), p: place(from.mark(o.k, u.t), dist(v.p, u.e)), /* 어느 쪽으로 얼마나 기울었나. 2도쯤까지 가른다 */ q: v.q.map((x) => Math.round(x * 64) / 64), look: X.look(o, me(u)), /* 포기에 달려 있나 떨어져 있나는 눈에 보인다 */ ...(o.at.twig !== undefined ? { hung: 1 } : {}) }]);
       }
       const sort = (A) => A.sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1]) < JSON.stringify(b[1]) ? -1 : 1)).map((x) => x[1]);
       return { floor: see.floor(e, t, k, tiles).map(([c, b, z]) => (z === 0 ? [c, b, 0] : [c, b])), things: sort(L), people: sort(P) };
