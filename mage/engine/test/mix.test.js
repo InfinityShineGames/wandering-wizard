@@ -17,7 +17,8 @@ const one = (w, k) => w.T.all().find((o) => o.kind === k),
   all = (w, k) => w.T.all().filter((o) => o.kind === k),
   at = (w, o) => w.T.at(o.k, w.own.time.read.now()).p;
 // 끈 하나로 a 의 pa 와 b 의 pb 를 묶는다
-const bind = (w, rope, a, pa, b, pb, turns) => w.bench.sub.submit([['things.move', rope.k, 1, rope.at, { hung: a.k, on: a.k, p: pa }], ['joins.tie', { a: a.k, pa, b: b.k, pb, by: { k: { of: 0 }, turns }, firm: 1 }]]);
+// 매듭이 끝을 무는 힘 144N: 어른이 당기는 240N의 여섯 몫(땅의 자료와 같다)
+const bind = (w, rope, a, pa, b, pb, turns) => w.bench.sub.submit([['things.move', rope.k, 1, rope.at, { hung: a.k, on: a.k, p: pa }], ['joins.tie', { a: a.k, pa, b: b.k, pb, by: { k: { of: 0 }, turns, pull: 144 } }]]);
 test('타는 기둥은 가늘어지다 부러진다. 묶어 건 장대가 함께 떨어진다. 불이 없으면 그대로 서 있다', () => {
   const run = (lit) => {
     const w = scene([{ kind: '기둥', at: { p: [-1, 0, 0] } }, { kind: '말뚝', at: { p: [1, 0, 0] } }, { kind: '장대', at: { p: [0, 1.2, -0.09] } }, { kind: '끈', at: { p: [5, 0, 5] } }, { kind: '끈', at: { p: [5, 0, 5.4] } }], { light: lit ? [['기둥', 0]] : [], more: { kinds, mats, truth } }),
@@ -80,8 +81,10 @@ test('흐르는 물에 뜬 통나무는 떠내려가고, 말뚝에 묶은 것은
     return o ? at(w, o)[2] : 99;
   };
   ok.ok(run(0) > 0, '떠내려간다 ' + run(0));
-  /* 묶인 끝을 두고 돌아 하류로 눕는다: 반 길이만큼 내려간 데서 멎는다 */ const held = run(8);
+  /* 묶인 끝을 두고 돌아 하류로 눕는다: 반 길이만큼 내려간 데서 멎는다 */ const held = run(1);
   ok.ok(held > -3.2 && held < -2.4, '묶여 있다 ' + held);
+  /* 짝: 여러 번 감은 것은 비트는 힘도 그만큼 버텨 덜 돈다 */ const stiff = run(8);
+  ok.ok(stiff > -3.6 && stiff < held - 0.2, '덜 돈다 ' + stiff);
   ok.ok(run(1, 3) > 0, '끊고 간다 ' + run(1, 3));
 });
 test('마당을 덮은 얇은 빗물은 그릇을 띄우지 않고, 그릇이 밀어낼 만큼 깊은 물은 띄운다. 비탈의 얇은 물도 깊은 물이 아니다', () => {
