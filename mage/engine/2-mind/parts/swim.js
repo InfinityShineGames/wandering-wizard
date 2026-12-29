@@ -7,7 +7,6 @@ export const make = (C, M, W, X) => ({
     m.deep = 0;
   },
   near: (m, v) => {
-    /* 입이 물 밖으로 나오면 그때 숨이 트인다 */ if (m.deep === 2 && !v.self.g.breath && v.self.pose === 'stand') m.deep = 0;
     const f = v.felt.find((o) => o.what === 'deep');
     if (!f) return 0;
     m.deep = f.is === 'out' ? 0 : f.is === 'under' ? 2 : 1;

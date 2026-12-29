@@ -114,7 +114,8 @@ test('선 사람도 통과 같은 셈으로 미끄러진다: 마른 널에서는
 test('이은 둘은 물속에서도 벌어지지 않는다: 쇠가 무거우면 나무째 가라앉고, 가벼우면 나무에 매달려 떠 있다', () => {
   const water = Array.from({ length: 144 }, (_, i) => [-2.75 + 0.5 * (i % 12), -2.75 + 0.5 * Math.floor(i / 12), 190]),
     run = (kg) => {
-      const w = live(yard('sky', { water, kinds: { 토막: [{ mat: '나무', parts: [{ block: [0, 0.12, 0], h: [0.12, 0.12, 0.5] }] }, {}], 추: [{ mat: '쇠', fill: kg / 62.4, parts: [{ block: [0, 0.1, 0], h: [0.1, 0.1, 0.1] }] }, {}] }, first: [{ kind: '토막', at: { p: [0.25, -0.5, 0.25] } }, { kind: '추', at: { p: [0.25, -0.26, 0.25] } }] }), { plans: {} }),
+      const L = yard('sky', { water, kinds: { 토막: [{ mat: '나무', parts: [{ block: [0, 0.12, 0], h: [0.12, 0.12, 0.5] }] }, {}], 추: [{ mat: '속 빈 쇠', parts: [{ block: [0, 0.1, 0], h: [0.1, 0.1, 0.1] }] }, {}] }, first: [{ kind: '토막', at: { p: [0.25, -0.5, 0.25] } }, { kind: '추', at: { p: [0.25, -0.26, 0.25] } }] }),
+        /* 부피는 8L 그대로 두고 무게만 바꾼다 */ w = live({ ...L, truth: { ...L.truth, mats: { ...L.truth.mats, '속 빈 쇠': { ...L.truth.mats.쇠, dens: kg / 0.008 } } } }, { plans: {} }),
         [a, b] = ['토막', '추'].map((k) => w.all(k)[0].k),
         spot = (k, p) => w.bench.from.spot(k, p);
       w.bench.sub.submit([['joins.tie', { a: b, pa: [0, 0, 0], b: a, pb: [0, 0.24, 0], by: { fit: 1 }, firm: 1 }]], 0, '대역');
@@ -148,18 +149,20 @@ test('깨 보기: 토막 셋을 이은 뗏목은 나란히 떠 있고, 물가의
   ok.ok(raft.apart.every((v) => v < 0.1) && raft.joins === 2 && Math.max(...raft.y) - Math.min(...raft.y) < 0.1 && raft.y[0] > -0.6, say);
   ok.ok(moor.apart[0] < 0.15 && moor.joins === 1, say);
 });
-test('땅에서도 같다: 완만한 비탈에는 서고 문질림보다 가파른 비탈에서는 미끄러져 내려간다. 턱의 가장자리에 선 사람은 안 미끄러진다', () => {
-  const run = (y, x = 0.25) => {
+test('땅에서도 같다: 완만한 비탈에는 서고 문질림보다 가파른 비탈에서는 미끄러져 내려간다. 눕든 숨지든 같다. 턱의 가장자리에 선 사람은 안 미끄러진다', () => {
+  const run = (y, x = 0.25, { pose, dead } = {}) => {
     const dips = Array.from({ length: 1024 }, (_, i) => [-7.75 + 0.5 * (i % 32), -7.75 + 0.5 * Math.floor(i / 32), y(-7.75 + 0.5 * (i % 32))]),
       h = -y(Math.floor(x / 0.5) * 0.5 + 0.25) / 100,
-      w = live(yard('sky', { dips, people: [one(1, [x, h, 0.25])] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 999 }]] } }),
+      w = live(yard('sky', { dips, people: [one(1, [x, h, 0.25], pose ? { at: { p: [x, h, 0.25], dir: [0, 1], pose } } : {})] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 999 }]] } }),
       at = () => w.T.at(w.k(1), w.own.time.read.now()).p,
       p = at();
+    if (dead) w.own.bodies.do.die(w.k(1), w.own.time.read.now(), '대역');
     w.run(60);
     return Math.hypot(at()[0] - p[0], at()[2] - p[2]);
   };
   /* 살과 흙은 √(0.6 × 0.7) = 0.65 */ ok.deepEqual([0.3, 0.55].map((s) => run((x) => 100 * s * (x + 8)) > 0.05), [false, false]);
   ok.ok(run((x) => 80 * (x + 8)) > 1);
+  for (const how of [{ pose: 'lie' }, { pose: 'lie', dead: 1 }]) ok.deepEqual([0.3, 0.55, 0.8].map((s) => run((x) => 100 * s * (x + 8), 0.25, how) > 1), [false, false, true], JSON.stringify(how));
   /* 2.5m 구덩이의 가장자리. 위에서도 바닥에서도 선다 */ for (const x of [-0.05, -0.25, 0.05, 0.25]) ok.ok(run((v) => (v > 0 ? 250 : 0), x) < 0.6, String(x));
 });
 test('떨어진다: 벽에 붙인 덩이는 붙은 넓이와 제 지금 세기만큼 버틴다. 묽게 이긴 것이 먼저 떨어지고, 마르면 버틴다', () => {

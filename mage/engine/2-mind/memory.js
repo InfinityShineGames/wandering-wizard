@@ -35,12 +35,13 @@ const keep = (old, now, g) => {
     for (const n of ['n', 'wet', 'burnt', 'thin']) if (old?.[n] !== undefined && now[n] !== undefined && holds(old[n], now[n], g)) o[n] = old[n];
     return o;
   };
-const over = (old, now, d) => {
+// knew: 앞서 본 적이 있다. 그때 속까지 보았으면(deep 이 없다) 이번에 속을 못 보았어도 알던 속 그대로다. 빈 줄 알던 그릇도 같다
+const over = (old, now, d, knew = !!old) => {
   const g = now.r ?? PLAIN /* 결이 안 적힌 것은 가까이서 본 것이다 */,
     o = keep(old, now, g);
-  if (now.deep && old?.in) {
+  if (now.deep && (old?.in || (knew && !old.deep))) {
     delete o.deep;
-    o.in = old.in;
+    if (old.in) o.in = old.in;
   } else if (now.in && old?.in) {
     const L = [...old.in];
     o.in = now.in.map((x) => {
@@ -128,8 +129,15 @@ export const make = (C) => {
       /* 먹고 마시고 쉰 데는 다니는 데가 된다. 처음 온 사람도 이렇게 제 데가 생긴다 */ for (const d of v.did) if ((d.do === 'gulp' && d.n > 0) || (d.do === 'rest' && d.sec > STAY)) if (!m.places.some((o) => gap(o.p, d.at) < APART + (o.r ?? 0))) m.places = [...m.places, { p: d.at, r: 1.5, fresh: 1 }];
       /* 삼키기 앞의 몸. 먹고 나서 달라진 만큼을 여기에 견준다 */ if (v.self.act?.do !== 'gulp') m.ate = { hunger: v.self.g.hunger, thirst: v.self.g.thirst };
     },
-    // 둘러본 것
+    // 둘러본 것. 새로 적은 것들을 돌려준다 [{ i 처음 표의 몇째 } · { id 놓인 것 } · { face 사람 }]: 새로 보였거나, 있던 것이 없거나, 알던 구간을 벗어났다. 어느 쪽인지는 안 적는다
+    // 얼마나 곱게 보았는지(r)와 언제 보았는지(t)만 달라진 것은 새것이 아니다
     round: (m, v) => {
+      const fresh = [],
+        /* 칸의 차례가 달라도 같은 글이 되게 */ says = (l) =>
+          Object.entries({ n: 1, ...l, r: 0, t: 0, in: l.in?.map(says).sort() })
+            .map((e) => JSON.stringify(e))
+            .sort()
+            .join();
       C.land.round(m, v);
       const eye = eyeOf(m.self.p, m.self.pose, m.tall),
         seen = new Set(),
@@ -150,32 +158,42 @@ export const make = (C) => {
       for (const o of v.things) {
         if (o.i !== undefined) {
           seen.add(o.i);
-          if (m.on[o.i] !== 1) {
-            m.on[o.i] = 1;
-            delete m.gone[o.i];
-          }
-            if (o.look || m.look[o.i] || C.within(m, o.i) || C.first[o.i].n !== 1) m.look[o.i] = { ...over(m.look[o.i] ?? { n: C.first[o.i].n, ...(C.within(m, o.i) ? { in: C.within(m, o.i) } : {}) }, o.look ?? {}, gap(eye, C.first[o.i].p)), t };
+          const old = m.look[o.i] ?? { n: C.first[o.i].n, ...(C.within(m, o.i) ? { in: C.within(m, o.i) } : {}) },
+            look = over(old, o.look ?? {}, gap(eye, C.first[o.i].p), !!m.look[o.i]);
+          if (m.on[o.i] !== 1 || says(look) !== says(old)) fresh.push({ i: o.i });
+          m.on[o.i] = 1;
+          delete m.gone[o.i];
+          if (o.look || m.look[o.i] || old.in || C.first[o.i].n !== 1) m.look[o.i] = { ...look, t };
           sniff(C.first[o.i].kind, o.look);
           continue;
         }
-        /* 달린 것과 떨어진 것은 다른 것이다 */ let k = stay.get(o) ?? m.more.filter((x) => gap(x.p, o.p) < SAME && like(x, o)).reduce((a, x) => (!a || gap(x.p, o.p) < gap(a.p, o.p) ? x : a), null);
+        /* 달린 것과 떨어진 것은 다른 것이다 */ let k = stay.get(o) ?? m.more.filter((x) => gap(x.p, o.p) < SAME && like(x, o)).reduce((a, x) => (!a || /* 거기 있다고 믿는 것이 먼저다. 제 손이 놓고 아직 눈으로 못 본 것이 그것이다 */ (x.n > 0) > (a.n > 0) || ((x.n > 0) === (a.n > 0) && gap(x.p, o.p) < gap(a.p, o.p)) ? x : a), null);
         /* 없어졌던 것 가운데 똑같은 것이 있으면 그것이 옮겨진 것으로 안다 */ k ??= m.more.find((x) => x.n === 0 && x.like === o.like && !x.hung === !o.hung && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id));
         if (!k) {
           k = { id: m.nid++ };
           m.more.push(k);
         }
+        const at = k.p && same(k.p, o.p, gap(eye, o.p)) ? k.p : o.p,
+          old = k.n > 0 && at === k.p && says({ ...k.look, n: k.n, q: k.q, shape: k.shape });
         /* 언제부터 거기 있나 */ if (!k.p || gap(k.p, o.p) >= SAME || k.n === 0) k.from = t;
         /* 모양과 자국도 볼 때마다 지금 것으로 */ delete k.shape;
         delete k.marks;
         const look = over(k.look && { ...k.look, n: k.n }, { ...o.look, n: o.look.n ?? 1 }, gap(eye, o.p)),
           n = look.n;
         /* 하나뿐인 것에는 수를 안 적는다 */ if (n === 1) delete look.n;
-        Object.assign(k, { like: o.like, /* 알던 자리와 어긋나지 않으면 알던 자리다 */ p: k.p && same(k.p, o.p, gap(eye, o.p)) ? k.p : o.p, q: o.q, look, n, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});
+        Object.assign(k, { like: o.like, /* 알던 자리와 어긋나지 않으면 알던 자리다 */ p: at, q: o.q, look, n, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});
+        if (says({ ...k.look, n: k.n, q: k.q, shape: k.shape }) !== old) fresh.push({ id: k.id });
+        /* 거기 지금 있는 것을 보았으면, 같은 자리에 「없더라」로 남은 같은 것의 줄은 지운다. 한 자리에 한 줄이다 */ m.more = m.more.filter((x) => x === k || x.n !== 0 || x.like !== k.like || !same(x.p, k.p, gap(eye, k.p)));
         seen.add('m' + k.id);
         sniff(o.like, o.look);
       }
       m.folk = m.folk ?? {};
-      for (const q of v.people) if (q.face !== undefined) m.folk[q.face] = { ...q, t };
+      for (const q of v.people) {
+        if (q.face === undefined) continue;
+        const old = m.folk[q.face];
+        if (!old || old.gone || !same(old.p, q.p, gap(eye, q.p)) || says({ ...old, p: 0 }) !== says({ ...q, p: 0 })) fresh.push({ face: q.face });
+        m.folk[q.face] = { ...q, t };
+      }
       /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m),
         /* 앞에 선 사람과 그가 든 것도 가린다 */ crowd = v.people.map((q) => ({ p: q.p, pose: q.pose, tall: q.tall, r: Math.max(0, ...q.hands.map((h) => C.form(h).wide)) })),
         gleam = (c) => {
@@ -202,7 +220,10 @@ export const make = (C) => {
             b = lit.get(C.spot(p));
           return b !== undefined && catches(gap(eye, p) * 1.1, top, b) && !hides(crowd, eye, p) && catches(gap(eye, p) * 1.1, glimpse(m, B, eye, p, null, top), b);
         };
-      for (const q of Object.values(m.folk)) if (q.t !== t && !q.gone && !dim.some((o) => gap(o.p, q.p) < SAME * 2) && empty(q)) q.gone = t;
+      for (const q of Object.values(m.folk)) if (q.t !== t && !q.gone && !dim.some((o) => gap(o.p, q.p) < SAME * 2) && empty(q)) {
+        q.gone = t;
+        fresh.push({ face: q.face });
+      }
       /* 누군지 몰라도 몸이 있으면 자리는 찼다. 다시 보일 때까지 거기 있다고 믿는다 */ const was = m.dim.filter((q) => !v.people.some((o) => gap(o.p, q.p) < SAME * 2) && !empty(q)).sort((a, b) => a.t - b.t);
       /* 몸은 하나라 한 번에 한 자리에만 있다. 새로 보인 누군지 모를 몸은, 그동안 걸어올 수 있던 데에 있던 몸이 옮겨 온 것이다. 걷는 몸은 자리로 적지 않는다 */ for (const o of v.people) {
         if (m.dim.some((q) => gap(o.p, q.p) < SAME * 2)) continue;
@@ -210,6 +231,7 @@ export const make = (C) => {
         if (i >= 0) was.splice(i, 1);
       }
       m.dim = [...dim.filter((q) => q.still).map((q) => ({ ...q, t })), ...was.filter((q) => stays(q, t))];
+      fresh.push(...lost.map((i) => ({ i })), ...lone.map((o) => ({ id: o.id })));
       for (const i of lost) {
         m.on[i] = 0;
         m.gone[i] = t;
@@ -223,6 +245,7 @@ export const make = (C) => {
         if (o.n === 0 || gap(o.p, o.put) >= 0.03) fail(m, { do: 'lay', p: o.put });
         delete o.put;
       }
+      return fresh;
     },
   };
   // 거기 있다고 믿는 몸들. 누군지 아는 사람과 모르는 몸

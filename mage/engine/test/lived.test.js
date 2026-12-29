@@ -44,11 +44,11 @@ test('처음 기억에 적힌 칸은 모두 지금 지각이 보내는 칸이다
   const K = load('brook').known.kinds,
     /* 젖고 뜨거운 것 · 썩은 것 · 타고 마른 것 · 뜨겁게 익은 것 · 불붙은 것 · 무엇이 든 것 */ S = [{ kind: '마', s: { wet: 1, heat: 90 } }, { kind: '마', s: { rot: 0.6 } }, { kind: '마', s: { burnt: 0.6, sere: 0.9 } }, { kind: '마', s: { brown: 0.9, heat: 60 } }, { kind: '나뭇가지' }, { kind: '물통' }, { kind: '마', in: 5 }],
     w = world([man(1, [0, 0, 0], { dir: [0, 1] })], S.map((o, i) => ({ kind: o.kind, at: o.in !== undefined ? { in: o.in } : { p: [i * 0.35 - 0.8, 0, 0.7] } })), { 1: [[rest(3600)]] }, { ground: ground(), look: 1, more: wild(null, { kinds: Object.fromEntries(['마', '나뭇가지', '물통', '재'].map((n) => [n, K[n]])), truth: load('brook').truth.kinds, top: { start: 43200, first: S.map((o) => ({ s: o.s ?? {} })) } }) });
-  w.bench.own.fire.do.light({ k: w.bench.own.things.read.all().find((o) => o.kind === '나뭇가지').k, t: 43200 });
+  w.bench.own.fire.do.light({ k: w.bench.own.things.read.all().find((o) => o.kind === '나뭇가지').k, t: 43200, /* 타고 있어야 연기가 난다. 처음 기억의 불붙은 나뭇가지만큼 */ W: 5800 });
   const near = w.bench.sense.near(w.k(1)),
     round = w.bench.sense.round(w.k(1)),
     sent = new Set(round.things.flatMap((o) => Object.keys(rough(o.look ?? {}, null)))),
-    kept = new Set([...LIVED.look.flatMap((l) => Object.keys(rough(l, null))), ...Object.keys(LIVED.weigh.look)]),
+    kept = new Set([...LIVED.look.flatMap((l) => Object.keys(rough(l, null))), /* 「칸?」은 그 칸이 있나 없나의 무게다 */ ...Object.keys(LIVED.weigh.look).map((n) => n.replace(/\?$/, ''))]),
     sky = new Set([...Object.keys(near.weather ?? round.weather), 'light']),
     body = new Set([...Object.keys(near.self.g), ...Object.keys(near.self), 'hurt', 'sleeps']);
   ok.deepEqual([...kept].filter((n) => !sent.has(n)), []);

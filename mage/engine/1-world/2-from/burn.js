@@ -27,9 +27,10 @@ const TOP = [800, 600],
   MOST = 1.25,
   /* 땅 가까이 부는 여느 바람(1.5m/s)이 앗고 대는 만큼은 위의 값에 들어 있다. 겉에 스치는 공기(W/㎡·도)가 이보다 셀 때만 는다. 불꽃은 제가 끌어올리는 바람이 있어 더 센 바람이라야 는다 */ USUAL = 10.6,
   STIR = 15,
-  /* 공기를 이만큼 쓰면 불꽃이 죽는다: 산소가 21%에서 15%로 */ THIN = 0.3;
-export { ALIVE, COAL, HOT, MOST, RAYS, SPARK, TOP };
-export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, ground, known, truth, inner, cloak, stir }) => {
+  /* 공기를 이만큼 쓰면 불꽃이 죽는다: 산소가 21%에서 15%로 */ THIN = 0.3,
+  /* 공기 1㎥ 로 낼 수 있는 열(J): 산소 1kg 에 13.1MJ(Huggett) */ BREATH = 3.6e6;
+export { ALIVE, BREATH, COAL, HOT, MOST, RAYS, SPARK, TOP };
+export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, ground, known, truth, inner, cloak, stir, used }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat];
   // 겉 껍질: { A 겉넓이(㎡), under 그 가운데 밑을 보는 넓이, kg 함께 뜨거워지는 마른 무게, C 1도 데우는 열(J), part 그 가운데 불 하나가 한꺼번에 데우는 몫 }. 얇은 것은 통째로 껍질이다
@@ -130,6 +131,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       me = cloak.of(things.of(f.k)),
       skin = depth(me.lead, me.dens, me.c);
     let s = 0,
+      dense = 0,
       l = 0,
       v0 = 0,
       bed = 0;
@@ -165,11 +167,12 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
         thru = far === Infinity ? 1 : pass * seeps(d),
         airs = 1 - (1 - near) * (1 - thru);
       s += S * airs;
+      dense += S * airs * airs;
       v0 += S * near;
       l += S * (1 - (1 - near) * (1 - touching((deep === far ? cloak.soil : R) + own * (1 - airs)) * (1 - hot)));
     }
     /* 둘레는 한 개의 겉에서 살폈다. 여럿이 포개진 것도 저마다 그만큼 트였다 */ const one = v.bare / v.n;
-    return { s: s / one, void: v0 / one, l: l / (one + bed), reach: v.reach, p: v.p };
+    return { s: s / one, /* 공기가 드는 겉에서 1㎡ 에 드는 몫. 다 막히고 한쪽만 트인 것도 그쪽은 트인 겉이다 */ dense: s > 0 ? dense / s : 0, void: v0 / one, l: l / (one + bed), reach: v.reach, p: v.p };
   };
   // 붙은 데 { on 겉의 몫, T 그 겉의 온도 }. 그사이 물이 통째에서 앗은 열은 붙은 데에서 앗은 것이다
   const flare = (f, heat = things.of(f.k).s.heat) => (f.hot === undefined ? { on: 1, T: heat } : { on: f.on, T: f.hot + Math.min(0, heat - f.at) / f.on });
@@ -182,8 +185,8 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       p = d.p,
       { on, T } = flare(f),
       blow = breezy(breeze.on(f.k).v),
-      /* 막힌 데서 쓴 만큼 묽어진 공기. 덮은 것 사이로 바로 번져 드는 몫은 벌써 그만큼 적다 */ stale = f.stale ?? 0,
-      ember = q.was >= 1 - q.char - 1e-9 ? 2 : d.s - d.void * Math.min(1, stale / THIN) < FLAME ? 1 : 0,
+      /* 막힌 데서 쓴 만큼 묽어진 공기. 덮은 것 사이로 바로 번져 드는 몫은 벌써 그만큼 적다 */ stale = Math.max(f.stale ?? 0, used(p)),
+      ember = q.was >= 1 - q.char - 1e-9 ? 2 : d.dense * (1 - (d.void / Math.max(1e-9, d.s)) * Math.min(1, stale / THIN)) < FLAME ? 1 : 0,
       /* 숯불은 겉에 드러난 것 가운데 숯인 만큼 */ W0 = ember ? (COAL * RED * SITES.get(f.k).bare * (q.char - q.ash)) / Math.max(1e-6, q.char) : open(o, q),
       /* 겉이 데워지는 몫: 못 타는 것이 섞인 만큼 덜 데워지고, 낼 힘이 없으면 안 데워진다 */ own = ((1 - q.ash) * W0) / (W0 + SPARK),
       s = (d.s - d.void * stale) * Math.max(1, blow / (ember ? USUAL : STIR)),

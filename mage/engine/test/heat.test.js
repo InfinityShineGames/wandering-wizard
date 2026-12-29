@@ -59,9 +59,14 @@ test('틈을 두고 마주 보는 것은 닿은 것이 아니다: 맞댄 짚은 
   const L = [0, 0.2, 0.6].map(run);
   ok.ok(L[0][0] && !L[1][0] && !L[2][0] && L[1][1] > L[2][1] + 1, JSON.stringify(L));
 });
+/* 데어도 버틸 양을 실은 몸짓 */ const brave = (s) => ({ ...s, act: { ...s.act, bear: 100 } });
 // 맑은 밤 한데에 누운 사람
-const night = (first, S, { wears = 1, cold = 10, sec = 3600, sleepy = 5 } = {}) => {
-  const w = scene(first, { people: [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' }, body: { hunger: 5, thirst: 5, tired: 5, sleepy, gut: 0, cold }, ...(wears ? { clad: [{ kind: '옷' }] } : {}) })], plans: { 1: [[rest(1e6)]] }, sky: '맑음', more: { kinds, top: { start: 23 * 3600, first: S.map((s) => ({ s })) } } });
+const night = (first, S, { wears = 1, cold = 10, sec = 3600, sleepy = 5, act = rest(1e6), after } = {}) => {
+  const w = scene(first, { people: [man(1, [0, 0, 0], { at: { p: [0, 0, 0], dir: [0, 1], pose: 'lie' }, body: { hunger: 5, thirst: 5, tired: 5, sleepy, gut: 0, cold }, ...(wears ? { clad: [{ kind: '옷' }] } : {}) })], plans: { 1: [[act]] }, sky: '맑음', more: { kinds, top: { start: 23 * 3600, first: S.map((s) => ({ s })) } } });
+  /* 버티는 몸짓을 시작한 뒤에 첫 물건이 달궈진다. 몸짓이 없는 첫 순간의 반사에는 실은 양이 없다 */ if (after !== undefined) {
+    w.run(2);
+    set(w, w.find(first[0].kind).k, after);
+  }
   w.run(sec);
   return { w, cold: chilled(w), hurt: Object.values(body(w).wounds).reduce((a, b) => a + b, 0) };
 };
@@ -75,16 +80,16 @@ test('추운 밤 곁에 둔 달군 돌은 몸을 덥히고, 찬 돌은 덥히지
 });
 test('달군 돌에 살을 대면 데고, 천으로 싼 것은 안 데고도 덥다', () => {
   /* 맨살이다. 옷을 입었으면 옷이 막는다 */ const stone = (x) => ({ kind: '덩이돌', at: { p: [0.26 + x, 0, 0] } }),
-    skin = { wears: 0 },
-    bare = night([stone(0)], [{ heat: 90 }], skin),
-    wrapped = night([stone(0.02), { kind: '천벽', at: { p: [0.15, 0, 0] } }], [{ heat: 90 }], skin),
+    /* 뜨거워도 버티고 그대로 있는 몸이다. 반사로 물러나면 돌을 재지 못한다 */ skin = { wears: 0, act: brave(rest(1e6)) },
+    bare = night([stone(0)], [], { ...skin, after: 90 }),
+    wrapped = night([stone(0.02), { kind: '천벽', at: { p: [0.15, 0, 0] } }], [], { ...skin, after: 90 }),
     none = night([], [], skin);
   ok.ok(bare.hurt > 0 && wrapped.hurt === 0, [bare.hurt, wrapped.hurt].join());
   ok.ok(bare.cold < none.cold - 3 && wrapped.cold < none.cold - 3, [bare.cold, wrapped.cold, none.cold].join());
 });
 test('뜨거운 국은 몸을 덥히고 입을 데게 한다. 따뜻한 국은 덥히기만 하고, 찬 국은 덜 덥힌다', () => {
   const run = (T) => {
-    const w = scene([{ kind: '그릇', at: { p: [0, 0, 0.4] } }, { kind: '국', n: 0.4, at: { in: 0 } }], { people: [man(1, [0, 0, 0], { body: { hunger: 50, thirst: 50, tired: 5, sleepy: 5, gut: 0, cold: 30 } })], plans: { 1: [[grip([0, 0, 0.4], '그릇'), gulp({ hand: 0, in: '국' }, 0.4), rest(1e6)]] }, more: { top: { first: [{ s: T ? { heat: T } : {} }, { s: T ? { heat: T } : {} }] } } });
+    const w = scene([{ kind: '그릇', at: { p: [0, 0, 0.4] } }, { kind: '국', n: 0.4, at: { in: 0 } }], { people: [man(1, [0, 0, 0], { body: { hunger: 50, thirst: 50, tired: 5, sleepy: 5, gut: 0, cold: 30 } })], /* 뜨거워도 그릇을 놓지 않고 마신다 */ plans: { 1: [[grip([0, 0, 0.4], '그릇'), gulp({ hand: 0, in: '국' }, 0.4), rest(1e6)].map(brave)] }, more: { top: { first: [{ s: T ? { heat: T } : {} }, { s: T ? { heat: T } : {} }] } } });
     w.run(400);
     return [chilled(w), body(w).wounds.head ?? 0];
   };
@@ -384,7 +389,7 @@ test('움직이는 것에는 그만큼 바람이 스친다: 든 불은 뛰면 �
   /* 바람 없는 날 횃불을 쥐고 젖은 옷을 입은 이가 머물거나 오간다. pace 0이면 머문다 */ const run = (pace, sec = 900) => {
     const w = scene([{ kind: '가지', at: { p: [-6.6, 0, 0] } }], {
       people: [man(1, [-7, 0, 0], { body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0 }, clad: [{ kind: '옷' }] })],
-      plans: { 1: [[grip([-6.6, 0, 0], '가지'), ...(pace ? Array.from({ length: 200 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -7 : 7, 0, 0]], pace } })) : [rest(1e6)])]] },
+      /* 뜨거워도 횃불을 놓지 않는다 */ plans: { 1: [[grip([-6.6, 0, 0], '가지'), ...(pace ? Array.from({ length: 200 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -7 : 7, 0, 0]], pace } })) : [rest(1e6)])].map(brave)] },
       more: { top: { start: 36000, sky: steady({ wind: 0.1, air: { day: 14, night: 14 } }) } },
     });
     w.run(10);

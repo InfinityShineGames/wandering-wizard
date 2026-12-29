@@ -2,6 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, rest, pose, force, grip } from './kit.js';
+import { scene } from './kit4.js';
 import { more } from './tools.js';
 const Q = [0, 0, 0, 1],
   side = Math.cbrt(63 / 2500) / 2,
@@ -159,4 +160,17 @@ test('부위가 버티는 세기는 그 몸의 살과 뼈의 양만큼이다: �
     F = S.map((x) => fall(...x));
   ok.ok(H[0] > 1.1 * H[1] && H[1] > 2 * H[2], H.join());
   ok.ok(Math.max(...F) - Math.min(...F) < 0.05 * F[1], F.join());
+});
+// 큰 법칙 11의 「나눠 쓴다」. 어디서든 거저 놓이던 것: 2.6m 를 짐을 지고 내려서도 상처가 없었다
+test('내려서는 것도 떨어지는 것이다: 다리 길이까지는 제 힘으로 내려서고, 그 밑으로는 다리가 못 삼킨 만큼 다친다. 짐을 졌으면 더 다친다', () => {
+  const block = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
+    down = (H, stone) => {
+      const w = scene([{ kind: '단', at: { p: [0, 0, 0] } }], { sky: '맑음', people: [man(1, [0, H, 0], { body: { hunger: 20, thirst: 20, tired: 10, sleepy: 8, gut: 0 }, ...(stone ? { hand: [{ kind: '진돌' }] } : {}) })], plans: { 1: [[rest(2), { act: { do: 'pose', pose: 'stand', at: [1, 0, 0] } }, rest(1e5)]] }, more: { kinds: { 단: block('돌', [0.6, H / 2, 0.6]), 진돌: block('돌', [0.15, 0.1, 0.24]) } } });
+      w.run(15);
+      ok.ok(w.at(1)[1] < 0.05, '장면이 틀렸다: 안 내려섰다');
+      return hurt(w, 1);
+    };
+  const [low, bare, load, high, both] = [down(0.7, 1), down(1.6), down(1.6, 1), down(2.6), down(2.6, 1)];
+  ok.deepEqual([low, bare], [0, 0]);
+  ok.ok(load > 10 && high > 10 && both > high, [load, high, both].join());
 });

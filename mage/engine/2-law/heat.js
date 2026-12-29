@@ -32,11 +32,12 @@ export const make = (read, submit, truth, known) => {
   const mat = (o) => truth.mats[kinds[o.kind].mat],
     /* 물뿐인 것 · 물에 뜬 것(국, 묽은 반죽). 둘 다 물이 있는 동안 끓는 온도에 머문다. 물뿐인 것은 준 만큼 없어지고, 국은 건더기가 남는다 */ pure = (o) => things.mix(o).sap > 0.99 && kinds[o.kind].flows,
     soupy = (o) => !pure(o) && things.visc(o.k) !== undefined;
-  // 속에 든 것까지 [물건, …]
+  // 속에 든 것까지 [물건, …]. 타는 것은 그릇에 들었어도 제 온도가 따로다: 그 온도는 태우는 법칙이 정하고, 그릇은 그 불을 쬔다
   const all = (o) => [
     o,
     ...things
       .in(o.k)
+      .filter((x) => !fire.of(x.k))
       .sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.n - b.n || a.s.heat - b.s.heat || (a.s.wet ?? 0) - (b.s.wet ?? 0)))
       .flatMap(all),
   ];
@@ -78,6 +79,7 @@ export const make = (read, submit, truth, known) => {
       heat: x,
       T: L.length > 1 ? sum(L.map((y, i) => c[i] * y.s.heat)) / C : o.s.heat,
       C,
+      w,
       A: w.open,
       Ri,
       hc: w.hc,
@@ -124,7 +126,7 @@ export const make = (read, submit, truth, known) => {
         full = things.sips(b.k);
       if (kg > 1e-6) submit([['things.turn', b.k, { wet: Math.min(1 - (o.s.wet ?? 0), kg / full) }, truth.why.body], ['bodies.need', b.k, { thirst: kg * points(things.dry(b.k)).L }]], b.k);
     }
-    /* 놓인 것 모두다. 담긴 것은 그릇과 함께, 삼킨 것은 몸의 속과 함께 센다. 타는 그릇의 것은 저마다다 */ const root = (o) => (o.at.gut !== undefined ? null : o.at.in === undefined || fire.of(o.at.in) ? o.k : root(things.of(o.at.in))),
+    /* 놓인 것 모두다. 담긴 것은 그릇과 함께, 삼킨 것은 몸의 속과 함께 센다. 타는 것과 타는 그릇의 것은 저마다다 */ const root = (o) => (o.at.gut !== undefined ? null : o.at.in === undefined || fire.of(o.k) || fire.of(o.at.in) ? o.k : root(things.of(o.at.in))),
       fast = new Set(live.map((b) => b.k)),
       add = (k) => k !== null && fast.add(k);
     for (const o of things.all()) if (Math.abs(o.s.heat - air) > FAST || Math.abs((o.s.core ?? air) - air) > FAST) add(root(o));
@@ -174,7 +176,7 @@ export const make = (read, submit, truth, known) => {
         for (const y of n.L) {
           const w = !dressed && from.face.water(y.k);
           if (!w) continue;
-          const f = from.face.face(y.k),
+          const f = from.face.face(y.k, y === o && things.still(k) ? n.w : undefined),
             /* 데워진 데는 제 넓이만큼 */ q = y === o && n.rest ? n.A / Math.max(1e-9, all) : 1;
           n.src.push([y, w.what]);
           (n.by ??= []).push(from.face.leaves(y.k, T, q, f, w));

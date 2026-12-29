@@ -1,5 +1,6 @@
 // 살이 뜨겁고 찬 것에 상하고 그것을 느끼는 것. 닿은 데의 온도와 그러고 있은 동안에서만 나온다. 까닭마다 뒤집은 짝을 둔다
 import test from 'node:test';
+import { hold as cut } from '../../scenes/B/edge.mjs';
 import ok from 'node:assert/strict';
 import { man, rest, grip, pose } from './kit.js';
 import { scene } from './kit4.js';
@@ -7,9 +8,10 @@ import { depth, fresh, soak } from '../0-kernel/sear.js';
 import { stirs } from '../0-kernel/press.js';
 import { wakes } from '../0-kernel/sleep.js';
 const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x }),
-  kinds = { 판돌: box('돌', [0.5, 0.05, 1]), 판쇠: box('쇠', [0.5, 0.05, 1]), 판나무: box('나무', [0.5, 0.05, 1]), 조약돌: box('돌', [0.01, 0.01, 0.01]), 주먹돌: box('돌', [0.05, 0.05, 0.05]), 토막: box('나무', [0.1, 0.1, 0.12]), 큰토막: box('나무', [0.12, 0.12, 0.35]), 긴막대: { mat: '나무', parts: [{ rod: [[0, 0.03, -0.6], [0, 0.03, 0.6]], r: 0.03 }] }, 쇠공: box('쇠', [0.04, 0.04, 0.04]), 쇠알: box('쇠', [0.015, 0.015, 0.015]), 부스러기: box('쇠', [0.003, 0.003, 0.003]) },
+  kinds = { 판돌: box('돌', [0.5, 0.05, 1]), 판쇠: box('쇠', [0.5, 0.05, 1]), 판나무: box('나무', [0.5, 0.05, 1]), 조약돌: box('돌', [0.01, 0.01, 0.01]), 주먹돌: box('돌', [0.05, 0.05, 0.05]), 큰돌: box('돌', [0.1, 0.06, 0.1]), 토막: box('나무', [0.1, 0.1, 0.12]), 큰토막: box('나무', [0.12, 0.12, 0.35]), 긴막대: { mat: '나무', parts: [{ rod: [[0, 0.03, -0.6], [0, 0.03, 0.6]], r: 0.03 }] }, 쇠공: box('쇠', [0.04, 0.04, 0.04]), 쇠알: box('쇠', [0.015, 0.015, 0.015]), 부스러기: box('쇠', [0.003, 0.003, 0.003]) },
   who = (p, pose, body = {}) => man(1, p, { body: { hunger: 20, thirst: 20, tired: 20, sleepy: 8, gut: 0, ...body }, at: { p, dir: [0, 1], pose } }),
-  set = (first, o = {}) => scene(first, { sky: '맑음', plans: { 1: [[rest(1e6)]] }, ...o, more: { kinds } }),
+  /* 데는 셈만 보는 시험의 몸은 버티고 있다: 반사(2-law/reflex)를 끝까지 누른다. 놓치고 물러나는 것은 reflex.test 가 본다 */ stay = { act: { do: 'rest', bear: 100 }, for: 1e6 },
+  set = (first, o = {}) => scene(first, { sky: '맑음', plans: { 1: [[stay]] }, ...o, more: { kinds } }),
   B = (w) => w.own.bodies.read.of(w.k(1)),
   all = (w) => Object.values(B(w).wounds).reduce((s, v) => s + v, 0),
   /* 있던 데에 다시 놓는다. 온도를 손으로 바꾼 때부터 닿은 것으로 센다 */ put = (w, kind) => ((o) => w.bench.sub.submit([['things.move', o.k, 1, o.at, { ...o.at }]], 0))(w.find(kind)),
@@ -42,6 +44,7 @@ const slab = (x) => {
   const w = set([{ kind: '판돌', at: { p: [0, 0, 0] } }], { people: [who([0, 0.1, 0], 'lie')] }),
     k = w.k(1);
   heat(w, '판돌', 70);
+  /* 자는 몸은 못 버티고 물러난다. 같은 동안 닿아 있게 모두 돌에 매어 둔다 */ w.bench.sub.submit([['joins.tie', { a: k, pa: [0, 0.1, 0], b: w.find('판돌').k, pb: [0, 0.1, 0], by: { fit: 1 }, firm: 1 }]], 0, '대역');
   if (x.sleep) w.own.bodies.do.sleep(k, 36000);
   if (x.die) w.own.bodies.do.die(k, 36000, 'x');
   if (x.ail) w.own.bodies.do.ail(k, x.ail);
@@ -57,7 +60,7 @@ test('같은 데 같은 동안 닿으면 깬 이도 자는 이도 앓는 이도 
 // 검토 71의 1
 test('언제 세느냐가 결과를 바꾸지 않는다: 돌이 초마다 다시 놓여도, 멀리서 딴 사람이 움직여도 같은 만큼 덴다', () => {
   const run = (how) => {
-    const w = scene([{ kind: '판돌', at: { p: [0, 0, 0] } }], { sky: '맑음', people: [who([0, 0.1, 0], 'lie'), man(2, [6, 0, 0])], plans: { 1: [[rest(1e6)]], 2: how === 'far' ? Array.from({ length: 200 }, (_, i) => [pose(i % 2 ? 'stand' : 'sit'), rest(7)]) : [[rest(1e6)]] }, more: { kinds } });
+    const w = scene([{ kind: '판돌', at: { p: [0, 0, 0] } }], { sky: '맑음', people: [who([0, 0.1, 0], 'lie'), man(2, [6, 0, 0])], plans: { 1: [[stay]], 2: how === 'far' ? Array.from({ length: 200 }, (_, i) => [pose(i % 2 ? 'stand' : 'sit'), rest(7)]) : [[rest(1e6)]] }, more: { kinds } });
     heat(w, '판돌', 68);
     /* 식어 가는 돌이라 한 분마다 온도가 다르다 */ w.run(60);
     for (let s = 0; s < 300; s++) {
@@ -125,32 +128,35 @@ test('미지근한 돌에도 오래 누워 자면 상한다. 더 미지근하면
 // 쥔다. 1분 뒤 { hurt 팔의 다침, held 아직 쥐었나 }
 const hold = (kind, { n = 1, T, lit } = {}) => {
   const w = set([{ kind, n, at: { p: [-0.1, 0, 0.35] } }], { people: [who([0, 0, 0], 'stand')], plans: { 1: [[rest(2), grip([-0.1, 0, 0.35], kind, n), rest(1e6)]] } });
-  if (T !== undefined) heat(w, kind, T);
-  if (lit !== undefined) w.own.fire.do.light({ k: w.find(kind).k, t: w.own.time.read.now() - lit });
+  /* 불이 붙은 것은 겉의 lit 만큼이 T 도이고 통째는 아직 그대로다 */ if (lit === undefined && T !== undefined) heat(w, kind, T);
+  if (lit !== undefined) w.own.fire.do.light({ k: w.find(kind).k, t: w.own.time.read.now(), from: 0, on: lit, hot: T, at: w.find(kind).s.heat ?? 20 });
   w.run(50);
   return { hurt: B(w).wounds.arm ?? 0, held: w.T.held(w.k(1)).length, felt: w.log[1].flatMap((v) => v.felt ?? []) };
 };
 test('뜨거운 것을 쥐면 그 초에 손이 펴지고, 그 1초에도 덴다. 식은 것은 그대로 쥔다', () => {
-  const hot = hold('토막', { T: 800, lit: 3600 }),
+  const hot = hold('토막', { T: 800, lit: 0.95 }),
     cool = hold('토막');
   ok.ok(hot.hurt > 1 && hot.hurt < 5 && hot.held === 0, JSON.stringify(hot));
   ok.ok(hot.felt.some((f) => f.what === 'pain' && f.where === 'arm' && f.n > 90) && !hot.felt.some((f) => f.what === 'heavy'), JSON.stringify(hot.felt));
   ok.deepEqual([cool.hurt, cool.held], [0, 1]);
-  /* 긴 막대는 불이 손까지 번지기 앞에는 들고 다닐 수 있고, 다 번지면 놓친다 */ ok.deepEqual([60, 3600].map((s) => hold('긴막대', { T: 800, lit: s }).held), [1, 0]);
+  /* 긴 막대는 불이 손까지 번지기 앞에는 들고 다닐 수 있고, 다 번지면 놓친다 */ ok.deepEqual([0.05, 0.95].map((on) => hold('긴막대', { T: 800, lit: on }).held), [1, 0]);
 });
-test('놓치는 자는 무게와 하나다: 덜 아프면 가벼운 것은 쥐고 있고 무거운 것은 놓친다', () => {
-  /* 같은 쇠, 같은 온도라 같은 만큼 아프다. 0.2kg 과 4kg */ ok.deepEqual([hold('쇠알', { T: 59.5 }).held, hold('쇠공', { T: 59.5 }).held], [1, 0]);
+test('놓치는 것은 무게를 안 읽는다: 1초 새 오른 느낌이 한 칸을 넘으면 가벼워도 놓치고, 안 넘으면 무거워도 아픈 채 쥐고 있다', () => {
+  /* 같은 쇠, 같은 온도라 같은 만큼 오른다. 0.2kg 과 4kg */ ok.deepEqual([hold('쇠알', { T: 59.5 }).held, hold('쇠공', { T: 59.5 }).held], [0, 0]);
+  const warm = [hold('쇠알', { T: 47 }), hold('쇠공', { T: 47 })];
+  ok.ok(warm.every((x) => x.held === 1 && x.felt.some((f) => f.what === 'pain' && f.n > 5)), JSON.stringify(warm));
   /* 끝까지 아프면 몇 그램짜리도 놓친다. 안 뜨거우면 무거워도 쥐고 있다 */ ok.deepEqual([hold('쇠알', { T: 90 }).held, hold('부스러기', { T: 300 }).held, hold('부스러기').held, hold('쇠공', { T: 30 }).held], [0, 0, 1, 1]);
 });
-test('무엇에 상했든 팔이 아프면 같은 길로 놓친다. 다리가 아픈 것으로는 안 놓친다', () => {
-  const run = (where) => {
-    const w = set([{ kind: '쇠공', at: { p: [-0.1, 0, 0.35] } }], { people: [who([0, 0, 0], 'stand')], plans: { 1: [[rest(2), grip([-0.1, 0, 0.35], '쇠공'), rest(1e6)]] } });
+test('맞아서 아픈 팔은 쥔 것을 안 놓는다: 놓는 것은 쥔 것에 닿아 오른 느낌이다. 다친 팔은 남은 힘만큼 든다', () => {
+  const run = (where, kind = '쇠공') => {
+    const w = set([{ kind, at: { p: [-0.1, 0, 0.35] } }], { people: [who([0, 0, 0], 'stand')], plans: { 1: [[rest(2), grip([-0.1, 0, 0.35], kind), rest(1e6)]] } });
     w.run(10);
     w.bench.sub.submit([['bodies.hurt', w.k(1), where, 90]], 0);
     w.run(5);
     return w.T.held(w.k(1)).length;
   };
-  ok.deepEqual([run('arm'), run('leg')], [0, 1]);
+  ok.deepEqual([run('arm'), run('leg')], [1, 1]);
+  /* 짝: 팔이 못 쓰게 되어 남은 힘으로 못 드는 것은 놓친다(12kg). 다리를 다친 이는 든다 */ ok.deepEqual([run('arm', '큰돌'), run('leg', '큰돌')], [0, 1]);
 });
 test('언 쇠도 같은 길이다: 아파서 손이 펴지고, 닿아 있으면 살이 언다. 같은 온도의 나무에는 안 언다', () => {
   const iron = hold('쇠공', { T: -45 }),
@@ -234,10 +240,11 @@ test('숨진 몸도 산 몸처럼 맞고 떨어지고 데어 상한다', () => {
 });
 test('데는 것은 느낄 때마다 그때까지를 센다: 한 분의 가운데에 돌아본 사람도 그동안 덴 만큼 아프다', () => {
   /* 정각에서 비켜 41초에 몸짓이 끝난 사람이 보는 저. 뒤집은 짝: 안 뜨거운 돌 */ const run = (T) => {
-    const w = set([{ kind: '판돌', at: { p: [0, 0, 0] } }], { people: [who([0, 0.1, 0], 'lie')], plans: { 1: [[rest(41)], [rest(1e6)]] } });
+    const w = set([{ kind: '판돌', at: { p: [0, 0, 0] } }], { people: [who([0, 0.1, 0], 'lie')], plans: { 1: [[{ ...stay, for: 40 }], [stay]] } });
+    /* 버티는 몸짓이 든 뒤에 뜨거워진다 */ w.run(1);
     heat(w, '판돌', T);
     put(w, '판돌');
-    w.run(42);
+    w.run(41);
     const at41 = [all(w), w.log[1].filter((v) => v.self).at(-1).self.pain];
     w.run(18);
     return [...at41, all(w)];
@@ -277,4 +284,32 @@ test('자는 이의 옷에 불이 붙으면 아픔이 자라는 대로 깬다. �
   const [[sec, hurt], calm] = [run(1), run(0)];
   ok.ok(sec < 10 && hurt < 5, [sec, hurt].join());
   ok.deepEqual(calm, [99, 0]);
+});
+// 검토 76의 3: 길의 다섯 점을 고루 나눠, 같은 길이 한 토막이면 0이고 열이면 8.67이었다
+test('불 사이를 지나며 데는 만큼은 길을 몇 토막으로 떼었나와 상관없다. 불이 길의 어디에 있어도 같고, 빨리 지나면 덜 덴다', () => {
+  // 10m 를 sec 초에 간다. cuts 토막으로 떼어, off 불이 길의 가운데에서 벗어난 만큼
+  const run = (cuts, sec = 30, off = 0) => {
+    const w = scene(Array.from({ length: 24 }, (_, i) => ({ kind: '작은토막', at: { p: [off - 0.45 + 0.3 * (i % 4), 0.2 * Math.floor(i / 8), i % 8 < 4 ? 0.45 : -0.45] } })), { sky: '맑음', light: Array.from({ length: 24 }, (_, i) => ['작은토막', i]), more: { kinds: { 작은토막: box('나무', [0.1, 0.1, 0.12]) } }, people: [man(1, [-5, 0, 0], { dir: [1, 0] })], plans: { 1: [[rest(1e6)]] } }),
+      k = w.k(1);
+    w.run(122);
+    for (let i = 0; i < cuts; i++) {
+      const t = w.own.time.read.now(),
+        x = (n) => [-5 + (10 * n) / cuts, 0, 0];
+      w.bench.sub.submit([['things.move', k, 1, w.T.of(k).at, { way: [x(i), x(i + 1)], from: t, v: 10 / sec, end: t + sec / cuts }]], 0);
+      w.run(sec / cuts);
+    }
+    ok.ok(w.at(1)[0] > 4.9, '장면이 틀렸다: 못 지나갔다 ' + w.at(1));
+    w.run(30);
+    return all(w);
+  };
+  const [one, ...L] = [run(1), run(3), run(10), run(1, 30, -2), run(1, 30, 1.3)];
+  ok.ok(one > 1 && L.every((v) => Math.abs(v / one - 1) < 0.1) && run(1, 10) < one / 10, [one, ...L, run(1, 10)].join());
+});
+test('좁은 데에 실린 힘: 날을 세게 쥐면 베여 놓치고, 버티면 더 베인다. 덜 쥐면 덜 베이고, 자루 · 무딘 날 · 가죽으로 싼 날 · 들고만 있는 날은 안 벤다. 가시도 같은 셈이다', () => {
+  const [blind, bore, half, light] = [cut('날', 0, { y: 0.06 }), ...[1, 0.5, 0].map((size) => cut('날', 0, { y: 0.06, bear: 100, size }))];
+  ok.ok(blind.held === 0 && bore.held === 1 && blind.hurt > 10 && bore.hurt > 1.2 * blind.hurt, JSON.stringify([blind, bore]));
+  ok.ok(half.hurt > 0 && half.hurt < 0.6 * bore.hurt && light.hurt === 0 && light.held === 1, JSON.stringify([half, light]));
+  for (const [k, z, y] of [['날', -0.35, 0.03], ['무딘날', 0, 0.06], ['싼날', 0.06, 0.06], ['혹', 0, 0.045]]) ok.deepEqual(((v) => [v.held, v.hurt])(cut(k, z, { y })), [1, 0], k);
+  const [prick, soft] = [cut('가시', 0, { y: 0.045 }), cut('가시', 0, { y: 0.045, size: 0 })];
+  ok.ok(prick.held === 0 && prick.hurt > 5 && soft.held === 1 && soft.hurt === 0, JSON.stringify([prick, soft]));
 });

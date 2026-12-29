@@ -2,6 +2,7 @@
 import { soon } from '../../0-kernel/meet.js';
 import { spin } from '../../0-kernel/shape.js';
 import { girth, FLAIL } from '../../0-kernel/body.js';
+import { eyeOf } from '../../0-kernel/arm.js';
 import { place } from '../../0-kernel/gist.js';
 import { catches } from '../../0-kernel/sight.js';
 import { r2, dist } from './marks.js';
@@ -16,7 +17,7 @@ const ahead = (q) => {
   const v = spin(q, [0, 0, 1]);
   return [v[0], v[2]];
 };
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.held', 'things.worn', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first', 'from.find', 'from.mark', 'from.above', 'from.float', 'ground.level', 'ground.y'] };
+export const needs = { read: ['things.of', 'things.at', 'things.ways', 'things.pose', 'things.held', 'things.worn', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first', 'from.find', 'from.mark', 'from.above', 'from.float', 'ground.level', 'ground.y'] };
 export const make = ({ things, bodies, ground, from }, truth, known, X) => {
   const { see, first } = from;
   // 물에 든 모습: 바닥에서 떠 있나, 입까지 잠겼나. 버티기 힘들면 허우적거린다
@@ -67,7 +68,25 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
         }
       return { movers: movers.sort((a, b) => a.d - b.d).map(({ d, ...o }) => o), light: r2(see.lit(e, t, k)) };
     },
-    round: ({ k, t, w, e, bow, L: v0 }) => {
+    // 한 초를 걷는 동안 새로 보이게 됐거나 더 곱게 보이게 된 것이 있는 바닥 칸들. 다가간 쪽이 나든 그것이든 같다. 멈춰 있고 다가오는 것도 없으면 없다. 감은 눈에는 없다
+    nearer: ({ k, t, e, sl }) => {
+      if (sl) return [];
+      const S = new Set(),
+        was = eyeOf(things.at(k, t - 1).p, things.pose(k), bodies.of(k).tall),
+        still = dist(was, e) < 1e-6,
+        /* 얼마나 곱게 보이나. 사람은 얼굴을 알아보게 되는 것도 */ sharp = (i, at, eye) => ((d, b, q) => [see.sees(eye, i, t, k), X.fine(see.broad(i), d, b), q && X.face(q, d, b).face])(dist(at, eye), see.lit(at, t, i), bodies.of(i));
+      for (const i of still ? things.ways() : [...first.now().values(), ...first.rest()]) {
+        const a = things.of(i).at,
+          p = things.at(i, t).p,
+          p0 = a.way ? things.at(i, t - 1).p : p;
+        if (i === k || !(a.p || a.way) || dist(p, e) >= dist(p0, was)) continue;
+        const now = sharp(i, p, e);
+        if (now[0] && ((o) => !o[0] || o[1] > now[1] || o[2] !== now[2])(sharp(i, p0, was))) S.add(see.cell(i, t));
+      }
+      return S;
+    },
+    // only 를 주면 눈길이 간 그 칸들의 바닥과 물건만. 사람은 어디 있든 눈에 든다
+    round: ({ k, t, w, e, bow, L: v0, only }) => {
       const L = [],
         P = [],
         me = { e, t, bow, k, L: v0 },
@@ -100,7 +119,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
         ]);
       }
       const taken = new Set();
-      for (const [i, n] of see.still(e, t, k)) {
+      for (const [i, n] of only ? [...first.now()].filter(([, i]) => only.has(see.cell(i, t)) && see.sees(e, i, t, k)).map(([n, i]) => [i, n]) : see.still(e, t, k)) {
         taken.add(n);
         const l = X.look(things.of(i), me);
         L.push([far(things.at(i, t).p), Object.keys(l).length ? { i: n, look: l } : { i: n }]);
@@ -108,7 +127,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
       /* 가까운 것부터. 번호의 차례로 보면 어느 것이 그 자리의 것인지가 번호를 따라 갈린다 */ const loose = [...first.rest()].filter((i) => things.of(i).at.p || things.of(i).at.way).map((i) => [i, things.at(i, t).p]).sort(([, a], [, b]) => far(a) - far(b) || a[0] - b[0] || a[2] - b[2] || a[1] - b[1]);
       for (const [i] of loose) {
         const o = things.of(i);
-        if (bodies.of(i)) continue;
+        if (bodies.of(i) || (only && !only.has(see.cell(i, t)))) continue;
         if (!see.sees(e, o.k, t, k)) continue;
         const v = things.at(o.k, t),
           s = from.above(o.k),
@@ -122,7 +141,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
         /* 묻힌 데는 안 보인다. 드러난 자리와 드러난 모양만 */ L.push([far(v.p), { ...X.like(o), ...(s ? { shape: s } : {}), p: place(from.mark(o.k, t), dist(v.p, e)), /* 어느 쪽으로 얼마나 기울었나. 2도쯤까지 가른다 */ q: v.q.map((x) => Math.round(x * 64) / 64), look: X.look(o, me), /* 포기에 달려 있나 떨어져 있나는 눈에 보인다 */ ...(o.at.twig !== undefined ? { hung: 1 } : {}) }]);
       }
       const sort = (A) => A.sort((a, b) => a[0] - b[0] || (JSON.stringify(a[1]) < JSON.stringify(b[1]) ? -1 : 1)).map((x) => x[1]);
-      return { floor: see.floor(e, t, k).map(([c, b, z]) => (z === 0 ? [c, b, 0] : [c, b])), things: sort(L), people: sort(P) };
+      return { floor: see.floor(e, t, k, only).map(([c, b, z]) => (z === 0 ? [c, b, 0] : [c, b])), things: sort(L), people: sort(P) };
     },
   };
 };

@@ -2,14 +2,13 @@
 // 먹힌 만큼 가벼워진다. 삭은 것은 부스러져, 젖은 땅에 닿았으면 흙이 된다
 import { BURY } from '../0-kernel/soil.js';
 import { damp, festers, free, germs, manure, warm } from '../0-kernel/stuff.js';
-export const needs = { read: ['things.of', 'things.in', 'things.all', 'things.at', 'things.mix', 'things.damp', 'things.form', 'things.still', 'things.kg', 'growth.of', 'ground.y', 'ground.moist', 'bodies.of', 'time.now', 'sky.air', 'from.bath', 'from.face'], submit: ['things.turn', 'things.lose', 'ground.feed'] };
+export const needs = { read: ['things.of', 'things.in', 'things.all', 'things.at', 'things.mix', 'things.damp', 'things.thaws', 'things.form', 'things.still', 'things.kg', 'growth.of', 'ground.y', 'ground.moist', 'bodies.of', 'time.now', 'sky.air', 'from.bath', 'from.face'], submit: ['things.turn', 'things.lose', 'ground.feed'] };
 const HOUR = 3600,
   DAY = 24,
   /* 물에 잠기면 숨이 모자라 이만큼으로 준다 · 젖은 겉은 막는 것을 이만큼 무르게 한다. 잠정 */ SUNK = 0.5,
   SOFT = 0.5,
   /* 머금은 물이 이만하면 겉이 다 젖은 것이다. 잠정 */ FILM = 0.2,
-  /* 언 것은 한 시간에 이만큼 죽는다. 땅에 닿은 것으로 치는 틈(m). 잠정 */ FROST = 0.5,
-  TOUCH = 0.05;
+  /* 땅에 닿은 것으로 치는 틈(m). 잠정 */ TOUCH = 0.05;
 export const make = (read, submit, truth) => {
   const { things, bodies, growth, time, sky, ground, from } = read;
   return {
@@ -27,7 +26,8 @@ export const make = (read, submit, truth) => {
           /* 잠긴 데는 겉이 다 젖었으나 숨을 못 쉰다 */ sunk = from.bath(k)?.part ?? 0,
           dead = o.s.dead ?? 0,
           d = {};
-        /* 언 것은 죽는다. 녹으면 제 껍질로 막지 못한다 */ if (K.guard && o.s.heat < -2 && dead < 1) d.dead = Math.min(1 - dead, FROST);
+        /* 속의 물이 언 몫만큼 죽는다. 녹아도 되살지 않아 제 껍질로 막지 못한다 */ const ice = K.guard && o.s.thaw < 0 ? things.thaws(k).filter((q) => q.ice && q.J > 0) : [];
+        if (ice.length) ((frozen) => frozen > dead && (d.dead = frozen - dead))(ice.reduce((s, q) => s + q.J - q.in, 0) / ice.reduce((s, q) => s + q.J, 0));
         /* 잘리거나 베어 문 데로 든다 */ const cut = o.shape && !bodies.of(k) ? 1 : f.flows ? 0 : Math.ceil(o.n - 1e-9) - o.n,
           /* 산 몸과, 산 줄기에 달린 산 것은 스스로 다 막는다 */ fed = (bodies.of(k)?.alive ?? (o.at.twig === undefined ? 0 : (growth.of(o.at.twig)?.live ?? 0))) * (1 - dead),
           guard = Math.max(fed, (K.guard ?? 0) * (1 - dead) * (1 - cut) * (1 - SOFT * (o.s.wet ?? 0))),

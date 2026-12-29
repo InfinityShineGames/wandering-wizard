@@ -54,7 +54,7 @@ test('버티는 힘은 굵기와 올의 세기에서 나온다. 이름을 바꿔
     same = N(rope),
     M = L.truth.mats.꼰풀,
     fat = N({ ...rope, parts: [{ ...rope.parts[0], cord: 0.012 }] });
-  near(same.N, 170, 10);
+  /* 가닥이 끊기는 힘. 굵기 12mm의 풀로 꼰 끈 */ near(same.N, 950, 10);
   /* 올이 짧으면 덜 물린다 */ ok.ok(N({ ...rope, parts: [{ ...rope.parts[0], lay: 0.02 }] }).N < 0.7 * same.N);
   near(fat.N, 4 * same.N, 1);
   near(fat.long, same.long / 4, 1e-6);

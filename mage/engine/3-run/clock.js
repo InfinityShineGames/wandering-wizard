@@ -5,6 +5,8 @@ import { lawOf } from './laws.js';
 import { make as walker } from './walk.js';
 import { secs } from '../0-kernel/say.js';
 import { reaches } from '../2-law/sense/ears.js';
+import { FAR } from '../0-kernel/sight.js';
+import { holderOf } from '../1-world/1-own/things.js';
 // 저절로 되는 느린 것의 간격 · 아무 일이 없어도 둘러보는 간격(초)
 const SLOW = 60,
   ROUND = 240;
@@ -258,15 +260,18 @@ export const make = (W, minds, { strict } = {}) => {
   };
   // 글로 적었다가 다시 읽은 것만 오간다. 함수도 함께 쥔 것도 없다. 시험이 아닐 때는 얼려 있다고 믿고 그대로 건넨다
   const pass = (v) => (strict ? JSON.parse(JSON.stringify(v)) : v);
+  // glance: 사람 → 눈길이 갈 바닥 칸들. 둘레를 다 보게 되면 거기 든다
   // news: 소식 때문에만 부른 사람들. 벽에 가려 들리지도 보이지도 않았으면 부르지 않은 것과 같다: 불렀다는 것만으로도 못 본 일이 새어 든다
-  const feel = (K, news = new Set()) => {
+  const feel = (K, news = new Set(), glance = new Map()) => {
     const t = now(),
       R = [];
     /* 모두 같은 세계를 본다: 다 고른 뒤에 움직인다 */ for (const k of K) {
       const M = minds.get(k);
       if (!M) continue;
-      let v = sense.near(k);
-      if (news.has(k) && !v.heard.length && !v.happened.length && !v.felt.length) continue;
+      let v = sense.near(k),
+        part = glance.has(k) && !B.of(k).asleep ? sense.round(k, new Set(glance.get(k))) : null;
+      if (part && !part.floor.length && !part.things.length && !part.people.length) part = null;
+      if (news.has(k) && !part && !v.heard.length && !v.happened.length && !v.felt.length) continue;
       if (B.of(k).asleep) {
         /* 잠결에 닿을 만큼 큰 소리와 몸에 닿은 것은 깨운다. 아니면 고르지 않고 계속 잔다 */ if (v.felt.length || v.heard.length) {
           sub.submit([['bodies.wake', k, t]], k, 'wake');
@@ -283,7 +288,7 @@ export const make = (W, minds, { strict } = {}) => {
       let r = M.receive(pass(v));
       let think = r.think;
       if (due || r.look) tell.looked(k, t);
-      if (r.look || due) think = M.receive(pass(sense.round(k))).think || think;
+      if (r.look || due || part) think = M.receive(pass(r.look || due ? sense.round(k) : part)).think || think;
       tell.heard(k);
       if (think || !B.of(k).hands) R.push([k, pass(M.judge())]);
     }
@@ -327,10 +332,47 @@ export const make = (W, minds, { strict } = {}) => {
     /* 하다 만 말은 이 초의 소리를 나눠 준 뒤에 끊긴다. 다음 초에 닿는다 */ own.news.do.put({ t: now() + (cut ? 1 : 0), kind: 'say', by: k, voice: B.of(k).voice, p: [p[0], p[1] + 1.2, p[2]], to: m.to, loud: m.loud, c: cut ? { cut: 1 } : m.c });
     tell.speak(k, null);
   };
+  // 하던 것이 손을 떠났거나 없어졌으면 그 초에 안다. 몸짓이 끝날 때까지 빈손으로 잇지 않는다. 끊긴 이들의 이름을 돌려준다
+  // 저절로 놓치는 것도 남이 채 가는 것도 떨어지는 것도 같다: 다루던 것이 옮겨졌고, 이제 그것에 할 수 있는 것이 없다
+  let held = T.last();
+  const lost = () => {
+    const K = new Set(T.moved(held)?.ks ?? []),
+      t = now();
+    held = T.last();
+    if (!K.size) return [];
+    const L = B.all().filter((b) => {
+      const h = b.hands;
+      if (!h?.on || !K.has(h.on)) return false;
+      const c = h.list[h.i],
+        l = law(c);
+      /* 다가가며 뻗는 손은 닿을 때까지 기다린다 */ return !c.feet && !l.feet && l.sofar && !l.once?.(h.act, b.k) && !l.wants(h.act, b.k, Math.max(1, t - h.since)).length;
+    });
+    return L.length ? settle([], new Set(L.map((b) => b.hands.on))).filter((e) => e.broke || e.over).map((e) => e.k) : [];
+  };
+  // 옮겨지거나 생기거나 없어진 것은 눈에 들 것을 바꾼다: 떠난 데와 온 데의 바닥 칸(c)을 눈이 미치는 데 있는 이들이 다음 초에 본다. 소리 없는 일이다. 제 손이 옮긴 것은 손이 안다(by)
+  let marked = T.last();
+  const stirred = () => {
+    const s = T.moved(marked),
+      t = now(),
+      S = new Set();
+    marked = T.last();
+    for (const [n, k] of (s?.ks ?? []).entries()) {
+      const at = s.ats[n];
+      /* 누구의 손이나 어느 그릇에 들었으면 그이와 그 그릇이 있는 데다 */ let i = k,
+        a = at;
+      for (let h; (h = holderOf(a)[0]) !== undefined && !a.p && T.of(h); ) (i = h), (a = T.of(h).at);
+      const p = i === k && at.p && at.on === undefined ? at.p : T.of(i) ? T.at(i, t).p : (at.p ?? null),
+        c = p ? from.see.spot(p) : -1;
+      if (c < 0 || S.has(i + ' ' + c)) continue;
+      S.add(i + ' ' + c);
+      own.news.do.put({ t, kind: 'stir', p, c, loud: 0, far: FAR, ...(B.of(i) ? { by: i } : {}) });
+    }
+  };
   const step = () => {
     const t = now(),
       wake = new Set(),
-      news = new Set();
+      news = new Set(),
+      glance = new Map();
     for (const b of B.all()) if (b.mouth && b.mouth.end <= t) b.alive ? utter(b.k, b.mouth) : tell.speak(b.k, null);
     if (t % SLOW === 0) {
       /* 이어지는 몸짓도 그때까지를 센다. 먹던 빵과 뜨던 물이 겉에서도 그만큼 줄어 보인다 */ settle(
@@ -397,7 +439,9 @@ export const make = (W, minds, { strict } = {}) => {
         if (!b.alive || n.by === b.k) continue;
         const p = T.at(b.k, t).p,
           d = Math.sqrt((p[0] - n.p[0]) * (p[0] - n.p[0]) + (p[2] - n.p[2]) * (p[2] - n.p[2]));
-        if (reaches(n, d, !!b.asleep) && !wake.has(b.k)) news.add(b.k);
+        if (!reaches(n, d, !!b.asleep)) continue;
+        if (!wake.has(b.k)) news.add(b.k);
+        if (n.c !== undefined) glance.set(b.k, [...(glance.get(b.k) ?? []), n.c]);
       }
     for (const b of B.all()) {
       if (!b.alive) continue;
@@ -407,15 +451,25 @@ export const make = (W, minds, { strict } = {}) => {
         wake.add(b.k);
       }
     }
+    /* 걷는 이의 눈에는 다가가는 것이, 선 이의 눈에는 다가오는 것이 달라져 보인다 */ if (T.ways().some((k) => B.of(k)))
+      for (const k of minds.keys()) {
+        const C = sense.nearer(k);
+        if (C.length) glance.set(k, [...(glance.get(k) ?? []), ...C]);
+      }
+    for (const k of glance.keys()) if (!wake.has(k)) news.add(k);
     for (const k of wake) news.delete(k);
     /* 데고 있는 살이 눈에 띄게 달라진 몸도 이 초에 센다. 자는 이도 그래서 깬다 */ react(new Set([...wake, ...B.all().flatMap((b) => (b.due <= t ? [b.k] : []))]));
+    for (const k of lost()) wake.add(k), news.delete(k);
     feel(
       [...wake, ...news].filter((k) => B.of(k).alive).sort((a, b) => a - b),
       news,
+      glance,
     );
     own.news.do.clear(t);
     walk.clash();
     react();
+    lost();
+    stirred();
   };
   // 다음에 무슨 일이 있는 초
   const next = () => {
@@ -425,7 +479,7 @@ export const make = (W, minds, { strict } = {}) => {
       if (!b.alive) continue;
       if (b.mouth) n = Math.min(n, Math.max(t + 1, b.mouth.end));
       if (b.hands?.beat) n = Math.min(n, Math.max(t + 1, b.hands.beat));
-      if (b.felt.length) n = t + 1;
+      if (b.felt.length || (b.feet && T.of(b.k).at.way)) n = t + 1;
       if (b.mindAt && !b.asleep) n = Math.min(n, Math.max(t + 1, b.mindAt));
       if (b.due) n = Math.min(n, Math.max(t + 1, b.due));
       n = Math.min(n, Math.max(t + 1, b.hands ? (b.hands.end ?? t + ROUND) : t + 1), Math.max(t + 1, b.sawAt + ROUND));
@@ -441,6 +495,7 @@ export const make = (W, minds, { strict } = {}) => {
     run: (sec) => {
       const end = now() + sec;
       /* 그사이 벤치가 바꾼 것이 부르는 법칙부터 */ react();
+      stirred();
       for (;;) {
         const n = next();
         if (n > end) break;

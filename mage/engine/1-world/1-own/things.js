@@ -63,7 +63,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     ways = new Set(),
     R = { block: 0, floor: 0, place: 0 },
     /* 길이나 눈길이나 딛는 면을 바꾼 것의 번호를 난 차례로. 나온 값을 세는 쪽이 어디까지 셌는지를 쥔다. 저장하지 않는다 */ LOG = { from: 0, L: [] },
-    /* 자리가 바뀐 것 모두 */ MOVED = { from: 0, L: [] },
+    /* 자리가 바뀐 것 모두와 그때 있던 데: 떠난 데와 온 데가 따로 적힌다 */ MOVED = { from: 0, L: [], at: [] },
     FORMS = new Map(),
     PILES = new Map() /* 흐르는 것은 양마다 */,
     HOLES = new WeakMap() /* 모양 → 기운 쪽마다의 속 */,
@@ -108,8 +108,13 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     const parts = th.shape ?? K.parts,
       boxes = parts.map(boxOf),
       b = bounds(boxes);
-    let kg = 0;
-    for (const o of parts) kg += volumeOf(o) * (o.fill === undefined ? (K.fill ?? 1) : 1) * truth.mats[o.mat ?? K.mat].dens;
+    let kg = 0,
+      solid = 0;
+    for (const o of parts) {
+      const V = volumeOf(o) * (o.fill === undefined ? (K.fill ?? 1) : 1);
+      solid += V;
+      kg += V * truth.mats[o.mat ?? K.mat].dens;
+    }
     f = {
       boxes,
       kg: kg / (K.per ?? 1),
@@ -119,6 +124,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       wide: Math.max(b.hi[0] - b.lo[0], b.hi[2] - b.lo[2], b.hi[1] - b.lo[1]),
       flows: false,
       bulk: boxes.reduce((s, b) => s + 8000 * b.h[0] * b.h[1] * b.h[2], 0) / (K.per ?? 1),
+      /* 그 가운데 꽉 찬 것(㎥). 나머지는 물도 바람도 드는 틈이다 */ solid: solid / (K.per ?? 1),
       parts,
       half: halfOf(boxes, parts[0].fill ?? K.fill ?? 1, K.flows ? undefined : grainOf(th.kind)),
       skin: skinOf(boxes) / (K.per ?? 1),
@@ -199,8 +205,10 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
   const bump = (th) => {
     R.place++;
     MOVED.L.push(th.k);
+    MOVED.at.push(th.at);
     if (MOVED.L.length > 8192) {
       MOVED.L.splice(0, 4096);
+      MOVED.at.splice(0, 4096);
       MOVED.from += 4096;
     }
     if (!th.at.p) return;
@@ -585,7 +593,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     end: () => LOG.from + LOG.L.length,
     // 무엇이든 i 째 뒤로 자리가 바뀐 것들. 너무 오래됐으면 null
     last: () => MOVED.from + MOVED.L.length,
-    moved: (i) => (i < MOVED.from ? null : { ks: MOVED.L.slice(i - MOVED.from), to: MOVED.from + MOVED.L.length }),
+    moved: (i) => (i < MOVED.from ? null : { ks: MOVED.L.slice(i - MOVED.from), ats: MOVED.at.slice(i - MOVED.from), to: MOVED.from + MOVED.L.length }),
   };
   /* 새로 놓이는 것은 제 온도의 모습이다: 영하의 물은 얼음이고 뜨거운 밀랍은 녹아 있다. 어떤 모습인지 적혀 있으면 그대로다 */ const fresh = (th) => {
     if (th.s.thaw !== undefined) return th.s;
@@ -594,6 +602,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       thaw = m.melts.length ? rests(m, th.s.heat, m.sap * (1 - (th.s.sere ?? 0)) + wetKg({ ...th, n: 1 }, f) / f.kg) : 0;
     return thaw ? { ...th.s, thaw } : th.s;
   };
+  /* 더한다. 다 빠지고 남은 셈의 끝자리만 없는 것이다. 칸은 거의 다 몫이라 아주 작아도 무거운 것에서는 무게다 */ const add = (was = 0, d) => (Math.abs(was + d) <= 1e-12 * Math.max(Math.abs(was), Math.abs(d)) ? 0 : was + d);
   const doing = {
     // nk 는 나뉠 때 새로 붙는 번호. 떠난 자리에 남은 쪽이 옛 번호를 잇는다. 옮겨 간 것의 번호를 돌려준다
     move: (k, n, from, to, nk, tied) => {
@@ -613,16 +622,16 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
         if (j === 'work') {
           s.work = { ...s.work };
           for (const w in d.work) {
-            const v = (s.work[w] ?? 0) + d.work[w];
-            if (Math.abs(v) < 1e-9) delete s.work[w];
-            else s.work[w] = v;
+            const v = add(s.work[w], d.work[w]);
+            if (v) s.work[w] = v;
+            else delete s.work[w];
           }
           if (!Object.keys(s.work).length) delete s.work;
           continue;
         }
-        const v = (s[j] ?? 0) + d[j];
-        /* 온도 0도는 없는 것이 아니다 */ if (Math.abs(v) < 1e-9 && j !== 'heat' && j !== 'core') delete s[j];
-        else s[j] = v;
+        const v = add(s[j], d[j]);
+        /* 온도 0도는 없는 것이 아니다 */ if (v || j === 'heat' || j === 'core') s[j] = v;
+        else delete s[j];
       }
       const f = freeze({ ...o, s });
       M.set(k, f);
@@ -680,6 +689,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       LOG.L = [];
       MOVED.from += MOVED.L.length + 1;
       MOVED.L = [];
+      MOVED.at = [];
     },
   };
 };

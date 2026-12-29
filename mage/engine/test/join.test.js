@@ -13,50 +13,33 @@ const all = (w, kind) => w.T.all().filter((o) => o.kind === kind),
   felt = (w, k) => (w.log[k] ?? []).flatMap((v) => v.felt ?? []),
   move = (w, kind, p) => w.bench.sub.submit([['things.move', one(w, kind).k, 1, one(w, kind).at, { p }]]);
 const quiet = (w) => !w.T.ways().some((k) => !w.own.bodies.read.of(k));
-// 가운데 사람이 장대를 들고 있는 동안 양쪽에서 기둥에 묶고, 다 묶으면 손을 놓는다
-const frame = ({ rope = '끈', turns, skill = {}, hold = 400, load = 0 } = {}) => {
-  const tie = (x) => [[rest(2), grip([x * 1.3, 0, 0.1], rope), wind(0, [x, 0.975, 0.3], turns ? { turns } : {})], [rest(9000)]];
-  return world(
-    [man(1, [0, 0, 0]), man(2, [-1.4, 0, 0.5], { skill }), man(3, [1.4, 0, 0.5], { skill })],
-    [{ kind: '기둥', at: { p: [-1, 0, 0.36] } }, { kind: '기둥', at: { p: [1, 0, 0.36] } }, { kind: '장대', at: { p: [0, 0, 0.5] } }, { kind: rope, at: { p: [-1.3, 0, 0.1] } }, { kind: rope, at: { p: [1.3, 0, 0.1] } }],
-    { 1: [[grip([0, 0, 0.5], '장대'), rest(hold), drop(0), ...(load ? [rest(2), force({ p: [0, 0.935, 0.3], like: '장대', at: [0, 0.98, 0.3] }, [0, -1, 0], load, 5)] : []), rest(9000)]], 2: tie(-1), 3: tie(1) },
-    { more },
-  );
-};
-test('설계 3: 묶은 만큼 버틴다. 굵은 끈으로 묶은 장대는 손을 놓아도 있고, 약한 끈이면 풀려 떨어진다', () => {
-  const a = frame();
-  a.run(500);
-  ok.ok(Math.abs(at(a, '장대')[1] - 0.935) < 0.01 && one(a, '장대').at.p, JSON.stringify(one(a, '장대').at));
-  ok.equal(a.own.joins.read.all().length, 2);
-  const b = frame({ rope: '노끈' });
-  b.run(500);
-  ok.ok(at(b, '장대')[1] < 0.3, at(b, '장대').join());
-  ok.equal(b.own.joins.read.all().length, 0);
-  ok.ok(all(b, '노끈').every((o) => o.marks?.bent && o.at.p), '풀린 끈에는 감긴 자국이 있다');
-});
-test('버그 14: 서투르게 감은 매듭은 적게 감으면 풀리고 많이 감으면 버틴다', () => {
-  /* 장대를 어른이 내리누른다 */ const run = (turns) => {
-    const w = frame({ turns, load: 0.6, hold: 300 });
-    w.run(330);
-    return at(w, '장대')[1];
-  };
-  ok.ok(run(1) < 0.5, '' + run(1));
-  ok.ok(run(3.4) > 0.9, '' + run(3.4));
-});
-test('감은 매듭은 미끄러지며 세기를 먹는다. 손으로 거듭 쳐도 버티고, 망치로 힘껏 내리치면 벗겨진다', () => {
-  const run = (tool, size, turns = 3) => {
-    const w = world(
+// 가운데 사람이 장대를 들고 있는 동안 양쪽에서 기둥에 묶고, 다 묶으면 손을 놓는다. sec 이만큼만 감고 매듭을 안 짓는다, hit { size, tool 망치로 } 놓은 뒤에 장대를 내리친다
+const frame = ({ rope = '끈', turns, sec, hit, until = 440 } = {}) => {
+  const tie = (x) => [[rest(2), grip([x * 1.3, 0, 0.1], rope), wind(0, [x, 0.975, 0.3], turns ? { turns } : {}, sec ? { for: sec } : {})], [rest(9000)]],
+    w = world(
       [man(1, [0, 0, 0]), man(2, [-1.4, 0, 0.5]), man(3, [1.4, 0, 0.5])],
-      [{ kind: '기둥', at: { p: [-1, 0, 0.36] } }, { kind: '기둥', at: { p: [1, 0, 0.36] } }, { kind: '장대', at: { p: [0, 0, 0.5] } }, { kind: '끈', at: { p: [-1.3, 0, 0.1] } }, { kind: '끈', at: { p: [1.3, 0, 0.1] } }, { kind: '망치', at: { p: [0.4, 0, -0.1] } }],
-      { 1: [[grip([0, 0, 0.5], '장대'), rest(400), drop(0), grip([0.4, 0, -0.1], '망치'), force({ p: [0, 0.935, 0.3], like: '장대', at: [0, 0.98, 0.3] }, [0, -1, 0], size, 9, tool ? { with: 0 } : {}), rest(9000)]], ...Object.fromEntries([-1, 1].map((x) => [x < 0 ? 2 : 3, [[rest(2), grip([x * 1.3, 0, 0.1], '끈'), wind(0, [x, 0.975, 0.3], { turns })], [rest(9000)]]])) },
+      [{ kind: '기둥', at: { p: [-1, 0, 0.36] } }, { kind: '기둥', at: { p: [1, 0, 0.36] } }, { kind: '장대', at: { p: [0, 0, 0.5] } }, { kind: rope, at: { p: [-1.3, 0, 0.1] } }, { kind: rope, at: { p: [1.3, 0, 0.1] } }, { kind: '망치', at: { p: [0.4, 0, -0.1] } }],
+      { 1: [[grip([0, 0, 0.5], '장대'), rest(400), drop(0), ...(hit?.tool ? [grip([0.4, 0, -0.1], '망치')] : []), ...(hit ? [force({ p: [0, 0.935, 0.3], like: '장대', at: [0, 0.98, 0.3] }, [0, -1, 0], hit.size, 9, hit.tool ? { with: 0 } : {})] : []), rest(9000)]], 2: tie(-1), 3: tie(1) },
       { more },
     );
-    w.run(440);
-    return at(w, '장대')[1];
-  };
-  ok.ok(run(0, 0.6) > 0.9 && run(1, 0.3) > 0.9);
-  ok.ok(run(1, 1) < 0.1);
-  /* 짝: 덜 감았으면 살살 쳐도 한쪽이라도 벗겨진다. 매듭이 얼마나 단단한지는 그날의 손에 달렸다 */ ok.ok(run(0, 0.2, 1) < 0.6 && run(0, 0.2, 2) > 0.9);
+  w.run(until);
+  return { y: at(w, '장대')[1], ties: w.own.joins.read.all().length, marks: all(w, rope).map((o) => Object.keys(o.marks ?? {}).join()).join() };
+};
+const HUNG = { y: 0.935, ties: 2, marks: ',' },
+  like = (a, b) => ok.ok(Math.abs(a.y - b.y) < 0.01 && a.ties === b.ties && a.marks === b.marks, JSON.stringify([a, b]));
+test('설계 3: 감은 끈은 매듭이 끝을 문 만큼 버틴다. 매듭을 지으면 손을 놓아도 있고, 감다 말면 장대의 무게에 미끄러져 풀린다', () => {
+  like(frame({ until: 500 }), HUNG);
+  /* 끝을 무는 것이 없으면 늘어진 나머지의 무게뿐이다. 감긴 자국만 남고 끈은 성하다 */ like(frame({ sec: 100 }), { y: 0, ties: 0, marks: 'bent,bent' });
+});
+test('버그 14: 버티는 힘은 감은 각만큼 곱으로 는다. 한 번 감은 것은 어른이 힘껏 누르면 풀리고 세 번 감은 것은 망치로 쳐도 버틴다', () => {
+  like(frame({ turns: 1 }), HUNG);
+  like(frame({ turns: 1, hit: { size: 0.6 } }), HUNG);
+  ok.ok(frame({ turns: 1, hit: { size: 1 } }).y < 0.6);
+  for (const tool of [0, 1]) like(frame({ hit: { size: 1, tool } }), HUNG);
+});
+test('더 감아도 가닥이 끊기는 힘은 못 넘는다: 삭은 끈은 장대는 매달고 있다가 어른이 누르면 풀리지 않고 끊어진다', () => {
+  like(frame({ rope: '노끈' }), HUNG);
+  like(frame({ rope: '노끈', hit: { size: 0.6 } }), { y: 0, ties: 0, marks: 'frayed,frayed' });
 });
 test('감다 말면 감은 데까지 남고, 다른 사람이 풀면 감았던 그 끈이 손에 온다(버그 6). 저장해 이어도 같다', () => {
   const F = [{ kind: '장대', at: { p: [0, 0, 0.5] } }, { kind: '장대', at: { p: [0, 0.08, 0.5], q: [0, 0.7071, 0, 0.7071] } }, { kind: '띠', at: { p: [0.4, 0, 0.1] } }, { kind: '끈', at: { p: [-0.4, 0, 0.1] } }],
@@ -198,19 +181,19 @@ test('낮은 턱에 모서리만 걸친 것은 한 번 미끄러져 내려앉고
     ok.ok(quiet(w) && !w.own.ledger.do.take().some((l) => l.why === 'fall'), over + ' ' + JSON.stringify(one(w, '빵').at));
   }
 });
-test('걷는 이의 무게는 다리를 지나 받치는 데까지 간다. 묶은 끈이 약하면 어른이 가운데를 밟을 때 풀려 떨어지고, 아이는 지나간다', () => {
-  /* 가운데 기둥 옆에 가로대를 묶고, 두 널이 그 위에서 만난다 */ const more2 = { ...more, mats: { ...more.mats, 꼰풀: { ...more.mats.꼰풀, yarn: { pull: 9.2e6, shear: 6e6 } } }, kinds: { ...more.kinds, 반널: { mat: '나무', parts: [{ block: [0, 0.03, 0], h: [1, 0.03, 0.3] }] }, 깊은기둥: { mat: '나무', parts: [{ rod: [[0, -0.8, 0], [0, 1.55, 0]], r: 0.08 }] }, 가로대: { mat: '나무', parts: [{ block: [0, 0.05, 0], h: [0.1, 0.05, 0.5] }] } } };
-  const run = (x, turns) => {
-    /* 처음부터 매여 있다 */ const joins = [-0.42, 0.42].map((z, i) => ({ a: i, pa: [0.08, 1.55, 0], b: 2, pb: [-0.1, 0.05, z], by: { k: 5 + i, turns } })),
-      w = world([man(1, [-3, 0, 0], x)], [{ kind: '깊은기둥', at: { p: [0, -1.6, -0.42] } }, { kind: '깊은기둥', at: { p: [0, -1.6, 0.42] } }, { kind: '가로대', at: { p: [0.18, -0.1, 0] } }, { kind: '반널', at: { p: [-0.83, 0, 0] } }, { kind: '반널', at: { p: [1.19, 0, 0] } }, { kind: '끈', at: { hung: 0, p: [0.08, -0.05, -0.42] } }, { kind: '끈', at: { hung: 1, p: [0.08, -0.05, 0.42] } }], { 1: [[rest(3), go([3, 0, 0])], [rest(9000)]] }, { more: { ...more2, joins }, ground: gap });
+test('걷는 이의 무게는 다리를 지나 받치는 데까지 간다. 매듭이 끝을 느슨하게 문 끈은 어른이 가운데를 밟을 때 풀려 떨어지고, 아이는 지나간다', () => {
+  /* 가운데 기둥 옆에 가로대를 묶고, 두 널이 그 위에서 만난다 */ const more2 = { ...more, kinds: { ...more.kinds, 반널: { mat: '나무', parts: [{ block: [0, 0.03, 0], h: [1, 0.03, 0.3] }] }, 깊은기둥: { mat: '나무', parts: [{ rod: [[0, -0.8, 0], [0, 1.55, 0]], r: 0.08 }] }, 가로대: { mat: '나무', parts: [{ block: [0, 0.05, 0], h: [0.1, 0.05, 0.5] }] } } };
+  const run = (x, pull) => {
+    /* 처음부터 두 번 감겨 있다. pull 매듭이 끝을 무는 힘(N) */ const joins = [-0.42, 0.42].map((z, i) => ({ a: i, pa: [0.08, 1.55, 0], b: 2, pb: [-0.1, 0.05, z], by: { k: 5 + i, turns: 2 } })),
+      w = world([man(1, [-3, 0, 0], x)], [{ kind: '깊은기둥', at: { p: [0, -1.6, -0.42] } }, { kind: '깊은기둥', at: { p: [0, -1.6, 0.42] } }, { kind: '가로대', at: { p: [0.18, -0.1, 0] } }, { kind: '반널', at: { p: [-0.83, 0, 0] } }, { kind: '반널', at: { p: [1.19, 0, 0] } }, { kind: '끈', at: { hung: 0, p: [0.08, -0.05, -0.42] } }, { kind: '끈', at: { hung: 1, p: [0.08, -0.05, 0.42] } }], { 1: [[rest(3), go([3, 0, 0])], [rest(9000)]] }, { more: { ...more2, joins, top: { joins: [pull, pull] } }, ground: gap });
     w.run(14);
     return w;
   };
-  const strong = run({}, 20);
+  const strong = run({}, 150);
   ok.ok(strong.at(1)[0] > 2.5 && strong.own.joins.read.all().length === 2, strong.at(1).join());
-  const weak = run({}, 5);
+  /* 두 번이면 끝을 무는 힘의 마흔다섯 배라 337N씩 버틴다. 널과 가로대의 무게가 벌써 146N씩 걸려 있고, 가운데를 밟으면 어른은 309N씩, 아이는 88N씩 더 싣는다 */ const weak = run({}, 7.5);
   ok.ok(weak.own.joins.read.all().length < 2 && weak.at(1)[1] < -0.5, weak.at(1).join() + ' ' + weak.own.joins.read.all().length);
-  const kid = run({ tall: 1.1, kg: 18, strong: 3, age: 6 }, 5);
+  const kid = run({ tall: 1.1, kg: 18, strong: 3, age: 6 }, 7.5);
   ok.ok(kid.at(1)[0] > 2.5 && kid.own.joins.read.all().length === 2, kid.at(1).join());
 });
 test('얇은 돌판은 무거운 것을 얹으면 부러져 두 조각이 되고, 본 사람에게 조각으로 보인다. 두꺼운 것은 그대로다', () => {

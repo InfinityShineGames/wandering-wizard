@@ -36,11 +36,14 @@ export const make = (known) => {
     },
     receive: (m, v) => {
       if (v.floor) {
-        M.round(m, v);
+        /* 하던 일이 있으면 보기 앞의 믿음을 남겨 둔다. 새로 본 것이 하던 일을 바꾸는지는 그것과 견준다(docs/MIND.md 4-0) */ const run = m.doing && m.self?.act && !m.why.done,
+          old = run && { on: [...m.on], look: { ...m.look }, more: m.more.map((o) => ({ ...o })), phase: { ...m.phase } },
+          fresh = M.round(m, v) ?? [],
+          seen = run && fresh.length ? { fresh, old: { ...m, ...old } } : null;
         forget(m);
         let think = 0;
         for (const p of T.parts)
-          if (p.round?.(m, v)) {
+          if (p.round?.(m, v, seen)) {
             think = 1;
             m.why = { ...m.why, by: [...(m.why.by ?? []), p.name] };
           }
@@ -48,7 +51,9 @@ export const make = (known) => {
           think = 1;
           m.why = { ...m.why, by: [...(m.why.by ?? []), 'again'] };
         }
-        return { look: 0, think };
+        /* 달라진 것 가운데 쓸 데를 아는 것이 있으면 그것이 낀 일을 하던 일과 견주어 본다 */ const nu = seen?.nu?.map((s) => (s.i !== undefined ? { i: s.i } : { id: s.id })) ?? [];
+        if (nu.length) m.why = { ...m.why, fresh: nu };
+        return { look: 0, think: think || nu.length ? 1 : 0 };
       }
       const was = m.self,
         slept = was?.asleep;

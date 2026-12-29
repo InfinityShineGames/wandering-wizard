@@ -26,8 +26,11 @@ export const FLAIL = 85;
 const AIR = 0.087;
 // 여느 어른이 있는 힘껏 들이쉬면 가만히 있을 때의 열 곱절을 들인다(최대 산소 섭취 10 MET 안팎)
 export const GASP = 10;
-// 한 시간에 kcal 를 태우는 kg 의 몸이 1초에 { lack 막혔을 때 모자라 가는 만큼, fill 트였을 때 풀리는 만큼 }. 0 ~ 100 은 제 몸이 지닌 산소의 몫이다. 가벼운 몸은 제 무게에 견주어 많이 태워 빨리 모자란다
-export const breathes = (kg, kcal) => ((v) => ({ lack: v, fill: (1 - GASP) * v }))((100 * kcal) / 3600 / (AIR * kg));
+// 여느 공기에 든 산소의 몫 · 이보다 적으면 가만히 있는 데 쓸 만큼도 못 들인다. 10% 밑에서 정신을 잃고 4 ~ 6%면 40초 안에 쓰러진다(미국 화학안전위원회 2003의 질소 질식 자료)
+export const O2 = 0.21;
+const FAINTS = 0.1;
+// 한 시간에 kcal 를 태우는 kg 의 몸이 1초에 { lack 막혔을 때 모자라 가는 만큼, fill 산소가 o2 만큼 든 공기에 트였을 때 달라지는 만큼. 0보다 작으면 풀린다 }. 0 ~ 100 은 제 몸이 지닌 산소의 몫이다. 가벼운 몸은 제 무게에 견주어 많이 태워 빨리 모자란다
+export const breathes = (kg, kcal, o2 = O2) => ((v) => ({ lack: v, fill: ((1 - GASP) * v * (o2 - FAINTS)) / (O2 - FAINTS) }))((100 * kcal) / 3600 / (AIR * kg));
 // gasp { v 모자란 만큼, t 그때, r 1초에 느는 만큼, then 앞으로 바뀔 때마다 [때, 그때부터의 r] }. 바뀌는 때를 적으므로 언제 물어도 같다
 // → { v 그때 모자란 만큼, r 그때의 빠르기, hurt 그사이 막혀서 상한 만큼 0 ~ 1 }. 상하는 것은 모자란 만큼의 제곱으로 끝에서 빨라지고, 트인다고 되돌아오지 않는다
 export const breath = (gasp, t) => {
@@ -62,8 +65,13 @@ export const bulk = (pose, tall) => {
   const o = FORM[pose](tall);
   return [0.25, Math.max(o.rod[0][1], o.rod[1][1]) + (pose === 'stand' ? 0 : o.r)];
 };
-export const bodyShape = (pose, tall, kg, rho) => {
-  const o = FORM[pose](tall);
+// 머리 위가 낮으면 등과 무릎을 굽힌다. 제 높이의 이만큼까지다: 무릎 꿇은 키 0.7. 그보다 낮은 데서는 그 자세가 안 된다
+export const BEND = 0.7;
+// room 머리 위까지 트인 높이(m). 누운 몸은 굽히지 않는다
+export const bodyShape = (pose, tall, kg, rho, room = Infinity) => {
+  const o = FORM[pose](tall),
+    [a, b] = o.rod;
+  if (b[1] > a[1]) o.rod = [a, [b[0], Math.max(BEND * b[1], Math.min(b[1], room)), b[2]]];
   return [{ pose, ...o, fill: kg / (volumeOf(o) * rho) }];
 };
 

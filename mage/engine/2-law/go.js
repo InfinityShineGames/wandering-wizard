@@ -31,7 +31,7 @@ export const make = (read, submit, truth) => {
       F = floorsOf(m, c),
       y = top ?? things.at(who, time.now()).p[1] + dip,
       f = F.filter((h) => h <= y + CLIMB * tall && h >= y - (dive ? DROP : 1)).at(-1);
-    return f ?? (top !== null && !F.length && ground.water(x, z) > dip + 0.01 ? top - dip : null);
+    /* 물이 뜬 몸이 잠기는 깊이보다 깊은 동안은 떠서 간다. 바닥에 내려서는 것은 물이 그보다 얕아진 데서다 */ return top !== null && (f !== undefined ? top - f : F.length ? 0 : ground.water(x, z)) > dip + 0.01 ? top - dip : (f ?? null);
   };
   // 지날 점들 [x, y, z]을 발밑으로 따라가 본다. 디딜 면이 없거나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
   // dive: 깊은 물인 줄 알고 들어선다. 그러지 않은 걸음은 물가에서 선다
@@ -63,10 +63,13 @@ export const make = (read, submit, truth) => {
       const far = inside ? from.leave(a, b, y) : 1;
       const go = line(m, a, b, (c, s) => {
         let h = c < 0 ? null : stepOn(m, c, y);
-        /* 물에 뜬 몸은 물낯을 따라간다. 물속의 단단한 것에는 막힌다 */ if (h === null && c >= 0 && sea) {
-          h = swims(m, c, who, bodies.of(who).tall, dive);
-          const f = h === null || floorsOf(m, c).length ? 1 : from.leave(a, b, y, c);
-          if (f < 1) return stop(Math.min(s, f));
+        /* 물에 뜬 몸은 물낯을 따라간다. 물속의 단단한 것에는 막힌다. 디딜 바닥이 있어도 물이 뜰 만큼 깊으면 아직 떠 있다 */ if (c >= 0 && sea) {
+          const up = swims(m, c, who, bodies.of(who).tall, dive);
+          if (h === null) {
+            h = up;
+            const f = h === null || floorsOf(m, c).length ? 1 : from.leave(a, b, y, c);
+            if (f < 1) return stop(Math.min(s, f));
+          } else if (up > h) h = up;
         }
         if (inside && s > far) return stop(far);
         if (h === null) return (inside && c >= 0 && !floorsOf(m, c).length) || stop(c < 0 ? s : Math.min(s, from.leave(a, b, y, c)));
@@ -184,7 +187,7 @@ export const make = (read, submit, truth) => {
         p = things.at(who, t).p,
         up = things.pose(who),
         o = things.of(who).at;
-      /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다 */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls) return 0;
+      /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다. 앉거나 누운 몸도 먼저 일어서야 한다: 일어서는 데는 때가 들고, 위에 있는 것과 진 것을 이겨야 한다(자세의 법칙) */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls || (up !== null && up !== 'stand' && up !== 'crawl')) return 0;
       /* 쥔 것이 무엇에 묶여 있으면 놓기 전에는 못 간다 */ if (things.held(who).some((x) => from.tied(x.k)) || from.burden(who) > from.lift(who)) return 0;
       /* 등에 진 것이 버거우면 발을 땅에 끌며 간다. 끌 힘도 모자라면 못 간다. 물속에서는 물이 받친다 */ const b = bodies.of(who),
         base = from.glide.foot(who, p)?.k ?? 0,
@@ -195,7 +198,6 @@ export const make = (read, submit, truth) => {
       const { W } = trace(p, f.path, who, f.swim),
         ops = [];
       if (W.length < 2) return 0;
-      if (up !== null && up !== 'stand' && up !== 'crawl') ops.push(['things.shape', who, from.up(who, 'stand')]);
       const want = speed(who, f.pace ?? 0.3),
         { P, sec, then } = legs(W, (q, to) => Math.min(want, from.glide.walks(who, q, to)));
       /* 첫 칸부터 발이 헛돈다 */ if (!(sec > 0)) return 0;

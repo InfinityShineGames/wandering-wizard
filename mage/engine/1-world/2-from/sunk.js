@@ -11,11 +11,16 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
     /* 흘러 고이는 것 */ liquid = (o) => things.visc(o.k) !== undefined;
   // 물이 못 드는 속의 부피(L). 성긴 천으로 된 것에는 샌다
   const dry = (k) => (mat(things.of(k).kind).soft ? 0 : (things.cave(k)?.L ?? 0));
+  // 그것의 살이 차지하는 부피(㎥). 재질의 빽빽함에는 그 재질의 숨은 구멍까지 들어 있다. 무엇으로 된 재질인지 안 적힌 것(날것)은 저마다의 성분이 정한다
+  const flesh = (o) => {
+    const of = mat(o.kind).of ? null : things.made(o);
+    return of ? things.dry(o.k) * Object.entries(of).reduce((s, [n, v]) => s + v / truth.stuff[n].dens, 0) : things.form(o.k).solid * o.n;
+  };
   // 물을 밀어내는 부피(㎥): 벽과, 물이 안 든 속. 몸은 물속에서 숨이 다한 만큼 허파에 물이 차 덜 밀어낸다. 진 짐은 짐이 저마다 밀어낸다
   const bulk = (k) => {
     const o = things.of(k),
       b = bodies.of(k);
-    return b ? (things.kg(k) / mat(o.kind).dens) * (1 - (CHEST * breath(b.gasp, time.now()).v) / 100) : things.form(k).flows ? o.n / mat(o.kind).dens : ((things.form(k).bulk + dry(k)) / 1000) * o.n;
+    return b ? (things.kg(k) / mat(o.kind).dens) * (1 - (CHEST * breath(b.gasp, time.now()).v) / 100) : things.form(k).flows ? o.n / mat(o.kind).dens : flesh(o) + (dry(k) * o.n) / 1000;
   };
   // 물을 밀어내는 덩이들. 제 자리에서 잰 상자마다 다 잠기면 밀어내는 부피 m3. 속이 빈 그릇은 바닥과 벽이 따로가 아니라 겉이 한 덩이로 민다
   const hulls = (k) => {

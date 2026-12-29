@@ -38,14 +38,14 @@ export const make = (read, submit, truth, known) => {
   const { things, bodies, time } = read,
     X = marks.make(read, truth, known),
     L = PARTS.map((p) => p.make(read, truth, known, X));
-  const of = (k) => {
+  const of = (k, only) => {
     const t = time.now(),
       b = bodies.of(k),
       w = things.at(k, t);
-    return { k, t, b, w, e: eyeOf(w.p, things.pose(k), b.tall), bow: bowOf(things.pose(k), b.tall), sl: !!b.asleep, /* 배에 드는 만큼(L). 양은 저마다 이것에 대어 안다 */ L: bellyOf(things.dry(k)) };
+    return { k, t, b, w, only, e: eyeOf(w.p, things.pose(k), b.tall), bow: bowOf(things.pose(k), b.tall), sl: !!b.asleep, /* 배에 드는 만큼(L). 양은 저마다 이것에 대어 안다 */ L: bellyOf(things.dry(k)) };
   };
-  const all = (f, k) => {
-    const x = of(k);
+  const all = (f, k, only) => {
+    const x = of(k, only);
     const o = { t: x.t, ...(f === 'round' ? EMPTY : {}) };
     for (const p of L)
       for (const [n, v] of Object.entries(p[f]?.(x) ?? {})) {
@@ -55,5 +55,6 @@ export const make = (read, submit, truth, known) => {
       }
     return o;
   };
-  return { near: (k) => all('near', k), round: (k) => all('round', k) };
+  // round 의 only 는 눈길이 간 바닥 칸들. 없으면 둘레를 다 본다 · nearer 걸어서 달라져 보이게 된 칸들
+  return { near: (k) => all('near', k), round: (k, only) => all('round', k, only), nearer: (k) => L.flatMap((p) => (p.nearer ? [...p.nearer(of(k))] : [])) };
 };

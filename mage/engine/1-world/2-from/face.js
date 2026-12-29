@@ -4,11 +4,12 @@ import { breezy, sum } from '../../0-kernel/heat.js';
 import { seeps } from '../../0-kernel/seep.js';
 import { free } from '../../0-kernel/stuff.js';
 const /* 성긴 천의 벽은 겉의 이만큼이 트인 것과 같다. 잠정 */ GAPS = 0.1;
-export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle, soak, sunk, truth, known }) => {
+export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle, soak, sunk, room, truth, known }) => {
   const mat = (o) => truth.mats[known.kinds[o.kind].mat],
-    /* 공기에 든 물의 누름(kPa) */ has = () => vapor(sky.air(time.now()), sky.dew(time.now()));
-  // k 의 겉 { A 공기에 드러난 넓이(㎡), hc 스치는 공기가 데려가는 열(W/㎡·도), W 겉 1㎡ 가 볕에서 받고 하늘로 내준 열(W), air 둘레의 공기(도) }
-  const face = (k) => {
+    /* 거기 공기에 든 물의 누름(kPa) */ has = (p, t = time.now()) => (p ? room.has(p, t) : vapor(sky.air(t), sky.dew(t))),
+    at = (k) => things.at(k, time.now()).p;
+  // k 의 겉 { A 공기에 드러난 넓이(㎡), hc 스치는 공기가 데려가는 열(W/㎡·도), W 겉 1㎡ 가 볕에서 받고 하늘로 내준 열(W), air 둘레의 공기(도) }. seen 벌써 센 제 겉(mantle.skin)
+  const face = (k, seen) => {
     const o = things.of(k);
     if (o.at.in !== undefined) {
       /* 담긴 것은 그릇의 입을 함께 든 것끼리 나눠 드러난다. 고인 물은 퍼져 입을 채운다. 나머지는 제 겉에서 나와 입을 또 지나야 하므로 두 길이 이어진 만큼이다. 물낯이 깊을수록 하늘이 덜 보이고, 바람은 들고 나며 두 번 준다(잠정) */ const h = things.of(o.at.in),
@@ -26,7 +27,7 @@ export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle,
     }
     const by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? k,
       own = things.still(k),
-      /* 볕은 가만있든 걷든 받는다 */ w = mantle.skin(own ? k : by),
+      /* 볕은 가만있든 걷든 받는다 */ w = seen ?? mantle.skin(own ? k : by),
       /* 입거나 걸친 천은 펴져 있다: 두께로 나눈 넓이의 두 겉 */ m = mat(o),
       sheet = m.ply && (o.at.worn !== undefined || o.at.hung !== undefined) ? (2 * things.form(k).kg * o.n) / (m.dens * m.ply) : 0;
     return { A: Math.max(sheet, own ? w.open : bonds.bare(k)), hc: w.hc, W: w.open > 1e-6 ? w.W / w.open : 0, air: w.air };
@@ -58,8 +59,8 @@ export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle,
     land,
     water,
     // 온도를 넣으면 나가는 만큼을 주는 함수. 열의 셈이 온도와 함께 푼다. part 겉의 이만큼에서, f 만나는 겉
-    leaves: (k, sec, part = 1, f = face(k), w = water(k)) => w && leaves({ A: f.A * w.leak * part, hc: f.hc, air: f.lifts === false ? undefined : f.air, has: has(), free: w.free, rate: w.slow * part, most: (w.kg * part) / sec, bind: w.bind === undefined ? undefined : w.bind * part, kg: w.kg * part, sec }),
+    leaves: (k, sec, part = 1, f = face(k), w = water(k)) => w && leaves({ A: f.A * w.leak * part, hc: f.hc, air: f.lifts === false ? undefined : f.air, has: has(at(k)), free: w.free, rate: w.slow * part, most: (w.kg * part) / sec, bind: w.bind === undefined ? undefined : w.bind * part, kg: w.kg * part, sec }),
     // 그 점의 땅 1㎡ 에서 1초에 마르는 물(kg)
-    dries: (p) => ((q) => dries({ air: sky.air(time.now()), has: has(), hc: q.hc, glow: q.W }))(land(p)),
+    dries: (p) => ((q) => dries({ air: p ? room.at(p, time.now()) : sky.air(time.now()), has: has(p), hc: q.hc, glow: q.W }))(land(p)),
   };
 };
