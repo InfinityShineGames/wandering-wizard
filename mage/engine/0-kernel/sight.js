@@ -3,6 +3,7 @@
 // 막는 것 하나는 shape.js 의 상자다. 누구의 무엇인지 모른다
 import { bulk } from './body.js';
 import { pow } from './num.js';
+import { spin } from './shape.js';
 const CELL = 2;
 const each = (b, f) => {
   for (let i = Math.floor((b.c[0] - b.e[0]) / CELL); i <= Math.floor((b.c[0] + b.e[0]) / CELL); i++) for (let j = Math.floor((b.c[2] - b.e[2]) / CELL); j <= Math.floor((b.c[2] + b.e[2]) / CELL); j++) f(i * 4096 + j);
@@ -361,4 +362,25 @@ const spots = (L) => {
     if (2 * ax[0][1] > most) for (const s of [0.85, -0.85]) P.push([big.c[0] + u[0] * h * s, big.c[1] + u[1] * h * s, big.c[2] + u[2] * h * s]);
   });
   return P;
+};
+// 고개를 안 돌리고 두 눈에 드는 데. 앞에서 옆으로 100도씩(모두 200도), 위로 60도, 아래로 75도(Walker 외, Clinical Methods 3판 116장 · StatPearls NBK585112. 아래는 앞의 것이 75, 뒤의 것이 80이다)
+// 벌어진 각의 반의 사인의 제곱으로 견준다: 각을 되셈하지 않는다. 사이의 쪽은 네 끝을 잇는 타원이다. 눈알은 이 안에서 1초에 몇 번이고 옮겨 가므로 가장자리라고 흐리게 치지 않는다
+const SIDE = 0.5868,
+  UP = 0.25,
+  DOWN = 0.3706;
+// q 몸이 향한 쪽, pose 자세 → f(p) 그 점이 드나. 누운 몸은 낯이 위를 보고 정수리가 몸의 앞(z)이다. m 이만큼 안쪽까지만(1이면 끝까지)
+export const gaze = (eye, q, pose, m = 1) => {
+  const z = spin(q, [0, 0, 1]),
+    y = spin(q, [0, 1, 0]),
+    [f, u] = pose === 'lie' ? [y, z] : [z, y];
+  return (p) => {
+    const d = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]],
+      n = d[0] * d[0] + d[1] * d[1] + d[2] * d[2],
+      a = d[0] * f[0] + d[1] * f[1] + d[2] * f[2],
+      b = d[0] * u[0] + d[1] * u[1] + d[2] * u[2],
+      /* 옆으로 벗어난 만큼의 제곱 */ c = Math.max(0, n - a * a - b * b),
+      r = b * b + c;
+    if (r < 1e-12) return a >= 0;
+    return ((1 - a / Math.sqrt(n)) / 2) * (c / SIDE + (b * b) / (b > 0 ? UP : DOWN)) <= m * r;
+  };
 };

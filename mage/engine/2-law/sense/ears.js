@@ -14,7 +14,7 @@ export const loudAt = (n, d) => fade(n.loud, d);
 export const reaches = (n, d, asleep) => loudAt(n, d) > AWAKE || (n.kind !== 'say' && !asleep && d < (n.far ?? SEEN));
 export const needs = { read: ['things.at', 'bodies.of', 'news.due', 'news.hums', 'from.see', 'from.muffles', 'from.rushes', 'from.feels', 'sky.rain'] };
 export const make = ({ things, bodies, news, sky, from }, truth, known, X) => ({
-  near: ({ k, t, w, e, sl, L }) => {
+  near: ({ k, t, w, e, to, sl, L }) => {
     const heard = [],
       happened = [],
       sounds = [],
@@ -25,9 +25,9 @@ export const make = ({ things, bodies, news, sky, from }, truth, known, X) => ({
       const d = dist(n.p, w.p);
       if (loudAt(n, d) > AWAKE) sounds.push({ n, p: n.p, still: hums.includes(n), loud: fade(n.loud, farther(d, from.muffles(e, n.p, least(n.loud, d, AWAKE)))) });
       const by = n.by !== undefined ? bodies.of(n.by) : null;
-      /* 난 일도 물건이나 사람과 같이 그 크기만큼만 보인다: 떨어진 것, 튄 물, 허우적거리는 몸 */ if (n.kind === 'event' && !sl && see.at(e, [n.p[0], n.p[1] + 0.1, n.p[2]], Math.max(n.what?.wide ?? 0, n.what?.like ? X.wide(n.what.like, n.what.n ?? 1) : 0, by && !n.what?.like ? by.tall : 0), t, k)) {
+      /* 난 일도 물건이나 사람과 같이 그 크기만큼만 보인다: 떨어진 것, 튄 물, 허우적거리는 몸 */ if (n.kind === 'event' && !sl && to(n.p) && see.at(e, [n.p[0], n.p[1] + 0.1, n.p[2]], Math.max(n.what?.wide ?? 0, n.what?.like ? X.wide(n.what.like, n.what.n ?? 1) : 0, by && !n.what?.like ? by.tall : 0), t, k)) {
         const q = by && things.at(n.by, t).p;
-        happened.push({ p: place(n.p, dist(e, n.p)), ...n.what, ...(n.what?.n === undefined || !n.what.like ? {} : { n: X.hand(n.what.like, n.what.n, { L }, dist(e, n.p), see.lit(n.p, t)) }), ...(by && see.sees(e, n.by, t, k) ? { who: X.face(by, dist(e, q), see.lit(q, t, n.by)) } : {}) });
+        happened.push({ p: place(n.p, dist(e, n.p)), ...n.what, ...(n.what?.n === undefined || !n.what.like ? {} : { n: X.hand(n.what.like, n.what.n, { L }, dist(e, n.p), see.lit(n.p, t)) }), ...(by && see.falls(to, n.by, t) && see.sees(e, n.by, t, k) ? { who: X.face(by, dist(e, q), see.lit(q, t, n.by)) } : {}) });
       }
     }
     /* 물은 여기저기서 한꺼번에 소리를 내고, 저마다 제 길로 온다. 가장 크게 들리는 쪽에서 오는 줄로 듣는다 */ const water = from.rushes.hears(e, AWAKE);
@@ -40,10 +40,10 @@ export const make = ({ things, bodies, news, sky, from }, truth, known, X) => ({
     sounds.forEach(({ n, p, loud }, i) => {
       const over = drown(rain + sum((_, j) => j !== i));
       if (loud <= AWAKE * over) return;
-      const /* 소리만으로는 어느 쪽 얼마쯤인지만 안다. 낸 이가 보이면 보고 안다 */ seen = n.by !== undefined && !sl && see.sees(e, n.by, t, k),
+      const /* 소리만으로는 어느 쪽 얼마쯤인지만 안다. 낸 이가 보이면 보고 안다 */ seen = n.by !== undefined && !sl && see.falls(to, n.by, t) && see.sees(e, n.by, t, k),
         at = place(p, dist(p, w.p) * (seen ? 1 : VAGUE)),
         /* 말하는 이가 누구를 보고 하는 말인지는 보여야 안다 */ q = typeof n.to === 'number' && n.to !== k ? bodies.of(n.to) : null,
-        face = q && seen && see.sees(e, n.to, t, k) ? X.face(q, dist(e, things.at(n.to, t).p), see.lit(things.at(n.to, t).p, t, n.to)) : null;
+        face = q && seen && see.falls(to, n.to, t) && see.sees(e, n.to, t, k) ? X.face(q, dist(e, things.at(n.to, t).p), see.lit(things.at(n.to, t).p, t, n.to)) : null;
       heard.push({
         from: [r2(at[0] - w.p[0]), r2(at[2] - w.p[2])],
         loud: r2(loud),
