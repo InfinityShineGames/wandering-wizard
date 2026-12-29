@@ -11,6 +11,8 @@
 // · m.may [{ x, w 누가 써도 된다고 했나, n, t }] · m.liar { 얼굴: 얼마나 못 믿나 }
 import { swap, core, loudFor, PERSON } from '../0-kernel/say.js';
 import { gap } from './memory.js';
+import { BETWEEN } from '../0-kernel/body.js';
+import { exp } from '../0-kernel/num.js';
 // 이름을 모르는 사람이 거기 있던 사람인지 맞춰 보는 거리(m) · 기억하는 일의 수 · 같은 일로 보는 때의 어긋남(초). 잠정
 const THERE = 2.5,
   KEEP = 70,
@@ -174,11 +176,13 @@ export const make = (C) => {
         hot = c.feel < 0 && f.w !== 'me' ? 0.2 * -c.feel * (0.5 + m.nature.성미) : 0;
       return { to: { p: s ? s[0] : m.self.p, face: to }, loud: Math.round(Math.min(1, loudFor(d) * hush + hot) * 100) / 100, c: O.tells(m, to, c) };
     },
-    // 그 사람 일이 내 일인 정도. 어린 만큼 덜하다. 옛 엔진(needs.caring · ripe)의 식
+    // 그 몸이 앞으로 무엇을 겪으리라고 믿나 0 ~ 1. 겪은 가장 긴 멎음만큼은 기다리고, 그만큼이 더 지날 때마다 e 분의 1로 준다(그만한 동안 쉬다 마는 것이 이어질 몫). 숨과 숨 사이는 누구나 겪었고, 더 오래 멎었다가 돌아온 것을 본 사람은 그만큼 더 기다린다
+    hope: (m, f) => (m.mute?.[f] === undefined ? 1 : ((L) => Math.min(1, exp(1 - (m.t - m.mute[f]) / L)))(Math.max(BETWEEN, m.revived ?? 0))),
+    // 그 사람 일이 내 일인 정도. 겪을 것을 믿는 만큼이다. 어린 만큼 덜하다. 옛 엔진(needs.caring · ripe)의 식
     caring: (m, f) => {
       const kin = O.kin(m, f),
         kid = O.young(m, f);
-      return cl((m.age - 4) / 6, 0, 1) * ((kid && kin ? 1 : cl(1.6 - m.self.g.hunger / 100, 0.6, 1)) * (kin ? 1 : (O.rel(m, f).like / 100) * 0.45 + m.nature.인정 * 0.4) + (m.who[f]?.mine ? 0.5 : 0) + (kid ? 0.15 : 0));
+      return O.hope(m, f) * cl((m.age - 4) / 6, 0, 1) * ((kid && kin ? 1 : cl(1.6 - m.self.g.hunger / 100, 0.6, 1)) * (kin ? 1 : (O.rel(m, f).like / 100) * 0.45 + m.nature.인정 * 0.4) + (m.who[f]?.mine ? 0.5 : 0) + (kid ? 0.15 : 0));
     },
     // 물에 든 그 사람이 얼마나 위태로워 보이나 0 ~ 100. 잠겼으면 숨이 남은 동안만 바라고, 허우적거리거나 살려 달라고 하면 곧 잠길 줄 안다
     peril: (m, f) => {

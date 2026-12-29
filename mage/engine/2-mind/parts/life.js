@@ -49,6 +49,12 @@ export const make = (C, M, W, X) => {
       far = walk(m, e, at);
     return be(at, 'stand') + near(m).reduce((s, { q: b, w }) => s + w * be(b.p, b.pose), 0) + (far > 0 ? hold(q.kin, far) + usual(m) * far : 0);
   };
+  // 거기 가 서 있으면 여기 이대로보다 더 드는 것. 남에게 가는 일도 거기서 데고 얼 것을 안다
+  X.worse = (m, p) => {
+    const { cost, lasting, sk, T } = tally(m),
+      be = (q, pose) => cost(lasting(q, pose, rates(m, T, q, pose, sk, { free: 1 }), 0, SPAN / 60));
+    return Math.max(0, be(p, 'stand') - be(m.self.p, m.self.pose));
+  };
   // 앞날을 바꾸는 걸음들: 무엇을 무엇에 대면 표가 어떻게 달라지나. { key, at, min, after(t 분 뒤에 했을 때의 표), plan }
   const moves = (m, T) => {
     const p = m.self.p,

@@ -1,7 +1,7 @@
 // 눈. 둘레의 바닥과 물건과 사람. 크기와 밝기와 막힌 것이 무엇이 보이는지를 정한다
 import { strikes } from '../../0-kernel/meet.js';
 import { spin } from '../../0-kernel/shape.js';
-import { girth, FLAIL } from '../../0-kernel/body.js';
+import { girth, FLAIL, heaves } from '../../0-kernel/body.js';
 import { eyeOf } from '../../0-kernel/arm.js';
 import { place } from '../../0-kernel/gist.js';
 import { catches, gaze } from '../../0-kernel/sight.js';
@@ -32,6 +32,12 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
     const w = things.at(q.k, t),
       p = [w.p[0], w.p[1] + 0.5 * q.tall * (things.pose(q.k) === 'stand' ? 1.4 : 0.5), w.p[2]];
     return see.falls(to, q.k, t) && see.sees(e, q.k, t, k) ? { d: dist(e, p), b: see.lit(p, t, q.k), w } : null;
+  };
+  // 가슴이 오르내리나 { breath 1 오르내린다, 0 그만큼 가깝고 밝은데 가만하다 }. 여느 숨도 안 보일 만큼 멀거나 어둡거나 몸이 물에 들었으면 모른다
+  const chest = (q, d, b, wet, t) => {
+    const a = X.airs(q, t),
+      seen = (v) => catches(d, heaves(v, q.tall), b);
+    return wet ? {} : seen(a.now) ? { breath: 1 } : seen(a.still) ? { breath: 0 } : {};
   };
   // 이 사람이 k 에게 손을 내밀고 있나
   const offers = (q, k) => !!q.hands?.act.to?.hand && from.find(q.k, q.hands.act.to.hand)?.k === k;
@@ -117,6 +123,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
           v = body(u, q, k);
         if (!v) continue;
         /* 얼굴빛과 떨림은 손 하나만 한 것을 알아볼 만큼 가깝고 밝아야 보인다 */ const fine = catches(v.d, 0.16, v.b);
+        const wet = inWater(q, v.w.p, t);
         /* 손에 든 것도 저마다 크기만큼만 보인다 */ const near = (o) => catches(v.d, see.broad(o.k), v.b);
         P.push([
           far(v.w.p),
@@ -128,13 +135,14 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
             hands: things.held(q.k).filter(near).map((o) => X.whole(o, me(u))),
             worn: things.worn(q.k).filter(near).map(X.like),
             /* 아이인지 어른인지는 키로 안다 */ tall: Math.round(q.tall * 10) / 10,
-            ...(q.hands ? { act: q.hands.act.do } : {}),
+            /* 손이 하는 일이 없는 몸은 쉬는 것으로 보인다 */ act: q.hands?.act.do ?? 'rest',
             /* 손에 든 것을 나에게 내밀고 있다 */ ...(offers(q, k) ? { gives: 1 } : {}),
-            ...inWater(q, v.w.p, t),
+            ...wet,
+            ...chest(q, v.d, v.b, Object.keys(wet).length > 0, t),
             ...(q.asleep && fine ? { shut: 1 } : {}),
             /* 백에 하나도 안 되는 상처는 겉에 안 보인다. 잠정 */ ...(fine && Object.values(q.wounds).some((v) => v > 1) ? { hurt: 1 } : {}),
             ...(q.g.hunger > 80 && fine ? { thin: 1 } : {}),
-            ...(q.g.cold > 55 && fine ? { shivers: 1 } : {}),
+            /* 떨림은 살이 힘을 내는 것이라 숨진 몸은 차가워도 안 떤다 */ ...(q.alive && q.g.cold > 55 && fine ? { shivers: 1 } : {}),
             ...(q.sick > 45 && fine ? { ill: 1 } : {}),
           },
         ]);

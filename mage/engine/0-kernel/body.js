@@ -49,6 +49,12 @@ export const breath = (gasp, t) => {
   }
   return { v, r, hurt };
 };
+// 가만히 있는 어른은 한 분에 열넷쯤 숨 쉰다 · 산소 1L로 5kcal를 태우고, 그 1L를 얻으려고 공기 25L를 들이쉰다(생리학 교과서의 값을 기억으로 적음. 잠정)
+const PACE = 14,
+  DRAWN = 25 / 5;
+/* 숨과 숨 사이(초) */ export const BETWEEN = 60 / PACE;
+// 한 시간에 kcal 를 태우는 몸의 앞가슴과 배에서 한 숨에 달라지는 겉의 크기(m). 들인 공기만큼 몸통(키의 0.3)이 부풀어 옆에서 본 넓이가 달라지고, 그 넓이의 한 변이다. 63kg · 1.7m가 가만히 있으면 3cm쯤
+export const heaves = (kcal, tall) => Math.sqrt((kcal * DRAWN) / 60 / PACE / 1000 / (0.3 * tall));
 // 배에 들어가는 양(L). 60kg 어른이 2L, 몸무게를 따른다. 잠정
 export const bellyOf = (kg) => kg / 30;
 // 몸이 지닌 기운과 물. 0 ~ 100 은 저마다 제 몸이 지닌 것의 몫이고, 지닌 것은 몸무게를 따른다
