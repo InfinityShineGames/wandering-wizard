@@ -34,6 +34,7 @@ const HOUR = 3600,
   /* 입어 보는 시간의 수: 적어도, 한 판에 많아야 */ WORN = [24, 120],
   /* 하늘을 사는 판의 수와 날 */ LIVES = 4,
   DAYS = 6,
+  /* 하늘을 이미 살아 본 땅이면 반나절씩 이만큼만 산다: 겪을 때의 하늘을 고르고 그 몸의 느낌을 재는 데만 쓴다 */ HALVES = 8,
   /* 겪은 하늘을 이만큼 안쪽으로 줄인다 */ FEW = 8,
   POSES = ['stand', 'sit', 'lie', 'go'],
   /* 잠겨 보는 깊이(m). 두 배씩, 키를 넘을 때까지 */ DEPTHS = [0.1, 0.2, 0.4, 0.8, 1.6],
@@ -254,11 +255,11 @@ export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸
   // 땅의 하늘을 여러 날 그대로 산다. 저마다의 자세로 있는 네 몸이 한 시간마다 같은 몸으로 다시 시작해, 그동안의 하늘과 느낌이 달라진 만큼을 남긴다 [{ t 때, S 그때의 공기, seed, h 시각, sky 지각이 준 하늘, l 자세마다 }]
   // 누운 몸은 잠들면 자게 둔다: 졸림만은 되돌리지 않고 여러 날을 이어 간다
   // nights: 모두 저녁의 몸으로 누워서 열네 시간을 자 보는 판. 시작하는 때가 돌아가며 달라진다
-  const heavens = (days, seed, nights) => {
+  const heavens = (days, seed, nights, /* 몇 시부터 */ from = 0) => {
     const walk = new Proxy([], { get: () => Array.from({ length: 100 }, (_, j) => ({ act: { do: 'go', path: [[j % 2 ? -6 : 6, 0, 6]] } })) }),
       /* 자 보는 판은 덜 졸린 몸과 더 졸린 몸 둘 */ own0 = (i) => (nights ? { ...EVE, sleepy: EVE.sleepy + (i ? 8 : -4) } : BODY),
       who = POSES.slice(0, nights ? 2 : 4).map((pose, i) => man(i + 1, [0, 0, -6 + 4 * i], { ...folk, dir: [1, 0], clad: WEAR, ...(nights ? { at: { pose: 'lie' } } : pose === 'go' ? {} : { at: { pose } }), body: { ...own0(i), gut: 0 } })),
-      w = world(who, [], { 1: [rest(1e9)], 2: [rest(1e9)], 3: [rest(1e9)], 4: nights ? [rest(1e9)] : walk }, { look: 1, seed, ground: ground(), think: () => 0, more: wilds({ t: 0, S: 1 }, []) }),
+      w = world(who, [], { 1: [rest(1e9)], 2: [rest(1e9)], 3: [rest(1e9)], 4: nights ? [rest(1e9)] : walk }, { look: 1, seed, ground: ground(), think: () => 0, more: wilds({ t: from * HOUR, S: 1 }, []) }),
       { own } = w.bench,
       ks = who.map((_, i) => w.k(i + 1)),
       /* 같은 몸으로 */ anew = (k, i) => {
@@ -279,7 +280,7 @@ export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸
     for (let t = 1; t + (nights ? 14 : 1) <= days * 24; t += nights ? 14 : 1) {
       ks.forEach(anew);
       const a = eye(),
-        now = { t: t * HOUR, seed, S: structuredClone(own.sky.read.plan()), h: t % 24 };
+        now = { t: (from + t) * HOUR, seed, S: structuredClone(own.sky.read.plan()), h: (from + t) % 24 };
       if (nights) {
         const T = ks.map(() => []);
         for (let m = 0; m <= NIGHT; m += 300) {
@@ -686,12 +687,29 @@ const main = async ([land, how, ...rest]) => {
     };
   fs.mkdirSync(D, { recursive: true });
   if (WHO && !FOLK[WHO]) throw new Error('없는 몸: ' + WHO);
-  const R = make(land, only, FOLK[WHO]),
+  const R0 = make(land, only, FOLK[WHO]),
+    /* 오래 걸린 판은 저마다 남겨 둔다. 한 번에 몇 분밖에 못 도는 기계에서도 몫의 도중부터 이어 간다 */ R = {
+      ...R0,
+      trial: (o) => {
+        const U = new URL(`m-${hash(id + JSON.stringify(o))}.trial`, D),
+          had = read(U);
+        if (had) return Object.assign(had.T, had.x);
+        const t1 = Date.now(),
+          T = R0.trial(o);
+        if (Date.now() - t1 > 2000) {
+          const tmp = new URL(`${U.href}.${process.pid}`);
+          fs.writeFileSync(tmp, JSON.stringify({ T: [...T], x: Object.fromEntries(Object.entries(T).filter(([k]) => !/^\d+$/.test(k))) }));
+          fs.renameSync(tmp, U);
+        }
+        return T;
+      },
+    },
     G = R.groups(),
     OLD1 = new Set(HAD ? G.filter((g) => g.all.some((n) => HAD.includes(n))).map((g) => g.key) : []),
     old1 = (g) => OLD1.has(g),
     span = (n, f) => Array.from({ length: n }, (_, i) => f(i)),
-    lives = () => span(LIVES, (i) => got(`h${i}`)).flat(),
+    /* 벌써 산 하늘이 있나 */ again = !!(HAD || WHO),
+    lives = () => span(again ? HALVES : LIVES, (i) => got(`h${i}`)).flat(),
     sky = () => gather(lives(), span(2, (i) => got(`n${i}`)).flat()),
     all = () => G.flatMap((_, i) => got(`s${i}`));
   let W;
@@ -699,7 +717,7 @@ const main = async ([land, how, ...rest]) => {
   const TIMES = +(rest.find((x) => /^\d+번$/.test(x)) ?? '3번').slice(0, -1),
     past = (c, n) => heap(span(n, (k) => got(`${c}.${k}`) ?? [])),
     STAGE = [
-      { name: '하늘', jobs: () => [...span(LIVES, (i) => `h${i}`), ...span(2, (i) => `n${i}`)], run: (n) => R.heavens(DAYS + (n[0] === 'n' ? 1 : 0), 1 + +n.slice(1), n[0] === 'n') },
+      { name: '하늘', jobs: () => [...span(again ? HALVES : LIVES, (i) => `h${i}`), ...span(2, (i) => `n${i}`)], run: (n) => again ? (n[0] === 'h' ? R.heavens(0.5, 1 + +n.slice(1), 0, 12 * (n.slice(1) % 2)) : R.heavens(3, 1 + +n.slice(1), 1)) : R.heavens(DAYS + (n[0] === 'n' ? 1 : 0), 1 + +n.slice(1), n[0] === 'n') },
       { name: '모습', jobs: () => G.map((_, i) => `s${i}`), run: (n) => states(R, G[+n.slice(1)], airs(lives())) },
       ...span(TIMES, (n) => {
         const run = (name) => {
