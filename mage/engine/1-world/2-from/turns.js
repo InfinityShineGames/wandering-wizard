@@ -1,9 +1,7 @@
 // 무엇이 무엇이 되나. 한데 있는 것들의 섞인 몫과 받은 만큼을 자료의 변하는 법(truth.turns)에 대어 본다. 일의 이름도 누가 하는지도 모른다
 // 재기만 한다. 바꾸는 것은 법칙이 낸다: into 가 그 제출의 줄들을 만들어 준다
-import { flow } from '../../0-kernel/share.js';
-const NEAR = 0.25 /* 같은 데 놓여 맞닿았다고 보는 사이(m) · 빤 물은 이만큼 못 먹고 남는다. 잠정 */,
-  LEFT = 0.95;
-export const make = ({ things, soak, truth, known }) => {
+const NEAR = 0.25 /* 같은 데 놓여 맞닿았다고 보는 사이(m). 잠정 */;
+export const make = ({ things, truth, known }) => {
   const R = truth.turns.map((r) => ({ ...r, kinds: Object.keys(r.of) })).sort((a, b) => b.kinds.length - a.kinds.length),
     OF = new Map();
   for (const r of R) for (const k of r.kinds) (OF.get(k) ?? OF.set(k, []).get(k)).push(r);
@@ -62,24 +60,6 @@ export const make = ({ things, soak, truth, known }) => {
     if (r.off) {
       /* 달려 있던 데서 떨어져 나온다 */ const o = L[0];
       return [...undo(o), ['things.move', o.k, o.n, o.at, { p: o.at.p, ...(o.at.q ? { q: o.at.q } : {}) }]];
-    }
-    if (r.clean) {
-      /* 때가 물로 간다. 천은 저마다 머금을 수 있는 만큼에 비례해 물을 나눠 먹는다 */ const water = L.filter((o) => o.kind === r.soaks),
-        cloth = L.filter((o) => o.kind === r.clean),
-        W = water.reduce((s, q) => s + q.n, 0),
-        room = cloth.map((o) => soak.room(o.k)),
-        F = flow(W * LEFT, room.map((n, by) => ({ by, n, rate: n }))),
-        drunk = room.reduce((s, _, i) => s + F.get(i), 0),
-        ops = water.flatMap((q) => (drunk > 1e-9 ? [['things.lose', q.k, (drunk * q.n) / W, q.at]] : []));
-      cloth.forEach((o, i) => {
-        const { soil, ...marks } = o.marks,
-          { work, ...s } = o.s;
-        ops.push(['things.lose', o.k, o.n, o.at], ['things.gain', { kind: o.kind, n: o.n, s: { ...s, ...(F.get(i) > 0 ? { wet: (s.wet ?? 0) + F.get(i) / things.sips(o.k) } : {}) }, ...(o.of ? { of: o.of } : {}), ...(o.shape ? { shape: o.shape } : {}), ...(Object.keys(marks).length ? { marks } : {}) }, o.at]);
-        void soil;
-        void work;
-      });
-      for (const q of water) ops.push(['things.shape', q.k, null, { soil: 1 }]);
-      return [...ops, ...L.filter((o) => o.kind !== r.clean).flatMap(undo)];
     }
     const to = r.to,
       /* 온전한 것은 천분의 몇 모자라거나 남아도 하나다. 넘치게 만들지는 못하고, 남은 것은 까닭과 함께 없어진다 */ count = (exact) =>

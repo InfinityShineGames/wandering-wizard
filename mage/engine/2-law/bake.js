@@ -16,7 +16,7 @@ export const make = (read, submit, truth, known) => {
   // 굳어 있던 것이 녹아 남은 것끼리 안 닿게 되면 제 모양으로 못 서고, 그릇이 받치는 데까지 퍼진다. 식으면 퍼진 그대로 굳는다
   const melts = (o) => {
     const f = things.form(o.k);
-    if (f.flows || !o.s.thaw || things.thaws(o.k).reduce((s, q) => s + (q.ice ? 0 : q.odd), 0) <= (1 - PACK) * things.kg(o.k) || joins.of(o.k).length || things.kept(o.k).length || !(things.still(o.k) || o.at.in !== undefined)) return [];
+    if (f.flows || !o.s.thaw || things.thaws(o.k).reduce((s, q) => s + (q.ice ? 0 : q.odd), 0) <= (1 - PACK) * things.kg(o.k) || joins.of(o.k).length || things.kept(o.k).some((x) => x.at.smear === undefined) || !(things.still(o.k) || o.at.in !== undefined)) return [];
     const K = known.kinds[o.kind],
       dens = truth.mats[K.mat].dens,
       V = (f.kg * (K.per ?? 1)) / dens,

@@ -38,7 +38,7 @@ export const wrap = (real) => (land, o) => {
   const F = land.known.fake ?? {},
     w = real(land, { ...o, minds: brain(F.how) }),
     { bodies, time } = w.bench.own;
-  if (F.leak && o.saved) bodies.do.need(bodies.read.all()[0].k, { dirt: 1 });
+  if (F.leak && o.saved) bodies.do.need(bodies.read.all()[0].k, { sore: 1 });
   return {
     ...w,
     run: (sec) => {

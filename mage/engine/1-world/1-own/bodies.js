@@ -10,7 +10,7 @@ const freeze = (o) => {
     return o;
   },
   cl = (x) => (x < 0 ? 0 : x > 100 ? 100 : x);
-const NEEDS = ['tired', 'sleepy', 'dirt', /* 눌려 배긴 만큼 */ 'sore'];
+const NEEDS = ['tired', 'sleepy', /* 눌려 배긴 만큼 */ 'sore'];
 // warm 그 몸이 지닌 열에서 읽은 { cold, heat }(1-world/2-from/blood.js), flesh 지닌 성분에서 읽은 { hunger, thirst, full, might }(flesh.js). 추위와 더위, 배고픔과 목마름과 볼일은 여기 적지 않는다: 읽을 때마다 거기서 나온다
 export const make = ({ warm, flesh } = {}) => {
   let R = 0;
@@ -21,7 +21,7 @@ export const make = ({ warm, flesh } = {}) => {
     let v = SEEN.get(o);
     if (!v) {
       const get = (f, n) => ({ enumerable: true, get: () => f(o.k)[n] }),
-        g = Object.freeze(Object.defineProperties({ ...o.g }, { cold: get(warm, 'cold'), heat: get(warm, 'heat'), hunger: get(flesh, 'hunger'), thirst: get(flesh, 'thirst'), full: get(flesh, 'full') }));
+        g = Object.freeze(Object.defineProperties({ ...o.g }, { cold: get(warm, 'cold'), heat: get(warm, 'heat'), hunger: get(flesh, 'hunger'), thirst: get(flesh, 'thirst'), full: get(flesh, 'full'), dirt: get(flesh, 'dirt') }));
       /* 힘은 살에서 난다. 살이 줄면 그만큼 준다 */ SEEN.set(o, (v = Object.freeze(Object.defineProperty({ ...o, g }, 'strong', { enumerable: true, get: () => o.strong * flesh(o.k).might }))));
     }
     return v;

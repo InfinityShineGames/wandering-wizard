@@ -13,7 +13,7 @@ export const make = (read, submit, truth, known) => {
       lands = new Float64Array(N * N).fill(r * C * C),
       M = from.rain.map(),
       { faces, meet } = from.falls,
-      L = things.all().filter((o) => !(o.at.in !== undefined || o.at.gut !== undefined || o.at.worn !== undefined || o.at.back !== undefined || o.at.hand) && things.visc(o.k) === undefined),
+      L = things.all().filter((o) => !(o.at.in !== undefined || o.at.gut !== undefined || o.at.smear !== undefined || o.at.worn !== undefined || o.at.back !== undefined || o.at.hand) && things.visc(o.k) === undefined),
       down = { W: new Map(), over: new Map(), top: Infinity },
       at = (q) => ground.cellOf(...mid(q));
     for (const o of L)

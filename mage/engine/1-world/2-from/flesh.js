@@ -6,7 +6,7 @@ import { spin } from '../../0-kernel/shape.js';
 /* 앉은 데서 옆으로 이만큼 안의 그릇에 떨어진다(m). 잠정 */ const UNDER = 0.45,
   /* 오줌 줄기의 빠르기(m/s): 성한 이가 가장 세게 1초에 20.5mL(PMC10072997 표 1)를 지름 4mm의 구멍(어림)으로 낸다. 잠정 */ SPURT = 1.5,
   /* 엉덩이에서 눈까지(키의 몫. 0-kernel/arm 의 bowOf 와 같다) */ HIP = 0.4;
-export const make = ({ things, bodies, time, clear, truth, known }) => {
+export const make = ({ things, bodies, time, clear, smears, truth, known }) => {
   /* 이 살의 어느 성분이 무엇을 하나(0-kernel/flesh) */ const lives = (() => {
       const m = truth.mats[known.kinds[known.body].mat],
         L = m.lives,
@@ -61,5 +61,5 @@ export const make = ({ things, bodies, time, clear, truth, known }) => {
       SEEN.set(o, v);
       return v;
     };
-  return { voids, ready, lives: () => lives, now: (k) => ({ ...body(k), full: ready(k).full }) };
+  return { voids, ready, lives: () => lives, now: (k) => ({ ...body(k), full: ready(k).full, dirt: smears.felt(k) }) };
 };

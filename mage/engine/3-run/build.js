@@ -5,6 +5,7 @@ import { born as bodied } from '../0-kernel/flesh.js';
 import { STOOL } from '../0-kernel/stuff.js';
 import { warmed } from '../0-kernel/blood.js';
 import { facing } from '../0-kernel/shape.js';
+import { layer } from '../1-world/2-from/smears.js';
 import { wire } from './wire.js';
 import { make as clockOf } from './clock.js';
 import { make as mindOf } from '../2-mind/mind.js';
@@ -81,7 +82,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
         tall: q.tall,
         strong: q.strong / 12,
         /* 성한 때의 살(kg). 힘은 여기에 견준다 */ meat: q.kg * flesh[from.flesh.lives().meat],
-        g: { tired: q.body.tired, sleepy: q.body.sleepy, dirt: q.body.dirt ?? 0, sore: q.body.sore ?? 0 },
+        g: { tired: q.body.tired, sleepy: q.body.sleepy, sore: q.body.sore ?? 0 },
         sick: q.body.sick ?? 0,
         skill: q.skill ?? {},
         genes: q.genes,
@@ -102,6 +103,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
       }
       const [heat, core] = warmed(-(q.body.cold ?? 0) + (q.body.heat ?? 0));
       T.do.gain({ kind: known.body, n: 1, shape: bodyShape(pose, q.tall, q.kg, rho), of: flesh, s: { heat, core } }, at, k);
+      if (q.body.dirt > 0) T.do.gain({ kind: Object.keys(known.kinds).find((n) => known.kinds[n].flows && known.kinds[n].mat === truth.ground.mat), n: layer(q.body.dirt) * T.read.form(k).skin, s: { heat } }, { smear: k }, number(k, '때', 0));
       /* 여느 몸의 큰창자는 비어 있지 않다. 균은 거기 든 것에 산다. 거의 다 삭은 것으로 친다 */ const m = T.read.mix(truth.dung),
         solid = 1 - m.sap - RIPE * m.wanes,
         dung = (kg, low, i) => T.do.gain({ kind: truth.dung, n: kg / (STOOL * solid), s: { rot: RIPE, sere: 1 - ((STOOL - 1) * solid) / m.sap, heat: core } }, { gut: k, low }, number(k, '볼일', i));

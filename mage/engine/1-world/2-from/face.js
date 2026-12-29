@@ -25,7 +25,7 @@ export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle,
         p = things.at(h.k, time.now()).p;
       return { A: wide(o) * (things.form(k).flows ? gap / Math.max(1e-9, all) : gap > 0 ? gap / (gap + all) : 0), hc: breezy(breeze.on(h.k).v * view * view), W: mantle.glow([p[0], p[1] + (q?.top ?? 0), p[2]]) * view, air };
     }
-    const by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? k,
+    const by = o.at.worn ?? o.at.back ?? o.at.smear ?? o.at.hand?.[0] ?? k,
       own = things.still(k),
       /* 볕은 가만있든 걷든 받는다 */ w = seen ?? mantle.skin(own ? k : by),
       /* 입거나 걸친 천은 펴져 있다: 두께로 나눈 넓이의 두 겉 */ m = mat(o),
@@ -34,7 +34,7 @@ export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle,
   };
   const root = (k) => {
     for (let o = things.of(k); ; o = things.of(k)) {
-      const by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? o.at.in;
+      const by = o.at.worn ?? o.at.back ?? o.at.smear ?? o.at.hand?.[0] ?? o.at.in;
       if (by === undefined) return k;
       k = by;
     }

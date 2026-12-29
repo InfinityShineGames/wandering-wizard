@@ -143,7 +143,7 @@ test('처음부터 끝까지는 끝까지 가 본 마을만, 짧은 시험이 �
 });
 test('저장에서 이은 세계가 갈라지면 그날로 선다. 지나갈 수 없다', () => {
   const A = [lay('갈라짐', { leak: 1 }), 1, 1];
-  stops(go('run', ...A), 3, /0일 3시 탈: 저장에서 이은 세계가 줄곧 산 세계와 갈라졌다: \.own\.bodies\.0\.g\.dirt/);
+  stops(go('run', ...A), 3, /0일 3시 탈: 저장에서 이은 세계가 줄곧 산 세계와 갈라졌다: \.own\.bodies\.0\.g\.sore/);
   stops(go('ok', ...A, '한 칸쯤 다른 것은 괜찮다고 우긴다'), 4, /없어서 그런 것일 수 없다/);
 });
 test('그 확인을 하다가 끊겼으면 다음에 와서 마저 한다', () => {
@@ -156,7 +156,7 @@ test('그 확인을 하다가 끊겼으면 다음에 와서 마저 한다', () =
     o = JSON.parse(zlib.gunzipSync(fs.readFileSync(file(120))));
   ok.equal(same, 180);
   fs.writeFileSync(path.join(dirOf(id), 'state.json'), JSON.stringify(S));
-  o.w.own.bodies[0].g.dirt++;
+  o.w.own.bodies[0].g.sore++;
   fs.writeFileSync(file(120), zlib.gzipSync(JSON.stringify(o)));
   stops(go('run', ...A), 3, /0일 3시 탈: 저장에서 이은 세계가/);
 });

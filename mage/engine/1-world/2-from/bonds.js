@@ -176,6 +176,23 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
         return x && x.S > 1e-6 ? [{ k: j, ...x }] : [];
       });
   };
+  // 겉과 겉이 정말 맞닿은 것들 [{ k, C }]. 옷을 입은 몸에 밖의 것이 닿으면 겉옷에 닿은 것이다. 손은 맨손이다
+  const dress = (k) => (bodies.of(k) ? cloak.layers(k) : []),
+    hand = (k, j) => !!things.of(k).at.hand?.includes(j) || !!things.of(j).at.hand?.includes(k),
+    mates = (k) => {
+      const w = things.of(k).at.worn,
+        b = w ?? k,
+        L = dress(b),
+        A = L.length && view(b).A,
+        i = w === undefined ? -1 : L.findIndex((o) => o.k === k),
+        out = of(b).filter((x) => things.of(x.k).at.worn !== b && x.C > 1e-6);
+      return [
+        ...(i >= 0 ? [{ k: i ? L[i - 1].k : b, C: A }] : []),
+        ...(i + 1 < L.length ? [{ k: L[i + 1].k, C: A }] : []),
+        ...out.filter((x) => (hand(b, x.k) ? i < 0 : i === L.length - 1)).map((x) => ({ k: hand(b, x.k) ? x.k : (dress(x.k).at(-1)?.k ?? x.k), C: x.C })),
+      ];
+    },
+    /* 그 겉이 땅에 닿은 넓이 */ earth = (k) => ((b, L) => (things.still(b) && (L.length ? L.at(-1).k : b) === k ? view(b).soil.S : 0))(things.of(k).at.worn ?? k, dress(things.of(k).at.worn ?? k));
   // 떨어져서 마주 보는 것들의 번호 · 그 하나와 마주 보는 넓이. 작은 쪽에서 잰다
   const sees = (k) => [...view(k).seen.keys()],
     faces = (k, j) => {
@@ -218,5 +235,5 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
   };
   // 공기에 드러난 넓이. 몸에 딸린 것은 닿은 데를 뺀 나머지다
   const bare = (k) => (things.still(k) ? view(k).open.reduce((s, x) => s + x.S, drafts(k)) : Math.max(0, skin(k) - of(k).reduce((s, x) => s + x.S, 0)));
-  return { of, skin, sees, faces, drafts, view, bare, half, far, share, gap, through, SHINE };
+  return { of, mates, earth, skin, sees, faces, drafts, view, bare, half, far, share, gap, through, SHINE };
 };

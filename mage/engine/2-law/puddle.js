@@ -1,13 +1,12 @@
 // 쏟은 물은 땅의 물이다. 국처럼 무엇이 뜬 물을 쏟으면 물만 흘러 나가고 건더기는 그 자리에 남는다. 그릇 밖에 놓이거나 떨어져 닿은 물은 거기 있는 것을 식히고 적시고 땅으로 간다. 뜨거운 것에 닿은 물은 김이 되며 그 열을 앗아 간다: 불이 꺼지는 것도 그래서다
 // 무엇을 만나 얼마나 주는지는 비와 같은 데서 센다(1-world/2-from/falls.js). 떨어지는 동안은 제 부피만 한 줄기이고, 땅에 닿은 뒤에 퍼지는 것은 땅의 물이 한다(flow). 같은 초에 쏟은 물은 함께 센다
-export const needs = { read: ['things.of', 'things.mix', 'things.kg', 'things.visc', 'things.spare', 'things.own', 'things.lost', 'things.at', 'things.near', 'things.form', 'things.sips', 'fire.of', 'time.now', 'ground.cellOf', 'from.burn', 'from.falls'], submit: ['things.lose', 'things.move', 'things.turn', 'ground.pour', 'fire.out', 'bodies.need'], on: ['things.place'] };
+export const needs = { read: ['things.of', 'things.mix', 'things.kg', 'things.visc', 'things.spare', 'things.own', 'things.lost', 'things.at', 'things.near', 'things.form', 'things.worn', 'things.sips', 'fire.of', 'time.now', 'ground.cellOf', 'from.burn', 'from.falls', 'from.smears'], submit: ['things.lose', 'things.move', 'things.turn', 'ground.pour', 'fire.out', 'ground.feed'], on: ['things.place'] };
 import { sum } from '../0-kernel/heat.js';
 import { cbrt } from '../0-kernel/shape.js';
 import { DOT, dot, mid } from '../1-world/2-from/falls.js';
-// 쏟은 물이 스치는 동안(초) · 이보다 식으면 불이 꺼진다(도, burn 과 같다) · 물 1kg에 씻기는 때. 잠정
+// 쏟은 물이 스치는 동안(초) · 이보다 식으면 불이 꺼진다(도, burn 과 같다). 잠정
 const FLASH = 1,
   ALIVE = 300,
-  WASH = 25,
   /* 이보다 적은 물은 없는 것과 같다(kg) */ DROP = 1e-8;
 export const make = (read, submit, truth, known) => {
   const { things, fire, ground, time, from } = read,
@@ -37,7 +36,7 @@ export const make = (read, submit, truth, known) => {
       cool = new Map([...got.values()].filter((g) => !g.pit).map((g) => [g.k, from.burn.quench(g.k, flood(g))]));
     /* 물마다 따로 낸다 */ W.forEach(({ o }, i) => {
       const r = R[i],
-        ops = past.filter((x) => x.by[i] > 0).map((x) => ['bodies.need', x.k, { dirt: -WASH * x.by[i] }]),
+        /* 지나간 물이 겉에 묻은 것을 씻어 땅으로 데려간다 */ ops = past.flatMap((x) => (x.by[i] > DROP ? [x.k, ...things.worn(x.k).map((c) => c.k)] : []).flatMap((h) => from.smears.of(h).flatMap((q) => from.smears.off(q, q.n * from.smears.washed(h, x.by[i]), things.at(x.k, t).p)))),
         into = [],
         /* 간 데마다 모아 한 번에 뺀다: 김 · 밴 것과 땅 · 땅 끝 밖 */ off = [0, 0, 0];
       let left = o.n;
