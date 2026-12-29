@@ -1,0 +1,5 @@
+// 감사 1229a 다섯째. 얇은 판을 사는 동안에 겹친다: 옮겨 놓기 · 떨어뜨리기. node five.mjs
+import { live, box, submit, all, now, man, body } from '../laws/경우/lib.mjs';
+const { rest, grip, lay } = await import('../../engine/test/kit.js');
+const run = (n, th, how) => { let r; try { const w = live([{ kind: '판', at: { p: [0.5, 0, 0] } }, { kind: '판', at: { p: how === '떨어뜨림' ? [0.5, 0.3, 0] : [-0.5, 0, 0] } }], { kinds: { 판: box('나무', [0.1, th / 2, 0.1]) }, people: [man(1, [0, 0, -0.4], { body })], plans: { 1: how === '사람이' ? [[grip([-0.5, 0, 0], '판'), lay(0, { p: [0.5, th, 0] })], [rest(99)]] : [[rest(99)]] } }); w.run(2); if (how === '옮김') { const o = all(w, '판')[1]; submit(w, [['things.move', o.k, 1, o.at, { p: [0.5, th, 0], q: [0, 0, 0, 1] }]]); } w.run(12); r = '괜찮음 ' + all(w, '판').map((o) => w.T.at(o.k, now(w)).p.map((v) => v.toFixed(3)).join(',') + (o.at.on !== undefined ? ' 얹힘' : '')).join(' / '); } catch (e) { r = '세계가 멈춤 ' + String(e.message).slice(0, 40); } console.log(n, r); };
+for (const th of [0.005, 0.015]) for (const how of ['떨어뜨림', '옮김', '사람이']) run(`나무 판 ${th * 1000}mm 두 장 · ${how}`, th, how);
