@@ -267,6 +267,7 @@ export const READS = {
   'from.bonds.through': PAIR,
   'from.grips': PAIR,
   'from.bonds.SHINE': FIXED,
+  'from.mantle.earth': (k, x) => x.F.mantle.earth(),
   'from.mantle.around': SAME('from.face.face'),
   'from.mantle.glow': (k, x) => x.F.mantle.glow([x.p[0], x.p[1] + 0.05, x.p[2]]),
   'from.mantle.skin': (k, x) => (x.still ? x.F.mantle.skin(k) : undefined),
