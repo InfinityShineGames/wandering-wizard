@@ -125,18 +125,18 @@ test('미지근한 돌에도 오래 누워 자면 상한다. 더 미지근하면
 // 쥔다. 1분 뒤 { hurt 팔의 다침, held 아직 쥐었나 }
 const hold = (kind, { n = 1, T, lit } = {}) => {
   const w = set([{ kind, n, at: { p: [-0.1, 0, 0.35] } }], { people: [who([0, 0, 0], 'stand')], plans: { 1: [[rest(2), grip([-0.1, 0, 0.35], kind, n), rest(1e6)]] } });
-  if (T !== undefined) heat(w, kind, T);
-  if (lit !== undefined) w.own.fire.do.light({ k: w.find(kind).k, t: w.own.time.read.now() - lit });
+  /* 불이 붙은 것은 겉의 lit 만큼이 T 도이고 통째는 아직 그대로다 */ if (lit === undefined && T !== undefined) heat(w, kind, T);
+  if (lit !== undefined) w.own.fire.do.light({ k: w.find(kind).k, t: w.own.time.read.now(), from: 0, on: lit, hot: T, at: w.find(kind).s.heat ?? 20 });
   w.run(50);
   return { hurt: B(w).wounds.arm ?? 0, held: w.T.held(w.k(1)).length, felt: w.log[1].flatMap((v) => v.felt ?? []) };
 };
 test('뜨거운 것을 쥐면 그 초에 손이 펴지고, 그 1초에도 덴다. 식은 것은 그대로 쥔다', () => {
-  const hot = hold('토막', { T: 800, lit: 3600 }),
+  const hot = hold('토막', { T: 800, lit: 0.95 }),
     cool = hold('토막');
   ok.ok(hot.hurt > 1 && hot.hurt < 5 && hot.held === 0, JSON.stringify(hot));
   ok.ok(hot.felt.some((f) => f.what === 'pain' && f.where === 'arm' && f.n > 90) && !hot.felt.some((f) => f.what === 'heavy'), JSON.stringify(hot.felt));
   ok.deepEqual([cool.hurt, cool.held], [0, 1]);
-  /* 긴 막대는 불이 손까지 번지기 앞에는 들고 다닐 수 있고, 다 번지면 놓친다 */ ok.deepEqual([60, 3600].map((s) => hold('긴막대', { T: 800, lit: s }).held), [1, 0]);
+  /* 긴 막대는 불이 손까지 번지기 앞에는 들고 다닐 수 있고, 다 번지면 놓친다 */ ok.deepEqual([0.05, 0.95].map((on) => hold('긴막대', { T: 800, lit: on }).held), [1, 0]);
 });
 test('놓치는 자는 무게와 하나다: 덜 아프면 가벼운 것은 쥐고 있고 무거운 것은 놓친다', () => {
   /* 같은 쇠, 같은 온도라 같은 만큼 아프다. 0.2kg 과 4kg */ ok.deepEqual([hold('쇠알', { T: 59.5 }).held, hold('쇠공', { T: 59.5 }).held], [1, 0]);
