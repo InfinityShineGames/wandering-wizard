@@ -184,7 +184,7 @@ export const make = (read, submit, truth) => {
         p = things.at(who, t).p,
         up = things.pose(who),
         o = things.of(who).at;
-      /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다 */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls) return 0;
+      /* 들리거나 업히거나 떨어지는 몸은 딛고 선 데가 없어 걸을 수 없다. 앉거나 누운 몸도 먼저 일어서야 한다: 일어서는 데는 때가 들고, 위에 있는 것과 진 것을 이겨야 한다(자세의 법칙) */ if (o.hand || o.back !== undefined || o.way?.falls || o.falls || (up !== null && up !== 'stand' && up !== 'crawl')) return 0;
       /* 쥔 것이 무엇에 묶여 있으면 놓기 전에는 못 간다 */ if (things.held(who).some((x) => from.tied(x.k)) || from.burden(who) > from.lift(who)) return 0;
       /* 등에 진 것이 버거우면 발을 땅에 끌며 간다. 끌 힘도 모자라면 못 간다. 물속에서는 물이 받친다 */ const b = bodies.of(who),
         base = from.glide.foot(who, p)?.k ?? 0,
@@ -195,7 +195,6 @@ export const make = (read, submit, truth) => {
       const { W } = trace(p, f.path, who, f.swim),
         ops = [];
       if (W.length < 2) return 0;
-      if (up !== null && up !== 'stand' && up !== 'crawl') ops.push(['things.shape', who, from.up(who, 'stand')]);
       const want = speed(who, f.pace ?? 0.3),
         { P, sec, then } = legs(W, (q, to) => Math.min(want, from.glide.walks(who, q, to)));
       /* 첫 칸부터 발이 헛돈다 */ if (!(sec > 0)) return 0;
