@@ -189,6 +189,22 @@ test('마 위에 누우면 깐 것으로 겪는다. 옆에 누우면 아니다',
   assert.equal(lay(1).length, 1);
   assert.equal(lay(2.2).length, 0);
 });
+// 침대의 꼭대기를 베개 끝(0.51m)으로 재서, 요(0.415m)에 누운 몸을 침대 곁에 닿은 것으로 적었다
+test('침대에 누우면 침대를 깐 것으로 겪는다. 옆에 누우면 아니다', () => {
+  const lay = (p) => {
+    const w = home([man(1, [0, 0, 1], { body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5 }, force: 1 })], [{ kind: '침대', at: { p: [1.2, 0, 1] } }], {
+      ground: ground(),
+      start: 9 * 3600,
+      force: { 1: [[{ act: { do: 'pose', pose: 'lie', at: p } }, rest(3000)]] },
+      more: { kinds: Object.fromEntries(['침대', '흙'].map((k) => [k, K.kinds[k]])), truth: B.kinds, known: { lived: JSON.parse(RAW) } },
+    });
+    w.run(2400);
+    assert.equal(w.mind(1).self.pose, 'lie');
+    return Object.keys(w.mind(1).seen).filter((k) => k.startsWith('u ')).length;
+  };
+  assert.equal(lay([1.2, 0.415, 1]), 1);
+  assert.equal(lay([-0.6, 0, 1]), 0);
+});
 // 타다 만 토막을 덮고 누워 네 시간에 40을 데던 것을 한 시간에 10으로 알아, 손대면 1분에 40을 덴다고 알면서도 덮었다. 그 침대에 불이 붙어 숨졌다
 test('덮은 것은 몸에 닿아 있다: 손대면 데는 것을 덮으면 덴다고 내다보고, 물이 든 통을 덮으면 물에 닿는 줄 안다', () => {
   const w = home(

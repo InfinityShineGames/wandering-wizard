@@ -2,7 +2,7 @@
 import { make as linesOf } from './lines.js';
 import { once } from './once.js';
 import { gap } from './memory.js';
-import { overlap, spin } from '../0-kernel/shape.js';
+import { overlap, spanAt, spin } from '../0-kernel/shape.js';
 import { AWAY, DAY, LATE } from './recall.js';
 import { edge } from './worth.js';
 import { exp, ln } from '../0-kernel/num.js';
@@ -83,7 +83,8 @@ export const make = (C, M, X, R) => {
   // 누운 몸 me 가 깔고 있는 것과 몸 위에 얹힌 것 { under, over }. 무르거나 작은 것은 몸이 눌러 들어가므로, 몸통 밑에 있으면 그 위로 솟아 있지 않아도 깐 것이다
   const lain = (m, me) => {
     const L = me.pose === 'lie' ? things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, me.p) <= wide(s) + 0.2) : [],
-      lift = (s) => me.p[1] - s.p[1] - size(s).top,
+      /* 몸이 얹힌 면은 그것의 가장 높은 데(침대의 베개)가 아니라 몸통 밑에 있는 데다. 몸통이 비켜 있으면 가장 높은 데로 본다 */ under = (s) => boxes(s).flatMap((b) => spanAt(b, me.p[0], me.p[2])?.[1] ?? []),
+      lift = (s) => me.p[1] - Math.max(...((L) => (L.length ? L : [s.p[1] + size(s).top]))(under(s))),
       lies = (s) => lift(s) < 0.05 && (lift(s) > -0.05 || (gap(s.p, me.p) < ME.hi[0] && s.p[1] < me.p[1] + 0.05));
     return { under: L.filter(lies), over: L.filter((s) => !lies(s) && s.p[1] > me.p[1] + 0.1) };
   };
