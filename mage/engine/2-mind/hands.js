@@ -92,7 +92,7 @@ export const make = (C, W, X, R, B, F) => {
       /* 놓아 보니 안 되던 데다 */ if (X.sour(m, 'lay', to)) continue;
       if (near.some((q) => boxes(q).some((y) => L.some((x) => overlap(x, y) > 0.01)))) continue;
       const P = W.reach(m, to, b);
-      /* 거기 선 제 몸도 자리를 차지한다. 제 발밑에 놓으려 하면 딴 데로 밀려나, 대려던 것에 안 닿는다 */ if (P && !bodyShape('stand', m.tall, 1, 1).some((o) => L.some((x) => overlap(moved(boxOf(o), P.at(-1) ?? m.self.p, [0, 0, 0, 1]), x) > 0.01))) return { P, p: to };
+      /* 거기 선 제 몸도 자리를 차지한다. 제 발밑에 놓으려 하면 딴 데로 밀려나, 대려던 것에 안 닿는다 */ if (P && !bodyShape('stand', m.tall).some((o) => L.some((x) => overlap(moved(boxOf(o), P.at(-1) ?? m.self.p, [0, 0, 0, 1]), x) > 0.01))) return { P, p: to };
     }
     return null;
   };
@@ -126,7 +126,7 @@ export const make = (C, W, X, R, B, F) => {
   const turned = (m, pose, p) => {
     const best = pose === 'lie' ? beside(m, p) : null,
       near = things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, p) < wide(s) + 2),
-      free = ([c, s]) => bodyShape(pose, m.tall, 1, 1).every((o) => ((b) => !near.some((q) => boxes(q).some((y) => overlap(b, y) > 0)))(moved(boxOf(o), p, facing(c, s))));
+      free = ([c, s]) => bodyShape(pose, m.tall).every((o) => ((b) => !near.some((q) => boxes(q).some((y) => overlap(b, y) > 0)))(moved(boxOf(o), p, facing(c, s))));
     return (near.length ? [...(best ? [best] : []), ...ROUND].find(free) : null) ?? best;
   };
   // 거기 가서 그렇게 있는다. 덮을 것이 있으면 먼저 쥐고, 누운 뒤에 덮는다

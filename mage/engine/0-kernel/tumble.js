@@ -575,6 +575,14 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = PLAIN, T = [], sec = 1
       return L;
     });
   // 이은 데는 벌어지지 않고, 너비가 있어 버티는 만큼은 비틀어도 돌지 않는다
+  /* 이음이 비트는 힘은 이 짧은 사이에 모두 더해 turn 까지다. 한 사이에 몇 번을 풀든 버티는 만큼은 한 번이다. T 더 비틀 만큼(N·m) → 버티는 데까지 자른 것 */ const holds = (t, T) => {
+    const all = [0, 1, 2].map((i) => t.did[i] + T[i]),
+      n = sqrt(dot(all, all)),
+      s = n > t.turn ? t.turn / n : 1,
+      F = all.map((x, i) => x * s - t.did[i]);
+    t.did = all.map((x) => x * s);
+    return F;
+  };
   const tie = (t) => {
     if (t.turn && t.b < 0 && fast(t)) return;
     /* 다 맞았으면 그만한다 */ for (let i = t.turn && t.b >= 0 ? 6 : 1; i > 0 && hinge(t) > 1e-6; i--);
@@ -588,7 +596,9 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = PLAIN, T = [], sec = 1
       L = rot(a.q, by(a.I, back(a.q, w))),
       M = cross(r, d),
       T1 = [0, 1, 2].map((i) => (-L[i] - M[i] * a.m) / (H * H));
-    if (dot(T1, T1) > t.turn * t.turn) return 0;
+    const all = T1.map((x, i) => x + t.did[i]);
+    if (dot(all, all) > t.turn * t.turn) return 0;
+    t.did = all;
     /* 붙들려 멎은 것도 멎은 것이다 */ a.land = Math.max(a.land, 0.05);
     a.q = [...a.oq];
     for (let i = 0; i < 3; i++) a.p[i] += d[i];
@@ -610,9 +620,10 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = PLAIN, T = [], sec = 1
           bend = (o) => rot(o.q, by(o.iI, back(o.q, n))),
           A = bend(a),
           B1 = b ? bend(b) : [0, 0, 0],
-          k = Math.min(s / (dot(A, n) + dot(B1, n)), t.turn * H * H);
-        turn(a.q, A, -k);
-        if (b) turn(b.q, B1, k);
+          k = s / (dot(A, n) + dot(B1, n)),
+          F = holds(t, n.map((x) => (-x * k) / (H * H)));
+        turn(a.q, rot(a.q, by(a.iI, back(a.q, F))), H * H);
+        if (b) turn(b.q, rot(b.q, by(b.iI, back(b.q, F))), -H * H);
       }
     }
     /* 이 사이에 벌어진 만큼은 이음이 당겨 막은 것이라 빠르기가 되고, 전부터 벌어져 있던 만큼은 자리만 맞춘다. 앞에서는 모두 빠르기가 되어, 닿은 데가 밀어 놓은 것을 이음이 당길 때마다 없던 힘이 생겼다 */ const pull = (d, most, move) => {
@@ -728,7 +739,10 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = PLAIN, T = [], sec = 1
         for (let i = 0; i < 3; i++) b.p[i] += b.v[i] * H;
         turn(b.q, b.w, H);
       }
-      for (const t of T) tie(t);
+      for (const t of T) {
+        t.did = [0, 0, 0];
+        tie(t);
+      }
       for (const [i, b] of B.entries()) if (!b.idle) floor(b, i);
       for (const [i, j, near] of pair) if (!(B[i].idle && B[j].idle)) bump(B[i], B[j], i, j, near);
       if (T.length) for (let i = T.length - 1; i >= 0; i--) tie(T[i]);
