@@ -4,6 +4,8 @@ import { catches, NEED } from '../../0-kernel/sight.js';
 import { heap, heaped } from '../../0-kernel/shape.js';
 import { blur, count, gist, grain, PLAIN } from '../../0-kernel/gist.js';
 import { COARSE } from '../../0-kernel/nose.js';
+import { breath, GASP } from '../../0-kernel/body.js';
+import { idles, KCAL } from '../../0-kernel/toil.js';
 // 겉모습. 생김새와 지금의 모습, 얼굴. 겉에서 안 보이는 것은 담지 않는다. 눈은 눈길이 닿은 것만, 코는 가까이서 나는 것만 안다
 export const r2 = (v) => Math.round(v * 100) / 100,
   r1 = (v) => Math.round(v * 10) / 10,
@@ -13,7 +15,7 @@ export const r2 = (v) => Math.round(v * 100) / 100,
 // 얼굴을 알아보는 거리(m, 한낮). 잠정
 const FACE = 12,
   /* 이만큼 젖어야 겉이 다 젖은 것이다(heat 와 같은 값) */ SOAKED = 0.2;
-export const needs = { read: ['things.form', 'things.in', 'things.open', 'things.at', 'things.vol', 'things.formOf', 'things.damp', 'things.mix', 'fire.of', 'sky.air', 'sky.dew', 'from.rain', 'from.burn', 'from.built', 'from.see', 'from.scents'] };
+export const needs = { read: ['things.dry', 'from.float', 'from.flesh', 'things.form', 'things.in', 'things.open', 'things.at', 'things.vol', 'things.formOf', 'things.damp', 'things.mix', 'fire.of', 'sky.air', 'sky.dew', 'from.rain', 'from.burn', 'from.built', 'from.see', 'from.scents'] };
 export const make = ({ things, fire, sky, from }, truth, known) => {
   const { see } = from,
     T = (o) => truth.kinds?.[o.kind] ?? {},
@@ -89,11 +91,17 @@ export const make = ({ things, fire, sky, from }, truth, known) => {
     /* 어림한 것이 있으면 얼마나 거칠게 본 것인지도 */ if (g !== PLAIN && ['n', 'wet', 'burnt', 'thin', 'in'].some((x) => l[x] !== undefined)) l.r = g;
     /* 감긴 끈, 벤 자국, 휜 것, 바람에 흔들리는 것 */ return Object.assign(l, nose(smell), from.built(o.k));
   };
+  // 몸 q 에 지금 드나드는 숨 { still 가만히 있을 때, now 지금 }. 저마다 그만큼을 들이려고 태우는 것(kcal/시간)으로 센다. 모자랐던 숨은 있는 힘껏 들이쉬어 채우고, 입이 막혔거나 숨이 멎은 몸은 0이다
+  const airs = (q, t) => {
+    const still = idles(things.dry(q.k), q.asleep, q.age);
+    return { still, now: !q.alive || from.float.under(q.k, t) ? 0 : breath(q.gasp, t).v > 0 ? still * GASP * from.flesh.now(q.k).draws : Math.max(still, (q.warm * 3600) / KCAL) };
+  };
   // 하나(흐르는 것은 1kg)가 차지하는 부피(m³)
   const bulk = (o) => (known.kinds[o.kind].flows ? things.vol(o.kind, 1) : (o.k === null ? things.formOf(o.kind) : things.form(o.k)).bulk / 1000);
   return {
     like,
     look,
+    airs,
     /* 손에 드나들거나 삼킨 만큼. 손과 입이 대 보고 안다. d 떨어져 b 만큼 밝은 데서 남의 손에 오간 것은 놓인 것처럼 본 만큼만 안다 */ hand: (kind, n, v, d, b) => (!known.kinds[kind] ? n : d === undefined ? much({ kind, n, k: null }, v, PLAIN, true) : much({ kind, n, k: null }, v, fine(wide(kind, n), d, b), catches(d, things.formOf(kind).wide, b))),
     wide,
     fine,

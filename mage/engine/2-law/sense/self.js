@@ -2,6 +2,7 @@
 import { r1, r3 } from './marks.js';
 import { STUFFED } from '../../0-kernel/body.js';
 import { feel, gist, PLAIN } from '../../0-kernel/gist.js';
+import { heaves } from '../../0-kernel/body.js';
 import { pains, throbs } from '../../0-kernel/harm.js';
 import { clock, felt } from '../../0-kernel/sleep.js';
 export const needs = { read: ['things.pose', 'things.of', 'things.held', 'things.worn', 'things.back', 'things.load', 'things.kg', 'bodies.of', 'from.feels', 'from.lift'] };
@@ -10,6 +11,8 @@ export const make = ({ things, bodies, from }, truth, known, X) => ({
     const me = { e, t, bow, k, L },
       /* 손에 들어오고 나간 것도 어림이다 */ took = (A) => A.map((o) => ({ ...o, n: X.hand(o.like, o.n, me) }));
     /* 졸음은 쌓인 만큼이 아니라 지금 얼마나 졸린지로 느낀다 */ const g = { ...from.feels.of(k), sleepy: felt(b.g.sleepy, clock(b.key, (t % 86400) / 3600, b.sun)) };
+    /* 살에 닿아 있는 것마다 제 살보다 몇 도 뜨겁거나 찬가(2도씩 가른다), 몸이면 그 가슴이 오르내리나. 어두워도 살은 안다 */ const touch = (A) =>
+      A.map((o) => ({ warm: Math.round((o.s.heat - things.of(k).s.heat) / 2) * 2, ...((q) => (q ? { breath: heaves(X.airs(q, t).now, q.tall) > 0 ? 1 : 0 } : {}))(bodies.of(o.k)) }));
     const pose = things.pose(k),
       belly = from.feels.belly(k);
     for (const n in g) g[n] = feel(g[n]);
@@ -29,6 +32,7 @@ export const make = ({ things, bodies, from }, truth, known, X) => ({
         hands: things.held(k).map((o) => ({ ...X.whole(o, me), ...(o.at.hand.length > 1 ? { with: o.at.hand.length - 1 } : {}) })),
         worn: things.worn(k).map((o) => X.whole(o, me)),
         back: things.back(k).map((o) => X.whole(o, me)),
+        ...(things.held(k).length || things.back(k).length ? { touch: { hands: touch(things.held(k)), back: touch(things.back(k)) } } : {}),
         load: gist(things.load(k) - things.kg(k), from.lift(k), PLAIN),
         act: b.hands ? { i: b.hands.i, do: b.hands.act.do } : null,
         ...(b.mouth ? { says: 1 } : {}),
