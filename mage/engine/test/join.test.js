@@ -5,6 +5,7 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, go, grip, rest, drop, pose, wind, stick, peel, force } from './kit.js';
 import { more } from './tools.js';
+import { ground as hills, wild } from './kit4.js';
 import { drag, balance } from '../0-kernel/strain.js';
 import { make as currentsOf } from '../1-world/2-from/currents.js';
 const all = (w, kind) => w.T.all().filter((o) => o.kind === kind),
@@ -135,6 +136,28 @@ test('세워 둔 발은 센 바람에 넘어가고, 여린 바람에는 선다. 
   ok.ok(!up(blow(16)), blow(16).join());
   ok.ok(up(blow(3)));
   ok.ok(up(blow(16, 1)));
+});
+// 문질림으로만 멎어 있는 상자. slope 1m 에 오르는 높이, blow 바람. 세 분을 살고 change 만큼 달라진 뒤 열 분 동안 간 거리(m). 땅 끝까지 갔으면 9
+const slid = ({ h, fill, slope = 0, blow = 0, change }) => {
+  const a = Math.atan(slope) / 2,
+    w = world([man(1, [-7, -7 * slope, -7])], [{ kind: '짐', at: { p: [0, 0, 0], q: [0, 0, Math.sin(a), Math.cos(a)] } }], { 1: [[rest(1e6)]] }, { ground: hills((x) => 100 * slope * x), more: { ...wild(null, { top: { sky: steady({ wind: blow }) } }), kinds: { 짐: { mat: '나무', parts: [{ block: [0, h[1], 0], h, fill }] } } } }),
+    x = () => (one(w, '짐') ? at(w, '짐')[0] : 9);
+  w.run(180);
+  const x0 = x(),
+    { k } = one(w, '짐');
+  w.own.things.do.turn(k, change(w.T.kg(k), w.T.made(w.T.of(k))));
+  w.run(600);
+  return Math.abs(x() - x0);
+};
+test('바람에 문질림으로 겨우 선 것은 조금 가벼워지면 제때 밀린다. 덜 가벼워지면 그대로 선다', () => {
+  /* 21m/s, 16kg. 21.5m/s 까지 버틴다: 제곱의 비로 스물에 하나쯤 남았다 */ const dries = (f) => slid({ h: [0.15, 0.5, 0.6], fill: 0.08, blow: 21, change: (kg, of) => ({ of: { [Object.keys(of).sort((a, b) => of[b] - of[a])[0]]: -f * kg } }) }),
+    [little, much] = [dries(0.05), dries(0.08)];
+  ok.ok(little < 0.01 && much > 0.05, `${little} ${much}`);
+});
+test('비탈에 문질림으로 겨우 선 것은 바람이 없어도 젖어 미끄러워지면 제때 미끄러진다. 덜 젖거나 덜 기울면 그대로 선다', () => {
+  const wets = (slope, wet) => slid({ h: [0.5, 0.15, 0.5], fill: 0.3, slope, change: () => ({ wet }) }),
+    L = [wets(0.65, 0.2), wets(0.65, 0.1), wets(0.5, 0.2)];
+  ok.ok(L[0] > 1 && L[1] < 0.01 && L[2] < 0.01, L.join());
 });
 test('13-6 흐르는 물은 걸친 통나무를 민다. 느리면 그대로 있고 빠르면 떠내려간다(물이 흐르는 빠르기는 물 묶음이 넣는다)', () => {
   const w = world([man(1, [5, 0, 5])], [{ kind: '서까래', at: { p: [0, 0, 0] } }], {}, { more, ground: { water: Array(N * N).fill(30), wet: Array(N * N).fill('물') } }),
