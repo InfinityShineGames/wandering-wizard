@@ -277,3 +277,9 @@ test('남 곁의 것이 남에게 달라진 줄도 모를 만큼만 미치는 �
   const L = [run({ hunger: 0.5, thirst: 0.5 }), run({ hurt: 60 })];
   ok.deepEqual(L, [false, true]);
 });
+test('늘 겪던 것을 2초 하다 크게 아파도, 한 시간 내내 하면 그만큼씩 아프다고 불려 알지 않는다. 처음 겪는 것이면 그것의 탓이고, 더 아팠을수록 더 배운다', () => {
+  const learn = (held, now) => credit([{ ...by('서기', {}, 2 / 3600, held), wide: () => 44 }], { hurt: 0 }, { hurt: now }, o(2 / 3600)).know.find(([k]) => k === '서기')[2];
+  ok.ok(learn(30, 100) < 1, `겪어 온 것 ${learn(30, 100)}`);
+  const [some, much] = [learn(0, 50), learn(0, 100)];
+  ok.ok(some > 1000 && much > 1.5 * some, `처음 겪는 것 ${some}, ${much}`);
+});

@@ -22,6 +22,7 @@ export const shows = (c, g, x, h, { idle, doubt }) => ((q) => Math.sqrt(q / (1 +
 // doubt 0 ~ 1 저절로 그랬으려니 하고, 한 번으로는 다 믿지 않는 만큼. 성미가 급하면 작다
 // 돌려주는 것 { know: [[key, 느낌, 새 믿음], …], seen: { key: { one, n } }, shock 놀랐나, jolts 놀란 느낌들, fits 내다본 것과 다른 만큼이 저절로 그랬거나 어림 탓으로 넘길 만큼인 느낌들 }
 // 놀랐나: 어느 느낌이든 저절로 달라졌을 만큼을 훌쩍 넘게 어긋났나. 믿음을 흔드는 것과 같은 자다
+const /* 놀란 몫을 하나마다의 값으로 옮길 때 나누는 양. 처음 겪는 것은 이번에 한 만큼(x)이 아는 것의 다다. 겪어 온 것은 여느 한 번(one) 가운데 이런 일이 한 번 있었던 것이다: 2초 겪은 것을 한 시간 내내 그런 줄로 불리지 않는다 */ TURN = (c, n) => (c.x + Math.sign(c.x) * c.one * n) / (1 + n);
 const sum = (L) => L.reduce((s, v) => s + v, 0);
 export const shocked = (cues, was, now, o) => credit(cues, was, now, o).shock;
 export const jolts = (cues, was, now, o) => credit(cues, was, now, o).jolts;
@@ -57,7 +58,7 @@ export const credit = (cues, was, now, { h, idle, doubt }) => {
       more = (rest - ghost) / Math.max(1e-300, sum(W));
     if (k > 1) odd.push(g);
     /* 저절로 그랬거나 느낌이 어림이라 그랬다고 넘길 만큼인가. 저절로 잘 달라지는 느낌일수록, 오래 지났을수록 넓다 */ if (off * off <= stray) fits.push(g);
-    if (heard) L.forEach((c, i) => know.push([c.key, g, (c.b?.[g] ?? 0) + ((1 - doubt / 2) * off * (P[i] + more * W[i])) / ((sum(P) + stray + rest) * c.x)]));
+    if (heard) L.forEach((c, i) => know.push([c.key, g, (c.b?.[g] ?? 0) + ((1 - doubt / 2) * off * (P[i] / c.x + (more * W[i]) / TURN(c, N[i]))) / (sum(P) + stray + rest)]));
     /* 다 풀린 뒤나 끝까지 간 뒤로는 얼마나 더인지 느낄 수 없으니, 겪은 것으로 안 친다. 못 본 까닭이 섞였을 만큼은 겪은 것도 흐리다 */ const blind = (now[g] <= 0 && raw <= 0) || (now[g] >= 100 && raw >= 100);
     L.forEach((c, i) => (seen[c.key].n[g] = Math.round((N[i] / /* 잠깐 겪은 것으로는 오래 겪은 것이 조금만 흔들린다 */ (1 + ((k - 1) * Math.abs(c.x)) / c.one) + (blind ? 0 : (S[i] * c.r) / (stray + ghost))) * 100) / 100));
   }
