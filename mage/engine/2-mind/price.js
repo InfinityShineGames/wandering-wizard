@@ -95,7 +95,7 @@ export const make = (C, X, R, B, F) => {
         const e = b.e.slice();
         for (const [i, d, n] of L) pull(m, i, d, e, n);
         if (on) atop(m, e, K);
-        const v = { e: e.map((x) => x / 60), S: new Map() };
+        const v = { e: e.map((x) => x / 60) };
         if (!L.length) b.of.set(kind, v);
         return { w, v };
       },
@@ -104,50 +104,52 @@ export const make = (C, X, R, B, F) => {
     return R;
   };
   /* 느낌마다 삼키는 길로 풀 때 하루에 드는 것과 그 번호. 같은 것으로 앞서 센 것은 그대로다 */ const purse = (m, M) => ((N) => [N, ((S, k) => S.get(k) ?? S.set(k, S.size).get(k))(once(m, 'nights', () => new Map()), N.join())])(felt(m).map((g) => M[g] ?? Infinity));
-  // 밤마다의 셈 { life(분마다 달라지는 만큼) 거기서 날마다 자면 하루에 드는 것, guess(떠올리게 하는 것, 덮을 것) 그것만 치고 어림한 것 }
-  const nightly = (m, N, sig) => once(m, 'nightly ' + sig, () => {
+  // 밤마다의 셈. 분마다 e 인 데서 날마다 자면 { h 앓을 만큼, d 느낌마다 하루에 드는 것 }. 삼키는 길(N)로 푸는 것이 싸면 그리로 산다: 둘을 견주는 것은 worthy 다
+  const sleep = (m) => once(m, 'sleep', () => {
     const G = felt(m),
       len = sleeps(DARK) || 480,
       day = bare(m, 'stand', LIGHT),
       names = G.map((g) => g + ' ' + will(m)),
-      /* 분마다 e 인 데서 날마다 자면 */ life = (e) => {
-        const o = {},
-          { K } = keys(m);
-        for (let j = G.length; j < e.length; j++) if (e[j] > 0) o[K[j]] = e[j] * len;
-        let s = harm(m, o);
-        for (let i = 0; i < N.length; i++) s += Math.min(N[i], kept2(m, names[i], e[i], () => daily(m, G[i], (day[G[i]] ?? 0) / 60, e[i], len), 'daily'));
-        return s;
+      { K: ALL_K } = keys(m),
+      live = (e) => {
+        const o = {};
+        for (let j = G.length; j < e.length; j++) if (e[j] > 0) o[ALL_K[j]] = e[j] * len;
+        return { h: harm(m, o), d: G.map((g, i) => kept2(m, names[i], e[i], () => daily(m, g, (day[g] ?? 0) / 60, e[i], len), 'daily')) };
       },
       GUESS = new Map(),
-      guess = (own, K) => {
-        const k = own + (K ? '+' + K.join('.') : '');
-        let s = GUESS.get(k);
+      /* 떠올리게 하는 것과 덮을 것만 치고 어림한 것 */ guess = (own, K) => {
+        const Q = ((k) => GUESS.get(k) ?? GUESS.set(k, new Map()).get(k))(K ? K.join('.') : '');
+        let s = Q.get(own);
         if (s === undefined) {
           const e = rowOf(m, bare(m, 'lie', own === 'lid' ? under(m, DARK) : DARK)).slice(),
             h = own && hint(m, own);
           for (let j = 0; j < e.length; j++) e[j] += h ? h[j] : 0;
           if (K) atop(m, e, K);
-          GUESS.set(k, (s = life(e.map((x) => x / 60))));
+          Q.set(own, (s = live(e.map((x) => x / 60))));
         }
         return s;
       };
-    return { life, guess };
+    return { live, guess };
   });
-  const dream = (m, R, M, own) => nightly(m, ...purse(m, M)).guess(own, null);
+  const worthy = ({ h, d }, N) => {
+    let s = h;
+    for (let i = 0; i < N.length; i++) s += Math.min(N[i], d[i]);
+    return s;
+  };
+  const dream = (m, R, M, own) => worthy(sleep(m).guess(own, null), purse(m, M)[0]);
   // 어디서 어떻게 자느냐에 따라 하루에 드는 것. M 느낌마다 삼키는 길로 풀 때 하루에 드는 것: 둘 가운데 싼 쪽으로 산다
   // 데는 떠오르는 차례로 따진다(muse). 묶음마다 가장 가까운 데 하나씩만 떠올려 두고, 따지고 나면 그다음 것이 떠오른다: 그 데를 떠올리게 하는 것이 저 혼자 밤마다 덜어 줄 줄 아는 만큼에서 거기까지의 수고를 뺀 것이 큰 것부터. 믿는 그대로에서 고른 데는 늘 다시 견준다
   const night = (m, R, M) => {
     const [N, sig] = purse(m, M);
     if (R.sig === sig) return R.best;
-    const { life, guess } = nightly(m, N, sig),
+    const { live, guess } = sleep(m),
       cost = (q) => {
         const { w, v } = R.real(q);
-        if (!v.S.has(sig)) v.S.set(sig, life(v.e));
-        return w + v.S.get(sig);
+        return w + worthy((v.at ??= live(v.e)), N);
       },
       here = cost(R.here),
       fav = R.ref.fav.get(R.b0),
-      hope = ({ o, c }) => here - R.u * o.min - guess(o.own, c ? R.K : null),
+      hope = ({ o, c }) => here - R.u * o.min - worthy(guess(o.own, c ? R.K : null), N),
       /* 앞서 고른 데가 이 표에도 있으면 그것 */ still = fav && R.over.includes(fav.c) ? (fav.o === R.here.o ? fav : (({ Q, on } = { Q: [] }) => ((q) => q && { o: q.o, c: fav.c })(Q.flatMap((L) => L.filter((q) => (q.o === fav.o || gap(q.o.p, fav.o.p) < 0.05) && on(q)))[0]))(R.P.find((g) => g.own === fav.o.own))) : null,
       /* 묶음마다 아직 안 따진 가장 가까운 데 */ draw = ({ Q, on }, c) => {
         const at = Q.map(() => 0);
