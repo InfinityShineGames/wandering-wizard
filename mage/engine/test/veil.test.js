@@ -1,7 +1,7 @@
 // 가린다: 무엇이든 제 크기와 찬 만큼 가린다. 크기의 역치도, 산 것과 아닌 것의 갈림도, 표준 키도 없다(docs/BIG.md 13)
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { man, rest, go, town, world } from './kit.js';
+import { man, rest, go, town, tub, world } from './kit.js';
 import { scene, ground } from './kit4.js';
 const box = (x, y = x, z = x, o = {}) => ({ mat: '나무', parts: [{ block: [0, y, 0], h: [x, y, z] }], ...o }),
   look = (first, { kinds = {}, people = [], x = {}, sec = 1, ...o } = {}) => {
@@ -78,4 +78,31 @@ test('붙들어 둔 눈길은 처음부터 센 것과 같다. 물건이 옮겨�
     seen.add(all(w));
   }
   ok.ok(seen.size > 10, String(seen.size));
+});
+test('쌓인 것은 한 더미로 보인다. 낱개로는 안 보일 콩도 많으면 보이고, 그사이 쌓여도, 이웃이 안고 있어도 같다', () => {
+  const K = { 콩알: { mat: '날것', parts: [{ block: [0, 0.005, 0], h: [0.005, 0.005, 0.005] }] }, 돌멩이: box(0.05) },
+    mk = (first, o = {}) => scene(first, { sky: { wind: 1 }, people: [man(1, [0, 0, 0]), ...(o.people ?? [])], plans: { 1: [[rest(1e6)]], 2: [[rest(1e6)]] }, more: { kinds: K, top: { start: 39600 } } }),
+    seen = (w) => w.bench.sense.round(w.k(1)).things.some((q) => q.i === 0),
+    at = (kind, n, z) => ((w) => (w.run(1), seen(w)))(mk([{ kind, n, at: { p: [0, 0, z] } }]));
+  ok.deepEqual([1, 5, 400].map((n) => at('콩알', n, 2)), [false, false, true]);
+  ok.deepEqual([1, 40].map((n) => at('돌멩이', n, 7.5)), [false, true]);
+  /* 보고 있는 동안 쌓인다 */ const w = mk([{ kind: '콩알', n: 2, at: { p: [0, 0, 2] } }]);
+  w.run(1);
+  ok.equal(seen(w), false);
+  const o = w.T.all().find((q) => q.kind === '콩알');
+  w.own.things.do.gain({ kind: '콩알', n: 398, s: o.s }, o.at, 999);
+  w.run(1);
+  ok.equal(w.bench.sense.round(w.k(1)).things.some((q) => q.i === 0 || q.like === '콩알'), true);
+  const held = (n) => ((w) => (((q) => w.own.things.do.move(q.k, n, q.at, { hand: [w.k(2)] }, 0))(w.T.all().find((q) => q.kind === '콩알')), w.run(1), w.bench.sense.round(w.k(1)).people[0].hands.length))(mk([{ kind: '콩알', n, at: { p: [1, 0, 1] } }], { people: [man(2, [0, 0, 2])] }));
+  ok.deepEqual([held(2), held(400)], [0, 1]);
+});
+test('어두워 속의 것을 못 알아보면 비었다고 하지 않는다. 국은 낯을 다 덮으므로 솥의 속이 보이면 국도 보인다', () => {
+  const pot = (n, hour) => {
+    const w = scene([{ kind: '큰솥', at: { p: [0, 0, 1.2] } }, ...(n ? [{ kind: '국', n, at: { in: 0 } }] : [])], { sky: { wind: 1 }, people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] }, more: { kinds: { 큰솥: { mat: '쇠', holds: 100, opens: 1, parts: tub([0.4, 0.15, 0.4], 0.01) } }, top: { start: hour * 3600 } } });
+    w.run(1);
+    const q = w.bench.sense.round(w.k(1)).things.find((o) => o.i === 0);
+    return !q ? '솥이 안 보임' : q.look?.in ? '있다' : q.look?.deep ? '속을 못 봄' : '비었다';
+  };
+  ok.deepEqual([pot(6, 11), pot(0, 11)], ['있다', '비었다']);
+  for (const hour of [18, 19, 20, 23]) for (const n of [0.5, 6]) ok.notEqual(pot(n, hour), '비었다', `${hour}시 ${n}kg`);
 });

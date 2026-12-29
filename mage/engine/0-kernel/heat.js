@@ -114,7 +114,7 @@ export const holds = (C, H, stay = []) => {
   return { T: T ?? left / C, in: got };
 };
 // 여럿이 sec 초 동안 열을 주고받는다. 준 만큼 받는다: 하나가 잃은 열은 다른 것이 얻었거나 바깥으로 나갔다. 온도를 정하는 데는 여기뿐이다
-// N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 불에서 껍질까지 든 열(W), sky 겉에 닿은 볕과 하늘의 열(W), fix 온도가 안 변하는 것(타는 것, 산 몸),
+// N [{ T 도, C 1도 데우는 열(J), A 공기에 드러난 넓이(㎡), W 불이 겉에 준 열(W), sky 겉에 닿은 볕과 하늘의 열(W), fix 온도가 안 변하는 것(타는 것, 산 몸),
 //   air 둘레의 공기(도), hc 스치는 바람이 데려가는 열(W/㎡·도), Ri 속의 가운데에서 겉까지가 막는 만큼(㎡·도/W), E 땅처럼 온도가 정해진 바깥 [[1도에 건너는 열, 도]],
 //   self 저를 마주 보아 빛으로는 잃지 않는 넓이,
 //   by 온도에 따라 열을 내거나 먹는 것 [(T) => [얻는 열(W), 1도 오르면 달라지는 W, 옮겨지는 kg/s …]]: 마르고 끓고 익고 태우는 것이 저마다 이 꼴의 함수를 준다. 온도는 스스로 고치지 않는다,
@@ -145,7 +145,7 @@ export const settle = (N, L, air, sec) => {
       by = (n.by ?? []).map((f) => f(t)),
       air = h * b * (t - a),
       out = sum((n.E ?? []).map(([g, T0]) => g * (t - T0))),
-      W = (n.W ?? 0) + (n.sky ?? 0) * b;
+      /* 불도 볕도 겉에 닿는다. 겉이 속보다 먼저 뜨거워져 도로 내주므로, 겉과 속 사이가 막는 만큼 덜 든다. 그래서 끝에는 받는 열과 내주는 열이 같은 온도에 이르고, 불보다 뜨거워질 수 없다 */ W = ((n.W ?? 0) + (n.sky ?? 0)) * b;
     return { air, out, by, W, net: W + sum(F) + sum(by.map((q) => q[0])) - air - out };
   };
   // 그 온도에서 지니게 될 열과 그동안 들 열의 차이. 바뀌는 온도에서는 다 바뀐 만큼까지가 답이다
@@ -177,16 +177,12 @@ export const settle = (N, L, air, sec) => {
     }
     return t;
   };
-  for (let r = 0; r < 80; r++) {
-    let most = 0;
-    const next = N.map((n, i) => {
-      if (n.fix) return n.T;
-      const t = solve(i);
-      most = Math.max(most, Math.abs(t - T[i]));
-      return t;
-    });
+  /* 저와 닿은 것이 앞 차례에 안 움직였으면 다시 풀 것이 없다 */ let moved = N.map((n) => !n.fix);
+  for (let r = 0; r < 80 && moved.includes(true); r++) {
+    const go = moved.map((m, i) => !N[i].fix && (m || of[i].some(([j]) => moved[j]))),
+      next = N.map((_, i) => (go[i] ? solve(i) : T[i]));
+    moved = next.map((t, i) => Math.abs(t - T[i]) >= 1e-3);
     T = next;
-    if (most < 1e-3) break;
   }
   /* 마지막에 오간 열로 온도를 정한다. 그래서 합이 맞는다 */ return N.map((n, i) => {
     const f = flow(i, T[i]),
@@ -198,8 +194,8 @@ export const settle = (N, L, air, sec) => {
 // 두 것이 맞닿은 데의 온도: 열을 머금고 내주는 힘(√ 빠르기 × 무게 × 데우는 열)대로 만난다. 쇠는 제 온도 그대로 닿고, 천은 뜨거워도 미지근하다
 const pull = (m) => sqrt(m.lead * m.dens * m.c);
 export const meet = (a, Ta, b, Tb) => (Ta * pull(a) + Tb * pull(b)) / (pull(a) + pull(b));
-// 열 q(W/㎡)를 sec 초 쬔 겉이 붙나. crit 붙기까지 버티는 열, T 지금 온도. 버티는 열을 넘고, 두꺼운 것의 겉이 그 동안 붙는 온도에 이르러야 한다(π/4 × 빠르기 · 무게 · 데우는 열, Quintiere)
-export const kindles = (m, crit, T, q, sec) => {
-  const at = level(crit, 20);
+// 열 q(W/㎡)를 sec 초 쬔 겉이 붙나. at 붙는 온도, T 지금 온도. 그 온도의 겉이 내주는 것보다 많이 받고(crit), 두꺼운 것의 겉이 그 동안 붙는 온도에 이르러야 한다(π/4 × 빠르기 · 무게 · 데우는 열, Quintiere)
+export const kindles = (m, at, T, q, sec) => {
+  const crit = loses(at, 20);
   return T >= at || (q + loses(T, 20) >= crit && q * sqrt(sec) >= sqrt(0.785) * pull(m) * Math.max(0, at - T));
 };

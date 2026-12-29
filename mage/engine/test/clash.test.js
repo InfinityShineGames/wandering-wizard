@@ -2,6 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { world, man, rest, pose, force, grip } from './kit.js';
+import { scene } from './kit4.js';
 import { more } from './tools.js';
 const Q = [0, 0, 0, 1],
   side = Math.cbrt(63 / 2500) / 2,
@@ -109,11 +110,67 @@ test('한 초에 여럿이 같은 데를 쳐도 저마다 제 일만 쓴다. 흙
         spend(...a);
         left = B.read.all().map((b) => b.J);
       };
-      w.bench.sub.submit(X.map((x) => ['blows.put', { on: k, p: [x, 0.8, 0], dir: [0, -1, 0], J: 200, P: Math.sqrt(800), E: 200, round: 0.05, hard: 3e8, foot: 0.004 }, { on: all(w, '작은돌')[0].k, p: [x, 0.8, 0], dir: [0, 1, 0], J: 200, P: 0, E: 200, round: 0.05, hard: 3e8, back: 1 }]));
+      w.bench.sub.submit(X.flatMap((x, pair) => [['blows.put', { on: k, p: [x, 0.8, 0], dir: [0, -1, 0], J: 200, P: Math.sqrt(800), E: 200, round: 0.05, hard: 3e8, foot: 0.004, pair }], ['blows.put', { on: all(w, '작은돌')[0].k, p: [x, 0.8, 0], dir: [0, 1, 0], J: 200, P: 0, E: 200, round: 0.05, hard: 3e8, back: 1, pair }]]));
       w.run(1);
       return left.map((v) => Math.round(v));
     },
     [one] = run([0]);
   ok.ok(one > 50 && one < 190, String(one));
   ok.deepEqual([run([0]), run([0, 0]), run([0, 0.001])], [[one, one], [one, one, one, one], [one, one, one, one]]);
+});
+test('자다 떨어진 몸은 높이만큼 이어져 다친다. 어느 높이에서 뚝 생기지 않고, 깨어 선 몸은 다리가 삼킨다', () => {
+  const falls = (h, pose, asleep) => {
+      const w = world([man(1, [0, h, 0], { at: { p: [0, h, 0], pose, asleep } })], [], { 1: [[rest(99)]] });
+      w.run(4);
+      return hurt(w, 1);
+    },
+    H = [0.05, 0.1, 0.2, 0.29, 0.31, 0.5],
+    L = H.map((h) => falls(h, 'lie', 1));
+  /* 1m 에 느는 만큼 */ const by = L.slice(1).map((v, i) => (v - L[i]) / (H[i + 1] - H[i]));
+  ok.ok(L[0] < 5 && by.every((v) => v > 0) && by[3] < 1.5 * by[2], L.map((v) => v.toFixed(1)).join());
+  ok.equal(falls(0.5, 'stand', 0), 0);
+});
+test('먼저 닿는 데가 받는다: 같은 높이에서 선 몸은 다리가 굽히며 삼키고, 앉은 몸은 엉덩이로 받는다. 곧게 떨어지든 던져지든 같다', () => {
+  const lands = (pose, h, { flung, asleep } = {}) => {
+    const w = world([man(1, [0, 0, 0], { at: { pose, ...(asleep ? { asleep: 1 } : {}) } })], [], { 1: [[rest(999)]] }, { more: M }),
+      k = w.k(1);
+    w.run(1);
+    if (flung) (w.bench.sub.submit([['things.move', k, 1, w.T.of(k).at, { way: [[0, h, 0]], from: now(w), v: 0, end: now(w) + 1, q: Q, falls: 1, go: { v: [0, 0, 0], w: [0, 0, 0] } }]], 0), w.run(4));
+    else drop(w, k, [0, 0, 0], h);
+    return w.own.bodies.read.of(k).wounds;
+  };
+  const [stand, sit] = [lands('stand', 1), lands('sit', 1)];
+  ok.ok((stand.leg ?? 0) < 1 && (sit.body ?? 0) > 20 && (sit.leg ?? 0) < sit.body, JSON.stringify([stand, sit]));
+  /* 높으면 선 몸의 다리도 못 버틴다 */ ok.ok(lands('stand', 3).leg > 50);
+  /* 던져져 구르는 셈으로 가도 같다 */ const [low, high] = [lands('stand', 0.3, { flung: 1 }), lands('stand', 3, { flung: 1 })];
+  ok.ok((low.leg ?? 0) < 1 && high.leg > 50, JSON.stringify([low, high]));
+  /* 짝: 자는 몸의 다리는 안 삼킨다 */ ok.ok(lands('stand', 0.3, { flung: 1, asleep: 1 }).leg > 20);
+});
+test('부위가 버티는 세기는 그 몸의 살과 뼈의 양만큼이다: 같은 매에 아이가 더 다치고, 닮은 몸이 같은 높이에서 떨어지면 똑같이 다친다', () => {
+  const at = (tall, kg, f) => {
+      const w = world([man(1, [0, 0, 0], { tall, kg, at: { pose: 'lie' } })], [], { 1: [[rest(999)]] }, { more: M });
+      w.run(1);
+      f(w, w.k(1));
+      return w.own.bodies.read.of(w.k(1)).wounds;
+    },
+    hit = (tall, kg) => at(tall, kg, (w, k) => (w.bench.sub.submit([['blows.put', { on: k, p: w.T.at(k, now(w)).p, dir: [0, -1, 0], J: 60, P: 1, hard: 1e9, part: 'head' }]], 0), w.run(2))).head,
+    fall = (tall, kg) => at(tall, kg, (w, k) => drop(w, k, [0, 0, 0], 1)).head,
+    S = [[1.2, 63 * (1.2 / 1.7) ** 3], [1.7, 63], [3.4, 504]];
+  const H = S.map((x) => hit(...x)),
+    F = S.map((x) => fall(...x));
+  ok.ok(H[0] > 1.1 * H[1] && H[1] > 2 * H[2], H.join());
+  ok.ok(Math.max(...F) - Math.min(...F) < 0.05 * F[1], F.join());
+});
+// 큰 법칙 11의 「나눠 쓴다」. 어디서든 거저 놓이던 것: 2.6m 를 짐을 지고 내려서도 상처가 없었다
+test('내려서는 것도 떨어지는 것이다: 다리 길이까지는 제 힘으로 내려서고, 그 밑으로는 다리가 못 삼킨 만큼 다친다. 짐을 졌으면 더 다친다', () => {
+  const block = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
+    down = (H, stone) => {
+      const w = scene([{ kind: '단', at: { p: [0, 0, 0] } }], { sky: '맑음', people: [man(1, [0, H, 0], { body: { hunger: 20, thirst: 20, tired: 10, sleepy: 8, gut: 0 }, ...(stone ? { hand: [{ kind: '진돌' }] } : {}) })], plans: { 1: [[rest(2), { act: { do: 'pose', pose: 'stand', at: [1, 0, 0] } }, rest(1e5)]] }, more: { kinds: { 단: block('돌', [0.6, H / 2, 0.6]), 진돌: block('돌', [0.15, 0.1, 0.24]) } } });
+      w.run(15);
+      ok.ok(w.at(1)[1] < 0.05, '장면이 틀렸다: 안 내려섰다');
+      return hurt(w, 1);
+    };
+  const [low, bare, load, high, both] = [down(0.7, 1), down(1.6), down(1.6, 1), down(2.6), down(2.6, 1)];
+  ok.deepEqual([low, bare], [0, 0]);
+  ok.ok(load > 10 && high > 10 && both > high, [load, high, both].join());
 });

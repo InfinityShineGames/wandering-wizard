@@ -33,7 +33,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
       spot = (a) => (a.in !== undefined ? { in: no[a.in] } : a.hung !== undefined ? { ...a, hung: no[a.hung] } : a.twig !== undefined ? { ...a, twig: grown[a.twig] } : a);
     own.time.do.step(start);
     known.first.forEach((o, i) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: truth.first?.[i]?.s ?? {}, of: truth.first?.[i]?.of, shape: o.shape, marks: o.marks }, spot(o.at), no[i]));
-    (known.joins ?? []).forEach((j, i) => own.joins.do.tie({ ...j, a: no[j.a], b: j.b === null ? 0 : no[j.b], by: j.by.k !== undefined ? { ...j.by, k: no[j.by.k] } : j.by, firm: truth.joins?.[i] ?? 1 }, number(0, '이음', i)));
+    (known.joins ?? []).forEach((j, i) => own.joins.do.tie({ ...j, a: no[j.a], b: j.b === null ? 0 : no[j.b], .../* 감은 끈은 끝을 무는 힘(N), 끼우고 붙인 것은 얼마나 단단한가(0 ~ 1) */ (j.by.k !== undefined ? { by: { ...j.by, k: no[j.by.k], ...(truth.joins?.[i] === undefined ? {} : { pull: truth.joins[i] }) } } : { firm: truth.joins?.[i] ?? 1 }) }, number(0, '이음', i)));
     const G = grownOf(land, no);
     G.plants.forEach((o, i) => own.growth.do.sow(o, grown[i]));
     /* 처음부터 여윈 밭 */ for (const [p, v] of G.tired) own.ground.do.feed(p[0], p[2], ROOT, -v * DUNG);
@@ -50,7 +50,12 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
       const w = T.read.at(k, start);
       T.do.move(k, T.read.of(k).n, null, T.read.seat(b, w.p, w.q, start), 0);
     }
-    /* 처음부터 살아 있던 불씨 */ for (const e of truth.embers ?? []) if (e.of !== undefined) own.fire.do.light({ k: no[e.of], t: start, ember: 1, W: 0 });
+    /* 처음부터 살아 있던 불씨는 벌써 붉다(600도쯤). 첫 분에 제 저울의 온도로 간다 */ for (const e of truth.embers ?? [])
+      if (e.of !== undefined) {
+        const k = no[e.of];
+        T.do.turn(k, { heat: 600 - T.read.of(k).s.heat });
+        own.fire.do.light({ k, t: start, ember: 1, W: 0 });
+      }
     const LAND = truth.people ?? [],
       /* 누구인지는 열쇠로 안다. 차례를 바꾸거나 몇만 골라 세워도 제 얼굴과 제 부모다 */ FACE = new Map(LAND.map((q, i) => [q.key, q.face ?? i])),
       Q = (people ?? LAND).map((q, i) => ({ ...q, face: q.face ?? FACE.get(q.key) ?? i })),
@@ -88,9 +93,8 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
         /* 두 수로 적으면 [x, z]이고 그 데의 면에 선다 */ const [x, h, z] = q.at.p.length === 2 ? [q.at.p[0], undefined, q.at.p[1]] : q.at.p;
         at = { p: [x, h ?? from.floors(x, z)[0].y, z], q: facing(...(q.at.dir ?? [0, 1])) };
       }
-      T.do.gain({ kind: known.body, n: 1, shape: bodyShape(pose, q.tall, q.kg, rho) }, at, k);
       const [heat, core] = warmed(-(q.body.cold ?? 0) + (q.body.heat ?? 0));
-      T.do.turn(k, { heat, core });
+      T.do.gain({ kind: known.body, n: 1, shape: bodyShape(pose, q.tall, q.kg, rho), s: { heat, core } }, at, k);
       /* 입고 온 것 */ (q.clad ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { worn: k, i: j }, number(k, '입고 온 것', j)));
       /* 들고 온 것 */ (q.hand ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { hand: [k], i: j }, number(k, '들고 온 것', j)));
     });

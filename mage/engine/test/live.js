@@ -1,5 +1,5 @@
 // 작은 땅에 진짜 마음을 놓는다. force { 열쇠: [차례, …] } 이면 그 차례를 먼저 내고, 다 하면 제가 고른다
-import { land } from './kit.js';
+import { hot, land } from './kit.js';
 import { build } from '../3-run/build.js';
 import { make as mindOf } from '../2-mind/mind.js';
 import { make as firstOf } from '../3-run/first.js';
@@ -32,14 +32,14 @@ export const live = (people, first, { force = {}, start, salt, saved, ground = {
     },
     judge: (m) => {
       const Q = left[key.get(m.me)];
+      /* 시킨 것의 마지막 묶음도 하는 동안에는 시킨 대로다. 다 하면 제가 고른다 */ if (m.doing?.what === '대본' && m.self.act && !m.why.done) return { keep: 1, why: '대본' };
       if (!Q?.length) return M.judge(m);
-      if (m.doing && m.self.act && !m.why.done) return { keep: 1, why: '대본' };
       m.why = {};
       m.doing = { what: '대본', key: {}, v: 0, acts: Q.shift(), t: m.t };
       return { acts: m.doing.acts, why: '대본' };
     },
   };
-  const w = build(L, { strict: true, people: people.map((q) => ({ nature: { 성미: 0.5 }, ...q })), minds, salt, ...(saved ? { saved } : {}) }),
+  const w = hot(build(L, { strict: true, people: people.map((q) => ({ nature: { 성미: 0.5 }, ...q })), minds, salt, ...(saved ? { saved } : {}) })),
     { own } = w.bench,
     T = own.things.read,
     k = (x) => own.bodies.read.all().find((b) => b.key === x).k;

@@ -120,8 +120,9 @@ export const make = (C, M, W) => {
   };
   // 고른 것을 하는 일로 적는다
   const take = (m, c, r) => {
+    /* 몸짓마다 그것이 내다본 아픔을 싣는다. 몸의 반사는 그만큼까지 눌린다 */ r = { ...r, acts: P.reduce((A, p) => p.bear?.(m, A) ?? A, r.acts) };
     const a = keep(m, c, r);
-    m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, ...(c.win > 0 && !r.leg ? { win: c.win, mark: c.mark } : {}), ...(c.hunt ? { hunt: c.hunt } : {}), ...(a ? { id: a.id } : {}) };
+    m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, /* 다 하기까지 걸릴 줄로 내다본 분 */ ...(c.D > 0 ? { D: Math.round(c.D * 100) / 100 } : {}), ...(c.win > 0 ? { win: c.win, mark: c.mark } : {}), ...(c.hunt ? { hunt: c.hunt } : {}), ...(a ? { id: a.id } : {}) };
     return { acts: r.acts, say: r.say, why: c.what };
   };
   // 그 뜻의 다음 차례를 묻는다. 끝낸 칸의 결과는 물을 때 건네고 비운다. 갈래는 다 했으면 {} 를, 할 길이 없으면 null 을 낸다
@@ -135,6 +136,46 @@ export const make = (C, M, W) => {
     return plan(r);
   };
   const done = (r) => !r.acts?.length && !r.say && !r.aim && !r.wait;
+  // 견준 차례대로 해 본다. 앞의 것이 안 되면 그것을 뺀 남은 것으로 차례를 다시 견준다. stay(c) 가 참인 것이 앞에 오면 하던 일을 잇는다. 할 수 있는 것이 없으면 { say } 만 돌려준다
+  const pick = (m, L, seen, say, stay) => {
+    const tried = {},
+      Q = [...L];
+    while (Q.length) {
+      const c = Q.shift(),
+        /* 앞의 것이 안 되면, 그것을 뺀 남은 것으로 차례를 다시 견준다. 첫째 뒤에 하려던 일이 지금 하기에 좋은 일은 아니다 */ next = () => (seen.out.push(c), C.lore && Q.length && (first(Q, m), Q.sort(order)));
+      if (stay?.(c)) return { keep: 1, acts: m.doing.acts, say, why: m.doing.what };
+      if ((tried[c.what] = (tried[c.what] ?? 0) + 1) > TRIES) continue;
+      W.lost(m);
+      const raw = c.plan(),
+        r = plan(raw);
+      if (c.old && done(r)) {
+        drop(m, c.id);
+        next();
+        continue;
+      }
+      if (!r.acts?.length) {
+        if (r.say && !say) say = r.say;
+        if (r.say || r.aim || r.wait) keep(m, c, { ...r, aim: r.aim ?? c.aim });
+        /* 못 하는 일이다. 그 데로 가는 다른 일까지 안 되는 것은 아니다 */ else if (!c.old && (c.aim || c.at) && !W.pinned(m)) balk(m, c);
+        next();
+        continue;
+      }
+      /* 물어본 뒤에는 하지 못해도 달라진 뜻을 적는다. 끝낸 칸의 결과를 그 뜻이 벌써 받아 갔기 때문이다 */ const put = () => c.old && later(keep(m, c, { ...r, aim: r.aim ?? c.aim }), m.t, LATER);
+      /* 안 됐던 것을 값으로 벌써 센 것이면 다시 막지 않는다 */ if (!c.weighed && vain(m, r.acts)) {
+        put();
+        next();
+        continue;
+      }
+      if (jammed(m, r.acts)) {
+        put();
+        next();
+        continue;
+      }
+      const o = take(m, c, r);
+      return { ...o, say: say ?? o.say };
+    }
+    return { say };
+  };
   const choose = (m) => {
     const w = m.why;
     m.why = {};
@@ -172,6 +213,30 @@ export const make = (C, M, W) => {
     /* 들은 말에 대꾸할 것만 있고 하던 일을 따질 까닭은 없다 */ if (w.lips && m.doing && m.self.act && !w.done && !w.stuck && !w.soon && !w.by?.length) {
       speak();
       return { keep: 1, say, why: m.doing.what };
+    }
+    /* 새로 적힌 것이 있을 뿐이다(docs/MIND.md 4-0): 그것이 낀 일과 하던 일만 견준다. 새것이 낀 일이 맨 앞에 설 때만 바꾼다. 하던 일을 그렇게 견줄 수 없으면 온 후보를 센다 */ if (w.fresh && m.doing && m.self.act && !w.done && !w.stuck && !w.soon && !w.by?.length && !w.lips) {
+      const next = m.next,
+        q = context(m),
+        acts = m.doing.acts.slice(m.self.act.i).flatMap(({ act: g }) => [g.what, g.on, g.to, g.to?.in, g.with, g.do === 'pose' ? { p: g.at } : null]),
+        at = acts.flatMap((o) => (o?.p ? [o.p] : [])),
+        held = acts.flatMap((o) => (typeof o?.hand === 'number' && m.self.hands[o.hand] && (o.like === undefined || o.like === m.self.hands[o.hand].like) ? [o.hand] : [])),
+        flat = (a, b) => (a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2]),
+        /* 어디에 어떻게 있는 일이면 그 데와 자세 */ end = m.doing.acts.at(-1).act.do === 'rest' ? m.doing.acts.slice(m.self.act.i).reduce((e, { act: g }) => (g.do === 'go' && g.path ? { ...e, p: g.path.at(-1) } : g.do === 'pose' ? { p: g.at ?? e.p, pose: g.pose } : e), { p: m.self.p, pose: m.self.pose }) : null;
+      q.only = { key: JSON.stringify(m.doing.key ?? {}), fresh: (s) => w.fresh.some((f) => (f.i !== undefined ? f.i === s.i : f.id !== undefined && f.id === s.id)), mine: (s) => (s.pose ? !!end && s.pose === end.pose && flat(s.p, end.p) < 0.36 : s.hand !== undefined ? held.includes(s.hand) : at.some((p) => flat(p, s.p) < 0.09)) };
+      for (const p of P)
+        if (p.only) {
+          q.by(p.name);
+          p.cand(m, q);
+        }
+      if (q.only.had) {
+        if (C.lore) first(q.L, m);
+        const seen = { t: m.t, L: q.L.sort(order), out: [], C, P, quick: 1 };
+        compared.set(m, seen);
+        /* 하던 일이 같은 까닭으로 견준 것에 들어 있을 때만 견줄 수 있다. 없으면 새것이 앞선 것인지 알 수 없으므로 하던 일을 잇는다 */ const o = seen.L.some((c) => !c.fresh && c.what === m.doing.what) ? pick(m, seen.L, seen, undefined, (c) => !c.fresh) : {};
+        if (!o.acts || o.keep) m.next = next;
+        return o.acts && !o.keep ? o : { keep: 1, why: m.doing.what };
+      }
+      m.next = next;
     }
     /* 뜻이 남아 있고 달라진 것이 없으면 다음 차례만 묻는다. 몸의 느낌이 달라졌거나 다른 갈래가 알린 것이 있으면 온 후보를 따진다. 대꾸를 기다리던 뜻은 말이 들린 초에 이어진다 */ if (own && !w.stuck && (w.done || w.by) && !w.by?.some((n) => n !== own.part)) {
       const v = worth(own);
@@ -223,41 +288,9 @@ export const make = (C, M, W) => {
       idle = now?.act.do === 'rest' && !now.queue,
       cur = w.done || !m.doing ? null : m.doing.id && !m.aims.some((a) => a.id === m.doing.id) ? 0 : (L.find((c) => same(c, m.doing))?.v ?? (idle ? 0 : m.doing.v));
     /* 하던 일이 남아 있으면 훨씬 나은 일일 때만 바꾼다 */ if (cur !== null && ((!L.length && (idle || cur > 0)) || (cur > 0 && same(L[0], m.doing)) || (L.length && (C.lore ? L[0].v <= cur : L[0].v < cur * 1.2 + (cur > 0 ? 4 : 0))))) return { keep: 1, say, why: m.doing.what };
-    const tried = {},
-      Q = [...L];
-    while (Q.length) {
-      const c = Q.shift(),
-        /* 앞의 것이 안 되면, 그것을 뺀 남은 것으로 차례를 다시 견준다. 첫째 뒤에 하려던 일이 지금 하기에 좋은 일은 아니다 */ next = () => (seen.out.push(c), C.lore && Q.length && (first(Q, m), Q.sort(order)));
-      if ((tried[c.what] = (tried[c.what] ?? 0) + 1) > TRIES) continue;
-      W.lost(m);
-      const raw = c.plan(),
-        r = plan(raw);
-      if (c.old && done(r)) {
-        drop(m, c.id);
-        next();
-        continue;
-      }
-      if (!r.acts?.length) {
-        if (r.say && !say) say = r.say;
-        if (r.say || r.aim || r.wait) keep(m, c, { ...r, aim: r.aim ?? c.aim });
-        /* 못 하는 일이다. 그 데로 가는 다른 일까지 안 되는 것은 아니다 */ else if (!c.old && (c.aim || c.at) && !W.pinned(m)) balk(m, c);
-        next();
-        continue;
-      }
-      /* 물어본 뒤에는 하지 못해도 달라진 뜻을 적는다. 끝낸 칸의 결과를 그 뜻이 벌써 받아 갔기 때문이다 */ const put = () => c.old && later(keep(m, c, { ...r, aim: r.aim ?? c.aim }), m.t, LATER);
-      /* 안 됐던 것을 값으로 벌써 센 것이면 다시 막지 않는다 */ if (!c.weighed && vain(m, r.acts)) {
-        put();
-        next();
-        continue;
-      }
-      if (jammed(m, r.acts)) {
-        put();
-        next();
-        continue;
-      }
-      const o = take(m, c, r);
-      return { ...o, say: say ?? o.say };
-    }
+    const o = pick(m, L, seen, say);
+    if (o.acts) return o;
+    say = o.say;
     m.doing = { what: '쉼', key: {}, v: 0, acts: [{ act: { do: 'rest' }, for: 300 }], t: m.t };
     return { acts: m.doing.acts, say, why: '쉼' };
   };

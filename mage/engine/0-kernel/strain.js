@@ -267,21 +267,25 @@ export const balance = (P, L) => {
     out.turns = n + 1;
     if (!change) break;
   }
-  const far = LOOSE * all,
-    /* 문질림이 끝내 못 따라잡고 자꾸 밀려나는 것도 움직이는 것이다. 정말 그런지는 흘려 보고 안다 */ slid = SLID * all;
-  const skid = P.map(() => 0);
-  if (out.turns >= TURNS)
+  const far = LOOSE * all;
+  /* 문질림이 끝내 못 따라잡고 자꾸 밀려나는 것도 움직이는 것이다. 정말 그런지는 흘려 보고 안다. 두 조각이 서로 누르는 힘에 대고 잰다: 곁에 무거운 것이 있다고 늦게 미끄러지지 않는다 */ const skid = P.map(() => 0);
+  if (out.turns >= TURNS) {
+    const M = new Map();
     L.forEach((l, i) => {
       if (l.kind !== 'lean' || S[i].open) return;
       const g = gap(l),
-        t = len(add(g, l.n, -dot(g, l.n)));
-      skid[l.a] = Math.max(skid[l.a], t);
-      if (l.b >= 0) skid[l.b] = Math.max(skid[l.b], t);
+        c = dot(g, l.n),
+        m = M.get(l.a + ' ' + l.b) ?? { a: l.a, b: l.b, t: 0, N: 0 };
+      m.t = Math.max(m.t, len(add(g, l.n, -c)));
+      m.N += Math.max(0, -stiff(l) * c);
+      M.set(l.a + ' ' + l.b, m);
     });
+    for (const m of M.values()) for (const i of [m.a, m.b]) if (i >= 0 && m.t > SLID * m.N) skid[i] = 1;
+  }
   P.forEach((o, i) => {
     let m = 0;
     for (let k = 0; k < 6; k++) m = Math.max(m, abs(x[i * 6 + k]));
-    if ((!(m <= far) || skid[i] > slid) && !o.fix) {
+    if ((!(m <= far) || skid[i]) && !o.fix) {
       out.moves[i] = 1;
     }
     out.lean[i] = [x[i * 6 + 3], x[i * 6 + 4], x[i * 6 + 5]];
@@ -316,96 +320,103 @@ export const balance = (P, L) => {
 };
 // 여러 데가 받치는 막대 하나. 굳은 것이 아니라 휘는 것으로 보고, 받치는 데마다 얼마를 받나를 푼다. 받치는 데는 밀기만 하고 당기지 못한다
 // l 반 길이, S 받치는 데 [가운데에서 잰 점, …], Q 누르는 힘 [[점, N], …], w 고르게 실린 무게(N/m). 돌려주는 것 받치는 데마다의 힘. 받쳐지지 않으면 null
+// 막대를 토막 내지 않고 푼다: 한 점을 누르면 어디가 얼마나 처지는지는 두 점의 거리만의 식이라, 거의 같은 데를 둘이 받쳐도 나눌 것이 없다
 export const props = (l, S, Q, w) => {
-  const X = [...new Set([-l, l, ...S, ...Q.map((q) => q[0])])].sort((a, b) => a - b),
-    N = 2 * X.length,
-    at = S.map((s) => X.indexOf(s)),
+  const /* 받치는 데도 조금은 눌린다. 막대가 휘는 만큼의 백만분의 일. 아주 가까운 둘은 그래서 고르게 나눠 받는다 */ soft = 1e-6 * l * l * l,
+    cube = (a) => abs(a * a * a) / 12,
+    all = Q.reduce((n, q) => n + q[1], 2 * l * w),
+    turn = Q.reduce((n, q) => n + q[1] * q[0], 0),
+    sag = (x) => Q.reduce((n, q) => n + q[1] * cube(x - q[0]), (w * ((x + l) * (x + l) * (x + l) * (x + l) + (l - x) * (l - x) * (l - x) * (l - x))) / 48),
     on = S.map(() => 1);
-  let tight = 1e9;
-  for (let i = 1; i < X.length; i++) tight = Math.min(tight, X[i] - X[i - 1]);
-  const HARD = 1e4 / (tight * tight * tight);
   for (let n = 0; n < 4 * S.length + 4; n++) {
-    if (new Set(at.filter((_, i) => on[i])).size < 2) return null;
-    const K = new Float64Array(N * N),
-      f = new Float64Array(N);
-    for (let i = 1; i < X.length; i++) {
-      const L = X[i] - X[i - 1],
-        k = 1 / (L * L * L),
-        A = [
-          [12, 6 * L, -12, 6 * L],
-          [6 * L, 4 * L * L, -6 * L, 2 * L * L],
-          [-12, -6 * L, 12, -6 * L],
-          [6 * L, 2 * L * L, -6 * L, 4 * L * L],
-        ],
-        o = 2 * (i - 1);
-      for (let a = 0; a < 4; a++) for (let b = 0; b <= a; b++) K[(o + a) * N + o + b] += k * A[a][b];
-      f[o] += (w * L) / 2;
-      f[o + 1] += (w * L * L) / 12;
-      f[o + 2] += (w * L) / 2;
-      f[o + 3] -= (w * L * L) / 12;
-    }
-    for (const [s, F] of Q) f[2 * X.indexOf(s)] += F;
-    at.forEach((i, j) => {
-      if (on[j]) K[2 * i * N + 2 * i] += HARD;
+    const A = S.map((_, i) => i).filter((i) => on[i]).sort((a, b) => S[a] - S[b]),
+      [p, q] = [S[A[0]], S[A.at(-1)]],
+      d = q - p;
+    if (!(d > 0)) return null;
+    /* 양 끝의 둘이 받치고, 그 사이의 것들이 거드는 것으로 본다. 두 끝이 나눠 받는 몫 */ const ends = (x) => [(q - x) / d, (x - p) / d],
+      /* G 만큼 처지게 하는 짐을 두 끝이 U, V 로 받칠 때 x 가 내려가는 만큼 */ down = (x, G, U, V) => (([a, b]) => G(x) - a * G(p) - b * G(q) - U * cube(x - p) - V * cube(x - q) + (a * V + b * U) * cube(d) + soft * (a * U + b * V))(ends(x)),
+      one = (x, y) => down(x, (z) => cube(z - y), ...ends(y)),
+      U = (q * all - turn) / d,
+      V = (turn - p * all) / d,
+      M = A.slice(1, -1),
+      N = M.length,
+      K = new Float64Array(N * N);
+    M.forEach((a, i) => M.slice(0, i + 1).forEach((b, j) => (K[i * N + j] = one(S[a], S[b]) + (i === j ? soft : 0))));
+    const r = solve(K, N, Float64Array.from(M, (a) => down(S[a], sag, U, V))),
+      R = S.map(() => 0);
+    R[A[0]] = U;
+    R[A.at(-1)] = V;
+    M.forEach((a, i) => {
+      const [u, v] = ends(S[a]);
+      R[a] = r[i];
+      R[A[0]] -= r[i] * u;
+      R[A.at(-1)] -= r[i] * v;
     });
-    const x = solve(K, N, f),
-      R = at.map((i, j) => (on[j] ? HARD * x[2 * i] : 0));
-    /* 당기는 데는 떼고, 뗀 데로 내려앉았으면 도로 받친다 */ let bad = -1;
-    R.forEach((r, j) => {
-      if (r < -1e-6 * (1 + abs(R[bad] ?? 0)) && (bad < 0 || r < R[bad])) bad = j;
-    });
-    if (bad >= 0) {
+    /* 당기는 데는 떼고, 뗀 데로 내려앉았으면 도로 받친다 */ const bad = A.reduce((m, i) => (R[i] < R[m] ? i : m), A[0]);
+    if (R[bad] < -1e-6 * all) {
       on[bad] = 0;
       continue;
     }
-    const back = at.findIndex((i, j) => !on[j] && x[2 * i] > 1e-9 && n < 3 * S.length);
-    if (back < 0) return R.map((r) => Math.max(0, r));
+    const back = S.findIndex((x, i) => !on[i] && n < 3 * S.length && down(x, sag, U, V) - M.reduce((m, a, j) => m + r[j] * one(x, S[a]), 0) > 1e-6 * all * soft);
+    if (back < 0) return R.map((x) => Math.max(0, x));
     on[back] = 1;
   }
   return null;
 };
-// 막대나 판 하나가 받은 힘들에 얼마나 휘나. 어디가 가장 버거운가 { r 걸린 힘 ÷ 버티는 힘, s 가운데에서 잰 점(m), sag 휜 만큼(m) }
-// o { c 가운데, v 긴 쪽, l 반 길이, rod 반지름 | b 반 너비와 th 반 두께와 n 넓은 면이 보는 쪽, kg, hold 버티는 세기(Pa), stiff 뻣뻣함(Pa), thin [[s, 남은 몫], …] 파인 데 }
+// 긴 것이 받은 힘들에 얼마나 휘나. 어디가 가장 버거운가 { r 걸린 힘 ÷ 버티는 힘, s 가운데에서 잰 점(m), sag 휜 만큼(m) }
+// o { c 가운데, v 긴 쪽, l 반 길이, n 넓은 면이 보는 쪽, kg, stiff 뻣뻣함(Pa), cuts [s, …] 견주어 볼 데, at(s) 그 자리를 지나는 조각들 [{ A 넓이, p [n 으로, 옆으로] 벗어난 만큼, h 그 두 쪽의 반 굵기, round, hold 버티는 세기(Pa) }, …] }
 // F [[점, 힘, 비트는 힘], …] 무게는 여기서 고르게 싣는다
 export const bends = (o, F) => {
   const A = F.map(([p, f, m]) => ({ s: Math.max(-o.l, Math.min(o.l, dot(sub(p, o.c), o.v))), f, m })),
     w = [0, (-o.kg * G) / (2 * o.l), 0],
-    /* 버티는 크기: 둥근 막대 πr³/4, 판은 너비와 두께에서 */ Z = o.rod ? (PI * o.rod * o.rod * o.rod) / 4 : (4 * o.b * o.th * o.th) / 3,
-    Zb = o.rod ? Z : (4 * o.th * o.b * o.b) / 3;
+    /* 그 자리의 조각들이 함께 버티는 크기 [넓은 면으로, 모로] { I 단면의 이차 모멘트, Z 그것 ÷ 가장 먼 겉 }. 네모는 A·h²/3, 둥근 것은 A·r²/4 */ girth = (L) =>
+      [0, 1].map((q) => {
+        const mid = L.reduce((n, x) => n + x.A * x.p[q], 0) / L.reduce((n, x) => n + x.A, 0),
+          I = L.reduce((n, x) => n + x.A * ((x.h[q] * x.h[q]) / (x.round ? 4 : 3) + (x.p[q] - mid) * (x.p[q] - mid)), 0);
+        return { I, Z: I / Math.max(...L.map((x) => Math.abs(x.p[q] - mid) + x.h[q])) };
+      });
   let best = { r: 0, s: 0, M: 0 };
-  const at = (s, left) => {
-    let M = [0, 0, 0];
-    for (const a of A)
-      if (a.s < s || (a.s === s && left)) {
-        M = add(M, cross([o.v[0] * (a.s - s), o.v[1] * (a.s - s), o.v[2] * (a.s - s)], a.f));
-        if (a.m) M = add(M, a.m);
+  /* 한 점의 한쪽(far 가 -1이면 앞쪽, 1이면 뒤쪽)에 걸린 힘들이 거기를 비트는 만큼. 비틀림은 뺀다 */ const side = (s, left, far) => {
+    const [vx, vy, vz] = o.v,
+      /* 그쪽 토막의 길이와, 거기서 그 가운데까지 */ d = far < 0 ? s + o.l : o.l - s,
+      half = (far * d) / 2;
+    let x = 0,
+      y = 0,
+      z = 0;
+    for (const { s: q, f, m } of A)
+      if (far < 0 ? q < s || (q === s && left) : q > s || (q === s && !left)) {
+        const e = q - s;
+        x += vy * e * f[2] - vz * e * f[1];
+        y += vz * e * f[0] - vx * e * f[2];
+        z += vx * e * f[1] - vy * e * f[0];
+        if (m) ((x += m[0]), (y += m[1]), (z += m[2]));
       }
-    const d = s + o.l;
-    M = add(M, cross([(-o.v[0] * d) / 2, (-o.v[1] * d) / 2, (-o.v[2] * d) / 2], w), d);
-    /* 비틀림은 뺀다 */ return add(M, o.v, -dot(M, o.v));
+    /* 제 무게는 고르게 눌린다 */ x -= vz * half * w[1] * d;
+    z += vx * half * w[1] * d;
+    const t = x * vx + y * vy + z * vz;
+    return [x - vx * t, y - vy * t, z - vz * t];
   };
+  /* 가만히 있는 것은 두 쪽이 같다. 붙든 데가 돌아가 버려 한쪽이 덜 주면 그 자리는 덜 주는 쪽만큼만 비틀린다: 못이 버티는 만큼보다 세게는 못 꺾인다 */ const at = (s, left) => ((a, b) => (dot(b, b) < dot(a, a) ? b : a))(side(s, left, -1), side(s, left, 1));
+  let seen = null,
+    K = null;
   const ask = (s, left) => {
-    const M = at(s, left);
-    let k = 1;
-    for (const [q, z] of o.thin ?? []) if (abs(q - s) < 0.03) k = Math.min(k, z);
-    let e;
-    if (o.rod) e = len(M) / Z;
-    else {
-      /* 넓은 면이 휘는 쪽과 모로 휘는 쪽 */ const t = dot(M, o.n),
-        y = len(add(M, o.n, -t));
-      e = y / Z + abs(t) / Zb;
-    }
-    const r = o.hold > 0 ? e / (o.hold * sqrt(k) * k) : 0;
-    if (r > best.r) best = { r, s, M: len(M) };
+    const L = o.at(s);
+    if (!L.length) return;
+    /* 단면이 앞과 같으면 다시 세지 않는다 */ if (L !== seen) ((seen = L), (K = { G: girth(L), hold: Math.min(...L.map((x) => x.hold)) }));
+    const M = at(s, left),
+      [wide, edge] = K.G,
+      t = dot(M, o.n),
+      e = L.length === 1 && L[0].round ? len(M) / wide.Z : len(add(M, o.n, -t)) / wide.Z + abs(t) / edge.Z,
+      r = e / K.hold;
+    if (r > best.r) best = { r, s, M: len(M), I: wide.I };
   };
-  const C = [...new Set([...A.map((a) => a.s), 0, ...(o.thin ?? []).map((t) => t[0])])].sort((a, b) => a - b);
+  const C = [...new Set([...A.map((a) => a.s), 0, ...o.cuts])].sort((a, b) => a - b);
   for (const s of C) {
     ask(s, 0);
     ask(s, 1);
   }
   for (let i = 1; i < C.length; i++) if (C[i] - C[i - 1] > 0.3) ask((C[i] + C[i - 1]) / 2, 0);
-  /* 가운데가 처진 만큼: 두 끝을 받친 들보로 보아 M l²/(EI) 의 8분의 1쯤 */ const I = o.rod ? (Z * o.rod) : Z * o.th;
-  return { ...best, sag: o.stiff && best.M ? (best.M * 4 * o.l * o.l) / (8 * o.stiff * I) : 0 };
+  /* 가운데가 처진 만큼: 두 끝을 받친 들보로 보아 M l²/(EI) 의 8분의 1쯤 */ return { r: best.r, s: best.s, sag: o.stiff && best.M ? (best.M * 4 * o.l * o.l) / (8 * o.stiff * best.I) : 0 };
 };
 // 땅에 박힌 것이 버티는 힘. deep 묻힌 깊이, box 의 옆 둘레 around(m), foot 밑넓이(m²), grip 흙이 붙드는 세기, hard 흙의 단단함
 export const rooted = ({ deep, around, foot, grip, hard }) => {

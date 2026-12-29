@@ -38,6 +38,20 @@ test('가림은 가린 것의 크기를 따라 멀리 간다. 높이의 5 · 10 
   /* 짝: 같은 데의 더 높은 담은 더 가리고, 좁은 기둥은 덜 가린다 */ ok.ok(by(1, 4) > by(2, 4) && by(2, 4) < by(2, 4, 0.2) && by(2, 4, 0.2) < by(2, 4, 0.05));
   /* 담보다 높은 데는 안 가린다 */ ok.equal(by(0.6, 3, 7, 1), 1);
 });
+test('성긴 발은 찬 만큼만 막는다. 빽빽할수록, 두꺼울수록, 젖을수록 뒤가 잔잔하다', () => {
+  const behind = (fill, th = 0.02, wet) => {
+      const w = scene([{ kind: '발', at: { p: [6, 0, 0] } }], { more: { kinds: { 발: { mat: '나무', parts: [{ block: [0, 1, 0], h: [th, 1, 5], fill }] } } } });
+      if (wet) w.own.things.do.turn(w.find('발').k, { wet });
+      return w.bench.from.air([7, 1, 0], { sky: 6, way: [1, 0] }).v;
+    },
+    open = scene([]).bench.from.air([7, 1, 0], { sky: 6, way: [1, 0] }).v,
+    L = [0.1, 0.3, 0.5, 0.8, 1].map((f) => behind(f) / open);
+  ok.ok(L.every((v, i) => v < 1 && (!i || v < L[i - 1])) && L[4] < 0.01 && L[1] > 0.3, L.join());
+  ok.ok(behind(0.3, 0.02, 0.8) < 0.5 * behind(0.3), String([behind(0.3, 0.02, 0.8), behind(0.3)]));
+  /* 둘을 띄워 치면 두 번 앗기고, 맞붙이면 두꺼운 것 하나와 같다 */ const many = (X, th = 0.02) => scene(X.map((x) => ({ kind: '발', at: { p: [x, 0, 0] } })), { more: { kinds: { 발: { mat: '나무', parts: [{ block: [0, 1, 0], h: [th, 1, 5], fill: 0.4 }] } } } }).bench.from.air([7, 1, 0], { sky: 6, way: [1, 0] }).v,
+    [one, two, close, thick] = [many([6]), many([5, 6]), many([5.96, 6]), many([5.98], 0.04)];
+  ok.ok(Math.abs(two / open - (one / open) * (one / open)) < 0.02 && Math.abs(close - thick) < 0.02 * open, [one, two, close, thick].join());
+});
 test('스스로 가는 만큼 더하거나 덜 스친다: 맞바람을 안고 걸으면 세고, 바람과 함께 가면 여리다', () => {
   const walk = (x) => {
       const w = yard({ people: [man(1, [0, 0, 0])], plans: { 1: [[...(x ? [rest(60), go([x, 0, 0])] : []), rest(1e6)]] }, wind: 3 });
@@ -58,4 +72,22 @@ test('담 뒤의 젖은 땅은 한데의 젖은 땅보다 천천히 마르고, �
     },
     [open, lee, gale] = [dry(0, 4), dry(1, 4), dry(0, 9)];
   ok.ok(lee < 0.95 * open && gale > 1.05 * open, String([open, lee, gale]));
+});
+test('막힌 데의 기온은 지금 있는 것에서만 나온다. 같은 초에 달군 돌을 놓으면 바로 오르고, 저장해 이은 세계가 읽는 값과 같다', () => {
+  const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
+    first = [['벽x', 0, -1.55], ['벽x', 0, 1.55], ['벽z', -1.55, 0], ['벽z', 1.55, 0]].map(([kind, x, z]) => ({ kind, at: { p: [x, 0, z] } })).concat({ kind: '지붕', at: { p: [0, 2.4, 0] } }, { kind: '큰돌', at: { p: [0, 0, 0] } }, { kind: '가지', at: { p: [1, 0, 0] } }),
+    more = { kinds: { 벽x: box('나무', [1.6, 1.2, 0.05]), 벽z: box('나무', [0.05, 1.2, 1.5]), 지붕: box('나무', [1.7, 0.03, 1.7]), 큰돌: box('돌', [0.2, 0.2, 0.2]) } },
+    sky = { air: { day: 5, night: 5 }, wind: 1 },
+    w = scene(first, { sky, more }),
+    at = (w) => w.bench.from.air([-1, 0.3, 0]).T;
+  w.run(60);
+  const was = at(w);
+  w.bench.sub.submit([['things.turn', w.find('큰돌').k, { heat: 600 }]], 0, '달군다');
+  const hot = at(w);
+  ok.ok(hot > was + 5, String([was, hot]));
+  /* 불을 붙이는 것도 그 초에 */ w.own.fire.do.light({ k: w.find('가지').k, t: 60, W: 5000 });
+  const lit = at(w);
+  ok.ok(lit > hot + 1, String([hot, lit]));
+  const b = scene(first, { sky, more, saved: w.save() });
+  ok.equal(at(b), lit);
 });

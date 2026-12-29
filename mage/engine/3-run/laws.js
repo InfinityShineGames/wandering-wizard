@@ -29,12 +29,14 @@ import * as burn from '../2-law/burn.js';
 import * as heat from '../2-law/heat.js';
 import * as wet from '../2-law/wet.js';
 import * as chill from '../2-law/chill.js';
+import * as reflex from '../2-law/reflex.js';
 import * as sear from '../2-law/sear.js';
 import * as skin from '../2-law/skin.js';
 import * as puddle from '../2-law/puddle.js';
 import * as tip from '../2-law/tip.js';
 import * as leak from '../2-law/leak.js';
 import * as swim from '../2-law/swim.js';
+import * as vent from '../2-law/vent.js';
 import * as breath from '../2-law/breath.js';
 import * as drift from '../2-law/drift.js';
 import * as blow from '../2-law/blow.js';
@@ -75,6 +77,7 @@ export const SLOW = [
   // 땅의 물:
   ['flow', flow],
   ['leak', leak],
+  /* 떠서 버틴 일을 먼저 센다. 힘이 다한 몸은 그 분에 물이 데려가고(drift), 태운 것은 그 분의 몸이 읽는다(live) */ ['swim', swim],
   ['drift', drift],
   ['wet', wet],
   // 바람과 받침:
@@ -82,8 +85,9 @@ export const SLOW = [
   ['blow', blow],
   // 불:
   ['burn', burn],
-  ['sear', sear],
   ['heat', heat],
+  ['vent', vent],
+  ['sear', sear],
   // 익고 탐:
   ['bake', bake],
   // 썩음:
@@ -96,7 +100,6 @@ export const SLOW = [
   // 물과 불: 몸이 식고 데고 젖는다
   ['chill', chill],
   ['slip', slip],
-  ['swim', swim],
   ['breath', breath],
   ['skin', skin],
   // 병과 짐승:
@@ -105,6 +108,7 @@ export const SLOW = [
 export const REACT = [
   ['slack', slack],
   ['fall', fall],
+  ['swim', swim],
   ['breath', breath],
   // 말과 사이:
   ['deed', deed],
@@ -112,12 +116,15 @@ export const REACT = [
   ['sever', sever],
   ['aside', aside],
   ['strain', strain],
+  ['slip', slip],
   ['harm', harm],
   ['carry', carry],
   // 물과 불:
   ['tip', tip],
   ['puddle', puddle],
   ['burn', burn],
+  /* 살을 다시 세기 앞에: 다시 세면 오른 만큼이 지워진다 */ ['reflex', reflex],
+  ['sear', sear],
   ['skin', skin],
   // 만들기와 자람:
   ['turn', turn],

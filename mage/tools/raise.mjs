@@ -13,6 +13,8 @@ import { wild, ground } from '../engine/test/kit4.js';
 import { load } from '../engine/0-land/load.js';
 import { boxOf, bounds } from '../engine/0-kernel/shape.js';
 import { changed, likesOf, stamp } from '../engine/test/stamp.js';
+import { pains } from '../engine/0-kernel/harm.js';
+import { clock, felt as drowse } from '../engine/0-kernel/sleep.js';
 import { apart, many, NOTCH, rough, skiesOf, weigh } from '../engine/2-mind/lore.js';
 const HOUR = 3600,
   DAY = 24 * HOUR,
@@ -32,8 +34,12 @@ const HOUR = 3600,
   /* 잠겨 보는 깊이(m). 두 배씩, 키를 넘을 때까지 */ DEPTHS = [0.1, 0.2, 0.4, 0.8, 1.6];
 /* 두 시간 내내 오간다 */ const WALK = Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } }));
 const r3 = (v) => Math.round(v * 1000) / 1000;
-// 몸이 느끼는 것 모두.
-const feel = (n) => ({ ...n.self.g, wet: n.self.wet, sick: n.self.sick, sleeps: n.self.asleep, hurt: Object.values(n.self.wounds).reduce((u, v) => u + v, 0) });
+// 몸이 느끼는 것 모두. 한 번의 느낌은 여덟 칸으로 어림하지만, 물려받는 것은 수없이 겪어 고르게 난 값이라 칸보다 곱다. 그 고른 값을 칸에 넣기 앞의 느낌에서 바로 읽는다
+const feel = (w, k) => {
+  const b = w.bench.own.bodies.read.of(k),
+    t = w.bench.own.time.read.now();
+  return { ...w.bench.from.feels.of(k), sleepy: drowse(b.g.sleepy, clock(b.key, (t % DAY) / HOUR, b.sun)), wet: w.bench.own.things.read.of(k).s.wet ?? 0, sick: b.sick, sleeps: b.asleep, hurt: pains(b) };
+};
 // 누우면 얼마 뒤에 잠들어 얼마나 자나 [초, 초]
 const nap = (T) => {
   const a = T.find(([, l]) => l.sleeps)?.[0],
@@ -76,8 +82,8 @@ export const make = (land, only) => {
   const wilds = (air, first, pool) => wild(null, { kinds: K.kinds, truth: B.kinds, ...(pool ? { ground: { soils: SOILS } } : {}), top: { first, start: air.t, turns: B.turns, why: { ...B.why }, ...(air.S ? { sky: B.sky } : {}) } });
   // 한 판. A 바탕(몸이면 { like: 'me', body, hurt }), B 곁(없으면 홀로) { like, n, s 속, fire 붙은 불 }. put 어떻게 놓나 { gap | over | under | hand 쥘 데 }
   // pool 고인 것 · deep 몸이 그만큼 들어가 있다 · air 그때의 하늘 { t, S, seed } · leave 이만큼 뒤에 떨어뜨린다
-  // 돌려주는 것: 바탕의 모습이 달라진 때 [[초, { 모습 }, { s 그때의 속, fire 그때의 불 }], …], 몸이면 느낌. sec 삼키는 데 든 초, no 하려던 몸짓이 안 됨, end 끝의 속, dim 어두워 안 보임
-  const trial = ({ a, b, put = {}, pool, deep, air = STILL, sec = 2 * HOUR, leave, step = 60, pose, does }) => {
+  // 돌려주는 것: 바탕의 모습이 달라진 때 [[초, { 모습 }, { s 그때의 속, fire 그때의 불 }], …], 몸이면 느낌. sec 삼키는 데 든 초, away 곁의 것이 옮겨지기 앞까지의 초, no 하려던 몸짓이 안 됨, end 끝의 속, dim 어두워 안 보임
+  const trial = ({ a, b, put = {}, pool, deep, air = STILL, sec = 2 * HOUR, leave, step = 60, fine, pose, does }) => {
     const F = [],
       S = [],
       at = (o, p) => {
@@ -96,17 +102,18 @@ export const make = (land, only) => {
         /* 몸이 그 위에 앉거나 눕는다. 몸이 먼저 거기 있으므로 물건은 밑에 놓인다 */ if (put.under) return [0, 0, 0];
         return [(ra.x ?? ra.r) + (rb.x ?? rb.r) + (put.gap ?? 0.1), 0, 0];
       },
-      side = b ? spot()[0] : 0;
-    if (b) at(b, spot());
+      /* 입을 것은 입어 본다. 견줄 것은 맨몸이다 */ on = b && put.on,
+      side = b && !on ? spot()[0] : 0;
+    if (b && !on) at(b, spot());
     /* 손이 닿을 만한 데 앉아서 지켜본다. 냄새는 가까이에서만 난다 */ const eye = me ? [0, deep ? -deep - 0.05 : 0, 0] : [0, 0, Math.max(ra.z ?? ra.r, b ? (size(b.like).z ?? size(b.like).r) : 0) + 0.5],
-      w = world([man(1, eye, { dir, ...(me ? { clad: WEAR } : { at: { pose: 'sit' } }), body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), ...(me && put.over ? [{ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: [0, 0.3, 0] } } }] : []), rest(1e7)]] }, { look: 1, seed: air.seed, ground: pond(pool, deep), think: () => 0, more: wilds(air, S, pool) }),
+      w = world([man(1, eye, { dir, ...(me ? { clad: on ? [{ kind: b.like, s: { ...b.s } }] : (a.clad ?? WEAR) } : { at: { pose: 'sit' } }), body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, ...a.body } })], F, { 1: [[...(does ?? []), ...(pose ? [{ act: { do: 'pose', pose, ...(put.under ? { at: [0, size(b.like).h, 0] } : {}) } }] : []), ...(me && put.over ? [{ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: [0, 0.3, 0] } } }] : []), rest(1e7)]] }, { look: 1, seed: air.seed, ground: pond(pool, deep), think: () => 0, more: wilds(air, S, pool) }),
       { own, sub } = w.bench,
       T = own.things.read,
       I = T.all().filter((o) => o.kind !== '사람' && o.at.worn === undefined).map((o) => o.k),
       t0 = own.time.read.now();
     if (air.S) own.sky.do.turn(air.S);
     [me ? null : a, b].filter(Boolean).forEach((o, i) => {
-      if (o.fire) own.fire.do.light({ ...o.fire, k: I[me && !i ? 0 : i], t: t0, from: 0 });
+      if (o.fire) own.fire.do.light({ ...o.fire, k: on ? T.worn(w.k(1))[0].k : I[me && !i ? 0 : i], t: t0, from: 0 });
     });
     if (a.hurt) own.bodies.do.hurt(w.k(1), 'arm', a.hurt);
     if (a.gasp) own.bodies.do.gasp(w.k(1), a.gasp, t0, 0);
@@ -117,7 +124,7 @@ export const make = (land, only) => {
         s = me ? null : w.bench.sense.round(w.k(1)),
         /* 달라져 딴것이 되었으면 그 자리에 있는 것이 그것이다 */ o = me ? null : (s.things.find((x) => (x.i !== undefined ? x.i === 0 && x.like === undefined : x.like === a.like && Math.abs(x.p[0]) < 0.5)) ?? s.things.find((x) => x.i === undefined && !(b && x.like === b.like && Math.abs(x.p[0] - side) <= Math.abs(x.p[0])) && Math.abs(x.p[0]) < 0.3 && Math.abs(x.p[2]) < 0.3)),
         /* 가려서 안 보이는 것은 없어진 것이 아니다. 앞에 본 대로 둔다 */ hid = !me && !o && !!T.of(I[0]),
-        l = me ? { ...feel(n), ...(own.bodies.read.of(w.k(1)).alive ? {} : { dead: 1 }) } : o ? { ...(o.look ?? {}), ...(o.like !== undefined && o.like !== a.like ? { as: o.like } : {}) } : hid ? (out.at(-1)?.[1] ?? {}) : { gone: 1 },
+        l = me ? { ...feel(w, w.k(1)), ...(own.bodies.read.of(w.k(1)).alive ? {} : { dead: 1 }) } : o ? { ...(o.look ?? {}), ...(o.like !== undefined && o.like !== a.like ? { as: o.like } : {}) } : hid ? (out.at(-1)?.[1] ?? {}) : { gone: 1 },
         k = JSON.stringify(l),
         f = !me && own.fire.read.of(I[0]);
       out.dim = hid ? 1 : 0;
@@ -126,12 +133,19 @@ export const make = (land, only) => {
       return !!(l.gone || l.dead);
     };
     note();
-    for (let t = 0; t < sec; t += step) {
+    /* fine 이면 처음에는 1초씩 보고, 지난 때의 열에 하나씩 걸음을 늘린다. 닿자마자 오는 것은 몇 초에 온다 */ for (let t = 0, d = 0; t < sec; t += d) {
+      d = Math.min(fine ? Math.max(1, Math.min(step, Math.floor(t / 10))) : step, sec - t, leave > t ? leave - t : Infinity);
       if (leave === t && b) {
-        /* 떨어뜨린다. 깔고 있던 것에서는 몸이 옮겨 앉는다 */ const o = T.of(put.under ? w.k(1) : I.at(-1));
+        /* 떨어뜨린다. 깔고 있던 것에서는 몸이 옮겨 앉는다 */ const o = on ? T.worn(w.k(1))[0] : T.of(put.under ? w.k(1) : I.at(-1));
         if (o) sub.submit([['things.move', o.k, o.n, o.at, put.under ? { p: [0, 0, 3], q: T.at(o.k, own.time.read.now()).q } : { p: [FAR, 0, 0], q: [0, 0, 0, 1] }]], 0);
       }
-      w.run(step);
+      /* 다 타서 없어진 것은 옮겨진 것이 아니다 */ const spot1 = () => (T.of(I[0]) ? T.at(I[0], own.time.read.now()).p : null),
+        p0 = put.gap && !(leave <= t) && spot1();
+      w.run(d);
+      /* 곁에 두고 재는 동안 그것이 바람이나 물에 옮겨지면 거기까지만 그만큼 떨어져 있은 것이다 */ if (p0 && ((p) => p && Math.hypot(p[0] - p0[0], p[2] - p0[2]) > 0.1)(spot1())) {
+        out.away = t;
+        break;
+      }
       const u = me && w.did(1).find((d) => d.do === 'gulp');
       /* 못 삼켰으면 삼킨 것이 아니다 */ if (u && !u.no && u.n > 0) Object.assign(out, { sec: u.sec, n: Math.round(u.n * 100) / 100 });
       if (note()) break;
@@ -167,7 +181,9 @@ export const make = (land, only) => {
           t2 = T.find((t) => t > t1 && valueAt(N, t) !== to);
         L.push({ what: n, to, ...(A ? { else: valueAt(A, t1) } : {}), after: t1 - from, stays: (t2 ?? sec) - t1, ...(t2 === undefined ? { open: 1 } : {}) });
       } else {
-        /* 없어졌거나 숨졌으면 거기까지만 잰다 */ const end = Math.min(...[alone ?? [], near].map((r) => r.find(([t, l]) => t > from && (l.gone || l.dead))?.[0] ?? sec), sec),
+        /* 없어졌거나 숨졌으면 거기까지만 잰다. 느낌이 끝(0 · 100)에 닿으면 그 뒤로는 얼마나 더인지 모르므로 거기까지만 잰다 */ const v0 = valueAt(N, from),
+          full = near[0][1].hunger !== undefined && n !== 'wet' && n !== 'sleeps' ? N.find(([t, v]) => t > from && ((v >= 99.5 && v0 < 99) || (v <= 0.5 && v0 > 1)))?.[0] : undefined,
+          end = Math.min(...[alone ?? [], near].map((r) => r.find(([t, l]) => t > from && (l.gone || l.dead))?.[0] ?? sec), full ?? sec, sec),
           H = (end - from) / HOUR,
           d = (S) => (valueAt(S, end) - valueAt(S, from)) / H,
           r = H > 0 ? d(N) - (A ? d(A) : 0) : 0;
@@ -175,6 +191,24 @@ export const make = (land, only) => {
       }
     }
     return L;
+  };
+  // 한 번에 하는 일: 바로 온 것(l)은 홀로와 가장 달라진 때까지, 마저 오거나 도로 풀리는 것(late)은 그때부터 끝까지. 사는 동안에도 달라지던 것이 멎거나 도로 가면 돌아보고, 한 시간이면 돌아본다(2-mind/trust.js)
+  const crest = (alone, near, sec) => {
+    const l = [],
+      late = [],
+      end = near.find(([, o]) => o.dead)?.[0] ?? sec,
+      T = [...new Set([...alone, ...near].map(([t]) => t))].filter((t) => t > 0 && t <= end).sort((a, b) => a - b);
+    for (const n of Object.keys(near[0][1]).sort()) {
+      if (n === 'sleeps' || typeof near[0][1][n] !== 'number') continue;
+      const A = series(alone, n),
+        N = series(near, n),
+        far = (t) => valueAt(N, t) - N[0][1] - valueAt(A, t) + A[0][1],
+        at = T.filter((t) => t <= HOUR).reduce((a, t) => (Math.abs(far(t)) > Math.abs(far(a)) + 1e-9 ? t : a), T[0]);
+      if (at === undefined) continue;
+      if (Math.abs(far(at)) > 1e-9) l.push({ what: n, rate: r3((far(at) * HOUR) / at), for: at });
+      if (end > at && Math.abs(far(end) - far(at)) > 1e-9) late.push({ what: n, rate: r3(((far(end) - far(at)) * HOUR) / (end - at)), for: end - at });
+    }
+    return { l, late };
   };
   // 오래 있으면 그제야 오는 것: 처음 동안(from)에는 홀로와 다르지 않다가 나중에 달라지는 느낌 [{ what, at 몇 초 뒤부터, rate 그때부터 한 시간에 }]
   const turn = (alone, near, sec, from) => {
@@ -247,14 +281,14 @@ export const make = (land, only) => {
         for (const o of T) out.push({ h: now.h, sky: a, ...nap(o) });
         continue;
       }
-      const G = ks.map((k) => feel(w.bench.sense.near(k)));
+      const G = ks.map((k) => feel(w, k));
       w.run(HOUR);
       const z = eye();
-      out.push({ ...now, sky: Object.fromEntries(Object.keys(a).map((n) => [n, r3((a[n] + z[n]) / 2)])), l: ks.map((k, i) => ((n) => Object.fromEntries(Object.keys(n).map((g) => [g, r3(n[g] - G[i][g])])))(feel(w.bench.sense.near(k)))) });
+      out.push({ ...now, sky: Object.fromEntries(Object.keys(a).map((n) => [n, r3((a[n] + z[n]) / 2)])), l: ks.map((k, i) => ((n) => Object.fromEntries(Object.keys(n).map((g) => [g, r3(n[g] - G[i][g])])))(feel(w, k))) });
     }
     return out;
   };
-  return { K, B, IN, heavens, size, groups, trial, tell, turn, hand, soaks };
+  return { K, B, IN, WEAR, heavens, size, groups, trial, tell, crest, turn, hand, soaks };
 };
 // 여러 날을 산 것을 겪은 하늘 몇으로 줄인다. 하늘의 칸마다의 무게는 그 칸이 다를 때 몸에 얼마나 다르더라에서 센다(weigh)
 // 가장 다른 것끼리 골라 놓고 저마다 가까운 데에 모은다. { skies [{ sky, runs 몇 시간 }], weigh, days 살아 본 날들의 시간마다 몇째 하늘, body 맨몸의 줄, near 하늘마다 가장 그 하늘다운 때 }
@@ -380,7 +414,7 @@ const total = (x) => (x.rate * x.for) / HOUR,
   },
   avg = (R, k) => ((X) => (X.length ? Math.round((100 * X.reduce((s, v) => s + v, 0)) / X.length) / 100 : undefined))(R.filter((r) => !r.no).map((r) => r[k]).filter((v) => v !== undefined));
 // 여러 판을 줄 하나로. ok 된 판의 수(다 됐으면 안 적는다)
-const row = (R, x) => {
+export const row = (R, x) => {
   const ok = R.filter((r) => !r.no),
     late = level(R, 'late'),
     turn = turns(R),
@@ -499,7 +533,7 @@ export const work = (Q, S, A, near) => {
   const flesh = (i, body = BODY) => Object.fromEntries(Object.entries(body).map(([g, v], j) => [g, i ? v + (((i * 7 + j * 3) % 5) - 2) * 5 : v])),
     me = (i, x) => ({ like: 'me', body: { ...flesh(i), ...x } });
   // 내 몸에 대 본다. 삼키기 · 곁에 앉기 · 그 위에 눕기 · 덮고 눕기 · 그 속에 들어가 있기
-  const body = (i, n, was) => {
+  const body = (i, n, was, just) => {
     const b = S[i],
       out = [],
       flows = R.K.kinds[b.like].flows,
@@ -512,11 +546,12 @@ export const work = (Q, S, A, near) => {
         out.push({ x, ...r });
         return r;
       };
-    do1({ b: i, do: 'gulp' }, () => {
-      const o = { a: me(n), air: A.day(n), pose: 'stand', sec: HOUR + LONG, step: 120, ...(soak ? { pool: b.like } : {}) },
+    if (just !== 'stay') do1({ b: i, do: 'gulp' }, () => {
+      const o = { a: me(n), air: A.day(n), pose: 'stand', sec: HOUR + LONG, step: 60, ...(soak ? { pool: b.like } : {}) },
         T = R.trial({ ...o, ...(soak ? {} : { b, put: { gap: 0.1 } }), does: flows ? [{ act: { do: 'gulp', what: { p, like: b.like }, n: 0.5 } }] : [{ act: { do: 'join', how: 'grip', what: { p, like: b.like }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: b.like }, n: 1 } }] });
-      /* 삼킨 것은 한 시간이 지난 뒤에도 마저 온다 */ return T.no || !T.sec ? { no: 1 } : { n: T.n, sec: T.sec, l: R.tell(base(o), T, HOUR), late: R.tell(base(o), T, HOUR + LONG, HOUR), dead: T.at(-1)[1].dead };
+      /* 삼킨 것은 한 시간이 지난 뒤에도 마저 온다 */ return T.no || !T.sec ? { no: 1 } : { n: T.n, sec: T.sec, ...R.crest(base(o), T, HOUR + LONG), dead: T.at(-1)[1].dead };
     });
+    if (just === 'gulp') return out;
     if (soak) {
       /* 깊이마다 자세마다 그 속에 있어 본다 */ for (const deep of DEPTHS)
         for (const pose of ['stand', 'sit', 'lie'])
@@ -529,13 +564,16 @@ export const work = (Q, S, A, near) => {
     }
     /* 처음 동안(from)의 것, 밤새 있으면 그제야 오는 것(turn), 있다가 떠난 뒤에 오는 것(late) */ const stay = (x, pose, put, from) =>
       do1({ b: i, ...x }, () => {
-        /* 누우면 저녁의 몸으로 하룻밤을 난다 */ const q = { a: pose === 'lie' ? { like: 'me', body: flesh(n, EVE) } : me(n), air: A.night(n), pose, sec: NIGHT, step: 300 },
+        /* 누우면 저녁의 몸으로 하룻밤을 난다 */ const q = { a: { ...(pose === 'lie' ? { like: 'me', body: flesh(n, EVE) } : me(n)), ...(put.on ? { clad: [] } : {}) }, air: A.night(n), pose, sec: NIGHT, step: 300, fine: 1 },
           T = R.trial({ ...q, b, put });
         if (T.no) return { no: 1 };
         const alone = base(q),
+          /* 그만큼 떨어져 있은 동안 */ on = Math.min(from, T.away ?? from),
           G = R.trial({ ...q, b, put, sec: from + LONG, leave: from });
-        return { stay: from, l: R.tell(alone, T, from), turn: R.turn(alone, T, NIGHT, from), late: R.tell(alone, G, from + LONG, from), dead: T.at(-1)[1].dead, ...(pose === 'lie' ? nap(T) : {}) };
+        return { stay: from, l: R.tell(alone, T, on), turn: T.away > from || T.away === undefined ? R.turn(alone, T, T.away ?? NIGHT, from) : [], late: G.away === undefined ? R.tell(alone, G, from + LONG, from) : [], dead: T.at(-1)[1].dead, ...(pose === 'lie' ? nap(T) : {}) };
       });
+    /* 몸에 닿은 채로도 있어 본다. 아무 일이 없어도 겪은 것이다. 입고 사는 것이면 입은 것과 맨몸도 견준다 */ stay({ gap: 0 }, 'sit', { gap: 0 }, HOUR);
+    if (R.WEAR.some((q) => q.kind === b.like)) stay({ worn: 1 }, 'sit', { on: 1 }, HOUR);
     for (let gap = 0.4; gap < 7; gap *= 2) {
       const r = stay({ gap }, 'sit', { gap }, HOUR);
       /* 아무것도 안 느껴지는 데까지 */ if (r && !r.turn.length && !r.l.some((x) => Math.abs(total(x)) >= FEEL)) break;
@@ -669,8 +707,9 @@ const main = async ([land, how, ...rest]) => {
         skies,
         days,
         things: [...P('a'), ...S.flatMap((q, i) => (q.pair ? chunks(S).flatMap((_, c) => past(`t${i}_${c}`, n).flatMap(met)) : []))],
-        body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.l.length || r.late || r.turn || r.sleep),
+        body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.gap === 0 || r.worn || r.l.length || r.late || r.turn || r.sleep),
         hands: P('p'),
+        /* 겪던 몸이 늘 입고 있던 것 */ wear: [...new Set(R.WEAR.map((q) => q.kind))],
         law: { ...(how === 'all' ? { all: 1 } : {}), things: law, body: law },
       };
     /* 모습의 칸마다의 무게: 그 칸이 다를 때 삼키고 곁에 있고 대어 본 일이 얼마나 다르더라 */ out.weigh = {
@@ -678,7 +717,7 @@ const main = async ([land, how, ...rest]) => {
         x: rough(l),
         g: l.g,
         y: Object.fromEntries([
-          ...out.body.filter((r) => r.b === i && !r.no && r.deep === undefined).flatMap((r) => [...r.l, ...(r.late ?? []).map((x) => ({ ...x, what: 'late ' + x.what }))].map((x) => [`${r.do ?? r.gap ?? (r.under ? 'u' : 'o')} ${x.what}`, Math.max(-100, Math.min(100, total(x))) / 100])),
+          ...out.body.filter((r) => r.b === i && !r.no && r.deep === undefined).flatMap((r) => [...r.l, ...(r.late ?? []).map((x) => ({ ...x, what: 'late ' + x.what }))].map((x) => [`${r.do ?? r.gap ?? (r.under ? 'u' : r.worn ? 'c' : 'o')} ${x.what}`, Math.max(-100, Math.min(100, total(x))) / 100])),
           ...out.body.filter((r) => r.b === i && r.no).map((r) => [`${r.do ?? (r.under ? 'u' : 'o')} 안 됨`, 1]),
           ...(S[i].pair ? out.things.filter((r) => r.b !== undefined && r.a === i && r.then).map((r) => [`${r.b} ${JSON.stringify(r.put)}`, 0.2]) : []),
         ]),

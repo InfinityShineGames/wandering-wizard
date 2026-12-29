@@ -1,6 +1,7 @@
 // 땅에 대해 믿는 것. 처음 땅에서 달라진 것을 본 칸만 따로 적는다. 다시 보았는데 처음과 같으면 지운다. 못 본 사람은 처음대로 믿는다
 import { heightAt } from '../0-land/height.js';
 import { WADE } from '../0-kernel/grid.js';
+import { lean } from '../0-kernel/rub.js';
 export const make = (known) => {
   const { ground } = known,
     { N, C } = ground,
@@ -21,7 +22,7 @@ export const make = (known) => {
     wet = (m, c) => m.land?.[c]?.[0] ?? Math.max(0, ground.water[c]);
   // 길을 바꾸는 칸만: 높이가 다르거나, 건널 수 있는 깊이를 넘나들었다
   const bars = (m) => Object.keys(m.land ?? {}).filter((c) => m.land[c][1] !== null || m.land[c][0] / 100 > WADE !== ground.water[c] / 100 > WADE).map(Number);
-  return {
+  const api = {
     size: 2 * half,
     cellOf,
     mid,
@@ -47,6 +48,8 @@ export const make = (known) => {
       for (const q of [c, c + 1, c + N, c + N + 1]) L[q] = cm(m, q);
       return heightAt(ground, x, z, L);
     },
+    // 믿는 땅의 기울기. 걷는 법칙이 참 땅에서 재는 그 식이다: 딛은 땅 칸과 그 이웃으로
+    tilt: (m, x, z) => lean((a, b) => api.y(m, a, b), ...mid(cellOf(x, z)), C),
     deep: (m, x, z) => {
       const c = cellOf(x, z);
       return c < 0 ? 0 : wet(m, c) / 100;
@@ -65,4 +68,5 @@ export const make = (known) => {
       return S;
     },
   };
+  return api;
 };

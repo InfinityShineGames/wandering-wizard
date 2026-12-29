@@ -10,12 +10,12 @@ const /* 물이 열을 나르는 빠르기(W/m·도, 공학 표) · 얹은 천�
 export const make = ({ things, joins, bodies, known, truth }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat],
-    plain = (m) => ({ lead: m?.lead ?? 0.2, c: m?.c ?? 1000, dens: m?.dens ?? 1000, visc: m?.visc }),
+    plain = (m) => ({ lead: m?.lead ?? 0.2, c: m?.c ?? 1000, dens: m?.dens ?? 1000 }),
     EARTH = plain(truth.mats[truth.ground?.mat]);
   // 열에 대한 물성. 머금은 물의 부피만큼 열이 잘 지난다
   const of = (o) => {
     const m = mat(o),
-      /* 1도 데우는 열은 섞을 때와 데울 때가 하나다: 든 물까지 마른 무게로 나눈 것 */ p = { ...plain(m), c: things.warmth(o.k) / Math.max(1e-9, things.dry(o.k)) },
+      /* 1도 데우는 열은 섞을 때와 데울 때가 하나다: 든 물까지 마른 무게로 나눈 것 */ p = { ...plain(m), visc: things.visc(o.k), c: things.warmth(o.k) / Math.max(1e-9, things.dry(o.k)) },
       /* 섞여 들어간 물도 머금은 물과 같이 열을 나른다 */ w = (o.s.wet ?? 0) * (m.sip ?? 0) + (o.of ? Math.max(0, things.mix(o).sap - things.mix(o.kind).sap) : 0);
     return w ? { ...p, lead: p.lead + (WET * w * p.dens) / 1000 } : p;
   };
@@ -49,7 +49,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
         const [n, h] = X[j],
           [p, q] = [X[(j + 1) % 3], X[(j + 2) % 3]].sort((x, y) => y[1] - x[1]),
           cut = p[1] > 2 * q[1] ? [-2 / 3, 0, 2 / 3] : [0];
-        for (const s of [1, -1]) for (const c of cut) L.push({ a: b.c.map((v, i) => v + n[i] * h * s + p[0][i] * p[1] * c), n: n.map((v) => v * s), d: h, S: (4 * p[1] * q[1] * r) / cut.length });
+        for (const s of [1, -1]) for (const c of cut) L.push({ a: b.c.map((v, i) => v + n[i] * h * s + p[0][i] * p[1] * c), n: n.map((v) => v * s), d: h, /* 위아래로 걸친 만큼의 반 */ e: (Math.abs(p[0][1]) * p[1]) / cut.length + Math.abs(q[0][1]) * q[1], S: (4 * p[1] * q[1] * r) / cut.length });
       }
     });
     return L;
@@ -96,7 +96,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
       const K = kinds[q.kind],
         all = K.fill ?? 1;
       if (things.form(q.k).flows) {
-        if (mat(q).boils) continue;
+        if (things.visc(q.k) !== undefined) continue;
         const g = mound(q, own, Math.max(1e-6, top));
         if (g?.over) over.push({ k: q.k, gap: 0, thick: g.over, fill: all });
         else for (const b of g ? [g.box] : things.boxes(q.k, t)) near.push({ k: q.k, b, fill: all });

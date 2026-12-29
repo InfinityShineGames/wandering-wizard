@@ -2,15 +2,15 @@
 import { fit, limb } from './might.js';
 import { ln } from './num.js';
 const sqrt = Math.sqrt;
-// 그 부위가 반쯤 상하는 세기(J). 머리는 이마 쪽 머리뼈에 금이 가는 22 ~ 24J(Verschueren 등, PubMed 17970621). 나머지는 옛 harm.js, 잠정
-export const TOUGH = { head: 23, body: 90, arm: 40, leg: 70 },
+// 어른(63kg)의 그 부위가 반쯤 상하는 세기(J). 닮은꼴이면 같은 살과 뼈 1kg이 버티는 세기는 같으므로 몸무게를 따른다(다친 값을 몸집에 맞춰 옮길 때 쓰는 길이의 세제곱). 머리는 이마 쪽 머리뼈에 금이 가는 22 ~ 24J(Verschueren 등, PubMed 17970621). 나머지는 옛 harm.js, 잠정
+const TOUGH = { head: 23, body: 90, arm: 40, leg: 70 },
   /* 몸무게 가운데 그 부위의 몫(Dempster 1955) */ SHARE = { head: 0.08, body: 0.5, arm: 0.1, leg: 0.32 };
 // 숨이 멎는 만큼 · 일어서지 못하는 앓음. 옛 harm.js hurt.js, 잠정
 export const FATAL = 0.9,
   DOWN = 66,
   /* 살이 눌렸다 되돌아오며 삼키는 세기: 그 부위가 반쯤 상하는 세기의 이만큼. 이보다 약한 매는 거의 다 삼키고 센 매는 거의 못 삼킨다. 사이에 끊기는 데가 없어, 약한 매도 거듭 맞으면 쌓인다. 옛 엔진이 0.15 밑의 상처를 버리던 자리(0.15 ÷ 0.85), 잠정 */ SPRINGY = 0.18,
   /* 이보다 얕은 상처의 앓음은 상처만큼 옅다 */ SLIGHT = 0.15;
-export const dent = (part, J) => ((J / (TOUGH[part] + J)) * J * J) / (J * J + SPRINGY * SPRINGY * TOUGH[part] * TOUGH[part]),
+export const dent = (part, J, kg) => ((T) => ((J / (T + J)) * J * J) / (J * J + SPRINGY * SPRINGY * T * T))((TOUGH[part] * kg) / 63),
   pile = (w = 0, v = 0) => 1 - (1 - w) * (1 - v);
 export const vital = (W) => Math.max(W.head ?? 0, W.body ?? 0),
   limbs = (W) => Math.max(W.arm ?? 0, W.leg ?? 0);
@@ -19,6 +19,14 @@ export const illOf = (W) => {
   const v = vital(W);
   return Math.max(v ? Math.min(96, 12 * Math.min(1, v / SLIGHT) + 92 * v * v + 34 * v) : 0, 40 * limbs(W));
 };
+// 부위마다 상한 몫 0 ~ 1
+export const partsOf = (b) => Object.fromEntries(Object.entries(b.wounds).map(([n, v]) => [n, v / 100]));
+// 상한 데의 앓음 가운데 아직 안 가신 만큼 0 ~ 100
+export const throbs = (b) => Math.min(b.sick, illOf(partsOf(b)));
+// 지금 살이 상하고 있는 부위마다 가장 아픈 만큼 [0 ~ 100, …]
+export const sites = (b) => Object.values(Object.values(b.sear ?? {}).reduce((o, x) => ({ ...o, [x.w]: Math.max(o[x.w] ?? 0, 100 * x.p) }), {}));
+// 지금 아픈 만큼 0 ~ 100. 있는 동안 줄곧이다
+export const pains = (b) => Math.max(throbs(b), ...sites(b));
 // 부딪힌 둘 가운데 내가 삼키는 몫. 무른 쪽이 눌리며 삼킨다. 맞은 것이 천이면 천이 삼키고 돌이면 내가 삼킨다
 export const share = (mine, other) => other / (other + mine);
 // 살이 상하는 데 드는 몫. mine 살이 버티는 압력, other 저쪽이 누르는 압력. 무른 쪽이 눌리며 삼키고, 살보다 약하게 누르는 것에는 눌렸다 도로 펴진다(품는 세기는 압력의 제곱을 따른다)
@@ -28,8 +36,10 @@ export const soaks = (mine, other) => {
 };
 // 같은 세기라도 좁게 닿으면 깊이 상한다. A 닿은 넓이(m²). 상처는 세기 ÷ 닿은 데의 너비를 따른다(둔탁한 총알과 몽둥이로 잰 Sturdivan 의 Blunt Criterion). 1이 되는 데는 주먹이 닿는 넓이(6 × 12cm), 부위의 너비보다 넓게 닿지는 못한다
 export const keen = (A) => sqrt(0.0072 / Math.max(1e-6, Math.min(0.05, A)));
-// 몸의 어디인가. h 발에서 잰 높이 ÷ 키, side 가운데에서 옆으로 벗어난 만큼(m)
-export const partAt = (h, side = 0) => (h > 0.87 ? 'head' : h < 0.47 ? 'leg' : side > 0.17 && h < 0.85 ? 'arm' : 'body');
+// 몸의 어디인가. h 발에서 잰 높이 ÷ 키, side 가운데에서 옆으로 벗어난 만큼(m) · 몸의 막대는 머리에서 접히지 않은 데까지다. 그 밑끝이 선 키의 어디인가(선 몸 0, 앉은 몸은 엉덩이)
+export const HIP = 0.47;
+export const lowOf = ([a, b], tall) => Math.max(0, 1 - sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) + (b[2] - a[2]) * (b[2] - a[2])) / tall);
+export const partAt = (h, side = 0) => (h > 0.87 ? 'head' : h < HIP ? 'leg' : side > 0.17 && h < 0.85 ? 'arm' : 'body');
 // 판의 가운데를 누를 때의 뻣뻣함(N/m). 네 귀퉁이가 받친 네모판 7.9Et³/L²(L 은 span 의 두 배). th 두께, span 휘는 데의 반 너비. Timoshenko 의 판
 export const plateOf = ({ stiff, th, span }) => (2 * stiff * th * th * th) / (span * span);
 // 부딪힘처럼 눈 깜짝할 새의 힘은 천천히 누르는 힘의 이만큼까지 버틴다. 금은 힘이 걸린 동안 조금씩 자라므로, 시험이 30초에 재는 세기보다 1ms 에는 더 세다(3만 배 빠르기의 25제곱근). 잠정
@@ -61,14 +71,15 @@ export const shards = ({ E, splits, th, vol }) => {
   const x = 1 + (splits ? (RENDS * Math.max(0, E)) / (2 * sqrt(vol / th) * th * splits) : 0);
   return Math.max(2, x * x);
 };
-// 두 다리가 굽히며 삼키는 일(J). 어른이 다치지 않고 뛰어내리는 높이가 1.2m쯤이라 제 무게 63kg으로 740J이다. 잠정. 다리의 힘과 길이를 따르고 다친 만큼 준다
-export const legs = (b) => 740 * fit(b) * (b.tall / 1.7) * limb(b, 'leg');
-// 높이 h 에서 떨어진 몸의 부위마다 받는 세기. pose 선 몸은 발부터, 누운 몸은 온몸으로 닿는다. load 진 것까지의 무게, bent 다리가 삼키는 일(깨어 서 있을 때만)
-export const plunge = (kg, h, pose, { load = kg, bent = 0 } = {}) => {
+// 두 다리가 굽히며 삼키는 일(J). 어른이 다치지 않고 뛰어내리는 높이가 1.2m쯤이라 제 무게 63kg으로 740J이다. 잠정. 다리의 힘과 길이를 따르고 다친 만큼 준다. up 다리의 쪽으로 밀리는 몫, low 벌써 접힌 만큼
+export const legs = (b, up, low) => 740 * fit(b) * (b.tall / 1.7) * limb(b, 'leg') * Math.max(0, up) * Math.max(0, 1 - low / HIP);
+// 높이 h 에서 떨어진 몸의 부위마다 받는 세기. low 곧은 몸의 밑끝(lowOf), 누웠으면 없다: 온몸이 저마다 닿는다. 곧은 몸은 먼저 닿는 데가 그 위의 무게를 다 받는다. load 진 것까지의 무게, bent 다리가 삼키는 일
+export const plunge = (kg, h, { low, load = kg, bent = 0 } = {}) => {
   const E = (part, m, W = kg) => W * SHARE[part] * 9.8 * Math.max(0, m),
     /* 다리가 다 삼키는 높이. 무거운 짐을 지면 그만큼 낮다 */ land = bent / (load * 9.8);
-  if (pose === 'stand' || pose === 'sit') return { leg: E('leg', h - land, load), body: E('body', (h - 2 * land) * 0.3, load), head: E('head', (h - 3 * land) * 0.3) };
-  return { body: E('body', h * 0.5), head: E('head', h), leg: E('leg', h * 0.3), arm: E('arm', h) };
+  if (low === undefined) return { body: E('body', h * 0.5), head: E('head', h), leg: E('leg', h * 0.3), arm: E('arm', h) };
+  if (partAt(low) === 'leg') return { leg: E('leg', h - land, load), body: E('body', (h - 2 * land) * 0.3, load), head: E('head', (h - 3 * land) * 0.3) };
+  return { body: (load - kg * SHARE.leg) * 9.8 * h * 0.5, leg: E('leg', h * 0.3), head: E('head', h * 0.3) };
 };
 // 받침 하나 없이 얹힌 무게(N)를 몸이 버티는 만큼. 제 몸무게의 한 배 반까지는 숨을 쉰다. 잠정
 export const bears = (kg) => 1.5 * kg * 9.8;

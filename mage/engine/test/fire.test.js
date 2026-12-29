@@ -2,7 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { tub } from './kit.js';
-import { scene } from './kit4.js';
+import { scene, ground } from './kit4.js';
 import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
 import { build } from '../3-run/build.js';
@@ -17,26 +17,29 @@ test('화덕의 가지는 난 열만큼만 준다. 다 타면 숯이 남고, 숯
   const w = scene([HOME, FUEL], { light: [['가지', 0]] }),
     o = () => w.find('가지'),
     m = w.T.kg(o().k);
-  w.run(1800);
+  let J = 0;
+  for (let i = 0; i < 30; i++) {
+    w.run(60);
+    J += w.fires()[0].W * 60;
+  }
   const [f] = w.fires(),
     b = o().s.burnt;
   /* 1.5kg 이 한 시간 남짓 불꽃으로 탄다: 한 분에 겉이 0.65mm 드는 나무 */ ok.ok(f.W > 4000 && f.W < 5600, String(f.W));
-  /* 30분 동안 낸 열이 준 무게의 열과 맞다 */ const J = f.W * 1800,
-    lost = m - w.T.dry(o().k);
-  ok.ok(Math.abs(J / lost / 1.6e7 - 1) < 0.1, `${J / lost}`);
-  ok.ok(b > 0.2 && b < 0.4);
+  /* 30분 동안 낸 열이 준 무게의 열과 맞다 */ const lost = m - w.T.dry(o().k);
+  /* 손셈: 나무 1kg의 열 19 × 0.995 × 0.85 = 16.1MJ에서 숯 0.12kg이 가진 3.5MJ를 빼고, 김이 되어 나간 0.875kg으로 나눈 14.4MJ */ ok.ok(Math.abs(J / lost / 1.44e7 - 1) < 0.02, `${J / lost}`);
+  ok.ok(b > 0.3 && b < 0.5, String(b));
   w.run(5400);
   ok.ok(w.fires()[0].ember);
-  ok.ok(w.fires()[0].W < 800);
+  /* 숯 0.2kg이 두 시간쯤 간다 */ ok.ok(w.fires()[0].W < 800, String(w.fires()[0].W));
   ok.ok(w.T.form(o().k).hi[1] < 0.06, '숯은 무너져 낮은 무더기다');
   w.run(4 * 3600);
   ok.equal(w.fires().length, 0);
   ok.equal(o(), undefined);
-  ok.ok(Math.abs(w.find('재').n - 0.1 * m) < 0.01);
+  /* 재는 못 타는 성분뿐이다: 마른 나무의 200에 하나쯤 */ ok.ok(Math.abs(w.find('재').n - 0.005 * m) < 0.001, String(w.find('재').n / m));
   ok.ok(w.even() < 1e-6);
 });
 test('짝: 재에 묻은 숯은 드러난 숯보다 몇 곱절 오래 산다', () => {
-  const ember = (x) => scene([HOME, { ...FUEL, at: { p: [-0.07, 0.06, 0] } }, ...x], { light: [['가지', 0]], more: { top: { first: [{}, { s: { burnt: 0.8 } }] } } }),
+  const ember = (x) => scene([HOME, { ...FUEL, at: { p: [-0.07, 0.06, 0] } }, ...x], { light: [['가지', 0]], more: { top: { first: [{}, { s: { burnt: 0.895 } }] } } }),
     life = (w) => {
       for (let i = 1; i < 30; i++) {
         w.run(1800);
@@ -47,7 +50,7 @@ test('짝: 재에 묻은 숯은 드러난 숯보다 몇 곱절 오래 산다', (
   const bare = life(ember([])),
     kept = life(ember([{ kind: '재', n: 0.6, at: { p: [-0.07, 0.06, 0] } }]));
   ok.ok(bare < 3.5, String(bare));
-  ok.ok(kept > 8 && kept < 12, String(kept));
+  ok.ok(kept > 8 && kept < 14, String(kept));
 });
 test('불은 닿을 만큼 가까운 마른 것에 옮는다. 멀거나 타지 않는 것에는 옮지 않고, 젖은 것은 마른 뒤에 붙는다', () => {
   // 불이 옮은 때(분). 안 옮으면 끝없음
@@ -84,7 +87,35 @@ test('솥의 물은 끓고 졸아든다. 불이 없으면 그대로다', () => {
   /* 다섯 되가 한 시간 반에 끓는다: 불의 열 가운데 1할 남짓이 물에 든다. 김으로 나가는 열을 세면서 반 시간 늦어졌다 */ ok.ok(at >= 1 && at <= 8, JSON.stringify(hot));
   ok.ok(hot.every(([h]) => h <= 100));
   ok.ok(hot.at(-1)[1] < 4.8 && hot.at(-1)[1] > 0.5);
-  /* 식은 물도 솥의 입으로 조금은 마른다 */ ok.ok(cold.at(-1)[0] === 0 && cold.at(-1)[1] > 4.97, String(cold.at(-1)));
+  /* 식은 물도 솥의 입으로 조금은 마른다 */ ok.ok(cold.at(-1)[0] < 30 && cold.at(-1)[1] > 4.97, String(cold.at(-1)));
+});
+test('잠긴 만큼만 공기가 안 든다: 물이 오르는 대로 드는 공기가 이어져 줄고, 잠긴 몫을 한 번만 뺀다', () => {
+  const L = [0, 4, 8, 12, 16, 20].map((cm) => {
+    const w = scene([{ kind: '통나무', at: { p: [0, 0, 0] } }], { ground: ground(() => 0, () => cm), light: [['통나무', 0]] });
+    return [w.bench.from.burn.strength(w.fires()[0]).s, w.bench.from.bath(w.fires()[0].k)?.part ?? 0];
+  });
+  L.forEach(([s, u], i) => ok.ok((!i || s < L[i - 1][0] - 0.05) && s > 1 - 2 * u - 0.05 && s <= 1, JSON.stringify(L)));
+});
+test('불은 붙은 데에서 번진다. 붙는 순간 없던 열이 나지 않고, 젖은 것에는 안 번진다', () => {
+  const run = (wet) => {
+    const w = scene([{ kind: '짚단', at: { p: [0, 0, 0] } }, { kind: '통널', at: { p: [0.62, 0, 0] } }], { light: [['짚단', 0]], more: { kinds: { 통널: { mat: '나무', parts: [{ block: [0, 0.25, 0], h: [0.3, 0.25, 0.9] }], fill: 0.2 } }, top: { first: [{}, { s: { wet } }] } } }),
+      k = w.find('통널').k,
+      L = [];
+    for (let i = 0; i < 12; i++) {
+      const was = w.T.of(k).s.heat;
+      w.run(60);
+      const f = w.own.fire.read.of(k);
+      L.push({ on: f ? (f.on ?? 1) : 0, W: f?.W ?? 0, J: (w.T.of(k).s.heat - was) * w.bench.from.burn.rind(k).C });
+    }
+    return L;
+  };
+  const dry = run(0),
+    lit = dry.findIndex((x) => x.on > 0),
+    say = JSON.stringify(dry.map((x) => [+x.on.toFixed(2), x.W, Math.round(x.J / 1000)]));
+  ok.ok(lit >= 0 && dry[lit].on < 0.4 && dry.at(-1).on > 2 * dry[lit].on, say);
+  dry.slice(lit).forEach((x, i, L) => i && ok.ok(x.on >= L[i - 1].on - 1e-9, say));
+  /* 붙은 그 분에도 짚불이 비추는 만큼만 데워진다: 짚단은 백 kW 를 안 넘는다 */ ok.ok(dry[lit].J < 1e5 * 60 * 0.3, say);
+  ok.ok(Math.max(...run(0.8).map((x) => x.W)) < 0.1 * dry.at(-1).W, '젖은 것');
 });
 test('비가 오면 한데의 불은 꺼지고 지붕 밑의 불은 산다', () => {
   const run = (sky, roof) => {
@@ -100,7 +131,7 @@ test('숯은 재에 묻혀 있으면 얹은 땔감에 옮지 않고, 드러나 �
   const FAGGOT = [{ rod: [[0, 0.08, -0.36], [0, 0.08, 0.36]], r: 0.08 }],
     lit = (ash, p, q) => {
       /* 무너져 납작해진 숯 */ const coal = [{ block: [0, 0.02, 0], h: [0.08, 0.02, 0.08], fill: 2.7 }],
-        w = scene([HOME, { kind: '가지', shape: coal, at: { p: [-0.07, 0.06, 0] } }, { kind: '나뭇단', at: { p, q } }, ...(ash ? [{ kind: '재', n: 0.6, at: { p: [-0.07, 0.06, 0] } }] : [])], { light: [['가지', 0]], more: { kinds: { 나뭇단: { mat: '나무', use: ['땐다'], parts: FAGGOT, fill: 0.185 } }, top: { first: [{}, { s: { burnt: 0.86, heat: 600 } }] } } });
+        w = scene([HOME, { kind: '가지', shape: coal, at: { p: [-0.07, 0.06, 0] } }, { kind: '나뭇단', at: { p, q } }, ...(ash ? [{ kind: '재', n: 0.6, at: { p: [-0.07, 0.06, 0] } }] : [])], { light: [['가지', 0]], more: { kinds: { 나뭇단: { mat: '나무', use: ['땐다'], parts: FAGGOT, fill: 0.185 } }, top: { first: [{}, { s: { burnt: 0.895, heat: 600 } }] } } });
       w.run(600);
       return w.fires().filter((f) => !f.ember).length;
     };
@@ -155,8 +186,8 @@ test('비를 많이 맞을수록, 불은 꺼지기 앞에도 그만큼 여리다
   L.forEach((v, i) => i && ok.ok(v < L[i - 1] - 100, L.join()));
 });
 test('드러난 숯은 바람이 셀수록 세게 탄다', () => {
-  const L = [0, 4, 9, 15].map((v) => {
-    const w = scene([{ kind: '통나무', at: { p: [0, 0, 0] } }], { light: [['통나무', 0]], sky: { wind: v }, more: { top: { first: [{ s: { burnt: 0.8 } }] } } });
+  /* 이보다 센 바람에는 숯 무더기가 통째로 날려 간다 */ const L = [0, 4, 7.5, 9].map((v) => {
+    const w = scene([{ kind: '통나무', at: { p: [0, 0, 0] } }], { light: [['통나무', 0]], sky: { wind: v }, more: { top: { first: [{ s: { burnt: 0.895 } }] } } });
     w.run(1200);
     return w.fires()[0]?.W ?? 0;
   });

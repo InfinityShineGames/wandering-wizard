@@ -45,7 +45,7 @@ const PUT = {
   비: (kind) => ({ first: [{ kind, n: 1, at: { p: [0.1, 0, 0.1] } }], sky: '비', mm: 3 }),
   물속: (kind) => ({ first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '강물', n: 6, at: { in: 0 } }, { kind, n: 1, at: { in: 0 } }] }),
   그늘: (kind) => ({ first: [{ kind: '자루', at: { p: [0, 0, 0] } }, { kind, n: 1, at: { in: 0 } }] }),
-  추위: (kind) => ({ first: [{ kind, n: 1, at: { p: [0.1, 0, 0.1] } }], air: AIR(-15) }),
+  /* 한낮의 볕 14W는 마 하나를 둘레보다 26도 덥힌다(겉 0.048㎡, 1도에 11W/㎡). 그래도 얼어 있을 만큼 춥게 */ 추위: (kind) => ({ first: [{ kind, n: 1, at: { p: [0.1, 0, 0.1] } }], air: AIR(-35) }),
   더위: (kind) => ({ first: [{ kind, n: 1, at: { p: [0.1, 0, 0.1] } }], air: AIR(38) }),
 };
 test('어디에 두든 이름만 다른 둘은 똑같이 마르고 젖고 썩는다', () => {
@@ -81,10 +81,10 @@ test('솥에 굽고 끓여도 이름만 다른 둘은 똑같이 익고 탄다. �
     same(yard('brook', { bare: 1, ...CALM, first: stove([{ kind, n: 3, at: { in: 1 } }]) }), kind, 5400, { lit: 1 });
     same(yard('brook', { bare: 1, ...CALM, first: stove([{ kind, n: 3, at: { in: 1 } }, { kind: '개울물', n: 3, at: { in: 1 } }]) }), kind, 3600, { lit: 1 });
   }
-  const run = (kind, sec, lit, more = []) => end(yard('brook', { bare: 1, ...CALM, first: stove([{ kind, n: 3, at: { in: 1 } }, ...more], 2) }), sec, { lit }).all(kind)[0]?.s ?? {};
+  const run = (kind, sec, lit, more = []) => end(yard('brook', { bare: 1, ...CALM, first: stove([{ kind, n: 3, at: { in: 1 } }, ...more], 3) }), sec, { lit }).all(kind)[0]?.s ?? {};
   ok.equal(run('마', 5400, 0).set, undefined);
-  const early = run('마', 1500, 1),
-    /* 김이 열을 가져가는 만큼 겉이 누레지는 것이 늦다(4800초이던 것이 7800초) */ done = run('마', 7800, 1);
+  /* 솥은 구멍 없는 덮개돌에 얹혀 있다. 돌 6.8cm를 열이 건너는 데 두께² ÷ 6 ÷ 빠르기(2.2 ÷ 2500 ÷ 850) = 740초가 먼저 든다 */ const early = run('마', 2240, 1),
+    /* 김이 열을 가져가는 만큼 겉이 누레지는 것이 늦다 */ done = run('마', 7800, 1);
   ok.ok(early.set > 0.1 && early.set < 0.9 && early.core < 80, JSON.stringify(early));
   ok.ok(done.set > 0.99 && done.brown > 0.3 && done.sere > 0.1 && done.sere < 0.6, JSON.stringify(done));
   /* 물이 있으면 100도를 못 넘어 누렇게 되지 않는다 */ const boiled = run('나물', 5400, 1, [{ kind: '개울물', n: 4, at: { in: 1 } }]);
@@ -112,7 +112,7 @@ const belly = (kind, n, s = {}, first = []) => {
   const w = live(yard('brook', { first, people: [one(1, [0, 0, 0], { body: { hunger: 50, thirst: 40 } })] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 28800 }, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }, { act: { do: 'rest' }, for: 9e5 }]] } }),
     k = w.k(1);
   if (n) w.bench.sub.submit([['things.gain', { kind, n, s }, { gut: k }, '넣음']], 0);
-  return { w, k, g: () => w.own.bodies.read.of(k).g, feels: () => w.bench.sense.near(k).self.g, in: () => w.T.gut(k).reduce((m, o) => m + w.T.kg(o.k), 0) };
+  return { w, k, g: () => w.own.bodies.read.of(k).g, /* 어림하기 앞의 느낌 */ feels: () => w.bench.from.feels.of(k), in: () => w.T.gut(k).reduce((m, o) => m + w.T.kg(o.k), 0) };
 };
 test('삼킨 것은 무엇이든 지나간다. 삭는 것은 기운이 되고, 안 삭는 것은 그대로 나온다', () => {
   for (const [kind, n] of [['흙', 1.5], ['재', 0.3], ['나뭇가지', 0.2], ['마', 2]]) {
@@ -168,7 +168,7 @@ test('성분도 이름이 아니다: 성분과 재질의 이름을 모두 뜻 �
   ok.equal(b.replace(/"mat":"(q\d+q)"/g, (_, n) => `"mat":"${Object.keys(M).find((x) => M[x] === n)}"`), a);
 });
 // 한 성분에만 쓰이는 칸은 그 칸이 곧 이름이다. 까닭을 적은 것만 둔다
-const LONE = { boils: '이 세계의 온도에서 김이 되는 성분은 물뿐이다. 술이나 기름을 끓이는 날에 는다' };
+const LONE = { boils: '이 세계의 온도에서 김이 되는 성분은 물뿐이다. 술이나 기름을 끓이는 날에 는다', visc: '흐르는 성분도 물뿐이다. 녹은 밀랍과 기름이 흘러내리는 날에 는다' };
 test('한 성분에만 쓰이는 칸이 없다. 둘을 반씩 섞은 새 성분은 두 끝 사이에 있다', () => {
   const N = {};
   for (const s in STUFF) for (const c in STUFF[s]) if (STUFF[s][c]) N[c] = (N[c] ?? 0) + 1;
@@ -243,12 +243,12 @@ test('자료에 없던 낟알도 빻아 이겨 구우면 익은 덩이가 된다
     },
     o = make(9e4);
   ok.ok(o.shape && !make(0).shape, JSON.stringify(o));
-  const bake = (h) => {
+  /* 숯불 위에 얹는다. 겉이 100도일 때 가운데가 62도를 넘는 데 2.4cm는 16분, 4.8cm는 62분이다(반죽의 열이 번지는 빠르기 5.9e-8㎡/s). 그 사이에 본다 */ const bake = (h) => {
       const V = o.shape[0].h.reduce((a, b) => a * b),
         r = Math.sqrt(V / h),
-        w = live(yard('brook', { bare: 1, kinds: { 도토리: NEW.도토리 }, first: [{ kind: '도토리', n: 1, at: { p: [0, 0, 0] }, s: o.s, of: o.of, shape: [{ block: [0, h, 0], h: [r, h, r], fill: 1 }] }, { kind: '나뭇가지', n: 4, s: { burnt: 0.8 }, at: { p: [r + 0.04 + 0.06, 0, 0] } }] }), { plans: {}, lit: 1 });
+        w = live(yard('brook', { bare: 1, kinds: { 도토리: NEW.도토리 }, first: [{ kind: '나뭇가지', n: 4, s: { burnt: 0.895 }, at: { p: [0, 0, 0] } }, { kind: '도토리', n: 1, at: { p: [0, 0.039, 0] }, s: o.s, of: o.of, shape: [{ block: [0, h, 0], h: [r, h, r], fill: 1 }] }] }), { plans: {}, lit: 1 });
       w.own.fire.do.light({ k: w.all('나뭇가지')[0].k, t: w.own.time.read.now(), ember: 1, W: 0 });
-      w.run(900);
+      w.run(1500);
       return w.all('도토리')[0].s;
     },
     [flat, thick] = [bake(0.012), bake(0.024)];

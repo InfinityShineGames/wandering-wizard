@@ -1,12 +1,13 @@
 // 부딪힌 힘은 받는 쪽도 움직인다. 땅은 파이고 물은 튄다. 가르는 것은 받는 것의 단단함과 빽빽함과 들어온 빠르기뿐이다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { world, man, rest } from './kit.js';
+import { world, man, rest, tub } from './kit.js';
+import { scene } from './kit4.js';
 import { more } from './tools.js';
 import { stands, parted } from '../0-kernel/yields.js';
 const N = 32,
   kinds = { ...more.kinds, 큰돌: { mat: '돌', parts: [{ block: [0, 0.35, 0], h: [0.35, 0.35, 0.35] }], fill: 0.9 }, 돌멩이: { mat: '돌', parts: [{ block: [0, 0.03, 0], h: [0.03, 0.03, 0.03] }] }, 토막: { mat: '나무', parts: [{ rod: [[-0.6, 0.1, 0], [0.6, 0.1, 0]], r: 0.1 }] }, 판돌: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.9, 0.15, 0.9] }] }, 울: { mat: '나무', parts: [{ block: [0, 1.2, 0], h: [2, 1.2, 0.05] }] } },
-  mats = { ...more.mats, 물: { dens: 1000, hard: 200, boils: 100 } },
+  mats = { ...more.mats, 물: { dens: 1000, hard: 200, of: { 물: 1 } } },
   M = { ...more, kinds, mats };
 // 가운데에 깊이 d 인 네모난 못(한 변 6m). 물낯은 땅보다 10cm 낮다
 const pond = (d) => {
@@ -58,6 +59,26 @@ test('돌이 물에 떨어지면 물이 튀어 가까운 사람을 적신다. �
   /* 짝: 사이에 벽이 있으면 안 젖는다 */ const behind = (first) => wet(drop('큰돌', 6, { d: 2, p: [0, 1.2], people: [man(1, [0, 0, 3.9], { dir: [0, -1] })], first }));
   ok.ok(behind([]) > 0.05 && behind([{ kind: '울', at: { p: [0, 0, 3.5] } }]) === 0, [behind([]), behind([{ kind: '울', at: { p: [0, 0, 3.5] } }])].join());
   /* 짝: 물이 없으면 튈 것이 없다 */ ok.equal(wet(drop('큰돌', 6, { p: [0, 1.2] })), 0);
+});
+test('튄 물은 무엇이든 적신다. 사람도 살덩이도 나무도 보이는 넓이만큼 받고, 먼 것은 안 젖는다', () => {
+  const K = { ...M, kinds: { ...kinds, 선살: { mat: '살', parts: [{ block: [0, 0.75, 0], h: [0.14, 0.75, 0.14] }] }, 짚둥치: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }], fill: 0.1 } } },
+    w = world([man(1, [0, 0, 3.3], { dir: [0, -1] })], [{ kind: '큰돌', at: { p: [7, 0, 7] } }, { kind: '선살', at: { p: [0.9, 0, 3.3] } }, { kind: '짚둥치', at: { p: [-0.9, 0, 3.3] } }, { kind: '짚둥치', at: { p: [0, 0, 7] } }], { 1: [[rest(99)]] }, { more: K, ground: pond(2) });
+  throwIn(w, '큰돌', [0, 5.9, 1.2]);
+  w.run(6);
+  const got = (k) => (w.T.of(k).s.wet ?? 0) * w.T.sips(k),
+    [near, far] = all(w, '짚둥치').sort((a, b) => ((z) => z(a) - z(b))((o) => w.T.at(o.k, w.own.time.read.now()).p[2]));
+  ok.ok(got(w.k(1)) > 0.03 && got(all(w, '선살')[0].k) > 0.03 && got(near.k) > 0.01 && got(far.k) === 0, [w.k(1), all(w, '선살')[0].k, near.k, far.k].map(got).join());
+});
+test('물결은 떠 있는 것이면 산 몸도 숨진 몸도 민다', () => {
+  for (const die of [0, 1]) {
+    const w = world([man(1, [1.6, -0.45, 0], { at: { pose: 'lie' } })], [{ kind: '큰돌', at: { p: [7, 0, 7] } }], { 1: [[rest(99)]] }, { /* 물보다 가벼운 살 */ more: { ...M, mats: { ...mats, 살: { ...mats.살, dens: 940 } } }, ground: pond(2) }),
+      k = w.k(1);
+    if (die) w.own.bodies.do.die(k, 36000, 'x');
+    throwIn(w, '큰돌', [0, 5.9, 0]);
+    w.run(6);
+    const P = w.own.ledger.read.lines().flatMap((l) => (l.ops ?? []).filter((o) => o[0] === 'blows.put' && o[1].on === k).map((o) => o[1].P));
+    ok.ok(Math.max(0, ...P) > 5, die + ' ' + P.join());
+  }
 });
 test('물결은 떠 있는 것을 민다. 살며시 들어간 것은 튀지 않는다', () => {
   const log = { kind: '토막', at: { p: [1.6, -0.2, 0] } },
@@ -113,4 +134,23 @@ test('깔린 것은 제 두께만큼만 눌리고 나머지는 그 밑의 것이
   ok.ok(padded(1, 20) > 100, '1m 에 20m');
   /* 짝: 까닭은 부드럽다는 이름이 아니라 눌리는 압력과 빈 데다. 같은 두께의 돌은 아무것도 안 줄인다 */ ok.ok(padded(1, 5, '돌') >= A[0], [padded(1, 5, '돌'), A[0]].join());
   /* 천도 같다 */ ok.ok(padded(0.01, 5, '천') > 100 && padded(1, 5, '천') < 1);
+});
+test('그릇에 고인 물도 웅덩이의 물처럼 부딪힌 것을 받고 튄다. 입까지 깊이 남은 물은 안 나온다', () => {
+  const kinds = { 큰통: { mat: '나무', holds: 600, opens: 1, parts: tub([0.6, 0.35, 0.6], 0.03) }, 큰돌: { mat: '돌', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] }, 짚: { mat: '마른풀', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2], fill: 0.4 }] } },
+    by = (kg, high = 4) => {
+      const w = scene([{ kind: '큰통', at: { p: [0, 0, 0] } }, ...(kg ? [{ kind: '물', n: kg, at: { in: 0 } }] : []), { kind: '짚', at: { p: [1.1, 0, 0] } }, { kind: '큰돌', at: { p: [0, high, 0] } }], { more: { kinds } }),
+        T = w.own.things.read,
+        k = w.find('큰통').k,
+        J = [];
+      for (let i = 0; i < 4; i++) {
+        w.run(1);
+        J.push(...w.own.blows.read.all().filter((b) => b.on === k).map((b) => b.J));
+      }
+      return { left: T.in(k).filter((o) => o.kind === '물').reduce((s, o) => s + o.n, 0), wet: w.find('짚').s.wet ?? 0, even: w.even() };
+    },
+    [full, half, dry, soft] = [by(600), by(400), by(0), by(600, 0.9)];
+  ok.ok(full.left < 595 && full.wet > 0, JSON.stringify(full));
+  /* 까닭을 바꾼 짝: 깊이 남은 물 · 물이 없는 통 · 낮은 데서 놓은 돌 */ ok.ok(600 - full.left > 2 * (400 - half.left) && 600 - full.left > 2 * (600 - soft.left), JSON.stringify([full, half, soft]));
+  ok.equal(dry.wet, 0);
+  for (const x of [full, half, soft]) ok.ok(x.even < 1e-6);
 });

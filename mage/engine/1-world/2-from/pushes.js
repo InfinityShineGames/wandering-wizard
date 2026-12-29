@@ -14,11 +14,11 @@ export const FULL = 400,
 export const clasp = (b, size = HOLD) => FULL * might(b) * Math.max(HOLD, Math.min(1, size));
 // 휘두르고 미는 힘의 자(kg). 여느 어른이 12다. 몸통과 다리로 하므로 든 팔이 지친 것은 안 읽는다
 export const strength = (b) => 12 * able(b);
-export const make = ({ bodies, find, palm, works }) => {
+export const make = ({ bodies, find, palm, works, glide, rise }) => {
   const act = (b) => ({ dir: b.hands.act.dir ?? [0, -1, 0], size: Math.max(0, Math.min(1, b.hands.act.size ?? 0.5)), S: strength(b) });
-  // [{ who, p 닿은 점, F 힘(N), act }]. 손이 닿지 않게 되면 힘도 없다
-  return (k) => {
-    const L = [];
+  // [{ who, p 닿은 점, F 힘(N), act, lost 발이 못 버텨 못 준 힘(N) }]. 손이 닿지 않게 되면 힘도 없다. ago 초 앞에
+  return (k, ago) => {
+    /* 일어서는 몸이 미는 것 */ const L = rise.pushes(k, ago);
     for (const b of bodies.all()) {
       const g = b.hands?.act;
       if (!b.alive || b.asleep || g?.do !== 'force' || g.let || b.hands.on !== k) continue;
@@ -30,7 +30,9 @@ export const make = ({ bodies, find, palm, works }) => {
         p = g.on.at ? f.p : palm(b.k, k),
         M = works.meets(b.k, a, g.with, k, p),
         N = (shove(a) / n) * (1 - (M?.k === k ? works.spends(M.c, a, k, M.grain) : 0));
-      if (N > 0) L.push({ who: b.k, p, F: [x * N, y * N, z * N], act: a });
+      if (!(N > 0)) continue;
+      /* 발이 버티는 만큼만 간다 */ const s = glide.bears(b.k, [x * N, y * N, z * N]);
+      L.push({ who: b.k, p, F: [x * N * s, y * N * s, z * N * s], act: a, lost: [x * N * (1 - s), 0, z * N * (1 - s)] });
     }
     return L;
   };

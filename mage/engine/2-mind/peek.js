@@ -6,17 +6,12 @@ export const make = (A, B, F, V) => {
     const { bears, cap } = V.tally(m);
     return Object.fromEntries(Object.entries(bears(L, add)).map(([g, o]) => [g, cap(o.x + (add?.[g] ?? 0))]));
   };
-  // 느낌마다 견디는 불편: 그 동안과, 그 뒤로 드는 것(price 의 cost 를 느낌마다 가른 것)
-  const bears = (m, L, add) => Object.fromEntries(Object.entries(V.tally(m).bears(L, add)).map(([g, o]) => [g, o.s]));
   // 「그대로 있으면」과 「이것을 하면」. to 그렇게 하면, still 그대로 있으면, share 느낌마다 덜 견디는 불편
   const both = (m, t, L, add) => {
-    const I = here(m, t),
-      a = bears(m, I),
-      b = bears(m, L, add);
-    return { t, to: end(m, L, add), still: end(m, I), share: Object.fromEntries(Object.keys(a).map((g) => [g, a[g] - b[g]])) };
+    return { t, to: end(m, L, add), still: end(m, here(m, t)), share: V.tally(m).gain(L, add).share };
   };
-  // 여기 선 채로 t 분
-  const here = (m, t) => (({ p, R0, lasting }) => lasting(p, 'stand', R0, 0, t))(V.tally(m));
+  // 지금 이대로 t 분
+  const here = (m, t) => V.tally(m).here(0, t);
   // 거기 그렇게 있을 때 기대는 앎들 [[열쇠, 몫], …]
   const by = (m, p, pose, bed, wrap) => B.about(m, { ...m.self, act: null, pose, p: bed ? [p[0], p[1] + B.size(bed.s).top, p[2]] : p }).concat(wrap ? [['o ' + A.same(wrap.kin), 1]] : []);
   const made = (w, j) => (w ? { kin: [w.a.kin, w.b.kin, j] } : {});
@@ -30,8 +25,8 @@ export const make = (A, B, F, V) => {
     },
     // 쉬며 기다리기. 여기 이대로 있을 때 기대는 앎도 함께 건넨다
     rest: (m, pose, n) => {
-      const { p, T, sk, lasting } = V.tally(m);
-      return { pose, by: by(m, p, 'stand'), ...both(m, n, lasting(p, pose, F.rates(m, T, p, pose, sk), 0, n)) };
+      const { p, T, sk, AS, here, lasting } = V.tally(m);
+      return { pose, by: B.about(m, { ...m.self, act: null, pose: AS.pose }), ...both(m, n, pose === AS.pose ? here(0, n) : lasting(p, pose, F.rates(m, T, p, pose, sk), 0, n)) };
     },
     // 푸는 길을 몰라 찾아 나서기. 얼마 만에 찾을 줄 아나(분)
     seek: (m, g, t) => ({ seek: B.search(m, g), t, still: end(m, here(m, t)) }),

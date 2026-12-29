@@ -30,10 +30,21 @@ export const kinds = {
   자루: { mat: '천', parts: block([0, 0.2, 0], [0.2, 0.2, 0.2], { fill: 0.3 }) },
   사람: { mat: '살', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] },
 };
-export const mats = { 나무: { dens: 560, c: 1700, lead: 0.12, sip: 0.35, wick: 0.0033, hard: 3e7, limp: 0.6, hold: 34e6, stiff: 9e9, across: { hold: 4e6, stiff: 6e8 }, takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: [0.85, 1] } }, 날것: { dens: 600, hard: 2e5 }, 물: { dens: 1000, hard: 200, of: { 물: 1 } }, 살: { dens: 1000, sip: 0.004, wick: 0.05, hard: 3e5, lead: 0.4, c: 3500 }, 흙: { dens: 1600, hard: 1.4e6, limp: 0.2, earth: 1, hold: 6e5, stiff: 2e8, sip: 0.25, wick: 0.04, takes: { deep: 0.05, th: [0, 0.01], pan: 0.02, lean: [0.4, 1] } }, 천: { dens: 300, sip: 1, wick: 1, hard: 2e7, pile: { hard: 2e4, solid: 1500 }, soft: 1, ply: 0.0015, bends: 0.03, lead: 0.04, c: 1300 } };
+export const mats = { 나무: { dens: 560, c: 1700, lead: 0.12, sip: 0.35, wick: 0.0033, hard: 3e7, limp: 0.6, hold: 34e6, stiff: 9e9, across: { hold: 4e6, stiff: 6e8 }, takes: { deep: 0.006, th: [0, 0.0025], wd: [0.08], lean: [0.85, 1] } }, 날것: { dens: 600, hard: 2e5 }, 물: { dens: 1000, hard: 200, of: { 물: 1 } }, 살: { tight: 1, dens: 1000, sip: 0.004, wick: 0.05, hard: 3e5, lead: 0.4, c: 3500 }, 흙: { dens: 1600, hard: 1.4e6, limp: 0.2, earth: 1, hold: 6e5, stiff: 2e8, sip: 0.25, wick: 0.04, takes: { deep: 0.05, th: [0, 0.01], pan: 0.02, lean: [0.4, 1] } }, 천: { dens: 300, sip: 1, wick: 1, hard: 2e7, pile: { hard: 2e4, solid: 1500 }, soft: 1, ply: 0.0015, bends: 0.03, lead: 0.04, c: 1300 } };
 // 속: 시험의 빵 하나는 800kcal에 물 0.1L, 콩 한 알은 5kcal. 껍질이 다 막아 마르지도 썩지도 않는다
 const { stuff } = matter;
 export const inner = (kg, kcal, L = 0) => ({ of: { 물: L / kg, 당: kcal / 4000 / kg, 셀룰로스: 1 - L / kg - kcal / 4000 / kg }, guard: 1, leak: 0 });
+// 시험이 밖에서 불을 놓으면 그것은 붙을 만큼 뜨겁다. 찬 채로 타는 것은 없다
+export const hot = (w) => {
+  const { fire, things } = w.bench.own,
+    light = fire.do.light;
+  fire.do.light = (o) => {
+    const T = things.read.of(o.k).s.heat;
+    /* 엔진이 옮겨 붙인 것(from)은 엔진이 센 그대로 둔다 */ if (o.from === undefined && T < 300) things.do.turn(o.k, { heat: 600 - T });
+    light(o);
+  };
+  return w;
+};
 export const land = (first = [], ground = {}, more = {}) => {
   const N = 32,
     C = 0.5,
@@ -60,7 +71,7 @@ export const world = (people, first, plans, { ground, more, think, saved, look =
         return !a ? { acts: [{ act: { do: 'rest' }, for: 100000 }], why: '끝' } : Array.isArray(a) ? { acts: a, why: '대본' } : a;
       },
     },
-    w = build(land(first, ground, more), { strict: true, people, minds, ...(saved ? { saved } : {}), ...(salt ? { salt } : {}), ...(seed ? { seed } : {}) }),
+    w = hot(build(land(first, ground, more), { strict: true, people, minds, ...(saved ? { saved } : {}), ...(salt ? { salt } : {}), ...(seed ? { seed } : {}) })),
     { own } = w.bench,
     T = own.things.read;
   const k = (key) => own.bodies.read.all().find((b) => b.key === key).k;
@@ -140,7 +151,7 @@ export const town = (L, first = [], { homes = [], ground, more, saved, order, st
       },
     },
     P = order ? order.map((i) => l.truth.people[i]) : l.truth.people,
-    w = build(l, { strict: true, people: P, minds, ...(salt ? { salt } : {}), ...(saved ? { saved } : {}) }),
+    w = hot(build(l, { strict: true, people: P, minds, ...(salt ? { salt } : {}), ...(saved ? { saved } : {}) })),
     T = w.bench.own.things.read,
     k = (f) => w.bench.own.bodies.read.all().find((b) => b.face === f).k;
   return {

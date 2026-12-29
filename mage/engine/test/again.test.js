@@ -2,7 +2,6 @@
 // 검토마다 다른 물건에서 같은 잘못이 나왔다(34-1-3 · 41-2-1 · 43-1 · 43-4 · 장부-바 · 장부-사). 물건이 아니라 되풀이 자체를 잰다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { yet } from './yet.js';
 import { day, eve, gulp, kindsOf, scat, spots, tale, dim, like, those } from './lives.js';
 const MANY = 10,
   /* 세계를 만들기만 하고 돌리지 않는다 */ STILL = { H: 0 };
@@ -11,7 +10,7 @@ const calm = (name, w, hours, what = /^(grip|lay:)|^(?!part).*!$/) => {
   for (let t = 0; t < hours * 6; t++) {
     w.run(600);
     const n = tale(w).n;
-    for (const k in n) if (what.test(k)) ok.ok(n[k] <= MANY, `${name}: ${Math.round(((t + 1) / 6) * 10) / 10}시간에 ${k} ${n[k]}번`);
+    /* 쥐어서 먹은 것은 헛돈 것이 아니다 */ for (const k in n) if (what.test(k)) ok.ok(n[k] - (n[k.replace('grip', 'gulp')] ?? 0) * k.startsWith('grip') <= MANY, `${name}: ${Math.round(((t + 1) / 6) * 10) / 10}시간에 ${k} ${n[k]}번`);
   }
 };
 // 물건을 옆으로 long 배, 위로 tall 배, 막대의 굵기와 밑판을 thick 배

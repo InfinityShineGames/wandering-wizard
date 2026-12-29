@@ -1,6 +1,6 @@
 // 땅의 물이 한 분을 산다. 비가 내려 스미고 고이고 흐르고 마른다. 비는 높은 것부터 만나 저마다 받을 만큼 받고(1-world/2-from/falls.js), 남은 것이 땅에 닿는다
 import { DOT, dot, mid } from '../1-world/2-from/falls.js';
-export const needs = { read: ['things.of', 'things.all', 'things.sips', 'sky.rain', 'ground.cellOf', 'ground.midOf', 'ground.y', 'ground.level', 'from.rain', 'from.falls', 'from.face', 'from.burn', 'from.banks'], submit: ['ground.flow', 'things.gain', 'things.turn'] };
+export const needs = { read: ['things.of', 'things.all', 'things.sips', 'things.visc', 'sky.rain', 'ground.cellOf', 'ground.midOf', 'ground.y', 'ground.level', 'from.rain', 'from.falls', 'from.face', 'from.burn', 'from.banks'], submit: ['ground.flow', 'things.gain', 'things.turn'] };
 // 마르는 만큼을 이만한 칸씩 묶어 센다(2m)
 const WIDE = 4;
 export const make = (read, submit, truth, known) => {
@@ -13,7 +13,7 @@ export const make = (read, submit, truth, known) => {
       lands = new Float64Array(N * N).fill(r * C * C),
       M = from.rain.map(),
       { faces, meet } = from.falls,
-      L = things.all().filter((o) => !(o.at.in !== undefined || o.at.gut !== undefined || o.at.worn !== undefined || o.at.back !== undefined || o.at.hand) && !(known.kinds[o.kind].flows && truth.mats[known.kinds[o.kind].mat].boils)),
+      L = things.all().filter((o) => !(o.at.in !== undefined || o.at.gut !== undefined || o.at.worn !== undefined || o.at.back !== undefined || o.at.hand) && things.visc(o.k) === undefined),
       down = { W: new Map(), over: new Map(), top: Infinity },
       at = (q) => ground.cellOf(...mid(q));
     for (const o of L)
