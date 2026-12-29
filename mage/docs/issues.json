@@ -615,5 +615,6 @@
 {"id":"80-5","owner":"N","what":"남을 구하다 제가 크게 다친다. 옮긴 불을 제 곁에 놓는다","kind":"고칠 것","where":"mage/engine/2-mind/hands.js","why":"검토 80","state":"고침","at":"2026-12-29 18:11","fix":{"at":"fe854e6f","when":"2026-12-29 18:44","by":"N"}},
 {"id":"80-6","owner":"E","what":"제 오줌에 누워도 안 젖는다","kind":"고칠 것","where":"mage/engine/1-world/2-from/flesh.js","why":"검토 80","state":"열림","at":"2026-12-29 18:11"},
 {"id":"마을-1","what":"네 땅의 자료에 처음 기억(known.lived)이 없어 사람들이 서서 쉬기만 한다. brook 열 시간에 먹음 0 · 마심 0. 시험 마당의 기억을 넣으면 1분에 CPU 250초를 넘는다","kind":"막는 것","where":"engine/3-run/build.js · engine/2-mind/price.js:166","why":"메인, tools/week.mjs brook 10","check":"node tools/week.mjs brook 10","state":"열림","owner":"S","at":"2026-12-29 22:01"},
-{"id":"배움-2","what":"처음 겪는 것을 여느 만큼으로 나눠 배우게 한 뒤, 1초에 12.5쯤 가볍게 데면 거의 안 배운다(8.5 → 0.0)","kind":"고칠 것","where":"engine/2-mind/trust.js cue","why":"c3495ac8의 보고","state":"열림","owner":"C","at":"2026-12-29 22:01"}
+{"id":"배움-2","what":"처음 겪는 것을 여느 만큼으로 나눠 배우게 한 뒤, 1초에 12.5쯤 가볍게 데면 거의 안 배운다(8.5 → 0.0)","kind":"고칠 것","where":"engine/2-mind/trust.js cue","why":"c3495ac8의 보고","state":"열림","owner":"C","at":"2026-12-29 22:01"},
+{"id":"81-1-1","what":"침대 위에 선 채 두 자리를 1초마다 번갈아 고르며 안 움직인다","kind":"막는 것","where":"engine/2-mind/parts/life.js:252","why":"검토 81","check":"node scenes/81/nights.mjs","state":"열림","owner":"메인","at":"2026-12-30 00:23"}
 ]
