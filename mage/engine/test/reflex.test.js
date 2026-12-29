@@ -94,3 +94,34 @@ test('자는 몸 위에 떨어진 불씨: 몸이 빠지고 불씨는 제 자리�
   ok.deepEqual([cool.moved, cool.on, cool.asleep, cool.hurt], [0, true, true, 0]);
   ok.ok(big.moved === 0 && big.on && big.hurt > 20, JSON.stringify(big));
 });
+// 발이나 등이 뜨거운 판돌에 닿는다. walls 막힌 쪽의 수, body 곁에 누운 숨진 이의 자리, till 버티는 동안(초). { moved, on, hurt }
+const pen = (T, { walls = 0, body, till, pose = 'stand', sec = 10 } = {}) => {
+  const W = [[[0.61, 0, 0], '담'], [[-0.61, 0, 0], '담'], [[0, 0, 0.61], '담2'], [[0, 0, -0.61], '담2']].slice(0, walls).map(([p, kind]) => ({ kind, at: { p } })),
+    more = { 담: box('돌', [0.1, 1, 1.5]), 담2: box('돌', [1.5, 1, 0.1]) },
+    w = scene([{ kind: '판돌', at: { p: [0, 0, 0] } }, ...W], { sky: '맑음', people: [who([0, 0.1, 0], pose), ...(body ? [man(2, body, { at: { p: body, dir: [0, 1], pose: 'lie' } })] : [])], plans: { 1: [till ? [act(rest(till), 100), rest(1e6)] : [rest(1e6)]], ...(body ? { 2: [[rest(1e6)]] } : {}) }, more: { kinds: { ...kinds, ...more } } }),
+    k = w.find('판돌').k,
+    p0 = at(w);
+  w.run(2);
+  if (body) w.own.bodies.do.die(w.k(2), now(w), '대역');
+  heat(w, k, T);
+  w.run(sec);
+  return { moved: far(at(w), p0), on: w.bench.from.bonds.of(w.k(1)).some((b) => b.k === k && b.C > 0), hurt: Object.values(B(w).wounds).reduce((s, v) => s + v, 0) };
+};
+test('버티던 몸짓이 그치면 그때 물러난다: 다 오른 아픔도 닿아 있는 동안은 살을 민다. 손도 발도 등도 같다. 미지근하면 그대로다', () => {
+  for (const pose of ['stand', 'lie']) {
+    const [once, bore, warm] = [pen(100, { pose }), pen(100, { pose, till: 6 }), pen(40, { pose, till: 6 })];
+    ok.ok(once.moved > 0.5 && !once.on && bore.moved > 0.5 && !bore.on && bore.hurt > once.hurt, pose + JSON.stringify([once, bore]));
+    ok.deepEqual([warm.moved, warm.hurt], [0, 0]);
+  }
+  const w = set([{ kind: '주먹돌', at: { p: [-0.1, 0, 0.35] } }], [who([0, 0, 0], 'stand')], [rest(2), act(grip([-0.1, 0, 0.35], '주먹돌'), 100), act(rest(4), 100), rest(1e6)]);
+  heat(w, w.find('주먹돌').k, 500);
+  w.run(5);
+  ok.equal(w.T.held(w.k(1)).length, 1);
+  w.run(6);
+  ok.equal(w.T.held(w.k(1)).length, 0);
+});
+test('가까운 쪽이 막혔으면 트인 쪽으로 물러난다. 네 쪽이 다 막혔으면 못 물러나고 더 덴다. 곁에 누운 몸은 거기서 멀어지는 것을 안 막는다', () => {
+  const [three, four] = [pen(100, { walls: 3, sec: 30 }), pen(100, { walls: 4, sec: 30 })];
+  ok.ok(!three.on && three.moved > 0.5 && four.on && four.hurt > 1.5 * three.hurt, JSON.stringify([three, four]));
+  for (const body of [[0.3, 0, 0], [-0.3, 0, 0], [0, 0, 0.3]]) ok.ok(((v) => !v.on && v.moved > 0.5)(pen(100, { body })), JSON.stringify([body, pen(100, { body })]));
+});

@@ -14,8 +14,8 @@ export const /* 한 번에 할 수 있는 만큼 가운데 얼마나 할지 견�
 export const make = (C, X, R, B, F) => {
   const A = C.lore;
   const { sky, bare, best, rise, kept, kept2, keys, rowOf, pull, later, mine, sleeps, DARK, LIGHT, lidded, under, eats, gaps, beside, laidOn, byMouth, belief, flows } = R;
-  const { left, state, plots, wraps, cover, rates, hint, atop, touch, world, sorted, ways, view, tried, moved, spot, mouths, due, still, taste } = F;
-  const { felt, N, base, things, wide, search, borne, size, dim, bares } = B;
+  const { left, state, plots, wraps, cover, rates, hint, atop, touch, world, sorted, ways, view, tried, moved, piece, spot, mouths, due, still, taste } = F;
+  const { felt, N, base, things, minus, wide, search, borne, size, dim, bares } = B;
   /* 앞날을 얼마나 무겁게 보나(분). 성미가 급하면 가볍게 본다 */
   const ahead = (m) => DAY * (2 - 1.6 * m.nature.성미);
   const lazy = (m) => 6 - 4 * m.nature.부지런;
@@ -284,7 +284,7 @@ export const make = (C, X, R, B, F) => {
           ? 0
           : once(m, 'price ' + t.kin, () => {
               const n = Math.min(1, t.s.n);
-              return Math.max(0, living(m, world(m, things(m).flatMap((s) => (s !== t.s ? [s] : s.n > n + 0.05 ? [{ ...s, n: s.n - n }] : [])))).sum - Z.sum) / n;
+              return Math.max(0, living(m, world(m, things(m).flatMap((s) => (s !== t.s ? [s] : minus(s, n))))).sum - Z.sum) / n;
             }),
       /* 느낌이 그만큼인 채로 하루를 견디는 것. 한 일이 나아지게 했는지를 이것으로 안다 */ whole = (g, k) => bear(m, g, k, 0, DAY),
       /* 그 길로 삼키는 것의 이름 */ keyOf = (o) => (o.odd ? { try: o.odd } : o.self ? { self: 1 } : o.t?.s.hand !== undefined ? { hand: o.t.s.hand } : { at: spot((o.t ?? o.make.b).p) });
@@ -305,7 +305,7 @@ export const make = (C, X, R, B, F) => {
       /* 같은 것끼리는 가장 가까운 것 */ nearest = (L, key) => { const N = new Map(); for (const q of L) ((k) => (!N.has(k) || q.o.min < N.get(k).o.min) && N.set(k, q))(key(q.o)); return [...N.values()]; },
       eaten = once(m, 'eaten', () => nearest(O.filter(({ o }) => !o.odd && o.from <= 0), (o) => o.self ?? o.kin + (o.make ? ' make' : ''))),
       stays = once(m, 'stays', () => nearest(S.filter(({ o }) => !o.odd), (o) => o.pose + ' ' + o.own)),
-      /* 한 번에 삼킬 수 있는 가장 많은 만큼 */ most = (o) => (o.self ? 1 : Math.min(o.make ? 1 : o.t.n, flows(o.t?.s ?? o.make.a.s) ? GULP : BITES)),
+      /* 한 번에 삼킬 수 있는 가장 많은 만큼 */ most = (o) => (o.self ? 1 : Math.min(o.make ? 1 : piece(o.t), flows(o.t?.s ?? o.make.a.s) ? GULP : BITES)),
       /* 느낌 g 를 푸는 길들. 싼 것부터 { K 한 번 나서는 데 드는 것, k 하나 푸는 데 축나고 드는 것, s 한 분에 풀리는 만큼, lag 풀리기 시작하기까지, c 분마다 드는 것, at 이만큼이면 갈 때, none 아는 길이 없다 }. 풀고 있는 동안은 딴 일을 못 하므로 드는 것은 매이지 않은 분마다로 센다: 느리게 푸는 길일수록 비싸다. 모든 면에서 못한 길은 뺀다 */ roads = (g) =>
         once(m, 'roads ' + g, () => {
           const r = r0(g),

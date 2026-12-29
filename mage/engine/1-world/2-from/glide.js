@@ -72,6 +72,8 @@ export const make = ({ things, bodies, ground, floors, clear, grips, afloat, cur
   };
   // 멈춘 데서 d(m)를 달려 발이 낼 수 있는 가장 큰 빠르기(m/s)
   const gains = (k, d) => Math.sqrt((2 * braces(k) * Math.max(0, d)) / things.load(k));
+  // 몸 o 의 겉에서 p 까지(m). 속이면 0보다 작다
+  const gap = (o, p, t) => Math.min(...things.boxes(o, t).map((b) => Math.max(...[b.u, b.v, b.w].map((a, i) => Math.abs(a.reduce((s, x, j) => s + x * (p[j] - b.c[j]), 0)) - b.h[i]))));
   // v 처음 빠르기 [x, z](m/s), p 떠나는 데. 돌려주는 것 { p 멎은 데, base 거기서 딛는 것(0 땅, null 디딜 데가 없다) }
   const to = (k, v = [0, 0], p = things.at(k, time.now()).p) => {
     const t = time.now();
@@ -92,7 +94,7 @@ export const make = ({ things, bodies, ground, floors, clear, grips, afloat, cur
       if (up <= mu && Math.sqrt(x * x + z * z) < mu * c * DT) break;
       const q = [p[0] + x * DT, p[1], p[2] + z * DT];
       if (Math.abs(q[0] - seen[0]) + Math.abs(q[2] - seen[2]) > 0.1) {
-        if (!clear([seen[0], seen[1] + 0.9, seen[2]], [q[0], q[1] + 0.9, q[2]]) || things.near(q, 0.1, t).some((o) => o.k !== k && bodies.of(o.k))) break;
+        if (!clear([seen[0], seen[1] + 0.9, seen[2]], [q[0], q[1] + 0.9, q[2]]) || things.near(q, 0.1, t).some((o) => o.k !== k && bodies.of(o.k) && /* 곁에 있던 몸에서 멀어지는 것은 안 막는다 */ gap(o.k, q, t) < gap(o.k, seen, t))) break;
         seen = q;
       }
       const f = under(k, q);
