@@ -1,12 +1,15 @@
 // 몸의 모양. 자세마다 몸이 차지하는 막대. 키(m)와 무게(kg)만 안다. 자세가 달라져도 무게는 같다
 import { volumeOf } from './shape.js';
 // 밑면은 늘 0이다: 몸의 자리는 발밑이나 엉덩이 밑이고, 떨어지면 거기까지 닿는다. 키 1에 대한 몫. 잠정
+// 굵기는 키와 무게가 정하는 부피에서 나온다: 막대의 부피는 길이 × 굵기²이므로 여느 어른(63kg · 1.7m)의 √(무게 ÷ 키)배다. 닮은 꼴로 크면 키에 비례한다. 무게를 모르고 키만 보이면 닮은 꼴로 친다
+const stout = (tall, kg = 63 * (tall / 1.7) * (tall / 1.7) * (tall / 1.7)) => Math.sqrt((kg / 63) / (tall / 1.7));
+// h 키, w 굵기의 배
 const FORM = {
-  stand: (h) => ({ rod: [[0, 0, 0], [0, h, 0]], r: 0.17 }),
-  sit: (h) => ({ rod: [[0, 0, 0], [0, 0.52 * h, 0]], r: 0.2 }),
-  kneel: (h) => ({ rod: [[0, 0, 0], [0, 0.7 * h, 0]], r: 0.2 }),
-  crawl: (h) => ({ rod: [[0, 0.2, -0.35 * h], [0, 0.2, 0.35 * h]], r: 0.2 }),
-  lie: (h) => ({ rod: [[0, 0.14, -0.5 * h], [0, 0.14, 0.5 * h]], r: 0.14 }),
+  stand: (h, w) => ({ rod: [[0, 0, 0], [0, h, 0]], r: 0.17 * w }),
+  sit: (h, w) => ({ rod: [[0, 0, 0], [0, 0.52 * h, 0]], r: 0.2 * w }),
+  kneel: (h, w) => ({ rod: [[0, 0, 0], [0, 0.7 * h, 0]], r: 0.2 * w }),
+  crawl: (h, w) => ({ rod: [[0, 0.2 * w, -0.35 * h], [0, 0.2 * w, 0.35 * h]], r: 0.2 * w }),
+  lie: (h, w) => ({ rod: [[0, 0.14 * w, -0.5 * h], [0, 0.14 * w, 0.5 * h]], r: 0.14 * w }),
 };
 // 일어서거나 앉거나 누우며 옮겨 갈 수 있는 거리(m). 침대 하나를 넘어 내려서는 만큼. 잠정
 export const SHIFT = 1.25;
@@ -58,19 +61,20 @@ export const points = (kg) => ({ kcal: 100 / (FUEL * kg), L: 100 / (WATER * kg) 
 // 배가 이만큼 차면 더 먹고 마시지 않는다. 잠정
 export const STUFFED = 0.9;
 // 걷는 몸의 반 굵기(m): 어깨와 흔드는 팔까지. 63kg · 1.7m가 0.2이고, 같은 키에 두 배 무거우면 1.4배다. 잠정
-export const girth = (tall, kg) => 0.2 * Math.sqrt((kg / 63) / (tall / 1.7));
+export const girth = (tall, kg) => 0.2 * stout(tall, kg);
 // 누운 몸은 한 걸음에 넘어간다. 걷는 몸을 막지 않는다
 export const over = (pose) => pose === 'lie';
 // 이 키의 몸이 눈길을 가리는 기둥 [반 너비, 꼭대기]
 export const bulk = (pose, tall) => {
-  const o = FORM[pose](tall);
-  return [0.25, Math.max(o.rod[0][1], o.rod[1][1]) + (pose === 'stand' ? 0 : o.r)];
+  const w = stout(tall),
+    o = FORM[pose](tall, w);
+  return [0.25 * w, Math.max(o.rod[0][1], o.rod[1][1]) + (pose === 'stand' ? 0 : o.r)];
 };
 // 머리 위가 낮으면 등과 무릎을 굽힌다. 제 높이의 이만큼까지다: 무릎 꿇은 키 0.7. 그보다 낮은 데서는 그 자세가 안 된다
 export const BEND = 0.7;
 // room 머리 위까지 트인 높이(m). 누운 몸은 굽히지 않는다
 export const bodyShape = (pose, tall, kg, rho, room = Infinity) => {
-  const o = FORM[pose](tall),
+  const o = FORM[pose](tall, stout(tall, kg)),
     [a, b] = o.rod;
   if (b[1] > a[1]) o.rod = [a, [b[0], Math.max(BEND * b[1], Math.min(b[1], room)), b[2]]];
   return [{ pose, ...o, fill: kg / (volumeOf(o) * rho) }];

@@ -8,6 +8,7 @@ import { home } from '../engine/test/home.js';
 import { laid } from '../engine/test/lives.js';
 import { load } from '../engine/0-land/load.js';
 import { facing } from '../engine/0-kernel/shape.js';
+import { bodyShape } from '../engine/0-kernel/body.js';
 const RIVER = load('river'),
   BROOK = load('brook'),
   LIVED = JSON.parse(fs.readFileSync('lived.json')),
@@ -55,8 +56,9 @@ export const LIST = [
     eye: { at: [0, 0.9, 0], far: 7.5, yaw: 0.5 },
     run: 20,
     make: ({ who, how, th }) => {
-      const M = { ...more, kinds: { ...more.kinds, 판자: box('나무', [1, th / 2, 0.15]), 말뚝: { mat: '나무', parts: [{ rod: [[0, -0.8, 0], [0, 1, 0]], r: 0.06 }] }, 돌짐: box('돌', [0.2, 0.15, 0.2]), 천장: { mat: '돌', parts: [{ block: [0, 0.55, 0], h: [1.2, 0.06, 0.6] }, { block: [-1.1, 0.25, 0], h: [0.1, 0.25, 0.6] }, { block: [1.1, 0.25, 0], h: [0.1, 0.25, 0.6] }] } } },
-        top = 0.281,
+      const { tall = 1.7, kg = 63 } = BODY[who],
+        /* 누운 몸 바로 위 */ top = 2 * bodyShape('lie', tall, kg, 1000)[0].r + 0.001,
+        M = { ...more, kinds: { ...more.kinds, 판자: box('나무', [1, th / 2, 0.15]), 말뚝: { mat: '나무', parts: [{ rod: [[0, -0.8, 0], [0, 1, 0]], r: 0.06 }] }, 돌짐: box('돌', [0.2, 0.15, 0.2]), 천장: { mat: '돌', parts: [{ block: [0, top + 0.27, 0], h: [1.2, 0.06, 0.6] }, ...[-1.1, 1.1].map((x) => ({ block: [x, (top + 0.21) / 2, 0], h: [0.1, (top + 0.21) / 2, 0.6] }))] } } },
         F = [{ kind: '판자', at: { p: [0, top, 0] } }];
       if (how === '못') F.push({ kind: '말뚝', at: { p: [-0.9, 0, 0] } }, { kind: '말뚝', at: { p: [0.9, 0, 0] } });
       if (how === '짐') F.push({ kind: '돌짐', at: { p: [-0.7, top + th, 0] } }, { kind: '돌짐', at: { p: [0.7, top + th, 0] } });

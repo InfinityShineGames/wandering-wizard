@@ -4,6 +4,7 @@ import ok from 'node:assert/strict';
 import { world, man, tub, grip, lay, rest, wear, pose, carry } from './kit.js';
 import { scene, ground } from './kit4.js';
 import { more as tools } from './tools.js';
+import { bodyShape } from '../0-kernel/body.js';
 import { hollow } from '../0-kernel/hollow.js';
 import { boxOf, moved, overlap } from '../0-kernel/shape.js';
 const L = (parts, q, grain) => hollow(parts.map((p) => moved(boxOf(p), [0, 0, 0], q)), grain)?.L ?? 0,
@@ -141,7 +142,7 @@ test('밑의 것이 가면 위의 것은 받치는 동안만 함께 간다. 사�
 test('일어서는 몸은 낼 수 있는 힘으로 위의 것을 민다: 그냥 얹힌 널은 들리고, 못 박은 널은 거인이면 부러뜨리고, 약한 못은 빠지고, 다 버티면 못 일어난다', () => {
   const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
     up = ({ tall = 1.7, kg = 63, th = 0.02, nail, strong = 12 * (tall / 1.7) * (tall / 1.7), what = 'stand' }) => {
-      const top = 0.281,
+      const /* 누운 몸 바로 위 */ top = 2 * bodyShape('lie', tall, kg, 1000)[0].r + 0.001,
         w = world([man(1, [0, 0, 0], { tall, kg, strong, dir: [0, 1], at: { pose: 'lie' } })], [{ kind: '판자', at: { p: [0, top, 0] } }, ...(nail ? [-0.9, 0.9].map((x) => ({ kind: '말뚝', at: { p: [x, 0, 0] } })) : [])], { 1: [[rest(2), pose(what), rest(2), pose(what), rest(60)]] }, { more: { ...tools, kinds: { ...tools.kinds, 판자: box('나무', [1, th / 2, 0.15]), 말뚝: { mat: '나무', parts: [{ rod: [[0, -0.8, 0], [0, 1, 0]], r: 0.06 }] } } } }),
         of = (kind) => w.T.all().filter((o) => o.kind === kind);
       if (nail) for (const s of [0, 1]) w.bench.sub.submit([['joins.tie', { a: of('판자')[0].k, pa: [s ? 0.9 : -0.9, th / 2, 0], b: of('말뚝')[s].k, pb: [0, top + th / 2, 0], by: { fit: 1 }, firm: nail }]], 0);
@@ -156,6 +157,8 @@ test('일어서는 몸은 낼 수 있는 힘으로 위의 것을 민다: 그냥 
   ok.deepEqual(up({ nail: WEAK }), ['stand', 1, 0]);
   const broke = up({ ...giant, nail: NAIL });
   ok.ok(broke[0] === 'stand' && broke[1] > 1, broke.join());
+  /* 못이 안 빠질 만큼 세도, 꺾인 두 쪽은 못에서 돌아가 비킨다 */ ok.deepEqual(up({ ...giant, nail: 1 }), ['stand', 2, 2]);
+  ok.deepEqual(up({ nail: 1, th: 0.05 }), ['lie', 1, 2]);
   /* 짝: 거인도 두꺼운 널은 못 부순다. 아이도 가벼운 널은 든다 */ ok.deepEqual(up({ ...giant, nail: NAIL, th: 0.06 }), ['lie', 1, 2]);
   ok.deepEqual(up({ tall: 1.1, kg: 18 }), ['stand', 1, 0]);
 });
