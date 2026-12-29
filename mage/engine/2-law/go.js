@@ -1,5 +1,5 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
-import { cellOf, midOf, floorsOf, stepOn, line } from '../0-kernel/path.js';
+import { cellOf, midOf, floorsOf, stepOn, line, stalls } from '../0-kernel/path.js';
 import { strides, costs } from '../0-kernel/toil.js';
 import { fit } from '../0-kernel/might.js';
 import { might } from '../1-world/2-from/pushes.js';
@@ -31,7 +31,7 @@ export const make = (read, submit, truth) => {
       F = floorsOf(m, c),
       y = top ?? things.at(who, time.now()).p[1] + dip,
       f = F.filter((h) => h <= y + CLIMB * tall && h >= y - (dive ? DROP : 1)).at(-1);
-    return f ?? (top !== null && !F.length && ground.water(x, z) > dip + 0.01 ? top - dip : null);
+    /* 물이 뜬 몸이 잠기는 깊이보다 깊은 동안은 떠서 간다. 바닥에 내려서는 것은 물이 그보다 얕아진 데서다 */ return top !== null && (f !== undefined ? top - f : F.length ? 0 : ground.water(x, z)) > dip + 0.01 ? top - dip : (f ?? null);
   };
   // 지날 점들 [x, y, z]을 발밑으로 따라가 본다. 디딜 면이 없거나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
   // dive: 깊은 물인 줄 알고 들어선다. 그러지 않은 걸음은 물가에서 선다
@@ -63,10 +63,13 @@ export const make = (read, submit, truth) => {
       const far = inside ? from.leave(a, b, y) : 1;
       const go = line(m, a, b, (c, s) => {
         let h = c < 0 ? null : stepOn(m, c, y);
-        /* 물에 뜬 몸은 물낯을 따라간다. 물속의 단단한 것에는 막힌다 */ if (h === null && c >= 0 && sea) {
-          h = swims(m, c, who, bodies.of(who).tall, dive);
-          const f = h === null || floorsOf(m, c).length ? 1 : from.leave(a, b, y, c);
-          if (f < 1) return stop(Math.min(s, f));
+        /* 물에 뜬 몸은 물낯을 따라간다. 물속의 단단한 것에는 막힌다. 디딜 바닥이 있어도 물이 뜰 만큼 깊으면 아직 떠 있다 */ if (c >= 0 && sea) {
+          const up = swims(m, c, who, bodies.of(who).tall, dive);
+          if (h === null) {
+            h = up;
+            const f = h === null || floorsOf(m, c).length ? 1 : from.leave(a, b, y, c);
+            if (f < 1) return stop(Math.min(s, f));
+          } else if (up > h) h = up;
         }
         if (inside && s > far) return stop(far);
         if (h === null) return (inside && c >= 0 && !floorsOf(m, c).length) || stop(c < 0 ? s : Math.min(s, from.leave(a, b, y, c)));
@@ -108,7 +111,7 @@ export const make = (read, submit, truth) => {
         at = (s) => a.map((v, x) => v + (b[x] - v) * s);
       for (let j = 0; j < n; j++) {
         const v = pace(at(j / n), b);
-        if (v * 60 < C) return { P: [...W.slice(0, i), at(j / n)], sec: t, then: W.slice(i) };
+        if (stalls({ C }, v)) return { P: [...W.slice(0, i), at(j / n)], sec: t, then: W.slice(i) };
         /* 앞 칸 안에서 꼭 몇 초가 된 자리 */ if (was && v !== was.v && t >= 1) return was.cut(Math.floor(t));
         const t0 = t,
           dt = l / n / v,

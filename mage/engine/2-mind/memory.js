@@ -96,16 +96,17 @@ export const make = (C) => {
         const g = d.act;
         /* 길의 끝에 못 닿았다: 선 데 앞이 막힌 것이다(사람에게 막히면 끊긴 것으로 온다) */ if (g.do === 'go' && g.path && !d.cut) {
           const e = g.path.at(-1),
-            x = e[0] - d.at[0],
-            z = e[2] - d.at[2],
+            /* 방금 멎은 데는 제 몸이 아는 그대로다. 적어 둔 자리는 어림이라 칸의 금 위에 서면 딴 칸이 된다 */ at = d === v.did.at(-1) ? v.self.p : d.at,
+            x = e[0] - at[0],
+            z = e[2] - at[2],
             n = Math.sqrt(x * x + z * z);
           if (n > 0.3) {
-            const q = ahead(g.path, d.at).find((p) => (p[0] - d.at[0]) * (p[0] - d.at[0]) + (p[2] - d.at[2]) * (p[2] - d.at[2]) > 1e-4) ?? e,
+            const q = ahead(g.path, at).find((p) => (p[0] - at[0]) * (p[0] - at[0]) + (p[2] - at[2]) * (p[2] - at[2]) > 1e-4) ?? e,
               w = [];
-            /* 그 쪽으로 처음 들어가려던 칸 */ line(C.grid.map, d.at, q, (c) => (w.push(c), false));
+            /* 그 쪽으로 처음 들어가려던 칸 */ line(C.grid.map, at, q, (c) => (w.push(c), false));
             if (w[0] >= 0) {
               const [a, b] = midOf(C.grid.map, w[0]);
-              m.fails.push({ do: 'go', p: [a, d.at[1], b], t: v.t });
+              /* 같은 칸에 또 막혔으면 그때만 새로 적는다 */ m.fails = [...m.fails.filter((f) => f.do !== 'go' || f.p[0] !== a || f.p[2] !== b), { do: 'go', p: [a, at[1], b], t: v.t }];
             }
           }
         }
@@ -166,7 +167,7 @@ export const make = (C) => {
           sniff(C.first[o.i].kind, o.look);
           continue;
         }
-        /* 달린 것과 떨어진 것은 다른 것이다 */ let k = stay.get(o) ?? m.more.filter((x) => gap(x.p, o.p) < SAME && like(x, o)).reduce((a, x) => (!a || gap(x.p, o.p) < gap(a.p, o.p) ? x : a), null);
+        /* 달린 것과 떨어진 것은 다른 것이다 */ let k = stay.get(o) ?? m.more.filter((x) => gap(x.p, o.p) < SAME && like(x, o)).reduce((a, x) => (!a || /* 거기 있다고 믿는 것이 먼저다. 제 손이 놓고 아직 눈으로 못 본 것이 그것이다 */ (x.n > 0) > (a.n > 0) || ((x.n > 0) === (a.n > 0) && gap(x.p, o.p) < gap(a.p, o.p)) ? x : a), null);
         /* 없어졌던 것 가운데 똑같은 것이 있으면 그것이 옮겨진 것으로 안다 */ k ??= m.more.find((x) => x.n === 0 && x.like === o.like && !x.hung === !o.hung && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id));
         if (!k) {
           k = { id: m.nid++ };
@@ -182,6 +183,7 @@ export const make = (C) => {
         /* 하나뿐인 것에는 수를 안 적는다 */ if (n === 1) delete look.n;
         Object.assign(k, { like: o.like, /* 알던 자리와 어긋나지 않으면 알던 자리다 */ p: at, q: o.q, look, n, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});
         if (says({ ...k.look, n: k.n, q: k.q, shape: k.shape }) !== old) fresh.push({ id: k.id });
+        /* 거기 지금 있는 것을 보았으면, 같은 자리에 「없더라」로 남은 같은 것의 줄은 지운다. 한 자리에 한 줄이다 */ m.more = m.more.filter((x) => x === k || x.n !== 0 || x.like !== k.like || !same(x.p, k.p, gap(eye, k.p)));
         seen.add('m' + k.id);
         sniff(o.like, o.look);
       }

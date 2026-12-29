@@ -32,7 +32,7 @@ export const make = (read, submit, truth, known) => {
       J = Math.max(0, knead - took * STIR) / (KNEAD * kg),
       /* 물을 먹은 만큼만 붙는다. 한 번 붙은 것은 물이 넘쳐도 붙어 있고 물러질 뿐이다 */ knit = m.glue > 0 ? Math.max(was, Math.min(sticks(things.soaked(o.k, took), things.grain(o.k) ?? 0), was + J)) : 0,
       dens = truth.mats[K.mat].dens,
-      /* 먹은 물까지 섞인 것 */ q = things.mixed([{ ...o, s: { ...o.s, ...(done.fine ? { fine: (o.s.fine ?? 0) + done.fine } : {}), ...(film ? { wet: (o.s.wet ?? 0) + damp(film).wet } : {}) } }, ...(took ? seas.map((q) => ({ kind: q.kind, n: part(q), s: q.s })) : [])], 1),
+      /* 먹은 물까지 섞인 것 */ q = things.mixed([{ ...o, s: { ...o.s, ...(done.fine ? { fine: (o.s.fine ?? 0) + done.fine } : {}), ...(film ? { wet: (o.s.wet ?? 0) + damp(film).wet } : {}) } }, ...(took ? seas.map((q) => ({ ...q, n: part(q) })) : [])], 1),
       V = q.kg / dens,
       free = slump(V, dens, things.stands(o.k, took, knit)),
       /* 그릇에 든 것은 벽이 옆을 받친다 */ wall = (o.at.in !== undefined && things.cave(o.at.in)?.wide) || Infinity,
@@ -43,13 +43,14 @@ export const make = (read, submit, truth, known) => {
       /* 먹은 물의 열 */ warm = took ? Object.fromEntries(['heat', 'core'].filter((x) => q.s[x] !== undefined).map((x) => [x, q.s[x] - (o.s[x] ?? 0)])) : {},
       b = o.shape?.[0],
       /* 겉에 묻은 물뿐이고 모양이 거의 그대로인 덩이는 그대로 둔다. 그보다 많이 받은 물은 속에 든 것이다 */ still = o.shape && lump && took + film <= cap && Math.abs(2 * b.h[1] - h) < EVEN * h;
-    if (still || (!o.shape && !lump && took + film <= cap)) return [...ops, ['things.turn', o.k, { ...done, ...warm, ...(knit !== was ? { knit: knit - was } : {}), ...(took || film ? damp(film + took) : {}) }]];
+    if (!took && (still || (!o.shape && !lump && film <= cap))) return [['things.turn', o.k, { ...done, ...(knit !== was ? { knit: knit - was } : {}), ...(film ? damp(film) : {}) }]];
     /* 덩이가 되거나 풀렸다. 먹은 물은 이제 제 속이다 */ const { work, ...rest } = q.s,
       s = { ...rest, ...(knit > 0 ? { knit } : {}), ...(Object.keys(other).length ? { work: other } : {}) };
     void work;
     if (!(knit > 0)) delete s.knit;
     /* 덩이는 같은 것이 모양과 속만 달라진 것이다. 풀린 것은 거기 있던 것과 도로 섞인다 */ if (lump) ops.push(['things.shape', o.k, [{ block: [0, h / 2, 0], h: [w / 2, h / 2, w / 2], fill: 1 }], null, { n: 1, of: q.of, s }]);
-    else ops.push(['things.lose', o.k, o.n, o.at], ['things.gain', { kind: o.kind, n: q.kg, s, of: q.of, ...(o.marks ? { marks: o.marks } : {}) }, o.at]);
+    else if (o.shape) ops.push(['things.lose', o.k, o.n, o.at], ['things.gain', { kind: o.kind, n: q.kg, s, of: q.of, ...(o.marks ? { marks: o.marks } : {}) }, o.at]);
+    /* 덩이가 못 된 것도 같은 것이 속만 달라진 것이다 */ else ops.push(['things.shape', o.k, null, null, { n: q.kg, of: q.of, s }]);
     return ops;
   };
   return {

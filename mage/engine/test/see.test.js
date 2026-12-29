@@ -195,6 +195,23 @@ test('기억은 둘러볼 때마다 이번에 새로 적은 것만 돌려준다:
     w.run(2);
     /* 처음 봄 · 속을 처음 봄 · 그 뒤로는 그대로 */ ok.deepEqual(R, [[{ i: 0 }], [{ i: 0 }], [], [], undefined]);
   }
+  /* 세계의 하나는 기억에도 한 줄이다: 제 손이 0.12m 위를 겨누어 놓은 줄과 그 자리에 「없더라」로 남은 줄이 있을 때 그것을 보면, 놓은 줄이 본 자리로 고쳐지고 없더라는 줄은 지워진다 */ {
+    let R = null;
+    const w = town([{ at: [0, 0, 0] }], [{ kind: '가림', at: { p: [1, 0, 3] } }, { kind: '빵', at: { p: [1.5, 0, 1] } }], { more: { kinds: KINDS }, start: 39600, force: { 0: [[rest(1000)]] }, watch: (m, v) => {
+      if (!v.floor || R) return;
+      const mine = structuredClone(m),
+        seen = { ...structuredClone(v), things: [{ like: '빵', p: [1.5, 0, 1], q: [0, 0, 0, 1], look: {} }] };
+      mine.more = [
+        { id: 1, like: '빵', p: [1.5, 0, 1], q: [0, 0, 0, 1], look: {}, n: 0, t: v.t - 60 },
+        { id: 2, like: '빵', p: [1.5, 0.12, 1], put: [1.5, 0.12, 1], q: [0, 0, 0, 1], look: {}, n: 1, t: v.t, from: v.t },
+      ];
+      mine.nid = 3;
+      memory(common(w.land.known)).round(mine, seen);
+      R = mine.more.map((o) => [o.id, o.n, o.p]);
+    } });
+    w.run(2);
+    ok.deepEqual(R, [[2, 1, [1.5, 0, 1]]]);
+  }
   /* 14m 앞의 콩알 300개 더미로 걸어간다. 멀리서 거칠게 어림한 수를 가까이서 곱게 보아도 알던 수가 그 구간 안이면 새로 적지 않는다 */ const walk = live([{ kind: '콩알', n: 300, at: { p: [0.5, 0, 7] } }], [[go([0, 0, 6])]], null, { at: [0, 0, -7] }).filter((x) => x[1].length);
   ok.deepEqual(walk.map((x) => x[1]), [[{ i: 0 }]], JSON.stringify(walk));
 });

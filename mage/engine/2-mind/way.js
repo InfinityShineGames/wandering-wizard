@@ -7,6 +7,7 @@ import { foot, apart } from '../0-kernel/shape.js';
 import { armOf, shoulderOf, eyeOf, under, hollow, rim } from '../0-kernel/arm.js';
 import { between, points } from '../0-kernel/sight.js';
 import { over as stepOver, SHIFT as REACH } from '../0-kernel/body.js';
+import { PLAIN } from '../0-kernel/rub.js';
 // 사람을 본 지 얼마 동안 아직 거기 있다고 여기나(초). 잠정
 // · 몸 둘이 비켜 가는 데 드는 사이(m)
 const SEEN = 30,
@@ -21,6 +22,23 @@ export const make = (C, M) => {
   const N = C.grid.map.N,
     LOST = new WeakMap() /* 마음 → 방금 길이 안 나온 물음 [어떻게, 어디로, 얼마나 가까이, 무엇을]. 한 번 고르는 동안에만 쓰고 저장하지 않는다 */,
     O = new WeakMap(); /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도, 막혔던 데를 뺀 지도, 내려설 데를 물은 때의 모습, 내려설 데]. 외운 것이라 저장하지 않는다 */
+  // 믿는 땅의 기울기를 지도에 적는다. 발이 나아가나는 걷는 법칙의 그 식(0-kernel/rub.js)이 믿는 높이로 답한다. 발과 땅의 문질림은 디뎌 보기 앞에는 모르므로 여느 겉으로 안다
+  // 길 칸 → [그 칸의 땅 높이, 기울기]. 처음 땅대로 믿는 이들은 같은 것을 쓴다
+  const FIRST = new Map(),
+    sloped = (D, m, T) =>
+      Object.assign(D, {
+        grip: PLAIN,
+        tilt: (c, y) => {
+          let t = T.get(c);
+          if (!t) {
+            const [x, z] = midOf(C.grid.map, c),
+              h = C.land.y(m, x, z),
+              up = h === null ? null : C.land.tilt(m, x, z);
+            T.set(c, (t = [h, up && (up[0] || up[1]) ? up : null]));
+          }
+          return t[0] !== null && Math.abs(y - t[0]) < 1e-6 ? t[1] : null;
+        },
+      });
   // 외운 것이 아직 맞는지는 길을 정하는 것들의 내용으로 안다. 누가 고쳤는지 따로 알릴 필요가 없다
   const print = (m) => {
     let a = 17,
@@ -54,8 +72,9 @@ export const make = (C, M) => {
       /* 전에 막혔던 데 */ stop = m.fails.filter((f) => f.do === 'go').map((f) => cellOf(C.grid.map, f.p[0], f.p[2])).filter((c) => c >= 0),
       L = C.land.bars(m),
       land = L.length ? { cells: C.land.paths(L), y: (x, z) => C.land.y(m, x, z), deep: (x, z) => C.land.deep(m, x, z) } : undefined,
-      D = C.grid.other(gone, more, stop, land);
-    O.set(m, [key, D, null, null, stop.length ? () => C.grid.other(gone, more, [], land) : null]);
+      T = L.length ? new Map() : FIRST,
+      D = sloped(C.grid.other(gone, more, stop, land), m, T);
+    O.set(m, [key, D, null, null, stop.length ? () => sloped(C.grid.other(gone, more, [], land), m, T) : null]);
     return D;
   };
   // 방금 본, 가만히 있는 사람들. 걷는 사람은 곧 지나가므로 길을 막는다고 여기지 않는다. 누운 사람은 넘어간다
