@@ -436,3 +436,17 @@ test('줄: 모든 시험이 줄을 부르는 파일에 닿는다', () => {
     };
   assert.deepEqual(fs.readdirSync(T).filter((x) => x.endsWith('.test.js') && !reach(path.join(T, x)).has(path.join(T, 'line.js'))), [], "맨 위에 import './line.js'; 를 넣는다");
 });
+test('묶음마다 검토 한 번: 보고까지 한 엔진만 줄기에 든다. 시각으로는 안 막힌다', () => {
+  ready();
+  const a = next(),
+    ask = (c) => {
+      const r = spawnSync(process.execPath, ['--input-type=module', '-e', `import { seen, late } from './tools/pulse.mjs'; console.log(seen('${c}'), late())`], { cwd: M, env, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout.trim();
+    };
+  log([{ n: 1, at: a, start: Date.now() - 9e7 }]);
+  assert.equal(ask(a), 'null null');
+  log([{ ...done(1, a), start: Date.now() - 9e7 }]);
+  assert.equal(ask(a), '1 null');
+  assert.equal(ask(next()), 'null null');
+});
