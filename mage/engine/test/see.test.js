@@ -215,3 +215,20 @@ test('기억은 둘러볼 때마다 이번에 새로 적은 것만 돌려준다:
   /* 14m 앞의 콩알 300개 더미로 걸어간다. 멀리서 거칠게 어림한 수를 가까이서 곱게 보아도 알던 수가 그 구간 안이면 새로 적지 않는다 */ const walk = live([{ kind: '콩알', n: 300, at: { p: [0.5, 0, 7] } }], [[go([0, 0, 6])]], null, { at: [0, 0, -7] }).filter((x) => x[1].length);
   ok.deepEqual(walk.map((x) => x[1]), [[{ i: 0 }]], JSON.stringify(walk));
 });
+test('움직이는 것은 몸이든 물건이든 빠르기와 언제 닿을지가 눈에 든다. 비껴 가는 것은 빠르기만, 위에서 오는 것도 같고, 감은 눈에는 없다', () => {
+  const sees = (p, v, asleep) => {
+    const { w, self } = look([{ kind: '공', at: { p: [6, 0, 6] } }], { kinds: { 공: { mat: '돌', parts: [{ rod: [[-0.2, 0.3, 0], [0.2, 0.3, 0]], r: 0.3 }] } } }),
+      o = w.T.all().find((q) => q.kind === '공'),
+      t = w.own.time.read.now();
+    if (asleep) w.bench.sub.submit([['bodies.sleep', w.k(1), t]]);
+    w.bench.sub.submit([['things.move', o.k, 1, o.at, { way: [p.map((x, i) => x - v[i]), p], from: t - 1, v: Math.hypot(...v), end: t + 1, q: [0, 0, 0, 1], falls: 1, go: { v, w: [0, 0, 0] } }]]);
+    return self().movers;
+  };
+  const [a] = sees([0, 0, 6], [0, 0, -3]);
+  ok.deepEqual([a.like, a.v, a.soon], ['공', [0, -3], 2]);
+  const [b] = sees([3, 0, 6], [0, 0, -3]);
+  ok.deepEqual([b.v, b.soon], [[0, -3], undefined]);
+  ok.equal(sees([0, 0, 6], [0, 0, 3])[0].soon, undefined, '멀어지는 것');
+  ok.equal(sees([0, 12, 0], [0, -6, 0])[0].soon, 2, '위에서 오는 것');
+  ok.equal(sees([0, 0, 6], [0, 0, -3], 1).length, 0);
+});

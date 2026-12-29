@@ -5,6 +5,7 @@ import { heading } from '../jam.js';
 const BACK = 8,
   MENDS = 6,
   APART = 60,
+  /* 몸 하나의 반 너비(m) */ SELF = 0.25,
   /* 앉은 사람이 일어나 비켜 줄 만큼 다가온 거리(m). 서 있는 사람은 앉은 사람을 돌아서 갈 줄 알므로, 이만큼 왔으면 돌아갈 데가 없는 것이다 */ CLOSE = 1;
 export const make = (C, M, W) => {
   // 제 길을 가려는 만큼
@@ -13,13 +14,15 @@ export const make = (C, M, W) => {
   const aside = (m, q) => {
     const /* 걷고 있으면 걷는 쪽, 막혀 섰으면 보고 선 쪽이 그 사람 앞길이다 */ v = q.v[0] || q.v[1] ? q.v : q.dir,
       n = v ? Math.sqrt(v[0] * v[0] + v[1] * v[1]) : 0;
-    if (n < 0.1) return null;
-    const u = [v[0] / n, v[1] / n],
+    /* 옆으로 안 가는 것의 앞길은 줄이 아니라 그 밑의 한 점이다. 내가 거기 있을 때만 비킬 데가 있다 */ const down = n < 0.1;
+    if (down && !((q.p[0] - m.self.p[0]) * (q.p[0] - m.self.p[0]) + (q.p[2] - m.self.p[2]) * (q.p[2] - m.self.p[2]) < 4 * SELF * SELF)) return null;
+    const u = down ? null : [v[0] / n, v[1] / n],
+      /* 내 몸 반과 그것의 반. 물건의 크기는 생김새로 안다 */ room = SELF + (q.like === undefined ? SELF : C.form(q).wide / 2),
       off = (d) =>
         W.off(m, d, (x, y, z) => {
           const a = x - q.p[0],
             b = z - q.p[2];
-          /* 그 사람이 지나갈 줄에서 몸 둘만큼 떨어진 데. 등 뒤로 돌아가지는 않는다 */ return Math.abs(a * u[1] - b * u[0]) >= 0.5 && a * u[0] + b * u[1] > 0.2;
+          /* 그 사람이 지나갈 줄에서 몸 둘만큼 떨어진 데. 등 뒤로 돌아가지는 않는다 */ return !u ? a * a + b * b >= room * room : Math.abs(a * u[1] - b * u[0]) >= room && a * u[0] + b * u[1] > 0.2;
         });
     /* 곁에 비켜설 데가 없으면 온 쪽으로 물러나 넓은 데서 비켜선다 */ return off(1.4) ?? off(BACK);
   };
