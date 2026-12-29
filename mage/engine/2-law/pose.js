@@ -1,6 +1,7 @@
 // 자세. 앉고 눕고 선다. 몸도 자리를 차지하므로 남과 겹치면 물러난 데에 하고, 물러난 데에 받칠 것이 없으면 그 자세가 되지 않는다
 import { overlap, boxOf, moved } from '../0-kernel/shape.js';
 import { TAKES } from '../0-kernel/body.js';
+import { HIP } from '../0-kernel/harm.js';
 export const needs = { read: ['things.of', 'things.at', 'things.near', 'things.boxes', 'things.seat', 'things.load', 'bodies.of', 'time.now', 'from.floors', 'from.clear', 'from.under', 'from.rise'], submit: ['things.move', 'things.shape', 'bodies.feel', 'blows.put'] };
 export const make = (read, submit) => {
   const { things, bodies, time, from } = read,
@@ -37,7 +38,8 @@ export const make = (read, submit) => {
         at = [p[0], up ? low.y : s.y, p[2]],
         L = m.shape.map((r) => moved(boxOf(r), at, m.q));
       /* 먼저 있던 몸은 물러나지 않는다 */ for (const b of things.near(at, 1, t)) if (b.k !== who && bodies.of(b.k) && !b.at.way) for (const c of things.boxes(b.k, t)) if (L.some((a) => overlap(a, c) > 0.05)) return false;
-      submit([['things.move', who, 1, o.at, things.seat(up ? low.by : s.k, at, m.q, t)], ['things.shape', who, m.shape]], who);
+      /* 한 발이 아직 위를 디디고 있는 동안은 제 힘으로 내려선다: 다리 길이까지다. 그보다 낮은 데에는 거기서부터 떨어진다. 다치는 만큼은 떨어짐의 법칙이 진 것까지 쳐서 정한다 */ const free = here[1] - at[1] - HIP * bodies.of(who).tall;
+      submit([['things.move', who, 1, o.at, free > 0.03 ? { p: [at[0], at[1] + free, at[2]], q: m.q } : things.seat(up ? low.by : s.k, at, m.q, t)], ['things.shape', who, m.shape]], who);
     },
   };
 };

@@ -35,6 +35,7 @@ import * as puddle from '../2-law/puddle.js';
 import * as tip from '../2-law/tip.js';
 import * as leak from '../2-law/leak.js';
 import * as swim from '../2-law/swim.js';
+import * as vent from '../2-law/vent.js';
 import * as breath from '../2-law/breath.js';
 import * as drift from '../2-law/drift.js';
 import * as blow from '../2-law/blow.js';
@@ -83,6 +84,7 @@ export const SLOW = [
   // 불:
   ['burn', burn],
   ['heat', heat],
+  ['vent', vent],
   ['sear', sear],
   // 익고 탐:
   ['bake', bake],

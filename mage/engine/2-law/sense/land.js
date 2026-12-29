@@ -10,6 +10,7 @@ export const needs = { read: ['ground.differs', 'ground.midOf', 'ground.low', 'g
 const SEEM = 0.03,
   STEP = 5,
   /* 살은 눈과 상관없이 본디 어긋나는 만큼만 */ SKIN = grain(blur()),
+  /* 공기가 차고 더운 것은 훨씬 잘게 안다: 24도에서 0.38도만 달라도 안다(Battistel 외 2023). 맨몸 어른이 14도에서 식는 빠르기로는 백에 셋이라, 가장 고운 결이 된다 */ AIR = grain(0.03),
   /* 추위가 한 시간에 이만큼도 안 달라지면 차지도 덥지도 않다(점) */ MILD = 1;
 export const make = ({ ground, sky, things, bodies, from }, truth, known) => {
   // 공기에 살이 식는 빠르기(한 시간에 추위 몇 점). 가만히 있는 몸이 내는 열과, 입은 것과 바람과 젖은 만큼을 지나 공기로 나가는 열의 차이다. 가벼운 몸은 빨리 식는다. 볕과 불은 따로 느낀다
@@ -18,7 +19,7 @@ export const make = ({ ground, sky, things, bodies, from }, truth, known) => {
       { T, C } = from.blood.now(k),
       out = sum(from.mantle.ways(k, { ...s, W: 0, Q: 0 }).map((x) => (x.S * (T[0] - x.T)) / (from.bonds.half(k) + x.R))) - rests(things.dry(k), 0, bodies.of(k).age) * (1 - LUNG),
       v = (out * 3600) / (C * POINT);
-    return Math.abs(v) < MILD ? 0 : gist(v, 100, SKIN);
+    return Math.abs(v) < MILD ? 0 : gist(v, 100, AIR);
   };
   const half = (known.ground.N * known.ground.C) / 2,
     { at } = floorCells(half, ground.y),

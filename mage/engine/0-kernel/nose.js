@@ -9,6 +9,10 @@ import { exp } from './num.js';
 // 겉넓이 S(㎡)에서 나는 세기. 스치는 공기가 겉에서 실어 가므로 넓이만큼이다. 하나로 적든 여럿으로 적든 같다
 export const pours = (v, S) => (v * S) / PIECE;
 export const wafts = (strong) => SMELL * strong;
+// 세기 strong 인 것이 1초에 내는 냄새: 1㎥ 를 겨우 맡을 만큼(1)으로 채우는 부피(㎥). scent 의 잔잔한 데의 식과 같은 물질이다(한 점에서 번지는 것은 4πDr 로 나눈 것)
+export const emits = (strong) => 4 * 3.1416 * CALM * wafts(strong);
+// W 로 타는 불에서 나는 연기의 세기. 마른 나무 1kg(15MJ)에 7g 이 나고, 1㎥ 에 0.1mg 이면 겨우 맡는다. 앞의 것은 화덕을 잰 값 5 ~ 10g/kg, 뒤의 것은 잠정
+export const smokes = (W) => (W * 7e-3) / 15e6 / 1e-7 / emits(1);
 // 난 데에서 r m(막힌 데는 둘러 간 길) 떨어진 데의 진하기. 1이면 겨우 맡는다. x 그 가운데 바람이 불어 가는 쪽으로 간 만큼(m, 거꾸로면 0보다 작다), u 바람(m/s)
 // 한결같은 바람 속의 한 점에서 퍼지는 것을 푼 식이다. 바람이 없으면 거리에 반비례하고, 바람이 불면 불어 가는 쪽으로만 간다
 export const scent = (strong, r, x = 0, u = 0) => (wafts(strong) / Math.max(SNIFF, r)) * (r < SNIFF ? 1 : exp((-Math.max(0, r - x) * u) / (2 * (CALM + STIRS * u))));
