@@ -240,7 +240,7 @@ export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸
   const palm = (a, b, at = 0.5) => {
     const like = a.like,
       F = b ? [{ kind: b.like, at: { p: [-0.5, 0, 0] } }] : [{ kind: like, ...(a.n ? { n: a.n } : {}), at: { p: [0.5, 0, 0] } }],
-      w = world([man(1, [0, 0, 0], { ...folk, dir: [1, 0], body: { gut: 0 } })], F, { 1: [b ? [{ act: { do: 'join', how: 'lay', what: { p: IN, like }, to: { in: { p: [-0.5, 0, 0], like: b.like } } }, for: 60 }, rest(1e7)] : [{ act: { do: 'join', how: 'grip', what: { p: [0.5, size(like).h * at, 0], like }, n: 1 }, for: 30 }, rest(1e7)]] }, { ground: pond(b && like), more: wilds(STILL, [{ s: { ...(b ?? a).s } }], 1) }),
+      w = world([man(1, [0, 0, 0], { ...folk, dir: [1, 0], /* 느낌을 비워 두면 지친 만큼을 몰라 아무것도 못 쥔다 */ body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0 } })], F, { 1: [b ? [{ act: { do: 'join', how: 'lay', what: { p: IN, like }, to: { in: { p: [-0.5, 0, 0], like: b.like } } }, for: 60 }, rest(1e7)] : [{ act: { do: 'join', how: 'grip', what: { p: [0.5, size(like).h * at, 0], like }, n: 1 }, for: 30 }, rest(1e7)]] }, { ground: pond(b && like), more: wilds(STILL, [{ s: { ...(b ?? a).s } }], 1) }),
       T = w.bench.own.things.read,
       inn = () => (b ? T.in(T.all().find((o) => o.kind === b.like).k).reduce((s, o) => s + (o.kind === like ? o.n : 0), 0) : 0);
     w.run(60);
