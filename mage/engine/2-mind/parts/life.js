@@ -248,32 +248,36 @@ export const make = (C, M, W, X) => {
     /* 어디에 어떻게 있는다. 곧 할 일이 있으면 그때까지만 있는 것도 따로 견준다 */ const next = Math.min(...wait.filter((n) => n > 0));
     /* 아는 대로 있는 것과 어떨지 모르는 것을 해 보며 있는 것은 딴 일이다(삼키기도 그렇다). 저마다 가장 나은 것을 내서 차례는 견주는 데(rank)가 정한다: 여기서 하나만 남기면 해 보는 덕이 큰 동안은 아는 자리가 견줌에 못 든다 */ for (const [most, part, odd] of (next < Infinity ? [Infinity, next] : [Infinity]).flatMap((n) => (only ? [[n, 1], [n, 2]] : [[n, 0]])).flatMap((q) => [[...q, false], [...q, true]])) {
       let best = null;
-      const L = [];
+      const L = [],
+        /* 거기 있으면 풀릴 것이 다 풀리기까지(분) */ whole1 = ({ o, s, e }) => (o.pose === 'lie' && sleeps(s) >= 1 ? sleeps(s) : o.odd ? 30 : Math.min(DAY / 4, Math.max(0, ...F.filter((g) => e[g] < 0 && G[g] > 0).map((g) => (G[g] + (R0[g] ?? 0) * (o.min + (o.wait ?? 0))) / -e[g]))) || 30),
+        /* 자리끼리는 같은 때까지로 견준다: 저마다 다 풀릴 때까지만 치면, 빨리 풀리는 데일수록 짧게 쳐서 진다 */ last = Math.max(0, ...S.filter(({ o }) => !o.odd === !odd).map((q) => q.o.min + (q.o.wait ?? 0) + whole1(q)));
       for (const { o, s, e } of S) {
         if (!o.odd !== !odd) continue;
         const name = { pose: o.pose, ...(o.free ? { free: 1 } : {}), ...(o.odd ? { try: o.odd } : {}), ...(o.make ? { on: spot(o.make.b.p), with: o.make.a.s.hand === undefined ? spot(o.make.a.p) : 'hand' } : o.odd || o.p === p || gap(o.p, p) < 0.6 ? {} : { at: spot(o.p) }) },
           nu = kind(most < Infinity ? { ...name, until: 1 } : name, { p: o.p, pose: o.pose }, o.bed?.s, o.wrap?.s, o.extra?.s, o.make?.a.s, o.make?.b.s, ...lit.filter(({ t, far }) => ((d) => d < far && Object.values(beside(m, t.kin, d) ?? {}).some((v) => v))(off(t.s, o.p))).map(({ t }) => t.s));
         if (!nu || (part && nu !== part)) continue;
         const D = o.min + (o.wait ?? 0),
-          full = o.pose === 'lie' && sleeps(s) >= 1 ? sleeps(s) : o.odd ? 30 : Math.min(DAY / 4, Math.max(0, ...F.filter((g) => e[g] < 0 && G[g] > 0).map((g) => (G[g] + (R0[g] ?? 0) * D) / -e[g]))) || 30,
+          full = whole1({ o, s, e }),
           long = Math.min(full, most - D);
         if (!(long > 0) || (most < Infinity && full <= long)) continue;
         /* 한 번에 이만큼씩 하고 다시 따진다 */ const once1 = Math.min(o.pose === 'lie' && most === Infinity && sleeps(s) >= 1 ? 480 : 30, long),
           E = gain([...lasting(p, 'stand', R0, 0, D), ...lasting(o.p, o.pose, e, D, long)], null),
           g = E.g ?? 'wet',
           /* 덮을 것을 걷어 와서 거기서 잃는 것(lifted)은 빼고 센 것. 잃는 것은 0보다 작지 않다 */ w = v * o.min * X.spent(m, g, name) + (o.make ? spoil(o.make) : 0) + (o.wrap ? hold(o.wrap.kin, HAND + walk(m, o.wrap.p, o.p)) : 0) + drag(o) + balks(o.pose, o.p) + (savor(m, scent(m, T, o.p)) - savor(m, scent(m, T, p))) * whiff(long),
-          top = o.odd ? Infinity : E.u - w;
-        if (top > 0) L.push({ i: L.length, o, s, e, name, nu, D, long, once1, E, g, w, top, most: o.odd ? Infinity : pace(top, D + long) });
+          top = o.odd ? Infinity : E.u - w,
+          /* 견주는 값: 같은 때까지 있을 때 분마다 */ even = o.odd || most < Infinity ? null : last - D <= long ? E.u : gain([...lasting(p, 'stand', R0, 0, D), ...lasting(o.p, o.pose, e, D, last - D)], null).u;
+        if (top > 0) L.push({ i: L.length, o, s, e, name, nu, D, long, once1, E, even, g, w, top, most: o.odd ? Infinity : even === null ? pace(top, D + long) : pace(even - w, last) });
       }
       /* 잃는 것을 하나도 안 쳐도 벌써 찾은 것보다 못한 데는 더 따져 볼 것이 없다. 가망이 큰 데부터 본다. 고르는 것은 다 따졌을 때와 같다: 같으면 앞의 것이다 */ L.sort((a, b) => b.most - a.most || a.i - b.i);
-      for (const { i, o, e, name, nu, D, long, once1, E, g, w: w0, most } of L) {
-        if (best && most < best.v) break;
+      for (const { i, o, e, name, nu, D, long, once1, E, even, g, w: w0, most } of L) {
+        if (best && most < best.at) break;
         const lost = o.wrap ? lifted(o) : 0,
           w = w0 + lost,
           l = o.odd ? luck(o.odd, long / 60, v * o.min + (o.wrap ? lost + Math.max(0, hold(o.wrap.kin, HAND + walk(m, o.wrap.p, o.p))) : 0) + drag(o) + known(E), taste(m, (o.bed ?? o.wrap)?.s), long / 60) : 0,
           u = E.u - w + l,
-          at = pace(u, D + long);
-        if (u > 0 && (!best || at > best.v || (at === best.v && i < best.i)) && (o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) best = { i, o, e, name, nu, g, u, w, luck: l, go: D, long, v: at, D: D + long, ...(G[g] === undefined ? { win: 0 } : hope(g, G[g] + (AS.e[g] ?? 0) * once1, G[g] + (e[g] ?? 0) * once1)), once1 };
+          v1 = pace(u, D + long),
+          at = even === null ? v1 : pace(even - w + l, last);
+        if (u > 0 && (!best || at > best.at || (at === best.at && i < best.i)) && (o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) best = { i, o, e, name, nu, g, u, w, luck: l, go: D, long, at, v: v1, D: D + long, ...(G[g] === undefined ? { win: 0 } : hope(g, G[g] + (AS.e[g] ?? 0) * once1, G[g] + (e[g] ?? 0) * once1)), once1 };
       }
       if (!best) continue;
       const { o, e, g } = best;
