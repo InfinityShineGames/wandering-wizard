@@ -66,6 +66,10 @@ const slot = (t) => `t${String(t).padStart(7, '0')}.gz`,
   unzip = (dir, t) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, slot(t)))).toString()),
   landOf = async (land) => (land.endsWith('.json') ? JSON.parse(fs.readFileSync(land, 'utf8')) : (await import('../engine/0-land/load.js')).load(land));
 // 땅의 이름들
+// 헛돎의 잣대. 마을의 탈과 오래 산 뒤를 보는 긴 시험(engine/test/spin.test.js)이 이것 하나를 쓴다
+/* 새로 고른 일의 이름(하던 일을 잇는 것은 null) */ export const chose = (r, doing) => (r.keep ? null : `${doing?.what ?? r.why} ${JSON.stringify(doing?.key ?? {})}`),
+  /* 안 된 몸짓의 이름(된 것은 null) */ failed = (d) => (d.no ? (d.act.how ?? d.act.do) : null),
+  /* 한 시간에 이만큼 거듭했으면 헛돎이다 */ spins = (n) => n >= SPIN;
 export const lands = async () => (await import('../engine/0-land/load.js')).LAND_NAMES;
 // 다른 도구가 볼 세계를 고른다. 'sky' 는 처음부터, 'sky-1-30' 은 그 마을의 마지막 저장, 'sky-1-30@1440' 은 그때(분)나 그 앞의 저장. { land, saved?, seed }
 export const pick = async (name) => {
@@ -227,7 +231,7 @@ async function go(A) {
     h.receive = (v) => {
       for (const d of v.did ?? []) {
         const how = d.act.how ?? d.act.do;
-        if (d.no) more(W.spin, `${me()} 안 되는 것을 거듭한다: ${how}`);
+        if (failed(d)) more(W.spin, `${me()} 안 되는 것을 거듭한다: ${how}`);
         else if (how === 'wind' || how === 'stick') swap(`묶었다 풀었다 되풀이: ${near(d.act.to?.p)}`, 1);
         else if (how === 'peel') swap(`묶었다 풀었다 되풀이: ${near(d.act.what?.p)}`, 0);
         else if (how === 'grip') for (const o of d.got ?? []) swap(`${me()} 들었다 놓았다 되풀이: ${o.like} ${near(d.at)}`, 1);
@@ -238,7 +242,7 @@ async function go(A) {
     h.judge = () => {
       const r = judge(),
         q = h.save().doing;
-      if (!r.keep) more(W.spin, `${me()} 같은 일을 거듭 고른다: ${q?.what ?? r.why} ${JSON.stringify(q?.key ?? {})}`);
+      if (!r.keep) more(W.spin, `${me()} 같은 일을 거듭 고른다: ${chose(r, q)}`);
       return r;
     };
   }
@@ -284,7 +288,7 @@ async function go(A) {
         if (!b.alive || t - W.since[b.k].t >= 18 * HOUR) bad.push([`${who(b)} ${why}`, b.alive ? W.since[b.k].t : t]);
       }
     }
-    for (const [what, n] of Object.entries(W.spin)) if (n >= SPIN) bad.push([what, t - HOUR]);
+    for (const [what, n] of Object.entries(W.spin)) if (spins(n)) bad.push([what, t - HOUR]);
     for (const [what, { on = 0, off = 0 }] of Object.entries(W.swap)) if (Math.min(on, off) >= (what.startsWith('묶었다') ? TIES : LIFTS)) bad.push([what, t - ((t - 1) % DAY) - 1]);
     W.spin = {};
     if (t % DAY === 0) W.swap = {};
