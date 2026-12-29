@@ -141,7 +141,7 @@ yet('비 오는데 지붕 밑이라 안 추웠으면 그 덕을 안다. 어긋�
   ok.ok(under.off < -5 && under.all < under.off / 2, JSON.stringify(under));
 });
 test('추운 날 처음 입는 옷이라 안 추웠으면 그 옷의 덕을 안다. 겪어 온 하늘이 덜 춥다고 여기는 것보다 많이', () => {
-  const m = sits({ sky: { cover: 1, air: { day: 14, night: 11 } }, clad: ['도롱이'], h: 21, /* 넘길 만큼을 넘어도 놀랄 만큼 쌓이기까지는 돌아보지 않는다 */ H: 2.2, feel: { cold: () => 0 } }).of('cold');
+  const m = sits({ sky: { cover: 1, air: { day: 14, night: 11 } }, clad: ['도롱이'], h: 21, /* 넘길 만큼을 넘어도 놀랄 만큼 쌓이기까지는 돌아보지 않는다. 벗고 있으면 한 시간에 20 추워진다고 아니 두 시간 반쯤이다 */ H: 3, feel: { cold: () => 0 } }).of('cold');
   ok.ok(m.at((k) => k[0] === 'c') < 3 * m.at((k) => k[0] === 'p') && m.at((k) => k[0] === 'c') < m.off / 4, JSON.stringify([m.off, m.all, m.at((k) => k[0] === 'c')]));
 });
 test('까닭 모르게 숨이 차오르면 거기 있던 것들을 탓한다. 안 차오르면 아무것도 탓하지 않는다', () => {

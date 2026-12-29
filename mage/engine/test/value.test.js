@@ -19,11 +19,11 @@ import { day, scat, spots, tale, those } from './lives.js';
 const { known: K, truth: B } = load('brook'),
   RAW = fs.readFileSync(new URL('./lived.json', import.meta.url));
 // 마 셋을 둔 배고픈 사람. 둘은 시켜서 먹이고 그 뒤로는 제가 고른다. rot 마가 썩은 만큼
-const farm = (rot, sec, nature = {}, { cold = 0, hunger = 60, gut = 0, mut } = {}) => {
+const farm = (rot, sec, nature = {}, { cold = 0, hunger = 60, gut = 0, mut, clad } = {}) => {
   const lived = JSON.parse(RAW);
   mut?.(lived);
   const names = ['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름', '오줌'],
-    w = home([man(1, [0, 0, 1], { nature, body: { hunger, thirst: 5, tired: 5, sleepy: 5, gut, cold }, force: 1 })], [{ kind: '마', n: 3, at: { p: [0.6, 0, 1] } }], {
+    w = home([man(1, [0, 0, 1], { nature, body: { hunger, thirst: 5, tired: 5, sleepy: 5, gut, cold }, ...(clad ? { clad } : {}), force: 1 })], [{ kind: '마', n: 3, at: { p: [0.6, 0, 1] } }], {
       ground: ground(),
       start: 9 * 3600,
       force: { 1: [[grip([0.6, 0, 1], '마', 2), gulp({ hand: 0, like: '마' }, 2)]] },
@@ -41,6 +41,16 @@ test('겪은 것은 그때 지각한 모습으로 남는다: 썩은 마를 먹�
   assert.equal(bad.know[fine], undefined, '성한 마를 탓하지 않는다');
   assert.ok(Object.entries(bad.know).some(([k, v]) => /^(l )?e /.test(k) && v.sick > 3), '먹은 것이 앓게 했다고 안다');
   assert.ok(good.know[fine] && !(good.know[fine].sick > 0), '성한 마를 먹은 짝은 성한 마의 앎이 는다');
+});
+test('썩은 마가 앓게 하는 줄 모르던 사람도 먹고 앓으면 안다. 옷을 입었든 벗었든. 성한 마를 먹은 짝은 앓는다고 안 배운다', () => {
+  /* 썩은 냄새가 나는 마를 먹어 본 줄을 뺀다 */ const mut = (l) => (l.body = l.body.filter((r) => !(r.do === 'gulp' && l.look[r.b].like === '마' && l.look[r.b].smell?.foul))),
+    /* 먹은 것 때문에 앓는 줄로 아는 만큼과, 벗고 있으면 앓는 줄로 아는 만큼 */ knows = (rot, clad) => ((k) => [Math.max(0, ...Object.entries(k).filter(([q]) => q.startsWith('e ')).map(([, v]) => v.sick ?? 0)), Math.max(0, ...Object.entries(k).filter(([q]) => q.startsWith('c ')).map(([, v]) => -(v.sick ?? 0)))])(farm(rot, 5 * 3600, {}, { mut, clad }).mind(1).know);
+  for (const clad of [undefined, [{ kind: '옷' }]]) {
+    const [bad, bare] = knows(0.9, clad),
+      [good] = knows(0, clad);
+    assert.ok(bad > 5 && good < 1, `${clad ? '입음' : '벗음'}: 썩은 마 ${bad}, 성한 마 ${good}`);
+    assert.ok(bare < 10, `벗은 탓 ${bare}`);
+  }
 });
 test('역한 것은 겪어 본 것이든 아니든 그만큼 못 견딜 것이다: 냄새를 꺼리지 않는 사람이 여느 사람보다 제 똥을 갑절 넘게 삼킨다', () => {
   /* 지키는 시험: 한 장면에서는 그날 어디 앉았느냐로 뒤집힌다(배고픔 64로 시작하면 앞의 엔진에서도 0.39와 0.34). 처음 배고픔 다섯에서 삼킨 것을 더해 본다(여덟 칸으로 느끼면 하루에 덜 자주 돌아봐 한 사람이 덜 집는다) */ const dung = (nature) => [56, 64, 72, 80, 88].reduce((sum, hunger) => sum + farm(0, 5 * 3600, nature, { hunger, gut: 70 }).did(1).filter((d) => d.do === 'gulp' && ['뒷거름', '오줌'].includes(d.act.what.like)).reduce((s, d) => s + (d.n ?? 0), 0), 0),
