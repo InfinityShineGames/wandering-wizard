@@ -7,3 +7,15 @@
 - 굽기: `npm i --prefix <폴더> esbuild three@0.180.0` 뒤에 `ROOMS_LIB=<폴더> node rooms/build.mjs` → `rooms/site/`. 엔진이 바뀌면 다시 굽는다. 아래에 엔진 판이 적힌다.
 - 보기: `rooms/site`에서 `python3 -m http.server` 뒤 `http://localhost:8000`.
 - 찍기: `node rooms/shot.mjs <담을 폴더> 390x844 giant:6 float:330`.
+
+## 처음 기억
+
+사람은 여느 그 나이의 사람이 겪었을 것을 겪은 채로 선다(사용자 지시 2026-12-29 21:53). 무엇을 아는지는 손으로 적지 않는다. 이 세계의 법칙을 겪게 해서 얻는다.
+
+- `lived.json` 다 자란 몸 · `lived-child.json` 여섯 살 몸(1.1m, 18kg). 거인은 다 자란 이의 것을 받는다. 아이는 겪은 횟수(`runs`)가 산 햇수만큼(6/30) 적다.
+- `things.js` 방에만 있는 물건, `people.js` 몸, `folk.js` 기억을 주고 시킨 몸짓 뒤에 제 마음으로 고르게 하는 것, `know.js` 사람을 누르면 나오는 「아는 것」.
+- 「처음 보는 이」는 그 방에 있는 재질의 것을 겪은 줄을 덜어 낸 사람이다. 하늘과 제 몸을 아는 것은 그대로다. 차이가 보이는 방에만 있다.
+- 물건을 새로 놓으면 다시 겪는다. 겪을 것의 이름은 두 번 모두 같아야 물건의 모습을 나눠 쓴다. 끊겨도 `run/raise`에 남아 이어진다.
+  - `node tools/raise.mjs rooms again 것=<벌써 겪은 것>,<새것> 겪은것=<벌써 겪은 것> 1번`
+  - `node tools/raise.mjs rooms again 것=<위와 같게> 몸=아이 1번`
+  - `node rooms/gather.mjs` 가 `engine/test/lived.json`에 이어 엮는다.

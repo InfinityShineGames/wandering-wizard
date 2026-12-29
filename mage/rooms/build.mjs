@@ -8,12 +8,11 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   req = createRequire(process.env.ROOMS_LIB ? process.env.ROOMS_LIB + '/x.js' : import.meta.url),
   { build } = req('esbuild'),
-  lived = fs.readFileSync(HERE + '/../engine/test/lived.json', 'utf8'),
-  /* 파일을 읽는 데는 처음 기억 하나뿐이다 */ swap = {
+  /* 시험의 도구가 읽는 처음 기억은 방에서 쓰지 않는다. 방의 것(lived.json)은 그대로 묶인다 */ swap = {
     name: 'swap',
     setup(b) {
       b.onResolve({ filter: /^node:/ }, () => ({ path: 'fs', namespace: 'swap' }));
-      b.onLoad({ filter: /.*/, namespace: 'swap' }, () => ({ contents: `export default { readFileSync: () => ${JSON.stringify(lived)} }`, loader: 'js' }));
+      b.onLoad({ filter: /.*/, namespace: 'swap' }, () => ({ contents: `export default { readFileSync: () => '' }`, loader: 'js' }));
       b.onLoad({ filter: /engine\/test\/line\.js$/ }, () => ({ contents: '', loader: 'js' }));
       b.onResolve({ filter: /^three$/ }, () => ({ path: path.join(path.dirname(req.resolve('three')), 'three.module.js') }));
     },
