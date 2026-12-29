@@ -7,7 +7,7 @@ const R = { act: { do: 'rest' }, for: 1e5 };
 // 1이 [0,0,0]에 앉아 z 만큼 앞의 2를 본다. dead 숨이 멎었다, h 몇 시, gasp 모자란 숨, fires 그 곁의 불, free 1이 제 마음대로 한다
 const pair = ({ z = 1.2, dead, h = 12, gasp, fires = 0, free, back, knew } = {}) => {
   const twigs = Array.from({ length: fires }, (_, i) => ({ kind: '나뭇가지', at: { p: [0.3 + (i % 2) * 0.1, 0, -z - 0.4 + i * 0.09] } })),
-    w = yard({ n: 6, food: ['익은 마'], H: 0, h, x: 60, force: { ...(free ? {} : { 1: [[R]] }), 2: [[R]] }, more: twigs,
+    w = yard({ n: 6, food: ['익은 마'], H: 0, h, x: 60, force: { 1: free ? [[{ act: { do: 'rest' }, for: 4 }]] : [[R]], 2: [[R]] }, more: twigs,
       who: [{ face: 0, at: { pose: 'sit' }, p: [0, 0, 0], home: 0, nature: { 인정: 0.8 }, likes: { 1: 75 }, body: { hunger: 20, thirst: 5, tired: 0, sleepy: 0 } }, { face: 1, at: { pose: 'sit' }, p: [0, 0, -z], home: 0 }] }),
     [a, b] = [w.k(1), w.k(2)],
     t = () => w.own.time.read.now();

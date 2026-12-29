@@ -21,7 +21,7 @@ const /* 둘레 여덟 쪽 [cos, sin]. 바로 앞부터 좌우로 */ D = 0.70710
 export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D], [-1, 0]];
 export const make = (C, X, R, B) => {
   const A = C.lore;
-  const { bareLate, after, sky, akin, kept, kept2, keys, rowOf, pull, beside, clad, usual, gaps, reach, laidOn, eats, bare, later, pool, flows, self, mean, lidded, onward, under } = R;
+  const { bareLate, after, sky, akin, kept, kept2, keys, rowOf, pull, beside, clad, usual, gaps, reach, laidOn, eats, bare, later, pool, flows, self, mean, lidded, onward, under, band } = R;
   const { all, things, wide, over, N, laid, shut, borne, size, boxes, dim, watch, felt, between, off, lain } = B;
   const walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE);
   /* 다시 자기까지 남은 분: 어두워질 때까지 */
@@ -215,6 +215,15 @@ export const make = (C, X, R, B) => {
     for (const i of K) if (reach(m, i) > 0) pull(m, i, 0, E, 1);
     add(m, E, kept2(m, 'overat', K[0], () => later(m, 'o ' + A.same(K[0]), laidOn(m, K[0], 'over') ?? {}), 'lies'));
   };
+  /* 그 데를 떠올리게 하는 것이 저 혼자 한 시간에 하는 것(수열). own 은 u · o 깔고 덮을 것, n 곁에 있을 것과 그 틈, c 입을 것, lid 덮인 데. 곁의 딴것들은 가서 따져 볼 때 센다 */
+  const hint = (m, own) => kept2(m, 'hint', own, () => {
+    const E = new Float64Array(keys(m).K.length);
+    for (const [k, a, g] of own.split(',').map((q) => q.split(' ')))
+      if (k === 'n') pull(m, +a, +g, E, 1);
+      else if (k === 'u' || k === 'o') add(m, E, later(m, k + ' ' + A.same(+a), laidOn(m, +a, k === 'u' ? 'under' : 'over') ?? {}));
+      else if (k === 'c') add(m, E, clad(m, +a));
+    return E;
+  }, 'lies');
   // 거기 그 자세로 있으면 느낌마다 분마다 얼마나 달라지나. raw 면 한 시간에 얼마인지 수열 그대로(위에 덮는 것을 마저 보탤 것이다)
   const rates = (m, T, p, pose, sk, { bed, wrap, extra, free, shed, don, raw } = {}) => {
     const E = rowOf(m, bare(m, pose, sk)).slice(),
@@ -307,27 +316,27 @@ export const make = (C, X, R, B) => {
     const I = sorted(m, T),
       L = [],
       odd = [],
-      put = (p, x, min) => odd.push({ p, x, min });
+      put = (p, x, min, own) => odd.push({ p, x, min, own });
     for (const t of new Set([...I.good, ...I.bed])) {
       if (t.s.in || t.hid) continue;
       if (t.from > 0) {
-        /* 곧 될 것 곁에서 기다린다 */ if (t.grown && t.from < 60) for (const g of gaps(m, t.kin)) put(next(t.s, from, g), { extra: t, wait: t.from }, walk(m, from, t.p));
+        /* 곧 될 것 곁에서 기다린다 */ if (t.grown && t.from < 60) for (const g of gaps(m, t.kin)) put(next(t.s, from, g), { extra: t, wait: t.from }, walk(m, from, t.p), 'n ' + t.kin + ' ' + g);
         continue;
       }
       const bed = laidOn(m, t.kin, 'under') && !topped(T, t),
         K = SITE.get(t) ?? SITE.set(t, new Map()).get(t),
         F = K.get(from) ?? K.set(from, []).get(from);
-      L.push((F[bed ? 1 : 0] ??= [...(bed ? [{ p: t.p, x: { bed: t }, min: walk(m, from, t.p) }] : []), ...gaps(m, t.kin).map((g) => ({ p: next(t.s, from, g), x: {}, min: walk(m, from, t.p) }))]));
+      L.push((F[bed ? 1 : 0] ??= [...(bed ? [{ p: t.p, x: { bed: t }, min: walk(m, from, t.p), own: 'u ' + t.kin }] : []), ...gaps(m, t.kin).map((g) => ({ p: next(t.s, from, g), x: {}, min: walk(m, from, t.p), own: 'n ' + t.kin + ' ' + g }))]));
     }
     for (const j of A.all()) {
       if (!gaps(m, j).length) continue;
       const w = makes(m, T, j, from);
       if (!w) continue;
       const x = { extra: { kin: j, p: w.b.p, s: w.b.s }, make: w, wait: w.wait };
-      for (const g of gaps(m, j)) put(next(w.b.s, from, g), x, w.min);
-      /* 잠자리에 누워서도 그 곁이면 */ for (const t of I.bed) if (t.from === 0 && !t.hid && !topped(T, t) && beside(m, j, off(w.b.s, t.p))) put(t.p, { ...x, bed: t }, w.min + walk(m, w.b.p, t.p));
+      for (const g of gaps(m, j)) put(next(w.b.s, from, g), x, w.min, 'n ' + j + ' ' + g);
+      /* 잠자리에 누워서도 그 곁이면 */ for (const t of I.bed) if (t.from === 0 && !t.hid && !topped(T, t) && beside(m, j, off(w.b.s, t.p))) put(t.p, { ...x, bed: t }, w.min + walk(m, w.b.p, t.p), 'u ' + t.kin + ',n ' + j + ' ' + band(j, off(w.b.s, t.p)));
     }
-    /* 덮인 데 */ for (const p of X.T.roofs(m, 3)) put(p, {}, walk(m, from, p));
+    /* 덮인 데 */ for (const p of X.T.roofs(m, 3)) put(p, {}, walk(m, from, p), 'lid');
     return [...L, odd];
   };
   // 누워서 덮을 만한 것들 { t, k 가서 쥐기까지 }. 쉬운 것부터
@@ -339,13 +348,13 @@ export const make = (C, X, R, B) => {
     const L = [],
       I = sorted(m, T),
       over = wraps(m, T, from)[0],
-      put = (p, x, min) => {
+      put = (p, x, min, own = '') => {
         const w = x.bed ? null : pool(m, p);
         if (w !== null && !laidOn(m, w, 'under')) x = { ...x, odd: 'u ' + A.same(w) };
         for (const pose of ['sit', 'lie']) {
           if (x.bed && pose !== 'lie') continue;
-          L.push({ p, pose, ...x, min });
-          if (pose === 'lie' && over) L.push({ p, pose, ...x, wrap: over.t, min: cover(m, over, from, p, min) });
+          L.push({ p, pose, ...x, min, own });
+          if (pose === 'lie' && over) L.push({ p, pose, ...x, wrap: over.t, min: cover(m, over, from, p, min), own: (own ? own + ',' : '') + 'o ' + over.t.kin });
         }
       };
     put(from, {}, 0);
@@ -357,19 +366,19 @@ export const make = (C, X, R, B) => {
             y = C.y(x, z);
           if (y === null || y === undefined || y > from[1] + 0.5) continue;
           const w = pool(m, [x, y, z]);
-          for (const pose of ['stand', 'sit', 'lie']) L.push({ p: [x, y, z], pose, min: walk(m, from, [x, y, z]), ...(w !== null && !laidOn(m, w, 'under') ? { odd: 'u ' + A.same(w) } : {}) });
+          for (const pose of ['stand', 'sit', 'lie']) L.push({ p: [x, y, z], pose, own: '', min: walk(m, from, [x, y, z]), ...(w !== null && !laidOn(m, w, 'under') ? { odd: 'u ' + A.same(w) } : {}) });
         }
-    for (const G of sites(m, T, from)) for (const { p, x, min } of G) put(p, x, min);
+    for (const G of sites(m, T, from)) for (const { p, x, min, own } of G) put(p, x, min, own);
     /* 곁에 있거나 깔거나 덮으면 어떨지 모르는 것들. 저마다 가장 가까운 것 하나 */ if (guess)
       for (const [i, Q] of I.kin) {
         const t = Q.filter((t) => t.from === 0 && !t.hid && !t.s.in && t.s.hand === undefined && !shut(m, t.p)).sort((a, b) => walk(m, from, a.p) - walk(m, from, b.p))[0],
           k = A.same(i);
         if (!t) continue;
         const go = walk(m, from, t.p);
-        if (!gaps(m, i).length) L.push({ p: next(t.s, from, AWAY[0]), pose: 'sit', min: go, odd: 'n ' + k + ' ' + AWAY[0] });
+        if (!gaps(m, i).length) L.push({ p: next(t.s, from, AWAY[0]), pose: 'sit', min: go, own: '', odd: 'n ' + k + ' ' + AWAY[0] });
         if (flows(t.s) || t.s.shore) continue;
-        if (!laidOn(m, i, 'under') && !topped(T, t)) L.push({ p: t.p, pose: 'lie', bed: t, min: go, odd: 'u ' + k });
-        if (!laidOn(m, i, 'over') && A.grips(i)) L.push({ p: from, pose: 'lie', wrap: t, min: hard(m, 'grip', t, go) + HAND, odd: 'o ' + k });
+        if (!laidOn(m, i, 'under') && !topped(T, t)) L.push({ p: t.p, pose: 'lie', bed: t, min: go, own: '', odd: 'u ' + k });
+        if (!laidOn(m, i, 'over') && A.grips(i)) L.push({ p: from, pose: 'lie', wrap: t, min: hard(m, 'grip', t, go) + HAND, own: '', odd: 'o ' + k });
       }
     return L;
   };
@@ -436,6 +445,21 @@ export const make = (C, X, R, B) => {
   const tried = (m, w, t) => moved(m, w.a.s, { p: w.r.put.over ? w.b.p : flush(m, w.a.s.like, w.b.s, w.r.put.gap) }, t + w.min, 1).filter((s) => s !== w.lid);
   const home = (b) => [b[0] + LAY, b[1], b[2]];
   const spot = (p) => p.map((v) => Math.round(v * 2));
+  /* 거기의 하늘(s)과 거기 있으면 분마다 달라질 만큼(e)은 정말 따져 볼 때 센다 */ class Spot {
+    #s;
+    #e;
+    constructor(o, sky, rate) {
+      this.o = o;
+      this.sky = sky;
+      this.rate = rate;
+    }
+    get s() {
+      return (this.#s ??= this.sky());
+    }
+    get e() {
+      return (this.#e ??= this.rate(this.s));
+    }
+  }
   // 몸 m 하나의 앞날: 지금의 몸과 곁의 것이 그대로 흘러가면. 한 번 고르는 동안 한 번만 만든다. 값은 여기에 없다
   const view = (m) => once(m, 'view', () => {
     const G = state(m),
@@ -446,7 +470,7 @@ export const make = (C, X, R, B) => {
       F = felt(m),
       ALL_G = [...F, 'sick', 'hurt'],
       cap = (v) => Math.max(0, Math.min(100, v)),
-      /* 있을 데와 그렇게 있는 법. 저마다 느낌이 분마다 얼마나 달라지나 */ S = spots(m, T, p, 1).map((o) => ((s) => ({ o, s, e: rates(m, T, o.p, o.pose, s, o) }))(sky(m, o.p))),
+      /* 있을 데와 그렇게 있는 법 { o, s, e } */ S = spots(m, T, p, 1).map((o) => new Spot(o, () => sky(m, o.p), (s) => rates(m, T, o.p, o.pose, s, o))),
       R0 = rates(m, T, p, 'stand', sk),
       /* 느낌마다의 만큼을 ALL_G 차례의 수열로 */ line = (o) => Float64Array.from(ALL_G, (g) => o[g] ?? 0),
       D = Object.keys(due(m)).length ? line(due(m)) : null,
@@ -491,7 +515,15 @@ export const make = (C, X, R, B) => {
       here = (at, n) => lasting(p, AS.pose, AS.e, at, n),
       /* 그 데에 서 있으면 느낌이 분마다 얼마나 달라지나. 여기와 다를 것이 없는 데면 여기의 것 그대로다 */ same = (a, b) => ((K) => K.every((g) => Math.abs((a?.[g] ?? 0) - (b?.[g] ?? 0)) < 1e-12))([...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])]),
       at = (q) => once(m, 'at ' + q.map((v) => Math.round(v * 20)).join(), () => ((e) => (same(e, R0) && same(LAG.get(e), LAG.get(R0)) && lidded(m, q) === lidded(m, p) ? R0 : e))(rates(m, T, q, 'stand', sky(m, q))));
-    return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting, at };
+    /* 몸에 지닌 것이 어디서나 하는 만큼 */ const worn = () => once(m, 'dressed', () => ((e, b) => Float64Array.from(ALL_G, (_, i) => e[i] - b[i] / 60))(ROW.get(rates(m, [], p, 'stand', sk)), rowOf(m, bare(m, 'stand', sk))));
+    /* 거기 그렇게 있으면 분마다 얼마나 달라질 것 같은가(ALL_G 차례). 떠올리게 한 것(own) 하나만 치고, 곁에 딴것은 없는 줄로 친 어림이다. now 지금 여기 이대로는 */ const guess = (pose, own) => once(m, 'guess ' + pose + own, () => {
+        const lid = own.startsWith('lid') || own.includes(',lid'),
+          b = rowOf(m, bare(m, pose, lid ? under(m, sk) : sk)),
+          h = own ? hint(m, own) : null;
+        return Float64Array.from(ALL_G, (_, i) => (b[i] + (h ? h[i] : 0)) / 60 + worn()[i]);
+      }),
+      now = ROW.get(AS.e);
+    return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting, at, guess, now };
   });
-  return { walk, left, state, due, still, world, sorted, moved, hard, makes, rates, atop, touch, topped, spots, sites, wraps, cover, aside, next, mouths, ways, tried, home, spot, flush, view, scent, taste };
+  return { walk, left, state, due, still, world, sorted, moved, hard, makes, rates, hint, atop, touch, topped, spots, sites, wraps, cover, aside, next, mouths, ways, tried, home, spot, flush, view, scent, taste };
 };

@@ -16,7 +16,7 @@ const TRIES = 3,
   /* 가서 머물 만한 동안(초). 갈래가 따로 말하지 않으면 이만큼으로 본다. 잠정 · 걷는 빠르기(m/s) */ STAY = 600,
   STROLL = 1.35,
   /* 해 보고 안 된 것을 처음 다시 해 보기까지(초). 거듭되면 두 배씩. 잠정 */ FIRST = 60;
-/* 마지막으로 견준 것들 { L 견준 차례대로, out 앞섰는데 할 길이 없어 넘긴 것들 }과 그 뜻을 푸는 데 드는 자 { C, P }. 들여다보는 도구(tools/why.mjs)만 읽는다. 마음도 법칙도 안 읽고 저장하지 않는다 */ export const compared = new WeakMap();
+/* 마지막으로 견준 것들 { L 견준 차례대로, out 앞섰는데 할 길이 없어 넘긴 것들, mused { all 떠오를 만하던 것의 수, L 떠올려 따진 것들 [{ key, e 어림, v 따져 본 값 }] } }과 그 뜻을 푸는 데 드는 자 { C, P }. 들여다보는 도구(tools/why.mjs)만 읽는다. 마음도 법칙도 안 읽고 저장하지 않는다 */ export const compared = new WeakMap();
 const same = (a, b) => a.what === b.what && JSON.stringify(a.key ?? {}) === JSON.stringify(b.key ?? {});
 export const make = (C, M, W) => {
   const X = { ...tools(C, M, W), /* 어디가 덮였다고 믿나 */ T: nature(C, M, W) },
@@ -233,7 +233,7 @@ export const make = (C, M, W) => {
         }
       if (q.only.had) {
         if (C.lore) first(q.L, m);
-        const seen = { t: m.t, L: q.L.sort(order), out: [], C, P, quick: 1 };
+        const seen = { t: m.t, L: q.L.sort(order), out: [], C, P, quick: 1, mused: q.mused };
         compared.set(m, seen);
         /* 하던 일이 같은 까닭으로 견준 것에 들어 있을 때만 견줄 수 있다. 없으면 새것이 앞선 것인지 알 수 없으므로 하던 일을 잇는다 */ const o = seen.L.some((c) => !c.fresh && c.what === m.doing.what) ? pick(m, seen.L, seen, undefined, (c) => !c.fresh) : {};
         if (!o.acts || o.keep) m.next = next;
@@ -284,7 +284,7 @@ export const make = (C, M, W) => {
     }
     if (C.lore) first(x.L, m);
     const L = x.L.sort(order);
-    const seen = { t: m.t, L, out: [], C, P };
+    const seen = { t: m.t, L, out: [], C, P, mused: x.mused };
     compared.set(m, seen);
     speak();
     /* 하던 일의 지금 값. 뜻이 지워졌으면 할 까닭도 없다. 쉬는 것은 벌여 놓은 일이 아니므로, 쉴 까닭이 없어졌으면 그만둔다. 까닭이 있어 기다리는 쉼은 뜻(id)이나 줄(queue)로 적혀 있다 */ const now = m.doing?.acts[m.self.act?.i],
