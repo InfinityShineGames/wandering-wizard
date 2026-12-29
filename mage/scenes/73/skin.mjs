@@ -1,5 +1,5 @@
 // 검토 73 R: 데는 것과 아픔. MAGE=<mage 폴더> node scenes/73/skin.mjs [이름]
-const root = process.env.MAGE ?? '/tmp/r73/R/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const { man, rest, grip, pose } = await import(E + 'test/kit.js');
 const { scene } = await import(E + 'test/kit4.js');
 const only = process.argv[2] ?? '', r = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;

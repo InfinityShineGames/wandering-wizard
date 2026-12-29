@@ -1,5 +1,5 @@
 // 검토 73 L: 하루를 저장한 데서 이어 「볼일」의 값과 남은 느낌의 값을 본다. MAGE=<L> node scenes/73/owe.mjs <하루.json.save>
-const root = process.env.MAGE ?? '/tmp/r73/L/mage', E = root + '/engine/', M2 = E + '2-mind/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/', M2 = E + '2-mind/';
 const fs = await import('node:fs'), zlib = await import('node:zlib');
 const { yard, K } = await import(root + '/scenes/tmp/kit.mjs');
 const [{ make: common }, { make: memory }, { make: ways }, { make: tools }, { make: nature }, { make: recall }, { make: trust }, { make: ahead }, { make: price }] = await Promise.all(['common', 'memory', 'way', 'tools', 'nature', 'recall', 'trust', 'ahead', 'price'].map((f) => import(M2 + f + '.js')));

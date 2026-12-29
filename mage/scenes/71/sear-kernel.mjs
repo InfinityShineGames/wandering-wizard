@@ -1,5 +1,5 @@
 // 검토 71 R: 데는 깊이의 셈만. node scenes/71/sear-kernel.mjs <R 의 mage 폴더>
-const root = process.argv[2] ?? '/tmp/r71/R/mage';
+const root = process.argv[2] ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, '');
 const { deep, face, aches, dies } = await import(root + '/engine/0-kernel/sear.js');
 const S = { T: 33.7, e: Math.sqrt(0.4 * 1000 * 3500), lead: 0.4 }, f = (v) => +v.toFixed(3);
 const fire = (q) => ({ T: 15, R: 1 / 12, q });

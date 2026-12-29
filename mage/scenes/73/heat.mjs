@@ -1,5 +1,5 @@
 // 검토 73 P: 열과 불의 저울. MAGE=<mage 폴더> node scenes/73/heat.mjs [이름]
-const root = process.env.MAGE ?? '/tmp/r73/P/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const { yard, live } = await import(E + 'test/yard.js');
 const only = process.argv[2] ?? '', r = (v, d = 2) => (typeof v === 'number' ? Math.round(v * 10 ** d) / 10 ** d : v);
 const say = (n, f) => { if (only && !n.startsWith(only)) return; const t0 = Date.now(); try { console.log(`[${n}]`, f(), `(${((Date.now() - t0) / 1000).toFixed(1)}초)`); } catch (e) { console.log(`[${n}] 선다:`, e.stack.slice(0, 400)); } };

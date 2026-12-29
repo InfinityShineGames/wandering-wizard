@@ -1,5 +1,5 @@
 // 검토 73: 「추운 사람은 불에 데지 않을 만큼 떨어져 쬔다」에서 다친 때를 다섯 초마다 본다. MAGE=<mage 폴더> node scenes/73/burnt.mjs [시작 초] [끝 초]
-const root = process.env.MAGE ?? '/tmp/r73/LP/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const { man } = await import(E + 'test/kit.js'), { ground } = await import(E + 'test/kit4.js'), { home } = await import(E + 'test/home.js'), { steady } = await import(E + 'test/skies.js'), { load } = await import(E + '0-land/load.js'), { compared } = await import(E + '2-mind/think.js');
 const fs = await import('node:fs'), { known: K, truth: B } = load('brook'), RAW = fs.readFileSync(E + 'test/lived.json'), [A = 640, Z = 900] = process.argv.slice(2).map(Number), r = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
 const w = home([man(1, [0, 0, 0], { at: { pose: 'stand' }, clad: [{ kind: '옷' }], nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5 }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0, cold: 40 } })], [{ kind: '디딤나무', at: { p: [1.5, 0, 0] } }], { ground: { ...ground(), rain: '개울물' }, start: 6 * 3600, more: { kinds: Object.fromEntries(['마', '돌', '개울물', '나뭇가지', '디딤나무', '재', '옷', '흙'].map((k) => [k, K.kinds[k]])), truth: B.kinds, known: { lived: JSON.parse(RAW) }, top: { sky: steady({ air: { day: 14, night: 8 } }) } } });

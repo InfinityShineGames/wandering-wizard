@@ -1,5 +1,5 @@
 // 검토 73 L: 입은 것과 탓. MAGE=<mage 폴더> node scenes/73/clad.mjs [이름]
-const root = process.env.MAGE ?? '/tmp/r73/L/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const { man } = await import(E + 'test/kit.js');
 const { ground } = await import(E + 'test/kit4.js');
 const { home } = await import(E + 'test/home.js');

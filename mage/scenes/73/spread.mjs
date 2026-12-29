@@ -1,5 +1,5 @@
 // 검토 73 P · C: 떨어져 놓인 얇은 널과 토막에 불이 옮나. 하나씩 따로 놓고 1분마다 본다. MAGE=<mage 폴더> node scenes/73/spread.mjs
-const root = process.env.MAGE ?? '/tmp/r73/P/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const { yard, live } = await import(E + 'test/yard.js'), box = (mat, h) => [{ mat, parts: [{ block: [0, h[1], 0], h }] }, {}];
 const KINDS = { 나무토막: box('나무', [0.05, 0.05, 0.05]), 얇은널: box('나무', [0.05, 0.05, 0.004]), 눕힌널: box('나무', [0.05, 0.004, 0.05]) };
 for (const [kind, d] of [['얇은널', 0.8], ['얇은널', 1.2], ['얇은널', 2], ['얇은널', 3], ['눕힌널', 1.2], ['나무토막', 0.8], ['나무토막', 1.2]]) {

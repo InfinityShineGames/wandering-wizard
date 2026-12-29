@@ -1,5 +1,5 @@
 // 검토 73: 디딤나무 불 곁. MAGE=<꺼낸 mage 폴더> node scenes/73/fire.mjs [서있기|마음]
-const root = process.env.MAGE ?? '/tmp/r73/LP/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const { man, rest } = await import(E + 'test/kit.js');
 const { scene, ground } = await import(E + 'test/kit4.js');
 const { home } = await import(E + 'test/home.js');

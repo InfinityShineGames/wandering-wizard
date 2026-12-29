@@ -1,5 +1,5 @@
 // 검토 71 R: 데는 것. MAGE=<R 의 mage 폴더> node scenes/71/sear.mjs [이름]
-const root = process.env.MAGE ?? '/tmp/r71/R/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const kit = await import(E + 'test/kit.js'), { man, rest } = kit;
 const { scene } = await import(E + 'test/kit4.js');
 const only = process.argv[2] ?? '';

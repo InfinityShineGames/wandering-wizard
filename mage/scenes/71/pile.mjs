@@ -1,5 +1,5 @@
 // 검토 71 P: 더미 · 벽 · 국 · 불. MAGE=<P 의 mage 폴더> node scenes/71/pile.mjs [이름]
-const root = process.env.MAGE ?? '/tmp/r71/P/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const { man, rest } = await import(E + 'test/kit.js');
 const { scene } = await import(E + 'test/kit4.js');
 const { yard, live } = await import(E + 'test/yard.js');

@@ -1,5 +1,5 @@
 // 검토 71 P: 어는 가운데 저장해 이으면. 없음 · 하나 · 열. MAGE=<P 의 mage> node scenes/71/ice.mjs
-const root = process.env.MAGE ?? '/tmp/r71/P/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const { yard, live } = await import(E + 'test/yard.js');
 const b = (c, h) => ({ block: c, h }), 독 = [{ mat: '질그릇', holds: 9, opens: 1, parts: [b([0, 0.01, 0], [0.12, 0.01, 0.12]), b([-0.11, 0.14, 0], [0.01, 0.12, 0.12]), b([0.11, 0.14, 0], [0.01, 0.12, 0.12]), b([0, 0.14, -0.11], [0.12, 0.12, 0.01]), b([0, 0.14, 0.11], [0.12, 0.12, 0.01])] }, {}];
 for (const n of [1, 8]) for (const air of [-10, -0.5, 0, 3]) {

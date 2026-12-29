@@ -1,7 +1,7 @@
 // 검토 71 F: 여덟 칸의 느낌. 아무 일도 없는 마당에 사람 하나를 두고, 놀란 때와 새로 믿게 된 것을 센다
 // MAGE=<mage 폴더> node scenes/71/feel.mjs <시간> [씨]
 import fs from 'node:fs';
-const root = process.env.MAGE ?? '/tmp/r71/F/mage';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, '');
 const { yard, name } = await import(root + '/scenes/tmp/kit.mjs');
 const { looked } = await import(root + '/engine/2-mind/trust.js');
 const H = +(process.argv[2] ?? 6);

@@ -1,5 +1,5 @@
 // 검토 73 H: 안 아무는 상처가 잠을 얼마나 뺏나. 셈만 본다. node scenes/73/wound-kernel.mjs [H 의 mage]
-const E = (process.argv[2] ?? '/tmp/r73/H/mage') + '/engine/0-kernel/';
+const E = (process.argv[2] ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, '')) + '/engine/0-kernel/';
 const { drift, dozes, wakes, clock } = await import(E + 'sleep.js'), { stirs } = await import(E + 'press.js');
 // 밤 22시부터 아침 7시까지 어두운 데 눕고, 낮에는 볕 아래 서 있다. 스무 날. 뒤의 열 날에서 하룻밤에 잔 시간 · 깬 번
 const live = (stir) => { let s = 40, a = 0, slept = 0, woke = 0, day = 0; for (let m = 0; m < 20 * 1440; m++) { const h = (m / 60) % 24, night = h >= 22 || h < 7, c = clock(1, h), late = m >= 10 * 1440; if (a) { if (wakes(s, c, stir)) (a = 0), late && woke++; } else if (dozes(s, c, stir, night ? 0 : 1, night ? 0.1 : 0.94)) a = 1; s += drift(s, a, 30); if (late && a) (slept += 1 / 600), !night && (day += 1 / 600); } return `하루에 잔 ${slept.toFixed(1)}시간(낮 ${day.toFixed(1)}) 깬 번 ${(woke / 10).toFixed(1)}`; };

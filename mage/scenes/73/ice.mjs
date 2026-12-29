@@ -1,5 +1,5 @@
 // 검토 73 P: 언 것. 삼킨 얼음의 열, 언 물을 마시고 쏟기. MAGE=<mage 폴더> node scenes/73/ice.mjs [이름]
-const root = process.env.MAGE ?? '/tmp/r73/P/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const { man, rest, gulp } = await import(E + 'test/kit.js');
 const { scene } = await import(E + 'test/kit4.js');
 const { steady } = await import(E + 'test/skies.js');

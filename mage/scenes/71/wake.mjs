@@ -1,5 +1,5 @@
 // 검토 71 H: 밤에 깰 때마다 하루치가 새로 배나. 진짜 마음에 낮의 일을 건네고, 몸을 재웠다 깨운다. MAGE=<H 의 mage> node scenes/71/wake.mjs
-const root = process.env.MAGE ?? '/tmp/r71/H/mage';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, '');
 const { yard } = await import(root + '/scenes/tmp/kit.mjs');
 const { tell } = await import(root + '/engine/2-mind/bent.js');
 for (const n of [1, 3, 6]) {

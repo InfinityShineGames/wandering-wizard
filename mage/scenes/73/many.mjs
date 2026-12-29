@@ -1,5 +1,5 @@
 // 검토 73 P: 조각 수. 막대 열을 한 더미(n 10)로 두나 낱낱(n 1 열)으로 두나 불의 세기가 같나. 그리고 못 타는 것이 섞인 몫을 조금씩 바꾸면 끊긴 데가 있나
-const root = process.env.MAGE ?? '/tmp/r73/P/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const { yard, live } = await import(E + 'test/yard.js');
 const r = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d, KINDS = { 막대: [{ mat: '나무', parts: [{ rod: [[0, 0.03, -0.2], [0, 0.03, 0.2]], r: 0.03 }] }, { rub: 0.6 }] };
 for (const ash of [0, 0.2, 0.4, 0.55, 0.59, 0.61, 0.7, 0.9, 0.97, 0.99, 0.999]) {

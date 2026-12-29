@@ -1,5 +1,5 @@
 // 검토 73 H: 잠. MAGE=<mage 폴더> node scenes/73/sleep.mjs [이름]
-const root = process.env.MAGE ?? '/tmp/r73/H/mage', E = root + '/engine/';
+const root = process.env.MAGE ?? decodeURIComponent(new URL('../..', import.meta.url).pathname).replace(/\/$/, ''), E = root + '/engine/';
 const { man, rest } = await import(E + 'test/kit.js');
 const { scene } = await import(E + 'test/kit4.js');
 const { yard } = await import(root + '/scenes/tmp/kit.mjs');
