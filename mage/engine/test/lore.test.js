@@ -98,3 +98,21 @@ test('있나 없나가 일을 가르면 조금 있는 것은 없는 것보다 �
   ok.ok(near((v) => (v ? 100 : 0)) < -0.3, String(near((v) => (v ? 100 : 0))));
   ok.ok(near((v) => 50 + 10 * v) > -0.05, String(near((v) => 50 + 10 * v)));
 });
+test('옅은 냄새부터 아주 짙은 연기까지 겪은 사람도 번호만으로 그 짙기를 다시 떠올린다. 얼마나가 아무것도 안 가르는 칸은 있나 없나만 남는다', () => {
+  const cells = Object.fromEntries(['가', '나', '다', '라', '마', '바', '사', '아'].map((n) => [n, 1])),
+    smoke = [0, 8, 512, 32768],
+    a = (hue) =>
+      A((l) => {
+        l.look = [...l.look, ...smoke.map((v) => ({ g: G.돌, like: '돌', ...cells, smell: { smoke: v, foul: v / 64 } }))];
+        l.weigh = { look: { ...Object.fromEntries(Object.keys(cells).map((n) => [n, 0.1])), 'smell.smoke': 0.0001, 'smell.foul': 0.0001, 'hue.0': hue, 'hue.0?': 0.1 } };
+      }),
+    q = a(0),
+    kin = (v, x = 1) => q.kin({ like: '돌', look: { ...cells, 가: x, smell: { smoke: v, foul: v / 64 } } });
+  /* 겪은 그대로면 바로 그것이고, 조금 다르면(가 0.5) 그 짙기에 가장 가까운 것이다 */ smoke.forEach((v, j) => {
+    ok.equal(kin(v).i, 4 + j, '연기 ' + v);
+    const near = kin(v, 0.5).i;
+    ok.ok(near > 7 && near % 1 === 0 && near < Number.MAX_SAFE_INTEGER);
+    ok.equal(q.base(near), 4 + j, '닮은 것, 연기 ' + v);
+  });
+  ok.notEqual(kin(512, 0.5).i, kin(32768, 0.5).i);
+});
