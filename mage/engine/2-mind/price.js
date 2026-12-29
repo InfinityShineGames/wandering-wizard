@@ -402,6 +402,7 @@ export const make = (C, X, R, B, F) => {
       /* 떠올릴 때 쓰는 싼 어림. 모두 1분에 덜 견디는 만큼이다. 돌아볼 때까지(HOUR) 견디는 것과, 그때 남은 느낌 때문에 앞으로 드는 것(owes)만 친다 */ HOUR = SPAN / 60,
       toll1 = (i, x, r) => (HARM[i] ? 0 : endure(i, x, r, HOUR)) + owes(i, top(i, x + r * HOUR)),
       BASE = ALL_G.map((_, i) => toll1(i, G0[i], still0[i])),
+      /* 하나를 떠올려 따지는 동안 여기 이대로 견디는 것과, 그동안 나빠져서 앞으로 더 견딜 것. 다른 어림과 같은 자(1분에)다 */ linger = Math.max(0, cost(here(0, THINK)) - cost([])) / HOUR,
       /* 분마다 E 씩 달라지는 데 있으면 */ ease = (E) => {
         let s = 0;
         for (let i = 0; i < BASE.length; i++) s += BASE[i] - toll1(i, G0[i], E[i]);
@@ -474,7 +475,7 @@ export const make = (C, X, R, B, F) => {
           return u + (good * up - bad * down) / 6 + (then < now ? (good * (now - then) * Math.min(ahead(m), (stock * more) / r)) / 6 : 0);
         }, 0);
       };
-    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S, R0, AS, here: shown(here), lasting: shown(lasting), /* 견줄 때 쓰는 그대로 */ rows: { here, lasting }, at, F, ALL_G, cap, O, rule, owe, bears, cost, most, roads, gain, late, pace, hold, luck, ahead: ahead(m), guess, ease, sudden, boon, all, HOUR, now: still0 };
+    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S, R0, AS, here: shown(here), lasting: shown(lasting), /* 견줄 때 쓰는 그대로 */ rows: { here, lasting }, at, F, ALL_G, cap, O, rule, owe, bears, cost, most, roads, gain, late, pace, hold, luck, ahead: ahead(m), guess, ease, sudden, boon, all, HOUR, now: still0, linger };
   });
   return { will, savor, usual, bear, living, tally, role, num, strain };
 };

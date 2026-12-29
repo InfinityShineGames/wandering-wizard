@@ -29,7 +29,7 @@ export const make = (known) => {
   return {
     // 처음 기억을 담은 마음. 무엇을 아는지는 부르는 쪽(3-run/first)이 정한다
     born: ({ more: extra, ...o }) => {
-      const m = { t: o.start, born: o.start, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, smelt: {}, places: [], aims: [], movers: [], why: {}, jams: [], dim: [], met: {}, doing: null, next: null, woke: 0, ...o, nature: even(o.nature) };
+      const m = { t: o.start, born: o.start, nid: 1, on: known.first.map(() => 0), gone: {}, look: {}, more: [], when: {}, folk: {}, fails: [], been: {}, eats: {}, smelt: {}, places: [], aims: [], movers: [], why: {}, jams: [], dim: [], met: {}, doing: null, next: null, mull: null, woke: 0, ...o, nature: even(o.nature) };
       natured(m);
       for (const p of T.parts) p.born?.(m, extra ?? {});
       return m;
@@ -71,6 +71,10 @@ export const make = (known) => {
       const by = [];
       /* 내다본 때가 되었다: 이쯤이면 딴것이 나아질 줄 알았던 때 */ if (m.next !== null && m.next <= m.t) {
         m.next = null;
+        think = 1;
+        by.push('when');
+      }
+      /* 다 생각했다 */ if (m.mull && m.mull <= m.t) {
         think = 1;
         by.push('when');
       }

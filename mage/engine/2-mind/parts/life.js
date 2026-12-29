@@ -14,7 +14,6 @@ import { whiff } from '../../0-kernel/nose.js';
 import { TOUCHES } from '../lore.js';
 import { TAKES } from '../../0-kernel/body.js';
 import { once } from '../once.js';
-import { muse, THINK } from '../muse.js';
 const /* 한 시간의 초 */ HOUR = 3600;
 const /* 걷는 걸음은 가장 빠른 걸음의 이만큼이다(2-law/go.js 의 1.35 ÷ 4.5) */ STROLL = 0.3;
 const /* 언제까지일 줄로 어림한 때의 이만큼까지만 믿고 미룬다. 잠정 */ SAFE = 0.8;
@@ -33,7 +32,7 @@ export const make = (C, M, W, X) => {
   const { hint, touch, ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, scent, taste, next: beside1 } = F;
   const { coming } = B;
   const { bring, shift, draw, join, eat, stay, strip, don } = H;
-  const { tally, living, usual, savor, will, role, strain } = V;
+  const { tally, living, usual, savor, will, role } = V;
   // 곁에 있는 줄로 아는 남들 { q 그 몸, w 그 사람 일이 내 일인 만큼 }
   const near = (m) => once(m, 'near', () => { const B = M.bodies(m); return Object.keys(m.folk).flatMap((f) => (B.includes(m.folk[f]) ? [{ q: m.folk[f], w: X.who.caring(m, +f) }] : [])).filter((o) => o.w > 0); });
   // T 이던 데가 n 분 뒤에 U 가 되면 거기 그대로 있는 남들이 덜 견디는 것. 남의 몸도 내 몸으로 재고, 위하는 만큼 내 것이다. 어느 느낌 하나 달라진 줄 모를 만큼이면 남에게도 하나 마나다: 내게 하는 일(price 의 gain)과 같은 자다
@@ -147,7 +146,7 @@ export const make = (C, M, W, X) => {
   };
   const cand = (m, x0) => {
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
-      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S: S0, R0, AS, rows: { here, lasting }, at, F, ALL_G, cap, O: O0, rule, owe, cost, most, gain, late, pace, hold, luck, ahead, guess, ease, sudden, all, HOUR, now } = tally(m),
+      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S: S0, R0, AS, rows: { here, lasting }, at, F, ALL_G, cap, O: O0, rule, owe, cost, most, gain, late, pace, hold, luck, ahead, guess, ease, sudden, all, HOUR, now, linger } = tally(m),
       wait = [],
       /* 느낌 g 가 안 하면 a, 하면 b 일 때 { win 나을 만큼, mark 하고 나면 있을 만큼 } */ hope = (g, a, b) => ((y) => ({ win: whole(g, cap(a)) - y, mark: y }))(whole(g, cap(b))),
       /* 거기서 그 자세가 안 됐던 만큼 더 드는 것 */ balks = (pose, q) => (pose === m.self.pose ? 0 : v * HAND * (X.odds(m, pose === 'stand' ? 'up' : 'pose', q) - 1)),
@@ -265,10 +264,9 @@ export const make = (C, M, W, X) => {
     };
     /* 떠올리기: 무엇을 할까를 떠오르는 것부터 하나씩 따지고, 더 생각할 값이 없으면 그친다(muse). 어림은 모두 한 자다: 그렇게 하면 1분에 덜 견딜 것 같은 만큼에서 거기까지의 수고를 뺀 것. 걸리는 동안은 덕이 없다 */
     const went = new Map(),
-      idea = [],
       /* what 무엇을 하는 것인가(같은 것이 여럿이면 같다), key 그 일의 이름, S 거기 끼는 것들, e 어림 */ think = (what, key, S, e, real) => {
         const nu = !only ? 1 : kind(key(), ...S());
-        if (nu) idea.push({ e, what, key, real: () => real(nu) });
+        if (nu) x0.idea({ e, what, key, t: S().reduce((a, s) => (s?.t > (a ?? -Infinity) ? s.t : a), undefined), real: () => real(nu) });
       },
       /* 거기까지 min 분이 걸리는 일의 어림. rate 다 갔을 때 1분에 덜 견디는 만큼 */ after = (rate, min) => (rate * HOUR) / (HOUR + min) - (v * min) / HOUR;
     /* 어떨지 모르는 것(key)을 n 만큼 h 시간에 걸쳐 해 보는 덕. 가는 수고와 축나는 것은 안 친다 */ const novel = (key, N, s, h) => Math.max(...N.map((n) => luck(key, n, v * HAND, taste(m, s), h))) / ahead;
@@ -280,7 +278,7 @@ export const make = (C, M, W, X) => {
         what = 'gulp ' + (o.odd ?? o.self ?? o.kin) + (o.make ? ' make' : '');
       think(what, () => keyOf(o), () => [o.t?.s, o.make?.a.s, o.make?.b.s], after(once(m, what + ' ' + n, () => (o.odd ? novel(o.odd, [SHARE[0] * n, n], o.t.s, 0) : sudden(Object.fromEntries(Object.entries(o.e).map(([g, k]) => [g, k * n]))))), o.min + (o.make?.wait ?? 0)), (nu) => swallow(q, nu));
     }
-    /* 지금 나를 괴롭히는 것들은 벌써 마음에 있다. 있을 데를 떠올릴 때 거기서도 그것이 미치는지까지는 친다 */ const least = (THINK * strain(m)) / HOUR,
+    /* 지금 나를 괴롭히는 것들은 벌써 마음에 있다. 있을 데를 떠올릴 때 거기서도 그것이 미치는지까지는 친다 */ const least = linger,
       clean = guess(AS.pose, ''),
       ill = (i, d) => once(m, 'ill ' + i + ' ' + d, () => ((E) => Math.max(0, ease(clean) - ease(clean.map((x, j) => x + E[j] / 60))))(hint(m, 'n ' + i + ' ' + d))),
       banes = sorted(m, T).heat.filter((h) => ((d) => d >= 0 && ill(h.t.kin, band(h.t.kin, d)) > least)(touch(h, p)));
@@ -299,9 +297,7 @@ export const make = (C, M, W, X) => {
         row = (s) => hint(m, (o.don || s.on ? 'c ' : 'n ') + s.kin + ' 0');
       think(JSON.stringify([!!o.don, (o.don ? [o.don] : o.shed).map((s) => s.kin)]), () => w, () => [o.don?.s], after(ease(((L, k) => now.map((x, i) => x + (k * L.reduce((u, s) => u + row(s)[i], 0)) / 60))(o.don ? [o.don] : o.shed, o.don ? 1 : -1)), o.don ? walk(m, p, o.don.p) : 0), (nu) => change(q, nu));
     }
-    const was = m.doing && JSON.stringify({ ...m.doing.key, until: undefined });
-    /* 들여다보는 도구가 읽는다 */ x0.mused = { all: idea.length, L: [] };
-    muse(Float64Array.from(idea, (q) => q.e), (i) => ((v) => (x0.mused.L.push({ key: idea[i].key(), what: idea[i].what, e: idea[i].e, v }), v))(idea[i].real()), { like: idea.map((q) => q.what), least, /* 하던 일을 잇는 것은 늘 견준다. 같은 이름으로 여럿이면 가장 나을 것 같은 하나 */ first: was ? ((L) => (L.length ? [L.reduce((a, i) => (idea[i].e > idea[a].e ? i : a))] : []))(idea.flatMap((q, i) => (((k) => k.pose === m.doing.key.pose && JSON.stringify(k) === was)(q.key()) ? [i] : []))) : [] });
+    /* 다 떠올려 따진 뒤 */ return { least: linger, close: () => {
     for (const o of K.values()) {
       const best = o.at[o.gain.indexOf(o.top)],
         when = (t) => {
@@ -328,7 +324,7 @@ export const make = (C, M, W, X) => {
           up = m.self.pose === 'stand' ? null : ((o) => (o.via ? null : o.off))(W.start(m)),
           rise = up ? TAKES('stand') / 60 : 0,
           /* 일어나고 남은 동안에 다 갈 만큼 빠르게. 뛰어도 못 가면 비키는 것이 아니다 */ pace = s > rise ? (STROLL * go) / Math.min(go, s - rise) : Infinity;
-        if (pace <= 1 && win > v * go + balks('stand', p)) x.need('hurt', { tell: () => ({ kin: [i], win }), D: Math.min(rise + go, s), /* 뛰어 가는 것이라 걷는 자로 다시 재지 않는다 */ go: undefined, end: P1.at(-1), loss: (t) => (t > s + 1e-9 ? win : 0) }, () => [...(up ? [{ act: { do: 'pose', pose: 'stand', at: up } }] : []), { act: { do: 'go', path: P1, pace } }], { from: q.like }, P1.at(-1));
+        if (pace <= 1 && win > v * go + balks('stand', p)) x.need('hurt', { /* 떠올린 것이 아니라 눈앞의 것이다 */ sudden: 1, tell: () => ({ kin: [i], win }), D: Math.min(rise + go, s), /* 뛰어 가는 것이라 걷는 자로 다시 재지 않는다 */ go: undefined, end: P1.at(-1), loss: (t) => (t > s + 1e-9 ? win : 0) }, () => [...(up ? [{ act: { do: 'pose', pose: 'stand', at: up } }] : []), { act: { do: 'go', path: P1, pace } }], { from: q.like }, P1.at(-1));
       }
     for (const g of F) {
       const r = r0(g);
@@ -363,6 +359,7 @@ export const make = (C, M, W, X) => {
     x.due(n);
     /* 어떻게 있나: 이대로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: pose === AS.pose ? cost(here(0, n)) : cost(lasting(p, pose, rates(m, T, p, pose, sk), 0, n)) + balks(pose, p) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
     if (kind({})) x.need('rest', { tell: () => P.rest(m, best, n), D: n, loss: () => 0, stay: 1, ...(x.L.length ? { may: 1 } : {}) }, () => [...(m.self.pose === best ? [] : [{ act: { do: 'pose', pose: best } }]), { act: { do: 'rest' }, for: Math.round(60 * Math.min(60, n)) }], {});
+    } };
   };
   // 어디로 찾아 나설까. 아는 데는 안 본 지 오래될수록, 안 가 본 데는 하루치만큼 새것이 있을 줄 안다. 있을 만큼 곱한 덕에서 걷는 수고를 뺀 것이 값이다
   const seek = (m, x, g) => {

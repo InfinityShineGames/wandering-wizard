@@ -9,6 +9,8 @@ import { make as nature } from './nature.js';
 import { PARTS } from './parts.js';
 import { jams } from './jam.js';
 import { rank } from './rank.js';
+import { muse } from './muse.js';
+import { LATE } from './recall.js';
 // 까닭 하나마다 길을 찾아 보는 후보의 수. 길 찾기는 비싸다 · 막힌 길을 몇 번쯤 다시 가 보나 · 접었다가 얼마 뒤에 다시 생각하나(초). 잠정
 const TRIES = 3,
   PATIENT = 3,
@@ -33,6 +35,7 @@ export const make = (C, M, W) => {
     let S = null,
       now = null;
     const now0 = {},
+      ideas = [],
       L = [],
       Q = [];
     return {
@@ -45,10 +48,26 @@ export const make = (C, M, W) => {
       /* 캄캄하고, 누우면 곧 잠들 만큼 졸리다. 말을 걸거나 일을 벌일 때가 아니라고 여긴다 */ late: dark > 0.7 && g.sleepy > SLEEPY - 4,
       far: (p) => X.gap(m.self.p, p) * 1.25,
       stock: () => (S ??= X.stock(m)),
-      // what 까닭의 이름(화면과 기록) · v 값 · plan 몸짓의 차례를 내는 함수 · key 무엇에 대한 것인가 · at 가야 할 데 · aim 이어 갈 뜻(글로 적을 수 있는 값) · stay 거기 머무는 초
+      // 떠오를 만한 것 하나. o { e 어림(1분에 덜 견딜 만큼에서 수고를 뺀 것), what 무엇을 하는 것인가(같은 것이 여럿이면 같다), key() 그 일의 이름, t 거기 끼는 것을 마지막으로 다루거나 본 때(제 몸이면 없다), real() 따져 본 값. 할 만하면 견줄 것을 낸다 }. 무엇을 얼마나 따질지는 weigh 가 갈래를 안 가리고 정한다
+      ideas,
+      idea: (o) => ideas.push(o),
+      // what 까닭의 이름(화면과 기록) · v 값(셈이 비싼 것은 { e 어림, v() 값 }) · plan 몸짓의 차례를 내는 함수 · key 무엇에 대한 것인가 · at 가야 할 데 · aim 이어 갈 뜻(글로 적을 수 있는 값) · stay 거기 머무는 초
       add: (what, v, plan, key = {}, at, aim, stay = STAY) => {
-        /* 비 오는 한데로 나서려면 젖는 값을 치른다. 오가고 머무는 만큼만 젖는다 */ const u = at ? v - tolls(m, at, stay + (2 * X.gap(m.self.p, at) * 1.25) / STROLL) : v;
-        if (u > 0 && (!at || !X.sour(m, 'way', at)) && !m.fails.some((f) => f.do === 'aim' && live(m, f) && same(f, { what, key }) && (!f.at || !at || X.gap(f.at, at) < 0.3))) L.push({ what, v: u, plan, key, at, aim, part: now, go: at, /* 옛 값은 지금 못 견디는 만큼이다. 미루는 분마다 그만큼 잃는 것으로 친다 */ D: at ? (X.gap(m.self.p, at) * 1.25) / STROLL / 60 + 2 : 2, loss: (n) => u * n });
+        const part = now;
+        ideas.push({
+          e: v.e ?? v,
+          what,
+          is: what,
+          key: () => key,
+          t: m.spot[key.w]?.[1],
+          real: () => {
+            if ((at && X.sour(m, 'way', at)) || m.fails.some((f) => f.do === 'aim' && live(m, f) && same(f, { what, key }) && (!f.at || !at || X.gap(f.at, at) < 0.3))) return null;
+            /* 비 오는 한데로 나서려면 젖는 값을 치른다. 오가고 머무는 만큼만 젖는다 */ const w = v.v?.() ?? v,
+              u = at ? w - tolls(m, at, stay + (2 * X.gap(m.self.p, at) * 1.25) / STROLL) : w;
+            if (u > 0) L.push({ what, v: u, plan, key, at, aim, part, go: at, /* 옛 값은 지금 못 견디는 만큼이다. 미루는 분마다 그만큼 잃는 것으로 친다 */ D: at ? (X.gap(m.self.p, at) * 1.25) / STROLL / 60 + 2 : 2, loss: (n) => u * n });
+            return u;
+          },
+        });
       },
       // 하면 좋은 일. o { D 걸리는 분, loss(t) t 분 뒤에 끝나면 그때까지 잃는 것, go 맨 먼저 갈 데, end 다 하면 있을 데, win 안 하고 그만큼 있는 것보다 나을 만큼, mark 하고 나면 있을 만큼(둘 다 gauge 의 자) }. 무엇부터 할지는 차례마다 앞날을 그려 견준다(first)
       need: (what, o, plan, key = {}, at) => {
@@ -71,6 +90,22 @@ export const make = (C, M, W) => {
     const f = { do: 'aim', what: c.what, key: c.key ?? {}, ...(c.at ? { at: c.at } : {}), p: m.self.p, t: m.t },
       q = W.lost(m);
     m.fails.push(q ? { ...f, q, map: W.print(m) } : { ...f, sour: FIRST * (1 << Math.min(6, m.fails.filter((o) => o.do === 'aim' && !o.q && same(o, f)).length)) });
+  };
+  // 갈래마다 떠오를 만한 것을 내게 하고, 떠오르는 것부터 하나씩 따진다(muse). 갈래의 차례도 까닭의 이름도 안 본다: 모두 1분에 덜 견딜 만큼이다
+  // 하던 일을 잇는 것은 늘 견준다. 같은 이름으로 여럿이면 가장 나을 것 같은 하나. 본 지 오래된 것은 흐려진 만큼(1 + 지난 시간 ÷ LATE) 떠올리는 데 더 걸린다: 요새 다룬 것과 방금 본 것이 먼저 떠오른다
+  // 갈래가 { least 하나를 떠올려 따지는 동안 견디는 것, close() 다 따진 뒤 마저 낼 것 }을 돌려주면 그것을 쓴다. 견디는 것을 셀 줄 모르는 땅에서는 다 따진다
+  const weigh = (m, x, Q) => {
+    const R = Q.flatMap((p) => (x.by(p.name), p.cand?.(m, x) ?? [])),
+      I = x.ideas,
+      seen = [],
+      name = (key) => JSON.stringify({ ...key, until: undefined }),
+      was = m.doing && name(m.doing.key),
+      mine = was ? I.flatMap((q, i) => (((k) => (q.is ?? m.doing.what) === m.doing.what && k.pose === m.doing.key.pose && name(k) === was)(q.key()) ? [i] : [])) : [],
+      real = (i) => ((v) => (seen.push({ key: I[i].key(), what: I[i].what, e: I[i].e, v }), v))(I[i].real());
+    if (C.lore) x.min = muse(Float64Array.from(I, (q) => q.e), real, { like: I.map((q) => q.what), far: I.map((q) => 1 + Math.max(0, m.t - (q.t ?? m.t)) / 3600 / LATE), least: R[0]?.least ?? 0, first: mine.length ? [mine.reduce((a, i) => (I[i].e > I[a].e ? i : a))] : [] }).min;
+    else I.forEach((_, i) => real(i));
+    for (const r of R) r.close();
+    /* 들여다보는 도구가 읽는다 */ x.mused = { all: I.length, L: seen };
   };
   const order = (a, b) => b.v - a.v || (JSON.stringify([a.what, a.key]) < JSON.stringify([b.what, b.key]) ? -1 : 1);
   // 무엇부터 하나(rank). 뒤의 자리일수록 v 가 작다. 한 시간에 많이 잃는 것이 비길 때 앞선다
@@ -140,8 +175,8 @@ export const make = (C, M, W) => {
     return plan(r);
   };
   const done = (r) => !r.acts?.length && !r.say && !r.aim && !r.wait;
-  // 견준 차례대로 해 본다. 앞의 것이 안 되면 그것을 뺀 남은 것으로 차례를 다시 견준다. stay(c) 가 참인 것이 앞에 오면 하던 일을 잇는다. 할 수 있는 것이 없으면 { say } 만 돌려준다
-  const pick = (m, L, seen, say, stay) => {
+  // 견준 차례대로 해 본다. wait 나서기 앞에 아직 생각하는 초. 앞의 것이 안 되면 그것을 뺀 남은 것으로 차례를 다시 견준다. stay(c) 가 참인 것이 앞에 오면 하던 일을 잇는다. 할 수 있는 것이 없으면 { say } 만 돌려준다
+  const pick = (m, L, seen, say, stay, wait = 0, more = false) => {
     const tried = {},
       Q = [...L];
     while (Q.length) {
@@ -160,7 +195,10 @@ export const make = (C, M, W) => {
       if (!r.acts?.length) {
         if (r.say && !say) say = r.say;
         if (r.say || r.aim || r.wait) keep(m, c, { ...r, aim: r.aim ?? c.aim });
-        /* 못 하는 일이다. 그 데로 가는 다른 일까지 안 되는 것은 아니다 */ else if (!c.old && (c.aim || c.at) && !W.pinned(m)) balk(m, c);
+        /* 못 하는 일이다. 그 데로 가는 다른 일까지 안 되는 것은 아니다 */ else if (!c.old && (c.aim || c.at) && !W.pinned(m)) {
+          balk(m, c);
+          if (more) return { more: 1, say };
+        }
         next();
         continue;
       }
@@ -175,14 +213,19 @@ export const make = (C, M, W) => {
         next();
         continue;
       }
-      const o = take(m, c, r);
+      const o = take(m, c, wait > 0 && !c.sudden && r.acts[0].act.do !== 'rest' ? { ...r, acts: [{ act: { do: 'rest' }, for: wait }, ...r.acts] } : r);
       return { ...o, say: say ?? o.say };
     }
     return { say };
   };
+  // 생각하는 동안 세계의 때가 간다. 떠올려 따지는 데 든 만큼(x.min)은 고르고도 아직 못 나선다: 하던 몸짓은 그동안 이어지고, 하던 것이 없으면 선 채로 있는다. 눈앞에 닥친 것(sudden)은 떠올린 것이 아니라 기다리지 않는다
+  // m.mull 언제 다 생각하나. 그사이 새로 생각할 것이 생겨도 그보다 늦어지지는 않는다. 돌려주는 것: 앞으로 몇 초
+  const ponder = (m, x, c, end) => (c?.sudden ? 0 : Math.max(0, Math.min(Math.floor(60 * (x.min ?? 0)), (end ?? Infinity) - m.t)));
   const choose = (m) => {
-    const w = m.why;
+    const w = m.why,
+      /* 여태 생각하던 것이 끝날 때 */ end = m.mull;
     m.why = {};
+    if (end <= m.t) m.mull = null;
     /* 하던 일을 두고 걸음만 고치기 */ if (!w.done && m.doing)
       for (const p of P) {
         const acts = p.mend?.(m, w);
@@ -227,15 +270,17 @@ export const make = (C, M, W) => {
         flat = (a, b) => (a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2]),
         /* 어디에 어떻게 있는 일이면 그 데와 자세 */ end = m.doing.acts.at(-1).act.do === 'rest' ? m.doing.acts.slice(m.self.act.i).reduce((e, { act: g }) => (g.do === 'go' && g.path ? { ...e, p: g.path.at(-1) } : g.do === 'pose' ? { p: g.at ?? e.p, pose: g.pose } : e), { p: m.self.p, pose: m.self.pose }) : null;
       q.only = { key: JSON.stringify(m.doing.key ?? {}), fresh: (s) => w.fresh.some((f) => (f.i !== undefined ? f.i === s.i : f.id !== undefined && f.id === s.id)), mine: (s) => (s.pose ? !!end && s.pose === end.pose && flat(s.p, end.p) < 0.36 : s.hand !== undefined ? held.includes(s.hand) : at.some((p) => flat(p, s.p) < 0.09)) };
-      for (const p of P)
-        if (p.only) {
-          q.by(p.name);
-          p.cand(m, q);
-        }
+      weigh(m, q, P.filter((p) => p.only));
       if (q.only.had) {
         if (C.lore) first(q.L, m);
         const seen = { t: m.t, L: q.L.sort(order), out: [], C, P, quick: 1, mused: q.mused };
         compared.set(m, seen);
+        const n = seen.L[0]?.fresh ? ponder(m, q, seen.L[0], end) : 0;
+        if (n > 0) {
+          m.mull = m.t + n;
+          m.next = next;
+          return { keep: 1, why: m.doing.what };
+        }
         /* 하던 일이 같은 까닭으로 견준 것에 들어 있을 때만 견줄 수 있다. 없으면 새것이 앞선 것인지 알 수 없으므로 하던 일을 잇는다 */ const o = spent(q.mused, m.doing) || seen.L.some((c) => !c.fresh && c.what === m.doing.what) ? pick(m, seen.L, seen, undefined, (c) => !c.fresh) : {};
         if (!o.acts || o.keep) m.next = next;
         return o.acts && !o.keep ? o : { keep: 1, why: m.doing.what };
@@ -258,10 +303,7 @@ export const make = (C, M, W) => {
       }
     }
     m.next = null;
-    for (const p of P) {
-      x.by(p.name);
-      p.cand?.(m, x);
-    }
+    weigh(m, x, P);
     /* 마친 일이 내다본 만큼 나아지게 했나. 못 미친 몫만큼은 안 된 것이다. 적고 나서 다시 따진다 */ if (w.done && m.doing?.win && x.now0[m.doing.what] !== undefined) {
       const k = m.doing.what + JSON.stringify(m.doing.key),
         part = Math.round(100 * Math.max(0, Math.min(1, (x.now0[m.doing.what] - m.doing.mark) / m.doing.win))) / 100,
@@ -270,31 +312,44 @@ export const make = (C, M, W) => {
       if (part > 0.05) m.tried[k] = { k: Math.round((was + 1) * part * 100) / 100, t: m.t };
       m.doing.win = 0;
       if (part > 0.05) {
-        x.L.length = 0;
-        for (const p of P) {
-          x.by(p.name);
-          p.cand?.(m, x);
-        }
+        x.L.length = x.ideas.length = 0;
+        weigh(m, x, P);
       }
     }
-    /* 남아 있는 뜻도 저마다 지금의 값으로 견준다. 값이 다한 뜻은 잊는다 */ for (const a of [...m.aims]) {
-      const v = worth(a);
-      for (let i = x.L.length - 1; i >= 0; i--) if (x.L[i].part === a.part && same(x.L[i], a)) x.L.splice(i, 1);
-      if (!(v > 0)) drop(m, a.id);
-      /* 입으로만 하는 뜻은 손발의 일과 견주지 않는다 */ else if (!a.lips && (!a.wait || a.wait <= m.t)) x.L.push({ ...a, v, old: a, D: a.at ? (X.gap(m.self.p, a.at) * 1.25) / STROLL / 60 + 2 : 2, go: a.at, loss: (n) => v * n, plan: () => ask(m, a) });
-    }
-    if (C.lore) first(x.L, m);
-    const L = x.L.sort(order);
-    const seen = { t: m.t, L, out: [], C, P, mused: x.mused };
-    compared.set(m, seen);
+    /* 남아 있는 뜻도 저마다 지금의 값으로 견준다. 값이 다한 뜻은 잊는다 */ const line = () => {
+      for (const a of [...m.aims]) {
+        const v = worth(a);
+        for (let i = x.L.length - 1; i >= 0; i--) if (x.L[i].part === a.part && same(x.L[i], a)) x.L.splice(i, 1);
+        if (!(v > 0)) drop(m, a.id);
+        /* 입으로만 하는 뜻은 손발의 일과 견주지 않는다 */ else if (!a.lips && (!a.wait || a.wait <= m.t)) x.L.push({ ...a, v, old: a, D: a.at ? (X.gap(m.self.p, a.at) * 1.25) / STROLL / 60 + 2 : 2, go: a.at, loss: (n) => v * n, plan: () => ask(m, a) });
+      }
+      if (C.lore) first(x.L, m);
+      const seen = { t: m.t, L: x.L.sort(order), out: [], C, P, mused: x.mused };
+      compared.set(m, seen);
+      return seen;
+    };
+    let seen = line();
+    const L = seen.L;
     speak();
     /* 하던 일의 지금 값. 뜻이 지워졌으면 할 까닭도 없다. 쉬는 것은 벌여 놓은 일이 아니므로, 쉴 까닭이 없어졌으면 그만둔다. 까닭이 있어 기다리는 쉼은 뜻(id)이나 줄(queue)로 적혀 있다 */ const now = m.doing?.acts[m.self.act?.i],
       idle = now?.act.do === 'rest' && !now.queue,
       /* 땅에 있던 것을 집었으면 그 일은 이제 손에 든 것으로 하는 일이다. 못 알아보면 앞서 견줄 때의 차례 수를 지금 것과 견주게 된다 */ held = now ? grasp(m, rest(m)) : [],
       mine = m.doing && (L.find((c) => same(c, m.doing)) ?? L.find((c) => c.what === m.doing.what && held.includes(c.key?.hand)) ?? /* 같은 까닭의 일이 이제 딴 것으로 하는 편이 나으면, 하던 일의 차례는 그 까닭의 차례다 */ L.find((c) => c.what === m.doing.what)),
       cur = w.done || !m.doing ? null : m.doing.id && !m.aims.some((a) => a.id === m.doing.id) ? 0 : (mine?.v ?? (idle || spent(x.mused, m.doing) ? 0 : m.doing.v));
-    /* 하던 일이 남아 있으면 훨씬 나은 일일 때만 바꾼다 */ if (cur !== null && ((!L.length && (idle || cur > 0)) || (cur > 0 && same(L[0], m.doing)) || (L.length && (C.lore ? L[0].v <= cur : L[0].v < cur * 1.2 + (cur > 0 ? 4 : 0))))) return { keep: 1, say, why: m.doing.what };
-    const o = pick(m, L, seen, say);
+    /* 하던 일이 남아 있으면 훨씬 나은 일일 때만 바꾼다 */ if (cur !== null && ((!L.length && (idle || cur > 0)) || (cur > 0 && same(L[0], m.doing)) || (L.length && (C.lore ? L[0].v <= cur : L[0].v < cur * 1.2 + (cur > 0 ? 4 : 0))))) return ((m.mull = null), { keep: 1, say, why: m.doing.what });
+    const n = ponder(m, x, L[0], end);
+    m.mull = null;
+    if (n > 0 && cur !== null) {
+      m.mull = m.t + n;
+      return { keep: 1, say, why: m.doing.what };
+    }
+    /* 나서려던 것이 안 되면, 앞서 안 떠올린 것까지 다시 떠올린다 */ let o = pick(m, L, seen, say, undefined, n, x.mused.L.length < x.mused.all);
+    for (let k = 1; o.more && k <= TRIES; k++) {
+      x.L.length = x.ideas.length = 0;
+      weigh(m, x, P);
+      seen = line();
+      o = pick(m, seen.L, seen, o.say, undefined, n, k < TRIES);
+    }
     if (o.acts) return o;
     say = o.say;
     m.doing = { what: '쉼', key: {}, v: 0, acts: [{ act: { do: 'rest' }, for: 300 }], t: m.t };
@@ -306,7 +361,7 @@ export const make = (C, M, W) => {
     judge: (m) => {
       const r = choose(m);
       /* 말하지 못한 채 남은 입의 뜻은 곧 다시 떠올린다 */ for (const a of m.aims) if (a.lips && !a.when && !a.wait) a.when = m.t + 2;
-      const T = [r.mind, ...m.aims.flatMap((a) => [a.when, a.wait]), /* 접어 둔 일을 다시 해 볼 때 */ ...m.fails.map((f) => f.do === 'aim' && f.sour && f.t + f.sour), m.next].filter((t) => t && t > m.t);
+      const T = [r.mind, ...m.aims.flatMap((a) => [a.when, a.wait]), /* 접어 둔 일을 다시 해 볼 때 */ ...m.fails.map((f) => f.do === 'aim' && f.sour && f.t + f.sour), m.next, m.mull].filter((t) => t && t > m.t);
       return { ...r, ...(m.doing?.id ? { tag: m.doing.id } : {}), mind: T.length ? Math.min(...T) : null };
     },
   };
