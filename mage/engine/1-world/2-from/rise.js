@@ -66,8 +66,9 @@ export const make = ({ things, bodies, kinds, truth, time, up, glide }) => {
     bodies.all().flatMap((b) => {
       const g = b.hands?.act;
       if (!b.alive || b.asleep || g?.do !== 'pose' || b.hands.end <= time.now() - ago) return [];
-      const L = pressed(b.k, g),
-        m = plan(g, b.k),
+      const L = pressed(b.k, g);
+      if (!L.length) return [];
+      const m = plan(g, b.k),
         { v: up, N: all } = lifts(g, b.k, m),
         N = all / Math.max(1, L.length),
         /* 낮추는 몸은 옮겨 앉는 쪽으로 민다 */ go = [m.p[0] - m.from[0], 0, m.p[2] - m.from[2]],
