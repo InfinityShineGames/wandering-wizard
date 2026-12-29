@@ -9,6 +9,7 @@ import { build } from '../3-run/build.js';
 import { make as commonOf } from '../2-mind/common.js';
 import { make as natureOf } from '../2-mind/nature.js';
 import { moved } from '../0-kernel/shape.js';
+const { known: K } = load('brook');
 /* 지운 옛 갈래로 돌던 시험. 처음 기억을 지닌 새 마음으로 옮겨야 선다 */ const OLD = { skip: '서지 않음: 새 마음으로 옮길 것' };
 const HOME = { kind: '화로', at: { p: [0, 0, 0] } },
   IN = [-0.25, 0.06, 0],
@@ -204,6 +205,46 @@ test('솥의 물이 다 말라 없어져도 세계는 이어진다. 저절로 �
     }
     ok.equal(w.find('물'), undefined);
     ok.ok(far < 12, String(far));
+    ok.ok(w.even() < 1e-6);
+  }
+});
+// 숯이 된 나뭇가지를 덮는다. 세 시간 뒤의 세기(W)와 온도, 산 시간(끝까지면 h). d 덮은 두께(m)
+const bury = (kind, d, { wet = 0, h = 24 } = {}) => {
+  const T = { 재: 1600 * K.kinds.재.fill, 흙: 1600 * K.kinds.흙.fill },
+    w = scene([{ kind: '나뭇가지', at: { p: [0, 0, 0] } }], { more: { kinds: { 나뭇가지: K.kinds.나뭇가지, 흙: K.kinds.흙 }, top: { first: [{ s: { burnt: 0.877, heat: 600 } }] } } }),
+    k = w.find('나뭇가지').k,
+    now = () => w.own.time.read.now();
+  w.own.fire.do.light({ k, t: now() });
+  w.run(120);
+  const b = w.own.things.read.boxes(k, now())[0];
+  if (d) w.own.things.do.gain({ kind, n: d * 4 * (b.h[0] * b.h[2] + b.h[1] * (b.h[0] + b.h[2])) * T[kind], s: wet ? { wet } : {} }, { p: [0, b.c[1] + b.e[1], 0] }, 999);
+  let W = 0;
+  for (let i = 1; i <= h * 4; i++) {
+    w.run(900);
+    const f = w.fires()[0];
+    if (!f) return { W, life: i / 4 };
+    if (i === 4) W = f.W;
+  }
+  return { W, life: h };
+};
+test('재를 두껍게 덮을수록 천천히 타고 오래 산다. 아주 두꺼워도 숨과 열이 함께 막혀 안 꺼진다', () => {
+  const L = [0, 0.01, 0.03, 0.1].map((d) => bury('재', d)),
+    say = JSON.stringify(L);
+  for (let i = 1; i < L.length; i++) ok.ok(L[i].W < L[i - 1].W && L[i].life > L[i - 1].life, say);
+  ok.ok(L[0].life < 3 && L[2].life > 8, say);
+  /* 거꾸로: 열을 잘 나르는 흙과 젖은 재는 두꺼우면 끈다 */ ok.ok(bury('흙', 0.1, { h: 2 }).life < 1 && bury('재', 0.1, { wet: 1, h: 2 }).life < 1);
+});
+test('숯이 된 것은 위에 무엇이 얹혔든 무너져 앉고, 얹힌 것도 함께 내려온다', () => {
+  for (const kind of ['돌', '재', null]) {
+    const w = scene([{ kind: '나뭇가지', at: { p: [0, 0, 0] } }, ...(kind ? [{ kind, at: { p: [0, 0.16, 0] } }] : [])], { more: { kinds: { 나뭇가지: K.kinds.나뭇가지 }, top: { first: [{ s: { burnt: 0.87, heat: 600 } }, {}] } } }),
+      T = w.own.things.read,
+      k = w.find('나뭇가지').k,
+      low = (k) => Math.min(...T.boxes(k, w.own.time.read.now()).map((b) => b.c[1] - b.e[1])),
+      top = () => Math.max(...T.boxes(k, w.own.time.read.now()).map((b) => b.c[1] + b.e[1]));
+    w.own.fire.do.light({ k, t: w.own.time.read.now() });
+    w.run(2400);
+    ok.ok(top() < 0.06, `${kind} ${top()}`);
+    if (kind) ok.ok(Math.abs(low(w.find(kind).k) - top()) < 0.03, kind);
     ok.ok(w.even() < 1e-6);
   }
 });
