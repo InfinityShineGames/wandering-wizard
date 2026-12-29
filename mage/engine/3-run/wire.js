@@ -125,7 +125,7 @@ export const wire = (land, { seed, strict }) => {
       return { v, dir: v > 1e-9 ? a.map((x) => x / v) : w.dir };
     },
     light = lightOf({ things: T, time: own.time.read, sky: own.sky.read, covers, between: amid, fires: burn.fires, hots: burn.hots }),
-    flesh = fleshOf({ things: T, bodies: own.bodies.read, time: own.time.read, truth, known }),
+    flesh = fleshOf({ things: T, bodies: own.bodies.read, time: own.time.read, clear, truth, known }),
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
     mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds, sunk: sunk.sunk, light, truth, known }),
     blood = bloodOf({ things: T, burn }),

@@ -39,7 +39,7 @@ export const make = (read, submit, truth) => {
   return {
     begin: () => {},
     /* 손을 펴는 데는 시계의 한 칸이 안 걸린다. 내려서는 데는 내려가는 만큼 걸린다 */ due: (g, who) => {
-      if (g.what?.gut) return PEES + POOS;
+      if (g.what?.gut) return ((r) => (r.pee.length ? PEES : 0) + (r.poo.length ? POOS : 0))(from.flesh.ready(who));
       const o = things.of(who).at,
         h = o.back ?? o.hand?.[0];
       return g.what?.self && h !== undefined ? haul(things.at(who, time.now()).p[1] - things.at(h, time.now()).p[1] + STEP) : 0;

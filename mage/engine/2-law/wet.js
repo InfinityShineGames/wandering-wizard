@@ -1,7 +1,7 @@
 // 젖는다. 고인 물과 담긴 물이 적시고(떨어지는 물은 flow 와 puddle), 겉의 물이 속으로 든다. 마르는 것은 온도와 함께 푸니 heat 하나가 센다
 import { flow } from '../0-kernel/share.js';
 export const needs = {
-  read: ['things.of', 'things.visc', 'things.all', 'things.sips', 'things.own', 'things.lost', 'things.form', 'ground.depth', 'from.burn', 'from.soak', 'from.sunk', 'from.sea'],
+  read: ['things.of', 'things.kg', 'things.visc', 'things.all', 'things.sips', 'things.own', 'things.lost', 'things.form', 'ground.depth', 'from.burn', 'from.soak', 'from.sunk', 'from.sea'],
   submit: ['things.turn', 'things.lose', 'ground.pour', 'ground.bake'],
 };
 export const make = (read, submit, truth, known) => {
@@ -54,7 +54,8 @@ export const make = (read, submit, truth, known) => {
     for (const Q of S.values()) {
       const { B, o } = Q[0],
         sea = B.sea !== undefined ? things.of(B.sea) : null,
-        have = sea ? sea.n : B.c !== undefined ? ground.depth(B.c) * C * C * 1000 : things.sips(o.k) * o.s.wet,
+        /* 마른 만큼 가벼운 물도 있다 */ each = sea ? things.kg(sea.k) / sea.n : 1,
+        have = sea ? sea.n * each : B.c !== undefined ? ground.depth(B.c) * C * C * 1000 : things.sips(o.k) * o.s.wet,
         F = flow(have, Q.sort((a, b) => a.n - b.n || a.film - b.film).map((q, i) => ({ by: i, n: q.n, rate: q.n })));
       Q.forEach(({ o, film, flesh, steam, n }, i) => {
         /* 마지막 한 방울은 셈의 끝자리에 걸리지 않게 남긴다 */ const f = (F.get(i) / n) * (1 - 1e-9),
@@ -62,7 +63,7 @@ export const make = (read, submit, truth, known) => {
           air = steam * f,
           d = { ...(air > 0 ? { heat: -from.burn.quench(o.k, air)[1] } : {}), ...(film > 0 ? { wet: (film * f) / full } : B.own ? { wet: (-flesh * f) / full } : {}), ...(flesh > 0 ? { sere: ((-flesh * f) / things.lost(o.k)) * things.of(o.k).s.sere } : {}) };
         if (!(n * f > 1e-9)) return;
-        if (sea) submit([['things.turn', o.k, d], ['things.lose', sea.k, n * f - air, sea.at], ...(air > 0 ? [['things.lose', sea.k, air, sea.at, truth.why.air]] : [])], o.k);
+        if (sea) submit([['things.turn', o.k, d], ['things.lose', sea.k, (n * f - air) / each, sea.at], ...(air > 0 ? [['things.lose', sea.k, air / each, sea.at, truth.why.air]] : [])], o.k);
         else if (B.c !== undefined) submit([['things.turn', o.k, d], ['ground.pour', B.c, air - n * f], ...(air > 0 ? [['ground.bake', B.c, air]] : [])], o.k);
         else submit([['things.turn', o.k, d]], o.k);
       });

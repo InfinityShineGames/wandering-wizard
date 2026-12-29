@@ -270,6 +270,7 @@ export const READS = {
   'from.blood.now': (k, x) => (x.b ? x.F.blood.now(k) : undefined),
   'from.flesh.lives': FIXED,
   'from.flesh.voids': DEED,
+  'from.flesh.ready': DEED,
   'from.flesh.now': (k, x) => (x.b ? x.F.flesh.now(k) : undefined),
   'from.feels.of': (k, x) => (x.b?.alive ? x.F.feels.of(k) : undefined),
   'from.feels.stir': (k, x) => (x.b?.alive ? x.F.feels.stir(k) : undefined),

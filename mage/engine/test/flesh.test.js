@@ -17,6 +17,7 @@ const lab = (x, b, { first = [], acts = [], more = {}, hours } = {}) => {
     gut: () => w.T.gut(k).reduce((s, o) => s + w.T.kg(o.k), 0),
   });
 };
+/* 볼일은 오줌과 똥 둘이다 */ const LEFT = (o) => ['뒷거름', '오줌'].includes(o.kind) && o.at.gut === undefined;
 const near = (a, b, e = 1e-6) => ok.ok(Math.abs(a - b) <= e, `${a} ${b}`);
 test('마신 물은 몸에 남거나 오줌과 숨으로 나간다. 몸과 배와 땅과 하늘의 무게를 더하면 그대로다', () => {
   const w = lab({}, { thirst: 60 }, { first: [{ kind: '양동이', at: { p: [0, 0, 0.35] } }], hours: 6 }),
@@ -26,7 +27,7 @@ test('마신 물은 몸에 남거나 오줌과 숨으로 나간다. 몸과 배�
   /* 숨과 살로 스며 나간 것은 가만히 있는 어른이 여섯 시간에 0.2kg 안팎이다 */ const air = was.kg + 1.5 - w.f().kg - w.gut();
   ok.ok(w.b().g.thirst < 35 && w.gut() > 0.05 && w.b().g.full < 100 && air > 0.1 && air < 0.5, JSON.stringify([w.b().g, w.gut(), air]));
   w.run(0.3 * 3600);
-  /* 볼일을 보면 배에 있던 만큼이 몸 밖에 있다 */ const dung = w.T.all().filter((o) => o.kind === '뒷거름' && o.at.gut === undefined).reduce((s, o) => s + w.T.kg(o.k), 0);
+  /* 볼일을 보면 배에 있던 만큼이 몸 밖에 있다 */ const dung = w.T.all().filter(LEFT).reduce((s, o) => s + w.T.kg(o.k), 0);
   ok.ok(dung > 0.05 && w.gut() < 0.05 && w.b().g.full < 10, JSON.stringify([dung, w.gut(), w.b().g.full]));
   ok.ok(w.even() < 1e-6);
 });
@@ -34,7 +35,7 @@ test('참을 수 있는 끝을 넘은 볼일은 저절로 나오고, 그 사람�
   const run = (gut, acts = []) => {
       const w = lab({}, { gut }, { acts });
       w.run(5400);
-      return [w.T.all().some((o) => o.kind === '뒷거름' && o.at.gut === undefined), w.did(1).filter((d) => d.do === 'part' && d.act.what.gut).length];
+      return [w.T.all().some(LEFT), w.did(1).filter((d) => d.do === 'part' && d.act.what.gut).length];
     };
   ok.deepEqual([run(100), run(40), run(40, [VOID])], [[true, 1], [false, 0], [true, 1]]);
 });
@@ -92,7 +93,7 @@ test('같은 독이면 몸의 물이 적은 몸이 그만큼 더 앓는다. 이�
 });
 test('몸을 지나온 돌은 다시 삼켜도 배를 채운다', () => {
   const w = lab({}, {}, { first: [], more: { kinds: { 조약돌: { mat: '돌', parts: [{ block: [0, 0.01, 0], h: [0.01, 0.01, 0.01] }] } } }, hours: 20 });
-  w.swallow({ kind: '조약돌', n: 5 });
+  /* 곧은창자가 마려울 만큼(69mL)은 되어야 나온다. 열 개가 80mL */ w.swallow({ kind: '조약돌', n: 10 });
   const full = w.T.fed(w.k(1));
   w.run(20.2 * 3600);
   const s = w.find('조약돌');

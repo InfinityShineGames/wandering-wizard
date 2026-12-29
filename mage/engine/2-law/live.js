@@ -82,19 +82,22 @@ export const make = (read, submit, truth) => {
           dirt: sl ? 0 : act ? 0.09 : 0.03,
         };
         for (const n in d) d[n] = cl(d[n] * m, -g[n], 100 - g[n]);
-        /* 삭은 것은 몸이 되고, 태운 것은 숨으로, 남는 물과 찌꺼기는 똥오줌으로 간다. 들고 난 무게가 맞는다 */ const solid = sum(Object.values(rest)),
+        /* 삭은 것은 몸이 되고, 태운 것은 숨으로, 남는 물과 찌꺼기는 오줌으로, 안 삭은 것은 똥으로 간다. 들고 난 무게가 맞는다 */ const solid = sum(Object.values(rest)),
           /* 똥의 넷에 셋은 물이다. 그 물은 함께 내려온 물에서 남는다. 마르게 먹으면 마른 똥이다 */ soak = Math.min((STOOL - 1) * solid, got.water),
           { D, waste, air } = lives(me.A, J, { ...got, water: got.water - soak }, bodies.meat(b.k) ?? me.A.meat, kg, T, L),
           out = solid + soak + waste.dross + waste.water,
           of = { ...rest };
-        of[L.sap] = (of[L.sap] ?? 0) + soak + waste.water;
-        of[L.dross] = (of[L.dross] ?? 0) + waste.dross;
+        of[L.sap] = (of[L.sap] ?? 0) + soak;
         const now = { [L.sap]: D.water + air, [L.fuel]: D.fuel, [L.store]: D.store, [L.meat]: D.meat },
           /* 숨이 되어 나간 것 */ breath = sum([...came]) - out - sum(Object.values(now)),
           /* 숨으로 나갈 것도 한 번은 몸에 든다 */ ops = [['bodies.need', b.k, d], ['bodies.heats', b.k, (J - b.burn.out) / T], ...gut];
         /* 뱃속에서 반쯤 삭은 것은 삭은 만큼 가볍다. 무게가 맞게 되돌려 적는다 */ for (const n in of) if (truth.stuff[n].feeds > 0) of[n] /= 1 - TURNED * (1 - HUMUS);
-        const all = sum(Object.values(of));
-        if (out > 1e-9) ops.push(['things.gain', { kind: truth.dung, n: all, s: { ...(all > out + 1e-12 ? { rot: TURNED } : {}), heat: from.blood.now(b.k).T[1] }, of: Object.fromEntries(Object.entries(of).map(([n, v]) => [n, v / all])) }, { gut: b.k, low: 1 }]);
+        /* 두 길로 나간다: 장을 지나 남은 것과 그 물, 콩팥이 거른 물과 거기 녹은 찌꺼기 */ const lets = (kind, of, s) => {
+          const all = sum(Object.values(of));
+          if (all > 1e-9) ops.push(['things.gain', { kind, n: all, s: { ...s, heat: from.blood.now(b.k).T[1] }, of: Object.fromEntries(Object.entries(of).map(([n, v]) => [n, v / all])) }, { gut: b.k, low: 1 }]);
+        };
+        lets(truth.dung, of, sum(Object.values(of)) > solid + soak + 1e-12 ? { rot: TURNED } : {});
+        lets(truth.urine, { [L.sap]: waste.water, ...(waste.dross > 0 ? { [L.dross]: waste.dross } : {}) }, {});
         ops.push(['things.turn', b.k, { of: { ...now, [L.sap]: now[L.sap] + breath } }], ['things.turn', b.k, { of: { [L.sap]: -breath } }, truth.why.body], ['things.turn', b.k, { of: { [L.sap]: -air } }, truth.why.air]);
         const foot = things.at(b.k, t).p,
           eye = eyeOf(foot, things.pose(b.k), b.tall),

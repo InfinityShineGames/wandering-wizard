@@ -184,10 +184,10 @@ test('먹은 것의 얼마가 몸속에서 남고, 뒷간에 앉아 놓으면 �
     const full = w.own.bodies.read.all()[0].g.full;
     w.run(2520);
     near(w.kg(), kg, 1e-5);
-    const d = w.all('뒷거름').filter((o) => o.at.gut === undefined);
+    const d = [...w.all('뒷거름'), ...w.all('오줌')].filter((o) => o.at.gut === undefined);
     if (what.self) return d.length;
     ok.ok(full < 10, full + JSON.stringify(w.did(1)));
-    ok.ok(d.length === 1 && d[0].n > 0.05, JSON.stringify(d));
+    /* 오줌과 똥이 같은 데로 간다. 땅에서는 오줌의 물이 스미고 똥만 남는다 */ ok.ok(d.length >= 1 && d.every((o) => o.at.in === d[0].at.in) && d.some((o) => o.kind === '뒷거름' && o.n > 0.05), JSON.stringify(d));
     return w.T.of(d[0].at.in)?.kind ?? '땅';
   };
   ok.equal(run(0), '뒷간 통');
