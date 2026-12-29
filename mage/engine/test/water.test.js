@@ -218,7 +218,7 @@ test('깊은 물에 빠진 몸은 떠서 버티고, 헤엄쳐 나온다. 힘이 
   /* 버티는 데 쓴 일만큼 태우고 지친다. 뭍에서 쉬는 몸은 그러지 않는다. 63kg이 십 분에 27kcal쯤 더 태운다 */ const need = (w) => w.own.bodies.read.of(w.k(1)).g,
     d = scene([], { people: [man(1, [3, 0, 0], { body: { hunger: 20, thirst: 20, tired: 20, sleepy: 8, gut: 0 } })], plans: { 1: [[rest(9999)]] } });
   d.run(600);
-  const more = ((need(a).hunger - need(d).hunger) * 40 * 63) / 100;
+  const more = d.fuel(1) - a.fuel(1);
   ok.ok(more > 20 && more < 35, String(more));
   ok.ok(need(a).tired > need(d).tired + 0.3, [need(a).tired, need(d).tired].join());
   const b = run({}, out, 120);

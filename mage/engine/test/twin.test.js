@@ -108,22 +108,29 @@ test('먹으면 속에 든 만큼 배가 찬다. 이름만 다른 둘은 똑같�
   ok.ok(bad.sick > 30, String(bad.sick));
 });
 // 뱃속에 바로 넣고 가만히 있는 사람. 몸의 참값(모자란 기운)과 느낌을 함께 본다
-const belly = (kind, n, s = {}, first = []) => {
-  const w = live(yard('brook', { first, people: [one(1, [0, 0, 0], { body: { hunger: 50, thirst: 40 } })] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 28800 }, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }, { act: { do: 'rest' }, for: 9e5 }]] } }),
+const belly = (kind, n, s = {}, first = [], drops = 0) => {
+  const w = live(yard('brook', { first, people: [one(1, [0, 0, 0], { body: { hunger: 50, thirst: 40 } })] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 28800 }, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }, ...Array(drops).fill([{ act: { do: 'rest' }, for: 14400 }, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }]).flat(), { act: { do: 'rest' }, for: 9e5 }]] } }),
     k = w.k(1);
   if (n) w.bench.sub.submit([['things.gain', { kind, n, s }, { gut: k }, '넣음']], 0);
   return { w, k, g: () => w.own.bodies.read.of(k).g, /* 어림하기 앞의 느낌 */ feels: () => w.bench.from.feels.of(k), in: () => w.T.gut(k).reduce((m, o) => m + w.T.kg(o.k), 0) };
 };
 test('삼킨 것은 무엇이든 지나간다. 삭는 것은 기운이 되고, 안 삭는 것은 그대로 나온다', () => {
   for (const [kind, n] of [['흙', 1.5], ['재', 0.3], ['나뭇가지', 0.2], ['마', 2]]) {
-    const b = belly(kind, n),
+    /* 큰창자를 지나는 데 하루쯤 걸리므로 마른 채로 버티는 마흔 시간 동안 네 시간마다 놓는다 */ const b = belly(kind, n, {}, [], 12),
       was = b.w.kg(),
-      kg = b.in();
-    b.w.run(28800 + 120);
+      mine = (o) => o.kind === kind,
+      inside = () => b.w.T.gut(b.k).filter(mine).reduce((m, o) => m + b.w.T.dry(o.k), 0),
+      kg = inside(),
+      left = [];
+    for (let i = 0; i < 5; i++) {
+      b.w.run(28800 + 20);
+      left.push(inside());
+    }
     near(b.w.kg(), was);
-    near(b.in(), 0, 1e-6);
-    const out = b.w.T.all().filter((o) => o.at.p && b.w.T.kg(o.k) < 5).reduce((m, o) => m + b.w.T.kg(o.k), 0);
-    ok.ok(kind === '마' ? out < 0.9 * kg : Math.abs(out - kg) < 1e-6, `${kind} ${kg} → ${out}`);
+    const out = b.w.T.all().filter((o) => o.at.p && mine(o)).reduce((m, o) => m + b.w.T.dry(o.k), 0),
+      say = `${kind} ${kg} → 나온 것 ${out}, 남은 것 ${left}`;
+    /* 삭는 것은 제 모습으로 나오지 않는다. 안 삭는 것은 나온 것과 아직 지나는 것을 더하면 삼킨 만큼이고, 갈수록 덜 남는다 */ if (kind === '마') ok.ok(out === 0 && left.at(-1) < 1e-3, say);
+    else ok.ok(Math.abs(out + left.at(-1) - kg) < 1e-6 && out > 0.7 * kg && left.every((v, i) => !i || v <= left[i - 1] + 1e-9), say);
   }
 });
 test('배가 부른 것은 찬 만큼 바로, 기운은 내려가며 온다. 흙과 물로도 잠깐 배가 덜 고프고, 기운 든 것은 오래 든든하다', () => {
@@ -158,14 +165,15 @@ test('자료에 없던 것도 제 속만으로 익고 썩고 먹힌다', () => {
 });
 test('성분도 이름이 아니다: 성분과 재질의 이름을 모두 뜻 없는 글자로 바꿔도 하루가 글자까지 같다', () => {
   const L = yard('brook', { bare: 1, first: stove([{ kind: '마', n: 3, at: { in: 1 } }, { kind: '나물', at: { p: [2, 0, 0] } }, { kind: '옷', at: { p: [3, 0, 0] }, s: { wet: 1 } }]), people: [one(1, [0, 0, 3])] }),
-    names = (o) => Object.fromEntries(Object.keys(o).map((n, i) => [n, 'q' + i + 'q'])),
-    S = names(L.truth.stuff),
-    M = names(L.truth.mats),
-    /* mat 이라 적힌 칸의 말과, 재질과 성분의 표의 열쇠를 바꾼다 */ go = (v, k) => (Array.isArray(v) ? v.map((x) => go(x, k === 'leaky' ? 'mat' : '')) : typeof v === 'string' ? (k === 'mat' ? M[v] : v) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([n, x]) => [k === 'mats' ? M[n] : k === 'stuff' || k === 'of' ? (S[n] ?? n) : n, go(x, n)])) : v),
+    /* 늘어놓는 차례는 그대로 두고 이름만 바꾼다. 차례가 바뀌면 더하는 끝자리가 달라진다 */ names = (o, p) => ((A) => Object.fromEntries(Object.keys(o).map((n) => [n, p + String(A.indexOf(n)).padStart(3, '0') + p])))(Object.keys(o).sort()),
+    S = names(L.truth.stuff, 's'),
+    M = names(L.truth.mats, 'q'),
+    /* mat 이라 적힌 칸의 말과, 재질과 성분의 표의 열쇠를 바꾼다 */ go = (v, k) => (Array.isArray(v) ? v.map((x) => go(x, k === 'leaky' ? 'mat' : '')) : typeof v === 'string' ? (k === 'mat' ? M[v] : k === 'lives' ? (S[v] ?? v) : v) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([n, x]) => [k === 'mats' ? M[n] : k === 'stuff' || k === 'of' || k === 'harms' ? (S[n] ?? n) : n, go(x, k === 'lives' && typeof x === 'string' ? 'lives' : n)])) : v),
     Q = { known: go(L.known, ''), truth: { ...go(L.truth, ''), turns: [] } },
     a = JSON.stringify(end({ known: L.known, truth: { ...L.truth, turns: [] } }, DAY / 2, { lit: 1 }).save().own),
     b = JSON.stringify(end(Q, DAY / 2, { lit: 1 }).save().own);
-  ok.equal(b.replace(/"mat":"(q\d+q)"/g, (_, n) => `"mat":"${Object.keys(M).find((x) => M[x] === n)}"`), a);
+  const T = Object.fromEntries(Object.entries(S).map(([a, b]) => [b, a]));
+  ok.equal(b.replace(/"(s\d{3}s)":/g, (_, n) => `"${T[n]}":`).replace(/"mat":"(q\d+q)"/g, (_, n) => `"mat":"${Object.keys(M).find((x) => M[x] === n)}"`), a);
 });
 // 한 성분에만 쓰이는 칸은 그 칸이 곧 이름이다. 까닭을 적은 것만 둔다
 const LONE = { boils: '이 세계의 온도에서 김이 되는 성분은 물뿐이다. 술이나 기름을 끓이는 날에 는다', visc: '흐르는 성분도 물뿐이다. 녹은 밀랍과 기름이 흘러내리는 날에 는다' };
@@ -196,7 +204,7 @@ test('겪은 만큼이 조금 바뀌면 결과도 조금 바뀐다: 튀는 데�
   for (const kind of ['마', '밀', '물고기', '갈대']) {
     const { truth } = load(kind === '밀' ? 'sky' : 'river'),
       m = mix(truth.kinds[kind].of ?? truth.mats.마른풀.of, truth.stuff);
-    for (const s of ['set', 'rot', 'burnt', 'spent']) for (const g of ['kcal', 'harm', 'left']) smooth(`${kind} ${s} ${g}`, (v) => meal(m, { [s]: v }, 0.001)[g]);
+    for (const s of ['set', 'rot', 'burnt', 'spent']) for (const g of ['kcal', 'taint', 'left']) smooth(`${kind} ${s} ${g}`, (v) => meal(m, { [s]: v }, 0.001)[g]);
     smooth(`${kind} 물 → 썩기`, (v) => damp(free(m, v)));
     if (m.sets.reduce((s, q) => s + q[3], 0) > 0.05) smooth(`${kind} 물 → 굳기`, (v) => able(m, 0.3 * v));
     for (const s of ['sere', 'rot', 'burnt']) for (const i of [0, 1, 2]) smooth(`${kind} ${s} 빛깔`, (v) => tint([0.8, 0.7, 0.4], { [s]: v })[i]);

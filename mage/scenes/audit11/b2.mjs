@@ -1,0 +1,8 @@
+import { live, go, all, pos, submit, box, rod, man, body, bod, now, r, K1 } from '../laws/경우/lib.mjs';
+const { force, rest } = K1;
+const floor = { 바닥: { mat: '나무', parts: [{ block: [0, 0.03, 0], h: [3, 0.03, 3] }] }, 큰돌: box('돌', [0.3, 0.35, 0.3]), 큰쇠: box('쇠', [0.3, 0.35, 0.3], { fill: 0.34 }) };
+const kid = { kg: 18, tall: 1.05, strong: 3, age: 5 };
+go({
+  진다: () => [['큰돌', kid], ['큰쇠', kid], ['큰돌', {}]].flatMap(([k, who]) => [0.6, 0.1, 0.02, 0.005].map((rub) => { const v = live([{ kind: '바닥', at: { p: [0, 0, 0] } }, { kind: k, at: { p: [0.9, 0.06, 0] } }], { kinds: floor, truth: { 바닥: { rub }, [k]: { rub: 6 } }, people: [man(1, [0.1, 0.06, 0], { body, dir: [1, 0], ...who })], plans: { 1: [[force({ p: [0.9, 0.06, 0], like: k, at: [0.6, who.kg ? 0.5 : 0.6, 0] }, [1, 0, 0], 0.6, 5)], [rest(99)]] } }), s = pos(v, all(v, k)[0]), q = pos(v, v.k(1)); v.run(8); return { k, 미는kg: who.kg ?? 63, rub, 돌: r(pos(v, all(v, k)[0])[0] - s[0], 3), 사람: r(pos(v, v.k(1))[0] - q[0], 3), 한일: v.did(1).map((d) => [d.do, d.sec, d.no ? '안' : '']) }; })),
+  시소: () => [[0.3, 4], [0.6, 8], [-0.6, 8]].map(([x, kg]) => { const h = Math.cbrt(kg / 7800) / 2; const w = live([{ kind: '낮은돌', at: { p: [0, 0, 0] } }, { kind: '널2', at: { p: [0, 0.2, 0] } }, { kind: '달걀', at: { p: [-x * 0.7, 0.24, 0] } }, { kind: '추', at: { p: [x, 0.241, 0] } }], { kinds: { 낮은돌: box('돌', [0.1, 0.1, 0.3]), 널2: box('나무', [0.8, 0.02, 0.1]), 추: box('쇠', [h, h, h]) } }); w.run(10); const n = all(w, '널2')[0]; return { 추자리: x, 추kg: w.T.kg(all(w, '추')[0].k), 널kg: w.T.kg(n.k), 널: [pos(w, n), w.T.at(n.k, now(w)).q.map((v) => r(v, 2))], 알: all(w, '달걀').map((o) => pos(w, o)), 추: pos(w, all(w, '추')[0]) }; }),
+});

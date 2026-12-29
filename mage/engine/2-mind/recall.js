@@ -82,7 +82,7 @@ export const make = (C, M, X) => {
     if (!L.has(key)) L.set(key, fin(like(m, i, f, key).e));
     return L.get(key);
   };
-  const KINDS = 'nucoe';
+  const KINDS = 'nucoeb';
   /* 덕을 돌릴 열쇠 하나를 한 만큼은 무엇을 얼마나 한 것인가 [[열쇠, 몫], …]. 겪어 본 것이 아닌 것을 한 만큼은, 닮은 만큼은 가장 닮은 겪은 것을 한 것이기도 하다. 내다본 대로 되면 겪은 것의 앎이 굳고, 다르게 되면 덜 겪어 본 그 모습이 탓을 진다 */
   const shares = (m, key) => {
     const late = key.startsWith('l ') ? 'l ' : '',
@@ -109,7 +109,7 @@ export const make = (C, M, X) => {
   /* 처음 기억을 겪던 몸은 이것들을 입고 있었다. 하늘 아래 그 자세의 줄에는 입은 것이 벌써 들어 있다. 그래서 안 입고 있으면 그만큼을 던다 */
   const usual = A.wear.map((like) => A.same(A.kin({ like }).i));
   /* 그것에서 d 만큼 떨어져 있으면 한 시간에. 겪어 고친 것은 거리의 칸마다 */
-  const beside = (m, i, d) => (d >= 2 * (A.gaps(i).at(-1) ?? AWAY.at(-1)) ? null : kept(m, i * 1e6 + Math.round(d * 1e4), () => {
+  const beside = (m, i, d) => (d >= 2 * (A.gaps(i).at(-1) ?? AWAY.at(-1)) ? null : kept(m, i + ' ' + Math.round(d * 1e4), () => {
     const key = 'n ' + A.same(i) + ' ' + band(i, d),
       l = like(m, i, (b) => beside(m, b, d), key);
     if (l) return l.e;
@@ -117,6 +117,17 @@ export const make = (C, M, X) => {
       k = m.know[key];
     return k ? { ...e, ...k } : e;
   }));
+  /* 빠르기의 칸: 맞아 본 빠르기들 가운데 가까운 것. 맞아 본 적 없는 것이면 딴것에 맞아 본 빠르기들 */
+  const fast = (i, v) => A.paces(i).reduce((a, g) => (a === null || Math.abs(g - v) < Math.abs(a - v) ? g : a), null) ?? Math.round(v);
+  /* 그것이 v 로 와서 부딪히면 한 번에. 겪어 고친 것은 빠르기의 칸마다 */
+  const struck = (m, i, v) => {
+    const key = 'b ' + A.same(i) + ' ' + fast(i, v),
+      l = like(m, i, (b) => struck(m, b, v), key);
+    if (l) return l.e;
+    const e = A.struck(i, v),
+      k = m.know[key];
+    return k ? { ...e, ...k } : e;
+  };
   /* 거리의 칸: 몸에 닿은 것(0)과 겪어 본 거리들. 겪어 본 데가 없으면 손 닿는 데부터 두 배씩 */
   const band = (i, d) => (d < TOUCHES ? 0 : (A.gaps(i).length ? A.gaps(i) : AWAY).reduce((a, g) => (Math.abs(g - d) < Math.abs(a - d) ? g : a)));
   /* 곁에 있을 만한 거리들: 겪은 줄에 있거나, 살면서 그렇더라고 안 것 */
@@ -175,12 +186,45 @@ export const make = (C, M, X) => {
   const pool = (m, p) => (C.shore.length && C.land.deep(m, p[0], p[2]) > 0.02 ? A.kin({ like: C.shore.reduce((a, o) => (gap(o.p, p) < gap(a.p, p) ? o : a)).like, n: 1 }).i : null);
   // 삼켜야 풀리는 느낌인가: 그런 줄을 하나라도 아나
   const byMouth = (m, g) => self(m).some((o) => o.e[g] < 0) || [...A.all()].some((j) => eats(m, j)?.[g] < 0);
+  /* 느낌마다 [줄 수, 합, 제곱의 합] 에서 퍼진 만큼(넓이) */
+  const spread = ([n, s, q]) => Math.max(0, q / n - (s / n) * (s / n));
+  // 그런 몸짓과 놓임(깔고 u · 덮고 o · 삼키고 e · 곁에 n …)을 한 번 하는 것이 느낌 g 를 얼마나 다르게 하던가: 겪은 줄들 사이에서 퍼진 만큼(넓이). 무엇이었는지로는 안 나눈다
+  // 겪은 줄이 적은 만큼은 무엇을 했든 그 느낌이 달라지던 폭에서 빌린다. 겪은 것이 바뀌면(m.kv) 다시 센다
+  const breadth = (m, key, g) => {
+    const T = kept(m, 'breadth', () => {
+        const T = { all: {} },
+          keys = new Set(Object.keys(m.know));
+        for (const r of A.rows()) {
+          const [k, a, ...d] = r.split(' ');
+          if (k === 'h' || k === 'd') continue;
+          const key = [k, KINDS.includes(k) ? A.same(+a) : a, ...d].join(' ');
+          keys.add(key);
+          if (after(m, key)) keys.add('l ' + key);
+        }
+        for (const key of keys) {
+          const late = key.startsWith('l '),
+            k = key[late ? 2 : 0],
+            one = m.seen[key]?.one ?? (late ? LATE : 1) * (k === 'w' ? 1 : A.span(k)),
+            e = {};
+          for (const [j, w] of shares(m, key)) for (const [g, v] of Object.entries(belief(m, j) ?? {})) if (g !== 'sec') e[g] = (e[g] ?? 0) + v * w * one;
+          for (const t of [(T[late ? 'l' + k : k] ??= { n: 0 }), T.all]) {
+            t.n = (t.n ?? 0) + 1;
+            /* 느낌은 0에서 100까지라 한 번에 그보다 더 달라지는 것은 못 느낀다 */ for (const g in e) ((q, v) => ((q[0] += v), (q[1] += v * v)))((t[g] ??= [0, 0]), Math.max(-100, Math.min(100, e[g])));
+          }
+        }
+        return T;
+      }),
+      of = (t) => (t?.[g] ? spread([t.n, ...t[g]]) : 0),
+      t = T[key.startsWith('l ') ? 'l' + key[2] : key[0]],
+      n = t?.n ?? 0;
+    return (n * of(t) + of(T.all)) / (1 + n);
+  };
   const roomOf = (like, k, i) => ((o) => (o ? Math.min(o.kept, C.kinds[like].holds ?? Infinity) * Math.min(1, o.later) : 0))(A.keeps(k, i));
   // 그것에 대해 지금 믿는 것
   const belief = (m, key) => {
     const [k, a, b] = key.split(' ');
     /* 겪어 본 것이 아닌 모습의 열쇠에는 그 모습이라 다른 만큼만 있다. 닮은 몫은 겪은 것의 열쇠가 진다(shares) */ if (shares(m, key).length > 1) return m.know[key] ?? null;
-    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
+    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'b' ? struck(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
-  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, bareLate, fresh, shares };
+  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, breadth, bareLate, fresh, shares, struck, fast };
 };

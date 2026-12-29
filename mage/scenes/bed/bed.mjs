@@ -1,22 +1,18 @@
-// 침대에 누워 볼일을 보면 무엇이 남나. 사용자의 물음(12-29 14:22)
-import { laid } from '../../engine/test/lives.js';
-import { home } from '../../engine/test/home.js';
-import { man } from '../../engine/test/kit.js';
-import { ground } from '../../engine/test/kit4.js';
-import { K } from '../tmp/kit.mjs';
-const kinds = Object.fromEntries(['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름', '볏짚'].filter((k) => K.kinds[k]).map((k) => [k, structuredClone(K.kinds[k])]));
-const F = [{ kind: '침대', at: { p: [2, 0, 0] } }, { kind: '마', n: 1, at: { p: [6, 0, 0] } }];
-const L = laid(F), w = home([man(1, [0, 0, 0], { body: { hunger: 5, thirst: 5, tired: 40, sleepy: 40, gut: 0, full: 50 } })], L.F, { ground: ground(), start: 10 * 3600, more: { kinds, mats: structuredClone(K.mats) } });
-const all = () => w.own.things.read.all(), near = (o) => JSON.stringify(o.at).slice(0, 60);
-let n = -1, last = '';
-for (let s = 0; s < +(process.argv[2] ?? 240) * 60; s += 10) {
-  w.run(10);
-  const D = all().filter((o) => o.kind === '뒷거름' && o.at.gut === undefined), m = w.mind(1), p = w.at(1);
-  const now = `${D.length}`;
-  if (now !== last) {
-    console.log(`${(s / 60).toFixed(0)}분 사람 ${p.map((v) => v.toFixed(2))} `);
-    for (const o of D) console.log('   ', o.k, (o.n).toFixed(3), near(o), JSON.stringify(o.of ?? {}).slice(0, 120));
-    const bed = all().find((o) => o.kind === '침대'); console.log('    침대', JSON.stringify(bed.s).slice(0, 160)); console.log('    느낌', JSON.stringify(m.self?.g ?? {}).slice(0, 200));
-    last = now;
+// 침대에서 한 번 누게 하거나(on) 1m 떨어져 누고 돌아와 눕게 한(off) 뒤, 그 사람이 겪은 것과 그 다음에 제가 어디서 누나. 사용자의 물음(12-29 14:22)
+import { yard, name } from '../tmp/kit.mjs';
+import { pose } from '../../engine/test/kit.js';
+const VOID = { act: { do: 'part', how: 'drop', what: { gut: 1 } } }, H = +(process.argv[3] ?? 14);
+const go = (where) => {
+  const off = where === 'off', w = yard({ n: 8, food: ['익은 마', '익은 마'], h: 20, H: 0, who: { nature: { 성미: 0.3 }, clad: [{ kind: '옷' }], ...(off ? { at: {}, p: [-1.7, 0, 2] } : {}), body: { hunger: 10, thirst: 10, tired: 40, sleepy: 40, gut: 80 } }, force: { 1: [off ? [VOID] : [pose('lie'), VOID]] } });
+  const R = w.own.things.read, k = w.k(1), kg = () => R.gut(k).filter((o) => o.at.low).reduce((s, o) => s + R.kg(o.k), 0), know = () => { const n = w.mind(1).know; return Object.fromEntries(Object.entries(n).filter(([q]) => q.startsWith('s')).map(([q, e]) => [q, e])); };
+  const bed = R.all().find((o) => o.kind === '침대').k, b = R.at(bed, 0).p; let was = kg(), top = 0; const before = JSON.stringify(know());
+  for (let s = 0; s < H * 3600; s += 30) {
+    w.run(30);
+    const n = kg(), p = R.at(k, w.own.time.read.now()).p, g = w.own.bodies.read.of(k).g, d = Math.hypot(p[0] - b[0], p[2] - b[2]);
+    if (s < 3600) top = Math.max(top, g.cold);
+    if (s === 1800) console.log(where, '반 시간 뒤: 가장 추울 때', top.toFixed(0), '침대 젖음', (R.of(bed).s.wet ?? 0).toFixed(4), '냄새', JSON.stringify(Object.fromEntries(R.all().filter((o) => ['뒷거름', '오줌'].includes(o.kind) && o.at.p).map((o) => [o.kind, w.bench.from.scents?.to?.(o.k, [p[0], p[1] + 0.3, p[2]], k) ?? '-']))).slice(0, 200), '\n   앎 앞', before.slice(0, 200), '\n   앎 뒤', JSON.stringify(know()).slice(0, 300));
+    if (n < was - 0.01) console.log(where, `${(s / 3600).toFixed(1)}시간`, `${((was - n) * 1000).toFixed(0)}g`, R.pose(k), `침대에서 ${d.toFixed(1)}m`, p[1] > 0.3 && d < 1.2 ? '침대 위' : '', `추위 ${g.cold.toFixed(0)}`);
+    was = n;
   }
-}
+};
+for (const x of (process.argv[2] ?? 'on,off').split(',')) go(x);

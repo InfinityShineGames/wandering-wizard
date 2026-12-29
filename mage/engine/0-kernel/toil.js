@@ -1,5 +1,6 @@
 // 몸이 쓴 힘. 한 일과 걸은 길과 진 무게에서 몸이 태운 것(J)이 나오고, 거기서 허기와 지침과 몸의 열이 나온다. 무슨 일을 했는지는 모른다
 import { DRAG } from './strain.js';
+import { pow } from './num.js';
 import { GASP } from './body.js';
 export const KCAL = 4184;
 const 
@@ -19,8 +20,6 @@ const
 export const strides = ({ kg, load, v, d, up, deep }) => ({ J: (kg + load) * (Math.min(STEP * v, RUN) * d + CLIMB * up) + (WADE * deep * v * v * d) / GOOD, out: (kg + load) * 9.8 * up + WADE * deep * v * v * d });
 // 서서 버티는 데 앉은 것보다 더 드는 것(W). 짐이 몸에 견주어 무거울수록 빠르게 는다
 export const bears = (kg, load) => Math.max(0, STAND - (AWAKE * KCAL) / 3600) * kg + HOLD * (kg + load) * (load / kg) * (load / kg);
-// 태운 1kcal마다 드는 물(L): 자면 숨과 살로 스며 나가는 만큼, 깨어 있으면 오줌과 땀까지. 하루에 1kcal마다 1.7mL (여느 어른 1 ~ 1.5, 더운 데서 더)
-export const drains = (asleep) => (asleep ? 0.00101 : 0.00196);
 // 떠는 몸이 더 태우는 것(W). still 가만히 있을 때 태우는 것(W), cold 추위 0 ~ 100
 export const shakes = (still, cold) => (SHAKE * still * cold) / 100;
 // 태운 것 가운데 숨과 살로 스며 나가는 물이 가져가는 몫(ASHRAE 55)
@@ -30,13 +29,19 @@ export const idles = (kg, asleep, age) => {
   const r = kg / 60;
   return 60 * Math.sqrt(r * Math.sqrt(r)) * MET * (asleep ? SLEEP : AWAKE) * Math.max(0.8, 1 - 0.005 * Math.max(0, age - 50));
 };
+// 온종일 쓸 수 있는 것(J)
+const stores = (b) => KCAL * DAY * Math.max(0.1, b.strong) * Math.max(0.5, 1 - 0.01 * Math.max(0, b.age - 50));
 // 태운 것 { J, out } 이 몸에 남기는 것 { burn 태운 것(J), out 그 가운데 바깥에 한 일(J), tired 지침 }. 허기 · 숨 · 더위는 저마다 따로 세지 않고 모인 burn 하나에서 나온다(2-law/live.js). b { strong, age }: 쉰부터 해마다 1%씩 덜 버틴다
-export const costs = ({ J, out = 0 }, b) => ({ burn: J, out, tired: (100 * J) / KCAL / (DAY * Math.max(0.1, b.strong) * Math.max(0.5, 1 - 0.01 * Math.max(0, b.age - 50))) });
+export const costs = ({ J, out = 0 }, b) => ({ burn: J, out, tired: (100 * J) / stores(b) });
 // 물이 못 받쳐 주는 N(N)을 손발로 물을 눌러 버티는 일(W). 넓이 A(㎡)로 물을 누르는 힘이 N 이 되는 빠르기로 줄곧 누른다. dens 물의 빽빽함(kg/㎥)
 // 견줌: 63kg이 머리를 내놓으면 5.0kg이 모자라고 가만히 있는 것까지 3.8 MET 를 태운다. 잰 값은 4.8 ~ 6.3kg(다 내쉬고 턱까지, PMC10690517)과 3.5 MET(Compendium of Physical Activities 18350)
 export const treads = (N, A, dens) => (N > 0 ? N * Math.sqrt((2 * N) / (DRAG * dens * A)) : 0);
+// 거꾸로, W(W)로 줄곧 누르면 버티는 힘(N)
+export const holdsUp = (W, A, dens) => pow((W * W * DRAG * dens * A) / 2, 1 / 3);
 // 여느 어른(fit 1)이 숨이 차도록 이어 낼 수 있는 일(W): 60kg이 가장 많이 들이는 산소에서 깨어 있기만 해도 드는 것을 뺀 것의 넷째
 export const MOST = ((GASP - MET * AWAKE) * 60 * KCAL * GOOD) / 3600;
+// 지금 줄곧 낼 수 있는 일(W). 오늘 쓸 것이 바닥나 가면 남은 것을 한 분에 걸쳐 쓰는 만큼이다. 한 분은 잠정
+export const able = (b, fit) => Math.min(MOST * fit, (GOOD * stores(b) * Math.max(0, 1 - b.g.tired / 100)) / 60);
 // 같은 것을 W 로
 export const rests = (kg, asleep, age) => (idles(kg, asleep, age) * KCAL) / 3600;
 // 손에 든 채 버티는 데 드는 것(W/kg): 한 분에 1kg마다 0.06kcal (Garg · Chaffin · Herrin 1978)

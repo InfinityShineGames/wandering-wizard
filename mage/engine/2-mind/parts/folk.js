@@ -114,7 +114,7 @@ export const make = (C, M, W, X) => {
           q = m.folk[f],
           s = m.spot[f];
         /* 다치거나 떠는 가까운 사람을 감싸 안는다 */ if (q && t - q.t < 300 && (q.hurt || q.ill || q.shivers) && r.like > 38 && t - (m.folks.held[f] ?? -1e9) > HELD && P.awake(m, f))
-          x.add('정', 10 + r.like * 0.1, () => ((A) => A && [...A, { act: { do: 'join', how: 'lay', what: { self: 1 }, to: { hand: { p: s[0], face: f } } } }])(X.visit(m, f, 0.8)), { w: f });
+          x.add('정', (10 + r.like * 0.1) * P.hope(m, f) - X.cost(m, x.far(s[0]), x.dark) - (X.worse?.(m, s[0]) ?? 0), () => ((A) => A && [...A, { act: { do: 'join', how: 'lay', what: { self: 1 }, to: { hand: { p: s[0], face: f } } } }])(X.visit(m, f, 0.8)), { w: f });
         if (P.kin(m, f)) continue;
         const a = rage(m, f);
         if (m.age > 13 && r.sore > 40 && a > 58 && P.here(m, f, 2.6)) x.add('화', (a - 50) * 0.6, () => ((A) => A && [...A, { act: { do: 'force', with: null, on: { p: s[0], face: f }, dir: toward(m.self.p, s[0]), size: Math.round(cl(a / 130, 0.2, 1) * 100) / 100 } }])(X.visit(m, f, 0.8)), { w: f });

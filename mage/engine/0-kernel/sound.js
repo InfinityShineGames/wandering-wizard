@@ -39,6 +39,8 @@ export const least = (loud, d, floor) => (loud <= floor ? 1 : ((n) => (n * n) / 
 export const drags = (v) => DRAG * v * v * v;
 // 물이 W 만큼 잃으며 내는 소리의 세기
 export const hums = (W) => HUM * W;
+// 가만히 쉬는 숨의 몇 배로 드나드는 숨이 1m 앞에서 내는 소리. 가만히 쉬는 숨은 10dB이고, 관을 지나는 바람의 소리는 빠르기의 세제곱쯤으로 세진다(기억으로 적음. 잠정)
+export const breathy = (times) => 0.0076 * pow(times, 3 * FELT);
 // 자(loud)는 느끼는 크기이고, 느끼는 크기는 세기의 0.3제곱이다(Stevens 1957. 10dB에 두 배). 이 자로 1m 앞의 여느 말 0.3은 63dB, 외침 1은 80dB다
 const FELT = 0.3,
   /* 고요한 들에도 깔려 있는 소리. 42dB. 밤의 들을 잰 것이 44dB */ HUSH = 0.073;

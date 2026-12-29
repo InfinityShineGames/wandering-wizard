@@ -1,7 +1,7 @@
 // 눈 · 코 · 살에 무엇이 닿나. 그릇 속도 높은 데도 같은 눈길이고, 김은 물이 떠날 때 나고, 냄새는 가까이서만 난다(docs/SIGHT.md)
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { man, rest, go, tub, town } from './kit.js';
+import { land, man, rest, go, tub, town } from './kit.js';
 import { make as common } from '../2-mind/common.js';
 import { make as memory } from '../2-mind/memory.js';
 import { scene } from './kit4.js';
@@ -214,4 +214,52 @@ test('기억은 둘러볼 때마다 이번에 새로 적은 것만 돌려준다:
   }
   /* 14m 앞의 콩알 300개 더미로 걸어간다. 멀리서 거칠게 어림한 수를 가까이서 곱게 보아도 알던 수가 그 구간 안이면 새로 적지 않는다 */ const walk = live([{ kind: '콩알', n: 300, at: { p: [0.5, 0, 7] } }], [[go([0, 0, 6])]], null, { at: [0, 0, -7] }).filter((x) => x[1].length);
   ok.deepEqual(walk.map((x) => x[1]), [[{ i: 0 }]], JSON.stringify(walk));
+});
+test('움직이는 것은 몸이든 물건이든 빠르기와 언제 닿을지가 눈에 든다. 비껴 가는 것은 빠르기만, 위에서 오는 것도 같고, 감은 눈에는 없다', () => {
+  const sees = (p, v, asleep, lies) => {
+    const { w, self } = look([{ kind: '공', at: { p: [6, 0, 6] } }], { kinds: { 공: { mat: '돌', parts: [{ rod: [[-0.2, 0.3, 0], [0.2, 0.3, 0]], r: 0.3 }] } } }),
+      o = w.T.all().find((q) => q.kind === '공'),
+      t = w.own.time.read.now();
+    if (asleep) w.bench.sub.submit([['bodies.sleep', w.k(1), t]]);
+    if (lies) w.bench.sub.submit([['things.shape', w.k(1), w.bench.from.up(w.k(1), 'lie')]]);
+    w.bench.sub.submit([['things.move', o.k, 1, o.at, { way: [p.map((x, i) => x - v[i]), p], from: t - 1, v: Math.hypot(...v), end: t + 1, q: [0, 0, 0, 1], falls: 1, go: { v, w: [0, 0, 0] } }]]);
+    return self().movers;
+  };
+  const [a] = sees([0, 0, 6], [0, 0, -3]);
+  ok.deepEqual([a.like, a.v, a.soon], ['공', [0, -3], 2]);
+  const [b] = sees([3, 0, 6], [0, 0, -3]);
+  ok.deepEqual([b.v, b.soon], [[0, -3], undefined]);
+  ok.equal(sees([0, 0, 6], [0, 0, 3])[0].soon, undefined, '멀어지는 것');
+  /* 바로 위에서 오는 것은 누워 위를 보는 이의 눈에만 든다 */ ok.equal(sees([0, 12, 0], [0, -6, 0], 0, 1)[0].soon, 2, '위에서 오는 것');
+  ok.deepEqual([sees([0, 12, 0], [0, -6, 0]), sees([0, 0, 6], [0, 0, -3], 0, 1).length, sees([6, 0, 0], [-3, 0, 0], 0, 1).length], [[], 0, 1], '선 이의 머리 위 · 누운 이의 머리맡 · 누운 이의 옆');
+  /* 등 뒤에서 오는 것은 못 본다. 옆은 100도까지 */ const at = (deg) => ((x, z) => sees([6 * x, 0, 6 * z], [-3 * x, 0, -3 * z]).length)(Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180));
+  ok.deepEqual([0, 60, 95, -95, 110, -110, 180].map(at), [1, 1, 1, 1, 0, 0, 0]);
+  ok.equal(sees([0, 0, 6], [0, 0, -3], 1).length, 0);
+});
+test('고개를 안 돌리고 본 것으로는 등 뒤의 것을 없어졌다고 여기지 않는다. 눈에 드는 데서 안 보이면 없어진 줄 안다', () => {
+  const { w } = look([{ kind: '빵', at: { p: [0, 0, 3] } }, { kind: '빵', at: { p: [0, 0, -3] } }]),
+    k = w.k(1),
+    M = memory(common(land([{ kind: '빵', at: { p: [0, 0, 3] } }, { kind: '빵', at: { p: [0, 0, -3] } }]).known)),
+    m = { t: 0, tall: 1.7, on: [0, 0], look: {}, gone: {}, more: [], folk: {}, dim: [], when: {}, smelt: {}, nid: 1, self: w.bench.sense.near(k).self },
+    see = (only) => (M.round(m, structuredClone(w.bench.sense.round(k, only))), [...m.on]);
+  ok.deepEqual(see(), [1, 1]);
+  const C = new Set(w.T.all().filter((o) => o.kind === '빵').map((o) => w.bench.from.see.cell(o.k, 0)));
+  for (const o of w.T.all().filter((o) => o.kind === '빵')) w.bench.sub.submit([['things.lose', o.k, 1, o.at, '시험']]);
+  ok.deepEqual(see(C), [0, 1], '앞의 것만');
+  ok.deepEqual(see(), [0, 0], '둘러보면 다');
+});
+test('걷는 이는 한 초 동안 지나온 길에서 눈에 든 것을 본다. 처음부터 등 뒤에 있던 것과 가려 있던 것과 멈춰 선 이의 등 뒤의 것은 못 본다', () => {
+  const pass = (at, { from = 0, wall } = {}) => {
+    const { w } = look([{ kind: '빵', at: { p: at } }, ...(wall ? [{ kind: '가림', at: { p: wall } }] : [])], { kinds: { 가림: { mat: '나무', parts: [{ block: [0, 1.2, 0], h: [0.03, 1.2, 3] }] } } }),
+      k = w.k(1),
+      t = w.own.time.read.now(),
+      b = w.T.all().find((o) => o.kind === '빵').k;
+    /* 1.3m 를 걸어 z=1.3 에 와 있다. from 이 1.3 이면 거기 내내 서 있었다 */ w.bench.sub.submit([['things.move', k, 1, w.T.of(k).at, from === 1.3 ? { p: [0, 0, 1.3], q: [0, 0, 0, 1] } : { way: [[0, 0, from], [0, 0, 5]], from: t - 1, v: 1.3 - from }]]);
+    return w.bench.sense.round(k, new Set([w.bench.from.see.cell(b, t)])).things.filter((o) => o.i === 0).length;
+  };
+  ok.deepEqual([pass([1.65, 0, 0.7]), pass([-1.65, 0, 0.7])], [1, 1], '지나친 것');
+  ok.equal(pass([1.65, 0, 2.5]), 1, '아직 앞에 있는 것');
+  ok.equal(pass([1.65, 0, -1]), 0, '처음부터 등 뒤');
+  ok.equal(pass([1.65, 0, 0.7], { wall: [0.8, 0, 0.7] }), 0, '벽 너머');
+  ok.equal(pass([1.65, 0, 0.7], { from: 1.3 }), 0, '멈춰 선 이의 등 뒤');
 });

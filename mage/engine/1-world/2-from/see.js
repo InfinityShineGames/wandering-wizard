@@ -169,6 +169,9 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
       return size > 0 && d * NEED < size && ok(p, d, size, between.passes(eye, p, { sky: (size * size) / (d * d), but: own(who), inside: 1 }));
     },
     spot: (p) => cellAt(p[0], p[2]),
+    // 이 바닥 칸의 가운데 · 이것이 눈에 드는 데에 걸치나: 눈이 가는 점이 하나라도 들면 된다. by 만큼 옮겨 놓고 묻는다
+    tile: (c) => (([x, z]) => [x, ground.y(x, z) ?? 0, z])(mid(c)),
+    falls: (to, k, t, by = [0, 0, 0]) => points(things.boxes(k, t)).some((p) => to(p.map((v, i) => v + by[i]))),
     // 이것이 어느 바닥 칸에 있나. 눈이 가장 먼저 가는 점으로 센다. 층은 안 가른다
     cell: (k, t) => ((c) => (c < 0 ? c : c % NN))(spot(points(things.boxes(k, t))[0])),
     // 이 눈에서 지금 보이는 바닥 칸과 밝기 [칸, 밝기]. 바닥은 안 보여도 바로 곁이 보이는 칸은 얼마나 어두운 데인지는 안다 [칸, 밝기, 0]. only 를 주면 눈길이 간 그 칸들만

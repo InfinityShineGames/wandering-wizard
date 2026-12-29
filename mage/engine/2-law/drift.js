@@ -1,6 +1,6 @@
 // 물에 뜨고 떠내려간다. 물이 띄우는 것은 물낯까지 오르고, 흐르는 물은 뜬 것과 버티지 못하는 것을 데려간다. 땅에 박힌 것은 흙이 붙드는 힘보다 세게 당겨야 간다. 땅의 끝을 지나면 떠난 것이다
 export const needs = {
-  read: ['things.all', 'things.at', 'things.still', 'things.form', 'things.boxes', 'things.load', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.air', 'from.currents', 'from.float', 'from.edge', 'from.tied', 'from.clear', 'from.base', 'from.root', 'from.sea', 'from.touches', 'from.gap', 'from.grips'],
+  read: ['things.all', 'things.of', 'things.at', 'things.still', 'things.form', 'things.boxes', 'things.load', 'things.seat', 'bodies.of', 'time.now', 'ground.level', 'ground.water', 'ground.run', 'ground.y', 'ground.cellOf', 'from.air', 'from.currents', 'from.float', 'from.edge', 'from.tied', 'from.clear', 'from.base', 'from.root', 'from.sea', 'from.touches', 'from.gap', 'from.grips'],
   submit: ['things.move', 'things.lose', 'joins.untie'],
 };
 import { AIR } from '../0-kernel/air.js';
@@ -75,8 +75,10 @@ export const make = (read, submit, truth) => {
   return {
     run: (T) => {
       const t = time.now();
-      for (const o of things.all()) {
-        const b = bodies.of(o.k),
+      for (const { k } of things.all()) {
+        /* 앞에 본 것이 땅의 끝을 넘으며 이것까지 떠나보내거나 내려놓았을 수 있다. 지금 있는 대로 본다 */ const o = things.of(k);
+        if (!o) continue;
+        const b = bodies.of(k),
           riding = o.at.way && o.at.floats;
         if (!riding && (!things.still(o.k) || o.at.on !== undefined && ground.water(...((p) => [p[0], p[2]])(things.at(o.k, t).p)) <= 0)) continue;
         /* 걷거나 헤엄치는 몸은 제 발이 옮긴다 */ if (b?.feet) continue;

@@ -1,11 +1,11 @@
 // 썩는다. 겉에 옮은 곰팡이와 세균이 먹을 것이 든 만큼, 쓸 수 있는 물만큼, 따뜻한 만큼 늘고, 는 만큼 먹는다. 성한 껍질과 살아 있음이 막는다. 데우면 죽고, 드러나 있으면 다시 옮는다. 얼거나 마르거나 달면 못 는다
 // 먹힌 만큼 가벼워진다. 삭은 것은 부스러져, 젖은 땅에 닿았으면 흙이 된다
 import { BURY } from '../0-kernel/soil.js';
-import { damp, festers, free, germs, manure, warm } from '../0-kernel/stuff.js';
+import { AIRLESS, damp, festers, free, germs, manure, warm } from '../0-kernel/stuff.js';
 export const needs = { read: ['things.of', 'things.in', 'things.all', 'things.at', 'things.mix', 'things.damp', 'things.thaws', 'things.form', 'things.still', 'things.kg', 'growth.of', 'ground.y', 'ground.moist', 'bodies.of', 'time.now', 'sky.air', 'from.bath', 'from.face'], submit: ['things.turn', 'things.lose', 'ground.feed'] };
 const HOUR = 3600,
   DAY = 24,
-  /* 물에 잠기면 숨이 모자라 이만큼으로 준다 · 젖은 겉은 막는 것을 이만큼 무르게 한다. 잠정 */ SUNK = 0.5,
+  /* 젖은 겉은 막는 것을 이만큼 무르게 한다. 잠정 */
   SOFT = 0.5,
   /* 머금은 물이 이만하면 겉이 다 젖은 것이다. 잠정 */ FILM = 0.2,
   /* 땅에 닿은 것으로 치는 틈(m). 잠정 */ TOUCH = 0.05;
@@ -33,7 +33,7 @@ export const make = (read, submit, truth) => {
           guard = Math.max(fed, (K.guard ?? 0) * (1 - dead) * (1 - cut) * (1 - SOFT * (o.s.wet ?? 0))),
           /* 젖은 겉에서는 물이 다 자유롭다 */ own = free(m, things.damp(k)),
           a = own + (1 - own) * Math.max(sunk, Math.min(1, (o.s.wet ?? 0) / FILM)),
-          fit = m.food * damp(a) * ((o.s.brood ?? 0) / HOUR) * (1 - guard) * (1 - sunk * (1 - SUNK)),
+          fit = m.food * damp(a) * ((o.s.brood ?? 0) / HOUR) * (1 - guard) * (1 - sunk * (1 - AIRLESS)),
           /* 닫힌 그릇 속까지는 밖에서 새로 옮지 않는다. 함께 든 것에 더 많이 살면 거기서 옮는다 */ near = () => o.at.in === undefined || from.face.face(k).A > 1e-9 || things.in(o.at.in).some((x) => things.mix(x).food > 0 && germs(x.s) > germs(o.s)),
           q = fit > 0 && festers(o.s, near(), fit, HOUR);
         if (o.s.brood) d.brood = -o.s.brood;

@@ -43,9 +43,10 @@ export const make = ({ things, bodies, kinds, truth, time, up, glide }) => {
         .map((b, i) => ({ ...b, i }))
         .filter((b) => {
           const in2 = B.some((a) => over(a, b) && /* 선 몸은 뼈가 버텨 살이 눌리는 만큼만 들어간다 */ overlap(b, a) > (Math.abs(a.v[1]) > 0.7 ? FLESH : SQUEEZE * a.h[0]) && lowOver(b, a) > m.p[1] + RISE),
+            /* 낮추는 몸이 들어설 데에, 올라앉기에는 높게 서 있다. 비키지 않으면 앉을 수 있는지는 받침이 본다 */ by = head(B) < top && B.some((a) => over(a, b) && overlap(b, a) > FLESH && b.c[1] + b.e[1] > m.p[1] + RISE && lowOver(b, a) <= m.p[1] + RISE),
             on = A.some((a) => over(a, b) && ((low) => low > top - NEAR && low < (still ? top : now) + NEAR)(lowOver(b, a)));
           bars ||= in2 || (on && still);
-          return in2 || on;
+          return in2 || by || on;
         })
         .map((b) => {
           /* 둥근 것은 제 축 밑을, 네모난 것은 가장 가까운 밑면을 민다 */ const s = Math.max(-b.h[1], Math.min(b.h[1], [0, 1, 2].reduce((n, i) => n + b.v[i] * (m.p[i] - b.c[i]), 0)));
@@ -65,15 +66,19 @@ export const make = ({ things, bodies, kinds, truth, time, up, glide }) => {
     bodies.all().flatMap((b) => {
       const g = b.hands?.act;
       if (!b.alive || b.asleep || g?.do !== 'pose' || b.hands.end <= time.now() - ago) return [];
-      const L = pressed(b.k, g),
-        m = plan(g, b.k),
-        { v, N: all } = lifts(g, b.k, m),
-        N = all / Math.max(1, L.length);
+      const L = pressed(b.k, g);
+      if (!L.length) return [];
+      const m = plan(g, b.k),
+        { v: up, N: all } = lifts(g, b.k, m),
+        N = all / Math.max(1, L.length),
+        /* 낮추는 몸은 옮겨 앉는 쪽으로 민다 */ go = [m.p[0] - m.from[0], 0, m.p[2] - m.from[2]],
+        far = Math.sqrt(go[0] * go[0] + go[2] * go[2]),
+        v = up > 0 ? up : far / TAKES(g.pose);
       if (!(v > 0 && N > 0)) return [];
       const axis = (o, q) => ((d, n) => d.map((y) => y / n))(...((d) => [d, Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])])(spin(q, o.rod[1].map((y, i) => y - o.rod[0][i])))),
         a = axis(things.form(b.k).parts[0], things.at(b.k, time.now()).q),
         /* 누운 몸이 서면 위를 보던 배가 발 쪽을 본다. 얹힌 것은 그리로 밀려 내려간다. 돌아간 만큼은 지난 때의 몫이다 */ turned = (1 - Math.max(0, Math.min(1, (b.hands.end - time.now() + ago / 2) / TAKES(g.pose)))) * Math.max(0, axis(m.shape[0], m.q)[1] - a[1]),
-        way = [-a[0] * turned, Math.sqrt(Math.max(0, 1 - turned * turned)), -a[2] * turned],
+        way = !(up > 0) ? go.map((y) => y / far) : [-a[0] * turned, Math.sqrt(Math.max(0, 1 - turned * turned)), -a[2] * turned],
         s = glide.bears(b.k, way.map((y) => y * N)),
         F = way.map((y) => y * N * s),
         lost = [0, 0, 0];

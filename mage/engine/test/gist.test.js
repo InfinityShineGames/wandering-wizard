@@ -23,16 +23,23 @@ const kinds = { 독: { mat: '나무', holds: 30, opens: 1, parts: tub([0.2, 0.2,
     w.run(1);
     set?.(w, w.k(1));
     const { t, ...v } = { ...w.bench.sense.round(w.k(1)), ...w.bench.sense.near(w.k(1)) };
-    return JSON.stringify(v);
+    /* 이름의 차례는 뜻이 없다 */ return JSON.stringify(v, (_, o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1))) : o));
   },
   need = (g) => (n) => (w, k) => w.own.bodies.do.need(k, { [g]: n }),
+  /* 배고픔은 당이 빈 만큼, 목마름은 물이 빠진 만큼이다. 느낌 n 만큼 몸에서 던다 */ sap = (g) => (n) => (w, k) => {
+    const f = () => w.bench.from.flesh.now(k)[g],
+      a = f(),
+      d = g === 'hunger' ? '당' : '물';
+    for (let i = 0; i < 400 && f() < a + n; i++) w.own.things.do.turn(k, { of: { [d]: -0.0004 * Math.max(1, n) } });
+  },
   turn = (kind, s) => (w) => w.own.things.do.turn(put(w, kind), s),
   tell = (n) => (w) => w.own.news.do.put({ t: w.own.time.read.now(), loud: 0, ...n(w) }),
   fell = (z) => tell(() => ({ kind: 'event', p: [0, 0, z], what: { like: '궤', n: 1, fell: 1 } })),
   took = (n) => tell((w) => ({ kind: 'deed', by: w.k(2), p: [1.5, 0, 2], like: '콩알', n, wide: 0.1, a: { p: [1.5, 0, 2] }, b: { hand: [w.k(2)], who: [w.k(2)] } })),
   /* 이웃이 여기 앉아 있다 */ walk = (z) => (w) => ((o) => w.own.things.do.move(o.k, 1, o.at, { ...o.at, p: [0.4, 0, z] }, 0))(w.T.of(w.k(2))),
   /* [무엇, 못 가를 만큼, 가를 만큼, 아직이면 그 까닭, 견줄 처음] */ CASES = [
-    ...['hunger', 'thirst', 'tired', 'dirt'].map((g) => ['몸의 느낌 ' + g, need(g)(0.1), need(g)(20)]),
+    ...['hunger', 'thirst'].map((g) => ['몸의 느낌 ' + g, sap(g)(0.1), sap(g)(20)]),
+    ...['tired', 'dirt'].map((g) => ['몸의 느낌 ' + g, need(g)(0.1), need(g)(20)]),
     ['상처', (w, k) => w.own.bodies.do.hurt(k, '팔', 40.4), (w, k) => w.own.bodies.do.hurt(k, '팔', 80), null, (w, k) => w.own.bodies.do.hurt(k, '팔', 40)],
     ['앓음', (w, k) => w.own.bodies.do.ail(k, 0.4), (w, k) => w.own.bodies.do.ail(k, 40)],
     ['제 몸의 젖은 만큼', (w, k) => w.own.things.do.turn(k, { wet: 0.02 }), (w, k) => w.own.things.do.turn(k, { wet: 0.6 })],
@@ -65,7 +72,7 @@ test('한결같이 느는 느낌에는 칸이 넘어가도 놀라지 않고 아�
         x = (i - at) / 60;
       if (was === null) [was, at] = [now, i];
       else if (x > 0) {
-        const c = credit([{ key: 'l', x, b: { hunger: b }, one, n: { hunger: n } }], { hunger: was }, { hunger: now }, { h: x, idle: { hunger: [rate, 0] }, doubt: 0.5 });
+        const c = credit([{ key: 'l', x, b: { hunger: b }, one, wide: () => 400, n: { hunger: n } }], { hunger: was }, { hunger: now }, { h: x, idle: { hunger: [rate, 0] }, doubt: 0.5 });
         if (!c.shock && x < 1) continue;
         if (c.shock) jolts++;
         for (const [, , v] of c.know) {
@@ -83,7 +90,7 @@ test('한결같이 느는 느낌에는 칸이 넘어가도 놀라지 않고 아�
     ok.ok(v.jolts === 0 && v.turns === 0 && Math.abs(v.b - rate) < Math.max(0.5, 0.2 * rate), JSON.stringify([rate, v]));
   }
   ok.ok(live(6, 0).b > 3 && live(2.3, -2, 20).b > 1);
-  const jolt = (a, b) => shocked([{ key: 'l', x: 1 / 60, b: { cold: 0 }, one: 1, n: { cold: 200 } }], { cold: feel(a) }, { cold: feel(b) }, { h: 1 / 60, idle: { cold: [1, 1] }, doubt: 0.5 });
+  const jolt = (a, b) => shocked([{ key: 'l', x: 1 / 60, b: { cold: 0 }, one: 1, wide: () => 400, n: { cold: 200 } }], { cold: feel(a) }, { cold: feel(b) }, { h: 1 / 60, idle: { cold: [1, 1] }, doubt: 0.5 });
   ok.ok(!jolt(18.7, 18.8) && !jolt(18.8, 18.7) && jolt(20, 45) && jolt(6.3, 81));
 });
 test('견줄 제 힘이 없어도 어림은 끝난다. 무엇을 쥔 채 잠든 이는 들 힘이 0이다(hands 의 「잠든 사람의 손」이 온 길을 돌린다)', () => {

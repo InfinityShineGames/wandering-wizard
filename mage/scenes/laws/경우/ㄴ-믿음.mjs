@@ -1,7 +1,7 @@
 // ㄴ 믿음의 경우 여섯. node scenes/laws/경우/ㄴ-믿음.mjs [이름 …]
 import { place, open, thinks, go, twin, K, B, RAW, r, G, looked, compared, list } from './함께.mjs';
 const rest = (n) => ({ act: { do: 'rest' }, for: n }), grip = (like, p, n = 1) => ({ act: { do: 'join', how: 'grip', what: { p, like }, n } }), gulp = (like, n = 1) => ({ act: { do: 'gulp', what: { hand: 0, like }, n } }), walk = (...path) => ({ act: { do: 'go', path, pace: 0.3 } });
-const venom = (from, x) => ({ ...B.kinds[from], of: { ...B.kinds[from].of, 물: B.kinds[from].of.물 - x, '떫은 독': x } });
+const venom = (from, x) => ({ ...B.kinds[from], of: { ...B.kinds[from].of, 물: B.kinds[from].of.물 - x, '떫은 것': x } });
 const blame = (o, g = 'sick', least = 0.3) => Object.fromEntries(Object.entries(o.know).filter(([, v]) => Math.abs(v[g] ?? 0) > least).map(([k, v]) => [k, v[g]]).sort((a, b) => b[1] - a[1]));
 // 마음의 글에서 때와 번호만 다른 것을 빼고 견준다
 const bare = (m) => { const f = (v, k) => (k === 't' || k === 'nid' || k === 'id' || k === 'from' ? 0 : Array.isArray(v) ? v.map((x) => f(x)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, f(b, a)])) : v); return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, JSON.stringify(f(v, k))])); };

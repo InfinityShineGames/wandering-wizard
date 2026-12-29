@@ -6,6 +6,9 @@ import { exp } from './num.js';
   STIRS = 0.04;
 /* 코앞. 이 안은 다 같고, 바람이 불어도 맡는다(m). 잠정 */ export const SNIFF = 0.3;
 /* 냄새의 세기는 가까스로 갈린다: 네 곱쯤 달라야 다른 줄 안다(gist 의 넷째 결). 잠정 */ export const COARSE = 4;
+/* 같은 냄새를 줄곧 맡으면 코가 무뎌진다. 느끼는 세기가 이만한 분마다 셋에 하나로 준다. 몇 분이면 거의 안 난다는 것(후각의 순응)을 기억으로 적음. 잠정 */ const DULLS = 5;
+// 냄새 나는 데에 min 분 있으면 처음 세기 그대로 몇 분을 맡은 셈인가
+export const whiff = (min) => DULLS * (1 - exp(-min / DULLS));
 // 겉넓이 S(㎡)에서 나는 세기. 스치는 공기가 겉에서 실어 가므로 넓이만큼이다. 하나로 적든 여럿으로 적든 같다
 export const pours = (v, S) => (v * S) / PIECE;
 export const wafts = (strong) => SMELL * strong;

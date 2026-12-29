@@ -10,9 +10,9 @@ const freeze = (o) => {
     return o;
   },
   cl = (x) => (x < 0 ? 0 : x > 100 ? 100 : x);
-const NEEDS = ['hunger', 'thirst', 'tired', 'sleepy', 'full', 'dirt', /* 눌려 배긴 만큼 */ 'sore'];
-// warm 그 몸이 지닌 열에서 읽은 { cold, heat }(1-world/2-from/blood.js). 추위와 더위는 여기 적지 않는다: 읽을 때마다 거기서 나온다
-export const make = ({ warm } = {}) => {
+const NEEDS = ['tired', 'sleepy', 'dirt', /* 눌려 배긴 만큼 */ 'sore'];
+// warm 그 몸이 지닌 열에서 읽은 { cold, heat }(1-world/2-from/blood.js), flesh 지닌 성분에서 읽은 { hunger, thirst, full, might }(flesh.js). 추위와 더위, 배고픔과 목마름과 볼일은 여기 적지 않는다: 읽을 때마다 거기서 나온다
+export const make = ({ warm, flesh } = {}) => {
   let R = 0;
   const M = new Map(),
     SEEN = new WeakMap();
@@ -20,8 +20,9 @@ export const make = ({ warm } = {}) => {
     if (!o) return null;
     let v = SEEN.get(o);
     if (!v) {
-      const get = (n) => ({ enumerable: true, get: () => warm(o.k)[n] });
-      SEEN.set(o, (v = Object.freeze({ ...o, g: Object.freeze(Object.defineProperties({ ...o.g }, { cold: get('cold'), heat: get('heat') })) })));
+      const get = (f, n) => ({ enumerable: true, get: () => f(o.k)[n] }),
+        g = Object.freeze(Object.defineProperties({ ...o.g }, { cold: get(warm, 'cold'), heat: get(warm, 'heat'), hunger: get(flesh, 'hunger'), thirst: get(flesh, 'thirst'), full: get(flesh, 'full') }));
+      /* 힘은 살에서 난다. 살이 줄면 그만큼 준다 */ SEEN.set(o, (v = Object.freeze(Object.defineProperty({ ...o, g }, 'strong', { enumerable: true, get: () => o.strong * flesh(o.k).might }))));
     }
     return v;
   };
@@ -104,9 +105,9 @@ export const make = ({ warm } = {}) => {
     mind: (k, t) => mend(k, { mindAt: t }),
     die: (k, t, how) => (R++, mend(k, { alive: 0, diedAt: t, how, hands: null, feet: null, mouth: null, asleep: 0, did: [], felt: [] })),
   };
-  const can = Object.fromEntries(Object.keys(doing).map((f) => [f, (k) => f === 'add' || M.has(k)]));
+  const can = { ...Object.fromEntries(Object.keys(doing).map((f) => [f, (k) => f === 'add' || M.has(k)])), need: (k, d) => M.has(k) && Object.keys(d).every((n) => NEEDS.includes(n) || n === 'burn' || n === 'out') };
   return {
-    read: { of: (k) => view(M.get(k)), all: () => [...M.values()].map(view) },
+    read: { /* 성한 때의 살(kg) */ meat: (k) => M.get(k)?.meat, of: (k) => view(M.get(k)), all: () => [...M.values()].map(view) },
     can,
     do: doing,
     // 공기를 데우는 몸이 달라진 수

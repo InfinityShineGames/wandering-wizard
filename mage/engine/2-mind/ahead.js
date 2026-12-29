@@ -167,6 +167,14 @@ export const make = (C, X, R, B) => {
     return best;
   };
   const LAG = new WeakMap();
+  /* 그것 하나가 d 만큼 떨어진 몸에 한 시간에 보태는 몫 */
+  const part = (m, i, d) => kept(m, i + ' ' + Math.round(d * 1e4), () => later(m, 'n ' + A.same(i) + ' ' + band(i, d), beside(m, i, d) ?? {}), 'by');
+  /* 표의 줄 하나가 p 에 있는 몸에 한 시간에 보태는 몫. 안 미치면 null */
+  const touch = (m, { t, far }, p) => {
+    if (t.hid || t.from !== 0 || gap(t.p, p) > far + wide(t.s) + 1) return null;
+    const d = off(t.s, p);
+    return d < far ? part(m, t.kin, d) : null;
+  };
   const rates = (m, T, p, pose, sk, { bed, wrap, extra, free, shed, don } = {}) => {
     const e = { ...bare(m, pose, sk) },
       lids = pose === 'lie' && wrap ? [wrap].flat() : [],
@@ -181,7 +189,7 @@ export const make = (C, X, R, B) => {
     const by = (i, d, mine) => {
         if (!(d < reach(m, i))) return;
         const key = 'n ' + A.same(i) + ' ' + band(i, d);
-        add(kept(m, i * 1e6 + Math.round(d * 1e4), () => later(m, key, beside(m, i, d) ?? {}), 'by'));
+        add(part(m, i, d));
         if (!mine) lag(key);
       },
       on = (i, how) => {
@@ -253,7 +261,7 @@ export const make = (C, X, R, B) => {
         /* 곧 될 것 곁에서 기다린다 */ if (t.grown && t.from < 60) for (const g of gaps(m, t.kin)) put(next(t.s, from, g), { extra: t, wait: t.from }, walk(m, from, t.p));
         continue;
       }
-      if (laidOn(m, t.kin, 'under') && !topped(T, t)) put(t.p, { bed: t }, (walk(m, from, t.p) + HAND) * X.odds(m, 'pose', t.p) - HAND);
+      if (laidOn(m, t.kin, 'under') && !topped(T, t)) put(t.p, { bed: t }, walk(m, from, t.p));
       for (const g of gaps(m, t.kin)) put(next(t.s, from, g), {}, walk(m, from, t.p));
     }
     for (const j of A.all()) {
@@ -273,7 +281,7 @@ export const make = (C, X, R, B) => {
         const go = walk(m, from, t.p);
         if (!gaps(m, i).length) L.push({ p: next(t.s, from, AWAY[0]), pose: 'sit', min: go, odd: 'n ' + k + ' ' + AWAY[0] });
         if (flows(t.s) || t.s.shore) continue;
-        if (!laidOn(m, i, 'under') && !topped(T, t)) L.push({ p: t.p, pose: 'lie', bed: t, min: (go + HAND) * X.odds(m, 'pose', t.p) - HAND, odd: 'u ' + k });
+        if (!laidOn(m, i, 'under') && !topped(T, t)) L.push({ p: t.p, pose: 'lie', bed: t, min: go, odd: 'u ' + k });
         if (!laidOn(m, i, 'over') && A.grips(i)) L.push({ p: from, pose: 'lie', wrap: t, min: hard(m, 'grip', t, go) + HAND, odd: 'o ' + k });
       }
     return L;
@@ -377,5 +385,5 @@ export const make = (C, X, R, B) => {
       at = (q) => once(m, 'at ' + q.map((v) => Math.round(v * 20)).join(), () => ((e) => (same(e, R0) && same(LAG.get(e), LAG.get(R0)) && lidded(m, q) === lidded(m, p) ? R0 : e))(rates(m, T, q, 'stand', sky(m, q))));
     return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting, at };
   });
-  return { walk, left, state, due, still, world, sorted, moved, hard, makes, rates, topped, spots, aside, next, mouths, ways, tried, home, spot, flush, view, scent, taste };
+  return { walk, left, state, due, still, world, sorted, moved, hard, makes, rates, touch, topped, spots, aside, next, mouths, ways, tried, home, spot, flush, view, scent, taste };
 };

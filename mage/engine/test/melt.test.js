@@ -70,7 +70,7 @@ test('삼킨 얼음은 몸의 열로 녹는다. 같은 온도의 물보다 그�
     const w = scene([{ kind: '그릇', at: { p: [0.4, 0, 0.3] } }, { kind: '물', n: 0.4, at: { in: 0 } }], { people: [man(1, [0, 0, 0], { body: { hunger: 20, thirst: 60, tired: 5, sleepy: 5, gut: 0 } })], plans: { 1: [[...(drink ? [gulp({ p: [0.4, 0.02, 0.3], like: '물' }, 0.4)] : []), rest(1e7)]] }, more: { top: { first: [{}, { s }] } } });
     w.run(300);
     const o = w.T.of(w.k(1));
-    return [o.s.core, w.T.gut(w.k(1)).map((x) => x.s.thaw ?? 0), w.T.warmth(w.k(1))];
+    return [o.s.core, /* 배에 남은 물. 다 내려가 볼일로 모인 것은 뺀다 */ w.T.gut(w.k(1)).filter((x) => !x.at.low).map((x) => x.s.thaw ?? 0), w.T.warmth(w.k(1))];
   };
   const [none, water, ice] = [run({ heat: 0 }, 0), run({ heat: 0, thaw: 0 }), run({ heat: 0, thaw: -334000 })],
     say = JSON.stringify([none, water, ice]);

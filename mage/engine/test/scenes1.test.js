@@ -1,7 +1,7 @@
 // 묶음 1의 장면. 마음은 대역이고 몸과 물건의 법칙만 본다. 앞 검토에서 깨진 것을 하나씩 남긴다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { world, man, go, grip, lay, gulp, pose, drop, rest, tug } from './kit.js';
+import { world, man, go, grip, lay, gulp, pose, drop, rest, tug, tub } from './kit.js';
 const same = (a, b) => ok.equal(JSON.stringify(a), JSON.stringify(b));
 test('걷는 동안 저장해 이어도 끝까지 걷는다. 먹는 동안에도', () => {
   const P = { 1: [[go([5, 0, 0])]], 2: [[grip([0, 0, 4], '빵'), gulp({ hand: 0 })]] },
@@ -134,4 +134,15 @@ test('밑의 것을 치우면 위의 것과 위에 선 사람이 떨어진다. �
   v.react();
   v.run(4);
   ok.ok(v.at(1)[1] < 0.02);
+});
+test('일어설 데는 걸어서 설 수 있는 데와 같은 자로 잰다: 한 걸음에 넘는 낮은 통은 다리 사이에 두고 서고, 그보다 높은 통이나 앉을 때는 안 된다', () => {
+  const run = (high, how = 'stand') => {
+    const w = world([man(1, [0, 0, 0])], [{ kind: '단지', at: { p: [0.96, 0, 0] } }], { 1: [[pose('sit'), pose(how, [0.8, 0, 0])]] }, { more: { kinds: { 단지: { mat: '나무', opens: 1, parts: tub([0.14, high / 2, 0.14], 0.01) } } } });
+    w.run(20);
+    return w.at(1)[0] > 0.7 && w.did(1).filter((d) => d.do === 'pose' && d.no).length === 0;
+  };
+  ok.equal(run(0.27), true, '낮은 통 곁에 선다');
+  ok.equal(run(0.34), true, '한 걸음에 넘는 데까지');
+  ok.equal(run(0.6), false, '한 걸음에 못 넘는 통은 막는다');
+  ok.equal(run(0.27, 'sit'), false, '앉은 몸은 낮은 통에도 걸린다');
 });

@@ -3,7 +3,7 @@ import { place, open, thinks, go, twin, K, B, RAW, r, G } from './함께.mjs';
 import { weigh } from '../../../engine/2-mind/lore.js';
 export const eat = (like, p, n = 1) => [{ act: { do: 'join', how: 'grip', what: { p, like }, n } }, { act: { do: 'gulp', what: { hand: 0, like }, n } }], hold = (sec) => [{ act: { do: 'rest' }, for: sec }];
 // 독이 든 것: 겉은 from 과 같다
-const bad = (to, from = '마', x = 0.003) => ({ [to]: { ...B.kinds[from], of: { ...B.kinds[from].of, 물: B.kinds[from].of.물 - x, '떫은 독': x } } });
+const bad = (to, from = '마', x = 0.003) => ({ [to]: { ...B.kinds[from], of: { ...B.kinds[from].of, 물: B.kinds[from].of.물 - x, '떫은 것': x } } });
 const e = (q) => [q.sure, q.base, q.eats, q.dim];
 // 빛깔만 다른 둘
 const dyed = (from, to, hue) => ({ kinds: (k) => { k[to] = { ...structuredClone(K.kinds[from]), hue }; }, truth: { [to]: { ...B.kinds[from], hue } } });

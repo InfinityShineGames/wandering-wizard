@@ -1,13 +1,14 @@
 // 누운 몸 위의 판자. 몸(키 · 무게)과 판자(두께)와 붙든 것(없음 · 못 · 짐 · 낮은 천장)을 바꿔 가며 일어난다. 들려 떨어지나, 부러지나, 못이 빠지나, 못 일어나나
 import { world, man, rest, pose } from '../../engine/test/kit.js';
 import { more } from '../../engine/test/tools.js';
-const BOX = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }), M = (th) => ({ ...more, kinds: { ...more.kinds, 판자: BOX('나무', [1, th / 2, 0.15]), 말뚝: { mat: '나무', parts: [{ rod: [[0, -0.8, 0], [0, 1, 0]], r: 0.06 }] }, 돌짐: BOX('돌', [0.2, 0.15, 0.2]), 천장: { mat: '돌', parts: [{ block: [0, 0.55, 0], h: [1.2, 0.06, 0.6] }, { block: [-1.1, 0.25, 0], h: [0.1, 0.25, 0.6] }, { block: [1.1, 0.25, 0], h: [0.1, 0.25, 0.6] }] } } });
+import { bodyShape } from '../../engine/0-kernel/body.js';
+const BOX = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }), M = (th, top) => ({ ...more, kinds: { ...more.kinds, 판자: BOX('나무', [1, th / 2, 0.15]), 말뚝: { mat: '나무', parts: [{ rod: [[0, -0.8, 0], [0, 1, 0]], r: 0.06 }] }, 돌짐: BOX('돌', [0.2, 0.15, 0.2]), 천장: { mat: '돌', parts: [{ block: [0, top + 0.27, 0], h: [1.2, 0.06, 0.6] }, ...[-1.1, 1.1].map((x) => ({ block: [x, (top + 0.21) / 2, 0], h: [0.1, (top + 0.21) / 2, 0.6] }))] } } });
 export const run = ({ tall = 1.7, kg = 63, th = 0.02, how = '', firm = 1, strong = 12 * (tall / 1.7) * (tall / 1.7), say = 0 } = {}) => {
-  const top = 0.281, first = [{ kind: '판자', at: { p: [0, top, 0] } }];
+  const /* 누운 몸 바로 위 */ top = 2 * bodyShape('lie', tall, kg, 1000)[0].r + 0.001, first = [{ kind: '판자', at: { p: [0, top, 0] } }];
   if (how === '못') first.push({ kind: '말뚝', at: { p: [-0.9, 0, 0] } }, { kind: '말뚝', at: { p: [0.9, 0, 0] } });
   if (how === '짐') first.push({ kind: '돌짐', at: { p: [-0.7, top + th, 0] } }, { kind: '돌짐', at: { p: [0.7, top + th, 0] } });
   if (how === '천장') first.push({ kind: '천장', at: { p: [0, 0, 0] } });
-  const w = world([man(1, [0, 0, 0], { tall, kg, strong, dir: [0, 1], at: { pose: 'lie' } })], first, { 1: [[rest(2), pose('stand'), rest(2), pose('stand'), rest(60)]] }, { more: M(th) }), me = w.k(1), of = (k) => w.T.all().filter((o) => o.kind === k);
+  const w = world([man(1, [0, 0, 0], { tall, kg, strong, dir: [0, 1], at: { pose: 'lie' } })], first, { 1: [[rest(2), pose('stand')], [rest(2), pose('stand')], [rest(60)]] }, { more: M(th, top) }), me = w.k(1), of = (k) => w.T.all().filter((o) => o.kind === k);
   if (how === '못') for (const s of [0, 1]) w.bench.sub.submit([['joins.tie', { a: of('판자')[0].k, pa: [s ? 0.9 : -0.9, th / 2, 0], b: of('말뚝')[s].k, pb: [0, top + th / 2, 0], by: { fit: 1 }, firm }]], 0);
   const n0 = of('판자').length, p0 = w.T.at(of('판자')[0].k, 0).p, L = [];
   let n1 = 0;

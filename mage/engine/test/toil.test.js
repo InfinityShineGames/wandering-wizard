@@ -4,7 +4,6 @@ import ok from 'node:assert/strict';
 import { world, man, grip, rest, pose, carry, force } from './kit.js';
 import { ground, scene } from './kit4.js';
 import { strides, idles } from '../0-kernel/toil.js';
-import { points } from '../0-kernel/body.js';
 import { steady } from './skies.js';
 const more = { kinds: { 짐: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.2, 0.15, 0.1] }] } }, mats: { 돌: { dens: 2500 } } },
   sack = (kg) => ({ kinds: { 짐: { ...more.kinds.짐, parts: [{ ...more.kinds.짐.parts[0], fill: kg / 60 }] } }, mats: more.mats }),
@@ -100,13 +99,15 @@ test('지친 팔로는 바로 다시 못 들고, 몇 분 쉬면 든다', () => {
   ok.deepEqual([again(5), again(600)], [false, true]);
 });
 // 한 시간쯤 살며 허기로 빠진 기운(J)과 몸을 데운 것(J)을 따로 센다
-const burnt = (list, { kg = 20, more: x = sack(kg), ground: q = {}, first = [], sec = 1200 } = {}) => {
+const burnt = (list, { kg = 20, more: x = sack(kg), ground: q = {}, first = [], sec = 1200, dung = 0 } = {}) => {
   const w = world([man(1, [0, 0, 0], { strong: 16, body: { hunger: 20, thirst: 20, tired: 10, sleepy: 5, gut: 0 } })], [{ kind: '짐', at: { p: [0, 0, 0.6] } }, ...first], { 1: [[...list, rest(1e6)]] }, { more: x, ground: q }),
     b = () => w.own.bodies.read.all()[0],
-    was = b().g.hunger;
+    k = b().k;
+  /* 큰창자의 균이 삭혀 몸에 넘기는 기운이 있으면 지닌 기운이 준 만큼이 태운 만큼이 아니다. 비우고 센다 */ if (!dung) for (const o of w.T.gut(k)) w.own.things.do.lose(o.k, o.n, o.at);
+  const was = w.fuel(1);
   let heat = 0;
   for (let i = 0; i < sec / 60; i++) w.run(60), (heat += b().warm * 60);
-  return { J: ((b().g.hunger - was) / points(63).kcal) * 4184, heat, W: heat / sec, cold: b().g.cold };
+  return { J: (was - w.fuel(1)) * 4184, heat, W: heat / sec, cold: b().g.cold };
 };
 const BACK = carry({ p: [0, 0, 0.6], like: '짐' }),
   LAPS = Array.from({ length: 40 }, (_, i) => ({ act: { do: 'go', path: [i % 2 ? [-6, 0, 0] : [6, 0, 0]], pace: 0.3 } })),
@@ -121,6 +122,8 @@ test('태운 것은 하나다: 허기로 빠진 기운이 그대로 몸을 데�
   for (const o of [still, held, walk]) ok.ok(Math.abs(o.heat / o.J - 1) < 0.01, say);
   ok.ok(held.J > still.J * 1.02 && walk.J > held.J * 1.3 && hit.J > still.J * 1.2, say);
   /* 손으로 한 일은 태운 것의 넷에 하나가 밖으로 나간다 */ ok.ok(Math.abs((hit.J - hit.heat) / (hit.J - still.J) - 0.25) < 0.02, say);
+  /* 짝: 큰창자에 든 것이 있으면 태우는 것은 그대로이고, 균이 삭혀 준 만큼 지닌 기운이 덜 준다. 두 번 데우지 않는다 */ const fed = burnt([], { dung: 1 });
+  ok.ok(Math.abs(fed.heat / still.heat - 1) < 0.01 && fed.J < still.J * 0.99, JSON.stringify({ still, fed }));
   /* 짝: 오른 높이만큼은 몸을 안 데운다 */ ok.ok(climb.J - climb.heat > 0.05 * climb.J, say);
 });
 test('힘껏 일하는 몸은 같은 추위에도 덜 춥다. 까닭은 태운 만큼이지 몸짓의 이름이 아니다: 살살 치면 가만있는 것과 비슷하다', () => {

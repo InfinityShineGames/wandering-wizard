@@ -1,6 +1,6 @@
 // 값(docs/BIG.md 의 ㄹ). 앞날에 견딜 것을 때로 쌓아 더한 것. 무엇을 할지는 말하지 않는다. 자는 worth.js 하나다
 // 셈은 몸 하나를 읽는다. 나도 몸이고, 떠올린 남의 몸도 몸이다
-import { DAY, GULP, BITES } from './recall.js';
+import { DAY, LATE, GULP, BITES } from './recall.js';
 import { toil, pile, press, brim, weight, ALL, tour } from './worth.js';
 import { once } from './once.js';
 import { MEND, HAND } from './ahead.js';
@@ -13,7 +13,7 @@ export const /* 한 번에 할 수 있는 만큼 가운데 얼마나 할지 견�
 export const make = (C, X, R, B, F) => {
   const A = C.lore;
   const { sky, bare, best, rise, kept, later, mine, sleeps, DARK, LIGHT, lidded, under, eats, gaps, beside, laidOn, byMouth, belief, flows } = R;
-  const { left, state, spots, rates, world, sorted, ways, view, tried, moved, spot, mouths, due, still } = F;
+  const { left, state, spots, rates, touch, world, sorted, ways, view, tried, moved, spot, mouths, due, still, taste } = F;
   const { felt, N, base, things, wide, search, borne, size, dim, bares } = B;
   /* 앞날을 얼마나 무겁게 보나(분). 성미가 급하면 가볍게 본다 */
   const ahead = (m) => DAY * (2 - 1.6 * m.nature.성미);
@@ -33,7 +33,7 @@ export const make = (C, X, R, B, F) => {
   /* 그만큼 앓거나 다치면 다 나을 때까지 견디는 것. 하루에 낫는 만큼은 누워 있어 보니 그렇더라는 것에서 */
   const ail = (m, g, x) => {
     const r = Math.max(best(m, 'stand', g), best(m, 'sit', g), best(m, 'lie', g), MEND / DAY);
-    return pile(x, -r, Math.min(100, Math.max(0, x)) / r, will(m));
+    return pile(x, -r, Math.max(0, x) / r, will(m));
   };
   /* 함께 오는 해 [[지금보다 더 앓고 다치는 만큼을 나을 때까지, 더 나빠질 데가 남은 만큼(분마다)], …]. 앓는 것도 다치는 것도 저마다 끝이 있다 */
   const toll = (m, e, n = 1) => {
@@ -59,18 +59,35 @@ export const make = (C, X, R, B, F) => {
     if (x > was + 0.5 || x >= 100) return (100 + brink(m, g)) * DAY;
     return bear(m, g, x, d, UP) + bear(m, g, x + d * UP, e, len);
   };
+  /* 표의 줄과 물건마다 하나씩인 번호. 같은 것인지만 가린다 */ const NUM = new WeakMap();
+  let last = 0;
+  const num = (q) => (q ? (NUM.get(q) ?? NUM.set(q, ++last).get(q)) : 0);
   // 하룻밤을 보낼 만한 데마다 [수고, { 느낌: 거기서 날마다 자면 하루에 드는 것 }, 거기서 다치고 앓을 만큼]
-  const beds = (m, T, from) => {
+  // was 믿는 그대로의 표에서 센 것 { heat 곁의 것들, S 데마다 }. 거기서 달라진 줄의 몫만 빼고 더한다. 안 미치는 데는 센 것 그대로다
+  const beds = (m, T, from, was) => {
     const len = sleeps(DARK) || 480,
       G = felt(m),
       day = bare(m, 'stand', LIGHT),
-      R = [];
+      R = [],
+      heat = sorted(m, T).heat,
+      S = new Map(),
+      odd = was && ((A0, A1) => [...heat.filter((h) => !A0.has(h.t)).map((h) => [h, 1]), ...was.heat.filter((h) => !A1.has(h.t)).map((h) => [h, -1])])(new Set(was.heat.map((h) => h.t)), new Set(heat.map((h) => h.t))),
+      held = T.filter((t) => t.s.in && t.from === 0);
     for (const o of spots(m, T, from, 1)) {
       if (o.pose !== 'lie') continue;
-      const e = rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, { ...o, free: 1 });
-      R.push([usual(m) * o.min, Object.fromEntries(G.map((g) => [g, daily(m, g, (day[g] ?? 0) / 60, e[g] ?? 0, len)])), harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => !G.includes(g)).map(([g, k]) => [g, k * len])))]);
+      const key = [...o.p, num(o.bed), num(o.wrap), ...(o.wrap ? held.filter((t) => gap(t.p, o.wrap.p) < 0.05).map(num) : []), 'x', num(o.extra?.s), o.extra?.kin].join(),
+        b = S.get(key) ?? was?.S.get(key),
+        L = b && !S.has(key) ? odd.flatMap(([h, n]) => (h.t === o.wrap ? [] : ((q) => (q ? [[q, n]] : []))(touch(m, h, o.p)))) : [];
+      let x = b;
+      if (!b || L.length) {
+        const e = b ? { ...b.e } : rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, { ...o, free: 1 });
+        for (const [q, n] of L) for (const g in q) e[g] = (e[g] ?? 0) + (n * q[g]) / 60;
+        x = { e, D: Object.fromEntries(G.map((g) => [g, daily(m, g, (day[g] ?? 0) / 60, e[g] ?? 0, len)])), h: harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => !G.includes(g)).map(([g, k]) => [g, k * len]))) };
+      }
+      S.set(key, x);
+      R.push([usual(m) * (o.min + (o.bed ? HAND * (X.odds(m, 'pose', o.p) - 1) : 0)), x.D, x.h]);
     }
-    return R;
+    return Object.assign(R, { heat, S });
   };
   // 어디서 어떻게 자는 것이 가장 나은가에 따라 하루에 드는 것. M 느낌마다 삼키는 길로 풀 때 하루에 드는 것: 둘 가운데 싼 쪽으로 산다
   const night = (R, M) => {
@@ -121,7 +138,7 @@ export const make = (C, X, R, B, F) => {
       }
       /* 때와 드는 것이 같은 길은 한데 모아 센다 */ const same = new Map();
       for (const o of ways(m, T, g, b)) {
-        const c = tour(u * (2 * o.min - o.sec), toll(m, o.e), r, will(m)).c,
+        const c = tour(Math.max(0, u * (2 * o.min - o.sec) + relish(m, o.t)), toll(m, o.e), r, will(m)).c,
           k = o.from + ' ' + o.to + ' ' + Math.round(c * 50),
           q = same.get(k);
         if (q) q.left += o.all;
@@ -153,7 +170,7 @@ export const make = (C, X, R, B, F) => {
           for (const e of [...F, ALL]) {
             if (weight(e, H) - weight(t, H) < 1e-6) continue;
             /* 가정한 세계가 달라도 그때 남아 있는 것들이 같으면 잠자리도 같다. 한 번 고르는 동안 한 번만 센다. 놓인 때(since)는 언제부터 언제까지 있나(from · to)에 벌써 들어 있다 */ const N = T.filter((q) => q.to > t + 1e-9).map((q) => (q.from > 0 && q.from <= t ? { ...q, from: 0 } : q));
-            L.push([e, once(m, 'beds ' + b.join() + N.map(mark).join(), () => beds(m, N, b))]);
+            L.push([e, once(m, 'beds ' + b.join() + N.map(mark).join(), () => beds(m, N, b, was?.nights[0]?.[1]))]);
             t = e;
           }
           return L;
@@ -169,6 +186,8 @@ export const make = (C, X, R, B, F) => {
   };
   // 역한 것은 그만큼 못 견딜 것이고 끌리는 것은 그 반대다. 분마다. 겪어 본 것이든 처음 보는 것이든 같다. w 끌리거나 역한 만큼 -1 ~ 1
   const savor = (m, w) => (w < 0 ? 1 : -1) * press(100 * Math.abs(w), will(m));
+  // 그것을 하나(1kg) 삼키면 그 맛과 냄새가 마음에 남아 있는 동안 드는 것. 한 번 맛볼 때도, 그것으로 살 셈을 할 때도 같다
+  const relish = (m, t) => (t ? savor(m, taste(m, t.s)) * LATE * 60 : 0);
   // 몸 m 하나가 드는 것을 세는 자. 한 번 고르는 동안 한 번만 만든다. 나에게도, 떠올린 남의 몸에도 같다
   const tally = (m) => once(m, 'tally', () => {
     const { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting, at } = view(m),
@@ -197,7 +216,7 @@ export const make = (C, X, R, B, F) => {
     };
     /* 삼키거나 제 몸으로 하는 것 모두 */ const O = mouths(m, T, p, 1)
         .filter((o) => (o.self || m.self.belly < STUFFED) && o.from < o.to)
-        .map((o) => ({ o, use: o.self ? 0 : price(o.make?.a ?? o.t) })),
+        .map((o) => ({ o, use: o.self ? 0 : price(o.make?.a ?? o.t) + relish(m, o.t) })),
       /* 한 번에 삼킬 수 있는 가장 많은 만큼 */ most = (o) => (o.self ? 1 : Math.min(o.make ? 1 : o.t.n, flows(o.t?.s ?? o.make.a.s) ? GULP : BITES)),
       /* 느낌 g 를 푸는 길들. 싼 것부터 { K 한 번 나서는 데 드는 것, k 하나 푸는 데 축나고 드는 것, s 한 분에 풀리는 만큼, lag 풀리기 시작하기까지, c 분마다 드는 것, at 이만큼이면 갈 때, none 아는 길이 없다 }. 풀고 있는 동안은 딴 일을 못 하므로 드는 것은 매이지 않은 분마다로 센다: 느리게 푸는 길일수록 비싸다. 모든 면에서 못한 길은 뺀다 */ roads = (g) =>
         once(m, 'roads ' + g, () => {
@@ -232,6 +251,7 @@ export const make = (C, X, R, B, F) => {
           return Math.min(least, q.k * x + (to > 0 ? ((q.K + out(q.at)) * x) / q.at + bear(m, g, x, r, to / r) - (bear(m, g, 0, r, q.at / r) * to) / q.at : q.K + out(x)));
         }, leave(g, x) - once(m, 'leave ' + g, () => leave(g, 0)));
       },
+      /* 느낌은 100에서 멎지만 해(다침 · 앓음)는 멎지 않는다. 더 다치면 낫는 데 더 걸린다 */ top = (g, v) => (m.self.g[g] === undefined ? Math.max(0, v) : cap(v)),
       /* 그렇게 하면 느낌마다 { x 끝에 얼마인가, s 드는 것 }: 그 동안 견디는 것과, 그 뒤에 남은 느낌 때문에 앞으로 드는 것. 떠난 뒤에 마저 올 것과 앞서 한 일이 아직 덜 한 것은 끝에 더한다. 한 눈금의 두 끝인 느낌은 한 몸에 함께 오지 않는다: 언 몸은 다 녹은 뒤에야 더워지고, 둘 다 온다고 여기면 큰 쪽만 온다 */ bears = (L, add) => {
         const left = still(L.reduce((s, [, t]) => s + t, 0)),
           D = due(m),
@@ -247,12 +267,12 @@ export const make = (C, X, R, B, F) => {
             const r = e[g] ?? 0,
               n = g !== on && ENDS.includes(g) ? t - wait : t;
             s[g] += m.self.g[g] === undefined ? pile(x[g], r, n, will(m)) : bear(m, g, x[g], r, n);
-            x[g] = cap(cap(x[g] + r * n) + (now?.[g] ?? 0));
+            x[g] = top(g, top(g, x[g] + r * n) + (now?.[g] ?? 0));
             rest[g] += more?.[g] ?? 0;
           }
           only(x);
         }
-        for (const g of ALL_G) rest[g] = cap(x[g] + rest[g]);
+        for (const g of ALL_G) rest[g] = top(g, x[g] + rest[g]);
         only(rest);
         return Object.fromEntries(ALL_G.map((g) => [g, { x: x[g], s: s[g] + owe(g, rest[g]) }]));
       },
@@ -267,14 +287,15 @@ export const make = (C, X, R, B, F) => {
         return { T, still: idle.get(T), done: T > t ? [...M, ...here(t, T - t)] : M };
       },
       stills = new Map(),
-      /* 여기 이대로 있는 것과 견주어 { u 나은 만큼, g 무엇이 가장 많이 나아지나, share 느낌마다 }. L 하는 동안, add 다 하면 한꺼번에 달라지는 만큼. 다 하고도 어느 느낌 하나 달라진 줄 모를 만큼이면 하나 마나다 */ gain = (L, add) => {
+      /* 여기 이대로 있는 것과 견주어 { u 나은 만큼, g 무엇이 가장 많이 나아지나, share 느낌마다 }. L 하는 동안, add 다 하면 한꺼번에 달라지는 만큼. 다 하고도 어느 느낌 하나 달라진 줄 모를 만큼이면 하나 마나다. raw 는 모를 만큼인지를 안 따진 것 */ gain = (L, add) => {
         const { T, still, done } = pair(L, add);
         if (!stills.has(T)) stills.set(T, bears(still));
         const A = stills.get(T),
           B = bears(done),
           moot = ALL_G.every((g) => Math.abs(A[g].x - B[g].x) < FEEL),
-          share = Object.fromEntries(ALL_G.map((g) => [g, moot ? 0 : A[g].s - B[g].s]));
-        return { u: ALL_G.reduce((s, g) => s + share[g], 0), g: F.reduce((a, g) => (share[g] > (share[a] ?? 0) ? g : a), null), share };
+          raw = Object.fromEntries(ALL_G.map((g) => [g, A[g].s - B[g].s])),
+          share = moot ? Object.fromEntries(ALL_G.map((g) => [g, 0])) : raw;
+        return { raw: ALL_G.reduce((s, g) => s + raw[g], 0), u: ALL_G.reduce((s, g) => s + share[g], 0), g: F.reduce((a, g) => (share[g] > (share[a] ?? 0) ? g : a), null), share };
       },
       /* t 분 늦게 하면 더 드는 것: 그동안 여기 있다가 하는 것과, 지금 하고 나서 그만큼 있는 것의 차이. 둘은 같은 때에 끝나므로 남는 느낌까지 하나의 셈으로 견준다. L(at) at 분 뒤에 할 때 그 하는 동안 */ late = (L, add) => (t) => (t > 0 ? ((M) => cost([...here(0, t), ...ends(L(t), add)]) - cost([...M, ...here(M.reduce((s, q) => s + q[1], 0), t)]))(ends(L(0), add)) : 0),
       /* 그 값을 때로 나눈 것. 돌아볼 때까지는 다 같은 때다 */ pace = (u, t) => u / Math.max(t, SPAN / 60),

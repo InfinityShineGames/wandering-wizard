@@ -1,7 +1,7 @@
 // 부딪힌 힘은 받는 쪽도 움직인다. 땅은 파이고 물은 튄다. 가르는 것은 받는 것의 단단함과 빽빽함과 들어온 빠르기뿐이다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { world, man, rest, tub } from './kit.js';
+import { world, man, rest, tub, mats as plain } from './kit.js';
 import { scene } from './kit4.js';
 import { more } from './tools.js';
 import { stands, parted } from '../0-kernel/yields.js';
@@ -71,7 +71,7 @@ test('튄 물은 무엇이든 적신다. 사람도 살덩이도 나무도 보이
 });
 test('물결은 떠 있는 것이면 산 몸도 숨진 몸도 민다', () => {
   for (const die of [0, 1]) {
-    const w = world([man(1, [1.6, -0.45, 0], { at: { pose: 'lie' } })], [{ kind: '큰돌', at: { p: [7, 0, 7] } }], { 1: [[rest(99)]] }, { /* 물보다 가벼운 살 */ more: { ...M, mats: { ...mats, 살: { ...mats.살, dens: 940 } } }, ground: pond(2) }),
+    const w = world([man(1, [1.6, -0.45, 0], { at: { pose: 'lie' } })], [{ kind: '큰돌', at: { p: [7, 0, 7] } }], { 1: [[rest(99)]] }, { /* 물보다 가벼운 살 */ more: { ...M, mats: { ...mats, 살: { ...plain.살, dens: 940 } } }, ground: pond(2) }),
       k = w.k(1);
     if (die) w.own.bodies.do.die(k, 36000, 'x');
     throwIn(w, '큰돌', [0, 5.9, 0]);

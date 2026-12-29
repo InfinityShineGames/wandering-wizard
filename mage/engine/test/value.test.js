@@ -16,18 +16,19 @@ import { make as trust } from '../2-mind/trust.js';
 import { make as ahead } from '../2-mind/ahead.js';
 import { make as price } from '../2-mind/price.js';
 import { day, scat, spots, tale, those } from './lives.js';
+import { whiff } from '../0-kernel/nose.js';
 const { known: K, truth: B } = load('brook'),
   RAW = fs.readFileSync(new URL('./lived.json', import.meta.url));
 // 마 셋을 둔 배고픈 사람. 둘은 시켜서 먹이고 그 뒤로는 제가 고른다. rot 마가 썩은 만큼
-const farm = (rot, sec, nature = {}, { cold = 0, hunger = 60, mut } = {}) => {
+const farm = (rot, sec, nature = {}, { cold = 0, thirst = 5, water, hunger = 60, gut = 0, mut, clad } = {}) => {
   const lived = JSON.parse(RAW);
   mut?.(lived);
-  const names = ['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름'],
-    w = home([man(1, [0, 0, 1], { nature, body: { hunger, thirst: 5, tired: 5, sleepy: 5, gut: 0, cold }, force: 1 })], [{ kind: '마', n: 3, at: { p: [0.6, 0, 1] } }], {
+  const names = ['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름', '오줌'],
+    w = home([man(1, [0, 0, 1], { nature, body: { hunger, thirst, tired: 5, sleepy: 5, gut, cold }, ...(clad ? { clad } : {}), force: 1 })], [{ kind: '마', n: 3, at: { p: [0.6, 0, 1] } }, ...(water ? [{ kind: '양동이', at: { p: [-1.6, 0, 1] } }, { kind: '개울물', n: 6, at: { in: 1 } }] : [])], {
       ground: ground(),
       start: 9 * 3600,
       force: { 1: [[grip([0.6, 0, 1], '마', 2), gulp({ hand: 0, like: '마' }, 2)]] },
-      more: { kinds: Object.fromEntries(names.map((k) => [k, K.kinds[k]])), truth: B.kinds, top: { dung: '뒷거름' }, known: { lived } },
+      more: { kinds: Object.fromEntries(names.map((k) => [k, K.kinds[k]])), truth: B.kinds, top: { dung: '뒷거름', urine: '오줌' }, known: { lived } },
     });
   if (rot) w.own.things.do.turn(w.T.all().find((o) => o.kind === '마').k, { rot });
   w.run(sec);
@@ -36,17 +37,43 @@ const farm = (rot, sec, nature = {}, { cold = 0, hunger = 60, mut } = {}) => {
 test('겪은 것은 그때 지각한 모습으로 남는다: 썩은 마를 먹고 앓으면 썩은 마를 탓하고, 성한 마의 앎은 그대로다', () => {
   const A = common({ ...K, lived: JSON.parse(RAW) }).lore,
     fine = 'e ' + A.same(A.kin({ like: '마', n: 1, look: {} }).i),
-    bad = farm(0.9, 7200).mind(1),
-    good = farm(0, 7200).mind(1);
+    /* 앓음은 배가 비는 두 시간쯤까지 는다. 마지막으로 는 것을 느낀 때가 먹은 지 1.1시간이고, 그만큼을 더 안 달라져야 멎은 줄 아니 2.2시간에 돌아본다 */ bad = farm(0.9, 3 * 3600).mind(1),
+    good = farm(0, 3 * 3600).mind(1);
   assert.equal(bad.know[fine], undefined, '성한 마를 탓하지 않는다');
   assert.ok(Object.entries(bad.know).some(([k, v]) => /^(l )?e /.test(k) && v.sick > 3), '먹은 것이 앓게 했다고 안다');
   assert.ok(good.know[fine] && !(good.know[fine].sick > 0), '성한 마를 먹은 짝은 성한 마의 앎이 는다');
 });
+test('썩은 마가 앓게 하는 줄 모르던 사람도 먹고 앓으면 안다. 옷을 입었든 벗었든. 성한 마를 먹은 짝은 앓는다고 안 배운다', () => {
+  /* 썩은 냄새가 나는 마를 먹어 본 줄을 뺀다 */ const mut = (l) => (l.body = l.body.filter((r) => !(r.do === 'gulp' && l.look[r.b].like === '마' && l.look[r.b].smell?.foul))),
+    /* 먹은 것 때문에 앓는 줄로 아는 만큼과, 벗고 있으면 앓는 줄로 아는 만큼 */ knows = (rot, clad) => ((k) => [Math.max(0, ...Object.entries(k).filter(([q]) => q.startsWith('e ')).map(([, v]) => v.sick ?? 0)), Math.max(0, ...Object.entries(k).filter(([q]) => q.startsWith('c ')).map(([, v]) => -(v.sick ?? 0)))])(farm(rot, 5 * 3600, {}, { mut, clad }).mind(1).know);
+  for (const clad of [undefined, [{ kind: '옷' }]]) {
+    const [bad, bare] = knows(0.9, clad),
+      [good] = knows(0, clad);
+    assert.ok(bad > 5 && good < 1, `${clad ? '입음' : '벗음'}: 썩은 마 ${bad}, 성한 마 ${good}`);
+    assert.ok(bare < 10, `벗은 탓 ${bare}`);
+  }
+});
 test('역한 것은 겪어 본 것이든 아니든 그만큼 못 견딜 것이다: 냄새를 꺼리지 않는 사람이 여느 사람보다 제 똥을 갑절 넘게 삼킨다', () => {
-  /* 지키는 시험: 한 장면에서는 그날 어디 앉았느냐로 뒤집힌다(배고픔 64로 시작하면 앞의 엔진에서도 0.39와 0.34). 처음 배고픔 다섯에서 삼킨 것을 더해 본다(여덟 칸으로 느끼면 하루에 덜 자주 돌아봐 한 사람이 덜 집는다) */ const dung = (nature) => [56, 64, 72, 80, 88].reduce((sum, hunger) => sum + farm(0, 5 * 3600, nature, { hunger }).did(1).filter((d) => d.do === 'gulp' && d.act.what.like === '뒷거름').reduce((s, d) => s + (d.n ?? 0), 0), 0),
+  /* 지키는 시험: 한 장면에서는 그날 어디 앉았느냐로 뒤집힌다(배고픔 64로 시작하면 앞의 엔진에서도 0.39와 0.34). 처음 배고픔 다섯에서 삼킨 것을 더해 본다(여덟 칸으로 느끼면 하루에 덜 자주 돌아봐 한 사람이 덜 집는다) */ const dung = (nature) => [56, 64, 72, 80, 88].reduce((sum, hunger) => sum + farm(0, 5 * 3600, nature, { hunger, gut: 70 }).did(1).filter((d) => d.do === 'gulp' && ['뒷거름', '오줌'].includes(d.act.what.like)).reduce((s, d) => s + (d.n ?? 0), 0), 0),
     plain = dung({}),
     blunt = dung({ 끌림: 0 });
   /* 맛본 것은 닮은 겪은 것(뒷거름)의 겪음으로도 쌓인다. 한 번 맛보고 아니면 그만둔다(앞에는 0.03kg씩 거듭 맛봐 다섯 장면에 0.69kg) */ assert.ok(blunt > 2 * plain && blunt > 0.1, `여느 ${plain}kg, 안 꺼리는 이 ${blunt}kg`);
+});
+test('목마르고 물이 없으면 여느 사람도 제 오줌을 마신다. 물이 곁에 있으면 물만 마신다', () => {
+  const drank = (water) => farm(0, 5 * 3600, {}, { hunger: 88, gut: 70, thirst: 60, water }).did(1).filter((d) => d.do === 'gulp' && d.n > 0).reduce((o, d) => ((k) => ({ ...o, [k]: (o[k] ?? 0) + d.n }))(d.act.what.in ?? d.act.what.like), {}),
+    [dry, wet] = [drank(false), drank(true)];
+  assert.ok(dry['오줌'] > 0.05, JSON.stringify(dry));
+  assert.ok(wet['개울물'] > 1 && !wet['오줌'], JSON.stringify(wet));
+});
+// 느낌은 100에서 멎지만 해는 멎지 않는다. 앞에는 둘 다 100에 닿으면 같다고 쳐서, 타는 옷을 입은 채 숨졌다
+test('끝까지 다칠 일이라도 덜 다치는 쪽이 낫다. 무엇을 해도 똑같이 다치면 하나 마나다', () => {
+  const { m, V } = ask(farm(0, 60)),
+    t = V.tally(m),
+    burn = (r, n, from = 0) => t.here(from, n).map(([e, ...q]) => [{ ...e, hurt: r }, ...q]),
+    /* 가만히 있으면 한 시간 내내 분마다 r 씩 다친다. 0.4분 만에 떼면 그 뒤로 분마다 after 씩 */ u = (r, after) => t.cost(burn(r, 60)) - t.cost([...burn(r, 0.4), ...burn(after, 59.6, 0.4)]);
+  assert.ok(u(1347, 0) > u(1347, 700) && u(1347, 700) > 1000, [u(1347, 0), u(1347, 700)].join());
+  assert.ok(Math.abs(u(1347, 1347)) < 1e-6 * t.cost(burn(1347, 60)), String(u(1347, 1347)));
+  assert.ok(Math.abs(u(0, 0)) < 1, String(u(0, 0)));
 });
 test('그려 본 데와 정말 놓는 데가 같다: 놓았다 집었다를 되풀이하지 않는다', () => {
   for (const s of [1, 2]) {
@@ -162,6 +189,22 @@ test('마 위에 누우면 깐 것으로 겪는다. 옆에 누우면 아니다',
   assert.equal(lay(1).length, 1);
   assert.equal(lay(2.2).length, 0);
 });
+// 침대의 꼭대기를 베개 끝(0.51m)으로 재서, 요(0.415m)에 누운 몸을 침대 곁에 닿은 것으로 적었다
+test('침대에 누우면 침대를 깐 것으로 겪는다. 옆에 누우면 아니다', () => {
+  const lay = (p) => {
+    const w = home([man(1, [0, 0, 1], { body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5 }, force: 1 })], [{ kind: '침대', at: { p: [1.2, 0, 1] } }], {
+      ground: ground(),
+      start: 9 * 3600,
+      force: { 1: [[{ act: { do: 'pose', pose: 'lie', at: p } }, rest(3000)]] },
+      more: { kinds: Object.fromEntries(['침대', '흙'].map((k) => [k, K.kinds[k]])), truth: B.kinds, known: { lived: JSON.parse(RAW) } },
+    });
+    w.run(2400);
+    assert.equal(w.mind(1).self.pose, 'lie');
+    return Object.keys(w.mind(1).seen).filter((k) => k.startsWith('u ')).length;
+  };
+  assert.equal(lay([1.2, 0.415, 1]), 1);
+  assert.equal(lay([-0.6, 0, 1]), 0);
+});
 // 타다 만 토막을 덮고 누워 네 시간에 40을 데던 것을 한 시간에 10으로 알아, 손대면 1분에 40을 덴다고 알면서도 덮었다. 그 침대에 불이 붙어 숨졌다
 test('덮은 것은 몸에 닿아 있다: 손대면 데는 것을 덮으면 덴다고 내다보고, 물이 든 통을 덮으면 물에 닿는 줄 안다', () => {
   const w = home(
@@ -205,4 +248,39 @@ test('나쁘게 하더라고 아는 것은 해 볼 값이 없다. 느낌이 끝�
     const [bad, open] = [at(cold, 2, 190), at(cold, 0, 60)];
     assert.ok(open > 500 && bad < 0.05 * open, `추위 ${cold}: 더 춥게 하더라는 것 ${bad}, 아직 모르는 것 ${open}`);
   }
+});
+test('오는 것을 비킬지는 맞으면 어떨 줄 아는지가 가른다: 돌은 비키고 짚단은 그냥 둔다. 맞아 본 적 없으면 짚단도 비킨다', async () => {
+  const { come } = await import('../../scenes/Y/coming.mjs'),
+    did = (o) => come({ sec: 3, ...o }).비킴;
+  assert.equal(did({}), 1);
+  assert.equal(did({ what: '짚63' }), 0);
+  assert.equal(did({ 앎: 0, what: '짚63' }), 1);
+  assert.equal(did({ 앎: 0, 겁: 0, what: '짚63' }), 0);
+});
+// 하루의 볼일 · 잠자리(V4). 번호가 큰 낯선 것은 거리마다 외운 것이 한데 섞여, 침대에서 2.6m 떨어진 오줌 46g을 물에 잠긴 것으로 알고 침대를 피했다
+test('낯선 모습의 물에 닿은 것과 그 곁은 딴 일이다. 어느 쪽을 먼저 떠올려도 같다', () => {
+  const at = (L) => {
+    const w = farm(0, 1),
+      { m, R } = ask(w),
+      i = common(w.land?.known ?? { ...K, lived: JSON.parse(RAW) }).lore.kin({ like: '오줌', n: 0.046, look: { n: 0.046, thin: 0.71, hue: [0.8, 0.7, 0.4] } }).i;
+    assert.ok(i > 1e12, '장면이 틀렸다: 겪어 본 그것이다');
+    return Object.fromEntries(L.map((d) => [d, R.beside(m, i, d)?.cold ?? 0]));
+  };
+  const [one, two] = [at([0, 2.58]), at([2.58, 0])];
+  assert.deepEqual(one, two);
+  assert.ok(one[0] > 5 && one[2.58] === 0, JSON.stringify(one));
+});
+test('안 되던 자리는 거듭 해야 할 만큼 비싸질 뿐, 거기까지 가는 때가 길어지지 않는다. 길어지면 그동안 서 있는 덕까지 그 일의 덕이 된다', () => {
+  const go = (k) => {
+    const { m, F } = ask(day(undefined, { h: 10, H: 0.02 }));
+    const S = F.spots(m, F.view(m).T, m.self.p, 0, 1).filter((o) => o.bed),
+      p = S[0]?.p;
+    assert.ok(p, '장면이 틀렸다: 깔 것이 없다');
+    if (k) m.fails.push({ do: 'pose', p, t: m.t - 3, k });
+    return F.spots(m, F.view(m).T, m.self.p, 0, 1).filter((o) => o.bed && !o.wrap)[0].min;
+  };
+  assert.equal(go(5), go(0));
+});
+test('같은 냄새를 줄곧 맡으면 무뎌진다: 여섯 시간 누워 있을 데의 냄새도 몇 분어치다. 잠깐이면 그대로다', () => {
+  assert.ok(whiff(360) < 2 * whiff(5) && Math.abs(whiff(0.1) - 0.1) < 0.01, [whiff(360), whiff(5), whiff(0.1)].join());
 });

@@ -3,7 +3,7 @@ import { cellOf, midOf, floorsOf, stepOn, line, stalls } from '../0-kernel/path.
 import { strides, costs } from '../0-kernel/toil.js';
 import { fit } from '../0-kernel/might.js';
 import { might } from '../1-world/2-from/pushes.js';
-export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'from.grips', 'from.glide', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need'] };
+export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.form', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'from.grips', 'from.glide', 'from.hard', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need', 'blows.put'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
 // 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
@@ -215,6 +215,20 @@ export const make = (read, submit, truth) => {
         d = Math.sqrt((p[0] - w.p[0]) * (p[0] - w.p[0]) + (p[1] - w.p[1]) * (p[1] - w.p[1]) + (p[2] - w.p[2]) * (p[2] - w.p[2]));
       if (d < 1e-3) return stand(who, t);
       submit([['things.move', who, 1, things.of(who).at, { way: [w.p, p], from: t, v: d, end: t + 1, ...(keep ? { q: w.q, keep: 1 } : {}) }], ...spent(who, t)], who);
+    },
+    // 지금 쪽으로 s 초를 더 달린 몸의 빠르기(m/s). 발이 땅을 민 만큼까지다. 서 있으면 0
+    runs: (who, s) => ((a) => (a.way ? Math.min(a.v, from.glide.gains(who, a.v * (s - a.from))) : 0))(things.of(who).at),
+    // 두 몸 a b 가 부딪힌다. p a 의 자리, n a 에서 b 로 가는 쪽 [x, z], va vb 그쪽으로 가던 빠르기. 둘이 함께 가게 되며 잃은 세기를 둘 다 받고, 앞에 있던 이는 함께 가게 된 빠르기로 밀려난다. 돌려주는 것 { who 밀려난 이, p 멎은 데 }
+    bumps: (a, b, p, q, n, va, vb) => {
+      const [ma, mb] = [a, b].map(things.load),
+        J = (0.5 * ma * mb * (va - vb) * (va - vb)) / (ma + mb),
+        v = (ma * va + mb * vb) / (ma + mb),
+        h = 0.7 * Math.min(bodies.of(a).tall, bodies.of(b).tall),
+        r = things.form(a).parts[0].r,
+        at = [p[0] + n[0] * r, p[1] + h, p[2] + n[1] * r];
+      submit([[a, b, -1], [b, a, 1]].map(([on, by, s]) => ['blows.put', { on, p: at, dir: [n[0] * s, 0, n[1] * s], J, P: 0, hard: from.hard(by), foot: h * r }]), a);
+      const who = v > 0 ? b : a;
+      return { who, p: from.glide.to(who, [n[0] * v, n[1] * v], v > 0 ? q : p).p };
     },
     // 높이 y 에서 a 에서 b 로 가면 { f 벽과 땅 때문에 갈 수 있는 몫, y 닿은 데의 높이 }
     along: (a, b, y) => {

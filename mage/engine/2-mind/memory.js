@@ -1,6 +1,7 @@
 // 기억. 믿는 것은 늘 마지막으로 본 대로다. 보였어야 하는데 안 보인 것은 「없더라」로 고쳐 적고 지우지 않는다
 // 마음 m 은 글로 적을 수 있는 값뿐이다
-import { NEED, catches, points, index, hides, left, looks, upto, veils } from '../0-kernel/sight.js';
+import { jam } from './jam.js';
+import { NEED, catches, gaze, points, index, hides, left, looks, upto, veils } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
 import { holds, PLAIN, same } from '../0-kernel/gist.js';
 import { hazy } from '../0-kernel/light.js';
@@ -19,6 +20,16 @@ const TRUST = { stand: 60, sit: 1800, kneel: 600, crawl: 30, lie: 28800 },
   STROLL = 1.35,
   /* 이만큼 머물렀으면(초) · 다니는 데에서 이만큼 떨어졌으면(m) 새로 다니는 데다. 잠정 */ STAY = 300,
   APART = 3;
+// 그 사람의 숨을 눈이나 귀나 살로 안 때마다. breath 1 쉰다, 0 안 쉰다, 없으면 모른다. moves 몸짓을 한다
+// m.mute { 얼굴: 숨이 없는 줄 안 때 } · m.revived 숨이 없다가 도로 쉬거나 움직인 것을 겪은 가장 긴 동안(초)
+const breathes = (m, f, breath, moves, t) => {
+  const since = m.mute?.[f];
+  if (breath || moves) {
+    if (since === undefined) return;
+    m.revived = Math.max(m.revived ?? 0, t - since);
+    delete m.mute[f];
+  } else if (breath === 0 && since === undefined) m.mute = { ...m.mute, [f]: t };
+};
 const stays = (q, t) => t - q.t < (TRUST[q.pose] ?? 60);
 // 안 됐던 것을 다시 하려면 몇 번쯤 해야 될 것 같나. 같은 데서 같은 것을 하면 같은 일이 난다. 그사이 무엇이 달라져 이제는 될 수도 있는 만큼은 지난 때를 따라 는다(반이 되는 데 SOUR). 안 된 수(k)만큼 곱한다
 export const odds = (f, t) => {
@@ -90,6 +101,17 @@ export const make = (C) => {
       /* 자면 모르고, 앞서 안 대로다 */ m.fog = v.weather?.fog ?? m.fog ?? 0;
       m.self = v.self;
       m.movers = v.movers;
+      /* 업은 몸의 가슴은 등으로 안다 */ for (const d of v.did) if (d.act.to?.back && !d.no && !d.cut && d.act.what?.face !== undefined) m.bears = d.act.what.face;
+      const on = v.self.touch?.back.find((o) => o.breath !== undefined);
+      if (on && m.bears !== undefined) breathes(m, m.bears, on.breath, 0, v.t);
+      else if (!on) delete m.bears;
+      /* 들린 숨은 그쪽에 있는 줄 아는 사람의 것이다. 둘이 붙어 있으면 가까운 쪽 */ for (const h of v.heard)
+        if (h.noise === 'breath') {
+          const p = [m.self.p[0] + h.from[0], 0, m.self.p[2] + h.from[1]],
+            d = (f) => gap([m.folk[f].p[0], 0, m.folk[f].p[2]], p),
+            f = Object.keys(m.mute ?? {}).filter((i) => m.folk[i] && d(i) < 1).sort((a, b) => d(a) - d(b))[0];
+          if (f !== undefined && !Object.keys(m.folk).some((i) => d(i) < d(f))) breathes(m, f, 1, 0, v.t);
+        }
       m.fails = m.fails.filter((f) => (f.k !== undefined ? odds(f, v.t) > 1.1 : v.t - f.t < Math.max(SOUR, f.sour ?? 0)));
       const balk = (f) => fail(m, f);
       for (const d of v.did) {
@@ -101,6 +123,7 @@ export const make = (C) => {
             z = e[2] - at[2],
             n = Math.sqrt(x * x + z * z);
           if (n > 0.3) {
+            /* 한 발도 못 뗐으면 그쪽은 막힌 것이다. 거듭 그러면 그 길을 접는다 */ if (!d.moved) jam(m, g.path);
             const q = ahead(g.path, at).find((p) => (p[0] - at[0]) * (p[0] - at[0]) + (p[2] - at[2]) * (p[2] - at[2]) > 1e-4) ?? e,
               w = [];
             /* 그 쪽으로 처음 들어가려던 칸 */ line(C.grid.map, at, q, (c) => (w.push(c), false));
@@ -193,9 +216,11 @@ export const make = (C) => {
         const old = m.folk[q.face];
         if (!old || old.gone || !same(old.p, q.p, gap(eye, q.p)) || says({ ...old, p: 0 }) !== says({ ...q, p: 0 })) fresh.push({ face: q.face });
         m.folk[q.face] = { ...q, t };
+        breathes(m, q.face, q.breath, q.act !== 'rest', t);
       }
       /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m),
         /* 앞에 선 사람과 그가 든 것도 가린다 */ crowd = v.people.map((q) => ({ p: q.p, pose: q.pose, tall: q.tall, r: Math.max(0, ...q.hands.map((h) => C.form(h).wide)) })),
+        /* 고개를 안 돌리고 본 것이면 몸이 향한 쪽에서 눈에 드는 데만 본 것이다. 끝에 걸친 것은 못 본 셈으로 친다 */ to = v.ahead ? gaze(eye, m.self.q, m.self.pose, 0.85) : () => true,
         gleam = (c) => {
           for (; c >= 0; c -= C.NN) if (lit.has(c)) return lit.get(c);
         };
@@ -204,7 +229,7 @@ export const make = (C) => {
             L = self.i !== undefined ? f.boxes : C.placed(o, o.p, o.q).map((b) => Object.assign(b, { of: o.id })),
             p = points(L)[0],
             /* 그 칸이나 그 곁의 바닥이 보일 때만 밝기를 안다. 바닥이 없는 높은 데는 그 밑만큼 밝은 줄로 안다. 그 밖은 믿던 대로 둔다 */ b = gleam(C.spot(p));
-          return b !== undefined && catches(gap(eye, p) * 1.1, C.form(f).wide, b) && !hides(crowd, eye, p) && catches(gap(eye, p) * 1.1, glimpse(m, B, eye, p, L, C.form(f).wide, { hung: o ? o.hung : f.loose }), b);
+          return b !== undefined && to(p) && catches(gap(eye, p) * 1.1, C.form(f).wide, b) && !hides(crowd, eye, p) && catches(gap(eye, p) * 1.1, glimpse(m, B, eye, p, L, C.form(f).wide, { hung: o ? o.hung : f.loose }), b);
         },
         round = [];
       for (const [c, , hid] of v.floor) {
@@ -218,7 +243,7 @@ export const make = (C) => {
           const [, top] = bulk(q.pose, q.tall),
             p = [q.p[0], q.p[1] + top * 0.6, q.p[2]],
             b = lit.get(C.spot(p));
-          return b !== undefined && catches(gap(eye, p) * 1.1, top, b) && !hides(crowd, eye, p) && catches(gap(eye, p) * 1.1, glimpse(m, B, eye, p, null, top), b);
+          return b !== undefined && to(p) && catches(gap(eye, p) * 1.1, top, b) && !hides(crowd, eye, p) && catches(gap(eye, p) * 1.1, glimpse(m, B, eye, p, null, top), b);
         };
       for (const q of Object.values(m.folk)) if (q.t !== t && !q.gone && !dim.some((o) => gap(o.p, q.p) < SAME * 2) && empty(q)) {
         q.gone = t;

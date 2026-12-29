@@ -2,15 +2,14 @@
 import { overlap, boxOf, moved } from '../0-kernel/shape.js';
 import { haul } from '../0-kernel/arm.js';
 import { clasp, MORE } from '../1-world/2-from/pushes.js';
-export const needs = { read: ['things.of', 'things.at', 'things.form', 'things.near', 'things.boxes', 'things.still', 'things.gut', 'things.open', 'things.bulk', 'things.room', 'things.seat', 'bodies.of', 'time.now', 'from.find', 'from.clear', 'from.floors', 'from.up', 'from.full', 'from.gap', 'from.tied'], submit: ['things.move', 'things.let', 'things.shape', 'bodies.feel', 'bodies.need'] };
+export const needs = { read: ['things.of', 'things.at', 'things.form', 'things.near', 'things.boxes', 'things.still', 'things.seat', 'bodies.of', 'time.now', 'from.find', 'from.clear', 'from.floors', 'from.up', 'from.full', 'from.gap', 'from.tied', 'from.flesh'], submit: ['things.move', 'things.let', 'things.shape', 'bodies.feel'] };
 // 내려서는 데까지(m). 잠정
 const STEP = 0.55,
   /* 빈 데를 찾아 손을 옮기는 눈금: 뻗은 손에서 제 몸까지를 이만큼으로 나누고, 그래도 없으면 몸 둘레를 손의 쪽에서 양옆으로 돌아간다 [앞, 오른쪽] */ BACK = 4,
   WAYS = [[0.7071, 0.7071], [0.7071, -0.7071], [0, 1], [0, -1], [-0.7071, 0.7071], [-0.7071, -0.7071], [-1, 0]],
   /* 이만큼도 못 내려가고 닿으면 곁의 것에 걸린 것이다(m) */ CAUGHT = 0.03,
-  /* 오줌과 똥이 나오는 동안(초). 큰 짐승은 거의 같다: 21초(Yang 2014), 12초(Yang 2017) · 앉은 데서 옆으로 이만큼 안의 그릇에 떨어진다(m) */ PEES = 21,
-  POOS = 12,
-  UNDER = 0.45;
+  /* 오줌과 똥이 나오는 동안(초). 큰 짐승은 거의 같다: 21초(Yang 2014), 12초(Yang 2017) */ PEES = 21,
+  POOS = 12;
 export const make = (read, submit, truth) => {
   const { things, bodies, time, from } = read;
   // 그쪽에 내려설 자리가 있나 { p, k }. 바닥이 한 걸음 안에 있고 아무것과도 안 겹쳐야 한다. 어느 쪽이 좋은지는 따지지 않는다
@@ -35,24 +34,12 @@ export const make = (read, submit, truth) => {
     const at = things.seat(s.k, s.p, things.at(H[0], time.now()).q, time.now());
     submit([...(o.at.back !== undefined ? [['things.move', who, 1, o.at, at]] : H.map((h) => ['things.let', who, h, at])), ['things.shape', who, L], ...H.map((h) => ['bodies.feel', h, { what: 'touch' }])], who);
   };
-  // 뱃속에 쌓인 것을 몸 밖으로 놓는다
-  const void0 = (who) => {
-    const b = bodies.of(who),
-      t = time.now(),
-      p = things.at(who, t).p,
-      /* 다 내려간 것이면 무엇이든 */ L = things.gut(who).filter((o) => o.s.spent >= 1);
-    /* 든 만큼 비운다. 조금 들었으면 조금 나온다 */ if (!(b.g.full > 0) && !L.length) return false;
-    /* 바로 밑에 입을 벌린 것이 있으면 거기로 */ const d = (o) => ((q) => (q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]))(things.at(o.k, t).p),
-      pot = things
-        .near(p, UNDER, t)
-        .filter((o) => things.still(o.k) && !bodies.of(o.k) && things.open(o.k) && d(o) < UNDER * UNDER && things.at(o.k, t).p[1] < p[1] + 0.1 && L.every((x) => things.bulk(x.k, x.n) <= things.room(o.k)))
-        .sort((a, c) => d(a) - d(c) || a.k - c.k)[0];
-    submit([...L.map((x) => ['things.move', x.k, x.n, x.at, pot ? { in: pot.k } : { p: [...p] }]), ['bodies.need', who, { full: -b.g.full }]], who);
-  };
+  // 뱃속에 쌓인 것을 몸 밖으로 놓는다. 든 만큼 비운다. 조금 들었으면 조금 나온다
+  const void0 = (who) => ((ops) => ops.length > 0 && submit(ops, who))(from.flesh.voids(who));
   return {
     begin: () => {},
     /* 손을 펴는 데는 시계의 한 칸이 안 걸린다. 내려서는 데는 내려가는 만큼 걸린다 */ due: (g, who) => {
-      if (g.what?.gut) return PEES + POOS;
+      if (g.what?.gut) return ((r) => (r.pee.length ? PEES : 0) + (r.poo.length ? POOS : 0))(from.flesh.ready(who));
       const o = things.of(who).at,
         h = o.back ?? o.hand?.[0];
       return g.what?.self && h !== undefined ? haul(things.at(who, time.now()).p[1] - things.at(h, time.now()).p[1] + STEP) : 0;

@@ -23,9 +23,9 @@ test('하나라도 안 되면 아무것도 바뀌지 않는다', () => {
     was = JSON.stringify(own.things.save()),
     r = k('끈'),
     at = { p: [0, 0, 0] };
-  ok.equal(S.submit([['bodies.need', 7, { hunger: 10 }], ['things.move', r, 9, at, { hand: [7], i: 0 }]]), false);
+  ok.equal(S.submit([['bodies.need', 7, { tired: 10 }], ['things.move', r, 9, at, { hand: [7], i: 0 }]]), false);
   ok.equal(JSON.stringify(own.things.save()), was);
-  ok.equal(own.bodies.read.of(7).g.hunger, 0);
+  ok.equal(own.bodies.read.of(7).g.tired, 0);
 });
 test('다섯 감에서 셋씩 두 번은 여섯으로 물어 안 된다. 둘과 셋은 된다', () => {
   const at = { p: [0, 0, 0] },

@@ -44,8 +44,8 @@ export const make = (read, submit, truth, known) => {
       const r = balance(F.P, F.L);
       return { r, bend: F.K.map((k) => (things.form(k).flows || bodies.of(k) ? null : from.bent(k, from.loads(k, F, r)))) };
     });
-  // 한 무리를 센다. push [[번호, 점, 힘], …], had 벌써 본 닿은 데
-  const weigh = (seeds, push = [], up, had = new Map()) => {
+  // 한 무리를 센다. push [[번호, 점, 힘], …], had 벌써 본 닿은 데, rub 문질림이 이만큼으로 줄었다 치고
+  const weigh = (seeds, push = [], up, had = new Map(), rub = 1) => {
     const { ks, T } = from.group(seeds, had, up);
     /* 지금 손으로 밀고 있는 이들의 힘도 함께 걸린다 */ push = [...push, ...ks.flatMap((k) => from.pushes(k).map((h) => [k, h.p, h.F])),
       /* 물은 바람이 없어도 띄우고 민다 */ ...ks.flatMap((k) => from.currents(k, 0).map(([p, F]) => [k, p, F]))];
@@ -59,6 +59,7 @@ export const make = (read, submit, truth, known) => {
         ks.filter((k) => !less.has(k)),
         { T, gone, less, push },
       );
+      if (rub < 1) for (const l of F.L) if (l.kind === 'lean') l.mu *= rub;
       if (!F.K.length) break;
       ({ r, bend } = reckon(F));
       const bad = [];
@@ -87,11 +88,33 @@ export const make = (read, submit, truth, known) => {
         }
       }
     }
-    /* 흙이 붙드는 것은 뽑히기 앞에는(up) 안 간다. 그 위의 것이 미끄러질 뿐이다 */ if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && /* 몸은 제 발로 버틴다. 밑에서 들어 올리는 힘은 못 버틴다 */ (!bodies.of(k) || from.pushes(k).some((h) => h.F[1] > 0)) && !F.L.some((l) => l.kind === 'root' && l.a === i));
+    /* 흙이 붙드는 것은 뽑히기 앞에는(up) 안 간다. 그 위의 것이 미끄러질 뿐이다 */ if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && /* 몸은 넘어지지 않게 가누고, 받은 힘을 발이 버티는 데까지 버틴다 */ (!bodies.of(k) || from.pushes(k).some((h) => from.glide.bears(k, h.F.map((v) => -v)) < 1)) && !F.L.some((l) => l.kind === 'root' && l.a === i));
     R.F = F;
     R.r = r;
     return R;
   };
+  // 맞닿은 두 겉이 미끄러지기까지 얼마나 갔나: 옆으로 받은 힘 ÷ (문질림 × 누르는 힘). 0 옆으로 받는 힘이 없다 ~ 1 겨우 멎어 있다. R 바람 없이 센 답
+  const slides = (g, R) => {
+    if (falls(R)) return 1;
+    const { F, r } = R;
+    if (!r) return 0;
+    const M = new Map();
+    F.L.forEach((l, i) => {
+      if (l.kind !== 'lean') return;
+      const f = r.f[i],
+        N = f[0] * l.n[0] + f[1] * l.n[1] + f[2] * l.n[2],
+        at = `${l.a} ${l.of} ${l.n}`,
+        m = M.get(at) ?? { t: [0, 0, 0], most: 0 };
+      m.t = m.t.map((v, j) => v + f[j] - N * l.n[j]);
+      m.most += l.mu * N;
+      M.set(at, m);
+    });
+    const used = Math.max(0, ...[...M.values()].map(({ t, most }) => (most > 0 ? Math.sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]) / most : 0))),
+      /* 달라진 몫이 1 ÷ TILT 를 넘으면 어차피 다시 센다. 거기까지 문질림이 줄어도 되는 만큼 */ ease = 1 / (1 + 2 / TILT);
+    /* 한 겉이 다 썼어도 딴 데가 나눠 받아 버틸 수 있다. 문질림을 그만큼 줄여 다시 세어 보고, 그래도 서면 그만큼은 남은 것이다 */ return used <= ease ? used : falls(weigh(g.ks, [], 0, g.T, ease)) ? 1 : ease;
+  };
+  // 무너지거나 움직이는 데가 있나
+  const falls = (R) => R.untie.length > 0 || R.up.size > 0 || R.snap.size > 0 || R.loose.length > 0;
   // 물이 띄우고 있나
   const afloat = (k) => {
     const p = things.at(k, time.now()).p,
@@ -420,11 +443,13 @@ export const make = (read, submit, truth, known) => {
       /* 이번에 무엇이 무너졌으면 닿은 데가 달라졌을 수 있다 */ if (broke) g.T = new Map();
       g.now = gauge(g);
       const off = g.at ? apart(g.at, g.now) : Infinity,
-        /* 앞에 가장 버거운 데가 worst 였던 답이 지금도 맞나. 역치에 가까울수록 조금만 달라져도 다시 센다 */ keeps = (worst) => worst * (1 + 2 * off) + TILT * off <= 1;
-      if (!keeps(g.calm ?? 0) || (g.stood.has(to) && !keeps(g.stood.get(to).worst))) {
+        s = g.stood.get(to),
+        /* 앞에 가장 버거운 데가 worst 였던 답이 지금도 맞나. 역치에 가까울수록 조금만 달라져도 다시 센다 */ keeps = (worst) => worst * (1 + 2 * off) + TILT * off <= 1,
+        /* 미끄러짐도 그렇다. w 를 버텼으면 거기서 문질림을 다 썼다 쳐도, 그보다 여린 v 에서는 바람이 미는 힘이 빠르기의 제곱으로 준 만큼이 남는다. 나머지는 바람 없이 쓰던 몫(slid)이다 */ rubs = (part) => (part + (1 - part) * (g.slid ?? 0)) * (1 + 2 * off) <= 1;
+      if (!keeps(g.calm ?? 0) || !rubs(0) || (s && (!keeps(s.worst) || (v <= s.w && !rubs((v / s.w) * (v / s.w)))))) {
         /* 처음 보는 무리도 센다. 얼마나 버거운지는 저장에 없으므로, 안 세면 이은 세계가 겨우 버티는 것을 멀쩡한 줄 안다 */ const R = g.ks.some((k) => !bodies.of(k)) ? weigh(g.ks, [], 0, g.T) : null;
-        Object.assign(g, { at: g.now, calm: R?.worst ?? 0, stood: new Map() });
-        if (R && (R.untie.length || R.up.size || R.snap.size || R.loose.length)) {
+        Object.assign(g, { at: g.now, calm: R?.worst ?? 0, slid: R ? slides(g, R) : 0, stood: new Map() });
+        if (R && falls(R)) {
           act(R);
           broke = true;
           continue;
@@ -433,11 +458,11 @@ export const make = (read, submit, truth, known) => {
       /* 그쪽에서 불던 이만한 바람을 벌써 버텼으면 그보다 여린 바람은 다시 세지 않는다 */ if (v <= (g.stood.get(to)?.w ?? -1)) continue;
       /* 바람이 없으면 흐르는 물에 잠긴 것만 본다. 매이지도 박히지도 않은 것은 물에 떠내려간다: 그것은 물의 법칙이 한다 */ const free = g.ks.length === 1 && !joins.of(g.ks[0]).length && !(g.T.get(g.ks[0]) ?? from.touches(g.ks[0])).some((x) => !x.k && x.d > 0.08);
       if (calm && (free || !g.ks.some(streams))) continue;
-      /* 넉넉히 센 바람부터 견주어 본다. 그것을 버티면 거기까지는 더 셀 것이 없다 */ for (const w of [Math.max(PROBE, 1.5 * v), v]) {
+      /* 넉넉히 센 바람부터 견주어 본다. 그것을 버티면 거기까지는 더 셀 것이 없다 */ for (const w of [Math.max(PROBE, 1.5 * v), v + NOTCH, v]) {
         const push = g.ks.flatMap((k) => from.currents(k, w, { d, gust: 1 }).flatMap(([p, F, wet]) => (wet ? [] : [[k, p, F]]))),
           R = push.length || g.ks.some(streams) ? weigh(g.ks, push, 0, g.T) : null;
         /* 센 바람은 못 버티고 이 바람만 버텼으면 얼마나 남았는지 모른다. 무엇이든 달라지면 다시 센다 */ g.stood.set(to, { w, worst: w === v ? 1 : (R?.worst ?? 0) });
-        if (!R || !(R.untie.length || R.up.size || R.snap.size || R.loose.length)) break;
+        if (!R || !falls(R)) break;
         if (w === v) {
           act(R, 1);
           broke = true;

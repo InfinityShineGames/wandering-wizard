@@ -48,7 +48,12 @@ export const make = (read, submit) => {
         /* 들렸거나 업혔거나 떨어지거나 떠 있으면 딛는 데가 없다. 숨진 몸도 놓인 데의 문질림으로 버틴다 */ if (!(o.at.p || o.at.way) || o.at.hand || o.at.back !== undefined || o.at.falls || o.at.way?.falls || o.at.floats) continue;
         const w = things.at(b.k, t),
           p = w.p;
-        /* 디딘 데의 기울기가 문질림을 넘으면 선 몸도 걷는 몸도 누운 몸도 미끄러져 내려간다 */ if (from.glide.slips(b.k)) {
+        /* 디딘 데의 기울기가 문질림을 넘으면 선 몸도 걷는 몸도 누운 몸도 미끄러져 내려간다 */ const f = from.glide.slips(b.k);
+        /* 바람과 물이 민 몸은 밀리는 여느 것과 같이 굳은 몸의 셈이 데려간다(fall) */ if (f?.blown) {
+          tumble(b, o, { way: [p], from: t, v: 0, end: t + 1, q: w.q, falls: 1, go: { v: [0, 0, 0], w: [0, 0, 0], wind: 1 } }, t);
+          continue;
+        }
+        if (f) {
           const g = from.glide.to(b.k);
           tumble(b, o, g.base === null ? { p: g.p, q: w.q } : things.seat(g.base, g.p, w.q, t), t);
           continue;

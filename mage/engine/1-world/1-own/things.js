@@ -242,7 +242,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     if (!o) throw new Error('없는 번호 ' + k);
     return o;
   };
-  /* 탄 만큼(burnt), 품은 물이 빠진 만큼(sere), 썩히는 것이 먹은 만큼(rot) 가벼워진다. n 은 싱싱할 때의 양이다 */ const lean = (o, f) => o.n * f.kg * (1 - (o.s.burnt ?? 0)) * (1 - (o.s.sere ?? 0) * mixOf(o).sap - (o.s.rot ?? 0) * mixOf(o).wanes);
+  /* 탄 만큼(burnt), 품은 물이 빠진 만큼(sere), 썩히는 것이 먹은 만큼(rot) 가벼워진다. n 은 싱싱할 때의 양이다 */ const lean = (o, f) => o.n * f.kg * (1 - (o.s.burnt ?? 0)) * (mixOf(o).all - (o.s.sere ?? 0) * mixOf(o).sap - (o.s.rot ?? 0) * mixOf(o).wanes);
   /* 겉과 틈에 머금을 수 있는 물. 품은 물이 빠져도 그 그릇은 그대로다 */ const sipOf = (o) => {
     const K = known.kinds[o.kind],
       v = truth.mats[K.mat].sip ?? 0;
@@ -474,17 +474,24 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       const o = need(k);
       return o.n * formOf(o).kg * (1 - (o.s.burnt ?? 0)) * mixOf(o).sap * (o.s.sere ?? 0);
     },
+    // 지금 든 성분 { 성분: kg }. 겉에 묻은 물은 뺀다
+    holds: (k) => {
+      const o = need(k),
+        u = o.n * formOf(o).kg * (1 - (o.s.burnt ?? 0));
+      return Object.fromEntries(mixOf(o).rows.map(([x, q, n]) => [n, u * x * (q.boils === undefined ? 1 : 1 - (o.s.sere ?? 0))]));
+    },
     damp: (k) => {
       const o = need(k),
         f = formOf(o);
       return (read.own(k) + wetKg(o, f)) / (o.n * f.kg);
     },
-    // 하나(흐르는 것은 1kg)를 삼키면 { kcal, L 든 물, harm 앓는 만큼, left 남아 나오는 kg, kg }
+    // 하나(흐르는 것은 1kg)를 삼키면 { kcal, L 든 물, dose 든 { 성분: kg }, taint 썩은 데서 난 독, left 남아 나오는 kg, kg }
     meal: (o) => {
       const f = formOf(o),
         s = o.s ?? {},
+        each = (d) => Object.fromEntries(Object.entries(d).map(([n, v]) => [n, v * f.kg])),
         e = meal(mixOf(o), s, (sizeOf(o) ?? 0) * Math.min(1, truth.mats[known.kinds[o.kind].mat].hard / TEETH));
-      return { kg: f.kg, kcal: e.kcal * f.kg, harm: e.harm * f.kg, left: e.left * f.kg, L: f.kg * (1 - (s.burnt ?? 0)) * (mixOf(o).sap * (1 - (s.sere ?? 0)) + (s.wet ?? 0) * sipOf(o)) };
+      return { kg: f.kg, kcal: e.kcal * f.kg, dose: each(e.dose), taint: e.taint * f.kg, meat: e.meat * f.kg, nitrogen: e.nitrogen * f.kg, rest: each(e.rest), left: e.left * f.kg, L: f.kg * (1 - (s.burnt ?? 0)) * (mixOf(o).sap * (1 - (s.sere ?? 0)) + (s.wet ?? 0) * sipOf(o)) };
     },
     // 머금을 수 있는 물(kg). fine 이만큼 더 부서진 뒤에는
     sips: (k, fine) => {
@@ -502,7 +509,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     // 배에 찬 L. 다 내려간 것은 배에 없다. 작은 것부터 더한다(번호가 끝자리에 새지 않게)
     fed: (k) =>
       kept(k)
-        .filter((o) => o.at.gut === k)
+        .filter((o) => o.at.gut === k && !o.at.low)
         .map((o) => read.lump(o.k, o.n) * (1 - (o.s.spent ?? 0)))
         .sort((a, b) => a - b)
         .reduce((s, v) => s + v, 0),
@@ -618,7 +625,14 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       const o = need(k),
         was = kg(k),
         s = { ...o.s };
+      let of = o.of;
       for (const j in d) {
+        /* 성분이 kg 으로 늘고 준다 */ if (j === 'of') {
+          const u = o.n * formOf(o).kg * (1 - (s.burnt ?? 0));
+          of = { ...made(o) };
+          for (const n in d.of) of[n] = Math.max(0, (of[n] ?? 0) + d.of[n] / u);
+          continue;
+        }
         if (j === 'work') {
           s.work = { ...s.work };
           for (const w in d.work) {
@@ -633,7 +647,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
         /* 온도 0도는 없는 것이 아니다 */ if (v || j === 'heat' || j === 'core') s[j] = v;
         else delete s[j];
       }
-      const f = freeze({ ...o, s });
+      const f = freeze({ ...o, s, ...(of ? { of } : {}) });
       M.set(k, f);
       R.place++;
       return kg(k) - was;

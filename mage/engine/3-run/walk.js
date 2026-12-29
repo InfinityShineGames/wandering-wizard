@@ -370,6 +370,7 @@ export const make = ({ own, go, lift, floors }) => {
           pulled = new Map() /* 누가 어느 쪽으로 끌리나 */,
           drag = new Map(),
           press = [],
+          bumps = new Map() /* 이 초에 처음 부딪힌 짝 */,
           shoved = [] /* 든 것에 밀리는 몸 */,
           r = K.map(slim),
           rank = ((P) => P.map((_, i) => i).sort((a, b) => P[a][0] - P[b][0] || P[a][1] - P[b][1] || a - b).reduce((R, i, n) => ((R[i] = n), R), []))(K.map((k) => flat(k, t))),
@@ -407,7 +408,19 @@ export const make = ({ own, go, lift, floors }) => {
           }
           const M = meet(L, (a, b, h) => go.along(a, b, h));
           /* 가려다 남의 몸에 닿으면 그 몸은 밀리는 것을 느낀다 */ M.forEach((o, i) => {
-            if (L[i].d[0] || L[i].d[1]) for (const j of o.met) press.push([i, j]);
+            if (!L[i].d[0] && !L[i].d[1]) return;
+            for (const j of o.met) {
+              press.push([i, j]);
+              const [a, b] = rank[i] < rank[j] ? [i, j] : [j, i],
+                v = [a, b].map((x) => ((n) => L[x].d.map((d) => (n > 1e-9 ? d / n : 0)))(d(L[x].d, [0, 0]))),
+                V = [a, b].map((x, m) => v[m].map((e) => (e * d(L[x].d, [0, 0])) / span)),
+                s = bumps.has(a + ' ' + b) ? null : soon({ p: L[a].p, v: V[0], r: r[a] }, { p: L[b].p, v: V[1], r: r[b] }, span);
+              if (s === null) continue;
+              const [p, q] = [a, b].map((x, m) => L[x].p.map((e, c) => e + V[m][c] * s)),
+                n = [(q[0] - p[0]) / d(p, q), (q[1] - p[1]) / d(p, q)],
+                [va, vb] = [a, b].map((x, m) => go.runs(K[x], cuts[c - 1] + s) * (v[m][0] * n[0] + v[m][1] * n[1]));
+              if (va > vb) bumps.set(a + ' ' + b, [a, b, p, q, n, va, vb]);
+            }
           });
           /* 벽이나 남의 몸에 걸려 하나가 덜 갔으면 함께 쥔 모두가 거기서 선다. 짝마다 따로 줄이면 뒤 짝이 앞 짝을 다시 늘이므로, 모두를 함께 줄이는 몫 하나로 센다 */ let f = 1;
           for (const { w, hi } of bound) {
@@ -433,6 +446,11 @@ export const make = ({ own, go, lift, floors }) => {
           }
           at = M.map((o, i) => (f < 1 && held.has(i) ? [at[i][0] + (o.p[0] - at[i][0]) * f, at[i][1] + (o.p[1] - at[i][1]) * f] : o.p));
           y = M.map((o, i) => (f < 1 && held.has(i) ? go.along(L[i].p, at[i], y[i]).y : o.y));
+        }
+        for (const [a, b, p, q, n, va, vb] of bumps.values()) {
+          const o = go.bumps(K[a], K[b], [p[0], y[a], p[1]], [q[0], y[b], q[1]], n, va, vb),
+            i = K.indexOf(o.who);
+          [at[i], y[i]] = [[o.p[0], o.p[2]], o.p[1]];
         }
         for (const [i, v] of drag) if (v[0] * v[0] + v[1] * v[1] > DRAGGED * DRAGGED) pulled.set(i, v);
         return { K, at, y, pulled, press, shoved };

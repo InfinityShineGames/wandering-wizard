@@ -1,0 +1,20 @@
+// 묶음 11 감사: 3 세기
+import { live, go, all, pos, submit, box, rod, tub, man, body, bod, wounds, now, r, K1 } from '../laws/경우/lib.mjs';
+const { force, grip, rest } = K1;
+const kinds = { 턱: box('돌', [0.05, 0.1, 0.25]), 널: box('나무', [0.8, 0.0125, 0.1]), 생널: box('생나무', [0.8, 0.0125, 0.1]), 막대: rod('나무', 1, 0.012), 생막대: rod('생나무', 1, 0.012) };
+const S0 = (b) => ({ 마름: {}, 젖음: { wet: 1 }, 반탐: { burnt: 0.5 }, 반벰: { work: { 'cut:0:0': b } } });
+const two = (kind, s) => live([-0.775, 0.775].map((a) => ({ kind: '턱', at: { p: [a, 0, 0] } })).concat([{ kind, at: { p: [0, 0.2, 0] } }, { kind: '쇠짐', at: { p: [5, 0, 5] } }]), { S: [{}, {}, s], kinds: { ...kinds, ...W } });
+let W = {};
+const weight = (kg) => { const h = kg / 7800 / 8 / 0.0036; W = { 쇠짐: { mat: '쇠', parts: [{ block: [0, h, 0], h: [0.06, h, 0.06] }] } }; };
+const breaks = (kind, s, kg) => { weight(kg); const w = two(kind, s); w.run(2); const o = all(w, '쇠짐')[0]; submit(w, [['things.move', o.k, 1, o.at, { p: [0, 0.2 + w.T.form(all(w, kind)[0].k).hi[1] + 1e-4, 0] }]]); w.run(4); return all(w, kind).length > 1; };
+const bis = (f, lo, hi) => { if (!f(hi)) return '>' + hi; for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (f(m)) hi = m; else lo = m; } return r(hi, 3); };
+const snap = (kind, s, q) => { W = {}; const w = live([{ kind, at: { p: [0.3, 0, 0.2] } }], { S: [s], kinds, people: [man(1, [0, 0, 0], { body })], plans: { 1: [[grip([0.3, 0, 0.2], kind), force({ hand: 0 }, [0, -1, 0], q), rest(99)]] } }); w.run(6); return all(w, kind).length > 1; };
+const drop = (kind, s, h) => { const w = live([{ kind: '턱', at: { p: [0, 0, 0] } }, { kind, at: { p: [5, 0, 5] } }], { S: [{}, s], kinds }); w.run(1); const o = all(w, kind)[0]; submit(w, [['things.move', o.k, 1, o.at, { p: [0, 0.2 + h, 0] }]]); w.run(4); return all(w, kind).length > 1; };
+go({
+  차례: () => ['널', '생널'].map((k) => [k, ...Object.entries(S0(470)).map(([n, s]) => [n, '얹기kg', bis((v) => breaks(k, s, v), 5, 900), '떨굼m', bis((v) => drop(k, s, v), 0.005, 3)])]),
+  꺾기: () => ['막대', '생막대'].map((k) => [k, ...Object.entries(S0(40)).map(([n, s]) => [n, bis((v) => snap(k, s, v), 0.01, 1)])]),
+  // 거듭 휨: 부러지는 무게의 0.86배를 얹었다 내렸다
+  거듭휨: () => ['널', '생널'].map((k) => { const top = bis((v) => breaks(k, {}, v), 5, 900); weight(top * 0.9); const w = two(k, {}); w.run(2); let n = 0; for (; n < 100; n++) { const o = all(w, '쇠짐')[0]; submit(w, [['things.move', o.k, 1, o.at, { p: [0, 0.2251, 0] }]]); w.run(2); if (all(w, k).length > 1) break; const p = all(w, '쇠짐')[0]; submit(w, [['things.move', p.k, 1, p.at, { p: [5, 0, 5] }]]); w.run(1); } return { k, 한번: top, '0.9배 거듭': n >= 100 ? '100번 멀쩡' : n + 1 + '번째 부러짐', 표: all(w, k).map((o) => [o.s.work, o.marks, o.s.tired]) }; }),
+  거듭떨굼: () => [['항아리', tub([0.12, 0.13, 0.12], 0.008), '질그릇'], ['나무공', [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }], '질그릇']].map(([k, parts, mat]) => { const K2 = { ...kinds, [k]: { mat, parts } }; const one = (h, n) => { const w = live([{ kind: '턱', at: { p: [0, 0, 0] } }, { kind: k, at: { p: [5, 0, 5] } }], { kinds: K2 }); w.run(1); for (let i = 1; i <= n; i++) { const o = all(w, k)[0]; submit(w, [['things.move', o.k, 1, o.at, { p: [0, 0.2 + h, 0] }]]); w.run(2); const L = all(w, k); if (L.length !== 1 || L[0].marks?.broken || w.T.of(L[0].k).marks?.broken) return i; const p = L[0]; submit(w, [['things.move', p.k, 1, p.at, { p: [5, 0, 5] }]]); w.run(1); } return '멀쩡'; }; const top = bis((v) => one(v, 1) !== '멀쩡', 0.0005, 1); return { k, 한번m: top, '0.86배 200번': one(top * 0.86, 200), '0.5배 200번': one(top * 0.5, 200) }; }),
+  밟힘: () => [[90, 18], [120, 8]].map(([a, b]) => { const w = live([{ kind: '달걀', at: { p: [0, 0, 1] } }], { people: [man(1, [0, 0, -1], { body, kg: a, tall: 1.8 }), man(2, [0.0, 0, 0], { body, kg: b, tall: 1.0, at: { pose: 'lie', p: [0, 0, 0], dir: [1, 0] } })], plans: { 1: [[{ act: { do: 'go', path: [[0, 0, 2]], pace: 0.3 } }]] } }); const L = []; for (let i = 0; i < 8; i++) { w.run(1); L.push(w.at(1).map((v) => r(v, 2))); } return { a, b, 길: L, 상처: wounds(w, 2), 달걀: all(w, '달걀').map((o) => [w.T.of(o.k).marks, pos(w, o)]) }; }),
+});

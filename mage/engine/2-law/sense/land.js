@@ -33,10 +33,10 @@ export const make = ({ ground, sky, things, bodies, from }, truth, known) => {
       };
     },
     // [첫 칸, 이어진 수, 물(cm), 높이(cm, 달라졌을 때만)]
-    round: ({ k, t, e, only }) => {
+    round: ({ k, t, e, tiles }) => {
       const L = [],
         lit = new Map();
-      for (const [c, b, z] of from.see.floor(e, t, k, only)) if (z !== 0 && b) lit.set(c, b);
+      for (const [c, b, z] of from.see.floor(e, t, k, tiles)) if (z !== 0 && b) lit.set(c, b);
       for (const c of ground.differs()) {
         const [x, z] = ground.midOf(c);
         /* 물과 파인 데는 바닥 한 칸만 한 것이다 */ if (!catches(dist([x, e[1], z], e), 2, lit.get(at(x, z)) ?? 0)) continue;

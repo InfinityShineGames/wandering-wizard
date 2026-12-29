@@ -12,6 +12,7 @@ import { proofs } from '../../tools/village.mjs';
 import { prove } from '../../tools/check.mjs';
 import { inner, land, man, tub } from './kit.js';
 import { more } from './tools.js';
+import { steady } from './skies.js';
 const root = fileURLToPath(new URL('../..', import.meta.url)),
   tool = root + 'tools/village.mjs',
   box = fs.mkdtempSync(path.join(os.tmpdir(), 'village-')),
@@ -30,7 +31,7 @@ const lay = (name, fake = {}, p = [0, 0, 0], to = box) => {
       ...(/묶/.test(fake.how) ? [{ kind: '장대', at: { p: [0, 0, 0.5] } }, { kind: '장대', at: { p: [0, 0.08, 0.5], q: [0, 0.7071, 0, 0.7071] } }] : []),
     ],
     {},
-    { ...more, kinds: { ...more.kinds, '큰 통': { mat: '나무', holds: 50, opens: 1, parts: tub([0.2, 0.2, 0.2], 0.01) } }, truth: { ...more.truth, 빵: inner(1.2288, 3200, 0.3) } },
+    /* 맨몸으로 한낮 볕에 서면 땀으로 목이 타 하루 종일 물만 마신다. 이 시험은 마을 도구의 것이라 흐리고 따뜻한 데에 둔다 */ { ...more, top: { ...more.top, sky: steady({ cover: 1, wind: 0, air: { day: 26, night: 26 } }) }, kinds: { ...more.kinds, '큰 통': { mat: '나무', holds: 50, opens: 1, parts: tub([0.2, 0.2, 0.2], 0.01) } }, truth: { ...more.truth, 빵: inner(1.2288, 3200, 0.3) } },
   );
   Object.assign(L.known, { fake, faces: [{ name: '가' }] });
   L.truth.people = [man(1, p, { face: 0 })];

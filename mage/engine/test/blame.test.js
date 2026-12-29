@@ -14,7 +14,7 @@ import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
 import { yet } from './yet.js';
 const o = (h) => ({ h, idle: { thirst: [5, 0], cold: [30, 25] }, doubt: 0.5 });
-/* x 는 마신 만큼이나 있은 시간. held 몇 번 겪은 셈인가 */ const by = (key, b, x, held = 30, one = 1) => ({ key, x, b, one, ...(held ? { held, like: 1 } : { n: {} }) });
+/* x 는 마신 만큼이나 있은 시간. held 몇 번 겪은 셈인가 */ const by = (key, b, x, held = 30, one = 1) => ({ key, x, b, one, /* 이런 것 한 번에 느낌이 20쯤 달라지던 사람 */ wide: () => 400, ...(held ? { held, like: 1 } : { n: {} }) });
 /* 저마다 받은 점수: 새로 믿는 것과 앞의 것의 차이에 한 만큼을 곱한다 */ const got = (cues, g, was, now, h) => Object.fromEntries(credit(cues, { [g]: was }, { [g]: now }, o(h)).know.map(([k, , v]) => [k, (v - (cues.find((c) => c.key === k).b[g] ?? 0)) * cues.find((c) => c.key === k).x]));
 /* H 시간을 살리며 돌아볼 때마다 무엇이 몇 점을 받았나 적는다. of(느낌) { off 내다본 것과 어긋난 만큼, all 나눠 받은 것 모두, at(고르기) 그 가운데 이것들이 받은 것 } */ const watch = (w, H) => {
   const R = [],
@@ -63,6 +63,11 @@ test('늘 괜찮던 것도 거듭 다치게 하면 넷째에는 그런 줄 안�
     L.push(c.b.hurt);
   }
   ok.ok(L[0] < 5 && L[3] > 20, L.join());
+});
+// 물음 43. 폭은 겪은 줄들 사이에서 퍼진 만큼이다. 좁은 데서는 조금 온 것을 저절로 그랬으려니 하지만, 크게 온 것은 그 덕으로 배운다
+test('폭이 좁아도 처음 먹은 것에 크게 풀리면 그 덕으로 배운다. 조금 풀린 것은 폭이 넓은 사람보다 덜 배운다', () => {
+  const eat = (wide, v) => -got([{ ...by('처음 먹은 것', {}, 1, 0), wide: () => wide }], 'thirst', 60, 60 - v, 0.2)['처음 먹은 것'];
+  ok.ok(eat(1, 40) > 10 && eat(1, 8) < 0.6 * eat(400, 8), [eat(1, 40), eat(1, 8), eat(400, 8)].join());
 });
 // 검토 73-1: 불을 쥐어 덴 뒤 지나온 나뭇가지(한 시간에 711)와 마(507)를 탓하고 불의 앎은 안 늘었다. 쥐기 앞의 2분까지 쥐고 있던 것으로 세기도 했다
 test('처음 쥔 불에 데면 그 불을 탓한다. 지나온 나뭇가지와 마는 거의 안 탓한다. 아는 불이면 새로 탓할 것이 없다', () => {
@@ -136,7 +141,7 @@ yet('비 오는데 지붕 밑이라 안 추웠으면 그 덕을 안다. 어긋�
   ok.ok(under.off < -5 && under.all < under.off / 2, JSON.stringify(under));
 });
 test('추운 날 처음 입는 옷이라 안 추웠으면 그 옷의 덕을 안다. 겪어 온 하늘이 덜 춥다고 여기는 것보다 많이', () => {
-  const m = sits({ sky: { cover: 1, air: { day: 14, night: 11 } }, clad: ['도롱이'], h: 21, /* 넘길 만큼을 넘어도 놀랄 만큼 쌓이기까지는 돌아보지 않는다 */ H: 2.2, feel: { cold: () => 0 } }).of('cold');
+  const m = sits({ sky: { cover: 1, air: { day: 14, night: 11 } }, clad: ['도롱이'], h: 21, /* 넘길 만큼을 넘어도 놀랄 만큼 쌓이기까지는 돌아보지 않는다. 벗고 있으면 한 시간에 20 추워진다고 아니 두 시간 반쯤이다 */ H: 3, /* 그동안은 가만히 있는다 */ does: [{ act: { do: 'rest' }, for: 3 * 3600 }], feel: { cold: () => 0 } }).of('cold');
   ok.ok(m.at((k) => k[0] === 'c') < 3 * m.at((k) => k[0] === 'p') && m.at((k) => k[0] === 'c') < m.off / 4, JSON.stringify([m.off, m.all, m.at((k) => k[0] === 'c')]));
 });
 test('까닭 모르게 숨이 차오르면 거기 있던 것들을 탓한다. 안 차오르면 아무것도 탓하지 않는다', () => {
@@ -154,6 +159,18 @@ test('삼켜 보니 안 되던 것은 먹어 보려고 쥐지 않는다. 그런 
   const tries = (mut) => sits({ free: 1, mut, h: 9, H: 1.5, body: { hunger: 20 }, first: [0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [1 + i * 0.3, 0, 1] } })) }).did.filter((d) => d.do === 'gulp' && d.act.what.like === '나뭇가지').length,
     [knows, not] = [tries(() => {}), tries((l) => (l.body = l.body.filter((r) => !(r.do === 'gulp' && r.no))))];
   ok.ok(knows === 0 && not > 0, [knows, not].join());
+});
+// 894f7a77 의 하루: 재 위에 1초 누웠던 것을 한 시간 뒤에 온 때와 앓음의 까닭으로 삼아 「나중에」 -342만으로 적었다
+test('잠깐 깔고 누운 것은 그만큼만 배운다. 오래 깔고 누워 그렇게 된 이는 그 자리를 그런 줄 안다. 달라진 것이 없으면 안 배운다', () => {
+  const lies = (sec, up) => {
+      const o = sits({ h: 12, H: 3.2, first: [{ kind: '재', at: { p: [0, 0, 0] } }], feel: { dirt: (t) => 10 + (up * Math.min(t, 10800)) / 3600 }, does: [{ act: { do: 'pose', pose: 'lie' } }, { act: { do: 'rest' }, for: sec }, { act: { do: 'pose', pose: 'stand' } }, { act: { do: 'rest' }, for: 1e5 }] }),
+        /* 재를 깔고 누운 것과 그 나중 */ of = (late) => Object.entries(o.m.know).filter(([k]) => k.startsWith(late + 'u ')).reduce((a, [, e]) => (Math.abs(e.dirt ?? 0) > Math.abs(a) ? e.dirt : a), 0);
+      return [of(''), of('l ')];
+    },
+    [touch, long, calm] = [lies(1, 12), lies(10800, 12), lies(10800, 0)];
+  ok.ok(touch.every((v) => Math.abs(v) < 1), JSON.stringify({ touch, long, calm }));
+  ok.ok(long[0] > 0.5 && long[0] <= 12 && long[0] > 10 * Math.abs(touch[0]), JSON.stringify({ touch, long, calm }));
+  ok.ok(Math.abs(calm[0]) < 0.3 * long[0], JSON.stringify({ touch, long, calm }));
 });
 // V의 하루(12-28 06:39): 불붙은 토막을 11분 쥐고 있으면서 「볼일을 보면 다친다」를 배웠다
 test('여럿 곁에 있었으면 있는 만큼 센다. 내다볼 때 있는 것마다 더하는 것과 같은 자다', () => {
@@ -196,9 +213,9 @@ test('놓으려던 데에 안 놓였으면 그 자리는 안 되는 데로 안�
 });
 // 검토 74-6 · 75-1. 한 번 삼킨 것이 끝에 남기는 것과 잠깐 왔다 도로 풀리는 것은 한 겪음이다
 const swallows = (r, like) => r.did.filter((d) => d.do === 'gulp' && d.n > 0 && (d.act.what.in ?? d.act.what.like) === like).length;
-/* 스무 분마다 하나씩 네 번 먹고, 그 뒤로는 제가 고른다. low 먹고 나서 고픈 만큼, then 그 뒤에 고픈 만큼 */ const meals = (low, then) => {
+/* 볼일은 안 마렵다: 둘레 0.5m의 마에 오줌이 묻으면 낯선 것이 되어 먹은 덕이 아니라 냄새를 잰다. 스무 분마다 하나씩 네 번 먹고, 그 뒤로는 제가 고른다. low 먹고 나서 고픈 만큼, then 그 뒤에 고픈 만큼 */ const meals = (low, then) => {
   const at = (i) => [0.5 * Math.cos(i / 2), 0, 0.5 * Math.sin(i / 2)];
-  return sits({ h: 9, H: 3, first: Array.from({ length: 12 }, (_, i) => ({ kind: '마', at: { p: at(i) } })), feel: { hunger: (t, s) => (t >= 5400 ? then : s < 900 ? low : 25), thirst: () => 0, cold: () => 0 }, does: Array.from({ length: 4 }, (_, i) => [{ act: { do: 'join', how: 'grip', what: { p: at(i), like: '마' }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: '마' }, n: 1 } }, { act: { do: 'rest' }, for: 1020 }]) });
+  return sits({ h: 9, H: 3, first: Array.from({ length: 12 }, (_, i) => ({ kind: '마', at: { p: at(i) } })), feel: { hunger: (t, s) => (t >= 5400 ? then : s < 900 ? low : 25), thirst: () => 0, cold: () => 0, full: () => 0 }, does: Array.from({ length: 4 }, (_, i) => [{ act: { do: 'join', how: 'grip', what: { p: at(i), like: '마' }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: '마' }, n: 1 } }, { act: { do: 'rest' }, for: 1020 }]) });
 };
 test('덜 고플 때 거듭 먹어 덜 가셨어도, 먹으면 더 배고파지는 줄로 알지 않는다. 많이 고프면 먹는다', () => {
   const ate = [12.5, 0].map((low) => swallows(meals(low, 62.5), '마') - 4);
