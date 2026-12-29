@@ -220,7 +220,7 @@ export const make = (C, X, R, B) => {
     const E = new Float64Array(keys(m).K.length);
     for (const [k, a, g] of own.split(',').map((q) => q.split(' ')))
       if (k === 'n') pull(m, +a, +g, E, 1);
-      else if (k === 'u' || k === 'o') add(m, E, later(m, k + ' ' + A.same(+a), laidOn(m, +a, k === 'u' ? 'under' : 'over') ?? {}));
+      /* 깔거나 덮은 것은 몸에 닿아 있기도 하다. 그것이 닿은 몸에 하는 것도 그것의 덕이다 */ else if ((k === 'u' || k === 'o') && (pull(m, +a, 0, E, 1), 1)) add(m, E, later(m, k + ' ' + A.same(+a), laidOn(m, +a, k === 'u' ? 'under' : 'over') ?? {}));
       else if (k === 'c') add(m, E, clad(m, +a));
     return E;
   }, 'lies');
