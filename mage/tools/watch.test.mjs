@@ -448,6 +448,8 @@ test('묶음마다 검토 한 번: 보고까지 한 엔진만 줄기에 든다. 
   assert.equal(ask(a), 'null null');
   log([{ ...done(1, a), start: Date.now() - 9e7 }]);
   assert.equal(ask(a), '1 null');
+  /* 넣으면 안 된다는 답이면 보고했어도 못 든다 */ assert.equal(spawnSync(process.execPath, ['tools/pulse.mjs', 'refused', '1', '하루가 열한 배 느리다'], { cwd: M, env, encoding: 'utf8' }).status, 0);
+  assert.equal(ask(a), 'null null');
   assert.equal(ask(next()), 'null null');
 });
 test('중간 보고: 30분이 넘으면 안 기다려 주고 45분이 넘으면 막힌다. 적으면 풀린다', () => {
