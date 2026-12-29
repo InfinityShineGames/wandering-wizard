@@ -1,5 +1,5 @@
 // 눈. 둘레의 바닥과 물건과 사람. 크기와 밝기와 막힌 것이 무엇이 보이는지를 정한다
-import { soon } from '../../0-kernel/meet.js';
+import { strikes } from '../../0-kernel/meet.js';
 import { spin } from '../../0-kernel/shape.js';
 import { girth, FLAIL } from '../../0-kernel/body.js';
 import { eyeOf } from '../../0-kernel/arm.js';
@@ -17,7 +17,7 @@ const ahead = (q) => {
   const v = spin(q, [0, 0, 1]);
   return [v[0], v[2]];
 };
-export const needs = { read: ['things.of', 'things.at', 'things.ways', 'things.pose', 'things.held', 'things.worn', 'things.form', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first', 'from.find', 'from.mark', 'from.above', 'from.float', 'ground.level', 'ground.y'] };
+export const needs = { read: ['things.of', 'things.at', 'things.ways', 'things.pose', 'things.held', 'things.worn', 'things.form', 'things.boxes', 'things.kg', 'bodies.of', 'bodies.all', 'from.see', 'from.first', 'from.find', 'from.mark', 'from.above', 'from.float', 'ground.level', 'ground.y'] };
 export const make = ({ things, bodies, ground, from }, truth, known, X) => {
   const { see, first } = from;
   // 물에 든 모습: 바닥에서 떠 있나, 입까지 잠겼나. 버티기 힘들면 허우적거린다
@@ -39,32 +39,42 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
   const pace = (k, t) => {
     const a = things.at(k, t - 1).p,
       b = things.at(k, t).p;
-    return things.of(k).at.way ? [b[0] - a[0], b[2] - a[2]] : [0, 0];
+    return things.of(k).at.way ? [b[0] - a[0], b[1] - a[1], b[2] - a[2]] : [0, 0, 0];
+  };
+  // 어디쯤에서 어디까지 차지하나. 몸도 물건도 같다: 가운데와 옆으로 뻗은 만큼과 밑과 위
+  const bulk = (k, t) => {
+    const w = things.at(k, t),
+      q = bodies.of(k),
+      B = things.boxes(k, t);
+    return { p: [w.p[0], w.p[2]], v: pace(k, t), r: q ? girth(q.tall, things.kg(k)) : things.form(k).wide / 2, span: [Math.min(...B.map((b) => b.c[1] - b.e[1])), Math.max(...B.map((b) => b.c[1] + b.e[1]))] };
   };
   return {
-    near: ({ k, t, w, e, sl }) => {
+    near: ({ k, t, w, e, sl, bow, L: v0 }) => {
       const movers = [],
-        my = pace(k, t),
-        mine = girth(bodies.of(k).tall, things.kg(k));
+        me = { e, t, bow, k, L: v0 };
+      let my = null;
       if (!sl)
-        for (const q of bodies.all()) {
-          if (q.k === k) continue;
-          const at = things.at(q.k, t).p,
+        for (const i of new Set([...bodies.all().map((q) => q.k), ...things.ways()])) {
+          if (i === k) continue;
+          const a = things.at(i, t),
+            at = a.p,
             d = dist(at, w.p);
           if (d > WATCH) continue;
-          const v = pace(q.k, t),
-            f = ahead(things.at(q.k, t).q),
-            his = girth(q.tall, things.kg(q.k)),
+          my ??= bulk(k, t);
+          const q = bodies.of(i),
+            his = bulk(i, t),
+            v = [his.v[0], his.v[2]],
+            f = ahead(a.q),
             x = w.p[0] - at[0],
             z = w.p[2] - at[2],
             n = Math.sqrt(x * x + z * z),
             toward = x * f[0] + z * f[1] > 0.5 * n,
             step = Math.sqrt(v[0] * v[0] + v[1] * v[1]),
-            /* 코앞에서 나를 보고 발을 떼려는데 못 나아가거나 비키기를 기다린다. 또는 몸이 맞닿은 채 그런다. 지나가려는 사람이다 */ face = Math.abs(w.p[1] - at[1]) < 1 && ((n < CLOSE && toward && step < 0.1 && (!!q.feet || !!q.hands?.list[q.hands.i].queue)) || (n < mine + his + TOUCH && (!!q.feet || toward))),
-            s = face ? 0 : soon({ p: [w.p[0], w.p[2]], v: my, r: mine }, { p: [at[0], at[2]], v, r: his }, AHEAD);
-          /* 움직이는 것과 내 길에 서 있는 것 */ if (s === null && !things.of(q.k).at.way) continue;
-          const o = body(e, q, t, k);
-          if (o) movers.push({ ...X.face(q, o.d, o.b), p: place(at, o.d), v: v.map(r2), ...(face ? { dir: f.map(r2) } : {}), ...(s === null ? {} : { soon: Math.ceil(s) }), d });
+            /* 코앞에서 나를 보고 발을 떼려는데 못 나아가거나 비키기를 기다린다. 또는 몸이 맞닿은 채 그런다. 지나가려는 사람이다 */ face = !!q && Math.abs(w.p[1] - at[1]) < 1 && ((n < CLOSE && toward && step < 0.1 && (!!q.feet || !!q.hands?.list[q.hands.i].queue)) || (n < my.r + his.r + TOUCH && (!!q.feet || toward))),
+            s = face ? 0 : strikes(my, his, AHEAD);
+          /* 움직이는 것과 내 길에 서 있는 것 */ if (s === null && !things.of(i).at.way) continue;
+          const o = q ? body(e, q, t, k) : see.sees(e, i, t, k);
+          if (o) movers.push({ ...(q ? X.face(q, o.d, o.b) : X.whole(things.of(i), me)), p: place(at, d), v: v.map(r2), ...(face ? { dir: f.map(r2) } : {}), ...(s === null ? {} : { soon: Math.ceil(s) }), d });
         }
       return { movers: movers.sort((a, b) => a.d - b.d).map(({ d, ...o }) => o), light: r2(see.lit(e, t, k)) };
     },
