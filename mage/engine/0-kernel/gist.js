@@ -34,7 +34,7 @@ export const place = (p, d) => ((g) => [Math.round(Math.round(p[0] / g) * g * 10
 export const same = (old, now, d) => ((g) => Math.abs(old[0] - now[0]) <= g * 0.52 && Math.abs(old[2] - now[2]) <= g * 0.52 && Math.abs(old[1] - now[1]) < 0.03)(notch(d));
 // 제 몸의 느낌 0 ~ 100. 견딜 수 있는 끝까지를 한 줄로 놓고 짚게 하면 13쯤 달라야 달라진 줄 알고, 그 폭은 약할 때나 셀 때나 같다(아픔을 짚은 것: Todd 외 1996 · Kelly 2001). 여덟 칸으로 둔다
 // 첫 칸의 반에 못 미치면 못 느끼고, 끝 칸의 반을 넘으면 더는 못 견디는 것으로 느낀다
-const STEP = 12.5;
+export const STEP = 12.5;
 /* 그 칸 안의 어긋남. 이만큼 안 다른 것은 다른 줄 모른다 */ export const DULL = STEP / 2;
 export const feel = (x) => Math.round(Math.max(0, Math.min(100, x)) / STEP) * STEP;
 /* 셈의 끝자리와 둥글린 만큼 */ const EDGE = 1.02;
