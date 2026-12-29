@@ -24,9 +24,8 @@ export const level = (q, air) => {
 export const depth = (lead, dens, c) => sqrt((lead * SOAK) / (dens * c));
 // 흐르는 것은 찬 쪽이 내려앉아 섞인다. 끈끈한 만큼 얇은 켜는 못 돈다. 그 켜의 두께(m): 부력이 끈끈함과 번짐을 1708배 이기는 데(Rayleigh). visc 걸쭉함(Pa·s), 없으면 흐르지 않거나 알갱이라 안 섞인다. 1도 차이로, 불어나는 몫은 물의 2e-4 로 센다
 export const stills = (m) => (m.visc === undefined ? Infinity : cbrt((1708 * m.visc * m.lead) / (9.8 * 2e-4 * m.dens * m.dens * m.c)));
-// 두께 ÷ 빠르기를 더한 R 을 맞닿아 지나는 몫 · 떨어져 가린 것을 지나 그 뒤로 나오는 몫: 얇은 가리개도 받은 빛의 반은 도로 내준다
-export const touching = (R) => 1 / (1 + HOT * R),
-  behind = (R) => 1 / (2 + HOT * R);
+// 두께 ÷ 빠르기를 더한 R 을 맞닿아 지나는 몫
+export const touching = (R) => 1 / (1 + HOT * R);
 // 잔 빈틈을 지나 드는 공기의 몫. 트인 겉에는 0.01m/s 로 들고, 빈틈으로는 뜨거운 공기 속의 6.7e-5㎡/s 로 번진다. d 는 두께(m)를 빈틈의 1.5제곱으로 나눈 것이다(Bruggeman)
 export const seeps = (d) => 1 / (1 + 150 * d);
 // 불길이 닿는 높이(m). 세기의 0.4 제곱쯤

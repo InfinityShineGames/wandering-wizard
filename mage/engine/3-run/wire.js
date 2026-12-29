@@ -112,7 +112,7 @@ export const wire = (land, { seed, strict }) => {
     cloak = cloakOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, known, truth }),
     bonds = bondsOf({ things: T, bodies: own.bodies.read, time: own.time.read, ground: own.ground.read, dug: () => own.ground.rev('floor') + ' ' + own.joins.rev(), cloak, wind: (k) => breeze.on(k).v }),
     /* 공기를 데우고 식히고 미는 것이 바뀐 판: 물건 · 불 · 몸 · 하늘 */ stir = () => `${own.things.rev('place')} ${own.fire.rev()} ${own.bodies.rev()} ${own.sky.rev()}`,
-    burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, blocks: S.blocks, rev: S.rev, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak, stir, used: (p) => room.holds(p, own.time.read.now())?.used ?? 0 }),
+    burn = burnOf({ things: { ...T, rev: () => own.things.rev('place') }, bodies: own.bodies.read, fire: { ...own.fire.read, rev: own.fire.rev }, time: own.time.read, sky: own.sky.read, breeze, ground: own.ground.read, known, truth, inner: { of: (k) => hold.inner(k), spot: (k, c) => hold.spot(k, c) }, cloak, stir, used: (p) => room.holds(p, own.time.read.now())?.used ?? 0, between: amid }),
     clear = (a, b) => !between(S.blocks(), a, b),
     room = roomOf({ things: T, bodies: own.bodies.read, sky: own.sky.read, ground: own.ground.read, cells, airs: own.airs.read, blocks: S.blocks, rev: S.rev, breeze, burn, stir, cloak, soil: cloak.earth, known }),
     // 문을 지나는 공기가 스치던 바람에 얹힌다

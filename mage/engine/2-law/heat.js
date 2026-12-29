@@ -20,8 +20,7 @@ const LEAST = 1e-3,
   /* 겉과 속 사이로 번지는 가장 느린 물결: π²/4 */ WAVE = 2.47,
   WET = 0.1,
   /* 이보다 센 불만 땅을 말린다(W). 옛 엔진의 값 */ BAKE = 2500,
-  /* 불이 데우는 겉은 한쪽이다 · 물건 하나가 불의 열 가운데 받는 몫의 끝: 재래식 화덕의 효율 1 ~ 3할 */ SIDE = 0.5,
-  TAKES = 0.3,
+  /* 불이 데우는 겉은 한쪽이다 */ SIDE = 0.5,
   /* 이보다 뜨거운 것은 보이는 것까지 데운다(도) · 거기까지의 거리(m) */ GLOWS = 60,
   SEES = 2,
   /* 겉으로 드나드는 열(W/㎡·도) · 마른 껍질이 열을 옮기는 빠르기(W/m·도). 빵 껍질과 마른 나무의 값 사이. 잠정 */ FACE = 35,
@@ -65,8 +64,7 @@ export const make = (read, submit, truth, known) => {
       p = things.at(h, t).p,
       R = from.burn.rind(o.k),
       L = all(o),
-      x = from.burn.warmth(p, things.form(h).reach, h, things.boxes(h, t)),
-      /* 큰 것은 겉의 데마다 받는 만큼을 더한다. 작은 것은 가장 가까운 겉이 받는 만큼이 통째의 것이다 */ G = R.part < 1 && x.fire > 0 && things.still(o.k) && !bodies.of(o.k) ? from.mantle.lit(o.k) : null,
+      /* 불과 달궈진 것에서 받는 열은 겉의 데마다 받는 만큼을 더한 것이다. 입거나 진 것은 그 몸의 겉이 받는 만큼을 쬔다 */ x = from.mantle.lit(h),
       Ri = from.bonds.half(o.k),
       /* 놓여 있으면 제 겉이 만나는 바람과 하늘과 땅과 물을, 딸려 있으면 그 몸이 있는 데의 공기를 만난다 */ w = things.still(o.k) || o.at.way ? from.mantle.skin(o.k) : from.mantle.held(o.k);
     /* 담긴 것과 그릇은 저마다 지닌 열을 합쳐 한 온도가 된다 */ const c = [R.C, ...L.slice(1).map((y) => things.warmth(y.k) - deep(y))],
@@ -88,8 +86,8 @@ export const make = (read, submit, truth, known) => {
       self: w.self,
       sea: w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [],
       E: [...(w.soil.S > 1e-9 ? [[w.soil.S / (Ri + w.soil.R + from.mantle.EARTH), w.earth]] : []), ...(w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [])],
-      W: bodies.of(o.k) ? (w.Q ?? 0) : G ? G.W : Math.min(x.fire * /* 불길은 드러난 데에만 닿는다 */ Math.min(R.A * R.part, w.open) * SIDE, TAKES * x.all),
-      /* 불 쪽인 겉의 몫 */ lit: bodies.of(o.k) ? (w.Q > 0 && w.lit ? w.lit / R.A : 1) : G ? Math.max(1e-3, Math.min(1, G.lit / R.A)) : R.part,
+      W: bodies.of(o.k) ? (w.Q ?? 0) : h === o.k ? x.W : 0,
+      /* 불 쪽인 겉의 몫 */ lit: bodies.of(o.k) ? (w.Q > 0 && w.lit ? w.lit / R.A : 1) : R.part < 1 && x.W > 0 && h === o.k ? Math.max(1e-3, Math.min(1, x.lit / R.A)) : R.part,
       /* 불을 쬐는 동안은 불 쪽이 도로 안 젖는다(W/㎡). 잠정 */ warms: x.q * SIDE > 24,
     };
   };
@@ -131,7 +129,11 @@ export const make = (read, submit, truth, known) => {
       add = (k) => k !== null && fast.add(k);
     for (const o of things.all()) if (Math.abs(o.s.heat - air) > FAST || Math.abs((o.s.core ?? air) - air) > FAST) add(root(o));
     /* 섞이고 옮겨져 언 채 따뜻하거나 녹은 채 찬 것은 곧 제 온도를 찾는다 */ for (const o of things.all()) if (o.s.thaw && things.thaws(o.k).some((q) => Math.abs(o.s.heat - q.at) * (o.s.heat > q.at ? q.J - q.in : q.in) > things.warmth(o.k))) add(root(o));
-    /* 불이 그만큼 데울 것(겉 1㎡ 가 1도에 12W 를 내준다) */ for (const f of from.burn.fires()) for (const o of things.near(f.p, SEES, t)) if (from.burn.warmth(things.at(o.k, t).p, things.form(o.k).reach, o.k, things.boxes(o.k, t)).q > (12 / SIDE) * FAST) add(root(o));
+    /* 불이 그만큼 데울 것(겉 1㎡ 가 1도에 12W 를 내준다) */ for (const f of from.burn.fires())
+      for (const o of things.near(f.p, SEES, t)) {
+        const k = root(o);
+        if (k !== null && !fast.has(k) && from.mantle.lit(things.of(k).at.worn ?? things.of(k).at.back ?? k).q > (12 / SIDE) * FAST) fast.add(k);
+      }
     for (const k of [...fast]) for (const x of from.bonds.of(k)) add(root(things.of(x.k)));
     /* 입은 것은 그 몸과 한 길로 이어져 있다 */ for (const b of bodies.all()) if (fast.has(b.k)) for (const o of from.cloak.layers(b.k)) fast.add(o.k);
     const all = things.all().filter((o) => root(o) === o.k).map((o) => o.k).sort((a, b) => a - b);

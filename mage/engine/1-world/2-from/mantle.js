@@ -63,8 +63,16 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     }
     return { A: V.A, open: open + bonds.drafts(k), air, hc, /* 볕도 밤의 식음도 하늘을 보는 만큼이다. 멀리서 덮은 것(지붕, 나무)은 그만큼 가린다 */ W: (sun && face > 0 ? sun * face * clear(k, D, face) * eats(k) : 0) + up * (1 - covers(top)) * (dome * eats(k) - night(air)), ...(bodies.of(k) ? ((q) => ({ Q: q.W, lit: q.lit }))(lit(k)) : { Q: 0 }), soil: V.soil, earth: earth(), sea, self: V.self };
   };
-  // 놓여 있는 k 의 드러난 겉이 불과 달궈진 것에서 받는 열 { W 다 더한 것, lit 그 열을 받는 넓이 }. 겉의 데마다 저쪽을 마주 보는 만큼(비스듬하면 덜) 받는다. 산 몸이든 숨진 몸이든 돌이든 같다
+  // k 의 드러난 겉이 불과 달궈진 것에서 받는 열 { W 다 더한 것, lit 그 열을 받는 넓이, q 가장 많이 받는 데가 받는 열(W/㎡), by 거기에 가장 많이 준 것 }. 겉의 데마다 저쪽을 마주 보는 만큼(비스듬하면 덜) 받는다. 산 몸이든 숨진 몸이든 돌이든, 놓였든 쥐었든 같다
+  // 같은 때에 여럿이 물으므로 불과 달궈진 것의 목록이 그대로인 동안 붙들어 둔다. 때가 가거나 무엇이 옮겨지면 목록이 새것이다. 저장하지 않는다
+  let LIT = { F: null, H: null, M: new Map() };
   const lit = (k) => {
+    const fires = burn.fires(),
+      hots = burn.hots();
+    if (LIT.F !== fires || LIT.H !== hots) LIT = { F: fires, H: hots, M: new Map() };
+    return LIT.M.get(k) ?? LIT.M.set(k, glare(k, [...fires, ...hots])).get(k);
+  };
+  const glare = (k, all) => {
     const p = things.at(k, time.now()).p,
       f = things.form(k),
       mid = [p[0], p[1] + (f.lo[1] + f.hi[1]) / 2, p[2]],
@@ -77,36 +85,41 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       full = (f, r) => ((f.W ?? 0) + (f.P ?? 0)) / (12.57 * r * r),
       F = [],
       G = [];
-    for (const f of [...burn.fires(), ...burn.hots()]) {
+    for (const f of all) {
       if (f.k === k) continue;
       const { r, to } = sees(f, mid),
         q = full(f, Math.max(0.01, r - half));
       if (q > FAINT) F.push(f);
       else if (q > 1) G.push({ f, to, q: burn.gives(f, mid, 0, k) });
     }
-    if (!F.length && !G.length) return { W: 0, lit: 0 };
     let W = 0,
-      Q = 0;
-    for (const { a, n, S } of bonds.view(k).open) {
-      let q = 0,
-        peak = -273;
-      for (const f of F) {
-        const { r, to } = sees(f, a),
-          face = to ? to[0] * n[0] + to[1] * n[1] + to[2] * n[2] : 1;
-        if (face > 0 && full(f, r) > 1) {
-          q += face * burn.gives(f, a, 0, k);
+      Q = 0,
+      top = 0,
+      by = 0;
+    if (F.length || G.length)
+      for (const { a, n, S } of bonds.view(k).open) {
+        let q = 0,
+          peak = -273,
+          most = 0,
+          from = 0;
+        const got = (v, f) => {
+          if (!(v > 0)) return;
+          q += v;
           peak = Math.max(peak, burn.hottest(f));
+          if (v > most) (most = v), (from = f.k);
+        };
+        for (const f of F) {
+          const { r, to } = sees(f, a),
+            face = to ? to[0] * n[0] + to[1] * n[1] + to[2] * n[2] : 1;
+          if (face > 0 && full(f, r) > 1) got(face * burn.gives(f, a, 0, k), f);
         }
+        for (const g of G) got((g.to[0] * n[0] + g.to[1] * n[1] + g.to[2] * n[2]) * g.q, g.f);
+        /* 여럿에 둘러싸여도 가장 뜨거운 것의 겉이 내는 것보다 더는 못 받는다 */ if (q > 0) q = Math.min(q, loses(peak, sky.air(time.now())));
+        W += S * q;
+        Q += S * q * q;
+        if (q > top) (top = q), (by = from);
       }
-      for (const g of G) {
-        const face = g.to[0] * n[0] + g.to[1] * n[1] + g.to[2] * n[2];
-        if (face > 0) (q += face * g.q), (peak = Math.max(peak, burn.hottest(g.f)));
-      }
-      /* 여럿에 둘러싸여도 가장 뜨거운 것의 겉이 내는 것보다 더는 못 받는다 */ if (q > 0) q = Math.min(q, loses(peak, sky.air(time.now())));
-      W += S * q;
-      Q += S * q * q;
-    }
-    return { W, lit: Q > 0 ? (W * W) / Q : 0 };
+    return { W, lit: Q > 0 ? (W * W) / Q : 0, q: top, by };
   };
   // 몸에 딸린 것(쥐고 지고 입은 것)의 드러난 겉. 그 몸이 있는 데의 공기를 만나고, 물에 잠긴 만큼은 물을 만난다. skin 과 같은 꼴이다
   const held = (k) => {
