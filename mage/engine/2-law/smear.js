@@ -1,7 +1,7 @@
 // 묻고 씻긴다. 젖고 무른 것이 닿으면 겉에 한 켜가 옮아 붙고, 묻은 것은 닿은 것과 나눠 가지고, 물에 잠기면 떨어진다. 마르면 안 옮는다
 // 무엇이 묻었는지도 누구에게 묻었는지도 묻지 않는다: 물기와 알갱이와 닿은 넓이뿐이다
 export const needs = {
-  read: ['things.of', 'things.all', 'things.at', 'things.kg', 'things.form', 'things.grain', 'things.soaked', 'things.still', 'things.worn', 'things.visc', 'time.now', 'ground.cellOf', 'ground.damp', 'ground.runny', 'from.bonds', 'from.smears', 'from.sunk'],
+  read: ['things.of', 'things.all', 'things.at', 'things.kg', 'things.form', 'things.grain', 'things.soaked', 'things.still', 'things.worn', 'things.visc', 'time.now', 'ground.cellOf', 'ground.damp', 'ground.runny', 'from.bonds', 'from.smears', 'from.sunk', 'from.mantle'],
   submit: ['things.move', 'things.gain', 'things.lose', 'ground.feed'],
   on: ['things.place'],
 };
@@ -22,7 +22,7 @@ export const make = (read, submit, truth, known) => {
           p = S && SOIL && things.at(h, time.now()).p,
           c = p ? ground.cellOf(p[0], p[2]) : -1,
           n = c < 0 ? 0 : S * smears.film(SOIL, truth.mats[truth.ground.mat].grain, ground.runny(c) ? 1 : ground.damp(c), wet(h)) - smears.on(h);
-        if (n > LEAST) submit([['things.gain', { kind: SOIL, n, s: {} }, { smear: h }, truth.why.soil]], h);
+        if (n > LEAST) submit([['things.gain', { kind: SOIL, n, s: { heat: from.mantle.earth() } }, { smear: h }, truth.why.soil]], h);
       }
   };
   return {

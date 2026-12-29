@@ -158,5 +158,5 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     for (const x of T) if (!palm.includes(x)) L.push({ k: x.k, S: x.S, R: x.R + bonds.half(x.k), T: temp(x) });
     return L;
   };
-  return { around, glow, skin, held, lit, split, spot, ways, EARTH, WATER };
+  return { earth, around, glow, skin, held, lit, split, spot, ways, EARTH, WATER };
 };

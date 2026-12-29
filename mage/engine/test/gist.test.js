@@ -3,11 +3,12 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { feel, gist, PLAIN } from '../0-kernel/gist.js';
+import { layer } from '../1-world/2-from/smears.js';
 import { credit, shocked } from '../2-mind/credit.js';
 import { man, rest, tub } from './kit.js';
 import { scene } from './kit4.js';
 import { live, yard } from './yard.js';
-const kinds = { 독: { mat: '나무', holds: 30, opens: 1, parts: tub([0.2, 0.2, 0.2], 0.01) }, 궤: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] }, 콩알: { mat: '날것', parts: [{ block: [0, 0.03, 0], h: [0.03, 0.03, 0.03] }] } },
+const kinds = { 흙: { mat: '흙', flows: 1, fill: 0.75 }, 독: { mat: '나무', holds: 30, opens: 1, parts: tub([0.2, 0.2, 0.2], 0.01) }, 궤: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] }, 콩알: { mat: '날것', parts: [{ block: [0, 0.03, 0], h: [0.03, 0.03, 0.03] }] } },
   put = (w, kind) => w.T.all().find((o) => o.kind === kind).k,
   /* 한 자리에 물독, 콩, 궤, 앉은 이웃. set 이 진실을 바꾸고, 건너간 것 모두를 글로 */ all = (set, x = {}) => {
     const w = scene(
@@ -32,6 +33,7 @@ const kinds = { 독: { mat: '나무', holds: 30, opens: 1, parts: tub([0.2, 0.2,
       d = g === 'hunger' ? '당' : '물';
     for (let i = 0; i < 400 && f() < a + n; i++) w.own.things.do.turn(k, { of: { [d]: -0.0004 * Math.max(1, n) } });
   },
+  /* 때는 살에 묻은 흙이다. 느낌 n 이 될 만큼 묻힌다(몸은 처음에 깨끗하다) */ soil = (n) => (w, k) => w.own.things.do.gain({ kind: '흙', n: layer(n) * w.bench.from.smears.area(k), s: { heat: w.T.of(k).s.heat } }, { smear: k }, 1234567),
   turn = (kind, s) => (w) => w.own.things.do.turn(put(w, kind), s),
   tell = (n) => (w) => w.own.news.do.put({ t: w.own.time.read.now(), loud: 0, ...n(w) }),
   fell = (z) => tell(() => ({ kind: 'event', p: [0, 0, z], what: { like: '궤', n: 1, fell: 1 } })),
@@ -39,7 +41,8 @@ const kinds = { 독: { mat: '나무', holds: 30, opens: 1, parts: tub([0.2, 0.2,
   /* 이웃이 여기 앉아 있다 */ walk = (z) => (w) => ((o) => w.own.things.do.move(o.k, 1, o.at, { ...o.at, p: [0.4, 0, z] }, 0))(w.T.of(w.k(2))),
   /* [무엇, 못 가를 만큼, 가를 만큼, 아직이면 그 까닭, 견줄 처음] */ CASES = [
     ...['hunger', 'thirst'].map((g) => ['몸의 느낌 ' + g, sap(g)(0.1), sap(g)(20)]),
-    ...['tired', 'dirt'].map((g) => ['몸의 느낌 ' + g, need(g)(0.1), need(g)(20)]),
+    ['몸의 느낌 tired', need('tired')(0.1), need('tired')(20)],
+    ['몸의 느낌 dirt', soil(0.1), soil(20)],
     ['상처', (w, k) => w.own.bodies.do.hurt(k, '팔', 40.4), (w, k) => w.own.bodies.do.hurt(k, '팔', 80), null, (w, k) => w.own.bodies.do.hurt(k, '팔', 40)],
     ['앓음', (w, k) => w.own.bodies.do.ail(k, 0.4), (w, k) => w.own.bodies.do.ail(k, 40)],
     ['제 몸의 젖은 만큼', (w, k) => w.own.things.do.turn(k, { wet: 0.02 }), (w, k) => w.own.things.do.turn(k, { wet: 0.6 })],

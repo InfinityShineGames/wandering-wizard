@@ -282,6 +282,20 @@ test('흙 묻은 옷을 물에 담그면 흙이 물로 가고, 물이 없으면 
   ok.ok(run(1) < 0.002, String(run(1)));
   near(run(0), 0.02);
 });
+test('땅에서 묻은 흙은 그때의 공기가 아니라 땅의 온도로 묻는다', () => {
+  const run = (night, day) => {
+    const w = live(yard('brook', { air: { night, day }, kinds: { 널: [{ mat: '나무', parts: [{ block: [0, 0.05, 0], h: [0.2, 0.05, 0.2] }] }, { rub: 0.6 }] }, first: [{ kind: '널', at: { p: [0, 0, 0] }, s: { wet: 1 } }] }), { plans: {} }),
+      k = w.all('널')[0].k;
+    w.run(0.01);
+    const o = w.T.of(k);
+    w.bench.sub.submit([['things.move', k, 1, o.at, { ...o.at, p: [0.5, 0, 0] }]]);
+    w.run(0.01);
+    const L = w.T.kept(k).filter((q) => q.at.smear === k);
+    ok.equal(L.length, 1, '장면이 틀렸다: 묻은 것이 없다');
+    return L[0].s.heat;
+  };
+  /* 옛 셈은 그때의 공기를 받아 30 · 20 · 10이었다 */ ok.deepEqual([run(10, 30), run(20, 20), run(0, 10)], [20, 20, 5]);
+});
 test('이 빠진 날은 달궈 쇠를 덧대 두드려야 도로 선다. 차가우면 아무리 쳐도 안 된다', () => {
   const run = (heat) => {
     const w = live(yard('sky', { first: [/* 눕힌 도끼. 쇠를 자루 끝에 대는 까닭: 만드는 법이 「곁」을 날이 아니라 물건의 원점에서 잰다(고칠 것, 1-world/2-from/turns.js) */ { kind: '도끼', at: { p: [0, 0.018, 0], q: [0, 0, 0.7071067811865476, 0.7071067811865476] }, marks: { chip: 1 } }, { kind: '쇠', at: { p: [0.12, 0, 0.1] } }] }), { plans: {} });
