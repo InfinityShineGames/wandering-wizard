@@ -155,7 +155,7 @@ export const make = (C, W, X, R, B, F) => {
     const rest = { act: { do: 'rest' }, for: sec },
       h = o.wrap ? m.self.hands.findIndex((q) => kin(q) === o.wrap.kin) : -1,
       on = o.wrap && m.self.pose === 'lie' && gap(o.wrap.p, m.self.p) < 0.8;
-    if (o.wrap && h < 0 && !on) return taken(m, o.wrap.s, 1, (q) => stay(q, o, sec));
+    if (o.wrap && h < 0 && !on) return taken(m, o.wrap.s, 1, (q) => /* 쥐고 나면 덮을 것은 쥔 그것이다. 그사이 딴것이 될 줄 알았어도 */ stay(q, { ...o, wrap: { ...o.wrap, kin: kin(q.self.hands[0]) } }, sec));
     const cover = h >= 0 ? [{ act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: [m.self.p[0], m.self.p[1] + 0.3, m.self.p[2]] } } }] : [];
     /* 한 걸음 안이라도 거기가 여기와 다르면(shift) 비켜야 그리 된다 */ if (m.self.pose === o.pose && ((!o.shift && gap(m.self.p, o.p) < 0.6) || o.p === m.self.p)) return [...cover, rest];
     if (o.bed) {
