@@ -88,6 +88,18 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
     }
     return best;
   };
+  // 그 바닥 칸으로 가는 눈길 [{ c 층까지의 칸, p, d, sky 눈에 차지하는 넓이, till }]. 눈이 못 미치면 없다
+  const tiles = (eye, c) => {
+    const [x, z] = mid(c),
+      g = ground.y(x, z),
+      tile = (c, y) => {
+        const p = [x, y + 0.05, z],
+          d = Math.max(0.2, gap(p, eye));
+        return { c, p, d, sky: (CELL * CELL * Math.abs(eye[1] - p[1])) / (d * d * d), till: 0.999 };
+      };
+    return g === null || (x - eye[0]) * (x - eye[0]) + (z - eye[2]) * (z - eye[2]) >= FAR * FAR ? [] : [tile(c, g), ...[...decks(c)].map(([s, h]) => tile(c + NN * s, h))];
+  };
+  const open = (o) => o.s && CELL * Math.sqrt(o.s) > NEED * o.d;
   // 제 눈의 자리에서 멈춰 있는 것만으로 센 것 { cells 보이는 바닥 칸, lit 밝기를 아는 칸, items [{ i, wide, P 점마다 { p, d, s 남는 몫 } }] }. 처음 표의 것은 표의 자리로 세므로, 그사이 들렸다 돌아와도 같다
   const fixed = (eye, who) => {
     const key = who + ' ' + eye.join(),
@@ -118,20 +130,8 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
       R = Math.ceil(FAR / CELL),
       c0 = cellAt(eye[0], eye[2]),
       i0 = c0 % N,
-      j0 = Math.floor(c0 / N),
-      /* 바닥 한 칸이 눈에 차지하는 넓이 */ tile = (c, p) => {
-        const d = Math.max(0.2, gap(p, eye));
-        rays.push({ c, p, d, sky: (CELL * CELL * Math.abs(eye[1] - p[1])) / (d * d * d), till: 0.999 });
-      };
-    for (let j = Math.max(0, j0 - R); j <= Math.min(N - 1, j0 + R); j++)
-      for (let i = Math.max(0, i0 - R); i <= Math.min(N - 1, i0 + R); i++) {
-        const c = j * N + i,
-          [x, z] = mid(c),
-          g = ground.y(x, z);
-        if (g === null || (x - eye[0]) * (x - eye[0]) + (z - eye[2]) * (z - eye[2]) >= FAR * FAR) continue;
-        tile(c, [x, g + 0.05, z]);
-        for (const [s, h] of decks(c)) tile(c + NN * s, [x, h + 0.05, z]);
-      }
+      j0 = Math.floor(c0 / N);
+    for (let j = Math.max(0, j0 - R); j <= Math.min(N - 1, j0 + R); j++) for (let i = Math.max(0, i0 - R); i <= Math.min(N - 1, i0 + R); i++) rays.push(...tiles(eye, j * N + i));
     first.table.forEach((o, at) => {
       const wide = N1.has(o.i) ? broad(N1.get(o.i)) : o.wide;
       W.set(o.i, wide);
@@ -146,7 +146,7 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
     return sum(E);
   };
   const sum = (E) => {
-    E.cells = E.rays.filter((o) => o.c !== undefined && o.s && CELL * Math.sqrt(o.s) > NEED * o.d);
+    E.cells = E.rays.filter((o) => o.c !== undefined && open(o));
     E.lit = new Set(E.cells.flatMap((o) => beside(o.c)));
     return E;
   };
@@ -168,13 +168,16 @@ export const make = ({ things, ground, between, walls, first, light, fog }) => {
       const d = Math.max(0.2, gap(p, eye));
       return size > 0 && d * NEED < size && ok(p, d, size, between.passes(eye, p, { sky: (size * size) / (d * d), but: own(who), inside: 1 }));
     },
-    // 이 눈에서 지금 보이는 바닥 칸과 밝기 [칸, 밝기]. 바닥은 안 보여도 바로 곁이 보이는 칸은 얼마나 어두운 데인지는 안다 [칸, 밝기, 0]
-    floor: (eye, t, who) => {
+    spot: (p) => cellAt(p[0], p[2]),
+    // 이것이 어느 바닥 칸에 있나. 눈이 가장 먼저 가는 점으로 센다. 층은 안 가른다
+    cell: (k, t) => ((c) => (c < 0 ? c : c % NN))(spot(points(things.boxes(k, t))[0])),
+    // 이 눈에서 지금 보이는 바닥 칸과 밝기 [칸, 밝기]. 바닥은 안 보여도 바로 곁이 보이는 칸은 얼마나 어두운 데인지는 안다 [칸, 밝기, 0]. only 를 주면 눈길이 간 그 칸들만
+    floor: (eye, t, who, only) => {
       fresh();
-      /* 한 사람의 여러 감각이 한 초에 거듭 묻는다 */ const key = who + ' ' + eye.join() + ' ' + t + ' ' + between.turns() + ' ' + fog(),
+      /* 한 사람의 여러 감각이 한 초에 거듭 묻는다 */ const key = who + ' ' + eye.join() + ' ' + t + ' ' + between.turns() + ' ' + fog() + ' ' + (only ? [...only].join() : ''),
         fire = light.lamps();
       if (last && last[0] === key && last[1] === fire) return last[2];
-      const f = fixed(eye, who),
+      const f = only ? { cells: [...only].flatMap((c) => tiles(eye, c)).filter((o) => ((o.s = between.passes(eye, o.p, { ...o, but: who, only: 'still' })), open(o))), lit: [] } : fixed(eye, who),
         S = new Set(),
         L = [],
         but = own(who);

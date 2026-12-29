@@ -8,5 +8,3 @@ const /* 다 지친 하루의 끝에 잃는 몫. 먼 길을 달린 뒤 힘껏의
 export const fit = (b) => (b.alive && !b.asleep ? (b.strong * (1 - b.sick / 100) * (1 - (WEARY * b.g.tired) / 100) * (1 - (NUMB * b.g.cold) / 100) * (1 - (STARVED * b.g.hunger) / 100)) / DAILY : 0);
 // 그 팔다리(arm · leg)가 다쳐서 남은 몫
 export const limb = (b, part) => 1 - MAIMED * Math.min(1, (b.wounds[part] ?? 0) / 100);
-// 거기 지금 아픈 만큼 0 ~ 1. 아프면 힘이 저절로 풀린다: 구부리는 살을 등골이 먼저 놓게 한다. 무엇이 아프게 하는지는 묻지 않는다
-export const winces = (b, part) => Math.min(1, Math.max(0, ...Object.values(b.sear ?? {}).map((x) => (x.w === part ? x.p : 0)), ...b.felt.map((f) => (f.what === 'pain' && f.where === part ? f.n / 100 : 0))));

@@ -10,9 +10,9 @@ export const shoulder = (r) => 2 * r;
 // 선 몸에 걸쳐지나: 제 무게에 몸보다 짧게 늘어지고(bends, Peirce 1930의 늘어지는 길이), 어깨를 넘어 걸릴 만큼 넓고, 뭉치가 아닐 만큼 적다
 export const wraps = (area, m, r, skin) => (m.bends ?? Infinity) < r && sqrt(area) >= shoulder(r) && area <= PILE * skin;
 // 살 밑의 핏줄이 막히는 누름(Pa). 32mmHg(Landis 1930). 이보다 세게 눌린 데가 배긴다 · 여느 어른이 고르게 누울 때의 누름(63kg ÷ 0.28 × 1.7m). 무른 켜가 반으로 꺼지는 누름도 이쯤이다 · 그때 살이 눌려 들어가는 깊이(m) · 몸의 밑면 가운데 뼈가 나와 정말 닿는 몫. 잠정
+export const FLESH = 0.015;
 const PRESS = 4300,
   EVEN = 1300,
-  FLESH = 0.015,
   BONES = 0.5;
 // 바닥에 닿은 몸이 얼마나 덜 배기나. 1이면 핏줄이 안 막히고, 그보다 작을수록 눌린다. 넓게 닿을수록, 깊이 묻힐수록 크다
 // kg 싣는 무게, r 몸의 반 굵기, long 누운 길이(앉았으면 0), share 무게가 고르게 나뉜 몫 0~1, sink 묻힌 깊이(m)
