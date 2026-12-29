@@ -22,7 +22,8 @@ const freeze = (o) => {
   return o;
 };
 const DUNG = '뒷거름',
-  URINE = '오줌';
+  URINE = '오줌',
+  GREASE = '기름';
 const LANDS = freeze({ sky: [knownSky, truthSky], river: [{ ...knownRiver, lived: livedRiver }, truthRiver], hill: [{ ...knownHill, lived: livedHill }, truthHill], brook: [{ ...knownBrook, lived: livedBrook }, truthBrook] });
 export const LAND_NAMES = freeze(Object.keys(LANDS));
 // 파일에는 눈으로 읽을 수 있게 글자로 적힌 칸을, 쓰는 쪽이 받는 수의 목록으로 편다
@@ -56,5 +57,5 @@ export const load = (name) => {
   );
   /* 이 땅에 있는 재질과 물건에 속을 붙인다 */ const inner = (T, M, has) => Object.fromEntries([...new Set([...Object.keys(T), ...Object.keys(M).filter(has)])].map((n) => [n, { ...T[n], ...M[n] }])),
     grows = new Set((known.plants ?? []).map((o) => o.kind));
-  return freeze({ known: { ...known, /* 타고 남는 것과 물이 새는 재질은 누구나 안다 */ cinder: truth.ash, leaky: Object.keys(truth.mats).filter((x) => truth.mats[x].soft), uses: USES, body: '사람', kinds: { ...kinds, 사람: BODY }, ground: open(known.ground) }, truth: { ...truth, stuff: matter.stuff, mats: inner(truth.mats, matter.mats, () => false), kinds: inner(truth.kinds, matter.kinds, (n) => known.kinds[n] || grows.has(n)), why: WHY, /* 먹은 것이 몸속에서 남는 것 */ dung: DUNG, /* 콩팥이 거른 것 */ urine: URINE, skills: SKILLS, ground: { ...truth.ground, mat: '흙' /* 땅을 이루는 재질 */ } } });
+  return freeze({ known: { ...known, /* 타고 남는 것과 물이 새는 재질은 누구나 안다 */ cinder: truth.ash, leaky: Object.keys(truth.mats).filter((x) => truth.mats[x].soft), uses: USES, body: '사람', kinds: { ...kinds, 사람: BODY, /* 살갗에 배어 나온 것 */ [GREASE]: { mat: GREASE, flows: 1, hue: matter.mats[GREASE].hue, vol: 1 / matter.mats[GREASE].dens } }, ground: open(known.ground) }, truth: { ...truth, stuff: matter.stuff, mats: inner(truth.mats, matter.mats, (n) => n === GREASE), kinds: inner(truth.kinds, matter.kinds, (n) => known.kinds[n] || grows.has(n)), why: WHY, /* 먹은 것이 몸속에서 남는 것 */ dung: DUNG, /* 콩팥이 거른 것 */ urine: URINE, /* 땀에 섞여 나오는 것 */ grease: GREASE, skills: SKILLS, ground: { ...truth.ground, mat: '흙' /* 땅을 이루는 재질 */ } } });
 };

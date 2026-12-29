@@ -94,8 +94,6 @@ export const plunge = (kg, h, { low, load = kg, bent = 0 } = {}) => {
   if (partAt(low) === 'leg') return { leg: E('leg', h - land, load), body: E('body', (h - 2 * land) * 0.3, load), head: E('head', (h - 3 * land) * 0.3) };
   return { body: (load - kg * SHARE.leg) * 9.8 * h * 0.5, leg: E('leg', h * 0.3), head: E('head', h * 0.3) };
 };
-// 받침 하나 없이 얹힌 무게(N)를 몸이 버티는 만큼. 제 몸무게의 한 배 반까지는 숨을 쉰다. 잠정
-export const bears = (kg) => 1.5 * kg * 9.8;
 // 두 데에 걸친 막대나 판을 그 사이에서 누를 때의 뻣뻣함(N/m). a b 는 누른 데에서 두 받침까지. 받친 데 가까이는 거의 안 휜다(3EIL/a²b²)
 export const spanOf = ({ stiff, r, wide, th, a, b }) => (3 * stiff * (r ? (3.14159 * r * r * r * r) / 4 : (4 / 3) * wide * th * th * th) * (a + b)) / Math.max(1e-12, a * a * b * b);
 // 막대가 휘는 뻣뻣함(N/m). 두 끝을 받치면 48EI/L³, 한 끝만 박혔으면 3EI/L³

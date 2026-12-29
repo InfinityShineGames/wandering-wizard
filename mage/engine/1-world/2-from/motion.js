@@ -77,8 +77,14 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
       const d = l ? Math.min(...w.corners.map((j) => reachOf(f.boxes[j], l))) / (2 * w.th) : Infinity;
       return { th: w.th, shell: w.mid, part: 1 / (1 + d * d), stand: 1 };
     };
-  // 닿는 데의 둥근 반지름(m). 땅은 판판하다
-  const round = (k, i = 0) => (k ? (rind(k, i)?.shell ?? Math.min(...things.form(k).boxes[i].h)) : Infinity);
+  // 닿는 데의 둥근 반지름(m). 땅은 판판하다. dir 로 반듯이 누르면 그쪽 두께는 닿는 너비가 아니다: 가로지른 두 쪽의 좁은 쪽이 정한다
+  const round = (k, i = 0, dir) => {
+    if (!k) return Infinity;
+    const b = things.form(k).boxes[i],
+      d = dir && back(things.at(k, time.now()).q, dir),
+      lie = (a) => Math.abs(a[0] * d[0] + a[1] * d[1] + a[2] * d[2]);
+    return rind(k, i)?.shell ?? Math.min(...[b.u, b.v, b.w].map((a, j) => (d && lie(a) > 0.9 ? Infinity : b.h[j])));
+  };
   // 이쪽으로 맞으면 물러나는 무게(kg). 묶였거나 박혔거나 뒤에 무엇이 받치면 안 물러난다
   const yields = (k, dir) => (joins.of(k).length || (things.still(k) && hold.touches(k).some((t) => (!t.k && t.d > 0.08) || t.n[0] * dir[0] + t.n[1] * dir[1] + t.n[2] * dir[2] < -0.5)) ? Infinity : hold.mass(k));
   const back = (q, v) => spin([-q[0], -q[1], -q[2], q[3]], v);

@@ -296,6 +296,45 @@ test('땅에서 묻은 흙은 그때의 공기가 아니라 땅의 온도로 묻
   };
   /* 옛 셈은 그때의 공기를 받아 30 · 20 · 10이었다 */ ok.deepEqual([run(10, 30), run(20, 20), run(0, 10)], [20, 20, 5]);
 });
+test('묻는 것은 담겼든 놓였든 같다. 젖은 만큼 묻고, 한 켜가 차면 아무리 오래 있어도 그친다', () => {
+  const kinds = { 덩이: [{ mat: '돌', parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }] }, {}] },
+    on = (w, kind, what) => w.T.kept(w.all(kind)[0].k).reduce((s, o) => (o.at.smear !== undefined && o.kind === what ? s + 1000 * o.n : s), 0),
+    pot = (what, wet, sec = 180) => {
+      const w = live(yard('sky', { kinds, first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: what, n: 1, at: { in: 0 }, ...(wet ? { s: { wet } } : {}) }, { kind: '덩이', at: { in: 0 } }] }), { plans: {} }),
+        kg = w.kg(),
+        was = w.T.kg(w.all('대야')[0].k);
+      w.run(sec);
+      ok.ok(was > 0 && w.all('덩이').length === 1);
+      return [on(w, '대야', what), on(w, '덩이', what), w.kg() - kg];
+    };
+  for (const n of ['뒷거름', '재']) {
+    const [bowl, stone] = pot(n, n === '재' ? 1 : 0),
+      long = pot(n, n === '재' ? 1 : 0, 7200);
+    ok.ok(bowl > 1 && stone > 0.3, `${n} ${bowl} ${stone}`);
+    ok.ok(long[0] < 1.5 * bowl && long[1] < 1.5 * stone, `${n} ${bowl} ${stone} ${long}`);
+  }
+  /* 마른 가루는 마른 겉에 안 묻는다 */ ok.deepEqual(pot('재', 0).slice(0, 2), [0, 0]);
+  /* 비 온 땅에 놓인 채인 것도, 그 뒤에 옮긴 것도 밑에 같은 켜가 묻는다 */ const lies = (sky, move) => {
+    const w = live(yard('sky', { kinds, sky, mm: 20, first: [{ kind: '덩이', at: { p: [0, 0, 0] } }] }), { plans: {} }),
+      k = w.all('덩이')[0].k;
+    w.run(3600);
+    const o = w.T.of(k);
+    if (move) w.bench.sub.submit([['things.move', k, 1, o.at, { ...o.at, p: [0.5, o.at.p[1], 0] }]]);
+    w.run(60);
+    return on(w, '덩이', '흙');
+  };
+  const [still, gone, dry] = [lies('비'), lies('비', 1), lies('맑음')];
+  ok.ok(still > 0.5 && Math.abs(still - gone) < 0.1 * still && dry < still, `${still} ${gone} ${dry}`);
+});
+test('같은 것 둘을 한 그릇에 담으면 묻은 것이 있어도 한 더미가 되고, 묻은 것도 다 남는다', () => {
+  const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '마', n: 1, at: { p: [1, 0, 0] } }, { kind: '마', n: 1, at: { p: [2, 0, 0] } }] }), { plans: {} }),
+    pot = w.all('대야')[0].k,
+    L = w.all('마').map((o) => o.k);
+  L.forEach((k, i) => w.own.things.do.gain({ kind: '재', n: 0.01 }, { smear: k }, 1000 + i));
+  for (const k of L) ((o) => w.bench.sub.submit([['things.move', k, 1, o.at, { in: pot }]]))(w.T.of(k));
+  ok.deepEqual(w.all('마').map((o) => o.n), [2]);
+  near(w.T.kept(w.all('마')[0].k).reduce((s, o) => s + (o.kind === '재' ? o.n : 0), 0), 0.02);
+});
 test('이 빠진 날은 달궈 쇠를 덧대 두드려야 도로 선다. 차가우면 아무리 쳐도 안 된다', () => {
   const run = (heat) => {
     const w = live(yard('sky', { first: [/* 눕힌 도끼. 쇠를 자루 끝에 대는 까닭: 만드는 법이 「곁」을 날이 아니라 물건의 원점에서 잰다(고칠 것, 1-world/2-from/turns.js) */ { kind: '도끼', at: { p: [0, 0.018, 0], q: [0, 0, 0.7071067811865476, 0.7071067811865476] }, marks: { chip: 1 } }, { kind: '쇠', at: { p: [0.12, 0, 0.1] } }] }), { plans: {} });

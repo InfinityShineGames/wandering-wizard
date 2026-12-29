@@ -265,3 +265,29 @@ test('한 번에 못 깨는 세기도 거듭 맞으면 깨진다. 버티는 힘�
   const [near, mid, far] = many('솥');
   ok.ok(near[0] <= 3 && mid[0] > 20 && mid[0] < 60 && far[0] === Infinity && near[1] && mid[1], JSON.stringify([near, mid, far]));
 });
+test('얹힌 무게는 무엇이든 밑을 누른다: 돌도 흙무더기도 담긴 흙도 같은 무게면 같이 깨고, 누운 몸도 그만큼 다친다', () => {
+  const E = [-0.1, 0.1].flatMap((x) => [-0.1, 0.1].map((z) => ({ kind: '달걀', at: { p: [x, 0, z] } }))),
+    slate = (h, x = {}) => ({ mat: '나무', parts: [{ block: [0, h[1], 0], h }], ...x }),
+    stone = (kg) => ({ mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.15, 0.15, 0.15], fill: kg / 0.027 / L.truth.mats.돌.dens }] }),
+    /* 닿게 놓고, 얹은 것을 조금 옮겨 누르게 한다 */ run = (top, kg) => {
+      const y = 0.0642,
+        w = world([man(1, [-4, 0, 0])], [...E, { kind: '판', at: { p: [0, 0.0541, 0] } }, ...(top === '없음' ? [] : top === '담긴 흙' ? [{ kind: '함', at: { p: [0, y, 0] } }, { kind: '흙', n: kg, at: { in: 5 } }] : [{ kind: top, n: top === '흙' ? kg : 1, at: { p: [0, y, 0] } }])], { 1: [[rest(99)]] }, { more: bring(['달걀', '흙'], { 판: slate([0.2, 0.005, 0.2]), 돌짐: stone(kg) }) }),
+        o = all(w, top === '담긴 흙' ? '함' : top)[0];
+      w.run(1);
+      if (o) ((q) => w.bench.sub.submit([['things.move', q.k, q.n, q.at, { ...q.at, p: [0.004, q.at.p[1], 0] }]]))(w.T.of(o.k));
+      w.run(5);
+      return all(w, '달걀').filter((e) => !e.marks?.broken).length;
+    };
+  for (const top of ['돌짐', '흙']) ok.deepEqual([1, 20, 300].map((kg) => run(top, kg)), [4, 0, 0], top);
+  ok.deepEqual([run('없음', 0), run('담긴 흙', 20)], [4, 0]);
+  const lying = (top, kg) => {
+    const w = world([man(1, [0, 0, 0], { at: { pose: 'lie' } })], [{ kind: top, n: top === '흙' ? kg : 1, at: { p: [0, 0.3, 0] } }], { 1: [[rest(99)]] }, { more: bring(['흙'], { 돌짐: stone(kg) }) });
+    w.run(5);
+    return [w.bench.from.burden(w.k(1)), w.own.bodies.read.of(w.k(1)).wounds.body ?? 0];
+  };
+  for (const kg of [20, 200, 600]) {
+    const [a, b] = ['돌짐', '흙'].map((top) => lying(top, kg));
+    ok.ok(Math.abs(a[0] - kg) < 0.06 * kg && Math.abs(b[0] - kg) < 0.06 * kg, `${kg}: ${a} ${b}`);
+    ok.ok(kg < 50 ? a[1] < 0.1 && b[1] < 0.1 : b[1] > 3 && a[1] > b[1], `${kg}: ${a} ${b}`);
+  }
+});

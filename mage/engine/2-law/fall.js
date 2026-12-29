@@ -16,7 +16,7 @@ export const make = (read, submit, truth, known) => {
   const { things, bodies, time, ground, joins, from } = read;
   const flows = (k) => things.form(k).flows;
   // p 언저리의 몸들. 저는 뺀다
-  const under = (k, p, t) => things.near(p, flows(k) ? 0.05 : 0.2, t).filter((b) => b.k !== k && bodies.of(b.k) && things.still(b.k));
+  const under = (k, p, t) => things.near(p, 0.2, t).filter((b) => b.k !== k && bodies.of(b.k) && things.still(b.k));
   // 흐르는 것과 몸: 밑에 닿을 데까지 곧게
   const drop = (o, t) => {
     const w = things.at(o.k, t),
@@ -224,7 +224,7 @@ export const make = (read, submit, truth, known) => {
           submit([...L, ['things.move', k, o.n, o.at, things.seat(base, p, o.at.q, t)], ['news.put', { t, kind: 'event', p, what: { like: o.kind, n: o.n, fell: h }, loud: Math.min(1, 0.05 * kg * h) }]], k);
       if (base) return void sits(plop(k, base, p, h));
       /* 땅에 닿기 앞에 몸에 부딪혔다 */ const low = Math.min(...things.boxes(k, t).map((b) => b.c[1] - b.e[1])),
-        hit = flows(k) || low < (ground.y(p[0], p[2]) ?? -Infinity) + 0.03 ? null : under(k, p, t).find((b) => things.boxes(b.k, t).some((c) => Math.abs(c.c[1] + c.e[1] - low) < 0.03));
+        hit = low < (ground.y(p[0], p[2]) ?? -Infinity) + 0.03 ? null : under(k, p, t).find((b) => things.boxes(b.k, t).some((c) => Math.abs(c.c[1] + c.e[1] - low) < 0.03));
       if (hit) return void sits(plop(k, hit.k, p, h));
       /* 땅에 닿은 것의 빠르기는 물낯이나 땅에 닿기까지의 높이에서 나온다. 물이 얕아 다 못 받은 것은 바닥이 받는다 */ const top = ground.level(p[0], p[2]) ?? -Infinity,
         sea = top > p[1] + 0.03 || from.float.at(k, p) !== null,
