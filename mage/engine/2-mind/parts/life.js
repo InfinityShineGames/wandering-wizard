@@ -9,6 +9,7 @@ import { make as hands } from '../hands.js';
 import { make as peek } from '../peek.js';
 import { gap } from '../memory.js';
 import { ALL } from '../worth.js';
+import { FEEL } from '../credit.js';
 import { whiff } from '../../0-kernel/nose.js';
 import { TOUCHES } from '../lore.js';
 import { TAKES } from '../../0-kernel/body.js';
@@ -34,13 +35,15 @@ export const make = (C, M, W, X) => {
   const { tally, living, usual, savor, will, role } = V;
   // 곁에 있는 줄로 아는 남들 { q 그 몸, w 그 사람 일이 내 일인 만큼 }
   const near = (m) => once(m, 'near', () => { const B = M.bodies(m); return Object.keys(m.folk).flatMap((f) => (B.includes(m.folk[f]) ? [{ q: m.folk[f], w: X.who.caring(m, +f) }] : [])).filter((o) => o.w > 0); });
-  // 남이 거기 그대로 있으면 드는 것. 남의 몸도 내 몸으로 재고, 위하는 만큼 내 것이다. T 인 채로 n 분, 그 뒤로 U
-  const theirs = (m, T, U = T, n = 0) =>
+  // T 이던 데가 n 분 뒤에 U 가 되면 거기 그대로 있는 남들이 덜 견디는 것. 남의 몸도 내 몸으로 재고, 위하는 만큼 내 것이다. 어느 느낌 하나 달라진 줄 모를 만큼이면 남에게도 하나 마나다: 내게 하는 일(price 의 gain)과 같은 자다
+  const spare = (m, T, U, n) =>
     near(m).reduce((s, { q, w }) => {
-      const { cost, rows: { lasting }, sk } = tally(m),
+      const { bears, rows: { lasting }, sk } = tally(m),
         e = (S) => once(m, 'near ' + q.p.join() + q.pose + ' ' + V.num(S), () => rates(m, S, q.p, q.pose, sk, { free: 1 })),
-        k = Math.min(n, SPAN / 60);
-      return s + w * cost([...lasting(q.p, q.pose, e(T), 0, k), ...lasting(q.p, q.pose, e(U), k, SPAN / 60 - k)]);
+        k = Math.min(n, SPAN / 60),
+        A = Object.values(once(m, 'still ' + q.p.join() + q.pose + ' ' + V.num(T), () => bears(lasting(q.p, q.pose, e(T), 0, SPAN / 60)))),
+        B = Object.values(bears([...lasting(q.p, q.pose, e(T), 0, k), ...lasting(q.p, q.pose, e(U), k, SPAN / 60 - k)]));
+      return A.every((a, i) => Math.abs(a.x - B[i].x) < FEEL) ? s : s + w * A.reduce((u, a, i) => u + a.s - B[i].s, 0);
     }, 0);
   // 저것 q 를 e 에서 집어 at 에 서서 to 에 놓으면, 돌아볼 때까지 거기 있는 나와 곁의 남에게 드는 것. 저에게 올 것과 남에게 올 것을 한 저울에 세고, 거기까지 쥐고 걷는 것을 더한다. 놓을 데를 고를 때만 쓴다
   const beset = (m, T, q, e, at, to) => {
@@ -159,8 +162,8 @@ export const make = (C, M, W, X) => {
         at = [...WHEN.filter((t) => t === 0 || t < end), ...(end > 0 && end < 1e6 ? [end] : [])],
         /* 나르는 동안은 쥐고 있다. 흐르는 것은 담아 나른다 */ carry = A.grips(o.kin[0]) ? hold(o.kin[0], HAND + walk(m, o.go ?? o.at, o.end ?? o.at)) : 0,
         gain = at.map((t) => {
-          /* 그렇게 한 앞날은 한 번 고르는 동안 한 번만 센다 */ const w = (o.life ??= new Map()).get(t) ?? ((N) => ((r) => (o.life.set(t, r), r))(N ? ((U) => ({ s: living(m, U).sum, a: theirs(m, T), b: theirs(m, T, U, t + o.min) }))(world(m, N)) : {}))(o.after(t));
-          return w.s === undefined ? 0 : -carry + Z.sum - w.s + w.a - w.b - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key);
+          /* 그렇게 한 앞날은 한 번 고르는 동안 한 번만 센다 */ const w = (o.life ??= new Map()).get(t) ?? ((N) => ((r) => (o.life.set(t, r), r))(N ? ((U) => ({ s: living(m, U).sum, them: spare(m, T, U, t + o.min) }))(world(m, N)) : {}))(o.after(t));
+          return w.s === undefined ? 0 : -carry + Z.sum - w.s + w.them - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key);
         }),
         top = Math.max(...gain);
       if (!(top > 0)) continue;
@@ -181,6 +184,7 @@ export const make = (C, M, W, X) => {
     }
     /* 닿을 줄로 본 것: 그대로 있다가 맞는 것과 비켜서는 것을 견준다. 맞으면 어떨지는 맞아 본 것(닮은 것)에서 오고, 맞아 본 줄이 없으면 어떨지 모르는 것을 해 보는 값이다(삼키기 · 있기와 같다). 닿기 앞에 다 비켜야 덕이 있다 */ if (!only)
       for (const { key: k, k: i, v: w, q } of coming(m)) {
+        /* 마주 오는 몸을 비키는 것은 걷던 걸음을 고치는 일이다(yield) */ if (q.like === undefined) continue;
         const /* 몇 초 뒤인지는 올려 센 것이라 그 가운데로 */ s = Math.max(0.5, q.soon - 0.5) / 60,
           e = R.struck(m, i, w),
           W0 = here(0, s),

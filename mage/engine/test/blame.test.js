@@ -133,6 +133,17 @@ const RAW = fs.readFileSync(new URL('./lived.json', import.meta.url)),
   if (lit) for (const q of w.T.all().filter((q) => q.kind === lit)) w.own.fire.do.light({ k: q.k, t: t0 + at });
   return { ...watch(w, H), m: w.mind(1), holds: w.T.held(w.k(1)).length, wears: w.T.worn(w.k(1)).length, alive: w.own.bodies.read.of(w.k(1)).alive, /* 정말 아픈 만큼. 마음에 건너간 것은 여린 아픔을 0으로 안다 */ pain: pains(w.own.bodies.read.of(w.k(1))), did: w.did(1) };
 };
+/* men 이 있으면 1은 스스로 고르고 2m 앞의 2가 가만히 있는다. 없으면 1이 가만히 있는다. know 1이 이미 아는 것 */ const scene = ({ men, first, know = {} }) => {
+  const still = [{ act: { do: 'rest' }, for: 1e5 }],
+    who = (k, p) => man(k, p, { clad: [{ kind: '옷' }], nature: { 부지런: 0.8, 성미: 0.5, 겁: 0.5, 인정: 1 }, body: { hunger: 5, thirst: 5, tired: 5, sleepy: 5, gut: 0 } }),
+    w = home([who(1, [0, 0, 0]), ...(men ? [who(2, [2, 0, 0])] : [])], first, { ground: ground(), start: 12 * 3600, force: men ? { 2: [still] } : { 1: [still] }, more: { kinds: Object.fromEntries(['마', '디딤나무', '옷'].map((k) => [k, K.kinds[k]])), truth: B.kinds, known: { lived: JSON.parse(RAW) }, top: { sky: steady({ air: { day: 26, night: 22 } }) } } });
+  /* 둘러본 뒤에 그런 줄 알게 하고 다시 고르게 한다 */ if (men) {
+    w.run(5);
+    const m = w.bench.minds.get(w.k(1)).save();
+    Object.assign(m, { know, kv: m.kv + 1, next: m.t + 1 });
+  }
+  return { w };
+};
 yet('비 오는데 지붕 밑이라 안 추웠으면 그 덕을 안다. 어긋난 만큼의 반은 넘게. 한데서는 거꾸로 안다', () => {
   const sky = { rain: 12, cover: 1, air: { day: 28, night: 24 } },
     under = sits({ sky, first: [{ kind: '지붕', at: { p: [0, 0, 0] } }], feel: { cold: () => 0 } }).of('cold'),
@@ -227,4 +238,42 @@ test('찬물의 추위가 안 느껴졌거나 늦게 왔어도, 찬물이 나중
   const L = [37.5, 62.5].map((top) => drinks(top)),
     more = L.map((r) => swallows(r, '개울물') - 6);
   ok.deepEqual(more, [0, 0]);
+});
+// 처음 기억을 준 마을(개울, 12-29): 몇 분을 멀쩡히 곁에 있던 것 마흔 몇 가지가 한순간의 아픔을 나눠 졌고, 그것들을 남 곁에서 치우기만 했다
+test('곁에 있던 것이 하나든 마흔이든 달라진 만큼은 하나다. 마흔이면 저마다 마흔에 하나씩 진다', () => {
+  const [one, many] = [1, 40].map((n) => Object.values(got(Array.from({ length: n }, (_, i) => by('곁' + i, {}, 1, 0)), 'hurt', 0, 50, 1))),
+    sum = (L) => L.reduce((s, v) => s + v, 0);
+  ok.ok(sum(one) > 5 && sum(many) <= 50 + 1e-9, [sum(one), sum(many)].join());
+  ok.ok(Math.max(...many) < one[0] / 10 && Math.max(...many) - Math.min(...many) < 1e-9, [one[0], many[0]].join());
+});
+test('갑자기 달라진 것은 그때 있던 것의 탓이다. 그 앞에 오래 곁에 있던 것은 탓하지 않는다. 서서히 달라졌으면 오래 있던 것도 탓한다', () => {
+  /* 마 곁에 400초를 있다가 떠난다. 뒤쪽의 것 곁에서 갑자기, 또는 처음부터 서서히 추워진다 */ const run = (cold) => sits({ h: 12, H: 1.3, sky: { air: { day: 26, night: 22 } }, first: [0, 1, 2, 3].map((i) => ({ kind: '마', at: { p: [0.4, 0, -0.45 + 0.3 * i] } })), feel: { cold }, does: [{ act: { do: 'rest' }, for: 400 }, { act: { do: 'go', path: [[-6, 0, 0]] } }, { act: { do: 'rest' }, for: 1e5 }] }).of('cold'),
+    [sudden, slow] = [(t) => (t < 500 ? 0 : 75), line(0, 75, 400)].map(run),
+    yam = (o) => o.at((k) => /^n 0 /.test(k));
+  ok.ok(sudden.off > 40 && slow.off > 40, '장면이 틀렸다 ' + JSON.stringify([sudden, slow]));
+  ok.ok(yam(sudden) < 0.05, '떠나온 마를 탓했다 ' + yam(sudden));
+  ok.ok(yam(slow) > 0.2 && yam(slow) > 10 * yam(sudden), '서서히 온 것인데 마를 안 탓했다 ' + [yam(slow), yam(sudden)]);
+});
+test('까닭을 못 보고 맞아 다치면 맞은 것을 탓한다. 곁에 가만히 있던 것이 아니라. 맞지 않았으면 맞은 탓이 없다', () => {
+  const run = (hit) => {
+      const o = scene({ first: [0, 1, 2].map((i) => ({ kind: '디딤나무', at: { p: [0.6, 0, -0.5 + 0.5 * i] } })) });
+      o.w.run(300);
+      if (hit) o.w.bench.sub.submit([['blows.put', { on: o.w.k(1), p: [0, 1, 0.17], dir: [0, 0, -1], J: 250, P: 0, hard: 3e5, foot: 0.18 }]], 0, '부딪힘');
+      o.w.run(4200);
+      return o.w.mind(1);
+    },
+    [struck, calm] = [run(1), run(0)],
+    wood = (m) => Math.max(0, ...Object.entries(m.know).filter(([k]) => /^n (55|5[78]) /.test(k)).map(([, e]) => e.hurt ?? 0));
+  ok.ok(struck.self.aches > 0, '장면이 틀렸다: 안 다쳤다');
+  ok.ok(struck.know.hit?.hurt > 2 && wood(struck) < 1, JSON.stringify([struck.know.hit, wood(struck)]));
+  ok.ok(!calm.know.hit && wood(calm) < 1, JSON.stringify([calm.know.hit, wood(calm)]));
+});
+test('남 곁의 것이 남에게 달라진 줄도 모를 만큼만 미치는 줄 알면 안 치운다. 정말 해로운 줄 알면 치운다', () => {
+  const run = (e) => {
+      const o = scene({ men: 1, first: [{ kind: '디딤나무', at: { p: [1.7, 0, 0.7] } }], know: Object.fromEntries([0, 0.4, 0.8, 1.6].map((d) => ['n 55 ' + d, e])) });
+      o.w.run(120);
+      return o.w.did(1).some((d) => d.how === 'grip' && d.act.what.like === '디딤나무' && !d.no);
+    };
+  const L = [run({ hunger: 0.5, thirst: 0.5 }), run({ hurt: 60 })];
+  ok.deepEqual(L, [false, true]);
 });
