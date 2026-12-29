@@ -77,10 +77,16 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       f = things.form(k),
       mid = [p[0], p[1] + (f.lo[1] + f.hi[1]) / 2, p[2]],
       half = f.reach + (f.hi[1] - f.lo[1]) / 2,
-      /* 저 불로 가는 쪽과 거리, 그 거리에 고르게 퍼진 열 */ sees = (f, a) => {
+      /* 저 불로 가는 쪽과 거리, 그 거리에 고르게 퍼진 열. 불길은 제 키만큼 선 기둥이다: 바깥 쪽이 n 인 겉은 그 기둥 가운데 제 앞에 있는 토막의 가운데를 본다. 위를 보는 겉은 위의 불길을, 밑을 보는 겉은 밑의 불을 본다 */ sees = (f, a, n) => {
         const d = [0, 1, 2].map((i) => f.p[i] - a[i]),
           r = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-        return { r, to: r > 1e-6 ? d.map((v) => v / r) : null };
+        if (n && f.site && Math.abs(n[1]) > 1e-6) {
+          const y = -(n[0] * d[0] + n[2] * d[2]) / n[1] - d[1],
+            [lo, hi] = n[1] > 0 ? [Math.max(0, y), f.site.reach] : [0, Math.min(f.site.reach, y)];
+          d[1] += hi > lo ? (lo + hi) / 2 : 0;
+        } else if (n && f.site) d[1] += f.site.reach / 2;
+        const m = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        return { r, to: m > 1e-6 ? d.map((v) => v / m) : null };
       },
       full = (f, r) => ((f.W ?? 0) + (f.P ?? 0)) / (12.57 * r * r),
       F = [],
@@ -109,7 +115,7 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
           if (v > most) (most = v), (from = f.k);
         };
         for (const f of F) {
-          const { r, to } = sees(f, a),
+          const { r, to } = sees(f, a, n),
             face = to ? to[0] * n[0] + to[1] * n[1] + to[2] * n[2] : 1;
           if (face > 0 && full(f, r) > 1) got(face * burn.gives(f, a, 0, k), f);
         }
