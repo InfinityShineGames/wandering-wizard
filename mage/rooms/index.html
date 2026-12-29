@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>장면 방</title>
+<meta name="claude:search" content="방랑마법사 엔진의 장면을 하나씩 따로 떼어 보는 3D 실험실입니다. 방마다 작은 세계가 있고, 물성과 처음 자리만 정하면 엔진이 그 자리에서 돌아 결과가 나옵니다. 몸, 두께, 온도 같은 까닭을 바꿔 다시 돌려 볼 수 있습니다. 픽셀 그림 느낌의 물리와 마음 시뮬레이션, 샌드박스입니다.">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--ink:#f4efe4;--dim:#b9b3ae;--panel:#2b2733;--deep:#1d1a24;--line:#4a4454;--hot:#ff9a56}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--deep);color:var(--ink);font:16px/1.45 "IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);overflow:hidden}
+button{font:inherit;font-size:15px;color:var(--ink);background:none;border:1px solid var(--line);border-radius:4px;min-height:44px;padding:0 13px;cursor:pointer;white-space:nowrap}
+button[aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
+h1,h2,h3,p,dl,dd,ul{margin:0}
+[hidden]{display:none!important}
+#stage{position:relative;overflow:hidden}
+#world{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;display:block}
+#title{position:absolute;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));pointer-events:none;color:#1d1a24;max-width:560px}
+#title h1,#title p{width:fit-content;background:#dce8d0cc;padding:1px 7px;margin-left:-7px}#title h1{font-size:clamp(23px,5vw,34px);line-height:1.1;letter-spacing:-.02em}
+#title p{font-size:15px;font-weight:500}
+#tell{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:10px;display:grid;grid-template-columns:auto auto;gap:1px 10px;background:#1d1a24d9;padding:8px 12px;border-radius:4px;font-size:15px;pointer-events:none}
+#tell dt{color:var(--dim)}#tell dd{font-weight:600;font-variant-numeric:tabular-nums}
+#clock{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:10px;background:#1d1a24d9;padding:6px 12px;border-radius:4px;font-weight:600;font-variant-numeric:tabular-nums;font-size:20px;pointer-events:none}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#tags span{position:absolute;left:0;top:0;background:var(--ink);color:var(--deep);font-size:13px;font-weight:600;padding:1px 7px;border-radius:3px;white-space:nowrap}
+#card{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:10px;width:min(250px,60vw);background:#1d1a24;border-radius:4px;padding:10px 12px;font-size:14px}#card:not([hidden])~#tell,#tell:has(~#card:not([hidden])){visibility:hidden}
+#card h3{font-size:17px}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin-top:4px}#card dt{color:var(--dim)}
+.felt span{display:grid;grid-template-columns:3.4em 1fr 2em;gap:6px;align-items:center;font-size:13px}.felt i{height:7px;background:var(--line);display:block}.felt b{display:block;height:100%;background:var(--hot)}
+#wait{position:absolute;inset:0;display:grid;place-items:center;background:#1d1a24b8;padding:24px;text-align:center}
+#panel{background:var(--panel);padding:10px max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));max-height:46dvh;overflow-y:auto;display:flex;flex-direction:column;gap:9px}#panel>*{flex:none}
+.row{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none}.row>*{flex:none}
+#look{font-size:15px;color:var(--dim)}
+#play{background:var(--hot);border-color:var(--hot);color:var(--deep);font-weight:700;min-width:64px}
+#speed{display:flex;gap:4px}#speed button{padding:0 9px;min-width:44px}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+fieldset button{flex:none}
+legend{font-size:14px;color:var(--dim);padding:0 0 3px}
+#picks{display:grid;gap:9px}
+#past{font-size:14px;color:var(--dim)}#past ul{padding:0;list-style:none;display:grid;gap:3px}#past b{color:var(--ink)}#past h2{font-size:14px;color:var(--ink)}
+#rooms{display:none;position:absolute;inset:0;background:var(--deep);overflow-y:auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 20px max(16px,env(safe-area-inset-left));z-index:3}
+body[data-list="1"] #rooms{display:block}
+#rooms h2{font-size:22px;margin:12px 0 8px;width:100%}#rooms section{display:flex;flex-wrap:wrap;gap:8px}
+#note{font-size:13px;color:var(--dim)}
+@media (min-width:900px),(orientation:landscape) and (max-height:560px){
+ body{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(290px,34vw)}
+ #panel{max-height:none;grid-row:1;grid-column:2}
+ .row{flex-wrap:wrap}
+}
+@media (min-width:900px){body{grid-template-columns:minmax(0,1fr) 380px}#panel{padding:20px;gap:16px}}
+@media (orientation:landscape) and (max-height:560px){#title p{display:none}#tell{font-size:13px}button{min-height:44px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+</head>
+<body>
+<main id="stage">
+ <canvas id="world" aria-label="작은 세계"></canvas>
+ <div id="tags"></div>
+ <div id="title"><h1 id="name">장면 방</h1><p id="say">작은 세계 하나를 세우고 엔진을 그 자리에서 돌립니다.</p></div>
+ <dl id="tell"></dl><div id="clock"></div>
+ <div id="card" hidden></div>
+ <div id="wait"><p>엔진을 받고 있습니다</p></div>
+ <nav id="rooms"></nav>
+</main>
+<aside id="panel">
+ <div class="row"><button id="play">멈춤</button><button id="again">처음부터</button><button id="open">방 고르기</button><button id="heat" aria-pressed="false">온도로 보기</button></div>
+ <div class="row" id="speed"></div>
+ <p id="look"></p>
+ <div id="picks"></div>
+ <div id="past" hidden><h2>까닭을 바꿔 본 결과</h2><ul></ul></div>
+ <p id="note">물건이나 사람을 누르면 무게, 온도, 성분, 느낌이 나옵니다. 엔진 판 <span id="at"></span>.</p>
+</aside>
+<script type="module" src="view.js"></script>
+</body>
+</html>
