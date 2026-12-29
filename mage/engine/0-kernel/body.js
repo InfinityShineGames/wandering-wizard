@@ -65,8 +65,13 @@ export const bulk = (pose, tall) => {
   const o = FORM[pose](tall);
   return [0.25, Math.max(o.rod[0][1], o.rod[1][1]) + (pose === 'stand' ? 0 : o.r)];
 };
-export const bodyShape = (pose, tall, kg, rho) => {
-  const o = FORM[pose](tall);
+// 머리 위가 낮으면 등과 무릎을 굽힌다. 제 높이의 이만큼까지다: 무릎 꿇은 키 0.7. 그보다 낮은 데서는 그 자세가 안 된다
+export const BEND = 0.7;
+// room 머리 위까지 트인 높이(m). 누운 몸은 굽히지 않는다
+export const bodyShape = (pose, tall, kg, rho, room = Infinity) => {
+  const o = FORM[pose](tall),
+    [a, b] = o.rod;
+  if (b[1] > a[1]) o.rod = [a, [b[0], Math.max(BEND * b[1], Math.min(b[1], room)), b[2]]];
   return [{ pose, ...o, fill: kg / (volumeOf(o) * rho) }];
 };
 
