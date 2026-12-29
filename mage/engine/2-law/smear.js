@@ -13,6 +13,7 @@ export const make = (read, submit, truth, known) => {
     { smears, bonds } = from,
     SOIL = Object.keys(known.kinds).find((k) => known.kinds[k].flows && known.kinds[k].mat === truth.ground.mat),
     dense = (k) => smears.on(k) / smears.area(k),
+    /* 켜를 이루는 알갱이(kg). 묻은 것이 젖거나 말라 무게가 달라져도 켜는 그대로다 */ coat = (k) => smears.of(k).map((o) => o.n).sort((a, b) => a - b).reduce((s, n) => s + n, 0),
     wet = (k) => things.of(k).s.wet ?? 0;
   // 땅에 닿은 겉이 그 땅의 흙에서 받을 한 켜(kg). 물 고인 데의 흙은 다 젖었다
   const soil = (k) => {
@@ -26,7 +27,7 @@ export const make = (read, submit, truth, known) => {
     for (const k of L) {
       if (things.form(k).flows) continue;
       for (const h of [k, ...things.worn(k).map((o) => o.k)]) {
-        const n = soil(h) - smears.on(h);
+        const n = soil(h) - coat(h);
         if (n > LEAST) submit([['things.gain', { kind: SOIL, n, s: { heat: from.mantle.earth() } }, { smear: h }, truth.why.soil]], h);
       }
     }
@@ -46,7 +47,7 @@ export const make = (read, submit, truth, known) => {
       for (const k of H) {
         const h = things.of(k);
         if (things.form(k).flows) continue;
-        const have = smears.on(h.k);
+        const have = coat(h.k);
         /* 흙과 가루에 닿은 데의 켜. 거기는 덮여 있어 물이 못 씻는다 */ let kept = things.still(h.k) || h.at.worn !== undefined ? soil(h.k) : 0;
         for (const x of bonds.mates(h.k)) {
           const o = things.of(x.k);
