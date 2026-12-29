@@ -263,7 +263,7 @@ export const READS = {
   'from.mantle.split': SAME('from.mantle.spot'),
   'from.mantle.held': SAME('from.mantle.skin'),
   'from.mantle.lit': SAME('from.mantle.skin'),
-  'from.mantle.spot': (k, x) => (x.b || !x.still ? undefined : (({ w, ...s }) => (s.S ? s : undefined))(x.F.mantle.spot(k))),
+  'from.mantle.spot': (k, x) => (x.b || !x.still ? undefined : ((s) => (s.S ? s : undefined))(x.F.mantle.spot(k))),
   'from.mantle.ways': (k, x) => (x.b?.alive && x.still ? list(x.F.mantle.ways(k).map((q) => ({ ...q, k: q.k ? ref(q.k) : '바깥' }))) : undefined),
   'from.blood.now': (k, x) => (x.b ? x.F.blood.now(k) : undefined),
   'from.feels.of': (k, x) => (x.b?.alive ? x.F.feels.of(k) : undefined),

@@ -122,12 +122,12 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     const d = (things.of(k).s.spot ?? 0) * Math.min(1, (1 - part) / part);
     return [T + d, T - (d * part) / (1 - part)];
   };
-  // 산 몸에 닿은 것. 열이 옆으로 잘 안 퍼지는 것은 닿은 둘레만 데워지고 식는다 { S 몸에 닿은 넓이, part 그 둘레의 몫, lat 넓이로 친 몫, T 그 둘레의 온도, rest 나머지의 온도, w 그것의 겉 }
+  // 산 몸에 닿은 것. 열이 옆으로 잘 안 퍼지는 것은 닿은 둘레만 데워지고 식는다 { S 몸에 닿은 넓이, part 그 둘레의 몫, lat 넓이로 친 몫, T 그 둘레의 온도, rest 나머지의 온도 }
   const spot = (k, mean) => {
     const S = sum(bonds.of(k).flatMap((x) => (bodies.of(x.k) ? [x.S] : []))),
       [lat, deep] = S ? bonds.share(k, S) : [1, 1],
       [T, rest] = split(k, lat * deep, mean);
-    return { S, part: lat * deep, lat, T, rest, w: things.still(k) ? skin(k) : null };
+    return { S, part: lat * deep, lat, T, rest };
   };
   // 산 몸의 살에서 나가는 길들 [{ k 닿은 것(0이면 바깥), S 넓이, R 살 밖이 막는 만큼, T 그 바깥의 온도 }]. 닿은 것이 따로 온도를 지녔으면 그 온도다. 입은 것이 있으면 물에 잠긴 데 말고는 모두 그 안쪽 것에 먼저 닿는다
   const ways = (b, s = skin(b)) => {

@@ -326,9 +326,9 @@ test('설계 2: 바구니의 똑같은 빵 다섯 가운데 둘을 남이 제 �
       if (n !== null) w.own.things.do.lose(o.k, 2);
       if (n) w.own.things.do.gain({ kind: '빵', n }, o.at, 12345, () => false);
       w.run(900);
-      return [JSON.stringify(w.log[0]), JSON.stringify(w.mind(0))];
+      /* 둘러볼 때마다 본 물건의 모습들 · 마음 */ return [JSON.stringify([...new Set(w.log[0].filter((v) => v.floor).flatMap((v) => v.things.map((o) => JSON.stringify(o))))]), JSON.stringify(w.mind(0))];
     };
-  same(run(2), run(null));
+  /* 옮겨진 것이 있는 칸은 다음 초에 다시 본다. 본 것은 같은 다섯이고 마음도 그대로다 */ same(run(2), run(null));
   ok.notEqual(run(0)[0], run(null)[0]);
 });
 const WOODS = { kinds: { 버섯: { mat: '날것', worth: 1, see: ['갈색', '갓'], parts: [{ block: [0, 0.03, 0], h: [0.05, 0.03, 0.05] }] }, 빵: { mat: '날것', worth: 1.5, see: ['갈색', '구수한 냄새'], parts: [{ block: [0, 0.04, 0], h: [0.08, 0.04, 0.08] }] } }, truth: { 버섯: inner(0.36, 400) } };

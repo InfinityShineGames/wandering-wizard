@@ -42,7 +42,7 @@ export const make = (read, submit, truth, known) => {
   const reckon = (F) =>
     once(F.K.join(), reads(F), () => {
       const r = balance(F.P, F.L);
-      return { r, bend: F.K.map((k, i) => (r.moves[i] || things.form(k).flows || bodies.of(k) ? null : from.bent(k, from.loads(k, F, r)))) };
+      return { r, bend: F.K.map((k) => (things.form(k).flows || bodies.of(k) ? null : from.bent(k, from.loads(k, F, r)))) };
     });
   // 한 무리를 센다. push [[번호, 점, 힘], …], had 벌써 본 닿은 데
   const weigh = (seeds, push = [], up, had = new Map()) => {
@@ -68,7 +68,7 @@ export const make = (read, submit, truth, known) => {
         if (l.kind !== 'lean') R.worst = Math.max(R.worst, r.r[i]);
       });
       F.K.forEach((k, i) => {
-        /* 가만히 있을 수 없는 것은 버티지 않고 움직인다. 그 힘은 뜻이 없다 */ const b = bend[i];
+        /* 움직이는 것도 붙든 데가 주는 만큼은 꺾인다: 못 하나에 걸려 돌아가려는 널 */ const b = bend[i];
         if (b) R.worst = Math.max(R.worst, b.r);
         if (b && b.r > 1) bad.push({ r: b.r, snap: k, s: b });
       });
@@ -87,7 +87,7 @@ export const make = (read, submit, truth, known) => {
         }
       }
     }
-    /* 흙이 붙드는 것은 뽑히기 앞에는(up) 안 간다. 그 위의 것이 미끄러질 뿐이다 */ if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && !bodies.of(k) && !F.L.some((l) => l.kind === 'root' && l.a === i));
+    /* 흙이 붙드는 것은 뽑히기 앞에는(up) 안 간다. 그 위의 것이 미끄러질 뿐이다 */ if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && /* 몸은 제 발로 버틴다. 밑에서 들어 올리는 힘은 못 버틴다 */ (!bodies.of(k) || from.pushes(k).some((h) => h.F[1] > 0)) && !F.L.some((l) => l.kind === 'root' && l.a === i));
     R.F = F;
     R.r = r;
     return R;
