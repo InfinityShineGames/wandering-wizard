@@ -216,3 +216,11 @@ test('나쁘게 하더라고 아는 것은 해 볼 값이 없다. 느낌이 끝�
     assert.ok(open > 500 && bad < 0.05 * open, `추위 ${cold}: 더 춥게 하더라는 것 ${bad}, 아직 모르는 것 ${open}`);
   }
 });
+test('오는 것을 비킬지는 맞으면 어떨 줄 아는지가 가른다: 돌은 비키고 짚단은 그냥 둔다. 맞아 본 적 없으면 짚단도 비킨다', async () => {
+  const { come } = await import('../../scenes/Y/coming.mjs'),
+    did = (o) => come({ sec: 3, ...o }).비킴;
+  assert.equal(did({}), 1);
+  assert.equal(did({ what: '짚63' }), 0);
+  assert.equal(did({ 앎: 0, what: '짚63' }), 1);
+  assert.equal(did({ 앎: 0, 겁: 0, what: '짚63' }), 0);
+});
