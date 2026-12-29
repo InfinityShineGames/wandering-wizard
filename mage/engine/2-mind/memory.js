@@ -35,12 +35,13 @@ const keep = (old, now, g) => {
     for (const n of ['n', 'wet', 'burnt', 'thin']) if (old?.[n] !== undefined && now[n] !== undefined && holds(old[n], now[n], g)) o[n] = old[n];
     return o;
   };
-const over = (old, now, d) => {
+// knew: 앞서 본 적이 있다. 그때 속까지 보았으면(deep 이 없다) 이번에 속을 못 보았어도 알던 속 그대로다. 빈 줄 알던 그릇도 같다
+const over = (old, now, d, knew = !!old) => {
   const g = now.r ?? PLAIN /* 결이 안 적힌 것은 가까이서 본 것이다 */,
     o = keep(old, now, g);
-  if (now.deep && old?.in) {
+  if (now.deep && (old?.in || (knew && !old.deep))) {
     delete o.deep;
-    o.in = old.in;
+    if (old.in) o.in = old.in;
   } else if (now.in && old?.in) {
     const L = [...old.in];
     o.in = now.in.map((x) => {
@@ -157,7 +158,7 @@ export const make = (C) => {
         if (o.i !== undefined) {
           seen.add(o.i);
           const old = m.look[o.i] ?? { n: C.first[o.i].n, ...(C.within(m, o.i) ? { in: C.within(m, o.i) } : {}) },
-            look = over(old, o.look ?? {}, gap(eye, C.first[o.i].p));
+            look = over(old, o.look ?? {}, gap(eye, C.first[o.i].p), !!m.look[o.i]);
           if (m.on[o.i] !== 1 || says(look) !== says(old)) fresh.push({ i: o.i });
           m.on[o.i] = 1;
           delete m.gone[o.i];
