@@ -17,12 +17,13 @@ const run = (name, a, b, { dead, asleep } = {}) => {
 const A = { tall: 1.7, kg: 63, age: 30 };
 run('어른이 어른을', A, A); run('어른이 30kg 어른을', A, { tall: 1.7, kg: 30, age: 30 }); run('어른이 30kg 아이를', A, { tall: 1.7, kg: 30, age: 8 }); run('어른이 120kg 아이를', A, { tall: 1.7, kg: 120, age: 8 }); run('어른이 120kg 어른을', A, { tall: 1.7, kg: 120, age: 30 });
 run('120kg 아이가 어른을', { tall: 1.7, kg: 120, age: 8 }, A); run('30kg 어른이 어른을', { tall: 1.7, kg: 30, age: 30 }, A); run('천천히 어른을', { ...A, pace: 0.3 }, A);
-const sit = (name, q, kind, dens, who) => {
+const sit = (name, q, kind, dens, x = 0.28) => {
   try {
-    const M = structuredClone(K.mats), kk = structuredClone(kinds); if (dens) M.돌.dens = dens;
-    const w = scene([{ kind, at: { p: [0.28, 0, 0] } }], { sky: { air: { day: 20, night: 20 }, wind: 0 }, more: { kinds: kk, mats: M }, people: [man(1, [0, 0, 0], { ...q, body: { hunger: 10, thirst: 10, tired: 5, sleepy: 5, gut: 0 } })], plans: { 1: [[pose('sit'), rest(1e6)]] } });
+    const M = structuredClone(K.mats), kk = structuredClone(kinds); if (dens) M[K.kinds.돌.mat] = { ...M[K.kinds.돌.mat], dens, of: undefined };
+    const w = scene([{ kind, at: { p: [x, 0, 0] } }], { sky: { air: { day: 20, night: 20 }, wind: 0 }, more: { kinds: kk, mats: M }, people: [man(1, [0, 0, 0], { ...q, body: { hunger: 10, thirst: 10, tired: 5, sleepy: 5, gut: 0 } })], plans: { 1: [[pose('sit'), rest(1e6)]] } });
     const T = w.own.things.read, o = T.all().find((x) => x.kind === kind); w.run(15); const p = T.at(o.k, w.own.time.read.now()).p;
-    console.log('앉기', name.padEnd(18), T.pose(w.k(1)), T.kg(o.k).toFixed(1) + 'kg', '밀린', Math.hypot(p[0] - 0.28, p[2]).toFixed(3), JSON.stringify(w.did(1).slice(0, 2)).slice(0, 160));
+    console.log('앉기', name.padEnd(18), T.pose(w.k(1)), T.kg(o.k).toFixed(1) + 'kg', '밀린', Math.hypot(p[0] - x, p[2]).toFixed(3), JSON.stringify(w.did(1).slice(0, 2)).slice(0, 160));
   } catch (e) { console.log(name, '!!', e.stack.split('\n').slice(0, 4).join(' / ').slice(0, 400)); }
 };
 for (const [n, q] of [['어른', A], ['가벼운 어른 25kg', { tall: 1.7, kg: 25, age: 30 }], ['무거운 아이 120kg', { tall: 1.7, kg: 120, age: 8 }]]) { sit(n, q, '양동이'); sit(n, q, '돌'); sit(n + ' 무거운돌', q, '돌', 60000); }
+for (const x of [0.15, 0.2, 0.24, 0.32, 0.36, 0.42]) sit('어른, 양동이 ' + x + 'm', A, '양동이', 0, x);

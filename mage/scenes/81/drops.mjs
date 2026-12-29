@@ -11,7 +11,7 @@ for (let s = S0; s < S0 + N; s++) {
   try {
     const w = scene([], { sky: { air: { day: 20, night: 20 }, wind: 0 }, more: { kinds, mats: structuredClone(K.mats), truth: B.kinds }, people: [man(1, [0, 0, 0], { at: { pose: 'sit' }, kg, tall: 0.55 + Math.cbrt(kg / 63) * 1.1, body: { hunger: r() * 90, thirst: r() * 90, tired: 5, sleepy: r() * 80, gut: r() * 100 } })], plans: { 1: [[rest(1e7)]] } }), k = w.k(1), T = w.own.things;
     for (let i = 0; i < 40; i++) {
-      if (r() < 0.6) { const kind = F[Math.floor(r() * F.length)], n = 10 ** (-7 * r()) * (kind === '돌' ? 0.01 : 1); T.do.gain({ kind, n, s: { heat: 20 } }, { gut: k }); log.push(kind + n.toExponential(1)); }
+      if (r() < 0.6) { const kind = F[Math.floor(r() * F.length)], n = 10 ** (-7 * r()) * (kind === '돌' ? 0.01 : 1); w.bench.sub.submit([['things.gain', { kind, n, s: { heat: 20 } }, { gut: k }, '담는다']], k); log.push(kind + n.toExponential(1)); }
       w.run([1, 7, 60, 61, 599, 1800][Math.floor(r() * 6)] * (1 + Math.floor(r() * 3)));
     }
     const lo = T.read.gut(k).filter((o) => !(o.n > 0) || !Number.isFinite(T.read.kg(o.k)));
