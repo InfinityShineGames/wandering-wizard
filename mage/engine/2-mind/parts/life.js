@@ -9,6 +9,7 @@ import { make as hands } from '../hands.js';
 import { make as peek } from '../peek.js';
 import { gap } from '../memory.js';
 import { ALL } from '../worth.js';
+import { TOUCHES } from '../lore.js';
 import { once } from '../once.js';
 const /* 한 시간의 초 */ HOUR = 3600;
 const /* 언제까지일 줄로 어림한 때의 이만큼까지만 믿고 미룬다. 잠정 */ SAFE = 0.8;
@@ -24,7 +25,7 @@ export const make = (C, M, W, X) => {
     P = peek(A, B, F, V);
   const { base, borne, felt, shut, load, things, lain, fresh, born, learn, visited, off } = B;
   const { kin, eats, flows, roomOf, rise, gaps, beside, clad, sleeps, belief } = R;
-  const { ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, scent, taste } = F;
+  const { ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, scent, taste, next: beside1 } = F;
   const { bring, shift, draw, join, eat, stay, strip, don } = H;
   const { tally, living, usual, savor, will, role } = V;
   // 앞날을 바꾸는 걸음들: 무엇을 무엇에 대면 표가 어떻게 달라지나. { key, at, min, after(t 분 뒤에 했을 때의 표), plan }
@@ -102,14 +103,15 @@ export const make = (C, M, W, X) => {
   };
   const cand = (m, x0) => {
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
-      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S, R0, AS, here, lasting, F, ALL_G, cap, O, rule, owe, cost, most, gain, late, pace, hold, luck, ahead } = tally(m),
+      { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S, R0, AS, here, lasting, at, F, ALL_G, cap, O, rule, owe, cost, most, gain, late, pace, hold, luck, ahead } = tally(m),
       wait = [],
       /* 느낌 g 가 안 하면 a, 하면 b 일 때 { win 나을 만큼, mark 하고 나면 있을 만큼 } */ hope = (g, a, b) => ((y) => ({ win: whole(g, cap(a)) - y, mark: y }))(whole(g, cap(b))),
       /* 거기서 그 자세가 안 됐던 만큼 더 드는 것 */ balks = (pose, q) => (pose === m.self.pose ? 0 : v * HAND * (X.odds(m, pose === 'stand' ? 'up' : 'pose', q) - 1)),
       /* 새로 본 것만 따질 때(x.only): 그것이 낀 일(2)과 하던 일(1)만 센다. 따로 묻지 않았으면 다 센다 */ only = x0.only,
       kind = (key, ...S) => (!only ? 1 : S.some((s) => s && only.mine(s)) || JSON.stringify(key) === only.key ? (only.had = 1) : S.some((s) => s && only.fresh(s)) ? 2 : 0),
       /* 그 자리에 있으면 몸에 미치는 새로 본 것들 */ lit = only ? sorted(m, T).heat.filter(({ t }) => only.fresh(t.s)) : [],
-      mark = (k) => (k === 2 ? { fresh: 1 } : {});
+      mark = (k) => (k === 2 ? { fresh: 1 } : {}),
+      /* 그렇게 하면 나빠지는 줄로 벌써 아는 만큼. 해 보고 나은 것으로 드러나 그 길로 살아도 할 때마다 든다 */ known = (E) => ALL_G.reduce((s, g) => s + Math.max(0, -E.share[g]), 0);
     x.gauge('for', Z.sum);
     for (const g of felt(m)) x.gauge(g, whole(g, G[g]));
     /* 찾아 나섰던 것은 얼마나 걸렸고 찾았나 */ if (m.doing?.hunt && !only) {
@@ -168,15 +170,20 @@ export const make = (C, M, W, X) => {
         nu = kind(name, o.t?.s, o.make?.a.s, o.make?.b.s),
         D = o.min - o.sec + (o.make ? o.make.wait + walk(m, o.make.b.p, p) : o.from),
         full = most(o),
-        /* 그것과 같은 것이 모두 얼마나 있나 */ stock = o.odd ? (o.t.s.shore ? Infinity : T.reduce((s, q) => s + (A.same(q.kin) === A.same(o.kin) ? q.n : 0), 0)) : 0;
+        /* 그것과 같은 것이 모두 얼마나 있나 */ stock = o.odd ? (o.t.s.shore ? Infinity : T.reduce((s, q) => s + (A.same(q.kin) === A.same(o.kin) ? q.n : 0), 0)) : 0,
+        /* 쥐고 삼키는 동안 몸은 그것 곁에 있다: 닿지 않는 가장 가까운 데에 서고, 닿는 것은 쥔 손이다(hold). 거기가 여기와 다를 것이 없으면 여기서 한 것과 같다. 있기(아래)와 같은 셈이다: 가는 동안은 여기, 하는 동안은 거기 */ q = o.t && o.t.s.hand === undefined ? beside1(o.t.s, p, TOUCHES) : p,
+        eq = q === p ? R0 : at(q),
+        by = Math.min(D, HAND),
+        path = (t, n) => (eq === R0 ? lasting(p, 'stand', R0, t, D + o.sec * n) : [...lasting(p, 'stand', R0, t, D - by), ...lasting(q, 'stand', eq, t + D - by, by + o.sec * n)]);
       /* 곧 될 것은 기다린다 */ if (!nu || (!o.make && o.from > 0)) continue;
       let best = null;
       for (const n of o.self ? [1] : SHARE.map((k) => k * full)) {
         const add = Object.fromEntries(Object.entries(o.e).filter(([g]) => g !== 'sec').map(([g, k]) => [g, k * n])),
-          E = gain(lasting(p, 'stand', R0, 0, D + o.sec * n), add),
+          E = gain(path(0, n), add),
           g = E.g ?? 'odd',
-          w = use * n + v * ((o.min - o.sec) * X.spent(m, g, name) + o.sec * n) + (o.make ? spoil(o.make) : 0) + (o.self || flows(o.t?.s ?? o.make.a.s) ? 0 : hold(o.t?.kin ?? o.make.a.kin, HAND + (o.odd ? A.chew(o.kin) / 60 : o.sec) * n + (o.make ? walk(m, o.make.a.p, o.make.b.p) : 0))) + /* 삼킨 것의 맛과 냄새는 삼킨 만큼, 마음에 남아 있는 동안 간다 */ savor(m, taste(m, o.t?.s)) * n * LATE * 60,
-          l = o.odd ? luck(o.odd, n, v * o.min, taste(m, o.t.s), 0, use, stock - n) : 0,
+          held = o.self || flows(o.t?.s ?? o.make.a.s) ? 0 : hold(o.t?.kin ?? o.make.a.kin, HAND + (o.odd ? A.chew(o.kin) / 60 : o.sec) * n + (o.make ? walk(m, o.make.a.p, o.make.b.p) : 0)),
+          w = use * n + v * ((o.min - o.sec) * X.spent(m, g, name) + o.sec * n) + (o.make ? spoil(o.make) : 0) + held + /* 삼킨 것의 맛과 냄새는 삼킨 만큼, 마음에 남아 있는 동안 간다 */ savor(m, taste(m, o.t?.s)) * n * LATE * 60,
+          l = o.odd ? luck(o.odd, n, v * o.min + Math.max(0, held) + known(E), taste(m, o.t.s), 0, use, stock - n) : 0,
           u = E.u - w + l;
         if (!best || u > best.u) best = { u, w, luck: l, n, add, g, D: D + o.sec * n };
       }
@@ -186,14 +193,15 @@ export const make = (C, M, W, X) => {
         lead: g,
         nu,
         v: pace(best.u, best.D),
-        add: () => x.need(g, { ...mark(nu), tell: () => P.eat(m, o, best), ...trip(o), D: best.D, ...(g === 'odd' ? { win: 0 } : hope(g, G[g] + (AS.e[g] ?? 0) * best.D, G[g] + (R0[g] ?? 0) * best.D + add[g])), loss: ((slow) => (t) => ((n) => slow(n) + (best.luck * n) / ahead)(Math.max(0, t - best.D)))(late((at) => lasting(p, 'stand', R0, at, best.D), add)) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : eat(m, o, n)), name, o.self ? undefined : (o.t ?? o.make.b).p),
+        add: () => x.need(g, { ...mark(nu), tell: () => P.eat(m, o, best), ...trip(o), D: best.D, ...(g === 'odd' ? { win: 0 } : hope(g, G[g] + (AS.e[g] ?? 0) * best.D, G[g] + (R0[g] ?? 0) * best.D + add[g])), loss: ((slow) => (t) => ((n) => slow(n) + (best.luck * n) / ahead)(Math.max(0, t - best.D)))(late((t) => path(t, n), add)) }, () => (o.self ? [{ act: { do: 'part', how: 'drop', what: { gut: 1 } } }] : o.make ? join(m, o.make) : eat(m, o, n)), name, o.self ? undefined : (o.t ?? o.make.b).p),
       });
     }
     for (const o of top.values()) o.add();
     /* 어디에 어떻게 있는다. 곧 할 일이 있으면 그때까지만 있는 것도 따로 견준다 */ const next = Math.min(...wait.filter((n) => n > 0));
-    for (const [most, part] of (next < Infinity ? [Infinity, next] : [Infinity]).flatMap((n) => (only ? [[n, 1], [n, 2]] : [[n, 0]]))) {
+    /* 아는 대로 있는 것과 어떨지 모르는 것을 해 보며 있는 것은 딴 일이다(삼키기도 그렇다). 저마다 가장 나은 것을 내서 차례는 견주는 데(rank)가 정한다: 여기서 하나만 남기면 해 보는 덕이 큰 동안은 아는 자리가 견줌에 못 든다 */ for (const [most, part, odd] of (next < Infinity ? [Infinity, next] : [Infinity]).flatMap((n) => (only ? [[n, 1], [n, 2]] : [[n, 0]])).flatMap((q) => [[...q, false], [...q, true]])) {
       let best = null;
       for (const { o, s, e } of S) {
+        if (!o.odd !== !odd) continue;
         const name = { pose: o.pose, ...(o.free ? { free: 1 } : {}), ...(o.odd ? { try: o.odd } : {}), ...(o.make ? { on: spot(o.make.b.p), with: o.make.a.s.hand === undefined ? spot(o.make.a.p) : 'hand' } : o.odd || o.p === p || gap(o.p, p) < 0.6 ? {} : { at: spot(o.p) }) },
           nu = kind(most < Infinity ? { ...name, until: 1 } : name, { p: o.p, pose: o.pose }, o.bed?.s, o.wrap?.s, o.extra?.s, o.make?.a.s, o.make?.b.s, ...lit.filter(({ t, far }) => ((d) => d < far && Object.values(beside(m, t.kin, d) ?? {}).some((v) => v))(off(t.s, o.p))).map(({ t }) => t.s));
         if (!nu || (part && nu !== part)) continue;
@@ -205,7 +213,7 @@ export const make = (C, M, W, X) => {
           E = gain([...lasting(p, 'stand', R0, 0, D), ...lasting(o.p, o.pose, e, D, long)], null),
           g = E.g ?? 'wet',
           w = v * o.min * X.spent(m, g, name) + (o.make ? spoil(o.make) : 0) + (o.wrap ? lifted(o) + hold(o.wrap.kin, HAND + walk(m, o.wrap.p, o.p)) : 0) + drag(o) + (o.bed ? 0 : balks(o.pose, o.p)) + (savor(m, scent(m, T, o.p)) - savor(m, scent(m, T, p))) * long,
-          l = o.odd ? luck(o.odd, long / 60, v * o.min, taste(m, (o.bed ?? o.wrap)?.s), long / 60) : 0,
+          l = o.odd ? luck(o.odd, long / 60, v * o.min + (o.wrap ? lifted(o) + Math.max(0, hold(o.wrap.kin, HAND + walk(m, o.wrap.p, o.p))) : 0) + drag(o) + known(E), taste(m, (o.bed ?? o.wrap)?.s), long / 60) : 0,
           u = E.u - w + l;
         if (u > 0 && (!best || pace(u, D + long) > best.v) && (o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) best = { o, e, name, nu, g, u, w, luck: l, go: D, long, v: pace(u, D + long), D: D + long, ...(G[g] === undefined ? { win: 0 } : hope(g, G[g] + (AS.e[g] ?? 0) * once1, G[g] + (e[g] ?? 0) * once1)), once1 };
       }
