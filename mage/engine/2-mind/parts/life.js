@@ -28,6 +28,16 @@ export const make = (C, M, W, X) => {
   const { ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, scent, taste, next: beside1 } = F;
   const { bring, shift, draw, join, eat, stay, strip, don } = H;
   const { tally, living, usual, savor, will, role } = V;
+  // 곁에 있는 줄로 아는 남들 { q 그 몸, w 그 사람 일이 내 일인 만큼 }
+  const near = (m) => once(m, 'near', () => { const B = M.bodies(m); return Object.keys(m.folk).flatMap((f) => (B.includes(m.folk[f]) ? [{ q: m.folk[f], w: X.who.caring(m, +f) }] : [])).filter((o) => o.w > 0); });
+  // 남이 거기 그대로 있으면 드는 것. 남의 몸도 내 몸으로 재고, 위하는 만큼 내 것이다. T 인 채로 n 분, 그 뒤로 U
+  const theirs = (m, T, U = T, n = 0) =>
+    near(m).reduce((s, { q, w }) => {
+      const { cost, lasting, sk } = tally(m),
+        e = (S) => rates(m, S, q.p, q.pose, sk, { free: 1 }),
+        k = Math.min(n, SPAN / 60);
+      return s + w * cost([...lasting(q.p, q.pose, e(T), 0, k), ...lasting(q.p, q.pose, e(U), k, SPAN / 60 - k)]);
+    }, 0);
   // 앞날을 바꾸는 걸음들: 무엇을 무엇에 대면 표가 어떻게 달라지나. { key, at, min, after(t 분 뒤에 했을 때의 표), plan }
   const moves = (m, T) => {
     const p = m.self.p,
@@ -75,11 +85,13 @@ export const make = (C, M, W, X) => {
         /* 그 그릇에 든 것은 비우고 새로 담는다. 다른 데 담긴 것은 그동안 마신 만큼 준다 */ rest = (t) => things(m).filter((q) => !(h >= 0 ? q.hand === h : q === V.s || (q.in && gap(q.p, V.p) < 0.05))).map((q) => (q.in && q.kin === f.kin ? { ...q, n: Math.max(0, q.n - R * t) } : q));
       L.push({ kin: [f.kin], sets: h >= 0 ? things(m).filter((q) => q.hand === h) : [V.s], free: h < 0, key: { near: f.s.like }, at: f.p, go: h >= 0 ? f.p : V.p, end: b, min, after: (t) => [...rest(t), { like: v.like, p: home(b), n: 1, kin: h >= 0 ? kin(v) : V.kin, since: m.t + (t + min) * 60, t: m.t, was: m.t }, { like: f.s.like, in: 1, kin: f.kin, p: home(b), n: room, since: m.t + (t + min) * 60, t: m.t, was: m.t }], plan: () => draw(m, h, V, f) });
     }
-    /* 깔고 누울 것 위에 얹힌 것을 옆으로 치운다 */ for (const t of sorted(m, T).bed) {
-      if (t.grown) continue;
-      const q = topped(T, t);
-      if (!q || q.grown || !A.grips(q.kin)) continue;
-      const O = shift(m, q.s);
+    /* 깔고 누울 것 위에 얹힌 것과, 남의 몸에 나쁘게 미치는 것을 옆으로 치운다. 치울 만한지는 덕(gain)이 정한다 */ const clear = [
+      ...sorted(m, T).bed.flatMap((t) => ((q) => (t.grown || !q ? [] : [{ q, t }]))(topped(T, t))),
+      ...near(m).flatMap(({ q: b }) => sorted(m, T).heat.filter((q) => q.t.from === 0 && !q.t.hid && ((d) => d < q.far && Object.values(beside(m, q.t.kin, d) ?? {}).some((v) => v > 0))(off(q.t.s, b.p))).map((q) => ({ q: q.t, t: q.t, from: b.p }))),
+    ];
+    for (const { q, t, from } of clear) {
+      if (q.grown || !A.grips(q.kin)) continue;
+      const O = shift(m, q.s, from);
       if (!O) continue;
       L.push({ kin: [q.kin, t.kin], free: 1, key: { off: spot(q.p) }, at: q.p, min: hard(m, 'grip', q, walk(m, p, q.p)) + 2 * HAND, after: (n) => moved(m, q.s, { p: O.to }, n + walk(m, p, q.p) + 2 * HAND), plan: () => O.acts });
     }
@@ -129,7 +141,8 @@ export const make = (C, M, W, X) => {
         /* 나르는 동안은 쥐고 있다. 흐르는 것은 담아 나른다 */ carry = A.grips(o.kin[0]) ? hold(o.kin[0], HAND + walk(m, o.go ?? o.at, o.end ?? o.at)) : 0,
         gain = at.map((t) => {
           const N = o.after(t);
-          return N ? -carry + Z.sum - living(m, world(m, N)).sum - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key) : 0;
+          const U = N && world(m, N);
+          return N ? -carry + Z.sum - living(m, U).sum + theirs(m, T) - theirs(m, T, U, t + o.min) - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key) : 0;
         }),
         top = Math.max(...gain);
       if (!(top > 0)) continue;

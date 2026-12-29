@@ -55,11 +55,11 @@ export const make = (C, W, X, R, B, F) => {
       }
     return null;
   };
-  // 그것을 집어 그 곁의 빈 바닥에 내려놓는다 { to 놓을 데, acts }. 그려 본 것과 하는 것이 한 군데다
-  const shift = (m, s) => {
+  // 그것을 집어 그 곁의 빈 바닥에 내려놓는다. from 이 있으면 거기서 먼 쪽에 { to 놓을 데, acts }. 그려 본 것과 하는 것이 한 군데다
+  const shift = (m, s, from) => {
     const P = W.reach(m, s.p, s),
       e = P?.at(-1) ?? m.self.p,
-      to = P && spare(m, s.like, e, s.p);
+      to = P && spare(m, s.like, e, from ? e.map((v, i) => 2 * v - from[i]) : s.p);
     return to && { to, acts: [...take(m, s, s.n), { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: to }, ...(s.n > 1 ? { n: s.n } : {}) } }] };
   };
   // 그릇에 떠서 사는 데로. h 쥔 그릇, 없으면 V 를 쥐러 간다
