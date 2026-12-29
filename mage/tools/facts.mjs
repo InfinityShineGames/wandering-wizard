@@ -316,6 +316,8 @@ export const READS = {
   'from.light.shine': (k, x) => x.F.light.shine(k) || undefined,
   'from.light.lamps': ALL,
   'from.see.floor': PAIR,
+  'from.see.spot': PAIR,
+  'from.see.cell': (k, x) => x.F.see.cell(k, x.t),
   'from.see.still': PAIR,
   'from.see.sees': PAIR,
   'from.see.shown': PAIR,
