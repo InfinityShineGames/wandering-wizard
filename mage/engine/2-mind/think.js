@@ -17,6 +17,7 @@ const TRIES = 3,
   STROLL = 1.35,
   /* 해 보고 안 된 것을 처음 다시 해 보기까지(초). 거듭되면 두 배씩. 잠정 */ FIRST = 60;
 /* 마지막으로 견준 것들 { L 견준 차례대로, out 앞섰는데 할 길이 없어 넘긴 것들, mused { all 떠오를 만하던 것의 수, L 떠올려 따진 것들 [{ key, e 어림, v 따져 본 값 }] } }과 그 뜻을 푸는 데 드는 자 { C, P }. 들여다보는 도구(tools/why.mjs)만 읽는다. 마음도 법칙도 안 읽고 저장하지 않는다 */ export const compared = new WeakMap();
+/* 하던 일을 이번에도 따져 보니 여기 이대로보다 나을 것이 없었나. 견줄 것에 안 든 것과 못 따져 본 것은 다르다 */ const spent = (q, d) => !!d && !!q?.L.some((o) => !(o.v > 0) && JSON.stringify({ ...o.key, until: undefined }) === JSON.stringify({ ...d.key, until: undefined }));
 const same = (a, b) => a.what === b.what && JSON.stringify(a.key ?? {}) === JSON.stringify(b.key ?? {});
 export const make = (C, M, W) => {
   const X = { ...tools(C, M, W), /* 어디가 덮였다고 믿나 */ T: nature(C, M, W) },
@@ -235,7 +236,7 @@ export const make = (C, M, W) => {
         if (C.lore) first(q.L, m);
         const seen = { t: m.t, L: q.L.sort(order), out: [], C, P, quick: 1, mused: q.mused };
         compared.set(m, seen);
-        /* 하던 일이 같은 까닭으로 견준 것에 들어 있을 때만 견줄 수 있다. 없으면 새것이 앞선 것인지 알 수 없으므로 하던 일을 잇는다 */ const o = seen.L.some((c) => !c.fresh && c.what === m.doing.what) ? pick(m, seen.L, seen, undefined, (c) => !c.fresh) : {};
+        /* 하던 일이 같은 까닭으로 견준 것에 들어 있을 때만 견줄 수 있다. 없으면 새것이 앞선 것인지 알 수 없으므로 하던 일을 잇는다 */ const o = spent(q.mused, m.doing) || seen.L.some((c) => !c.fresh && c.what === m.doing.what) ? pick(m, seen.L, seen, undefined, (c) => !c.fresh) : {};
         if (!o.acts || o.keep) m.next = next;
         return o.acts && !o.keep ? o : { keep: 1, why: m.doing.what };
       }
@@ -291,7 +292,7 @@ export const make = (C, M, W) => {
       idle = now?.act.do === 'rest' && !now.queue,
       /* 땅에 있던 것을 집었으면 그 일은 이제 손에 든 것으로 하는 일이다. 못 알아보면 앞서 견줄 때의 차례 수를 지금 것과 견주게 된다 */ held = now ? grasp(m, rest(m)) : [],
       mine = m.doing && (L.find((c) => same(c, m.doing)) ?? L.find((c) => c.what === m.doing.what && held.includes(c.key?.hand)) ?? /* 같은 까닭의 일이 이제 딴 것으로 하는 편이 나으면, 하던 일의 차례는 그 까닭의 차례다 */ L.find((c) => c.what === m.doing.what)),
-      cur = w.done || !m.doing ? null : m.doing.id && !m.aims.some((a) => a.id === m.doing.id) ? 0 : (mine?.v ?? (idle ? 0 : m.doing.v));
+      cur = w.done || !m.doing ? null : m.doing.id && !m.aims.some((a) => a.id === m.doing.id) ? 0 : (mine?.v ?? (idle || spent(x.mused, m.doing) ? 0 : m.doing.v));
     /* 하던 일이 남아 있으면 훨씬 나은 일일 때만 바꾼다 */ if (cur !== null && ((!L.length && (idle || cur > 0)) || (cur > 0 && same(L[0], m.doing)) || (L.length && (C.lore ? L[0].v <= cur : L[0].v < cur * 1.2 + (cur > 0 ? 4 : 0))))) return { keep: 1, say, why: m.doing.what };
     const o = pick(m, L, seen, say);
     if (o.acts) return o;
