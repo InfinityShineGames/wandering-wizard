@@ -164,8 +164,18 @@ export const make = (C, raw) => {
     AT = new Map(NAMES.map((n, i) => [n, i])),
     NEW = new Map(),
     LIST = new Set(lived.look.flatMap((l) => Object.entries(l).flatMap(([n, v]) => spread(n, v)).filter(([, x]) => x === null).map(([n]) => n))),
-    /* 번호의 칸 [무엇, 한 눈금, 몇 가지]: 겪은 것들에 나온 칸 모두. 둘 셋으로 세는 칸은 하나씩, 아니면 한 눈금씩, 겪은 가장 큰 값까지. 있나 없나뿐인 칸(LIST)은 둘이다. 겪어 보니 아무것도 안 가르던 칸(무게 0)은 안 본다 */ PLACE = ((S) =>
-      Object.keys(S).filter((n) => WL?.[n] !== 0 || WL[n + BE] > 0).sort().map((n) => ((V) => ((step) => [n, step, Math.round(Math.max(1, ...V) / step) + 1])(LIST.has(n) || (Math.max(...V) > 1 && V.every((v) => v % 1 === 0)) ? 1 : 1 / STEP))(L.map((q) => q.r[n] ?? 0))))(Object.assign({}, ...L.map((q) => q.r))),
+    /* 번호의 칸 [무엇, 수에서 몇째로, 몇째에서 수로, 몇 가지]: 겪은 것들에 나온 칸 모두. 둘 셋으로 세는 칸은 하나씩, 아니면 한 눈금씩, 겪은 가장 큰 값까지. 겪어 보니 아무것도 안 가르던 칸(무게 0)은 안 본다
+       있나 없나뿐인 칸(LIST)과, 얼마나는 아무것도 안 가르고 있나 없나만 가르던 칸은 둘이다
+       코는 짙기를 곱절로 느낀다. 겪은 가장 큰 값까지 하나씩 세는 것이 두 배씩 세는 것보다 서너 배 넘게 드는 칸(연기 32768)은 두 배마다 하나씩이다 */ PLACE = ((S) =>
+      Object.keys(S).filter((n) => WL?.[n] !== 0 || WL[n + BE] > 0).sort().map((n) => {
+        const V = L.map((q) => q.r[n] ?? 0),
+          top = Math.max(1, ...V),
+          step = LIST.has(n) || (top > 1 && V.every((v) => v % 1 === 0)) ? 1 : 1 / STEP,
+          flat = Math.round(top / step) + 1,
+          steep = Math.round(Math.log2(top / step)) + 2;
+        if (LIST.has(n) || WL?.[n] === 0) return [n, (v) => (v ? 1 : 0), (k) => k, 2];
+        return flat > 4 * steep ? [n, (v) => (v > 0 ? Math.max(1, Math.round(Math.log2(v / step)) + 1) : 0), (k) => (k ? step * 2 ** (k - 1) : 0), steep] : [n, (v) => Math.round(v / step), (k) => k * step, flat];
+      }))(Object.assign({}, ...L.map((q) => q.r))),
     /* 겪어 본 적 없는 칸(처음 맡는 냄새, 감긴 끈). 무엇을 뜻하는지 모르므로 그만큼 안 닮은 것이다. 번호에는 얼마나 있나(한 눈금씩 STRANGE 앞까지)와 무엇인지(칸과 값에서 나온 자리 하나)만 남긴다 */ LIVED = new Set(L.flatMap((q) => Object.keys(q.r))),
     STRANGE = 13,
     SPOT = 251,
@@ -175,7 +185,7 @@ export const make = (C, raw) => {
     },
     /* 서로 대어 본 것 가운데 가장 가까운 것. 대어 보지 않은 모습은 그것에 비춰 안다 */ via = (i) => L[i].via ?? i,
     /* 흐르는 것이 얼마나 많은가. 두 배마다, 여덟에 하나부터 이백쉰여섯까지 */ MUCH = 12;
-  /* 번호는 정수로 남아야 한다 */ if (!(NAMES.length * PLACE.reduce((v, [, , n]) => v * n, MUCH * STRANGE * SPOT) < Number.MAX_SAFE_INTEGER)) throw new Error(`모습의 칸이 너무 많아 번호를 매길 수 없다: 이름 ${NAMES.length} · 칸 ${PLACE.map(([n, , m]) => n + ' ' + m).join(', ')}`);
+  /* 번호는 정수로 남아야 한다 */ if (!(NAMES.length * PLACE.reduce((v, [, , , n]) => v * n, MUCH * STRANGE * SPOT) < Number.MAX_SAFE_INTEGER)) throw new Error(`모습의 칸이 너무 많아 번호를 매길 수 없다: 이름 ${NAMES.length} · 칸 ${PLACE.map(([n, , , m]) => n + ' ' + m).join(', ')}`);
   // s 편 모습, n 얼마나 많은가
   const near = (like, s, n) => {
     const w = mine(like);
@@ -199,7 +209,7 @@ export const make = (C, raw) => {
     const s = rough(o.look, C.kinds[o.like]),
       n = C.kinds[o.like].flows ? Math.min(8, twice(Math.max(0.1, o.n ?? 1))) : 0,
       [odd, at] = strange(s),
-      k = ((PLACE.reduce((v, [f, step, m]) => v * m + Math.max(0, Math.min(m - 1, Math.round((s[f] ?? 0) / step))), AT.get(o.like)) * STRANGE + odd) * SPOT + at) * MUCH + n + 3;
+      k = ((PLACE.reduce((v, [f, to, , m]) => v * m + Math.max(0, Math.min(m - 1, to(s[f] ?? 0))), AT.get(o.like)) * STRANGE + odd) * SPOT + at) * MUCH + n + 3;
     if (KIN.has(k)) return KIN.get(k);
     const b = seen(k),
       /* 겪어 본 바로 그것 */ r = b.sure > 0.999 ? { i: b.base, ...b, sure: 1 } : { i: L.length + k, ...b };
@@ -215,8 +225,8 @@ export const make = (C, raw) => {
       if (v % STRANGE) s['?'] = (v % STRANGE) / STEP;
       v = Math.floor(v / STRANGE);
       for (let j = PLACE.length - 1; j >= 0; j--) {
-        const [f, step, m] = PLACE[j];
-        s[f] = (v % m) * step;
+        const [f, , from, m] = PLACE[j];
+        s[f] = from(v % m);
         v = Math.floor(v / m);
       }
       NEW.set(k, (o = near(NAMES[v], s, (1 << (k % MUCH)) / 8)));

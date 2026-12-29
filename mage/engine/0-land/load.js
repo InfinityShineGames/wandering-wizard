@@ -8,6 +8,9 @@ import knownHill from './hill/known.json' with { type: 'json' };
 import truthHill from './hill/truth.json' with { type: 'json' };
 import knownBrook from './brook/known.json' with { type: 'json' };
 import truthBrook from './brook/truth.json' with { type: 'json' };
+// 그 땅의 사람이 처음부터 아는 것. 그 땅의 것을 이 세계의 법칙으로 겪게 해서 얻었다(tools/raise.mjs → tools/inherit.mjs)
+import livedHill from './hill/lived.json' with { type: 'json' };
+import livedBrook from './brook/lived.json' with { type: 'json' };
 // 성분의 수와, 재질과 물건의 속. 어느 땅에서나 같다
 import matter from './matter.json' with { type: 'json' };
 const freeze = (o) => {
@@ -19,7 +22,7 @@ const freeze = (o) => {
 };
 const DUNG = '뒷거름',
   URINE = '오줌';
-const LANDS = freeze({ sky: [knownSky, truthSky], river: [knownRiver, truthRiver], hill: [knownHill, truthHill], brook: [knownBrook, truthBrook] });
+const LANDS = freeze({ sky: [knownSky, truthSky], river: [knownRiver, truthRiver], hill: [{ ...knownHill, lived: livedHill }, truthHill], brook: [{ ...knownBrook, lived: livedBrook }, truthBrook] });
 export const LAND_NAMES = freeze(Object.keys(LANDS));
 // 파일에는 눈으로 읽을 수 있게 글자로 적힌 칸을, 쓰는 쪽이 받는 수의 목록으로 편다
 // 길: . 보통(10) · - 밟혀 난 길(7) · ~ 밭과 비탈(16) · # 땅의 끝(막힘)
