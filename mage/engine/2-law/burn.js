@@ -5,7 +5,7 @@ import { heap } from '../0-kernel/shape.js';
 import { sum } from '../0-kernel/heat.js';
 import { boil } from '../0-kernel/steam.js';
 import { PACK } from '../0-kernel/mash.js';
-import { ALIVE, COAL, HOT, MOST, TOP } from '../1-world/2-from/burn.js';
+import { ALIVE, BREATH, COAL, HOT, MOST, TOP } from '../1-world/2-from/burn.js';
 export const needs = {
   read: ['things.of', 'things.mix', 'things.leaves', 'things.dry', 'things.sips', 'things.form', 'things.still', 'things.kept', 'fire.all', 'time.now', 'sky.air', 'joins.of', 'from.burn', 'from.mantle', 'from.room', 'from.bath'],
   submit: ['things.turn', 'things.lose', 'things.gain', 'things.shape', 'joins.untie', 'fire.turn', 'fire.out'],
@@ -14,8 +14,7 @@ export const needs = {
 // 타는 것에 되돌아오는 몫: 나무 1kg 을 김으로 바꾸는 데 2.2MJ, 그 김이 타며 13MJ
 const BACK = 0.17,
   /* 불길이 낸 열 가운데 아직 안 붙은 제 겉이 받는 몫. 세운 나무를 타고 오르는 불길은 붙은 데의 한두 곱절 높이까지 25kW/㎡ 로 데우고, 붙은 데는 170kW/㎡ 를 낸다. 옆으로 번질 때는 이보다 적다. 잠정 */ SELF = 0.3,
-  /* 이만큼 잠기면 물이 다 식힌다 */ UNDER = 0.8,
-  /* 공기 1㎥ 로 낼 수 있는 열(J): 산소 1kg 에 13.1MJ(Huggett) */ BREATH = 3.6e6;
+  /* 이만큼 잠기면 물이 다 식힌다 */ UNDER = 0.8;
 export const make = (read, submit, truth, known) => {
   const { things, fire, time, sky, ground, joins, from } = read,
     mat = (o) => truth.mats[known.kinds[o.kind].mat];

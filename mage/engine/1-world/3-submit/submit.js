@@ -7,8 +7,8 @@ import { holderOf } from '../1-own/things.js';
 // 같은 것에 걸린 양은 더해서 묻는다. [번호가 몇째 인자인가, 양이 몇째 인자인가]
 const SUM = { 'things.move': [0, 1], 'things.lose': [0, 1], 'ground.pour': [0, 1] },
   /* 한 제출에 한 번만 */ ONCE = new Set(['joins.untie', 'things.shape']);
-// air 마른 물이 나간 까닭의 이름
-export const make = (own, { strict = true, air } = {}) => {
+// air 마른 물이 나간 까닭의 이름, rises(kg, p) 그 물을 받는 공기
+export const make = (own, { strict = true, air, rises } = {}) => {
   const T = own.time.read,
     seen = new Map(),
     /* 무게가 있는 소유자는 모두 total 을 내놓는다 */ weigh = () => Object.values(own).reduce((s, o) => s + (o.read?.total?.() ?? 0), 0);
@@ -82,10 +82,11 @@ export const make = (own, { strict = true, air } = {}) => {
       made = [],
       R = own.things.read;
     let outside = 0;
-    const count = (how, d) => {
+    const place = (k, how) => (how && how === air ? R.at(k, T.now()).p : null);
+    const count = (how, d, p) => {
       outside += d;
       if (how) out[how] = (out[how] ?? 0) + d;
-      /* 마른 물은 하늘이 받는다 */ if (how && how === air) own.sky?.do.rise(-d);
+      /* 마른 물은 거기 공기가 받는다 */ if (how && how === air) rises?.(-d, p);
     };
     ops.forEach(([f, ...a], i) => {
       const [m, g] = split(f);
@@ -110,18 +111,19 @@ export const make = (own, { strict = true, air } = {}) => {
         const b = strict ? R.total() : 0,
           kg = (R.kg(k) / R.of(k).n) * Math.min(n, R.of(k).n),
           like = R.of(k).kind,
-          flows = R.form(k).flows;
+          flows = R.form(k).flows,
+          p = place(k, how);
         own.things.do.lose(k, n);
         /* 없어진 것이 무엇이었는지는 받치던 것이 알아야 한다 */ MOVES.push({ k, from: a[2], like, flows, kg });
         if (strict && Math.abs(R.total() - b + kg) > 1e-6) throw new Error(`${kg}kg을 없앴는데 ${R.total() - b}kg이 달라졌다`);
-        if (how) count(how, -kg);
+        if (how) count(how, -kg, p);
       } else if (own[m].fresh?.includes(g)) {
         /* 바뀐 것으로 알리는 것은 새로 받은 번호다 */ const n = fresh(by);
         made[i] = own[m].do[g](a[0], n) ?? n;
       }
       else if (f === 'things.turn') {
         const d = own.things.do.turn(a[0], a[1]);
-        /* 까닭이 있으면 바깥과 드나든 것이고, 없으면 같은 제출 안에서 짝이 맞아야 한다 */ if (a[2]) count(a[2], d);
+        /* 까닭이 있으면 바깥과 드나든 것이고, 없으면 같은 제출 안에서 짝이 맞아야 한다 */ if (a[2]) count(a[2], d, place(a[0], a[2]));
       }
       else {
         /* 소유자가 제 안에서 돌린 계산이 바깥과 드나든 것을 { 까닭: kg }로 돌려주면 그대로 센다 */ const r = own[m].do[g](...a);

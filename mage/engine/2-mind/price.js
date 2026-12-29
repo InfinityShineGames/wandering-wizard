@@ -168,7 +168,7 @@ export const make = (C, X, R, B, F) => {
   const savor = (m, w) => (w < 0 ? 1 : -1) * press(100 * Math.abs(w), will(m));
   // 몸 m 하나가 드는 것을 세는 자. 한 번 고르는 동안 한 번만 만든다. 나에게도, 떠올린 남의 몸에도 같다
   const tally = (m) => once(m, 'tally', () => {
-    const { G, p, T, sk, r0, F, ALL_G, cap, S, R0, lasting } = view(m),
+    const { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting } = view(m),
       v = now(m),
       /* 어디를 사는 데로 삼을까: 다니는 데와 자던 데와 여기 가운데 */ Z = (() => {
         if (m.den && m.t - m.den.t < SPAN) return living(m, T);
@@ -256,12 +256,12 @@ export const make = (C, X, R, B, F) => {
       /* 그것을 다 더한 것. L [[느낌마다 분마다, 몇 분, 떠난 뒤에 마저 올 만큼, 그 끝에 한꺼번에 달라지는 만큼], …], add 맨 끝에 한꺼번에 달라지는 만큼. 무엇을 하든 이것 하나로 견준다 */ cost = (L, add) => Object.values(bears(L, add)).reduce((u, o) => u + o.s, 0),
       /* 다 하면 한꺼번에 달라지는 만큼은 그 일의 끝에 온다 */ ends = (L, add) => L.map((q, i) => (i === L.length - 1 ? [q[0], q[1], q[2], add] : q)),
       idle = new Map(),
-      /* 견줄 둘 { still 여기 이대로 선 채로 있는 것, done 이것을 하고 남은 동안 여기 있는 것 }. 무엇을 하든 같은 때까지 센다: 돌아볼 때까지, 그보다 오래 걸리면 다 할 때까지. 금방 되는 일이라고 그동안만 견주면, 안 했을 때 견딜 것이 빠진다 */ pair = (L, add) => {
+      /* 견줄 둘 { still 여기 이대로 있는 것, done 이것을 하고 남은 동안 여기 있는 것 }. 무엇을 하든 같은 때까지 센다: 돌아볼 때까지, 그보다 오래 걸리면 다 할 때까지. 금방 되는 일이라고 그동안만 견주면, 안 했을 때 견딜 것이 빠진다 */ pair = (L, add) => {
         const t = L.reduce((s, [, n]) => s + n, 0),
           T = Math.max(t, SPAN / 60);
-        if (!idle.has(T)) idle.set(T, lasting(p, 'stand', R0, 0, T));
+        if (!idle.has(T)) idle.set(T, here(0, T));
         const M = ends(L, add);
-        return { T, still: idle.get(T), done: T > t ? [...M, ...lasting(p, 'stand', R0, t, T - t)] : M };
+        return { T, still: idle.get(T), done: T > t ? [...M, ...here(t, T - t)] : M };
       },
       stills = new Map(),
       /* 여기 이대로 있는 것과 견주어 { u 나은 만큼, g 무엇이 가장 많이 나아지나, share 느낌마다 }. L 하는 동안, add 다 하면 한꺼번에 달라지는 만큼. 다 하고도 어느 느낌 하나 달라진 줄 모를 만큼이면 하나 마나다 */ gain = (L, add) => {
@@ -273,9 +273,9 @@ export const make = (C, X, R, B, F) => {
           share = Object.fromEntries(ALL_G.map((g) => [g, moot ? 0 : A[g].s - B[g].s]));
         return { u: ALL_G.reduce((s, g) => s + share[g], 0), g: F.reduce((a, g) => (share[g] > (share[a] ?? 0) ? g : a), null), share };
       },
-      /* t 분 늦게 하면 더 드는 것: 그동안 여기 있다가 하는 것과, 지금 하고 나서 그만큼 있는 것의 차이. 둘은 같은 때에 끝나므로 남는 느낌까지 하나의 셈으로 견준다. L(at) at 분 뒤에 할 때 그 하는 동안 */ late = (L, add) => (t) => (t > 0 ? ((M) => cost([...lasting(p, 'stand', R0, 0, t), ...ends(L(t), add)]) - cost([...M, ...lasting(p, 'stand', R0, M.reduce((s, q) => s + q[1], 0), t)]))(ends(L(0), add)) : 0),
+      /* t 분 늦게 하면 더 드는 것: 그동안 여기 있다가 하는 것과, 지금 하고 나서 그만큼 있는 것의 차이. 둘은 같은 때에 끝나므로 남는 느낌까지 하나의 셈으로 견준다. L(at) at 분 뒤에 할 때 그 하는 동안 */ late = (L, add) => (t) => (t > 0 ? ((M) => cost([...here(0, t), ...ends(L(t), add)]) - cost([...M, ...here(M.reduce((s, q) => s + q[1], 0), t)]))(ends(L(0), add)) : 0),
       /* 그 값을 때로 나눈 것. 돌아볼 때까지는 다 같은 때다 */ pace = (u, t) => u / Math.max(t, SPAN / 60),
-      /* 그것을 min 분 쥐고 있으면 드는 것. 쥔 것은 몸에 닿아 있다 */ hold = (i, min) => ((e) => (Object.keys(e).length ? -gain(lasting(p, 'stand', R0, 0, min), Object.fromEntries(Object.entries(e).map(([g, x]) => [g, (x * min) / 60]))).u : 0))(beside(m, i, 0) ?? {}),
+      /* 그것을 min 분 쥐고 있으면 드는 것. 쥔 것은 몸에 닿아 있다 */ hold = (i, min) => ((e) => (Object.keys(e).length ? -gain(here(0, min), Object.fromEntries(Object.entries(e).map(([g, x]) => [g, (x * min) / 60]))).u : 0))(beside(m, i, 0) ?? {}),
       /* 어떨지 모르는 것(key)을 dose 만큼 해 보는 값. 훨씬 낫거나 그대로거나 훨씬 나쁘거나로 어림한다(여섯에 하나, 넷, 하나). 나으면 앞으로 그 길로 산다. 나을 쪽은 창의력만큼, 나쁠 쪽은 겁만큼 무겁게 친다. K 그 길로 한 번 나서는 수고, w 타고나기를 끌리거나 역한 만큼, h 몇 시간에 걸쳐, use 하나마다 축나는 것, stock 해 보고도 남는 것: 알게 된 길로 사는 것도 그것이 있는 동안만이다 */ luck = (key, dose, K, w, h, use = 0, stock = Infinity) => {
         const known = belief(m, key),
           /* 한 번에 K 가 들고 하나에 a 씩 풀리는 길로 살 때 분마다 드는 것. 하나에 1도 안 풀리면 푸는 길이 아니다 */ way = (a, r) => (a >= 1 ? tour(K, [], r, will(m)).c + ((use + K) * r) / a : Infinity);
@@ -289,14 +289,16 @@ export const make = (C, X, R, B, F) => {
             r = m.self.g[g] === undefined ? 0 : r0(g),
             here = owe(g, x),
             q = r > 0 ? rule(g) : null,
-            /* 벌써 아는 만큼과, 이만큼 해 봐서 더 풀린다고 알게 될 만큼. 조금 맛보거나 많이 겪은 것이면 새로 알 것이 거의 없다 */ a = Math.max(0, -(known?.[g] ?? 0)),
+            /* 벌써 아는 만큼과, 이만큼 해 봐서 더 풀린다고 알게 될 만큼. 조금 맛보거나 많이 겪은 것이면 새로 알 것이 거의 없다. 나쁘게 하더라고 아는 것이면 그만큼을 넘어야 푸는 것이 된다 */ a = -(known?.[g] ?? 0),
             now = q ? Math.min(q.c, way(a, r)) : 0,
             more = a + wide * bares(m, key, g, dose, h),
             then = q ? way(more, r) : 0;
-          return u + (good * (here - owe(g, cap(x - d)))) / 6 - (bad * (owe(g, cap(x + d)) - here)) / 6 + (then < now ? (good * (now - then) * Math.min(ahead(m), (stock * more) / r)) / 6 : 0);
+          /* 끝에 가 있어도 더 잃을 것이 없는 것은 아니다. 더 나빠지는 것을 못 느낄 뿐이라, 나아질 때 얻는 만큼은 잃는다 */ const up = here - owe(g, cap(x - d)),
+            down = Math.max(owe(g, cap(x + d)) - here, x + d > 100 ? up : 0);
+          return u + (good * up - bad * down) / 6 + (then < now ? (good * (now - then) * Math.min(ahead(m), (stock * more) / r)) / 6 : 0);
         }, 0);
       };
-    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S, R0, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, most, roads, gain, late, pace, hold, luck, ahead: ahead(m) };
+    return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S, R0, AS, here, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, most, roads, gain, late, pace, hold, luck, ahead: ahead(m) };
   });
   return { will, savor, usual, bear, living, tally };
 };

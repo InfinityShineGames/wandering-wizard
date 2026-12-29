@@ -182,6 +182,9 @@ export const READS = {
   'from.bath': (k, x) => x.F.bath(k) ?? undefined,
   'from.sea': LAND,
   'from.pond': PAIR,
+  'from.edge.end': FIXED,
+  'from.edge.keep': LAND,
+  'from.edge.off': DEED,
   'from.deep': (k, x) => x.F.deep(x.p),
   'from.soak.leaks': (k, x) => x.F.soak.leaks(k),
   'from.soak.room': (k, x) => x.F.soak.room(k),
@@ -190,8 +193,6 @@ export const READS = {
   'from.float.draft': (k, x) => x.F.float.draft(k) ?? undefined,
   'from.float.hull': (k, x) => (x.f.flows ? undefined : x.F.float.hull(k)),
   'from.float.under': (k, x) => (x.b ? x.F.float.under(k, x.t) : undefined),
-  'from.float.swims': (k, x) => (x.b ? x.F.float.swims(k) : undefined),
-  'from.float.sinks': PAIR,
   'from.float.works': (k, x) => (x.b ? x.F.float.works(k) : undefined),
   'from.float.swims': (k, x) => (x.b ? x.F.float.swims(k) : undefined),
   /* 맹물(1000kg/㎥)에서 */ 'from.float.sinks': (k, x) => (x.f.flows ? undefined : x.F.float.sinks(k, 1000) || undefined),
@@ -208,6 +209,23 @@ export const READS = {
   'from.room.at': SAME('from.air 의 T'),
   'from.room.air': PAIR,
   'from.room.cell': (k, x) => some(x.F.room.cell(x.p)),
+  'from.room.has': SAME('from.air 의 has'),
+  'from.room.o2': SAME('from.air 의 o2'),
+  'from.room.flows': SAME('from.air 의 v 와 T'),
+  /* 산소와 김은 from.air 가 말한다 */ 'from.room.holds': (k, x) => x.F.room.holds(x.p, x.t)?.smells,
+  'from.room.warms': ALL,
+  'from.room.drafts': ALL,
+  'airs.all': ALL,
+  'airs.of': SAME('from.room.holds'),
+  'airs.up': ALL,
+  'from.cells.all': ALL,
+  'from.cells.of': SAME('from.room.cell'),
+  'from.cells.named': SAME('from.room.cell'),
+  'from.cells.mouth': LAND,
+  'from.cells.size': LAND,
+  'from.cells.rev': BOOK,
+  /* ── 냄새 ── */
+  'from.scents.vent': SAME('things.at'),
   /* ── 열 ── */
   'from.cloak.of': (k, x) => x.F.cloak.of(x.o),
   'from.cloak.mesh': (k, x) => x.F.cloak.mesh(k),
@@ -228,7 +246,6 @@ export const READS = {
   'from.bonds.faces': PAIR,
   'from.bonds.drafts': (k, x) => (x.still ? x.F.bonds.drafts(k) : undefined),
   'from.bonds.view': BOOK,
-  'from.bonds.through': PAIR,
   'from.bonds.through': PAIR,
   'from.bonds.bare': (k, x) => x.F.bonds.bare(k),
   'from.bonds.half': (k, x) => x.F.bonds.half(k),
@@ -268,6 +285,7 @@ export const READS = {
   'from.burn.hots': ALL,
   'from.burn.warmth': (k, x) => (x.still ? (({ q, T, by }) => ({ q, T, by: by && ref(by.k ?? by) }))(x.F.burn.warmth(x.p, 0.15, k)) : undefined),
   'from.burn.gives': PAIR,
+  'from.burn.flare': SAME('fire.of 의 on 과 things.of 의 heat'),
   'from.burn.hottest': PAIR,
   'from.burn.quench': DEED,
   'from.burn.shows': (k, x) => x.F.burn.shows(k),
@@ -375,7 +393,7 @@ export const SKIES = {
   'sky.plan': (s) => ((p) => (p && typeof p === 'object' && !Array.isArray(p) ? p : undefined))(s.plan()),
   'sky.up': (s) => s.up(),
 };
-const OWN = ['things', 'joins', 'bodies', 'fire', 'growth', 'blows', 'news', 'ground', 'sky'];
+const OWN = ['things', 'joins', 'bodies', 'fire', 'growth', 'blows', 'news', 'ground', 'sky', 'airs'];
 // 엔진이 읽게 내놓은 것의 이름 모두. 엔진에서 그대로 훑는다
 export const names = (w) => {
   const L = [],

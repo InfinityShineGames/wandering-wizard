@@ -108,8 +108,13 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     const parts = th.shape ?? K.parts,
       boxes = parts.map(boxOf),
       b = bounds(boxes);
-    let kg = 0;
-    for (const o of parts) kg += volumeOf(o) * (o.fill === undefined ? (K.fill ?? 1) : 1) * truth.mats[o.mat ?? K.mat].dens;
+    let kg = 0,
+      solid = 0;
+    for (const o of parts) {
+      const V = volumeOf(o) * (o.fill === undefined ? (K.fill ?? 1) : 1);
+      solid += V;
+      kg += V * truth.mats[o.mat ?? K.mat].dens;
+    }
     f = {
       boxes,
       kg: kg / (K.per ?? 1),
@@ -119,6 +124,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       wide: Math.max(b.hi[0] - b.lo[0], b.hi[2] - b.lo[2], b.hi[1] - b.lo[1]),
       flows: false,
       bulk: boxes.reduce((s, b) => s + 8000 * b.h[0] * b.h[1] * b.h[2], 0) / (K.per ?? 1),
+      /* 그 가운데 꽉 찬 것(㎥). 나머지는 물도 바람도 드는 틈이다 */ solid: solid / (K.per ?? 1),
       parts,
       half: halfOf(boxes, parts[0].fill ?? K.fill ?? 1, K.flows ? undefined : grainOf(th.kind)),
       skin: skinOf(boxes) / (K.per ?? 1),
@@ -594,6 +600,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       thaw = m.melts.length ? rests(m, th.s.heat, m.sap * (1 - (th.s.sere ?? 0)) + wetKg({ ...th, n: 1 }, f) / f.kg) : 0;
     return thaw ? { ...th.s, thaw } : th.s;
   };
+  /* 더한다. 다 빠지고 남은 셈의 끝자리만 없는 것이다. 칸은 거의 다 몫이라 아주 작아도 무거운 것에서는 무게다 */ const add = (was = 0, d) => (Math.abs(was + d) <= 1e-12 * Math.max(Math.abs(was), Math.abs(d)) ? 0 : was + d);
   const doing = {
     // nk 는 나뉠 때 새로 붙는 번호. 떠난 자리에 남은 쪽이 옛 번호를 잇는다. 옮겨 간 것의 번호를 돌려준다
     move: (k, n, from, to, nk, tied) => {
@@ -613,16 +620,16 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
         if (j === 'work') {
           s.work = { ...s.work };
           for (const w in d.work) {
-            const v = (s.work[w] ?? 0) + d.work[w];
-            if (Math.abs(v) < 1e-9) delete s.work[w];
-            else s.work[w] = v;
+            const v = add(s.work[w], d.work[w]);
+            if (v) s.work[w] = v;
+            else delete s.work[w];
           }
           if (!Object.keys(s.work).length) delete s.work;
           continue;
         }
-        const v = (s[j] ?? 0) + d[j];
-        /* 온도 0도는 없는 것이 아니다 */ if (Math.abs(v) < 1e-9 && j !== 'heat' && j !== 'core') delete s[j];
-        else s[j] = v;
+        const v = add(s[j], d[j]);
+        /* 온도 0도는 없는 것이 아니다 */ if (v || j === 'heat' || j === 'core') s[j] = v;
+        else delete s[j];
       }
       const f = freeze({ ...o, s });
       M.set(k, f);
