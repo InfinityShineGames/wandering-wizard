@@ -66,7 +66,7 @@ const over = (old, now, d, knew = !!old) => {
 };
 // 해 봤는데 안 됐다. 몇 번이나 그랬는지와 마지막 때를 적는다. 언제 다시 할지는 정하지 않는다: 될 가망이 준 만큼 드는 것이 늘 뿐이다(odds) 
 const fail = (m, f) => {
-  const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && there(o.p, f.p));
+  const was = m.fails.find((o) => o.do === f.do && o.like === f.like && o.by === f.by && /* 자리 없이 적은 것은 어디서 했든 같은 일이다 */ (o.p && f.p ? there(o.p, f.p) : o.p === f.p));
   m.fails = [...m.fails.filter((o) => o !== was), { ...f, t: m.t, k: 1 + (was?.k ?? 0) }];
 };
 export const make = (C) => {
@@ -99,6 +99,7 @@ export const make = (C) => {
       m.t = v.t;
       m.light = v.light;
       /* 자면 모르고, 앞서 안 대로다 */ m.fog = v.weather?.fog ?? m.fog ?? 0;
+      const had = m.self?.hands ?? [];
       m.self = v.self;
       m.movers = v.movers;
       /* 업은 몸의 가슴은 등으로 안다 */ for (const d of v.did) if (d.act.to?.back && !d.no && !d.cut && d.act.what?.face !== undefined) m.bears = d.act.what.face;
@@ -113,7 +114,8 @@ export const make = (C) => {
           if (f !== undefined && !Object.keys(m.folk).some((i) => d(i) < d(f))) breathes(m, f, 1, 0, v.t);
         }
       m.fails = m.fails.filter((f) => (f.k !== undefined ? odds(f, v.t) > 1.1 : v.t - f.t < Math.max(SOUR, f.sour ?? 0)));
-      const balk = (f) => fail(m, f);
+      const balk = (f) => fail(m, f),
+        /* 그 몸짓을 하려던 때 그 손에 있던 것. 놓기도 앞에 손에서 빠졌으면 놓으려던 자리의 탓이 아니라 그것을 놓친 것이다 */ held = (d, i) => v.did.slice(0, v.did.indexOf(d)).flatMap((q) => q.got ?? []).at(-1)?.like ?? had[i]?.like ?? (m.doing?.acts ?? []).slice(0, d.i ?? 0).findLast((o) => o.act.how === 'grip')?.act.what.like;
       /* 나서려는데 쥐거나 진 것이 무거워 발이 안 떨어졌다. 그만큼 들고는 한동안 안 나선다 */ if (v.felt.some((f) => f.what === 'heavy') && (v.self.act?.do === 'go' || v.did.some((d) => d.do === 'go' && !d.moved))) m.fails = [...m.fails.filter((f) => f.do !== 'haul'), { do: 'haul', load: v.self.load, p: v.self.p, t: v.t, sour: JAM }];
       /* 한 발도 못 뗀 것이 제 몸 탓인가: 앉거나 누운 채였거나, 든 것에 눌렸다. 길 탓이 아니다 */ const own = (d) => !d.moved && ((v.self.pose !== 'stand' && v.self.pose !== 'crawl') || m.fails.some((f) => f.do === 'haul' && f.t >= v.t - d.sec - 1));
       for (const d of v.did) {
@@ -147,7 +149,7 @@ export const make = (C) => {
           F.tried(m, g.what.like);
           if (m.ate) F.felt(m, g.what.like, m.ate, v.self.g, d.n);
         }
-        /* 떠 담으려는데 안 떠졌으면 거기 그것이 없는 것이고, 놓으려는데 안 놓였으면 그 자리가 안 되는 것이다 */ if (g.how === 'lay' && d.no && !d.cut) balk(g.what.p ? { do: 'grip', p: g.what.p, like: g.what.like } : { do: 'lay', p: g.to.p ?? g.to.in?.p ?? v.self.p });
+        /* 떠 담으려는데 안 떠졌으면 거기 그것이 없는 것이고, 놓으려는데 안 놓였으면 그 자리가 안 되는 것이다 */ if (g.how === 'lay' && d.no && !d.cut) balk(g.what.p ? { do: 'grip', p: g.what.p, like: g.what.like } : ((x) => (x && !v.self.hands.some((h) => h.like === x) ? { do: 'slip', like: x } : { do: 'lay', p: g.to.p ?? g.to.in?.p ?? v.self.p }))(held(d, g.what.hand)));
         /* 힘을 써도 꿈쩍 않는다. 그 연장으로는 안 되는 것이다 */ if (g.do === 'force' && g.on?.p && d.no && !d.cut) balk({ do: 'force', p: g.on.p, like: g.on.like, by: g.with?.like ?? '-' });
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut) balk({ do: g.pose === 'stand' ? 'up' : 'pose', p: g.at ?? v.self.p });
       }

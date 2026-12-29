@@ -6,6 +6,7 @@ import { world, man, rest } from './kit.js';
 import { wild, ground } from './kit4.js';
 import { credit } from '../2-mind/credit.js';
 import { yet } from './yet.js';
+import { burnt } from '../../scenes/82/burnt.mjs';
 import { cooked, day, dim, eve, gulp, kindsOf, like, scat, spots, tale, those } from './lives.js';
 const LIVED = JSON.parse(fs.readFileSync(new URL('./lived.json', import.meta.url)));
 /* 다시 잴 때까지 */ const LATER = { skip: '처음 기억(lived.json)이 옛 속에서 잰 것이다: 날것인 마에 물이 7할 든 것도, 불에서 멀어질수록 이어져 식는 것도 모른다. 다시 잰 뒤 뗀다' };
@@ -38,7 +39,8 @@ test('앎을 바꾸면 추운 저녁에 하는 일이 바뀐다', () => {
     bare = id(night(no)),
     dull = [];
   /* 낮에는 불이 쓸데없으니, 저녁에 다시 쓰려면 덮어 두는 것이 낫다 */ const by = { bed: [-0.3, 0, -1.5], h: 7, cold: 0 };
-  if (id(night((l) => l.things.forEach((r) => delete r.back), by)) === id(night(() => {}, by))) dull.push('덮으면 오래가더라를 지움');
+  /* 처음 기억에는 그런 줄이 하나도 없다. 지워서는 두 사람의 앎이 같으므로 한 사람에게 넣는다 */ const banks = (l) => l.look.forEach((q, i) => q.like === '나뭇가지' && q.lit && l.things.push({ a: i, b: like(l, '재'), put: { over: 1, gap: 0 }, runs: 1, back: { lit: 1, at: 28800 } }));
+  if (id(night(banks, by)) === id(night(() => {}, by))) dull.push('재로 덮으면 오래간다');
   if (bare === was) dull.push('불 곁이 안 따뜻하다');
   if (id(night((l) => l.body.forEach((r) => r.gap !== undefined && r.l.push({ what: 'hurt', rate: 80, for: 3600 })))) === was) dull.push('불 곁은 다친다');
   if (id(night((l) => (no(l), l.body.find((r) => r.b === like(l, '옷') && r.over).l.push({ what: 'cold', rate: -60, for: 14400 })), cloth)) === id(night(no, cloth))) dull.push('옷을 덮으면 따뜻하다');
@@ -158,11 +160,17 @@ test('그런 사람도 목이 다 타면 마시고, 앓지 않는 것을 겪으�
   w.run(H * 3600);
   return w;
 };
-test('불이 다치게 하는 줄 모르던 사람도 데고 나면 안다', () => {
-  const w = byFire((l) => l.body.forEach((r) => (r.l = r.l.filter((x) => x.what !== 'hurt'))), 4, 0.8, 0.12, 80),
-    m = w.mind(1);
-  ok.ok(Object.values(w.own.bodies.read.all()[0].wounds).reduce((s, v) => s + v, 0) > 3, '장면이 틀렸다: 데지 않았다 ' + JSON.stringify(w.own.bodies.read.all()[0].wounds));
-  ok.ok(Object.entries(m.know).some(([k, e]) => k[0] === 'n' && e.hurt > 1), JSON.stringify(m.know));
+/* 앎이 없는 불 곁에서는 데기 앞에 물러난다. 뜨거워도 눈에는 여느 돌이라, 쥐어 봐야 안다 */ test('뜨거운 돌을 모르고 쥐어 덴 사람은 닮은 돌에 몸을 안 댄다. 안 덴 사람은 대고, 덴 사람도 안 닮은 것에는 댄다', () => {
+  const sum = (o) => Object.values(o.wounds).reduce((s, v) => s + v, 0),
+    deep = burnt(900);
+  ok.ok(sum(deep) > 3, '장면이 틀렸다: 데지 않았다 ' + JSON.stringify(deep.wounds));
+  ok.ok(deep.hurt > 1, JSON.stringify(deep));
+  const [cool, hot, yam] = [burnt(0), burnt(300), burnt(300, { other: '마' })];
+  ok.ok(cool.hurt === 0 && hot.hurt > 1, JSON.stringify([cool, hot]));
+  ok.ok(cool.near > 300 && yam.near > 300 && hot.near < 60, JSON.stringify([cool.near, yam.near, hot.near]));
+});
+yet('돌을 늘 만지고 산 사람도 뜨거운 돌에 데면 그 돌을 탓한다', () => {
+  ok.ok(burnt(900, { old: 1 }).hurt > 1);
 });
 test('덴 사람은 거기 누워 있지 않고 비켜난다', LATER, () => {
   const w = byFire((l) => l.body.forEach((r) => (r.l = r.l.filter((x) => x.what !== 'hurt'))), 4, 0.8, 0.4, 80);
