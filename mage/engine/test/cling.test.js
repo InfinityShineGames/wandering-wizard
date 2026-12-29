@@ -285,3 +285,20 @@ test('길을 어떻게 떼어 주든 든 초가 같다', () => {
     ok.ok(Math.max(...L) - Math.min(...L) <= 2, s + ' ' + JSON.stringify(L));
   }
 });
+// 검토 81의 뒤: 침대 끝널(3cm)에 선 이가 한 뼘 옆의 요를 비탈로 알아 한 발도 못 떼고, 1초마다 같은 걸음을 57번 다시 골랐다
+test('턱은 비탈이 아니다: 얇은 테두리에 선 몸은 네 쪽 어디로든 발을 뗀다. 같은 높이를 정말 비탈로 오르면 문질림보다 가파른 데서는 못 오른다', () => {
+  const rim = { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [1, 0.2, 1] }, ...[1, -1].map((s) => ({ block: [0, 0.14, s * 1.015], h: [1, 0.14, 0.015] }))] },
+    ramp = (s) => ({ mat: '나무', parts: [{ plate: [0, 0.3, 0], u: [0, s / Math.hypot(1, s), 1 / Math.hypot(1, s)], v: [1, 0, 0], a: 1, b: 1, th: 0.01 }] }),
+    go = (kind, p, d) => {
+      const w = live(yard('sky', { kinds: { 틀: [rim, {}], 비탈: [ramp(kind), {}] }, first: [{ kind: kind ? '비탈' : '틀', at: { p: [0, 0, 0] } }], people: [one(1, p)] }), { plans: { 1: [[{ act: { do: 'go', path: [[p[0] + d[0], p[1], p[2] + d[1]]], pace: 0.3 } }, { act: { do: 'rest' }, for: 999 }]] } });
+      const a = w.T.at(w.k(1), w.own.time.read.now()).p;
+      w.run(2);
+      const b = w.T.at(w.k(1), w.own.time.read.now()).p;
+      return Math.hypot(b[0] - a[0], b[2] - a[2]);
+    },
+    L = [1.015, -1.015].flatMap((z) => [[0, 0.8], [0, -0.8], [0.8, 0], [-0.8, 0]].map((d) => go(0, [0, 0.28, z], d))),
+    R = [0.3, 0.9].map((s) => go(s, [0, 0.31, 0], [0, 0.4])),
+    say = JSON.stringify([L, R]);
+  ok.ok(L.every((v) => v > 0.3), say);
+  ok.ok(R[0] > 0.3 && R[1] < 0.05, say);
+});

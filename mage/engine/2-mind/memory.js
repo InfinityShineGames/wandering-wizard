@@ -1,5 +1,6 @@
 // 기억. 믿는 것은 늘 마지막으로 본 대로다. 보였어야 하는데 안 보인 것은 「없더라」로 고쳐 적고 지우지 않는다
 // 마음 m 은 글로 적을 수 있는 값뿐이다
+import { jam } from './jam.js';
 import { NEED, catches, gaze, points, index, hides, left, looks, upto, veils } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
 import { holds, PLAIN, same } from '../0-kernel/gist.js';
@@ -122,6 +123,7 @@ export const make = (C) => {
             z = e[2] - at[2],
             n = Math.sqrt(x * x + z * z);
           if (n > 0.3) {
+            /* 한 발도 못 뗐으면 그쪽은 막힌 것이다. 거듭 그러면 그 길을 접는다 */ if (!d.moved) jam(m, g.path);
             const q = ahead(g.path, at).find((p) => (p[0] - at[0]) * (p[0] - at[0]) + (p[2] - at[2]) * (p[2] - at[2]) > 1e-4) ?? e,
               w = [];
             /* 그 쪽으로 처음 들어가려던 칸 */ line(C.grid.map, at, q, (c) => (w.push(c), false));

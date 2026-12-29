@@ -5,13 +5,22 @@ const G = 9.8,
   /* 한 걸음의 때(초) · 끝까지 볼 때 */ DT = 0.05,
   LONG = 60,
   /* 이만큼 앞뒤의 높이로 기울기를 잰다(m). 발 하나 */ FOOT = 0.1,
+  /* 턱과 비탈을 가르려고 바로 곁에서 한 번 더 잰다(m). 비탈은 어디서 재도 같고, 턱은 바로 곁이 편평하다 */ BESIDE = 0.001,
   /* 이보다 낮은 턱은 넘고, 이보다 깊으면 떨어진다(m) */ OVER = 0.2,
   DROP = 0.5;
 export const make = ({ things, bodies, ground, floors, clear, grips, afloat, currents, time }) => {
   // 딛고 있는 것 { y, k }. k 0 은 땅. 없으면 null
   const under = (k, p) => floors(p[0], p[2], k).find((s) => !s.slight && s.y <= p[1] + OVER) ?? null;
   // 그 겉의 기울기. 땅은 칸마다 한 높이라 딛은 칸과 그 이웃으로 잰다: 턱의 옆면에는 아무도 안 선다
-  const lean = (k, p, s) => (s.k ? tilt((x, z) => floors(x, z, k).find((f) => f.k === s.k)?.y, p[0], p[2], FOOT, s.y) : tilt(ground.y, ...ground.midOf(ground.cellOf(p[0], p[2])), ground.C));
+  const lean = (k, p, s) => {
+    if (!s.k) return tilt(ground.y, ...ground.midOf(ground.cellOf(p[0], p[2])), ground.C);
+    const y = (x, z) => floors(x, z, k).find((f) => f.k === s.k)?.y,
+      by = (l) => tilt(y, p[0], p[2], l, s.y),
+      up = by(FOOT);
+    if (!up[0] && !up[1]) return up;
+    /* 딛은 것이 바로 곁까지 편평한데 한 뼘 옆이 높거나 낮으면 턱이다. 발은 편평한 데를 딛고 있다 */ const at = by(BESIDE);
+    return up.map((v, i) => (Math.abs(at[i]) < Math.abs(v) - 1e-9 ? at[i] : v));
+  };
   // p 에 디딘 몸을 물과 바람이 미는 힘 [x, y, z](N). 물이 받치는 만큼은 위로 든다. 바람은 지금 있는 데의 것이라 그 초에 한 번만 센다
   const AIRS = new WeakMap(),
     sum = (L) => L.reduce((s, [, F]) => s.map((v, i) => v + F[i]), [0, 0, 0]),
