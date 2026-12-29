@@ -98,6 +98,9 @@ export const make = (C, M, W) => {
     const g = acts.find((o) => o.act.do === 'go' && o.act.path);
     return !!g && jams(m, g.act.path) > PATIENT * (0.5 + m.nature.고집) * (acts.some((o) => o.queue) ? 2 : 1);
   };
+  // 하던 일에 남은 몸짓이 다루는 것들
+  const rest = (m) => m.doing.acts.slice(m.self.act.i).flatMap(({ act: g }) => [g.what, g.on, g.to, g.to?.in, g.with, g.do === 'pose' ? { p: g.at } : null]);
+  /* 그 가운데 벌써 손에 쥔 것 */ const grasp = (m, L) => L.flatMap((o) => (typeof o?.hand === 'number' && m.self.hands[o.hand] && (o.like === undefined || o.like === m.self.hands[o.hand].like) ? [o.hand] : []));
   const drop = (m, id) => (m.aims = m.aims.filter((a) => a.id !== id));
   // 이어 갈 뜻을 남는 뜻에 적는다. 때가 되면 떠올릴 것이면 그때도 뜻에 적는다
   const keep = (m, c, r) => {
@@ -217,9 +220,9 @@ export const make = (C, M, W) => {
     /* 새로 적힌 것이 있을 뿐이다(docs/MIND.md 4-0): 그것이 낀 일과 하던 일만 견준다. 새것이 낀 일이 맨 앞에 설 때만 바꾼다. 하던 일을 그렇게 견줄 수 없으면 온 후보를 센다 */ if (w.fresh && m.doing && m.self.act && !w.done && !w.stuck && !w.soon && !w.by?.length && !w.lips) {
       const next = m.next,
         q = context(m),
-        acts = m.doing.acts.slice(m.self.act.i).flatMap(({ act: g }) => [g.what, g.on, g.to, g.to?.in, g.with, g.do === 'pose' ? { p: g.at } : null]),
+        acts = rest(m),
         at = acts.flatMap((o) => (o?.p ? [o.p] : [])),
-        held = acts.flatMap((o) => (typeof o?.hand === 'number' && m.self.hands[o.hand] && (o.like === undefined || o.like === m.self.hands[o.hand].like) ? [o.hand] : [])),
+        held = grasp(m, acts),
         flat = (a, b) => (a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2]),
         /* 어디에 어떻게 있는 일이면 그 데와 자세 */ end = m.doing.acts.at(-1).act.do === 'rest' ? m.doing.acts.slice(m.self.act.i).reduce((e, { act: g }) => (g.do === 'go' && g.path ? { ...e, p: g.path.at(-1) } : g.do === 'pose' ? { p: g.at ?? e.p, pose: g.pose } : e), { p: m.self.p, pose: m.self.pose }) : null;
       q.only = { key: JSON.stringify(m.doing.key ?? {}), fresh: (s) => w.fresh.some((f) => (f.i !== undefined ? f.i === s.i : f.id !== undefined && f.id === s.id)), mine: (s) => (s.pose ? !!end && s.pose === end.pose && flat(s.p, end.p) < 0.36 : s.hand !== undefined ? held.includes(s.hand) : at.some((p) => flat(p, s.p) < 0.09)) };
@@ -286,7 +289,9 @@ export const make = (C, M, W) => {
     speak();
     /* 하던 일의 지금 값. 뜻이 지워졌으면 할 까닭도 없다. 쉬는 것은 벌여 놓은 일이 아니므로, 쉴 까닭이 없어졌으면 그만둔다. 까닭이 있어 기다리는 쉼은 뜻(id)이나 줄(queue)로 적혀 있다 */ const now = m.doing?.acts[m.self.act?.i],
       idle = now?.act.do === 'rest' && !now.queue,
-      cur = w.done || !m.doing ? null : m.doing.id && !m.aims.some((a) => a.id === m.doing.id) ? 0 : (L.find((c) => same(c, m.doing))?.v ?? (idle ? 0 : m.doing.v));
+      /* 땅에 있던 것을 집었으면 그 일은 이제 손에 든 것으로 하는 일이다. 못 알아보면 앞서 견줄 때의 차례 수를 지금 것과 견주게 된다 */ held = now ? grasp(m, rest(m)) : [],
+      mine = m.doing && (L.find((c) => same(c, m.doing)) ?? L.find((c) => c.what === m.doing.what && held.includes(c.key?.hand))),
+      cur = w.done || !m.doing ? null : m.doing.id && !m.aims.some((a) => a.id === m.doing.id) ? 0 : (mine?.v ?? (idle ? 0 : m.doing.v));
     /* 하던 일이 남아 있으면 훨씬 나은 일일 때만 바꾼다 */ if (cur !== null && ((!L.length && (idle || cur > 0)) || (cur > 0 && same(L[0], m.doing)) || (L.length && (C.lore ? L[0].v <= cur : L[0].v < cur * 1.2 + (cur > 0 ? 4 : 0))))) return { keep: 1, say, why: m.doing.what };
     const o = pick(m, L, seen, say);
     if (o.acts) return o;

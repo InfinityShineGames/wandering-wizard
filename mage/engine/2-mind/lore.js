@@ -31,17 +31,22 @@ export const rough = (l, kind) => {
 };
 // 지각한 두 가지가 다른 만큼. 겪을 때(raise)도 떠올릴 때도, 물건의 모습도 하늘도 이 자 하나로 잰다. 새 칸이 생겨도 저절로 든다
 // W { 칸: 무게 } 그 칸이 하나만큼 다를 때 일이 얼마나 다르더라(weigh). 겪은 것들에서 그 칸이 달랐던 적이 없으면 모르는 칸이다
+// 얼마나 있나와 있나 없나는 딴 일이다: 큰불과 숯불은 둘 다 데지만 안 붙은 것은 안 덴다. 있고 없고의 무게(칸?)도 겪은 것에서만 센다. 센 적이 없으면 얼마나로만 견준다
+const BE = '?',
+  /* 한쪽에만 있나 */ only = (u, v) => (!u !== !v ? 1 : 0);
 export const apart = (a, b, W = {}) => {
   let d = 0;
-  for (const n in a) d += (W[n] ?? WEIGH) * Math.abs(a[n] - (b[n] ?? 0));
-  for (const n in b) if (a[n] === undefined) d += (W[n] ?? WEIGH) * Math.abs(b[n]);
+  for (const n in a) d += (W[n] ?? WEIGH) * Math.abs(a[n] - (b[n] ?? 0)) + (W[n + BE] ?? 0) * only(a[n], b[n]);
+  for (const n in b) if (a[n] === undefined) d += (W[n] ?? WEIGH) * Math.abs(b[n]) + (W[n + BE] ?? 0) * only(0, b[n]);
   return d;
 };
 // 칸마다의 무게를 겪은 것에서 센다. L [{ x 지각한 칸들, y 그때 된 일들 { 일: 얼마나 }, g 같은 것끼리만 견준다 }]
 // 두 겪음의 일이 다른 만큼(0 같다 ~ 1 딴판)이 칸들의 다른 만큼으로 가장 잘 맞게. 무게는 0 아래로 안 내려간다
 // 일마다 겪은 가장 큰 것을 1로 친다. 늘 같던 일은 아무것도 가르지 못하므로 안 센다
 export const weigh = (L) => {
-  const names = [...new Set(L.flatMap((o) => Object.keys(o.x)))].sort(),
+  const cols = [...new Set(L.flatMap((o) => Object.keys(o.x)))].sort(),
+    /* 있을 때마다 같은 만큼이던 칸은 있나 없나가 얼마나와 같은 말이다. 두 번 세지 않는다 */ sorts = cols.filter((n) => new Set(L.map((o) => o.x[n]).filter(Boolean)).size > 1),
+    names = [...cols, ...sorts.map((n) => n + BE)],
     TOP = new Map([...new Set(L.flatMap((o) => Object.keys(o.y)))].map((n) => ((V) => [n, Math.max(...V) - Math.min(...V) < 1e-9 ? 0 : Math.max(...V.map(Math.abs))])(L.map((o) => o.y[n] ?? 0))).filter(([, v]) => v)),
     P = [];
   for (let i = 0; i < L.length; i++)
@@ -58,10 +63,10 @@ export const weigh = (L) => {
         off += Math.abs(u - v);
         all += Math.max(Math.abs(u), Math.abs(v));
       }
-      if (all > 1e-9) P.push([names.map((n) => Math.abs((a.x[n] ?? 0) - (b.x[n] ?? 0))), Math.min(1, off / all)]);
+      if (all > 1e-9) P.push([[...cols.map((n) => Math.abs((a.x[n] ?? 0) - (b.x[n] ?? 0))), ...sorts.map((n) => only(a.x[n], b.x[n]))], Math.min(1, off / all)]);
     }
-  const w = names.map(() => WEIGH),
-    left = P.map(([x, d]) => d - x.reduce((s, v) => s + v * WEIGH, 0)),
+  const w = names.map((_, k) => (k < cols.length ? WEIGH : 0)),
+    left = P.map(([x, d]) => d - x.reduce((s, v, k) => s + v * w[k], 0)),
     size = names.map((_, k) => P.reduce((s, [x]) => s + x[k] * x[k], 0));
   /* 칸 하나씩 돌아가며 맞춘다 */ for (let r = 0; r < 60; r++)
     for (let k = 0; k < w.length; k++) {
@@ -160,7 +165,7 @@ export const make = (C, raw) => {
     NEW = new Map(),
     LIST = new Set(lived.look.flatMap((l) => Object.entries(l).flatMap(([n, v]) => spread(n, v)).filter(([, x]) => x === null).map(([n]) => n))),
     /* 번호의 칸 [무엇, 한 눈금, 몇 가지]: 겪은 것들에 나온 칸 모두. 둘 셋으로 세는 칸은 하나씩, 아니면 한 눈금씩, 겪은 가장 큰 값까지. 있나 없나뿐인 칸(LIST)은 둘이다. 겪어 보니 아무것도 안 가르던 칸(무게 0)은 안 본다 */ PLACE = ((S) =>
-      Object.keys(S).filter((n) => WL?.[n] !== 0).sort().map((n) => ((V) => ((step) => [n, step, Math.round(Math.max(1, ...V) / step) + 1])(LIST.has(n) || (Math.max(...V) > 1 && V.every((v) => v % 1 === 0)) ? 1 : 1 / STEP))(L.map((q) => q.r[n] ?? 0))))(Object.assign({}, ...L.map((q) => q.r))),
+      Object.keys(S).filter((n) => WL?.[n] !== 0 || WL[n + BE] > 0).sort().map((n) => ((V) => ((step) => [n, step, Math.round(Math.max(1, ...V) / step) + 1])(LIST.has(n) || (Math.max(...V) > 1 && V.every((v) => v % 1 === 0)) ? 1 : 1 / STEP))(L.map((q) => q.r[n] ?? 0))))(Object.assign({}, ...L.map((q) => q.r))),
     /* 겪어 본 적 없는 칸(처음 맡는 냄새, 감긴 끈). 무엇을 뜻하는지 모르므로 그만큼 안 닮은 것이다. 번호에는 얼마나 있나(한 눈금씩 STRANGE 앞까지)와 무엇인지(칸과 값에서 나온 자리 하나)만 남긴다 */ LIVED = new Set(L.flatMap((q) => Object.keys(q.r))),
     STRANGE = 13,
     SPOT = 251,
@@ -462,6 +467,8 @@ export const make = (C, raw) => {
     },
     // 겪어 잴 때 한 번에 한 만큼: 삼킨 것은 하나(1kg), 있은 것은 시간
     span: (k) => SPAN[k] ?? 1,
+    // 겪은 줄들의 열쇠. 안 되던 것은 달라진 것을 겪은 줄이 아니다
+    rows: () => [...RUNS.keys()],
     // 누우면 잠들어 깰 때까지의 분. 잠이 안 오는 때면 0
     sleeps: (sky) => SLEEP.get(named(sky)) ?? 0,
     // 그것을 깔고(u) · 덮고(o) 누운 밤에 잠들어 깰 때까지의 분. 겪은 적 없으면 null

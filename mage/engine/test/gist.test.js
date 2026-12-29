@@ -65,7 +65,7 @@ test('한결같이 느는 느낌에는 칸이 넘어가도 놀라지 않고 아�
         x = (i - at) / 60;
       if (was === null) [was, at] = [now, i];
       else if (x > 0) {
-        const c = credit([{ key: 'l', x, b: { hunger: b }, one, n: { hunger: n } }], { hunger: was }, { hunger: now }, { h: x, idle: { hunger: [rate, 0] }, doubt: 0.5 });
+        const c = credit([{ key: 'l', x, b: { hunger: b }, one, wide: () => 400, n: { hunger: n } }], { hunger: was }, { hunger: now }, { h: x, idle: { hunger: [rate, 0] }, doubt: 0.5 });
         if (!c.shock && x < 1) continue;
         if (c.shock) jolts++;
         for (const [, , v] of c.know) {
@@ -83,7 +83,7 @@ test('한결같이 느는 느낌에는 칸이 넘어가도 놀라지 않고 아�
     ok.ok(v.jolts === 0 && v.turns === 0 && Math.abs(v.b - rate) < Math.max(0.5, 0.2 * rate), JSON.stringify([rate, v]));
   }
   ok.ok(live(6, 0).b > 3 && live(2.3, -2, 20).b > 1);
-  const jolt = (a, b) => shocked([{ key: 'l', x: 1 / 60, b: { cold: 0 }, one: 1, n: { cold: 200 } }], { cold: feel(a) }, { cold: feel(b) }, { h: 1 / 60, idle: { cold: [1, 1] }, doubt: 0.5 });
+  const jolt = (a, b) => shocked([{ key: 'l', x: 1 / 60, b: { cold: 0 }, one: 1, wide: () => 400, n: { cold: 200 } }], { cold: feel(a) }, { cold: feel(b) }, { h: 1 / 60, idle: { cold: [1, 1] }, doubt: 0.5 });
   ok.ok(!jolt(18.7, 18.8) && !jolt(18.8, 18.7) && jolt(20, 45) && jolt(6.3, 81));
 });
 test('견줄 제 힘이 없어도 어림은 끝난다. 무엇을 쥔 채 잠든 이는 들 힘이 0이다(hands 의 「잠든 사람의 손」이 온 길을 돌린다)', () => {

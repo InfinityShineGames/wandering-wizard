@@ -2,7 +2,7 @@
 import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { make, skiesOf, weigh } from '../2-mind/lore.js';
+import { apart, make, skiesOf, weigh } from '../2-mind/lore.js';
 const KINDS = { 알: { mat: '날것', hue: [0.5, 0.4, 0.3], see: ['둥글'] }, 돌: { mat: '돌', see: [] }, 물: { mat: '물', flows: 1, see: [] } },
   C = { kinds: KINDS, form: () => ({ boxes: [{ c: [0, 0, 0], e: [0.1, 0.1, 0.1] }] }) },
   G = { 알: '날것 -3  둥글', 돌: '돌 -3 ', 물: '물 f ' };
@@ -92,4 +92,9 @@ test('세계 자료에 적힌 이야기는 겪은 것과 똑같이 놓인다. �
   ok.equal(a.eats(0).hunger, 5);
   ok.equal(A().eats(2), null);
   ok.throws(() => A(undefined, { ...C, tales: [{ like: '없는 것', do: 'gulp', l: [] }] }), /처음 기억에 없는 것/);
+});
+test('있나 없나가 일을 가르면 조금 있는 것은 없는 것보다 많이 있는 것에 가깝다. 없어도 있을 때와 이어지는 일이면 안 그렇다', () => {
+  /* 불꽃 0 · 1 · 2 · 3 */ const near = (hurt) => ((W) => apart({ lit: 1 }, { lit: 2 }, W) - apart({ lit: 1 }, {}, W))(weigh([0, 1, 2, 3].map((lit) => ({ x: { lit }, y: { hurt: hurt(lit) }, g: 'ㄱ' }))));
+  ok.ok(near((v) => (v ? 100 : 0)) < -0.3, String(near((v) => (v ? 100 : 0))));
+  ok.ok(near((v) => 50 + 10 * v) > -0.05, String(near((v) => 50 + 10 * v)));
 });

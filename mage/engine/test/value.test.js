@@ -48,6 +48,16 @@ test('역한 것은 겪어 본 것이든 아니든 그만큼 못 견딜 것이�
     blunt = dung({ 끌림: 0 });
   /* 맛본 것은 닮은 겪은 것(뒷거름)의 겪음으로도 쌓인다. 한 번 맛보고 아니면 그만둔다(앞에는 0.03kg씩 거듭 맛봐 다섯 장면에 0.69kg) */ assert.ok(blunt > 2 * plain && blunt > 0.1, `여느 ${plain}kg, 안 꺼리는 이 ${blunt}kg`);
 });
+// 느낌은 100에서 멎지만 해는 멎지 않는다. 앞에는 둘 다 100에 닿으면 같다고 쳐서, 타는 옷을 입은 채 숨졌다
+test('끝까지 다칠 일이라도 덜 다치는 쪽이 낫다. 무엇을 해도 똑같이 다치면 하나 마나다', () => {
+  const { m, V } = ask(farm(0, 60)),
+    t = V.tally(m),
+    burn = (r, n, from = 0) => t.here(from, n).map(([e, ...q]) => [{ ...e, hurt: r }, ...q]),
+    /* 가만히 있으면 한 시간 내내 분마다 r 씩 다친다. 0.4분 만에 떼면 그 뒤로 분마다 after 씩 */ u = (r, after) => t.cost(burn(r, 60)) - t.cost([...burn(r, 0.4), ...burn(after, 59.6, 0.4)]);
+  assert.ok(u(1347, 0) > u(1347, 700) && u(1347, 700) > 1000, [u(1347, 0), u(1347, 700)].join());
+  assert.ok(Math.abs(u(1347, 1347)) < 1e-6 * t.cost(burn(1347, 60)), String(u(1347, 1347)));
+  assert.ok(Math.abs(u(0, 0)) < 1, String(u(0, 0)));
+});
 test('그려 본 데와 정말 놓는 데가 같다: 놓았다 집었다를 되풀이하지 않는다', () => {
   for (const s of [1, 2]) {
     const w = scat(spots(s));

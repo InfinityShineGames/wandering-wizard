@@ -1,5 +1,6 @@
 // 살이 뜨겁고 찬 것에 상하고 그것을 느끼는 것. 닿은 데의 온도와 그러고 있은 동안에서만 나온다. 까닭마다 뒤집은 짝을 둔다
 import test from 'node:test';
+import { hold as cut } from '../../scenes/B/edge.mjs';
 import ok from 'node:assert/strict';
 import { man, rest, grip, pose } from './kit.js';
 import { scene } from './kit4.js';
@@ -303,4 +304,12 @@ test('불 사이를 지나며 데는 만큼은 길을 몇 토막으로 떼었나
   };
   const [one, ...L] = [run(1), run(3), run(10), run(1, 30, -2), run(1, 30, 1.3)];
   ok.ok(one > 1 && L.every((v) => Math.abs(v / one - 1) < 0.1) && run(1, 10) < one / 10, [one, ...L, run(1, 10)].join());
+});
+test('좁은 데에 실린 힘: 날을 세게 쥐면 베여 놓치고, 버티면 더 베인다. 덜 쥐면 덜 베이고, 자루 · 무딘 날 · 가죽으로 싼 날 · 들고만 있는 날은 안 벤다. 가시도 같은 셈이다', () => {
+  const [blind, bore, half, light] = [cut('날', 0, { y: 0.06 }), ...[1, 0.5, 0].map((size) => cut('날', 0, { y: 0.06, bear: 100, size }))];
+  ok.ok(blind.held === 0 && bore.held === 1 && blind.hurt > 10 && bore.hurt > 1.2 * blind.hurt, JSON.stringify([blind, bore]));
+  ok.ok(half.hurt > 0 && half.hurt < 0.6 * bore.hurt && light.hurt === 0 && light.held === 1, JSON.stringify([half, light]));
+  for (const [k, z, y] of [['날', -0.35, 0.03], ['무딘날', 0, 0.06], ['싼날', 0.06, 0.06], ['혹', 0, 0.045]]) ok.deepEqual(((v) => [v.held, v.hurt])(cut(k, z, { y })), [1, 0], k);
+  const [prick, soft] = [cut('가시', 0, { y: 0.045 }), cut('가시', 0, { y: 0.045, size: 0 })];
+  ok.ok(prick.held === 0 && prick.hurt > 5 && soft.held === 1 && soft.hurt === 0, JSON.stringify([prick, soft]));
 });

@@ -14,7 +14,7 @@ import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
 import { yet } from './yet.js';
 const o = (h) => ({ h, idle: { thirst: [5, 0], cold: [30, 25] }, doubt: 0.5 });
-/* x 는 마신 만큼이나 있은 시간. held 몇 번 겪은 셈인가 */ const by = (key, b, x, held = 30, one = 1) => ({ key, x, b, one, ...(held ? { held, like: 1 } : { n: {} }) });
+/* x 는 마신 만큼이나 있은 시간. held 몇 번 겪은 셈인가 */ const by = (key, b, x, held = 30, one = 1) => ({ key, x, b, one, /* 이런 것 한 번에 느낌이 20쯤 달라지던 사람 */ wide: () => 400, ...(held ? { held, like: 1 } : { n: {} }) });
 /* 저마다 받은 점수: 새로 믿는 것과 앞의 것의 차이에 한 만큼을 곱한다 */ const got = (cues, g, was, now, h) => Object.fromEntries(credit(cues, { [g]: was }, { [g]: now }, o(h)).know.map(([k, , v]) => [k, (v - (cues.find((c) => c.key === k).b[g] ?? 0)) * cues.find((c) => c.key === k).x]));
 /* H 시간을 살리며 돌아볼 때마다 무엇이 몇 점을 받았나 적는다. of(느낌) { off 내다본 것과 어긋난 만큼, all 나눠 받은 것 모두, at(고르기) 그 가운데 이것들이 받은 것 } */ const watch = (w, H) => {
   const R = [],
@@ -63,6 +63,11 @@ test('늘 괜찮던 것도 거듭 다치게 하면 넷째에는 그런 줄 안�
     L.push(c.b.hurt);
   }
   ok.ok(L[0] < 5 && L[3] > 20, L.join());
+});
+// 물음 43. 폭은 겪은 줄들 사이에서 퍼진 만큼이다. 좁은 데서는 조금 온 것을 저절로 그랬으려니 하지만, 크게 온 것은 그 덕으로 배운다
+test('폭이 좁아도 처음 먹은 것에 크게 풀리면 그 덕으로 배운다. 조금 풀린 것은 폭이 넓은 사람보다 덜 배운다', () => {
+  const eat = (wide, v) => -got([{ ...by('처음 먹은 것', {}, 1, 0), wide: () => wide }], 'thirst', 60, 60 - v, 0.2)['처음 먹은 것'];
+  ok.ok(eat(1, 40) > 10 && eat(1, 8) < 0.6 * eat(400, 8), [eat(1, 40), eat(1, 8), eat(400, 8)].join());
 });
 // 검토 73-1: 불을 쥐어 덴 뒤 지나온 나뭇가지(한 시간에 711)와 마(507)를 탓하고 불의 앎은 안 늘었다. 쥐기 앞의 2분까지 쥐고 있던 것으로 세기도 했다
 test('처음 쥔 불에 데면 그 불을 탓한다. 지나온 나뭇가지와 마는 거의 안 탓한다. 아는 불이면 새로 탓할 것이 없다', () => {

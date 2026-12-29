@@ -9,6 +9,7 @@ const slope = (x, w = 0) => ((3 * x * x) / 1e4) * (1 - w + (w * x * x * x) / 5e5
 // x 에서 시작해 분마다 r 씩 오르는 느낌을 n 분 견디는 넓이
 export const pile = (x, r, n, w = 0) => {
   if (!(n > 0)) return 0;
+  /* 해(다침 · 앓음)는 100을 넘어 쌓인다. 느껴지는 것은 100까지라, 넘은 만큼은 끝에 머무는 때가 된다 */ if (x > 100) return ((k) => 100 * k + pile(100, r, n - k, w))(r < 0 ? Math.min(n, (100 - x) / r) : n);
   const a = Math.max(0, x),
     b = Math.max(0, Math.min(100, x + r * n));
   /* 끝까지 오르거나 다 풀린 뒤로는 그대로다 */ return Math.abs(b - a) < 1e-9 ? press(a, w) * n : ((k) => ((under(b, w) - under(a, w)) * k) / (b - a) + press(b, w) * (n - k))(Math.min(n, (b - a) / r));

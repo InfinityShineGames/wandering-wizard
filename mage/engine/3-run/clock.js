@@ -332,6 +332,23 @@ export const make = (W, minds, { strict } = {}) => {
     /* 하다 만 말은 이 초의 소리를 나눠 준 뒤에 끊긴다. 다음 초에 닿는다 */ own.news.do.put({ t: now() + (cut ? 1 : 0), kind: 'say', by: k, voice: B.of(k).voice, p: [p[0], p[1] + 1.2, p[2]], to: m.to, loud: m.loud, c: cut ? { cut: 1 } : m.c });
     tell.speak(k, null);
   };
+  // 하던 것이 손을 떠났거나 없어졌으면 그 초에 안다. 몸짓이 끝날 때까지 빈손으로 잇지 않는다. 끊긴 이들의 이름을 돌려준다
+  // 저절로 놓치는 것도 남이 채 가는 것도 떨어지는 것도 같다: 다루던 것이 옮겨졌고, 이제 그것에 할 수 있는 것이 없다
+  let held = T.last();
+  const lost = () => {
+    const K = new Set(T.moved(held)?.ks ?? []),
+      t = now();
+    held = T.last();
+    if (!K.size) return [];
+    const L = B.all().filter((b) => {
+      const h = b.hands;
+      if (!h?.on || !K.has(h.on)) return false;
+      const c = h.list[h.i],
+        l = law(c);
+      /* 다가가며 뻗는 손은 닿을 때까지 기다린다 */ return !c.feet && !l.feet && l.sofar && !l.once?.(h.act, b.k) && !l.wants(h.act, b.k, Math.max(1, t - h.since)).length;
+    });
+    return L.length ? settle([], new Set(L.map((b) => b.hands.on))).filter((e) => e.broke || e.over).map((e) => e.k) : [];
+  };
   // 옮겨지거나 생기거나 없어진 것은 눈에 들 것을 바꾼다: 떠난 데와 온 데의 바닥 칸(c)을 눈이 미치는 데 있는 이들이 다음 초에 본다. 소리 없는 일이다. 제 손이 옮긴 것은 손이 안다(by)
   let marked = T.last();
   const stirred = () => {
@@ -442,6 +459,7 @@ export const make = (W, minds, { strict } = {}) => {
     for (const k of glance.keys()) if (!wake.has(k)) news.add(k);
     for (const k of wake) news.delete(k);
     /* 데고 있는 살이 눈에 띄게 달라진 몸도 이 초에 센다. 자는 이도 그래서 깬다 */ react(new Set([...wake, ...B.all().flatMap((b) => (b.due <= t ? [b.k] : []))]));
+    for (const k of lost()) wake.add(k), news.delete(k);
     feel(
       [...wake, ...news].filter((k) => B.of(k).alive).sort((a, b) => a - b),
       news,
@@ -450,6 +468,7 @@ export const make = (W, minds, { strict } = {}) => {
     own.news.do.clear(t);
     walk.clash();
     react();
+    lost();
     stirred();
   };
   // 다음에 무슨 일이 있는 초
