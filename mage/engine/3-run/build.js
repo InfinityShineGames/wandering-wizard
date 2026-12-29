@@ -1,6 +1,6 @@
 // 땅 하나로 세계를 세운다. 번호를 매기고, 놓인 것마다 무엇 위에 놓였는지를 정하고, 사람의 몸을 놓는다
 import { number } from '../0-kernel/rand.js';
-import { bodyShape, HOLDS } from '../0-kernel/body.js';
+import { bodyShape, BLADDER, BOWEL } from '../0-kernel/body.js';
 import { born as bodied } from '../0-kernel/flesh.js';
 import { TURNED } from '../0-kernel/gut.js';
 import { warmed } from '../0-kernel/blood.js';
@@ -101,7 +101,11 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
       }
       const [heat, core] = warmed(-(q.body.cold ?? 0) + (q.body.heat ?? 0));
       T.do.gain({ kind: known.body, n: 1, shape: bodyShape(pose, q.tall, q.kg, rho), of: flesh, s: { heat, core } }, at, k);
-      /* 벌써 찬 볼일 */ if (q.body.gut > 0) T.do.gain({ kind: truth.dung, n: ((q.body.gut / 100) * HOLDS * q.kg) / (1 - TURNED * T.read.mix(truth.dung).wanes), s: { rot: TURNED, heat: core } }, { gut: k, low: 1 }, number(k, '볼일', 0));
+      /* 벌써 찬 볼일: 방광도 창자도 그만큼씩 */ if (q.body.gut > 0) {
+        const part = (q.body.gut / 100) * q.kg;
+        T.do.gain({ kind: truth.dung, n: (part * BOWEL.most) / (1 - TURNED * T.read.mix(truth.dung).wanes), s: { rot: TURNED, heat: core } }, { gut: k, low: 1 }, number(k, '볼일', 0));
+        T.do.gain({ kind: truth.urine, n: BLADDER.first * q.kg + part * (BLADDER.most - BLADDER.first), s: { heat: core } }, { gut: k, low: 1 }, number(k, '볼일', 1));
+      }
       /* 입고 온 것 */ (q.clad ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { worn: k, i: j }, number(k, '입고 온 것', j)));
       /* 들고 온 것 */ (q.hand ?? []).forEach((o, j) => T.do.gain({ kind: o.kind, n: o.n ?? 1, s: o.s ?? {} }, { hand: [k], i: j }, number(k, '들고 온 것', j)));
     });
