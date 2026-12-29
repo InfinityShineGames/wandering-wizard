@@ -115,7 +115,7 @@ try {
   cut();
   pass('줄이 안 보여도 카드가 없으면 수는 그대로다', { ok: now() === was, out: `${was} ${now()}` });
   edit(other, (s) => s + '\n' + read(a.s.file).split('\n').slice(a.s.line - 3, a.s.line - 1).join('\n') + '\n' + full + '\n' + read(a.s.file).split('\n').slice(a.s.line - 1, a.s.line + 2).join('\n'));
-  block('딴 파일로 옮기고 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'), other);
+  block('딴 파일로 옮기고 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'), '아직 있다');
   fresh();
   /* 둘레까지 다시 쓰며 새 파일로 */ cut();
   write('engine/2-law/fresh.js', `export const ${a.e.name} = 1;\n`);
@@ -327,7 +327,7 @@ try {
   console.log('\n감사 폴더');
   fresh(from);
   {
-    const one = laws('case', a.n, D.laws.get(a.n).cases[0], '가릴 장면').out.trim(),
+    const one = laws('case', a.n, D.laws.get(a.n).cases.find((c) => !cards().some((o) => o.big === a.n && o.case === c && !o.rule)), '가릴 장면').out.trim(),
       dir = TMP + '/a/mage';
     fs.mkdirSync(dir + '/tools', { recursive: true });
     must(laws('blind', dir, one));
