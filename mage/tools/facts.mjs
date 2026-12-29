@@ -102,7 +102,6 @@ export const READS = {
   'from.up': DEED,
   'from.under.at': DEED,
   'from.under.of': (k, x) => (x.b && x.o.shape?.[0].pose !== 'stand' ? (x.F.under.of(k) ?? undefined) : undefined),
-  'from.under.SQUEEZE': FIXED,
   'from.rise.plan': DEED,
   'from.rise.lifts': DEED,
   'from.rise.pressed': DEED,
@@ -308,7 +307,6 @@ export const READS = {
   'from.burn.hottest': PAIR,
   'from.burn.quench': DEED,
   'from.burn.shows': (k, x) => x.F.burn.shows(k),
-  'from.burn.lights': ALL,
   'from.burn.glowing': ALL,
   /* ── 무엇이 되나 ── */
   'from.turns.match': (k, x) => some({ ...(((m) => (m ? { heat: turn(m) } : {}))(x.F.turns.match(k)) ?? {}), ...(tried((w) => turn(x.F.turns.match(k, w))) ?? {}) }),
