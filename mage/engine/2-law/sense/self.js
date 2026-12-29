@@ -33,7 +33,7 @@ export const make = ({ things, bodies, from }, truth, known, X) => ({
         worn: things.worn(k).map((o) => X.whole(o, me)),
         back: things.back(k).map((o) => X.whole(o, me)),
         ...(things.held(k).length || things.back(k).length ? { touch: { hands: touch(things.held(k)), back: touch(things.back(k)) } } : {}),
-        load: gist(things.load(k) - things.kg(k), from.lift(k), PLAIN),
+        /* 들 힘도 제 몸으로 느낀 만큼만 안다. 정밀한 힘에 대어 재면 당이 조금 빠진 것까지 새어 나온다 */ load: gist(things.load(k) - things.kg(k), gist(from.lift(k), b.strong, PLAIN), PLAIN),
         act: b.hands ? { i: b.hands.i, do: b.hands.act.do } : null,
         ...(b.mouth ? { says: 1 } : {}),
       },
