@@ -8,8 +8,8 @@ const pit = (x, z) => x > 0 && x < 6 && Math.abs(z) < 5;
 const pond = (d) => ground((x, z) => (pit(x, z) ? -d : 0), (x, z) => (pit(x, z) ? Math.max(0, d - 15) : 0));
 const fine = { hunger: 20, thirst: 20, tired: 10 };
 // 0이 못 가운데에 있고 1이 물가 4.5m 밖에서 그쪽을 본다. d 못의 깊이(cm, 0이면 물이 없다)
-// tired 떠서 버티는 데는 한 분에 0.13쯤 지치고 엎드린 몸은 0.09쯤 풀린다. 네 분을 더 버티면 힘이 다하는 사람이다
-const run = ({ d = 250, y = d > 150 ? -0.5 : -d / 100, tired = 97.99, hold = 250, sec = 700, mate = {}, more = [], order, saved } = {}) => {
+// tired 떠서 버티는 데는 한 분에 0.14쯤 지친다. 한 분만 더 버티면 힘이 다하는 사람이다
+const run = ({ d = 250, y = d > 150 ? -0.5 : -d / 100, tired = 97.9, hold = 150, sec = 400, mate = {}, more = [], order, saved } = {}) => {
   const w = town([{ home: 0, mate: 1, at: { p: [3, y, 0], dir: [0, 1] }, body: { ...fine, tired } }, { home: 0, mate: 0, at: [-1.5, 0, 0], dir: [1, 0], ...mate, body: { ...fine, ...mate.body }, nature: { 인정: 0.9, ...mate.nature } }, ...more], [], {
     homes: [[-6, -6]],
     ground: pond(d),

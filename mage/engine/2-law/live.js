@@ -67,7 +67,8 @@ export const make = (read, submit, truth) => {
           up = costs({ J: ((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * T }, b),
           /* 이 한 분에 태운 것은 하나다(J): 가만히 있어도 드는 것 · 버티는 것 · 떠는 것 · 걷고 치고 든 것. 허기와 몸의 열이 함께 여기서 나온다 */ base = idle(kg, sl, b.age),
           J = (base + shakes(base, g.cold)) * T + up.burn + b.burn.J,
-          rest = sl || things.pose(b.k) === 'stand' || act ? 0 : 1;
+          /* 가만히 있을 때보다 더 태운 몫. 곱절이면 1 */ more = (up.burn + b.burn.J) / (base * T),
+          /* 쉬는 몫: 더 태운 만큼 덜 쉰다. 떠서 버티는 몸은 엎드려 있어도 쉬는 것이 아니다 */ rest = sl || things.pose(b.k) === 'stand' || act ? 0 : Math.max(0, 1 - more);
         const d = {
           hunger: ((J / KCAL) * P.kcal - eaten.hunger) / m,
           thirst: (still / 60) * drains(sl) * P.L - eaten.thirst / m,
@@ -87,7 +88,7 @@ export const make = (read, submit, truth) => {
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - (0.6 * press(g.thirst) + 0.45 * press(g.hunger) + 0.3 * press(g.cold)) / 100) : 0;
         if (ill || mend || eaten.harm) ops.push(['bodies.ail', b.k, (ill - mend) * m + eaten.harm]);
         ops.push(...gut);
-        /* 잠은 고르는 것이 아니라 드는 것이다. 어떤 자세로 무엇을 하고 있었든 졸음이 이기면 든다. 깨어 있게 하는 것은 모자라고 상하고 닿은 만큼과, 가만히 있을 때보다 더 태운 만큼(곱절이면 끝까지 찬 느낌 하나) */ const stir = from.feels.stir(b.k) + (100 * (up.burn + b.burn.J)) / (base * T);
+        /* 잠은 고르는 것이 아니라 드는 것이다. 어떤 자세로 무엇을 하고 있었든 졸음이 이기면 든다. 깨어 있게 하는 것은 모자라고 상하고 닿은 만큼과, 가만히 있을 때보다 더 태운 만큼(곱절이면 끝까지 찬 느낌 하나) */ const stir = from.feels.stir(b.k) + 100 * more;
         if (!sl && dozes(g.sleepy, beat, stir, light, (eye[1] - foot[1]) / b.tall)) ops.push(['bodies.sleep', b.k, t]);
         submit(ops, b.k);
       }
