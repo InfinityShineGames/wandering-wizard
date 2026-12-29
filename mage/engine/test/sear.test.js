@@ -201,6 +201,7 @@ test('살이 상하는 아픔은 졸음과 겨루는 것 가운데 하나다. �
     return !B(w).asleep;
   };
   /* 이틀 깬 이도 75도 돌에서는 깬다 */ ok.deepEqual([run(75, 65), run(75, 94), run(47, 65), run(38, 40)], [true, true, false, false]);
+  /* 60도 돌에서도 깬다. 깊이 잘수록 더 데여야 깬다 */ ok.deepEqual([run(60, 40), run(60, 94), run(45, 94)], [true, true, false]);
   const E = (...L) => stirs({}, L);
   ok.ok(E(80) > 2 * E(50) && E(50, 50) === 2 * E(50) && E() === 0);
   /* 첫잠은 깨우고 사흘 깬 이는 못 깨운다 */ ok.ok(wakes(66, 0, E(60)) && !wakes(97, 0, E(60)));

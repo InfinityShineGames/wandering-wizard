@@ -145,7 +145,7 @@ export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸
     /* fine 이면 처음에는 1초씩 보고, 지난 때의 열에 하나씩 걸음을 늘린다. 닿자마자 오는 것은 몇 초에 온다 */ for (let t = 0, d = 0; t < sec; t += d) {
       d = Math.min(fine ? Math.max(1, Math.min(step, Math.floor(t / 10))) : step, sec - t, leave > t ? leave - t : Infinity);
       if (leave === t && b) {
-        /* 떨어뜨린다. 깔고 있던 것에서는 몸이 옮겨 앉는다 */ const o = on ? T.worn(w.k(1))[0] : T.of(put.under ? w.k(1) : I.at(-1));
+        /* 떨어뜨린다. 깔고 있던 것에서는 몸이 옮겨 앉는다 */ const o = on ? T.worn(w.k(1))[0] : T.of(put.under ? w.k(1) : /* 곁의 것. 맨 뒤에 있는 것은 지켜보는 이의 뱃속 것일 수 있다 */ I[me ? 0 : 1]);
         if (o) sub.submit([['things.move', o.k, o.n, o.at, put.under ? { p: [0, 0, 3], q: T.at(o.k, own.time.read.now()).q } : { p: [FAR, 0, 0], q: [0, 0, 0, 1] }]], 0);
       }
       /* 다 타서 없어진 것은 옮겨진 것이 아니다 */ const spot1 = () => (T.of(I[0]) ? T.at(I[0], own.time.read.now()).p : null),
