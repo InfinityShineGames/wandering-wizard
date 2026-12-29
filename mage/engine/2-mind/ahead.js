@@ -177,25 +177,31 @@ export const make = (C, X, R, B) => {
   // 거기 가서(min 분) 손이나 몸으로 하는 데 드는 분. 거기서 안 됐던 것이면 몇 번쯤 해야 될 것 같은 만큼 더 든다
   const hard = (m, what, t, min) => (min + HAND) * (t.s.hand === undefined ? X.odds(m, what, t.p, t.s.like) : 1);
   // 이런 것(j)이 되게 하는 가장 싼 길. from 에서 나설 때 { r 그 줄, a 댈 것, b 거기 있는 것, min 손 가는 분, wait 되기까지의 분 }
+  const GROWN = new WeakMap(),
+    /* 딴것이 되어 가는 것들 */ grown = (T) => GROWN.get(T) ?? GROWN.set(T, new Set(T.flatMap((q) => (q.grown ? [q.s] : [])))).get(T);
   const makes = (m, T, j, from) => {
-    let best = null;
+    const L = [],
+      I = sorted(m, T).base,
+      far = new Map(),
+      /* 가서 집기까지 */ get = (a) => far.get(a) ?? far.set(a, hard(m, 'grip', a, walk(m, from, a.p))).get(a);
     for (const r of N.made(m, j)) {
       if (r.b === undefined || !(r.put.gap <= 0.5) || !A.grips(r.a)) continue;
-      const I = sorted(m, T).base;
+      const sure = N.sure(m, r);
       for (const b of I.get(r.b) ?? [])
-        if (b.from === 0 && b.s.hand === undefined) {
+        if (b.from === 0 && b.s.hand === undefined)
           for (const a of I.get(r.a) ?? []) {
             if (a.s === b.s || a.s.in || a.from > 0 || a.n < 0.95) continue;
-            if (a.s.hand === undefined && (shut(m, a.p) || /* 벌써 대어 있는데 안 된 것이거나, 딴것이 되어 가는 것이다 */ laid(m, a.s, b.s, r) || T.some((q) => q.grown && q.s === a.s))) continue;
-            let min = hard(m, 'grip', a, walk(m, from, a.p)) + walk(m, a.p, b.p) + (a.s.hand === undefined && from === m.self.p && m.self.hands.length ? 2 : 1) * HAND + (b.lid ? 2 * HAND : 0);
-            /* 닮은 만큼만 될 것 같으니, 그만큼 여러 번 해야 될 것 같다 */ min /= akin(m, a.kin) * akin(m, b.kin) * N.sure(m, r);
-            if (best && min >= best.min) continue;
-            const w = { r, a, b, min, wait: r.at / 60, lid: b.lid ?? null };
-            /* 그렇게 놓았다고 그려 본 앞날에서도 그것이 되어야 한다. 되는 줄로 치는 데와 앞날을 그리는 데가 다르면 놓았다 집었다 한다 */ if (once(m, 'comes ' + JSON.stringify([a.s.id, a.s.i, a.s.hand, b.s.id, b.s.i, b.p, r.a, r.b, r.put, j]), () => (world(m, tried(m, w, 0)).some((q) => q.grown && A.base(q.kin) === j && gap(q.p, b.p) < wide(a.s) + wide(b.s) + REACH) ? 1 : 0))) best = w;
+            const min = get(a) + walk(m, a.p, b.p) + (a.s.hand === undefined && from === m.self.p && m.self.hands.length ? 2 : 1) * HAND + (b.lid ? 2 * HAND : 0);
+            /* 닮은 만큼만 될 것 같으니, 그만큼 여러 번 해야 될 것 같다 */ L.push({ r, a, b, min: min / (akin(m, a.kin) * akin(m, b.kin) * sure) });
           }
-        }
     }
-    return best;
+    /* 싼 것부터 보아 되는 것 하나를 만나면 그친다 */ L.sort((x, y) => x.min - y.min);
+    for (const { r, a, b, min } of L) {
+      if (a.s.hand === undefined && (shut(m, a.p) || grown(T).has(a.s) || /* 벌써 대어 있는데 안 된 것이거나, 딴것이 되어 가는 것이다 */ laid(m, a.s, b.s, r))) continue;
+      const w = { r, a, b, min, wait: r.at / 60, lid: b.lid ?? null };
+      /* 그렇게 놓았다고 그려 본 앞날에서도 그것이 되어야 한다. 되는 줄로 치는 데와 앞날을 그리는 데가 다르면 놓았다 집었다 한다 */ if (once(m, 'comes ' + JSON.stringify([a.s.id, a.s.i, a.s.hand, b.s.id, b.s.i, b.p, r.a, r.b, r.put, j]), () => (world(m, tried(m, w, 0)).some((q) => q.grown && A.base(q.kin) === j && gap(q.p, b.p) < wide(a.s) + wide(b.s) + REACH) ? 1 : 0))) return w;
+    }
+    return null;
   };
   const LAG = new WeakMap(),
     /* 분마다 달라지는 만큼을 수열로 한 것. 앞자리는 ALL_G 의 차례다 */ ROW = new WeakMap();
