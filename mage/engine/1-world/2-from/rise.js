@@ -3,7 +3,7 @@ import { moved, boxOf, overlap, facing, spanAt, lowOver, spin } from '../../0-ke
 import { BEND, SHIFT, TAKES } from '../../0-kernel/body.js';
 import { FLESH } from '../../0-kernel/drape.js';
 import { FULL } from './pushes.js';
-import { fit, limb, winces } from '../../0-kernel/might.js';
+import { fit, limb } from '../../0-kernel/might.js';
 import { RISE, SQUEEZE } from './under.js';
 // 이만큼 가까우면 몸에 닿은 것이다(m). 잠정
 const NEAR = 0.05;
@@ -59,7 +59,7 @@ export const make = ({ things, bodies, kinds, truth, time, up, glide }) => {
   };
   // 그 자세로 가며 몸이 { v 솟는 빠르기(m/s), N 제 몸과 지닌 것을 들고도 남아 위의 것을 밀 힘(N) }. 등에 졌든 배에 얹혔든 드는 힘은 하나다. 성한 어른의 다리가 제 몸을 들고 더 낼 수 있는 힘을 팔과 같게 친 것은 잠정
   const lifts = (g, who, m = plan(g, who)) =>
-    ((b) => ({ v: m ? (head(m.shape.map((s) => moved(boxOf(s), m.p, m.q))) - head(things.boxes(who, time.now()))) / TAKES(g.pose) : 0, N: FULL * fit(b) * limb(b, 'leg') * (1 - winces(b, 'leg')) - 9.8 * (things.load(who) - things.kg(who)) }))(bodies.of(who));
+    ((b) => ({ v: m ? (head(m.shape.map((s) => moved(boxOf(s), m.p, m.q))) - head(things.boxes(who, time.now()))) / TAKES(g.pose) : 0, N: FULL * fit(b) * limb(b, 'leg') - 9.8 * (things.load(who) - things.kg(who)) }))(bodies.of(who));
   // k 가 지금(ago 초 앞에) 받는 힘 [{ who, p, F 힘(N), v 이보다 빨리 가면 몸이 못 따라간다 }]. 닿은 것들이 나눠 받는다
   const pushes = (k, ago = 0) =>
     bodies.all().flatMap((b) => {
