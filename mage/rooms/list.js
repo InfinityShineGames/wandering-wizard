@@ -277,7 +277,7 @@ export const LIST = [
         each: () => {
           if (put || w.at(1)[2] < 1.2) return;
           put = true;
-          const z = w.at(1)[2] + 0.8;
+          const z = w.at(1)[2] + 2;
           for (const x of [1.4, 1.65, 1.9]) w.own.things.do.gain({ kind: '마', n: 1, s: copy(some.s), of: some.of && copy(some.of) }, { p: [x, 0, z] }, 9000000 + Math.round(x * 100));
         },
         tell: () => [['자리', `앞으로 ${m(w.at(1)[2])}m, 옆으로 ${m(w.at(1)[0])}m`], ['배고픔', Math.round(body(w).g.hunger)], ['남은 먹을 것', m(all(w, '마').reduce((n, o) => n + (o.at.gut === undefined ? o.n : 0), 0))]],
