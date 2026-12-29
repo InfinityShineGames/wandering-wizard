@@ -397,7 +397,7 @@ test('움직이는 것에는 그만큼 바람이 스친다: 든 불은 뛰면 �
     set(w, w.find('가지').k, 500);
     w.own.fire.do.light({ k: w.find('가지').k, t: w.own.time.read.now() });
     w.run(sec);
-    return [w.find('가지')?.s.burnt ?? 1, 1 - w.find('옷').s.wet];
+    return [w.find('가지')?.s.burnt ?? 1, 1 - (w.find('옷').s.wet ?? 0)];
   };
   const L = [0, 0.3, 1].map((v) => run(v));
   /* 불꽃은 제가 끌어올리는 바람보다 센 바람이라야 더 세다. 걷는 만큼으로는 그대로다 */ order([L[2][0], L[0][0]], 0.005, '탄 몫');

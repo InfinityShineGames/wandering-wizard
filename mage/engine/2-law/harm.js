@@ -88,7 +88,7 @@ export const make = (read, submit, truth, known) => {
       g = longOf(f.parts[x.i]),
       own = from.hard(k, x.i),
       flex = (things.still(k) && from.flex(k, b.p, b.dir)) || Infinity;
-    if (!m.hold) return false;
+    /* 걸친 것이 얹힌 무게에 휘어 부러지는 것은 받침의 법칙(strain)이 센다 */ if (!m.hold || (b.N && flex !== Infinity)) return false;
     /* 가장 깊이 벤 데 [가운데에서 잰 점, 남은 몫] */ const nick = (x.i ? [] : from.nicks(k)).reduce((a, n) => (n[1] < a[1] ? n : a), [0, 1]),
       /* 결을 따라, 결을 가로질러 지금 버티는 세기 */ [N, C] = [1, 0].map((grain) => from.now(k, x.i, { grain, cut: nick[1] }));
     const hit = {

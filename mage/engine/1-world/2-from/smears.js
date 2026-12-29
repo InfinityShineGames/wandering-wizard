@@ -3,9 +3,9 @@ import { manure } from '../../0-kernel/stuff.js';
 import { PACK, sticks } from '../../0-kernel/mash.js';
 import { exp, ln } from '../../0-kernel/num.js';
 const sum = (L) => L.sort((a, b) => a - b).reduce((s, v) => s + v, 0),
-  /* 알갱이가 안 적힌 것(똥 같은 이긴 것)의 켜(m) · 살 1㎡ 에 이만큼(kg) 묻으면 거의 셋에 둘이 더럽다고 느낀다 · 물 1kg이 1㎡ 를 지나며 씻는 몫의 자. 잠정 */ PASTE = 1e-4,
+  /* 알갱이가 안 적힌 것(똥 같은 이긴 것)의 켜(m) · 살 1㎡ 에 이만큼(kg) 묻으면 거의 셋에 둘이 더럽다고 느낀다 · 물 1kg이 1㎡ 를 지나며 씻는 몫의 자(옛 값: 3kg 을 끼얹으면 75가 준다). 잠정 */ PASTE = 1e-4,
   FELT = 0.01,
-  WASH = 2;
+  WASH = 3;
 export const make = ({ things, truth, known }) => {
   const of = (k) => things.kept(k).filter((o) => o.at.smear === k),
     /* 입은 것은 몸을 두른 만큼 펴져 있다 */ area = (k) => ((h) => things.form(h).skin * things.of(h).n)(things.of(k).at.worn ?? k),
