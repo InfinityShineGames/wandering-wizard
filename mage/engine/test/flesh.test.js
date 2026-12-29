@@ -14,7 +14,7 @@ const lab = (x, b, { first = [], acts = [], more = {}, hours } = {}) => {
     b: () => w.own.bodies.read.of(k),
     f: () => w.bench.from.flesh.now(k),
     swallow: (th) => w.bench.sub.submit([['things.gain', th, { gut: k }, '넣음']], 'x' + n++),
-    gut: () => w.T.gut(k).reduce((s, o) => s + w.T.kg(o.k), 0),
+    /* 큰창자를 지나는 중인 것(low 2)은 볼일을 보아도 남는다 */ gut: () => w.T.gut(k).filter((o) => o.at.low !== 2).reduce((s, o) => s + w.T.kg(o.k), 0),
   });
 };
 /* 볼일은 오줌과 똥 둘이다 */ const LEFT = (o) => ['뒷거름', '오줌'].includes(o.kind) && o.at.gut === undefined;
@@ -28,7 +28,7 @@ test('마신 물은 몸에 남거나 오줌과 숨으로 나간다. 몸과 배�
   ok.ok(w.b().g.thirst < 35 && w.gut() > 0.05 && w.b().g.full < 100 && air > 0.1 && air < 0.5, JSON.stringify([w.b().g, w.gut(), air]));
   w.run(0.3 * 3600);
   /* 볼일을 보면 배에 있던 만큼이 몸 밖에 있다 */ const dung = w.T.all().filter(LEFT).reduce((s, o) => s + w.T.kg(o.k), 0);
-  ok.ok(dung > 0.05 && w.gut() < 0.05 && w.b().g.full < 10, JSON.stringify([dung, w.gut(), w.b().g.full]));
+  ok.ok(dung > 0.05 && w.gut() < 0.05 && w.b().g.full < 20, JSON.stringify([dung, w.gut(), w.b().g.full]));
   ok.ok(w.even() < 1e-6);
 });
 test('참을 수 있는 끝을 넘은 볼일은 저절로 나오고, 그 사람은 제가 놓았을 때와 똑같이 겪는다. 짝: 덜 찼으면 배에 있고 겪은 것도 없다', () => {
@@ -92,12 +92,34 @@ test('같은 독이면 몸의 물이 적은 몸이 그만큼 더 앓는다. 이�
   ok.equal(kid, name);
 });
 test('몸을 지나온 돌은 다시 삼켜도 배를 채운다', () => {
-  const w = lab({}, {}, { first: [], more: { kinds: { 조약돌: { mat: '돌', parts: [{ block: [0, 0.01, 0], h: [0.01, 0.01, 0.01] }] } } }, hours: 20 });
+  const w = lab({}, {}, { first: [], more: { kinds: { 조약돌: { mat: '돌', parts: [{ block: [0, 0.01, 0], h: [0.01, 0.01, 0.01] }] } } }, hours: 46 });
   /* 곧은창자가 마려울 만큼(69mL)은 되어야 나온다. 열 개가 80mL */ w.swallow({ kind: '조약돌', n: 10 });
   const full = w.T.fed(w.k(1));
-  w.run(20.2 * 3600);
+  /* 큰창자를 지나는 데 스물세 시간이 더 든다 */ w.run(46.2 * 3600);
   const s = w.find('조약돌');
   ok.ok(full > 0.01 && s.at.gut === undefined && !(s.s.spent > 0), JSON.stringify(s));
   w.bench.sub.submit([['things.move', s.k, s.n, s.at, { gut: w.k(1) }]]);
   near(w.T.fed(w.k(1)), full, 0.05);
+});
+test('안 삭은 것은 큰창자를 지나며 삭고 마르고, 마려움은 뛰지 않고 이어져 는다. 짝: 익으면 거의 안 남고, 모래는 그대로 나온다', () => {
+  const run = (of, s = {}) => {
+    const w = lab({}, {}, { more: { kinds: { 덩이: { mat: '날것', flows: 1 } }, truth: { 덩이: { of, leak: 0, guard: 1 } } } }),
+      dung = () => w.T.gut(w.k(1)).filter((o) => o.kind === '뒷거름').reduce((v, o) => v + w.T.kg(o.k), 0),
+      b0 = dung();
+    let top = 0,
+      jump = 0;
+    w.swallow({ kind: '덩이', n: 0.5, s });
+    for (let i = 0, was = w.b().g.full; i < 1440; i++) {
+      w.run(60);
+      const v = w.b().g.full;
+      jump = Math.max(jump, v - was);
+      top = Math.max(top, dung() - b0);
+      was = v;
+      ok.ok(w.even() < 1e-7);
+    }
+    return { top, jump, end: dung() - b0 + w.T.all().filter((o) => o.kind === '뒷거름' && o.at.gut === undefined).reduce((v, o) => v + w.T.kg(o.k), 0) };
+  };
+  const [raw, done, sand] = [run({ 물: 0.7, 전분: 0.3 }), run({ 물: 0.7, 전분: 0.3 }, { set: 1 }), run({ 물: 0.7, 전분: 0.25, 광물: 0.05 }, { set: 1 })];
+  ok.ok(raw.top > 0.15 && raw.end < raw.top * 0.6 && done.top < 0.02 && sand.end > 0.05, JSON.stringify([raw, done, sand]));
+  for (const x of [raw, done, sand]) ok.ok(x.jump < 3, JSON.stringify(x));
 });

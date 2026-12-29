@@ -131,6 +131,7 @@ export const festers = (s, open, fit, sec) => {
     rot = x > 0 && left > 0 ? (left * x) / (left + x) : 0;
   return { rot, clean: 1 - Math.min(1, (g + rot) / Math.max((s.rot ?? 0) + rot, GERMS)) - (s.clean ?? 0) };
 };
+/* 숨이 안 닿는 데(물속, 창자 속)에서는 이만큼으로 더디다. 잠정 */ export const AIRLESS = 0.5;
 // 흙을 기름지게 하는 질소(kg). 싱싱한 것 1kg에서. 썩은 만큼만 나온다. freed 섞이며 고르지 않게 풀려나 있던 만큼
 export const manure = (m, s) => Math.max(0, m.rich * (s.rot ?? 0) + (s.freed ?? 0) + m.ripe) * (1 - (s.burnt ?? 0));
 // 곰팡이와 세균이 온도를 따라 느는 만큼. 20도가 1, 10도에 두 배 반(물고기는 세 배 남짓, FAO). 얼면 멈추고, 38도를 넘으면 더뎌져 죽는 온도 가까이에서 멎는다
