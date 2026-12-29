@@ -104,6 +104,7 @@ export const READS = {
   'from.under.of': (k, x) => (x.b && x.o.shape?.[0].pose !== 'stand' ? (x.F.under.of(k) ?? undefined) : undefined),
   'from.under.SQUEEZE': FIXED,
   'from.rise.plan': DEED,
+  'from.rise.lifts': DEED,
   'from.rise.pressed': DEED,
   'from.rise.pushes': DEED,
   'from.tied': (k, x) => x.F.tied(k),
@@ -115,6 +116,7 @@ export const READS = {
   'from.glide.bears': DEED,
   'from.glide.walks': DEED,
   'from.glide.foot': (k, x) => (x.b && x.still ? x.F.glide.foot(k)?.mu : undefined),
+  'from.glide.gains': SAME('from.glide.braces 와 things.load'),
   'from.glide.braces': (k, x) => ((v) => (Number.isFinite(v) ? v : undefined))(x.b && x.still ? x.F.glide.braces(k) : NaN),
   'from.walls': ALL,
   'from.leave': PAIR,
@@ -307,6 +309,7 @@ export const READS = {
   'from.burn.quench': DEED,
   'from.burn.shows': (k, x) => x.F.burn.shows(k),
   'from.burn.lights': ALL,
+  'from.burn.glowing': ALL,
   /* ── 무엇이 되나 ── */
   'from.turns.match': (k, x) => some({ ...(((m) => (m ? { heat: turn(m) } : {}))(x.F.turns.match(k)) ?? {}), ...(tried((w) => turn(x.F.turns.match(k, w))) ?? {}) }),
   'from.turns.left': (k, x) => tried((w) => ((l) => l && { J: l.J, all: l.all })(x.F.turns.left(k, w))),
@@ -340,6 +343,8 @@ export const READS = {
   'from.see.shown': PAIR,
   'from.see.mouth': PAIR,
   'from.see.into': PAIR,
+  'from.see.falls': PAIR,
+  'from.see.tile': '물건이 아니라 바닥 칸을 묻는 것이다',
   'from.between': PAIR,
   'from.muffles': PAIR,
   /* ── 냄새 ── */
