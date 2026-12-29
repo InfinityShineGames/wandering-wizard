@@ -1,5 +1,5 @@
 // 드러난 겉과 바깥 사이. 스치는 바람, 볕, 맑은 밤의 하늘, 멀리서 비치는 불이 겉의 조각마다 얼마나 데려가고 얼마나 주나. 몸이든 덮은 것이든 깐 것이든 같다
-import { breezy, heavens, loses, sum } from '../../0-kernel/heat.js';
+import { breezy, heavens, loses, nearest, sum } from '../../0-kernel/heat.js';
 import { tint } from '../../0-kernel/stuff.js';
 const /* 몇 시간 누워 데운 땅이 막는 만큼(㎡·도/W) · 물속에서 살이 내주는 열(W/㎡·도) · 젖은 살은 바람에 이만큼 더 내준다(김의 열, Lewis) */ EARTH = 0.15,
   WATER = 150,
@@ -119,8 +119,14 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
         Q += S * q * q;
         if (q > top) (top = q), (by = from);
       }
+    /* 가장 많이 받는 데는 겉 가운데 그 열에 가장 가까운 데다. 겉의 조각 사이에 있어도 놓치지 않는다 */ for (const f of F) {
+      const c = things.boxes(k, time.now()).map((b) => nearest(b, f.p)).reduce((a, b) => (dist(a, f.p) <= dist(b, f.p) ? a : b)),
+        v = Math.min(burn.gives(f, c, 0, k), loses(burn.hottest(f), sky.air(time.now())));
+      if (v > top) (top = v), (by = f.k);
+    }
     return { W, lit: Q > 0 ? (W * W) / Q : 0, q: top, by };
   };
+  const dist = (a, b) => (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]);
   // 몸에 딸린 것(쥐고 지고 입은 것)의 드러난 겉. 그 몸이 있는 데의 공기를 만나고, 물에 잠긴 만큼은 물을 만난다. skin 과 같은 꼴이다
   const held = (k) => {
     const f = things.form(k),
