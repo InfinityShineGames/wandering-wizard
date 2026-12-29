@@ -125,9 +125,10 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
         Q += S * q * q;
         if (q > top) (top = q), (by = from);
       }
-    /* 가장 많이 받는 데는 겉 가운데 그 열에 가장 가까운 데다. 겉의 조각 사이에 있어도 놓치지 않는다 */ for (const f of F) {
-      const c = things.boxes(k, time.now()).map((b) => nearest(b, f.p)).reduce((a, b) => (dist(a, f.p) <= dist(b, f.p) ? a : b)),
-        v = Math.min(burn.gives(f, c, 0, k), loses(burn.hottest(f), sky.air(time.now())));
+    /* 가장 많이 받는 데는 겉의 조각 사이에 있어도 놓치지 않는다. 빛은 그 열에 가장 가까운 데가, 넓어지며 오르는 불길은 그 위로 불길이 줄곧 닿는 높이(키의 셋에 하나, McCaffrey)까지가 가장 많이 받는다 */ for (const f of F) {
+      const [c, b] = things.boxes(k, time.now()).map((b) => [nearest(b, f.p), b]).reduce((a, b) => (dist(a[0], f.p) <= dist(b[0], f.p) ? a : b)),
+        up = f.site ? Math.max(c[1], Math.min(b.c[1] + b.e[1], f.p[1] + f.site.reach / 3)) : c[1],
+        v = Math.min(Math.max(burn.gives(f, c, 0, k), up > c[1] ? burn.gives(f, [c[0], up, c[2]], 0, k) : 0), loses(burn.hottest(f), sky.air(time.now())));
       if (v > top) (top = v), (by = f.k);
     }
     return { W, lit: Q > 0 ? (W * W) / Q : 0, q: top, by };
