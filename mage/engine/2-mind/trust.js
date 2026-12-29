@@ -57,7 +57,12 @@ export const make = (C, M, X, R) => {
   const SIZE = new Map();
   const size = (s) => SIZE.get(s.like) ?? SIZE.set(s.like, C.form({ like: s.like })).get(s.like);
   const wide = (s) => size(s).wide;
-  const between = (a, b) => (gap(a.p, b.p) > wide(a) + wide(b) + FARTHEST ? Infinity : Math.max(0, Math.min(...boxes(a).flatMap((x) => boxes(b).map((y) => -overlap(x, y))))));
+  /* 같은 두 것의 틈은 한 번만 잰다. 그려 본 앞날마다 거의 다 그대로 있는 것들이다 */ const GAPS = new WeakMap();
+  const between = (a, b) => {
+    const L = GAPS.get(a) ?? GAPS.set(a, new Map()).get(a);
+    if (!L.has(b)) L.set(b, gap(a.p, b.p) > wide(a) + wide(b) + FARTHEST ? Infinity : Math.max(0, Math.min(...boxes(a).flatMap((x) => boxes(b).map((y) => -overlap(x, y))))));
+    return L.get(b);
+  };
   /* 저기 p 에 있는 내 몸의 겉에서 그것의 겉까지(m). 몸은 선 채로든 앉은 채로든 이만큼 굵다. 누우면 옆으로 눕는다(hands 의 stay). 겪어 잴 때도 겉에서 겉까지다: 가운데끼리 재면 큰 것 곁에 갈수록 잰 것보다 바싹 다가선다 */
   const ME = C.form({ like: C.body });
   const off = (s, p) => {
