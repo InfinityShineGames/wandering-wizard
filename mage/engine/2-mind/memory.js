@@ -149,7 +149,7 @@ export const make = (C) => {
           F.tried(m, g.what.like);
           if (m.ate) F.felt(m, g.what.like, m.ate, v.self.g, d.n);
         }
-        /* 손을 얹으려다 안 닿았으면 그 사람에게 안 닿은 것이다 */ if (g.how === 'lay' && d.no && !d.cut && g.what.self) balk({ do: 'touch', p: v.self.p, like: g.to.hand?.face });
+        /* 손을 얹으려다 안 닿았으면 거기 있는 그 사람에게는 안 닿는 것이다 */ if (g.how === 'lay' && d.no && !d.cut && g.what.self) balk({ do: 'touch', p: g.to.hand?.p ?? v.self.p, like: g.to.hand?.face });
         /* 떠 담으려는데 안 떠졌으면 거기 그것이 없는 것이고, 놓으려는데 안 놓였으면 그 자리가 안 되는 것이다 */ else if (g.how === 'lay' && d.no && !d.cut) balk(g.what.p ? { do: 'grip', p: g.what.p, like: g.what.like } : { do: 'lay', p: g.to.p ?? g.to.in?.p ?? v.self.p });
         /* 힘을 써도 꿈쩍 않는다. 그 연장으로는 안 되는 것이다 */ if (g.do === 'force' && g.on?.p && d.no && !d.cut) balk({ do: 'force', p: g.on.p, like: g.on.like, by: g.with?.like ?? '-' });
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut && !(sunk && g.pose === 'stand')) balk({ do: g.pose === 'stand' ? 'up' : 'pose', p: g.at ?? v.self.p });
