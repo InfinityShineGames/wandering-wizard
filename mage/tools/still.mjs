@@ -3,7 +3,7 @@
 // 엔진 파일은 안 고친다. 불러오는 때에 세 파일의 글에 재는 줄을 끼운다. 끼울 데가 달라졌으면 멈춘다. 세계는 똑같이 돈다(끝에 지문이 나온다)
 // 두 번 산다. 한 번은 부를 때마다 든 초만 재고, 또 한 번은 읽은 것과 답을 앞과 견준다. 같은 세계라 몇째 부름인지로 둘을 잇는다
 // 나오는 것: 부른 수 · 답이 앞과 글자까지 같은 몫 · 읽은 것이 하나도 안 바뀐 몫과 거기 든 초 · 읽은 것 가운데 무엇이 바뀌었나
-//   「목록」은 things.moved 만 보고 건너뛰는 길이다: 그것이 읽은 것들과 보는 이가 앞에 센 뒤로 목록에 없으면 건너뛴다. 틀릴 답의 수와, 그때 정말 바뀐 것이 무엇이었나
+//   「목록」은 things.moved 만 보고 건너뛰는 길이다: 그것이 읽은 것들과 보는 이가 앞에 센 뒤로 목록에 없으면 건너뛴다. 틀릴 답의 수와, 그때 정말 바뀐 것이 무엇이었나(겉모습은 답의 어느 칸이 달랐나)
 import { registerHooks } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -42,7 +42,7 @@ const blame = (names) => ((L) => (L.length ? L : names).sort().join(' + ') || '�
 // 견준 끝에 무리를 다시 세었나. 그 무리를 다음에 견줄 때 안다
 const G = { n: 0, again: 0, missed: 0, bad: {}, last: new Map() };
 // 한 번 센 것을 앞과 견준다. key 무엇을 센 것인가, now 읽은 것 { 갈래: 글 }, ids 읽은 물건들, out 답(글), still 답이 「그대로 두라」인가(열)
-const weigh = (sort, key, now, ids, out, still) => {
+const weigh = (sort, key, now, ids, out, still, why) => {
   const s = S[sort],
     dt = took[sort][s.n++] ?? 0,
     a = s.last.get(key);
@@ -59,7 +59,7 @@ const weigh = (sort, key, now, ids, out, still) => {
   if (skips) {
     s.skip++;
     s.skipT += dt;
-    if (!same) (s.wrong++, more(s.bad, blame(names)));
+    if (!same) (s.wrong++, more(s.bad, why?.(a.out) ?? blame(names)));
   }
   return { skips, names };
 };
@@ -71,6 +71,7 @@ const timed = (sort, f) => {
 };
 // 읽는 함수마다 어느 갈래인가
 const SORT = { 'things.at': '자리', 'things.in': '담긴 것', 'things.open': '담긴 것', 'sky.air': '하늘', 'sky.dew': '하늘', 'from.rain.drips': '하늘', 'fire.of': '불', 'from.burn.shows': '불', 'from.see.lit': '빛', 'from.see.into': '눈길', 'from.see.broad': '모양', 'from.scents.to': '냄새', 'from.built': '이음과 흠' };
+/* 겉모습의 칸 */ const FIELD = { n: '양', wet: '젖음', burnt: '탐', thin: '마름', hue: '빛깔', steam: '김', smell: '냄새', lit: '불꽃', drips: '물방울', in: '속', deep: '속이 안 보임', r: '거칠게 봄' };
 let log = null;
 const spy = (o, name) =>
   typeof o === 'function'
@@ -106,7 +107,7 @@ globalThis.STILL = {
     const r = f(o, v),
       { ids, L } = log;
     log = null;
-    weigh('겉모습', `${v.k} ${o.k}`, { ...group(L), '보는 이의 눈': J([v.e, v.bow, v.L]), '물건의 상태': J([o.n, o.s, o.of, o.shape, o.at]) + (group(L)['물건의 상태'] ?? '') }, [...ids], J(r));
+    weigh('겉모습', `${v.k} ${o.k}`, { ...group(L), '보는 이의 눈': J([v.e, v.bow, v.L]), '물건의 상태': J([o.n, o.s, o.of, o.shape, o.at]) + (group(L)['물건의 상태'] ?? '') }, [...ids], J(r), undefined, (was) => ((o) => [...new Set([...Object.keys(o), ...Object.keys(r)])].filter((n) => J(o[n]) !== J(r[n])).map((n) => FIELD[n] ?? n).sort().join(' + ') || '칸의 차례')(JSON.parse(was)));
     return r;
   },
   gauge: (f, g) => {
