@@ -14,7 +14,7 @@ export const /* 한 번에 할 수 있는 만큼 가운데 얼마나 할지 견�
 export const make = (C, X, R, B, F) => {
   const A = C.lore;
   const { sky, bare, best, rise, kept, kept2, keys, rowOf, pull, later, mine, sleeps, DARK, LIGHT, lidded, under, eats, gaps, beside, laidOn, byMouth, belief, flows } = R;
-  const { left, state, sites, wraps, cover, rates, hint, atop, touch, world, sorted, ways, view, tried, moved, spot, mouths, due, still, taste } = F;
+  const { left, state, plots, wraps, cover, rates, hint, atop, touch, world, sorted, ways, view, tried, moved, spot, mouths, due, still, taste } = F;
   const { felt, N, base, things, wide, search, borne, size, dim, bares } = B;
   /* 앞날을 얼마나 무겁게 보나(분). 성미가 급하면 가볍게 본다 */
   const ahead = (m) => DAY * (2 - 1.6 * m.nature.성미);
@@ -99,13 +99,7 @@ export const make = (C, X, R, B, F) => {
         if (!L.length) b.of.set(kind, v);
         return { w, v };
       },
-      R = { L: [], real, K, u, ref, b0 },
-      add = (o) => {
-        R.L.push({ o, c: 0 });
-        if (c) R.L.push({ o, c: 1 });
-      };
-    add(once(m, 'here ' + b0, () => ({ p: from, x: {}, min: 0, own: '' })));
-    for (const g of sites(m, T, from)) for (const o of g) add(o);
+      R = { here: { o: once(m, 'here ' + b0, () => ({ p: from, x: {}, min: 0, own: '' })), c: 0 }, P: plots(m, T, from), over: c ? [0, 1] : [0], real, K, u, ref, b0 };
     ref.done.set(key, R);
     return R;
   };
@@ -141,7 +135,7 @@ export const make = (C, X, R, B, F) => {
   });
   const dream = (m, R, M, own) => nightly(m, ...purse(m, M)).guess(own, null);
   // 어디서 어떻게 자느냐에 따라 하루에 드는 것. M 느낌마다 삼키는 길로 풀 때 하루에 드는 것: 둘 가운데 싼 쪽으로 산다
-  // 데는 떠오르는 차례로 따진다(muse): 그 데를 떠올리게 하는 것이 저 혼자 밤마다 덜어 줄 줄 아는 만큼에서 거기까지의 수고를 뺀 것이 큰 것부터. 믿는 그대로에서 고른 데는 늘 다시 견준다
+  // 데는 떠오르는 차례로 따진다(muse). 묶음마다 가장 가까운 데 하나씩만 떠올려 두고, 따지고 나면 그다음 것이 떠오른다: 그 데를 떠올리게 하는 것이 저 혼자 밤마다 덜어 줄 줄 아는 만큼에서 거기까지의 수고를 뺀 것이 큰 것부터. 믿는 그대로에서 고른 데는 늘 다시 견준다
   const night = (m, R, M) => {
     const [N, sig] = purse(m, M);
     if (R.sig === sig) return R.best;
@@ -151,14 +145,37 @@ export const make = (C, X, R, B, F) => {
         if (!v.S.has(sig)) v.S.set(sig, life(v.e));
         return w + v.S.get(sig);
       },
-      here = cost(R.L[0]),
+      here = cost(R.here),
       fav = R.ref.fav.get(R.b0),
-      r = muse(Float64Array.from(R.L, (q, i) => (i ? here - R.u * q.o.min - guess(q.o.own ?? '', q.c ? R.K : null) : 0)), (i) => here - cost(R.L[i]), {
+      hope = ({ o, c }) => here - R.u * o.min - guess(o.own, c ? R.K : null),
+      /* 앞서 고른 데가 이 표에도 있으면 그것 */ still = fav && R.over.includes(fav.c) ? (fav.o === R.here.o ? fav : (({ Q, on } = { Q: [] }) => ((q) => q && { o: q.o, c: fav.c })(Q.flatMap((L) => L.filter((q) => (q.o === fav.o || gap(q.o.p, fav.o.p) < 0.05) && on(q)))[0]))(R.P.find((g) => g.own === fav.o.own))) : null,
+      /* 묶음마다 아직 안 따진 가장 가까운 데 */ draw = ({ Q, on }, c) => {
+        const at = Q.map(() => 0);
+        return () => {
+          let b = null,
+            n = -1;
+          Q.forEach((L, k) => {
+            while (at[k] < L.length && (!on(L[at[k]]) || (still && L[at[k]].o === still.o && c === still.c))) at[k]++;
+            if (at[k] < L.length && (!b || L[at[k]].o.min < b.o.min)) [b, n] = [L[at[k]], k];
+          });
+          if (n >= 0) at[n]++;
+          return b && { o: b.o, c };
+        };
+      },
+      S = [...(still ? [{ like: still.o.own, c: still.c, q: still, next: () => null }] : []), ...(R.over[1] && still?.o !== R.here.o ? [{ like: '', c: 1, q: { o: R.here.o, c: 1 }, next: () => null }] : []), ...R.P.flatMap((g) => R.over.map((c) => ((next) => ({ like: g.own, c, q: next(), next }))(draw(g, c))))].filter((s) => s.q);
+    let won = null,
+      top = 0;
+    const r = muse(S.map((s) => hope(s.q)), (i) => {
+        const v = here - cost(S[i].q);
+        if (v > top) [won, top] = [S[i].q, v];
+        return v;
+      }, {
         /* 밤의 덕은 날마다 온다 */ least: (THINK * strain(m) * DAY) / weight(ALL, ahead(m)),
-        like: R.L.map((q) => (q.o.own ?? '') + (q.c ? '+' : '')),
-        first: fav ? ((i) => (i > 0 ? [i] : []))(R.L.findIndex((q) => q.c === fav.c && (q.o === fav.o || (q.o.own === fav.o.own && gap(q.o.p, fav.o.p) < 0.05)))) : [],
+        like: S.map((s) => s.like + (s.c ? '+' : '')),
+        first: still ? [0] : [],
+        rest: (i) => ((q) => (S[i].q = q) && hope(q))(S[i].next()),
       });
-    if (!fav && r.i > 0) R.ref.fav.set(R.b0, R.L[r.i]);
+    if (!fav && won) R.ref.fav.set(R.b0, won);
     R.sig = sig;
     return (R.best = here - r.v);
   };

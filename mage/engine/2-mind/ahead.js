@@ -46,6 +46,8 @@ export const make = (C, X, R, B) => {
   /* 지금의 몸. 느끼는 그대로다. 삼키기 · 있기 · 앞날 셈이 모두 이것에서 시작한다 */
   const state = (m) =>
     once(m, 'state', () => all(m.self));
+  /* 믿는 그대로의 표 */ const believed = (m) => once(m, 'world', () => world(m, things(m))),
+    believedSet = (m) => once(m, 'worldset', () => new Set(believed(m)));
   // 있는 것들의 목록 S 에 앞날을 붙인 표 [{ s, kin, p, n, from 몇 분 뒤부터, to 몇 분 뒤까지, hid 덮였나, grown 딴것이 된 것인가 }]
   // S 는 믿는 것들이거나, 무엇을 옮겼다고 그려 본 것이다. since 는 그 자리에 있게 된 때라 앞날일 수도 있다. 대어 있는 것들이 서로를 어떻게 바꾸는지는 겪은 줄에서 읽는다
   // 믿는 그대로의 표는 한 번만 센다. 옮겨 본 목록이면, 바뀐 것에서 먼 것은 그 표의 줄을 그대로 쓴다
@@ -362,34 +364,55 @@ export const make = (C, X, R, B) => {
   // 잠자리나 앉을 데가 될 만한 데들. 묶음마다 [{ p, x 어떻게(bed 깔 것 · extra 먼저 만들 것 · make · wait), min 거기까지의 손과 걸음 }, …]. 자세는 아직 안 정한 것이다
   // 놓여 있는 것 하나에서 나오는 데는 그것이 그대로면 그대로라, 표가 달라져도 한 번 센 묶음을 쓴다
   const SITE = new WeakMap();
-  const sites = (m, T, from) => {
-    const I = sorted(m, T),
-      L = [],
-      odd = [],
-      T0 = once(m, 'world', () => world(m, things(m))),
+  // 놓여 있는 것 t 하나에서 나오는 데들. 거기 눕기(bed)도 되면 그것이 맨 앞이다
+  const site = (m, t, from, bed) => {
+    const K = SITE.get(t) ?? SITE.set(t, new Map()).get(t),
+      F = K.get(from) ?? K.set(from, []).get(from);
+    return (F[bed ? 1 : 0] ??= [...(bed ? [{ p: t.p, x: { bed: t }, min: walk(m, from, t.p), own: 'u ' + t.kin }] : []), ...gaps(m, t.kin).map((g) => ({ p: next(t.s, from, g), x: {}, min: walk(m, from, t.p), own: 'n ' + t.kin + ' ' + g }))]);
+  };
+  const lies = (t) => t.from === 0 && !t.s.in && !t.hid;
+  // 곧 될 것 곁 · 만들어서 될 데 · 덮인 데. 표마다 다시 센다. S 표에서 곁이나 자리가 될 것들
+  const sprouts = (m, T, from, T0, S) => {
+    const odd = [],
       put = (p, x, min, own) => odd.push({ p, x, min, own });
-    for (const t of new Set([...I.good, ...I.bed])) {
-      if (t.s.in || t.hid) continue;
-      if (t.from > 0) {
-        /* 곧 될 것 곁에서 기다린다 */ if (t.grown && t.from < 60) for (const g of gaps(m, t.kin)) put(next(t.s, from, g), { extra: t, wait: t.from }, walk(m, from, t.p), 'n ' + t.kin + ' ' + g);
-        continue;
-      }
-      const bed = laidOn(m, t.kin, 'under') && !topped(T, t, T0),
-        K = SITE.get(t) ?? SITE.set(t, new Map()).get(t),
-        F = K.get(from) ?? K.set(from, []).get(from);
-      L.push((F[bed ? 1 : 0] ??= [...(bed ? [{ p: t.p, x: { bed: t }, min: walk(m, from, t.p), own: 'u ' + t.kin }] : []), ...gaps(m, t.kin).map((g) => ({ p: next(t.s, from, g), x: {}, min: walk(m, from, t.p), own: 'n ' + t.kin + ' ' + g }))]));
-    }
+    /* 곧 될 것 곁에서 기다린다 */ for (const t of S) if (t.from > 0 && t.grown && t.from < 60 && !t.s.in && !t.hid) for (const g of gaps(m, t.kin)) put(next(t.s, from, g), { extra: t, wait: t.from }, walk(m, from, t.p), 'n ' + t.kin + ' ' + g);
     for (const j of A.all()) {
       if (!gaps(m, j).length) continue;
       const w = makes(m, T, j, from);
       if (!w) continue;
       const x = { extra: { kin: j, p: w.b.p, s: w.b.s }, make: w, wait: w.wait };
       for (const g of gaps(m, j)) put(next(w.b.s, from, g), x, w.min, 'n ' + j + ' ' + g);
-      /* 잠자리에 누워서도 그 곁이면 */ for (const t of I.bed) if (t.from === 0 && !t.hid && !topped(T, t, T0) && beside(m, j, off(w.b.s, t.p))) put(t.p, { ...x, bed: t }, w.min + walk(m, w.b.p, t.p), 'u ' + t.kin + ',n ' + j + ' ' + band(j, off(w.b.s, t.p)));
+      /* 잠자리에 누워서도 그 곁이면 */ for (const t of sorted(m, T).bed) if (t.from === 0 && !t.hid && !topped(T, t, T0) && beside(m, j, off(w.b.s, t.p))) put(t.p, { ...x, bed: t }, w.min + walk(m, w.b.p, t.p), 'u ' + t.kin + ',n ' + j + ' ' + band(j, off(w.b.s, t.p)));
     }
     /* 덮인 데 */ for (const p of X.T.roofs(m, 3)) put(p, {}, walk(m, from, p), 'lid');
-    return [...L, odd];
+    return odd;
   };
+  const sites = (m, T, from) => {
+    const I = sorted(m, T),
+      T0 = believed(m),
+      S = [...new Set([...I.good, ...I.bed])];
+    return [...S.filter(lies).map((t) => site(m, t, from, laidOn(m, t.kin, 'under') && !topped(T, t, T0))), sprouts(m, T, from, T0, S)];
+  };
+  // 같은 데들을 떠올리게 하는 것(own)마다 가까운 차례로 늘어놓은 것 [[own, 데들], …]. 믿는 그대로의 표에서 한 번만 늘어놓고, 가정한 표에서는 없어진 것을 건너뛰고 새로 생긴 것만 앞에 끼운다
+  // 같은 것이 떠올리게 하는 데들은 먼 만큼만 다르므로, 그 가운데 다음에 떠오를 것은 늘 아직 안 따진 가장 가까운 데다
+  const ranks = (L) => {
+      const G = new Map();
+      for (const q of L) (G.get(q.o.own) ?? G.set(q.o.own, []).get(q.o.own)).push(q);
+      for (const Q of G.values()) Q.sort((a, b) => a.o.min - b.o.min);
+      return G;
+    },
+    plots = (m, T, from) => {
+      const T0 = believed(m),
+        of = (S, bed) => S.filter(lies).flatMap((t) => site(m, t, from, laidOn(m, t.kin, 'under')).map((o) => ({ o, t }))),
+        good = (Q) => ((I) => new Set([...I.good, ...I.bed]))(sorted(m, Q)),
+        base = once(m, 'plots ' + from.join(), () => ranks(of([...good(T0)]))),
+        S = good(T),
+        all = T === T0 ? null : new Set(T),
+        fresh = T === T0 ? null : ranks(of([...S].filter((t) => !believedSet(m).has(t)))),
+        odd = ranks(sprouts(m, T, from, T0, S).map((o) => ({ o }))),
+        on = ({ o, t }) => !t || ((!all || all.has(t)) && (o.x.bed !== t || !topped(T, t, T0)));
+      return [...new Set([...base.keys(), ...(fresh?.keys() ?? []), ...odd.keys()])].map((own) => ({ own, Q: [base.get(own), fresh?.get(own), odd.get(own)].filter(Boolean), on }));
+    };
   // 누워서 덮을 만한 것들 { t, k 가서 쥐기까지 }. 쉬운 것부터
   const wraps = (m, T, from) => sorted(m, T).wrap.filter((t) => t.from === 0 && A.grips(t.kin) && Object.values(laidOn(m, t.kin, 'over') ?? {}).some((v) => v < 0)).map((t) => ({ t, k: hard(m, 'grip', t, walk(m, from, t.p)) })).sort((a, b) => a.k - b.k);
   // 거기 누워 그것을 덮기까지
@@ -576,5 +599,5 @@ export const make = (C, X, R, B) => {
       now = ROW.get(AS.e);
     return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting, at, guess, now };
   });
-  return { walk, left, state, due, still, world, sorted, moved, hard, makes, rates, hint, atop, touch, topped, spots, sites, wraps, cover, aside, next, mouths, ways, tried, home, spot, flush, view, scent, taste };
+  return { walk, left, state, due, still, world, sorted, moved, hard, makes, rates, hint, atop, touch, topped, spots, sites, plots, wraps, cover, aside, next, mouths, ways, tried, home, spot, flush, view, scent, taste };
 };
