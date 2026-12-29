@@ -52,8 +52,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     return JSON.stringify([w.p, o.kind, w.q, o.n, o.at.go ?? 0, o.shape ?? 0, o.s, o.marks ?? 0]);
   };
   // 제 무게로 놓여 있나. 걸리거나 가지에 달린 것은 건 데가 받친다
-  const rests = (k) => things.still(k) && (!flows(k) || joins.of(k).length > 0) && things.of(k).at.hung === undefined && things.of(k).at.twig === undefined;
-  const flows = (k) => things.form(k).flows;
+  /* 묽은 것은 얹혀 있지 못하고 흘러내린다(puddle) */ const rests = (k) => things.still(k) && (things.visc(k) === undefined || joins.of(k).length > 0) && things.of(k).at.hung === undefined && things.of(k).at.twig === undefined;
   // 땅에 닿은 데. 흙에 얼마나 깊이 박혔나는 모양과 지금 땅에서 센다
   const soil = (B) => {
     const L = [];
@@ -372,25 +371,28 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       /* 가까운 것이 먼저다. 땅은 짚어 본 점 사이도 땅이다 */ t = L.filter((x) => x.k && over(x)).sort((a, b) => b.n[0] * dir[0] + b.n[1] * dir[1] + b.n[2] * dir[2] - a.n[0] * dir[0] - a.n[1] * dir[1] - a.n[2] * dir[2] || a.d - b.d)[0];
     return t ? t.k : L.some((x) => !x.k) ? 0 : undefined;
   };
-  // 그것이 밑을 누르는 무게(kg): 저와 지닌 것, 그리고 위에 얹힌 것마다 그 무게를 받치는 수로 나눈 몫. had 이 셈에서 벌써 센 것, near 닿은 데(부른 쪽이 붙들어 둔 것이 있으면 그것)
+  // i 를 떠받치는 것들의 번호(땅은 0). U 그 밑에 닿은 데. 그것 없이도 나머지가 무게중심을 둘러싸고 있으면 스친 것이지 떠받치는 것이 아니다. 저마다 없어도 되면 다 함께 나눠 받친다
+  const bears = (i, U) => {
+    const S = [...new Set(U.map((x) => x.k))];
+    if (S.length < 2) return S;
+    const c = spot(i, inner(i).c),
+      L = S.filter((k) => {
+        const P = U.filter((x) => x.k !== k).flatMap((x) => x.P.map((p) => [p[0], p[2]]));
+        return !(P.length > 2 && apart(hull(P), c[0], c[2]) < 0);
+      });
+    return L.length ? L : S;
+  };
+  // 그것이 밑을 누르는 무게(kg): 저와 지닌 것, 그리고 위에 얹힌 것마다 그 무게를 떠받치는 수로 나눈 몫. had 이 셈에서 벌써 센 것, near 닿은 데(부른 쪽이 붙들어 둔 것이 있으면 그것)
   const weighs = (k, had = new Map(), near = touches) => {
     if (had.has(k)) return had.get(k);
     /* 서로 기댄 것은 저를 도로 싣지 않는다 */ had.set(k, 0);
-    const up = [...new Set(near(k).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k))],
-      v = load(k) + up.map((i) => weighs(i, had, near) / new Set(near(i).filter((x) => x.n[1] > LEAN).map((x) => x.k)).size).sort((a, b) => a - b).reduce((s, x) => s + x, 0);
+    const up = [...new Set(near(k).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k))].flatMap((i) => ((S) => (S.includes(k) ? [weighs(i, had, near) / S.length] : []))(bears(i, near(i).filter((x) => x.n[1] > LEAN)))),
+      v = load(k) + up.sort((a, b) => a - b).reduce((s, x) => s + x, 0);
     had.set(k, v);
     return v;
   };
-  // 이 몸을 위에서 누르는 무게(kg). 나 없이도 다른 받침들이 무게중심을 둘러싸고 있으면 스친 것이지 얹힌 것이 아니다. 아니면 받치는 수만큼 나눠 진다
-  const burden = (who) => {
-    const over = (i) => {
-      const U = touches(i).filter((x) => x.n[1] > LEAN),
-        P = U.filter((x) => x.k !== who).flatMap((x) => x.P.map((p) => [p[0], p[2]])),
-        c = spot(i, inner(i).c);
-      return P.length > 2 && apart(hull(P), c[0], c[2]) < 0 ? 0 : things.load(i) / Math.max(1, new Set(U.map((x) => x.k)).size);
-    };
-    return [...new Set(touches(who).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k))].reduce((s, i) => s + over(i), 0);
-  };
+  // 이것을 위에서 누르는 무게(kg)
+  const burden = (k, had, near) => weighs(k, had, near) - load(k);
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
   return { flex, jolt, behind, named, rides, skin, now, bed, earth, root, seat, lift, grasp, bearing, heave, burden, weighs, mass: load, touches, group, frame, cap, bound, lap, wide, strand, braid, spun, inner, spot, boxes, face, grips, mat };

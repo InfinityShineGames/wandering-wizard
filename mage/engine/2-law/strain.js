@@ -5,7 +5,7 @@ import { longOf } from '../0-kernel/cleave.js';
 import { flow, solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.weighs', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.bound', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
+  read: ['things.of', 'things.visc', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.weighs', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.bound', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -23,7 +23,7 @@ export const make = (read, submit, truth, known) => {
   const { things, bodies, time, joins, ground, sky, from, blows } = read;
   const solidly = (k) => {
     const o = things.of(k);
-    return !!o && things.still(k) && (!things.form(k).flows || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
+    return !!o && things.still(k) && (things.visc(k) === undefined || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
   };
   const matOf = (k, i = 0) => truth.mats[things.form(k).parts[i]?.mat ?? known.kinds[things.of(k).kind].mat];
   // 같은 놓임에는 같은 답이다. 무리의 자리 · 쪽 · 무게 · 닿은 데 · 걸린 힘 · 지금 세기와 파인 만큼이 끝자리까지 같으면 앞의 답을 쓰고, 하나라도 다르면 다시 센다. 저장하지 않는다
@@ -88,7 +88,7 @@ export const make = (read, submit, truth, known) => {
         }
       }
     }
-    /* 흙이 붙드는 것은 뽑히기 앞에는(up) 안 간다. 그 위의 것이 미끄러질 뿐이다 */ if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && /* 몸은 넘어지지 않게 가누고, 받은 힘을 발이 버티는 데까지 버틴다 */ (!bodies.of(k) || from.pushes(k).some((h) => from.glide.bears(k, h.F.map((v) => -v)) < 1)) && !F.L.some((l) => l.kind === 'root' && l.a === i));
+    /* 흙이 붙드는 것은 뽑히기 앞에는(up) 안 간다. 그 위의 것이 미끄러질 뿐이다 */ if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && !things.form(k).flows && /* 몸은 넘어지지 않게 가누고, 받은 힘을 발이 버티는 데까지 버틴다 */ (!bodies.of(k) || from.pushes(k).some((h) => from.glide.bears(k, h.F.map((v) => -v)) < 1)) && !F.L.some((l) => l.kind === 'root' && l.a === i));
     R.F = F;
     R.r = r;
     return R;
@@ -124,9 +124,9 @@ export const make = (read, submit, truth, known) => {
   const launch = (k, go = {}) => {
     const t = time.now(),
       o = things.of(k);
-    if (!o || o.at.way || o.at.hand) return;
+    /* 쌓인 알갱이는 굳은 몸으로 구르지 않는다. 밑이 없어지면 떨어짐의 법칙이 곧게 내린다 */ if (!o || o.at.way || o.at.hand || things.form(k).flows) return;
     const w = things.at(k, t),
-      /* 위에 얹혀 있던 것도 저마다 움직인다 */ top = things.on(k).filter((c) => c.at.hung === undefined && !bodies.of(c.k) && !things.form(c.k).flows).map((c) => c.k);
+      /* 위에 얹혀 있던 것도 저마다 움직인다 */ top = things.on(k).filter((c) => c.at.hung === undefined && !bodies.of(c.k)).map((c) => c.k);
     submit([['things.move', k, o.n, o.at, { way: [w.p], from: t, v: 0, end: t + 1, q: w.q, falls: 1, go: { v: go.v ?? [0, 0, 0], w: go.w ?? [0, 0, 0], ...(go.wind ? { wind: 1 } : {}), ...(go.root ? { root: go.root, sunk: 1 } : {}) } }]], k);
     for (const c of top) launch(c);
     /* 그 위에 있던 몸은 제 무게로 따로 떨어진다. 무엇이 저를 받치는지는 떨어짐의 법칙이 본다 */ for (const c of things.on(k)) {
@@ -331,7 +331,7 @@ export const make = (read, submit, truth, known) => {
         }
         const w = left.get(k)?.p ? was(left.get(k), c.at) : things.at(c.k, t);
         submit([['things.move', c.k, c.n, c.at, { p: w.p, q: w.q }]], c.k);
-        if (!things.form(c.k).flows && !bodies.of(c.k)) launch(c.k);
+        if (!bodies.of(c.k)) launch(c.k);
       }
     }
     for (const m of moved) {

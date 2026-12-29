@@ -297,15 +297,16 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       .sort((a, b) => a[0] - b[0] || b[1].n - a[1].n)
       .map(([, o]) => o.k);
   };
+  /* 묻은 것은 겉에 붙어 있을 뿐이라 섞이는 데 걸리지 않는다 */ const laden = (k) => [...(KEPT.get(k) ?? [])].some((i) => M.get(i).at.smear === undefined);
   // born 막 생긴 것이라 아직 아무도 모르는 번호다: 있던 더미의 번호를 잇는다
   const join = (th, tied, born) => {
     const f = formOf(th),
       heaped = f.flows && th.at.p && th.at.twig === undefined && th.at.hung === undefined,
       h = th.at.in ?? th.at.gut ?? th.at.twig ?? th.at.smear ?? (th.at.hand?.length === 1 ? th.at.hand[0] : undefined);
-    if ((h === undefined && !heaped) || tied?.(th.k) || KEPT.has(th.k)) return put(th), th.k;
+    if ((h === undefined && !heaped) || tied?.(th.k) || laden(th.k)) return put(th), th.k;
     for (const k of heaped ? under(th, f) : (KEPT.get(h) ?? [])) {
       const o = M.get(k);
-      if (o.kind !== th.kind || (!heaped && !same({ ...o.at, i: 0 }, { ...th.at, i: 0 })) || !alike(o.shape, th.shape) || !alike(o.marks, th.marks) || (!f.flows && (!kin(o.s, th.s) || !alike(o.of, th.of))) || KEPT.has(k) || tied?.(k)) continue;
+      if (o.kind !== th.kind || (!heaped && !same({ ...o.at, i: 0 }, { ...th.at, i: 0 })) || !alike(o.shape, th.shape) || !alike(o.marks, th.marks) || (!f.flows && (!kin(o.s, th.s) || !alike(o.of, th.of))) || laden(k) || tied?.(k)) continue;
       const big = born || o.n >= th.n ? o : th,
         /* 속도 상태도 같으면 더할 것은 양뿐이다. 받은 일은 저마다의 것이다 */ one = alike(made(o), made(th)),
         q = one && alike(o.s, th.s) && !o.s.work ? null : mixed([o, th]),
@@ -314,6 +315,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       /* 쏟은 더미는 둘의 무게 가운데에 앉고, 넓어진 발치가 또 닿은 것과 이어진다 */ const all = { ...big, ...(q && !one ? { of: q.of } : {}), n: q ? q.kg / f.kg : o.n + th.n, at: heaped ? { ...o.at, p: o.at.p.map((v, i) => v + (th.at.p[i] - v) * w) } : o.at, s: q ? q.s : o.s };
       if (heaped) return join(all, tied);
       put(all);
+      /* 둘에 묻어 있던 것도 한 더미의 겉에 묻은 것이다 */ for (const i of [...(KEPT.get(big === o ? th.k : o.k) ?? [])].sort((a, b) => a - b)) ((x) => (drop(x), join({ ...x, at: { smear: big.k } })))(M.get(i));
       return big.k;
     }
     put(th);

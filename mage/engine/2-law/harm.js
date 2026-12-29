@@ -1,6 +1,6 @@
 // 다침과 부서짐. 방금 부딪힌 것마다 받은 세기가 몸에는 상처로, 그릇과 돌에는 금으로 남는다. 떨어진 것도 던진 것도 휘두른 것도 넘어진 몸도 같은 식이다. 누가 왜 그랬는지는 모른다
 // 셋보다 많은 함수를 제출하는 까닭: 한 번 맞은 것이 상처 · 앓음 · 쓰러짐 · 손에 든 것 놓침으로 한꺼번에 나타난다
-import { FATAL, DOWN, dent, pile, vital, partsOf, soaks, keen, partAt, lowOf, cracks, dents, shards, bears, leans } from '../0-kernel/harm.js';
+import { FATAL, DOWN, dent, pile, vital, partsOf, soaks, keen, partAt, lowOf, cracks, dents, shards, leans } from '../0-kernel/harm.js';
 import { longOf, spotOn } from '../0-kernel/cleave.js';
 import { spin, volumeOf } from '../0-kernel/shape.js';
 import { pow } from '../0-kernel/num.js';
@@ -36,7 +36,7 @@ export const make = (read, submit, truth, known) => {
       hit = null;
     for (const o of L) {
       const part = o.part ?? where(k, o.p),
-        /* 눌리는 압력과 닿은 넓이가 정한다. 누가 움직였는지, 떨어졌는지 휘둘렀는지는 묻지 않는다 */ E = o.J * (o.hard === Infinity ? 1 : soaks(skin, o.hard)) * (o.foot ? keen(o.foot) : 1);
+        /* 눌리는 압력과 닿은 넓이가 정한다. 누가 움직였는지, 떨어졌는지 휘둘렀는지는 묻지 않는다 */ E = (o.N ? leans(o.N, { hard: Math.min(skin, o.hard), round: 1 / (1 / from.round(k) + 1 / o.round) }) : o.J) * (o.hard === Infinity ? 1 : soaks(skin, o.hard)) * (o.foot ? keen(o.foot) : 1);
       S[part] = pile(S[part], dent(part, E, things.dry(k)));
       if (E > top) {
         top = E;
@@ -134,12 +134,12 @@ export const make = (read, submit, truth, known) => {
     submit([['news.put', { t, kind: 'event', p: w.p, what: { like: o.kind, n: 1, how: 'broke' }, loud: Math.min(1, 0.15 + 0.3 * (m.ring ?? 0) + 0.002 * E) }]], k);
     return true;
   };
-  // by 가 k 를 p 에서 힘 N 으로 누른다. 몸은 버티는 만큼을 넘은 힘이 5cm 누르는 일로 다치고, 나머지는 부딪힌 것과 같은 식으로 깨진다
-  const leant = (k, by, p, N, x = {}, near = from.touches) => ((J) => (N > 0 && (!bodies.of(k) || J > 0) ? { on: k, p, dir: [0, -1, 0], round: from.round(by), hard: bodies.of(k) ? Infinity : /* 같은 힘이 위와 밑을 다 지난다. 더 단단한 쪽에 닿은 데가 먼저 간다 */ Math.max(from.hard(by), ...near(k).filter((x) => x.n[1] > 0.5).map((x) => from.hard(x.k, 0, x.P[0]))), ...(bodies.of(k) ? { J } : { N }), ...x } : null))((N - bears(things.kg(k))) * 0.05);
+  // by 가 k 를 p 에서 힘 N 으로 누른다. 산 몸도 물건도 같은 식이다: 눌려 자국 나며 삼킨 세기만큼 상한다
+  const leant = (k, by, p, N, near = from.touches) => ({ on: k, p, dir: [0, -1, 0], N, round: from.round(by, 0, [0, -1, 0]), /* 같은 힘이 위와 밑을 다 지난다. 더 단단한 쪽에 닿은 데가 먼저 간다 */ hard: Math.max(from.hard(by), ...near(k).filter((x) => x.n[1] > 0.5).map((x) => from.hard(x.k, 0, x.P[0]))) });
   // 새로 놓인 것에서 밑으로 내려가며 저마다 받치고 있는 무게. 놓인 때에 한 번 센다
   const pressed = (moved) => {
     const L = [],
-      Q = [...new Set(moved.map((m) => m.k))].filter((k) => things.of(k) && things.still(k) && !things.form(k).flows),
+      Q = [...new Set(moved.map((m) => m.k))].filter((k) => things.of(k) && things.still(k)),
       seen = new Set(),
       had = new Map(),
       T = new Map(),
@@ -149,9 +149,9 @@ export const make = (read, submit, truth, known) => {
         if (!x.k || !(x.n[1] > 0.5) || seen.has(x.k)) continue;
         seen.add(x.k);
         Q.push(x.k);
-        L.push(leant(x.k, i, [0, 1, 2].map((n) => x.P.reduce((s, p) => s + p[n], 0) / x.P.length), 9.8 * (bodies.of(x.k) ? from.burden(x.k) : from.weighs(x.k, had, near) - from.mass(x.k)), bodies.of(x.k) ? { part: 'body' } : {}, near));
+        L.push(leant(x.k, i, [0, 1, 2].map((n) => x.P.reduce((s, p) => s + p[n], 0) / x.P.length), 9.8 * from.burden(x.k, had, near), near));
       }
-    return L.filter(Boolean);
+    return L.filter((b) => b.N > 0);
   };
   const put = (L) => {
     const by = new Map();
@@ -163,7 +163,7 @@ export const make = (read, submit, truth, known) => {
   };
   return {
     // 걷는 who 의 한 발이 k 를 디딘다. 온 무게가 거기 실린다
-    step: (who, k, p) => put([leant(k, who, p, 9.8 * things.load(who))].filter(Boolean)),
+    step: (who, k, p) => put([leant(k, who, p, 9.8 * things.load(who))]),
     run: (moved, names) => {
       const L = blows.all();
       if (L.length) submit([['blows.clear']], 0);

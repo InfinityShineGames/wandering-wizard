@@ -55,7 +55,7 @@ export const make = ({ things, floors, ground }) => {
   const rests = (k, boxes = things.boxes(k), any) => {
     const L = [],
       B = round(k, boxes),
-      /* 누운 몸 위에는 얹힌다. 흐르는 것은 둥근 몸을 타고 내린다 */ laid = things.form(k).flows ? [] : B.filter((c) => c.flesh && Math.abs(c.v[1]) < 0.7);
+      /* 누운 몸 위에는 얹힌다. 묽은 것은 둥근 몸을 타고 내린다 */ laid = things.visc(k) !== undefined ? [] : B.filter((c) => c.flesh && Math.abs(c.v[1]) < 0.7);
     for (const b of boxes) {
       const lo = b.c[1] - b.e[1];
       for (const p of feet(b, B.filter((c) => c.c[1] + c.e[1] > lo - TOUCH && c.c[1] - c.e[1] < b.c[1] + b.e[1]))) {

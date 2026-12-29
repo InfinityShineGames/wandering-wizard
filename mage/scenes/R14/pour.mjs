@@ -1,0 +1,3 @@
+import { scene } from '../../engine/test/kit4.js'; import { grip, rest, man } from '../../engine/test/kit.js';
+const w = scene([{ kind: '가지', at: { p: [0, 0, 0] } }, { kind: '양동이', at: { p: [-1, 0, 0.3] } }, { kind: '물', n: 5, at: { in: 1 } }], { light: [['가지', 0]], people: [man(1, [-0.8, 0, 0], { dir: [1, 0] })], plans: { 1: [[grip([-1, 0, 0.3], '양동이'), { act: { do: 'join', how: 'lay', what: { hand: 0, in: '물' }, n: 4, to: { p: [-0.1, 0.1, 0] } } }, rest(50)]] } });
+for (let i = 0; i < 12; i++) { w.run(1); console.log(i + 1, w.T.all().map((o) => o.kind + (+o.n.toFixed(3)) + ' ' + JSON.stringify(o.at).slice(0, 160)).join(' | '), w.fires().length); }

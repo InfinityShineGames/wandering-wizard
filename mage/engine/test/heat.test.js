@@ -221,8 +221,8 @@ test('입은 옷에 불이 붙으면 살이 덴다. 물을 맞거나 물에 들�
       o = c.find('옷');
     set(c, o.k, 500);
     c.own.fire.do.light({ k: o.k, t: c.own.time.read.now() });
-    /* 처음에는 물속에 서 있다. 첫 분에 떠올라 눕고 그다음 분에 꺼진다 */ c.run(130);
-    return c.fires().length;
+    /* 처음에는 물속에 서 있다. 첫 분에 떠올라 눕고 그다음 분에 꺼진다. 살에 밴 기름도 함께 타므로 옷의 불만 센다 */ c.run(130);
+    return c.own.fire.read.of(o.k) ? 1 : 0;
   };
   ok.deepEqual([deep(0), deep(240)], [1, 0]);
 });
@@ -530,4 +530,13 @@ test('볕은 해를 마주 보는 만큼, 그 빛깔이 먹는 만큼 데운다.
   };
   order([run(0.05, 10), run(0.5, 10), run(0.95, 10)], 3, '검을수록 볕에 덥다');
   ok.ok(Math.abs(run(0.95, 22) - run(0.05, 22)) < 0.01, '밤에는 빛깔을 안 읽는다');
+});
+test('땀에 섞여 나온 기름은 그 땅에 흙이 있든 없든 살에 남고, 몸에서 준 만큼이다', () => {
+  const run = (kinds, day) => {
+    const w = scene([], { people: [man(1, [0, 0, 0], { body: { heat: 60, hunger: 10, thirst: 10 } })], plans: { 1: [[rest(1e6)]] }, sky: { air: { day, night: day } }, more: { kinds } });
+    w.run(1800);
+    return w.T.all().filter((o) => o.at.smear === w.k(1) && o.kind === '기름').reduce((s, o) => s + o.n, 0);
+  };
+  const [bare, soil, cool] = [run({}, 38), run({ 흙: { mat: '흙', flows: 1 } }, 38), run({}, 5)];
+  ok.ok(bare > 1e-4 && Math.abs(bare - soil) < 1e-9 && cool < bare / 5, `${bare} ${soil} ${cool}`);
 });

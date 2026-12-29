@@ -14,8 +14,8 @@ export const make = ({ things, truth, known }) => {
   return {
     of,
     area,
-    // 물질 kind 가 w(머금을 만큼에 견준 물기) 만큼 젖었거나, 젖은 겉(other)에 닿으면 겉 1㎡ 에 남는 한 켜(kg)
-    film: (kind, d = PASTE, w, other = 0) => truth.mats[known.kinds[kind].mat].dens * d * PACK * sticks(Math.max(out(w), other), d),
+    // 물질 kind 가 w(머금을 만큼에 견준 물기) 만큼 젖었거나, 젖은 겉(other)에 닿으면 겉 1㎡ 에 남는 한 켜(kg). fluid 그 가운데 흐르는 몫: 묽을수록 켜에 든 알갱이가 성기고, 맹물에는 없다
+    film: (kind, d = PASTE, w, other = 0, fluid = 0) => truth.mats[known.kinds[kind].mat].dens * d * Math.min(PACK, 1 - fluid) * sticks(Math.max(out(w), other), d),
     on,
     // 몸이 느끼는 때 0 ~ 100. 살에 묻은 양에서만 나온다 · 그만큼 느끼는 양(kg/㎡)
     felt: (k) => 100 * (1 - exp(-on(k) / area(k) / FELT)),

@@ -176,20 +176,35 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
         return x && x.S > 1e-6 ? [{ k: j, ...x }] : [];
       });
   };
-  // 겉과 겉이 정말 맞닿은 것들 [{ k, C }]. 옷을 입은 몸에 밖의 것이 닿으면 겉옷에 닿은 것이다. 손은 맨손이다
+  // 한 그릇에 담긴 것끼리와 그 그릇의 안쪽이 맞닿은 것들 [{ k, C }]. 담긴 것은 바닥에서부터 쌓여 있다고 본다: 무더기는 바닥과 제 높이까지의 벽에, 온전한 것은 제 밑과 무더기에 묻힌 만큼에 닿고, 온전한 것끼리는 그릇이 찬 만큼 닿는다. 잠정
+  const potted = (h, only) => {
+    const q = things.cave(h),
+      A = q ? q.L / 1000 / (q.top - q.low) : skin(h) / 2,
+      L = things.in(h).map((o) => ((f) => ({ k: o.k, flows: f.flows, V: things.bulk(o.k, o.n) / 1000, S: skin(o.k), foot: Math.min(A, f.flows ? A : (f.hi[0] - f.lo[0]) * (f.hi[2] - f.lo[2]) * stack(o)), tall: f.hi[1] - f.lo[1] }))(things.form(o.k))),
+      full = Math.min(1, L.reduce((s, x) => s + x.V, 0) / Math.max(1e-9, q ? q.L / 1000 : 0)),
+      wall = (x) => (x.flows ? A + (q ? 2 * Math.sqrt(3.1416 * A) * Math.min(q.top - q.low, x.V / A) : 0) : x.foot),
+      meet = (x, y) => (x.flows === y.flows ? Math.min(x.foot, y.foot) * full : ((p, o) => Math.max(o.foot * Math.min(1, p.V / A / o.tall), o.S * Math.min(1, (p.V + o.V) / A / o.tall) * Math.min(1, p.V / o.V)))(...(x.flows ? [x, y] : [y, x])));
+    if (only === undefined) return L.map((x) => ({ k: x.k, C: wall(x) }));
+    const me = L.find((x) => x.k === only);
+    return [{ k: h, C: wall(me) }, ...L.filter((x) => x !== me).map((x) => ({ k: x.k, C: meet(me, x) }))];
+  };
+  // 겉과 겉이 정말 맞닿은 것들 [{ k, C }]. 담긴 것도 그 그릇도 같다. 무더기는 한쪽 겉으로만 닿는다. 옷을 입은 몸에 밖의 것이 닿으면 겉옷에 닿은 것이다. 손은 맨손이다
   const dress = (k) => (bodies.of(k) ? cloak.layers(k) : []),
     hand = (k, j) => !!things.of(k).at.hand?.includes(j) || !!things.of(j).at.hand?.includes(k),
+    heaped = (k, C) => (things.form(k).flows ? Math.min(C, skin(k) / 2) : C),
     mates = (k) => {
-      const w = things.of(k).at.worn,
+      const { worn: w, in: pot } = things.of(k).at,
         b = w ?? k,
         L = dress(b),
         A = L.length && view(b).A,
         i = w === undefined ? -1 : L.findIndex((o) => o.k === k),
         out = of(b).filter((x) => things.of(x.k).at.worn !== b && x.C > 1e-6);
       return [
+        ...(pot === undefined ? [] : potted(pot, k)),
+        ...(things.in(k).length ? potted(k) : []),
         ...(i >= 0 ? [{ k: i ? L[i - 1].k : b, C: A }] : []),
         ...(i + 1 < L.length ? [{ k: L[i + 1].k, C: A }] : []),
-        ...out.filter((x) => (hand(b, x.k) ? i < 0 : i === L.length - 1)).map((x) => ({ k: hand(b, x.k) ? x.k : (dress(x.k).at(-1)?.k ?? x.k), C: x.C })),
+        ...out.filter((x) => (hand(b, x.k) ? i < 0 : i === L.length - 1)).map((x) => ({ k: hand(b, x.k) ? x.k : (dress(x.k).at(-1)?.k ?? x.k), C: heaped(k, heaped(x.k, x.C)) })),
       ];
     },
     /* 그 겉이 땅에 닿은 넓이 */ earth = (k) => ((b, L) => (things.still(b) && (L.length ? L.at(-1).k : b) === k ? view(b).soil.S : 0))(things.of(k).at.worn ?? k, dress(things.of(k).at.worn ?? k));
