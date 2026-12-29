@@ -160,6 +160,18 @@ test('삼켜 보니 안 되던 것은 먹어 보려고 쥐지 않는다. 그런 
     [knows, not] = [tries(() => {}), tries((l) => (l.body = l.body.filter((r) => !(r.do === 'gulp' && r.no))))];
   ok.ok(knows === 0 && not > 0, [knows, not].join());
 });
+// 894f7a77 의 하루: 재 위에 1초 누웠던 것을 한 시간 뒤에 온 때와 앓음의 까닭으로 삼아 「나중에」 -342만으로 적었다
+test('잠깐 깔고 누운 것은 그만큼만 배운다. 오래 깔고 누워 그렇게 된 이는 그 자리를 그런 줄 안다. 달라진 것이 없으면 안 배운다', () => {
+  const lies = (sec, up) => {
+      const o = sits({ h: 12, H: 3.2, first: [{ kind: '재', at: { p: [0, 0, 0] } }], feel: { dirt: (t) => 10 + (up * Math.min(t, 10800)) / 3600 }, does: [{ act: { do: 'pose', pose: 'lie' } }, { act: { do: 'rest' }, for: sec }, { act: { do: 'pose', pose: 'stand' } }, { act: { do: 'rest' }, for: 1e5 }] }),
+        /* 재를 깔고 누운 것과 그 나중 */ of = (late) => Object.entries(o.m.know).filter(([k]) => k.startsWith(late + 'u ')).reduce((a, [, e]) => (Math.abs(e.dirt ?? 0) > Math.abs(a) ? e.dirt : a), 0);
+      return [of(''), of('l ')];
+    },
+    [touch, long, calm] = [lies(1, 12), lies(10800, 12), lies(10800, 0)];
+  ok.ok(touch.every((v) => Math.abs(v) < 1), JSON.stringify({ touch, long, calm }));
+  ok.ok(long[0] > 0.5 && long[0] <= 12 && long[0] > 10 * Math.abs(touch[0]), JSON.stringify({ touch, long, calm }));
+  ok.ok(Math.abs(calm[0]) < 0.3 * long[0], JSON.stringify({ touch, long, calm }));
+});
 // V의 하루(12-28 06:39): 불붙은 토막을 11분 쥐고 있으면서 「볼일을 보면 다친다」를 배웠다
 test('여럿 곁에 있었으면 있는 만큼 센다. 내다볼 때 있는 것마다 더하는 것과 같은 자다', () => {
   const near = [1, 3, 12].map((n) => sits({ sky: { air: { day: 24, night: 20 } }, H: 0.2, first: Array.from({ length: n }, (_, i) => ({ kind: '마', at: { p: [0.7 * Math.cos((i * 6.283) / n), 0, 0.7 * Math.sin((i * 6.283) / n)] } })) }).m.trace['n 0 0.4']);
