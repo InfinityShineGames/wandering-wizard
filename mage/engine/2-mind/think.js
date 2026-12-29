@@ -120,6 +120,7 @@ export const make = (C, M, W) => {
   };
   // 고른 것을 하는 일로 적는다
   const take = (m, c, r) => {
+    /* 몸짓마다 그것이 내다본 아픔을 싣는다. 몸의 반사는 그만큼까지 눌린다 */ r = { ...r, acts: P.reduce((A, p) => p.bear?.(m, A) ?? A, r.acts) };
     const a = keep(m, c, r);
     m.doing = { what: c.what, key: c.key, v: c.v, acts: r.acts, t: m.t, part: c.part, /* 다 하기까지 걸릴 줄로 내다본 분 */ ...(c.D > 0 ? { D: Math.round(c.D * 100) / 100 } : {}), ...(c.win > 0 ? { win: c.win, mark: c.mark } : {}), ...(c.hunt ? { hunt: c.hunt } : {}), ...(a ? { id: a.id } : {}) };
     return { acts: r.acts, say: r.say, why: c.what };

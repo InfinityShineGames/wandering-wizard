@@ -264,7 +264,25 @@ export const make = (C, M, W, X) => {
     }
     return h > 0 ? [...L, [p, pose, null, h]] : L;
   };
-  return { cand, /* 새로 본 것만 따질 줄 안다(think 의 quick) */ only: 1, /* 들여다보는 도구(tools/why.mjs)가 묻는 것 */ belief, born, near: learn, round: (m, v, seen) => {
+  // 몸짓마다 버틸 양(docs/MIND.md 4-0): 그 몸짓을 하는 동안 살이 아플 줄로 내다본 만큼 그대로다. 따로 고르는 값이 아니다. 모르고 하는 몸짓은 0이라 몸의 반사가 이긴다
+  // 내다보는 자는 덕을 돌릴 때와 같다: 그 몸짓을 하는 데와 자세와 그때 쥐고 있을 것(about). 버틸 수 있는 끝은 의지와 지친 만큼이다. 잠정: 끝의 식(의지 × 안 지친 몫)
+  const bear = (m, acts) => {
+    let p = m.self.p,
+      pose = m.self.pose,
+      hands = m.self.hands;
+    const most = 100 * m.nature.의지 * (1 - m.self.g.tired / 100);
+    return acts.map((o) => {
+      const g = o.act;
+      if (g.do === 'pose') [pose, p] = [g.pose, g.at ?? p];
+      const h = g.do === 'go' && g.path ? walk(m, p, g.path.at(-1)) / 60 : g.do === 'rest' ? (o.for ?? 0) / 3600 : HAND / 60;
+      if (g.do === 'go' && g.path) p = g.path.at(-1);
+      if (g.how === 'grip' && g.what?.p) hands = [...hands, ...things(m).filter((s) => s.like === g.what.like && s.hand === undefined && !s.in && gap(s.p, g.what.p) < 0.3).slice(0, 1).map((s) => ({ ...s.look, like: s.like, n: 1 }))];
+      const n = Math.round(Math.min(most, B.about(m, { ...m.self, p, pose, hands, act: { do: g.do } }).reduce((s, [k, w]) => s + Math.max(0, belief(m, k)?.hurt ?? 0) * w * h, 0)));
+      if (g.how === 'lay' && typeof g.what?.hand === 'number') hands = hands.filter((_, i) => i !== g.what.hand);
+      return n > 0 ? { ...o, act: { ...g, bear: n } } : o;
+    });
+  };
+  return { cand, bear, /* 새로 본 것만 따질 줄 안다(think 의 quick) */ only: 1, /* 들여다보는 도구(tools/why.mjs)가 묻는 것 */ belief, born, near: learn, round: (m, v, seen) => {
       if (!seen) return visited(m, v);
       seen.left = left(m);
       const r = visited(m, v, seen);
