@@ -5,8 +5,7 @@ const sqrt = Math.sqrt,
   PI = 3.14159265;
 // 꼰 가닥의 부피에서 올의 살이 차지하는 몫. 풀을 꼰 끈의 빽빽함(500 ÷ 1500). 옛 자료의 끈
 export const PACK = 1 / 3;
-const /* 감은 끈 한 번은 가닥 하나가 끊기는 힘의 이만큼까지 버틴다: 매듭에서 꺾이고 미끄러진다. 옛 판의 끈(굵기 12mm)이 한 번에 170N이던 것에 맞췄다. 잠정 */ GRIPS = 0.1735,
-  /* 비비는 손이 움직이는 빠르기(m/s). 잠정 */ PACE = 0.4,
+const /* 비비는 손이 움직이는 빠르기(m/s). 잠정 */ PACE = 0.4,
   /* 올이 가닥의 축과 이루는 기울기(탄젠트 30도). 손으로 꼰 끈 */ LEAN = 0.577,
   /* 비튼 일 가운데 꼬임으로 남는 몫. 놓을 때마다 도로 풀린다. 억새 1kg에 24kJ이던 옛 자료에 맞췄다. 잠정 */ STAYS = 0.032;
 // 온 모양의 가장 긴 쪽(m). 몇 조각으로 적었든 어디로 돌려 적었든 같다
@@ -34,7 +33,7 @@ export const twine = ({ V, L, d, shear, rub }, { F, r }) => {
     long = V / (PI * s);
   return { r: sqrt(s / PACK), long, J: (long * ((s * PI * shear) / 3) * LEAN) / STAYS, L, held: bites({ L, d, rub }) };
 };
-// 이것 하나를 끈으로 쓰면 { r 가닥의 반지름(m), long 길이(m), N 한 번 감은 것이 버티는 힘 }. f 모양과 무게(things.form), m 재질, per 그 모양 하나에 든 수, d 올의 굵기, rub 올끼리의 문질림. 올이 없거나 흐르는 것이면 null
+// 이것 하나를 끈으로 쓰면 { r 가닥의 반지름(m), long 길이(m), N 가닥이 끊기는 힘 }. f 모양과 무게(things.form), m 재질, per 그 모양 하나에 든 수, d 올의 굵기, rub 올끼리의 문질림. 올이 없거나 흐르는 것이면 null
 // spun { t 꼬던 가닥(twine), part 그 가운데 꼬인 몫 }. 다발은 한쪽 끝에서부터 꼬여 나온다. 꼬인 데까지가 가닥이고 나머지는 아직 물리지 않은 올이다
 export const strand = (f, m, { per = 1, d, rub, spun } = {}) => {
   const y = m.yarn;
@@ -42,7 +41,7 @@ export const strand = (f, m, { per = 1, d, rub, spun } = {}) => {
   const V = f.kg / (m.pile?.solid ?? m.dens) /* 올의 살만 친 부피 */,
     P = f.parts.find((p) => p.cord),
     all = (f.parts.reduce((s, p) => s + volumeOf({ ...p, fill: 1 }), 0) || 0) / per,
-    of = (r, long, V, held) => ({ r, long, N: long > 0 ? (V / long) * y.pull * held * GRIPS : 0 });
+    of = (r, long, V, held) => ({ r, long, N: long > 0 ? (V / long) * y.pull * held : 0 });
   /* 꼰 것은 부피를 굵기로 나누면 길이다 */ if (P) {
     if (!(P.lay > 0 && d > 0)) throw new Error('꼰 것에 올의 길이(lay)나 굵기(grain)가 없다');
     return of(P.cord, all / (PI * P.cord * P.cord), V, bites({ L: P.lay, d, rub }));

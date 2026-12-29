@@ -1,6 +1,7 @@
 // 풀고 떼기. 감은 끈은 감은 것보다 빨리 풀리고, 끼운 것과 붙은 것은 버티는 힘보다 세게 쳐야 조금씩 빠진다. 푼 끈은 손에 남고 감긴 자국이 있다
 import { toils } from '../0-kernel/toil.js';
 import { effort, impact, labor, shove } from '../0-kernel/force.js';
+import { HOOKS } from '../0-kernel/rub.js';
 import { strength } from '../1-world/2-from/pushes.js';
 export const needs = {
   read: ['things.of', 'things.dry', 'things.at', 'things.held', 'things.kg', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'from.find', 'from.can', 'from.cap', 'from.spot'],
@@ -32,7 +33,7 @@ export const make = (read, submit, truth) => {
   };
   // 이 사람이 1초에 얼마나 푸나 { rate, left 남은 것, stuck 힘이 모자라다 }
   const how = (g, who, j) => {
-    if (j.by.k !== undefined) return { rate: UNWIND * (0.4 + 0.6 / Math.max(0.3, j.firm ?? 1)), left: j.by.turns ?? 1, work: LOOSEN };
+    if (j.by.k !== undefined) return { rate: UNWIND, left: j.by.turns - HOOKS, work: LOOSEN };
     const act = { dir: [0, 0, 1], size: Math.max(0.05, Math.min(1, g.size ?? 1)), S: strength(bodies.of(who)) },
       o = things.held(who)[g.with?.hand ?? 0],
       c = o ? { w: things.kg(o.k) / o.n } : null,

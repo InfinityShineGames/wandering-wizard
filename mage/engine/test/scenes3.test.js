@@ -8,7 +8,7 @@ const bread = (p, x = {}) => ({ kind: '빵', at: { p }, ...x }),
   kid = (key, p, x) => man(key, p, { tall: 1.1, kg: 18, strong: 3, age: 6, ...x });
 test('벽에 바짝 붙어 있다가 일어나도 벽을 지나지 못한다. 벽이 없으면 간다', () => {
   for (const wall of [1, 0]) {
-    const w = world([man(1, [0.1, 0, -0.6])], wall ? [{ kind: '벽', at: { p: [0, 0, 0] } }] : [], { 1: [[pose('sit', [0.1, 0, -0.15]), rest(3), go([0.1, 0, 3])]] });
+    const w = world([man(1, [0.1, 0, -0.6])], wall ? [{ kind: '벽', at: { p: [0, 0, 0] } }] : [], { 1: [[pose('sit', [0.1, 0, -0.15]), rest(3), pose('stand'), go([0.1, 0, 3])]] });
     w.run(25);
     ok.equal(w.at(1)[2] > 1, !wall);
   }
@@ -63,7 +63,7 @@ test('밟고 선 빵은 딛고 선 것이 아니다. 집을 수 있고, 남이 �
   ok.deepEqual(s.show('받침')[0][1], { p: [0, 0, 0] });
 });
 test('들린 아이는 걷지 못한다. 내려놓으면 걷는다', () => {
-  const w = world([man(1, [0, 0, 0]), kid(2, [0, 0, 0.5])], [], { 1: [[grip([0, 0, 0.5], '사람'), rest(10), lay(0, { p: [0, 0, 0.6] })]], 2: [[rest(3), go([0, 0, 6])], [rest(20), go([0, 0, 6])]] });
+  const w = world([man(1, [0, 0, 0]), kid(2, [0, 0, 0.5])], [], { 1: [[grip([0, 0, 0.5], '사람'), rest(10), lay(0, { p: [0, 0, 0.6] })]], 2: [[rest(3), go([0, 0, 6])], [rest(20), pose('stand'), go([0, 0, 6])]] });
   w.run(10);
   ok.ok(w.at(2)[2] < 1 && w.at(2)[1] > 0.5);
   w.run(40);

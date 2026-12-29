@@ -132,7 +132,7 @@ export const wire = (land, { seed, strict }) => {
     see = seeOf({ things: T, ground: own.ground.read, between: amid, walls: S.walls, first, light, fog: own.sky.read.fog }),
     under = underOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
     // 이 몸이 그 자세가 되면 차지할 모양
-    up = (k, pose) => bodyShape(pose, own.bodies.read.of(k).tall, /* 마르고 탄 만큼은 상태에 따로 있다 */ T.form(k).kg, truth.mats[known.kinds[T.of(k).kind].mat].dens),
+    up = (k, pose, room) => bodyShape(pose, own.bodies.read.of(k).tall, /* 마르고 탄 만큼은 상태에 따로 있다 */ T.form(k).kg, truth.mats[known.kinds[T.of(k).kind].mat].dens, room),
     // 그것에 함께 손을 대고 있는 다른 이의 수
     others = (who, on) => own.bodies.read.all().filter((b) => b.k !== who && b.hands?.on === on).length,
     /* 이어져 있거나, 그것이 무엇을 묶고 있거나 */ tied = (k) => own.joins.read.of(k).length > 0 || knots(k).length > 1,
@@ -187,6 +187,8 @@ export const wire = (land, { seed, strict }) => {
       inner: hold.inner,
       spot: hold.spot,
       cap: hold.cap,
+      bound: hold.bound,
+      lap: hold.lap,
       strand: hold.strand,
       grips: hold.grips,
       glide,

@@ -1,7 +1,9 @@
 // 눈 · 코 · 살에 무엇이 닿나. 그릇 속도 높은 데도 같은 눈길이고, 김은 물이 떠날 때 나고, 냄새는 가까이서만 난다(docs/SIGHT.md)
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { man, rest, tub, town } from './kit.js';
+import { man, rest, go, tub, town } from './kit.js';
+import { make as common } from '../2-mind/common.js';
+import { make as memory } from '../2-mind/memory.js';
 import { scene } from './kit4.js';
 import { LAND_NAMES, load } from '../0-land/load.js';
 const JAR = (H, r = 0.1) => ({ mat: '나무', holds: 4 * r * r * H * 800, opens: 1, parts: tub([r, H / 2, r], 0.01) }),
@@ -105,4 +107,68 @@ test('높은 단 위의 것이 없어져도 보면 안다. 가려서 못 보면 
     w.run(600);
     ok.equal(w.mind(0).on[1], hid);
   }
+});
+// 눈은 늘 떠 있다. 눈에 들 것이 달라진 초에 그 칸만 다시 보고, 기억은 이번에 새로 적은 것만 돌려준다
+const BREAD = { mat: '나무', parts: [{ block: [0, 0.05, 0], h: [0.1, 0.05, 0.1] }] },
+  BEAN = { mat: '나무', parts: [{ block: [0, 0.004, 0], h: [0.004, 0.004, 0.004] }] },
+  SCREEN = { mat: '나무', parts: [{ block: [0, 1.6, 0], h: [0.03, 1.6, 2] }] },
+  KINDS = { 빵: BREAD, 콩알: BEAN, 가림: SCREEN };
+test('가는 길 옆에 생긴 것은 다음 초에 그 칸만 보아 안다. 가림 너머에 생긴 것과 먼 데 생긴 콩알은 모르고, 아무 일도 없으면 다시 보지 않는다. 서 있어도 같다', () => {
+  /* 두 초 뒤에 put 에 kind 가 생긴다. 그 뒤 sec 초 동안 받은 둘러봄들 */ const after = (put, { wall, kind = '빵', plan = [[go([0, 0, 7])]], sec = 1 } = {}) => {
+    const w = scene(wall ? [{ kind: '가림', at: { p: [0.8, 0, -3] } }] : [], { people: [man(1, [0, 0, -7])], plans: { 1: plan }, more: { kinds: KINDS, top: { start: 39600 } } });
+    w.run(2);
+    const n = w.log[1].length;
+    if (put) w.own.things.do.gain({ kind, n: 1 }, { p: put }, 900001);
+    w.run(sec);
+    return w.log[1].slice(n).filter((v) => v.floor);
+  };
+  const has = (L) => L.some((v) => v.things.some((o) => o.like === '빵' || o.like === '콩알'));
+  for (const plan of [[[go([0, 0, 7])]], [[rest(1000)]]]) {
+    const z = plan[0][0].act.do === 'go' ? -3 : -6,
+      side = after([1.5, 0, z], { plan });
+    /* 그 칸 하나만 보았다 */ ok.deepEqual([side.length, side[0]?.floor.length, has(side)], [1, 1, true], JSON.stringify(side));
+    ok.equal(after(null, { plan, sec: 200 }).length, 0);
+    ok.equal(has(after([1.5, 0, -3], { plan, wall: 1, sec: 3 })), false);
+    ok.equal(has(after([6, 0, z], { plan, kind: '콩알', sec: 3 })), false);
+  }
+});
+test('걸어가는 동안 보이게 된 것은 다 둘러보면 보일 바로 그 초에 눈에 든다. 그 앞에는 안 든다', () => {
+  const w = scene([{ kind: '빵', at: { p: [1, 0, 7] } }], { people: [man(1, [0, 0, -7])], plans: { 1: [[go([0, 0, 5])]] }, more: { kinds: KINDS, top: { start: 39600 } } }),
+    got = () => w.log[1].some((v) => v.floor && v.things.some((o) => o.i === 0)),
+    could = () => w.bench.sense.round(w.k(1)).things.some((o) => o.i === 0),
+    L = [];
+  for (let s = 1; s <= 8; s++) {
+    w.run(1);
+    L.push([could(), got(), w.did(1).length]);
+  }
+  /* 처음에는 멀어서 안 보이고, 닿기 앞에 보인다 */ ok.deepEqual([L[0][0], L.findIndex((x) => x[0]) > 0, L.find((x) => x[0])[2]], [false, true, 0], JSON.stringify(L));
+  for (const [a, b] of L) ok.equal(b, a, JSON.stringify(L));
+});
+test('기억은 둘러볼 때마다 이번에 새로 적은 것만 돌려준다: 새로 보인 것, 없어진 것, 알던 구간을 벗어난 것. 그대로면 비어 있다', () => {
+  /* 받은 둘러봄마다 진짜 기억에 적어 보고 돌려받은 것 [초, 새로 적은 것] */ const live = (first, plan, turn, { sec = 12, at = [0, 0, 0] } = {}) => {
+    let M = null;
+    const out = [],
+      w = town([{ at }], first, { more: { kinds: KINDS }, start: 39600, force: { 0: plan }, watch: (m, v) => {
+        if (!v.floor) return;
+        M ??= memory(common(w.land.known));
+        out.push([v.t - 39600, M.round(structuredClone(m), structuredClone(v))]);
+      } });
+    for (let s = 1; s <= sec; s++) {
+      w.run(1);
+      turn?.(w, s);
+    }
+    return out;
+  };
+  const lose = (w, kind) => ((o) => w.bench.sub.submit([['things.lose', o.k, o.n, o.at, '시험']]))(w.T.all().find((o) => o.kind === kind));
+  /* 선 채로: 5초에 곁에 빵이 생기고 9초에 없어진다. 그 다음 초마다 그것 하나만 */ ok.deepEqual(
+    live([{ kind: '가림', at: { p: [1, 0, 3] } }], [[rest(1000)]], (w, s) => {
+      if (s === 5) w.own.things.do.gain({ kind: '빵', n: 1 }, { p: [1.5, 0, 1] }, 900001);
+      if (s === 9) lose(w, '빵');
+    }),
+    [[1, [{ i: 0 }]], [6, [{ id: 1 }]], [10, [{ id: 1 }]]],
+  );
+  /* 처음부터 있던 것이 없어진다 */ ok.deepEqual(live([{ kind: '가림', at: { p: [1, 0, 3] } }], [[rest(1000)]], (w, s) => s === 5 && lose(w, '가림')), [[1, [{ i: 0 }]], [6, [{ i: 0 }]]]);
+  /* 아무 일도 없다: 넉 분 뒤에 다시 둘러보아도 새로 적은 것이 없다 */ ok.deepEqual(live([{ kind: '가림', at: { p: [1, 0, 3] } }], [[rest(1000)]], null, { sec: 500 }).map((x) => x[1]), [[{ i: 0 }], [], []]);
+  /* 14m 앞의 콩알 300개 더미로 걸어간다. 멀리서 거칠게 어림한 수를 가까이서 곱게 보아도 알던 수가 그 구간 안이면 새로 적지 않는다 */ const walk = live([{ kind: '콩알', n: 300, at: { p: [0.5, 0, 7] } }], [[go([0, 0, 6])]], null, { at: [0, 0, -7] }).filter((x) => x[1].length);
+  ok.deepEqual(walk.map((x) => x[1]), [[{ i: 0 }]], JSON.stringify(walk));
 });
