@@ -499,6 +499,7 @@ const told = (q) => {
     const H = Object.entries(B.hurt);
     if (H.length) rows.push(['상처', H.map(([a, v]) => `${PART[a] ?? a} ${v}`).join(', ')]);
     if (B.pain) rows.push(['덴 아픔', B.pain]);
+    for (const [n, v] of q.knows ?? []) rows.push([n, v]);
   } else {
     rows.push(['무게', `${q.kg}kg`], ['온도', `${q.heat}도`]);
     if (x?.wet) rows.push(['젖음', `${Math.round(x.wet * 100)}%`]);

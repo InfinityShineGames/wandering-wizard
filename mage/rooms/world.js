@@ -1,9 +1,10 @@
 // 뒤에서 세계를 돌리는 쪽(Web Worker). 화면이 시키는 만큼 엔진을 1초씩 돌리고, 엔진이 적은 자리와 상태를 그대로 넘긴다. 꾸며 넣는 것은 없다
 import { LIST } from './list.js';
+import { known } from './know.js';
 const say = (o) => self.postMessage(o),
   r = (v, n = 1000) => Math.round(v * n) / n,
   FELT = { hunger: '배고픔', thirst: '목마름', tired: '지침', sleepy: '졸림', full: '볼일', dirt: '더러움', sore: '배김', cold: '추위', heat: '더위', breath: '숨참', sick: '앓음', hurt: '아픔' },
-  WHY = { ...FELT, rest: '쉬려고', for: '물건을 챙기려고', 쉼: '할 것이 없어', 대본: '시킨 대로' },
+  WHY = { ...FELT, rest: '쉬려고', for: '물건을 챙기려고', 쉼: '할 것이 없어', 대본: '시킨 대로', 숨: '숨이 막혀', wet: '젖어서', odd: '처음 보는 것이라' },
   POSE = { stand: '일어선다', sit: '앉는다', lie: '눕는다' };
 let room, X, shapes, s;
 const like = (a) => a?.what?.like ?? (a?.what?.hand !== undefined ? '쥔 것' : ''),
@@ -92,6 +93,8 @@ self.onmessage = ({ data: q }) => {
       const T = X.w.own.things.read,
         o = T.of(q.k);
       if (!o) return say({ do: 'told', k: q.k, gone: 1 });
+      const b = X.w.own.bodies.read.of(q.k);
+      if (b) return say({ do: 'told', k: q.k, knows: b.alive && !b.asleep ? known(X.w, b.key) : [], of: [] });
       const of = Object.entries(T.mix(q.k)?.of ?? o.of ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
       say({ do: 'told', k: q.k, kind: o.kind, kg: r(T.kg(q.k), 100), heat: Math.round(o.s.heat ?? 20), of: of.map(([n, v]) => [n, r(v, 100)]) });
     }
