@@ -1,5 +1,5 @@
 // 처음 기억의 「몸」 줄 가운데 몇만 다시 겪는다. 모두를 다시 재고 나면 이 폴더는 지운다. 끊겨도 다시 부르면 남은 것부터 한다. 재는 길은 tools/raise.mjs 그대로다
-// node scenes/lived/body.mjs <gulp 삼키기 | stay 닿기·곁·깔기·덮기> <나갈 폴더> <몇째/몇> <초> [몇 판] [몇째 것,… | 불]
+// node scenes/lived/body.mjs <gulp 삼키기 | hit 맞기 | stay 닿기·곁·깔기·덮기> <나갈 폴더> <몇째/몇> <초> [몇 판] [몇째 것,… | 불]
 import fs from 'node:fs';
 import { make, work } from '../../tools/raise.mjs';
 const [HOW, OUT, PART, SEC, RUNS = 3, WHO] = process.argv.slice(2),

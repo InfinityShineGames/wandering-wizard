@@ -106,6 +106,16 @@ export const make = (C, M, X, R) => {
     if (pool(m, p) !== null) L.set('u ' + A.same(pool(m, p)), 1);
     return [...sky(m, p).map(([i, w]) => ['p ' + pose + ' ' + i, w]), ...L, ...Object.keys(me.g).filter((g) => edge(me.g[g]) > 0.01).map((g) => ['x ' + g, edge(me.g[g])])];
   };
+  /* 닿을 줄로 본 물건들 { key 무엇이 얼마나 빠르게, k 무엇, v 빠르기, t 닿을 때, q 본 그것 }. 위에서 오는 것은 남은 높이를 남은 때로 나눈 만큼 빠르다 */
+  const coming = (m) =>
+    m.movers.flatMap((q) => {
+      if (q.soon === undefined || q.like === undefined) return [];
+      const { p, v, soon, dir, ...look } = q,
+        k = kin(look),
+        y = Math.max(0, p[1] - m.self.p[1] - ME.hi[1]) / Math.max(1, soon),
+        w = Math.sqrt(v[0] * v[0] + v[1] * v[1] + y * y);
+      return [{ key: 'b ' + A.same(k) + ' ' + R.fast(k, w), k, v: w, t: m.t + soon, q }];
+    });
   /* 아무것도 안 해도 한 시간에 달라지던 만큼 [느는 쪽, 주는 쪽]. 자세와 하늘 가운데 가장 큰 것 */
   const IDLE = {};
   for (const pose of ['stand', 'sit', 'lie']) for (const i of A.skies.keys()) for (const [g, v] of Object.entries(A.bare(pose, i))) IDLE[g] = [Math.max(IDLE[g]?.[0] ?? 0, v), Math.max(IDLE[g]?.[1] ?? 0, -v)];
@@ -114,8 +124,8 @@ export const make = (C, M, X, R) => {
     const late = key.startsWith('l '),
       [k, a, d] = (late ? key.slice(2) : key).split(' '),
       s = m.seen[key],
-      /* 처음 기억에 잰 것인가. 잴 때는 떠난 뒤와 삼킨 뒤 여섯 시간까지 지켜봤으므로, 나중에 오는 것도 그것을 재 봤으면 재 본 것이다. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 입거나 삼키거나 깔고 덮어 본 적 없는 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것 */ old = k !== 'w' && !(k === 'c' && !A.clad(+a)) && !('euo'.includes(k) && !A.tried(k, +a)) && !(k === 'n' && (d === '0' ? !A.touch(+a) : A.gaps(+a).length && !A.gaps(+a).includes(+d))),
-      /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'c' || k === 'u' || k === 'o' || k === 'e' ? akin(m, +a) : 1,
+      /* 처음 기억에 잰 것인가. 잴 때는 떠난 뒤와 삼킨 뒤 여섯 시간까지 지켜봤으므로, 나중에 오는 것도 그것을 재 봤으면 재 본 것이다. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 입거나 삼키거나 깔고 덮어 본 적 없는 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것 */ old = k !== 'w' && !(k === 'c' && !A.clad(+a)) && !('euo'.includes(k) && !A.tried(k, +a)) && !(k === 'b' && !A.struck(+a, +d)) && !(k === 'n' && (d === '0' ? !A.touch(+a) : A.gaps(+a).length && !A.gaps(+a).includes(+d))),
+      /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'c' || k === 'u' || k === 'o' || k === 'e' || k === 'b' ? akin(m, +a) : 1,
       got = { wide: (g) => breadth(m, key, g), ...(old ? { held: HELD, like } : {}) };
     /* 겪어 본 적 없는 것은 얼마가 한 번인지도 모른다. 이번에 겪은 만큼이 한 번이다: 처음 닿은 1초가 한 시간 가운데 1초로 묻히지 않는다 */ if (!s) return { key, x, b: belief(m, key), n: {}, ...(old ? { one: (late ? LATE : 1) * (k === 'w' ? 1 : A.span(k)) } : {}), ...got };
     const f = 1 / (1 + (m.t - s.t) / FADE);
@@ -202,6 +212,7 @@ export const make = (C, M, X, R) => {
     /* 그사이 끝낸 몸짓마다 그 걸린 만큼은 그것을 한 데와 그때의 자세에 있은 것이다. 남는 동안은 지금 하는 데이고, 끝낸 것이 없으면 아까 있던 그대로다 */ const spend = (L, n) => {
       if (n > 0) for (const [k, w] of L) did(k, n * w);
     };
+    /* 부딪힌 것을 느꼈으면, 닿을 줄로 보고 있던 것 가운데 가장 먼저 올 것에 맞은 것이다. 못 본 것에 맞았으면 무엇인지 모른다 */ if (v.felt.some((f) => f.what === 'hit')) ((o) => o && count(o.key, 1))((m.ep.due ?? []).reduce((a, o) => (!a || o.t < a.t ? o : a), null));
     let left = h,
       pose = m.ep.pose,
       hands = v.self.hands;
@@ -294,6 +305,7 @@ export const make = (C, M, X, R) => {
     m.ep.last = m.t;
     m.ep.pose = v.self.pose;
     m.ep.now = about(m, v.self);
+    m.ep.due = coming(m).map(({ key, t }) => ({ key, t }));
     return jolted || (was && m.sky && A.skyOf(was)[0][0] !== A.skyOf(m.sky)[0][0]) ? 1 : 0;
   };
   // 눈으로 둘러본 데는 가 본 데다. 고르기만 하고 못 간 데는 아니다
@@ -323,5 +335,5 @@ export const make = (C, M, X, R) => {
       g = all(m.self);
     return D.length && jolts(D, g, g, { h: seen.left.reduce((s, q) => s + q[3], 0), ...how(m) }).some((n) => D.reduce((s, c) => s + (c.b?.[n] ?? 0) * c.x, 0) > 0) ? 1 : 0;
   };
-  return { N, things, borne, base, all, felt, over, boxes, size, wide, off, between, laid, shut, load, lain, about, dim, bares, search, fresh, watch, born, learn, visited };
+  return { N, things, borne, base, all, felt, over, boxes, size, wide, off, between, laid, shut, load, lain, about, coming, dim, bares, search, fresh, watch, born, learn, visited };
 };
