@@ -5,7 +5,7 @@ import { darkAt } from '../0-kernel/day.js';
 import { AWAY, LATE, GULP, BITES } from './recall.js';
 import { once } from './once.js';
 import { FEEL } from './credit.js';
-import { REACH } from './trust.js';
+import { REACH, SLACK } from './trust.js';
 import { meets } from '../0-kernel/shape.js';
 import { wafts } from '../0-kernel/nose.js';
 import { exp } from '../0-kernel/num.js';
@@ -48,7 +48,7 @@ export const make = (C, X, R, B) => {
   // 있는 것들의 목록 S 에 앞날을 붙인 표 [{ s, kin, p, n, from 몇 분 뒤부터, to 몇 분 뒤까지, hid 덮였나, grown 딴것이 된 것인가 }]
   // S 는 믿는 것들이거나, 무엇을 옮겼다고 그려 본 것이다. since 는 그 자리에 있게 된 때라 앞날일 수도 있다. 대어 있는 것들이 서로를 어떻게 바꾸는지는 겪은 줄에서 읽는다
   // 믿는 그대로의 표는 한 번만 센다. 옮겨 본 목록이면, 바뀐 것에서 먼 것은 그 표의 줄을 그대로 쓴다
-  const alike = (a, b) => a.s === b.s && a.kin === b.kin && a.n === b.n && a.from === b.from && a.to === b.to && a.hid === b.hid && a.lid === b.lid && a.grown === b.grown;
+  const alike = (a, b) => a.s === b.s && a.kin === b.kin && a.n === b.n && a.from === b.from && a.to === b.to && a.till === b.till && a.hid === b.hid && a.lid === b.lid && a.grown === b.grown;
   const world = (m, S) => {
     const B = once(m, 'base', () => ({ set: new Set(things(m)), N: new Map(), E: new Map() })),
       here = new Set(S),
@@ -107,7 +107,7 @@ export const make = (C, X, R, B) => {
         const to = Math.min(till(s), turn),
           from = Math.max(0, -age(s)),
           u = lid(s);
-        if (to > from) L.push({ s, kin: s.kin, p: s.p, n: s.shore ? Infinity : s.n, from, to, ...(u ? { hid: 1, lid: u.s } : {}) });
+        if (to > from) L.push({ s, kin: s.kin, p: s.p, n: s.shore ? Infinity : s.n, from, to, till: till(s), ...(u ? { hid: 1, lid: u.s } : {}) });
         if (rest > 0.01 * s.n && till(s) > to) L.push({ s, kin: s.kin, p: s.p, n: rest, from: Math.max(from, to), to: till(s), ...(u ? { hid: 1, lid: u.s } : {}) });
         return L;
       };
@@ -178,6 +178,13 @@ export const make = (C, X, R, B) => {
   const hard = (m, what, t, min) => (min + HAND) * (t.s.hand === undefined ? X.odds(m, what, t.p, t.s.like) : 1);
   // 이런 것(j)이 되게 하는 가장 싼 길. from 에서 나설 때 { r 그 줄, a 댈 것, b 거기 있는 것, min 손 가는 분, wait 되기까지의 분 }
   const GROWN = new WeakMap(),
+    /* r 처럼 대면 이 둘(i 에 k)에서 맨 먼저 무엇이 되나. 같은 만큼 대어 겪은 줄이 여럿이면 앞날을 그릴 때(world) 앞의 줄이 이기고, 그 줄에서도 맨 처음 되는 것까지만 내다본다. 무엇과 무엇인지만 보므로 같은 것끼리는 하나만 물으면 된다. 줄(m.lines)이 바뀌면 다시 센다 */ TURNS = new WeakMap(),
+    turns = (m, r, i, k) => {
+      const at = (M, q) => M.get(q) ?? M.set(q, new Map()).get(q),
+        K = at(at(TURNS.get(m.lines) ?? TURNS.set(m.lines, new Map()).get(m.lines), r), i);
+      if (!K.has(k)) K.set(k, N.pair(m, i, k).find((o) => o.then && !o.back && (r.put.over ? o.put.over : !o.put.over && r.put.gap <= o.put.gap + SLACK))?.then.find(([, q]) => q !== A.base(i))?.[1]);
+      return K.get(k);
+    },
     /* 딴것이 되어 가는 것들 */ grown = (T) => GROWN.get(T) ?? GROWN.set(T, new Set(T.flatMap((q) => (q.grown ? [q.s] : [])))).get(T);
   const makes = (m, T, j, from) => {
     const L = [],
@@ -190,9 +197,11 @@ export const make = (C, X, R, B) => {
       for (const b of I.get(r.b) ?? [])
         if (b.from === 0 && b.s.hand === undefined)
           for (const a of I.get(r.a) ?? []) {
-            if (a.s === b.s || a.s.in || a.from > 0 || a.n < 0.95) continue;
+            /* 둘 다 멀어 뭉친 것이면 짝을 맞춰 보지 않는다. 거기 가서 따진다 */ if (a.s.by && b.s.by) continue;
+            if (a.s === b.s || a.s.in || a.from > 0 || a.n < 0.95 || (!b.s.shore && turns(m, r, a.kin, b.kin) !== j)) continue;
             const min = get(a) + walk(m, a.p, b.p) + (a.s.hand === undefined && from === m.self.p && m.self.hands.length ? 2 : 1) * HAND + (b.lid ? 2 * HAND : 0);
-            /* 닮은 만큼만 될 것 같으니, 그만큼 여러 번 해야 될 것 같다 */ L.push({ r, a, b, min: min / (akin(m, a.kin) * akin(m, b.kin) * sure) });
+            /* 닮은 만큼만 될 것 같으니, 그만큼 여러 번 해야 될 것 같다 */ const most = min / (akin(m, a.kin) * akin(m, b.kin) * sure);
+            /* 댈 것이 되기 앞에 없어질 것이면 안 된다 */ if (most + r.at / 60 < b.till) L.push({ r, a, b, min: most });
           }
     }
     /* 싼 것부터 보아 되는 것 하나를 만나면 그친다 */ L.sort((x, y) => x.min - y.min);

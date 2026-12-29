@@ -198,7 +198,10 @@ export const make = (C) => {
         }
         const at = k.p && same(k.p, o.p, gap(eye, o.p)) ? k.p : o.p,
           old = k.n > 0 && at === k.p && says({ ...k.look, n: k.n, q: k.q, shape: k.shape });
-        /* 언제부터 거기 있나 */ if (!k.p || gap(k.p, o.p) >= SAME || k.n === 0) k.from = t;
+        /* 언제부터 거기 있나 */ if (!k.p || gap(k.p, o.p) >= SAME || k.n === 0) {
+          k.from = t;
+          delete k.laid;
+        }
         /* 모양과 자국도 볼 때마다 지금 것으로 */ delete k.shape;
         delete k.marks;
         const look = over(k.look && { ...k.look, n: k.n }, { ...o.look, n: o.look.n ?? 1 }, gap(eye, o.p)),

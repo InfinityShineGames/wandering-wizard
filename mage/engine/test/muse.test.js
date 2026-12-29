@@ -38,11 +38,12 @@ test('하던 일은 늘 따진다. 같은 것이 여럿이면 하나를 따져 �
   ok.equal(go(E, V).v, go(back(E), back(V)).v);
 });
 // 한낮의 마당. 배고픈 이와 먹을 것들. 고를 때마다 { all 떠오를 만하던 것, n 따진 것, what 고른 것 }
-const yard = ({ hunger, first, run = 1, add, body = {} }) => {
+const yard = ({ hunger, first, run = 1, add, body = {}, me = [0, 0, 0], knows }) => {
   const F = laid(first),
-    names = ['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름', '오줌'],
-    w = home([man(1, [0, 0, 0], { body: { hunger, thirst: 0, tired: 5, sleepy: 5, gut: 0, ...body } })], F.F, { ground: ground(), start: 12 * 3600, more: { kinds: Object.fromEntries(names.map((k) => [k, K.kinds[k]])), truth: B.kinds, top: { ...F.top, dung: '뒷거름', urine: '오줌' }, known: { lived: JSON.parse(RAW) } } }),
+    names = ['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름', '오줌', '나무 시렁'],
+    w = home([man(1, me, { body: { hunger, thirst: 0, tired: 5, sleepy: 5, gut: 0, ...body } })], F.F, { ground: ground(), start: 12 * 3600, more: { kinds: Object.fromEntries(names.map((k) => [k, K.kinds[k]])), truth: B.kinds, top: { ...F.top, dung: '뒷거름', urine: '오줌' }, known: { lived: JSON.parse(RAW) } } }),
     L = [];
+  knows?.(w.mind(1));
   for (let t = 0; t < run; t++) {
     if (t === add?.at) add.f(w);
     w.run(1);
@@ -80,4 +81,39 @@ test('생각하는 동안 세계의 때가 간다: 여럿을 따진 이는 그�
     const [n, sec] = late(h);
     ok.equal(sec, w0(n), `배고픔 ${h}: ${n}가지, ${sec}초`);
   }
+});
+// 먼 살림(2-mind/trust.js things). 마당의 이 끝에 선 이와 저 끝(열아홉 m)의 시렁, 그 둘레에 놓인 것들
+const S = [6, 6],
+  FAR = [-7.5, 0, -7.5],
+  den = (L) => [{ kind: '나무 시렁', at: { p: [S[0], 0, S[1]] } }, ...L.map(([kind, dx, dz]) => ({ kind, at: { p: [S[0] + dx, 0, S[1] + dz] } }))],
+  stones = (n) => Array.from({ length: n }, (_, i) => ['돌', 0.7 - (i % 5) * 0.3, 0.6 + Math.floor(i / 5) * 0.3]),
+  bread = ['익은 마', 0.5, -0.5],
+  /* 거기 무엇이 있는지 앞서 가까이서 보아 안다. 여기서는 안 보인다 */ knows = (L) => (m) => m.on.forEach((_, i) => ((m.on[i] = 1), (m.look[i] = { n: 1, ...(L[i - 1]?.[0] === '익은 마' ? { thin: 0.25, hue: [0.6, 0.4, 0.2] } : {}), t: m.t }))),
+  sees = (L, o = {}) => yard({ hunger: 90, body: { cold: 0 }, me: FAR, knows: knows(L), first: den(L), ...o }).L,
+  spot = ([, dx, dz]) => [Math.round((S[0] + dx) * 2), 0, Math.round((S[1] + dz) * 2)];
+test('먼 살림은 하나로 떠오른다: 빵 하나와 돌 열아홉이면 돌이 하나인 것과 같은 것을 떠올리고, 빵을 보고 그리로 간다. 가까이 있으면 돌마다 따로다', () => {
+  const all = (n, me = FAR) => sees([bread, ...stones(n)], { me })[0].all;
+  ok.equal(all(19), all(1));
+  ok.ok(all(19, [3, 0, 4]) > all(1, [3, 0, 4]));
+  ok.deepEqual(sees([bread, ...stones(19)])[0].at, spot(bread));
+  /* 짝: 빵이 없으면 그리로 안 간다 */ ok.equal(sees(stones(19))[0].at, undefined);
+});
+test('먼 살림 속의 같은 것은 두드러진 하나만 안다. 가까이 가서 더 가까운 것이 보이면 그리로 바꾼다. 없으면 가던 데로 간다', () => {
+  const near = ['익은 마', -2.5, -1.5],
+    ends = (L) => ((R) => [R[0], R.at(-1)])(sees(L, { run: 14 }).map((q) => q.at));
+  ok.deepEqual(ends([bread, near]), [spot(bread), spot(near)]);
+  ok.deepEqual(ends([bread]), [spot(bread), spot(bread)]);
+});
+test('제가 요새 거기 둔 것은 먼 살림에서 따로 떠오른다. 오래되면 뭉친다', () => {
+  const mine = ['익은 마', -2.5, -1.5],
+    to = (ago) => {
+      const { w } = yard({ hunger: 90, body: { cold: 0 }, me: FAR, knows: knows([bread, mine]), first: den([bread, mine]), run: 0 }),
+        m = w.mind(1),
+        i = m.on.length - 1;
+      m.on[i] = 0;
+      m.more.push({ id: m.nid++, like: '마', p: [S[0] + mine[1], 0, S[1] + mine[2]], q: [0, 0, 0, 1], look: { ...m.look[i] }, n: 1, t: m.t - ago, from: m.t - ago, laid: m.t - ago });
+      w.run(1);
+      return w.mind(1).doing.key.at;
+    };
+  ok.deepEqual([to(600), to(4 * 3600)], [spot(mine), spot(bread)]);
 });

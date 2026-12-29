@@ -8,7 +8,7 @@ import { bodyShape } from '../0-kernel/body.js';
 export const make = (C, W, X, R, B, F) => {
   const A = C.lore;
   const { aside, flush } = F;
-  const { base, things, wide, boxes, off } = B;
+  const { base, things, every, wide, boxes, off } = B;
   const { flows, kin, gaps } = R;
   const toward = (m, p, d) => aside(p, m.self.p, d);
   // 그것에 손이 닿는 데까지의 길. 한 번 고르는 동안 같은 데서 같은 것까지는 하나다. 길이 없으면 왜 없는지를 다시 적게 또 묻는다
@@ -27,7 +27,7 @@ export const make = (C, W, X, R, B, F) => {
     if (!P) return null;
     const p = P.at(-1) ?? m.self.p,
       q = { ...m, self: { ...m.self, pose: 'stand', p, hands: [{ ...s.look, like: s.like, n }] } };
-    once(q, 'things', () => [{ ...s, hand: 0, p, n }, ...things(m).filter((o) => o !== s && o.hand === undefined)]);
+    for (const [k, L] of [['things', things(m)], ['every', every(m)]]) once(q, k, () => [{ ...s, hand: 0, p, n }, ...L.filter((o) => !(o.id === s.id && o.i === s.i && o.in === s.in && o.like === s.like) && o.hand === undefined)]);
     const rest = next(q);
     return rest && [...take(m, s, n, P), ...rest];
   };
@@ -49,7 +49,7 @@ export const make = (C, W, X, R, B, F) => {
   const spare = (m, like, e, to) => {
     const n = gap(e, to),
       u = n < 0.05 ? [1, 0] : [(to[0] - e[0]) / n, (to[2] - e[2]) / n],
-      near = things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, e) < wide(s) + 2);
+      near = every(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, e) < wide(s) + 2);
     for (const r of SPARE)
       for (const [c, s] of ROUND) {
         const x = e[0] + (u[0] * c - u[1] * s) * r,
@@ -105,7 +105,7 @@ export const make = (C, W, X, R, B, F) => {
   };
   // 저것 b 에서 겉끼리 그 틈만큼 떨어진 데 { p, P 거기까지의 길 }. 나 있는 쪽부터 둘레를 돌며, 딴것과 안 겹치고 손이 닿는 데를 찾는다
   const around = (m, like, b, space) => {
-    const near = things(m).filter((s) => s !== b && !s.in && !s.shore && !flows(s) && gap(s.p, b.p) < wide(s) + 2 * wide({ like }) + wide(b) + space);
+    const near = every(m).filter((s) => !(s.id === b.id && s.i === b.i && s.hand === b.hand && s.in === b.in) && !s.in && !s.shore && !flows(s) && gap(s.p, b.p) < wide(s) + 2 * wide({ like }) + wide(b) + space);
     for (const [c, s] of ROUND) {
       const to = flush(m, like, b, space, c, s),
         L = boxes({ like, p: to });
@@ -145,7 +145,7 @@ export const make = (C, W, X, R, B, F) => {
   // 거기 어느 쪽으로 몸을 두나. 놓인 것과 안 겹치는 쪽으로 돌린다. 누울 때는 곁의 것 옆으로 나란한 쪽부터 본다. 어느 쪽도 겹치면 가리지 않는다
   const turned = (m, pose, p) => {
     const best = pose === 'lie' ? beside(m, p) : null,
-      near = things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, p) < wide(s) + 2),
+      near = every(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, p) < wide(s) + 2),
       free = ([c, s]) => bodyShape(pose, m.tall).every((o) => ((b) => !near.some((q) => boxes(q).some((y) => overlap(b, y) > 0)))(moved(boxOf(o), p, facing(c, s))));
     return (near.length ? [...(best ? [best] : []), ...ROUND].find(free) : null) ?? best;
   };

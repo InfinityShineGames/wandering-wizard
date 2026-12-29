@@ -39,7 +39,7 @@ export const make = (known) => {
         /* 하던 일이 있으면 보기 앞의 믿음을 남겨 둔다. 새로 본 것이 하던 일을 바꾸는지는 그것과 견준다(docs/MIND.md 4-0) */ const run = m.doing && m.self?.act && !m.why.done,
           old = run && { on: [...m.on], look: { ...m.look }, more: m.more.map((o) => ({ ...o })), phase: { ...m.phase } },
           fresh = M.round(m, v) ?? [],
-          seen = run && fresh.length ? { fresh, old: { ...m, ...old } } : null;
+          seen = run ? { fresh, old: { ...m, ...old } } : null;
         forget(m);
         let think = 0;
         for (const p of T.parts)
