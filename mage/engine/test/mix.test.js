@@ -17,7 +17,8 @@ const one = (w, k) => w.T.all().find((o) => o.kind === k),
   all = (w, k) => w.T.all().filter((o) => o.kind === k),
   at = (w, o) => w.T.at(o.k, w.own.time.read.now()).p;
 // 끈 하나로 a 의 pa 와 b 의 pb 를 묶는다
-const bind = (w, rope, a, pa, b, pb, turns) => w.bench.sub.submit([['things.move', rope.k, 1, rope.at, { hung: a.k, on: a.k, p: pa }], ['joins.tie', { a: a.k, pa, b: b.k, pb, by: { k: { of: 0 }, turns }, firm: 1 }]]);
+// 매듭이 끝을 무는 힘 144N: 어른이 당기는 240N의 여섯 몫(땅의 자료와 같다)
+const bind = (w, rope, a, pa, b, pb, turns) => w.bench.sub.submit([['things.move', rope.k, 1, rope.at, { hung: a.k, on: a.k, p: pa }], ['joins.tie', { a: a.k, pa, b: b.k, pb, by: { k: { of: 0 }, turns, pull: 144 } }]]);
 test('타는 기둥은 가늘어지다 부러진다. 묶어 건 장대가 함께 떨어진다. 불이 없으면 그대로 서 있다', () => {
   const run = (lit) => {
     const w = scene([{ kind: '기둥', at: { p: [-1, 0, 0] } }, { kind: '말뚝', at: { p: [1, 0, 0] } }, { kind: '장대', at: { p: [0, 1.2, -0.09] } }, { kind: '끈', at: { p: [5, 0, 5] } }, { kind: '끈', at: { p: [5, 0, 5.4] } }], { light: lit ? [['기둥', 0]] : [], more: { kinds, mats, truth } }),

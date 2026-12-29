@@ -175,6 +175,8 @@ export const wire = (land, { seed, strict }) => {
       inner: hold.inner,
       spot: hold.spot,
       cap: hold.cap,
+      bound: hold.bound,
+      lap: hold.lap,
       strand: hold.strand,
       grips: hold.grips,
       glide,
