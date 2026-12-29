@@ -214,6 +214,30 @@ export const overlap = (a, b) => {
   }
   return m;
 };
+// 두 상자가 가장 멀리 떨어진 축에서 떨어진 만큼(overlap 의 반대). 어느 축에서든 most 에 닿으면 거기서 그친다: 여럿 가운데 가장 가까운 것을 찾을 때 더 가까울 수 없는 것을 끝까지 재지 않는다
+export const rift = (a, b, most = Infinity) => {
+  const x = b.c[0] - a.c[0],
+    y = b.c[1] - a.c[1],
+    z = b.c[2] - a.c[2],
+    { u: p, v: q, w: r, h } = a,
+    { u: s, v: t, w: k, h: g } = b;
+  let far = -1e9;
+  const on = (n) => {
+    const i = n[0],
+      j = n[1],
+      l = n[2],
+      d = -(abs(p[0] * i + p[1] * j + p[2] * l) * h[0] + abs(q[0] * i + q[1] * j + q[2] * l) * h[1] + abs(r[0] * i + r[1] * j + r[2] * l) * h[2] + (abs(s[0] * i + s[1] * j + s[2] * l) * g[0] + abs(t[0] * i + t[1] * j + t[2] * l) * g[1] + abs(k[0] * i + k[1] * j + k[2] * l) * g[2]) - abs(x * i + y * j + z * l));
+    if (d > far) far = d;
+    return far >= most;
+  };
+  if (on(p) || on(q) || on(r) || on(s) || on(t) || on(k)) return far;
+  for (const e of [p, q, r])
+    for (const f of [s, t, k]) {
+      const c = cross(e, f);
+      if (c[0] * c[0] + c[1] * c[1] + c[2] * c[2] > 1e-6 && on(unit(c))) return far;
+    }
+  return far;
+};
 // 높이를 맞춰 놓고 보면 두 상자가 겹치나(overlap 이 0보다 큰가). 떨어진 축이 하나라도 있으면 거기서 그친다
 export const meets = (a, b) => {
   const x = b.c[0] - a.c[0],
