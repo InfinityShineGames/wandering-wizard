@@ -450,3 +450,19 @@ test('묶음마다 검토 한 번: 보고까지 한 엔진만 줄기에 든다. 
   assert.equal(ask(a), '1 null');
   assert.equal(ask(next()), 'null null');
 });
+test('중간 보고: 30분이 넘으면 안 기다려 주고 45분이 넘으면 막힌다. 적으면 풀린다', () => {
+  ready();
+  const a = next(),
+    F = M + '/run/pulse.json',
+    set = (m) => fs.writeFileSync(F, JSON.stringify({ ...JSON.parse(fs.readFileSync(F, 'utf8')), said: { t: Date.now() - m * 60000, n: '앞의 보고' } })),
+    ask = (...x) => spawnSync(process.execPath, ['tools/pulse.mjs', ...x], { cwd: M, env, encoding: 'utf8' });
+  log([done(1, a)]);
+  set(31);
+  assert.notEqual(ask('wait', '1').status, 0);
+  assert.equal(ask('check').status, 0);
+  set(46);
+  assert.match(ask('check').stderr, /중간 보고를 한 지 46분/);
+  assert.equal(ask('said', '되는 것과 남은 것을 보고함').status, 0);
+  assert.equal(ask('check').status, 0);
+  assert.equal(ask('wait', '1').status, 0);
+});
