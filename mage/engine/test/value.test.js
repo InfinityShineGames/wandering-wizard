@@ -309,3 +309,9 @@ test('가다 막힌 것은 해 본 것이 아니다: 배고픈 이가 먹을 것
     };
   assert.deepEqual([ate(0), ate(-1.5)], [true, true]);
 });
+test('달려오는 사람도 구르는 돌처럼 다칠 것으로 치고 비킨다. 천천히 걸어오면 다칠 것으로 치지 않는다', async () => {
+  const { run } = await import('../../scenes/E14/run.mjs'),
+    [fast, slow] = [run({}), run({ pace: 0.3, sec: 10 })];
+  assert.ok(fast.hurt === 0 && /hurt/.test(fast.did), JSON.stringify(fast));
+  assert.ok(!/hurt/.test(slow.did), JSON.stringify(slow));
+});

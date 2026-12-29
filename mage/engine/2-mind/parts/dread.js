@@ -68,6 +68,7 @@ export const make = (C, M, W, X) => {
   X.dread = {
     at,
     FALLS,
+    /* 이쪽으로 오던 그것이 안 부딪히고 지나가 온 만큼 덜 걱정한다. 아팠으면 더 한다 */ wary: (m, q) => left(met(m, who(m, q).k)?.n ?? 0),
     /* 거기 있는 동안 1분에 못 견디는 만큼 */ now: (m, p, savor) => savor(m, -at(m, p)[1]),
     cost: (m, p, min, savor) => (([s, a]) => savor(m, -a) * (Math.min(min, PASSES) + LINGER) + savor(m, -s) * Math.max(0, min - PASSES))(at(m, p)),
     /* 처음 보는 것의 빛깔이 진한 만큼 0 ~ 1. 입에 넣을 때만 묻는다. 겪은 적 없는 병아리가 붉은 것을 덜 쫀다는 것뿐이고 사람에게서 잰 것은 못 찾았다. 수는 잠정 */ gaudy: (m, s) => ((h) => (h ? 0.6 * m.nature.겁 * (Math.max(...h) - Math.min(...h)) : 0))(s.look?.hue ?? C.kinds[s.like]?.hue),
