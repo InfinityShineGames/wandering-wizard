@@ -24,7 +24,7 @@ export const make = (read, submit) => {
       /* 밀어도 안 비킨 것이 있거나 진 것이 버거우면 그대로 깔려 있다 */ const over = from.rise.pressed(who, { ...g, at: got[0].p }).filter((x) => x.bars);
       const { v, N } = from.rise.lifts(g, who, m),
         heavy = v > 0 && !(N > 0) ? things.load(who) - things.kg(who) : 0;
-      if (over.length || heavy) {
+      if (heavy || (over.length && !from.rise.slides(g, who, over, { N }))) {
         /* 놓으면 들려 있던 것은 도로 내려온다 */ submit([['bodies.feel', who, { what: 'press', n: Math.round(over.reduce((n, x) => n + things.load(x.k), heavy)) }], ...push(over, who)], who);
         return false;
       }

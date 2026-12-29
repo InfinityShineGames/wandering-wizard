@@ -115,10 +115,23 @@ export const make = (C, M, W) => {
   };
   // 몸짓의 차례만 낼 수도, 말을 함께 낼 수도 있다
   const plan = (r) => (Array.isArray(r) ? { acts: r } : (r ?? {}));
+  // 이만큼 쥐거나 지고는 못 일어서고 발도 안 떨어지더라. 그대로 나서는 차례인가
+  const bowed = (m, acts) => {
+    if (!m.fails.some((f) => f.do === 'haul' && live(m, f) && m.self.load >= f.load)) return false;
+    const i = acts.findIndex(({ act: g }) => g.do === 'go' || (g.do === 'pose' && g.pose === 'stand'));
+    return i >= 0 && !acts.slice(0, i).some(({ act: g }) => g.how === 'lay' || g.how === 'drop');
+  };
+  // 지닌 것을 안 쓰는 일이면 그것을 여기 내려놓고 나선다. 쓰는 일이면 그대로 안 되는 일이다
+  const lighten = (m, acts) => {
+    if (!bowed(m, acts) || acts.some(({ act: g }) => [g.what, g.with, g.to, g.to?.in].some((o) => o?.hand !== undefined || o?.back !== undefined))) return acts;
+    const B = m.self.back ?? [],
+      p = B.length ? X.beside(m) : null;
+    return B.length && !p ? acts : [...m.self.hands.map(() => ({ act: { do: 'part', how: 'drop', what: { hand: 0 } } })), ...B.map(() => ({ act: { do: 'join', how: 'lay', what: { back: 0 }, to: { p } } })), ...acts];
+  };
   // 이 차례 가운데 벌써 거기서 안 됐던 것이 있나. 갈래마다 묻게 두면 빠뜨린다
   const vain = (m, acts) => {
     /* 남에게 들려 있으면 걷지도 앉지도 못한다 */ if (m.self.borne && acts.some(({ act: g }) => g.do === 'go' || g.do === 'pose')) return true;
-    /* 이만큼 쥐거나 지고는 발이 안 떨어지더라. 먼저 내려놓는 차례면 된다 */ if (m.fails.some((f) => f.do === 'haul' && live(m, f) && m.self.load >= f.load) && acts.findIndex(({ act: g }) => g.do === 'go') >= 0 && !acts.slice(0, acts.findIndex(({ act: g }) => g.do === 'go')).some(({ act: g }) => g.how === 'lay' || g.how === 'drop')) return true;
+    /* 이만큼 쥐거나 지고는 발이 안 떨어지더라. 먼저 내려놓는 차례면 된다 */ if (bowed(m, acts)) return true;
     let p = m.self.p;
     for (const { act: g } of acts) {
       if (g.do === 'go' && g.path) p = g.path.at(-1);
@@ -203,6 +216,7 @@ export const make = (C, M, W) => {
         continue;
       }
       /* 물어본 뒤에는 하지 못해도 달라진 뜻을 적는다. 끝낸 칸의 결과를 그 뜻이 벌써 받아 갔기 때문이다 */ const put = () => c.old && later(keep(m, c, { ...r, aim: r.aim ?? c.aim }), m.t, LATER);
+      if (r.acts) r.acts = lighten(m, r.acts);
       /* 안 됐던 것을 값으로 벌써 센 것이면 다시 막지 않는다 */ if (!c.weighed && vain(m, r.acts)) {
         put();
         next();
@@ -296,7 +310,8 @@ export const make = (C, M, W) => {
         else {
           say = r.say;
           /* 뜻을 이어 가는 동안에도 입은 따로 논다. 찾아간 사람 곁에 서서 말을 거는 것도 이때다 */ speak();
-          if (r.acts?.length && !vain(m, r.acts)) return take(m, { ...own, v }, { ...r, say, aim: r.aim ?? own.aim });
+          if (r.acts?.length) r.acts = lighten(m, r.acts);
+          if (r.acts?.length && !vain(m, r.acts) && !jammed(m, r.acts)) return take(m, { ...own, v }, { ...r, say, aim: r.aim ?? own.aim });
           keep(m, own, { ...r, aim: r.aim ?? own.aim });
           if (r.acts?.length) later(own, m.t, LATER);
         }

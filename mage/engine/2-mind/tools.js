@@ -7,6 +7,8 @@ import { make as foods } from './food.js';
 import { once } from './once.js';
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 // 아직 꺼려지는 일인가. 적힌 때가 지난 것은 몇 번째인지를 셀 때만 쓴다
+// 진 것이나 업은 사람을 제 옆 이만큼 떨어진 데에 내려놓는다(m). 잠정
+export const SET = 0.75;
 export const live = (m, f) => (f.k !== undefined ? m.t - f.t < 7200 : f.sour === undefined || m.t - f.t < f.sour);
 const x15 = (v) => v * Math.sqrt(v);
 // 못 견디게 된 만큼 0 ~ 100. 18까지는 아무렇지 않다. 지금 엔진의 식
@@ -101,6 +103,12 @@ export const make = (C, M, W) => {
       far = P.some((q) => (q[0] - s.p[0]) * (q[0] - s.p[0]) + (q[2] - s.p[2]) * (q[2] - s.p[2]) > 0.02);
     return [...(s.via ? [{ act: { do: 'pose', pose: 'sit', at: s.via } }] : []), ...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), /* 돌아갈 데 없이 막고 선 사람이 있으면 잠깐 기다렸다 간다 */ ...(far && W.held(m, P) ? [{ act: { do: 'rest' }, for: wait, queue: 1 }] : []), ...(far ? [{ act: { do: 'go', path: P, pace } }] : [])];
   };
+  // 진 것을 내려놓을 데: 제 옆 네 쪽 가운데 안 잠기고 놓아 보니 안 되던 데가 아닌 데. 고른 데부터. 거리는 물에서 건진 사람을 내려놓는 만큼. 잠정
+  const beside = (m) => {
+    const [x, y, z] = m.self.p,
+      L = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [x + a * SET, C.y(x + a * SET, z + b * SET) ?? y, z + b * SET]).filter((p) => C.land.deep(m, p[0], p[2]) < 0.05 && !sour(m, 'lay', p));
+    return L.find((p) => W.flat(m, p[0], p[1], p[2])) ?? L[0] ?? null;
+  };
   // 사람에 대한 기억과 말(people.js)
   const who = people(C);
   // 들은 것과 본 것에서 곧바로 생기는 뜻. 후보를 고르기 앞에 갈래의 near 가 심는다. 같은 것이 있으면 고쳐 쓴다. when 은 다시 떠올릴 때
@@ -142,5 +150,5 @@ export const make = (C, M, W) => {
   };
   // 우리 것이거나 써도 되는 것. 낯선 데 놓인 것도
   const mine = (m, L) => L.filter((o) => who.shy(m, o) === 0);
-  return { ...foods(C), crave, lose, mine, cost, stock, edge, roam, sour, odds, spent, free, go, gap, who, plant, uproot, reply, visit, larder };
+  return { ...foods(C), crave, lose, mine, cost, stock, edge, roam, sour, odds, spent, free, beside, go, gap, who, plant, uproot, reply, visit, larder };
 };

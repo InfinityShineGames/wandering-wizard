@@ -1,9 +1,8 @@
 // 물에 빠진 사람. 물에 잠긴 이는 숨을 못 쉰다는 것을 누구나 안다. 떠서 허우적거리거나 잠긴 모습에서 걱정이 나온다
 // 헤엄쳐 가 닿으면 업고 나온다. 못 닿으면 물가에서 사람을 부른다. 저도 빠질 수 있다는 겁을 함께 잰다
-import { press, cl, BOTHER } from '../tools.js';
+import { press, cl, BOTHER, SET } from '../tools.js';
 import { dives } from '../../0-kernel/arm.js';
 const /* 다시 외치기까지 마음이 차는 동안(초). 잠정 */ CRY = 600,
-  /* 물가에서 떨어져 내려놓는 데(m). 잠정 */ DRY = 0.75,
   /* 물 밖에 있는 것을 내 눈으로 본 지 이만큼은 남의 말보다 앞선다(초). 잠정 */ EYES = 300;
 export const make = (C, M, W, X) => {
   const P = X.who,
@@ -135,7 +134,7 @@ export const make = (C, M, W, X) => {
         u = wet ? [(e[0] - s[0]) / n, (e[2] - s[2]) / n] : [1, 0];
       if (wet && n > 0.3) return { acts: [{ act: { do: 'go', path: [e], pace: 0.9, swim: 1 } }], aim: { ...a, u } };
       const v = a.u ?? u,
-        p = [[v[0], v[1]], [-v[1], v[0]], [v[1], -v[0]], [0, 0]].map(([x, z]) => [s[0] + x * DRY, C.y(s[0] + x * DRY, s[2] + z * DRY) ?? s[1], s[2] + z * DRY]).find((p) => C.land.deep(m, p[0], p[2]) < 0.05 && !X.sour(m, 'lay', p));
+        p = [[v[0], v[1]], [-v[1], v[0]], [v[1], -v[0]], [0, 0]].map(([x, z]) => [s[0] + x * SET, C.y(s[0] + x * SET, s[2] + z * SET) ?? s[1], s[2] + z * SET]).find((p) => C.land.deep(m, p[0], p[2]) < 0.05 && !X.sour(m, 'lay', p));
       return p ? { acts: [{ act: { do: 'join', how: 'lay', what: { back: i }, to: { p } } }], aim: a } : null;
     },
     /* 업고 있으면 끝까지 데리고 나온다 */ worth: (m, a) => (a.cry ? 0.01 : load(m) >= 0 ? press(100) + BOTHER : m.wet[a.w] ? press(P.peril(m, a.w)) * P.caring(m, a.w) : 0.01),

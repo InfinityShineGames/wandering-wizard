@@ -179,6 +179,7 @@ export const make = (C, X, R, B) => {
   const hard = (m, what, t, min) => (min + HAND) * (t.s.hand === undefined ? X.odds(m, what, t.p, t.s.like) : 1);
   // 이런 것(j)이 되게 하는 가장 싼 길. from 에서 나설 때 { r 그 줄, a 댈 것, b 거기 있는 것, min 손 가는 분, wait 되기까지의 분 }
   const GROWN = new WeakMap(),
+    NONE = [],
     /* r 처럼 대면 이 둘(i 에 k)에서 맨 먼저 무엇이 되나. 같은 만큼 대어 겪은 줄이 여럿이면 앞날을 그릴 때(world) 앞의 줄이 이기고, 그 줄에서도 맨 처음 되는 것까지만 내다본다. 무엇과 무엇인지만 보므로 같은 것끼리는 하나만 물으면 된다. 줄(m.lines)이 바뀌면 다시 센다 */ TURNS = new WeakMap(),
     turns = (m, r, i, k) => {
       const at = (M, q) => M.get(q) ?? M.set(q, new Map()).get(q),
@@ -187,7 +188,21 @@ export const make = (C, X, R, B) => {
       return K.get(k);
     },
     /* 딴것이 되어 가는 것들 */ grown = (T) => GROWN.get(T) ?? GROWN.set(T, new Set(T.flatMap((q) => (q.grown ? [q.s] : [])))).get(T);
+  // 댈 것과 거기 있는 것이 그대로면 되게 하는 길도 그대로다. 표에서 딴것이 달라졌으면 앞에 센 답을 쓴다
   const makes = (m, T, j, from) => {
+    const I = sorted(m, T).base,
+      G = grown(T),
+      M = once(m, 'makes ' + from.join(), () => new Map()),
+      was = M.get(j) ?? M.set(j, { K: [...new Set(N.made(m, j).flatMap((r) => (r.b === undefined || !(r.put.gap <= 0.5) || !A.grips(r.a) ? [] : [r.a, r.b])))], L: [] }).get(j),
+      now = was.K.map((k) => I.get(k) ?? NONE),
+      same = (o) => o.now.every((Q, n) => Q === now[n] || (Q.length === now[n].length && Q.every((t, i) => t === now[n][i] && (o.G === G || o.G.has(t.s) === G.has(t.s))))),
+      o = was.L.find(same);
+    if (o) return o.w;
+    const w = making(m, T, j, from);
+    was.L.push({ now, G, w });
+    return w;
+  };
+  const making = (m, T, j, from) => {
     const L = [],
       I = sorted(m, T).base,
       far = new Map(),
@@ -302,7 +317,26 @@ export const make = (C, X, R, B) => {
   // 그 위에 딴것이 얹혀 있나. 얹혔으면 거기 누워도 그것 위에 눕는 것이다
   const LOOSE = new WeakMap(),
     TOPS = new WeakMap();
-  const topped = (T, t) => {
+  // 견줄 표(처음 것)에서 센 답. 얹혔던 것이 그대로 있고 새로 놓인 것이 거기 안 얹히면 그대로다
+  const TOPPED = new WeakMap(),
+    FRESH = new WeakMap(),
+    covers = (q, t) => {
+      const s = t.s,
+        K = TOPS.get(s) ?? TOPS.set(s, new Map()).get(s);
+      if (q.s.in || q.s.hand !== undefined || q.from !== 0 || flows(q.s) || q === t || !(q.p[1] > t.p[1] + size(s).top * 0.5) || !(gap(q.p, t.p) < wide(s))) return false;
+      if (!K.has(q.s)) K.set(q.s, boxes(q.s).some((x) => boxes(s).some((y) => meets(x, y))));
+      return K.get(q.s);
+    };
+  const topped = (T, t, T0) => {
+    if (!T0 || T0 === T) return laden(T, t);
+    const O = TOPPED.get(T0) ?? TOPPED.set(T0, { set: new Set(T0), top: new Map() }).get(T0),
+      D = FRESH.get(T)?.T0 === T0 ? FRESH.get(T) : FRESH.set(T, ((A, B) => ({ T0, all: B, more: T.filter((q) => !A.has(q)) }))(O.set, new Set(T))).get(T);
+    if (!O.set.has(t)) return laden(T, t);
+    if (!O.top.has(t)) O.top.set(t, laden(T0, t));
+    const q = O.top.get(t);
+    return (q && !D.all.has(q)) || D.more.some((x) => covers(x, t)) ? laden(T, t) : q;
+  };
+  const laden = (T, t) => {
     /* 옆으로 그 너비 안에 있는 것만 본다. x 차례로 늘어놓아 바로 골라낸다 */ let L = LOOSE.get(T);
     if (!L) LOOSE.set(T, (L = T.map((q, i) => ({ q, i, x: q.p[0] })).filter(({ q }) => !q.s.in && q.s.hand === undefined && q.from === 0 && !flows(q.s)).sort((a, b) => a.x - b.x)));
     const s = t.s,
@@ -332,6 +366,7 @@ export const make = (C, X, R, B) => {
     const I = sorted(m, T),
       L = [],
       odd = [],
+      T0 = once(m, 'world', () => world(m, things(m))),
       put = (p, x, min, own) => odd.push({ p, x, min, own });
     for (const t of new Set([...I.good, ...I.bed])) {
       if (t.s.in || t.hid) continue;
@@ -339,7 +374,7 @@ export const make = (C, X, R, B) => {
         /* 곧 될 것 곁에서 기다린다 */ if (t.grown && t.from < 60) for (const g of gaps(m, t.kin)) put(next(t.s, from, g), { extra: t, wait: t.from }, walk(m, from, t.p), 'n ' + t.kin + ' ' + g);
         continue;
       }
-      const bed = laidOn(m, t.kin, 'under') && !topped(T, t),
+      const bed = laidOn(m, t.kin, 'under') && !topped(T, t, T0),
         K = SITE.get(t) ?? SITE.set(t, new Map()).get(t),
         F = K.get(from) ?? K.set(from, []).get(from);
       L.push((F[bed ? 1 : 0] ??= [...(bed ? [{ p: t.p, x: { bed: t }, min: walk(m, from, t.p), own: 'u ' + t.kin }] : []), ...gaps(m, t.kin).map((g) => ({ p: next(t.s, from, g), x: {}, min: walk(m, from, t.p), own: 'n ' + t.kin + ' ' + g }))]));
@@ -350,7 +385,7 @@ export const make = (C, X, R, B) => {
       if (!w) continue;
       const x = { extra: { kin: j, p: w.b.p, s: w.b.s }, make: w, wait: w.wait };
       for (const g of gaps(m, j)) put(next(w.b.s, from, g), x, w.min, 'n ' + j + ' ' + g);
-      /* 잠자리에 누워서도 그 곁이면 */ for (const t of I.bed) if (t.from === 0 && !t.hid && !topped(T, t) && beside(m, j, off(w.b.s, t.p))) put(t.p, { ...x, bed: t }, w.min + walk(m, w.b.p, t.p), 'u ' + t.kin + ',n ' + j + ' ' + band(j, off(w.b.s, t.p)));
+      /* 잠자리에 누워서도 그 곁이면 */ for (const t of I.bed) if (t.from === 0 && !t.hid && !topped(T, t, T0) && beside(m, j, off(w.b.s, t.p))) put(t.p, { ...x, bed: t }, w.min + walk(m, w.b.p, t.p), 'u ' + t.kin + ',n ' + j + ' ' + band(j, off(w.b.s, t.p)));
     }
     /* 덮인 데 */ for (const p of X.T.roofs(m, 3)) put(p, {}, walk(m, from, p), 'lid');
     return [...L, odd];

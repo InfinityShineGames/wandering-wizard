@@ -75,6 +75,7 @@ export const make = (C, M, W, X) => {
     },
     near: (m, v) => {
       let think = 0;
+      /* 업고는 못 일어섰다. 못 업은 것이다 */ if (m.bears !== undefined && m.fails.some((o) => o.do === 'haul' && o.t === v.t)) m.care.heavy[m.bears] = v.t;
       for (const d of v.did) {
         /* 그쪽으로는 못 내려선다 */ if (d.no && d.act.how === 'drop' && d.act.what?.self && d.act.dir) m.fails.push({ do: 'down', p: [m.self.p[0] + d.act.dir[0] * DOWN, m.self.p[1], m.self.p[2] + d.act.dir[1] * DOWN], t: m.t, sour: 60 });
         const f = d.act.to?.back && d.act.what?.face;
