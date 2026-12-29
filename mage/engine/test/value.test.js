@@ -201,8 +201,8 @@ test('나쁘게 하더라고 아는 것은 해 볼 값이 없다. 느낌이 끝�
     const t = V.tally(m);
     return t.luck(key, 1, 1, 0, 0);
   };
-  /* 같은 만큼 겪어 봤다. 앞의 것은 1kg에 3씩 더 춥게 하더라고, 뒤의 것은 아무렇지도 않더라고 안다. 앞의 것이 추위를 푸는 길이려면 아는 것이 훨씬 크게 틀려야 한다 */ for (const cold of [60, 100]) {
-    const [bad, open] = [at(cold, 3, 60), at(cold, 0, 60)];
-    assert.ok(open > 500 && bad < 0.05 * open, `추위 ${cold}: 더 춥게 하더라는 것 ${bad}, 아무렇지 않더라는 것 ${open}`);
+  /* 그날 그 사람은 찬물에 대해 추위를 190번 겪은 셈이었고(seen), 1kg에 2씩 더 춥게 하더라고 알았다. 짝은 아직 덜 겪었고 아무렇지 않더라고 안다 */ for (const cold of [60, 100]) {
+    const [bad, open] = [at(cold, 2, 190), at(cold, 0, 60)];
+    assert.ok(open > 500 && bad < 0.05 * open, `추위 ${cold}: 더 춥게 하더라는 것 ${bad}, 아직 모르는 것 ${open}`);
   }
 });

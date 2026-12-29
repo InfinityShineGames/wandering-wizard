@@ -132,6 +132,19 @@ test('가는 길 옆에 생긴 것은 다음 초에 그 칸만 보아 안다. �
     ok.equal(has(after([6, 0, z], { plan, kind: '콩알', sec: 3 })), false);
   }
 });
+test('가던 길 4m 앞의 것이 없어지거나 딴 데로 옮겨지면, 무엇이 그랬든 다음 초에 그것이 있던 칸을 본다', () => {
+  for (const how of ['lose', 'move']) {
+    const w = scene([{ kind: '빵', at: { p: [0.5, 0, 0] } }], { people: [man(1, [0, 0, -7])], plans: { 1: [[go([0, 0, 7])]] }, more: { kinds: KINDS, top: { start: 39600 } } });
+    w.run(2);
+    const n = w.log[1].length,
+      o = w.T.all().find((x) => x.kind === '빵');
+    if (how === 'lose') w.own.things.do.lose(o.k, 1);
+    else w.own.things.do.move(o.k, 1, o.at, { p: [-6, 0, -7.5] });
+    w.run(1);
+    const L = w.log[1].slice(n).filter((v) => v.floor);
+    /* 있던 칸의 바닥이 보이고 거기 빵은 없다 */ ok.deepEqual([L.length, L[0]?.floor.length >= 1, L.some((v) => v.things.some((x) => x.i === 0))], [1, true, false], how + JSON.stringify(L));
+  }
+});
 test('걸어가는 동안 보이게 된 것은 다 둘러보면 보일 바로 그 초에 눈에 든다. 그 앞에는 안 든다', () => {
   const w = scene([{ kind: '빵', at: { p: [1, 0, 7] } }], { people: [man(1, [0, 0, -7])], plans: { 1: [[go([0, 0, 5])]] }, more: { kinds: KINDS, top: { start: 39600 } } }),
     got = () => w.log[1].some((v) => v.floor && v.things.some((o) => o.i === 0)),
@@ -169,6 +182,19 @@ test('기억은 둘러볼 때마다 이번에 새로 적은 것만 돌려준다:
   );
   /* 처음부터 있던 것이 없어진다 */ ok.deepEqual(live([{ kind: '가림', at: { p: [1, 0, 3] } }], [[rest(1000)]], (w, s) => s === 5 && lose(w, '가림')), [[1, [{ i: 0 }]], [6, [{ i: 0 }]]]);
   /* 아무 일도 없다: 넉 분 뒤에 다시 둘러보아도 새로 적은 것이 없다 */ ok.deepEqual(live([{ kind: '가림', at: { p: [1, 0, 3] } }], [[rest(1000)]], null, { sec: 500 }).map((x) => x[1]), [[{ i: 0 }], [], []]);
+  /* 속까지 본 빈 독은 그 뒤에 속이 안 보여도 빈 줄 아는 그대로다. 볼 때마다 새것으로 뒤집히지 않는다. 같은 둘러봄에서 독의 모습만 바꿔 기억에 차례로 적는다 */ {
+    let M = null,
+      R = null;
+    const w = town([{ at: [0, 0, 0] }], [{ kind: '독', at: { p: [0, 0, 1.5] } }], { more: { kinds: { 독: JAR(0.9) } }, start: 39600, force: { 0: [[rest(1000)]] }, watch: (m, v) => {
+      if (!v.floor || R) return;
+      M = memory(common(w.land.known));
+      const mine = structuredClone(m),
+        see = (look) => M.round(mine, { ...structuredClone(v), things: [look ? { i: 0, look } : { i: 0 }] });
+      R = [see({ deep: 1 }), see(null), see({ deep: 1 }), see(null), mine.look[0].deep];
+    } });
+    w.run(2);
+    /* 처음 봄 · 속을 처음 봄 · 그 뒤로는 그대로 */ ok.deepEqual(R, [[{ i: 0 }], [{ i: 0 }], [], [], undefined]);
+  }
   /* 14m 앞의 콩알 300개 더미로 걸어간다. 멀리서 거칠게 어림한 수를 가까이서 곱게 보아도 알던 수가 그 구간 안이면 새로 적지 않는다 */ const walk = live([{ kind: '콩알', n: 300, at: { p: [0.5, 0, 7] } }], [[go([0, 0, 6])]], null, { at: [0, 0, -7] }).filter((x) => x[1].length);
   ok.deepEqual(walk.map((x) => x[1]), [[{ i: 0 }]], JSON.stringify(walk));
 });

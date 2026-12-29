@@ -57,7 +57,12 @@ export const make = (C, M, X, R) => {
   const SIZE = new Map();
   const size = (s) => SIZE.get(s.like) ?? SIZE.set(s.like, C.form({ like: s.like })).get(s.like);
   const wide = (s) => size(s).wide;
-  const between = (a, b) => (gap(a.p, b.p) > wide(a) + wide(b) + FARTHEST ? Infinity : Math.max(0, Math.min(...boxes(a).flatMap((x) => boxes(b).map((y) => -overlap(x, y))))));
+  /* 같은 두 것의 틈은 한 번만 잰다. 그려 본 앞날마다 거의 다 그대로 있는 것들이다 */ const GAPS = new WeakMap();
+  const between = (a, b) => {
+    const L = GAPS.get(a) ?? GAPS.set(a, new Map()).get(a);
+    if (!L.has(b)) L.set(b, gap(a.p, b.p) > wide(a) + wide(b) + FARTHEST ? Infinity : Math.max(0, Math.min(...boxes(a).flatMap((x) => boxes(b).map((y) => -overlap(x, y))))));
+    return L.get(b);
+  };
   /* 저기 p 에 있는 내 몸의 겉에서 그것의 겉까지(m). 몸은 선 채로든 앉은 채로든 이만큼 굵다. 누우면 옆으로 눕는다(hands 의 stay). 겪어 잴 때도 겉에서 겉까지다: 가운데끼리 재면 큰 것 곁에 갈수록 잰 것보다 바싹 다가선다 */
   const ME = C.form({ like: C.body });
   const off = (s, p) => {
@@ -280,10 +285,31 @@ export const make = (C, M, X, R) => {
     return jolted || (was && m.sky && A.skyOf(was)[0][0] !== A.skyOf(m.sky)[0][0]) ? 1 : 0;
   };
   // 눈으로 둘러본 데는 가 본 데다. 고르기만 하고 못 간 데는 아니다
-  const visited = (m, v) => {
+  // 새로 적힌 것이 있으면(seen { old 보기 앞의 믿음, left 하던 일의 남은 걸음 [[어디서, 자세, 몸짓, 몇 시간], …] }) 하던 일을 다시 생각할 만한가를 돌려준다(docs/MIND.md 4-0)
+  const visited = (m, v, seen) => {
     for (const [k, q] of m.places.entries()) if ((q.p[0] - m.self.p[0]) * (q.p[0] - m.self.p[0]) + (q.p[2] - m.self.p[2]) * (q.p[2] - m.self.p[2]) < Math.max(1.5, q.r * 0.8) * Math.max(1.5, q.r * 0.8)) m.been[k] = v.t;
     /* 곁까지 와서 둘러보았는데도 안 보이는 데는 볼 것이 없는 데다 */ for (const q of X.edge(m)) if (gap(m.self.p, [q.p[0], m.self.p[1], q.p[2]]) < 2.2) m.when[q.cell] = v.t;
-    return 0;
+    if (!seen) return 0;
+    /* 새로 적힌 것 가운데 있는 것으로서 달라진 것: 없던 것이 있거나, 딴 데 있거나, 딴 모습(겪은 것 가운데 닮은 것이 다르다)이다. 같은 것을 다시 본 것은 새 일이 아니다 */ const mark = (q) => {
+        const M = new Map();
+        for (const s of things(q)) if (s.hand === undefined && !s.shore) ((k) => M.set(k, [...(M.get(k) ?? []), s]))(s.id ?? 'i' + s.i);
+        return M;
+      },
+      a = mark(seen.old),
+      b = mark(m);
+    seen.nu = seen.fresh.flatMap((f) => (f.face !== undefined ? [] : [f.id ?? 'i' + f.i])).filter((k) => b.has(k) && (!a.has(k) || b.get(k).some((s) => !a.get(k).some((o) => o.kin === s.kin && !o.in === !s.in && gap(o.p, s.p) < HERE)))).flatMap((k) => b.get(k));
+    /* 계속할 수 있나: 남은 걸음이 가리키던 것이, 보기 앞에는 있는 줄 알았는데 이제 거기 없다 */ const has = (q, w) => things(q).some((s) => s.like === w.like && s.hand === undefined && gap(s.p, w.p) < HERE);
+    if (m.doing.acts.slice(m.self.act.i).some(({ act: g }) => [g.what, g.on].some((w) => w?.p && w.like !== undefined && has(seen.old, w) && !has(m, w)))) return 1;
+    /* 하던 일의 앞날이 놀랄 만큼 나빠졌나: 남은 걸음마다 곁에 있을 것을 보기 앞의 믿음과 지금의 믿음으로 세어, 달라진 만큼만 겪은 것으로 치고 놀람과 같은 자(jolts)로 잰다. 값은 그 사람이 아는 것과 겪은 수에서 나오고 역치는 누구나 같다 */ const sum = (q) => {
+        const S = {};
+        for (const [p, pose, act, h] of seen.left) for (const [k, w] of about(q, { ...m.self, p, pose, act: { do: act } })) S[k] = (S[k] ?? 0) + w * h;
+        return S;
+      },
+      now = sum(m),
+      was = sum(seen.old),
+      D = [...new Set([...Object.keys(was), ...Object.keys(now)])].flatMap((k) => ((x) => (Math.abs(x) > 1e-9 ? [cue(m, k, x)] : []))((now[k] ?? 0) - (was[k] ?? 0))),
+      g = all(m.self);
+    return D.length && jolts(D, g, g, { h: seen.left.reduce((s, q) => s + q[3], 0), ...how(m) }).some((n) => D.reduce((s, c) => s + (c.b?.[n] ?? 0) * c.x, 0) > 0) ? 1 : 0;
   };
   return { N, things, borne, base, all, felt, over, boxes, size, wide, off, between, laid, shut, load, lain, about, dim, bares, search, fresh, watch, born, learn, visited };
 };
