@@ -1,9 +1,12 @@
 // 젖는다. 고인 물과 담긴 물이 적시고(떨어지는 물은 flow 와 puddle), 겉의 물이 속으로 든다. 마르는 것은 온도와 함께 푸니 heat 하나가 센다
+import { soaks } from '../0-kernel/seep.js';
 import { flow } from '../0-kernel/share.js';
 export const needs = {
-  read: ['things.of', 'things.kg', 'things.visc', 'things.all', 'things.sips', 'things.own', 'things.lost', 'things.form', 'ground.depth', 'from.burn', 'from.soak', 'from.sunk', 'from.sea'],
+  read: ['things.of', 'things.kg', 'things.visc', 'things.all', 'things.sips', 'things.own', 'things.lost', 'things.form', 'ground.depth', 'from.burn', 'from.bonds', 'from.soak', 'from.sunk', 'from.sea'],
   submit: ['things.turn', 'things.lose', 'ground.pour', 'ground.bake'],
 };
+// 젖은 만큼이 이보다 덜 다르면 같은 것이다(몫). 잠정
+const EVEN = 0.01;
 export const make = (read, submit, truth, known) => {
   const { things, ground, from } = read,
     { kinds } = known,
@@ -69,10 +72,27 @@ export const make = (read, submit, truth, known) => {
       });
     }
   };
+  // 맞닿은 겉 사이로 물이 건너간다. 머금은 만큼이 많은 쪽에서 적은 쪽으로, 둘의 올과 틈이 빨아들이는 만큼(seep 의 soaks) 가고 두 겉이 똑같이 젖으면 멎는다
+  const shares = (L, T) => {
+    const E = [],
+      deg = new Map();
+    for (const a of L)
+      if (a.s.wet > 0)
+        for (const x of from.bonds.mates(a.k)) {
+          const b = things.of(x.k),
+            [A, B] = [a.k, x.k].map((k) => things.sips(k)),
+            d = a.s.wet - (b.s.wet ?? 0);
+          if (!(d > EVEN) || !(B > 0) || things.visc(b.k) !== undefined) continue;
+          /* 더딘 쪽이 정한다 */ E.push([a.k, b.k, Math.min((d * A * B) / (A + B), soaks(T, Math.min(mat(a).wick, mat(b).wick), x.C, 1, (b.s.wet ?? 0) * B)), A, B]);
+          for (const k of [a.k, b.k]) deg.set(k, (deg.get(k) ?? 0) + 1);
+        }
+    /* 여럿에 닿은 것은 닿은 수만큼 나눠 주고받아 넘치거나 모자라지 않는다 */ for (const [a, b, n, A, B] of E.sort((p, q) => q[2] - p[2])) ((kg) => kg > 1e-9 && submit([['things.turn', a, { wet: -kg / A }], ['things.turn', b, { wet: kg / B }]], b))(n / Math.max(deg.get(a), deg.get(b)));
+  };
   return {
     run: (T) => {
       const L = things.all().filter((o) => o.at.gut === undefined && o.at.twig === undefined);
       take(L.filter((o) => things.visc(o.k) === undefined).map((o) => [o, meets(o)]), T);
+      shares(L.map((o) => things.of(o.k)).filter((o) => things.visc(o.k) === undefined), T);
     },
   };
 };
