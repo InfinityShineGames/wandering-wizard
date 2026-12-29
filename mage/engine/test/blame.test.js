@@ -222,6 +222,11 @@ test('놓으려던 데에 안 놓였으면 그 자리는 안 되는 데로 안�
   ok.ok(full.more.some((o) => o.like === '나뭇가지') && free.more.some((o) => o.like === '나뭇가지'), '장면이 틀렸다: 못 놓았다');
   ok.deepEqual([no(full), no(free)], [1, 0]);
 });
+test('뜨거워서 놓기 앞에 손에서 빠졌으면 놓으려던 자리가 아니라 그것을 놓친 것으로 안다', () => {
+  const o = sits({ h: 12, H: 0.01, lit: '나뭇가지', first: [{ kind: '나뭇가지', at: { p: [-0.5, 0, 0.5] } }], does: [{ act: { do: 'join', how: 'grip', what: { p: [-0.5, 0, 0.5], like: '나뭇가지' }, n: 1 } }, { act: { do: 'join', how: 'lay', what: { hand: 0 }, n: 1, to: { p: [-0.7, 0, 0.6] } } }, { act: { do: 'rest' }, for: 60 }] });
+  ok.ok(o.did.some((d) => d.how === 'lay' && d.no), '장면이 틀렸다: 안 놓쳤다');
+  ok.deepEqual(o.m.fails.filter((f) => f.do === 'slip' || f.do === 'lay').map((f) => [f.do, f.like]), [['slip', '나뭇가지']]);
+});
 // 검토 74-6 · 75-1. 한 번 삼킨 것이 끝에 남기는 것과 잠깐 왔다 도로 풀리는 것은 한 겪음이다
 const swallows = (r, like) => r.did.filter((d) => d.do === 'gulp' && d.n > 0 && (d.act.what.in ?? d.act.what.like) === like).length;
 /* 볼일은 안 마렵다: 둘레 0.5m의 마에 오줌이 묻으면 낯선 것이 되어 먹은 덕이 아니라 냄새를 잰다. 스무 분마다 하나씩 네 번 먹고, 그 뒤로는 제가 고른다. low 먹고 나서 고픈 만큼, then 그 뒤에 고픈 만큼 */ const meals = (low, then) => {

@@ -47,12 +47,20 @@ export const make = (C, M, W, X) => {
       return A.every((a, i) => Math.abs(a.x - B[i].x) < FEEL) ? s : s + w * A.reduce((u, a, i) => u + a.s - B[i].s, 0);
     }, 0);
   // 저것 q 를 e 에서 집어 at 에 서서 to 에 놓으면, 돌아볼 때까지 거기 있는 나와 곁의 남에게 드는 것. 저에게 올 것과 남에게 올 것을 한 저울에 세고, 거기까지 쥐고 걷는 것을 더한다. 놓을 데를 고를 때만 쓴다
-  const beset = (m, T, q, e, at, to) => {
+  const beset = (m, T, q) => {
     const { cost, rows: { lasting }, sk, hold } = tally(m),
-      U = once(m, 'less ' + T.indexOf(q), () => T.filter((t) => t.s !== q.s)),
-      be = (p, pose) => cost(lasting(p, pose, rates(m, U, p, pose, sk, { free: 1, extra: { kin: q.kin, s: { ...q.s, p: to } } }), 0, SPAN / 60)),
-      far = walk(m, e, at);
-    return be(at, 'stand') + near(m).reduce((s, { q: b, w }) => s + w * be(b.p, b.pose), 0) + (far > 0 ? hold(q.kin, far) + usual(m) * far : 0);
+      U = T.filter((t) => t.s !== q.s),
+      row = (p, pose, to, n) => lasting(p, pose, rates(m, U, p, pose, sk, { free: 1, ...(to ? { extra: { kin: q.kin, s: { ...q.s, p: to } } } : {}) }), 0, n),
+      /* 놓기까지 그것은 쥔 사람과 함께 at 에 있다. 거기 곁에 있는 남에게는 쥔 것도 놓인 것과 같다 */ be = (p, pose, to, at) => cost([...(at ? row(p, pose, at, HAND) : []), ...row(p, pose, to, SPAN / 60)]);
+    return {
+      cost: (e, at, to) => {
+        const far = walk(m, e, at);
+        /* 놓으려다 놓친 적이 있는 것은 이번에도 그만큼은 선 데에 떨어질 줄 안다 */ const fall = 1 - 1 / X.odds(m, 'slip', undefined, q.s.like),
+          land = (f) => (1 - fall) * f(to) + (fall > 0 ? fall * f(at) : 0);
+        return land((to) => be(at, 'stand', to) + near(m).reduce((s, { q: b, w }) => s + w * be(b.p, b.pose, to, at), 0)) + (far > 0 ? hold(q.kin, far) + usual(m) * far : 0);
+      },
+      /* 쥐고 e 에 선 동안 남에게 드는 것. 그것이 없는 것과 견준다 */ held: (e) => near(m).reduce((s, { q: b, w }) => s + w * Math.max(0, cost(row(b.p, b.pose, e, HAND)) - cost(row(b.p, b.pose, null, HAND))), 0),
+    };
   };
   // 거기 가 서 있으면 여기 이대로보다 더 드는 것. 남에게 가는 일도 거기서 데고 얼 것을 안다
   X.worse = (m, p) => {
@@ -60,6 +68,14 @@ export const make = (C, M, W, X) => {
       be = (q, pose) => cost(lasting(q, pose, rates(m, T, q, pose, sk, { free: 1 }), 0, SPAN / 60));
     return Math.max(0, be(p, 'stand') - be(m.self.p, m.self.pose));
   };
+  // 그 데들에 서서 저마다 손을 한 번 쓰는 동안 여기 이대로보다 더 드는 것. 쥐고 놓는 동안 몸은 그것 곁에 있다: 거기가 뜨거우면 데고, 얼 데면 언다
+  X.stint = (m, L) => {
+    const { gain, rows: { lasting }, at, R0 } = tally(m),
+      Q = L.filter((q) => at(q) !== R0);
+    return Q.length ? Math.max(0, -gain(Q.flatMap((q, i) => lasting(q, 'stand', at(q), i * HAND, HAND)), null).u) : 0;
+  };
+  // 그 길을 걷는 수고
+  X.tramp = (m, P) => usual(m) * P.reduce(([s, a], b) => [s + walk(m, a, b), b], [0, m.self.p])[0];
   // 앞날을 바꾸는 걸음들: 무엇을 무엇에 대면 표가 어떻게 달라지나. { key, at, min, after(t 분 뒤에 했을 때의 표), plan }
   // boon 그 일을 떠올리게 하는 것: 그렇게 되면 1분에 덜 들 것 같은 만큼(수고는 안 뺀 것). open 은 정말 따져 볼 때 자리를 찾아 채우는 것이다
   const moves = (m, T) => {
@@ -120,10 +136,11 @@ export const make = (C, M, W, X) => {
         /* 남에게 나쁘던 것이 없어지는 만큼, 또는 그 위에 누울 수 있게 되는 만큼 */ boon: w ? w * ((E) => -ease(now.map((v, i) => v + E[i] / 60)))(hint(m, 'n ' + q.kin + ' ' + band(q.kin, d))) : boon(t.kin, 1),
         kin: [q.kin, t.kin], free: 1, key: { off: spot(q.p) }, at: q.p, min,
         open: () => {
-          const O = shift(m, q.s, from, (e, at, to) => beset(m, T, q, e, at, to));
+          const B1 = from && beset(m, T, q),
+            O = shift(m, q.s, from, B1?.cost, B1?.held);
           if (!O) return null;
           const min1 = min + walk(m, q.p, O.at);
-          return { end: O.at, min: min1, after: (n) => moved(m, q.s, { p: O.to }, n + min1), plan: () => O.acts };
+          return { feet: [O.e, O.at], end: O.at, min: min1, after: (n) => moved(m, q.s, { p: O.to }, n + min1), /* 놓으려다 놓치면 선 데에 떨어진다. fall 놓칠 줄로 여기는 만큼 */ fall: 1 - 1 / X.odds(m, 'slip', undefined, q.s.like), slip: (n) => moved(m, q.s, { p: O.at }, n + min1), plan: () => O.acts };
         },
       });
     }
@@ -199,14 +216,15 @@ export const make = (C, M, W, X) => {
         }
         /* 늦으면 못 하는 때(by)는 어림이므로 그보다 조금 앞까지 */ const end = (o.by ?? Infinity) * SAFE - o.min,
           at = [...WHEN.filter((t) => t === 0 || t < end), ...(end > 0 && end < 1e6 ? [end] : [])],
-          /* 나르는 동안은 쥐고 있다. 흐르는 것은 담아 나른다 */ carry = (A.grips(o.kin[0]) ? hold(o.kin[0], HAND + walk(m, o.go ?? o.at, o.end ?? o.at)) : 0) + eerieOf(o);
+          /* 나르는 동안은 쥐고 있다. 흐르는 것은 담아 나른다 */ carry = (A.grips(o.kin[0]) ? hold(o.kin[0], HAND + walk(m, o.go ?? o.at, o.end ?? o.at)) : 0) + eerieOf(o) + X.stint(m, o.feet ?? []);
         /* 1분에 덜 드는 만큼: 내 것은 앞으로 내내, 남의 것은 돌아볼 때까지 */ let rate = 0;
         const gain = at.map((t) => {
             const N = o.after(t);
             if (!N) return 0;
-            const U = world(m, N),
-              mine = -carry + Z.sum - living(m, U).sum - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key),
-              other = spare(m, T, U, t + o.min);
+            const /* 될 줄로 여기는 만큼은 그렇게 되고, 나머지는 놓친 데에 있다 */ ends = [[1 - (o.fall ?? 0), N], ...(o.fall > 0 ? [[o.fall, o.slip(t)]] : [])].flatMap(([w, S]) => (S ? [[w, world(m, S)]] : [])),
+              due = (f) => ends.reduce((s, [w, U]) => s + w * f(U), 0),
+              mine = -carry + due((U) => Z.sum - living(m, U).sum) - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key),
+              other = due((U) => spare(m, T, U, t + o.min));
             if (mine + other > 0) rate = Math.max(rate, mine / all + other / HOUR);
             return mine + other;
           }),

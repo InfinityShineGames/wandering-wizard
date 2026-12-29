@@ -14,16 +14,23 @@ export const make = (C, W, X, R, B, F) => {
   // 그것에 손이 닿는 데까지의 길. 한 번 고르는 동안 같은 데서 같은 것까지는 하나다. 길이 없으면 왜 없는지를 다시 적게 또 묻는다
   const reach = (m, s) => {
     const G = once(m, 'ways', () => new Map()),
-      P = G.get(s) ?? W.reach(m, s.p, s);
+      P = G.get(s) ?? ((P) => P && spared(m, s, P))(W.reach(m, s.p, s));
     if (P) G.set(s, P);
     return P;
+  };
+  // 손이 닿는 가장 가까운 데에 서면 몸이 상할 것 같으면, 여기보다 나쁠 것이 없는 데 가운데 가장 가까운 데와 견준다. 더 걷는 수고보다 덜 상하는 값이 크면 그리로 간다
+  // held(e) 를 주면 그것을 쥐고 e 에 선 동안 곁의 남에게 드는 것도 함께 견준다
+  const spared = (m, s, P, held = () => 0) => {
+    const ill = (e) => X.stint(m, [e]) + held(e),
+      all = (L) => X.tramp(m, L) + ill(L.at(-1) ?? m.self.p);
+    if (!(ill(P.at(-1) ?? m.self.p) > 0)) return P;
+    return [(q) => !(ill(q) > 0), (q) => !(X.stint(m, [q]) > 0)].map((ok) => W.touch(m, s.p, s, [], (x, y, z) => ok([x, y, z]))).reduce((a, L) => (L && all(L) < all(a) ? L : a), P);
   };
   const take = (m, s, n = 1, P = reach(m, s)) => {
     return P && [...X.free(m), ...X.go(m, P), { act: { do: 'join', how: 'grip', what: { p: s.p, like: s.like }, n } }];
   };
   // 그것을 쥔 뒤에 이어서 할 것까지가 한 일이다. 쥐기만 하고 다시 고르면, 쥐려고 놓은 것과 쥔 것을 번갈아 고른다. next 그것을 쥐고 거기 선 몸으로 이어 갈 차례
-  const taken = (m, s, n, next) => {
-    const P = reach(m, s);
+  const taken = (m, s, n, next, P = reach(m, s)) => {
     if (!P) return null;
     const p = P.at(-1) ?? m.self.p,
       q = { ...m, self: { ...m.self, pose: 'stand', p, hands: [{ ...s.look, like: s.like, n }] } };
@@ -62,13 +69,13 @@ export const make = (C, W, X, R, B, F) => {
     return null;
   };
   // 그것을 집어 빈 바닥에 내려놓는다. from 이 있으면 그 남에게서 치우는 것이라, 쥐고 더 가서 놓는 것까지 견준다 { at 거기 서서, to 놓을 데, acts }. 그려 본 것과 하는 것이 한 군데다
-  // cost(e, at, to) e 에서 집어 at 에 서서 to 에 놓으면 드는 것. 가장 덜 드는 데부터, 갈 수 있는 데를 고른다
-  const shift = (m, s, from, cost) => {
-    const P = reach(m, s),
+  // held(e) 그것을 쥐고 e 에 서 있는 동안 곁의 남에게 드는 것. cost(e, at, to) e 에서 집어 at 에 서서 to 에 놓으면 드는 것. 가장 덜 드는 데부터, 갈 수 있는 데를 고른다
+  const shift = (m, s, from, cost, held) => {
+    const P = ((P) => P && held ? spared(m, s, P, held) : P)(reach(m, s)),
       e = P?.at(-1) ?? m.self.p;
     if (!P) return null;
     const lay = (to) => ({ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: to }, ...(s.n > 1 ? { n: s.n } : {}) } });
-    if (!from) return ((to) => to && { at: e, to, acts: [...take(m, s, s.n, P), lay(to)] })(spare(m, s.like, e, s.p));
+    if (!from) return ((to) => to && { e, at: e, to, acts: [...take(m, s, s.n, P), lay(to)] })(spare(m, s.like, e, s.p));
     /* 얼마나 더 가나: 그것이 곁에 있으면 어떻더라고 아는 거리들만큼. 어디에 설지는 거기서 바깥쪽 바로 앞에 놓는다고 치고 견준다 */ const out = (at) => at.map((v, i) => 2 * v - from[i]),
       L = [e, ...gaps(m, s.kin).filter((r) => r > 0).flatMap((r) => ROUND.map(([c, d]) => [e[0] + r * c, C.y(e[0] + r * c, e[2] + r * d), e[2] + r * d]).filter((q) => q[1] !== null && q[1] !== undefined))]
         .map((at) => ({ at, v: cost(e, at, aside(at, out(at), SPARE[0])) }))
@@ -76,9 +83,9 @@ export const make = (C, W, X, R, B, F) => {
     for (const { at } of L) {
       const to = spare(m, s.like, at, out(at));
       if (!to) continue;
-      if (at === e) return { at, to, acts: [...take(m, s, s.n, P), lay(to)] };
-      const acts = taken(m, s, s.n, (q) => ((R) => R && [...X.go(q, R), lay(to)])(W.near(q, at, 0.35)));
-      if (acts) return { at, to, acts };
+      if (at === e) return { e, at, to, acts: [...take(m, s, s.n, P), lay(to)] };
+      const acts = taken(m, s, s.n, (q) => ((R) => R && [...X.go(q, R), lay(to)])(W.near(q, at, 0.35)), P);
+      if (acts) return { e, at, to, acts };
     }
     return null;
   };
