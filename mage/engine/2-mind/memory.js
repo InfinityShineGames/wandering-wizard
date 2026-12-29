@@ -95,16 +95,17 @@ export const make = (C) => {
         const g = d.act;
         /* 길의 끝에 못 닿았다: 선 데 앞이 막힌 것이다(사람에게 막히면 끊긴 것으로 온다) */ if (g.do === 'go' && g.path && !d.cut) {
           const e = g.path.at(-1),
-            x = e[0] - d.at[0],
-            z = e[2] - d.at[2],
+            /* 방금 멎은 데는 제 몸이 아는 그대로다. 적어 둔 자리는 어림이라 칸의 금 위에 서면 딴 칸이 된다 */ at = d === v.did.at(-1) ? v.self.p : d.at,
+            x = e[0] - at[0],
+            z = e[2] - at[2],
             n = Math.sqrt(x * x + z * z);
           if (n > 0.3) {
-            const q = ahead(g.path, d.at).find((p) => (p[0] - d.at[0]) * (p[0] - d.at[0]) + (p[2] - d.at[2]) * (p[2] - d.at[2]) > 1e-4) ?? e,
+            const q = ahead(g.path, at).find((p) => (p[0] - at[0]) * (p[0] - at[0]) + (p[2] - at[2]) * (p[2] - at[2]) > 1e-4) ?? e,
               w = [];
-            /* 그 쪽으로 처음 들어가려던 칸 */ line(C.grid.map, d.at, q, (c) => (w.push(c), false));
+            /* 그 쪽으로 처음 들어가려던 칸 */ line(C.grid.map, at, q, (c) => (w.push(c), false));
             if (w[0] >= 0) {
               const [a, b] = midOf(C.grid.map, w[0]);
-              m.fails.push({ do: 'go', p: [a, d.at[1], b], t: v.t });
+              /* 같은 칸에 또 막혔으면 그때만 새로 적는다 */ m.fails = [...m.fails.filter((f) => f.do !== 'go' || f.p[0] !== a || f.p[2] !== b), { do: 'go', p: [a, at[1], b], t: v.t }];
             }
           }
         }
