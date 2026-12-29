@@ -201,7 +201,9 @@ export const make = (read, submit) => {
         if (s > 1e-4) dose[w] = (dose[w] ?? 0) - ln(1 - Math.min(0.999, s));
       }
     }
-    if (Object.keys(b.sear ?? {}).length || Object.keys(next).length || near || b.due) O.push(['bodies.sear', b.k, next, near || Object.keys(cuts).length ? t + 1 : due(heat, S, t)]);
+    /* 이 초에 베인 데는 손을 떼었어도 그 초에는 아프다. 데인 데와 같다. 뗀 뒤라 더 밀어내지는 않는다 */ const just = Object.keys(push).filter((key) => !next[key] && push[key].t === t && push[key].p > 0);
+    for (const key of just) next[key] = { ...push[key], j: 0 };
+    if (Object.keys(b.sear ?? {}).length || Object.keys(next).length || near || b.due) O.push(['bodies.sear', b.k, next, near || just.length || Object.keys(cuts).length ? t + 1 : due(heat, S, t)]);
     /* 벌써 상한 살은 또 상하지 않는다. 아픔은 닿아 있는 동안 따로 센다 */ for (const w in dose) O.push(['bodies.hurt', b.k, w, (100 - (b.wounds[w] ?? 0)) * (1 - exp(-dose[w])), 0]);
   };
   return {

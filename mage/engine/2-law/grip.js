@@ -46,7 +46,7 @@ export const make = (read, submit, truth) => {
   const helpers = (who, k) => bodies.all().filter((b) => b.k !== who && b.alive && b.hands?.on === k && b.hands.act.do === 'join' && b.hands.act.how === 'grip' && heavy(b.k, k));
   // 쥔 데: 그것의 제 자리에서 잰 점. 댈 데를 적었으면 크든 작든 거기다. 적지 않았으면 손이 저절로 가는 데이고, 혼자 품에 안는 것은 쥔 데를 따지지 않는다
   const point = (who, k, g, many) => {
-    if (!g.what.at && (things.form(k).wide <= BIG || !many)) return undefined;
+    /* 쥔 데가 적힌 것에 더하는 손도 적는다. 안 적으면 앞의 손이 쥔 데까지 잊힌다 */ if (!g.what.at && !things.of(k).at.g && (things.form(k).wide <= BIG || !many)) return undefined;
     const f = from.find(who, g.what, g.eyes),
       w = things.at(k, time.now()),
       p = g.what.at ? f?.p : from.palm(who, k);
