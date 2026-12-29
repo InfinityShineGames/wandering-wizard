@@ -280,7 +280,7 @@ export const make = (read, submit, truth, known) => {
     begin: (g, who) => {
       if (shared(g, who)) return rival.begin(g, who);
       const t = reach(g, who);
-      if (t?.k && !bodies.of(t.k) && !things.of(t.k).at.hand) submit([['blows.put', { on: t.k, p: t.p, dir: actOf(g, who).dir, J: 0, P: 0, hard: 0, push: 1 }]], who);
+      if (t?.k && !things.of(t.k).at.hand) submit([['blows.put', { on: t.k, p: t.p, dir: actOf(g, who).dir, J: 0, P: 0, hard: 0, push: 1 }]], who);
     },
     // 휘두를 때가 되었으면 휘두르고, 다음에 휘두를 초를 돌려준다. 몸짓을 몇으로 나눠 냈든 팔이 되돌아오는 때만 센다
     beat: (g, who) => {

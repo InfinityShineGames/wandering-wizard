@@ -9,7 +9,7 @@ const pool = (cm, acts, { start = 36000, tall = 1.7, body = {}, at = {} } = {}) 
   const w = world([man(1, [0, -cm / 100, 0], { tall, kg: 63, body: { hunger: 10, thirst: 10, tired: 10, sleepy: 10, ...body }, at })], [], { 1: [acts] }, { ground: ground(() => -cm, () => cm), more: { top: { start } } });
   return { w, b: () => w.own.bodies.read.of(w.k(1)), br: () => w.bench.from.feels.of(w.k(1)).breath };
 };
-/* 지친 몸은 못 뜬다 */ const SUNK = { tired: 99 };
+/* 지친 몸은 못 뜬다 */ const SUNK = { tired: 100 };
 test('막힌 만큼은 분의 어디에서 막혔는지와 상관없다', () => {
   const L = [0, 20, 50].map((s) => {
     const o = pool(60, [pose('lie'), rest(1e6)], { start: 36000 + s, body: SUNK });
@@ -74,8 +74,8 @@ const slope = (d) => ground((x) => (x > 0 ? -Math.min(d, 40 * x) : 0), (x) => (x
   grip = (p, face) => ({ act: { do: 'join', how: 'grip', what: { p, face } } }),
   go = (p) => ({ act: { do: 'go', path: [p], pace: 1 } });
 test('입이 어디로 가나를 따라 막힌다: 안긴 아이도, 기어서 물속을 지나는 몸도 잠긴 그때부터다', () => {
-  /* 누운 이의 배 위에 안긴 아이의 입은 0.8m쯤에 있다. 물은 그보다 깊고, 아버지는 힘이 다해 못 뜬다 */ const child = (s) => since(world([man(1, [0, 0, 0], { body: { ...B, tired: 99 }, strong: 20 }), man(2, [0, 0, 0.5], { tall: 0.6, kg: 6, age: 1, body: { ...B, tired: 99 } })], [], { 1: [[grip([0, 0, 0.5], 2), go([3, -0.84, 0]), pose('lie'), rest(1e6)]], 2: [[rest(1e6)]] }, { ground: slope(84), more: { top: { start: 36000 + s } } }), 2, 25),
-    crawl = (s) => since(world([man(1, [-1, 0, 0], { kg: 63, body: { ...B, tired: 99 } })], [], { 1: [[pose('crawl'), go([6.5, -0.6, 0]), rest(1e6)]] }, { ground: slope(60), more: { top: { start: 36000 + s } } }), 1, 14);
+  /* 누운 이의 배 위에 안긴 아이의 입은 0.8m쯤에 있다. 물은 그보다 깊고, 아버지는 힘이 다해 못 뜬다 */ const child = (s) => since(world([man(1, [0, 0, 0], { body: { ...B, tired: 100 }, strong: 20 }), man(2, [0, 0, 0.5], { tall: 0.6, kg: 6, age: 1, body: { ...B, tired: 100 } })], [], { 1: [[grip([0, 0, 0.5], 2), go([3, -0.84, 0]), pose('lie'), rest(1e6)]], 2: [[rest(1e6)]] }, { ground: slope(84), more: { top: { start: 36000 + s } } }), 2, 25),
+    crawl = (s) => since(world([man(1, [-1, 0, 0], { kg: 63, body: { ...B, tired: 100 } })], [], { 1: [[pose('crawl'), go([6.5, -0.6, 0]), rest(1e6)]] }, { ground: slope(60), more: { top: { start: 36000 + s } } }), 1, 14);
   for (const [run, least] of [[child, 10], [crawl, 5]]) {
     const L = [0, 15, 30, 45].map(run);
     assert.ok(Math.min(...L) > least && Math.max(...L) - Math.min(...L) < 1, JSON.stringify(L));
@@ -83,7 +83,7 @@ test('입이 어디로 가나를 따라 막힌다: 안긴 아이도, 기어서 �
 });
 test('지나가는 동안만 막힌다: 물속을 기어 건너면 나온 뒤에 풀린다', () => {
   const pit = ground((x) => (x > 0 && x < 3 ? -60 : 0), (x) => (x > 0 && x < 3 ? 60 : 0)),
-    w = world([man(1, [-1, 0, 0], { body: { ...B, tired: 99 } })], [], { 1: [[pose('crawl'), go([5, 0, 0]), rest(1e6)]] }, { ground: pit });
+    w = world([man(1, [-1, 0, 0], { body: { ...B, tired: 100 } })], [], { 1: [[pose('crawl'), go([5, 0, 0]), rest(1e6)]] }, { ground: pit });
   let top = 0;
   for (let i = 0; i < 59; i++) w.run(1), (top = Math.max(top, w.bench.from.feels.of(w.k(1)).breath));
   assert.ok(top > 1 && top < 20, '가장 모자랐던 때 ' + top);
@@ -103,7 +103,7 @@ test('막혀서 상한 것은 앓던 몸이든 아니든, 두 번이면 두 번�
 });
 test('가벼운 몸은 제 무게에 견주어 많이 태워 빨리 모자란다', () => {
   const run = (kg, tall) => {
-    const w = world([man(1, [0, -0.6, 0], { tall, kg, body: { ...B, tired: 99 } })], [], { 1: [[pose('lie'), rest(1e6)]] }, { ground: ground(() => -60, () => 60) });
+    const w = world([man(1, [0, -0.6, 0], { tall, kg, strong: 0.01, body: { ...B, tired: 100 } })], [], { 1: [[pose('lie'), rest(1e6)]] }, { ground: ground(() => -60, () => 60) });
     w.run(63);
     return Math.round(w.bench.from.feels.of(w.k(1)).breath);
   };
@@ -112,7 +112,7 @@ test('가벼운 몸은 제 무게에 견주어 많이 태워 빨리 모자란다
 });
 test('숨이 모자라 오는 것은 아픔이나 뜨거움처럼 느낌으로 닿아 다시 고르게 한다. 트인 데서는 닿지 않는다', () => {
   const run = (cm) => {
-    const w = world([man(1, [0, -cm / 100, 0], { body: { hunger: 10, thirst: 10, sleepy: 10, tired: 99 } })], [], { 1: [[pose('lie'), rest(1e6)], [pose('stand'), rest(1e6)]] }, { ground: ground(() => -cm, () => cm), more: { top: { start: 36000 } }, think: (m, v) => v.felt.some((f) => f.what === 'breath') });
+    const w = world([man(1, [0, -cm / 100, 0], { body: { hunger: 10, thirst: 10, sleepy: 10, tired: 100 } })], [], { 1: [[pose('lie'), rest(1e6)], [pose('stand'), rest(1e6)]] }, { ground: ground(() => -cm, () => cm), more: { top: { start: 36000 } }, think: (m, v) => v.felt.some((f) => f.what === 'breath') });
     w.run(600);
     return [w.own.bodies.read.of(w.k(1)).alive, w.T.pose(w.k(1))];
   };
