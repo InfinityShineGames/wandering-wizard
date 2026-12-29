@@ -14,10 +14,10 @@ const twice = (x) => {
   return n;
 };
 // 눈과 코가 준 모습을 칸마다 수로 편다. 칸의 이름을 모른다: 수면 한 눈금(넷에 하나)으로 어림하고, 수의 줄(빛깔)이나 이름 붙은 수들(냄새)이면 칸 여럿이고, 그 밖의 것(속에 든 것, 감긴 끈)은 있나 없나다
-// 안 적힌 칸은 그것이 본디 지닌 값(kind 의 같은 칸)이거나 없는 것이다. 무엇인가(g · like · shape · marks)와 얼마나 많은가(n)와 몇 손으로 쥐었나(with)와 언제 봤나(t)와 속을 못 봤나(deep)와 무엇에 비춰 아나(via)는 모습이 아니다
+// 안 적힌 칸은 그것이 본디 지닌 값(kind 의 같은 칸)이거나 없는 것이다. 무엇인가(g · like · shape · marks)와 얼마나 많은가(n)와 몇 손으로 쥐었나(with)와 언제 봤나(t)와 속을 못 봤나(deep)와 얼마나 거칠게 봤나(r)와 무엇에 비춰 아나(via)는 모습이 아니다
 const STEP = 4,
   /* 겪어서 무게를 알기 앞에는 어느 칸이든 하나만큼 다르면 이만큼 다른 것이다. 잠정 */ WEIGH = 0.3,
-  BESIDE = new Set(['g', 'like', 'n', 'via', 'shape', 'marks', 'with', 't', 'deep']),
+  BESIDE = new Set(['g', 'like', 'n', 'via', 'shape', 'marks', 'with', 't', 'deep', 'r']),
   row = (x) => Array.isArray(x) && x.length > 0 && x.every((v) => typeof v === 'number'),
   /* 칸 하나를 수의 칸들로 [[이름, 수], …] */ spread = (n, v) => (typeof v === 'number' ? [[n, v]] : row(v) ? v.map((x, i) => [n + '.' + i, x]) : v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v).flatMap(([k, x]) => spread(n + '.' + k, x)) : [[n, null]]);
 export const rough = (l, kind) => {

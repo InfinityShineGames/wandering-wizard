@@ -107,3 +107,21 @@ test('재는 타던 것의 온도로 생긴다. 새것을 만들며 온도를 �
           for (const m of l.matchAll(/'things\.gain', (\{.*?\}), (?:o\.at|\{|at|to|spot|things\.still)/g)) if (!/heat|\bs\b(?!:)|\.\.\.s\b/.test(m[1]) && !FINE[f]) bare.push(f + ': ' + m[1]);
   ok.deepEqual(bare, []);
 });
+test('그릇 속에서 타는 것도 제 온도로 탄다. 그릇은 그 불을 쬐어 데워지고, 안 타는 뜨거운 것은 그릇과 한 온도가 된다', () => {
+  const kinds = { 토막: stick(0.02, 0.1) },
+    run = (lit) => {
+      const w = live(yard('sky', { kinds, first: [{ kind: '재 단지', at: { p: [0, 0, 0] } }, { kind: '토막', n: 4, at: { in: 0 }, s: { burnt: 0.9, sere: 1, heat: 600 } }] }), { plans: {} }),
+        at = w.own.time.read.now(),
+        coal = () => w.all('토막')[0];
+      if (lit) w.own.fire.do.light({ k: coal().k, t: at, ember: 2 });
+      w.run(300);
+      const f = lit && w.own.fire.read.of(coal().k);
+      return { pot: w.all('재 단지')[0].s.heat, coal: coal().s.heat, burnt: coal().s.burnt, since: f ? f.t - at : null };
+    },
+    [on, off] = [run(1), run(0)],
+    say = JSON.stringify([on, off]);
+  /* 붙은 것에 다시 붙지 않는다 */ ok.equal(on.since, 0, say);
+  ok.ok(on.coal > on.pot + 100 && on.burnt > 0.9, say);
+  ok.ok(Math.abs(off.coal - off.pot) < 1 && off.burnt === 0.9, say);
+  ok.ok(on.pot > 25, say);
+});

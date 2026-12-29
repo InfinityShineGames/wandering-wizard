@@ -36,6 +36,13 @@ test('닮을수록 그때의 일을 더 믿는다. 반쯤 썩은 것은 그 사�
   ok.equal(a.trust(t[4].i), 1);
   ok.ok(a.trust(t[2].i) < 1, '반쯤 썩은 것은 겪은 것 둘과 다 다르다');
 });
+test('얼마나 거칠게 봤나는 모습이 아니다(V-2): 멀리서 본 것도 가까이서 본 것과 같은 만큼 닮았다. 모습이 다르면 덜 닮는다', () => {
+  const a = make(C, LIVED()),
+    k = (look) => a.kin({ like: '알', look });
+  for (const r of [2, 4, 5]) ok.deepEqual(k({ r }), k({}));
+  ok.deepEqual(k({ foul: 0.5, r: 4 }), k({ foul: 0.5 }));
+  ok.notDeepEqual(k({ foul: 0.5 }), k({}));
+});
 test('칸의 무게는 그 칸이 다를 때 일이 얼마나 다르더라에서 나온다', () => {
   /* 냄새가 다르면 앓고, 빛깔이 달라도 일은 같더라 */ const W = weigh([[0, 0, 0], [0, 1, 0], [1, 0, 1], [1, 1, 1]].map(([foul, hue, sick]) => ({ x: { foul, hue }, y: { hunger: -20, sick: 30 * sick, full: 5 - foul } })));
   ok.ok(W.foul > 0.5 && W.hue < 0.05, JSON.stringify(W));
