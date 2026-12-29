@@ -245,7 +245,11 @@ export const make = (C, M, X, R) => {
       m.felt = { hands: v.self.hands, ...(w?.p ? { at: things(m).find((s) => s.like === w.like && !s.in && gap(s.p, w.p) < HERE)?.look } : {}) };
     }
     const only = (o, G) => Object.fromEntries(G.map((g) => [g, o[g]])),
-      cues = (sum) => Object.entries(sum).map(([key, x]) => cue(m, key, x)),
+      /* 한 것마다 무엇을 얼마나 한 것인지로 푼다(recall 의 shares): 닮은 것을 한 만큼은 닮은 만큼 겪은 것을 한 것이기도 하다 */ cues = (sum) => {
+        const S = new Map();
+        for (const [key, x] of Object.entries(sum)) for (const [j, w] of R.shares(m, key)) S.set(j, (S.get(j) ?? 0) + x * w);
+        return [...S].map(([key, x]) => cue(m, key, x));
+      },
       than = (e) => ({ h: (m.t - e.t) / 3600, ...how(m) });
     /* 내다본 것과 크게 다르거나, 한 일로 달라지던 것이 멎었거나, 한동안 지났고 어긋난 것이 넘길 만큼이면 돌아본다. 달라지는 데 걸린 만큼을 더 안 달라졌으면 멎은 것이다. 삼키는 동안에는 기다린다 */ if (deed || v.self.act?.do !== 'gulp') {
       const done = [];
