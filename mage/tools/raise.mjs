@@ -31,7 +31,9 @@ const HOUR = 3600,
   DAYS = 6,
   /* 겪은 하늘을 이만큼 안쪽으로 줄인다 */ FEW = 8,
   POSES = ['stand', 'sit', 'lie', 'go'],
-  /* 잠겨 보는 깊이(m). 두 배씩, 키를 넘을 때까지 */ DEPTHS = [0.1, 0.2, 0.4, 0.8, 1.6];
+  /* 잠겨 보는 깊이(m). 두 배씩, 키를 넘을 때까지 */ DEPTHS = [0.1, 0.2, 0.4, 0.8, 1.6],
+  /* 맞아 보는 빠르기(m/s). 걷는 것부터 두 배씩 · 이만큼 앞에서 온다(m) */ SPEEDS = [1, 2, 4, 8, 16],
+  RUNUP = 0.5;
 /* 두 시간 내내 오간다 */ const WALK = Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } }));
 const r3 = (v) => Math.round(v * 1000) / 1000;
 // 몸이 느끼는 것 모두. 한 번의 느낌은 여덟 칸으로 어림하지만, 물려받는 것은 수없이 겪어 고르게 난 값이라 칸보다 곱다. 그 고른 값을 칸에 넣기 앞의 느낌에서 바로 읽는다
@@ -100,7 +102,7 @@ export const make = (land, only) => {
         const rb = size(b.like);
         if (put.over && !me) return [0, ra.h + 0.01, 0];
         /* 몸이 그 위에 앉거나 눕는다. 몸이 먼저 거기 있으므로 물건은 밑에 놓인다 */ if (put.under) return [0, 0, 0];
-        return [(ra.x ?? ra.r) + (rb.x ?? rb.r) + (put.gap ?? 0.1), 0, 0];
+        return [(ra.x ?? ra.r) + (rb.x ?? rb.r) + (put.gap ?? (put.hit ? RUNUP : 0.1)), 0, 0];
       },
       /* 입을 것은 입어 본다. 견줄 것은 맨몸이다 */ on = b && put.on,
       side = b && !on ? spot()[0] : 0;
@@ -116,6 +118,7 @@ export const make = (land, only) => {
       if (o.fire) own.fire.do.light({ ...o.fire, k: on ? T.worn(w.k(1))[0].k : I[me && !i ? 0 : i], t: t0, from: 0 });
     });
     if (a.hurt) own.bodies.do.hurt(w.k(1), 'arm', a.hurt);
+    /* 그 빠르기로 몸에 와 부딪힌다 */ if (put.hit) ((o) => sub.submit([['things.move', o.k, o.n, o.at, { way: [o.at.p, o.at.p], from: t0, v: 0, end: t0 + 1, q: [0, 0, 0, 1], falls: 1, go: { v: [-put.hit, 0, 0], w: [0, 0, 0] } }]]))(T.of(I[0]));
     if (a.gasp) own.bodies.do.gasp(w.k(1), a.gasp, t0, 0);
     const out = [];
     let was = '';
@@ -391,7 +394,7 @@ export const sniffs = (R, a, L) => [...new Map(L.map((air) => R.trial({ a, air, 
 // 모습의 칸마다의 무게: 그 칸이 다를 때 삼키고 곁에 있고 대어 본 일이 얼마나 다르더라. smells[i] 그것에서 맡아 본 냄새들: 났든 안 났든 일은 같았다
 export const heft = (out, S, smells) => weigh(out.look.flatMap((l, i) => {
   const y = Object.fromEntries([
-    ...out.body.filter((r) => r.b === i && !r.no && r.deep === undefined).flatMap((r) => [...r.l, ...(r.late ?? []).map((x) => ({ ...x, what: 'late ' + x.what }))].map((x) => [`${r.do ?? r.gap ?? (r.under ? 'u' : r.worn ? 'c' : 'o')} ${x.what}`, Math.max(-100, Math.min(100, total(x))) / 100])),
+    ...out.body.filter((r) => r.b === i && !r.no && r.deep === undefined).flatMap((r) => [...r.l, ...(r.late ?? []).map((x) => ({ ...x, what: 'late ' + x.what }))].map((x) => [`${r.do ?? r.gap ?? (r.hit ? 'b' + r.hit : r.under ? 'u' : r.worn ? 'c' : 'o')} ${x.what}`, Math.max(-100, Math.min(100, total(x))) / 100])),
     ...out.body.filter((r) => r.b === i && r.no).map((r) => [`${r.do ?? (r.under ? 'u' : 'o')} 안 됨`, 1]),
     ...(S[i].pair ? out.things.filter((r) => r.b !== undefined && r.a === i && r.then).map((r) => [`${r.b} ${JSON.stringify(r.put)}`, 0.2]) : []),
   ]);
@@ -558,12 +561,19 @@ export const work = (Q, S, A, near) => {
         out.push({ x, ...r });
         return r;
       };
-    if (just !== 'stay') do1({ b: i, do: 'gulp' }, () => {
+    if (!just || just === 'gulp') do1({ b: i, do: 'gulp' }, () => {
       const o = { a: me(n), air: A.day(n), pose: 'stand', sec: HOUR + LONG, step: 60, ...(soak ? { pool: b.like } : {}) },
         T = R.trial({ ...o, ...(soak ? {} : { b, put: { gap: 0.1 } }), does: flows ? [{ act: { do: 'gulp', what: { p, like: b.like }, n: 0.5 } }] : [{ act: { do: 'join', how: 'grip', what: { p, like: b.like }, n: 1 } }, { act: { do: 'gulp', what: { hand: 0, like: b.like }, n: 1 } }] });
       /* 삼킨 것은 한 시간이 지난 뒤에도 마저 온다 */ return T.no || !T.sec ? { no: 1 } : { n: T.n, sec: T.sec, ...R.crest(base(o), T, HOUR + LONG), dead: T.at(-1)[1].dead };
     });
     if (just === 'gulp') return out;
+    /* 그것에 맞아 본다. 빠르기마다. 아프지 않아도 겪은 것이다 */ if (!flows && just !== 'stay') for (const hit of SPEEDS)
+      do1({ b: i, hit }, () => {
+        const o = { a: me(n), air: A.day(n), pose: 'stand', sec: 60, step: 5, fine: 1 },
+          T = R.trial({ ...o, b, put: { hit } });
+        return { ...R.crest(base(o), T, 60), dead: T.at(-1)[1].dead };
+      });
+    if (just === 'hit') return out;
     if (soak) {
       /* 깊이마다 자세마다 그 속에 있어 본다 */ for (const deep of DEPTHS)
         for (const pose of ['stand', 'sit', 'lie'])
@@ -721,7 +731,7 @@ const main = async ([land, how, ...rest]) => {
         skies,
         days,
         things: [...P('a'), ...S.flatMap((q, i) => (q.pair ? chunks(S).flatMap((_, c) => past(`t${i}_${c}`, n).flatMap(met)) : []))],
-        body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.gap === 0 || r.worn || r.l.length || r.late || r.turn || r.sleep),
+        body: [...body, ...past('bare', n).map((o) => row(o.R, o.x)), ...S.flatMap((_, i) => past('b' + i, n).map((o) => row(o.R, o.x)))].filter((r) => r.no || (r.pose && !r.heal) || r.do || r.gap === 0 || r.hit || r.worn || r.l.length || r.late || r.turn || r.sleep),
         hands: P('p'),
         /* 겪던 몸이 늘 입고 있던 것 */ wear: [...new Set(R.WEAR.map((q) => q.kind))],
         law: { ...(how === 'all' ? { all: 1 } : {}), things: law, body: law },

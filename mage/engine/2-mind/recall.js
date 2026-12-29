@@ -82,7 +82,7 @@ export const make = (C, M, X) => {
     if (!L.has(key)) L.set(key, fin(like(m, i, f, key).e));
     return L.get(key);
   };
-  const KINDS = 'nucoe';
+  const KINDS = 'nucoeb';
   /* 덕을 돌릴 열쇠 하나를 한 만큼은 무엇을 얼마나 한 것인가 [[열쇠, 몫], …]. 겪어 본 것이 아닌 것을 한 만큼은, 닮은 만큼은 가장 닮은 겪은 것을 한 것이기도 하다. 내다본 대로 되면 겪은 것의 앎이 굳고, 다르게 되면 덜 겪어 본 그 모습이 탓을 진다 */
   const shares = (m, key) => {
     const late = key.startsWith('l ') ? 'l ' : '',
@@ -117,6 +117,17 @@ export const make = (C, M, X) => {
       k = m.know[key];
     return k ? { ...e, ...k } : e;
   }));
+  /* 빠르기의 칸: 맞아 본 빠르기들 가운데 가까운 것. 맞아 본 적 없는 것이면 딴것에 맞아 본 빠르기들 */
+  const fast = (i, v) => A.paces(i).reduce((a, g) => (a === null || Math.abs(g - v) < Math.abs(a - v) ? g : a), null) ?? Math.round(v);
+  /* 그것이 v 로 와서 부딪히면 한 번에. 겪어 고친 것은 빠르기의 칸마다 */
+  const struck = (m, i, v) => {
+    const key = 'b ' + A.same(i) + ' ' + fast(i, v),
+      l = like(m, i, (b) => struck(m, b, v), key);
+    if (l) return l.e;
+    const e = A.struck(i, v),
+      k = m.know[key];
+    return k ? { ...e, ...k } : e;
+  };
   /* 거리의 칸: 몸에 닿은 것(0)과 겪어 본 거리들. 겪어 본 데가 없으면 손 닿는 데부터 두 배씩 */
   const band = (i, d) => (d < TOUCHES ? 0 : (A.gaps(i).length ? A.gaps(i) : AWAY).reduce((a, g) => (Math.abs(g - d) < Math.abs(a - d) ? g : a)));
   /* 곁에 있을 만한 거리들: 겪은 줄에 있거나, 살면서 그렇더라고 안 것 */
@@ -213,7 +224,7 @@ export const make = (C, M, X) => {
   const belief = (m, key) => {
     const [k, a, b] = key.split(' ');
     /* 겪어 본 것이 아닌 모습의 열쇠에는 그 모습이라 다른 만큼만 있다. 닮은 몫은 겪은 것의 열쇠가 진다(shares) */ if (shares(m, key).length > 1) return m.know[key] ?? null;
-    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
+    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'b' ? struck(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
-  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, breadth, bareLate, fresh, shares };
+  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, breadth, bareLate, fresh, shares, struck, fast };
 };

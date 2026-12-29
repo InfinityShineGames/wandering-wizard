@@ -243,6 +243,7 @@ export const make = (C, raw) => {
   const EAT = new Map(),
     /* 삼킨 뒤에 마저 오는 것 */ LATE = new Map(),
     /* 해 보니 된 몫 0 ~ 1 */ CAN = new Map(),
+    /* 맞아 본 것 [{ v 빠르기, e 한 번에 }] */ HIT = new Map(),
     /* 그 속에 들어가 있기 [{ pose, deep, e }] */ SUNK = new Map(),
     NAPS = new Map(),
     /* 밤새 있으면 그제야 오는 것 */ TURN = new Map(),
@@ -262,6 +263,10 @@ export const make = (C, raw) => {
       name = how && `${how} ${r.b}${how === 'n' ? ' ' + r.gap : ''}`;
     if (how && how !== 'n') CAN.set(name, r.no ? 0 : (r.ok ?? r.runs ?? 1) / (r.runs ?? 1));
     if (r.no) continue;
+    /* 그 빠르기로 와서 부딪힌 한 번에. 아무 일 없었으면 비어 있다 */ if (r.hit) {
+      (HIT.get(r.b) ?? HIT.set(r.b, []).get(r.b)).push({ v: r.hit, e: each(r.l, 1) });
+      continue;
+    }
     /* 있다가 떠난 뒤에 마저 오는 것은 있은 한 시간마다로 */ if (r.stay && r.late) ((z) => Object.keys(z).length && LATE.set(name, z))(each(r.late, r.stay / HOUR));
     if (r.turn) TURN.set(name, r.turn);
     if (how && how !== 'e' && !r.no) NAPS.set(name, r.sleep ? (r.sleep[0] + r.sleep[1]) / 60 : 0);
@@ -293,15 +298,15 @@ export const make = (C, raw) => {
   }
   // 줄마다 몇 판을 겪은 것인가. 열쇠는 마음이 앎을 적는 그대로다
   const RUNS = new Map();
-  for (const r of lived.body) if (!r.no) RUNS.set(r.deep !== undefined ? `d ${r.b} ${r.pose} ${r.deep}` : r.heal ? `h ${r.heal} ${r.pose} ${r.sky}` : r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.worn ? `c ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
+  for (const r of lived.body) if (!r.no) RUNS.set(r.hit ? `b ${r.b} ${r.hit}` : r.deep !== undefined ? `d ${r.b} ${r.pose} ${r.deep}` : r.heal ? `h ${r.heal} ${r.pose} ${r.sky}` : r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.worn ? `c ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
   /* 해 본 것들. 안 되던 것도 해 본 것이다 */ const TRIED = new Set(lived.body.flatMap((r) => (r.do === 'gulp' ? ['e ' + r.b] : r.under || (r.deep !== undefined && r.pose === 'lie') ? ['u ' + r.b] : r.over ? ['o ' + r.b] : [])));
   for (const r of lived.body) if (r.deep !== undefined && r.pose === 'lie' && !r.no) RUNS.set(`u ${r.b}`, r.runs ?? 1);
   const SPAN = {};
   for (const r of lived.body) {
     if (r.no || !r.l.length) continue;
     if (r.deep !== undefined || r.heal) continue;
-    const k = r.pose ? 'p' : r.brink ? 'x' : r.gap !== undefined ? 'n' : r.under ? 'u' : r.over ? 'o' : r.worn ? 'c' : r.do === 'gulp' ? 'e' : 's';
-    SPAN[k] = Math.max(SPAN[k] ?? 0, k === 's' ? 1 : k === 'e' ? r.n : r.l[0].for / HOUR);
+    const k = r.hit ? 'b' : r.pose ? 'p' : r.brink ? 'x' : r.gap !== undefined ? 'n' : r.under ? 'u' : r.over ? 'o' : r.worn ? 'c' : r.do === 'gulp' ? 'e' : 's';
+    SPAN[k] = Math.max(SPAN[k] ?? 0, k === 's' || k === 'b' ? 1 : k === 'e' ? r.n : r.l[0].for / HOUR);
   }
   const NEAR = new Map([...BY].map(([i, L]) => [i, L.filter((o) => o.gap > 0).sort((a, b) => a.gap - b.gap)]).filter(([, L]) => L.length)),
     /* 몸에 닿아 있어 본 것. 아무 일 없었으면 비어 있다 */ TOUCH = new Map(lived.body.filter((r) => r.gap === 0 && !r.no).map((r) => [r.b, BY.get(r.b)?.find((o) => o.gap === 0)?.e ?? {}]));
@@ -441,6 +446,18 @@ export const make = (C, raw) => {
       for (const n of new Set([...Object.keys(a.e), ...Object.keys(b.e)])) e[n] = (a.e[n] ?? 0) * (1 - w) + (b.e[n] ?? 0) * w;
       return e;
     },
+    // v(m/s)로 와서 부딪히면 한 번에 얼마나. 잰 빠르기 사이는 이어 세고, 더 빠르면 가장 빨리 맞아 본 것만큼. 맞아 본 적 없으면 null
+    struck: (i, v) => {
+      const L = HIT.get(of(i).base);
+      if (!L) return null;
+      const k = L.findIndex((o) => o.v >= v),
+        b = k < 0 ? L.at(-1) : L[k],
+        a = k < 0 ? b : (L[k - 1] ?? { v: 0, e: {} }),
+        w = b.v > a.v ? (v - a.v) / (b.v - a.v) : 1;
+      return Object.fromEntries([...new Set([...Object.keys(a.e), ...Object.keys(b.e)])].map((n) => [n, (a.e[n] ?? 0) * (1 - w) + (b.e[n] ?? 0) * w]));
+    },
+    // 맞아 본 빠르기들. 이것에 맞아 본 적 없으면 무엇에든 맞아 본 빠르기들
+    paces: (i) => (HIT.get(of(i).base) ?? [...HIT.values()].flat()).map((o) => o.v),
     // 입어 본 것이면 맨몸보다 한 시간에 얼마씩 달라지나. 아니면 null
     clad: (i) => WORN.get(of(i).base) ?? null,
     // 처음 기억을 겪던 몸이 늘 입고 있던 것들
@@ -462,7 +479,7 @@ export const make = (C, raw) => {
     times: (key) => {
       const [k, a, b] = (key.startsWith('l ') ? key.slice(2) : key).split(' ');
       if (k === 'p') return RUNS.get(`p ${a} ${named(b)}`) ?? 0;
-      const i = 'enuoc'.includes(k) ? of(+a).base : a;
+      const i = 'enuocb'.includes(k) ? of(+a).base : a;
       return Math.max(0, ...[RUNS.get(b === undefined ? `${k} ${i}` : `${k} ${i} ${b}`), ...(k === 'n' ? (NEAR.get(i) ?? []).map((o) => RUNS.get(`n ${i} ${o.gap}`)) : [])].filter((x) => x !== undefined));
     },
     // 겪어 잴 때 한 번에 한 만큼: 삼킨 것은 하나(1kg), 있은 것은 시간

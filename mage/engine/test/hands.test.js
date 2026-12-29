@@ -69,7 +69,7 @@ test('물이 담긴 잔을 건네면 물도 함께 간다', () => {
 });
 test('내미는 것과 가져간 것이 곁에서 보인다. 벽 너머와 먼 데서는 안 보인다', () => {
   const F = [...BREAD, { kind: '벽', at: { p: [0, 0, -1] } }],
-    w = world([man(1, [-0.4, 0, 0]), man(2, [0.5, 0, 0]), man(3, [0, 0, 3]), man(4, [0, 0, -3])], F, { 1: [[grip([0, 0, 0], '빵', 3), give(0, 2, [0.5, 0, 0])]], 2: [[rest(5), grip([-0.4, 0.93, 0.3], '빵', 3)]] });
+    w = world([man(1, [-0.4, 0, 0]), man(2, [0.5, 0, 0]), man(3, [0, 0, 3], { dir: [0, -1] }), man(4, [0, 0, -3]), man(5, [1, 0, 3])], F, { 1: [[grip([0, 0, 0], '빵', 3), give(0, 2, [0.5, 0, 0])]], 2: [[rest(5), grip([-0.4, 0.93, 0.3], '빵', 3)]] });
   w.run(9);
   const seen = (k) => w.log[k].flatMap((v) => v.happened ?? []);
   ok.ok(seen(2).some((h) => h.offer && h.to.hand === 'me' && h.who.face === 1 && h.like === '빵' && h.n === 3));
@@ -77,6 +77,7 @@ test('내미는 것과 가져간 것이 곁에서 보인다. 벽 너머와 먼 �
   const L = seen(3);
   ok.ok(L.some((h) => h.from.p && h.to.hand.face === 1) && L.some((h) => h.from?.hand?.face === 1 && h.to.hand.face === 2));
   same(seen(4), []);
+  /* 등지고 선 사람은 못 본다 */ same(seen(5), []);
 });
 test('함께 쥔 것은 센 손에 남는다. 둘이 똑같이 당기면 그대로 함께 쥔다. 힘을 맞바꾸면 이긴 쪽이 바뀌고 차례는 상관없다', () => {
   const run = (s1, s2, order, pull2 = 1) => {

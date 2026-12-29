@@ -10,8 +10,10 @@ import { make as peek } from '../peek.js';
 import { gap } from '../memory.js';
 import { ALL } from '../worth.js';
 import { TOUCHES } from '../lore.js';
+import { TAKES } from '../../0-kernel/body.js';
 import { once } from '../once.js';
 const /* 한 시간의 초 */ HOUR = 3600;
+const /* 걷는 걸음은 가장 빠른 걸음의 이만큼이다(2-law/go.js 의 1.35 ÷ 4.5) */ STROLL = 0.3;
 const /* 언제까지일 줄로 어림한 때의 이만큼까지만 믿고 미룬다. 잠정 */ SAFE = 0.8;
 const /* 지금 하나, 조금 뒤에 하나를 견줄 때들(분). 잠정 */ WHEN = [0, 30, 120, 480];
 export const make = (C, M, W, X) => {
@@ -26,6 +28,7 @@ export const make = (C, M, W, X) => {
   const { base, borne, felt, shut, load, things, lain, fresh, born, learn, visited, off } = B;
   const { kin, eats, flows, roomOf, rise, gaps, beside, clad, sleeps, belief } = R;
   const { ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, scent, taste, next: beside1 } = F;
+  const { coming } = B;
   const { bring, shift, draw, join, eat, stay, strip, don } = H;
   const { tally, living, usual, savor, will, role } = V;
   // 곁에 있는 줄로 아는 남들 { q 그 몸, w 그 사람 일이 내 일인 만큼 }
@@ -161,6 +164,21 @@ export const make = (C, M, W, X) => {
       if (best > 0) wait.push(best);
       x.need('for', { ...mark(o.nu), tell: () => ({ kin: o.kin, best, win: o.top }), D: o.min, win: o.top, mark: Z.sum - o.top, sets: o.sets, uses: o.sets, go: o.go ?? o.to, end: o.end, loss: (t) => o.top - when(Math.max(0, t - o.min)) }, o.plan, o.key, o.to);
     }
+    /* 닿을 줄로 본 것: 그대로 있다가 맞는 것과 비켜서는 것을 견준다. 맞으면 어떨지는 맞아 본 것(닮은 것)에서 오고, 맞아 본 줄이 없으면 어떨지 모르는 것을 해 보는 값이다(삼키기 · 있기와 같다). 닿기 앞에 다 비켜야 덕이 있다 */ if (!only)
+      for (const { key: k, k: i, v: w, q } of coming(m)) {
+        const /* 몇 초 뒤인지는 올려 센 것이라 그 가운데로 */ s = Math.max(0.5, q.soon - 0.5) / 60,
+          e = R.struck(m, i, w),
+          W0 = here(0, s),
+          win = cost([...W0.slice(0, -1), [W0.at(-1)[0], W0.at(-1)[1], W0.at(-1)[2], e ?? {}], ...here(s, SPAN / 60 - s)]) - cost(here(0, SPAN / 60)) - (e ? 0 : luck(k, 1, 0, 0, s));
+        if (!(win > 0)) continue;
+        const P1 = W.aside(m, q);
+        if (!P1) continue;
+        const go = walk(m, p, P1.at(-1)),
+          up = m.self.pose === 'stand' ? null : ((o) => (o.via ? null : o.off))(W.start(m)),
+          rise = up ? TAKES('stand') / 60 : 0,
+          /* 일어나고 남은 동안에 다 갈 만큼 빠르게. 뛰어도 못 가면 비키는 것이 아니다 */ pace = s > rise ? (STROLL * go) / Math.min(go, s - rise) : Infinity;
+        if (pace <= 1 && win > v * go + balks('stand', p)) x.need('hurt', { tell: () => ({ kin: [i], win }), D: Math.min(rise + go, s), /* 뛰어 가는 것이라 걷는 자로 다시 재지 않는다 */ go: undefined, end: P1.at(-1), loss: (t) => (t > s + 1e-9 ? win : 0) }, () => [...(up ? [{ act: { do: 'pose', pose: 'stand', at: up } }] : []), { act: { do: 'go', path: P1, pace } }], { from: q.like }, P1.at(-1));
+      }
     /* 까닭마다 가장 나은 것 하나 */ const top = new Map(),
       put = (o) => {
         /* 새것만 따질 때는 하던 일과 새것이 낀 일을 까닭이 같아도 따로 남겨 견준다 */ const k = o.lead + (o.nu === 2 ? ' *' : ''),

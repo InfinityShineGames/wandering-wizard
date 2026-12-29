@@ -12,6 +12,8 @@ import { PLAIN } from '../0-kernel/rub.js';
 // · 몸 둘이 비켜 가는 데 드는 사이(m)
 const SEEN = 30,
   NEAR = 0.42,
+  /* 물러나서라도 비켜설 만한 거리(m). 잠정 · 몸 하나의 반 너비(m) */ BACK = 8,
+  SELF = 0.25,
   /* 서 있는 사람을 돌아가느라 더 걸을 만한 길이(m). 그보다 멀면 비킬 때까지 기다린다 */ AROUND = 6,
   /* 일어나며 옮겨 설 수 있는 거리(m). 제 자리를 어림으로 아는 만큼 덜 잡는다 */ SHIFT = REACH - 0.05,
   /* 이만큼 돌아다닐 수 있으면 갇힌 데가 아니다(m²) */ ROOM = 12,
@@ -307,6 +309,22 @@ export const make = (C, M) => {
     },
     // 지금 있는 데서 걸어서 d 안의, ok 인 가장 가까운 데까지
     off: (m, d, ok) => ((a) => route(shut(m, still(m)), a, a, d, ok, d * 3))(start(m).p),
+    // 오는 것 q 의 앞길에서 비켜설 가장 가까운 데까지의 길. 문간이면 문간을 벗어난다. 없으면 null
+    aside: (m, q) => {
+      const /* 걷고 있으면 걷는 쪽, 막혀 섰으면 보고 선 쪽이 그 앞길이다 */ v = q.v[0] || q.v[1] ? q.v : q.dir,
+        n = v ? Math.sqrt(v[0] * v[0] + v[1] * v[1]) : 0,
+        /* 옆으로 안 가는 것의 앞길은 줄이 아니라 그 밑의 한 점이다. 내가 거기 있을 때만 비킬 데가 있다 */ down = n < 0.1;
+      if (down && !((q.p[0] - m.self.p[0]) * (q.p[0] - m.self.p[0]) + (q.p[2] - m.self.p[2]) * (q.p[2] - m.self.p[2]) < 4 * SELF * SELF)) return null;
+      const u = down ? null : [v[0] / n, v[1] / n],
+        /* 내 몸 반과 그것의 반. 물건의 크기는 생김새로 안다 */ room = SELF + (q.like === undefined ? SELF : C.form(q).wide / 2),
+        off = (d) =>
+          api.off(m, d, (x, y, z) => {
+            const a = x - q.p[0],
+              b = z - q.p[2];
+            /* 그것이 지나갈 줄에서 몸 둘만큼 떨어진 데. 등 뒤로 돌아가지는 않는다 */ return !u ? a * a + b * b >= room * room : Math.abs(a * u[1] - b * u[0]) >= room && a * u[0] + b * u[1] > 0.2;
+          });
+      /* 곁에 비켜설 데가 없으면 온 쪽으로 물러나 넓은 데서 비켜선다 */ return off(1.4) ?? off(BACK);
+    },
     // 물에 뜬 사람이 헤엄쳐 갈 가장 가까운 디딜 데. 멀어도 아는 뭍이면 된다. 없으면 null
     shore: (m) => {
       const a = nearest(over(m), m.self.p);

@@ -2,7 +2,9 @@
 // 갈래마다 파일 하나다. 저마다 near(닿은 것)와 round(둘러본 것)의 칸 몇을 채우고, 여기서 한데 모은다
 import { bowOf, eyeOf } from '../0-kernel/arm.js';
 import { bellyOf } from '../0-kernel/body.js';
+import { gaze } from '../0-kernel/sight.js';
 import * as marks from './sense/marks.js';
+import { r3 } from './sense/marks.js';
 import * as self from './sense/self.js';
 import * as ears from './sense/ears.js';
 import * as eyes from './sense/eyes.js';
@@ -35,18 +37,22 @@ const PARTS = [
 // 갈래마다 제 파일의 needs 에 읽는 함수를 적는다. 여기서 모은다
 export const needs = { read: [...new Set(['things.of', 'things.at', 'things.pose', 'things.dry', 'bodies.of', 'time.now', ...[marks, ...PARTS].flatMap((p) => p.needs.read)])], submit: [] };
 export const make = (read, submit, truth, known) => {
-  const { things, bodies, time } = read,
+  const { things, bodies, time, from } = read,
     X = marks.make(read, truth, known),
     L = PARTS.map((p) => p.make(read, truth, known, X));
-  const of = (k, only) => {
+  // 둘레를 다 보는 것은 고개와 몸을 돌려 보는 것이다. 그 밖에는 몸이 향한 쪽에서 눈에 드는 데만 본다(to)
+  const of = (k, only, turns) => {
     const t = time.now(),
       b = bodies.of(k),
-      w = things.at(k, t);
-    return { k, t, b, w, only, e: eyeOf(w.p, things.pose(k), b.tall), bow: bowOf(things.pose(k), b.tall), sl: !!b.asleep, /* 배에 드는 만큼(L). 양은 저마다 이것에 대어 안다 */ L: bellyOf(things.dry(k)) };
+      w = things.at(k, t),
+      pose = things.pose(k),
+      e = eyeOf(w.p, pose, b.tall);
+    const to = turns ? () => true : gaze(e, w.q.map(r3), pose);
+    return { k, t, b, w, only, e, to, /* 눈길이 간 칸 가운데 눈에 드는 바닥 */ tiles: only && new Set([...only].filter((c) => to(from.see.tile(c)))), bow: bowOf(pose, b.tall), sl: !!b.asleep, /* 배에 드는 만큼(L). 양은 저마다 이것에 대어 안다 */ L: bellyOf(things.dry(k)) };
   };
   const all = (f, k, only) => {
-    const x = of(k, only);
-    const o = { t: x.t, ...(f === 'round' ? EMPTY : {}) };
+    const x = of(k, only, f === 'round' && !only);
+    const o = { t: x.t, ...(f === 'round' ? EMPTY : {}), /* 고개를 안 돌리고 본 것이다 */ ...(only ? { ahead: 1 } : {}) };
     for (const p of L)
       for (const [n, v] of Object.entries(p[f]?.(x) ?? {})) {
         /* 여러 갈래가 같은 목록을 채우면 잇는다. 하나뿐인 값을 둘이 내면 잘못이다 */ if (Array.isArray(v) && Array.isArray(o[n])) o[n] = [...o[n], ...v];

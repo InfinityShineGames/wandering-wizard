@@ -86,7 +86,7 @@ export const make = (C, M, W) => {
     let p = m.self.p;
     for (const { act: g } of acts) {
       if (g.do === 'go' && g.path) p = g.path.at(-1);
-      if (g.do === 'pose' && g.pose !== 'stand' && X.sour(m, 'pose', g.at ?? p)) return true;
+      if (g.do === 'pose' && X.sour(m, g.pose === 'stand' ? 'up' : 'pose', g.at ?? p)) return true;
       if (g.how === 'lay' && (g.to.p || g.to.in?.p) && X.sour(m, 'lay', g.to.p ?? g.to.in.p)) return true;
       if ((g.how === 'grip' || g.do === 'gulp') && X.sour(m, g.how ?? g.do, g.what.p ?? p, g.what.like)) return true;
       if (g.how === 'lay' && (g.to?.p ?? g.to?.in?.p) && X.sour(m, 'lay', g.to.p ?? g.to.in.p)) return true;

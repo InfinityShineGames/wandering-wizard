@@ -1,6 +1,6 @@
 // 기억. 믿는 것은 늘 마지막으로 본 대로다. 보였어야 하는데 안 보인 것은 「없더라」로 고쳐 적고 지우지 않는다
 // 마음 m 은 글로 적을 수 있는 값뿐이다
-import { NEED, catches, points, index, hides, left, looks, upto, veils } from '../0-kernel/sight.js';
+import { NEED, catches, gaze, points, index, hides, left, looks, upto, veils } from '../0-kernel/sight.js';
 import { eyeOf } from '../0-kernel/arm.js';
 import { holds, PLAIN, same } from '../0-kernel/gist.js';
 import { hazy } from '../0-kernel/light.js';
@@ -196,6 +196,7 @@ export const make = (C) => {
       }
       /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m),
         /* 앞에 선 사람과 그가 든 것도 가린다 */ crowd = v.people.map((q) => ({ p: q.p, pose: q.pose, tall: q.tall, r: Math.max(0, ...q.hands.map((h) => C.form(h).wide)) })),
+        /* 고개를 안 돌리고 본 것이면 몸이 향한 쪽에서 눈에 드는 데만 본 것이다. 끝에 걸친 것은 못 본 셈으로 친다 */ to = v.ahead ? gaze(eye, m.self.q, m.self.pose, 0.85) : () => true,
         gleam = (c) => {
           for (; c >= 0; c -= C.NN) if (lit.has(c)) return lit.get(c);
         };
@@ -204,7 +205,7 @@ export const make = (C) => {
             L = self.i !== undefined ? f.boxes : C.placed(o, o.p, o.q).map((b) => Object.assign(b, { of: o.id })),
             p = points(L)[0],
             /* 그 칸이나 그 곁의 바닥이 보일 때만 밝기를 안다. 바닥이 없는 높은 데는 그 밑만큼 밝은 줄로 안다. 그 밖은 믿던 대로 둔다 */ b = gleam(C.spot(p));
-          return b !== undefined && catches(gap(eye, p) * 1.1, C.form(f).wide, b) && !hides(crowd, eye, p) && catches(gap(eye, p) * 1.1, glimpse(m, B, eye, p, L, C.form(f).wide, { hung: o ? o.hung : f.loose }), b);
+          return b !== undefined && to(p) && catches(gap(eye, p) * 1.1, C.form(f).wide, b) && !hides(crowd, eye, p) && catches(gap(eye, p) * 1.1, glimpse(m, B, eye, p, L, C.form(f).wide, { hung: o ? o.hung : f.loose }), b);
         },
         round = [];
       for (const [c, , hid] of v.floor) {
@@ -218,7 +219,7 @@ export const make = (C) => {
           const [, top] = bulk(q.pose, q.tall),
             p = [q.p[0], q.p[1] + top * 0.6, q.p[2]],
             b = lit.get(C.spot(p));
-          return b !== undefined && catches(gap(eye, p) * 1.1, top, b) && !hides(crowd, eye, p) && catches(gap(eye, p) * 1.1, glimpse(m, B, eye, p, null, top), b);
+          return b !== undefined && to(p) && catches(gap(eye, p) * 1.1, top, b) && !hides(crowd, eye, p) && catches(gap(eye, p) * 1.1, glimpse(m, B, eye, p, null, top), b);
         };
       for (const q of Object.values(m.folk)) if (q.t !== t && !q.gone && !dim.some((o) => gap(o.p, q.p) < SAME * 2) && empty(q)) {
         q.gone = t;
