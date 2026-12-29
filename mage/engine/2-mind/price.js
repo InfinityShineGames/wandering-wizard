@@ -33,7 +33,7 @@ export const make = (C, X, R, B, F) => {
   /* 그만큼 앓거나 다치면 다 나을 때까지 견디는 것. 하루에 낫는 만큼은 누워 있어 보니 그렇더라는 것에서 */
   const ail = (m, g, x) => {
     const r = Math.max(best(m, 'stand', g), best(m, 'sit', g), best(m, 'lie', g), MEND / DAY);
-    return pile(x, -r, Math.min(100, Math.max(0, x)) / r, will(m));
+    return pile(x, -r, Math.max(0, x) / r, will(m));
   };
   /* 함께 오는 해 [[지금보다 더 앓고 다치는 만큼을 나을 때까지, 더 나빠질 데가 남은 만큼(분마다)], …]. 앓는 것도 다치는 것도 저마다 끝이 있다 */
   const toll = (m, e, n = 1) => {
@@ -232,6 +232,7 @@ export const make = (C, X, R, B, F) => {
           return Math.min(least, q.k * x + (to > 0 ? ((q.K + out(q.at)) * x) / q.at + bear(m, g, x, r, to / r) - (bear(m, g, 0, r, q.at / r) * to) / q.at : q.K + out(x)));
         }, leave(g, x) - once(m, 'leave ' + g, () => leave(g, 0)));
       },
+      /* 느낌은 100에서 멎지만 해(다침 · 앓음)는 멎지 않는다. 더 다치면 낫는 데 더 걸린다 */ top = (g, v) => (m.self.g[g] === undefined ? Math.max(0, v) : cap(v)),
       /* 그렇게 하면 느낌마다 { x 끝에 얼마인가, s 드는 것 }: 그 동안 견디는 것과, 그 뒤에 남은 느낌 때문에 앞으로 드는 것. 떠난 뒤에 마저 올 것과 앞서 한 일이 아직 덜 한 것은 끝에 더한다. 한 눈금의 두 끝인 느낌은 한 몸에 함께 오지 않는다: 언 몸은 다 녹은 뒤에야 더워지고, 둘 다 온다고 여기면 큰 쪽만 온다 */ bears = (L, add) => {
         const left = still(L.reduce((s, [, t]) => s + t, 0)),
           D = due(m),
@@ -247,12 +248,12 @@ export const make = (C, X, R, B, F) => {
             const r = e[g] ?? 0,
               n = g !== on && ENDS.includes(g) ? t - wait : t;
             s[g] += m.self.g[g] === undefined ? pile(x[g], r, n, will(m)) : bear(m, g, x[g], r, n);
-            x[g] = cap(cap(x[g] + r * n) + (now?.[g] ?? 0));
+            x[g] = top(g, top(g, x[g] + r * n) + (now?.[g] ?? 0));
             rest[g] += more?.[g] ?? 0;
           }
           only(x);
         }
-        for (const g of ALL_G) rest[g] = cap(x[g] + rest[g]);
+        for (const g of ALL_G) rest[g] = top(g, x[g] + rest[g]);
         only(rest);
         return Object.fromEntries(ALL_G.map((g) => [g, { x: x[g], s: s[g] + owe(g, rest[g]) }]));
       },
