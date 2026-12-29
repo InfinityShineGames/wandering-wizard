@@ -2,7 +2,8 @@ import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { hash, chance, number } from '../0-kernel/rand.js';
-import { route, straight, mapWith, cellOf, midOf, lengthOf } from '../0-kernel/path.js';
+import { route, straight, mapWith, cellOf, midOf, lengthOf, ahead, stalls } from '../0-kernel/path.js';
+import { walks, lean, PLAIN } from '../0-kernel/rub.js';
 import { props, balance } from '../0-kernel/strain.js';
 import { solid, flow } from '../0-kernel/tumble.js';
 import { spin } from '../0-kernel/shape.js';
@@ -62,6 +63,33 @@ test('없던 벽을 믿으면 돌아가고, 갇혔으면 길이 없다', () => {
   for (let v = -1; v <= 1.01; v += 0.1) for (const [x, z] of [[-5 + v, -1], [-5 + v, 1], [-6, v], [-4, v]]) box.set(cellOf(m, x, z), []);
   ok.equal(route(mapWith(m, box), [-5, 0, 0], [4, 0, 0]), null);
   ok.deepEqual(midOf(m, cellOf(m, 1.1, 1.1)).map((v) => Math.round(v * 10) / 10), [1.1, 1.1]);
+});
+// x 가 0 보다 큰 데는 z 가 줄수록 오르는 비탈이다(1m 에 rise m). 길 칸마다의 높이와, 땅이 얼마나 기울었는지를 함께 적는다
+const slope = (rise, tilt = 1) => {
+  const N = 100,
+    m = { N, C: 0.2, wall: new Uint8Array(N * N), way: new Uint8Array(N * N).fill(10), h: new Float64Array(N * N), more: new Map() },
+    y = (x, z) => (z < 0 ? -z * rise : 0);
+  for (let c = 0; c < N * N; c++) m.h[c] = y(...midOf(m, c));
+  return tilt ? { ...m, grip: PLAIN, tilt: (c) => ((u) => (u[0] || u[1] ? u : null))(lean(y, ...midOf(m, c), m.C)) } : m;
+};
+test('발이 못 미는 비탈로는 길을 안 낸다. 느린 비탈은 오르고, 가파른 비탈도 내려오는 길은 난다. 기울기를 안 적은 지도는 그대로다', () => {
+  const low = [2, 0, 4],
+    high = (rise) => [2, 4 * rise, -4];
+  /* 문질림 0.6인 겉은 1m 에 0.6m 오르는 데서 발이 헛돈다(31도) */ ok.ok(stalls({ C: 0.2 }, walks(PLAIN, [0, -0.6], 0, -1)) && !stalls({ C: 0.2 }, walks(PLAIN, [0, -0.5], 0, -1)));
+  ok.notEqual(route(slope(0.3), low, high(0.3)), null, '느린 비탈');
+  ok.equal(route(slope(1.2), low, high(1.2)), null, '가파른 비탈을 오른다');
+  ok.equal(straight(slope(1.2), [2, 1.2, -1], [2, 2.4, -2]), null, '가파른 비탈을 곧게 오른다');
+  ok.notEqual(route(slope(1.2), high(1.2), low), null, '가파른 비탈을 내려온다');
+  /* 거꾸로: 같은 높이의 지도인데 기울기를 안 적었다. 한 걸음(0.36m) 안이라 오른다고 본다 */ ok.notEqual(route(slope(1.2, 0), low, high(1.2)), null);
+  /* 옆으로 기운 데를 가로지르는 것도 발이 버티는 만큼이다 */ ok.equal(straight(slope(1.2), [-2, 1.2, -1], [2, 1.2, -1]), null);
+  ok.notEqual(straight(slope(0.3), [-2, 0.3, -1], [2, 0.3, -1]), null);
+});
+test('가던 길에서 아직 안 지난 점들: 첫 점에 못 갔으면 첫 점부터다', () => {
+  const P = [[1, 0, 0], [1, 0, 3], [5, 0, 3]];
+  ok.deepEqual(ahead(P, [0.8, 0, -0.1]), P, '첫 점의 앞');
+  ok.deepEqual(ahead(P, [1, 0, 0]), P.slice(1), '첫 점에 닿았다');
+  ok.deepEqual(ahead(P, [1, 0, 1]), P.slice(1), '첫 토막의 가운데');
+  ok.deepEqual(ahead(P, [2, 0, 3.1]), P.slice(2), '둘째 토막');
 });
 test('여러 데가 받치는 막대는 휘어서 힘을 나눈다. 고르게 실린 막대를 양 끝과 가운데서 받치면 가운데가 열에 여섯을 넘게 받는다', () => {
   /* 이어진 두 칸 들보의 받치는 힘은 wL 의 3/16 · 10/16 · 3/16 */ const R = props(1, [-1, 0, 1], [], 100);

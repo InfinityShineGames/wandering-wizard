@@ -1,5 +1,5 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
-import { cellOf, midOf, floorsOf, stepOn, line } from '../0-kernel/path.js';
+import { cellOf, midOf, floorsOf, stepOn, line, stalls } from '../0-kernel/path.js';
 import { strides, costs } from '../0-kernel/toil.js';
 import { fit } from '../0-kernel/might.js';
 import { might } from '../1-world/2-from/pushes.js';
@@ -111,7 +111,7 @@ export const make = (read, submit, truth) => {
         at = (s) => a.map((v, x) => v + (b[x] - v) * s);
       for (let j = 0; j < n; j++) {
         const v = pace(at(j / n), b);
-        if (v * 60 < C) return { P: [...W.slice(0, i), at(j / n)], sec: t, then: W.slice(i) };
+        if (stalls({ C }, v)) return { P: [...W.slice(0, i), at(j / n)], sec: t, then: W.slice(i) };
         /* 앞 칸 안에서 꼭 몇 초가 된 자리 */ if (was && v !== was.v && t >= 1) return was.cut(Math.floor(t));
         const t0 = t,
           dt = l / n / v,

@@ -1,8 +1,14 @@
 // 길 찾기. 눈금 지도 하나에서 찾는다. 누구의 땅인지, 참인지 믿음인지 모른다
-// map { N 한 줄의 칸, C 한 칸의 길이(m), way 걷기 힘든 만큼(10이 보통), wall 0 디딜 면 하나 · 1 디딜 데가 없다 · 2 둘 이상, h 가장 낮은 디딜 면의 높이(m), more 칸 → 둘 이상일 때의 높이들 }
+// map { N 한 줄의 칸, C 한 칸의 길이(m), way 걷기 힘든 만큼(10이 보통), wall 0 디딜 면 하나 · 1 디딜 데가 없다 · 2 둘 이상, h 가장 낮은 디딜 면의 높이(m), more 칸 → 둘 이상일 때의 높이들,
+//   tilt(칸, 높이) 그 면의 기울기 [x 로 1m 에 오르는 높이, z 로]나 null(안 기울었다) · grip 발과 그 면의 문질림. 기울기를 적은 지도에서는 발이 못 나아가는 쪽으로 길을 내지 않는다 }
 // 다리 위와 밑처럼 한 칸에 디딜 면이 여럿일 수 있다. 자리는 「칸과 높이」이고, 한 걸음에 오르내릴 수 있는 면으로만 간다
+import { walks } from './rub.js';
 // 한 걸음에 오르내릴 수 있는 높이(m). 층계 한 단의 두 배. 잠정
 export const STEP = 0.36;
+// 한 분에 한 칸도 못 가는 빠르기(m/s)면 못 가는 것이다. 걷는 법칙이 서는 데와 길을 찾는 마음이 안 가는 데가 이것 하나다
+export const stalls = (m, v) => v * 60 < m.C;
+// 그 칸의 그 면을 딛고 dx dz 쪽으로 발이 나아가나
+const goes = (m, c, y, dx, dz) => ((up) => !up || !stalls(m, walks(m.grip, up, dx, dz)))(m.tilt?.(c, y));
 const NB = [
     [1, 0, 10],
     [-1, 0, 10],
@@ -101,7 +107,8 @@ export function line(m, a, b, visit) {
 // 이 길에서 아직 안 지난 점들. p 가 가장 가까이 붙은 토막의 끝부터다. 되돌아오는 길이면 먼저 지나는 토막이다
 export const ahead = (P, p) => {
   let n = 0,
-    best = Infinity;
+    best = Infinity,
+    at = 0;
   for (let i = 1; i < P.length; i++) {
     const x = P[i][0] - P[i - 1][0],
       z = P[i][2] - P[i - 1][2],
@@ -112,10 +119,10 @@ export const ahead = (P, p) => {
     if (d < best - 0.01) {
       best = d;
       n = i;
+      at = s;
     }
   }
-  /* 첫 점에도 아직 못 갔다 */ const f = P[0] ? Math.sqrt((P[0][0] - p[0]) * (P[0][0] - p[0]) + (P[0][2] - p[2]) * (P[0][2] - p[2])) : 0;
-  return P.slice(f < best - 0.01 ? 0 : n);
+  /* 첫 점에도 아직 못 갔다: 가장 가까운 데가 첫 토막의 머리인데 거기서 떨어져 있다. 토막에 붙은 거리로는 못 가린다(머리까지가 곧 그 거리다) */ return P.slice(n === 1 && at === 0 && best > 0.01 ? 0 : n);
 };
 // 두 점 사이가 곧게 트였나. 트였으면 닿았을 때의 높이, 아니면 null. 제 자리를 어림으로 아는 만큼(1cm) 양옆으로도 트여야 한다
 const SURE = 0.01;
@@ -128,9 +135,10 @@ export function straight(m, a, b) {
   for (const k of n < 1e-9 ? [0] : [1, -1]) {
     const p = [a[0] + u[0] * k, 0, a[2] + u[1] * k],
       c = cellOf(m, p[0], p[2]);
-    let y = c < 0 ? null : level(m, c, a[1]);
+    let y = c < 0 ? null : level(m, c, a[1]),
+      on = c;
     if (y === null) return null;
-    if (!line(m, p, [b[0] + u[0] * k, 0, b[2] + u[1] * k], (q) => (y = q < 0 ? null : stepOn(m, q, y)) !== null)) return null;
+    if (!line(m, p, [b[0] + u[0] * k, 0, b[2] + u[1] * k], (q) => (y = q < 0 || !goes(m, on, y, dx, dz) ? null : stepOn(m, (on = q), y)) !== null)) return null;
     if (end !== null && Math.abs(end - y) > STEP) return null;
     end = k === 1 || end === null ? y : end;
   }
@@ -373,12 +381,14 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
         y0 = n < NN ? one(c) : undefined,
         y = y0 === undefined ? high(n) : y0,
         x = c % N,
-        z = Math.floor(c / N);
+        z = Math.floor(c / N),
+        up = m.tilt?.(c, y);
       for (const [dx, dz, w] of NB) {
         if (x + dx < 0 || z + dz < 0 || x + dx >= N || z + dz >= N) continue;
         const q = c + dz * N + dx,
           h = one(q);
         if (h !== undefined && !(Math.abs(h - y) <= STEP)) continue;
+        if (up && stalls(m, walks(m.grip, up, dx, dz))) continue;
         if (dx && dz && (!can(c + dx, y) || !can(c + dz * N, y))) continue;
         const t = g + Math.floor((w * way[q]) / 10);
         if (h !== undefined) {
