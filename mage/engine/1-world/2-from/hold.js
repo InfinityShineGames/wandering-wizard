@@ -372,12 +372,12 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       /* 가까운 것이 먼저다. 땅은 짚어 본 점 사이도 땅이다 */ t = L.filter((x) => x.k && over(x)).sort((a, b) => b.n[0] * dir[0] + b.n[1] * dir[1] + b.n[2] * dir[2] - a.n[0] * dir[0] - a.n[1] * dir[1] - a.n[2] * dir[2] || a.d - b.d)[0];
     return t ? t.k : L.some((x) => !x.k) ? 0 : undefined;
   };
-  // 그것이 밑을 누르는 무게(kg): 저와 지닌 것, 그리고 위에 얹힌 것마다 그 무게를 받치는 수로 나눈 몫. had 이 셈에서 벌써 센 것
-  const weighs = (k, had = new Map()) => {
+  // 그것이 밑을 누르는 무게(kg): 저와 지닌 것, 그리고 위에 얹힌 것마다 그 무게를 받치는 수로 나눈 몫. had 이 셈에서 벌써 센 것, near 닿은 데(부른 쪽이 붙들어 둔 것이 있으면 그것)
+  const weighs = (k, had = new Map(), near = touches) => {
     if (had.has(k)) return had.get(k);
     /* 서로 기댄 것은 저를 도로 싣지 않는다 */ had.set(k, 0);
-    const up = [...new Set(touches(k).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k))],
-      v = load(k) + up.map((i) => weighs(i, had) / new Set(touches(i).filter((x) => x.n[1] > LEAN).map((x) => x.k)).size).sort((a, b) => a - b).reduce((s, x) => s + x, 0);
+    const up = [...new Set(near(k).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k))],
+      v = load(k) + up.map((i) => weighs(i, had, near) / new Set(near(i).filter((x) => x.n[1] > LEAN).map((x) => x.k)).size).sort((a, b) => a - b).reduce((s, x) => s + x, 0);
     had.set(k, v);
     return v;
   };

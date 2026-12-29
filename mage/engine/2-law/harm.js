@@ -135,19 +135,21 @@ export const make = (read, submit, truth, known) => {
     return true;
   };
   // by 가 k 를 p 에서 힘 N 으로 누른다. 몸은 버티는 만큼을 넘은 힘이 5cm 누르는 일로 다치고, 나머지는 부딪힌 것과 같은 식으로 깨진다
-  const leant = (k, by, p, N, x = {}) => ((J) => (N > 0 && (!bodies.of(k) || J > 0) ? { on: k, p, dir: [0, -1, 0], round: from.round(by), hard: bodies.of(k) ? Infinity : /* 같은 힘이 위와 밑을 다 지난다. 더 단단한 쪽에 닿은 데가 먼저 간다 */ Math.max(from.hard(by), ...from.touches(k).filter((x) => x.n[1] > 0.5).map((x) => from.hard(x.k, 0, x.P[0]))), ...(bodies.of(k) ? { J } : { N }), ...x } : null))((N - bears(things.kg(k))) * 0.05);
+  const leant = (k, by, p, N, x = {}, near = from.touches) => ((J) => (N > 0 && (!bodies.of(k) || J > 0) ? { on: k, p, dir: [0, -1, 0], round: from.round(by), hard: bodies.of(k) ? Infinity : /* 같은 힘이 위와 밑을 다 지난다. 더 단단한 쪽에 닿은 데가 먼저 간다 */ Math.max(from.hard(by), ...near(k).filter((x) => x.n[1] > 0.5).map((x) => from.hard(x.k, 0, x.P[0]))), ...(bodies.of(k) ? { J } : { N }), ...x } : null))((N - bears(things.kg(k))) * 0.05);
   // 새로 놓인 것에서 밑으로 내려가며 저마다 받치고 있는 무게. 놓인 때에 한 번 센다
   const pressed = (moved) => {
     const L = [],
       Q = [...new Set(moved.map((m) => m.k))].filter((k) => things.of(k) && things.still(k) && !things.form(k).flows),
       seen = new Set(),
-      had = new Map();
+      had = new Map(),
+      T = new Map(),
+      /* 그 초에는 닿은 데가 그대로다 */ near = (k) => T.get(k) ?? T.set(k, from.touches(k)).get(k);
     for (const i of Q)
-      for (const x of from.touches(i)) {
+      for (const x of near(i)) {
         if (!x.k || !(x.n[1] > 0.5) || seen.has(x.k)) continue;
         seen.add(x.k);
         Q.push(x.k);
-        L.push(leant(x.k, i, [0, 1, 2].map((n) => x.P.reduce((s, p) => s + p[n], 0) / x.P.length), 9.8 * (bodies.of(x.k) ? from.burden(x.k) : from.weighs(x.k, had) - from.mass(x.k)), bodies.of(x.k) ? { part: 'body' } : {}));
+        L.push(leant(x.k, i, [0, 1, 2].map((n) => x.P.reduce((s, p) => s + p[n], 0) / x.P.length), 9.8 * (bodies.of(x.k) ? from.burden(x.k) : from.weighs(x.k, had, near) - from.mass(x.k)), bodies.of(x.k) ? { part: 'body' } : {}, near));
       }
     return L.filter(Boolean);
   };

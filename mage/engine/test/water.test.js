@@ -362,7 +362,9 @@ test('비도 쏟은 물도 높은 것부터 만나 나뉜다. 하늘에서 온 �
   /* 맨 밑의 것은 젖은 땅에서도 먹는다 */ ok.ok(dry[2] > 0.3 && dry[1] > 0.3 && dry[1] < Math.max(dry[0], dry[2]) && soaked.every((v, i) => v > dry[i] + 0.3), JSON.stringify([dry, soaked]));
   /* 겹쳐 입으면 겉의 것이 받는다: 네 벌이 네 곱을 받지 않는다 */ const worn = (n) => {
     const w = rained([], { people: [man(1, [0, 0, 0], { clad: Array.from({ length: n }, () => ({ kind: '옷' })) })], sec: 610 });
-    return held(w, '옷');
+    /* 살이 나눠 받은 것까지 */ const R = w.own.things.read,
+      k = w.k(1);
+    return held(w, '옷') + (R.of(k).s.wet ?? 0) * R.sips(k);
   };
   ok.ok(worn(1) > 0.05 && worn(4) < 1.6 * worn(1), String([worn(1), worn(4)]));
   /* 고인 물에 선 몸도 비를 맞고, 트인 바구니에 담긴 것도 맞는다 */ const stand = (dip) => ((w) => w.own.things.read.of(w.k(1)).s.wet ?? 0)(rained([], { people: [man(1, [0.25, dip ? -0.1 : 0, 0.25])], sec: 1210, dip: (x, z) => (dip && cell(x, z) === cell(0.25, 0.25) ? -10 : 0), water: (x, z) => (dip && cell(x, z) === cell(0.25, 0.25) ? 2 : 0) }));
