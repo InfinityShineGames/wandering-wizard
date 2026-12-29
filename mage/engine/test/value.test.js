@@ -315,12 +315,16 @@ test('달려오는 사람도 구르는 돌처럼 다칠 것으로 치고 비킨�
   assert.ok(fast.hurt === 0 && /hurt/.test(fast.did), JSON.stringify(fast));
   assert.ok(!/hurt/.test(slow.did), JSON.stringify(slow));
 });
-test('늘 마셔 온 물은 추워도 해 볼 것이 아니다. 마셔 본 적이 없으면 해 볼 것이다', () => {
-  const odd = (drunk) => {
-    const w = farm(0, 1, {}, { cold: 56, water: 1, mut: (l) => drunk || (l.body = l.body.filter((r) => !(r.do === 'gulp' && l.look[r.b].like === '개울물'))) }),
-      { m, F } = ask(w);
-    return F.mouths(m, F.view(m).T, m.self.p, 1).filter((o) => o.odd && o.t.s.like === '개울물').length;
-  };
+test('늘 마셔 온 물은 추워도 해 볼 것이 아니다. 마셔 본 적이 없으면 해 볼 것이다', async () => {
+  const { yard } = await import('../../scenes/tmp/kit.mjs'),
+    odd = (drunk) => {
+      const w = yard({ n: 2, h: 12, H: 0, who: { p: [4.3, 0, 0], at: {}, body: { cold: 56 } }, mut: (l) => drunk || (l.body = l.body.filter((r) => !(r.do === 'gulp' && /물/.test(l.look[r.b].like)))) });
+      w.run(1);
+      const { m, F } = ask(w),
+        T = F.view(m).T;
+      assert.ok(T.some((t) => t.s.like === '개울물'), '장면이 틀렸다: 물이 안 보인다');
+      return F.mouths(m, T, m.self.p, 1).filter((o) => o.odd && o.t.s.like === '개울물').length;
+    };
   assert.equal(odd(1), 0);
   assert.ok(odd(0) > 0, '마셔 본 적 없는 물');
 });
