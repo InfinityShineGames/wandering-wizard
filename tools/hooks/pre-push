@@ -1,5 +1,5 @@
 #!/bin/sh
-# 검토가 밀렸으면 푸시하지 않는다. main 으로 엔진을 올리려면 법칙이 다 끝나 있어야 한다(빨리 감기는 커밋의 문을 안 지난다)
+# 검토가 밀렸으면 푸시하지 않는다. main 으로는 검토해 보고까지 한 엔진만 올린다. 덜 선 큰 법칙은 보이기만 한다(laws.mjs push)
 # 줄기(wip-mind, main)에는 합치는 문을 지난 엔진만, 가지(wip-*)에는 지금 줄기를 받은 것만 올린다(merge.mjs)
 R="$(git rev-parse --show-toplevel)/mage/tools"
 IN="$(cat)"

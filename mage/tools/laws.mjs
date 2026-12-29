@@ -1,7 +1,7 @@
 // 법칙 카드. 고침은 「큰 법칙 몇 번의 무엇을 채웠다」로 적고, 처음 보는 감사가 그것이 나왔는지 판정한다(사용자 지시 2026-12-28 15:41, 큰 법칙으로 간 것은 20:45)
 // 큰 법칙은 docs/BIG.md, 판정하는 법은 docs/LAWS.md, 카드는 docs/laws.json, 감사의 글은 docs/laws/<번호>.md
 // 보는 것
-//   node tools/laws.mjs                         main 을 막는 것
+//   node tools/laws.mjs                         큰 법칙에서 덜 끝난 것
 //   node tools/laws.mjs big [큰 법칙]           법칙마다 남은 「지울 것」의 수. 번호를 주면 줄마다 지금 어디에 있는지, 어느 카드가 지웠는지
 //   node tools/laws.mjs ask                     이번에 새로 넣은 숫자 · 물성 · 거르는 줄 가운데 답을 안 적은 것
 // 쓰는 것
@@ -34,6 +34,7 @@
 //   node tools/laws.mjs check                    커밋의 문. 무엇을 막는지는 docs/LAWS.md 의 「막는 것」
 //   node tools/laws.mjs push                     올리는 문. main 으로 엔진을 올릴 때
 import fs from 'node:fs';
+import { seen } from './pulse.mjs';
 import { git, text, tree, doc, print, stays, copies, twins, renamed, lingers, grown, newProps, lacks, key, say, struck, left, passed, shut, shown, short, unseen, tally, lawful, parse, stood, owed, answered, weighed, SMALL, WHOLE } from './big.mjs';
 const F = new URL('../docs/laws.json', import.meta.url),
   RULES = ['일반', '맞춤', '조각'],
@@ -354,9 +355,8 @@ if (!cmd) {
     law = D.filter(lawful),
     engine = D.some((f) => f.startsWith('mage/engine/'));
   if (!engine && !D.includes('mage/docs/BIG.md') && !D.includes('mage/docs/laws.json')) process.exit(0);
-  const main = to('main'),
-    joining = fs.existsSync(git('rev-parse', '--path-format=absolute', '--git-path', 'MERGE_HEAD'));
-  /* 엔진을 바꾸면 카드나 none 이 같은 커밋에 있어야 한다. 일하는 가지의 합침만 뺀다. 판정은 30분 검토가 받는다 */ if (law.length && !D.includes('mage/docs/laws.json') && (main || !joining)) stop(`막힘: 엔진을 바꾸는데 법칙 카드가 없다(${law.slice(0, 3).join(', ')} …). tools/laws.mjs add 나 none 으로 적고 docs/laws.json 을 함께 넣는다`);
+  const joining = fs.existsSync(git('rev-parse', '--path-format=absolute', '--git-path', 'MERGE_HEAD'));
+  /* 엔진을 바꾸면 카드나 none 이 같은 커밋에 있어야 한다. 일하는 가지의 합침만 뺀다. 판정은 30분 검토가 받는다 */ if (law.length && !D.includes('mage/docs/laws.json') && !joining) stop(`막힘: 엔진을 바꾸는데 법칙 카드가 없다(${law.slice(0, 3).join(', ')} …). tools/laws.mjs add 나 none 으로 적고 docs/laws.json 을 함께 넣는다`);
   const olds = ['HEAD', ...(joining ? ['MERGE_HEAD'] : [])],
     within = (a, b) => {
       try {
@@ -423,7 +423,7 @@ if (!cmd) {
   }
   const lost = prints.filter(({ e, out }) => !out && !struck(C).kept.has(e.ref) && !stays(T, N.base, e));
   if (lost.length) tell.push(`안 보이는데 카드가 없어 남은 것으로 세는 줄 ${lost.length}: ${lost.slice(0, 4).map((x) => x.e.ref).join(' · ')}${lost.length > 4 ? ' …' : ''}`);
-  /* 새 숫자와 거르는 줄에는 온 데와 까닭이 있어야 한다. 가지에서는 이번에 넣은 것만, main 에서는 기준 뒤의 것 모두 */ if (engine) {
+  /* 새 숫자와 거르는 줄에는 온 데와 까닭이 있어야 한다. 막는 것은 이번에 넣은 것이고, 앞의 것은 수를 보인다 */ if (engine) {
     const dumb = (Q) => Q.filter((q) => !answered(C, q.key) || !weighed(C, q)),
       line = (q) =>
         answered(C, q.key)
@@ -437,19 +437,18 @@ if (!cmd) {
         const n = fresh.filter((q) => q.kind !== '거름' && o.src?.[q.key]).length;
         if (n > o.need.add) bad.push(`카드 ${o.id}: 더한 수를 ${o.need.add} 라 적었는데 새 숫자와 물성이 ${n} 이다`);
       }
-    bad.push(...(main ? all : mine).map(line));
-    if (!main && all.length > mine.length) tell.push(`기준 뒤에 들어왔는데 온 데나 까닭을 안 적은 것 ${all.length - mine.length}. main 에서는 막힌다`);
+    bad.push(...mine.map(line));
+    if (all.length > mine.length) tell.push(`기준 뒤에 들어왔는데 온 데나 까닭을 안 적은 것 ${all.length - mine.length}`);
   }
   const bare = C.filter((o) => !o.none && !o.big);
-  if (bare.length && !main) tell.push(`큰 법칙 번호가 없는 카드 ${bare.map((o) => o.id).join(', ')}. laws.mjs put 으로 붙인다. main 에서는 막힌다`);
-  if (main && law.length) bad.push(...owed(N, C));
+  if (bare.length) tell.push(`큰 법칙 번호가 없는 카드 ${bare.map((o) => o.id).join(', ')}. laws.mjs put 으로 붙인다`);
   const n = left(N, C).length,
     m = began ? left(was[0].D.base ? was[0].D : N, was[0].L).length : null;
   if (tell.length) console.error('알림: ' + tell.join('\n알림: '));
   if (m !== null && m !== n) console.error(`남은 지울 것 ${m} → ${n}`);
   if (bad.length) stop('막힘:\n' + bad.map((s) => '  ' + s).join('\n'));
 } else if (cmd === 'push') {
-  // pre-push. 빨리 감기로 main 을 옮기면 커밋의 문을 안 지난다. 올리는 데서 한 번 더 본다
+  // pre-push. main 에는 검토해 보고까지 한 엔진만 올린다(합치는 문을 지났는지는 merge.mjs push 가 본다). 덜 선 큰 법칙은 막지 않고 보인다(사용자 지시 2026-12-29 15:21 「응 바꿔.」)
   for (const l of fs.readFileSync(0, 'utf8').split('\n')) {
     const [, mine, to, its] = l.split(' ');
     if (to !== 'refs/heads/main' || !mine || /^0+$/.test(mine)) continue;
@@ -461,6 +460,7 @@ if (!cmd) {
     const D = doc(text(mine, 'docs/BIG.md')),
       C = JSON.parse(text(mine, 'docs/laws.json') ?? '[]'),
       O = D.base ? [...owed(D, C), ...[...grown(tree(mine), tree(D.base)), ...newProps(mine, D.base)].filter((q) => !answered(C, q.key) || !weighed(C, q)).map((q) => `온 데나 까닭이 없다: ${q.key}`)] : ['docs/BIG.md 가 없다'];
-    if (O.length) stop('막힘: main 에 올릴 엔진에 덜 끝난 법칙이 있다\n' + O.map((s) => '  ' + s).join('\n'));
+    if (seen(mine) === null) stop(`막힘: main 에 올릴 엔진(${mine.slice(0, 7)})이 검토해 보고까지 한 것이 아니다. pulse.mjs start 로 검토를 띄운다`);
+    if (O.length) console.error(`알림: 이 엔진에 덜 끝난 것 ${O.length}. 보고에 적는다(node tools/laws.mjs)\n` + O.slice(0, 5).map((s) => '  ' + s).join('\n') + (O.length > 5 ? '\n  …' : ''));
   }
 } else stop('모르는 말: ' + cmd);

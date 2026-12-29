@@ -115,7 +115,7 @@ try {
   cut();
   pass('줄이 안 보여도 카드가 없으면 수는 그대로다', { ok: now() === was, out: `${was} ${now()}` });
   edit(other, (s) => s + '\n' + read(a.s.file).split('\n').slice(a.s.line - 3, a.s.line - 1).join('\n') + '\n' + full + '\n' + read(a.s.file).split('\n').slice(a.s.line - 1, a.s.line + 2).join('\n'));
-  block('딴 파일로 옮기고 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'), other);
+  block('딴 파일로 옮기고 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'), '아직 있다');
   fresh();
   /* 둘레까지 다시 쓰며 새 파일로 */ cut();
   write('engine/2-law/fresh.js', `export const ${a.e.name} = 1;\n`);
@@ -211,7 +211,7 @@ try {
   pass('「남김」은 판정 앞에는 수를 안 줄인다', { ok: now() === was - 1, out: String(now()) });
   console.log('\n경우 하나와 큰 법칙');
   {
-    const cs = D.laws.get(a.n).cases;
+    /* 벌써 감사를 기다리는 경우는 빼고 고른다 */ const cs = D.laws.get(a.n).cases.filter((c) => !cards().some((o) => o.big === a.n && o.case === c && !o.rule));
     block('없는 경우의 감사를 부친다', laws('case', a.n, '없는 경우'), '경우는 이것이다');
     const one = laws('case', a.n, cs[0], '가릴 장면').out.trim();
     block('같은 경우를 두 번 부친다', laws('case', a.n, cs[0]), '벌써');
@@ -288,15 +288,25 @@ try {
 
   console.log('\nmain');
   fresh(gone);
-  must(git('checkout', '-qfB', 'main', gone));
   edit(other, (s) => s + '\n// 바꿈\n');
   must(laws('add', a.n, '경우', '2-law/tug.js:SEC', '장면'));
-  block('덜 선 큰 법칙이 있는데 main 에 커밋한다', save(), '큰 법칙 1 ');
   must(run('git', ['init', '-q', '--bare', TMP + '/up.git'], TMP));
   must(git('checkout', '-qf', 'work'));
   must(git('remote', 'add', 'up', TMP + '/up.git'));
   must(git('push', '-q', '--no-verify', 'up', from + ':refs/heads/main'));
-  block('덜 선 큰 법칙이 있는데 빨리 감기로 main 에 올린다', git('push', '-q', 'up', 'HEAD:main'), '덜 끝난 법칙');
+  {
+    /* 올리는 문의 법칙 쪽만 본다. 합치는 문은 merge.test.mjs 가 어겨 본다 */ const mine = must(git('rev-parse', 'HEAD')),
+      ask = () => spawnSync('node', ['tools/laws.mjs', 'push'], { cwd: M, encoding: 'utf8', input: `refs/heads/work ${mine} refs/heads/main ${from}\n` }),
+      as = (r) => ({ ok: r.status === 0, out: (r.stdout ?? '') + (r.stderr ?? '') }),
+      told = (at) => ({ n: 999, at, start: Date.now(), back: Date.now(), told: Date.now() });
+    fs.mkdirSync(M + '/run', { recursive: true });
+    write('run/pulse.json', JSON.stringify({ reviews: [told(from)] }));
+    block('검토해 보고하지 않은 엔진을 main 에 올린다', as(ask()), '보고까지 한 것이 아니다');
+    write('run/pulse.json', JSON.stringify({ reviews: [told(mine)] }));
+    const r = as(ask());
+    pass('검토해 보고한 엔진은 덜 선 큰 법칙이 있어도 올라가고, 덜 끝난 것을 보인다', { ok: r.ok && r.out.includes('덜 끝난 것'), out: r.out });
+    fs.rmSync(M + '/run/pulse.json');
+  }
   pass('다른 가지에는 올라간다', git('push', '-q', 'up', 'HEAD:refs/heads/work'));
   {
     /* 한 법칙이 다 서면 거기 묶인 옛 카드가 함께 끝나는지, 하나라도 남으면 아닌지. 문서와 지금 카드로 셈만 한다 */ const n = a.n,
@@ -317,7 +327,7 @@ try {
   console.log('\n감사 폴더');
   fresh(from);
   {
-    const one = laws('case', a.n, D.laws.get(a.n).cases[0], '가릴 장면').out.trim(),
+    const one = laws('case', a.n, D.laws.get(a.n).cases.find((c) => !cards().some((o) => o.big === a.n && o.case === c && !o.rule)), '가릴 장면').out.trim(),
       dir = TMP + '/a/mage';
     fs.mkdirSync(dir + '/tools', { recursive: true });
     must(laws('blind', dir, one));
