@@ -51,7 +51,8 @@ test('거름은 젖고 따뜻한 땅에 닿은 만큼 흙에 섞여 그 칸의 �
     up = run('거름', { ...rain, on: 1 }),
     say = JSON.stringify({ wet, dry, cold, up });
   ok.ok(wet[0] < 0.45 && wet[1] > 0.001, say);
-  for (const x of [cold, up]) ok.ok(x[0] > 0.49 && x[1] === 0, say);
+  ok.ok(cold[0] > 0.49 && cold[1] === 0, say);
+  /* 돌판 위의 것은 젖은 판에 묻은 만큼만 씻겨 간다 */ ok.ok(up[0] > 0.47 && up[1] < 0.3 * wet[1], say);
   ok.ok(dry[0] > wet[0] && dry[1] < 0.5 * wet[1], say);
   /* 덜 썩은 것은 아직 한 덩이라 안 섞인다. 나무는 거의 안 썩으므로 그대로다 */ const [raw] = run('마', { ...rain, days: 2 }),
     [wood] = run('나뭇가지', rain);

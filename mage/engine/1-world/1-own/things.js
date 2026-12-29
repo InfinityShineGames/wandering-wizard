@@ -23,7 +23,7 @@ const CELL = 2,
   },
   /* 섞인 것의 속. 세계의 값이 아니다 */ MIXED = new WeakMap(),
   /* 덩이의 겉에 묻는 물(kg/kg). 잠정 */ DEW = 0.02,
-  HOLD = ['on', 'back', 'worn', 'in', 'gut', 'hung', 'twig'];
+  HOLD = ['on', 'back', 'worn', 'in', 'gut', 'hung', 'twig', 'smear'];
 // 자리가 누구나 무엇에 딸렸나. 땅에 놓였거나 가는 중이면 없다
 // 점 p 는 on 이 있으면 그것에서 잰 점이고, 없으면 땅에서 잰 점이다. 그래서 상을 들고 걸어도 상 위의 것은 고칠 것이 없다
 export const holderOf = (at) => (at.hand ? at.hand : HOLD.filter((h) => at[h] !== undefined).map((h) => at[h]));
@@ -301,7 +301,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
   const join = (th, tied, born) => {
     const f = formOf(th),
       heaped = f.flows && th.at.p && th.at.twig === undefined && th.at.hung === undefined,
-      h = th.at.in ?? th.at.gut ?? th.at.twig ?? (th.at.hand?.length === 1 ? th.at.hand[0] : undefined);
+      h = th.at.in ?? th.at.gut ?? th.at.twig ?? th.at.smear ?? (th.at.hand?.length === 1 ? th.at.hand[0] : undefined);
     if ((h === undefined && !heaped) || tied?.(th.k) || KEPT.has(th.k)) return put(th), th.k;
     for (const k of heaped ? under(th, f) : (KEPT.get(h) ?? [])) {
       const o = M.get(k);

@@ -356,13 +356,15 @@ test('비도 쏟은 물도 높은 것부터 만나 나뉜다. 하늘에서 온 �
     spread = Array.from({ length: 24 }, (_, i) => ({ kind: '홑청', at: { p: [-5 + 2 * (i % 6), 0, -4 + 2 * Math.floor(i / 6)] } })),
     [bare, many] = [rained([]), rained(spread)];
   ok.ok(cloth(many).reduce((s, v) => s + v, 0) > 5 && Math.abs(came(many) - came(bare)) < 1e-6 * came(bare), String([came(bare), came(many)]));
-  /* 포갠 셋은 위의 것부터 젖는다. 짝: 위의 둘이 벌써 젖어 있으면 밑의 것이 젖는다 */ const pile = [0, 1, 2].map((i) => ({ kind: '홑청', at: { p: [0, 0.02 * i, 0] } })),
+  /* 포갠 셋은 닿은 데로 물을 나눠 고르게 젖는다. 하늘도 땅도 못 보는 가운데 것도 젖는다. 짝: 위의 둘이 벌써 젖어 있으면 셋 다 더 젖는다 */ const pile = [0, 1, 2].map((i) => ({ kind: '홑청', at: { p: [0, 0.02 * i, 0] } })),
     dry = cloth(rained(pile)),
     soaked = cloth(rained(pile, { S: [{}, { s: { wet: 1 } }, { s: { wet: 1 } }] }));
-  /* 맨 밑의 것은 젖은 땅에서도 먹는다 */ ok.ok(dry[2] > 0.3 && dry[1] < 0.05 && soaked[0] > dry[0] + 0.3, JSON.stringify([dry, soaked]));
+  /* 맨 밑의 것은 젖은 땅에서도 먹는다 */ ok.ok(dry[2] > 0.3 && dry[1] > 0.3 && dry[1] < Math.max(dry[0], dry[2]) && soaked.every((v, i) => v > dry[i] + 0.3), JSON.stringify([dry, soaked]));
   /* 겹쳐 입으면 겉의 것이 받는다: 네 벌이 네 곱을 받지 않는다 */ const worn = (n) => {
     const w = rained([], { people: [man(1, [0, 0, 0], { clad: Array.from({ length: n }, () => ({ kind: '옷' })) })], sec: 610 });
-    return held(w, '옷');
+    /* 살이 나눠 받은 것까지 */ const R = w.own.things.read,
+      k = w.k(1);
+    return held(w, '옷') + (R.of(k).s.wet ?? 0) * R.sips(k);
   };
   ok.ok(worn(1) > 0.05 && worn(4) < 1.6 * worn(1), String([worn(1), worn(4)]));
   /* 고인 물에 선 몸도 비를 맞고, 트인 바구니에 담긴 것도 맞는다 */ const stand = (dip) => ((w) => w.own.things.read.of(w.k(1)).s.wet ?? 0)(rained([], { people: [man(1, [0.25, dip ? -0.1 : 0, 0.25])], sec: 1210, dip: (x, z) => (dip && cell(x, z) === cell(0.25, 0.25) ? -10 : 0), water: (x, z) => (dip && cell(x, z) === cell(0.25, 0.25) ? 2 : 0) }));

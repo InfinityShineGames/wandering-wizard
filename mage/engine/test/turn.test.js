@@ -269,18 +269,18 @@ test('드러난 물은 어디에 있든 김의 압력 차이와 바람과 볕만
   w.run(7200);
   /* 뜬 천은 물 밖에 나온 데가 조금 마른다 */ ok.ok(w.all('옷')[0].s.wet > 0.99, String(w.all('옷')[0].s.wet));
 });
-test('때 묻은 옷을 물과 재에 담가 비비면 때가 빠지고 젖는다. 재가 없으면 안 빠진다', () => {
-  const run = (ash) => {
-    const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '옷', n: 1, at: { in: 0 }, marks: { soil: 1 } }, { kind: '개울물', n: 1.5, at: { in: 0 } }, ...(ash ? [{ kind: '재', n: 0.1, at: { in: 0 } }] : [])] }), { plans: {} }),
-      kg = w.kg();
-    give(w, '옷', { rub: 40000 });
-    w.run(1);
-    near(w.kg(), kg);
-    const o = w.all('옷')[0];
-    return [o.marks?.soil ?? 0, Math.round((o.s.wet ?? 0) * 10) / 10, w.all('개울물')[0].marks?.soil ?? 0];
+test('흙 묻은 옷을 물에 담그면 흙이 물로 가고, 물이 없으면 그대로다', () => {
+  const run = (water) => {
+    const w = live(yard('brook', { first: [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '옷', n: 1, at: { in: 0 } }, ...(water ? [{ kind: '개울물', n: 1.5, at: { in: 0 } }] : [])] }), { plans: {} }),
+      o = w.all('옷')[0].k;
+    w.own.things.do.gain({ kind: '흙', n: 0.02 }, { smear: o }, 1234567);
+    const kg = w.kg();
+    w.run(600);
+    if (!water) near(w.kg(), kg);
+    return w.T.kept(o).reduce((s, x) => s + x.n, 0);
   };
-  ok.deepEqual(run(1), [0, 1, 1]);
-  ok.deepEqual(run(0), [1, 0, 0]);
+  ok.ok(run(1) < 0.002, String(run(1)));
+  near(run(0), 0.02);
 });
 test('이 빠진 날은 달궈 쇠를 덧대 두드려야 도로 선다. 차가우면 아무리 쳐도 안 된다', () => {
   const run = (heat) => {

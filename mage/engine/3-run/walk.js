@@ -4,7 +4,7 @@ import { girth, over } from '../0-kernel/body.js';
 import { armOf } from '../0-kernel/arm.js';
 import { tug, spanOf } from '../0-kernel/tug.js';
 import { carried, handOf } from '../0-kernel/carried.js';
-import { moved, overlap, facing, spin } from '../0-kernel/shape.js';
+import { moved, overlap, facing, spanAt, spin } from '../0-kernel/shape.js';
 // 몇 초 앞에서 알아차리나 · 몇 초를 못 나아가면 막힌 것을 느끼나. 잠정
 const AHEAD = 3,
   STUCK = 3,
@@ -23,14 +23,41 @@ export const make = ({ own, go, lift, floors }) => {
     TC = new Map() /* 짝 → 닿는 초. 걷는 길에서 나오는 값이라 저장하지 않는다 */;
   // 걷는 길이 밟고 지날 것들: 몸 → [[초, 밟을 것, 밟는 점], …]. 길에서 나오는 값이라 저장하지 않는다
   const UPON = new Map(),
+    /* 발마다 { 몸 → [[초, 밟힐 것, 디딘 점], …] } */ FEET = new Map(),
+    /* 한 걸음은 키의 이만큼, 발은 가운데에서 옆으로 이만큼(m), 발을 들어 올려 디디는 높이(m). 걷는 어른의 걸음 0.7m · 발 사이 10cm. 잠정 */ STRIDE = 0.41,
+    APART = 0.05,
+    CLIMB = 0.3,
+    /* 발바닥의 반: 길이는 키의 이만큼, 너비는 그 셋에 하나. 어른 26 × 9cm */ SOLE = 0.075,
     /* 이만큼마다 짚어 본다(m) */ PACE = 0.3;
   const ahead = (k) => {
     const L = [];
     UPON.delete(k);
+    FEET.delete(k);
     if (!B.of(k)?.alive || !T.of(k).at.way || T.of(k).at.falls) return;
-    const best = new Map();
+    const best = new Map(),
+      F = [],
+      long = STRIDE * B.of(k).tall;
+    let far = 0,
+      foot = 0;
     for (const [t0, t1, p, v] of segs(k)) {
       if (t1 === Infinity) break;
+      /* 발이 정말 내려앉는 데마다 거기 있는 것을 밟는다. 왼발과 오른발이 번갈아 딛는다 */ const u = Math.sqrt(v[0] * v[0] + v[1] * v[1]),
+        end = far + u * (t1 - t0);
+      for (; u > 0 && (foot + 0.5) * long < end; foot++) {
+        const t = t0 + ((foot + 0.5) * long - far) / u,
+          side = (foot % 2 ? 1 : -1) * APART,
+          x = p[0] + v[0] * (t - t0) + (v[1] / u) * side,
+          z = p[1] + v[1] * (t - t0) - (v[0] / u) * side,
+          y = T.at(k, t).p[1];
+        if (t <= now()) continue;
+        for (const o of T.near([x, y, z], SOLE * B.of(k).tall, t)) {
+          if (o.k === k || !T.still(o.k) || T.form(o.k).flows) continue;
+          /* 발바닥 밑에서 가장 솟은 데를 디딘다 */ const h = SOLE * B.of(k).tall,
+            top = [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => ((q) => T.boxes(o.k, t).map((b) => [spanAt(b, ...q)?.[1] ?? -Infinity, ...q]))([x + (h * (v[0] * i + (v[1] * j) / 3)) / u, z + (h * (v[1] * i - (v[0] * j) / 3)) / u]))).reduce((a, q) => (q[0] > a[0] ? q : a), [-Infinity]);
+          if (top[0] > y + 0.01 && top[0] < y + CLIMB) F.push([Math.max(now() + 1, Math.round(t)), o.k, [top[1], top[0], top[2]]]);
+        }
+      }
+      far = end;
       const n = Math.sqrt(v[0] * v[0] + v[1] * v[1]) * (t1 - t0),
         m = Math.max(1, Math.ceil(n / PACE));
       for (let i = 0; i <= m; i++) {
@@ -53,6 +80,7 @@ export const make = ({ own, go, lift, floors }) => {
       }
     }
     for (const [i, b] of best) for (const [s, , p] of new Set([b.in, b.mid, b.out])) L.push([s, i, p]);
+    if (F.length) FEET.set(k, F);
     if (L.length) UPON.set(k, L.sort((a, b) => a[0] - b[0] || a[1] - b[1]));
   };
   const wide = (k) => girth(B.of(k).tall, T.kg(k)),
@@ -288,12 +316,14 @@ export const make = ({ own, go, lift, floors }) => {
         const s = Math.floor(v);
         /* 곧 닿을 사이면 초마다 본다: 상대가 앞으로 꺾을 길은 모르므로, 언제 알아차릴지는 그때그때의 걸음이 정한다 */ n = Math.min(n, s - AHEAD > t ? s - AHEAD : s > t ? t + 1 : Infinity);
       }
-      for (const L of UPON.values()) for (const [s] of L) if (s > t) n = Math.min(n, s);
+      for (const M of [UPON, FEET]) for (const L of M.values()) for (const [s] of L) if (s > t) n = Math.min(n, s);
       if (shared().some(([a, b]) => B.of(a).feet || B.of(b).feet)) n = t + 1;
       return Math.max(t + 1, n);
     },
     // 이 초에 밟는 것들 [[몸, 밟은 것, 밟는 점], …]
     upon: () => [...UPON].flatMap(([k, L]) => L.filter(([s]) => s === now()).map(([, i, p]) => [k, i, p])).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+    // 이 초에 발이 내려앉은 것들
+    treads: () => [...FEET].flatMap(([k, L]) => L.filter(([s]) => s === now()).map(([, i, p]) => [k, i, p])).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
     // 길이 끝난 몸을 세우고, 이어 갈 길이 있으면 다시 걷게 한다. 돌려주는 것: 길이 다 끝난 몸
     arrive: () => {
       const t = now(),

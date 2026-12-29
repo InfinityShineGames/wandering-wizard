@@ -4,7 +4,7 @@
 // 셋보다 많은 함수를 제출하는 까닭: 한 덩이의 열이 온도와 김과 붙는 것과 몸의 추위로 한꺼번에 나타난다
 export const needs = {
   read: ['things.of', 'things.all', 'things.near', 'things.mix', 'things.visc', 'things.thaws', 'things.dry', 'things.warmth', 'things.own', 'things.lost', 'things.sips', 'things.form', 'things.boxes', 'things.in', 'things.gut', 'things.at', 'things.still', 'bodies.of', 'bodies.all', 'fire.of', 'time.now', 'sky.air', 'ground.level', 'ground.y', 'ground.cellOf', 'ground.midOf', 'from.burn', 'from.cloak', 'from.bonds', 'from.mantle', 'from.face', 'from.blood', 'from.flesh'],
-  submit: ['things.turn', 'things.lose', 'fire.light', 'ground.bake'],
+  submit: ['things.turn', 'things.lose', 'things.gain', 'fire.light', 'ground.bake'],
 };
 import { kindles, meet, settle, sum } from '../0-kernel/heat.js';
 import { boil, latent } from '../0-kernel/steam.js';
@@ -13,6 +13,7 @@ import { LUNG } from '../0-kernel/toil.js';
 import { SPARK } from '../1-world/2-from/burn.js';
 // 이만큼도 안 벗어난 것은 고르게 데워진 것이다(도) · 이보다 젖으면 불이 안 붙는다. 잠정
 const LEAST = 1e-3,
+  /* 땀 1kg에 섞인 기름(kg). 잠정 */ OIL = 0.005,
   /* 천천히 바뀌는 것은 이만큼마다 한 번, 그동안의 것을 한꺼번에 푼다(초). 빠르기만을 위한 것이다: 가는 데는 같다 · 둘레와 이만큼 넘게 다른 것과 산 몸과 타는 것, 거기 닿은 것이 빨리 바뀐다(도). 잠정 */ TEN = 600,
   FAST = 20,
   /* 닿은 것과 공기 말고 하늘과 볕이 이만큼은 더 식히거나 데운다(도). 이보다 먼 것은 이 분에 녹거나 얼 수 없다 */ NEAR = 10,
@@ -27,7 +28,8 @@ const LEAST = 1e-3,
   CRUST = 0.1;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, fire, time, sky, ground, from } = read,
-    { kinds } = known;
+    { kinds } = known,
+    DIRT = Object.keys(kinds).find((n) => kinds[n].flows && kinds[n].mat === truth.ground.mat);
   const mat = (o) => truth.mats[kinds[o.kind].mat],
     /* 물뿐인 것 · 물에 뜬 것(국, 묽은 반죽). 둘 다 물이 있는 동안 끓는 온도에 머문다. 물뿐인 것은 준 만큼 없어지고, 국은 건더기가 남는다 */ pure = (o) => things.mix(o).sap > 0.99 && kinds[o.kind].flows,
     soupy = (o) => !pure(o) && things.visc(o.k) !== undefined;
@@ -123,7 +125,7 @@ export const make = (read, submit, truth, known) => {
       const o = things.of(b.k),
         kg = sweats(from.blood.now(b.k).heat) * from.burn.rind(b.k).A * T,
         full = things.sips(b.k);
-      if (kg > 1e-6) ((w) => submit([['things.turn', b.k, { wet: w / full, of: { [from.flesh.lives().sap]: -w } }], /* 다 못 묻는 땀은 흘러내린다 */ ...(kg - w > 1e-9 ? [['things.turn', b.k, { of: { [from.flesh.lives().sap]: w - kg } }, truth.why.body]] : [])], b.k))(Math.min((1 - (o.s.wet ?? 0)) * full, kg));
+      if (kg > 1e-6) ((w) => submit([['things.turn', b.k, { wet: w / full, of: { [from.flesh.lives().sap]: -w, [from.flesh.lives().store]: DIRT ? -OIL * kg : 0 } }], /* 땀에 섞여 나온 기름은 물이 마른 뒤에도 살에 남는다 */ ...(DIRT ? [['things.gain', { kind: DIRT, n: OIL * kg, s: {}, of: { [from.flesh.lives().store]: 1 } }, { smear: b.k }]] : []), /* 다 못 묻는 땀은 흘러내린다 */ ...(kg - w > 1e-9 ? [['things.turn', b.k, { of: { [from.flesh.lives().sap]: w - kg } }, truth.why.body]] : [])], b.k))(Math.min((1 - (o.s.wet ?? 0)) * full, kg));
     }
     /* 놓인 것 모두다. 담긴 것은 그릇과 함께, 삼킨 것은 몸의 속과 함께 센다. 타는 것과 타는 그릇의 것은 저마다다 */ const root = (o) => (o.at.gut !== undefined ? null : o.at.in === undefined || fire.of(o.k) || fire.of(o.at.in) ? o.k : root(things.of(o.at.in))),
       fast = new Set(live.map((b) => b.k)),
@@ -282,8 +284,8 @@ export const make = (read, submit, truth, known) => {
         still = (m) => sum(on.slice(m).map((x) => from.cloak.LAYER + 2 * from.bonds.half(x.o.k))),
         ways = [['open', Math.max(0, s.open - palm)], ['soil', s.soil.S], ...T.flatMap((x) => (things.of(x.k).at.hand?.includes(b.k) ? [] : [[x.k, x.S]]))].filter((x) => x[1] > 1e-6),
         all = sum(ways.map((x) => x[1])),
-        /* 안쪽 것의 김은 바깥 것들을 지나 나간다 */ dries = (k, S, out) => {
-          const w = from.face.water(k);
+        /* 안쪽 것의 김은 바깥 것들을 지나 나간다. 바깥 것이 젖었으면 그 틈의 공기는 벌써 김으로 차 있어 안쪽은 마르지 않는다: 같은 물이 두 겉에서 따로 나가지 않는다 */ dries = (k, S, out, m) => {
+          const w = on.slice(m).some((n) => n.o.s.wet > 0) ? null : from.face.water(k);
           return w ? { src: [[things.of(k), w.what]], by: [from.face.leaves(k, sec, 1, { A: S, hc: 1 / (1 / s.hc + out), air: s.air, lifts: out > 0 ? false : undefined }, w)], ...(w.kg > 1e-6 ? { stay: [{ at: 100, J: w.kg * latent(100), in: 0, boils: 1 }] } : {}) } : {};
         };
       N[i].out = new Map();
@@ -291,7 +293,7 @@ export const make = (read, submit, truth, known) => {
       for (const [to, S] of ways) {
         let at = i,
           R = N[i].Ri;
-        /* 겉옷 밖으로 드러난 데로만 마른다. 살갗의 땀도 */ if (to === 'open') Object.assign(N[i], dries(b.k, S, still(0)));
+        /* 겉옷 밖으로 드러난 데로만 마른다. 살갗의 땀도 */ if (to === 'open') Object.assign(N[i], dries(b.k, S, still(0), 0));
         on.forEach((n, m) => {
           const h = from.bonds.half(n.o.k);
           L.push({ i: at, j: N.length, G: S / (R + from.cloak.LAYER * (1 - (n.o.s.wet ?? 0)) + h), S, touch: 1 });
@@ -299,7 +301,7 @@ export const make = (read, submit, truth, known) => {
           R = h;
           n.parts?.push([at, S / all]);
           N.push({ o: n.o, inner: 1, piece: 1, ...(n.parts ? {} : { fix: 1 }), T: n.T, C: Math.max(1, (n.C * S) / all), A: 0, Ri: h, air: s.air, hc: s.hc });
-          if (to === 'open') Object.assign(N[at], dries(n.o.k, S, still(m + 1)));
+          if (to === 'open') Object.assign(N[at], dries(n.o.k, S, still(m + 1), m + 1));
         });
         N[i].out.set(to, at);
         if (to === 'open') Object.assign(N[at], { A: S, sky: s.W + s.Q, self: s.self });

@@ -1,4 +1,4 @@
-// 몸이 산다. 60초마다 허기 · 목마름 · 졸림 · 때가 흐르고, 먹은 것이 삭고, 누워 쉬다 졸리면 잠든다. 추위와 젖음은 chill 과 wet 이 센다
+// 몸이 산다. 60초마다 허기 · 목마름 · 졸림이 흐르고, 먹은 것이 삭고, 누워 쉬다 졸리면 잠든다. 추위와 젖음은 chill 과 wet 이 센다
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
   read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'things.mix', 'things.own', 'things.damp', 'things.form', 'bodies.all', 'bodies.meat', 'time.now', 'from.see', 'from.under', 'from.flesh', 'from.blood', 'from.feels'],
@@ -99,7 +99,6 @@ export const make = (read, submit, truth) => {
           /* 고단함은 태운 만큼 쌓이고, 앉거나 누워 쉬면 풀리고, 자면 더 빨리 풀린다. 널 의자에서 0.05, 무른 자리에서 0.09. 잠정 */ tired: sl ? -0.172 * deep : up.tired / m - 0.09 * ease * rested,
           sleepy: drift(b.g.sleepy, sl, b.age) * (sl ? deep : 1),
           sore: e < 1 && !b.feet ? part * (ACHE / 60) * (1 / e - 1) - (1 - part) * EASE.soft * g.sore : -g.sore * (act ? EASE.act : EASE.soft),
-          dirt: sl ? 0 : act ? 0.09 : 0.03,
         };
         for (const n in d) d[n] = cl(d[n] * m, -g[n], 100 - g[n]);
         /* 삭은 것은 몸이 되고, 태운 것은 숨으로, 남는 물과 찌꺼기는 오줌으로, 안 삭은 것은 똥으로 간다. 들고 난 무게가 맞는다 */ const solid = sum(Object.values(rest)),

@@ -262,10 +262,9 @@ test('자료에 없던 낟알도 빻아 이겨 구우면 익은 덩이가 된다
     [flat, thick] = [bake(0.012), bake(0.024)];
   ok.ok(flat.set > 0.6 && thick.set < flat.set - 0.2 && thick.brown > 1, JSON.stringify([flat, thick]));
 });
-test('쪼갠 것 · 꼰 것 · 벤 것 · 빤 것 · 벼린 것도 이름만 다르면 같다', LAST, () => {
+test('쪼갠 것 · 꼰 것 · 벤 것 · 벼린 것도 이름만 다르면 같다', LAST, () => {
   works('sky', [{ kind: '통나무', at: { p: [0, 0, 0] } }], '통나무', { split: 5e5 })();
   works('brook', [{ kind: '억새', at: { p: [0, 0, 0] } }], '억새', { rub: 1e6 })();
-  works('brook', [{ kind: '대야', at: { p: [0, 0, 0] } }, { kind: '옷', at: { in: 0 }, marks: { soil: 1 } }, { kind: '개울물', n: 1, at: { in: 0 } }, { kind: '재', n: 0.1, at: { in: 0 } }], '옷', { rub: 1e5 })();
 });
 test('젖은 재료와 마른 재료에서 나온 것의 마른 무게가 같다', LAST, () => {});
 test('두 풀의 성질을 맞바꾸면 자란 만큼도 맞바뀌고, 볕 · 물 · 추위 · 거름은 모든 풀에 든다', GROW, () => {});

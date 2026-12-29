@@ -37,7 +37,7 @@ export const make = (read, submit, truth, known) => {
     return Math.min(1, ((f.stale ?? 0) + (T * W) / (a.V * BREATH)) / (1 + (T * a.Q) / a.V));
   };
   const slump = (o) => {
-    if (joins.of(o.k).length || !things.still(o.k) || things.kept(o.k).length) return [];
+    if (joins.of(o.k).length || !things.still(o.k) || things.kept(o.k).some((x) => x.at.smear === undefined)) return [];
     const m = mat(o),
       M = things.mix(o),
       f = things.form(o.k),

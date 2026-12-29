@@ -125,7 +125,7 @@ export const make = ({ things, bodies, blocks, time, ground, knots }) => {
       /* 속에 든 것은 그릇의 자리로 가리킨다 */ const q = o.at.in !== undefined ? w0 : things.at(o.k, t).p,
         d = Math.min(far(q), o.at.in !== undefined ? 1e9 : far(mark(o.k, t)));
       if (d <= HAND && alike(o, w) && (o.at.in === undefined || w.like !== undefined)) L.push({ k: o.k, p: q, d, of });
-      for (const i of things.kept(o.k)) if (i.at.gut === undefined && !things.still(i.k) && (i.at.in === undefined || things.open(o.k))) look(i, o.at.in === undefined ? o.k : of, q);
+      for (const i of things.kept(o.k)) if (i.at.gut === undefined && i.at.smear === undefined && !things.still(i.k) && (i.at.in === undefined || things.open(o.k))) look(i, o.at.in === undefined ? o.k : of, q);
     };
     for (const o of things.near(p, 0.8, t)) look(o, o.k, o.k);
     /* 같은 거리면 자리와 모습의 차례로. 번호가 가르지 않는다 */ const by = (o) => JSON.stringify([o.p, things.of(o.k).s, things.of(o.k).n]);

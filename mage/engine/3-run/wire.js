@@ -59,6 +59,7 @@ import { make as feelsOf } from '../1-world/2-from/feels.js';
 import { make as sunkOf } from '../1-world/2-from/sunk.js';
 import { make as edgeOf } from '../1-world/2-from/edge.js';
 import { make as faceOf } from '../1-world/2-from/face.js';
+import { make as smearsOf } from '../1-world/2-from/smears.js';
 import { make as soakOf } from '../1-world/2-from/soak.js';
 import { make as fallsOf } from '../1-world/2-from/falls.js';
 // 병과 짐승:
@@ -125,7 +126,8 @@ export const wire = (land, { seed, strict }) => {
       return { v, dir: v > 1e-9 ? a.map((x) => x / v) : w.dir };
     },
     light = lightOf({ things: T, time: own.time.read, sky: own.sky.read, covers, between: amid, glowing: burn.glowing }),
-    flesh = fleshOf({ things: T, bodies: own.bodies.read, time: own.time.read, clear, truth, known }),
+    smears = smearsOf({ things: T, truth, known }),
+    flesh = fleshOf({ things: T, bodies: own.bodies.read, time: own.time.read, clear, smears, truth, known }),
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
     mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds, sunk: sunk.sunk, light, truth, known }),
     blood = bloodOf({ things: T, burn }),
@@ -145,7 +147,7 @@ export const wire = (land, { seed, strict }) => {
     soak = soakOf({ things: T, bodies: own.bodies.read, burn, truth, known }),
     face = faceOf({ things: T, bodies: own.bodies.read, growth: own.growth.read, time: own.time.read, sky: own.sky.read, breeze, bonds, mantle, soak, sunk, room, truth, known }),
     falls = fallsOf({ things: T, bodies: own.bodies.read, soak, time: own.time.read, truth, known }),
-    turns = turnsOf({ things: T, soak, truth, known }),
+    turns = turnsOf({ things: T, truth, known }),
     glide = glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, /* 선 몸은 발로 섰다 */ afloat: (k, p) => T.pose(k) !== 'stand' && p[1] <= (float.at(k, p) ?? -Infinity) + 0.2, currents, time: own.time.read }),
     works = worksOf({ things: T, time: own.time.read, turns, bath: sunk.bath, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), hold, truth, known }),
     rise = riseOf({ things: T, bodies: own.bodies.read, kinds: known.kinds, truth, time: own.time.read, up, glide }),
@@ -209,6 +211,7 @@ export const wire = (land, { seed, strict }) => {
       jolt: hold.jolt,
       named: hold.named,
       burden: hold.burden,
+      weighs: hold.weighs,
       mass: hold.mass,
       scene: motion.scene,
       flocks: motion.flocks,
@@ -277,6 +280,7 @@ export const wire = (land, { seed, strict }) => {
       sea: sunk.pool,
       deep: sunk.deep,
       soak,
+      smears,
       face,
       blood,
       flesh,

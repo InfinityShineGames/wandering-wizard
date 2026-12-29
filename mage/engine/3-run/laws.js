@@ -48,6 +48,7 @@ import * as twist from '../2-law/twist.js';
 import * as bake from '../2-law/bake.js';
 import * as rot from '../2-law/rot.js';
 import * as grow from '../2-law/grow.js';
+import * as smear from '../2-law/smear.js';
 import * as wear from '../2-law/wear.js';
 // 병과 짐승:
 // 몸짓의 이름 → 법칙. 잇기는 쥐기 · 대기 · 감기 · 붙이기, 끊기는 놓기 · 떼기의 방식이 있다
@@ -80,6 +81,7 @@ export const SLOW = [
   /* 떠서 버틴 일을 먼저 센다. 힘이 다한 몸은 그 분에 물이 데려가고(drift), 태운 것은 그 분의 몸이 읽는다(live) */ ['swim', swim],
   ['drift', drift],
   ['wet', wet],
+  /* 젖은 만큼 묻는다 */ ['smear', smear],
   // 바람과 받침:
   ['strain', strain],
   ['blow', blow],
@@ -122,6 +124,7 @@ export const REACT = [
   // 물과 불:
   ['tip', tip],
   ['puddle', puddle],
+  ['smear', smear],
   ['burn', burn],
   /* 살을 다시 세기 앞에: 다시 세면 오른 만큼이 지워진다 */ ['reflex', reflex],
   ['sear', sear],

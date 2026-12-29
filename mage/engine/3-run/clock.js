@@ -18,7 +18,8 @@ export const make = (W, minds, { strict } = {}) => {
     now = own.time.read.now,
     tell = own.bodies.do,
     walk = walker({ own, go: acts.go, lift: from.lift, floors: from.floors }),
-    treads = on.find((L) => L.tread);
+    treads = on.find((L) => L.tread),
+    steps = on.find((L) => L.step);
   const law = (c) => {
     const L = acts[lawOf(c.act)];
     if (!L) throw new Error('모르는 몸짓 ' + JSON.stringify(c.act));
@@ -393,6 +394,7 @@ export const make = (W, minds, { strict } = {}) => {
       const a = T.of(k)?.at;
       if (a?.falls && a.end <= t) lands.land(k);
     }
+    for (const [k, i, p] of walk.treads()) if (T.of(k)?.at.way && T.of(i)) steps.step(k, i, p);
     /* 밟은 것이 무너지면 걷던 몸도 거기서 떨어진다 */ for (const [k, i, p] of walk.upon())
       if (T.of(k)?.at.way && T.of(i) && treads.tread(k, i, p)) {
         walk.stop(k);

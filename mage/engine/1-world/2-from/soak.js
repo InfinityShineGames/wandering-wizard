@@ -9,8 +9,6 @@ export const make = ({ things, bodies, burn, truth, known }) => {
   };
   return {
     leaks,
-    // 겉과 틈에 더 머금을 수 있는 물(kg). 이기고 빨아 물이 골고루 닿은 것은 때가 아니라 자리가 정한다
-    room: (k) => Math.max(0, 1 - (things.of(k).s.wet ?? 0)) * things.sips(k),
     // sec 초 동안. part 겉의 얼마가 닿았나(0 ~ 1) → { film 겉과 틈에 머금을 물, flesh 빠졌던 속에 도로 품을 물, steam 닿은 데가 100도까지 식으며 김으로 만들 물 }
     takes: (k, sec, part = 1) => {
       const o = things.of(k),

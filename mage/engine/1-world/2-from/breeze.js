@@ -117,7 +117,7 @@ export const make = ({ blocks, rev, sky, things, time, ground, pass, fill, alike
       a = things.at(k, t).p,
       f = things.form(k);
     let by = k;
-    for (let o = things.of(by); !o.at.way && !o.at.p; o = things.of(by)) by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? o.at.on ?? o.at.in ?? o.at.hung ?? o.at.gut ?? o.at.twig;
+    for (let o = things.of(by); !o.at.way && !o.at.p; o = things.of(by)) by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? o.at.on ?? o.at.in ?? o.at.hung ?? o.at.gut ?? o.at.twig ?? o.at.smear;
     return wind([a[0], a[1] + (f.lo[1] + f.hi[1]) / 2, a[2]], { k, ...(things.of(by).at.way ? { go: things.at(by, t + 1).p.map((x, i) => x - things.at(by, t).p[i]) } : {}) });
   };
   return { wind, on };

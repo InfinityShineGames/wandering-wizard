@@ -397,11 +397,11 @@ test('움직이는 것에는 그만큼 바람이 스친다: 든 불은 뛰면 �
     set(w, w.find('가지').k, 500);
     w.own.fire.do.light({ k: w.find('가지').k, t: w.own.time.read.now() });
     w.run(sec);
-    return [w.find('가지')?.s.burnt ?? 1, 1 - w.find('옷').s.wet];
+    return [w.find('가지')?.s.burnt ?? 1, -w.out()['마름']];
   };
   const L = [0, 0.3, 1].map((v) => run(v));
   /* 불꽃은 제가 끌어올리는 바람보다 센 바람이라야 더 세다. 걷는 만큼으로는 그대로다 */ order([L[2][0], L[0][0]], 0.005, '탄 몫');
-  order(L.map((x) => x[1]).reverse(), 0.01, '마른 몫');
+  /* 뛰는 이는 땀이 옷을 도로 적시므로 옷에 남은 물이 아니라 공기로 간 물을 잰다 */ order(L.map((x) => x[1]).reverse(), 0.05, '마른 물');
 });
 test('밑의 땅이 꺼지면 닿은 데가 준다. 저장해 이어도 같다', () => {
   const w = bed({ clad: [], air: 14 }),
