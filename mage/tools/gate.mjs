@@ -298,14 +298,14 @@ try {
     /* 올리는 문의 법칙 쪽만 본다. 합치는 문은 merge.test.mjs 가 어겨 본다 */ const mine = must(git('rev-parse', 'HEAD')),
       ask = () => spawnSync('node', ['tools/laws.mjs', 'push'], { cwd: M, encoding: 'utf8', input: `refs/heads/work ${mine} refs/heads/main ${from}\n` }),
       as = (r) => ({ ok: r.status === 0, out: (r.stdout ?? '') + (r.stderr ?? '') }),
-      P = JSON.parse(read('run/pulse.json')),
-      keep = JSON.stringify(P);
-    write('run/pulse.json', JSON.stringify({ ...P, reviews: P.reviews.map((o) => ({ ...o, at: from })) }));
+      told = (at) => ({ n: 999, at, start: Date.now(), back: Date.now(), told: Date.now() });
+    fs.mkdirSync(M + '/run', { recursive: true });
+    write('run/pulse.json', JSON.stringify({ reviews: [told(from)] }));
     block('검토해 보고하지 않은 엔진을 main 에 올린다', as(ask()), '보고까지 한 것이 아니다');
-    write('run/pulse.json', JSON.stringify({ ...P, reviews: [...P.reviews, { n: 999, at: mine, start: Date.now(), back: Date.now(), told: Date.now() }] }));
+    write('run/pulse.json', JSON.stringify({ reviews: [told(mine)] }));
     const r = as(ask());
     pass('검토해 보고한 엔진은 덜 선 큰 법칙이 있어도 올라가고, 덜 끝난 것을 보인다', { ok: r.ok && r.out.includes('덜 끝난 것'), out: r.out });
-    write('run/pulse.json', keep);
+    fs.rmSync(M + '/run/pulse.json');
   }
   pass('다른 가지에는 올라간다', git('push', '-q', 'up', 'HEAD:refs/heads/work'));
   {
