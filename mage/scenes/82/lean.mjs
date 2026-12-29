@@ -1,0 +1,10 @@
+// 발이 재는 기울기와 버티나를 바로 묻는다: 박힌 기운 널(다리 넷)과 층계. node scenes/82/lean.mjs
+import { yard, one, live } from '../../engine/test/yard.js';
+const legs = (L) => L.map(([x, y, z]) => ({ rod: [[x, y, z], [x, -1, z]], r: 0.05 }));
+const world = (parts, p, wet) => live(yard('sky', { kinds: { 틀: [{ mat: '나무', parts }, {}] }, first: [{ kind: '틀', at: { p: [0, 0, 0] }, s: wet ? { wet } : {} }], people: [one(1, p)] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 999 }]] } });
+const ask = (parts, p, wet = 0) => { const w = world(parts, p, wet), T = w.own.things.read, k = w.k(1), q = () => T.at(k, w.own.time.read.now()).p, g = w.bench.from?.glide; const a = q(); const f = g?.foot(k); w.run(20); const b = q(); return `기움 ${f ? f.up.map((v) => v.toFixed(2)).join() + ' 문질림 ' + f.mu.toFixed(2) : '?'} 간 거리 ${Math.hypot(b[0] - a[0], b[2] - a[2]).toFixed(2)} 내려감 ${(a[1] - b[1]).toFixed(2)}`; };
+const ramp = (deg) => { const s = Math.tan((deg * Math.PI) / 180), c = Math.cos((deg * Math.PI) / 180), y0 = 1.5 * s * c + 0.05; return { s, y0, L: 1.5 * c, parts: [{ plate: [0, y0, 0], u: [0, s * c, c], v: [1, 0, 0], a: 1.5, b: 1, th: 0.01 }, ...legs([-0.9, 0.9].flatMap((x) => [-1, 1].map((z) => [x, y0 + z * s - 0.03, z])))] }; };
+for (const deg of [20, 28, 35, 50]) for (const wet of [0, 1]) { const R = ramp(deg); console.log('비탈', deg, wet ? '젖음' : '마름'); for (const [n, z] of [['가운데', 0], ['꼭대기 5cm', R.L - 0.05], ['꼭대기 0.5mm', R.L - 0.0005], ['밑 5cm', -R.L + 0.05]]) console.log('   ', n, ask(R.parts, [0, R.y0 + z * R.s + 0.012 / Math.cos((deg * Math.PI) / 180), z], wet)); }
+const stairs = (r, t) => Array.from({ length: Math.round(2.4 / t) }, (_, i) => { const h = (0.05 + r * i) / 2; return { block: [0, h, -1.2 + t * (i + 0.5)], h: [1, h, t / 2] }; });
+for (const [r, t] of [[0.01, 0.3], [0.1, 0.3], [0.1, 0.1], [0.02, 0.02], [0.01, 0.01]]) { const i = Math.floor(1.2 / t); for (const wet of [0, 1]) console.log('층계', r, t, wet ? '젖음' : '마름', [0.05, 0.5, 0.95].map((f) => ask(stairs(r, t), [0, 0.05 + r * i, -1.2 + t * (i + f)], wet)).join(' | ')); }
+process.exit();
