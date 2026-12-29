@@ -297,7 +297,7 @@ export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸
     }
     return out;
   };
-  return { K, B, IN, WEAR, heavens, size, groups, trial, tell, crest, turn, hand, soaks };
+  return { K, B, IN, WEAR, folk, heavens, size, groups, trial, tell, crest, turn, hand, soaks };
 };
 // 여러 날을 산 것을 겪은 하늘 몇으로 줄인다. 하늘의 칸마다의 무게는 그 칸이 다를 때 몸에 얼마나 다르더라에서 센다(weigh)
 // 가장 다른 것끼리 골라 놓고 저마다 가까운 데에 모은다. { skies [{ sky, runs 몇 시간 }], weigh, days 살아 본 날들의 시간마다 몇째 하늘, body 맨몸의 줄, near 하늘마다 가장 그 하늘다운 때 }
@@ -571,7 +571,7 @@ export const work = (Q, S, A, near) => {
       const x = { b: i, worn: 1 },
         old = was.find((o) => same(o.x) === same(x))?.R ?? [],
         L = [...old];
-      for (let k = old.length; k < old.length + WORN[1] && !settled(L, WORN[0]); k++) {
+      for (let k = old.length; k < old.length + WORN[Object.keys(R.folk).length ? 0 : 1] && !settled(L, WORN[0]); k++) {
         const o = { a: { ...me(k), clad: [] }, air: A.hour(k), pose: 'sit', step: 300, fine: 1, sec: HOUR + LONG },
           T = R.trial({ ...o, b, put: { on: 1 }, leave: HOUR }),
           alone = base(o);
@@ -614,7 +614,7 @@ export const work = (Q, S, A, near) => {
         return { stay: from, l: R.tell(alone, T, on), turn: T.away > from || T.away === undefined ? R.turn(alone, T, T.away ?? NIGHT, from) : [], late: G.away === undefined ? R.tell(alone, G, from + LONG, from) : [], dead: T.at(-1)[1].dead, ...(pose === 'lie' ? nap(T) : {}) };
       });
     /* 몸에 닿은 채로도 있어 본다. 아무 일이 없어도 겪은 것이다. 입고 사는 것이면 입은 것과 맨몸도 견준다 */ stay({ gap: 0 }, 'sit', { gap: 0 }, HOUR);
-    if (R.WEAR.some((q) => q.kind === b.like)) wears();
+    /* 딴 몸은 성한 것을 하루의 시간만큼만 입어 본다 */ if (R.WEAR.some((q) => q.kind === b.like) && (!Object.keys(R.folk).length || b.as === '처음')) wears();
     for (let gap = 0.4; gap < 7; gap *= 2) {
       const r = stay({ gap }, 'sit', { gap }, HOUR);
       /* 아무것도 안 느껴지는 데까지 */ if (r && !r.turn.length && !r.l.some((x) => Math.abs(total(x)) >= FEEL)) break;
