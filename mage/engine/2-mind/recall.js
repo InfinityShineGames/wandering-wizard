@@ -54,10 +54,10 @@ export const make = (C, M, X) => {
   /* 그 자세로 있으면 하루 가운데 가장 나은 때에 분마다 풀리는 만큼 */
   const best = (m, pose, g) => kept(m, pose + g, () => Math.max(...HOURS.map((h) => -(bare(m, pose, A.hour(h))[g] ?? 0) / 60)), 'heal');
   /* 겪어 고친 것이 물려받은 것을 덮는다. m.know { 무엇: { 느낌: 하나마다 달라지는 만큼 } }. 고칠 때마다 m.kv 가 오른다 */
-  const mine = (m, key, from, f = (e) => e) => {
+  const mine = (m, key, from, f = (e) => e, slot = key) => {
     const L = shelf(m).L;
-    if (!L.has(key)) L.set(key, m.know[key] ? f({ ...(from() ?? {}), ...m.know[key] }) : from());
-    return L.get(key);
+    if (!L.has(slot)) L.set(slot, m.know[key] ? f({ ...(from() ?? {}), ...m.know[key] }) : from());
+    return L.get(slot);
   };
   /* 앎이 그대로인 동안은 한 번만 센다. 칸마다 따로 둔다 */
   const kept = (m, key, f, on = 'K') => {
@@ -88,10 +88,11 @@ export const make = (C, M, X) => {
   };
   /* 그것에 대해 믿는 것: 겪어 본 것이면 겪어 고친 것이 물려받은 것(lived)을 덮고, 아니면 닮은 것(f)에서 온다 */
   const held = (m, i, key, f, lived, fin = (e) => e) => {
-    if (A.base(i) === i) return mine(m, key, lived, fin);
+    /* 덕을 돌리는 열쇠(key)는 많고 적음을 안 가르지만 물려받은 것과 닮은 만큼은 가른다. 한 칸에 두면 먼저 물은 것의 값이 남아, 저장해 이은 세계와 갈라진다 */ const slot = A.same(i) === i ? key : key + ' @' + i;
+    if (A.base(i) === i) return mine(m, key, lived, fin, slot);
     const L = shelf(m).L;
-    if (!L.has(key)) L.set(key, fin(like(m, i, f, key).e));
-    return L.get(key);
+    if (!L.has(slot)) L.set(slot, fin(like(m, i, f, key).e));
+    return L.get(slot);
   };
   const KINDS = 'nucoeb';
   /* 덕을 돌릴 열쇠 하나를 한 만큼은 무엇을 얼마나 한 것인가 [[열쇠, 몫], …]. 겪어 본 것이 아닌 것을 한 만큼은, 닮은 만큼은 가장 닮은 겪은 것을 한 것이기도 하다. 내다본 대로 되면 겪은 것의 앎이 굳고, 다르게 되면 덜 겪어 본 그 모습이 탓을 진다 */

@@ -255,8 +255,9 @@ export const make = (C, M, X, R) => {
           { know, seen } = credit(L, g0, now, o);
         looked.set(m, { t: m.t, from: e.t, was: g0, now, L, know, jolt, ...(also ? { also: looked.get(m) } : {}) });
         for (const [key, g, x] of know) m.know[key] = { ...m.know[key], [g]: Math.round(x * 100) / 100 };
+        /* 한 번으로 치는 만큼(one)도 달라지던 폭(recall 의 breadth)이 읽는다. 믿음이 그대로여도 그것이 달라지면 다시 센다 */ const grew = Object.keys(seen).some((key) => m.seen[key]?.one !== seen[key].one);
         for (const key in seen) m.seen[key] = { ...seen[key], t: m.t };
-        if (know.length) m.kv++;
+        if (know.length || grew) m.kv++;
       };
     let settled = 0;
     /* 달라진 때에 있던 것만 까닭이 된다. 앞서 느낀 뒤로 한 칸을 넘게 달라졌으면 어림이 아니라 그사이에 온 것이므로, 거기까지는 거기까지 한 것으로 먼저 돌아보고, 온 것은 그사이에 한 것으로 따로 센다. 한 번에 한 것(삼킨 것)은 한참 뒤에도 오므로 함께 남는다. 한 칸씩 넘어간 것은 언제 왔는지 모르므로 그대로 이어 센다 */ for (const e of [...m.ep.L]) {
