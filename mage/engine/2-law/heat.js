@@ -79,6 +79,7 @@ export const make = (read, submit, truth, known) => {
       heat: x,
       T: L.length > 1 ? sum(L.map((y, i) => c[i] * y.s.heat)) / C : o.s.heat,
       C,
+      w,
       A: w.open,
       Ri,
       hc: w.hc,
@@ -175,7 +176,7 @@ export const make = (read, submit, truth, known) => {
         for (const y of n.L) {
           const w = !dressed && from.face.water(y.k);
           if (!w) continue;
-          const f = from.face.face(y.k),
+          const f = from.face.face(y.k, y === o && things.still(k) ? n.w : undefined),
             /* 데워진 데는 제 넓이만큼 */ q = y === o && n.rest ? n.A / Math.max(1e-9, all) : 1;
           n.src.push([y, w.what]);
           (n.by ??= []).push(from.face.leaves(y.k, T, q, f, w));

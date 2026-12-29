@@ -117,14 +117,14 @@ export const make = (read, submit, truth, known) => {
   };
   // 펴면 얼마나 넓은가(m²). 속에 무엇이 든 것과 몸은 펴지지 않는다
   const spread = (x) => (bodies.of(x.k) || x.flows || things.in(x.k).length ? 0 : sheet((things.form(x.k).bulk / 1000) * (known.kinds[x.o.kind].fill ?? x.o.shape?.[0].fill ?? things.form(x.k).parts[0].fill ?? 1), matOf(x.k)));
-  // 몸에 댄다. 선 몸이면 어깨로 간다: 감기면 걸쳐지고, 어깨보다 넓으면 버티는 만큼 지고, 아니면 흘러내린다. 누운 몸이면 그 위에 얹힌다
+  // 몸에 댄다. 누운 몸이 아니면(엎드려 헤엄치는 몸도) 어깨로 간다: 감기면 걸쳐지고, 어깨보다 넓으면 버티는 만큼 지고, 아니면 흘러내린다. 누운 몸이면 그 위에 얹힌다
   const onto = (g, who, x, q) => {
     const b = bodies.of(q),
       w = things.at(q, now()),
       F = things.form(q),
       top = [w.p[0], w.p[1] + F.hi[1], w.p[2]],
       r = F.parts[0].r;
-    if (!['stand', 'sit', 'kneel'].includes(things.pose(q))) {
+    if (things.pose(q) === 'lie') {
       const p = from.can(who, top, { k: q }) ? free(x, top, top, g.to.q) : null;
       return p && { at: p, p };
     }

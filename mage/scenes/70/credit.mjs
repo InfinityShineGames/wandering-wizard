@@ -1,15 +1,18 @@
-// 검토 70: 크게 놀란 것의 탓. 정말 까닭인 찬물도 짧게 있으면 못 배우나. credit 을 고치기 앞(stray / k)과 나란히
-import fs from 'node:fs';
+// 검토 70의 4: 짧고 크게 온 것의 탓. 정말 까닭인 것 곁에 짧게 있어도 배우나. 거듭 겪으며 「다음에 그만큼 있으면 이만큼 나빠지리라」가 어떻게 가나
+//   앞에 적힌 값: 불 곁 10초에 다침 30이면 앞 판 8.57, 그 뒤 0.06
+//   짝: 늘 입던 옷(백 번 겪은 것)은 그대로여야 한다. 느낌이 안 달라졌으면(0 → 0) 아무것도 안 배워야 한다
+// (고치기 앞의 셈을 글자 바꿔치기로 불러오던 것은 뺐다: credit 이 딴 파일을 불러와 data: 주소로는 못 읽고, 바꿔치던 줄도 이제 없다)
 import { credit } from '../../engine/2-mind/credit.js';
-const src = fs.readFileSync(new URL('../../engine/2-mind/credit.js', import.meta.url), 'utf8').replace('s + u, stray);', 's + u, stray / k);');
-const old = (await import('data:text/javascript,' + encodeURIComponent(src))).credit;
-const o = (h) => ({ h, idle: { cold: [6, 6] }, doubt: 0.6 });
-for (const [name, f] of [['지금', credit], ['고치기 앞', old]]) for (const [what, h, off] of [['찬물에 9초, 추위 22.8', 9 / 3600, 22.8], ['찬물에 36초, 추위 22.8', 36 / 3600, 22.8], ['불에 3초, 뎀 30', 3 / 3600, 30], ['찬물에 5분, 추위 40', 1 / 12, 40]]) {
-  let b = 0, n = {}, L = [];
+const o = (h, g) => ({ h, idle: { [g]: g === 'hurt' ? [0, 0] : [6, 6] }, doubt: 0.6 });
+for (const [what, key, g, h, off] of [['불 곁 10초, 다침 30', '불', 'hurt', 10 / 3600, 30], ['불에 3초, 뎀 30', '불', 'hurt', 3 / 3600, 30], ['찬물에 9초, 추위 22.8', '물', 'cold', 9 / 3600, 22.8], ['찬물에 36초, 추위 22.8', '물', 'cold', 36 / 3600, 22.8], ['찬물에 5분, 추위 40', '물', 'cold', 1 / 12, 40], ['짝: 불 곁 10초, 아무 일 없음', '불', 'hurt', 10 / 3600, 0]]) {
+  let b = 0, n = {}, cloth = 0;
+  const L = [];
   for (let i = 0; i < 12; i++) {
-    const r = f([{ key: '물', x: h, b: { cold: b }, one: 1, n }, { key: '옷', x: h, b: { cold: 0 }, one: 1, n: {}, held: 100 }], { cold: 0 }, { cold: off }, o(h));
-    b = r.know.find(([k]) => k === '물')?.[2] ?? b; n = r.seen['물'].n;
+    const r = credit([{ key, x: h, b: { [g]: b }, one: 1, n }, { key: '옷', x: h, b: { [g]: cloth }, one: 1, n: {}, held: 100 }], { [g]: 0 }, { [g]: off }, o(h, g));
+    b = r.know.find(([k]) => k === key)?.[2] ?? b;
+    cloth = r.know.find(([k]) => k === '옷')?.[2] ?? cloth;
+    n = r.seen[key].n;
     L.push((b * h).toFixed(2));
   }
-  console.log(name, '|', what, '| 다음에 그만큼 있으면 이만큼 나빠지리라:', L.join(' '));
+  console.log(what, '| 다음에 그만큼 있으면 이만큼 나빠지리라:', L.join(' '), '| 옷은', (cloth * h).toFixed(2));
 }

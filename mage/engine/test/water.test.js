@@ -180,7 +180,7 @@ test('기둥에 매인 채 뜬 통나무도 물에 밀려 돈다. 물이 빠를�
       [a, o, r] = ['기둥', '통나무', '끈'].map((k) => w.find(k)),
       /* 두 끝 가운데 기둥에 가까운 데 */ end = (z) => w.T.at(o.k, 0).p[0] + z,
       h = -0.2;
-    w.bench.sub.submit([['things.move', r.k, 1, r.at, { hung: a.k, on: a.k, p: [0.06, h, 0] }], ['joins.tie', { a: a.k, pa: [0.06, h, 0], b: o.k, pb: [0, 0.1, end(1.42) < end(-1.42) ? 1.42 : -1.42], by: { k: r.k, turns: 6 }, firm: 0.7 }]], 0);
+    w.bench.sub.submit([['things.move', r.k, 1, r.at, { hung: a.k, on: a.k, p: [0.06, h, 0] }], ['joins.tie', { a: a.k, pa: [0.06, h, 0], b: o.k, pb: [0, 0.1, end(1.42) < end(-1.42) ? 1.42 : -1.42], by: { k: r.k, turns: 6, pull: 168 } }]], 0);
     w.run(300);
     const b = w.T.boxes(o.k, w.own.time.read.now())[0],
       long = [b.u, b.v, b.w][b.h.indexOf(Math.max(...b.h))];

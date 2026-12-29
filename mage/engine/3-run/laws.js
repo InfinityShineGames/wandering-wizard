@@ -77,6 +77,7 @@ export const SLOW = [
   // 땅의 물:
   ['flow', flow],
   ['leak', leak],
+  /* 떠서 버틴 일을 먼저 센다. 힘이 다한 몸은 그 분에 물이 데려가고(drift), 태운 것은 그 분의 몸이 읽는다(live) */ ['swim', swim],
   ['drift', drift],
   ['wet', wet],
   // 바람과 받침:
@@ -99,7 +100,6 @@ export const SLOW = [
   // 물과 불: 몸이 식고 데고 젖는다
   ['chill', chill],
   ['slip', slip],
-  ['swim', swim],
   ['breath', breath],
   ['skin', skin],
   // 병과 짐승:
@@ -108,6 +108,7 @@ export const SLOW = [
 export const REACT = [
   ['slack', slack],
   ['fall', fall],
+  ['swim', swim],
   ['breath', breath],
   // 말과 사이:
   ['deed', deed],

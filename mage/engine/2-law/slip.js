@@ -45,7 +45,7 @@ export const make = (read, submit) => {
       const t = time.now();
       for (const b of bodies.all()) {
         const o = things.of(b.k);
-        /* 들렸거나 업혔거나 떨어지거나 떠 있으면 딛는 데가 없다 */ if (!b.alive || !(o.at.p || o.at.way) || o.at.hand || o.at.back !== undefined || o.at.falls || o.at.way?.falls || o.at.floats) continue;
+        /* 들렸거나 업혔거나 떨어지거나 떠 있으면 딛는 데가 없다. 숨진 몸도 놓인 데의 문질림으로 버틴다 */ if (!(o.at.p || o.at.way) || o.at.hand || o.at.back !== undefined || o.at.falls || o.at.way?.falls || o.at.floats) continue;
         const w = things.at(b.k, t),
           p = w.p;
         /* 디딘 데의 기울기가 문질림을 넘으면 선 몸도 걷는 몸도 누운 몸도 미끄러져 내려간다 */ if (from.glide.slips(b.k)) {
