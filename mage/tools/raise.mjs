@@ -385,6 +385,18 @@ export const states = (R, g, A) => {
     few = new Set([...out, ...pick(P, [out[0]], MEETS)]);
   return all.map((v) => ({ ...v, ...(few.has(v) ? { pair: 1 } : {}) }));
 };
+// 냄새는 바람이 실어 온다. 같은 것도 어느 하늘에서는 나고 어느 하늘에서는 안 난다: 겪은 하늘마다 곁에서 맡아 본다 [{ 냄새: 세기 }, …] 서로 다른 것만
+export const sniffs = (R, a, L) => [...new Map(L.map((air) => R.trial({ a, air, sec: 1 })[0][1].smell ?? {}).map((o) => [JSON.stringify(o), o])).values()];
+/* 그 가운데 가장 짙게 맡은 것들. 그것이 내는 냄새다 */ export const reek = (L) => L.flatMap((o) => Object.entries(o)).reduce((o, [n, v]) => ({ ...o, [n]: Math.max(o[n] ?? 0, v) }), {});
+// 모습의 칸마다의 무게: 그 칸이 다를 때 삼키고 곁에 있고 대어 본 일이 얼마나 다르더라. smells[i] 그것에서 맡아 본 냄새들: 났든 안 났든 일은 같았다
+export const heft = (out, S, smells) => weigh(out.look.flatMap((l, i) => {
+  const y = Object.fromEntries([
+    ...out.body.filter((r) => r.b === i && !r.no && r.deep === undefined).flatMap((r) => [...r.l, ...(r.late ?? []).map((x) => ({ ...x, what: 'late ' + x.what }))].map((x) => [`${r.do ?? r.gap ?? (r.under ? 'u' : r.worn ? 'c' : 'o')} ${x.what}`, Math.max(-100, Math.min(100, total(x))) / 100])),
+    ...out.body.filter((r) => r.b === i && r.no).map((r) => [`${r.do ?? (r.under ? 'u' : 'o')} 안 됨`, 1]),
+    ...(S[i].pair ? out.things.filter((r) => r.b !== undefined && r.a === i && r.then).map((r) => [`${r.b} ${JSON.stringify(r.put)}`, 0.2]) : []),
+  ]);
+  return (smells[i]?.length ? smells[i] : [l.smell]).map(({ ...smell } = {}) => ({ x: rough({ ...l, smell }), g: l.g, y }));
+}));
 // 여러 판을 모은다. 판마다 갈리는 만큼을 보고 더 할지 정한다: 고르게 난 값이 느낄 만큼도 안 흔들리면 그만한다
 const total = (x) => (x.rate * x.for) / HOUR,
   /* 더 겪을 것 없나: 되기만 했거나 안 되기만 했고, 고르게 난 값이 느낄 만큼도 안 흔들린다 */ settled = (R, least = 2) => {
@@ -696,7 +708,9 @@ const main = async ([land, how, ...rest]) => {
     const S = all(),
       { skies, weigh: ws, days, body } = sky(),
       P = (c) => S.flatMap((_, i) => got(`${c}${i}.0`)),
-      look = work(R, S, airs(lives()), []).look,
+      A = airs(lives()),
+      smells = S.map((a) => sniffs(R, a, span(3, (i) => [A.day(i), A.night(i)]).flat())),
+      look = work(R, S, A, []).look.map((l, i) => ((smell) => ({ ...l, ...(Object.keys(smell).length ? { smell } : {}) }))(reek(smells[i]))),
       via = (i) => {
         const L = S.map((q, j) => [q.pair && q.g === S[i].g ? apart(rough(look[j]), rough(look[i])) + (S[i].n ? many(S[i].n, q.n) : 0) : Infinity, j]).sort((a, b) => a[0] - b[0]);
         return L[0][1];
@@ -713,15 +727,7 @@ const main = async ([land, how, ...rest]) => {
         law: { ...(how === 'all' ? { all: 1 } : {}), things: law, body: law },
       };
     /* 모습의 칸마다의 무게: 그 칸이 다를 때 삼키고 곁에 있고 대어 본 일이 얼마나 다르더라 */ out.weigh = {
-      look: weigh(look.map((l, i) => ({
-        x: rough(l),
-        g: l.g,
-        y: Object.fromEntries([
-          ...out.body.filter((r) => r.b === i && !r.no && r.deep === undefined).flatMap((r) => [...r.l, ...(r.late ?? []).map((x) => ({ ...x, what: 'late ' + x.what }))].map((x) => [`${r.do ?? r.gap ?? (r.under ? 'u' : r.worn ? 'c' : 'o')} ${x.what}`, Math.max(-100, Math.min(100, total(x))) / 100])),
-          ...out.body.filter((r) => r.b === i && r.no).map((r) => [`${r.do ?? (r.under ? 'u' : 'o')} 안 됨`, 1]),
-          ...(S[i].pair ? out.things.filter((r) => r.b !== undefined && r.a === i && r.then).map((r) => [`${r.b} ${JSON.stringify(r.put)}`, 0.2]) : []),
-        ]),
-      }))),
+      look: heft(out, S, smells),
       sky: ws,
     };
     fs.writeFileSync(F, JSON.stringify(out));
