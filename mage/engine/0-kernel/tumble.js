@@ -683,8 +683,10 @@ export const flow = ({ B, S = [], y, sea, rho, run, mud = PLAIN, T = [], sec = 1
         /* 바람과 물이 미는 힘 */ if (b.f) for (let i = 0; i < 3; i++) b.v[i] += b.f[i] * b.im * H;
         /* 손이 미는 힘 { r 몸에서 잰 점, F, v 이보다 빨리 가면 손이 못 따라간다 } */ for (const h of b.push ?? []) {
           const l = sqrt(dot(h.F, h.F));
-          if (!l || dot(b.v, h.F) / l > h.v) continue;
-          const s = struck(b, rot(b.q, h.r).map((x, i) => x + b.p[i]), h.F.map((x) => x * H));
+          if (!l) continue;
+          /* 가벼운 것은 다 밀기 앞에 손만큼 빨라진다. 거기까지만 민다 */ const f = cl((h.v - dot(b.v, h.F) / l) / (l * b.im * H), 0, 1);
+          if (!f) continue;
+          const s = struck(b, rot(b.q, h.r).map((x, i) => x + b.p[i]), h.F.map((x) => x * H * f));
           for (let i = 0; i < 3; i++) {
             b.v[i] += s.v[i];
             b.w[i] += s.w[i];
