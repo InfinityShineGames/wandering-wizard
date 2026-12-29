@@ -112,7 +112,7 @@ export const make = (known) => {
         soon = v.movers.some((q) => q.soon !== undefined),
         stuck = v.felt.some((f) => f.what === 'blocked');
       if (stuck) jam(m, m.doing?.acts[m.self.act?.i ?? 0]?.act.path ?? m.doing?.acts.find((o) => o.act.path)?.act.path);
-      m.why = { ...m.why, ...(done || slept ? { done: 1 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(by.length ? { by: [...(m.why.by ?? []), ...by] } : {}) };
+      m.why = { ...m.why, ...(done || slept ? { done: 1 } : {}), /* 가다 막혀 그쳤다. 가서 할 일은 아직 해 본 것이 아니다 */ ...(m.doing && ((d) => d?.do === 'go' && d.i < m.doing.acts.length - 1)(v.did.at(-1)) ? { short: 1 } : {}), ...(soon ? { soon: 1 } : {}), ...(stuck ? { done: 1, stuck: 1 } : {}), ...(by.length ? { by: [...(m.why.by ?? []), ...by] } : {}) };
       return { look: done || stuck || slept || turn ? 1 : 0, think: think || lips || m.why.by || done || soon || stuck || slept ? 1 : 0 };
     },
     judge: (m) => {

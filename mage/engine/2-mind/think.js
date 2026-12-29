@@ -304,7 +304,7 @@ export const make = (C, M, W) => {
     }
     m.next = null;
     weigh(m, x, P);
-    /* 마친 일이 내다본 만큼 나아지게 했나. 못 미친 몫만큼은 안 된 것이다. 적고 나서 다시 따진다 */ if (w.done && m.doing?.win && x.now0[m.doing.what] !== undefined) {
+    /* 마친 일이 내다본 만큼 나아지게 했나. 못 미친 몫만큼은 안 된 것이다. 적고 나서 다시 따진다 */ if (w.done && !w.short && m.doing?.win && x.now0[m.doing.what] !== undefined) {
       const k = m.doing.what + JSON.stringify(m.doing.key),
         part = Math.round(100 * Math.max(0, Math.min(1, (x.now0[m.doing.what] - m.doing.mark) / m.doing.win))) / 100,
         was = m.tried[k]?.k ?? 0;

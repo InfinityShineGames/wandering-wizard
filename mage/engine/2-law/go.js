@@ -76,7 +76,7 @@ export const make = (read, submit, truth) => {
         inside = false;
         /* 높이는 늘 그 칸의 것이다. 점은 눈에 띄게 달라질 때만 찍고, 턱에서는 넘기 앞과 뒤에 찍는다 */ if (Math.abs(h - last) > 0.04) {
           flush(s);
-          W.push(at(s));
+          /* 앞 점은 턱의 바로 앞이다. 꼭 금 위면 딴 칸이라, 거기 멎은 몸은 돌아서지도 못한다 */ W.push(at(Math.max(was, s - EDGE / n)));
           y = h;
           up = s;
           last = h;

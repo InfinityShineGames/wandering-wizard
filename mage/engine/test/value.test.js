@@ -300,3 +300,12 @@ test('깔고 눕는 덕을 떠올릴 때는 그것이 닿은 몸에 하는 것�
   const bare = lead((l) => (l.body = l.body.filter((r) => !(r.under && l.look[r.b].like === '침대'))));
   assert.ok(Math.abs(bare) < 1e-9, `${bare}`);
 });
+test('가다 막힌 것은 해 본 것이 아니다: 배고픈 이가 먹을 것으로 나섰다가 빈 양동이에 걸려도 돌아서 가서 먹는다. 양동이가 없는 길과 같이', async () => {
+  const { yard } = await import('../../scenes/tmp/kit.mjs'),
+    ate = (x) => {
+      const w = yard({ n: 12, food: ['익은 마', '익은 마'], h: 10, H: 0, who: { p: [x, 0, 2.2], at: {}, nature: { 성미: 0.3 }, body: { hunger: 80 } } });
+      w.run(300);
+      return w.did(1).some((d) => d.do === 'gulp' && d.n > 0);
+    };
+  assert.deepEqual([ate(0), ate(-1.5)], [true, true]);
+});
