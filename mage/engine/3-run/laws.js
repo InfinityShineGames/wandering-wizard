@@ -29,6 +29,7 @@ import * as burn from '../2-law/burn.js';
 import * as heat from '../2-law/heat.js';
 import * as wet from '../2-law/wet.js';
 import * as chill from '../2-law/chill.js';
+import * as reflex from '../2-law/reflex.js';
 import * as sear from '../2-law/sear.js';
 import * as skin from '../2-law/skin.js';
 import * as puddle from '../2-law/puddle.js';
@@ -121,6 +122,7 @@ export const REACT = [
   ['tip', tip],
   ['puddle', puddle],
   ['burn', burn],
+  /* 살을 다시 세기 앞에: 다시 세면 오른 만큼이 지워진다 */ ['reflex', reflex],
   ['sear', sear],
   ['skin', skin],
   // 만들기와 자람:
