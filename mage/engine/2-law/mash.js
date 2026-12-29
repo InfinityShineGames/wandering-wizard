@@ -49,7 +49,8 @@ export const make = (read, submit, truth, known) => {
     void work;
     if (!(knit > 0)) delete s.knit;
     /* 덩이는 같은 것이 모양과 속만 달라진 것이다. 풀린 것은 거기 있던 것과 도로 섞인다 */ if (lump) ops.push(['things.shape', o.k, [{ block: [0, h / 2, 0], h: [w / 2, h / 2, w / 2], fill: 1 }], null, { n: 1, of: q.of, s }]);
-    else ops.push(['things.lose', o.k, o.n, o.at], ['things.gain', { kind: o.kind, n: q.kg, s, of: q.of, ...(o.marks ? { marks: o.marks } : {}) }, o.at]);
+    else if (o.shape) ops.push(['things.lose', o.k, o.n, o.at], ['things.gain', { kind: o.kind, n: q.kg, s, of: q.of, ...(o.marks ? { marks: o.marks } : {}) }, o.at]);
+    /* 덩이가 못 된 것도 같은 것이 속만 달라진 것이다 */ else ops.push(['things.shape', o.k, null, null, { n: q.kg, of: q.of, s }]);
     return ops;
   };
   return {
