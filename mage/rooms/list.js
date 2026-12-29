@@ -7,7 +7,7 @@ import { scene, ground } from '../engine/test/kit4.js';
 import { home } from '../engine/test/home.js';
 import { laid } from '../engine/test/lives.js';
 import { load } from '../engine/0-land/load.js';
-import { steady } from '../engine/test/skies.js';
+import { facing } from '../engine/0-kernel/shape.js';
 const RIVER = load('river'),
   BROOK = load('brook'),
   LIVED = JSON.parse(fs.readFileSync('lived.json')),
@@ -306,6 +306,72 @@ export const LIST = [
         },
         tell: () => [['자리', `앞 ${m(w.at(1)[2])}m, 옆 ${m(w.at(1)[0])}m`], ['배고픔', Math.round(body(w).g.hunger)], ['남은 먹을 것', m(all(w, '마').reduce((n, o) => n + (o.at.gut === undefined ? o.n : 0), 0))]],
       };
+    },
+  },
+  {
+    id: 'roll',
+    set: '마음',
+    name: '굴러 오는 것',
+    say: '가만히 서 있는 사람에게 무엇이 굴러 옵니다. 시킨 것은 없습니다.',
+    look: '보이는 데서 오는지, 맞으면 다치는지를 제가 알아서 비킵니다',
+    pick: [
+      ['what', '굴러 오는 것', [['돌', '구르는돌'], ['짚단', '구르는짚']]],
+      ['deg', '오는 쪽', [['앞', 0], ['옆', 80], ['등 뒤', 180]]],
+      ['off', '길', [['곧바로', 0], ['2m 비껴', 2]]],
+    ],
+    first: { what: '구르는돌', deg: 0, off: 0 },
+    eye: { at: [0, 0.7, 3], far: 13, yaw: 1.1 },
+    run: 16,
+    make: ({ what, deg, off }) => {
+      const R = 0.3,
+        ball = { ...BROOK.known.kinds.돌, parts: [{ rod: [[-0.2, R, 0], [0.2, R, 0]], r: R }] },
+        reed = BROOK.known.kinds.억새,
+        kinds = { ...copy(BROOK.known.kinds), 구르는돌: ball, 구르는짚: { ...ball, mat: '마른풀', fill: 0.4, see: reed.see, hue: reed.hue } },
+        w = home([man(1, [0, 0, 0], { nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5, 창의력: 0 }, body: { hunger: 5, thirst: 5, tired: 10, sleepy: 5, gut: 0 } })], [{ kind: what, at: { p: [6, 0, 6] } }], { sky: { air: { day: 30, night: 30 } }, start: 10 * 3600, more: { kinds, known: { lived: copy(LIVED) } } });
+      const me = w.k(1),
+        a = (deg * Math.PI) / 180,
+        u = [Math.sin(a), Math.cos(a)];
+      let gone = 0;
+      const p0 = at(w, me);
+      w.bench.sub.submit([['things.move', me, 1, w.T.of(me).at, { p: p0, q: facing(0, 1) }]]);
+      {
+          const o = all(w, what)[0],
+            P = [p0[0] + u[0] * 7 + u[1] * off, p0[1] + 0.05, p0[2] + u[1] * 7 - u[0] * off],
+            t = now(w),
+            v = 4;
+          w.bench.sub.submit([['things.move', o.k, 1, o.at, { way: [P, [...P]], from: t, v: 0, end: t + 1, q: facing(u[0], u[1]), falls: 1, go: { v: [-u[0] * v, 0, -u[1] * v], w: [(-u[1] * v) / R, 0, (u[0] * v) / R] } }]]);
+      }
+      return {
+        w,
+        each: (s) => {
+          gone = Math.max(gone, Math.hypot(w.at(1)[0] - p0[0], w.at(1)[2] - p0[2]));
+        },
+        tell: () => [['비킨 거리', `${m(gone)}m`], ['상처', m(hurt(w))]],
+      };
+    },
+  },
+  {
+    id: 'ember',
+    set: '마음',
+    name: '곁의 이에게 불붙은 가지가',
+    say: '앉아서 움직이지 못하는 사람의 몸에 불붙은 가지가 닿아 있습니다. 1.5m 옆에 한 사람이 있습니다.',
+    look: '제 손을 데면서도 집어 치우나. 그 사람이 없거나 정이 없으면 다릅니다',
+    pick: [
+      ['near', '닿은 데', [['곁의 사람', 1], ['아무도 없음', 0]]],
+      ['like', '사이', [['가까움', 60], ['남남', 0]]],
+      ['kind', '인정', [['많음', 0.8], ['적음', 0.1]]],
+    ],
+    first: { near: 1, like: 60, kind: 0.8 },
+    eye: { at: [0.1, 0.5, -0.8], far: 6, yaw: 0.9 },
+    run: 40,
+    make: ({ near, like, kind }) => {
+      const L = laid([{ kind: '익은 마', at: { p: [-3, 0, 4] } }, { kind: '나뭇가지', at: { p: [0.3, 0, -1.5] } }]),
+        w = home([man(1, [0, 0, 0], { face: 0, nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5, 인정: kind }, likes: { 1: like }, body: { hunger: 20, thirst: 5, tired: 0, sleepy: 0, gut: 0 } }), man(2, near ? [0, 0, -1.5] : [-6, 0, -6], { face: 1, at: { pose: 'sit' }, nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5 }, body: { hunger: 5, thirst: 5, tired: 40, sleepy: 40, gut: 0 } })], L.F, { ground: ground(), start: 10 * 3600, force: { 2: [[{ act: { do: 'rest', bear: 100 }, for: 1e5 }]] }, more: { kinds: Object.fromEntries(KINDS.map((k) => [k, copy(BROOK.known.kinds[k])])), mats: copy(BROOK.truth.mats), truth: BROOK.truth.kinds, known: { lived: copy(LIVED) }, top: L.top } }),
+        M = w.bench.minds.get(w.k(1)).save();
+      /* 작은 마당에는 이웃 명부가 없어 사이를 손으로 넣는다 */ M.rel[1] = { like, sore: 0, no: -1e9, base: like };
+      M.who[1] = { f: 0, nm: '세찬', told: 1 };
+      w.own.fire.do.light({ k: all(w, '나뭇가지')[0].k, t: now(w) });
+      return { w, tell: () => [['치운 이의 상처', m(hurt(w))], ['앉은 이의 상처', m(hurt(w, 2))]] };
     },
   },
   {
