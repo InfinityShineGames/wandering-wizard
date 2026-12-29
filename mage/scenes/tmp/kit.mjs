@@ -22,7 +22,7 @@ export const yard = (o = {}) => {
     ...foods.flatMap((f, j) => Array.from({ length: n }, (_, i) => ({ kind: f, at: { p: [-2 + (i % 10) * 0.35, 0, (Math.floor(i / 10) % 2 ? -5 : 5) + j * 0.5 + Math.floor(i / 20) * 0.25 ] } }))), ...(o.more ?? [])];
   const kinds = pick(['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', ...(o.pick ?? [])]); o.kinds?.(kinds);
   const mats = structuredClone(B.mats); o.mats?.(mats);
-  const w = home(who.map((q, i) => man(i + 1, q.p ?? [0, 0, 1 - 2.5 * i], { at: { bed: i }, ...q, nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5, ...q.nature }, body: { hunger: 20, thirst: 15, tired: 5, sleepy: 5, gut: 0, ...q.body } })), laid(F, o.top).F, { ground: g, sky: o.sky, ...(o.saved ? { saved: o.saved } : {}), start: (o.h ?? 6) * 3600, more: { kinds, mats, truth: { ...B.kinds, ...o.truth }, ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 }, 뻘: { in: 0, hold: 5, film: 0.6 } } }, known: { lived }, top: laid(F, o.top).top } });
+  const w = home(who.map((q, i) => man(i + 1, q.p ?? [0, 0, 1 - 2.5 * i], { at: { bed: i }, ...q, nature: { 부지런: 0.5, 성미: 0.5, 겁: 0.5, ...q.nature }, body: { hunger: 20, thirst: 15, tired: 5, sleepy: 5, gut: 0, ...q.body } })), laid(F, o.top).F, { ground: g, sky: o.sky, ...(o.force ? { force: o.force } : {}), ...(o.saved ? { saved: o.saved } : {}), start: (o.h ?? 6) * 3600, more: { kinds, mats, truth: { ...B.kinds, ...o.truth }, ground: { soils: { 흙: { in: 7, hold: 24, film: 0.6 }, 뻘: { in: 0, hold: 5, film: 0.6 } } }, known: { lived }, top: laid(F, o.top).top } });
   o.init?.(w);
   w.run((o.H ?? 16) * 3600);
   return w;
