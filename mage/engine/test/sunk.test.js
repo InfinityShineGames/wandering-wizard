@@ -78,6 +78,16 @@ const body = (cm, { dens = 1000, die, doll, up = cm / 100 - 0.5, ...who } = {}) 
   const k = doll ? w.find('인형').k : w.k(1);
   return { y: w.T.at(k, w.own.time.read.now()).p[1], /* 마음에 건너간 어림이 아니라 몸의 정밀한 값 */ gasp: doll || die ? 0 : w.bench.from.feels.of(k).breath, top: w.own.ground.read.level(0, 0) };
 };
+test('흘러 모이는 것은 마른 만큼 덜 밀어낸다: 뱃속의 똥이 마른다고 몸이 뜨지 않는다. 안 말랐으면 그대로다', () => {
+  const take = (sere) => {
+    const w = scene([{ kind: '짠물', n: 2, at: { p: [0, 0, 0] } }], { more }),
+      k = w.find('짠물').k;
+    if (sere) w.own.things.do.turn(k, { sere });
+    return [w.T.kg(k), w.bench.from.float.hull(k)];
+  };
+  /* 처음부터 얼마쯤 말라 있다. 덜 마른 것과 견준다 */ const [[a, A], [b, B]] = [take(0), take(-0.5)];
+  ok.ok(b > 2 * a && B > 2 * A && Math.abs(b / B - a / A) < 1e-6 && Math.abs(a / A - 1200) < 1e-6, JSON.stringify([a, A, b, B]));
+});
 test('숨진 몸은 같은 무게와 부피의 살덩이처럼 뜨거나 가라앉는다', () => {
   for (const dens of [900, 1100]) {
     const [a, b] = [body(200, { dens, die: 1 }), body(200, { dens, doll: 1 })];
