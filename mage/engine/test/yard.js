@@ -82,7 +82,7 @@ export const live = (L, { plans, saved, salt, lit = 0, seed = 1, acts = {} } = {
     T,
     log,
     k,
-    all: (kind) => T.all().filter((o) => o.kind === kind),
+    all: (kind) => T.all().filter((o) => o.kind === kind && o.at.smear === undefined),
     many: (kind) => Math.round(T.all().reduce((n, o) => (o.kind === kind ? n + o.n : n), 0) * 1000) / 1000,
     did: (key) => (log[key] ?? []).flatMap((v) => v.did ?? []),
     kg: () => T.total() + own.ground.read.total() - Object.values(w.bench.sub.outside()).reduce((a, b) => a + b, 0),

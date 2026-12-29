@@ -284,8 +284,8 @@ export const make = (read, submit, truth, known) => {
         still = (m) => sum(on.slice(m).map((x) => from.cloak.LAYER + 2 * from.bonds.half(x.o.k))),
         ways = [['open', Math.max(0, s.open - palm)], ['soil', s.soil.S], ...T.flatMap((x) => (things.of(x.k).at.hand?.includes(b.k) ? [] : [[x.k, x.S]]))].filter((x) => x[1] > 1e-6),
         all = sum(ways.map((x) => x[1])),
-        /* 안쪽 것의 김은 바깥 것들을 지나 나간다 */ dries = (k, S, out) => {
-          const w = from.face.water(k);
+        /* 안쪽 것의 김은 바깥 것들을 지나 나간다. 바깥 것이 젖었으면 그 틈의 공기는 벌써 김으로 차 있어 안쪽은 마르지 않는다: 같은 물이 두 겉에서 따로 나가지 않는다 */ dries = (k, S, out, m) => {
+          const w = on.slice(m).some((n) => n.o.s.wet > 0) ? null : from.face.water(k);
           return w ? { src: [[things.of(k), w.what]], by: [from.face.leaves(k, sec, 1, { A: S, hc: 1 / (1 / s.hc + out), air: s.air, lifts: out > 0 ? false : undefined }, w)], ...(w.kg > 1e-6 ? { stay: [{ at: 100, J: w.kg * latent(100), in: 0, boils: 1 }] } : {}) } : {};
         };
       N[i].out = new Map();
@@ -293,7 +293,7 @@ export const make = (read, submit, truth, known) => {
       for (const [to, S] of ways) {
         let at = i,
           R = N[i].Ri;
-        /* 겉옷 밖으로 드러난 데로만 마른다. 살갗의 땀도 */ if (to === 'open') Object.assign(N[i], dries(b.k, S, still(0)));
+        /* 겉옷 밖으로 드러난 데로만 마른다. 살갗의 땀도 */ if (to === 'open') Object.assign(N[i], dries(b.k, S, still(0), 0));
         on.forEach((n, m) => {
           const h = from.bonds.half(n.o.k);
           L.push({ i: at, j: N.length, G: S / (R + from.cloak.LAYER * (1 - (n.o.s.wet ?? 0)) + h), S, touch: 1 });
@@ -301,7 +301,7 @@ export const make = (read, submit, truth, known) => {
           R = h;
           n.parts?.push([at, S / all]);
           N.push({ o: n.o, inner: 1, piece: 1, ...(n.parts ? {} : { fix: 1 }), T: n.T, C: Math.max(1, (n.C * S) / all), A: 0, Ri: h, air: s.air, hc: s.hc });
-          if (to === 'open') Object.assign(N[at], dries(n.o.k, S, still(m + 1)));
+          if (to === 'open') Object.assign(N[at], dries(n.o.k, S, still(m + 1), m + 1));
         });
         N[i].out.set(to, at);
         if (to === 'open') Object.assign(N[at], { A: S, sky: s.W + s.Q, self: s.self });
