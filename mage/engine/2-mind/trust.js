@@ -129,7 +129,7 @@ export const make = (C, M, X, R) => {
       /* 처음 기억에 잰 것인가. 잴 때는 떠난 뒤와 삼킨 뒤 여섯 시간까지 지켜봤으므로, 나중에 오는 것도 그것을 재 봤으면 재 본 것이다. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 입거나 삼키거나 깔고 덮어 본 적 없는 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것 */ old = k !== 'w' && !(k === 'c' && !A.clad(+a)) && !('euo'.includes(k) && !A.tried(k, +a)) && !(k === 'b' && !A.struck(+a, +d)) && !(k === 'n' && (d === '0' ? !A.touch(+a) : A.gaps(+a).length && !A.gaps(+a).includes(+d))),
       /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'c' || k === 'u' || k === 'o' || k === 'e' || k === 'b' ? akin(m, +a) : 1,
       got = { wide: (g) => breadth(m, key, g), ...(old ? { held: HELD, like } : {}) };
-    /* 겪어 본 적 없는 것은 얼마가 한 번인지도 모른다. 이번에 겪은 만큼이 한 번이다: 처음 닿은 1초가 한 시간 가운데 1초로 묻히지 않는다 */ if (!s) return { key, x, b: belief(m, key), n: {}, ...(old ? { one: (late ? LATE : 1) * (k === 'w' ? 1 : A.span(k)) } : {}), ...got };
+    /* 겪어 본 적 없는 것도 한 번으로 치는 만큼은 그런 몸짓의 여느 만큼이다. 다만 삼킨 것은 얼마가 한 번인지도 모른다(개로 세든 kg으로 세든 같다): 이번에 삼킨 만큼이 한 번이다. 짧게 스친 것은 그만큼만 탓하고 그만큼만 안다. 처음 닿은 1초에 크게 덴 것은 그래도 그것이 진다: 놀란 것은 저마다의 몫대로 나누고, 잘 아는 것들의 몫은 더 작다 */ if (!s) return { key, x, b: belief(m, key), n: {}, ...(old || k !== 'e' ? { one: (late ? LATE : 1) * (k === 'w' ? 1 : A.span(k)) } : {}), ...got };
     const f = 1 / (1 + (m.t - s.t) / FADE);
     return { key, x, b: belief(m, key), one: s.one, n: Object.fromEntries(Object.entries(s.n).map(([g, n]) => [g, n * f])), ...got };
   };
