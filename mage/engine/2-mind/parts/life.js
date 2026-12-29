@@ -147,6 +147,22 @@ export const make = (C, M, W, X) => {
   };
   // 거기 min 분 있는 것이 여기 그만큼 있는 것보다 마음이 안 놓이는 만큼(parts/dread)
   const uneasy = (m, q, min) => X.dread.cost(m, q, min, savor) - X.dread.cost(m, m.self.p, min, savor);
+  // 닿을 줄로 본 것: 그대로 있다가 맞는 것과 비켜서는 것을 견준다. 돌이든 사람이든 하나로 센다. 맞으면 어떨지는 맞아 본 것(닮은 것)에서 오고, 맞아 본 줄이 없거나 닮은 데보다 안 닮은 데가 많으면 어떨지 모르는 것을 해 보는 값이다(삼키기 · 있기와 같다). 겪어 온 만큼 안 부딪히고 지나갈 줄 안다. 닿기 앞에 다 비켜야 덕이 있다. 비킬 만하지 않으면 null
+  const smash = (m, { key: k, k: i, v: w, q }) => {
+    const { cost, rows: { here }, v, luck, p } = tally(m),
+      /* 몇 초 뒤인지는 올려 센 것이라 그 가운데로 */ s = Math.max(0.5, q.soon - 0.5) / 60,
+      e = R.struck(m, i, w),
+      W0 = here(0, s),
+      win = X.dread.wary(m, q) * (cost([...W0.slice(0, -1), [W0.at(-1)[0], W0.at(-1)[1], W0.at(-1)[2], e ?? {}], ...here(s, SPAN / 60 - s)]) - cost(here(0, SPAN / 60)) - (e && R.akin(m, i) >= 0.5 ? 0 : luck(k, 1, 0, 0, s))),
+      P1 = win > 0 ? W.aside(m, q) : null;
+    if (!P1) return null;
+    const go = walk(m, p, P1.at(-1)),
+      up = m.self.pose === 'stand' ? null : ((o) => (o.via ? null : o.off))(W.start(m)),
+      rise = up ? TAKES('stand') / 60 : 0,
+      /* 일어나고 남은 동안에 다 갈 만큼 빠르게. 뛰어도 못 가면 비키는 것이 아니다 */ pace = s > rise ? (STROLL * go) / Math.min(go, s - rise) : Infinity;
+    return pace <= 1 && win > v * go + (up ? v * HAND * (X.odds(m, 'up', p) - 1) : 0) ? { win, s, D: Math.min(rise + go, s), end: P1.at(-1), acts: [...(up ? [{ act: { do: 'pose', pose: 'stand', at: up } }] : []), { act: { do: 'go', path: P1, pace } }] } : null;
+  };
+  X.smash = (m, q) => coming(m).some((o) => o.q === q && smash(m, o));
   const cand = (m, x0) => {
     /* 안 됐던 것은 드는 것에 벌써 세었다 */ const x = { ...x0, need: (what, o, ...a) => x0.need(what, { ...o, weighed: 1 }, ...a) },
       { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S: S0, R0, AS, rows: { here, lasting }, at, F, ALL_G, cap, O: O0, rule, owe, cost, most, gain, late, pace, hold, luck, ahead, guess, ease, sudden, all, HOUR, now, linger } = tally(m),
@@ -319,22 +335,7 @@ export const make = (C, M, W, X) => {
       if (best > 0) wait.push(best);
       x.need('for', { ...mark(o.nu), tell: () => ({ kin: o.kin, best, win: o.top }), D: o.min, win: o.top, mark: Z.sum - o.top, sets: o.sets, uses: o.sets, go: o.go ?? o.to, end: o.end, loss: (t) => o.top - when(Math.max(0, t - o.min)) }, o.plan, o.key, o.to);
     }
-    /* 닿을 줄로 본 것: 그대로 있다가 맞는 것과 비켜서는 것을 견준다. 맞으면 어떨지는 맞아 본 것(닮은 것)에서 오고, 맞아 본 줄이 없으면 어떨지 모르는 것을 해 보는 값이다(삼키기 · 있기와 같다). 닿기 앞에 다 비켜야 덕이 있다 */ if (!only)
-      for (const { key: k, k: i, v: w, q } of coming(m)) {
-        /* 마주 오는 몸을 비키는 것은 걷던 걸음을 고치는 일이다(yield) */ if (q.like === undefined) continue;
-        const /* 몇 초 뒤인지는 올려 센 것이라 그 가운데로 */ s = Math.max(0.5, q.soon - 0.5) / 60,
-          e = R.struck(m, i, w),
-          W0 = here(0, s),
-          win = cost([...W0.slice(0, -1), [W0.at(-1)[0], W0.at(-1)[1], W0.at(-1)[2], e ?? {}], ...here(s, SPAN / 60 - s)]) - cost(here(0, SPAN / 60)) - (e ? 0 : luck(k, 1, 0, 0, s));
-        if (!(win > 0)) continue;
-        const P1 = W.aside(m, q);
-        if (!P1) continue;
-        const go = walk(m, p, P1.at(-1)),
-          up = m.self.pose === 'stand' ? null : ((o) => (o.via ? null : o.off))(W.start(m)),
-          rise = up ? TAKES('stand') / 60 : 0,
-          /* 일어나고 남은 동안에 다 갈 만큼 빠르게. 뛰어도 못 가면 비키는 것이 아니다 */ pace = s > rise ? (STROLL * go) / Math.min(go, s - rise) : Infinity;
-        if (pace <= 1 && win > v * go + balks('stand', p)) x.need('hurt', { /* 떠올린 것이 아니라 눈앞의 것이다 */ sudden: 1, tell: () => ({ kin: [i], win }), D: Math.min(rise + go, s), /* 뛰어 가는 것이라 걷는 자로 다시 재지 않는다 */ go: undefined, end: P1.at(-1), loss: (t) => (t > s + 1e-9 ? win : 0) }, () => [...(up ? [{ act: { do: 'pose', pose: 'stand', at: up } }] : []), { act: { do: 'go', path: P1, pace } }], { from: q.like }, P1.at(-1));
-      }
+    if (!only) for (const o of coming(m)) ((r) => r && x.need('hurt', { /* 떠올린 것이 아니라 눈앞의 것이다 */ sudden: 1, tell: () => ({ kin: [o.k], win: r.win }), D: r.D, /* 뛰어 가는 것이라 걷는 자로 다시 재지 않는다 */ go: undefined, end: r.end, loss: (t) => (t > r.s + 1e-9 ? r.win : 0) }, () => r.acts, { from: o.q.like ?? o.q.face }, r.end))(smash(m, o));
     for (const g of F) {
       const r = r0(g);
       if (!(r > 0)) continue;

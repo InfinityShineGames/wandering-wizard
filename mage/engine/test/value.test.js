@@ -300,3 +300,31 @@ test('깔고 눕는 덕을 떠올릴 때는 그것이 닿은 몸에 하는 것�
   const bare = lead((l) => (l.body = l.body.filter((r) => !(r.under && l.look[r.b].like === '침대'))));
   assert.ok(Math.abs(bare) < 1e-9, `${bare}`);
 });
+test('가다 막힌 것은 해 본 것이 아니다: 배고픈 이가 먹을 것으로 나섰다가 빈 양동이에 걸려도 돌아서 가서 먹는다. 양동이가 없는 길과 같이', async () => {
+  const { yard } = await import('../../scenes/tmp/kit.mjs'),
+    ate = (x) => {
+      const w = yard({ n: 12, food: ['익은 마', '익은 마'], h: 10, H: 0, who: { p: [x, 0, 2.2], at: {}, nature: { 성미: 0.3 }, body: { hunger: 80 } } });
+      w.run(300);
+      return w.did(1).some((d) => d.do === 'gulp' && d.n > 0);
+    };
+  assert.deepEqual([ate(0), ate(-1.5)], [true, true]);
+});
+test('달려오는 사람도 구르는 돌처럼 다칠 것으로 치고 비킨다. 천천히 걸어오면 다칠 것으로 치지 않는다', async () => {
+  const { run } = await import('../../scenes/E14/run.mjs'),
+    [fast, slow] = [run({}), run({ pace: 0.3, sec: 10 })];
+  assert.ok(fast.hurt === 0 && /hurt/.test(fast.did), JSON.stringify(fast));
+  assert.ok(!/hurt/.test(slow.did), JSON.stringify(slow));
+});
+test('늘 마셔 온 물은 추워도 해 볼 것이 아니다. 마셔 본 적이 없으면 해 볼 것이다', async () => {
+  const { yard } = await import('../../scenes/tmp/kit.mjs'),
+    odd = (drunk) => {
+      const w = yard({ n: 2, h: 12, H: 0, who: { p: [4.3, 0, 0], at: {}, body: { cold: 56 } }, mut: (l) => drunk || (l.body = l.body.filter((r) => !(r.do === 'gulp' && /물/.test(l.look[r.b].like)))) });
+      w.run(1);
+      const { m, F } = ask(w),
+        T = F.view(m).T;
+      assert.ok(T.some((t) => t.s.like === '개울물'), '장면이 틀렸다: 물이 안 보인다');
+      return F.mouths(m, T, m.self.p, 1).filter((o) => o.odd && o.t.s.like === '개울물').length;
+    };
+  assert.equal(odd(1), 0);
+  assert.ok(odd(0) > 0, '마셔 본 적 없는 물');
+});

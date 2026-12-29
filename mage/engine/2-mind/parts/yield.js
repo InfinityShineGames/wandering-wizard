@@ -6,13 +6,13 @@ const MENDS = 6,
   APART = 60,
   /* 몸 하나의 반 너비(m) */ SELF = 0.25,
   /* 앉은 사람이 일어나 비켜 줄 만큼 다가온 거리(m). 서 있는 사람은 앉은 사람을 돌아서 갈 줄 알므로, 이만큼 왔으면 돌아갈 데가 없는 것이다 */ CLOSE = 1;
-export const make = (C, M, W) => {
+export const make = (C, M, W, X) => {
   // 제 길을 가려는 만큼
   const firm = (m) => 0.6 * m.nature.성미 + Math.max(press(m.self.g.hunger), press(m.self.g.thirst)) / 100 + Math.min(0.4, m.self.load / 30);
   // 비켜 갈지. 급하거나 성미가 센 사람은 제 길을 가고, 아이와 짐 진 사람 앞에서는 물러난다
   const yields = (m) => {
     const q = m.movers.filter((o) => o.soon !== undefined && o.like === undefined).sort((a, b) => a.soon - b.soon)[0];
-    if (!q || !m.doing) return null;
+    /* 맞으면 다칠 것은 걸음만 고칠 일이 아니다. 온 후보로 견준다(life 의 smash) */ if (!q || !m.doing || X.smash?.(m, q)) return null;
     /* 몇 번을 비켜도 그대로면 그냥 제 길을 간다. 무슨 일을 하던 중인지가 아니라 그 사람과의 마주침에 센다. 누군지 모르는 이는 모르는 이끼리 센다 */ const who = q.face ?? '누군지',
       f = m.met[who],
       met = f && m.t - f.t < APART ? f.n : 0;
