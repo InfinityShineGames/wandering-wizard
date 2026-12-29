@@ -9,6 +9,8 @@
 //   node tools/pulse.mjs told <번호>           사용자에게 보고했다. 검토 기록에 「## 물어본 것」 「## 센 수」, 67번부터는 「## 하루」 「## Fable에게 물은 것」이 있어야 한다
 //     하루가 달라졌는데 사용자가 보는 하루 보기를 두 시간 넘게 새로 안 올렸으면 막는다(tools/shown.mjs)
 //     하루를 아직 재는 중이면 보고는 받아 주되 빚으로 남는다. 다 되면 「## 하루」를 적고 told 를 다시 부른다. 갚기 앞에는 다음 검토가 안 뜬다
+//   node tools/pulse.mjs said "<첫 줄>"        사용자에게 중간 보고를 했다. 30분이 넘게 안 하면 wait 가 안 기다려 주고, 45분이 넘으면 줄기의 커밋과 합침이 막힌다
+//   node tools/pulse.mjs wait <초>            도는 것을 기다린다. 30분이 되면 끊고 보고하게 한다
 //   node tools/pulse.mjs check                 어겼으면 까닭을 말하고 1로 끝난다
 //   node tools/pulse.mjs off "까닭"            일을 쉰다. 다시 start 하면 이어진다
 // 이 파일이 만든 기록(run/pulse.json)이 없는 데서는 아무것도 막지 않는다
@@ -42,10 +44,12 @@ export const late = (P = read()) => {
   const L = P.reviews;
   /* 앞의 검토는 결과를 받아 보고까지 마쳐야 다음 것이 제 몫을 한 것이다 */ const lost = L.slice(0, -1).find((r) => !r.told);
   if (lost) return `검토 ${lost.n}의 결과를 보고하지 않은 채 다음 검토를 띄웠다. 받아서 보고하거나, 끊겼으면 그렇다고 보고하고 told 를 적는다`;
+  /* 중간 보고가 끊겼다 */ if (P.said && min(P.said.t) > 45) return `중간 보고를 한 지 ${Math.floor(min(P.said.t))}분이다. 먼저 보고하고 pulse.mjs said 로 적는다`;
   const mute = L.find((r) => r.back && !r.told && min(r.back) > TELL);
   return mute ? `검토 ${mute.n}의 결과가 온 지 ${Math.floor(min(mute.back))}분인데 보고하지 않았다. 먼저 보고한다` : null;
 };
 /* 그 커밋의 엔진(시험은 빼고)을 검토해 보고까지 했나. 했으면 그 검토의 번호 */ export const seen = (c, P = read()) => (P ? (P.reviews.filter((o) => o.told && !git('diff', '--name-only', o.at, c, '--', 'engine', ':(exclude)engine/test').length).at(-1)?.n ?? null) : 0);
+/* 다음 보고를 해야 하는 때 */ const quiet = (P) => (P?.said?.t ?? Date.now()) + 30 * 60000;
 export const gate = () => {
   const why = late();
   if (why) {
@@ -152,6 +156,12 @@ if (main(import.meta.url)) {
     if (cmd === 'told' && r.life) console.log(issues.brief(issues.ledger(), new Date(r.start + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ')));
   }
   else if (cmd === 'off') n?.length > 5 ? ((P.off = n), keep(P)) : no('왜 쉬는지 적는다');
-  else if (cmd === 'check') gate();
+  else if (cmd === 'said') n?.length > 10 ? ((P.said = { t: Date.now(), n }), keep(P)) : no('사용자에게 보낸 보고의 첫 줄을 적는다');
+  else if (cmd === 'wait') {
+    /* 기다리는 동안에도 30분마다 보고한다(사용자 지시 2026-12-27 「30분쯤마다 마일스톤 찍고 보고해」, 12-29 18:02 「왜이렇게 중간보고가 줄었지?」) */ const left = quiet(P) - Date.now();
+    if (left <= 0) no('보고한 지 30분이 넘었다. 사용자에게 먼저 보고하고 pulse.mjs said "<첫 줄>" 로 적는다');
+    await new Promise((f) => setTimeout(f, Math.min(+n * 1000, left)));
+    console.log(`다음 보고까지 ${Math.max(0, Math.round((quiet(P) - Date.now()) / 60000))}분`);
+  } else if (cmd === 'check') gate();
   else console.log(JSON.stringify(P.reviews.slice(-4)), late() ?? '지켜지고 있다');
 }
