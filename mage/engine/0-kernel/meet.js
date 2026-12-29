@@ -124,3 +124,23 @@ export const soon = (a, b, within) => {
   const t = when(a, b, within);
   return t > within ? null : t;
 };
+// 위아래까지 보면 몇 초 뒤에 닿나. 옆으로 겹쳐 있는 동안과 위아래로 겹쳐 있는 동안이 만나는 첫 때다. span [밑, 위], v [x, y, z]. 멀어지는 것과 스쳐 지나는 것은 null
+export const strikes = (a, b, within) => {
+  const x = b.p[0] - a.p[0],
+    z = b.p[1] - a.p[1],
+    [vx, vy, vz] = b.v.map((v, i) => v - a.v[i]),
+    R = a.r + b.r,
+    A = vx * vx + vz * vz,
+    k = x * vx + z * vz,
+    c = x * x + z * z - R * R,
+    D = k * k - A * c,
+    /* 두 끝이 lo 에서 hi 로 가는 줄이 0 을 지나는 동안 */ side = A < 1e-12 ? (c <= EPS ? [-Infinity, Infinity] : null) : D < 0 ? null : [(-k - sqrt(D)) / A, (-k + sqrt(D)) / A],
+    lo = a.span[0] - b.span[1],
+    hi = a.span[1] - b.span[0],
+    up = Math.abs(vy) < 1e-6 ? (lo <= EPS && hi >= -EPS ? [-Infinity, Infinity] : null) : [Math.min(lo / vy, hi / vy), Math.max(lo / vy, hi / vy)];
+  if (!side || !up) return null;
+  const from = Math.max(side[0], up[0]),
+    to = Math.min(side[1], up[1]);
+  /* 벌써 닿아 있으면, 다가드는 쪽일 때만 */ if (from <= 0) return to > 0 && k < -1e-12 ? 0 : null;
+  return from <= to && from <= within ? from : null;
+};
