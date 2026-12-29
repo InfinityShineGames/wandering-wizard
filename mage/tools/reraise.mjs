@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { airs, BODY, EVE, make, POSES } from './raise.mjs';
-import { load } from '../engine/0-land/load.js';
-import { skiesOf } from '../engine/2-mind/lore.js';
+/* 겪게 하는 것은 겪을 때만 부른다. 써 넣기만 할 때는 시험의 줄에 안 선다 */
+let airs, BODY, EVE, make, skiesOf;
+const rigs = async () => (({ airs, BODY, EVE, make } = await import('./raise.mjs')), ({ skiesOf } = await import('../engine/2-mind/lore.js')));
 const HOUR = 3600, LONG = 6 * HOUR, NIGHT = 14 * HOUR;
 const FILES = [['brook', '../engine/test/lived.json'], ['brook', '../engine/0-land/brook/lived.json'], ['hill', '../engine/0-land/hill/lived.json'], ['river', '../engine/0-land/river/lived.json'], ['rooms', '../rooms/lived.json']];
 const [arg = '', ...rest] = process.argv.slice(2), [what, v0] = arg.split('=');
@@ -43,8 +43,8 @@ const only = (L) => L.filter((x) => x.what === what);
 const dirty = (b) => ({ ...b, [what]: +v0 });
 const me = (b = BODY) => ({ like: 'me', body: dirty(b) });
 const WALK = Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } }));
-let A, SKY;
-const ALONE = new Map(), alone = (Q, land, o) => { const k = land + JSON.stringify([o.a, o.air.t, o.air.seed, o.pose, o.sec, o.step, o.fine]); return ALONE.get(k) ?? ALONE.set(k, Q.trial(o)).get(k); };
+let A, SKY, NEAR;
+const ALONE = new Map(), alone = (Q, land, o) => { const k = land + JSON.stringify([o.a, o.air.t, o.air.seed, o.pose, o.sec, o.step, o.fine, o.pool]); return ALONE.get(k) ?? ALONE.set(k, Q.trial(o)).get(k); };
 const live = ({ land, k }) => {
   const Q = rig(land), [how, like, p, q] = k;
   A ??= airs(lives());
@@ -52,10 +52,10 @@ const live = ({ land, k }) => {
     const [, pose, sky] = k;
     if (!SKY) {
       const { skies, weigh } = data[0].d, L = lives(), { far } = skiesOf(L.map((o) => o.sky), weigh.sky), near = (s) => skies.map((c, i) => [far(s, c.sky), i]).sort((a, b) => a[0] - b[0])[0][1];
+      NEAR = (i) => [...L].sort((a, b) => far(a.sky, skies[i].sky) - far(b.sky, skies[i].sky)).slice(0, 1);
       SKY = skies.map((c, i) => L.filter((o) => near(o.sky) === i).sort((a, b) => far(a.sky, c.sky) - far(b.sky, c.sky)));
     }
-    const H = SKY[sky].slice(0, 3);
-    if (!H.length) return { skip: 1 };
+    /* 그 하늘인 때가 없었으면 가장 닮은 때 */ const H = SKY[sky].length ? SKY[sky].slice(0, 3) : NEAR(sky);
     const got = H.map(({ t, S, seed }) => {
       const T = Q.trial({ a: me(), air: { t, S, seed }, sec: HOUR, ...(pose === 'go' ? { does: WALK } : { pose }) });
       return T.at(-1)[1][what] - T[0][1][what];
@@ -87,10 +87,24 @@ const live = ({ land, k }) => {
   if (G.no) return { skip: 1 };
   return { l: only(Q.tell(c, G, Math.min(from, G.away ?? from))), late: G.away === undefined ? only(Q.tell(c, G, from + HOUR, from)) : [] };
 };
+// 표=<파일>: 딴 기계에서 겪은 결과를 받아 온다. 첫 줄은 「수 지문」, 다음부터 「l;late 이름 …」(rate/for), 못 겪은 것은 S, 안 적힌 것은 달라진 것이 없는 것. 지문이 어긋나면 안 쓴다
+const table = rest.find((x) => x.startsWith('표='));
+if (table) {
+  const [head, ...lines] = fs.readFileSync(table.slice(2), 'utf8').trim().split('\n'), [n, sum] = head.split(' ');
+  const C = new Map(lines.flatMap((q) => { const [c, ...ns] = q.split(' '); return ns.map((x) => [x, c]); }));
+  const names = [...JOBS.keys()].sort(), got = createHash('sha256').update(names.map((x) => `${x.slice(0, 8)}=${C.get(x.slice(0, 8)) ?? ';'}`).join('\n')).digest('hex').slice(0, 16);
+  if (names.length !== +n || got !== sum) throw new Error(`표가 어긋난다 ${names.length} ${got}`);
+  for (const x of names) {
+    const c = C.get(x.slice(0, 8)) ?? ';';
+    save(x, c === 'S' ? { skip: 1 } : Object.fromEntries(['l', 'late'].map((q, i) => [q, c.split(';')[i].split(',').filter(Boolean).map((v) => ((v) => ({ what, rate: v[0], for: v[1] }))(v.split('/').map(Number)))])));
+  }
+  for (let i = 0; i < 4; i++) save(`h${i}.json`, []);
+}
 const [part, ways] = (rest.find((x) => /^\d+\/\d+$/.test(x)) ?? '/').split('/').map(Number),
   LIMIT = 1000 * parseInt(rest.find((x) => /^\d+초$/.test(x)) ?? '1000000초'), t0 = Date.now();
 const todo = () => [...JOBS].filter(([n]) => !read(n));
 if (ways) {
+  await rigs();
   if (part < 4 && ways) for (let i = part; i < 4; i += ways) if (Date.now() - t0 < LIMIT) heavens(i);
   if ([0, 1, 2, 3].every((i) => read(`h${i}.json`)))
     for (const [n, j] of [...JOBS].filter((_, i) => i % ways === part)) {
@@ -102,7 +116,7 @@ if (ways) {
 }
 const N = os.availableParallelism();
 const pass = () => Promise.all(Array.from({ length: N }, (_, i) => new Promise((go) => spawn(process.execPath, [new URL(import.meta.url).pathname, arg, `${i}/${N}`, `${Math.max(1, Math.round((LIMIT - (Date.now() - t0)) / 1000))}초`], { stdio: 'inherit' }).on('close', go))));
-await pass();
+if (todo().length) await pass();
 if (![0, 1, 2, 3].every((i) => read(`h${i}.json`))) { console.log('하늘을 더 살아야 한다'); process.exit(3); }
 if (todo().length && Date.now() - t0 < LIMIT) await pass();
 console.log(`겪을 것 ${JOBS.size} · 남음 ${todo().length}`);
