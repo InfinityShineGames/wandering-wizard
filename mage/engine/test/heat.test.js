@@ -56,8 +56,8 @@ test('틈을 두고 마주 보는 것은 닿은 것이 아니다: 맞댄 짚은 
     w.run(1200);
     return [w.fires().length > 0 || !w.find('짚단'), w.find('짚단')?.s.heat];
   };
-  const L = [0, 0.2, 0.6].map(run);
-  ok.ok(L[0][0] && !L[1][0] && !L[2][0] && L[1][1] > L[2][1] + 1, JSON.stringify(L));
+  /* 700도 돌의 겉은 50kW/㎡를 낸다. 20cm 앞의 짚은 그 가운데 10kW/㎡를 받아 빛만으로 붙고(붙는 세기 7kW/㎡), 40cm부터는 데워질 뿐이다 */ const L = [0, 0.2, 0.4, 0.8].map(run);
+  ok.ok(L[0][0] && L[1][0] && !L[2][0] && !L[3][0] && L[2][1] > L[3][1] + 1, JSON.stringify(L));
 });
 // 맑은 밤 한데에 누운 사람
 const night = (first, S, { wears = 1, cold = 10, sec = 3600, sleepy = 5 } = {}) => {
