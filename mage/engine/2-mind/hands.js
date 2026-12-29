@@ -40,10 +40,13 @@ export const make = (C, W, X, R, B, F) => {
     return e && [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { hand: h }, to: { p: e }, ...(o.n > 1 ? { n: o.n } : {}) } }];
   };
   // 선 데 e 에서 손이 닿는 빈 바닥. to 쪽부터 둘레를 돌며, 있는 것 위도 아니고 딴것과 겹치지도 않는 데
-  const spare = (m, like, e, to) => {
+  const spare = (m, like, e, to) => spares(m, like, e, to, 1)[0] ?? null;
+  // 그런 데 모두(most 까지만), 가까운 것부터
+  const spares = (m, like, e, to, most = Infinity) => {
     const n = gap(e, to),
       u = n < 0.05 ? [1, 0] : [(to[0] - e[0]) / n, (to[2] - e[2]) / n],
-      near = things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, e) < wide(s) + 2);
+      near = things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, e) < wide(s) + 2),
+      Q = [];
     for (const r of SPARE)
       for (const [c, s] of ROUND) {
         const x = e[0] + (u[0] * c - u[1] * s) * r,
@@ -51,16 +54,28 @@ export const make = (C, W, X, R, B, F) => {
           p = [x, C.y(x, z) ?? e[1], z],
           L = boxes({ like, p });
         /* 놓아 보니 안 되던 데다 */ if (X.sour(m, 'lay', p)) continue;
-        if (!near.some((q) => boxes(q).some((y) => L.some((b) => overlap({ ...b, c: [b.c[0], y.c[1], b.c[2]] }, y) > 0)))) return p;
+        if (!near.some((q) => boxes(q).some((y) => L.some((b) => overlap({ ...b, c: [b.c[0], y.c[1], b.c[2]] }, y) > 0)))) Q.push(p);
+        if (Q.length >= most) return Q;
       }
-    return null;
+    return Q;
   };
-  // 그것을 집어 그 곁의 빈 바닥에 내려놓는다. from 이 있으면 거기서 먼 쪽에 { to 놓을 데, acts }. 그려 본 것과 하는 것이 한 군데다
-  const shift = (m, s, from) => {
+  // 그것을 집어 빈 바닥에 내려놓는다. from 이 있으면 그 남에게서 치우는 것이라, 쥐고 더 가서 놓는 것까지 견준다 { at 거기 서서, to 놓을 데, acts }. 그려 본 것과 하는 것이 한 군데다
+  // cost(e, at, to) e 에서 집어 at 에 서서 to 에 놓으면 드는 것. 가장 덜 드는 데부터, 갈 수 있는 데를 고른다
+  const shift = (m, s, from, cost) => {
     const P = W.reach(m, s.p, s),
-      e = P?.at(-1) ?? m.self.p,
-      to = P && spare(m, s.like, e, from ? e.map((v, i) => 2 * v - from[i]) : s.p);
-    return to && { to, acts: [...take(m, s, s.n), { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: to }, ...(s.n > 1 ? { n: s.n } : {}) } }] };
+      e = P?.at(-1) ?? m.self.p;
+    if (!P) return null;
+    const lay = (to) => ({ act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { p: to }, ...(s.n > 1 ? { n: s.n } : {}) } });
+    if (!from) return ((to) => to && { at: e, to, acts: [...take(m, s, s.n), lay(to)] })(spare(m, s.like, e, s.p));
+    /* 얼마나 더 가나: 그것이 곁에 있으면 어떻더라고 아는 거리들만큼 */ const L = [e, ...gaps(m, s.kin).filter((r) => r > 0).flatMap((r) => ROUND.map(([c, d]) => [e[0] + r * c, 0, e[2] + r * d]).map(([x, , z]) => [x, C.y(x, z), z]).filter((q) => q[1] !== null && q[1] !== undefined))]
+      .flatMap((at) => spares(m, s.like, at, at.map((v, i) => 2 * v - from[i])).map((to) => ({ at, to, v: cost(e, at, to) })))
+      .sort((a, b) => a.v - b.v);
+    for (const { at, to } of L) {
+      if (at === e) return { at, to, acts: [...take(m, s, s.n), lay(to)] };
+      const acts = taken(m, s, s.n, (q) => ((R) => R && [...X.go(q, R), lay(to)])(W.near(q, at, 0.35)));
+      if (acts) return { at, to, acts };
+    }
+    return null;
   };
   // 그릇에 떠서 사는 데로. h 쥔 그릇, 없으면 V 를 쥐러 간다
   const draw = (m, h, V, f) => {
