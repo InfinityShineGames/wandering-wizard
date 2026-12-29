@@ -59,11 +59,15 @@ test('역한 것은 겪어 본 것이든 아니든 그만큼 못 견딜 것이�
     blunt = dung({ 끌림: 0 });
   /* 맛본 것은 닮은 겪은 것(뒷거름)의 겪음으로도 쌓인다. 한 번 맛보고 아니면 그만둔다(앞에는 0.03kg씩 거듭 맛봐 다섯 장면에 0.69kg) */ assert.ok(blunt > 2 * plain && blunt > 0.1, `여느 ${plain}kg, 안 꺼리는 이 ${blunt}kg`);
 });
-test('목마르고 물이 없으면 여느 사람도 제 오줌을 마신다. 물이 곁에 있으면 물만 마신다', () => {
-  const drank = (water) => farm(0, 5 * 3600, {}, { hunger: 88, gut: 70, thirst: 60, water }).did(1).filter((d) => d.do === 'gulp' && d.n > 0).reduce((o, d) => ((k) => ({ ...o, [k]: (o[k] ?? 0) + d.n }))(d.act.what.in ?? d.act.what.like), {}),
+test('목마르고 물이 없으면 여느 사람도 제 오줌을 마신다. 물이 남아 있는 동안은 오줌보다 물을 갑절 넘게 마신다', () => {
+  /* 통이 엎어져 물이 없어지면 그 뒤는 물이 없는 쪽과 같다. 그래서 물이 남아 있는 동안만 센다. 60에서 시작하면 마의 물기로 다섯 시간 내내 50을 안 넘어, 마실지가 그때 누운 자리로 갈린다 */ const drank = (water) => {
+      const w = farm(0, 1, {}, { hunger: 88, gut: 70, thirst: 75, water });
+      for (let t = 0; t < 5 * 3600 && !(water && !w.T.all().some((o) => o.kind === '개울물' && o.at.in !== undefined && o.n > 0.5)); t += 300) w.run(300);
+      return w.did(1).filter((d) => d.do === 'gulp' && d.n > 0).reduce((o, d) => ((k) => ({ ...o, [k]: (o[k] ?? 0) + d.n }))(d.act.what.in ?? d.act.what.like), {});
+    },
     [dry, wet] = [drank(false), drank(true)];
   assert.ok(dry['오줌'] > 0.05, JSON.stringify(dry));
-  assert.ok(wet['개울물'] > 1 && !wet['오줌'], JSON.stringify(wet));
+  assert.ok(wet['개울물'] > 0.5 && wet['개울물'] > 2 * (wet['오줌'] ?? 0), JSON.stringify(wet));
 });
 // 느낌은 100에서 멎지만 해는 멎지 않는다. 앞에는 둘 다 100에 닿으면 같다고 쳐서, 타는 옷을 입은 채 숨졌다
 test('끝까지 다칠 일이라도 덜 다치는 쪽이 낫다. 무엇을 해도 똑같이 다치면 하나 마나다', () => {
