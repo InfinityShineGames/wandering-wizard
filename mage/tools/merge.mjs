@@ -22,7 +22,7 @@ import path from 'node:path';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { gate } from './pulse.mjs';
+import { gate, seen } from './pulse.mjs';
 import { mend } from './mend.mjs';
 import { cardless } from './big.mjs';
 import { lands } from './village.mjs';
@@ -408,6 +408,8 @@ if (cmd === 'push') {
   for (const o of list) if (at(TOP, 'merge-base', '--is-ancestor', o.c, 'HEAD').ok) (o.in = true), console.log(`${o.n} ${o.c} 는 벌써 줄기에 있다`);
   list = list.filter((o) => !o.in);
   if (!list.length) process.exit(0);
+  /* 묶음마다 검토 한 번(사용자 지시 2026-12-29 13:20) */ const raw = list.filter((o) => seen(o.c) === null);
+  if (raw.length) no(`막힘: 검토하고 보고한 엔진이 아니다: ${raw.map((o) => `${o.n} ${o.c}`).join(' · ')}. node tools/pulse.mjs start <번호> <커밋> 으로 검토를 띄운다`);
   const S = stuck();
   if (S.length) no('막힘:\n' + S.map((s) => '  ' + s).join('\n'));
   if (!green('HEAD')) no('막힘: 지금 줄기의 엔진이 녹색이 아니다. 무엇이 떨어뜨렸는지 가릴 수 없다. node tools/merge.mjs here');

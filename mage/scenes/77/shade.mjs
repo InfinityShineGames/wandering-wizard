@@ -1,0 +1,7 @@
+// 검토 77. 볕의 셈이 정말 하나인가: 같은 데의 맨땅(glow, light.on)과 거기 놓인 납작한 돌(skin, shade · covers)이 받는 볕을 가린 것 없는 데에 대한 몫으로 견준다. node scenes/77/shade.mjs
+import { scene } from '../../engine/test/kit4.js';
+const roof = { 지붕2: { mat: '나무', parts: [{ block: [0, 2.2, 0], h: [1.5, 0.05, 1.5] }] }, 담: { mat: '돌', parts: [{ block: [0, 0.6, 0], h: [0.1, 0.6, 3] }] }, 높은담: { mat: '돌', parts: [{ block: [0, 1.5, 0], h: [0.1, 1.5, 3] }] }, 납작돌: { mat: '돌', parts: [{ block: [0, 0.01, 0], h: [0.15, 0.01, 0.15] }] }, 섬돌: { mat: '돌', parts: [{ block: [0, 0.45, 0], h: [0.15, 0.45, 0.15] }] } };
+for (const h of [8, 12, 17]) for (const [n, kind, dx] of [['한데', null, 0], ['지붕 밑 가운데', '지붕2', 0], ['지붕 끝에서 0.3m 안', '지붕2', 1.2], ['낮은 담 곁(1.2m)', '담', 0.6], ['낮은 담 저쪽', '담', -0.6], ['높은 담 곁(3m)', '높은담', 0.6], ['높은 담 저쪽', '높은담', -0.6]]) {
+  const w = scene([{ kind: '납작돌', at: { p: [0, 0, 0] } }, ...(kind ? [{ kind, at: { p: [-dx, 0, 0] } }] : [])], { sky: { sun: 1, wind: 1 }, more: { kinds: roof, top: { start: h * 3600 } } }), { mantle: m, light: L } = w.bench.from, k = w.find('납작돌').k, { to, sun, sky } = L.now(), open = sun * Math.max(0, to[1]) + sky, s = m.skin(k), top = [0, 1, 0];
+  console.log(`${h}시 ${n}: 맨땅이 받는 볕 ${(L.on([0, 0.03, 0], [0, 1, 0]) / open).toFixed(2)} · 돌이 받는 볕 ${((sun * Math.max(0, to[1]) * L.shade(top, [k]) + sky * (1 - w.bench.from.covers(top))) / open).toFixed(2)} (곧은 볕 ${sun.toFixed(0)}, 하늘 ${sky.toFixed(0)}) 돌의 W ${s.W.toFixed(1)}`);
+}

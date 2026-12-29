@@ -1,0 +1,4 @@
+// 검토 77. 진짜 땅에 있는 무른 것 가운데 무거운 것(셈만). node scenes/77/softs.mjs
+import { load } from '../../engine/0-land/load.js';
+import { make } from '../../engine/1-world/1-own/things.js';
+for (const land of ['hill', 'brook', 'river']) { const L = load(land), T = make({ known: L.known, truth: L.truth }), F = L.known.first ?? L.truth.first ?? [], N = {}; for (const o of F) { const k = L.known.kinds[o.kind]; const P = o.shape ?? k.parts ?? []; if (P.length && P.every((p) => L.truth.mats[p.mat ?? k.mat]?.soft)) { const f = T.read.formOf(o.kind); N[o.kind] ??= [0, o.shape ? null : f.kg]; N[o.kind][0]++; } } console.log(land, '처음 놓인 무른 것:', Object.entries(N).sort((a, b) => (b[1][1] ?? 0) - (a[1][1] ?? 0)).slice(0, 12).map(([k, [n, kg]]) => `${k} ${n}개 ${kg === null ? '(모양 따로)' : kg.toFixed(1) + 'kg'}`).join(', ')); }

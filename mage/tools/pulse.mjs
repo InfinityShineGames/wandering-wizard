@@ -1,4 +1,4 @@
-// 검토가 지켜지는지 재는 것: 고침을 합칠 때마다, 늦어도 30분에 한 번(사용자 지시 2026-12-28 09:02 「합칠때와 30분 이걸로 바꾸자」. 그 앞은 15분). 어기면 시험도 마을도 커밋도 돌지 않는다 (사용자 지시 2026-12-27: 반드시 지켜지게)
+// 검토가 지켜지는지 재는 것: 줄기에 넣을 묶음마다 한 번(사용자 지시 2026-12-29 13:20 「한묶음으로 돌리자.」. 그 앞은 30분마다). 검토해 보고까지 한 엔진이 아니면 줄기에 못 든다(merge.mjs 가 seen 으로 묻는다). 온 결과를 보고하지 않으면 시험도 마을도 커밋도 돌지 않는다
 //   node tools/pulse.mjs start <번호> <커밋> [대원칙] ["<늘어난 까닭>"]   검토를 띄웠다. 세 번에 한 번은 대원칙 검토다(사용자 지시 2026-12-28). 그 차례에는 「대원칙」을 적어야 받는다
 //     예외 줄 · 코드 속 숫자 · 「잠정」 · 「지울 것」의 수를 앞 검토의 커밋과 비교한다(tools/count.mjs). 늘었으면 어디가 늘었는지 보이고 막는다
 //     정당하게 늘었으면 끝에 까닭을 적는다. 는 무리의 이름이 까닭에 다 들어 있어야 하고, 그 까닭은 검토 기록에도 있어야 told 가 된다
@@ -10,7 +10,6 @@
 //     하루가 달라졌는데 사용자가 보는 하루 보기를 두 시간 넘게 새로 안 올렸으면 막는다(tools/shown.mjs)
 //     하루를 아직 재는 중이면 보고는 받아 주되 빚으로 남는다. 다 되면 「## 하루」를 적고 told 를 다시 부른다. 갚기 앞에는 다음 검토가 안 뜬다
 //   node tools/pulse.mjs check                 어겼으면 까닭을 말하고 1로 끝난다
-//   node tools/pulse.mjs wait                  다음 검토를 띄울 때가 되면 끝난다
 //   node tools/pulse.mjs off "까닭"            일을 쉰다. 다시 start 하면 이어진다
 // 이 파일이 만든 기록(run/pulse.json)이 없는 데서는 아무것도 막지 않는다
 import fs from 'node:fs';
@@ -23,21 +22,11 @@ import { stale } from './shown.mjs';
 import { rescue } from './revive.mjs';
 const F = new URL('../run/pulse.json', import.meta.url),
   ASKS = new URL('../docs/asks.json', import.meta.url),
-  EVERY = 30,
   TELL = 3,
-  /* 합치고 이만큼 안에 띄운다(분). 이어 합치는 것을 한 번에 보게 한다 */ JOIN = 5,
   /* 이만큼마다 한 번은 바뀐 코드가 아니라 엔진 전체를 대원칙으로 본다 */ ROOT = 3,
   /* 이 번호부터 하루와 Fable에게 물은 것을 본다. 그 앞의 기록에는 그 절이 없다 */ NEW = 67,
   /* 하루가 이만큼(분) 안 나오면 기다리지 않고 막는다 */ OWE = 90,
   min = (t) => (Date.now() - t) / 60000,
-  /* 그 커밋 뒤에 엔진을 바꾼 합침 가운데 가장 오래된 것의 때 */ joined = (at) => {
-    try {
-      const L = git('log', '--merges', '--first-parent', '--format=%ct', at + '..HEAD').split('\n').filter(Boolean);
-      return L.length && git('diff', '--name-only', at, 'HEAD', '--', 'engine').length ? +L.at(-1) * 1000 : null;
-    } catch {
-      return null;
-    }
-  },
   read = () => (fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, 'utf8')) : null),
   keep = (P) => (fs.mkdirSync(new URL('.', F), { recursive: true }), fs.writeFileSync(F, JSON.stringify(P, null, 1) + '\n'));
 /* 검토 글의 한 절 */ const part = (T, name) => T.match(new RegExp(`^${name}[^\\n]*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm'))?.[1].trim() ?? null,
@@ -50,16 +39,13 @@ const F = new URL('../run/pulse.json', import.meta.url),
   /* 재는 것이 끝나야 닫히는 검토들. 그것을 재는 중이면 딴 판을 재려고 끊지 않는다 */ needs = (P) => P.reviews.filter((o) => o.life && !o.life.ref).map((o) => o.life.key);
 export const late = (P = read()) => {
   if (!P || P.off) return null;
-  const L = P.reviews,
-    last = L.at(-1);
-  if (!last || min(last.start) > EVERY) return `${last ? Math.floor(min(last.start)) : '?'}분 동안 검토를 띄우지 않았다. 지금까지의 코드를 고정해 검토를 먼저 띄운다`;
+  const L = P.reviews;
   /* 앞의 검토는 결과를 받아 보고까지 마쳐야 다음 것이 제 몫을 한 것이다 */ const lost = L.slice(0, -1).find((r) => !r.told);
   if (lost) return `검토 ${lost.n}의 결과를 보고하지 않은 채 다음 검토를 띄웠다. 받아서 보고하거나, 끊겼으면 그렇다고 보고하고 told 를 적는다`;
-  /* 합친 것은 곧 본다. 앞의 검토가 도는 동안이면 그것이 끝난 뒤에 */ const m = last.told ? joined(last.at) : null;
-  if (m && min(Math.max(m, last.told)) > JOIN) return `합친 지 ${Math.floor(min(m))}분인데 그것을 검토에 넣지 않았다. 검토를 먼저 띄운다`;
   const mute = L.find((r) => r.back && !r.told && min(r.back) > TELL);
   return mute ? `검토 ${mute.n}의 결과가 온 지 ${Math.floor(min(mute.back))}분인데 보고하지 않았다. 먼저 보고한다` : null;
 };
+/* 그 커밋의 엔진(시험은 빼고)을 검토해 보고까지 했나. 했으면 그 검토의 번호 */ export const seen = (c, P = read()) => (P ? (P.reviews.filter((o) => o.told && !git('diff', '--name-only', o.at, c, '--', 'engine', ':(exclude)engine/test').length).at(-1)?.n ?? null) : 0);
 export const gate = () => {
   const why = late();
   if (why) {
@@ -88,10 +74,9 @@ if (main(import.meta.url)) {
     let at;
     try {
       at = git('rev-parse', '--short', x + '^{commit}');
-      git('merge-base', '--is-ancestor', at, 'HEAD');
-      /* 지난 검토 뒤에 엔진이 바뀌었으면 그 바뀐 것을 담은 커밋이어야 한다 */ if (git('log', '--oneline', at + '..HEAD', '--', 'engine').length) throw 0;
+      /* 줄기의 엔진을 다 담은 것이어야 한다. 줄기보다 앞선 묶음도 된다 */ if (git('log', '--oneline', at + '..HEAD', '--', 'engine').length) throw 0;
     } catch {
-      no('엔진이 지금과 같은 커밋을 적는다. 옛 커밋은 검토한 것이 아니다');
+      no('줄기의 엔진을 다 담은 커밋을 적는다. 옛 커밋은 검토한 것이 아니다');
     }
     const last = P.reviews.at(-1),
       R = last ? compare(last.at, at) : [],
@@ -168,8 +153,5 @@ if (main(import.meta.url)) {
   }
   else if (cmd === 'off') n?.length > 5 ? ((P.off = n), keep(P)) : no('왜 쉬는지 적는다');
   else if (cmd === 'check') gate();
-  else if (cmd === 'wait') {
-    while (!late() && !(min(read()?.reviews.at(-1)?.start ?? 0) > EVERY - 0.5)) await new Promise((go) => setTimeout(go, 5000));
-    console.log(late() ?? `${EVERY}분이 됐다. 다음 검토를 띄운다`);
-  } else console.log(JSON.stringify(P.reviews.slice(-4)), late() ?? '지켜지고 있다');
+  else console.log(JSON.stringify(P.reviews.slice(-4)), late() ?? '지켜지고 있다');
 }
