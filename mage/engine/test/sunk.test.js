@@ -127,8 +127,8 @@ test('기운 그릇이 막는 속은 놓여 있을 때나 가는 동안이나 �
 test('땅의 끝을 넘은 것은 딸린 것까지 떠난다. 떠내려가든 던져지든 같다. 타고 있던 몸은 산 이도 숨진 이도 끝에 남는다', () => {
   const river = ground((x) => (x > 1 && x < 5 ? -150 : 0), (x) => (x > 1 && x < 5 ? 130 : 0), { rain: '물', waters: [{ kind: '물', top: -20, flows: [0, 0, 1], runs: Array.from({ length: 32 }, (_, j) => [j * 32 + 18, 8]) }] }),
     stream = { ground: { stream: { q: 3, slope: 0.0004, rough: 0.04, plain: 0.07, m2: 1e6, keep: 5, lag: 0.02, bears: { deep: 1.15, fast: 0.8, both: 0.8 } } }, kinds: { 뗏목: { mat: '나무', parts: [{ block: [0, 0.15, 0], h: [1, 0.15, 1.2] }] } } },
-    raft = (dead) => {
-      const w = scene([{ kind: '뗏목', at: { p: [3, -0.4, 5] } }], { ground: river, more: stream, people: [man(1, [-3, 0, 0])], plans: { 1: [[rest(1e6)]] } }),
+    raft = (dead, dens = 1000) => {
+      const w = scene([{ kind: '뗏목', at: { p: [3, -0.4, 5] } }], { ground: river, more: { ...stream, mats: { 살: { ...mats.살, dens } } }, people: [man(1, [-3, 0, 0])], plans: { 1: [[rest(1e6)]] } }),
         k = w.k(1);
       w.bench.sub.submit([['things.move', k, 1, w.T.of(k).at, { on: w.find('뗏목').k, p: [0, 0.3, 0] }], ['things.gain', { kind: '돌', n: 1 }, { on: w.find('뗏목').k, p: [0.6, 0.3, 0.6] }, '놓는다']], 0);
       if (dead) w.bench.sub.submit([['bodies.die', k, 0, '재어 봄']], 0);
@@ -144,7 +144,7 @@ test('땅의 끝을 넘은 것은 딸린 것까지 떠난다. 떠내려가든 �
       w.run(30);
       return [!w.find('바구니'), !w.find('돌'), w.even() < 1e-6];
     };
-  ok.deepEqual([raft(0), raft(1), toss(4)], [[true, true, true, true], [true, true, true, true], [true, true, true]]);
+  /* 물보다 가벼운 몸은 뗏목이 떠난 그 초에 저도 물에 뜬다. 떠난 뒤의 자리에서 본다 */ ok.deepEqual([raft(0), raft(1), raft(1, 900), toss(4)], [[true, true, true, true], [true, true, true, true], [true, true, true, true], [true, true, true]]);
   /* 까닭을 뒤집은 짝: 안쪽으로 던지면 둘 다 남는다 */ ok.deepEqual(toss(-4), [false, false, true]);
 });
 test('뜨나 가라앉나는 틈을 뺀 부피와 성분이 정한다. 날것은 성분의 빽빽함을, 나무는 숨은 구멍까지 든 재질의 것을 따른다', () => {
