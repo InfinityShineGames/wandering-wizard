@@ -288,3 +288,15 @@ test('안 되던 자리는 거듭 해야 할 만큼 비싸질 뿐, 거기까지 
 test('같은 냄새를 줄곧 맡으면 무뎌진다: 여섯 시간 누워 있을 데의 냄새도 몇 분어치다. 잠깐이면 그대로다', () => {
   assert.ok(whiff(360) < 2 * whiff(5) && Math.abs(whiff(0.1) - 0.1) < 0.01, [whiff(360), whiff(5), whiff(0.1)].join());
 });
+test('깔고 눕는 덕을 떠올릴 때는 그것이 닿은 몸에 하는 것도 센다: 침대 위가 침대 곁보다 낫게 떠오르고, 깔아 본 적이 없으면 곁과 다르지 않다', () => {
+  const lead = (mut) => {
+    const { m, V } = ask(farm(0, 60, {}, { mut })),
+      A = common({ ...K, lived: JSON.parse(RAW) }).lore,
+      t = V.tally(m),
+      k = A.kin({ like: '침대', n: 1, look: {} }).i;
+    return t.ease(t.guess('lie', 'u ' + k)) - t.ease(t.guess('lie', `n ${k} 0`));
+  };
+  assert.ok(lead() > 0, `${lead()}`);
+  const bare = lead((l) => (l.body = l.body.filter((r) => !(r.under && l.look[r.b].like === '침대'))));
+  assert.ok(Math.abs(bare) < 1e-9, `${bare}`);
+});

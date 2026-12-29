@@ -51,6 +51,7 @@ const yard = ({ hunger, first, run = 1, add, body = {} }) => {
   }
   return { w, L };
 };
+const /* 방금 본 것 n 가지를 따지는 데 걸리는 초 */ w0 = (n) => Math.floor(n * 0.4 + 1e-9);
 const near = { kind: '마', at: { p: [1.2, 0, 0] } },
   many = [near, ...[4, 6, 8, 9, 10, 12].map((x) => ({ kind: '익은 마', at: { p: [-x, 0, 0] } }))];
 test('배가 몹시 고프면 가까운 것 하나둘만 따지고 집는다', () => {
@@ -62,4 +63,21 @@ test('먼 것으로 가는 길에 새것이 가까이 생기면 그리로 간다
   const to = (add) => yard({ hunger: 90, first: [{ kind: '마', at: { p: [7, 0, 0] } }], run: 12, add }).L.at(-1).at?.[0],
     [on, off] = [to({ at: 3, f: (w) => w.own.things.do.gain({ kind: '마', n: 1 }, { p: [5, 0, 1], q: [0, 0, 0, 1] }, 999) }), to()];
   ok.deepEqual([on, off], [10, 14]);
+});
+test('오래 안 본 것은 떠올리는 데 더 걸린다: 덕이 비슷하면 방금 본 것부터 따지고, 덕이 훨씬 크면 오래된 것도 먼저 떠오른다', () => {
+  ok.deepEqual(go([9.1, 9], [9.1, 9], { least: 0.1, far: [5, 1] }).seen, [1]);
+  ok.deepEqual(go([12, 9], [12, 9], { least: 0.1, far: [5, 1] }).seen, [0]);
+  /* 짝: 둘 다 방금 본 것이면 덕이 큰 것부터 */ ok.deepEqual(go([9.1, 9], [9.1, 9], { least: 0.1, far: [1, 1] }).seen, [0]);
+  /* 걸린 때도 그만큼이다 */ ok.equal(go([12, 9], [12, 9], { least: 0.1, far: [5, 1] }).min, 5 * go([12, 9], [12, 9], { least: 0.1 }).min);
+});
+test('생각하는 동안 세계의 때가 간다: 여럿을 따진 이는 그만큼 선 채로 있다가 나서고, 하나둘만 따진 이는 곧바로 나선다', () => {
+  const late = (hunger) => {
+    const { w, L } = yard({ hunger, first: many, body: { cold: 0 } }),
+      a = w.mind(1).doing.acts[0];
+    return [L[0].n, a.act.do === 'rest' && w.mind(1).doing.acts.length > 1 ? a.for : 0];
+  };
+  for (const h of [20, 90]) {
+    const [n, sec] = late(h);
+    ok.equal(sec, w0(n), `배고픔 ${h}: ${n}가지, ${sec}초`);
+  }
 });
