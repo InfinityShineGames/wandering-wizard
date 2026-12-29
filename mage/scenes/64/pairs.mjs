@@ -116,6 +116,9 @@ const cast = {
         for (const o of all().slice(0, 2)) {
           const b = w.T.boxes(o.k, w.own.time.read.now())[0];
           console.log('     한 조각', b.h.map((v) => r(2000 * v, 1)).join('×') + 'mm', '윗면', r(b.c[1] + b.e[1], 3), '밑면', r(b.c[1] - b.e[1], 3), 'n', o.n, JSON.stringify(o.s));
+          /* 64-5: 무더기가 점 하나에 겹쳐 있나, 자리를 차지하나. 무더기의 자리와 그 상자들이 덮는 너비(V, 12-29) */ const Q = w.T.boxes(o.k, w.own.time.read.now()),
+            span = (i) => r(Math.max(...Q.map((q) => q.c[i] + q.e[i])) - Math.min(...Q.map((q) => q.c[i] - q.e[i])), 3);
+          console.log('       무더기의 자리', JSON.stringify(w.T.at(o.k, w.own.time.read.now()).p?.map((v) => r(v, 3))), '상자', Q.length, '개가 덮는 너비', span(0), '×', span(2), 'm, 높이', span(1), 'm');
         }
       }
     },
