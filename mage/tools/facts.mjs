@@ -81,7 +81,7 @@ export const READS = {
   'things.last': BOOK,
   'things.moved': BOOK,
   /* ── 이음 · 몸 · 불 · 자라는 것 ── */
-  'joins.of': (k, x) => list(x.own.joins.read.of(k).map((j) => ({ ...j, cap: x.F.cap(j) }))),
+  'joins.of': (k, x) => list(x.own.joins.read.of(k).map((j) => ({ ...j, cap: x.F.cap(j), ...(j.by.k === undefined ? {} : { snaps: x.F.bound(j).snaps }) }))),
   'joins.all': ALL,
   'joins.get': SAME('joins.of'),
   'joins.was': BOOK,
@@ -140,6 +140,8 @@ export const READS = {
   'from.inner': (k, x) => (({ c, thin }) => ({ c, thin }))(x.F.inner(k)),
   'from.spot': PAIR,
   'from.cap': SAME('joins.of 의 cap'),
+  'from.bound': SAME('joins.of 의 cap 과 snaps(넘으면 끊기나)'),
+  'from.lap': PAIR,
   'from.strand': (k, x) => (x.f.flows ? undefined : (x.F.strand(k) ?? undefined)),
   'from.spun': (k, x) => x.F.spun(k) ?? undefined,
   'from.seat': PAIR,
