@@ -92,7 +92,7 @@ export const make = (read, submit, truth, known) => {
     run: (T) => {
       const L = things.all().filter((o) => o.at.gut === undefined && o.at.twig === undefined);
       take(L.filter((o) => things.visc(o.k) === undefined).map((o) => [o, meets(o)]), T);
-      shares(L.map((o) => things.of(o.k)).filter((o) => things.visc(o.k) === undefined), T);
+      shares(L.map((o) => things.of(o.k)).filter((o) => o && things.visc(o.k) === undefined), T);
     },
   };
 };

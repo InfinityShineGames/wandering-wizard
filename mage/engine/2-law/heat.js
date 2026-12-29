@@ -125,7 +125,7 @@ export const make = (read, submit, truth, known) => {
       const o = things.of(b.k),
         kg = sweats(from.blood.now(b.k).heat) * from.burn.rind(b.k).A * T,
         full = things.sips(b.k);
-      if (kg > 1e-6) ((w) => submit([['things.turn', b.k, { wet: w / full, of: { [from.flesh.lives().sap]: -w, [from.flesh.lives().store]: -OIL * kg } }], /* 땀에 섞여 나온 기름은 물이 마른 뒤에도 살에 남는다 */ ['things.gain', { kind: DIRT, n: OIL * kg, s: {}, of: { [from.flesh.lives().store]: 1 } }, { smear: b.k }], /* 다 못 묻는 땀은 흘러내린다 */ ...(kg - w > 1e-9 ? [['things.turn', b.k, { of: { [from.flesh.lives().sap]: w - kg } }, truth.why.body]] : [])], b.k))(Math.min((1 - (o.s.wet ?? 0)) * full, kg));
+      if (kg > 1e-6) ((w) => submit([['things.turn', b.k, { wet: w / full, of: { [from.flesh.lives().sap]: -w, [from.flesh.lives().store]: DIRT ? -OIL * kg : 0 } }], /* 땀에 섞여 나온 기름은 물이 마른 뒤에도 살에 남는다 */ ...(DIRT ? [['things.gain', { kind: DIRT, n: OIL * kg, s: {}, of: { [from.flesh.lives().store]: 1 } }, { smear: b.k }]] : []), /* 다 못 묻는 땀은 흘러내린다 */ ...(kg - w > 1e-9 ? [['things.turn', b.k, { of: { [from.flesh.lives().sap]: w - kg } }, truth.why.body]] : [])], b.k))(Math.min((1 - (o.s.wet ?? 0)) * full, kg));
     }
     /* 놓인 것 모두다. 담긴 것은 그릇과 함께, 삼킨 것은 몸의 속과 함께 센다. 타는 것과 타는 그릇의 것은 저마다다 */ const root = (o) => (o.at.gut !== undefined ? null : o.at.in === undefined || fire.of(o.k) || fire.of(o.at.in) ? o.k : root(things.of(o.at.in))),
       fast = new Set(live.map((b) => b.k)),

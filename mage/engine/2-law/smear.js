@@ -29,9 +29,16 @@ export const make = (read, submit, truth, known) => {
     run: (T, names) => {
       if (names) return lands(T);
       const t = time.now(),
-        Q = [];
-      for (const h of things.all()) {
-        if (h.at.gut !== undefined || h.at.twig !== undefined || h.at.smear !== undefined || things.form(h.k).flows) continue;
+        Q = [],
+        /* 묻힐 것(무더기와 벌써 묻은 것)과 거기 닿은 것만 본다 */ H = new Set();
+      for (const o of things.all()) {
+        if (o.at.smear !== undefined) H.add(o.at.smear);
+        const d = o.at.smear ?? (o.at.gut === undefined && o.at.twig === undefined && things.form(o.k).flows && things.visc(o.k) === undefined ? o.k : null);
+        if (d !== null) for (const x of bonds.mates(d)) H.add(x.k);
+      }
+      for (const k of H) {
+        const h = things.of(k);
+        if (things.form(k).flows) continue;
         const have = smears.on(h.k),
           /* 한 켜가 차면 더 안 붙는다 */ take = (film, S) => film * S - have;
         for (const x of bonds.mates(h.k)) {
