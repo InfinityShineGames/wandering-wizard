@@ -85,7 +85,7 @@ export const make = (C, X, R, B, F) => {
         x = { e, D: Object.fromEntries(G.map((g) => [g, daily(m, g, (day[g] ?? 0) / 60, e[g] ?? 0, len)])), h: harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => !G.includes(g)).map(([g, k]) => [g, k * len]))) };
       }
       S.set(key, x);
-      R.push([usual(m) * o.min, x.D, x.h]);
+      R.push([usual(m) * (o.min + (o.bed ? HAND * (X.odds(m, 'pose', o.p) - 1) : 0)), x.D, x.h]);
     }
     return Object.assign(R, { heat, S });
   };

@@ -25,8 +25,8 @@ export const make = ({ things, bodies, time, clear, truth, known }) => {
       pee = L.filter(thin),
       all = L.filter((o) => !thin(o)),
       /* 삭고 마른 만큼 준 부피다 */ V = sum(all.map((o) => things.lump(o.k, o.n))) / kg,
-      poo = V < BOWEL.urge ? [] : all;
-    /* 늘어난 몫 그대로다. 문턱이 없다. 처음에 거의 안 느껴지고 끝에서 못 견디는 것은 press 하나가 한다 */ return { pee, poo, full: Math.min(100, 100 * Math.max(litres(pee) / kg / BLADDER, V / BOWEL.most)) };
+      u = Math.max(litres(pee) / kg / BLADDER, V / BOWEL.most);
+    /* 느낀 것은 볼일을 보면 풀린다. 나올 데에 있는 것은 얼마든 나온다. 느낌은 늘어난 몫의 제곱이다: 방광이 셋에 하나 차서 처음 알고(9), 반에서 마렵고(25), 다섯에 넷이면 급하다(64). 문턱이 없다. 제곱은 잠정 */ return { pee, poo: all, full: Math.min(100, 100 * u * u) };
   };
   // 나올 수 있는 것이 나갈 데 [제출의 줄]. 바로 밑에 입을 벌린 것이 있으면 거기로, 없으면 땅으로
   const voids = (k) => {

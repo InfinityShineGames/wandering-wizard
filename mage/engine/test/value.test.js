@@ -16,6 +16,7 @@ import { make as trust } from '../2-mind/trust.js';
 import { make as ahead } from '../2-mind/ahead.js';
 import { make as price } from '../2-mind/price.js';
 import { day, scat, spots, tale, those } from './lives.js';
+import { whiff } from '../0-kernel/nose.js';
 const { known: K, truth: B } = load('brook'),
   RAW = fs.readFileSync(new URL('./lived.json', import.meta.url));
 // 마 셋을 둔 배고픈 사람. 둘은 시켜서 먹이고 그 뒤로는 제가 고른다. rot 마가 썩은 만큼
@@ -233,4 +234,31 @@ test('오는 것을 비킬지는 맞으면 어떨 줄 아는지가 가른다: �
   assert.equal(did({ what: '짚63' }), 0);
   assert.equal(did({ 앎: 0, what: '짚63' }), 1);
   assert.equal(did({ 앎: 0, 겁: 0, what: '짚63' }), 0);
+});
+// 하루의 볼일 · 잠자리(V4). 번호가 큰 낯선 것은 거리마다 외운 것이 한데 섞여, 침대에서 2.6m 떨어진 오줌 46g을 물에 잠긴 것으로 알고 침대를 피했다
+test('낯선 모습의 물에 닿은 것과 그 곁은 딴 일이다. 어느 쪽을 먼저 떠올려도 같다', () => {
+  const at = (L) => {
+    const w = farm(0, 1),
+      { m, R } = ask(w),
+      i = common(w.land?.known ?? { ...K, lived: JSON.parse(RAW) }).lore.kin({ like: '오줌', n: 0.046, look: { n: 0.046, thin: 0.71, hue: [0.8, 0.7, 0.4] } }).i;
+    assert.ok(i > 1e12, '장면이 틀렸다: 겪어 본 그것이다');
+    return Object.fromEntries(L.map((d) => [d, R.beside(m, i, d)?.cold ?? 0]));
+  };
+  const [one, two] = [at([0, 2.58]), at([2.58, 0])];
+  assert.deepEqual(one, two);
+  assert.ok(one[0] > 5 && one[2.58] === 0, JSON.stringify(one));
+});
+test('안 되던 자리는 거듭 해야 할 만큼 비싸질 뿐, 거기까지 가는 때가 길어지지 않는다. 길어지면 그동안 서 있는 덕까지 그 일의 덕이 된다', () => {
+  const go = (k) => {
+    const { m, F } = ask(day(undefined, { h: 10, H: 0.02 }));
+    const S = F.spots(m, F.view(m).T, m.self.p, 0, 1).filter((o) => o.bed),
+      p = S[0]?.p;
+    assert.ok(p, '장면이 틀렸다: 깔 것이 없다');
+    if (k) m.fails.push({ do: 'pose', p, t: m.t - 3, k });
+    return F.spots(m, F.view(m).T, m.self.p, 0, 1).filter((o) => o.bed && !o.wrap)[0].min;
+  };
+  assert.equal(go(5), go(0));
+});
+test('같은 냄새를 줄곧 맡으면 무뎌진다: 여섯 시간 누워 있을 데의 냄새도 몇 분어치다. 잠깐이면 그대로다', () => {
+  assert.ok(whiff(360) < 2 * whiff(5) && Math.abs(whiff(0.1) - 0.1) < 0.01, [whiff(360), whiff(5), whiff(0.1)].join());
 });

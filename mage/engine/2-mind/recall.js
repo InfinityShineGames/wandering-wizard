@@ -109,7 +109,7 @@ export const make = (C, M, X) => {
   /* 처음 기억을 겪던 몸은 이것들을 입고 있었다. 하늘 아래 그 자세의 줄에는 입은 것이 벌써 들어 있다. 그래서 안 입고 있으면 그만큼을 던다 */
   const usual = A.wear.map((like) => A.same(A.kin({ like }).i));
   /* 그것에서 d 만큼 떨어져 있으면 한 시간에. 겪어 고친 것은 거리의 칸마다 */
-  const beside = (m, i, d) => (d >= 2 * (A.gaps(i).at(-1) ?? AWAY.at(-1)) ? null : kept(m, i * 1e6 + Math.round(d * 1e4), () => {
+  const beside = (m, i, d) => (d >= 2 * (A.gaps(i).at(-1) ?? AWAY.at(-1)) ? null : kept(m, i + ' ' + Math.round(d * 1e4), () => {
     const key = 'n ' + A.same(i) + ' ' + band(i, d),
       l = like(m, i, (b) => beside(m, b, d), key);
     if (l) return l.e;

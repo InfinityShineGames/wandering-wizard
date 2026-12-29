@@ -39,6 +39,19 @@ test('참을 수 있는 끝을 넘은 볼일은 저절로 나오고, 그 사람�
     };
   ok.deepEqual([run(100), run(40), run(40, [VOID])], [[true, 1], [false, 0], [true, 1]]);
 });
+test('볼일을 보면 마렵던 것이 풀린다. 곧은창자가 조금만 찼어도 그렇다. 짝: 큰창자를 지나는 중인 것은 안 마렵고 그대로 남는다', () => {
+  const run = (low) => {
+    const w = lab({}, {}, { acts: [rest(60), VOID] });
+    w.own.things.do.gain({ kind: '뒷거름', n: 0.07, s: { heat: 37 } }, { gut: w.k(1), low }, 777);
+    w.run(30);
+    const full = w.b().g.full;
+    w.run(120);
+    return [full, w.b().g.full, w.T.gut(w.k(1)).filter((o) => o.kind === '뒷거름' && o.at.low === low).reduce((v, o) => v + w.T.kg(o.k), 0)];
+  };
+  const [[was, now, left], [calm, , stays]] = [run(1), run(2)];
+  ok.ok(was > 4 && was < 40 && now < 1 && left < 0.002, JSON.stringify([was, now, left]));
+  ok.ok(calm < 1 && stays > 0.06, JSON.stringify([calm, stays]));
+});
 test('굶으면 가벼워지고 힘이 준다. 넘치게 먹은 기운은 기름이 되고, 먹은 것과 태운 것과 는 것이 맞는다', () => {
   const rice = { of: { 물: 0.5, 당: 0.5 }, leak: 0, guard: 1 },
     run = (n) => {

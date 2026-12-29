@@ -107,7 +107,7 @@ export const build = (land, { seed = 1, strict = false, people, minds: brains, s
         dung = (kg, low, i) => T.do.gain({ kind: truth.dung, n: kg / (STOOL * solid), s: { rot: RIPE, sere: 1 - ((STOOL - 1) * solid) / m.sap, heat: core } }, { gut: k, low }, number(k, '볼일', i));
       dung(LADEN * q.kg, 2, 2);
       /* 벌써 찬 볼일: 방광도 창자도 그만큼씩 */ if (q.body.gut > 0) {
-        const part = (q.body.gut / 100) * q.kg;
+        const part = Math.sqrt(q.body.gut / 100) * q.kg;
         dung(part * BOWEL.most * (truth.mats[known.kinds[truth.dung].mat].dens / 1000), 1, 0);
         T.do.gain({ kind: truth.urine, n: part * BLADDER, s: { heat: core } }, { gut: k, low: 1 }, number(k, '볼일', 1));
       }
