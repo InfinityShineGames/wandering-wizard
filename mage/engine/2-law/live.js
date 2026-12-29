@@ -72,7 +72,8 @@ export const make = (read, submit, truth) => {
           gut.push(['things.lose', o.k, n, o.at]);
         });
         /* 안 삭은 것은 큰창자를 지나며 균에게 삭고, 준 만큼 남는 물은 몸이 도로 빨아들인다. 똥은 이어져 조금씩 곧은창자로 내려온다 */ let sucked = 0;
-        /* 삭은 뒤에 내려간다. 섞인 뒤에 삭히면 앞의 양으로 잰 몫이 딴 양에 걸린다 */ const down = [];
+        /* 큰창자의 것이 삭고, 그다음 내려가고, 그다음에 배에서 새것이 온다. 새것과 먼저 섞이면 앞의 양으로 잰 몫이 딴 양에 걸리고, 섞여 없어진 것을 옮기려다 세계가 선다 */ const low = [],
+          down = [];
         for (const o of things.gut(b.k).filter((o) => o.at.low)) {
           const x = things.mix(o),
             u = o.n * things.form(o.k).kg * (1 - (o.s.burnt ?? 0)),
@@ -80,14 +81,14 @@ export const make = (read, submit, truth) => {
           if (x.food > 0) {
             const q = brews(x, o.s, u, from.blood.now(b.k).T[1], free(x, things.damp(o.k)), T),
               dry = Math.max(0, wet - (STOOL - 1) * (things.kg(o.k) - wet - q.ate));
-            gut.push(['things.turn', o.k, { rot: q.rot, clean: q.clean, ...(dry > 0 ? { sere: dry / (u * x.sap) } : {}) }]);
+            low.push(['things.turn', o.k, { rot: q.rot, clean: q.clean, ...(dry > 0 ? { sere: dry / (u * x.sap) } : {}) }]);
             came.push(q.ate, dry);
             got.kcal += q.J / KCAL;
             sucked += dry;
           }
           if (o.at.low === 2) down.push(...(things.form(o.k).flows ? [['things.move', o.k, o.n * Math.min(1, T / COLON), o.at, { gut: b.k, low: 1 }]] : slides(o, T / COLON, b.k, 1)));
         }
-        gut.push(...down);
+        gut.unshift(...low, ...down);
         /* 서서 버티는 것과 진 짐, 손에 든 채 버티는 것. 걷고 치고 드는 데 드는 것은 그것을 하는 법칙이 저마다 센다 */ const stands = !sl && things.pose(b.k) === 'stand' && !things.of(b.k).at.back && !things.of(b.k).at.hand,
           up = costs({ J: ((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * T }, b),
           /* 이 한 분에 태운 것은 하나다(J): 가만히 있어도 드는 것 · 버티는 것 · 떠는 것 · 걷고 치고 든 것. 배고픔과 몸의 열이 함께 여기서 나온다 */ base = idle(kg, sl, b.age),
@@ -124,10 +125,10 @@ export const make = (read, submit, truth) => {
         const ill = g.sleepy > 98 ? 0.08 : 0,
           mend = b.sick > 0 ? (sl ? 0.04 : 0.014) * Math.max(0.25, 1.15 - (0.6 * press(g.thirst) + 0.45 * press(g.hunger) + 0.3 * press(g.cold)) / 100) : 0;
         if (ill || mend || harm) ops.push(['bodies.ail', b.k, (ill - mend) * m + harm]);
-        /* 참을 수 있는 만큼을 넘으면 저절로 나온다. 제가 놓았을 때와 똑같이 겪는다. 안 건네면 가벼워진 것을 딴 것의 덕으로 여긴다 */ if (g.full >= 100) ops.push(...from.flesh.voids(b.k), ['bodies.note', b.k, { ...LETS, at: foot.map((v) => Math.round(v * 1000) / 1000) }]);
         /* 잠은 고르는 것이 아니라 드는 것이다. 어떤 자세로 무엇을 하고 있었든 졸음이 이기면 든다. 깨어 있게 하는 것은 모자라고 상하고 닿은 만큼과, 가만히 있을 때보다 더 태운 만큼(곱절이면 끝까지 찬 느낌 하나) */ const stir = from.feels.stir(b.k) + 100 * more;
         if (!sl && dozes(g.sleepy, beat, stir, light, (eye[1] - foot[1]) / b.tall)) ops.push(['bodies.sleep', b.k, t]);
         submit(ops, b.k);
+        /* 이 한 분에 내려온 것까지 나오므로 삭은 것을 먼저 받고 센다. 참을 수 있는 만큼을 넘으면 저절로 나온다. 제가 놓았을 때와 똑같이 겪는다. 안 건네면 가벼워진 것을 딴 것의 덕으로 여긴다 */ if (g.full >= 100) submit([...from.flesh.voids(b.k), ['bodies.note', b.k, { ...LETS, at: foot.map((v) => Math.round(v * 1000) / 1000) }]], b.k);
       }
     },
   };
