@@ -3,6 +3,7 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { man } from './kit.js';
 import { cave, world } from '../../scenes/G12/dread.mjs';
+import { stand } from '../../scenes/84/still.mjs';
 const calm = { hunger: 5, thirst: 5, tired: 10, sleepy: 5, gut: 0 },
   mind = (w) => w.bench.minds.get(w.k(1)).save(),
   /* 십오 분에 굴 안에 있은 분 */ inside = (roof, 겁, hunger = 20) => {
@@ -22,11 +23,11 @@ test('어두운 굴에는 겁이 많을수록 덜 있는다. 트인 굴이면 �
   ok.ok(light.n >= 12 && light.n === brave.n, `트인 굴 ${light.n}분 ${brave.n}분`);
   ok.ok(starved.ate > 0, '배고픔 90');
 });
-/* 옆으로 스쳐 가는 줄로 오거나 가는 몸 하나 앞에서 [불안의 끝, 옮긴 만큼] */ const pass = ({ 겁 = 0.9, back, tall = 1.7, kg = 63, pace = 0.3, kin }) => {
+/* 옆으로 스쳐 가는 줄로 오거나 가는 몸 하나 앞에서 [불안의 끝, 옮긴 만큼] */ const pass = ({ 겁 = 0.9, back, tall = 1.7, kg = 63, pace = 0.3, kin, held }) => {
   const P = [[1.5, 0, 7], [1.5, 0, 0.5]],
     w = world({
       people: [man(1, [0, 0, -2], { nature: { 겁, 창의력: 0 }, body: calm }), man(2, back ? P[1] : P[0], { tall, kg, nature: { 겁: 0 }, body: calm })],
-      force: { 1: [[{ act: { do: 'rest' }, for: 5 }]], 2: [[{ act: { do: 'rest' }, for: 5 }, { act: { do: 'go', path: back ? [...P].reverse() : P, pace } }, { act: { do: 'rest' }, for: 600 }]] },
+      force: { 1: [[{ act: { do: 'rest' }, for: held ? 999 : 5 }]], 2: [[{ act: { do: 'rest' }, for: 5 }, { act: { do: 'go', path: back ? [...P].reverse() : P, pace } }, { act: { do: 'rest' }, for: 600 }]] },
     });
   w.run(1);
   if (kin) mind(w).who[2] = { ...mind(w).who[2], nm: '나', kin: 1 };
@@ -41,9 +42,8 @@ test('어두운 굴에는 겁이 많을수록 덜 있는다. 트인 굴이면 �
 };
 test('다가오는 낯선 것은 크고 빠를수록 꺼리고 물러난다. 멀어지는 것과 아는 이는 안 꺼린다', () => {
   const big = pass({ tall: 2.6, kg: 200, pace: 0.9 }),
-    small = pass({ tall: 0.8, kg: 11, pace: 0.9 }),
-    walks = pass({});
-  ok.ok(big[0] > small[0] && big[0] > walks[0] && walks[0] > 0, [big[0], small[0], walks[0]].join());
+    /* 불안의 끝은 물러나지 않고 선 채로 견준다: 큰 것에서는 일찍 물러나 덜 가까워진다 */ [most, small, walks] = [{ tall: 2.6, kg: 200, pace: 0.9 }, { tall: 0.8, kg: 11, pace: 0.9 }, {}].map((o) => pass({ ...o, held: 1 }));
+  ok.ok(most[0] > small[0] && most[0] > walks[0] && walks[0] > 0, [most[0], small[0], walks[0]].join());
   ok.ok(big[1] > 3, `옮긴 만큼 ${big[1]}`);
   for (const o of [{ tall: 2.6, kg: 200, pace: 0.9, back: 1 }, { pace: 0.9, kin: 1 }, { 겁: 0, tall: 2.6, kg: 200, pace: 0.9 }]) ok.deepEqual(pass(o).map((v) => Math.round(v)), [0, 0], JSON.stringify(o));
 });
@@ -75,4 +75,33 @@ test('캄캄한 데서 아무 일이 없으면 무뎌지고, 거기서 아프면
   };
   const [calmed, hurt] = [after(0), after(1)];
   ok.ok(calmed > 1000 && hurt < 0.5 * calmed, `${calmed} ${hurt}`);
+});
+test('무뎌진 놀람은 쉬면 되살아난다. 많이 겪은 것일수록 천천히 되살아난다', () => {
+  const after = (times, rest) => {
+    const w = world({ force: { 1: [[{ act: { do: 'rest' }, for: 999999 }]] } }),
+      bang = () => {
+        w.own.news.do.put({ kind: 'sound', t: w.own.time.read.now() + 1, p: [3, 0, -2], loud: 8, noise: '쿵' });
+        w.run(1);
+        return mind(w).bang.v;
+      };
+    w.run(5);
+    const first = bang();
+    for (let i = 1; i < times; i++) {
+      w.run(120);
+      bang();
+    }
+    w.run(rest);
+    return bang() / first;
+  };
+  const [soon, day, many] = [after(6, 120), after(6, 72000), after(30, 72000)];
+  ok.ok(soon < 0.6 && day > 1.5 * soon && day < 1, `곧 ${soon} 스무 시간 뒤 ${day}`);
+  ok.ok(many < 0.8 * day, `서른 번 겪고 스무 시간 뒤 ${many}`);
+});
+test('가만히 선 낯선 큰 몸도 저를 향했으면 꺼리고 물러난다. 멀수록 덜하다. 바위 · 작은 몸 · 아는 이 · 등을 돌린 이 · 자는 이는 안 꺼린다', () => {
+  const [near, far, bold] = [stand(), stand({ d: 6 }), stand({ 겁: 0 })];
+  ok.ok(near.most > far.most && far.most > 0, `${near.most} ${far.most}`);
+  ok.ok(near.moved > 1, `옮긴 만큼 ${near.moved}`);
+  ok.equal(bold.most, 0);
+  for (const o of [{ rock: 1 }, { tall: 0.8, kg: 11 }, { tall: 1.7, kg: 63 }, { kin: 1 }, { to: '등' }, { d: 10 }, { sleep: 1 }]) ok.equal(stand(o).most, 0, JSON.stringify(o));
+  /* 같은 어른도 작은 이에게는 큰 몸이다 */ ok.ok(stand({ tall: 1.7, kg: 63, me: 1.1 }).most > 0);
 });

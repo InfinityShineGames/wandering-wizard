@@ -131,6 +131,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
             ...X.face(q, v.d, v.b),
             p: place(v.w.p, v.d),
             pose: things.pose(q.k),
+            /* 어느 쪽을 향했나 */ dir: ahead(v.w.q).map(r2),
             still: things.of(q.k).at.way ? 0 : 1,
             hands: things.held(q.k).filter(near).map((o) => X.whole(o, me(u))),
             worn: things.worn(q.k).filter(near).map(X.like),

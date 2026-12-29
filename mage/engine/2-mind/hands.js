@@ -7,8 +7,8 @@ import { boxOf, facing, meets, moved, overlap } from '../0-kernel/shape.js';
 import { bodyShape } from '../0-kernel/body.js';
 export const make = (C, W, X, R, B, F) => {
   const A = C.lore;
-  const { aside, flush } = F;
-  const { base, things, every, wide, boxes, off } = B;
+  const { aside, flush, piece } = F;
+  const { base, things, minus, every, wide, boxes, off } = B;
   const { flows, kin, gaps } = R;
   const toward = (m, p, d) => aside(p, m.self.p, d);
   // 그것에 손이 닿는 데까지의 길. 한 번 고르는 동안 같은 데서 같은 것까지는 하나다. 길이 없으면 왜 없는지를 다시 적게 또 묻는다
@@ -27,14 +27,14 @@ export const make = (C, W, X, R, B, F) => {
     if (!P) return null;
     const p = P.at(-1) ?? m.self.p,
       q = { ...m, self: { ...m.self, pose: 'stand', p, hands: [{ ...s.look, like: s.like, n }] } };
-    for (const [k, L] of [['things', things(m)], ['every', every(m)]]) once(q, k, () => [{ ...s, hand: 0, p, n }, ...L.filter((o) => !(o.id === s.id && o.i === s.i && o.in === s.in && o.like === s.like) && o.hand === undefined)]);
+    for (const [k, L] of [['things', things(m)], ['every', every(m)]]) once(q, k, () => [{ ...s, all: undefined, hand: 0, p, n }, ...(k === 'things' && s.all !== undefined ? minus(s, n) : []), ...L.filter((o) => !(o.id === s.id && o.i === s.i && o.in === s.in && o.like === s.like) && o.hand === undefined)]);
     const rest = next(q);
     return rest && [...take(m, s, n, P), ...rest];
   };
   // 무엇을 거기로. f 위나 곁, 없으면 사는 데. 끝까지 갈 길이 있을 때만 나선다
   const bring = (m, h, a, f, over) => {
     const to = f ? f.p : base(m);
-    if (h < 0) return taken(m, a.s, flows(a.s) ? a.n : Math.min(a.n, BITES), (q) => bring(q, 0, a, f, over));
+    if (h < 0) return taken(m, a.s, flows(a.s) ? piece(a) : Math.min(piece(a), BITES), (q) => bring(q, 0, a, f, over));
     const o = m.self.hands[h];
     if (f) {
       const q = over ? [to[0], to[1] + C.form({ like: f.s.like }).top, to[2]] : to,

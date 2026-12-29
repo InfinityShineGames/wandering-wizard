@@ -30,7 +30,7 @@ export const make = (C, M, W, X) => {
     P = peek(A, B, F, V);
   const { base, borne, felt, shut, load, things, lain, fresh, born, learn, visited, off } = B;
   const { kin, eats, flows, roomOf, rise, gaps, beside, clad, sleeps, belief, band } = R;
-  const { hint, touch, ways, sorted, walk, hard, spot, moved, home, topped, makes, tried, world, rates, scent, taste, next: beside1 } = F;
+  const { hint, touch, ways, sorted, walk, hard, spot, moved, piece, home, topped, makes, tried, world, rates, scent, taste, next: beside1 } = F;
   const { coming } = B;
   const { bring, shift, draw, join, eat, stay, strip, don } = H;
   const { tally, living, usual, savor, will, role } = V;
@@ -85,13 +85,13 @@ export const make = (C, M, W, X) => {
           const a = T.filter((q) => !q.s.in && !q.grown && q.from === 0 && A.base(q.kin) === r.b && (q.s.hand !== undefined || !shut(m, q.p))).sort((c, d) => hard(m, 'grip', c, walk(m, p, c.p)) + walk(m, c.p, f.p) - hard(m, 'grip', d, walk(m, p, d.p)) - walk(m, d.p, f.p))[0];
           if (!a) continue;
           const { h, min } = cost(a, a.kin, f.p);
-          L.push({ boon: (boon(f.kin, Math.min(1e6, f.n)) * (weight(r.back.at / 30, ahead) - weight(f.to, ahead))) / all, kin: [a.kin, f.kin], sets: [a.s], free: h < 0, key: { on: spot(f.p) }, at: f.p, go: h >= 0 ? f.p : a.p, end: f.p, min, by: f.to, after: (t) => (t + min > f.to ? null : moved(m, a.s, { p: f.p, on: f.s }, t + min)), plan: () => bring(m, h, a, f, 1) });
+          L.push({ boon: (boon(f.kin, Math.min(1e6, piece(f))) * (weight(r.back.at / 30, ahead) - weight(f.to, ahead))) / all, kin: [a.kin, f.kin], sets: [a.s], free: h < 0, key: { on: spot(f.p) }, at: f.p, go: h >= 0 ? f.p : a.p, end: f.p, min, by: f.to, after: (t) => (t + min > f.to ? null : moved(m, a.s, { p: f.p, on: f.s }, t + min)), plan: () => bring(m, h, a, f, 1) });
         }
       /* 먼 것을 사는 데 가까이. 손에 안 잡히는 것은 담기더라는 것에 담아서. 같은 것이 여럿이면 들르기 가장 쉬운 것 하나만. 손에 든 것은 곁에 와 있어도 아직 놓은 것이 아니다 */ if (!eats(m, f.kin) || (f.s.hand === undefined && (gap(f.p, b) < 1.5 * LAY || handy.get(f.kin) !== f))) continue;
       if (!f.s.shore && !flows(f.s)) {
         if (!A.grips(f.kin)) continue;
         const { h, min } = cost(f, f.kin, b);
-        L.push({ boon: boon(f.kin, f.n), kin: [f.kin], sets: [f.s], free: h < 0, key: { near: f.s.like }, at: f.p, go: h >= 0 ? b : f.p, end: b, min, after: (t) => moved(m, f.s, { p: home(b) }, t + min), plan: () => bring(m, h, f, null, 0) });
+        L.push({ boon: boon(f.kin, piece(f)), kin: [f.kin], sets: [f.s], free: h < 0, key: { near: f.s.like }, at: f.p, go: h >= 0 ? b : f.p, end: b, min, after: (t) => moved(m, f.s, { p: home(b) }, t + min), plan: () => bring(m, h, f, null, 0) });
         continue;
       }
       if (f.s.hand !== undefined) continue;
@@ -136,7 +136,7 @@ export const make = (C, M, W, X) => {
       if (!gaps(m, j).length && !felt(m).some((g) => eats(m, j)?.[g] < 0)) continue;
       const w = makes(m, T, j, p);
       if (!w || T.some((q) => A.base(q.kin) === j && q.grown)) continue;
-      L.push({ boon: boon(j, w.a.n), kin: [w.a.kin, w.b.kin, j], sets: [w.a.s, w.b.s], free: w.a.s.hand === undefined, key: { on: spot(w.b.p), with: w.a.s.hand === undefined ? spot(w.a.p) : 'hand' }, at: w.b.p, go: w.a.s.hand === undefined ? w.a.p : w.b.p, end: w.b.p, min: w.min, ...(w.b.to < ALL ? { by: w.b.to } : {}), after: (t) => (t + w.min > w.b.to ? null : tried(m, w, t)), plan: () => join(m, w) });
+      L.push({ boon: boon(j, piece(w.a)), kin: [w.a.kin, w.b.kin, j], sets: [w.a.s, w.b.s], free: w.a.s.hand === undefined, key: { on: spot(w.b.p), with: w.a.s.hand === undefined ? spot(w.a.p) : 'hand' }, at: w.b.p, go: w.a.s.hand === undefined ? w.a.p : w.b.p, end: w.b.p, min: w.min, ...(w.b.to < ALL ? { by: w.b.to } : {}), after: (t) => (t + w.min > w.b.to ? null : tried(m, w, t)), plan: () => join(m, w) });
     }
     /* 손이 비어야 하는 일이면 쥐고 있던 것은 여기에 놓인다 */ return L.map((o) => { const free = (q) => (o.free ? { ...q, after: (t) => q.after(t)?.map((s) => (s.hand === undefined ? s : { ...s, hand: undefined, p, since: m.t })) ?? null } : q); return o.open ? { ...o, open: () => ((r) => r && free(r))(o.open()) } : free(o); });
   };
