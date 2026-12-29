@@ -114,7 +114,8 @@ test('선 사람도 통과 같은 셈으로 미끄러진다: 마른 널에서는
 test('이은 둘은 물속에서도 벌어지지 않는다: 쇠가 무거우면 나무째 가라앉고, 가벼우면 나무에 매달려 떠 있다', () => {
   const water = Array.from({ length: 144 }, (_, i) => [-2.75 + 0.5 * (i % 12), -2.75 + 0.5 * Math.floor(i / 12), 190]),
     run = (kg) => {
-      const w = live(yard('sky', { water, kinds: { 토막: [{ mat: '나무', parts: [{ block: [0, 0.12, 0], h: [0.12, 0.12, 0.5] }] }, {}], 추: [{ mat: '쇠', fill: kg / 62.4, parts: [{ block: [0, 0.1, 0], h: [0.1, 0.1, 0.1] }] }, {}] }, first: [{ kind: '토막', at: { p: [0.25, -0.5, 0.25] } }, { kind: '추', at: { p: [0.25, -0.26, 0.25] } }] }), { plans: {} }),
+      const L = yard('sky', { water, kinds: { 토막: [{ mat: '나무', parts: [{ block: [0, 0.12, 0], h: [0.12, 0.12, 0.5] }] }, {}], 추: [{ mat: '속 빈 쇠', parts: [{ block: [0, 0.1, 0], h: [0.1, 0.1, 0.1] }] }, {}] }, first: [{ kind: '토막', at: { p: [0.25, -0.5, 0.25] } }, { kind: '추', at: { p: [0.25, -0.26, 0.25] } }] }),
+        /* 부피는 8L 그대로 두고 무게만 바꾼다 */ w = live({ ...L, truth: { ...L.truth, mats: { ...L.truth.mats, '속 빈 쇠': { ...L.truth.mats.쇠, dens: kg / 0.008 } } } }, { plans: {} }),
         [a, b] = ['토막', '추'].map((k) => w.all(k)[0].k),
         spot = (k, p) => w.bench.from.spot(k, p);
       w.bench.sub.submit([['joins.tie', { a: b, pa: [0, 0, 0], b: a, pb: [0, 0.24, 0], by: { fit: 1 }, firm: 1 }]], 0, '대역');

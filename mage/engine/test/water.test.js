@@ -190,10 +190,12 @@ test('기둥에 매인 채 뜬 통나무도 물에 밀려 돈다. 물이 빠를�
   ok.ok(L[1] > L[0] + 50 && L[2] > L[1] + 50, L.join());
 });
 test('떠 있는 것은 고인 물에서도 바람에 밀려간다. 물 위로 솟은 만큼 더 간다', () => {
-  const kinds = { 상자배: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.3, 0.2, 0.3] }], fill: 0.2 }, 젖은토막: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.3, 0.2, 0.3] }], fill: 1.6 } },
+  const block = (mat) => ({ mat, parts: [{ block: [0, 0.2, 0], h: [0.3, 0.2, 0.3] }] }),
+    kinds = { 상자배: block('성긴나무'), 젖은토막: block('밴나무') },
+    mats = { 성긴나무: { dens: 112, hard: 1e6 }, 밴나무: { dens: 896, hard: 1e6 } },
     POND = ground((x, z) => (Math.abs(x) < 7 && Math.abs(z) < 7 ? -150 : 0), (x, z) => (Math.abs(x) < 7 && Math.abs(z) < 7 ? 130 : 0)),
     far = (kind, wind) => {
-      const w = scene([{ kind, at: { p: [-6, -0.4, 0] } }], { ground: POND, sky: { wind, to: [1, 0] }, more: { kinds } });
+      const w = scene([{ kind, at: { p: [-6, -0.4, 0] } }], { ground: POND, sky: { wind, to: [1, 0] }, more: { kinds, mats } });
       w.run(80);
       return w.T.at(w.find(kind).k, w.own.time.read.now()).p[0] + 6;
     },
@@ -385,4 +387,24 @@ test('물에 잠긴 것은 겉 1㎡ 마다 같은 물을 먹는다. 굵으면 �
   const cloth = soaked(0.01, [2, 10], '천');
   ok.ok(cloth[0] > 0.9 * cloth[1] && cloth[1] > thick[2], String(cloth));
   ok.equal(soaked(0.01, [10], '돌')[0], 0);
+});
+test('아주 적은 물도 무거운 것에 든다. 땅에서 뜬 만큼 벽이 무거워지고 가벼운 것에서도 같다. 도로 다 빼면 젖은 적 없는 것과 같다', () => {
+  const kinds = { 벽: { mat: '나무', parts: [{ block: [0, 1, 0], h: [0.1, 1, 0.2] }] }, 쪽: { mat: '나무', parts: [{ block: [0, 0.01, 0], h: [0.1, 0.01, 0.2] }] } };
+  const sip = (kind, n) => {
+    const w = scene([{ kind, at: { p: [0.1, 0, 0.1] } }], { more: { kinds }, ground: ground(undefined, (x, z) => (x > 6 && z > 6 ? 10 : 0)) }),
+      k = w.find(kind).k,
+      full = w.T.sips(k),
+      wet = () => (w.T.of(k).s.wet ?? 0) * full,
+      move = (kg) => w.bench.sub.submit([['things.turn', k, { wet: kg / full }], ['ground.pour', cell(7.1, 7.1), -kg]]);
+    for (let i = 0; i < 100; i++) move(n);
+    const got = wet();
+    /* 든 만큼을 셋에 나눠 도로 뺀다 */ for (const f of [0.1, 0.2, 0.7]) move(-100 * n * f);
+    return { full, got, even: w.even(), left: w.T.of(k).s.wet };
+  };
+  /* 한 번에 0.01mg. 벽이 머금을 수 있는 물의 백억분의 몇이다 */ const [wall, chip, much] = [sip('벽', 1e-8), sip('쪽', 1e-8), sip('벽', 1e-3)];
+  ok.ok(wall.full > 50 * chip.full);
+  for (const [x, n] of [[wall, 1e-6], [chip, 1e-6], [much, 0.1]]) {
+    ok.ok(Math.abs(x.got / n - 1) < 1e-6 && x.even < 1e-9, JSON.stringify([wall, chip, much]));
+    ok.equal(x.left, undefined);
+  }
 });

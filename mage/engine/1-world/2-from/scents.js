@@ -1,13 +1,15 @@
 // 이것이 지금 무슨 냄새를 얼마나 내나, 그것이 이 코에 얼마나 진하게 닿나. 눈과는 상관없다: 어두워도, 벽에 가려도, 그릇 속에 있어도 공기가 나른다
-import { pours, scent, wafts } from '../../0-kernel/nose.js';
-export const make = ({ things, kinds, truth, time, breeze, between, mouth }) => {
+import { pours, scent, smokes, wafts } from '../../0-kernel/nose.js';
+const sum = (L) => L.reduce((s, v) => s + v, 0);
+export const make = ({ things, kinds, truth, time, breeze, between, mouth, fire, holds }) => {
   // 냄새마다의 세기 { 냄새: 세기 }. 본디의 냄새는 타거나 썩으면 묻힌다. 누렇게 된 겉은 뜨거울수록, 썩은 것은 썩은 만큼 진하다. 겉이 넓을수록 많이 난다
   const of = (k) => {
     const o = things.of(k),
       own = truth.kinds?.[o.kind]?.smell ?? truth.mats[kinds[o.kind].mat]?.smell,
       f = o.s.rot ?? 0,
-      brown = o.s.brown ?? 0;
-    if (!own && !brown && !(f > 0.15)) return null;
+      brown = o.s.brown ?? 0,
+      W = fire.of(k)?.W ?? 0;
+    if (!own && !brown && !(f > 0.15) && !(W > 0)) return null;
     const l = {},
       S = things.form(k).skin * o.n,
       add = (n, v) => {
@@ -16,6 +18,7 @@ export const make = ({ things, kinds, truth, time, breeze, between, mouth }) => 
     for (const [n, v] of Object.entries(own ?? {})) add(n, v * (1 - (o.s.burnt ?? 0)) * (1 - f));
     add('toast', brown * (o.s.heat > 45 ? 1 : 0.3));
     if (f > 0.15) add('foul', 2 * f);
+    /* 타는 것은 연기를 낸다 */ if (W > 0) l.smoke = smokes(W);
     return l;
   };
   // 냄새가 공기로 나오는 데. 그릇 속의 것은 그릇의 입으로 나온다. 닫힌 것 속이나 뱃속의 것은 안 나온다
@@ -65,7 +68,8 @@ export const make = ({ things, kinds, truth, time, breeze, between, mouth }) => 
   const at = (e, who) => {
     const A = {};
     for (const o of things.all()) for (const [n, x] of Object.entries(to(o.k, e, who))) (A[n] ??= []).push(x.at);
+    /* 막힌 데에 고인 것 */ for (const [n, v] of Object.entries(holds(e, time.now())?.smells ?? {})) if (v + sum(A[n] ?? []) >= 1) (A[n] ??= []).push(v);
     /* 더하는 차례가 끝자리에 새지 않게 */ return Object.fromEntries(Object.entries(A).map(([n, L]) => [n, L.sort((a, b) => a - b).reduce((s, v) => s + v, 0)]));
   };
-  return { of, to, at };
+  return { of, to, at, vent };
 };
