@@ -253,7 +253,6 @@ export const make = (W, minds, { strict } = {}) => {
       const moves = sub.moves(),
         names = sub.changed();
       if (near?.size && !n) names.set('feel', near);
-      for (const m of moves) if (m.from) FROM.push({ k: m.k, at: m.from });
       if (!moves.length && !names.size) return;
       for (const L of on) if (L.needs.on.some((x) => names.has(x))) L.run(moves, names);
       if (n > 50) throw new Error('같은 초에 끝없이 바뀐다');
@@ -335,19 +334,17 @@ export const make = (W, minds, { strict } = {}) => {
   };
   // 옮겨지거나 생기거나 없어진 것은 눈에 들 것을 바꾼다: 떠난 데와 온 데의 바닥 칸(c)을 눈이 미치는 데 있는 이들이 다음 초에 본다. 소리 없는 일이다. 제 손이 옮긴 것은 손이 안다(by)
   let marked = T.last();
-  const FROM = [];
   const stirred = () => {
     const s = T.moved(marked),
       t = now(),
-      L = FROM.splice(0),
       S = new Set();
     marked = T.last();
-    for (const k of new Set(s?.ks)) if (T.of(k)) L.push({ k, at: T.of(k).at });
-    for (const { k, at } of L) {
+    for (const [n, k] of (s?.ks ?? []).entries()) {
+      const at = s.ats[n];
       /* 누구의 손이나 어느 그릇에 들었으면 그이와 그 그릇이 있는 데다 */ let i = k,
         a = at;
       for (let h; (h = holderOf(a)[0]) !== undefined && !a.p && T.of(h); ) (i = h), (a = T.of(h).at);
-      const p = i === k && at.p && at.on === undefined ? at.p : T.of(i) ? T.at(i, t).p : null,
+      const p = i === k && at.p && at.on === undefined ? at.p : T.of(i) ? T.at(i, t).p : (at.p ?? null),
         c = p ? from.see.spot(p) : -1;
       if (c < 0 || S.has(i + ' ' + c)) continue;
       S.add(i + ' ' + c);
