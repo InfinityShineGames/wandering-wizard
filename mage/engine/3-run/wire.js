@@ -124,7 +124,7 @@ export const wire = (land, { seed, strict }) => {
         v = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
       return { v, dir: v > 1e-9 ? a.map((x) => x / v) : w.dir };
     },
-    light = lightOf({ things: T, time: own.time.read, sky: own.sky.read, covers, between: amid, fires: burn.fires, hots: burn.hots }),
+    light = lightOf({ things: T, time: own.time.read, sky: own.sky.read, covers, between: amid, glowing: burn.glowing }),
     flesh = fleshOf({ things: T, bodies: own.bodies.read, time: own.time.read, clear, truth, known }),
     sunk = sunkOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, time: own.time.read, known, truth }),
     mantle = mantleOf({ things: T, bodies: own.bodies.read, time: own.time.read, sky: own.sky.read, ground: own.ground.read, covers, breeze, burn, cloak, room, bonds, sunk: sunk.sunk, light, truth, known }),

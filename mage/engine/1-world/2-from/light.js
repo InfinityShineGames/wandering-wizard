@@ -9,11 +9,11 @@ const /* 해는 이만큼마다 한 칸 옮겨 간다(초). 그사이의 그늘�
   /* 해가 하늘에서 차지하는 넓이(1m 앞에 옮겨 놓은 ㎡). 지름이 반 도다 */ DISC = 6.8e-5,
   /* 다 덮인 데에도 문틈과 되비침으로 드는 몫. 창이 작은 방의 안쪽이 바깥의 백에 하나쯤이다. 잠정 */ LEAK = 0.01,
   /* 붙들어 두는 점의 수. 넘으면 버리고 다시 센다. 답은 그대로다 */ KEEP = 4000;
-export const make = ({ things, time, sky, covers, between, fires, hots }) => {
+export const make = ({ things, time, sky, covers, between, glowing }) => {
   let S = null,
     L = Object.freeze([]),
     was = '',
-    /* 그것을 셀 때의 불들과 달궈진 것들, 그 온도들 */ from = [null, null, []];
+    /* 그것을 셀 때의 빛나는 겉들 */ from = null;
   // 지금의 볕 { to 해로 가는 쪽, sun 마주 본 겉에 오는 곧은 볕(W/㎡), sky 트인 데 누운 겉에 하늘에서 오는 것(W/㎡), lux 하늘이 내는 밝기 }
   const now = () => {
     const t = Math.floor(time.now() / STEP),
@@ -27,16 +27,12 @@ export const make = ({ things, time, sky, covers, between, fires, hots }) => {
   const ray = (p) => p.map((v, i) => v + now().to[i] * FAR);
   // 이 점에서 해가 얼마나 보이나 0 ~ 1
   const shade = (p, but) => (now().sun ? between.passes(p, ray(p), { sky: DISC, till: 1, only: 'still', but }) : 0);
-  // 스스로 빛나는 것들 [{ k, p, lm 내는 보이는 빛, A 그 겉(㎡) }]. 타든 달궈졌든 온도가 같으면 같은 빛이다. 눈에 띄게 달라질 때만 새 목록을 준다
+  // 스스로 빛나는 것들 [{ k, p, lm 내는 보이는 빛, A 그 겉(㎡) }]. 겉은 온도와 넓이만큼 내고, 불꽃은 타는 만큼 따로 낸다. 눈에 띄게 달라질 때만 새 목록을 준다
   const lamps = () => {
-    const F = fires(),
-      H = hots();
-    /* 불도 온도도 그대로면 답도 그대로다 */ if (F === from[0] && H === from[1] && from[2].every(([k, T]) => things.of(k)?.s.heat === T)) return L;
-    from = [F, H, [...F, ...H].map(({ k }) => [k, things.of(k)?.s.heat])];
-    const M = [];
-    for (const f of F) if (f.shows) ((A) => M.push({ k: f.k, p: f.p, A, lm: f.ember ? glows(things.of(f.k).s.heat ?? 0) * A : FLAME * f.W }))(Math.max(0.05, f.site.bare));
-    for (const h of H) M.push({ k: h.k, p: h.p, A: h.A, lm: glows(things.of(h.k).s.heat) * h.A });
-    const N = M.filter((o) => o.lm > 1e-3).map((o) => ({ ...o, p: o.p.map((v) => Math.round(v * 5) / 5), lm: gist(o.lm, 1, 1) })),
+    const G = glowing();
+    if (G === from) return L;
+    from = G;
+    const N = G.map(({ k, p, T, A, flame }) => ({ k, p: p.map((v) => Math.round(v * 5) / 5), /* 불꽃은 겉 위로 솟아 아무리 작은 것도 이만하다. 잠정 */ A: flame ? Math.max(0.05, A) : A, lm: gist(glows(T) * A + FLAME * flame, 1, 1) })).filter((o) => o.lm > 0),
       key = JSON.stringify(N);
     if (key !== was) {
       was = key;

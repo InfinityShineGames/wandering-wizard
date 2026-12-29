@@ -146,7 +146,7 @@ test('불이 살아 있는데 자러 갈 때가 되면 재로 덮고 눕는다. 
     w.mind(1).embers[1] = { t: 36000, until: 42000, coal: 36000 };
     w.run(1200);
     ok.equal(w.pose(1), 'lie');
-    ok.equal(w.bench.from.burn.fires().some((f) => !f.shows), !!ash);
+    ok.equal(w.bench.from.burn.fires().some((f) => !w.bench.from.burn.shows(f.k)), !!ash);
   }
 });
 test('비가 오면 한데 둔 것을 다 걷는다. 자리가 찬 데가 아니라 그 옆에 놓는다. 게으른 사람도 옷은 걷는다', OLD, () => {

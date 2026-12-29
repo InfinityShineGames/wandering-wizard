@@ -22,8 +22,9 @@ export const daylight = (up, veil) => {
 };
 // 해 없이 하늘이 내는 밝기(lx): 어스름과 별
 export const dusk = (deg, veil) => ((DUSK * twice(-(deg / 3) * 3.3219) + STARS) * (1 - SHUTS * pow(veil, 3.4)));
+/* 아무리 캄캄해도 이보다 식은 겉의 빛은 못 본다(도). 어둠에 익은 눈이 잿빛으로 알아보기 시작하는 온도다(Lummer 1897) */ export const DIM = 400;
 // 뜨거운 겉 1㎡ 가 내는 보이는 빛(lm). 눈이 가장 잘 보는 빛깔(0.6μm)의 플랑크 식이다. 525도에서 캄캄한 데서 보이기 시작한다(드레이퍼)
-export const glows = (T) => (T > 300 ? 1.64e11 * exp(-23980 / (T + 273)) : 0);
+export const glows = (T) => (T > DIM ? 1.64e11 * exp(-23980 / (T + 273)) : 0);
 /* 불꽃이 내는 보이는 빛(lm, 타는 열 1W 마다). 초 하나가 80W에 12.6lm 이다 */ export const FLAME = 0.157;
 // 넓이 A(㎡)의 겉이 낸 것 1 가운데 d(m) 떨어진 겉 1㎡ 에 오는 몫. 가까우면 낸 겉에서 고르다
 export const falls = (A, d) => 1 / (A + 12.566 * d * d);

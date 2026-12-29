@@ -2,12 +2,13 @@
 import { go, r, K, B } from './함께.mjs';
 import { lab } from './8-스밈.mjs';
 import { man, rest, pose } from '../../../engine/test/kit.js';
-const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x }), all = (w, kind) => w.T.all().filter((o) => o.kind === kind);
+const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x });
+export const all = (w, kind) => w.T.all().filter((o) => o.kind === kind);
 const posts = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => ({ block: [x * 1.1, 1.17, z * 1.1], h: [0.04, 1.17, 0.04], mat: '나무', fill: 1 }));
 const kinds = { 검은돌: box('돌', [0.06, 0.05, 0.06], { hue: [0.1, 0.1, 0.1] }), 흰돌: box('돌', [0.06, 0.05, 0.06], { hue: [0.95, 0.95, 0.95] }), 새검은돌: box('돌', [0.06, 0.05, 0.06], { hue: [0.1, 0.1, 0.1] }), 지붕: { mat: '나무', parts: [{ block: [0, 2.4, 0], h: [1.2, 0.05, 1.2] }, ...posts] }, 담: box('흙', [2, 1.2, 0.15]), 발: { mat: '마른풀', parts: [{ block: [0, 2.36, 0], h: [1.2, 0.02, 1.2], fill: +(process.env.FILL ?? 0.4) }, ...posts] }, 통: K.kinds.양동이, 숯: box('숯', [0.06, 0.06, 0.06]), 쇠덩이: box('쇠', [0.06, 0.06, 0.06]), 새쇠: box('쇠', [0.06, 0.06, 0.06]), 흰달걀: { mat: '날것', hue: [0.95, 0.95, 0.9], parts: [{ rod: [[0, 0.02, 0], [0, 0.035, 0]], r: 0.03 }] }, 가지: K.kinds.나뭇가지 };
 const truth = { 흰달걀: { of: { 물: 0.75, 단백질: 0.13, 기름: 0.11, 광물: 0.01 }, leak: 0.002, hue: [0.95, 0.95, 0.9] }, 검은돌: { hue: [0.1, 0.1, 0.1] }, 새검은돌: { hue: [0.1, 0.1, 0.1] }, 흰돌: { hue: [0.95, 0.95, 0.95] }, 가지: B.kinds.나뭇가지, 통: B.kinds.양동이 };
-const L = (first, people = [], plans = {}, o = {}) => lab(first, { sky: { wind: 1, damp: 3, air: { day: 15, night: 15 } }, people, plans, ...o, kinds: { ...kinds, ...o.kinds }, truth });
-const light = (w, kind, n = 0) => { const o = all(w, kind)[n]; w.own.things.do.turn(o.k, { heat: 550 - (o.s.heat ?? 15) }); w.own.fire.do.light({ k: o.k, t: w.own.time.read.now() }); };
+export const L = (first, people = [], plans = {}, o = {}) => lab(first, { sky: { wind: 1, damp: 3, air: { day: 15, night: 15 } }, people, plans, ...o, kinds: { ...kinds, ...o.kinds }, truth });
+export const light = (w, kind, n = 0) => { const o = all(w, kind)[n]; w.own.things.do.turn(o.k, { heat: 550 - (o.s.heat ?? 15) }); w.own.fire.do.light({ k: o.k, t: w.own.time.read.now() }); };
 const lit = (w, p) => r(w.bench.from.see.lit(p, w.own.time.read.now())), T = (w, kind) => r(w.T.of(all(w, kind)[0].k).s.heat ?? w.own.sky.read.air(w.own.time.read.now())), cold = (w, k = 1) => r(w.own.bodies.read.of(w.k(k)).g.cold);
 const seen = (w, kind, k = 1) => { const t = w.own.time.read.now(), p = w.at(k), o = all(w, kind)[0]; return o ? !!w.bench.from.see.sees([p[0], p[1] + 1.55, p[2]], o.k, t, w.k(k)) : null; };
 export const S = {

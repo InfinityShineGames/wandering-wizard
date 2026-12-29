@@ -1,12 +1,12 @@
 // 지금 뜨거운 것들이 어디서 얼마나 열을 내고, 이 자리가 얼마나 뜨거운가. 타는 것도 달궈진 돌도 여기서는 「어디에 있는, 이만큼 센 열」일 뿐이다
 import { between } from '../../0-kernel/sight.js';
 import { behind, breezy, chord, depth, loses, nearest, plume, seeps, sum, tall, strays, touching } from '../../0-kernel/heat.js';
+import { DIM } from '../../0-kernel/light.js';
 import { boil } from '../../0-kernel/steam.js';
 import { fronts } from '../../0-kernel/stuff.js';
 const sqrt = Math.sqrt,
   PI4 = 12.566,
-  /* 숯불이 내는 빛은 불꽃의 이만큼 · 이보다 약한 열은 세지 않는다(W/㎡) · 탄 열 가운데 빛으로 사방에 가는 몫. 옛 엔진의 값 */ GLOW = 0.1,
-  LEAST = 20,
+  /* 이보다 약한 열은 세지 않는다(W/㎡) · 탄 열 가운데 빛으로 사방에 가는 몫. 옛 엔진의 값 */ LEAST = 20,
   RAYS = 0.3,
   /* 손에 든 것과 몸 사이(m) · 이보다 가까이 덮은 것 뒤는 안 보인다(m) */ ARM = 0.6,
   SHUT = 0.02,
@@ -63,7 +63,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       /* 속까지 가는 길이 그보다 짧으면 통째로다 */ kg = cloak.halves(k)[0] <= R ? dry : Math.min(dry, A * R * rho);
     return { A, under, kg, C: kg * m.c, /* 한 분에 데워지는 겉의 켜를 1도 데우는 열. 깊이는 때의 제곱근이고 R 은 반 시간의 것이다 */ film: Math.min(kg, (A * R * rho) / 5.48) * m.c, part: Math.min(1, HEATED / A), deep: (dry - kg) * m.c };
   };
-  // 타는 것의 둘레. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다. { p 가운데, reach 불길의 높이, bare 밑을 뺀 겉넓이, side 옆이 트인 몫, shows 겉에서 보이나, 그리고 cloak 이 센 것 }
+  // 타는 것의 둘레. 옮겨지지 않는 동안 한 번만 센다. 저장하지 않는다. { p 가운데, reach 불길의 높이, bare 밑을 뺀 겉넓이, side 옆이 트인 몫, open 덮이지 않아 밖에서 보이는 겉(㎡), 그리고 cloak 이 센 것 }
   const SITES = new Map();
   let seen = -1;
   const site = (f, t) => {
@@ -78,15 +78,19 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       C = cloak.around(f.k, t, reach, Math.max(reach, 0.9));
     let side = 0,
       sides = 0,
-      bright = 0;
+      bright = 0,
+      all = 0;
     for (const { n, S, H } of C.L) {
       if (Math.abs(n[1]) < 0.5) {
         sides += S;
         side += S * (H.length ? Math.min(1, H[0].gap / reach) : 1);
       }
-      if (n[1] > -0.5 && !(H[0]?.gap < SHUT)) bright += S;
+      if (n[1] > -0.5) {
+        all += S;
+        if (!(H[0]?.gap < SHUT)) bright += S;
+      }
     }
-    const v = { ...C, at: o.at, ember, still: things.still(f.k), t, p: [...things.boxes(f.k, t)[0].c], reach, bare, under, n: things.form(f.k).flows ? 1 : o.n, side: Math.max(0.15, sides ? side / sides : 1), shows: bright > 0.1 * bare };
+    const v = { ...C, at: o.at, ember, still: things.still(f.k), t, p: [...things.boxes(f.k, t)[0].c], reach, bare, under, n: things.form(f.k).flows ? 1 : o.n, side: Math.max(0.15, sides ? side / sides : 1), /* 둘레는 한 개에서 살폈고 겉은 다 더한 것이다 */ open: all ? (bare * bright) / all : 0 };
     SITES.set(f.k, v);
     return v;
   };
@@ -196,16 +200,15 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     /* 한 분에 낼 수 있는 것은 남은 것까지다 */ const most = (q.kg * (ember === 2 ? COAL * (1 - q.ash - q.was) : ((1 - q.char - q.was) * q.heat * (ember ? 1 : 1 - q.coal)) / (ember ? 1 : 1 - q.char))) / MINUTE;
     return { ...d, own, s: s < STARVE ? 0 : s, l, ember, W0, on, T, W: s < STARVE ? 0 : Math.min(Math.max(0, most), W0 * s * on * Math.max(0, Math.min(1, (T - ALIVE) / Math.max(1, rest - ALIVE)))) };
   };
-  let was = '',
-    LIGHTS = Object.freeze([]),
-    lit = [-1, -1];
+  // 제 빛이 눈에 띌 만큼 뜨거운가
+  const red = (k) => things.of(k)?.s.heat > DIM;
   const S = { rev: -1, t: -1, L: [] };
-  // 타는 것마다 { k, W, p, ember, shows 겉에서 보이나, site 둘레 }. 물건이 없어졌으면 불도 없다. 들고 다니는 불이 있어 초마다는 다시 센다
+  // 타는 것마다 { k, W, p, ember, site 둘레 }. 물건이 없어졌으면 불도 없다. 들고 다니는 불이 있어 초마다는 다시 센다
   const now = () => {
     const t = time.now();
     if (S.rev !== fire.rev() || S.t !== t || S.moved !== things.last()) {
-      S.L = fire.all().flatMap((f) => (things.of(f.k) ? [((v) => ({ ...f, p: v.p, shows: v.shows, site: v }))(site(f, t))] : []));
-      for (const k of SITES.keys()) if (!fire.of(k)) SITES.delete(k);
+      S.L = fire.all().flatMap((f) => (things.of(f.k) ? [((v) => ({ ...f, p: v.p, site: v }))(site(f, t))] : []));
+      for (const k of SITES.keys()) if (!fire.of(k) && !red(k)) SITES.delete(k);
       S.rev = fire.rev();
       S.t = t;
       S.moved = things.last();
@@ -213,7 +216,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
     return S.L;
   };
   // 달궈졌으나 타지는 않는 것들 [{ k, p 무게의 가운데, T, P 낼 열(W) }]
-  const H = { was: '', t: -1, L: [] };
+  const H = { was: '', t: -1, L: [], K: [] };
   const hots = () => {
     const t = time.now(),
       was = stir();
@@ -221,7 +224,8 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       const air = sky.air(t);
       H.t = t;
       H.was = was;
-      H.L = things.hot(WARM).flatMap((k) => {
+      H.K = things.hot(WARM);
+      H.L = H.K.flatMap((k) => {
         const o = things.of(k);
         if (fire.of(k) || o.at.in !== undefined || o.at.gut !== undefined || o.at.twig !== undefined || bodies.of(k)?.alive) return [];
         const A = Math.min(HEATED, rind(k).A) / 2,
@@ -230,6 +234,23 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       });
     }
     return H.L;
+  };
+  // 빛나는 겉들 [{ k, p 가운데, T 그 겉의 온도, A 덮이지 않은 넓이(㎡), flame 거기서 오르는 불꽃(W) }]. 타는지 달궈졌는지는 안 가른다. 같은 때 거듭 물으면 같은 목록이다
+  const G = { F: null, H: null, L: [] };
+  const glowing = () => {
+    const F = now(),
+      Q = hots();
+    if (G.F === F && G.H === Q) return G.L;
+    const t = time.now(),
+      B = new Map(F.map((f) => [f.k, f]));
+    G.F = F;
+    G.H = Q;
+    return (G.L = [...B.keys(), ...H.K.filter((k) => !B.has(k) && red(k))].flatMap((k) => {
+      const f = B.get(k),
+        v = f?.site ?? site({ k, ember: 1 }, t),
+        { on, T } = f ? flare(f) : { on: 1, T: things.of(k).s.heat };
+      return v.open > 0 ? [{ k, p: v.p, T, A: v.open * on, flame: f && !f.ember ? (f.W * v.open) / v.bare : 0 }] : [];
+    }));
   };
   // a 에서 b 로 가는 길을 막은 것 { len 길이, H [[무엇, 두께]], in 그 두께의 합, out 마지막 것에서 나온 데 }. 속에서는 퍼지지 않고 건너간다. N 둘레의 상자들
   const shield = (a, b, len, N, skip) => {
@@ -387,20 +408,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
         n = Math.min(kg, ((f?.hot === undefined ? C : film) * on * (T - 100)) / one);
       return [n, (n * one) / C];
     },
-    /* 겉에서 불빛이 보이나 */ shows: (k) => now().some((f) => f.k === k && f.shows),
-    // 밝기가 읽는 것 [{ p, W, of }]. 켜지고 꺼지고 눈에 띄게 달라질 때만 새 목록이다
-    lights: () => {
-      if (lit[0] === fire.rev() && lit[1] === time.now()) return LIGHTS;
-      lit = [fire.rev(), time.now()];
-      const L = now()
-          .map((f) => ({ p: f.p.map((v) => Math.round(v * 5) / 5), W: Math.round((f.shows ? (f.ember ? GLOW : 1) : 0) * f.W * 0.004) * 250, of: f.k }))
-          .filter((o) => o.W > 0),
-        key = JSON.stringify(L);
-      if (key !== was) {
-        was = key;
-        LIGHTS = Object.freeze(L);
-      }
-      return LIGHTS;
-    },
+    /* 겉에서 불빛이 보이나 */ shows: (k) => now().some((f) => f.k === k && f.site.open > 0.1 * f.site.bare),
+    glowing,
   };
 };

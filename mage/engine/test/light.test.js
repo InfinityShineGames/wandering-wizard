@@ -3,11 +3,13 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { man, rest, town } from './kit.js';
 import { scene } from './kit4.js';
-import { eyes, glows, hazy, luxOf, sunAt } from '../0-kernel/light.js';
+import { eyes, falls, glows, hazy, luxOf, sunAt } from '../0-kernel/light.js';
 const box = (x, y = x, z = x, o = {}) => ({ mat: '나무', parts: [{ block: [0, y, 0], h: [x, y, z] }], ...o }),
-  kinds = { 담: box(0.1, 1.5, 3), 지붕널: box(2, 0.05, 2), 발지붕: box(2, 0.01, 2, { fill: 0.3 }), 쇠: box(0.04, 0.04, 0.04), 달걀: box(0.03), 궤: box(0.4), 기둥: box(0.05, 1.2, 0.05), 새가지: box(0.05, 0.05, 0.3) },
+  /* 네 다리로 선 덮개 하나 */ hood = (fill) => ({ mat: '나무', parts: [{ block: [0, 2.4, 0], h: [1.2, 0.02, 1.2], fill }, ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => ({ block: [1.1 * x, 1.19, 1.1 * z], h: [0.04, 1.19, 0.04] }))] }),
+  /* 재질은 같고 빛깔만 다르다 */ truth = { 검은돌: { hue: [0.1, 0.1, 0.1] }, 흰돌: { hue: [0.95, 0.95, 0.95] } },
+  kinds = { 담: box(0.1, 1.5, 3), 지붕널: box(2, 0.05, 2), 발지붕: box(2, 0.01, 2, { fill: 0.3 }), 처마: hood(1), 발처마: hood(0.15), 쇠: box(0.04, 0.04, 0.04, { mat: '쇠' }), 새쇠: box(0.04, 0.04, 0.04, { mat: '돌' }), 큰쇠: box(0.16, 0.16, 0.16, { mat: '쇠' }), 통집: { mat: '나무', parts: [[0.1, 0.1, 0, 0.01, 0.1, 0.1], [-0.1, 0.1, 0, 0.01, 0.1, 0.1], [0, 0.1, 0.1, 0.1, 0.1, 0.01], [0, 0.1, -0.1, 0.1, 0.1, 0.01], [0, 0.21, 0, 0.11, 0.01, 0.11]].map(([x, y, z, ...h]) => ({ block: [x, y, z], h })) }, 검은돌: box(0.06, 0.05, 0.06, { mat: '돌' }), 흰돌: box(0.06, 0.05, 0.06, { mat: '돌' }), 달걀: box(0.03), 궤: box(0.4), 기둥: box(0.05, 1.2, 0.05), 새가지: box(0.05, 0.05, 0.3) },
   at = (h, L, { people = [], turn, sky = {}, sec = 1, ...o } = {}) => {
-    const w = scene(L, { sky: { wind: 1, ...sky }, people: [man(1, [0, 0, 0]), ...people], plans: { 1: [[rest(1e6)]], 2: [[rest(1e6)]], 3: [[rest(1e6)]] }, more: { kinds, top: { start: h * 3600 } }, ...o });
+    const w = scene(L, { sky: { wind: 1, ...sky }, people: [man(1, [0, 0, 0]), ...people], plans: { 1: [[rest(1e6)]], 2: [[rest(1e6)]], 3: [[rest(1e6)]] }, more: { kinds, truth, top: { start: h * 3600 } }, ...o });
     turn?.(w);
     w.run(sec);
     return { w, light: w.bench.from.light, lux: (p) => w.bench.from.light.lux(p), sees: (i) => w.bench.sense.round(w.k(1)).things.some((o) => o.i === i) };
@@ -79,4 +81,40 @@ test('불과 나 사이에 사람이 서면 그 그늘에 든다. 비켜서거�
   ok.ok(pass.some(([before]) => before) && pass.every(([before, v]) => (before ? v < 0.5 * open : v === open)), JSON.stringify(pass));
   /* 불에 다가갈수록 이어져 밝다: 한 칸 안에서도 */ const L = [2, 1.8, 1.6, 1.4].map((x) => at(0, [{ kind: '쇠', at: { p: [0, 0.5, 5] } }], { turn: (w) => w.own.things.do.turn(w.find('쇠').k, { heat: 1000 }) }).w.bench.from.see.lit([x, 0.6, 5], 1));
   ok.ok(L.every((v, i) => !i || v > L[i - 1]), L.join());
+});
+test('뜨거운 겉은 온도와 트인 넓이만큼 빛을 낸다. 숯 무더기도 쇠도 돌도 한 셈이고, 이름도 개수도 안 묻는다. 식으며 이어져 어두워지고, 덮으면 안 보인다', () => {
+  const hot = (kind, heat, o = {}) => {
+      const { w } = at(0, [{ kind, at: { p: [0, 0, 1] }, ...o.x }, ...(o.L ?? [])], { ...o, turn: (w) => w.own.things.do.turn(w.find(kind).k, { heat }) });
+      return { w, k: w.find(kind).k, lamp: w.bench.from.light.lamps().find((x) => x.k === w.find(kind).k) };
+    },
+    lm = (...a) => hot(...a).lamp?.lm ?? 0;
+  /* 온도 */ const T = [300, 450, 525, 600, 700, 800, 1000].map((v) => lm('쇠', v));
+  ok.ok(T[0] === 0 && T.every((v, i) => !i || v > T[i - 1]), T.join());
+  /* 넓이: 한 변이 네 배면 겉은 열여섯 배 */ const big = lm('큰쇠', 800) / lm('쇠', 800);
+  ok.ok(big > 9 && big < 27, String(big));
+  /* 이름 · 재질 */ ok.equal(lm('새쇠', 800), lm('쇠', 800));
+  /* 개수: 열둘은 하나의 열두 배쯤이다. 열을 넘으면 깜깜하던 것 */ const [one, many] = [1, 12].map((n) => lm('쇠', 800, { x: { n } }));
+  ok.ok(many / one > 6 && many / one < 20, [one, many].join());
+  /* 낸 빛은 둘레의 어느 공에서 받아 모아도 낸 만큼이다. 가까이서는 낸 겉이 보내는 것보다 세지 않다 */ for (const d of [5, 50]) ok.ok(Math.abs(falls(0.04, d) * 12.566 * d * d - 1) < 0.01);
+  /* 525도는 코앞에서 겨우, 450도는 못 본다 */ const near = (heat) => ((o) => o.w.bench.from.see.sees([0, 0.4, 0.2], o.k, o.w.own.time.read.now(), o.w.k(1)))(hot('쇠', heat));
+  ok.ok(near(525) && !near(450));
+  /* 식으며 어두워진다 */ const { w, k } = hot('쇠', 900),
+    L = Array.from({ length: 6 }, () => (w.run(60), w.bench.from.light.lamps().find((x) => x.k === k)?.lm ?? 0));
+  ok.ok(L.every((v, i) => !i || v <= L[i - 1]) && L.at(-1) < L[0] / 10, L.join());
+  /* 궤짝으로 덮으면 붉게 달아 있어도 안 보이고 둘레도 캄캄하다 */ const at3 = (o) => [o.w.bench.from.see.sees([0, 1.5, 4], o.k, o.w.own.time.read.now(), o.w.k(1)), o.w.bench.from.light.lux([0, 0.3, 2])],
+    [bare, shut] = [[], [{ kind: '통집', at: { p: [0, 0, 1] } }]].map((L) => at3(hot('쇠', 800, { L })));
+  ok.ok(bare[0] && !shut[0] && shut[1] < 0.2 * bare[1], JSON.stringify([bare, shut]));
+});
+test('지붕 밑과 담 그늘에 들면 어두운 만큼 함께 덜 데워진다. 성긴 발은 그만큼만, 담의 볕 드는 쪽은 그대로다', () => {
+  const by = (h, L) => {
+      const { w, lux } = at(h, [...L, { kind: '검은돌', at: { p: [0, 0, 0.3] } }, { kind: '흰돌', at: { p: [0, 0, -0.3] } }], { people: [], sec: 1200, sky: { cover: 0, damp: 3, air: { day: 15, night: 15 } } });
+      return { lux: lux([0, 0.15, 0.3]), heat: ['검은돌', '흰돌'].map((n) => w.find(n).s.heat ?? 15) };
+    },
+    [open, thin, roof] = [[], ['발처마'], ['처마']].map((L) => by(12, L.map((kind) => ({ kind, at: { p: [0, 0, 0] } }))));
+  for (const f of [(o) => o.lux, (o) => o.heat[0], (o) => o.heat[1]]) ok.ok(f(open) > f(thin) && f(thin) > f(roof), JSON.stringify([open, thin, roof]));
+  /* 볕을 먹는 만큼 갈린다. 그늘에서는 안 갈린다 */ ok.ok(open.heat[0] - open.heat[1] > 1 && Math.abs(roof.heat[0] - roof.heat[1]) < 0.3, JSON.stringify([open, roof]));
+  const wall = (h, x) => by(h, [{ kind: '담', at: { p: [x, 0, 0] } }]),
+    [free, east, west] = [by(8, []), wall(8, 0.8), wall(8, -0.8)];
+  /* 아침 해는 동쪽(x 의 큰 쪽)에 있다 */ ok.ok(east.lux < 0.2 * free.lux && east.heat[0] < free.heat[0] - 2, JSON.stringify([free, east, west]));
+  ok.ok(west.lux > 0.9 * free.lux && Math.abs(west.heat[0] - free.heat[0]) < 0.5, JSON.stringify([free, east, west]));
 });
