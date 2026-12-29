@@ -386,7 +386,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
   const weighs = (k, had = new Map(), near = touches) => {
     if (had.has(k)) return had.get(k);
     /* 서로 기댄 것은 저를 도로 싣지 않는다 */ had.set(k, 0);
-    const up = [...new Set(near(k).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k))].flatMap((i) => ((S) => (S.includes(k) ? [weighs(i, had, near) / S.length] : []))(bears(i, near(i).filter((x) => x.n[1] > LEAN)))),
+    const up = [...new Set(near(k).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k))].flatMap((i) => ((S) => (S.includes(k) ? [weighs(i, had, near) / S.length] : []))(bears(i, near(i).filter((x) => x.n[1] > LEAN && /* 서로 저쪽이 밑이라고 하는 것은 겹쳐 있을 뿐 받치는 것이 아니다 */ !(x.k && near(x.k).some((z) => z.k === i && z.n[1] > LEAN)))))),
       v = load(k) + up.sort((a, b) => a - b).reduce((s, x) => s + x, 0);
     had.set(k, v);
     return v;
