@@ -18,15 +18,15 @@ export const make = ({ things, bodies, time, clear, truth, known }) => {
     litres = (L) => sum(L.map((o) => things.bulk(o.k, o.n)));
   // 다 내려가 나올 수 있는 것 { pee 콩팥이 거른 것, poo 장을 지나온 것, full 마려운 만큼 0 ~ 100. 100이면 더 못 참는다 }. 물과 거기 녹은 찌꺼기뿐이면 콩팥을 지난 것이고, 딴 것이 들었으면 장을 지난 것이다
   const ready = (k) => {
-    const L = things.gut(k).filter((o) => o.at.low);
+    /* 큰창자를 지나는 중인 것(low 2)은 아직 못 나온다 */ const L = things.gut(k).filter((o) => o.at.low === 1);
     if (!L.length) return { pee: L, poo: L, full: 0 };
     const kg = body(k).kg,
       thin = (o) => ((R) => R.length > 0 && R.every(([, , n]) => n === lives.sap || n === lives.dross))(things.mix(o).rows),
       pee = L.filter(thin),
       all = L.filter((o) => !thin(o)),
-      V = litres(all) / kg,
+      /* 삭고 마른 만큼 준 부피다 */ V = sum(all.map((o) => things.lump(o.k, o.n))) / kg,
       poo = V < BOWEL.urge ? [] : all;
-    return { pee, poo, full: Math.min(100, 100 * Math.max(0, (litres(pee) / kg - BLADDER.first) / (BLADDER.most - BLADDER.first), poo.length ? V / BOWEL.most : 0)) };
+    /* 늘어난 몫 그대로다. 문턱이 없다. 처음에 거의 안 느껴지고 끝에서 못 견디는 것은 press 하나가 한다 */ return { pee, poo, full: Math.min(100, 100 * Math.max(litres(pee) / kg / BLADDER, V / BOWEL.most)) };
   };
   // 나올 수 있는 것이 나갈 데 [제출의 줄]. 바로 밑에 입을 벌린 것이 있으면 거기로, 없으면 땅으로
   const voids = (k) => {
