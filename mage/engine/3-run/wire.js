@@ -211,6 +211,7 @@ export const wire = (land, { seed, strict }) => {
       jolt: hold.jolt,
       named: hold.named,
       burden: hold.burden,
+      weighs: hold.weighs,
       mass: hold.mass,
       scene: motion.scene,
       flocks: motion.flocks,

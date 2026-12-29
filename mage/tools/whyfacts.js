@@ -574,6 +574,7 @@ export const WORDS = {
   'from.lift': [B, '두 손으로 들 수 있는 무게', 'kg', ''],
   'from.grasp': [B, '지금 쥐고 버틸 수 있는 무게', 'kg', '팔이 지치면 준다'],
   'from.bearing': [B, '지금 손이 버티는 무게', 'kg', ''],
+  'from.weighs': [G, '밑을 누르는 무게', 'kg', '위에 얹힌 것의 몫까지'],
   'from.burden/*': [B, '몸이 받치는 짐', 'x', ''],
   /* ── 마음 ── */
   'mind/nature/*': [I, '지금의 성격', 'r', '겪으며 바뀐다'],
