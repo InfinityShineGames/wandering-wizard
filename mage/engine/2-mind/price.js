@@ -59,27 +59,16 @@ export const make = (C, X, R, B, F) => {
     if (x > was + 0.5 || x >= 100) return (100 + brink(m, g)) * DAY;
     return bear(m, g, x, d, UP) + bear(m, g, x + d * UP, e, len);
   };
-  /* 표의 줄과 물건마다 하나씩인 번호. 같은 것인지만 가린다 */ const NUM = new WeakMap();
-  let last = 0;
-  const num = (q) => NUM.get(q) ?? NUM.set(q, ++last).get(q);
   // 하룻밤을 보낼 만한 데마다 [수고, { 느낌: 거기서 날마다 자면 하루에 드는 것 }, 거기서 다치고 앓을 만큼]
   const beds = (m, T, from) => {
     const len = sleeps(DARK) || 480,
       G = felt(m),
       day = bare(m, 'stand', LIGHT),
       R = [];
-    /* 거기 누우면 어떤지는 거기까지 미치는 것들에만 달렸다. 딴 데의 것이 하나 달라진 세계에서도 그것들이 그대로면 다시 세지 않는다 */ const was = once(m, 'slept', () => new Map()),
-      H = sorted(m, T).heat.filter(({ t }) => t.from === 0 && !t.hid),
-      I = T.filter((t) => t.s.in && t.from === 0);
     for (const o of spots(m, T, from, 1)) {
       if (o.pose !== 'lie') continue;
-      const near = (t, r) => (gap(t.p, o.p) > r ? '' : num(t) + ','),
-        key = o.p.join() + '|' + (o.bed ? num(o.bed) : '') + '|' + (o.wrap ? num(o.wrap) + ' ' + I.reduce((k, t) => (gap(t.p, o.wrap.p) < 0.05 ? k + num(t) + ',' : k), '') : '') + '|' + (o.extra ? num(o.extra.s) + ' ' + o.extra.kin : '') + '|' + H.reduce((k, { t, far }) => k + near(t, far + wide(t.s) + 1), '');
-      if (!was.has(key)) {
-        const e = rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, { ...o, free: 1 });
-        was.set(key, [Object.fromEntries(G.map((g) => [g, daily(m, g, (day[g] ?? 0) / 60, e[g] ?? 0, len)])), harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => !G.includes(g)).map(([g, k]) => [g, k * len])))]);
-      }
-      R.push([usual(m) * o.min, ...was.get(key)]);
+      const e = rates(m, T, o.p, 'lie', lidded(m, o.p) ? under(m, DARK) : DARK, { ...o, free: 1 });
+      R.push([usual(m) * o.min, Object.fromEntries(G.map((g) => [g, daily(m, g, (day[g] ?? 0) / 60, e[g] ?? 0, len)])), harm(m, Object.fromEntries(Object.entries(e).filter(([g]) => !G.includes(g)).map(([g, k]) => [g, k * len])))]);
     }
     return R;
   };
