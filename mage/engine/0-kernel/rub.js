@@ -12,3 +12,22 @@ export const grips = (a, b) => {
     all = x.room + y.room;
   return sqrt(x.r * y.r) * (all > 0 ? 1 - (1 - SLICK) * Math.min(1, (x.water + y.water) / all) : 1);
 };
+// 기운 겉을 딛고 x z 쪽으로 낼 수 있는 빠르기(m/s). 발이 땅을 미는 만큼만 나아가고, 내리막은 거들고 오르막은 깎는다. 옆으로 기운 만큼은 버티는 데 쓴다
+// mu 발과 그 겉의 문질림 · up 기울기 [x 로 1m 에 오르는 높이, z 로]. 법칙은 참 겉과 참 땅으로, 마음은 믿는 겉과 믿는 땅으로 이 식 하나를 쓴다
+/* 1m/s 로 걷는 데 드는 문질림. 발은 보폭만큼 비스듬히 땅을 밀고 보폭은 빠르기의 제곱근을 따른다. 어른의 여느 걸음(1.3m/s)이 쓰는 문질림의 가운데가 0.19였다(PMC4487864). 제곱근은 잠정 */ const GAIT = 0.17;
+export const walks = (mu, up, x, z) => {
+  const n = sqrt(x * x + z * z);
+  if (n < 1e-9) return Infinity;
+  const rise = (up[0] * x + up[1] * z) / n,
+    side = (up[1] * x - up[0] * z) / n,
+    free = Math.max(0, sqrt(Math.max(0, mu * mu - side * side)) - rise) / GAIT;
+  return free * free;
+};
+// 겉의 기울기 [x 로 1m 에 오르는 높이, z 로]. y(x, z) 그 겉의 높이(없으면 null) · h 딛은 데(x, z)의 높이 · l 이만큼 앞뒤로 잰다. 턱의 가장자리에 걸치면 덜 기운 쪽을 딛는다
+export const lean = (y, x, z, l, h = y(x, z)) => {
+  const one = (dx, dz) => {
+    const L = [1, -1].flatMap((d) => ((v) => (v === undefined || v === null ? [] : [((v - h) * d) / l]))(y(x + dx * d, z + dz * d)));
+    return L.length ? L.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)) : 0;
+  };
+  return [one(l, 0), one(0, l)];
+};
