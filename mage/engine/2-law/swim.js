@@ -4,6 +4,7 @@ import { toils } from '../0-kernel/toil.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.pose', 'bodies.all', 'time.now', 'ground.level', 'ground.run', 'ground.y', 'from.float', 'from.up', 'from.sea'],
   submit: ['things.move', 'things.shape', 'bodies.need', 'bodies.feel', 'bodies.told', 'news.put'],
+  /* 입이 잠기고 나오는 것은 자리나 자세가 바뀐 그 초의 일이다 */ on: ['things.place', 'things.shape'],
 };
 // 흐르는 물에서 버티는 한계: 깊이 × 빠르기(㎡/s), 무릎 위로 잠겼을 때. 땅 자료의 stream.bears. 없으면 이 값
 const BOTH = 0.8,
@@ -13,10 +14,13 @@ export const make = (read, submit, truth) => {
   const { things, bodies, time, ground, from } = read,
     both = truth.ground?.stream?.bears?.both ?? BOTH;
   return {
-    run: (T) => {
-      const t = time.now();
+    // T 지난 초. 무엇이 바뀐 초에 불리면 { 바뀐 것의 이름 → 번호들 }이 뒤에 온다: 그때는 그 몸만 보고 아직 지난 초가 없다
+    run: (T, names) => {
+      const t = time.now(),
+        sec = names?.get ? 0 : T,
+        who = names?.get && new Set([...names.values()].flat());
       for (const b of bodies.all()) {
-        if (!b.alive) continue;
+        if (!b.alive || (who && !who.has(b.k))) continue;
         const o = things.of(b.k);
         /* 남이 안거나 업은 몸은 그 사람을 따라간다. 뜨지도 가라앉지도 않고, 입이 물 밖이면 숨을 쉰다 */ const borne = !!o.at.hand || o.at.back !== undefined;
         const w = things.at(b.k, t),
@@ -34,7 +38,7 @@ export const make = (read, submit, truth) => {
         if (up) {
           if (pose !== 'crawl') ops.push(['things.shape', b.k, from.up(b.k, 'crawl')]);
           if (!b.feet && !o.at.way && Math.abs(p[1] - h) > 0.02) ops.push(['things.move', b.k, 1, o.at, { p: [p[0], h, p[2]], q: w.q }]);
-          /* 버티는 데 쓴 일만큼 태우고 지친다 */ ops.push(['bodies.need', b.k, toils(from.float.works(b.k, from.sea(p[0], p[2]).dens) * T, b)]);
+          /* 버티는 데 쓴 일만큼 태우고 지친다 */ if (sec) ops.push(['bodies.need', b.k, toils(from.float.works(b.k, from.sea(p[0], p[2]).dens) * sec, b)]);
         }
         /* 뜨기에는 얕은 물이면 바닥을 짚고 입을 내놓는다 */ else if (can && mouth && pose !== 'crawl') ops.push(['things.shape', b.k, from.up(b.k, 'crawl')]);
         /* 숨은 breath.js 가 센다 */ const under = !up && mouth;
