@@ -9,6 +9,7 @@
 //   node tools/pulse.mjs told <번호>           사용자에게 보고했다. 검토 기록에 「## 물어본 것」 「## 센 수」, 67번부터는 「## 하루」 「## Fable에게 물은 것」이 있어야 한다
 //     하루가 달라졌는데 사용자가 보는 하루 보기를 두 시간 넘게 새로 안 올렸으면 막는다(tools/shown.mjs)
 //     하루를 아직 재는 중이면 보고는 받아 주되 빚으로 남는다. 다 되면 「## 하루」를 적고 told 를 다시 부른다. 갚기 앞에는 다음 검토가 안 뜬다
+//   node tools/pulse.mjs refused <번호> "<무엇이 막나>"  넣으면 안 된다는 답이었다. 그 판은 줄기에 못 든다
 //   node tools/pulse.mjs said "<첫 줄>"        사용자에게 중간 보고를 했다. 30분이 넘게 안 하면 wait 가 안 기다려 주고, 45분이 넘으면 줄기의 커밋과 합침이 막힌다
 //   node tools/pulse.mjs wait <초>            도는 것을 기다린다. 30분이 되면 끊고 보고하게 한다
 //   node tools/pulse.mjs check                 어겼으면 까닭을 말하고 1로 끝난다
@@ -48,7 +49,7 @@ export const late = (P = read()) => {
   const mute = L.find((r) => r.back && !r.told && min(r.back) > TELL);
   return mute ? `검토 ${mute.n}의 결과가 온 지 ${Math.floor(min(mute.back))}분인데 보고하지 않았다. 먼저 보고한다` : null;
 };
-/* 그 커밋의 엔진(시험은 빼고)을 검토해 보고까지 했나. 했으면 그 검토의 번호 */ export const seen = (c, P = read()) => (P ? (P.reviews.filter((o) => o.told && !git('diff', '--name-only', o.at, c, '--', 'engine', ':(exclude)engine/test').length).at(-1)?.n ?? null) : 0);
+/* 그 커밋의 엔진(시험은 빼고)을 검토해 보고까지 했나. 했으면 그 검토의 번호 */ export const seen = (c, P = read()) => (P ? (P.reviews.filter((o) => o.told && !o.refused && !git('diff', '--name-only', o.at, c, '--', 'engine', ':(exclude)engine/test').length).at(-1)?.n ?? null) : 0);
 /* 다음 보고를 해야 하는 때 */ const quiet = (P) => (P?.said?.t ?? Date.now()) + 30 * 60000;
 export const gate = () => {
   const why = late();
@@ -155,7 +156,13 @@ if (main(import.meta.url)) {
     keep(P);
     if (cmd === 'told' && r.life) console.log(issues.brief(issues.ledger(), new Date(r.start + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ')));
   }
-  else if (cmd === 'off') n?.length > 5 ? ((P.off = n), keep(P)) : no('왜 쉬는지 적는다');
+  else if (cmd === 'refused') {
+    /* 넣으면 안 된다는 답을 받은 판. 보고했어도 줄기에 못 들고, 버린 판의 하루는 마저 안 잰다 */ const o = P.reviews.find((r) => r.n === +n);
+    if (!o?.told || !(x?.length > 10)) no('보고한 검토의 번호와, 무엇이 막는지 적는다: refused <번호> "<까닭>"');
+    o.refused = x;
+    if (o.life?.owed) delete o.life;
+    keep(P);
+  } else if (cmd === 'off') n?.length > 5 ? ((P.off = n), keep(P)) : no('왜 쉬는지 적는다');
   else if (cmd === 'said') n?.length > 10 ? ((P.said = { t: Date.now(), n }), keep(P)) : no('사용자에게 보낸 보고의 첫 줄을 적는다');
   else if (cmd === 'wait') {
     /* 기다리는 동안에도 30분마다 보고한다(사용자 지시 2026-12-27 「30분쯤마다 마일스톤 찍고 보고해」, 12-29 18:02 「왜이렇게 중간보고가 줄었지?」) */ const left = quiet(P) - Date.now();
