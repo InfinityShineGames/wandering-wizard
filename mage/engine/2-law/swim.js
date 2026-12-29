@@ -6,13 +6,9 @@ export const needs = {
   submit: ['things.move', 'things.shape', 'bodies.need', 'bodies.feel', 'bodies.told', 'news.put'],
   /* 입이 잠기고 나오는 것은 자리나 자세가 바뀐 그 초의 일이다 */ on: ['things.place', 'things.shape'],
 };
-// 흐르는 물에서 버티는 한계: 깊이 × 빠르기(㎡/s), 무릎 위로 잠겼을 때. 땅 자료의 stream.bears. 없으면 이 값
-const BOTH = 0.8,
-  KNEE = 0.4,
-  /* 물에 빠진 것이 보이고 첨벙거리는 소리가 들리는 데(m). 잠정 */ FAR = 25;
-export const make = (read, submit, truth) => {
-  const { things, bodies, time, ground, from } = read,
-    both = truth.ground?.stream?.bears?.both ?? BOTH;
+const /* 물에 빠진 것이 보이고 첨벙거리는 소리가 들리는 데(m). 잠정 */ FAR = 25;
+export const make = (read, submit) => {
+  const { things, bodies, time, ground, from } = read;
   const xz = (k, t) => ((p) => [p[0], p[2]])(things.at(k, t).p);
   return {
     // T 지난 초. 무엇이 바뀐 초에 불리면 { 바뀐 것의 이름 → 번호들 }이 뒤에 온다: 그때는 그 몸만 보고 아직 지난 초가 없다
@@ -30,12 +26,10 @@ export const make = (read, submit, truth) => {
           y = ground.level(p[0], p[2]),
           deep = y === null ? 0 : y - p[1],
           pose = things.pose(b.k),
-          v = ground.run(p[0], p[2]),
-          fast = Math.sqrt(v[0] * v[0] + v[1] * v[1]),
           can = !borne && deep > 0 && from.float.swims(b.k, from.sea(p[0], p[2]).dens),
           mouth = from.float.under(b.k, t),
           h = can ? from.float.at(b.k, p) : null,
-          up = h !== null && (mouth || p[1] > ground.y(p[0], p[2]) + 0.3 || (deep > KNEE && deep * fast > both * Math.min(1, b.tall / 1.6))),
+          up = h !== null && (mouth || p[1] > ground.y(p[0], p[2]) + 0.3),
           ops = [];
         if (up) {
           if (pose !== 'crawl') ops.push(['things.shape', b.k, from.up(b.k, 'crawl')]);
