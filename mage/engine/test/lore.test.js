@@ -108,11 +108,11 @@ test('옅은 냄새부터 아주 짙은 연기까지 겪은 사람도 번호만�
       }),
     q = a(0),
     kin = (v, x = 1) => q.kin({ like: '돌', look: { ...cells, 가: x, smell: { smoke: v, foul: v / 64 } } });
-  /* 겪은 그대로면 바로 그것이고, 조금 다르면(가 0.5) 그 짙기에 가장 가까운 것이다 */ smoke.forEach((v, j) => {
+  /* 겪은 그대로면 바로 그것이고, 한 칸이 다르면(가 없음) 그 짙기에 가장 가까운 것이다 */ smoke.forEach((v, j) => {
     ok.equal(kin(v).i, 4 + j, '연기 ' + v);
-    const near = kin(v, 0.5).i;
+    const near = kin(v, 0).i;
     ok.ok(near > 7 && near % 1 === 0 && near < Number.MAX_SAFE_INTEGER);
     ok.equal(q.base(near), 4 + j, '닮은 것, 연기 ' + v);
   });
-  ok.notEqual(kin(512, 0.5).i, kin(32768, 0.5).i);
+  ok.notEqual(kin(512, 0).i, kin(32768, 0).i);
 });
