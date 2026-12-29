@@ -10,6 +10,7 @@ import { make as peek } from '../peek.js';
 import { gap } from '../memory.js';
 import { ALL } from '../worth.js';
 import { once } from '../once.js';
+const /* 한 시간의 초 */ HOUR = 3600;
 const /* 언제까지일 줄로 어림한 때의 이만큼까지만 믿고 미룬다. 잠정 */ SAFE = 0.8;
 const /* 지금 하나, 조금 뒤에 하나를 견줄 때들(분). 잠정 */ WHEN = [0, 30, 120, 480];
 export const make = (C, M, W, X) => {
@@ -264,8 +265,9 @@ export const make = (C, M, W, X) => {
     }
     return h > 0 ? [...L, [p, pose, null, h]] : L;
   };
-  // 몸짓마다 버틸 양(docs/MIND.md 4-0): 그 몸짓을 하는 동안 살이 아플 줄로 내다본 만큼 그대로다. 따로 고르는 값이 아니다. 모르고 하는 몸짓은 0이라 몸의 반사가 이긴다
-  // 내다보는 자는 덕을 돌릴 때와 같다: 그 몸짓을 하는 데와 자세와 그때 쥐고 있을 것(about). 버틸 수 있는 끝은 의지와 지친 만큼이다. 잠정: 끝의 식(의지 × 안 지친 몫)
+  // 몸짓마다 버틸 양(docs/MIND.md 4-0): 그 몸짓을 하는 짧은 동안(1초)에 살의 아픔이 오를 줄로 내다본 만큼 그대로다. 몸의 반사(2-law/reflex.js)가 1초 새 오른 느낌과 견주는 것이라 단위가 그것과 같다. 따로 고르는 값이 아니다. 모르고 하는 몸짓은 0이라 몸의 반사가 이긴다
+  // 내다보는 자는 덕을 돌릴 때와 같다: 그 몸짓을 하는 데와 자세와 그때 쥐고 있을 것(about)이 한 시간에 아프게 하더라는 만큼을 1초로 나눈다. 오래 닿아 천천히 아팠던 것만 겪은 이는 닿는 그 초의 아픔을 작게 내다본다(틀릴 수 있는 앎). 놓치고 나면 그 1초의 아픔으로 고쳐 안다
+  // 잠정: 버틸 수 있는 끝의 식 「100 × 의지 × 안 지친 몫」. 사람이 아픔을 얼마까지 누르는지를 잰 값에서 온 것이 아니다
   const bear = (m, acts) => {
     let p = m.self.p,
       pose = m.self.pose,
@@ -274,10 +276,9 @@ export const make = (C, M, W, X) => {
     return acts.map((o) => {
       const g = o.act;
       if (g.do === 'pose') [pose, p] = [g.pose, g.at ?? p];
-      const h = g.do === 'go' && g.path ? walk(m, p, g.path.at(-1)) / 60 : g.do === 'rest' ? (o.for ?? 0) / 3600 : HAND / 60;
       if (g.do === 'go' && g.path) p = g.path.at(-1);
       if (g.how === 'grip' && g.what?.p) hands = [...hands, ...things(m).filter((s) => s.like === g.what.like && s.hand === undefined && !s.in && gap(s.p, g.what.p) < 0.3).slice(0, 1).map((s) => ({ ...s.look, like: s.like, n: 1 }))];
-      const n = Math.round(Math.min(most, B.about(m, { ...m.self, p, pose, hands, act: { do: g.do } }).reduce((s, [k, w]) => s + Math.max(0, belief(m, k)?.hurt ?? 0) * w * h, 0)));
+      const n = Math.round(10 * Math.min(most, B.about(m, { ...m.self, p, pose, hands, act: { do: g.do } }).reduce((s, [k, w]) => s + (Math.max(0, belief(m, k)?.hurt ?? 0) * w) / HOUR, 0))) / 10;
       if (g.how === 'lay' && typeof g.what?.hand === 'number') hands = hands.filter((_, i) => i !== g.what.hand);
       return n > 0 ? { ...o, act: { ...g, bear: n } } : o;
     });
