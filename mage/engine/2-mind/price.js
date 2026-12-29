@@ -300,5 +300,5 @@ export const make = (C, X, R, B, F) => {
       };
     return { G, v, p, T, Z, spoil, price, sk, r0, whole, keyOf, drag, lifted, S, R0, AS, here, lasting, F, ALL_G, cap, O, rule, owe, bears, cost, most, roads, gain, late, pace, hold, luck, ahead: ahead(m) };
   });
-  return { will, savor, usual, bear, living, tally };
+  return { will, savor, usual, bear, living, tally, role };
 };
