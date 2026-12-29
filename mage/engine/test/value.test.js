@@ -46,7 +46,7 @@ test('역한 것은 겪어 본 것이든 아니든 그만큼 못 견딜 것이�
   /* 지키는 시험: 한 장면에서는 그날 어디 앉았느냐로 뒤집힌다(배고픔 64로 시작하면 앞의 엔진에서도 0.39와 0.34). 처음 배고픔 다섯에서 삼킨 것을 더해 본다(여덟 칸으로 느끼면 하루에 덜 자주 돌아봐 한 사람이 덜 집는다) */ const dung = (nature) => [56, 64, 72, 80, 88].reduce((sum, hunger) => sum + farm(0, 5 * 3600, nature, { hunger }).did(1).filter((d) => d.do === 'gulp' && d.act.what.like === '뒷거름').reduce((s, d) => s + (d.n ?? 0), 0), 0),
     plain = dung({}),
     blunt = dung({ 끌림: 0 });
-  assert.ok(blunt > 2 * plain && blunt > 0.6, `여느 ${plain}kg, 안 꺼리는 이 ${blunt}kg`);
+  /* 맛본 것은 닮은 겪은 것(뒷거름)의 겪음으로도 쌓인다. 한 번 맛보고 아니면 그만둔다(앞에는 0.03kg씩 거듭 맛봐 다섯 장면에 0.69kg) */ assert.ok(blunt > 2 * plain && blunt > 0.1, `여느 ${plain}kg, 안 꺼리는 이 ${blunt}kg`);
 });
 test('그려 본 데와 정말 놓는 데가 같다: 놓았다 집었다를 되풀이하지 않는다', () => {
   for (const s of [1, 2]) {
@@ -201,8 +201,8 @@ test('나쁘게 하더라고 아는 것은 해 볼 값이 없다. 느낌이 끝�
     const t = V.tally(m);
     return t.luck(key, 1, 1, 0, 0);
   };
-  /* 같은 만큼 겪어 봤다. 앞의 것은 1kg에 3씩 더 춥게 하더라고, 뒤의 것은 아무렇지도 않더라고 안다. 앞의 것이 추위를 푸는 길이려면 아는 것이 훨씬 크게 틀려야 한다 */ for (const cold of [60, 100]) {
-    const [bad, open] = [at(cold, 3, 60), at(cold, 0, 60)];
-    assert.ok(open > 500 && bad < 0.05 * open, `추위 ${cold}: 더 춥게 하더라는 것 ${bad}, 아무렇지 않더라는 것 ${open}`);
+  /* 그날 그 사람은 찬물에 대해 추위를 190번 겪은 셈이었고(seen), 1kg에 2씩 더 춥게 하더라고 알았다. 짝은 아직 덜 겪었고 아무렇지 않더라고 안다 */ for (const cold of [60, 100]) {
+    const [bad, open] = [at(cold, 2, 190), at(cold, 0, 60)];
+    assert.ok(open > 500 && bad < 0.05 * open, `추위 ${cold}: 더 춥게 하더라는 것 ${bad}, 아직 모르는 것 ${open}`);
   }
 });

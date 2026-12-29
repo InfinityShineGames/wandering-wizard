@@ -372,8 +372,10 @@ export const make = (C, X, R, B) => {
         return L;
       },
       /* 지금 이대로 at 분 뒤부터 n 분: 여기 이 자세로, 깔고 덮은 것도 그대로. 무엇을 하는 것이 나은지는 이것과 견준다. 선 것과 견주면 누운 사람에게는 누워 있는 덕이 하는 일의 덕이 된다 */ AS = ((pose, { under, over }) => ({ pose, e: pose === 'stand' ? R0 : rates(m, T, p, pose, sk, { bed: under[0], wrap: over }) }))(['sit', 'lie'].includes(m.self.pose) ? m.self.pose : 'stand', lain(m, m.self)),
-      here = (at, n) => lasting(p, AS.pose, AS.e, at, n);
-    return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting };
+      here = (at, n) => lasting(p, AS.pose, AS.e, at, n),
+      /* 그 데에 서 있으면 느낌이 분마다 얼마나 달라지나. 여기와 다를 것이 없는 데면 여기의 것 그대로다 */ same = (a, b) => ((K) => K.every((g) => Math.abs((a?.[g] ?? 0) - (b?.[g] ?? 0)) < 1e-12))([...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])]),
+      at = (q) => once(m, 'at ' + q.map((v) => Math.round(v * 20)).join(), () => ((e) => (same(e, R0) && same(LAG.get(e), LAG.get(R0)) && lidded(m, q) === lidded(m, p) ? R0 : e))(rates(m, T, q, 'stand', sky(m, q))));
+    return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting, at };
   });
-  return { walk, left, state, due, still, world, sorted, moved, hard, makes, rates, topped, spots, aside, mouths, ways, tried, home, spot, flush, view, scent, taste };
+  return { walk, left, state, due, still, world, sorted, moved, hard, makes, rates, topped, spots, aside, next, mouths, ways, tried, home, spot, flush, view, scent, taste };
 };

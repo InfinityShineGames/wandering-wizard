@@ -136,7 +136,7 @@ yet('비 오는데 지붕 밑이라 안 추웠으면 그 덕을 안다. 어긋�
   ok.ok(under.off < -5 && under.all < under.off / 2, JSON.stringify(under));
 });
 test('추운 날 처음 입는 옷이라 안 추웠으면 그 옷의 덕을 안다. 겪어 온 하늘이 덜 춥다고 여기는 것보다 많이', () => {
-  const m = sits({ sky: { cover: 1, air: { day: 14, night: 11 } }, clad: ['도롱이'], h: 21, /* 내다본 것이 느낀 칸 밖이어도 놀랄 만큼 쌓이기까지는 돌아보지 않는다 */ H: 2.2, feel: { cold: () => 0 } }).of('cold');
+  const m = sits({ sky: { cover: 1, air: { day: 14, night: 11 } }, clad: ['도롱이'], h: 21, /* 넘길 만큼을 넘어도 놀랄 만큼 쌓이기까지는 돌아보지 않는다 */ H: 2.2, feel: { cold: () => 0 } }).of('cold');
   ok.ok(m.at((k) => k[0] === 'c') < 3 * m.at((k) => k[0] === 'p') && m.at((k) => k[0] === 'c') < m.off / 4, JSON.stringify([m.off, m.all, m.at((k) => k[0] === 'c')]));
 });
 test('까닭 모르게 숨이 차오르면 거기 있던 것들을 탓한다. 안 차오르면 아무것도 탓하지 않는다', () => {
@@ -146,7 +146,7 @@ test('까닭 모르게 숨이 차오르면 거기 있던 것들을 탓한다. �
   ok.ok(thick.all > 10, JSON.stringify(thick));
 });
 test('불 곁에서 내다본 것과 달랐어도 어긋난 만큼까지만 안다. 여기가 어떻다고 한 번 더 알지 않는다', () => {
-  const m = sits({ sky: { air: { day: 14, night: 10 } }, h: 21, pose: 'sit', lit: '나뭇가지', first: [0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [0.07 * i, 0, 0.8 + 0.1 * i] } })), body: { cold: 40 }, /* 위와 같다 */ H: 4, feel: { cold: line(40, 35, 3600) } }).of('cold');
+  const m = sits({ sky: { air: { day: 14, night: 10 } }, h: 21, pose: 'sit', lit: '나뭇가지', first: [0, 1, 2].map((i) => ({ kind: '나뭇가지', at: { p: [0.07 * i, 0, 0.8 + 0.1 * i] } })), body: { cold: 40 }, feel: { cold: line(40, 35, 3600) } }).of('cold');
   ok.ok(Math.abs(m.off) > 5 && m.all * m.off >= 0 && Math.abs(m.all) <= Math.abs(m.off), JSON.stringify(m));
 });
 // 검토 63-5. 안 되더라는 것도 겪은 것이다
@@ -166,7 +166,7 @@ test('쥔 것에 데면 쥔 것을 탓하고 놓는다. 안 타는 것이면 탓
     [hot, cool] = [hold('디딤나무'), hold()],
     held = (o) => Object.entries(o.m.know).filter(([k, e]) => /^n \d+ 0$/.test(k) && e.hurt >= 1);
   ok.ok(hot.did.some((d) => d.how === 'grip' && !d.no) && cool.did.some((d) => d.how === 'grip' && !d.no), '장면이 틀렸다: 못 쥐었다');
-  ok.ok(held(hot).length && !hot.holds, JSON.stringify([hot.holds, hot.m.self.pain, hot.m.know]));
+  /* 불붙은 것에 닿으면 덴다는 것을 처음 기억이 이제 안다(12-29에 1초 걸음으로 다시 잼: 5초에 100). 아는 불이면 새로 탓할 것이 없으므로 놓는지만 본다. 모르던 이가 배우는 것은 위의 「처음 쥔 불」이 본다 */ ok.ok(!hot.holds, JSON.stringify([hot.holds, hot.m.self.pain, hot.m.know]));
   ok.ok(!held(cool).length, JSON.stringify(cool.m.know));
 });
 // 검토 65-1: 옮겨 가 누운 232초를 떠나온 자리의 탓으로 적었다

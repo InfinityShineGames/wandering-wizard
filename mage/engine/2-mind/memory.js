@@ -35,12 +35,13 @@ const keep = (old, now, g) => {
     for (const n of ['n', 'wet', 'burnt', 'thin']) if (old?.[n] !== undefined && now[n] !== undefined && holds(old[n], now[n], g)) o[n] = old[n];
     return o;
   };
-const over = (old, now, d) => {
+// knew: 앞서 본 적이 있다. 그때 속까지 보았으면(deep 이 없다) 이번에 속을 못 보았어도 알던 속 그대로다. 빈 줄 알던 그릇도 같다
+const over = (old, now, d, knew = !!old) => {
   const g = now.r ?? PLAIN /* 결이 안 적힌 것은 가까이서 본 것이다 */,
     o = keep(old, now, g);
-  if (now.deep && old?.in) {
+  if (now.deep && (old?.in || (knew && !old.deep))) {
     delete o.deep;
-    o.in = old.in;
+    if (old.in) o.in = old.in;
   } else if (now.in && old?.in) {
     const L = [...old.in];
     o.in = now.in.map((x) => {
@@ -157,7 +158,7 @@ export const make = (C) => {
         if (o.i !== undefined) {
           seen.add(o.i);
           const old = m.look[o.i] ?? { n: C.first[o.i].n, ...(C.within(m, o.i) ? { in: C.within(m, o.i) } : {}) },
-            look = over(old, o.look ?? {}, gap(eye, C.first[o.i].p));
+            look = over(old, o.look ?? {}, gap(eye, C.first[o.i].p), !!m.look[o.i]);
           if (m.on[o.i] !== 1 || says(look) !== says(old)) fresh.push({ i: o.i });
           m.on[o.i] = 1;
           delete m.gone[o.i];
@@ -165,7 +166,7 @@ export const make = (C) => {
           sniff(C.first[o.i].kind, o.look);
           continue;
         }
-        /* 달린 것과 떨어진 것은 다른 것이다 */ let k = stay.get(o) ?? m.more.filter((x) => gap(x.p, o.p) < SAME && like(x, o)).reduce((a, x) => (!a || gap(x.p, o.p) < gap(a.p, o.p) ? x : a), null);
+        /* 달린 것과 떨어진 것은 다른 것이다 */ let k = stay.get(o) ?? m.more.filter((x) => gap(x.p, o.p) < SAME && like(x, o)).reduce((a, x) => (!a || /* 거기 있다고 믿는 것이 먼저다. 제 손이 놓고 아직 눈으로 못 본 것이 그것이다 */ (x.n > 0) > (a.n > 0) || ((x.n > 0) === (a.n > 0) && gap(x.p, o.p) < gap(a.p, o.p)) ? x : a), null);
         /* 없어졌던 것 가운데 똑같은 것이 있으면 그것이 옮겨진 것으로 안다 */ k ??= m.more.find((x) => x.n === 0 && x.like === o.like && !x.hung === !o.hung && JSON.stringify(x.marks ?? 0) === JSON.stringify(o.marks ?? 0) && !seen.has('m' + x.id));
         if (!k) {
           k = { id: m.nid++ };
@@ -181,6 +182,7 @@ export const make = (C) => {
         /* 하나뿐인 것에는 수를 안 적는다 */ if (n === 1) delete look.n;
         Object.assign(k, { like: o.like, /* 알던 자리와 어긋나지 않으면 알던 자리다 */ p: at, q: o.q, look, n, t }, o.shape ? { shape: o.shape } : {}, o.marks ? { marks: o.marks } : {}, o.hung ? { hung: 1 } : {});
         if (says({ ...k.look, n: k.n, q: k.q, shape: k.shape }) !== old) fresh.push({ id: k.id });
+        /* 거기 지금 있는 것을 보았으면, 같은 자리에 「없더라」로 남은 같은 것의 줄은 지운다. 한 자리에 한 줄이다 */ m.more = m.more.filter((x) => x === k || x.n !== 0 || x.like !== k.like || !same(x.p, k.p, gap(eye, k.p)));
         seen.add('m' + k.id);
         sniff(o.like, o.look);
       }
