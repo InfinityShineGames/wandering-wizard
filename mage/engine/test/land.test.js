@@ -288,6 +288,8 @@ each('모든 물건에 자리와 생김새가 있고 수가 유한하다', ({ kn
   for (const o of known.places) ok.ok(o.p.every(Number.isFinite));
   ok.equal(new Set(truth.people.concat(truth.beasts).map((p) => p.key)).size, truth.people.length + truth.beasts.length);
 });
+// 겪은 것(lived)의 칸은 지각이 준 모습과 겪은 일의 이름이다. 숨은 수치와 이름만 같다: 그슬려 보이는 만큼(burnt), 코에 닿은 냄새(smell), 속을 못 봤나(deep), 삼키는 데 걸린 초(sec), 깔고 눕기(under), 들어가 본 깊이(deep), 입기(worn), 숨짐(dead). 이 자리들에서만 그 이름이 된다
+const LIVED = /^\.lived\.(look\.\d+\.(burnt|smell(\.[^.]+)?|deep|in(\.\d+)?\.(burnt|smell(\.[^.]+)?|deep))|body|body\.\d+\.(sec|under|deep|dead|worn)|law\.body|weigh\.look\.burnt)$/;
 each('드러난 것에 숨은 수치의 칸이 없다', ({ known, truth }) => {
   const same = new Set(['th', 'wd', 'pan', 'tip', 'kind', 'p', 'to', 'of', 'at', 'n', 'r', 's', 'in', 'by', 'name', 'mat', 'gives', 'eats', 'things', 'plants', 'first', 'kinds', 'ways', 'joins', 'door', 'q', 'on', 'hand', 'alive', 'marks', 'use', 'w', 'wet', 'hue' /* 젖은 것과 빛깔은 보인다 */]);
   const hid = new Set();
@@ -295,8 +297,12 @@ each('드러난 것에 숨은 수치의 칸이 없다', ({ known, truth }) => {
   for (const k of ['dens', 'hard', 'heat', 'kcal', 'J', 'sec', 'turns', 'rots', 'ill', 'stuff', 'guard', 'leak', 'grain', 'nature', 'key', 'strong']) hid.add(k);
   hid.delete('turns'); // 땅의 이름이 아니라 감는 횟수(이어짐)는 보인다
   const found = [];
-  walk(known, (k, v, at) => hid.has(k) && found.push(`${at}.${k}`));
-  ok.deepEqual(found.filter((k) => !/^\.kinds\.[^.]*$/.test(k)), []);
+  const leaks = (o) => (found.length = 0, walk(o, (k, v, at) => hid.has(k) && found.push(`${at}.${k}`)), found.filter((k) => !/^\.kinds\.[^.]*$/.test(k) && !LIVED.test(k)));
+  ok.deepEqual(leaks(known), []);
+  /* 겪은 것 속이라도 재질의 수치와 속의 것이 섞이면 잡힌다 */ if (known.lived) {
+    const look = (x) => leaks({ ...known, lived: { ...known.lived, look: [{ ...known.lived.look[0], ...x }] } });
+    ok.deepEqual([look({ dens: 700 }), look({ s: { heat: 300 } }), look({ sec: 3 })], [['.lived.look.0.dens'], ['.lived.look.0.s.heat'], ['.lived.look.0.sec']]);
+  }
   const all = JSON.stringify({ ...known, ground: 0 });
   for (const p of truth.people) ok.ok(!all.includes(String(p.key)));
 });

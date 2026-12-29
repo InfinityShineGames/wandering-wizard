@@ -161,7 +161,6 @@ export const make = (C, raw) => {
   // 겪은 것과 똑같지 않은 것은 저마다 딴것이다. 가장 닮은 겪은 것만큼은 그럴 줄로 여기고, 나머지는 모른다. 모습이 멀어질수록 덜 믿는다
   // 번호는 생김새와 지금의 모습에서 나온다. 누가 먼저 보았는지와 상관없고, 번호만으로 다시 찾을 수 있다 { i 번호, base 가장 닮은 겪은 것, sure 닮은 만큼 0 ~ 1 }
   const NAMES = Object.keys(C.kinds).sort(),
-    AT = new Map(NAMES.map((n, i) => [n, i])),
     NEW = new Map(),
     LIST = new Set(lived.look.flatMap((l) => Object.entries(l).flatMap(([n, v]) => spread(n, v)).filter(([, x]) => x === null).map(([n]) => n))),
     /* 번호의 칸 [무엇, 수에서 몇째로, 몇째에서 수로, 몇 가지]: 겪은 것들에 나온 칸 모두. 둘 셋으로 세는 칸은 하나씩, 아니면 한 눈금씩, 겪은 가장 큰 값까지. 겪어 보니 아무것도 안 가르던 칸(무게 0)은 안 본다
@@ -184,8 +183,12 @@ export const make = (C, raw) => {
       return [Math.min(STRANGE - 1, Math.round(X.reduce((o, [, v]) => o + Math.abs(v), 0) * STEP)), X.length ? hash(...X.flat()) % SPOT : 0];
     },
     /* 서로 대어 본 것 가운데 가장 가까운 것. 대어 보지 않은 모습은 그것에 비춰 안다 */ via = (i) => L[i].via ?? i,
-    /* 흐르는 것이 얼마나 많은가. 두 배마다, 여덟에 하나부터 이백쉰여섯까지 */ MUCH = 12;
-  /* 번호는 정수로 남아야 한다 */ if (!(NAMES.length * PLACE.reduce((v, [, , , n]) => v * n, MUCH * STRANGE * SPOT) < Number.MAX_SAFE_INTEGER)) throw new Error(`모습의 칸이 너무 많아 번호를 매길 수 없다: 이름 ${NAMES.length} · 칸 ${PLACE.map(([n, , , m]) => n + ' ' + m).join(', ')}`);
+    /* 흐르는 것이 얼마나 많은가. 두 배마다, 여덟에 하나부터 이백쉰여섯까지. 흐르지 않는 것은 많고 적음이 번호에 없으므로 한 자리다 [무엇, 몇 곱절] */ MUCH = 12,
+    ONE = 3,
+    SLOTS = NAMES.flatMap((n) => (C.kinds[n].flows ? Array.from({ length: MUCH }, (_, k) => [n, k]) : [[n, ONE]])),
+    AT = new Map(SLOTS.flatMap(([n, k], i) => (k === (C.kinds[n].flows ? 0 : ONE) ? [[n, i]] : []))),
+    /* 모습 하나하나의 수. 번호 = 무엇 × 이만큼 + 모습 */ AREA = PLACE.reduce((v, [, , , n]) => v * n, STRANGE * SPOT);
+  /* 번호는 정수로 남아야 한다 */ if (!(SLOTS.length * AREA < Number.MAX_SAFE_INTEGER)) throw new Error(`모습의 칸이 너무 많아 번호를 매길 수 없다: 이름 ${NAMES.length} · 칸 ${PLACE.map(([n, , , m]) => n + ' ' + m).join(', ')}`);
   // s 편 모습, n 얼마나 많은가
   const near = (like, s, n) => {
     const w = mine(like);
@@ -209,7 +212,7 @@ export const make = (C, raw) => {
     const s = rough(o.look, C.kinds[o.like]),
       n = C.kinds[o.like].flows ? Math.min(8, twice(Math.max(0.1, o.n ?? 1))) : 0,
       [odd, at] = strange(s),
-      k = ((PLACE.reduce((v, [f, to, , m]) => v * m + Math.max(0, Math.min(m - 1, to(s[f] ?? 0))), AT.get(o.like)) * STRANGE + odd) * SPOT + at) * MUCH + n + 3;
+      k = (PLACE.reduce((v, [f, to, , m]) => v * m + Math.max(0, Math.min(m - 1, to(s[f] ?? 0))), AT.get(o.like) + (C.kinds[o.like].flows ? n + ONE : 0)) * STRANGE + odd) * SPOT + at;
     if (KIN.has(k)) return KIN.get(k);
     const b = seen(k),
       /* 겪어 본 바로 그것 */ r = b.sure > 0.999 ? { i: b.base, ...b, sure: 1 } : { i: L.length + k, ...b };
@@ -221,7 +224,7 @@ export const make = (C, raw) => {
     let o = NEW.get(k);
     if (!o) {
       const s = {};
-      let v = Math.floor(k / MUCH / SPOT);
+      let v = Math.floor(k / SPOT);
       if (v % STRANGE) s['?'] = (v % STRANGE) / STEP;
       v = Math.floor(v / STRANGE);
       for (let j = PLACE.length - 1; j >= 0; j--) {
@@ -229,7 +232,7 @@ export const make = (C, raw) => {
         s[f] = from(v % m);
         v = Math.floor(v / m);
       }
-      NEW.set(k, (o = near(NAMES[v], s, (1 << (k % MUCH)) / 8)));
+      NEW.set(k, (o = near(SLOTS[v][0], s, (1 << SLOTS[v][1]) / 8)));
     }
     return o;
   };
@@ -418,7 +421,7 @@ export const make = (C, raw) => {
     // 겪어 본 것 가운데 가장 닮은 것과, 그것에 비춰 믿는 만큼(닮은 만큼의 제곱. 잠정)
     base: (i) => of(i).base,
     /* a 0 ~ 1 하나 아는 것을 닮은 것으로 이어 보는 만큼(docs/NATURE.md 의 응용력). 똑같은 것과 아주 딴것에서는 누구나 같다 */ trust: (i, a = 0.5) => ((s) => s * s * (1 + (2 * a - 1) * (1 - s)))(of(i).sure),
-    /* 많고 적음만 다른 것은 하나로 친다 */ same: (i) => SAME[i] ?? L.length + Math.floor((i - L.length) / MUCH) * MUCH + 3,
+    /* 많고 적음만 다른 것은 하나로 친다 */ same: (i) => SAME[i] ?? ((v) => i + (ONE - SLOTS[v][1]) * AREA)(Math.floor((i - L.length) / AREA)),
     // 삼키면 하나마다 { hunger, thirst, … }
     eats: (i) => EAT.get(of(i).base) ?? null,
     /* 어떨지 모르는 것을 하나 삼키는 데 들 만한 초. 여태 삼켜 본 것들의 여느 만큼 */ chew: (i) => CHEW[+!!C.kinds[lived.look[of(i).base].like]?.flows] ?? 0,

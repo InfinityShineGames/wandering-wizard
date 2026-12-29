@@ -116,3 +116,13 @@ test('옅은 냄새부터 아주 짙은 연기까지 겪은 사람도 번호만�
   });
   ok.notEqual(kin(512, 0).i, kin(32768, 0).i);
 });
+test('흐르는 것은 많고 적음이 번호에 남고, 많고 적음만 다르면 한 앎으로 친다. 흐르지 않는 것은 많고 적음이 번호를 안 바꾼다', () => {
+  const q = A(),
+    kin = (like, n) => q.kin({ like, n, look: { wet: 1 } }).i;
+  ok.notEqual(kin('물', 1), kin('물', 8));
+  ok.equal(q.same(kin('물', 0.2)), q.same(kin('물', 8)));
+  ok.equal(q.same(kin('물', 8)), kin('물', 1));
+  ok.equal(kin('돌', 1), kin('돌', 8));
+  ok.notEqual(q.same(kin('물', 1)), q.same(kin('돌', 1)));
+  ok.equal(q.base(q.same(kin('물', 8))), 3);
+});

@@ -267,7 +267,7 @@ test('낯선 모습의 물에 닿은 것과 그 곁은 딴 일이다. 어느 쪽
     const w = farm(0, 1),
       { m, R } = ask(w),
       i = common(w.land?.known ?? { ...K, lived: JSON.parse(RAW) }).lore.kin({ like: '오줌', n: 0.046, look: { n: 0.046, thin: 0.71, hue: [0.8, 0.7, 0.4] } }).i;
-    assert.ok(i > 1e12, '장면이 틀렸다: 겪어 본 그것이다');
+    assert.ok(i >= JSON.parse(RAW).look.length, '장면이 틀렸다: 겪어 본 그것이다');
     return Object.fromEntries(L.map((d) => [d, R.beside(m, i, d)?.cold ?? 0]));
   };
   const [one, two] = [at([0, 2.58]), at([2.58, 0])];
