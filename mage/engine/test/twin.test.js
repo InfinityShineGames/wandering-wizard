@@ -108,22 +108,29 @@ test('먹으면 속에 든 만큼 배가 찬다. 이름만 다른 둘은 똑같�
   ok.ok(bad.sick > 30, String(bad.sick));
 });
 // 뱃속에 바로 넣고 가만히 있는 사람. 몸의 참값(모자란 기운)과 느낌을 함께 본다
-const belly = (kind, n, s = {}, first = []) => {
-  const w = live(yard('brook', { first, people: [one(1, [0, 0, 0], { body: { hunger: 50, thirst: 40 } })] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 28800 }, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }, { act: { do: 'rest' }, for: 9e5 }]] } }),
+const belly = (kind, n, s = {}, first = [], drops = 0) => {
+  const w = live(yard('brook', { first, people: [one(1, [0, 0, 0], { body: { hunger: 50, thirst: 40 } })] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 28800 }, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }, ...Array(drops).fill([{ act: { do: 'rest' }, for: 14400 }, { act: { do: 'part', how: 'drop', what: { gut: 1 } } }]).flat(), { act: { do: 'rest' }, for: 9e5 }]] } }),
     k = w.k(1);
   if (n) w.bench.sub.submit([['things.gain', { kind, n, s }, { gut: k }, '넣음']], 0);
   return { w, k, g: () => w.own.bodies.read.of(k).g, /* 어림하기 앞의 느낌 */ feels: () => w.bench.from.feels.of(k), in: () => w.T.gut(k).reduce((m, o) => m + w.T.kg(o.k), 0) };
 };
 test('삼킨 것은 무엇이든 지나간다. 삭는 것은 기운이 되고, 안 삭는 것은 그대로 나온다', () => {
   for (const [kind, n] of [['흙', 1.5], ['재', 0.3], ['나뭇가지', 0.2], ['마', 2]]) {
-    const b = belly(kind, n),
+    /* 큰창자를 지나는 데 하루쯤 걸리므로 마른 채로 버티는 마흔 시간 동안 네 시간마다 놓는다 */ const b = belly(kind, n, {}, [], 12),
       was = b.w.kg(),
-      kg = b.in();
-    b.w.run(28800 + 120);
+      mine = (o) => o.kind === kind,
+      inside = () => b.w.T.gut(b.k).filter(mine).reduce((m, o) => m + b.w.T.dry(o.k), 0),
+      kg = inside(),
+      left = [];
+    for (let i = 0; i < 5; i++) {
+      b.w.run(28800 + 20);
+      left.push(inside());
+    }
     near(b.w.kg(), was);
-    /* 놓고 난 뒤에도 오줌은 조금씩 고인다. 함께 나온 오줌에 젖으므로 마른 무게로 견준다 */ near(b.in(), 0, 0.01);
-    const out = b.w.T.all().filter((o) => o.at.p && b.w.T.kg(o.k) < 5 && (kind === '마' || o.kind === kind)).reduce((m, o) => m + b.w.T.dry(o.k), 0);
-    ok.ok(kind === '마' ? out < 0.9 * kg : Math.abs(out - kg) < 1e-6, `${kind} ${kg} → ${out}`);
+    const out = b.w.T.all().filter((o) => o.at.p && mine(o)).reduce((m, o) => m + b.w.T.dry(o.k), 0),
+      say = `${kind} ${kg} → 나온 것 ${out}, 남은 것 ${left}`;
+    /* 삭는 것은 제 모습으로 나오지 않는다. 안 삭는 것은 나온 것과 아직 지나는 것을 더하면 삼킨 만큼이고, 갈수록 덜 남는다 */ if (kind === '마') ok.ok(out === 0 && left.at(-1) < 1e-3, say);
+    else ok.ok(Math.abs(out + left.at(-1) - kg) < 1e-6 && out > 0.7 * kg && left.every((v, i) => !i || v <= left[i - 1] + 1e-9), say);
   }
 });
 test('배가 부른 것은 찬 만큼 바로, 기운은 내려가며 온다. 흙과 물로도 잠깐 배가 덜 고프고, 기운 든 것은 오래 든든하다', () => {
