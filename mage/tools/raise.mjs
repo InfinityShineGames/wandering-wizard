@@ -139,9 +139,10 @@ export const make = (land, only) => {
         /* 떨어뜨린다. 깔고 있던 것에서는 몸이 옮겨 앉는다 */ const o = on ? T.worn(w.k(1))[0] : T.of(put.under ? w.k(1) : I.at(-1));
         if (o) sub.submit([['things.move', o.k, o.n, o.at, put.under ? { p: [0, 0, 3], q: T.at(o.k, own.time.read.now()).q } : { p: [FAR, 0, 0], q: [0, 0, 0, 1] }]], 0);
       }
-      const p0 = put.gap && !(leave <= t) && T.at(I[0], own.time.read.now())?.p;
+      /* 다 타서 없어진 것은 옮겨진 것이 아니다 */ const spot1 = () => (T.of(I[0]) ? T.at(I[0], own.time.read.now()).p : null),
+        p0 = put.gap && !(leave <= t) && spot1();
       w.run(d);
-      /* 곁에 두고 재는 동안 그것이 바람이나 물에 옮겨지면 거기까지만 그만큼 떨어져 있은 것이다 */ if (p0 && ((p) => p && Math.hypot(p[0] - p0[0], p[2] - p0[2]) > 0.1)(T.at(I[0], own.time.read.now())?.p)) {
+      /* 곁에 두고 재는 동안 그것이 바람이나 물에 옮겨지면 거기까지만 그만큼 떨어져 있은 것이다 */ if (p0 && ((p) => p && Math.hypot(p[0] - p0[0], p[2] - p0[2]) > 0.1)(spot1())) {
         out.away = t;
         break;
       }
