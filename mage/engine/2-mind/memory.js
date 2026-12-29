@@ -221,7 +221,7 @@ export const make = (C) => {
       for (const q of v.people) {
         if (q.face === undefined) continue;
         const old = m.folk[q.face];
-        if (!old || old.gone || !same(old.p, q.p, gap(eye, q.p)) || says({ ...old, p: 0 }) !== says({ ...q, p: 0 })) fresh.push({ face: q.face });
+        if (!old || old.gone || !same(old.p, q.p, gap(eye, q.p)) || /* 돌아선 것은 새것이 아니다 */ says({ ...old, p: 0, dir: 0 }) !== says({ ...q, p: 0, dir: 0 })) fresh.push({ face: q.face });
         m.folk[q.face] = { ...q, t };
         breathes(m, q.face, q.breath, q.act !== 'rest', t);
       }

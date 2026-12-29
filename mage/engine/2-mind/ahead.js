@@ -23,7 +23,7 @@ export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D
 export const make = (C, X, R, B) => {
   const A = C.lore;
   const { bareLate, after, sky, akin, kept, kept2, keys, rowOf, pull, beside, clad, usual, gaps, reach, laidOn, eats, bare, later, pool, flows, self, mean, lidded, onward, under, band } = R;
-  const { all, things, wide, over, N, laid, shut, borne, size, boxes, dim, watch, felt, between, off, lain } = B;
+  const { all, things, wide, over, N, laid, shut, minus, borne, size, boxes, dim, watch, felt, between, off, lain } = B;
   const walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE);
   /* 다시 자기까지 남은 분: 어두워질 때까지 */
   const left = (m) => {
@@ -99,8 +99,8 @@ export const make = (C, X, R, B) => {
               if (j === A.base(s.kin)) continue;
               /* 겪어 본 것과 닮은 만큼만 그렇게 될 줄로 여긴다 */ const k = akin(m, s.kin) * akin(m, b.kin) * N.sure(m, r);
               if (from < turn) {
-                L.push({ s, kin: j, p: s.p, n: s.n * k, from, to: from + A.ends(j), grown: 1 });
-                rest = s.n * (1 - k);
+                L.push({ s, kin: j, p: s.p, n: (s.all ?? s.n) * k, from, to: from + A.ends(j), grown: 1 });
+                rest = (s.all ?? s.n) * (1 - k);
               }
               turn = Math.min(turn, from);
             }
@@ -108,8 +108,8 @@ export const make = (C, X, R, B) => {
         const to = Math.min(till(s), turn),
           from = Math.max(0, -age(s)),
           u = lid(s);
-        if (to > from) L.push({ s, kin: s.kin, p: s.p, n: s.shore ? Infinity : s.n, from, to, till: till(s), ...(u ? { hid: 1, lid: u.s } : {}) });
-        if (rest > 0.01 * s.n && till(s) > to) L.push({ s, kin: s.kin, p: s.p, n: rest, from: Math.max(from, to), to: till(s), ...(u ? { hid: 1, lid: u.s } : {}) });
+        if (to > from) L.push({ s, kin: s.kin, p: s.p, n: s.shore ? Infinity : (s.all ?? s.n), from, to, till: till(s), ...(u ? { hid: 1, lid: u.s } : {}) });
+        if (rest > 0.01 * (s.all ?? s.n) && till(s) > to) L.push({ s, kin: s.kin, p: s.p, n: rest, from: Math.max(from, to), to: till(s), ...(u ? { hid: 1, lid: u.s } : {}) });
         return L;
       };
     /* 달라진 것이 그것에 닿을 만한 데 있고 서로 무엇을 하는 줄로 아는 사이면 다시 센다. 그것을 달라지게 하던 것이 덮이거나 드러날 때도 그렇다 */ const stirs = (s, back) => odd.some((c) => near(s, c) && ((L) => (back ? L.some((r) => r.back) : L.length))(N.pair(m, s.kin, c.kin))),
@@ -174,7 +174,8 @@ export const make = (C, X, R, B) => {
     return I;
   };
   // 옮겼다고 그려 본 목록. was 를 빼고(여럿이면 하나만) 그것을 min 분 뒤부터 거기 둔다
-  const moved = (m, was, now, min, n) => [...things(m).flatMap((s) => (s !== was ? [s] : n !== undefined && s.n > n + 0.05 ? [{ ...s, n: s.n - n }] : [])), { ...was, hand: undefined, ...now, since: m.t + min * 60, t: m.t, was: was.was ?? m.t, ...(n !== undefined ? { n } : {}) }];
+  /* 표의 줄 t 에서 한 번에 손이 가는 하나의 양. 뭉친 것도 손은 하나에만 간다 */ const piece = (t) => (t.s.all === undefined ? t.n : Math.min(t.s.n, t.n));
+  const moved = (m, was, now, min, n) => [...things(m).flatMap((s) => (s !== was ? [s] : n !== undefined || s.all !== undefined ? minus(s, n ?? s.n) : [])), { ...was, all: undefined, hand: undefined, ...now, since: m.t + min * 60, t: m.t, was: was.was ?? m.t, ...(n !== undefined ? { n } : {}) }];
   // 거기 가서(min 분) 손이나 몸으로 하는 데 드는 분. 거기서 안 됐던 것이면 몇 번쯤 해야 될 것 같은 만큼 더 든다
   const hard = (m, what, t, min) => (min + HAND) * (t.s.hand === undefined ? X.odds(m, what, t.p, t.s.like) : 1);
   // 이런 것(j)이 되게 하는 가장 싼 길. from 에서 나설 때 { r 그 줄, a 댈 것, b 거기 있는 것, min 손 가는 분, wait 되기까지의 분 }
@@ -423,8 +424,8 @@ export const make = (C, X, R, B) => {
     const L = [],
       put = (t, j, w, odd) => {
         const e = eats(m, j) ?? {},
-          n = w ? w.a.n : t.n,
-          most = Math.min(n, flows(w ? w.a.s : t.s) ? GULP : BITES);
+          n = w ? piece(w.a) : t.n,
+          most = Math.min(w ? n : piece(t), flows(w ? w.a.s : t.s) ? GULP : BITES);
         /* 다 삼켜도 달라진 줄 모를 만큼이면 삼킬 것이 못 된다 */ if (!odd && !Object.entries(e).some(([g, v]) => g !== 'sec' && Math.abs(v) * most >= FEEL)) return;
         const sec = (e.sec ?? 0) / 60;
         L.push({ t, kin: j, make: w, min: (w ? w.min + HAND : hard(m, flows(t.s) ? 'gulp' : 'grip', t, walk(m, from, t.p)) * X.odds(m, 'gulp', null, t.s.like)) + sec, sec, e, n, from: w ? w.wait : t.from, to: w ? Math.min(w.a.to, w.b.to) : t.to, ...(odd ? { odd } : {}) });
@@ -541,5 +542,5 @@ export const make = (C, X, R, B) => {
       now = ROW.get(AS.e);
     return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting, at, guess, now };
   });
-  return { walk, left, state, due, still, world, sorted, moved, hard, makes, rates, hint, atop, touch, topped, spots, sites, wraps, cover, aside, next, mouths, ways, tried, home, spot, flush, view, scent, taste };
+  return { walk, left, state, due, still, world, sorted, moved, piece, hard, makes, rates, hint, atop, touch, topped, spots, sites, wraps, cover, aside, next, mouths, ways, tried, home, spot, flush, view, scent, taste };
 };
