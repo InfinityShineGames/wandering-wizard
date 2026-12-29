@@ -21,7 +21,7 @@ for (let s = 0; s < min * 60; s += 1) {
   w.run(1);
   if (!put && w.at(1)[2] > AT) {
     put = 1;
-    const z = w.at(1)[2] + 0.8;
+    const z = w.at(1)[2] + +(process.env.DZ ?? 0.8); // DZ=-0.8 이면 처음부터 등 뒤에 생긴다
     for (const x of [1.4, 1.65, 1.9]) w.own.things.do.gain({ kind: '마', n: 1, s: structuredClone(some.s), of: some.of && structuredClone(some.of) }, { p: [x, 0, z] }, 9000000 + Math.round(x * 100));
     console.log(`${s + 1}초 길 옆 (1.4 ~ 1.9, ${z.toFixed(1)})에 먹을 것 셋이 생김. 사람은 (${w.at(1).map((v) => v.toFixed(1)).join(', ')})`);
   }
