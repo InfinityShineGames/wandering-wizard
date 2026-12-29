@@ -600,5 +600,7 @@
 {"id":"공기-1","what":"문을 나간 연기와 김이 문밖 0.5m 너머로 안 이어진다. 문을 나가면 하늘로 가고 문 앞에 선 이의 코에는 안 온다","kind":"고칠 것","where":"2-law/vent.js:17","why":"일꾼 D, 경1-9를 하며","state":"열림","owner":"D","at":"2026-12-29 08:53"},
 {"id":"공기-2","what":"떠서 버티는 몸이 쉬는 몸으로 세어진다: 버티느라 1분에 0.13 지치는데 엎드렸다고 0.09가 풀려 0.04만 지친다","kind":"고칠 것","where":"2-law/live.js:74","why":"일꾼 D, 55-4를 하며","check":"node scenes/due/lie55.mjs","state":"고침","owner":"D","at":"2026-12-29 08:53","fix":{"at":"e212128a","when":"2026-12-29 10:15","by":"D"}},
 {"id":"79-1","what":"반사로 먹을 것을 놓쳐도 57초쯤 빈손으로 먹기를 잇는다","kind":"고칠 것","where":"mage/engine/2-law/gulp.js:58","why":"검토 79","check":"DID=1 HELD=90 node scenes/79/hot.mjs 20 80 10","state":"열림","owner":"R","at":"2026-12-29 13:07"},
-{"id":"79-2","what":"누운 어른이 일어서면 배 위 10kg 돌이 0.69m로 떠 2.3m 밖에 떨어진다","kind":"고칠 것","where":"mage/engine/1-world/2-from/rise.js:75","why":"검토 79","check":"node scenes/79/throw.mjs","state":"열림","owner":"B","at":"2026-12-29 13:07"}
+{"id":"79-2","what":"누운 어른이 일어서면 배 위 10kg 돌이 0.69m로 떠 2.3m 밖에 떨어진다","kind":"고칠 것","where":"mage/engine/1-world/2-from/rise.js:75","why":"검토 79","check":"node scenes/79/throw.mjs","state":"열림","owner":"B","at":"2026-12-29 13:07"},
+{"id":"볼일-1","what":"소변과 대변이 한 덩이다. 침대에 누워 보고도 젖지도 냄새나지도 않아 일어날 까닭이 없다. 하루를 재는 마당에는 볼일의 재료가 없다","kind":"고칠 것","where":"mage/engine/2-law/live.js","why":"사용자 12-29 14:22 「볼일을 침대에서 보나? 음 변이 물건으로 없나? 소변 대변 등..」","check":"node scenes/bed/bed.mjs","state":"열림","at":"2026-12-29 14:37"},
+{"id":"배움-1","what":"썩은 마가 앓게 하는 줄 모르던 사람은 네 시간이 지나도 못 배운다. 벗고 있으면 한 시간에 45씩 앓는다고 알아 그 탓으로 돌린다","kind":"고칠 것","where":"mage/engine/2-mind/trust.js","why":"E가 묶음 10을 고치다 봄","state":"열림","owner":"N","at":"2026-12-29 14:37"}
 ]
