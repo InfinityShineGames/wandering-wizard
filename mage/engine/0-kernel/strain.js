@@ -376,26 +376,27 @@ export const bends = (o, F) => {
         return { I, Z: I / Math.max(...L.map((x) => Math.abs(x.p[q] - mid) + x.h[q])) };
       });
   let best = { r: 0, s: 0, M: 0 };
-  /* 한 점의 바깥에 걸린 힘들이 거기를 비트는 만큼. 비틀림은 뺀다 */ const at = (s, left) => {
+  /* 한 점의 한쪽(far 가 -1이면 앞쪽, 1이면 뒤쪽)에 걸린 힘들이 거기를 비트는 만큼. 비틀림은 뺀다 */ const side = (s, left, far) => {
     const [vx, vy, vz] = o.v,
-      half = (s + o.l) / 2,
-      d = s + o.l;
+      /* 그쪽 토막의 길이와, 거기서 그 가운데까지 */ d = far < 0 ? s + o.l : o.l - s,
+      half = (far * d) / 2;
     let x = 0,
       y = 0,
       z = 0;
     for (const { s: q, f, m } of A)
-      if (q < s || (q === s && left)) {
+      if (far < 0 ? q < s || (q === s && left) : q > s || (q === s && !left)) {
         const e = q - s;
         x += vy * e * f[2] - vz * e * f[1];
         y += vz * e * f[0] - vx * e * f[2];
         z += vx * e * f[1] - vy * e * f[0];
         if (m) ((x += m[0]), (y += m[1]), (z += m[2]));
       }
-    /* 제 무게는 고르게 눌린다 */ x += vz * half * w[1] * d;
-    z -= vx * half * w[1] * d;
+    /* 제 무게는 고르게 눌린다 */ x -= vz * half * w[1] * d;
+    z += vx * half * w[1] * d;
     const t = x * vx + y * vy + z * vz;
     return [x - vx * t, y - vy * t, z - vz * t];
   };
+  /* 가만히 있는 것은 두 쪽이 같다. 붙든 데가 돌아가 버려 한쪽이 덜 주면 그 자리는 덜 주는 쪽만큼만 비틀린다: 못이 버티는 만큼보다 세게는 못 꺾인다 */ const at = (s, left) => ((a, b) => (dot(b, b) < dot(a, a) ? b : a))(side(s, left, -1), side(s, left, 1));
   let seen = null,
     K = null;
   const ask = (s, left) => {
