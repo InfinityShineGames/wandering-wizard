@@ -1,6 +1,5 @@
 // 지금 뜨거운 것들이 어디서 얼마나 열을 내고, 이 자리가 얼마나 뜨거운가. 타는 것도 달궈진 돌도 여기서는 「어디에 있는, 이만큼 센 열」일 뿐이다
-import { between } from '../../0-kernel/sight.js';
-import { behind, breezy, chord, depth, loses, nearest, plume, seeps, sum, tall, strays, touching } from '../../0-kernel/heat.js';
+import { breezy, chord, depth, loses, nearest, plume, seeps, sum, tall, strays, touching } from '../../0-kernel/heat.js';
 import { boil } from '../../0-kernel/steam.js';
 import { fronts } from '../../0-kernel/stuff.js';
 const sqrt = Math.sqrt,
@@ -30,7 +29,7 @@ const TOP = [800, 600],
   /* 공기를 이만큼 쓰면 불꽃이 죽는다: 산소가 21%에서 15%로 */ THIN = 0.3,
   /* 공기 1㎥ 로 낼 수 있는 열(J): 산소 1kg 에 13.1MJ(Huggett) */ BREATH = 3.6e6;
 export { ALIVE, BREATH, COAL, HOT, MOST, RAYS, SPARK, TOP };
-export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, ground, known, truth, inner, cloak, stir, used }) => {
+export const make = ({ things, bodies, fire, time, rev, sky, breeze, ground, known, truth, inner, cloak, stir, used, between: amid }) => {
   const { kinds } = known,
     mat = (o) => truth.mats[kinds[o.kind].mat];
   // 겉 껍질: { A 겉넓이(㎡), under 그 가운데 밑을 보는 넓이, kg 함께 뜨거워지는 마른 무게, C 1도 데우는 열(J), part 그 가운데 불 하나가 한꺼번에 데우는 몫 }. 얇은 것은 통째로 껍질이다
@@ -243,22 +242,12 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       deep += c[1] - c[0];
       H.push([x.k, c[1] - c[0]]);
     }
-    if (len > 0.9) {
-      const w = between(blocks(), a, b, (x) => skip.includes(x.k) || N.some((y) => y.k === x.k), 0.98);
-      if (w) {
-        const c = chord(w, a, u, len) ?? [0, 0];
-        deep += c[1] - c[0];
-        H.push([w.k, c[1] - c[0]]);
-      }
-    }
     return { len, H, in: Math.min(deep, len), out };
   };
-  // 막은 것들을 지나는 몫. 젖으면 잘 지난다. 막은 것에 바로 닿아 있으면 그 겉이 되비추지 않는다
-  const passes = ({ len, H, out }) => {
-    if (!H.length) return 1;
-    let R = 0;
-    for (const [k, d] of H) if (things.of(k)) R += d / cloak.of(things.of(k)).lead;
-    return len - out < SHUT ? touching(R) : behind(R);
+  // 사이를 가린 것을 지나는 몫. 가린 것에 바로 닿아 있으면 그 두께를 건너온 열을 받는다. 떨어져 있으면 빛이 지나는 만큼만 온다(between): 막힌 열은 가린 것의 겉이 받고, 그것이 제 온도로 마주 본 것에 내준다
+  const passes = (f, to, k, { len, H, out }) => {
+    if (H.length && len - out < SHUT) return touching(sum(H.map(([k, d]) => (things.of(k) ? d / cloak.of(things.of(k)).lead : 0))));
+    return amid.passes(to, f.p, { sky: (f.W ? Math.max(0.05, f.site.bare) : f.A) / Math.max(0.04, len * len), but: k ? [f.k, k] : [f.k] });
   };
   const path = (f, to, k) => {
     const x = to[0] - f.p[0],
@@ -306,7 +295,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       x = to[0] - f.p[0],
       z = to[2] - f.p[2],
       { len, in: deep } = way,
-      pass = passes(way);
+      pass = passes(f, to, k, way);
     if (!f.W) {
       /* 달궈진 겉. 제 두께도 지나 나온다 */ const d = Math.max(0, len - deep - r);
       return (f.q * f.A * pass) / (f.A + PI4 * d * d);
