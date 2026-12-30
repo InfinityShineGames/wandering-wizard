@@ -99,7 +99,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
       const K = kinds[q.kind],
         all = K.fill ?? 1;
       if (things.form(q.k).flows) {
-        if (things.visc(q.k) !== undefined) continue;
+        /* 저절로 퍼지는 물질인가는 무엇으로 되었나에서 읽는다. 지금 젖어 묽은가(visc)를 읽으면 자리가 바뀔 때만 다시 세는 이 값이 저장해 이은 세계와 갈린다 */ if (things.mix(q).visc !== undefined) continue;
         const g = mound(q, own, Math.max(1e-6, top));
         if (g?.over) over.push({ k: q.k, gap: 0, thick: g.over, fill: all });
         else for (const b of g ? [g.box] : things.boxes(q.k, t)) near.push({ k: q.k, b, fill: all });
