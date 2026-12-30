@@ -22,7 +22,7 @@ const /* 둘레 여덟 쪽 [cos, sin]. 바로 앞부터 좌우로 */ D = 0.70710
 export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D], [-1, 0]];
 export const make = (C, X, R, B) => {
   const A = C.lore;
-  const { bareLate, after, sky, akin, kept, kept2, keys, rowOf, pull, beside, clad, usual, gaps, reach, laidOn, eats, bare, later, pool, flows, self, mean, lidded, onward, under, band } = R;
+  const { bareLate, after, sky, akin, kept, kept2, keys, rowOf, pull, beside, clad, usual, gaps, reach, laidOn, soaked, eats, bare, later, pool, flows, self, mean, lidded, onward, under, band } = R;
   const { all, things, wide, over, N, laid, shut, minus, borne, size, boxes, dim, watch, felt, between, off, lain } = B;
   const walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE);
   /* 다시 자기까지 남은 분: 어두워질 때까지 */
@@ -255,9 +255,23 @@ export const make = (C, X, R, B) => {
     for (const [k, a, g] of own.split(',').map((q) => q.split(' ')))
       if (k === 'n') pull(m, +a, +g, E, 1);
       /* 깔거나 덮은 것은 몸에 닿아 있기도 하다. 그것이 닿은 몸에 하는 것도 그것의 덕이다 */ else if ((k === 'u' || k === 'o') && (pull(m, +a, 0, E, 1), 1)) add(m, E, later(m, k + ' ' + A.same(+a), laidOn(m, +a, k === 'u' ? 'under' : 'over') ?? {}));
+      else if (k === 'd') add(m, E, later(m, 'd ' + A.same(+a) + ' ' + g, soaked(m, +a, g) ?? {}));
       else if (k === 'c') add(m, E, clad(m, +a));
     return E;
   }, 'lies');
+  // 그 데에 있으면 곁에서 미치는 줄들 'n 무엇 틈,…'. 있을 데의 이름표에 든다: 미치는 것이 다르면 딴 데다
+  const aura = (m, T, p) => {
+    const { heat, spread } = sorted(m, T),
+      L = new Set();
+    for (let k = 0, j = 0; k < heat.length; k++, j += 3) {
+      const x = spread[j] - p[0],
+        z = spread[j + 1] - p[2];
+      if (x * x + z * z > spread[j + 2]) continue;
+      const d = touch(heat[k], p);
+      if (d >= 0) L.add('n ' + heat[k].t.kin + ' ' + band(heat[k].t.kin, d));
+    }
+    return [...L].sort().join();
+  };
   // 거기 그 자세로 있으면 느낌마다 분마다 얼마나 달라지나. raw 면 한 시간에 얼마인지 수열 그대로(위에 덮는 것을 마저 보탤 것이다)
   const rates = (m, T, p, pose, sk, { bed, wrap, extra, free, shed, don, raw } = {}) => {
     const E = rowOf(m, bare(m, pose, sk)).slice(),
@@ -291,7 +305,9 @@ export const make = (C, X, R, B) => {
     if (don) add(m, E, clad(m, don.kin));
     for (const i of usual) add(m, E, kept2(m, 'unclad', i, () => Object.fromEntries(Object.entries(clad(m, i) ?? {}).map(([g, x]) => [g, -x])), 'lies'));
     if (extra) by(extra.kin, off(extra.s, p));
-    if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
+    const wet = bed ? '' : floor(m, p, pose);
+    if (wet) for (const [j, v] of hint(m, wet).entries()) E[j] += v;
+    else if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
     if (pose === 'lie') {
       if (bed) on(bed.kin, 'under');
       /* 덮은 것은 몸에 닿아 있다. 있던 데에는 없다. 담긴 채 가져다 덮으면 담긴 것도 닿는다 */ for (const w of lids) {
@@ -434,6 +450,8 @@ export const make = (C, X, R, B) => {
   const wraps = (m, T, from) => sorted(m, T).wrap.filter((t) => t.from === 0 && A.grips(t.kin) && Object.values(laidOn(m, t.kin, 'over') ?? {}).some((v) => v < 0)).map((t) => ({ t, k: hard(m, 'grip', t, walk(m, from, t.p)) })).sort((a, b) => a.k - b.k);
   // 거기 누워 그것을 덮기까지
   const cover = (m, w, from, p, min) => min - walk(m, from, p) + w.k + walk(m, w.t.p, p) + HAND;
+  // 그 데에 그 자세로 있으면 밑에서 몸에 닿는 것 가운데 겪어 본 줄. 그 줄이 곧 그 데를 떠올리게 하는 이름표다. 없으면 ''
+  const floor = (m, p, pose) => ((w) => ((at) => (at ? 'd ' + w + ' ' + at : ''))(w === null ? null : A.depth(w, pose, C.land.deep(m, p[0], p[2]))))(pool(m, p));
   // 앉거나 누울 만한 데들 { p, pose, bed 깔 것, wrap 덮을 것, extra 먼저 만들 것, make, min 거기까지의 손과 걸음 }
   const spots = (m, T, from, guess) => {
     const L = [],
@@ -441,24 +459,33 @@ export const make = (C, X, R, B) => {
       over = wraps(m, T, from)[0],
       put = (p, x, min, own = '') => {
         const w = x.bed ? null : pool(m, p);
-        if (w !== null && !laidOn(m, w, 'under')) x = { ...x, odd: 'u ' + A.same(w) };
+        if (w !== null && !floor(m, p, 'lie') && !laidOn(m, w, 'under')) x = { ...x, odd: 'u ' + A.same(w) };
         for (const pose of ['sit', 'lie']) {
           if (x.bed && pose !== 'lie') continue;
-          L.push({ p, pose, ...x, min, own });
-          if (pose === 'lie' && over) L.push({ p, pose, ...x, wrap: over.t, min: cover(m, over, from, p, min), own: (own ? own + ',' : '') + 'o ' + over.t.kin });
+          const under = x.bed ? '' : floor(m, p, pose),
+            its = [under, own].filter(Boolean).join();
+          L.push({ p, pose, ...x, min, own: its });
+          if (pose === 'lie' && over) L.push({ p, pose, ...x, wrap: over.t, min: cover(m, over, from, p, min), own: (its ? its + ',' : '') + 'o ' + over.t.kin });
         }
       };
     put(from, {}, 0);
-    /* 있을 만한 데는 어디든이다. 곁의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ if ((from === m.self.p && X.dread?.at(m, from)[1] > 0.25) || I.heat.some(({ t }) => t.from === 0 && !t.hid && beside(m, t.kin, off(t.s, from))))
-      for (const r of [1.5, 3, 6])
-        for (const [c, s] of ROUND) {
-          const x = from[0] + r * c,
-            z = from[2] + r * s,
-            y = C.y(x, z);
-          if (y === null || y === undefined || y > from[1] + 0.5) continue;
-          const w = pool(m, [x, y, z]);
-          for (const pose of ['stand', 'sit', 'lie']) L.push({ p: [x, y, z], pose, own: '', min: walk(m, from, [x, y, z]), ...(w !== null && !laidOn(m, w, 'under') ? { odd: 'u ' + A.same(w) } : {}) });
-        }
+    /* 있을 만한 데는 어디든이다. 곁이나 밑의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ const lies0 = floor(m, from, 'stand'),
+      ring = (p) => {
+        const w = pool(m, p);
+        for (const pose of ['stand', 'sit', 'lie']) L.push({ p, pose, own: floor(m, p, pose), min: walk(m, from, p), ...(w !== null && !floor(m, p, pose) && !laidOn(m, w, 'under') ? { odd: 'u ' + A.same(w) } : {}) });
+      },
+      spotAt = (r, [c, s]) => ((x, z, y) => (y === null || y === undefined || y > from[1] + 0.5 ? null : [x, y, z]))(from[0] + r * c, from[2] + r * s, C.y(from[0] + r * c, from[2] + r * s));
+    if (lies0 || (from === m.self.p && X.dread?.at(m, from)[1] > 0.25) || I.heat.some(({ t }) => t.from === 0 && !t.hid && beside(m, t.kin, off(t.s, from))))
+      for (const u of ROUND) {
+        for (const r of [1.5, 3, 6]) ((p) => p && ring(p))(spotAt(r, u));
+        if (!lies0) continue;
+        /* 밑에 닿은 것이 끝나는 데는 눈에 보인다. 그쪽으로 어디서 끝나나 */ const same = (p) => p && floor(m, p, 'stand');
+        let a = 0,
+          b = 1.5;
+        while (same(spotAt(b, u))) [a, b] = [b, 2 * b];
+        while (b - a > 0.1) ((c) => (same(spotAt(c, u)) ? (a = c) : (b = c)))((a + b) / 2);
+        ((p) => p && ring(p))(spotAt(b, u));
+      }
     for (const G of sites(m, T, from)) for (const { p, x, min, own } of G) put(p, x, min, own);
     /* 곁에 있거나 깔거나 덮으면 어떨지 모르는 것들. 저마다 가장 가까운 것 하나 */ if (guess)
       for (const [i, Q] of I.kin) {
@@ -616,5 +643,5 @@ export const make = (C, X, R, B) => {
       now = ROW.get(AS.e);
     return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting, at, guess, now };
   });
-  return { walk, left, state, due, still, world, sorted, moved, piece, hard, makes, rates, hint, atop, touch, topped, spots, sites, plots, wraps, cover, aside, next, mouths, ways, tried, home, spot, flush, view, scent, taste };
+  return { walk, left, state, due, still, world, sorted, moved, piece, hard, makes, rates, hint, aura, atop, touch, topped, spots, sites, plots, wraps, cover, aside, next, mouths, ways, tried, home, spot, flush, view, scent, taste };
 };

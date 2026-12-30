@@ -160,7 +160,7 @@ export const make = (C, M, X, R) => {
     /* 몸에 걸친 것은 늘 입던 것에서 얼마나 더하고 덜한지로 센다 */ const c = (k, n) => ((x) => (x ? L.set(k, x) : L.delete(k)))((L.get(k) ?? 0) + n);
     for (const s of me.hands === m.self.hands ? borne(m) : carried(m, me)) s.on ? c('c ' + A.same(s.kin), 1) : by(s, 0);
     for (const i of usual) c('c ' + i, -1);
-    if (pool(m, p) !== null) L.set('u ' + A.same(pool(m, p)), 1);
+    ((w) => w !== null && ((at) => L.set(at ? 'd ' + A.same(w) + ' ' + at : 'u ' + A.same(w), 1))(A.depth(w, me.pose, C.land.deep(m, p[0], p[2]))))(pool(m, p));
     return [...sky(m, p).map(([i, w]) => ['p ' + pose + ' ' + i, w]), ...L, ...Object.keys(me.g).filter((g) => edge(me.g[g]) > 0.01).map((g) => ['x ' + g, edge(me.g[g])])];
   };
   /* 닿을 줄로 본 물건들 { key 무엇이 얼마나 빠르게, k 무엇, v 빠르기, t 닿을 때, q 본 그것 }. 위에서 오는 것은 남은 높이를 남은 때로 나눈 만큼 빠르다 */
@@ -182,7 +182,7 @@ export const make = (C, M, X, R) => {
       [k, a, d] = (late ? key.slice(2) : key).split(' '),
       s = m.seen[key],
       /* 처음 기억에 잰 것인가. 잴 때는 떠난 뒤와 삼킨 뒤 여섯 시간까지 지켜봤으므로, 나중에 오는 것도 그것을 재 봤으면 재 본 것이다. 재 본 적 없는 것은 모르는 것이다: 힘쓴 것, 무엇인지 모르고 맞은 것, 입거나 삼키거나 깔고 덮어 본 적 없는 것, 곁에서만 겪고 몸에 닿아 본 적은 없는 것 */ old = k !== 'w' && k !== 'hit' && !(k === 'c' && !A.clad(+a)) && !('euo'.includes(k) && !A.tried(k, +a)) && !(k === 'b' && !A.struck(+a, +d)) && !(k === 'n' && (d === '0' ? !A.touch(+a) : A.gaps(+a).length && !A.gaps(+a).includes(+d))),
-      /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'c' || k === 'u' || k === 'o' || k === 'e' || k === 'b' ? akin(m, +a) : 1,
+      /* 겪어 본 것과 얼마나 닮았나 */ like = k === 'n' || k === 'c' || k === 'u' || k === 'o' || k === 'e' || k === 'b' || k === 'd' ? akin(m, +a) : 1,
       got = { wide: (g) => breadth(m, key, g), ...(old ? { held: HELD, like } : {}) };
     /* 겪어 본 적 없는 것도 한 번으로 치는 만큼은 그런 몸짓의 여느 만큼이다. 다만 삼킨 것은 얼마가 한 번인지도 모른다(개로 세든 kg으로 세든 같다): 이번에 삼킨 만큼이 한 번이다. 짧게 스친 것은 그만큼만 탓하고 그만큼만 안다. 처음 닿은 1초에 크게 덴 것은 그래도 그것이 진다: 놀란 것은 저마다의 몫대로 나누고, 잘 아는 것들의 몫은 더 작다 */ if (!s) return { key, x, b: belief(m, key), n: {}, ...(old || k !== 'e' ? { one: (late ? LATE : 1) * (k === 'w' ? 1 : A.span(k)) } : {}), ...got };
     const f = 1 / (1 + (m.t - s.t) / FADE);

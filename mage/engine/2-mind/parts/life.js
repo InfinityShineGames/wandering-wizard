@@ -30,7 +30,7 @@ export const make = (C, M, W, X) => {
     P = peek(A, B, F, V);
   const { base, borne, felt, shut, load, things, lain, fresh, born, learn, visited, off } = B;
   const { kin, eats, flows, roomOf, rise, gaps, beside, clad, sleeps, belief, band } = R;
-  const { hint, touch, ways, sorted, walk, hard, spot, moved, piece, home, topped, makes, tried, world, rates, scent, taste, next: beside1 } = F;
+  const { hint, touch, ways, sorted, walk, hard, spot, moved, piece, home, topped, makes, tried, world, rates, aura, scent, taste, next: beside1 } = F;
   const { coming } = B;
   const { bring, shift, draw, join, eat, stay, strip, don } = H;
   const { tally, living, usual, savor, will, role } = V;
@@ -327,8 +327,9 @@ export const make = (C, M, W, X) => {
       banes = sorted(m, T).heat.filter((h) => ((d) => d >= 0 && ill(h.t.kin, band(h.t.kin, d)) > least)(touch(h, p)));
     for (const q of S0) {
       const { o } = q,
-        what = 'be ' + o.pose + ' ' + (o.odd ?? o.own);
-      think(what, () => stayKey(o), () => stayOf(o), after(once(m, what, () => (o.odd ? novel(o.odd, [0.5], taste(m, (o.bed ?? o.wrap)?.s), 0.5) : ease(guess(o.pose, o.own)))) - banes.reduce((u, h) => ((d) => (d >= 0 ? u + ill(h.t.kin, band(h.t.kin, d)) : u))(touch(h, o.p)), 0), o.min + (o.wait ?? 0)) - awake(q, HOUR) / HOUR, (nu) => {
+        /* 같은 줄이 닿는 데끼리만 같은 것이다. 밑에 닿는 것(own)과 곁에서 미치는 것이 다 든다 */ mine = 'be ' + o.pose + ' ' + (o.odd ?? o.own),
+        what = mine + ' | ' + once(m, 'aura ' + o.p.join(), () => aura(m, T, o.p));
+      think(what, () => stayKey(o), () => stayOf(o), after(once(m, mine, () => (o.odd ? novel(o.odd, [0.5], taste(m, (o.bed ?? o.wrap)?.s), 0.5) : ease(guess(o.pose, o.own)))) - banes.reduce((u, h) => ((d) => (d >= 0 ? u + ill(h.t.kin, band(h.t.kin, d)) : u))(touch(h, o.p)), 0), o.min + (o.wait ?? 0)) - awake(q, HOUR) / HOUR, (nu) => {
         const best = dwell(q, Infinity);
         if (!(o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) return null;
         went.set(q, nu);

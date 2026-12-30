@@ -62,7 +62,7 @@ const note = (m, S, key) => {
     [k, a] = (key.startsWith('l ') ? key.slice(2) : key).split(' '),
     v = { b: few(life.belief(m, key)), own: Object.keys(m.know[key] ?? {}).sort(), runs: S.C.lore.times(key), n: r(Math.max(0, ...Object.values(m.seen[key]?.n ?? {})), 0) },
     L = (beliefs[key] ??= []);
-  if ('enuoc'.includes(k)) kinOf(S.C, a);
+  if ('enuocd'.includes(k)) kinOf(S.C, a);
   if (!L.length || JSON.stringify([L.at(-1)[1].b, L.at(-1)[1].own]) !== JSON.stringify([v.b, v.own])) L.push([m.t, v]);
 };
 // 무엇을 무엇에 대면 저것이 되더라는 앎 { at 몇 분 뒤에, held 물려받았나, y 살면서 그렇게 된 번, n 안 된 번 }
@@ -168,7 +168,7 @@ M.receive = (v) => {
     const pred = {};
     for (const c of o.L) for (const g in c.b ?? {}) if (o.now[g] !== undefined) pred[g] = (pred[g] ?? 0) + c.b[g] * c.x;
     const S = compared.get(m);
-    if (S) for (const [key] of o.know) if ('enuoc'.includes((key.startsWith('l ') ? key.slice(2) : key)[0])) kinOf(S.C, (key.startsWith('l ') ? key.slice(2) : key).split(' ')[1]);
+    if (S) for (const [key] of o.know) if ('enuocd'.includes((key.startsWith('l ') ? key.slice(2) : key)[0])) kinOf(S.C, (key.startsWith('l ') ? key.slice(2) : key).split(' ')[1]);
     learned.push({ t: o.t, from: o.from, jolt: o.jolt ? 1 : undefined, g: Object.fromEntries([...new Set(o.know.map((k) => k[1]))].map((g) => [g, [r(o.was[g]), r(Math.max(0, Math.min(100, o.was[g] + (pred[g] ?? 0)))), r(o.now[g])]])), know: o.know.map(([key, g, x]) => [key, g, r(o.L.find((c) => c.key === key).b?.[g] ?? 0), r(x)]).filter((k) => Math.abs(k[2] - k[3]) >= 0.1), did: o.L.filter((c) => c.x > 0).map((c) => [c.key, r(c.x, 2)]) });
   }
   return a;

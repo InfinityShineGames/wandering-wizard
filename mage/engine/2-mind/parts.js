@@ -26,8 +26,6 @@ import { make as own } from './parts/own.js';
 import { make as care } from './parts/care.js';
 import { make as save } from './parts/save.js';
 // 힘과 이어짐:
-// 물:
-import { make as swim } from './parts/swim.js';
 // 만들기와 자람:
 // 병과 짐승:
 export const PARTS = {
@@ -43,8 +41,6 @@ export const PARTS = {
   care,
   save,
   // 힘과 이어짐 · 짓기:
-  // 물:
-  swim,
   // 만들기와 자람:
   // 병과 짐승:
 };

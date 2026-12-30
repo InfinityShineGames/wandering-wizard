@@ -3,6 +3,7 @@ import test from 'node:test';
 import ok from 'node:assert/strict';
 import { town, rest, pose } from './kit.js';
 import { wild, ground } from './kit4.js';
+import { out } from '../../scenes/T18/out.mjs';
 const same = (a, b) => ok.equal(JSON.stringify(a), JSON.stringify(b));
 const pit = (x, z) => x > 0 && x < 6 && Math.abs(z) < 5;
 const pond = (d) => ground((x, z) => (pit(x, z) ? -d : 0), (x, z) => (pit(x, z) ? Math.max(0, d - 15) : 0));
@@ -61,10 +62,7 @@ test('건지는 동안 저장해 이어도 같다', () => {
 });
 // 네모난 못. half 물가까지의 절반(m)
 const box = (a, b, d = 250) => ((I) => ground((x, z) => (I(x, z) ? -d : 0), (x, z) => (I(x, z) ? d - 15 : 0)))((x, z) => x > a && x < b && Math.abs(z) < 7);
-test('뭍이 멀어도 보이면 그리로 헤엄쳐 나온다. 못 업은 이도 빈손으로 돌아온다', () => {
-  const alone = town([{ home: 0, at: { p: [0, -0.5, 0], dir: [0, 1] }, body: fine }], [], { homes: [[-6, -6]], ground: box(-6.8, 6.8), more: wild('맑음') });
-  alone.run(300);
-  ok.ok(Math.abs(alone.at(0)[0]) > 6.7, String(alone.at(0)));
+test('못 업은 이도 빈손으로 돌아온다', () => {
   const w = town([{ home: 0, at: { p: [1, -0.5, 0], dir: [0, 1] }, body: { ...fine, tired: 99.85 }, kg: 190 }, { home: 0, at: [-6, 0, 0], dir: [1, 0], body: { ...fine, tired: 40 }, nature: { 인정: 0.9, 겁: 0.1 } }], [], { homes: [[-6, -6]], ground: box(-5, 7), more: wild('맑음'), force: { 0: [[rest(900)]] } });
   w.run(900);
   ok.ok(why(w, 1, '걱정').length && w.own.bodies.read.of(w.k(1)).alive && w.at(1)[0] < -4.9, String(w.at(1)));
@@ -89,15 +87,16 @@ test('살려 달라는 말을 들으면 곧 나선다. 아무 말 없이 떠서 
   void at;
   w.run(5);
 });
-test('얕은 물에 누웠다 놓인 사람은 한 번 일어서면 물에서 나온 줄 안다. 물이 없으면 숨이 안 막히고, 힘이 남은 몸은 누워도 떠서 입을 내놓는다', () => {
+test('얕은 물에 누우면 숨이 막힌다. 물이 없으면 안 막히고, 힘이 남은 몸은 누워도 떠서 입을 내놓는다', () => {
   const run = (d, tired) => {
     const w = town([{ home: 0, at: { p: [3, -d / 100, 0] }, body: { ...fine, tired } }], [], { homes: [[-6, -6]], ground: pond(d), more: wild('맑음'), force: { 0: [[pose('lie'), rest(20)]] } });
     w.run(10);
-    const early = w.own.bodies.read.of(w.k(0)).told.deep;
-    w.run(170);
-    return [early, w.own.things.read.pose(w.k(0)), why(w, 0, '숨').length];
+    return w.own.bodies.read.of(w.k(0)).told.deep;
   };
-  same(run(55, 100), ['under', 'stand', 1]);
-  same(run(0, 100), [undefined, 'lie', 0]);
-  same(run(55, 10), [undefined, 'crawl', 0]);
+  same([run(55, 100), run(0, 100), run(55, 10)], ['under', undefined, undefined]);
+});
+test('물에 든 이는 물속이 어떻더라는 제가 겪은 줄로 물가를 떠올려 나온다. 뭍이 멀어도, 물이 흘러도, 추워도, 무릎 물에서도', () => {
+  for (const o of [{}, { far: 8 }, { d: 1.6, v: 0.5 }, { d: 2.4, far: 8, v: 0.5 }, { air: 4 }, { load: 15 }, { tired: 85 }, { d: 0.8 }, { d: 0.4 }]) ok.ok(out({ ...o, sec: 90 }).나옴, JSON.stringify(o));
+  /* 까닭을 뒤집은 짝: 물속이 어떻더라는 줄이 없거나 비었거나, 물속이 오히려 풀어 주더라고 겪은 이는 그대로 있다 */ const wet = (f) => (l) => (l.body = l.body.flatMap((r) => (r.deep === undefined ? [r] : f(r))));
+  for (const f of [(r) => [{ ...r, l: [] }], () => [], (r) => [{ ...r, l: [{ what: 'tired', rate: -60, for: 3600 }] }]]) same(out({ d: 0.8, lived: wet(f), sec: 90, tired: 5 }).나옴, null);
 });

@@ -313,7 +313,7 @@ export const make = (C, raw) => {
   }
   // 줄마다 몇 판을 겪은 것인가. 열쇠는 마음이 앎을 적는 그대로다
   const RUNS = new Map();
-  for (const r of lived.body) if (!r.no) RUNS.set(r.hit ? `b ${r.b} ${r.hit}` : r.deep !== undefined ? `d ${r.b} ${r.pose} ${r.deep}` : r.heal ? `h ${r.heal} ${r.pose} ${r.sky}` : r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.worn ? `c ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
+  for (const r of lived.body) if (!r.no) RUNS.set(r.hit ? `b ${r.b} ${r.hit}` : r.deep !== undefined ? `d ${r.b} ${r.pose}@${r.deep}` : r.heal ? `h ${r.heal} ${r.pose} ${r.sky}` : r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.worn ? `c ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
   /* 해 본 것들. 안 되던 것도 해 본 것이다 */ const TRIED = new Set(lived.body.flatMap((r) => (r.do === 'gulp' ? ['e ' + r.b] : r.under || (r.deep !== undefined && r.pose === 'lie') ? ['u ' + r.b] : r.over ? ['o ' + r.b] : [])));
   for (const r of lived.body) if (r.deep !== undefined && r.pose === 'lie' && !r.no) RUNS.set(`u ${r.b}`, r.runs ?? 1);
   const SPAN = {};
@@ -432,6 +432,12 @@ export const make = (C, raw) => {
     turns: (i, how, d = 0) => ((b) => TURN.get(`${how} ${b}${how === 'n' ? ' ' + bandOf(b, d) : ''}`) ?? [])(of(i).base),
     // 그 속에 d(m) 깊이로 그 자세로 들어가 있을 때 한 시간에 얼마씩. 재 본 적 없으면 null
     sunk: (i, pose, d) => sunk(of(i).base, pose, d),
+    /* 그 자세로 들어가 겪은 깊이 가운데 가장 가까운 것 '자세@깊이'. 그 자세로는 안 겪었으면 선 것이다. 겪은 적 없으면 null */ depth: (i, pose, d) => {
+      const P = SUNK.get(of(i).base) ?? [],
+        Q = P.some((o) => o.pose === pose) ? pose : 'stand',
+        L = P.filter((o) => o.pose === Q);
+      return L.length ? Q + '@' + L.reduce((a, o) => (Math.abs(o.deep - d) < Math.abs(a.deep - d) ? o : a)).deep : null;
+    },
     // 해 보니 된 몫 0 ~ 1. 해 본 적 없으면 null. i 가 null 이면 여태 해 본 여느 것이 된 몫. how e 삼키기 · u 깔고 눕기 · o 덮고 눕기
     can: (i, how) => CAN.get(how + ' ' + of(i).base) ?? null,
     /* 가장 닮은 것 말고 나머지 겪은 것들이 된 몫. 닮은 것일수록 무겁게 친다. 불붙은 것이면 불붙은 것들이 어땠는지가 먼저다. 닮은 데가 하나도 없으면 여느 것만큼이다 */ canLike: (i, how) => {
