@@ -10,7 +10,7 @@ const same = (a, b) => ok.equal(JSON.stringify(a), JSON.stringify(b));
 // 물속이 어떻더라는 겪은 줄이 있는 사람들이다. 남이 물에서 견딜 것도 그 줄로 안다. f 그 줄을 고친다
 const { known: K, truth: B } = load('brook'),
   LIVED = JSON.parse(fs.readFileSync(new URL('./lived.json', import.meta.url))),
-  NAMES = ['마', '익은 마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름', '오줌'],
+  NAMES = ['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름', '오줌'],
   knows = (f = (r) => [r]) => ({ ...wild('맑음', { kinds: Object.fromEntries(NAMES.map((k) => [k, K.kinds[k]])), truth: B.kinds, top: { dung: '뒷거름', urine: '오줌' } }), known: { lived: { ...LIVED, body: LIVED.body.flatMap((r) => (r.deep === undefined ? [r] : f(r))) } } }),
   brook = (g) => ({ ...g, wet: g.wet.map((q) => q && '개울물'), rain: '개울물' });
 const pit = (x, z) => x > 0 && x < 6 && Math.abs(z) < 5;
@@ -110,7 +110,7 @@ test('물에 든 이는 물속이 어떻더라는 제가 겪은 줄로 물가를
 });
 test('업힌 사람은 하고 싶은 것이 있으면 내려서서 간다. 없으면 업힌 채로 있는다', () => {
   const run = (hunger) => {
-    const w = town([{ home: 0, at: [0, 0, 0] }, { home: 0, at: { p: [0.6, 0, 0], pose: 'lie' }, body: { hunger, thirst: 5, tired: 10, sleepy: 5 } }], [{ kind: '익은 마', n: 1, at: { p: [2.5, 0, 1] } }], { homes: [[-6, -6]], ground: pond(0), more: knows(), force: { 0: [[rest(3), { act: { do: 'join', how: 'lay', what: { p: [0.6, 0, 0], face: 1 }, to: { back: 1 } } }, rest(200)]], 1: [[rest(8)]] } });
+    const w = town([{ home: 0, at: [0, 0, 0] }, { home: 0, at: { p: [0.6, 0, 0], pose: 'lie' }, body: { hunger, thirst: 5, tired: 10, sleepy: 5 } }], [{ kind: '마', n: 1, at: { p: [2.5, 0, 1] } }], { homes: [[-6, -6]], ground: pond(0), more: knows(), force: { 0: [[rest(3), { act: { do: 'join', how: 'lay', what: { p: [0.6, 0, 0], face: 1 }, to: { back: 1 } } }, rest(200)]], 1: [[rest(8)]] } });
     w.run(90);
     return [w.log[1].some((v) => v.self?.borne), w.T.of(w.k(1)).at.back === undefined];
   };
