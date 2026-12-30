@@ -161,7 +161,10 @@ export const make = (C) => {
         /* 떠 담으려는데 안 떠졌으면 거기 그것이 없는 것이고, 놓으려는데 안 놓였으면 그 자리가 안 되는 것이다 */ else if (g.how === 'lay' && d.no && !d.cut) balk(g.what.p ? { do: 'grip', p: g.what.p, like: g.what.like } : ((x) => (x && !v.self.hands.some((h) => h.like === x) ? { do: 'slip', like: x } : { do: 'lay', p: g.to.p ?? g.to.in?.p ?? v.self.p }))(held(d, g.what.hand)));
         /* 힘을 써도 꿈쩍 않는다. 그 연장으로는 안 되는 것이다 */ if (g.do === 'force' && g.on?.p && d.no && !d.cut) balk({ do: 'force', p: g.on.p, like: g.on.like, by: g.with?.like ?? '-' });
         /* 등에서 그쪽으로는 못 내려선다 */ if (g.how === 'drop' && g.what?.self && g.dir && d.no) m.fails.push({ do: 'down', p: [v.self.p[0] + g.dir[0] * 0.55, v.self.p[1], v.self.p[2] + g.dir[1] * 0.55], t: v.t, sour: 60 });
-        if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut && !(sunk && g.pose === 'stand')) balk({ do: g.pose === 'stand' ? 'up' : 'pose', p: g.at ?? v.self.p });
+        if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut && !(sunk && g.pose === 'stand')) {
+          balk({ do: g.pose === 'stand' ? 'up' : 'pose', p: g.at ?? v.self.p });
+          /* 못 일어선 것은 설 데만의 탓이 아니다. 누운 이 데서 못 일어선 것이다(위에 넘어진 침대) */ if (g.pose === 'stand' && g.at && !there(g.at, v.self.p)) balk({ do: 'up', p: v.self.p });
+        }
       }
       /* 먹고 마시고 쉰 데는 다니는 데가 된다. 처음 온 사람도 이렇게 제 데가 생긴다 */ for (const d of v.did) if ((d.do === 'gulp' && d.n > 0) || (d.do === 'rest' && d.sec > STAY)) if (!m.places.some((o) => gap(o.p, d.at) < APART + (o.r ?? 0))) m.places = [...m.places, { p: d.at, r: 1.5, fresh: 1 }];
       /* 삼키기 앞의 몸. 먹고 나서 달라진 만큼을 여기에 견준다 */ if (v.self.act?.do !== 'gulp') m.ate = { hunger: v.self.g.hunger, thirst: v.self.g.thirst };

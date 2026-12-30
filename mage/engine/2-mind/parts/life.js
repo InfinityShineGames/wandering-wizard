@@ -247,6 +247,7 @@ export const make = (C, M, W, X) => {
       wait = [],
       /* 느낌 g 가 안 하면 a, 하면 b 일 때 { win 나을 만큼, mark 하고 나면 있을 만큼 } */ hope = (g, a, b) => ((y) => ({ win: whole(g, cap(a)) - y, mark: y }))(whole(g, cap(b))),
       /* 거기서 그 자세가 안 됐던 만큼 더 드는 것 */ balks = (pose, q) => (pose === m.self.pose ? 0 : v * HAND * (X.odds(m, pose === 'stand' ? 'up' : 'pose', q) - 1)),
+      /* 여기를 떠나는 일이면 먼저 일어서야 한다. 여기서 못 일어섰던 만큼 더 든다 */ leave = balks('stand', p),
       /* 새로 본 것만 따질 때(x.only): 그것이 낀 일(2)과 하던 일(1)만 센다. 따로 묻지 않았으면 다 센다 */ only = x0.only,
       kind = (key, ...S) => (!only ? 1 : S.some((s) => s && only.mine(s)) || [key, { ...key, until: 1 }].some((k) => JSON.stringify(k) === only.key) ? (only.had = 1) : S.some((s) => s && only.fresh(s)) ? 2 : 0),
       /* 그 자리에 있으면 몸에 미치는 새로 본 것들 */ lit = only ? sorted(m, T).heat.filter(({ t }) => only.fresh(t.s)) : [],
@@ -277,7 +278,7 @@ export const make = (C, M, W, X) => {
         }
         /* 늦으면 못 하는 때(by)는 어림이므로 그보다 조금 앞까지 */ const end = (o.by ?? Infinity) * SAFE - o.min,
           at = [...WHEN.filter((t) => t === 0 || t < end), ...(end > 0 && end < 1e6 ? [end] : [])],
-          /* 나르는 동안은 쥐고 있다. 흐르는 것은 담아 나른다 */ carry = (A.grips(o.kin[0]) ? hold(o.kin[0], HAND + walk(m, o.go ?? o.at, o.end ?? o.at)) : 0) + eerieOf(o) + X.stint(m, o.feet ?? []);
+          /* 나르는 동안은 쥐고 있다. 흐르는 것은 담아 나른다 */ carry = (A.grips(o.kin[0]) ? hold(o.kin[0], HAND + walk(m, o.go ?? o.at, o.end ?? o.at)) : 0) + eerieOf(o) + X.stint(m, o.feet ?? []) + leave;
         /* 1분에 덜 드는 만큼: 내 것은 앞으로 내내, 남의 것은 돌아볼 때까지 */ let rate = 0;
         const gain = at.map((t) => {
             if (o.help) return ((other, mine) => ((rate = Math.max(rate, mine / all + other / HOUR)), other + mine))(o.help(t), -carry - o.own - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key));
@@ -311,7 +312,7 @@ export const make = (C, M, W, X) => {
           E = gain(path(0, n), add),
           g = E.g ?? 'odd',
           held = o.self || flows(o.t?.s ?? o.make.a.s) ? 0 : hold(o.t?.kin ?? o.make.a.kin, HAND + (o.odd ? A.chew(o.kin) / 60 : o.sec) * n + (o.make ? walk(m, o.make.a.p, o.make.b.p) : 0)),
-          w = use * n + v * ((o.min - o.sec) * X.spent(m, g, name) + o.sec * n) + (o.make ? spoil(o.make) : 0) + held + (q === p ? 0 : Math.max(0, uneasy(m, q, by + o.sec * n))),
+          w = use * n + v * ((o.min - o.sec) * X.spent(m, g, name) + o.sec * n) + (o.make ? spoil(o.make) : 0) + held + (q === p ? 0 : leave) + (q === p ? 0 : Math.max(0, uneasy(m, q, by + o.sec * n))),
           l = o.odd ? luck(o.odd, n, v * o.min + Math.max(0, held) + known(E), look1(o), 0, use, stock - n) : 0,
           top = E.u - w + l,
           /* 삼키지 않고 거기 다녀오기만 해도 얻는 것은 삼킨 덕이 아니다(누워 있던 똥 위에서 일어나는 덕). 자리를 옮기는 것은 있기가 따로 견준다. 오가며 잃는 것은 그대로 든다 */ u = top > 0 && !(top <= best?.u) ? top - Math.max(0, gain(path(0, n), null).raw) : top;
@@ -348,7 +349,7 @@ export const make = (C, M, W, X) => {
           /* 마음이 놓이는 덕만으로도 갈 만하다 */ fled = -eerie > v * o.min,
           g = fled ? 'dread' : (E.g ?? 'wet'),
           lost = o.wrap ? lifted(o) : 0,
-          /* 덮을 것을 걷어 와서 거기서 잃는 것(lifted)은 빼고 센 것. 잃는 것은 0보다 작지 않다 */ w = v * o.min * X.spent(m, g, name) + (o.make ? spoil(o.make) : 0) + (o.wrap ? hold(o.wrap.kin, HAND + walk(m, o.wrap.p, o.p)) : 0) + drag(o) + balks(o.pose, o.p) + (savor(m, scent(m, T, o.p)) - savor(m, scent(m, T, p))) * whiff(long) + lost + eerie,
+          /* 덮을 것을 걷어 와서 거기서 잃는 것(lifted)은 빼고 센 것. 잃는 것은 0보다 작지 않다 */ w = v * o.min * X.spent(m, g, name) + (o.make ? spoil(o.make) : 0) + (o.wrap ? hold(o.wrap.kin, HAND + walk(m, o.wrap.p, o.p)) : 0) + drag(o) + balks(o.pose, o.p) + (o.p === p ? 0 : leave) + (savor(m, scent(m, T, o.p)) - savor(m, scent(m, T, p))) * whiff(long) + lost + eerie,
           l = o.odd ? luck(o.odd, long / 60, v * o.min + (o.wrap ? lost + Math.max(0, hold(o.wrap.kin, HAND + walk(m, o.wrap.p, o.p))) : 0) + drag(o) + known(E), taste(m, (o.bed ?? o.wrap)?.s), long / 60) : 0,
           r = { o, e, name, D, long, once1, E, g, w, luck: l, u: E.u - w + l, eerie, fled };
         if (most === Infinity) dwells.set(q, r);
