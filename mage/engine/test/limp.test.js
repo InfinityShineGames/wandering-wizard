@@ -67,3 +67,10 @@ test('가지에 달린 것도 물에 잠기면 젖는다. 물낯 위에 달린 �
   const [up, down, over] = [wet(1, -0.3), wet(0, -0.3), wet(1, 0.5)];
   ok.ok(up > 0.05 && down > 0.05 && over < 0.01, JSON.stringify([up, down, over]));
 });
+test('옆에 놓인 것은 덮은 것이 아니다. 위에 걸친 넓은 천만 옆으로 늘어져 가린다', () => {
+  const hides = (kind, p) => {
+    const w = scene([{ kind: '낮은 돌', at: { p: [0, 0, 0] } }, { kind, at: { p } }], { sky: '맑음', more: { kinds: { '낮은 돌': { mat: '돌', parts: [{ block: [0, 0.02, 0], h: [0.05, 0.02, 0.05] }] }, 마: load('brook').known.kinds.마, 천: { mat: '천', parts: [{ block: [0, 0.001, 0], h: [0.4, 0.001, 0.4] }] }, 널: { mat: '나무', parts: [{ block: [0, 0.01, 0], h: [0.4, 0.01, 0.4] }] } } } });
+    return w.bench.from.cloak.gather(w.k ? w.T.all().find((o) => o.kind === '낮은 돌').k : 0, 0, 0.5, 0, 0.01).drape.length;
+  };
+  ok.deepEqual([hides('마', [0.3, 0, 0]), hides('천', [0.7, 0.04, 0]), hides('천', [0, 0.04, 0])], [0, 0, 1]);
+});
