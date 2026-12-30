@@ -105,6 +105,7 @@ export const READS = {
   'from.under.of': (k, x) => (x.b && x.o.shape?.[0].pose !== 'stand' ? (x.F.under.of(k) ?? undefined) : undefined),
   'from.rise.plan': DEED,
   'from.rise.lifts': DEED,
+  'from.together': DEED,
   'from.rise.pressed': DEED,
   'from.rise.slides': DEED,
   'from.rise.pushes': DEED,
