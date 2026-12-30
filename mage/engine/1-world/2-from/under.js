@@ -2,7 +2,7 @@
 import { spanAt, spin, boxOf, moved, overlap, lowOver, NOTURN } from '../../0-kernel/shape.js';
 import { cushions, press } from '../../0-kernel/drape.js';
 import { matters } from '../../0-kernel/grid.js';
-import { STEP } from '../../0-kernel/path.js';
+import { astride } from '../../0-kernel/body.js';
 // 이만큼 낮은 데는 몸이 닿은 것이다(m) · 이 높이까지는 올라앉는다: 더 높은 데 있는 것은 몸이 들어설 데에 있는 것이다 · 어깨를 틀어 제 반 굵기의 이만큼까지 비집고 든다. 잠정
 const CLOSE = 0.06;
 export const RISE = 0.2,
@@ -49,7 +49,9 @@ export const make = ({ things, bodies, ground, kinds, truth, time }) => {
       /* 몸의 밑면은 정말 받치는 것 가운데 가장 높은 데다 */ y = feet ? p[1] : Math.max(mid?.y ?? -Infinity, ...P.filter((c, i) => c.solid && F[i] > 0).map((c) => c.y)),
       /* 그 줄이 얹혔나: 가운데가 닿았거나 양옆이 닿았다. 한쪽 옆구리만 걸친 몸은 굴러 떨어진다 */ held = (v) => [[0], [-1, 1]].some((U) => U.every((u) => P.some((c) => c.u === u && c.v === v && c.y > line(v) - CLOSE))),
       me = moved(boxOf(s), [p[0], y, p[2]], q),
-      /* 무른 것에는 파묻히고, 위에 있는 것은 일어서며 민다(rise). 선 발은 걸을 때와 같은 자로 잰다: 작은 것은 비켜 딛고, 한 걸음에 넘는 높이까지는 다리 사이에 둔다 */ laps = all.filter((o) => !feet || matters(things.form(o.k))).reduce((n, o) => Math.max(n, ...things.boxes(o.k, t).map((b, i) => (lowOver(b, me) > y + RISE || (feet && b.c[1] + b.e[1] <= y + STEP) ? 0 : ((1 - gives(o, i)) * overlap(b, me)) / (SQUEEZE * s.r)))), 0);
+      /* 무른 것에는 파묻히고, 위에 있는 것은 일어서며 민다(rise). 발로 선 몸은 작은 것을 비켜 딛고, 두 다리 사이에 드는 것은 거기 둔다 */ laps = all
+        .filter((o) => !feet || (matters(things.form(o.k)) && !astride(s, bodies.of(k).tall, things.boxes(o.k, t), [p[0], y, p[2]])))
+        .reduce((n, o) => Math.max(n, ...things.boxes(o.k, t).map((b, i) => (lowOver(b, me) > y + RISE ? 0 : ((1 - gives(o, i)) * overlap(b, me)) / (SQUEEZE * s.r)))), 0);
     const by = new Map();
     P.forEach((c, i) => by.set(c.k, (by.get(c.k) ?? 0) + F[i]));
     return {

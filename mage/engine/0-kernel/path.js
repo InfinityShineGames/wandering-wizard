@@ -3,8 +3,12 @@
 //   tilt(칸, 높이) 그 면의 기울기 [x 로 1m 에 오르는 높이, z 로]나 null(안 기울었다) · grip 발과 그 면의 문질림. 기울기를 적은 지도에서는 발이 못 나아가는 쪽으로 길을 내지 않는다 }
 // 다리 위와 밑처럼 한 칸에 디딜 면이 여럿일 수 있다. 자리는 「칸과 높이」이고, 한 걸음에 오르내릴 수 있는 면으로만 간다
 import { walks } from './rub.js';
-// 한 걸음에 오르내릴 수 있는 높이(m). 층계 한 단의 두 배. 잠정
-export const STEP = 0.36;
+import { stepOf } from './body.js';
+// 여느 어른(1.7m)이 한 걸음에 오르내리는 높이(m). 지도는 이 눈금으로 만들고, 거기를 걷는 이는 저마다 제 다리로 잰다(step)
+export const STEP = stepOf(1.7);
+// 키가 tall 인 이가 걷는 지도. 칸은 같고 한 걸음의 높이만 다르다. 지도가 바뀌면 다시 부른다
+export const strideMap = (m, tall) => ({ ...m, step: stepOf(tall), group: null, out: null, base: { m, L: NONE } });
+const stepIn = (m) => m.step ?? STEP;
 // 한 분에 한 칸도 못 가는 빠르기(m/s)면 못 가는 것이다. 걷는 법칙이 서는 데와 길을 찾는 마음이 안 가는 데가 이것 하나다
 export const stalls = (m, v) => v * 60 < m.C;
 // 그 칸의 그 면을 딛고 dx dz 쪽으로 발이 나아가나
@@ -55,7 +59,7 @@ export const mapWith = (m, L) => {
 // 높이 y 에서 한 걸음에 디딜 수 있는 면. 여럿이면 가장 가까운 것. 없으면 null
 export const stepOn = (m, c, y) => {
   let b = null;
-  for (const h of floorsOf(m, c)) if (Math.abs(h - y) <= STEP && (b === null || Math.abs(h - y) < Math.abs(b - y))) b = h;
+  for (const h of floorsOf(m, c)) if (Math.abs(h - y) <= stepIn(m) && (b === null || Math.abs(h - y) < Math.abs(b - y))) b = h;
   return b;
 };
 // 그 칸에서 y 에 가장 가까운 면
@@ -139,7 +143,7 @@ export function straight(m, a, b) {
       on = c;
     if (y === null) return null;
     if (!line(m, p, [b[0] + u[0] * k, 0, b[2] + u[1] * k], (q) => (y = q < 0 || !goes(m, on, y, dx, dz) ? null : stepOn(m, (on = q), y)) !== null)) return null;
-    if (end !== null && Math.abs(end - y) > STEP) return null;
+    if (end !== null && Math.abs(end - y) > stepIn(m)) return null;
     end = k === 1 || end === null ? y : end;
   }
   return end;
@@ -177,10 +181,11 @@ function near(m, p, most = 28) {
 }
 // 걸어서 오갈 수도 있는 칸끼리의 무리. 다른 무리면 길이 없다. 같은 무리라도 길이 없을 수는 있다. 지도 하나에 한 번, 처음 물을 때 센다
 // 몇 칸만 다른 지도는 앞 지도의 무리에서 센다: 새로 트인 칸이 잇는 무리들을 합친다. 막힌 칸이 가르는 것은 세지 않는다(같은 무리로 남는다)
-const groups = (m) => m.group ?? (m.group = m.base ? patch(m) : flood(m));
+// 여느 걸음보다 긴 다리는 앞 지도의 무리로 모자라므로 처음부터 센다. 짧은 다리에는 넉넉한 무리다
+const groups = (m) => m.group ?? (m.group = m.base && stepIn(m) <= STEP ? patch(m) : flood(m));
 const heights = floorsOf;
 const linked = (m, a, y, q, v, dx, dz) => {
-  if (Math.abs(v - y) > STEP) return false;
+  if (Math.abs(v - y) > stepIn(m)) return false;
   if (!dx || !dz) return true;
   /* 모서리를 돌 때는 두 옆이 다 디딜 데여야 한다. 어느 쪽에서 보든 되면 이어진 것으로 친다 */ const s = a + dx,
     u = a + dz * m.N;
@@ -309,12 +314,13 @@ const [NX, NZ, NW] = [0, 1, 2].map((i) => NB.map((q) => q[i]));
 export function route(m, a, b, close = 0, may, most = 1e6) {
   if (!close) {
     const y = straight(m, a, b);
-    if (y !== null && Math.abs(y - b[1]) <= STEP) return [[b[0], y, b[2]]];
+    if (y !== null && Math.abs(y - b[1]) <= stepIn(m)) return [[b[0], y, b[2]]];
   }
   const A = near(m, a),
     B0 = close ? [cellOf(m, b[0], b[2]), b[1]] : near(m, b);
   if (!A || !B0 || B0[0] < 0) return null;
   const { N } = m,
+    step = stepIn(m),
     /* 자리의 이름: 칸, 그리고 그 칸의 몇째 면 */ NN = N * N,
     of = (c, h) => c + NN * Math.max(0, floorsOf(m, c).indexOf(h)),
     high = (n) => floorsOf(m, n % NN)[Math.floor(n / NN)],
@@ -362,7 +368,7 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
     /* 면이 하나인 칸의 높이. 막혔으면 NaN, 여럿이면 undefined */ one = (c) => (wall[c] === 0 ? tall[c] : wall[c] === 1 ? NaN : undefined),
     can = (c, y) => {
       const k = wall[c];
-      return k === 0 ? Math.abs(tall[c] - y) <= STEP : k === 1 ? false : stepOn(m, c, y) !== null;
+      return k === 0 ? Math.abs(tall[c] - y) <= step : k === 1 ? false : stepOn(m, c, y) !== null;
     },
     /* 가장 걷기 쉬운 칸의 값. 이보다 싸게 갈 수는 없다 */ least = (origin(m).least ??= way.reduce((a, b) => Math.min(a, b), 10) / 10),
     bx = B0[0] % N,
@@ -405,7 +411,7 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
           kind = wall[q];
         if (kind === 1) continue;
         const h = tall[q];
-        if (kind === 0 && !(Math.abs(h - y) <= STEP)) continue;
+        if (kind === 0 && !(Math.abs(h - y) <= step)) continue;
         if (no & (1 << k)) continue;
         if (dx && dz && (!can(c + dx, y) || !can(c + dz * N, y))) continue;
         const t = g + Math.floor((NW[k] * way[q]) / 10);
@@ -423,7 +429,7 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
         const F = floorsOf(m, q);
         for (let l = 0; l < F.length; l++) {
           const o = q + NN * l;
-          if (Math.abs(F[l] - y) > STEP || cost(o) <= t) continue;
+          if (Math.abs(F[l] - y) > step || cost(o) <= t) continue;
           note(o, t, n);
           (Q[Math.max(d, t + est(q) - e0)] ??= []).push(o, t);
         }

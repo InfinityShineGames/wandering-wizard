@@ -1,10 +1,12 @@
 // 몸이 산다. 60초마다 허기 · 목마름 · 졸림이 흐르고, 먹은 것이 삭고, 누워 쉬다 졸리면 잠든다. 추위와 젖음은 chill 과 wet 이 센다
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'things.mix', 'things.own', 'things.damp', 'things.form', 'bodies.all', 'bodies.meat', 'time.now', 'from.see', 'from.under', 'from.flesh', 'from.blood', 'from.feels'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'things.mix', 'things.own', 'things.damp', 'things.form', 'bodies.all', 'bodies.of', 'bodies.meat', 'time.now', 'from.see', 'from.under', 'from.flesh', 'from.blood', 'from.feels'],
   submit: ['things.move', 'things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.heats', 'bodies.ail', 'bodies.sleep', 'bodies.sun', 'bodies.note'],
 };
 import { eyeOf } from '../0-kernel/arm.js';
+import { boxOf } from '../0-kernel/shape.js';
+import { legs } from '../0-kernel/body.js';
 import { drift, clock, dozes, shine } from '../0-kernel/sleep.js';
 import { press } from '../0-kernel/press.js';
 import { eases } from '../0-kernel/drape.js';
@@ -22,10 +24,12 @@ const /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 export const make = (read, submit, truth) => {
   const { things, bodies, time, from } = read;
-  // 바닥이 몸을 얼마나 고르게 받치나. 1이면 어디도 안 배긴다. 앉거나 눕지 않았거나 남에게 들렸으면 1
+  // 몸통을 다리로 들고 있나. 몸의 모양에서 나온다
+  const stood = (k) => legs(things.form(k).parts[0], bodies.of(k).tall) > 0;
+  // 바닥이 몸통을 얼마나 고르게 받치나. 1이면 어디도 안 배긴다. 몸통이 다리 위에 있거나, 물이나 남이 들고 있어 바닥에 안 닿으면 1
   const rests = (k) => {
     const s = things.of(k).shape?.[0],
-      u = (s?.pose === 'lie' || s?.pose === 'sit') && from.under.of(k);
+      u = !stood(k) && ((w) => w && things.at(k, time.now()).p[1] < w.y + 0.06 && w)(from.under.of(k));
     return u ? eases({ kg: things.load(k), r: s.r, long: Math.abs(s.rod[1][2] - s.rod[0][2]), share: u.share, sink: u.sink }) : 1;
   };
   // 쪼개지지 않는 것(돌, 쇠)이 지나간 몫을 적다가 다 지나면 통째로 다음 데로 간다
@@ -46,7 +50,7 @@ export const make = (read, submit, truth) => {
           g = b.g,
           /* 바닥이 받치는 만큼 풀린다. 배기면 얕게 자고 덜 풀린다. 떨면서도 얕게 잔다 */ e = rests(b.k),
           ease = Math.min(1, e),
-          /* 한 데가 눌려 있는 때의 몫 */ part = things.pose(b.k) === 'lie' ? 1 / SIDES : 1,
+          /* 한 데가 눌려 있는 때의 몫. 긴 옆으로 닿은 몸은 굴러 딴 데를 대지만, 끝으로 닿은 몸은 돌아도 같은 데가 눌린다 */ part = ((s) => 1 - ((1 - 1 / SIDES) * Math.abs(s.rod[1][2] - s.rod[0][2])) / 2 / boxOf(s).h[1])(things.form(b.k).parts[0]),
           deep = ease * (1 - SHALLOW * cl((g.cold - 20) / 60, 0, 1)),
           gut = [],
           /* 이 한 분에 삭은 것 */ got = { kcal: 0, meat: 0, dross: 0, water: 0 },
@@ -89,12 +93,12 @@ export const make = (read, submit, truth) => {
           if (o.at.low === 2) down.push(...(things.form(o.k).flows ? [['things.move', o.k, o.n * Math.min(1, T / COLON), o.at, { gut: b.k, low: 1 }]] : slides(o, T / COLON, b.k, 1)));
         }
         gut.unshift(...low, ...down);
-        /* 서서 버티는 것과 진 짐, 손에 든 채 버티는 것. 걷고 치고 드는 데 드는 것은 그것을 하는 법칙이 저마다 센다 */ const stands = !sl && things.pose(b.k) === 'stand' && !things.of(b.k).at.back && !things.of(b.k).at.hand,
+        /* 서서 버티는 것과 진 짐, 손에 든 채 버티는 것. 걷고 치고 드는 데 드는 것은 그것을 하는 법칙이 저마다 센다 */ const stands = !sl && stood(b.k) && !things.of(b.k).at.back && !things.of(b.k).at.hand,
           up = costs({ J: ((stands ? bears(kg, Math.max(0, things.load(b.k) - kg - b.arm.kg)) : 0) + HELD * b.arm.kg) * T }, b),
           /* 이 한 분에 태운 것은 하나다(J): 가만히 있어도 드는 것 · 버티는 것 · 떠는 것 · 걷고 치고 든 것. 배고픔과 몸의 열이 함께 여기서 나온다 */ base = idle(kg, sl, b.age),
           J = (base + shakes(base, g.cold)) * T + up.burn + b.burn.J,
           /* 가만히 있을 때보다 더 태운 몫. 곱절이면 1 */ more = (up.burn + b.burn.J) / (base * T),
-          /* 쉬는 몫: 더 태운 만큼 덜 쉰다. 떠서 버티는 몸은 엎드려 있어도 쉬는 것이 아니다 */ rested = sl || things.pose(b.k) === 'stand' || act ? 0 : Math.max(0, 1 - more);
+          /* 쉬는 몫: 더 태운 만큼 덜 쉰다. 떠서 버티는 몸은 엎드려 있어도 쉬는 것이 아니다 */ rested = sl || stood(b.k) || act ? 0 : Math.max(0, 1 - more);
         const d = {
           /* 고단함은 태운 만큼 쌓이고, 앉거나 누워 쉬면 풀리고, 자면 더 빨리 풀린다. 널 의자에서 0.05, 무른 자리에서 0.09. 잠정 */ tired: sl ? -0.172 * deep : up.tired / m - 0.09 * ease * rested,
           sleepy: drift(b.g.sleepy, sl, b.age) * (sl ? deep : 1),

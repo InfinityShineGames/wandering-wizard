@@ -5,7 +5,7 @@ import { world, man, tub, grip, lay, rest, wear, pose, carry } from './kit.js';
 import { scene, ground } from './kit4.js';
 import { load } from '../0-land/load.js';
 import { more as tools } from './tools.js';
-import { bodyShape } from '../0-kernel/body.js';
+import { bodyShape, astride } from '../0-kernel/body.js';
 import { hollow } from '../0-kernel/hollow.js';
 import { boxOf, moved, overlap } from '../0-kernel/shape.js';
 const L = (parts, q, grain) => hollow(parts.map((p) => moved(boxOf(p), [0, 0, 0], q)), grain)?.L ?? 0,
@@ -185,11 +185,11 @@ test('비스듬히 기댄 것도 몸 위를 덮으면 밀린다: 한 끝이 땅�
   ok.deepEqual(under('돌'), ['lie', false]);
   /* 짝: 그 옆에 누웠으면 안 건드리고 일어난다 */ ok.deepEqual(under('돌', -1), ['stand', false]);
 });
-test('곁의 낮은 통을 가랑이에 두고 일어선다. 같은 통이 한 걸음 높이를 넘게 높은 데 있으면 몸에 걸려 밀리고 물이 쏟아진다', () => {
+test('곁의 낮은 통은 다리 옆에 두고 일어선다. 같은 통이 다리보다 높은 데 있으면 몸통에 걸려 밀리고 물이 쏟아진다. 그 높이는 다리 길이를 따른다', () => {
   /* 위로 벌어진 여덟 널 통(brook 의 양동이). 벌어진 옆널의 윗부분이 선 몸에 겹친다. 하루에서 14kg 통이 반 미터를 날던 그 자리다 */ const { 양동이 } = load('brook').known.kinds,
-    run = (up) => {
+    run = (up, tall = 1.7) => {
       const w = scene([{ kind: '통', at: { p: [-0.08, up, 0.27] } }, { kind: '물', n: 5, at: { in: 0 } }, ...(up ? [{ kind: '받침', at: { p: [-0.08, 0, 0.3] } }] : [])], {
-        people: [man(1, [-0.7, 0, 0.1], { at: { pose: 'lie' } })],
+        people: [man(1, [-0.7, 0, 0.1], { tall, at: { pose: 'lie' } })],
         plans: { 1: [[rest(1), { act: { do: 'pose', pose: 'stand', at: [0, 0, 0] } }, rest(20)]] },
         more: { mats: { 마른풀: { dens: 300, hard: 1e5 } }, kinds: { 통: 양동이, 받침: { mat: '나무', parts: [{ block: [0, up / 2, 0], h: [0.1, up / 2, 0.1] }] } } },
       });
@@ -199,9 +199,28 @@ test('곁의 낮은 통을 가랑이에 두고 일어선다. 같은 통이 한 �
       return { on: w.T.pose(w.k(1)), far: Math.hypot(p[0] + 0.08, p[1] - up, p[2] - 0.27), in: w.T.all().filter((o) => o.kind === '물' && o.at.in === L[0].k).reduce((s, o) => s + o.n, 0) };
     },
     low = run(0),
-    high = run(0.2);
+    high = run(0.6);
+  /* 짝: 통의 꼭대기가 0.65m 쯤이면 다리가 긴 이는 옆에 두고 서고, 다리가 짧은 아이는 몸통으로 민다 */ const [kid, big] = [1.1, 1.7].map((tall) => run(0.35, tall));
+  ok.ok(big.far < 0.02 && big.in > 4.9 && kid.far > 0.05, JSON.stringify([kid, big]));
   ok.ok(low.on === 'stand' && low.far < 0.02 && low.in > 4.9, JSON.stringify(low));
   ok.ok(high.far > 0.05 && high.in < 4, JSON.stringify(high));
+});
+test('선 몸은 두 다리 사이에 들어가는 통이면 거기 두고 서고, 넓거나 높으면 못 선다. 드는 만큼은 다리 길이에서 나온다', () => {
+  /* 자세의 이름을 떼어도 같은 답이다: 모양만 읽는다 */ const fits = (pose, tall, wide, high) => {
+      const { pose: _, ...s } = bodyShape(pose, tall, 63 * (tall / 1.7) ** 3, 1000)[0];
+      return +astride(s, tall, [boxOf({ block: [0, high / 2, 0], h: [wide / 2, high / 2, wide / 2] })], [0, 0, 0]);
+    },
+    all = (pose, tall) => [0.2, 0.4, 0.8].map((w) => [0.1, 0.3, 0.6].map((h) => fits(pose, tall, w, h)).join('')).join(' ');
+  ok.deepEqual([1.1, 1.7, 2.6].map((t) => all('stand', t)), ['100 000 000', '110 100 000', '111 110 100']);
+  /* 짝: 앉은 몸은 사이가 없다 */ ok.equal(all('sit', 2.6), '000 000 000');
+  /* 너비와 높이의 열 배와 십분의 일 */ ok.deepEqual([[0.02, 0.3], [2, 0.3], [0.2, 0.03], [0.2, 3]].map(([w, h]) => fits('stand', 1.7, w, h)), [1, 0, 1, 0]);
+  /* 정말 그 자리에 서 보면 같다 */ const up = (tall, wide) => {
+    const w = world([man(1, [0.9, 0, 0], { tall, at: { pose: 'sit' } })], [{ kind: '짐', at: { p: [0, 0, 0] } }], { 1: [[rest(1), pose('stand', [0, 0, 0]), rest(900)]] }, { more: { mats: { 돌: { dens: 2500 } }, kinds: { 짐: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [wide / 2, 0.15, wide / 2] }] } } } });
+    w.run(6);
+    const p = w.T.at(w.k(1), w.own.time.read.now()).p;
+    return w.T.pose(w.k(1)) === 'stand' && Math.hypot(p[0], p[2]) < 0.1 && p[1] < 0.05;
+  };
+  ok.deepEqual([[1.1, 0.27], [1.7, 0.27], [1.7, 0.4], [2.6, 0.4]].map((q) => up(...q)), [false, true, false, true]);
 });
 test('민 만큼 저도 눌린다: 꿈쩍 않는 바위 밑에서 일어서려 하면 겨우 버티던 침상이 부러진다', () => {
   const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),

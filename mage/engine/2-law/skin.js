@@ -2,7 +2,7 @@
 // 자는 사람은 지금 느끼고 닿은 것을 다 더한 것이 졸음을 이길 때만 깨고, 깬 때에만 느낀다. 저절로 깨는 것도 여기 하나다. 앞에 무엇을 느꼈는지는 묻지 않는다
 import { breath } from '../0-kernel/body.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.form', 'bodies.all', 'time.now', 'sky.rain', 'ground.run', 'from.rain', 'from.air', 'from.burn', 'from.deep', 'from.feels'],
+  read: ['things.of', 'things.at', 'things.form', 'bodies.all', 'time.now', 'sky.rain', 'ground.run', 'from.rain', 'from.air', 'from.burn', 'from.deep', 'from.feels'],
   submit: ['bodies.feel', 'bodies.told', 'bodies.wake'],
   on: ['sky.turn', 'fire.light', 'ground', 'bodies.gasp', 'bodies.sear'],
 };
@@ -20,9 +20,9 @@ export const make = (read, submit) => {
   };
   const one = (O, b, t, minute) => {
     const p = things.at(b.k, t).p,
-      low = things.pose(b.k) === 'lie',
-      head = [p[0], p[1] + things.form(b.k).hi[1], p[2]],
-      { q, dir } = from.burn.warmth([p[0], p[1] + (low ? 0.2 : 0.8), p[2]], low ? 0.35 : 0.2, b.k),
+      { lo, hi } = things.form(b.k),
+      head = [p[0], p[1] + hi[1], p[2]],
+      { q, dir } = from.burn.warmth(/* 몸의 한가운데에서, 위에서 본 넓이만 한 몸이 받는다 */ [p[0], p[1] + (lo[1] + hi[1]) / 2, p[2]], Math.sqrt((hi[0] - lo[0]) * (hi[2] - lo[2])) / 2, b.k),
       air = from.air(b.k),
       /* 가장 아픈 데 */ sore = Object.values(b.sear ?? {}).reduce((a, x) => (x.p > (a?.p ?? 0) ? x : a), null),
       now = {

@@ -1,5 +1,5 @@
 // 길. 제가 믿는 땅에서 지날 점들을 찾는다. 모르는 벽은 없는 줄로 알고 간다
-import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead, nearest } from '../0-kernel/path.js';
+import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, straight, ahead, nearest, strideMap } from '../0-kernel/path.js';
 import { slide } from '../0-kernel/grid.js';
 import { heading } from './jam.js';
 import { odds } from './memory.js';
@@ -83,7 +83,10 @@ export const make = (C, M) => {
     const key = print(m),
       c = O.get(m) ?? ((b) => b && [...b])(SAME.get(m.more));
     if (c && c[0] === key) {
-      if (!O.has(m)) O.set(m, c);
+      if (!O.has(m)) {
+        c[1] = strideMap(c[1], m.tall);
+        O.set(m, c);
+      }
       return c[1];
     }
     const gone = new Set();
@@ -93,7 +96,7 @@ export const make = (C, M) => {
       L = C.land.bars(m),
       land = L.length ? { cells: C.land.paths(L), y: (x, z) => C.land.y(m, x, z), deep: (x, z) => C.land.deep(m, x, z) } : undefined,
       T = L.length ? [] : FIRST,
-      D = sloped(C.grid.other(gone, more, stop, land), m, T);
+      D = strideMap(sloped(C.grid.other(gone, more, stop, land), m, T), m.tall);
     O.set(m, [key, D, null, null, stop.length ? ((open) => () => (open ??= sloped(C.grid.other(gone, more, [], land), m, T)))(null) : null]);
     SAME.set(m.more, O.get(m));
     return D;
@@ -177,7 +180,7 @@ export const make = (C, M) => {
     const F = stand(m),
       P0 = route(over(m), a, p, close, may),
       again = P0 ? null : O.get(m)[4],
-      /* 다른 길이 없으면 전에 막혔던 데로도 다시 가 본다 */ P = P0 ?? (again ? route(again(), a, p, close, may) : null);
+      /* 다른 길이 없으면 전에 막혔던 데로도 다시 가 본다 */ P = P0 ?? (again ? route(strideMap(again(), m.tall), a, p, close, may) : null);
     /* 길에 사람이 없으면 돌아갈 까닭도 없다 */ return P && F.length && F.some((q) => by(a, P, q.p)) ? route(shut(m, F), a, p, close, may, lengthOf(a, P) * 1.5 + AROUND) || P : P;
   };
   // 몸을 여기서 저기로 옮겨 앉거나 눕거나 설 틈이 있나. 믿는 벽들 사이로 가슴 높이로 트였나

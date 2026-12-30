@@ -22,15 +22,14 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
   const { see, first } = from;
   // 물에 든 모습: 바닥에서 떠 있나, 입까지 잠겼나. 버티기 힘들면 허우적거린다
   const inWater = (q, p, t) => {
-    const y = ground.level(p[0], p[2]),
-      pose = things.pose(q.k);
+    const y = ground.level(p[0], p[2]);
     if (y === null || y <= p[1]) return {};
-    if (pose === 'crawl' && p[1] > ground.y(p[0], p[2]) + 0.3) return { swims: 1, ...(q.g.tired > FLAIL ? { flails: 1 } : {}) };
+    if (from.float.swims(q.k) && from.float.at(q.k, p) !== null && p[1] > ground.y(p[0], p[2]) + 0.3) return { swims: 1, ...(q.g.tired > FLAIL ? { flails: 1 } : {}) };
     return from.float.under(q.k, t) ? { sunk: 1 } : {};
   };
   const body = ({ e, to, t }, q, k) => {
     const w = things.at(q.k, t),
-      p = [w.p[0], w.p[1] + 0.5 * q.tall * (things.pose(q.k) === 'stand' ? 1.4 : 0.5), w.p[2]];
+      p = [w.p[0], w.p[1] + 0.7 * things.form(q.k).hi[1], w.p[2]];
     return see.falls(to, q.k, t) && see.sees(e, q.k, t, k) ? { d: dist(e, p), b: see.lit(p, t, q.k), w } : null;
   };
   // 가슴이 오르내리나 { breath 1 오르내린다, 0 그만큼 가깝고 밝은데 가만하다 }. 여느 숨도 안 보일 만큼 멀거나 어둡거나 몸이 물에 들었으면 모른다
