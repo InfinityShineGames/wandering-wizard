@@ -1,5 +1,6 @@
 // 올의 셈. 가늘고 긴 올의 다발은 비틀면 서로 눌러 물려 한 가닥이 된다. 가닥의 굵기는 비튼 힘이, 버티는 힘은 올의 세기 · 굵기 · 물린 만큼이 정한다. 무엇의 올인지는 모른다
 import { boxOf, cbrt, volumeOf } from './shape.js';
+import { leaf } from './drape.js';
 const sqrt = Math.sqrt,
   PI = 3.14159265;
 // 꼰 가닥의 부피에서 올의 살이 차지하는 몫. 풀을 꼰 끈의 빽빽함(500 ÷ 1500). 옛 자료의 끈
@@ -32,6 +33,8 @@ export const twine = ({ V, L, d, shear, rub }, { F, r }) => {
     long = V / (PI * s);
   return { r: sqrt(s / PACK), long, J: (long * ((s * PI * shear) / 3) * LEAN) / STAYS, L, held: bites({ L, d, rub }) };
 };
+// 올이 한 장으로 이어져 있나: 올뿐인 것이 판으로 서 있거나 겹겹이 접히려면 올이 서로 얽혀야 한다. 다발은 접으면 흩어진다
+export const knit = (parts) => parts.length > 0 && parts.every((p) => p.plate || p.layers);
 // 이것 하나를 끈으로 쓰면 { r 가닥의 반지름(m), long 길이(m), N 가닥이 끊기는 힘 }. f 모양과 무게(things.form), m 재질, per 그 모양 하나에 든 수, d 올의 굵기, rub 올끼리의 문질림. 올이 없거나 흐르는 것이면 null
 // spun { t 꼬던 가닥(twine), part 그 가운데 꼬인 몫 }. 다발은 한쪽 끝에서부터 꼬여 나온다. 꼬인 데까지가 가닥이고 나머지는 아직 물리지 않은 올이다
 export const strand = (f, m, { per = 1, d, rub, spun } = {}) => {
@@ -45,6 +48,7 @@ export const strand = (f, m, { per = 1, d, rub, spun } = {}) => {
     if (!(P.lay > 0 && d > 0)) throw new Error('꼰 것에 올의 길이(lay)나 굵기(grain)가 없다');
     return of(P.cord, all / (PI * P.cord * P.cord), V, bites({ L: P.lay, d, rub }));
   }
+  /* 한 장으로 이어진 것은 펴서 돌돌 만 것으로 친다. 올은 다 물려 있다 */ if (knit(f.parts)) return ((l) => of(sqrt(V / PACK / l / PI), l, V, 1))(sqrt(leaf(f.parts).A));
   return spun ? of(spun.t.r, spun.t.long * spun.part, V * spun.part, spun.t.held) : of(sqrt(all / stretch(f.parts) / PI), 0, 0, 0);
 };
 // 이어서 비비는 힘(N). W 손이 이어 내는 일

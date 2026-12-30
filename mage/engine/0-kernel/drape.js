@@ -4,13 +4,13 @@ import { boxOf, cbrt } from './shape.js';
 const sqrt = Math.sqrt;
 // 몸의 겉넓이(m²). 키와 무게에서(Mosteller 1987)
 export const skinOf = (tall, kg) => sqrt((tall * 100 * kg) / 3600);
-// 펴 놓으면 { A 넓이(m²), th 두께(m) }. 조각마다 가장 짧은 쪽이 두께이고, 접힌 겹(layers)의 수만큼 넓어지고 얇아진다. 천이든 가죽이든 널이든 같다. all 조각에 안 적힌 찬 몫
-export const leaf = (parts, all = 1) =>
+// 펴 놓으면 { A 넓이(m²), th 두께(m) }. 조각마다 가장 짧은 쪽이 두께이고, 접힌 겹(layers)의 수만큼 넓어지고 얇아진다. 천이든 가죽이든 널이든 같다
+export const leaf = (parts) =>
   parts.reduce(
     (o, p) => {
       const [a, b, c] = boxOf(p).h.slice().sort((x, y) => x - y),
         n = p.layers ?? 1;
-      return { A: o.A + 4 * b * c * n, th: Math.max(o.th, (2 * a * (p.fill ?? all)) / n) };
+      return { A: o.A + 4 * b * c * n, th: Math.max(o.th, (2 * a) / n) };
     },
     { A: 0, th: 0 },
   );
