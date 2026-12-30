@@ -1,5 +1,6 @@
 // 표시를 누가 읽는지 돌려서 찾는다(사용자 2026-12-30 15:57 「규약과 검사로 강하게 찾아」). 네 땅과 시험의 마당을 살리는 동안 읽는 자리를 붙잡아 정당한 줄(docs/lines-ok.json)과 비교한다
 //   node tools/reads.mjs [--min 10] [--lands brook,hill,river,sky] [--tests <파일,…>|0]     run/reads.json 에 적고 어긴 자리를 많이 읽은 차례로 보인다
+//     --out <이름>  나눠 돌 때 run/reads-<이름>.json 에 적는다. 다 돌면 node tools/reads.mjs join
 //   node tools/reads.mjs show [표시]                                                앞에 적은 것을 다시 보인다
 // 어긴 자리: 표시를 읽었는데 정당한 줄에 없고, 이름으로 물성을 찾는 것(kinds[o.kind])도 아닌 데. 갈리나 안 갈리나는 묻지 않는다. 읽은 것이 결과를 정하는지는 flipall.mjs 가 본다
 process.env.MAGE_SEAT ??= '1';
@@ -28,8 +29,23 @@ export const show = (R, key) => {
   console.log(`읽은 자리 ${G.length} · 정당한 것 ${G.length - B.length} · 어긴 자리 ${B.length} (${Object.entries(by).map(([k, L]) => `${k} ${L.length}`).join(' · ')})`);
   for (const q of B.sort((a, b) => b.n - a.n)) console.log(`  ${q.at}  ${q.key}  ${q.n}번(있던 것 ${q.y})  ${q.line.slice(0, 110)}`);
 };
+const joined = (Rs) => {
+  const M = new Map();
+  for (const q of Rs.flatMap((r) => r.sites)) {
+    const k = `${q.at} ${q.key} ${q.use}`,
+      o = M.get(k);
+    if (o) (o.n += q.n), (o.y += q.y);
+    else M.set(k, { ...q });
+  }
+  return { at: new Date().toISOString(), sites: [...M.values()], scenes: Rs.flatMap((r) => r.scenes), miss: Rs[0]?.miss ?? [] };
+};
 if (process.argv[1]?.endsWith('reads.mjs')) {
-  if (A[0] === 'show') show(JSON.parse(fs.readFileSync(OUT, 'utf8')), A[1]);
+  if (A[0] === 'join') {
+    const D = new URL('run/', ROOT),
+      R = joined(fs.readdirSync(D).filter((f) => /^reads-.*\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(new URL(f, D), 'utf8'))));
+    fs.writeFileSync(OUT, JSON.stringify(R));
+    show(R);
+  } else if (A[0] === 'show') show(JSON.parse(fs.readFileSync(OUT, 'utf8')), A[1]);
   else {
     const tap = await import('./tap.mjs'),
       { load } = await import('../engine/0-land/load.js'),
@@ -87,8 +103,9 @@ if (process.argv[1]?.endsWith('reads.mjs')) {
     });
     const R = { at: new Date().toISOString(), sites: [...M.values()], scenes: SCENES, miss: tap.MISS };
     fs.mkdirSync(new URL('run/', ROOT), { recursive: true });
-    fs.writeFileSync(OUT, JSON.stringify(R));
-    show(R);
-    if (R.miss.length) console.log(`못 끼운 자리 ${R.miss.length}: ${R.miss.join(' · ')}`);
+    const out = opt('--out');
+    fs.writeFileSync(out ? new URL(`run/reads-${out}.json`, ROOT) : OUT, JSON.stringify(R));
+    if (!out) show(R);
+    if (!out && R.miss.length) console.log(`못 끼운 자리 ${R.miss.length}: ${R.miss.join(' · ')}`);
   }
 }
