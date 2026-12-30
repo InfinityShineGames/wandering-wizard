@@ -386,7 +386,7 @@ export const make = (C, M, W, X) => {
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
     x.due(n);
-    /* 어떻게 있나: 이대로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = ['stand', 'sit', 'lie'].map((pose) => ({ pose, u: pose === AS.pose ? cost(here(0, n)) : cost(lasting(p, pose, rates(m, T, p, pose, sk), 0, n)) + balks(pose, p) })).reduce((a, c) => (c.u < a.u ? c : a)).pose;
+    /* 어떻게 있나: 이대로 있는 것보다 나은 자세가 있으면 그렇게 */ const best = [...['stand', 'sit', 'lie'].map((pose) => ({ pose, u: (pose === AS.pose ? cost(here(0, n)) : cost(lasting(p, pose, rates(m, T, p, pose, sk), 0, n))) + balks(pose, p) })), /* 일어서려 해도 안 되는 데(발이 안 닿는 물)면 이대로 있는 것이 덜 든다 */ { pose: m.self.pose, u: cost(here(0, n)) }].reduce((a, c) => (c.u < a.u ? c : a)).pose;
     if (kind({})) x.need('rest', { tell: () => P.rest(m, best, n), D: n, loss: () => 0, stay: 1, ...(x.L.length ? { may: 1 } : {}) }, () => [...(m.self.pose === best ? [] : [{ act: { do: 'pose', pose: best } }]), { act: { do: 'rest' }, for: Math.round(60 * Math.min(60, n)) }], {});
     } };
   };

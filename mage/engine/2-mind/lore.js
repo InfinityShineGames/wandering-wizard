@@ -267,6 +267,7 @@ export const make = (C, raw) => {
     /* 입고 있으면 맨몸보다 한 시간에 */ WORN = new Map(),
     SLEEP = new Map(),
     BRINK = new Map(),
+    DAMP = new Map(),
     SELF = [],
     /* 잠든 때(sleeps)는 느낌이 아니다 */ felt = (l) => l.filter((x) => x.what !== 'sleeps'),
     strong = (l) => felt(l).filter((x) => Math.abs((x.rate * x.for) / HOUR) >= FEEL),
@@ -278,6 +279,10 @@ export const make = (C, raw) => {
       name = how && `${how} ${r.b}${how === 'n' ? ' ' + r.gap : ''}`;
     if (how && how !== 'n') CAN.set(name, r.no ? 0 : (r.ok ?? r.runs ?? 1) / (r.runs ?? 1));
     if (r.no) continue;
+    /* 다 젖은 몸이 마른 몸과 다른 만큼 */ if (r.damp) {
+      DAMP.set(r.pose, { e: each(r.l, 1), til: Object.fromEntries(r.l.map((x) => [x.what, x.for / 60])) });
+      continue;
+    }
     /* 그 빠르기로 와서 부딪힌 한 번에. 아무 일 없었으면 비어 있다 */ if (r.hit) {
       (HIT.get(r.b) ?? HIT.set(r.b, []).get(r.b)).push({ v: r.hit, e: each(r.l, 1) });
       continue;
@@ -286,7 +291,7 @@ export const make = (C, raw) => {
     if (r.turn) TURN.set(name, r.turn);
     if (how && how !== 'e' && !r.no) NAPS.set(name, r.sleep ? (r.sleep[0] + r.sleep[1]) / 60 : 0);
     if (r.deep !== undefined) {
-      (SUNK.get(r.b) ?? SUNK.set(r.b, []).get(r.b)).push({ pose: r.pose, deep: r.deep, e: Object.fromEntries(strong(r.l).map((x) => [x.what, x.rate])) });
+      (SUNK.get(r.b) ?? SUNK.set(r.b, []).get(r.b)).push({ pose: r.pose, deep: r.deep, e: Object.fromEntries(strong(r.l).map((x) => [x.what, x.rate])), til: Object.fromEntries(r.l.map((x) => [x.what, x.for / 60])) });
       continue;
     }
     /* 저절로 낫는 것은 추위나 굶음으로 앓는 것과 함께 일어난다. 그 하늘 아래 그 자세의 몸에 더한다 */ if (r.heal) {
@@ -313,14 +318,14 @@ export const make = (C, raw) => {
   }
   // 줄마다 몇 판을 겪은 것인가. 열쇠는 마음이 앎을 적는 그대로다
   const RUNS = new Map();
-  for (const r of lived.body) if (!r.no) RUNS.set(r.hit ? `b ${r.b} ${r.hit}` : r.deep !== undefined ? `d ${r.b} ${r.pose} ${r.deep}` : r.heal ? `h ${r.heal} ${r.pose} ${r.sky}` : r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.worn ? `c ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
+  for (const r of lived.body) if (!r.no) RUNS.set(r.hit ? `b ${r.b} ${r.hit}` : r.deep !== undefined ? `d ${r.b} ${r.pose} ${r.deep}` : r.heal ? `h ${r.heal} ${r.pose} ${r.sky}` : r.damp ? `q ${r.pose}` : r.pose ? `p ${r.pose} ${r.sky}` : r.brink ? `x ${r.brink}` : r.gap !== undefined ? `n ${r.b} ${r.gap}` : r.under ? `u ${r.b}` : r.over ? `o ${r.b}` : r.worn ? `c ${r.b}` : r.do === 'gulp' ? `e ${r.b}` : `s ${r.do}`, r.runs ?? 1);
   /* 해 본 것들. 안 되던 것도 해 본 것이다 */ const TRIED = new Set(lived.body.flatMap((r) => (r.do === 'gulp' ? ['e ' + r.b] : r.under || (r.deep !== undefined && r.pose === 'lie') ? ['u ' + r.b] : r.over ? ['o ' + r.b] : [])));
   for (const r of lived.body) if (r.deep !== undefined && r.pose === 'lie' && !r.no) RUNS.set(`u ${r.b}`, r.runs ?? 1);
   const SPAN = {};
   for (const r of lived.body) {
     if (r.no || !r.l.length) continue;
     if (r.deep !== undefined || r.heal) continue;
-    const k = r.hit ? 'b' : r.pose ? 'p' : r.brink ? 'x' : r.gap !== undefined ? 'n' : r.under ? 'u' : r.over ? 'o' : r.worn ? 'c' : r.do === 'gulp' ? 'e' : 's';
+    const k = r.hit ? 'b' : r.damp ? 'q' : r.pose ? 'p' : r.brink ? 'x' : r.gap !== undefined ? 'n' : r.under ? 'u' : r.over ? 'o' : r.worn ? 'c' : r.do === 'gulp' ? 'e' : 's';
     SPAN[k] = Math.max(SPAN[k] ?? 0, k === 's' || k === 'b' ? 1 : k === 'e' ? r.n : r.l[0].for / HOUR);
   }
   const NEAR = new Map([...BY].map(([i, L]) => [i, L.filter((o) => o.gap > 0).sort((a, b) => a.gap - b.gap)]).filter(([, L]) => L.length)),
@@ -432,6 +437,8 @@ export const make = (C, raw) => {
     turns: (i, how, d = 0) => ((b) => TURN.get(`${how} ${b}${how === 'n' ? ' ' + bandOf(b, d) : ''}`) ?? [])(of(i).base),
     // 그 속에 d(m) 깊이로 그 자세로 들어가 있을 때 한 시간에 얼마씩. 재 본 적 없으면 null
     sunk: (i, pose, d) => sunk(of(i).base, pose, d),
+    // 그 깊이에서 느낌마다 달라지다 멎기까지 몇 분
+    sinks: (i, pose, d) => (SUNK.get(of(i).base) ?? []).find((o) => o.pose === pose && o.deep === d)?.til ?? {},
     // 그 자세로 들어가 본 깊이들(m)
     deeps: (i, pose) => (SUNK.get(of(i).base) ?? []).filter((o) => o.pose === pose).map((o) => o.deep).sort((a, b) => a - b),
     // 해 보니 된 몫 0 ~ 1. 해 본 적 없으면 null. i 가 null 이면 여태 해 본 여느 것이 된 몫. how e 삼키기 · u 깔고 눕기 · o 덮고 눕기
@@ -493,6 +500,8 @@ export const make = (C, raw) => {
     // 아무것도 없을 때의 몸. 한 시간에 얼마씩
     bare: (pose, sky) => BARE.get(pose + ' ' + named(sky)) ?? (pose === 'go' ? (BARE.get('stand ' + named(sky)) ?? {}) : {}),
     // 느낌 g 가 끝까지 가 있을 때 한 시간에 더 앓고 다치는 만큼
+    // 다 젖은 몸으로 그 자세로 있으면 마른 몸보다 한 시간에(e). 느낌마다 그만큼 달라지고 멎기까지 몇 분(til). 재 본 적 없으면 null
+    damp: (pose) => DAMP.get(pose) ?? null,
     brink: (g) => BRINK.get(g) ?? null,
     // 삼켜 보거나 깔고 덮어 본 것인가. 닮은 것에 비춰 아는 것이면 그 닮은 것을 두고
     tried: (k, i) => TRIED.has(k + ' ' + of(i).base),

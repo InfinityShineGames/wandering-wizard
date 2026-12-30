@@ -114,6 +114,8 @@ export const make = (C, M, X) => {
   };
   /* 그 하늘 하나에서 */
   const naked = (m, pose, i) => mine(m, 'p ' + pose + ' ' + i, () => A.bare(pose, i)) ?? {};
+  /* 젖은 몸으로 그 자세로 있으면 마른 몸보다 한 시간에 */
+  const soggy = (m, pose) => kept2(m, 'q', pose, () => later(m, 'q ' + pose, belief(m, 'q ' + pose) ?? {}), 'lies');
   /* 깔고 · 덮고 누우면 한 시간에 */
   const laidOn = (m, i, how) => kept2(m, how, i, () => held(m, i, how[0] + ' ' + A.same(i), (b) => laidOn(m, b, how), () => A.laid(i, how)), 'lies');
   /* 그 속에 그 자세로 d(m) 들어가 있는 것은 겪은 깊이 가운데 무엇을 얼마나 하는 것인가 [[열쇠, 몫], …]. 겪은 두 깊이의 사이는 둘로 나누고, 가장 얕은 것보다 얕으면 그만큼 덜 한 것이다. 내다볼 때도 덕을 돌릴 때도 이 몫이다 */
@@ -293,7 +295,7 @@ export const make = (C, M, X) => {
   const belief = (m, key) => {
     const [k, a, b, q] = key.split(' ');
     /* 겪어 본 것이 아닌 모습의 열쇠에는 그 모습이라 다른 만큼만 있다. 닮은 몫은 겪은 것의 열쇠가 진다(shares) */ if (shares(m, key).length > 1) return m.know[key] ?? null;
-    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'b' ? struck(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? (q === undefined ? laidOn(m, +a, 'under') : soaked(m, +a, b, +q)) : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
+    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'b' ? struck(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? (q === undefined ? laidOn(m, +a, 'under') : soaked(m, +a, b, +q)) : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 'q' ? mine(m, key, () => A.damp(a)?.e) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
-  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, kept2, keys, row, rowOf, pull, bare, laidOn, steeped, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, breadth, bareLate, fresh, shares, struck, fast };
+  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, kept2, keys, row, rowOf, pull, bare, soggy, laidOn, steeped, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, breadth, bareLate, fresh, shares, struck, fast };
 };

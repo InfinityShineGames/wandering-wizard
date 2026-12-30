@@ -22,7 +22,7 @@ const read = (n) => (fs.existsSync(new URL(n, D)) ? JSON.parse(fs.readFileSync(n
   save = (n, v) => { fs.writeFileSync(new URL(n + '.tmp' + process.pid, D), JSON.stringify(v)); fs.renameSync(new URL(n + '.tmp' + process.pid, D), new URL(n, D)); };
 // 한 줄이 어떤 겪음인가. 몸의 줄이 아니거나 이 느낌과 닿지 않는 것은 null
 const keyOf = (r, look) => {
-  if (r.no || r.heal || r.do === 'part' || r.brink || r.hit) return null;
+  if (r.no || r.damp || r.heal || r.do === 'part' || r.brink || r.hit) return null;
   if (r.b === undefined) return r.pose ? ['pose', r.pose, r.sky] : null;
   const like = look[r.b].like;
   if (r.worn) return ['worn', like];

@@ -161,6 +161,7 @@ export const make = (C, M, X, R) => {
     /* 몸에 걸친 것은 늘 입던 것에서 얼마나 더하고 덜한지로 센다 */ const c = (k, n) => ((x) => (x ? L.set(k, x) : L.delete(k)))((L.get(k) ?? 0) + n);
     for (const s of me.hands === m.self.hands ? borne(m) : carried(m, me)) s.on ? c('c ' + A.same(s.kin), 1) : by(s, 0);
     for (const i of usual) c('c ' + i, -1);
+    /* 젖은 만큼은 젖은 탓이다. 내다볼 때(ahead 의 rates)와 같다 */ if (sunk === null && me.wet > 0) L.set('q ' + (lain(m, me).under.length ? 'stand' : pose), me.wet);
     /* 물속을 걷는 것은 선 것과 같은 만큼 잠긴다 */ if (sunk !== null) for (const [k, w] of steeped(sunk, pose === 'go' ? 'stand' : pose, C.land.deep(m, p[0], p[2]))) L.set(k, w);
     return [...sky(m, p).map(([i, w]) => ['p ' + pose + ' ' + i, w]), ...L, ...Object.keys(me.g).filter((g) => edge(me.g[g]) > 0.01).map((g) => ['x ' + g, edge(me.g[g])])];
   };

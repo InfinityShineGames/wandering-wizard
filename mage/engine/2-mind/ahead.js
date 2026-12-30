@@ -22,7 +22,7 @@ const /* 둘레 여덟 쪽 [cos, sin]. 바로 앞부터 좌우로 */ D = 0.70710
 export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D], [-1, 0]];
 export const make = (C, X, R, B) => {
   const A = C.lore;
-  const { bareLate, after, sky, akin, kept, kept2, keys, rowOf, pull, beside, clad, usual, gaps, reach, laidOn, steeped, belief, eats, bare, later, pool, flows, self, mean, lidded, onward, under, band } = R;
+  const { bareLate, after, sky, akin, kept, kept2, keys, rowOf, pull, beside, clad, usual, gaps, reach, laidOn, soggy, steeped, belief, eats, bare, later, pool, flows, self, mean, lidded, onward, under, band } = R;
   const { all, things, wide, over, N, laid, shut, minus, borne, size, boxes, dim, watch, felt, between, off, lain } = B;
   const walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE);
   /* 다시 자기까지 남은 분: 어두워질 때까지 */
@@ -231,7 +231,8 @@ export const make = (C, X, R, B) => {
     }
     return null;
   };
-  const LAG = new WeakMap(),
+  const /* 있기 시작하고 얼마 안에 다 달라지고 멎는 것 [[몇째 느낌, 모두 얼마, 몇 분], …] */ SOON = new WeakMap(),
+    LAG = new WeakMap(),
     /* 분마다 달라지는 만큼을 수열로 한 것. 앞자리는 ALL_G 의 차례다 */ ROW = new WeakMap();
   /* 표의 줄 하나가 p 에 있는 몸에 미치면 그 사이의 틈(m). 안 미치면 -1 */
   const touch = ({ t, far }, p) => {
@@ -244,10 +245,17 @@ export const make = (C, X, R, B) => {
     const r = rowOf(m, o);
     for (let j = 0; j < E.length; j++) E[j] += r[j] * w;
   };
+  /* 새로 가 있을 데서 e 를 w 만큼: 겪은 동안(til 분)에 다 달라지고 멎는다 */
+  const onset = (m, soon, e, w, til) => {
+    for (const [j, v] of rowOf(m, e).entries()) if (v) soon.push([j, v * w, Math.max(1, til?.[keys(m).K[j]] ?? 60)]);
+  };
   /* 물 i 속에 그 자세로 d 깊이로 들어가 있으면 한 시간에 */
-  const soak = (m, E, i, pose, d, Q) => {
+  const soak = (m, E, i, pose, d, Q, soon) => {
     for (const [key, w] of steeped(i, pose, d)) {
-      add(m, E, kept2(m, 'in', key, () => later(m, key, belief(m, key) ?? {}), 'lies'), w);
+      const til = A.sinks(i, pose, +key.split(' ')[3]),
+        /* 겪은 빠르기는 멎을 때까지의 것이다. 한 시간에 그 동안만큼만 달라진다 */ e = kept2(m, 'in', key, () => Object.fromEntries(Object.entries(later(m, key, belief(m, key) ?? {})).map(([g, v]) => [g, (v * (til[g] ?? 60)) / 60])), 'lies');
+      if (soon) onset(m, soon, e, w, til);
+      else add(m, E, e, w);
       const l = Q && after(m, key);
       if (l) for (const [j, v] of rowOf(m, l).entries()) Q[j] += v * LATE * w;
     }
@@ -268,7 +276,7 @@ export const make = (C, X, R, B) => {
     return E;
   }, 'lies');
   // 거기 그 자세로 있으면 느낌마다 분마다 얼마나 달라지나. raw 면 한 시간에 얼마인지 수열 그대로(위에 덮는 것을 마저 보탤 것이다)
-  const rates = (m, T, p, pose, sk, { bed, wrap, extra, free, shed, don, raw } = {}) => {
+  const rates = (m, T, p, pose, sk, { bed, wrap, extra, free, shed, don, raw, dry } = {}) => {
     const E = rowOf(m, bare(m, pose, sk)).slice(),
       lids = pose === 'lie' && wrap ? [wrap].flat() : [],
       sunk = bed ? null : pool(m, p),
@@ -301,7 +309,12 @@ export const make = (C, X, R, B) => {
     if (don) add(m, E, clad(m, don.kin));
     for (const i of usual) add(m, E, kept2(m, 'unclad', i, () => Object.fromEntries(Object.entries(clad(m, i) ?? {}).map(([g, x]) => [g, -x])), 'lies'));
     if (extra) by(extra.kin, off(extra.s, p));
-    /* 물속이면 그 자세로 그 깊이에 들어가 있는 것이다 */ if (sunk !== null) soak(m, E, sunk, pose, C.land.deep(m, p[0], p[2]), Q);
+    /* 젖은 몸은 젖은 만큼 더 식고 닿은 땅의 것이 묻는다. 무엇을 깔았으면 땅에 안 닿아 선 것과 같다. 물속의 줄에는 젖은 것이 벌써 들어 있다 */ const base = bed ? 'stand' : pose,
+      wet = sunk !== null || dry ? 0 : (m.self.wet ?? 0),
+      /* 새로 가 있을 데면 겪은 동안에 다 달라지고 멎는다(흙은 닿자마자 묻고 때는 두 분에 다 진다). 벌써 그러고 있으면 남은 만큼을 모르니 고르게 친다 */ soon = p !== m.self.p || pose !== m.self.pose ? [] : null;
+    /* 물속이면 그 자세로 그 깊이에 들어가 있는 것이다 */ if (sunk !== null) soak(m, E, sunk, pose, C.land.deep(m, p[0], p[2]), Q, soon);
+    if (wet && !soon) add(m, E, soggy(m, base), wet);
+    else if (wet) onset(m, soon, soggy(m, base), wet, A.damp(base)?.til);
     if (pose === 'lie') {
       if (bed) on(bed.kin, 'under');
       /* 덮은 것은 몸에 닿아 있다. 있던 데에는 없다. 담긴 채 가져다 덮으면 담긴 것도 닿는다 */ for (const w of lids) {
@@ -321,6 +334,7 @@ export const make = (C, X, R, B) => {
     }
     ROW.set(e, E);
     LAG.set(e, some ? Q : null);
+    if (soon?.length) SOON.set(e, soon);
     return e;
   };
   // 그 데에 있으면 코에 오는 것이 타고나기를 얼마나 끌리거나 역한가(-1 ~ 1). 진한 것일수록 멀리 온다. 눈앞에서 난 것도, 전에 맡아 둔 것도 같다
@@ -593,10 +607,13 @@ export const make = (C, X, R, B) => {
       /* 거기 그렇게 n 분을 at 분 뒤부터 있으면 [[느낌마다 분마다(ALL_G 차례), 몇 분, 떠난 뒤에 마저 올 만큼(맨 끝에만)], …]. 하늘은 겪은 날들에서 그 시각의 지금 같은 하늘 뒤에 이어지던 대로다. e 지금 하늘에서의 빠르기 */ lasting = (q, pose, e, at, n) => {
         const lid = lidded(m, q),
           late = LAG.get(e),
+          soon = SOON.get(e) ?? [],
+          ends = soon.map((o) => at + o[2]),
           E = ROW.get(e),
           L = [];
+        const cuts = ends.length ? [...CUTS, ...ends].sort((x, y) => x - y) : CUTS;
         for (let a = at, k = 0; a < at + n - 1e-9; k++) {
-          const b = Math.min(at + n, Math.max(a + 1e-9, CUTS[k] ?? Infinity));
+          const b = Math.min(at + n, Math.max(a + 1e-9, cuts[k] ?? Infinity));
           if (b > a + 1e-8) {
             const t = (a + b) / 120,
               h = Math.floor(t),
@@ -612,6 +629,7 @@ export const make = (C, X, R, B) => {
               if (D) v += (D[i] * d) / (LATE * 60);
               r[i] = v;
             }
+            for (const [i, v, til] of soon) r[i] += (v * Math.max(0, Math.min(b, at + til) - a)) / til / (b - a);
             L.push([r, b - a]);
           }
           a = b;
@@ -626,12 +644,13 @@ export const make = (C, X, R, B) => {
       here = (at, n) => lasting(p, AS.pose, AS.e, at, n),
       /* 그 데에 서 있으면 느낌이 분마다 얼마나 달라지나. 여기와 다를 것이 없는 데면 여기의 것 그대로다 */ same = (a, b) => ((K) => K.every((g) => Math.abs((a?.[g] ?? 0) - (b?.[g] ?? 0)) < 1e-12))([...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])]),
       at = (q) => once(m, 'at ' + q.map((v) => Math.round(v * 20)).join(), () => ((e) => (same(e, R0) && same(LAG.get(e), LAG.get(R0)) && lidded(m, q) === lidded(m, p) ? R0 : e))(rates(m, T, q, 'stand', sky(m, q))));
-    /* 몸에 지닌 것이 어디서나 하는 만큼 */ const worn = () => once(m, 'dressed', () => ((e, b) => Float64Array.from(ALL_G, (_, i) => e[i] - b[i] / 60))(ROW.get(rates(m, [], p, 'stand', sk)), rowOf(m, bare(m, 'stand', sk))));
+    /* 몸에 지닌 것이 어디서나 하는 만큼 */ const worn = () => once(m, 'dressed', () => ((e, b) => Float64Array.from(ALL_G, (_, i) => e[i] - b[i] / 60))(ROW.get(rates(m, [], p, 'stand', sk, { dry: 1 })), rowOf(m, bare(m, 'stand', sk))));
     /* 거기 그렇게 있으면 분마다 얼마나 달라질 것 같은가(ALL_G 차례). 떠올리게 한 것(own) 하나만 치고, 곁에 딴것은 없는 줄로 친 어림이다. now 지금 여기 이대로는 */ const guess = (pose, own) => once(m, 'guess ' + pose + own, () => {
         const lid = own.startsWith('lid') || own.includes(',lid'),
           b = rowOf(m, bare(m, pose, lid ? under(m, sk) : sk)),
-          h = own ? hint(m, own) : null;
-        return Float64Array.from(ALL_G, (_, i) => (b[i] + (h ? h[i] : 0)) / 60 + worn()[i]);
+          h = own ? hint(m, own) : null,
+          /* 깔 것이나 물이 아니면 젖은 몸이 땅에 닿는다 */ w = m.self.wet > 0 && !own.startsWith('u ') ? rowOf(m, soggy(m, pose)) : null;
+        return Float64Array.from(ALL_G, (_, i) => (b[i] + (w ? w[i] * m.self.wet : 0) + (h ? h[i] : 0)) / 60 + worn()[i]);
       }),
       now = ROW.get(AS.e);
     return { G, p, T, sk, r0, F, ALL_G, cap, S, R0, AS, here, lasting, at, guess, now };

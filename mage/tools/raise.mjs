@@ -124,6 +124,7 @@ export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸
     [me ? null : a, b].filter(Boolean).forEach((o, i) => {
       if (o.fire) own.fire.do.light({ ...o.fire, k: on ? T.worn(w.k(1))[0].k : I[me && !i ? 0 : i], t: t0, from: 0 });
     });
+    /* 다 젖은 몸 */ if (a.wet) own.things.do.turn(w.k(1), { wet: a.wet });
     if (a.hurt) own.bodies.do.hurt(w.k(1), 'arm', a.hurt);
     /* 그 빠르기로 몸에 와 부딪힌다 */ if (put.hit) ((o) => sub.submit([['things.move', o.k, o.n, o.at, { way: [o.at.p, o.at.p], from: t0, v: 0, end: t0 + 1, q: [0, 0, 0, 1], falls: 1, go: { v: [-put.hit, 0, 0], w: [0, 0, 0] } }]]))(T.of(I[0]));
     if (a.gasp) own.bodies.do.gasp(w.k(1), a.gasp, t0, 0);
@@ -302,7 +303,12 @@ export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸
     }
     return out;
   };
-  return { K, B, IN, WEAR, folk, heavens, size, groups, trial, tell, crest, turn, hand, soaks };
+  // 다 젖은 맨몸으로 그 자세로 한 시간 있으면 마른 맨몸과 무엇이 얼마나 다른가
+  const damp = (pose, air, a) => {
+    const o = { air, sec: HOUR, ...(pose === 'go' ? { does: Array.from({ length: 900 }, (_, i) => ({ act: { do: 'go', path: [[i % 2 ? -6 : 6, 0, 0]] } })) } : { pose }) };
+    return tell(trial({ ...o, a: { ...a, clad: [] } }), trial({ ...o, a: { ...a, clad: [], wet: 1 } }), HOUR, 0, true);
+  };
+  return { K, B, IN, WEAR, folk, heavens, damp, size, groups, trial, tell, crest, turn, hand, soaks };
 };
 // 여러 날을 산 것을 겪은 하늘 몇으로 줄인다. 하늘의 칸마다의 무게는 그 칸이 다를 때 몸에 얼마나 다르더라에서 센다(weigh)
 // 가장 다른 것끼리 골라 놓고 저마다 가까운 데에 모은다. { skies [{ sky, runs 몇 시간 }], weigh, days 살아 본 날들의 시간마다 몇째 하늘, body 맨몸의 줄, near 하늘마다 가장 그 하늘다운 때 }
@@ -640,6 +646,7 @@ export const work = (Q, S, A, near) => {
         /* 숨은 트이면 몇 초에 풀린다 */ for (const [g, x, sec, step] of [['sick', { body: { sick: 50 } }, 2 * HOUR, 600], ['hurt', { hurt: 50 }, 2 * HOUR, 600], ...(pose === 'go' ? [] : [['breath', { gasp: 50 }, 60, 5]])])
           out.push({ x: { heal: g, pose, sky }, l: R.tell(null, R.trial({ a: { like: 'me', ...x }, air: { ...air, seed: air.seed + n }, ...(pose === 'go' ? { does: WALK } : { pose }), sec, step }), sec).filter((r) => r.what === g) });
     });
+    /* 다 젖은 맨몸으로. 견줄 것은 마른 맨몸이다 */ for (const pose of POSES) out.push({ x: { pose, damp: 1 }, l: R.damp(pose, A.day(n), me(n)) });
     /* 끝까지 간 느낌이 무엇을 하는지는 우연이 크다. 한 번에 여덟 판씩 */ for (const g in BODY)
       for (let k = 8 * n; k < 8 * n + 8; k++) {
         const o = { air: A.night(k), pose: 'sit', sec: 2 * HOUR },
