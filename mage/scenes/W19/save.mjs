@@ -26,7 +26,7 @@ export const save = ({ d = 2.4, far = 3, weak = 1, know = 1, pity = 0.5, dead, d
       ground: g,
       start: 10 * 3600,
       sky: { air: { day: air, night: air } },
-      force: { ...(weak || dead ? { 0: [[R]] } : {}), ...(alone ? { 1: [[R]] } : {}) },
+      force: { ...(weak || dead ? { 0: [[R]] } : {}), ...(alone ? { 1: [[R]] } : like !== undefined ? { 1: [[rest(3)]] } : {}) },
       more: { kinds: Object.fromEntries(NAMES.map((k) => [k, K.kinds[k]])), truth: B.kinds, top: { dung: '뒷거름', urine: '오줌', people: [him, me] }, known: { lived: raw, faces: know ? [0, 1].map((i) => ({ name: '가' + i, home: 0, sex: 'm', age: 30 })) : [], places: [{ p: [-5, 0, 0], r: 1.5 }] } },
     }),
     b = (k) => w.own.bodies.read.of(w.k(k)),
