@@ -2,7 +2,7 @@
 // @kind 까닭을 뒤집은 짝: 알갱이의 크기, 물기, 언 만큼, 붙은 힘만 바꾼다. 까닭마다 열 배(10)와 십분의 일(0.1)을 다 돌린다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { yard, live } from './yard.js';
+import { yard, live, one } from './yard.js';
 import { make as tip } from '../2-law/tip.js';
 export const mk = (kinds, first, o = {}, p = {}) => live(yard('sky', { kinds, first, ...o }), { plans: {}, ...p });
 const down = (L, say) => ok.ok(L.every((v, i) => !i || v <= L[i - 1] + 1e-9), say ?? `${L}`);
@@ -94,4 +94,28 @@ test('떨어져 멎을 때 솟아 넘치는 만큼은 끈끈함에서 나온다.
   /* 끈끈함만 바꾼 물: 0.001 · 0.1 · 1 · 10 · 1000 Pa·s */ const L = [1e-3, 0.1, 1, 10, 1e3].map((visc) => tilt('물', 4.6, 0, { fell: 1, visc }));
   ok.ok(L[0] > 0 && L.every((x, i) => !i || x <= L[i - 1]) && L[1] < L[0] && L[2] < L[1] && L[4] === 0, `${L}`);
   ok.equal(tilt('모래', 5, 0, { fell: 1 }), 0);
+});
+// 앞의 대야에 든 kind 를 열 초 삼키고 나서 배에 든 kg
+const gulps = (kind, { s = {}, d, kinds = {}, n = 1, n0 = 1 } = {}) => {
+  const at = { p: [0, 0, 0.5], like: kind },
+    w = mk({ 모래: sand(d ?? 5e-4), ...kinds }, [{ kind: '대야', at: { p: [0, 0, 0.5] } }, { kind, n: n0, at: { in: 0 }, s }], { people: [one(1, [0, 0, 0], { body: { hunger: 90, thirst: 90 } })] }, { plans: { 1: [[{ act: { do: 'gulp', what: at, n }, for: 10 }]] } });
+  w.run(11);
+  return w.T.gut(w.k(1)).filter((o) => o.kind === kind).reduce((a, o) => a + w.T.kg(o.k), 0);
+};
+test('삼키는 빠르기는 끈끈함에서, 삼킬 수 있나는 조각의 크기와 단단함에서 나온다', () => {
+  /* 물을 언 만큼 끈끈하게 한다: 끈끈함 0.001 · 0.036 · 1쯤 · 100쯤 */ const L = [0, 0.5, 0.581, 0.5982].map((x) => gulps('물', { s: { heat: x ? 0 : 20, thaw: -334000 * x } }));
+  ok.ok(L[0] > 0.5 && L[1] > 0.9 * L[0] && L[2] < 0.8 * L[1] && L[2] > 0.2 * L[1] && L[3] < 0.2 * L[0] && L[3] > 0, `${L}`);
+  /* 알갱이를 열 배(10)와 십분의 일(0.1)로: 잔 것은 씹어 넘기고 5cm 자갈은 못 넘긴다 */ const G = [0.1, 1, 10, 130].map((m) => gulps('모래', { d: 5e-4 * m }));
+  ok.ok(G[0] > 0 && Math.abs(G[1] - G[0]) < 1e-6 && G[2] > 0 && G[3] === 0, `${G}`);
+});
+test('한 손에 드는 무게는 그 사람의 힘에서 나온다: 힘을 열 배, 십분의 일로', () => {
+  /* 돌 하나를 쥐고 또 하나를 쥔다. 하나를 한 손에 들 수 있어야 둘을 든다 */ const two = (kg, strong) => {
+    const h = Math.cbrt(kg / 2500) / 2,
+      a = [[-0.3, 0, 0.4], [0.3, 0, 0.4]],
+      w = mk({ 덩이: [{ mat: '돌', parts: [{ block: [0, h, 0], h: [h, h, h] }] }, {}], 단: [{ mat: '나무', parts: [{ block: [0, 0.35, 0], h: [0.12, 0.35, 0.12] }] }, {}] }, a.flatMap((p) => [{ kind: '단', at: { p } }, { kind: '덩이', at: { p: [p[0], 0.7, p[2]] } }]), { people: [one(1, [0, 0, 0], { strong })] }, { plans: { 1: [a.map((p) => ({ act: { do: 'join', how: 'grip', what: { p: [p[0], 0.7, p[2]], like: '덩이' }, n: 1 }, for: 3 }))] } });
+    w.run(12);
+    return w.T.held(w.k(1)).reduce((s, o) => s + o.n, 0);
+  };
+  ok.deepEqual([1.2, 12, 120].map((strong) => two(6, strong)), [0, 2, 2]);
+  ok.deepEqual([12, 24].map((strong) => two(12, strong)), [1, 2]);
 });

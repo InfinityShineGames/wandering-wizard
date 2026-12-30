@@ -4,16 +4,16 @@ import { spin } from '../0-kernel/shape.js';
 import { PINCH } from '../0-kernel/arm.js';
 import { toils } from '../0-kernel/toil.js';
 export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.held', 'things.load', 'things.span', 'things.form', 'bodies.of', 'bodies.all', 'time.now', 'from.find', 'from.grasp', 'from.tied', 'from.palm', 'from.turns'], submit: ['things.grip', 'bodies.feel', 'bodies.need'] };
-// 손 하나가 감싸는 부피(m³) · 한 손으로 드는 무게(kg) · 두 손이 필요한 크기(m). 잠정
+// 손 하나가 감싸는 부피(m³) · 두 손의 힘 가운데 한 손이 드는 몫 · 두 손이 필요한 크기(키의 몫. 팔 하나의 길이쯤). 잠정
 const FIST = 0.009,
-  ONE = 9,
-  BIG = 0.55;
+  ONE = 0.22,
+  BIG = 0.324;
 export const make = (read, submit, truth) => {
   const { things, bodies, time, from } = read;
-  const hands = (k, n) => {
+  const hands = (who, k, n) => {
     const f = things.form(k),
       o = things.of(k);
-    return f.wide > BIG || (things.load(k) / o.n) * n > ONE ? 2 : 1;
+    return f.wide > BIG * bodies.of(who).tall || (things.load(k) / o.n) * n > ONE * from.grasp(who) ? 2 : 1;
   };
   // 이 사람이 딛거나 앉아 있는 것들
   const under = (who) => {
@@ -26,7 +26,7 @@ export const make = (read, submit, truth) => {
     /* 줄기에 붙은 낟알과 물속의 물고기는 집어서는 안 온다. 베거나 그물로 훑어야 떨어진다 */ if (from.turns.clings(k)) return 0;
     /* 저를 받치는 것을 당기면 저도 함께 눌린다. 제 몸을 제가 들 수는 없다 */ if (under(who).includes(k)) return 0;
     const H = things.held(who).filter((o) => o.k !== k),
-      free = 2 - H.reduce((s, o) => s + hands(o.k, o.n), 0),
+      free = 2 - H.reduce((s, o) => s + hands(who, o.k, o.n), 0),
       f = things.form(k),
       /* 위에 얹힌 것과 담긴 것까지 함께 들린다 */ each = things.load(k) / things.of(k).n,
       most = from.grasp(who);
@@ -37,7 +37,7 @@ export const make = (read, submit, truth) => {
     const size = f.parts.reduce((s, _, i) => s + 8 * f.boxes[i].h[0] * f.boxes[i].h[1] * f.boxes[i].h[2], 0),
       /* 같은 것을 쥔 손에는 더 쥘 수 있다 */ n = has ? Math.floor((FIST * (free + 1)) / size) - has : Math.max(1, Math.floor((FIST * free) / size));
     /* 남이 들고 있는 것은 거드는 만큼 가벼워진다 */ const left = each - (things.of(k).at.hand ?? []).reduce((s, h) => s + from.grasp(h), 0);
-    return hands(k, 1) > free || Math.max(0, left) > most ? 0 : Math.max(0, Math.min(n, Math.max(1, Math.floor((free > 1 ? most : ONE) / each))));
+    return hands(who, k, 1) > free || Math.max(0, left) > most ? 0 : Math.max(0, Math.min(n, Math.max(1, Math.floor((free > 1 ? most : ONE * most) / each))));
   };
   // 혼자서는 무겁지만 두 손이 비어 있고 매여 있지도 않은가. 함께 들 수 있는 것이다
   const heavy = (who, k) => {

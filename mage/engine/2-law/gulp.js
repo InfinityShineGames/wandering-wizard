@@ -1,36 +1,36 @@
 // 삼키기. 입에 넣은 것이 몸속으로 간다. 끊기면 그때까지 삼킨 만큼은 몸속에 있다. 배가 부른지는 몸속에 든 것이 정한다
 // 온전한 것은 제 손에 있거나 입이 닿아야 하고, 한입에 들어가거나 베어 물 수 있어야 한다. 배가 차면 더 안 들어간다
-import { bowOf, eyeOf, spans } from '../0-kernel/arm.js';
+import { bowOf, eyeOf, PINCH, spans } from '../0-kernel/arm.js';
 import { bellyOf } from '../0-kernel/body.js';
 import { TEETH } from '../0-kernel/stuff.js';
 import { clasp } from '../1-world/2-from/pushes.js';
-export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.still', 'things.form', 'things.firm', 'things.kg', 'things.dry', 'things.fed', 'things.lump', 'bodies.of', 'time.now', 'from.find', 'from.pool', 'from.others', 'from.pushes'], submit: ['things.move', 'things.gain', 'ground.pour'] };
+export const needs = { read: ['things.of', 'things.at', 'things.pose', 'things.still', 'things.form', 'things.firm', 'things.visc', 'things.span', 'things.kg', 'things.dry', 'things.fed', 'things.lump', 'bodies.of', 'time.now', 'from.find', 'from.pool', 'from.others', 'from.pushes'], submit: ['things.move', 'things.gain', 'ground.pour'] };
 // 씹어 삼키는 빠르기 kg/s: 빵 0.34kg을 2분에. 마시는 빠르기: 0.25L를 4초에. 지금 엔진의 값
-// 흐르는 것도 낟알과 죽은 씹는다. 이보다 무른 것(Pa)만 그대로 넘어간다. 잠정
+// 묽은 것은 흘러 넘어가고, 끈끈할수록(Pa·s) 느려져 끝에는 씹는 만큼이 된다. THICK 에서 반이다. 잠정
 const CHEW = 0.34 / 120,
   SIP = 0.0625,
-  LOOSE = 1e4,
+  THICK = 1,
   /* 입이 닿는 거리 · 한입에 들어가는 크기(m). 잠정 */ MOUTH = 0.35,
   BITE = 0.05;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, from } = read;
   const rate = (k) => {
-    const f = things.form(k);
-    return f.flows ? (things.firm(k) < LOOSE ? SIP : CHEW) : CHEW / (things.kg(k) / things.of(k).n);
+    const v = things.visc(k),
+      chew = CHEW / (things.kg(k) / things.of(k).n);
+    return v === undefined ? chew : Math.max(chew, SIP / (1 + v / THICK));
   };
   // 배의 빈 데(L)
   const left = (who) => Math.max(0, bellyOf(things.dry(who)) - things.fed(who));
   // 이것을 입에 넣을 수 있나
   const can = (who, k, p) => {
-    const f = things.form(k),
-      o = things.of(k);
-    if (f.flows) {
-      /* 땅에 놓인 그릇의 것은 손으로 뜨고, 제가 든 그릇은 입에 댄다. 남이 들거나 진 것은 입이 닿아야 한다 */ let i = k;
+    const o = things.of(k);
+    if (things.span(k) < PINCH) {
+      /* 하나씩 못 집을 만큼 잔 것은 움켜 먹는다. 땅에 놓인 그릇의 것은 손으로 뜨고, 제가 든 그릇은 입에 댄다. 남이 들거나 진 것은 입이 닿아야 한다 */ let i = k;
       while (things.of(i).at.in !== undefined) i = things.of(i).at.in;
       if (things.still(i) || things.of(i).at.hand?.includes(who)) return true;
     }
     if (bodies.of(k)) return false; /* 산 몸은 통째로 한 몸이다. 깨무는 것은 힘의 일이다 */
-    if (!f.flows && f.wide > BITE && things.firm(k) > TEETH) return false;
+    if (things.span(k) > BITE && things.firm(k) > TEETH) return false;
     const t = time.now(),
       up = things.pose(who),
       e = eyeOf(things.at(who, t).p, up, bodies.of(who).tall);

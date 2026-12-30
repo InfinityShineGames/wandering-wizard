@@ -1,7 +1,7 @@
 // 몸이 산다. 60초마다 허기 · 목마름 · 졸림이 흐르고, 먹은 것이 삭고, 누워 쉬다 졸리면 잠든다. 추위와 젖음은 chill 과 wet 이 센다
 // 셋보다 많은 함수를 제출하는 까닭: 한 몸 안에서 함께 도는 일이라 떼면 같은 몸을 여러 번 훑는다
 export const needs = {
-  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'things.mix', 'things.own', 'things.damp', 'things.form', 'bodies.all', 'bodies.of', 'bodies.meat', 'time.now', 'from.see', 'from.under', 'from.flesh', 'from.blood', 'from.feels'],
+  read: ['things.of', 'things.at', 'things.pose', 'things.gut', 'things.apart', 'things.kg', 'things.dry', 'things.load', 'things.meal', 'things.mix', 'things.own', 'things.damp', 'things.form', 'bodies.all', 'bodies.of', 'bodies.meat', 'time.now', 'from.see', 'from.under', 'from.flesh', 'from.blood', 'from.feels'],
   submit: ['things.move', 'things.lose', 'things.gain', 'things.turn', 'bodies.need', 'bodies.heats', 'bodies.ail', 'bodies.sleep', 'bodies.sun', 'bodies.note'],
 };
 import { eyeOf } from '../0-kernel/arm.js';
@@ -90,7 +90,7 @@ export const make = (read, submit, truth) => {
             got.kcal += q.J / KCAL;
             sucked += dry;
           }
-          if (o.at.low === 2) down.push(...(things.form(o.k).flows ? [['things.move', o.k, o.n * Math.min(1, T / COLON), o.at, { gut: b.k, low: 1 }]] : slides(o, T / COLON, b.k, 1)));
+          if (o.at.low === 2) down.push(...((n) => (n > 0 ? [['things.move', o.k, n, o.at, { gut: b.k, low: 1 }]] : slides(o, T / COLON, b.k, 1)))(things.apart(o.k, o.n * Math.min(1, T / COLON))));
         }
         gut.unshift(...low, ...down);
         /* 서서 버티는 것과 진 짐, 손에 든 채 버티는 것. 걷고 치고 드는 데 드는 것은 그것을 하는 법칙이 저마다 센다 */ const stands = !sl && stood(b.k) && !things.of(b.k).at.back && !things.of(b.k).at.hand,
