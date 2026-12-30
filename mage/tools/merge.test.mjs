@@ -42,7 +42,7 @@ const green = () => JSON.parse(read(T, 'run/green.json')),
     git(X, 'merge', '--abort');
     must(git(X, 'checkout', '-qf', '-B', 'wip-X', from));
     fn();
-    if (card) must(tool(X, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다'));
+    if (card) must(tool(X, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다', '아무 물성도 안 읽는 장난감이다'));
     return save(X, '고침');
   },
   give = (c) => (must(git(T, 'fetch', '-q', X, 'wip-X')), tool(T, 'merge', 'X', c)),
@@ -220,7 +220,7 @@ test('긴 시험이 묵으면 다음 합침이 막히고, 장부에 없는 것�
 test('녹색이 아닌 엔진이나 장부는 줄기에 못 올린다', () => {
   const was = at(T);
   edit(T, 'engine/2-law/toy.js', (s) => s + '// 바로 고침\n');
-  must(tool(T, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다'));
+  must(tool(T, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다', '아무 물성도 안 읽는 장난감이다'));
   save(T, '바로 고침');
   blocked(git(T, 'push', '-q', 'origin', 'wip-mind'), /합치는 문을 안 지났다/);
   blocked(git(T, 'push', '-q', 'origin', 'HEAD:main'), /./);
