@@ -12,6 +12,7 @@ while (S.min < +N && Date.now() - t0 < wall * 1000) {
   try { w.run(60); } catch (e) { S.dead = 'ㅁ 섬 ' + e.message.slice(0, 600) + ' ' + (e.stack ?? '').split('\n').slice(1, 5).join(' '); break; }
   S.min++; S.cpu += (process.cpuUsage().user - c) / 1e6;
   if (S.min % 5 === 0) S.rows.push(row());
+  /* 서면 그 앞 분에서 본다 */ S.saved = w.save(); fs.writeFileSync(file, JSON.stringify(S));
 }
 if (!S.dead) S.saved = w.save(); 
 S.state = w.save().minds.map(([, m]) => { const g = m.self?.g ?? {}; return [Math.round(g.hunger ?? 0), Math.round(g.thirst ?? 0), m.eerie ?? 0, m.doing?.what].join('/'); });

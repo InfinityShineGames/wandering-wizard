@@ -279,7 +279,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
         for (let j = things.of(i).at.on; j !== undefined; j = things.of(j).at.on) L.push(j);
         return L;
       },
-      [a, ...rest] = X.map(up),
+      /* 저에게서 잰 것으로 저를 잴 수는 없다: 자루에 걸쳐 누운 사람에게 그 자루가 도로 기댄 때 */ [a = [], ...rest] = X.map(up).filter((L) => !L.includes(k)),
       base = a.find((i) => rest.every((L) => L.includes(i)));
     /* 땅에도 닿았으면, 무게중심이 그 위에 있을 때만 그것에 얹힌 것이다: 화로에 걸친 장작은 화로의 것이고, 돌에 한 끝만 걸친 통나무는 땅의 것이다 */ if (base !== undefined && U.includes(0)) {
       const d = spin(q ?? [0, 0, 0, 1], inner(k).c),

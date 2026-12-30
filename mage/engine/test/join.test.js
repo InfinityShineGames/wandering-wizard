@@ -341,3 +341,15 @@ test('처음부터 허공에 놓인 것도 떨어진다. 밑에 받치는 것이
   const hurt = (k) => Object.values(d.own.bodies.read.of(d.k(k)).wounds).reduce((s, v) => s + v, 0);
   ok.ok(hurt(1) > 1 && hurt(2) === 0, [hurt(1), hurt(2)].join());
 });
+test('저에게서 잰 몸에 도로 기댄 짐은 그 몸에서 잰 것으로 적히지 않는다. 땅에서 잰 몸에 얹힌 짐은 그 몸에서 잰다', () => {
+  const run = (rides) => {
+    const w = world([man(1, [0, 0, 0], { at: { pose: 'lie' } })], [{ kind: '짐', at: { p: [0, 0.28, 0] } }], { 1: [[rest(99)]] }, { more: { kinds: { 짐: { mat: '돌', parts: [{ block: [0, 0.1, 0], h: [0.15, 0.1, 0.15], fill: 0.2 }] } }, mats: { 돌: { dens: 2500 } } } }),
+      k = w.T.all().find((o) => o.kind === '짐').k,
+      me = w.k(1),
+      a = w.T.at(k, 0),
+      b = w.T.at(me, 0);
+    if (rides) w.bench.sub.submit([['things.move', me, 1, w.T.of(me).at, w.T.seat(k, b.p, b.q, 0)]]);
+    return w.bench.from.seat(k, a.p, a.q).on === me;
+  };
+  ok.deepEqual([run(0), run(1)], [true, false]);
+});
