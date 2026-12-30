@@ -30,11 +30,18 @@ const { airs, make, states, work } = await import('./raise.mjs');
 const { apart, many, rough } = await import('../engine/2-mind/lore.js');
 const D = at('../run/raise/cover/'), LIMIT = 1000 * parseInt(rest.find((x) => /^\d+초$/.test(x)) ?? '1000000초'), t0 = Date.now();
 fs.mkdirSync(D, { recursive: true });
-const read = (n) => (fs.existsSync(new URL(n, D)) ? JSON.parse(fs.readFileSync(new URL(n, D), 'utf8')) : undefined), save = (n, v) => { fs.writeFileSync(new URL(n + '.tmp', D), JSON.stringify(v)); fs.renameSync(new URL(n + '.tmp', D), new URL(n, D)); };
+const read = (n) => (fs.existsSync(new URL(n, D)) ? JSON.parse(fs.readFileSync(new URL(n, D), 'utf8')) : undefined), save = (n, v) => { const tmp = new URL(n + '.tmp' + process.pid, D); fs.writeFileSync(tmp, JSON.stringify(v)); fs.renameSync(tmp, new URL(n, D)); };
 const A = airs([0, 1, 2, 3].flatMap((i) => json(`../run/raise/re-dirt/h${i}.json`)));
 const data = FILES.map(([land, f]) => ({ land, d: json(f) }));
 // 연기가 나거나 벌겋던 모습이 있는 것들. 그 것들을 도구가 하듯 다시 겪어 불 있는 모습을 얻는다
-const R = new Map(), rig = (l) => R.get(l) ?? R.set(l, make(l)).get(l);
+/* 긴 판은 저마다 남긴다. 끊겨도 묶음의 도중부터 잇는다 */
+const R = new Map(), keep = (l, Q) => ({ ...Q, trial: (o) => {
+  const n = 'm' + sum(l + JSON.stringify(o)) + '.trial', had = read(n);
+  if (had) return Object.assign(had.T, had.x);
+  const t1 = Date.now(), T = Q.trial(o);
+  if (Date.now() - t1 > 1000) save(n, { T: [...T], x: Object.fromEntries(Object.entries(T).filter(([k]) => !/^\d+$/.test(k))) });
+  return T;
+} }), rig = (l) => R.get(l) ?? R.set(l, keep(l, make(l))).get(l);
 const JOBS = new Map();
 for (const { land, d } of data) for (const l of d.look) if (l.smell?.smoke || l.like === cover) { const g = rig(land).groups().find((q) => q.all.includes(l.like)); if (g && !JOBS.has(g.key)) JOBS.set(g.key, { land, g }); }
 const name = (k) => sum(k) + '.json';
