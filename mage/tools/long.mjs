@@ -16,27 +16,21 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { build } from '../engine/3-run/build.js';
 import { LAND_NAMES, load } from '../engine/0-land/load.js';
-import { base, chose, engine, put, read, slot, slotsOf, unzip } from './village.mjs';
+import { chose, engine, put, slot, slotsOf, unzip } from './village.mjs';
+import { BOX, file, lacks } from './longs.mjs';
 import { keyOf } from './whyread.mjs';
-const BOX = path.join(base, 'long'),
+const own = !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)),
+  read = (f, no) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : no),
   /* 이만큼(분)마다 저장한다 */ STEP = 10,
-  /* 검토를 띄우는 데 드는 시간. 사용자의 묶음이 세 번 이 안에서 섰다(12-29) */ NEED = 2,
-  MOST = 24,
-  file = (key) => path.join(BOX, key + '.json');
-// 그 커밋의 엔진으로 처음부터 이만큼을 못 산 땅들
-export const lacks = (at) => {
-  const had = read(file(keyOf(at)), {});
-  return LAND_NAMES.filter((n) => !(had[n]?.hours >= NEED));
-};
-export const need = NEED;
+  MOST = 24;
 // 커밋 안 한 엔진은 커밋의 지문을 못 쓴다
 const mark = () => (execFileSync('git', ['status', '--porcelain', '--', 'engine'], { cwd: fileURLToPath(new URL('../', import.meta.url)), encoding: 'utf8' }).split('\n').some((l) => l && !/\.test\.js$|\.md$/.test(l)) ? '커밋 안 함 ' + engine() : keyOf('HEAD')),
   add = (key, more) => put(file(key), JSON.stringify({ ...read(file(key), {}), ...more }, null, 1) + '\n'),
   up = (o, k, v = 1) => (o[k] = (o[k] ?? 0) + v),
   hm = (min) => `${Math.floor(min / 60)}시간 ${min % 60}분`;
 // 사람 하나에게서 세는 것. 저장에 함께 둔다: 이어 돌려도 이어서 센다
-const blank = () => ({ 고름: 0, 막힘: 0, 먹음: 0, 마심: 0, 잠: 0, 헛걸음: 0, 까닭: {}, 안됨: {}, same: ['', 0], most: ['', 0] });
-const line = (name, r) => `  ${name} 고름 ${r.고름} · 막힘 ${r.막힘} · 헛걸음 ${r.헛걸음} · 먹음 ${r.먹음} · 마심 ${r.마심} · 잠 ${r.잠.toFixed(1)}시간 · 되풀이 ${r.most[1]}번(${r.most[0]})${r.end ? ` · 끝 ${r.end}` : ''}`;
+const blank = () => ({ 고름: 0, 막힘: 0, 먹음: 0, 마심: 0, 잠: 0, 헛걸음: 0, 몸짓: 0, 까닭: {}, 안됨: {}, same: ['', 0], most: ['', 0] });
+const line = (name, r) => `  ${name} 고름 ${r.고름} · 쉬기 말고 한 몸짓 ${r.몸짓 ?? '?'} · 막힘 ${r.막힘} · 헛걸음 ${r.헛걸음} · 먹음 ${r.먹음} · 마심 ${r.마심} · 잠 ${r.잠.toFixed(1)}시간 · 되풀이 ${r.most[1]}번(${r.most[0]})${r.end ? ` · 끝 ${r.end}` : ''}`;
 /* 몸짓의 이름: 무엇을 어디에. 한 뼘 안쪽은 같은 데다 */ const deed = ({ act }) => {
   const p = act.to?.p ?? act.what?.p ?? act.at ?? act.path?.at(-1);
   return [act.how ?? act.pose ?? act.do, act.what?.like?.kind ?? act.what?.kind ?? '', Array.isArray(p) ? p.map((v) => Math.round(v * 5) / 5).join(',') : ''].filter(Boolean).join(' ');
@@ -52,6 +46,7 @@ const watch = (w, W, faces) => {
         const name = deed(d);
         if (d.do === 'gulp' && !d.no && d.sec > 2) d.act.what?.p ? r.마심++ : r.먹음++;
         if (d.do === 'go' && !d.cut && d.moved < 0.05) r.헛걸음++;
+        if (d.act.do !== 'rest') r.몸짓 = (r.몸짓 ?? 0) + 1;
         if (d.no) up(r.안됨, d.act.how ?? d.act.pose ?? d.do);
         r.same = r.same[0] === name ? [name, r.same[1] + 1] : [name, 1];
         if (r.same[1] > r.most[1]) r.most = r.same;
@@ -132,14 +127,14 @@ const one = (name, hours, { sec, fresh, back }) => {
   const L = Object.values(W.who),
     most = L.map((r) => r.most).sort((a, b) => b[1] - a[1])[0],
     sum = (k) => L.reduce((n, r) => n + r[k], 0),
-    rec = { hours: t / 60, 사람: L.length, 숨짐: L.filter((r) => r.end?.startsWith('숨짐')).length, 먹음: sum('먹음'), 마심: sum('마심'), 잠: +sum('잠').toFixed(1), 되풀이: most, '1분 ms': +(W.ms / t).toFixed(1) };
+    rec = { hours: t / 60, 사람: L.length, 숨짐: L.filter((r) => r.end?.startsWith('숨짐')).length, 몸짓: sum('몸짓'), 먹음: sum('먹음'), 마심: sum('마심'), 잠: +sum('잠').toFixed(1), 되풀이: most, '1분 ms': +(W.ms / t).toFixed(1) };
   console.log(`${name} ${hm(t)}을 서지 않고 갔다. 한 분에 ${rec['1분 ms']}ms\n${Object.entries(W.who).map(([n, r]) => line(n, r)).join('\n')}`);
   if (S.eras.length > 1) console.log(`  엔진이 ${S.eras.length}번 바뀌며 이은 것이라 적지 않는다. 처음부터: --new`);
   else if (!/^[0-9a-f]+$/.test(key)) console.log('  커밋 안 한 엔진이라 적지 않는다');
   else (add(key, { [name]: rec }), console.log(`  적었다: ${file(key)}`));
   return 0;
 };
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+if (own) {
   const A = process.argv.slice(2),
     take = (k) => ((i) => (i < 0 ? null : +A.splice(i, 2)[1]))(A.indexOf(k)),
     sec = take('--sec'),

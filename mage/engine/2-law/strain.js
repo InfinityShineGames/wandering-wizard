@@ -5,7 +5,7 @@ import { longOf } from '../0-kernel/cleave.js';
 import { solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.visc', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.lies', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.weighs', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.together', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.bound', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
+  read: ['things.of', 'things.visc', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.lies', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.hangs', 'from.group', 'from.weighs', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.together', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.bound', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -308,10 +308,15 @@ export const make = (read, submit, truth, known) => {
     const t = time.now(),
       S = new Set() /* 온 무리를 다시 셀 것 */,
       A = new Set() /* 저와 제 위의 것만 */,
+      N = new Set() /* 매달린 채 무게가 달라진 것 */,
       put = (k) => solidly(k) && S.add(k),
       stir = (k, d) => {
-        /* 담긴 것과 달린 것의 무게는 그것을 받치는 것까지 간다 */ let i = k;
-        while (i !== undefined && things.of(i) && !things.of(i).at.p) i = things.of(i).at.in ?? things.of(i).at.hung ?? things.of(i).at.twig;
+        /* 담긴 것과 매달린 것의 무게는 그것을 받치는 것까지 간다. 지나는 꼭지와 줄기와 못은 그 무게를 버텨야 한다 */ let i = k;
+        for (let h; i !== undefined && things.of(i); i = h ? h.to : things.of(i).at.in) {
+          h = from.hangs(i);
+          if (h) N.add(i);
+          else if (things.of(i).at.p) break;
+        }
         if (i !== undefined && solidly(i) && matters(i, d)) S.add(i);
       },
       around = (p, r) => {
@@ -342,9 +347,10 @@ export const make = (read, submit, truth, known) => {
         else if (!body) A.add(m.k);
         for (const i of new Set(from.touches(m.k).filter((x) => x.k && x.n[1] >= 0.5).map((x) => x.k))) stir(i, kg);
       }
-      if (o) for (const h of [o.at.in, o.at.hung, o.at.twig]) if (h !== undefined) stir(h, kg);
+      if (o && !o.at.p) stir(o.at.in, kg);
+      else if (o && from.hangs(m.k)) stir(m.k, kg);
       if (!a) continue;
-      for (const h of [a.in, a.hung, a.twig]) if (h !== undefined && things.of(h)) stir(h, -kg);
+      for (const h of [a.in, a.hung]) if (h !== undefined && things.of(h)) stir(h, -kg);
       /* 묶고 있던 끈이 타거나 끊겨 없어졌다 */ if (!o && a.hung !== undefined && things.of(a.hung) && joins.of(a.hung).some((j) => j.by.k === m.k)) put(a.hung);
       if (!a.p || a.hung !== undefined) continue;
       const b = a.on === undefined ? { p: [0, 0, 0], q: [0, 0, 0, 1] } : things.of(a.on) && things.at(a.on, t);
@@ -380,6 +386,13 @@ export const make = (read, submit, truth, known) => {
     }
     const H = names.has('blows.put') ? hits() : [];
     if (names.has('blows.put')) for (const b of blows.all()) put(b.on);
+    /* 실린 무게를 못 버티는 데에서 떨어져, 얹힌 것과 함께 간다 */ for (const k of [...N].sort((a, b) => a - b)) {
+      if (!things.of(k) || !things.still(k) || 9.8 * things.load(k) <= (from.hangs(k)?.N ?? Infinity)) continue;
+      const w = things.at(k, t);
+      tell(k, w.p, { how: 'snap' }, 0.2);
+      if (things.form(k).flows) submit([['things.move', k, things.of(k).n, things.of(k).at, { p: w.p, q: w.q }]], k);
+      else launch(k);
+    }
     const done = new Set();
     for (const [Q, up] of [
       [S, 0],

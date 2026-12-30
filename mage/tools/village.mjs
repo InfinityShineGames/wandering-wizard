@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { gate, late, main } from './pulse.mjs';
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
-  BASE = process.env.VILLAGE ?? path.join(root, 'run'),
+  base = process.env.VILLAGE ?? path.join(root, 'run'),
   src = path.join(root, 'engine'),
   HOUR = 60,
   DAY = 1440,
@@ -48,9 +48,8 @@ export const proofs = () => {
     kit = marks(T.filter((f) => !is(f)));
   return Object.fromEntries(T.filter(is).map((f) => [path.basename(f, '.test.js'), md5([E, kit, fs.readFileSync(f)])]));
 };
-export const TESTS = path.join(BASE, 'tests.json');
-export const base = BASE;
-export const read = (f, no) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : no);
+export const TESTS = path.join(base, 'tests.json');
+const read = (f, no) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : no);
 /* 쓰다 끊겨도 반만 적힌 것이 남지 않게 한다 */ export const put = (f, s) => {
   const part = `${f}.${process.pid}-${process.hrtime.bigint()}.part`;
   fs.mkdirSync(path.dirname(f), { recursive: true });

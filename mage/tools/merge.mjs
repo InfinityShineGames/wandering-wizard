@@ -44,7 +44,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
   'merge.test.mjs': ['merge.mjs', 'run.mjs', 'fails.mjs', 'mend.mjs', 'events.mjs', 'bars.mjs', 'merge.test.mjs', 'hooks/'],
   'less.test.mjs': ['less.mjs', 'less.test.mjs', 'merge.mjs', 'pulse.mjs', 'issues.mjs', 'count.mjs', 'hooks/'],
   'gate.mjs': ['laws.mjs', 'big.mjs', 'count.mjs', 'gate.mjs'],
-  'watch.test.mjs': ['pulse.mjs', 'issues.mjs', 'asks.mjs', 'life.mjs', 'shown.mjs', 'crew.mjs', 'revive.mjs', 'watch.test.mjs'],
+  'watch.test.mjs': ['pulse.mjs', 'issues.mjs', 'asks.mjs', 'life.mjs', 'shown.mjs', 'crew.mjs', 'revive.mjs', 'long.mjs', 'longs.mjs', 'watch.test.mjs'],
 };
 const clean = (() => {
     const { GIT_DIR, GIT_WORK_TREE, GIT_PREFIX, GIT_INDEX_FILE, ...env } = process.env;

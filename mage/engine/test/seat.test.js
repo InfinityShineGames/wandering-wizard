@@ -1,25 +1,65 @@
-// 얹힌 몸과 그 밑의 것. 달린 것은 몸을 받치지 못하고, 깔고 지고 담던 것이 없어지면 몸은 거기서 떨어져 나온다
+// 얹힌 것과 그 밑의 것. 매달린 것은 매단 데가 버티는 만큼 받치고, 깔고 지고 담던 것이 없어지면 몸은 거기서 떨어져 나온다
 import './line.js';
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { world, man, pose, rest, mats } from './kit.js';
-const lying = (y = 0) => [pose('lie', [0, y, 0], [0, 1]), rest(5000)],
-  up = [0, 0, 0, 1];
-test('줄기에 달린 송이 위에 누우면 땅에 눕는다. 같은 송이가 떨어져 땅에 놓여 있으면 그 위에 얹힌다. 줄기에 걸어 둔 것도 달린 것과 같다', () => {
-  const on = (put) => {
-    const w = world([man(1, [0, 0, 0.5])], [{ kind: '송이', at: { p: [3, 0, 0] } }, { kind: '받침', at: { p: [5, 0, 0] } }], { 1: [lying()] }, { more: { kinds: { 송이: { mat: '나무', parts: [{ block: [0, 0.05, 0], h: [0.3, 0.05, 0.9] }] } }, mats } }),
-      k = w.T.all().find((o) => o.kind === '송이').k;
-    w.bench.sub.submit([['things.move', k, 1, w.T.of(k).at, put(w.T.all().find((o) => o.kind === '받침').k)]], 0);
+import { world, man, pose, rest } from './kit.js';
+import { yard, live, one } from './yard.js';
+const lying = (y = 0) => [pose('lie', [0, y, 0], [0, 1]), rest(5000)];
+// 매달린 것 위에 kg 짜리를 얹는다. 매달린 채 버텼나
+const UP = [0, 0, 0, 1],
+  LEAN = [-0.707107, 0, 0, 0.707107];
+const tree = (r) => [{ mat: '생나무', parts: [{ rod: [[0, -0.945, 0], [0, 2, 0]], r: 0.112 }, { rod: [[0, 1.5, 0], [1.2, 1.5, 0]], r }] }, {}],
+  SEATS = { 들꽃: [{ twig: 0, p: [0, 0.12, 0] }, '꽃 포기'], 억새: [{ twig: 0, p: [0, 0, 0], q: LEAN }, '억새 포기'], 마: [{ twig: 0, p: [0, -0.18, 0] }, '마 덩굴'], 산열매: [{ twig: 0, p: [0.62, 1.7, 0] }, '열매나무'], 앉을널: [{ hung: 0, p: [0.8, 0.4, 0] }] };
+const hangs = (kind, { r = 0.05, kg = 1, people = [], plans = {} } = {}) => {
+  const [at, plant] = SEATS[kind],
+    host = kind === '산열매' ? '열매나무' : kind === '앉을널' ? '큰나무' : null,
+    V = kg / 2500 / 0.09;
+  return live(
+    yard('brook', {
+      people,
+      first: [...(host ? [{ kind: host, at: { p: [0, 0, 0] } }] : []), { kind, at }, { kind: '짐', at: { p: [4, 0, 4] } }],
+      plants: plant ? [{ kind: plant, p: [0, 0, 0], ...(host ? { of: 0 } : {}) }] : [],
+      kinds: { 큰나무: tree(r), 앉을널: [{ mat: '나무', parts: [{ block: [0, 0.02, 0], h: [0.25, 0.02, 0.2] }] }, {}], 짐: [{ mat: '돌', parts: [{ block: [0, V / 2, 0], h: [0.15, V / 2, 0.15] }] }, {}] },
+    }),
+    { plans },
+  );
+};
+const bears = (kind, kg, r) => {
+  const w = hangs(kind, { kg, r }),
+    [o] = w.all(kind),
+    [b] = w.all('짐'),
+    B = w.T.boxes(o.k, 0),
+    top = Math.max(0, ...B.map((x) => x.c[1] + x.e[1]));
+  w.run(1);
+  w.bench.sub.submit([['things.move', b.k, 1, w.T.of(b.k).at, w.bench.from.seat(b.k, [B[0].c[0], top, B[0].c[2]], UP)]], 0);
+  w.run(8);
+  const at = w.T.of(o.k).at,
+    y = w.T.at(b.k, 0).p[1];
+  /* 버텼으면 짐은 얹은 데 그대로고, 못 버텼으면 매달린 것과 함께 내려와 있다 */ ok.equal(at.twig !== undefined || at.hung !== undefined, Math.abs(y - top) < 0.01, `${kind} ${kg} ${y} ${top}`);
+  return Math.abs(y - top) < 0.01;
+};
+test('매달린 것은 매단 데가 버티는 만큼 받친다. 꽃대 · 억새 · 꼭지 · 가지에 1 · 16 · 63 · 120kg을 얹는다', () => {
+  const on = (kind, r) => [1, 16, 63, 120].map((kg) => bears(kind, kg, r));
+  ok.deepEqual(on('들꽃'), [true, false, false, false]);
+  ok.deepEqual(on('억새'), [true, true, false, false]);
+  ok.deepEqual(on('산열매'), [true, false, false, false]);
+  /* 땅속의 뿌리 위는 땅이다 */ ok.deepEqual(on('마'), [true, true, true, true]);
+  /* 굵은 가지에 건 널에는 어른이 앉는다. 가지만 가늘면 아이도 못 앉는다 */ ok.deepEqual(on('앉을널', 0.05), [true, true, true, false]);
+  ok.deepEqual(on('앉을널', 0.014), [true, false, false, false]);
+});
+test('굵은 가지에 건 널에 앉은 사람은 거기 앉아 있고, 가는 가지면 함께 떨어진다. 들꽃 위에 누운 사람은 꽃을 꺾고 땅에 눕는다', () => {
+  const sits = (r) => {
+    const w = hangs('앉을널', { r, people: [one(1, [0.8, 0, 0.8], { dir: [0, 1] })], plans: { 1: [[pose('sit', [0.8, 0.44, 0], [0, 1]), rest(5000)]] } }),
+      [o] = w.all('앉을널');
     w.run(20);
-    const at = w.T.of(w.k(1)).at;
-    ok.equal(w.T.pose(w.k(1)), 'lie');
-    return [at.on === k, w.at(1)[1]];
+    return [w.T.of(w.k(1)).at.on === o.k, w.T.of(o.k).at.hung !== undefined, w.T.at(w.k(1), 0).p[1] > 0.4];
   };
-  const [stem, y] = on(() => ({ twig: 77, p: [0, 0, 0], q: up })),
-    [hung] = on((b) => ({ hung: b, p: [0, 0, 0], q: up })),
-    [ground, high] = on(() => ({ p: [0, 0, 0], q: up }));
-  ok.deepEqual([stem, hung, ground], [false, false, true], `${y} ${high}`);
-  ok.ok(y < 0.02 && high > 0.08, `${y} ${high}`);
+  ok.deepEqual(sits(0.05), [true, true, true]);
+  ok.deepEqual(sits(0.014).slice(1), [false, false]);
+  const w = hangs('들꽃', { people: [one(1, [0, 0, 0.5])], plans: { 1: [lying(0.1)] } });
+  w.run(20);
+  ok.equal(w.T.pose(w.k(1)), 'lie');
+  ok.ok(w.T.at(w.k(1), 0).p[1] < 0.1 && w.all('들꽃').every((o) => o.at.twig === undefined), JSON.stringify(w.all('들꽃').map((o) => o.at)));
 });
 test('깔고 누운 것이나 담은 것이 없어지면 그 몸은 있던 데에서 떨어져 땅에 닿는다. 곁의 것이 없어지면 그대로다', () => {
   const run = (hold, lose) => {

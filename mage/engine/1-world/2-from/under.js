@@ -20,7 +20,7 @@ export const make = ({ things, bodies, ground, kinds, truth, time }) => {
       top = p[1] + RISE,
       /* 지금 내 위에 얹힌 것은 내가 움직이면 흘러내린다 */ mine = things.still(k) ? Math.max(...things.boxes(k, t).map((b) => b.c[1] + b.e[1])) : null,
       load = (o) => o.at.on === k || (mine !== null && Math.abs(Math.min(...things.boxes(o.k, t).map((b) => b.c[1] - b.e[1])) - mine) < 0.03),
-      all = things.near(p, 1.1, t).filter((o) => o.k !== k && things.lies(o.k) && !things.form(o.k).flows && !load(o)),
+      all = things.near(p, 1.1, t).filter((o) => o.k !== k && things.still(o.k) && !things.form(o.k).flows && !load(o)),
       B = all.filter((o) => !bodies.of(o.k)).flatMap((o) => things.boxes(o.k, t).map((b, i) => ({ b, m: gives(o, i), k: o.k }))),
       P = probes(s).map(([u, v, l]) => {
         const d = spin(q, l),

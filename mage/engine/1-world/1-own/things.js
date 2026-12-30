@@ -555,8 +555,8 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     pose: (k) => need(k).shape?.[0].pose ?? null,
     // 멈춰 있나: 땅까지 이어 놓여 있나
     still: (k) => POS.has(k),
-    // 제 무게로 놓여 있나: 멈춰 있고, 저를 지닌 것이 깔고 있는 것뿐이다. 걸리거나 달린 것은 건 데가 받치므로 딴 것을 받치지 못한다
-    lies: (k) => POS.has(k) && holderOf(M.get(k).at).every((h) => h === M.get(k).at.on),
+    // 제 무게를 제 밑으로 보내나: 멈춰 있고, 저를 지닌 것이 깔고 있는 것뿐이다. 아니면 매달린 데로 보낸다(2-from/hangs)
+    lies: (k) => POS.has(k) && !HOLD.some((h) => h !== 'on' && M.get(k).at[h] !== undefined),
     // 점 둘레 r 안에 걸친 것. 놓인 것과 가는 중인 것. 손과 속에 든 것은 빼고
     near: (p, r, t = 0) => {
       const S = new Set(),
