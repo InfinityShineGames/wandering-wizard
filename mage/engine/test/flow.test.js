@@ -3,6 +3,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { yard, live } from './yard.js';
+import { make as tip } from '../2-law/tip.js';
 export const mk = (kinds, first, o = {}, p = {}) => live(yard('sky', { kinds, first, ...o }), { plans: {}, ...p });
 const down = (L, say) => ok.ok(L.every((v, i) => !i || v <= L[i - 1] + 1e-9), say ?? `${L}`);
 // 알갱이가 d 인 흙
@@ -55,4 +56,42 @@ test('한 몸으로 넘어지나는 붙은 힘이 제 무게를 버티나에서 
   ok.deepEqual(G, [true, true, false, false]);
   ok.deepEqual(W, [false, false, true, false]);
   ok.ok(falls('물', { heat: -5, thaw: -334000 }));
+});
+// 20cm 네모 병. 위에 너비 gap 의 틈이 있다
+const jar = (gap) => {
+  const t = 0.01,
+    H = 0.1,
+    e = (H - gap / 2) / 2,
+    side = (p, h) => ({ block: p, h });
+  return [{ mat: '나무', parts: [side([0, t, 0], [H, t, H]), side([0, H, H - t], [H, H, t]), side([0, H, t - H], [H, H, t]), side([H - t, H, 0], [t, H, H]), side([t - H, H, 0], [t, H, H]), ...(gap < 2 * H ? [side([H - e, 2 * H - t, 0], [e, t, H]), side([e - H, 2 * H - t, 0], [e, t, H])] : [])] }, {}];
+};
+// n 을 담아 deg 만큼 기울이면 그 자리에서 나오는 만큼. fell 이면 그만큼 떨어져 선 것이다
+const tilt = (kind, n, deg, { s = {}, d = 5e-4, gap = 0.2, fell = 0, visc } = {}) => {
+  const w = mk({ 병: jar(gap), 모래: sand(d), 감자: [{ mat: '날것', parts: [{ block: [0, 0.02, 0], h: [0.02, 0.02, 0.02] }] }, {}] }, [{ kind: '병', at: { p: [0, 0, 0] } }, { kind, n, at: { in: 0 }, s }]),
+    o = w.all('병')[0],
+    a = (deg * Math.PI) / 360;
+  w.bench.sub.submit([['things.move', o.k, 1, o.at, { p: [0, 0.3, 0], q: [0, 0, Math.sin(a), Math.cos(a)] }]], 0, '대역');
+  let out = 0;
+  tip({ things: visc === undefined ? w.T : { ...w.T, visc: () => visc }, bodies: { of: () => null }, time: { now: () => 0 } }, (L) => L.forEach((x) => (out += x[2]))).run([{ k: o.k, from: fell ? { falls: 1, way: [[0, 0.3 + fell, 0], [0, 0.3, 0]] } : {} }]);
+  return out;
+};
+test('기울이면 넘친 만큼만 나온다. 개수로 세는 것도 재는 것도 같고, 온전한 것은 하나씩이다', () => {
+  for (const [kind, n] of [['물', 4.6], ['모래', 5], ['감자', 70]]) {
+    const L = [0, 40, 50, 60, 95].map((deg) => tilt(kind, n, deg) / n);
+    ok.ok(L[0] === 0 && L.every((v, i) => !i || v >= L[i - 1]) && L[2] > 0 && L[2] < 0.6 && L[3] > L[2] && L[3] < 1 && L[4] > 0.999, `${kind} ${L}`);
+  }
+  ok.ok(Number.isInteger(tilt('감자', 70, 50)));
+});
+test('좁은 틈으로 나오나는 조각의 크기와 붙은 힘에서 나온다: 크기를 열 배, 십분의 일로, 물기를 0 · 0.1 · 0.3 · 1로', () => {
+  const out = (wet) => [0.1, 1, 10, 100].map((m) => tilt('모래', 3, 180, { s: { wet }, d: 5e-4 * m, gap: 0.015 }) / 3);
+  /* 마른 것과 다 잠긴 것은 틈보다 잘면 다 나온다. 5cm 자갈은 안 나온다 */ for (const wet of [0, 1]) ok.deepEqual(out(wet), [1, 1, 1, 0]);
+  /* 축축하면 잔 것이 서로 붙어 틈에 걸친다 */ for (const wet of [0.1, 0.3]) ok.deepEqual(out(wet), [0, 0, 1, 0]);
+  /* 틈을 넓히면 자갈도 나온다 */ ok.equal(tilt('모래', 3, 180, { d: 0.05, gap: 0.08 }), 3);
+  ok.equal(tilt('물', 3, 180, { gap: 0.015 }), 3);
+  ok.equal(tilt('물', 3, 180, { gap: 0.015, s: { heat: 0, thaw: -334000 } }), 0);
+});
+test('떨어져 멎을 때 솟아 넘치는 만큼은 끈끈함에서 나온다. 가루는 안 솟는다', () => {
+  /* 끈끈함만 바꾼 물: 0.001 · 0.1 · 1 · 10 · 1000 Pa·s */ const L = [1e-3, 0.1, 1, 10, 1e3].map((visc) => tilt('물', 4.6, 0, { fell: 1, visc }));
+  ok.ok(L[0] > 0 && L.every((x, i) => !i || x <= L[i - 1]) && L[1] < L[0] && L[2] < L[1] && L[4] === 0, `${L}`);
+  ok.equal(tilt('모래', 5, 0, { fell: 1 }), 0);
 });

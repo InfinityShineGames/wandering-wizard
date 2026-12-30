@@ -1,8 +1,9 @@
 // 쥐기. 손이 저 점의 저렇게 생긴 것에 닿으면 그것이 손에 있다. 없으면 빈손으로 닫힌다
 // 혼자 못 드는 것은 손을 댄 이들의 드는 힘이 더해져 무게를 넘는 초에 들린다. 차례에 till 이 있으면 들릴 때까지 붙들고 기다린다
 import { spin } from '../0-kernel/shape.js';
+import { PINCH } from '../0-kernel/arm.js';
 import { toils } from '../0-kernel/toil.js';
-export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.held', 'things.load', 'things.form', 'bodies.of', 'bodies.all', 'time.now', 'from.find', 'from.grasp', 'from.tied', 'from.palm', 'from.turns'], submit: ['things.grip', 'bodies.feel', 'bodies.need'] };
+export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.held', 'things.load', 'things.span', 'things.form', 'bodies.of', 'bodies.all', 'time.now', 'from.find', 'from.grasp', 'from.tied', 'from.palm', 'from.turns'], submit: ['things.grip', 'bodies.feel', 'bodies.need'] };
 // 손 하나가 감싸는 부피(m³) · 한 손으로 드는 무게(kg) · 두 손이 필요한 크기(m). 잠정
 const FIST = 0.009,
   ONE = 9,
@@ -32,7 +33,7 @@ export const make = (read, submit, truth) => {
     /* 어디에 이어져 있는 것은 풀거나 뜯기 전에는 손에 들리지 않는다 */ if (from.tied(k)) return 0;
     if (free < 1) return 0;
     /* 벌써 쥔 같은 것까지 쳐서 두 손에 드는 만큼이다 */ const has = things.held(who).reduce((s, o) => (o.k !== k && o.kind === things.of(k).kind && !o.shape ? s + o.n : s), 0);
-    if (f.flows) return Math.max(0, Math.min(0.4, most) - has); /* 흐르는 것은 한 움큼 */
+    if (things.span(k) < PINCH) return Math.max(0, Math.min(0.4, most) - has); /* 잔 것은 한 움큼 */
     const size = f.parts.reduce((s, _, i) => s + 8 * f.boxes[i].h[0] * f.boxes[i].h[1] * f.boxes[i].h[2], 0),
       /* 같은 것을 쥔 손에는 더 쥘 수 있다 */ n = has ? Math.floor((FIST * (free + 1)) / size) - has : Math.max(1, Math.floor((FIST * free) / size));
     /* 남이 들고 있는 것은 거드는 만큼 가벼워진다 */ const left = each - (things.of(k).at.hand ?? []).reduce((s, h) => s + from.grasp(h), 0);
@@ -41,7 +42,7 @@ export const make = (read, submit, truth) => {
   // 혼자서는 무겁지만 두 손이 비어 있고 매여 있지도 않은가. 함께 들 수 있는 것이다
   const heavy = (who, k) => {
     const o = things.of(k);
-    return !things.form(k).flows && !from.tied(k) && !o.at.hand && o.n === 1 && !under(who).includes(k) && things.load(k) > from.grasp(who) && !things.held(who).length;
+    return things.span(k) >= PINCH && !from.tied(k) && !o.at.hand && o.n === 1 && !under(who).includes(k) && things.load(k) > from.grasp(who) && !things.held(who).length;
   };
   const helpers = (who, k) => bodies.all().filter((b) => b.k !== who && b.alive && b.hands?.on === k && b.hands.act.do === 'join' && b.hands.act.how === 'grip' && heavy(b.k, k));
   // 쥔 데: 그것의 제 자리에서 잰 점. 댈 데를 적었으면 크든 작든 거기다. 적지 않았으면 손이 저절로 가는 데이고, 혼자 품에 안는 것은 쥔 데를 따지지 않는다
@@ -77,10 +78,9 @@ export const make = (read, submit, truth) => {
       if (!f) return [];
       if (heavy(who, f.k)) return [{ on: f.k, kind: 'force', f: [0, from.grasp(who) * 9.8, 0] }];
       const o = things.of(f.k),
-        flows = things.form(f.k).flows,
         n = Math.min(g.n ?? 1, room(who, f.k));
       if (n <= 0 || o.at.hand?.includes(who)) return [];
-      return [{ on: f.k, kind: flows ? 'flow' : 'whole', n: Math.min(n, o.n), d: f.d, rate: 0.4 }];
+      return [{ on: f.k, kind: things.span(f.k) < PINCH ? 'flow' : 'whole', n: Math.min(n, o.n), d: f.d, rate: 0.4 }];
     },
     done: (g, who, got) => {
       if (hoist(g, who, got)) return;

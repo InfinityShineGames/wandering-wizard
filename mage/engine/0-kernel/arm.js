@@ -52,3 +52,5 @@ export const haul = (d, load = 0) => d / (FREE - (FREE - FULL) * Math.max(0, Mat
 export const smooths = (A) => haul(A / HAND);
 // 입의 너비가 w(m)인 그릇에서 쏟아지거나 거기로 드는 빠르기(L/s). 기운 입의 반을 넘는 물, 너비의 넷째쯤 깊이(둑을 넘는 물의 식 2/3·0.6·b·√(2g)·h^1.5)
 export const pours = (w) => 0.111 * w * w * Math.sqrt(w) * 1000;
+// 손끝으로 하나씩 집을 수 있는 가장 잔 조각(m). 이보다 잔 것은 움키거나 떠야 한다. 잠정
+export const PINCH = 0.01;

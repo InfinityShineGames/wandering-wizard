@@ -344,7 +344,6 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     const o = need(k),
       f = formOf(o),
       g = GRAIN.find((x) => x <= size + 1e-9) ?? TIGHT;
-    if (f.flows) return null;
     if (bonds.of(k).length) return shared(k, g);
     if (f.boxes.length < 2) return null;
     const /* 가는 동안에도 지금 기운 채로다. 반듯하다고 보면 엎어진 그릇이 가는 동안만 물을 막아 떴다가 멎으면 가라앉기를 되풀이한다 */ q = POS.get(k)?.q ?? (o.at.way && o.at.q) ?? NOTURN,
@@ -384,13 +383,17 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     return { ...h, low: h.low - w.p[1], top: h.top - w.p[1], rim: h.at && spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], [h.at[0] - w.p[0], h.top - w.p[1], h.at[1] - w.p[2]]) };
   };
   const room = (k, size) => (cave(k, size)?.L ?? 0) - kept(k).reduce((s, o) => (o.at.in === k ? s + bulk(o.k, o.n) : s), 0);
-  // 얼마나 좁은 틈으로 빠지나: 가장 얇은 쪽의 크기
+  // 얼마나 좁은 틈으로 빠지나: 가장 얇은 쪽의 크기. 낱낱인 것은 알갱이 하나에, 서로 붙어 틈에 걸치는 너비(2 × 붙은 힘 ÷ 무게. Jenike 1964의 꼴)를 더한 것이다
   const thin = (k) => {
-    const f = formOf(need(k));
-    return f.flows ? TIGHT : Math.min(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1], f.hi[2] - f.lo[2]);
+    const o = need(k),
+      f = formOf(o),
+      all = Math.min(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1], f.hi[2] - f.lo[2]);
+    return runs(o) ? Math.min(all, (sizeOf(o) ?? 0) + read.bears(k) * f.hi[1]) : all;
   };
+  // 조각 하나의 가장 긴 쪽(m)
+  const spanFull = (k) => ((o) => (runs(o) ? (sizeOf(o) ?? 0) : formOf(o).wide))(need(k));
   // 들어가고, 넘어지지 않을 만큼만 삐져나오나. 잠정
-  const fits = (k, n, h) => bulk(k, n) <= room(h, thin(k)) + 1e-6 && (formOf(need(k)).flows || formOf(need(k)).wide <= OUT * formOf(need(h)).wide);
+  const fits = (k, n, h) => bulk(k, n) <= room(h, thin(k)) + 1e-6 && spanFull(k) <= OUT * formOf(need(h)).wide;
   // 온전한 것은 하나씩만 떼어 간다. 베어 먹던 하나는 그대로 하나다
   const piece = (k, n) => {
     const o = need(k),
@@ -470,9 +473,10 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       if (!runs(o) && !o.s.knit) return ((q) => q.hold ?? (m.yarn ? m.yarn.pull * q.left : 0.3 * q.hard))(nowOf(m, o.s));
       return (o.s.knit ? read.stands(k) : 0) + clings(sizeOf(o) ?? 0, o.s.wet ?? 0) + (o.s.thaw < 0 ? frozen(read.thaws(k).reduce((s, q) => s + (q.ice ? q.odd : 0), 0) / kg(k)) : 0);
     },
-    // 조각 하나의 양. 알갱이는 하나의 kg이고(물은 0), 온전한 것은 하나다 · n 가운데 그 조각으로 덜어 낼 수 있는 만큼
+    // 조각 하나의 양. 알갱이는 하나의 kg이고(물은 0), 온전한 것은 하나다 · n 가운데 그 조각으로 덜어 낼 수 있는 만큼(up 넘치게)
     unit: (k) => unitOf(need(k)),
-    apart: (k, n) => ((u) => (u > 0 ? u * Math.floor(n / u + 1e-6) : n))(unitOf(need(k))),
+    apart: (k, n, up) => ((u) => (u > 0 ? u * (up ? Math.ceil(n / u - 1e-6) : Math.floor(n / u + 1e-6)) : n))(unitOf(need(k))),
+    span: spanFull,
     // 붙은 힘이 제 무게를 몇 배로 버티나. 1이 넘으면 한 몸이다. 무른 덩이가 퍼지는 셈(0-kernel/mash 의 slump)과 같다
     bears: (k) => {
       const f = formOf(need(k));
