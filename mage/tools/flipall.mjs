@@ -27,8 +27,9 @@ const show = (R) => {
     for (const k in PROPS) console.log(`${k}을(를) 바꿔도 같은 장면 ${R.filter((r) => r.by && !r.by[k]).length}`);
     return;
   }
-  const O = R.filter((r) => r.n).map((r) => ({ ...r, w: r.changed / r.n })).sort((a, b) => b.w - a.w || b.lines - a.lines);
-  console.log(`뒤집어 본 자리 ${O.length} · 끝이 달라진 자리 ${O.filter((r) => r.changed).length} · 안 달라진 자리 ${O.filter((r) => !r.changed).length} · 뒤집을 장면이 없던 자리 ${R.filter((r) => !r.n).length}`);
+  /* 몸이 없다고 하면 어느 장면이든 서는 데는 몸의 값을 꺼내는 데이지 가르는 데가 아니다 */ const pull = R.filter((r) => r.n && r.id.endsWith('bodies.of') && r.fell === r.n),
+    O = R.filter((r) => r.n && !pull.includes(r)).map((r) => ({ ...r, w: r.changed / r.n })).sort((a, b) => b.w - a.w || b.lines - a.lines);
+  console.log(`뒤집어 본 자리 ${O.length} · 끝이 달라진 자리 ${O.filter((r) => r.changed).length} · 안 달라진 자리 ${O.filter((r) => !r.changed).length} · 뒤집을 장면이 없던 자리 ${R.filter((r) => !r.n).length} · 몸의 값을 꺼내기만 하는 자리 ${pull.length}`);
   for (const r of O.filter((r) => r.changed)) console.log(`  ${r.id}  장면 ${r.changed}/${r.n}, 달라진 물건과 몸 ${r.lines}${r.fell ? `, 섬 ${r.fell}` : ''}  ${r.line.slice(0, 100)}`);
 };
 const [p, of] = opt('--part', '1/1').split('/').map(Number),
