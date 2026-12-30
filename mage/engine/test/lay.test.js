@@ -5,10 +5,11 @@ import { world, man, tub, grip, lay, rest, wear, pose, carry } from './kit.js';
 import { scene, ground } from './kit4.js';
 import { load } from '../0-land/load.js';
 import { more as tools } from './tools.js';
+import { yard, live, one } from './yard.js';
 import { bodyShape, astride } from '../0-kernel/body.js';
 import { hollow } from '../0-kernel/hollow.js';
 import { leaf, wraps } from '../0-kernel/drape.js';
-import { boxOf, moved, overlap } from '../0-kernel/shape.js';
+import { boxOf, moved, overlap, spin } from '../0-kernel/shape.js';
 const L = (parts, q, grain) => hollow(parts.map((p) => moved(boxOf(p), [0, 0, 0], q)), grain)?.L ?? 0,
   /* 옆으로 a(코사인), b(사인의 반)만큼 기운 쪽 */ lean = (s) => [0, 0, s, Math.sqrt(1 - s * s)],
   bin = tub([0.12, 0.15, 0.12], 0.01),
@@ -387,4 +388,20 @@ test('몸에 둘리는 것은 두께와 뻣뻣함과 크기에서 나온다: 천
     return w.T.all().find((o) => o.kind === '것').at.worn === w.k(1);
   };
   ok.deepEqual([put('가죽살', 0.002), put('짚', 0.02), put('껍질', 0.0003), put('나무', 0.01)], [true, true, true, false]);
+});
+test('일어서며 드는 것은 몸이 들어설 데에 있는 것뿐이다. 침대 곁에 비스듬히 누웠든 발만 그 밑에 넣었든 비켜 서면 침대는 그대로고, 그 밑에서 바로 서면 들 만한 침대만 뒤집힌다', () => {
+  /* 같은 모양에 무게만 x 배. 그대로의 침대는 59kg 이다 */ const { 침대 } = load('brook').known.kinds,
+    up = (x, at, dir, to) => {
+      const w = live(yard('brook', { people: [one(1, [2.5, 0, 2.5])], first: [{ kind: '침대', at: { p: [0, 0, 0] } }], kinds: { 침대: [{ ...침대, parts: 침대.parts.map((o) => ({ ...o, fill: x })) }, {}] } }), { plans: { 1: [[pose('lie', [2.5, 0, 2.5], dir), rest(20)], [pose('stand', to), rest(900)]] } }),
+        [k, [o]] = [w.k(1), w.all('침대')];
+      w.run(8);
+      w.bench.sub.submit([['things.move', k, 1, w.T.of(k).at, { p: at, q: w.T.at(k, 0).q }]], 0);
+      w.run(40);
+      const p = w.T.at(o.k, w.own.time.read.now());
+      return `${w.T.pose(k)} ${Math.hypot(p.p[0], p.p[2]) > 0.05 || spin(p.q, [0, 1, 0])[1] < 0.99 ? '감' : '그대로'}`;
+    },
+    bed = (at, dir, to) => [0.1, 1, 10].map((x) => up(x, at, dir, to));
+  /* 마당에서 56kg 침대를 1.6m 날린 그 자리: 비스듬한 몸을 싸는 네모만 침대에 걸린다 */ ok.deepEqual(bed([0.438, 0, 1.0745], [0.9261, -0.3773], [0.5, 0, 1.1]), ['stand 그대로', 'stand 그대로', 'stand 그대로']);
+  ok.deepEqual(bed([0.1, 0, 1.4], [0, 1], [0.1, 0, 1.4]), ['stand 그대로', 'stand 그대로', 'stand 그대로']);
+  ok.deepEqual(bed([0.1, 0, 0.5], [0, 1], [0.1, 0, 0.5]), ['stand 감', 'stand 감', 'lie 그대로']);
 });
