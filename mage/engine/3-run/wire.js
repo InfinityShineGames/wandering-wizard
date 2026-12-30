@@ -80,7 +80,7 @@ export const wire = (land, { seed, strict }) => {
       sky: sky(land),
       airs: airs(),
       ground: ground(land),
-      things: things(land, { of: J.read.of, rev: J.rev }, () => own.sky.read.air(own.time.read.now())),
+      things: things(land, { of: J.read.of, rev: J.rev }, () => own.sky.read.air(own.time.read.now()), () => own.time.read.now()),
       joins: J,
       bodies: bodies({ warm: (k) => blood.now(k), flesh: (k) => flesh.now(k) }),
       news: news(),

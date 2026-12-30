@@ -54,8 +54,9 @@ const along = (w, t) => {
 };
 // 적은 차례와 상관없이 같은 것은 같은 글로
 const canon = (v) => (v && typeof v === 'object' ? (Array.isArray(v) ? '[' + v.map(canon).join() + ']' : '{' + Object.keys(v).sort().map((k) => k + ':' + canon(v[k])).join() + '}') : v === undefined ? '' : JSON.stringify(v));
+// 놓인 자리나 모양이 달라진 때(set)를 함께 적는다: 땅은 그때부터 데워진다. now 지금
 // bonds 이어짐의 읽기 { of, rev }. 이어 붙인 것은 함께 한 모양이다. air 지금 둘레의 기온: 온도가 안 적힌 것의 온도다
-export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, air = () => 17) => {
+export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, air = () => 17, now = () => 0) => {
   const M = new Map(),
     KEPT = new Map(),
     GRID = new Map(),
@@ -622,10 +623,10 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     move: (k, n, from, to, nk, tied) => {
       const o = need(k);
       drop(o);
-      if (n >= o.n - 1e-9) return join({ ...o, at: to }, tied);
+      if (n >= o.n - 1e-9) return join({ ...o, at: to, set: now() }, tied);
       const rest = o.n - n;
       put({ ...o, n: rest, s: part(o.s, rest / o.n) });
-      return join({ ...o, k: nk, n, at: to, s: part(o.s, n / o.n) }, tied, 1);
+      return join({ ...o, k: nk, n, at: to, set: now(), s: part(o.s, n / o.n) }, tied, 1);
     },
     // 상태를 바뀐 만큼 더한다. 0이 된 칸은 지운다. 젖거나 말라 달라진 kg을 돌려준다
     turn: (k, d) => {
@@ -659,7 +660,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       R.place++;
       return kg(k) - was;
     },
-    gain: (th, to, nk, tied) => join({ k: nk, kind: th.kind, n: th.n, at: to, s: fresh({ ...th, s: { ...th.s, heat: th.s?.heat ?? air() } }), ...(th.of ? { of: th.of } : {}), ...(th.shape ? { shape: th.shape } : {}), ...(th.marks ? { marks: th.marks } : {}) }, tied, 1),
+    gain: (th, to, nk, tied) => join({ k: nk, kind: th.kind, n: th.n, at: to, set: now(), s: fresh({ ...th, s: { ...th.s, heat: th.s?.heat ?? air() } }), ...(th.of ? { of: th.of } : {}), ...(th.shape ? { shape: th.shape } : {}), ...(th.marks ? { marks: th.marks } : {}) }, tied, 1),
     lose: (k, n) => {
       const o = need(k);
       if (n >= o.n - 1e-9) return gone(o);
@@ -677,7 +678,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     shape: (k, shape, marks, more) => {
       const o = need(k);
       drop(o);
-      put({ ...o, ...more, ...(shape ? { shape } : {}), ...(marks ? { marks: { ...o.marks, ...marks } } : {}) });
+      put({ ...o, ...more, ...(shape ? { shape, set: now() } : {}), ...(marks ? { marks: { ...o.marks, ...marks } } : {}) });
     },
   };
   return {
