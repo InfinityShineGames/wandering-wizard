@@ -1,7 +1,8 @@
 // 믿음(docs/BIG.md 의 ㄴ). 무엇이 어디 있는 줄 아나, 거기까지 무엇이 있나, 그리고 내다본 것과 다르게 된 만큼을 마음에 남은 것들에 나눠 고친다
 import { make as linesOf } from './lines.js';
 import { once } from './once.js';
-import { gap } from './memory.js';
+import { gap, STROLL } from './memory.js';
+import { heading } from './jam.js';
 import { rift, spanAt, spin } from '../0-kernel/shape.js';
 import { AWAY, DAY, LATE } from './recall.js';
 import { edge } from './worth.js';
@@ -163,15 +164,18 @@ export const make = (C, M, X, R) => {
     if (pool(m, p) !== null) L.set('u ' + A.same(pool(m, p)), 1);
     return [...sky(m, p).map(([i, w]) => ['p ' + pose + ' ' + i, w]), ...L, ...Object.keys(me.g).filter((g) => edge(me.g[g]) > 0.01).map((g) => ['x ' + g, edge(me.g[g])])];
   };
+  /* 하던 일대로면 나는 어느 쪽으로 얼마나 빨리 가나 [x, z]. 멈춰 보내는 동안에도 그다음에 갈 걸음이다 */
+  const strides = (m) => ((g) => ((u) => (u ? u.map((x) => (x * g.pace * STROLL) / 0.3) : [0, 0]))(g && heading(m.self.p, g.path)))(m.self.act && m.doing?.acts.slice(m.self.act.i).find((o) => o.act.do !== 'rest' && o.act.do !== 'pose')?.act);
   /* 닿을 줄로 본 물건들 { key 무엇이 얼마나 빠르게, k 무엇, v 빠르기, t 닿을 때, q 본 그것 }. 위에서 오는 것은 남은 높이를 남은 때로 나눈 만큼 빠르다 */
-  const coming = (m) =>
+  const coming = (m, me = strides(m)) =>
     m.movers.flatMap((q) => {
       if (q.soon === undefined) return [];
       const { p, v, soon, dir, ...look } = q,
         /* 오는 것이 사람이면 사람의 몸이다 */ k = kin(q.like === undefined ? { like: C.body } : look),
         y = Math.max(0, p[1] - m.self.p[1] - ME.hi[1]) / Math.max(1, soon),
-        w = Math.sqrt(v[0] * v[0] + v[1] * v[1] + y * y);
-      return [{ key: 'b ' + A.same(k) + ' ' + R.fast(k, w), k, v: w, t: m.t + soon, q }];
+        /* 내가 다가가는 것도 닿는 빠르기다 */ [a, b] = [v[0] - me[0], v[1] - me[1]],
+        w = Math.sqrt(a * a + b * b + y * y);
+      return [{ key: 'b ' + A.same(k) + ' ' + R.fast(k, w), k, v: w, t: m.t + soon, q, me, /* 내가 서 있으면 */ still: Math.sqrt(v[0] * v[0] + v[1] * v[1] + y * y) }];
     });
   /* 아무것도 안 해도 한 시간에 달라지던 만큼 [느는 쪽, 주는 쪽]. 자세와 하늘 가운데 가장 큰 것 */
   const IDLE = {};
