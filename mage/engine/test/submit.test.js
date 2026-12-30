@@ -8,7 +8,7 @@ import { make as bodies } from '../1-world/1-own/bodies.js';
 import { make as ledger } from '../1-world/1-own/ledger.js';
 import { make as submit } from '../1-world/3-submit/submit.js';
 const D = {
-  known: { kinds: { 몸: { mat: '물', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] }, 끈: { mat: '삼', parts: [{ rod: [[0, 0, 0], [1, 0, 0]], r: 0.01 }] }, 통: { mat: '나무', parts: tub([0.1025, 0.15, 0.1025], 0.01) }, 물: { mat: '물', flows: 1, parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }] } } },
+  known: { kinds: { 몸: { mat: '물', parts: [{ rod: [[0, 0, 0], [0, 1.7, 0]], r: 0.17, fill: 0.4 }] }, 끈: { mat: '삼', parts: [{ rod: [[0, 0, 0], [1, 0, 0]], r: 0.01 }] }, 통: { mat: '나무', parts: tub([0.1025, 0.15, 0.1025], 0.01) }, 물: { mat: '물', flows: 1 } } },
   truth: { mats: { 삼: { dens: 800 }, 나무: { dens: 560 }, 물: { dens: 1000 } } },
 };
 const set = (strict = true) => {

@@ -4,7 +4,7 @@ import { boxOf, facing, spin, moved as lay } from '../0-kernel/shape.js';
 import { placeOf } from '../0-kernel/tumble.js';
 import { plunge, legs, lowOf, reaches, partAt } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.hard', 'from.base', 'from.tied', 'from.seat', 'from.together', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.edge', 'from.up'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.bears', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.hard', 'from.base', 'from.tied', 'from.seat', 'from.together', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.edge', 'from.up'],
   submit: ['things.move', 'things.shape', 'things.lose', 'joins.untie', 'news.put', 'blows.put'],
   on: ['things.place', 'joins', 'ground'],
 };
@@ -14,7 +14,6 @@ const GONE = 25,
   /* 이보다 덜 움직였고 덜 돌았으면 그 자리에 도로 앉은 것이다(m) */ SAME = 0.004;
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, ground, joins, from } = read;
-  const flows = (k) => things.form(k).flows;
   // p 언저리의 몸들. 저는 뺀다
   const under = (k, p, t) => things.near(p, 0.2, t).filter((b) => b.k !== k && bodies.of(b.k) && things.still(b.k));
   // 흐르는 것과 몸: 밑에 닿을 데까지 곧게
@@ -200,7 +199,7 @@ export const make = (read, submit, truth, known) => {
       /* 받침을 잃은 것을 모두 본 뒤에 한꺼번에 떨어뜨린다. 하나씩 하면 밑의 것과 그 위의 것이 함께 내려가는지가 번호를 탄다 */ const L = [];
       for (const k of [...S].sort((a, b) => a - b)) {
         const o = things.of(k);
-        if (!(flows(k) || bodies.of(k)) || from.tied(k) || o.at.hung !== undefined || o.at.twig !== undefined) continue;
+        if (!(things.bears(k) < 1 || bodies.of(k)) || from.tied(k) || o.at.hung !== undefined || o.at.twig !== undefined) continue;
         /* 몸도 같다: 발밑이 없어지면 떨어진다 */ if (!from.borne(k)) L.push([k, drop(o, t)]);
       }
       for (const [k, ops] of L) if (ops) submit(ops, k);

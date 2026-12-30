@@ -6,7 +6,7 @@ import { bearersOf } from '../1-world/1-own/things.js';
 import { spin, volumeOf } from '../0-kernel/shape.js';
 import { pow } from '../0-kernel/num.js';
 export const needs = {
-  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.dry', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.touches', 'from.now', 'from.nicks', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden', 'from.weighs', 'from.mass', 'from.feels'],
+  read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.unit', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.dry', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.touches', 'from.now', 'from.nicks', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden', 'from.weighs', 'from.mass', 'from.feels'],
   submit: ['bodies.hurt', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
   on: ['blows.put', 'things.place', 'things.load', 'bodies.hurt'],
 };
@@ -78,7 +78,7 @@ export const make = (read, submit, truth, known) => {
     const o = things.of(k),
       K = truth.kinds[o.kind] ?? {},
       f = things.form(k);
-    if (f.flows) return false;
+    /* 벌써 낱낱인 것은 더 갈라질 것이 없다 */ if (things.unit(k) < 1) return false;
     const w = things.at(k, time.now()),
       p = spin([-w.q[0], -w.q[1], -w.q[2], w.q[3]], (b.at ?? b.p).map((v, i) => v - w.p[i])),
       x = spotOn(f.parts, p),

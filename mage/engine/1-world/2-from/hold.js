@@ -167,7 +167,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hangs 
       return (j.firm ?? 1) * Math.min(...[[j.a, j.pa], [j.b, j.pb]].filter(([k]) => k && things.of(k)).map(([k, p]) => ((g, N) => (N.hold ?? 0.3 * N.hard) * g.area)(waist(k, p), now(k, 0, { grain: 0 }))));
     if (j.by.k !== undefined) return bound(j).F;
     /* 붙인 것: 붙은 넓이만큼. 버티는 세기를 모르는 재질은 단단함의 열에 셋. 잠정 */ const N = now(j.a),
-      /* 이긴 덩이는 알갱이 한 톨이 아니라 서로 붙은 만큼만 단단하다 */ part = kinds[things.of(j.a).kind].flows ? Math.min(1, things.firm(j.a) / N.hard) : 1;
+      /* 이긴 덩이는 알갱이 한 톨이 아니라 서로 붙은 만큼만 단단하다 */ part = Math.min(1, things.firm(j.a) / N.hard);
     return (N.hold ?? 0.3 * N.hard) * part * (j.by.area ?? 0) * (j.firm ?? 1);
   };
   // 이은 데의 반 너비(m). 이만한 지레로 비트는 힘을 버틴다

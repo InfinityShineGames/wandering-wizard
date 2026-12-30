@@ -12,6 +12,7 @@ export const make = ({ things, truth, known }) => {
     on = (k) => sum(of(k).map((o) => things.kg(o.k))),
     /* 셋에 하나까지는 물을 속에 두고 그 위의 물이 겉에 나와 붙인다(hold 의 face 와 같다) */ out = (w) => Math.max(0, (3 * w - 1) / 2);
   return {
+    PASTE,
     of,
     area,
     // 물질 kind 가 w(머금을 만큼에 견준 물기) 만큼 젖었거나, 젖은 겉(other)에 닿으면 겉 1㎡ 에 남는 한 켜(kg). fluid 그 가운데 흐르는 몫: 묽을수록 켜에 든 알갱이가 성기고, 맹물에는 없다

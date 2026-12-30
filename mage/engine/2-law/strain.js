@@ -5,7 +5,7 @@ import { longOf } from '../0-kernel/cleave.js';
 import { solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.visc', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.lies', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.hangs', 'from.group', 'from.weighs', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.together', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.bound', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
+  read: ['things.of', 'things.visc', 'things.bears', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.lies', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.hangs', 'from.group', 'from.weighs', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.together', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.bound', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -87,7 +87,7 @@ export const make = (read, submit, truth, known) => {
         }
       }
     }
-    /* 흙이 붙드는 것은 뽑히기 앞에는(up) 안 간다. 그 위의 것이 미끄러질 뿐이다 */ if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && !things.form(k).flows && /* 몸은 넘어지지 않게 가누고, 받은 힘을 발이 버티는 데까지 버틴다 */ (!bodies.of(k) || from.pushes(k).some((h) => from.glide.bears(k, h.F.map((v) => -v)) < 1)) && !F.L.some((l) => l.kind === 'root' && l.a === i));
+    /* 흙이 붙드는 것은 뽑히기 앞에는(up) 안 간다. 그 위의 것이 미끄러질 뿐이다 */ if (F?.K.length && r) R.loose = F.K.filter((k, i) => r.moves[i] && things.bears(k) >= 1 && /* 몸은 넘어지지 않게 가누고, 받은 힘을 발이 버티는 데까지 버틴다 */ (!bodies.of(k) || from.pushes(k).some((h) => from.glide.bears(k, h.F.map((v) => -v)) < 1)) && !F.L.some((l) => l.kind === 'root' && l.a === i));
     R.F = F;
     R.r = r;
     return R;
@@ -123,7 +123,7 @@ export const make = (read, submit, truth, known) => {
   const launch = (k, go = {}) => {
     const t = time.now(),
       o = things.of(k);
-    /* 쌓인 알갱이는 굳은 몸으로 구르지 않는다. 밑이 없어지면 떨어짐의 법칙이 곧게 내린다 */ if (!o || o.at.way || o.at.hand || things.form(k).flows) return;
+    /* 제 무게를 못 버티는 더미는 한 몸으로 구르지 못한다. 밑이 없어지면 떨어짐의 법칙이 곧게 내린다 */ if (!o || o.at.way || o.at.hand || things.bears(k) < 1) return;
     const w = things.at(k, t),
       /* 위에 얹혀 있던 것도 저마다 움직인다 */ top = things.on(k).filter((c) => c.at.hung === undefined && !bodies.of(c.k)).map((c) => c.k);
     submit([['things.move', k, o.n, o.at, { way: [w.p], from: t, v: 0, end: t + 1, q: w.q, falls: 1, go: { v: go.v ?? [0, 0, 0], w: go.w ?? [0, 0, 0], ...(go.wind ? { wind: 1 } : {}), ...(go.root ? { root: go.root, sunk: 1 } : {}) } }]], k);
@@ -356,12 +356,12 @@ export const make = (read, submit, truth, known) => {
       const b = a.on === undefined ? { p: [0, 0, 0], q: [0, 0, 0, 1] } : things.of(a.on) && things.at(a.on, t);
       if (!b) continue;
       const p = a.on === undefined ? a.p : spin(b.q, a.p).map((v, i) => v + b.p[i]);
-      /* 아주 없어진 것은 모양을 모르므로 둘레를 다 본다 */ if (!o) {
-        if (!m.flows) around(p, 0.7);
+      /* 아주 없어진 것은 제 크기만큼의 둘레를 다 본다 */ if (!o) {
+        around(p, m.wide);
         if (a.on !== undefined) stir(a.on, -kg);
         continue;
       }
-      if (things.form(o.k).flows) {
+      if (things.bears(o.k) < 1) {
         if (a.on !== undefined) stir(a.on, -kg);
         continue;
       }
@@ -390,7 +390,7 @@ export const make = (read, submit, truth, known) => {
       if (!things.of(k) || !things.still(k) || 9.8 * things.load(k) <= (from.hangs(k)?.N ?? Infinity)) continue;
       const w = things.at(k, t);
       tell(k, w.p, { how: 'snap' }, 0.2);
-      if (things.form(k).flows) submit([['things.move', k, things.of(k).n, things.of(k).at, { p: w.p, q: w.q }]], k);
+      if (things.bears(k) < 1) submit([['things.move', k, things.of(k).n, things.of(k).at, { p: w.p, q: w.q }]], k);
       else launch(k);
     }
     const done = new Set();

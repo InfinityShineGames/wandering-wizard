@@ -15,7 +15,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     if (!k) return bed(p).hard;
     const { s, kind, shape } = things.of(k),
       m = matOf(k, i);
-    /* 엉긴 덩이는 엉긴 만큼 단단하다 */ if (kinds[kind].flows && shape) return things.firm(k);
+    /* 엉긴 덩이는 엉긴 만큼 단단하다 */ if (s.knit && shape) return things.firm(k);
     return nowOf(m.pile ? { ...m, hard: m.pile.hard } : m, s).hard;
   };
   // 물건 하나가 이쪽으로 눌릴 때 { hard, dens, deep 다 눌릴 때까지의 깊이 }. 뭉친 것은 사이의 빈 데가 닫히면 더 안 눌린다
@@ -153,7 +153,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     for (const b of B) {
       const v = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
       for (const o of things.near(b.p, b.R + v + 0.6, t)) {
-        if (had.has(o.k) || (!things.still(o.k) && !bodies.of(o.k)) || things.form(o.k).flows || o.at.hung !== undefined) continue;
+        if (had.has(o.k) || (!things.still(o.k) && !bodies.of(o.k)) || things.bears(o.k) < 1 || o.at.hung !== undefined) continue;
         had.add(o.k);
         const s = { k: o.k, boxes: things.boxes(o.k, t), rub: hold.face(o.k), ...(bodies.of(o.k) || matOf(o.k).pile ? { gives: 1 } : {}) };
         if (walked && o.at.way) {
@@ -187,7 +187,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
   };
   // 놓여만 있는 것인가: 이어지지도 박히지도 걸리지도 않아, 맞으면 밀려날 수 있는 것
   const loose = (k) => {
-    return things.lies(k) && !bodies.of(k) && !things.form(k).flows && !tied(k) && !hold.touches(k).some((x) => !x.k && x.d > 0.08);
+    return things.lies(k) && !bodies.of(k) && things.bears(k) >= 1 && !tied(k) && !hold.touches(k).some((x) => !x.k && x.d > 0.08);
   };
   // 움직이는 것들의 한 초. 가다가 놓여만 있는 것을 받치지 않는 쪽으로 치면 그것도 함께 푼다: 가벼운 것은 가벼운 만큼만 받고 튀고, 친 것도 그만큼만 느려진다
   // 움직이기 시작하나를 묻는 데와 움직이는 것을 옮기는 데가 이것 하나를 쓴다. 딴 답이 나오면 멎었다 움직인다를 초마다 되풀이한다

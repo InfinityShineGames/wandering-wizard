@@ -122,11 +122,11 @@ export const make = (own, { strict = true, air, rises } = {}) => {
         const b = strict ? R.total() : 0,
           kg = (R.kg(k) / R.of(k).n) * Math.min(n, R.of(k).n),
           like = R.of(k).kind,
-          flows = R.form(k).flows,
+          wide = R.form(k).reach,
           p = place(k, how);
         own.things.do.lose(k, n);
         laden(a[2], -kg);
-        /* 없어진 것이 무엇이었는지는 받치던 것이 알아야 한다 */ MOVES.push({ k, from: a[2], like, flows, kg });
+        /* 없어진 것이 무엇이었는지는 받치던 것이 알아야 한다 */ MOVES.push({ k, from: a[2], like, wide, kg });
         if (strict && Math.abs(R.total() - b + kg) > 1e-6) throw new Error(`${kg}kg을 없앴는데 ${R.total() - b}kg이 달라졌다`);
         if (how) count(how, -kg, p);
       } else if (own[m].fresh?.includes(g)) {
