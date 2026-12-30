@@ -1,6 +1,8 @@
 // 겉의 둘레를 무엇이 얼마나 감쌌나. 겉의 조각마다 곧게 나가 무엇에 얼마 만에 닿고 얼마나 두꺼운지를 본다
 // 불을 덮은 재도, 화덕의 돌벽도, 자는 사람 위의 천도, 곁에 누운 몸도 묻는 것은 틈과 두께와 재질뿐이다
 import { boxOf, heap, spanAt } from '../../0-kernel/shape.js';
+import { droops } from '../../0-kernel/drape.js';
+import { pores } from '../../0-kernel/seep.js';
 import { chord, depth, stills } from '../../0-kernel/heat.js';
 const /* 물이 열을 나르는 빠르기(W/m·도, 공학 표) · 얹은 천이 늘어져 닿는 틈(m) */ WET = 0.6,
   HANG = 0.02,
@@ -30,7 +32,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
   const airs = (o, fill, thick) => {
     const m = mat(o),
       f = Math.min(1, fill);
-    if (!m.soft && !things.form(o.k).flows) return [(1 - f) * (1 - f), 0];
+    if (!pores(m) && !things.form(o.k).flows) return [(1 - f) * (1 - f), 0];
     const w = Math.max(0, 1 - f * (1 - ((m.sip ?? 0) * (1 - (o.s.wet ?? 0)) * (m.dens ?? 1000)) / 1000));
     return w < 1e-3 ? [0, 0] : [1, thick / (w * Math.sqrt(w))];
   };
@@ -106,7 +108,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
       things.boxes(q.k, t).forEach((b, i) => {
         const x = { k: q.k, b, fill: P[i]?.fill ?? all };
         near.push(x);
-        /* 부드러운 것은 얹으면 옆으로 늘어진다 */ if (mat(q).soft && Math.abs(b.c[1] - b.e[1] - own.hi[1]) < 0.05) drape.push(x);
+        /* 얹힌 것은 제 늘어지는 길이(hang)만큼 밖으로 나가면 옆으로 늘어진다 */ if (Math.abs(b.c[1] - b.e[1] - own.hi[1]) < 0.05) drape.push({ ...x, hang: droops(mat(q), 2 * Math.min(...b.h), q.s) });
       });
     }
     /* 번호가 아니라 자리의 차례로 센다 */ const placed = (x, y) => x.b.c[0] - y.b.c[0] || x.b.c[2] - y.b.c[2] || x.b.c[1] - y.b.c[1] || x.b.h[0] - y.b.h[0] || x.b.h[1] - y.b.h[1] || x.fill - y.fill;
@@ -137,8 +139,8 @@ export const make = ({ things, joins, bodies, known, truth }) => {
       }
       if (n[1] > -0.5) H.push(...over);
       if (Math.abs(n[1]) < 0.5)
-        for (const { k, b, fill } of drape) {
-          const d = Math.max(0, b.c[1] - b.e[1] - a[1]) + HANG;
+        for (const { k, b, fill, hang } of drape) {
+          const d = Math.max(hang, Math.max(0, b.c[1] - b.e[1] - a[1]) + HANG);
           if (spanAt(b, a[0] + n[0] * d, a[2] + n[2] * d)) H.push({ k, gap: 0, thick: 2 * Math.min(...b.h), fill });
         }
       /* 같은 데 있는 것은 자리의 차례 그대로 */ H.sort((x, y) => x.gap - y.gap || x.thick - y.thick);

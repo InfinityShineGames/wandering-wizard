@@ -120,7 +120,7 @@ test('머리 위에서 쏟은 물은 지나온 몸과 입은 것을 적신다. �
 });
 // 돌바닥에 두께 th 인 mat 를 깔고 h 에서 떨어진다
 const padded = (th, h, mat = '마른풀') => {
-  const soft = { 마른풀: { soft: 1, dens: 150, hard: 8e6, pile: { hard: 3e4, solid: 1500 } } },
+  const soft = { 마른풀: { dens: 150, hard: 8e6, pile: { hard: 3e4, solid: 1500 } } },
     w = world([man(1, [0, 0, 0])], [{ kind: '판돌', at: { p: [0, 0, 0] } }, { kind: '깔개', at: { p: [0, 0.3, 0] } }], { 1: [[rest(99)]] }, { more: { ...M, mats: { ...mats, ...soft }, kinds: { ...kinds, 깔개: { mat, parts: [{ block: [0, th / 2, 0], h: [0.9, th / 2, 0.9] }] } } } }),
     o = w.T.of(w.k(1)),
     t = w.own.time.read.now();
@@ -136,7 +136,7 @@ test('깔린 것은 제 두께만큼만 눌리고 나머지는 그 밑의 것이
   /* 천도 같다 */ ok.ok(padded(0.01, 5, '천') > 100 && padded(1, 5, '천') < 1);
 });
 test('그릇에 고인 물도 웅덩이의 물처럼 부딪힌 것을 받고 튄다. 입까지 깊이 남은 물은 안 나온다', () => {
-  const kinds = { 큰통: { mat: '나무', holds: 600, opens: 1, parts: tub([0.6, 0.35, 0.6], 0.03) }, 큰돌: { mat: '돌', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] }, 짚: { mat: '마른풀', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2], fill: 0.4 }] } },
+  const kinds = { 큰통: { mat: '나무', holds: 600, parts: tub([0.6, 0.35, 0.6], 0.03) }, 큰돌: { mat: '돌', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] }, 짚: { mat: '마른풀', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2], fill: 0.4 }] } },
     by = (kg, high = 4) => {
       const w = scene([{ kind: '큰통', at: { p: [0, 0, 0] } }, ...(kg ? [{ kind: '물', n: kg, at: { in: 0 } }] : []), { kind: '짚', at: { p: [1.1, 0, 0] } }, { kind: '큰돌', at: { p: [0, high, 0] } }], { more: { kinds } }),
         T = w.own.things.read,

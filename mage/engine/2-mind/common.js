@@ -54,7 +54,6 @@ export const make = (known) => {
     land: landOf(known),
     /* 하늘에서 오는 물 · 타고 남는 것 · 물이 새는 재질 */ rain: ground.rain,
     cinder: known.cinder,
-    leaky: known.leaky,
     first,
     cells,
     /* 땅에서 한 층 넘게 높은 데의 것이 있는 칸들 */ high: [...cells.keys()].filter((c) => c >= NN),

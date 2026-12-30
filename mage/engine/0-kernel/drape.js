@@ -1,3 +1,5 @@
+import { nowOf } from './force.js';
+import { cbrt } from './shape.js';
 // 감싸고 깐다. 무르고 넓은 것이 몸에 걸쳐지나, 깔린 것이 몸을 얼마나 고르게 받치나. 옷과 이불과 침대를 모른다: 넓이와 두께와 재질의 수치만 받는다. 덮은 것이 열을 막는 것은 heat 가 센다
 const sqrt = Math.sqrt;
 // 몸의 겉넓이(m²). 키와 무게에서(Mosteller 1987)
@@ -7,8 +9,15 @@ export const sheet = (vol, m) => (m.ply ? vol / m.ply : 0);
 // 몸에 걸리려면 어깨 너비보다 넓어야 한다(m). r 몸의 반 굵기
 export const shoulder = (r) => 2 * r;
 /* 겉넓이의 이만큼을 넘으면 감기지 않고 뭉치로 남는다. 가장 긴 두루마기감이 5 ~ 6m²로 셋쯤이다. 잠정 */ const PILE = 4;
-// 선 몸에 걸쳐지나: 제 무게에 몸보다 짧게 늘어지고(bends, Peirce 1930의 늘어지는 길이), 어깨를 넘어 걸릴 만큼 넓고, 뭉치가 아닐 만큼 적다
-export const wraps = (area, m, r, skin) => (m.bends ?? Infinity) < r && sqrt(area) >= shoulder(r) && area <= PILE * skin;
+// 선 몸에 걸쳐지나: 한 겹이 제 무게에 몸보다 짧게 늘어지고(droops), 어깨를 넘어 걸릴 만큼 넓고, 뭉치가 아닐 만큼 적다
+export const wraps = (area, m, r, skin) => area > 0 && droops(m, m.ply) < r && sqrt(area) >= shoulder(r) && area <= PILE * skin;
+// 뭉친 것(올 · 줄기)은 낱낱이 아니라 뭉친 것이 눌리는 세기로 버틴다
+const bulky = (m, s) => nowOf(m.pile ? { ...m, hard: m.pile.hard } : m, s);
+// 두께 th(m)인 것이 받침 밖으로 이만큼(m) 나가면 제 무게에 꺾여 늘어진다: (E·th² ÷ 12ρg)의 세제곱근(Peirce 1930의 늘어지는 길이). 뻣뻣함이 안 적힌 무른 것은 눌리는 세기로 친다(잠정). 같은 천도 겹칠수록 길다
+export const droops = (m, th, s) => ((n) => cbrt(((n.stiff ?? n.hard) * th * th) / (12 * (m.dens ?? 1000) * 9.8)))(bulky(m, s));
+/* 이만큼 무른 뭉치(Pa)가 사람의 누름에 반으로 꺼진다. 깔린 마른풀의 눌리는 세기다. 잠정 */ const YIELDS = 30000;
+// 그 두께 가운데 사람 몸이 눌러 꺼뜨릴 수 있는 몫 0 ~ 1. 짚과 천은 다, 꼰 줄은 일곱에 하나, 살은 열에 하나, 흙은 쉰에 하나, 널은 천에 하나
+export const cushions = (m, s) => Math.min(1, YIELDS / bulky(m, s).hard);
 // 살 밑의 핏줄이 막히는 누름(Pa). 32mmHg(Landis 1930). 이보다 세게 눌린 데가 배긴다 · 여느 어른이 고르게 누울 때의 누름(63kg ÷ 0.28 × 1.7m). 무른 켜가 반으로 꺼지는 누름도 이쯤이다 · 그때 살이 눌려 들어가는 깊이(m) · 몸의 밑면 가운데 뼈가 나와 정말 닿는 몫. 잠정
 export const FLESH = 0.015;
 const PRESS = 4300,

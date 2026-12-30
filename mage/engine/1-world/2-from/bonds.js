@@ -109,7 +109,7 @@ export const make = ({ things, bodies, time, ground, dug, cloak, wind }) => {
         if (u[1] > -0.5 && G.over.length) (far = 0), (hit = { k: G.over[0].k, f: G.over[0].fill, th: G.over[0].thick, thru: 1 });
         /* 얹힌 부드러운 것은 옆으로 늘어져 덮는다 */ if (Math.abs(u[1]) < 0.5 && !(hit?.k && far < 0.02))
           for (const x of G.drape) {
-            const m = Math.max(0, x.b.c[1] - x.b.e[1] - a[1]) + cloak.HANG;
+            const m = Math.max(x.hang, Math.max(0, x.b.c[1] - x.b.e[1] - a[1]) + cloak.HANG);
             if (spanAt(x.b, a[0] + u[0] * m, a[2] + u[2] * m)) (far = 0), (hit = { k: x.k, f: x.fill, th: 2 * Math.min(...x.b.h), thru: 1 });
           }
         const g = far * r[2],

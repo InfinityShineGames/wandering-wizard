@@ -14,7 +14,7 @@ import { free, STOOL } from '../0-kernel/stuff.js';
 import { bears, costs, HELD, KCAL, rests as idle, shakes } from '../0-kernel/toil.js';
 import { brews, COLON, passes, size } from '../0-kernel/gut.js';
 const /* 핏줄이 막히는 누름을 넘은 만큼 한 시간에 배기는 만큼. 앉은 널에서 두 시간이면 자리를 고쳐 앉는다 · 움직이거나 안 눌리면 배긴 것의 이 몫이 한 분에 풀린다 · 추우면 잠이 이만큼까지 얕다. 잠정 */ ACHE = 25,
-  EASE = { act: 0.025, soft: 0.00625 },
+  EASE = { act: 0.025, lying: 0.00625 },
   /* 누운 몸은 뒤척인다: 등 · 왼쪽 · 오른쪽 · 배 가운데 하나만 눌리고 나머지는 그동안 풀린다. 자는 어른은 한 시간에 두 번쯤 돌아눕는다(1.86 ~ 2.40번) */ SIDES = 4,
   SHALLOW = 0.4,
   /* 볼일이 몸을 떠난 것 하나. 손의 일이 끝났을 때 적히는 것(3-run/clock.js)과 같은 꼴이다 */ LETS = { act: { do: 'part', how: 'drop', what: { gut: 1 } }, do: 'part', how: 'drop', sec: 0, moved: 0, got: [], left: [] },
@@ -98,7 +98,7 @@ export const make = (read, submit, truth) => {
         const d = {
           /* 고단함은 태운 만큼 쌓이고, 앉거나 누워 쉬면 풀리고, 자면 더 빨리 풀린다. 널 의자에서 0.05, 무른 자리에서 0.09. 잠정 */ tired: sl ? -0.172 * deep : up.tired / m - 0.09 * ease * rested,
           sleepy: drift(b.g.sleepy, sl, b.age) * (sl ? deep : 1),
-          sore: e < 1 && !b.feet ? part * (ACHE / 60) * (1 / e - 1) - (1 - part) * EASE.soft * g.sore : -g.sore * (act ? EASE.act : EASE.soft),
+          sore: e < 1 && !b.feet ? part * (ACHE / 60) * (1 / e - 1) - (1 - part) * EASE.lying * g.sore : -g.sore * (act ? EASE.act : EASE.lying),
         };
         for (const n in d) d[n] = cl(d[n] * m, -g[n], 100 - g[n]);
         /* 삭은 것은 몸이 되고, 태운 것은 숨으로, 남는 물과 찌꺼기는 오줌으로, 안 삭은 것은 똥으로 간다. 들고 난 무게가 맞는다 */ const solid = sum(Object.values(rest)),

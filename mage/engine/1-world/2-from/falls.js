@@ -2,6 +2,7 @@
 // 남은 물은 엮고 짠 것이면 틈으로 곧게 지나가고, 막힌 낯이면 가장자리로 흘러 거기서 떨어진다. 재기만 한다
 import { flow } from '../../0-kernel/share.js';
 import { sum } from '../../0-kernel/heat.js';
+import { drains } from '../../0-kernel/seep.js';
 /* 눈금(m) */ export const DOT = 0.1;
 const WATER = 1000,
   /* 막힌 낯에 떨어진 물은 이만한 두께까지 퍼져 머문다(m). 물이 제 무게와 겉의 당김을 견주는 길이 √(γ/ρg) */ FILM = 0.0027,
@@ -16,7 +17,7 @@ export const mid = (q) => ((i) => [(i - HALF + 0.5) * DOT, (q - i * 65536 - HALF
 // 물 kg 이 막힌 낯 위에서 퍼지는 반지름(m) · 떨어지는 동안의 반지름(m, 공 하나의 크기)
 export const spreads = (kg) => Math.sqrt(kg / (WATER * FILM * 3.1416));
 export const make = ({ things, bodies, soak, time, truth, known }) => {
-  const soft = (o) => truth.mats[known.kinds[o.kind].mat].soft,
+  const /* sec 초 동안 그 낯 ㎡ 의 틈으로 지나갈 수 있는 물(kg) */ lets = (o, area, sec) => WATER * drains(truth.mats[known.kinds[o.kind].mat]) * area * sec,
     water = (o) => things.visc(o.k) !== undefined,
     SEEN = new WeakMap();
   // 위에서 본 낯들 [{ y 높이, lo 밑, P [[눈금, 덮은 몫]], ring 가장자리의 눈금 }]
@@ -55,7 +56,7 @@ export const make = ({ things, bodies, soak, time, truth, known }) => {
     const h = things.still(o.k) ? things.cave(o.k) : null;
     if (!h?.mouth || y > things.at(o.k, time.now()).p[1] + h.top - 0.005) return [[o]];
     const L = things.in(o.k).filter((x) => !water(x));
-    return [...(L.length ? [L] : []), soft(o) ? [o] : 'pit'];
+    return [...(L.length ? [L] : []), ...(lets(o, 1, 1) ? [[o]] : []), 'pit'];
   };
   // 이것이 sec 초 동안 닿은 물을 얼마나 받을 수 있나(kg): 100도까지 식으며 김이 될 만큼과, 스밀 만큼이나 겉에 머물 만큼. area 물이 머무는 낯(㎡), side 흘러내리는 옆(㎡)
   const wants = (k, sec, area, side) => {
@@ -96,7 +97,7 @@ export const make = ({ things, bodies, soak, time, truth, known }) => {
         for (const Q of (f.chain ??= chain(f.o, f.y))) {
           if (left < 1e-9) break;
           if (Q === 'pit') {
-            const n = Math.min(left, Math.max(0, things.room(f.o.k)) * (WATER / 1000) - (got.get('p' + f.o.k)?.kg ?? 0));
+            /* 새는 것보다 많이 든 만큼만 고인다 */ const n = Math.min(left - lets(f.o, wide, sec), Math.max(0, things.room(f.o.k)) * (WATER / 1000) - (got.get('p' + f.o.k)?.kg ?? 0));
             if (n > 1e-9) put('p' + f.o.k, f.o.k, 1, n);
             continue;
           }
@@ -105,19 +106,19 @@ export const make = ({ things, bodies, soak, time, truth, known }) => {
           R.forEach((r, i) => G.get(i) > 1e-9 && put(r.k, r.k, 0, G.get(i)));
         }
         const rest = left / all,
-          runs = !soft(f.o);
+          /* 틈으로 지나가는 몫. 나머지는 가장자리로 흐른다 */ thru = left > 1e-9 ? Math.min(1, lets(f.o, wide, sec) / left) : 1;
         J.forEach((j, i) => {
           if (!(S[i] > 0)) return;
           let off = 0;
           for (const [q, a] of f.P) {
             const w = j.W.get(q);
             if (!w || !meets(j, q, f)) continue;
-            j.W.set(q, w * (1 - a) + (runs ? 0 : w * a * rest));
-            if (runs) off += w * a * rest;
+            j.W.set(q, w * (1 - a) + w * a * rest * thru);
+            off += w * a * rest * (1 - thru);
           }
           if (off > 0) for (const q of f.ring) j.W.set(q, (j.W.get(q) ?? 0) + off / f.ring.length);
         });
-        return runs ? left : 0;
+        return left * (1 - thru);
       };
       for (let i = 0; i < F.length; ) {
         let n = i + 1;

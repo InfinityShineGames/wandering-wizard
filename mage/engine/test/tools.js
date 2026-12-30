@@ -17,6 +17,6 @@ export const kinds = {
     진흙: { mat: '흙', flows: 1, vol: 1 / 1600, use: ['흙'] },
     발: { mat: '나무', parts: [{ block: [0, 0.4, 0], h: [0.9, 1, 0.01] }], fill: 0.3 },
   },
-  mats = { 꼰풀: { dens: 500, hard: 8e6, pile: { hard: 2e5, solid: 1500 }, soft: 1, grain: 0.003, yarn: { pull: 26e6, shear: 6e6 } }, /* 굵기는 같고 올이 여리다: 한 번 감으면 170 · 120 · 6N */ 여린풀: { dens: 500, hard: 8e6, pile: { hard: 2e5, solid: 1500 }, soft: 1, grain: 0.003, yarn: { pull: 1.835e7, shear: 6e6 } }, 삭은풀: { dens: 500, hard: 8e6, pile: { hard: 2e5, solid: 1500 }, soft: 1, grain: 0.003, yarn: { pull: 9.2e5, shear: 6e6 } }, 돌: { dens: 2500, hard: 1e9, hold: 6e6, stiff: 5.2e10 } },
+  mats = { 꼰풀: { dens: 500, hard: 8e6, pile: { hard: 2e5, solid: 1500 }, grain: 0.003, yarn: { pull: 26e6, shear: 6e6 } }, /* 굵기는 같고 올이 여리다: 한 번 감으면 170 · 120 · 6N */ 여린풀: { dens: 500, hard: 8e6, pile: { hard: 2e5, solid: 1500 }, grain: 0.003, yarn: { pull: 1.835e7, shear: 6e6 } }, 삭은풀: { dens: 500, hard: 8e6, pile: { hard: 2e5, solid: 1500 }, grain: 0.003, yarn: { pull: 9.2e5, shear: 6e6 } }, 돌: { dens: 2500, hard: 1e9, hold: 6e6, stiff: 5.2e10 } },
   truth = {},
   more = { kinds, mats, truth };

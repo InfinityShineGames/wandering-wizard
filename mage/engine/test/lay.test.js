@@ -164,7 +164,7 @@ test('일어서는 몸은 낼 수 있는 힘으로 위의 것을 민다: 그냥 
 });
 test('일어서는 몸을 누르는 것은 무게다. 짚이든 천이든 널이든 들 만하면 발치로 흘러내리고 머리를 안 다친다. 못 들 만하면 못 일어난다', () => {
   const up = (mat, dens, kg) => {
-    const w = world([man(1, [0, 0, 0], { dir: [0, 1], at: { pose: 'lie' } })], [{ kind: '덮개', at: { p: [0, 0.281, 0] } }], { 1: [[rest(2), pose('stand'), rest(60)]] }, { more: { ...tools, mats: { ...tools.mats, 짚더미: { soft: 1, dens: 150, hard: 8e6 }, 이불: { soft: 1, dens: 300, hard: 8e6 } }, kinds: { ...tools.kinds, 덮개: { mat, parts: [{ block: [0, kg / dens / 8 / 0.54, 0], h: [0.6, kg / dens / 8 / 0.54, 0.9] }] } } } });
+    const w = world([man(1, [0, 0, 0], { dir: [0, 1], at: { pose: 'lie' } })], [{ kind: '덮개', at: { p: [0, 0.281, 0] } }], { 1: [[rest(2), pose('stand'), rest(60)]] }, { more: { ...tools, mats: { ...tools.mats, 짚더미: { dens: 150, hard: 8e6 }, 이불: { dens: 300, hard: 8e6 } }, kinds: { ...tools.kinds, 덮개: { mat, parts: [{ block: [0, kg / dens / 8 / 0.54, 0], h: [0.6, kg / dens / 8 / 0.54, 0.9] }] } } } });
     w.run(14);
     const o = w.T.all().filter((x) => x.kind === '덮개');
     return [w.T.pose(w.k(1)), Math.max(...o.map((x) => w.T.at(x.k, w.own.time.read.now()).p[1])) > 0.2, !!w.own.bodies.read.of(w.k(1)).wounds.head];
@@ -232,7 +232,7 @@ test('몸의 가운데와 그 양쪽이 얹혀야 눕는다. 물가의 턱에 �
 });
 test('등 밑의 돌은 크기로 걸러지지 않는다: 높을수록 이어져 더 배기고, 밑에 무른 것이 두꺼울수록 돌이 꺼져 덜 배긴다. 무거운 몸은 더 깊이 묻힌다', () => {
   const lies = (h, straw = 0, kg = 63) => {
-    const w = world([man(1, [0, straw + h, 0], { kg, dir: [0, 1], at: { pose: 'lie' } })], [...(straw ? [{ kind: '깐짚', at: { p: [0, 0, 0] } }] : []), ...(h ? [{ kind: '돌', at: { p: [0, straw, 0] } }] : [])], { 1: [[rest(9999)]] }, { more: { kinds: { 돌: { mat: '돌', parts: [{ block: [0, h / 2, 0], h: [0.09, h / 2, 0.09] }] }, 깐짚: { mat: '마른풀', parts: [{ block: [0, straw / 2, 0], h: [0.6, straw / 2, 1], fill: 0.4 }] } }, mats: { 돌: { dens: 2500, hard: 1e9 }, 마른풀: { soft: 1, dens: 150, hard: 8e6 } } } });
+    const w = world([man(1, [0, straw + h, 0], { kg, dir: [0, 1], at: { pose: 'lie' } })], [...(straw ? [{ kind: '깐짚', at: { p: [0, 0, 0] } }] : []), ...(h ? [{ kind: '돌', at: { p: [0, straw, 0] } }] : [])], { 1: [[rest(9999)]] }, { more: { kinds: { 돌: { mat: '돌', parts: [{ block: [0, h / 2, 0], h: [0.09, h / 2, 0.09] }] }, 깐짚: { mat: '마른풀', parts: [{ block: [0, straw / 2, 0], h: [0.6, straw / 2, 1], fill: 0.4 }] } }, mats: { 돌: { dens: 2500, hard: 1e9 }, 마른풀: { dens: 150, hard: 8e6 } } } });
     w.run(1);
     return w.bench.from.under.of(w.k(1));
   };

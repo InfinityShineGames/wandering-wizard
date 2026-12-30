@@ -1,9 +1,9 @@
 // 드러난 물낯. 그 물이 옷에 머금었든 속에 품었든 그릇에 고였든 땅에 고였든, 제 자리에 스치는 바람과 거기 드는 볕을 만난다. 마르는 것(2-law/wet.js)도 김으로 식는 것(2-law/heat.js)도 땅의 물도 여기 하나를 읽는다
 import { dries, leaves, vapor } from '../../0-kernel/dry.js';
 import { breezy, sum } from '../../0-kernel/heat.js';
-import { seeps } from '../../0-kernel/seep.js';
+import { pores, seeps } from '../../0-kernel/seep.js';
 import { free } from '../../0-kernel/stuff.js';
-const /* 성긴 천의 벽은 겉의 이만큼이 트인 것과 같다. 잠정 */ GAPS = 0.1;
+const /* 틈이 이어진 벽은 틈인 넓이의 이만큼이 트인 것과 같다. 천(틈 0.8)이 0.1이던 것. 잠정 */ GAPS = 0.125;
 export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle, soak, sunk, room, truth, known }) => {
   const mat = (o) => truth.mats[known.kinds[o.kind].mat],
     /* 거기 공기에 든 물의 누름(kPa) */ has = (p, t = time.now()) => (p ? room.has(p, t) : vapor(sky.air(t), sky.dew(t))),
@@ -16,7 +16,7 @@ export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle,
         q = things.open(h.k) ? things.cave(h.k) : null,
         /* 함께 든 물에 잠긴 데는 공기에 안 드러난다 */ wide = (x) => bonds.skin(x.k) * (1 - (sunk.bath(x.k)?.part ?? 0)),
         all = sum(things.in(h.k).map(wide)),
-        gap = (q?.mouth ?? 0) + (mat(h).soft ? GAPS * things.form(h.k).skin : 0),
+        gap = (q?.mouth ?? 0) + GAPS * pores(mat(h)) * things.form(h.k).skin,
         r2 = (q?.mouth ?? 0) / 3.1416,
         d = q ? (q.top - q.low) * Math.max(0, Math.min(1, things.room(h.k) / Math.max(1e-9, q.L))) : 0,
         view = r2 > 0 ? r2 / (r2 + d * d) : 0,
