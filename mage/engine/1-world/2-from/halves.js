@@ -48,15 +48,16 @@ export const make = ({ things, joins, truth, kinds, time, touches, skin }) => {
     const { work, ...st } = o.s,
       rest = Object.fromEntries(Object.entries(work ?? {}).filter(([n]) => !mine(n))),
       marks = { ...o.marks, ...mark },
+      /* 먹던 하나는 그만큼만 있다: 조각도 저마다 그만큼이다 */ one = Math.min(1, o.n),
       /* 손과 등과 속에 있던 것의 떨어진 도막은 거기서 떨어진다 */ spot = (off) => (o.at.way ? { ...o.at, way: o.at.way.map((v) => shifted(v, w.q, off)) } : { p: shifted(w.p, w.q, off), q: w.q }),
       make = (parts) => {
         const e = fine(parts),
           C = settle(e.n > 1 ? [e.part] : parts);
-        return { C, th: { kind: o.kind, n: e.n, shape: C.parts, s: Object.keys(rest).length ? { ...st, work: rest } : st, marks } };
+        return { C, th: { kind: o.kind, n: e.n * one, ...(o.of ? { of: o.of } : {}), shape: C.parts, s: Object.keys(rest).length ? { ...st, work: rest } : st, marks } };
       };
     /* 포갠 것 가운데 하나 */ if (o.n > 1) return [['things.lose', k, 1, o.at], ...R.map((p) => (({ C, th }) => ['things.gain', th, spot(C.off)])(make(p)))];
     const J = joins.of(k);
-    /* 이어지지도 박히지도 않은 것이 잘게 부서지면 남는 덩이가 없다 */ if (!J.length && R.every((q) => fine(q).n > 1)) return [['things.lose', k, 1, o.at], ...R.map((p) => (({ C, th }) => ['things.gain', th, spot(C.off)])(make(p)))];
+    /* 이어지지도 박히지도 않은 것이 잘게 부서지면 남는 덩이가 없다 */ if (!J.length && R.every((q) => fine(q).n > 1)) return [['things.lose', k, one, o.at], ...R.map((p) => (({ C, th }) => ['things.gain', th, spot(C.off)])(make(p)))];
     const
       side = (p) => R.reduce((m, q, n) => (far(q, p) < far(R[m], p) - 1e-9 ? n : m), 0),
       N = R.map(() => 0),
