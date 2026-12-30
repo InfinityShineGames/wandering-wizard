@@ -59,7 +59,7 @@ export const mapWith = (m, L) => {
 // 높이 y 에서 한 걸음에 디딜 수 있는 면. 여럿이면 가장 가까운 것. 없으면 null
 export const stepOn = (m, c, y) => {
   let b = null;
-  for (const h of floorsOf(m, c)) if (Math.abs(h - y) <= STEPIn(m) && (b === null || Math.abs(h - y) < Math.abs(b - y))) b = h;
+  for (const h of floorsOf(m, c)) if (Math.abs(h - y) <= stepIn(m) && (b === null || Math.abs(h - y) < Math.abs(b - y))) b = h;
   return b;
 };
 // 그 칸에서 y 에 가장 가까운 면
@@ -314,7 +314,7 @@ const [NX, NZ, NW] = [0, 1, 2].map((i) => NB.map((q) => q[i]));
 export function route(m, a, b, close = 0, may, most = 1e6) {
   if (!close) {
     const y = straight(m, a, b);
-    if (y !== null && Math.abs(y - b[1]) <= STEPIn(m)) return [[b[0], y, b[2]]];
+    if (y !== null && Math.abs(y - b[1]) <= stepIn(m)) return [[b[0], y, b[2]]];
   }
   const A = near(m, a),
     B0 = close ? [cellOf(m, b[0], b[2]), b[1]] : near(m, b);
