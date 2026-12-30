@@ -1,4 +1,5 @@
 // 좁은 길에서 마주 온 둘. 폭 × 보임/가림 × 걷기/뛰기, 무거운 이, 앉은 이 곁. 더 다친 쪽의 상처와 둘 다 지나간 때를 잰다
+// 둘 다 이 길을 다녀 본 사람이다(벽이 어디 있는지 안다)
 // node scenes/J17/lane.mjs [고르기: 길|무거운|앉|뜀|가림] · ROOT=<다른 mage 폴더>/ 이면 그 엔진으로
 import { fileURLToPath } from 'node:url';
 const E = (process.env.ROOT ?? fileURLToPath(new URL('../../', import.meta.url))) + 'engine/',
@@ -30,11 +31,11 @@ export const lane = ({ width = 0.7, hid = 0, run = 0, load = 0, sit = 0, A = 0.5
   if (sit) force[2] = [[pose('sit', undefined, [1, 0]), rest(600)]];
   else if (run) force[2] = [[...(hid ? turn(1) : []), go(hid ? [[2.5, 0, 1.3], [0, 0, 1.0], [0, 0, -7]] : [c, [0, 0, 3], [0, 0, -7]], run), rest(600)]];
   else if (hid) force[2] = [turn(1)];
-  const w = home([man(1, a, { dir: [0, 1], nature: nat(A), body: { ...body, hunger: 70 } }), { ...man(2, c, { dir: [0, -1], nature: nat(b), body: { ...body, thirst: 70 } }), ...(load ? { kg: 63 + load } : {}) }], first, {
+  const w = home([man(1, a, { roams: ['가', '길', '나'], dir: [0, 1], nature: nat(A), body: { ...body, hunger: 70 } }), { ...man(2, c, { roams: ['가', '길', '나'], dir: [0, -1], nature: nat(b), body: { ...body, thirst: 70 } }), ...(load ? { kg: 63 + load } : {}) }], first, {
       start: 10 * 3600,
       sky: { air: { day: 24, night: 24 } },
       force,
-      more: { kinds: Object.fromEntries(NAMES.map((k) => [k, K.kinds[k]])), truth: B.kinds, top: { dung: '뒷거름', urine: '오줌' }, known: { lived: RAW } },
+      more: { kinds: Object.fromEntries(NAMES.map((k) => [k, K.kinds[k]])), truth: B.kinds, top: { dung: '뒷거름', urine: '오줌' }, known: { lived: RAW, places: { 가: { p: [0, 0, -5], r: 1.5 }, 길: { p: [0, 0, 0], r: 0.1 }, 나: { p: [0, 0, 5], r: 1.5 } } } },
     });
   const hurt = (i) => Object.values(w.own.bodies.read.of(w.k(i)).wounds).reduce((s, x) => s + x, 0),
     past = [0, 0];
@@ -48,7 +49,7 @@ export const lane = ({ width = 0.7, hid = 0, run = 0, load = 0, sit = 0, A = 0.5
     const x = hurt(1) + hurt(2);
     if (x > was + 0.01) hits++;
     was = x;
-    if (show) console.log(s, [1, 2].map((i) => [w.at(i)[0].toFixed(2), w.at(i)[2].toFixed(2), w.pose(i), w.mind(i).doing?.what, (w.mind(i).doing?.acts ?? []).map((o) => o.act.do + (o.act.pace ?? '')).join('/'), 'soon ' + w.mind(i).movers.map((m) => m.soon).join(), 'x' + hurt(i).toFixed(1)].join(' ')).join(' | '));
+    if (show) console.log(s, [1, 2].map((i) => [w.at(i)[0].toFixed(2), w.at(i)[2].toFixed(2), w.pose(i), w.mind(i).doing?.what, (w.mind(i).doing?.acts ?? []).map((o) => o.act.do + (o.act.pace?.toFixed(1) ?? '')).join('/'), 'soon ' + w.mind(i).movers.map((m) => m.soon).join(), 'x' + hurt(i).toFixed(1)].join(' ')).join(' | '));
     if (past[0] && past[1] && s > 25) break;
   }
   return { 상처: [hurt(1), hurt(2)].map((x) => Math.round(x * 10) / 10), 부딪힘: hits, 지남: past };
