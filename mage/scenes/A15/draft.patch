@@ -34,10 +34,10 @@ index e9d31cb7..26770d7b 100644
      since: (i) => (last() < i || i < LOG.from ? null : LOG.L.slice(i - LOG.from)),
    });
 diff --git a/mage/engine/1-world/2-from/cells.js b/mage/engine/1-world/2-from/cells.js
-index 632367d8..b705084a 100644
+index 632367d8..c7887e73 100644
 --- a/mage/engine/1-world/2-from/cells.js
 +++ b/mage/engine/1-world/2-from/cells.js
-@@ -1,194 +1,368 @@
+@@ -1,194 +1,373 @@
 -// 막힌 데의 공기를 담는 칸들. 위가 덮인 땅의 칸을 공기가 거침없이 섞이는 무리로 묶는다. 문은 두 칸의 사이다: 두 쪽보다 훨씬 좁아지는 데에서 무리가 갈린다
 -// 어디가 방인지는 모른다: 지붕과 벽과 뚜껑이 놓인 데에서 나온다. 다 트인 처마 밑과 나무 밑은 한데다
 -const UP = 1.1 /* 이 높이부터 위에 덮인 것을 찾는다(m): 앉은 자리의 가구는 지붕이 아니다 */,
@@ -133,7 +133,7 @@ index 632367d8..b705084a 100644
 +      if (S.length) through *= 1 - o.shut;
 +      top = Math.max(top, o.out);
 +    }
-+    return { S, f: 1 - through, lid: S.length ? S.at(-1).o : null };
++    return { S, f: 1 - through, lid: S.length ? S.at(-1).o : null, top, x, z };
 +  };
 +  const cover = (c) => {
 +    const B = [...(OVER.get(c) ?? [])];
@@ -147,9 +147,14 @@ index 632367d8..b705084a 100644
 +      P = [[0, 0], [-q, -q], [q, q], [-q, q], [q, -q]].map(([a, b]) => above(B, x + a, z + b));
 +    /* 네 귀가 한 널 밑이면 다 덮였다. 아니면 촘촘히 보아 덮인 만큼을 센다: 널 하나로 덮든 맞닿은 여럿으로 덮든 같고, 틈은 틈만큼 센다 */ const one = P[0].lid && P.every((p) => p.lid?.b === P[0].lid.b),
 +      M = one ? P : Array.from({ length: FINE * FINE }, (_, i) => above(B, x + C * (((i % FINE) + 0.5) / FINE - 0.5), z + C * ((Math.floor(i / FINE) + 0.5) / FINE - 0.5))),
-+      best = [...P, ...M].find((p) => p.S.length),
-+      f = M.reduce((s, p) => s + (p.S.length ? p.f : 0), 0) / M.length;
-+    if (!best || f < FAINT) return [];
++      best = [...P, ...M].find((p) => p.S.length);
++    if (!best) return [];
++    /* 지붕까지 벽으로 찬 데와 벽 너머는 구멍이 아니다 */ const { lo, hi } = best.S.at(-1),
++      y = floorY(c),
++      out = (p) => p.top >= hi - 1e-3 || AT.every((s) => between([best.x, y + lo + (hi - lo) * s, best.z], [p.x, y + lo + (hi - lo) * s, p.z], STILL).some(stuff)),
++      IN = M.filter((p) => p.S.length || !out(p)),
++      f = IN.reduce((s, p) => s + (p.S.length ? p.f : 0), 0) / IN.length;
++    if (!(f >= FAINT)) return [];
 +    return best.S.reverse().map((q, j) => ({ ...q, f: j ? 1 : f }));
    };
 -  // c 에서 이웃 d 로 가는 사이
