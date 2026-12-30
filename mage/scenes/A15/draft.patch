@@ -34,10 +34,10 @@ index e9d31cb7..26770d7b 100644
      since: (i) => (last() < i || i < LOG.from ? null : LOG.L.slice(i - LOG.from)),
    });
 diff --git a/mage/engine/1-world/2-from/cells.js b/mage/engine/1-world/2-from/cells.js
-index 632367d8..6b46c5c2 100644
+index 632367d8..4c2cd903 100644
 --- a/mage/engine/1-world/2-from/cells.js
 +++ b/mage/engine/1-world/2-from/cells.js
-@@ -1,194 +1,374 @@
+@@ -1,194 +1,395 @@
 -// 막힌 데의 공기를 담는 칸들. 위가 덮인 땅의 칸을 공기가 거침없이 섞이는 무리로 묶는다. 문은 두 칸의 사이다: 두 쪽보다 훨씬 좁아지는 데에서 무리가 갈린다
 -// 어디가 방인지는 모른다: 지붕과 벽과 뚜껑이 놓인 데에서 나온다. 다 트인 처마 밑과 나무 밑은 한데다
 -const UP = 1.1 /* 이 높이부터 위에 덮인 것을 찾는다(m): 앉은 자리의 가구는 지붕이 아니다 */,
@@ -66,7 +66,7 @@ index 632367d8..6b46c5c2 100644
 -    LID_OF = new Array(NN) /* 그 지붕 */,
 -    LINK = new Map() /* 이웃한 두 칸 → { open 트인 몫, L 막은 것 [상자, 두께] } */;
 +    CC = C * C,
-+    /* 땅의 칸 → 덮인 공기들, 위에서부터 [{ lo 바닥, hi 지붕(땅에서 잰 m), f 덮인 몫, o 지붕 }]. 이름은 칸 + NN × 위에서 몇째 */ COL = new Map(),
++    /* 땅의 칸 → 덮인 공기들, 위에서부터 [{ lo 바닥, hi 지붕(땅에서 잰 m), f 덮인 몫, a 그 칸 가운데 이 공기의 몫, at 보는 데, o 지붕 }]. 이름은 칸 + NN × 위에서 몇째 */ COL = new Map(),
 +    OVER = new Map() /* 땅의 칸 → 거기 걸친 상자들 */,
 +    RAW = new Map() /* 땅의 칸 → 덮인 공기들. 덮개의 끝까지 다 */,
 +    HAS = new Map() /* 번호 → 그 상자들과 걸친 칸들 */,
@@ -136,6 +136,26 @@ index 632367d8..6b46c5c2 100644
 +    }
 +    return { S, f: 1 - through, lid: S.length ? S.at(-1).o : null, top, x, z };
 +  };
++  // 그 상자가 거기 덮인 공기의 가운데 높이에 서 있나
++  const stands = (b, p) => ((q, y) => b.c[1] - b.e[1] < y + q.hi && b.c[1] + b.e[1] > y + q.lo + 1e-3)(p.S.at(-1), ground.y(p.x, p.z)) && !bodies.of(b.k);
++  // 높이 y 에서 p 와 q 의 사이를 그 상자가 막나
++  const cuts = (b, p, q, y) => {
++    if (bodies.of(b.k) || 1 - pass(b.k, b.fill, 0) < FAINT) return false;
++    let lo = 0,
++      hi = 1;
++    for (const [i, a] of [b.u, b.v, b.w].entries()) {
++      const s = a[0] * (p.x - b.c[0]) + a[1] * (y - b.c[1]) + a[2] * (p.z - b.c[2]),
++        r = a[0] * (q.x - p.x) + a[2] * (q.z - p.z);
++      if (Math.abs(r) < 1e-9) {
++        if (Math.abs(s) > b.h[i]) return false;
++        continue;
++      }
++      const [m, n] = [(-s - b.h[i]) / r, (-s + b.h[i]) / r];
++      lo = Math.max(lo, Math.min(m, n));
++      hi = Math.min(hi, Math.max(m, n));
++    }
++    return hi > lo;
++  };
 +  const cover = (c) => {
 +    const B = [...(OVER.get(c) ?? [])];
 +    if (!B.length) return [];
@@ -146,18 +166,18 @@ index 632367d8..6b46c5c2 100644
 -    LID_OF[c] = o;
 +      q = 0.499 * C,
 +      P = [[0, 0], [-q, -q], [q, q], [-q, q], [q, -q]].map(([a, b]) => above(B, x + a, z + b));
-+    /* 네 귀가 한 널 밑이면 다 덮였다. 아니면 촘촘히 보아 덮인 만큼을 센다: 널 하나로 덮든 맞닿은 여럿으로 덮든 같고, 틈은 틈만큼 센다 */ const one = P[0].lid && P.every((p) => p.lid?.b === P[0].lid.b),
++    /* 네 귀가 한 널 밑이고 선 것이 없으면 다 덮였다. 아니면 촘촘히 보아 덮인 만큼을 센다: 널 하나로 덮든 맞닿은 여럿으로 덮든 같고, 틈은 틈만큼 센다 */ const lid = P[0].lid?.b,
++      one = lid && P.every((p) => p.lid?.b === lid) && !B.some((b) => b !== lid && stands(b, P[0])),
 +      M = one ? P : Array.from({ length: FINE * FINE }, (_, i) => above(B, x + C * (((i % FINE) + 0.5) / FINE - 0.5), z + C * ((Math.floor(i / FINE) + 0.5) / FINE - 0.5))),
 +      /* 이 칸의 공기를 보는 데: 가운데, 거기가 기둥 속이면 거기서 가장 가까운 트인 데 */ far = (p) => (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z),
 +      best = P[0].S.length ? P[0] : M.filter((p) => p.S.length).sort((a, b) => far(a) - far(b) || a.x - b.x || a.z - b.z)[0];
 +    if (!best) return [];
-+    /* 지붕까지 벽으로 찬 데와 벽 너머는 구멍이 아니다 */ const { lo, hi } = best.S.at(-1),
-+      y = floorY(c),
-+      out = (p) => p.top >= hi - 1e-3 || AT.every((s) => between([best.x, y + lo + (hi - lo) * s, best.z], [p.x, y + lo + (hi - lo) * s, p.z], STILL).some(stuff)),
-+      IN = M.filter((p) => p.S.length || !out(p)),
++    /* 지붕까지 벽으로 찬 데와 벽 너머는 이 공기의 데가 아니다 */ const { lo, hi } = best.S.at(-1),
++      y = floorY(c) + lo,
++      IN = one ? M : M.filter((p) => (p.S.length || p.top < hi - 1e-3) && AT.some((s) => !B.some((b) => cuts(b, best, p, y + (hi - lo) * s)))),
 +      f = IN.reduce((s, p) => s + (p.S.length ? p.f : 0), 0) / IN.length;
 +    if (!(f >= FAINT)) return [];
-+    return best.S.reverse().map((q, j) => ({ ...q, f: j ? 1 : f, at: [best.x, best.z] }));
++    return best.S.reverse().map((q, j) => ({ ...q, f: j ? 1 : f, a: IN.length / M.length, at: [best.x, best.z] }));
 +  };
 +  // 덮개의 끝은 반 넘게 덮인 칸까지로 친다. 홀로 덮인 칸은 조금 덮였어도 그만큼 덮인 칸이다
 +  const edged = (c) => {
@@ -185,18 +205,18 @@ index 632367d8..6b46c5c2 100644
 +        return { o: o.length ? o.reduce((m, v) => (v.kg > m.kg ? v : m)) : null, to: spot(d, y - floorY(d)) };
 +      }),
 +    ));
++  };
++  const EACH = SIDE.length * AT.length;
++  // 두 공기 사이가 트인 몫. 낮은 쪽이 더 촘촘히 보므로 낮은 쪽에서 본다
++  const share = (n, m) => {
++    const [a, b] = tall(n) < tall(m) || (tall(n) === tall(m) && n < m) ? [n, m] : [m, n];
++    return rays(a, b % NN).filter((r) => !r.o && r.to === b).length / EACH;
    };
 -  // c 에서 이웃 d 로 가는 사이
 -  const link = (c, d) => {
 -    const key = name(c, d);
 -    let q = LINK.get(key);
 -    if (q) return q;
-+  const EACH = SIDE.length * AT.length;
-+  // 두 공기 사이가 트인 몫. 낮은 쪽이 더 촘촘히 보므로 낮은 쪽에서 본다
-+  const share = (n, m) => {
-+    const [a, b] = tall(n) < tall(m) || (tall(n) === tall(m) && n < m) ? [n, m] : [m, n];
-+    return rays(a, b % NN).filter((r) => !r.o && r.to === b).length / EACH;
-+  };
 +  const sides = (n) => beside(n % NN).map((d) => ({ d, R: rays(n, d), M: (COL.get(d) ?? []).map((_, j) => d + NN * j) }));
 +  // 하늘 밑의 두 칸이 h 높이까지 트였나
 +  const bare = (c, d, h) => {
@@ -225,7 +245,7 @@ index 632367d8..6b46c5c2 100644
 -  // 바뀐 상자가 걸친 칸들만 다시 본다
 +  // 달라졌나를 볼 글: 그 칸의 공기들과 거기 걸친 길들
 +  const word = (o) => (o ? `${o.k} ${o.fill} ${o.b.h}` : ''),
-+    told = (c) => [c, ...beside(c)].flatMap((e) => (COL.get(e) ?? []).flatMap((q, j) => [`${q.lo} ${q.hi} ${q.f} ${q.at} ${word(q.o)}`, ...(e === c ? beside(c) : [c]).map((d) => rays(e + NN * j, d).map((r) => (r.o ? word(r.o) : r.to)).join())])).join('|'),
++    told = (c) => [c, ...beside(c)].flatMap((e) => (COL.get(e) ?? []).flatMap((q, j) => [`${q.lo} ${q.hi} ${q.f} ${q.a} ${q.at} ${word(q.o)}`, ...(e === c ? beside(c) : [c]).map((d) => rays(e + NN * j, d).map((r) => (r.o ? word(r.o) : r.to)).join())])).join('|'),
 +    walks = (c) => beside(c).map((d) => JSON.stringify(OPEN.get(name(c, d)) ?? {})).join();
 +  // 바뀐 상자가 걸친 칸들만 다시 본다. 본 것이 그대로면 무리도 그대로다
    const fresh = () => {
@@ -378,7 +398,7 @@ index 632367d8..6b46c5c2 100644
 +    }
 +    L = [...V.values()];
 +    for (const v of L) {
-+      Object.assign(v, { V: 0, gap: 0, side: 0, lid: 0, earth: 0, D: new Map(), mouths: [], W: new Map(), up: null });
++      Object.assign(v, { V: 0, floor: 0, gap: 0, side: 0, lid: 0, earth: 0, D: new Map(), mouths: [], W: new Map(), up: null });
 +      /* 그 위에 있는 칸. 거기서 난 열은 끝내 그리로 간다 */ const O = new Map();
 +      for (const n of v.C) if (over(n) && over(n) !== v) O.set(over(n), (O.get(over(n)) ?? 0) + 1);
 +      v.top = Math.max(...v.C.map((n) => node(n).hi + floorY(n % NN)));
@@ -427,16 +447,18 @@ index 632367d8..6b46c5c2 100644
 +          q = node(n),
 +          h = q.hi - q.lo,
 +          [x, z] = ground.midOf(c);
-+        SEEN.add(c);
 +        sx += x;
 +        sz += z;
 +        low = Math.min(low, floorY(c) + q.lo);
-+        v.V += CC * h;
-+        if (n === c + NN * (COL.get(c).length - 1)) v.earth += CC;
++        const S = CC * q.a;
++        v.V += S * h;
++        v.floor += SEEN.has(c) ? 0 : S;
++        SEEN.add(c);
++        if (n === c + NN * (COL.get(c).length - 1)) v.earth += S;
 +        if (over(n) !== v) {
-+          put(v, q.o, CC * q.f, over(n));
-+          v.lid += CC * q.f;
-+          v.gap += CC * (1 - q.f);
++          put(v, q.o, S * q.f, over(n));
++          v.lid += S * q.f;
++          v.gap += S * (1 - q.f);
 +        }
 +        for (const { d, R, M } of SIDES.get(n)) {
 +          for (const r of R) {
@@ -452,9 +474,8 @@ index 632367d8..6b46c5c2 100644
 +              s = u !== v && (LINKS.get(n).find((l) => l[0] === m)?.[1] ?? 0);
 +            if (s) v.D.set(u, (v.D.get(u) ?? 0) + C * Math.min(h, tall(m)) * s);
 +          }
-+        }
-+      }
-+      v.floor = SEEN.size * CC;
+         }
+       }
 +      v.H = v.V / v.floor;
 +      v.p = [sx / v.C.length, low, sz / v.C.length];
 +      v.R = Math.sqrt(v.floor / 3.1416);
@@ -477,9 +498,9 @@ index 632367d8..6b46c5c2 100644
 +        for (const c of B) {
 +          gone.add(c);
 +          if (w && !(YARD.get(c)?.w >= w)) YARD.set(c, { v, w });
-         }
++        }
 +        wide += Ap * (1 - w);
-       }
++      }
 +      v.gap += wide;
 +      /* 옆으로 트인 몫 */ const open = v.side ? Math.min(1, wide / v.side) : 0;
 +      /* 거기서 난 더운 것이 지붕에 걸리는 몫: 벽이 없으면 지붕보다 넓게 퍼진 만큼은 옆으로 빠져 오른다 */ v.holds = 1 - open * (1 - Math.min(1, v.lid / (SPREAD * v.H * v.H)));
@@ -545,7 +566,7 @@ index 632367d8..6b46c5c2 100644
 +    // 그 점이 한데로 난 문 앞이면 { v 그 칸, lo 문의 밑, H 문의 높이, dir 나가는 쪽 [x, z] }
 +    mouth: (p) => (fresh(), MOUTH.get(under(p).c) ?? null),
 +    // 덮인 공기 하나의 부피(㎥)
-+    size: (n) => (fresh(), COL.get(n % NN)?.[Math.floor(n / NN)] ? CC * tall(n) : 0),
++    size: (n) => (fresh(), COL.get(n % NN)?.[Math.floor(n / NN)] ? CC * node(n).a * tall(n) : 0),
      rev: () => (fresh(), rev),
    };
  };
