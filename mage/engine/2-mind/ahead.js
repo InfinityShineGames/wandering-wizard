@@ -248,9 +248,9 @@ export const make = (C, X, R, B) => {
     for (let j = 0; j < E.length; j++) E[j] += r[j];
   };
   /* 누운 몸에 K(덮는 것과 거기 담긴 것)를 덮으면 한 시간에 더 달라지는 것을 E 에 보탠다 */
-  /* 깔거나 덮어 본 줄이 있나. 있으면 그 줄에 닿아 있던 것이 벌써 들어 있고, 없으면 닿았을 때의 줄로 안다 */ const tried1 = (m, i, how) => laidOn(m, i, how) !== null;
+  /* 깔아 본 줄이 있나. 있으면 그 줄에 닿아 있던 것이 벌써 들어 있고, 없으면 닿았을 때의 줄로 안다 */ const lain1 = (m, i) => laidOn(m, i, 'under') !== null;
   const atop = (m, E, K) => {
-    for (const i of tried1(m, K[0], 'over') ? K.slice(1) : K) if (reach(m, i) > 0) pull(m, i, 0, E, 1);
+    for (const i of K) if (reach(m, i) > 0) pull(m, i, 0, E, 1);
     add(m, E, kept2(m, 'overat', K[0], () => later(m, 'o ' + A.same(K[0]), laidOn(m, K[0], 'over') ?? {}), 'lies'));
   };
   /* 그 데를 떠올리게 하는 것이 저 혼자 한 시간에 하는 것(수열). own 은 u · o 깔고 덮을 것, n 곁에 있을 것과 그 틈, c 입을 것, lid 덮인 데. 곁의 딴것들은 가서 따져 볼 때 센다 */
@@ -258,7 +258,7 @@ export const make = (C, X, R, B) => {
     const E = new Float64Array(keys(m).K.length);
     for (const [k, a, g] of own.split(',').map((q) => q.split(' ')))
       if (k === 'n') pull(m, +a, +g, E, 1);
-      /* 깔거나 덮은 줄에는 그것이 닿은 몸에 한 것이 벌써 들어 있다 */ else if ((k === 'u' || k === 'o') && (tried1(m, +a, k === 'u' ? 'under' : 'over') || pull(m, +a, 0, E, 1), 1)) add(m, E, later(m, k + ' ' + A.same(+a), laidOn(m, +a, k === 'u' ? 'under' : 'over') ?? {}));
+      /* 깔아 본 줄에는 그것이 닿은 몸에 한 것이 벌써 들어 있다. 덮은 것은 아직 둘을 더한다 */ else if ((k === 'u' || k === 'o') && ((k === 'u' && lain1(m, +a)) || pull(m, +a, 0, E, 1), 1)) add(m, E, later(m, k + ' ' + A.same(+a), laidOn(m, +a, k === 'u' ? 'under' : 'over') ?? {}));
       else if (k === 'd') add(m, E, later(m, 'd ' + A.same(+a) + ' ' + g, soaked(m, +a, g) ?? {}));
       else if (k === 'c') add(m, E, clad(m, +a));
     return E;
@@ -301,7 +301,7 @@ export const make = (C, X, R, B) => {
       if (x * x + z * z > spread[j + 2]) continue;
       const h = heat[k],
         d = touch(h, p);
-      if (d >= 0 && !(bed && pose === 'lie' && tried1(m, h.t.kin, 'under') && (bed === h.t || bed.s === h.t.s || bed === h.t.s)) && !lids.some((w) => w === h.t || w === h.t.s)) by(h.t.kin, d, 0, h.far);
+      if (d >= 0 && !(bed && pose === 'lie' && lain1(m, h.t.kin) && (bed === h.t || bed.s === h.t.s || bed === h.t.s)) && !lids.some((w) => w === h.t || w === h.t.s)) by(h.t.kin, d, 0, h.far);
     }
     /* 지닌 것은 함께 간다. 놓고 있을 데를 그려 볼 때(free)는 그것이 지금 선 데에 떨어져 있고, 떼어 놓은 것(shed)은 곁에 있다 */ for (const s of borne(m)) {
       const off1 = shed?.includes(s);
@@ -318,7 +318,7 @@ export const make = (C, X, R, B) => {
     if (pose === 'lie') {
       if (bed) on(bed.kin, 'under');
       /* 덮은 것은 몸에 닿아 있다. 있던 데에는 없다. 담긴 채 가져다 덮으면 담긴 것도 닿는다 */ for (const w of lids) {
-        for (const q of [...(tried1(m, w.kin, 'over') ? [] : [w]), ...(w.s ? T.filter((c) => c.s.in && c.from === 0 && gap(c.p, w.p) < 0.05) : [])]) by(q.kin, 0);
+        for (const q of w.s ? [w, ...T.filter((c) => c.s.in && c.from === 0 && gap(c.p, w.p) < 0.05)] : [w]) by(q.kin, 0);
         on(w.kin, 'over');
       }
     }

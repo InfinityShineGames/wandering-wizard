@@ -10,7 +10,7 @@ export const care = ({ n = 1, x = +X, s = 0, dead, stay, sec = 120, wait = 0, li
   for (const b of th.all().filter((o) => o.kind === '나뭇가지')) { w.own.things.do.turn(b.k, { heat: 500 }); w.own.fire.do.light({ k: b.k, t: now() }); }
   w.run(1 + sec);
   const top = (k) => Math.round(Math.max(0, ...Object.values(w.own.bodies.read.of(k).wounds)));
-  return { me: top(w.k(1)), him: top(w.k(2)), grips: w.did(1).filter((d) => d.how === 'grip').length, lays: w.did(1).filter((d) => d.how === 'lay' && !d.no).length };
+  return { me: top(w.k(1)), him: top(w.k(2)), /* 불붙인 가지에 손댄 것만. 제가 덮을 양동이를 집는 것은 남의 불과 상관없다 */ grips: w.did(1).filter((d) => d.how === 'grip' && d.act.what.like === '나뭇가지').length, lays: w.did(1).filter((d) => d.how === 'lay' && !d.no).length };
 };
 if (process.argv[1].endsWith('sweep.mjs')) for (const o of [{ n: 1 }, { n: 3 }, { n: 10 }, { n: 1, dead: 1 }, { n: 10, dead: 1 }, { n: 1, dead: 1, wait: 40 }, { n: 10, dead: 1, wait: 40 }, { n: 1, x: 1.2 }, { n: 1, like: 0, 인정: 0 }, { n: 1, like: 0, 인정: 0, x: 0.6 }, { n: 1, x: 0.6 }, { n: 1, stay: 1 }, { n: 3, stay: 1 }, { n: 10, stay: 1 }]) {
   const L = Array.from({ length: +K }, (_, s) => care({ ...o, s })), avg = (k) => (L.reduce((a, q) => a + q[k], 0) / L.length).toFixed(1);

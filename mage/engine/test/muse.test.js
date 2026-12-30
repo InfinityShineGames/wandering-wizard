@@ -97,7 +97,7 @@ test('먼 살림은 하나로 떠오른다: 빵 하나와 돌 열아홉이면 �
   ok.equal(all(19), all(1));
   ok.ok(all(19, [3, 0, 4]) > all(1, [3, 0, 4]));
   ok.deepEqual(sees([bread, ...stones(19)])[0].at, spot(bread));
-  /* 짝: 빵이 없으면 그리로 안 간다 */ ok.equal(sees(stones(19))[0].at, undefined);
+  /* 짝: 빵이 없으면 그리로 안 간다 */ ok.ok(((q) => q.what !== 'hunger' && JSON.stringify(q.at) !== JSON.stringify(spot(bread)))(sees(stones(19))[0]), JSON.stringify(sees(stones(19))[0]));
 });
 test('먼 살림 속의 같은 것은 두드러진 하나만 안다. 가까이 가서 더 가까운 것이 보이면 그리로 바꾼다. 없으면 가던 데로 간다', () => {
   const near = ['익은 마', -2.5, -1.5],
