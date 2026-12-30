@@ -42,3 +42,17 @@ test('제 조각이 켜보다 여리게 붙은 것은 켜를 지니지 못하고
   for (const o of w.T.all()) ok.ok(o.at.smear === undefined || o.at.smear === w.all('대야')[0].k);
   ok.equal(stuck(5e-4, 1, { flows: 1 }), stuck(5e-4, 1));
 });
+// 40cm 단의 끝에 5kg을 반 넘게 걸쳐 놓는다. 한 몸이면 기울어 떨어지고, 낱낱이면 걸친 채로 있다. 돌려주는 것은 여섯 초 뒤의 높이
+const edge = (kind, s, d = 5e-4) => {
+  const w = mk({ 모래: sand(d), 단: [{ mat: '돌', parts: [{ block: [0, 0.4, 0], h: [0.2, 0.4, 0.2] }] }, {}] }, [{ kind: '단', at: { p: [0, 0, 0] } }, { kind, n: 5, at: { p: [0.23, 0.8, 0] }, s }]);
+  w.run(6);
+  return w.T.at(w.all(kind)[0].k, 0).p[1];
+};
+test('한 몸으로 넘어지나는 붙은 힘이 제 무게를 버티나에서 나온다: 젖은 흙과 얼음은 넘어지고, 마르거나 다 잠기거나 알갱이가 굵으면 아니다', () => {
+  const falls = (...a) => edge(...a) < 0.5,
+    G = [0.1, 1, 10, 100].map((m) => falls('모래', { wet: 0.3 }, 5e-4 * m)),
+    W = [0, 0.1, 0.3, 1].map((wet) => falls('모래', { wet }));
+  ok.deepEqual(G, [true, true, false, false]);
+  ok.deepEqual(W, [false, false, true, false]);
+  ok.ok(falls('물', { heat: -5, thaw: -334000 }));
+});
