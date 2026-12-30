@@ -460,7 +460,7 @@ export const make = (C, X, R, B) => {
       put = (p, x, min, own = '') => {
         const w = x.bed ? null : pool(m, p);
         if (w !== null && !floor(m, p, 'lie') && !laidOn(m, w, 'under')) x = { ...x, odd: 'u ' + A.same(w) };
-        for (const pose of ['sit', 'lie']) {
+        for (const pose of ['stand', 'sit', 'lie']) {
           if (x.bed && pose !== 'lie') continue;
           const under = x.bed ? '' : floor(m, p, pose),
             its = [under, own].filter(Boolean).join();
@@ -470,10 +470,7 @@ export const make = (C, X, R, B) => {
       };
     put(from, {}, 0);
     /* 있을 만한 데는 어디든이다. 곁이나 밑의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ const lies0 = floor(m, from, 'stand'),
-      ring = (p) => {
-        const w = pool(m, p);
-        for (const pose of ['stand', 'sit', 'lie']) L.push({ p, pose, own: floor(m, p, pose), min: walk(m, from, p), ...(w !== null && !floor(m, p, pose) && !laidOn(m, w, 'under') ? { odd: 'u ' + A.same(w) } : {}) });
-      },
+      ring = (p) => put(p, {}, walk(m, from, p)),
       spotAt = (r, [c, s]) => ((x, z, y) => (y === null || y === undefined || y > from[1] + 0.5 ? null : [x, y, z]))(from[0] + r * c, from[2] + r * s, C.y(from[0] + r * c, from[2] + r * s));
     if (lies0 || (from === m.self.p && X.dread?.at(m, from)[1] > 0.25) || I.heat.some(({ t }) => t.from === 0 && !t.hid && beside(m, t.kin, off(t.s, from))))
       for (const u of ROUND) {
