@@ -24,7 +24,7 @@ export const make = (read, submit, truth, known) => {
       const t = time.now();
       for (const o of things.all()) {
         const K = kinds[o.kind];
-        if (!K.flows || things.visc(o.k) === undefined) continue;
+        if (things.visc(o.k) === undefined) continue;
         /* 그릇 없이 놓여 있으면 쏟아진 것이다: 그 자리에 도로 놓아 물의 법칙(puddle)이 받게 한다 */ if (o.at.p) {
           submit([['things.move', o.k, o.n, o.at, { ...o.at }]], o.k);
           continue;

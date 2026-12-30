@@ -144,7 +144,7 @@ test('먹어 본 것이라고 적힌 것은 모두 이로 먹을 수 있다', ()
   }
 });
 test('흐르는 것도 낟알은 씹는 만큼만 넘어간다. 물은 들이켠다', () => {
-  const kinds = { 낟알: { mat: '나무', flows: 1, parts: [{ block: [0, 0.03, 0], h: [0.1, 0.03, 0.1] }] } },
+  const kinds = { 낟알: { mat: '나무', flows: 1 } },
     eaten = (kind) => {
       const w = world([man(1, [0, 0, 0])], [{ kind: '통', at: { p: [0, 0, 0.5] } }, { kind, n: 1, at: { in: 0 } }], { 1: [[gulp({ p: [0, 0, 0.5], like: kind }, 1)]] }, { more: { kinds, truth: { 낟알: inner(1, 3000) } } });
       w.run(20);

@@ -4,7 +4,7 @@ import { nowOf } from '../../0-kernel/force.js';
 import { boxOf, moved, bounds, volumeOf, heap, spin, mul, facing, swing, NOTURN } from '../../0-kernel/shape.js';
 import { carried, handOf } from '../../0-kernel/carried.js';
 import { meal, mix, rests, TEETH, thaws, warmsUp } from '../../0-kernel/stuff.js';
-import { fineness, holds, slurry, stands } from '../../0-kernel/mash.js';
+import { clings, fineness, frozen, holds, slurry, stands } from '../../0-kernel/mash.js';
 import { stir } from '../../0-kernel/stir.js';
 import { chord } from '../../0-kernel/heat.js';
 import { hollow, TIGHT, HAND } from '../../0-kernel/hollow.js';
@@ -81,7 +81,8 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       const d = grainOf(o.kind);
       return d && o.s?.fine ? fineness(d, o.s.fine, truth.mats[known.kinds[o.kind].mat].bond) : d;
     },
-    /* 흐르는 것이 엉겨 제 모양을 얻으면 덩이다 */ runs = (o) => !!known.kinds[o.kind]?.flows && !o.shape;
+    /* 제 모양이 안 적힌 것은 양에서 모양이 나온다. 엉겨 제 모양을 얻으면 덩이다 */ runs = (o) => !(o.shape ?? known.kinds[o.kind]?.parts);
+  const unitOf = (o) => (runs(o) ? (Math.PI / 6) * (sizeOf(o) ?? 0) ** 3 * truth.mats[known.kinds[o.kind].mat].dens : 1);
   // 속까지 가는 길의 반 [가장 얇은 쪽, 가운데, 긴 쪽] m. 낱낱인 것은 그 알갱이 하나이고, 성긴 것은 그만큼 가늘다
   const halfOf = (boxes, fill, grain) => {
     if (grain) return [grain / 2, grain / 2, grain / 2];
@@ -247,7 +248,7 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
   /* 겉과 틈에 머금을 수 있는 물. 품은 물이 빠져도 그 그릇은 그대로다 */ const sipOf = (o) => {
     const K = known.kinds[o.kind],
       v = truth.mats[K.mat].sip ?? 0;
-    /* 엉긴 덩이는 틈이 벌써 찼다. 부서진 것은 잘아진 만큼 틈이 더 붙든다 */ return K.flows && o.shape ? DEW : K.flows && o.s?.fine ? v + holds(sizeOf(o)) - holds(grainOf(o.kind)) : v;
+    /* 붙어서 선 덩이는 틈이 벌써 찼다. 부서진 것은 잘아진 만큼 틈이 더 붙든다 */ return o.s?.knit && o.shape ? DEW : o.s?.fine && grainOf(o.kind) ? v + holds(sizeOf(o)) - holds(grainOf(o.kind)) : v;
   };
   const sips = (o, f) => o.n * f.kg * (1 - (o.s.burnt ?? 0)) * sipOf(o);
   const wetKg = (o, f) => (o.s.wet ? o.s.wet * sips(o, f) : 0);
@@ -433,9 +434,9 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
     },
     /* 흐르는 끈끈함(Pa·s). 서거나 쌓이는 것이면 없다. 남은 물에 떠 있을 만큼 알갱이가 성겨야 흐른다 */ visc: (k) => {
       const o = need(k),
-        K = known.kinds[o.kind],
-        m = runs(o) && mixOf(o);
-      return m && m.visc !== undefined ? slurry(m.visc, 1 - read.fluid(k)) : undefined;
+        m = mixOf(o),
+        v = m.visc === undefined ? undefined : slurry(m.visc, 1 - read.fluid(k));
+      /* 물이 많아도 살이 가두고 서 있으면 안 흐른다 */ return v === undefined || read.bears(k) >= 1 ? undefined : v;
     },
     /* 다 타고 남는 성분의 몫. 여느 재와 같으면 없다 */ leaves: (k) => {
       const of = made(need(k)) ?? {},
@@ -462,11 +463,26 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       const o = need(k);
       return stands({ glue: mixOf(o).glue, knit: knit ?? o.s.knit ?? 0, set: o.s.set, s: read.soaked(k, more), d: sizeOf(o) ?? 0, hard: truth.mats[known.kinds[o.kind].mat].hard });
     },
+    // 조각끼리 붙은 힘(Pa). 이어진 살은 재질의 지금 세기, 이긴 것은 이겨진 만큼, 젖은 알갱이는 사이의 물이 당기는 만큼, 언 것은 언 만큼이다. 마른 가루와 물은 0이다
+    binds: (k) => {
+      const o = need(k),
+        m = truth.mats[known.kinds[o.kind].mat];
+      if (!runs(o) && !o.s.knit) return ((q) => q.hold ?? (m.yarn ? m.yarn.pull * q.left : 0.3 * q.hard))(nowOf(m, o.s));
+      return (o.s.knit ? read.stands(k) : 0) + clings(sizeOf(o) ?? 0, o.s.wet ?? 0) + (o.s.thaw < 0 ? frozen(read.thaws(k).reduce((s, q) => s + (q.ice ? q.odd : 0), 0) / kg(k)) : 0);
+    },
+    // 조각 하나의 양. 알갱이는 하나의 kg이고(물은 0), 온전한 것은 하나다 · n 가운데 그 조각으로 덜어 낼 수 있는 만큼
+    unit: (k) => unitOf(need(k)),
+    apart: (k, n) => ((u) => (u > 0 ? u * Math.floor(n / u + 1e-6) : n))(unitOf(need(k))),
+    // 붙은 힘이 제 무게를 몇 배로 버티나. 1이 넘으면 한 몸이다. 무른 덩이가 퍼지는 셈(0-kernel/mash 의 slump)과 같다
+    bears: (k) => {
+      const f = formOf(need(k));
+      return (2 * read.binds(k)) / (truth.mats[known.kinds[need(k).kind].mat].dens * 9.8 * Math.max(1e-6, f.hi[1] - f.lo[1]));
+    },
     // 겉이 버티는 단단함(Pa)
     firm: (k) => {
       const o = need(k),
         K = known.kinds[o.kind];
-      /* 붙은 몫은 반죽처럼, 안 붙은 몫은 알갱이처럼 눌린다 */ const glued = K.flows ? (o.shape ? 1 : (o.s.knit ?? 0)) : 0;
+      /* 붙은 몫은 반죽처럼, 안 붙은 몫은 알갱이처럼 눌린다 */ const glued = o.s.knit ? (o.shape ? 1 : o.s.knit) : 0;
       return glued ? 1 / (glued / Math.max(300, 3 * read.stands(k)) + (1 - glued) / nowOf(truth.mats[K.mat], o.s).hard) : nowOf(truth.mats[K.mat], o.s).hard;
     },
     own: (k) => {

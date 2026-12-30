@@ -15,7 +15,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     if (!k) return bed(p).hard;
     const { s, kind, shape } = things.of(k),
       m = matOf(k, i);
-    /* 엉긴 덩이는 엉긴 만큼 단단하다 */ if (kinds[kind].flows && shape) return things.firm(k);
+    /* 엉긴 덩이는 엉긴 만큼 단단하다 */ if (s.knit && shape) return things.firm(k);
     return nowOf(m.pile ? { ...m, hard: m.pile.hard } : m, s).hard;
   };
   // 물건 하나가 이쪽으로 눌릴 때 { hard, dens, deep 다 눌릴 때까지의 깊이 }. 뭉친 것은 사이의 빈 데가 닫히면 더 안 눌린다

@@ -42,3 +42,8 @@ export const slump = (V, dens, tau) => {
     h = c * Math.min(1, up);
   return { up, h, w: sqrt(V / Math.max(1e-6, h)) };
 };
+// 젖은 알갱이를 서로 당기는 힘(Pa). 사이의 물이 겉을 당기는 힘을 크기로 나눈 것이라 잘수록 세고, 마르면 없고, 틈이 다 차도 당길 겉이 없어 도로 없다(Rumpf 1962의 꼴). d 알갱이(m), wet 틈이 찬 몫. 18 은 반쯤 찼을 때 4.5 γ/d 가 되게 하는 수다. 잠정
+const PULL = 0.072;
+export const clings = (d, wet) => (d > 0 ? (18 * PULL * cl(wet) * (1 - cl(wet))) / d : 0);
+// 얼음이 버티는 힘(Pa). 언 것이 자리를 채워 저희끼리 이어진 데부터 세진다. ice 언 몫. 1MPa 는 잠정
+export const frozen = (ice) => 1e6 * cl((ice - PACK) / (1 - PACK));
