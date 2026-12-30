@@ -31,11 +31,11 @@ export const lane = ({ width = 0.7, hid = 0, run = 0, load = 0, sit = 0, A = 0.5
   if (sit) force[2] = [[pose('sit', undefined, [1, 0]), rest(600)]];
   else if (run) force[2] = [[...(hid ? turn(1) : []), go(hid ? [[2.5, 0, 1.3], [0, 0, 1.0], [0, 0, -7]] : [c, [0, 0, 3], [0, 0, -7]], run), rest(600)]];
   else if (hid) force[2] = [turn(1)];
-  const w = home([man(1, a, { roams: ['가', '길', '나'], dir: [0, 1], nature: nat(A), body: { ...body, hunger: 70 } }), { ...man(2, c, { roams: ['가', '길', '나'], dir: [0, -1], nature: nat(b), body: { ...body, thirst: 70 } }), ...(load ? { kg: 63 + load } : {}) }], first, {
+  const w = home([man(1, a, { roams: [0, 1, 2], dir: [0, 1], nature: nat(A), body: { ...body, hunger: 70 } }), { ...man(2, c, { roams: [0, 1, 2], dir: [0, -1], nature: nat(b), body: { ...body, thirst: 70 } }), ...(load ? { kg: 63 + load } : {}) }], first, {
       start: 10 * 3600,
       sky: { air: { day: 24, night: 24 } },
       force,
-      more: { kinds: Object.fromEntries(NAMES.map((k) => [k, K.kinds[k]])), truth: B.kinds, top: { dung: '뒷거름', urine: '오줌' }, known: { lived: RAW, places: { 가: { p: [0, 0, -5], r: 1.5 }, 길: { p: [0, 0, 0], r: 0.1 }, 나: { p: [0, 0, 5], r: 1.5 } } } },
+      more: { kinds: Object.fromEntries(NAMES.map((k) => [k, K.kinds[k]])), truth: B.kinds, top: { dung: '뒷거름', urine: '오줌' }, known: { lived: RAW, places: [{ p: [0, 0, -5], r: 1.5 }, { p: [0, 0, 0], r: 0.1 }, { p: [0, 0, 5], r: 1.5 }] } },
     });
   const hurt = (i) => Object.values(w.own.bodies.read.of(w.k(i)).wounds).reduce((s, x) => s + x, 0),
     past = [0, 0];
