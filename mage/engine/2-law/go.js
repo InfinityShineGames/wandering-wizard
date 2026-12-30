@@ -113,7 +113,7 @@ export const make = (read, submit, truth) => {
         at = (s) => a.map((v, x) => v + (b[x] - v) * s);
       for (let j = 0; j < n; j++) {
         const v = pace(at(j / n), b);
-        if (stalls({ C }, v)) return { P: [...W.slice(0, i), at(j / n)], sec: t, then: W.slice(i) };
+        /* 오르는 빠르기도 같은 자로 잰다. 힘이 없는 몸은 턱 앞에서 선다 */ if (stalls({ C }, lift ? Math.min(v, Math.abs(b[1] - a[1]) / lift) : v)) return { P: [...W.slice(0, i), at(j / n)], sec: t, then: W.slice(i) };
         /* 앞 칸 안에서 꼭 몇 초가 된 자리 */ if (was && v !== was.v && t >= 1) return was.cut(Math.floor(t));
         const t0 = t,
           dt = (l / v + lift) / n,

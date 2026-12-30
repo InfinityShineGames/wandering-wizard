@@ -47,6 +47,17 @@ test('턱을 오르는 데는 어디서 떼든 몸을 올린 만큼의 때와 �
     return { v, sec, x: w.T.at(k, w.own.time.read.now()).p[0], tired: B.of(k).g.tired };
   };
   for (const gap of [0, 5e-14, 1e-9, 1e-4, 0.3]) for (const h of [0.05, 0.3, -0.3]) ok.ok(((r) => r.v < 1.4 && r.x > 1.9 && r.tired < 21)(run(gap, h)), `${gap} ${h} ${JSON.stringify(run(gap, h))}`);
+  /* 힘이 하나도 없는 몸은 턱 앞에서 서고, 평지로는 긴다. 때가 끝없이 길어지지 않는다 */ const limp = [0.3, 0].map((h) => {
+    const w = scene([], { ground: ground((x) => (x >= 0 ? 100 * h : 0)), people: [man(1, [-1, 0, 0.25], { strong: 12, at: { p: [-1, 0, 0.25], pose: 'crawl', dir: [1, 0] } })], plans: { 1: [[go([1, h, 0.25]), rest(99)]] } });
+    w.own.bodies.do.ail(w.k(1), 100);
+    for (let i = 0; i < 40; i++) {
+      w.run(1);
+      const a = w.T.of(w.k(1)).at;
+      ok.ok(!a.way || Number.isFinite(a.end), JSON.stringify(a));
+    }
+    return w.T.at(w.k(1), w.own.time.read.now()).p[0];
+  });
+  ok.ok(limp[0] < 0, JSON.stringify(limp));
   /* 턱을 넘자마자 멎는 짧은 길에서도 */ for (const h of [0.05, 0.3, -0.3]) ok.ok(((r) => r.v > 0 && r.v < 1.4 && r.tired < 21)(run(0, h, [1e-6])), `${h} ${JSON.stringify(run(0, h, [1e-6]))}`);
   /* 높을수록 오래 걸리고, 오르는 것이 내리는 것보다 오래 걸린다. 무거우면 더 걸리고 힘이 세면 덜 걸린다 */ ok.ok(climbs(60, 0.3, 1) > climbs(60, 0.1, 1) && climbs(60, 0.3, 1) > climbs(60, -0.3, 1) && climbs(90, 0.3, 1) > climbs(60, 0.3, 1) && climbs(60, 0.3, 2) < climbs(60, 0.3, 1) && climbs(60, 0, 1) === 0);
   /* 잘게 나눠 올라도 더한 때는 같다 */ ok.ok(Math.abs(3 * climbs(60, 0.1, 1) - climbs(60, 0.3, 1)) < 1e-9);
