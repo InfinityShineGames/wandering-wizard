@@ -11,6 +11,7 @@ import { row } from './raise.mjs';
 const BODY = '사람',
   /* 물건에 맞아 보는 빠르기(raise.mjs 의 SPEEDS) 가운데 두 사람이 낼 수 있는 것(m/s) · 가장 빠른 걸음(2-law/go.js) */ SPEEDS = [1, 2, 4, 8],
   TOP = 4.5,
+  /* 이만큼 앞에서 온다(m). 시험 땅은 16m다 */ FROM = 5,
   RUNS = 3,
   SEC = 60;
 const once = (v, n) => {
@@ -19,7 +20,7 @@ const once = (v, n) => {
       his = v - mine,
       go = (z, v) => [{ act: { do: 'go', path: [[0, 0, z]], pace: v / TOP } }, { act: { do: 'rest' }, for: 600 }],
       body = { hunger: 5 + 5 * n, thirst: 5, tired: 5, sleepy: 5, gut: 0 },
-      w = home([man(1, [0, 0, 0], { dir: [0, 1], body }), ...(two ? [man(2, [0.05 * n, 0, 3 * v], { dir: [0, -1], body })] : [])], [], { start: (9 + 2 * n) * 3600, force: { 1: [mine ? go(6, mine) : [{ act: { do: 'rest' }, for: 600 }]], 2: [go(-6, his)] } });
+      w = home([man(1, [0, 0, 0], { dir: [0, 1], body }), ...(two ? [man(2, [0.05 * n, 0, FROM], { dir: [0, -1], body })] : [])], [], { start: (9 + 2 * n) * 3600, force: { 1: [mine ? go(6, mine) : [{ act: { do: 'rest' }, for: 600 }]], 2: [go(-6, his)] } });
     return () => ((b) => (w.run(1), { hurt: pains(b()), sick: b().sick }))(() => w.own.bodies.read.of(w.k(1)));
   };
   const [a, b] = [lone(0), lone(1)];
