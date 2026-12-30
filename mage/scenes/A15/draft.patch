@@ -640,7 +640,7 @@ index cc5dbbb3..48fa1b76 100644
 +  return { at, air, o2, has, warms, keeps, drafts, flows, holds, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
  };
 diff --git a/mage/engine/2-law/fall.js b/mage/engine/2-law/fall.js
-index f2281673..66e9b9b9 100644
+index f2281673..3b90b5a2 100644
 --- a/mage/engine/2-law/fall.js
 +++ b/mage/engine/2-law/fall.js
 @@ -2,9 +2,9 @@
@@ -686,7 +686,7 @@ index f2281673..66e9b9b9 100644
 +      give = mine ? mine.bent : 0,
 +      ops = [],
 +      S = from.sinks(to, h.p, dir, { J: h.J, v: h.v, foot, by: k }, h.w);
-+    /* 부딪혀 잃은 세기를 떨어진 높이로 */ const fell = h.J / (things.load(k) * 9.8);
++    /* 부딪혀 잃은 세기를 떨어진 높이로. 닿은 빠르기보다 더 빨리 가던 것은 없다 */ const fell = Math.min(h.J / (things.load(k) * 9.8), (h.v * h.v) / 19.6);
 +    ops.push(...jolts(k, mine ? passes(k, fell, mine) : fell, S.map((s) => [s.J / h.J, s.hard]), [k, ...h.p].join()));
 +    for (const s of S) {
        const P = Math.sqrt(2 * s.J * m),
