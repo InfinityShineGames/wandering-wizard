@@ -117,3 +117,6 @@ test('업힌 사람은 하고 싶은 것이 있으면 내려서서 간다. 없�
   };
   same([run(70), run(5)], [[true, true], [true, false]]);
 });
+test('짝: 물속이 어떻더라는 줄이 없으면 남이 잠겨도 건지지 않는다. 까닭이 없으면 그 일도 없다', () => {
+  same([why(run({ lived: () => [], hold: 900, sec: 300 }), 1).length, why(run({ sec: 60 }), 1).length > 0], [0, true]);
+});
