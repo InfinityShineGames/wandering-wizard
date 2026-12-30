@@ -34,10 +34,10 @@ index e9d31cb7..8fe3f41d 100644
      since: (i) => (last() < i || i < LOG.from ? null : LOG.L.slice(i - LOG.from)),
    });
 diff --git a/mage/engine/1-world/2-from/cells.js b/mage/engine/1-world/2-from/cells.js
-index 632367d8..5defefd4 100644
+index 632367d8..0df16e62 100644
 --- a/mage/engine/1-world/2-from/cells.js
 +++ b/mage/engine/1-world/2-from/cells.js
-@@ -1,194 +1,320 @@
+@@ -1,194 +1,323 @@
 -// 막힌 데의 공기를 담는 칸들. 위가 덮인 땅의 칸을 공기가 거침없이 섞이는 무리로 묶는다. 문은 두 칸의 사이다: 두 쪽보다 훨씬 좁아지는 데에서 무리가 갈린다
 -// 어디가 방인지는 모른다: 지붕과 벽과 뚜껑이 놓인 데에서 나온다. 다 트인 처마 밑과 나무 밑은 한데다
 -const UP = 1.1 /* 이 높이부터 위에 덮인 것을 찾는다(m): 앉은 자리의 가구는 지붕이 아니다 */,
@@ -56,6 +56,7 @@ index 632367d8..5defefd4 100644
 -export const make = ({ ground, between, bodies }) => {
 +  DOOR = 0.6 /* 좁아진 데의 반 너비가 작은 쪽 방의 이만큼이 안 되면 문이다. 앞의 것들과 함께 잠정 */,
 +  WIDE = 9 /* 하늘로 트인 데가 거기로 난 문의 이만큼(배)보다 넓으면 그냥 바깥이다: 거기까지 온 것이 열에 하나가 안 된다 */,
++  FINE = 8 /* 다 덮이지 않은 칸은 한 쪽을 이만큼으로 갈라 본다 */,
 +  SKY = 200 /* 하늘까지(m) */,
 +  /* 더운 김이 오르며 퍼진 넓이 ÷ 오른 높이의 제곱. 반 너비가 높이의 0.12 배(Heskestad 의 불기둥) */ SPREAD = 0.045;
 +export const make = ({ ground, between, bodies, pass }) => {
@@ -107,7 +108,7 @@ index 632367d8..5defefd4 100644
 +      if (S.length) through *= 1 - o.shut;
 +      top = Math.max(top, o.out);
 +    }
-+    return { S, f: 1 - through };
++    return { S, f: 1 - through, lid: S.length ? S.at(-1).o : null };
 +  };
 +  const cover = (c) => {
      const [x, z] = ground.midOf(c),
@@ -115,10 +116,12 @@ index 632367d8..5defefd4 100644
 -      o = between([x, y + UP, z], [x, y + HIGH, z], STILL).find(lid);
 -    TOP[c] = o ? UP + o.in : 0;
 -    LID_OF[c] = o;
-+      q = C / 4,
-+      /* 칸의 다섯 데를 본다. 덮인 데가 하나라도 있으면 그만큼 덮인 칸이다 */ P = [[0, 0], [-q, -q], [q, q], [-q, q], [q, -q]].map(([a, b]) => above(x + a, z + b)),
-+      best = P.find((p) => p.S.length),
-+      f = P.reduce((s, p) => s + (p.S.length ? p.f : 0), 0) / P.length;
++      q = 0.499 * C,
++      P = [[0, 0], [-q, -q], [q, q], [-q, q], [q, -q]].map(([a, b]) => above(x + a, z + b));
++    /* 네 귀가 한 널 밑이면 다 덮였다. 아니면 촘촘히 보아 덮인 만큼을 센다: 널 하나로 덮든 맞닿은 여럿으로 덮든 같고, 틈은 틈만큼 센다 */ const one = P[0].lid && P.every((p) => p.lid?.b === P[0].lid.b),
++      M = one ? P : Array.from({ length: FINE * FINE }, (_, i) => above(x + C * (((i % FINE) + 0.5) / FINE - 0.5), z + C * ((Math.floor(i / FINE) + 0.5) / FINE - 0.5))),
++      best = [...P, ...M].find((p) => p.S.length),
++      f = M.reduce((s, p) => s + (p.S.length ? p.f : 0), 0) / M.length;
 +    if (!best || f < FAINT) return [];
 +    return best.S.reverse().map((q, j) => ({ ...q, f: j ? 1 : f }));
 +  };
