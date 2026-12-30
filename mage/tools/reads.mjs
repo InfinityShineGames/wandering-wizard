@@ -1,5 +1,6 @@
 // 표시를 누가 읽는지 돌려서 찾는다(사용자 2026-12-30 15:57 「규약과 검사로 강하게 찾아」). 네 땅과 시험의 마당을 살리는 동안 읽는 자리를 붙잡아 정당한 줄(docs/lines-ok.json)과 비교한다
 //   node tools/reads.mjs [--min 10] [--lands brook,hill,river,sky] [--tests <파일,…>|0]     run/reads.json 에 적고 어긴 자리를 많이 읽은 차례로 보인다
+//     --sec 140  땅 하나를 이만큼(초)만 살리고 저장한다. 같은 줄을 다시 부르면 잇는다
 //     --out <이름>  나눠 돌 때 run/reads-<이름>.json 에 적는다. 다 돌면 node tools/reads.mjs join
 //   node tools/reads.mjs show [표시]                                                앞에 적은 것을 다시 보인다
 // 어긴 자리: 표시를 읽었는데 정당한 줄에 없고, 이름으로 물성을 찾는 것(kinds[o.kind])도 아닌 데. 갈리나 안 갈리나는 묻지 않는다. 읽은 것이 결과를 정하는지는 flipall.mjs 가 본다
@@ -53,6 +54,8 @@ if (process.argv[1]?.endsWith('reads.mjs')) {
       { S, SITES } = tap,
       SUM = [] /* 자리마다 { n, y } */,
       SCENES = [];
+    let piece = '';
+    fs.mkdirSync(new URL('run/', ROOT), { recursive: true });
     /* 한 장면이 읽은 자리들 */ const took = () => {
       const L = [];
       S.N.forEach((n, i) => {
@@ -62,15 +65,22 @@ if (process.argv[1]?.endsWith('reads.mjs')) {
       return L;
     };
     for (const name of opt('--lands', 'brook,hill,river,sky').split(',').filter(Boolean)) {
-      const t = Date.now(),
-        w = build(load(name), { strict: true });
-      let bad = '';
+      /* --sec 안에 다 못 살면 저장하고 선다. 같은 줄을 다시 부르면 거기서 잇는다 */ const t = Date.now(),
+        keep = new URL(`run/reads-${name}.save`, ROOT),
+        had = fs.existsSync(keep) ? JSON.parse(fs.readFileSync(keep, 'utf8')) : null,
+        w = build(load(name), { strict: true, ...(had ? { saved: had.w } : {}) }),
+        end = +opt('--min', 10);
+      let bad = '',
+        m = had?.m ?? 0;
+      piece = `${name}-${m}`;
       try {
-        w.run(60 * opt('--min', 10));
+        for (; m < end && Date.now() - t < 1000 * opt('--sec', 1e9); m++) w.run(60);
       } catch (e) {
         bad = e.message.slice(0, 200);
       }
-      console.error(`${name} ${opt('--min', 10)}분: 자리 ${took().length}, ${((Date.now() - t) / 1000).toFixed(0)}초${bad && ` · 섬: ${bad}`}`);
+      if (m < end && !bad) fs.writeFileSync(keep, JSON.stringify({ m, w: w.save() }));
+      else fs.rmSync(keep, { force: true });
+      console.error(`${name} ${m}분까지: 자리 ${took().length}, ${((Date.now() - t) / 1000).toFixed(0)}초${bad && ` · 섬: ${bad}`}`);
     }
     const F = opt('--tests');
     for (const f of F === '0' ? [] : F ? F.split(',') : FILES) {
@@ -102,9 +112,8 @@ if (process.argv[1]?.endsWith('reads.mjs')) {
       o.y += q.y;
     });
     const R = { at: new Date().toISOString(), sites: [...M.values()], scenes: SCENES, miss: tap.MISS };
-    fs.mkdirSync(new URL('run/', ROOT), { recursive: true });
     const out = opt('--out');
-    fs.writeFileSync(out ? new URL(`run/reads-${out}.json`, ROOT) : OUT, JSON.stringify(R));
+    fs.writeFileSync(out ? new URL(`run/reads-${out}${piece && '-' + piece}.json`, ROOT) : OUT, JSON.stringify(R));
     if (!out) show(R);
     if (!out && R.miss.length) console.log(`못 끼운 자리 ${R.miss.length}: ${R.miss.join(' · ')}`);
   }
