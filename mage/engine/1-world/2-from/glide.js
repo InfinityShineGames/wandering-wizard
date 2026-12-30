@@ -33,7 +33,7 @@ export const make = ({ things, bodies, ground, floors, clear, grips, hard, afloa
       return a.F.map((v, i) => v + W[i]);
     };
   // 발끝을 박아 밑을 편평하게 딛는 몫 0 ~ 1. 제 무게를 발끝에 모아 디디면 발과 밑이 함께 눌리고, 저마다 무른 만큼 눌린다(모서리로 누르면 눌린 깊이는 힘 ÷ 단단함). 밑이 눌린 몫만큼은 발이 제 디딜 턱을 찍은 것이라 비탈이 아니다. 온몸을 대고 누운 몸은 무게가 퍼져 아무것도 안 찍는다
-  const treads = (k, s, p) => (bodies.of(k)?.alive && ['stand', 'crawl'].includes(things.pose(k)) ? ((a) => a / (a + hard(s.k, p)))(hard(k)) : 0);
+  const treads = (k, s, p) => (['stand', 'crawl'].includes(things.pose(k)) ? ((a) => a / (a + hard(s.k, p)))(hard(k)) : 0);
   // p 에 디딘 발 { k 딛는 것, mu 문질림, N 땅을 누르는 힘, up 기울기 [x, z], F 물과 바람이 미는 힘 }. 미는 힘은 그만큼 기운 것과 같다. 떠 있거나 발이 안 닿으면 null. kg 발에 실린 무게
   const foot = (k, p = things.at(k, time.now()).p, kg = things.load(k)) => {
     const s = under(k, p);
