@@ -9,7 +9,7 @@ const row = () => ({ min: S.min, n: T.all().length, smear: T.all().filter((o) =>
 if (!S.rows.length) S.rows.push(row());
 while (S.min < +N && Date.now() - t0 < wall * 1000) {
   const c = process.cpuUsage().user;
-  try { w.run(60); } catch (e) { S.dead = 'ㅁ 섬 ' + e.message.slice(0, 600) + ' ' + (e.stack ?? '').split('\n').slice(1, 5).join(' '); break; }
+  try { for (let s = S.part ?? 0; s < 60; s += 10) { w.run(10); /* 느린 땅은 한 분을 다 못 살고 끊긴다. 열 초마다 저장한다 */ S.part = (s + 10) % 60; S.saved = w.save(); fs.writeFileSync(file, JSON.stringify(S)); } } catch (e) { S.dead = 'ㅁ 섬 ' + e.message.slice(0, 600) + ' ' + (e.stack ?? '').split('\n').slice(1, 5).join(' '); break; }
   S.min++; S.cpu += (process.cpuUsage().user - c) / 1e6;
   if (S.min % 5 === 0) S.rows.push(row());
   /* 서면 그 앞 분에서 본다 */ S.saved = w.save(); fs.writeFileSync(file, JSON.stringify(S));
