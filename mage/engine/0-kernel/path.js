@@ -59,7 +59,7 @@ export const mapWith = (m, L) => {
 // 높이 y 에서 한 걸음에 디딜 수 있는 면. 여럿이면 가장 가까운 것. 없으면 null
 export const stepOn = (m, c, y) => {
   let b = null;
-  for (const h of floorsOf(m, c)) if (Math.abs(h - y) <= stepIn(m) && (b === null || Math.abs(h - y) < Math.abs(b - y))) b = h;
+  for (const h of floorsOf(m, c)) if (Math.abs(h - y) <= STEPIn(m) && (b === null || Math.abs(h - y) < Math.abs(b - y))) b = h;
   return b;
 };
 // 그 칸에서 y 에 가장 가까운 면
@@ -314,13 +314,13 @@ const [NX, NZ, NW] = [0, 1, 2].map((i) => NB.map((q) => q[i]));
 export function route(m, a, b, close = 0, may, most = 1e6) {
   if (!close) {
     const y = straight(m, a, b);
-    if (y !== null && Math.abs(y - b[1]) <= stepIn(m)) return [[b[0], y, b[2]]];
+    if (y !== null && Math.abs(y - b[1]) <= STEPIn(m)) return [[b[0], y, b[2]]];
   }
   const A = near(m, a),
     B0 = close ? [cellOf(m, b[0], b[2]), b[1]] : near(m, b);
   if (!A || !B0 || B0[0] < 0) return null;
   const { N } = m,
-    step = stepIn(m),
+    /* 걷는 이의 한 걸음 */ STEP = stepIn(m),
     /* 자리의 이름: 칸, 그리고 그 칸의 몇째 면 */ NN = N * N,
     of = (c, h) => c + NN * Math.max(0, floorsOf(m, c).indexOf(h)),
     high = (n) => floorsOf(m, n % NN)[Math.floor(n / NN)],
@@ -368,7 +368,7 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
     /* 면이 하나인 칸의 높이. 막혔으면 NaN, 여럿이면 undefined */ one = (c) => (wall[c] === 0 ? tall[c] : wall[c] === 1 ? NaN : undefined),
     can = (c, y) => {
       const k = wall[c];
-      return k === 0 ? Math.abs(tall[c] - y) <= step : k === 1 ? false : stepOn(m, c, y) !== null;
+      return k === 0 ? Math.abs(tall[c] - y) <= STEP : k === 1 ? false : stepOn(m, c, y) !== null;
     },
     /* 가장 걷기 쉬운 칸의 값. 이보다 싸게 갈 수는 없다 */ least = (origin(m).least ??= way.reduce((a, b) => Math.min(a, b), 10) / 10),
     bx = B0[0] % N,
@@ -411,7 +411,7 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
           kind = wall[q];
         if (kind === 1) continue;
         const h = tall[q];
-        if (kind === 0 && !(Math.abs(h - y) <= step)) continue;
+        if (kind === 0 && !(Math.abs(h - y) <= STEP)) continue;
         if (no & (1 << k)) continue;
         if (dx && dz && (!can(c + dx, y) || !can(c + dz * N, y))) continue;
         const t = g + Math.floor((NW[k] * way[q]) / 10);
@@ -429,7 +429,7 @@ export function route(m, a, b, close = 0, may, most = 1e6) {
         const F = floorsOf(m, q);
         for (let l = 0; l < F.length; l++) {
           const o = q + NN * l;
-          if (Math.abs(F[l] - y) > step || cost(o) <= t) continue;
+          if (Math.abs(F[l] - y) > STEP || cost(o) <= t) continue;
           note(o, t, n);
           (Q[Math.max(d, t + est(q) - e0)] ??= []).push(o, t);
         }
