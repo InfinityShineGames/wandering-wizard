@@ -81,6 +81,7 @@ const writer = (c) => {
   for (const c of L) {
     if (/^0+$/.test(c)) return '아직 커밋 안 한 줄이다. 줄을 쓴 이가 적는 셈이다';
     const W = writer(c);
+    /* 이름을 남기는 훅이 없던 때의 줄은 이 규약 앞의 것이다 */ if (!W.length && !git('ls-tree', '--full-tree', '--name-only', c, 'tools/hooks/prepare-commit-msg')) continue;
     if (!W.length) return `누가 쓴 줄인지 모른다(${c.slice(0, 8)})`;
     if (W.length === 1 && W[0] === q.by) return `${q.by}가 제가 쓴 줄을 적었다(${c.slice(0, 8)})`;
   }
