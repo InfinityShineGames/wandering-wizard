@@ -1,16 +1,24 @@
 import { nowOf } from './force.js';
-import { cbrt } from './shape.js';
+import { boxOf, cbrt } from './shape.js';
 // 감싸고 깐다. 무르고 넓은 것이 몸에 걸쳐지나, 깔린 것이 몸을 얼마나 고르게 받치나. 옷과 이불과 침대를 모른다: 넓이와 두께와 재질의 수치만 받는다. 덮은 것이 열을 막는 것은 heat 가 센다
 const sqrt = Math.sqrt;
 // 몸의 겉넓이(m²). 키와 무게에서(Mosteller 1987)
 export const skinOf = (tall, kg) => sqrt((tall * 100 * kg) / 3600);
-// 펴면 얼마나 넓은가(m²). ply 는 그 재질을 짠 한 겹의 두께(m)다. 한 겹으로 펴지지 않는 재질은 0
-export const sheet = (vol, m) => (m.ply ? vol / m.ply : 0);
+// 펴 놓으면 { A 넓이(m²), th 두께(m) }. 조각마다 가장 짧은 쪽이 두께이고, 접힌 겹(layers)의 수만큼 넓어지고 얇아진다. 천이든 가죽이든 널이든 같다. all 조각에 안 적힌 찬 몫
+export const leaf = (parts, all = 1) =>
+  parts.reduce(
+    (o, p) => {
+      const [a, b, c] = boxOf(p).h.slice().sort((x, y) => x - y),
+        n = p.layers ?? 1;
+      return { A: o.A + 4 * b * c * n, th: Math.max(o.th, (2 * a * (p.fill ?? all)) / n) };
+    },
+    { A: 0, th: 0 },
+  );
 // 몸에 걸리려면 어깨 너비보다 넓어야 한다(m). r 몸의 반 굵기
 export const shoulder = (r) => 2 * r;
 /* 겉넓이의 이만큼을 넘으면 감기지 않고 뭉치로 남는다. 가장 긴 두루마기감이 5 ~ 6m²로 셋쯤이다. 잠정 */ const PILE = 4;
 // 선 몸에 걸쳐지나: 한 겹이 제 무게에 몸보다 짧게 늘어지고(droops), 어깨를 넘어 걸릴 만큼 넓고, 뭉치가 아닐 만큼 적다
-export const wraps = (area, m, r, skin) => area > 0 && droops(m, m.ply) < r && sqrt(area) >= shoulder(r) && area <= PILE * skin;
+export const wraps = ({ A: area, th }, m, r, skin) => area > 0 && droops(m, th) < r && sqrt(area) >= shoulder(r) && area <= PILE * skin;
 // 뭉친 것(올 · 줄기)은 낱낱이 아니라 뭉친 것이 눌리는 세기로 버틴다
 const bulky = (m, s) => nowOf(m.pile ? { ...m, hard: m.pile.hard } : m, s);
 // 두께 th(m)인 것이 받침 밖으로 이만큼(m) 나가면 제 무게에 꺾여 늘어진다: (E·th² ÷ 12ρg)의 세제곱근(Peirce 1930의 늘어지는 길이). 뻣뻣함이 안 적힌 무른 것은 눌리는 세기로 친다(잠정). 같은 천도 겹칠수록 길다

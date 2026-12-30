@@ -7,11 +7,12 @@ import { load } from '../0-land/load.js';
 import { more as tools } from './tools.js';
 import { bodyShape, astride } from '../0-kernel/body.js';
 import { hollow } from '../0-kernel/hollow.js';
+import { leaf, wraps } from '../0-kernel/drape.js';
 import { boxOf, moved, overlap } from '../0-kernel/shape.js';
 const L = (parts, q, grain) => hollow(parts.map((p) => moved(boxOf(p), [0, 0, 0], q)), grain)?.L ?? 0,
   /* 옆으로 a(코사인), b(사인의 반)만큼 기운 쪽 */ lean = (s) => [0, 0, s, Math.sqrt(1 - s * s)],
   bin = tub([0.12, 0.15, 0.12], 0.01),
-  cloth = (a) => ({ mat: '천', parts: [{ block: [0, 0.02, 0], h: [0.15, 0.02, 0.15], fill: (a * 0.0015) / (0.3 * 0.3 * 0.04) }] }),
+  cloth = (a) => ({ mat: '천', parts: [{ block: [0, 0.02, 0], h: [0.15, 0.02, 0.15], fill: (a * 0.0015) / (0.3 * 0.3 * 0.04), layers: a / 0.09 }] }),
   pour = (what, to, n) => ({ act: { do: 'join', how: 'lay', what, to, ...(n ? { n } : {}) } });
 test('담는 것은 모양이다: 바닥과 네 벽이 있으면 담기고, 하나라도 없으면 안 담긴다. 낮은 벽까지만 차고, 기운 만큼 덜 담긴다', () => {
   const full = L(bin);
@@ -371,3 +372,19 @@ test('기운 그릇의 것은 넘치는 만큼 쏟아지고, 세게 떨어질수
   ok.ok(F[0] > F[1] && F[1] > F[2], String(F));
 });
 void ground;
+test('몸에 둘리는 것은 두께와 뻣뻣함과 크기에서 나온다: 천 · 가죽 · 짚 거적 · 얇은 껍질은 둘리고 널은 안 둘린다. 두께를 열 배로 하면 가죽도 안 둘린다', () => {
+  const M = { 가죽살: { dens: 900, stiff: 5e7, hard: 5e7 }, 껍질: { dens: 500, stiff: 1e9, hard: 1e7 }, 짚: { dens: 150, hard: 8e6, pile: { hard: 3e4, solid: 1500 } }, 나무: { dens: 560, stiff: 9e9, hard: 3e7 }, 천: { dens: 300, hard: 5e4, pile: { hard: 2e4, solid: 1500 } } },
+    on = (mat, th, wide = 0.6, x = {}) => wraps(leaf([{ block: [0, th / 2, 0], h: [wide, th / 2, wide], ...x }]), M[mat], 0.17, 1.72);
+  ok.deepEqual([on('천', 0.0015), on('가죽살', 0.002), on('짚', 0.02), on('껍질', 0.0003), on('나무', 0.01)], [true, true, true, true, false]);
+  /* 두께의 열 배와 십분의 일 */ ok.deepEqual([on('가죽살', 0.02), on('가죽살', 0.0002), on('짚', 0.2), on('나무', 0.0001)], [false, true, false, true]);
+  /* 뻣뻣함의 열 배 · 어깨보다 좁은 것 · 갠 것은 편 것과 같다 */ ok.equal(wraps(leaf([{ block: [0, 0.001, 0], h: [0.6, 0.001, 0.6] }]), { ...M.가죽살, stiff: 5e8 }, 0.17, 1.72), false);
+  ok.equal(on('천', 0.0015, 0.1), false);
+  const [flat, folded] = [leaf([{ block: [0, 0, 0], h: [0.6, 0.00075, 0.6] }]), leaf([{ block: [0, 0, 0], h: [0.15, 0.012, 0.15], layers: 16 }])];
+  ok.ok(Math.abs(flat.A - folded.A) < 1e-9 && Math.abs(flat.th - folded.th) < 1e-9, JSON.stringify([flat, folded]));
+  /* 손에 든 것을 정말 둘러 본다 */ const put = (mat, th) => {
+    const w = world([man(1, [0, 0, 0])], [{ kind: '것', at: { p: [0, 0, 0.6] } }], { 1: [[grip([0, th, 0.6], '것'), wear(0)], [rest(900)]] }, { more: { mats: M, kinds: { 것: { mat, parts: [{ block: [0, th / 2, 0], h: [0.4, th / 2, 0.4] }] } } } });
+    w.run(30);
+    return w.T.all().find((o) => o.kind === '것').at.worn === w.k(1);
+  };
+  ok.deepEqual([put('가죽살', 0.002), put('짚', 0.02), put('껍질', 0.0003), put('나무', 0.01)], [true, true, true, false]);
+});

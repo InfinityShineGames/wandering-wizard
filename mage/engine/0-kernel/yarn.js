@@ -1,6 +1,5 @@
 // 올의 셈. 가늘고 긴 올의 다발은 비틀면 서로 눌러 물려 한 가닥이 된다. 가닥의 굵기는 비튼 힘이, 버티는 힘은 올의 세기 · 굵기 · 물린 만큼이 정한다. 무엇의 올인지는 모른다
 import { boxOf, cbrt, volumeOf } from './shape.js';
-import { sheet } from './drape.js';
 const sqrt = Math.sqrt,
   PI = 3.14159265;
 // 꼰 가닥의 부피에서 올의 살이 차지하는 몫. 풀을 꼰 끈의 빽빽함(500 ÷ 1500). 옛 자료의 끈
@@ -46,7 +45,6 @@ export const strand = (f, m, { per = 1, d, rub, spun } = {}) => {
     if (!(P.lay > 0 && d > 0)) throw new Error('꼰 것에 올의 길이(lay)나 굵기(grain)가 없다');
     return of(P.cord, all / (PI * P.cord * P.cord), V, bites({ L: P.lay, d, rub }));
   }
-  /* 짠 것은 올이 서로 얽혀 있다. 펴서 돌돌 만 것으로 친다 */ if (m.ply) return ((l) => of(sqrt(V / PACK / l / PI), l, V, 1))(sqrt(sheet(f.kg / m.dens, m)));
   return spun ? of(spun.t.r, spun.t.long * spun.part, V * spun.part, spun.t.held) : of(sqrt(all / stretch(f.parts) / PI), 0, 0, 0);
 };
 // 이어서 비비는 힘(N). W 손이 이어 내는 일

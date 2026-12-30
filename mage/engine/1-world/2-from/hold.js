@@ -174,7 +174,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const o = things.of(k),
       f = things.form(k),
       m = truth.mats[kinds[o.kind].mat];
-    if (!m.yarn || m.ply || f.flows || o.at.twig !== undefined || f.parts.some((p) => p.cord)) return null;
+    if (!m.yarn || f.flows || o.at.twig !== undefined || f.parts.some((p) => p.cord)) return null;
     const V = f.kg / (m.pile?.solid ?? m.dens),
       t = twine({ V, L: stretch(f.parts), d: things.grain(k), shear: m.yarn.shear, rub: grips(k, k) }, how);
     return t && { ...t, V, key: `twist:${Math.round(t.r * 1e4)}` };
