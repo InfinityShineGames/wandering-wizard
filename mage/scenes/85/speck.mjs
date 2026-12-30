@@ -1,0 +1,3 @@
+// 검토 85 · 길의 끝 토막이 아주 짧으면 빠르기가 튀나. node scenes/85/speck.mjs   ENG=<딴 engine>
+import { live, man, body } from '../laws/경우/lib.mjs';
+for (const e of [0.1, 1e-3, 1e-6, 1e-9, 1e-12, 1e-14]) { const w = live([], { people: [man(1, [0, 0, 0], { body })], plans: { 1: [[{ act: { do: 'go', path: [[e, 0, 0]], pace: 0.3 } }, { act: { do: 'rest' }, for: 9999 }]] } }), k = w.k(1), b = () => w.own.bodies.read.of(k); let v = 0, J = 0, no; try { for (let i = 0; i < 6; i++) { w.run(1); v = Math.max(v, w.T.of(k).at.v ?? 0); J = Math.max(J, b().burn.J); } } catch (x) { no = x.message.slice(0, 100); } console.log('끝까지', e + 'm', '빠르기', v.toPrecision(4), '쓴 힘 J', J.toPrecision(4), no ?? ''); }
