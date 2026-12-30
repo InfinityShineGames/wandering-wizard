@@ -228,7 +228,7 @@ export const make = ({ things, bodies, fire, time, blocks, rev, sky, breeze, gro
       H.K = things.hot(WARM);
       H.L = H.K.flatMap((k) => {
         const o = things.of(k);
-        if (fire.of(k) || o.at.in !== undefined || o.at.gut !== undefined || o.at.twig !== undefined || bodies.of(k)?.alive) return [];
+        if (fire.of(k) || o.at.in !== undefined || o.at.gut !== undefined || bodies.of(k)?.alive) return [];
         const A = Math.min(HEATED, rind(k).A) / 2,
           q = loses(o.s.heat, air);
         return q * A < 10 ? [] : [{ k, A, q, W: 0, P: q * A, p: inner.spot(k, inner.of(k).c) }];

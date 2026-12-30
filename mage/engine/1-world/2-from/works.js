@@ -60,7 +60,7 @@ export const make = ({ things, time, turns, bath, hard, hold, truth, known }) =>
       K = known.kinds[o.kind],
       m = mat(k),
       M = things.mix(o);
-    /* 불릴 것이 없는 물은 이겨지지 않는다 */ if (!K.flows || !(M.drinks > 0) || o.at.twig !== undefined) return null;
+    /* 불릴 것이 없는 물은 이겨지지 않는다 */ if (!K.flows || !(M.drinks > 0)) return null;
     const f = things.form(k),
       kg = o.n * f.kg,
       w = things.damp(k),

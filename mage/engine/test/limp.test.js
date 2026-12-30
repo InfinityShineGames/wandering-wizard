@@ -8,6 +8,7 @@ import { drains } from '../0-kernel/seep.js';
 import { hollow } from '../0-kernel/hollow.js';
 import { moved } from '../0-kernel/shape.js';
 import { scene } from './kit4.js';
+import { yard, live } from './yard.js';
 import { tub, world, man, grip, rest } from './kit.js';
 const M = load('brook').truth.mats;
 test('늘어지는 길이는 뻣뻣함과 두께에서 갈린다. 같은 천도 겹치면 덜 접히고, 얇은 껍질은 널보다 잘 휜다', () => {
@@ -56,4 +57,13 @@ test('어느 땅의 자료에도 무르다 · 트였다 · 늘어진다는 표�
     const { known, truth } = load(n);
     for (const T of [known.kinds, truth.kinds, truth.mats]) for (const k in T) for (const f of ['soft', 'opens', 'drapes']) ok.equal(T[k][f], undefined, `${n} ${k} ${f}`);
   }
+});
+test('가지에 달린 것도 물에 잠기면 젖는다. 물낯 위에 달린 것은 마른 채다', () => {
+  const wet = (hangs, y) => {
+    const w = live(yard('brook', { water: [-2, -1, 0, 1, 2, 3, 4].flatMap((x) => [-2, -1, 0, 1, 2].map((z) => [x / 2, z / 2, 60])), first: [{ kind: '덤불', at: { p: [0, 0, 0] } }, { kind: '산열매', n: 1, at: { ...(hangs ? { twig: 0 } : {}), p: [1, y, 0] } }], plants: [{ kind: '덤불', of: 0, p: [0, 0, 0], bears: ['산열매'] }] }), { plans: {} });
+    w.run(600);
+    return w.all('산열매')[0].s.wet ?? 0;
+  };
+  const [up, down, over] = [wet(1, -0.3), wet(0, -0.3), wet(1, 0.5)];
+  ok.ok(up > 0.05 && down > 0.05 && over < 0.01, JSON.stringify([up, down, over]));
 });

@@ -189,7 +189,7 @@ export const make = (read, submit, truth, known) => {
     let rest = 1;
     if (!flesh) {
       const w = does(g, who, k, t.p);
-      /* 가지에 달린 것은 줄기가 휘어 받는다 */ if (!w?.F || w.F.o.at.twig !== undefined) return;
+      if (!w?.F) return;
       rest = 1 - Math.min(1, w.v);
     }
     const J = impact(c, act) * rest,

@@ -72,7 +72,7 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
   // 입은 것은 입은 몸이 잠긴 만큼 잠긴다. 쥐고 진 것은 그것이 있는 높이에서 본다. at 거기 있다고 치고 물을 때
   const sunk = (k, at) => {
     const o = things.of(k);
-    if (o.at.gut !== undefined || o.at.twig !== undefined) return [];
+    if (o.at.gut !== undefined) return [];
     /* 둘레에 고인 물이 없으면 셀 것이 없다 */ if (at || (o.at.in === undefined && o.at.worn === undefined)) {
       const { p } = at ?? things.at(k, time.now()),
         f = things.form(k),

@@ -94,7 +94,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
     const by = things.near(mid, R, t);
     for (const q of by) {
       const body = !!bodies.of(q.k);
-      if (q.k === k || bound.includes(q.k) || !things.still(q.k) || (body && !flesh) || q.at.hung !== undefined || q.at.twig !== undefined) continue;
+      if (q.k === k || bound.includes(q.k) || !things.still(q.k) || (body && !flesh) || q.at.hung !== undefined) continue;
       const K = kinds[q.kind],
         all = K.fill ?? 1;
       if (things.form(q.k).flows) {
