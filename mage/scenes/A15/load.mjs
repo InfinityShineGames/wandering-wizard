@@ -18,6 +18,6 @@ export const down = (name, H, { who = {}, two, arms, inHand, onBack, basket } = 
 if (process.argv[1].endsWith('load.mjs')) {
   const kid = { age: 6, tall: 1.1, kg: 18, strong: 3 };
   for (const H of [0.7, 1.6, 2.2, 2.6, 3, 3.5, 5]) { down(`혼자 ${H}m`, H); down(`어른을 업고 ${H}m`, H, { two: {} }); down(`아이를 업고 ${H}m`, H, { two: kid }); down(`그릇을 쥐고 ${H}m`, H, { inHand: { kind: '그릇' } }); }
-  for (const H of [0.7, 1.2, 1.4, 1.6, 2, 2.6]) { const egg = { kind: '달걀' }; down(`달걀을 쥐고 ${H}m`, H, { inHand: egg }); down(`달걀을 등에 지고 ${H}m`, H, { onBack: egg }); down(`바구니에 달걀을 담아 쥐고 ${H}m`, H, { inHand: { kind: '바구니' }, basket: 1 }); down(`질그릇 솥을 쥐고 ${H}m`, H, { inHand: { kind: '솥' } }); down(`아이를 안고 ${H}m`, H, { two: kid, arms: 1 }); }
+  for (const H of [1.6, 2.6, 3.5, 5]) { const egg = { kind: '달걀' }; down(`달걀을 쥐고 ${H}m`, H, { inHand: egg }); down(`달걀을 등에 지고 ${H}m`, H, { onBack: egg }); down(`바구니에 달걀을 담아 쥐고 ${H}m`, H, { inHand: { kind: '바구니' }, basket: 1 }); down(`질그릇 솥을 쥐고 ${H}m`, H, { inHand: { kind: '솥' } }); down(`아이를 안고 ${H}m`, H, { two: kid, arms: 1 }); }
   down('자는 어른을 업고 2.6m', 2.6, { two: { body: { sleepy: 95, asleep: 1 } } }); down('거인(504kg)이 어른을 업고 2.6m', 2.6, { who: { tall: 3.4, kg: 504, strong: 48 }, two: {} }); down('힘 1/10 이 아이를 업고 2.6m', 2.6, { who: { strong: 1.2 }, two: kid });
 }
