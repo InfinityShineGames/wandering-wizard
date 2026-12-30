@@ -291,6 +291,29 @@ test('얹힌 무게는 무엇이든 밑을 누른다: 돌도 흙무더기도 담
     ok.ok(kg < 50 ? a[1] < 0.1 && b[1] < 0.1 : b[1] > 3 && a[1] > b[1], `${kg}: ${a} ${b}`);
   }
 });
+test('누르는 무게는 언제 늘든 밑에 간다: 얹힌 통에 부어도 깨진다. 조금씩 부으나 한꺼번에 부으나 같고, 덜어 낸 것과 그대로 있는 것은 아무것도 안 한다', () => {
+  const E = [-0.1, 0.1].flatMap((x) => [-0.1, 0.1].map((z) => ({ kind: '달걀', at: { p: [x, 0, z] } }))),
+    kinds = { 판: { mat: '나무', parts: [{ block: [0, 0.005, 0], h: [0.2, 0.005, 0.2] }] }, 함: { mat: '나무', holds: 20, opens: 1, parts: tub([0.18, 0.2, 0.18], 0.01) } },
+    run = (had, pours) => {
+      const w = world([man(1, [-4, 0, 0])], [...E, { kind: '판', at: { p: [0, 0.0541, 0] } }, { kind: '함', at: { p: [0, 0.0642, 0] } }, { kind: '함', at: { p: [2, 0, 0] } }, { kind: '흙', n: 24, at: { in: 6 } }, ...(had ? [{ kind: '흙', n: had, at: { in: 5 } }] : [])], { 1: [[rest(99)]] }, { more: bring(['달걀', '흙'], kinds) }),
+        [a, b] = all(w, '함').sort((x, y) => Math.abs(w.T.at(x.k, 0).p[0]) - Math.abs(w.T.at(y.k, 0).p[0])).map((o) => o.k);
+      w.run(3);
+      for (const n of pours) {
+        const o = w.T.in(n > 0 ? b : a)[0];
+        w.bench.sub.submit([['things.move', o.k, Math.abs(n), o.at, { in: n > 0 ? a : b }]]);
+        w.run(1);
+      }
+      w.run(20);
+      const L = all(w, '달걀');
+      return [L.filter((e) => !e.marks?.broken).length, L.reduce((s, e) => s + (e.marks?.worn ?? 0), 0)];
+    };
+  ok.equal(run(0, [])[0], 4);
+  ok.equal(run(0, [24])[0], 0);
+  /* 못 깨는 무게: 스무 번에 나눠 부어도 한 번 눌린 만큼만 지친다 */ const some = [5, 10, 14].map((kg) => [run(0, [kg]), run(0, Array(20).fill(kg / 20))]);
+  for (const [one, many] of some) ok.ok(one[0] === many[0] && Math.abs(one[1] - many[1]) <= 1e-3 + 0.05 * one[1], JSON.stringify(some));
+  /* 덜어 내면 더 지치지 않는다 */ const [kept, less] = [run(12, []), run(12, [-8])];
+  ok.ok(less[0] === kept[0] && less[1] <= kept[1] + 1e-9, JSON.stringify([kept, less]));
+});
 test('깨져도 무게는 그대로다. 때가 묻었든 젖었든 말랐든 먹던 것이든 포갠 것이든 속이 달라진 것이든, 조각을 다 더하면 앞의 것이다', () => {
   const run = (kind, many, x) => {
     const w = world([man(1, [-4, 0, 0])], [{ kind, n: x.n ?? 1, at: { p: [0, 0, 0] } }], { 1: [[rest(99)]] }, { more: bring([kind, '흙']) }),

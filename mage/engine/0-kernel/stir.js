@@ -53,7 +53,7 @@ export const stir = (P, stuff, air, wring) => {
     g = S[0];
   if (S.every((i) => (P[i].s.fine ?? 0) === (P[g].s.fine ?? 0) && P[i].grain === P[g].grain)) put('fine', P[g]?.s.fine ?? 0);
   else put('fine', spentOn(P[g].grain, pores(mean(S.map((i) => U[i]), (j) => holds(fineness(P[S[j]].grain, P[S[j]].s.fine ?? 0, P[S[j]].bond))) ?? holds(P[g].grain)), P[g].bond));
-  if (!wring && film > 0) put('wet', Math.min(1, film / each((i) => U[i] * P[i].sip)));
+  if (!wring && film > 0) put('wet', film / each((i) => U[i] * P[i].sip));
   /* 썩으며 풀려난 질소도 같다 */ const rich = (f) => sum(food.map((n) => f(n) * (stuff[n].nitrogen ?? 0)));
   put('freed', each((i) => rich((n) => has(i, n)) * rot(i) + U[i] * (P[i].s.freed ?? 0)) / (u || 1) - rich((n) => of[n]) * r);
   /* 녹으며 머금은 열은 J로 더해진다 */ put('thaw', each((i) => U[i] * (P[i].s.thaw ?? 0)) / (u || 1));
