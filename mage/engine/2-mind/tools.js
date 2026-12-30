@@ -9,6 +9,7 @@ export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 // 아직 꺼려지는 일인가. 적힌 때가 지난 것은 몇 번째인지를 셀 때만 쓴다
 // 진 것이나 업은 사람을 제 옆 이만큼 떨어진 데에 내려놓는다(m). 잠정
 export const SET = 0.75;
+const /* 등에서 내려서는 한 걸음(m). 법칙 free 의 STEP 과 같다. 잠정 */ DOWN = 0.55;
 export const live = (m, f) => (f.k !== undefined ? m.t - f.t < 7200 : f.sour === undefined || m.t - f.t < f.sour);
 const x15 = (v) => v * Math.sqrt(v);
 // 못 견디게 된 만큼 0 ~ 100. 18까지는 아무렇지 않다. 지금 엔진의 식
@@ -96,12 +97,27 @@ export const make = (C, M, W) => {
     return null;
   };
   const free = (m) => m.self.hands.map((_, i) => ({ act: { do: 'part', how: 'drop', what: { hand: 0 } } }));
+  // 업힌 몸이 내려설 쪽: 발 디딜 만하고 물이 얕은 데. 방금 안 된 쪽은 뺀다. 디딜 데가 없으면 null
+  const down = (m) => {
+    const p = m.self.p;
+    let b = null,
+      bw = Infinity;
+    for (const [a, s] of [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]]) {
+      const q = [p[0] + a * DOWN, p[1], p[2] + s * DOWN],
+        w = C.land.deep(m, q[0], q[2]);
+      if (C.land.y(m, q[0], q[2]) === null || sour(m, 'down', q) || w >= bw) continue;
+      bw = w;
+      b = [a, s];
+    }
+    return b && { act: { do: 'part', how: 'drop', what: { self: 1 }, dir: b } };
+  };
   // 걷기. 누웠거나 앉았으면 먼저 내려선다. 벌써 거기 있으면 걷지 않는다
   const go = (m, P, pace = 0.3) => {
     const s = W.start(m),
       /* 거기서 막혔던 만큼 더 기다린다. 5초에서 두 배씩 20초까지 */ wait = Math.min(20, 5 * (1 << Math.min(6, Math.max(0, jams(m, P) - 1)))),
+      /* 남에게 업혀 있으면 먼저 내려선다 */ off = m.self.borne ? down(m) : null,
       far = P.some((q) => (q[0] - s.p[0]) * (q[0] - s.p[0]) + (q[2] - s.p[2]) * (q[2] - s.p[2]) > 0.02);
-    return [...(s.via ? [{ act: { do: 'pose', pose: 'sit', at: s.via } }] : []), ...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), /* 돌아갈 데 없이 막고 선 사람이 있으면 잠깐 기다렸다 간다 */ ...(far && W.held(m, P) ? [{ act: { do: 'rest' }, for: wait, queue: 1 }] : []), ...(far ? [{ act: { do: 'go', path: P, pace } }] : [])];
+    return [...(off ? [off] : []), ...(s.via ? [{ act: { do: 'pose', pose: 'sit', at: s.via } }] : []), ...(s.off ? [{ act: { do: 'pose', pose: 'stand', at: s.off } }] : []), /* 돌아갈 데 없이 막고 선 사람이 있으면 잠깐 기다렸다 간다 */ ...(far && W.held(m, P) ? [{ act: { do: 'rest' }, for: wait, queue: 1 }] : []), ...(far ? [{ act: { do: 'go', path: P, pace } }] : [])];
   };
   // 진 것을 내려놓을 데: 제 옆 네 쪽 가운데 안 잠기고 놓아 보니 안 되던 데가 아닌 데. 고른 데부터. 거리는 물에서 건진 사람을 내려놓는 만큼. 잠정
   const beside = (m) => {

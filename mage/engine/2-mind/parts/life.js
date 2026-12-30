@@ -12,7 +12,7 @@ import { ALL, weight } from '../worth.js';
 import { FEEL } from '../credit.js';
 import { whiff } from '../../0-kernel/nose.js';
 import { TOUCHES } from '../lore.js';
-import { TAKES } from '../../0-kernel/body.js';
+import { SIGNS, TAKES } from '../../0-kernel/body.js';
 import { once } from '../once.js';
 import { THINK } from '../muse.js';
 const /* 한 시간의 초 */ HOUR = 3600;
@@ -29,23 +29,54 @@ export const make = (C, M, W, X) => {
     H = hands(C, W, X, R, B, F),
     P = peek(A, B, F, V);
   const { base, borne, felt, shut, load, things, lain, fresh, born, learn, visited, off } = B;
-  const { kin, eats, flows, roomOf, rise, gaps, beside, clad, sleeps, belief, band } = R;
-  const { hint, touch, ways, sorted, walk, hard, spot, moved, piece, home, topped, makes, tried, world, rates, aura, scent, taste, next: beside1 } = F;
+  const { sky, kin, eats, flows, roomOf, rise, gaps, beside, clad, sleeps, belief, band } = R;
+  const { hint, touch, ways, sorted, walk, hard, spot, moved, piece, home, topped, makes, tried, world, rates, aura, scent, taste, spots, next: beside1 } = F;
   const { coming } = B;
-  const { bring, shift, draw, join, eat, stay, strip, don } = H;
+  const { bring, shift, draw, join, eat, stay, strip, don, carry } = H;
   const { tally, living, usual, savor, will, role } = V;
   // 곁에 있는 줄로 아는 남들 { q 그 몸, w 그 사람 일이 내 일인 만큼 }
-  const near = (m) => once(m, 'near', () => { const B = M.bodies(m); return Object.keys(m.folk).flatMap((f) => (B.includes(m.folk[f]) ? [{ q: m.folk[f], w: X.who.caring(m, +f) }] : [])).filter((o) => o.w > 0); });
-  // T 이던 데가 n 분 뒤에 U 가 되면 거기 그대로 있는 남들이 덜 견디는 것. 남의 몸도 내 몸으로 재고, 위하는 만큼 내 것이다. 어느 느낌 하나 달라진 줄 모를 만큼이면 남에게도 하나 마나다: 내게 하는 일(price 의 gain)과 같은 자다
+  const near = (m) => once(m, 'near', () => { const B = M.bodies(m); return Object.keys(m.folk).flatMap((f) => (m.bears === +f ? [{ f: +f, q: { ...m.folk[f], p: m.self.p, pose: 'stand' }, w: X.who.caring(m, +f) }] : B.includes(m.folk[f]) ? [{ f: +f, q: m.folk[f], w: X.who.caring(m, +f) }] : [])).filter((o) => o.w > 0); });
+  /* 겪은 자세들 가운데 그 몸의 것. 떠 있는 몸은 물속에 선 것이다(내 몸을 볼 때와 같다) */ const poseOf = (q) => (q.pose === 'sit' || q.pose === 'lie' ? q.pose : 'stand');
+  /* 겉에 보이는 만큼은 그 느낌이 있는 몸으로 친다. 안 보이는 것은 내 지금과 같으려니 한다 */ const looks = (m, q) => Object.fromEntries(Object.entries(SIGNS).flatMap(([n, [g, v]]) => (q[n] ? [[g, Math.max(v, m.self.g[g] ?? m.self[g] ?? 0)]] : [])));
+  // 남이 A 로 지내는 대신 B 로 지내면 덜 견디는 것. 남의 몸도 내 몸으로 잰다. 어느 느낌 하나 달라진 줄 모를 만큼이면 남에게도 하나 마나다: 내게 하는 일(price 의 gain)과 같은 자다
+  const eased = (A, B) => (A.every((a, i) => Math.abs(a.x - B[i].x) < FEEL) ? 0 : A.reduce((u, a, i) => u + a.s - B[i].s, 0));
+  // T 이던 데가 n 분 뒤에 U 가 되면 거기 그대로 있는 남들이 덜 견디는 것. 위하는 만큼 내 것이다
   const spare = (m, T, U, n) =>
     near(m).reduce((s, { q, w }) => {
       const { bears, rows: { lasting }, sk } = tally(m),
-        e = (S) => once(m, 'near ' + q.p.join() + q.pose + ' ' + V.num(S), () => rates(m, S, q.p, q.pose, sk, { free: 1 })),
-        k = Math.min(n, SPAN / 60),
-        A = Object.values(once(m, 'still ' + q.p.join() + q.pose + ' ' + V.num(T), () => bears(lasting(q.p, q.pose, e(T), 0, SPAN / 60)))),
-        B = Object.values(bears([...lasting(q.p, q.pose, e(T), 0, k), ...lasting(q.p, q.pose, e(U), k, SPAN / 60 - k)]));
-      return A.every((a, i) => Math.abs(a.x - B[i].x) < FEEL) ? s : s + w * A.reduce((u, a, i) => u + a.s - B[i].s, 0);
+        pose = poseOf(q),
+        as = looks(m, q),
+        e = (S) => once(m, 'near ' + q.p.join() + pose + ' ' + V.num(S), () => rates(m, S, q.p, pose, sk, { free: 1 })),
+        k = Math.min(n, SPAN / 60);
+      return s + w * eased(Object.values(once(m, 'still ' + q.p.join() + pose + ' ' + V.num(T), () => bears(lasting(q.p, pose, e(T), 0, SPAN / 60), null, as))), Object.values(bears([...lasting(q.p, pose, e(T), 0, k), ...lasting(q.p, pose, e(U), k, SPAN / 60 - k)], null, as)));
     }, 0);
+  // 제 힘으로 못 옮기는 남마다 { f, q, w, L 옮겨 눕히면 덜 견딜 데들 [{ p, bed, u(n) n 분 뒤에 거기 누우면 덜 견디는 것, r 1분에 덜 견딜 어림 }] }. 몸도 물건이라 지고 가면 함께 온다. 어디가 나은지는 내가 거기 있을 때와 같은 줄로 안다
+  const plight = (m) => once(m, 'plight', () => near(m).filter(({ f }) => X.who.bound(m, f)).map(({ f, q, w }) => {
+    const { bears, rows: { lasting }, T, ease, now, ALL_G } = tally(m),
+      pose = poseOf(q),
+      as = looks(m, q),
+      per = (p, how, x) => rates(m, T, p, how, sky(m, p), { free: 1, ...x }),
+      e0 = per(q.p, pose),
+      row = (e) => Float64Array.from(ALL_G, (g) => e[g] ?? 0),
+      full = SPAN / 60,
+      A = Object.values(bears(lasting(q.p, pose, e0, 0, full), null, as)),
+      N = new Map();
+    for (const o of spots(m, T, q.p, 0)) {
+      if (o.pose !== 'lie' || o.wrap || o.make || o.extra || o.wait || (o.bed && M.bodies(m).some((b) => gap(b.p, o.p) < 0.7))) continue;
+      const k = o.own + ' ' + at(m, o.p);
+      if (!N.has(k) || o.min < N.get(k).min) N.set(k, o);
+    }
+    const L = [...N.values()].flatMap((o) => {
+      const e = per(o.p, 'lie', { bed: o.bed }),
+        u = once1((n) => ((k) => eased(A, Object.values(bears([...lasting(q.p, pose, e0, 0, k), ...lasting(o.p, 'lie', e, k, full - k)], null, as))))(Math.min(n, full)));
+      return u(0) > 0 ? [{ p: o.p, bed: o.bed, u, r: Math.max(0, ease(row(e)) - ease(row(e0))) }] : [];
+    });
+    return { f, q, w, L: L.sort((a, b) => b.u(0) - a.u(0)) };
+  }));
+  /* 곁의 불 같은 것이 거기 미치나 */ const at = (m, p) => sorted(m, tally(m).T).heat.reduce((s, h) => (touch(h, p) >= 0 ? s + h.t.kin + ' ' : s), ''),
+    once1 = (f) => ((K) => (n) => K.get(n) ?? K.set(n, f(n)).get(n))(new Map());
+  // 지금 남 때문에 견디는 것(1분에). 큰 것부터 [{ f, q, v }]
+  X.plight = (m) => plight(m).flatMap(({ f, q, w, L }) => (L.length ? [{ f, q, v: w * Math.max(...L.map((o) => o.r)) }] : [])).sort((a, b) => b.v - a.v);
   // 저것 q 를 e 에서 집어 at 에 서서 to 에 놓으면, 돌아볼 때까지 거기 있는 나와 곁의 남에게 드는 것. 저에게 올 것과 남에게 올 것을 한 저울에 세고, 거기까지 쥐고 걷는 것을 더한다. 놓을 데를 고를 때만 쓴다
   const beset = (m, T, q) => {
     const { cost, rows: { lasting }, sk, hold } = tally(m),
@@ -144,6 +175,22 @@ export const make = (C, M, W, X) => {
         },
       });
     }
+    /* 제 힘으로 못 옮기는 남의 몸을 지고 가서 나은 데에 눕힌다 */ for (const { f, q, w, L: S } of plight(m)) {
+      if (!S.length) continue;
+      const { at: be, R0, gain, rows: { lasting } } = tally(m),
+        min0 = m.bears === f ? HAND : (walk(m, p, q.p) + 2 * HAND) * X.odds(m, 'lift', undefined, f);
+      L.push({ boon: w * S[0].r, kin: [kin({ like: C.body })], key: { w: f }, at: q.p, min: min0,
+        open: () => {
+          for (const o of S) {
+            const r = carry(m, f, q, o);
+            if (!r) continue;
+            const min = min0 + walk(m, q.p, o.p),
+              /* 거기 들어가 있는 동안의 내 몸 */ n = HAND + 2 * walk(m, r.edge, q.p);
+            return { min, end: o.p, own: be(q.p) === R0 ? 0 : Math.max(0, -gain(lasting(q.p, 'stand', be(q.p), 0, n), null).u), help: (t) => w * o.u(t + min), plan: () => r.acts };
+          }
+          return null;
+        } });
+    }
     /* 담아 든 것을 사는 데에 놓는다 */ for (const q of T) {
       if (!q.s.in || q.s.hand === undefined || !eats(m, q.kin)) continue;
       const min = walk(m, p, b) + HAND;
@@ -219,6 +266,7 @@ export const make = (C, M, W, X) => {
           /* 나르는 동안은 쥐고 있다. 흐르는 것은 담아 나른다 */ carry = (A.grips(o.kin[0]) ? hold(o.kin[0], HAND + walk(m, o.go ?? o.at, o.end ?? o.at)) : 0) + eerieOf(o) + X.stint(m, o.feet ?? []);
         /* 1분에 덜 드는 만큼: 내 것은 앞으로 내내, 남의 것은 돌아볼 때까지 */ let rate = 0;
         const gain = at.map((t) => {
+            if (o.help) return ((other, mine) => ((rate = Math.max(rate, mine / all + other / HOUR)), other + mine))(o.help(t), -carry - o.own - (t ? usual(m) : v) * o.min * X.spent(m, 'for', o.key));
             const N = o.after(t);
             if (!N) return 0;
             const /* 될 줄로 여기는 만큼은 그렇게 되고, 나머지는 놓친 데에 있다 */ ends = [[1 - (o.fall ?? 0), N], ...(o.fall > 0 ? [[o.fall, o.slip(t)]] : [])].flatMap(([w, S]) => (S ? [[w, world(m, S)]] : [])),
@@ -443,11 +491,13 @@ export const make = (C, M, W, X) => {
     });
   };
   return { cand, bear, /* 새로 본 것만 따질 줄 안다(think 의 quick) */ only: 1, /* 들여다보는 도구(tools/why.mjs)가 묻는 것 */ belief, born, near: learn, round: (m, v, seen) => {
-      if (!seen) return visited(m, v);
+      /* 못 옮기는 남이 새로 생겼거나 없어졌으면 하던 일을 다시 따진다 */ const was = m.woes ?? '',
+        now = (m.woes = near(m).filter(({ f }) => X.who.bound(m, f)).map(({ f }) => f).join());
+      if (!seen) return visited(m, v) || now !== was;
       seen.left = left(m);
       const r = visited(m, v, seen);
       /* 쓸 데를 아는 것만이 새 일을 낳는다. 어떨지 모르는 것을 해 보는 일은 온 후보를 셀 때 견준다 */ seen.nu = seen.nu.filter((s) => ((o) => o.g.size || o.bed)(role(m, s.kin)));
-      return r;
+      return r || now !== was;
     },
   };
 };

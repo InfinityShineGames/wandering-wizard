@@ -5,6 +5,8 @@ import { gap } from './memory.js';
 import { once } from './once.js';
 import { boxOf, facing, meets, moved, overlap } from '../0-kernel/shape.js';
 import { bodyShape } from '../0-kernel/body.js';
+import { dives } from '../0-kernel/arm.js';
+import { SET } from './tools.js';
 export const make = (C, W, X, R, B, F) => {
   const A = C.lore;
   const { aside, flush, piece } = F;
@@ -181,5 +183,23 @@ export const make = (C, W, X, R, B, F) => {
     /* 하나를 떼면 뒤의 것이 당겨지므로 뒤에서부터 */ [...L].sort((a, b) => (b.on ? Object.values(b.on)[0] : b.hand) - (a.on ? Object.values(a.on)[0] : a.hand)).reduce((A, s, i) => ((p) => A && p && [...A, { act: { do: 'join', how: 'lay', what: s.on ?? { hand: s.hand }, to: { p } } }])(spare(m, s.like, m.self.p, [m.self.p[0] + (i % 2 ? -1 : 1), 0, m.self.p[2]])), []);
   // 곁의 것을 집어 입는다
   const don = (m, s) => ((L) => L && [...L, { act: { do: 'join', how: 'lay', what: { hand: 0 }, to: { worn: 1 } } }])(take(m, s, 1));
-  return { bring, shift, draw, join, eat, stay, strip, don };
+  // 그 몸 q 를 져다가 to 에 눕힌다 { edge 디딜 데의 끝, acts }. 손이 안 닿는 데면 헤엄쳐 간다. 떠내려가는 몸은 좇는다
+  const carry = (m, f, q, to) => {
+    const back = m.self.back ?? [],
+      i = back.findIndex((o) => o.like === C.body);
+    if (i >= 0) {
+      const top = to.bed ? to.p[1] + C.form({ like: to.bed.s.like }).top : to.p[1],
+        P = W.near(m, to.p, SET);
+      return P && !X.sour(m, 'lay', to.p) ? { edge: m.self.p, acts: [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { back: i }, to: { p: [to.p[0], top, to.p[2]] } } }] } : null;
+    }
+    if (!dives(m.tall, (C.y(q.p[0], q.p[2]) ?? q.p[1]) + C.land.deep(m, q.p[0], q.p[2]), q.p[1])) return null;
+    let P = null;
+    for (let d = SET; !P && d < 20; d *= 1.6) P = W.near(m, q.p, d);
+    if (!P) return null;
+    const e = P.at(-1) ?? m.self.p,
+      swim = gap(e, q.p) > SET + 0.2,
+      r = carry({ ...m, self: { ...m.self, pose: 'stand', p: swim ? q.p : e, hands: [], back: [...back, { like: C.body, n: 1 }] } }, f, q, to);
+    return r && { edge: e, acts: [...X.free(m), ...X.go(m, P), ...(swim ? [{ act: { do: 'go', after: { p: q.p, face: f }, pace: 0.9, gap: 0.6, swim: 1 } }] : []), { act: { do: 'join', how: 'lay', what: { p: q.p, face: f }, to: { back: 1 } } }, ...r.acts] };
+  };
+  return { bring, shift, draw, join, eat, stay, strip, don, carry };
 };

@@ -130,7 +130,7 @@ export const make = (C, M, W) => {
   };
   // 이 차례 가운데 벌써 거기서 안 됐던 것이 있나. 갈래마다 묻게 두면 빠뜨린다
   const vain = (m, acts) => {
-    /* 남에게 들려 있으면 걷지도 앉지도 못한다 */ if (m.self.borne && acts.some(({ act: g }) => g.do === 'go' || g.do === 'pose')) return true;
+    /* 남에게 들려 있으면 걷지도 앉지도 못한다 */ if (m.self.borne && !acts[0]?.act.what?.self && acts.some(({ act: g }) => g.do === 'go' || g.do === 'pose')) return true;
     /* 이만큼 쥐거나 지고는 발이 안 떨어지더라. 먼저 내려놓는 차례면 된다 */ if (bowed(m, acts)) return true;
     let p = m.self.p;
     for (const { act: g } of acts) {

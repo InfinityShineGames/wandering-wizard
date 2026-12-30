@@ -11,7 +11,7 @@
 // · m.may [{ x, w 누가 써도 된다고 했나, n, t }] · m.liar { 얼굴: 얼마나 못 믿나 }
 import { swap, core, loudFor, PERSON } from '../0-kernel/say.js';
 import { gap } from './memory.js';
-import { BETWEEN } from '../0-kernel/body.js';
+import { BETWEEN, MOUTH } from '../0-kernel/body.js';
 import { exp } from '../0-kernel/num.js';
 // 이름을 모르는 사람이 거기 있던 사람인지 맞춰 보는 거리(m) · 기억하는 일의 수 · 같은 일로 보는 때의 어긋남(초). 잠정
 const THERE = 2.5,
@@ -19,11 +19,9 @@ const THERE = 2.5,
   ONCE = 240,
   /* 답이 없던 사람에게 다시 물을 마음이 반으로 돌아오는 동안(초). 옛 엔진(mind.lostFor)이 다시 묻기까지의 300분 */ HUSH = 18000,
   /* 자던 사람이 깼을 만하다고 여기기까지(초). 잠정 */ NAP = 14400,
-  /* 잠긴 채 이만큼 지나면 살아 있으리라는 바람이 줄기 시작한다(초). 물속의 숨은 4분이다 · 살려 달라는 말을 들으면 이만큼은 그 말을 믿는다(초) · 허우적거리는 이의 위태로움. 잠정 */ BREATH = 300,
+  /* 잠긴 채 이만큼 지나면 살아 있으리라는 바람이 줄기 시작한다(초). 물속의 숨은 4분이다. 잠정 */ BREATH = 300,
   /* 이 안에 놓인 것이면 한 살림으로 본다(m). 방 하나의 반. 잠정 */ ROOM = 3,
-  LONG = 600,
   /* 재워 준다고 권한 자리를 비워 두는 동안(초). 하룻밤 */ OFFER = 43200,
-  FLAILS = 85,
   DAY = 86400,
   cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 const flat = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2]));
@@ -72,7 +70,7 @@ export const make = (C) => {
       return !!s && m.t - s[1] < 300 && flat(s[0], m.self.p) < d;
     },
     // 눈을 감고 있는 것을 보지 못했으면 깨어 있는 줄로 안다
-    awake: (m, f) => m.wet[f]?.is !== 'sunk' && !(m.folk[f]?.shut && m.t - m.folk[f].t < 1800),
+    awake: (m, f) => !((m.folk[f]?.sunk || m.folk[f]?.shut) && m.t - m.folk[f].t < 1800),
     // 여럿 가운데 하나를 고른다. 값이 같으면 가까이 있다고 믿는 이, 그다음은 이름의 차례다. 번호는 아무것도 정하지 않는다
     first: (m, F, fit = () => 0) => {
       const far = (f) => ((s) => (s ? flat(s.p, m.self.p) : 1e6))(O.where(m, f)),
@@ -177,23 +175,19 @@ export const make = (C) => {
       return { to: { p: s ? s[0] : m.self.p, face: to }, loud: Math.round(Math.min(1, loudFor(d) * hush + hot) * 100) / 100, c: O.tells(m, to, c) };
     },
     // 그 몸이 앞으로 무엇을 겪으리라고 믿나 0 ~ 1. 겪은 가장 긴 멎음만큼은 기다리고, 그만큼이 더 지날 때마다 e 분의 1로 준다(그만한 동안 쉬다 마는 것이 이어질 몫). 숨과 숨 사이는 누구나 겪었고, 더 오래 멎었다가 돌아온 것을 본 사람은 그만큼 더 기다린다
-    hope: (m, f) => (m.mute?.[f] === undefined ? 1 : ((L) => Math.min(1, exp(1 - (m.t - m.mute[f]) / L)))(Math.max(BETWEEN, m.revived ?? 0))),
+    hope: (m, f) => (m.mute?.[f] === undefined ? 1 : ((L) => Math.min(1, exp(1 - (m.t - m.mute[f]) / L)))(Math.max(m.folk[f]?.sunk ? BREATH : BETWEEN, m.revived ?? 0))),
     // 그 사람 일이 내 일인 정도. 겪을 것을 믿는 만큼이다. 어린 만큼 덜하다. 옛 엔진(needs.caring · ripe)의 식
     caring: (m, f) => {
       const kin = O.kin(m, f),
         kid = O.young(m, f);
       return O.hope(m, f) * cl((m.age - 4) / 6, 0, 1) * ((kid && kin ? 1 : cl(1.6 - m.self.g.hunger / 100, 0.6, 1)) * (kin ? 1 : (O.rel(m, f).like / 100) * 0.45 + m.nature.인정 * 0.4) + (m.who[f]?.mine ? 0.5 : 0) + (kid ? 0.15 : 0));
     },
-    // 물에 든 그 사람이 얼마나 위태로워 보이나 0 ~ 100. 잠겼으면 숨이 남은 동안만 바라고, 허우적거리거나 살려 달라고 하면 곧 잠길 줄 안다
-    peril: (m, f) => {
-      const w = m.wet[f],
-        dt = m.t - (w?.since ?? m.t);
-      if (!w) return 0;
-      if (w.is === 'sunk') return 100 * cl(BREATH / Math.max(1, dt), 0, 1);
-      /* 떠 있기만 한 이는 쉬는지 헤엄치는지 버티는지 겉으로는 모른다. 힘들면 말하거나 허우적거린다 */ return w.is === 'flails' || m.t - (w.cry ?? -1e9) < LONG ? FLAILS : 0;
+    // 그 몸이 제 힘으로는 거기서 못 옮길 줄로 아나. 제 다리로 머리를 쳐들고 있는 몸은 제 발로 간다. 그렇지 않고 힘이 다했거나 상한 것이 겉에 보이면 못 간다. 내 등에 있으면 내가 가는 대로 간다
+    bound: (m, f) => {
+      const q = m.folk[f];
+      if (m.bears === f) return true;
+      return !!(q.sunk || q.flails || ((q.ill || q.hurt || q.thin) && !(MOUTH[q.pose] * q.tall > Math.max(MOUTH.lie * q.tall, C.land.deep(m, q.p[0], q.p[2])))));
     },
-    // 지금 걱정되는 만큼. 이만큼은 한담할 마음이 없다
-    fret: (m) => Object.keys(m.wet).reduce((v, f) => Math.max(v, press(O.peril(m, f)) * O.caring(m, +f)), 0),
     // ---- 일
     // 그 사람이나 그 집의 일이 얼마나 내 일인가. 집은 'h몇'. 옛 엔진(feel.stake)의 식
     stake: (m, who) => {

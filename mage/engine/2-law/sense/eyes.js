@@ -1,7 +1,7 @@
 // 눈. 둘레의 바닥과 물건과 사람. 크기와 밝기와 막힌 것이 무엇이 보이는지를 정한다
 import { strikes } from '../../0-kernel/meet.js';
 import { spin } from '../../0-kernel/shape.js';
-import { girth, FLAIL, heaves } from '../../0-kernel/body.js';
+import { girth, FLAIL, SIGNS, heaves } from '../../0-kernel/body.js';
 import { eyeOf } from '../../0-kernel/arm.js';
 import { place } from '../../0-kernel/gist.js';
 import { catches, gaze } from '../../0-kernel/sight.js';
@@ -25,7 +25,7 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
     const y = ground.level(p[0], p[2]),
       pose = things.pose(q.k);
     if (y === null || y <= p[1]) return {};
-    if (pose === 'crawl' && p[1] > ground.y(p[0], p[2]) + 0.3) return { swims: 1, ...(q.g.tired > FLAIL ? { flails: 1 } : {}) };
+    if (pose === 'crawl' && p[1] > ground.y(p[0], p[2]) + 0.3) return { swims: 1, ...(q.alive && q.g.tired > FLAIL ? { flails: 1 } : {}) };
     return from.float.under(q.k, t) ? { sunk: 1 } : {};
   };
   const body = ({ e, to, t }, q, k) => {
@@ -142,9 +142,9 @@ export const make = ({ things, bodies, ground, from }, truth, known, X) => {
             ...chest(q, v.d, v.b, Object.keys(wet).length > 0, t),
             ...(q.asleep && fine ? { shut: 1 } : {}),
             /* 백에 하나도 안 되는 상처는 겉에 안 보인다. 잠정 */ ...(fine && Object.values(q.wounds).some((v) => v > 1) ? { hurt: 1 } : {}),
-            ...(q.g.hunger > 80 && fine ? { thin: 1 } : {}),
-            /* 떨림은 살이 힘을 내는 것이라 숨진 몸은 차가워도 안 떤다 */ ...(q.alive && q.g.cold > 55 && fine ? { shivers: 1 } : {}),
-            ...(q.sick > 45 && fine ? { ill: 1 } : {}),
+            ...(q.g.hunger > SIGNS.thin[1] && fine ? { thin: 1 } : {}),
+            /* 떨림은 살이 힘을 내는 것이라 숨진 몸은 차가워도 안 떤다 */ ...(q.alive && q.g.cold > SIGNS.shivers[1] && fine ? { shivers: 1 } : {}),
+            ...(q.sick > SIGNS.ill[1] && fine ? { ill: 1 } : {}),
           },
         ]);
       }

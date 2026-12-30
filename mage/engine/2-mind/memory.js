@@ -113,6 +113,11 @@ export const make = (C) => {
             f = Object.keys(m.mute ?? {}).filter((i) => m.folk[i] && d(i) < 1).sort((a, b) => d(a) - d(b))[0];
           if (f !== undefined && !Object.keys(m.folk).some((i) => d(i) < d(f))) breathes(m, f, 1, 0, v.t);
         }
+      /* 눈앞에서 뜨고 잠기고 나온 몸, 남이 들어 낸 몸. 다시 둘러보기 앞에 안다 */ for (const h of v.happened) {
+        const f = h.whom?.face ?? (h.swims || h.sunk || h.ashore ? h.who?.face : undefined),
+          { swims, flails, sunk, ...q } = m.folk[f] ?? {};
+        if (q.p) m.folk[f] = { ...q, ...(h.whom ? {} : { p: h.p, t: v.t, ...(h.swims ? { swims: 1 } : {}), ...(h.flails ? { flails: 1 } : {}), ...(h.sunk ? { sunk: 1 } : {}) }) };
+      }
       m.fails = m.fails.filter((f) => (f.k !== undefined ? odds(f, v.t) > 1.1 : v.t - f.t < Math.max(SOUR, f.sour ?? 0)));
       const balk = (f) => fail(m, f),
         /* 그 몸짓을 하려던 때 그 손에 있던 것. 놓기도 앞에 손에서 빠졌으면 놓으려던 자리의 탓이 아니라 그것을 놓친 것이다 */ held = (d, i) => v.did.slice(0, v.did.indexOf(d)).flatMap((q) => q.got ?? []).at(-1)?.like ?? had[i]?.like ?? (m.doing?.acts ?? []).slice(0, d.i ?? 0).findLast((o) => o.act.how === 'grip')?.act.what.like;
@@ -152,8 +157,10 @@ export const make = (C) => {
           if (m.ate) F.felt(m, g.what.like, m.ate, v.self.g, d.n);
         }
         /* 손을 얹으려다 안 닿았으면 거기 있는 그 사람에게는 안 닿는 것이다 */ if (g.how === 'lay' && d.no && !d.cut && g.what.self) balk({ do: 'touch', p: g.to.hand?.p ?? v.self.p, like: g.to.hand?.face });
+        /* 업으려는데 안 업혔다 */ else if (g.to?.back && d.no && !d.cut) balk({ do: 'lift', like: g.what.face });
         /* 떠 담으려는데 안 떠졌으면 거기 그것이 없는 것이고, 놓으려는데 안 놓였으면 그 자리가 안 되는 것이다 */ else if (g.how === 'lay' && d.no && !d.cut) balk(g.what.p ? { do: 'grip', p: g.what.p, like: g.what.like } : ((x) => (x && !v.self.hands.some((h) => h.like === x) ? { do: 'slip', like: x } : { do: 'lay', p: g.to.p ?? g.to.in?.p ?? v.self.p }))(held(d, g.what.hand)));
         /* 힘을 써도 꿈쩍 않는다. 그 연장으로는 안 되는 것이다 */ if (g.do === 'force' && g.on?.p && d.no && !d.cut) balk({ do: 'force', p: g.on.p, like: g.on.like, by: g.with?.like ?? '-' });
+        /* 등에서 그쪽으로는 못 내려선다 */ if (g.how === 'drop' && g.what?.self && g.dir && d.no) m.fails.push({ do: 'down', p: [v.self.p[0] + g.dir[0] * 0.55, v.self.p[1], v.self.p[2] + g.dir[1] * 0.55], t: v.t, sour: 60 });
         if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut && !(sunk && g.pose === 'stand')) balk({ do: g.pose === 'stand' ? 'up' : 'pose', p: g.at ?? v.self.p });
       }
       /* 먹고 마시고 쉰 데는 다니는 데가 된다. 처음 온 사람도 이렇게 제 데가 생긴다 */ for (const d of v.did) if ((d.do === 'gulp' && d.n > 0) || (d.do === 'rest' && d.sec > STAY)) if (!m.places.some((o) => gap(o.p, d.at) < APART + (o.r ?? 0))) m.places = [...m.places, { p: d.at, r: 1.5, fresh: 1 }];
@@ -226,7 +233,7 @@ export const make = (C) => {
         const old = m.folk[q.face];
         if (!old || old.gone || !same(old.p, q.p, gap(eye, q.p)) || /* 돌아선 것은 새것이 아니다 */ says({ ...old, p: 0, dir: 0 }) !== says({ ...q, p: 0, dir: 0 })) fresh.push({ face: q.face });
         m.folk[q.face] = { ...q, t };
-        breathes(m, q.face, q.breath, q.act !== 'rest', t);
+        breathes(m, q.face, q.sunk ? 0 : q.breath, q.act !== 'rest' || q.flails, t);
       }
       /* 믿던 것 가운데 보였어야 하는데 안 보인 것 */ const B = blocks(m),
         /* 앞에 선 사람과 그가 든 것도 가린다 */ crowd = v.people.map((q) => ({ p: q.p, pose: q.pose, tall: q.tall, r: Math.max(0, ...q.hands.map((h) => C.form(h).wide)) })),

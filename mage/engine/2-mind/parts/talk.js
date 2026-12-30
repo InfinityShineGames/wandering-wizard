@@ -8,7 +8,9 @@ const AGAIN = 21600,
   GAP = 9000,
   KIN = 15600,
   /* 말을 걸 만한 거리(m) · 이만큼 멀어지면 이야기가 끊긴다 */ CLOSE = 4,
-  FAR = 9;
+  FAR = 9,
+  /* 다시 외치기까지 마음이 차는 동안(초). 잠정 */ CRY = 600,
+  /* 내 눈으로 본 지 이만큼은 남의 말보다 앞선다(초). 잠정 */ EYES = 300;
 const HOURS = 3600,
   DAY = 86400;
 // 무엇에 대한 말인지. 같은 말을 되풀이하지 않는 데 쓴다
@@ -75,6 +77,7 @@ export const make = (C, M, W, X) => {
     }
     if (f.s && typeof f.w === 'number') {
       m.said[f.w] = { s: f.s, t: m.t, ...(f.p ? { p: f.p } : {}) };
+      /* 물에 빠졌다고 들은 이는 거기서 허우적거리는 줄 안다. 방금 제 눈으로 본 것이 말보다 앞선다 */ if (f.s === 'sunk' && f.p && !(m.t - (m.folk[f.w]?.t ?? -1e9) < EYES)) m.folk[f.w] = { hands: [], worn: [], tall: m.tall, ...m.folk[f.w], gone: undefined, face: f.w, p: f.p, t: m.t, pose: 'crawl', swims: 1, flails: 1 };
       /* 어디 쓰러져 있다고 들었다 */ if (f.p && !(m.spot[f.w]?.[1] > m.t - 300)) {
         m.spot[f.w] = [f.p, m.t - 301];
         delete m.lost[f.w];
@@ -102,6 +105,20 @@ export const make = (C, M, W, X) => {
       return v < -4 ? 1 : 0;
     }
     return 0;
+  };
+  // 지금 남 때문에 견디는 것(life 의 plight). 이만큼은 한담할 마음이 없다. 겪은 줄이 없는 땅에서는 모른다
+  const plight = (m) => X.plight?.(m) ?? [],
+    fret = (m) => plight(m)[0]?.v ?? 0;
+  // 제 힘으로 못 나오는 이를 보면 소리쳐 알린다. 누구에게랄 것 없이 들리는 데까지. 외치고 나면 한동안 마음이 찬다. 5단계에서 소리를 낸 줄이 생기면 없앤다
+  const cry = (m, x) => {
+    for (const { f, q, v } of plight(m)) {
+      if (m.bears === f) continue;
+      const u = v * cl((m.t - (m.talk.cried?.[f] ?? -1e9)) / CRY, 0, 1) - BOTHER;
+      x.say('외침', u, () => {
+        m.talk.cried = { ...m.talk.cried, [f]: m.t };
+        return { to: 'all', loud: 1, c: P.tells(m, null, { s: q.swims || q.sunk ? 'sunk' : 'ill', w: f, p: q.p.map((n) => Math.round(n * 10) / 10) }) };
+      }, { w: f });
+    }
   };
   // 이야기의 제 쪽. 들은 사람은 대꾸할 마음이 있을 때 제 쪽을 연다. 옛 엔진(world.heeds)의 문턱
   const chat = (m) => m.aims.find((a) => a.part === 'talk' && a.what === '이야기');
@@ -300,6 +317,7 @@ export const make = (C, M, W, X) => {
       return 0;
     },
     lips: (m, x) => {
+      cry(m, x);
       const t = m.t,
         busy = !!m.self.says,
         g = m.self.g;
@@ -357,7 +375,7 @@ export const make = (C, M, W, X) => {
         }
         x.say(
           '이야기',
-          10 + k.v * 0.1 - P.fret(m),
+          10 + k.v * 0.1 - fret(m),
           () => {
             const say = speak(m, w, k),
               done = t + secs(say.c);
@@ -387,7 +405,7 @@ export const make = (C, M, W, X) => {
         if (k)
           x.say(
             '이야기',
-            bv - P.fret(m),
+            bv - fret(m),
             () => {
               const w = b,
                 say = speak(m, w, k),

@@ -415,7 +415,7 @@ export const make = (C, X, R, B, F) => {
         return { x, s: S };
       },
       sum = ({ s }) => s.reduce((u, v) => u + v, 0),
-      bears = (L, add) => (({ x, s }) => Object.fromEntries(ALL_G.map((g, i) => [g, { x: x[i], s: s[i] }])))(close(pass(START, L), add)),
+      /* as 를 주면 그 느낌들은 그만큼인 몸에서 시작한다 */ bears = (L, add, as) => (({ x, s }) => Object.fromEntries(ALL_G.map((g, i) => [g, { x: x[i], s: s[i] }])))(close(pass(as ? { ...START, x: Float64Array.from(ALL_G, (g, i) => as[g] ?? G0[i]) } : START, L), add)),
       /* 그것을 다 더한 것. L [[느낌마다 분마다(ALL_G 차례), 몇 분, 떠난 뒤에 마저 올 만큼, 그 끝에 한꺼번에 달라지는 만큼], …], add 맨 끝에 한꺼번에 달라지는 만큼. 무엇을 하든 이것 하나로 견준다 */ cost = (L, add) => sum(close(pass(START, L), add)),
       /* 다 하면 한꺼번에 달라지는 만큼은 그 일의 끝에 온다 */ ends = (L, add) => L.map((q, i) => (i === L.length - 1 ? [q[0], q[1], q[2], add] : q)),
       /* 떠올릴 때 쓰는 싼 어림. 모두 1분에 덜 견디는 만큼이다. 돌아볼 때까지(HOUR) 견디는 것과, 그때 남은 느낌 때문에 앞으로 드는 것(owes)만 친다 */ HOUR = SPAN / 60,

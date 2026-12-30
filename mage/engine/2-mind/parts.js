@@ -23,8 +23,6 @@ import { make as talk } from './parts/talk.js';
 import { make as folk } from './parts/folk.js';
 import { make as give } from './parts/give.js';
 import { make as own } from './parts/own.js';
-import { make as care } from './parts/care.js';
-import { make as save } from './parts/save.js';
 // 힘과 이어짐:
 // 만들기와 자람:
 // 병과 짐승:
@@ -38,8 +36,6 @@ export const PARTS = {
   folk,
   give,
   own,
-  care,
-  save,
   // 힘과 이어짐 · 짓기:
   // 만들기와 자람:
   // 병과 짐승:
