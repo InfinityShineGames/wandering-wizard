@@ -640,7 +640,7 @@ index cc5dbbb3..48fa1b76 100644
 +  return { at, air, o2, has, warms, keeps, drafts, flows, holds, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
  };
 diff --git a/mage/engine/2-law/fall.js b/mage/engine/2-law/fall.js
-index f2281673..3b90b5a2 100644
+index f2281673..30523e59 100644
 --- a/mage/engine/2-law/fall.js
 +++ b/mage/engine/2-law/fall.js
 @@ -2,9 +2,9 @@
@@ -659,9 +659,9 @@ index f2281673..3b90b5a2 100644
        low = lowOf(rod, b.tall);
      return { up, low, bent: b.alive && !b.asleep ? legs(b, up, low) : 0 };
    };
-+  // k 가 h 높이에서 떨어진 만큼 멈췄다. 지닌 것(업힌 이, 안은 아이, 쥔 그릇, 담긴 달걀)도 함께 가던 만큼 k 에 부딪혀 멈춘다. S 멈춘 데의 층마다 [삼킨 몫, 버티는 압력]: 무른 데에서 멈추면 지닌 것도 무르게 멈춘다
++  // k 가 h 높이에서 떨어진 만큼 멈췄다. 지닌 것(업힌 이, 안은 아이, 쥔 그릇, 담긴 달걀)도 함께 가던 만큼 k 에 부딪혀 멈춘다. many 나눠 닿은 데의 수. S 멈춘 데의 층마다 [삼킨 몫, 버티는 압력]: 무른 데에서 멈추면 지닌 것도 무르게 멈춘다
 +  // k 가 산 몸이면 굽힌 다리와 등이 덜어 준 나머지만 온다. 지닌 것이 또 지닌 것에도 같다. 그 무게는 k 가 받은 세기에 벌써 들어 있다
-+  const jolts = (k, h, S, pair) =>
++  const jolts = (k, h, S, pair, many = 1) =>
 +    things.kept(k).flatMap((c) => {
 +      const mine = from.hard(k),
 +        load = things.load(c.k) / (c.at.hand?.length || 1),
@@ -669,8 +669,8 @@ index f2281673..3b90b5a2 100644
 +        b = bodies.of(c.k),
 +        /* 매달리거나 안긴 몸은 디딘 것이 아니라 온몸이 닿는다 */ E = b ? plunge(things.kg(c.k), h) : { all: load * 9.8 * h };
 +      return [
-+        ...S.flatMap(([w, hard]) => Object.entries(E).filter(([, J]) => J * w > (b ? 1 : 0)).map(([part, J]) => ['blows.put', { on: c.k, p, dir: [0, 1, 0], J: J * w, P: 0, hard: Math.min(mine, hard), round: from.round(k, 0, [0, -1, 0]), fell: 1, pair, ...(b ? { part } : {}) }])),
-+        ...jolts(c.k, b ? reaches(h) : h, S.map(([w, hard]) => [w, Math.min(mine, hard)]), pair),
++        ...S.flatMap(([w, hard]) => Object.entries(E).filter(([, J]) => J * w > (b ? 1 : 0)).map(([part, J]) => ['blows.put', { on: c.k, p, dir: [0, 1, 0], J: J * w, P: 0, ...(b ? {} : { E: (J * w) / many }), hard: Math.min(mine, hard), round: from.round(k, 0, [0, -1, 0]), fell: 1, pair, ...(b ? { part } : {}) }])),
++        ...jolts(c.k, b ? reaches(h) : h, S.map(([w, hard]) => [w, Math.min(mine, hard)]), pair, many),
 +      ];
 +    });
 +  /* 산 몸이 h 높이에서 멈출 때 지닌 것까지 온 높이 */ const passes = (k, h, { up, low, bent }) => reaches(h, bent / (things.load(k) * 9.8), up > 0.7 && partAt(low) === 'leg');
@@ -687,7 +687,7 @@ index f2281673..3b90b5a2 100644
 +      ops = [],
 +      S = from.sinks(to, h.p, dir, { J: h.J, v: h.v, foot, by: k }, h.w);
 +    /* 부딪혀 잃은 세기를 떨어진 높이로. 닿은 빠르기보다 더 빨리 가던 것은 없다 */ const fell = Math.min(h.J / (things.load(k) * 9.8), (h.v * h.v) / 19.6);
-+    ops.push(...jolts(k, mine ? passes(k, fell, mine) : fell, S.map((s) => [s.J / h.J, s.hard]), [k, ...h.p].join()));
++    ops.push(...jolts(k, mine ? passes(k, fell, mine) : fell, S.map((s) => [s.J / h.J, s.hard]), [k, ...h.p].join(), h.many));
 +    for (const s of S) {
        const P = Math.sqrt(2 * s.J * m),
          E = s.J / (h.many ?? 1),
