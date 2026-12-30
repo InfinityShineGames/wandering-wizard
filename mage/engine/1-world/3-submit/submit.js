@@ -3,7 +3,7 @@
 // 한 초의 몸짓들이 낸 것은 모아 두었다가 함께 받는다(gather → settle). 그동안 읽는 것은 모두 그 초 앞의 세계다
 import { number } from '../../0-kernel/rand.js';
 import { mul } from '../../0-kernel/shape.js';
-import { holderOf } from '../1-own/things.js';
+import { bearersOf, holderOf } from '../1-own/things.js';
 // 같은 것에 걸린 양은 더해서 묻는다. [번호가 몇째 인자인가, 양이 몇째 인자인가]
 const SUM = { 'things.move': [0, 1], 'things.lose': [0, 1], 'ground.pour': [0, 1] },
   /* 한 제출에 한 번만 */ ONCE = new Set(['joins.untie', 'things.shape']);
@@ -82,6 +82,12 @@ export const make = (own, { strict = true, air, rises } = {}) => {
       made = [],
       R = own.things.read;
     let outside = 0;
+    /* 이것들이 함께 kg 만큼 무거워졌다. 담겨서든 젖어서든 같다. 무엇을 누르는지는 묻는 쪽이 따라간다 */ const heavier = (K, kg) => {
+        if (!kg || !K.length) return;
+        const L = changed.get('things.load') ?? changed.set('things.load', []).get('things.load');
+        for (const k of K) L.push([k, kg / K.length]);
+      },
+      laden = (at, kg) => heavier(bearersOf(at), kg);
     const place = (k, how) => (how && how === air ? R.mid(k, T.now()) : null);
     const count = (how, d, p) => {
       outside += d;
@@ -94,6 +100,10 @@ export const make = (own, { strict = true, air, rises } = {}) => {
       /* 이어짐은 양쪽과 끈이 모두 앞줄의 것일 수 있다 */ if (refs(a[0])) a[0] = { ...a[0], a: real(a[0].a, made), b: real(a[0].b, made), by: { ...a[0].by, ...(a[0].by.k !== undefined ? { k: real(a[0].by.k, made) } : {}) } };
       if (f === 'things.move') {
         if (a[3].gut !== undefined && a[1] >= R.of(a[0]).n - 1e-9) shed(a[0]);
+        const o = R.of(a[0]),
+          kg = bearersOf(o.at).length || bearersOf(a[3]).length ? (a[1] >= o.n - 1e-9 ? R.load(o.k) : (R.kg(o.k) * a[1]) / o.n) : 0;
+        laden(o.at, -kg);
+        laden(a[3], kg);
         made[i] = own.things.do.move(a[0], a[1], a[2], a[3], fresh(by), tied);
         /* to 는 옮겨 간 것의 번호, n 은 옮긴 만큼 */ MOVES.push({ k: a[0], from: a[2], n: a[1], to: made[i] });
         if (made[i] !== a[0]) MOVES.push({ k: made[i] });
@@ -103,6 +113,7 @@ export const make = (own, { strict = true, air, rises } = {}) => {
           /* 거기 있던 것과 섞이면 섞인 뒤의 무게는 둘의 가운데다. 생긴 것은 생긴 것으로 잰다 */ kg = R.weighs(th),
           k = (made[i] = own.things.do.gain(th, to, fresh(by), tied));
         MOVES.push({ k });
+        laden(to, kg);
         if (strict && Math.abs(R.total() - b - kg) > 1e-6) throw new Error(`${kg}kg이 생겼는데 ${R.total() - b}kg이 달라졌다`);
         if (how) count(how, kg);
       } else if (f === 'things.lose') {
@@ -114,6 +125,7 @@ export const make = (own, { strict = true, air, rises } = {}) => {
           flows = R.form(k).flows,
           p = place(k, how);
         own.things.do.lose(k, n);
+        laden(a[2], -kg);
         /* 없어진 것이 무엇이었는지는 받치던 것이 알아야 한다 */ MOVES.push({ k, from: a[2], like, flows, kg });
         if (strict && Math.abs(R.total() - b + kg) > 1e-6) throw new Error(`${kg}kg을 없앴는데 ${R.total() - b}kg이 달라졌다`);
         if (how) count(how, -kg, p);
@@ -123,6 +135,7 @@ export const make = (own, { strict = true, air, rises } = {}) => {
       }
       else if (f === 'things.turn') {
         const d = own.things.do.turn(a[0], a[1]);
+        heavier([a[0]], d);
         /* 까닭이 있으면 바깥과 드나든 것이고, 없으면 같은 제출 안에서 짝이 맞아야 한다 */ if (a[2]) count(a[2], d, place(a[0], a[2]));
       }
       else {

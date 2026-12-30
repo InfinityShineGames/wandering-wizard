@@ -26,6 +26,8 @@ const CELL = 2,
 // 자리가 누구나 무엇에 딸렸나. 땅에 놓였거나 가는 중이면 없다
 // 점 p 는 on 이 있으면 그것에서 잰 점이고, 없으면 땅에서 잰 점이다. 그래서 상을 들고 걸어도 상 위의 것은 고칠 것이 없다
 export const holderOf = (at) => (at.hand ? at.hand : HOLD.filter((h) => at[h] !== undefined).map((h) => at[h]));
+// 그 자리에 있는 것의 무게를 지닌 것들. 얹히거나 걸린 것(on · hung)은 지닌 것이 아니라 누르는 것이라 닿은 데로 센다
+export const bearersOf = (at) => at.hand ?? [at.in ?? at.gut ?? at.worn ?? at.back ?? at.twig ?? at.smear].filter((h) => h !== undefined);
 const same = (a, b) => {
   const ka = Object.keys(a),
     kb = Object.keys(b);

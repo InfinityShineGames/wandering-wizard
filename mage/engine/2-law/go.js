@@ -1,6 +1,6 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
 import { cellOf, midOf, floorsOf, stepOn, line, stalls } from '../0-kernel/path.js';
-import { strides, costs } from '../0-kernel/toil.js';
+import { strides, costs, climbs } from '../0-kernel/toil.js';
 import { fit } from '../0-kernel/might.js';
 import { might } from '../1-world/2-from/pushes.js';
 export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.form', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'from.grips', 'from.glide', 'from.hard', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need', 'bodies.feel', 'blows.put'] };
@@ -99,14 +99,16 @@ export const make = (read, submit, truth) => {
   const len = (W) => W.reduce((s, q, i) => (i ? s + Math.sqrt((q[0] - W[i - 1][0]) * (q[0] - W[i - 1][0]) + (q[1] - W[i - 1][1]) * (q[1] - W[i - 1][1]) + (q[2] - W[i - 1][2]) * (q[2] - W[i - 1][2])) : 0), 0);
   // 점들 W 를 따라 칸마다 pace(그 점, 가는 쪽)의 빠르기로 간다. 빠르기가 달라지면 거기까지를 한 토막으로 뗀다 { P 점들, sec 드는 초, then 그 뒤의 점들 }
   // 토막은 꼭 몇 초가 되는 자리에서 뗀다. 초를 올려 적으면 잘게 뗄수록 오래 걸린다. 1초가 안 되는 동안 달라진 것은 한 토막에 든다. 한 분에 한 칸도 못 갈 데면 그 앞까지다
-  const legs = (W, pace) => {
+  // steep(오르내린 높이) 그만큼 몸을 올리거나 내리는 데 드는 초
+  const legs = (W, pace, steep) => {
     const C = from.walls().C;
     let t = 0,
       was = null;
     for (let i = 1; i < W.length; i++) {
       const a = W[i - 1],
         b = W[i],
-        /* 길은 턱마다 계단으로 적혀 있다. 때는 옆으로 간 만큼으로 센다: 점을 어디에 찍었는지가 때에 들지 않게 */ l = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[2] - a[2]) * (b[2] - a[2])),
+        /* 길은 턱마다 계단으로 적혀 있다. 때는 옆으로 간 만큼과 몸을 올리고 내린 만큼을 따로 세어 더한다: 점을 어디에 찍었는지가 때에 들지 않게 */ l = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[2] - a[2]) * (b[2] - a[2])),
+        lift = steep(b[1] - a[1]),
         n = Math.max(1, Math.ceil(l / C)),
         at = (s) => a.map((v, x) => v + (b[x] - v) * s);
       for (let j = 0; j < n; j++) {
@@ -114,7 +116,7 @@ export const make = (read, submit, truth) => {
         if (stalls({ C }, v)) return { P: [...W.slice(0, i), at(j / n)], sec: t, then: W.slice(i) };
         /* 앞 칸 안에서 꼭 몇 초가 된 자리 */ if (was && v !== was.v && t >= 1) return was.cut(Math.floor(t));
         const t0 = t,
-          dt = l / n / v,
+          dt = (l / v + lift) / n,
           seen = was?.mark ?? [];
         t += dt;
         seen.push([t0, dt, i, j / n, 1 / n]);
@@ -147,11 +149,11 @@ export const make = (read, submit, truth) => {
         q = a.way[i],
         n = Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]) + (q[2] - p[2]) * (q[2] - p[2])),
         f = n > left ? left / n : 1;
-      d += n * f;
+      /* 옆으로 간 만큼이다. 오른 것은 따로 센다 */ d += Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2])) * f;
       up += Math.max(0, q[1] - p[1]) * f;
       left -= n;
     }
-    if (d < 1e-6) return [];
+    if (d + up < 1e-6) return [];
     const p = things.at(who, t).p,
       deep = Math.max(0, Math.min(b.tall, (ground.level(p[0], p[2]) ?? p[1]) - p[1]));
     return [['bodies.need', who, costs(strides({ kg, load: things.load(who) - kg, v: a.v, d, up, deep }), b, things.dry(who))]];
@@ -201,7 +203,7 @@ export const make = (read, submit, truth) => {
         ops = [];
       if (W.length < 2) return 0;
       const want = speed(who, f.pace ?? 0.3),
-        { P, sec, then } = legs(W, (q, to) => Math.min(want, from.glide.walks(who, q, to)));
+        { P, sec, then } = legs(W, (q, to) => Math.min(want, from.glide.walks(who, q, to)), (h) => climbs(things.load(who), h, fit(b)));
       /* 첫 칸부터 발이 헛돈다 */ if (!(sec > 0)) return 0;
       const n = len(P),
         /* 바닥이 한결같으면 제 빠르기 그대로다 */ v = Math.abs(n / sec - want) < 1e-9 * want ? want : n / sec;

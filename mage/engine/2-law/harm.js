@@ -2,12 +2,13 @@
 // 셋보다 많은 함수를 제출하는 까닭: 한 번 맞은 것이 상처 · 앓음 · 쓰러짐 · 손에 든 것 놓침으로 한꺼번에 나타난다
 import { FATAL, DOWN, dent, pile, vital, partsOf, soaks, keen, partAt, lowOf, cracks, dents, shards, leans } from '../0-kernel/harm.js';
 import { longOf, spotOn } from '../0-kernel/cleave.js';
+import { bearersOf } from '../1-world/1-own/things.js';
 import { spin, volumeOf } from '../0-kernel/shape.js';
 import { pow } from '../0-kernel/num.js';
 export const needs = {
   read: ['things.of', 'things.still', 'things.at', 'things.form', 'things.pose', 'things.held', 'things.seat', 'things.in', 'things.kg', 'things.dry', 'things.load', 'things.near', 'bodies.of', 'joins.of', 'time.now', 'blows.all', 'from.hard', 'from.touches', 'from.now', 'from.nicks', 'from.rind', 'from.flex', 'from.round', 'from.cut', 'from.up', 'from.floors', 'from.burden', 'from.weighs', 'from.mass', 'from.feels'],
   submit: ['bodies.hurt', 'bodies.feel', 'bodies.wake', 'bodies.die', 'things.let', 'things.shape', 'things.move', 'things.gain', 'things.lose', 'news.put', 'blows.clear', 'things.turn', 'joins.untie', 'joins.tie'],
-  on: ['blows.put', 'things.place', 'bodies.hurt'],
+  on: ['blows.put', 'things.place', 'things.load', 'bodies.hurt'],
 };
 // 이만큼 세게 맞으면 든 것을 놓친다(J). 옛 hurt.js
 const SHAKEN = 60,
@@ -36,8 +37,10 @@ export const make = (read, submit, truth, known) => {
       hit = null;
     for (const o of L) {
       const part = o.part ?? where(k, o.p),
-        /* 눌리는 압력과 닿은 넓이가 정한다. 누가 움직였는지, 떨어졌는지 휘둘렀는지는 묻지 않는다 */ E = (o.N ? leans(o.N, { hard: Math.min(skin, o.hard), round: 1 / (1 / from.round(k) + 1 / o.round) }) : o.J) * (o.hard === Infinity ? 1 : soaks(skin, o.hard)) * (o.foot ? keen(o.foot) : 1);
-      S[part] = pile(S[part], dent(part, E, things.dry(k)));
+        /* 눌리는 압력과 닿은 넓이가 정한다. 누가 움직였는지, 떨어졌는지 휘둘렀는지는 묻지 않는다 */ takes = (N) => (N === undefined ? o.J : leans(N, { hard: Math.min(skin, o.hard), round: 1 / (1 / from.round(k) + 1 / o.round) })) * (o.hard === Infinity ? 1 : soaks(skin, o.hard)) * (o.foot ? keen(o.foot) : 1),
+        E = takes(o.N),
+        /* 앞에 누르던 만큼이 낸 상처는 벌써 났다 */ was = o.was ? dent(part, takes(o.was), things.dry(k)) : 0;
+      S[part] = pile(S[part], (dent(part, E, things.dry(k)) - was) / (1 - was));
       if (E > top) {
         top = E;
         hit = { part, o };
@@ -112,7 +115,7 @@ export const make = (read, submit, truth, known) => {
       /* 질긴 것은 끊기기 앞에 우그러지며 삼킨다. 벌써 우그러진 만큼은 덜 삼킨다 */ gives = dents({ ...hit, draw: m.draw }) * (1 - (o.marks?.dent ?? 0)),
       over = (e) => Math.max(cracks({ ...hit, E: e * (1 - up) }), split ? cracks({ ...split, E: e * up }) : 0);
     /* 한 번에 못 깨는 세기도 금을 조금씩 키운다. 받은 몫을 거듭 더해 1이면 깨진다(Miner) */ const r = over(E),
-      worn = r <= 1 ? (o.marks?.worn ?? 0) + pow(r, TIRES) : 1;
+      /* 이어서 무거워지는 것은 한 번 눌리는 것이다. 앞에 눌린 만큼은 벌써 더했다 */ worn = r <= 1 ? (o.marks?.worn ?? 0) + pow(r, TIRES) - (b.was ? pow(over(leans(b.was, hit)), TIRES) : 0) : 1;
     if (worn < 1) {
       if (worn - (o.marks?.worn ?? 0) > FAINT) submit([['things.shape', k, undefined, { worn }]], k);
       return false;
@@ -134,24 +137,36 @@ export const make = (read, submit, truth, known) => {
     submit([['news.put', { t, kind: 'event', p: w.p, what: { like: o.kind, n: 1, how: 'broke' }, loud: Math.min(1, 0.15 + 0.3 * (m.ring ?? 0) + 0.002 * E) }]], k);
     return true;
   };
-  // by 가 k 를 p 에서 힘 N 으로 누른다. 산 몸도 물건도 같은 식이다: 눌려 자국 나며 삼킨 세기만큼 상한다
-  const leant = (k, by, p, N, near = from.touches) => ({ on: k, p, dir: [0, -1, 0], N, round: from.round(by, 0, [0, -1, 0]), /* 같은 힘이 위와 밑을 다 지난다. 더 단단한 쪽에 닿은 데가 먼저 간다 */ hard: Math.max(from.hard(by), ...near(k).filter((x) => x.n[1] > 0.5).map((x) => from.hard(x.k, 0, x.P[0]))) });
-  // 새로 놓인 것에서 밑으로 내려가며 저마다 받치고 있는 무게. 놓인 때에 한 번 센다
-  const pressed = (moved) => {
+  // by 가 k 를 p 에서 힘 N 으로 누른다. 산 몸도 물건도 같은 식이다: 눌려 자국 나며 삼킨 세기만큼 상한다. was 벌써 누르고 있던 힘: 그만큼이 상하게 한 것은 앞에 셌다
+  const leant = (k, by, p, N, near = from.touches, was = 0) => ({ on: k, p, dir: [0, -1, 0], N, was, round: from.round(by, 0, [0, -1, 0]), /* 같은 힘이 위와 밑을 다 지난다. 더 단단한 쪽에 닿은 데가 먼저 간다 */ hard: Math.max(from.hard(by), ...near(k).filter((x) => x.n[1] > 0.5).map((x) => from.hard(x.k, 0, x.P[0]))) });
+  // 그 무게가 딛고 있는 것들 [번호, 몫]: 담기고 쥐인 것은 저를 지닌 것을 따라간다
+  const bases = (k, part = 1) => {
+    const o = things.of(k),
+      B = o ? bearersOf(o.at) : [];
+    return B.length ? B.flatMap((h) => bases(h, part / B.length)) : o && things.still(k) ? [[k, part]] : [];
+  };
+  // 누르는 무게가 달라진 데서 밑으로 내려가며 저마다 받치고 있는 무게. 새로 놓인 것은 온 무게가, 더 무거워진 것은 늘어난 만큼이 새로 누른다. 같은 무게가 그대로 있는 동안은 다시 세지 않는다
+  const pressed = (moved, grown = []) => {
     const L = [],
-      Q = [...new Set(moved.map((m) => m.k))].filter((k) => things.of(k) && things.still(k)),
+      more = new Map(),
       seen = new Set(),
+      now = new Map(),
       had = new Map(),
       T = new Map(),
-      /* 그 초에는 닿은 데가 그대로다 */ near = (k) => T.get(k) ?? T.set(k, from.touches(k)).get(k);
-    for (const i of Q)
-      for (const x of near(i)) {
-        if (!x.k || !(x.n[1] > 0.5) || seen.has(x.k)) continue;
-        seen.add(x.k);
-        Q.push(x.k);
-        L.push(leant(x.k, i, [0, 1, 2].map((n) => x.P.reduce((s, p) => s + p[n], 0) / x.P.length), 9.8 * from.burden(x.k, had, near), near));
-      }
-    return L.filter((b) => b.N > 0);
+      /* 그 초에는 닿은 데가 그대로다 */ near = (k) => T.get(k) ?? T.set(k, from.touches(k)).get(k),
+      down = (Q, fresh) => {
+        for (const i of Q)
+          for (const x of near(i)) {
+            if (!x.k || !(x.n[1] > 0.5) || seen.has(x.k)) continue;
+            seen.add(x.k);
+            Q.push(x.k);
+            L.push(leant(x.k, i, [0, 1, 2].map((n) => x.P.reduce((s, p) => s + p[n], 0) / x.P.length), 9.8 * from.burden(x.k, now, near), near, fresh ? 0 : 9.8 * from.burden(x.k, had, near, more)));
+          }
+      };
+    down([...new Set(moved.map((m) => m.k))].filter((k) => things.of(k) && things.still(k)), 1);
+    for (const [k, kg] of grown) for (const [b, part] of bases(k)) more.set(b, (more.get(b) ?? 0) + kg * part);
+    down([...more].filter(([, kg]) => kg > 0).map(([k]) => k).sort((a, b) => a - b));
+    return L.filter((b) => b.N > b.was);
   };
   const put = (L) => {
     const by = new Map();
@@ -167,7 +182,7 @@ export const make = (read, submit, truth, known) => {
     run: (moved, names) => {
       const L = blows.all();
       if (L.length) submit([['blows.clear']], 0);
-      put([...L, ...pressed(moved)]);
+      put([...L, ...pressed(moved, names.get('things.load'))]);
       for (const k of new Set(names.get('bodies.hurt') ?? [])) ails(k);
     },
   };

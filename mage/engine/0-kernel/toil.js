@@ -40,6 +40,10 @@ export const treads = (N, A, dens) => (N > 0 ? N * Math.sqrt((2 * N) / (DRAG * d
 export const holdsUp = (W, A, dens) => pow((W * W * DRAG * dens * A) / 2, 1 / 3);
 // 여느 어른(fit 1)이 숨이 차도록 이어 낼 수 있는 일(W): 60kg이 가장 많이 들이는 산소에서 깨어 있기만 해도 드는 것을 뺀 것의 넷째
 export const MOST = ((GASP - MET * AWAKE) * 60 * KCAL * GOOD) / 3600;
+// kg 을 h(m)만큼 올리거나(0보다 작으면 내리는) 데 드는 초: 무게 × 높이를 이어 낼 수 있는 일로 나눈다. 버티며 내리는 근육은 같은 산소로 세 곱절을 받는다
+// 견줌: 61kg이 100m 를 오르는 데 6분 반, 내리는 데 2분 남짓이 걷는 때에 더해진다. 산길의 셈은 10분(Naismith 1892)과 가파른 내리막의 3분 반(Langmuir 1984)이고 온종일 걷는 빠르기다
+const /* 자전거를 거꾸로 버티면 미는 것의 2.4 ~ 5.2분의 1이 든다(Abbott · Bigland · Ritchie 1952). 잠정 */ LOWERS = 3;
+export const climbs = (kg, h, fit) => (h ? (kg * 9.8 * Math.abs(h)) / (MOST * fit * (h < 0 ? LOWERS : 1)) : 0);
 // 지금 줄곧 낼 수 있는 일(W). 오늘 쓸 것이 바닥나 가면 남은 것을 한 분에 걸쳐 쓰는 만큼이다. 한 분은 잠정
 export const able = (b, fit) => Math.min(MOST * fit, (GOOD * stores(b) * Math.max(0, 1 - b.g.tired / 100)) / 60);
 // 같은 것을 W 로

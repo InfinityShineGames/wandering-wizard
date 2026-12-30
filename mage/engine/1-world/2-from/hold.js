@@ -279,7 +279,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
         for (let j = things.of(i).at.on; j !== undefined; j = things.of(j).at.on) L.push(j);
         return L;
       },
-      [a, ...rest] = X.map(up),
+      /* 저에게서 잰 것으로 저를 잴 수는 없다: 자루에 걸쳐 누운 사람에게 그 자루가 도로 기댄 때 */ [a = [], ...rest] = X.map(up).filter((L) => !L.includes(k)),
       base = a.find((i) => rest.every((L) => L.includes(i)));
     /* 땅에도 닿았으면, 무게중심이 그 위에 있을 때만 그것에 얹힌 것이다: 화로에 걸친 장작은 화로의 것이고, 돌에 한 끝만 걸친 통나무는 땅의 것이다 */ if (base !== undefined && U.includes(0)) {
       const d = spin(q ?? [0, 0, 0, 1], inner(k).c),
@@ -382,17 +382,17 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       });
     return L.length ? L : S;
   };
-  // 그것이 밑을 누르는 무게(kg): 저와 지닌 것, 그리고 위에 얹힌 것마다 그 무게를 떠받치는 수로 나눈 몫. had 이 셈에서 벌써 센 것, near 닿은 데(부른 쪽이 붙들어 둔 것이 있으면 그것)
-  const weighs = (k, had = new Map(), near = touches) => {
+  // 그것이 밑을 누르는 무게(kg): 저와 지닌 것, 그리고 위에 얹힌 것마다 그 무게를 떠받치는 수로 나눈 몫. had 이 셈에서 벌써 센 것, near 닿은 데(부른 쪽이 붙들어 둔 것이 있으면 그것), more 이만큼 무거워지기 앞으로 친다(번호 → kg)
+  const weighs = (k, had = new Map(), near = touches, more) => {
     if (had.has(k)) return had.get(k);
     /* 서로 기댄 것은 저를 도로 싣지 않는다 */ had.set(k, 0);
-    const up = [...new Set(near(k).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k))].flatMap((i) => ((S) => (S.includes(k) ? [weighs(i, had, near) / S.length] : []))(bears(i, near(i).filter((x) => x.n[1] > LEAN && /* 서로 저쪽이 밑이라고 하는 것은 겹쳐 있을 뿐 받치는 것이 아니다 */ !(x.k && near(x.k).some((z) => z.k === i && z.n[1] > LEAN)))))),
-      v = load(k) + up.sort((a, b) => a - b).reduce((s, x) => s + x, 0);
+    const up = [...new Set(near(k).filter((x) => x.k && x.n[1] < -LEAN).map((x) => x.k))].flatMap((i) => ((S) => (S.includes(k) ? [weighs(i, had, near, more) / S.length] : []))(bears(i, near(i).filter((x) => x.n[1] > LEAN && /* 서로 저쪽이 밑이라고 하는 것은 겹쳐 있을 뿐 받치는 것이 아니다 */ !(x.k && near(x.k).some((z) => z.k === i && z.n[1] > LEAN)))))),
+      v = load(k) - (more?.get(k) ?? 0) + up.sort((a, b) => a - b).reduce((s, x) => s + x, 0);
     had.set(k, v);
     return v;
   };
   // 이것을 위에서 누르는 무게(kg)
-  const burden = (k, had, near) => weighs(k, had, near) - load(k);
+  const burden = (k, had, near, more) => weighs(k, had, near, more) - load(k) + (more?.get(k) ?? 0);
   // 그리 칠 때 가장 셀 때의 힘(N). E 삼켜야 할 세기(J)
   const jolt = (E, k) => Math.sqrt(2 * E * (k === Infinity ? FIRM : 1 / (1 / PRESS + 1 / k)));
   return { flex, jolt, behind, named, rides, skin, now, bed, earth, root, seat, lift, grasp, bearing, heave, burden, weighs, mass: load, touches, group, frame, cap, bound, lap, wide, strand, braid, spun, inner, spot, boxes, face, grips, mat };

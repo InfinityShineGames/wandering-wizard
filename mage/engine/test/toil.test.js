@@ -1,9 +1,9 @@
 // 쓴 힘만큼 지치고 배고프다. 진 무게, 간 거리, 오른 높이, 세게 친 만큼을 하나씩 바꿔 본다. 까닭이 같으면 결과도 같다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { world, man, grip, rest, pose, carry, force } from './kit.js';
+import { world, man, go, grip, rest, pose, carry, force } from './kit.js';
 import { ground, scene } from './kit4.js';
-import { strides, idles } from '../0-kernel/toil.js';
+import { climbs, strides, idles } from '../0-kernel/toil.js';
 import { steady } from './skies.js';
 const more = { kinds: { 짐: { mat: '돌', parts: [{ block: [0, 0.15, 0], h: [0.2, 0.15, 0.1] }] } }, mats: { 돌: { dens: 2500 } } },
   sack = (kg) => ({ kinds: { 짐: { ...more.kinds.짐, parts: [{ ...more.kinds.짐.parts[0], fill: kg / 60 }] } }, mats: more.mats }),
@@ -31,6 +31,25 @@ test('여느 걸음은 몸무게 1kg에 1km마다 0.5kcal쯤을 더 태운다. �
   ok.ok(Math.abs(up / (63 * 9.8 * 100) - 3.6) < 0.4, String(up / (63 * 9.8 * 100)));
   /* 가만히 있는 60kg은 한 시간에 60kcal쯤이다. 하루를 자고 깨어 있으면 1,800kcal 안팎 */ const day = 8 * idles(60, 1, 30) + 16 * idles(60, 0, 30);
   ok.ok(day > 1600 && day < 2000, String(day));
+});
+test('턱을 오르는 데는 어디서 떼든 몸을 올린 만큼의 때와 힘이 든다. 턱에 꼭 붙어 떼도 튀지 않는다', () => {
+  const run = (gap, h, to = [2, 0]) => {
+    const w = scene([], { ground: ground((x) => (x >= 0 ? 100 * h : 0)), people: [man(1, [-0.002 - gap, 0, 0.25], { strong: 12 })], plans: { 1: [[go([to[0], h, 0.25]), rest(99)]] } }),
+      k = w.k(1),
+      B = w.own.bodies.read;
+    let v = 0,
+      sec = 0;
+    for (let i = 0; i < 12; i++) {
+      w.run(1);
+      const a = w.T.of(k).at;
+      if (a.way) ((v = Math.max(v, a.v)), sec++);
+    }
+    return { v, sec, x: w.T.at(k, w.own.time.read.now()).p[0], tired: B.of(k).g.tired };
+  };
+  for (const gap of [0, 5e-14, 1e-9, 1e-4, 0.3]) for (const h of [0.05, 0.3, -0.3]) ok.ok(((r) => r.v < 1.4 && r.x > 1.9 && r.tired < 21)(run(gap, h)), `${gap} ${h} ${JSON.stringify(run(gap, h))}`);
+  /* 턱을 넘자마자 멎는 짧은 길에서도 */ for (const h of [0.05, 0.3, -0.3]) ok.ok(((r) => r.v > 0 && r.v < 1.4 && r.tired < 21)(run(0, h, [1e-6])), `${h} ${JSON.stringify(run(0, h, [1e-6]))}`);
+  /* 높을수록 오래 걸리고, 오르는 것이 내리는 것보다 오래 걸린다. 무거우면 더 걸리고 힘이 세면 덜 걸린다 */ ok.ok(climbs(60, 0.3, 1) > climbs(60, 0.1, 1) && climbs(60, 0.3, 1) > climbs(60, -0.3, 1) && climbs(90, 0.3, 1) > climbs(60, 0.3, 1) && climbs(60, 0.3, 2) < climbs(60, 0.3, 1) && climbs(60, 0, 1) === 0);
+  /* 잘게 나눠 올라도 더한 때는 같다 */ ok.ok(Math.abs(3 * climbs(60, 0.1, 1) - climbs(60, 0.3, 1)) < 1e-9);
 });
 test('세게 칠수록 더 지친다. 헛쳐도 친 만큼은 지친다. 앉아 쉬면 풀린다', () => {
   const run = (size, sit) => {
