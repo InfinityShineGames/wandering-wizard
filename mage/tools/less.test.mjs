@@ -43,7 +43,7 @@ const green = () => JSON.parse(read(T, 'run/green.json')),
     git(X, 'merge', '--abort');
     must(git(X, 'checkout', '-qf', '-B', 'wip-X', from));
     fn();
-    if (card) must(tool(X, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다'));
+    if (card) must(tool(X, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다', '아무 물성도 안 읽는 장난감이다'));
     return save(X, '고침');
   },
   /* 검토하고 보고한 묶음 */ give = (c) => (must(git(T, 'fetch', '-q', X, 'wip-X')), log([{ n: 85, at: c, start: Date.now(), back: Date.now(), told: Date.now() }]), tool(T, 'merge', 'X', c)),
@@ -156,7 +156,7 @@ test('줄기에 바로 커밋하거나 도구 없이 합쳐 올려도 막힌다'
     back = () => must(git(T, 'reset', '-q', '--hard', was));
   log([{ n: 85, at: was, start: 1, back: 1, told: Date.now() }]);
   edit(T, 'engine/2-law/toy.js', (s) => s + '// 바로\n');
-  must(tool(T, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다'));
+  must(tool(T, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다', '아무 물성도 안 읽는 장난감이다'));
   must(git(T, 'add', '-A', 'mage/engine', 'mage/docs'));
   blocked(git(T, 'commit', '-qm', '바로'), /줄기에 바로 커밋할 수 없다[^]*줄지 않았다\(2 → 2\)/);
   back();
