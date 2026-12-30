@@ -133,7 +133,7 @@ else if (A[0] === 'work') {
         .filter((q) => !q.ok && !(q.use !== '비교' && ['kind', 'like'].includes(q.key)))
         .map((q) => {
           const seen = {},
-            /* 파일마다 하나씩 먼저 */ L = S.filter((s) => s.sites.includes(id(q))).map((s) => [(seen[s.file] = (seen[s.file] ?? 0) + 1), s]).sort((a, b) => a[0] - b[0]).slice(0, +opt('--scenes', 5)).map(([, s]) => name(s));
+            /* 파일마다 하나씩 먼저 */ L = S.filter((s) => s.sites.includes(`${q.at} ${q.key === 'bodies.of' ? 'of' : q.key}`)).map((s) => [(seen[s.file] = (seen[s.file] ?? 0) + 1), s]).sort((a, b) => a[0] - b[0]).slice(0, +opt('--scenes', 5)).map(([, s]) => name(s));
           return { id: id(q), line: q.line, scenes: L };
         });
   const DONE = fs.existsSync(new URL('run/' + mine, ROOT)) ? J(mine) : [],
