@@ -6,7 +6,7 @@
 //                                                  앞말은 검토 번호나 이름. 번호는 도구가 붙인다(66 → 66-1, 66-2). 종류는 막는 것 · 고칠 것 · 대원칙 · 바르게만 배우도록 막는 것
 //   node tools/issues.mjs give <번호 …> <이름>       맡긴다. 이름은 docs/crew.json 에 있는 이나 메인
 //   node tools/issues.mjs fix <번호> <커밋> [고친 이]   그 커밋에서 고쳤다. 아직 확인된 것이 아니다
-//   node tools/issues.mjs ran <번호> 그대로|풀림 "<값>" [돌린 이]   지금 커밋에서 다시 돌려 봤다. 풀림이면 「확인됨」, 그대로면 「열림」이 된다. 고친 이와 맡은 이는 풀림을 못 적는다
+//   node tools/issues.mjs ran <번호> 그대로|풀림 "<값>" [돌린 이]   지금 커밋에서 다시 돌려 봤다. 풀림이면 「확인됨」, 그대로면 「열림」이 된다. 딴 두 판에서 그대로면 종류가 무엇이든 막는 것으로 센다. 고친 이와 맡은 이는 풀림을 못 적는다
 //   node tools/issues.mjs ran <번호> 못돌림 "<오류>"   장면이 낡아 서지 못했다. 그대로도 풀림도 아니므로 다시 돌린 것으로 치지 않는다. 장면을 고치거나 새로 짓고 아래로 적는다
 //   node tools/issues.mjs scene <번호> "<명령>"|없음   다시 돌릴 명령을 바꾼다. 아무것도 안 재게 된 명령은 없앤다
 //   node tools/issues.mjs set <번호> 열림|버림 "<까닭>"   도로 열거나 버린다
@@ -20,6 +20,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { git, text } from './big.mjs';
+import { head } from './less.mjs';
 const HOME = new URL('../', import.meta.url),
   F = new URL('docs/issues.json', HOME),
   STATES = ['열림', '고침', '확인됨', '버림'],
@@ -48,8 +49,9 @@ export const ledger = () => {
   /* 옛 도구로 적힌 줄은 여기 든 때부터 나이를 센다. 옮긴 것을 바로 적어 두지 않으면 늘 새것이 된다 */ if (JSON.parse(s).some((o) => !DATE.test(o.at ?? ''))) fs.writeFileSync(F, pack(L));
   return L;
 };
+/* 막는 것. 두 판에서 「그대로」라고 적힌 지적은 무슨 종류든 막는 것이다(사용자 지시 2026-12-30). 등급의 글자는 안 바꾼다 */ export const blocks = (o) => o.kind === '막는 것' || new Set((o.stays ?? []).map((s) => s.at)).size >= 2;
 /* 늙은 것. nobody 맡은 이 없는 막는 것, cold 여섯 시간 넘게 다시 안 돌린 막는 것, unseen 고쳤다고 적고 여섯 시간 넘게 딴 이가 안 본 것 */ export const old = (L, now = Date.now()) => {
-  const block = L.filter((o) => o.state === '열림' && o.kind === '막는 것'),
+  const block = L.filter((o) => o.state === '열림' && blocks(o)),
     age = (o, ...T) => Math.min(...T.filter(Boolean).map((t) => hours(t, now)));
   return {
     nobody: block.filter((o) => !o.owner),
@@ -82,13 +84,13 @@ const same = (a, b) => !!a && !!b && a.split(' · ').some((x) => b.split(' · ')
     base: { cold: B.cold.filter((x) => ids(O.cold).includes(x)), unseen: B.unseen.filter((x) => ids(O.unseen).includes(x)) },
   };
 };
-/* 보고에 쓸 한 줄. since 부터 적힌 것이 새것이다 */ export const brief = (L, since, now = Date.now()) => {
-  const B = L.filter((o) => o.kind === '막는 것' && o.state === '열림'),
+/* 보고에 쓸 한 줄. since 부터 적힌 것이 새것이다 */ export const brief = (L, since, now = Date.now(), was = null) => {
+  const B = L.filter((o) => blocks(o) && o.state === '열림'),
     day = stamp(now).slice(0, 10),
     O = old(L, now),
     done = L.filter((o) => o.kind === '막는 것' && o.state === '확인됨' && o.ran?.when?.startsWith(day)),
     /* 설계 글만 고쳐 글에서 확인한 것은 세계가 나아진 것이 아니다 */ paper = done.filter((o) => o.how?.startsWith('글에만')).length;
-  return `막는 것 ${B.length}, 그 가운데 새것 ${B.filter((o) => o.at >= since).length}, 오늘 풀린 것 ${done.length}${paper ? `(설계 글만 ${paper})` : ''}. 모든 열린 것 ${L.filter((o) => o.state === '열림').length}, 딴 이의 확인을 기다리는 고침 ${L.filter((o) => o.state === '고침').length}. ${AGE}시간 넘게 안 돌려 본 막는 것 ${O.cold.length}`;
+  return `${was ? head(was, L, 'HEAD') + '. ' : ''}막는 것 ${B.length}, 그 가운데 새것 ${B.filter((o) => o.at >= since).length}, 오늘 풀린 것 ${done.length}${paper ? `(설계 글만 ${paper})` : ''}. 모든 열린 것 ${L.filter((o) => o.state === '열림').length}, 딴 이의 확인을 기다리는 고침 ${L.filter((o) => o.state === '고침').length}. ${AGE}시간 넘게 안 돌려 본 막는 것 ${O.cold.length}`;
 };
 /* 두 쪽이 따로 고친 장부를 하나로. 한쪽만 고친 칸은 고친 쪽, 둘 다 고친 줄은 나중에 손댄 쪽을 둔다. 번호가 같은 딴 지적은 가지의 것에 새 번호를 준다 */ const touched = (o) => [o.at, o.fix?.when, o.ran?.when, o.gave, o.when].filter(Boolean).sort().at(-1) ?? '';
 export const merge = (B, K, O, { key = 'id', name = (o) => o.what, next } = {}) => {
@@ -117,6 +119,8 @@ export const merge = (B, K, O, { key = 'id', name = (o) => o.what, next } = {}) 
         real = moved.filter((x) => x.ran && x.ran.say !== '못 돌림' && !eq(x.ran, b?.ran)),
         J = (real.length ? real : moved).sort((x, y) => (touched(x) < touched(y) ? 1 : -1))[0];
       if (J) for (const f of JUDGED) J[f] === undefined ? delete r[f] : (r[f] = J[f]);
+      /* 그대로라고 본 판들은 두 쪽의 것을 다 둔다 */ const S = [...(k.stays ?? []), ...(o.stays ?? [])];
+      if (S.length) r.stays = S.filter((s, i) => S.findIndex((x) => x.at === s.at) === i);
       return whole(r);
     }),
     moved = [];
@@ -130,6 +134,10 @@ export const merge = (B, K, O, { key = 'id', name = (o) => o.what, next } = {}) 
     out.push({ ...o, [key]: id });
   }
   return { out, moved };
+};
+/* 앞 묶음의 판. 검토의 기록이 있으면 앞서 받은 검토, 없으면 원격의 줄기 */ export const before = (P, n = Infinity) => {
+  const r = P.filter((o) => o.told && !o.refused && o.n < Math.min(n, P.at(-1)?.n ?? 0)).at(-1)?.at ?? 'origin/wip-mind';
+  return text(r, 'docs/issues.json') === null ? null : r;
 };
 const nextId = (L, head) => `${head}-${Math.max(0, ...L.map((o) => +(String(o.id).startsWith(head + '-') && String(o.id).slice(head.length + 1).match(/^\d+$/)?.[0]) || 0)) + 1}`;
 /* 부르는 이. 가지의 이름에서 읽는다. 검토하는 이는 폴더의 이름에서 */ const who = () => {
@@ -164,7 +172,7 @@ if (fs.existsSync(process.argv[1] ?? '') && fs.realpathSync(process.argv[1]) ===
       if (Q.length || !cmd) console.log(`\n열린 ${k} ${Q.length}`);
       for (const o of Q) console.log(line(o));
     }
-  } else if (cmd === 'line') console.log(brief(L, P.length ? stamp(P.at(-1).start) : stamp().slice(0, 10)));
+  } else if (cmd === 'line') console.log(brief(L, P.length ? stamp(P.at(-1).start) : stamp().slice(0, 10), Date.now(), before(P)));
   else if (cmd === 'due') {
     const O = old(L);
     for (const [k, s] of [['nobody', '맡은 이 없는 막는 것'], ['cold', `${AGE}시간 넘게 안 돌려 본 막는 것`], ['unseen', `고쳤다고 적고 ${AGE}시간 넘게 딴 이가 안 본 것`]]) {
@@ -199,10 +207,17 @@ if (fs.existsSync(process.argv[1] ?? '') && fs.realpathSync(process.argv[1]) ===
     if (!['그대로', '풀림', '못돌림'].includes(A[1]) || !(A[2]?.length > 1)) stop('ran <번호> 그대로|풀림|못돌림 "<돌려서 나온 값>" [돌린 이]');
     if (A[1] === '풀림' && (same(by, o.fix?.by) || same(by, o.owner))) stop(`막힘: ${o.id} 는 ${by}가 맡았거나 고친 것이다. 고치지 않은 이가 돌려 보고 적는다(대신 적으면 끝에 돌린 이를 적는다)`);
     if (o.state === '버림') stop(`${o.id} 는 버린 것이다`);
+    /* 판마다 하나씩. 두 판에서 그대로면 막는 것이 된다. 풀리면 처음부터 센다 */ if (A[1] === '풀림') delete o.stays;
+    else if (A[1] === '그대로') {
+      const S = o.stays ?? (o.ran?.say === '그대로' ? [{ at: o.ran.at, when: o.ran.when, by: o.ran.by }] : []),
+        s = { at: commit('HEAD'), when: stamp(), by };
+      o.stays = [...S.filter((x) => x.at !== s.at), s];
+    }
     /* 못 돌린 것은 고쳤는지도 모른다. 상태를 그대로 둔다 */ Object.assign(o, { state: A[1] === '풀림' ? '확인됨' : A[1] === '그대로' ? '열림' : o.state, ran: { at: commit('HEAD'), when: stamp(), by, say: A[1] === '못돌림' ? '못 돌림' : A[1], val: A[2] } });
     save();
     console.log(line(o), '→', o.state);
-    if (o.state === '열림' && o.kind === '막는 것' && !o.owner) console.log(`맡은 이가 없다. 다음 검토가 안 뜬다. issues.mjs give ${o.id} <이름>`);
+    if (o.state === '열림' && o.kind !== '막는 것' && blocks(o)) console.log('두 판에서 그대로다. 이제 막는 것이다');
+    if (o.state === '열림' && blocks(o) && !o.owner) console.log(`맡은 이가 없다. 다음 검토가 안 뜬다. issues.mjs give ${o.id} <이름>`);
   } else if (cmd === 'scene') {
     const o = find(A[0]);
     if (!(A[1]?.length > 1)) stop('scene <번호> "<명령>"|없음');

@@ -29,7 +29,7 @@ const run = (cwd, cmd, a, more = {}) => {
   blocked = (r, say, code) => (assert.equal(r.ok, false, '막혀야 한다\n' + r.out), assert.match(r.out, say), code && assert.equal(r.code, code, r.out)),
   passed = (r, say = /./) => (assert.ok(r.ok, r.out), assert.match(r.out + ' ', say)),
   at = (d, c = 'HEAD') => must(git(d, 'rev-parse', c)),
-  save = (d, m, ...a) => (must(git(d, 'add', '-A', 'mage')), must(git(d, 'commit', '-qm', m, ...a)), at(d));
+  save = (d, m, ...a) => (must(git(d, 'add', '-A', 'mage', 'tools')), must(git(d, 'commit', '-qm', m, ...a)), at(d));
 /* 장난감 엔진. n 은 되는 시험, m 은 안 되던 시험, l 은 긴 시험, slow 는 네 땅의 CPU(ms) */ const toy = (o = {}) => `export const n = ${o.n ?? 1};\nexport const m = ${o.m ?? 0};\nexport const l = ${o.l ?? 1};\nexport const slow = ${o.slow ?? 20};\n`,
   head = "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport * as E from '../2-law/toy.js';\n",
   A = head + "test('하나', () => {\n  assert.equal(E.n, 1);\n});\ntest('안 되던 것', () => {\n  assert.equal(E.m, 1);\n});\n",
@@ -61,6 +61,7 @@ before(() => {
   }
   must(git(T, 'checkout', '-q', '-B', 'wip-mind', must(run(SRC, 'git', ['rev-parse', 'HEAD']))));
   for (const d of ['tools', 'docs']) fs.cpSync(HERE + d, `${T}/mage/${d}`, { recursive: true });
+  fs.cpSync(SRC + '/tools/hooks', T + '/tools/hooks', { recursive: true });
   fs.rmSync(T + '/mage/engine/test', { recursive: true });
   put(T, 'engine/2-law/toy.js', toy());
   put(T, 'engine/3-run/build.js', "import { slow } from '../2-law/toy.js';\nexport const build = () => ({\n  run() {\n    const end = process.cpuUsage().user + slow * 1000;\n    while (process.cpuUsage().user < end);\n  },\n});\n");
@@ -69,6 +70,7 @@ before(() => {
   put(T, 'engine/test/turn.test.js', head + "test('긴 것', () => {\n  assert.equal(E.l, 1);\n});\n");
   /* 엔진 밖의 것을 부르는 시험도 있다. 꺼내 둔 폴더에 그것이 없으면 거짓으로 떨어진다(12-29에 land 와 facts 가 그랬다) */ put(T, 'engine/test/out.test.js', head + "import { existsSync } from 'node:fs';\ntest('옛 땅 자료와 장면이 곁에 있다', () => {\n  assert.ok(['../../sky/lands/sky.js', '../../scenes/tmp/kit.mjs', '../../sim.js'].every((f) => existsSync(new URL(f, import.meta.url))) && E.n !== 77);\n});\n");
   put(T, 'docs/fails.json', list([known]));
+  /* 대원칙이 줄었나는 less.test.mjs 가 본다. 여기는 그 규약 앞의 줄기다 */ fs.rmSync(T + '/mage/docs/lines-ok.json', { force: true });
   save(T, '장난감', '--no-verify');
   must(git(T, 'push', '-q', '--no-verify', 'origin', 'wip-mind'));
   must(git(X, 'fetch', '-q', 'origin'));
