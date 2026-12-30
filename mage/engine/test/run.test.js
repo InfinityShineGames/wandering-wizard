@@ -16,7 +16,7 @@ test('작은 개울이 서고 한 시간을 산다. 아무도 고르지 않아�
   const odd = () => Math.abs(mass() - kg - (gone() - was));
   ok.ok(odd() < 1e-6, String(odd()));
   /* 걷는 사람은 있어도 떨어지고 있는 물건은 없다 */ ok.deepEqual(own.things.read.all().filter((o) => o.at.way && !own.bodies.read.of(o.k)).map((o) => o.kind), []);
-  /* 짝: 까닭 없이 10g이 사라지면 안 맞는다 */ const o = own.things.read.all().find((o) => o.kind === '흙');
+  /* 짝: 까닭 없이 10g이 사라지면 안 맞는다 */ const o = own.things.read.all().find((o) => o.kind === '흙' && own.things.read.kg(o.k) > 0.02);
   own.things.do.lose(o.k, (0.01 * o.n) / own.things.read.kg(o.k));
   ok.ok(Math.abs(odd() - 0.01) < 1e-6, String(odd()));
 });
