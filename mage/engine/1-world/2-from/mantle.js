@@ -1,7 +1,8 @@
 // 드러난 겉과 바깥 사이. 스치는 바람, 볕, 맑은 밤의 하늘, 멀리서 비치는 불이 겉의 조각마다 얼마나 데려가고 얼마나 주나. 몸이든 덮은 것이든 깐 것이든 같다
 import { breezy, heavens, loses, sum } from '../../0-kernel/heat.js';
 import { tint } from '../../0-kernel/stuff.js';
-const /* 물속에서 살이 내주는 열(W/㎡·도) · 젖은 살은 바람에 이만큼 더 내준다(김의 열, Lewis) */ WATER = 150,
+const /* 몇 시간 누워 데운 땅이 막는 만큼(㎡·도/W) · 물속에서 살이 내주는 열(W/㎡·도) · 젖은 살은 바람에 이만큼 더 내준다(김의 열, Lewis) */ EARTH = 0.15,
+  WATER = 150,
   DAMP = 2.1,
   /* 볕의 반은 보이는 빛, 반은 안 보이는 붉은 볕이다. 앞의 것은 빛깔만큼 되비추고, 뒤의 것은 무엇이든 거의 다 먹는다. 빛깔이 안 적힌 것은 가운데다. 잠정 */ GREY = 0.5,
   DEEP = 0.9,
@@ -37,7 +38,7 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     }
     return s / SPOTS;
   };
-  // 놓여 있는 k 의 드러난 겉 { A 겉넓이, open 공기를 만나는 넓이, air · hc 위와 같다, W 볕이 주고 하늘이 앗는 열(W), Q 멀리서 비치는 불이 주는 열(W, 몸에만 — 물건의 것은 heat 가 센다), soil { S, R 틈과 데워진 땅이 막는 만큼 } 땅에 닿은 데, earth 땅의 온도, sea 물에 잠긴 넓이, self 저를 보는 넓이 }
+  // 놓여 있는 k 의 드러난 겉 { A 겉넓이, open 공기를 만나는 넓이, air · hc 위와 같다, W 볕이 주고 하늘이 앗는 열(W), Q 멀리서 비치는 불이 주는 열(W, 몸에만 — 물건의 것은 heat 가 센다), soil { S, R } 땅에 닿은 데, earth 땅의 온도, sea 물에 잠긴 넓이, self 저를 보는 넓이 }
   const skin = (k) => {
     const t = time.now(),
       p = things.at(k, t).p,
@@ -61,7 +62,7 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       if (w > 0) (face += w), D.push([x.a, face]);
     }
     /* 벽은 안팎의 겉이 저마다 다른 공기를 만난다. 겉 바로 앞의 공기를 넓이대로 친다. 칸을 안 둘러싼 것은 둘레의 공기가 하나다 */ const air = open > 0 && room.rims(k) ? sum(V.open.map((x) => x.S * room.at(x.a.map((v, i) => v + 0.03 * x.n[i]), t))) / sum(V.open.map((x) => x.S)) : mid;
-    return { A: V.A, open: open + bonds.drafts(k), air, hc, /* 볕도 밤의 식음도 하늘을 보는 만큼이다. 멀리서 덮은 것(지붕, 나무)은 그만큼 가린다 */ W: (sun && face > 0 ? sun * face * clear(k, D, face) * eats(k) : 0) + up * (1 - covers(top)) * (dome * eats(k) - night(air)), ...(bodies.of(k) ? ((q) => ({ Q: q.W, lit: q.lit }))(lit(k)) : { Q: 0 }), soil: V.soil.S > 0 ? { S: V.soil.S, R: V.soil.R + deep(k, V.soil.S) } : V.soil, earth: earth(), sea, self: V.self };
+    return { A: V.A, open: open + bonds.drafts(k), air, hc, /* 볕도 밤의 식음도 하늘을 보는 만큼이다. 멀리서 덮은 것(지붕, 나무)은 그만큼 가린다 */ W: (sun && face > 0 ? sun * face * clear(k, D, face) * eats(k) : 0) + up * (1 - covers(top)) * (dome * eats(k) - night(air)), ...(bodies.of(k) ? ((q) => ({ Q: q.W, lit: q.lit }))(lit(k)) : { Q: 0 }), soil: V.soil, earth: earth(), sea, self: V.self };
   };
   // 놓여 있는 k 의 드러난 겉이 불과 달궈진 것에서 받는 열 { W 다 더한 것, lit 그 열을 받는 넓이 }. 겉의 데마다 저쪽을 마주 보는 만큼(비스듬하면 덜) 받는다. 산 몸이든 숨진 몸이든 돌이든 같다
   const lit = (k) => {
@@ -116,8 +117,6 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     return { ...around(k), open: open * (1 - wet), W: 0, soil: { S: 0, R: 0 }, sea: open * wet, self: 0, earth: earth() };
   };
   const earth = () => (sky.air(0) + sky.air(43200)) / 2;
-  // k 가 덮은 땅 S㎡ 가 열을 막는 만큼(㎡·도/W). 놓인 때부터 깊이 데워질수록 더 막고, 옆으로 새는 만큼에서 그친다. 반쯤 끝없는 덩이의 식 √(빠르기 × 무게 × 데우는 열 ÷ πt)와 동그란 데의 식 4 × 빠르기 ÷ (π × 반지름)를 더한 것(Carslaw · Jaeger). 데우는 셈이 한 분에 한 번이라 1분보다 짧게는 안 가른다
-  const deep = (k, S) => (({ lead, dens, c }) => 1 / (Math.sqrt((lead * dens * c) / (3.14159265 * Math.max(60, time.now() - (things.of(k).set ?? time.now())))) + (4 * lead) / (3.14159265 * Math.sqrt(S / 3.14159265))))(cloak.earth);
   // 한 데만 데워진 것의 [그 데의 온도, 나머지의 온도]. T 통째의 온도(담긴 것이 있으면 합친 것). 적힌 heat 는 통째의 가운데 온도이고 spot 은 그 데(part 만큼)가 거기서 벗어난 만큼이다. 나머지는 그보다 더 벗어나지 않는다
   const split = (k, part, T = things.of(k).s.heat) => {
     if (part >= 1) return [T, T];
@@ -149,7 +148,7 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     if (s.sea) L.push({ k: 0, S: s.sea, R: 1 / WATER, T: s.earth });
     for (const x of palm) L.push({ k: x.k, S: x.S, R: x.R + bonds.half(x.k), T: temp(x) });
     if (on.length) return [...L, { k: on[0].k, S: Math.max(0, s.A - s.sea - held), R: cloak.LAYER * (1 - (on[0].s.wet ?? 0)) + bonds.half(on[0].k), T: on[0].s.heat }];
-    if (s.soil.S) L.push({ k: 0, S: s.soil.S, R: s.soil.R, T: s.earth });
+    if (s.soil.S) L.push({ k: 0, S: s.soil.S, R: s.soil.R + EARTH, T: s.earth });
     const open = Math.max(0, s.open - held);
     if (open) {
       /* 살보다 더운 공기에서는 빛으로도 들어온다. 살과 거의 같은 데서는 1도 벗어난 것으로 센다 */ const g = SKIN - s.air,
@@ -160,5 +159,5 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
     for (const x of T) if (!palm.includes(x)) L.push({ k: x.k, S: x.S, R: x.R + bonds.half(x.k), T: temp(x) });
     return L;
   };
-  return { earth, around, glow, skin, held, lit, split, spot, ways, WATER };
+  return { earth, around, glow, skin, held, lit, split, spot, ways, EARTH, WATER };
 };

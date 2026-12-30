@@ -87,7 +87,7 @@ export const make = (read, submit, truth, known) => {
       sky: w.W,
       self: w.self,
       sea: w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [],
-      E: [...(w.soil.S > 1e-9 ? [[w.soil.S / (Ri + w.soil.R), w.earth]] : []), ...(w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [])],
+      E: [...(w.soil.S > 1e-9 ? [[w.soil.S / (Ri + w.soil.R + from.mantle.EARTH), w.earth]] : []), ...(w.sea > 1e-9 ? [[w.sea / (Ri + 1 / from.mantle.WATER), w.earth]] : [])],
       W: bodies.of(o.k) ? (w.Q ?? 0) : G ? G.W : Math.min(x.fire * /* 불길은 드러난 데에만 닿는다 */ Math.min(R.A * R.part, w.open) * SIDE, TAKES * x.all),
       /* 불 쪽인 겉의 몫 */ lit: bodies.of(o.k) ? (w.Q > 0 && w.lit ? w.lit / R.A : 1) : G ? Math.max(1e-3, Math.min(1, G.lit / R.A)) : R.part,
       /* 불을 쬐는 동안은 불 쪽이 도로 안 젖는다(W/㎡). 잠정 */ warms: x.q * SIDE > 24,
@@ -164,7 +164,7 @@ export const make = (read, submit, truth, known) => {
           /* 몸에 닿은 것은 닿은 둘레가 따로 데워진다. 몸에 덮인 데로는 나가지 않고, 건너편 겉까지는 두께를 다 지난다 */ const { S, part, lat, T, rest } = from.mantle.spot(k, n.T),
             far = from.bonds.far(k),
             A = Math.max(0, lat * (n.A + S) - S);
-          /* 담긴 것이 있으면 그것이 열을 돌려 한 온도다 */ if (n.L.length === 1) split(n, part, lat, T, rest, A, (n.Ri + n.w.soil.R) / (far + n.w.soil.R));
+          /* 담긴 것이 있으면 그것이 열을 돌려 한 온도다 */ if (n.L.length === 1) split(n, part, lat, T, rest, A, (n.Ri + from.mantle.EARTH) / (far + from.mantle.EARTH));
           n.Ri = far;
         }
         /* 큰 것은 불 쪽 겉이 따로 데워진다. 속에 든 것이 있으면 그것이 열을 돌린다 */ else if (!b?.alive && o.at.worn === undefined && n.W > 0 && n.L.length === 1 && n.lit < 1) {
@@ -305,7 +305,7 @@ export const make = (read, submit, truth, known) => {
         });
         N[i].out.set(to, at);
         if (to === 'open') Object.assign(N[at], { A: S, sky: s.W + s.Q, self: s.self });
-        if (to === 'soil') N[at].E = [[S / (R + s.soil.R), s.earth]];
+        if (to === 'soil') N[at].E = [[S / (R + s.soil.R + from.mantle.EARTH), s.earth]];
       }
     }
   };

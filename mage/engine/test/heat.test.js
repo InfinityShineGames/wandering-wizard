@@ -2,8 +2,7 @@
 import test from 'node:test';
 import { yet } from './yet.js';
 import ok from 'node:assert/strict';
-import { man, rest, gulp, grip, tub, wear, pose } from './kit.js';
-import { yard, live, one } from './yard.js';
+import { man, rest, gulp, grip, tub, wear } from './kit.js';
 import { scene, ground } from './kit4.js';
 import { steady } from './skies.js';
 import { load } from '../0-land/load.js';
@@ -540,26 +539,4 @@ test('땀에 섞여 나온 기름은 그 땅에 흙이 있든 없든 살에 남�
   };
   const [bare, soil, cool] = [run({}, 38), run({ 흙: { mat: '흙', flows: 1 } }, 38), run({}, 5)];
   ok.ok(bare > 1e-4 && Math.abs(bare - soil) < 1e-9 && cool < bare / 5, `${bare} ${soil} ${cool}`);
-});
-test('땅은 닿은 때부터 데워진다. 처음에는 열을 많이 앗고 갈수록 덜 앗으며, 딴 데로 옮겨 누우면 도로 많이 앗는다. 열이 잘 가는 땅일수록 더 춥고, 몸이든 돌이든 같다', () => {
-  const lies = (x) => {
-      const Y = yard('brook', { sky: { air: { day: 10, night: 10 } }, air: { day: 10, night: 10 }, start: 21 * 3600, people: [one(1, [0, 0, 0], { body: { cold: 0 } })], first: [{ kind: '돌', at: { p: [3, 0, 3] } }] });
-      Y.truth.mats = { ...Y.truth.mats, 흙: { ...Y.truth.mats.흙, lead: Y.truth.mats.흙.lead * x } };
-      const w = live(Y, { plans: { 1: [[pose('lie', [0, 0, 0], [0, 1]), rest(3600)], [pose('stand', [1, 0, 0]), pose('lie', [1, 0, 0], [0, 1]), rest(1e6)]] } }),
-        R = (k) => w.bench.from.mantle.skin(k).soil.R,
-        me = w.k(1);
-      w.run(60);
-      const L = [R(me)],
-        s = [R(w.all('돌')[0].k)];
-      w.run(3500);
-      L.push(R(me));
-      s.push(R(w.all('돌')[0].k));
-      const cold = w.bench.from.blood.now(me).cold;
-      w.run(120);
-      return { L: [...L, R(me)], s, cold };
-    },
-    [low, now, high] = [0.1, 1, 10].map(lies);
-  ok.ok(now.L[1] > 2 * now.L[0] && now.L[2] < 1.5 * now.L[0] && now.s[1] > 1.1 * now.s[0], JSON.stringify(now));
-  /* 한 시간 뒤: √(0.5 × 1600 × 1000 ÷ 3600π) = 8.4 에 옆으로 새는 만큼을 더한 것 */ ok.ok(Math.abs(now.L[1] - 0.14) < 0.02, String(now.L[1]));
-  ok.ok(high.cold > now.cold + 2 && now.cold > low.cold + 2, JSON.stringify([low.cold, now.cold, high.cold]));
 });
