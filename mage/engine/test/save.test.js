@@ -36,7 +36,7 @@ const lives = (w) => !!w.own.bodies.read.of(w.k(0)).alive,
 const FRIEND = { home: 0, at: [-6, 0, -6], likes: { 0: 60 }, nature: { 겁: 0 }, body: { ...fine, tired: 5 } };
 test('눈앞에서 사람이 물에 잠기면 소리쳐 알리고 헤엄쳐 가 업고 나온다. 차례를 바꿔도 같다', () => {
   const w = run();
-  ok.ok(lives(w) && w.at(0)[0] < 0, String(w.at(0)));
+  ok.ok(lives(w) && !pit(w.at(0)[0], w.at(0)[2]), String(w.at(0)));
   ok.ok(why(w, 1).length && cries(w, 1) >= 1);
   same(run({ order: [1, 0] }).at(0), w.at(0));
 });
@@ -73,12 +73,12 @@ const box = (a, b, d = 250) => ((I) => brook(ground((x, z) => (I(x, z) ? -d : 0)
 test('못 업은 이도 빈손으로 돌아온다', () => {
   const w = town([{ home: 0, at: { p: [1, -0.5, 0], dir: [0, 1] }, body: { ...fine, tired: 99.85 }, kg: 190 }, { home: 0, at: [-6, 0, 0], dir: [1, 0], body: { ...fine, tired: 40 }, nature: { 인정: 0.9, 겁: 0.1 } }], [], { homes: [[-6, -6]], ground: box(-5, 7), more: knows(), force: { 0: [[rest(900)]] } });
   w.run(900);
-  ok.ok(why(w, 1).length && w.own.bodies.read.of(w.k(1)).alive && w.at(1)[0] < -4.9, String(w.at(1)));
+  ok.ok(why(w, 1).length && w.own.bodies.read.of(w.k(1)).alive && !(w.at(1)[0] > -4.9 && w.at(1)[0] < 6.9 && Math.abs(w.at(1)[2]) < 6.9), String(w.at(1)));
 });
 test('물속의 몸은 물이 받쳐 준다. 80kg도 혼자 건진다. 같은 사람을 뭍에서는 못 업는다', () => {
   const w = town([{ home: 0, mate: 1, at: { p: [3, -0.5, 0], dir: [0, 1] }, body: { ...fine, tired: 99.85 }, kg: 80 }, { home: 0, mate: 0, at: [-1.5, 0, 0], dir: [1, 0], body: fine, nature: { 인정: 0.9 } }], [], { homes: [[-6, -6]], ground: pond(250), more: knows(), force: { 0: [[rest(150)]] } });
   w.run(400);
-  ok.ok(lives(w) && w.at(0)[0] < 0, String(w.at(0)));
+  ok.ok(lives(w) && !pit(w.at(0)[0], w.at(0)[2]), String(w.at(0)));
   const dry = town([{ home: 0, at: { p: [0.6, 0, 0], pose: 'lie' }, kg: 80 }, { home: 0, at: [0, 0, 0] }], [], { homes: [[-6, -6]], force: { 0: [[rest(60)]], 1: [[{ act: { do: 'join', how: 'lay', what: { p: [0.6, 0, 0], face: 0 }, to: { back: 1 } } }, rest(30)]] } });
   dry.run(10);
   ok.equal(dry.T.of(dry.k(0)).at.back, undefined);

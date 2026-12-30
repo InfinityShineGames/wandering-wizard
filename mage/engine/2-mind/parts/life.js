@@ -71,7 +71,8 @@ export const make = (C, M, W, X) => {
         u = once1((n) => ((k) => eased(A, Object.values(bears([...lasting(q.p, pose, e0, 0, k), ...lasting(o.p, 'lie', e, k, full - k)], null, as))))(Math.min(n, full)));
       return u(0) > 0 ? [{ p: o.p, bed: o.bed, u, r: Math.max(0, ease(row(e)) - ease(row(e0))) }] : [];
     });
-    return { f, q, w, L: L.sort((a, b) => b.u(0) - a.u(0)) };
+    /* 거기까지 가는 동안은 여기서처럼 견딘다 */ const gets = (o) => o.u(walk(m, q.p, o.p));
+    return { f, q, w, L: L.sort((a, b) => gets(b) - gets(a)) };
   }));
   /* 곁의 불 같은 것이 거기 미치나 */ const at = (m, p) => sorted(m, tally(m).T).heat.reduce((s, h) => (touch(h, p) >= 0 ? s + h.t.kin + ' ' : s), ''),
     once1 = (f) => ((K) => (n) => K.get(n) ?? K.set(n, f(n)).get(n))(new Map());
