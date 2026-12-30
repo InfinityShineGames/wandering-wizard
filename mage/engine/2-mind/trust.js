@@ -152,7 +152,7 @@ export const make = (C, M, X, R) => {
     if (me.act?.do === 'force') L.set('w', 1);
     const Q0 = lain(m, me);
     for (const s of things(m)) {
-      /* 깔고 누운 것은 깔고 누운 줄 하나로만 센다(ahead 의 rates 와 같다) */ if (s.in || s.hand !== undefined || Q0.under[0] === s) continue;
+      /* 깔거나 덮은 것은 그 줄 하나로만 센다(ahead 의 rates 와 같다) */ if (s.in || s.hand !== undefined || Q0.under.includes(s) || Q0.over.includes(s)) continue;
       const g = A.gaps(s.kin),
         d = gap(s.p, p),
         far = 2 * (g.at(-1) ?? AWAY.at(-1));

@@ -249,7 +249,7 @@ export const make = (C, X, R, B) => {
   };
   /* 누운 몸에 K(덮는 것과 거기 담긴 것)를 덮으면 한 시간에 더 달라지는 것을 E 에 보탠다 */
   const atop = (m, E, K) => {
-    for (const i of K) if (reach(m, i) > 0) pull(m, i, 0, E, 1);
+    /* 덮은 것의 줄에는 그것에 닿아 있던 것이 벌써 들어 있다. 담긴 것만 더한다 */ for (const i of K.slice(1)) if (reach(m, i) > 0) pull(m, i, 0, E, 1);
     add(m, E, kept2(m, 'overat', K[0], () => later(m, 'o ' + A.same(K[0]), laidOn(m, K[0], 'over') ?? {}), 'lies'));
   };
   /* 그 데를 떠올리게 하는 것이 저 혼자 한 시간에 하는 것(수열). own 은 u · o 깔고 덮을 것, n 곁에 있을 것과 그 틈, c 입을 것, lid 덮인 데. 곁의 딴것들은 가서 따져 볼 때 센다 */
@@ -257,7 +257,7 @@ export const make = (C, X, R, B) => {
     const E = new Float64Array(keys(m).K.length);
     for (const [k, a, g] of own.split(',').map((q) => q.split(' ')))
       if (k === 'n') pull(m, +a, +g, E, 1);
-      /* 깔거나 덮은 것은 몸에 닿아 있기도 하다. 그것이 닿은 몸에 하는 것도 그것의 덕이다 */ else if ((k === 'u' || k === 'o') && (k === 'u' || pull(m, +a, 0, E, 1), 1)) add(m, E, later(m, k + ' ' + A.same(+a), laidOn(m, +a, k === 'u' ? 'under' : 'over') ?? {}));
+      /* 깔거나 덮은 줄에는 그것이 닿은 몸에 한 것이 벌써 들어 있다 */ else if (k === 'u' || k === 'o') add(m, E, later(m, k + ' ' + A.same(+a), laidOn(m, +a, k === 'u' ? 'under' : 'over') ?? {}));
       else if (k === 'd') add(m, E, later(m, 'd ' + A.same(+a) + ' ' + g, soaked(m, +a, g) ?? {}));
       else if (k === 'c') add(m, E, clad(m, +a));
     return E;
@@ -317,7 +317,7 @@ export const make = (C, X, R, B) => {
     if (pose === 'lie') {
       if (bed) on(bed.kin, 'under');
       /* 덮은 것은 몸에 닿아 있다. 있던 데에는 없다. 담긴 채 가져다 덮으면 담긴 것도 닿는다 */ for (const w of lids) {
-        for (const q of w.s ? [w, ...T.filter((c) => c.s.in && c.from === 0 && gap(c.p, w.p) < 0.05)] : [w]) by(q.kin, 0);
+        for (const q of w.s ? T.filter((c) => c.s.in && c.from === 0 && gap(c.p, w.p) < 0.05) : []) by(q.kin, 0);
         on(w.kin, 'over');
       }
     }
