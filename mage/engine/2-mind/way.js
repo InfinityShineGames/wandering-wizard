@@ -192,6 +192,7 @@ export const make = (C, M) => {
     const p = m.self.p,
       g = C.grid.map,
       D = over(m);
+    /* 남에게 업혔으면 내려선 바닥에서부터다 */ if (m.self.borne) return { p: [p[0], C.y(p[0], p[2]) ?? p[1], p[2]] };
     if (m.self.pose === 'stand' || m.self.pose === 'crawl') return { p };
     /* 사람이 서 있는 데와 방금 안 됐던 데는 뺀다 */ const full = [...M.bodies(m).filter((q) => m.t - q.t < 60).map((q) => q.p), ...m.fails.filter((f) => f.do === 'pose' && m.t - f.t < 120).map((f) => f.p)],
       /* 거기 서려다 안 됐던 데는 그만큼 먼 셈이다 */ balked = m.fails.filter((f) => f.do === 'up'),
