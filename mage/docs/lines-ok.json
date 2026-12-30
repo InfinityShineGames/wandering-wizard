@@ -52,7 +52,6 @@
 {"file":"1-world/2-from/rise.js","line":"if (!b.alive || b.asleep || g?.do !== 'pose' || b.hands.end <= time.now() - ago) return [];","why":"제 힘을 낸다. 숨이 멎었거나 잠든 살은 힘을 못 낸다는 지금의 상태와 그 몸의 세기를 읽는다","by":"D16"},
 {"file":"1-world/2-from/pushes.js","line":"if (!b.alive || b.asleep || g?.do !== 'force' || g.let || b.hands.on !== k) continue;","why":"제 힘을 낸다. 숨이 멎었거나 잠든 살은 힘을 못 낸다는 지금의 상태와 그 몸의 세기를 읽는다","by":"D16"},
 {"file":"1-world/2-from/float.js","line":"lifts = (k, dens) => ((b) => (b && fit(b) > 0 ? holdsUp(able(b, fit(b)), paddle(k), dens) : 0))(bodies.of(k)),","why":"제 힘을 낸다. 숨이 멎었거나 잠든 살은 힘을 못 낸다는 지금의 상태와 그 몸의 세기를 읽는다","by":"D16"},
-{"file":"1-world/2-from/float.js","line":"works = (k, dens = sunk.WATER) => Math.min(((b) => able(b, fit(b)))(bodies.of(k)), treads(lacks(k, dens), paddle(k), dens)),","why":"제 힘을 낸다. 숨이 멎었거나 잠든 살은 힘을 못 낸다는 지금의 상태와 그 몸의 세기를 읽는다","by":"D16"},
 {"file":"1-world/2-from/float.js","line":"const swims = (k, dens = sunk.WATER, all = 1e-9) => fit(bodies.of(k) ?? { alive: 0 }) > 0 && heads(k, dens) >= all;","why":"제 힘을 낸다. 숨이 멎었거나 잠든 살은 힘을 못 낸다는 지금의 상태와 그 몸의 세기를 읽는다","by":"D16"},
 {"file":"1-world/2-from/hold.js","line":"const lift = (who) => (FULL * able(bodies.of(who))) / 9.8;","why":"제 힘을 낸다. 숨이 멎었거나 잠든 살은 힘을 못 낸다는 지금의 상태와 그 몸의 세기를 읽는다","by":"D16"},
 {"file":"1-world/2-from/hold.js","line":"const grasp = (who) => (FULL * might(bodies.of(who))) / 9.8;","why":"제 힘을 낸다. 숨이 멎었거나 잠든 살은 힘을 못 낸다는 지금의 상태와 그 몸의 세기를 읽는다","by":"D16"},
@@ -69,7 +68,6 @@
 {"file":"2-law/slack.js","line":"for (const k of [...new Set([...(names.get('bodies.sleep') ?? []), ...(names.get('bodies.die') ?? [])])].sort((a, b) => a - b)) if (bodies.of(k) && things.of(k)) fall(k);","why":"제 힘을 낸다. 숨이 멎었거나 잠든 살은 힘을 못 낸다는 지금의 상태와 그 몸의 세기를 읽는다","by":"D16"},
 {"file":"1-world/1-own/bodies.js","line":"mend(k, { wounds, ...(b.alive ? { sick: cl(b.sick + Math.max(0, ill(wounds) - ill(b.wounds))) } : {}), ...(b.alive && pain > 0 ? { felt: [...b.felt.filter((o) => o.what !== 'pain'), { what: 'pain', where, n: Math.round(pain * 10) / 10 }] } : {}) });","why":"숨 쉬고 태우고 느끼는 것은 살아 있는 동안에만 난다. 그 몸의 지금 상태이고 숨진 몸은 딴 물건과 같이 센다","by":"D16"},
 {"file":"1-world/2-from/feels.js","line":"const stir = (k, now) => ((b) => stirs({ ...(b.asleep ? {} : b.told), ...of(k), hurt: throbs(b), ...now,  pain: 0 }, sites(b)))(bodies.of(k)),","why":"숨 쉬고 태우고 느끼는 것은 살아 있는 동안에만 난다. 그 몸의 지금 상태이고 숨진 몸은 딴 물건과 같이 센다","by":"D16"},
-{"file":"1-world/2-from/room.js","line":"...bodies.all().filter((b) => b.alive).map((b) => ({ p: things.at(b.k, t).p, W: b.warm * (1 - LUNG), burns: b.warm })),","why":"숨 쉬고 태우고 느끼는 것은 살아 있는 동안에만 난다. 그 몸의 지금 상태이고 숨진 몸은 딴 물건과 같이 센다","by":"D16"},
 {"file":"2-law/breath.js","line":"if (!b.alive) continue;","why":"숨 쉬고 태우고 느끼는 것은 살아 있는 동안에만 난다. 그 몸의 지금 상태이고 숨진 몸은 딴 물건과 같이 센다","by":"D16"},
 {"file":"2-law/chill.js","line":"if (!b.alive) continue;","why":"숨 쉬고 태우고 느끼는 것은 살아 있는 동안에만 난다. 그 몸의 지금 상태이고 숨진 몸은 딴 물건과 같이 센다","by":"D16"},
 {"file":"2-law/live.js","line":"if (!b.alive) continue;","why":"숨 쉬고 태우고 느끼는 것은 살아 있는 동안에만 난다. 그 몸의 지금 상태이고 숨진 몸은 딴 물건과 같이 센다","by":"D16"},
@@ -114,7 +112,6 @@
 {"file":"2-mind/trust.js","line":"o = w && (w.hand === undefined ? m.felt?.at && { ...m.felt.at, like: w.like } : w.in ? m.felt?.hands[w.hand]?.in?.find((c) => c.like === w.in) : m.felt?.hands[w.hand]),","why":"방금 쥐거나 놓거나 가리킨 바로 그 물건을 다시 찾는다. 어느 이름이든 같은 눈이 준 것끼리 맞춘다","by":"D16"},
 {"file":"2-mind/trust.js","line":"const has = (q, w) => every(q).some((s) => s.like === w.like && s.hand === undefined && gap(s.p, w.p) < HERE);","why":"방금 쥐거나 놓거나 가리킨 바로 그 물건을 다시 찾는다. 어느 이름이든 같은 눈이 준 것끼리 맞춘다","by":"D16"},
 {"file":"2-mind/parts/life.js","line":"if (g.how === 'grip' && g.what?.p) hands = [...hands, ...things(m).filter((s) => s.like === g.what.like && s.hand === undefined && !s.in && gap(s.p, g.what.p) < 0.3).slice(0, 1).map((s) => ({ ...s.look, like: s.like, n: 1 }))];","why":"방금 쥐거나 놓거나 가리킨 바로 그 물건을 다시 찾는다. 어느 이름이든 같은 눈이 준 것끼리 맞춘다","by":"D16"},
-{"file":"2-mind/ahead.js","line":"for (const pose of ['stand', 'sit', 'lie']) L.push({ p: [x, y, z], pose, own: '', min: walk(m, from, [x, y, z]), ...(w !== null && !laidOn(m, w, 'under') ? { odd: 'u ' + A.same(w) } : {}) });","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
 {"file":"2-mind/memory.js","line":"const sunk = v.felt.some((f) => f.what === 'press') && (v.self.hands.length || (v.self.back ?? []).length) && v.did.some((d) => d.do === 'pose' && d.act.pose === 'stand' && d.no);","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
 {"file":"2-mind/memory.js","line":"const own = (d) => !d.moved && ((v.self.pose !== 'stand' && v.self.pose !== 'crawl') || m.fails.some((f) => f.do === 'haul' && f.t >= v.t - d.sec - 1));","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
 {"file":"2-mind/memory.js","line":"if (g.do === 'pose' && g.pose !== v.self.pose && !d.cut && !(sunk && g.pose === 'stand')) balk({ do: g.pose === 'stand' ? 'up' : 'pose', p: g.at ?? v.self.p });","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
@@ -126,5 +123,6 @@
 {"file":"2-mind/trust.js","line":"for (const pose of ['stand', 'sit', 'lie']) for (const i of A.skies.keys()) for (const [g, v] of Object.entries(A.bare(pose, i))) IDLE[g] = [Math.max(IDLE[g]?.[0] ?? 0, v), Math.max(IDLE[g]?.[1] ?? 0, -v)];","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
 {"file":"2-mind/way.js","line":"if (m.self.pose === 'stand' || m.self.pose === 'crawl') return { p };","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
 {"file":"2-mind/way.js","line":"pinned: (m) => m.self.pose !== 'stand' && m.self.pose !== 'crawl' && !start(m).off,","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
-{"file":"2-mind/parts/yield.js","line":"up = m.self.pose === 'stand',","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"}
+{"file":"2-mind/parts/yield.js","line":"up = m.self.pose === 'stand',","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
+{"file":"1-world/2-from/room.js","line":"...bodies.all().filter((b) => b.alive).map((b) => ({ p: things.mid(b.k, t), W: b.warm * (1 - LUNG), burns: b.warm })),","why":"숨 쉬고 태우는 것은 살아 있는 동안에만 난다. 그 몸의 지금 상태이고, 이번에 바뀐 것은 온기가 나는 자리(발밑 → 몸 가운데)뿐이다","by":"many12"}
 ]
