@@ -108,7 +108,7 @@ export const make = ({ things, joins, bodies, known, truth }) => {
       things.boxes(q.k, t).forEach((b, i) => {
         const x = { k: q.k, b, fill: P[i]?.fill ?? all };
         near.push(x);
-        /* 얹힌 것은 제 늘어지는 길이(hang)만큼 밖으로 나가면 옆으로 늘어진다 */ if (Math.abs(b.c[1] - b.e[1] - own.hi[1]) < 0.05) drape.push({ ...x, hang: droops(mat(q), 2 * Math.min(...b.h), q.s) });
+        /* 얹힌 것은 제 늘어지는 길이(hang)만큼 밖으로 나가면 옆으로 늘어진다. 자리가 바뀔 때만 다시 세는 값이라 젖거나 썩은 만큼은 안 읽는다: 읽으면 저장해 이은 세계와 갈린다 */ if (Math.abs(b.c[1] - b.e[1] - own.hi[1]) < 0.05) drape.push({ ...x, hang: droops(mat(q), 2 * Math.min(...b.h)) });
       });
     }
     /* 번호가 아니라 자리의 차례로 센다 */ const placed = (x, y) => x.b.c[0] - y.b.c[0] || x.b.c[2] - y.b.c[2] || x.b.c[1] - y.b.c[1] || x.b.h[0] - y.b.h[0] || x.b.h[1] - y.b.h[1] || x.fill - y.fill;
