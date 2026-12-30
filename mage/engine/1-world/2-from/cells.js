@@ -396,6 +396,11 @@ export const make = ({ ground, between, bodies, pass }) => {
         { c, n } = under(p);
       return v ? { v, w: 1 } : (n < 0 && !COL.has(c) && p[1] - ground.y(p[0], p[2]) < (YARD.get(c)?.v.H ?? 0) && YARD.get(c)) || null;
     },
+    // 그 점 바로 위가 정말 덮였나. 땅의 칸보다 작은 상자의 바깥 겉은 같은 칸에 들어도 상자 속이 아니다
+    roofed: (p) => {
+      const h = p[1] - ground.y(p[0], p[2]);
+      return fresh(), above(OVER.get(ground.cellOf(p[0], p[2])) ?? [], p[0], p[2]).S.some((q) => h > q.lo - 0.01 && h < q.hi + 0.01);
+    },
     // 이것이 어느 칸을 둘러싸거나 그 바닥에 깔렸나
     rims: (k) => (fresh(), RIM.has(k)),
     named: (k) => (fresh(), BY.get(k) ?? null),

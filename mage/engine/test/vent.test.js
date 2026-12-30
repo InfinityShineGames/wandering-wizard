@@ -182,6 +182,7 @@ test('볕에 데워진 벽은 속의 공기를 데운다. 벽이 열 배 두꺼�
     top = (L) => Math.max(...L.map((x) => x[0]));
   const [thin, one, thick, dim] = [by(0.002), by(0.02), by(0.19), by(0.02, 1)];
   ok.ok(top(thin) > 25 && top(one) > 25 && top(thick) < top(one) - 3 && top(dim) < top(one) - 5, String([thin, one, thick, dim].map(top)));
+  /* 통의 바깥 겉은 바깥 공기에 식는다. 땅의 칸 넷에 걸쳐 놓아도 볕에 60도를 안 넘는다 */ ok.ok(top(one) < 60, String(top(one)));
   for (const L of [thin, one, thick]) for (const [T, has] of L) ok.ok(has < 1.05 * steamy(T), String(L));
 });
 test('막힌 상자에 달군 돌과 물그릇을 두면 김은 있던 물을 안 넘고, 공기는 돌보다 안 뜨겁고, 열은 저절로 안 는다. 돌이 뜨거울수록, 상자가 작을수록 김이 세게 누른다. 물이 많으면 천천히 데워져 덜 누른다', () => {

@@ -269,5 +269,5 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
       over = out + damp * STEAM * T - PRESS;
     return { most: (PRESS - out) / STEAM / T, Q: over > 0 ? 0.6 * holes(v) * Math.sqrt((2000 * over * STEAM * T) / PRESS) : 0 };
   };
-  return { at, air, o2, has, fills, boils, pushes, warms, keeps, drafts, flows, holds, rims: cells.rims, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
+  return { at, air, o2, has, fills, boils, pushes, warms, keeps, drafts, flows, holds, /* 겉 바로 앞의 공기. 덮이지 않은 데는 칸의 이름이 같아도 바깥이다 */ facing: (p, t) => (flows(p, t).w < 1 || cells.roofed(p) ? at(p, t) : sky.air(t)), rims: cells.rims, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
 };
