@@ -271,6 +271,7 @@ export const make = (C, M, W, X) => {
       /* 거기 있으면 풀릴 것이 다 풀리기까지(분) */ whole1 = ({ o, s, e }) => (o.pose === 'lie' && sleeps(s) >= 1 ? sleeps(s) : o.odd ? 30 : Math.min(DAY / 4, Math.max(0, ...F.filter((g) => e[g] < 0 && G[g] > 0).map((g) => (G[g] + (R0[g] ?? 0) * (o.min + (o.wait ?? 0))) / -e[g]))) || 30),
       /* 거기 n 분 있는 동안 여기보다 마음이 안 놓이는 만큼. 깨어 있는 동안만이다 */ awake = ({ o, s }, n) => (o.p === p ? 0 : uneasy(m, o.p, o.pose === 'lie' && sleeps(s) >= 1 ? Math.min(n, X.dread.FALLS) : n)),
       /* 거기 most 분까지 있어 보면. 다 풀릴 때까지면(Infinity) 한 번만 센다 */ dwells = new Map(),
+      /* 거기 간 몸은 그 뒤에도 거기 있다 */ stays = ({ o, e }) => (at, n) => lasting(o.p, o.pose, e, at, n),
       dwell = (q, most) => {
         if (most === Infinity && dwells.has(q)) return dwells.get(q);
         const { o, s, e } = q,
@@ -382,7 +383,7 @@ export const make = (C, M, W, X) => {
       }
       if (!best) continue;
       const { o, e, g } = best;
-      x.need(g, { ...mark(best.nu), tell: () => P.stay(m, best), ...trip(o), D: best.D, win: best.win, mark: best.mark, uses: [o.wrap?.s, o.make?.a.s, o.make?.b.s].filter(Boolean), loss: ((slow) => (t) => slow(t) + (best.luck * t) / ahead + (Math.max(0, -best.eerie) * Math.min(t, best.long)) / best.long)(late((at) => [...lasting(p, 'stand', R0, at, best.go), ...lasting(o.p, o.pose, e, at + best.go, best.long)], null)), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, shifts(o) ? { ...o, shift: 1 } : o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
+      x.need(g, { ...mark(best.nu), tell: () => P.stay(m, best), ...trip(o), D: best.D, win: best.win, mark: best.mark, uses: [o.wrap?.s, o.make?.a.s, o.make?.b.s].filter(Boolean), loss: ((slow) => (t) => slow(t) + (best.luck * t) / ahead + (Math.max(0, -best.eerie) * Math.min(t, best.long)) / best.long)(late((at) => [...lasting(p, 'stand', R0, at, best.go), ...lasting(o.p, o.pose, e, at + best.go, best.long)], null, stays(best))), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, shifts(o) ? { ...o, shift: 1 } : o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
     x.due(n);

@@ -80,7 +80,9 @@ export const make = (C, X, R, B) => {
       /* 이대로 두면 몇 분 뒤에 그 보람이 없어지나 */ till = (s) => {
         /* 흐르는 물가는 마르지 않고, 새지 않더라는 것에 담긴 것은 그대로 있다 */ if (s.shore || s.in) return Infinity;
         const u = lid(s),
-          own = Math.max(0, A.ends(s.kin, sky(m, s.p)[0][0]) - (m.t - s.was) / 60);
+          e = A.ends(s.kin, sky(m, s.p)[0][0]),
+          /* 그 모습으로 있는 것을 본 만큼 */ saw = (s.t - s.was) / 60,
+          /* 끝날 때가 지났는데 아직 그대로인 것을 봤으면 끝난 것이 아니라 더 가는 것이다. 여태 간 만큼은 더 갈 줄로 여긴다(덮인 것과 같다) */ own = Math.max(0, (saw < e ? e : 2 * saw) - (m.t - s.was) / 60);
         return u && own + age(u.s) >= 0 ? Math.max(0, u.keep - age(u.s)) : own;
       },
       rows = (s) => {
