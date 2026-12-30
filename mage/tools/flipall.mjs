@@ -1,6 +1,7 @@
 // 뒤집어 찾는다(사용자 2026-12-30 15:57). reads.mjs 가 찾은 어긴 자리마다 그 표시만, 그 자리에서만 뒤집어 돌려주고 시험의 작은 장면들을 다시 산다. 끝이 달라지면 그 표시가 결과를 정하는 것이다
-//   node tools/flipall.mjs [--scenes 6] [--part 1/4]      run/flips.json 에 적고 많이 달라지는 차례로 보인다. 자리마다 그것을 읽는 장면을 이만큼까지
+//   node tools/flipall.mjs [--scenes 5] [--part 1/4]      run/flips.json 에 적고 많이 달라지는 차례로 보인다. 자리마다 그것을 읽는 장면을 이만큼까지
 //   node tools/flipall.mjs size [--part 1/4]              재질의 수(튼튼함 · 무게 · 뻣뻣함 · 열)를 열 배와 십분의 일로 바꿔도 끝이 하나도 안 달라지는 장면. 숫자나 순서로 박은 데의 후보다. run/sizes.json
+//     --sec 150   이만큼(초)만 돌고 선다. 같은 줄을 다시 부르면 남은 것부터 잇는다. 나눠 돈 것은 run/flips-<조각>.json 에 쌓이고 show 가 모아 보인다
 //   node tools/flipall.mjs show [size]                     앞에 적은 것을 다시 보인다
 // 뒤집는 법: 달림 · 걸림 · 몸인가는 있던 것을 없다고, 흐름 · 묽음 · 산 것인지는 반대로, 자세는 누움 ↔ 섬, 이름은 비교에서만 다른 이름으로. 없던 달림을 지어 주지는 않는다(무엇에 달렸는지 지어내야 한다)
 // 끝: 물건마다 이름 · 양 · 자리(5cm) · 어디에 있나 · 젖음 · 온도(10도) · 타나, 몸마다 산 것인지 · 자세 · 느낌 · 상처. 시험의 단언이 떨어지는 것도 달라진 것으로 친다
@@ -30,7 +31,14 @@ const show = (R) => {
   console.log(`뒤집어 본 자리 ${O.length} · 끝이 달라진 자리 ${O.filter((r) => r.changed).length} · 안 달라진 자리 ${O.filter((r) => !r.changed).length} · 뒤집을 장면이 없던 자리 ${R.filter((r) => !r.n).length}`);
   for (const r of O.filter((r) => r.changed)) console.log(`  ${r.id}  장면 ${r.changed}/${r.n}, 달라진 물건과 몸 ${r.lines}${r.fell ? `, 섬 ${r.fell}` : ''}  ${r.line.slice(0, 100)}`);
 };
-if (A[0] === 'show') show(J(FILE));
+const [p, of] = opt('--part', '1/1').split('/').map(Number),
+  mine = FILE.replace('.json', `-${p}.json`);
+if (A[0] === 'show') {
+  const D = new URL('run/', ROOT),
+    R = fs.readdirSync(D).filter((f) => f.startsWith(FILE.replace('.json', '-'))).flatMap((f) => J(f));
+  fs.writeFileSync(new URL(FILE, D), JSON.stringify(R));
+  show(R);
+}
 else if (A[0] === 'work') {
   /* 아이: 일감을 받아 하나마다 한 줄씩 낸다 */ const tap = await import('./tap.mjs'),
     todo = JSON.parse(fs.readFileSync(0, 'utf8')),
@@ -118,44 +126,47 @@ else if (A[0] === 'work') {
 } else {
   const { guilty } = await import('./reads.mjs'),
     R = J('reads.json'),
-    [p, of] = opt('--part', '1/1').split('/').map(Number),
-    S = R.scenes.filter((s) => !s.bad && s.ms < 6000).sort((a, b) => a.ms - b.ms);
+    S = R.scenes.filter((s) => !s.bad && s.ms < 4000).sort((a, b) => a.ms - b.ms);
   let todo = size
     ? S.map((s) => ({ scene: name(s) }))
     : guilty(R.sites)
         .filter((q) => !q.ok && !(q.use !== '비교' && ['kind', 'like'].includes(q.key)))
         .map((q) => {
           const seen = {},
-            /* 파일마다 하나씩 먼저 */ L = S.filter((s) => s.sites.includes(id(q))).map((s) => [(seen[s.file] = (seen[s.file] ?? 0) + 1), s]).sort((a, b) => a[0] - b[0]).slice(0, +opt('--scenes', 6)).map(([, s]) => name(s));
+            /* 파일마다 하나씩 먼저 */ L = S.filter((s) => s.sites.includes(id(q))).map((s) => [(seen[s.file] = (seen[s.file] ?? 0) + 1), s]).sort((a, b) => a[0] - b[0]).slice(0, +opt('--scenes', 5)).map(([, s]) => name(s));
           return { id: id(q), line: q.line, scenes: L };
         });
-  todo = todo.map((q, i) => ({ ...q, i })).filter((q) => q.i % of === p - 1);
-  /* 같은 장면을 쓰는 것끼리 */ const DONE = [];
-  console.error(`일감 ${todo.length}`);
-  while (todo.length) {
+  const DONE = fs.existsSync(new URL('run/' + mine, ROOT)) ? J(mine) : [],
+    had = new Set(DONE.map((r) => r.i)),
+    end = Date.now() + 1000 * opt('--sec', 1e9);
+  /* 같은 장면을 쓰는 것끼리 잇댄다 */ todo = todo.map((q, i) => ({ ...q, i })).filter((q) => q.i % of === p - 1 && !had.has(q.i)).sort((a, b) => ((a.scenes?.[0] ?? '') < (b.scenes?.[0] ?? '') ? -1 : 1));
+  while (todo.length && Date.now() < end) {
     const left = await new Promise((go) => {
       const c = spawn(process.execPath, [fileURLToPath(import.meta.url), 'work', ...(size ? ['size'] : [])], { stdio: ['pipe', 'pipe', 'ignore'] });
       let buf = '',
         n = 0,
         timer;
-      const beat = () => (clearTimeout(timer), (timer = setTimeout(() => c.kill('SIGKILL'), HUSH)));
+      let late = 0;
+      const beat = () => (clearTimeout(timer), (timer = setTimeout(() => c.kill('SIGKILL'), HUSH))),
+        stop = setTimeout(() => ((late = 1), c.kill('SIGKILL')), Math.max(1, end - Date.now()) > 2 ** 31 - 1 ? 2 ** 31 - 1 : Math.max(1, end - Date.now()));
       beat();
       c.stdin.end(JSON.stringify(todo));
       c.stdout.on('data', (d) => {
         beat();
         buf += d;
         for (let k; (k = buf.indexOf('\n')) >= 0; buf = buf.slice(k + 1)) DONE.push(JSON.parse(buf.slice(0, k))), n++;
-        fs.writeFileSync(new URL('run/' + FILE, ROOT), JSON.stringify(DONE));
-        if (n % 20 === 0) console.error(`${DONE.length} / ${DONE.length + todo.length - n}`);
+        fs.writeFileSync(new URL('run/' + mine, ROOT), JSON.stringify(DONE));
       });
       c.on('close', () => {
         clearTimeout(timer);
+        clearTimeout(stop);
+        if (n < todo.length && late) return go([]);
         if (n < todo.length) DONE.push(size ? { i: todo[n].i, scene: todo[n].scene, off: 1 } : { i: todo[n].i, id: todo[n].id, line: todo[n].line, n: 1, changed: 1, lines: 0, fell: 1, hung: 1, in: [] });
         go(todo.slice(n + 1));
       });
     });
     todo = left;
   }
-  fs.writeFileSync(new URL('run/' + FILE, ROOT), JSON.stringify(DONE));
-  show(DONE);
+  fs.writeFileSync(new URL('run/' + mine, ROOT), JSON.stringify(DONE));
+  console.log(`${p}/${of} 조각: ${DONE.length}개 돌림${todo.length ? '. 덜 끝났으면 같은 줄을 다시 부른다' : ''}`);
 }
