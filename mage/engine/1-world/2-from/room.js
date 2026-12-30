@@ -3,6 +3,7 @@
 import { between } from '../../0-kernel/sight.js';
 import { canopy, chord, depth, sum } from '../../0-kernel/heat.js';
 import { vapor } from '../../0-kernel/dry.js';
+import { AIR as PRESS, dewy } from '../../0-kernel/steam.js';
 import { O2 } from '../../0-kernel/body.js';
 import { LUNG } from '../../0-kernel/toil.js';
 import { RAYS } from './burn.js';
@@ -161,7 +162,7 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
     return { v: off ? m.v : null, w: off ? 1 : 0, u: off ? u : -u, dir: m.dir };
   };
   // 벽이 없는 만큼은 지붕 밑에 뜬 켜만 덥다(0-kernel/heat 의 canopy). 그 밑은 바깥 공기가 드나든다
-  const layer = (v, t) => canopy({ W: sum(given(v, t)), H: v.H, rim: v.side / v.H });
+  const layer = (v, t) => canopy({ W: sum(given(v, t).map((x) => x.W)), H: v.H, rim: v.side / v.H });
   const at = (p, t) =>
     (({ v, w }) => {
       const sun = sky.air(t);
@@ -174,7 +175,7 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
   // 공기를 데우고 산소를 쓰는 것들 [{ p, W 공기를 데우는 힘, burns 산소를 쓰는 힘 }]
   const warms = (t) => [
     /* 빛으로 나가는 몫은 벽과 몸이 바로 받는다. 나머지가 공기를 데운다 */ ...burn.fires().map((f) => ({ p: f.p, W: (1 - RAYS) * f.W, burns: f.W })),
-    ...burn.hots().map((f) => ({ p: f.p, W: (1 - RAYS) * 2 * f.P, burns: 0 })),
+    ...burn.hots().map((f) => ({ p: f.p, W: (1 - RAYS) * 2 * f.P, burns: 0, T: things.of(f.k).s.heat })),
     ...bodies.all().filter((b) => b.alive).map((b) => ({ p: things.mid(b.k, t), W: b.warm * (1 - LUNG), burns: b.warm })),
   ];
   // 칸 v 로 드나드는 공기(㎥/s) { out 바깥과, D 이웃한 칸과 [[이름, 빠르기]] }
@@ -184,8 +185,8 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
   };
   // k 가 그 칸이거나 그 속에 든 칸인가: 속에서 난 열은 끝내 품은 칸으로 나온다
   const within = (u, v) => !!u && (u === v || within(u.up === null ? null : cells.named(u.up), v));
-  // 그 칸에서 난 것이 공기를 데우는 힘들(W)
-  const given = (v, t) => warms(t).map((x) => ((q) => (q && within(q.v, v) ? x.W * q.w : 0))(keeps(x.p))).filter((x) => x);
+  // 그 칸에서 난 것이 공기를 데우는 힘들 [{ W 바깥 공기에 내줄 힘, T 제 온도. 타거나 산 것은 없다 }]
+  const given = (v, t) => warms(t).flatMap((x) => ((q) => (q && within(q.v, v) && x.W * q.w ? [{ W: x.W * q.w, T: x.T }] : []))(keeps(x.p)));
   const reckon = (v, t) => {
     const sun = sky.air(t),
       over = v.up === null ? null : heat(cells.named(v.up), t),
@@ -201,7 +202,9 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
         /* 적힌 온도는 반 시간에 열이 스미는 켜의 것이다. 안팎의 켜 사이에 남은 두께만 출렁임을 삼킨다 */ x = Math.max(0, th / depth(m.lead, m.dens, m.c) - 2) / DAY;
       /* 벽은 제 지금 온도로 속의 공기를 데우거나 식힌다. 두꺼운 벽은 겉의 출렁임을 삼키고, 안에서 난 열도 그 깊이까지만 스민다 */ S.push(up ? [A / (IN + (th / m.lead + OUT) / (1 + x)), over] : [A / (IN + th / m.lead / 2 / (1 + x)), mean + (o.s.heat - mean) / (1 + x + (x * x) / 2 + (x * x * x) / 6)]);
     }
-    const W = given(v, t),
+    /* 달궈진 것은 공기가 저보다 덜 더운 만큼만 준다: 공기가 저만큼 더우면 안 준다 */ const F = given(v, t);
+    for (const { W, T } of F) if (T > sun) S.push([W / (T - sun), T]);
+    const W = F.filter((x) => x.T === undefined).map((x) => x.W),
       num = sum([...W, ...S.map(([g, T]) => g * (T - out))]),
       all = sum(S.map((x) => x[0])),
       blow = vents(v, door);
@@ -248,5 +251,23 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
     if (!AT.D.has(v.k)) AT.D.set(v.k, ((q) => q.out + sum(q.D.map((x) => x[1])))(drafts(v, t)));
     return ((STEAM * (T + 273) * w * sec) / (v.V + sec * AT.D.get(v.k))) * Math.max(1, shared(v, t) / Math.max(1e-9, damps(things.of(k))));
   };
-  return { at, air, o2, has, fills, warms, keeps, drafts, flows, holds, rims: cells.rims, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
+  // 칸 v 의 바람이 지날 만큼 트인 넓이(㎡). 번져서만 새는 결은 안 친다
+  const holes = (v) => v.gap + sum(v.D.map((x) => x[1])) + sum(v.L.map(({ k, th, fill, A }) => (([pass, path]) => (path ? 0 : A * pass))(cloak.airs(things.of(k), fill, th))));
+  // 거기서 물 kg 이 sec 초에 다 김이 되면 끓는 온도(도). 트인 데로 김이 밀려 나가는 데 드는 누름만큼 높고, 트인 데가 없으면 그 김이 다 고인 누름만큼 높다
+  const boils = (p, kg, sec, t) => {
+    const { v, w } = flows(p, t);
+    if (!v || w < 1 || !(kg > 0)) return 100;
+    const all = vapor(sky.air(t), sky.dew(t)) + (((holds(p, t)?.damp ?? 0) + kg / v.V) * STEAM * (heat(v, t) + 273)),
+      G = holes(v),
+      u = G > 0 ? (kg * STEAM * 373) / PRESS / sec / (0.6 * G) : Infinity;
+    return Math.max(100, dewy(PRESS + Math.min(all, (0.3 * u * u) / 1000)));
+  };
+  // 칸 v 의 김이 둘레의 공기보다 세게 누르면 그만큼 트인 데로 밀려 나간다 { most 둘레와 비기는 김(kg/㎥, 바깥보다 더 든 만큼), Q 그때 나가는 공기(㎥/s) }. damp 지금 든 만큼
+  const pushes = (v, damp, t) => {
+    const T = heat(v, t) + 273,
+      out = vapor(sky.air(t), sky.dew(t)),
+      over = out + damp * STEAM * T - PRESS;
+    return { most: (PRESS - out) / STEAM / T, Q: over > 0 ? 0.6 * holes(v) * Math.sqrt((2000 * over * STEAM * T) / PRESS) : 0 };
+  };
+  return { at, air, o2, has, fills, boils, pushes, warms, keeps, drafts, flows, holds, rims: cells.rims, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
 };

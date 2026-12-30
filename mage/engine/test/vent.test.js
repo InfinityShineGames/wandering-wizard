@@ -184,3 +184,40 @@ test('볕에 데워진 벽은 속의 공기를 데운다. 벽이 열 배 두꺼�
   ok.ok(top(thin) > 25 && top(one) > 25 && top(thick) < top(one) - 3 && top(dim) < top(one) - 5, String([thin, one, thick, dim].map(top)));
   for (const L of [thin, one, thick]) for (const [T, has] of L) ok.ok(has < 1.05 * steamy(T), String(L));
 });
+test('막힌 상자에 달군 돌과 물그릇을 두면 김은 있던 물을 안 넘고, 공기는 돌보다 안 뜨겁고, 열은 저절로 안 는다. 돌이 뜨거울수록, 상자가 작을수록 김이 세게 누른다. 물이 많으면 천천히 데워져 덜 누른다', () => {
+  const run = (hot, kg, litre, open = 0) => {
+      const s = Math.cbrt(litre / 1000) / 2,
+        K = { 옆x: box('돌', [s + 0.02, s, 0.01]), 옆z: box('돌', [0.01, s, s]), 뚜껑: box('돌', [s + 0.02, 0.01, s + 0.02]), 돌멩: box('돌', [0.025, 0.05, 0.07]), 종지: { mat: '돌', parts: tub([0.053, 0.055, 0.053], 0.003) } },
+        L = [['옆x', 0, 0, -s - 0.01], ['옆x', 0, 0, s + 0.01], ['옆z', -s - 0.01, 0, 0], ...(open ? [] : [['옆z', s + 0.01, 0, 0]]), ['뚜껑', 0, 2 * s, 0], ['돌멩', 0.056, 0, 0], ['종지', -0.026, 0, 0]].map(([kind, ...p]) => ({ kind, at: { p: [p[0] + 0.25, p[1], p[2] + 0.25] }, ...(kind === '돌멩' ? { s: { heat: hot, core: hot } } : {}) })),
+        first = [...L, { kind: '물', n: kg, at: { in: L.length - 1 } }],
+        w = scene(first.map(({ s, ...o }) => o), { sky: { air: { day: 15, night: 15 }, wind: 0.2, cover: 1, damp: 0.6 }, more: { kinds: K, top: { first } } }),
+        T = w.own.things.read,
+        p = [0.25, 1.8 * s, 0.25],
+        R = w.bench.from.room,
+        now = w.own.time.read.now,
+        water = () => T.all().filter((o) => o.kind === '물').reduce((a, o) => a + o.n, 0),
+        most = () => Math.max(15, ...T.all().map((o) => Math.max(o.s.heat, o.s.core ?? 0))),
+        V = R.cell(p)?.V;
+      let top = 0,
+        air = 0;
+      for (let i = 0; i < 20; i++) {
+        const had = most();
+        w.run(60);
+        const has = R.has(p, now()),
+          at = R.at(p, now()),
+          say = JSON.stringify([hot, kg, litre, i, has, at, most(), water(), V]);
+        ok.ok(at <= had + 0.5 && most() <= had + 0.5, '공기나 물건이 저를 데우는 것보다 뜨겁다 ' + say);
+        ok.ok(((has - 1.1) * V) / 0.4615 / (at + 273) <= kg - water() + 1e-4, '김이 준 물보다 많다 ' + say);
+        top = Math.max(top, has);
+        air = Math.max(air, at);
+      }
+      return { top, air };
+    },
+    M = [100, 300, 800].map((hot) => [0.01, 0.1, 1].map((kg) => [5, 100].map((L) => run(hot, kg, L)))),
+    say = JSON.stringify(M);
+  for (const i of [0, 1, 2]) for (const j of [0, 1]) ok.ok(!i || M[i][1][j].top > M[i - 1][1][j].top, '돌 ' + say);
+  ok.ok(M[2][1][0].top > M[2][1][1].top && M[2][0][0].top > M[2][2][0].top, '상자와 물 ' + say);
+  /* 짝: 한 쪽을 트면 둘레의 공기보다 세게 못 누른다 */ const wide = run(800, 0.1, 5, 1);
+  ok.ok(wide.top < 102 && wide.air < M[2][1][0].air, JSON.stringify(wide));
+  if (process.env.SAY) console.log(M.map((A) => A.map((B) => B.map((x) => x.top.toFixed(1) + '/' + x.air.toFixed(0)).join(' ')).join(' | ')).join('\n'), wide);
+});
