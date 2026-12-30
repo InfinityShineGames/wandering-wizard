@@ -592,18 +592,21 @@ index cc5dbbb3..48fa1b76 100644
 +  return { at, air, o2, has, warms, keeps, drafts, flows, holds, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
  };
 diff --git a/mage/engine/2-law/fall.js b/mage/engine/2-law/fall.js
-index f2281673..475e66b4 100644
+index f2281673..e644bd4a 100644
 --- a/mage/engine/2-law/fall.js
 +++ b/mage/engine/2-law/fall.js
-@@ -2,7 +2,7 @@
+@@ -2,9 +2,9 @@
  // 굳은 것은 초마다 굳은 몸의 계산을 한 번 돌린다. 그 초에 사람이 어디로 비켰는지를 알고 돌리므로, 비킨 사람은 맞지 않는다. 흐르는 것과 몸은 곧게 내려온다
  import { boxOf, facing, spin, moved as lay } from '../0-kernel/shape.js';
  import { flow, placeOf } from '../0-kernel/tumble.js';
 -import { plunge, legs, lowOf } from '../0-kernel/harm.js';
 +import { plunge, legs, lowOf, reaches, partAt } from '../0-kernel/harm.js';
  export const needs = {
-   read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.flex', 'from.touches', 'from.named', 'from.edge', 'from.up'],
+-  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.flex', 'from.touches', 'from.named', 'from.edge', 'from.up'],
++  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.hard', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.flex', 'from.touches', 'from.named', 'from.edge', 'from.up'],
    submit: ['things.move', 'things.shape', 'things.lose', 'joins.untie', 'news.put', 'blows.put'],
+   on: ['things.place', 'joins', 'ground'],
+ };
 @@ -47,14 +47,33 @@ export const make = (read, submit, truth, known) => {
        low = lowOf(rod, b.tall);
      return { up, low, bent: b.alive && !b.asleep ? legs(b, up, low) : 0 };
