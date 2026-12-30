@@ -62,20 +62,18 @@ export const make = (C, M, W, X) => {
       full = SPAN / 60,
       A = Object.values(bears(lasting(q.p, pose, e0, 0, full), null, as)),
       N = new Map();
-    for (const s of spots(m, T, q.p, 0)) {
-      const o = { ...s };
+    /* 몸이 다 물 밖에 나오는 데와, 거기 못 오르면 물가라도 */ for (const s of spots(m, T, q.p, 0)) for (const o of s.bed ? [s] : ((p) => (p === s.p ? [s] : [{ ...s, p }, { ...s, half: 1 }]))(clear(m, q.p, s.p))) {
       if (o.pose !== 'lie' || o.wrap || o.make || o.extra || o.wait) continue;
-      if (!o.bed) o.p = clear(m, q.p, o.p);
-      const k = o.own + ' ' + at(m, o.p);
+      const k = o.own + ' ' + at(m, o.p) + (o.half ?? '');
       if (!N.has(k) || o.min < N.get(k).min) N.set(k, o);
     }
     const L = [...N.values()].flatMap((o) => {
       const e = per(o.p, 'lie', { bed: o.bed }),
         u = once1((n) => ((k) => eased(A, Object.values(bears([...lasting(q.p, pose, e0, 0, k), ...lasting(o.p, 'lie', e, k, full - k)], null, as))))(Math.min(n, full)));
-      return u(0) > 0 ? [{ p: o.p, bed: o.bed, u, r: Math.max(0, ease(row(e)) - ease(row(e0))) }] : [];
+      return u(0) > 0 ? [{ p: o.p, bed: o.bed, half: o.half ?? 0, u, r: Math.max(0, ease(row(e)) - ease(row(e0))) }] : [];
     });
     /* 거기까지 가는 동안은 여기서처럼 견딘다 */ const gets = (o) => o.u(walk(m, q.p, o.p));
-    return { f, q, w, L: L.sort((a, b) => gets(b) - gets(a)) };
+    return { f, q, w, L: L.sort((a, b) => a.half - b.half || gets(b) - gets(a)) };
   }));
   /* 누운 몸은 길다. from 에서 막 나온 p 가 물가면 몸이 다 나오도록 반 길이만큼 더 간 데 */ const clear = (m, from, p) => {
     const n = gap(from, p),
