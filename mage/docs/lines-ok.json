@@ -123,6 +123,6 @@
 {"file":"2-mind/trust.js","line":"for (const pose of ['stand', 'sit', 'lie']) for (const i of A.skies.keys()) for (const [g, v] of Object.entries(A.bare(pose, i))) IDLE[g] = [Math.max(IDLE[g]?.[0] ?? 0, v), Math.max(IDLE[g]?.[1] ?? 0, -v)];","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
 {"file":"2-mind/way.js","line":"if (m.self.pose === 'stand' || m.self.pose === 'crawl') return { p };","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
 {"file":"2-mind/way.js","line":"pinned: (m) => m.self.pose !== 'stand' && m.self.pose !== 'crawl' && !start(m).off,","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
-{"file":"2-mind/parts/yield.js","line":"up = m.self.pose === 'stand',","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
-{"file":"1-world/2-from/room.js","line":"...bodies.all().filter((b) => b.alive).map((b) => ({ p: things.mid(b.k, t), W: b.warm * (1 - LUNG), burns: b.warm })),","why":"숨 쉬고 태우는 것은 살아 있는 동안에만 난다. 그 몸의 지금 상태이고, 이번에 바뀐 것은 온기가 나는 자리(발밑 → 몸 가운데)뿐이다","by":"many12"}
+{"file":"1-world/2-from/room.js","line":"...bodies.all().filter((b) => b.alive).map((b) => ({ p: things.mid(b.k, t), W: b.warm * (1 - LUNG), burns: b.warm })),","why":"숨 쉬고 태우는 것은 살아 있는 동안에만 난다. 그 몸의 지금 상태이고, 이번에 바뀐 것은 온기가 나는 자리(발밑 → 몸 가운데)뿐이다","by":"many12"},
+{"file":"2-mind/parts/yield.js","line":"up = m.self.pose === 'stand',","why":"제 몸이 서 있어 걸음을 옮길 수 있나를 읽는다. 물건을 가르지 않는다","by":"many12"}
 ]
