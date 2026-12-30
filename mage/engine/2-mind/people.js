@@ -182,11 +182,11 @@ export const make = (C) => {
         kid = O.young(m, f);
       return O.hope(m, f) * cl((m.age - 4) / 6, 0, 1) * ((kid && kin ? 1 : cl(1.6 - m.self.g.hunger / 100, 0.6, 1)) * (kin ? 1 : (O.rel(m, f).like / 100) * 0.45 + m.nature.인정 * 0.4) + (m.who[f]?.mine ? 0.5 : 0) + (kid ? 0.15 : 0));
     },
-    // 그 몸이 제 힘으로는 거기서 못 옮길 줄로 아나. 제 다리로 머리를 쳐들고 있는 몸은 제 발로 간다. 그렇지 않고 힘이 다했거나 상한 것이 겉에 보이면 못 간다. 내 등에 있으면 내가 가는 대로 간다
+    // 그 몸이 제 힘으로는 거기서 못 옮길 줄로 아나. 제 다리로 머리를 쳐들고 있는 몸은 제 발로 간다. 그렇지 않고 힘이 다했거나 앓는 것이 겉에 보이면 못 간다. 긁힌 데가 있거나 야윈 것만으로는 아니다. 내 등에 있으면 내가 가는 대로 간다
     bound: (m, f) => {
       const q = m.folk[f];
       if (m.bears === f) return true;
-      return !!(q.sunk || q.flails || ((q.ill || q.hurt || q.thin) && !(MOUTH[q.pose] * q.tall > Math.max(MOUTH.lie * q.tall, C.land.deep(m, q.p[0], q.p[2])))));
+      return !!(q.sunk || q.flails || (q.ill && !(MOUTH[q.pose] * q.tall > Math.max(MOUTH.lie * q.tall, C.land.deep(m, q.p[0], q.p[2])))));
     },
     // ---- 일
     // 그 사람이나 그 집의 일이 얼마나 내 일인가. 집은 'h몇'. 옛 엔진(feel.stake)의 식
