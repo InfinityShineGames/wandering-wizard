@@ -14,7 +14,9 @@
 //     새 숫자나 새 물성이 드는 카드는 「더하기 앞에 묻는 둘」(docs/LAWS.md)에 답해야 한다
 //   node tools/laws.mjs broke <카드> "<장면 → 값>" "<그대로: 장면 → 값>" …   고친 것을 스스로 깨려고 돌린 장면 둘 이상. 그 가운데 하나는 「그대로:」(아무것도 안 달라져야 하는 장면)나 「거꾸로:」
 //     경우 · 물성 카드에는 꼭 있어야 한다. 「달라진 만큼만 배운다」를 돌려 보지 않고 말했다가 지붕(0 → 0)에서 거둔 일이 있다(2026-12-28)
-//   node tools/laws.mjs none "<까닭>"            법칙이 달라지지 않는 고침(빠르기 · 정리 · 멈춤). 이것도 감사가 골라 본다
+//     지움 · 물성 · 경우에는 끝에 --pair "<시험 파일>#<시험 이름의 앞머리>" 를 붙인다. 까닭이 되는 물성을 열 배와 십분의 일로 바꿔 결과가 달라지는지 보는 시험이다(사용자 지시 2026-12-30 15:57)
+//   node tools/laws.mjs pair <카드> "<시험 파일>#<시험 이름의 앞머리>"   카드에 그 시험을 적거나 바꾼다
+//   node tools/laws.mjs none "<까닭>" ["<무엇을 읽나>"]   법칙이 달라지지 않는 고침(빠르기 · 정리 · 멈춤). 이것도 감사가 골라 본다. 엔진을 바꿨으면 그 결과가 무엇을 읽어 나오는지(물성인지 표시인지) 둘째에 적어야 한다
 //   node tools/laws.mjs put <카드> <큰 법칙> [지움|물성|경우]   옛 꼴로 쓴 카드에 번호를 붙인다
 //   node tools/laws.mjs new <번호> "<있는 법칙 어디에도 안 드는 까닭>"   문서에 새 절을 쓴 뒤. 감사 둘과 사용자의 확인을 받아야 그 번호로 카드를 쓴다
 //   node tools/laws.mjs yes <카드> "<사용자의 말 그대로>"
@@ -35,6 +37,7 @@
 //   node tools/laws.mjs push                     올리는 문. main 으로 엔진을 올릴 때
 import fs from 'node:fs';
 import { seen } from './pulse.mjs';
+import { parse as read, kids } from './reach.mjs';
 import { git, text, tree, doc, print, stays, copies, twins, renamed, lingers, grown, newProps, lacks, key, say, struck, left, passed, shut, shown, short, unseen, tally, lawful, parse, stood, owed, answered, weighed, SMALL, WHOLE } from './big.mjs';
 const F = new URL('../docs/laws.json', import.meta.url),
   RULES = ['일반', '맞춤', '조각'],
@@ -42,6 +45,25 @@ const F = new URL('../docs/laws.json', import.meta.url),
   SEEN = ['나왔다', '반만', '안 나왔다'],
   verdicts = (o) => (o.fill === '장면' ? SEEN : SMALL.includes(o.fill) ? CAME : RULES),
   [cmd, ...A] = process.argv.slice(2),
+  PAIRED = ['지움', '물성', '경우'],
+  pairAt = A.indexOf('--pair'),
+  pair = pairAt < 0 ? undefined : A.splice(pairAt, 2)[1],
+  /* 그 시험이 정말 있고 열 배와 십분의 일을 다 돌리나. 아니면 까닭. at 이 '' 이면 커밋에 올린 것 */ unpaired = (q, at = null) => {
+    const [f, name] = (q ?? '').split(/#(.*)/s);
+    if (!f || !(name?.length >= 4)) return '까닭을 열 배와 십분의 일로 바꾼 시험의 이름이 없다. --pair "<시험 파일>#<시험 이름의 앞머리>"';
+    const s = text(at, `engine/test/${f.replace(/\.test(\.js)?$/, '')}.test.js`);
+    if (s === null) return `engine/test/${f}.test.js 가 없다`;
+    const L = [],
+      go = (n) => {
+        const a = n.type === 'CallExpression' && n.arguments.length > 1 && n.arguments[0],
+          t = a && (a.type === 'Literal' ? a.value : a.type === 'TemplateLiteral' ? a.quasis[0].value.cooked : null);
+        if (typeof t === 'string' && t.length > 3 && /^(test|it)$/.test(n.callee.name ?? '') && (t.startsWith(name) || (a.type === 'TemplateLiteral' && name.startsWith(t)))) L.push(s.slice(n.start, n.end));
+        kids(n).forEach(go);
+      };
+    go(read(s));
+    if (!L.length) return `engine/test/${f}.test.js 에 「${name}」으로 시작하는 시험이 없다`;
+    /* 뽑아 둔 함수에서 바꾸기도 하므로 열 배와 십분의 일이라는 두 수만 본다 */ return L.some((b) => /(^|[^\d.])10([^\d.]|$)/.test(b) && /(^|[^\d.])0?\.1([^\d]|$)|\/ ?10([^\d.]|$)|1e-1/.test(b)) ? null : `「${name}」은 열 배(10)와 십분의 일(0.1)을 다 돌리지 않는다`;
+  },
   stop = (s) => (console.error(s), process.exit(1)),
   load = () => {
     const s = fs.existsSync(F) ? fs.readFileSync(F, 'utf8') : '[]';
@@ -134,6 +156,11 @@ if (!cmd) {
   lawOf(D, n);
   if (!ready(L, n)) stop(`큰 법칙 ${n} 은 새로 세운 것이다. 감사 둘과 사용자의 확인을 받은 뒤에 쓴다`);
   const o = { id: next(L), big: n, fill, where: where.split(/,\s*/), scene, at: now() };
+  if (PAIRED.includes(fill)) {
+    const no = unpaired(pair);
+    if (no) stop(no);
+    o.pair = pair;
+  }
   if (fill === '지움') strike(D, o, lines(D, n, where), why);
   else if (fill === '남김') o.keep = lines(D, n, where).map((e) => e.ref);
   else for (const w of o.where) if (!fs.existsSync(new URL('../engine/' + w.replace(/^engine\//, '').split(':')[0], import.meta.url)) || !w.includes(':')) stop(`「${w}」: engine 밑의 파일과 이름을 「파일:이름」으로 적는다`);
@@ -165,9 +192,16 @@ if (!cmd) {
   if (B.length < 2 || B.some((s) => s.length < 12 || !/\d/.test(s)) || !B.some((s) => /^(그대로|거꾸로):/.test(s))) stop('broke <카드> "<장면 → 값>" "<그대로: 장면 → 값>" …  둘 이상, 저마다 돌린 값(숫자)이 있고, 하나는 「그대로:」나 「거꾸로:」로 시작한다');
   o.broke = B;
   keep();
+} else if (cmd === 'pair') {
+  const o = find(A[0]),
+    no = unpaired(A[1]);
+  if (no) stop(no);
+  o.pair = A[1];
+  keep();
 } else if (cmd === 'none') {
   if (!(A[0]?.length > 5)) stop('무엇을 왜 고쳤는지 적는다');
-  L.push({ id: next(L), none: 1, law: A[0], at: now() });
+  if (git('diff', '--name-only', 'HEAD', '--').split('\n').some(lawful) && !(A[1]?.length > 9)) stop('엔진을 바꿨다. 그 결과가 무엇을 읽어 나오는지 둘째에 적는다: none "<까닭>" "<무엇을 읽나: 물성의 이름이나 표시의 이름>". 표시를 읽으면 고친 것이 아니라 예외로 막아 둔 것이라고 적는다');
+  L.push({ id: next(L), none: 1, law: A[0], ...(A[1] ? { reads: A[1] } : {}), at: now() });
   keep();
   console.log(L.at(-1).id);
 } else if (cmd === 'put') {
@@ -394,6 +428,12 @@ if (!cmd) {
   for (const w of was) for (const o of w.L) if (!keys.has(key(o))) bad.push(`카드 ${o.id} 가 사라졌다(${w.at}). 부딪힌 것은 laws.mjs join 으로 푼다`);
   const before = new Set(was.flatMap((w) => [...struck(w.L).gone.keys()]));
   for (const o of C) {
+    /* 합침에 딸려 온 앞의 카드는 묻지 않는다 */ const fresh = !joining && !was.some((w) => w.L.some((x) => x.id === o.id && key(x) === key(o)));
+    if (fresh && o.none && law.length && !(o.reads?.length > 9)) bad.push(`카드 ${o.id}: 엔진을 바꾸는데 무엇을 읽어 그 결과가 나오는지가 없다. laws.mjs none "<까닭>" "<무엇을 읽나>"`);
+    if (fresh && PAIRED.includes(o.fill)) {
+      const no = unpaired(o.pair, '');
+      if (no) bad.push(`카드 ${o.id}: ${no}`);
+    }
     if (o.none || was.some((w) => w.L.some((x) => key(x) === key(o)))) continue;
     if (!began) continue;
     if (!o.fill || !(SMALL.includes(o.fill) || WHOLE.includes(o.fill)) || !N.laws.has(o.big)) bad.push(`카드 ${o.id} 에 큰 법칙의 번호나 무엇을 채웠는지가 없다. laws.mjs add <큰 법칙> 지움|물성|경우 …`);

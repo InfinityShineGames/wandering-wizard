@@ -61,7 +61,7 @@ export const unproved = () => {
   const had = read(TESTS, {}).files ?? {};
   return Object.entries(proofs()).filter(([f, h]) => had[f]?.is !== h).map(([f]) => f);
 };
-const slot = (t) => `t${String(t).padStart(7, '0')}.gz`,
+export const slot = (t) => `t${String(t).padStart(7, '0')}.gz`,
   slotsOf = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^t\d+\.gz$/.test(f)).map((f) => +f.slice(1, -3)).sort((a, b) => a - b) : []),
   unzip = (dir, t) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, slot(t)))).toString()),
   landOf = async (land) => (land.endsWith('.json') ? JSON.parse(fs.readFileSync(land, 'utf8')) : (await import('../engine/0-land/load.js')).load(land));

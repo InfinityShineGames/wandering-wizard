@@ -19,7 +19,9 @@ const SRC = fileURLToPath(new URL('../..', import.meta.url)),
     if (!r.ok) throw new Error(r.out);
     return r.out.trim();
   },
-  laws = (...a) => run('node', ['tools/laws.mjs', ...a], M),
+  /* 열 배와 십분의 일을 돌리는 시험. 그것이 없는 카드를 막는지는 따로 본다 */ PAIR = 'gate#까닭을 바꾸면',
+  bareLaws = (...a) => run('node', ['tools/laws.mjs', ...a], M),
+  laws = (...a) => bareLaws(...a, ...(a[0] === 'add' && ['지움', '물성', '경우'].includes(a[2]) ? ['--pair', PAIR] : [])),
   pulse = (...a) => run('node', ['tools/pulse.mjs', ...a], M),
   save = (m = 'x') => (must(git('add', '-A')), git('commit', '-qm', m)),
   read = (f) => fs.readFileSync(M + '/' + f, 'utf8'),
@@ -53,6 +55,9 @@ const seen = (what, r, want, say) => {
 try {
   must(run('git', ['clone', '-q', '--shared', SRC, R], TMP));
   must(git('config', 'core.hooksPath', 'tools/hooks'));
+  /* 카드가 댈 시험 */ write('engine/test/gate.test.js', "import test from 'node:test';\ntest('까닭을 바꾸면 달라진다', () => [10, 0.1].map((x) => x));\ntest('한쪽만 바꾼다', () => [10].map((x) => x));\n");
+  must(git('add', '-A'));
+  must(git('commit', '-q', '--no-verify', '-m', '시험 하나'));
   from = must(git('rev-parse', 'HEAD'));
   fresh();
   const B = await import(pathToFileURL(M + '/tools/big.mjs')),
@@ -83,6 +88,15 @@ try {
   block('「지움」인데 지운 줄이 없다', save(), '안 줄었다');
   put(cards().slice(0, -2));
   block('카드를 지운다', save(), '사라졌다');
+  fresh();
+  edit(other, (s) => s + '\n// 바꿈\n');
+  const one = (...p) => bareLaws('add', a.n, '경우', '2-law/tug.js:SEC', '장면', ...p);
+  block('까닭의 크기를 바꾼 시험을 안 댄다', one(), '십분의 일');
+  block('없는 시험을 댄다', one('--pair', 'gate#없는 시험이다'), '시작하는 시험이 없다');
+  block('없는 파일을 댄다', one('--pair', 'nowhere#까닭을 바꾸면'), '없다');
+  block('열 배만 돌리는 시험을 댄다', one('--pair', 'gate#한쪽만 바꾼다'), '다 돌리지 않는다');
+  line(other, 1, (s) => s + ' // 엔진을 바꿈');
+  block('엔진을 바꾸고 무엇을 읽는지 없이 none 을 적는다', bareLaws('none', '빠르기만 고친 것이다'), '무엇을 읽');
   fresh();
   edit(other, (s) => s + '\n// 바꿈\n');
   must(laws('add', a.n, '경우', '2-law/tug.js:SEC', '가릴 장면'));
@@ -142,7 +156,7 @@ try {
   /* 베낀다: 그 줄과 둘레를 딴 파일에 */ {
     const S = read(a.s.file).split('\n');
     edit(other, (s) => s + '\n' + S.slice(a.s.line - 4, a.s.line + 3).join('\n') + '\n');
-    must(laws('none', '베껴 본다. 문을 어겨 보는 것'));
+    must(laws('none', '베껴 본다. 문을 어겨 보는 것', '아무 물성도 안 읽는다. 문을 어겨 보는 것'));
   }
   block('지울 줄을 딴 데에 베낀다', save(), '늘었다');
   fresh();
@@ -153,7 +167,7 @@ try {
   pass(`그 커밋(남은 것 ${was} → ${was - 1})`, { ok: did.ok && now() === was - 1, out: did.out + now() });
   const gone = must(git('rev-parse', 'HEAD'));
   line(a.s.file, a.s.line, (l) => full + '\n' + l);
-  must(laws('none', '되살려 본다. 문을 어겨 보는 것'));
+  must(laws('none', '되살려 본다. 문을 어겨 보는 것', '아무 물성도 안 읽는다. 문을 어겨 보는 것'));
   block('지운 줄을 되살린다', save(), '아직');
   fresh(gone);
   block('같은 줄을 두 번 지웠다고 한다', laws('add', a.n, '지움', a.e.ref, '장면'), '벌써');
@@ -278,7 +292,7 @@ try {
   const joined = must(git('rev-parse', 'HEAD'));
   /* 합치면서 지울 줄을 되살린다 */ fresh(from);
   edit(other, (s) => s + '\n// 이쪽\n');
-  must(laws('none', '합쳐 볼 가지. 문을 어겨 보는 것'));
+  must(laws('none', '합쳐 볼 가지. 문을 어겨 보는 것', '아무 물성도 안 읽는다. 문을 어겨 보는 것'));
   must(save('이쪽'));
   git('merge', '--no-commit', '--no-ff', joined);
   must(laws('join'));

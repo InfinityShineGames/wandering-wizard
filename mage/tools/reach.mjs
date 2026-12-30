@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sources } from './big.mjs';
 let ACORN;
-/* node 안에 든 읽는 이를 쓴다. 없으면 세지 않고 넘어가지 않고 선다 */ const parse = (s) => {
+/* node 안에 든 읽는 이를 쓴다. 없으면 세지 않고 넘어가지 않고 선다 */ export const parse = (s) => {
   if (!ACORN) {
     const src = process.binding('natives')['internal/deps/acorn/acorn/dist/acorn'];
     if (!src) throw new Error('이 node 에는 코드를 읽는 이(acorn)가 없다. 갈리는 줄을 못 센다');
@@ -43,6 +43,7 @@ const cmp = (n) => n.type === 'BinaryExpression' && /^[!=]==?$/.test(n.operator)
     return O;
   },
   still = (n) => !n || n.type === 'Literal' || (n.type === 'Identifier' && ['undefined', 'NaN', 'Infinity'].includes(n.name)) || (n.type === 'UnaryExpression' && still(n.argument)) || (n.type === 'ArrayExpression' && n.elements.every(still)) || (n.type === 'ObjectExpression' && !n.properties.length);
+export { kids };
 const base = (f) => f.replace(/.*\//, '').replace(/\.js$/, '');
 /* 그 판의 코드를 읽어 이름이 어디서 왔는지까지 잇는다 */ const read = (S) => {
   const files = new Map(),

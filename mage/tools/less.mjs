@@ -3,6 +3,7 @@
 //   node tools/less.mjs [앞] [뒤]                 막는 것과 수. 안 적으면 origin/wip-mind 와 지금 커밋
 //   node tools/less.mjs lines [커밋]              갈리는 줄(물건 이름 · 표시 · 산 것인지 · 자세) 가운데 정당하다고 안 적힌 것 모두
 //   node tools/less.mjs ok <파일:줄> "<까닭>"       그 줄은 정당하다. 물성이나 제 몸짓의 결과만 읽을 때다. 줄을 쓴 이는 못 적는다. 줄의 글이 바뀌면 다시 적어야 한다
+// 새로 찾은 것과 새로 어긴 것을 가른다: 도구(reads · flipall · size · reach)가 짚은 줄이 앞 줄기에도 그대로 있었으면 앞의 수에도 더한다(issues.mjs found)
 // 준 것으로 치는 것: 앞에 열려 있던 「대원칙」 지적이 「확인됨」이고, 딴 이가 돌려 본 「풀림」과 고친 커밋이 있다. 등급을 바꾸거나 묶거나 버리거나 지운 것은 남은 것으로 센다
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,7 +39,12 @@ export const /* 부르는 이. 가지의 이름에서 */ me = () => {
   return F.length ? null : `${c}는 장부만 바꾼 커밋이다`;
 };
 const same = (a, b) => !!a && !!b && a.split(' · ').some((x) => b.split(' · ').includes(x));
-/* 앞의 장부와 뒤의 장부. { was 앞에 열린 수, now 남은 수, faked 수만 준 것 [번호, 까닭], more 새로 적힌 것 } */ export const fell = (A, B, at) => {
+/* 자로 새로 찾은 옛 어긋남인가: 도구가 짚은 줄이 모두 앞 줄기에도 그 글로 있었고, 앞 장부가 벌써 짚은 줄이 아니다 */ export const TOOLS = ['reads', 'flipall', 'size', 'reach'];
+const ancient = (o, base, had) => {
+  if (!base || !TOOLS.includes(o.old?.tool) || !o.old.at?.length) return false;
+  return o.old.at.every((q) => !had.has(key(q)) && (text(base, 'engine/' + q.file) ?? '').split('\n').some((l) => bare(l).trim() === q.line));
+};
+/* 앞의 장부와 뒤의 장부. { was 앞에 열린 수, now 남은 수, faked 수만 준 것 [번호, 까닭], more 새로 적힌 것, old 그 가운데 앞 줄기에도 있던 것을 도구로 새로 찾은 것 }. base 앞 줄기. old 는 앞에 열린 수에도 더한다: 숨기지 않고 적은 것이 막히지 않게, 그러나 그것으로 수가 준 것이 되지는 않게 */ export const fell = (A, B, at, base) => {
   const was = A.filter(open),
     M = new Map(B.map((o) => [o.id, o])),
     had = new Set(was.map((o) => o.id)),
@@ -51,8 +57,15 @@ const same = (a, b) => !!a && !!b && a.split(' · ').some((x) => b.split(' · ')
     left++;
     if (why) faked.push([o.id, why]);
   }
-  const more = B.filter((o) => open(o) && !had.has(o.id)).map((o) => o.id);
-  return { was: was.length, now: left + more.length, faked, more };
+  const fresh = B.filter((o) => open(o) && !had.has(o.id)),
+    lines = new Set(A.flatMap((o) => (o.old?.at ?? []).map(key))),
+    old = [];
+  for (const o of fresh)
+    if (!A.some((x) => x.id === o.id) && ancient(o, base, lines)) {
+      old.push(o.id);
+      /* 같은 줄을 여럿으로 쪼개 적어 앞의 수를 불리지 못한다 */ for (const q of o.old.at) lines.add(key(q));
+    }
+  return { was: was.length + old.length, now: left + fresh.length, faked, more: fresh.map((o) => o.id).filter((n) => !old.includes(n)), old };
 };
 
 /* 줄을 쓴 이. 훅이 커밋마다 「Wip: 가지」를 적는다. 그 앞의 커밋은 어느 가지의 줄기에 바로 놓였는지로 가린다 */ const WHO = new Map(),
@@ -104,9 +117,9 @@ const writer = (c) => {
 const parts = (at) => (at === null ? git('ls-files', '-co', '--exclude-standard', '--', 'engine/2-mind/parts') : at === '' ? git('ls-files', '--', 'engine/2-mind/parts') : git('ls-tree', '-r', '--name-only', at, '--', 'engine/2-mind/parts')).split('\n').filter(Boolean);
 /* 앞 줄기 was 에서 새 판 now 로. now 가 '' 이면 커밋에 올린 것. only 면 엔진이 그대로라 줄지 않아도 되고 수만 줄이는 것과 느는 것만 막는다. { why 막는 까닭들, was, now, lines } */ export const less = (was, now, { only = false } = {}) => {
   const why = [],
-    I = fell(read(was, LEDGER), read(now, LEDGER), now);
+    I = fell(read(was, LEDGER), read(now, LEDGER), now, was);
   if (I.faked.length) why.push(`수만 줄인 「대원칙」 지적 ${I.faked.length}: ${few(I.faked.map(([n, s]) => `${n}(${s})`))}. 「ran 풀림」과 고친 커밋이 있어야 준 것이다`);
-  if (!only && I.was && I.now >= I.was) why.push(`열린 「대원칙」 지적이 앞 줄기보다 줄지 않았다(${I.was} → ${I.now}${I.more.length ? `, 새로 적힌 것 ${I.more.length}` : ''}). 하나라도 더 고친다`);
+  if (!only && I.was && I.now >= I.was) why.push(`열린 「대원칙」 지적이 앞 줄기보다 줄지 않았다(${I.was} → ${I.now}${I.more.length ? `, 새로 적힌 것 ${I.more.length}` : ''}${I.old.length ? `, 도구로 새로 찾은 옛 것 ${I.old.length}은 두 쪽에 다 셌다` : ''}). 하나라도 더 고친다`);
   const O0 = read(was, OK),
     K0 = new Set(O0.map(key)),
     O1 = read(now, OK),
@@ -125,12 +138,12 @@ const parts = (at) => (at === null ? git('ls-files', '-co', '--exclude-standard'
   const P = parts(was),
     Q = parts(now);
   if (Q.length > P.length) why.push(`판단의 갈래(engine/2-mind/parts/)가 늘었다: ${P.length} → ${Q.length}. 새것: ${few(Q.filter((f) => !P.includes(f)).map((f) => path.basename(f)))}. 더하지 않는다`);
-  return { why, was: I.was, now: I.now, lines };
+  return { why, was: I.was, now: I.now, old: I.old, more: I.more, lines };
 };
 /* 보고의 첫머리 */ export const head = (was, L, at) => {
-  const I = fell(read(was, LEDGER), L, at),
+  const I = fell(read(was, LEDGER), L, at, was),
     d = I.now - I.was;
-  return `열린 대원칙 지적 ${I.now}(앞보다 ${d > 0 ? '+' : ''}${d})`;
+  return `열린 대원칙 지적 ${I.now}(앞보다 ${d > 0 ? '+' : ''}${d})${I.old.length ? `, 도구로 새로 찾은 옛 것 ${I.old.length}` : ''}`;
 };
 export const engine = (a, b) => !!git('diff', '--name-only', ...(b === '' ? ['--cached', a] : [a, b]), '--', 'engine', ':(exclude)engine/test');
 
@@ -167,7 +180,7 @@ if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process
   } else {
     const was = a ?? 'origin/wip-mind',
       R = less(was, b ?? 'HEAD');
-    console.log(`열린 대원칙 지적 ${R.was} → ${R.now}\n갈리는 줄(정당한 것 뺌) ${FOUR.map((g) => `${g} ${R.lines[g].join(' → ')}`).join(' · ')}`);
+    console.log(`열린 대원칙 지적 ${R.was} → ${R.now}(도구로 새로 찾은 옛 것 ${R.old.length}은 두 쪽에 다 셈, 새로 적힌 것 ${R.more.length})\n갈리는 줄(정당한 것 뺌) ${FOUR.map((g) => `${g} ${R.lines[g].join(' → ')}`).join(' · ')}`);
     if (R.why.length) stop('막힘:\n' + R.why.map((s) => '  ' + s).join('\n'));
     console.log('들일 수 있다');
   }

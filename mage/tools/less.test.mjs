@@ -43,7 +43,7 @@ const green = () => JSON.parse(read(T, 'run/green.json')),
     git(X, 'merge', '--abort');
     must(git(X, 'checkout', '-qf', '-B', 'wip-X', from));
     fn();
-    if (card) must(tool(X, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다'));
+    if (card) must(tool(X, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다', '아무 물성도 안 읽는 장난감이다'));
     return save(X, '고침');
   },
   /* 검토하고 보고한 묶음 */ give = (c) => (must(git(T, 'fetch', '-q', X, 'wip-X')), log([{ n: 85, at: c, start: Date.now(), back: Date.now(), told: Date.now() }]), tool(T, 'merge', 'X', c)),
@@ -92,6 +92,19 @@ test('첫 녹색을 적는다', () => {
 test('가. 열린 대원칙 지적이 줄지 않으면 못 들인다. 새로 적은 만큼 더 고쳐야 한다', () => {
   still(make(touch), /앞 줄기보다 줄지 않았다\(3 → 3\)/, 4);
   still(two(() => (settled('1-1'), led((L) => [...L, it('2-1')]))), /줄지 않았다\(3 → 3, 새로 적힌 것 1\)/, 4);
+});
+test('도구로 새로 찾은 옛 어긋남은 두 쪽에 다 센다. 앞 줄기에 없던 줄을 옛 것이라 하거나 쪼개 적으면 새로 어긴 것이다', () => {
+  const add = (what, where, id = 'reads') => passed(tool(X, 'issues', 'found', id, '2', what, where, '열 번 돌려 열 번 달라짐'));
+  /* 하나를 고치고 옛 것 둘을 새로 찾음: 3 → 4 이지만 새로 찾은 둘을 앞에도 더해 5 → 4 */ const c = two(() => (settled('1-1'), add('옛 줄을 짚음', '2-law/toy.js:1'), add('옛 줄을 또 짚음', '2-law/toy.js:2'))),
+    see = () => tool(X, 'less', 'origin/wip-mind', 'HEAD');
+  passed(see(), /열린 대원칙 지적 5 → 4\(도구로 새로 찾은 옛 것 2/);
+  /* 고친 것이 없으면 찾은 것으로는 준 것이 안 된다 */ two(() => add('옛 줄을 짚음', '2-law/toy.js:1'));
+  blocked(see(), /줄지 않았다\(4 → 4/);
+  /* 같은 줄을 둘로 쪼갠다 */ two(() => (settled('1-1'), add('옛 줄을 짚음', '2-law/toy.js:1'), add('같은 줄을 또 짚음', '2-law/toy.js:1')));
+  blocked(see(), /줄지 않았다\(4 → 4, 새로 적힌 것 1/);
+  /* 이번에 넣은 줄을 옛 것이라 한다 */ const n = () => read(X, 'engine/2-law/toy.js').split('\n').findIndex((l) => l.includes('export const mine')) + 1;
+  two(() => (settled('1-1'), add('새 줄을 옛 것이라 함', '2-law/toy.js:' + n())), () => edit(X, 'engine/2-law/toy.js', (s) => s + 'export const mine = (o) => o + 1;\n'));
+  blocked(see(), /줄지 않았다\(3 → 3, 새로 적힌 것 1/);
 });
 test('라. 등급 바꾸기 · 버리기 · 지우기 · 풀림 없는 확인 · 장부만 바꾼 커밋은 준 것으로 안 친다', () => {
   const one = (o) => two(() => led((L) => L.map((q) => (q.id === '1-1' ? { ...q, ...o } : q))));
@@ -156,7 +169,7 @@ test('줄기에 바로 커밋하거나 도구 없이 합쳐 올려도 막힌다'
     back = () => must(git(T, 'reset', '-q', '--hard', was));
   log([{ n: 85, at: was, start: 1, back: 1, told: Date.now() }]);
   edit(T, 'engine/2-law/toy.js', (s) => s + '// 바로\n');
-  must(tool(T, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다'));
+  must(tool(T, 'laws', 'none', '문을 어겨 보느라 고친 것이다. 법칙은 그대로다', '아무 물성도 안 읽는 장난감이다'));
   must(git(T, 'add', '-A', 'mage/engine', 'mage/docs'));
   blocked(git(T, 'commit', '-qm', '바로'), /줄기에 바로 커밋할 수 없다[^]*줄지 않았다\(2 → 2\)/);
   back();

@@ -61,6 +61,7 @@ export const make = ({ ground, between, bodies, pass }) => {
       S = [],
       H = [];
     let top = 0,
+      /* 지금까지 가장 높은 면의 것. 맨땅이면 null */ on = null,
       through = 1;
     for (const b of B) {
       const q = pierce(b, x, z);
@@ -69,10 +70,10 @@ export const make = ({ ground, between, bodies, pass }) => {
     for (const o of H.sort((a, b) => a.in - b.in || a.out - b.out || a.k - b.k || a.i - b.i)) {
       if (!stuff(o)) continue;
       /* 겹겹이 덮은 것 사이의 얇은 틈은 이 칸의 크기로는 못 본다 */ if (o.in - top > (S.length ? C / 2 : 1e-3)) {
-        S.push({ lo: top, hi: o.in, o });
+        S.push({ lo: top, hi: o.in, o, on });
       }
       if (S.length) through *= 1 - o.shut;
-      top = Math.max(top, o.out);
+      if (o.out > top) [top, on] = [o.out, o];
     }
     return { S, f: 1 - through, lid: S.length ? S.at(-1).o : null, top, x, z };
   };
@@ -270,7 +271,7 @@ export const make = ({ ground, between, bodies, pass }) => {
     }
     L = [...V.values()];
     for (const v of L) {
-      Object.assign(v, { V: 0, floor: 0, gap: 0, side: 0, lid: 0, earth: 0, D: new Map(), mouths: [], W: new Map(), up: null });
+      Object.assign(v, { V: 0, floor: 0, gap: 0, side: 0, lid: 0, earth: 0, D: new Map(), mouths: [], W: new Map(), F: [], up: null });
       /* 그 위에 있는 칸. 거기서 난 열은 끝내 그리로 간다 */ const O = new Map();
       for (const n of v.C) if (over(n) && over(n) !== v) O.set(over(n), (O.get(over(n)) ?? 0) + 1);
       v.top = Math.max(...v.C.map((n) => node(n).hi + floorY(n % NN)));
@@ -284,6 +285,12 @@ export const make = ({ ground, between, bodies, pass }) => {
         w = v.W.get(key);
       if (w) w.A += A;
       else v.W.set(key, { k: o.k, th, fill: o.fill, A, up });
+    };
+    /* 바닥에 깔린 것: 공기는 맨땅이 아니라 그것에 닿는다 */ const lay = (v, o, A) => {
+      const th = 2 * Math.min(...o.b.h),
+        w = v.F.find((x) => x.k === o.k && x.th === th);
+      if (w) w.A += A;
+      else v.F.push({ k: o.k, th, A });
     };
     for (const v of L) {
       let sx = 0,
@@ -303,7 +310,7 @@ export const make = ({ ground, between, bodies, pass }) => {
         v.V += S * h;
         v.floor += SEEN.has(c) ? 0 : S;
         SEEN.add(c);
-        if (n === c + NN * (COL.get(c).length - 1)) v.earth += S;
+        if (n === c + NN * (COL.get(c).length - 1)) q.on ? lay(v, q.on, S) : (v.earth += S);
         if (over(n) !== v) {
           put(v, q.o, S * q.f, over(n));
           v.lid += S * q.f;
@@ -353,6 +360,7 @@ export const make = ({ ground, between, bodies, pass }) => {
       v.gap += wide;
       /* 옆으로 트인 몫 */ const open = v.side ? Math.min(1, wide / v.side) : 0;
       /* 거기서 난 더운 것이 지붕에 걸리는 몫: 벽이 없으면 지붕보다 넓게 퍼진 만큼은 옆으로 빠져 오른다 */ v.holds = 1 - open * (1 - Math.min(1, v.lid / (SPREAD * v.H * v.H)));
+      v.open = open;
       v.mouths = outs;
       v.L = [...v.W.values()];
       delete v.W;
@@ -362,12 +370,15 @@ export const make = ({ ground, between, bodies, pass }) => {
       v.up = v.up?.k ?? null;
     }
     BY.clear();
+    RIM.clear();
+    for (const v of L) for (const x of [...v.L, ...v.F]) RIM.add(x.k);
     for (const v of L) BY.set(v.k, v);
     MOUTH.clear();
     for (const v of L) for (const [d, , lo, H, dir] of v.mouths) if (!YARD.has(d) && !COL.has(d)) MOUTH.set(d, { v, lo, H, dir });
   };
   const MOUTH = new Map() /* 문 앞의 땅 칸 → 그 문 */,
-    BY = new Map();
+    BY = new Map(),
+    RIM = new Set() /* 칸을 둘러싼 것들 */;
   /* 그 점의 { c 땅의 칸, n 덮인 공기의 이름이나 -1 } */ const under = (p) => {
     const c = ground.cellOf(p[0], p[2]),
       h = p[1] - ground.y(p[0], p[2]);
@@ -375,7 +386,7 @@ export const make = ({ ground, between, bodies, pass }) => {
   };
   const of = (p) => (fresh(), ID.get(under(p).n) ?? null);
   return {
-    // 칸들 [{ k 이름(가장 작은 땅 칸의 번호), C 덮인 공기들의 이름, V 부피(㎥), floor 넓이(㎡), earth 그 가운데 맨땅, H 높이, gap 한데로 트인 넓이(㎡), holds 거기서 난 더운 것이 걸리는 몫, L 둘러싼 것 [{ k, th 두께, fill 찬 몫, A 넓이, up 그 너머가 위의 칸이면 1 }], D 이웃한 칸으로 트인 넓이 [[이름, ㎡]], up 이것을 품은 칸의 이름, p 가운데, R 반지름 }]
+    // 칸들 [{ k 이름(가장 작은 땅 칸의 번호), C 덮인 공기들의 이름, V 부피(㎥), floor 넓이(㎡), earth 그 가운데 맨땅, H 높이, gap 한데로 트인 넓이(㎡), holds 거기서 난 더운 것이 걸리는 몫, L 둘러싼 것 [{ k, th 두께, fill 찬 몫, A 넓이, up 그 너머가 위의 칸이면 1 }], F 바닥에 깔린 것 [{ k, th, A }], D 이웃한 칸으로 트인 넓이 [[이름, ㎡]], up 이것을 품은 칸의 이름, p 가운데, R 반지름 }]
     all: () => (fresh(), L),
     // 그 점이 든 칸. 한데면 null
     of,
@@ -385,6 +396,8 @@ export const make = ({ ground, between, bodies, pass }) => {
         { c, n } = under(p);
       return v ? { v, w: 1 } : (n < 0 && !COL.has(c) && p[1] - ground.y(p[0], p[2]) < (YARD.get(c)?.v.H ?? 0) && YARD.get(c)) || null;
     },
+    // 이것이 어느 칸을 둘러싸거나 그 바닥에 깔렸나
+    rims: (k) => (fresh(), RIM.has(k)),
     named: (k) => (fresh(), BY.get(k) ?? null),
     // 그 점이 한데로 난 문 앞이면 { v 그 칸, lo 문의 밑, H 문의 높이, dir 나가는 쪽 [x, z] }
     mouth: (p) => (fresh(), MOUTH.get(under(p).c) ?? null),

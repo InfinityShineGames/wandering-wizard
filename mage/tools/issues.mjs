@@ -4,6 +4,8 @@
 //   node tools/issues.mjs due                      다시 돌려 볼 때가 된 것: 여섯 시간 넘게 안 돌린 「막는 것」, 여섯 시간 넘게 「고침」인 것, 맡은 이 없는 「막는 것」
 //   node tools/issues.mjs add <앞말> <종류> "<무엇이>" "<어디 파일:줄>" "<어디서 나왔나>" ["<다시 돌릴 명령>"] [맡은 이]
 //                                                  앞말은 검토 번호나 이름. 번호는 도구가 붙인다(66 → 66-1, 66-2). 종류는 막는 것 · 고칠 것 · 대원칙 · 바르게만 배우도록 막는 것
+//   node tools/issues.mjs found <reads|flipall|size|reach> <앞말> "<무엇이>" "<파일:줄, …>" "<돌린 값>" ["<다시 돌릴 명령>"] [맡은 이]
+//                                                  도구로 찾은 「대원칙」. 줄의 글을 함께 적는다. 앞 줄기에도 그 줄들이 있었으면 less.mjs 가 새로 어긴 것이 아니라 새로 찾은 것으로 센다
 //   node tools/issues.mjs give <번호 …> <이름>       맡긴다. 이름은 docs/crew.json 에 있는 이나 메인
 //   node tools/issues.mjs fix <번호> <커밋> [고친 이]   그 커밋에서 고쳤다. 아직 확인된 것이 아니다
 //   node tools/issues.mjs ran <번호> 그대로|풀림 "<값>" [돌린 이]   지금 커밋에서 다시 돌려 봤다. 풀림이면 「확인됨」, 그대로면 「열림」이 된다. 딴 두 판에서 그대로면 종류가 무엇이든 막는 것으로 센다. 고친 이와 맡은 이는 풀림을 못 적는다
@@ -20,7 +22,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { git, text } from './big.mjs';
-import { head } from './less.mjs';
+import { head, TOOLS } from './less.mjs';
+import { bare } from './count.mjs';
 const HOME = new URL('../', import.meta.url),
   F = new URL('docs/issues.json', HOME),
   STATES = ['열림', '고침', '확인됨', '버림'],
@@ -188,6 +191,19 @@ if (fs.existsSync(process.argv[1] ?? '') && fs.realpathSync(process.argv[1]) ===
     save();
     console.log(line(L.at(-1)));
     if (kind === '막는 것' && !owner) console.log('맡은 이가 없다. 다음 검토가 안 뜬다. issues.mjs give ' + L.at(-1).id + ' <이름>');
+  } else if (cmd === 'found') {
+    const [tool, head, what, where, val, ...rest] = A,
+      owner = rest.find((s) => s === '메인' || s.split(' · ').every((n) => crew.includes(n))),
+      check = rest.find((s) => s !== owner);
+    if (!TOOLS.includes(tool) || !val || what.length < 5) stop(`found <${TOOLS.join('|')}> <앞말> "<무엇이>" "<파일:줄, …>" "<돌린 값>" ["<명령>"] [맡은 이]`);
+    const at = where.split(/,\s*/).map((w) => {
+      const [file, n] = w.replace(/^engine\//, '').split(':'),
+        l = bare((text(null, 'engine/' + file) ?? '').split('\n')[n - 1] ?? '').trim();
+      return l ? { file, line: l } : stop('그런 줄이 없다: ' + w);
+    });
+    L.push({ id: nextId(L, head), what, kind: '대원칙', where: 'engine/' + where.split(/,\s*/)[0].replace(/^engine\//, ''), why: val, ...(check ? { check } : {}), state: '열림', ...(owner ? { owner } : {}), at: stamp(), old: { tool, at } });
+    save();
+    console.log(line(L.at(-1)));
   } else if (cmd === 'give') {
     const owner = names(A.at(-1) ?? stop('give <번호 …> <이름>'));
     if (A.length < 2) stop('give <번호 …> <이름>');

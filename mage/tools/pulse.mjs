@@ -5,6 +5,7 @@
 //     67번부터는 그 커밋의 하루(tools/life.mjs)도 본다. 재어 둔 것이 있으면 앞 검토와 비교해 나빠진 것을 똑같이 막고, 없으면 뒤에서 재기 시작하고 띄워 준다. 그때는 told 가 막는다
 //     67번부터는 지적 장부(docs/issues.json)가 늙었는지도 본다: 맡은 이 없는 「막는 것」, 여섯 시간 넘게 다시 안 돌린 「막는 것」, 고쳤다고 적고 여섯 시간 넘게 딴 이가 안 본 것이 열 넘음
 //     법칙의 감사는 여기 묶지 않는다. 경우가 돌 때(laws.mjs case)와 큰 법칙이 설 때(laws.mjs stand) 한다(사용자 지시 2026-12-28 21:29)
+//     87번부터는 그 커밋의 엔진으로 네 땅을 처음부터 두 시간씩 살린 기록(tools/long.mjs)이 없으면 안 뜬다. 까닭을 적어 넘기는 길이 없다
 //     85번부터는 열린 「대원칙」 지적이 앞 줄기보다 줄어야 뜬다. 갈리는 줄 넷과 판단의 갈래가 늘어도 안 뜬다. 여기에는 까닭을 적어 넘기는 길이 없다(tools/less.mjs)
 //   node tools/pulse.mjs back <번호>           결과가 왔다
 //   node tools/pulse.mjs told <번호>           사용자에게 보고했다. 검토 기록에 「## 물어본 것」 「## 센 수」, 67번부터는 「## 하루」 「## Fable에게 물은 것」이 있어야 한다
@@ -25,11 +26,13 @@ import * as issues from './issues.mjs';
 import { less, engine, head, FROM, FOUR } from './less.mjs';
 import { stale } from './shown.mjs';
 import { rescue } from './revive.mjs';
+import * as long from './longs.mjs';
 const F = new URL('../run/pulse.json', import.meta.url),
   ASKS = new URL('../docs/asks.json', import.meta.url),
   TELL = 3,
   /* 이만큼마다 한 번은 바뀐 코드가 아니라 엔진 전체를 대원칙으로 본다 */ ROOT = 3,
   /* 이 번호부터 하루와 Fable에게 물은 것을 본다. 그 앞의 기록에는 그 절이 없다 */ NEW = 67,
+  /* 이 번호부터 네 땅을 처음부터 두 시간씩 살린 기록을 본다. 짧은 시험과 하루를 다 지난 묶음이 세 번 거기서 섰다(12-29 · 12-30) */ LONG = 87,
   /* 하루가 이만큼(분) 안 나오면 기다리지 않고 막는다 */ OWE = 90,
   min = (t) => (Date.now() - t) / 60000,
   read = () => (fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, 'utf8')) : null),
@@ -84,6 +87,11 @@ if (main(import.meta.url)) {
       /* 줄기의 엔진을 다 담은 것이어야 한다. 줄기보다 앞선 묶음도 된다 */ if (git('log', '--oneline', at + '..HEAD', '--', 'engine').length) throw 0;
     } catch {
       no('줄기의 엔진을 다 담은 커밋을 적는다. 옛 커밋은 검토한 것이 아니다');
+    }
+    if (+n >= LONG) {
+      const L = long.lacks(at);
+      if (L.length) no(`막힘: 이 엔진으로 진짜 땅을 처음부터 ${long.NEED}시간 살린 기록이 없다: ${L.join(' · ')}. node tools/long.mjs 모두 ${long.NEED} --new (딴 기계에서 살렸으면 그 기록을 long.mjs put)`);
+      for (const l of long.idle(at)) console.log(`알림: ${l}의 사람들은 두 시간 내내 쉬기만 했다. 서지 않았다는 것 말고는 잰 것이 없다`);
     }
     const last = P.reviews.at(-1),
       R = last ? compare(last.at, at) : [],

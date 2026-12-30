@@ -140,7 +140,7 @@ round: { t, floor: [[칸, 밝기], [칸, 밝기, 0](바닥은 안 보이고 바�
 - `build(load('brook'), { seed, strict: true, people, minds, saved }) → { run(초), save(), bench: { own, sub, from, minds } }`. `strict`면 제출마다 무게를 재고, 오가는 값을 글로 적었다 읽는다.
 - 한 사람의 하루 보기: `node tools/day.mjs <땅> <시간>`.
 - `node --test engine/test/*.test.js`.
-- 한 사람을 한 줄로 보기: `node tools/week.mjs <땅> <시간>`(고른 수, 막힘, 먹고 마신 수, 잔 시간, 까닭마다의 수).
+- 한 사람을 한 줄로 보기: `node tools/long.mjs <땅> <시간>`과 `long.mjs see <땅>`(고른 수, 막힘, 먹고 마신 수, 잔 시간, 까닭마다의 수). 저장하며 살리고 서면 거기서 잇는다.
 
 ## 7. 나눠 짓기
 

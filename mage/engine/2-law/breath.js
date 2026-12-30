@@ -13,10 +13,10 @@ export const needs = {
 const HARM = 80;
 export const make = (read, submit, truth) => {
   const { bodies, things, time, from } = read;
-  // 저를 지닌 것들. 저부터 땅에 놓였거나 가는 것까지
+  // 저를 지닌 것들. 저부터 땅에 놓였거나 가는 것까지. 뿌리내린 포기는 땅이다: 거기서 그친다
   const chain = (k) => {
     const L = [k];
-    for (let h = k; (h = holderOf(things.of(h)?.at ?? {})[0]) !== undefined; ) L.push(h);
+    for (let h = k; things.of((h = holderOf(things.of(h).at)[0])); ) L.push(h);
     return L;
   };
   // names 바뀐 것의 이름마다 그 번호들. 없으면 모두 본다

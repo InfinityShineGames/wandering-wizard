@@ -15,7 +15,7 @@ const NEAR = 0.006,
   /* 덩이를 칠 때 밑의 것까지 함께 물러나는 뻣뻣함(N/m). 잠정 */ FIRM = 2e5,
   /* 한 번 뒤집힌 흙은 이만큼 무르다. 옛 doing.js LOOSE */ TURNED = 4,
   /* 나무의 결을 가로질러 손바닥 반만 한 데를 누를 때의 뻣뻣함(N/m): 4e8Pa × 5cm */ PRESS = 2e7;
-export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
+export const make = ({ things, joins, bodies, ground, kinds, truth, time, hangs }) => {
   const FORM = new WeakMap() /* 모양 → { c 무게중심, ms 상자마다의 무게 몫, thin 가장 얇은 데 } */,
     CORDS = new WeakMap() /* 모양 → 끈으로 쓸 때의 가닥 */;
   const mat = (o, i) => truth.mats[things.form(o.k).parts[i]?.mat ?? kinds[o.kind].mat] ?? {};
@@ -51,8 +51,8 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       w = things.at(k, t);
     return JSON.stringify([w.p, o.kind, w.q, o.n, o.at.go ?? 0, o.shape ?? 0, o.s, o.marks ?? 0]);
   };
-  // 제 무게로 놓여 있나. 걸리거나 가지에 달린 것은 건 데가 받친다
-  /* 묽은 것은 얹혀 있지 못하고 흘러내린다(puddle) */ const rests = (k) => things.still(k) && (things.visc(k) === undefined || joins.of(k).length > 0) && things.of(k).at.hung === undefined && things.of(k).at.twig === undefined;
+  // 제 무게를 밑으로 보내는 것만 함께 센다. 걸리거나 달린 것은 매달린 데가 버티는 동안 끄떡없는 데이고, 못 버티면 받침의 법칙이 떼어 낸다
+  /* 묽은 것은 얹혀 있지 못하고 흘러내린다(puddle) */ const rests = (k) => things.lies(k) && (things.visc(k) === undefined || joins.of(k).length > 0);
   // 땅에 닿은 데. 흙에 얼마나 깊이 박혔나는 모양과 지금 땅에서 센다
   const soil = (B) => {
     const L = [];
@@ -123,13 +123,16 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
         hi[i] = Math.max(hi[i], b.c[i] + b.e[i]);
       }
     for (const o of things.near([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], Math.sqrt((hi[0] - lo[0]) * (hi[0] - lo[0]) + (hi[2] - lo[2]) * (hi[2] - lo[2])) / 2 + TOUCH, time.now())) {
-      if (o.k === k || !rests(o.k)) continue;
+      if (o.k === k || !things.still(o.k) || (things.visc(o.k) !== undefined && !joins.of(o.k).length)) continue;
+      /* 매달린 것은 제가 매달린 것을 못 받치고, 옆으로 밀면 비켜난다. 저를 묶은 끈은 이음으로 센다 */ const to = hangs.of(o.k)?.to,
+        free = !things.lies(o.k);
+      if (to === k || joins.of(k).some((j) => j.by.k === o.k)) continue;
       const O = boxes(o.k);
       for (const c of O) {
         if (c.c[1] - c.e[1] > hi[1] + TOUCH || c.c[1] + c.e[1] < lo[1] - TOUCH) continue;
         for (const b of B) {
           const t = touch(b, c);
-          /* 반듯이 얹힌 것은 조금 떠 보여도 얹힌 것이다. 옆과 모서리는 정말 닿아야 닿은 것이다 */ if (t && (t.d > -NEAR || Math.abs(t.n[1]) > 0.95)) L.push({ k: o.k, ...t, b, r: b.round || c.round });
+          /* 반듯이 얹힌 것은 조금 떠 보여도 얹힌 것이다. 옆과 모서리는 정말 닿아야 닿은 것이다 */ if (t && (!free || t.n[1] >= LEAN) && (t.d > -NEAR || Math.abs(t.n[1]) > 0.95)) L.push({ k: o.k, ...t, b, r: b.round || c.round });
         }
       }
     }
@@ -174,7 +177,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const o = things.of(k),
       f = things.form(k),
       m = truth.mats[kinds[o.kind].mat];
-    if (!m.yarn || m.ply || f.flows || o.at.twig !== undefined || f.parts.some((p) => p.cord)) return null;
+    if (!m.yarn || f.flows || o.at.twig !== undefined || f.parts.some((p) => p.cord)) return null;
     const V = f.kg / (m.pile?.solid ?? m.dens),
       t = twine({ V, L: stretch(f.parts), d: things.grain(k), shear: m.yarn.shear, rub: grips(k, k) }, how);
     return t && { ...t, V, key: `twist:${Math.round(t.r * 1e4)}` };
@@ -229,7 +232,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
       I = new Map(K.map((k, i) => [k, i])),
       P = K.map((k) => {
         const g = inner(k),
-          hang = things.kept(k).filter((o) => o.at.hung !== undefined).map((o) => [things.at(o.k, time.now()).p, [0, -9.8 * things.load(o.k), 0]]);
+          hang = hangs.on(k).map((o) => [things.at(o.k, time.now()).p, [0, -9.8 * things.load(o.k), 0]]);
         return { c: spot(k, g.c), kg: load(k), push: hang, ...(things.of(k).at.hand ? { fix: 1 } : {}) };
       }),
       L = [];

@@ -12,7 +12,7 @@ import { yard, live } from './yard.js';
 import { tub, world, man, grip, rest } from './kit.js';
 const M = load('brook').truth.mats;
 test('늘어지는 길이는 뻣뻣함과 두께에서 갈린다. 같은 천도 겹치면 덜 접히고, 얇은 껍질은 널보다 잘 휜다', () => {
-  const cloth = [1, 2, 8, 27].map((n) => droops(M.천, n * M.천.ply));
+  const cloth = [1, 2, 8, 27].map((n) => droops(M.천, n * 0.0015));
   for (let i = 1; i < 4; i++) ok.ok(cloth[i] > 1.3 * cloth[i - 1], String(cloth));
   ok.ok(cloth[0] < 0.03 && droops(M.마른풀, 0.04) < 0.2 && droops(M.살, 0.02) < 0.2, String(cloth));
   ok.ok(droops(M.나무, 0.001) < 0.2 * droops(M.나무, 0.03) && droops(M.나무, 0.03) > 3);

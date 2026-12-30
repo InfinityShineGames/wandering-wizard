@@ -1,5 +1,6 @@
 // 드러난 물낯. 그 물이 옷에 머금었든 속에 품었든 그릇에 고였든 땅에 고였든, 제 자리에 스치는 바람과 거기 드는 볕을 만난다. 마르는 것(2-law/wet.js)도 김으로 식는 것(2-law/heat.js)도 땅의 물도 여기 하나를 읽는다
 import { dries, leaves, vapor } from '../../0-kernel/dry.js';
+import { leaf } from '../../0-kernel/drape.js';
 import { breezy, sum } from '../../0-kernel/heat.js';
 import { pores, seeps } from '../../0-kernel/seep.js';
 import { free } from '../../0-kernel/stuff.js';
@@ -28,8 +29,7 @@ export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle,
     const by = o.at.worn ?? o.at.back ?? o.at.smear ?? o.at.hand?.[0] ?? k,
       own = things.still(k),
       /* 볕은 가만있든 걷든 받는다 */ w = seen ?? mantle.skin(own ? k : by),
-      /* 입거나 걸친 천은 펴져 있다: 두께로 나눈 넓이의 두 겉 */ m = mat(o),
-      sheet = m.ply && (o.at.worn !== undefined || o.at.hung !== undefined) ? (2 * things.form(k).kg * o.n) / (m.dens * m.ply) : 0;
+      /* 입거나 걸친 것은 펴져 있다: 편 넓이의 두 겉 */ sheet = o.at.worn !== undefined || o.at.hung !== undefined ? 2 * leaf(things.form(k).parts).A * o.n : 0;
     return { A: Math.max(sheet, own ? w.open : bonds.bare(k)), hc: w.hc, W: w.open > 1e-6 ? w.W / w.open : 0, air: w.air };
   };
   const root = (k) => {

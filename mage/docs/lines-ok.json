@@ -15,8 +15,6 @@
 {"file":"0-kernel/path.js","line":"if (kind === 1) continue;","why":"그 칸이 지나갈 수 있는 바닥인지 막힌 벽인지다. 물건의 이름이 아니라 칸의 높이를 어떻게 읽나이다","by":"D16"},
 {"file":"0-kernel/path.js","line":"if (kind === 0 && !(Math.abs(h - y) <= STEP)) continue;","why":"그 칸이 지나갈 수 있는 바닥인지 막힌 벽인지다. 물건의 이름이 아니라 칸의 높이를 어떻게 읽나이다","by":"D16"},
 {"file":"0-kernel/path.js","line":"if (kind === 0) {","why":"그 칸이 지나갈 수 있는 바닥인지 막힌 벽인지다. 물건의 이름이 아니라 칸의 높이를 어떻게 읽나이다","by":"D16"},
-{"file":"0-kernel/drape.js","line":"export const sheet = (vol, m) => (m.ply ? vol / m.ply : 0);","why":"짠 천 한 겹의 두께(m)를 수로 읽는다. 두께가 있는 것이면 무엇이든 같은 식이다","by":"D16"},
-{"file":"0-kernel/yarn.js","line":"if (m.ply) return ((l) => of(sqrt(V / PACK / l / PI), l, V, 1))(sqrt(sheet(f.kg / m.dens, m)));","why":"짠 천 한 겹의 두께(m)를 수로 읽는다. 두께가 있는 것이면 무엇이든 같은 식이다","by":"D16"},
 {"file":"1-world/1-own/things.js","line":"MIX = new Map(Object.keys(known.kinds).map((k) => [k, freeze(mix(truth.kinds?.[k]?.of ?? truth.mats[known.kinds[k].mat]?.of, truth.stuff))])),","why":"그 물건의 물성(속 · 알갱이 · 껍질 · 겉의 거칠기 · 냄새 · 기울기)을 수로 꺼낸다. 이름을 바꿔도 물성이 같으면 같은 수다","by":"D16"},
 {"file":"1-world/1-own/things.js","line":"made = (o) => o.of ?? truth.kinds?.[o.kind]?.of ?? truth.mats[known.kinds[o.kind].mat]?.of,","why":"그 물건의 물성(속 · 알갱이 · 껍질 · 겉의 거칠기 · 냄새 · 기울기)을 수로 꺼낸다. 이름을 바꿔도 물성이 같으면 같은 수다","by":"D16"},
 {"file":"1-world/1-own/things.js","line":"grainOf = (kind) => truth.kinds?.[kind]?.grain ?? truth.mats[known.kinds[kind].mat].grain,","why":"그 물건의 물성(속 · 알갱이 · 껍질 · 겉의 거칠기 · 냄새 · 기울기)을 수로 꺼낸다. 이름을 바꿔도 물성이 같으면 같은 수다","by":"D16"},
