@@ -1,10 +1,10 @@
 // 떨어짐. 움직이기 시작한 것이 떨어지고 넘어지고 구르고 미끄러지다 멎는다. 까닭은 묻지 않는다: 밑이 없어졌는지 던져졌는지 맞았는지 모른다
 // 굳은 것은 초마다 굳은 몸의 계산을 한 번 돌린다. 그 초에 사람이 어디로 비켰는지를 알고 돌리므로, 비킨 사람은 맞지 않는다. 흐르는 것과 몸은 곧게 내려온다
 import { boxOf, facing, spin, moved as lay } from '../0-kernel/shape.js';
-import { flow, placeOf } from '../0-kernel/tumble.js';
+import { placeOf } from '../0-kernel/tumble.js';
 import { plunge, legs, lowOf, reaches, partAt } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.hard', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.flex', 'from.touches', 'from.named', 'from.edge', 'from.up'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.hard', 'from.base', 'from.tied', 'from.seat', 'from.together', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.edge', 'from.up'],
   submit: ['things.move', 'things.shape', 'things.lose', 'joins.untie', 'news.put', 'blows.put'],
   on: ['things.place', 'joins', 'ground'],
 };
@@ -105,11 +105,6 @@ export const make = (read, submit, truth, known) => {
     }
     return ops;
   };
-  // 놓여만 있는 것인가: 이어지지도 박히지도 걸리지도 않아, 맞으면 밀려날 수 있는 것
-  const loose = (k) => {
-    const o = things.of(k);
-    return !!o && things.still(k) && !bodies.of(k) && !flows(k) && !from.tied(k) && o.at.hung === undefined && o.at.twig === undefined && !from.touches(k).some((x) => !x.k && x.d > 0.08);
-  };
   // 거기 놓으면 밑의 것과 얼마나 떨어지나(m). 묻히면 0보다 작다. 가까이에 없으면 null
   const deep = (k, p, q, boxes = things.form(k).boxes) => from.gap(k, boxes.map((x) => lay(x, p, q)), 0.06);
   // 멎은 몸 { p, q, shape }. 아직 서 있으면 보던 쪽을 보고, 넘어졌으면 머리가 간 쪽으로 눕는다. b 굳은 몸
@@ -132,30 +127,14 @@ export const make = (read, submit, truth, known) => {
       b.v[i] = in2(b.v[i], -e - b.p[i], e - b.p[i]);
     }
   };
-  // 움직이는 것들의 한 초. 가다가 놓여만 있는 것을 받치지 않는 쪽으로 치면 그것도 함께 푼다: 가벼운 것은 가벼운 만큼만 받고 튀고, 친 것도 그만큼만 느려진다
-  const step = (ks, t) => {
+  // 움직이는 것들의 한 초
+  const step = (from0, t) => {
     const at = (k) => things.of(k).at.go,
-      woke = [],
-      had = new Set(ks);
-    let N, was, kin, r;
-    for (;;) {
-      N = from.scene([...ks, ...woke], t - 1, { go: at, walked: 1 });
-      N.B.forEach((b, i) => (i < ks.length ? from.driven(b, at(b.k).wind, /* 지난 한 초를 푼다 */ 1) : (b.still = 13)));
-      for (const b of N.B) if (bodies.of(b.k)) stays(b);
-      was = N.B.map((b) => [...b.p]);
+      { ks, woke, N, was, r } = from.together(from0, t - 1, t, { go: at, walked: 1 }, (b) => {
+        from.driven(b, at(b.k).wind, /* 지난 한 초를 푼다 */ 1);
+        if (bodies.of(b.k)) stays(b);
+      }),
       kin = N.B.map((b) => b.m);
-      r = flow({ ...N, sec: 1 });
-      const S = new Set();
-      for (const h of r.hits) if (h.s !== undefined && loose(N.S[h.s].k) && !from.flex(N.S[h.s].k, h.p, h.n.map((v) => -v))) S.add(N.S[h.s].k);
-      /* 위에 얹힌 것도 함께 */ for (const k of S) for (const c of things.on(k)) if (loose(c.k)) S.add(c.k);
-      const more = [...S].filter((k) => !had.has(k)).map((k) => [from.named(k, t), k]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
-      if (!more.length) break;
-      for (const [, k] of more) {
-        had.add(k);
-        woke.push(k);
-      }
-    }
-    ks = [...ks, ...woke];
     /* 부딪힌 것마다 받은 세기. 때린 것과 맞은 것이 함께 받는다 */ const hit = N.B.map(() => 0);
     for (const h of r.hits) {
       hit[h.i] += h.J;
@@ -168,7 +147,7 @@ export const make = (read, submit, truth, known) => {
         /* 무리에 아직 떠는 것이 있어도 저와 저를 받치는 것이 멎었으면 멎은 것이다 */ calm = r.rests[i],
         w = calm && bodies.of(k) ? slumps(b) : placeOf(b),
         p0 = things.at(k, t).p,
-        fell = was[i][1] - b.p[1],
+        fell = was[i].p[1] - b.p[1],
         q0 = things.at(k, t).q;
       /* 함께 풀었지만 제자리에 남은 것 */ if (woke.includes(k) && dist(p0, w.p) < SAME && Math.abs(w.q[0] - q0[0]) + Math.abs(w.q[1] - q0[1]) + Math.abs(w.q[2] - q0[2]) < SAME) return;
       if (w.p[1] < (ground.y(w.p[0], w.p[2]) ?? 0) - GONE || Math.max(Math.abs(w.p[0]), Math.abs(w.p[2])) > ground.half) return submit(from.edge.off(k, truth.why.off, w.p), k);

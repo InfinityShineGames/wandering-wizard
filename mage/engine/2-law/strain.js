@@ -2,10 +2,10 @@
 // 셋보다 많은 함수를 제출하는 까닭: 풀림 · 부러짐 · 움직임이 한 번의 계산에서 함께 나온다
 import { balance, rooted } from '../0-kernel/strain.js';
 import { longOf } from '../0-kernel/cleave.js';
-import { flow, solid, struck } from '../0-kernel/tumble.js';
+import { solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.visc', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.weighs', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.scene', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.bound', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
+  read: ['things.of', 'things.visc', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.weighs', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.together', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.bound', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -152,19 +152,18 @@ export const make = (read, submit, truth, known) => {
   };
   const drift = (ks, wind, push) => {
     if (!ks.length) return [];
-    const N = from.scene(ks, time.now()),
-      was = N.B.map((b) => {
-        from.driven(b, wind);
-        for (const [k, p, F] of push) if (k === b.k) (b.push ??= []).push({ r: spin([-b.q[0], -b.q[1], -b.q[2], b.q[3]], p.map((v, i) => v - b.p[i])), F, v: 5 });
-        return [...b.p, ...b.q];
-      });
-    /* 떨어짐의 법칙이 보는 만큼과 같은 1초. 다르면 하나는 멎었다 하고 하나는 아니라 하여 끝없이 되풀이한다 */ const r = flow({ ...N, sec: 1 });
-    return N.B.filter((b, i) => {
-      const w = was[i],
-        far = Math.abs(b.p[0] - w[0]) + Math.abs(b.p[1] - w[1]) + Math.abs(b.p[2] - w[2]),
-        turned = Math.abs(b.q[0] - w[3]) + Math.abs(b.q[1] - w[4]) + Math.abs(b.q[2] - w[5]);
-      return far > 0.03 || turned > 0.03 || (!r.quiet && b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2] > 0.0025);
-    }).map((b) => b.k);
+    /* 떨어짐의 법칙이 옮길 때와 같은 계산이다. 다르면 하나는 멎었다 하고 하나는 아니라 하여 끝없이 되풀이한다 */ const { N, was, r } = from.together(ks, time.now(), time.now(), undefined, (b) => {
+      from.driven(b, wind);
+      for (const [k, p, F] of push) if (k === b.k) (b.push ??= []).push({ r: spin([-b.q[0], -b.q[1], -b.q[2], b.q[3]], p.map((v, i) => v - b.p[i])), F, v: 5 });
+    });
+    return N.B.slice(0, ks.length)
+      .filter((b, i) => {
+        const w = was[i],
+          far = [0, 1, 2].reduce((n, j) => n + Math.abs(b.p[j] - w.p[j]), 0),
+          turned = [0, 1, 2].reduce((n, j) => n + Math.abs(b.q[j] - w.q[j]), 0);
+        return far > 0.03 || turned > 0.03 || (!r.quiet && b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2] > 0.0025);
+      })
+      .map((b) => b.k);
   };
   const tell = (k, p, what, loud) => submit([['news.put', { t: time.now(), kind: 'event', p, what: { like: things.of(k).kind, n: 1, ...what }, loud }]], k);
   // 부러진다
