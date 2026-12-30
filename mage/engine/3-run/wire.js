@@ -242,7 +242,7 @@ export const wire = (land, { seed, strict }) => {
       // 그 점(또는 그 물건의 가운데)의 공기 { v 스치는 빠르기(m/s), v2 같은 가림으로 2m 높이의 바람(마르는 식이 읽는다), dir 스치는 쪽 [x, y, z], gust 몰아칠 때의 빠르기, T 온도(도), has 든 물의 압력(kPa), o2 산소의 몫, room 든 칸(한데면 null) }. k 거기 있는 것, go 그것이 가는 빠르기
       air: (p, x) => {
         const t = own.time.read.now(),
-          q = typeof p === 'number' ? T.at(p, t).p : p,
+          q = typeof p === 'number' ? T.mid(p, t) : p,
           w = q === p ? breeze.wind(p, x) : breeze.on(p);
         return {
           ...w,

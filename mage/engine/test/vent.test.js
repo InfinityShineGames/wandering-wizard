@@ -2,7 +2,7 @@
 import test from 'node:test';
 import ok from 'node:assert/strict';
 import { scene } from './kit4.js';
-import { man, rest } from './kit.js';
+import { man, rest, pose } from './kit.js';
 import { breath } from '../0-kernel/body.js';
 const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
   kinds = { 벽x: box('나무', [1.6, 1.2, 0.05]), 벽z: box('나무', [0.05, 1.2, 1.5]), 문벽: box('나무', [0.6, 1.2, 0.05]), 문: box('나무', [0.4, 1.2, 0.05]), 지붕: box('나무', [1.7, 0.03, 1.7]), 장작: { mat: '나무', parts: [{ rod: [[0, 0.04, -0.25], [0, 0.04, 0.25]], r: 0.04 }] }, 빨래: box('천', [0.5, 0.005, 0.5]), 고기: box('날것', [0.05, 0.03, 0.05]) },
@@ -124,4 +124,15 @@ test('지붕의 높이에는 금이 없다: 낮은 지붕도 높은 지붕도 �
   const L = [1, 1.08, 1.2, 2.4, 9, 11, 20].map((H) => lids(strips(1), H));
   L.forEach((v, i) => ok.ok(v > 5 && (!i || v < L[i - 1]), String(L)));
   ok.ok(L[0] - L[1] < 0.1 * L[0] && L[4] - L[5] < 0.25 * L[4], String(L));
+});
+test('사람이 데우고 적시는 공기는 그 몸 둘레의 것이다. 발치의 통 밑 틈에는 고이지 않는다. 짝: 닫힌 방에서는 둘레의 공기가 더워지고 눅눅해진다', () => {
+  const sits = (first) => {
+      const w = live(first, { T: 26, people: [man(1, [0, 0, 0], { body: { hunger: 20, thirst: 20, tired: 5, sleepy: 5, gut: 0 } })], plans: { 1: [[pose('sit'), rest(1e8)]] } });
+      w.run(3600);
+      const a = w.bench.from.air(w.k(1));
+      return [w.own.bodies.read.of(w.k(1)).g.heat, a.T, a.has];
+    },
+    [bare, pot, shut] = [[], [{ kind: '양동이', at: { p: [0, 0, 0.35] } }], room(false)].map(sits);
+  /* 통은 하늘을 조금 가려 더위 1 이 안 되게 다르다. 둘레의 공기는 같다 */ bare.forEach((v, i) => ok.ok(Math.abs(pot[i] - v) < [1, 0.05, 0.02][i], String([bare, pot])));
+  ok.ok(shut[1] > bare[1] + 0.3 && shut[2] > bare[2] + 0.02, String([bare, shut]));
 });

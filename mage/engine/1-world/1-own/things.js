@@ -577,6 +577,8 @@ export const make = ({ known, truth }, bonds = { of: () => [], rev: () => 0 }, a
       return L;
     },
     form: (k) => formOf(need(k)),
+    // 그 몸의 가운데. 둘레의 공기는 여기의 것이다: 밑점은 발바닥이라 바닥의 틈에 들 수 있다
+    mid: (k, t) => ((p, f) => [p[0], p[1] + (f.lo[1] + f.hi[1]) / 2, p[2]])(read.at(k, t).p, formOf(need(k))),
     formOf: (kind) => formOf({ kind }),
     kg,
     // 아직 세계에 없는 것 { kind, n, s, of, shape } 의 무게
