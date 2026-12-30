@@ -469,15 +469,15 @@ export const make = (C, X, R, B) => {
         }
       };
     put(from, {}, 0);
-    /* 있을 만한 데는 어디든이다. 곁의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ if ((from === m.self.p && X.dread?.at(m, from)[1] > 0.25) || I.heat.some(({ t }) => t.from === 0 && !t.hid && beside(m, t.kin, off(t.s, from))))
+    /* 있을 만한 데는 어디든이다. 곁의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ if (pool(m, from) !== null || (from === m.self.p && X.dread?.at(m, from)[1] > 0.25) || I.heat.some(({ t }) => t.from === 0 && !t.hid && beside(m, t.kin, off(t.s, from))))
       for (const r of [1.5, 3, 6])
         for (const [c, s] of ROUND) {
           const x = from[0] + r * c,
             z = from[2] + r * s,
             y = C.y(x, z);
-          if (y === null || y === undefined || y > from[1] + 0.5) continue;
+          /* 갈 길이 없는 데는 따져 볼 때 빠진다 */ if (y === null || y === undefined) continue;
           const w = pool(m, [x, y, z]);
-          for (const pose of ['stand', 'sit', 'lie']) L.push({ p: [x, y, z], pose, own: '', min: walk(m, from, [x, y, z]), ...(w !== null && !laidOn(m, w, 'under') ? { odd: 'u ' + A.same(w) } : {}) });
+          for (const pose of ['stand', 'sit', 'lie']) L.push({ p: [x, y, z], pose, own: w === null ? '' : 'u ' + w + ' ' + pose + ' ' + Math.round(C.land.deep(m, x, z) * 100) / 100, min: walk(m, from, [x, y, z]), ...(w !== null && !laidOn(m, w, 'under') ? { odd: 'u ' + A.same(w) } : {}) });
         }
     for (const G of sites(m, T, from)) for (const { p, x, min, own } of G) put(p, x, min, own);
     /* 곁에 있거나 깔거나 덮으면 어떨지 모르는 것들. 저마다 가장 가까운 것 하나 */ if (guess)
