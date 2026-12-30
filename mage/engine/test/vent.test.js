@@ -102,3 +102,26 @@ test('산소가 준 방에서는 입이 트여 있어도 숨이 모자란다. �
   ok.ok(!by(0.7, 240).alive);
   ok.ok(thick.v === 0 && saved.alive && saved.v < 5, JSON.stringify([thick, saved]));
 });
+// 덮개는 크기만큼 가두고 트인 데로 샌다. 널의 크기도 지붕의 높이도 금이 아니다(검토 78-3 · 84)
+const lids = (L, H = 2.4) => {
+    const more = Object.fromEntries(L.map(([a, b], i) => ['덮' + i, box('나무', [1.6, 0.03, (b - a) / 2])])),
+      walls = { 벽x: box('나무', [1.6, H / 2, 0.05]), 벽z: box('나무', [0.05, H / 2, 1.5]) },
+      w = scene([['벽x', 0, -1.55], ['벽x', 0, 1.55], ['벽z', -1.55, 0], ['벽z', 1.55, 0]].map(([kind, x, z]) => ({ kind, at: { p: [x, 0, z] } })).concat(L.map(([a, b], i) => ({ kind: '덮' + i, at: { p: [0, H, (a + b) / 2] } })), LOGS), { sky: { air: { day: 5, night: 5 }, wind: 1, cover: 1, damp: 0.6 }, more: { kinds: { ...kinds, ...walls, ...more } }, light: FIRE });
+    w.run(300);
+    return air(w, [0.8, 0.3, -0.8]).T - 5;
+  },
+  strips = (n, open = 0, to = 1.6) => Array.from({ length: n }, (_, i) => [-1.6 + ((to + 1.6) * i) / n, -1.6 + ((to + 1.6) * (i + 1)) / n - open]);
+test('조금 덮으면 조금, 많이 덮으면 많이 더워진다. 틈 없이 맞닿은 좁은 널은 넓은 널 하나와 같고, 틈은 틈만큼 샌다', () => {
+  const part = [0, 0.25, 0.5, 0.75, 0.9, 1].map((s) => (s ? lids(strips(1, 0, -1.6 + 3.2 * s)) : lids([])));
+  part.forEach((v, i) => ok.ok(!i || v > part[i - 1], String(part)));
+  ok.ok(part[0] < 0.01 && part[1] < 0.2 * part[5], String(part));
+  const [one, few, many] = [1, 16, 32].map((n) => lids(strips(n)));
+  ok.ok(Math.abs(few - one) < 0.02 * one && Math.abs(many - one) < 0.02 * one, String([one, few, many]));
+  const gap = [0.02, 0.05, 0.1].map((g) => lids(strips(16, g)));
+  ok.ok(one > gap[0] && gap[0] > gap[1] && gap[1] > gap[2] && gap[2] > 1, String([one, ...gap]));
+});
+test('지붕의 높이에는 금이 없다: 낮은 지붕도 높은 지붕도 가두고, 높을수록 덜 덥다', () => {
+  const L = [1, 1.08, 1.2, 2.4, 9, 11, 20].map((H) => lids(strips(1), H));
+  L.forEach((v, i) => ok.ok(v > 5 && (!i || v < L[i - 1]), String(L)));
+  ok.ok(L[0] - L[1] < 0.1 * L[0] && L[4] - L[5] < 0.25 * L[4], String(L));
+});

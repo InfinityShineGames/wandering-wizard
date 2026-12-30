@@ -87,12 +87,14 @@ export const shards = ({ E, splits, th, vol }) => {
 // 두 다리가 굽히며 삼키는 일(J). 어른이 다치지 않고 뛰어내리는 높이가 1.2m쯤이라 제 무게 63kg으로 740J이다. 잠정. 다리의 힘과 길이를 따르고 다친 만큼 준다. up 다리의 쪽으로 밀리는 몫, low 벌써 접힌 만큼
 export const legs = (b, up, low) => 740 * fit(b) * (b.tall / 1.7) * limb(b, 'leg') * Math.max(0, up) * Math.max(0, 1 - low / HIP);
 // 높이 h 에서 떨어진 몸의 부위마다 받는 세기. low 곧은 몸의 밑끝(lowOf), 누웠으면 없다: 온몸이 저마다 닿는다. 곧은 몸은 먼저 닿는 데가 그 위의 무게를 다 받는다. load 진 것까지의 무게, bent 다리가 삼키는 일
+// 그 가운데 몸통까지 온 것을 떨어진 높이로 친 것(m): 굽힌 다리가 삼키고, 다리뼈와 등이 눌리며 덜어 준 나머지다. 몸통도 거기 매달린 짐도 이 높이에서 떨어진 만큼 받는다
+export const reaches = (h, land = 0, legs) => (legs ? 0.3 * Math.max(0, h - 2 * land) : 0.5 * h);
 export const plunge = (kg, h, { low, load = kg, bent = 0 } = {}) => {
   const E = (part, m, W = kg) => W * SHARE[part] * 9.8 * Math.max(0, m),
     /* 다리가 다 삼키는 높이. 무거운 짐을 지면 그만큼 낮다 */ land = bent / (load * 9.8);
-  if (low === undefined) return { body: E('body', h * 0.5), head: E('head', h), leg: E('leg', h * 0.3), arm: E('arm', h) };
-  if (partAt(low) === 'leg') return { leg: E('leg', h - land, load), body: E('body', (h - 2 * land) * 0.3, load), head: E('head', (h - 3 * land) * 0.3) };
-  return { body: (load - kg * SHARE.leg) * 9.8 * h * 0.5, leg: E('leg', h * 0.3), head: E('head', h * 0.3) };
+  if (low === undefined) return { body: E('body', reaches(h)), head: E('head', h), leg: E('leg', h * 0.3), arm: E('arm', h) };
+  if (partAt(low) === 'leg') return { leg: E('leg', h - land, load), body: E('body', reaches(h, land, 1), load), head: E('head', (h - 3 * land) * 0.3) };
+  return { body: (load - kg * SHARE.leg) * 9.8 * reaches(h), leg: E('leg', h * 0.3), head: E('head', h * 0.3) };
 };
 // 두 데에 걸친 막대나 판을 그 사이에서 누를 때의 뻣뻣함(N/m). a b 는 누른 데에서 두 받침까지. 받친 데 가까이는 거의 안 휜다(3EIL/a²b²)
 export const spanOf = ({ stiff, r, wide, th, a, b }) => (3 * stiff * (r ? (3.14159 * r * r * r * r) / 4 : (4 / 3) * wide * th * th * th) * (a + b)) / Math.max(1e-12, a * a * b * b);

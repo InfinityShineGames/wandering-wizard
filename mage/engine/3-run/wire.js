@@ -100,7 +100,7 @@ export const wire = (land, { seed, strict }) => {
   S.watch(() => [own.ground.rev('floor'), own.joins.rev()]);
   const amid = betweenOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, mesh: (k) => cloak.mesh(k), now: own.time.read.now, rev: () => own.things.rev('place'), floor: () => own.ground.rev('floor') }),
     covers = coversOf(amid),
-    cells = cellsOf({ ground: own.ground.read, bodies: own.bodies.read, between: amid }),
+    cells = cellsOf({ ground: own.ground.read, bodies: own.bodies.read, between: amid, pass: (k, fill, thick) => (([p, far]) => (far ? 0 : p))(cloak.airs(T.of(k), fill, thick)) }),
     { rests, on, base, borne, gap, full } = restsOf({ things: T, floors: S.floors, ground: own.ground.read }),
     /* 그것이 묶고 있는 것들. 걸려 있기만 하면 걸린 데 */ knots = (k) => {
       const h = T.of(k)?.at.hung;
@@ -290,7 +290,11 @@ export const wire = (land, { seed, strict }) => {
     },
     read = { ...Object.fromEntries(Object.entries(own).map(([k, o]) => [k, o.read])), from };
   delete read.ledger;
-  const sub = submitter(own, { strict, air: land.truth.why?.air, rises: (kg, p) => (p && cells.of(p) ? own.airs.do.steam(own.ground.read.cellOf(p[0], p[2]), kg) : own.sky.do.rise(kg)) });
+  const sub = submitter(own, { strict, air: land.truth.why?.air, rises: (kg, p) => {
+      const q = p && cells.seat(p);
+      if (q) own.airs.do.steam(q.v.C[0], kg * q.w);
+      if (!q || q.w < 1) own.sky.do.rise(kg * (1 - (q?.w ?? 0)));
+    } });
   /* 무엇이 바뀌면 부를지. 없는 이름을 적으면 조용히 안 불리므로 여기서 멈춘다 */ const changes = (n) => ['things.place', 'things.state', 'joins', 'ground', 'feel'].includes(n) || ((m, f) => own[m]?.do[f] !== undefined)(...n.split('.'));
   const build = (L, name) => {
     for (const n of L.needs.on ?? []) if (!changes(n)) throw new Error(`${name}: 없는 바뀜 ${n}`);
