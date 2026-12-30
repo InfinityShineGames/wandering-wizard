@@ -44,7 +44,7 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       p = things.at(k, t).p,
       f = things.form(k),
       V = bonds.view(k),
-      { air, hc } = around(k),
+      { air: mid, hc } = around(k),
       y = ground.level(p[0], p[2]);
     const { to, sun, sky: dome } = light.now(),
       top = [p[0], p[1] + f.lo[1] + SEEN, p[2]];
@@ -61,6 +61,7 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
       const w = sun && x.S * dry * (x.n[0] * to[0] + x.n[1] * to[1] + x.n[2] * to[2]);
       if (w > 0) (face += w), D.push([x.a, face]);
     }
+    /* 벽은 안팎의 겉이 저마다 다른 공기를 만난다. 겉 바로 앞의 공기를 넓이대로 친다. 칸을 안 둘러싼 것은 둘레의 공기가 하나다 */ const air = open > 0 && room.rims(k) ? sum(V.open.map((x) => x.S * room.at(x.a.map((v, i) => v + 0.03 * x.n[i]), t))) / sum(V.open.map((x) => x.S)) : mid;
     return { A: V.A, open: open + bonds.drafts(k), air, hc, /* 볕도 밤의 식음도 하늘을 보는 만큼이다. 멀리서 덮은 것(지붕, 나무)은 그만큼 가린다 */ W: (sun && face > 0 ? sun * face * clear(k, D, face) * eats(k) : 0) + up * (1 - covers(top)) * (dome * eats(k) - night(air)), ...(bodies.of(k) ? ((q) => ({ Q: q.W, lit: q.lit }))(lit(k)) : { Q: 0 }), soil: V.soil, earth: earth(), sea, self: V.self };
   };
   // 놓여 있는 k 의 드러난 겉이 불과 달궈진 것에서 받는 열 { W 다 더한 것, lit 그 열을 받는 넓이 }. 겉의 데마다 저쪽을 마주 보는 만큼(비스듬하면 덜) 받는다. 산 몸이든 숨진 몸이든 돌이든 같다
