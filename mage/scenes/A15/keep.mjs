@@ -1,0 +1,8 @@
+// A15: 저장해 이어도 같은가. node scenes/A15/keep.mjs   반만 덮은 방의 불 · 업고 내려선 이
+import { same } from '../74/same.mjs';
+import { scene } from '../../engine/test/kit4.js';
+import { man, rest, carry } from '../../engine/test/kit.js';
+const box = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }), kinds = { 벽x: box('나무', [1.6, 1.2, 0.05]), 벽z: box('나무', [0.05, 1.2, 1.5]), 덮개: box('나무', [1.6, 0.03, 0.6]), 상: box('나무', [0.3, 0.3, 0.3]), 단: box('돌', [0.6, 1.5, 0.6]), 장작: { mat: '나무', parts: [{ rod: [[0, 0.04, -0.25], [0, 0.04, 0.25]], r: 0.04 }] } };
+const room = [['벽x', 0, -1.55], ['벽x', 0, 1.55], ['벽z', -1.55, 0], ['벽z', 1.55, 0]].map(([kind, x, z]) => ({ kind, at: { p: [x, 0, z] } })).concat([-1, 0.25].map((z) => ({ kind: '덮개', at: { p: [0, 2.4, z] } })), [0, 1, 2].map((i) => ({ kind: '장작', at: { p: [0.09 * i, 0, 0] } })), { kind: '상', at: { p: [0.9, 0, 0.9] } });
+same('반 넘게 덮은 방', (saved) => scene(room, { sky: { air: { day: 5, night: 5 }, wind: 1 }, more: { kinds }, light: [0, 1, 2].map((i) => ['장작', i]), saved }), { at: [60, 300], len: 600, poke: (w, t) => { if (t === 420) { const o = w.find('덮개', 1); w.bench.sub.submit([['things.move', o.k, 1, o.at, { p: [6, 0, -6] }]], 0, '치운다'); } if (t === 480) { const o = w.find('상'); w.bench.sub.submit([['things.move', o.k, 1, o.at, { p: [5, 0, 5] }]], 0, '치운다'); } } });
+same('업고 내려선 이', (saved) => scene([{ kind: '단', at: { p: [0, 0, 0] } }], { sky: '맑음', people: [man(1, [0, 3, 0]), man(2, [0, 3, 0.35])], plans: { 1: saved ? [[rest(1e5)]] : [[rest(2), carry({ p: [0, 3, 0.35], face: 2 }), rest(1), { act: { do: 'pose', pose: 'stand', at: [1, 0, 0] } }, rest(1e5)]] }, more: { kinds }, saved }), { at: [60], len: 600 });
