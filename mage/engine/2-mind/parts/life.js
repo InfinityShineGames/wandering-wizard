@@ -29,7 +29,7 @@ export const make = (C, M, W, X) => {
     H = hands(C, W, X, R, B, F),
     P = peek(A, B, F, V);
   const { base, borne, felt, shut, load, things, lain, fresh, born, learn, visited, off } = B;
-  const { sky, kin, eats, flows, roomOf, rise, gaps, beside, clad, sleeps, belief, band } = R;
+  const { sky, pool, kin, eats, flows, roomOf, rise, gaps, beside, clad, sleeps, belief, band } = R;
   const { hint, touch, ways, sorted, walk, hard, spot, moved, piece, home, topped, makes, tried, world, rates, aura, scent, taste, spots, next: beside1 } = F;
   const { coming } = B;
   const { bring, shift, draw, join, eat, stay, strip, don, carry } = H;
@@ -62,8 +62,10 @@ export const make = (C, M, W, X) => {
       full = SPAN / 60,
       A = Object.values(bears(lasting(q.p, pose, e0, 0, full), null, as)),
       N = new Map();
-    for (const o of spots(m, T, q.p, 0)) {
+    for (const s of spots(m, T, q.p, 0)) {
+      const o = { ...s };
       if (o.pose !== 'lie' || o.wrap || o.make || o.extra || o.wait) continue;
+      if (!o.bed) o.p = clear(m, q.p, o.p);
       const k = o.own + ' ' + at(m, o.p);
       if (!N.has(k) || o.min < N.get(k).min) N.set(k, o);
     }
@@ -75,6 +77,13 @@ export const make = (C, M, W, X) => {
     /* 거기까지 가는 동안은 여기서처럼 견딘다 */ const gets = (o) => o.u(walk(m, q.p, o.p));
     return { f, q, w, L: L.sort((a, b) => gets(b) - gets(a)) };
   }));
+  /* 누운 몸은 길다. from 에서 막 나온 p 가 물가면 몸이 다 나오도록 반 길이만큼 더 간 데 */ const clear = (m, from, p) => {
+    const n = gap(from, p),
+      k = m.tall / 2 / Math.max(n, 1e-6),
+      to = (d) => [p[0] + (p[0] - from[0]) * d, p[1], p[2] + (p[2] - from[2]) * d],
+      far = to(k);
+    return n < 0.05 || pool(m, to(-k)) === null || pool(m, p) !== null ? p : [far[0], C.y(far[0], far[2]) ?? p[1], far[2]];
+  };
   /* 곁의 불 같은 것이 거기 미치나 */ const at = (m, p) => sorted(m, tally(m).T).heat.reduce((s, h) => (touch(h, p) >= 0 ? s + h.t.kin + ' ' : s), ''),
     once1 = (f) => ((K) => (n) => K.get(n) ?? K.set(n, f(n)).get(n))(new Map());
   // 지금 남 때문에 견디는 것(1분에). 큰 것부터 [{ f, q, v }]

@@ -46,13 +46,14 @@ test('짝: 무릎 물에서 노는 이, 떠 있다 스스로 나오는 이, 물�
     same([lives(w), why(w, 1).filter((a) => a.acts.some((o) => o.act.swim)).length, cries(w, 1)], [true, 0, 0]);
   }
 });
-test('떠 있을 힘도 없는 사람은 물에 들지 않고 외친다. 그 소리를 듣고 온 이웃이 건진다. 이웃이 없으면 못 건진다', () => {
+test('떠 있을 힘도 없는 사람은 물에 못 들고 외친다. 그 소리를 듣고 온 이웃이 건진다. 이웃이 없으면 못 건진다', () => {
   const mate = { nature: { 겁: 1 }, body: { tired: 100 } },
     a = run({ mate, more: [FRIEND] }),
     b = run({ mate, hold: 900, sec: 900 });
-  same([lives(a), why(a, 1).length, cries(a, 1) > 0], [true, 0, true]);
+  same([lives(a), cries(a, 1) > 0], [true, true]);
   ok.ok(why(a, 2).some((x) => x.acts.some((o) => o.act.swim)));
-  same([lives(b), cries(b, 1) > 0], [false, true]);
+  same([lives(b), !!b.own.bodies.read.of(b.k(1)).alive, pit(b.at(1)[0], b.at(1)[2]), cries(b, 1) > 0], [false, true, false, true]);
+  /* 한 번 건진 이를 뭍에서 뭍으로 거듭 옮기지 않는다 */ ok.ok(why(run(), 1).length <= 2, String(why(run(), 1).length));
 });
 test('손이 안 닿는 깊이에 가라앉으면 물가에서 사람을 부른다. 걱정하는 동안 한담하지 않는다. 숨이 다했을 만하면 외침도 잦아든다', () => {
   /* 힘이 다한 몸은 물과 빽빽함이 비슷해 천천히 가라앉는다. 벌써 바닥에 있는 이를 본다 */ const w = run({ d: 320, y: -3.2, tired: 100, sec: 2400, more: [FRIEND] }),
