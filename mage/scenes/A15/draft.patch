@@ -34,10 +34,10 @@ index e9d31cb7..26770d7b 100644
      since: (i) => (last() < i || i < LOG.from ? null : LOG.L.slice(i - LOG.from)),
    });
 diff --git a/mage/engine/1-world/2-from/cells.js b/mage/engine/1-world/2-from/cells.js
-index 632367d8..06d057af 100644
+index 632367d8..6b46c5c2 100644
 --- a/mage/engine/1-world/2-from/cells.js
 +++ b/mage/engine/1-world/2-from/cells.js
-@@ -1,194 +1,373 @@
+@@ -1,194 +1,374 @@
 -// 막힌 데의 공기를 담는 칸들. 위가 덮인 땅의 칸을 공기가 거침없이 섞이는 무리로 묶는다. 문은 두 칸의 사이다: 두 쪽보다 훨씬 좁아지는 데에서 무리가 갈린다
 -// 어디가 방인지는 모른다: 지붕과 벽과 뚜껑이 놓인 데에서 나온다. 다 트인 처마 밑과 나무 밑은 한데다
 -const UP = 1.1 /* 이 높이부터 위에 덮인 것을 찾는다(m): 앉은 자리의 가구는 지붕이 아니다 */,
@@ -148,7 +148,8 @@ index 632367d8..06d057af 100644
 +      P = [[0, 0], [-q, -q], [q, q], [-q, q], [q, -q]].map(([a, b]) => above(B, x + a, z + b));
 +    /* 네 귀가 한 널 밑이면 다 덮였다. 아니면 촘촘히 보아 덮인 만큼을 센다: 널 하나로 덮든 맞닿은 여럿으로 덮든 같고, 틈은 틈만큼 센다 */ const one = P[0].lid && P.every((p) => p.lid?.b === P[0].lid.b),
 +      M = one ? P : Array.from({ length: FINE * FINE }, (_, i) => above(B, x + C * (((i % FINE) + 0.5) / FINE - 0.5), z + C * ((Math.floor(i / FINE) + 0.5) / FINE - 0.5))),
-+      best = [...P, ...M].find((p) => p.S.length);
++      /* 이 칸의 공기를 보는 데: 가운데, 거기가 기둥 속이면 거기서 가장 가까운 트인 데 */ far = (p) => (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z),
++      best = P[0].S.length ? P[0] : M.filter((p) => p.S.length).sort((a, b) => far(a) - far(b) || a.x - b.x || a.z - b.z)[0];
 +    if (!best) return [];
 +    /* 지붕까지 벽으로 찬 데와 벽 너머는 구멍이 아니다 */ const { lo, hi } = best.S.at(-1),
 +      y = floorY(c),
@@ -156,13 +157,8 @@ index 632367d8..06d057af 100644
 +      IN = M.filter((p) => p.S.length || !out(p)),
 +      f = IN.reduce((s, p) => s + (p.S.length ? p.f : 0), 0) / IN.length;
 +    if (!(f >= FAINT)) return [];
-+    return best.S.reverse().map((q, j) => ({ ...q, f: j ? 1 : f }));
-   };
--  // c 에서 이웃 d 로 가는 사이
--  const link = (c, d) => {
--    const key = name(c, d);
--    let q = LINK.get(key);
--    if (q) return q;
++    return best.S.reverse().map((q, j) => ({ ...q, f: j ? 1 : f, at: [best.x, best.z] }));
++  };
 +  // 덮개의 끝은 반 넘게 덮인 칸까지로 친다. 홀로 덮인 칸은 조금 덮였어도 그만큼 덮인 칸이다
 +  const edged = (c) => {
 +    const S = RAW.get(c);
@@ -177,19 +173,24 @@ index 632367d8..06d057af 100644
 +    if (Q[d]) return Q[d];
 +    const c = n % NN,
 +      q = node(n),
-+      [x, z] = ground.midOf(c),
-+      [a, b] = ground.midOf(d),
++      [x, z] = q.at,
++      [a, b] = COL.get(d)?.[0].at ?? ground.midOf(d),
 +      y0 = Math.max(floorY(c) + q.lo, floorY(d)),
 +      H = Math.max(0, floorY(c) + q.hi - y0),
-+      u = [(b - z) / C, (x - a) / C];
++      w = d % N === c % N /* 앞뒤로 이웃하면 옆은 x 다 */;
 +    return (Q[d] = SIDE.flatMap((s) =>
 +      AT.map((h) => {
 +        const y = y0 + H * h,
-+          o = between([x, y, z], [a + u[0] * s, y, b + u[1] * s], STILL).filter(stuff);
++          o = between([x, y, z], [a + (w ? s : 0), y, b + (w ? 0 : s)], STILL).filter(stuff);
 +        return { o: o.length ? o.reduce((m, v) => (v.kg > m.kg ? v : m)) : null, to: spot(d, y - floorY(d)) };
 +      }),
 +    ));
-+  };
+   };
+-  // c 에서 이웃 d 로 가는 사이
+-  const link = (c, d) => {
+-    const key = name(c, d);
+-    let q = LINK.get(key);
+-    if (q) return q;
 +  const EACH = SIDE.length * AT.length;
 +  // 두 공기 사이가 트인 몫. 낮은 쪽이 더 촘촘히 보므로 낮은 쪽에서 본다
 +  const share = (n, m) => {
@@ -224,7 +225,7 @@ index 632367d8..06d057af 100644
 -  // 바뀐 상자가 걸친 칸들만 다시 본다
 +  // 달라졌나를 볼 글: 그 칸의 공기들과 거기 걸친 길들
 +  const word = (o) => (o ? `${o.k} ${o.fill} ${o.b.h}` : ''),
-+    told = (c) => [c, ...beside(c)].flatMap((e) => (COL.get(e) ?? []).flatMap((q, j) => [`${q.lo} ${q.hi} ${q.f} ${word(q.o)}`, ...(e === c ? beside(c) : [c]).map((d) => rays(e + NN * j, d).map((r) => (r.o ? word(r.o) : r.to)).join())])).join('|'),
++    told = (c) => [c, ...beside(c)].flatMap((e) => (COL.get(e) ?? []).flatMap((q, j) => [`${q.lo} ${q.hi} ${q.f} ${q.at} ${word(q.o)}`, ...(e === c ? beside(c) : [c]).map((d) => rays(e + NN * j, d).map((r) => (r.o ? word(r.o) : r.to)).join())])).join('|'),
 +    walks = (c) => beside(c).map((d) => JSON.stringify(OPEN.get(name(c, d)) ?? {})).join();
 +  // 바뀐 상자가 걸친 칸들만 다시 본다. 본 것이 그대로면 무리도 그대로다
    const fresh = () => {
@@ -451,8 +452,8 @@ index 632367d8..06d057af 100644
 +              s = u !== v && (LINKS.get(n).find((l) => l[0] === m)?.[1] ?? 0);
 +            if (s) v.D.set(u, (v.D.get(u) ?? 0) + C * Math.min(h, tall(m)) * s);
 +          }
-         }
-       }
++        }
++      }
 +      v.floor = SEEN.size * CC;
 +      v.H = v.V / v.floor;
 +      v.p = [sx / v.C.length, low, sz / v.C.length];
@@ -476,9 +477,9 @@ index 632367d8..06d057af 100644
 +        for (const c of B) {
 +          gone.add(c);
 +          if (w && !(YARD.get(c)?.w >= w)) YARD.set(c, { v, w });
-+        }
+         }
 +        wide += Ap * (1 - w);
-+      }
+       }
 +      v.gap += wide;
 +      /* 옆으로 트인 몫 */ const open = v.side ? Math.min(1, wide / v.side) : 0;
 +      /* 거기서 난 더운 것이 지붕에 걸리는 몫: 벽이 없으면 지붕보다 넓게 퍼진 만큼은 옆으로 빠져 오른다 */ v.holds = 1 - open * (1 - Math.min(1, v.lid / (SPREAD * v.H * v.H)));
@@ -845,3 +846,23 @@ index 4f186241..f27a9a2e 100644
 +  L.forEach((v, i) => ok.ok(v > 5 && (!i || v < L[i - 1]), String(L)));
 +  ok.ok(L[0] - L[1] < 0.1 * L[0] && L[4] - L[5] < 0.25 * L[4], String(L));
 +});
+diff --git a/mage/tools/facts.mjs b/mage/tools/facts.mjs
+index f9be6313..b82e6a1f 100644
+--- a/mage/tools/facts.mjs
++++ b/mage/tools/facts.mjs
+@@ -215,6 +215,7 @@ export const READS = {
+   'from.room.cell': (k, x) => some(x.F.room.cell(x.p)),
+   'from.room.has': SAME('from.air 의 has'),
+   'from.room.o2': SAME('from.air 의 o2'),
++  'from.room.keeps': SAME('from.room.cell'),
+   'from.room.flows': SAME('from.air 의 v 와 T'),
+   /* 산소와 김은 from.air 가 말한다 */ 'from.room.holds': (k, x) => x.F.room.holds(x.p, x.t)?.smells,
+   'from.room.warms': ALL,
+@@ -224,6 +225,7 @@ export const READS = {
+   'airs.up': ALL,
+   'from.cells.all': ALL,
+   'from.cells.of': SAME('from.room.cell'),
++  'from.cells.seat': SAME('from.room.cell'),
+   'from.cells.named': SAME('from.room.cell'),
+   'from.cells.mouth': LAND,
+   'from.cells.size': LAND,
