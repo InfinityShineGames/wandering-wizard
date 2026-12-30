@@ -116,7 +116,7 @@ export const make = (read, submit, truth, known) => {
     return part * Math.max(0, things.load(k) - (deep ? from.sea(p[0], p[2]).dens * from.float.hull(k) : 0));
   };
   // 펴면 얼마나 넓은가(m²). 속에 무엇이 든 것과 몸은 펴지지 않는다
-  const spread = (x) => (bodies.of(x.k) || x.flows || things.in(x.k).length ? leaf([]) : leaf(things.form(x.k).parts, known.kinds[x.o.kind].fill));
+  const spread = (x) => (bodies.of(x.k) || x.flows || things.in(x.k).length ? leaf([]) : leaf(things.form(x.k).parts));
   // 몸에 댄다. 누운 몸이 아니면(엎드려 헤엄치는 몸도) 어깨로 간다: 감기면 걸쳐지고, 어깨보다 넓으면 버티는 만큼 지고, 아니면 흘러내린다. 누운 몸이면 그 위에 얹힌다
   const onto = (g, who, x, q) => {
     const b = bodies.of(q),

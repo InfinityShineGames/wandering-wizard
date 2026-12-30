@@ -6,7 +6,7 @@ import { spin, moved, hull, apart } from '../../0-kernel/shape.js';
 import { spanOf, springOf, plateOf } from '../../0-kernel/harm.js';
 import { longOf, spotOn } from '../../0-kernel/cleave.js';
 import { grips as gripsOf, PLAIN, winds } from '../../0-kernel/rub.js';
-import { strand as strandOf, stretch, twine } from '../../0-kernel/yarn.js';
+import { knit, strand as strandOf, stretch, twine } from '../../0-kernel/yarn.js';
 import { able, FULL, might } from './pushes.js';
 const NEAR = 0.006,
   /* 이보다 옆으로 닿은 것은 얹힌 것이 아니라 기댄 것이다 */ LEAN = 0.5,
@@ -174,7 +174,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     const o = things.of(k),
       f = things.form(k),
       m = truth.mats[kinds[o.kind].mat];
-    if (!m.yarn || f.flows || o.at.twig !== undefined || f.parts.some((p) => p.cord)) return null;
+    if (!m.yarn || knit(f.parts) || f.flows || o.at.twig !== undefined || f.parts.some((p) => p.cord)) return null;
     const V = f.kg / (m.pile?.solid ?? m.dens),
       t = twine({ V, L: stretch(f.parts), d: things.grain(k), shear: m.yarn.shear, rub: grips(k, k) }, how);
     return t && { ...t, V, key: `twist:${Math.round(t.r * 1e4)}` };
