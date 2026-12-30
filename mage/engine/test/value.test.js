@@ -121,7 +121,7 @@ test('마저 올 것은 때에 맞춰 온다: 먹으면 몇 시간에 걸쳐 덜
   /* 짝: 마저 올 것이 없다고 알면 한 시간 뒤에도 춥다 */ assert.ok(flat > was - 10, `${was} → ${flat}`);
 });
 test('안 하면 못한 일은 안 한다: 배부르고 목 안 마르면 눈앞의 아는 마와 물을 고픈 이의 넷에 하나도 안 삼킨다', () => {
-  const ate = (hunger) => day(undefined, { body: { hunger, thirst: 0 }, h: 10, H: 0.5 }).did(1).filter((d) => d.do === 'gulp').reduce((s, d) => s + (d.n ?? 0), 0),
+  const ate = (hunger) => day(undefined, { body: { hunger, thirst: 0 }, h: 10, H: 1 }).did(1).filter((d) => d.do === 'gulp').reduce((s, d) => s + (d.n ?? 0), 0),
     [full, hungry] = [ate(0), ate(60)];
   /* 배고픔이 1쯤 되면 한 입씩은 집는다 */ assert.ok(hungry > 1 && full < hungry / 4, `배부른 이 ${full}kg, 고픈 이 ${hungry}kg`);
 });
@@ -309,16 +309,21 @@ test('안 되던 자리는 거듭 해야 할 만큼 비싸질 뿐, 거기까지 
 test('같은 냄새를 줄곧 맡으면 무뎌진다: 여섯 시간 누워 있을 데의 냄새도 몇 분어치다. 잠깐이면 그대로다', () => {
   assert.ok(whiff(360) < 2 * whiff(5) && Math.abs(whiff(0.1) - 0.1) < 0.01, [whiff(360), whiff(5), whiff(0.1)].join());
 });
-test('깔고 눕는 덕을 떠올릴 때는 그것이 닿은 몸에 하는 것도 센다: 침대 위가 침대 곁보다 낫게 떠오르고, 깔아 본 적이 없으면 곁과 다르지 않다', () => {
-  const lead = (mut) => {
-    const { m, V } = ask(farm(0, 60, {}, { mut })),
-      A = common({ ...K, lived: JSON.parse(RAW) }).lore,
-      t = V.tally(m),
-      k = A.kin({ like: '침대', n: 1, look: {} }).i;
-    return t.ease(t.guess('lie', 'u ' + k)) - t.ease(t.guess('lie', `n ${k} 0`));
-  };
-  assert.ok(lead() > 0, `${lead()}`);
-  const bare = lead((l) => (l.body = l.body.filter((r) => !(r.under && l.look[r.b].like === '침대'))));
+test('깔고 눕는 덕은 깔고 누워 본 줄 하나로만 센다: 침대에 닿아 앉은 줄을 바꿔도 침대 위는 그대로고 곁만 달라진다. 배긴 몸에는 침대가 맨땅보다 낫고, 깔아 본 적이 없으면 맨땅과 다르지 않다', () => {
+  const bed = (l, r) => l.look[r.b]?.like === '침대' && !l.look[r.b].lit,
+    lead = (mut) => {
+      const { m, V } = ask(farm(0, 60, {}, { mut })),
+        k = common({ ...K, lived: JSON.parse(RAW) }).lore.kin({ like: '침대', n: 1, look: {} }).i;
+      m.self.g.sore = 60;
+      const t = V.tally(m),
+        at = (own) => t.ease(t.guess('lie', own)) - t.ease(t.guess('lie', ''));
+      return [at('u ' + k), at(`n ${k} 0`)];
+    },
+    [on, by] = lead(),
+    /* 닿으면 훨씬 덥혀 주더라고 겪었으면 */ [on1, by1] = lead((l) => l.body.filter((r) => r.gap === 0 && bed(l, r)).forEach((r) => (r.l = [{ what: 'cold', rate: 60, for: 3600 }]))),
+    [bare] = lead((l) => (l.body = l.body.filter((r) => !(r.under && bed(l, r)))));
+  assert.ok(on > 0, `배긴 몸의 침대 ${on}`);
+  assert.ok(Math.abs(on1 - on) < 1e-9 && Math.abs(by1 - by) > 1, `위 ${on} → ${on1}, 곁 ${by} → ${by1}`);
   assert.ok(Math.abs(bare) < 1e-9, `${bare}`);
 });
 test('가다 막힌 것은 해 본 것이 아니다: 배고픈 이가 먹을 것으로 나섰다가 빈 양동이에 걸려도 돌아서 가서 먹는다. 양동이가 없는 길과 같이', async () => {

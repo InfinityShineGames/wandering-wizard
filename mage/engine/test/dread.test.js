@@ -18,7 +18,7 @@ const calm = { hunger: 5, thirst: 5, tired: 10, sleepy: 5, gut: 0 },
     return { n, ate };
   };
 test('어두운 굴에는 겁이 많을수록 덜 있는다. 트인 굴이면 겁이 갈리지 않는다. 몹시 고프면 겁이 많아도 들어가 먹는다', () => {
-  const [dim, bold, starved, light, brave] = [inside(1, 0.9), inside(1, 0.1), inside(1, 0.9, 90), inside(0, 0.9, 90), inside(0, 0.1, 90)];
+  /* 들어갈 까닭은 굴 속의 마다. 배고픔 50 */ const [dim, bold, starved, light, brave] = [inside(1, 0.9, 50), inside(1, 0.1, 50), inside(1, 0.9, 90), inside(0, 0.9, 90), inside(0, 0.1, 90)];
   ok.ok(dim.n <= 3 && bold.n >= 12, `겁 0.9 ${dim.n}분, 겁 0.1 ${bold.n}분`);
   ok.ok(light.n >= 12 && light.n === brave.n, `트인 굴 ${light.n}분 ${brave.n}분`);
   ok.ok(starved.ate > 0, '배고픔 90');
