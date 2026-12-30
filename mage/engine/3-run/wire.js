@@ -150,7 +150,7 @@ export const wire = (land, { seed, strict }) => {
     face = faceOf({ things: T, bodies: own.bodies.read, growth: own.growth.read, time: own.time.read, sky: own.sky.read, breeze, bonds, mantle, soak, sunk, room, truth, known }),
     falls = fallsOf({ things: T, bodies: own.bodies.read, soak, time: own.time.read, truth, known }),
     turns = turnsOf({ things: T, truth, known }),
-    glide = glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, /* 선 몸은 발로 섰다 */ afloat: (k, p) => T.pose(k) !== 'stand' && p[1] <= (float.at(k, p) ?? -Infinity) + 0.2, currents, time: own.time.read }),
+    glide = glideOf({ things: T, bodies: own.bodies.read, ground: own.ground.read, floors: S.floors, clear, grips: hold.grips, hard: (k, p) => (k ? hold.now(k).hard : hold.bed(p).hard), /* 선 몸은 발로 섰다 */ afloat: (k, p) => T.pose(k) !== 'stand' && p[1] <= (float.at(k, p) ?? -Infinity) + 0.2, currents, time: own.time.read }),
     works = worksOf({ things: T, time: own.time.read, turns, bath: sunk.bath, /* 겉의 단단함은 하나다(motion) */ hard: (k) => motion.hard(k), hold, truth, known }),
     rise = riseOf({ things: T, bodies: own.bodies.read, kinds: known.kinds, truth, time: own.time.read, up, glide, grips: hold.grips, burden: hold.burden }),
     pushes = pushesOf({ bodies: own.bodies.read, find, palm, works, glide, rise }),

@@ -39,7 +39,7 @@ export const make = (read, submit) => {
       const up = !!low && low.y > s.y + 0.01,
         at = [p[0], up ? low.y : s.y, p[2]],
         eye = Math.max(here[1], at[1]) + 0.9;
-      if (at[1] < p[1] - 0.3 || !from.clear([here[0], eye, here[2]], [p[0], eye, p[2]])) return false;
+      /* 서는 몸은 다리가 닿는 데까지 발을 내린다. 물에 떠 있던 몸도 바닥이 거기까지면 선다 */ if (at[1] < p[1] - (rests ? 0.3 : HIP * bodies.of(who).tall) || !from.clear([here[0], eye, here[2]], [p[0], eye, p[2]])) return false;
       /* 한 발이 아직 위를 디디고 있는 동안은 제 힘으로 내려선다: 다리 길이까지다. 그보다 낮은 데에는 거기서부터 떨어진다. 다치는 만큼은 떨어짐의 법칙이 진 것까지 쳐서 정한다 */ const free = here[1] - at[1] - HIP * bodies.of(who).tall;
       submit([['things.move', who, 1, o.at, free > 0.03 ? { p: [at[0], at[1] + free, at[2]], q: m.q } : things.seat(up ? low.by : s.k, at, m.q, t)], ['things.shape', who, m.shape]], who);
     },
