@@ -52,6 +52,10 @@
   - 막는 때: `pulse.mjs start`가 그 커밋의 기록에 네 땅이 다 없으면. 까닭을 적어 넘기는 길이 없다.
   - 어겨 본 것(`tools/watch.test.mjs`): 기록 없음 · 세 땅만 · 한 시간만 · 딴 엔진의 기록은 막히고, 네 땅 두 시간이면 지나간다. 86번은 안 막는다.
   - 딴 기계에서 살린 것은 그 기록 파일을 `long.mjs put`으로 들인다. 선 엔진을 고치지 않고 다시 돌리기와, 섰던 때를 넘기지 않고 처음부터 돌리기는 도구가 거절한다.
+  - 남겨 둔 저장(12-30 18:31). 저장은 폴더마다 따로이고 저장소에 안 올라간다. 있던 폴더의 `mage`에서 부르면 잇는다.
+    - brook 24시간 끝: `/home/claude/wtQ19/mage/run/long/brook`(십 분마다). 도중에 엔진이 바뀌어 문의 기록은 아니다. 더 보려면 `node tools/long.mjs see brook`, 어느 때부터 다시는 `node tools/long.mjs brook 24 --at <분>`.
+    - hill: `/home/claude/wtQ19/mage/run/long/hill`. wip-many12(776f500f)의 엔진으로 처음부터 가다가 거둔 것이다. 그 엔진을 꺼낸 폴더의 `run/long/`에 옮기고 `node tools/long.mjs hill 2`로 잇는다. 딴 엔진으로 이으면 문의 기록이 안 된다.
+    - sky 두 시간 끝(같은 엔진): 사용자의 PC `$HOME/wwQ19/mage/run/long/sky`, 기록은 그 옆의 `329d838736.json`. 들이는 것은 `node tools/long.mjs put <파일>`.
   - 못 막는 것: 두 시간 뒤에 서는 것. 기록 파일을 손으로 지어 넣는 것. sky는 사람들이 두 시간 내내 쉬기만 해서 서지 않았다는 것 말고는 잰 것이 없다(start가 알림을 낸다).
 
 - **하루를 산다.** 메인이 합칠 때마다 `node tools/life.mjs ahead`를 부른다. 그 판의 엔진으로 두 마당(날마만 있는 마당, 불이 없는 마당)을 스물네 시간씩 뒤에서 살려 여섯을 잰다: 못 산 시간 · 세계가 멈춤 · 이상한 고름 몫 · 90 넘은 시간 · 되풀이 · 거꾸로 배운 것.
