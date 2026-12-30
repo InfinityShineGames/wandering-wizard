@@ -47,7 +47,7 @@ export const make = ({ things, floors, ground }) => {
     const p = [(lo[0] + hi[0]) / 2, L[0].c[1], (lo[1] + hi[1]) / 2],
       B = [];
     for (const o of things.near(p, Math.sqrt((hi[0] - lo[0]) * (hi[0] - lo[0]) + (hi[1] - lo[1]) * (hi[1] - lo[1])) / 2))
-      if (o.k !== k && things.still(o.k)) for (const b of things.boxes(o.k)) if (b.c[0] - b.e[0] < hi[0] && b.c[0] + b.e[0] > lo[0] && b.c[2] - b.e[2] < hi[1] && b.c[2] + b.e[2] > lo[1]) B.push({ ...b, k: o.k, flesh: !!things.pose(o.k) });
+      if (o.k !== k && things.still(o.k)) for (const b of things.boxes(o.k)) if (b.c[0] - b.e[0] < hi[0] && b.c[0] + b.e[0] > lo[0] && b.c[2] - b.e[2] < hi[1] && b.c[2] + b.e[2] > lo[1]) B.push({ ...b, k: o.k, flesh: !!things.pose(o.k), held: !things.lies(o.k) });
     return B;
   };
   // 받치는 것들 [{ k 또는 0, p }]
@@ -55,7 +55,7 @@ export const make = ({ things, floors, ground }) => {
   const rests = (k, boxes = things.boxes(k), any) => {
     const L = [],
       B = round(k, boxes),
-      /* 누운 몸 위에는 얹힌다. 묽은 것은 둥근 몸을 타고 내린다 */ laid = things.visc(k) !== undefined ? [] : B.filter((c) => c.flesh && Math.abs(c.v[1]) < 0.7);
+      /* 누운 몸과 매달린 것 위에는 얹힌다. 묽은 것은 둥근 몸을 타고 내린다 */ laid = things.visc(k) !== undefined ? [] : B.filter((c) => (c.flesh && Math.abs(c.v[1]) < 0.7) || c.held);
     for (const b of boxes) {
       const lo = b.c[1] - b.e[1];
       for (const p of feet(b, B.filter((c) => c.c[1] + c.e[1] > lo - TOUCH && c.c[1] - c.e[1] < b.c[1] + b.e[1]))) {
@@ -70,7 +70,7 @@ export const make = ({ things, floors, ground }) => {
   const gap = (k, boxes, slack = TOUCH, bare) => {
     let best = null;
     const B = round(k, boxes),
-      also = bare ? [] : B.filter((c) => c.flesh);
+      also = bare ? [] : B.filter((c) => c.flesh || c.held);
     for (const b of boxes)
       for (const p of feet(b, B.filter((c) => c.c[1] - c.e[1] < b.c[1] + b.e[1]))) {
         const y = [floors(p[0], p[2], k).find((s) => s.y <= p[1] + slack)?.y, ...also.map((c) => spanAt(c, p[0], p[2])?.[1])].filter((y) => y !== undefined && y <= p[1] + slack);

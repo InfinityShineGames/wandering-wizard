@@ -29,6 +29,7 @@ import { make as mufflesOf } from '../1-world/2-from/muffles.js';
 import { make as rushesOf } from '../1-world/2-from/rushes.js';
 // 힘과 이어짐:
 import { make as glideOf } from '../1-world/2-from/glide.js';
+import { make as hangsOf } from '../1-world/2-from/hangs.js';
 import { make as holdOf } from '../1-world/2-from/hold.js';
 import { make as motionOf } from '../1-world/2-from/motion.js';
 import { make as currentsOf } from '../1-world/2-from/currents.js';
@@ -140,7 +141,8 @@ export const wire = (land, { seed, strict }) => {
     // 그것에 함께 손을 대고 있는 다른 이의 수
     others = (who, on) => own.bodies.read.all().filter((b) => b.k !== who && b.hands?.on === on).length,
     /* 이어져 있거나, 그것이 무엇을 묶고 있거나 */ tied = (k) => own.joins.read.of(k).length > 0 || knots(k).length > 1,
-    hold = holdOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
+    hangs = hangsOf({ things: T, growth: own.growth.read, joins: own.joins.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read }),
+    hold = holdOf({ things: T, joins: own.joins.read, bodies: own.bodies.read, ground: own.ground.read, kinds: known.kinds, truth, time: own.time.read, hangs }),
     halves = halvesOf({ things: T, joins: own.joins.read, kinds: known.kinds, truth, time: own.time.read, touches: hold.touches, skin: hold.skin }),
     currents = Object.assign(currentsOf({ things: T, ground: own.ground.read, sky: own.sky.read, hold, clear, stream: own.ground.read.run, sunk, breeze, kinds: known.kinds }), {}),
     { bent, loads, built, nicks } = bendOf({ things: T, ground: own.ground.read, joins: own.joins.read, bodies: own.bodies.read, kinds: known.kinds, truth, time: own.time.read, hold, currents }),
@@ -185,6 +187,7 @@ export const wire = (land, { seed, strict }) => {
       muffles,
       rushes: rushesOf({ ground: own.ground.read, rev: () => own.ground.rev('wet') + own.ground.rev('floor'), seen: S.rev, muffles }),
       // 힘과 이어짐:
+      hangs: hangs.of,
       touches: hold.touches,
       group: hold.group,
       frame: hold.frame,

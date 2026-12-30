@@ -281,6 +281,28 @@ test('장부: 고친 이와 맡은 이는 스스로 확인됨을 못 적고, 딴
   passed(tool('issues', 'give', '66-3', 'D'));
   passed(tool('issues', 'line'), /막는 것 2, 그 가운데 새것 \d, 오늘 풀린 것 1/);
 });
+test('87번부터는 네 땅을 그 엔진으로 처음부터 두 시간씩 살린 기록이 없으면 검토가 안 뜬다', () => {
+  ready();
+  const at = git('rev-parse', '--short', 'HEAD'),
+    key = must(run(M, process.execPath, '-e', "import('./tools/whyread.mjs').then((m) => console.log(m.keyOf('HEAD')))")).trim(),
+    rec = (L, hours = 2, k = key) => put(`run/long/${k}.json`, Object.fromEntries(L.map((n) => [n, { hours, 몸짓: n === 'sky' ? 0 : 9 }]))),
+    start = (n) => (log([done(n - 1, at)]), go(n)),
+    all = ['sky', 'river', 'hill', 'brook'],
+    miss = /처음부터 2시간 살린 기록이 없다/;
+  assert.ok(!miss.test(start(86).out));
+  blocked(start(87), /기록이 없다: sky · river · hill · brook/);
+  rec(all.slice(0, 3));
+  blocked(start(87), /기록이 없다: brook\./);
+  /* 한 시간만 산 것도, 딴 엔진으로 산 것도 기록이 아니다 */ rec(all, 1);
+  blocked(start(87), miss);
+  fs.rmSync(`${M}/run/long/${key}.json`);
+  rec(all, 2, '0123456789');
+  blocked(start(88), miss);
+  rec(all);
+  const r = start(87);
+  assert.ok(!miss.test(r.out), r.out);
+  assert.match(r.out, /sky의 사람들은 두 시간 내내 쉬기만 했다/);
+});
 test('장부가 늙으면 검토가 안 뜬다: 맡은 이 없음 · 안 돌려 봄 · 확인 안 된 고침 · 손으로 고침', () => {
   ready();
   const at = git('rev-parse', '--short', 'HEAD'),
