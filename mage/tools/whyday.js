@@ -25,7 +25,7 @@ const thing = (i, plain) => { const k = D.kin[i]; if (!k) return '무엇'; retur
 // 앎의 열쇠를 말로
 const say = (k) => {
   const late = k.startsWith('l '), [a, b, c] = (late ? k.slice(2) : k).split(' '),
-    s = a === 'e' ? `${thing(b)} ${flows(b) ? `1kg을 ${drink(b) === '마' ? '마시면' : '삼키면'}` : '하나를 먹으면'}` : a === 'n' ? (c === '0' ? `${thing(b)}에 닿아 있으면` : `${j(thing(b), '에서/에서')} ${c}m 떨어져 있으면`) : a === 'c' ? `${j(thing(b), '을/를')} 입고 있으면` : a === 'u' ? `${j(thing(b), '을/를')} 깔고 누우면` : a === 'o' ? `${j(thing(b), '을/를')} 덮고 누우면` : a === 'p' ? `${{ stand: '그냥 서 있으면', sit: '그냥 앉아 있으면', lie: '그냥 누워 있으면', go: '걸으면' }[b] ?? b} (${sky(c)})` : a === 'x' ? `${j(NAME[b] ?? b, '이/가')} 끝까지 가면` : a === 's' ? '볼일을 보면' : a === 'w' ? '힘을 쓰면' : k;
+    s = a === 'd' ? `${thing(b)} ${c.split('@')[1]}m 속에 ${{ sit: '앉아', lie: '누워' }[c.split('@')[0]] ?? '서'} 있으면` : a === 'e' ? `${thing(b)} ${flows(b) ? `1kg을 ${drink(b) === '마' ? '마시면' : '삼키면'}` : '하나를 먹으면'}` : a === 'n' ? (c === '0' ? `${thing(b)}에 닿아 있으면` : `${j(thing(b), '에서/에서')} ${c}m 떨어져 있으면`) : a === 'c' ? `${j(thing(b), '을/를')} 입고 있으면` : a === 'u' ? `${j(thing(b), '을/를')} 깔고 누우면` : a === 'o' ? `${j(thing(b), '을/를')} 덮고 누우면` : a === 'p' ? `${{ stand: '그냥 서 있으면', sit: '그냥 앉아 있으면', lie: '그냥 누워 있으면', go: '걸으면' }[b] ?? b} (${sky(c)})` : a === 'x' ? `${j(NAME[b] ?? b, '이/가')} 끝까지 가면` : a === 's' ? '볼일을 보면' : a === 'w' ? '힘을 쓰면' : k;
   return late ? s.replace(/면( |$)/, '면 나중에$1') : s;
 }, per = (k) => (/^(e|s) /.test(k) ? '한 번에' : '한 시간에');
 const cap = (v) => Math.max(0, Math.min(100, v)), press = (x) => (x <= 0 ? 0 : x >= 100 ? 100 : (x * x * x) / 1e4), R0 = Math.round, isare = (g) => j(NAME[g] ?? g, '이/가');

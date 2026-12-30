@@ -30,7 +30,7 @@ export const make = (C, M, W, X) => {
     P = peek(A, B, F, V);
   const { base, borne, felt, shut, load, things, lain, fresh, born, learn, visited, off } = B;
   const { kin, eats, flows, roomOf, rise, gaps, beside, clad, sleeps, belief, band } = R;
-  const { hint, touch, ways, sorted, walk, hard, spot, moved, piece, home, topped, makes, tried, world, rates, scent, taste, next: beside1 } = F;
+  const { hint, touch, ways, sorted, walk, hard, spot, moved, piece, home, topped, makes, tried, world, rates, aura, scent, taste, next: beside1 } = F;
   const { coming } = B;
   const { bring, shift, draw, join, eat, stay, strip, don } = H;
   const { tally, living, usual, savor, will, role } = V;
@@ -271,6 +271,7 @@ export const make = (C, M, W, X) => {
       /* 거기 있으면 풀릴 것이 다 풀리기까지(분) */ whole1 = ({ o, s, e }) => (o.pose === 'lie' && sleeps(s) >= 1 ? sleeps(s) : o.odd ? 30 : Math.min(DAY / 4, Math.max(0, ...F.filter((g) => e[g] < 0 && G[g] > 0).map((g) => (G[g] + (R0[g] ?? 0) * (o.min + (o.wait ?? 0))) / -e[g]))) || 30),
       /* 거기 n 분 있는 동안 여기보다 마음이 안 놓이는 만큼. 깨어 있는 동안만이다 */ awake = ({ o, s }, n) => (o.p === p ? 0 : uneasy(m, o.p, o.pose === 'lie' && sleeps(s) >= 1 ? Math.min(n, X.dread.FALLS) : n)),
       /* 거기 most 분까지 있어 보면. 다 풀릴 때까지면(Infinity) 한 번만 센다 */ dwells = new Map(),
+      /* 거기 간 몸은 그 뒤에도 거기 있다 */ stays = ({ o, e }) => (at, n) => lasting(o.p, o.pose, e, at, n),
       dwell = (q, most) => {
         if (most === Infinity && dwells.has(q)) return dwells.get(q);
         const { o, s, e } = q,
@@ -321,14 +322,14 @@ export const make = (C, M, W, X) => {
         what = 'gulp ' + (o.odd ?? o.self ?? o.kin) + (o.make ? ' make' : '');
       think(what, () => keyOf(o), () => [o.t?.s, o.make?.a.s, o.make?.b.s], after(once(m, what + ' ' + n, () => (o.odd ? novel(o.odd, [SHARE[0] * n, n], look1(o), 0) : sudden(Object.fromEntries(Object.entries(o.e).map(([g, k]) => [g, k * n]))))), o.min + (o.make?.wait ?? 0)) - (o.t && o.t.s.hand === undefined ? Math.max(0, uneasy(m, o.t.p, HAND)) / HOUR : 0), (nu) => swallow(q, nu));
     }
-    /* 지금 나를 괴롭히는 것들은 벌써 마음에 있다. 있을 데를 떠올릴 때 거기서도 그것이 미치는지까지는 친다 */ const /* 마음이 안 놓이는 데서는 생각하는 동안에도 그만큼 견딘다. 그래서 오래 안 따진다 */ least = linger + X.dread.now(m, p, savor) * THINK / HOUR,
+    /* 있을 데를 떠올릴 때 거기서 미치는 나쁜 것까지는 친다 */ const /* 마음이 안 놓이는 데서는 생각하는 동안에도 그만큼 견딘다. 그래서 오래 안 따진다 */ least = linger + X.dread.now(m, p, savor) * THINK / HOUR,
       clean = guess(AS.pose, ''),
-      ill = (i, d) => once(m, 'ill ' + i + ' ' + d, () => ((E) => Math.max(0, ease(clean) - ease(clean.map((x, j) => x + E[j] / 60))))(hint(m, 'n ' + i + ' ' + d))),
-      banes = sorted(m, T).heat.filter((h) => ((d) => d >= 0 && ill(h.t.kin, band(h.t.kin, d)) > least)(touch(h, p)));
+      ill = (i, d) => once(m, 'ill ' + i + ' ' + d, () => ((E) => Math.max(0, ease(clean) - ease(clean.map((x, j) => x + E[j] / 60))))(hint(m, 'n ' + i + ' ' + d)));
     for (const q of S0) {
       const { o } = q,
-        what = 'be ' + o.pose + ' ' + (o.odd ?? o.own);
-      think(what, () => stayKey(o), () => stayOf(o), after(once(m, what, () => (o.odd ? novel(o.odd, [0.5], taste(m, (o.bed ?? o.wrap)?.s), 0.5) : ease(guess(o.pose, o.own)))) - banes.reduce((u, h) => ((d) => (d >= 0 ? u + ill(h.t.kin, band(h.t.kin, d)) : u))(touch(h, o.p)), 0), o.min + (o.wait ?? 0)) - awake(q, HOUR) / HOUR, (nu) => {
+        what = 'be ' + o.pose + ' ' + (o.odd ?? o.own),
+        /* 따져 볼 만큼 못하게 하는 것만 떠오른다 */ bane = once(m, 'aura ' + o.p.join(), () => aura(m, T, o.p, (i, g) => ((u) => (u > least ? u : 0))(ill(i, g))));
+      think(what, () => stayKey(o), () => stayOf(o), after(once(m, what, () => (o.odd ? novel(o.odd, [0.5], taste(m, (o.bed ?? o.wrap)?.s), 0.5) : ease(guess(o.pose, o.own)))) - bane, o.min + (o.wait ?? 0)) - awake(q, HOUR) / HOUR, (nu) => {
         const best = dwell(q, Infinity);
         if (!(o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) return null;
         went.set(q, nu);
@@ -382,7 +383,7 @@ export const make = (C, M, W, X) => {
       }
       if (!best) continue;
       const { o, e, g } = best;
-      x.need(g, { ...mark(best.nu), tell: () => P.stay(m, best), ...trip(o), D: best.D, win: best.win, mark: best.mark, uses: [o.wrap?.s, o.make?.a.s, o.make?.b.s].filter(Boolean), loss: ((slow) => (t) => slow(t) + (best.luck * t) / ahead + (Math.max(0, -best.eerie) * Math.min(t, best.long)) / best.long)(late((at) => [...lasting(p, 'stand', R0, at, best.go), ...lasting(o.p, o.pose, e, at + best.go, best.long)], null)), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, shifts(o) ? { ...o, shift: 1 } : o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
+      x.need(g, { ...mark(best.nu), tell: () => P.stay(m, best), ...trip(o), D: best.D, win: best.win, mark: best.mark, uses: [o.wrap?.s, o.make?.a.s, o.make?.b.s].filter(Boolean), loss: ((slow) => (t) => slow(t) + (best.luck * t) / ahead + (Math.max(0, -best.eerie) * Math.min(t, best.long)) / best.long)(late((at) => [...lasting(p, 'stand', R0, at, best.go), ...lasting(o.p, o.pose, e, at + best.go, best.long)], null, stays(best))), stay: 1, ...(most < Infinity ? { may: 1 } : {}) }, () => (o.make ? join(m, o.make) : stay(m, shifts(o) ? { ...o, shift: 1 } : o, Math.round(60 * Math.max(1, Math.min(best.once1, n))))), { ...best.name, ...(most < Infinity ? { until: 1 } : {}) }, o.p === p ? undefined : o.p);
     }
     /* 다음에 무엇이 아쉬워지거나 할 때가 될 때까지 있는다 */ const n = Math.max(1, Math.min(DAY, ...wait.filter((n) => n > 0)));
     x.due(n);

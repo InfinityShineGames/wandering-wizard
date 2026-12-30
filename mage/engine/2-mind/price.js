@@ -466,9 +466,9 @@ export const make = (C, X, R, B, F) => {
           share = moot ? Object.fromEntries(ALL_G.map((g) => [g, 0])) : raw;
         return { raw: ALL_G.reduce((s, g) => s + raw[g], 0), u: ALL_G.reduce((s, g) => s + share[g], 0), g: F.reduce((a, g) => (share[g] > (share[a] ?? 0) ? g : a), null), share };
       },
-      /* t 분 늦게 하면 더 드는 것: 그동안 여기 있다가 하는 것과, 지금 하고 나서 그만큼 있는 것의 차이. 둘은 같은 때에 끝나므로 남는 느낌까지 하나의 셈으로 견준다. L(at) at 분 뒤에 할 때 그 하는 동안 */ late = (L, add) => {
+      /* t 분 늦게 하면 더 드는 것: 그동안 여기 있다가 하는 것과, 지금 하고 나서 그만큼 그 뒤에 있을 데(then)에 있는 것의 차이. 옮겨 간 몸은 거기 있고, 여기서 하는 일이면 여기 있다. 둘은 같은 때에 끝나므로 남는 느낌까지 하나의 셈으로 견준다. L(at) at 분 뒤에 할 때 그 하는 동안 */ late = (L, add, then = here) => {
         let M;
-        return (t) => (t > 0 ? ((M ??= pass(START, ends(L(0), add))), sum(close(pass(waited(t), ends(L(t), add)))) - sum(close(pass(M, here(M.t, t))))) : 0);
+        return (t) => (t > 0 ? ((M ??= pass(START, ends(L(0), add))), sum(close(pass(waited(t), ends(L(t), add)))) - sum(close(pass(M, then(M.t, t))))) : 0);
       },
       /* 그 값을 때로 나눈 것. 돌아볼 때까지는 다 같은 때다 */ pace = (u, t) => u / Math.max(t, SPAN / 60),
       /* 그것을 min 분 쥐고 있으면 드는 것. 쥔 것은 몸에 닿아 있다 */ hold = (i, min) => ((e) => (Object.keys(e).length ? -gain(here(0, min), Object.fromEntries(Object.entries(e).map(([g, x]) => [g, (x * min) / 60]))).u : 0))(beside(m, i, 0) ?? {}),

@@ -258,7 +258,7 @@ export const make = (C, M, W) => {
     let say;
     // 입으로 할 것 하나를 고른다. 손발이 하던 일은 그대로다
     const speak = () => {
-      /* 물에 잠긴 입으로는 말을 못 한다 */ if (m.self.says || say || m.self.asleep || m.deep === 2) return;
+      if (m.self.says || say || m.self.asleep) return;
       for (const p of P) {
         x.by(p.name);
         p.lips?.(m, x);

@@ -144,7 +144,8 @@ export const make = (C, M) => {
     const g = C.grid.map,
       D = over(m),
       c = cellOf(g, p[0], p[2]);
-    if (c < 0 || floorsOf(D, c).length) return p;
+    if (c < 0 || stepOn(D, c, p[1]) !== null) return p;
+    if (floorsOf(D, c).length) return afloat(m, D, p) ?? p;
     const by = (L) => L.filter((b) => Math.abs(b.c[0] - p[0]) - b.e[0] < SHIFT + 0.3 && Math.abs(b.c[2] - p[2]) - b.e[2] < SHIFT + 0.3),
       B = [...C.bars.filter((i) => m.on[i] === 1).flatMap((i) => by(C.first[i].boxes)), ...m.more.filter((o) => o.n > 0 && !o.hung && C.form(o).bars).flatMap((o) => by(C.placed(o, o.p, o.q)))],
       R = Math.ceil(SHIFT / g.C),
@@ -158,7 +159,12 @@ export const make = (C, M) => {
         L.push([(x - p[0]) * (x - p[0]) + (z - p[2]) * (z - p[2]), q, [x, h, z]]);
       }
     L.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    return L.find(([d, , b]) => d <= SHIFT * SHIFT && slide(B, p, b, p[1]) >= 1)?.[2] ?? p;
+    return L.find(([d, , b]) => d <= SHIFT * SHIFT && slide(B, p, b, p[1]) >= 1)?.[2] ?? afloat(m, D, p) ?? p;
+  };
+  // 발밑에 디딜 데가 없는데 물에 떠 있으면 물이 받치므로, 멀어도 가장 가까운 디딜 데까지 곧게 갈 수 있다. 길은 거기서부터다
+  const afloat = (m, D, p) => {
+    const a = C.land.deep(m, p[0], p[2]) > 0 ? nearest(D, p) : null;
+    return a && ((c) => [c[0], a[1], c[1]])(midOf(C.grid.map, a[0]));
   };
   // 서 있는 사람을 돌아서 찾고, 돌아갈 데가 없으면 그 사람이 비킬 줄로 알고 찾는다
   const find = (m, p, close, may) => {
@@ -345,11 +351,6 @@ export const make = (C, M) => {
             /* 그것이 지나갈 줄에서 몸 둘만큼 떨어진 데. 등 뒤로 돌아가지는 않는다 */ return !u ? a * a + b * b >= room * room : Math.abs(a * u[1] - b * u[0]) >= room && a * u[0] + b * u[1] > 0.2;
           });
       /* 곁에 비켜설 데가 없으면 온 쪽으로 물러나 넓은 데서 비켜선다 */ return off(1.4) ?? off(BACK);
-    },
-    // 물에 뜬 사람이 헤엄쳐 갈 가장 가까운 디딜 데. 멀어도 아는 뭍이면 된다. 없으면 null
-    shore: (m) => {
-      const a = nearest(over(m), m.self.p);
-      return a && ((c) => [c[0], a[1], c[1]])(midOf(C.grid.map, a[0]));
     },
     map: over,
   };
