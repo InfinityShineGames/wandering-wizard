@@ -321,15 +321,14 @@ export const make = (C, M, W, X) => {
         what = 'gulp ' + (o.odd ?? o.self ?? o.kin) + (o.make ? ' make' : '');
       think(what, () => keyOf(o), () => [o.t?.s, o.make?.a.s, o.make?.b.s], after(once(m, what + ' ' + n, () => (o.odd ? novel(o.odd, [SHARE[0] * n, n], look1(o), 0) : sudden(Object.fromEntries(Object.entries(o.e).map(([g, k]) => [g, k * n]))))), o.min + (o.make?.wait ?? 0)) - (o.t && o.t.s.hand === undefined ? Math.max(0, uneasy(m, o.t.p, HAND)) / HOUR : 0), (nu) => swallow(q, nu));
     }
-    /* 지금 나를 괴롭히는 것들은 벌써 마음에 있다. 있을 데를 떠올릴 때 거기서도 그것이 미치는지까지는 친다 */ const /* 마음이 안 놓이는 데서는 생각하는 동안에도 그만큼 견딘다. 그래서 오래 안 따진다 */ least = linger + X.dread.now(m, p, savor) * THINK / HOUR,
+    /* 있을 데를 떠올릴 때 거기서 미치는 나쁜 것까지는 친다 */ const /* 마음이 안 놓이는 데서는 생각하는 동안에도 그만큼 견딘다. 그래서 오래 안 따진다 */ least = linger + X.dread.now(m, p, savor) * THINK / HOUR,
       clean = guess(AS.pose, ''),
-      ill = (i, d) => once(m, 'ill ' + i + ' ' + d, () => ((E) => Math.max(0, ease(clean) - ease(clean.map((x, j) => x + E[j] / 60))))(hint(m, 'n ' + i + ' ' + d))),
-      banes = sorted(m, T).heat.filter((h) => ((d) => d >= 0 && ill(h.t.kin, band(h.t.kin, d)) > least)(touch(h, p)));
+      ill = (i, d) => once(m, 'ill ' + i + ' ' + d, () => ((E) => Math.max(0, ease(clean) - ease(clean.map((x, j) => x + E[j] / 60))))(hint(m, 'n ' + i + ' ' + d)));
     for (const q of S0) {
       const { o } = q,
-        /* 같은 줄이 닿는 데끼리만 같은 것이다. 밑에 닿는 것(own)과 곁에서 미치는 것이 다 든다 */ mine = 'be ' + o.pose + ' ' + (o.odd ?? o.own),
-        what = mine + ' | ' + once(m, 'aura ' + o.p.join(), () => aura(m, T, o.p));
-      think(what, () => stayKey(o), () => stayOf(o), after(once(m, mine, () => (o.odd ? novel(o.odd, [0.5], taste(m, (o.bed ?? o.wrap)?.s), 0.5) : ease(guess(o.pose, o.own)))) - banes.reduce((u, h) => ((d) => (d >= 0 ? u + ill(h.t.kin, band(h.t.kin, d)) : u))(touch(h, o.p)), 0), o.min + (o.wait ?? 0)) - awake(q, HOUR) / HOUR, (nu) => {
+        what = 'be ' + o.pose + ' ' + (o.odd ?? o.own),
+        /* 따져 볼 만큼 못하게 하는 것만 떠오른다 */ bane = once(m, 'aura ' + o.p.join(), () => aura(m, T, o.p, (i, g) => ((u) => (u > least ? u : 0))(ill(i, g))));
+      think(what, () => stayKey(o), () => stayOf(o), after(once(m, what, () => (o.odd ? novel(o.odd, [0.5], taste(m, (o.bed ?? o.wrap)?.s), 0.5) : ease(guess(o.pose, o.own)))) - bane, o.min + (o.wait ?? 0)) - awake(q, HOUR) / HOUR, (nu) => {
         const best = dwell(q, Infinity);
         if (!(o.p === p || o.bed || once(m, 'way ' + JSON.stringify(o.p), () => !!W.near(m, o.p, 0.35)))) return null;
         went.set(q, nu);

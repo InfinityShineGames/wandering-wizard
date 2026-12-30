@@ -259,18 +259,18 @@ export const make = (C, X, R, B) => {
       else if (k === 'c') add(m, E, clad(m, +a));
     return E;
   }, 'lies');
-  // 그 데에 있으면 곁에서 미치는 줄들 'n 무엇 틈,…'. 있을 데의 이름표에 든다: 미치는 것이 다르면 딴 데다
-  const aura = (m, T, p) => {
-    const { heat, spread } = sorted(m, T),
-      L = new Set();
+  // 그 데에 있으면 곁에서 미치는 줄마다 f(무엇, 틈)의 합
+  const aura = (m, T, p, f) => {
+    const { heat, spread } = sorted(m, T);
+    let u = 0;
     for (let k = 0, j = 0; k < heat.length; k++, j += 3) {
       const x = spread[j] - p[0],
         z = spread[j + 1] - p[2];
       if (x * x + z * z > spread[j + 2]) continue;
       const d = touch(heat[k], p);
-      if (d >= 0) L.add('n ' + heat[k].t.kin + ' ' + band(heat[k].t.kin, d));
+      if (d >= 0) u += f(heat[k].t.kin, band(heat[k].t.kin, d));
     }
-    return [...L].sort().join();
+    return u;
   };
   // 거기 그 자세로 있으면 느낌마다 분마다 얼마나 달라지나. raw 면 한 시간에 얼마인지 수열 그대로(위에 덮는 것을 마저 보탤 것이다)
   const rates = (m, T, p, pose, sk, { bed, wrap, extra, free, shed, don, raw } = {}) => {
@@ -457,7 +457,7 @@ export const make = (C, X, R, B) => {
     const L = [],
       I = sorted(m, T),
       over = wraps(m, T, from)[0],
-      put = (p, x, min, own = '') => {
+      put = (p, x, min, own = '', lid = over) => {
         const w = x.bed ? null : pool(m, p);
         if (w !== null && !floor(m, p, 'lie') && !laidOn(m, w, 'under')) x = { ...x, odd: 'u ' + A.same(w) };
         for (const pose of ['stand', 'sit', 'lie']) {
@@ -465,12 +465,12 @@ export const make = (C, X, R, B) => {
           const under = x.bed ? '' : floor(m, p, pose),
             its = [under, own].filter(Boolean).join();
           L.push({ p, pose, ...x, min, own: its });
-          if (pose === 'lie' && over) L.push({ p, pose, ...x, wrap: over.t, min: cover(m, over, from, p, min), own: (its ? its + ',' : '') + 'o ' + over.t.kin });
+          if (pose === 'lie' && lid) L.push({ p, pose, ...x, wrap: lid.t, min: cover(m, lid, from, p, min), own: (its ? its + ',' : '') + 'o ' + lid.t.kin });
         }
       };
     put(from, {}, 0);
     /* 있을 만한 데는 어디든이다. 곁이나 밑의 것이 미치는 데면 둘레 여덟 쪽의 가깝고 먼 데도 같은 자로 견준다(아무것도 안 미치면 어디나 같다) */ const lies0 = floor(m, from, 'stand'),
-      ring = (p) => put(p, {}, walk(m, from, p)),
+      ring = (p) => put(p, {}, walk(m, from, p), '', null),
       spotAt = (r, [c, s]) => ((x, z, y) => (y === null || y === undefined || y > from[1] + 0.5 ? null : [x, y, z]))(from[0] + r * c, from[2] + r * s, C.y(from[0] + r * c, from[2] + r * s));
     if (lies0 || (from === m.self.p && X.dread?.at(m, from)[1] > 0.25) || I.heat.some(({ t }) => t.from === 0 && !t.hid && beside(m, t.kin, off(t.s, from))))
       for (const u of ROUND) {
