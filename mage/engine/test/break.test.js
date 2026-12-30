@@ -291,3 +291,29 @@ test('얹힌 무게는 무엇이든 밑을 누른다: 돌도 흙무더기도 담
     ok.ok(kg < 50 ? a[1] < 0.1 && b[1] < 0.1 : b[1] > 3 && a[1] > b[1], `${kg}: ${a} ${b}`);
   }
 });
+test('깨져도 무게는 그대로다. 때가 묻었든 젖었든 말랐든 먹던 것이든 포갠 것이든 속이 달라진 것이든, 조각을 다 더하면 앞의 것이다', () => {
+  const run = (kind, many, x) => {
+    const w = world([man(1, [-4, 0, 0])], [{ kind, n: x.n ?? 1, at: { p: [0, 0, 0] } }], { 1: [[rest(99)]] }, { more: bring([kind, '흙']) }),
+      k = all(w, kind)[0].k,
+      { do: D } = w.own.things;
+    if (x.s) D.turn(k, x.s);
+    if (x.of) D.turn(k, { of: { [Object.keys(L.truth.stuff).find((n) => L.truth.stuff[n].boils !== undefined)]: 0.03 * w.T.kg(k) } });
+    if (x.dirt) D.gain({ kind: '흙', n: x.dirt }, { smear: k }, 77);
+    const at = w.T.of(k),
+      was = [w.T.total(), at.n, w.T.meal(at).kcal * at.n];
+    ok.ok(w.bench.sub.submit(w.bench.from.cut(k, 0, 0, { broken: 1 }, { many }), 1));
+    const P = all(w, kind);
+    ok.ok(P.length > 1 && Math.abs(w.T.total() - was[0]) < 1e-9, `${kind} ${many} ${JSON.stringify(x)}: ${w.T.total() - was[0]}`);
+    /* 속도 그대로 나뉜다: 다 먹으면 얻는 것이 같다 */ ok.ok(Math.abs(P.reduce((s, o) => s + w.T.meal(o).kcal * o.n, 0) - was[2]) < 1e-6 * Math.max(1, was[2]), `${kind} ${JSON.stringify(x)}`);
+  };
+  for (const kind of ['조개', '달걀']) for (const many of [2, 6]) for (const x of [{}, { dirt: 0.02 }, { s: { wet: 0.7 } }, { s: { sere: 0.4 } }, { n: 0.6 }, { n: 3 }, { of: 1 }, { n: 0.78, dirt: 0.02, s: { wet: 0.7, sere: 0.3 }, of: 1 }]) run(kind, many, x);
+});
+test('담긴 것도 담은 것과 함께 멈춘다: 나무 함이 바위에 떨어지면 함은 멀쩡해도 속의 달걀은 깨진다. 두꺼운 짚 위면 안 깨진다', () => {
+  const by = (h, on) => {
+    const w = world([man(1, [-3, 0, 0])], [{ kind: on, at: { p: [0, 0, 0] } }, { kind: '함', at: { p: [3, 0, 0] } }, { kind: '달걀', at: { in: 1 } }], { 1: [[rest(99)]] }, { more: bring(['달걀'], { 짚: { mat: '마른풀', parts: [{ block: [0, 0.15, 0], h: [0.8, 0.15, 0.8] }], fill: 0.3 } }) });
+    fall(w, '함', [0, h + 0.3, 0]);
+    w.run(6);
+    return [broke(w, '함'), broke(w, '달걀')].map(Number);
+  };
+  ok.deepEqual([by(1, '판돌'), by(0.01, '판돌'), by(0.3, '짚')], [[0, 1], [0, 0], [0, 0]]);
+});

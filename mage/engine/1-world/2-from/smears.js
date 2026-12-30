@@ -23,7 +23,7 @@ export const make = ({ things, truth, known }) => {
     washed: (k, kg) => 1 - exp((-WASH * kg) / area(k)),
     // 묻은 o 의 n 을 씻어 낸 줄. pot 물이 든 그릇, 없으면 p 의 흙이 된다(땅심도 함께)
     off: (o, n, p, pot) =>
-      pot !== undefined && things.bulk(o.k, n) <= things.room(pot) ? [['things.move', o.k, n, o.at, { in: pot }]] : [['ground.feed', p[0], p[2], 0, manure(things.mix(o), o.s) * n], ['things.lose', o.k, n, o.at, truth.why.soil]],
+      /* 거의 마른 물은 셈의 끝자리보다 적게 씻는다. 그만큼은 없앨 것이 없다 */ n <= 1e-9 ? [] : pot !== undefined && things.bulk(o.k, n) <= things.room(pot) ? [['things.move', o.k, n, o.at, { in: pot }]] : [['ground.feed', p[0], p[2], 0, manure(things.mix(o), o.s) * n], ['things.lose', o.k, n, o.at, truth.why.soil]],
   };
 };
 // 이만큼 느끼는 때는 1㎡ 에 몇 kg인가. felt 를 거꾸로 푼 것

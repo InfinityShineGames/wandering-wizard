@@ -23,6 +23,8 @@ import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { gate, seen } from './pulse.mjs';
+import { less, began, engine as moved, FROM } from './less.mjs';
+import { gate as aged } from './issues.mjs';
 import { mend } from './mend.mjs';
 import { cardless } from './big.mjs';
 import { lands } from './village.mjs';
@@ -33,13 +35,14 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
   TOP = path.dirname(ROOT),
   GREEN = path.join(ROOT, 'run/green.json'),
   /* 줄기 폴더마다 하나 */ WORK = path.join(HOME, '../mage-merge-' + path.basename(TOP)),
-  /* CPU 20초 안팎을 넘는 시험(2026-12-29 PC에서 잼). 합칠 때마다 돌리지 않고 줄기에서 묶어 돌린다 */ LONG = ['again', 'fuzz', 'life', 'village', 'twin', 'guard', 'turn', 'grow', 'break', 'cold', 'spoil', 'scenes4', 'nature', 'flip', 'value'],
+  /* CPU 20초 안팎을 넘는 시험(2026-12-29 PC에서 잼). 합칠 때마다 돌리지 않고 줄기에서 묶어 돌린다 */ LONG = ['again', 'fuzz', 'life', 'village', 'twin', 'guard', 'turn', 'grow', 'break', 'cold', 'spoil', 'scenes4', 'nature', 'flip', 'value', 'marks'],
   /* 긴 파일 가운데 합칠 때마다 꼭 볼 것(「파일#이름의 무늬」) */ ALWAYS = ['guard#^S7'],
   HOURS = 2,
   MERGES = 10,
   SLOW = 1.5;
 /* 문마다 그것을 일부러 어겨 보는 시험과, 그 시험이 보는 도구들 */ const DOORS = {
   'merge.test.mjs': ['merge.mjs', 'run.mjs', 'fails.mjs', 'mend.mjs', 'events.mjs', 'bars.mjs', 'merge.test.mjs', 'hooks/'],
+  'less.test.mjs': ['less.mjs', 'less.test.mjs', 'merge.mjs', 'pulse.mjs', 'issues.mjs', 'count.mjs', 'hooks/'],
   'gate.mjs': ['laws.mjs', 'big.mjs', 'count.mjs', 'gate.mjs'],
   'watch.test.mjs': ['pulse.mjs', 'issues.mjs', 'asks.mjs', 'life.mjs', 'shown.mjs', 'crew.mjs', 'revive.mjs', 'watch.test.mjs'],
 };
@@ -67,8 +70,8 @@ const clean = (() => {
   [cmd, what] = A;
 /* 그 커밋과 엔진도 장부도 같은 녹색 */ const green = (c) => Object.entries(book().green).find(([s, g]) => g.tree === tree(c) && (g.falls ?? falls(s)) === falls(c))?.[1];
 /* 그 커밋의 문마다의 지문 */ const doors = (c) => {
-    const L = at(TOP, 'ls-tree', '-r', c, '--', 'mage/tools/').out.split('\n').map((l) => l.split(/[ \t]+/).slice(2));
-    return Object.fromEntries(Object.entries(DOORS).map(([d, F]) => [d, createHash('md5').update(L.filter(([, f]) => F.some((x) => f?.startsWith('mage/tools/' + x))).join('\n')).digest('hex').slice(0, 12)]));
+    const L = at(TOP, 'ls-tree', '-r', '--full-tree', c, '--', 'mage/tools/', 'tools/hooks/').out.split('\n').map((l) => l.split(/[ \t]+/).slice(2));
+    return Object.fromEntries(Object.entries(DOORS).map(([d, F]) => [d, createHash('md5').update(L.filter(([, f]) => F.some((x) => f?.startsWith(x === 'hooks/' ? 'tools/hooks/' : 'mage/tools/' + x))).join('\n')).digest('hex').slice(0, 12)]));
   },
   tried = (d, s) => path.join(HOME, `door-${d}-${s}.json`),
   /* from 뒤로 고쳤는데 아직 안 어겨 본 문 */ shut = (c, from) => {
@@ -151,6 +154,14 @@ const slower = (was, now) => Object.keys(now).filter((k) => typeof now[k] === 'n
     (was = least(L[0], L[2])), (now = least(L[1], L[3]));
   }
   return { was, now, bad: now.bad ? [{ land: '*', say: `네 땅이 서지 못한다: ${now.bad}` }] : was.bad ? [] : slower(was, now).map((k) => ({ land: k, say: `느려짐: ${k} 15분에 CPU ${was[k]}초 → ${now[k]}초` })) };
+};
+/* 85번 검토를 지나는 묶음부터 대원칙은 줄어야 들어간다. 엔진이 그대로인 것은 수만 줄이는 것과 느는 것만 막는다 */ const lean = (was, now, n = 0) => {
+  const last = read(path.join(ROOT, 'run/pulse.json'), { reviews: [] }).reviews.at(-1)?.n ?? 0;
+  if (Math.max(n, last) < FROM && !began(was)) return;
+  const R = less(was, now, { only: !moved(was, now) });
+  if (R.why.length) no('막힘: 대원칙은 줄어야 들어간다. 줄기는 그대로다\n' + R.why.map((s) => '  ' + s).join('\n'));
+  const G = aged(show(now, 'issues.json'), read(path.join(ROOT, 'run/pulse.json'), {}).old);
+  if (G.why.length) no('막힘: 지적 장부가 늙었다. 줄기는 그대로다\n' + G.why.map((s) => '  ' + s).join('\n'));
 };
 const fell = (L) => L.filter((o) => (o.how ?? (o.test.includes(' › 아직: ') ? '아직' : '떨어짐')) === '떨어짐').length,
   alone = (k) => (k.endsWith(' › 파일이 넘어짐') ? k.split(' › ')[0] : `${k.split(' › ')[0]}#^(아직: )?${quote(k.slice(k.indexOf(' › ') + 3).replace(/^아직: /, ''))}$`);
@@ -311,6 +322,8 @@ if (cmd === 'push') {
     if (to === 'refs/heads/wip-mind' || to === 'refs/heads/main') {
       const why = !zero(its) && at(TOP, 'cat-file', '-e', its).ok && shut(mine, its);
       if (why) no('막힘: ' + why);
+      /* 도구를 안 거치고 줄기에 온 것도 여기서 다시 잰다. 원격에 없던 이름이면 줄기와 비교한다 */ const last = !zero(its) && at(TOP, 'cat-file', '-e', its).ok ? its : at(TOP, 'rev-parse', '-q', '--verify', 'refs/remotes/origin/wip-mind').out;
+      if (last) lean(last, mine);
       if (!zero(its) && at(TOP, 'cat-file', '-e', its).ok && tree(its) === tree(mine) && falls(its) === falls(mine)) continue;
       if (!green(mine)) no(`막힘: 그 엔진과 장부(${mine.slice(0, 7)})은 합치는 문을 안 지났다. 줄기 폴더에서 node tools/merge.mjs <이름> <커밋>, 바로 고친 것이면 node tools/merge.mjs here`);
     } else if (to.startsWith('refs/heads/wip-')) {
@@ -373,8 +386,9 @@ if (cmd === 'push') {
   const sha = at(TOP, 'rev-parse', 'HEAD').out,
     last = Object.keys(book().green).at(-1),
     N = side(sha),
-    B = last ? side(last) : null,
-    r = await prove(N, B ?? N, [['줄기', B, N]]);
+    B = last ? side(last) : null;
+  if (last) lean(last, sha);
+  const r = await prove(N, B ?? N, [['줄기', B, N]]);
   for (const b of r.bad) console.log(b.say);
   if (r.bad.length) no('녹색이 아니다', 1);
   if (r.wait) no('때가 다 됐다. 같은 줄을 한 번 더', 8);
@@ -450,6 +464,7 @@ if (cmd === 'push') {
   };
   let K = gather(list),
     r = null;
+  /* 오래 걸리는 시험 앞에 먼저 본다. 물린 것이 있으면 끝에서 다시 본다 */ if (K.length) lean(head, K.at(-1).sha);
   const was = side(head);
   for (;;) {
     if (!K.length) {
@@ -501,6 +516,7 @@ if (cmd === 'push') {
     end = at(W, 'rev-parse', 'HEAD').out;
     console.log(`이제 되는 시험을 장부에서 지움: ${[...gone].join(' · ')}`);
   }
+  lean(head, end);
   const go = at(TOP, 'merge', '--ff-only', end);
   if (!go.ok) no(`녹색이지만 줄기를 못 옮겼다. 그사이 줄기가 움직였거나 고친 것이 겹친다. 다시 부른다\n${go.out}`);
   const n = K.filter((k, i) => tree(k.sha) !== tree(i ? K[i - 1].sha : head)).length,

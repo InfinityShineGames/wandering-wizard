@@ -363,3 +363,38 @@ test('저장해 이어도, 번호를 새로 매겨도 같다', () => {
   ok.equal(JSON.stringify(c.all('마').map((o) => o.s)), JSON.stringify(a.all('마').map((o) => o.s)));
   ok.ok(a.bench.from.strand(a.all('억새')[0].k).long > 10 && a.all('마')[0].s.set > 0.99, JSON.stringify(a.all('억새')[0].s));
 });
+test('나란히 누운 두 몸 사이를 오간 물도 묻은 것을 있는 것보다 더 씻지 못한다. 물이 많을수록 더 씻고, 맹물과 오줌이 같고, 곁에 누가 없어도 같은 법이다', () => {
+  const run = (kind, kg, n) => {
+    const P = [0, 0.3].slice(0, n).map((x, i) => one(i + 1, [x, 0, 0], { dir: [0, 1], at: { pose: 'lie' }, body: { dirt: 40 } })),
+      w = live(yard('brook', { people: P, first: kg ? [{ kind, n: kg, at: { p: [0.1, 0.6, 0] } }] : [] }), { plans: Object.fromEntries(P.map((q) => [q.key, [[rest(99999)]]])) }),
+      on = () => P.map((q) => w.bench.from.smears.on(w.k(q.key))),
+      was = [w.kg(), on()];
+    w.run(5);
+    near(w.kg(), was[0], 1e-9);
+    return on().map((v, i) => v / was[1][i]);
+  };
+  for (const kind of ['개울물', '오줌']) for (const n of [1, 2]) {
+    const L = [0, 0.3, 3, 10].map((kg) => run(kind, kg, n));
+    for (let i = 0; i < n; i++) ok.ok(Math.abs(L[0][i] - 1) < 1e-6 && L[1][i] < L[0][i] && L[2][i] < L[1][i] && L[3][i] < L[2][i] && L[3][i] >= 0, `${kind} ${n} ${L}`);
+  }
+});
+test('때 묻은 몸이 물도 오줌도 뒷거름도 삼킨다. 때는 겉에 남고 삼킨 것만 배로 간다', () => {
+  for (const kind of ['개울물', '오줌', '뒷거름', '기름'])
+    for (const dirt of [0, 40, 80]) {
+      const p = [0.35, 0, 0],
+        w = live(yard('brook', { people: [one(1, [0, 0, 0], { dir: [1, 0], body: { dirt } })], first: [{ kind: '그릇', at: { p } }, { kind, n: 0.2, at: { in: 0 } }] }), { plans: { 1: [[{ act: { do: 'gulp', what: { p, like: kind }, n: 0.1 }, for: 60 }, rest(99999)]] } }),
+        k = w.k(1),
+        on = () => w.bench.from.smears.on(k),
+        was = [w.kg(), on()];
+      w.run(120);
+      near(w.kg(), was[0], 1e-9);
+      ok.ok(w.did(1).some((d) => d.do === 'gulp' && !d.no) && on() > 0.9 * was[1], `${kind} ${dirt} ${was[1]} ${on()}`);
+    }
+});
+test('셈의 끝자리보다 적게 씻기는 것은 씻기지 않은 것이다', () => {
+  const w = live(yard('brook', { people: [one(1, [0, 0, 0], { body: { dirt: 40 } })] }), { plans: {} }),
+    { smears } = w.bench.from,
+    [o] = smears.of(w.k(1));
+  for (const kg of [0, 1e-17, 1e-12]) ok.deepEqual(smears.off(o, o.n * smears.washed(w.k(1), kg), [0, 0, 0]), []);
+  ok.equal(w.bench.sub.submit(smears.off(o, o.n * smears.washed(w.k(1), 0.1), [0, 0, 0]), 1), true);
+});

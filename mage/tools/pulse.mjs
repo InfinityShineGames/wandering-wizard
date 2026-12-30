@@ -5,6 +5,7 @@
 //     67번부터는 그 커밋의 하루(tools/life.mjs)도 본다. 재어 둔 것이 있으면 앞 검토와 비교해 나빠진 것을 똑같이 막고, 없으면 뒤에서 재기 시작하고 띄워 준다. 그때는 told 가 막는다
 //     67번부터는 지적 장부(docs/issues.json)가 늙었는지도 본다: 맡은 이 없는 「막는 것」, 여섯 시간 넘게 다시 안 돌린 「막는 것」, 고쳤다고 적고 여섯 시간 넘게 딴 이가 안 본 것이 열 넘음
 //     법칙의 감사는 여기 묶지 않는다. 경우가 돌 때(laws.mjs case)와 큰 법칙이 설 때(laws.mjs stand) 한다(사용자 지시 2026-12-28 21:29)
+//     85번부터는 열린 「대원칙」 지적이 앞 줄기보다 줄어야 뜬다. 갈리는 줄 넷과 판단의 갈래가 늘어도 안 뜬다. 여기에는 까닭을 적어 넘기는 길이 없다(tools/less.mjs)
 //   node tools/pulse.mjs back <번호>           결과가 왔다
 //   node tools/pulse.mjs told <번호>           사용자에게 보고했다. 검토 기록에 「## 물어본 것」 「## 센 수」, 67번부터는 「## 하루」 「## Fable에게 물은 것」이 있어야 한다
 //     하루가 달라졌는데 사용자가 보는 하루 보기를 두 시간 넘게 새로 안 올렸으면 막는다(tools/shown.mjs)
@@ -21,6 +22,7 @@ import { git, cardless } from './big.mjs';
 import { compare, grew, table } from './count.mjs';
 import * as life from './life.mjs';
 import * as issues from './issues.mjs';
+import { less, engine, head, FROM, FOUR } from './less.mjs';
 import { stale } from './shown.mjs';
 import { rescue } from './revive.mjs';
 const F = new URL('../run/pulse.json', import.meta.url),
@@ -85,12 +87,18 @@ if (main(import.meta.url)) {
     }
     const last = P.reviews.at(-1),
       R = last ? compare(last.at, at) : [],
-      up = grew(R),
+      hard = +n >= FROM,
+      up = grew(R).filter((r) => !hard || !FOUR.includes(r.g)),
       quiet = last ? cardless(last.at, at) : [];
     if (up.length) {
       const lost = up.filter((r) => !why.includes(r.g));
       for (const r of up) console.error(`${r.g} ${r.was} → ${r.now}\n${r.more.slice(0, 12).map((q) => `  ${q.at}  ${q.say}`).join('\n')}${r.more.length > 12 ? `\n  … 모두 ${r.more.length}. node tools/count.mjs ${last.at} ${at}` : ''}`);
       if (lost.length || why.length < 15) no(`막힘: 앞 검토(${last.at})보다 늘었다: ${up.map((r) => r.g).join(' · ')}. 줄이고 다시 띄운다. 정당하게 늘었으면 끝에 까닭을 적는다(는 무리의 이름을 다 넣어서)`);
+    }
+    if (hard) {
+      /* 앞 줄기와 비교한다. 이미 들인 것을 다시 보는 검토면 앞 검토와 */ const from = engine('HEAD', at) || !last ? 'HEAD' : last.at,
+        L = less(from, at);
+      if (L.why.length) no('막힘: 대원칙은 줄어야 들어간다\n' + L.why.map((s) => '  ' + s).join('\n'));
     }
     let D = null,
       day = null;
@@ -122,6 +130,16 @@ if (main(import.meta.url)) {
     const R = new URL(`../reports/reviews/${n}.md`, F);
     if (cmd === 'told' && !(fs.existsSync(R) && fs.statSync(R).size > 200)) no(`reports/reviews/${n}.md 에 결과를 먼저 적는다`);
     /* 애매한 것은 보고마다 사용자에게 묻는다(사용자 지시 2026-12-28 19:47) */ if (cmd === 'told' && +n >= 58 && !fs.readFileSync(R, 'utf8').includes('## 물어본 것')) no(`reports/reviews/${n}.md 에 「## 물어본 것」이 없다. node tools/asks.mjs 의 열린 것을 보고에 넣어 묻고, 무엇을 물었는지 적는다(없으면 「없음」)`);
+    if (cmd === 'told' && +n >= FROM) {
+      const T = fs.readFileSync(R, 'utf8'),
+        L = issues.ledger(),
+        was = issues.before(P.reviews, +n),
+        top = was && head(was, L, 'HEAD');
+      if (top && !T.includes(top)) no(`reports/reviews/${n}.md 와 보고의 맨 위에 「${top}」를 적는다`);
+      /* 검토가 「그대로다」라고 적은 지적은 장부에도 있어야 두 번째에 막는 것이 된다 */ const names = new Set(T.split('\n').filter((l) => l.includes('그대로다')).flatMap((l) => l.match(/[\p{L}\p{N}]+-[\p{L}\p{N}]+/gu) ?? []).map((w) => (L.some((o) => o.id === w) ? w : w.replace(/(은|는|이|가|도|을|를|의|만)$/, '')))),
+        lost = L.filter((o) => o.state === '열림' && names.has(o.id) && !o.stays?.some((s) => s.at === r.at || Date.parse(s.when.replace(' ', 'T') + ':59+09:00') >= r.start));
+      if (lost.length) no(`「그대로다」라고 적은 지적이 장부에 없다: ${lost.map((o) => o.id).join(' ')}. node tools/issues.mjs ran <번호> 그대로 "<값>"`);
+    }
     /* 센 수와 늘어난 까닭은 기록에 남긴다 */ if (cmd === 'told' && r.sums) {
       const T = fs.readFileSync(R, 'utf8');
       if (!T.includes('## 센 수')) no(`reports/reviews/${n}.md 에 「## 센 수」가 없다. start 가 준 것을 옮겨 적는다`);
@@ -154,7 +172,7 @@ if (main(import.meta.url)) {
     r[cmd] ??= Date.now();
     if (cmd === 'told') r.back ??= r.told;
     keep(P);
-    if (cmd === 'told' && r.life) console.log(issues.brief(issues.ledger(), new Date(r.start + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ')));
+    if (cmd === 'told' && r.life) console.log(issues.brief(issues.ledger(), new Date(r.start + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' '), Date.now(), issues.before(P.reviews, +n)));
   }
   else if (cmd === 'refused') {
     /* 넣으면 안 된다는 답을 받은 판. 보고했어도 줄기에 못 들고, 버린 판의 하루는 마저 안 잰다 */ const o = P.reviews.find((r) => r.n === +n);
@@ -163,6 +181,7 @@ if (main(import.meta.url)) {
     if (o.life?.owed) delete o.life;
     keep(P);
   } else if (cmd === 'off') n?.length > 5 ? ((P.off = n), keep(P)) : no('왜 쉬는지 적는다');
+  else if (cmd === 'said' && (P.reviews.at(-1)?.n ?? 0) >= FROM && !/^열린 대원칙 지적 \d+/.test(n ?? '')) no('보고의 맨 위는 「열린 대원칙 지적 몇 개(앞보다 몇)」이다. node tools/issues.mjs line 이 준다');
   else if (cmd === 'said') n?.length > 10 ? ((P.said = { t: Date.now(), n }), keep(P)) : no('사용자에게 보낸 보고의 첫 줄을 적는다');
   else if (cmd === 'wait') {
     /* 기다리는 동안에도 30분마다 보고한다(사용자 지시 2026-12-27 「30분쯤마다 마일스톤 찍고 보고해」, 12-29 18:02 「왜이렇게 중간보고가 줄었지?」) */ const left = quiet(P) - Date.now();

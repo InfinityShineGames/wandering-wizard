@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sources, tree, asks, doc, text, left, tally, unseen } from './big.mjs';
 import { judged, say } from './bars.mjs';
-const bare = (l) => l.replace(/\/\*.*?\*\//g, '').replace(/^\s*\/\/.*$/, '').replace(/^\s*\*.*$/, '').replace(/\s\/\/ .*$/, ''),
+export const bare = (l) => l.replace(/\/\*.*?\*\//g, '').replace(/^\s*\/\/.*$/, '').replace(/^\s*\*.*$/, '').replace(/\s\/\/ .*$/, ''),
   /* 비교하는 수 가운데 계산의 찌꺼기(1e-3 밑)와 0 · 1 은 뺀다 */ sharp = (l) => [...l.matchAll(/(?:<=?|>=?)\s*-?(\d+(?:\.\d+)?(?:e-?\d+)?)\b/g)].some((m) => +m[1] > 1e-3 && +m[1] !== 1),
   G = {
     '산 것인지': (l) => /bodies\.of\([^)]*\)\)?\s*(&&|\|\||\?|\)|;|=>)|!bodies\.of\(|\.alive\b|\bflesh\s*\?/.test(l),
@@ -29,7 +29,7 @@ const HAD = new Map();
     if (/^engine\/[0-2]-/.test(f))
       s.split('\n').forEach((raw, i) => {
         const l = bare(raw),
-          q = { at: `${f.slice(7)}:${i + 1}`, say: l.trim().slice(0, 170) };
+          q = { at: `${f.slice(7)}:${i + 1}`, say: l.trim().slice(0, 170), all: l.trim() };
         for (const g in G) if (G[g](l)) T[g].push(q);
         if (raw.includes('잠정')) T['잠정'].push({ ...q, say: raw.trim().slice(0, 170) });
       });
