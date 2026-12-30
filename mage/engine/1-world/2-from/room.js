@@ -163,11 +163,12 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
   };
   // 벽이 없는 만큼은 지붕 밑에 뜬 켜만 덥다(0-kernel/heat 의 canopy). 그 밑은 바깥 공기가 드나든다
   const layer = (v, t) => canopy({ W: sum(given(v, t).map((x) => x.W)), H: v.H, rim: v.side / v.H });
-  const at = (p, t) =>
+  // still 이면 그 켜를 뺀 공기다
+  const at = (p, t, still) =>
     (({ v, w }) => {
       const sun = sky.air(t);
       if (!v) return sun;
-      const { d, h } = v.open > 0 ? layer(v, t) : { d: 0, h: 0 };
+      const { d, h } = v.open > 0 && !still ? layer(v, t) : { d: 0, h: 0 };
       return sun + w * ((1 - (v.open ?? 0)) * (heat(v, t) - sun) + (v.open ?? 0) * (p[1] - v.p[1] > v.H - h ? d : 0));
     })(flows(p, t));
   // 거기서 난 더운 것이 고이는 칸과 고이는 몫 { v, w }. 한데면 null. 지붕이 좁고 벽이 없으면 옆으로 빠져 오른다
@@ -269,5 +270,5 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
       over = out + damp * STEAM * T - PRESS;
     return { most: (PRESS - out) / STEAM / T, Q: over > 0 ? 0.6 * holes(v) * Math.sqrt((2000 * over * STEAM * T) / PRESS) : 0 };
   };
-  return { at, air, o2, has, fills, boils, pushes, warms, keeps, drafts, flows, holds, /* 겉 바로 앞의 공기. 덮이지 않은 데는 칸의 이름이 같아도 바깥이다 */ facing: (p, t) => (flows(p, t).w < 1 || cells.roofed(p) ? at(p, t) : sky.air(t)), rims: cells.rims, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
+  return { at, air, o2, has, fills, boils, pushes, warms, keeps, drafts, flows, holds, /* 겉이 만나는 공기. 덮이지 않은 데는 칸의 이름이 같아도 바깥이다. 불에서 오르는 더운 김이 겉에 주는 열은 불이 겉에 주는 열(burn.gives)에 벌써 들었으므로 그 켜는 뺀다: 같은 김의 열을 두 번 받지 않는다 */ facing: (p, t) => (flows(p, t).w < 1 || cells.roofed(p) ? at(p, t, 1) : sky.air(t)), rims: cells.rims, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
 };
