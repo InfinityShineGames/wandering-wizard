@@ -43,6 +43,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
 /* 문마다 그것을 일부러 어겨 보는 시험과, 그 시험이 보는 도구들 */ const DOORS = {
   'merge.test.mjs': ['merge.mjs', 'run.mjs', 'fails.mjs', 'mend.mjs', 'events.mjs', 'bars.mjs', 'merge.test.mjs', 'hooks/'],
   'less.test.mjs': ['less.mjs', 'less.test.mjs', 'merge.mjs', 'pulse.mjs', 'issues.mjs', 'count.mjs', 'hooks/'],
+  'reach.test.mjs': ['reach.mjs', 'reach.test.mjs', 'count.mjs'],
   'gate.mjs': ['laws.mjs', 'big.mjs', 'count.mjs', 'gate.mjs'],
   'watch.test.mjs': ['pulse.mjs', 'issues.mjs', 'asks.mjs', 'life.mjs', 'shown.mjs', 'crew.mjs', 'revive.mjs', 'watch.test.mjs'],
 };

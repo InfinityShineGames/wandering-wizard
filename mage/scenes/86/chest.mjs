@@ -1,0 +1,6 @@
+// 검토 86 · 벽 없는 지붕의 너비와 볕 받는 뚜껑 덮은 궤. node scenes/86/chest.mjs
+import { live, all, box, now, tub } from '../laws/경우/lib.mjs';
+const T = (w, p) => w.bench.from.room.at(p, now(w)), H = (w, p) => w.bench.from.room.has(p, now(w));
+for (const s of [0.5, 1, 2, 4]) { const w = live([{ kind: '지붕널', at: { p: [0, 1, 0] } }, ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => ({ kind: '기둥', at: { p: [a * (s - 0.06), 0, b * (s - 0.06)] } })), { kind: '나뭇가지', n: 3, at: { p: [0, 0, 0] } }], { T: 5, wind: 1, kinds: { 지붕널: box('나무', [s, 0.03, s]), 기둥: box('나무', [0.05, 0.4999, 0.05]) }, plans: {} }), o = all(w, '나뭇가지')[0]; w.own.things.do.turn(o.k, { heat: 600 }); w.own.fire.do.light({ k: o.k, t: now(w) }); w.run(300); console.log('벽 없는 지붕 너비', 2 * s, '| 밑의 공기 +' + (T(w, [0.1, 0.4, 0.3 * s]) - 5).toFixed(2)); }
+const w = live([{ kind: '궤', at: { p: [0, 0, 0] } }, { kind: '걸레', at: { in: 0 } }], { T: 20, damp: 10, kinds: { 궤: { mat: '질그릇', parts: tub([0.4, 0.3, 0.4], 0.02, 1) }, 걸레: box('천', [0.15, 0.005, 0.15]) }, plans: {}, S: [{}, { wet: 1 }] });
+for (let i = 1; i < 13; i++) { w.run(7200); console.log('궤', 2 * i + '시', '속의 공기', T(w, [0, 0.2, 0]).toFixed(1) + '도', H(w, [0, 0.2, 0]).toFixed(2) + 'kPa', '벽', all(w, '궤')[0].s.heat.toFixed(1) + '도', '걸레 젖음', all(w, '걸레')[0].s.wet.toFixed(3)); }

@@ -1,0 +1,3 @@
+// 검토 86 · 바람을 안고 선 널의 두께만 바꾼다. 넓이는 같고 얇을수록 가볍고 밑도 좁다. ENG=<딴 engine> node scenes/86/thin.mjs
+import { live, all, box, now } from '../laws/경우/lib.mjs';
+for (const wind of [0.2, 15]) { const L = []; for (const t of [0.005, 0.01, 0.02, 0.03, 0.05]) { const w = live([{ kind: '시료', at: { p: [0, 0, 0] } }], { wind, kinds: { 시료: box('나무', [t, 0.5, 0.3]) }, plans: {} }); w.run(720); const o = all(w, '시료')[0], q = w.T.at(o.k, now(w)); L.push(`두께 ${200 * t}cm ${w.T.kg(o.k).toFixed(1)}kg ${(Math.acos(Math.min(1, 1 - 2 * (q.q[0] ** 2 + q.q[2] ** 2))) * 57.3).toFixed(0)}도`); } console.log('바람', wind, L.join(' · ')); }
