@@ -135,10 +135,10 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
     return v && !(v.V > c?.V / 2) ? { V: v.V, Q: vents(v)(HOT), has: (p) => inside(v, p) } : null;
   };
   // 같은 초 같은 칸의 기온은 하나다
-  const AT = { t: -1, was: '', M: new Map() };
+  const AT = { t: -1, was: '', M: new Map(), D: new Map() /* 칸 → 드나드는 공기 */ };
   const heat = (v, t) => {
     /* 데우는 것과 막는 것이 하나라도 달라졌으면 다시 센다 */ const was = `${stir()} ${cells.rev()}`;
-    if (AT.t !== t || AT.was !== was) Object.assign(AT, { t, was, M: new Map() });
+    if (AT.t !== t || AT.was !== was) Object.assign(AT, { t, was, M: new Map(), D: new Map() });
     if (!AT.M.has(v.k)) AT.M.set(v.k, reckon(v, t));
     return AT.M.get(v.k);
   };
@@ -203,6 +203,35 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
   // 거기 공기에 든 산소의 몫
   const o2 = (p, t) => O2 * (1 - (holds(p, t)?.used ?? 0));
   // 거기 공기에 든 물의 누름(kPa)
-  const has = (p, t) => vapor(sky.air(t), sky.dew(t)) + ((d) => (d ? d * STEAM * (at(p, t) + 273) : 0))(holds(p, t)?.damp);
-  return { at, air, o2, has, warms, keeps, drafts, flows, holds, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
+  const has = (p, t) => {
+    const { v, w } = flows(p, t),
+      /* 지난 셈 뒤로 마른 물도 벌써 그 공기에 있다 */ d = (holds(p, t)?.damp ?? 0) + (v ? (w * airs.rising(v.C[0])) / v.V : 0);
+    return vapor(sky.air(t), sky.dew(t)) + (d ? d * STEAM * (at(p, t) + 273) : 0);
+  };
+  // 물을 머금거나 고인 것의 겉(㎡). 한 칸의 것들은 그 공기를 이만큼씩 함께 채운다
+  const damps = (o) => (things.sips(o.k) > 0 || things.visc(o.k) !== undefined ? things.form(o.k).skin * o.n : 0);
+  const WET = { t: -1, M: new Map() };
+  const shared = (v, t) => {
+    if (WET.t !== t) {
+      Object.assign(WET, { t, M: new Map() });
+      const S = new Map();
+      for (const o of things.all()) {
+        const A = o.at.gut === undefined ? damps(o) : 0,
+          c = A > 0 && flows(things.mid(o.k, t), t).v;
+        if (c) (S.get(c.k) ?? S.set(c.k, []).get(c.k)).push(A);
+      }
+      for (const [k, L] of S) WET.M.set(k, sum(L));
+    }
+    return WET.M.get(v.k) ?? 0;
+  };
+  // k 가 거기서 sec 초 동안 1초에 1kg씩 마르면 그 공기에 차오르는 누름(kPa). 곁의 젖은 것들도 제 겉만큼 함께 채운다. 드나드는 공기가 실어 가는 만큼은 안 찬다. 한데면 0
+  const fills = (k, sec, t) => {
+    const p = things.mid(k, t);
+    const { v, w } = flows(p, t);
+    if (!v) return 0;
+    const T = heat(v, t);
+    if (!AT.D.has(v.k)) AT.D.set(v.k, ((q) => q.out + sum(q.D.map((x) => x[1])))(drafts(v, t)));
+    return ((STEAM * (T + 273) * w * sec) / (v.V + sec * AT.D.get(v.k))) * Math.max(1, shared(v, t) / Math.max(1e-9, damps(things.of(k))));
+  };
+  return { at, air, o2, has, fills, warms, keeps, drafts, flows, holds, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
 };

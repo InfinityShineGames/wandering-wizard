@@ -17,6 +17,8 @@ export const make = () => {
       // 그 땅의 칸의 공기. 바깥과 같으면 null
       of: (c) => AT.get(c) ?? null,
       up: () => [...UP],
+      // 그 땅의 칸 위에서 지난 셈 뒤로 마른 물(kg)
+      rising: (c) => UP.get(c) ?? 0,
     },
     can: { turn: (S) => S.every((o) => o.C.length && o.used >= 0 && o.used <= 1) },
     do: {

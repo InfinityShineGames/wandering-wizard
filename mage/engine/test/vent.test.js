@@ -136,3 +136,17 @@ test('사람이 데우고 적시는 공기는 그 몸 둘레의 것이다. 발�
   /* 통은 하늘을 조금 가려 더위 1 이 안 되게 다르다. 둘레의 공기는 같다 */ bare.forEach((v, i) => ok.ok(Math.abs(pot[i] - v) < [1, 0.05, 0.02][i], String([bare, pot])));
   ok.ok(shut[1] > bare[1] + 0.3 && shut[2] > bare[2] + 0.02, String([bare, shut]));
 });
+test('막힌 방에서 젖은 흙벽이 마르면 공기가 다 찬 데서 멎는다. 오래 두어도 넘치거나 뒤집히지 않는다. 짝: 문을 열어 두면 덜 찬다', () => {
+  const K = { ...kinds, 칸막이: box('흙', [1.4, 1.18, 0.1]) },
+    IT = [0, 2.38, 0],
+    /* 20도의 공기가 다 찼을 때의 누름(kPa) */ FULL = 2.34,
+    [shut, open, many] = [[false, [0]], [true, [0]], [false, [-1.2, -0.7, -0.2, 0.3, 0.8, 1.3]]].map(([door, Z]) => {
+      const first = [...room(door), ...Z.map((z) => ({ kind: '칸막이', at: { p: [0, 0, z] }, s: { wet: 0.9 } }))],
+        w = scene(first, { sky: { air: { day: 20, night: 20 }, wind: 1, cover: 1, damp: 0.6 }, more: { kinds: K, top: { first } } }),
+        L = [];
+      for (let i = 0; i < 8; i++) w.run(1800), L.push(w.bench.from.air(IT).has);
+      return L;
+    });
+  /* 여섯이 함께 말라도 같다 */ for (const L of [shut, many]) ok.ok(L.every((v) => v > 0.6 * FULL && v < 1.1 * FULL), String(L));
+  ok.ok(open.at(-1) < shut.at(-1) - 0.1, String([open, shut]));
+});
