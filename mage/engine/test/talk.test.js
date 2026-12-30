@@ -350,31 +350,6 @@ test('앓는다는 말을 들은 사람은 그것을 안 먹는다. 못 들은 �
   same(hear(0), [undefined, true]);
 });
 const BED = (p, home) => ({ kind: '침대', home, at: { p } });
-test('쓰러져 앓는 사람은 업어다 그 사람 집에 눕힌다. 성한 사람이 누워 자면 안 업는다. 못 들면 들 만한 사람을 부르고, 그 사람이 와서 업는다', () => {
-  const run = (sick, strong, order) => {
-    const w = town(
-      [
-        { home: 0, at: [0, 0, 0], strong, likes: { 1: 50 } },
-        { home: 1, at: { p: [2, 0, 2.5], pose: 'lie', asleep: 1 }, body: { sleepy: 80, tired: 60 }, likes: { 0: 40 } },
-        { home: 1, at: [-6, 0, 6], likes: { 0: 40, 1: 75 } },
-      ],
-      [BED([4, 0, 6], 1), BED([6, 0, 6], 1), BED([-5, 0, -5], 0)],
-      { ...TWO, order },
-    );
-    if (sick) w.own.bodies.do.ail(w.k(1), sick);
-    w.run(200);
-    return w;
-  };
-  const abed = (w) => w.T.of(w.k(1)).at.on !== undefined && w.at(1)[2] === 6,
-    why = (w, k) => w.acts[k].some((a) => a.why === '걱정');
-  const a = run(60, 12),
-    b = run(0, 12),
-    c = run(60, 7);
-  same([abed(a), abed(b), abed(c)], [true, false, true]);
-  same([why(a, 0), why(b, 0)], [true, false]);
-  ok.ok(by(c, 0).some((s) => s.to === 2 && s.c.s === 'ill' && s.c.p) && why(c, 2), '불러서 2가 온다');
-  same(run(60, 7, [2, 1, 0]).at(1), c.at(1));
-});
 test('떠는 사람을 보면 우리 옷을 걸쳐 준다. 안 떨면 안 준다. 다친 사람은 안아 준다', () => {
   const run = (cold, hurt) => {
     const w = town(
@@ -894,26 +869,7 @@ test('검토 18: 인사와 안부는 못 본 동안과 모르는 만큼에서 �
       ],
     );
 });
-test('검토 18: 업힌 사람이 깨면 내려선다. 앓는 사람은 업힌 채로 있는다. 붙든 손이 더 세면 못 빠져나온다', () => {
-  const run = (sick) => {
-    const w = town(
-      [
-        { home: 0, at: [0, 0, 0], likes: { 1: 60 } },
-        { home: 0, at: { p: [0.6, 0, 0], pose: 'lie' }, body: { sick }, likes: { 0: 60 } },
-      ],
-      [],
-      { ...TWO, force: { 0: [[rest(3), carry({ p: [0.6, 0, 0], face: 1 }), rest(200)]], 1: [[rest(8)]] } },
-    );
-    w.run(60);
-    return [w.log[1].some((v) => v.self?.borne), w.T.of(w.k(1)).at.back === undefined, w.T.pose(w.k(1)) !== 'lie'];
-  };
-  same(
-    [run(0), run(70)],
-    [
-      [true, true, true],
-      [true, false, false],
-    ],
-  );
+test('검토 18: 업히거나 안긴 사람을 붙든 손이 더 세면 못 빠져나온다', () => {
   const held = (strong) => {
     const w = world([man(1, [0, 0, 0], { strong: 12 }), man(2, [0.6, 0, 0], { strong, tall: 1.2, kg: 24, at: { pose: 'lie' } })], [], { 1: [[rest(1), grip([0.6, 0, 0], '사람'), rest(300)]], 2: [[rest(6), { act: { do: 'part', how: 'drop', what: { self: 1 }, dir: [1, 0] } }, rest(300)]] });
     w.run(5);

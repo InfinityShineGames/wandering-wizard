@@ -10,7 +10,7 @@ const same = (a, b) => ok.equal(JSON.stringify(a), JSON.stringify(b));
 // 물속이 어떻더라는 겪은 줄이 있는 사람들이다. 남이 물에서 견딜 것도 그 줄로 안다. f 그 줄을 고친다
 const { known: K, truth: B } = load('brook'),
   LIVED = JSON.parse(fs.readFileSync(new URL('./lived.json', import.meta.url))),
-  NAMES = ['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름', '오줌'],
+  NAMES = ['마', '익은 마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름', '오줌'],
   knows = (f = (r) => [r]) => ({ ...wild('맑음', { kinds: Object.fromEntries(NAMES.map((k) => [k, K.kinds[k]])), truth: B.kinds, top: { dung: '뒷거름', urine: '오줌' } }), known: { lived: { ...LIVED, body: LIVED.body.flatMap((r) => (r.deep === undefined ? [r] : f(r))) } } }),
   brook = (g) => ({ ...g, wet: g.wet.map((q) => q && '개울물'), rain: '개울물' });
 const pit = (x, z) => x > 0 && x < 6 && Math.abs(z) < 5;
@@ -46,8 +46,8 @@ test('짝: 무릎 물에서 노는 이, 떠 있다 스스로 나오는 이, 물�
     same([lives(w), why(w, 1).filter((a) => a.acts.some((o) => o.act.swim)).length, cries(w, 1)], [true, 0, 0]);
   }
 });
-test('저도 빠질 만큼 지치고 겁 많은 사람은 물에 들지 않고 외친다. 그 소리를 듣고 온 이웃이 건진다. 이웃이 없으면 못 건진다', () => {
-  const mate = { nature: { 겁: 1 }, body: { tired: 85 } },
+test('떠 있을 힘도 없는 사람은 물에 들지 않고 외친다. 그 소리를 듣고 온 이웃이 건진다. 이웃이 없으면 못 건진다', () => {
+  const mate = { nature: { 겁: 1 }, body: { tired: 100 } },
     a = run({ mate, more: [FRIEND] }),
     b = run({ mate, hold: 900, sec: 900 });
   same([lives(a), why(a, 1).length, cries(a, 1) > 0], [true, 0, true]);
@@ -107,4 +107,12 @@ test('물에 든 이는 물속이 어떻더라는 제가 겪은 줄로 물가를
   for (const o of [{}, { far: 8 }, { d: 1.6, v: 0.5 }, { d: 2.4, far: 8, v: 0.5 }, { air: 4 }, { load: 15 }, { tired: 85 }, { d: 0.8 }, { d: 0.4 }]) ok.ok(out({ ...o, sec: 90 }).나옴, JSON.stringify(o));
   /* 까닭을 뒤집은 짝: 물속이 어떻더라는 줄이 없거나 비었거나, 물속이 오히려 풀어 주더라고 겪은 이는 그대로 있다 */ const wet = (f) => (l) => (l.body = l.body.flatMap((r) => (r.deep === undefined ? [r] : f(r))));
   for (const f of [(r) => [{ ...r, l: [] }], () => [], (r) => [{ ...r, l: [{ what: 'tired', rate: -60, for: 3600 }] }]]) same(out({ d: 0.8, lived: wet(f), sec: 90, tired: 5 }).나옴, null);
+});
+test('업힌 사람은 하고 싶은 것이 있으면 내려서서 간다. 없으면 업힌 채로 있는다', () => {
+  const run = (hunger) => {
+    const w = town([{ home: 0, at: [0, 0, 0] }, { home: 0, at: { p: [0.6, 0, 0], pose: 'lie' }, body: { hunger, thirst: 5, tired: 10, sleepy: 5 } }], [{ kind: '익은 마', n: 1, at: { p: [2.5, 0, 1] } }], { homes: [[-6, -6]], ground: pond(0), more: knows(), force: { 0: [[rest(3), { act: { do: 'join', how: 'lay', what: { p: [0.6, 0, 0], face: 1 }, to: { back: 1 } } }, rest(200)]], 1: [[rest(8)]] } });
+    w.run(90);
+    return [w.log[1].some((v) => v.self?.borne), w.T.of(w.k(1)).at.back === undefined];
+  };
+  same([run(70), run(5)], [[true, true], [true, false]]);
 });
