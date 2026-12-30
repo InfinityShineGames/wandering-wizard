@@ -150,14 +150,15 @@ export const make = (C, M, X, R) => {
       /* 곁의 것은 있는 만큼 저마다 몸을 달라지게 한다. 내다볼 때(ahead 의 rates)와 같은 자다 */ by = (s, d) => ((k) => L.set(k, (L.get(k) ?? 0) + 1))('n ' + A.same(s.kin) + ' ' + band(s.kin, d)),
       pose = me.act?.do === 'go' ? 'go' : me.pose;
     if (me.act?.do === 'force') L.set('w', 1);
+    const Q0 = lain(m, me);
     for (const s of things(m)) {
-      if (s.in || s.hand !== undefined) continue;
+      /* 깔고 누운 것은 깔고 누운 줄 하나로만 센다(ahead 의 rates 와 같다) */ if (s.in || s.hand !== undefined || Q0.under[0] === s) continue;
       const g = A.gaps(s.kin),
         d = gap(s.p, p),
         far = 2 * (g.at(-1) ?? AWAY.at(-1));
       /* 곁에 있는 것은 무엇이든 탓할 수 있다 */ if (d < far + wide(s) + ME.hi[0]) ((x) => x < far && by(s, x))(off(s, p));
     }
-    for (const [how, Q] of Object.entries(lain(m, me))) for (const s of Q) L.set(how[0] + ' ' + A.same(s.kin), 1);
+    for (const [how, Q] of Object.entries(Q0)) for (const s of Q) L.set(how[0] + ' ' + A.same(s.kin), 1);
     /* 몸에 걸친 것은 늘 입던 것에서 얼마나 더하고 덜한지로 센다 */ const c = (k, n) => ((x) => (x ? L.set(k, x) : L.delete(k)))((L.get(k) ?? 0) + n);
     for (const s of me.hands === m.self.hands ? borne(m) : carried(m, me)) s.on ? c('c ' + A.same(s.kin), 1) : by(s, 0);
     for (const i of usual) c('c ' + i, -1);

@@ -233,7 +233,8 @@ export const make = (C, X, R, B) => {
     }
     return null;
   };
-  const LAG = new WeakMap(),
+  const HERE = new WeakMap(),
+    LAG = new WeakMap(),
     /* 분마다 달라지는 만큼을 수열로 한 것. 앞자리는 ALL_G 의 차례다 */ ROW = new WeakMap();
   /* 표의 줄 하나가 p 에 있는 몸에 미치면 그 사이의 틈(m). 안 미치면 -1 */
   const touch = ({ t, far }, p) => {
@@ -256,7 +257,7 @@ export const make = (C, X, R, B) => {
     const E = new Float64Array(keys(m).K.length);
     for (const [k, a, g] of own.split(',').map((q) => q.split(' ')))
       if (k === 'n') pull(m, +a, +g, E, 1);
-      /* 깔거나 덮은 것은 몸에 닿아 있기도 하다. 그것이 닿은 몸에 하는 것도 그것의 덕이다 */ else if ((k === 'u' || k === 'o') && (pull(m, +a, 0, E, 1), 1)) add(m, E, later(m, k + ' ' + A.same(+a), laidOn(m, +a, k === 'u' ? 'under' : 'over') ?? {}));
+      /* 깔거나 덮은 것은 몸에 닿아 있기도 하다. 그것이 닿은 몸에 하는 것도 그것의 덕이다 */ else if ((k === 'u' || k === 'o') && (k === 'u' || pull(m, +a, 0, E, 1), 1)) add(m, E, later(m, k + ' ' + A.same(+a), laidOn(m, +a, k === 'u' ? 'under' : 'over') ?? {}));
       else if (k === 'd') add(m, E, later(m, 'd ' + A.same(+a) + ' ' + g, soaked(m, +a, g) ?? {}));
       else if (k === 'c') add(m, E, clad(m, +a));
     return E;
@@ -276,6 +277,7 @@ export const make = (C, X, R, B) => {
   };
   // 거기 그 자세로 있으면 느낌마다 분마다 얼마나 달라지나. raw 면 한 시간에 얼마인지 수열 그대로(위에 덮는 것을 마저 보탤 것이다)
   const rates = (m, T, p, pose, sk, { bed, wrap, extra, free, shed, don, raw } = {}) => {
+    let stays = null;
     const E = rowOf(m, bare(m, pose, sk)).slice(),
       lids = pose === 'lie' && wrap ? [wrap].flat() : [],
       /* 그 가운데 나중에 오는 몫. 있기 시작한 뒤로 차차 온다(lasting) */ Q = raw ? null : rowOf(m, bareLate(m, pose, sk)).slice(),
@@ -288,6 +290,8 @@ export const make = (C, X, R, B) => {
         add(m, E, kept2(m, how + 'at', i, () => later(m, how[0] + ' ' + A.same(i), laidOn(m, i, how) ?? {}), 'lies'));
         const l = Q && kept2(m, how, i, () => after(m, how[0] + ' ' + A.same(i)), 'slow');
         if (l) for (const [j, v] of rowOf(m, l).entries()) Q[j] += v * LATE;
+        /* 거기 있는 동안만 차차 오는 몫. 떠나면 더 안 온다 */ const z = Q && how === 'under' && A.slow?.(i);
+        if (z) for (const [j, v] of rowOf(m, z).entries()) if (v) (stays ??= new Float64Array(E.length))[j] += v / 60;
       };
     const { heat, spread } = sorted(m, T);
     for (let k = 0, j = 0; k < heat.length; k++, j += 3) {
@@ -296,7 +300,7 @@ export const make = (C, X, R, B) => {
       if (x * x + z * z > spread[j + 2]) continue;
       const h = heat[k],
         d = touch(h, p);
-      if (d >= 0 && !lids.some((w) => w === h.t || w === h.t.s)) by(h.t.kin, d, 0, h.far);
+      /* 깔고 누운 것의 줄에는 그것에 닿아 있던 것이 벌써 들어 있다 */ if (d >= 0 && !(bed && pose === 'lie' && (bed === h.t || bed.s === h.t.s || bed === h.t.s)) && !lids.some((w) => w === h.t || w === h.t.s)) by(h.t.kin, d, 0, h.far);
     }
     /* 지닌 것은 함께 간다. 놓고 있을 데를 그려 볼 때(free)는 그것이 지금 선 데에 떨어져 있고, 떼어 놓은 것(shed)은 곁에 있다 */ for (const s of borne(m)) {
       const off1 = shed?.includes(s);
@@ -329,6 +333,7 @@ export const make = (C, X, R, B) => {
     }
     ROW.set(e, E);
     LAG.set(e, some ? Q : null);
+    HERE.set(e, stays);
     return e;
   };
   // 그 데에 있으면 코에 오는 것이 타고나기를 얼마나 끌리거나 역한가(-1 ~ 1). 진한 것일수록 멀리 온다. 눈앞에서 난 것도, 전에 맡아 둔 것도 같다
@@ -625,7 +630,8 @@ export const make = (C, X, R, B) => {
         }
         /* 떠난 뒤에도 마저 올 만큼 */ if (late && L.length) {
           const k = 1 - still(n);
-          L.at(-1).push(late.map((v) => v * LATE * 60 * k));
+          const here = HERE.get(e);
+          L.at(-1).push(late.map((v, i) => (v - (here ? here[i] : 0)) * LATE * 60 * k));
         }
         return L;
       },
