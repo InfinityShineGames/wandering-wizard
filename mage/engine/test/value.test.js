@@ -53,15 +53,15 @@ test('썩은 마가 앓게 하는 줄 모르던 사람도 먹고 앓으면 안�
     assert.ok(bare < 10, `벗은 탓 ${bare}`);
   }
 });
-/* 처음 보는 열매 열 알 곁의 사람. 한 알은 시켜서 먹이고 그 뒤로는 제가 고른다. bad 떫은 몫, H 시간. 시킨 한 알 뒤로 먹은 알 */
-const berries = (bad, H) => {
+/* 처음 보는 열매 열 알 곁의 사람. 한 알은 시켜서 먹이고 그 뒤로는 제가 고른다. bad 떫은 몫, H 시간, ail 처음부터 앓는 만큼. 시킨 한 알 뒤로 먹은 알 */
+const berries = (bad, H, ail = 0) => {
   const names = ['마', '개울물', '양동이', '침대', '나뭇가지', '돌', '재', '옷', '흙', '뒷거름', '오줌'],
     of = structuredClone(B.kinds.마.of),
     first = [0.6, 0, 1],
     hue = [0.8, 0.1, 0.1];
   of['떫은 것'] = bad;
   of.물 -= bad;
-  const w = home([man(1, [0, 0, 1], { clad: [{ kind: '옷' }], body: { hunger: 60, thirst: 5, tired: 5, sleepy: 5, gut: 0 }, force: 1 })], [{ kind: '양동이', at: { p: [-1.6, 0, 1] } }, { kind: '개울물', n: 6, at: { in: 0 } }, { kind: '열매', n: 1, at: { p: first } }, ...Array.from({ length: 9 }, (_, i) => ({ kind: '열매', at: { p: [0.6 + 0.12 * (i % 5), 0, 1.15 + 0.12 * Math.floor(i / 5)] } }))], {
+  const w = home([man(1, [0, 0, 1], { clad: [{ kind: '옷' }], body: { hunger: 60, thirst: 5, tired: 5, sleepy: 5, gut: 0, sick: ail }, force: 1 })], [{ kind: '양동이', at: { p: [-1.6, 0, 1] } }, { kind: '개울물', n: 6, at: { in: 0 } }, { kind: '열매', n: 1, at: { p: first } }, ...Array.from({ length: 9 }, (_, i) => ({ kind: '열매', at: { p: [0.6 + 0.12 * (i % 5), 0, 1.15 + 0.12 * Math.floor(i / 5)] } }))], {
     ground: ground(),
     start: 8 * 3600,
     force: { 1: [[grip(first, '열매'), gulp({ hand: 0, like: '열매' }, 1)]] },
@@ -70,9 +70,9 @@ const berries = (bad, H) => {
   w.run(H * 3600);
   return { eaten: w.did(1).reduce((s, d) => s + (d.do === 'gulp' && d.act.what.like === '열매' ? d.n : 0), 0) - 1, sick: w.own.bodies.read.of(w.k(1)).sick };
 };
-test('먹고 앓은 열매는 배가 고파도 덜 먹는다. 같은 열매가 해롭지 않으면 그대로 먹는다', () => {
-  const [bad, good] = [berries(0.05, 12), berries(0, 12)];
-  assert.ok(good.eaten > 1 && bad.eaten < good.eaten / 2, JSON.stringify({ bad, good }));
+test('먹고 앓은 열매는 배가 고파도 덜 먹는다. 해롭지 않은 열매면 먹는다. 딴 일로 똑같이 앓는 이도 먹는다', () => {
+  const [bad, good, ill] = [berries(0.004, 6), berries(0, 6), berries(0, 6, 60)];
+  assert.ok(bad.sick > 30 && good.eaten > 4 && bad.eaten < good.eaten / 2 && ill.eaten > 2 * bad.eaten, JSON.stringify({ bad, good, ill }));
 });
 test('역한 것은 겪어 본 것이든 아니든 그만큼 못 견딜 것이다: 냄새를 꺼리지 않는 사람이 여느 사람보다 제 똥을 갑절 넘게 삼킨다', () => {
   /* 지키는 시험: 한 장면에서는 그날 어디 앉았느냐로 뒤집힌다(배고픔 64로 시작하면 앞의 엔진에서도 0.39와 0.34). 처음 배고픔 다섯에서 삼킨 것을 더해 본다(여덟 칸으로 느끼면 하루에 덜 자주 돌아봐 한 사람이 덜 집는다) */ const dung = (nature) => [56, 64, 72, 80, 88].reduce((sum, hunger) => sum + farm(0, 5 * 3600, nature, { hunger, gut: 70 }).did(1).filter((d) => d.do === 'gulp' && ['뒷거름', '오줌'].includes(d.act.what.like)).reduce((s, d) => s + (d.n ?? 0), 0), 0),
