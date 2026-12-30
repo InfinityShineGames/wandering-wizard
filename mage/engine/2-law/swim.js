@@ -9,7 +9,7 @@ export const needs = {
 const /* 물에 빠진 것이 보이고 첨벙거리는 소리가 들리는 데(m). 잠정 */ FAR = 25;
 export const make = (read, submit) => {
   const { things, bodies, time, ground, from } = read;
-  const xz = (k, t) => ((p) => [p[0], p[2]])(things.at(k, t).p);
+  /* 그 데의 물이 1㎥ 에 몇 kg인가. 물이 없으면 받칠 것도 0이라, 뜨는 힘도 버티는 일도 저절로 0이다 */ const thick = (p) => from.sea(p[0], p[2])?.dens ?? 0;
   return {
     // T 지난 초. 무엇이 바뀐 초에 불리면 { 바뀐 것의 이름 → 번호들 }이 뒤에 온다: 그때는 그 몸만 보고 아직 지난 초가 없다
     run: (T, names) => {
@@ -18,7 +18,7 @@ export const make = (read, submit) => {
         who = names?.get && new Set([...names.values()].flat());
       for (const b of bodies.all()) {
         if (!b.alive || (who && !who.has(b.k))) continue;
-        /* 지난 동안 떠 있던 몸은 버티는 데 쓴 일만큼 태우고 지쳤다. 그러고도 더 버틸 수 있는지는 그 뒤에 본다 */ if (sec && (b.told.deep === 'afloat' || b.told.deep === 'spent')) submit([['bodies.need', b.k, toils(from.float.works(b.k, from.sea(...xz(b.k, t)).dens) * sec, b)]], b.k);
+        /* 지난 동안 떠 있던 몸은 버티는 데 쓴 일만큼 태우고 지쳤다. 그러고도 더 버틸 수 있는지는 그 뒤에 본다 */ if (sec && (b.told.deep === 'afloat' || b.told.deep === 'spent')) submit([['bodies.need', b.k, toils(from.float.works(b.k, thick(things.at(b.k, t).p)) * sec, b)]], b.k);
         const o = things.of(b.k);
         /* 남이 안거나 업은 몸은 그 사람을 따라간다. 뜨지도 가라앉지도 않고, 입이 물 밖이면 숨을 쉰다 */ const borne = !!o.at.hand || o.at.back !== undefined;
         const w = things.at(b.k, t),
@@ -26,7 +26,7 @@ export const make = (read, submit) => {
           y = ground.level(p[0], p[2]),
           deep = y === null ? 0 : y - p[1],
           pose = things.pose(b.k),
-          can = !borne && deep > 0 && from.float.swims(b.k, from.sea(p[0], p[2]).dens),
+          can = !borne && deep > 0 && from.float.swims(b.k, thick(p)),
           mouth = from.float.under(b.k, t),
           h = can ? from.float.at(b.k, p) : null,
           up = h !== null && (mouth || p[1] > ground.y(p[0], p[2]) + 0.3),
@@ -35,7 +35,7 @@ export const make = (read, submit) => {
           if (pose !== 'crawl') ops.push(['things.shape', b.k, from.up(b.k, 'crawl')]);
           if (!b.feet && !o.at.way && Math.abs(p[1] - h) > 0.02) ops.push(['things.move', b.k, 1, o.at, { p: [p[0], h, p[2]], q: w.q }]);
         }
-        /* 뜨기에는 얕은 물이면 바닥을 짚고 입을 내놓는다 */ else if (can && mouth && pose !== 'crawl' && from.float.swims(b.k, from.sea(p[0], p[2]).dens, 1)) ops.push(['things.shape', b.k, from.up(b.k, 'crawl')]);
+        /* 뜨기에는 얕은 물이면 바닥을 짚고 입을 내놓는다 */ else if (can && mouth && pose !== 'crawl' && from.float.swims(b.k, thick(p), 1)) ops.push(['things.shape', b.k, from.up(b.k, 'crawl')]);
         /* 숨은 breath.js 가 센다 */ const under = !up && mouth;
         const now = up ? (b.g.tired > FLAIL ? 'spent' : 'afloat') : under ? 'under' : undefined;
         if (b.told.deep !== now) {

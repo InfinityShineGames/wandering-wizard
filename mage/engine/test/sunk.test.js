@@ -94,6 +94,22 @@ test('숨진 몸은 같은 무게와 부피의 살덩이처럼 뜨거나 가라�
     ok.ok(dens < 1000 ? a.y > 1.5 && b.y > 1.5 : a.y < 0.05 && b.y < 0.05, [dens, a.y, b.y].join());
   }
 });
+test('떠서 버티던 몸은 물이 빠지면 버티는 일도 0이다. 물이 그대로면 줄곧 일하고 지친다', () => {
+  const tired = (left) => {
+    const w = scene([], { ground: ground(() => 0, () => 160), people: [man(1, [0, 1.1, 0], { at: { pose: 'lie' } })], plans: { 1: [[rest(1e6)]] } }),
+      b = () => w.own.bodies.read.of(w.k(1)),
+      G = w.own.ground;
+    w.run(60);
+    ok.equal(b().told.deep, 'afloat');
+    const at = b().g.tired;
+    for (let c = 0; G.can.pour(c, 0); c++) G.do.pour(c, -(1 - left) * 1000 * 0.25 * G.read.depth(c));
+    w.run(120);
+    return [b().g.tired - at, b().told.deep];
+  };
+  const [dry, out] = tired(0),
+    [wet, still] = tired(1);
+  ok.ok(dry <= 0 && wet > 0.1 && out === undefined && still === 'afloat', [dry, out, wet, still].join());
+});
 test('누운 채 물이 든 산 몸은 얕든 깊든 입을 내놓는다. 힘이 다한 몸은 어디서도 못 그런다', () => {
   for (const cm of [26, 32, 38, 45, 60, 80, 90, 120]) {
     ok.equal(body(cm, { up: 0 }).gasp, 0, cm + 'cm');
