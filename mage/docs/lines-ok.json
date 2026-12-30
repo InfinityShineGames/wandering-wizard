@@ -33,9 +33,6 @@
 {"file":"1-world/2-from/breeze.js","line":"for (let o = things.of(by); !o.at.way && !o.at.p; o = things.of(by)) by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? o.at.on ?? o.at.in ?? o.at.hung ?? o.at.gut ?? o.at.twig ?? o.at.smear;","why":"무엇에 매달리고 담기고 쥐였나를 따라간다. 지금 어디 있나이지 표시가 아니다","by":"D16"},
 {"file":"1-world/1-own/things.js","line":"h = th.at.in ?? th.at.gut ?? th.at.twig ?? th.at.smear ?? (th.at.hand?.length === 1 ? th.at.hand[0] : undefined);","why":"무엇에 매달리고 담기고 쥐였나를 따라간다. 지금 어디 있나이지 표시가 아니다","by":"D16"},
 {"file":"1-world/1-own/things.js","line":"move: (k, n, from, to, all = n) => M.has(k) && n > 0 && M.get(k).n >= all - 1e-9 && same(M.get(k).at, from) && !!to && holderOf(to).every((h) => (M.has(h) || to.twig !== undefined) && !inside(h, k) && !eaten(h)) && (to.in === undefined || fits(k, n, to.in)) && (to.gut !== undefined || piece(k, n)),","why":"무엇에 매달리고 담기고 쥐였나를 따라간다. 지금 어디 있나이지 표시가 아니다","by":"D16"},
-{"file":"2-law/strain.js","line":"while (i !== undefined && things.of(i) && !things.of(i).at.p) i = things.of(i).at.in ?? things.of(i).at.hung ?? things.of(i).at.twig;","why":"무엇에 매달리고 담기고 쥐였나를 따라간다. 지금 어디 있나이지 표시가 아니다","by":"D16"},
-{"file":"2-law/strain.js","line":"if (o) for (const h of [o.at.in, o.at.hung, o.at.twig]) if (h !== undefined) stir(h, kg);","why":"무엇에 매달리고 담기고 쥐였나를 따라간다. 지금 어디 있나이지 표시가 아니다","by":"D16"},
-{"file":"2-law/strain.js","line":"for (const h of [a.in, a.hung, a.twig]) if (h !== undefined && things.of(h)) stir(h, -kg);","why":"무엇에 매달리고 담기고 쥐였나를 따라간다. 지금 어디 있나이지 표시가 아니다","by":"D16"},
 {"file":"2-law/deed.js","line":"return a.twig !== undefined ? { p: a.p ?? null } : null;","why":"무엇에 매달리고 담기고 쥐였나를 따라간다. 지금 어디 있나이지 표시가 아니다","by":"D16"},
 {"file":"1-world/2-from/first.js","line":"const name = (o, w) => JSON.stringify([o.kind, o.at.twig !== undefined ? 1 : 0, o.shape ?? 0, o.marks ?? 0, w.p.map((v) => Math.round(v * 1000)), (w.q ?? [0, 0, 0, 1]).map((v) => Math.round(v * 1000))]);","why":"무엇에 매달리고 담기고 쥐였나를 따라간다. 지금 어디 있나이지 표시가 아니다","by":"D16"},
 {"file":"1-world/2-from/first.js","line":"const kin = (o) => JSON.stringify([o.kind, o.at.twig !== undefined ? 1 : 0, o.shape ?? 0, o.marks ?? 0]),","why":"무엇에 매달리고 담기고 쥐였나를 따라간다. 지금 어디 있나이지 표시가 아니다","by":"D16"},
@@ -122,5 +119,7 @@
 {"file":"2-mind/way.js","line":"if (m.self.pose === 'stand' || m.self.pose === 'crawl') return { p };","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
 {"file":"2-mind/way.js","line":"pinned: (m) => m.self.pose !== 'stand' && m.self.pose !== 'crawl' && !start(m).off,","why":"제가 하려던 자세와 된 자세를 비교하거나, 고를 자세를 늘어놓는다. 제 몸짓의 결과다","by":"D16"},
 {"file":"1-world/2-from/room.js","line":"...bodies.all().filter((b) => b.alive).map((b) => ({ p: things.mid(b.k, t), W: b.warm * (1 - LUNG), burns: b.warm })),","why":"숨 쉬고 태우는 것은 살아 있는 동안에만 난다. 그 몸의 지금 상태이고, 이번에 바뀐 것은 온기가 나는 자리(발밑 → 몸 가운데)뿐이다","by":"many12"},
-{"file":"2-mind/parts/yield.js","line":"up = m.self.pose === 'stand',","why":"제 몸이 서 있어 걸음을 옮길 수 있나를 읽는다. 물건을 가르지 않는다","by":"many12"}
+{"file":"2-mind/parts/yield.js","line":"up = m.self.pose === 'stand',","why":"제 몸이 서 있어 걸음을 옮길 수 있나를 읽는다. 물건을 가르지 않는다","by":"many12"},
+{"file":"1-world/2-from/hangs.js","line":"if (g.of !== undefined) return !things.of(g.of) ? { N: 0 } : { N: Math.min(o.n * neck({ r: truth.kinds[o.kind]?.stalk ?? 0, hold: m.across.hold }), branch(g.of, at())), to: g.of };","why":"그 종류의 자료에서 꼭지의 굵기를 읽어 버티는 힘을 센다. 이름으로 가르지 않는다(이름을 바꾸면 자료의 이름도 함께 바뀐다)","by":"many12"},
+{"file":"1-world/2-from/hangs.js","line":"s = truth.kinds[g.kind]?.stem ?? { r: b.h[0], stiff: m.stiff },","why":"그 종류의 자료에서 줄기의 굵기와 뻣뻣함을 읽는다. 없으면 모양과 재질에서 온다. 이름으로 가르지 않는다","by":"many12"}
 ]
