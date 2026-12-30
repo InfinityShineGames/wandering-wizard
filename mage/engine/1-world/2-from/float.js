@@ -12,8 +12,8 @@ export const make = ({ things, bodies, ground, sunk }) => {
     lacks = (k, dens) => G * (things.load(k) - dens * (sunk.whole(k) - HEAD * sunk.bulk(k))),
     // 손발로 버티는 힘(N)
     lifts = (k, dens) => ((b) => (b && fit(b) > 0 ? holdsUp(able(b, fit(b)), paddle(k), dens) : 0))(bodies.of(k)),
-    // 몸이 떠 있으려고 줄곧 하는 일(W). 낼 수 있는 만큼까지다
-    works = (k, dens = sunk.WATER) => Math.min(((b) => able(b, fit(b)))(bodies.of(k)), treads(lacks(k, dens), paddle(k), dens)),
+    // 몸이 떠 있으려고 줄곧 하는 일(W). 물을 눌러 낼 수 있는 힘까지다: 누를 물이 없으면(dens 0) 힘도 일도 0이다
+    works = (k, dens = sunk.WATER) => treads(Math.min(lacks(k, dens), lifts(k, dens)), paddle(k), dens),
     // 머리를 얼마나 내놓을 수 있나. 1이면 입이 물 밖이고, 0보다 작으면 가라앉는다
     heads = (k, dens) => 1 - (lacks(k, dens) - lifts(k, dens)) / (G * dens * HEAD * sunk.bulk(k));
   // 제 힘으로 머리를 all 만큼 내놓을 수 있나. 0이면 조금이라도 내놓고 떠 있나, 1이면 입이 다 나오나
