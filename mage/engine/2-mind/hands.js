@@ -97,15 +97,15 @@ export const make = (C, W, X, R, B, F) => {
     return home && [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { p: f.p, like: f.s.like }, to: { in: { hand: h } } } }, ...home];
   };
   // 무엇을 무엇 곁이나 위에. 덮여 있으면 먼저 걷는다
-  const join = (m, w) => {
-    const h = m.self.hands.findIndex((q) => A.base(kin(q)) === w.r.a);
+  // h 벌써 쥔 그것의 몇째
+  const join = (m, w, h = m.self.hands.findIndex((q) => A.base(kin(q)) === w.r.a)) => {
     if (w.lid) {
       const i = m.self.hands.findIndex((q) => q.like === w.lid.like);
       if (i < 0) return taken(m, w.lid, w.lid.n, (q) => join(q, w));
       const rest = join({ ...m, self: { ...m.self, hands: m.self.hands.filter((_, k) => k !== i) } }, { ...w, lid: undefined });
       return rest && [{ act: { do: 'join', how: 'lay', what: { hand: i }, to: { p: toward(m, w.b.p, ASIDE) } } }, ...rest];
     }
-    if (h < 0) return taken(m, w.a.s, 1, (q) => join(q, w));
+    if (h < 0) return taken(m, w.a.s, 1, (q) => /* 집고 나면 댈 것은 쥔 그것이다. 그사이 딴것이 되어 가도 */ join(q, w, 0));
     const at = around(m, m.self.hands[h].like, w.b.s, w.r.put.gap);
     if (!at) return null;
     return [...X.go(m, at.P), { act: { do: 'join', how: 'lay', what: { hand: h }, n: 1, to: { p: at.p } } }];
