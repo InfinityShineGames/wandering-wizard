@@ -640,7 +640,7 @@ index cc5dbbb3..48fa1b76 100644
 +  return { at, air, o2, has, warms, keeps, drafts, flows, holds, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
  };
 diff --git a/mage/engine/2-law/fall.js b/mage/engine/2-law/fall.js
-index f2281673..e644bd4a 100644
+index f2281673..66e9b9b9 100644
 --- a/mage/engine/2-law/fall.js
 +++ b/mage/engine/2-law/fall.js
 @@ -2,9 +2,9 @@
@@ -669,7 +669,7 @@ index f2281673..e644bd4a 100644
 +        b = bodies.of(c.k),
 +        /* 매달리거나 안긴 몸은 디딘 것이 아니라 온몸이 닿는다 */ E = b ? plunge(things.kg(c.k), h) : { all: load * 9.8 * h };
 +      return [
-+        ...S.flatMap(([w, hard]) => Object.entries(E).filter(([, J]) => J * w > (b ? 1 : 0)).map(([part, J]) => ['blows.put', { on: c.k, p, dir: [0, 1, 0], J: J * w, P: 0, hard: Math.min(mine, hard), round: from.round(k), fell: 1, pair, ...(b ? { part } : {}) }])),
++        ...S.flatMap(([w, hard]) => Object.entries(E).filter(([, J]) => J * w > (b ? 1 : 0)).map(([part, J]) => ['blows.put', { on: c.k, p, dir: [0, 1, 0], J: J * w, P: 0, hard: Math.min(mine, hard), round: from.round(k, 0, [0, -1, 0]), fell: 1, pair, ...(b ? { part } : {}) }])),
 +        ...jolts(c.k, b ? reaches(h) : h, S.map(([w, hard]) => [w, Math.min(mine, hard)]), pair),
 +      ];
 +    });
