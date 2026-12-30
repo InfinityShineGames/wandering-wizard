@@ -6,8 +6,9 @@ import { might } from '../1-world/2-from/pushes.js';
 export const needs = { read: ['things.of', 'things.dry', 'things.at', 'things.pose', 'things.seat', 'things.load', 'things.kg', 'things.held', 'things.form', 'things.back', 'bodies.of', 'time.now', 'from.walls', 'from.floors', 'from.find', 'from.up', 'from.leave', 'from.float', 'from.tied', 'from.burden', 'from.lift', 'from.grips', 'from.glide', 'from.hard', 'ground.level', 'ground.water', 'ground.y'], submit: ['things.move', 'things.shape', 'bodies.need', 'bodies.feel', 'blows.put'] };
 // 손이 아니라 발의 일이다. 손이 다른 일을 하는 동안에도 간다
 export const feet = 1;
-// 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 걸음은 그 0.3배쯤이다. 잠정
+// 온 힘으로 뛰는 빠르기(m/s). 어른 4.5. 잠정 · 여느 걸음은 그 이만큼이다
 const RUN = 4.5,
+  WALK = 0.3,
   /* 턱이나 벽에서 이만큼 떨어져 선다(m) */ EDGE = 0.002,
   /* 물에서 짚고 오를 수 있는 높이는 키의 이만큼. 잠정 */ CLIMB = 0.4,
   /* 맨손으로 힘껏 끄는 힘(N, 힘 1). 잠정 */ PULL = 450,
@@ -202,8 +203,9 @@ export const make = (read, submit, truth) => {
       const { W } = trace(p, f.path, who, f.swim),
         ops = [];
       if (W.length < 2) return 0;
-      const want = speed(who, f.pace ?? 0.3),
-        { P, sec, then } = legs(W, (q, to) => Math.min(want, from.glide.walks(who, q, to)), (h) => climbs(things.load(who), h, fit(b)));
+      const pace = f.pace ?? WALK,
+        want = speed(who, pace),
+        { P, sec, then } = legs(W, (q, to) => Math.min(want, from.glide.walks(who, q, to)), /* 힘껏 가는 이는 옆으로든 위로든 그만큼 더 낸다. 여느 걸음이 이어 낼 수 있는 만큼이고, 힘껏 뛰면 잠깐 그 세 곱절 남짓이다 */ (h) => climbs(things.load(who), h, (fit(b) * pace) / WALK));
       /* 첫 칸부터 발이 헛돈다 */ if (!(sec > 0)) return 0;
       const n = len(P),
         /* 바닥이 한결같으면 제 빠르기 그대로다 */ v = Math.abs(n / sec - want) < 1e-9 * want ? want : n / sec;
