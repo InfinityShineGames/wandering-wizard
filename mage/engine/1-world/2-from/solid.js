@@ -6,20 +6,17 @@ import { make as gridOf, matters, slide } from '../../0-kernel/grid.js';
 import { line, cellOf, floorsOf } from '../../0-kernel/path.js';
 // 이보다 작은 것 뒤는 고개만 돌려도 보인다(m). 잠정
 export const HIDES = 0.6;
-export const make = ({ things, ground, joins, bodies, known }) => {
+export const make = ({ things, ground, joins, bodies }) => {
   const G = gridOf({ path: ground.path, y: ground.y, deep: ground.water }),
     { N, C } = ground.path,
     H = (N * C) / 2,
     BOX = new Map() /* 번호 → 눈길을 막는 상자들 */,
-    SEE = new Map(),
-    { kinds } = known;
+    SEE = new Map();
   let seen = -1,
     gseen = -1,
     cseen = -1 /* 땅의 바뀐 칸을 어디까지 셌나 */,
     jseen = -1,
     rev = 0;
-  // 몸이 밀면 비키는 것: 위만 매인 천
-  const limp = (o) => kinds[o.kind].drapes && !joins.of(o.k).some((j) => (j.a === o.k ? j.pa : j.pb)[1] < 0.4);
   const off = (k, dirty) => {
     G.take(k, dirty);
     if (!BOX.has(k)) return;
@@ -33,7 +30,7 @@ export const make = ({ things, ground, joins, bodies, known }) => {
     const f = things.form(k);
     if (f.flows) return;
     const L = things.boxes(k).map((b, i) => ({ ...b, k, i }));
-    if (!limp(o)) G.put(k, L, !matters(f), dirty);
+    G.put(k, L, !matters(f), dirty);
     if (f.wide > HIDES) {
       for (const b of L) put(SEE, b);
       BOX.set(k, L);

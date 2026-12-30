@@ -21,7 +21,6 @@ const D = {
       상: { mat: '나무', parts: [{ block: [0, 0.35, 0], h: [0.5, 0.35, 0.3] }] },
       그릇: { mat: '나무', parts: [{ block: [0, 0.05, 0], h: [0.08, 0.05, 0.08] }] },
       널: { mat: '나무', parts: [{ block: [0, 0.03, 0], h: [2, 0.03, 0.5] }] },
-      천: { mat: '천', drapes: 1, parts: [{ block: [0, 1, 0], h: [0.5, 1, 0.01] }] },
       지붕: { mat: '나무', parts: [{ block: [0, 2.2, 0], h: [6, 0.05, 6] }] },
     },
   },
@@ -37,11 +36,11 @@ const set = (L) => {
   L.forEach(([kind, p, q], i) => T.do.gain({ kind, n: 1 }, { p, ...(q ? { q } : {}) }, i + 1));
   return { T, G, J, B, S, R: rests({ things: T.read, floors: S.floors, ground: G.read }) };
 };
-test('벽은 막고, 상 위는 올라설 수 없고, 드리운 천은 지나간다', () => {
-  const { S } = set([['벽', [0, 0, 0]], ['상', [5, 0, 5]], ['천', [-5, 0, -5]]]),
+test('벽은 막고, 상 위는 올라설 수 없다', () => {
+  const { S } = set([['벽', [0, 0, 0]], ['상', [5, 0, 5]]]),
     m = S.walls(),
     c = (x, z) => m.wall[cellOf(m, x, z)];
-  ok.deepEqual([c(0, 0), c(0, 0.2), c(0, 0.6), c(-5, -5)], [1, 1, 0, 0]);
+  ok.deepEqual([c(0, 0), c(0, 0.2), c(0, 0.6)], [1, 1, 0]);
   /* 상 위의 것에 손을 뻗으려면 상 곁에 선다 */ const [x, , z] = route(m, [5, 0, 1], [5, 0.7, 5], 0.8).at(-1);
   ok.ok(z < 4.6 && z > 4.1 && x > 4 && x < 6);
   ok.equal(route(m, [5, 0, 1], [5, 0.7, 5]), null);
