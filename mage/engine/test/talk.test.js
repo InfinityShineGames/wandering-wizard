@@ -308,7 +308,7 @@ test('설계 2: 이 빠진 자국을 아는 주인은 남의 집에서도 제 �
   same([axe(b), b.said.some((s) => s.c.x === '도끼' || s.c.of?.x === '도끼')], [[4.2, 0, 4.2], false]);
 });
 test('설계 2: 바구니의 똑같은 빵 다섯 가운데 둘을 남이 제 것으로 바꿔 놓아도 모른다. 둘이 모자라면 안다', () => {
-  const more = { kinds: { 바구니: { mat: '나무', holds: 40, opens: 1, parts: tub([0.2, 0.15, 0.2], 0.01) } } },
+  const more = { kinds: { 바구니: { mat: '나무', holds: 40, parts: tub([0.2, 0.15, 0.2], 0.01) } } },
     run = (n) => {
       const w = town(
         [

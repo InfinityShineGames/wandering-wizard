@@ -7,11 +7,10 @@ import { meal, mix, rests, TEETH, thaws, warmsUp } from '../../0-kernel/stuff.js
 import { fineness, holds, slurry, stands } from '../../0-kernel/mash.js';
 import { stir } from '../../0-kernel/stir.js';
 import { chord } from '../../0-kernel/heat.js';
-import { hollow, TIGHT } from '../../0-kernel/hollow.js';
+import { hollow, TIGHT, HAND } from '../../0-kernel/hollow.js';
 const CELL = 2,
   OUT = 2.5 /* 그릇의 가장 긴 쪽의 이 배까지 꽂아 둘 수 있다 */,
   GRAIN = [0.15, 0.06, 0.02, TIGHT] /* 담을 것의 크기(m). 이보다 좁은 틈으로는 안 빠진다. 넷으로 가른다. 잠정 */,
-  HAND = 0.03 /* 손이나 눈이 들어가려면 이만큼은 트여야 한다(m). 잠정 */,
   DONE = new WeakSet() /* 이미 속까지 얼린 것. 세계의 값이 아니다 */,
   freeze = (o) => {
     /* 겉이 얼어 있어도 속을 본다. 수를 한 줄로 편 것은 얼릴 수 없다 */ if (o && typeof o === 'object' && !ArrayBuffer.isView(o) && !DONE.has(o)) {

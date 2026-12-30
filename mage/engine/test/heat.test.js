@@ -464,7 +464,7 @@ test('김으로 나간 물은 제 열을 가지고 간다. 공기가 마를수�
 });
 test('그릇의 물낯도 제 자리의 바람과 볕을 만난다. 깊이 든 물일수록 덜하다', () => {
   const run = (n, sky, h = 0.08, start = 10, hours = 4) => {
-    const w = scene([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '물', n, at: { in: 0 } }], { more: { kinds: { 통: { mat: '나무', holds: 100, opens: 1, parts: tub([0.2, h, 0.2], 0.01) } }, top: { start: start * 3600, sky: steady({ damp: 5, ...sky }) } } });
+    const w = scene([{ kind: '통', at: { p: [0, 0, 0] } }, { kind: '물', n, at: { in: 0 } }], { more: { kinds: { 통: { mat: '나무', holds: 100, parts: tub([0.2, h, 0.2], 0.01) } }, top: { start: start * 3600, sky: steady({ damp: 5, ...sky }) } } });
     w.run(hours * 3600);
     return n - (w.find('물')?.n ?? 0);
   };

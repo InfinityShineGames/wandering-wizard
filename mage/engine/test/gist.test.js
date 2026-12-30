@@ -8,7 +8,7 @@ import { credit, shocked } from '../2-mind/credit.js';
 import { man, rest, tub } from './kit.js';
 import { scene } from './kit4.js';
 import { live, yard } from './yard.js';
-const kinds = { 흙: { mat: '흙', flows: 1, fill: 0.75 }, 독: { mat: '나무', holds: 30, opens: 1, parts: tub([0.2, 0.2, 0.2], 0.01) }, 궤: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] }, 콩알: { mat: '날것', parts: [{ block: [0, 0.03, 0], h: [0.03, 0.03, 0.03] }] } },
+const kinds = { 흙: { mat: '흙', flows: 1, fill: 0.75 }, 독: { mat: '나무', holds: 30, parts: tub([0.2, 0.2, 0.2], 0.01) }, 궤: { mat: '나무', parts: [{ block: [0, 0.2, 0], h: [0.2, 0.2, 0.2] }] }, 콩알: { mat: '날것', parts: [{ block: [0, 0.03, 0], h: [0.03, 0.03, 0.03] }] } },
   put = (w, kind) => w.T.all().find((o) => o.kind === kind).k,
   /* 한 자리에 물독, 콩, 궤, 앉은 이웃. set 이 진실을 바꾸고, 건너간 것 모두를 글로 */ all = (set, x = {}) => {
     const w = scene(

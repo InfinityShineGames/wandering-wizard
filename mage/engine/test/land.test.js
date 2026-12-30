@@ -349,7 +349,7 @@ each('담긴 것은 그릇에 들어가고, 달린 것은 그 포기에 있다',
     const K = known.kinds[k];
     if (!K.holds) continue;
     const h = hollow(K.parts.map(boxOf));
-    ok.ok(h && (h.wide > 0.03) === !!K.opens && K.holds < 1.4 * h.L && K.holds > 0.7 * h.L, `${k} ${K.holds}L ${h?.L}`);
+    ok.ok(h && K.holds < 1.4 * h.L && K.holds > 0.7 * h.L, `${k} ${K.holds}L ${h?.L}`);
   }
 });
 each('땅의 칸이 다 차 있고, 물은 바닥보다 높다', ({ known, truth }) => {

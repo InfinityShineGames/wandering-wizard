@@ -98,7 +98,7 @@ test('쌓인 것은 한 더미로 보인다. 낱개로는 안 보일 콩도 많�
 });
 test('어두워 속의 것을 못 알아보면 비었다고 하지 않는다. 국은 낯을 다 덮으므로 솥의 속이 보이면 국도 보인다', () => {
   const pot = (n, hour) => {
-    const w = scene([{ kind: '큰솥', at: { p: [0, 0, 1.2] } }, ...(n ? [{ kind: '국', n, at: { in: 0 } }] : [])], { sky: { wind: 1 }, people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] }, more: { kinds: { 큰솥: { mat: '쇠', holds: 100, opens: 1, parts: tub([0.4, 0.15, 0.4], 0.01) } }, top: { start: hour * 3600 } } });
+    const w = scene([{ kind: '큰솥', at: { p: [0, 0, 1.2] } }, ...(n ? [{ kind: '국', n, at: { in: 0 } }] : [])], { sky: { wind: 1 }, people: [man(1, [0, 0, 0])], plans: { 1: [[rest(1e6)]] }, more: { kinds: { 큰솥: { mat: '쇠', holds: 100, parts: tub([0.4, 0.15, 0.4], 0.01) } }, top: { start: hour * 3600 } } });
     w.run(1);
     const q = w.bench.sense.round(w.k(1)).things.find((o) => o.i === 0);
     return !q ? '솥이 안 보임' : q.look?.in ? '있다' : q.look?.deep ? '속을 못 봄' : '비었다';

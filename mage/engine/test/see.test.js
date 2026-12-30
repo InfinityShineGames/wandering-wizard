@@ -6,7 +6,7 @@ import { make as common } from '../2-mind/common.js';
 import { make as memory } from '../2-mind/memory.js';
 import { scene } from './kit4.js';
 import { LAND_NAMES, load } from '../0-land/load.js';
-const JAR = (H, r = 0.1) => ({ mat: '나무', holds: 4 * r * r * H * 800, opens: 1, parts: tub([r, H / 2, r], 0.01) }),
+const JAR = (H, r = 0.1) => ({ mat: '나무', holds: 4 * r * r * H * 800, parts: tub([r, H / 2, r], 0.01) }),
   STAND = (h, r = 0.3) => ({ mat: '나무', parts: [{ block: [0, h / 2, 0], h: [r, h / 2, r] }] }),
   look = (first, { sky = {}, kinds = {}, people = [], x = {}, turn, start = 39600, mats, truth, sec = 1 } = {}) => {
     const w = scene(first, { sky: { wind: 1, ...sky }, people: [man(1, [0, 0, 0], x), ...people], plans: { 1: [[rest(1e6)]], 2: [[rest(1e6)]] }, more: { kinds, mats, truth, top: { start } } });
