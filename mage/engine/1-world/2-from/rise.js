@@ -2,6 +2,7 @@
 import { moved, boxOf, overlap, facing, spanAt, lowOver, spin } from '../../0-kernel/shape.js';
 import { BEND, SHIFT, TAKES } from '../../0-kernel/body.js';
 import { FLESH } from '../../0-kernel/drape.js';
+import { STEP } from '../../0-kernel/path.js';
 import { FULL } from './pushes.js';
 import { fit, limb } from '../../0-kernel/might.js';
 import { RISE, SQUEEZE } from './under.js';
@@ -43,7 +44,8 @@ export const make = ({ things, bodies, kinds, truth, time, up, glide, grips }) =
         .boxes(o.k, t)
         .map((b, i) => ({ ...b, i }))
         .filter((b) => {
-          const in2 = B.some((a) => over(a, b) && /* 선 몸은 뼈가 버텨 살이 눌리는 만큼만 들어간다 */ overlap(b, a) > (Math.abs(a.v[1]) > 0.7 ? FLESH : SQUEEZE * a.h[0]) && lowOver(b, a) > m.p[1] + RISE),
+          const /* 곁에 있는 것은 한 걸음에 넘는 높이까지 걸을 때 · 받칠 때(under)처럼 다리 사이에 둔다. 제 몸 위에 있는 것은 낮아도 밀어야 선다 */ astride = g.pose === 'stand' && b.c[1] + b.e[1] <= m.p[1] + STEP && !A.some((a) => over(a, b) && lowOver(b, a) > a.c[1]),
+            in2 = !astride && B.some((a) => over(a, b) && /* 선 몸은 뼈가 버텨 살이 눌리는 만큼만 들어간다 */ overlap(b, a) > (Math.abs(a.v[1]) > 0.7 ? FLESH : SQUEEZE * a.h[0]) && lowOver(b, a) > m.p[1] + RISE),
             /* 낮추는 몸이 들어설 데에, 올라앉기에는 높게 서 있다. 비키지 않으면 앉을 수 있는지는 받침이 본다 */ by = head(B) < top && B.some((a) => over(a, b) && overlap(b, a) > FLESH && b.c[1] + b.e[1] > m.p[1] + RISE && lowOver(b, a) <= m.p[1] + RISE),
             on = A.some((a) => over(a, b) && ((low) => low > top - NEAR && low < (still ? top : now) + NEAR)(lowOver(b, a)));
           into ||= in2;
