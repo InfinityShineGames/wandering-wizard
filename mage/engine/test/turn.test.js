@@ -398,3 +398,17 @@ test('셈의 끝자리보다 적게 씻기는 것은 씻기지 않은 것이다'
   for (const kg of [0, 1e-17, 1e-12]) ok.deepEqual(smears.off(o, o.n * smears.washed(w.k(1), kg), [0, 0, 0]), []);
   ok.equal(w.bench.sub.submit(smears.off(o, o.n * smears.washed(w.k(1), 0.1), [0, 0, 0]), 1), true);
 });
+test('솥의 물이 받은 열은 불이 낸 열의 셋에 하나를 안 넘는다. 불이 세면 많이 받고, 물이 열 배여도 받는 몫은 비슷하다', () => {
+  /* 덥힌 열과 김이 되는 데 든 열을 불이 낸 열로 나눈다. 여느 부뚜막의 효율은 1 ~ 3할이다 */ const run = (fuel, water) => {
+    const w = live(yard('brook', { bare: 1, ...CALM, first: stove([{ kind: '개울물', n: water, at: { in: 1 } }], fuel) }), { plans: {}, lit: 1 }),
+      T0 = w.all('개울물')[0].s.heat;
+    let J = 0;
+    for (let i = 0; i < 70; i++) w.run(60), (J += 60 * w.bench.from.burn.fires().reduce((a, f) => a + f.W, 0));
+    const left = w.many('개울물'),
+      got = 4190 * water * (w.all('개울물')[0].s.heat - T0) + 2.25e6 * (water - left);
+    return [got, got / J];
+  };
+  const [one, four, few] = [run(1, 4), run(4, 4), run(1, 0.4)];
+  for (const [, part] of [one, four, few]) ok.ok(part > 0.03 && part < 0.33, JSON.stringify([one, four, few]));
+  ok.ok(four[0] > 1.5 * one[0], JSON.stringify([one, four]));
+});

@@ -14,7 +14,7 @@ export const make = ({ things, bodies, time, sky, ground, covers, breeze, burn, 
   const around = (k) => {
     const o = things.of(k),
       h = o.at.worn ?? o.at.back ?? k;
-    return { air: room.at(things.mid(h, time.now()), time.now()), hc: breezy(breeze.on(h).v) };
+    return { air: room.at(things.mid(h, time.now()), time.now(), /* 불에서 오르는 김의 열은 불이 겉에 주는 열에 들었다 */ 1), hc: breezy(breeze.on(h).v) };
   };
   // 그 빛깔이 볕을 먹는 몫
   const drinks = (hue, s) => 0.5 * (1 - (hue ? tint(hue, s).reduce((a, v) => a + v, 0) / 3 : GREY)) + 0.5 * DEEP,
