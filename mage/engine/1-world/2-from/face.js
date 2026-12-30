@@ -59,7 +59,7 @@ export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle,
     land,
     water,
     // 온도를 넣으면 나가는 만큼을 주는 함수. 열의 셈이 온도와 함께 푼다. part 겉의 이만큼에서, f 만나는 겉
-    leaves: (k, sec, part = 1, f = face(k), w = water(k)) => w && leaves({ A: f.A * w.leak * part, hc: f.hc, air: f.lifts === false ? undefined : f.air, has: has(at(k)), free: w.free, rate: w.slow * part, most: (w.kg * part) / sec, bind: w.bind === undefined ? undefined : w.bind * part, kg: w.kg * part, sec }),
+    leaves: (k, sec, part = 1, f = face(k), w = water(k)) => w && leaves({ A: f.A * w.leak * part, hc: f.hc, air: f.lifts === false ? undefined : f.air, has: has(at(k)), fills: room.fills(k, sec, time.now()), free: w.free, rate: w.slow * part, most: (w.kg * part) / sec, bind: w.bind === undefined ? undefined : w.bind * part, kg: w.kg * part, sec }),
     // 그 점의 땅 1㎡ 에서 1초에 마르는 물(kg)
     dries: (p) => ((q) => dries({ air: p ? room.at(p, time.now()) : sky.air(time.now()), has: has(p), hc: q.hc, glow: q.W }))(land(p)),
   };
