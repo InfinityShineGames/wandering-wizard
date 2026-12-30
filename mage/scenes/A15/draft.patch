@@ -34,10 +34,10 @@ index e9d31cb7..26770d7b 100644
      since: (i) => (last() < i || i < LOG.from ? null : LOG.L.slice(i - LOG.from)),
    });
 diff --git a/mage/engine/1-world/2-from/cells.js b/mage/engine/1-world/2-from/cells.js
-index 632367d8..82483877 100644
+index 632367d8..b705084a 100644
 --- a/mage/engine/1-world/2-from/cells.js
 +++ b/mage/engine/1-world/2-from/cells.js
-@@ -1,194 +1,354 @@
+@@ -1,194 +1,368 @@
 -// 막힌 데의 공기를 담는 칸들. 위가 덮인 땅의 칸을 공기가 거침없이 섞이는 무리로 묶는다. 문은 두 칸의 사이다: 두 쪽보다 훨씬 좁아지는 데에서 무리가 갈린다
 -// 어디가 방인지는 모른다: 지붕과 벽과 뚜껑이 놓인 데에서 나온다. 다 트인 처마 밑과 나무 밑은 한데다
 -const UP = 1.1 /* 이 높이부터 위에 덮인 것을 찾는다(m): 앉은 자리의 가구는 지붕이 아니다 */,
@@ -67,6 +67,7 @@ index 632367d8..82483877 100644
 +    CC = C * C,
 +    /* 땅의 칸 → 덮인 공기들, 위에서부터 [{ lo 바닥, hi 지붕(땅에서 잰 m), f 덮인 몫, o 지붕 }]. 이름은 칸 + NN × 위에서 몇째 */ COL = new Map(),
 +    OVER = new Map() /* 땅의 칸 → 거기 걸친 상자들 */,
++    RAW = new Map() /* 땅의 칸 → 덮인 공기들. 덮개의 끝까지 다 */,
 +    HAS = new Map() /* 번호 → 그 상자들과 걸친 칸들 */,
 +    RAYS = new Map() /* 이름 → { 이웃한 땅의 칸: [막은 것이나 닿은 공기의 이름이나 -1(하늘)] } */,
 +    OPEN = new Map() /* 하늘 밑의 이웃한 두 칸 → { 높이: 트였나 } */;
@@ -150,6 +151,18 @@ index 632367d8..82483877 100644
 +      f = M.reduce((s, p) => s + (p.S.length ? p.f : 0), 0) / M.length;
 +    if (!best || f < FAINT) return [];
 +    return best.S.reverse().map((q, j) => ({ ...q, f: j ? 1 : f }));
+   };
+-  // c 에서 이웃 d 로 가는 사이
+-  const link = (c, d) => {
+-    const key = name(c, d);
+-    let q = LINK.get(key);
+-    if (q) return q;
++  // 덮개의 끝은 반 넘게 덮인 칸까지로 친다. 홀로 덮인 칸은 조금 덮였어도 그만큼 덮인 칸이다
++  const edged = (c) => {
++    const S = RAW.get(c);
++    if (!S || S[0].f >= HALF) return S;
++    const F = beside(c).map((d) => RAW.get(d)?.[0].f ?? 0);
++    return F.some((f) => !f) && F.some((f) => f >= HALF) ? S.slice(1) : S;
 +  };
 +  // n 에서 이웃한 땅의 칸 d 로 가는 여섯 길
 +  const rays = (n, d) => {
@@ -176,12 +189,7 @@ index 632367d8..82483877 100644
 +  const share = (n, m) => {
 +    const [a, b] = tall(n) < tall(m) || (tall(n) === tall(m) && n < m) ? [n, m] : [m, n];
 +    return rays(a, b % NN).filter((r) => !r.o && r.to === b).length / EACH;
-   };
--  // c 에서 이웃 d 로 가는 사이
--  const link = (c, d) => {
--    const key = name(c, d);
--    let q = LINK.get(key);
--    if (q) return q;
++  };
 +  const sides = (n) => beside(n % NN).map((d) => ({ d, R: rays(n, d), M: (COL.get(d) ?? []).map((_, j) => d + NN * j) }));
 +  // 하늘 밑의 두 칸이 h 높이까지 트였나
 +  const bare = (c, d, h) => {
@@ -233,7 +241,7 @@ index 632367d8..82483877 100644
 -      LINK.clear();
 -      for (let c = 0; c < NN; c++) roof(c);
 +    const D = new Set();
-+    if (!S) for (const M of [COL, RAYS, OPEN, OVER, HAS]) M.clear();
++    if (!S) for (const M of [COL, RAYS, OPEN, OVER, HAS, RAW]) M.clear();
 +    const cols = (b, f) => {
 +      const [i0, i1, j0, j1] = [b.c[0] - b.e[0], b.c[0] + b.e[0], b.c[2] - b.e[2], b.c[2] + b.e[2]].map((v) => Math.floor((v + ground.half) / C));
 +      for (let i = Math.max(0, i0); i <= Math.min(N - 1, i1); i++) for (let j = Math.max(0, j0); j <= Math.min(N - 1, j1); j++) f(j * N + i);
@@ -245,13 +253,19 @@ index 632367d8..82483877 100644
 +      for (const b of L) cols(b, (c) => (D.add(c), (OVER.get(c) ?? OVER.set(c, new Set()).get(c)).add(b)));
 +    }
 +    if (S && !D.size) return;
++    /* 덮인 몫이 달라졌으면 이웃의 끝도 달라질 수 있다 */ for (const c of [...D]) {
++      const q = cover(c),
++        f = RAW.get(c)?.[0].f;
++      q.length ? RAW.set(c, q) : RAW.delete(c);
++      if (f !== q[0]?.f) for (const d of beside(c)) D.add(d);
++    }
 +    const E = [...D].sort((a, b) => a - b),
 +      was = S && E.map((c) => told(c)),
 +      open = S && E.filter((c) => LOOKED.has(c)).map((c) => [c, walks(c)]);
 +    for (const c of E) {
 +      for (const [j] of (COL.get(c) ?? []).entries()) RAYS.delete(c + NN * j);
 +      for (const d of beside(c)) for (const [j] of (COL.get(d) ?? []).entries()) if (RAYS.has(d + NN * j)) delete RAYS.get(d + NN * j)[c];
-+      const q = cover(c);
++      const q = edged(c) ?? [];
 +      q.length ? COL.set(c, q) : COL.delete(c);
 +    }
 +    const old = S && open.map(([c]) => beside(c).map((d) => [d, OPEN.get(name(c, d))]));
@@ -431,8 +445,8 @@ index 632367d8..82483877 100644
 +              s = u !== v && (LINKS.get(n).find((l) => l[0] === m)?.[1] ?? 0);
 +            if (s) v.D.set(u, (v.D.get(u) ?? 0) + C * Math.min(h, tall(m)) * s);
 +          }
-+        }
-+      }
+         }
+       }
 +      v.floor = SEEN.size * CC;
 +      v.H = v.V / v.floor;
 +      v.p = [sx / v.C.length, low, sz / v.C.length];
@@ -456,9 +470,9 @@ index 632367d8..82483877 100644
 +        for (const c of B) {
 +          gone.add(c);
 +          if (w && !(YARD.get(c)?.w >= w)) YARD.set(c, { v, w });
-         }
++        }
 +        wide += Ap * (1 - w);
-       }
++      }
 +      v.gap += wide;
 +      /* 옆으로 트인 몫 */ const open = v.side ? Math.min(1, wide / v.side) : 0;
 +      /* 거기서 난 더운 것이 지붕에 걸리는 몫: 벽이 없으면 지붕보다 넓게 퍼진 만큼은 옆으로 빠져 오른다 */ v.holds = 1 - open * (1 - Math.min(1, v.lid / (SPREAD * v.H * v.H)));
