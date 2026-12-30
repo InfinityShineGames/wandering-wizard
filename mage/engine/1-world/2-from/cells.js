@@ -77,10 +77,10 @@ export const make = ({ ground, between, bodies, pass }) => {
     return { S, f: 1 - through, lid: S.length ? S.at(-1).o : null, top, x, z };
   };
   // 그 상자가 거기 덮인 공기의 가운데 높이에 서 있나
-  const stands = (b, p) => ((q, y) => b.c[1] - b.e[1] < y + q.hi && b.c[1] + b.e[1] > y + q.lo + 1e-3)(p.S.at(-1), ground.y(p.x, p.z)) && !bodies.of(b.k);
+  const stands = (b, p) => ((q, y) => b.c[1] - b.e[1] < y + q.hi && b.c[1] + b.e[1] > y + q.lo + 1e-3)(p.S.at(-1), ground.y(p.x, p.z));
   // 높이 y 에서 p 와 q 의 사이를 그 상자가 막나
   const cuts = (b, p, q, y) => {
-    if (bodies.of(b.k) || 1 - pass(b.k, b.fill, 0) < FAINT) return false;
+    if (1 - pass(b.k, b.fill, 0) < FAINT) return false;
     let lo = 0,
       hi = 1;
     for (const [i, a] of [b.u, b.v, b.w].entries()) {
