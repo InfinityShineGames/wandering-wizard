@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 const [cover, ...rest] = process.argv.slice(2);
 const at = (f) => new URL(f, import.meta.url), json = (f) => JSON.parse(fs.readFileSync(at(f), 'utf8'));
-const FILES = [['brook', '../engine/test/lived.json'], ['brook', '../engine/0-land/brook/lived.json'], ['hill', '../engine/0-land/hill/lived.json'], ['river', '../engine/0-land/river/lived.json'], ['brook', '../rooms/lived.json']];
+const FILES = [['brook', '../engine/test/lived.json'], ['brook', '../engine/0-land/brook/lived.json'], ['hill', '../engine/0-land/hill/lived.json'], ['river', '../engine/0-land/river/lived.json']];
 const sum = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 const table = rest.find((x) => x.startsWith('표='));
 if (table) {
@@ -68,7 +68,7 @@ const lines = data.map(({ land, d }) => {
     const { S, rows, err } = read(name(k));
     if (err) console.error(err);
     // 겪은 모습이 처음 기억의 몇째 모습에 가장 가까운가
-    const near = (q) => d.look.map((l, i) => [l.g === q.g || l.like === q.like ? apart(rough(l, K[q.like]), rough(q.look, K[q.like])) + (K[q.like].flows ? many(q.look.n, l.n) : 0) : Infinity, i]).reduce((a, x) => (x[0] < a[0] - 1e-9 ? x : a), [Infinity, -1])[1];
+    const near = (q) => !K[q.like] ? -1 : d.look.map((l, i) => [l.g === q.g || l.like === q.like ? apart(rough(l, K[q.like]), rough(q.look, K[q.like])) + (K[q.like].flows ? many(q.look.n, l.n) : 0) : Infinity, i]).reduce((a, x) => (x[0] < a[0] - 1e-9 ? x : a), [Infinity, -1])[1];
     S.forEach((q) => q.fire && near(q) >= 0 && gone.add(near(q)));
     for (const r of rows) {
       const a = near(S[r.a]), b = near(S[r.b]);
