@@ -9,8 +9,9 @@ export const vapor = (air, dew) => steamy(Math.min(air, dew));
 // 드러난 물 한 데가 나가는 빠르기. 온도 T 를 넣으면 [얻는 열(W, 나가면 0보다 작다), 1도 오르면 달라지는 W, 나가는 kg/s]. 열의 셈(0-kernel/heat.js settle)이 이것을 받아 온도와 함께 푼다
 // A 넓이(㎡), hc 스치는 공기가 데려가는 열(W/㎡·도), has 공기에 든 물의 누름(kPa), air 공기의 온도. 없으면 바람이 없어도 더운 겉이 끌어올리는 공기를 안 센다
 // free 물이 얼마나 자유로운가 0 ~ 1, rate 속에서 겉까지 나오는 끝(kg/s), most 그동안 나갈 수 있는 끝(kg/s)
+// gives 그 공기가 내줄 수 있는 끝(kg/s): 막힌 데의 공기에 든 것보다 많이 맺히지 않는다
 // bind 붙드는 힘(kg)과 kg 벌써 든 물: 붙드는 것은 공기의 물기와 비길 만큼까지만 빨아들인다. 뜨거울수록 그 끝이 낮다. sec 그동안(초)
-export const leaves = ({ A, hc, has, air, free = 1, rate = Infinity, most = Infinity, bind, kg = 0, sec = 1 }) => (T) => {
+export const leaves = ({ A, hc, has, air, free = 1, rate = Infinity, most = Infinity, gives = Infinity, bind, kg = 0, sec = 1 }) => (T) => {
   const p = steamy(T),
     L = latent(T),
     g = (A * LEWIS * (air === undefined ? hc : Math.max(hc, lifts(T - air)))) / L,
@@ -18,7 +19,7 @@ export const leaves = ({ A, hc, has, air, free = 1, rate = Infinity, most = Infi
     b = g * free * steep(T, p);
   if (d <= 0) {
     const a = has / p,
-      room = bind === undefined || a >= 1 ? Infinity : Math.max(0, (bind * a) / (1 - a) - kg) / sec;
+      room = Math.min(gives, bind === undefined || a >= 1 ? Infinity : Math.max(0, (bind * a) / (1 - a) - kg) / sec);
     return -d > room ? [room * L, 0, -room] : [-d * L, -b * L, d];
   }
   const f = rate === Infinity ? 1 : rate / (rate + d);

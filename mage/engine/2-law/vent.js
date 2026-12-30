@@ -41,6 +41,7 @@ export const make = (read, submit) => {
           const x0 = L.map((v) => sum(v.C.map((c) => ((o) => (o ? from.cells.size(c) * held(o, n) : 0))(airs.of(c)))) / v.V),
             x = [...x0];
           for (let j = 0; j < TURNS; j++) L.forEach((v, i) => (x[i] = (v.V * x0[i] + T * (sum(s[i]) + sum(Q[i].D.map(([k, q]) => q * x[I.get(k)])))) / (v.V + T * (Q[i].out + sum(Q[i].D.map((q) => q[1]))))));
+          if (n === 'damp') L.forEach((v, i) => (([lo, hi]) => (x[i] = Math.max(lo, Math.min(hi, x[i]))))(from.room.most(v, t)));
           return [n, x];
         }),
       );

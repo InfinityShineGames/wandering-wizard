@@ -3,6 +3,7 @@
 import { between } from '../../0-kernel/sight.js';
 import { chord, depth, sum } from '../../0-kernel/heat.js';
 import { vapor } from '../../0-kernel/dry.js';
+import { AIR as PRESS } from '../../0-kernel/steam.js';
 import { O2 } from '../../0-kernel/body.js';
 import { LUNG } from '../../0-kernel/toil.js';
 import { RAYS } from './burn.js';
@@ -204,5 +205,16 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
   const o2 = (p, t) => O2 * (1 - (holds(p, t)?.used ?? 0));
   // 거기 공기에 든 물의 누름(kPa)
   const has = (p, t) => vapor(sky.air(t), sky.dew(t)) + ((d) => (d ? d * STEAM * (at(p, t) + 273) : 0))(holds(p, t)?.damp);
-  return { at, air, o2, has, warms, keeps, drafts, flows, holds, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
+  const thick = (kPa, T) => kPa / (STEAM * (T + 273));
+  // 그 공기가 sec 초에 내줄 수 있는 물(kg/s): 든 것과 그동안 드나드는 공기가 싣고 온 것. 한데의 공기는 끝이 없다
+  const gives = (p, t, sec) =>
+    (({ v, w }) => {
+      if (!v || w < 1) return Infinity;
+      const T = heat(v, t),
+        { out, D } = drafts(v, t);
+      return thick(has(p, t), T) * (v.V / sec + out + sum(D.map((x) => x[1])));
+    })(flows(p, t));
+  // 칸 v 에 바깥보다 더 들 수 있는 김의 두 끝(kg/㎥). 김이 둘레의 공기보다 세게 누르면 그만큼 밀려 나가고, 하나도 없으면 바깥 공기가 밀고 든다
+  const most = (v, t) => ((out, T) => [-thick(out, T), thick(PRESS - out, T)])(vapor(sky.air(t), sky.dew(t)), heat(v, t));
+  return { at, air, o2, has, gives, most, warms, keeps, drafts, flows, holds, /* 그 점이 든 막힌 데. 한데면 null */ cell: cells.of };
 };

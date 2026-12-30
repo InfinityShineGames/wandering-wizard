@@ -136,3 +136,31 @@ test('사람이 데우고 적시는 공기는 그 몸 둘레의 것이다. 발�
   /* 통은 하늘을 조금 가려 더위 1 이 안 되게 다르다. 둘레의 공기는 같다 */ bare.forEach((v, i) => ok.ok(Math.abs(pot[i] - v) < [1, 0.05, 0.02][i], String([bare, pot])));
   ok.ok(shut[1] > bare[1] + 0.3 && shut[2] > bare[2] + 0.02, String([bare, shut]));
 });
+test('막힌 데의 김은 둘레의 공기보다 세게 누르지 못하고, 맺히는 물은 그 공기에 든 것까지다. 넘친 김은 밀려 나가고 물은 다 맞는다. 조금 든 김은 그대로 고인다', () => {
+  const run = (kg, x = 0.1) => {
+    /* 작은 틈: 널 넷과 뚜껑으로 막은 30cm 상자. 찬 돌이 그 속에 있다 */ const K = { 옆x: box('나무', [0.17, x, 0.01]), 옆z: box('나무', [0.01, x, 0.15]), 뚜껑: box('나무', [0.2, 0.01, 0.2]), 돌멩: box('돌', [0.05, 0.03, 0.05]) },
+      w = scene([['옆x', 0, 0, -0.16], ['옆x', 0, 0, 0.16], ['옆z', -0.16, 0, 0], ['옆z', 0.16, 0, 0], ['뚜껑', 0, 2 * x, 0], ['돌멩', 0, 0, 0]].map(([kind, ...p]) => ({ kind, at: { p } })), { sky: { air: { day: 15, night: 15 }, wind: 0.2, cover: 1, damp: 0.6 }, more: { kinds: K } }),
+      T = w.own.things.read,
+      p = [0, x, 0],
+      now = w.own.time.read.now,
+      v = w.bench.from.room.cell(p);
+    ok.ok(v && v.V < 0.1, JSON.stringify(v?.V));
+    w.run(60);
+    const all = () => T.total() + w.own.ground.read.total(),
+      was = all(),
+      gone = () => Object.values(w.bench.sub.outside()).reduce((a, b) => a + b, 0),
+      g0 = gone();
+    w.own.airs.do.steam(v.C[0], kg);
+    const L = [];
+    for (let i = 0; i < 5; i++) {
+      w.run(60);
+      L.push(w.bench.from.room.has(p, now()));
+    }
+    const s = T.of(T.all().find((o) => o.kind === '돌멩').k).s;
+    ok.ok(Math.abs(all() - was - (gone() - g0)) < 1e-6);
+    return { top: Math.max(...L), heat: s.heat, dry: w.bench.from.room.has([3, 1, 3], now()) };
+  };
+  const [none, some, much] = [0, 1e-5, 2].map((kg) => run(kg));
+  ok.ok(much.top < 102 && much.heat < 100, JSON.stringify([none, some, much]));
+  ok.ok(some.top > none.top && some.top < 5 && Math.abs(some.heat - none.heat) < 0.5, JSON.stringify([none, some, much]));
+});
