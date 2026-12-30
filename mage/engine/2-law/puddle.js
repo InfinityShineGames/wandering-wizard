@@ -36,7 +36,7 @@ export const make = (read, submit, truth, known) => {
       cool = new Map([...got.values()].filter((g) => !g.pit).map((g) => [g.k, from.burn.quench(g.k, flood(g))]));
     /* 물마다 따로 낸다 */ W.forEach(({ o }, i) => {
       const r = R[i],
-        /* 지나간 물이 겉에 묻은 것을 씻어 땅으로 데려간다 */ ops = past.flatMap((x) => (x.by[i] > DROP ? [x.k, ...things.worn(x.k).map((c) => c.k)] : []).flatMap((h) => from.smears.of(h).flatMap((q) => from.smears.off(q, q.n * from.smears.washed(h, x.by[i]), things.at(x.k, t).p)))),
+        /* 지나간 물이 겉에 묻은 것을 씻어 땅으로 데려간다. 나란한 낯 사이를 오가며 한 몸을 여러 번 지난 물은 더해서 한 번 씻는다 */ ops = [...new Set(past.map((x) => x.k))].flatMap((k) => ((kg) => (kg > DROP ? [k, ...things.worn(k).map((c) => c.k)] : []).flatMap((h) => from.smears.of(h).flatMap((q) => from.smears.off(q, q.n * from.smears.washed(h, kg), things.at(k, t).p))))(sum(past.flatMap((x) => (x.k === k ? [x.by[i]] : []))))),
         into = [],
         /* 간 데마다 모아 한 번에 뺀다: 김 · 밴 것과 땅 · 땅 끝 밖 */ off = [0, 0, 0];
       let left = o.n;
