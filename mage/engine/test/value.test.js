@@ -309,7 +309,7 @@ test('안 되던 자리는 거듭 해야 할 만큼 비싸질 뿐, 거기까지 
 test('같은 냄새를 줄곧 맡으면 무뎌진다: 여섯 시간 누워 있을 데의 냄새도 몇 분어치다. 잠깐이면 그대로다', () => {
   assert.ok(whiff(360) < 2 * whiff(5) && Math.abs(whiff(0.1) - 0.1) < 0.01, [whiff(360), whiff(5), whiff(0.1)].join());
 });
-test('깔고 눕는 덕은 깔고 누워 본 줄 하나로만 센다: 침대에 닿아 앉은 줄을 바꿔도 침대 위는 그대로고 곁만 달라진다. 배긴 몸에는 침대가 맨땅보다 낫고, 깔아 본 적이 없으면 맨땅과 다르지 않다', () => {
+test('깔고 눕는 덕은 깔고 누워 본 줄 하나로만 센다: 침대에 닿아 앉은 줄을 바꿔도 침대 위는 그대로고 곁만 달라진다. 배긴 몸에는 침대가 맨땅보다 낫고, 깔아 본 적이 없으면 닿았을 때와 같은 줄 안다', () => {
   const bed = (l, r) => l.look[r.b]?.like === '침대' && !l.look[r.b].lit,
     lead = (mut) => {
       const { m, V } = ask(farm(0, 60, {}, { mut })),
@@ -321,10 +321,10 @@ test('깔고 눕는 덕은 깔고 누워 본 줄 하나로만 센다: 침대에 
     },
     [on, by] = lead(),
     /* 닿으면 훨씬 덥혀 주더라고 겪었으면 */ [on1, by1] = lead((l) => l.body.filter((r) => r.gap === 0 && bed(l, r)).forEach((r) => (r.l = [{ what: 'cold', rate: 60, for: 3600 }]))),
-    [bare] = lead((l) => (l.body = l.body.filter((r) => !(r.under && bed(l, r)))));
+    [bare, bare1] = lead((l) => (l.body = l.body.filter((r) => !(r.under && bed(l, r)))));
   assert.ok(on > 0, `배긴 몸의 침대 ${on}`);
   assert.ok(Math.abs(on1 - on) < 1e-9 && Math.abs(by1 - by) > 1, `위 ${on} → ${on1}, 곁 ${by} → ${by1}`);
-  assert.ok(Math.abs(bare) < 1e-9, `${bare}`);
+  assert.ok(Math.abs(bare - bare1) < 1e-9, `${bare} ${bare1}`);
 });
 test('가다 막힌 것은 해 본 것이 아니다: 배고픈 이가 먹을 것으로 나섰다가 빈 양동이에 걸려도 돌아서 가서 먹는다. 양동이가 없는 길과 같이', async () => {
   const { yard } = await import('../../scenes/tmp/kit.mjs'),
