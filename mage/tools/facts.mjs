@@ -63,6 +63,7 @@ export const READS = {
   'things.back': (k, x) => refs(x.T.back(k)),
   'things.kept': SAME('things.in · held · worn · back · on · gut'),
   'things.at': (k, x) => x.T.at(k, x.t),
+  'things.mid': SAME('things.at 과 모양의 가운데'),
   'things.seat': PAIR,
   'things.on': (k, x) => refs(x.T.on(k)),
   'things.pose': (k, x) => x.T.pose(k) ?? undefined,
