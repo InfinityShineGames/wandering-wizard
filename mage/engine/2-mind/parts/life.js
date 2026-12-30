@@ -165,30 +165,19 @@ export const make = (C, M, W, X) => {
   // 거기 min 분 있는 것이 여기 그만큼 있는 것보다 마음이 안 놓이는 만큼(parts/dread)
   const uneasy = (m, q, min) => X.dread.cost(m, q, min, savor) - X.dread.cost(m, m.self.p, min, savor);
   // 닿을 줄로 본 것: 그대로 있다가 맞는 것과 비켜서는 것을 견준다. 돌이든 사람이든 하나로 센다. 맞으면 어떨지는 맞아 본 것(닮은 것)에서 오고, 맞아 본 줄이 없거나 닮은 데보다 안 닮은 데가 많으면 어떨지 모르는 것을 해 보는 값이다(삼키기 · 있기와 같다). 겪어 온 만큼 안 부딪히고 지나갈 줄 안다. 닿기 앞에 다 비켜야 덕이 있다. 비킬 만하지 않으면 null
-  const smash = (m, { key: k, k: i, v: w, q, me, still }) => {
+  const smash = (m, { key: k, k: i, v: w, q }) => {
     const { cost, rows: { here }, v, luck, p } = tally(m),
       /* 몇 초 뒤인지는 올려 센 것이라 그 가운데로 */ s = Math.max(0.5, q.soon - 0.5) / 60,
+      e = R.struck(m, i, w),
       W0 = here(0, s),
-      free = cost(here(0, SPAN / 60)),
-      /* 그 빠르기로 닿으면 안 닿는 것보다 못 견딜 만큼 */ hit = (w) => ((e) => X.dread.wary(m, q) * (cost([...W0.slice(0, -1), [W0.at(-1)[0], W0.at(-1)[1], W0.at(-1)[2], e ?? {}], ...here(s, SPAN / 60 - s)]) - free - (e && R.akin(m, i) >= 0.5 ? 0 : luck(k, 1, 0, 0, s))))(R.struck(m, i, w)),
-      win = hit(w);
-    if (!(win > 0)) return null;
-    const up = m.self.pose === 'stand' ? null : ((o) => (o.via ? null : o.off))(W.start(m)),
+      win = X.dread.wary(m, q) * (cost([...W0.slice(0, -1), [W0.at(-1)[0], W0.at(-1)[1], W0.at(-1)[2], e ?? {}], ...here(s, SPAN / 60 - s)]) - cost(here(0, SPAN / 60)) - (e && R.akin(m, i) >= 0.5 ? 0 : luck(k, 1, 0, 0, s))),
+      P1 = win > 0 ? W.aside(m, q) : null;
+    if (!P1) return null;
+    const go = walk(m, p, P1.at(-1)),
+      up = m.self.pose === 'stand' ? null : ((o) => (o.via ? null : o.off))(W.start(m)),
       rise = up ? TAKES('stand') / 60 : 0,
-      L = [];
-    /* 비켜선다: 안 닿는다 */ const P1 = W.aside(m, q);
-    if (P1) {
-      const go = walk(m, p, P1.at(-1)),
-        /* 일어나고 남은 동안에 다 갈 만큼 빠르게. 뛰어도 못 가면 비키는 것이 아니다 */ pace = s > rise ? (STROLL * go) / Math.min(go, s - rise) : Infinity;
-      if (pace <= 1) L.push({ win, cost: v * go + (up ? v * HAND * (X.odds(m, 'up', p) - 1) : 0), s, D: Math.min(rise + go, s), end: P1.at(-1), acts: [...(up ? [{ act: { do: 'pose', pose: 'stand', at: up } }] : []), { act: { do: 'go', path: P1, pace } }] });
-    }
-    /* 멈춘다: 닿아도 내가 다가가던 만큼은 덜 세다. 하던 걸음은 그 뒤에 잇는다 */ if (me[0] || me[1]) {
-      const sec = q.soon + 1,
-        rest = m.doing.acts.slice(m.self.act.i);
-      L.push({ win: win - Math.max(0, hit(still)), cost: (v * sec) / 60, s, D: Math.min(s, sec / 60), end: p, acts: [{ act: { do: 'rest' }, for: sec }, ...rest.filter((o, n) => n || o.act.do !== 'rest')] });
-    }
-    const o = L.filter((o) => o.win > o.cost).sort((a, b) => b.win - b.cost - (a.win - a.cost))[0];
-    return o ?? null;
+      /* 일어나고 남은 동안에 다 갈 만큼 빠르게. 뛰어도 못 가면 비키는 것이 아니다 */ pace = s > rise ? (STROLL * go) / Math.min(go, s - rise) : Infinity;
+    return pace <= 1 && win > v * go + (up ? v * HAND * (X.odds(m, 'up', p) - 1) : 0) ? { win, s, D: Math.min(rise + go, s), end: P1.at(-1), acts: [...(up ? [{ act: { do: 'pose', pose: 'stand', at: up } }] : []), { act: { do: 'go', path: P1, pace } }] } : null;
   };
   X.smash = (m, q) => coming(m).some((o) => o.q === q && smash(m, o));
   const cand = (m, x0) => {

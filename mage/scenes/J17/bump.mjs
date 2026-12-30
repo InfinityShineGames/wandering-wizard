@@ -1,13 +1,13 @@
 // 사람에게 부딪혀 보기. 물건에 맞아 보는 것(raise.mjs 의 hit)과 같은 줄을 사람에 대해 겪어 처음 기억에 넣는다
 // 다가오는 빠르기마다 저만 한 몸이 와서 부딪힌다. 달릴 수 있는 것보다 빠르면 저도 마주 달린다. 적는 것은 닿고 1분까지 몸이 느낀 것뿐이다
-//   node tools/bump.mjs <lived.json …>     그 처음 기억에 넣는다(있으면 다시 겪어 바꾼다). 여러 판을 겪는다(자리와 몸의 아쉬움을 흩는다)
-//   node tools/bump.mjs                    겪은 줄만 보인다
+//   node scenes/J17/bump.mjs <lived.json …>     그 처음 기억에 넣는다(있으면 다시 겪어 바꾼다). 여러 판을 겪는다(자리와 몸의 아쉬움을 흩는다)
+//   node scenes/J17/bump.mjs                    겪은 줄만 보인다
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { home } from '../engine/test/home.js';
-import { man } from '../engine/test/kit.js';
-import { pains } from '../engine/0-kernel/harm.js';
-import { row } from './raise.mjs';
+import { home } from '../../engine/test/home.js';
+import { man } from '../../engine/test/kit.js';
+import { pains } from '../../engine/0-kernel/harm.js';
+import { row } from '../../tools/raise.mjs';
 const BODY = '사람',
   /* 물건에 맞아 보는 빠르기(raise.mjs 의 SPEEDS) 가운데 두 사람이 낼 수 있는 것(m/s) · 가장 빠른 걸음(2-law/go.js) */ SPEEDS = [1, 2, 4, 8],
   TOP = 4.5,

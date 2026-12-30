@@ -16,7 +16,7 @@ const SAME = 0.3,
 export const there = (a, b) => (a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2]) < SAME * SAME;
 const gap = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 // 다시 보지 않아도 그 자세로 거기 그대로 있다고 믿는 동안(초). 선 사람은 곧 움직이고, 앉은 사람은 한참, 누운 사람은 한잠을 거기 있다 · 사람이 걷는 빠르기(m/s). 잠정
-export const TRUST = { stand: 60, sit: 1800, kneel: 600, crawl: 30, lie: 28800 },
+const TRUST = { stand: 60, sit: 1800, kneel: 600, crawl: 30, lie: 28800 },
   STROLL = 1.35,
   /* 이만큼 머물렀으면(초) · 다니는 데에서 이만큼 떨어졌으면(m) 새로 다니는 데다. 잠정 */ STAY = 300,
   APART = 3;
