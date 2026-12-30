@@ -67,21 +67,7 @@ export const make = (C) => {
     /* 지금 그것을 먹으러 가던 길이면 갈 까닭이 없어졌다 */ if (m.doing?.key?.like === like) m.doing = { ...m.doing, v: 0 };
     return true;
   };
-  // 앓는다. 네 시간 안에 먹은 것 가운데 가장 낯선 것을 탓한다. 틀릴 수 있다. 옛 엔진(mind.blame)
-  const blame = (m, hurt) => {
-    let b = null,
-      bn = 4;
-    for (const q of m.bit) {
-      const e = m.eats[q.x],
-        n = old(e) ? 9 : (e?.n ?? 0);
-      if (m.t - q.t < 14400 && n < bn) {
-        bn = n;
-        b = q.x;
-      }
-    }
-    return b !== null && warn(m, b, 'me', hurt) ? b : null;
-  };
   // 입에 넣기 겁나는 만큼: 앓는 줄 아는 것과 낯선 것. 옛 엔진(mind.dare)의 식
   const dare = (m, e) => (e.ill ? 20 + e.hurt * 0.8 : 0) + (e.sure === undefined ? 0 : (1 - e.sure) * (9 + 26 * m.nature.겁 - (m.age < 14 ? 7 : 0)));
-  return { eff, tried, felt, heed, warn, blame, dare };
+  return { eff, tried, felt, heed, warn, dare };
 };
