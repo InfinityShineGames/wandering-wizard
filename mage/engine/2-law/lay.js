@@ -5,7 +5,7 @@ import { boxOf, overlap, moved, spin, NOTURN } from '../0-kernel/shape.js';
 import { armOf, dives, haul, smooths, pours } from '../0-kernel/arm.js';
 import { toils } from '../0-kernel/toil.js';
 import { might } from '../1-world/2-from/pushes.js';
-import { skinOf, sheet, wraps, shoulder } from '../0-kernel/drape.js';
+import { skinOf, leaf, wraps, shoulder } from '../0-kernel/drape.js';
 export const needs = {
   read: ['things.of', 'things.at', 'things.kg', 'things.dry', 'things.load', 'things.form', 'things.pose', 'things.room', 'things.cave', 'things.thin', 'things.bulk', 'things.seat', 'things.near', 'things.boxes', 'things.still', 'things.in', 'things.back', 'things.worn', 'things.held', 'bodies.of', 'time.now', 'from.find', 'from.can', 'from.gap', 'from.base', 'from.seat', 'from.pool', 'from.up', 'from.float', 'from.lift', 'from.tied', 'from.full', 'ground.level', 'ground.y', 'from.sea'],
   submit: ['things.let', 'things.grip', 'things.move', 'things.gain', 'things.shape', 'ground.pour', 'bodies.feel', 'bodies.need', 'news.put'],
@@ -116,7 +116,7 @@ export const make = (read, submit, truth, known) => {
     return part * Math.max(0, things.load(k) - (deep ? from.sea(p[0], p[2]).dens * from.float.hull(k) : 0));
   };
   // 펴면 얼마나 넓은가(m²). 속에 무엇이 든 것과 몸은 펴지지 않는다
-  const spread = (x) => (bodies.of(x.k) || x.flows || things.in(x.k).length ? 0 : sheet((things.form(x.k).bulk / 1000) * (known.kinds[x.o.kind].fill ?? x.o.shape?.[0].fill ?? things.form(x.k).parts[0].fill ?? 1), matOf(x.k)));
+  const spread = (x) => (bodies.of(x.k) || x.flows || things.in(x.k).length ? leaf([]) : leaf(things.form(x.k).parts, known.kinds[x.o.kind].fill));
   // 몸에 댄다. 누운 몸이 아니면(엎드려 헤엄치는 몸도) 어깨로 간다: 감기면 걸쳐지고, 어깨보다 넓으면 버티는 만큼 지고, 아니면 흘러내린다. 누운 몸이면 그 위에 얹힌다
   const onto = (g, who, x, q) => {
     const b = bodies.of(q),
@@ -131,7 +131,7 @@ export const make = (read, submit, truth, known) => {
     const p = [w.p[0], w.p[1] + 0.85 * F.hi[1], w.p[2]],
       A = spread(x);
     if (q !== who && !from.can(who, p, { k: q })) return null;
-    if (x.mine && wraps(A, matOf(x.k), r, skinOf(b.tall, things.dry(q)))) return { worn: q, p, area: A };
+    if (x.mine && wraps(A, matOf(x.k), r, skinOf(b.tall, things.dry(q)))) return { worn: q, p, area: A.A };
     const all = things.back(q).reduce((s, o) => s + felt(q, o.k), 0) + felt(q, x.k, x.n / x.o.n),
       wide = bodies.of(x.k) ? bodies.of(x.k).tall : things.form(x.k).wide;
     return wide < shoulder(r) || all > BACK * might(b) ? null : { back: q, p, load: all / (BACK * might(b)) };

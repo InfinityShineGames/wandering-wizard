@@ -1,5 +1,5 @@
 // 걷기. 마음이 고른 점들을 따라 몸을 옮기다가 막히면 거기서 선다. 어디가 막혔는지 미리 알려 주지 않는다
-import { cellOf, midOf, floorsOf, stepOn, line, stalls } from '../0-kernel/path.js';
+import { cellOf, midOf, floorsOf, stepOn, line, stalls, strideMap } from '../0-kernel/path.js';
 import { strides, costs, climbs } from '../0-kernel/toil.js';
 import { fit } from '../0-kernel/might.js';
 import { might } from '../1-world/2-from/pushes.js';
@@ -37,7 +37,7 @@ export const make = (read, submit, truth) => {
   // 지날 점들 [x, y, z]을 발밑으로 따라가 본다. 디딜 면이 없거나 한 걸음에 못 오르는 턱 앞에서 끝난다. 높이는 딛는 면의 것
   // dive: 깊은 물인 줄 알고 들어선다. 그러지 않은 걸음은 물가에서 선다
   const trace = (p, P, who, dive) => {
-    const m = from.walls(),
+    const m = who === undefined ? from.walls() : strideMap(from.walls(), bodies.of(who).tall),
       sea = who !== undefined && ((dive && from.float.draft(who) !== null) || (from.float.at(who, p) !== null && stepOn(m, cellOf(m, p[0], p[2]), p[1]) === null)),
       W = [p],
       c0 = cellOf(m, p[0], p[2]);

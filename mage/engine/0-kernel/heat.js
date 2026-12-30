@@ -199,3 +199,22 @@ export const kindles = (m, at, T, q, sec) => {
   const crit = loses(at, 20);
   return T >= at || (q + loses(T, 20) >= crit && q * sqrt(sec) >= sqrt(0.785) * pull(m) * Math.max(0, at - T));
 };
+
+// 불기둥이 z(m)까지 오르며 빨아들인 공기: 0.071 × 더운 힘(kW)의 세제곱근 × z의 5/3제곱(kg/s, Heskestad) · 지붕 끝으로 넘쳐 나가는 빠르기의 몫(구멍의 0.6 × 2/3). 기억으로 적음
+const PLUME = 0.071,
+  SPILL = 0.4;
+// 벽 없는 지붕 밑에 뜨는 더운 켜 { d 더운 만큼(도), h 두께(m) }. W 공기를 데우는 힘, H 지붕의 높이(m), rim 지붕 끝의 길이(m)
+// 불기둥이 지붕까지 실어 올린 공기가 지붕 끝으로 넘쳐 나가는 데 드는 두께다. 두께와 온도는 서로를 정하므로 되풀이해 맞춘다. 지붕이 넓으면 넘칠 끝이 길어 얇고, 높으면 많이 섞여 덜 뜨겁다
+export const canopy = ({ W, H, rim }) => {
+  let h = 0,
+    d = 0;
+  if (!(W > 0 && rim > 0)) return { d, h };
+  for (let i = 0; i < 30; i++) {
+    const z = Math.max(0.01, H - h),
+      q = (PLUME * cbrt(W / 1000) * z * cbrt(z) * cbrt(z)) / 1.2;
+    d = W / (1200 * q);
+    const u = cbrt(q / (SPILL * rim * Math.sqrt((2 * 9.8 * d) / 290)));
+    h = (h + Math.min(H, u * u)) / 2;
+  }
+  return { d, h };
+};

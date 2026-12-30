@@ -41,6 +41,7 @@ export const make = (read, submit) => {
           const x0 = L.map((v) => sum(v.C.map((c) => ((o) => (o ? from.cells.size(c) * held(o, n) : 0))(airs.of(c)))) / v.V),
             x = [...x0];
           for (let j = 0; j < TURNS; j++) L.forEach((v, i) => (x[i] = (v.V * x0[i] + T * (sum(s[i]) + sum(Q[i].D.map(([k, q]) => q * x[I.get(k)])))) / (v.V + T * (Q[i].out + sum(Q[i].D.map((q) => q[1]))))));
+          /* 넘치게 누르는 김은 둘레와 비길 때까지 밀려 나간다. 트인 데가 없으면 그대로 고인다 */ if (n === 'damp') L.forEach((v, i) => (({ most, Q }) => Q && (x[i] = most + ((x[i] - most) * v.V) / (v.V + T * Q)))(from.room.pushes(v, x[i], t)));
           return [n, x];
         }),
       );

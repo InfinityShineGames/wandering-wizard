@@ -1,15 +1,40 @@
 // 몸의 모양. 자세마다 몸이 차지하는 막대. 키(m)와 무게(kg)만 안다. 자세가 달라져도 무게는 같다
-import { volumeOf } from './shape.js';
+import { boxOf, volumeOf } from './shape.js';
+// 앉은키: 몸통과 머리가 키에서 차지하는 몫. 나머지가 다리다. 잠정
+const TRUNK = 0.52;
 // 밑면은 늘 0이다: 몸의 자리는 발밑이나 엉덩이 밑이고, 떨어지면 거기까지 닿는다. 키 1에 대한 몫. 잠정
 // 굵기는 키와 무게가 정하는 부피에서 나온다: 막대의 부피는 길이 × 굵기²이므로 여느 어른(63kg · 1.7m)의 √(무게 ÷ 키)배다. 닮은 꼴로 크면 키에 비례한다. 무게를 모르고 키만 보이면 닮은 꼴로 친다
 const stout = (tall, kg = 63 * (tall / 1.7) * (tall / 1.7) * (tall / 1.7)) => Math.sqrt((kg / 63) / (tall / 1.7));
 // h 키, w 굵기의 배
 const FORM = {
   stand: (h, w) => ({ rod: [[0, 0, 0], [0, h, 0]], r: 0.17 * w }),
-  sit: (h, w) => ({ rod: [[0, 0, 0], [0, 0.52 * h, 0]], r: 0.2 * w }),
+  sit: (h, w) => ({ rod: [[0, 0, 0], [0, TRUNK * h, 0]], r: 0.2 * w }),
   kneel: (h, w) => ({ rod: [[0, 0, 0], [0, 0.7 * h, 0]], r: 0.2 * w }),
   crawl: (h, w) => ({ rod: [[0, 0.2 * w, -0.35 * h], [0, 0.2 * w, 0.35 * h]], r: 0.2 * w }),
   lie: (h, w) => ({ rod: [[0, 0.14 * w, -0.5 * h], [0, 0.14 * w, 0.5 * h]], r: 0.14 * w }),
+};
+// 몸통 밑에 곧추세운 다리의 길이(m). s 몸의 모양. 앉거나 누운 몸은 몸통이 바닥에 닿아 0이고, 굽혀 선 몸은 그만큼 짧다
+export const legs = (s, tall) => Math.max(0, Math.abs(s.rod[1][1] - s.rod[0][1]) - TRUNK * tall);
+// 한 걸음에 오르내리는 높이는 다리 길이의 이 몫이다. 손을 안 짚고 오를 수 있는 끝이 다리의 0.88(Warren 1984의 층계, 기억으로 적음)이고 여느 걸음은 그 반쯤이다. 키 1.7m가 0.37m. 잠정
+const RISER = 0.45;
+export const stepOf = (tall) => RISER * (1 - TRUNK) * tall;
+// 두 다리가 온몸의 무게에서 차지하는 몫(Dempster 1955의 한 다리 0.161, 기억으로 적음)
+const THIGHS = 0.322;
+// p 에 선 몸 s 의 다리가 어떤 것의 상자들 All 을 비켜 딛나. 다리가 벌어지는 둘레 안에 있는 조각만 본다. 몸통에 안 닿게 낮은 것이면 둘 가운데 하나로 된다
+// 두 다리 사이에 둔다: 다리는 제 길이만큼까지 벌리고, 벌린 다리 사이는 위로 갈수록 좁다. 물건은 가장 좁은 쪽으로 든다
+// 곁에 둔다: 몸의 가운데 밑에 다리 하나 디딜 데가 남는다. 다리가 없으면(앉거나 누움) 어느 쪽도 안 된다
+const ROUND = Array.from({ length: 8 }, (_, i) => ((a) => [(1 - a * a) / (1 + a * a), (2 * a) / (1 + a * a)])(i / 4 - 0.75));
+export const astride = (s, tall, All, p) => {
+  const leg = legs(s, tall),
+    B = leg > 0 ? All.filter((b) => [0, 2].every((i) => Math.abs(b.c[i] - p[i]) - b.e[i] < leg / 2)) : [];
+  if (!B.length) return false;
+  const high = Math.max(...B.map((b) => b.c[1] + b.e[1])) - p[1],
+    /* 다리 하나의 반 굵기: 두 다리의 부피를 그 길이로 나눈 것 */ thick = Math.sqrt((THIGHS * volumeOf(s)) / 2 / ((1 - TRUNK) * tall) / 3.14159265),
+    /* 벌린 다리가 만나는 높이 */ top = leg * Math.sqrt(0.75),
+    /* 그 쪽으로 [몸의 가운데에서 잰 처음, 끝] */ S = B.map((b) => ROUND.map(([x, z]) => ((c, r) => [c - r, c + r])(x * (b.c[0] - p[0]) + z * (b.c[2] - p[2]), b.h[0] * Math.abs(x * b.u[0] + z * b.u[2]) + b.h[1] * Math.abs(x * b.v[0] + z * b.v[2]) + b.h[2] * Math.abs(x * b.w[0] + z * b.w[2])))),
+    wide = Math.min(...ROUND.map((_, i) => Math.max(...S.map((q) => q[i][1])) - Math.min(...S.map((q) => q[i][0])))),
+    /* 가운데에서 가장 가까운 조각까지 */ off = Math.min(...S.map((L) => Math.max(...L.map(([a, b]) => Math.max(a, -b)))));
+  return high <= leg && (off >= thick || leg * (1 - high / top) - 2 * thick >= wide);
 };
 // 일어서거나 앉거나 누우며 옮겨 갈 수 있는 거리(m). 침대 하나를 넘어 내려서는 만큼. 잠정
 export const SHIFT = 1.25;
@@ -76,7 +101,7 @@ export const over = (pose) => pose === 'lie';
 export const bulk = (pose, tall) => {
   const w = stout(tall),
     o = FORM[pose](tall, w);
-  return [0.25 * w, Math.max(o.rod[0][1], o.rod[1][1]) + (pose === 'stand' ? 0 : o.r)];
+  return [0.25 * w, boxOf(o).e[1] + (o.rod[0][1] + o.rod[1][1]) / 2];
 };
 // 머리 위가 낮으면 등과 무릎을 굽힌다. 제 높이의 이만큼까지다: 무릎 꿇은 키 0.7. 그보다 낮은 데서는 그 자세가 안 된다
 export const BEND = 0.7;
