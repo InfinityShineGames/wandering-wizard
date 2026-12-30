@@ -96,28 +96,30 @@ const one = (name, hours, { sec, fresh, back }) => {
   if (!from) write();
   while (t < END) {
     const c = Date.now();
-    if (t > from && (c - born + slow * 1.3) / 1000 > sec) {
+    /* 십 분이 덜 찼어도 때가 다 되면 거기까지를 저장한다. 바쁜 땅은 십 분을 사는 데 명령 하나의 삼 분을 넘긴다 */ if (t > from && (c - born + slow * 1.3) / 1000 > sec) {
+      if (t % STEP) write();
       console.log(`${name} ${hm(t)}까지. 때가 다 됐다. 다시 부르면 잇는다`);
       return 8;
     }
     const cpu = process.cpuUsage().user;
     try {
-      for (let i = 0; i < STEP; i++) {
-        w.run(60);
-        for (const b of bodies()) if (b.asleep) W.who[who(b)].잠 += 1 / 60;
-      }
+      w.run(60);
     } catch (e) {
       const why = String(e.stack).split('\n').slice(0, 5).join('\n').replace(/file:\S*\/engine\//g, '');
-      S.trouble = { t: t + STEP, sec: w.bench.own.time.read.now(), why, key, slot: path.join(dir, slot(t)) };
+      S.trouble = { t: t + 1, sec: w.bench.own.time.read.now(), why, key, slot: path.join(dir, slot(slotsOf(dir).at(-1))) };
       keep();
-      console.log(`${name} 섰다. ${hm(t)} 뒤 십 분 안, 세계의 시각 ${S.trouble.sec}초\n${why}\n  바로 앞의 저장 ${S.trouble.slot}\n  고친 뒤 같은 줄을 다시 부르면 거기서 잇는다`);
+      console.log(`${name} 섰다. ${hm(t)} 뒤 일 분 안, 세계의 시각 ${S.trouble.sec}초\n${why}\n  바로 앞의 저장 ${S.trouble.slot}\n  고친 뒤 같은 줄을 다시 부르면 거기서 잇는다`);
       return 3;
     }
     W.ms += (process.cpuUsage().user - cpu) / 1000;
-    t += STEP;
+    for (const b of bodies()) if (b.asleep) W.who[who(b)].잠 += 1 / 60;
+    t++;
     slow = Math.max(slow * 0.8, Date.now() - c);
     for (const b of bodies()) W.who[who(b)].end = `${b.alive ? '' : '숨짐 '}배${Math.round(b.g.hunger)} 물${Math.round(b.g.thirst)} 지침${Math.round(b.g.tired)}`;
-    write();
+    if (t % STEP === 0 || t === END) {
+      write();
+      /* 때가 다 돼 저장했던 토막은 쓸 데가 없다 */ for (const x of slotsOf(dir)) if (x % STEP && x < t) fs.unlinkSync(path.join(dir, slot(x)));
+    }
     if (S.trouble && t >= S.trouble.t) {
       console.log(`${name} ${hm(S.trouble.t)}에 섰던 데를 넘겼다`);
       S.trouble = null;
