@@ -88,7 +88,7 @@ const writer = (c) => {
   return null;
 };
 /* 그 판의 갈리는 줄 가운데 정당하다고 안 적힌 것. 같은 글이 여럿이면 적힌 수만큼만 뺀다 */ export const bad = (at, list) => {
-  const T = count(at),
+  const T = count(at, list),
     N = new Map();
   for (const q of list) N.set(key(q), Math.max(N.get(key(q)) ?? 0, q.n ?? 1));
   return Object.fromEntries(FOUR.map((g) => {

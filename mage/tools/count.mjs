@@ -2,16 +2,18 @@
 //   node tools/count.mjs [커밋]              그 판의 수. 안 적으면 지금 폴더
 //   node tools/count.mjs <앞> <뒤>           무리마다 앞 → 뒤와, 는 줄
 //   node tools/count.mjs [커밋] "<무리>"      그 무리의 줄을 모두 보인다
-// 글자로 세는 것이라 정당한 줄도 섞인다. 늘었나 줄었나를 비교하는 자이지 판정이 아니다. 주석은 뺀다(「잠정」만 주석에서 센다)
+// 물건 이름 · 표시 · 산 것인지 · 자세는 글자에 더해, 그것을 읽어 답을 내는 함수를 불러 가르는 줄까지 센다(reach.mjs). 함수로 모아도 안 준다
+// 나머지는 글자로 세는 것이라 정당한 줄도 섞인다. 늘었나 줄었나를 비교하는 자이지 판정이 아니다. 주석은 뺀다(「잠정」만 주석에서 센다)
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sources, tree, asks, doc, text, left, tally, unseen } from './big.mjs';
 import { judged, say } from './bars.mjs';
+import { reach } from './reach.mjs';
 export const bare = (l) => l.replace(/\/\*.*?\*\//g, '').replace(/^\s*\/\/.*$/, '').replace(/^\s*\*.*$/, '').replace(/\s\/\/ .*$/, ''),
   /* 비교하는 수 가운데 계산의 찌꺼기(1e-3 밑)와 0 · 1 은 뺀다 */ sharp = (l) => [...l.matchAll(/(?:<=?|>=?)\s*-?(\d+(?:\.\d+)?(?:e-?\d+)?)\b/g)].some((m) => +m[1] > 1e-3 && +m[1] !== 1),
   G = {
     '산 것인지': (l) => /bodies\.of\([^)]*\)\)?\s*(&&|\|\||\?|\)|;|=>)|!bodies\.of\(|\.alive\b|\bflesh\s*\?/.test(l),
-    표시: (l) => /\.flows\b|\bflows\(|\.soft\b|\.drapes\b|\.opens\b|\.mill\b|\.dull\b|\.ply\b|\.twig\b/.test(l),
+    표시: (l) => /\.flows\b|\.soft\b|\.drapes\b|\.opens\b|\.mill\b|\.dull\b|\.ply\b|\.twig\b/.test(l),
     물인지: (l) => /\.boils\b|boils\(/.test(l),
     '물건 이름': (l) => /truth\.kinds|\.kind\s*===|kind\s*===|\.like\s*===/.test(l),
     자세: (l) => /===?\s*'(lie|sit|stand|crawl|kneel)'|'(lie|sit|stand|crawl|kneel)'\s*:|\['stand'/.test(l),
@@ -22,10 +24,10 @@ export const bare = (l) => l.replace(/\/\*.*?\*\//g, '').replace(/^\s*\/\/.*$/, 
   };
 export const GROUPS = [...Object.keys(G), '상수', '잠정', '지울 것'];
 const HAD = new Map();
-/* 그 판의 무리마다의 줄 [{ at 파일:줄, say }]. 「지울 것」은 기준이 적힌 문서가 있을 때만 */ export const count = (at) => {
-  if (HAD.has(at)) return HAD.get(at);
+/* 그 판에 정당하다고 적힌 줄 */ export const okOf = (at) => JSON.parse(text(at, 'docs/lines-ok.json') ?? '[]');
+/* 엔진의 글 S 에서 무리마다의 줄 [{ at 파일:줄, say }]. list 는 정당한 줄: 빼지는 않으나 거기서 읽은 답은 안 따라간다 */ export const split = (S, list = []) => {
   const T = Object.fromEntries(GROUPS.map((g) => [g, []]));
-  for (const [f, s] of sources(at))
+  for (const [f, s] of S)
     if (/^engine\/[0-2]-/.test(f))
       s.split('\n').forEach((raw, i) => {
         const l = bare(raw),
@@ -33,15 +35,37 @@ const HAD = new Map();
         for (const g in G) if (G[g](l)) T[g].push(q);
         if (raw.includes('잠정')) T['잠정'].push({ ...q, say: raw.trim().slice(0, 170) });
       });
+  const ROWS = new Map([...S].map(([f, s]) => [f, s.split('\n').map((l) => bare(l).trim())])),
+    fine = new Set(list.map((q) => q.file + '\t' + q.line)),
+    R = reach(S, (f, n) => fine.has(f.slice(7) + '\t' + ROWS.get(f)[n - 1]));
+  for (const g in R) {
+    const had = new Set(T[g].map((q) => q.at));
+    for (const [f, L] of R[g].lines)
+      if (/^engine\/[0-2]-/.test(f))
+        for (const [n, by] of L) {
+          const l = ROWS.get(f)[n - 1],
+            q = `${f.slice(7)}:${n}`,
+            who = by.filter(Boolean);
+          if (!had.has(q)) T[g].push({ at: q, say: (who.length ? `[${who.join(' · ')}] ` : '') + l.slice(0, 170), all: l });
+        }
+    T[g] = T[g].filter((q) => !R[g].drop.has('engine/' + q.at)).sort((a, b) => (a.at < b.at ? -1 : 1));
+  }
+  return T;
+};
+/* 그 판의 무리마다의 줄. 「지울 것」은 기준이 적힌 문서가 있을 때만 */ export const count = (at, list = okOf(at)) => {
+  const id = JSON.stringify([at, list.map((q) => [q.file, q.line])]);
+  if (HAD.has(id)) return HAD.get(id);
+  const T = split(sources(at), list);
   for (const Q of asks(tree(at)).values()) for (const q of Q) if (q.kind === '숫자') T['상수'].push({ at: `${q.file.slice(7)}:${q.line}`, say: q.say });
   const D = doc(text(at, 'docs/BIG.md'));
   T['지울 것'] = D.base ? left(D, JSON.parse(text(at, 'docs/laws.json') ?? '[]')).map((e) => ({ at: e.ref, say: '' })) : null;
-  HAD.set(at, T);
+  HAD.set(id, T);
   return T;
 };
 /* 앞 판에서 뒤 판으로 무리마다 { g, was, now, more 새로 생긴 줄 } */ export const compare = (a, b) => {
-  const A = count(a),
-    B = count(b);
+  const list = [...okOf(a), ...okOf(b)],
+    A = count(a, list),
+    B = count(b, list);
   const R = GROUPS.map((g) => {
     if (!A[g] || !B[g]) return { g, was: A[g]?.length ?? null, now: B[g]?.length ?? null, more: [] };
     const had = new Map();
