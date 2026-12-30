@@ -221,6 +221,8 @@ export const make = ({ things, bodies, ground, kinds, truth, mesh, now, rev, flo
     stirs: () => moving().size > 0,
     // 멈춰 있는 것이나 땅이 바뀐 판. 그대로면 only: 'still' 의 답도 그대로다
     changed: last,
+    // 멈춰 있는 것들의 상자 모두. k 를 주면 그것의 것만
+    boxes: (k) => (fresh(), k === undefined ? [...OF.values()].flat() : (OF.get(k) ?? [])),
     // 그 판 뒤로 사라지거나 생긴 상자들. 너무 오래됐거나 땅이 달라졌으면 null: 처음부터 다시 센다
     since: (i) => (last() < i || i < LOG.from ? null : LOG.L.slice(i - LOG.from)),
   });

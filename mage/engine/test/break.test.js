@@ -308,3 +308,12 @@ test('깨져도 무게는 그대로다. 때가 묻었든 젖었든 말랐든 먹
   };
   for (const kind of ['조개', '달걀']) for (const many of [2, 6]) for (const x of [{}, { dirt: 0.02 }, { s: { wet: 0.7 } }, { s: { sere: 0.4 } }, { n: 0.6 }, { n: 3 }, { of: 1 }, { n: 0.78, dirt: 0.02, s: { wet: 0.7, sere: 0.3 }, of: 1 }]) run(kind, many, x);
 });
+test('담긴 것도 담은 것과 함께 멈춘다: 나무 함이 바위에 떨어지면 함은 멀쩡해도 속의 달걀은 깨진다. 두꺼운 짚 위면 안 깨진다', () => {
+  const by = (h, on) => {
+    const w = world([man(1, [-3, 0, 0])], [{ kind: on, at: { p: [0, 0, 0] } }, { kind: '함', at: { p: [3, 0, 0] } }, { kind: '달걀', at: { in: 1 } }], { 1: [[rest(99)]] }, { more: bring(['달걀'], { 짚: { mat: '마른풀', parts: [{ block: [0, 0.15, 0], h: [0.8, 0.15, 0.8] }], fill: 0.3 } }) });
+    fall(w, '함', [0, h + 0.3, 0]);
+    w.run(6);
+    return [broke(w, '함'), broke(w, '달걀')].map(Number);
+  };
+  ok.deepEqual([by(1, '판돌'), by(0.01, '판돌'), by(0.3, '짚')], [[0, 1], [0, 0], [0, 0]]);
+});

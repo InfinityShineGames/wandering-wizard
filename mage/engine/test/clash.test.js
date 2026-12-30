@@ -1,7 +1,7 @@
 // 부딪힘은 하나다. 떨어진 사람도 떨어진 짚단도 날아온 돌도 휘두른 도끼도, 만나는 빠르기와 저마다의 무게와 닿은 넓이와 겉의 단단함만으로 풀린다. 누가 움직였는지는 묻지 않는다
 import test from 'node:test';
 import ok from 'node:assert/strict';
-import { world, man, rest, pose, force, grip } from './kit.js';
+import { world, man, rest, pose, force, grip, carry } from './kit.js';
 import { scene } from './kit4.js';
 import { more } from './tools.js';
 const Q = [0, 0, 0, 1],
@@ -173,4 +173,20 @@ test('내려서는 것도 떨어지는 것이다: 다리 길이까지는 제 힘
   const [low, bare, load, high, both] = [down(0.7, 1), down(1.6), down(1.6, 1), down(2.6), down(2.6, 1)];
   ok.deepEqual([low, bare], [0, 0]);
   ok.ok(load > 10 && high > 10 && both > high, [load, high, both].join());
+});
+// 검토 78-4 · 84: 어른을 업고 2.6m 를 내려서면 업은 이는 다리 83 · 몸통 43 을 다치는데 업힌 이는 0 이었다
+test('멈추는 힘은 지닌 것에도 간다: 업은 이의 몸통까지 온 만큼 업힌 이도 다치고, 다리와 등이 덜어 준 만큼 덜하다', () => {
+  const block = (mat, h) => ({ mat, parts: [{ block: [0, h[1], 0], h }] }),
+    down = (H, two, me = {}) => {
+      const w = scene([{ kind: '단', at: { p: [0, 0, 0] } }], { sky: '맑음', people: [man(1, [0, H, 0], me), man(2, [0, H, 0.35], two)], plans: { 1: [[rest(2), carry({ p: [0, H, 0.35], face: 2 }), rest(1), { act: { do: 'pose', pose: 'stand', at: [1, 0, 0] } }, rest(1e5)]] }, more: { kinds: { 단: block('돌', [0.6, H / 2, 0.6]) } } });
+      w.run(15);
+      ok.ok(w.at(1)[1] < 0.05 && w.T.of(w.k(2)).at.back === w.k(1), '장면이 틀렸다: 업고 안 내려섰다');
+      return [hurt(w, 1), hurt(w, 2)];
+    },
+    L = [0.7, 2.6, 3, 3.5, 5].map((H) => down(H, {}));
+  ok.deepEqual(L[0], [0, 0]);
+  L.slice(1).forEach(([me, on], i) => ok.ok(on > 5 && on > L[i][1] && on < me, JSON.stringify(L)));
+  /* 짝: 다리가 다 삼키는 거인에게 업혔으면 둘 다 멀쩡하다. 자는 이도 깬 이와 거의 같다 */ ok.deepEqual(down(2.6, {}, { tall: 3.4, kg: 504, strong: 48 }), [0, 0]);
+  const doze = down(3, { body: { hunger: 40, thirst: 40, tired: 20, sleepy: 95, gut: 0, asleep: 1 } });
+  ok.ok(Math.abs(doze[1] - L[2][1]) < 0.15 * L[2][1], String([doze, L[2]]));
 });

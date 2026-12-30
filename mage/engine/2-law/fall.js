@@ -2,9 +2,9 @@
 // 굳은 것은 초마다 굳은 몸의 계산을 한 번 돌린다. 그 초에 사람이 어디로 비켰는지를 알고 돌리므로, 비킨 사람은 맞지 않는다. 흐르는 것과 몸은 곧게 내려온다
 import { boxOf, facing, spin, moved as lay } from '../0-kernel/shape.js';
 import { flow, placeOf } from '../0-kernel/tumble.js';
-import { plunge, legs, lowOf } from '../0-kernel/harm.js';
+import { plunge, legs, lowOf, reaches, partAt } from '../0-kernel/harm.js';
 export const needs = {
-  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.flex', 'from.touches', 'from.named', 'from.edge', 'from.up'],
+  read: ['things.of', 'things.at', 'things.kg', 'things.load', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.seat', 'things.ways', 'things.pose', 'things.kept', 'things.on', 'bodies.of', 'time.now', 'joins.get', 'joins.was', 'joins.of', 'ground.y', 'ground.level', 'ground.half', 'from.borne', 'from.gap', 'from.hard', 'from.base', 'from.tied', 'from.seat', 'from.scene', 'from.flocks', 'from.sinks', 'from.works', 'from.round', 'from.driven', 'from.float', 'from.sunk', 'from.flex', 'from.touches', 'from.named', 'from.edge', 'from.up'],
   submit: ['things.move', 'things.shape', 'things.lose', 'joins.untie', 'news.put', 'blows.put'],
   on: ['things.place', 'joins', 'ground'],
 };
@@ -47,14 +47,33 @@ export const make = (read, submit, truth, known) => {
       low = lowOf(rod, b.tall);
     return { up, low, bent: b.alive && !b.asleep ? legs(b, up, low) : 0 };
   };
+  // k 가 h 높이에서 떨어진 만큼 멈췄다. 지닌 것(업힌 이, 안은 아이, 쥔 그릇, 담긴 달걀)도 함께 가던 만큼 k 에 부딪혀 멈춘다. many 나눠 닿은 데의 수. S 멈춘 데의 층마다 [삼킨 몫, 버티는 압력]: 무른 데에서 멈추면 지닌 것도 무르게 멈춘다
+  // k 가 산 몸이면 굽힌 다리와 등이 덜어 준 나머지만 온다. 지닌 것이 또 지닌 것에도 같다. 그 무게는 k 가 받은 세기에 벌써 들어 있다
+  const jolts = (k, h, S, pair, many = 1) =>
+    things.kept(k).flatMap((c) => {
+      const mine = from.hard(k),
+        load = things.load(c.k) / (c.at.hand?.length || 1),
+        p = things.at(c.k, time.now()).p,
+        b = bodies.of(c.k),
+        /* 매달리거나 안긴 몸은 디딘 것이 아니라 온몸이 닿는다 */ E = b ? plunge(things.kg(c.k), h) : { all: load * 9.8 * h };
+      return [
+        ...S.flatMap(([w, hard]) => Object.entries(E).filter(([, J]) => J * w > (b ? 1 : 0)).map(([part, J]) => ['blows.put', { on: c.k, p, dir: [0, 1, 0], J: J * w, P: 0, ...(b ? {} : { E: (J * w) / many }), hard: Math.min(mine, hard), round: from.round(k, 0, [0, -1, 0]), fell: 1, pair, ...(b ? { part } : {}) }])),
+        ...jolts(c.k, b ? reaches(h) : h, S.map(([w, hard]) => [w, Math.min(mine, hard)]), pair, many),
+      ];
+    });
+  /* 산 몸이 h 높이에서 멈출 때 지닌 것까지 온 높이 */ const passes = (k, h, { up, low, bent }) => reaches(h, bent / (things.load(k) * 9.8), up > 0.7 && partAt(low) === 'leg');
   // k 가 to(0은 땅)에 부딪혔다 h { p, n, J, v, many, at, w 물낯, b 함께 움직이던 것 }. 겹겹이 깔린 것이면 처음 닿는 것부터 받고 남은 것이 그 뒤로 간다. 때린 것도 받는 것도 그 층에서 같은 세기를 받는다
   const meet = (k, to, h) => {
     const dir = h.n.map((v) => -v),
       m = (2 * h.J) / (Math.max(0.3, h.v) * Math.max(0.3, h.v)),
       foot = footOf(k),
-      /* 발부터 닿은 산 몸은 다리가 먼저 삼킨다 */ give = bodies.of(k) ? stands(k, h.n).bent : 0,
-      ops = [];
-    for (const s of from.sinks(to, h.p, dir, { J: h.J, v: h.v, foot, by: k }, h.w)) {
+      /* 발부터 닿은 산 몸은 다리가 먼저 삼킨다 */ mine = bodies.of(k) && stands(k, h.n),
+      give = mine ? mine.bent : 0,
+      ops = [],
+      S = from.sinks(to, h.p, dir, { J: h.J, v: h.v, foot, by: k }, h.w);
+    /* 부딪혀 잃은 세기를 떨어진 높이로. 닿은 빠르기보다 더 빨리 가던 것은 없다 */ const fell = Math.min(h.J / (things.load(k) * 9.8), (h.v * h.v) / 19.6);
+    ops.push(...jolts(k, mine ? passes(k, fell, mine) : fell, S.map((s) => [s.J / h.J, s.hard]), [k, ...h.p].join(), h.many));
+    for (const s of S) {
       const P = Math.sqrt(2 * s.J * m),
         E = s.J / (h.many ?? 1),
         pair = [k, s.pot ?? s.k, ...h.p].join();
@@ -72,8 +91,10 @@ export const make = (read, submit, truth, known) => {
       v = Math.sqrt(2 * 9.8 * h),
       foot = footOf(k),
       top = sea ? [p[0], ground.level(p[0], p[2]), p[2]] : p,
-      ops = [];
-    for (const s of from.sinks(to, p, [0, -1, 0], { J, v, foot, by: k }, sea)) {
+      ops = [],
+      S = from.sinks(to, p, [0, -1, 0], { J, v, foot, by: k }, sea);
+    ops.push(...jolts(k, b ? passes(k, h, (({ bent, ...x }) => ({ ...x, bent: sea ? 0 : bent }))(stands(k, [0, 1, 0]))) : h, S.map((s) => [s.J / J, s.hard]), [k, ...p].join()));
+    for (const s of S) {
       const q = s.at ? s.at : s.sea ? top : s.k ? p : [p[0], ground.y(p[0], p[2]) ?? p[1], p[2]];
       const pair = [k, s.pot ?? s.k, ...q].join();
       ops.push(['blows.put', { on: s.k, p: q, dir: [0, -1, 0], J: s.J, P: s.k ? Math.sqrt(2 * s.J * kg) : 0, v: s.v, foot, hard: s.mine, round: from.round(k), with: like(k), pair, ...(s.sea ? { sea: 1 } : {}), ...(s.pot ? { pot: s.pot } : {}) }]);

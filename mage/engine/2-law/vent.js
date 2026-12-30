@@ -20,17 +20,17 @@ export const make = (read, submit) => {
         UP = airs.up();
       if (!airs.all().length && !L.length && !UP.length) return;
       const I = new Map(L.map((v, i) => [v.k, i])),
-        at = (p) => ((v) => (v ? I.get(v.k) : -1))(from.cells.of(p)),
+        at = (p) => ((q) => (q ? [I.get(q.v.k), q.w] : [-1, 0]))(from.room.keeps(p)),
         /* 무엇이 → 칸마다 1초에 드는 것들 */ S = new Map(),
-        put = (n, i, v) => void (i >= 0 && (S.get(n) ?? S.set(n, L.map(() => [])).get(n))[i].push(v));
+        put = (n, [i, w], v) => void (i >= 0 && (S.get(n) ?? S.set(n, L.map(() => [])).get(n))[i].push(v * w));
       for (const f of from.room.warms(t)) if (f.burns) put('used', at(f.p), f.burns / BREATH);
       const OF = new Map(L.flatMap((v, i) => v.C.map((c) => [c, i])));
-      for (const [c, kg] of UP) put('damp', OF.get(c) ?? -1, kg / T);
+      for (const [c, kg] of UP) put('damp', [OF.get(c) ?? -1, 1], kg / T);
       for (const o of things.all()) {
         const l = from.scents.of(o.k),
           p = l && from.scents.vent(o.k, t),
-          i = p ? at(p) : -1;
-        if (i >= 0) for (const [n, v] of Object.entries(l)) put('~' + n, i, emits(v));
+          i = p ? at(p) : [-1, 0];
+        if (i[0] >= 0) for (const [n, v] of Object.entries(l)) put('~' + n, i, emits(v));
       }
       const held = (o, n) => (n[0] === '~' ? o.smells[n.slice(1)] : o[n]) ?? 0;
       for (const o of airs.all()) for (const n of ['used', 'damp', ...Object.keys(o.smells).map((n) => '~' + n)]) if (held(o, n) && !S.has(n)) S.set(n, L.map(() => []));
