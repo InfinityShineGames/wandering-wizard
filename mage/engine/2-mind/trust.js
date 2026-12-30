@@ -135,6 +135,7 @@ export const make = (C, M, X, R) => {
   const shut = (m, p) => m.fails.some((f) => f.q?.[0] === 'reach' && gap(f.q[1], p) < 0.05);
   const load = (q) => (q?.in ?? []).reduce((s, c) => s + c.n, 0);
   // 누운 몸 me 가 깔고 있는 것과 몸 위에 얹힌 것 { under, over }. 무르거나 작은 것은 몸이 눌러 들어가므로, 몸통 밑에 있으면 그 위로 솟아 있지 않아도 깐 것이다
+  /* 그 위에 남의 몸이 올라 있는 줄로 아나 */ const manned = (m, s) => once(m, 'manned', () => M.bodies(m).filter((q) => q.face !== m.bears)).some((q) => q.p[1] > s.p[1] + size(s).top * 0.5 && gap(q.p, s.p) < wide(s) && !(off(s, q.p) > 0));
   const lain = (m, me) => {
     const L = me.pose === 'lie' ? things(m).filter((s) => !s.in && !s.shore && s.hand === undefined && gap(s.p, me.p) <= wide(s) + 0.2) : [],
       /* 몸이 얹힌 면은 그것의 가장 높은 데(침대의 베개)가 아니라 몸통 밑에 있는 데다. 몸통이 비켜 있으면 가장 높은 데로 본다 */ under = (s) => boxes(s).flatMap((b) => spanAt(b, me.p[0], me.p[2])?.[1] ?? []),
@@ -421,5 +422,5 @@ export const make = (C, M, X, R) => {
       g = all(m.self);
     return D.length && jolts(D, g, g, { h: seen.left.reduce((s, q) => s + q[3], 0), ...how(m) }).some((n) => D.reduce((s, c) => s + (c.b?.[n] ?? 0) * c.x, 0) > 0) ? 1 : 0;
   };
-  return { N, things, minus, every, borne, base, all, felt, over, boxes, size, wide, off, between, laid, shut, load, lain, about, coming, dim, bares, search, fresh, watch, born, learn, visited };
+  return { N, things, minus, every, borne, base, all, felt, over, boxes, size, wide, off, between, laid, shut, load, lain, manned, about, coming, dim, bares, search, fresh, watch, born, learn, visited };
 };

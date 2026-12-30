@@ -23,7 +23,7 @@ export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D
 export const make = (C, X, R, B) => {
   const A = C.lore;
   const { bareLate, after, sky, akin, kept, kept2, keys, rowOf, pull, beside, clad, usual, gaps, reach, laidOn, soaked, eats, bare, later, pool, flows, self, mean, lidded, onward, under, band } = R;
-  const { all, things, wide, over, N, laid, shut, minus, borne, size, boxes, dim, watch, felt, between, off, lain } = B;
+  const { all, things, wide, over, N, laid, shut, minus, borne, size, boxes, dim, watch, felt, between, off, lain, manned } = B;
   const walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE);
   /* 다시 자기까지 남은 분: 어두워질 때까지 */
   const left = (m) => {
@@ -359,6 +359,7 @@ export const make = (C, X, R, B) => {
     const q = O.top.get(t);
     return (q && !D.all.has(q)) || D.more.some((x) => covers(x, t)) ? laden(T, t) : q;
   };
+  /* 거기 누울 자리가 찼나: 딴것이 얹혔거나 남의 몸이 올라 있다 */ const filled = (m, T, t, T0) => manned(m, t.s) || !!topped(T, t, T0);
   const laden = (T, t) => {
     /* 옆으로 그 너비 안에 있는 것만 본다. x 차례로 늘어놓아 바로 골라낸다 */ let L = LOOSE.get(T);
     if (!L) LOOSE.set(T, (L = T.map((q, i) => ({ q, i, x: q.p[0] })).filter(({ q }) => !q.s.in && q.s.hand === undefined && q.from === 0 && !flows(q.s)).sort((a, b) => a.x - b.x)));
@@ -407,8 +408,8 @@ export const make = (C, X, R, B) => {
     const I = sorted(m, T),
       T0 = believed(m),
       S = [...new Set([...I.good, ...I.bed])],
-      B = I.bed.filter((t) => !topped(T, t, T0));
-    return [...S.filter(lies).map((t) => site(m, t, from, laidOn(m, t.kin, 'under') && !topped(T, t, T0))), [...S.flatMap((t) => waits(m, t, from)), ...sways(m).flatMap((j) => ((w) => (w ? [...madeAt(m, j, w, from), ...madeBy(m, j, w, B)] : []))(makes(m, T, j, from)).map((q) => q.o)), ...roofed(m, from).map((q) => q.o)]];
+      B = I.bed.filter((t) => !filled(m, T, t, T0));
+    return [...S.filter(lies).map((t) => site(m, t, from, laidOn(m, t.kin, 'under') && !filled(m, T, t, T0))), [...S.flatMap((t) => waits(m, t, from)), ...sways(m).flatMap((j) => ((w) => (w ? [...madeAt(m, j, w, from), ...madeBy(m, j, w, B)] : []))(makes(m, T, j, from)).map((q) => q.o)), ...roofed(m, from).map((q) => q.o)]];
   };
   // 같은 데들을 떠올리게 하는 것(own)마다 가까운 차례로 늘어놓은 것 [{ own, Q 늘어놓은 데들, on(q) 이 표에도 있나 }, …]. 믿는 그대로의 표에서 한 번만 늘어놓고, 가정한 표에서는 없어진 것을 건너뛰고 새로 생긴 것만 따로 늘어놓는다
   // 같은 것이 떠올리게 하는 데들은 먼 만큼만 다르므로, 그 가운데 다음에 떠오를 것은 늘 아직 안 따진 가장 가까운 데다
@@ -434,7 +435,7 @@ export const make = (C, X, R, B) => {
           }
           return { W, uses, G: ranks([...L, ...roofed(m, from)]) };
         });
-      if (T === T0) return [...base.G].map(([own, Q]) => ({ own, Q: [Q], on: ({ o, t }) => o.x.bed === undefined || o.x.bed !== t || !topped(T0, t) }));
+      if (T === T0) return [...base.G].map(([own, Q]) => ({ own, Q: [Q], on: ({ o, t }) => o.x.bed === undefined || o.x.bed !== t || !filled(m, T0, t) }));
       const { all, more, gone } = change(m, T),
         /* 달라진 줄이 드는 것만 다시 묻는다 */ asks = new Set([...more, ...gone].flatMap((t) => [A.base(t.kin), A.base(t.s.kin)]).flatMap((k) => [...(base.uses.get(k) ?? [])])),
         /* 이 표에서는 길이 다른 것들 */ W = new Map([...asks].map((j) => [j, makes(m, T, j, from)]).filter(([j, w]) => w !== base.W.get(j))),
@@ -445,7 +446,7 @@ export const make = (C, X, R, B) => {
       for (const [j, w] of W) if (w) L.push(...madeAt(m, j, w, from), ...madeBy(m, j, w, sorted(m, T).bed));
       if (beds.length) for (const [j, w] of base.W) if (w && !W.has(j)) L.push(...madeBy(m, j, w, beds));
       const F = ranks(L),
-        on = ({ o, t, j }) => (j === undefined || !W.has(j)) && (!t || (all.has(t) && (o.x.bed !== t || !topped(T, t, T0))));
+        on = ({ o, t, j }) => (j === undefined || !W.has(j)) && (!t || (all.has(t) && (o.x.bed !== t || !filled(m, T, t, T0))));
       return [...new Set([...base.G.keys(), ...F.keys()])].map((own) => ({ own, Q: [base.G.get(own), F.get(own)].filter(Boolean), on }));
     };
   // 누워서 덮을 만한 것들 { t, k 가서 쥐기까지 }. 쉬운 것부터
@@ -494,7 +495,7 @@ export const make = (C, X, R, B) => {
         const go = walk(m, from, t.p);
         if (!gaps(m, i).length) L.push({ p: next(t.s, from, AWAY[0]), pose: 'sit', min: go, own: '', odd: 'n ' + k + ' ' + AWAY[0] });
         if (flows(t.s) || t.s.shore) continue;
-        if (!laidOn(m, i, 'under') && !topped(T, t)) L.push({ p: t.p, pose: 'lie', bed: t, min: go, own: '', odd: 'u ' + k });
+        if (!laidOn(m, i, 'under') && !filled(m, T, t)) L.push({ p: t.p, pose: 'lie', bed: t, min: go, own: '', odd: 'u ' + k });
         if (!laidOn(m, i, 'over') && A.grips(i)) L.push({ p: from, pose: 'lie', wrap: t, min: hard(m, 'grip', t, go) + HAND, own: '', odd: 'o ' + k });
       }
     return L;

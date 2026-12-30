@@ -38,6 +38,7 @@ export const make = (C, M, W, X) => {
   const near = (m) => once(m, 'near', () => { const B = M.bodies(m); return Object.keys(m.folk).flatMap((f) => (m.bears === +f ? [{ f: +f, q: { ...m.folk[f], p: m.self.p, pose: 'stand' }, w: X.who.caring(m, +f) }] : B.includes(m.folk[f]) ? [{ f: +f, q: m.folk[f], w: X.who.caring(m, +f) }] : [])).filter((o) => o.w > 0); });
   /* 겪은 자세들 가운데 그 몸의 것. 떠 있는 몸은 물속에 선 것이다(내 몸을 볼 때와 같다) */ const poseOf = (q) => (q.pose === 'sit' || q.pose === 'lie' ? q.pose : 'stand');
   /* 겉에 보이는 만큼은 그 느낌이 있는 몸으로 친다. 안 보이는 것은 내 지금과 같으려니 한다 */ const looks = (m, q) => Object.fromEntries(Object.entries(SIGNS).flatMap(([n, [g, v]]) => (q[n] ? [[g, Math.max(v, m.self.g[g] ?? m.self[g] ?? 0)]] : [])));
+  /* 그 몸이 깔고 덮은 것 */ const laidBy = (m, q) => (({ under, over }) => ({ bed: under[0], wrap: over }))(lain(m, q));
   // 남이 A 로 지내는 대신 B 로 지내면 덜 견디는 것. 남의 몸도 내 몸으로 잰다. 어느 느낌 하나 달라진 줄 모를 만큼이면 남에게도 하나 마나다: 내게 하는 일(price 의 gain)과 같은 자다
   const eased = (A, B) => (A.every((a, i) => Math.abs(a.x - B[i].x) < FEEL) ? 0 : A.reduce((u, a, i) => u + a.s - B[i].s, 0));
   // T 이던 데가 n 분 뒤에 U 가 되면 거기 그대로 있는 남들이 덜 견디는 것. 위하는 만큼 내 것이다
@@ -46,7 +47,7 @@ export const make = (C, M, W, X) => {
       const { bears, rows: { lasting }, sk } = tally(m),
         pose = poseOf(q),
         as = looks(m, q),
-        e = (S) => once(m, 'near ' + q.p.join() + pose + ' ' + V.num(S), () => rates(m, S, q.p, pose, sk, { free: 1 })),
+        e = (S) => once(m, 'near ' + q.p.join() + pose + ' ' + V.num(S), () => rates(m, S, q.p, pose, sk, { free: 1, ...laidBy(m, q) })),
         k = Math.min(n, SPAN / 60);
       return s + w * eased(Object.values(once(m, 'still ' + q.p.join() + pose + ' ' + V.num(T), () => bears(lasting(q.p, pose, e(T), 0, SPAN / 60), null, as))), Object.values(bears([...lasting(q.p, pose, e(T), 0, k), ...lasting(q.p, pose, e(U), k, SPAN / 60 - k)], null, as)));
     }, 0);
@@ -56,13 +57,13 @@ export const make = (C, M, W, X) => {
       pose = poseOf(q),
       as = looks(m, q),
       per = (p, how, x) => rates(m, T, p, how, sky(m, p), { free: 1, ...x }),
-      e0 = per(q.p, pose),
+      e0 = per(q.p, pose, laidBy(m, q)),
       row = (e) => Float64Array.from(ALL_G, (g) => e[g] ?? 0),
       full = SPAN / 60,
       A = Object.values(bears(lasting(q.p, pose, e0, 0, full), null, as)),
       N = new Map();
     for (const o of spots(m, T, q.p, 0)) {
-      if (o.pose !== 'lie' || o.wrap || o.make || o.extra || o.wait || (o.bed && M.bodies(m).some((b) => gap(b.p, o.p) < 0.7))) continue;
+      if (o.pose !== 'lie' || o.wrap || o.make || o.extra || o.wait) continue;
       const k = o.own + ' ' + at(m, o.p);
       if (!N.has(k) || o.min < N.get(k).min) N.set(k, o);
     }
