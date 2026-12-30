@@ -161,7 +161,8 @@ test('땅에서도 같다: 완만한 비탈에는 서고 문질림보다 가파�
     return Math.hypot(at()[0] - p[0], at()[2] - p[2]);
   };
   /* 살과 흙은 √(0.6 × 0.7) = 0.65 */ ok.deepEqual([0.3, 0.55].map((s) => run((x) => 100 * s * (x + 8)) > 0.05), [false, false]);
-  ok.ok(run((x) => 80 * (x + 8)) > 1);
+  /* 선 이는 발끝을 박아 눌린 만큼 편평하게 딛는다. 누운 이보다 가파른 데까지 선다 */ ok.ok(run((x) => 80 * (x + 8)) < 0.05);
+  ok.ok(run((x) => 120 * (x + 8)) > 1);
   for (const how of [{ pose: 'lie' }, { pose: 'lie', dead: 1 }]) ok.deepEqual([0.3, 0.55, 0.8].map((s) => run((x) => 100 * s * (x + 8), 0.25, how) > 1), [false, false, true], JSON.stringify(how));
   /* 2.5m 구덩이의 가장자리. 위에서도 바닥에서도 선다 */ for (const x of [-0.05, -0.25, 0.05, 0.25]) ok.ok(run((v) => (v > 0 ? 250 : 0), x) < 0.6, String(x));
 });
@@ -270,7 +271,7 @@ const climb = (s, { pace = 0.3, up = 1, cuts = 0, soak = 0 } = {}) => {
   return null;
 };
 test('오르막 10m에 드는 초는 기울기를 따라 이어져 는다. 발이 조금 모자란다고 서지 않는다. 젖은 땅에서도 같다', () => {
-  /* 물기 0.4인 흙과 살의 문질림 0.62, 걸음에 드는 0.17 √(빠르기)에서: 1.35m/s 걸음은 기울기 0.42부터 느려진다 */ const L = [0, 0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 0.55].map((s) => climb(s)),
+  /* 물기 0.4인 흙과 살의 문질림 0.62, 걸음에 드는 0.17 √(빠르기)에서: 1.35m/s 걸음은 기울기 0.42부터 느려진다 */ const L = [0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.67, 0.73].map((s) => climb(s)),
     say = JSON.stringify(L);
   ok.ok(L.every((v) => v !== null) && /* 오르는 만큼 더 걸린다. 산길의 식(Tobler 1993)이 평지에 견줘 말하는 때의 넷에 다섯 안쪽 */ L.slice(1, 5).every((v, i) => v > L[0] && v < 1.25 * L[0] * [1.42, 2.01, 2.86, 4.06][i]), say);
   ok.ok(L.every((v, i) => !i || v >= L[i - 1]) && L[5] < 2.5 * L[4] && L[6] < 4 * L[5] && L[7] > 1.5 * L[6], say);
@@ -278,6 +279,31 @@ test('오르막 10m에 드는 초는 기울기를 따라 이어져 는다. 발�
   ok.ok(R[0] <= 6 && R[1] <= 8 && R[2] <= L[5] + 1, JSON.stringify(R));
   const W = [0.05, 0.1, 0.15, 0.2].map((s) => climb(s, { soak: 1800 }));
   ok.ok(W[1] <= W[0] + 4 && W[2] < 2.5 * W[0] && W[3] < 8 * W[0], JSON.stringify(W));
+});
+// 85-8: 강기슭(기울기 0.5)에서 물 묻은 땅의 문질림(0.32)만으로는 못 올라, 씻으러 든 열둘이 도로 못 나왔다
+test('물에 든 이는 무른 기슭으로는 걸어 나오고, 단단한 기슭으로는 못 나온다. 완만하면 단단해도 나온다', () => {
+  // s 기슭의 기울기, D 물의 깊이, soft 땅의 단단함에 곱하는 수. 25초 뒤 뭍에 있나
+  const out = (s, D, soft) => {
+    const at = (x) => Math.min(D, s * (x - 0.75)),
+      water = Array.from({ length: 1024 }, (_, i) => [-7.75 + 0.5 * (i % 32), -7.75 + 0.5 * Math.floor(i / 32)]).flatMap(([x, z]) => (at(x) > 0 ? [[x, z, Math.round(100 * at(x))]] : [])),
+      L = yard('sky', { water, people: [one(1, [5.75, -at(5.75), 0.25], { dir: [-1, 0] })] }),
+      M = L.truth.mats[L.truth.ground.mat];
+    L.truth.mats = { ...L.truth.mats, [L.truth.ground.mat]: { ...M, hard: M.hard * soft } };
+    const w = live(L, { plans: { 1: [[{ act: { do: 'go', path: [[-1, 0, 0.25]], pace: 0.3 } }, { act: { do: 'rest' }, for: 999 }]] } });
+    w.run(60);
+    return here(w, w.k(1))[0] < 0.5 ? 1 : 0;
+  };
+  const say = JSON.stringify([0.8, 1.2].map((D) => [[0.5, 0.1], [0.5, 1], [0.5, 10], [0.15, 10]].map(([s, k]) => out(s, D, k))));
+  ok.equal(say, '[[1,1,0,1],[1,1,0,1]]', say);
+});
+test('떠 있던 몸은 다리가 닿는 깊이면 선다. 더 깊으면 못 선다', () => {
+  const L = [0.6, 0.8, 1.6].map((D) => {
+    const water = Array.from({ length: 1024 }, (_, i) => [-7.75 + 0.5 * (i % 32), -7.75 + 0.5 * Math.floor(i / 32), 100 * D]),
+      w = live(yard('sky', { water, people: [one(1, [0.25, -D, 0.25], { at: { p: [0.25, -D, 0.25], dir: [0, 1], pose: 'lie' } })] }), { plans: { 1: [[{ act: { do: 'rest' }, for: 5 }, { act: { do: 'pose', pose: 'stand' } }, { act: { do: 'rest' }, for: 999 }]] } });
+    w.run(20);
+    return w.T.pose(w.k(1));
+  });
+  ok.equal(L.join(), 'stand,stand,crawl');
 });
 test('길을 어떻게 떼어 주든 든 초가 같다', () => {
   for (const s of [0.2, 0.45, 0.5]) {

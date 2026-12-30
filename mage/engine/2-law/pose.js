@@ -35,7 +35,7 @@ export const make = (read, submit) => {
         low = s && from.under.at(who, m.shape[0], [p[0], rests ? Math.min(p[1], here[1] + 0.6) : s.y, p[2]], m.q, !rests),
         was = low?.laps > 1 ? (from.under.of(who)?.laps ?? 0) : 0;
       if (low && ((rests && !low.holds) || low.laps > Math.max(1, was + 0.1))) return false;
-      /* 가슴 높이로 곧게 트여 있어야 한다: 벽 너머에 앉을 수 없다 */ if (!s || s.y < p[1] - 0.3 || !from.clear([here[0], Math.max(here[1], s.y) + 0.9, here[2]], [p[0], Math.max(here[1], s.y) + 0.9, p[2]])) return false;
+      /* 서는 몸은 다리가 닿는 데까지 발을 내린다. 물에 떠 있던 몸도 바닥이 거기까지면 선다. 가슴 높이로 곧게 트여 있어야 한다: 벽 너머에 앉을 수 없다 */ if (!s || s.y < p[1] - (rests ? 0.3 : HIP * bodies.of(who).tall) || !from.clear([here[0], Math.max(here[1], s.y) + 0.9, here[2]], [p[0], Math.max(here[1], s.y) + 0.9, p[2]])) return false;
       const up = !!low && low.y > s.y + 0.01,
         at = [p[0], up ? low.y : s.y, p[2]];
       /* 한 발이 아직 위를 디디고 있는 동안은 제 힘으로 내려선다: 다리 길이까지다. 그보다 낮은 데에는 거기서부터 떨어진다. 다치는 만큼은 떨어짐의 법칙이 진 것까지 쳐서 정한다 */ const free = here[1] - at[1] - HIP * bodies.of(who).tall;

@@ -8,7 +8,7 @@ const G = 9.8,
   /* 턱과 비탈을 가르려고 바로 곁에서 한 번 더 잰다(m). 비탈은 어디서 재도 같고, 턱은 바로 곁이 편평하다 */ BESIDE = 0.001,
   /* 이보다 낮은 턱은 넘고, 이보다 깊으면 떨어진다(m) */ OVER = 0.2,
   DROP = 0.5;
-export const make = ({ things, bodies, ground, floors, clear, grips, afloat, currents, time }) => {
+export const make = ({ things, bodies, ground, floors, clear, grips, hard, afloat, currents, time }) => {
   // 딛고 있는 것 { y, k }. k 0 은 땅. 없으면 null
   const under = (k, p) => floors(p[0], p[2], k).find((s) => !s.slight && s.y <= p[1] + OVER) ?? null;
   // 그 겉의 기울기. 땅은 칸마다 한 높이라 딛은 칸과 그 이웃으로 잰다: 턱의 옆면에는 아무도 안 선다
@@ -32,13 +32,16 @@ export const make = ({ things, bodies, ground, floors, clear, grips, afloat, cur
       const W = (ground.level(p[0], p[2]) ?? -Infinity) > p[1] ? sum(currents(k, 0, { at: { p, q: things.at(k, t).q } })) : [0, 0, 0];
       return a.F.map((v, i) => v + W[i]);
     };
+  // 발끝을 박아 밑을 편평하게 딛는 몫 0 ~ 1. 제 무게를 발끝에 모아 디디면 발과 밑이 함께 눌리고, 저마다 무른 만큼 눌린다(모서리로 누르면 눌린 깊이는 힘 ÷ 단단함). 밑이 눌린 몫만큼은 발이 제 디딜 턱을 찍은 것이라 비탈이 아니다. 온몸을 대고 누운 몸은 무게가 퍼져 아무것도 안 찍는다
+  const treads = (k, s, p) => (bodies.of(k)?.alive && ['stand', 'crawl'].includes(things.pose(k)) ? ((a) => a / (a + hard(s.k, p)))(hard(k)) : 0);
   // p 에 디딘 발 { k 딛는 것, mu 문질림, N 땅을 누르는 힘, up 기울기 [x, z], F 물과 바람이 미는 힘 }. 미는 힘은 그만큼 기운 것과 같다. 떠 있거나 발이 안 닿으면 null. kg 발에 실린 무게
   const foot = (k, p = things.at(k, time.now()).p, kg = things.load(k)) => {
     const s = under(k, p);
     if (!s || s.y < p[1] - OVER || afloat(k, p)) return null;
     const F = flows(k, p),
-      N = Math.max(1e-6, G * kg + F[1]);
-    return { k: s.k, mu: grips(k, s.k, p), N, F, up: lean(k, p, s).map((v, i) => v - F[2 * i] / N) };
+      N = Math.max(1e-6, G * kg - F[1]),
+      flat = treads(k, s, p);
+    return { k: s.k, mu: grips(k, s.k, p), N, F, up: lean(k, p, s).map((v, i) => v * (1 - flat) - F[2 * i] / N) };
   };
   // 이 몸이 저쪽에 힘 F [x, y, z](N)를 주려 할 때 발이 버티는 몫 0 ~ 1. 되받는 힘과 비탈이 끄는 힘을 문질림이 함께 버틴다. 위로 밀면 발이 더 눌리고, 내리누르면 제 무게까지다
   const bears = (k, F) => {
