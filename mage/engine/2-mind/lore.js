@@ -263,6 +263,7 @@ export const make = (C, raw) => {
     NAPS = new Map(),
     /* 밤새 있으면 그제야 오는 것 */ TURN = new Map(),
     BY = new Map(),
+    SLOW = new Map(lived.body.filter((r) => r.under && r.slow).map((r) => [r.b, Object.fromEntries(r.slow.map((x) => [x.what, x.rate]))])),
     BARE = new Map(),
     /* 입고 있으면 맨몸보다 한 시간에 */ WORN = new Map(),
     SLEEP = new Map(),
@@ -423,6 +424,7 @@ export const make = (C, raw) => {
     /* 어떨지 모르는 것을 하나 삼키는 데 들 만한 초. 여태 삼켜 본 것들의 여느 만큼 */ chew: (i) => CHEW[+!!C.kinds[lived.look[of(i).base].like]?.flows] ?? 0,
     // 삼키고 한 시간이 지난 뒤부터 여섯 시간까지 하나마다 마저 달라지는 만큼 { hunger, … }
     // how 'e' 삼키기 · 'n' 곁에 d 만큼 떨어져 있기 · 'u' 깔고 눕기 · 'o' 덮고 눕기: 있은 한 시간마다, 떠난 뒤 여섯 시간에 걸쳐 마저 달라지는 만큼
+    /* 깔고 누워 있는 동안 처음 한 시간과 다르게 오는 만큼(한 시간마다). 줄에 없으면 null */ slow: (i) => SLOW.get(of(i).base) ?? null,
     late: (i, how = 'e', d = 0) => ((b) => LATE.get(`${how} ${b}${how === 'n' ? ' ' + bandOf(b, d) : ''}`) ?? null)(of(i).base),
     // 밤새 그대로 있으면 그제야 오는 것 [{ what 느낌, at 몇 초 뒤부터, rate 그때부터 한 시간에, often 온 판의 몫 }]
     turns: (i, how, d = 0) => ((b) => TURN.get(`${how} ${b}${how === 'n' ? ' ' + bandOf(b, d) : ''}`) ?? [])(of(i).base),

@@ -215,7 +215,7 @@ export const make = (C, M, X) => {
   /* 그것이 나중에 한 시간마다 하는 것(막 하고 난 때). 한 번에 하는 일(삼키기 · 제 몸으로 하는 것)에서는 잠깐 왔다가 도로 풀리는 것이다. 삼킨 것은 처음 기억에 있고, 나머지는 겪어야 안다. key 는 덕을 돌리는 열쇠다 */
   const after = (m, key) => {
     const [k, a, d] = key.split(' ');
-    return KINDS.includes(k) ? held(m, +a, 'l ' + key, (b) => after(m, [k, A.same(b), ...(d === undefined ? [] : [d])].join(' ')), () => (k === 'e' && A.late?.(+a) ? Object.fromEntries(Object.entries(A.late(+a)).map(([g, v]) => [g, v / LATE])) : null)) : mine(m, 'l ' + key, () => null);
+    return KINDS.includes(k) ? held(m, +a, 'l ' + key, (b) => after(m, [k, A.same(b), ...(d === undefined ? [] : [d])].join(' ')), () => ((z) => (z ? Object.fromEntries(Object.entries(z).map(([g, v]) => [g, v / LATE])) : null))(k === 'e' ? A.late?.(+a) : k === 'u' ? A.slow?.(+a) : null)) : mine(m, 'l ' + key, () => null);
   };
   /* 그때 달라지는 것에 나중에 올 것까지 더하면 */
   const later = (m, key, e) => {

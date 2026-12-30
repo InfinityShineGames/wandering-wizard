@@ -10,6 +10,7 @@
 // 한 번에 한 가지로 나지 않는 일은 하늘과 몸과 우연을 바꿔 여러 번 겪어, 고르게 난 만큼과 몇 번 겪었는지(runs)를 적는다. 겪은 대로 적으므로 틀리게 알 수도 있다
 // 재질의 숫자는 묶을 때만 쓰고, 적는 것은 모두 지각이 준 값이다
 import { world, man, rest } from '../engine/test/kit.js';
+import { steady } from '../engine/test/skies.js';
 import { wild, ground } from '../engine/test/kit4.js';
 import { load as open } from '../engine/0-land/load.js';
 import { roomland } from '../rooms/things.js';
@@ -20,7 +21,7 @@ import { pains } from '../engine/0-kernel/harm.js';
 import { clock, felt as drowse } from '../engine/0-kernel/sleep.js';
 import { apart, many, NOTCH, rough, skiesOf, weigh } from '../engine/2-mind/lore.js';
 /* 땅의 이름이 rooms 이면 장면 방의 물건까지 있는 땅이다 */ const load = (land) => (land === 'rooms' ? roomland() : open(land));
-const HOUR = 3600,
+export const HOUR = 3600,
   DAY = 24 * HOUR,
   NIGHT = 14 * HOUR,
   FAR = 6,
@@ -87,7 +88,7 @@ export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸
     },
     SOILS = { 흙: { in: 7, hold: 24, film: 0.6 }, 뻘: { in: 0, hold: 5, film: 0.6 } },
     /* 아직 하늘을 모를 때의 하늘: 바람 없는 맑은 한낮 */ STILL = { t: 11 * HOUR, seed: 1 };
-  const wilds = (air, first, pool) => wild(null, { kinds: K.kinds, truth: B.kinds, ...(pool ? { ground: { soils: SOILS } } : {}), top: { first, start: air.t, turns: B.turns, why: { ...B.why }, ...(air.S ? { sky: B.sky } : {}) } });
+  const wilds = (air, first, pool) => wild(null, { kinds: K.kinds, truth: B.kinds, ...(pool ? { ground: { soils: SOILS } } : {}), top: { first, start: air.t, turns: B.turns, why: { ...B.why }, ...(air.sky ? { sky: steady(air.sky) } : air.S ? { sky: B.sky } : {}) } });
   // 한 판. A 바탕(몸이면 { like: 'me', body, hurt }), B 곁(없으면 홀로) { like, n, s 속, fire 붙은 불 }. put 어떻게 놓나 { gap | over | under | hand 쥘 데 }
   // pool 고인 것 · deep 몸이 그만큼 들어가 있다 · air 그때의 하늘 { t, S, seed } · leave 이만큼 뒤에 떨어뜨린다
   // 돌려주는 것: 바탕의 모습이 달라진 때 [[초, { 모습 }, { s 그때의 속, fire 그때의 불 }], …], 몸이면 느낌. sec 삼키는 데 든 초, away 곁의 것이 옮겨지기 앞까지의 초, no 하려던 몸짓이 안 됨, end 끝의 속, dim 어두워 안 보임
