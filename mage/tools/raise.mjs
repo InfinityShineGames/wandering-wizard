@@ -176,7 +176,8 @@ export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸
     }
     return v;
   };
-  const tell = (alone, near, sec, from = 0) => {
+  // still 이면 다 달라지고 멎은 때(남은 것이 스물에 하나)까지만 잰다. 1분에 다 씻기고 그대로인 것을 한 시간으로 나누면 한참 서 있어야 씻기는 줄 안다
+  const tell = (alone, near, sec, from = 0, still = false) => {
     const L = [],
       names = new Set([...(alone ?? []), ...near].flatMap(([, l]) => Object.keys(l).filter((n) => typeof l[n] === 'number' && n !== 'dead' && n !== 'deep')));
     for (const n of [...names].sort()) {
@@ -193,7 +194,10 @@ export const make = (land, only, /* 겪는 몸. 안 대면 다 자란 여느 몸
       } else {
         /* 없어졌거나 숨졌으면 거기까지만 잰다. 느낌이 끝(0 · 100)에 닿으면 그 뒤로는 얼마나 더인지 모르므로 거기까지만 잰다 */ const v0 = valueAt(N, from),
           full = near[0][1].hunger !== undefined && n !== 'wet' && n !== 'sleeps' ? N.find(([t, v]) => t > from && ((v >= 99.5 && v0 < 99) || (v <= 0.5 && v0 > 1)))?.[0] : undefined,
-          end = Math.min(...[alone ?? [], near].map((r) => r.find(([t, l]) => t > from && (l.gone || l.dead))?.[0] ?? sec), full ?? sec, sec),
+          last = Math.min(...[alone ?? [], near].map((r) => r.find(([t, l]) => t > from && (l.gone || l.dead))?.[0] ?? sec), full ?? sec, sec),
+          far = (t) => valueAt(N, t) - v0 - (A ? valueAt(A, t) - valueAt(A, from) : 0),
+          moving = still ? N.map(([t]) => t).filter((t) => t >= from && t < last && Math.abs(far(t) - far(last)) > Math.abs(far(last)) / 20).at(-1) : undefined,
+          end = moving === undefined ? last : (N.find(([t]) => t > moving)?.[0] ?? last),
           H = (end - from) / HOUR,
           d = (S) => (valueAt(S, end) - valueAt(S, from)) / H,
           r = H > 0 ? d(N) - (A ? d(A) : 0) : 0;
@@ -600,7 +604,7 @@ export const work = (Q, S, A, near) => {
           do1({ b: i, pose, deep }, () => {
             const o = { a: me(n), air: A.day(n), pose, sec: HOUR },
               T = R.trial({ ...o, pool: b.like, deep });
-            return T.no ? { no: 1 } : { l: R.tell(base(o), T, HOUR), dead: T.at(-1)[1].dead };
+            return T.no ? { no: 1 } : { l: R.tell(base(o), T, HOUR, 0, true), dead: T.at(-1)[1].dead };
           });
       return out;
     }

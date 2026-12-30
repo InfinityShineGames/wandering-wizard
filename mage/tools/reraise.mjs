@@ -68,7 +68,7 @@ const live = ({ land, k }) => {
   const b = { like, ...(K.flows ? { n: 2 } : {}), s: {} }, soak = Q.soaks(like);
   if (how === 'deep') {
     const o = { a: me(), air: A.day(0), pose: p, sec: HOUR }, T = Q.trial({ ...o, pool: like, deep: q });
-    return T.no ? { skip: 1 } : { l: only(Q.tell(alone(Q, land, o), T, HOUR)) };
+    return T.no ? { skip: 1 } : { l: only(Q.tell(alone(Q, land, o), T, HOUR, 0, true)) };
   }
   if (how === 'gulp') {
     const p0 = soak ? Q.IN : [Q.size(like).r + 0.3, 0.02, 0], o = { a: me(), air: A.day(0), pose: 'stand', sec: HOUR, step: 60, ...(soak ? { pool: like } : {}) };

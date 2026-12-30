@@ -22,7 +22,7 @@ const /* 둘레 여덟 쪽 [cos, sin]. 바로 앞부터 좌우로 */ D = 0.70710
 export const ROUND = [[1, 0], [D, D], [D, -D], [0, 1], [0, -1], [-D, D], [-D, -D], [-1, 0]];
 export const make = (C, X, R, B) => {
   const A = C.lore;
-  const { bareLate, after, sky, akin, kept, kept2, keys, rowOf, pull, beside, clad, usual, gaps, reach, laidOn, eats, bare, later, pool, flows, self, mean, lidded, onward, under, band } = R;
+  const { bareLate, after, sky, akin, kept, kept2, keys, rowOf, pull, beside, clad, usual, gaps, reach, laidOn, steeped, belief, eats, bare, later, pool, flows, self, mean, lidded, onward, under, band } = R;
   const { all, things, wide, over, N, laid, shut, minus, borne, size, boxes, dim, watch, felt, between, off, lain } = B;
   const walk = (m, a, b) => (gap(a, b) * BEND) / (m.pace ?? PACE);
   /* 다시 자기까지 남은 분: 어두워질 때까지 */
@@ -239,10 +239,18 @@ export const make = (C, X, R, B) => {
     const d = off(t.s, p);
     return d < far ? d : -1;
   };
-  const add = (m, E, o) => {
+  const add = (m, E, o, w = 1) => {
     if (!o) return;
     const r = rowOf(m, o);
-    for (let j = 0; j < E.length; j++) E[j] += r[j];
+    for (let j = 0; j < E.length; j++) E[j] += r[j] * w;
+  };
+  /* 물 i 속에 그 자세로 d 깊이로 들어가 있으면 한 시간에 */
+  const soak = (m, E, i, pose, d, Q) => {
+    for (const [key, w] of steeped(i, pose, d)) {
+      add(m, E, kept2(m, 'in', key, () => later(m, key, belief(m, key) ?? {}), 'lies'), w);
+      const l = Q && after(m, key);
+      if (l) for (const [j, v] of rowOf(m, l).entries()) Q[j] += v * LATE * w;
+    }
   };
   /* 누운 몸에 K(덮는 것과 거기 담긴 것)를 덮으면 한 시간에 더 달라지는 것을 E 에 보탠다 */
   const atop = (m, E, K) => {
@@ -252,8 +260,9 @@ export const make = (C, X, R, B) => {
   /* 그 데를 떠올리게 하는 것이 저 혼자 한 시간에 하는 것(수열). own 은 u · o 깔고 덮을 것, n 곁에 있을 것과 그 틈, c 입을 것, lid 덮인 데. 곁의 딴것들은 가서 따져 볼 때 센다 */
   const hint = (m, own) => kept2(m, 'hint', own, () => {
     const E = new Float64Array(keys(m).K.length);
-    for (const [k, a, g] of own.split(',').map((q) => q.split(' ')))
-      if (k === 'n') pull(m, +a, +g, E, 1);
+    for (const [k, a, g, d] of own.split(',').map((q) => q.split(' ')))
+      if (d !== undefined) soak(m, E, +a, g, +d);
+      else if (k === 'n') pull(m, +a, +g, E, 1);
       /* 깔거나 덮은 것은 몸에 닿아 있기도 하다. 그것이 닿은 몸에 하는 것도 그것의 덕이다 */ else if ((k === 'u' || k === 'o') && (pull(m, +a, 0, E, 1), 1)) add(m, E, later(m, k + ' ' + A.same(+a), laidOn(m, +a, k === 'u' ? 'under' : 'over') ?? {}));
       else if (k === 'c') add(m, E, clad(m, +a));
     return E;
@@ -262,6 +271,7 @@ export const make = (C, X, R, B) => {
   const rates = (m, T, p, pose, sk, { bed, wrap, extra, free, shed, don, raw } = {}) => {
     const E = rowOf(m, bare(m, pose, sk)).slice(),
       lids = pose === 'lie' && wrap ? [wrap].flat() : [],
+      sunk = bed ? null : pool(m, p),
       /* 그 가운데 나중에 오는 몫. 있기 시작한 뒤로 차차 온다(lasting) */ Q = raw ? null : rowOf(m, bareLate(m, pose, sk)).slice(),
       by = (i, d, mine, far = reach(m, i)) => {
         if (!(d < far)) return;
@@ -279,7 +289,7 @@ export const make = (C, X, R, B) => {
         z = spread[j + 1] - p[2];
       if (x * x + z * z > spread[j + 2]) continue;
       const h = heat[k],
-        d = touch(h, p);
+        /* 들어가 있는 물은 곁의 것이 아니다 */ d = h.t.s.shore && sunk !== null ? -1 : touch(h, p);
       if (d >= 0 && !lids.some((w) => w === h.t || w === h.t.s)) by(h.t.kin, d, 0, h.far);
     }
     /* 지닌 것은 함께 간다. 놓고 있을 데를 그려 볼 때(free)는 그것이 지금 선 데에 떨어져 있고, 떼어 놓은 것(shed)은 곁에 있다 */ for (const s of borne(m)) {
@@ -291,7 +301,7 @@ export const make = (C, X, R, B) => {
     if (don) add(m, E, clad(m, don.kin));
     for (const i of usual) add(m, E, kept2(m, 'unclad', i, () => Object.fromEntries(Object.entries(clad(m, i) ?? {}).map(([g, x]) => [g, -x])), 'lies'));
     if (extra) by(extra.kin, off(extra.s, p));
-    if (!bed && pool(m, p) !== null) on(pool(m, p), 'under');
+    /* 물속이면 그 자세로 그 깊이에 들어가 있는 것이다 */ if (sunk !== null) soak(m, E, sunk, pose, C.land.deep(m, p[0], p[2]), Q);
     if (pose === 'lie') {
       if (bed) on(bed.kin, 'under');
       /* 덮은 것은 몸에 닿아 있다. 있던 데에는 없다. 담긴 채 가져다 덮으면 담긴 것도 닿는다 */ for (const w of lids) {
@@ -374,6 +384,14 @@ export const make = (C, X, R, B) => {
     return (F[bed ? 1 : 0] ??= [...(bed ? [{ p: t.p, x: { bed: t }, min: walk(m, from, t.p), own: 'u ' + t.kin }] : []), ...gaps(m, t.kin).map((g) => ({ p: next(t.s, from, g), x: {}, min: walk(m, from, t.p), own: 'n ' + t.kin + ' ' + g }))]);
   };
   const lies = (t) => t.from === 0 && !t.s.in && !t.hid;
+  // 그 물가에서 들어가 있을 만한 데들. 들어가 겪은 깊이마다 그만큼 깊은 줄로 아는 가장 가까운 데
+  const wades = (m, t, from) => {
+    const Q = [t.p, ...ROUND.flatMap(([c, s]) => [0.5, 1, 1.5, 2].map((r) => [t.p[0] + r * c, 0, t.p[2] + r * s]))].map((p) => ({ p, d: C.land.deep(m, p[0], p[2]) })).filter((q) => q.d > 0.02),
+      off = (q, d) => Math.round(Math.abs(q.d - d) * 100),
+      D = [...new Set(['stand', 'sit', 'lie'].flatMap((pose) => A.deeps(t.kin, pose)))],
+      S = new Set(D.map((d) => Q.reduce((a, q) => (off(q, d) - off(a, d) || gap(q.p, from) - gap(a.p, from)) < 0 ? q : a, Q[0])).filter(Boolean));
+    return [...S].map(({ p }) => ({ p: [p[0], C.y(p[0], p[2]) ?? t.p[1], p[2]], x: {}, min: walk(m, from, p), own: 'u ' + t.kin + ' lie ' + Math.round(C.land.deep(m, p[0], p[2]) * 100) / 100 }));
+  };
   // 곧 될 것 t 곁에서 기다릴 데들
   const waits = (m, t, from) => (t.from > 0 && t.grown && t.from < 60 && !t.s.in && !t.hid ? gaps(m, t.kin).map((g) => ({ p: next(t.s, from, g), x: { extra: t, wait: t.from }, min: walk(m, from, t.p), own: 'n ' + t.kin + ' ' + g })) : []);
   // w 처럼 j 를 만들면 그 곁이 될 데들. 잠자리(S)에 누워서도 그 곁이면 거기도 [{ o, t 그 잠자리 }]
@@ -389,8 +407,8 @@ export const make = (C, X, R, B) => {
     const I = sorted(m, T),
       T0 = believed(m),
       S = [...new Set([...I.good, ...I.bed])],
-      B = I.bed.filter((t) => !topped(T, t, T0));
-    return [...S.filter(lies).map((t) => site(m, t, from, laidOn(m, t.kin, 'under') && !topped(T, t, T0))), [...S.flatMap((t) => waits(m, t, from)), ...sways(m).flatMap((j) => ((w) => (w ? [...madeAt(m, j, w, from), ...madeBy(m, j, w, B)] : []))(makes(m, T, j, from)).map((q) => q.o)), ...roofed(m, from).map((q) => q.o)]];
+      B = I.bed.filter((t) => !t.s.shore && !topped(T, t, T0));
+    return [...S.filter(lies).map((t) => t.s.shore ? wades(m, t, from) : site(m, t, from, laidOn(m, t.kin, 'under') && !topped(T, t, T0))), [...S.flatMap((t) => waits(m, t, from)), ...sways(m).flatMap((j) => ((w) => (w ? [...madeAt(m, j, w, from), ...madeBy(m, j, w, B)] : []))(makes(m, T, j, from)).map((q) => q.o)), ...roofed(m, from).map((q) => q.o)]];
   };
   // 같은 데들을 떠올리게 하는 것(own)마다 가까운 차례로 늘어놓은 것 [{ own, Q 늘어놓은 데들, on(q) 이 표에도 있나 }, …]. 믿는 그대로의 표에서 한 번만 늘어놓고, 가정한 표에서는 없어진 것을 건너뛰고 새로 생긴 것만 따로 늘어놓는다
   // 같은 것이 떠올리게 하는 데들은 먼 만큼만 다르므로, 그 가운데 다음에 떠오를 것은 늘 아직 안 따진 가장 가까운 데다
@@ -400,7 +418,7 @@ export const make = (C, X, R, B) => {
       for (const Q of G.values()) Q.sort((a, b) => a.o.min - b.o.min);
       return G;
     },
-    /* 놓인 것들 S 에서 나오는 데 */ rooms = (m, S, from) => S.flatMap((t) => [...(lies(t) ? site(m, t, from, laidOn(m, t.kin, 'under')).map((o) => ({ o, t })) : []), ...waits(m, t, from).map((o) => ({ o, t }))]),
+    /* 놓인 것들 S 에서 나오는 데 */ rooms = (m, S, from) => S.flatMap((t) => [...(lies(t) ? (t.s.shore ? wades(m, t, from) : site(m, t, from, laidOn(m, t.kin, 'under'))).map((o) => ({ o, t })) : []), ...waits(m, t, from).map((o) => ({ o, t }))]),
     plots = (m, T, from) => {
       const T0 = believed(m),
         good = (Q) => ((I) => [...new Set([...I.good, ...I.bed])])(sorted(m, Q)),
@@ -440,10 +458,12 @@ export const make = (C, X, R, B) => {
       I = sorted(m, T),
       over = wraps(m, T, from)[0],
       put = (p, x, min, own = '') => {
-        const w = x.bed ? null : pool(m, p);
+        const w = x.bed ? null : pool(m, p),
+          deep = w === null ? 0 : Math.round(C.land.deep(m, p[0], p[2]) * 100) / 100;
         if (w !== null && !laidOn(m, w, 'under')) x = { ...x, odd: 'u ' + A.same(w) };
-        for (const pose of ['sit', 'lie']) {
+        for (const pose of ['stand', 'sit', 'lie']) {
           if (x.bed && pose !== 'lie') continue;
+          /* 물속이면 떠올리게 하는 것은 그 물이다 */ if (w !== null) own = 'u ' + w + ' ' + pose + ' ' + deep;
           L.push({ p, pose, ...x, min, own });
           if (pose === 'lie' && over) L.push({ p, pose, ...x, wrap: over.t, min: cover(m, over, from, p, min), own: (own ? own + ',' : '') + 'o ' + over.t.kin });
         }

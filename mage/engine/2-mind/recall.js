@@ -98,10 +98,10 @@ export const make = (C, M, X) => {
   /* 덕을 돌릴 열쇠 하나를 한 만큼은 무엇을 얼마나 한 것인가 [[열쇠, 몫], …]. 겪어 본 것이 아닌 것을 한 만큼은, 닮은 만큼은 가장 닮은 겪은 것을 한 것이기도 하다. 내다본 대로 되면 겪은 것의 앎이 굳고, 다르게 되면 덜 겪어 본 그 모습이 탓을 진다 */
   const shares = (m, key) => {
     const late = key.startsWith('l ') ? 'l ' : '',
-      [k, a, d] = key.slice(late.length).split(' ');
+      [k, a, ...d] = key.slice(late.length).split(' ');
     if (!KINDS.includes(k) || A.base(+a) === +a) return [[key, 1]];
     const w = akin(m, +a);
-    return [[late + [k, A.same(A.base(+a)), ...(d === undefined ? [] : [d])].join(' '), w], [key, 1]];
+    return [[late + [k, A.same(A.base(+a)), ...d].join(' '), w], [key, 1]];
   };
   /* 아무것도 없이 그 자세로 있으면 한 시간에. L 하늘의 몫 */
   const mix = (L) => MIX.get(L) ?? MIX.set(L, L.map(([i, w]) => i + ':' + Math.round(w * 1000)).join()).get(L);
@@ -116,6 +116,18 @@ export const make = (C, M, X) => {
   const naked = (m, pose, i) => mine(m, 'p ' + pose + ' ' + i, () => A.bare(pose, i)) ?? {};
   /* 깔고 · 덮고 누우면 한 시간에 */
   const laidOn = (m, i, how) => kept2(m, how, i, () => held(m, i, how[0] + ' ' + A.same(i), (b) => laidOn(m, b, how), () => A.laid(i, how)), 'lies');
+  /* 그 속에 그 자세로 d(m) 들어가 있는 것은 겪은 깊이 가운데 무엇을 얼마나 하는 것인가 [[열쇠, 몫], …]. 겪은 두 깊이의 사이는 둘로 나누고, 가장 얕은 것보다 얕으면 그만큼 덜 한 것이다. 내다볼 때도 덕을 돌릴 때도 이 몫이다 */
+  const steeped = (i, pose, d) => {
+    const D = A.deeps(i, pose),
+      k = D.findIndex((q) => q >= d),
+      key = (q) => 'u ' + A.same(i) + ' ' + pose + ' ' + q;
+    if (!D.length) return [];
+    if (k < 0) return [[key(D.at(-1)), 1]];
+    const lo = k > 0 ? D[k - 1] : 0,
+      w = (d - lo) / (D[k] - lo);
+    return [...(k > 0 && w < 1 ? [[key(lo), 1 - w]] : []), [key(D[k]), w]];
+  };
+  const soaked = (m, i, pose, q) => kept2(m, 'u ' + pose + ' ' + q, i, () => held(m, i, 'u ' + A.same(i) + ' ' + pose + ' ' + q, (b) => soaked(m, b, pose, q), () => A.sunk(i, pose, q)), 'lies');
   /* 입거나 지고 있으면 맨몸보다 한 시간에. 입어 본 적 없으면 몸에 닿았을 때의 것이다 */
   const clad = (m, i) => held(m, i, 'c ' + A.same(i), (b) => clad(m, b), () => A.clad(i) ?? beside(m, i, 0));
   /* 처음 기억을 겪던 몸은 이것들을 입고 있었다. 하늘 아래 그 자세의 줄에는 입은 것이 벌써 들어 있다. 그래서 안 입고 있으면 그만큼을 던다 */
@@ -279,9 +291,9 @@ export const make = (C, M, X) => {
   const roomOf = (like, k, i) => ((o) => (o ? Math.min(o.kept, C.kinds[like].holds ?? Infinity) * Math.min(1, o.later) : 0))(A.keeps(k, i));
   // 그것에 대해 지금 믿는 것
   const belief = (m, key) => {
-    const [k, a, b] = key.split(' ');
+    const [k, a, b, q] = key.split(' ');
     /* 겪어 본 것이 아닌 모습의 열쇠에는 그 모습이라 다른 만큼만 있다. 닮은 몫은 겪은 것의 열쇠가 진다(shares) */ if (shares(m, key).length > 1) return m.know[key] ?? null;
-    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'b' ? struck(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? laidOn(m, +a, 'under') : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
+    return k === 'l' ? after(m, key.slice(2)) : k === 'p' ? naked(m, a, +b) : k === 'n' ? beside(m, +a, +b) : k === 'b' ? struck(m, +a, +b) : k === 'c' ? clad(m, +a) : k === 'u' ? (q === undefined ? laidOn(m, +a, 'under') : soaked(m, +a, b, +q)) : k === 'o' ? laidOn(m, +a, 'over') : k === 'e' ? bite(m, +a) : k === 'x' ? mine(m, key, () => A.brink(a)) : k === 's' ? mine(m, key, () => A.self().find((o) => o.do === a)?.e, plain) : m.know[k];
   };
-  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, kept2, keys, row, rowOf, pull, bare, laidOn, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, breadth, bareLate, fresh, shares, struck, fast };
+  return { lidded, flows, kin, akin, sky, under, onward, DARK, LIGHT, sleeps, best, mine, kept, kept2, keys, row, rowOf, pull, bare, laidOn, steeped, beside, clad, usual, band, gaps, reach, after, later, eats, self, mean, rise, pool, byMouth, roomOf, belief, breadth, bareLate, fresh, shares, struck, fast };
 };

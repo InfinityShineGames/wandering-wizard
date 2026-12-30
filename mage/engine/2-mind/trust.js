@@ -22,7 +22,7 @@ const /* 물려받은 앎은 날마다 한 번씩 겪어 온 것으로 친다: �
 export const /* 마지막으로 돌아본 것 { t, from, was 그 앞의 느낌, now 지금의 느낌, L 그동안 한 것과 그때 믿던 것, know 고친 앎, jolt 놀랐나 }. 들여다보는 도구(tools/why.mjs)만 읽는다. 마음도 법칙도 안 읽고 저장하지 않는다 */ looked = new WeakMap();
 export const make = (C, M, X, R) => {
   const A = C.lore;
-  const { eats, kin, band, pool, sky, akin, belief, breadth, usual, fresh: just } = R;
+  const { eats, kin, band, pool, steeped, sky, akin, belief, breadth, usual, fresh: just } = R;
   const N = linesOf(A);
   // 있는 것들: 믿는 것들과 손에 든 것. 지금의 모습과 겪은 것 가운데 무엇을 닮았는지를 붙인다
   const every = (m) => once(m, 'every', () => [...inHand(m), ...X.stock(m).map((s) => {
@@ -147,10 +147,11 @@ export const make = (C, M, X, R) => {
     const p = me.p,
       L = new Map(),
       /* 곁의 것은 있는 만큼 저마다 몸을 달라지게 한다. 내다볼 때(ahead 의 rates)와 같은 자다 */ by = (s, d) => ((k) => L.set(k, (L.get(k) ?? 0) + 1))('n ' + A.same(s.kin) + ' ' + band(s.kin, d)),
-      pose = me.act?.do === 'go' ? 'go' : me.pose;
+      pose = me.act?.do === 'go' ? 'go' : me.pose,
+      sunk = pool(m, p);
     if (me.act?.do === 'force') L.set('w', 1);
     for (const s of things(m)) {
-      if (s.in || s.hand !== undefined) continue;
+      /* 들어가 있는 물은 곁의 것이 아니다. 들어가 겪은 줄에 닿은 것까지 다 들어 있다 */ if (s.in || s.hand !== undefined || (s.shore && sunk !== null)) continue;
       const g = A.gaps(s.kin),
         d = gap(s.p, p),
         far = 2 * (g.at(-1) ?? AWAY.at(-1));
@@ -160,7 +161,7 @@ export const make = (C, M, X, R) => {
     /* 몸에 걸친 것은 늘 입던 것에서 얼마나 더하고 덜한지로 센다 */ const c = (k, n) => ((x) => (x ? L.set(k, x) : L.delete(k)))((L.get(k) ?? 0) + n);
     for (const s of me.hands === m.self.hands ? borne(m) : carried(m, me)) s.on ? c('c ' + A.same(s.kin), 1) : by(s, 0);
     for (const i of usual) c('c ' + i, -1);
-    if (pool(m, p) !== null) L.set('u ' + A.same(pool(m, p)), 1);
+    /* 물속을 걷는 것은 선 것과 같은 만큼 잠긴다 */ if (sunk !== null) for (const [k, w] of steeped(sunk, pose === 'go' ? 'stand' : pose, C.land.deep(m, p[0], p[2]))) L.set(k, w);
     return [...sky(m, p).map(([i, w]) => ['p ' + pose + ' ' + i, w]), ...L, ...Object.keys(me.g).filter((g) => edge(me.g[g]) > 0.01).map((g) => ['x ' + g, edge(me.g[g])])];
   };
   /* 닿을 줄로 본 물건들 { key 무엇이 얼마나 빠르게, k 무엇, v 빠르기, t 닿을 때, q 본 그것 }. 위에서 오는 것은 남은 높이를 남은 때로 나눈 만큼 빠르다 */

@@ -432,6 +432,8 @@ export const make = (C, raw) => {
     turns: (i, how, d = 0) => ((b) => TURN.get(`${how} ${b}${how === 'n' ? ' ' + bandOf(b, d) : ''}`) ?? [])(of(i).base),
     // 그 속에 d(m) 깊이로 그 자세로 들어가 있을 때 한 시간에 얼마씩. 재 본 적 없으면 null
     sunk: (i, pose, d) => sunk(of(i).base, pose, d),
+    // 그 자세로 들어가 본 깊이들(m)
+    deeps: (i, pose) => (SUNK.get(of(i).base) ?? []).filter((o) => o.pose === pose).map((o) => o.deep).sort((a, b) => a - b),
     // 해 보니 된 몫 0 ~ 1. 해 본 적 없으면 null. i 가 null 이면 여태 해 본 여느 것이 된 몫. how e 삼키기 · u 깔고 눕기 · o 덮고 눕기
     can: (i, how) => CAN.get(how + ' ' + of(i).base) ?? null,
     /* 가장 닮은 것 말고 나머지 겪은 것들이 된 몫. 닮은 것일수록 무겁게 친다. 불붙은 것이면 불붙은 것들이 어땠는지가 먼저다. 닮은 데가 하나도 없으면 여느 것만큼이다 */ canLike: (i, how) => {
@@ -496,7 +498,8 @@ export const make = (C, raw) => {
     tried: (k, i) => TRIED.has(k + ' ' + of(i).base),
     // 그 앎은 몇 판을 겪은 것인가. 겪은 적이 없으면 0. 닮은 것에 비춰 아는 것은 그 닮은 것의 판수다. 열쇠 「e 3」 「l e 3」 「n 3 0.4」 「p lie 2」 …
     times: (key) => {
-      const [k, a, b] = (key.startsWith('l ') ? key.slice(2) : key).split(' ');
+      const [k, a, b, d] = (key.startsWith('l ') ? key.slice(2) : key).split(' ');
+      if (d !== undefined) return RUNS.get(`d ${of(+a).base} ${b} ${d}`) ?? 0;
       if (k === 'p') return RUNS.get(`p ${a} ${named(b)}`) ?? 0;
       const i = 'enuocb'.includes(k) ? of(+a).base : a;
       return Math.max(0, ...[RUNS.get(b === undefined ? `${k} ${i}` : `${k} ${i} ${b}`), ...(k === 'n' ? (NEAR.get(i) ?? []).map((o) => RUNS.get(`n ${i} ${o.gap}`)) : [])].filter((x) => x !== undefined));
