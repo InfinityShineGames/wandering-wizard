@@ -114,11 +114,10 @@ export const make = ({ blocks, rev, sky, things, time, ground, pass, fill, alike
   // 그것의 가운데를 스치는 공기. 걷는 몸, 그 몸이 쥔 것, 떨어지는 것은 가는 만큼 더하거나 덜 스친다
   const on = (k) => {
     const t = time.now(),
-      a = things.at(k, t).p,
-      f = things.form(k);
+      a = things.mid(k, t);
     let by = k;
     for (let o = things.of(by); !o.at.way && !o.at.p; o = things.of(by)) by = o.at.worn ?? o.at.back ?? o.at.hand?.[0] ?? o.at.on ?? o.at.in ?? o.at.hung ?? o.at.gut ?? o.at.twig ?? o.at.smear;
-    return wind([a[0], a[1] + (f.lo[1] + f.hi[1]) / 2, a[2]], { k, ...(things.of(by).at.way ? { go: things.at(by, t + 1).p.map((x, i) => x - things.at(by, t).p[i]) } : {}) });
+    return wind(a, { k, ...(things.of(by).at.way ? { go: things.at(by, t + 1).p.map((x, i) => x - things.at(by, t).p[i]) } : {}) });
   };
   return { wind, on };
 };

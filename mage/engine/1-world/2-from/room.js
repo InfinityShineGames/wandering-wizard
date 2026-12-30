@@ -162,7 +162,7 @@ export const make = ({ things, bodies, sky, ground, cells, airs, blocks, rev, br
   const warms = (t) => [
     /* 빛으로 나가는 몫은 벽과 몸이 바로 받는다. 나머지가 공기를 데운다 */ ...burn.fires().map((f) => ({ p: f.p, W: (1 - RAYS) * f.W, burns: f.W })),
     ...burn.hots().map((f) => ({ p: f.p, W: (1 - RAYS) * 2 * f.P, burns: 0 })),
-    ...bodies.all().filter((b) => b.alive).map((b) => ({ p: things.at(b.k, t).p, W: b.warm * (1 - LUNG), burns: b.warm })),
+    ...bodies.all().filter((b) => b.alive).map((b) => ({ p: things.mid(b.k, t), W: b.warm * (1 - LUNG), burns: b.warm })),
   ];
   // 칸 v 로 드나드는 공기(㎥/s) { out 바깥과, D 이웃한 칸과 [[이름, 빠르기]] }
   const drafts = (v, t) => {

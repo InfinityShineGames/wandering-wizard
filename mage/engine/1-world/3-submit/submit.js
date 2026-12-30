@@ -82,7 +82,7 @@ export const make = (own, { strict = true, air, rises } = {}) => {
       made = [],
       R = own.things.read;
     let outside = 0;
-    const place = (k, how) => (how && how === air ? R.at(k, T.now()).p : null);
+    const place = (k, how) => (how && how === air ? R.mid(k, T.now()) : null);
     const count = (how, d, p) => {
       outside += d;
       if (how) out[how] = (out[how] ?? 0) + d;

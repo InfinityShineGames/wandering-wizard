@@ -7,7 +7,7 @@ const /* 틈이 이어진 벽은 틈인 넓이의 이만큼이 트인 것과 같
 export const make = ({ things, bodies, growth, time, sky, breeze, bonds, mantle, soak, sunk, room, truth, known }) => {
   const mat = (o) => truth.mats[known.kinds[o.kind].mat],
     /* 거기 공기에 든 물의 누름(kPa) */ has = (p, t = time.now()) => (p ? room.has(p, t) : vapor(sky.air(t), sky.dew(t))),
-    at = (k) => things.at(k, time.now()).p;
+    at = (k) => things.mid(k, time.now());
   // k 의 겉 { A 공기에 드러난 넓이(㎡), hc 스치는 공기가 데려가는 열(W/㎡·도), W 겉 1㎡ 가 볕에서 받고 하늘로 내준 열(W), air 둘레의 공기(도) }. seen 벌써 센 제 겉(mantle.skin)
   const face = (k, seen) => {
     const o = things.of(k);
