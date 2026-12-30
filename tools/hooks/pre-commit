@@ -1,4 +1,4 @@
 #!/bin/sh
-# 검토가 밀렸으면 커밋하지 않는다. 엔진을 바꾸면 법칙 카드가 있어야 한다(mage/docs/LAWS.md)
+# 검토가 밀렸으면 커밋하지 않는다. 엔진을 바꾸면 법칙 카드가 있어야 한다(mage/docs/LAWS.md). 줄기에 바로 커밋하는 것은 대원칙이 줄어야 된다(less.mjs)
 R="$(git rev-parse --show-toplevel)/mage/tools"
-node "$R/pulse.mjs" check && node "$R/laws.mjs" check
+node "$R/pulse.mjs" check && node "$R/laws.mjs" check && node "$R/less.mjs" commit

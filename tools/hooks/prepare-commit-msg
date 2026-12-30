@@ -1,0 +1,9 @@
+#!/bin/sh
+# 누가 쓴 줄인지 남긴다. 줄을 쓴 이는 그 줄을 정당하다고 적을 수 없다(mage/tools/less.mjs). 합치는 문은 딴 폴더에서 커밋하므로 메인으로 적는다
+B="$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"
+case "$B" in
+wip-mind | main) W=메인 ;;
+wip-*) W="${B#wip-}" ;;
+*) if [ -n "$MERGE_TO" ]; then W=메인; else W="$(basename "$(git rev-parse --show-toplevel)" | sed 's/^wt//')"; fi ;;
+esac
+git interpret-trailers --in-place --if-exists doNothing --trailer "Wip: $W" "$1"
