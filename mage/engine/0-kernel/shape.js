@@ -214,6 +214,15 @@ export const overlap = (a, b) => {
   }
   return m;
 };
+// 위에서 내려다본 두 상자가 겹친 [깊이, b 의 반 너비]. 가장자리마다 하나. 하나라도 깊이가 0보다 작으면 안 겹친다: 비스듬히 누운 것은 저를 싸는 네모가 아니라 제 몸만큼만 자리를 차지한다
+export const laps = (a, b) =>
+  [a.u, a.v, a.w, b.u, b.v, b.w].flatMap(([x, , z]) => {
+    const n = sqrt(x * x + z * z);
+    if (n < 1e-3) return [];
+    const on = (o) => [o.u, o.v, o.w].reduce((s, d, i) => s + (abs(d[2] * x - d[0] * z) * o.h[i]) / n, 0),
+      half = on(b);
+    return [[on(a) + half - abs((b.c[2] - a.c[2]) * x - (b.c[0] - a.c[0]) * z) / n, half]];
+  });
 // 두 상자가 가장 멀리 떨어진 축에서 떨어진 만큼(overlap 의 반대). 어느 축에서든 most 에 닿으면 거기서 그친다: 여럿 가운데 가장 가까운 것을 찾을 때 더 가까울 수 없는 것을 끝까지 재지 않는다
 export const rift = (a, b, most = Infinity) => {
   const x = b.c[0] - a.c[0],

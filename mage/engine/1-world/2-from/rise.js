@@ -1,5 +1,5 @@
 // 자세를 바꾸는 몸. 몸이 들어설 데에 있는 것은 몸이 미는 힘을 받고, 몸은 그만큼 도로 눌린다. 들리는지 · 미끄러지는지 · 끊기는지 · 부러지는지 · 끄떡없는지는 받침과 떨어짐의 법칙이 그 힘으로 정한다
-import { moved, boxOf, overlap, facing, spanAt, lowOver, spin } from '../../0-kernel/shape.js';
+import { moved, boxOf, overlap, facing, spanAt, lowOver, laps, spin } from '../../0-kernel/shape.js';
 import { BEND, SHIFT, TAKES, astride } from '../../0-kernel/body.js';
 import { FLESH } from '../../0-kernel/drape.js';
 import { FULL } from './pushes.js';
@@ -7,10 +7,10 @@ import { fit, limb } from '../../0-kernel/might.js';
 import { RISE, SQUEEZE } from './under.js';
 // 이만큼 가까우면 몸에 닿은 것이다(m). 잠정
 const NEAR = 0.05;
-export const make = ({ things, bodies, kinds, truth, time, up, glide, grips }) => {
+export const make = ({ things, bodies, kinds, truth, time, up, glide, grips, burden }) => {
   const matOf = (o, i) => truth.mats[things.form(o.k).parts[i]?.mat ?? kinds[o.kind].mat],
     head = (B) => Math.max(...B.map((b) => b.c[1] + b.e[1])),
-    /* 비집고 들 만큼만 스친 것은 얹힌 것이 아니다 */ over = (a, b) => [0, 2].every((i) => a.e[i] + b.e[i] - Math.abs(a.c[i] - b.c[i]) > Math.min(SQUEEZE * a.h[0], b.e[i])),
+    /* 비집고 들 만큼만 스친 것은 얹힌 것이 아니다 */ over = (a, b) => laps(a, b).every(([d, half]) => d > Math.min(SQUEEZE * a.h[0], half)),
     /* 몸이 자리를 차지하는 데에 있을 수 있는 것들. 걸리거나 달린 것과 흐르는 것은 밀지 않는다 */ about = (who, p) => things.near(p, 1.2, time.now()).filter((o) => o.k !== who && (o.at.p || o.at.way) && o.at.hung === undefined && o.at.twig === undefined && !things.form(o.k).flows);
   // 어디에 어떻게 할 셈인가. 한 걸음 안에서만
   const plan = (g, who) => {
@@ -65,19 +65,20 @@ export const make = ({ things, bodies, kinds, truth, time, up, glide, grips }) =
   // 그 자세로 가며 몸이 { v 솟는 빠르기(m/s), N 제 몸과 지닌 것을 들고도 남아 위의 것을 밀 힘(N) }. 등에 졌든 배에 얹혔든 드는 힘은 하나다. 성한 어른의 다리가 제 몸을 들고 더 낼 수 있는 힘을 팔과 같게 친 것은 잠정
   const lifts = (g, who, m = plan(g, who)) =>
     ((b) => ({ v: m ? (head(m.shape.map((s) => moved(boxOf(s), m.p, m.q))) - head(things.boxes(who, time.now()))) / TAKES(g.pose) : 0, N: FULL * fit(b) * limb(b, 'leg') - 9.8 * Math.max(0, things.load(who) - things.kg(who) - /* 밀어 올릴 것의 무게는 그것이 받침에서 버틴다. 여기서 또 빼면 두 번 센다 */ (m ? pressed(who, g).reduce((n, x) => n + (things.of(x.k).at.on === who ? things.load(x.k) : 0), 0) : 0)) }))(bodies.of(who));
-  // 못 밀어 낸 것들 L 의 밑에서 빠져나올 수 있나. 비켜 가는 데에 그것이 없으면 들지 않아도 된다: 얹힌 무게가 문지르는 것만 이기면 몸이 미끄러져 나온다
-  const slides = (g, who, L, { N }) =>
-    ((t) => L.every((x) => !x.into) && L.reduce((n, x) => n + 9.8 * things.load(x.k) * grips(x.k, who, things.at(who, t).p), 0) < N)(time.now());
+  // 것들 L 의 밑에서 빠져나올 수 있나. 비켜 가는 데에 그것이 없으면 들지 않아도 된다: 몸에 실린 무게가 문지르는 것만 이기면 몸이 미끄러져 나온다. 제 다리로 서 있는 침대는 닿았어도 실린 것이 없다
+  const slides = (g, who, L, { N }) => L.every((x) => !x.into) && (!L.length || 9.8 * burden(who) * ((p) => Math.max(...L.map((x) => grips(x.k, who, p))))(things.at(who, time.now()).p) < N);
   // k 가 지금(ago 초 앞에) 받는 힘 [{ who, p, F 힘(N), v 이보다 빨리 가면 몸이 못 따라간다 }]. 닿은 것들이 나눠 받는다
   const pushes = (k, ago = 0) =>
     bodies.all().flatMap((b) => {
       const g = b.hands?.act;
       if (!b.alive || b.asleep || g?.do !== 'pose' || b.hands.end <= time.now() - ago) return [];
-      const L = pressed(b.k, g);
-      if (!L.length) return [];
+      const A = pressed(b.k, g);
+      if (!A.length) return [];
       const m = plan(g, b.k),
         { v: up, N: all } = lifts(g, b.k, m),
-        N = all / Math.max(1, L.length),
+        /* 일어서며 비켜 갈 데에 없는 것은 들지 않고 그 밑에서 빠져나온다 */ L = up > 0 && slides(g, b.k, A.filter((x) => !x.into), { N: all }) ? A.filter((x) => x.into) : A;
+      if (!L.length) return [];
+      const N = all / Math.max(1, L.length),
         /* 낮추는 몸은 옮겨 앉는 쪽으로 민다 */ go = [m.p[0] - m.from[0], 0, m.p[2] - m.from[2]],
         far = Math.sqrt(go[0] * go[0] + go[2] * go[2]),
         v = up > 0 ? up : far / TAKES(g.pose);

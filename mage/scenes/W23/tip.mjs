@@ -4,7 +4,7 @@ import { spin } from '../../engine/0-kernel/shape.js';
 const [H = '6', SICK = '0'] = process.argv.slice(2);
 const n2 = (v) => Math.round(v * 100) / 100, P = (p) => p.map(n2).join(',');
 let last = {}, wounds = {}, prev = {};
-const w = yard({ n: 30, H: 0, h: 7, who: [{ face: 0, home: 0, nature: { 인정: 0.8 }, likes: { 1: 75 }, body: { hunger: 30 } }, { face: 1, home: 0, likes: { 0: 75 }, body: { hunger: 30, sick: +SICK } }], ...(globalThis.X ?? {}) });
+const w = yard({ n: 30, H: 0, h: 7, who: [{ face: 0, home: 0, nature: { 인정: 0.8 }, likes: { 1: 75 }, body: { hunger: +(process.env.HU ?? 30) } }, { face: 1, home: 0, likes: { 0: 75 }, body: { hunger: +(process.env.HU ?? 30), sick: +SICK } }], ...(globalThis.X ?? {}) });
 const T = w.own.things.read, now = () => w.own.time.read.now(), beds = T.all().filter((o) => o.kind === '침대').map((o) => o.k), t0 = now();
 const look = (note) => {
   const t = now();
