@@ -5,7 +5,7 @@ import { longOf } from '../0-kernel/cleave.js';
 import { solid, struck } from '../0-kernel/tumble.js';
 import { spin, mul, moved as lay } from '../0-kernel/shape.js';
 export const needs = {
-  read: ['things.of', 'things.visc', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.weighs', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.together', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.bound', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
+  read: ['things.of', 'things.visc', 'things.at', 'things.kg', 'things.dry', 'things.form', 'things.boxes', 'things.near', 'things.still', 'things.lies', 'things.on', 'things.kept', 'things.moved', 'things.all', 'things.load', 'bodies.of', 'time.now', 'joins.of', 'joins.get', 'joins.was', 'ground.midOf', 'ground.y', 'ground.run', 'ground.water', 'sky.wind', 'sky.blows', 'blows.all', 'from.group', 'from.weighs', 'from.frame', 'from.inner', 'from.spot', 'from.touches', 'from.together', 'from.currents', 'from.mass', 'from.pushes', 'from.driven', 'from.cut', 'from.bound', 'from.borne', 'from.bent', 'from.loads', 'from.float', 'from.flex', 'from.jolt', 'things.seat', 'from.floors', 'from.clear', 'from.soil', 'from.glide', 'from.hard', 'from.now', 'from.nicks', 'from.rides'],
   submit: ['joins.untie', 'joins.tie', 'things.shape', 'things.gain', 'things.lose', 'things.turn', 'things.move', 'news.put', 'blows.spend', 'bodies.feel'],
   on: ['things.place', 'joins', 'ground', 'blows.put'],
 };
@@ -22,8 +22,7 @@ const BREEZE = 4,
 export const make = (read, submit, truth, known) => {
   const { things, bodies, time, joins, ground, sky, from, blows } = read;
   const solidly = (k) => {
-    const o = things.of(k);
-    return !!o && things.still(k) && (things.visc(k) === undefined || joins.of(k).length > 0) && o.at.hung === undefined && o.at.twig === undefined;
+    return things.lies(k) && (things.visc(k) === undefined || joins.of(k).length > 0);
   };
   const matOf = (k, i = 0) => truth.mats[things.form(k).parts[i]?.mat ?? known.kinds[things.of(k).kind].mat];
   // 같은 놓임에는 같은 답이다. 무리의 자리 · 쪽 · 무게 · 닿은 데 · 걸린 힘 · 지금 세기와 파인 만큼이 끝자리까지 같으면 앞의 답을 쓰고, 하나라도 다르면 다시 센다. 저장하지 않는다

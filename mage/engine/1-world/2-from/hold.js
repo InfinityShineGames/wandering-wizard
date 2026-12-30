@@ -52,7 +52,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time }) => {
     return JSON.stringify([w.p, o.kind, w.q, o.n, o.at.go ?? 0, o.shape ?? 0, o.s, o.marks ?? 0]);
   };
   // 제 무게로 놓여 있나. 걸리거나 가지에 달린 것은 건 데가 받친다
-  /* 묽은 것은 얹혀 있지 못하고 흘러내린다(puddle) */ const rests = (k) => things.still(k) && (things.visc(k) === undefined || joins.of(k).length > 0) && things.of(k).at.hung === undefined && things.of(k).at.twig === undefined;
+  /* 묽은 것은 얹혀 있지 못하고 흘러내린다(puddle) */ const rests = (k) => things.lies(k) && (things.visc(k) === undefined || joins.of(k).length > 0);
   // 땅에 닿은 데. 흙에 얼마나 깊이 박혔나는 모양과 지금 땅에서 센다
   const soil = (B) => {
     const L = [];

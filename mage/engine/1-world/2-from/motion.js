@@ -187,8 +187,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
   };
   // 놓여만 있는 것인가: 이어지지도 박히지도 걸리지도 않아, 맞으면 밀려날 수 있는 것
   const loose = (k) => {
-    const o = things.of(k);
-    return !!o && things.still(k) && !bodies.of(k) && !things.form(k).flows && !tied(k) && o.at.hung === undefined && o.at.twig === undefined && !hold.touches(k).some((x) => !x.k && x.d > 0.08);
+    return things.lies(k) && !bodies.of(k) && !things.form(k).flows && !tied(k) && !hold.touches(k).some((x) => !x.k && x.d > 0.08);
   };
   // 움직이는 것들의 한 초. 가다가 놓여만 있는 것을 받치지 않는 쪽으로 치면 그것도 함께 푼다: 가벼운 것은 가벼운 만큼만 받고 튀고, 친 것도 그만큼만 느려진다
   // 움직이기 시작하나를 묻는 데와 움직이는 것을 옮기는 데가 이것 하나를 쓴다. 딴 답이 나오면 멎었다 움직인다를 초마다 되풀이한다

@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { gate, late, main } from './pulse.mjs';
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url))),
-  base = process.env.VILLAGE ?? path.join(root, 'run'),
+  BASE = process.env.VILLAGE ?? path.join(root, 'run'),
   src = path.join(root, 'engine'),
   HOUR = 60,
   DAY = 1440,
@@ -48,8 +48,9 @@ export const proofs = () => {
     kit = marks(T.filter((f) => !is(f)));
   return Object.fromEntries(T.filter(is).map((f) => [path.basename(f, '.test.js'), md5([E, kit, fs.readFileSync(f)])]));
 };
-export const TESTS = path.join(base, 'tests.json');
-const read = (f, no) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : no);
+export const TESTS = path.join(BASE, 'tests.json');
+export const base = BASE;
+export const read = (f, no) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : no);
 /* 쓰다 끊겨도 반만 적힌 것이 남지 않게 한다 */ export const put = (f, s) => {
   const part = `${f}.${process.pid}-${process.hrtime.bigint()}.part`;
   fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -61,7 +62,7 @@ export const unproved = () => {
   const had = read(TESTS, {}).files ?? {};
   return Object.entries(proofs()).filter(([f, h]) => had[f]?.is !== h).map(([f]) => f);
 };
-const slot = (t) => `t${String(t).padStart(7, '0')}.gz`,
+export const slot = (t) => `t${String(t).padStart(7, '0')}.gz`,
   slotsOf = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^t\d+\.gz$/.test(f)).map((f) => +f.slice(1, -3)).sort((a, b) => a - b) : []),
   unzip = (dir, t) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, slot(t)))).toString()),
   landOf = async (land) => (land.endsWith('.json') ? JSON.parse(fs.readFileSync(land, 'utf8')) : (await import('../engine/0-land/load.js')).load(land));
