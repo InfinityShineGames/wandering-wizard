@@ -189,8 +189,9 @@ export const make = (C, W, X, R, B, F) => {
       i = back.findIndex((o) => o.like === C.body);
     if (i >= 0) {
       const top = to.bed ? to.p[1] + C.form({ like: to.bed.s.like }).top : to.p[1],
-        P = W.near(m, to.p, SET);
-      return P && !X.sour(m, 'lay', to.p) ? { edge: m.self.p, acts: [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { back: i }, to: { p: [to.p[0], top, to.p[2]] } } }] } : null;
+        P = W.near(m, to.p, SET),
+        /* 내가 거기 누울 때와 같은 쪽으로 눕힌다 */ d = to.bed ? along(to.bed.s) : turned(m, 'lie', to.p);
+      return P && !X.sour(m, 'lay', to.p) ? { edge: m.self.p, acts: [...X.go(m, P), { act: { do: 'join', how: 'lay', what: { back: i }, to: { p: [to.p[0], top, to.p[2]], ...(d ? { q: facing(d[0], d[1]) } : {}) } } }] } : null;
     }
     if (!dives(m.tall, (C.y(q.p[0], q.p[2]) ?? q.p[1]) + C.land.deep(m, q.p[0], q.p[2]), q.p[1])) return null;
     let P = null;
