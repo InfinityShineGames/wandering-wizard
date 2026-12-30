@@ -34,7 +34,7 @@ index e9d31cb7..26770d7b 100644
      since: (i) => (last() < i || i < LOG.from ? null : LOG.L.slice(i - LOG.from)),
    });
 diff --git a/mage/engine/1-world/2-from/cells.js b/mage/engine/1-world/2-from/cells.js
-index 632367d8..c7887e73 100644
+index 632367d8..06d057af 100644
 --- a/mage/engine/1-world/2-from/cells.js
 +++ b/mage/engine/1-world/2-from/cells.js
 @@ -1,194 +1,373 @@
@@ -48,7 +48,8 @@ index 632367d8..c7887e73 100644
 +// 어디가 방인지는 모른다: 덮은 만큼 가두고 트인 만큼 샌다. 덮은 것의 크기와 높이는 묻지 않는다. 처마 밑도 칸이고, 다 트여 거의 바깥 공기일 뿐이다
 +const /* 이보다 덜 막는 것은 없는 것과 같다(몫): 나무의 잎과 가지는 0.008 을 막는다 */ FAINT = 0.01,
    AT = [1 / 6, 3 / 6, 5 / 6] /* 바닥에서 지붕까지를 셋으로 갈라 본다 */,
-   SIDE = [-0.125, 0.125] /* 한 칸의 너비를 둘로 갈라 본다(m) */,
+-  SIDE = [-0.125, 0.125] /* 한 칸의 너비를 둘로 갈라 본다(m) */,
++  SIDE = [-0.125, 0.125] /* 이웃한 칸의 너비를 둘로 갈라 본다(m). 이 칸의 가운데에서 나간다: 벽 너머에서 나가면 안 된다 */,
    LEAST = 0.3 /* 이만큼 트였으면 이어진 것이다 */,
    HALF = 0.5 /* 이만큼도 안 트였으면 벽이다 */,
 -  DOOR = 0.6 /* 좁아진 데의 반 너비가 작은 쪽 방의 이만큼이 안 되면 문이다 */,
@@ -184,7 +185,7 @@ index 632367d8..c7887e73 100644
 +    return (Q[d] = SIDE.flatMap((s) =>
 +      AT.map((h) => {
 +        const y = y0 + H * h,
-+          o = between([x + u[0] * s, y, z + u[1] * s], [a + u[0] * s, y, b + u[1] * s], STILL).filter(stuff);
++          o = between([x, y, z], [a + u[0] * s, y, b + u[1] * s], STILL).filter(stuff);
 +        return { o: o.length ? o.reduce((m, v) => (v.kg > m.kg ? v : m)) : null, to: spot(d, y - floorY(d)) };
 +      }),
 +    ));
