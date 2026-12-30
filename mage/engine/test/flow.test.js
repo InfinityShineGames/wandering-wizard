@@ -24,3 +24,21 @@ test('젖은 알갱이를 붙드는 힘은 크기를 열 배로 하면 십분의
   const L = [0, 0.1, 0.3, 1].map((x) => B(5e-4, x));
   ok.ok(L[0] === 0 && L[1] > 0 && L[2] > L[1] && L[3] === 0, `${L}`);
 });
+// 젖은 알갱이 1kg 곁의 덩이에 세 분 뒤 묻은 g
+const stuck = (d, wet, host = {}) => {
+  const w = mk({ 모래: sand(d), 덩이: [{ mat: '돌', parts: [{ block: [0, 0.05, 0], h: [0.05, 0.05, 0.05] }], ...host }, {}] }, [...pot('모래', 1, { wet }), { kind: '덩이', at: { in: 0 } }]);
+  w.run(180);
+  return w.T.kept(w.all('덩이')[0].k).reduce((s, o) => (o.at.smear !== undefined ? s + 1000 * o.n : s), 0);
+};
+test('묻는 켜는 알갱이의 크기에서 나온다: 크기를 열 배, 십분의 일로 하면 켜의 두께가 따라가고, 물이 당기는 힘보다 무거운 자갈은 도로 떨어진다', () => {
+  const L = [0.1, 1, 3, 6, 10, 100].map((m) => stuck(5e-4 * m, 1));
+  ok.ok(L[0] > 0.1 && L[1] > 4 * L[0] && L[2] > L[3] && L[3] > 0 && L[4] === 0 && L[5] === 0, `${L}`);
+  const W = [0, 0.1, 0.3, 0.6, 0.8, 1].map((x) => stuck(5e-4, x));
+  ok.ok(W[0] === 0 && W[1] === 0 && W[3] > 0 && W[4] > W[3] && W[5] > W[4], `${W}`);
+});
+test('제 조각이 켜보다 여리게 붙은 것은 켜를 지니지 못하고, 표시를 붙이고 떼는 것은 아무것도 안 바꾼다', () => {
+  const w = mk({ 모래: sand(5e-4) }, [...pot('모래', 1, { wet: 1 }), { kind: '재', n: 1, at: { in: 0 } }]);
+  w.run(180);
+  for (const o of w.T.all()) ok.ok(o.at.smear === undefined || o.at.smear === w.all('대야')[0].k);
+  ok.equal(stuck(5e-4, 1, { flows: 1 }), stuck(5e-4, 1));
+});
