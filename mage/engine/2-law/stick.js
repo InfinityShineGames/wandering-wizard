@@ -20,9 +20,9 @@ export const make = (read, submit, truth, known) => {
     if (!o || o.at.hand?.length !== 1 || o.at.hand[0] !== who || !g.to?.p) return null;
     const m = matOf(o),
       n = things.form(f.k).flows ? Math.min(o.n, g.n ?? o.n) : o.n,
-      /* 젖거나 데워져 무른 것만 붙는다. 타고 썩어 줄어든 것은 푸석하지 끈적이지 않는다 */ soft = nowOf(m, { wet: o.s.wet, heat: o.s.heat }).hard <= SOFT * (m.hard ?? 1e6);
+      /* 젖거나 데워져 무른 것만 붙는다. 타고 썩어 줄어든 것은 푸석하지 끈적이지 않는다 */ tacky = nowOf(m, { wet: o.s.wet, heat: o.s.heat }).hard <= SOFT * (m.hard ?? 1e6);
     /* 닿을 것들 */ const L = things.near(g.to.p, 0.8, time.now()).filter((x) => x.k !== f.k && things.still(x.k) && !bodies.of(x.k) && !things.form(x.k).flows && x.at.hung === undefined && from.skin(x.k, g.to.p) < NEAR && from.can(who, g.to.p, { k: x.k }));
-    return { k: f.k, o, m, n, soft, L };
+    return { k: f.k, o, m, n, tacky, L };
   };
   return {
     begin: () => {},
@@ -38,7 +38,7 @@ export const make = (read, submit, truth, known) => {
       const w = look(g, who),
         t = time.now();
       if (!w) return false;
-      if (!w.soft || !w.L.length) {
+      if (!w.tacky || !w.L.length) {
         /* 눌러 봐도 도로 떨어진다 */ submit([['bodies.feel', who, { what: 'loose' }]], who);
         return false;
       }

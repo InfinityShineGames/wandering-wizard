@@ -3,8 +3,9 @@ import { route, lengthOf, cellOf, midOf, stepOn, floorsOf, mapWith, roomOf, stra
 import { slide } from '../0-kernel/grid.js';
 import { heading } from './jam.js';
 import { odds } from './memory.js';
-import { foot, apart } from '../0-kernel/shape.js';
+import { foot, apart, moved, NOTURN } from '../0-kernel/shape.js';
 import { armOf, shoulderOf, eyeOf, under, hollow, rim } from '../0-kernel/arm.js';
+import { hollow as cave, HAND } from '../0-kernel/hollow.js';
 import { between, points } from '../0-kernel/sight.js';
 import { over as stepOver, SHIFT as REACH } from '../0-kernel/body.js';
 import { PLAIN } from '../0-kernel/rub.js';
@@ -24,7 +25,20 @@ export const make = (C, M) => {
   const N = C.grid.map.N,
     LOST = new WeakMap() /* 마음 → 방금 길이 안 나온 물음 [어떻게, 어디로, 얼마나 가까이, 무엇을]. 한 번 고르는 동안에만 쓰고 저장하지 않는다 */,
     /* 믿는 것들의 목록 → 그 목록으로 만든 것. 무엇을 쥐고 어디에 섰다고 그려 본 몸도 믿는 땅은 하나다 */ SAME = new WeakMap(),
+    /* 생김새와 기운 쪽 → 손이 드나들 만큼 위로 트인 속이 있나 */ MOUTH = new Map(),
     O = new WeakMap(); /* 마음 → [내용의 자국, 믿는 지도, 사람들이 선 칸, 그 사람들까지 막은 지도, 막혔던 데를 뺀 지도, 내려설 데를 물은 때의 모습, 내려설 데]. 외운 것이라 저장하지 않는다 */
+  // 본 모양 그대로, 지금 놓인 쪽에서 위로 손이 들어가나. 엎어 놓은 그릇에는 없다
+  const mouthed = (o) => {
+    const { boxes, flows } = C.form(o);
+    if (flows || boxes.length < 2) return false;
+    const q = (o.q ?? NOTURN).map((v) => Math.round(v * 20) / 20),
+      key = (o.shape ? JSON.stringify(o.shape) : (o.like ?? o.kind)) + ' ' + q;
+    if (!MOUTH.has(key)) {
+      if (MOUTH.size > 2000) MOUTH.clear();
+      MOUTH.set(key, (cave(boxes.map((b) => moved(b, [0, 0, 0], q)))?.wide ?? 0) > HAND);
+    }
+    return MOUTH.get(key);
+  };
   // 믿는 땅의 기울기를 지도에 적는다. 발이 나아가나는 걷는 법칙의 그 식(0-kernel/rub.js)이 믿는 높이로 답한다. 발과 땅의 문질림은 디뎌 보기 앞에는 모르므로 여느 겉으로 안다
   // 길 칸 → [그 칸의 땅 높이, 기울기]. 처음 땅대로 믿는 이들은 같은 것을 쓴다
   const FIRST = [],
@@ -234,7 +248,7 @@ export const make = (C, M) => {
       const PUT = L.map((b) => [foot(b), b.c[1] - b.e[1], b.c[1] + b.e[1]]),
         B = M.blocks(m),
         /* 속이 트인 그릇이면 가운데가 아니라 가장자리에서 손을 넣는다 */ pot = self.i !== undefined ? C.first[self.i] : self.id !== undefined ? m.more.find((o) => o.id === self.id) : null,
-        r = pot && C.kinds[pot.kind ?? pot.like]?.opens ? hollow(pot.boxes ?? C.placed(pot, pot.p, pot.q), c) : 0,
+        r = pot && mouthed(pot) ? hollow(pot.boxes ?? C.placed(pot, pot.p, pot.q), c) : 0,
         may = (x, h, z) => {
           if (ok && !ok(x, h, z)) return false;
           const s = shoulderOf([x, h, z], 'stand', m.tall),

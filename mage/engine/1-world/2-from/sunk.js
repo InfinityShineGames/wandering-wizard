@@ -1,6 +1,7 @@
 // 무엇이 얼마나 잠겼나. 땅에 고인 물이든 그릇에 담긴 물이든 같은 셈이다. 띄우고 미는 힘도, 젖는 것도, 식는 것도, 꺼지는 불도, 막히는 숨도 여기 하나를 읽는다
 import { breath, CHEST } from '../../0-kernel/body.js';
 import { PACK } from '../../0-kernel/mash.js';
+import { drains } from '../../0-kernel/seep.js';
 import { nowOf } from '../../0-kernel/force.js';
 import { cbrt, spin } from '../../0-kernel/shape.js';
 // 물낯을 이만큼마다 본다(m): 땅의 한 칸
@@ -9,8 +10,8 @@ const cl = (x) => Math.max(0, Math.min(1, x));
 export const make = ({ things, bodies, ground, time, known, truth }) => {
   const mat = (kind) => truth.mats[known.kinds[kind].mat],
     /* 흘러 고이는 것 */ liquid = (o) => things.visc(o.k) !== undefined;
-  // 물이 못 드는 속의 부피(L). 성긴 천으로 된 것에는 샌다
-  const dry = (k) => (mat(things.of(k).kind).soft ? 0 : (things.cave(k)?.L ?? 0));
+  // 물이 못 드는 속의 부피(L). 틈이 이어진 것(천 · 짚 · 흙)에는 샌다
+  const dry = (k) => (drains(mat(things.of(k).kind)) ? 0 : (things.cave(k)?.L ?? 0));
   // 그것의 살이 차지하는 부피(㎥). 재질의 빽빽함에는 그 재질의 숨은 구멍까지 들어 있다. 무엇으로 된 재질인지 안 적힌 것(날것)은 저마다의 성분이 정한다
   const flesh = (o) => {
     const of = mat(o.kind).of ? null : things.made(o);
@@ -71,7 +72,7 @@ export const make = ({ things, bodies, ground, time, known, truth }) => {
   // 입은 것은 입은 몸이 잠긴 만큼 잠긴다. 쥐고 진 것은 그것이 있는 높이에서 본다. at 거기 있다고 치고 물을 때
   const sunk = (k, at) => {
     const o = things.of(k);
-    if (o.at.gut !== undefined || o.at.twig !== undefined) return [];
+    if (o.at.gut !== undefined) return [];
     /* 둘레에 고인 물이 없으면 셀 것이 없다 */ if (at || (o.at.in === undefined && o.at.worn === undefined)) {
       const { p } = at ?? things.at(k, time.now()),
         f = things.form(k),

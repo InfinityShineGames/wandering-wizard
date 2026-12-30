@@ -6,7 +6,7 @@ import { scene, ground } from './kit4.js';
 import { load } from '../0-land/load.js';
 const box = (mat, h, x = {}) => ({ mat, parts: [{ block: [0, h[1], 0], h }], ...x });
 const more = {
-  kinds: { 통: { mat: '나무', holds: 200, opens: 1, parts: tub([0.3, 0.2, 0.3], 0.01) }, 돌: box('돌', [0.05, 0.05, 0.05]), 토막: box('나무', [0.05, 0.05, 0.05]), 무른것: box('무른', [0.05, 0.05, 0.05]), 짠물: { mat: '짠물', flows: 1 }, 물둘: { mat: '물', flows: 1 }, 옷: box('천', [0.2, 0.02, 0.15]) },
+  kinds: { 통: { mat: '나무', holds: 200, parts: tub([0.3, 0.2, 0.3], 0.01) }, 돌: box('돌', [0.05, 0.05, 0.05]), 토막: box('나무', [0.05, 0.05, 0.05]), 무른것: box('무른', [0.05, 0.05, 0.05]), 짠물: { mat: '짠물', flows: 1 }, 물둘: { mat: '물', flows: 1 }, 옷: box('천', [0.2, 0.02, 0.15]) },
   mats: { 돌: { dens: 2500, hard: 1e9 }, 무른: { dens: 1100, hard: 1e6 }, 짠물: { dens: 1200, hard: 200, of: { 물: 0.8, 광물: 0.2 } } },
 };
 // 통에 물 kg 을 붓고 하나를 담근다 · 땅의 웅덩이 cm 에 둔다

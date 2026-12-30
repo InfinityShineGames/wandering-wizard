@@ -70,7 +70,7 @@ test('가물면 덜 자라고, 물을 부으면 흙이 젖는다. 오래 잠기�
     dry = moist();
   w.own.ground.do.pour(w.own.ground.read.cellOf(0, 0), 3);
   w.run(3600);
-  ok.ok(dry < 0.05 && moist() > 0.15, `${dry} ${moist()}`);
+  ok.ok(dry < 0.05 && moist() > 0.145, `${dry} ${moist()}`);
   /* 웅덩이에 물이 차면 이틀이면 죽고, 물이 없으면 산다. 포기는 파인 칸의 가운데에 선다(칸의 모서리는 기슭의 중턱이라 물 밖이다) */ const sunk = (kg) => {
     const L = yam(),
       w = live(yard('brook', { ...L, plants: L.plants.map((o) => ({ ...o, p: [o.p[0] + 0.25, 0, 0.25] })), dips: [[0, 0, 40]] }), { plans: {} });

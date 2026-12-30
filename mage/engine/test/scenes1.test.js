@@ -137,7 +137,7 @@ test('밑의 것을 치우면 위의 것과 위에 선 사람이 떨어진다. �
 });
 test('일어설 데는 걸어서 설 수 있는 데와 같은 자로 잰다: 한 걸음에 넘는 낮은 통은 다리 사이에 두고 서고, 그보다 높은 통이나 앉을 때는 안 된다', () => {
   const run = (high, how = 'stand') => {
-    const w = world([man(1, [0, 0, 0])], [{ kind: '단지', at: { p: [0.96, 0, 0] } }], { 1: [[pose('sit'), pose(how, [0.8, 0, 0])]] }, { more: { kinds: { 단지: { mat: '나무', opens: 1, parts: tub([0.14, high / 2, 0.14], 0.01) } } } });
+    const w = world([man(1, [0, 0, 0])], [{ kind: '단지', at: { p: [0.96, 0, 0] } }], { 1: [[pose('sit'), pose(how, [0.8, 0, 0])]] }, { more: { kinds: { 단지: { mat: '나무', parts: tub([0.14, high / 2, 0.14], 0.01) } } } });
     w.run(20);
     return w.at(1)[0] > 0.7 && w.did(1).filter((d) => d.do === 'pose' && d.no).length === 0;
   };

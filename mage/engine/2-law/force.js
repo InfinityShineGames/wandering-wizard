@@ -95,14 +95,15 @@ export const make = (read, submit, truth, known) => {
     }
     /* 올의 다발은 꼬인다 */ const Y = from.works.twists(c, act, k, F.by, F.on);
     if (Y) return { k, key: Y.key, J: labor(c, act) * Y.v * F.free * deft(who, truth.skills.twist), left: Y.left, v: Y.v * F.free, c, act, F, hand: 'twist' };
-    const v = gives(F.m.takes ?? { deep: 0.01 }, c, act, F.on, F.by) * F.free;
-    /* 결을 따르는 날은 그 자리에서 결 사이를 벌린다 */ const R = wayOf(c, act.dir, grain) === 'split' && !F.f.flows && F.o.at.twig === undefined ? from.rips(k, F.x.i) : null;
+    const way = wayOf(c, act.dir, grain),
+      /* 날이 드는 데에는 깊이만 묻는다. 비비고 누르는 데 맞는 너비와 쪽(takes)은 날이 아닌 것의 것이고, 날의 두께와 결은 가르는 셈(severs)이 읽는다 */ v = gives(way === 'cut' ? { deep: F.m.takes?.deep ?? 0.01 } : (F.m.takes ?? { deep: 0.01 }), c, act, F.on, F.by) * F.free;
+    /* 결을 따르는 날은 그 자리에서 결 사이를 벌린다 */ const R = way === 'split' && !F.f.flows && F.o.at.twig === undefined ? from.rips(k, F.x.i) : null;
     if (R) {
       const at = Math.round(50 * Math.max(-0.5 * R.w, Math.min(0.5 * R.w, [0, 1, 2].reduce((n, j) => n + (F.l[j] - R.c[j]) * R.x[j], 0)))) / 50 || 0,
         rip = `split:${F.x.i}:${at}`;
       return { k, key: rip, J: (labor(c, act) * v * deft(who, truth.skills.cut)) / from.now(k, F.x.i).left, left: Math.max(0, R.J - (F.o.s.work?.[rip] ?? 0)), v, c, act, F };
     }
-    /* 달린 것과 흐르는 것은 자리를 나눠 벨 수 없다 */ if (wayOf(c, act.dir, grain) !== 'cut' || F.f.flows || F.o.at.twig !== undefined) return { k, J: 0, v, c, act, F };
+    /* 달린 것과 흐르는 것은 자리를 나눠 벨 수 없다 */ if (way !== 'cut' || F.f.flows || F.o.at.twig !== undefined) return { k, J: 0, v, c, act, F };
     const e = longOf(F.f.parts[F.x.i]),
       s = Math.max(-e.l * 0.97, Math.min(e.l * 0.97, F.x.s)),
       need = severs(c, act, F.on, e.deep, e.area),
@@ -188,7 +189,7 @@ export const make = (read, submit, truth, known) => {
     let rest = 1;
     if (!flesh) {
       const w = does(g, who, k, t.p);
-      /* 가지에 달린 것은 줄기가 휘어 받는다 */ if (!w?.F || w.F.o.at.twig !== undefined) return;
+      if (!w?.F) return;
       rest = 1 - Math.min(1, w.v);
     }
     const J = impact(c, act) * rest,

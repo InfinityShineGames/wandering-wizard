@@ -153,7 +153,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold, 
     for (const b of B) {
       const v = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
       for (const o of things.near(b.p, b.R + v + 0.6, t)) {
-        if (had.has(o.k) || (!things.still(o.k) && !bodies.of(o.k)) || things.form(o.k).flows || o.at.hung !== undefined || o.at.twig !== undefined) continue;
+        if (had.has(o.k) || (!things.still(o.k) && !bodies.of(o.k)) || things.form(o.k).flows || o.at.hung !== undefined) continue;
         had.add(o.k);
         const s = { k: o.k, boxes: things.boxes(o.k, t), rub: hold.face(o.k), ...(bodies.of(o.k) || matOf(o.k).pile ? { gives: 1 } : {}) };
         if (walked && o.at.way) {

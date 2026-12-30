@@ -10,7 +10,7 @@ const near = (a, b, e = 1e-6, m = '') => ok.ok(Math.abs(a - b) <= e, `${a} ${b} 
 const DAY = 86400,
   STUFF = load('sky').truth.stuff;
 // 이름표를 모두 뗀 것: 재질과 모양과 속과 겉의 거칠기만 남긴다
-const BARE = { known: ['mat', 'parts', 'fill', 'per', 'flows', 'holds', 'opens', 'vol'], truth: ['of', 'grain', 'guard', 'leak', 'rub', 'hue'] },
+const BARE = { known: ['mat', 'parts', 'fill', 'per', 'flows', 'holds', 'vol'], truth: ['of', 'grain', 'guard', 'leak', 'rub', 'hue'] },
   pick = (o, L) => Object.fromEntries(L.filter((n) => o?.[n] !== undefined).map((n) => [n, o[n]]));
 // kind 를 name 이라 부르는 땅. bare 면 쓰임 같은 표시도 모두 뗀다
 const twin = (L, kind, name, bare) => {
@@ -168,7 +168,7 @@ test('성분도 이름이 아니다: 성분과 재질의 이름을 모두 뜻 �
     /* 늘어놓는 차례는 그대로 두고 이름만 바꾼다. 차례가 바뀌면 더하는 끝자리가 달라진다 */ names = (o, p) => ((A) => Object.fromEntries(Object.keys(o).map((n) => [n, p + String(A.indexOf(n)).padStart(3, '0') + p])))(Object.keys(o).sort()),
     S = names(L.truth.stuff, 's'),
     M = names(L.truth.mats, 'q'),
-    /* mat 이라 적힌 칸의 말과, 재질과 성분의 표의 열쇠를 바꾼다 */ go = (v, k) => (Array.isArray(v) ? v.map((x) => go(x, k === 'leaky' ? 'mat' : '')) : typeof v === 'string' ? (k === 'mat' ? M[v] : k === 'lives' ? (S[v] ?? v) : v) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([n, x]) => [k === 'mats' ? M[n] : k === 'stuff' || k === 'of' || k === 'harms' ? (S[n] ?? n) : n, go(x, k === 'lives' && typeof x === 'string' ? 'lives' : n)])) : v),
+    /* mat 이라 적힌 칸의 말과, 재질과 성분의 표의 열쇠를 바꾼다 */ go = (v, k) => (Array.isArray(v) ? v.map((x) => go(x, '')) : typeof v === 'string' ? (k === 'mat' ? M[v] : k === 'lives' ? (S[v] ?? v) : v) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([n, x]) => [k === 'mats' ? M[n] : k === 'stuff' || k === 'of' || k === 'harms' ? (S[n] ?? n) : n, go(x, k === 'lives' && typeof x === 'string' ? 'lives' : n)])) : v),
     Q = { known: go(L.known, ''), truth: { ...go(L.truth, ''), turns: [] } },
     a = JSON.stringify(end({ known: L.known, truth: { ...L.truth, turns: [] } }, DAY / 2, { lit: 1 }).save().own),
     b = JSON.stringify(end(Q, DAY / 2, { lit: 1 }).save().own);

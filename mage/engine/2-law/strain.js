@@ -348,7 +348,7 @@ export const make = (read, submit, truth, known) => {
       if (!a) continue;
       for (const h of [a.in, a.hung, a.twig]) if (h !== undefined && things.of(h)) stir(h, -kg);
       /* 묶고 있던 끈이 타거나 끊겨 없어졌다 */ if (!o && a.hung !== undefined && things.of(a.hung) && joins.of(a.hung).some((j) => j.by.k === m.k)) put(a.hung);
-      if (!a.p || a.hung !== undefined || a.twig !== undefined) continue;
+      if (!a.p || a.hung !== undefined) continue;
       const b = a.on === undefined ? { p: [0, 0, 0], q: [0, 0, 0, 1] } : things.of(a.on) && things.at(a.on, t);
       if (!b) continue;
       const p = a.on === undefined ? a.p : spin(b.q, a.p).map((v, i) => v + b.p[i]);

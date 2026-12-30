@@ -1,5 +1,6 @@
 // 하나가 받은 힘에 얼마나 휘나. 그리고 겉에서 알 수 있는 이어짐의 모습: 몇 번 감겼나, 얼마나 베였나, 눈에 띄게 휘었나, 바람에 흔들리나
 // 얼마나 단단히 감겼는지, 땅에 얼마나 깊이 박혔는지는 겉에 없으므로 내놓지 않는다
+import { droops as folds } from '../../0-kernel/drape.js';
 import { balance, bends, props } from '../../0-kernel/strain.js';
 import { longOf, notchOf } from '../../0-kernel/cleave.js';
 // 길이의 이만큼은 휘어야 눈에 띈다(l/100은 사람이 바로 알아보는 처짐) · 버티는 힘의 이만큼이 걸리면 흔들린다. 잠정
@@ -11,6 +12,7 @@ const SEEN = 0.01,
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
   /* 상자가 그쪽으로 뻗은 반 길이 */ reach = (b, v) => Math.abs(dot(b.u, v)) * b.h[0] + Math.abs(dot(b.v, v)) * b.h[1] + Math.abs(dot(b.w, v)) * b.h[2];
 export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: base, currents }) => {
+  /* 제 늘어지는 길이보다 넓은 것은 밑의 생김새를 따라 눕는다. 뻣뻣한 것은 닿은 데로만 누른다 */ const limp = (k) => ((f, h) => folds(matOf(k), 2 * Math.min(...h), things.of(k).s) < f.reach)(things.form(k), things.form(k).boxes[0].h);
   const matOf = (k) => truth.mats[things.form(k).parts[0]?.mat ?? kinds[things.of(k).kind].mat];
   // 파인 데: 받은 일 가운데 날이 판 것 [가운데에서 잰 점, 남은 몫]
   const thin = (k) => {
@@ -61,7 +63,7 @@ export const make = ({ things, joins, bodies, ground, kinds, truth, time, hold: 
         for (const [s, f] of F) E.push({ p: [0, 1, 2].map((q) => mid0[q] + v[q] * s), f: e.map((y) => y * f) });
       },
       /* 처지는 것이 누르는 힘은 고르게 편다 */ sag = new Map();
-    for (const x of E) if (x.o && !x.held && dot(x.f, e) < 0 && things.of(x.o) && !bodies.of(x.o) && matOf(x.o).soft) (sag.get(x.o) ?? sag.set(x.o, []).get(x.o)).push(x);
+    for (const x of E) if (x.o && !x.held && dot(x.f, e) < 0 && things.of(x.o) && !bodies.of(x.o) && limp(x.o)) (sag.get(x.o) ?? sag.set(x.o, []).get(x.o)).push(x);
     for (const L of sag.values()) swap(L, spread(L.map((x) => [at(x.p), dot(x.f, e)])));
     /* 박힌 것과 이음이 비틀어 붙든 것은 나눠 받은 그대로다. 이음이 당기거나 받치기만 하면 그 힘을 실린 것으로 보고 받치는 데끼리 다시 나눈다 */ if (!G.size || bound > TWIST * l * E.reduce((s, x) => s + Math.abs(dot(x.f, e)), 0)) return out();
     const under = [...G.values()].flatMap((g) => g.L),

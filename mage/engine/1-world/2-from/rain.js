@@ -1,5 +1,6 @@
 // 비가 어디로 떨어지나. 덮은 것에 내린 비는 낮은 쪽 끝으로 흘러 떨어지고, 낡거나 눕힌 짚과 천은 그 몫만큼 새어 밑으로 떨어진다
 import { between } from '../../0-kernel/sight.js';
+import { drains } from '../../0-kernel/seep.js';
 // 하늘까지 보는 높이(m) · 짚과 천은 이만큼 기울어야 물을 흘린다(기울기의 사인) · 눕힌 것이 새는 몫 · 이만큼 삭으면 새기 시작한다 · 새는 물 가운데 한곳으로 모여 떨어지는 몫 · 떨어지는 데의 반 너비(m). 옛 엔진의 값
 const SKY = 9,
   SHEDS = 0.36,
@@ -11,7 +12,7 @@ export const make = ({ things, blocks, rev, ground, sky, truth, known }) => {
   let was = -1,
     M = null,
     P = new Map();
-  const soft = (o) => truth.mats[known.kinds[o.kind].mat].soft;
+  /* 틈으로 물이 지나는 빠르기(m/s) */ const lets = (o) => drains(truth.mats[known.kinds[o.kind].mat]);
   // 상자의 위를 보는 넓은 면의 쪽 [x, y, z]
   const face = (b) => {
     const [i] = [0, 1, 2].sort((p, q) => b.h[p] - b.h[q]),
@@ -21,10 +22,11 @@ export const make = ({ things, blocks, rev, ground, sky, truth, known }) => {
   // 이 조각이 새는 몫 0 ~ 1
   const leaks = (b) => {
     const o = things.of(b.k);
-    if (!o || !soft(o)) return 0;
+    const K = o ? lets(o) : 0;
+    if (!K) return 0;
     const n = face(b),
       flat = Math.sqrt(n[0] * n[0] + n[2] * n[2]) < (truth.kinds[o.kind]?.sheet?.sheds ?? SHEDS) ? FLAT : 0;
-    return Math.min(1, Math.max(flat, ((o.s.old ?? 0) - WORN) / (1 - WORN)));
+    /* 비가 틈이 받는 것보다 세면 넘는 만큼은 겉으로 흐른다 */ return Math.min(1, Math.max(flat, ((o.s.old ?? 0) - WORN) / (1 - WORN))) * Math.min(1, K / Math.max(1e-12, sky.rain() / 3.6e6));
   };
   // 그 점 바로 위를 덮은 것. 없으면 null
   const lid = (x, y, z) => between(blocks(), [x, y, z], [x, y + SKY, z]);
@@ -68,7 +70,7 @@ export const make = ({ things, blocks, rev, ground, sky, truth, known }) => {
             const e = ground.cellOf(p + u[0] * 0.1, q + u[1] * 0.1);
             to[c] = e < 0 ? c : e;
             low[c] = o.c[1] - o.e[1];
-            if (soft(things.of(o.k))) {
+            if (lets(things.of(o.k))) {
               const s = by.get(o) ?? by.set(o, { b: o, k: o.k, c: ground.cellOf(o.c[0], o.c[2]), v: 0, under: [] }).get(o);
               s.under.push(c);
             }

@@ -8,5 +8,5 @@ export const kinds = Object.fromEntries(['물통', '양동이', '침상', '나�
 const 물 = { mat: '물', flows: 1, use: [known.uses.wash, known.uses.drink] };
 export const home = (people, first, { sky, more = {}, ...o } = {}) => {
   const W = wild(sky, more);
-  return live(people, first, { ground: ground(), ...o, more: { ...W, kinds: { ...W.kinds, ...kinds, 물, ...more.kinds }, known: { uses: known.uses, leaky: known.leaky, cinder: known.cinder, ...more.known } } });
+  return live(people, first, { ground: ground(), ...o, more: { ...W, kinds: { ...W.kinds, ...kinds, 물, ...more.kinds }, known: { uses: known.uses, cinder: known.cinder, ...more.known } } });
 };
