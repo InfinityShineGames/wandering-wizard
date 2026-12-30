@@ -8,7 +8,7 @@ import { make as price, SHARE } from '../price.js';
 import { make as hands } from '../hands.js';
 import { make as peek } from '../peek.js';
 import { gap } from '../memory.js';
-import { ALL, weight } from '../worth.js';
+import { ALL, weight, edge } from '../worth.js';
 import { FEEL } from '../credit.js';
 import { whiff } from '../../0-kernel/nose.js';
 import { TOUCHES } from '../lore.js';
@@ -75,6 +75,11 @@ export const make = (C, M, W, X) => {
     /* 거기까지 가는 동안은 여기서처럼 견딘다 */ const gets = (o) => o.u(walk(m, q.p, o.p));
     return { f, q, w, L: L.sort((a, b) => a.half - b.half || gets(b) - gets(a)) };
   }));
+  /* 거기 n 분 들어갔다 나오려다 기운이 다하면 나도 저이처럼 거기 남는다. 끝에 얼마나 지쳐 있을지는 거기 있어 본 줄에서, 그만큼이면 벌써 끝일 것 같은 만큼은 edge 에서 온다. 나쁠 쪽은 겁만큼 무겁게 친다(price 의 luck 과 같다) */ const stuck = (m, p, n) => {
+    const { at: be, gain, rows: { lasting }, G } = tally(m),
+      e = be(p);
+    return edge(G.tired + Math.max(0, e.tired ?? 0) * n) * 2 * m.nature.겁 * Math.max(0, -gain(lasting(p, 'stand', e, 0, SPAN / 60), null).raw);
+  };
   /* 누운 몸은 길다. from 에서 막 나온 p 가 물가면 몸이 다 나오도록 반 길이만큼 더 간 데 */ const clear = (m, from, p) => {
     const n = gap(from, p),
       k = m.tall / 2 / Math.max(n, 1e-6),
@@ -195,7 +200,7 @@ export const make = (C, M, W, X) => {
             if (!r) continue;
             const min = min0 + walk(m, q.p, o.p),
               /* 거기 들어가 있는 동안의 내 몸 */ n = HAND + 2 * walk(m, r.edge, q.p);
-            return { min, end: o.p, own: be(q.p) === R0 ? 0 : Math.max(0, -gain(lasting(q.p, 'stand', be(q.p), 0, n), null).u), help: (t) => w * o.u(t + min), plan: () => r.acts };
+            return { min, end: o.p, own: be(q.p) === R0 ? 0 : Math.max(0, -gain(lasting(q.p, 'stand', be(q.p), 0, n), null).raw) + stuck(m, q.p, n), help: (t) => w * o.u(t + min), plan: () => r.acts };
           }
           return null;
         } });
