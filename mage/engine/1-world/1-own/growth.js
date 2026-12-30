@@ -13,7 +13,7 @@ export const make = () => {
   const M = new Map(),
     /* 0 ~ 1 인 값들. 바꾸는 법칙마다 제 함수가 있다 */ mend = (k, d) => M.set(k, freeze({ ...M.get(k), ...d }));
   return {
-    read: { of: (k) => M.get(k) ?? null, get: (k) => M.get(k) ?? null, all: () => [...M.values()] },
+    read: { of: (k) => M.get(k) ?? null, get: (k) => M.get(k) ?? null, all: () => [...M.values()], size: () => M.size },
     can: Object.fromEntries(['grow', 'wilt', 'shade', 'reap', 'seed', 'bud'].map((f) => [f, (k) => M.has(k)])),
     do: {
       // 새로 뿌리내린다

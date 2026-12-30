@@ -48,10 +48,9 @@ export const make = ({ things, growth, joins, ground, kinds, truth, time }) => {
     TREE = new Map();
   // 이것에 달리고 걸린 것들
   const on = (k) => {
-    const all = growth.all();
-    if (all.length !== seen) {
-      seen = all.length;
-      TREE = new Map(all.filter((g) => g.of !== undefined).map((g) => [g.of, g.k]));
+    if (growth.size() !== seen) {
+      seen = growth.size();
+      TREE = new Map(growth.all().filter((g) => g.of !== undefined).map((g) => [g.of, g.k]));
     }
     return [...things.kept(k).filter((o) => o.at.hung === k), ...(TREE.has(k) ? things.kept(TREE.get(k)) : [])];
   };
