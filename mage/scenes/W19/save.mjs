@@ -49,7 +49,7 @@ export const save = ({ d = 2.4, far = 3, weak = 1, know = 1, pity = 0.5, dead, d
     if (!doll && took === null && w.T.of(w.k(0)).at.back !== undefined) took = t;
     if (!doll && out === null && !land && w.at(0)[0] < EDGE + 0.05) out = t;
   }
-  return { ...(doll ? {} : { 구함: out, 업음: took, 옮김: +Math.hypot(w.at(0)[0] - p0[0], w.at(0)[2] - p0[2]).toFixed(1), 그이: b(0).alive ? '산' : '숨진', 그이상처: hurt(0), 그이앓음: Math.round(b(0).sick), 그이추위: Math.round(b(0).g.cold), 잠김: b(0).told.deep }), 나: b(1).alive ? '산' : '숨진', 내상처: hurt(1), 물에: wet, 나섬: went, 외침값: Math.round(cried * 10) / 10, 외침: w.said?.filter((q) => q.c.s === 'sunk').length };
+  return { ...(doll ? {} : { 구함: out, 업음: took, 옮김: +Math.hypot(w.at(0)[0] - p0[0], w.at(0)[2] - p0[2]).toFixed(1), 그이: b(0).alive ? '산' : '숨진', 그이상처: hurt(0), 그이앓음: Math.round(b(0).sick), 그이추위: Math.round(b(0).g.cold), 배김: Math.round(b(0).g.sore), 잠김: b(0).told.deep }), 나: b(1).alive ? '산' : '숨진', 내상처: hurt(1), 물에: wet, 나섬: went, 외침값: Math.round(cried * 10) / 10, 외침: w.said?.filter((q) => q.c.s === 'sunk').length };
 };
 const twigs = (x, z) => Array.from({ length: 10 }, (_, i) => ({ kind: '나뭇가지', at: { p: [x + (i % 2) * 0.1, 0, z - 0.4 + i * 0.09] } }));
 export const S = {};
