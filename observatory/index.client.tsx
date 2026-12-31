@@ -1,5 +1,6 @@
 import {Reach} from './client/Reach'
-import {Cycle,useCycle} from './client/Cycle'
+import {Cycle,CyclePicker,projectNames,useCycle} from './client/Cycle'
+import type {Project} from './shared/cycle'
 import {useDropLab} from './client/Drop'
 import {useEffect,useRef,useState} from 'react'
 import {Pressable,ScrollView,Text,TextInput,View} from 'react-native'
@@ -28,16 +29,20 @@ function Observatory(){
   const [busy,setBusy]=useState(false)
   const lock=useRef(false)
   const [error,setError]=useState('')
-  const [tab,go]=useState(0)
+  const [project,switchProject]=useState<Project>('engine')
+  const engine=project==='engine'
+  const [engineTab,go]=useState(0)
+  const tab=engine?engineTab:1
   const [revision,bump]=useState(0)
-  const log=useCycle(tab===0||tab===1||tab===4,revision)
+  const showCycle=tab===0||tab===1||tab===4
+  const log=useCycle(project,showCycle,revision)
   const [at,select]=useState('')
   const [query,search]=useState('')
   const [opened,open]=useState('')
   const [limit,more]=useState(12)
   async function refresh(){
-    if(lock.current)return
     bump(v=>v+1)
+    if(!engine||lock.current)return
     lock.current=true
     setBusy(true)
     setError('')
@@ -54,21 +59,32 @@ function Observatory(){
   const items=data?.tests.filter(t=>t.file.includes(q)||t.names.some(s=>s.toLowerCase().includes(q)))??[]
   function find(s:string){search(s);open('');more(12)}
   return <View style={{flex:1,backgroundColor:'#0e1722'}}>
+    <View style={{flexDirection:'row',gap:5,paddingHorizontal:12,paddingTop:10}}>
+      {(Object.keys(projectNames) as Project[]).map(id=>{
+        const on=project===id
+        return <Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}}
+          onPress={()=>{if(!on){scene(false);switchProject(id);go(0)}}}
+          style={{flex:1,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:10,backgroundColor:on?mint:'#23364a'}}>
+          <T b n={14} c={on?'#0b2b2a':ink}>{projectNames[id]}</T>
+        </Pressable>
+      })}
+    </View>
     <View style={{paddingHorizontal:16,paddingVertical:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
       <View style={{flex:1}}>
         <T c={mint} n={13} b>WW   /   세계 관측소</T>
-        <T c={muted} n={12}>기존 mage/engine · {data?.head??'연결 중'}{data?.dirty?' + 작업 중':''}</T>
+        {engine&&<T c={muted} n={12}>기존 mage/engine · {data?.head??'연결 중'}{data?.dirty?' + 작업 중':''}</T>}
       </View>
-      <Button label={busy?'조회 중':'새로고침'} press={refresh}/>
+      <Button label={engine&&busy?'조회 중':'새로고침'} press={refresh}/>
     </View>
-    {showScene&&<Reach close={()=>scene(false)}/>}
-    <ScrollView key={tab} style={{flex:1}} contentContainerStyle={{padding:16,gap:13,paddingBottom:36}} keyboardShouldPersistTaps="handled">
+    {engine&&showScene&&log.data?.file==='001.md'&&<Reach close={()=>scene(false)}/>}
+    <ScrollView key={project+tab} style={{flex:1}} contentContainerStyle={{padding:16,gap:13,paddingBottom:36}} keyboardShouldPersistTaps="handled">
       <T n={23} b>{titles[tab]}</T>
-      {(tab===0||tab===1||tab===4)&&<Cycle key={log.data?.file} log={log} detail={tab===1} play={log.data?.file==="001.md"?()=>scene(true):undefined} open={()=>go(1)}/>}
+      {showCycle&&<CyclePicker log={log}/>}
+      {showCycle&&<Cycle key={log.data?.file} log={log} detail={tab===1} play={engine&&log.data?.file==="001.md"?()=>scene(true):undefined} open={()=>go(1)}/>}
       {tab===0&&<T n={19} b>기존 엔진 · 낙하 실험</T>}
       {tab===0&&lab}
       {tab===0&&<T n={19} b>관측 기록</T>}
-      {!!error&&<T c={amber}>{error}{data?' 마지막 조회 결과를 표시합니다.':''}</T>}
+      {engine&&!!error&&<T c={amber}>{error}{data?' 마지막 조회 결과를 표시합니다.':''}</T>}
       {data&&tab===0&&<>
         <Pressable style={{...card,backgroundColor:'#143431'}} onPress={()=>{select('');go(2)}}>
           <T c={mint} n={13} b>주민의 하루   /   {latest?.at??'기록 없음'}</T>
@@ -87,7 +103,7 @@ function Observatory(){
         <Pressable style={card} onPress={()=>go(1)}><T c={mint} n={13} b>최근 엔진 변경  →</T><T>{data.changes[0]}</T></Pressable>
         <Button label="솥 낙하 시험 찾기  →" press={()=>{find('질그릇');go(3)}}/>
       </>}
-      {data&&tab===1&&<>
+      {engine&&data&&tab===1&&<>
         <T c={muted}>mage/engine · 최근 커밋</T>
         {data.changes.map(s=><View style={card} key={s}><T>{s}</T></View>)}
         <T n={18} b>최근 법칙 기록</T>
@@ -138,11 +154,11 @@ function Observatory(){
         </Pressable>)}
       </>}
     </ScrollView>
-    <View style={{flexDirection:'row',backgroundColor:'#15212f'}}>
+    {engine&&<View style={{flexDirection:'row',backgroundColor:'#15212f'}}>
       {tabs.map((s,j)=><Pressable accessibilityRole="tab" accessibilityState={{selected:j===tab}} key={s} onPress={()=>go(j)} style={{alignItems:'center',flex:1,paddingVertical:14,borderTopWidth:2,borderColor:j===tab?mint:'#253747'}}>
         <T c={j===tab?mint:muted} b n={14}>{s}</T>
       </Pressable>)}
-    </View>
+    </View>}
   </View>
 }
 export default function contribute(client:PluginClientContext){
