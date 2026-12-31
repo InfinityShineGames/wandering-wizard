@@ -2,6 +2,7 @@ import {useEffect,useState,useRef} from 'react'
 import {View,Text,Pressable} from 'react-native'
 import {useRpc} from '@getpaseo/plugin/client'
 import {cycle} from '../shared/cycle'
+import {requirements} from '../shared/requirements.mjs'
 
 type Entry={step:number,state:string,title:string,lines:string[]}
 type Log={file:string,title:string,modified:number,entries:Entry[]}
@@ -11,6 +12,50 @@ function Label({children,c=white,n=14,b=false}:any){
   return <Text selectable style={{color:c,fontSize:n,lineHeight:n+7,fontWeight:b?'700':'400'}}>{children}</Text>
 }
 const row={flexDirection:'row' as const,alignItems:'center' as const,gap:8}
+
+function isObservatory(idOrTitle:string){
+  return /^O\d+(?: · |$)/.test(idOrTitle)
+}
+
+function RequirementList({data}:{data:Log}){
+  const [expanded,toggle]=useState('')
+  const {items,warnings}=requirements(data.entries)
+  if(!items.length&&!warnings.length)return null
+  return <>
+    <Label n={17} b>요구별 대조</Label>
+    {items.some(item=>isObservatory(item.id))&&
+      <Label c={muted} n={13}>O 번호는 관측소 개선에 대한 판정입니다. 게임 검증 결과는 6단계에서 확인하세요.</Label>}
+    {warnings.map((msg,i)=><Label key={i} c={amber}>기록 오류 · {msg}</Label>)}
+    {items.map(({id,title,status,plan,report,audit,errors})=>{
+      const show=expanded===id
+      const color=status==='통과'?mint:['오류','위반','불일치'].includes(status)?'#ffaba6':amber
+      return <View key={id} style={{backgroundColor:'#112732',borderRadius:10,paddingHorizontal:12}}>
+        <Pressable accessibilityRole="button" accessibilityState={{expanded:show}}
+          style={{gap:4,paddingVertical:12}} onPress={()=>toggle(show?'':id)}>
+          <View style={row}>
+            <Label b c={mint}>{id}</Label>
+            <View style={{flex:1}}><Label b c={color}>{status}</Label></View>
+            <Label c={muted}>{show?'−':'＋'}</Label>
+          </View>
+          <Label b>{title}</Label>
+        </Pressable>
+        {show&&<View style={{gap:7,paddingBottom:14}}>
+          {errors.map((msg,i)=><Label key={i} c={color}>{msg}</Label>)}
+          <Label c={mint} b>기획 원문</Label>
+          {plan.lines.map((line,i)=><Label key={i}>{line}</Label>)}
+          {[report,audit].map((entry,i)=>
+            <View key={i} style={{borderTopWidth:1,borderTopColor:'#36515b',paddingTop:8,gap:6}}>
+              <Label c={mint} b>{i?'기획 감사':'자기보고'}{entry&&` · ${entry.version} · ${entry.verdict}`}</Label>
+              {entry?entry.lines.map((line,j)=><Label key={j}>{line}</Label>):
+                <Label c={muted}>{i&&report?`${report.version} 감사 대기`:'아직 유효한 기록이 없습니다.'}</Label>}
+            </View>)}
+        </View>}
+      </View>
+    })}
+    <Label n={17} b>7단계 이력</Label>
+  </>
+}
+
 export function useCycle(active:boolean,refresh:number){
   const call=useRpc(cycle),fn=useRef(call)
   fn.current=call
@@ -47,7 +92,7 @@ export function Cycle({log,detail,open,play}:{
       <View style={{flex:1}}/><Label n={12} c={muted}>{new Date(data.modified).toLocaleTimeString()}</Label></View>
     <Label b n={21}>{data.title}</Label>
     {!!error&&<Label c={amber}>{error}</Label>}
-    <Label c={mint} b>{steps[last.step-1]} · {last.state}</Label>
+    <Label c={mint} b>{isObservatory(last.title)?'관측소 개선':steps[last.step-1]} · {last.state}</Label>
     <Label b n={16}>{last.title}</Label>
     <Label>{last.lines[0]}</Label>
     {play&&<Pressable accessibilityRole="button" onPress={play} style={{padding:13,borderRadius:10,backgroundColor:mint}}>
@@ -55,6 +100,7 @@ export function Cycle({log,detail,open,play}:{
     {!detail?<Pressable accessibilityRole="button" onPress={open} style={{paddingVertical:10}}>
       <Label b c={mint}>개발 7단계와 근거 보기   →</Label></Pressable>:<>
       <Label n={12} c={muted}>PC 과제 기록 · 12초마다 갱신 · 눌러서 이력 열기</Label>
+      <RequirementList data={data}/>
       {steps.map((name,i)=>{
         const group=data.entries.filter(e=>e.step===i+1).reverse(),current=group[0]
         const show=(expanded??last.step)===i+1
@@ -66,6 +112,7 @@ export function Cycle({log,detail,open,play}:{
           </Pressable>
           {show&&!current&&<Label c={muted}>아직 관측 기록이 없습니다.</Label>}
           {show&&group.map((e,j)=><View key={j} style={{gap:7,paddingBottom:14}}>
+            <Label c={muted} n={12}>{isObservatory(e.title)?'관측소 개선 · ':''}{e.state}</Label>
             <Label c={mint} b>{e.title}</Label>
             {e.lines.map((s,k)=><Label key={k}>{s}</Label>)}
           </View>)}
