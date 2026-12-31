@@ -1,0 +1,2 @@
+[{"distance":2.9,"op":"wait","physicalGapCm":-45,"reportedGapCm":-45,"expectedRodInRange":true,"graspedRod":true},{"distance":2.9,"op":"release","physicalGapCm":-45,"reportedGapCm":135,"expectedRodInRange":true,"graspedRod":false}]
+[{"distance":3.36,"op":"wait","physicalGapCm":1,"reportedGapCm":1,"expectedRodInRange":false,"graspedRod":false},{"distance":3.36,"op":"release","physicalGapCm":1,"reportedGapCm":181,"expectedRodInRange":false,"graspedRod":false}]
