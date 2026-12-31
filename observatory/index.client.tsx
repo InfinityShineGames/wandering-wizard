@@ -1,0 +1,152 @@
+import {Reach} from './client/Reach'
+import {Cycle,useCycle} from './client/Cycle'
+import {useDropLab} from './client/Drop'
+import {useEffect,useRef,useState} from 'react'
+import {Pressable,ScrollView,Text,TextInput,View} from 'react-native'
+import {useRpc,type PluginClientContext} from '@getpaseo/plugin/client'
+import {world} from './shared/world'
+
+import type {Data} from "./shared/types"
+const mint='#75e2c5',ink='#edf4f6',muted='#a5b7c8',amber='#ffc377'
+const tabs=['홈','개발','세계','실험','평가']
+const titles=['진행 중인 과제','개발 이력','주민의 하루','시험 찾아보기','검증 현황']
+const card={backgroundColor:'#182533',padding:15,borderRadius:15,gap:9}
+const field={backgroundColor:'#23364a',padding:12,borderRadius:10}
+function T({children,c=ink,n=15,b=false}:{children:any,c?:string,n?:number,b?:boolean}){
+  return <Text style={{color:c,fontSize:n,lineHeight:n+7,fontWeight:b?'700':'400'}}>{children}</Text>
+}
+function Button({label,press,active=false}:{label:string,press:()=>void,active?:boolean}){
+  return <Pressable accessibilityRole="button" onPress={press} style={{...field,backgroundColor:active?'#18483f':'#23364a'}}>
+    <T c={active?mint:ink} n={14} b>{label}</T>
+  </Pressable>
+}
+function Observatory(){
+  const lab=useDropLab()
+  const [showScene,scene]=useState(false)
+  const call=useRpc(world)
+  const [data,setData]=useState<Data|null>(null)
+  const [busy,setBusy]=useState(false)
+  const lock=useRef(false)
+  const [error,setError]=useState('')
+  const [tab,go]=useState(0)
+  const [revision,bump]=useState(0)
+  const log=useCycle(tab===0||tab===1||tab===4,revision)
+  const [at,select]=useState('')
+  const [query,search]=useState('')
+  const [opened,open]=useState('')
+  const [limit,more]=useState(12)
+  async function refresh(){
+    if(lock.current)return
+    bump(v=>v+1)
+    lock.current=true
+    setBusy(true)
+    setError('')
+    try {setData(JSON.parse(await call({})))}
+    catch {setError('WW 기록을 읽지 못했어요. PC의 저장소와 Paseo 연결을 확인하고 새로고침해 주세요.')}
+    finally {lock.current=false;setBusy(false)}
+  }
+  useEffect(()=>{void refresh()},[])
+  const latest=data?.days[0]
+  const i=Math.max(0,data?.days.findIndex(d=>d.at===at)??0)
+  const day=data?.days[i]
+  const noted=latest?.yards.find(y=>y.notes.length)
+  const q=query.trim().toLowerCase()
+  const items=data?.tests.filter(t=>t.file.includes(q)||t.names.some(s=>s.toLowerCase().includes(q)))??[]
+  function find(s:string){search(s);open('');more(12)}
+  return <View style={{flex:1,backgroundColor:'#0e1722'}}>
+    <View style={{paddingHorizontal:16,paddingVertical:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+      <View style={{flex:1}}>
+        <T c={mint} n={13} b>WW   /   세계 관측소</T>
+        <T c={muted} n={12}>기존 mage/engine · {data?.head??'연결 중'}{data?.dirty?' + 작업 중':''}</T>
+      </View>
+      <Button label={busy?'조회 중':'새로고침'} press={refresh}/>
+    </View>
+    {showScene&&<Reach close={()=>scene(false)}/>}
+    <ScrollView key={tab} style={{flex:1}} contentContainerStyle={{padding:16,gap:13,paddingBottom:36}} keyboardShouldPersistTaps="handled">
+      <T n={23} b>{titles[tab]}</T>
+      {(tab===0||tab===1||tab===4)&&<Cycle key={log.data?.file} log={log} detail={tab===1} play={log.data?.file==="001.md"?()=>scene(true):undefined} open={()=>go(1)}/>}
+      {tab===0&&<T n={19} b>기존 엔진 · 낙하 실험</T>}
+      {tab===0&&lab}
+      {tab===0&&<T n={19} b>관측 기록</T>}
+      {!!error&&<T c={amber}>{error}{data?' 마지막 조회 결과를 표시합니다.':''}</T>}
+      {data&&tab===0&&<>
+        <Pressable style={{...card,backgroundColor:'#143431'}} onPress={()=>{select('');go(2)}}>
+          <T c={mint} n={13} b>주민의 하루   /   {latest?.at??'기록 없음'}</T>
+          {latest&&<T n={13} c={muted}>{latest.when} · 저장된 관측</T>}
+          <T n={18} b>{noted?.name??'마당별 기록'}</T>
+          {noted&&<T>{noted.notes[0]}</T>}
+          <T n={13} c={muted}>도구가 남긴 요약이에요. 현재 판의 동작은 별도 확인이 필요해요.</T>
+          <T c={mint} b>마당별 기록 보기  →</T>
+        </Pressable>
+        <View style={{flexDirection:'row',gap:10}}>
+          {[[data.days.length,'하루 기록',2],[data.tests.length,'시험 파일',3]].map(([count,name,to])=>
+            <Pressable key={name} style={{...card,flex:1}} onPress={()=>go(Number(to))}>
+              <T n={25} b>{count}</T><T c={muted} n={13}>{name}  →</T>
+            </Pressable>)}
+        </View>
+        <Pressable style={card} onPress={()=>go(1)}><T c={mint} n={13} b>최근 엔진 변경  →</T><T>{data.changes[0]}</T></Pressable>
+        <Button label="솥 낙하 시험 찾기  →" press={()=>{find('질그릇');go(3)}}/>
+      </>}
+      {data&&tab===1&&<>
+        <T c={muted}>mage/engine · 최근 커밋</T>
+        {data.changes.map(s=><View style={card} key={s}><T>{s}</T></View>)}
+        <T n={18} b>최근 법칙 기록</T>
+        {data.laws.map(l=><View key={l.id} style={card}><T c={mint} n={13}>#{l.id} · {l.at}</T><T>{l.law}</T>{!!l.where&&<T n={12} c={muted}>{l.where}</T>}</View>)}
+      </>}
+      {tab===2&&data&&(day?<>
+        <View style={card}>
+          <T c={mint} b>{day.when} · {day.at}</T>
+          <T c={muted} n={13}>저장된 요약 · 최신순 {i+1} / {data.days.length}</T>
+          <View style={{flexDirection:'row',gap:8}}>
+            {i+1<data.days.length&&<Button label="← 이전 기록" press={()=>select(data.days[i+1].at)}/>}
+            {i>0&&<Button label="다음 기록 →" press={()=>select(data.days[i-1].at)}/>}
+          </View>
+        </View>
+        {day.yards.map(y=><View style={card} key={y.name}>
+          <T n={18} b>{y.name}</T>
+          <T c={muted}>{y.lived??'–'}시간 · 판단 {y.picks??'–'}건</T>
+          <T c={y.strange?amber:mint}>검토 표시 {y.strange??'–'}건</T>
+          {y.notes.map((s,j)=><T key={j}>{s}</T>)}
+        </View>)}
+        <T c={muted} n={13}>mage/docs/life.json · 검토 표시는 오류 확정이 아닙니다. 장면 재생은 아직 연결되지 않았어요.</T>
+      </>:<T>마당별 기록이 없습니다.</T>)}
+      {tab===3&&data&&<>
+        <Button label="낙하 실험 열기  →" press={()=>go(0)}/>
+        <TextInput value={query} onChangeText={find} placeholder="시험 이름 또는 파일명" placeholderTextColor={muted} style={{...field,color:ink,fontSize:16}}/>
+        <View style={{flexDirection:'row',gap:7,flexWrap:'wrap'}}>
+          {['전체','질그릇','들보','받침'].map(s=><Button key={s} active={(query||'전체')===s} label={s} press={()=>find(s==='전체'?'':s)}/>)}
+        </View>
+        <T c={muted} n={13}>{items.length}개 파일 · 고정된 시험 제목만 검색해요. 실행과 조건 변경은 준비 중이에요.</T>
+        {items.slice(0,limit).map(t=><Pressable style={card} key={t.file} onPress={()=>open(opened===t.file?'':t.file)}>
+          <T c={mint} b>{opened===t.file?'−':'+'}  {t.file}</T>
+          {opened===t.file?<><T c={muted} n={12}>mage/engine/test/{t.file}</T>
+          {t.names.map((s,j)=><T key={j} c={q&&s.toLowerCase().includes(q)?mint:ink}>{j+1}. {s}</T>)}
+          {!t.names.length&&<T>정적으로 읽을 수 있는 제목이 없습니다.</T>}</>:<T>{t.names.find(s=>s.toLowerCase().includes(q))??t.names[0]??'파일 위치 보기'}</T>}
+        </Pressable>)}
+        {items.length>limit&&<Button label="더 보기" press={()=>more(limit+12)}/>}
+      </>}
+      {tab===4&&data&&<>
+        <View style={card}><T c={amber} b>일반화 수행률 · 미측정</T>
+          <T>기존 mage의 일반화 점수입니다. 새 판의 평가는 위 과제 기록에서 확인하세요.</T>
+          <T c={muted}>시험 파일 수와 하루의 검토 표시는 일반화 점수에 포함하지 않아요.</T>
+        </View>
+        <T n={18} b>저장된 하루 비교</T>
+        <T c={muted} n={13}>마당별 판단 수와 검토 표시 수입니다. 판본마다 측정 방식이 다를 수 있어요.</T>
+        {data.days.map(d=><Pressable key={d.at} style={card} onPress={()=>{select(d.at);go(2)}}>
+          <T c={mint} b>{d.at} · {d.when}  →</T>
+          {d.yards.map(y=><T key={y.name} n={14}>{y.name} · 판단 {y.picks??'–'} / 검토 {y.strange??'–'}</T>)}
+        </Pressable>)}
+      </>}
+    </ScrollView>
+    <View style={{flexDirection:'row',backgroundColor:'#15212f'}}>
+      {tabs.map((s,j)=><Pressable accessibilityRole="tab" accessibilityState={{selected:j===tab}} key={s} onPress={()=>go(j)} style={{alignItems:'center',flex:1,paddingVertical:14,borderTopWidth:2,borderColor:j===tab?mint:'#253747'}}>
+        <T c={j===tab?mint:muted} b n={14}>{s}</T>
+      </Pressable>)}
+    </View>
+  </View>
+}
+export default function contribute(client:PluginClientContext){
+  client.addWorkspacePanel({id:'ww',title:'WW 관측소',icon:'MonitorPlay',context:'workspace',Component:Observatory})
+  client.addCommandCenterItem({id:'open-ww',title:'WW 관측소 열기',icon:'MonitorPlay',context:'workspace',onSelect({openPanel}){openPanel('ww')}})
+  return ()=>{}
+}

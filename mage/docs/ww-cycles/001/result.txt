@@ -1,0 +1,26 @@
+
+판본 before
+SHA256 {"world":"e68e131f92e384caf227d81adbfad6d7882fe8557f8778eac7eed6c4d91dd689","reach":null}
+공통 물리 모듈 ["HZ","limit","mass","simulate","validate"]
+1·2·3·4 지원불가 · 상자 운동만 가능. 손, 잡기, 도구 조작 없음
+신규 0/2 통과 (지원불가 2, 미확인 0) · 공개 중복 0/2 통과 (지원불가 2)
+
+판본 candidate
+SHA256 {"world":"e68e131f92e384caf227d81adbfad6d7882fe8557f8778eac7eed6c4d91dd689","reach":"e937a24b4fa317ce70c454c4badf2cb1d3823ca0ae32e0d81c07b1a4d9b4256f"}
+공통 물리 모듈 ["HZ","limit","mass","simulate","validate"]
+1 맨손 {"tick":72,"a":[-0.5,0],"b":[1.6,0],"hand":[0.3,0],"end":null,"held":null,"other":null,"bars":[[-0.92,0.32,-1.42,0.32],[-0.9,-0.42,-2,-0.42],[-0.36,-0.68,-2.16,-0.68]],"gap":0.55,"load":0,"force":0,"slip":false,"reason":"상대 손까지 닿지 않음","gripAt":null,"brace":508.55,"angle":0}
+1 길이 0.5 {"tick":144,"a":[-0.5,0],"b":[1.6,0],"hand":[0.3,0],"end":null,"held":0,"other":null,"bars":[[0.3,0,0.8,0],[-0.9,-0.42,-2,-0.42],[-0.36,-0.68,-2.16,-0.68]],"gap":0.05,"load":0,"force":0,"slip":false,"reason":"상대 손까지 닿지 않음","gripAt":0,"brace":508.55,"angle":0}
+1 길이 0.85 {"tick":144,"a":[-0.5,0],"b":[1.6,0],"hand":[0.3,0],"end":[1.15,0],"held":0,"other":0,"bars":[[0.3,0,1.15,0],[-0.9,-0.42,-2,-0.42],[-0.36,-0.68,-2.16,-0.68]],"gap":-0.3,"load":0,"force":0,"slip":false,"reason":"상대가 잡음","gripAt":0,"brace":508.55,"angle":0}
+1 공개 중복 진단 통과
+2 신규 지원불가 · 단일 선분만 존재. 굽은 끝과 물건 간 걸림을 표현할 수 없음
+2 보조 물건 목록 [{"name":"나뭇가지","kg":1.543,"length":0.85},{"name":"널빤지","kg":9.504,"length":1.1},{"name":"쇠막대","kg":50.544,"length":1.8}]
+2 보조 직선 널빤지와 가지 {"ready":{"tick":360,"a":[-0.5,0],"b":[3.5,0],"hand":[0.3,0],"end":null,"held":1,"other":null,"bars":[[1.193,0,2.043,0],[0.3,0,1.4,0],[-0.36,-0.68,-2.16,-0.68]],"gap":1.35,"load":0,"force":0,"slip":false,"reason":"상대 손까지 닿지 않음","gripAt":0,"brace":508.55,"angle":0},"wait":{"tick":432,"a":[-0.5,0],"b":[3.5,0],"hand":[0.3,0],"end":null,"held":1,"other":null,"bars":[[1.217,0,2.067,0],[0.3,0,1.4,0],[-0.36,-0.68,-2.16,-0.68]],"gap":1.35,"load":0,"force":0,"slip":false,"reason":"대기","gripAt":0,"brace":508.55,"angle":0},"draw":{"tick":432,"a":[-1.192,0],"b":[3.5,0],"hand":[-0.642,0],"end":null,"held":1,"other":null,"bars":[[1.217,0,2.067,0],[-0.642,0,0.458,0],[-0.36,-0.68,-2.16,-0.68]],"gap":2.292,"load":0,"force":0,"slip":false,"reason":"당김","gripAt":0,"brace":508.55,"angle":0},"deltaX":0}
+3 잡는 좌표 0 {"tick":216,"a":[-0.5,0],"b":[1.85,0],"hand":[0.3,0],"end":[1.4,0],"held":1,"other":1,"bars":[[-0.92,0.32,-2.72,0.32],[0.3,0,1.4,0],[-0.36,-0.68,-2.16,-0.68]],"gap":-0.3,"load":0,"force":0,"slip":false,"reason":"상대가 잡음","gripAt":0,"brace":508.55,"angle":0}
+3 잡는 좌표 0.5 {"tick":216,"a":[-0.5,0],"b":[1.85,0],"hand":[0.3,0],"end":null,"held":1,"other":null,"bars":[[-0.92,0.32,-2.72,0.32],[-0.25,0,0.85,0],[-0.36,-0.68,-2.16,-0.68]],"gap":0.25,"load":0,"force":0,"slip":false,"reason":"상대 손까지 닿지 않음","gripAt":0.5,"brace":508.55,"angle":0}
+3 공개 중복 진단 통과
+4 신규 지원불가 · 줄, 한쪽을 쥔 투척, 상대 초기 이동, 떨어진 물체 잡기가 없음
+4 보조 직선 막대 aim {"tipGap":0.2,"s":{"tick":144,"a":[-0.5,0],"b":[3.05,0],"hand":[0.3,0],"end":null,"held":0,"other":null,"bars":[[0.3,0,2.1,0],[-0.9,-0.42,-2,-0.42],[-0.36,-0.68,-2.16,-0.68]],"gap":0.2,"load":0,"force":0,"slip":false,"reason":"상대 손까지 닿지 않음","gripAt":0,"brace":508.55,"angle":0}}
+4 보조 직선 막대 throw {"tipGap":-0.09,"s":{"tick":216,"a":[-0.5,0],"b":[3.05,0],"hand":[0.3,0],"end":null,"held":null,"other":null,"bars":[[0.59,0,2.39,0],[-0.9,-0.42,-2,-0.42],[-0.36,-0.68,-2.16,-0.68]],"gap":2,"load":0,"force":0,"slip":false,"reason":"던짐","gripAt":null,"brace":508.55,"angle":0}}
+4 보조 직선 막대 other {"tipGap":-0.188,"s":{"tick":288,"a":[-0.5,0],"b":[3.05,0],"hand":[0.3,0],"end":null,"held":null,"other":null,"bars":[[0.688,0,2.488,0],[-0.9,-0.42,-2,-0.42],[-0.36,-0.68,-2.16,-0.68]],"gap":2,"load":0,"force":0,"slip":false,"reason":"상대 손까지 닿지 않음","gripAt":null,"brace":508.55,"angle":0}}
+4 보조 직선 막대 pull {"tipGap":-0.222,"s":{"tick":360,"a":[-1.192,0],"b":[3.05,0],"hand":[-0.642,0],"end":null,"held":null,"other":null,"bars":[[0.722,0,2.522,0],[-0.9,-0.42,-2,-0.42],[-0.36,-0.68,-2.16,-0.68]],"gap":2.942,"load":0,"force":0,"slip":false,"reason":"당김","gripAt":null,"brace":508.55,"angle":0}}
+신규 0/2 통과 (지원불가 2, 미확인 0) · 공개 중복 2/2 통과

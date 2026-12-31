@@ -1,0 +1,35 @@
+{ v: 1, dx: 0.4999999999999982 }
+{ v: -1, dx: 0 }
+{
+  config: {},
+  joined: 144,
+  force: 181,
+  dropped: null,
+  slip: null,
+  position216: [ 2.297, 0 ]
+}
+{
+  config: { respond: false },
+  joined: null,
+  force: null,
+  dropped: null,
+  slip: null,
+  position216: [ 2.4, 0 ]
+}
+{
+  config: { grip: 60 },
+  joined: 144,
+  force: null,
+  dropped: 181,
+  slip: null,
+  position216: [ 2.4, 0 ]
+}
+{
+  config: { friction: 0.06 },
+  joined: 144,
+  force: 260,
+  dropped: null,
+  slip: 260,
+  position216: [ 2.4, 0 ]
+}
+{ p50: 1.1166979999999853, p95: 1.5302969999999902 }
