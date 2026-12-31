@@ -3,13 +3,16 @@ import {homedir} from 'node:os'
 import {join} from 'node:path'
 
 const cycleRoot=join(homedir(),'wandering-wizard','mage/docs/ww-cycles')
-const cycleName=/^\d{3}\.md$/
+const cycleName=/^\d{3}(?:-v[1-9]\d*)?\.md$/
+const isCurrent=name=>/^\d{3}\.md$/.test(name)
+const byNumber=new Intl.Collator('en',{numeric:true})
 
 function filesIn(dir) {
   try {
     if(!lstatSync(dir).isDirectory())throw Error('과제 폴더 확인 필요')
     return readdirSync(dir,{withFileTypes:true})
-      .filter(f=>f.isFile() && cycleName.test(f.name)).map(f=>f.name).sort().reverse()
+      .filter(f=>f.isFile() && cycleName.test(f.name)).map(f=>f.name)
+      .sort((a,b)=>Number(isCurrent(b))-Number(isCurrent(a)) || byNumber.compare(b,a))
   } catch(e) { if(e.code==='ENOENT')return []; throw e }
 }
 
@@ -41,7 +44,7 @@ function parseCycle(file,stat,source) {
 }
 
 export function readCycle(dir=cycleRoot) {
-  const [file]=filesIn(dir)
+  const file=filesIn(dir).find(isCurrent)
   return file ? readRecord(dir,file) : null
 }
 
@@ -52,7 +55,7 @@ export function readProject(project='engine',file=undefined,root=cycleRoot) {
   let files
   try { files=filesIn(dir) }
   catch { return {project,cycles:[],log:null,error:'과제 목록을 읽을 수 없습니다.'} }
-  const selected=file ?? files[0]
+  const selected=file ?? files.find(isCurrent)
   let log=null, error
   if(selected && !files.includes(selected))error='선택한 과제가 없습니다.'
   const cycles=files.map(name=>{

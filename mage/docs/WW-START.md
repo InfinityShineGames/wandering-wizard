@@ -1,6 +1,6 @@
 # WW 새 개발 방식 시작하기
 
-2027-01-01 · WW는 [저장소 규약](../../AGENTS.md)에 따라 [7번 스킬](../../.agents/skills/ww-method-7/SKILL.md)을 기본으로 사용한다. 기존 엔진은 보관·비교용으로 두고 새 엔진은 `first-world/`에서 독립적으로 개발한다.
+2027-01-01 · WW는 [저장소 규약](../../AGENTS.md)에 따라 [7번 스킬](../../.agents/skills/ww-method-7/SKILL.md)을 기본으로 사용한다. 기존 mage와 WW 엔진 001 첫 판은 비교용으로 보존했다. 재기획을 위해 첫 판의 실행 코드와 Paseo의 첫 세계 연결을 제거했다.
 
 [7번에서 확장한 개발 방법론](WW-METHOD.md)에서 개발 중 무엇을 실행하고 휴대폰에서 어떻게 확인할지 살펴본다.
 
@@ -53,7 +53,7 @@ Paseo에서 **WW 관측소 열기**를 누르고 상단에서 프로젝트를 �
 
 단계 번호는 1 장면과 일반화, 2 변경 전 비교, 3 설계·구현·중간 검증, 4 직접 플레이, 5 동결, 6 독립 평가, 7 관측과 다음 결정이다. 관측소와 개발 방법론의 1단계는 요청과 기획, 4단계는 직접 확인으로 표시한다. 같은 단계의 여러 기록을 유지한다. 가장 최근 기록의 제목과 본문 첫 줄이 과제 상단에 보인다. 상태는 작성자가 확인한 범위로 적는다. 터미널을 자동으로 감시하지 않는다. 독립 시험 문제는 채점 전까지 노출하지 않는다.
 
-**사용자가 구현 도중 함께 본다.** [역할별 절차](WW-METHOD.md#일반화한-요구를-구현할-때마다)를 따른다. 아래는 WW 엔진 001 회고를 소재로 만든 **작성 예시**다. 실제 WW 엔진 001의 R1~R3은 사후 점검이다.
+**사용자가 구현 도중 함께 본다.** [역할별 절차](WW-METHOD.md#일반화한-요구를-구현할-때마다)를 따른다. 아래는 WW 엔진 001 회고를 소재로 만든 **작성 예시**다. [첫 판의 R1~R3](ww-cycles/001-v1.md)은 사후 점검이다. 현재판의 요구 번호와 별도로 본다.
 
 ```md
 ## 1 | 기획 | R1 · 손이 닿는 물체 잡기
@@ -62,7 +62,7 @@ Paseo에서 **WW 관측소 열기**를 누르고 상단에서 프로젝트를 �
 
 ## 3 | 자기보고 | R1 · v1 · 부분
 내가 든 막대는 잡는다. 놓인 막대까지 검사하는지 아직 확인하지 못했다.
-근거 — first-world/shared/reach.mjs의 reach()와 connect()가 내 손과 내가 든 물체를 검사한다.
+근거 — 첫 판 압축본 안의 first-world/shared/reach.mjs의 reach()와 connect()가 내 손과 내가 든 물체를 검사한다.
 
 ## 3 | 기획 감사 | R1 · v1 · 위반
 막대 끝이 팔 범위 안쪽 45cm로 같은데, 내가 놓은 쪽에서만 막대를 검사하지 않는다. 후보 선택부터 수정이 필요하다.
@@ -78,4 +78,16 @@ Paseo에서 **WW 관측소 열기**를 누르고 상단에서 프로젝트를 �
 node --input-type=module -e 'import {readProject} from "./observatory/server/cycle.mjs"; import {requirements} from "./observatory/shared/requirements.mjs"; const {items,warnings}=requirements(readProject("observatory","002.md").log.entries); console.table(items.map(({id,title,status})=>({id,title,status}))); console.log(warnings)'
 ```
 
-과제별 직접 실행 화면은 따로 연결한다. WW 엔진 001은 [Reach](../../observatory/client/Reach.tsx)에서 입력을 보내고 [PC 실행기](../../first-world/run-reach.mjs)가 계산한다. 과제 파일 크기 제한은 128 KiB다. 동결본, 재현 스크립트, 시험 결과는 번호가 같은 하위 디렉터리에 두고 본문에서 경로를 안내한다.
+같은 과제를 처음부터 다시 기획할 때 이전 기록은 `NNN-v1.md`, `NNN-v2.md` 순으로 보존한다. 제목에 보관 판본을 표시한다. 기본 목록은 현재 `NNN.md`를 우선하고 보관본은 직접 선택해야 열린다. 다른 판본의 판정은 승계하지 않는다. 파일 크기 제한은 128 KiB다.
+
+### WW 엔진 001 첫 판 재현
+
+첫 판의 실험 자료는 `ww-cycles/001/`에 남아 있다. 새 결과와 섞이지 않게 보존한다. 첫 판의 명령은 아래처럼 임시 폴더에서 재현한다. 이전 실행 코드를 작업 트리에 다시 풀지 않는다.
+
+```sh
+archive=mage/docs/ww-cycles/001
+target=$(mktemp -d)
+sha256sum -c "$archive/candidate.sha256" && tar -xzf "$archive/candidate.tar.gz" -C "$target" first-world/
+node "$archive/grip-probe.mjs" "$target"
+node "$archive/observation.mjs" "$target"
+```

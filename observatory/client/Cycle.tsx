@@ -58,6 +58,7 @@ export function useCycle(project:Project,active:boolean,refresh:number){
   fn.current=call
   const [files,choose]=useState<Partial<Record<Project,string>>>({})
   const file=files[project]
+  const selection=(list:Response['cycles'])=>file??list.find(item=>/^\d{3}\.md$/.test(item.file))?.file
   const [result,save]=useState<(Response & {requested?:string})|null>(null)
   useEffect(()=>{
     if(!active)return
@@ -67,7 +68,7 @@ export function useCycle(project:Project,active:boolean,refresh:number){
       busy=true
       try{
         const next:Response=JSON.parse(await fn.current({project,file}))
-        if(next.project!==project || (next.log&&next.log.file!==(file??next.cycles[0]?.file)))throw Error()
+        if(next.project!==project || (next.log&&next.log.file!==selection(next.cycles)))throw Error()
         if(live)save({...next,requested:file})
       }catch{
         if(live)save(old=>{
@@ -85,8 +86,9 @@ export function useCycle(project:Project,active:boolean,refresh:number){
   const list=result?.project===project?result.cycles:[]
   const current=result?.project===project&&result.requested===file?result:null
   const data=current?.log
-  const error=current?.error||(current&&!data?'아직 과제 기록이 없습니다.':'')
-  const selected=file??list[0]?.file
+  const selected=selection(list)
+  const error=current?.error||(current&&!data?
+    (list.length&&!selected?'보관한 기록을 선택해 주세요.':'아직 과제 기록이 없습니다.'):'')
   function select(next:string){choose(prev=>({...prev,[project]:next}))}
   return {project,list,selected,select,data,error}
 }
@@ -107,8 +109,8 @@ export function CyclePicker({log}:{log:ReturnType<typeof useCycle>}){
   </View>
 }
 
-export function Cycle({log,detail,open,play}:{
-  log:ReturnType<typeof useCycle>,detail:boolean,open:()=>void,play?:()=>void
+export function Cycle({log,detail,open}:{
+  log:ReturnType<typeof useCycle>,detail:boolean,open:()=>void
 }){
   const [expanded,toggle]=useState<number|null>(null)
   const {project,data,error}=log
@@ -116,15 +118,13 @@ export function Cycle({log,detail,open,play}:{
   const engine=project==='engine',steps=engine?gameSteps:workSteps
   const last=data.entries[data.entries.length-1]
   return <View style={{padding:15,gap:10,borderRadius:16,backgroundColor:'#143437'}}>
-    <View style={row}><View style={{flex:1}}><Label c={mint} b n={12}>{engine?'FIRST WORLD':projectNames[project]}   /   개발 기록</Label></View>
+    <View style={row}><View style={{flex:1}}><Label c={mint} b n={12}>{projectNames[project]}   /   개발 기록</Label></View>
       <Label n={12} c={muted}>{new Date(data.modified).toLocaleTimeString()}</Label></View>
     <Label b n={21}>{data.title}</Label>
     {!!error&&<Label c={amber}>{error}</Label>}
     <Label c={mint} b>{steps[last.step-1]} · {last.state}</Label>
     <Label b n={16}>{last.title}</Label>
     <Label>{last.lines[0]}</Label>
-    {play&&<Pressable accessibilityRole="button" onPress={play} style={{padding:13,borderRadius:10,backgroundColor:mint}}>
-      <Label b c="#0b2b2a">직접 해보기   →</Label></Pressable>}
     {!detail?<Pressable accessibilityRole="button" onPress={open} style={{paddingVertical:10}}>
       <Label b c={mint}>개발 7단계와 근거 보기   →</Label></Pressable>:<>
       <Label n={12} c={muted}>PC 과제 기록 · 12초마다 갱신 · 눌러서 이력 열기</Label>

@@ -1,4 +1,3 @@
-import {Reach} from './client/Reach'
 import {Cycle,CyclePicker,projectNames,useCycle} from './client/Cycle'
 import type {Project} from './shared/cycle'
 import {useDropLab} from './client/Drop'
@@ -23,7 +22,6 @@ function Button({label,press,active=false}:{label:string,press:()=>void,active?:
 }
 function Observatory(){
   const lab=useDropLab()
-  const [showScene,scene]=useState(false)
   const call=useRpc(world)
   const [data,setData]=useState<Data|null>(null)
   const [busy,setBusy]=useState(false)
@@ -63,7 +61,7 @@ function Observatory(){
       {(Object.keys(projectNames) as Project[]).map(id=>{
         const on=project===id
         return <Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}}
-          onPress={()=>{if(!on){scene(false);switchProject(id);go(0)}}}
+          onPress={()=>{if(!on){switchProject(id);go(0)}}}
           style={{flex:1,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:10,backgroundColor:on?mint:'#23364a'}}>
           <T b n={14} c={on?'#0b2b2a':ink}>{projectNames[id]}</T>
         </Pressable>
@@ -76,11 +74,10 @@ function Observatory(){
       </View>
       <Button label={engine&&busy?'조회 중':'새로고침'} press={refresh}/>
     </View>
-    {engine&&showScene&&log.data?.file==='001.md'&&<Reach close={()=>scene(false)}/>}
     <ScrollView key={project+tab} style={{flex:1}} contentContainerStyle={{padding:16,gap:13,paddingBottom:36}} keyboardShouldPersistTaps="handled">
       <T n={23} b>{titles[tab]}</T>
       {showCycle&&<CyclePicker log={log}/>}
-      {showCycle&&<Cycle key={log.data?.file} log={log} detail={tab===1} play={engine&&log.data?.file==="001.md"?()=>scene(true):undefined} open={()=>go(1)}/>}
+      {showCycle&&<Cycle key={log.data?.file} log={log} detail={tab===1} open={()=>go(1)}/>}
       {tab===0&&<T n={19} b>기존 엔진 · 낙하 실험</T>}
       {tab===0&&lab}
       {tab===0&&<T n={19} b>관측 기록</T>}

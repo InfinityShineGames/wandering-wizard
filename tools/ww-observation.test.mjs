@@ -4,7 +4,6 @@ import {mkdtempSync,writeFileSync,appendFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {readCycle} from '../observatory/server/cycle.mjs'
-import {play} from '../first-world/shared/reach.mjs'
 
 test('새 기록과 수정 내역을 재시작 없이 읽고, 번호가 가장 큰 과제를 연다',()=>{
   const dir=mkdtempSync(join(tmpdir(),'ww-log-'))
@@ -19,18 +18,4 @@ test('새 기록과 수정 내역을 재시작 없이 읽고, 번호가 가장 �
   assert.equal(readCycle(dir).file,'010.md')
   appendFileSync(join(dir,'010.md'),'\n## 9 | 미정 | 오류')
   assert.throws(()=>readCycle(dir),/단계/)
-})
-
-test('001의 간단 조작과 세부 0도·80cm의 결과를 동일 시각에 대조한다',()=>{
-  const steps=[{op:'lift',id:0,u:0},{op:'aim',x:1,y:0},{op:'pull',power:180}]
-  const direct=play({actions:steps})
-  const precise=play({actions:[steps[0],{op:'aim',x:Math.cos(0),y:Math.sin(0)},steps[2]]})
-  assert.deepEqual(precise,direct)
-  const ticks=direct.events.map(e=>e.tick)
-  assert.deepEqual(ticks,[1,144,181])
-  const alt=play({actions:steps,config:{respond:false},sampleTicks:ticks})
-  assert.equal(direct.events[2].force,180)
-  assert.equal(alt.samples.find(f=>f.tick===181).force,0)
-  assert.equal(direct.final.b[0],2.297)
-  assert.equal(alt.final.b[0],2.4)
 })
