@@ -1,0 +1,145 @@
+/* 시안 보관함의 두 지면. 제품 스타일과 독립적으로 비교한다. */
+* {box-sizing:border-box}
+body {
+  margin:0; background:#24292e; display:grid; align-items:start;
+  grid-template-columns:minmax(0,390px); gap:16px; justify-content:center;
+  font:15px/1.55 "Noto Sans KR",sans-serif; letter-spacing:-.025em;
+  word-break:keep-all; overflow-wrap:anywhere;
+}
+@media(min-width:820px){body{grid-template-columns:390px 390px;gap:32px;padding:20px 0 42px}}
+section {
+  --bg:#10161b; --surface:#1d262e; --rule:#354048; --text:#f3f6f8; --dim:#b2bfc8;
+  --primary:#d1fa68; --on-primary:#142108; --selected:#d1fa68; --tool:#d1fa68;
+  --pass:#74dfc0; --warning:#ffcb81; --fail:#ff9b97; --outline:#829098;
+}
+.paper {
+  --bg:#faf8ef; --surface:#ebe9dd; --rule:#cccac2; --text:#192b3c; --dim:#52606d;
+  --primary:#214abe; --on-primary:white; --selected:#214abe; --tool:#214abe;
+  --pass:#006654; --warning:#894405; --outline:#798497;
+}
+.caption,header,.picker,.row,.tabs,nav,.split {display:flex;align-items:center;justify-content:space-between}
+.caption {background:#24292e;color:#e8ecee;padding:9px 16px;font-size:13px}
+.caption small {color:#c6cfd7;font-size:12px}
+article {color:var(--text);background:var(--bg);min-height:844px;display:flex;flex-direction:column}
+main {margin:0 18px 22px}
+header {padding:6px 18px;border-bottom:1px solid var(--rule)}
+header strong,header span,.notice,.actions b,.row span,.eyebrow,.label,.link {
+  display:flex;align-items:center;gap:7px
+}
+.icon {width:18px;height:18px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+header strong {font-size:17px;min-height:44px}
+header strong .icon:first-child {width:27px;height:27px;color:var(--selected);margin-right:1px}
+header span {font-size:13px;min-height:44px;color:var(--dim)}
+.eyebrow {font-size:13px;font-weight:bold;margin-top:21px;gap:10px;color:var(--dim)}
+code {font:600 13px/1.5 ui-monospace,monospace;letter-spacing:0;color:var(--selected)}
+h1,h2,h3,h4,p {margin:0}
+h1 {margin:8px 0 10px;font-size:25px;line-height:1.35;letter-spacing:-.055em}
+h2 {font-size:19px;letter-spacing:-.04em}
+p {color:var(--dim)}
+h3 {margin:26px 0 5px;font-size:17px}
+h4 {font-size:14px}
+.river {
+  position:relative;background:url(landscape.png) center/cover;image-rendering:pixelated;
+  margin:18px 0 0;aspect-ratio:1.55;border-radius:12px;
+}
+.person,.origin {position:absolute;transform:translate(-50%,-50%);width:38px;height:38px}
+.person {background:url(observer.png) no-repeat center/contain}
+.first {left:13%;top:38%}
+.second {left:68%;top:78%}
+.pre,.origin {left:54%;top:49%}
+.origin {width:30px;height:30px;border:2px dashed white;border-radius:50%;background:#10161b55}
+.river b {
+  position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);
+  background:#10161b;color:white;border-radius:4px;padding:2px 7px;
+  font-size:12px;white-space:nowrap;line-height:1.45
+}
+.origin b {font-weight:400}
+.second b {background:var(--tool);color:var(--on-primary);bottom:calc(100% + 6px)}
+.second::after {content:"";position:absolute;inset:-2px;border:2px solid var(--tool);border-radius:10px;box-shadow:0 0 0 1px #10161b}
+.notice {margin:12px 0 14px;color:var(--warning);font-size:13px;font-weight:bold}
+.actions {display:grid;grid-template-columns:1.35fr 1fr;gap:10px}
+.actions b {justify-content:center;min-height:48px;background:var(--primary);color:var(--on-primary);border-radius:10px;gap:12px}
+.actions b+b {background:var(--surface);color:var(--text);border:1px solid var(--outline)}
+.row {min-height:46px;gap:8px;padding:8px 0}
+.row span,.label,.link {font-size:13px;font-weight:bold;color:var(--dim);flex:none}
+.row .ok,.ok {color:var(--pass)}
+.row .warn,.warn {color:var(--warning)}
+.small {font-size:14px}
+.small+.row,.line {margin-top:14px;border-top:1px solid var(--rule)}
+nav {border-top:1px solid var(--rule);padding:0 4px;margin-top:auto}
+nav span {min-height:64px;flex:1;color:var(--dim);display:grid;justify-items:center;align-content:center;gap:4px;font-size:12px}
+nav .icon {width:21px;height:21px}
+.active {font-weight:bold;color:var(--selected);box-shadow:inset 0 2px var(--selected)}
+/* 밝은 대조 지면 */
+.paper h1 {font-family:"Noto Sans KR",sans-serif}
+.paper h3 {border-top:2px solid var(--text);padding-top:16px}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.pair h4 {border-top:1px solid var(--text);padding:6px 0}
+.pair .river {margin:0;aspect-ratio:1.1;border-radius:2px}
+.pair .person {width:26px;height:26px}
+.pair .first b {left:-2px;transform:none}
+.pair .second b {box-shadow:0 0 0 1px white}
+.paper .actions b {border-radius:4px}
+@media(max-width:359px){
+  article {min-height:640px}
+  main {margin:0 14px 16px}
+  h1 {font-size:22px}
+  .eyebrow {margin-top:14px}
+  .person {width:30px;height:30px}
+  .pair .person {width:22px;height:22px}
+  .river b {padding:2px 4px}
+  .origin b {bottom:calc(100% + 3px)}
+  .pair .pre b {left:65%}
+  p {font-size:14px}
+}
+
+/* 근거와 판본 */
+.picker {min-height:48px;margin:4px 18px 0;font-weight:bold}
+.tabs {padding:0 14px;border-bottom:1px solid var(--rule);color:var(--dim)}
+.tabs>* {flex:1;text-align:center;padding:11px 0;font-size:14px;line-height:22px}
+.tabs b {color:var(--selected);box-shadow:inset 0 -2px currentColor}
+.row h3 {margin:0}
+.open,figure,.spec {padding:0 15px;background:var(--surface);border-radius:12px}
+.open {margin:4px 0}
+.open h4 {margin:16px 0 6px}
+.open h4 small {margin-left:5px;color:var(--dim);font-size:12px;font-weight:normal}
+.open h2 {font-size:17px}
+.trace {border-top:1px solid var(--rule);padding:1px 0 5px}
+.trace h4 {position:relative}
+.trace h4,.trace p {padding-left:16px}
+.trace h4::before {content:"";position:absolute;top:7px;left:0;width:7px;height:7px;background:var(--dim);border-radius:50%}
+.trace h4:nth-of-type(2)::before {background:var(--pass)}
+.link {color:var(--selected);min-height:44px}
+figure {margin:18px 0 6px;padding-block:14px}
+.plot {position:relative;padding:29px 0 3px}
+.fold {position:absolute;left:18.78%;height:100%;padding-left:7px;border-left:1px dashed var(--warning);font-size:12px;color:var(--warning);top:5px}
+.bar {display:flex;align-items:center;justify-content:space-between;font-family:monospace;font-size:15px;margin:3px 0 5px}
+.bar small {font:13px "Noto Sans KR",sans-serif}
+.rail {background:var(--dim);height:8px;margin-bottom:13px}
+.now {width:6.54%;background:var(--primary)}
+figcaption {font-size:12px;color:var(--dim)}
+
+
+/* 상태 비교 */
+.spec {margin:4px 0 8px;padding-top:15px}
+.spec p,aside p {margin:7px 0}
+aside {margin-top:24px;border-left:3px solid var(--warning);padding:15px 15px 0;background:var(--surface)}
+aside h4 {display:flex;align-items:center;gap:6px;color:var(--warning)}
+.row .fail {color:var(--fail)}
+h3.line {padding-top:16px}
+.sample {display:flex;align-items:center;justify-content:space-between;padding:7px 0}
+.sample h3,.sample h1 {margin:0}
+.sample small {color:var(--dim)}
+.swatches {display:grid;grid-template-columns:repeat(8,1fr);height:40px;margin:12px 0;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+
+
+code {font-family:ui-monospace,monospace,"Noto Sans KR"}
+.history {margin:24px 8px 20px}
+.history>div {border-left:1px solid var(--outline);padding:0 0 19px 20px}
+.history>div:last-child {border-color:transparent;padding-bottom:0}
+.history h4 {position:relative;margin-bottom:4px}
+.history h4::before {content:"";position:absolute;top:5px;left:-26px;border-radius:50%;height:9px;width:9px;background:var(--bg);border:1px solid currentColor}
+.history .link {margin-bottom:-6px}
+.path {display:block;color:var(--dim);font-weight:400;font-size:13px}
+.command {background:var(--surface);padding:14px 10px;margin-bottom:10px;border-radius:8px;color:var(--text)}
+.small+.actions {margin:16px 0 0}

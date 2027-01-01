@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>작업 추적 · 관측소 005</title>
+<link rel="stylesheet" href="board.css">
+</head>
+<body>
+<section class=""><div class="caption">A　요구에서 감사까지<small>정적 시안</small></div>
+<article><header><strong><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="5.5" transform="rotate(-38 12 12)"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/><path d="M7 3v4M5 5h4"/></svg>관측소 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></strong><span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7 M20 4v7h-7"/></svg>새로고침</span></header><div class="picker">004 · 이번 작업과 판정 근거 찾기 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div><div class="tabs"><b>이번 작업</b><span>전체 4</span><span>7단계 이력</span></div>
+<main>
+  <div class="eyebrow"><code>O4　v2</code> 홈에서 직접 해보기</div>
+  <h1>홈의 소개를 믿어도 될까?</h1>
+  <p>전에는 기록 사본의 제목을 바꿔도 홈에는 예전 문구가 남았어요. 어디서 달라졌을까요?</p>
+  <div class="history">
+    <div><h4>요구</h4><p>이번 변화와 한계를 보고 직접 해 본다.</p></div>
+    <div><h4>구현자 보고 · v1</h4><p>홈에 두 사람을 배치한 예시를 넣었다. 소개 문구는 화면에 고정돼 있었다.</p></div>
+    <div><h4>구현자 보고 · v2</h4><p>과제 기록에서 소개를 읽고, 이번 요구의 감사 판본과 대조했다.</p>
+    <b class="link"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M5 2h10l4 4v16H5zM9 11h6m-6 4h6"/></svg>파일과 시험 기록 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></b></div>
+    <div><h4 class="ok">기획 감사 · v2 통과</h4><p>새 보고가 오면 이전 소개가 사라졌다. 조회 실패에서도 숨겼다.</p></div>
+  </div>
+  <p class="small">004 기록 요약 · 소개 문구의 뜻까지 자동으로 검증할 수는 없어요.</p>
+</main></article></section>
+<section class=""><div class="caption">A　기록에서 새 실험으로 · 제안<small>정적 시안</small></div>
+<article><header><strong><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="5.5" transform="rotate(-38 12 12)"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/><path d="M7 3v4M5 5h4"/></svg>관측소 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></strong><span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7 M20 4v7h-7"/></svg>새로고침</span></header>
+<main>
+  <div class="eyebrow"><code>004　/　O4 v2</code> 파일과 시험 기록</div>
+  <h1>기록이 바뀌면 소개도 바뀔까?</h1>
+  <h3>판본 확인에 쓰는 파일</h3>
+  <div class="row"><b>소개와 감사의 판본 대조</b><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+  <code class="path">observatory/shared/showcase.mjs</code>
+  <div class="row"><b>조건을 바꾸는 시험</b><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+  <code class="path">tools/ww-showcase.test.mjs</code>
+  <div class="row"><b>실행 당시 미커밋 변경</b><span>기록 없음</span></div>
+  <div class="line row"><b>구현자가 남긴 명령</b><span class="ok">4건 통과</span></div>
+  <code class="path command">node tools/ww-showcase.test.mjs</code>
+  <p class="small">파일은 설계 기준판 6de4c941에서 확인했어요. 당시 시험과 같은 파일인지는 미확인이에요.</p>
+  <h3>한 조건 바꿔 보기</h3>
+  <div class="row"><b>001 사본에 새 보고 추가</b><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+  <p class="small">예상 결과　이전 소개 숨김<br>원본과 진행 중인 작업은 유지해요.</p>
+  <div class="actions"><b>사본에서 시험 <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></b><b>지시 초안</b></div>
+</main></article></section>
+</body>
+</html>
