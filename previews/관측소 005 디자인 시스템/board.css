@@ -12,10 +12,10 @@ section {
   --primary:#d1fa68; --on-primary:#142108; --selected:#d1fa68; --tool:#d1fa68;
   --pass:#74dfc0; --warning:#ffcb81; --fail:#ff9b97; --outline:#829098;
 }
-.paper {
+.paper, .light {
   --bg:#faf8ef; --surface:#ebe9dd; --rule:#cccac2; --text:#192b3c; --dim:#52606d;
   --primary:#214abe; --on-primary:white; --selected:#214abe; --tool:#214abe;
-  --pass:#006654; --warning:#894405; --outline:#798497;
+  --pass:#006654; --warning:#894405; --fail:#ad3245; --outline:#798497;
 }
 .caption,header,.picker,.row,.tabs,nav,.split {display:flex;align-items:center;justify-content:space-between}
 .caption {background:#24292e;color:#e8ecee;padding:9px 16px;font-size:13px}
@@ -70,6 +70,9 @@ nav {border-top:1px solid var(--rule);padding:0 4px;margin-top:auto}
 nav span {min-height:64px;flex:1;color:var(--dim);display:grid;justify-items:center;align-content:center;gap:4px;font-size:12px}
 nav .icon {width:21px;height:21px}
 .active {font-weight:bold;color:var(--selected);box-shadow:inset 0 2px var(--selected)}
+/* 강물 위에서 파란 선택 표시의 경계를 흰색으로 분리한다. */
+.light .second b {box-shadow:0 0 0 1px white}
+.light .second::after {box-shadow:0 0 0 2px white,inset 0 0 0 1px white}
 /* 밝은 대조 지면 */
 .paper h1 {font-family:"Noto Sans KR",sans-serif}
 .paper h3 {border-top:2px solid var(--text);padding-top:16px}
