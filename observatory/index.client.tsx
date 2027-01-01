@@ -80,7 +80,7 @@ function Observatory(){
       <Button label={engine&&busy?'조회 중':'새로고침'} press={refresh}/>
     </View>
     <ScrollView key={project+tab} style={{flex:1}} contentContainerStyle={{padding:16,gap:13,paddingBottom:36}} keyboardShouldPersistTaps="handled">
-      {tab===3&&<Button label="← 강을 읽는다" press={()=>showTests(false)}/>}
+      {tab===3&&<Button label="← 실험실로 돌아가기" press={()=>showTests(false)}/>}
       <T n={23} b>{titles[tab]}</T>
       {showCycle&&<CyclePicker log={log}/>}
       {showCycle&&<Cycle key={log.data?.file} log={log} detail={tab===1} open={()=>go(1)}/>}

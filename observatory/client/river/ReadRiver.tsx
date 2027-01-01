@@ -1,3 +1,4 @@
+import {useAuthorRiver} from './AuthorRiver'
 import {useReducer,useState} from 'react'
 import {Pressable,ScrollView,Text,View} from 'react-native'
 import {Stage,type Point} from './Stage'
@@ -29,6 +30,9 @@ function position(p:Point){
 export function useReadRiver(openTests:()=>void){
   const [s,send]=useReducer(update,initial)
   const [settings,expand]=useState(false)
+  const [preview,setPreview]=useState(false)
+  const author=useAuthorRiver(openTests,()=>setPreview(true))
+  if(!preview)return author
   const example=examples[s.key]
   const editing=s.scene==='edit'
   const result=s.scene==='arrival'||s.scene==='weaker'?arrivalExample(s.scene,s.key):null
@@ -41,8 +45,9 @@ export function useReadRiver(openTests:()=>void){
       press={()=>send({type:'example',key})}/>)
   const back=<Key label="← 관찰로 돌아가기" press={()=>send({type:'scene',scene:'watch'})}/>
   return <View style={{flex:1,backgroundColor:'#0d1a24'}}>
-    <View style={{...row,justifyContent:'space-between',paddingHorizontal:15}}>
+    <View style={{...row,justifyContent:'space-between',paddingHorizontal:9,flexWrap:'wrap'}}>
       <Line b c={gold} size={13}>목표 UI · 예시 데이터</Line>
+      <Key flat label="← 세계 저작" press={()=>setPreview(false)}/>
       <Key flat label="기존 시험 →" press={openTests}/>
     </View>
     <ScrollView key={editing?'edit':result?'result':'watch'} style={{flex:1}}
