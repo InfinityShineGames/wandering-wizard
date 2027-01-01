@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {useEffect,useRef,useState} from 'react'
 import {Image,Pressable,ScrollView,Text,TextInput,View} from 'react-native'
 import {useRpc,type PluginClientContext} from '@getpaseo/plugin/client'
-import {Markdown,SidebarRow} from '@getpaseo/plugin/client/ui'
+import {Markdown} from '@getpaseo/plugin/client/ui'
 import {preview,live,catalog,linkStatus,mentions} from './shared/rpc'
 type Width=390|1280
 type Result={id?:string,viewportHeight?:number,fallback?:boolean,folders?:string[],files?:string[],md?:string,image?:string,height:number,width:number,error?:string,cut?:boolean}
@@ -192,10 +192,6 @@ export default function setup(client:PluginClientContext){
       </Pressable>)}
       <Pressable onPress={()=>openScreen({screenId:'preview'})}><Text style={{padding:12,color:'#52bca4'}}>시안 보관함 전체 보기 ›</Text></Pressable>
     </ScrollView>
-  }})
-  client.addSidebarHeaderItem({id:'recent-previews',title:'이 대화의 시안',Component:({currentScreen,openScreen})=>{
-    useEffect(()=>trace('sidebar-visible'),[])
-    return <SidebarRow label="이 대화의 시안" icon="MonitorPlay" active={currentScreen?.screenId==='recent'} onPress={()=>openScreen({screenId:'recent'})}/>
   }})
   client.addCommandCenterItem({id:'recent-previews',title:'이 대화의 시안',icon:'MonitorPlay',context:'workspace',onSelect:({openScreen})=>openScreen({screenId:'recent'})})
   const stopMentions=client.subscribe(mentions,{},({workspace,files})=>{
