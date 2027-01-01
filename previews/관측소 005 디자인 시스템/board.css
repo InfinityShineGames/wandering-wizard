@@ -157,3 +157,28 @@ code {font-family:ui-monospace,monospace,"Noto Sans KR"}
 .path {display:block;color:var(--dim);font-weight:400;font-size:13px}
 .command {background:var(--surface);padding:14px 10px;margin-bottom:10px;border-radius:8px;color:var(--text)}
 .small+.actions {margin:16px 0 0}
+
+/* 보관함에서 제공하는 실제 굵기. 초기 비교본은 그대로 둔다. */
+@font-face {
+  font-family:"Board KR"; font-weight:600; font-display:swap;
+  src:url("/__fonts/noto-sans-kr-korean-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Board KR"; font-weight:800; font-display:swap;
+  src:url("/__fonts/noto-sans-kr-korean-800-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Board KR"; font-weight:600; font-display:swap;
+  src:url("/__fonts/noto-sans-kr-latin-600-normal.woff2") format("woff2");
+  unicode-range:U+0000-00FF;
+}
+@font-face {
+  font-family:"Board KR"; font-weight:800; font-display:swap;
+  src:url("/__fonts/noto-sans-kr-latin-800-normal.woff2") format("woff2");
+  unicode-range:U+0000-00FF;
+}
+.light, .light .bar small {font-family:"Board KR","Noto Sans KR",sans-serif}
+.light, .light .origin b, .light .open h4 small, .light .bar small, .light .path {font-weight:600}
+.light :is(h1,h2,h3,h4,strong,b,.eyebrow,.notice,.label,.link,.active,.picker),
+.light .row span {font-weight:800}
+.light code {font-family:ui-monospace,monospace,"Board KR","Noto Sans KR";font-weight:800}
