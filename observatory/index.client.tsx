@@ -1,4 +1,4 @@
-import {Cycle,CyclePicker,projectNames,useCycle} from './client/Cycle'
+import {Cycle,CyclePicker,Development,projectNames,useCycle} from './client/Cycle'
 import type {Project} from './shared/cycle'
 import {useReadRiver} from './client/river/ReadRiver'
 import {useDropLab} from './client/Drop'
@@ -71,7 +71,7 @@ function Observatory(){
         </Pressable>
       })}
     </View>
-    {tab===3&&!tests?river:<>
+    {tab===3&&!tests?river:tab!==1&&<>
     <View style={{paddingHorizontal:16,paddingVertical:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
       <View style={{flex:1}}>
         <T c={mint} n={13} b>WW   /   세계 관측소</T>
@@ -83,7 +83,7 @@ function Observatory(){
       {tab===3&&<Button label="← 실험실로 돌아가기" press={()=>showTests(false)}/>}
       <T n={23} b>{titles[tab]}</T>
       {showCycle&&<CyclePicker log={log}/>}
-      {showCycle&&<Cycle key={log.data?.file} log={log} detail={tab===1} open={()=>go(1)}/>}
+      {showCycle&&<Cycle key={log.data?.file} log={log} open={()=>go(1)}/>}
       {tab===0&&<T n={19} b>기존 엔진 · 낙하 실험</T>}
       {tab===0&&lab}
       {tab===0&&<T n={19} b>관측 기록</T>}
@@ -105,12 +105,6 @@ function Observatory(){
         </View>
         <Pressable style={card} onPress={()=>go(1)}><T c={mint} n={13} b>최근 엔진 변경  →</T><T>{data.changes[0]}</T></Pressable>
         <Button label="솥 낙하 시험 찾기  →" press={()=>{find('질그릇');openTests()}}/>
-      </>}
-      {engine&&data&&tab===1&&<>
-        <T c={muted}>mage/engine · 최근 커밋</T>
-        {data.changes.map(s=><View style={card} key={s}><T>{s}</T></View>)}
-        <T n={18} b>최근 법칙 기록</T>
-        {data.laws.map(l=><View key={l.id} style={card}><T c={mint} n={13}>#{l.id} · {l.at}</T><T>{l.law}</T>{!!l.where&&<T n={12} c={muted}>{l.where}</T>}</View>)}
       </>}
       {tab===2&&data&&(day?<>
         <View style={card}>
@@ -158,6 +152,18 @@ function Observatory(){
       </>}
     </ScrollView>
     </>}
+    {/* Keep the reader mounted during experiments, including its scroll position. */}
+    {(tab===1||tab===3)&&<View style={{flex:1,display:tab===1?'flex':'none'}}>
+      <Development key={project+log.data?.file} log={log} refresh={refresh} busy={engine&&busy}>
+        {engine&&!!error&&<T c={amber}>{error}{data?' 마지막 조회 결과를 표시합니다.':''}</T>}
+        {engine&&data&&<>
+          <T c={muted}>mage/engine · 최근 커밋</T>
+          {data.changes.map(s=><View style={card} key={s}><T>{s}</T></View>)}
+          <T n={18} b>최근 법칙 기록</T>
+          {data.laws.map(l=><View key={l.id} style={card}><T c={mint} n={13}>#{l.id} · {l.at}</T><T>{l.law}</T>{!!l.where&&<T n={12} c={muted}>{l.where}</T>}</View>)}
+        </>}
+      </Development>
+    </View>}
     {engine&&<View style={{flexDirection:'row',backgroundColor:'#15212f'}}>
       {tabs.map((s,j)=><Pressable accessibilityRole="tab" accessibilityState={{selected:j===tab}} key={s} onPress={()=>{if(j===3)showTests(false);go(j)}} style={{alignItems:'center',flex:1,paddingVertical:14,borderTopWidth:2,borderColor:j===tab?mint:'#253747'}}>
         <T c={j===tab?mint:muted} b n={14}>{s}</T>
