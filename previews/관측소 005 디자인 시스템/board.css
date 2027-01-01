@@ -17,6 +17,7 @@ section {
   --primary:#214abe; --on-primary:white; --selected:#214abe; --tool:#214abe;
   --pass:#006654; --warning:#894405; --fail:#ad3245; --outline:#798497;
 }
+.light {--bg:#fff6df; --surface:#f2e7cd; --rule:#d9ceb4}
 .caption,header,.picker,.row,.tabs,nav,.split {display:flex;align-items:center;justify-content:space-between}
 .caption {background:#24292e;color:#e8ecee;padding:9px 16px;font-size:13px}
 .caption small {color:#c6cfd7;font-size:12px}
