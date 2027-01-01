@@ -1,5 +1,5 @@
 import {useEffect,useState,useRef,type ReactNode} from 'react'
-import {View,Text,Pressable,ScrollView,TextInput} from 'react-native'
+import {Platform,View,Text,Pressable,ScrollView,TextInput} from 'react-native'
 import {useRpc} from '@getpaseo/plugin/client'
 import {cycle,type Project} from '../shared/cycle'
 import {requirements} from '../shared/requirements.mjs'
@@ -12,9 +12,13 @@ type Response={project:Project,cycles:{file:string,title:string}[],log:Log|null,
 export const projectNames={engine:'WW 엔진',observatory:'관측소',method:'개발 방법론'} satisfies Record<Project,string>
 const gameSteps=['장면과 일반화','변경 전 비교','설계 · 구현 · 중간 검증','직접 플레이','동결','독립 평가','관측과 다음 결정']
 const workSteps=['요청과 기획','변경 전 비교','설계 · 구현 · 중간 검증','직접 확인','동결','독립 평가','관측과 다음 결정']
-const mint='#7de4c6',muted='#b1c4d4',white='#f4f7fa',amber='#ffd197'
-function Label({children,c=white,n=14,b=false}:any){
-  return <Text selectable style={{color:c,fontSize:n,lineHeight:n+7,fontWeight:b?'700':'400'}}>{children}</Text>
+const link='#405f97',muted='#52606d',ink='#192b3c',amber='#894405'
+const pass='#006654',fail='#ad3245',rule='#d8d3c6',surface='#edeae0',sky='#c9e2ff'
+const serif=Platform.select({ios:'AppleMyungjo',android:'serif',default:'"Noto Serif KR", Georgia, serif'})
+const mono=Platform.select({ios:'Menlo',android:'monospace',default:'"JetBrains Mono", monospace'})
+function Label({children,c=ink,n=14,b=false,code=false}:any){
+  return <Text selectable style={{color:c,fontSize:n,lineHeight:n+7,fontWeight:b?'800':'600',
+    fontFamily:code?mono:n>=17?serif:undefined}}>{children}</Text>
 }
 const row={flexDirection:'row' as const,alignItems:'center' as const,gap:8}
 
@@ -66,9 +70,9 @@ export function CyclePicker({log}:{log:ReturnType<typeof useCycle>}){
     {list.map(({file,title})=>{
       const on=file===selected
       return <Pressable key={file} accessibilityRole="button" accessibilityState={{selected:on}} onPress={()=>select(file)}
-        style={{...row,minHeight:44,borderRadius:10,paddingHorizontal:12,paddingVertical:9,backgroundColor:on?'#18483f':'#23364a'}}>
-        <View style={{flex:1}}><Label b c={on?mint:white}>{title}</Label></View>
-        {on&&<Label c={mint} b>✓</Label>}
+        style={{...row,minHeight:44,borderRadius:10,paddingHorizontal:12,paddingVertical:9,backgroundColor:on?sky:surface}}>
+        <View style={{flex:1}}><Label b c={on?link:ink}>{title}</Label></View>
+        {on&&<Label c={link} b>✓</Label>}
       </Pressable>
     })}
   </View>
@@ -79,16 +83,16 @@ export function Cycle({log,open}:{log:ReturnType<typeof useCycle>,open:()=>void}
   if(!data)return <Label c={muted}>{error||'과제 기록 확인 중…'}</Label>
   const engine=project==='engine',steps=engine?gameSteps:workSteps
   const last=data.entries[data.entries.length-1]
-  return <View style={{padding:15,gap:10,borderRadius:16,backgroundColor:'#143437'}}>
-    <View style={row}><View style={{flex:1}}><Label c={mint} b n={12}>{projectNames[project]}   /   개발 기록</Label></View>
+  return <View style={{padding:15,gap:10,borderRadius:16,backgroundColor:surface}}>
+    <View style={row}><View style={{flex:1}}><Label c={link} b n={12}>{projectNames[project]}   /   개발 기록</Label></View>
       <Label n={12} c={muted}>{new Date(data.modified).toLocaleTimeString()}</Label></View>
     <Label b n={21}>{data.title}</Label>
     {!!error&&<Label c={amber}>{error}</Label>}
-    <Label c={mint} b>{steps[last.step-1]} · {last.state}</Label>
+    <Label c={link} b>{steps[last.step-1]} · {last.state}</Label>
     <Label b n={16}>{last.title}</Label>
     <Label>{last.lines[0]}</Label>
     <Pressable accessibilityRole="button" onPress={open} style={{paddingVertical:10}}>
-      <Label b c={mint}>개발 7단계와 근거 보기   →</Label></Pressable>
+      <Label b c={link}>개발 7단계와 근거 보기   →</Label></Pressable>
   </View>
 }
 
@@ -102,16 +106,16 @@ function History({project,data}:{project:Project,data:Log}){
     {steps.map((name,i)=>{
       const group=data.entries.filter(e=>e.step===i+1).reverse(),current=group[0]
       const show=(expanded??last.step)===i+1
-      return <View key={name} style={{backgroundColor:'#112732',borderRadius:10,paddingHorizontal:10}}>
+      return <View key={name} style={{backgroundColor:surface,borderRadius:10,paddingHorizontal:10}}>
         <Pressable accessibilityRole="button" accessibilityState={{expanded:show}} onPress={()=>toggle(show?0:i+1)}
           style={{...row,minHeight:48}}>
-          <Label c={mint} b>0{i+1}</Label><View style={{flex:1}}><Label b>{name}</Label></View>
-          <Label c={current?amber:muted} n={12}>{current?.state??'기록 없음'} {show?'−':'＋'}</Label>
+          <Label c={link} code b>0{i+1}</Label><View style={{flex:1}}><Label b>{name}</Label></View>
+          <Label c={current?link:muted} n={12}>{current?.state??'기록 없음'} {show?'−':'＋'}</Label>
         </Pressable>
         {show&&!current&&<Label c={muted}>아직 관측 기록이 없습니다.</Label>}
         {show&&group.map((e,j)=><View key={j} style={{gap:7,paddingBottom:14}}>
           <Label c={muted} n={12}>{e.state}</Label>
-          <Label c={mint} b>{e.title}</Label>
+          <Label c={link} b>{e.title}</Label>
           {e.lines.map((s,k)=><Label key={k}>{s}</Label>)}
         </View>)}
       </View>
@@ -120,35 +124,66 @@ function History({project,data}:{project:Project,data:Log}){
   </>
 }
 
+function statusColor(status:string){
+  if(status==='통과')return pass
+  if(status==='미보고')return muted
+  return ['오류','위반','불일치'].includes(status)?fail:amber
+}
+
+function Evidence({item}:{item:Item}){
+  return <>
+    {[item.report,item.audit].map((entry,i)=>
+      <View key={i} style={{borderTopWidth:1,borderTopColor:rule,paddingTop:10,gap:7}}>
+        <View style={{...row,flexWrap:'wrap',justifyContent:'space-between'}}>
+          <Label c={i?ink:muted} b>{i?'기획 감사':'자기보고'}{entry&&` · ${entry.version} · ${entry.verdict}`}</Label>
+          <Label c={muted} n={13}>{item.id} 근거</Label>
+        </View>
+        {entry?entry.lines.map((line,j)=>line.startsWith('근거 —')?
+          <View key={j} style={{paddingLeft:10,borderLeftWidth:2,borderLeftColor:link}}>
+            <Label c={muted}>{line}</Label>
+          </View>:<Label key={j} n={15}>{line}</Label>):
+          <Label c={muted}>{i&&item.report?`${item.report.version} 감사 대기`:'아직 유효한 기록이 없습니다.'}</Label>}
+      </View>)}
+  </>
+}
+
 function Requirement({item}:{item:Item}){
-  const {id,title,status,plan,report,audit,errors}=item
-  const [show,toggle]=useState(false)
-  const color=status==='통과'?mint:['오류','위반','불일치'].includes(status)?'#ffaba6':amber
-  return <View style={{backgroundColor:show?'#15353a':'#192c3c',borderRadius:11,paddingHorizontal:12}}>
+  const {id,title,status,plan,report,errors}=item
+  // Keep the previously open report available without attributing its audit to a new revision.
+  const [opened,setOpened]=useState<Item|null>(null)
+  const [previous,showPrevious]=useState(false)
+  const show=!!opened
+  const changed=opened?.report&&report&&opened.report.version!==report.version
+  const color=statusColor(status)
+  return <View style={{backgroundColor:show?surface:'transparent',borderRadius:show?12:0,
+    borderBottomWidth:1,borderBottomColor:rule,paddingHorizontal:show?12:0}}>
     <Pressable accessibilityRole="button" accessibilityState={{expanded:show}}
-      accessibilityLabel={`${id} ${title} · ${status} · 근거 ${show?'닫기':'열기'}`}
-      style={{gap:2,paddingVertical:9}} onPress={()=>toggle(!show)}>
+      accessibilityLabel={`${id} ${title} · ${report?.version??''} ${status} · 근거 ${show?'닫기':'열기'}`}
+      style={{gap:3,paddingVertical:9}} onPress={()=>{setOpened(show?null:item);showPrevious(false)}}>
       <View style={row}>
-        <View style={{flex:1}}><Label b c={mint}>{id}</Label></View>
-        {report&&<Label c={muted} n={13}>{report.version}</Label>}
+        <View style={{flex:1}}><Label b code c={link}>{id}</Label></View>
+        {status==='통과'&&<Label b c={pass}>✓</Label>}
+        {report&&<Label c={color} code n={13}>{report.version}</Label>}
         <Label b c={color}>{status}</Label>
         <Label c={muted}>{show?'−':'＋'}</Label>
       </View>
-      <Label b>{title}</Label>
+      <Label b n={show?18:15}>{title}</Label>
     </Pressable>
-    {show&&<View style={{gap:7,paddingBottom:14}}>
+    {show&&<View style={{gap:8,paddingBottom:14}}>
       {errors.map((msg,i)=><Label key={i} c={color}>{msg}</Label>)}
-      <Label c={mint} b>기획 원문</Label>
-      {plan.lines.map((line,i)=><Label key={i}>{line}</Label>)}
-      {[report,audit].map((entry,i)=>
-        <View key={i} style={{borderTopWidth:1,borderTopColor:'#36515b',paddingTop:8,gap:6}}>
-          <View style={{...row,flexWrap:'wrap',justifyContent:'space-between'}}>
-            <Label c={mint} b>{i?'기획 감사':'자기보고'}{entry&&` · ${entry.version} · ${entry.verdict}`}</Label>
-            <Label c={muted} n={13}>{id} 근거</Label>
-          </View>
-          {entry?entry.lines.map((line,j)=><Label key={j}>{line}</Label>):
-            <Label c={muted}>{i&&report?`${report.version} 감사 대기`:'아직 유효한 기록이 없습니다.'}</Label>}
-        </View>)}
+      {changed&&<View>
+        <Pressable accessibilityRole="button" accessibilityState={{expanded:previous}}
+          style={{minHeight:44,justifyContent:'center'}} onPress={()=>showPrevious(!previous)}>
+          <Label b c={link}>읽던 {opened.report.version} 근거 {previous?'닫기':'보기'} · 현재 {report.version}</Label>
+        </Pressable>
+        {previous&&<View style={{gap:8,padding:10,backgroundColor:'#fcfbf7'}}>
+          <Label b>이전 판본 · {opened.report.version}</Label>
+          <Evidence item={opened}/>
+        </View>}
+      </View>}
+      <Label c={link} b>기획 원문</Label>
+      {plan.lines.map((line,i)=><Label key={i} n={15}>{line}</Label>)}
+      <Evidence item={item}/>
     </View>}
   </View>
 }
@@ -183,16 +218,18 @@ export function Development({log,refresh,busy,children}:{
       <Pressable accessibilityRole="button" accessibilityLabel={`과제 선택 · ${title}`}
         accessibilityState={{expanded:showPicker,disabled:!canPick}} disabled={!canPick}
         onPress={()=>pick(!picking)}
-        style={{...row,flex:1,minHeight:44,paddingHorizontal:10,borderRadius:10,backgroundColor:'#192c3c'}}>
-        <Text numberOfLines={1} style={{flex:1,fontSize:14,fontWeight:'700',color:white}}>{title}</Text>
-        {canPick&&<Label c={mint}>{showPicker?'▴':'▾'}</Label>}
+        style={{...row,flex:1,minHeight:44,paddingHorizontal:10,borderRadius:10,backgroundColor:surface}}>
+        <Text numberOfLines={1} style={{flex:1,fontSize:14,fontWeight:'800',color:ink}}>{title}</Text>
+        {canPick&&<Label c={link}>{showPicker?'▴':'▾'}</Label>}
       </Pressable>
       <Pressable accessibilityRole="button" onPress={refresh} style={{minHeight:44,justifyContent:'center',paddingHorizontal:5}}>
-        <Label b c={mint} n={13}>{busy?'조회 중':'새로고침'}</Label>
+        <Label b c={link} n={13}>{busy?'조회 중':'새로고침'}</Label>
       </Pressable>
     </View>
-    {!!error&&<Label c={amber}>{error}</Label>}
-    {!!error&&!!data&&<Label c={muted} n={12}>{data.file} · 기록 수정 {new Date(data.modified).toLocaleString()}</Label>}
+    {!!error&&<View accessibilityRole="alert" style={{backgroundColor:surface,padding:8,borderLeftWidth:3,borderLeftColor:amber}}>
+      <Label c={amber} b>{error}</Label>
+      {!!data&&<Label c={muted} n={12}>{data.file} · 기록 수정 {new Date(data.modified).toLocaleString()}</Label>}
+    </View>}
     {showPicker&&<ScrollView contentContainerStyle={{paddingBottom:24}}>
       <CyclePicker log={{...log,select:file=>{pick(false);if(file!==selected)log.select(file)}}}/>
     </ScrollView>}
@@ -202,9 +239,9 @@ export function Development({log,refresh,busy,children}:{
         {(Object.keys(modes) as Mode[]).map(id=>modes[id]&&
           <Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:mode===id}}
             style={{flex:1,alignItems:'center',justifyContent:'center',minHeight:44,
-              borderBottomWidth:2,borderBottomColor:mode===id?mint:'#263849'}}
+              borderBottomWidth:2,borderBottomColor:mode===id?link:rule}}
             onPress={()=>change(id)}>
-            <Label b c={mode===id?mint:muted}>{modes[id]}</Label>
+            <Label b c={mode===id?link:muted}>{modes[id]}</Label>
           </Pressable>)}
       </View>
       <ScrollView key={viewKey} contentContainerStyle={{paddingTop:4,gap:8,paddingBottom:36}} keyboardShouldPersistTaps="handled">
@@ -212,8 +249,9 @@ export function Development({log,refresh,busy,children}:{
         {mode==='current'&&scope&&<>
           <Label n={17} b>{scope.title}</Label>
           <View style={row}>
-            <View style={{flex:1}}><Label c={mint} b>이번 요구 {scope.current.length}</Label></View>
-            <Label c={muted} n={13}>눌러서 근거 보기</Label>
+            <View style={{flex:1}}><Label c={link} b>이번 요구 {scope.current.length}</Label></View>
+            {scope.related.length?<Label c={muted} n={13}>관련 목표　{scope.related[0].id} {scope.related[0].status}</Label>:
+              <Label c={muted} n={13}>눌러서 근거 보기</Label>}
           </View>
           {scope.current.map(item=><Requirement key={item.id} item={item}/>)}
           {!!scope.related.length&&<>
@@ -227,15 +265,15 @@ export function Development({log,refresh,busy,children}:{
         {mode==='all'&&!!items.length&&<View style={row}>
           <TextInput value={query} onChangeText={search} placeholder="요구 번호 또는 제목"
             accessibilityLabel="요구 번호 또는 제목 검색" placeholderTextColor={muted}
-            style={{flex:1,backgroundColor:'#23364a',borderRadius:10,paddingHorizontal:12,minHeight:44,color:white,fontSize:16}}/>
+            style={{flex:1,backgroundColor:surface,borderRadius:10,paddingHorizontal:12,minHeight:44,color:ink,fontSize:16,fontWeight:'600'}}/>
           {!!query&&<Pressable accessibilityRole="button" style={{minHeight:44,minWidth:44,justifyContent:'center'}}
-            onPress={()=>search('')}><Label c={mint} b>지우기</Label></Pressable>}
+            onPress={()=>search('')}><Label c={link} b>지우기</Label></Pressable>}
         </View>}
         {(mode==='history'||(!scope&&!q))&&<>
-          <Label c={mint} b>최근 기록 · {last.state}</Label>
+          <Label c={link} b>최근 기록 · {last.state}</Label>
           <Label b n={16}>{last.title}</Label>
           <Text selectable numberOfLines={mode==='history'?undefined:2}
-            style={{fontSize:14,lineHeight:21,color:muted}}>{last.lines[0]}</Text>
+            style={{fontSize:14,lineHeight:21,color:muted,fontWeight:'600'}}>{last.lines[0]}</Text>
         </>}
         {mode==='all'&&<>
           {!items.length&&<Label c={muted}>등록된 요구가 없습니다.</Label>}
