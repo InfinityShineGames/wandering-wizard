@@ -41,7 +41,8 @@ export function Stage({pieces,flag,first,selected,forecast,origin,onTap}:Props) 
       {label(right?w-28:28,y+(y<pole?-12:11),initial?'처음':'내 표시',color,initial?'#273b46':'#463320')}
     </>
   }
-  return <Pressable testID="river-stage" accessibilityRole="button" accessibilityLabel="강물과 물체를 살펴보거나 강둑에 표시하기"
+  return <Pressable testID="river-stage" disabled={!!origin} accessibilityRole={origin?'image':'button'}
+    accessibilityLabel={origin?'통나무 도착 예시. 흐린 통나무는 출발 위치입니다.':'강 장면에서 원하는 지점 누르기'}
     style={{width:'100%',aspectRatio:1.1,overflow:'hidden',borderRadius:14,backgroundColor:'#1f7080'}}
     onLayout={({nativeEvent:{layout}})=>setSize({width:layout.width,height:layout.height})}
     onPress={({nativeEvent:e})=>{
