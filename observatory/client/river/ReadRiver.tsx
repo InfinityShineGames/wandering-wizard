@@ -32,7 +32,8 @@ export function useReadRiver(openTests:()=>void){
   const [settings,expand]=useState(false)
   const [preview,setPreview]=useState(false)
   const author=useAuthorRiver(openTests,()=>setPreview(true))
-  if(!preview)return author
+  const openAuthor=()=>setPreview(false)
+  if(!preview)return {screen:author,openAuthor}
   const example=examples[s.key]
   const editing=s.scene==='edit'
   const result=s.scene==='arrival'||s.scene==='weaker'?arrivalExample(s.scene,s.key):null
@@ -44,10 +45,10 @@ export function useReadRiver(openTests:()=>void){
     <Key key={key} label={examples[key].label} on={s.key===key}
       press={()=>send({type:'example',key})}/>)
   const back=<Key label="← 관찰로 돌아가기" press={()=>send({type:'scene',scene:'watch'})}/>
-  return <View style={{flex:1,backgroundColor:'#0d1a24'}}>
+  const screen=<View style={{flex:1,backgroundColor:'#0d1a24'}}>
     <View style={{...row,justifyContent:'space-between',paddingHorizontal:9,flexWrap:'wrap'}}>
       <Line b c={gold} size={13}>목표 UI · 예시 데이터</Line>
-      <Key flat label="← 세계 저작" press={()=>setPreview(false)}/>
+      <Key flat label="← 세계 저작" press={openAuthor}/>
       <Key flat label="기존 시험 →" press={openTests}/>
     </View>
     <ScrollView key={editing?'edit':result?'result':'watch'} style={{flex:1}}
@@ -128,4 +129,5 @@ export function useReadRiver(openTests:()=>void){
       <Line c={s.notice?gold:grey} size={13} b={!!s.notice}>{s.notice||'엔진 미연결 · 저장 안 됨'}</Line>
     </View>
   </View>
+  return {screen,openAuthor}
 }
