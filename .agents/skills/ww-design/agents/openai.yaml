@@ -1,0 +1,4 @@
+interface:
+  display_name: "WW Design"
+  short_description: "WW 게임과 실험실, 관측소의 경험 설계·UX 비평·조작 검증"
+  default_prompt: "$ww-design 이 화면에서 사용자가 무엇을 알아차리고 직접 바꿀 수 있는지 검토하고, 가장 중요한 개선안과 검증 방법을 제시해 줘."
