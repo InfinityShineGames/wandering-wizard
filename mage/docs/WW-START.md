@@ -2,7 +2,7 @@
 
 2027-01-01 · WW는 [저장소 규약](../../AGENTS.md)에 따라 [WW 개발 스킬](../../.agents/skills/ww-development/SKILL.md)을 기본으로 사용한다. 기존 mage와 WW 엔진 001 첫 판은 비교용으로 보존했다. 재기획을 위해 첫 판의 실행 코드와 Paseo의 첫 세계 연결을 제거했다.
 
-기획과 설계에는 [설계 절차](../../.agents/skills/ww-development/references/design.md), 구현 인계에는 [계획 양식](../../.agents/skills/ww-development/references/plan.md), 구현을 위임받은 경우에는 [실행 절차](../../.agents/skills/ww-development/references/execute.md)를 적용한다. 전역 Superpowers 설치 없이 이 저장소에서 이어 갈 수 있다.
+기획과 설계에는 [설계 절차](../../.agents/skills/ww-development/references/design.md), 화면이나 조작이 달라지는 개발에는 설계 직후 [목표 UI 제작과 검토](../../.agents/skills/ww-development/references/target-ui.md), 구현 인계에는 [계획 양식](../../.agents/skills/ww-development/references/plan.md)을 적용한다. 제품 코드의 첫 변경부터 [실행 절차](../../.agents/skills/ww-development/references/execute.md)를 따른다. 전역 Superpowers 설치 없이 이 저장소에서 이어 갈 수 있다.
 
 [7번에서 확장한 개발 방법론](WW-METHOD.md)에서 개발 중 무엇을 실행하고 휴대폰에서 어떻게 확인할지 살펴본다.
 
