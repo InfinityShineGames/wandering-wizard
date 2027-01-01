@@ -3,10 +3,10 @@ import {View,Text,Pressable,ScrollView,TextInput} from 'react-native'
 import {useRpc} from '@getpaseo/plugin/client'
 import {cycle,type Project} from '../shared/cycle'
 import {requirements} from '../shared/requirements.mjs'
-import {iteration} from './iterationExample'
+import {iteration} from '../shared/iteration.mjs'
 
-export type Item=ReturnType<typeof requirements>['items'][number]
-export type Entry={step:number,state:string,title:string,lines:string[]}
+type Item=ReturnType<typeof requirements>['items'][number]
+type Entry={step:number,state:string,title:string,lines:string[]}
 type Log={file:string,title:string,modified:number,entries:Entry[]}
 type Response={project:Project,cycles:{file:string,title:string}[],log:Log|null,error?:string}
 export const projectNames={engine:'WW 엔진',observatory:'관측소',method:'개발 방법론'} satisfies Record<Project,string>
@@ -142,7 +142,10 @@ function Requirement({item}:{item:Item}){
       {plan.lines.map((line,i)=><Label key={i}>{line}</Label>)}
       {[report,audit].map((entry,i)=>
         <View key={i} style={{borderTopWidth:1,borderTopColor:'#36515b',paddingTop:8,gap:6}}>
-          <Label c={mint} b>{i?'기획 감사':'자기보고'}{entry&&` · ${entry.version} · ${entry.verdict}`}</Label>
+          <View style={{...row,flexWrap:'wrap',justifyContent:'space-between'}}>
+            <Label c={mint} b>{i?'기획 감사':'자기보고'}{entry&&` · ${entry.version} · ${entry.verdict}`}</Label>
+            <Label c={muted} n={13}>{id} 근거</Label>
+          </View>
           {entry?entry.lines.map((line,j)=><Label key={j}>{line}</Label>):
             <Label c={muted}>{i&&report?`${report.version} 감사 대기`:'아직 유효한 기록이 없습니다.'}</Label>}
         </View>)}
@@ -166,6 +169,10 @@ export function Development({log,refresh,busy,children}:{
     current:scope?'이번 작업':undefined,all:`전체 ${items.length}`,history:'7단계 이력',
   }
   const mode=choice&&modes[choice]?choice:scope?'current':items.length?'all':'history'
+  // Keep open evidence across reports, but start at the top for a different work scope.
+  const viewKey=mode==='current'&&scope
+    ?JSON.stringify([scope.title,scope.current.map(item=>item.id),scope.related.map(item=>item.id)])
+    :mode
   const q=query.trim().toLowerCase()
   const results=items.filter(item=>item.id.toLowerCase().includes(q)||item.title.toLowerCase().includes(q))
   const canPick=list.length>1||list.some(item=>item.file!==selected)
@@ -184,8 +191,8 @@ export function Development({log,refresh,busy,children}:{
         <Label b c={mint} n={13}>{busy?'조회 중':'새로고침'}</Label>
       </Pressable>
     </View>
-    {!!scope&&<Label c={amber} n={12} b>목표 UI · 예시 데이터</Label>}
     {!!error&&<Label c={amber}>{error}</Label>}
+    {!!error&&!!data&&<Label c={muted} n={12}>{data.file} · 기록 수정 {new Date(data.modified).toLocaleString()}</Label>}
     {showPicker&&<ScrollView contentContainerStyle={{paddingBottom:24}}>
       <CyclePicker log={{...log,select:file=>{pick(false);if(file!==selected)log.select(file)}}}/>
     </ScrollView>}
@@ -200,7 +207,7 @@ export function Development({log,refresh,busy,children}:{
             <Label b c={mode===id?mint:muted}>{modes[id]}</Label>
           </Pressable>)}
       </View>
-      <ScrollView key={mode} contentContainerStyle={{paddingTop:4,gap:8,paddingBottom:36}} keyboardShouldPersistTaps="handled">
+      <ScrollView key={viewKey} contentContainerStyle={{paddingTop:4,gap:8,paddingBottom:36}} keyboardShouldPersistTaps="handled">
         {[...warnings,...(scope?.warnings??[])].map((msg,i)=><Label key={i} c={amber}>기록 오류 · {msg}</Label>)}
         {mode==='current'&&scope&&<>
           <Label n={17} b>{scope.title}</Label>
