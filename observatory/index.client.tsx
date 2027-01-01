@@ -1,3 +1,4 @@
+import {SidebarRow} from '@getpaseo/plugin/client/ui'
 import {Cycle,CyclePicker,Development,projectNames,useCycle} from './client/Cycle'
 import {Showcase} from './client/Showcase'
 import type {Project} from './shared/cycle'
@@ -182,6 +183,11 @@ function Observatory(){
 }
 export default function contribute(client:PluginClientContext){
   client.addWorkspacePanel({id:'ww',title:'WW 관측소',icon:'MonitorPlay',context:'workspace',Component:Observatory})
+  client.addScreen({id:'ww',title:'관측소',Component:Observatory})
+  client.addSidebarHeaderItem({id:'ww',title:'관측소',Component:({currentScreen,openScreen})=>(
+    <SidebarRow icon="Telescope" label="관측소" active={currentScreen?.screenId==='ww'}
+      onPress={()=>openScreen({screenId:'ww'})}/>
+  )})
   client.addCommandCenterItem({id:'open-ww',title:'WW 관측소 열기',icon:'MonitorPlay',context:'workspace',onSelect({openPanel}){openPanel('ww')}})
   return ()=>{}
 }

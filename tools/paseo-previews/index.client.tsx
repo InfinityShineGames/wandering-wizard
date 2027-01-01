@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {useEffect,useRef,useState} from 'react'
 import {Image,Pressable,ScrollView,Text,TextInput,View} from 'react-native'
 import {useRpc,type PluginClientContext} from '@getpaseo/plugin/client'
-import {Markdown} from '@getpaseo/plugin/client/ui'
+import {Markdown,SidebarRow} from '@getpaseo/plugin/client/ui'
 import {preview,live,catalog,linkStatus,mentions} from './shared/rpc'
 type Width=390|1280
 type Result={id?:string,viewportHeight?:number,fallback?:boolean,folders?:string[],files?:string[],md?:string,image?:string,height:number,width:number,error?:string,cut?:boolean}
@@ -163,7 +163,11 @@ export default function setup(client:PluginClientContext){
     params:z.object({target:z.string().max(4096).optional(),choices:z.string().optional()}),
     Component:({params,revision})=><Destination key={JSON.stringify([params,revision])} {...params}/>
   })
-  client.addScreen({id:'preview',title:'시안 보관함',Component:({params})=><Destination key={JSON.stringify(params)} {...params}/>})
+  client.addScreen({id:'preview',title:'시안 보관소',Component:({params})=><Destination key={JSON.stringify(params)} {...params}/>})
+  client.addSidebarHeaderItem({id:'preview',title:'시안 보관소',Component:({currentScreen,openScreen})=>(
+    <SidebarRow icon="FolderOpen" label="시안 보관소" active={currentScreen?.screenId==='preview'}
+      onPress={()=>openScreen({screenId:'preview'})}/>
+  )})
   client.addCommandCenterItem({id:'open-gallery',title:'시안 보관함 열기',icon:'MonitorPlay',context:'workspace',onSelect({openPanel}){openPanel('gallery')}})
   const seen=new Set<string>()
   function trace(stage:string){
