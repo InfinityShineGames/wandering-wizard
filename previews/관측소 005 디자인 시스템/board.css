@@ -17,10 +17,10 @@ section {
   --primary:#214abe; --on-primary:white; --selected:#214abe; --tool:#214abe;
   --pass:#006654; --warning:#894405; --fail:#ad3245; --outline:#798497;
 }
-.light {--bg:#f8f6ef; --surface:#edeae0; --rule:#d8d3c6; --selected:#405f97}
+.light {--bg:#fcfbf7; --surface:#edeae0; --rule:#d8d3c6; --selected:#405f97}
 /* 종이 결은 글자와 그림 아래의 바탕에만 넣는다. */
 .light article {
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.62' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)' opacity='.11'/%3E%3C/svg%3E");
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.62' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)' opacity='.055'/%3E%3C/svg%3E");
 }
 .light .actions {--primary:#c9e2ff; --on-primary:#203f67}
 .light .actions b:first-child {box-shadow:inset 0 0 0 1px #6382aa}
