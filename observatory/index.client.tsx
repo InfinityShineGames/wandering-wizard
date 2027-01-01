@@ -1,5 +1,6 @@
 import {Cycle,CyclePicker,projectNames,useCycle} from './client/Cycle'
 import type {Project} from './shared/cycle'
+import {useReadRiver} from './client/river/ReadRiver'
 import {useDropLab} from './client/Drop'
 import {useEffect,useRef,useState} from 'react'
 import {Pressable,ScrollView,Text,TextInput,View} from 'react-native'
@@ -31,6 +32,9 @@ function Observatory(){
   const engine=project==='engine'
   const [engineTab,go]=useState(0)
   const tab=engine?engineTab:1
+  const [tests,showTests]=useState(false)
+  const river=useReadRiver(()=>showTests(true))
+  function openTests(){showTests(true);go(3)}
   const [revision,bump]=useState(0)
   const showCycle=tab===0||tab===1||tab===4
   const log=useCycle(project,showCycle,revision)
@@ -67,6 +71,7 @@ function Observatory(){
         </Pressable>
       })}
     </View>
+    {tab===3&&!tests?river:<>
     <View style={{paddingHorizontal:16,paddingVertical:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
       <View style={{flex:1}}>
         <T c={mint} n={13} b>WW   /   세계 관측소</T>
@@ -75,6 +80,7 @@ function Observatory(){
       <Button label={engine&&busy?'조회 중':'새로고침'} press={refresh}/>
     </View>
     <ScrollView key={project+tab} style={{flex:1}} contentContainerStyle={{padding:16,gap:13,paddingBottom:36}} keyboardShouldPersistTaps="handled">
+      {tab===3&&<Button label="← 강을 읽는다" press={()=>showTests(false)}/>}
       <T n={23} b>{titles[tab]}</T>
       {showCycle&&<CyclePicker log={log}/>}
       {showCycle&&<Cycle key={log.data?.file} log={log} detail={tab===1} open={()=>go(1)}/>}
@@ -93,12 +99,12 @@ function Observatory(){
         </Pressable>
         <View style={{flexDirection:'row',gap:10}}>
           {[[data.days.length,'하루 기록',2],[data.tests.length,'시험 파일',3]].map(([count,name,to])=>
-            <Pressable key={name} style={{...card,flex:1}} onPress={()=>go(Number(to))}>
+            <Pressable key={name} style={{...card,flex:1}} onPress={()=>to===3?openTests():go(Number(to))}>
               <T n={25} b>{count}</T><T c={muted} n={13}>{name}  →</T>
             </Pressable>)}
         </View>
         <Pressable style={card} onPress={()=>go(1)}><T c={mint} n={13} b>최근 엔진 변경  →</T><T>{data.changes[0]}</T></Pressable>
-        <Button label="솥 낙하 시험 찾기  →" press={()=>{find('질그릇');go(3)}}/>
+        <Button label="솥 낙하 시험 찾기  →" press={()=>{find('질그릇');openTests()}}/>
       </>}
       {engine&&data&&tab===1&&<>
         <T c={muted}>mage/engine · 최근 커밋</T>
@@ -151,8 +157,9 @@ function Observatory(){
         </Pressable>)}
       </>}
     </ScrollView>
+    </>}
     {engine&&<View style={{flexDirection:'row',backgroundColor:'#15212f'}}>
-      {tabs.map((s,j)=><Pressable accessibilityRole="tab" accessibilityState={{selected:j===tab}} key={s} onPress={()=>go(j)} style={{alignItems:'center',flex:1,paddingVertical:14,borderTopWidth:2,borderColor:j===tab?mint:'#253747'}}>
+      {tabs.map((s,j)=><Pressable accessibilityRole="tab" accessibilityState={{selected:j===tab}} key={s} onPress={()=>{if(j===3)showTests(false);go(j)}} style={{alignItems:'center',flex:1,paddingVertical:14,borderTopWidth:2,borderColor:j===tab?mint:'#253747'}}>
         <T c={j===tab?mint:muted} b n={14}>{s}</T>
       </Pressable>)}
     </View>}
