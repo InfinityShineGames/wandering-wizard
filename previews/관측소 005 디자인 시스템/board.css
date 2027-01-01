@@ -1,3 +1,4 @@
+@import url("./type.css");
 /* 시안 보관함의 두 지면. 제품 스타일과 독립적으로 비교한다. */
 * {box-sizing:border-box}
 body {
@@ -182,3 +183,13 @@ code {font-family:ui-monospace,monospace,"Noto Sans KR"}
 .light :is(h1,h2,h3,h4,strong,b,.eyebrow,.notice,.label,.link,.active,.picker),
 .light .row span {font-weight:800}
 .light code {font-family:ui-monospace,monospace,"Board KR","Noto Sans KR";font-weight:800}
+
+/* 장면과 각 절의 제목, 읽고 누르는 글, 대조하는 수치를 구분한다. */
+.light :is(h1,h2,h3) {
+  font-family:"Noto Serif KR","Board KR","Noto Sans KR",serif;
+  letter-spacing:-.035em;
+}
+.light code, .light .bar {
+  font-family:"JetBrains Mono",ui-monospace,monospace,"Board KR","Noto Sans KR";
+  font-variant-numeric:tabular-nums;
+}
