@@ -33,6 +33,7 @@ function Observatory(){
   const [revision,bump]=useState(0)
   const showCycle=tab===0||tab===1||tab===4
   const log=useCycle(project,showCycle,revision)
+  const waiting=showCycle&&!log.data&&!log.error
   const storyLast=tab===0&&log.data?.entries.at(-1)?.state==='직접 해보기'
   function refresh(){bump(v=>v+1)}
   return <View style={{flex:1,backgroundColor:page}}>
@@ -64,7 +65,9 @@ function Observatory(){
       <Button label="닫기" press={()=>setChoosing(false)}/>
     </ScrollView>}
     <View style={{flex:1,display:choosing?'none':'flex'}}>
-    {tab===3?river.screen:tab!==1&&
+    {waiting?<View style={{flex:1,padding:16}}>
+      <T c={muted}>과제 기록 확인 중…</T>
+    </View>:tab===3?river.screen:tab!==1&&
     <ScrollView key={project+tab} style={{flex:1}} contentContainerStyle={{padding:16,gap:13,paddingBottom:36}}>
       {tab===0&&<Showcase log={log} tryIt={openAuthor} evidence={()=>go(1)}/>}
       <T n={23} b>{titles[tab]}</T>
@@ -81,7 +84,7 @@ function Observatory(){
       </View>}
     </ScrollView>}
     {/* Keep the reader mounted during experiments, including its scroll position. */}
-    {(tab===1||tab===3)&&<View style={{flex:1,display:tab===1?'flex':'none'}}>
+    {!waiting&&(tab===1||tab===3)&&<View style={{flex:1,display:tab===1?'flex':'none'}}>
       <Development key={project+log.data?.file} log={log} refresh={refresh}/>
     </View>}
     {engine&&<View style={{flexDirection:'row',backgroundColor:page}}>
