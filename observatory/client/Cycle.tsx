@@ -1,4 +1,4 @@
-import {useEffect,useState,useRef,type ReactNode} from 'react'
+import {useEffect,useState,useRef} from 'react'
 import {Platform,View,Text,Pressable,ScrollView,TextInput} from 'react-native'
 import {useRpc} from '@getpaseo/plugin/client'
 import {cycle,type Project} from '../shared/cycle'
@@ -189,8 +189,8 @@ function Requirement({item}:{item:Item}){
 }
 
 type Mode='current'|'all'|'history'
-export function Development({log,refresh,busy,children}:{
-  log:ReturnType<typeof useCycle>,refresh:()=>void,busy:boolean,children:ReactNode
+export function Development({log,refresh}:{
+  log:ReturnType<typeof useCycle>,refresh:()=>void
 }){
   const {project,data,error,list,selected}=log
   const [picking,pick]=useState(false)
@@ -223,7 +223,7 @@ export function Development({log,refresh,busy,children}:{
         {canPick&&<Label c={link}>{showPicker?'▴':'▾'}</Label>}
       </Pressable>
       <Pressable accessibilityRole="button" onPress={refresh} style={{minHeight:44,justifyContent:'center',paddingHorizontal:5}}>
-        <Label b c={link} n={13}>{busy?'조회 중':'새로고침'}</Label>
+        <Label b c={link} n={13}>새로고침</Label>
       </Pressable>
     </View>
     {!!error&&<View accessibilityRole="alert" style={{backgroundColor:surface,padding:8,borderLeftWidth:3,borderLeftColor:amber}}>
@@ -282,7 +282,6 @@ export function Development({log,refresh,busy,children}:{
         </>}
         {mode==='history'&&<History data={data} project={project}/>}
         <Label n={12} c={muted}>기록 수정 · {new Date(data.modified).toLocaleString()}</Label>
-        {(mode!=='all'||!q)&&children}
       </ScrollView>
     </View>}
   </View>

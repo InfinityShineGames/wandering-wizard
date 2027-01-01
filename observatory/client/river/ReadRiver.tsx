@@ -27,11 +27,11 @@ function position(p:Point){
 }
 
 // Keep the selection when returning from the other Observatory tabs.
-export function useReadRiver(openTests:()=>void){
+export function useReadRiver(){
   const [s,send]=useReducer(update,initial)
   const [settings,expand]=useState(false)
   const [preview,setPreview]=useState(false)
-  const author=useAuthorRiver(openTests,()=>setPreview(true))
+  const author=useAuthorRiver(()=>setPreview(true))
   const openAuthor=()=>setPreview(false)
   if(!preview)return {screen:author,openAuthor}
   const example=examples[s.key]
@@ -49,7 +49,6 @@ export function useReadRiver(openTests:()=>void){
     <View style={{...row,justifyContent:'space-between',paddingHorizontal:9,flexWrap:'wrap'}}>
       <Line b c={gold} size={13}>목표 UI · 예시 데이터</Line>
       <Key flat label="← 세계 저작" press={openAuthor}/>
-      <Key flat label="기존 시험 →" press={openTests}/>
     </View>
     <ScrollView key={editing?'edit':result?'result':'watch'} style={{flex:1}}
       contentContainerStyle={{alignItems:'center',paddingHorizontal:14,paddingBottom:28}}>

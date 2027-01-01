@@ -49,7 +49,7 @@ function Button({label,press,kind,on,flat,warn}:{label:string,press:()=>void,kin
 }
 
 // Keep the draft and selection when the lab is hidden or the previous experiment opens.
-export function useAuthorRiver(openTests:()=>void,openPreview:()=>void){
+export function useAuthorRiver(openPreview:()=>void){
   const [s,dispatch]=useReducer(update,initial)
   const [replacing,setReplacing]=useState(false)
   const selected=s.pieces.find(p=>p.id===s.selected)
@@ -71,7 +71,6 @@ export function useAuthorRiver(openTests:()=>void,openPreview:()=>void){
       <Text style={{fontWeight:'700',color:gold,fontSize:12}}>목표 UI · 예시 데이터</Text>
       <View style={row}>
         <Button flat label="이전 시안" press={openPreview}/>
-        <Button flat label="기존 시험 →" press={openTests}/>
       </View>
     </View>
     <ScrollView style={{flex:1}} contentContainerStyle={{paddingHorizontal:12,paddingBottom:12,alignItems:'center'}}>
