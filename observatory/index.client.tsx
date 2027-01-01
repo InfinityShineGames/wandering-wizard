@@ -39,6 +39,8 @@ function Observatory(){
   const [revision,bump]=useState(0)
   const showCycle=tab===0||tab===1||tab===4
   const log=useCycle(project,showCycle,revision)
+  const storyLast=tab===0&&log.data?.entries.at(-1)?.state==='직접 해보기'
+  const engineVersion=<T c={muted} n={12}>기존 mage/engine · {data?.head??'연결 중'}{data?.dirty?' + 작업 중':''}</T>
   const [at,select]=useState('')
   const [query,search]=useState('')
   const [opened,open]=useState('')
@@ -76,7 +78,7 @@ function Observatory(){
     <View style={{paddingHorizontal:16,paddingVertical:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
       <View style={{flex:1}}>
         <T c={mint} n={13} b>WW   /   세계 관측소</T>
-        {engine&&<T c={muted} n={12}>기존 mage/engine · {data?.head??'연결 중'}{data?.dirty?' + 작업 중':''}</T>}
+        {engine&&tab!==0&&engineVersion}
       </View>
       <Button label={engine&&busy?'조회 중':'새로고침'} press={refresh}/>
     </View>
@@ -85,8 +87,13 @@ function Observatory(){
       {tab===0&&<Showcase log={log} tryIt={()=>{river.openAuthor();showTests(false);go(3)}} evidence={()=>go(1)}/>}
       <T n={23} b>{titles[tab]}</T>
       {showCycle&&<CyclePicker log={log}/>}
-      {showCycle&&<Cycle key={log.data?.file} log={log} open={()=>go(1)}/>}
+      {showCycle&&(storyLast?<View style={card}>
+        <T b>{log.data?.title}</T>
+        {!!log.error&&<T c={amber}>{log.error}</T>}
+        <Button label="개발 7단계와 근거 보기  →" press={()=>go(1)}/>
+      </View>:<Cycle key={log.data?.file} log={log} open={()=>go(1)}/>)}
       {tab===0&&<T n={19} b>기존 엔진 · 낙하 실험</T>}
+      {tab===0&&engineVersion}
       {tab===0&&lab}
       {tab===0&&<T n={19} b>관측 기록</T>}
       {engine&&!!error&&<T c={amber}>{error}{data?' 마지막 조회 결과를 표시합니다.':''}</T>}
