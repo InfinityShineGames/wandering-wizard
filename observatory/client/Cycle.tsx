@@ -23,11 +23,9 @@ function Label({children,c=ink,n=14,b=false,code=false}:any){
 }
 const row={flexDirection:'row' as const,alignItems:'center' as const,gap:8}
 
-export function useCycle(project:Project,active:boolean,refresh:number){
+export function useCycle(project:Project,active:boolean,refresh:number,file:string|undefined=undefined,select:(file:string)=>void=()=>{}){
   const call=useRpc(cycle),fn=useRef(call)
   fn.current=call
-  const [files,choose]=useState<Partial<Record<Project,string>>>({})
-  const file=files[project]
   const selection=(list:Response['cycles'])=>file??list.find(item=>/^\d{3}\.md$/.test(item.file))?.file
   const [result,save]=useState<(Response & {requested?:string})|null>(null)
   useEffect(()=>{
@@ -59,7 +57,6 @@ export function useCycle(project:Project,active:boolean,refresh:number){
   const selected=selection(list)
   const error=current?.error||(current&&!data?
     (list.length&&!selected?'보관한 기록을 선택해 주세요.':'아직 과제 기록이 없습니다.'):'')
-  function select(next:string){choose(prev=>({...prev,[project]:next}))}
   return {project,list,selected,select,data,error}
 }
 
