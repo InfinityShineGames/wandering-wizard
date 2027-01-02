@@ -2,11 +2,13 @@ import {z} from 'zod'
 import {useEffect,useRef,useState} from 'react'
 import {Image,Pressable,ScrollView,Text,TextInput,View} from 'react-native'
 import {useRpc,type PluginClientContext} from '@getpaseo/plugin/client'
-import {Markdown,SidebarRow} from '@getpaseo/plugin/client/ui'
+import {previewLinks} from './client/links'
+import {HtmlFrame,Markdown,SidebarRow} from '@getpaseo/plugin/client/ui'
 import {preview,live,catalog,linkStatus,mentions} from './shared/rpc'
 type Width=390|1280
-type Result={id?:string,viewportHeight?:number,fallback?:boolean,folders?:string[],files?:string[],md?:string,image?:string,height:number,width:number,error?:string,cut?:boolean}
+type Result={html?:string,legacy?:boolean,id?:string,viewportHeight?:number,fallback?:boolean,folders?:string[],files?:string[],md?:string,image?:string,height:number,width:number,error?:string,cut?:boolean}
 function Gallery({target}:{target:string}){
+  const [reader,readDirect]=useState(true)
   const parts=target.split('/')
   const initialFile=parts.pop()||''
   const run=useRpc(live)
@@ -61,12 +63,13 @@ function Gallery({target}:{target:string}){
     animate(false)
     edit('')
     scale(0)
-    const input={folder,file,width,landscape:wide}
+    const input={folder,file,width,landscape:wide,document:reader&&html&&!interactive}
     function close(id:string){void run({action:'close',id}).catch(()=>{})}
     const request=interactive?run({...input,action:'start'}):call(input)
     request.then(raw=>{
       const next=JSON.parse(raw)
       if(!active){if(next.id)close(next.id);return}
+      if(next.legacy){readDirect(false);return}
       activeId.current=next.id||''
       set(next)
     })
@@ -77,10 +80,21 @@ function Gallery({target}:{target:string}){
       if(activeId.current)close(activeId.current)
       activeId.current=''
     }
-  },[folder,file,width,revision,interactive,wide])
+  },[folder,file,width,revision,interactive,wide,reader])
   function button(label:string,press:()=>void,on=false){
     return <Pressable disabled={busy} onPress={press} style={{padding:10,borderRadius:9,backgroundColor:on?'#12685c':'#263448'}}>
       <Text style={{color:'#f2f6fa',fontSize:13}}>{label}</Text></Pressable>
+  }
+  if(reader&&html&&!interactive){
+    if(result.html!==undefined)return <View style={{flex:1}}>
+      {!initialFile&&button('‹ 목록',()=>select(''))}
+      <HtmlFrame html={result.html} fill scrollEnabled/>
+    </View>
+    return <View style={{padding:12,gap:8}}>
+      <Text style={{color:'#8595aa'}}>{result.error||'여는 중…'}</Text>
+      {result.error&&button('다시 열기',()=>bump(n=>n+1))}
+      {button('목록',()=>select(''))}
+    </View>
   }
   return <View style={{flex:1}} onLayout={e=>measure(e.nativeEvent.layout.width)}>
     <View style={{padding:14,gap:10,backgroundColor:'#121d2b'}}>
@@ -125,10 +139,13 @@ function Gallery({target}:{target:string}){
         <Text style={{flex:1,color:'white',fontSize:16}}>{name}</Text>
         <Text style={{color:'#a0b4c9',fontSize:20}}>›</Text>
       </Pressable>)}
-      {result.files?.map(name=><Pressable key={name} onPress={()=>select(name)} style={{padding:16,gap:5,borderRadius:12,backgroundColor:'#1b293b'}}>
+      {result.files?.map(name=><View key={name} style={{flexDirection:'row',alignItems:'center',gap:6}}>
+        <Pressable onPress={()=>{readDirect(true);select(name)}} style={{flex:1,padding:16,gap:5,borderRadius:12,backgroundColor:'#1b293b'}}>
         <Text style={{color:'#76dbc1',fontSize:12,fontWeight:'700'}}>{/\.html?$/i.test(name)?'HTML':'MARKDOWN'}</Text>
         <Text style={{color:'white',fontSize:16}}>{name}</Text>
-      </Pressable>)}
+        </Pressable>
+        {/\.html?$/i.test(name)&&button('PC 보기',()=>{readDirect(false);size(1280);select(name)})}
+      </View>)}
       {result.files?.length===0&&!result.folders?.length&&<Markdown>폴더에 HTML 또는 Markdown 파일을 저장해 주세요.</Markdown>}
       {result.error&&<Markdown>{result.error}</Markdown>}
       {result.md!==undefined&&<Markdown>{result.md||'빈 문서입니다.'}</Markdown>}
@@ -169,6 +186,35 @@ export default function setup(client:PluginClientContext){
       onPress={()=>openScreen({screenId:'preview'})}/>
   )})
   client.addCommandCenterItem({id:'open-gallery',title:'시안 보관함 열기',icon:'MonitorPlay',context:'workspace',onSelect({openPanel}){openPanel('gallery')}})
+  client.addTimelineTransformer({
+    id:'preview-links',query:{itemType:'assistant_message'},
+    transform({item,phase}){
+      if(phase!=='complete'||!previewLinks(item.text).length)return
+      return {items:[{type:'plugin',kind:'linked-preview',version:1,data:{text:item.text}}]}
+    }
+  })
+  client.addTimelineRenderer({
+    kind:'linked-preview',version:1,schema:z.object({text:z.string()}),
+    Component:({item,workspaceId,openScreen,theme})=>{
+      const text=item.data.text
+      const parts=[]
+      let offset=0
+      for(const link of previewLinks(text)){
+        const before=text.slice(offset,link.start)
+        if(before.trim())parts.push(<Markdown key={offset+'m'} workspace={workspaceId}>{before}</Markdown>)
+        parts.push(<Text key={link.start} accessibilityRole="link"
+          style={{color:theme.colors.accent,textDecorationLine:'underline',fontSize:16,paddingVertical:4}}
+          onPress={()=>{
+            const params={target:link.target}
+            if(openScreen)openScreen({screenId:'preview',params})
+            else if(workspaceId)client.workspaceLayout(workspaceId).open({panelId:'gallery',params})
+          }}>{link.label}</Text>)
+        offset=link.end
+      }
+      if(text.slice(offset).trim())parts.push(<Markdown key="end" workspace={workspaceId}>{text.slice(offset)}</Markdown>)
+      return <View>{parts}</View>
+    }
+  })
   const seen=new Set<string>()
   function trace(stage:string){
     if(seen.has(stage))return
