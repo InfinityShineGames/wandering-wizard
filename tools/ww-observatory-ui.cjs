@@ -43,7 +43,8 @@ async function run(){
       const page=await browser.newPage({viewport:{width,height},hasTouch:true,offline:true})
       page.setDefaultTimeout(3500)
       const errors=[],calls=[]
-      let first=true
+      let first=true,added=false
+      await page.exposeFunction('addCycle',()=>{added=true})
       page.on('pageerror',e=>errors.push(e.message))
       page.on('request',req=>{if(!req.url().startsWith('data:'))errors.push(req.url())})
       await page.exposeFunction('request',async(name,input)=>{
@@ -54,7 +55,15 @@ async function run(){
           first=false
           throw Error('의도한 첫 조회 실패')
         }
-        return JSON.stringify(readProject(input.project,input.file,process.env.CYCLES))
+        const result=readProject(input.project,input.file,process.env.CYCLES)
+        // A new current task must not replace a reader already open on the previous file.
+        if(added&&input.project==='observatory'){
+          const entry={title:'새 과제',state:'요청',step:1,lines:['새 기록']}
+          const next={file:'999.md',title:'999 · 새 과제'}
+          result.cycles.unshift(next)
+          if(!input.file||input.file===next.file)result.log={...next,entries:[entry],modified:Date.now()}
+        }
+        return JSON.stringify(result)
       })
       await page.setContent('<style>'+fonts+'html,body,#root{margin:0;height:100%;display:flex;flex-direction:column}div,span,input,[role=heading]{font-family:"Noto Sans KR",sans-serif!important}</style><div id="root"></div>')
       await page.addScriptTag({content:build.outputFiles[0].text})
@@ -94,6 +103,23 @@ async function exercise(page,width,height){
   await tap('확인 완료')
   await capture('brief')
   await page.getByText(/다시 보기/).filter({visible:true}).first().tap()
+  await nav('프로젝트').tap()
+  await tap('관측소')
+  await text('007 · 관측소 전체 구조').waitFor()
+  if(width===320)await nav('기록').tap()
+  else await tap('개발 7단계와 근거 보기   →')
+  await tap('공통 이동과 프로젝트별 도구')
+  await text('기획 원문').waitFor()
+  await page.evaluate(()=>window.addCycle())
+  await nav('활동').tap()
+  await byId('activity-observatory').getByText(/999 · 새 과제/).waitFor()
+  await nav('프로젝트').tap()
+  await page.waitForTimeout(450)
+  await text('007 · 관측소 전체 구조').waitFor()
+  await text('기획 원문').waitFor()
+  await tap('공통 이동과 프로젝트별 도구')
+  await nav('홈').tap()
+  await byId('brief-observatory').getByText(/999 · 새 과제/).waitFor()
   await tap('직접 해보기')
   await text('세계를 저작한다').waitFor()
   await capture('river')
@@ -139,7 +165,9 @@ async function exercise(page,width,height){
   await byId('activity-method').waitFor()
   assert.equal(await byId('activity-observatory').count(),0)
   await nav('홈').tap()
-  await byId('brief-observatory').tap()
+  await nav('프로젝트').tap()
+  await nav('프로젝트').tap()
+  await tap('관측소')
   await text('개발 7단계와 근거 보기   →').waitFor()
   await nav('기록').tap()
   await tap('공통 이동과 프로젝트별 도구')

@@ -138,6 +138,10 @@ function Workspace({project,route,change,active,back}:{back:(tab?:Tab)=>void}&Pa
   const [revision,bump]=useState(0)
   const refresh=()=>bump(n=>n+1)
   const log=useCycle(project,active&&route.section!=='tools',revision,route.file,file=>change({...route,file}))
+  // Lock the record being read, including when “기록” opened before the first reply.
+  useEffect(()=>{
+    if(active&&route.section==='history'&&!route.file&&log.data)log.select(log.data.file)
+  },[active,route.section,route.file,log.data?.file])
   const evidence=()=>change({...route,section:'history'})
   const tryIt=()=>change({...route,section:'tools',tool:'placement',item:'river',author:true})
   return <View style={{flex:1}}>

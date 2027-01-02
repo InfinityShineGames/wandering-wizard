@@ -28,6 +28,9 @@ export function useCycle(project:Project,active:boolean,refresh:number,file:stri
   fn.current=call
   const selection=(list:Response['cycles'])=>file??list.find(item=>/^\d{3}\.md$/.test(item.file))?.file
   const [result,save]=useState<(Response & {requested?:string})|null>(null)
+  // Pinning the file from a default lookup must keep the same reader and its evidence.
+  const matches=(response:NonNullable<typeof result>)=>response.project===project&&(
+    response.requested===file||response.log?.file===file&&file!==undefined)
   useEffect(()=>{
     if(!active)return
     let live=true,busy=false
@@ -42,7 +45,7 @@ export function useCycle(project:Project,active:boolean,refresh:number,file:stri
         if(live)save(old=>{
           const same=old?.project===project
           return {project,requested:file,cycles:same?old.cycles:[],
-            log:same&&old.requested===file?old.log:null,error:'과제 조회 실패 · 표시된 기록은 최신이 아닐 수 있어요.'}
+            log:old&&matches(old)?old.log:null,error:'과제 조회 실패 · 표시된 기록은 최신이 아닐 수 있어요.'}
         })
       }
       finally{busy=false}
@@ -52,7 +55,7 @@ export function useCycle(project:Project,active:boolean,refresh:number,file:stri
     return ()=>{live=false;clearInterval(timer)}
   },[project,file,active,refresh])
   const list=result?.project===project?result.cycles:[]
-  const current=result?.project===project&&result.requested===file?result:null
+  const current=result&&matches(result)?result:null
   const data=current?.log
   const selected=selection(list)
   const error=current?.error||(current&&!data?
