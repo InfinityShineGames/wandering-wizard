@@ -14,11 +14,7 @@
 - 기본은 관측소가 읽는 작업 트리에서 범위를 나눠 순차 수행한다. 별도 트리라면 기획자가 관측소가 읽는 원본 과제 기록의 단일 작성자가 된다. 개발자는 판본별 자기보고 원문과 재현 경로를 즉시 전송하고, 기획자는 작성자·대상 브랜치·커밋 또는 변경 식별자와 함께 원문을 옮긴 뒤 별도 감사한다. 작업 트리의 파일로 원본 기록을 덮어쓰지 않는다. 코드와 기록이 다른 브랜치라면 양쪽 경로와 반영 상태를 명시한다.
 - 단계 전환과 중간 검증 때 실제 조회 경로로 프로젝트·파일·최신 제목·요구 번호·판본·경고를 대조한다. 기록 조회, 실행 엔진의 판본, 휴대폰에서 열린 화면을 따로 확인한다. 연결 실패는 대체 경로와 한계를 밝힌다.
 
-저장소 루트에서 아래 조회의 프로젝트와 파일을 해당 과제로 바꾼다. 실제 앱 화면 확인은 별도다.
-
-```sh
-node --input-type=module -e 'import {readProject} from "./observatory/server/cycle.mjs"; import {requirements} from "./observatory/shared/requirements.mjs"; const {log}=readProject("engine","001.md"); const {items,warnings}=requirements(log.entries); console.log(log.file,log.entries.at(-1).title,warnings); console.table(items.map(({id,status,report,audit})=>({id,status,report:report?.version,audit:audit?.version})))'
-```
+[과제 검사](checks.md)의 inspect로 현재 과제 상대 경로와 제목, 최신 기록과 판본을 원문과 대조한다. 구현 완료 전에는 record로 계획의 요구 번호 전체를 함께 확인한다. 별도 작업 트리라면 앱이 읽는 원본에서도 실행한다.
 
 ## 구현과 감사
 
