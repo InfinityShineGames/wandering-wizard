@@ -309,7 +309,7 @@ article p{font-size:13px}
 <div class="metric">홈 상단에 표시할 정보 <strong>3안 중 선택</strong></div>
 </article>
 </div>
-<div class="vote"><span id="choice" role="status">선택한 안 없음</span><button id="pick" aria-pressed="false">A안 고르기</button></div>
+<div class="vote"><span id="choice" role="status">A안 선택됨</span><button id="pick" aria-pressed="true">선택 해제</button></div>
 <a class="route" href="#projects"><svg aria-hidden="true"><use href="#folder"/></svg><span><b>프로젝트</b><small>프로젝트별로 살펴보기</small></span><svg aria-hidden="true"><use href="#next"/></svg></a>
 <a class="route" href="#activity"><svg aria-hidden="true"><use href="#pulse"/></svg><span><b>활동</b><small>전체 활동을 시간순으로 보기</small></span><svg aria-hidden="true"><use href="#next"/></svg></a>
 </section>
@@ -332,7 +332,7 @@ article p{font-size:13px}
 <script>
 const variants=[...document.querySelectorAll('.compare button')]
 const pick=document.getElementById('pick')
-let viewed='A',chosen=''
+let viewed='A',chosen='A'
 function updatePick(){
  document.getElementById('choice').textContent=chosen?chosen+'안 선택됨':'선택한 안 없음'
  pick.textContent=chosen===viewed?'선택 해제':viewed+'안 고르기'
