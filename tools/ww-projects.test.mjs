@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {copyFileSync,mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {readCycle,readProject} from '../observatory/server/cycle.mjs'
@@ -91,8 +91,20 @@ test('허용되지 않은 프로젝트, 경로, 파일 및 폴더 링크를 따�
   assert.deepEqual(readProject('engine',undefined,root).cycles,[{file:'001.md',title:'001 · 엔진'}])
   assert.equal(readProject('engine','002.md',root).log,null)
   assert.equal(readProject('engine','001-v1.md',root).log,null)
-  for(const project of ['..','constructor','',null])assert.throws(()=>readProject(project,undefined,root),/프로젝트/)
+  for(const project of ['..','constructor','__proto__','unknown','method/../engine',['engine'],'',null])assert.throws(()=>readProject(project,undefined,root),/프로젝트/)
   for(const file of ['../001.md','observatory/001.md','001Xmd','notes.md','',null,['001.md'],
     '../001-v1.md','001-v0.md','001-v01.md','001-v1/002.md','001-v1Xmd','001-v1.md.bak'])
     assert.throws(()=>readProject('engine',file,root),/번호/)
+})
+
+test('별도 사본에서 공유 목록만 바꾸면 서버도 변경된 프로젝트만 읽는다',async t=>{
+  const root=setup(t)
+  mkdirSync(join(root,'server'))
+  mkdirSync(join(root,'shared'))
+  copyFileSync(new URL('../observatory/server/cycle.mjs',import.meta.url),join(root,'server/cycle.mjs'))
+  writeFileSync(join(root,'shared/projects.mjs'),"export const projectNames={extra:'추가'}")
+  record(join(root,'extra'),'001','추가 과제')
+  const {readProject}=await import(join(root,'server/cycle.mjs'))
+  assert.equal(readProject('extra','001.md',root).log.title,'001 · 추가 과제')
+  assert.throws(()=>readProject('method',undefined,root),/프로젝트/)
 })

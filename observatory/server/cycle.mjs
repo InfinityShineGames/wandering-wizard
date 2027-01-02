@@ -1,6 +1,7 @@
 import {closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync, readSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
+import {projectNames} from '../shared/projects.mjs'
 
 const cycleRoot=join(homedir(),'wandering-wizard','mage/docs/ww-cycles')
 const cycleName=/^\d{3}(?:-v[1-9]\d*)?\.md$/
@@ -49,7 +50,7 @@ export function readCycle(dir=cycleRoot) {
 }
 
 export function readProject(project='engine',file=undefined,root=cycleRoot) {
-  if(!['engine','observatory','method'].includes(project))throw Error('프로젝트 확인 필요')
+  if(typeof project!=='string'||!Object.hasOwn(projectNames,project))throw Error('프로젝트 확인 필요')
   if(file!==undefined && (typeof file!=='string'||!cycleName.test(file)))throw Error('과제 번호 확인 필요')
   const dir=project==='engine' ? root : join(root,project)
   let files

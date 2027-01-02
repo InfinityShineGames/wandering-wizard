@@ -1,6 +1,7 @@
 import {defineRpc} from '@getpaseo/plugin'
 import {z} from 'zod'
-const project=z.enum(['engine','observatory','method'])
+import {projectNames} from './projects.mjs'
+const project=z.enum(Object.keys(projectNames) as (keyof typeof projectNames)[])
 export type Project=z.infer<typeof project>
 export const cycle=defineRpc({
   name:'observatory.cycle',

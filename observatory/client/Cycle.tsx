@@ -9,7 +9,8 @@ type Item=ReturnType<typeof requirements>['items'][number]
 type Entry={step:number,state:string,title:string,lines:string[]}
 type Log={file:string,title:string,modified:number,entries:Entry[]}
 type Response={project:Project,cycles:{file:string,title:string}[],log:Log|null,error?:string}
-export const projectNames={engine:'WW 엔진',observatory:'관측소',method:'개발 방법론'} satisfies Record<Project,string>
+import {projectNames} from '../shared/projects.mjs'
+export {projectNames}
 const gameSteps=['장면과 일반화','변경 전 비교','설계 · 구현 · 중간 검증','직접 플레이','동결','독립 평가','관측과 다음 결정']
 const workSteps=['요청과 기획','변경 전 비교','설계 · 구현 · 중간 검증','직접 확인','동결','독립 평가','관측과 다음 결정']
 const link='#405f97',muted='#52606d',ink='#192b3c',amber='#894405'
