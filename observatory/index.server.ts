@@ -9,7 +9,7 @@ export default function contribute(server:PluginServerContext){
     Object.keys(input).length===0 ? readCycle() : readProject(input.project,input.file)
   ))
   server.registerUsageSource?.({
-    id:'ww-tokens',label:'WW 전체 · 오늘',providers:['codex'],cacheTtlMs:15000,
+    id:'ww-tokens',label:'WW 전체 · API 환산액',providers:['codex'],cacheTtlMs:15000,
     input:z.object({}).strict(),discover,fetch:async()=>readUsage()
   })
   return ()=>{}
