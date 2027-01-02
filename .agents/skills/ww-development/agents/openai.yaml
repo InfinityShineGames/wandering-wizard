@@ -1,3 +1,3 @@
 interface:
   display_name: "WW 개발 방법론"
-  short_description: "방랑마법사 기획과 설계, 목표 UI, 구현 계획, 관측소 감사와 독립 검증"
+  short_description: "일반화·반례 검토, 목표 UI, 요구별 감사와 독립 평가"
